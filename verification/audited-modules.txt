@@ -372,6 +372,7 @@ PNP.PromotionSelectorCandidate
 PNP.ProofComplexityGenerators
 PNP.ProofComplexityGeneratorsCore
 PNP.PudlakCuttingPlanesLowerBound
+PNP.PudlakFinitisticConsistencyBounds
 PNP.PudlakRealMonotoneCore
 PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RawProgramDiagonal
@@ -428,6 +429,7 @@ PNP.UniformOMLattice
 PNP.UniformSATRefuter
 PNP.UniversalMachineNKt
 PNP.WhiteBoxTableauDiagonal
+PNP.WilkieParisExpIndependence
 PNP.WilliamsACC0Bridge
 PNP.WilliamsBinaryInstantiation
 PNP.WilliamsBinaryInstantiationCore

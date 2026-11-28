@@ -1,0 +1,302 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=0.95in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
+\usepackage[capitalize,nameinlink,noabbrev]{cleveref}
+
+\definecolor{leanbg}{HTML}{F7F8FA}
+\definecolor{leanframe}{HTML}{D0D7DE}
+\definecolor{leankw}{HTML}{0550AE}
+\definecolor{leancom}{HTML}{6E7781}
+
+\lstdefinelanguage{Lean4}{
+  morekeywords={theorem,lemma,def,structure,inductive,where,let,in,if,then,else,match,with,fun,by,exact,have,forall,exists,Prop,Type,Nat,Bool,List,Word,true,false,and,or,not,open,namespace,end,attribute,local,private,elab,macro,run_cmd,set_option,instance,priority,example,axiom},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]"
+}
+
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{leankw}\bfseries,
+  commentstyle=\color{leancom}\itshape,
+  backgroundcolor=\color{leanbg},
+  frame=single,
+  rulecolor=\color{leanframe},
+  xleftmargin=0.6em,
+  xrightmargin=0.6em,
+  aboveskip=0.8em,
+  belowskip=0.8em,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  literate={∀}{{$\forall$}}1 {∃}{{$\exists$}}1 {→}{{$\to$}}1 {↔}{{$\leftrightarrow$}}1 {∧}{{$\wedge$}}1 {∨}{{$\vee$}}1 {¬}{{$\neg$}}1 {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {⊢}{{$\vdash$}}1 {⊬}{{$\nvdash$}}1 {⊥}{{$\bot$}}1 {⊤}{{$\top$}}1 {∈}{{$\in$}}1 {←}{{$\leftarrow$}}1 {·}{{$\cdot$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1 {⊆}{{$\subseteq$}}1 {`}{{`}}1
+}
+
+\newtheorem{definition}{Definition}[section]
+\newtheorem{principle}{Principle}[section]
+
+\newcommand{\ISigmaOne}{\ensuremath{\mathsf{I\Sigma_1}}}
+\newcommand{\id}[1]{\ifmmode\text{\small\nolinkurl{#1}}\else{\small\nolinkurl{#1}}\fi}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\/\do\.}
+\makeatother
+\emergencystretch=1.5em
+
+\title{\textbf{4D-Pareto Proof Engineering and Zero-Trust Kernel Auditing at Scale in Lean~4}}
+
+\author{Josh Liebow-Feeser\thanks{Email: \texttt{hello@joshlf.com}. Portions of the Lean~4 refactorings, benchmarking scripts, and manuscript drafting were assisted by AI tools under human architectural supervision, specification review, and automated Lean~4 kernel auditing.}}
+
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Large formalizations in Lean~4 routinely suffer from silent elaboration stalls, kernel reduction blowups, multi-gigabyte memory spikes, bloated \id{.olean} files, and unmonitored axiom leakage across private or compiler-generated declarations. Drawn from optimizing and auditing a 474-module complexity-theory and bounded-arithmetic corpus built on \id{leanprover/lean4:v4.34.0}, this systems paper contributes three engineering artifacts. First, we formulate a strict \textbf{4D-Pareto optimization discipline} requiring simultaneous non-regression across elaboration/wall time, peak resident set size (RSS), source lines, and lexical tokens, backed by automated \id{Meta.isDefEq}, computability, and \id{Lean.collectAxioms} equivalence checks. Second, we present an empirically measured taxonomy of \textbf{26 Lean~4.34 performance and hygiene patterns} alongside \textbf{8 rejected anti-patterns}, showing how 4-line drop-in fixes, including \texttt{Eq.symm rfl} \texttt{@[simp high]} barriers defeating \id{rfl}-simp elision (41.35x wall speedup and -9.18~GiB RSS on \id{NumericValidatorCode}), opaque-\id{let} \id{oring} defeating Mathlib \id{ring} multinomial expansion (161x smaller proof terms and -4.19~MiB \id{.olean} on \id{SATCandidateCombiner}), top-of-file \texttt{local elab} ordering, and algebraic context pruning (-19.90~GiB RSS on \id{OraclePhysicalTransducer}), yield order-of-magnitude gains while naive line-golfing triggers 3.95x \id{.olean} bloat, \id{Classical.choice} contamination, or out-of-memory kills. Third, we describe a \textbf{zero-trust CI axiom auditor} (\id{PNP.Audit.checkModules}, dynamic import generation, SHA-256 input stamping, and an 8-case negative regression suite) verifying all declarations owned by project modules, including private, unused, and imported-private definitions.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+As Lean~4 formalizations \citep{moura2021lean4,mathlib2020lean,barrett2026cslib,saitou2026mechanizing,mantinband2026pequalnp} scale to hundreds of thousands of lines, bottlenecks shift away from mathematical proof structure toward subtle interactions between tactic elaborators, parallel command pipelining, \id{.olean} serialization, and the trusted C++ kernel. In a 474-module corpus on \id{leanprover/lean4:v4.34.0} configured with \texttt{autoImplicit = false} and \texttt{warningAsError = true}, naive proofs routinely crossed 10--27~GiB of peak RSS, inflated single \id{.olean} files to 200~MB, or stalled asynchronous elaboration for tens of seconds. Conversely, ad-hoc "source golfing" that reduced line counts often degraded elaboration latency, tripled serialized proof-term size, or quietly introduced \id{Classical.choice} through typeclass instances.
+
+At the same time, trust at scale requires more than grepping source files for \id{axiom} or \id{sorry}. Tactics such as \id{ring} or \id{omega}, compiler-generated helper constants, and private axioms hidden inside transitive imports can alter axiom profiles invisibly unless audited at the kernel environment level with automated negative regressions.
+
+\subsection{Contributions}
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{4D-Pareto validation methodology (\cref{sec:method}).} We combine interleaved 3-run synchronous benchmarking, an automated compatibility harness checking \id{Meta.isDefEq} and \id{Lean.collectAxioms} subset invariance on every export, and isolated temporary-\id{LEAN_PATH} single-module validation (\id{fast_validate_module.py}).
+  \item \textbf{Empirical Lean~4.34 bottleneck taxonomy and drop-in fixes (\cref{sec:taxonomy}).} We document 26 kernel, elaborator, \id{.olean}, and choice-hygiene patterns spanning four campaigns: 62 accepted targets (\id{OPT-01}--\id{OPT-62}, -41.6\% \texttt{\#time}, -38.3\% wall, -15.7\% \id{.olean} across 5,242 exports), 31 Pass-1 and 33 Pass-2 backbone targets (-198.98~MiB \id{.olean} in Pass~1; 2.32x \texttt{\#time} and up to -19.90~GiB peak RSS in Pass~2), and 21 Pass-1 tree targets (\id{OPT-T01}--\id{OPT-T21}, 3,328/3,328 exports).
+  \item \textbf{Negative regression evidence (\cref{sec:eval}).} Eight logged rejections (\id{REJ-01}--\id{REJ-07} and \id{REJ-T01}) isolate exact failure mechanisms, including \id{ConstructiveKarpLipton} where two \id{ring} calls grew \id{.olean} size \id{3.95x} and leaked \id{Classical.choice} into 4 additional exports.
+  \item \textbf{Zero-trust CI axiom harness (\cref{sec:audit}).} \id{PNP.Audit.checkModules}, dynamic import generation (\id{generate_audit.py}), SHA-256 input manifests (\id{record_check.py}), and an 8-test negative regression suite (\id{test_audit.py}) close loopholes around private, anonymous, unused, and imported-private axioms.
+\end{enumerate}
+
+\section{4D-Pareto Methodology and Isolated Validation}
+\label{sec:method}
+
+Refactoring a proof module often trades one resource for another: compact tactic scripts hide exponential proof terms, while unrolling lemmas speeds compilation at the expense of source bulk. We therefore enforce a strict non-regression invariant across every candidate replacement (\cref{fig:pipeline}):
+
+\begin{principle}[4D-Pareto Non-Regression Invariant]
+\label{prin:pareto}
+A candidate replacement for module $M$ is accepted only if it strictly improves verification efficiency (\id{\#time} sum, process wall time, peak RSS, or \id{.olean} size) or code size (non-comment code lines, total lines, or lexical/whitespace tokens) without regressing any of the four dimensions beyond 1--2\% measurement noise, while preserving 100\% of exported declaration names, universe parameters, types (\id{Meta.isDefEq} at \id{TransparencyMode.all}), computability (\id{!Lean.isNoncomputable}), and \id{Lean.collectAxioms} closures ($\mathrm{optAxioms} \subseteq \mathrm{origAxioms}$).
+\end{principle}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=black!65, rounded corners=3pt, fill=leanbg, align=center, font=\scriptsize, inner sep=5pt, text width=3.45cm, minimum height=1.2cm},
+  arr/.style={-{Stealth[length=5pt]}, semithick, draw=black!70}
+]
+  \node[box] (prof)   {\textbf{1. Profile}\\ \texttt{-Dtrace.profiler=true}\\ \id{Expr.numObjs} scan};
+  \node[box, right=0.55cm of prof] (compat) {\textbf{2. Soundness Gate}\\ \id{Compat.lean}: \id{isDefEq},\\ computability, \id{collectAxioms}};
+  \node[box, right=0.55cm of compat] (bench) {\textbf{3. Interleaved Bench}\\ 3-run \texttt{B1,O1,B2,O2,B3,O3}\\ \id{-DElab.async=false}};
+  \node[box, right=0.55cm of bench] (ci) {\textbf{4. Zero-Trust CI}\\ \id{AxiomAudit.lean}, \id{test_audit.py},\\ downstream + SHA-256};
+
+  \draw[arr] (prof) -- (compat);
+  \draw[arr] (compat) -- (bench);
+  \draw[arr] (bench) -- (ci);
+\end{tikzpicture}%
+}
+\caption{Four-stage optimization and verification workflow enforcing 4D-Pareto non-regression and kernel soundness.}
+\label{fig:pipeline}
+\end{figure}
+
+To make single-module profiling practical inside a 474-module tree without mutating shared \id{.lake/build} artifacts, \id{scripts/fast_validate_module.py} creates a fresh directory via \id{tempfile.TemporaryDirectory}, symlinks all prebuilt \id{.olean} files except the target module into \id{<tmp>/PNP/}, prepends \id{<tmp>} to \id{LEAN_PATH}, compiles the candidate with \texttt{-DautoImplicit=false} and \texttt{-DwarningAsError=true} under resource accounting, and runs \id{PNP.Audit.checkModules} alongside choice-free and zero-axiom (\texttt{\#[]}) classification in one invocation (roughly 4--17~s vs.\ a full \texttt{lake build}). For full benchmarking, \id{Compat.lean} elaborates the candidate in a fresh namespace against the installed \id{.olean} before 3-run interleaved \texttt{B1, O1, B2, O2, B3, O3} timing runs under \id{-DElab.async=false} and isolated \id{.olean} emission.
+
+\section{Empirical Taxonomy of Lean~4.34 Bottlenecks}
+\label{sec:taxonomy}
+
+Across three optimization sweeps, 26 distinct bottlenecks recurred across \id{v4.34.0} kernel checking, tactic elaboration, and memory retention. We group them into five actionable categories.
+
+\subsection{Kernel Reduction vs.\ \texttt{rfl}-Simp Elision and \texttt{Encodable} WHNF}
+\label{subsec:rfl}
+
+Patterns~3, 13, 13b, 18, 23, and~25 trace extreme kernel delays to one root cause: Lean~4's \id{simp} elides \id{rfl}-proved \texttt{@[simp]} lemmas via definitional simplification without emitting equality proof steps. When the resulting goal connects two deeply nested ASTs, programs, or substitutions (\id{PrimrecAST}, \id{BinaryBlock.Block}, or \texttt{DFunLike.coe (Rew.subst ...)}), kernel \id{isDefEq} fails fast head-comparison and falls back to full \id{whnf} delta-unfolding, ignoring \texttt{@[irreducible]} (which acts solely as an elaborator hint).
+
+In \id{NumericValidatorCode} (\id{OPT-BB-P2-01}), 95.2\% of the 409--435~s wall time came from 38 tiny \id{evalAST_*AST} lemmas where \id{evalAST_comp} and \id{evalAST_pair} were \id{rfl} \texttt{@[simp]} rules. Introducing a 4-line local non-\id{rfl} barrier via \texttt{Eq.symm rfl} (\cref{fig:barriers}) prevents \id{Simp.isRflTheorem} from eliding rewrites so \id{simp} emits explicit \id{Eq.trans} steps matching inner ASTs by $O(1)$ pointer equality. Wall time dropped from 434,958.0~ms to 10,519.3~ms (\textbf{41.35x faster}), peak RSS fell \textbf{-9.18~GiB} (12.16~GB to 2.53~GB), and \id{.olean} shrank -8.57\%.
+
+Similarly, on \id{UniversalMachineNKt}, \id{OPT-56} added \id{[irreducible]} guards around kernel \id{reduce_nat} evaluation, accelerating \id{unique_sat_witness_tiny_cond_nkt} from 73,663~ms to 158~ms (\textbf{466x faster}) and cutting module peak RSS from 12,916,560~KB to 2,529,896~KB (\textbf{-9.91~GiB}). On \id{SATUniversalSearch} (\id{OPT-BB-P2-05}), replacing \texttt{by simp [seq3]} on \texttt{0 < B.len} with a top-of-file \id{len_pos} tactic using \texttt{len\_pos\_of\_eq (rfl : b = b')} and \texttt{withReducible <| g.assumptionCore} cut wall time \textbf{3.19x} (118.8~s to 37.3~s), RSS -1.00~GiB, and upgraded 24 exports to choice-free.
+
+\begin{figure}[t]
+\begin{lstlisting}
+-- Pattern 13b: prevent Simp.isRflTheorem elision so kernel isDefEq stays O(1)
+private theorem evalAST_comp' (f g : PrimrecAST) (x : Nat) :
+    evalAST (.comp f g) x = evalAST f (evalAST g x) := Eq.symm rfl
+attribute [local simp high] evalAST_comp'
+
+-- Pattern 16: keep local `let` bounds opaque under ring1, falling back only if needed
+local elab "oring" : tactic =>
+  Lean.Elab.Tactic.withMainContext do
+    (Lean.Meta.withConfig ({ · with zetaDelta := false }) <|
+      Lean.Elab.Tactic.evalTactic (← `(tactic| ring1))) <|>
+    Lean.Elab.Tactic.evalTactic (← `(tactic| ring))
+\end{lstlisting}
+\caption{Two 4-line general idioms: non-\id{rfl} \texttt{@[simp high]} kernel barriers (Pattern~13b) and opaque-\id{let} \id{oring} (Pattern~16).}
+\label{fig:barriers}
+\end{figure}
+
+\subsection{Tactic Proof-Term Bloat and Choice Leakage under \texttt{ring} and \texttt{oring}}
+\label{subsec:oring}
+
+Patterns~1, 8, and~16 show how general-purpose automation inflates proof terms and silently imports axioms. Mathlib's reflective \id{ring} tactic \citep{gregoire2005proving} normalizes multivariate polynomials with \texttt{zetaDelta := true} by default. On \id{SATUniversalSearch} (\id{OPT-BB-01}), 8 theorems calling \id{ring} on bounds like $B_s \cdot (3\cdot 10^{34} B_s^{11}) = 3\cdot 10^{34} B_s^{12}$ unfolded transparent \id{set}/\id{let} bindings and expanded 12th powers into hundreds of Horner monomials, creating 5,543,186 of the module's 7,314,013 heap \id{Expr} objects (1,898,034 objects in a single subgoal). Hoisting 6 free-variable \id{Nat} lemmas plus \id{OPT-MEGA-02} shrank \id{SATUniversalSearch.olean} from 199,998.5~KB to 32,229.3~KB (\textbf{-163.8~MiB / -83.89\%}).
+
+When rewriting many linear/quadratic \id{let}-bound expressions directly, Pattern~16's 4-line \id{oring} wrapper (\cref{fig:barriers}) runs \id{ring1} under \texttt{zetaDelta := false}, keeping \id{let} names atomic (115,263 down to 716 objects on \id{RoundStep}, \textbf{161x smaller}) and falling back to full \id{ring} only when unfolding is genuinely needed. Similarly, in \id{EqualityTransport} (\id{OPT-62}), replacing 10 brute-force \id{int_prover} Hilbert deduction-theorem searches and a \texttt{maxHeartbeats 2000000} override with $O(1)$ \id{FFL.Entailment} and \id{FiniteContext} propositional combinators (\id{CANC}, \id{C_replace}, \id{deduct'}) dropped wall time from 114.6~s to 10.5~s (\textbf{10.90x}), peak RSS by -41.5\% (-1.37~GiB), and \id{.olean} size from 18,900.4~KB to 466.5~KB (\textbf{-97.5\%}).
+
+\subsection{Asynchronous Pipeline Serialization}
+\label{subsec:async}
+
+Under parallel elaboration (\id{-DElab.async=true}), Patterns~14, 14b, 19, and~21 reveal unexpected main-thread synchronization barriers:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Same-module \id{autoParam} (\id{RegisterMachineBlock}, \id{OPT-BB-31}):} Default tactic arguments \texttt{:= by decide} serialized \id{elabAppArgs} (+38\% wall regression); index-encoded \id{Fin} / \texttt{k + 1} types restored full multi-core speed (-22.16\% wall, -18.82\% \id{.olean}).
+  \item \emph{Mid-file metaprograms and \id{inductive}s (\id{SATCandidateCombiner}, \id{OracleCircuitVerifier}):} Mid-file \texttt{local macro\_rules} flushed \id{Elab.command} synchronously for 62.80~s across 9 declarations, while a mid-file \texttt{private inductive TagDispatch} stalled \id{OracleCircuitVerifier} for 30.80~s. Moving all \texttt{local elab} declarations above the first slow theorem and replacing mid-file \id{inductive}s with tuples eliminated 100\% of these stalls (-68.3~s on \id{SATCandidateCombiner}).
+  \item \emph{Repeated \texttt{Nonempty V} synthesis (\id{OracleRawProgramLimit}, Pattern~21):} Profiling showed 254 top-level declarations spent 20.17~s synchronously synthesizing \texttt{Nonempty V} from arithmetic structure instances. Adding a 1-line \texttt{local instance (priority := high) : Nonempty V := $\langle 0 \rangle$} preserved 100\% \id{isDefEq} by proof irrelevance and dropped wall time from 32.4~s to 20.8~s (-11.6~s).
+\end{itemize}
+
+\subsection{Aesop, \texttt{existsAndEq}, and Equation-Compiler Splitter Bloat}
+\label{subsec:aesop}
+
+Patterns~4, 9, 11, 15, 15b, 17, and~22 address elaborator proof-term growth in first-order definability and AST evaluators:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Replacing Aesop-based \citep{limperg2023aesop} \id{definability} searches with an $O(1)$ top-of-file head-dispatch \texttt{local elab} (\id{fast_hp} / \id{fast_s1}, Pattern~15/15b) accelerated 20 \id{Peano} and 64 $\ISigmaOne$ induction proofs by \textbf{$>$100x} each (-608.4~s CPU on \id{SATCandidateCombiner}; -182.1~s on \id{ArithmeticCircuitClosure}).
+  \item Replacing global \id{simp} (which fires \texttt{existsAndEq} and substitutes deep \id{let}-cascades into every existential witness) with targeted \id{eval_sigma} pre-specialized to \id{Eq} via \id{propext} eliminated 238 per-call-site \id{._simp_1_*} wrappers (-72,492 objects, Pattern~22) and -4.50~MiB \id{.olean} on \id{ArithmeticCircuitClosure}.
+  \item Replacing \texttt{simp [decodeRule]} with \texttt{delta decodeRule; ...; (conv\_lhs => whnf)} eliminated giant \id{Simp.simpMatch} \id{.splitter}/\id{.eq_*} tables (\id{NumericHeytingTranslation} -43.03\% \id{.olean}), while replacing pattern-matching lambdas \texttt{fun $\langle a,b \rangle$ =>} over Gödel-quoted formulas with \id{Exists.elim} prevented \id{.match_1_*} duplication.
+\end{enumerate}
+
+\subsection{Large-Context Hygiene}
+\label{subsec:context}
+
+On \id{OraclePhysicalTransducer} (Pattern~10, \id{OPT-BB-P2-02}), 50--100+ local register-machine hypotheses caused \id{List.ext_getElem} and unscoped \id{omega} calls to hit 26.61~GB peak RSS. Factoring algebraic \id{List.set} commutation lemmas, hoisting free-\id{Nat} scalar cost helpers, and isolating \id{omega} with \texttt{clear * -} slashed wall time from 592.8~s to 305.6~s (\textbf{1.94x}) and peak RSS from 26,611,780~KB (25.38~GiB) to 5,746,176~KB (5.48~GiB), saving \textbf{-19.90~GiB (-78.41\%)}.
+
+\section{Empirical Evaluation and Rejected Anti-Patterns}
+\label{sec:eval}
+
+\cref{tab:results} summarizes cumulative campaign totals alongside key individual hotspots measured via 3-run interleaved \id{-DElab.async=false} runs. All reported targets preserved 100\% of exported types, computability, and axiom bounds.
+
+\begin{table}[t]
+\centering
+\caption{Verified 4D-Pareto optimization gains (3-run interleaved \id{-DElab.async=false} medians across campaigns and standout hotspots).}
+\label{tab:results}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l r r r r r@{}}
+\toprule
+\textbf{Campaign / Hotspot Module} & \textbf{Lines $\Delta$} & \textbf{Tokens $\Delta$} & \textbf{\#time $\Delta$} & \textbf{Wall $\Delta$ / Speedup} & \textbf{RSS / \id{.olean} $\Delta$} \\
+\midrule
+Accepted targets (\id{OPT-01}--\id{62}, 5,242 exp.) & -4.7\% & -2.9\% & -41.6\% & -38.3\% (1.62x) & -15.7\% \id{.olean} (-87.0 MiB) \\
+Backbone Pass~1 (31/31 modules) & -2.5\% & -1.4\% & -15.3\% & -16.3\% (1.19x) & -40.6\% \id{.olean} (-199.0 MiB) \\
+Backbone Pass~2 (33/33 modules) & -4.2\% & -1.3\% & -57.0\% & -54.2\% (2.18x) & -11.4\% \id{.olean} (-36.3 MiB) \\
+Tree Pass~1 (21/21 modules, 3,328 exp.) & -3.9\% & -2.6\% & -32.3\% & -25.8\% (1.35x) & -10.1\% \id{.olean} (-17.4 MiB) \\
+\midrule
+\id{UniversalMachineNKt} (\id{OPT-56}) & -0.7\% & -0.2\% & -84.8\% & 4.85x (466x local) & -9.91 GiB RSS (-80.4\%) \\
+\id{NumericValidatorCode} (\id{OPT-BB-P2-01}) & -1.8\% & -1.0\% & --- & 41.35x (435.0 $\to$ 10.5s) & -9.18 GiB RSS (-79.2\%) \\
+\id{OraclePhysicalTransducer} (\id{OPT-BB-P2-02}) & -0.7\% & -0.2\% & --- & 1.94x (592.8 $\to$ 305.6s) & -19.90 GiB RSS (-78.4\%) \\
+\id{SATUniversalSearch} (\id{OPT-BB-01+P2-05}) & -0.4\% & -1.7\% & -68.6\% & 5.56x cum.\ (207.1 $\to$ 37.3s) & -163.8 MiB \id{.olean} (-83.9\%) \\
+\id{EqualityTransport} (\id{OPT-01}--\id{62}) & -15.2\% & -14.5\% & 32.7x & 10.90x (114.6 $\to$ 10.5s) & -97.5\% \id{.olean} (-18.0 MiB) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Equally informative are the \textbf{8 rejected candidates} (\cref{tab:rejections}) caught by our 4D-Pareto and soundness gates before any patch could merge. In \id{REJ-T01}, two \texttt{by ring} calls saved 20 lines on \id{ConstructiveKarpLipton} while inflating \id{.olean} size 3.95x (+6.29~MB), slowing \id{\#time} +74.2\%, and synthesizing Mathlib \texttt{CommSemiring Nat} dictionaries that introduced \id{Classical.choice} into 4 choice-free exports. In \id{REJ-07}, replacing \texttt{by definability} with an inline \id{.mkSigma} G\"odel quote caused Lean to unfold \id{Peano.InductionScheme}, hitting an out-of-memory \texttt{exit 137} under the 16~GiB cgroup limit.
+
+\begin{table}[htbp]
+\centering
+\caption{Rejected optimization candidates catching time, memory, \id{.olean}, and \id{Classical.choice} regressions.}
+\label{tab:rejections}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}l l r >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{ID} & \textbf{Module (\texttt{PNP/})} & \textbf{Lines / Tokens} & \textbf{Observed Regression \& Root Cause} \\
+\midrule
+\id{REJ-01} & \id{BoundedErasure} & -21.1\% / -23.4\% & Timeout $>$180~s ($>$46.7x), +3.80~GiB RSS from \texttt{int\_prover 4096} search \\
+\id{REJ-02} & \id{BinarySelectedDispatchExits} & +12.3\% / +7.5\% & Violated code size (+20 lines) and \id{.olean} (+6.9~KB) \\
+\id{REJ-03} & \id{BoundedTranslation} & -26.1\% / -4.3\% & +2.61\% \id{\#time} from untyped nested \id{mdp} unification \\
+\id{REJ-04} & \id{ComputablePeanoProof} & -13.9\% / -10.2\% & +2.97\% \id{\#time} from superset 22-lemma \texttt{simp only} \\
+\id{REJ-05} & \id{OracleRawProgramLimit} & -27.2\% / -15.3\% & +52.2\% \id{\#time} (23.4x local) from \id{generalize} + \id{simp_all} \\
+\id{REJ-06} & \id{NumericValidatorCode} & -28.1\% / -32.4\% & +11.9\% \id{\#time} (7,068~ms) from \texttt{show ... from rfl} WHNF \\
+\id{REJ-07} & \id{UnextractableInvariants} & +9 / +144 & OOM \texttt{exit 137} (16~GiB cgroup) unfolding \id{Peano} induction \\
+\id{REJ-T01} & \id{ConstructiveKarpLipton} & -2.0\% / -1.8\% & 3.95x \id{.olean} (+6.29~MB), +74.2\% \id{\#time}, \id{Classical.choice} 2 $\to$ 6 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Zero-Trust Kernel Axiom Auditing}
+\label{sec:audit}
+
+In a multi-author or AI-assisted formalization, checking only \texttt{\#print axioms} on top-level theorems misses private axioms, unused declarations, anonymous \id{example} proof holes, and new files omitted from a manual audit list. Our CI script \id{scripts/check.sh} executes a five-stage fail-closed pipeline:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Dynamic module discovery (\id{scripts/generate_audit.py}):} Scans \id{PNP/**/*.lean}, writes \id{work/audited-modules.txt}, and regenerates \id{PNP/AxiomAudit.lean} importing every module before running \texttt{PNP.Audit.checkModules `PNP}.
+  \item \emph{Strict compilation:} Runs \texttt{lake build} with \texttt{autoImplicit = false} and \texttt{warningAsError = true}, failing immediately on any \id{sorry} warning or linter error.
+  \item \emph{Environment-wide axiom scan (\id{PNP/AuditSupport.lean}, \cref{fig:audit}):} Iterates over \id{env.constants.toList}, resolving each declaration's owning module (including private, compiler-generated, and unused constants) and rejecting anything outside \texttt{\#[propext, Classical.choice, Quot.sound]}.
+  \item \emph{Eight-case negative tests (\id{scripts/test_audit.py}):} Verifies that \id{PNP.Audit.checkModules} accepts valid theorems while rejecting unexpected public, private, anonymous, unused, and separately compiled \emph{imported-private} axioms (checking transitive \id{.olean} imports even when unreferenced by any public export), and that \id{-DwarningAsError=true} rejects anonymous \texttt{example : False := by sorry} holes.
+  \item \emph{Cryptographic input stamp (\id{scripts/record_check.py}):} Writes SHA-256 digests of \id{PNP.lean}, \id{lakefile.toml}, \id{lake-manifest.json}, \id{lean-toolchain}, all \id{PNP/*.lean}, and all \id{scripts/*.{py,sh}} to \id{work/check-stamp.json}.
+\end{enumerate}
+
+At our live public verification snapshot (\id{docs/verification.json}, \id{joshlf/pnp} commit \id{9ac2093}), \id{scripts/check.sh} runs 3,237 \texttt{lake build} jobs and \id{PNP.Audit.checkModules} audits \textbf{126,259 declarations} across all \textbf{445 imported \id{PNP.*} modules} (446 \id{PNP/*.lean} files including \id{AxiomAudit.lean}), permitting only \id{propext}, \id{Classical.choice}, and \id{Quot.sound}, while all 8 negative regression checks pass cleanly.
+
+\begin{figure}[t]
+\begin{lstlisting}
+def permitted : Array Name := #[``propext, ``Classical.choice, ``Quot.sound]
+
+def checkModules (modulePrefix : Name) : CommandElabM Unit := do
+  let env ← getEnv
+  let mut count : Nat := 0
+  let mut seen : Array Name := #[]
+  for (name, _) in env.constants.toList do
+    let owner := match env.getModuleIdxFor? name with
+      | some i => env.header.moduleNames[i.toNat]!
+      | none => env.header.mainModule
+    if modulePrefix.isPrefixOf owner then
+      count := count + 1
+      for a in (← Lean.collectAxioms name) do
+        if !permitted.contains a then
+          throwError "Axiom audit rejected {name}: unexpected axiom {a}"
+        if !seen.contains a then seen := seen.push a
+  if count == 0 then throwError "Axiom audit found no declarations for {modulePrefix}"
+  logInfo m!"AXIOM_AUDIT_OK declarations={count} allowed={seen}"
+\end{lstlisting}
+\caption{Environment-wide prefix axiom auditor in \id{PNP/AuditSupport.lean}.}
+\label{fig:audit}
+\end{figure}
+
+\section{Related Work and Limitations}
+\label{sec:limits}
+
+\paragraph{Related Work.}
+Lean~4's kernel, reference counting, and macro hygiene are documented in \citet{moura2021lean4}, \citet{ullrich2019counting}, and \citet{ullrich2022beyond}, while \id{mathlib4} \citep{mathlib2020lean}, Aesop \citep{limperg2023aesop}, and \texttt{CSLib} \citep{barrett2026cslib} establish large-library tactic conventions. For independent kernel verification, \citet{carneiro2026lean4lean} (\id{Lean4Lean} and \id{lean4checker}) replays compiled environments through a Lean-implemented typechecker. Our contribution complements these tools with empirically measured 4D-Pareto refactoring patterns for \id{v4.34.0}, negative anti-pattern measurements, and negative-tested module-prefix axiom auditing.
+
+\paragraph{Limitations.}
+First, some high-yield tactics in our corpus (\id{fast_hp} for \id{Foundation} definability \citep{saitou2026mechanizing}, \id{eval_sigma}, and \id{OBlock} helpers) are domain-specific, whereas Patterns~13b (\texttt{Eq.symm rfl}), 14/14b (top-of-file \texttt{local elab} and \id{autoParam} avoidance), 16 (\id{oring}), 21 (\id{Nonempty} shortcut), and \id{AuditSupport} apply across general Lean~4 projects. Second, extracting 40-line minimal synthetic reproducers outside the complexity repository remains future packaging work. Third, the public \id{docs/verification.json} stamp (\id{126,259} declarations across \id{445} audited modules in \id{joshlf/pnp}) excludes 28 unpublished work-in-progress modules present in the 474-file development tree, though \id{scripts/check.sh} dynamically sweeps all \id{PNP/*.lean} files present on each run. Finally, \id{PNP.Audit.checkModules} relies on Lean~4's C++ kernel and \id{lean4checker} replay \citep{carneiro2026lean4lean} for defense against kernel bugs.
+
+\section{Conclusion}
+\label{sec:conc}
+
+Enforcing a 4D-Pareto non-regression discipline alongside negative-tested kernel auditing transforms large-scale Lean~4 performance tuning from ad-hoc guesswork into reproducible engineering. Across 474 modules, small targeted idioms (non-\id{rfl} \id{simp} barriers, \texttt{zetaDelta := false} \id{oring}, top-of-file metaprogramming, high-priority \id{Nonempty} instances, and context-pruned algebraic lemmas) achieved up to 41.35x whole-module compilation speedups and 19.90~GiB peak RSS reductions while preventing choice leakage and out-of-memory regressions. Paired with dynamic module discovery and an 8-case negative regression suite, the resulting pipeline provides a directly reusable blueprint for large Lean~4 verification projects.
+
+\FloatBarrier
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
