@@ -22,17 +22,13 @@ internally inside `𝗜𝚺₁` / `Peano`:
   all-clock defeat via `ArithmeticPowerLaws`, and a standalone consistency-switched oracle
   exhibiting classical existence without any `Peano`-provable named solver or `Heyting` stability.
 -/
-set_option maxHeartbeats 800000
-set_option linter.unusedSimpArgs false
-set_option linter.unnecessarySimpa false
-
 namespace PNP.OracleRawProgramLimit
 
 open PNP.OracleCircuit PNP.OracleTapeMachine PNP.CircuitClosureOracle
 open PNP.HFSWordTable
 
 open FFL FFL.FirstOrder in
-local instance (priority := high) {V : Type*} [ORingStructure V] : Nonempty V := ⟨0⟩
+local instance (priority := high) instNonemptyOfORingStructure_pNP {V : Type*} [ORingStructure V] : Nonempty V := ⟨0⟩
 local notation "wlen" => PNP.WordNormalization.length
 local notation "ocIn" => PNP.OracleCircuitFresh.input
 local notation "fbC" => PNP.FreshBlock.candidates
@@ -162,6 +158,12 @@ private theorem e_op {o : Semiformula.Operator ℒₒᵣ k} {v : Fin k → Semit
 private theorem e_def {ℌ : ℬ[<, ℒₒᵣ].HierarchySymbol} {v : Fin k → V} {R : (Fin k → V) → Prop} {ψ : ℌ.Semisentence k} [h : ℌ.Defined R ψ] : ψ.val.Evalb v = R v := propext h.iff
 private theorem op_eq_val (a b : V) : (Semiformula.Operator.Eq.eq (L := ℒₒᵣ)).val (M := V) ![a, b] = (a = b) := propext (by simp)
 private theorem op_lt_val (a b : V) : (Semiformula.Operator.LT.lt (L := ℒₒᵣ)).val (M := V) ![a, b] = (a < b) := propext (by simp)
+private theorem v_mkS {m} {ψ : Semisentence ℒₒᵣ n} {hp : ℬ[<, ℒₒᵣ].Hierarchy 𝚺 m ψ} : (Bounding.HierarchySymbol.Semiformula.mkSigma ψ hp).val = ψ := Eq.symm rfl
+private theorem v_mkP {m} {ψ : Semisentence ℒₒᵣ n} {hp : ℬ[<, ℒₒᵣ].Hierarchy 𝚷 m ψ} : (Bounding.HierarchySymbol.Semiformula.mkPi ψ hp).val = ψ := Eq.symm rfl
+private theorem bp_zero {z : 𝚺ᴬ₁.Semisentence (k + 1)} {s : 𝚺ᴬ₁.Semisentence (k + 3)} : (PR.Blueprint.mk z s).zero = z := Eq.symm rfl
+private theorem bp_succ {z : 𝚺ᴬ₁.Semisentence (k + 1)} {s : 𝚺ᴬ₁.Semisentence (k + 3)} : (PR.Blueprint.mk z s).succ = s := Eq.symm rfl
+private theorem ne_eq_v {α : Type*} {a b : α} : (a ≠ b) = ¬(a = b) := rfl
+private theorem lt_succ_eq_le [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {a b : V} : (a < b + 1) = (a ≤ b) := propext lt_succ_iff_le
 end EvalEq
 
 section CoreHelpers
@@ -176,7 +178,7 @@ private theorem not_lt0 {x : V} {P : Prop} (h : x < 0) : P := (not_lt_of_ge (z0 
 private theorem lt_sc {i k : V} (h : i < k + 1) : i < k ∨ i = k := le_iff_lt_or_eq.mp (lt_succ_iff_le.mp h)
 private theorem succ_ne0 {x : V} (h : x ≠ 0) : ∃ y, x = y + 1 := (zero_or_succ x).resolve_left h
 private theorem ex_add {a b : V} (h : a ≤ b) : ∃ d, b = a + d := le_iff_exists_add.mp h
-private theorem lhz : lh (0 : V) = 0 := by simpa [emptyset_def] using (lh_empty (V := V))
+private theorem lhz : lh (0 : V) = 0 := by simp
 private theorem of_lt2 {x : V} (h : x < 2) : x = 0 ∨ x = 1 := le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp h)
 private theorem tm_seqCons {s u q : V} (hs : Seq s) (hne : u ≠ norm q) : TableMem (s ⁀' u) q ↔ TableMem s q := by
   simp only [TableMem, hs, hs.seqCons u, hs.lh_seqCons u, true_and]
@@ -192,7 +194,7 @@ private theorem op_le_val (a b : V) : (Semiformula.Operator.LE.le (L := ℒₒ�
 private theorem fs3 {n : Nat} : (3 : Fin (n + 4)).succ = 4 := rfl
 private theorem fs4 {n : Nat} : (4 : Fin (n + 5)).succ = 5 := rfl
 private theorem comp5 {α β : Type*} (f : α → β) (a b c d e : α) : f ∘ ![a, b, c, d, e] = ![f a, f b, f c, f d, f e] :=
-  funext fun ⟨i, hi⟩ => match i with | 0 | 1 | 2 | 3 | 4 => rfl | _ + 5 => absurd hi (Nat.not_lt_of_ge (Nat.le_add_left 5 _))
+  funext (Fin.cases rfl (Fin.cases rfl (Fin.cases rfl (Fin.cases rfl (Fin.cases rfl (fun i => Fin.elim0 i))))))
 private theorem ex_le1 {a b : V} {P : V → Prop} (h : a ≤ b) : (∃ x ≤ b, x = a ∧ P x) ↔ P a :=
   ⟨by rintro ⟨_, _, rfl, hp⟩; exact hp, fun hp => ⟨a, h, rfl, hp⟩⟩
 private theorem ex_le2 {a b : V} {c d : V → V} {P : V → V → Prop} (h1 : a ≤ b) (h2 : c a ≤ d a) :
@@ -220,8 +222,7 @@ local macro "ex_ite_iff" : tactic => `(tactic| exact ⟨by unfold_ex_bwd; exact 
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic FFL.FirstOrder.Arithmetic.Bootstrapping in
 local macro "eval_sigma" loc:(Lean.Parser.Tactic.location)? : tactic =>
   `(tactic| simp only [e_mod, Semiformula.Realize, Semiformula.Evalb,
-    Nat.succ_eq_add_one, Nat.reduceAdd, Fin.isValue,
-    Bounding.HierarchySymbol.Semiformula.val_mkSigma,
+    Nat.succ_eq_add_one, Nat.reduceAdd, Fin.isValue, v_mkS, v_mkP, bp_zero, bp_succ,
     e_ex, e_all, e_blt, e_xlt, e_blts, e_xlts,
     LogicalConnective.HomClass.map_and, LogicalConnective.HomClass.map_or, LogicalConnective.HomClass.map_neg,
     LogicalConnective.HomClass.map_imply, LogicalConnective.HomClass.map_iff,
@@ -256,11 +257,11 @@ private theorem hp_iff (h1 : HPred Γ (fun v => R v → S v)) (h2 : HPred Γ (fu
   (show (fun v => (R v → S v) ∧ (S v → R v)) = (fun v => R v ↔ S v) from funext fun _ => propext iff_iff_implies_and_implies.symm) ▸ Definable.and h1 h2
 private theorem hp_ball_lt {P : (Fin k → V) → V → Prop} (hb : S1Fun b) (hP : HPred Γ fun w => P (w ·.succ) (w 0)) : HPred Γ (fun v => ∀ x < b v, P v x) := Definable.arithmetic_ball_lt hb hP
 private theorem hp_const (p : Prop) : HPred Γ (fun _ : Fin k → V => p) := Definable.const
-private theorem hp_eq : S1Fun a → S1Fun b → HPred Γ (fun v => a v = b v) := DefinableRel.comp (by definability)
-private theorem hp_le : S1Fun a → S1Fun b → HPred Γ (fun v => a v ≤ b v) := DefinableRel.comp (by definability)
-private theorem hp_p1 {P : V → Prop} [𝚺ᴬ₀-Predicate[V] P] : S1Fun a → HPred Γ (fun v => P (a v)) := DefinablePred.comp (by cases Γ <;> definability)
-private theorem hp_p2 {P : V → V → Prop} [𝚺ᴬ₀-Relation[V] P] : S1Fun a → S1Fun b → HPred Γ (fun v => P (a v) (b v)) := DefinableRel.comp (by cases Γ <;> definability)
-private theorem hp_p3_s1 {P : V → V → V → Prop} [𝚺ᴬ₁-Relation₃[V] P] : S1Fun a → S1Fun b → S1Fun c → HPred 𝚺 (fun v => P (a v) (b v) (c v)) := DefinableRel₃.comp (by definability)
+private theorem hp_eq : S1Fun a → S1Fun b → HPred Γ (fun v => a v = b v) := DefinableRel.comp (Definable.of_zero (Γ' := .delta) inferInstance)
+private theorem hp_le : S1Fun a → S1Fun b → HPred Γ (fun v => a v ≤ b v) := DefinableRel.comp (Definable.of_zero (Γ' := .delta) inferInstance)
+private theorem hp_p1 {P : V → Prop} [𝚺ᴬ₀-Predicate[V] P] : S1Fun a → HPred Γ (fun v => P (a v)) := DefinablePred.comp (Definable.of_zero (Γ' := 𝚺) inferInstance)
+private theorem hp_p2 {P : V → V → Prop} [𝚺ᴬ₀-Relation[V] P] : S1Fun a → S1Fun b → HPred Γ (fun v => P (a v) (b v)) := DefinableRel.comp (Definable.of_zero (Γ' := 𝚺) inferInstance)
+private theorem hp_p3_s1 {P : V → V → V → Prop} [𝚺ᴬ₁-Relation₃[V] P] : S1Fun a → S1Fun b → S1Fun c → HPred 𝚺 (fun v => P (a v) (b v) (c v)) := DefinableRel₃.comp inferInstance
 end FastH
 
 /-! ## Section 1: Monotone Exponential Domination in `𝗜𝚺₁` (Shared by `Nat` and `Peano`) -/
@@ -347,17 +348,10 @@ theorem circuit_clock_lt_exp {c k m : V} (hge : circuitClockThreshold c k ≤ m)
 theorem circuit_clock_lt_exp_nat {c k m : Nat}
     (hge : (circuitClockThreshold (V := Nat) c k : Nat) ≤ m) :
     c * ((ocIn (m + 1)).length + 1) ^ k < 2 ^ m := by
-  have hf : @LE.le Nat FFL.FirstOrder.Arithmetic.instLE_foundation
-      (circuitClockThreshold (V := Nat) c k) m :=
-    (Nat.le_iff_lt_or_eq.mp hge).elim Or.inr Or.inl
-  have hdom := circuit_clock_lt_exp (V := Nat) hf
-  have hlen : (wlen (testCircuitHFS (V := Nat) (m + 1)) : Nat) =
-      (ocIn (m + 1)).length := by
+  have hlen : (wlen (testCircuitHFS (V := Nat) (m + 1)) : Nat) = (ocIn (m + 1)).length := by
     rw [testCircuitHFS_nat, encodeWordNat_eq]; simp
-  have hlt : @LT.lt Nat instLTNat
-      (c * ((ocIn (m + 1)).length + 1) ^ k) (2 ^ m) := by
-    simpa only [hlen, power_nat, exp_nat_eq_two_pow, natCast_nat, OfNat.ofNat, One.one] using hdom
-  exact hlt
+  simpa only [hlen, power_nat, exp_nat_eq_two_pow, natCast_nat, OfNat.ofNat, One.one] using
+    circuit_clock_lt_exp (V := Nat) ((Nat.le_iff_lt_or_eq.mp hge).elim Or.inr Or.inl)
 
 end Domination
 
@@ -409,33 +403,27 @@ open Primrec in
 /-- Primitive-recursiveness of the stage transition function `stepCoded`. -/
 theorem stepCoded_primrec :
     Primrec (fun v : Nat × (Nat × CodedState) => stepCoded v.1 v.2.1 v.2.2) := by
-  let T := Nat × (Nat × CodedState)
-  have hp : Primrec (fun v : T => v.1) := fst
-  have hs : Primrec (fun v : T => v.2.1) := fst.comp snd
-  have hst : Primrec (fun v : T => v.2.2) := snd.comp snd
-  have hins : Primrec (fun v : T => v.2.2.1) := fst.comp hst
-  have hfrz : Primrec (fun v : T => v.2.2.2.1) := fst.comp (snd.comp hst)
-  have hmrk : Primrec (fun v : T => v.2.2.2.2) := snd.comp (snd.comp hst)
-  have he : Primrec (fun v : T => v.2.1 % v.1) := nat_mod.comp hs hp
-  have hm := nat_add.comp (nat_add.comp (nat_add.comp hp hs) (list_length.comp hfrz)) (const 2)
-  have hn := nat_add.comp hm (const 1)
-  have hfuel := ClockedDiagonal.pow_primrec.comp (const 2) hm
-  have hM := nat_add.comp (list_length.comp hfrz) hfuel
-  have hxs := OracleCircuitFresh.input_primrec.comp hn
-  have hcont : PrimrecPred (fun v : T => v.2.2.2.2.contains (v.2.1 % v.1) = true) :=
+  let hp : Primrec (fun v : Nat × (Nat × CodedState) => v.1) := fst
+  let hs : Primrec (fun v : Nat × (Nat × CodedState) => v.2.1) := fst.comp snd
+  let hst : Primrec (fun v : Nat × (Nat × CodedState) => v.2.2) := snd.comp snd
+  let hins := Primrec.fst.comp hst
+  let hfrz := Primrec.fst.comp (Primrec.snd.comp hst)
+  let hmrk := Primrec.snd.comp (Primrec.snd.comp hst)
+  let he := nat_mod.comp hs hp
+  let hm := nat_add.comp (nat_add.comp (nat_add.comp hp hs) (list_length.comp hfrz)) (const 2)
+  let hfuel := ClockedDiagonal.pow_primrec.comp (const 2) hm
+  let hargs := hins.pair (he.pair ((OracleCircuitFresh.input_primrec.comp (nat_add.comp hm (const 1))).pair hfuel))
+  let hqs := (transcriptFinite_primrec bstar bstar_primrec).comp hargs
+  let hblk := FreshBlock.candidates_primrec.comp (nat_add.comp hm (const 1)) (nat_add.comp (list_length.comp hfrz) hfuel)
+  let hfb := list_append.comp hfrz hqs
+  let hcont : PrimrecPred (fun v : Nat × (Nat × CodedState) => v.2.2.2.2.contains (v.2.1 % v.1) = true) :=
     (Primrec.eq.exists_mem_list.comp hmrk he).of_eq fun _ => by simp
-  have hargs := hins.pair (he.pair (hxs.pair hfuel))
-  have hev := (evalFinite_primrec bstar bstar_primrec).comp hargs
-  have hqs := (transcriptFinite_primrec bstar bstar_primrec).comp hargs
-  have hblk := FreshBlock.candidates_primrec.comp hn hM
-  have hfb := list_append.comp hfrz hqs
-  have hfrz' := list_append.comp hfb hblk
-  have hmrk' := list_append.comp hmrk (list_cons.comp he (const []))
-  have hfc := FreshBlock.freshChoice_primrec.comp hblk hfb
-  have hins_false := option_casesOn hfc hins (list_append.comp (hins.comp fst) (list_cons.comp snd (const []))).to₂
-  have hfire := (Primrec.ite (Primrec.eq.comp snd (const true)) (hins.comp fst) (hins_false.comp fst)).pair
-    ((hfrz'.comp fst).pair (hmrk'.comp fst))
-  exact (Primrec.ite (Primrec.eq.comp hp (const 0)) hst (Primrec.ite hcont hst (option_casesOn hev hst hfire.to₂))).of_eq fun ⟨p, s, st⟩ => by
+  let hfire := (Primrec.ite (Primrec.eq.comp snd (const true)) (hins.comp fst)
+      ((option_casesOn (FreshBlock.freshChoice_primrec.comp hblk hfb) hins
+        (list_append.comp (hins.comp fst) (list_cons.comp snd (const []))).to₂).comp fst)).pair
+    (((list_append.comp hfb hblk).comp fst).pair ((list_append.comp hmrk (list_cons.comp he (const []))).comp fst))
+  exact (Primrec.ite (Primrec.eq.comp hp (const 0)) hst
+    (Primrec.ite hcont hst (option_casesOn ((evalFinite_primrec bstar bstar_primrec).comp hargs) hst hfire.to₂))).of_eq fun ⟨p, s, st⟩ => by
     unfold stepCoded; dsimp only; split_ifs <;> try rfl
     set m := p + s + st.2.1.length + 2
     cases evalCode (s % p) (fB st.1) (ocIn (m + 1)) (2 ^ m) with
@@ -483,6 +471,22 @@ def stagePlan (p : Nat) (hp : 0 < p) (s : Nat) :
           (fbC n M)))
   else none
 
+private theorem nat_lt_m2 (a b c : Nat) : c < a + b + c + 2 :=
+  Nat.lt_of_lt_of_le (Nat.lt_succ_of_le (Nat.le_add_left c _)) (Nat.le_add_right _ 1)
+private theorem nat_lt4_p {p s l : Nat} : p < p + s + l + 4 :=
+  Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_add_right p s) (Nat.le_add_right _ l)) (Nat.lt_add_of_pos_right (by decide : 0 < 4))
+private theorem nat_lt4_s {p s l : Nat} : s < p + s + l + 4 :=
+  Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_add_left s p) (Nat.le_add_right _ l)) (Nat.lt_add_of_pos_right (by decide : 0 < 4))
+private theorem nat_lt4_l {p s l : Nat} : l < p + s + l + 4 :=
+  Nat.lt_of_le_of_lt (Nat.le_add_left l (p + s)) (Nat.lt_add_of_pos_right (by decide : 0 < 4))
+private theorem nat_lt_pow2 (a : Nat) : a + 3 < 2 ^ (a + 2) := by
+  induction a with
+  | zero => decide
+  | succ k ih => rw [Nat.add_right_comm, Nat.pow_succ, Nat.mul_two]; exact Nat.add_lt_add_of_lt_of_le ih Nat.one_le_two_pow
+private theorem nat_le_app3 {α : Type*} (a b c : List α) : a.length ≤ (a ++ b ++ c).length := by
+  rw [List.length_append, List.length_append]; exact Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ _)
+
+set_option maxHeartbeats 400000 in
 private theorem iterate_sync_states {p : Nat} (hp : 0 < p) (s : Nat) :
     let st := itC p s
     let ms := OracleLimit.states b0 (stagePlan p hp) s
@@ -505,7 +509,7 @@ private theorem iterate_sync_states {p : Nat} (hp : 0 < p) (s : Nat) :
         exact ⟨fun h => ⟨⟨e, Nat.mod_lt s hp⟩, h, rfl⟩, by rintro ⟨⟨_, _⟩, hd, rfl⟩; exact hd⟩
       cases hev : evalCode e (fB st.1) xs fuel with
       | none =>
-          have hplan : stagePlan p hp s = none := by simp [stagePlan, st, e, m, n, fuel, M, xs, hev]
+          have hplan : stagePlan p hp s = none := by simp [stagePlan, st, e, m, n, fuel, xs, hev]
           have hstep : stepCoded p s st = st := by so [stepCoded, hp0, ↓reduceIte, e, m, n, fuel, M, xs, hev]; split <;> rfl
           rw [hplan, hstep]; simpa [OracleLimit.update] using ⟨horacle, hfrz, hins_rev, hmrk_rev, hinv⟩
       | some b =>
@@ -531,7 +535,7 @@ private theorem iterate_sync_states {p : Nat} (hp : 0 < p) (s : Nat) :
             have hsel : FiniteOracleStages.selected ms.current r = if b then none else fCh blk (st.2.1 ++ qs) := by
               unfold FiniteOracleStages.selected; rw [hans, hqs, hfrz]; rfl
             have hkeep : ∀ w ∈ st.1, (∃ z, w = true :: z) ∧ p < w.length ∧ w.length ≤ (st.2.1 ++ qs ++ blk).length := fun w hw => by
-              obtain ⟨hz, hp_lt, hle⟩ := hinv w hw; exact ⟨hz, hp_lt, by so [List.length_append]; omega⟩
+              obtain ⟨hz, hp_lt, hle⟩ := hinv w hw; exact ⟨hz, hp_lt, Nat.le_trans hle (nat_le_app3 _ _ _)⟩
             cases hb : b
             · so [hb, Bool.false_eq_true, ↓reduceIte] at hsel ⊢
               cases hfc : fCh blk (st.2.1 ++ qs) with
@@ -546,10 +550,14 @@ private theorem iterate_sync_states {p : Nat} (hp : 0 < p) (s : Nat) :
                   exact hw.elim (hkeep w) fun heq => by
                     subst heq
                     obtain ⟨z, hz_len, hq_eq⟩ := FreshBlock.candidate_in_block n M w (FiniteOracleStages.freshChoice_sound _ _ hfc).1
-                    have : m < 2 ^ m := Nat.lt_two_pow_self
                     have hbl : blk.length = M + 1 := FreshBlock.candidates_length n M
-                    have hwl : w.length = n + 1 := by simp [hq_eq, hz_len]
-                    exact ⟨⟨z, hq_eq⟩, by so [n, m] at hwl; omega, by so [List.length_append, hbl, M, fuel, n] at hwl ⊢; omega⟩
+                    have hwl : w.length = p + s + st.2.1.length + 4 := by simp [hq_eq, hz_len, n, m]
+                    have hle_frz' : w.length ≤ (st.2.1 ++ qs ++ blk).length := by
+                      rw [hwl, List.length_append, List.length_append, hbl]
+                      dsimp only [M, fuel]
+                      exact Nat.le_trans (Nat.succ_le_of_lt (nat_lt_pow2 (p + s + st.2.1.length)))
+                        (Nat.le_trans (Nat.le_add_left _ _) (Nat.le_trans (Nat.le_succ _) (Nat.le_add_left _ _)))
+                    exact ⟨⟨z, hq_eq⟩, hwl ▸ nat_lt4_p, hle_frz'⟩
             · so [hb, ↓reduceIte] at hsel ⊢
               rw [FiniteOracleStages.advance, hsel, hfrz, hqs]
               exact ⟨horacle, rfl, hins_rev, by simp [hmrk_rev], hkeep⟩
@@ -567,16 +575,14 @@ private theorem stagePlan_block_length {p : Nat} (hp : 0 < p) {s : Nat} {e : Fin
   unfold stagePlan at hplan; dsimp only at hplan
   split at hplan
   · obtain ⟨_, rfl⟩ := Prod.mk.inj (Option.some.inj hplan)
-    have hlen := FreshBlock.candidate_length _ _ q hq
-    omega
+    exact (FreshBlock.candidate_length _ _ q hq).symm
   · contradiction
 
 /-- Every fresh candidate inserted by `stagePlan p hp` at stage `s` has length strictly greater than `s`. -/
 theorem stagePlan_lengthGuard {p : Nat} (hp : 0 < p) :
     OracleLimit.LengthGuard List.length (stagePlan p hp) := by
   intro s e r hplan q hq
-  have := stagePlan_block_length hp hplan hq
-  omega
+  rw [← stagePlan_block_length hp hplan hq]; exact nat_lt4_s
 
 /-- Prefix preservation: `allClockFamily p` agrees with `bstar` on all words of length `≤ p`. -/
 theorem allClockFamily_prefix (p : Nat) (q : Word) (hq : q.length ≤ p) :
@@ -584,10 +590,9 @@ theorem allClockFamily_prefix (p : Nat) (q : Word) (hq : q.length ≤ p) :
   rcases Nat.eq_zero_or_pos p with rfl | hp
   · exact allClockFamily_zero q
   · rw [allClockFamily_eq_finalOracle hp]
-    refine OracleLimit.finalOracle_prefix b0 (stagePlan p hp) List.length (p + 1) ?_ q (by omega)
+    refine OracleLimit.finalOracle_prefix b0 (stagePlan p hp) List.length (p + 1) ?_ q (Nat.lt_succ_of_le hq)
     intro s e r hplan w hw
-    have := stagePlan_block_length hp hplan hw
-    omega
+    rw [← stagePlan_block_length hp hplan hw]; exact nat_lt4_p
 
 /-- Finite reserved support: for every `p`, `allClockFamily p` equals `finiteOracle bstar S`
 for some reserved table `S` of length `≤ p`. -/
@@ -650,7 +655,7 @@ private theorem iterate_frz_len_mono (p : Nat) {s t : Nat} (hst : s ≤ t) :
   | succ t _ ih =>
       refine Nat.le_trans ih ?_; dsimp only [itC, OracleLimit.iterate, stepCoded]
       repeat (split; · exact Nat.le_refl _)
-      so [List.length_append]; omega
+      exact nat_le_app3 _ _ _
 
 private theorem stepCoded_mem_ins {p s : Nat} {st : CodedState} {w : Word}
     (hw : w ∈ (stepCoded p s st).1) :
@@ -668,7 +673,7 @@ private theorem stepCoded_mem_ins {p s : Nat} {st : CodedState} {w : Word}
         | none => rw [hfc] at hw; exact Or.inl hw
         | some q =>
           rw [hfc] at hw; so [List.mem_append, List.mem_singleton] at hw
-          exact hw.elim Or.inl fun hq => Or.inr (by subst hq; have := FreshBlock.candidate_length _ _ w (FiniteOracleStages.freshChoice_sound _ _ hfc).1; omega)
+          exact hw.elim Or.inl fun hq => Or.inr (hq ▸ FreshBlock.candidate_length _ _ q (FiniteOracleStages.freshChoice_sound _ _ hfc).1)
       · exact Or.inl hw
 
 private theorem firing_stage_defeats {p : Nat} (hp : 0 < p) {s : Nat}
@@ -693,8 +698,8 @@ private theorem firing_stage_defeats {p : Nat} (hp : 0 < p) {s : Nat}
   have hsync_s1 := iterate_sync_states hp (s + 1)
   have hm_lt_pow : m < 2 ^ m := Nat.lt_two_pow_self
   have hM_lt : M < 2 ^ n := by
-    have h2n : 2 ^ n = 2 ^ m + 2 ^ m := by dsimp only [n]; rw [Nat.pow_succ]; omega
-    dsimp only [M, fuel]; omega
+    have hst_lt : st.2.1.length < fuel := Nat.lt_trans (nat_lt_m2 p s _) hm_lt_pow
+    dsimp only [M, n]; rw [Nat.pow_succ, Nat.mul_two]; exact Nat.add_lt_add_right hst_lt fuel
   set qs := transcriptCode e (fB st.1) xs fuel
   set blk := fbC n M
   have hstep_frz : (itC p (s + 1)).2.1 = st.2.1 ++ qs ++ blk := by
@@ -704,7 +709,7 @@ private theorem firing_stage_defeats {p : Nat} (hp : 0 < p) {s : Nat}
     intro q hq; rw [hsync_s1.2.1, hstep_frz]; simp [hq]
   have hqs_len : qs.length ≤ fuel := transcriptCode_length_le _ _ _ _
   have hfb_lt : (st.2.1 ++ qs).length < blk.length := by
-    rw [List.length_append, FreshBlock.candidates_length]; dsimp only [M]; omega
+    rw [List.length_append, FreshBlock.candidates_length]; exact Nat.lt_succ_of_le (Nat.add_le_add_left hqs_len _)
   obtain ⟨q_ch, hfc⟩ := FiniteOracleStages.freshChoice_exists blk (st.2.1 ++ qs)
     (FreshBlock.candidates_nodup n M hM_lt) hfb_lt
   obtain ⟨hq_blk, hq_nfb⟩ := FiniteOracleStages.freshChoice_sound blk (st.2.1 ++ qs) hfc
@@ -725,7 +730,7 @@ private theorem firing_stage_defeats {p : Nat} (hp : 0 < p) {s : Nat}
     · have hstep_ins : (stepCoded p s st).1 = st.1 := by
         unfold stepCoded; so [hp0, ↓reduceIte, e, m, n, fuel, M, xs, hfresh, Bool.false_eq_true, hev, hb₀]
       rw [hstep_ins]
-  have hsub1 : n - 1 = m := by omega
+  have hsub1 : n - 1 = m := Nat.add_sub_cancel m 1
   refine ⟨by simpa only [hsub1] using heval_final, ?_⟩
   cases hb₀ : b₀
   · so [hb₀, Bool.false_eq_true, false_iff, Classical.not_not]
@@ -752,25 +757,26 @@ private theorem firing_stage_defeats {p : Nat} (hp : 0 < p) {s : Nat}
       unfold stepCoded; so [hp0, ↓reduceIte, e, m, n, fuel, M, xs, hfresh, Bool.false_eq_true, hev, hb₀]
     have hfrz_s1_ge : n + 1 ≤ (itC p (s + 1)).2.1.length := by
       rw [hstep_frz, List.length_append, List.length_append, FreshBlock.candidates_length]
-      dsimp only [M, fuel, n]; omega
+      dsimp only [M, fuel]
+      exact Nat.le_trans (Nat.succ_le_of_lt (nat_lt_pow2 (p + s + st.2.1.length)))
+        (Nat.le_trans (Nat.le_add_left _ _) (Nat.le_trans (Nat.le_succ _) (Nat.le_add_left _ _)))
     have hno_ins : ∀ k, w ∉ (itC p k).1 := by
       intro k
       rcases Nat.lt_or_ge k (s + 1) with hlt | hge
       · intro hmem
-        have hmem_s := iterate_ins_mono p (Nat.le_of_lt_succ hlt) hmem
-        have hle : w.length ≤ st.2.1.length := (hsync_s.2.2.2.2 w hmem_s).2.2
-        dsimp only [n, m] at hw_len; omega
+        exact Nat.not_le_of_lt (hw_len ▸ Nat.lt_trans (nat_lt_m2 p s _) (Nat.lt_succ_of_le (Nat.le_succ _)))
+          (hsync_s.2.2.2.2 w (iterate_ins_mono p (Nat.le_of_lt_succ hlt) hmem)).2.2
       · induction k, hge using Nat.le_induction with
         | base =>
             rw [hstep_ins]; intro hmem
-            have hle : w.length ≤ st.2.1.length := (hsync_s.2.2.2.2 w hmem).2.2
-            dsimp only [n, m] at hw_len; omega
+            exact Nat.not_le_of_lt (hw_len ▸ Nat.lt_trans (nat_lt_m2 p s _) (Nat.lt_succ_of_le (Nat.le_succ _)))
+              (hsync_s.2.2.2.2 w hmem).2.2
         | succ k hge ih =>
             intro hmem
             rcases stepCoded_mem_ins hmem with hprev | hlen_eq
             · exact ih hprev
             · have hfrz_ge := Nat.le_trans hfrz_s1_ge (iterate_frz_len_mono p hge)
-              dsimp only [itC] at hfrz_ge; omega
+              exact Nat.ne_of_lt (hw_len ▸ Nat.lt_of_le_of_lt hfrz_ge nat_lt4_l) hlen_eq
     have hno_w := hno_ins (w.length + 1)
     have hfalse : allClockFamily p w = false := by
       unfold allClockFamily OracleLimit.boundedMembership readCoded finiteOracle
@@ -823,9 +829,7 @@ theorem allClockFamily_defeats_program_and_bound {p e : Nat} (hp : 1 ≤ p) (he 
   let s : Nat := e + N * p
   have hs_mod : s % p = e := by
     dsimp only [s]; rw [Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt he]
-  have hN_le_s : N ≤ s := by
-    have : N * 1 ≤ N * p := Nat.mul_le_mul_left N hp
-    dsimp only [s]; omega
+  have hN_le_s : N ≤ s := Nat.le_trans (Nat.le_mul_of_pos_right N hp) (Nat.le_add_left _ e)
   have ht_le_s : t_stab ≤ s := Nat.le_trans (Nat.le_max_left _ _) hN_le_s
   set st_s := itC p s
   set m_s := p + s + st_s.2.1.length + 2
@@ -837,9 +841,8 @@ theorem allClockFamily_defeats_program_and_bound {p e : Nat} (hp : 1 ≤ p) (he 
       congrFun (OracleLimit.finalOracle_eq_stable b0 (stagePlan p hp0) List.length
         (stagePlan_lengthGuard hp0) t_stab hstab) q,
       ← hstab s ht_le_s, (iterate_sync_states hp0 s).1]
-  have hthresh : circuitClockThreshold (V := Nat) c k ≤ m_s := by
-    have : circuitClockThreshold (V := Nat) c k ≤ N := Nat.le_max_right _ _
-    dsimp only [m_s]; omega
+  have hthresh : circuitClockThreshold (V := Nat) c k ≤ m_s :=
+    Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans hN_le_s (Nat.le_trans (Nat.le_add_left _ _) (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ 2))))
   have hdom_nat : c * (xs_s.length + 1) ^ k < 2 ^ m_s :=
     circuit_clock_lt_exp_nat hthresh
   obtain ⟨b_big, hbig_eval, _⟩ := hcorr xs_s
@@ -870,7 +873,7 @@ theorem allClockFamily_defeats_program_and_bound {p e : Nat} (hp : 1 ≤ p) (he 
   have hb_eq : b₀ = b₁ := evalCode_unique hf_eval hc_eval
   subst hb_eq
   dsimp only [xs₀] at hc_iff
-  cases b₀ <;> simp_all
+  exact (fun h => let p := h.mp fun p => h.mpr p p; h.mpr p p) (hf_iff.symm.trans hc_iff)
 
 /-- External raw-program all-clock defeat: for every `p ≥ 1` and `e < p`, no polynomial clock
 `(c, k)` allows raw program `e` to decide `OracleCircuit.Sat (allClockFamily p)`. -/
@@ -931,21 +934,16 @@ theorem appendSeq_znth_right {u : V} (hu : Seq u) (v : V) {j : V} (hj : j < lh v
 /-- `TableMem (appendSeq u v) x` holds iff `TableMem u x ∨ TableMem v x`. -/
 theorem tableMem_appendSeq {u v : V} (hu : Seq u) (hv : Seq v) (x : V) :
     TableMem (appendSeq u v) x ↔ TableMem u x ∨ TableMem v x := by
-  have hs := appendSeq_seq hu v
-  have hl := appendSeq_lh hu v
-  so [TableMem, hu, hv, hs, hl, true_and]
+  so [TableMem, hu, hv, appendSeq_seq hu v, appendSeq_lh hu v, true_and]
   constructor
-  · rintro ⟨i, hi, hzi⟩
-    by_cases hiu : i < lh u
+  · rintro ⟨i, hi, hzi⟩; by_cases hiu : i < lh u
     · exact Or.inl ⟨i, hiu, by rwa [appendSeq_znth_left hu v hiu] at hzi⟩
     · obtain ⟨j, rfl⟩ := ex_add (not_lt.mp hiu)
-      have hj : j < lh v := by
-        by_contra hge
-        exact not_lt_of_ge (add_le_add_right (not_lt.mp hge) (lh u)) hi
+      have hj : j < lh v := lt_of_not_ge fun hge => not_lt_of_ge (add_le_add_right hge _) hi
       exact Or.inr ⟨j, hj, by rwa [appendSeq_znth_right hu v hj] at hzi⟩
   · rintro (⟨i, hi, hzi⟩ | ⟨j, hj, hzj⟩)
     · exact ⟨i, lt_of_lt_of_le hi le_self_add, (appendSeq_znth_left hu v hi).trans hzi⟩
-    · exact ⟨lh u + j, add_lt_add_right hj (lh u), (appendSeq_znth_right hu v hj).trans hzj⟩
+    · exact ⟨lh u + j, add_lt_add_right hj _, (appendSeq_znth_right hu v hj).trans hzj⟩
 
 /-- Internal HFS word encoding `1 :: bitsHFS n j` (`j`-th reserved candidate word of length `n + 1`). -/
 noncomputable def candWordHFS (n j : V) : V := prependBit 1 (bitsHFS n j)
@@ -992,7 +990,11 @@ theorem candWordHFS_inj_lt_exp {n j₁ j₂ : V}
       prependBit_znth_succ one_lt_two _ hl₁, prependBit_znth_succ one_lt_two _ hl₂,
       norm_of_word (bitsHFS_word n j₁), norm_of_word (bitsHFS_word n j₂),
       bitsHFS_znth j₁ n i hi, bitsHFS_znth j₂ n i hi] at hz
-    by_cases hm₁ : i ∈ j₁ <;> by_cases hm₂ : i ∈ j₂ <;> simp_all
+    by_cases hm₁ : i ∈ j₁ <;> by_cases hm₂ : i ∈ j₂ <;> simp only [hm₁, hm₂, ↓reduceIte] at hz
+    · exact iff_of_true hm₁ hm₂
+    · exact False.elim (Arithmetic.one_ne_zero hz)
+    · exact False.elim (Arithmetic.one_ne_zero hz.symm)
+    · exact iff_of_false hm₁ hm₂
   · exact iff_of_false (fun hm => hi (lt_exp_iff.mp h₁ i hm))
       (fun hm => hi (lt_exp_iff.mp h₂ i hm))
 
@@ -1113,10 +1115,11 @@ open scoped Classical in
 noncomputable def freshChoiceConstruction : PR.Construction V freshChoiceBlueprint where
   zero := fun _ => 0
   succ := fun p j z => freshChoiceStep (p 0) (p 1) j z
-  zero_defined := .mk fun _ => by simp [freshChoiceBlueprint]
+  zero_defined := .mk fun _ => by delta freshChoiceBlueprint; rw [bp_zero, v_mkS]; eval_sigma
   succ_defined := .mk fun v => by
-    simp [freshChoiceBlueprint, freshChoiceStep]
-    by_cases hz : v 1 = 0 <;> by_cases ht : TableMem (v 4) (znth (v 3) (v 2)) <;> simp [hz, ht]
+    delta freshChoiceBlueprint; rw [bp_succ, v_mkS]; unfold freshChoiceStep; eval_sigma; rw [exists_eq_left]
+    by_cases hz : v 1 = 0 <;> by_cases ht : TableMem (v 4) (znth (v 3) (v 2)) <;>
+      so [hz, ht, ne_eq_v, not_false_eq_true, not_true_eq_false, ↓reduceIte, true_and, false_and, or_false, false_or]
 
 /-- Prefix scan result of `freshChoiceConstruction` over the first `k` entries of `blk`. -/
 noncomputable def freshChoiceIter (blk fb k : V) : V :=
@@ -1211,8 +1214,7 @@ theorem freshChoiceIter_spec (blk fb : V) :
         · exact ht
       · exact Or.inr ⟨k, lt_add_one k, by simp [freshChoiceStep, hz0, ht], ht, hall⟩
     · refine Or.inr ⟨j, lt_trans hj (lt_add_one k), ?_, hnm, hprev⟩
-      have hne : freshChoiceIter blk fb k ≠ 0 := by rw [hzj]; simp
-      simp [freshChoiceStep, hne, hzj]
+      simp [freshChoiceStep, hzj]
 
 /-- Soundness of `freshChoiceHFS`: returning `w + 1` guarantees `w` is an entry of `blk` not in `fb`. -/
 theorem freshChoiceHFS_sound {blk fb w : V} (h : freshChoiceHFS blk fb = w + 1) :
@@ -1350,7 +1352,7 @@ def prepStageDef : S1 4 := .mkSigma
 /-- Evaluation equivalence for `prepStageDef` in `V`. -/
 @[simp] theorem prepStageDef_eval (pr p s st : V) :
     prepStageDef.val.Evalb ![pr, p, s, st] ↔ pr = prepStage p s st := by
-  unfold prepStageDef prepStage; dsimp only; eval_sigma
+  unfold prepStageDef prepStage; eval_sigma
   exact ⟨by rintro ⟨_, _, _, _, _, h1, h2, h3, h4, h5, _, _, _, h6, h7, h8, h9⟩; rw [h9, h8, h7, h6, h5, h4, h3, h2, h1],
     fun hr => ⟨_, _, _, _, _, rfl, rfl, rfl, rfl, rfl, _, _, _, rfl, rfl, rfl, hr⟩⟩
 
@@ -1374,8 +1376,7 @@ def skipStageFlagDef : S1 4 := .mkSigma
   classical
   unfold skipStageFlagDef skipStageFlag; eval_sigma
   have aux : ∀ e ev : V, (((p = 0 ∨ SeqHas mrk e ∨ ev = 0) ∧ fl = 1) ∨ (¬p = 0 ∧ ¬SeqHas mrk e ∧ ¬ev = 0 ∧ fl = 0)) ↔
-      fl = if p = 0 ∨ SeqHas mrk e ∨ ev = 0 then 1 else 0 := fun e ev => by
-    simpa only [not_or, and_assoc] using ite_iff (r := fl) (a := (1 : V)) (b := 0) (P := p = 0 ∨ SeqHas mrk e ∨ ev = 0)
+      fl = if p = 0 ∨ SeqHas mrk e ∨ ev = 0 then 1 else 0 := fun e ev => by simpa only [not_or, and_assoc] using ite_iff (P := p = 0 ∨ SeqHas mrk e ∨ ev = 0)
   exact ⟨by unfold_ex_bwd; exact (aux _ _).mp (by assumption), by intro hr; intro_ex_eqs; exact (aux _ _).mpr hr⟩
 
 instance skipStageFlag_defined : 𝚺ᴬ₁-Function₃[V] skipStageFlag via skipStageFlagDef :=
@@ -1571,7 +1572,7 @@ noncomputable def stageRun (ins e m : V) : V :=
 
 private theorem fun_eq_vec_five {α : Type*} (v : Fin 5 → α) :
     v = ![v 0, v 1, v 2, v 3, v 4] :=
-  funext fun | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl | ⟨2, _⟩ => rfl | ⟨3, _⟩ => rfl | ⟨4, _⟩ => rfl
+  funext (Fin.cases rfl (Fin.cases rfl (Fin.cases rfl (Fin.cases rfl (Fin.cases rfl (fun i => Fin.elim0 i))))))
 
 /-- Evaluation equivalence for `stageRunDef` in `V`. -/
 @[simp] theorem stageRunDef_eval (run ins e m : V) :
@@ -1633,9 +1634,9 @@ noncomputable def stageStateConstructionOf
     PR.Construction V (stageStateBlueprintOf RunDef AppStDef) where
   zero := fun _ => ⟪0, ⟪0, 0⟫⟫
   succ := fun v s st => stepStateVal FBVal hFB (v 0) s st
-  zero_defined := .mk fun _ => by simp [stageStateBlueprintOf]
+  zero_defined := .mk fun _ => by delta stageStateBlueprintOf; rw [bp_zero, v_mkS]; eval_sigma; ex_eq_iff
   succ_defined := .mk fun v => by
-    unfold stageStateBlueprintOf stepStateVal; dsimp only; eval_sigma; ex_eq_iff
+    delta stageStateBlueprintOf; rw [bp_succ, v_mkS]; unfold stepStateVal; dsimp only; eval_sigma; ex_eq_iff
 
 end WithFB1
 
@@ -1769,20 +1770,18 @@ private def stageInvDef : 𝚺ᴬ₀.Semisentence 2 := .mkSigma
 
 private theorem stageInvDef_eval (st p : V) :
     stageInvDef.val.Evalb ![st, p] ↔ StageInv st p := by
-  unfold stageInvDef StageInv; dsimp only; eval_sigma; so [ne_eq, lt_succ_iff_le]
-  set ins := π₁ st; set tail := π₂ st; set frz := π₁ tail; set mrk := π₂ tail
-  set li := lh ins; set lf := lh frz; set lm := lh mrk
+  unfold stageInvDef StageInv; eval_sigma; so [ne_eq_v, lt_succ_eq_le]
   constructor
   · rintro ⟨_, _, _, _, _, _, _, _, rfl, rfl, rfl, rfl, h1, h2, h3, _, _, _, _, _, _, rfl, rfl, rfl, h4, h5, h6, h7⟩
     exact ⟨h1, h2, h3, h4, fun i hi => (ex_le2 (c := lh) (znth_le_self _ _) (lh_bound _)).mp (h5 i hi),
       fun i hi => (ex_le1 (znth_le_self _ _)).mp (h6 i hi),
-      fun i hi j hj hij => (ex_le2 (c := fun _ => znth mrk j) (znth_le_self _ _) (znth_le_self _ _)).mp (h7 i hi j hj hij)⟩
+      fun i hi j hj hij => (ex_le2 (c := fun _ => znth (π₂ (π₂ st)) j) (znth_le_self _ _) (znth_le_self _ _)).mp (h7 i hi j hj hij)⟩
   · rintro ⟨h1, h2, h3, h4, h5, h6, h7⟩
-    exact ⟨ins, pi₁_le_self _, tail, pi₂_le_self _, frz, pi₁_le_self _, mrk, pi₂_le_self _,
-      rfl, rfl, rfl, rfl, h1, h2, h3, li, lh_bound _, lf, lh_bound _, lm, lh_bound _, rfl, rfl, rfl, h4,
+    exact ⟨_, pi₁_le_self _, _, pi₂_le_self _, _, pi₁_le_self _, _, pi₂_le_self _,
+      rfl, rfl, rfl, rfl, h1, h2, h3, _, lh_bound _, _, lh_bound _, _, lh_bound _, rfl, rfl, rfl, h4,
       fun i hi => (ex_le2 (c := lh) (znth_le_self _ _) (lh_bound _)).mpr (h5 i hi),
       fun i hi => (ex_le1 (znth_le_self _ _)).mpr (h6 i hi),
-      fun i hi j hj hij => (ex_le2 (c := fun _ => znth mrk j) (znth_le_self _ _) (znth_le_self _ _)).mpr (h7 i hi j hj hij)⟩
+      fun i hi j hj hij => (ex_le2 (c := fun _ => znth (π₂ (π₂ st)) j) (znth_le_self _ _) (znth_le_self _ _)).mpr (h7 i hi j hj hij)⟩
 
 private instance stageInv_defined : 𝚺ᴬ₀-Relation[V] StageInv via stageInvDef := defR2_0 stageInvDef_eval
 private instance stageInv_definable : 𝚺ᴬ₀-Relation[V] StageInv := stageInv_defined.to_definable
@@ -1811,23 +1810,20 @@ theorem stageStateOf_inv (p s : V) :
     rw [stageStateOf_succ, stepStateVal_eq]
     by_cases hp : p = 0; · simpa [hp] using ih
     dsimp only; set st := stageStateOf FBVal hFB p s
-    by_cases hm : SeqHas (π₂ (π₂ st)) (s % p); · simpa [hp, hm] using ih
-    by_cases hev : evalOracle FBVal hFB (π₁ st) (s % p) (testCircuitHFS (p + s + lh (π₁ (π₂ st)) + 2 + 1)) (Exp.exp (p + s + lh (π₁ (π₂ st)) + 2)) = 0
-    · simpa [hp, hm, hev] using ih
-    so [hp, hm, hev, ↓reduceIte]
-    rcases ih with ⟨hres, hfrz_s, hmrk_s, hl_le, hins_len, hmrk_lt, hmrk_nd⟩
     set ins := π₁ st; set frz := π₁ (π₂ st); set mrk := π₂ (π₂ st)
     set e := s % p; set lf := lh frz; set m := p + s + lf + 2; set n := m + 1
     set fuel := Exp.exp m; set M := lf + fuel; set xs := testCircuitHFS n
+    by_cases hm : SeqHas mrk e; · simpa [hp, hm] using ih
+    by_cases hev : evalOracle FBVal hFB ins e xs fuel = 0; · simpa [hp, hm, hev] using ih
+    so [hp, hm, hev, ↓reduceIte]
+    rcases ih with ⟨hres, hfrz_s, hmrk_s, hl_le, hins_len, hmrk_lt, hmrk_nd⟩
     set ev := evalOracle FBVal hFB ins e xs fuel; set qs := transcriptOracle FBVal hFB ins e xs fuel
     set blk := candidatesHFS n M; set fb := appendSeq frz qs; set frz' := appendSeq fb blk
     set mrk' := mrk ⁀' e; set fc := freshChoiceHFS blk fb
     set ins' := if ev = 1 then (if fc = 0 then ins else ins ⁀' (fc - 1)) else ins
     have hfb_s := appendSeq_seq hfrz_s qs; have hfrz'_s := appendSeq_seq hfb_s blk; have hmrk'_s := hmrk_s.seqCons e
-    have hlf_le_frz' : lf + (M + 1) ≤ lh frz' := by
-      rw [appendSeq_lh hfb_s, appendSeq_lh hfrz_s, candidatesHFS_lh]; exact add_le_add_left le_self_add _
-    have hn1_le_frz' : n + 1 ≤ lh frz' := le_trans (le_trans (by
-      rw [show lf + (lf + (m + 1) + 1) = (n + 1) + 2 * lf by dsimp only [n]; oring]; exact le_self_add)
+    have hlf_le_frz' : lf + (M + 1) ≤ lh frz' := by rw [appendSeq_lh hfb_s, appendSeq_lh hfrz_s, candidatesHFS_lh]; exact add_le_add_left le_self_add _
+    have hn1_le_frz' : n + 1 ≤ lh frz' := le_trans (le_trans (by rw [show lf + (lf + (m + 1) + 1) = (n + 1) + 2 * lf by dsimp only [n]; oring]; exact le_self_add)
       (add_le_add_right (add_le_add_left (add_le_add_right (succ_le_iff_lt.mpr (by dsimp only [fuel]; rw [← power_two_eq_exp]; exact self_lt_two_power m)) lf) 1) lf)) hlf_le_frz'
     have hlf_old : lf ≤ lh frz' := le_trans le_self_add hlf_le_frz'
     have hmrk'_lt : ∀ i < lh mrk', p ≠ 0 ∧ znth mrk' i < p := fun i hi =>
@@ -1849,8 +1845,7 @@ theorem stageStateOf_inv (p s : V) :
     · rw [heq]; exact ⟨hres, hfrz'_s, hmrk'_s, le_trans hl_le (hmrk_s.lh_seqCons e ▸ le_of_lt (lt_add_one _)),
         fun i hi => ⟨(hins_len i hi).1, le_trans (hins_len i hi).2 hlf_old⟩, hmrk'_lt, hmrk'_nd⟩
     · rw [heq]; have hcw_l := candWordHFS_lh n j
-      have hp_lt_cw : p < lh (candWordHFS n j) := by
-        rw [hcw_l, show n + 1 = p + 1 + (s + lf + 3) by dsimp only [n, m]; oring]; exact lt_of_lt_of_le (lt_add_one p) le_self_add
+      have hp_lt_cw : p < lh (candWordHFS n j) := by rw [hcw_l, show n + 1 = p + 1 + (s + lf + 3) by dsimp only [n, m]; oring]; exact lt_of_lt_of_le (lt_add_one p) le_self_add
       refine ⟨⟨hres.1.seqCons _, fun i hi => (lt_sc (hres.1.lh_seqCons _ ▸ hi)).elim
         (fun h => (znth_append_old hres.1 h _).symm ▸ hres.2 i h)
         fun h => h ▸ (znth_append_last hres.1 _).symm ▸ ⟨candWordHFS_word n j, hcw_l ▸ lt_of_lt_of_le Arithmetic.zero_lt_one le_add_self, candWordHFS_znth_zero n j⟩⟩,
@@ -1867,32 +1862,23 @@ theorem stepStateVal_ins_cases (p s : V) :
       ∃ j < lh (π₁ (π₂ st)) + Exp.exp (p + s + lh (π₁ (π₂ st)) + 2) + 1,
         π₁ st' = π₁ st ⁀' candWordHFS (p + s + lh (π₁ (π₂ st)) + 3) j := by
   classical
-  dsimp only
-  rw [stageStateOf_succ, stepStateVal_eq]
-  set st := stageStateOf FBVal hFB p s
+  dsimp only; rw [stageStateOf_succ, stepStateVal_eq]
+  set st := stageStateOf FBVal hFB p s; set m := p + s + lh (π₁ (π₂ st)) + 2
+  set ev := evalOracle FBVal hFB (π₁ st) (s % p) (testCircuitHFS (m + 1)) (Exp.exp m)
   by_cases hp : p = 0; · simp [hp]
-  dsimp only
-  by_cases hm : SeqHas (π₂ (π₂ st)) (s % p); · simp [hp, hm]
-  set m := p + s + lh (π₁ (π₂ st)) + 2
-  by_cases hev : evalOracle FBVal hFB (π₁ st) (s % p) (testCircuitHFS (m + 1)) (Exp.exp m) = 0
-  · simp [hp, hm, hev]
-  so [hp, hm, hev, ↓reduceIte, pi₁_pair]
-  by_cases hev1 : evalOracle FBVal hFB (π₁ st) (s % p) (testCircuitHFS (m + 1)) (Exp.exp m) = 1
-  · so [hev1, ↓reduceIte]
+  dsimp only; by_cases hm : SeqHas (π₂ (π₂ st)) (s % p); · simp [hp, hm]
+  by_cases hev : ev = 0; · simp [hp, hm, ev, m, hev]
+  so [hp, hm, hev, ↓reduceIte, pi₁_pair, ev, m]
+  by_cases hev1 : ev = 1
+  · so [hev1, ↓reduceIte, ev, m]
     set blk := candidatesHFS (m + 1) (lh (π₁ (π₂ st)) + Exp.exp m)
-    set fb := appendSeq (π₁ (π₂ st))
-      (transcriptOracle FBVal hFB (π₁ st) (s % p) (testCircuitHFS (m + 1)) (Exp.exp m))
-    by_cases hfc0 : freshChoiceHFS blk fb = 0
-    · simp [hfc0]
+    set fb := appendSeq (π₁ (π₂ st)) (transcriptOracle FBVal hFB (π₁ st) (s % p) (testCircuitHFS (m + 1)) (Exp.exp m))
+    by_cases hfc0 : freshChoiceHFS blk fb = 0; · simp [hfc0]
     · so [hfc0, ↓reduceIte]
-      obtain ⟨w, hfc_eq⟩ := (zero_or_succ (freshChoiceHFS blk fb)).resolve_left hfc0
-      obtain ⟨j, hj, hw_eq, _⟩ := freshChoiceHFS_sound hfc_eq
-      rw [candidatesHFS_lh] at hj
-      rw [candidatesHFS_znth _ _ hj] at hw_eq
-      refine Or.inr ⟨j, hj, ?_⟩
-      rw [hfc_eq, add_sub_self, hw_eq]
-      congr 2; dsimp only [m]; oring
-  · simp [hev1]
+      obtain ⟨w, hfc_eq⟩ := succ_ne0 hfc0; obtain ⟨j, hj, hw_eq, _⟩ := freshChoiceHFS_sound hfc_eq
+      rw [candidatesHFS_lh] at hj; rw [candidatesHFS_znth _ _ hj] at hw_eq
+      refine Or.inr ⟨j, hj, ?_⟩; rw [hfc_eq, add_sub_self, hw_eq]; congr 2; dsimp only [m]; oring
+  · simp [hev1, ev, m]
 
 /-- Short-word stability: `TableMem ins q` is invariant after stage `s` for every word with `wlen q ≤ s + p + 3`. -/
 theorem tableMem_stageStateOf_preserve_of_short {p s q : V}
@@ -1986,10 +1972,8 @@ theorem allClockFamilyVal_lt_two (p q : V) : allClockFamilyVal p q < 2 :=
 /-- `allClockFamilyVal p` is invariant under word normalization `norm q`. -/
 @[simp] theorem allClockFamilyVal_norm (p q : V) :
     allClockFamilyVal p (norm q) = allClockFamilyVal p q := by
-  have hl : wlen (norm q) = wlen q := by
-    simp [WordNormalization.length]
   unfold allClockFamilyVal familyValOf
-  rw [hl, finiteBstarVal_norm]
+  rw [show wlen (norm q) = wlen q by simp [WordNormalization.length], finiteBstarVal_norm]
 
 /-- `allClockFamilyDef` is invariant under word normalization `norm q`. -/
 @[simp] theorem allClockFamilyDef_norm (p q : V) :
@@ -2007,30 +1991,19 @@ theorem allClockFamilyVal_eq_at_later {p q t : V}
     allClockFamilyVal p q = finiteBstarVal (π₁ (stageState p t)) q := by
   classical
   obtain ⟨d, rfl⟩ := ex_add ht
-  have hshort : wlen q ≤ (wlen q + 1) + p + 3 := by
-    have hid : wlen q + 1 + p + 3 =
-        wlen q + (p + 4) := by oring
-    rw [hid]; exact le_self_add
-  have htm := tableMem_stageStateOf_preserve_of_short finiteBstarVal finiteBstarVal_defined
-    (p := p) (s := wlen q + 1) (q := q) hshort d
+  have hshort : wlen q ≤ (wlen q + 1) + p + 3 := by rw [show wlen q + 1 + p + 3 = wlen q + (p + 4) by oring]; exact le_self_add
+  have htm := tableMem_stageStateOf_preserve_of_short finiteBstarVal finiteBstarVal_defined (p := p) (s := wlen q + 1) (q := q) hshort d
   unfold allClockFamilyVal familyValOf stageState
-  change finiteBstarVal (π₁ (stageStateOf finiteBstarVal finiteBstarVal_defined p
-      (wlen q + 1))) q =
-    finiteBstarVal (π₁ (stageStateOf finiteBstarVal finiteBstarVal_defined p
-      (wlen q + 1 + d))) q
-  dsimp only [finiteBstarVal]
-  rw [propext htm]
+  change finiteBstarVal (π₁ (stageStateOf finiteBstarVal finiteBstarVal_defined p (wlen q + 1))) q =
+    finiteBstarVal (π₁ (stageStateOf finiteBstarVal finiteBstarVal_defined p (wlen q + 1 + d))) q
+  dsimp only [finiteBstarVal]; rw [propext htm]
 
 /-- At `p = 0`, `allClockFamilyVal 0 q = bstarVal1 q` in `V`. -/
 @[simp] theorem allClockFamilyVal_zero_param (q : V) :
     allClockFamilyVal 0 q = bstarVal1 q := by
   classical
-  unfold allClockFamilyVal familyValOf
-  rw [stageStateOf_zero_of_zero, pi₁_pair]
-  dsimp only [finiteBstarVal]
-  have hnm : ¬TableMem (0 : V) q := by
-    rintro ⟨_, i, hi, _⟩
-    rw [lhz] at hi; exact (not_lt_of_ge (z0 i)) hi
+  unfold allClockFamilyVal familyValOf; rw [stageStateOf_zero_of_zero, pi₁_pair]; dsimp only [finiteBstarVal]
+  have hnm : ¬TableMem (0 : V) q := fun ⟨_, i, hi, _⟩ => not_lt_of_ge (z0 i) (lhz (V := V) ▸ hi)
   rcases of_lt2 (bstarVal1_lt_two q) with h0 | h1
   · simp [h0, hnm]
   · simp [h1, hnm]
@@ -2040,15 +2013,12 @@ theorem allClockFamilyVal_prefix {p q : V} (hq : wlen q ≤ p) :
     allClockFamilyVal p q = bstarVal1 q := by
   classical
   unfold allClockFamilyVal familyValOf
-  have hinv := ssInv p (wlen q + 1)
-  have hnm : ¬TableMem (π₁ (stageStateOf finiteBstarVal finiteBstarVal_defined p
-      (wlen q + 1))) q := by
+  have hnm : ¬TableMem (π₁ (stageStateOf finiteBstarVal finiteBstarVal_defined p (wlen q + 1))) q := by
     rintro ⟨_, i, hi, hzi⟩
-    have hp_lt := (hinv.2.2.2.2.1 i hi).1
+    have hp_lt := ((ssInv p (wlen q + 1)).2.2.2.2.1 i hi).1
     rw [hzi, ← WordNormalization.length] at hp_lt
     exact not_lt_of_ge hq hp_lt
-  change (if bstarVal1 q = 1 ∨ TableMem (π₁ (stageStateOf finiteBstarVal finiteBstarVal_defined p
-      (wlen q + 1))) q then 1 else 0) = bstarVal1 q
+  change (if bstarVal1 q = 1 ∨ TableMem (π₁ (stageStateOf finiteBstarVal finiteBstarVal_defined p (wlen q + 1))) q then 1 else 0) = bstarVal1 q
   rcases of_lt2 (bstarVal1_lt_two q) with h0 | h1
   · so [h0, zero_ne_one, hnm, or_self, ↓reduceIte]
   · so [h1, true_or, ↓reduceIte]
@@ -2067,74 +2037,46 @@ section NatCorrespondence
 
 private theorem appendSeq_encodeTableNat (A B : List Word) :
     appendSeq (V := Nat) (encodeTableNat A) (encodeTableNat B) = encodeTableNat (A ++ B) := by
-  have hs1 : Seq (appendSeq (V := Nat) (encodeTableNat A) (encodeTableNat B) : Nat) :=
-    appendSeq_seq (encodeTableNat_seq A) _
-  have hs2 : Seq (encodeTableNat (A ++ B) : Nat) := encodeTableNat_seq (A ++ B)
-  have hl1 : (lh (appendSeq (V := Nat) (encodeTableNat A) (encodeTableNat B) : Nat) : Nat) =
-      A.length + B.length := by
+  have hs1 := appendSeq_seq (encodeTableNat_seq A) (encodeTableNat B)
+  have hs2 := encodeTableNat_seq (A ++ B)
+  have hl1 : (lh (appendSeq (V := Nat) (encodeTableNat A) (encodeTableNat B) : Nat) : Nat) = A.length + B.length := by
     simpa [lh_encodeTableNat] using appendSeq_lh (encodeTableNat_seq A) (encodeTableNat B)
-  have hl2 : (lh (encodeTableNat (A ++ B) : Nat) : Nat) = A.length + B.length := by
-    simp [lh_encodeTableNat]
-  apply hs1.lh_ext hs2 (by rw [hl1, hl2])
-  intro i a b ha hb
+  have hl2 : (lh (encodeTableNat (A ++ B) : Nat) : Nat) = A.length + B.length := by simp [lh_encodeTableNat]
+  apply hs1.lh_ext hs2 (hl1.trans hl2.symm); intro i a b ha hb
   have hi : i < A.length + B.length := by simpa [hl2] using hs2.lt_lh_of_mem hb
-  rw [← hs1.znth_eq_of_mem ha, ← hs2.znth_eq_of_mem hb,
-    znth_encodeTableNat (A ++ B) (by simpa using hi)]
+  rw [← hs1.znth_eq_of_mem ha, ← hs2.znth_eq_of_mem hb, znth_encodeTableNat (A ++ B) (by simpa using hi)]
   by_cases hia : i < A.length
-  · have hia' : (i : Nat) < lh (encodeTableNat A : Nat) := by simpa [lh_encodeTableNat] using hia
-    rw [appendSeq_znth_left (encodeTableNat_seq A) _ hia', znth_encodeTableNat A hia,
-      List.getElem_append_left hia]
-  · have hge : A.length ≤ i := Nat.le_of_not_lt hia
-    have hj : i - A.length < B.length := by omega
-    have hj' : (i - A.length : Nat) < lh (encodeTableNat B : Nat) := by
-      simpa [lh_encodeTableNat] using hj
-    have hid : (i : Nat) = lh (encodeTableNat A : Nat) + (i - A.length) := by
-      simp [lh_encodeTableNat]; omega
-    conv_lhs => rw [hid]
-    rw [appendSeq_znth_right (encodeTableNat_seq A) _ hj', znth_encodeTableNat B hj]
+  · rw [appendSeq_znth_left (encodeTableNat_seq A) _ (by simpa [lh_encodeTableNat] using hia), znth_encodeTableNat A hia, List.getElem_append_left hia]
+  · have hge := Nat.le_of_not_lt hia; have hj : i - A.length < B.length := Nat.sub_lt_left_of_lt_add hge hi
+    conv_lhs => rw [show (i : Nat) = lh (encodeTableNat A : Nat) + (i - A.length) by rw [lh_encodeTableNat, Nat.add_sub_of_le hge]]
+    rw [appendSeq_znth_right (encodeTableNat_seq A) _ (by simpa [lh_encodeTableNat] using hj), znth_encodeTableNat B hj]
     simp [List.getElem_append_right hge]
 
 private theorem candWordHFS_nat (n j : Nat) :
     candWordHFS (V := Nat) n j = encodeWordNat (FreshBlock.word n j) := by
   have hw1 : Word (candWordHFS (V := Nat) n j : Nat) := candWordHFS_word n j
-  have hw2 : Word (encodeWordNat (FreshBlock.word n j) : Nat) := by
-    rw [encodeWordNat_eq]; exact encodeWord_word _
-  have hl1 : (lh (candWordHFS (V := Nat) n j : Nat) : Nat) = n + 1 := candWordHFS_lh n j
+  have hw2 : Word (encodeWordNat (FreshBlock.word n j) : Nat) := by rw [encodeWordNat_eq]; exact encodeWord_word _
   have hl2 : (lh (encodeWordNat (FreshBlock.word n j) : Nat) : Nat) = n + 1 := by
-    simpa [encodeWordNat_eq, FreshBlock.word_length] using
-      encodeWord_length (V := Nat) (FreshBlock.word n j)
-  apply hw1.1.lh_ext hw2.1 (by rw [hl1, hl2])
-  intro i a b ha hb
+    simpa [encodeWordNat_eq, FreshBlock.word_length] using encodeWord_length (V := Nat) (FreshBlock.word n j)
+  apply hw1.1.lh_ext hw2.1 ((candWordHFS_lh n j).trans hl2.symm); intro i a b ha hb
   have hi : i < n + 1 := by simpa [hl2] using hw2.1.lt_lh_of_mem hb
-  rw [← hw1.1.znth_eq_of_mem ha, ← hw2.1.znth_eq_of_mem hb,
-    znth_encodeWordNat (FreshBlock.word n j) (by simpa using hi)]
+  rw [← hw1.1.znth_eq_of_mem ha, ← hw2.1.znth_eq_of_mem hb, znth_encodeWordNat (FreshBlock.word n j) (by simpa using hi)]
   cases i with
-  | zero =>
-      rw [candWordHFS_znth_zero]; rfl
+  | zero => rw [candWordHFS_znth_zero]; rfl
   | succ k =>
       have hk : k < n := Nat.lt_of_succ_lt_succ hi
-      have hkl : (k : Nat) < wlen (bitsHFS (V := Nat) n j) := by
-        rw [length_of_word (bitsHFS_word n j), bitsHFS_lh]; exact hk
-      have h1k : ((k + 1 : Nat) : Nat) = (1 : Nat) + (k : Nat) := by omega
-      conv_lhs =>
-        rw [candWordHFS, h1k, prependBit_znth_succ (V := Nat) one_lt_two _ hkl,
-          norm_of_word (bitsHFS_word n j), bitsHFS_nat n j,
-          znth_encodeWordNat (FreshBlock.bits n j) (by simpa using hk)]
+      conv_lhs => rw [candWordHFS, Nat.add_comm k 1,
+        prependBit_znth_succ (V := Nat) one_lt_two _ (by rw [length_of_word (bitsHFS_word n j), bitsHFS_lh]; exact hk),
+        norm_of_word (bitsHFS_word n j), bitsHFS_nat n j, znth_encodeWordNat (FreshBlock.bits n j) (by simpa using hk)]
       rfl
 
 private theorem candidatesHFS_nat (n M : Nat) :
     candidatesHFS (V := Nat) n M = encodeTableNat (fbC n M) := by
-  have hs1 : Seq (candidatesHFS (V := Nat) n M : Nat) := candidatesHFS_seq n M
-  have hs2 : Seq (encodeTableNat (fbC n M) : Nat) := encodeTableNat_seq _
-  have hl1 : (lh (candidatesHFS (V := Nat) n M : Nat) : Nat) = M + 1 := candidatesHFS_lh n M
-  have hl2 : (lh (encodeTableNat (fbC n M) : Nat) : Nat) = M + 1 := by
-    simp [lh_encodeTableNat]
-  apply hs1.lh_ext hs2 (by rw [hl1, hl2])
-  intro j a b ha hb
+  have hs1 := candidatesHFS_seq (V := Nat) n M; have hs2 := encodeTableNat_seq (fbC n M)
+  have hl2 : (lh (encodeTableNat (fbC n M) : Nat) : Nat) = M + 1 := by simp [lh_encodeTableNat]
+  apply hs1.lh_ext hs2 ((candidatesHFS_lh n M).trans hl2.symm); intro j a b ha hb
   have hj : j < M + 1 := by simpa [hl2] using hs2.lt_lh_of_mem hb
-  rw [← hs1.znth_eq_of_mem ha, ← hs2.znth_eq_of_mem hb,
-    candidatesHFS_znth n M hj, candWordHFS_nat,
-    znth_encodeTableNat (fbC n M) (by simpa using hj)]
+  rw [← hs1.znth_eq_of_mem ha, ← hs2.znth_eq_of_mem hb, candidatesHFS_znth n M hj, candWordHFS_nat, znth_encodeTableNat (fbC n M) (by simpa using hj)]
   simp [FreshBlock.candidates]
 
 private theorem tableMem_encodeTableNat_word (S : List Word) (w : Word) :
@@ -2155,64 +2097,43 @@ private theorem freshChoiceHFS_nat (blk fb : List Word) :
     | some w =>
         obtain ⟨hw_in, hw_notin⟩ := FiniteOracleStages.freshChoice_sound blk fb hfc
         obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw_in
-        have hi' : (i : Nat) < lh (encodeTableNat blk : Nat) := by simpa [hl] using hi
-        have htm := hall i hi'
+        have htm := hall i (by simpa [hl] using hi)
         rw [znth_encodeTableNat blk hi, tableMem_encodeTableNat_word] at htm
         exact False.elim (hw_notin htm)
   · rw [freshChoiceHFS, hzj]
     have hj' : j < blk.length := by simpa [hl] using hj
-    rw [znth_encodeTableNat blk hj'] at hnm ⊢
-    rw [tableMem_encodeTableNat_word] at hnm
+    rw [znth_encodeTableNat blk hj', tableMem_encodeTableNat_word] at hnm
+    rw [znth_encodeTableNat blk hj']
     cases hfc : fCh blk fb with
-    | none =>
-        have hall_in := List.find?_eq_none.mp hfc blk[j] (List.getElem_mem hj')
-        simp [List.contains_iff_mem, hnm] at hall_in
+    | none => have hall_in := List.find?_eq_none.mp hfc blk[j] (List.getElem_mem hj'); simp [hnm] at hall_in
     | some w =>
-        obtain ⟨_, xs, ys, hblk_eq, hxs_prev⟩ :=
-          List.find?_eq_some_iff_append.mp hfc
-        have hw_notin : w ∉ fb := by
-          have hs := FiniteOracleStages.freshChoice_sound blk fb hfc
-          exact hs.2
-        have hxs_in : ∀ u ∈ xs, u ∈ fb := by
-          intro u hu
-          have hn := hxs_prev u hu
-          simpa [List.contains_iff_mem] using hn
+        obtain ⟨_, xs, ys, hblk_eq, hxs_prev⟩ := List.find?_eq_some_iff_append.mp hfc
+        have hxs_lt : xs.length < blk.length := by simp [hblk_eq]
+        have hbw : blk[xs.length] = w := by simp [hblk_eq]
         have hj_eq : j = xs.length := by
           rcases Nat.lt_trichotomy j xs.length with hlt | rfl | hgt
-          · have hmem : blk[j] ∈ xs := by
-              so [hblk_eq, List.getElem_append_left hlt]
-              exact List.getElem_mem hlt
-            exact False.elim (hnm (hxs_in _ hmem))
+          · exact False.elim (hnm (by simpa [List.contains_iff_mem] using hxs_prev blk[j] (by so [hblk_eq, List.getElem_append_left hlt]; exact List.getElem_mem hlt)))
           · rfl
-          · have hxs_lt : xs.length < blk.length := by simp [hblk_eq]
-            have hprev_xs := hprev xs.length hgt
-            rw [znth_encodeTableNat blk hxs_lt, tableMem_encodeTableNat_word] at hprev_xs
-            have hbw : blk[xs.length] = w := by simp [hblk_eq]
-            rw [hbw] at hprev_xs
-            exact False.elim (hw_notin hprev_xs)
-        subst hj_eq
-        have hbw : blk[xs.length] = w := by simp [hblk_eq]
-        rw [hbw]
+          · have hprev_xs := hprev xs.length hgt
+            rw [znth_encodeTableNat blk hxs_lt, hbw, tableMem_encodeTableNat_word] at hprev_xs
+            exact False.elim ((FiniteOracleStages.freshChoice_sound blk fb hfc).2 hprev_xs)
+        subst hj_eq; rw [hbw]
 
 private theorem seqHas_encodeNatList (ns : List Nat) (e : Nat) :
     SeqHas (V := Nat) (encodeNatList ns) e ↔ ns.contains e = true := by
-  rw [List.contains_iff_mem, List.mem_iff_getElem]
-  unfold SeqHas
+  rw [List.contains_iff_mem, List.mem_iff_getElem]; unfold SeqHas
   constructor
-  · rintro ⟨i, hi, hzi⟩
-    have hi' : i < ns.length := by simpa [encodeNatList_lh] using hi
+  · rintro ⟨i, hi, hzi⟩; have hi' : i < ns.length := by simpa [encodeNatList_lh] using hi
     exact ⟨i, hi', by simpa [encodeNatList_znth ns hi'] using hzi⟩
-  · rintro ⟨i, hi, rfl⟩
-    exact ⟨i, by simpa [encodeNatList_lh] using hi, encodeNatList_znth ns hi⟩
+  · rintro ⟨i, hi, rfl⟩; exact ⟨i, by simpa [encodeNatList_lh] using hi, encodeNatList_znth ns hi⟩
 
 private theorem mod_nat_eq (s p : Nat) (hp : p ≠ 0) :
     @HMod.hMod Nat Nat Nat (@instHMod Nat instMod_foundation) s p = s % p := by
   set r₀ : Nat := @HMod.hMod Nat Nat Nat (@instHMod Nat instMod_foundation) s p
   set q₀ : Nat := @HDiv.hDiv Nat Nat Nat (@instHDiv Nat instDiv_foundation) s p
   have hlt : r₀ < p := mod_lt (V := Nat) s (pos_iff_ne_zero.mpr hp)
-  have hdm : p * q₀ + r₀ = s := div_add_mod (V := Nat) s p
-  have hdm' : s = r₀ + p * q₀ := by rw [← hdm, Nat.add_comm]
-  rw [hdm', Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hlt]
+  have hdm : s = r₀ + p * q₀ := by rw [← div_add_mod (V := Nat) s p, Nat.add_comm]
+  rw [hdm, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hlt]
 
 /-- Exact standard-`Nat` correspondence between `stageState p s` and encoded `itC p s`. -/
 theorem stageState_nat (p s : Nat) :
@@ -2243,23 +2164,19 @@ theorem stageState_nat (p s : Nat) :
         set m := p + s + st.2.1.length + 2
         have hev_eq : eoFB (encodeTableNat st.1) (s % p) (testCircuitHFS (m + 1)) (Exp.exp m) =
             match evalCode (s % p) (fB st.1) (ocIn (m + 1)) (2 ^ m) with | none => 0 | some false => 1 | some true => 2 := by
-          convert evalOracle_nat finiteBstarVal finiteBstarVal_defined (encodeTableNat st.1) (s % p)
-            (fB st.1) (finiteBstarVal_nat st.1) (ocIn (m + 1)) (2 ^ m) using 2
-          · exact testCircuitHFS_nat (m + 1)
-          · exact hexp_eq m
+          rw [testCircuitHFS_nat (m + 1), hexp_eq m]
+          exact evalOracle_nat finiteBstarVal finiteBstarVal_defined (encodeTableNat st.1) (s % p) (fB st.1) (finiteBstarVal_nat st.1) (ocIn (m + 1)) (2 ^ m)
         have htr_eq : trFB (encodeTableNat st.1) (s % p) (testCircuitHFS (m + 1)) (Exp.exp m) =
             encodeTableNat (transcriptCode (s % p) (fB st.1) (ocIn (m + 1)) (2 ^ m)) := by
-          convert transcriptOracle_nat finiteBstarVal finiteBstarVal_defined (encodeTableNat st.1) (s % p)
-            (fB st.1) (finiteBstarVal_nat st.1) (ocIn (m + 1)) (2 ^ m) using 2
-          · exact testCircuitHFS_nat (m + 1)
-          · exact hexp_eq m
+          rw [testCircuitHFS_nat (m + 1), hexp_eq m]
+          exact transcriptOracle_nat finiteBstarVal finiteBstarVal_defined (encodeTableNat st.1) (s % p) (fB st.1) (finiteBstarVal_nat st.1) (ocIn (m + 1)) (2 ^ m)
         have hmrk_snoc : ((encodeNatList st.2.2 : Nat) ⁀' (s % p) : Nat) = encodeNatList (st.2.2 ++ [s % p]) := by simp [encodeNatList]
         have hcand_eq : candidatesHFS (m + 1) (st.2.1.length + Exp.exp m) = encodeTableNat (fbC (m + 1) (st.2.1.length + 2 ^ m)) := by
-          convert candidatesHFS_nat (m + 1) (st.2.1.length + 2 ^ m) using 2; exact congrArg (st.2.1.length + ·) (hexp_eq m)
+          rw [hexp_eq m]; exact candidatesHFS_nat (m + 1) (st.2.1.length + 2 ^ m)
         so [stepCoded, hp, hm, ↓reduceIte, Bool.false_eq_true]
         erw [hev_eq, htr_eq, hcand_eq, appendSeq_encodeTableNat, appendSeq_encodeTableNat, hmrk_snoc]
         cases evalCode (s % p) (fB st.1) (ocIn (m + 1)) (2 ^ m) with
-        | none => simp [m]
+        | none => simp
         | some b =>
           cases b with
           | true => simp [m]
@@ -2267,16 +2184,14 @@ theorem stageState_nat (p s : Nat) :
             so [Nat.one_ne_zero, ↓reduceIte, freshChoiceHFS_nat]
             cases fCh (fbC (m + 1) (st.2.1.length + 2 ^ m)) (st.2.1 ++ transcriptCode (s % p) (fB st.1) (ocIn (m + 1)) (2 ^ m)) with
             | none => simp [m]
-            | some w =>
-              have hsub1 : @HSub.hSub Nat Nat Nat (@instHSub Nat instSub_foundation) (encodeWordNat w + 1) 1 = encodeWordNat w := add_sub_self
-              simp [Nat.succ_ne_zero, hsub1, ← encodeTableNat_snoc, m]
+            | some w => simp [add_sub_self (a := encodeWordNat w) (b := 1), ← encodeTableNat_snoc, m]
 
 /-- Exact standard-`Nat` correspondence between `allClockFamilyVal p (encodeWordNat q)` and `allClockFamily p q`. -/
 theorem allClockFamilyVal_nat (p : Nat) (q : Word) :
     allClockFamilyVal (V := Nat) p (encodeWordNat q) =
       if allClockFamily p q then 1 else 0 := by
   have hl : (WordNormalization.length (V := Nat) (encodeWordNat q) : Nat) = q.length := by
-    simpa [encodeWordNat_eq] using length_encodeWord (V := Nat) q
+    simp [encodeWordNat_eq, length_encodeWord]
   unfold allClockFamilyVal familyValOf allClockFamily OracleLimit.boundedMembership readCoded
   rw [← stageState, hl]
   change finiteBstarVal (V := Nat)
@@ -2294,12 +2209,10 @@ theorem allClockFamilyVal_encodeWord_cast {V : Type*} [ORingStructure V] [V↓[�
     (p : Nat) (q : Word) :
     allClockFamilyVal (p : V) (encodeWord (V := V) q) =
       if allClockFamily p q then 1 else 0 := by
-  rw [← encodeWordNat_cast]
-  have habs : allClockFamilyVal (p : V) ((encodeWordNat q : Nat) : V) =
-      ((allClockFamilyVal (V := Nat) p (encodeWordNat q) : Nat) : V) := by
-    simpa using (DefinedFunction.shigmaOne_absolute_func V
-      allClockFamilyVal_defined allClockFamilyVal_defined ![p, encodeWordNat q]).symm
-  rw [habs, allClockFamilyVal_nat]
+  rw [← encodeWordNat_cast, show allClockFamilyVal (p : V) ((encodeWordNat q : Nat) : V) =
+      ((allClockFamilyVal (V := Nat) p (encodeWordNat q) : Nat) : V) from by
+    simpa using (DefinedFunction.shigmaOne_absolute_func V allClockFamilyVal_defined allClockFamilyVal_defined ![p, encodeWordNat q]).symm,
+    allClockFamilyVal_nat]
   cases allClockFamily p q <;> simp
 
 end NatCorrespondence
@@ -2318,124 +2231,68 @@ open PNP.ArithmeticPowerLaws PNP.ArithmeticFiniteCollection
 section ISigma1ExecutionHelpers
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+private theorem execOracle_succ (OVal : V → V → V) {OValDef : S1 3}
+    (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef) (param e x t : V) :
+    execOracle OVal hO param e x (t + 1) = stepOracleVal OVal param e (execOracle OVal hO param e x t) :=
+  (execOracleConstruction OVal OValDef hO).result_succ ![e, x, param] t
+
 /-- Persistence of halting: once `evalOracle` returns nonzero at step `t`, it returns the same value at `t + d`. -/
 theorem evalOracle_halt_persist (OVal : V → V → V) {OValDef : S1 3}
     (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef) {param e x t : V}
     (hne : evalOracle OVal hO param e x t ≠ 0) (d : V) :
     evalOracle OVal hO param e x (t + d) = evalOracle OVal hO param e x t := by
-  have hcfg_fix : ∀ z : V, observeOracle e (π₁ z) ≠ 0 →
-      π₁ (stepOracleVal OVal param e z) = π₁ z := by
-    intro z hob
-    set cfg := π₁ z
-    have hop0 : lookupOracle e (program cfg) (coefficient (coefficient cfg))
-        (coefficient (exponent cfg)) ≠ 0 ∧
-        exponent (lookupOracle e (program cfg) (coefficient (coefficient cfg))
-          (coefficient (exponent cfg)) - 1) = 0 := by
-      unfold observeOracle at hob
-      dsimp only at hob
-      split_ifs at hob with hc
-      · exact ⟨hc.1, hc.2.1⟩
-      · exact False.elim (hob rfl)
-    have hm0 : oracleBranchMode e cfg = 0 := by
-      unfold oracleBranchMode
-      dsimp only
-      rw [hop0.2]
-      have h0_ne_11 : (0 : V) ≠ 11 := by norm_num
-      simp [h0_ne_11]
-    dsimp only [stepOracleVal]
-    rw [hm0]
-    have h0_ne_2 : (0 : V) ≠ 2 := by norm_num
-    have h0_ne_1 : (0 : V) ≠ 1 := by norm_num
-    simp [stepCfgByAnswer, hm0, h0_ne_2, h0_ne_1, cfg]
-  suffices π₁ (execOracle OVal hO param e x (t + d)) = π₁ (execOracle OVal hO param e x t) by
-    unfold evalOracle; rw [this]
+  have hcfg_fix : ∀ z : V, observeOracle e (π₁ z) ≠ 0 → π₁ (stepOracleVal OVal param e z) = π₁ z := fun z hob => by
+    set c := π₁ z
+    have hop0 : exponent (lookupOracle e (program c) (coefficient (coefficient c)) (coefficient (exponent c)) - 1) = 0 := by
+      unfold observeOracle at hob; dsimp only at hob; split_ifs at hob with hc; exact hc.2.1; exact False.elim (hob rfl)
+    have hm0 : oracleBranchMode e c = 0 := by unfold oracleBranchMode; dsimp only; rw [hop0]; simp [(by norm_num : (0 : V) ≠ 11)]
+    dsimp only [stepOracleVal]; simp [stepCfgByAnswer, hm0, (by norm_num : (0 : V) ≠ 2), zero_ne_one, c]
+  suffices π₁ (execOracle OVal hO param e x (t + d)) = π₁ (execOracle OVal hO param e x t) by unfold evalOracle; rw [this]
   sig1_ind d
   case zero => simp
-  case succ d ih =>
-    rw [← add_assoc,
-      show execOracle OVal hO param e x (t + d + 1) =
-        stepOracleVal OVal param e (execOracle OVal hO param e x (t + d)) from
-        (execOracleConstruction OVal OValDef hO).result_succ ![e, x, param] (t + d),
-      hcfg_fix _ (by rw [ih]; exact hne), ih]
+  case succ d ih => rw [← add_assoc, execOracle_succ, hcfg_fix _ (by rw [ih]; exact hne), ih]
 
 /-- Transcript congruence: two oracles agreeing on all queries recorded in `transcriptOracle` yield identical `execOracle` runs. -/
 theorem execOracle_congr_transcript (OVal₁ OVal₂ : V → V → V)
-    {OValDef₁ OValDef₂ : S1 3}
-    (hO₁ : 𝚺ᴬ₁-Function₂[V] OVal₁ via OValDef₁)
-    (hO₂ : 𝚺ᴬ₁-Function₂[V] OVal₂ via OValDef₂)
+    {OValDef₁ OValDef₂ : S1 3} (hO₁ : 𝚺ᴬ₁-Function₂[V] OVal₁ via OValDef₁) (hO₂ : 𝚺ᴬ₁-Function₂[V] OVal₂ via OValDef₂)
     {param₁ param₂ e x t : V}
-    (hag : ∀ q : V, Word q → TableMem (transcriptOracle OVal₁ hO₁ param₁ e x t) q →
-      OVal₂ param₂ q = OVal₁ param₁ q) :
+    (hag : ∀ q : V, Word q → TableMem (transcriptOracle OVal₁ hO₁ param₁ e x t) q → OVal₂ param₂ q = OVal₁ param₁ q) :
     execOracle OVal₂ hO₂ param₂ e x t = execOracle OVal₁ hO₁ param₁ e x t := by
   set T₁ : V → V := transcriptOracle OVal₁ hO₁ param₁ e x
   have hT₁_def : 𝚺ᴬ₁-Function₁[V] T₁ := toS1Fun1 (by unfold T₁ transcriptOracle; exact sf_f1 (sf_f1 (sf_proj 0)))
   have hT₁_seq : ∀ k, Seq (T₁ k) := fun k => (execOracle_transcript_props OVal₁ hO₁ param₁ e x k).1
-  have hT₁_step : ∀ k, T₁ (k + 1) = T₁ k ∨ ∃ q, T₁ (k + 1) = T₁ k ⁀' q := by
-    intro k
-    dsimp only [T₁, transcriptOracle]
-    rw [show execOracle OVal₁ hO₁ param₁ e x (k + 1) =
-        stepOracleVal OVal₁ param₁ e (execOracle OVal₁ hO₁ param₁ e x k) from
-      (execOracleConstruction OVal₁ OValDef₁ hO₁).result_succ ![e, x, param₁] k]
-    dsimp only [stepOracleVal]
-    split_ifs
-    · exact Or.inr ⟨_, pi₂_pair _ _⟩
-    · exact Or.inl (pi₂_pair _ _)
   have hT₁_mono : ∀ a q d, TableMem (T₁ a) q → TableMem (T₁ (a + d)) q := by
-    intro a q d hmem
-    sig1_ind d
+    intro a q d hmem; sig1_ind d
     case zero => simpa using hmem
     case succ d ih =>
       rw [← add_assoc]
-      rcases hT₁_step (a + d) with heq | ⟨w, hw⟩
-      · rwa [heq]
-      · rw [hw]
-        obtain ⟨_, i, hi, hzi⟩ := ih
-        exact ⟨(hT₁_seq (a + d)).seqCons w, i,
-          by rw [(hT₁_seq (a + d)).lh_seqCons]; exact lt_trans hi (lt_add_one _),
+      have hst : T₁ (a + d + 1) = T₁ (a + d) ∨ ∃ w, T₁ (a + d + 1) = T₁ (a + d) ⁀' w := by
+        dsimp only [T₁, transcriptOracle]; rw [execOracle_succ]; dsimp only [stepOracleVal]
+        split_ifs <;> [exact Or.inr ⟨_, pi₂_pair _ _⟩; exact Or.inl (pi₂_pair _ _)]
+      rcases hst with heq | ⟨w, hw⟩; · rwa [heq]
+      · rw [hw]; obtain ⟨_, i, hi, hzi⟩ := ih
+        exact ⟨(hT₁_seq (a + d)).seqCons w, i, by rw [(hT₁_seq (a + d)).lh_seqCons]; exact lt_trans hi (lt_add_one _),
           (znth_append_old (hT₁_seq (a + d)) hi w).trans hzi⟩
-  suffices ∀ s, s ≤ t →
-      execOracle OVal₂ hO₂ param₂ e x s = execOracle OVal₁ hO₁ param₁ e x s from
-    this t (le_refl t)
+  suffices ∀ s, s ≤ t → execOracle OVal₂ hO₂ param₂ e x s = execOracle OVal₁ hO₁ param₁ e x s from this t (le_refl t)
   intro s; pi1_ind s
   case zero =>
-    intro _
-    unfold execOracle
+    intro _; unfold execOracle
     rw [(execOracleConstruction OVal₂ OValDef₂ hO₂).result_zero ![e, x, param₂],
       (execOracleConstruction OVal₁ OValDef₁ hO₁).result_zero ![e, x, param₁]]
     simp [execOracleConstruction]
   case succ s ih =>
-    intro hs
-    have hlt := lt_of_lt_of_le (lt_add_one s) hs
-    have hgrow_step : ∀ k, oracleBranchMode e (π₁ (execOracle OVal₁ hO₁ param₁ e x k)) = 2 →
-        T₁ (k + 1) = T₁ k ⁀' cfgQueryWord (π₁ (execOracle OVal₁ hO₁ param₁ e x k)) := by
-      intro k hm_k
-      dsimp only [T₁, transcriptOracle]
-      rw [show execOracle OVal₁ hO₁ param₁ e x (k + 1) =
-          stepOracleVal OVal₁ param₁ e (execOracle OVal₁ hO₁ param₁ e x k) from
-        (execOracleConstruction OVal₁ OValDef₁ hO₁).result_succ ![e, x, param₁] k]
-      simp [stepOracleVal, hm_k]
-    rw [show execOracle OVal₂ hO₂ param₂ e x (s + 1) =
-          stepOracleVal OVal₂ param₂ e (execOracle OVal₂ hO₂ param₂ e x s) from
-          (execOracleConstruction OVal₂ OValDef₂ hO₂).result_succ ![e, x, param₂] s,
-      show execOracle OVal₁ hO₁ param₁ e x (s + 1) =
-          stepOracleVal OVal₁ param₁ e (execOracle OVal₁ hO₁ param₁ e x s) from
-          (execOracleConstruction OVal₁ OValDef₁ hO₁).result_succ ![e, x, param₁] s,
-      ih (le_of_lt hlt)]
-    dsimp only [stepOracleVal]
+    intro hs; have hlt := lt_of_lt_of_le (lt_add_one s) hs
+    rw [execOracle_succ, execOracle_succ, ih (le_of_lt hlt)]; dsimp only [stepOracleVal]
     by_cases hm : oracleBranchMode e (π₁ (execOracle OVal₁ hO₁ param₁ e x s)) = 2
     · set c := π₁ (execOracle OVal₁ hO₁ param₁ e x s)
-      have hgrow : T₁ (s + 1) = T₁ s ⁀' cfgQueryWord c := hgrow_step s hm
       have hmem_s1 : TableMem (T₁ (s + 1)) (cfgQueryWord c) := by
-        rw [hgrow]
-        exact ⟨(hT₁_seq s).seqCons _, lh (T₁ s),
-          by rw [(hT₁_seq s).lh_seqCons]; exact lt_add_one _,
+        have hgrow : T₁ (s + 1) = T₁ s ⁀' cfgQueryWord c := by
+          dsimp only [T₁, transcriptOracle]; rw [execOracle_succ]; dsimp only [stepOracleVal]; simp only [hm, ↓reduceIte, pi₂_pair, c]
+        rw [hgrow]; exact ⟨(hT₁_seq s).seqCons _, lh (T₁ s), by rw [(hT₁_seq s).lh_seqCons]; exact lt_add_one _,
           (znth_append_last (hT₁_seq s) _).trans (norm_of_word (cfgQueryWord_word c)).symm⟩
       obtain ⟨d, hd⟩ := ex_add (succ_le_iff_lt.mpr hlt)
-      have hmem_t : TableMem (T₁ t) (cfgQueryWord c) := hd ▸ hT₁_mono (s + 1) _ d hmem_s1
-      have hq_eq := hag (cfgQueryWord c) (cfgQueryWord_word c) hmem_t
-      simp [hm, hq_eq]
-    · so [hm, ↓reduceIte]
-      exact congrArg (⟪·, _⟫) (stepCfgByAnswer_nonquery hm)
+      simp [hm, hag (cfgQueryWord c) (cfgQueryWord_word c) (hd ▸ hT₁_mono (s + 1) _ d hmem_s1)]
+    · so [hm, ↓reduceIte]; exact congrArg (⟪·, _⟫) (stepCfgByAnswer_nonquery hm)
 
 /-- Appending `u ≠ norm q` to a sequence `s` does not alter `TableMem s q`. -/
 theorem tableMem_seqCons_of_ne {s u q : V} (hs : Seq s) (hne : u ≠ norm q) :
@@ -2464,16 +2321,23 @@ theorem stageState_eq_of_not_fires {p s : V} (hnf : ¬StageFires p s) :
 private instance stageState_step_definable (p : V) : 𝚺ᴬ₁-Function₁[V] (stageState p) := by
   unfold stageState; infer_instance
 
+private theorem ss_mrk_fires {p s : V} (hf : StageFires p s) :
+    π₂ (π₂ (stageState p (s + 1))) = π₂ (π₂ (stageState p s)) ⁀' (s % p) := by
+  obtain ⟨hp, hm, hev⟩ := hf; rw [ss_succ, stepStateVal_eq]; simp [hp, hm, hev]
+
+private theorem ss_frz_eq {p s : V} (hf : StageFires p s) :
+    let st := stageState p s; let m := p + s + lh (π₁ (π₂ st)) + 2
+    π₁ (π₂ (stageState p (s + 1))) = appendSeq (appendSeq (π₁ (π₂ st))
+      (trFB (π₁ st) (s % p) (testCircuitHFS (m + 1)) (Exp.exp m))) (candidatesHFS (m + 1) (lh (π₁ (π₂ st)) + Exp.exp m)) := by
+  obtain ⟨hp, hm, hev⟩ := hf; rw [ss_succ, stepStateVal_eq]; so [hp, hm, hev, ↓reduceIte, pi₂_pair, pi₁_pair]
+
 /-- Single-step evolution of `marked`: either unchanged, or `StageFires p s` holds and `s % p` is appended. -/
 theorem stageState_mrk_step (p s : V) :
     π₂ (π₂ (stageState p (s + 1))) = π₂ (π₂ (stageState p s)) ∨
       (StageFires p s ∧ π₂ (π₂ (stageState p (s + 1))) = π₂ (π₂ (stageState p s)) ⁀' (s % p)) := by
   classical
   by_cases hf : StageFires p s
-  · obtain ⟨hp, hm, hev⟩ := hf
-    refine Or.inr ⟨⟨hp, hm, hev⟩, ?_⟩
-    rw [ss_succ, stepStateVal_eq]
-    simp [hp, hm, hev]
+  · exact Or.inr ⟨hf, ss_mrk_fires hf⟩
   · exact Or.inl (by rw [stageState_eq_of_not_fires hf])
 
 /-- Monotonicity of `SeqHas mrk e` across stages. -/
@@ -2495,21 +2359,9 @@ theorem seqHas_mrk_mono {p s e : V} (h : SeqHas (π₂ (π₂ (stageState p s)))
 /-- Firing at stage `s` immediately adds `s % p` to `marked` at stage `s + 1`. -/
 theorem seqHas_mrk_of_fires {p s : V} (hf : StageFires p s) :
     SeqHas (π₂ (π₂ (stageState p (s + 1)))) (s % p) := by
-  have hmrk_seq : Seq (π₂ (π₂ (stageState p s))) :=
-    (ssInv p s).2.2.1
-  rcases stageState_mrk_step p s with heq | ⟨_, hcons⟩
-  · exfalso
-    obtain ⟨hp, hm, hev⟩ := hf
-    have hcons' : π₂ (π₂ (stageState p (s + 1))) = π₂ (π₂ (stageState p s)) ⁀' (s % p) := by
-      rw [ss_succ, stepStateVal_eq]
-      simp [hp, hm, hev]
-    have hl := congrArg lh (heq.symm.trans hcons')
-    rw [hmrk_seq.lh_seqCons] at hl
-    exact ne_of_lt (lt_add_one _) hl
-  · rw [hcons]
-    exact ⟨lh (π₂ (π₂ (stageState p s))),
-      by rw [hmrk_seq.lh_seqCons]; exact lt_add_one _,
-      znth_append_last hmrk_seq _⟩
+  have hmrk_seq : Seq (π₂ (π₂ (stageState p s))) := (ssInv p s).2.2.1
+  rw [ss_mrk_fires hf]
+  exact ⟨lh (π₂ (π₂ (stageState p s))), by rw [hmrk_seq.lh_seqCons]; exact lt_add_one _, znth_append_last hmrk_seq _⟩
 
 /-- Uniqueness of firing per residue class: at most one stage `s` with a given `s % p` can fire. -/
 theorem stageFires_unique_mod {p s₁ s₂ : V}
@@ -2536,9 +2388,7 @@ theorem tableMem_frz_mono {p s w : V}
   case succ d ih =>
     rw [← add_assoc]
     by_cases hf : StageFires p (s + d)
-    · obtain ⟨hp, hm, hev⟩ := hf
-      rw [ss_succ, stepStateVal_eq]
-      so [hp, hm, hev, ↓reduceIte, pi₂_pair, pi₁_pair]
+    · rw [ss_frz_eq hf]
       set st := stageState p (s + d); set m := p + (s + d) + lh (π₁ (π₂ st)) + 2
       have hinv := ssInv p (s + d)
       have hqs_s := (execOracle_transcript_props finiteBstarVal finiteBstarVal_defined (π₁ st) ((s + d) % p) (testCircuitHFS (m + 1)) (Exp.exp m)).1
@@ -2556,9 +2406,7 @@ theorem lh_frz_mono (p s d : V) :
   case succ d ih =>
     rw [← add_assoc]
     by_cases hf : StageFires p (s + d)
-    · obtain ⟨hp, hm, hev⟩ := hf
-      conv_rhs => rw [ss_succ, stepStateVal_eq]
-      so [hp, hm, hev, ↓reduceIte, pi₂_pair, pi₁_pair]
+    · rw [ss_frz_eq hf]
       set st := stageState p (s + d); set m := p + (s + d) + lh (π₁ (π₂ st)) + 2
       have hfrz_s : Seq (π₁ (π₂ st)) := (ssInv p (s + d)).2.1
       have hfb_s := appendSeq_seq hfrz_s (trFB (π₁ st) ((s + d) % p) (testCircuitHFS (m + 1)) (Exp.exp m))
@@ -2585,13 +2433,11 @@ theorem tableMem_ins_preserved_of_frz {p s w : V}
       by_cases hev1 : eoFB (π₁ st) ((s + d) % p) (testCircuitHFS (m + 1)) (Exp.exp m) = 1
       · so [hev1, ↓reduceIte]
         set blk := candidatesHFS (m + 1) (lh (π₁ (π₂ st)) + Exp.exp m)
-        set qs := trFB (π₁ st) ((s + d) % p) (testCircuitHFS (m + 1)) (Exp.exp m)
-        set fb := appendSeq (π₁ (π₂ st)) qs
+        set qs := trFB (π₁ st) ((s + d) % p) (testCircuitHFS (m + 1)) (Exp.exp m); set fb := appendSeq (π₁ (π₂ st)) qs
         by_cases hfc0 : freshChoiceHFS blk fb = 0
         · so [hfc0, ↓reduceIte]; exact ih
         · so [hfc0, ↓reduceIte]
-          obtain ⟨u, hfc_eq⟩ := succ_ne0 hfc0; obtain ⟨j, hj, hu_eq, hnm_fb⟩ := freshChoiceHFS_sound hfc_eq
-          rw [hfc_eq, add_sub_self]
+          obtain ⟨u, hfc_eq⟩ := succ_ne0 hfc0; obtain ⟨j, hj, hu_eq, hnm_fb⟩ := freshChoiceHFS_sound hfc_eq; rw [hfc_eq, add_sub_self]
           have hqs_s := (execOracle_transcript_props finiteBstarVal finiteBstarVal_defined (π₁ st) ((s + d) % p) (testCircuitHFS (m + 1)) (Exp.exp m)).1
           have hu_w : Word u := by rw [candidatesHFS_lh] at hj; rw [hu_eq, candidatesHFS_znth _ _ hj]; exact candWordHFS_word _ _
           have hne : u ≠ norm w := fun heq => hnm_fb ((tableMem_appendSeq hinv.2.1 hqs_s u).mpr (Or.inl (by simpa [TableMem, norm_of_word hu_w, heq, st, stageState] using hfrz_d)))
@@ -2632,7 +2478,7 @@ private theorem fireChannelRelOf_eval (StDef : S1 3)
       (fun v : Fin 4 → V => eoFB (v 0) (v 1) (v 2) (v 3))
       EvDef) (p e s : V) :
     (fireChannelRelOf StDef TCDef EvDef).val.Evalb ![p, e, s] ↔ s % p = e ∧ StageFires p s := by
-  unfold fireChannelRelOf StageFires; eval_sigma; so [ne_eq]
+  unfold fireChannelRelOf StageFires; eval_sigma; so [ne_eq_v]
   constructor
   · rintro ⟨hp, st, ins, mrk, prep, mp, m, xs, fuel, ev, hst, hins, hmrk, hnm, hpr, he, hmp, hm, hxs, hfl, hev, hne⟩
     have he' : s % p = e := by rw [he, hpr, prepStage, pi₁_pair]
@@ -2659,56 +2505,68 @@ private theorem hasFiringOriginDefOf_eval (StDef FCRel : S1 3)
 theorem seqHas_mrk_origin [V↓[ℒₒᵣ] ⊧* Peano] {p u e : V}
     (hsh : SeqHas (π₂ (π₂ (stageState p u))) e) :
     ∃ s₀ < u, s₀ % p = e ∧ StageFires p s₀ := by
-  have hSt : 𝚺ᴬ₁-Function₂[V] (fun s p => stageState p s)
-      via (stageStateBlueprint finiteBstarValDef).resultDef :=
-    stageStateOf_defined finiteBstarVal finiteBstarVal_defined
-  have hev := evalOracle_defined (V := V) finiteBstarVal finiteBstarVal_defined
   have aux : ∀ (StDef FCRel : S1 3)
       (_hS : 𝚺ᴬ₁-Function₂[V] (fun s p => stageState p s) via StDef)
       (_hFC : ∀ p e s : V, FCRel.val.Evalb ![p, e, s] ↔ s % p = e ∧ StageFires p s),
-      ∀ u : V, HasFiringOrigin p e u := by
-    intro StDef FCRel hS hFC
+      ∀ u : V, HasFiringOrigin p e u := fun StDef FCRel hS hFC => by
     let H := hasFiringOriginDefOf StDef FCRel
-    let F : ArithmeticSemisentence 2 :=
-      “u pe. ∃ p' e', !pi₁Def.val p' pe ∧ !pi₂Def.val e' pe ∧ !H u p' e'”
+    let F : ArithmeticSemisentence 2 := “u pe. ∃ p' e', !pi₁Def.val p' pe ∧ !pi₂Def.val e' pe ∧ !H u p' e'”
     have hF : ∀ u : V, F.Evalb ![u, ⟪p, e⟫] ↔ HasFiringOrigin p e u := fun u => by
-      dsimp only [F]; eval_sigma; so [H, hasFiringOriginDefOf_eval StDef FCRel hS hFC, pi₁_pair, pi₂_pair]
-      exact ⟨by rintro ⟨_, _, h1, h2, h⟩; exact h1 ▸ h2 ▸ h, fun h => ⟨p, e, rfl, rfl, h⟩⟩
-    intro u; apply (hF u).mp
-    apply fixed_parameter_induction F ⟪p, e⟫ _ _ u
-    · apply (hF 0).mpr
-      intro h0
-      rw [stageState, stageStateOf_zero, pi₂_pair, pi₂_pair] at h0
-      obtain ⟨i, hi, _⟩ := h0
-      rw [lhz] at hi
-      exact not_lt0 hi
-    · intro k ih
-      have ih' := (hF k).mp ih
-      apply (hF (k + 1)).mpr
-      intro hk1
-      have hmrk_s : Seq (π₂ (π₂ (stageState p k))) :=
-        (ssInv p k).2.2.1
+      dsimp only [F]; eval_sigma; so [pi₁_pair, pi₂_pair]
+      exact ⟨by rintro ⟨_, _, h1, h2, h⟩; rw [h1, h2] at h; exact (hasFiringOriginDefOf_eval StDef FCRel hS hFC u p e).mp h,
+        fun h => ⟨p, e, rfl, rfl, (hasFiringOriginDefOf_eval StDef FCRel hS hFC u p e).mpr h⟩⟩
+    intro u; apply (hF u).mp; apply fixed_parameter_induction F ⟪p, e⟫ _ _ u
+    · exact (hF 0).mpr fun h0 => by rw [stageState, stageStateOf_zero, pi₂_pair, pi₂_pair] at h0; obtain ⟨i, hi, _⟩ := h0; exact not_lt0 (lhz (V := V) ▸ hi)
+    · intro k ih; apply (hF (k + 1)).mpr; intro hk1
+      have hmrk_s : Seq (π₂ (π₂ (stageState p k))) := (ssInv p k).2.2.1
       rcases stageState_mrk_step p k with heq | ⟨hf, hcons⟩
-      · rw [heq] at hk1
-        obtain ⟨s₀, hs₀, hmod, hfs⟩ := ih' hk1
-        exact ⟨s₀, lt_trans hs₀ (lt_add_one k), hmod, hfs⟩
-      · rw [hcons] at hk1
-        obtain ⟨i, hi, hzi⟩ := hk1
-        rw [hmrk_s.lh_seqCons] at hi
+      · obtain ⟨s₀, hs₀, hmod, hfs⟩ := (hF k).mp ih (heq ▸ hk1); exact ⟨s₀, lt_trans hs₀ (lt_add_one k), hmod, hfs⟩
+      · rw [hcons] at hk1; obtain ⟨i, hi, hzi⟩ := hk1; rw [hmrk_s.lh_seqCons] at hi
         rcases lt_sc hi with hlt | rfl
-        · rw [znth_append_old hmrk_s hlt] at hzi
-          obtain ⟨s₀, hs₀, hmod, hfs⟩ := ih' ⟨i, hlt, hzi⟩
+        · obtain ⟨s₀, hs₀, hmod, hfs⟩ := (hF k).mp ih ⟨i, hlt, (znth_append_old hmrk_s hlt _).symm.trans hzi⟩
           exact ⟨s₀, lt_trans hs₀ (lt_add_one k), hmod, hfs⟩
-        · rw [znth_append_last hmrk_s] at hzi
-          exact ⟨k, lt_add_one k, hzi, hf⟩
+        · exact ⟨k, lt_add_one k, (znth_append_last hmrk_s _).symm.trans hzi, hf⟩
   exact aux (stageStateBlueprint finiteBstarValDef).resultDef
     (fireChannelRelOf (stageStateBlueprint finiteBstarValDef).resultDef testCircuitHFSDef (evFB))
-    hSt (fireChannelRelOf_eval _ _ _ hSt testCircuitHFS_defined hev) u hsh
+    (stageStateOf_defined finiteBstarVal finiteBstarVal_defined)
+    (fireChannelRelOf_eval _ _ _ (stageStateOf_defined finiteBstarVal finiteBstarVal_defined)
+      testCircuitHFS_defined (evalOracle_defined (V := V) finiteBstarVal finiteBstarVal_defined)) u hsh
 
 end ISigma1ExecutionHelpers
 
 section PeanoModelProofs
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* Peano]
+private noncomputable abbrev eoAF (p e x t : V) := evalOracle allClockFamilyVal allClockFamilyVal_defined p e x t
+private noncomputable abbrev sbAF (p x : V) := satBoolVal allClockFamilyVal allClockFamilyVal_defined p x
+
+private def seqPigeonholeF : FFL.FirstOrder.ArithmeticSemisentence 2 :=
+  “b dummy. dummy = dummy ∧ ∀ s A, :Seq s ∧ !lhDef.val A s →
+    (∀ i < A, ∃ v, !znthDef.val v s i ∧ v < b) →
+    (∀ i < A, ∀ j < A, ∃ vi vj, !znthDef.val vi s i ∧ !znthDef.val vj s j ∧ (vi = vj → i = j)) →
+    A ≤ b”
+
+private theorem seqPigeonholeF_eval (n : V) : seqPigeonholeF.Evalb ![n, 0] ↔
+    ∀ s' : V, Seq s' → (∀ i < lh s', znth s' i < n) →
+      (∀ i < lh s', ∀ j < lh s', znth s' i = znth s' j → i = j) → lh s' ≤ n := by
+  dsimp only [seqPigeonholeF]; eval_sigma
+  exact ⟨fun h s' hs' h1 h2 => h.2 s' (lh s') ⟨hs', rfl⟩ (fun i hi => ⟨_, rfl, h1 i hi⟩)
+      (fun i hi j hj => ⟨_, _, rfl, rfl, h2 i hi j hj⟩),
+    fun h => ⟨trivial, fun s' A hsA h1 h2 => hsA.2 ▸ h s' hsA.1
+      (fun i hi => (h1 i (hsA.2 ▸ hi)).elim fun _ hv => hv.1 ▸ hv.2)
+      (fun i hi j hj => (h2 i (hsA.2 ▸ hi) j (hsA.2 ▸ hj)).elim fun _ hv => hv.elim fun _ hv => hv.1 ▸ hv.2.1 ▸ hv.2.2)⟩⟩
+
+private def seqPigeonholeR : FFL.FirstOrder.ArithmeticSemisentence 4 :=
+  “p j v u. u = 0 ∧ ∃ s₀ ia i₁ m, !pi₁Def.val s₀ p ∧ !pi₂Def.val ia p ∧
+    !pi₁Def.val i₁ ia ∧ !pi₂Def.val m ia ∧
+    ((j = i₁ ∧ !znthDef.val v s₀ m) ∨ (j ≠ i₁ ∧ !znthDef.val v s₀ j))”
+
+private theorem seqPigeonholeR_eval (s' i₀ A' j v u : V) :
+    seqPigeonholeR.Evalb ![⟪s', ⟪i₀, A'⟫⟫, j, v, u] ↔
+      u = 0 ∧ v = (if j = i₀ then znth s' A' else znth s' j) := by
+  dsimp only [seqPigeonholeR]; eval_sigma; so [pi₁_pair, pi₂_pair, ne_eq_v]
+  exact and_congr_right fun _ =>
+    ⟨by rintro ⟨_, _, _, _, rfl, rfl, rfl, rfl, h⟩; so [pi₁_pair, pi₂_pair] at h; exact ite_iff.mp h,
+     fun hr => ⟨_, _, _, _, rfl, rfl, rfl, rfl, by so [pi₁_pair, pi₂_pair]; exact ite_iff.mpr hr⟩⟩
 
 /-- Internal pigeonhole principle in `V`: an injective sequence of values `< b` has length `≤ b`. -/
 theorem seq_pigeonhole {s b : V} (hs : Seq s)
@@ -2721,51 +2579,27 @@ theorem seq_pigeonhole {s b : V} (hs : Seq s)
     · exact False.elim (hinj i hi j hj hij heq)
     · rfl
     · exact False.elim (hinj j hj i hi hji heq.symm)
-  let F : ArithmeticSemisentence 2 :=
-    “b dummy. dummy = dummy ∧ ∀ s A, :Seq s ∧ !lhDef.val A s →
-      (∀ i < A, ∃ v, !znthDef.val v s i ∧ v < b) →
-      (∀ i < A, ∀ j < A, ∃ vi vj, !znthDef.val vi s i ∧ !znthDef.val vj s j ∧ (vi = vj → i = j)) →
-      A ≤ b”
-  have hF : ∀ n : V, F.Evalb ![n, 0] ↔
-      ∀ s' : V, Seq s' → (∀ i < lh s', znth s' i < n) →
-        (∀ i < lh s', ∀ j < lh s', znth s' i = znth s' j → i = j) → lh s' ≤ n := fun n => by
-    dsimp only [F]; eval_sigma
-    exact ⟨fun h s' hs' h1 h2 => h.2 s' (lh s') ⟨hs', rfl⟩ (fun i hi => ⟨_, rfl, h1 i hi⟩)
-        (fun i hi j hj => ⟨_, _, rfl, rfl, h2 i hi j hj⟩),
-      fun h => ⟨trivial, fun s' A hsA h1 h2 => hsA.2 ▸ h s' hsA.1
-        (fun i hi => (h1 i (hsA.2 ▸ hi)).elim fun _ hv => hv.1 ▸ hv.2)
-        (fun i hi j hj => (h2 i (hsA.2 ▸ hi) j (hsA.2 ▸ hj)).elim fun _ hv => hv.elim fun _ hv => hv.1 ▸ hv.2.1 ▸ hv.2.2)⟩⟩
-  suffices F.Evalb ![b, 0] from (hF b).mp this s hs hlt hinj_eq
-  apply fixed_parameter_induction F 0 _ _ b
-  · apply (hF 0).mpr
+  suffices seqPigeonholeF.Evalb ![b, 0] from (seqPigeonholeF_eval b).mp this s hs hlt hinj_eq
+  apply fixed_parameter_induction seqPigeonholeF 0 _ _ b
+  · apply (seqPigeonholeF_eval 0).mpr
     intro s' _ hlt0 _
     by_contra hpos
     have h0 : 0 < lh s' := pos_iff_ne_zero.mpr fun h => hpos (by rw [h])
     exact (not_lt_of_ge (z0 _)) (hlt0 0 h0)
   · intro n ihn
-    have ih := (hF n).mp ihn
-    apply (hF (n + 1)).mpr
+    have ih := (seqPigeonholeF_eval n).mp ihn
+    apply (seqPigeonholeF_eval (n + 1)).mpr
     intro s' hs' hlt' hinj'
     classical
     by_cases hex : ∃ i₀ < lh s', znth s' i₀ = n
     · obtain ⟨i₀, hi₀, hzi₀⟩ := hex
       have hpos : lh s' ≠ 0 := pos_iff_ne_zero.mp (lt_of_le_of_lt (z0 i₀) hi₀)
       obtain ⟨A', hA'⟩ := (zero_or_succ (lh s')).resolve_left hpos
-      let R : ArithmeticSemisentence 4 :=
-        “p j v u. u = 0 ∧ ∃ s₀ ia i₁ m, !pi₁Def.val s₀ p ∧ !pi₂Def.val ia p ∧
-          !pi₁Def.val i₁ ia ∧ !pi₂Def.val m ia ∧
-          ((j = i₁ ∧ !znthDef.val v s₀ m) ∨ (j ≠ i₁ ∧ !znthDef.val v s₀ j))”
-      have hR : ∀ j v u : V, R.Evalb ![⟪s', ⟪i₀, A'⟫⟫, j, v, u] ↔
-          u = 0 ∧ v = (if j = i₀ then znth s' A' else znth s' j) := fun j v u => by
-        dsimp only [R]; eval_sigma; so [pi₁_pair, pi₂_pair, ne_eq]
-        exact and_congr_right fun _ =>
-          ⟨by rintro ⟨_, _, _, _, rfl, rfl, rfl, rfl, h⟩; so [pi₁_pair, pi₂_pair] at h; exact ite_iff.mp h,
-           fun hr => ⟨_, _, _, _, rfl, rfl, rfl, rfl, by so [pi₁_pair, pi₂_pair]; exact ite_iff.mpr hr⟩⟩
       obtain ⟨s'', _, hs''_seq, hs''_lh, _, _, hs''_spec⟩ :=
-        finite_choice_two R ⟪s', ⟪i₀, A'⟫⟫ A' fun j _ =>
-          ⟨if j = i₀ then znth s' A' else znth s' j, 0, (hR j _ 0).mpr ⟨rfl, rfl⟩⟩
+        finite_choice_two seqPigeonholeR ⟪s', ⟪i₀, A'⟫⟫ A' fun j _ =>
+          ⟨if j = i₀ then znth s' A' else znth s' j, 0, (seqPigeonholeR_eval s' i₀ A' j _ 0).mpr ⟨rfl, rfl⟩⟩
       have hval : ∀ j < A', znth s'' j = znth s' (if j = i₀ then A' else j) := fun j hj => by
-        rw [((hR j _ _).mp (hs''_spec j hj)).2]; split_ifs <;> rfl
+        rw [((seqPigeonholeR_eval s' i₀ A' j _ _).mp (hs''_spec j hj)).2]; split_ifs <;> rfl
       have hidx_lt : ∀ j < A', (if j = i₀ then A' else j) < lh s' := fun j hj => by
         rw [hA']; split_ifs <;> [exact lt_add_one A'; exact lt_trans hj (lt_add_one A')]
       have hlt_sub : ∀ j < lh s'', znth s'' j < n := by
@@ -2819,67 +2653,42 @@ theorem candidatesHFS_has_fresh {fb n M : V} (_hfb : Seq fb)
   by_contra hno
   have hall : ∀ j < M + 1, TableMem fb (candWordHFS n j) := by
     intro j hj; by_contra hnm; exact hno ⟨j, hj, hnm⟩
-  have aux : ∀ (CWDef : S1 3) (_hCW : 𝚺ᴬ₁-Function₂[V] candWordHFS via CWDef),
-      False := by
-    intro CWDef hCW
+  have aux : ∀ (CWDef : S1 3) (_hCW : 𝚺ᴬ₁-Function₂[V] candWordHFS via CWDef), False := fun CWDef hCW => by
     let R : ArithmeticSemisentence 4 :=
       “p j i u. u = 0 ∧ ∃ fb' n' lfb w, !pi₁Def.val fb' p ∧ !pi₂Def.val n' p ∧
         !lhDef.val lfb fb' ∧ i < lfb ∧ !CWDef.val w n' j ∧ !znthDef.val w fb' i”
-    have hR : ∀ j i u : V, R.Evalb ![⟪fb, n⟫, j, i, u] ↔
-        u = 0 ∧ i < lh fb ∧ znth fb i = candWordHFS n j := fun j i u => by
+    have hR : ∀ j i u : V, R.Evalb ![⟪fb, n⟫, j, i, u] ↔ u = 0 ∧ i < lh fb ∧ znth fb i = candWordHFS n j := fun j i u => by
       dsimp only [R]; eval_sigma; so [pi₁_pair, pi₂_pair]
-      exact and_congr_right fun _ =>
-        ⟨by rintro ⟨_, _, _, _, rfl, rfl, rfl, hi, hw, hz⟩; exact ⟨hi, hz.symm.trans hw⟩,
-         fun h => ⟨_, _, _, _, rfl, rfl, rfl, h.1, rfl, h.2.symm⟩⟩
-    have htot : ∀ j < M + 1, ∃ i u, R.Evalb ![⟪fb, n⟫, j, i, u] := by
-      intro j hj
-      obtain ⟨_, i, hi, hzi⟩ := hall j hj
-      rw [norm_of_word (candWordHFS_word n j)] at hzi
-      exact ⟨i, 0, (hR j i 0).mpr ⟨rfl, hi, hzi⟩⟩
-    obtain ⟨idx, _, hidx_seq, hidx_lh, _, _, hidx_spec⟩ :=
-      finite_choice_two R ⟪fb, n⟫ (M + 1) htot
-    have hspec : ∀ j < M + 1, znth idx j < lh fb ∧ znth fb (znth idx j) = candWordHFS n j :=
-      fun j hj => ((hR j _ _).mp (hidx_spec j hj)).2
+      exact and_congr_right fun _ => ⟨by rintro ⟨_, _, _, _, rfl, rfl, rfl, hi, hw, hz⟩; exact ⟨hi, hz.symm.trans hw⟩,
+        fun h => ⟨_, _, _, _, rfl, rfl, rfl, h.1, rfl, h.2.symm⟩⟩
+    obtain ⟨idx, _, hidx_seq, hidx_lh, _, _, hidx_spec⟩ := finite_choice_two R ⟪fb, n⟫ (M + 1) fun j hj => by
+      obtain ⟨_, i, hi, hzi⟩ := hall j hj; rw [norm_of_word (candWordHFS_word n j)] at hzi; exact ⟨i, 0, (hR j i 0).mpr ⟨rfl, hi, hzi⟩⟩
+    have hspec : ∀ j < M + 1, znth idx j < lh fb ∧ znth fb (znth idx j) = candWordHFS n j := fun j hj => ((hR j _ _).mp (hidx_spec j hj)).2
     have hinj : ∀ j₁ < lh idx, ∀ j₂ < lh idx, j₁ < j₂ → znth idx j₁ ≠ znth idx j₂ := by
       rw [hidx_lh]; intro j₁ hj₁ j₂ hj₂ hjlt heq
-      have hcw_eq : candWordHFS n j₁ = candWordHFS n j₂ := by
-        rw [← (hspec j₁ hj₁).2, ← (hspec j₂ hj₂).2, heq]
-      have hj₁_exp : j₁ < Exp.exp n := lt_of_lt_of_le hj₁ hM_exp
-      have hj₂_exp : j₂ < Exp.exp n := lt_of_lt_of_le hj₂ hM_exp
-      exact ne_of_lt hjlt (candWordHFS_inj_lt_exp hj₁_exp hj₂_exp hcw_eq)
-    have hle : M + 1 ≤ lh fb :=
-      hidx_lh ▸ seq_pigeonhole hidx_seq (fun j hj => (hspec j (hidx_lh ▸ hj)).1) hinj
-    exact not_lt_of_ge (le_trans hle hlfb) (lt_add_one M)
+      exact ne_of_lt hjlt (candWordHFS_inj_lt_exp (lt_of_lt_of_le hj₁ hM_exp) (lt_of_lt_of_le hj₂ hM_exp)
+        (by rw [← (hspec j₁ hj₁).2, ← (hspec j₂ hj₂).2, heq]))
+    exact not_lt_of_ge (le_trans (hidx_lh ▸ seq_pigeonhole hidx_seq (fun j hj => (hspec j (hidx_lh ▸ hj)).1) hinj) hlfb) (lt_add_one M)
   exact aux candWordHFSDef candWordHFS_defined
 
 /-- Stabilization theorem in `Peano`: for every `p`, there exists `t_stab` after which `stageState p` never changes or fires again. -/
 theorem stageState_stabilizes (p : V) :
-    ∃ t_stab : V, ∀ d : V,
-      stageState p (t_stab + d) = stageState p t_stab ∧ ¬StageFires p (t_stab + d) := by
-  have aux : ∀ (R : ArithmeticSemisentence 3)
-      (_hR : ∀ e s : V, R.Evalb ![p, e, s] ↔ s % p = e ∧ StageFires p s),
+    ∃ t_stab : V, ∀ d : V, stageState p (t_stab + d) = stageState p t_stab ∧ ¬StageFires p (t_stab + d) := by
+  have aux : ∀ (R : ArithmeticSemisentence 3) (_hR : ∀ e s : V, R.Evalb ![p, e, s] ↔ s % p = e ∧ StageFires p s),
       ∃ H : V, ∀ s : V, StageFires p s → s ≤ H := fun R hR => by
     obtain ⟨H, _, hB⟩ := finite_collection R p p
-    refine ⟨H, fun s hfs => ?_⟩
-    have he_lt : s % p < p := mod_lt s (pos_iff_ne_zero.mpr hfs.1)
-    obtain ⟨s₀, hs₀_le, hs₀_R⟩ := hB (s % p) he_lt ⟨s, (hR (s % p) s).mpr ⟨rfl, hfs⟩⟩
-    obtain ⟨hs₀_mod, hs₀_f⟩ := (hR (s % p) s₀).mp hs₀_R
-    exact stageFires_unique_mod hfs hs₀_f hs₀_mod.symm ▸ hs₀_le
-  obtain ⟨H, hH⟩ := aux
-    (fireChannelRelOf (stageStateBlueprint finiteBstarValDef).resultDef testCircuitHFSDef (evFB)).val
+    exact ⟨H, fun s hfs => by
+      obtain ⟨s₀, hs₀_le, hs₀_R⟩ := hB (s % p) (mod_lt s (pos_iff_ne_zero.mpr hfs.1)) ⟨s, (hR (s % p) s).mpr ⟨rfl, hfs⟩⟩
+      exact stageFires_unique_mod hfs ((hR (s % p) s₀).mp hs₀_R).2 ((hR (s % p) s₀).mp hs₀_R).1.symm ▸ hs₀_le⟩
+  obtain ⟨H, hH⟩ := aux (fireChannelRelOf (stageStateBlueprint finiteBstarValDef).resultDef testCircuitHFSDef (evFB)).val
     (fireChannelRelOf_eval _ _ _ (stageStateOf_defined finiteBstarVal finiteBstarVal_defined)
       testCircuitHFS_defined (evalOracle_defined (V := V) finiteBstarVal finiteBstarVal_defined) p)
-  refine ⟨H + 1, fun d => ?_⟩
-  have hnf_all : ∀ k : V, ¬StageFires p (H + 1 + k) := by
-    intro k hfk
-    have hle := hH (H + 1 + k) hfk
-    have hgt : H < H + 1 + k := lt_of_lt_of_le (lt_add_one H) le_self_add
-    exact not_lt_of_ge hle hgt
-  refine ⟨?_, hnf_all d⟩
+  have hnf_all : ∀ k : V, ¬StageFires p (H + 1 + k) := fun k hfk =>
+    not_lt_of_ge (hH (H + 1 + k) hfk) (lt_of_lt_of_le (lt_add_one H) le_self_add)
+  refine ⟨H + 1, fun d => ⟨?_, hnf_all d⟩⟩
   sig1_ind d
   case zero => simp
-  case succ d ih =>
-    rw [← add_assoc, stageState_eq_of_not_fires (hnf_all d), ih]
+  case succ d ih => rw [← add_assoc, stageState_eq_of_not_fires (hnf_all d), ih]
 
 /-- Internal finite reserved-table support: every `allClockFamilyVal p` agrees globally with `finiteBstarVal e_tab` for some `ReservedTable e_tab` with `lh e_tab ≤ p`. -/
 theorem allClockFamily_internal_support (p : V) :
@@ -2978,41 +2787,31 @@ theorem firing_stage_defeats_internal {p s : V} (hf : StageFires p s) :
     unfold evalOracle; rw [execOracle_congr_transcript finiteBstarVal allClockFamilyVal finiteBstarVal_defined allClockFamilyVal_defined hag_qs]
   rw [hev_eq]; refine ⟨hev_fb, ?_⟩
   by_cases hev1 : eoFB ins e xs fuel = 1
-  · rw [hev1]
-    suffices satBoolVal allClockFamilyVal allClockFamilyVal_defined p xs = 1 by
-      exact ⟨fun h => False.elim ((by norm_num : (1 : V) ≠ 2) h), fun hns => False.elim (hns this)⟩
+  · rw [hev1]; suffices sbAF p xs = 1 from ⟨fun h => False.elim ((by norm_num : (1 : V) ≠ 2) h), fun hns => False.elim (hns this)⟩
     have hlf_lt : lf < Exp.exp m := lt_trans (b := m) (by rw [show m = lf + 1 + (p + s + 1) by dsimp only [m]; oring]; exact lt_of_lt_of_le (lt_add_one lf) le_self_add)
       (by rw [← power_two_eq_exp]; exact self_lt_two_power m)
     have hM_exp : M + 1 ≤ Exp.exp n := by
-      dsimp only [M, n, fuel]; rw [exp_succ, two_mul, show lf + Exp.exp m + 1 = lf + 1 + Exp.exp m by oring]
-      exact add_le_add_left (succ_le_iff_lt.mpr hlf_lt) (Exp.exp m)
+      dsimp only [M, n, fuel]; rw [exp_succ, two_mul, show lf + Exp.exp m + 1 = lf + 1 + Exp.exp m by oring]; exact add_le_add_left (succ_le_iff_lt.mpr hlf_lt) (Exp.exp m)
     have hfc_ne : fc ≠ 0 := candidatesHFS_has_fresh hfb_s (appendSeq_lh hfrz_s qs ▸ add_le_add_right hqs_props.2.1 lf) hM_exp
     obtain ⟨u, hfc_eq⟩ := succ_ne0 hfc_ne; obtain ⟨j, hj, hu_eq, _⟩ := freshChoiceHFS_sound hfc_eq
     have hu_cw : u = candWordHFS n j := hu_eq.trans (candidatesHFS_znth n M (candidatesHFS_lh n M ▸ hj))
     have hu_nw : norm u = u := norm_of_word (hu_cw ▸ candWordHFS_word n j)
-    have hu_frz' : TableMem (π₁ (π₂ (stageState p (s + 1)))) u := by
-      rw [hfrz_s1]; exact (tableMem_appendSeq hfb_s hblk_s u).mpr (Or.inr ⟨hblk_s, j, hj, hu_eq.symm.trans hu_nw.symm⟩)
-    have hins_s1 : π₁ (stageState p (s + 1)) = ins ⁀' u := by rw [hst1_eq, pi₁_pair]; simp [hev1, hfc_ne, hfc_eq, add_sub_self]
-    have hu_ins : TableMem (π₁ (stageState p (s + 1))) u := hins_s1.symm ▸
-      ⟨hins_s.seqCons u, lh ins, hins_s.lh_seqCons u ▸ lt_add_one _, (znth_append_last hins_s u).trans hu_nw.symm⟩
-    rw [satBoolVal_testCircuitHFS]
-    exact ⟨bitsHFS n j, bitsHFS_word n j, bitsHFS_lh n j, by
-      rw [← candWordHFS, ← hu_cw, allClockFamilyVal_eq_of_frz hu_frz']; dsimp only [finiteBstarVal]; simp [hu_ins]⟩
+    have hu_frz' : TableMem (π₁ (π₂ (stageState p (s + 1)))) u := by rw [hfrz_s1]; exact (tableMem_appendSeq hfb_s hblk_s u).mpr (Or.inr ⟨hblk_s, j, hj, hu_eq.symm.trans hu_nw.symm⟩)
+    have hins_s1 : π₁ (stageState p (s + 1)) = ins ⁀' u := by rw [hst1_eq, pi₁_pair]; simp [hev1, hfc_eq]
+    have hu_ins : TableMem (π₁ (stageState p (s + 1))) u := hins_s1.symm ▸ ⟨hins_s.seqCons u, lh ins, hins_s.lh_seqCons u ▸ lt_add_one _, (znth_append_last hins_s u).trans hu_nw.symm⟩
+    rw [sbAF, satBoolVal_testCircuitHFS]
+    exact ⟨bitsHFS n j, bitsHFS_word n j, bitsHFS_lh n j, by rw [← candWordHFS, ← hu_cw, allClockFamilyVal_eq_of_frz hu_frz']; dsimp only [finiteBstarVal]; simp [hu_ins]⟩
   · have hev2 : eoFB ins e xs fuel = 2 := (observeOracle_range e _).elim (False.elim ∘ hev_fb) (·.elim (False.elim ∘ hev1) id)
-    rw [hev2]; suffices satBoolVal allClockFamilyVal allClockFamilyVal_defined p xs ≠ 1 from ⟨fun _ => this, fun _ => rfl⟩
-    rw [ne_eq, satBoolVal_testCircuitHFS]; rintro ⟨z, hzw, hlz, hval1⟩
-    set w := prependBit 1 z; have hww := prependBit_word 1 z
-    have hlw : lh w = n + 1 := by rw [prependBit_lh one_lt_two, length_of_word hzw, hlz, add_comm]
-    have hnm_ins : ¬TableMem ins w := fun h => h.2.elim fun i h =>
-      not_lt_of_ge (hlw ▸ norm_of_word hww ▸ h.2 ▸ (hinv.2.2.2.2.1 i h.1).2)
-        (by rw [show n + 1 = lf + 1 + (p + s + 3) by dsimp only [n, m]; oring]; exact lt_of_lt_of_le (lt_add_one lf) le_self_add)
+    rw [hev2]; suffices sbAF p xs ≠ 1 from ⟨fun _ => this, fun _ => rfl⟩
+    rw [ne_eq, sbAF, satBoolVal_testCircuitHFS]; rintro ⟨z, hzw, hlz, hval1⟩
+    set w := prependBit 1 z; have hww := prependBit_word 1 z; have hlw : lh w = n + 1 := by rw [prependBit_lh one_lt_two, length_of_word hzw, hlz, add_comm]
+    have hnm_ins : ¬TableMem ins w := fun h => h.2.elim fun i h => not_lt_of_ge (hlw ▸ norm_of_word hww ▸ h.2 ▸ (hinv.2.2.2.2.1 i h.1).2)
+      (by rw [show n + 1 = lf + 1 + (p + s + 3) by dsimp only [n, m]; oring]; exact lt_of_lt_of_le (lt_add_one lf) le_self_add)
     have hins_s1 : π₁ (stageState p (s + 1)) = ins := by rw [hst1_eq, pi₁_pair]; simp [hev1]
-    have hnm_T : ¬TableMem (π₁ (stageState p (s + 1 + (wlen w + 1)))) w :=
-      tableMem_stageState_not_later (hins_s1.symm ▸ hnm_ins) hww hlw (wlen w + 1)
+    have hnm_T : ¬TableMem (π₁ (stageState p (s + 1 + (wlen w + 1)))) w := tableMem_stageState_not_later (hins_s1.symm ▸ hnm_ins) hww hlw (wlen w + 1)
     have hval0 : allClockFamilyVal p w = 0 := by
       rw [allClockFamilyVal_eq_at_later (le_add_self : wlen w + 1 ≤ s + 1 + (wlen w + 1))]
-      have hb0 : bstarVal1 w = 0 := bstarVal1_prependBit_one z
-      dsimp only [finiteBstarVal]; simp [hb0, hnm_T]
+      dsimp only [finiteBstarVal]; simp [bstarVal1_prependBit_one z, hnm_T, w]
     exact zero_ne_one (hval0.symm.trans hval1)
 
 /-- Internal all-clock defeat in `Peano`: for `1 ≤ p` and `e < p`, no polynomial clock `(c, k)` lets program `e` decide `satBoolVal allClockFamilyVal p`. -/
@@ -3024,11 +2823,9 @@ theorem allClockFamily_defeats_all_clocks_internal {p e : V} (hp : 1 ≤ p) (he 
       (satBoolVal allClockFamilyVal allClockFamilyVal_defined p x ≠ 1 →
         evalOracle allClockFamilyVal allClockFamilyVal_defined p e x T = 1) := by
   rintro ⟨c, k, hcert⟩
-  set eo := evalOracle (V := V) allClockFamilyVal allClockFamilyVal_defined
-  set sb := satBoolVal (V := V) allClockFamilyVal allClockFamilyVal_defined
-  have hne : ∀ x : V, eo p e x (c * power (wlen x + 1) k) ≠ 0 := fun x => by
-    by_cases h : sb p x = 1; · rw [(hcert x).1 h]; norm_num
-    · rw [(hcert x).2 h]; norm_num
+  have hne : ∀ x : V, eoAF p e x (c * power (wlen x + 1) k) ≠ 0 := fun x => by
+    dsimp only [eoAF, sbAF] at *
+    by_cases h : satBoolVal allClockFamilyVal allClockFamilyVal_defined p x = 1 <;> [rw [(hcert x).1 h]; rw [(hcert x).2 h]] <;> norm_num
   obtain ⟨t_stab, hstab⟩ := stageState_stabilizes p
   set N := t_stab + circuitClockThreshold c k; set s := N * p + e
   have hs_mod : s % p = e := mod_mul_add_of_lt N p he
@@ -3038,31 +2835,26 @@ theorem allClockFamily_defeats_all_clocks_internal {p e : V} (hp : 1 ≤ p) (he 
   have hnf_s : ¬StageFires p s := hd_stab ▸ (hstab d_stab).2
   have hag_stab : ∀ q : V, allClockFamilyVal p q = finiteBstarVal (π₁ (stageState p s)) q := fun q =>
     (le_total (wlen q + 1) s).elim allClockFamilyVal_eq_at_later fun hge => by
-      obtain ⟨d, hd⟩ := ex_add hge
-      change finiteBstarVal (π₁ (stageState p (wlen q + 1))) q = finiteBstarVal (π₁ (stageState p s)) q
+      obtain ⟨d, hd⟩ := ex_add hge; change finiteBstarVal (π₁ (stageState p (wlen q + 1))) q = finiteBstarVal (π₁ (stageState p s)) q
       rw [hd, hd_stab, add_assoc, (hstab _).1, (hstab d_stab).1]
   set lf_s := lh (π₁ (π₂ (stageState p s))); set m_s := p + s + lf_s + 2; set xs_s := testCircuitHFS (m_s + 1)
   set fuel_s := Exp.exp m_s; set T_s := c * power (wlen xs_s + 1) k
-  have hm_ge_thr : circuitClockThreshold c k ≤ m_s := by
-    rw [show m_s = s + (p + lf_s + 2) by dsimp only [m_s]; oring]; exact le_trans (le_trans le_add_self hs_ge_N) le_self_add
-  have hTs_lt : T_s < fuel_s := circuit_clock_lt_exp hm_ge_thr
-  obtain ⟨d_fuel, hd_fuel⟩ := ex_add (le_of_lt hTs_lt)
-  have hev_fs_ne : eo p e xs_s fuel_s ≠ 0 := by rw [hd_fuel]; dsimp only [eo, T_s]; rw [evalOracle_halt_persist _ _ (hne xs_s)]; exact hne xs_s
+  have hm_ge_thr : circuitClockThreshold c k ≤ m_s := by rw [show m_s = s + (p + lf_s + 2) by dsimp only [m_s]; oring]; exact le_trans (le_trans le_add_self hs_ge_N) le_self_add
+  obtain ⟨d_fuel, hd_fuel⟩ := ex_add (le_of_lt (circuit_clock_lt_exp hm_ge_thr : T_s < fuel_s))
+  have hev_fs_ne : eoAF p e xs_s fuel_s ≠ 0 := by dsimp only [eoAF, fuel_s, T_s] at *; rw [hd_fuel, evalOracle_halt_persist _ _ (hne xs_s)]; exact hne xs_s
   have hexec_s := execOracle_congr_transcript allClockFamilyVal finiteBstarVal allClockFamilyVal_defined finiteBstarVal_defined
     (param₁ := p) (param₂ := π₁ (stageState p s)) (e := e) (x := xs_s) (t := fuel_s) (fun q _ _ => (hag_stab q).symm)
-  have hev_fb_s : eoFB (π₁ (stageState p s)) (s % p) xs_s fuel_s ≠ 0 := by
-    rw [hs_mod]; unfold evalOracle; rw [hexec_s]; exact hev_fs_ne
+  have hev_fb_s : eoFB (π₁ (stageState p s)) (s % p) xs_s fuel_s ≠ 0 := by rw [hs_mod]; unfold eoAF evalOracle at *; rw [hexec_s]; exact hev_fs_ne
   have hsh_s : SeqHas (π₂ (π₂ (stageState p s))) e := by
     by_contra hnm; exact hnf_s ⟨pos_iff_ne_zero.mp (lt_of_lt_of_le Arithmetic.zero_lt_one hp), hs_mod.symm ▸ hnm, hev_fb_s⟩
-  obtain ⟨s₀, _, hs₀_mod, hfs₀⟩ := seqHas_mrk_origin hsh_s
-  obtain ⟨hev₀_ne, hdefeat₀⟩ := firing_stage_defeats_internal hfs₀
+  obtain ⟨s₀, _, hs₀_mod, hfs₀⟩ := seqHas_mrk_origin hsh_s; obtain ⟨hev₀_ne, hdefeat₀⟩ := firing_stage_defeats_internal hfs₀
   rw [hs₀_mod] at hev₀_ne hdefeat₀
   set m₀ := p + s₀ + lh (π₁ (π₂ (stageState p s₀))) + 2; set xs₀ := testCircuitHFS (m₀ + 1)
   set fuel₀ := Exp.exp m₀; set T₀ := c * power (wlen xs₀ + 1) k
-  have hev_same : eo p e xs₀ fuel₀ = eo p e xs₀ T₀ := (le_total T₀ fuel₀).elim
+  have hev_same : eoAF p e xs₀ fuel₀ = eoAF p e xs₀ T₀ := (le_total T₀ fuel₀).elim
     (fun h => by obtain ⟨d, hd⟩ := ex_add h; rw [hd]; exact evalOracle_halt_persist _ _ (hne xs₀) d)
     fun h => by obtain ⟨d, hd⟩ := ex_add h; rw [hd]; exact (evalOracle_halt_persist _ _ hev₀_ne d).symm
-  by_cases hsat : sb p xs₀ = 1
+  by_cases hsat : sbAF p xs₀ = 1
   · exact (hdefeat₀.mp (hev_same.trans ((hcert xs₀).1 hsat))) hsat
   · have : (1 : V) = 2 := (((hcert xs₀).2 hsat).symm.trans hev_same.symm).trans (hdefeat₀.mpr hsat); norm_num at this
 
@@ -3134,14 +2926,13 @@ private theorem model_allClockFamily_linear_solver {M : Type} [ORingStructure M]
   have hs := Theory.Proof.sound hsol (pM M); eval_sigma at hs
   obtain ⟨e, hres, _, hsup⟩ := allClockFamily_internal_support p
   obtain ⟨_, rfl, hrun0⟩ := hs e
-  have hrun := fun x => hrun0 x _ _ rfl rfl
   refine ⟨e, hres, fun x => ?_⟩
   have hag_val : ∀ q : M, Word q → (O.Evalb ![q] ↔ finiteBstarVal e q = 1) :=
     fun q hq => (hag q hq).trans (by rw [hsup q])
   have hpkt_iff : O.Evalb ![encodePacketHFS e x 0] ↔ (satFormula O).Evalb ![x] := by
     rw [hag_val _ (encodePacketHFS_word e x 0), finiteBstarVal_packet hres,
       satFormula_iff_satBoolVal finiteBstarVal finiteBstarVal_defined (fun q hq _ => hag_val q hq)]
-  rw [← hpkt_iff]; exact hrun x
+  rw [← hpkt_iff]; exact hrun0 x _ _ rfl rfl
 
 /-- `Peano` proves any oracle `O` matching `allClockFamilyDef p` on valid words admits a compiled linear-time 1-query solver. -/
 theorem pa_allClockFamily_linear_solver (O : ArithmeticSemisentence 1) :
@@ -3169,9 +2960,8 @@ theorem pa_allClockFamily_solves_oracle (O : ArithmeticSemisentence 1) :
       (∀ q : M, Word q → (O.Evalb ![q] ↔ allClockFamilyDef.Evalb ![p, q])) → ∃ e : M, (oracleRawCert O).Evalb ![e] := fun p hag => by
     obtain ⟨e_tab, _, hrun⟩ := model_allClockFamily_linear_solver O fun q hq => (hag q hq).trans (allClockFamilyDef_eval p q)
     refine ⟨compileOneQuery e_tab, (oracleRawCert_eval O _).mpr ⟨3 * e_tab + 31, 1, fun x => ?_⟩⟩
-    have hclk : clock (pack (compileOneQuery e_tab) (3 * e_tab + 31) 1) x = (3 * e_tab + 31) * (wlen x + 1) := by
-      so [clock, coefficient_pack, exponent_pack, power_one]
-    rw [hclk]; exact hrun x
+    rw [show clock (pack (compileOneQuery e_tab) (3 * e_tab + 31) 1) x = (3 * e_tab + 31) * (wlen x + 1) by
+      so [clock, coefficient_pack, exponent_pack, power_one]]; exact hrun x
   generalize allClockFamilyDef = AF at hm ⊢; generalize oracleRawCert O = RC at hm ⊢
   apply complete.{0} Peano _; intro M _ _; eval_sigma; exact hm (M := M)
 
@@ -3229,10 +3019,10 @@ theorem pa_allClockFamily_defeats_all_clocks :
   have hAF := @allClockFamilyDef_eval; have hFB := @finiteBstarDef_eval
   have hS : ∀ {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e x : V),
       (sbFB).val.Evalb ![1, e, x] ↔ satBoolVal finiteBstarVal finiteBstarVal_defined e x = 1 :=
-    fun e x => (satBoolValDef_eval finiteBstarVal finiteBstarVal_defined 1 e x).trans eq_comm
+    fun _ _ => (satBoolValDef_eval finiteBstarVal finiteBstarVal_defined 1 _ _).trans eq_comm
   have hEv : ∀ {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (z e c x t : V),
       (evFB).val.Evalb ![z, e, c, x, t] ↔ z = eoFB e c x t :=
-    fun z e c x t => evalOracleDef_eval finiteBstarVal finiteBstarVal_defined z e c x t
+    evalOracleDef_eval finiteBstarVal finiteBstarVal_defined
   generalize allClockFamilyDef = AF at hAF ⊢; generalize finiteBstarDef = FB at hFB ⊢
   generalize sbFB = S at hS ⊢; generalize evFB = Ev at hEv ⊢
   apply complete.{0} Peano _; intro M _ _; eval_sigma; intro p hp
@@ -3295,8 +3085,7 @@ theorem allClockSwitchedOracle_eq_bstar [Entailment.Consistent Peano] :
     have hn : ∀ p : Nat, @LE.le Nat FFL.FirstOrder.Arithmetic.instLE_foundation p s →
         ¬Proof Peano p (⌜(⊥ : ArithmeticSentence)⌝ : Nat) := by
       simpa [models_iff, PNP.FiniteObstruction.boundedProofLE_eval, numeral_eq_natCast] using
-        Theory.Proof.sound (PNP.FiniteObstruction.bounded_inclusive_refutation s)
-          (inferInstance : Nat↓[ℒₒᵣ] ⊧* Peano)
+        Theory.Proof.sound (PNP.FiniteObstruction.bounded_inclusive_refutation s) (pM Nat)
     exact False.elim (hn p hp hprf)
 
 /-- Parameterized arithmetic formula builder for the consistency-switched oracle. -/
@@ -3332,41 +3121,29 @@ theorem allClockSwitchedOracleDef_nat (q : Word) :
       allClockSwitchedOracle q = true := by
   rw [allClockSwitchedOracleDef_eval]
   have hl : (WordNormalization.length (V := Nat) (encodeWordNat q) : Nat) = q.length := by
-    simpa [encodeWordNat_eq] using length_encodeWord (V := Nat) q
+    simp [encodeWordNat_eq, length_encodeWord]
   unfold allClockSwitchedOracle triggeredOracle
   cases hft : firstTrigger hit q.length with
   | none =>
       have hnone := (firstTrigger_none_iff hit q.length).mp hft
       have hno_lh : ∀ r : Nat, @LE.le Nat FFL.FirstOrder.Arithmetic.instLE_foundation
-          r (WordNormalization.length (V := Nat) (encodeWordNat q)) →
-          ¬leastHitDef.val.Evalb (M := Nat) ![r] := by
-        intro r hr hlr
-        have hr_nat : r ≤ q.length := by
-          rw [hl] at hr
-          rcases hr with rfl | hlt
-          · exact Nat.le_refl _
-          · exact Nat.le_of_lt hlt
+          r (WordNormalization.length (V := Nat) (encodeWordNat q)) → ¬leastHitDef.val.Evalb (M := Nat) ![r] := fun r hr hlr => by
+        rw [hl] at hr
         have hhit_r : hit r = true := (hit_iff r).mpr ((leastHitDef_eval r).mp hlr).1
-        rw [hnone r hr_nat] at hhit_r; contradiction
+        rw [hnone r (hr.elim (fun h => h ▸ Nat.le_refl _) Nat.le_of_lt)] at hhit_r; contradiction
       rw [bstarVal1_nat]
       exact ⟨fun h => h.elim (fun hx => hx.elim fun r hr => False.elim (hno_lh r hr.1 hr.2.1))
-          (fun hx => by cases hbq : bstar q with | false => have h2 := hx.2; rw [hbq] at h2; exact False.elim (zero_ne_one h2) | true => rfl),
+          (fun hx => by cases hbq : bstar q with | false => exact absurd (hbq ▸ hx.2) zero_ne_one | true => rfl),
         fun hb => Or.inr ⟨hno_lh, by simp [hb]⟩⟩
   | some r₀ =>
       obtain ⟨hr₀_le, hr₀_hit, hr₀_min⟩ := firstTrigger_some_spec hit q.length r₀ hft
-      have hr₀_lh : leastHitDef.val.Evalb (M := Nat) ![r₀] := by
-        rw [leastHitDef_eval]
-        refine ⟨(hit_iff r₀).mp hr₀_hit, fun r hr hhr => ?_⟩
-        have htr : hit r = true := (hit_iff r).mpr hhr
-        rw [hr₀_min r hr] at htr; contradiction
-      have hr₀_le_f : @LE.le Nat FFL.FirstOrder.Arithmetic.instLE_foundation
-          r₀ (WordNormalization.length (V := Nat) (encodeWordNat q)) := by
+      have hr₀_lh : leastHitDef.val.Evalb (M := Nat) ![r₀] := (leastHitDef_eval r₀).mpr ⟨(hit_iff r₀).mp hr₀_hit, fun r hr hhr => by
+        have htr : hit r = true := (hit_iff r).mpr hhr; rw [hr₀_min r hr] at htr; contradiction⟩
+      have hr₀_le_f : @LE.le Nat FFL.FirstOrder.Arithmetic.instLE_foundation r₀ (WordNormalization.length (V := Nat) (encodeWordNat q)) := by
         rw [hl]; exact (Nat.le_iff_lt_or_eq.mp hr₀_le).elim Or.inr Or.inl
       refine ⟨fun h => h.elim (fun hx => hx.elim fun r hr => ?_) (fun hx => False.elim (hx.1 r₀ hr₀_le_f hr₀_lh)),
         fun hfam => Or.inl ⟨r₀, hr₀_le_f, hr₀_lh, by erw [allClockFamilyVal_nat (r₀ + 1) q]; simp [hfam]⟩⟩
-      have hval := hr.2.2
-      rw [leastHit_unique (V := Nat) hr.2.1 hr₀_lh] at hval
-      erw [allClockFamilyVal_nat (r₀ + 1) q] at hval
+      have hval := hr.2.2; rw [leastHit_unique (V := Nat) hr.2.1 hr₀_lh] at hval; erw [allClockFamilyVal_nat (r₀ + 1) q] at hval
       cases hfq : allClockFamily (r₀ + 1) q <;> simp [hfq] at hval ⊢
 
 /-- In any `𝗜𝚺₁` model `V` with least contradiction-hit stage `r₀`, `allClockSwitchedOracleDef` agrees globally with `allClockFamilyVal (r₀ + 1)`. -/
@@ -3416,22 +3193,21 @@ theorem pa_allClockSwitched_named_forces_cutoff (e : Nat) :
     Peano ⊢ (oracleRawCert allClockSwitchedOracleDef)/[(↑e : ClosedTerm ℒₒᵣ)] 🡒
       (PNP.FiniteObstruction.someProof 🡒 PNP.FiniteObstruction.boundedProofLE e) := by
   have hm : ∀ {M : Type} [ORingStructure M] [M↓[ℒₒᵣ] ⊧* Peano],
-      (oracleRawCert allClockSwitchedOracleDef).Evalb ![(ORingStructure.numeral e : M)] →
+      (oracleRawCert allClockSwitchedOracleDef).Evalb ![(e : M)] →
       ∀ p_prf : M, Proof Peano p_prf (⌜(⊥ : ArithmeticSentence)⌝ : M) →
-        ∃ p₀ ≤ (ORingStructure.numeral e : M), Proof Peano p₀ (⌜(⊥ : ArithmeticSentence)⌝ : M) := fun {M} _ _ hcert p_prf hprf => by
+        ∃ p₀ ≤ (e : M), Proof Peano p₀ (⌜(⊥ : ArithmeticSentence)⌝ : M) := fun {M} _ _ hcert p_prf hprf => by
     obtain ⟨r₀, hr₀⟩ := exists_leastHit ⟨p_prf, hprf⟩
     have hm' := pa_allClock_defeats_model allClockSwitchedOracleDef (oracleRawCert allClockSwitchedOracleDef)
       allClockFamilyDef (pa_allClockFamily_defeats_oracle allClockSwitchedOracleDef) (M := M)
-    have hag : ∀ q : M, Word q → (allClockSwitchedOracleDef.Evalb ![q] ↔ allClockFamilyDef.Evalb ![r₀ + 1, q]) :=
-      fun q _ => (allClockSwitchedOracleDef_at_leastHit hr₀ q).trans (allClockFamilyDef_eval (r₀ + 1) q).symm
-    have hr₀_le : r₀ ≤ (ORingStructure.numeral e : M) :=
-      le_trans (le_of_lt (lt_add_one r₀)) (not_lt.mp fun hlt => hm' (r₀ + 1) le_add_self hag _ hlt hcert)
+    have hr₀_le : r₀ ≤ (e : M) :=
+      le_trans (le_of_lt (lt_add_one r₀)) (not_lt.mp fun hlt => hm' (r₀ + 1) le_add_self
+        (fun q _ => (allClockSwitchedOracleDef_at_leastHit hr₀ q).trans (allClockFamilyDef_eval (r₀ + 1) q).symm) _ hlt hcert)
     obtain ⟨p₀, hp₀_le, hp₀_prf⟩ := hit_implies_proof r₀ ((leastHitDef_eval r₀).mp hr₀).1
     exact ⟨p₀, le_trans hp₀_le hr₀_le, hp₀_prf⟩
   generalize oracleRawCert allClockSwitchedOracleDef = RC at hm ⊢
   apply complete.{0} Peano _; intro M _ _; eval_sigma
-  so [Semiformula.eval_rew, Rew.q_subst, Function.comp_def, Matrix.empty_eq, PNP.FiniteObstruction.someProof_eval, PNP.FiniteObstruction.boundedProofLE_eval]
-  exact fun hcert hp => hp.elim fun p_prf hprf => hm (by rwa [numeral_eq_natCast]) p_prf hprf
+  so [Semiformula.eval_rew, Rew.q_subst, Function.comp_def, Matrix.empty_eq, PNP.FiniteObstruction.someProof_eval, PNP.FiniteObstruction.boundedProofLE_eval, numeral_eq_natCast]
+  exact fun hcert hp => hp.elim fun p_prf hprf => hm hcert p_prf hprf
 
 /-- Assuming `Consistent Peano`, no concrete raw program `e : Nat` is `Peano`-provably certified for `allClockSwitchedOracleDef`. -/
 theorem pa_allClockSwitched_no_named_certificate [Entailment.Consistent Peano] (e : Nat) :

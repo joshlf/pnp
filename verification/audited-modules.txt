@@ -1,3 +1,6 @@
+PNP.AC02FregeResXorSim
+PNP.AC02FregeWRPBarrier
+PNP.AC02FregeWRPBarrierCore
 PNP.AC0ParityLowerBound
 PNP.AbstractBehavioralSwitch
 PNP.AnnotatedHeytingChecker
@@ -199,6 +202,8 @@ PNP.GrandBarrierSynthesis
 PNP.HAClassicalEmbedding
 PNP.HANegativeTranslation
 PNP.HFSWordTable
+PNP.HeytingFPBinaryBridge
+PNP.HeytingFPBinaryBridgeCore
 PNP.HeytingKleeneSlash
 PNP.HeytingRefutationLattice
 PNP.Incompleteness
@@ -327,9 +332,11 @@ PNP.SymmetricAlternationKannan
 PNP.TFNPUniversalQ4
 PNP.ThresholdAndNaturalProofsFrontier
 PNP.TranslationErasure
+PNP.TreeEvalCatalyticSpace
 PNP.UltimateKarpLiptonOM
 PNP.UnextractableInvariants
 PNP.UniformSATRefuter
+PNP.UniversalMachineNKt
 PNP.WhiteBoxTableauDiagonal
 PNP.WilliamsACC0Bridge
 PNP.WilliamsPolynomialMethod

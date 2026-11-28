@@ -294,6 +294,17 @@ private theorem isaMuxDFA_run_alt (xs : Word) (q : Nat) (hq : q < 6) :
       change isaMuxDFA.run (isaMuxDFA.trans (12 + q) b) xs = 12 + alternatingMod3DFA.run (alternatingMod3DFA.trans q b) xs
       rw [htrans, ih _ hq']
 
+private theorem isaMuxAccept_three_mul (r m : Nat) (hr : r < 3) (hm : m < 3) :
+    isaMuxAccept (3 * (r + 1) + m) = decide (m = r) := by
+  rcases show r = 0 ∨ r = 1 ∨ r = 2 by omega with rfl | rfl | rfl <;>
+    rcases show m = 0 ∨ m = 1 ∨ m = 2 by omega with rfl | rfl | rfl <;> rfl
+
+private theorem isaMuxAccept_mod3 (base r : Nat) (hbase : base = 3 * (r + 1)) (hr : r < 3)
+    (hbase' : base = 3 ∨ base = 6 ∨ base = 9) (rest : Word) :
+    mod3Target r rest = isaMuxAccept (isaMuxDFA.run base rest) := by
+  rw [← Nat.add_zero base, isaMuxDFA_run_mod3_base base hbase' rest 0 (by decide), Nat.zero_add, hbase]
+  exact (isaMuxAccept_three_mul r (bitSum rest % 3) hr (Nat.mod_lt _ (by decide))).symm
+
 /-- Choice-free equivalence between `isaMuxWord` and `isaMuxDFA.eval`. -/
 theorem isaMuxWord_eq_dfa : isaMuxWord = isaMuxDFA.eval := by
   funext xs
@@ -301,32 +312,13 @@ theorem isaMuxWord_eq_dfa : isaMuxWord = isaMuxDFA.eval := by
   | nil => rfl
   | cons a₀ rest₀ =>
       cases rest₀ with
-      | nil =>
-          cases a₀ <;> rfl
+      | nil => cases a₀ <;> rfl
       | cons a₁ rest =>
           dsimp only [isaMuxWord, BoolDFA.eval]
           cases a₀ <;> cases a₁
-          · have hrun := isaMuxDFA_run_mod3_base 3 (Or.inl rfl) rest 0 (by decide)
-            change mod3Target 0 rest = isaMuxAccept (isaMuxDFA.run 3 rest)
-            rw [show (3 : Nat) = 3 + 0 from rfl, hrun, Nat.zero_add]
-            dsimp only [mod3Target, isaMuxAccept]
-            have hmod : bitSum rest % 3 < 3 := Nat.mod_lt _ (by decide)
-            rcases show bitSum rest % 3 = 0 ∨ bitSum rest % 3 = 1 ∨ bitSum rest % 3 = 2 by omega with h | h | h <;>
-              simp [h]
-          · have hrun := isaMuxDFA_run_mod3_base 6 (Or.inr (Or.inl rfl)) rest 0 (by decide)
-            change mod3Target 1 rest = isaMuxAccept (isaMuxDFA.run 6 rest)
-            rw [show (6 : Nat) = 6 + 0 from rfl, hrun, Nat.zero_add]
-            dsimp only [mod3Target, isaMuxAccept]
-            have hmod : bitSum rest % 3 < 3 := Nat.mod_lt _ (by decide)
-            rcases show bitSum rest % 3 = 0 ∨ bitSum rest % 3 = 1 ∨ bitSum rest % 3 = 2 by omega with h | h | h <;>
-              simp [h]
-          · have hrun := isaMuxDFA_run_mod3_base 9 (Or.inr (Or.inr rfl)) rest 0 (by decide)
-            change mod3Target 2 rest = isaMuxAccept (isaMuxDFA.run 9 rest)
-            rw [show (9 : Nat) = 9 + 0 from rfl, hrun, Nat.zero_add]
-            dsimp only [mod3Target, isaMuxAccept]
-            have hmod : bitSum rest % 3 < 3 := Nat.mod_lt _ (by decide)
-            rcases show bitSum rest % 3 = 0 ∨ bitSum rest % 3 = 1 ∨ bitSum rest % 3 = 2 by omega with h | h | h <;>
-              simp [h]
+          · exact isaMuxAccept_mod3 3 0 rfl (by decide) (Or.inl rfl) rest
+          · exact isaMuxAccept_mod3 6 1 rfl (by decide) (Or.inr (Or.inl rfl)) rest
+          · exact isaMuxAccept_mod3 9 2 rfl (by decide) (Or.inr (Or.inr rfl)) rest
           · have hrun := isaMuxDFA_run_alt rest 0 (by decide)
             change alternatingMod3 rest = isaMuxAccept (isaMuxDFA.run 12 rest)
             rw [show (12 : Nat) = 12 + 0 from rfl, hrun]
@@ -663,13 +655,16 @@ private theorem weightedMod3_n2_nonConst_nonUnit (ws : List Nat) (hws : ValidMod
   have h11 := hcomp [true, true] rfl
   dsimp only [B2Circuit.eval] at h00 h01 h10 h11
   rw [hnil] at h00 h01 h10 h11
+  have hr012 : r = 0 ∨ r = 1 ∨ r = 2 := by omega
   cases ho : C.out with
   | const b =>
       rw [ho] at h00 h01 h10 h11
       dsimp only [B2Out.eval, weightedMod3, weightedDot] at h00 h01 h10 h11
-      have hr012 : r = 0 ∨ r = 1 ∨ r = 2 := by omega
+      have h00_01 := h00.symm.trans h01
+      have h00_10 := h00.symm.trans h10
+      have h00_11 := h00.symm.trans h11
       rcases hw0 with rfl | rfl <;> rcases hw1 with rfl | rfl <;>
-        rcases hr012 with rfl | rfl | rfl <;> cases b <;> revert h00 h01 h10 h11 <;> decide
+        rcases hr012 with rfl | rfl | rfl <;> revert h00_01 h00_10 h00_11 <;> decide
   | wire w neg =>
       rw [ho] at hco h00 h01 h10 h11
       dsimp only [B2Out.valid] at hco
@@ -677,11 +672,13 @@ private theorem weightedMod3_n2_nonConst_nonUnit (ws : List Nat) (hws : ValidMod
       dsimp only [B2Out.eval, evalB2Gates, padInput, weightedMod3, weightedDot,
         OracleCircuit.lookup] at h00 h01 h10 h11
       rw [hvc] at h00 h01 h10 h11
-      have hw01 : w = 0 ∨ w = 1 := by omega
-      have hr012 : r = 0 ∨ r = 1 ∨ r = 2 := by omega
-      rcases hw01 with rfl | rfl <;> cases neg <;> rcases hw0 with rfl | rfl <;>
-        rcases hw1 with rfl | rfl <;> rcases hr012 with rfl | rfl | rfl <;>
-        revert h00 h01 h10 h11 <;> decide
+      rcases show w = 0 ∨ w = 1 by omega with rfl | rfl
+      · have e0 := h00.symm.trans h01; have e1 := h10.symm.trans h11
+        rcases hw0 with rfl | rfl <;> rcases hw1 with rfl | rfl <;>
+          rcases hr012 with rfl | rfl | rfl <;> revert e0 e1 <;> decide
+      · have e0 := h00.symm.trans h10; have e1 := h01.symm.trans h11
+        rcases hw0 with rfl | rfl <;> rcases hw1 with rfl | rfl <;>
+          rcases hr012 with rfl | rfl | rfl <;> revert e0 e1 <;> decide
 
 private theorem sum_map_eq_zero_of_forall_local {α : Type} (xs : List α) (f : α → Nat)
     (h : ∀ x ∈ xs, f x = 0) : (xs.map f).sum = 0 := by
@@ -844,15 +841,25 @@ private theorem mod3_3pair_pigeonhole (f : Bool → Bool → Bool) (wL wR : Nat)
     (hdistinct : ∀ a₁ b₁ a₂ b₂ : Bool,
       ((if a₁ then wL else 0) + (if b₁ then wR else 0)) % 3 ≠
       ((if a₂ then wL else 0) + (if b₂ then wR else 0)) % 3 → f a₁ b₁ ≠ f a₂ b₂) : False := by
-  cases hA : f p0.1 p0.2 <;> cases hB : f p1.1 p1.2 <;> cases hC : f p2.1 p2.2
-  · exact hdistinct _ _ _ _ h01 (hA.trans hB.symm)
-  · exact hdistinct _ _ _ _ h01 (hA.trans hB.symm)
-  · exact hdistinct _ _ _ _ h02 (hA.trans hC.symm)
-  · exact hdistinct _ _ _ _ h12 (hB.trans hC.symm)
-  · exact hdistinct _ _ _ _ h12 (hB.trans hC.symm)
-  · exact hdistinct _ _ _ _ h02 (hA.trans hC.symm)
-  · exact hdistinct _ _ _ _ h01 (hA.trans hB.symm)
-  · exact hdistinct _ _ _ _ h01 (hA.trans hB.symm)
+  cases hA : f p0.1 p0.2 <;> cases hB : f p1.1 p1.2 <;> cases hC : f p2.1 p2.2 <;>
+    first
+    | exact hdistinct _ _ _ _ h01 (hA.trans hB.symm)
+    | exact hdistinct _ _ _ _ h02 (hA.trans hC.symm)
+    | exact hdistinct _ _ _ _ h12 (hB.trans hC.symm)
+
+private theorem mod3_pair_three_residues (wL wR : Nat) (hwL : wL = 1 ∨ wL = 2) (hwR : wR = 1 ∨ wR = 2) :
+    ∃ p0 p1 p2 : Bool × Bool,
+      ((if p0.1 then wL else 0) + (if p0.2 then wR else 0)) % 3 ≠
+        ((if p1.1 then wL else 0) + (if p1.2 then wR else 0)) % 3 ∧
+      ((if p0.1 then wL else 0) + (if p0.2 then wR else 0)) % 3 ≠
+        ((if p2.1 then wL else 0) + (if p2.2 then wR else 0)) % 3 ∧
+      ((if p1.1 then wL else 0) + (if p1.2 then wR else 0)) % 3 ≠
+        ((if p2.1 then wL else 0) + (if p2.2 then wR else 0)) % 3 := by
+  rcases hwL with rfl | rfl <;> rcases hwR with rfl | rfl
+  · exact ⟨(false, false), (true, false), (true, true), by decide⟩
+  · exact ⟨(false, false), (true, false), (false, true), by decide⟩
+  · exact ⟨(false, false), (false, true), (true, false), by decide⟩
+  · exact ⟨(false, false), (true, true), (true, false), by decide⟩
 
 private theorem weightedMod3_gate0_fanout2 {N : Nat} (hN : 3 ≤ N) (ws : List Nat)
     (hws : ValidMod3Weights ws) (hlen : ws.length = N) (r : Nat) (hr : r < 3)
@@ -978,47 +985,12 @@ private theorem weightedMod3_gate0_fanout2 {N : Nat} (hN : 3 ≤ N) (ws : List N
     rw [hmkZ_dot a₁ b₁, hmkZ_dot a₂ b₂] at hmod_eq
     have hiff : ((s₁ + (if bk then wk else 0)) % 3 = r) ↔
         ((s₂ + (if bk then wk else 0)) % 3 = r) := by
-      have hm1 : (((if a₁ then ws[g₀.lhs]'(hlen ▸ hlN) else 0) +
-          (if b₁ then ws[g₀.rhs]'(hlen ▸ hrN) else 0)) + (if bk then wk else 0)) % 3 =
-          (s₁ + (if bk then wk else 0)) % 3 := by
-        dsimp only [s₁]; omega
-      have hm2 : (((if a₂ then ws[g₀.lhs]'(hlen ▸ hlN) else 0) +
-          (if b₂ then ws[g₀.rhs]'(hlen ▸ hrN) else 0)) + (if bk then wk else 0)) % 3 =
-          (s₂ + (if bk then wk else 0)) % 3 := by
-        dsimp only [s₂]; omega
-      rw [← hm1, ← hm2]
-      have hd1 : (((if a₁ then ws[g₀.lhs]'(hlen ▸ hlN) else 0) +
-          (if b₁ then ws[g₀.rhs]'(hlen ▸ hrN) else 0)) + (if bk then wk else 0)) % 3 = r ↔
-          decide ((((if a₁ then ws[g₀.lhs]'(hlen ▸ hlN) else 0) +
-          (if b₁ then ws[g₀.rhs]'(hlen ▸ hrN) else 0)) + (if bk then wk else 0)) % 3 = r) = true :=
-        (decide_eq_true_iff).symm
-      have hd2 : (((if a₂ then ws[g₀.lhs]'(hlen ▸ hlN) else 0) +
-          (if b₂ then ws[g₀.rhs]'(hlen ▸ hrN) else 0)) + (if bk then wk else 0)) % 3 = r ↔
-          decide ((((if a₂ then ws[g₀.lhs]'(hlen ▸ hlN) else 0) +
-          (if b₂ then ws[g₀.rhs]'(hlen ▸ hrN) else 0)) + (if bk then wk else 0)) % 3 = r) = true :=
-        (decide_eq_true_iff).symm
-      rw [hd1, hd2, hmod_eq]
-    by_cases hP : (s₁ + (if bk then wk else 0)) % 3 = r
-    · exact absurd (hiff.mp hP) (hbk_sep.mp hP)
-    · exact absurd (hbk_sep.mpr (fun hQ => hP (hiff.mpr hQ))) hP
+      dsimp only [s₁, s₂]; rw [Nat.mod_add_mod, Nat.mod_add_mod]
+      simpa only [decide_eq_true_eq] using eq_iff_iff.mp (congrArg (· = true) hmod_eq)
+    exact iff_not_self (hiff.symm.trans hbk_sep)
   -- On `{1, 2}` weights, `{(false,false), (true,false), (false,true), (true,true)}` realizes all 3 residues mod 3.
-  rcases hw_L with hL | hL <;> rcases hw_R with hR | hR
-  · exact mod3_3pair_pigeonhole g₀.op.eval _ _ (false, false) (true, false) (true, true)
-      (by simp only [hL, Bool.false_eq_true, ↓reduceIte]; decide)
-      (by simp only [hL, hR, Bool.false_eq_true, ↓reduceIte]; decide)
-      (by simp only [hL, hR, Bool.false_eq_true, ↓reduceIte]; decide) hpair
-  · exact mod3_3pair_pigeonhole g₀.op.eval _ _ (false, false) (true, false) (false, true)
-      (by simp only [hL, Bool.false_eq_true, ↓reduceIte]; decide)
-      (by simp only [hR, Bool.false_eq_true, ↓reduceIte]; decide)
-      (by simp only [hL, hR, Bool.false_eq_true, ↓reduceIte]; decide) hpair
-  · exact mod3_3pair_pigeonhole g₀.op.eval _ _ (false, false) (false, true) (true, false)
-      (by simp only [hR, Bool.false_eq_true, ↓reduceIte]; decide)
-      (by simp only [hL, Bool.false_eq_true, ↓reduceIte]; decide)
-      (by simp only [hL, hR, Bool.false_eq_true, ↓reduceIte]; decide) hpair
-  · exact mod3_3pair_pigeonhole g₀.op.eval _ _ (false, false) (true, true) (true, false)
-      (by simp only [hL, hR, Bool.false_eq_true, ↓reduceIte]; decide)
-      (by simp only [hL, Bool.false_eq_true, ↓reduceIte]; decide)
-      (by simp only [hL, hR, Bool.false_eq_true, ↓reduceIte]; decide) hpair
+  obtain ⟨p0, p1, p2, h01, h02, h12⟩ := mod3_pair_three_residues _ _ hw_L hw_R
+  exact mod3_3pair_pigeonhole g₀.op.eval _ _ p0 p1 p2 h01 h02 h12 hpair
 
 private theorem weightedMod3_nonempty_of_ge3 {N : Nat} (hN : 3 ≤ N) (ws : List Nat)
     (hws : ValidMod3Weights ws) (hlen : ws.length = N) (r : Nat) (hr : r < 3)
@@ -1311,15 +1283,18 @@ private theorem removeGate0_const_preserves_later_read_local (C₁ : B2Circuit) 
   have hvc : (C₁.removeGate 0 (.const c₀)).varCount = C₁.varCount :=
     removeGate_varCount_local C₁ 0 (.const c₀)
   rw [hvc]
-  have hlt0 : ¬ (C₁.varCount + j₁ < C₁.varCount + 0) := by omega
-  have hne0 : C₁.varCount + j₁ ≠ C₁.varCount + 0 := by omega
+  have hlt0 : ¬ (C₁.varCount + j₁ < C₁.varCount + 0) :=
+    Nat.not_lt_of_ge (Nat.add_le_add_left (Nat.zero_le _) _)
+  have hne0 : C₁.varCount + j₁ ≠ C₁.varCount + 0 :=
+    Nat.ne_of_gt (Nat.add_lt_add_left hj₁ _)
+  have hsub : C₁.varCount + j₁ - 1 = C₁.varCount + (j₁ - 1) := Nat.add_sub_assoc hj₁ _
   rcases hreads with hl | hr
   · by_cases hr_eq : (C₁.gates[k]'hk).rhs = C₁.varCount + 0
-    · left; simp only [hl, hne0, hr_eq, false_and, ↓reduceIte, hlt0]; omega
-    · left; simp only [hl, hne0, hr_eq, false_and, ↓reduceIte, hlt0]; omega
+    · left; simp only [hl, hne0, hr_eq, false_and, ↓reduceIte, hlt0, hsub]
+    · left; simp only [hl, hne0, hr_eq, false_and, ↓reduceIte, hlt0, hsub]
   · by_cases hl_eq : (C₁.gates[k]'hk).lhs = C₁.varCount + 0
-    · right; simp only [hr, hne0, hl_eq, and_false, ↓reduceIte, hlt0]; omega
-    · right; simp only [hr, hne0, hl_eq, false_and, ↓reduceIte, hlt0]; omega
+    · right; simp only [hr, hne0, hl_eq, and_false, ↓reduceIte, hlt0, hsub]
+    · right; simp only [hr, hne0, hl_eq, false_and, ↓reduceIte, hlt0, hsub]
 
 private theorem weightedMod3_insertBit (ws : List Nat) (v : Nat) (hv : v < ws.length)
     (r : Nat) (hr : r < 3) (b : Bool) (z' : Word) (hz' : z'.length = ws.length - 1) :
@@ -1408,6 +1383,45 @@ private theorem u2_step_of_simplify {N r_next : Nat} (ws : List Nat) (v : Nat)
     fun z' hz' => by rw [C_pre.simplify_eval hwf (hz'.trans hvc.symm)]; exact hcomp z' hz',
     hsz⟩
 
+private theorem b2Op_const_eval_eq_f00 (op : B2Op) (hc : op.isConst = true) (a b : Bool) :
+    op.eval a b = op.f00 := by
+  rcases op with ⟨c00, c01, c10, c11⟩
+  cases c00 <;> cases c01 <;> cases c10 <;> cases c11 <;>
+    first | exact absurd hc Bool.false_ne_true | (cases a <;> cases b <;> rfl)
+
+private theorem weightedMod3_not_const_out_local {M : Nat} (hM : 2 ≤ M) (ws' : List Nat)
+    (hws' : ValidMod3Weights ws') (hlen' : ws'.length = M)
+    (r_next : Nat) (hr_next : r_next < 3)
+    (C_x : B2Circuit) (j : Nat) (hj : j < C_x.gates.length)
+    (hcomp_x : ∀ z', z'.length = M → C_x.eval z' = weightedMod3 ws' r_next z')
+    (hc_x : (C_x.gates[j]'hj).op.isConst = true) :
+    ∀ neg, C_x.out ≠ .wire (C_x.varCount + j) neg := by
+  intro neg ho_x
+  have hconst_eval : ∀ z', z'.length = M →
+      C_x.eval z' = xor (C_x.gates[j]'hj).op.f00 neg := fun z' hz' => by
+    dsimp only [B2Circuit.eval]; rw [ho_x]; dsimp only [B2Out.eval]
+    have htake : C_x.gates = C_x.gates.take j ++ C_x.gates[j]'hj :: C_x.gates.drop (j + 1) := by
+      have h1 := List.take_append_drop j C_x.gates
+      rw [List.drop_eq_getElem_cons hj] at h1; exact h1.symm
+    have hpre_len : (evalB2Gates (C_x.gates.take j) (padInput C_x.varCount z')).length =
+        C_x.varCount + j := by
+      rw [evalB2Gates_length, padInput_length, List.length_take_of_le (Nat.le_of_lt hj)]
+    conv_lhs => rw [htake, evalB2Gates_append]
+    dsimp only [evalB2Gates]
+    rw [evalB2Gates_prefix (C_x.gates.drop (j + 1)) _ (by
+      rw [List.length_append, List.length_singleton, hpre_len]; clear * -; omega),
+      lookup_append_singleton_eq hpre_len]
+    exact congrArg (xor · neg) (b2Op_const_eval_eq_f00 _ hc_x _ _)
+  obtain ⟨z₀, hz₀, hd₀⟩ := weightedDot_mod3_surj ws' hws' (hlen' ▸ hM) r_next hr_next
+  obtain ⟨z₁, hz₁, hd₁⟩ := weightedDot_mod3_surj ws' hws' (hlen' ▸ hM)
+    ((r_next + 1) % 3) (Nat.mod_lt _ (by decide))
+  have e₀ := (hconst_eval z₀ (hz₀.trans hlen')).symm.trans (hcomp_x z₀ (hz₀.trans hlen'))
+  have e₁ := (hconst_eval z₁ (hz₁.trans hlen')).symm.trans (hcomp_x z₁ (hz₁.trans hlen'))
+  dsimp only [weightedMod3] at e₀ e₁
+  rw [hd₀, decide_eq_true rfl] at e₀
+  rw [hd₁, e₀] at e₁
+  exact absurd (of_decide_eq_true e₁.symm) (by clear * - hr_next; omega)
+
 private theorem weightedMod3_u2_elim_step (N : Nat) (hN : 3 ≤ N) (ws : List Nat)
     (hws : ValidMod3Weights ws) (hlen : ws.length = N) (r : Nat) (hr : r < 3)
     (C' : B2Circuit) (hwf' : C'.WellFormed) (hvc' : C'.varCount = N)
@@ -1457,13 +1471,13 @@ private theorem weightedMod3_u2_elim_step (N : Nat) (hN : 3 ≤ N) (ws : List Na
     · exact u2_step_of_simplify ws v hr_next hwf₁ hvc₁ hu₁ hcomp₁
         (Nat.le_trans (Nat.add_le_add_right C₁.simplify_size_le_nonDegenerate 3)
           (Nat.le_trans (Nat.add_le_add_left hfan3 _) (C'.restrictVar_nonDegenerateCount_le hv' h2N v_kill)))
-    · have hfan_eq2 : gateRefCount C' v = 2 := by omega
+    · have hfan_eq2 : gateRefCount C' v = 2 := Nat.le_antisymm (Nat.le_of_not_lt hfan3) hfan2
       have hnd₁ : C₁.nonDegenerateCount + 2 ≤ C'.size := by
         have hle := C'.restrictVar_nonDegenerateCount_le hv' h2N v_kill
         rw [hfan_eq2] at hle; exact hle
       have hsz₁ : C₁.size = C'.size := by
         dsimp only [C₁, B2Circuit.restrictVar]
-        have hnle : ¬ (C'.varCount ≤ 1) := by omega
+        have hnle : ¬ (C'.varCount ≤ 1) := Nat.not_le_of_gt h2N
         simp only [hnle, ↓reduceIte, B2Circuit.dropVar, B2Circuit.restrictVarKeep, B2Circuit.size,
           List.length_map]
       have hne₁ : 0 < C₁.gates.length := show 0 < C₁.size from hsz₁.symm ▸ (hne : 0 < C'.size)
@@ -1489,47 +1503,9 @@ private theorem weightedMod3_u2_elim_step (N : Nat) (hN : 3 ≤ N) (ws : List Na
           rw [hv_eq]
           exact b2Op_fixRight_andFixRightVal_const hand0
       -- Output of `C₁` cannot be a constant gate because `weightedMod3` on `N - 1 ≥ 2` bits is non-constant.
-      have hnot_const_out : ∀ (C_x : B2Circuit) (j : Nat) (hj : j < C_x.gates.length),
-          C_x.WellFormed → C_x.varCount = N - 1 →
-          (∀ z', z'.length = N - 1 → C_x.eval z' = weightedMod3 (ws.eraseIdx v) r_next z') →
-          (C_x.gates[j]'hj).op.isConst = true →
-          ∀ neg, C_x.out ≠ .wire (C_x.varCount + j) neg := by
-        intro C_x j hj hwf_x hvc_x hcomp_x hc_x neg ho_x
-        have hconst_eval : ∀ z', z'.length = N - 1 →
-            C_x.eval z' = xor (C_x.gates[j]'hj).op.f00 neg := fun z' hz' => by
-          dsimp only [B2Circuit.eval]; rw [ho_x]; dsimp only [B2Out.eval]
-          have htake : C_x.gates = C_x.gates.take j ++ C_x.gates[j]'hj :: C_x.gates.drop (j + 1) := by
-            have h1 := List.take_append_drop j C_x.gates
-            rw [List.drop_eq_getElem_cons hj] at h1
-            exact h1.symm
-          have hpre_len : (evalB2Gates (C_x.gates.take j) (padInput C_x.varCount z')).length =
-              C_x.varCount + j := by
-            rw [evalB2Gates_length, padInput_length, List.length_take_of_le (Nat.le_of_lt hj)]
-          conv_lhs =>
-            rw [htake, evalB2Gates_append]
-          dsimp only [evalB2Gates]
-          rw [evalB2Gates_prefix (C_x.gates.drop (j + 1)) _ (by
-            rw [List.length_append, List.length_singleton, hpre_len]; omega),
-            lookup_append_singleton_eq hpre_len]
-          congr 1
-          generalize hg_eq : C_x.gates[j]'hj = g_x at hc_x ⊢
-          rcases g_x with ⟨⟨a, b, c, d⟩, l, r'⟩
-          dsimp only at hc_x ⊢
-          generalize OracleCircuit.lookup (evalB2Gates (C_x.gates.take j) (padInput C_x.varCount z')) l = va
-          generalize OracleCircuit.lookup (evalB2Gates (C_x.gates.take j) (padInput C_x.varCount z')) r' = vb
-          revert hc_x
-          cases va <;> cases vb <;> cases a <;> cases b <;> cases c <;> cases d <;> decide
-        obtain ⟨z₀, hz₀, hd₀⟩ := weightedDot_mod3_surj (ws.eraseIdx v) hws' (by omega) r_next hr_next
-        obtain ⟨z₁, hz₁, hd₁⟩ := weightedDot_mod3_surj (ws.eraseIdx v) hws' (by omega)
-          ((r_next + 1) % 3) (Nat.mod_lt _ (by decide))
-        have e₀ := (hconst_eval z₀ (hz₀.trans hlen')).symm.trans (hcomp_x z₀ (hz₀.trans hlen'))
-        have e₁ := (hconst_eval z₁ (hz₁.trans hlen')).symm.trans (hcomp_x z₁ (hz₁.trans hlen'))
-        dsimp only [weightedMod3] at e₀ e₁
-        rw [hd₀, decide_eq_true rfl] at e₀
-        rw [hd₁, e₀] at e₁
-        exact absurd (of_decide_eq_true e₁.symm) (by clear * - hr_next; omega)
+      have hM : 2 ≤ N - 1 := Nat.le_sub_of_add_le hN
       have hno_out_0 : ∀ neg, C₁.out ≠ .wire (C₁.varCount + 0) neg :=
-        hnot_const_out C₁ 0 hne₁ hwf₁ hvc₁ hcomp₁ hC₁_g0_const
+        weightedMod3_not_const_out_local hM (ws.eraseIdx v) hws' hlen' r_next hr_next C₁ 0 hne₁ hcomp₁ hC₁_g0_const
       have hun_0 : 0 < wireUses C₁ (C₁.varCount + 0) := by
         have h := wireUses_restrictVar_gate_pos_local h2N hv' v_kill (hred' 0 hne).2.2
         have hvc_sub : C'.varCount - 1 = C₁.varCount := by rw [hvc₁, hvc']
@@ -1586,7 +1562,7 @@ private theorem weightedMod3_u2_elim_step (N : Nat) (hN : 3 ≤ N) (ws : List Na
         rw [hget_j1] at hC₂_g1_eq
         have hgv_ne : (C'.gates[j₁]'hj₁_C').lhs ≠ (C'.gates[j₁]'hj₁_C').rhs := (hred' j₁ hj₁_C').2.1
         have hC₂_g1_const : (C₂.gates[j₁']'hj₁'_lt).op.isConst = true := by
-          have h0_lt_vc : 0 < C₁.varCount := by rw [hvc₁]; omega
+          have h0_lt_vc : 0 < C₁.varCount := hvc₁ ▸ Nat.sub_pos_of_lt (Nat.lt_of_lt_of_le (by decide) hN)
           have hdummy0 : (if (if v = 0 then 1 else 0) < v then (if v = 0 then 1 else 0)
               else (if v = 0 then 1 else 0) - 1) = 0 := by cases v <;> rfl
           rw [hC₂_g1_eq]; dsimp only [substWireInGate]
@@ -1594,7 +1570,7 @@ private theorem weightedMod3_u2_elim_step (N : Nat) (hN : 3 ≤ N) (ws : List Na
           · have hr_not_v : (C'.gates[j₁]'hj₁_C').rhs ≠ v := fun h => hgv_ne (hlv.trans h.symm)
             have hl_zero : (C₁.gates[j₁]'hj₁_C₁).lhs = 0 := by
               rw [hC₁_g1_eq]; dsimp only; simp only [hlv, hr_not_v, ↓reduceIte]; exact hdummy0
-            have hl_ne0 : (C₁.gates[j₁]'hj₁_C₁).lhs ≠ C₁.varCount + 0 := by rw [hl_zero]; omega
+            have hl_ne0 : (C₁.gates[j₁]'hj₁_C₁).lhs ≠ C₁.varCount + 0 := by rw [hl_zero]; exact Nat.ne_of_lt h0_lt_vc
             have hr_eq0 : (C₁.gates[j₁]'hj₁_C₁).rhs = C₁.varCount + 0 := by
               rcases hreads_j1 with h | h; exact absurd h hl_ne0; exact h
             have hnot_pair : ¬ ((C₁.gates[j₁]'hj₁_C₁).lhs = C₁.varCount + 0 ∧
@@ -1605,14 +1581,14 @@ private theorem weightedMod3_u2_elim_step (N : Nat) (hN : 3 ≤ N) (ws : List Na
           · have hnlv : (C'.gates[j₁]'hj₁_C').lhs ≠ v := fun h => hgv_ne (h.trans hrv.symm)
             have hr_zero : (C₁.gates[j₁]'hj₁_C₁).rhs = 0 := by
               rw [hC₁_g1_eq]; dsimp only; simp only [hnlv, hrv, false_and, ↓reduceIte]; exact hdummy0
-            have hr_ne0 : (C₁.gates[j₁]'hj₁_C₁).rhs ≠ C₁.varCount + 0 := by rw [hr_zero]; omega
+            have hr_ne0 : (C₁.gates[j₁]'hj₁_C₁).rhs ≠ C₁.varCount + 0 := by rw [hr_zero]; exact Nat.ne_of_lt h0_lt_vc
             have hl_eq0 : (C₁.gates[j₁]'hj₁_C₁).lhs = C₁.varCount + 0 := by
               rcases hreads_j1 with h | h; exact h; exact absurd h hr_ne0
             simp only [hl_eq0, hr_ne0, ↓reduceIte]
             rw [hC₁_g1_eq]; dsimp only; simp only [hnlv, hrv, false_and, ↓reduceIte]
             exact b2Op_fixRight_fixLeft_const _ v_kill c₀
         have hno_out_j1' : ∀ neg, C₂.out ≠ .wire (C₂.varCount + j₁') neg :=
-          hnot_const_out C₂ j₁' hj₁'_lt hwf₂ hvc₂ hcomp₂ hC₂_g1_const
+          weightedMod3_not_const_out_local hM (ws.eraseIdx v) hws' hlen' r_next hr_next C₂ j₁' hj₁'_lt hcomp₂ hC₂_g1_const
         have hun_j1' : 0 < wireUses C₂ (C₂.varCount + j₁') := by
           have huse_j1 : 0 < wireUses C' (C'.varCount + j₁) := (hred' j₁ hj₁_C').2.2
           have hno_out_j1_C' : ∀ neg, C'.out ≠ .wire (C'.varCount + j₁) neg := fun neg ho_j1 => by
@@ -1620,9 +1596,9 @@ private theorem weightedMod3_u2_elim_step (N : Nat) (hN : 3 ≤ N) (ws : List Na
             have ho₁ := (restrictVar_out_gate_local h2N hv' v_kill neg).mpr ho_j1
             have hvc_sub : C'.varCount - 1 = C₁.varCount := by rw [hvc₁, hvc']
             rw [hvc_sub] at ho₁; dsimp only [C₂, B2Circuit.removeGate]; rw [ho₁]; dsimp only [substWireInOut]
-            simp only [show C₁.varCount + j₁ ≠ C₁.varCount + 0 by omega,
-              show ¬ (C₁.varCount + j₁ < C₁.varCount + 0) by omega, ↓reduceIte]
-            congr 1; omega
+            simp only [Nat.ne_of_gt (Nat.add_lt_add_left hj₁_pos _),
+              Nat.not_lt_of_ge (Nat.add_le_add_left (Nat.zero_le _) _), ↓reduceIte,
+              Nat.add_sub_assoc hj₁_pos]; rfl
           obtain ⟨k, hk, hreads_k⟩ := wireUses_gt_zero_exists_consumer_local C' huse_j1 hno_out_j1_C'
           have hk_gt : j₁ < k := gate_reads_strictly_later_local hwf' hk hreads_k
           have hk1 : k - 1 < C₂.gates.length :=
@@ -1640,21 +1616,18 @@ private theorem weightedMod3_u2_elim_step (N : Nat) (hN : 3 ≤ N) (ws : List Na
         obtain ⟨j₂', hj₂', hreads_j₂'⟩ := wireUses_gt_zero_exists_consumer_local C₂ hun_j1' hno_out_j1'
         have hj₁₂' : j₁' < j₂' := gate_reads_strictly_later_local hwf₂ hj₂' hreads_j₂'
         let j₂ := j₂' + 1
-        have hj₂_C₁ : j₂ < C₁.gates.length :=
-          Nat.lt_of_add_lt_add_right (show j₂ + 0 < C₁.size from by
-            have : j₂' + 1 < C₂.size + 1 := Nat.add_lt_add_right hj₂' 1; omega)
+        have hj₂_C₁ : j₂ < C₁.gates.length := show j₂ < C₁.size from hsz₂ ▸ Nat.add_lt_add_right hj₂' 1
         have hj₂_C' : j₂ < C'.gates.length := show j₂ < C'.size from hsz₁ ▸ (hj₂_C₁ : j₂ < C₁.size)
-        have hj₂_ne0 : j₂ ≠ 0 := by omega
-        have hj₂_nej1 : j₂ ≠ j₁ := by omega
         have hj₂_no_v : (C'.gates[j₂]'hj₂_C').lhs ≠ v ∧ (C'.gates[j₂]'hj₂_C').rhs ≠ v := by
           refine Decidable.byContradiction fun hor => ?_
           have hreads_j2_v : (C'.gates[j₂]'hj₂_C').lhs = v ∨ (C'.gates[j₂]'hj₂_C').rhs = v := by
             by_cases hl : (C'.gates[j₂]'hj₂_C').lhs = v; exact Or.inl hl
             by_cases hr : (C'.gates[j₂]'hj₂_C').rhs = v; exact Or.inr hr; exact absurd ⟨hl, hr⟩ hor
           have hge3 : 3 ≤ gateRefCount C' v :=
-            filter_length_ge3_of_three C'.gates _ 0 j₁ j₂ hne hj₁_C' hj₂_C' hj₁_pos (by omega)
+            filter_length_ge3_of_three C'.gates _ 0 j₁ j₂ hne hj₁_C' hj₂_C' hj₁_pos
+              (hj₁'_add ▸ Nat.add_lt_add_right hj₁₂' 1)
               (decide_eq_true hreads0_v) (decide_eq_true hreads_j1_v) (decide_eq_true hreads_j2_v)
-          omega
+          clear * - hfan3 hge3; omega
         by_cases hj₂'_deg : (C₂.gates[j₂']'hj₂').op.isDegenerate = true
         · -- Then `C₁.gates[j₂]` became degenerate under `substWireInGate (C₁.varCount + 0) (.const c₀)`,
           -- so `C₁.gates[j₂]` was non-degenerate in `C₁` and read `C₁.varCount + 0`!
@@ -1670,7 +1643,7 @@ private theorem weightedMod3_u2_elim_step (N : Nat) (hN : 3 ≤ N) (ws : List Na
             have hnd2 := substWireInGate_preserve_nonDeg (rep := .const c₀) hnl0 hnr0 hj₂_nd_C₁
             rw [← removeGate_zero_getElem_local C₁ (.const c₀) j₂' hj₂_C₁ hj₂'] at hnd2
             rw [hnd2] at hj₂'_deg; cases hj₂'_deg
-          exact hfinish_C2 j₂ hj₂_ne0.bot_lt hj₂_C₁ hj₂_nd_C₁ hj₂_reads0
+          exact hfinish_C2 j₂ (Nat.succ_pos j₂') hj₂_C₁ hj₂_nd_C₁ hj₂_reads0
         · have hj₂'_nd : (C₂.gates[j₂']'hj₂').op.isDegenerate = false :=
             Bool.eq_false_iff.mpr hj₂'_deg
           let c₁ := (C₂.gates[j₁']'hj₁'_lt).op.f00
@@ -1689,12 +1662,10 @@ private theorem weightedMod3_u2_elim_step (N : Nat) (hN : 3 ≤ N) (ws : List Na
           have hdeg1 : (C₂.gates[j₁']'hj₁'_lt).op.isDegenerate = true :=
             isConst_isDeg_local hC₂_g1_const
           simp only [hdeg1, ↓reduceIte, Nat.add_zero] at hrem
-          have hle1 : C₂.nonDegenerateCount ≤ C₁.nonDegenerateCount := by
-            have hrm := C₁.nonDegenerateCount_removeGate_le hne₁ (.const c₀)
-            change C₂.nonDegenerateCount + _ ≤ C₁.nonDegenerateCount at hrm; omega
           exact u2_step_of_simplify ws v hr_next hwf₃ hvc₃ hu₃ hcomp₃
             (Nat.le_trans (Nat.add_le_add_right (Nat.le_trans (Nat.add_le_add_right
-              C₃.simplify_size_le_nonDegenerate 1) (Nat.le_trans hrem hle1)) 2) hnd₁)
+              C₃.simplify_size_le_nonDegenerate 1) (Nat.le_trans hrem
+                (Nat.le_trans (Nat.le_add_right _ _) (C₁.nonDegenerateCount_removeGate_le hne₁ (.const c₀))))) 2) hnd₁)
   rcases hex_fan2 with hL | hR
   · exact ⟨g₀.lhs, hlN, hfrom_v g₀.lhs hlN (Or.inl rfl) hL⟩
   · exact ⟨g₀.rhs, hrN, hfrom_v g₀.rhs hrN (Or.inr rfl) hR⟩
@@ -2168,32 +2139,30 @@ private theorem elimPost_tail_eq (n : Nat) (vp : Word) (hvp_len : vp.length = n 
       simp only [linCombAux, lookup_replicate_false_local, Bool.false_eq_true, ↓reduceIte,
         List.map_nil, List.tail_replicate]
       exact (wordXor_self_local List.length_replicate).symm
-  | w :: ws, [], _, hy => by simp only [List.length_nil, List.length_cons] at hy; omega
+  | _ :: _, [], _, hy => by cases hy
   | w :: ws, c :: cs, hws, hy => by
       have hw := hws w List.mem_cons_self
       have hws' : ∀ u ∈ ws, u.length = n + 1 := fun u hu => hws u (List.mem_cons_of_mem w hu)
-      have ih := elimPost_tail_eq n vp hvp_len hvp0 ws cs hws' (by simp only [List.length_cons] at hy; omega)
+      have ih := elimPost_tail_eq n vp hvp_len hvp0 ws cs hws' (Nat.succ_inj.mp hy)
       have hws_len := linCombAux_length_local (n + 1) ws cs hws'
-      have hwt_len : w.tail.length = n := by rw [List.length_tail, hw]; omega
-      have hvpt_len : vp.tail.length = n := by rw [List.length_tail, hvp_len]; omega
-      have hlc_tail_len : (linCombAux (n + 1) ws cs).tail.length = n := by rw [List.length_tail, hws_len]; omega
+      have hwt_len : w.tail.length = n := by rw [List.length_tail, hw]; rfl
+      have hvpt_len : vp.tail.length = n := by rw [List.length_tail, hvp_len]; rfl
+      have hlc_tail_len : (linCombAux (n + 1) ws cs).tail.length = n := by rw [List.length_tail, hws_len]; rfl
       dsimp only at ih ⊢; simp only [List.map_cons, linCombAux]
       cases c
       · simp only [Bool.false_eq_true, ↓reduceIte]; exact ih
       · simp only [↓reduceIte]
-        rw [lookup_wordXor_local (by omega) (by omega)]
+        rw [lookup_wordXor_local (Nat.lt_of_lt_of_eq (Nat.zero_lt_succ n) hw.symm)
+          (Nat.lt_of_lt_of_eq (Nat.zero_lt_succ n) hws_len.symm)]
         have htail_wx : (wordXor w (linCombAux (n + 1) ws cs)).tail =
             wordXor w.tail (linCombAux (n + 1) ws cs).tail := by
-          cases w with | nil => simp only [List.length_nil] at hw; omega | cons wh wt =>
+          cases w with | nil => cases hw | cons _ _ =>
             cases hlc : linCombAux (n + 1) ws cs with
-            | nil => rw [hlc] at hws_len; simp only [List.length_nil] at hws_len; omega
+            | nil => rw [hlc] at hws_len; cases hws_len
             | cons _ _ => rw [wordXor_cons_cons]; rfl
         have hwx_t : (wordXor w vp).tail = wordXor w.tail vp.tail := by
-          rcases w with _ | ⟨_, _⟩
-          · simp only [List.length_nil] at hw; omega
-          · rcases vp with _ | ⟨_, _⟩
-            · simp only [List.length_nil] at hvp_len; omega
-            · rfl
+          cases w with | nil => cases hw | cons _ _ =>
+            cases vp with | nil => cases hvp_len | cons _ _ => rfl
         rw [htail_wx, ih]
         by_cases hw0 : OracleCircuit.lookup w 0 = true <;>
           cases hb_ws : OracleCircuit.lookup (linCombAux (n + 1) ws cs) 0
@@ -2363,12 +2332,12 @@ private theorem elimHead_linIndep (n : Nat) (ws pre post : List Word) (wp : Word
   have hwp_len : wp.length = n + 1 := hws wp (hsplit ▸ List.mem_append_right _ List.mem_cons_self)
   let ypre := y.take pre.length
   let ypost := y.drop pre.length
-  have hy_pre : ypre.length = pre.length := by
-    dsimp only [ypre]; rw [List.length_take]; dsimp only [ws'] at hy
-    rw [List.length_append, List.length_map, List.length_map] at hy; omega
+  have hy_len : y.length = pre.length + post.length := by
+    dsimp only [ws'] at hy; rwa [List.length_append, List.length_map, List.length_map] at hy
+  have hy_pre : ypre.length = pre.length :=
+    List.length_take_of_le (hy_len ▸ Nat.le_add_right _ _)
   have hy_post : ypost.length = post.length := by
-    dsimp only [ypost]; rw [List.length_drop]; dsimp only [ws'] at hy
-    rw [List.length_append, List.length_map, List.length_map] at hy; omega
+    rw [List.length_drop, hy_len, Nat.add_sub_cancel_left]
   let bp := OracleCircuit.lookup (linCombAux (n + 1) post ypost) 0
   let y_full := ypre ++ bp :: ypost
   have hy_full : y_full.length = ws.length := by
@@ -2383,19 +2352,23 @@ private theorem elimHead_linIndep (n : Nat) (ws pre post : List Word) (wp : Word
         hpre_len (fun w hw => hws w (hsplit ▸ List.mem_append_right _ hw))]
       have hl1 := linCombAux_length_local (n + 1) pre ypre hpre_len
       have hl2 := linCombAux_length_local (n + 1) (wp :: post) (bp :: ypost) (fun w hw => hws w (hsplit ▸ List.mem_append_right _ hw))
-      rw [lookup_wordXor_local (by omega) (by omega), lookup_zero_linCombAux n pre ypre hpre_len hpre0, Bool.false_xor]
+      rw [lookup_wordXor_local (Nat.lt_of_lt_of_eq (Nat.zero_lt_succ n) hl1.symm)
+        (Nat.lt_of_lt_of_eq (Nat.zero_lt_succ n) hl2.symm),
+        lookup_zero_linCombAux n pre ypre hpre_len hpre0, Bool.false_xor]
       dsimp only [linCombAux]
       cases hbp_val : bp
       · simp only [Bool.false_eq_true, ↓reduceIte]; exact hbp_val
       · simp only [↓reduceIte]
         have hl_post := linCombAux_length_local (n + 1) post ypost hpost_len
-        rw [lookup_wordXor_local (by omega) (by omega), hwp0]; change xor true bp = false; rw [hbp_val]; rfl
+        rw [lookup_wordXor_local (Nat.lt_of_lt_of_eq (Nat.zero_lt_succ n) hwp_len.symm)
+          (Nat.lt_of_lt_of_eq (Nat.zero_lt_succ n) hl_post.symm), hwp0]
+        change xor true bp = false; rw [hbp_val]; rfl
     have h_tail : (linCombAux (n + 1) ws y_full).tail = List.replicate n false := by
       rw [hsplit, linCombAux_tail n (pre ++ wp :: post) y_full (fun w hw => hws w (hsplit ▸ hw)),
         List.map_append, List.map_cons, linCombAux_append_local n (pre.map List.tail) (wp.tail :: post.map List.tail)
         ypre (bp :: ypost) (by rw [List.length_map]; exact hy_pre) hpre_tlen (fun w hw => by
           rcases List.mem_cons.mp hw with rfl | hw'
-          · rw [List.length_tail, hwp_len]; omega
+          · rw [List.length_tail, hwp_len]; rfl
           · exact hpost_tlen w hw')]
       have hpost_eq := elimPost_tail_eq n wp hwp_len hwp0 post ypost hpost_len hy_post
       dsimp only at hpost_eq
@@ -2404,7 +2377,7 @@ private theorem elimHead_linIndep (n : Nat) (ws pre post : List Word) (wp : Word
           wordXor (linCombAux (n + 1) post ypost).tail (if bp then wp.tail else List.replicate n false) := by
         dsimp only [linCombAux]; rw [linCombAux_tail n post ypost hpost_len]
         have hlc_t : (linCombAux (n + 1) post ypost).tail.length = n := by
-          rw [List.length_tail, linCombAux_length_local (n + 1) post ypost hpost_len]; omega
+          rw [List.length_tail, linCombAux_length_local (n + 1) post ypost hpost_len]; rfl
         cases hbp_val : bp
         · simp only [Bool.false_eq_true, ↓reduceIte]; rw [← linCombAux_tail n post ypost hpost_len]
           exact (wordXor_replicate_false_right_local hlc_t).symm
@@ -2412,7 +2385,9 @@ private theorem elimHead_linIndep (n : Nat) (ws pre post : List Word) (wp : Word
       rw [htail_post, ← hpost_eq, ← linCombAux_append_local n (pre.map List.tail) _ ypre ypost
         (by rw [List.length_map]; exact hy_pre) hpre_tlen (fun w hw => by
           rcases List.mem_map.mp hw with ⟨u, hu, rfl⟩; have hu_len := hpost_len u hu
-          rw [List.length_tail]; split_ifs; rw [wordXor_length_eq_local hu_len hwp_len]; omega; omega),
+          rw [List.length_tail]; split_ifs
+          · rw [wordXor_length_eq_local hu_len hwp_len]; rfl
+          · rw [hu_len]; rfl),
         List.take_append_drop pre.length y]
       exact hlc
     exact word_eq_replicate_false_of_head_tail (linCombAux_length_local (n + 1) ws y_full hws) h_head h_tail
@@ -2421,15 +2396,15 @@ private theorem elimHead_linIndep (n : Nat) (ws pre post : List Word) (wp : Word
     have := congrArg (List.take pre.length) hy_zero
     dsimp only [y_full] at this
     rw [List.take_left' hy_pre, List.take_replicate] at this
-    rw [this, Nat.min_eq_left (by rw [hsplit, List.length_append]; omega)]
+    rw [this, Nat.min_eq_left (by rw [hsplit, List.length_append]; clear * -; omega)]
   have hdrop_eq : ypost = List.replicate post.length false := by
     have := congrArg (List.drop (pre.length + 1)) hy_zero
     dsimp only [y_full] at this
     have h1 : (ypre ++ bp :: ypost).drop (pre.length + 1) = ypost := by
-      rw [List.drop_append, List.drop_eq_nil_of_le (by omega), List.nil_append,
-        show pre.length + 1 - ypre.length = 1 by omega, List.drop_succ_cons, List.drop_zero]
+      rw [List.drop_append, List.drop_eq_nil_of_le (hy_pre ▸ Nat.le_succ _), List.nil_append,
+        hy_pre, Nat.add_sub_cancel_left, List.drop_succ_cons, List.drop_zero]
     rw [h1, List.drop_replicate, hsplit, List.length_append, List.length_cons] at this
-    have hsub_len : (pre.length + (post.length + 1)) - (pre.length + 1) = post.length := by omega
+    have hsub_len : (pre.length + (post.length + 1)) - (pre.length + 1) = post.length := by clear * -; omega
     rwa [hsub_len] at this
   rw [← List.take_append_drop pre.length y]
   change ypre ++ ypost = List.replicate ws'.length false
@@ -2826,8 +2801,8 @@ theorem pureXorPrefix_disperser_rank_ge (N d m : Nat) (f : Word → Bool) (C : B
             by rw [Nat.add_zero, evalB2Gates_length, hlen2, List.length_take_of_le hm, hvc], fun w hw hwf_w => ?_⟩
           rw [Nat.add_zero] at hw ⊢; rw [hF_const y₁ hy1 w (hwf_w hw) hw, hF_const y₂ hy2 w (hwf_w hw) hw]
       | succ k ih =>
-          intro hk; rcases ih (by omega) with ⟨hl1, hl2, hag⟩
-          have hjm : m + k < C.gates.length := by omega
+          intro hk; rcases ih (by clear * - hk; omega) with ⟨hl1, hl2, hag⟩
+          have hjm : m + k < C.gates.length := by clear * - hk; omega
           have htake : C.gates.take (m + (k + 1)) = C.gates.take (m + k) ++ [C.gates[m + k]'hjm] := by
             rw [← Nat.add_assoc]; exact List.take_succ_eq_append_getElem hjm
           rw [htake, evalB2Gates_append, evalB2Gates_append]; dsimp only [evalB2Gates]
@@ -2835,11 +2810,11 @@ theorem pureXorPrefix_disperser_rank_ge (N d m : Nat) (f : Word → Bool) (C : B
           have hcov := hF_cover.1 (m + k) hjm (Nat.le_add_right m k)
           have harg_l := hag _ (hvc ▸ hgj.1) hcov.1
           have harg_r := hag _ (hvc ▸ hgj.2) hcov.2
-          refine ⟨by rw [List.length_append, List.length_singleton, hl1]; omega,
-            by rw [List.length_append, List.length_singleton, hl2]; omega, fun w hw hwf_w => ?_⟩
+          refine ⟨by rw [List.length_append, List.length_singleton, hl1]; clear * -; omega,
+            by rw [List.length_append, List.length_singleton, hl2]; clear * -; omega, fun w hw hwf_w => ?_⟩
           by_cases hwm : w < N + (m + k)
           · rw [lookup_append_left_lt (hl1.symm ▸ hwm), lookup_append_left_lt (hl2.symm ▸ hwm)]; exact hag w hwm hwf_w
-          · have hweq : w = N + (m + k) := by omega
+          · have hweq : w = N + (m + k) := by clear * - hw hwm; omega
             subst hweq; rw [lookup_append_singleton_eq hl1, lookup_append_singleton_eq hl2, harg_l, harg_r]
     have hfull := htail_eq (C.gates.length - m) (by omega)
     rw [show m + (C.gates.length - m) = C.gates.length by omega, List.take_length] at hfull
