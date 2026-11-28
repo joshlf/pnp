@@ -30,10 +30,6 @@ sequent calculi `PV1KPTProof` and `T12Proof` defined in this suite. No unrelativ
 separation (`P ≠ NP`, `NP ≠ coNP`, or `FP ≠ PLS`) is claimed.
 -/
 
-set_option maxHeartbeats 800000
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-
 namespace PNP.KPTStudentTeacherAndT12PLS
 
 open PNP.PV1BoundedArithmetic
@@ -75,6 +71,19 @@ theorem evalTermPure_condSharp {ctx : Nat} (ρ : Fin ctx → Nat) (c : PV1SharpF
     evalTermPure_sharpToTerm ρ c
   rw [hc]
   cases h : evalSharp ρ c <;> simp only [Bool.false_eq_true, ↓reduceIte, Nat.one_ne_zero]
+
+private theorem env_substZeroInPlace_cons {ctx : Nat} (w : Nat) (ρ : Fin ctx → Nat)
+    (u : PV1Term false (ctx + 1)) :
+    (fun i => evalTermPure (consEnv w ρ) (substZeroInPlace u i)) =
+      consEnv (evalTermPure (consEnv w ρ) u) ρ := by
+  funext i; cases i using Fin.cases <;> rfl
+
+private theorem evalTermPure_fst0_local {ctx : Nat} (x : Nat) (ρ : Fin ctx → Nat) :
+    evalTermPure (consEnv x ρ) (fstTerm (.var 0)) = fstNat x :=
+  evalTerm_fstTerm defaultOracleFamily (consEnv x ρ) (.var 0)
+
+private theorem ne_of_not_decide {a b : Nat} (h : (!decide (a = b)) = true) : a ≠ b := by
+  simp only [Bool.not_eq_true', decide_eq_false_iff_not] at h; exact h
 
 /-- Canonical `PV₁` witness-trimming term `φ.trimWit : PV1Term false (ctx + 1)`: maps any
 candidate witness `w` (variable `0`) into `≤ φ.witBound(ρ)` while preserving validity under
@@ -185,15 +194,9 @@ theorem evalSharp_checkWit_trimWit {ctx : Nat} (ρ : Fin ctx → Nat) :
           congr 1
           change evalTermPure (consEnv w ρ) (φ.trimWit.subst (substZeroInPlace (sndTerm (.var 0)))) = _
           rw [evalTermPure_subst, env_substZero_snd]
-        rw [htrim, sndNat_pairNat]
-        left
-        refine ⟨?_, evalSharp_checkWit_trimWit ρ φ (sndNat w) h1⟩
-        have hf0 : evalTermPure (consEnv (pairNat 0 (evalTermPure (consEnv (sndNat w) ρ) φ.trimWit)) ρ)
-            (fstTerm (.var 0)) = 0 := by
-          rw [evalTermPure, evalTerm_fstTerm]; exact fstNat_pairNat _ _
-        rw [hf0]; rfl
-      · have hne : fstNat w ≠ 0 := by
-          simp only [Bool.not_eq_true', decide_eq_false_iff_not] at htag; exact htag
+        rw [htrim, sndNat_pairNat, evalTermPure_fst0_local, fstNat_pairNat]
+        exact Or.inl ⟨rfl, evalSharp_checkWit_trimWit ρ φ (sndNat w) h1⟩
+      · have hne : fstNat w ≠ 0 := ne_of_not_decide htag
         have htrim : evalTermPure (consEnv w ρ) (Sigma1bFormula.disj φ ψ).trimWit =
             pairNat 1 (evalTermPure (consEnv (sndNat w) ρ) ψ.trimWit) := by
           simp only [Sigma1bFormula.trimWit, evalTermPure_condSharp, evalSharp, hfstw, hz0, hne,
@@ -202,13 +205,8 @@ theorem evalSharp_checkWit_trimWit {ctx : Nat} (ρ : Fin ctx → Nat) :
           congr 1
           change evalTermPure (consEnv w ρ) (ψ.trimWit.subst (substZeroInPlace (sndTerm (.var 0)))) = _
           rw [evalTermPure_subst, env_substZero_snd]
-        rw [htrim, sndNat_pairNat]
-        right
-        refine ⟨?_, evalSharp_checkWit_trimWit ρ ψ (sndNat w) h2⟩
-        have hf1 : evalTermPure (consEnv (pairNat 1 (evalTermPure (consEnv (sndNat w) ρ) ψ.trimWit)) ρ)
-            (fstTerm (.var 0)) = 1 := by
-          rw [evalTermPure, evalTerm_fstTerm]; exact fstNat_pairNat _ _
-        rw [hf1]; rfl
+        rw [htrim, sndNat_pairNat, evalTermPure_fst0_local, fstNat_pairNat]
+        exact Or.inr ⟨rfl, evalSharp_checkWit_trimWit ρ ψ (sndNat w) h2⟩
   | .bEx b body, w, h => by
       simp only [Sigma1bFormula.checkWitForm, evalSharp, Bool.and_eq_true, decide_eq_true_eq,
         evalSharp_subst, env_substBEx] at h ⊢
@@ -219,7 +217,7 @@ theorem evalSharp_checkWit_trimWit {ctx : Nat} (ρ : Fin ctx → Nat) :
       rw [hfstw, hb] at h
       have hycap : evalTermPure (consEnv w ρ) (minTerm (fstTerm (.var 0)) (b.rename Fin.succ)) =
           fstNat w := by
-        simp only [evalTermPure, evalTerm_minTerm, evalTerm_fstTerm, evalTerm_weaken, consEnv_zero]
+        simp only [evalTermPure, evalTerm_minTerm, evalTerm_fstTerm, evalTerm_weaken]
         exact nat_min_eq_left h.1
       have htrim : evalTermPure (consEnv w ρ) (Sigma1bFormula.bEx b body).trimWit =
           pairNat (fstNat w) (evalTermPure (consEnv (sndNat w) (consEnv (fstNat w) ρ)) body.trimWit) := by
@@ -238,15 +236,8 @@ theorem evalSharp_checkWit_trimWit {ctx : Nat} (ρ : Fin ctx → Nat) :
             cases j using Fin.cases with
             | zero => exact hycap
             | succ k => rfl
-      rw [htrim, fstNat_pairNat, sndNat_pairNat]
-      have hf' : evalTermPure (consEnv (pairNat (fstNat w)
-          (evalTermPure (consEnv (sndNat w) (consEnv (fstNat w) ρ)) body.trimWit)) ρ)
-          (fstTerm (.var 0)) = fstNat w := by
-        rw [evalTermPure, evalTerm_fstTerm]; exact fstNat_pairNat _ _
-      have hb' : evalTermPure (consEnv (pairNat (fstNat w)
-          (evalTermPure (consEnv (sndNat w) (consEnv (fstNat w) ρ)) body.trimWit)) ρ)
-          (b.rename Fin.succ) = evalTermPure ρ b := evalTermPure_weaken _ ρ b
-      rw [hf', hb']
+      rw [htrim, fstNat_pairNat, sndNat_pairNat, evalTermPure_fst0_local, fstNat_pairNat,
+        evalTermPure_weaken]
       exact ⟨h.1, evalSharp_checkWit_trimWit (consEnv (fstNat w) ρ) body (sndNat w) h.2⟩
 
 /-- Recursive `PV₁` term swapping positions `n` and `n + 1` in a `listConj` witness. -/
@@ -340,18 +331,10 @@ theorem evalSharp_swapDisjTerm {ctx : Nat} (ρ : Fin ctx → Nat)
           simp only [evalSharp, hfw, hz0, h0, decide_true, ↓reduceIte]
           simp only [evalTermPure, evalTerm_pairTerm, evalTerm_oneTerm, evalTerm_zeroTerm,
             evalTerm_sndTerm]
-        rw [hout, sndNat_pairNat, sndNat_pairNat]
-        right
-        have h1' : evalTermPure (consEnv (pairNat 1 (pairNat 0 (sndNat (evalTermPure ρ w)))) ρ)
-            (fstTerm (.var 0)) = 1 := by
-          rw [evalTermPure, evalTerm_fstTerm]; exact fstNat_pairNat _ _
-        have h2' : evalTermPure (consEnv (pairNat 0 (sndNat (evalTermPure ρ w))) ρ)
-            (fstTerm (.var 0)) = 0 := by
-          rw [evalTermPure, evalTerm_fstTerm]; exact fstNat_pairNat _ _
-        rw [h1', h2']
-        exact ⟨rfl, Or.inl ⟨rfl, hφ⟩⟩
-      · have h0 : fstNat (evalTermPure ρ w) ≠ 0 := by
-          simp only [Bool.not_eq_true', decide_eq_false_iff_not] at hne0; exact hne0
+        rw [hout, sndNat_pairNat, sndNat_pairNat, evalTermPure_fst0_local, evalTermPure_fst0_local,
+          fstNat_pairNat, fstNat_pairNat]
+        exact Or.inr ⟨rfl, Or.inl ⟨rfl, hφ⟩⟩
+      · have h0 : fstNat (evalTermPure ρ w) ≠ 0 := ne_of_not_decide hne0
         have h1 : fstNat (sndNat (evalTermPure ρ w)) = 0 := of_decide_eq_true ht1
         have hout : evalTermPure ρ (condSharp (.eq (fstTerm w) zeroTerm)
             (pairTerm oneTerm (pairTerm zeroTerm (sndTerm w)))
@@ -364,16 +347,10 @@ theorem evalSharp_swapDisjTerm {ctx : Nat} (ρ : Fin ctx → Nat)
           rw [evalTermPure_condSharp]
           simp only [evalSharp, hfsw, hz0, h1, decide_true, ↓reduceIte]
           simp only [evalTermPure, evalTerm_pairTerm, evalTerm_zeroTerm, evalTerm_sndTerm]
-        rw [hout, sndNat_pairNat]
-        left
-        have h1' : evalTermPure (consEnv (pairNat 0 (sndNat (sndNat (evalTermPure ρ w)))) ρ)
-            (fstTerm (.var 0)) = 0 := by
-          rw [evalTermPure, evalTerm_fstTerm]; exact fstNat_pairNat _ _
-        rw [h1']; exact ⟨rfl, hψ⟩
-      · have h0 : fstNat (evalTermPure ρ w) ≠ 0 := by
-          simp only [Bool.not_eq_true', decide_eq_false_iff_not] at hne0; exact hne0
-        have h1 : fstNat (sndNat (evalTermPure ρ w)) ≠ 0 := by
-          simp only [Bool.not_eq_true', decide_eq_false_iff_not] at hne1; exact hne1
+        rw [hout, sndNat_pairNat, evalTermPure_fst0_local, fstNat_pairNat]
+        exact Or.inl ⟨rfl, hψ⟩
+      · have h0 : fstNat (evalTermPure ρ w) ≠ 0 := ne_of_not_decide hne0
+        have h1 : fstNat (sndNat (evalTermPure ρ w)) ≠ 0 := ne_of_not_decide hne1
         have hout : evalTermPure ρ (condSharp (.eq (fstTerm w) zeroTerm)
             (pairTerm oneTerm (pairTerm zeroTerm (sndTerm w)))
             (condSharp (.eq (fstTerm (sndTerm w)) zeroTerm)
@@ -385,16 +362,9 @@ theorem evalSharp_swapDisjTerm {ctx : Nat} (ρ : Fin ctx → Nat)
           rw [evalTermPure_condSharp]
           simp only [evalSharp, hfsw, hz0, h1, decide_false, Bool.false_eq_true, ↓reduceIte]
           simp only [evalTermPure, evalTerm_pairTerm, evalTerm_oneTerm, evalTerm_sndTerm]
-        rw [hout, sndNat_pairNat, sndNat_pairNat]
-        right
-        have h1' : evalTermPure (consEnv (pairNat 1 (pairNat 1 (sndNat (sndNat (evalTermPure ρ w))))) ρ)
-            (fstTerm (.var 0)) = 1 := by
-          rw [evalTermPure, evalTerm_fstTerm]; exact fstNat_pairNat _ _
-        have h2' : evalTermPure (consEnv (pairNat 1 (sndNat (sndNat (evalTermPure ρ w)))) ρ)
-            (fstTerm (.var 0)) = 1 := by
-          rw [evalTermPure, evalTerm_fstTerm]; exact fstNat_pairNat _ _
-        rw [h1', h2']
-        exact ⟨rfl, Or.inr ⟨rfl, hΔ⟩⟩
+        rw [hout, sndNat_pairNat, sndNat_pairNat, evalTermPure_fst0_local, evalTermPure_fst0_local,
+          fstNat_pairNat, fstNat_pairNat]
+        exact Or.inr ⟨rfl, Or.inr ⟨rfl, hΔ⟩⟩
   | cons δ Δ₁ ih =>
       simp only [List.cons_append, List.length_cons, swapDisjTerm, listDisj,
         Sigma1bFormula.checkWitForm, evalSharp, Bool.or_eq_true, Bool.and_eq_true,
@@ -415,21 +385,15 @@ theorem evalSharp_swapDisjTerm {ctx : Nat} (ρ : Fin ctx → Nat)
           simp only [evalSharp, hfw, hz0, h0, decide_true, ↓reduceIte]
         rw [hout, hfw0]
         exact Or.inl ⟨ht0, hδ⟩
-      · have h0 : fstNat (evalTermPure ρ w) ≠ 0 := by
-          simp only [Bool.not_eq_true', decide_eq_false_iff_not] at hne0; exact hne0
+      · have h0 : fstNat (evalTermPure ρ w) ≠ 0 := ne_of_not_decide hne0
         have hout : evalTermPure ρ (condSharp (.eq (fstTerm w) zeroTerm) w
             (pairTerm oneTerm (swapDisjTerm Δ₁.length (sndTerm w)))) =
             pairNat 1 (evalTermPure ρ (swapDisjTerm Δ₁.length (sndTerm w))) := by
           rw [evalTermPure_condSharp]
           simp only [evalSharp, hfw, hz0, h0, decide_false, Bool.false_eq_true, ↓reduceIte]
           simp only [evalTermPure, evalTerm_pairTerm, evalTerm_oneTerm]
-        rw [hout, sndNat_pairNat]
-        right
-        have h1' : evalTermPure (consEnv (pairNat 1 (evalTermPure ρ
-            (swapDisjTerm Δ₁.length (sndTerm w)))) ρ) (fstTerm (.var 0)) = 1 := by
-          rw [evalTermPure, evalTerm_fstTerm]; exact fstNat_pairNat _ _
-        rw [h1']
-        refine ⟨rfl, ih (sndTerm w) ?_⟩
+        rw [hout, sndNat_pairNat, evalTermPure_fst0_local, fstNat_pairNat]
+        refine Or.inr ⟨rfl, ih (sndTerm w) ?_⟩
         have hs : evalTermPure ρ (sndTerm w) = sndNat (evalTermPure ρ w) :=
           evalTerm_sndTerm defaultOracleFamily ρ w
         rw [hs]; exact hrest
@@ -653,6 +617,51 @@ private theorem evalTermPure_packCostTerm {ctx : Nat} (ρ : Fin ctx → Nat)
       evalTermPure ρ hi * 2 ^ bitLen (evalTermPure ρ wRef) + evalTermPure ρ lo :=
   evalTerm_packCostTerm defaultOracleFamily ρ wRef hi lo hlo
 
+private theorem seq_envV {ctx : Nat} (x : Nat) (ρ : Fin ctx → Nat) :
+    (fun i => evalTermPure (consEnv x ρ) (substZeroInPlace (fstTerm (sndTerm (.var 0))) i)) =
+      consEnv (fstNat (sndNat x)) ρ := by
+  funext i; cases i using Fin.cases with
+  | zero => exact evalTermPure_fstSnd0 x ρ
+  | succ j => rfl
+
+private theorem seq_env2 {ctx : Nat} (x : Nat) (ρ : Fin ctx → Nat) :
+    (fun i => evalTermPure (consEnv x ρ)
+      (Fin.cases (sndTerm (sndTerm (.var 0)))
+        (Fin.cases (fstTerm (sndTerm (.var 0))) (fun j => .var j.succ)) i)) =
+      consEnv (sndNat (sndNat x)) (consEnv (fstNat (sndNat x)) ρ) := by
+  funext i; cases i using Fin.cases with
+  | zero => exact evalTermPure_sndSnd0 x ρ
+  | succ j =>
+      cases j using Fin.cases with
+      | zero => exact evalTermPure_fstSnd0 x ρ
+      | succ k => rfl
+
+private theorem seq_valid0_iff {ctx : Nat} (b : PV1Term false ctx) (x : Nat) (ρ : Fin ctx → Nat) :
+    evalSharp (consEnv x ρ)
+        (.conj (.eq (fstTerm (.var 0)) zeroTerm) (.le (sndTerm (.var 0)) (b.rename Fin.succ))) =
+        true ↔
+      fstNat x = 0 ∧ sndNat x ≤ evalTermPure ρ b := by
+  simp only [evalSharp, Bool.and_eq_true, decide_eq_true_eq, evalTermPure_fst0,
+    evalTermPure_snd0, evalTermPure_weaken]
+  rfl
+
+private theorem seq_valid1_iff {ctx : Nat} (vMax : PV1Term false ctx)
+    (validV : PV1SharpFormula (ctx + 1)) (b₂ : PV1Term false (ctx + 1))
+    (x : Nat) (ρ : Fin ctx → Nat) :
+    evalSharp (consEnv x ρ)
+        (.conj (.eq (fstTerm (.var 0)) oneTerm)
+          (.conj (.le (fstTerm (sndTerm (.var 0))) (vMax.rename Fin.succ))
+            (.conj (validV.subst (substZeroInPlace (fstTerm (sndTerm (.var 0)))))
+              (.le (sndTerm (sndTerm (.var 0)))
+                (b₂.subst (substZeroInPlace (fstTerm (sndTerm (.var 0))))))))) = true ↔
+      fstNat x = 1 ∧ fstNat (sndNat x) ≤ evalTermPure ρ vMax ∧
+      evalSharp (consEnv (fstNat (sndNat x)) ρ) validV = true ∧
+      sndNat (sndNat x) ≤ evalTermPure (consEnv (fstNat (sndNat x)) ρ) b₂ := by
+  simp only [evalSharp, Bool.and_eq_true, decide_eq_true_eq, evalSharp_subst,
+    evalTermPure_subst, seq_envV, evalTermPure_fst0, evalTermPure_fstSnd0, evalTermPure_sndSnd0,
+    evalTermPure_weaken]
+  rfl
+
 /-- **Specification of `plsSeqCompose`:** Every local optimum `s` of `plsSeqCompose` is either
 a Stage-0 local optimum `s₁` of `P₁` satisfying `stopCond(P₁.proj(s₁))` (with output `proj0`),
 or a Stage-1 local optimum `(v, s₂)` satisfying `validV(v)` and `P₂.IsLocalOpt (consEnv v ρ) s₂`
@@ -690,13 +699,13 @@ theorem plsSeqCompose_spec {ctx : Nat}
     intro s₁ hs₁
     apply pairNat_le_eval_pairBoundTerm defaultOracleFamily ρ oneTerm
       (maxTerm P₁.bound (pairBoundTerm vMax b2Max)) (Nat.zero_le 1)
-    simp only [evalTermPure, evalTerm_maxTerm]; exact Nat.le_trans hs₁ (Nat.le_max_left _ _)
+    simp only [evalTerm_maxTerm]; exact Nat.le_trans hs₁ (Nat.le_max_left _ _)
   have hB_stage1 : ∀ v ≤ evalTermPure ρ vMax, ∀ s₂ ≤ evalTermPure (consEnv v ρ) P₂.bound,
       pairNat 1 (pairNat v s₂) ≤ B := by
     intro v hv s₂ hs₂
     apply pairNat_le_eval_pairBoundTerm defaultOracleFamily ρ oneTerm
       (maxTerm P₁.bound (pairBoundTerm vMax b2Max)) (Nat.le_refl 1)
-    simp only [evalTermPure, evalTerm_maxTerm]
+    simp only [evalTerm_maxTerm]
     apply Nat.le_trans _ (Nat.le_max_right _ _)
     exact pairNat_le_eval_pairBoundTerm defaultOracleFamily ρ vMax b2Max hv
       (Nat.le_trans hs₂ (evalTermPure_le_termUpperBound ρ vMax P₂.bound hv))
@@ -722,13 +731,7 @@ theorem plsSeqCompose_spec {ctx : Nat}
         1 * 2 ^ bitLen (evalTermPure ρ wRef) + evalTermPure (consEnv (sndNat x) ρ) P₁.cost := by
     intro x hf hs1
     simp only [P, plsSeqCompose, evalTermPure_condSharp]
-    have hv0 : evalSharp (consEnv x ρ)
-        (.conj (.eq (fstTerm (.var 0)) zeroTerm) (.le (sndTerm (.var 0)) (P₁.bound.rename Fin.succ))) =
-        true := by
-      simp only [evalSharp, Bool.and_eq_true, decide_eq_true_eq, evalTermPure_fst0,
-        evalTermPure_snd0, evalTermPure_weaken]
-      exact ⟨hf, hs1⟩
-    rw [hv0]; simp only [↓reduceIte]
+    rw [(seq_valid0_iff P₁.bound x ρ).mpr ⟨hf, hs1⟩]; simp only [↓reduceIte]
     have hsub : evalTermPure (consEnv x ρ) (P₁.cost.subst (substZeroInPlace (sndTerm (.var 0)))) =
         evalTermPure (consEnv (sndNat x) ρ) P₁.cost := by
       rw [evalTermPure_subst, env_substZero_snd]
@@ -745,44 +748,25 @@ theorem plsSeqCompose_spec {ctx : Nat}
         0 * 2 ^ bitLen (evalTermPure ρ wRef) +
           evalTermPure (consEnv (sndNat (sndNat x)) (consEnv (fstNat (sndNat x)) ρ)) P₂.cost := by
     intro x hf hv hval hs2
-    have henvV : (fun i => evalTermPure (consEnv x ρ)
-        (substZeroInPlace (fstTerm (sndTerm (.var 0))) i)) = consEnv (fstNat (sndNat x)) ρ := by
-      funext i; cases i using Fin.cases with
-      | zero => exact evalTermPure_fstSnd0 x ρ
-      | succ j => rfl
-    have henv2 : (fun i => evalTermPure (consEnv x ρ)
-        (Fin.cases (sndTerm (sndTerm (.var 0)))
-          (Fin.cases (fstTerm (sndTerm (.var 0))) (fun j => .var j.succ)) i)) =
-        consEnv (sndNat (sndNat x)) (consEnv (fstNat (sndNat x)) ρ) := by
-      funext i; cases i using Fin.cases with
-      | zero => exact evalTermPure_sndSnd0 x ρ
-      | succ j =>
-          cases j using Fin.cases with
-          | zero => exact evalTermPure_fstSnd0 x ρ
-          | succ k => rfl
     simp only [P, plsSeqCompose, evalTermPure_condSharp]
     have hv0 : evalSharp (consEnv x ρ)
         (.conj (.eq (fstTerm (.var 0)) zeroTerm) (.le (sndTerm (.var 0)) (P₁.bound.rename Fin.succ))) =
-        false := by
-      simp only [evalSharp, evalTermPure_fst0, hf]
-      rfl
+        false := Bool.eq_false_iff.mpr fun h => by
+      have h0 := ((seq_valid0_iff P₁.bound x ρ).mp h).1; rw [hf] at h0; cases h0
     have hv1 : evalSharp (consEnv x ρ)
         (.conj (.eq (fstTerm (.var 0)) oneTerm)
           (.conj (.le (fstTerm (sndTerm (.var 0))) (vMax.rename Fin.succ))
             (.conj (validV.subst (substZeroInPlace (fstTerm (sndTerm (.var 0)))))
               (.le (sndTerm (sndTerm (.var 0)))
-                (P₂.bound.subst (substZeroInPlace (fstTerm (sndTerm (.var 0))))))))) = true := by
-      simp only [evalSharp, Bool.and_eq_true, decide_eq_true_eq, evalSharp_subst,
-        evalTermPure_subst, henvV, evalTermPure_fst0, evalTermPure_fstSnd0, evalTermPure_sndSnd0,
-        evalTermPure_weaken]
-      exact ⟨hf, hv, hval, hs2⟩
+                (P₂.bound.subst (substZeroInPlace (fstTerm (sndTerm (.var 0))))))))) = true :=
+      (seq_valid1_iff vMax validV P₂.bound x ρ).mpr ⟨hf, hv, hval, hs2⟩
     dsimp only [vMax] at hv1
     rw [hv0, hv1]; simp only [Bool.false_eq_true, ↓reduceIte]
     have hsub : evalTermPure (consEnv x ρ) (P₂.cost.subst
         (Fin.cases (sndTerm (sndTerm (.var 0)))
           (Fin.cases (fstTerm (sndTerm (.var 0))) (fun j => .var j.succ)))) =
         evalTermPure (consEnv (sndNat (sndNat x)) (consEnv (fstNat (sndNat x)) ρ)) P₂.cost := by
-      rw [evalTermPure_subst, henv2]
+      rw [evalTermPure_subst, seq_env2]
     have hpack := evalTermPure_packCostTerm (consEnv x ρ)
       (wRef.rename Fin.succ) zeroTerm
       (P₂.cost.subst (Fin.cases (sndTerm (sndTerm (.var 0)))
@@ -802,22 +786,18 @@ theorem plsSeqCompose_spec {ctx : Nat}
       rw [evalTermPure_subst, hsub1]
     have hv0_true : evalSharp (consEnv s ρ)
         (.conj (.eq (fstTerm (.var 0)) zeroTerm) (.le (sndTerm (.var 0)) (P₁.bound.rename Fin.succ))) =
-        true := by
-      simp only [evalSharp, Bool.and_eq_true, decide_eq_true_eq, evalTermPure_fst0,
-        evalTermPure_snd0, evalTermPure_weaken]
-      exact h0
+        true := (seq_valid0_iff P₁.bound s ρ).mpr h0
     have hisopt1 : evalSharp (consEnv s ρ) (P₁.isLocalOptForm.subst (substZeroInPlace (sndTerm (.var 0)))) =
         true := by
       cases hlo : evalSharp (consEnv s ρ) (P₁.isLocalOptForm.subst (substZeroInPlace (sndTerm (.var 0)))) with
       | true => rfl
       | false =>
-          -- Not a local opt of P₁ -> P.next steps to pair(0, P₁.next(s₁)) with strictly lower cost!
           have hlt : evalTermPure (consEnv (evalTermPure (consEnv s₁ ρ) P₁.next) ρ) P₁.cost <
               evalTermPure (consEnv s₁ ρ) P₁.cost := by
             rw [evalSharp_subst, hsub1] at hlo
             simp only [PV1PLSInstance.isLocalOptForm, evalSharp, decide_eq_false_iff_not,
               PV1PLSInstance.eval_nextCost] at hlo
-            omega
+            exact Nat.lt_of_not_ge hlo
           have hnext_s : evalTermPure (consEnv s ρ) P.next =
               pairNat 0 (evalTermPure (consEnv s₁ ρ) P₁.next) := by
             have hraw : evalTermPure (consEnv s ρ) P.nextRaw =
@@ -825,7 +805,7 @@ theorem plsSeqCompose_spec {ctx : Nat}
               simp only [P, plsSeqCompose, evalTermPure_condSharp, hv0_true, hlo, ↓reduceIte,
                 Bool.false_eq_true]
               rw [evalTermPure, evalTerm_pairTerm, evalTerm_zeroTerm]
-              congr 1; rw [← evalTermPure, evalTermPure_subst, hsub1]
+              exact congrArg (pairNat 0) (by rw [← evalTermPure, evalTermPure_subst, hsub1])
             have hmin : evalTermPure (consEnv s ρ) P.next =
                 Nat.min (evalTermPure (consEnv s ρ) P.nextRaw) B := by
               simp only [PV1PLSInstance.next, evalTermPure, evalTerm_minTerm, evalTerm_weaken]; rfl
@@ -837,8 +817,7 @@ theorem plsSeqCompose_spec {ctx : Nat}
           change evalTermPure (consEnv s ρ) P.cost ≤
             evalTermPure (consEnv (evalTermPure (consEnv s ρ) P.next) ρ) P.cost at hle
           rw [hnext_s, hcost_s, hcost_next] at hle
-          dsimp only [s₁] at hlt hle
-          omega
+          exact (Nat.not_le_of_gt (Nat.add_lt_add_left hlt _) hle).elim
     have hOpt1 : P₁.IsLocalOpt ρ s₁ := by
       refine ⟨h0.2, ?_⟩
       rw [evalSharp_subst, hsub1] at hisopt1
@@ -849,28 +828,20 @@ theorem plsSeqCompose_spec {ctx : Nat}
       cases hst : evalSharp (consEnv (evalTermPure (consEnv s₁ ρ) P₁.proj) ρ) stopCond with
       | true => rfl
       | false =>
-          -- Jumping to Stage 1 strictly decreases top cost from 1 to 0!
           let v := evalTermPure (consEnv (evalTermPure (consEnv s₁ ρ) P₁.proj) ρ) passVal
           have hv_le : v ≤ evalTermPure ρ vMax := by
             have h1 := evalTermPure_le_termUpperBound ρ P₁.bound
               (passVal.subst (substZeroInPlace P₁.proj)) h0.2
             have h2 : evalTermPure (consEnv s₁ ρ) (passVal.subst (substZeroInPlace P₁.proj)) = v := by
-              rw [evalTermPure_subst]; congr 1; funext i; cases i using Fin.cases <;> rfl
+              rw [evalTermPure_subst, env_substZeroInPlace_cons]
             rwa [h2] at h1
           have hv_val : evalSharp (consEnv v ρ) validV = true := hBridge s₁ hOpt1 hst
           have hst_eval : evalSharp (consEnv s ρ) (stopCond.subst
               (substZeroInPlace (P₁.proj.subst (substZeroInPlace (sndTerm (.var 0)))))) = false := by
-            rw [evalSharp_subst]
-            convert hst using 2
-            funext i; cases i using Fin.cases with
-            | zero => exact hout1
-            | succ j => rfl
+            rw [evalSharp_subst, env_substZeroInPlace_cons, hout1]; exact hst
           have hvPass_eval : evalTermPure (consEnv s ρ) (passVal.subst
               (substZeroInPlace (P₁.proj.subst (substZeroInPlace (sndTerm (.var 0)))))) = v := by
-            rw [evalTermPure_subst]
-            congr 1; funext i; cases i using Fin.cases with
-            | zero => exact hout1
-            | succ j => rfl
+            rw [evalTermPure_subst, env_substZeroInPlace_cons, hout1]
           have hnext_s : evalTermPure (consEnv s ρ) P.next =
               pairNat 1 (pairNat v (evalTermPure (consEnv v ρ) P₂.init)) := by
             have hraw : evalTermPure (consEnv s ρ) P.nextRaw =
@@ -880,12 +851,9 @@ theorem plsSeqCompose_spec {ctx : Nat}
               rw [evalTermPure, evalTerm_pairTerm, evalTerm_oneTerm, evalTerm_pairTerm]
               change pairNat 1 (pairNat (evalTermPure (consEnv s ρ) _) _) = _
               rw [hvPass_eval]
-              congr 2
-              change evalTermPure (consEnv s ρ) (P₂.init.subst _) = _
-              rw [evalTermPure_subst]
-              congr 1; funext i; cases i using Fin.cases with
-              | zero => exact hvPass_eval
-              | succ j => rfl
+              exact congrArg (pairNat 1) (congrArg (pairNat v) (by
+                change evalTermPure (consEnv s ρ) (P₂.init.subst _) = _
+                rw [evalTermPure_subst, env_substZeroInPlace_cons, hvPass_eval]))
             have hmin : evalTermPure (consEnv s ρ) P.next =
                 Nat.min (evalTermPure (consEnv s ρ) P.nextRaw) B := by
               simp only [PV1PLSInstance.next, evalTermPure, evalTerm_minTerm, evalTerm_weaken]; rfl
@@ -898,25 +866,21 @@ theorem plsSeqCompose_spec {ctx : Nat}
           rw [hnext_s, sndNat_pairNat, fstNat_pairNat, sndNat_pairNat] at hcost_next
           have hlt := packCost_lt_of_hi_lt (wRef := evalTermPure ρ wRef) (hi₁ := 0) (hi₂ := 1)
             (lo₁ := evalTermPure (consEnv (evalTermPure (consEnv v ρ) P₂.init) (consEnv v ρ)) P₂.cost)
-            (lo₂ := evalTermPure (consEnv s₁ ρ) P₁.cost) (by omega)
+            (lo₂ := evalTermPure (consEnv s₁ ρ) P₁.cost) Nat.zero_lt_one
             (hwRef2 v hv_le _ (P₂.eval_init_le (consEnv v ρ)))
           have hle := hOpt.2
           change evalTermPure (consEnv s ρ) P.cost ≤
             evalTermPure (consEnv (evalTermPure (consEnv s ρ) P.next) ρ) P.cost at hle
           rw [hnext_s, hcost_s, hcost_next] at hle
-          dsimp only [s₁] at hlt hle
-          omega
+          exact (Nat.not_le_of_gt hlt hle).elim
     left
     refine ⟨s₁, hOpt1, hstop, ?_⟩
-    simp only [P, plsSeqCompose, evalTermPure_condSharp]
+    simp only [plsSeqCompose, evalTermPure_condSharp]
     have hf0 : evalSharp (consEnv s ρ) (.eq (fstTerm (.var 0)) zeroTerm) = true := by
       simp only [evalSharp, decide_eq_true_eq, evalTermPure_fst0]; exact h0.1
     rw [hf0]; simp only [↓reduceIte]
     change evalTermPure (consEnv s ρ) (proj0.subst _) = _
-    rw [evalTermPure_subst]
-    congr 1; funext i; cases i using Fin.cases with
-    | zero => exact hout1
-    | succ j => rfl
+    rw [evalTermPure_subst, env_substZeroInPlace_cons, hout1]
   · -- Not valid Stage 0: check whether valid Stage 1
     by_cases h1 : fstNat s = 1 ∧ fstNat (sndNat s) ≤ evalTermPure ρ vMax ∧
         evalSharp (consEnv (fstNat (sndNat s)) ρ) validV = true ∧
@@ -926,35 +890,17 @@ theorem plsSeqCompose_spec {ctx : Nat}
       let v := fstNat (sndNat s)
       let s₂ := sndNat (sndNat s)
       have hcost_s := hcost_stage1 s hf1 hv_le hv_val hs2_le
-      have henvV : (fun i => evalTermPure (consEnv s ρ)
-          (substZeroInPlace (fstTerm (sndTerm (.var 0))) i)) = consEnv v ρ := by
-        funext i; cases i using Fin.cases with
-        | zero => exact evalTermPure_fstSnd0 s ρ
-        | succ j => rfl
-      have henv2 : (fun i => evalTermPure (consEnv s ρ)
-          (Fin.cases (sndTerm (sndTerm (.var 0)))
-            (Fin.cases (fstTerm (sndTerm (.var 0))) (fun j => .var j.succ)) i)) =
-          consEnv s₂ (consEnv v ρ) := by
-        funext i; cases i using Fin.cases with
-        | zero => exact evalTermPure_sndSnd0 s ρ
-        | succ j =>
-            cases j using Fin.cases with
-            | zero => exact evalTermPure_fstSnd0 s ρ
-            | succ k => rfl
       have hv0_false : evalSharp (consEnv s ρ)
           (.conj (.eq (fstTerm (.var 0)) zeroTerm) (.le (sndTerm (.var 0)) (P₁.bound.rename Fin.succ))) =
-          false := by
-        simp only [evalSharp, evalTermPure_fst0, hf1]; rfl
+          false := Bool.eq_false_iff.mpr fun h => by
+        have h0' := ((seq_valid0_iff P₁.bound s ρ).mp h).1; rw [hf1] at h0'; cases h0'
       have hv1_true : evalSharp (consEnv s ρ)
           (.conj (.eq (fstTerm (.var 0)) oneTerm)
             (.conj (.le (fstTerm (sndTerm (.var 0))) (vMax.rename Fin.succ))
               (.conj (validV.subst (substZeroInPlace (fstTerm (sndTerm (.var 0)))))
                 (.le (sndTerm (sndTerm (.var 0)))
-                  (P₂.bound.subst (substZeroInPlace (fstTerm (sndTerm (.var 0))))))))) = true := by
-        simp only [evalSharp, Bool.and_eq_true, decide_eq_true_eq, evalSharp_subst,
-          evalTermPure_subst, henvV, evalTermPure_fst0, evalTermPure_fstSnd0,
-          evalTermPure_sndSnd0, evalTermPure_weaken]
-        exact ⟨hf1, hv_le, hv_val, hs2_le⟩
+                  (P₂.bound.subst (substZeroInPlace (fstTerm (sndTerm (.var 0))))))))) = true :=
+        (seq_valid1_iff vMax validV P₂.bound s ρ).mpr ⟨hf1, hv_le, hv_val, hs2_le⟩
       dsimp only [vMax] at hv1_true
       have hnext_s : evalTermPure (consEnv s ρ) P.next =
           pairNat 1 (pairNat v (evalTermPure (consEnv s₂ (consEnv v ρ)) P₂.next)) := by
@@ -963,10 +909,9 @@ theorem plsSeqCompose_spec {ctx : Nat}
           simp only [P, plsSeqCompose, evalTermPure_condSharp, hv0_false, hv1_true,
             Bool.false_eq_true, ↓reduceIte]
           rw [evalTermPure, evalTerm_pairTerm, evalTerm_oneTerm, evalTerm_pairTerm]
-          congr 1; congr 1
-          · exact evalTermPure_fstSnd0 s ρ
-          · change evalTermPure (consEnv s ρ) (P₂.next.subst _) = _
-            rw [evalTermPure_subst, henv2]
+          refine congrArg (pairNat 1) (congrArg₂ pairNat (evalTermPure_fstSnd0 s ρ) ?_)
+          change evalTermPure (consEnv s ρ) (P₂.next.subst _) = _
+          rw [evalTermPure_subst, seq_env2]
         have hmin : evalTermPure (consEnv s ρ) P.next =
             Nat.min (evalTermPure (consEnv s ρ) P.nextRaw) B := by
           simp only [PV1PLSInstance.next, evalTermPure, evalTerm_minTerm, evalTerm_weaken]; rfl
@@ -983,18 +928,18 @@ theorem plsSeqCompose_spec {ctx : Nat}
         change evalTermPure (consEnv s ρ) P.cost ≤
           evalTermPure (consEnv (evalTermPure (consEnv s ρ) P.next) ρ) P.cost at hle
         rw [hnext_s, hcost_s, hcost_next] at hle
-        dsimp only [v, s₂] at hle ⊢
-        omega
+        exact Nat.le_of_add_le_add_left hle
       right
       refine ⟨v, s₂, hv_val, hOpt2, ?_⟩
-      simp only [P, plsSeqCompose, evalTermPure_condSharp]
+      simp only [plsSeqCompose, evalTermPure_condSharp]
       have hf0 : evalSharp (consEnv s ρ) (.eq (fstTerm (.var 0)) zeroTerm) = false := by
         simp only [evalSharp, evalTermPure_fst0, hf1]; rfl
       rw [hf0]; simp only [Bool.false_eq_true, ↓reduceIte]
       change evalTermPure (consEnv s ρ) (proj1.subst _) = _
       rw [evalTermPure_subst]
-      congr 1; funext i; cases i using Fin.cases with
-      | zero => simp only [Fin.cases_zero, consEnv_zero]; rw [evalTermPure_subst, henv2]
+      refine congrArg (fun f => evalTermPure f proj1) ?_
+      funext i; cases i using Fin.cases with
+      | zero => simp only [Fin.cases_zero, consEnv_zero]; rw [evalTermPure_subst, seq_env2]
       | succ j =>
           cases j using Fin.cases with
           | zero => exact evalTermPure_fstSnd0 s ρ
@@ -1003,38 +948,14 @@ theorem plsSeqCompose_spec {ctx : Nat}
       exfalso
       have hv0_false : evalSharp (consEnv s ρ)
           (.conj (.eq (fstTerm (.var 0)) zeroTerm) (.le (sndTerm (.var 0)) (P₁.bound.rename Fin.succ))) =
-          false := by
-        cases h : evalSharp (consEnv s ρ)
-            (.conj (.eq (fstTerm (.var 0)) zeroTerm) (.le (sndTerm (.var 0)) (P₁.bound.rename Fin.succ))) with
-        | false => rfl
-        | true =>
-            simp only [evalSharp, Bool.and_eq_true, decide_eq_true_eq, evalTermPure_fst0,
-              evalTermPure_snd0, evalTermPure_weaken] at h
-            exact (h0 h).elim
+          false := Bool.eq_false_iff.mpr fun h => h0 ((seq_valid0_iff P₁.bound s ρ).mp h)
       have hv1_false : evalSharp (consEnv s ρ)
           (.conj (.eq (fstTerm (.var 0)) oneTerm)
             (.conj (.le (fstTerm (sndTerm (.var 0))) (vMax.rename Fin.succ))
               (.conj (validV.subst (substZeroInPlace (fstTerm (sndTerm (.var 0)))))
                 (.le (sndTerm (sndTerm (.var 0)))
-                  (P₂.bound.subst (substZeroInPlace (fstTerm (sndTerm (.var 0))))))))) = false := by
-        cases h : evalSharp (consEnv s ρ)
-            (.conj (.eq (fstTerm (.var 0)) oneTerm)
-              (.conj (.le (fstTerm (sndTerm (.var 0))) (vMax.rename Fin.succ))
-                (.conj (validV.subst (substZeroInPlace (fstTerm (sndTerm (.var 0)))))
-                  (.le (sndTerm (sndTerm (.var 0)))
-                    (P₂.bound.subst (substZeroInPlace (fstTerm (sndTerm (.var 0))))))))) with
-        | false => rfl
-        | true =>
-            have henvV : (fun i => evalTermPure (consEnv s ρ)
-                (substZeroInPlace (fstTerm (sndTerm (.var 0))) i)) =
-                consEnv (fstNat (sndNat s)) ρ := by
-              funext i; cases i using Fin.cases with
-              | zero => exact evalTermPure_fstSnd0 s ρ
-              | succ j => rfl
-            simp only [evalSharp, Bool.and_eq_true, decide_eq_true_eq, evalSharp_subst,
-              evalTermPure_subst, henvV, evalTermPure_fst0, evalTermPure_fstSnd0,
-              evalTermPure_sndSnd0, evalTermPure_weaken] at h
-            exact (h1 h).elim
+                  (P₂.bound.subst (substZeroInPlace (fstTerm (sndTerm (.var 0))))))))) = false :=
+        Bool.eq_false_iff.mpr fun h => h1 ((seq_valid1_iff vMax validV P₂.bound s ρ).mp h)
       dsimp only [vMax] at hv1_false
       have hcost_s : evalTermPure (consEnv s ρ) P.cost =
           2 * 2 ^ bitLen (evalTermPure ρ wRef) + 0 := by
@@ -1059,13 +980,13 @@ theorem plsSeqCompose_spec {ctx : Nat}
         (by rw [hnext_s, sndNat_pairNat]; exact P₁.eval_init_le ρ)
       rw [hnext_s, sndNat_pairNat] at hcost_next
       have hlt := packCost_lt_of_hi_lt (wRef := evalTermPure ρ wRef) (hi₁ := 1) (hi₂ := 2)
-        (lo₁ := evalTermPure (consEnv (evalTermPure ρ P₁.init) ρ) P₁.cost) (lo₂ := 0) (by omega)
-        (hwRef1 _ (P₁.eval_init_le ρ))
+        (lo₁ := evalTermPure (consEnv (evalTermPure ρ P₁.init) ρ) P₁.cost) (lo₂ := 0)
+        (Nat.lt_succ_self 1) (hwRef1 _ (P₁.eval_init_le ρ))
       have hle := hOpt.2
       change evalTermPure (consEnv s ρ) P.cost ≤
         evalTermPure (consEnv (evalTermPure (consEnv s ρ) P.next) ρ) P.cost at hle
       rw [hnext_s, hcost_s, hcost_next] at hle
-      omega
+      exact (Nat.not_le_of_gt hlt hle).elim
 
 /-- Helper evaluating `fst(snd(snd(.var 0)))` in `consEnv x ρ`. -/
 private theorem evalTermPure_fstSndSnd0 {ctx : Nat} (x : Nat) (ρ : Fin ctx → Nat) :
@@ -1155,6 +1076,62 @@ def plsIndCompose {k : Nat}
           (initPair.rename Fin.succ))
     proj := condSharp (.eq st zeroTerm) out0 out1 }
 
+private theorem ind_envAW {k : Nat} (x : Nat) (ρ : Fin k → Nat) :
+    (fun i => evalTermPure (consEnv x ρ)
+      (Fin.cases (fstTerm (sndTerm (sndTerm (.var 0))))
+        (Fin.cases (fstTerm (sndTerm (.var 0))) (fun j => .var j.succ)) i)) =
+      consEnv (fstNat (sndNat (sndNat x))) (consEnv (fstNat (sndNat x)) ρ) := by
+  funext i; cases i using Fin.cases with
+  | zero => exact evalTermPure_fstSndSnd0 x ρ
+  | succ j =>
+      cases j using Fin.cases with
+      | zero => exact evalTermPure_fstSnd0 x ρ
+      | succ r => rfl
+
+private theorem ind_envStep {k : Nat} (x : Nat) (ρ : Fin k → Nat) :
+    (fun i => evalTermPure (consEnv x ρ)
+      (Fin.cases (sndTerm (sndTerm (sndTerm (.var 0))))
+        (Fin.cases (fstTerm (sndTerm (sndTerm (.var 0))))
+          (Fin.cases (fstTerm (sndTerm (.var 0))) (fun j => .var j.succ))) i)) =
+      consEnv (sndNat (sndNat (sndNat x)))
+        (consEnv (fstNat (sndNat (sndNat x))) (consEnv (fstNat (sndNat x)) ρ)) := by
+  funext i; cases i using Fin.cases with
+  | zero => exact evalTermPure_sndSndSnd0 x ρ
+  | succ j =>
+      cases j using Fin.cases with
+      | zero => exact evalTermPure_fstSndSnd0 x ρ
+      | succ r =>
+          cases r using Fin.cases with
+          | zero => exact evalTermPure_fstSnd0 x ρ
+          | succ q => rfl
+
+private theorem ind_valid1_iff {k : Nat} (t wMax : PV1Term false k)
+    (validW : PV1SharpFormula (k + 2)) (bStep : PV1Term false (k + 2))
+    (x : Nat) (ρ : Fin k → Nat) :
+    evalSharp (consEnv x ρ)
+        (.conj (.eq (fstTerm (.var 0)) oneTerm)
+          (.conj (.le (succTerm (fstTerm (sndTerm (.var 0)))) (t.rename Fin.succ))
+            (.conj (.le (fstTerm (sndTerm (sndTerm (.var 0)))) (wMax.rename Fin.succ))
+              (.conj (validW.subst (Fin.cases (fstTerm (sndTerm (sndTerm (.var 0))))
+                  (Fin.cases (fstTerm (sndTerm (.var 0))) (fun i => .var i.succ))))
+                (.le (sndTerm (sndTerm (sndTerm (.var 0))))
+                  (bStep.subst (Fin.cases (fstTerm (sndTerm (sndTerm (.var 0))))
+                    (Fin.cases (fstTerm (sndTerm (.var 0))) (fun i => .var i.succ))))))))) =
+        true ↔
+      fstNat x = 1 ∧ fstNat (sndNat x) + 1 ≤ evalTermPure ρ t ∧
+      fstNat (sndNat (sndNat x)) ≤ evalTermPure ρ wMax ∧
+      evalSharp (consEnv (fstNat (sndNat (sndNat x))) (consEnv (fstNat (sndNat x)) ρ)) validW = true ∧
+      sndNat (sndNat (sndNat x)) ≤
+        evalTermPure (consEnv (fstNat (sndNat (sndNat x))) (consEnv (fstNat (sndNat x)) ρ)) bStep := by
+  simp only [evalSharp, Bool.and_eq_true, decide_eq_true_eq, evalSharp_subst,
+    evalTermPure_subst, ind_envAW, evalTermPure_fst0, evalTermPure_fstSndSnd0,
+    evalTermPure_sndSndSnd0, evalTermPure_weaken]
+  have hsucc : evalTermPure (consEnv x ρ) (succTerm (fstTerm (sndTerm (.var 0)))) =
+      fstNat (sndNat x) + 1 := by
+    rw [evalTermPure, evalTerm_succTerm]; exact congrArg (· + 1) (evalTermPure_fstSnd0 x ρ)
+  rw [hsucc]
+  rfl
+
 /-- **Specification of `plsIndCompose`:** Every local optimum `s` of `plsIndCompose` is either
 a Phase-0 base optimum that already witnesses the side succedent or holds at `t = 0`, or a
 Phase-1 step optimum at `(a, w, s₁)` with `a + 1 ≤ t` and `validW(w, a, ρ) = true` that either
@@ -1206,8 +1183,7 @@ theorem plsIndCompose_spec {k : Nat}
   let wRef : PV1Term false k := maxTerm P_base.costBound cMax
   let B := evalTermPure ρ P.bound
   let tv := evalTermPure ρ t
-  have htv_ones : tv ≤ onesWord (bitLen tv) := by
-    have hlt := lt_two_pow_bitLen tv; simp only [onesWord]; omega
+  have htv_ones : tv ≤ onesWord (bitLen tv) := Nat.le_sub_one_of_lt (lt_two_pow_bitLen tv)
   have hwMax_of : ∀ {a w : Nat}, a ≤ tv → w ≤ evalTermPure (consEnv a ρ) wBound →
       w ≤ evalTermPure ρ wMax := fun ha hw =>
     Nat.le_trans hw (evalTermPure_le_termUpperBound ρ t wBound ha)
@@ -1223,14 +1199,14 @@ theorem plsIndCompose_spec {k : Nat}
     intro s₀ hs₀
     apply pairNat_le_eval_pairBoundTerm defaultOracleFamily ρ oneTerm
       (maxTerm P_base.bound (pairBoundTerm t (pairBoundTerm wMax sMax))) (Nat.zero_le 1)
-    simp only [evalTermPure, evalTerm_maxTerm]; exact Nat.le_trans hs₀ (Nat.le_max_left _ _)
+    simp only [evalTerm_maxTerm]; exact Nat.le_trans hs₀ (Nat.le_max_left _ _)
   have hB1 : ∀ {a w s₁ : Nat}, a ≤ tv → w ≤ evalTermPure ρ wMax →
       s₁ ≤ evalTermPure (consEnv w (consEnv a ρ)) P_step.bound →
       pairNat 1 (pairNat a (pairNat w s₁)) ≤ B := by
     intro a w s₁ ha hw hs₁
     apply pairNat_le_eval_pairBoundTerm defaultOracleFamily ρ oneTerm
       (maxTerm P_base.bound (pairBoundTerm t (pairBoundTerm wMax sMax))) (Nat.le_refl 1)
-    simp only [evalTermPure, evalTerm_maxTerm]
+    simp only [evalTerm_maxTerm]
     apply Nat.le_trans _ (Nat.le_max_right _ _)
     exact pairNat_le_eval_pairBoundTerm defaultOracleFamily ρ t (pairBoundTerm wMax sMax) ha
       (pairNat_le_eval_pairBoundTerm defaultOracleFamily ρ wMax sMax hw (hsMax_of ha hw hs₁))
@@ -1256,33 +1232,6 @@ theorem plsIndCompose_spec {k : Nat}
     exact Nat.lt_of_le_of_lt (Nat.le_trans h1 (Nat.le_trans h2 (Nat.le_trans h3 h4)))
       (lt_two_pow_bitLen _)
   have hwRef_pos : 0 < 2 ^ bitLen (evalTermPure ρ wRef) := Nat.two_pow_pos _
-  have henvAW : ∀ x : Nat,
-      (fun i => evalTermPure (consEnv x ρ)
-        (Fin.cases (fstTerm (sndTerm (sndTerm (.var 0))))
-          (Fin.cases (fstTerm (sndTerm (.var 0))) (fun j => .var j.succ)) i)) =
-      consEnv (fstNat (sndNat (sndNat x))) (consEnv (fstNat (sndNat x)) ρ) := by
-    intro x; funext i; cases i using Fin.cases with
-    | zero => exact evalTermPure_fstSndSnd0 x ρ
-    | succ j =>
-        cases j using Fin.cases with
-        | zero => exact evalTermPure_fstSnd0 x ρ
-        | succ r => rfl
-  have henvStep : ∀ x : Nat,
-      (fun i => evalTermPure (consEnv x ρ)
-        (Fin.cases (sndTerm (sndTerm (sndTerm (.var 0))))
-          (Fin.cases (fstTerm (sndTerm (sndTerm (.var 0))))
-            (Fin.cases (fstTerm (sndTerm (.var 0))) (fun j => .var j.succ))) i)) =
-      consEnv (sndNat (sndNat (sndNat x)))
-        (consEnv (fstNat (sndNat (sndNat x))) (consEnv (fstNat (sndNat x)) ρ)) := by
-    intro x; funext i; cases i using Fin.cases with
-    | zero => exact evalTermPure_sndSndSnd0 x ρ
-    | succ j =>
-        cases j using Fin.cases with
-        | zero => exact evalTermPure_fstSndSnd0 x ρ
-        | succ r =>
-            cases r using Fin.cases with
-            | zero => exact evalTermPure_fstSnd0 x ρ
-            | succ q => rfl
   -- Cost evaluator for Phase 0
   have hcost0 : ∀ x : Nat, fstNat x = 0 → sndNat x ≤ evalTermPure ρ P_base.bound →
       evalTermPure (consEnv x ρ) P.cost =
@@ -1290,12 +1239,7 @@ theorem plsIndCompose_spec {k : Nat}
           evalTermPure (consEnv (sndNat x) ρ) P_base.cost := by
     intro x hf hs0
     simp only [P, plsIndCompose, evalTermPure_condSharp]
-    have hv0 : evalSharp (consEnv x ρ)
-        (.conj (.eq (fstTerm (.var 0)) zeroTerm)
-          (.le (sndTerm (.var 0)) (P_base.bound.rename Fin.succ))) = true := by
-      simp only [evalSharp, Bool.and_eq_true, decide_eq_true_eq, evalTermPure_fst0,
-        evalTermPure_snd0, evalTermPure_weaken]; exact ⟨hf, hs0⟩
-    rw [hv0]; simp only [↓reduceIte]
+    rw [(seq_valid0_iff P_base.bound x ρ).mpr ⟨hf, hs0⟩]; simp only [↓reduceIte]
     have hsub : evalTermPure (consEnv x ρ) (P_base.cost.subst (substZeroInPlace (sndTerm (.var 0)))) =
         evalTermPure (consEnv (sndNat x) ρ) P_base.cost := by
       rw [evalTermPure_subst, env_substZero_snd]
@@ -1321,24 +1265,10 @@ theorem plsIndCompose_spec {k : Nat}
     simp only [P, plsIndCompose, evalTermPure_condSharp]
     have hv0 : evalSharp (consEnv x ρ)
         (.conj (.eq (fstTerm (.var 0)) zeroTerm)
-          (.le (sndTerm (.var 0)) (P_base.bound.rename Fin.succ))) = false := by
-      simp only [evalSharp, evalTermPure_fst0, hf]; rfl
-    have hv1 : evalSharp (consEnv x ρ)
-        (.conj (.eq (fstTerm (.var 0)) oneTerm)
-          (.conj (.le (succTerm (fstTerm (sndTerm (.var 0)))) (t.rename Fin.succ))
-            (.conj (.le (fstTerm (sndTerm (sndTerm (.var 0)))) (wMax.rename Fin.succ))
-              (.conj (validW.subst (Fin.cases (fstTerm (sndTerm (sndTerm (.var 0))))
-                  (Fin.cases (fstTerm (sndTerm (.var 0))) (fun i => .var i.succ))))
-                (.le (sndTerm (sndTerm (sndTerm (.var 0))))
-                  (P_step.bound.subst (Fin.cases (fstTerm (sndTerm (sndTerm (.var 0))))
-                    (Fin.cases (fstTerm (sndTerm (.var 0))) (fun i => .var i.succ))))))))) = true := by
-      simp only [evalSharp, Bool.and_eq_true, decide_eq_true_eq, evalSharp_subst,
-        evalTermPure_subst, henvAW, evalTermPure_fst0, evalTermPure_fstSndSnd0,
-        evalTermPure_sndSndSnd0, evalTermPure_weaken]
-      have hsucc : evalTermPure (consEnv x ρ) (succTerm (fstTerm (sndTerm (.var 0)))) =
-          fstNat (sndNat x) + 1 := by
-        rw [evalTermPure, evalTerm_succTerm]; exact congrArg (· + 1) (evalTermPure_fstSnd0 x ρ)
-      rw [hsucc]; exact ⟨hf, ha, hw, hval, hs1⟩
+          (.le (sndTerm (.var 0)) (P_base.bound.rename Fin.succ))) = false :=
+      Bool.eq_false_iff.mpr fun h => by
+        have h0' := ((seq_valid0_iff P_base.bound x ρ).mp h).1; rw [hf] at h0'; cases h0'
+    have hv1 := (ind_valid1_iff t wMax validW P_step.bound x ρ).mpr ⟨hf, ha, hw, hval, hs1⟩
     dsimp only [wMax] at hv1
     rw [hv0, hv1]; simp only [Bool.false_eq_true, ↓reduceIte]
     have hsub : evalTermPure (consEnv x ρ) (P_step.cost.subst
@@ -1347,7 +1277,7 @@ theorem plsIndCompose_spec {k : Nat}
             (Fin.cases (fstTerm (sndTerm (.var 0))) (fun j => .var j.succ))))) =
         evalTermPure (consEnv (sndNat (sndNat (sndNat x)))
           (consEnv (fstNat (sndNat (sndNat x))) (consEnv (fstNat (sndNat x)) ρ))) P_step.cost := by
-      rw [evalTermPure_subst, henvStep]
+      rw [evalTermPure_subst, ind_envStep]
     have hbn : evalTermPure (consEnv x ρ) (bitNotLenTerm (t.rename Fin.succ) (fstTerm (sndTerm (.var 0)))) =
         onesWord (bitLen tv) - fstNat (sndNat x) := by
       have hle : evalTerm defaultOracleFamily (consEnv x ρ)
@@ -1355,7 +1285,7 @@ theorem plsIndCompose_spec {k : Nat}
           evalTerm defaultOracleFamily (consEnv x ρ) (t.rename Fin.succ) := by
         change evalTermPure (consEnv x ρ) (fstTerm (sndTerm (.var 0))) ≤
           evalTermPure (consEnv x ρ) (t.rename Fin.succ)
-        rw [evalTermPure_fstSnd0, evalTermPure_weaken]; omega
+        rw [evalTermPure_fstSnd0, evalTermPure_weaken]; exact Nat.le_of_succ_le ha
       have h := evalTerm_bitNotLenTerm defaultOracleFamily (consEnv x ρ)
         (t.rename Fin.succ) (fstTerm (sndTerm (.var 0))) hle
       change evalTermPure (consEnv x ρ) _ = _ at h
@@ -1369,7 +1299,7 @@ theorem plsIndCompose_spec {k : Nat}
       (P_step.cost.subst (Fin.cases (sndTerm (sndTerm (sndTerm (.var 0))))
         (Fin.cases (fstTerm (sndTerm (sndTerm (.var 0))))
           (Fin.cases (fstTerm (sndTerm (.var 0))) (fun j => .var j.succ)))))
-      (by rw [evalTermPure_weaken, hsub]; exact hwRef1 (by omega) hw hs1)
+      (by rw [evalTermPure_weaken, hsub]; exact hwRef1 (Nat.le_of_succ_le ha) hw hs1)
     rw [evalTermPure_weaken, hbn, hsub] at hpack
     exact hpack
   -- Case split on whether s is valid Phase 0, valid Phase 1, or invalid
@@ -1382,11 +1312,7 @@ theorem plsIndCompose_spec {k : Nat}
     have hout0 : evalTermPure (consEnv s ρ) (P_base.proj.subst (substZeroInPlace (sndTerm (.var 0)))) =
         evalTermPure (consEnv s₀ ρ) P_base.proj := by
       rw [evalTermPure_subst, hsub0]
-    have hv0_true : evalSharp (consEnv s ρ)
-        (.conj (.eq (fstTerm (.var 0)) zeroTerm)
-          (.le (sndTerm (.var 0)) (P_base.bound.rename Fin.succ))) = true := by
-      simp only [evalSharp, Bool.and_eq_true, decide_eq_true_eq, evalTermPure_fst0,
-        evalTermPure_snd0, evalTermPure_weaken]; exact h0
+    have hv0_true := (seq_valid0_iff P_base.bound s ρ).mpr h0
     have hisopt0 : evalSharp (consEnv s ρ)
         (P_base.isLocalOptForm.subst (substZeroInPlace (sndTerm (.var 0)))) = true := by
       cases hlo : evalSharp (consEnv s ρ)
@@ -1398,7 +1324,7 @@ theorem plsIndCompose_spec {k : Nat}
             rw [evalSharp_subst, hsub0] at hlo
             simp only [PV1PLSInstance.isLocalOptForm, evalSharp, decide_eq_false_iff_not,
               PV1PLSInstance.eval_nextCost] at hlo
-            omega
+            exact Nat.lt_of_not_ge hlo
           have hnext_s : evalTermPure (consEnv s ρ) P.next =
               pairNat 0 (evalTermPure (consEnv s₀ ρ) P_base.next) := by
             have hraw : evalTermPure (consEnv s ρ) P.nextRaw =
@@ -1406,7 +1332,7 @@ theorem plsIndCompose_spec {k : Nat}
               simp only [P, plsIndCompose, evalTermPure_condSharp, hv0_true, hlo, ↓reduceIte,
                 Bool.false_eq_true]
               rw [evalTermPure, evalTerm_pairTerm, evalTerm_zeroTerm]
-              congr 1; rw [← evalTermPure, evalTermPure_subst, hsub0]
+              exact congrArg (pairNat 0) (by rw [← evalTermPure, evalTermPure_subst, hsub0])
             have hmin : evalTermPure (consEnv s ρ) P.next =
                 Nat.min (evalTermPure (consEnv s ρ) P.nextRaw) B := by
               simp only [PV1PLSInstance.next, evalTermPure, evalTerm_minTerm, evalTerm_weaken]; rfl
@@ -1419,8 +1345,7 @@ theorem plsIndCompose_spec {k : Nat}
           change evalTermPure (consEnv s ρ) P.cost ≤
             evalTermPure (consEnv (evalTermPure (consEnv s ρ) P.next) ρ) P.cost at hle
           rw [hnext_s, hcost_s, hcost_next] at hle
-          dsimp only [s₀] at hlt hle
-          omega
+          exact (Nat.not_le_of_gt (Nat.add_lt_add_left hlt _) hle).elim
     have hOpt0 : P_base.IsLocalOpt ρ s₀ := by
       refine ⟨h0.2, ?_⟩
       rw [evalSharp_subst, hsub0] at hisopt0
@@ -1432,7 +1357,6 @@ theorem plsIndCompose_spec {k : Nat}
       · by_cases ht : tv = 0
         · exact Or.inr ht
         · exfalso
-          -- Jump to Phase 1 at a = 0 drops top cost from onesWord(|t|) + 1 to onesWord(|t|)!
           let w0 := evalTermPure (consEnv (sndNat (evalTermPure (consEnv s₀ ρ) P_base.proj))
             (consEnv 0 ρ)) trimW
           have hw0_val : evalSharp (consEnv w0 (consEnv 0 ρ)) validW = true :=
@@ -1452,7 +1376,8 @@ theorem plsIndCompose_spec {k : Nat}
               (trimW.subst (Fin.cases (sndTerm (P_base.proj.subst (substZeroInPlace (sndTerm (.var 0)))))
                 (Fin.cases zeroTerm (fun i => .var i.succ)))) = w0 := by
             rw [evalTermPure_subst]
-            congr 1; funext i; cases i using Fin.cases with
+            refine congrArg (fun f => evalTermPure f trimW) ?_
+            funext i; cases i using Fin.cases with
             | zero =>
                 rw [Fin.cases_zero, evalTermPure, evalTerm_sndTerm]
                 change sndNat (evalTermPure (consEnv s ρ) _) = _
@@ -1467,12 +1392,14 @@ theorem plsIndCompose_spec {k : Nat}
               rw [evalTermPure, evalTerm_pairTerm, evalTerm_oneTerm, evalTerm_pairTerm,
                 evalTerm_zeroTerm, evalTerm_pairTerm]
               change pairNat 1 (pairNat 0 (pairNat (evalTermPure (consEnv s ρ) _) _)) = _
-              rw [hw0_eval]; congr 3
-              change evalTermPure (consEnv s ρ) (P_step.init.subst _) = _
-              rw [evalTermPure_subst]
-              congr 1; funext i; cases i using Fin.cases with
-              | zero => exact hw0_eval
-              | succ j => cases j using Fin.cases <;> rfl
+              rw [hw0_eval]
+              exact congrArg (pairNat 1) (congrArg (pairNat 0) (congrArg (pairNat w0) (by
+                change evalTermPure (consEnv s ρ) (P_step.init.subst _) = _
+                rw [evalTermPure_subst]
+                refine congrArg (fun f => evalTermPure f P_step.init) ?_
+                funext i; cases i using Fin.cases with
+                | zero => exact hw0_eval
+                | succ j => cases j using Fin.cases <;> rfl)))
             have hmin : evalTermPure (consEnv s ρ) P.next =
                 Nat.min (evalTermPure (consEnv s ρ) P.nextRaw) B := by
               simp only [PV1PLSInstance.next, evalTermPure, evalTerm_minTerm, evalTerm_weaken]; rfl
@@ -1480,7 +1407,7 @@ theorem plsIndCompose_spec {k : Nat}
             exact nat_min_eq_left (hB1 (Nat.zero_le tv) hw0_le (P_step.eval_init_le _))
           have hcost_next := hcost1 (evalTermPure (consEnv s ρ) P.next)
             (by rw [hnext_s, fstNat_pairNat])
-            (by rw [hnext_s, sndNat_pairNat, fstNat_pairNat]; omega)
+            (by rw [hnext_s, sndNat_pairNat, fstNat_pairNat]; exact Nat.pos_of_ne_zero ht)
             (by rw [hnext_s, sndNat_pairNat, sndNat_pairNat, fstNat_pairNat]; exact hw0_le)
             (by rw [hnext_s, sndNat_pairNat, fstNat_pairNat, sndNat_pairNat, fstNat_pairNat]; exact hw0_val)
             (by rw [hnext_s, sndNat_pairNat, fstNat_pairNat, sndNat_pairNat, fstNat_pairNat,
@@ -1491,18 +1418,18 @@ theorem plsIndCompose_spec {k : Nat}
             (hi₁ := onesWord (bitLen tv) - 0) (hi₂ := onesWord (bitLen tv) + 1)
             (lo₁ := evalTermPure (consEnv (evalTermPure (consEnv w0 (consEnv 0 ρ)) P_step.init)
               (consEnv w0 (consEnv 0 ρ))) P_step.cost)
-            (lo₂ := evalTermPure (consEnv s₀ ρ) P_base.cost) (by omega)
+            (lo₂ := evalTermPure (consEnv s₀ ρ) P_base.cost)
+            (by rw [Nat.sub_zero]; exact Nat.lt_succ_self _)
             (hwRef1 (Nat.zero_le tv) hw0_le (P_step.eval_init_le _))
           have hle := hOpt.2
           change evalTermPure (consEnv s ρ) P.cost ≤
             evalTermPure (consEnv (evalTermPure (consEnv s ρ) P.next) ρ) P.cost at hle
           rw [hnext_s, hcost_s, hcost_next] at hle
-          dsimp only [s₀] at hlt hle
-          omega
+          exact (Nat.not_le_of_gt hlt hle).elim
       · exact Or.inl hf
     left
     refine ⟨s₀, hOpt0, hdone0, ?_⟩
-    simp only [P, plsIndCompose, evalTermPure_condSharp]
+    simp only [plsIndCompose, evalTermPure_condSharp]
     have hf0 : evalSharp (consEnv s ρ) (.eq (fstTerm (.var 0)) zeroTerm) = true := by
       simp only [evalSharp, decide_eq_true_eq, evalTermPure_fst0]; exact h0.1
     rw [hf0]; simp only [↓reduceIte]; exact hout0
@@ -1521,30 +1448,18 @@ theorem plsIndCompose_spec {k : Nat}
       have hcost_s := hcost1 s hf1 ha_lt hw_le hw_val hs1_le
       have hv0_false : evalSharp (consEnv s ρ)
           (.conj (.eq (fstTerm (.var 0)) zeroTerm)
-            (.le (sndTerm (.var 0)) (P_base.bound.rename Fin.succ))) = false := by
-        simp only [evalSharp, evalTermPure_fst0, hf1]; rfl
-      have hv1_true : evalSharp (consEnv s ρ)
-          (.conj (.eq (fstTerm (.var 0)) oneTerm)
-            (.conj (.le (succTerm (fstTerm (sndTerm (.var 0)))) (t.rename Fin.succ))
-              (.conj (.le (fstTerm (sndTerm (sndTerm (.var 0)))) (wMax.rename Fin.succ))
-                (.conj (validW.subst (Fin.cases (fstTerm (sndTerm (sndTerm (.var 0))))
-                    (Fin.cases (fstTerm (sndTerm (.var 0))) (fun i => .var i.succ))))
-                  (.le (sndTerm (sndTerm (sndTerm (.var 0))))
-                    (P_step.bound.subst (Fin.cases (fstTerm (sndTerm (sndTerm (.var 0))))
-                      (Fin.cases (fstTerm (sndTerm (.var 0))) (fun i => .var i.succ))))))))) = true := by
-        simp only [evalSharp, Bool.and_eq_true, decide_eq_true_eq, evalSharp_subst,
-          evalTermPure_subst, henvAW, evalTermPure_fst0, evalTermPure_fstSndSnd0,
-          evalTermPure_sndSndSnd0, evalTermPure_weaken]
-        have hsucc : evalTermPure (consEnv s ρ) (succTerm (fstTerm (sndTerm (.var 0)))) = a + 1 := by
-          rw [evalTermPure, evalTerm_succTerm]; exact congrArg (· + 1) (evalTermPure_fstSnd0 s ρ)
-        rw [hsucc]; exact ⟨hf1, ha_lt, hw_le, hw_val, hs1_le⟩
+            (.le (sndTerm (.var 0)) (P_base.bound.rename Fin.succ))) = false :=
+        Bool.eq_false_iff.mpr fun h => by
+          have h0' := ((seq_valid0_iff P_base.bound s ρ).mp h).1; rw [hf1] at h0'; cases h0'
+      have hv1_true := (ind_valid1_iff t wMax validW P_step.bound s ρ).mpr
+        ⟨hf1, ha_lt, hw_le, hw_val, hs1_le⟩
       dsimp only [wMax] at hv1_true
       have hout1 : evalTermPure (consEnv s ρ)
           (P_step.proj.subst (Fin.cases (sndTerm (sndTerm (sndTerm (.var 0))))
             (Fin.cases (fstTerm (sndTerm (sndTerm (.var 0))))
               (Fin.cases (fstTerm (sndTerm (.var 0))) (fun j => .var j.succ))))) =
           evalTermPure (consEnv s₁ (consEnv w (consEnv a ρ))) P_step.proj := by
-        rw [evalTermPure_subst, henvStep]
+        rw [evalTermPure_subst, ind_envStep]
       have hisopt1 : evalSharp (consEnv s ρ)
           (P_step.isLocalOptForm.subst (Fin.cases (sndTerm (sndTerm (sndTerm (.var 0))))
             (Fin.cases (fstTerm (sndTerm (sndTerm (.var 0))))
@@ -1558,11 +1473,10 @@ theorem plsIndCompose_spec {k : Nat}
             have hlt : evalTermPure (consEnv (evalTermPure (consEnv s₁ (consEnv w (consEnv a ρ))) P_step.next)
                 (consEnv w (consEnv a ρ))) P_step.cost <
                 evalTermPure (consEnv s₁ (consEnv w (consEnv a ρ))) P_step.cost := by
-              rw [evalSharp_subst, henvStep] at hlo
+              rw [evalSharp_subst, ind_envStep] at hlo
               simp only [PV1PLSInstance.isLocalOptForm, evalSharp, decide_eq_false_iff_not,
                 PV1PLSInstance.eval_nextCost] at hlo
-              dsimp only [a, w, s₁]
-              omega
+              exact Nat.lt_of_not_ge hlo
             have hnext_s : evalTermPure (consEnv s ρ) P.next =
                 pairNat 1 (pairNat a (pairNat w
                   (evalTermPure (consEnv s₁ (consEnv w (consEnv a ρ))) P_step.next))) := by
@@ -1576,14 +1490,14 @@ theorem plsIndCompose_spec {k : Nat}
                 change pairNat 1 (pairNat (evalTermPure (consEnv s ρ) _)
                   (pairNat (evalTermPure (consEnv s ρ) _) _)) = _
                 rw [evalTermPure_fstSnd0, evalTermPure_fstSndSnd0]
-                congr 3
-                change evalTermPure (consEnv s ρ) (P_step.next.subst _) = _
-                rw [evalTermPure_subst, henvStep]
+                exact congrArg (pairNat 1) (congrArg (pairNat a) (congrArg (pairNat w) (by
+                  change evalTermPure (consEnv s ρ) (P_step.next.subst _) = _
+                  rw [evalTermPure_subst, ind_envStep])))
               have hmin : evalTermPure (consEnv s ρ) P.next =
                   Nat.min (evalTermPure (consEnv s ρ) P.nextRaw) B := by
                 simp only [PV1PLSInstance.next, evalTermPure, evalTerm_minTerm, evalTerm_weaken]; rfl
               rw [hmin, hraw]
-              exact nat_min_eq_left (hB1 (by omega) hw_le (P_step.eval_next_le _ s₁))
+              exact nat_min_eq_left (hB1 (Nat.le_of_succ_le ha_lt) hw_le (P_step.eval_next_le _ s₁))
             have hcost_next := hcost1 (evalTermPure (consEnv s ρ) P.next)
               (by rw [hnext_s, fstNat_pairNat])
               (by rw [hnext_s, sndNat_pairNat, fstNat_pairNat]; exact ha_lt)
@@ -1596,12 +1510,11 @@ theorem plsIndCompose_spec {k : Nat}
             have hle := hOpt.2
             change evalTermPure (consEnv s ρ) P.cost ≤
               evalTermPure (consEnv (evalTermPure (consEnv s ρ) P.next) ρ) P.cost at hle
-            dsimp only [a, w, s₁] at hcost_s hcost_next hlt
             rw [hnext_s, hcost_s, hcost_next] at hle
-            omega
+            exact (Nat.not_le_of_gt (Nat.add_lt_add_left hlt _) hle).elim
       have hOpt1 : P_step.IsLocalOpt (consEnv w (consEnv a ρ)) s₁ := by
         refine ⟨hs1_le, ?_⟩
-        rw [evalSharp_subst, henvStep] at hisopt1
+        rw [evalSharp_subst, ind_envStep] at hisopt1
         simp only [PV1PLSInstance.isLocalOptForm, evalSharp, decide_eq_true_eq,
           PV1PLSInstance.eval_nextCost] at hisopt1
         exact hisopt1
@@ -1611,13 +1524,13 @@ theorem plsIndCompose_spec {k : Nat}
         · by_cases hat : a + 1 = tv
           · exact Or.inr hat
           · exfalso
-            -- Advance to a + 1: bitNotLen(t, a + 1) < bitNotLen(t, a)!
+            have ha1_lt : a + 1 + 1 ≤ tv := Nat.lt_of_le_of_ne ha_lt hat
             let w' := evalTermPure (consEnv
               (sndNat (evalTermPure (consEnv s₁ (consEnv w (consEnv a ρ))) P_step.proj))
               (consEnv (a + 1) ρ)) trimW
             have hw'_val : evalSharp (consEnv w' (consEnv (a + 1) ρ)) validW = true :=
               hTrimOk (a + 1) _ (hStepOk a w s₁ ha_lt hw_val hOpt1 hf)
-            have hw'_le : w' ≤ evalTermPure ρ wMax := hwMax_of (by omega) (hTrimLe (a + 1) _)
+            have hw'_le : w' ≤ evalTermPure ρ wMax := hwMax_of ha_lt (hTrimLe (a + 1) _)
             have hcond_false : evalSharp (consEnv s ρ)
                 (.disj (.neg (.eq (fstTerm (P_step.proj.subst
                     (Fin.cases (sndTerm (sndTerm (sndTerm (.var 0))))
@@ -1644,7 +1557,8 @@ theorem plsIndCompose_spec {k : Nat}
                         (Fin.cases (fstTerm (sndTerm (.var 0))) (fun j => .var j.succ))))))
                   (Fin.cases (succTerm (fstTerm (sndTerm (.var 0)))) (fun i => .var i.succ)))) = w' := by
               rw [evalTermPure_subst]
-              congr 1; funext i; cases i using Fin.cases with
+              refine congrArg (fun f => evalTermPure f trimW) ?_
+              funext i; cases i using Fin.cases with
               | zero =>
                   rw [Fin.cases_zero, evalTermPure, evalTerm_sndTerm]
                   change sndNat (evalTermPure (consEnv s ρ) _) = _
@@ -1672,23 +1586,25 @@ theorem plsIndCompose_spec {k : Nat}
                     a + 1 := by
                   rw [evalTermPure, evalTerm_succTerm]
                   exact congrArg (· + 1) (evalTermPure_fstSnd0 s ρ)
-                rw [hsucc, hw'_eval]; congr 3
-                change evalTermPure (consEnv s ρ) (P_step.init.subst _) = _
-                rw [evalTermPure_subst]
-                congr 1; funext i; cases i using Fin.cases with
-                | zero => exact hw'_eval
-                | succ j =>
-                    cases j using Fin.cases with
-                    | zero => exact hsucc
-                    | succ r => rfl
+                rw [hsucc, hw'_eval]
+                exact congrArg (pairNat 1) (congrArg (pairNat (a + 1)) (congrArg (pairNat w') (by
+                  change evalTermPure (consEnv s ρ) (P_step.init.subst _) = _
+                  rw [evalTermPure_subst]
+                  refine congrArg (fun f => evalTermPure f P_step.init) ?_
+                  funext i; cases i using Fin.cases with
+                  | zero => exact hw'_eval
+                  | succ j =>
+                      cases j using Fin.cases with
+                      | zero => exact hsucc
+                      | succ r => rfl)))
               have hmin : evalTermPure (consEnv s ρ) P.next =
                   Nat.min (evalTermPure (consEnv s ρ) P.nextRaw) B := by
                 simp only [PV1PLSInstance.next, evalTermPure, evalTerm_minTerm, evalTerm_weaken]; rfl
               rw [hmin, hraw]
-              exact nat_min_eq_left (hB1 (by omega) hw'_le (P_step.eval_init_le _))
+              exact nat_min_eq_left (hB1 ha_lt hw'_le (P_step.eval_init_le _))
             have hcost_next := hcost1 (evalTermPure (consEnv s ρ) P.next)
               (by rw [hnext_s, fstNat_pairNat])
-              (by rw [hnext_s, sndNat_pairNat, fstNat_pairNat]; omega)
+              (by rw [hnext_s, sndNat_pairNat, fstNat_pairNat]; exact ha1_lt)
               (by rw [hnext_s, sndNat_pairNat, sndNat_pairNat, fstNat_pairNat]; exact hw'_le)
               (by rw [hnext_s, sndNat_pairNat, fstNat_pairNat, sndNat_pairNat, fstNat_pairNat]; exact hw'_val)
               (by rw [hnext_s, sndNat_pairNat, fstNat_pairNat, sndNat_pairNat, fstNat_pairNat,
@@ -1700,17 +1616,18 @@ theorem plsIndCompose_spec {k : Nat}
               (lo₁ := evalTermPure (consEnv (evalTermPure (consEnv w' (consEnv (a + 1) ρ)) P_step.init)
                 (consEnv w' (consEnv (a + 1) ρ))) P_step.cost)
               (lo₂ := evalTermPure (consEnv s₁ (consEnv w (consEnv a ρ))) P_step.cost)
-              (by omega) (hwRef1 (by omega) hw'_le (P_step.eval_init_le _))
+              (Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le (Nat.lt_succ_self a) (Nat.le_trans ha_lt htv_ones))
+                (Nat.lt_succ_self a))
+              (hwRef1 ha_lt hw'_le (P_step.eval_init_le _))
             have hle := hOpt.2
             change evalTermPure (consEnv s ρ) P.cost ≤
               evalTermPure (consEnv (evalTermPure (consEnv s ρ) P.next) ρ) P.cost at hle
-            dsimp only [a, w, s₁] at hcost_s hcost_next hlt
             rw [hnext_s, hcost_s, hcost_next] at hle
-            omega
+            exact (Nat.not_le_of_gt hlt hle).elim
         · exact Or.inl hf
       right
       refine ⟨a, w, s₁, ha_lt, hw_val, hOpt1, hdone1, ?_⟩
-      simp only [P, plsIndCompose, evalTermPure_condSharp]
+      simp only [plsIndCompose, evalTermPure_condSharp]
       have hf0 : evalSharp (consEnv s ρ) (.eq (fstTerm (.var 0)) zeroTerm) = false := by
         simp only [evalSharp, evalTermPure_fst0, hf1]; rfl
       rw [hf0]; simp only [Bool.false_eq_true, ↓reduceIte]; exact hout1
@@ -1718,15 +1635,8 @@ theorem plsIndCompose_spec {k : Nat}
       exfalso
       have hv0_false : evalSharp (consEnv s ρ)
           (.conj (.eq (fstTerm (.var 0)) zeroTerm)
-            (.le (sndTerm (.var 0)) (P_base.bound.rename Fin.succ))) = false := by
-        cases h : evalSharp (consEnv s ρ)
-            (.conj (.eq (fstTerm (.var 0)) zeroTerm)
-              (.le (sndTerm (.var 0)) (P_base.bound.rename Fin.succ))) with
-        | false => rfl
-        | true =>
-            simp only [evalSharp, Bool.and_eq_true, decide_eq_true_eq, evalTermPure_fst0,
-              evalTermPure_snd0, evalTermPure_weaken] at h
-            exact (h0 h).elim
+            (.le (sndTerm (.var 0)) (P_base.bound.rename Fin.succ))) = false :=
+        Bool.eq_false_iff.mpr fun h => h0 ((seq_valid0_iff P_base.bound s ρ).mp h)
       have hv1_false : evalSharp (consEnv s ρ)
           (.conj (.eq (fstTerm (.var 0)) oneTerm)
             (.conj (.le (succTerm (fstTerm (sndTerm (.var 0)))) (t.rename Fin.succ))
@@ -1735,27 +1645,8 @@ theorem plsIndCompose_spec {k : Nat}
                     (Fin.cases (fstTerm (sndTerm (.var 0))) (fun i => .var i.succ))))
                   (.le (sndTerm (sndTerm (sndTerm (.var 0))))
                     (P_step.bound.subst (Fin.cases (fstTerm (sndTerm (sndTerm (.var 0))))
-                      (Fin.cases (fstTerm (sndTerm (.var 0))) (fun i => .var i.succ))))))))) = false := by
-        cases h : evalSharp (consEnv s ρ)
-            (.conj (.eq (fstTerm (.var 0)) oneTerm)
-              (.conj (.le (succTerm (fstTerm (sndTerm (.var 0)))) (t.rename Fin.succ))
-                (.conj (.le (fstTerm (sndTerm (sndTerm (.var 0)))) (wMax.rename Fin.succ))
-                  (.conj (validW.subst (Fin.cases (fstTerm (sndTerm (sndTerm (.var 0))))
-                      (Fin.cases (fstTerm (sndTerm (.var 0))) (fun i => .var i.succ))))
-                    (.le (sndTerm (sndTerm (sndTerm (.var 0))))
-                      (P_step.bound.subst (Fin.cases (fstTerm (sndTerm (sndTerm (.var 0))))
-                        (Fin.cases (fstTerm (sndTerm (.var 0))) (fun i => .var i.succ))))))))) with
-        | false => rfl
-        | true =>
-            simp only [evalSharp, Bool.and_eq_true, decide_eq_true_eq, evalSharp_subst,
-              evalTermPure_subst, henvAW, evalTermPure_fst0, evalTermPure_fstSndSnd0,
-              evalTermPure_sndSndSnd0, evalTermPure_weaken] at h
-            have hsucc : evalTermPure (consEnv s ρ) (succTerm (fstTerm (sndTerm (.var 0)))) =
-                fstNat (sndNat s) + 1 := by
-              rw [evalTermPure, evalTerm_succTerm]
-              exact congrArg (· + 1) (evalTermPure_fstSnd0 s ρ)
-            rw [hsucc] at h
-            exact (h1 h).elim
+                      (Fin.cases (fstTerm (sndTerm (.var 0))) (fun i => .var i.succ))))))))) = false :=
+        Bool.eq_false_iff.mpr fun h => h1 ((ind_valid1_iff t wMax validW P_step.bound s ρ).mp h)
       dsimp only [wMax] at hv1_false
       have hcost_s : evalTermPure (consEnv s ρ) P.cost =
           (onesWord (bitLen tv) + 2) * 2 ^ bitLen (evalTermPure ρ wRef) + 0 := by
@@ -1784,12 +1675,12 @@ theorem plsIndCompose_spec {k : Nat}
       have hlt := packCost_lt_of_hi_lt (wRef := evalTermPure ρ wRef)
         (hi₁ := onesWord (bitLen tv) + 1) (hi₂ := onesWord (bitLen tv) + 2)
         (lo₁ := evalTermPure (consEnv (evalTermPure ρ P_base.init) ρ) P_base.cost) (lo₂ := 0)
-        (by omega) (hwRef0 _ (P_base.eval_init_le ρ))
+        (Nat.lt_succ_self _) (hwRef0 _ (P_base.eval_init_le ρ))
       have hle := hOpt.2
       change evalTermPure (consEnv s ρ) P.cost ≤
         evalTermPure (consEnv (evalTermPure (consEnv s ρ) P.next) ρ) P.cost at hle
       rw [hnext_s, hcost_s, hcost_next] at hle
-      omega
+      exact (Nat.not_le_of_gt hlt hle).elim
 
 /-- Pure evaluation of `zeroTerm`. -/
 private theorem evalTermPure_zero {ctx : Nat} (ρ : Fin ctx → Nat) :
@@ -1847,6 +1738,19 @@ private theorem checkWit_listDisj_inr {ctx : Nat} (ρ : Fin ctx → Nat)
 private theorem checkWit_sharp {ctx : Nat} (ρ : Fin ctx → Nat) (q : PV1SharpFormula ctx) (w : Nat) :
     evalSharp (consEnv w ρ) (Sigma1bFormula.sharp q).checkWitForm = evalSharp ρ q :=
   evalSharp_weaken w ρ q
+
+private theorem evalSharp_checkWit_rename0 {ctx : Nat} (φ : Sigma1bFormula ctx)
+    (v wΓ : Nat) (ρ : Fin ctx → Nat) :
+    evalSharp (consEnv v (consEnv wΓ ρ)) (φ.checkWitForm.rename (Fin.cases 0 (fun i => i.succ.succ))) =
+      evalSharp (consEnv v ρ) φ.checkWitForm := by
+  rw [evalSharp_rename]
+  congr 1; funext i; cases i using Fin.cases <;> rfl
+
+private theorem evalTermPure_pair1_snd0 {ctx : Nat} (o wΓ : Nat) (ρ : Fin ctx → Nat) :
+    evalTermPure (consEnv o (consEnv wΓ ρ)) (pairTerm oneTerm (sndTerm (.var 0))) =
+      pairNat 1 (sndNat o) := by
+  simp only [evalTermPure, evalTerm_pairTerm, evalTerm_oneTerm, evalTerm_sndTerm,
+    evalTerm_var, consEnv_zero]
 
 /-- **Buss–Krajíček (1994) Direction 2 — Sequent Witnessing (`t12_sequent_pls_witnessing`):**
 Every `T¹₂` sequent derivation `π : T12Proof Γ Δ` constructively yields a `PV₁`-computable `PLS`
@@ -1921,15 +1825,11 @@ theorem t12_sequent_pls_witnessing {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx
       obtain ⟨P, hP⟩ := ih
       refine ⟨plsSubst (substZeroInPlace (pairTerm (fstTerm (.var 0)) (.var 0))) P,
         fun ρ wΓ s hΓ hOpt => ?_⟩
-      have henv : (fun i => evalTermPure (consEnv wΓ ρ)
-          (substZeroInPlace (pairTerm (fstTerm (.var 0)) (.var 0)) i)) =
-          consEnv (pairNat (fstNat wΓ) wΓ) ρ := by
-        funext i; cases i using Fin.cases with
-        | zero => simp only [substZeroInPlace, Fin.cases_zero, evalTermPure, evalTerm_pairTerm,
-            evalTerm_fstTerm, evalTerm_var, consEnv_zero]
-        | succ j => rfl
-      rw [plsSubst_isLocalOpt, henv] at hOpt
-      rw [plsSubst_proj, henv]
+      have hpair : evalTermPure (consEnv wΓ ρ) (pairTerm (fstTerm (.var 0)) (.var 0)) =
+          pairNat (fstNat wΓ) wΓ := by
+        simp only [evalTermPure, evalTerm_pairTerm, evalTerm_fstTerm, evalTerm_var, consEnv_zero]
+      rw [plsSubst_isLocalOpt, env_substZeroInPlace_cons, hpair] at hOpt
+      rw [plsSubst_proj, env_substZeroInPlace_cons, hpair]
       exact hP ρ (pairNat (fstNat wΓ) wΓ) s
         (checkWit_listConj_pair ρ ((checkWit_listConj_cons ρ φ Γ wΓ).mp hΓ).1 hΓ) hOpt
   | @contractR ctx Γ Δ φ _ ih =>
@@ -1952,12 +1852,8 @@ theorem t12_sequent_pls_witnessing {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx
       obtain ⟨P, hP⟩ := ih
       refine ⟨plsSubst (substZeroInPlace (swapConjTerm Γ₁.length (.var 0))) P,
         fun ρ wΓ s hΓ hOpt => ?_⟩
-      have henv : (fun i => evalTermPure (consEnv wΓ ρ)
-          (substZeroInPlace (swapConjTerm Γ₁.length (.var 0)) i)) =
-          consEnv (evalTermPure (consEnv wΓ ρ) (swapConjTerm Γ₁.length (.var 0))) ρ := by
-        funext i; cases i using Fin.cases <;> rfl
-      rw [plsSubst_isLocalOpt, henv] at hOpt
-      rw [plsSubst_proj, henv]
+      rw [plsSubst_isLocalOpt, env_substZeroInPlace_cons] at hOpt
+      rw [plsSubst_proj, env_substZeroInPlace_cons]
       have hswap : evalSharp (consEnv (evalTermPure (consEnv wΓ ρ)
           (swapConjTerm Γ₁.length (.var 0))) ρ) (listConj (Γ₁ ++ φ :: ψ :: Γ₂)).checkWitForm = true := by
         have hΓ' : evalSharp (consEnv (evalTermPure (consEnv wΓ ρ) (.var 0)) (consEnv wΓ ρ))
@@ -2018,15 +1914,10 @@ theorem t12_sequent_pls_witnessing {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx
           have ⟨hlo, hpr⟩ := (plsBranch_spec (q.rename Fin.succ) P₁ P₂ (consEnv wΓ ρ) s).1 hq'
           rw [hlo] at hOpt; rw [hpr]
           dsimp only [P₁] at hOpt ⊢
-          rw [plsMapProj_isLocalOpt, plsSubst_isLocalOpt] at hOpt
-          rw [plsMapProj_proj, plsSubst_proj]
-          have henv : (fun i => evalTermPure (consEnv wΓ ρ)
-              (substZeroInPlace (pairTerm zeroTerm (.var 0)) i)) = consEnv (pairNat 0 wΓ) ρ := by
-            funext i; cases i using Fin.cases with
-            | zero => simp only [substZeroInPlace, Fin.cases_zero, evalTermPure, evalTerm_pairTerm,
-                evalTerm_zeroTerm, evalTerm_var, consEnv_zero]
-            | succ j => rfl
-          rw [henv] at hOpt ⊢
+          have hp0 : evalTermPure (consEnv wΓ ρ) (pairTerm zeroTerm (.var 0)) = pairNat 0 wΓ := by
+            simp only [evalTermPure, evalTerm_pairTerm, evalTerm_zeroTerm, evalTerm_var, consEnv_zero]
+          rw [plsMapProj_isLocalOpt, plsSubst_isLocalOpt, env_substZeroInPlace_cons, hp0] at hOpt
+          rw [plsMapProj_proj, plsSubst_proj, env_substZeroInPlace_cons, hp0]
           have hp : evalTermPure (consEnv (evalTermPure (consEnv s (consEnv (pairNat 0 wΓ) ρ)) P.proj)
               (consEnv wΓ ρ)) (pairTerm oneTerm (.var 0)) =
               pairNat 1 (evalTermPure (consEnv s (consEnv (pairNat 0 wΓ) ρ)) P.proj) := by
@@ -2043,15 +1934,13 @@ theorem t12_sequent_pls_witnessing {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx
       obtain ⟨P, hP⟩ := ih
       refine ⟨plsSubst (substZeroInPlace (pairTerm zeroTerm (pairTerm zeroTerm (sndTerm (.var 0))))) P,
         fun ρ wΓ s hΓ hOpt => ?_⟩
-      have henv : (fun i => evalTermPure (consEnv wΓ ρ)
-          (substZeroInPlace (pairTerm zeroTerm (pairTerm zeroTerm (sndTerm (.var 0)))) i)) =
-          consEnv (pairNat 0 (pairNat 0 (sndNat wΓ))) ρ := by
-        funext i; cases i using Fin.cases with
-        | zero => simp only [substZeroInPlace, Fin.cases_zero, evalTermPure, evalTerm_pairTerm,
-            evalTerm_zeroTerm, evalTerm_sndTerm, evalTerm_var, consEnv_zero]
-        | succ j => rfl
-      rw [plsSubst_isLocalOpt, henv] at hOpt
-      rw [plsSubst_proj, henv]
+      have hp : evalTermPure (consEnv wΓ ρ)
+          (pairTerm zeroTerm (pairTerm zeroTerm (sndTerm (.var 0)))) =
+          pairNat 0 (pairNat 0 (sndNat wΓ)) := by
+        simp only [evalTermPure, evalTerm_pairTerm, evalTerm_zeroTerm, evalTerm_sndTerm,
+          evalTerm_var, consEnv_zero]
+      rw [plsSubst_isLocalOpt, env_substZeroInPlace_cons, hp] at hOpt
+      rw [plsSubst_proj, env_substZeroInPlace_cons, hp]
       obtain ⟨hc, hΓ0⟩ := (checkWit_listConj_cons ρ (.sharp (.conj q₁ q₂)) Γ wΓ).mp hΓ
       rw [checkWit_sharp] at hc; simp only [evalSharp, Bool.and_eq_true] at hc
       exact hP ρ _ s (checkWit_listConj_pair ρ (by rw [checkWit_sharp]; exact hc.1)
@@ -2164,15 +2053,11 @@ theorem t12_sequent_pls_witnessing {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx
       | true =>
           have h1' : evalSharp (consEnv wΓ ρ) (q₁.rename Fin.succ) = true := by rw [evalSharp_weaken]; exact h1
           have ⟨hlo, hpr⟩ := (plsBranch_spec (q₁.rename Fin.succ) P₁ P₂ (consEnv wΓ ρ) s).1 h1'
-          have henv : (fun i => evalTermPure (consEnv wΓ ρ)
-              (substZeroInPlace (pairTerm zeroTerm (.var 0)) i)) = consEnv (pairNat 0 wΓ) ρ := by
-            funext i; cases i using Fin.cases with
-            | zero => simp only [substZeroInPlace, Fin.cases_zero, evalTermPure, evalTerm_pairTerm,
-                evalTerm_zeroTerm, evalTerm_var, consEnv_zero]
-            | succ j => rfl
+          have hp : evalTermPure (consEnv wΓ ρ) (pairTerm zeroTerm (.var 0)) = pairNat 0 wΓ := by
+            simp only [evalTermPure, evalTerm_pairTerm, evalTerm_zeroTerm, evalTerm_var, consEnv_zero]
           rw [hlo] at hOpt; rw [hpr]; dsimp only [P₁] at hOpt ⊢
-          rw [plsSubst_isLocalOpt, henv] at hOpt
-          rw [plsSubst_proj, henv]
+          rw [plsSubst_isLocalOpt, env_substZeroInPlace_cons, hp] at hOpt
+          rw [plsSubst_proj, env_substZeroInPlace_cons, hp]
           rcases (checkWit_listDisj_cons ρ (.sharp q₂) Δ _).mp
               (hP ρ (pairNat 0 wΓ) s (checkWit_listConj_pair ρ (by rw [checkWit_sharp]; exact h1) hΓ) hOpt) with
             ⟨h0, h2⟩ | ⟨hne, hΔ⟩
@@ -2188,14 +2073,13 @@ theorem t12_sequent_pls_witnessing {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx
       obtain ⟨P, hP⟩ := ih
       refine ⟨plsSubst (substZeroInPlace (pairTerm zeroTerm (sndTerm (sndTerm (.var 0))))) P,
         fun ρ wΓ s hΓ hOpt => ?_⟩
-      have henv : (fun i => evalTermPure (consEnv wΓ ρ)
-          (substZeroInPlace (pairTerm zeroTerm (sndTerm (sndTerm (.var 0)))) i)) =
-          consEnv (pairNat 0 (sndNat (sndNat wΓ))) ρ := by
-        funext i; cases i using Fin.cases with
-        | zero => simp only [substZeroInPlace, Fin.cases_zero, evalTermPure, evalTerm_pairTerm,
-            evalTerm_zeroTerm, evalTerm_sndTerm, evalTerm_var, consEnv_zero]
-        | succ j => rfl
-      rw [plsSubst_isLocalOpt, henv] at hOpt; rw [plsSubst_proj, henv]
+      have hp : evalTermPure (consEnv wΓ ρ)
+          (pairTerm zeroTerm (sndTerm (sndTerm (.var 0)))) =
+          pairNat 0 (sndNat (sndNat wΓ)) := by
+        simp only [evalTermPure, evalTerm_pairTerm, evalTerm_zeroTerm, evalTerm_sndTerm,
+          evalTerm_var, consEnv_zero]
+      rw [plsSubst_isLocalOpt, env_substZeroInPlace_cons, hp] at hOpt
+      rw [plsSubst_proj, env_substZeroInPlace_cons, hp]
       obtain ⟨hle, hrest⟩ := (checkWit_listConj_cons ρ (.sharp (.le t (bitLenTerm b))) _ wΓ).mp hΓ
       obtain ⟨hall, hΓ0⟩ := (checkWit_listConj_cons ρ (.sharp (.sAll b q)) Γ (sndNat wΓ)).mp hrest
       rw [checkWit_sharp] at hle hall
@@ -2315,15 +2199,14 @@ theorem t12_sequent_pls_witnessing {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx
       refine ⟨plsSubst (substZeroInPlace
           (pairTerm (fstTerm (fstTerm (.var 0))) (pairTerm (sndTerm (fstTerm (.var 0))) (sndTerm (.var 0))))) P,
         fun ρ wΓ s hΓ hOpt => ?_⟩
-      have henv : (fun i => evalTermPure (consEnv wΓ ρ)
-          (substZeroInPlace (pairTerm (fstTerm (fstTerm (.var 0)))
-            (pairTerm (sndTerm (fstTerm (.var 0))) (sndTerm (.var 0)))) i)) =
-          consEnv (pairNat (fstNat (fstNat wΓ)) (pairNat (sndNat (fstNat wΓ)) (sndNat wΓ))) ρ := by
-        funext i; cases i using Fin.cases with
-        | zero => simp only [substZeroInPlace, Fin.cases_zero, evalTermPure, evalTerm_pairTerm,
-            evalTerm_fstTerm, evalTerm_sndTerm, evalTerm_var, consEnv_zero]
-        | succ j => rfl
-      rw [plsSubst_isLocalOpt, henv] at hOpt; rw [plsSubst_proj, henv]
+      have hp : evalTermPure (consEnv wΓ ρ)
+          (pairTerm (fstTerm (fstTerm (.var 0)))
+            (pairTerm (sndTerm (fstTerm (.var 0))) (sndTerm (.var 0)))) =
+          pairNat (fstNat (fstNat wΓ)) (pairNat (sndNat (fstNat wΓ)) (sndNat wΓ)) := by
+        simp only [evalTermPure, evalTerm_pairTerm, evalTerm_fstTerm, evalTerm_sndTerm,
+          evalTerm_var, consEnv_zero]
+      rw [plsSubst_isLocalOpt, env_substZeroInPlace_cons, hp] at hOpt
+      rw [plsSubst_proj, env_substZeroInPlace_cons, hp]
       obtain ⟨hconj, hΓ0⟩ := (checkWit_listConj_cons ρ (.conj φ ψ) Γ wΓ).mp hΓ
       simp only [Sigma1bFormula.checkWitForm, evalSharp, Bool.and_eq_true, evalSharp_subst,
         env_substZero_fst, env_substZero_snd] at hconj
@@ -2352,8 +2235,8 @@ theorem t12_sequent_pls_witnessing {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx
         simp only [stopCond, evalSharp, Bool.not_eq_false', decide_eq_true_eq, evalTermPure_fst0] at hst
         have hout := hP₁ ρ wΓ s₁ hΓ hOpt1
         rcases (checkWit_listDisj_cons ρ φ Δ _).mp hout with ⟨_, hφ⟩ | ⟨hne, _⟩
-        · simp only [validV, evalSharp_rename, passVal, evalTermPure_snd0]
-          convert hφ using 2; funext i; cases i using Fin.cases <;> rfl
+        · simp only [validV, passVal, evalTermPure_snd0]
+          rw [evalSharp_checkWit_rename0]; exact hφ
         · exact (hne hst).elim
       rcases plsSeqCompose_spec P₁ stopCond passVal validV P₂Lift proj0 proj1 (consEnv wΓ ρ) hBridge hOpt with
         ⟨s₁, hOpt1, hstop, hproj⟩ | ⟨v, s₂, hv_val, hOpt2, hproj⟩
@@ -2362,16 +2245,12 @@ theorem t12_sequent_pls_witnessing {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx
           evalTermPure_fst0] at hstop
         rcases (checkWit_listDisj_cons ρ φ Δ _).mp (hP₁ ρ wΓ s₁ hΓ hOpt1) with ⟨h0, _⟩ | ⟨_, hΔ⟩
         · exact (hstop h0).elim
-        · have hp : evalTermPure (consEnv (evalTermPure (consEnv s₁ (consEnv wΓ ρ)) P₁.proj)
-              (consEnv wΓ ρ)) proj0 =
-              pairNat 1 (sndNat (evalTermPure (consEnv s₁ (consEnv wΓ ρ)) P₁.proj)) := by
-            simp only [proj0, evalTermPure, evalTerm_pairTerm, evalTerm_oneTerm, evalTerm_sndTerm,
-              evalTerm_var, consEnv_zero]
-          rw [hp]; exact checkWit_listDisj_inr ρ hΔ
+        · rw [show proj0 = pairTerm oneTerm (sndTerm (.var 0)) from rfl, evalTermPure_pair1_snd0]
+          exact checkWit_listDisj_inr ρ hΔ
       · rw [hproj]
         have hv_φ : evalSharp (consEnv v ρ) φ.checkWitForm = true := by
-          simp only [validV, evalSharp_rename] at hv_val
-          convert hv_val using 2; funext i; cases i using Fin.cases <;> rfl
+          dsimp only [validV] at hv_val
+          rwa [evalSharp_checkWit_rename0] at hv_val
         rw [plsSubst_isLocalOpt] at hOpt2; rw [plsSubst_proj]
         have henv2 : (fun i : Fin (ctx + 1) => evalTermPure (consEnv v (consEnv wΓ ρ)) (.var i.succ)) =
             consEnv wΓ ρ := funext fun _ => rfl
@@ -2385,7 +2264,7 @@ theorem t12_sequent_pls_witnessing {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx
               (pairTerm zeroTerm (pairTerm (.var 1) (sndTerm (.var 0)))) =
               pairNat 0 (pairNat v (sndNat o2)) := by
             simp only [evalTermPure, evalTerm_pairTerm, evalTerm_zeroTerm, evalTerm_sndTerm,
-              evalTerm_var, consEnv_zero, consEnv_succ]; rfl
+              evalTerm_var, consEnv_zero]; rfl
           rw [hp]
           apply checkWit_listDisj_inl ρ
           simp only [Sigma1bFormula.checkWitForm, evalSharp, Bool.and_eq_true, evalSharp_subst,
@@ -2406,10 +2285,9 @@ theorem t12_sequent_pls_witnessing {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx
         (plsSubst unpack P₁) (plsSubst unpack P₂), fun ρ wΓ s hΓ hOpt => ?_⟩
       have henv : (fun i => evalTermPure (consEnv wΓ ρ) (unpack i)) =
           consEnv (pairNat (sndNat (fstNat wΓ)) (sndNat wΓ)) ρ := by
-        funext i; cases i using Fin.cases with
-        | zero => simp only [unpack, substZeroInPlace, Fin.cases_zero, evalTermPure,
-            evalTerm_pairTerm, evalTerm_fstTerm, evalTerm_sndTerm, evalTerm_var, consEnv_zero]
-        | succ j => rfl
+        rw [env_substZeroInPlace_cons]
+        simp only [evalTermPure, evalTerm_pairTerm, evalTerm_fstTerm, evalTerm_sndTerm,
+          evalTerm_var, consEnv_zero]
       obtain ⟨hdisj, hΓ0⟩ := (checkWit_listConj_cons ρ (.disj φ ψ) Γ wΓ).mp hΓ
       simp only [Sigma1bFormula.checkWitForm, evalSharp, Bool.or_eq_true, Bool.and_eq_true,
         Bool.not_eq_true', decide_eq_true_eq, decide_eq_false_iff_not, evalSharp_subst,
@@ -2593,8 +2471,8 @@ theorem t12_sequent_pls_witnessing {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx
         intro s₁ hOpt1 hst
         simp only [stopCond, evalSharp, Bool.not_eq_false', decide_eq_true_eq, evalTermPure_fst0] at hst
         rcases (checkWit_listDisj_cons ρ A Δ _).mp (hP₁ ρ wΓ s₁ hΓ hOpt1) with ⟨_, hA⟩ | ⟨hne, _⟩
-        · simp only [validV, evalSharp_rename, passVal, evalTermPure_snd0]
-          convert hA using 2; funext i; cases i using Fin.cases <;> rfl
+        · simp only [validV, passVal, evalTermPure_snd0]
+          rw [evalSharp_checkWit_rename0]; exact hA
         · exact (hne hst).elim
       rcases plsSeqCompose_spec P₁ stopCond passVal validV P₂Lift proj0 proj1 (consEnv wΓ ρ) hBridge hOpt with
         ⟨s₁, hOpt1, hstop, hproj⟩ | ⟨v, s₂, hv_val, hOpt2, hproj⟩
@@ -2606,14 +2484,14 @@ theorem t12_sequent_pls_witnessing {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx
         · exact hΔ
       · rw [hproj]
         have hv_A : evalSharp (consEnv v ρ) A.checkWitForm = true := by
-          simp only [validV, evalSharp_rename] at hv_val
-          convert hv_val using 2; funext i; cases i using Fin.cases <;> rfl
+          dsimp only [validV] at hv_val
+          rwa [evalSharp_checkWit_rename0] at hv_val
         have henv2 : (fun i => evalTermPure (consEnv v (consEnv wΓ ρ))
             (Fin.cases (pairTerm (.var 0) (.var 1)) (fun j => .var j.succ.succ) i)) =
             consEnv (pairNat v wΓ) ρ := by
           funext i; cases i using Fin.cases with
           | zero => simp only [Fin.cases_zero, evalTermPure, evalTerm_pairTerm, evalTerm_var,
-              consEnv_zero, consEnv_succ]; rfl
+              consEnv_zero]; rfl
           | succ j => rfl
         rw [plsSubst_isLocalOpt, henv2] at hOpt2
         have hpr2 : evalTermPure (consEnv (evalTermPure (consEnv s₂ (consEnv v (consEnv wΓ ρ)))
@@ -2662,7 +2540,7 @@ theorem t12_sequent_pls_witnessing {ctx : Nat} {Γ Δ : List (Sigma1bFormula ctx
             consEnv (pairNat 0 (pairNat w wΓ)) (consEnv a ρ) := by
         intro a w; funext i; cases i using Fin.cases with
         | zero => simp only [σStep, Fin.cases_zero, evalTermPure, evalTerm_pairTerm,
-            evalTerm_zeroTerm, evalTerm_var, consEnv_zero, consEnv_succ]; rfl
+            evalTerm_zeroTerm, evalTerm_var, consEnv_zero]; rfl
         | succ j => cases j using Fin.cases <;> rfl
       have hTrimLe : ∀ a w : Nat,
           evalTermPure (consEnv w (consEnv a (consEnv wΓ ρ))) trimW ≤

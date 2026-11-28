@@ -9,6 +9,8 @@ import PNP.AC0ParityLowerBound
 import PNP.APC1ApproxCountingCore
 import PNP.APC1RandomizedComplexity
 import PNP.AbstractBehavioralSwitch
+import PNP.AlgebraicNaturalProofsBarrier
+import PNP.AlgebraicNaturalProofsCore
 import PNP.AlgebrizationBarrier
 import PNP.AnnotatedHeytingChecker
 import PNP.AnnotatedLJChecker
@@ -142,6 +144,10 @@ import PNP.BinaryUnionRelocation
 import PNP.BinaryUnpairDriver
 import PNP.BitLengthTFNPBridge
 import PNP.BoundedAcceptance
+import PNP.BoundedArithHierarchyConservativity
+import PNP.BoundedArithHierarchyCore
+import PNP.BoundedArithHierarchyPLSWitnessing
+import PNP.BoundedArithHierarchyWitnessing
 import PNP.BoundedArithmeticCollapseCore
 import PNP.BoundedArithmeticCollapseKPT
 import PNP.BoundedArithmeticCollapseTheorem
@@ -375,6 +381,9 @@ import PNP.ProofComplexityGeneratorsCore
 import PNP.PudlakCuttingPlanesLowerBound
 import PNP.PudlakFinitisticConsistencyBounds
 import PNP.PudlakRealMonotoneCore
+import PNP.QuantifiedFregeG0AndG1Star
+import PNP.QuantifiedFregeGCore
+import PNP.QuantifiedFregeGEquiv
 import PNP.RangeAvoidanceAndNktAsymmetry
 import PNP.RawProgramDiagonal
 import PNP.RawProgramSwitchSyntax

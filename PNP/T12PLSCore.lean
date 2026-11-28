@@ -28,10 +28,6 @@ This module is Part 2 of the `PV₁` `KPT` Student–Teacher witnessing and `T¹
 complement axioms (`T12BasicAx`). No unrelativized separation (`FP ≠ PLS` or `P ≠ NP`) is claimed.
 -/
 
-set_option maxHeartbeats 800000
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-
 namespace PNP.KPTStudentTeacherAndT12PLS
 
 open PNP.PV1BoundedArithmetic
@@ -221,6 +217,58 @@ theorem PV1Term.subst_rename_succ_substOne {b : Bool} {ctx : Nat}
     (t.rename Fin.succ).subst (substOne u) = t := by
   rw [PV1Term.subst_rename]; exact PV1Term.subst_var t
 
+private theorem liftRen_cons {ctx₁ ctx₂ : Nat} (r : Fin ctx₁ → Fin ctx₂) (a : Nat)
+    (ρ : Fin ctx₂ → Nat) : (fun i => consEnv a ρ (liftRen r i)) = consEnv a (fun i => ρ (r i)) := by
+  funext i; cases i using Fin.cases <;> rfl
+
+private theorem liftSubst_cons {ctx₁ ctx₂ : Nat} (σ : Fin ctx₁ → PV1Term false ctx₂)
+    (a : Nat) (ρ : Fin ctx₂ → Nat) :
+    (fun i => evalTermPure (consEnv a ρ) (liftSubst σ i)) =
+      consEnv a (fun i => evalTermPure ρ (σ i)) := by
+  funext i; cases i using Fin.cases with
+  | zero => rfl
+  | succ j => exact evalTermPure_weaken a ρ (σ j)
+
+private theorem term_subst_var_comp {b : Bool} {ctx₁ ctx₂ : Nat} (r : Fin ctx₁ → Fin ctx₂) :
+    ∀ t : PV1Term b ctx₁, t.subst (fun i => PV1Term.var (r i)) = t.rename r
+  | .var _ => rfl
+  | .app f args => by
+      simp only [PV1Term.subst, PV1Term.rename]
+      congr 1; funext j; exact term_subst_var_comp r (args j)
+
+private theorem succTerm_rename {b : Bool} {ctx₁ ctx₂ : Nat} (r : Fin ctx₁ → Fin ctx₂)
+    (t : PV1Term b ctx₁) : (succTerm t).rename r = succTerm (t.rename r) := by
+  simp only [succTerm, PV1Term.rename]; congr 1
+
+private theorem succTerm_subst {b : Bool} {ctx₁ ctx₂ : Nat} (σ : Fin ctx₁ → PV1Term b ctx₂)
+    (t : PV1Term b ctx₁) : (succTerm t).subst σ = succTerm (t.subst σ) := by
+  simp only [succTerm, PV1Term.subst]; congr 1
+
+private theorem bitNotLenTerm_rename {b : Bool} {ctx₁ ctx₂ : Nat} (r : Fin ctx₁ → Fin ctx₂)
+    (c a : PV1Term b ctx₁) :
+    (bitNotLenTerm c a).rename r = bitNotLenTerm (c.rename r) (a.rename r) := by
+  simp only [bitNotLenTerm, PV1Term.rename]
+  congr 1; funext j; fin_cases j <;> rfl
+
+private theorem bitNotLenTerm_subst {b : Bool} {ctx₁ ctx₂ : Nat}
+    (σ : Fin ctx₁ → PV1Term b ctx₂) (c a : PV1Term b ctx₁) :
+    (bitNotLenTerm c a).subst σ = bitNotLenTerm (c.subst σ) (a.subst σ) := by
+  simp only [bitNotLenTerm, PV1Term.subst]
+  congr 1; funext j; fin_cases j <;> rfl
+
+private theorem minTerm_rename {b : Bool} {ctx₁ ctx₂ : Nat} (r : Fin ctx₁ → Fin ctx₂)
+    (t₁ t₂ : PV1Term b ctx₁) : (minTerm t₁ t₂).rename r = minTerm (t₁.rename r) (t₂.rename r) := by
+  simp only [minTerm, condTerm, PV1Term.rename]
+  congr 1; funext j; fin_cases j
+  · simp only [vec3, ↓reduceIte, PV1Term.rename]
+    congr 1; funext k; fin_cases k <;> rfl
+  · rfl
+  · rfl
+
+private theorem onesLenTerm_rename {b : Bool} {ctx₁ ctx₂ : Nat} (r : Fin ctx₁ → Fin ctx₂)
+    (t : PV1Term b ctx₁) : (onesLenTerm t).rename r = onesLenTerm (t.rename r) := by
+  simp only [onesLenTerm, PV1Term.rename]
+
 /-- Polynomial `PV₁` upper bound `termUpperBound B t` dominating `t(y, ρ)` for all `y ≤ B(ρ)`. -/
 def termUpperBound {ctx : Nat} (B : PV1Term false ctx) (t : PV1Term false (ctx + 1)) :
     PV1Term false ctx :=
@@ -300,13 +348,10 @@ theorem evalSharp_ofQF {ctx : Nat} (ρ : Fin ctx → Nat) :
   | .top => rfl
   | .eq _ _ => rfl
   | .le _ _ => rfl
-  | .neg φ => by simp only [PV1SharpFormula.ofQF, evalSharp, evalQFPure, evalQF, evalSharp_ofQF]
-  | .conj φ ψ => by
-      simp only [PV1SharpFormula.ofQF, evalSharp, evalQFPure, evalQF, evalSharp_ofQF]
-  | .disj φ ψ => by
-      simp only [PV1SharpFormula.ofQF, evalSharp, evalQFPure, evalQF, evalSharp_ofQF]
-  | .impl φ ψ => by
-      simp only [PV1SharpFormula.ofQF, evalSharp, evalQFPure, evalQF, evalSharp_ofQF]
+  | .neg φ => congrArg Bool.not (evalSharp_ofQF ρ φ)
+  | .conj φ ψ => congrArg₂ (· && ·) (evalSharp_ofQF ρ φ) (evalSharp_ofQF ρ ψ)
+  | .disj φ ψ => congrArg₂ (· || ·) (evalSharp_ofQF ρ φ) (evalSharp_ofQF ρ ψ)
+  | .impl φ ψ => congrArg₂ (fun a b => !a || b) (evalSharp_ofQF ρ φ) (evalSharp_ofQF ρ ψ)
 
 /-- Universal sharply bounded quantifier characterization (`evalSharp_sAll_iff`). -/
 theorem evalSharp_sAll_iff {ctx : Nat} (ρ : Fin ctx → Nat)
@@ -356,27 +401,31 @@ def PV1SharpFormula.subst {ctx₁ ctx₂ : Nat} (σ : Fin ctx₁ → PV1Term fal
   | .sAll b φ => .sAll (b.subst σ) (φ.subst (liftSubst σ))
   | .sEx b φ => .sEx (b.subst σ) (φ.subst (liftSubst σ))
 
+private theorem decide_eq_congr {a₁ a₂ b₁ b₂ : Nat} (h₁ : a₁ = a₂) (h₂ : b₁ = b₂) :
+    decide (a₁ = b₁) = decide (a₂ = b₂) := by subst h₁; subst h₂; rfl
+
+private theorem decide_le_congr {a₁ a₂ b₁ b₂ : Nat} (h₁ : a₁ = a₂) (h₂ : b₁ = b₂) :
+    decide (a₁ ≤ b₁) = decide (a₂ ≤ b₂) := by subst h₁; subst h₂; rfl
+
 /-- Evaluating a renamed `PV1SharpFormula` equals evaluating in the pulled-back environment. -/
 theorem evalSharp_rename {ctx₁ ctx₂ : Nat} (r : Fin ctx₁ → Fin ctx₂) (ρ : Fin ctx₂ → Nat) :
     ∀ φ : PV1SharpFormula ctx₁, evalSharp ρ (φ.rename r) = evalSharp (fun i => ρ (r i)) φ
   | .bot => rfl
   | .top => rfl
-  | .eq t₁ t₂ => by simp only [PV1SharpFormula.rename, evalSharp, evalTermPure_rename]
-  | .le t₁ t₂ => by simp only [PV1SharpFormula.rename, evalSharp, evalTermPure_rename]
-  | .neg φ => by simp only [PV1SharpFormula.rename, evalSharp, evalSharp_rename]
-  | .conj φ ψ => by simp only [PV1SharpFormula.rename, evalSharp, evalSharp_rename]
-  | .disj φ ψ => by simp only [PV1SharpFormula.rename, evalSharp, evalSharp_rename]
-  | .impl φ ψ => by simp only [PV1SharpFormula.rename, evalSharp, evalSharp_rename]
+  | .eq t₁ t₂ => decide_eq_congr (evalTermPure_rename r ρ t₁) (evalTermPure_rename r ρ t₂)
+  | .le t₁ t₂ => decide_le_congr (evalTermPure_rename r ρ t₁) (evalTermPure_rename r ρ t₂)
+  | .neg φ => congrArg Bool.not (evalSharp_rename r ρ φ)
+  | .conj φ ψ => congrArg₂ (· && ·) (evalSharp_rename r ρ φ) (evalSharp_rename r ρ ψ)
+  | .disj φ ψ => congrArg₂ (· || ·) (evalSharp_rename r ρ φ) (evalSharp_rename r ρ ψ)
+  | .impl φ ψ => congrArg₂ (fun a b => !a || b) (evalSharp_rename r ρ φ) (evalSharp_rename r ρ ψ)
   | .sAll b φ => by
-      simp only [PV1SharpFormula.rename, evalSharp, evalTermPure_rename]
-      congr 1; funext y
-      rw [evalSharp_rename]
-      congr 1; funext i; cases i using Fin.cases <;> rfl
+      dsimp only [PV1SharpFormula.rename, evalSharp]
+      rw [evalTermPure_rename]
+      congr 1; funext y; rw [evalSharp_rename, liftRen_cons]
   | .sEx b φ => by
-      simp only [PV1SharpFormula.rename, evalSharp, evalTermPure_rename]
-      congr 1; funext y
-      rw [evalSharp_rename]
-      congr 1; funext i; cases i using Fin.cases <;> rfl
+      dsimp only [PV1SharpFormula.rename, evalSharp]
+      rw [evalTermPure_rename]
+      congr 1; funext y; rw [evalSharp_rename, liftRen_cons]
 
 /-- Weakening a `PV1SharpFormula` by `Fin.succ` ignores the prepended variable. -/
 theorem evalSharp_weaken {ctx : Nat} (v : Nat) (ρ : Fin ctx → Nat) (φ : PV1SharpFormula ctx) :
@@ -389,26 +438,20 @@ theorem evalSharp_subst {ctx₁ ctx₂ : Nat} (σ : Fin ctx₁ → PV1Term false
       evalSharp ρ (φ.subst σ) = evalSharp (fun i => evalTermPure ρ (σ i)) φ
   | .bot => rfl
   | .top => rfl
-  | .eq t₁ t₂ => by simp only [PV1SharpFormula.subst, evalSharp, evalTermPure_subst]
-  | .le t₁ t₂ => by simp only [PV1SharpFormula.subst, evalSharp, evalTermPure_subst]
-  | .neg φ => by simp only [PV1SharpFormula.subst, evalSharp, evalSharp_subst]
-  | .conj φ ψ => by simp only [PV1SharpFormula.subst, evalSharp, evalSharp_subst]
-  | .disj φ ψ => by simp only [PV1SharpFormula.subst, evalSharp, evalSharp_subst]
-  | .impl φ ψ => by simp only [PV1SharpFormula.subst, evalSharp, evalSharp_subst]
+  | .eq t₁ t₂ => decide_eq_congr (evalTermPure_subst σ ρ t₁) (evalTermPure_subst σ ρ t₂)
+  | .le t₁ t₂ => decide_le_congr (evalTermPure_subst σ ρ t₁) (evalTermPure_subst σ ρ t₂)
+  | .neg φ => congrArg Bool.not (evalSharp_subst σ ρ φ)
+  | .conj φ ψ => congrArg₂ (· && ·) (evalSharp_subst σ ρ φ) (evalSharp_subst σ ρ ψ)
+  | .disj φ ψ => congrArg₂ (· || ·) (evalSharp_subst σ ρ φ) (evalSharp_subst σ ρ ψ)
+  | .impl φ ψ => congrArg₂ (fun a b => !a || b) (evalSharp_subst σ ρ φ) (evalSharp_subst σ ρ ψ)
   | .sAll b φ => by
-      simp only [PV1SharpFormula.subst, evalSharp, evalTermPure_subst]
-      congr 1; funext y
-      rw [evalSharp_subst]
-      congr 1; funext i; cases i using Fin.cases with
-      | zero => rfl
-      | succ j => exact evalTermPure_weaken y ρ (σ j)
+      dsimp only [PV1SharpFormula.subst, evalSharp]
+      rw [evalTermPure_subst]
+      congr 1; funext y; rw [evalSharp_subst, liftSubst_cons]
   | .sEx b φ => by
-      simp only [PV1SharpFormula.subst, evalSharp, evalTermPure_subst]
-      congr 1; funext y
-      rw [evalSharp_subst]
-      congr 1; funext i; cases i using Fin.cases with
-      | zero => rfl
-      | succ j => exact evalTermPure_weaken y ρ (σ j)
+      dsimp only [PV1SharpFormula.subst, evalSharp]
+      rw [evalTermPure_subst]
+      congr 1; funext y; rw [evalSharp_subst, liftSubst_cons]
 
 /-- Single-variable substitution on `PV1SharpFormula`. -/
 theorem evalSharp_substOne {ctx : Nat} (ρ : Fin ctx → Nat)
@@ -423,39 +466,47 @@ theorem PV1SharpFormula.subst_rename {ctx₁ ctx₂ ctx₃ : Nat}
     ∀ φ : PV1SharpFormula ctx₁, (φ.rename r).subst σ = φ.subst (fun i => σ (r i))
   | .bot => rfl
   | .top => rfl
-  | .eq t₁ t₂ => by simp only [PV1SharpFormula.rename, PV1SharpFormula.subst, PV1Term.subst_rename]
-  | .le t₁ t₂ => by simp only [PV1SharpFormula.rename, PV1SharpFormula.subst, PV1Term.subst_rename]
-  | .neg φ => by simp only [PV1SharpFormula.rename, PV1SharpFormula.subst, PV1SharpFormula.subst_rename]
-  | .conj φ ψ => by simp only [PV1SharpFormula.rename, PV1SharpFormula.subst, PV1SharpFormula.subst_rename]
-  | .disj φ ψ => by simp only [PV1SharpFormula.rename, PV1SharpFormula.subst, PV1SharpFormula.subst_rename]
-  | .impl φ ψ => by simp only [PV1SharpFormula.rename, PV1SharpFormula.subst, PV1SharpFormula.subst_rename]
+  | .eq t₁ t₂ =>
+      congrArg₂ PV1SharpFormula.eq (PV1Term.subst_rename r σ t₁) (PV1Term.subst_rename r σ t₂)
+  | .le t₁ t₂ =>
+      congrArg₂ PV1SharpFormula.le (PV1Term.subst_rename r σ t₁) (PV1Term.subst_rename r σ t₂)
+  | .neg φ => congrArg PV1SharpFormula.neg (PV1SharpFormula.subst_rename r σ φ)
+  | .conj φ ψ => congrArg₂ PV1SharpFormula.conj
+      (PV1SharpFormula.subst_rename r σ φ) (PV1SharpFormula.subst_rename r σ ψ)
+  | .disj φ ψ => congrArg₂ PV1SharpFormula.disj
+      (PV1SharpFormula.subst_rename r σ φ) (PV1SharpFormula.subst_rename r σ ψ)
+  | .impl φ ψ => congrArg₂ PV1SharpFormula.impl
+      (PV1SharpFormula.subst_rename r σ φ) (PV1SharpFormula.subst_rename r σ ψ)
   | .sAll b φ => by
-      simp only [PV1SharpFormula.rename, PV1SharpFormula.subst, PV1Term.subst_rename,
-        PV1SharpFormula.subst_rename]
-      congr 1; congr 1; funext i; cases i using Fin.cases <;> rfl
+      refine congrArg₂ PV1SharpFormula.sAll (PV1Term.subst_rename r σ b) ?_
+      rw [PV1SharpFormula.subst_rename]
+      congr 1; funext i; cases i using Fin.cases <;> rfl
   | .sEx b φ => by
-      simp only [PV1SharpFormula.rename, PV1SharpFormula.subst, PV1Term.subst_rename,
-        PV1SharpFormula.subst_rename]
-      congr 1; congr 1; funext i; cases i using Fin.cases <;> rfl
+      refine congrArg₂ PV1SharpFormula.sEx (PV1Term.subst_rename r σ b) ?_
+      rw [PV1SharpFormula.subst_rename]
+      congr 1; funext i; cases i using Fin.cases <;> rfl
 
 /-- Syntactic identity substitution `PV1SharpFormula.subst PV1Term.var = id`. -/
 theorem PV1SharpFormula.subst_var {ctx : Nat} :
     ∀ φ : PV1SharpFormula ctx, φ.subst PV1Term.var = φ
   | .bot => rfl
   | .top => rfl
-  | .eq t₁ t₂ => by simp only [PV1SharpFormula.subst, PV1Term.subst_var]
-  | .le t₁ t₂ => by simp only [PV1SharpFormula.subst, PV1Term.subst_var]
-  | .neg φ => by simp only [PV1SharpFormula.subst, PV1SharpFormula.subst_var]
-  | .conj φ ψ => by simp only [PV1SharpFormula.subst, PV1SharpFormula.subst_var]
-  | .disj φ ψ => by simp only [PV1SharpFormula.subst, PV1SharpFormula.subst_var]
-  | .impl φ ψ => by simp only [PV1SharpFormula.subst, PV1SharpFormula.subst_var]
+  | .eq t₁ t₂ => congrArg₂ PV1SharpFormula.eq (PV1Term.subst_var t₁) (PV1Term.subst_var t₂)
+  | .le t₁ t₂ => congrArg₂ PV1SharpFormula.le (PV1Term.subst_var t₁) (PV1Term.subst_var t₂)
+  | .neg φ => congrArg PV1SharpFormula.neg (PV1SharpFormula.subst_var φ)
+  | .conj φ ψ =>
+      congrArg₂ PV1SharpFormula.conj (PV1SharpFormula.subst_var φ) (PV1SharpFormula.subst_var ψ)
+  | .disj φ ψ =>
+      congrArg₂ PV1SharpFormula.disj (PV1SharpFormula.subst_var φ) (PV1SharpFormula.subst_var ψ)
+  | .impl φ ψ =>
+      congrArg₂ PV1SharpFormula.impl (PV1SharpFormula.subst_var φ) (PV1SharpFormula.subst_var ψ)
   | .sAll b φ => by
-      simp only [PV1SharpFormula.subst, PV1Term.subst_var]
+      refine congrArg₂ PV1SharpFormula.sAll (PV1Term.subst_var b) ?_
       have h : liftSubst (b := false) (PV1Term.var (ctx := ctx)) = PV1Term.var := by
         funext i; cases i using Fin.cases <;> rfl
       rw [h, PV1SharpFormula.subst_var]
   | .sEx b φ => by
-      simp only [PV1SharpFormula.subst, PV1Term.subst_var]
+      refine congrArg₂ PV1SharpFormula.sEx (PV1Term.subst_var b) ?_
       have h : liftSubst (b := false) (PV1Term.var (ctx := ctx)) = PV1Term.var := by
         funext i; cases i using Fin.cases <;> rfl
       rw [h, PV1SharpFormula.subst_var]
@@ -503,17 +554,16 @@ theorem evalPV1_sharpFindFunc {ctx : Nat} (f : PV1Func false (ctx + 1)) (ρ : Fi
           rw [hr, bitLen_zero]
           by_cases h0 : evalPV1Pure f (consEnv 0 ρ) = 0
           · simp only [h0, ↓reduceIte]
-            refine ⟨by omega, fun _ y hy => ?_, fun h => (h rfl).elim⟩
-            have hy0 : y = 0 := by omega
-            subst hy0; exact h0
+            exact ⟨Nat.zero_le 1, fun _ y hy => by rw [Nat.le_zero.mp hy]; exact h0,
+              fun h => (h rfl).elim⟩
           · simp only [h0, ↓reduceIte]
-            exact ⟨Nat.le_refl 1, fun h => (by cases h), fun _ => ⟨Nat.le_refl 0, h0⟩⟩
+            exact ⟨Nat.le_refl 1, fun h => (Nat.one_ne_zero h).elim, fun _ => ⟨Nat.le_refl 0, h0⟩⟩
       | succ m =>
           let cur := m + 1
-          have hdiv_lt : cur / 2 < cur := by omega
+          have hdiv_lt : cur / 2 < cur := Nat.div_lt_self (Nat.succ_pos m) (Nat.le_refl 2)
           obtain ⟨hprev_le, hprev_zero, hprev_nz⟩ := ih (cur / 2) hdiv_lt
           let prev := evalPV1Pure (sharpFindFunc f) (consEnv (cur / 2) ρ)
-          have hlen_cur : bitLen cur = bitLen (cur / 2) + 1 := bitLen_pos (by omega)
+          have hlen_cur : bitLen cur = bitLen (cur / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
           have hr_step : evalPV1Pure (sharpFindFunc f) (consEnv cur ρ) =
               if prev ≠ 0 then prev
               else if evalPV1Pure f (consEnv (bitLen cur) ρ) ≠ 0 then bitLen cur + 1 else 0 := by
@@ -555,33 +605,25 @@ theorem evalPV1_sharpFindFunc {ctx : Nat} (f : PV1Func false (ctx + 1)) (ρ : Fi
               have h1 : consEnv cur (consEnv prev ρ) (1 : Fin (ctx + 2)) = prev := rfl
               simp only [step, curHit, evalPV1Pure, evalPV1, vec3, Fin.val_zero, Fin.val_one,
                 Fin.val_two, ↓reduceIte, Nat.one_ne_zero, Nat.reduceEqDiff, consEnv_zero,
-                consEnv_succ, h1, harg, evalPV1_succPV1, lenCur, evalPV1_bitLenPV1, vec1]
+                h1, harg, evalPV1_succPV1, lenCur, evalPV1_bitLenPV1, vec1]
               by_cases hp : prev = 0
               · simp only [hp, ne_eq, not_true_eq_false, ↓reduceIte]
                 by_cases hf : evalPV1 defaultOracleFamily f (consEnv (bitLen cur) ρ) = 0
-                · simp only [hf, ne_eq, not_true_eq_false, ↓reduceIte]
-                · simp only [hf, ne_eq, not_false_eq_true, ↓reduceIte]
+                · simp only [hf, not_true_eq_false, ↓reduceIte]
+                · simp only [hf, not_false_eq_true, ↓reduceIte]
               · simp only [hp, ne_eq, not_false_eq_true, ↓reduceIte]
             change Nat.min (if cur % 2 = 0 then evalPV1Pure step (consEnv cur (consEnv prev ρ))
               else evalPV1Pure step (consEnv cur (consEnv prev ρ)))
               (evalPV1Pure bnd (consEnv cur ρ)) = _
-            rw [hbnd, hstep]
-            have hbranch : (if cur % 2 = 0 then
-                (if prev ≠ 0 then prev
-                 else if evalPV1Pure f (consEnv (bitLen cur) ρ) ≠ 0 then bitLen cur + 1 else 0)
-                else (if prev ≠ 0 then prev
-                 else if evalPV1Pure f (consEnv (bitLen cur) ρ) ≠ 0 then bitLen cur + 1 else 0)) =
-                if prev ≠ 0 then prev
-                else if evalPV1Pure f (consEnv (bitLen cur) ρ) ≠ 0 then bitLen cur + 1 else 0 := by
-              by_cases hm : cur % 2 = 0 <;> simp only [hm, ↓reduceIte]
-            rw [hbranch]
+            rw [hbnd, hstep, ite_self]
             apply nat_min_eq_left
             by_cases hp : prev = 0
             · simp only [hp, ne_eq, not_true_eq_false, ↓reduceIte]
               by_cases hf : evalPV1Pure f (consEnv (bitLen cur) ρ) = 0
-              · simp only [hf, ne_eq, not_true_eq_false, ↓reduceIte]; exact Nat.zero_le _
-              · simp only [hf, ne_eq, not_false_eq_true, ↓reduceIte]; exact Nat.le_refl _
-            · simp only [hp, ne_eq, not_false_eq_true, ↓reduceIte]; omega
+              · simp only [hf, not_true_eq_false, ↓reduceIte]; exact Nat.zero_le _
+              · simp only [hf, not_false_eq_true, ↓reduceIte]; exact Nat.le_refl _
+            · simp only [hp, ne_eq, not_false_eq_true, ↓reduceIte]
+              exact Nat.le_trans hprev_le (by rw [hlen_cur]; exact Nat.le_succ _)
           dsimp only
           change evalPV1Pure (sharpFindFunc f) (consEnv cur ρ) ≤ bitLen cur + 1 ∧
             (evalPV1Pure (sharpFindFunc f) (consEnv cur ρ) = 0 →
@@ -593,18 +635,20 @@ theorem evalPV1_sharpFindFunc {ctx : Nat} (f : PV1Func false (ctx + 1)) (ρ : Fi
           by_cases hp : prev = 0
           · simp only [hp, ne_eq, not_true_eq_false, ↓reduceIte]
             by_cases hf : evalPV1Pure f (consEnv (bitLen cur) ρ) = 0
-            · simp only [hf, ne_eq, not_true_eq_false, ↓reduceIte]
+            · simp only [hf, not_true_eq_false, ↓reduceIte]
               refine ⟨Nat.zero_le _, fun _ y hy => ?_, fun h => h.elim⟩
-              by_cases hyl : y = bitLen cur
-              · subst hyl; exact hf
-              · exact hprev_zero hp y (by omega)
-            · simp only [hf, ne_eq, not_false_eq_true, ↓reduceIte]
-              refine ⟨Nat.le_refl _, fun hz => by omega, fun _ => ?_⟩
+              rcases Nat.eq_or_lt_of_le hy with rfl | hlt
+              · exact hf
+              · exact hprev_zero hp y (Nat.lt_succ_iff.mp (Nat.lt_of_lt_of_eq hlt hlen_cur))
+            · simp only [hf, not_false_eq_true, ↓reduceIte]
+              refine ⟨Nat.le_refl _, fun hz => (Nat.succ_ne_zero _ hz).elim, fun _ => ?_⟩
               simp only [Nat.add_sub_cancel]
               exact ⟨Nat.le_refl _, hf⟩
           · simp only [hp, ne_eq, not_false_eq_true, ↓reduceIte]
             obtain ⟨hy_le, hy_hit⟩ := hprev_nz hp
-            exact ⟨by omega, fun hz => hz.elim, fun _ => ⟨by omega, hy_hit⟩⟩
+            refine ⟨Nat.le_trans hprev_le (by rw [hlen_cur]; exact Nat.le_succ _),
+              fun hz => hz.elim, fun _ => ⟨?_, hy_hit⟩⟩
+            rw [hlen_cur]; exact Nat.le_succ_of_le hy_le
 
 /-- Choice-free corollary of `evalPV1_sharpFindFunc` avoiding `Classical.byContradiction`. -/
 theorem evalPV1_sharpFindFunc_spec {ctx : Nat} (f : PV1Func false (ctx + 1)) (ρ : Fin ctx → Nat)
@@ -638,6 +682,51 @@ def PV1SharpFormula.toFunc {ctx : Nat} : PV1SharpFormula ctx → PV1Func false c
         .comp (sharpFindFunc φ.toFunc) (Fin.cases b.toFunc PV1Func.proj)
       .comp .cond (vec3 finder (oneFunc ctx) (.zero ctx))
 
+private theorem cond_le_eq (a b : Nat) :
+    (if (if a ≤ b then 1 else 0) = 0 then 0 else if b ≤ a then 1 else 0) =
+      if decide (a = b) = true then 1 else 0 := by
+  by_cases h1 : a ≤ b
+  · by_cases h2 : b ≤ a
+    · have heq := Nat.le_antisymm h1 h2
+      simp only [heq, Nat.le_refl, decide_true, ↓reduceIte, Nat.one_ne_zero]
+    · have hne : a ≠ b := fun h => h2 (Nat.le_of_eq h.symm)
+      simp only [h1, h2, hne, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.one_ne_zero]
+  · have hne : a ≠ b := fun h => h1 (Nat.le_of_eq h)
+    simp only [h1, hne, decide_false, Bool.false_eq_true, ↓reduceIte]
+
+private theorem cond_le_bool (a b : Nat) :
+    (if a ≤ b then 1 else 0) = if decide (a ≤ b) = true then 1 else 0 := by
+  by_cases h : a ≤ b
+  · simp only [h, decide_true, ↓reduceIte]
+  · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte]
+
+private theorem cond_bool_neg (a : Bool) :
+    (if (if a = true then 1 else 0) = 0 then 1 else 0) = if (!a) = true then 1 else 0 := by
+  cases a <;> rfl
+
+private theorem cond_bool_conj (a b : Bool) :
+    (if (if a = true then 1 else 0) = 0 then 0 else if b = true then 1 else 0) =
+      if (a && b) = true then 1 else 0 := by
+  cases a <;> cases b <;> rfl
+
+private theorem cond_bool_disj (a b : Bool) :
+    (if (if a = true then 1 else 0) = 0 then if b = true then 1 else 0 else 1) =
+      if (a || b) = true then 1 else 0 := by
+  cases a <;> cases b <;> rfl
+
+private theorem cond_bool_impl (a b : Bool) :
+    (if (if a = true then 1 else 0) = 0 then 1 else if b = true then 1 else 0) =
+      if (!a || b) = true then 1 else 0 := by
+  cases a <;> cases b <;> rfl
+
+private theorem eval_cons_proj {ctx : Nat} (ρ : Fin ctx → Nat) (b : PV1Term false ctx) :
+    (fun j : Fin (ctx + 1) =>
+      evalPV1Pure (Fin.cases b.toFunc (PV1Func.proj (b := false)) j) ρ) =
+      consEnv (evalTermPure ρ b) ρ := by
+  funext j; cases j using Fin.cases with
+  | zero => exact evalPV1_termToFunc defaultOracleFamily ρ b
+  | succ i => rfl
+
 /-- Soundness of `PV1SharpFormula.toFunc`: evaluates to `1` if `evalSharp = true` and `0`
 otherwise. -/
 theorem evalPV1_sharpToFunc {ctx : Nat} (ρ : Fin ctx → Nat) :
@@ -649,43 +738,25 @@ theorem evalPV1_sharpToFunc {ctx : Nat} (ρ : Fin ctx → Nat) :
       simp only [PV1SharpFormula.toFunc, evalSharp, evalPV1Pure, evalPV1, vec3, vec2,
         Fin.val_zero, Fin.val_one, Fin.val_two, ↓reduceIte, Nat.one_ne_zero, Nat.reduceEqDiff,
         evalPV1_termToFunc]
-      change (if (if evalTermPure ρ t₁ ≤ evalTermPure ρ t₂ then 1 else 0) = 0 then 0
-        else if evalTermPure ρ t₂ ≤ evalTermPure ρ t₁ then 1 else 0) =
-        if decide (evalTermPure ρ t₁ = evalTermPure ρ t₂) = true then 1 else 0
-      by_cases h1 : evalTermPure ρ t₁ ≤ evalTermPure ρ t₂
-      · by_cases h2 : evalTermPure ρ t₂ ≤ evalTermPure ρ t₁
-        · have heq : evalTermPure ρ t₁ = evalTermPure ρ t₂ := Nat.le_antisymm h1 h2
-          simp only [heq, Nat.le_refl, decide_true, ↓reduceIte, Nat.one_ne_zero]
-        · have hne : evalTermPure ρ t₁ ≠ evalTermPure ρ t₂ := fun h => h2 (Nat.le_of_eq h.symm)
-          simp only [h1, h2, hne, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.one_ne_zero]
-      · have hne : evalTermPure ρ t₁ ≠ evalTermPure ρ t₂ := fun h => h1 (Nat.le_of_eq h)
-        simp only [h1, hne, decide_false, Bool.false_eq_true, ↓reduceIte]
+      exact cond_le_eq (evalTermPure ρ t₁) (evalTermPure ρ t₂)
   | .le t₁ t₂ => by
       simp only [PV1SharpFormula.toFunc, evalSharp, evalPV1Pure, evalPV1, vec2,
         Fin.val_zero, Fin.val_one, ↓reduceIte, Nat.one_ne_zero, evalPV1_termToFunc]
-      change (if evalTermPure ρ t₁ ≤ evalTermPure ρ t₂ then 1 else 0) =
-        if decide (evalTermPure ρ t₁ ≤ evalTermPure ρ t₂) = true then 1 else 0
-      by_cases h : evalTermPure ρ t₁ ≤ evalTermPure ρ t₂
-      · simp only [h, decide_true, ↓reduceIte]
-      · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte]
+      exact cond_le_bool (evalTermPure ρ t₁) (evalTermPure ρ t₂)
   | .neg φ => by
       simp only [PV1SharpFormula.toFunc, evalSharp, evalPV1Pure, evalPV1, vec3,
         Fin.val_zero, Fin.val_one, Fin.val_two, ↓reduceIte, Nat.one_ne_zero, Nat.reduceEqDiff,
         evalPV1_oneFunc]
       rw [show evalPV1 defaultOracleFamily φ.toFunc ρ = evalPV1Pure φ.toFunc ρ from rfl,
         evalPV1_sharpToFunc]
-      exact (by decide : ∀ a : Bool,
-        (if (if a = true then 1 else 0) = 0 then 1 else 0) =
-          if (!a) = true then 1 else 0) (evalSharp ρ φ)
+      exact cond_bool_neg (evalSharp ρ φ)
   | .conj φ ψ => by
       simp only [PV1SharpFormula.toFunc, evalSharp, evalPV1Pure, evalPV1, vec3,
         Fin.val_zero, Fin.val_one, Fin.val_two, ↓reduceIte, Nat.one_ne_zero, Nat.reduceEqDiff]
       rw [show evalPV1 defaultOracleFamily φ.toFunc ρ = evalPV1Pure φ.toFunc ρ from rfl,
         show evalPV1 defaultOracleFamily ψ.toFunc ρ = evalPV1Pure ψ.toFunc ρ from rfl,
         evalPV1_sharpToFunc, evalPV1_sharpToFunc]
-      exact (by decide : ∀ a b : Bool,
-        (if (if a = true then 1 else 0) = 0 then 0 else if b = true then 1 else 0) =
-          if (a && b) = true then 1 else 0) (evalSharp ρ φ) (evalSharp ρ ψ)
+      exact cond_bool_conj (evalSharp ρ φ) (evalSharp ρ ψ)
   | .disj φ ψ => by
       simp only [PV1SharpFormula.toFunc, evalSharp, evalPV1Pure, evalPV1, vec3,
         Fin.val_zero, Fin.val_one, Fin.val_two, ↓reduceIte, Nat.one_ne_zero, Nat.reduceEqDiff,
@@ -693,9 +764,7 @@ theorem evalPV1_sharpToFunc {ctx : Nat} (ρ : Fin ctx → Nat) :
       rw [show evalPV1 defaultOracleFamily φ.toFunc ρ = evalPV1Pure φ.toFunc ρ from rfl,
         show evalPV1 defaultOracleFamily ψ.toFunc ρ = evalPV1Pure ψ.toFunc ρ from rfl,
         evalPV1_sharpToFunc, evalPV1_sharpToFunc]
-      exact (by decide : ∀ a b : Bool,
-        (if (if a = true then 1 else 0) = 0 then if b = true then 1 else 0 else 1) =
-          if (a || b) = true then 1 else 0) (evalSharp ρ φ) (evalSharp ρ ψ)
+      exact cond_bool_disj (evalSharp ρ φ) (evalSharp ρ ψ)
   | .impl φ ψ => by
       simp only [PV1SharpFormula.toFunc, evalSharp, evalPV1Pure, evalPV1, vec3,
         Fin.val_zero, Fin.val_one, Fin.val_two, ↓reduceIte, Nat.one_ne_zero, Nat.reduceEqDiff,
@@ -703,9 +772,7 @@ theorem evalPV1_sharpToFunc {ctx : Nat} (ρ : Fin ctx → Nat) :
       rw [show evalPV1 defaultOracleFamily φ.toFunc ρ = evalPV1Pure φ.toFunc ρ from rfl,
         show evalPV1 defaultOracleFamily ψ.toFunc ρ = evalPV1Pure ψ.toFunc ρ from rfl,
         evalPV1_sharpToFunc, evalPV1_sharpToFunc]
-      exact (by decide : ∀ a b : Bool,
-        (if (if a = true then 1 else 0) = 0 then 1 else if b = true then 1 else 0) =
-          if (!a || b) = true then 1 else 0) (evalSharp ρ φ) (evalSharp ρ ψ)
+      exact cond_bool_impl (evalSharp ρ φ) (evalSharp ρ ψ)
   | .sAll b φ => by
       let negBody : PV1Func false (ctx + 1) :=
         .comp .cond (vec3 φ.toFunc (.zero (ctx + 1)) (oneFunc (ctx + 1)))
@@ -716,16 +783,10 @@ theorem evalPV1_sharpToFunc {ctx : Nat} (ρ : Fin ctx → Nat) :
           ↓reduceIte, Nat.one_ne_zero, Nat.reduceEqDiff, evalPV1_oneFunc]
         rw [show evalPV1 defaultOracleFamily φ.toFunc (consEnv y ρ) =
           evalPV1Pure φ.toFunc (consEnv y ρ) from rfl, evalPV1_sharpToFunc]
-        cases hφ : evalSharp (consEnv y ρ) φ <;> decide
-      have harg : (fun j : Fin (ctx + 1) =>
-          evalPV1Pure (Fin.cases b.toFunc (PV1Func.proj (b := false)) j) ρ) =
-          consEnv (evalTermPure ρ b) ρ := by
-        funext j; cases j using Fin.cases with
-        | zero => exact evalPV1_termToFunc defaultOracleFamily ρ b
-        | succ i => rfl
+        cases evalSharp (consEnv y ρ) φ <;> rfl
       have hfinder : evalPV1Pure (.comp (sharpFindFunc negBody) (Fin.cases b.toFunc PV1Func.proj)) ρ =
-          evalPV1Pure (sharpFindFunc negBody) (consEnv (evalTermPure ρ b) ρ) := by
-        change evalPV1Pure (sharpFindFunc negBody) _ = _; congr 1
+          evalPV1Pure (sharpFindFunc negBody) (consEnv (evalTermPure ρ b) ρ) :=
+        congrArg (evalPV1Pure (sharpFindFunc negBody)) (eval_cons_proj ρ b)
       simp only [PV1SharpFormula.toFunc, evalPV1Pure, evalPV1, vec3, Fin.val_zero, Fin.val_one,
         Fin.val_two, ↓reduceIte, Nat.one_ne_zero, Nat.reduceEqDiff, evalPV1_oneFunc]
       change (if evalPV1Pure (.comp (sharpFindFunc negBody) (Fin.cases b.toFunc PV1Func.proj)) ρ = 0
@@ -758,15 +819,9 @@ theorem evalPV1_sharpToFunc {ctx : Nat} (ρ : Fin ctx → Nat) :
                 exact (hy_nz rfl).elim
           simp only [hfalse, Bool.false_eq_true, ↓reduceIte]
   | .sEx b φ => by
-      have harg : (fun j : Fin (ctx + 1) =>
-          evalPV1Pure (Fin.cases b.toFunc (PV1Func.proj (b := false)) j) ρ) =
-          consEnv (evalTermPure ρ b) ρ := by
-        funext j; cases j using Fin.cases with
-        | zero => exact evalPV1_termToFunc defaultOracleFamily ρ b
-        | succ i => rfl
       have hfinder : evalPV1Pure (.comp (sharpFindFunc φ.toFunc) (Fin.cases b.toFunc PV1Func.proj)) ρ =
-          evalPV1Pure (sharpFindFunc φ.toFunc) (consEnv (evalTermPure ρ b) ρ) := by
-        change evalPV1Pure (sharpFindFunc φ.toFunc) _ = _; congr 1
+          evalPV1Pure (sharpFindFunc φ.toFunc) (consEnv (evalTermPure ρ b) ρ) :=
+        congrArg (evalPV1Pure (sharpFindFunc φ.toFunc)) (eval_cons_proj ρ b)
       simp only [PV1SharpFormula.toFunc, evalPV1Pure, evalPV1, vec3, Fin.val_zero, Fin.val_one,
         Fin.val_two, ↓reduceIte, Nat.one_ne_zero, Nat.reduceEqDiff, evalPV1_oneFunc]
       change (if evalPV1Pure (.comp (sharpFindFunc φ.toFunc) (Fin.cases b.toFunc PV1Func.proj)) ρ = 0
@@ -818,12 +873,9 @@ theorem evalSharp_sExWitnessTerm {ctx : Nat} (ρ : Fin ctx → Nat)
     (h : evalSharp ρ (.sEx b φ) = true) :
     evalTermPure ρ (sExWitnessTerm b φ) ≤ bitLen (evalTermPure ρ b) ∧
     evalSharp (consEnv (evalTermPure ρ (sExWitnessTerm b φ)) ρ) φ = true := by
-  have harg : (fun j : Fin (ctx + 1) => evalTermPure ρ (Fin.cases b PV1Term.var j)) =
-      consEnv (evalTermPure ρ b) ρ := by
-    funext j; cases j using Fin.cases <;> rfl
   have hval : evalTermPure ρ (sExWitnessTerm b φ) =
       evalPV1Pure (sharpFindFunc φ.toFunc) (consEnv (evalTermPure ρ b) ρ) - 1 := by
-    simp only [sExWitnessTerm, evalTermPure, evalTerm_predTerm, evalTerm, harg]; rfl
+    simp only [sExWitnessTerm, evalTermPure, evalTerm_predTerm, evalTerm]; rfl
   rw [hval]
   obtain ⟨hz, hnz⟩ := evalPV1_sharpFindFunc_spec φ.toFunc ρ (evalTermPure ρ b)
   obtain ⟨y, hy, hφ⟩ := (evalSharp_sEx_iff ρ b φ).mp h
@@ -902,17 +954,13 @@ def Sigma1bFormula.subst {ctx₁ ctx₂ : Nat} (σ : Fin ctx₁ → PV1Term fals
 theorem evalSigma1b_rename {ctx₁ ctx₂ : Nat} (r : Fin ctx₁ → Fin ctx₂) (ρ : Fin ctx₂ → Nat) :
     ∀ φ : Sigma1bFormula ctx₁, evalSigma1b ρ (φ.rename r) ↔ evalSigma1b (fun i => ρ (r i)) φ
   | .sharp q => by simp only [Sigma1bFormula.rename, evalSigma1b, evalSharp_rename]
-  | .conj φ ψ => by
-      simp only [Sigma1bFormula.rename, evalSigma1b, evalSigma1b_rename]
-  | .disj φ ψ => by
-      simp only [Sigma1bFormula.rename, evalSigma1b, evalSigma1b_rename]
+  | .conj φ ψ => and_congr (evalSigma1b_rename r ρ φ) (evalSigma1b_rename r ρ ψ)
+  | .disj φ ψ => or_congr (evalSigma1b_rename r ρ φ) (evalSigma1b_rename r ρ ψ)
   | .bEx b body => by
       simp only [Sigma1bFormula.rename, evalSigma1b, evalTermPure_rename]
       constructor <;> (rintro ⟨y, hy, h⟩; refine ⟨y, hy, ?_⟩)
-      · have h1 := (evalSigma1b_rename (liftRen r) (consEnv y ρ) body).mp h
-        convert h1 using 1; funext i; cases i using Fin.cases <;> rfl
-      · apply (evalSigma1b_rename (liftRen r) (consEnv y ρ) body).mpr
-        convert h using 1; funext i; cases i using Fin.cases <;> rfl
+      · exact (liftRen_cons r y ρ) ▸ (evalSigma1b_rename (liftRen r) (consEnv y ρ) body).mp h
+      · exact (evalSigma1b_rename (liftRen r) (consEnv y ρ) body).mpr ((liftRen_cons r y ρ).symm ▸ h)
 
 /-- Weakening a `Sigma1bFormula` by `Fin.succ` ignores the prepended variable. -/
 theorem evalSigma1b_weaken {ctx : Nat} (v : Nat) (ρ : Fin ctx → Nat) (φ : Sigma1bFormula ctx) :
@@ -925,19 +973,15 @@ theorem evalSigma1b_subst {ctx₁ ctx₂ : Nat} (σ : Fin ctx₁ → PV1Term fal
     ∀ φ : Sigma1bFormula ctx₁,
       evalSigma1b ρ (φ.subst σ) ↔ evalSigma1b (fun i => evalTermPure ρ (σ i)) φ
   | .sharp q => by simp only [Sigma1bFormula.subst, evalSigma1b, evalSharp_subst]
-  | .conj φ ψ => by simp only [Sigma1bFormula.subst, evalSigma1b, evalSigma1b_subst]
-  | .disj φ ψ => by simp only [Sigma1bFormula.subst, evalSigma1b, evalSigma1b_subst]
+  | .conj φ ψ => and_congr (evalSigma1b_subst σ ρ φ) (evalSigma1b_subst σ ρ ψ)
+  | .disj φ ψ => or_congr (evalSigma1b_subst σ ρ φ) (evalSigma1b_subst σ ρ ψ)
   | .bEx b body => by
       simp only [Sigma1bFormula.subst, evalSigma1b, evalTermPure_subst]
       constructor <;> (rintro ⟨y, hy, h⟩; refine ⟨y, hy, ?_⟩)
-      · have h1 := (evalSigma1b_subst (liftSubst σ) (consEnv y ρ) body).mp h
-        convert h1 using 1; funext i; cases i using Fin.cases with
-        | zero => rfl
-        | succ j => exact (evalTermPure_weaken y ρ (σ j)).symm
-      · apply (evalSigma1b_subst (liftSubst σ) (consEnv y ρ) body).mpr
-        convert h using 1; funext i; cases i using Fin.cases with
-        | zero => rfl
-        | succ j => exact evalTermPure_weaken y ρ (σ j)
+      · exact (liftSubst_cons σ y ρ) ▸
+          (evalSigma1b_subst (liftSubst σ) (consEnv y ρ) body).mp h
+      · exact (evalSigma1b_subst (liftSubst σ) (consEnv y ρ) body).mpr
+          ((liftSubst_cons σ y ρ).symm ▸ h)
 
 /-- Single-variable substitution on `Sigma1bFormula`. -/
 theorem evalSigma1b_substOne {ctx : Nat} (ρ : Fin ctx → Nat)
@@ -1089,8 +1133,7 @@ theorem evalSharp_checkWit_rename {ctx₁ ctx₂ : Nat} (r : Fin ctx₁ → Fin 
       evalSharp (consEnv w ρ) (φ.rename r).checkWitForm =
         evalSharp (consEnv w (fun i => ρ (r i))) φ.checkWitForm
   | .sharp q => by
-      simp only [Sigma1bFormula.rename, Sigma1bFormula.checkWitForm, evalSharp_weaken,
-        evalSharp_rename]; rfl
+      simp only [Sigma1bFormula.rename, Sigma1bFormula.checkWitForm, evalSharp_rename]; rfl
   | .conj φ ψ => by
       simp only [Sigma1bFormula.rename, Sigma1bFormula.checkWitForm, evalSharp, evalSharp_subst,
         env_substZero_fst, env_substZero_snd]
@@ -1117,11 +1160,8 @@ theorem evalSharp_checkWit_rename {ctx₁ ctx₂ : Nat} (r : Fin ctx₁ → Fin 
       have hb : evalTermPure (consEnv w ρ) ((b.rename r).rename Fin.succ) =
           evalTermPure (consEnv w (fun i => ρ (r i))) (b.rename Fin.succ) := by
         rw [evalTermPure_weaken, evalTermPure_weaken, evalTermPure_rename]
-      rw [h1, h2, hb, evalSharp_checkWit_rename (liftRen r) (consEnv (fstNat w) ρ) (sndNat w) body]
-      have henv : (fun i => consEnv (fstNat w) ρ (liftRen r i)) =
-          consEnv (fstNat w) (fun i => ρ (r i)) := by
-        funext i; cases i using Fin.cases <;> rfl
-      rw [henv]
+      rw [h1, h2, hb, evalSharp_checkWit_rename (liftRen r) (consEnv (fstNat w) ρ) (sndNat w) body,
+        liftRen_cons]
 
 /-- Witness checking commutes with term substitution on `Sigma1bFormula`. -/
 theorem evalSharp_checkWit_subst {ctx₁ ctx₂ : Nat} (σ : Fin ctx₁ → PV1Term false ctx₂)
@@ -1161,13 +1201,8 @@ theorem evalSharp_checkWit_subst {ctx₁ ctx₂ : Nat} (σ : Fin ctx₁ → PV1T
           evalTermPure (consEnv w (fun i => evalTermPure ρ (σ i))) (b.rename Fin.succ) := by
         rw [evalTermPure_weaken, evalTermPure_weaken, evalTermPure_subst]
       rw [h1, h2, hb,
-        evalSharp_checkWit_subst (liftSubst σ) (consEnv (fstNat w) ρ) (sndNat w) body]
-      have henv : (fun i => evalTermPure (consEnv (fstNat w) ρ) (liftSubst σ i)) =
-          consEnv (fstNat w) (fun i => evalTermPure ρ (σ i)) := by
-        funext i; cases i using Fin.cases with
-        | zero => rfl
-        | succ j => exact evalTermPure_weaken (fstNat w) ρ (σ j)
-      rw [henv]
+        evalSharp_checkWit_subst (liftSubst σ) (consEnv (fstNat w) ρ) (sndNat w) body,
+        liftSubst_cons]
 
 /-- Right-nested conjunction of a list of `Σᵇ₁` formulas (`[] ↦ ⊤`). -/
 def listConj {ctx : Nat} : List (Sigma1bFormula ctx) → Sigma1bFormula ctx
@@ -1224,18 +1259,25 @@ theorem PV1SharpFormula.rename_rename {ctx₁ ctx₂ ctx₃ : Nat}
     ∀ φ : PV1SharpFormula ctx₁, (φ.rename r₁).rename r₂ = φ.rename (fun i => r₂ (r₁ i))
   | .bot => rfl
   | .top => rfl
-  | .eq t₁ t₂ => by simp only [PV1SharpFormula.rename, PV1Term.rename_rename]
-  | .le t₁ t₂ => by simp only [PV1SharpFormula.rename, PV1Term.rename_rename]
-  | .neg φ => by simp only [PV1SharpFormula.rename, PV1SharpFormula.rename_rename]
-  | .conj φ ψ => by simp only [PV1SharpFormula.rename, PV1SharpFormula.rename_rename]
-  | .disj φ ψ => by simp only [PV1SharpFormula.rename, PV1SharpFormula.rename_rename]
-  | .impl φ ψ => by simp only [PV1SharpFormula.rename, PV1SharpFormula.rename_rename]
+  | .eq t₁ t₂ =>
+      congrArg₂ PV1SharpFormula.eq (PV1Term.rename_rename r₁ r₂ t₁) (PV1Term.rename_rename r₁ r₂ t₂)
+  | .le t₁ t₂ =>
+      congrArg₂ PV1SharpFormula.le (PV1Term.rename_rename r₁ r₂ t₁) (PV1Term.rename_rename r₁ r₂ t₂)
+  | .neg φ => congrArg PV1SharpFormula.neg (PV1SharpFormula.rename_rename r₁ r₂ φ)
+  | .conj φ ψ => congrArg₂ PV1SharpFormula.conj
+      (PV1SharpFormula.rename_rename r₁ r₂ φ) (PV1SharpFormula.rename_rename r₁ r₂ ψ)
+  | .disj φ ψ => congrArg₂ PV1SharpFormula.disj
+      (PV1SharpFormula.rename_rename r₁ r₂ φ) (PV1SharpFormula.rename_rename r₁ r₂ ψ)
+  | .impl φ ψ => congrArg₂ PV1SharpFormula.impl
+      (PV1SharpFormula.rename_rename r₁ r₂ φ) (PV1SharpFormula.rename_rename r₁ r₂ ψ)
   | .sAll b φ => by
-      simp only [PV1SharpFormula.rename, PV1Term.rename_rename, PV1SharpFormula.rename_rename]
-      congr 1; congr 1; funext i; cases i using Fin.cases <;> rfl
+      refine congrArg₂ PV1SharpFormula.sAll (PV1Term.rename_rename r₁ r₂ b) ?_
+      rw [PV1SharpFormula.rename_rename]
+      congr 1; funext i; cases i using Fin.cases <;> rfl
   | .sEx b φ => by
-      simp only [PV1SharpFormula.rename, PV1Term.rename_rename, PV1SharpFormula.rename_rename]
-      congr 1; congr 1; funext i; cases i using Fin.cases <;> rfl
+      refine congrArg₂ PV1SharpFormula.sEx (PV1Term.rename_rename r₁ r₂ b) ?_
+      rw [PV1SharpFormula.rename_rename]
+      congr 1; funext i; cases i using Fin.cases <;> rfl
 
 /-- Syntactic `PV₁`-computable Polynomial Local Search (`PLS`) instance in parameter context `ctx`.
 The derived terms `init` and `next` cap `initRaw` and `nextRaw` via `minTerm` against `bound`, so
@@ -1379,6 +1421,9 @@ inductive T12BasicAx {ctx : Nat} : PV1SharpFormula ctx → Prop
         (.conj (.le x c) (.le (onesLenTerm c) (bitNotLenTerm c x)))
         (.eq x zeroTerm))
 
+private theorem le_onesWord_bitLen (n : Nat) : n ≤ onesWord (bitLen n) :=
+  Nat.le_sub_one_of_lt (lt_two_pow_bitLen n)
+
 /-- Soundness of every `T12BasicAx` axiom in the standard model `ℕ`. -/
 theorem t12BasicAx_sound {ctx : Nat} (ρ : Fin ctx → Nat) {q : PV1SharpFormula ctx}
     (h : T12BasicAx q) : evalSharp ρ q = true := by
@@ -1397,8 +1442,8 @@ theorem t12BasicAx_sound {ctx : Nat} (ρ : Fin ctx → Nat) {q : PV1SharpFormula
       · exact Or.inl (Or.inl h1)
   | leOrGt t₁ t₂ =>
       simp only [evalSharp, Bool.or_eq_true, decide_eq_true_eq]
-      simp only [evalTermPure, evalTerm_succTerm]
-      omega
+      dsimp only [evalTermPure]; rw [evalTerm_succTerm]
+      exact (Nat.lt_or_ge _ _).symm
   | eqSymm t₁ t₂ =>
       simp only [evalSharp, Bool.or_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
         decide_eq_true_eq]
@@ -1418,22 +1463,30 @@ theorem t12BasicAx_sound {ctx : Nat} (ρ : Fin ctx → Nat) {q : PV1SharpFormula
       · by_cases hyx : evalTermPure ρ (succTerm y) ≤ evalTermPure ρ x
         · by_cases ha : evalTermPure ρ a ≤ evalTermPure ρ (bitNotLenTerm c x)
           · right
-            have hyx' : evalTermPure ρ y + 1 ≤ evalTermPure ρ x := by
-              simpa only [evalTermPure, evalTerm_succTerm] using hyx
-            have hyc : evalTermPure ρ y ≤ evalTermPure ρ c := by omega
+            have hyx' : evalTerm defaultOracleFamily ρ y + 1 ≤ evalTerm defaultOracleFamily ρ x := by
+              change evalTerm defaultOracleFamily ρ (succTerm y) ≤
+                evalTerm defaultOracleFamily ρ x at hyx
+              rw [evalTerm_succTerm] at hyx; exact hyx
+            have hyc : evalTerm defaultOracleFamily ρ y ≤ evalTerm defaultOracleFamily ρ c :=
+              Nat.le_trans (Nat.le_of_succ_le hyx') hxc
             have hbx := evalTerm_bitNotLenTerm defaultOracleFamily ρ c x hxc
             have hby := evalTerm_bitNotLenTerm defaultOracleFamily ρ c y hyc
-            have hones : evalTermPure ρ c ≤ onesWord (bitLen (evalTermPure ρ c)) := by
-              have hlt := lt_two_pow_bitLen (evalTermPure ρ c); simp only [onesWord]; omega
+            have hx_le : evalTerm defaultOracleFamily ρ x ≤
+                onesWord (bitLen (evalTerm defaultOracleFamily ρ c)) :=
+              Nat.le_trans hxc (le_onesWord_bitLen (evalTerm defaultOracleFamily ρ c))
+            have ha' : evalTerm defaultOracleFamily ρ a ≤
+                onesWord (bitLen (evalTerm defaultOracleFamily ρ c)) -
+                  evalTerm defaultOracleFamily ρ x := by
+              change evalTerm defaultOracleFamily ρ a ≤
+                evalTerm defaultOracleFamily ρ (bitNotLenTerm c x) at ha
+              rw [hbx] at ha; exact ha
             refine ⟨hyc, ?_⟩
             change evalTerm defaultOracleFamily ρ (succTerm a) ≤
               evalTerm defaultOracleFamily ρ (bitNotLenTerm c y)
             rw [evalTerm_succTerm, hby]
-            change evalTerm defaultOracleFamily ρ a ≤
-              evalTerm defaultOracleFamily ρ (bitNotLenTerm c x) at ha
-            rw [hbx] at ha
-            simp only [evalTermPure] at hxc hyx' hyc hones
-            omega
+            apply Nat.le_sub_of_add_le
+            rw [Nat.add_right_comm]
+            exact Nat.le_trans (Nat.add_le_add_left hyx' _) (Nat.add_le_of_le_sub hx_le ha')
           · exact Or.inl (Or.inr (Or.inr ha))
         · exact Or.inl (Or.inr (Or.inl hyx))
       · exact Or.inl (Or.inl hxc)
@@ -1444,15 +1497,19 @@ theorem t12BasicAx_sound {ctx : Nat} (ρ : Fin ctx → Nat) {q : PV1SharpFormula
       · by_cases htop : evalTermPure ρ (onesLenTerm c) ≤ evalTermPure ρ (bitNotLenTerm c x)
         · right
           have hbx := evalTerm_bitNotLenTerm defaultOracleFamily ρ c x hxc
-          change evalTerm defaultOracleFamily ρ (onesLenTerm c) ≤
-            evalTerm defaultOracleFamily ρ (bitNotLenTerm c x) at htop
-          rw [evalTerm_onesLenTerm, hbx] at htop
-          have hones : evalTerm defaultOracleFamily ρ c ≤
-              onesWord (bitLen (evalTerm defaultOracleFamily ρ c)) := by
-            have hlt := lt_two_pow_bitLen (evalTerm defaultOracleFamily ρ c)
-            simp only [onesWord]; omega
-          simp only [evalTermPure, evalTerm_zeroTerm] at hxc ⊢
-          omega
+          have htop' : onesWord (bitLen (evalTerm defaultOracleFamily ρ c)) ≤
+              onesWord (bitLen (evalTerm defaultOracleFamily ρ c)) -
+                evalTerm defaultOracleFamily ρ x := by
+            change evalTerm defaultOracleFamily ρ (onesLenTerm c) ≤
+              evalTerm defaultOracleFamily ρ (bitNotLenTerm c x) at htop
+            rw [evalTerm_onesLenTerm, hbx] at htop; exact htop
+          have hx_le : evalTerm defaultOracleFamily ρ x ≤
+              onesWord (bitLen (evalTerm defaultOracleFamily ρ c)) :=
+            Nat.le_trans hxc (le_onesWord_bitLen (evalTerm defaultOracleFamily ρ c))
+          change evalTerm defaultOracleFamily ρ x = evalTerm defaultOracleFamily ρ zeroTerm
+          rw [evalTerm_zeroTerm]
+          exact Nat.eq_zero_of_le_zero (Nat.add_le_add_iff_left.mp
+            (by rw [Nat.add_zero]; exact Nat.add_le_of_le_sub hx_le htop'))
         · exact Or.inl (Or.inr htop)
       · exact Or.inl (Or.inl hxc)
 
@@ -1596,14 +1653,8 @@ private theorem subst_skip2_liftSubstOne {ctx : Nat} (u : PV1Term false ctx)
     (t.rename skip2).subst (liftSubst (substOne u)) = t.rename Fin.succ := by
   rw [PV1Term.subst_rename]
   have h : (fun i : Fin ctx => liftSubst (substOne u) (skip2 i)) =
-      (fun i => PV1Term.var i.succ) := by
-    funext i; rfl
-  rw [h]
-  clear h
-  induction t with
-  | var i => rfl
-  | app f args ih =>
-      simp only [PV1Term.subst, PV1Term.rename]; congr 1; funext j; exact ih j
+      (fun i => PV1Term.var i.succ) := funext fun _ => rfl
+  rw [h]; exact term_subst_var_comp Fin.succ t
 
 /-- Syntactic cancellation for `PV1SharpFormula` under `skip1` + `liftSubst (substOne u)`. -/
 private theorem sharp_subst_skip1_liftSubstOne {ctx : Nat} (u : PV1Term false ctx)
@@ -1623,12 +1674,7 @@ private theorem subst_skip1_liftStep {ctx : Nat} (t : PV1Term false (ctx + 1)) :
       liftSubst (b := false) (substZeroInPlace (succTerm (.var 0))) (skip1 i)) =
       (fun i => PV1Term.var (b := false) (skip1 i)) := by
     funext i; cases i using Fin.cases <;> rfl
-  rw [h]
-  clear h
-  induction t with
-  | var i => rfl
-  | app f args ih =>
-      simp only [PV1Term.subst, PV1Term.rename]; congr 1; funext j; exact ih j
+  rw [h]; exact term_subst_var_comp skip1 t
 
 /-- Syntactic invariance of `t.rename skip2` under stepping slot `1` (`a ↦ a + 1`). -/
 private theorem subst_skip2_liftStep {ctx : Nat} (t : PV1Term false ctx) :
@@ -1637,14 +1683,34 @@ private theorem subst_skip2_liftStep {ctx : Nat} (t : PV1Term false ctx) :
   rw [PV1Term.subst_rename]
   have h : (fun i : Fin ctx =>
       liftSubst (b := false) (substZeroInPlace (succTerm (.var 0))) (skip2 i)) =
-      (fun i => PV1Term.var (b := false) (skip2 i)) := by
-    funext i; rfl
-  rw [h]
-  clear h
-  induction t with
-  | var i => rfl
-  | app f args ih =>
-      simp only [PV1Term.subst, PV1Term.rename]; congr 1; funext j; exact ih j
+      (fun i => PV1Term.var (b := false) (skip2 i)) := funext fun _ => rfl
+  rw [h]; exact term_subst_var_comp skip2 t
+
+private theorem sharp_subst_var_comp {ctx₁ ctx₂ : Nat} (r : Fin ctx₁ → Fin ctx₂) :
+    ∀ f : PV1SharpFormula ctx₁, f.subst (fun i => PV1Term.var (r i)) = f.rename r
+  | .bot => rfl
+  | .top => rfl
+  | .eq t₁ t₂ => congrArg₂ PV1SharpFormula.eq (term_subst_var_comp r t₁) (term_subst_var_comp r t₂)
+  | .le t₁ t₂ => congrArg₂ PV1SharpFormula.le (term_subst_var_comp r t₁) (term_subst_var_comp r t₂)
+  | .neg φ => congrArg PV1SharpFormula.neg (sharp_subst_var_comp r φ)
+  | .conj φ ψ =>
+      congrArg₂ PV1SharpFormula.conj (sharp_subst_var_comp r φ) (sharp_subst_var_comp r ψ)
+  | .disj φ ψ =>
+      congrArg₂ PV1SharpFormula.disj (sharp_subst_var_comp r φ) (sharp_subst_var_comp r ψ)
+  | .impl φ ψ =>
+      congrArg₂ PV1SharpFormula.impl (sharp_subst_var_comp r φ) (sharp_subst_var_comp r ψ)
+  | .sAll b φ => by
+      refine congrArg₂ PV1SharpFormula.sAll (term_subst_var_comp r b) ?_
+      have hl : liftSubst (fun i => PV1Term.var (b := false) (r i)) =
+          fun i => PV1Term.var (liftRen r i) := by
+        funext i; cases i using Fin.cases <;> rfl
+      rw [hl, sharp_subst_var_comp]
+  | .sEx b φ => by
+      refine congrArg₂ PV1SharpFormula.sEx (term_subst_var_comp r b) ?_
+      have hl : liftSubst (fun i => PV1Term.var (b := false) (r i)) =
+          fun i => PV1Term.var (liftRen r i) := by
+        funext i; cases i using Fin.cases <;> rfl
+      rw [hl, sharp_subst_var_comp]
 
 /-- Syntactic invariance of `q.rename skip1` under stepping slot `1` (`a ↦ a + 1`). -/
 private theorem sharp_subst_skip1_liftStep {ctx : Nat} (q : PV1SharpFormula (ctx + 1)) :
@@ -1655,49 +1721,7 @@ private theorem sharp_subst_skip1_liftStep {ctx : Nat} (q : PV1SharpFormula (ctx
       liftSubst (b := false) (substZeroInPlace (succTerm (.var 0))) (skip1 i)) =
       (fun i => PV1Term.var (b := false) (skip1 i)) := by
     funext i; cases i using Fin.cases <;> rfl
-  rw [h]
-  clear h
-  have hren : ∀ {n m : Nat} (r : Fin n → Fin m) (f : PV1SharpFormula n),
-      f.subst (fun i => PV1Term.var (r i)) = f.rename r := by
-    intro n m r f
-    induction f generalizing m with
-    | bot => rfl
-    | top => rfl
-    | eq t₁ t₂ =>
-        have ht : ∀ t : PV1Term false _, t.subst (fun i => PV1Term.var (r i)) = t.rename r := by
-          intro t; induction t with
-          | var _ => rfl
-          | app f args ih => simp only [PV1Term.subst, PV1Term.rename]; congr 1; funext j; exact ih j
-        simp only [PV1SharpFormula.subst, PV1SharpFormula.rename, ht]
-    | le t₁ t₂ =>
-        have ht : ∀ t : PV1Term false _, t.subst (fun i => PV1Term.var (r i)) = t.rename r := by
-          intro t; induction t with
-          | var _ => rfl
-          | app f args ih => simp only [PV1Term.subst, PV1Term.rename]; congr 1; funext j; exact ih j
-        simp only [PV1SharpFormula.subst, PV1SharpFormula.rename, ht]
-    | neg φ ih => simp only [PV1SharpFormula.subst, PV1SharpFormula.rename, ih]
-    | conj φ ψ ih1 ih2 => simp only [PV1SharpFormula.subst, PV1SharpFormula.rename, ih1, ih2]
-    | disj φ ψ ih1 ih2 => simp only [PV1SharpFormula.subst, PV1SharpFormula.rename, ih1, ih2]
-    | impl φ ψ ih1 ih2 => simp only [PV1SharpFormula.subst, PV1SharpFormula.rename, ih1, ih2]
-    | sAll b φ ih =>
-        have ht : b.subst (fun i => PV1Term.var (r i)) = b.rename r := by
-          induction b with
-          | var _ => rfl
-          | app f args ihb => simp only [PV1Term.subst, PV1Term.rename]; congr 1; funext j; exact ihb j
-        have hl : liftSubst (fun i => PV1Term.var (b := false) (r i)) =
-            (fun i => PV1Term.var (liftRen r i)) := by
-          funext i; cases i using Fin.cases <;> rfl
-        simp only [PV1SharpFormula.subst, PV1SharpFormula.rename, ht, hl, ih]
-    | sEx b φ ih =>
-        have ht : b.subst (fun i => PV1Term.var (r i)) = b.rename r := by
-          induction b with
-          | var _ => rfl
-          | app f args ihb => simp only [PV1Term.subst, PV1Term.rename]; congr 1; funext j; exact ihb j
-        have hl : liftSubst (fun i => PV1Term.var (b := false) (r i)) =
-            (fun i => PV1Term.var (liftRen r i)) := by
-          funext i; cases i using Fin.cases <;> rfl
-        simp only [PV1SharpFormula.subst, PV1SharpFormula.rename, ht, hl, ih]
-  exact hren skip1 q
+  rw [h]; exact sharp_subst_var_comp skip1 q
 
 /-- **Buss–Krajíček (1994) Direction 1 (`pls_totality_provable_in_t12`):**
 For every `PV₁`-computable Polynomial Local Search instance `P : PV1PLSInstance ctx`, `T¹₂`
@@ -1721,11 +1745,11 @@ def pls_totality_provable_in_t12 {ctx : Nat} (P : PV1PLSInstance ctx) :
             (.conj (.le P.cost (C.rename Fin.succ))
               (.le (u.rename Fin.succ) (bitNotLenTerm (C.rename Fin.succ) P.cost))))) := by
     intro u
+    have hv : (PV1Term.var (b := false) (ctx := ctx + 2) 1).subst (liftSubst (substOne u)) =
+        u.rename Fin.succ := rfl
     simp only [ψ, Sigma1bFormula.subst, PV1SharpFormula.subst, PV1Term.subst_rename_succ_substOne,
       sharp_subst_skip1_liftSubstOne, subst_skip1_liftSubstOne, subst_skip2_liftSubstOne,
-      bitNotLenTerm, PV1Term.subst]
-    congr 1; congr 1; congr 1; congr 1; congr 1; congr 1
-    funext j; fin_cases j <;> simp [vec2, subst_skip1_liftSubstOne, subst_skip2_liftSubstOne]
+      bitNotLenTerm_subst, hv]
   -- Syntactic identity for ψ[(a+1)/a]
   have hψ_step :
       ψ.subst (substZeroInPlace (succTerm (.var 0))) =
@@ -1739,20 +1763,13 @@ def pls_totality_provable_in_t12 {ctx : Nat} (P : PV1PLSInstance ctx) :
       have h : (fun i : Fin ctx =>
           substZeroInPlace (b := false) (succTerm (.var 0)) i.succ) =
           (fun i => PV1Term.var (b := false) i.succ) := funext fun _ => rfl
-      rw [h]; clear h
-      induction P.bound with
-      | var _ => rfl
-      | app f args ih => simp only [PV1Term.subst, PV1Term.rename]; congr 1; funext j; exact ih j
+      rw [h]; exact term_subst_var_comp Fin.succ P.bound
     have hvar1 : (PV1Term.var (b := false) (ctx := ctx + 2) 1).subst
         (liftSubst (substZeroInPlace (succTerm (.var 0)))) = succTerm (.var 1) := by
-      simp only [PV1Term.subst, liftSubst, substZeroInPlace, Fin.cases_succ, Fin.cases_zero,
-        succTerm, PV1Term.rename, vec1]
-      rfl
+      simp only [PV1Term.subst, liftSubst, substZeroInPlace, succTerm]; rfl
     simp only [ψ, Sigma1bFormula.subst, PV1SharpFormula.subst, hbd,
       sharp_subst_skip1_liftStep, subst_skip1_liftStep, subst_skip2_liftStep, hvar1,
-      bitNotLenTerm, PV1Term.subst]
-    congr 1; congr 1; congr 1; congr 1; congr 1; congr 1
-    funext j; fin_cases j <;> simp [vec2, subst_skip1_liftStep, subst_skip2_liftStep]
+      bitNotLenTerm_subst]
   -- 1. Base case: [] ⊢ [ψ[0/a]]
   have πBase : T12Proof [] [ψ.subst (substOne zeroTerm)] := by
     rw [hψ_subst zeroTerm]
@@ -1764,9 +1781,8 @@ def pls_totality_provable_in_t12 {ctx : Nat} (P : PV1PLSInstance ctx) :
         .sharp (.disj (P.isLocalOptForm.subst (substOne P.init))
           (.conj (.le C C) (.le zeroTerm (bitNotLenTerm C C)))) := by
       simp only [Sigma1bFormula.subst, PV1SharpFormula.subst, PV1Term.subst_rename_succ_substOne,
-        bitNotLenTerm, PV1Term.subst]
-      congr 1; congr 1; congr 1; congr 1; congr 1
-      funext j; fin_cases j <;> simp [vec2, PV1Term.subst_rename_succ_substOne, C]
+        bitNotLenTerm_subst]
+      rfl
     rw [hsub]
     exact .sharpDisjR (.weakenR (.sharpConjR (.basicAx (.leRefl C)) (.basicAx (.zeroLe _))))
   -- 2. Induction step: [a + 1 ≤ t, ψ(a)] ⊢ [ψ(a + 1)]
@@ -1813,45 +1829,25 @@ def pls_totality_provable_in_t12 {ctx : Nat} (P : PV1PLSInstance ctx) :
         rw [PV1Term.rename_rename, PV1Term.subst_rename]
         have hf : (fun i : Fin ctx => substOne u (liftRen Fin.succ (skip2 i))) =
             (fun i => PV1Term.var (b := false) (skip2 i)) := funext fun _ => rfl
-        rw [hf]; clear hf
-        induction x with
-        | var _ => rfl
-        | app f args ih => simp only [PV1Term.subst, PV1Term.rename]; congr 1; funext j; exact ih j
+        rw [hf]; exact term_subst_var_comp skip2 x
       have hq : ((P.isLocalOptForm.rename skip1).rename (liftRen Fin.succ)).subst (substOne u) =
           P.isLocalOptForm.subst (Fin.cases u (fun i => .var i.succ.succ)) := by
         rw [PV1SharpFormula.rename_rename, PV1SharpFormula.subst_rename]
         congr 1; funext i; cases i using Fin.cases <;> rfl
       have hv1 : (((succTerm (.var 1 : PV1Term false (ctx + 2)))).rename
           (liftRen Fin.succ)).subst (substOne u) = succTerm (.var 1) := by
-        simp only [succTerm, PV1Term.rename, PV1Term.subst, vec1, liftRen, substOne,
-          Fin.cases_succ, Fin.cases_zero]
-        rfl
-      simp only [Sigma1bFormula.subst, PV1SharpFormula.rename,
-        PV1SharpFormula.subst, hq, h1, h2, hv1, bitNotLenTerm, PV1Term.rename, PV1Term.subst]
-      congr 1; congr 1; congr 1; congr 1; congr 1
-      funext j; fin_cases j <;> simp [vec2, h1, h2, C2]
+        rw [succTerm_rename, succTerm_subst]; rfl
+      simp only [Sigma1bFormula.subst, PV1SharpFormula.rename, PV1SharpFormula.subst,
+        bitNotLenTerm_rename, bitNotLenTerm_subst, hq, h1, h2, hv1]
+      rfl
+    have hvar0 : (Fin.cases (.var 0) (fun i => PV1Term.var (b := false) i.succ.succ)) =
+        (fun i : Fin (ctx + 1) => PV1Term.var (skip1 i)) := by
+      funext i; cases i using Fin.cases <;> rfl
     have hcost_var0 : P.cost.subst (Fin.cases (.var 0) (fun i => .var i.succ.succ)) = costS := by
-      have hsub : (Fin.cases (.var 0) (fun i => PV1Term.var (b := false) i.succ.succ)) =
-          (fun i : Fin (ctx + 1) => PV1Term.var (skip1 i)) := by
-        funext i; cases i using Fin.cases <;> rfl
-      rw [hsub]
-      change P.cost.subst (fun i => PV1Term.var (skip1 i)) = P.cost.rename skip1
-      induction P.cost with
-      | var _ => rfl
-      | app f args ih => simp only [PV1Term.subst, PV1Term.rename]; congr 1; funext j; exact ih j
+      rw [hvar0]; exact term_subst_var_comp skip1 P.cost
     have hopt_var0 : P.isLocalOptForm.subst (Fin.cases (.var 0) (fun i => .var i.succ.succ)) =
         P.isLocalOptForm.rename skip1 := by
-      have hsub : (Fin.cases (.var 0) (fun i => PV1Term.var (b := false) i.succ.succ)) =
-          (fun i : Fin (ctx + 1) => PV1Term.var (skip1 i)) := by
-        funext i; cases i using Fin.cases <;> rfl
-      rw [hsub]
-      simp only [PV1PLSInstance.isLocalOptForm, PV1SharpFormula.subst, PV1SharpFormula.rename]
-      have ht : ∀ t : PV1Term false (ctx + 1),
-          t.subst (fun i => PV1Term.var (skip1 i)) = t.rename skip1 := by
-        intro t; induction t with
-        | var _ => rfl
-        | app f args ih => simp only [PV1Term.subst, PV1Term.rename]; congr 1; funext j; exact ih j
-      rw [ht, ht]
+      rw [hvar0]; exact sharp_subst_var_comp skip1 P.isLocalOptForm
     have hcost_next : P.cost.subst (Fin.cases sNew (fun i => .var i.succ.succ)) = costNext := by
       simp only [costNext, PV1PLSInstance.nextCost, PV1Term.rename_subst]
       congr 1; funext i; cases i using Fin.cases <;> rfl
@@ -1874,10 +1870,7 @@ def pls_totality_provable_in_t12 {ctx : Nat} (P : PV1PLSInstance ctx) :
       · refine .bExR sNew ?_ ?_
         · -- sNew ≤ B2 via minLeRight
           have hsNew : sNew = minTerm (P.nextRaw.rename skip1) B2 := by
-            simp only [sNew, PV1PLSInstance.next, minTerm, condTerm, PV1Term.rename, B2]
-            congr 1; funext j; fin_cases j <;> simp [vec3, vec2, PV1Term.rename, PV1Term.rename_rename]
-            · funext k; fin_cases k <;> simp [vec2, PV1Term.rename_rename]; rfl
-            · rfl
+            simp only [sNew, PV1PLSInstance.next, minTerm_rename, B2, PV1Term.rename_rename]; rfl
           rw [hsNew]
           exact .basicAx (.minLeRight (P.nextRaw.rename skip1) B2)
         · -- Body at sNew: cost(sNew) ≤ C2 ∧ succ(a) ≤ bitNotLen(C2, cost(sNew))
@@ -1898,33 +1891,25 @@ def pls_totality_provable_in_t12 {ctx : Nat} (P : PV1PLSInstance ctx) :
   rw [hψ_subst t]
   refine .bExL ?_
   simp only [List.map]
+  have hopt_clean : (Sigma1bFormula.sharp (P.isLocalOptForm.rename (liftRen Fin.succ))).subst
+      (substOne (.var 0)) = .sharp P.isLocalOptForm := by
+    simp only [Sigma1bFormula.subst, PV1SharpFormula.subst_rename]
+    have hf : (fun i : Fin (ctx + 1) => substOne (b := false) (.var 0) (liftRen Fin.succ i)) =
+        PV1Term.var := by
+      funext i; cases i using Fin.cases <;> rfl
+    rw [hf, PV1SharpFormula.subst_var]
   refine .swapL (.sharpDisjL ?_ ?_)
   -- Case 1: already IsLocalOpt(s)
   · simp only [PV1PLSInstance.totalityFormula, Sigma1bFormula.rename]
     refine .bExR (.var 0) (.swapL .ax) ?_
-    have hopt : (Sigma1bFormula.sharp (P.isLocalOptForm.rename (liftRen Fin.succ))).subst
-        (substOne (.var 0)) = .sharp P.isLocalOptForm := by
-      simp only [Sigma1bFormula.subst, PV1SharpFormula.subst_rename]
-      have hf : (fun i : Fin (ctx + 1) => substOne (b := false) (.var 0) (liftRen Fin.succ i)) =
-          PV1Term.var := by
-        funext i; cases i using Fin.cases <;> rfl
-      rw [hf, PV1SharpFormula.subst_var]
-    rw [hopt]; exact .ax
+    rw [hopt_clean]; exact .ax
   -- Case 2: cost(s) ≤ C' ∧ onesLen(C') ≤ bitNotLen(C', cost(s)) -> cost(s) = 0 -> cost(s) ≤ nextCost
   · simp only [PV1PLSInstance.totalityFormula, Sigma1bFormula.rename]
     let C1 : PV1Term false (ctx + 1) := C.rename Fin.succ
-    have ht1 : t.rename Fin.succ = onesLenTerm C1 := by
-      simp only [t, onesLenTerm, PV1Term.rename, C1]
+    have ht1 : t.rename Fin.succ = onesLenTerm C1 := onesLenTerm_rename Fin.succ C
     rw [ht1]
     refine .bExR (.var 0) (.swapL .ax) ?_
-    have hopt : (Sigma1bFormula.sharp (P.isLocalOptForm.rename (liftRen Fin.succ))).subst
-        (substOne (.var 0)) = .sharp P.isLocalOptForm := by
-      simp only [Sigma1bFormula.subst, PV1SharpFormula.subst_rename]
-      have hf : (fun i : Fin (ctx + 1) => substOne (b := false) (.var 0) (liftRen Fin.succ i)) =
-          PV1Term.var := by
-        funext i; cases i using Fin.cases <;> rfl
-      rw [hf, PV1SharpFormula.subst_var]
-    rw [hopt]
+    rw [hopt_clean]
     -- Derive cost(s) = 0 from bitNotTop
     refine .cut (.sharp (.eq P.cost zeroTerm))
       (.cut (.sharp (.impl (.conj (.le P.cost C1) (.le (onesLenTerm C1) (bitNotLenTerm C1 P.cost)))

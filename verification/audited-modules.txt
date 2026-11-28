@@ -8,6 +8,8 @@ PNP.AC0ParityLowerBound
 PNP.APC1ApproxCountingCore
 PNP.APC1RandomizedComplexity
 PNP.AbstractBehavioralSwitch
+PNP.AlgebraicNaturalProofsBarrier
+PNP.AlgebraicNaturalProofsCore
 PNP.AlgebrizationBarrier
 PNP.AnnotatedHeytingChecker
 PNP.AnnotatedLJChecker
@@ -141,6 +143,10 @@ PNP.BinaryUnionRelocation
 PNP.BinaryUnpairDriver
 PNP.BitLengthTFNPBridge
 PNP.BoundedAcceptance
+PNP.BoundedArithHierarchyConservativity
+PNP.BoundedArithHierarchyCore
+PNP.BoundedArithHierarchyPLSWitnessing
+PNP.BoundedArithHierarchyWitnessing
 PNP.BoundedArithmeticCollapseCore
 PNP.BoundedArithmeticCollapseKPT
 PNP.BoundedArithmeticCollapseTheorem
@@ -374,6 +380,9 @@ PNP.ProofComplexityGeneratorsCore
 PNP.PudlakCuttingPlanesLowerBound
 PNP.PudlakFinitisticConsistencyBounds
 PNP.PudlakRealMonotoneCore
+PNP.QuantifiedFregeG0AndG1Star
+PNP.QuantifiedFregeGCore
+PNP.QuantifiedFregeGEquiv
 PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax

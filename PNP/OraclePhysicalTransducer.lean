@@ -30,7 +30,6 @@ open PNP.BinaryBlock
 open PNP.RegisterMachineBlock
 open PNP.ClockedSearch
 
-set_option linter.unusedSimpArgs false
 set_option Elab.async false
 
 /-! ## Section 1: Two-Tape `OBlock` Combinators, Embeddings, and Streaming Gadgets -/
@@ -48,8 +47,7 @@ private def oEntry {k : Nat} (B : OBlock k) (base : Nat) (exits : Fin k → Nat)
   simp [oEntry, Nat.ne_of_gt h]
 
 private def OInstalled {k : Nat} (B : OBlock k) (p : Program) (base : Nat)
-    (exits : Fin k → Nat) : Prop :=
-  (∀ i : Fin k, exits i < p.length) ∧ base + B.len ≤ p.length ∧
+    (exits : Fin k → Nat) : Prop := (∀ i : Fin k, exits i < p.length) ∧ base + B.len ≤ p.length ∧
   ∀ j < B.len, GetElem?.getElem? p (base + j) = GetElem?.getElem? (B.rows base exits) j
 
 private theorem OInstalled.entry_lt {k : Nat} {B : OBlock k} {p : Program} {base : Nat}
@@ -75,11 +73,9 @@ private def OBlock.retarget {m k : Nat} (B : OBlock m) (f : Fin m → Fin k) : O
 
 private theorem OInstalled.retarget {m k : Nat} {B : OBlock m} {f : Fin m → Fin k} {p : Program}
     {base : Nat} {exits : Fin k → Nat} (h : OInstalled (B.retarget f) p base exits) :
-    OInstalled B p base (fun i => exits (f i)) :=
-  ⟨fun i => h.1 (f i), h.2.1, h.2.2⟩
+    OInstalled B p base (fun i => exits (f i)) := ⟨fun i => h.1 (f i), h.2.1, h.2.2⟩
 
-private def OBlock.seq {k : Nat} (B₁ : OBlock 1) (B₂ : OBlock k) : OBlock k :=
-  ⟨B₁.len + B₂.len, fun base exits =>
+private def OBlock.seq {k : Nat} (B₁ : OBlock 1) (B₂ : OBlock k) : OBlock k := ⟨B₁.len + B₂.len, fun base exits =>
     B₁.rows base (exits1 (oEntry B₂ (base + B₁.len) exits)) ++ B₂.rows (base + B₁.len) exits,
     fun _ _ => by simp [B₁.rows_length, B₂.rows_length]⟩
 
@@ -93,8 +89,7 @@ private theorem oEntry_seq {k : Nat} (B₁ : OBlock 1) (B₂ : OBlock k) (base :
 
 private theorem OInstalled.seq_right {k : Nat} {B₁ : OBlock 1} {B₂ : OBlock k} {p : Program}
     {base : Nat} {exits : Fin k → Nat} (h : OInstalled (B₁.seq B₂) p base exits) :
-    OInstalled B₂ p (base + B₁.len) exits :=
-  ⟨h.1, by have := h.2.1; simp [OBlock.seq] at this; omega, fun j hj => by
+    OInstalled B₂ p (base + B₁.len) exits := ⟨h.1, by have := h.2.1; simp [OBlock.seq] at this; omega, fun j hj => by
     have hr := h.2.2 (B₁.len + j) (by simp [OBlock.seq]; omega)
     rw [← Nat.add_assoc] at hr; rw [hr]; dsimp only [OBlock.seq]
     change GetElem?.getElem? (_ ++ _) _ = _
@@ -168,14 +163,12 @@ private theorem sym_encode_lt3 (s : Symbol) : Encodable.encode s < 3 := by
   | none => decide
   | some b => cases b <;> decide
 
-private def liftRowW (row : List BinaryMachine.Instruction) : List Instruction :=
-  (List.range 9).map fun idx =>
+private def liftRowW (row : List BinaryMachine.Instruction) : List Instruction := (List.range 9).map fun idx =>
     match GetElem?.getElem? row (idx / 3) with
     | some (next, op) => (next, next, op)
     | none => (0, 0, 0)
 
-private def liftRowQ (row : List BinaryMachine.Instruction) : List Instruction :=
-  (List.range 9).map fun idx =>
+private def liftRowQ (row : List BinaryMachine.Instruction) : List Instruction := (List.range 9).map fun idx =>
     match GetElem?.getElem? row (idx % 3) with
     | some (next, op) => (next, next, op + 5)
     | none => (0, 0, 0)
@@ -222,8 +215,7 @@ private theorem oEntry_liftQ {k : Nat} (B : Block k) (base : Nat) (exits : Fin k
     oEntry (liftQ B) base exits = entry B base exits := rfl
 
 private def isoBinProg {k : Nat} (B : Block k) (plen base : Nat) (exits : Fin k → Nat) :
-    BinaryMachine.Program :=
-  (List.range plen).map fun q =>
+    BinaryMachine.Program := (List.range plen).map fun q =>
     if base ≤ q ∧ q < base + B.len then
       (GetElem?.getElem? (B.rows base exits) (q - base)).getD []
     else []
@@ -293,8 +285,7 @@ private theorem liftW_exec {k : Nat} {B : Block k} {p : Program} {base : Nat}
     {exits : Fin k → Nat} (hinst : OInstalled (liftW B) p base exits) (A : Word → Bool)
     {q₀ qf t : Nat} {w₀ wf qt : Tape}
     (hex : Executes (BinaryMachine.step (isoBinProg B p.length base exits)) (q₀, w₀) t (qf, wf)) :
-    OracleTapeMachine.run p A t (q₀, (w₀, qt)) = (qf, (wf, qt)) :=
-  liftW_exec_cfg hinst A hex
+    OracleTapeMachine.run p A t (q₀, (w₀, qt)) = (qf, (wf, qt)) := liftW_exec_cfg hinst A hex
 
 private theorem liftQ_exec_cfg {k : Nat} {B : Block k} {p : Program} {base : Nat}
     {exits : Fin k → Nat} (hinst : OInstalled (liftQ B) p base exits) (A : Word → Bool)
@@ -339,7 +330,7 @@ private theorem liftQ_exec_cfg {k : Nat} {B : Block k} {p : Program} {base : Nat
       have hop11 : ins.2 + 5 ≠ 11 := by omega
       have hop5 : ¬(ins.2 + 5 ≤ 5) := by omega
       have hsub5 : ins.2 + 5 - 5 = ins.2 := by omega
-      simp [OracleTapeMachine.run, OracleTapeMachine.machine, hl, hop0, hop11, hnext_lt,
+      simp [OracleTapeMachine.run, OracleTapeMachine.machine, hl, hop11, hnext_lt,
         ordinary, hop5, hsub5, hact]
     rw [Nat.add_comm t 1, run_add, hstep1]; exact ih
 
@@ -347,8 +338,7 @@ private theorem liftQ_exec {k : Nat} {B : Block k} {p : Program} {base : Nat}
     {exits : Fin k → Nat} (hinst : OInstalled (liftQ B) p base exits) (A : Word → Bool)
     {q₀ qf t : Nat} {wt qt₀ qtf : Tape}
     (hex : Executes (BinaryMachine.step (isoBinProg B p.length base exits)) (q₀, qt₀) t (qf, qtf)) :
-    OracleTapeMachine.run p A t (q₀, (wt, qt₀)) = (qf, (wt, qtf)) :=
-  liftQ_exec_cfg hinst A hex
+    OracleTapeMachine.run p A t (q₀, (wt, qt₀)) = (qf, (wt, qtf)) := liftQ_exec_cfg hinst A hex
 
 /-! ### Tape-2 Unary Arena Gadgets and Tape-1 Streaming Gadgets -/
 
@@ -416,7 +406,7 @@ private theorem getD_set_ne {regs : List Nat} {i j : Nat} (hne : i ≠ j) (v : N
     (regs.set j v).getD i 0 = regs.getD i 0 := by
   by_cases hi : i < regs.length
   · by_cases hj : j < regs.length
-    · simp [List.getD_eq_getElem?_getD, hi, hj, List.getElem_set, Ne.symm hne]
+    · simp [List.getD_eq_getElem?_getD, hi, Ne.symm hne]
     · rw [List.set_eq_of_length_le (Nat.le_of_not_lt hj)]
   · have hi' : ¬(i < (regs.set j v).length) := by simp [hi]
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none (Nat.le_of_not_lt hi),
@@ -431,27 +421,26 @@ private theorem sum_set_le_add (regs : List Nat) (j v : Nat) :
     | zero => simp; omega
     | succ j => have := ih j; simp; omega
 
-private theorem list_set_comm_ne : ∀ (l : List Nat) {i j : Nat}, i ≠ j → ∀ (a b : Nat),
-    (l.set i a).set j b = (l.set j b).set i a
-  | [], _, _, _, _, _ => rfl
-  | _ :: _, 0, 0, hne, _, _ => absurd rfl hne
-  | _ :: _, 0, _ + 1, _, _, _ => rfl
-  | _ :: _, _ + 1, 0, _, _, _ => rfl
-  | x :: ls, _ + 1, _ + 1, hne, a, b =>
-      congrArg (x :: ·) (list_set_comm_ne ls (fun h => hne (congrArg Nat.succ h)) a b)
+private theorem list_set_comm_ne (l : List Nat) {i j : Nat} (hne : i ≠ j) (a b : Nat) :
+    (l.set i a).set j b = (l.set j b).set i a := by
+  induction l generalizing i j with
+  | nil => rfl
+  | cons x ls ih =>
+      rcases i, j with ⟨_ | i', _ | j'⟩
+      · exact absurd rfl hne
+      · rfl
+      · rfl
+      · exact congrArg (x :: ·) (ih fun h => hne (congrArg Nat.succ h))
 
-private theorem nat_lt_of_ble {a b : Nat} (h : Nat.ble (a + 1) b = true) : a < b :=
-  Nat.le_of_ble_eq_true h
+private theorem nat_lt_of_ble {a b : Nat} (h : Nat.ble (a + 1) b = true := by rfl) : a < b := Nat.le_of_ble_eq_true h
 
-private theorem nat_le_of_ble {a b : Nat} (h : Nat.ble a b = true) : a ≤ b :=
-  Nat.le_of_ble_eq_true h
+private theorem nat_le_of_ble {a b : Nat} (h : Nat.ble a b = true := by rfl) : a ≤ b := Nat.le_of_ble_eq_true h
 
-private theorem nat_ne_of_beq {a b : Nat} (h : Nat.beq a b = false) : a ≠ b :=
+private theorem nat_ne_of_beq {a b : Nat} (h : Nat.beq a b = false := by rfl) : a ≠ b :=
   fun heq => by subst heq; simp at h
 
 private theorem getD_set_ne_b {regs : List Nat} {i j : Nat} (h : Nat.beq i j = false) (v : Nat) :
-    (regs.set j v).getD i 0 = regs.getD i 0 :=
-  getD_set_ne (nat_ne_of_beq h) v
+    (regs.set j v).getD i 0 = regs.getD i 0 := getD_set_ne (nat_ne_of_beq h) v
 
 private theorem getD_set2_ne_b {regs : List Nat} {i j1 j2 : Nat}
     (h1 : Nat.beq i j1 = false) (h2 : Nat.beq i j2 = false) (v1 v2 : Nat) :
@@ -477,12 +466,10 @@ private theorem getD_set5_ne_b {regs : List Nat} {i j1 j2 j3 j4 j5 : Nat}
 
 private theorem getD_set_same32 {regs : List Nat} (hlen : regs.length = 32) {j : Nat}
     (hj : Nat.ble (j + 1) 32 = true) (v : Nat) :
-    (regs.set j v).getD j 0 = v :=
-  getD_set_same (hlen ▸ nat_lt_of_ble hj) v
+    (regs.set j v).getD j 0 = v := getD_set_same (hlen ▸ nat_lt_of_ble hj) v
 
 private theorem list_set_comm_ne_b (l : List Nat) {i j : Nat} (h : Nat.beq i j = false) (a b : Nat) :
-    (l.set i a).set j b = (l.set j b).set i a :=
-  list_set_comm_ne l (nat_ne_of_beq h) a b
+    (l.set i a).set j b = (l.set j b).set i a := list_set_comm_ne l (nat_ne_of_beq h) a b
 
 private theorem sum_set_le_of {u : List Nat} (j : Nat) {v V S : Nat}
     (hu : u.sum ≤ S) (hv : v ≤ V) : (u.set j v).sum ≤ S + V :=
@@ -490,8 +477,7 @@ private theorem sum_set_le_of {u : List Nat} (j : Nat) {v V S : Nat}
 
 private theorem sum_set2_le_of {u : List Nat} (j1 j2 : Nat) {v1 v2 V1 V2 S : Nat}
     (hu : u.sum ≤ S) (h1 : v1 ≤ V1) (h2 : v2 ≤ V2) :
-    ((u.set j1 v1).set j2 v2).sum ≤ S + V1 + V2 :=
-  sum_set_le_of j2 (sum_set_le_of j1 hu h1) h2
+    ((u.set j1 v1).set j2 v2).sum ≤ S + V1 + V2 := sum_set_le_of j2 (sum_set_le_of j1 hu h1) h2
 
 private theorem sum_set3_le_of {u : List Nat} (j1 j2 j3 : Nat) {v1 v2 v3 V1 V2 V3 S : Nat}
     (hu : u.sum ≤ S) (h1 : v1 ≤ V1) (h2 : v2 ≤ V2) (h3 : v3 ≤ V3) :
@@ -617,8 +603,7 @@ private theorem clearSlot_exec {p : Program} {S j base : Nat} {exits : Fin 1 →
       rw [Nat.succ_mul]; omega
     · rw [run_add, hrun1]; exact hrun2
 
-private def moveAdd2 (S src d1 d2 : Nat) : OBlock 1 :=
-  OBlock.loop ((regDec S src).seq2
+private def moveAdd2 (S src d1 d2 : Nat) : OBlock 1 := OBlock.loop ((regDec S src).seq2
     (OBlock.nop.retarget (fun _ => 0))
     (((regInc S d1).seq (regInc S d2)).retarget (fun _ => 1)))
 
@@ -708,15 +693,15 @@ private theorem moveAdd2_exec {p : Program} {S src d1 d2 base : Nat} {exits : Fi
       have hent1 : exits2 (oEntry (OBlock.nop.retarget (fun _ => (0 : Fin 2))) (base + (regDec S src).len) (exits2 (exits 0) base))
           (oEntry (((regInc S d1).seq (regInc S d2)).retarget (fun _ => (1 : Fin 2)))
             (base + (regDec S src).len + (OBlock.nop.retarget (fun _ => (0 : Fin 2))).len) (exits2 (exits 0) base)) 1 =
-          base + (regDec S src).len := by simp [oEntry]
+          base + (regDec S src).len := oEntry_of_pos (Nat.add_pos_left (regInc_len_pos _ _) _) _ _
       simp only [OBlock.retarget_len, OBlock.nop_len, Nat.add_zero] at hrun2 hrun3
       rw [hent1]
       have hent2 : oEntry (regInc S d2) (base + (regDec S src).len + (regInc S d1).len)
-          (fun _ => exits2 (exits 0) base 1) = base + (regDec S src).len + (regInc S d1).len := by simp [oEntry]
+          (fun _ => exits2 (exits 0) base 1) = base + (regDec S src).len + (regInc S d1).len :=
+        oEntry_of_pos (regInc_len_pos _ _) _ _
       rw [run_add, hrun2, exits1_app, hent2, run_add, hrun3, exits2_one]; exact hrun4
 
-private def moveAdd1 (S src dst : Nat) : OBlock 1 :=
-  OBlock.loop ((regDec S src).seq2
+private def moveAdd1 (S src dst : Nat) : OBlock 1 := OBlock.loop ((regDec S src).seq2
     (OBlock.nop.retarget (fun _ => 0))
     ((regInc S dst).retarget (fun _ => 1)))
 
@@ -790,8 +775,7 @@ private theorem moveAdd1_exec {p : Program} {S src dst base : Nat} {exits : Fin 
       simp only [OBlock.retarget_len, OBlock.nop_len, Nat.add_zero] at hrun2
       rw [hent, run_add, hrun2, exits2_one]; exact hrun3
 
-private def copyToScratch (S src dst tmp : Nat) : OBlock 1 :=
-  (moveAdd2 S src dst tmp).seq (moveAdd1 S tmp src)
+private def copyToScratch (S src dst tmp : Nat) : OBlock 1 := (moveAdd2 S src dst tmp).seq (moveAdd1 S tmp src)
 
 @[simp] private theorem copyToScratch_len_pos (S src dst tmp : Nat) :
     0 < (copyToScratch S src dst tmp).len := by simp [copyToScratch]
@@ -841,15 +825,11 @@ private theorem copyToScratch_exec {p : Program} {S src dst tmp base : Nat} {exi
       set_eq_self_of_getD (hqt.1 ▸ htmp) htmp0, set_eq_self_of_getD (hqt.1 ▸ hsrc) rfl]
   rw [hregs_eq] at hr2
   refine ⟨t1 + t2, qt', ?_, hr2, ?_⟩
-  · have ht1' : t1 ≤ (v + 1) * (12 * regs.sum + 15 * S + 18) :=
-      le_trans ht1 (Nat.mul_le_mul_left _ (by omega))
-    have ht2' : t2 ≤ (v + 1) * (8 * regs.sum + 10 * S + 12) :=
-      le_trans ht2 (Nat.mul_le_mul_left _ (by omega))
+  · have ht1' : t1 ≤ (v + 1) * (12 * regs.sum + 15 * S + 18) := le_trans ht1 (Nat.mul_le_mul_left _ (by omega))
+    have ht2' : t2 ≤ (v + 1) * (8 * regs.sum + 10 * S + 12) := le_trans ht2 (Nat.mul_le_mul_left _ (by omega))
     calc t1 + t2
-        ≤ (v + 1) * (12 * regs.sum + 15 * S + 18) + (v + 1) * (8 * regs.sum + 10 * S + 12) :=
-          Nat.add_le_add ht1' ht2'
-      _ = (v + 1) * ((12 * regs.sum + 15 * S + 18) + (8 * regs.sum + 10 * S + 12)) :=
-          (Nat.mul_add _ _ _).symm
+        ≤ (v + 1) * (12 * regs.sum + 15 * S + 18) + (v + 1) * (8 * regs.sum + 10 * S + 12) := Nat.add_le_add ht1' ht2'
+      _ = (v + 1) * ((12 * regs.sum + 15 * S + 18) + (8 * regs.sum + 10 * S + 12)) := (Nat.mul_add _ _ _).symm
       _ = (v + 1) * (20 * regs.sum + 25 * S + 30) := by congr 1; omega
   · rw [run_add, hrun1, exits1_app, oEntry_of_pos (moveAdd1_len_pos _ _ _)]; exact hrun2
 
@@ -886,10 +866,9 @@ private theorem pad3_getD_lt {U j : Nat} {user : List Nat} (hU : user.length = U
 
 private theorem pad3_set_lt {U j : Nat} {user : List Nat} (hU : user.length = U) (hj : j < U)
     (a b c v : Nat) : (user ++ [a, b, c]).set j v = user.set j v ++ [a, b, c] := by
-  subst hU; simp [List.set_append, hj]
+  subst hU; simp [hj]
 
-private def subScratchLoop (S s0 s1 : Nat) : OBlock 1 :=
-  OBlock.loop ((regDec S s0).seq2
+private def subScratchLoop (S s0 s1 : Nat) : OBlock 1 := OBlock.loop ((regDec S s0).seq2
     (OBlock.nop.retarget (fun _ => 0))
     ((regDec S s1).retarget (fun _ => 1)))
 
@@ -931,9 +910,8 @@ private theorem subScratchLoop_exec {p : Program} {U base : Nat} {exits : Fin 1 
         OracleTapeMachine.run p A t2 (base + (regDec (U + 3) U).len, (wt, q1)) = (base, (wt, q2)) := by
       cases vb with
       | zero =>
-        obtain ⟨t2, q2, ht2, hr2, hrun2⟩ :=
-          regDec_exec_zero hd1' A wt hr1 (by omega) (pad3_getD_1 hU va 0 0)
-        have hs : (user ++ [va, 0, 0]).sum = user.sum + va + 0 := by simp [Nat.add_assoc]
+        obtain ⟨t2, q2, ht2, hr2, hrun2⟩ := regDec_exec_zero hd1' A wt hr1 (by omega) (pad3_getD_1 hU va 0 0)
+        have hs : (user ++ [va, 0, 0]).sum = user.sum + va + 0 := by simp
         exact ⟨t2, q2, by rw [hs] at ht2; exact ht2, hr2, hrun2⟩
       | succ vb' =>
         have hp1 : 0 < (user ++ [va, vb' + 1, 0]).getD (U + 1) 0 := by rw [pad3_getD_1 hU]; omega
@@ -953,8 +931,7 @@ private theorem subScratchLoop_exec {p : Program} {U base : Nat} {exits : Fin 1 
       rw [Nat.succ_mul]; omega
     · rw [run_add, hrun1, hent1, run_add, hrun2]; exact hrun3
 
-private def cmpLtBlock (U a b : Nat) : OBlock 2 :=
-  let S := U + 3
+private def cmpLtBlock (U a b : Nat) : OBlock 2 := let S := U + 3
   (copyToScratch S a U (U + 2)).seq
     ((copyToScratch S b (U + 1) (U + 2)).seq
       ((subScratchLoop S U (U + 1)).seq
@@ -964,6 +941,15 @@ private def cmpLtBlock (U a b : Nat) : OBlock 2 :=
 
 @[simp] private theorem cmpLtBlock_len_pos (U a b : Nat) : 0 < (cmpLtBlock U a b).len := by
   simp [cmpLtBlock]
+
+private theorem cmpLt_step45_le {t4 t5 va vb us U : Nat} (hlt : va < vb) (hvb : vb ≤ us)
+    (ht4 : t4 ≤ 2 * (us + (vb - va)) + 5 * (U + 3) + 6)
+    (ht5 : t5 ≤ (vb - va - 1 + 1) * (2 * (us + (vb - va - 1)) + 5 * (U + 3) + 6)) :
+    t4 + t5 ≤ (us + 1) * (40 * us + 25 * (U + 3) + 40) := by
+  have ht5' : t5 ≤ (vb - va - 1 + 1) * (8 * us + 5 * (U + 3) + 6) := le_trans ht5 (Nat.mul_le_mul_left _ (by omega))
+  have ht4' : t4 ≤ 1 * (8 * us + 5 * (U + 3) + 6) := by omega
+  have h45 : t4 + t5 ≤ (vb - va - 1 + 1 + 1) * (8 * us + 5 * (U + 3) + 6) := by rw [Nat.add_mul]; omega
+  exact le_trans h45 (Nat.mul_le_mul (by omega) (by omega))
 
 private theorem cmpLtBlock_exec {p : Program} {U a b base : Nat} {exits : Fin 2 → Nat}
     (h : OInstalled (cmpLtBlock U a b) p base exits) (A : Word → Bool)
@@ -999,7 +985,7 @@ private theorem cmpLtBlock_exec {p : Program} {U a b base : Nat} {exits : Fin 2 
   rw [pad3_getD_lt hU ha, pad3_set_0 hU] at hq1
   obtain ⟨t2, q2, ht2, hq2, hrun2⟩ := copyToScratch_exec hc2 A (by omega) (by omega) (by omega)
     (by omega) (by omega) (by omega) wt hq1 (pad3_getD_1 hU va 0 0) (pad3_getD_2 hU va 0 0)
-  have hsum_q1 : (user ++ [va, 0, 0]).sum = user.sum + va := by simp [Nat.add_assoc]
+  have hsum_q1 : (user ++ [va, 0, 0]).sum = user.sum + va := by simp
   rw [pad3_getD_lt hU hb, hsum_q1] at ht2
   rw [pad3_getD_lt hU hb, pad3_set_1 hU] at hq2
   obtain ⟨t3, q3, ht3, hq3, hrun3⟩ := subScratchLoop_exec hsub A hU wt va vb hq2
@@ -1010,19 +996,20 @@ private theorem cmpLtBlock_exec {p : Program} {U a b base : Nat} {exits : Fin 2 
         ((regDec (U + 3) (U + 1)).seq2 (OBlock.nop.retarget (fun _ => 0))
           ((clearSlot (U + 3) (U + 1)).retarget (fun _ => 1)))))
       (base + (copyToScratch (U + 3) a U (U + 2)).len) exits =
-      base + (copyToScratch (U + 3) a U (U + 2)).len := by simp [oEntry]
+      base + (copyToScratch (U + 3) a U (U + 2)).len :=
+    oEntry_of_pos (Nat.add_pos_left (copyToScratch_len_pos _ _ _ _) _) _ _
   have hb2 : oEntry ((subScratchLoop (U + 3) U (U + 1)).seq
       ((regDec (U + 3) (U + 1)).seq2 (OBlock.nop.retarget (fun _ => 0))
         ((clearSlot (U + 3) (U + 1)).retarget (fun _ => 1))))
       (base + (copyToScratch (U + 3) a U (U + 2)).len + (copyToScratch (U + 3) b (U + 1) (U + 2)).len) exits =
-      base + (copyToScratch (U + 3) a U (U + 2)).len + (copyToScratch (U + 3) b (U + 1) (U + 2)).len := by
-    simp [oEntry]
+      base + (copyToScratch (U + 3) a U (U + 2)).len + (copyToScratch (U + 3) b (U + 1) (U + 2)).len :=
+    oEntry_of_pos (Nat.add_pos_left (subScratchLoop_len_pos _ _ _) _) _ _
   have hb3 : oEntry ((regDec (U + 3) (U + 1)).seq2 (OBlock.nop.retarget (fun _ => 0))
-      ((clearSlot (U + 3) (U + 1)).retarget (fun _ => 1))) b3 exits = b3 := by simp [oEntry]
+      ((clearSlot (U + 3) (U + 1)).retarget (fun _ => 1))) b3 exits = b3 :=
+    oEntry_of_pos (Nat.add_pos_left (Nat.add_pos_left (regDec_len_pos _ _) _) _) _ _
   have hsum_q3 : (user ++ [0, vb - va, 0]).sum = user.sum + (vb - va) := by simp
   set M := (user.sum + 1) * (40 * user.sum + 25 * (U + 3) + 40)
-  have h4M : 4 * M = 4 * (user.sum + 1) * (40 * user.sum + 25 * (U + 3) + 40) :=
-    (Nat.mul_assoc 4 _ _).symm
+  have h4M : 4 * M = 4 * (user.sum + 1) * (40 * user.sum + 25 * (U + 3) + 40) := (Nat.mul_assoc 4 _ _).symm
   have hb_t1 : t1 ≤ M := le_trans ht1 (Nat.mul_le_mul (by omega) (by omega))
   have hb_t2 : t2 ≤ M := le_trans ht2 (Nat.mul_le_mul (by omega) (by omega))
   have hb_t3 : t3 ≤ M := le_trans ht3 (Nat.mul_le_mul (by omega) (by omega))
@@ -1036,19 +1023,13 @@ private theorem cmpLtBlock_exec {p : Program} {U a b base : Nat} {exits : Fin 2 
     have hs5 : (user ++ [0, rem, 0]).sum = user.sum + rem := by simp
     rw [pad3_getD_1 hU, hs5] at ht5
     simp only [OBlock.retarget_len, OBlock.nop_len, Nat.add_zero] at hrun5
-    have hent4 : exits2
-        (oEntry (OBlock.nop.retarget (fun _ => (0 : Fin 2))) (b3 + (regDec (U + 3) (U + 1)).len) exits)
+    have hent4 : exits2 (oEntry (OBlock.nop.retarget (fun _ => (0 : Fin 2))) (b3 + (regDec (U + 3) (U + 1)).len) exits)
         (oEntry ((clearSlot (U + 3) (U + 1)).retarget (fun _ => (1 : Fin 2)))
           (b3 + (regDec (U + 3) (U + 1)).len + (OBlock.nop.retarget (fun _ => (0 : Fin 2))).len) exits) 1 =
-        b3 + (regDec (U + 3) (U + 1)).len := by simp [oEntry]
-    have hb_t45 : t4 + t5 ≤ M := by
-      have hrem_lt : rem + 1 ≤ user.sum := by omega
-      have ht5' : t5 ≤ rem.succ * (4 * user.sum + 5 * (U + 3) + 6) :=
-        le_trans ht5 (Nat.mul_le_mul_left _ (by omega))
-      have ht4' : t4 ≤ 1 * (4 * user.sum + 5 * (U + 3) + 6) := by omega
-      have h45 : t4 + t5 ≤ (rem.succ + 1) * (4 * user.sum + 5 * (U + 3) + 6) := by
-        rw [Nat.add_mul]; omega
-      exact le_trans h45 (Nat.mul_le_mul (by omega) (by omega))
+        b3 + (regDec (U + 3) (U + 1)).len := by
+      simp only [exits2, OBlock.retarget_len, OBlock.nop_len, Nat.add_zero]
+      exact oEntry_of_pos ((OBlock.retarget_len _ _).symm ▸ clearSlot_len_pos _ _) _ _
+    have hb_t45 : t4 + t5 ≤ M := cmpLt_step45_le hlt hvb_le ht4 ht5
     refine ⟨t1 + (t2 + (t3 + (t4 + t5))), qt', by rw [← h4M]; omega, ⟨hU, hq5⟩, ?_⟩
     simp only [hlt, ↓reduceIte]
     rw [run_add, hrun1, exits1_app, hb1, run_add, hrun2, exits1_app, hb2,
@@ -1073,8 +1054,7 @@ private theorem run_seq {p : Program} {A : Word → Bool} {t1 t2 : Nat} {c0 c1 c
     OracleTapeMachine.run p A (t1 + t2) c0 = c2 := by
   rw [run_add, h1, h2]
 
-private def emitBitBlock (b : Bool) : OBlock 1 :=
-  liftW ((Block.atom (if b then 5 else 4)).seq (Block.atom 2))
+private def emitBitBlock (b : Bool) : OBlock 1 := liftW ((Block.atom (if b then 5 else 4)).seq (Block.atom 2))
 
 @[simp] private theorem emitBitBlock_len (b : Bool) : (emitBitBlock b).len = 2 := rfl
 
@@ -1095,7 +1075,7 @@ private theorem emitBitBlock_exec {p : Program} {b : Bool} {base : Nat} {exits :
   have hs2 := Block.atom_exec ha2 (t := (L, some b, blanks nr))
     (t' := (some b :: L, none, blanks (nr - 1))) (by simp [BinaryMachine.action, hbnr])
   have hex := execComp (by simpa [entry] using hs1) hs2
-  refine ⟨(some b :: L, none, blanks (nr - 1)), ⟨nr - 1, by simp [L, List.append_assoc]⟩, ?_⟩
+  refine ⟨(some b :: L, none, blanks (nr - 1)), ⟨nr - 1, by simp [L]⟩, ?_⟩
   exact liftW_exec h A hex
 
 private def skipBitsStay : Block 1 := Block.loop (Block.branch3 (0, 3) (1, 1) (1, 1))
@@ -1124,8 +1104,7 @@ private theorem skipBitsStay_exec {p : BinaryMachine.Program} {base : Nat} {exit
     simpa [List.map_append, List.reverse_append, List.append_assoc, Nat.add_comm 1] using
       execComp hs1' hs2
 
-private def rewindToX0 : Block 1 :=
-  (Block.atom 1).seq (skipBitsLeft.seq (skipBitsStay.seq (Block.atom 2)))
+private def rewindToX0 : Block 1 := (Block.atom 1).seq (skipBitsLeft.seq (skipBitsStay.seq (Block.atom 2)))
 
 @[simp] private theorem rewindToX0_len : rewindToX0.len = 4 := rfl
 
@@ -1161,8 +1140,7 @@ private theorem rewindToX0_exec {p : BinaryMachine.Program} {base : Nat} {exits 
   have ht : 1 + ((out.length + 1) + ((x.length + 1) + 1)) = out.length + x.length + 4 := by omega
   rwa [ht] at hall
 
-private def advanceXLoop (S : Nat) : OBlock 1 :=
-  OBlock.loop ((regDec S (S - 3)).seq2
+private def advanceXLoop (S : Nat) : OBlock 1 := OBlock.loop ((regDec S (S - 3)).seq2
     (OBlock.nop.retarget (fun _ => 0))
     ((liftW (Block.branch3 (k := 2) (1, 3) (1, 2) (1, 2))).retarget (fun _ => 1)))
 
@@ -1212,7 +1190,9 @@ private theorem advanceXLoop_exec {p : Program} {U base : Nat} {exits : Fin 1 �
         (oEntry (OBlock.nop.retarget (fun _ => (0 : Fin 2))) (base + (regDec (U + 3) U).len) (exits2 (exits 0) base))
         (oEntry ((liftW (Block.branch3 (k := 2) (1, 3) (1, 2) (1, 2))).retarget (fun _ => (1 : Fin 2)))
           (base + (regDec (U + 3) U).len + (OBlock.nop.retarget (fun _ => (0 : Fin 2))).len) (exits2 (exits 0) base)) 1 =
-        base + (regDec (U + 3) U).len := by simp [oEntry]
+        base + (regDec (U + 3) U).len := by
+      simp only [exits2, OBlock.retarget_len, OBlock.nop_len, Nat.add_zero]
+      exact oEntry_of_pos ((OBlock.retarget_len _ _).symm ▸ Nat.zero_lt_one) _ _
     have hb_iso := isoBinProg_installed hbr'.1 hbr'.2.1
     let yk1 := ((x.drop (k + 1)).map some) ++ R_out
     let wk1 : Tape := (((x.take (k + 1)).map some).reverse ++ [none], yk1.head?.getD none, yk1.tail)
@@ -1249,8 +1229,7 @@ private theorem advanceXLoop_exec {p : Program} {U base : Nat} {exits : Fin 1 �
       rw [Nat.succ_mul]; omega
     · exact run_seq hrun1 (by rw [hent1]; exact run_seq hw_step hrun2)
 
-private def returnFromX : Block 1 :=
-  skipBitsRight.seq ((Block.atom 2).seq skipBitsRight)
+private def returnFromX : Block 1 := skipBitsRight.seq ((Block.atom 2).seq skipBitsRight)
 
 @[simp] private theorem returnFromX_len : returnFromX.len = 3 := rfl
 
@@ -1293,8 +1272,7 @@ private theorem returnFromX_exec {p : BinaryMachine.Program} {base : Nat} {exits
     (execComp (by simpa [yo, entry, Nat.add_assoc] using h2)
       (by simpa [yo, Nat.add_assoc] using h3))
 
-private def readXBlock (U idx dst : Nat) : OBlock 1 :=
-  let S := U + 3
+private def readXBlock (U idx dst : Nat) : OBlock 1 := let S := U + 3
   (copyToScratch S idx U (U + 2)).seq
     ((clearSlot S dst).seq
       ((liftW rewindToX0).seq
@@ -1327,7 +1305,7 @@ private theorem readXBlock_exec {p : Program} {U idx dst base : Nat} {exits : Fi
   set v := user.getD idx 0
   have hv_le : v ≤ user.sum := by
     have hlt : idx < user.length := hU ▸ hidx
-    have : v = user[idx] := by simp [v, List.getD_eq_getElem?_getD, hlt]
+    have : v = user[idx] := by dsimp only [v]; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]; rfl
     rw [this]; exact List.le_sum_of_mem (List.getElem_mem hlt)
   obtain ⟨t1, q1, ht1, hq1, hrun1⟩ := copyToScratch_exec hc1 A (by omega) (by omega) (by omega)
     (by omega) (by omega) (by omega) wt hqt (pad3_getD_0 hU 0 0 0) (pad3_getD_2 hU 0 0 0)
@@ -1344,7 +1322,7 @@ private theorem readXBlock_exec {p : Program} {U idx dst base : Nat} {exits : Fi
     simpa [u0] using sum_set_le_add user dst 0
   have hdst_le : user.getD dst 0 ≤ user.sum := by
     have hlt : dst < user.length := hU ▸ hdst
-    have : user.getD dst 0 = user[dst] := by simp [List.getD_eq_getElem?_getD, hlt]
+    have : user.getD dst 0 = user[dst] := by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]; rfl
     rw [this]; exact List.le_sum_of_mem (List.getElem_mem hlt)
   let R_out := none :: ((out.map some) ++ blanks (nr + 1))
   have hrun3 : OracleTapeMachine.run p A (out.length + x.length + 4)
@@ -1384,9 +1362,9 @@ private theorem readXBlock_exec {p : Program} {U idx dst base : Nat} {exits : Fi
     · have hvx : v < x.length := by
         by_contra hnv
         simp [OracleCircuit.lookup, List.getElem?_eq_none (Nat.le_of_not_lt hnv)] at hbit
-      have hwv_hd : wv.2.1 = some true := by simp [wv, hhead_yv, hvx, hbit]
+      have hwv_hd : wv.2.1 = some true := by simp only [wv, hhead_yv, hvx, hbit, ↓reduceIte]
       have hex_b := Block.branch3_exec hbr_iso (t := wv) (t' := wv)
-        (by rcases wv with ⟨lw, hw, rw⟩; simp at hwv_hd; subst hwv_hd; simp [BinaryMachine.action, BinaryMachine.write])
+        (by rcases wv with ⟨lw, hw, rw⟩; simp only at hwv_hd; subst hwv_hd; simp [BinaryMachine.action, BinaryMachine.write])
       have hrun_b : OracleTapeMachine.run p A 1 (b5, (wv, q4)) = (b5 + 1, (wv, q4)) :=
         liftW_exec hbr A (qf := b5 + 1) (wf := wv) (by simpa [hwv_hd, oEntry] using hex_b)
       simp only [liftW_len, Block.branch3_len, OBlock.nop_len, Nat.add_zero] at hinc
@@ -1397,25 +1375,24 @@ private theorem readXBlock_exec {p : Program} {U idx dst base : Nat} {exits : Fi
       rw [hu0_gd, Nat.zero_add, pad3_set_lt hu0_len hdst, hset_u0] at hq5
       have hs_u0 : (u0 ++ [0, 0, 0]).sum = u0.sum := by simp
       rw [hs_u0] at ht_inc
-      have hb6_eq : exits1 b6 0 = b6 := rfl
       refine ⟨1 + t_inc, q5, by omega, by simpa [hbit] using hq5, ?_⟩
       exact run_seq hrun_b (by simpa [b6, oEntry] using hrun_inc)
-    · have hbit_f : OracleCircuit.lookup x v = false := by cases h : OracleCircuit.lookup x v <;> simp_all
+    · have hbit_f : OracleCircuit.lookup x v = false := Bool.eq_false_iff.mpr hbit
       have hwv_not_true : wv.2.1 = none ∨ wv.2.1 = some false := by
-        by_cases hvx : v < x.length <;> simp [wv, hhead_yv, hvx, hbit_f]
+        by_cases hvx : v < x.length <;>
+          simp only [wv, hhead_yv, hvx, hbit_f, ↓reduceIte, true_or, or_true]
       refine ⟨1, q4, by omega, by simpa [hbit_f, u0] using hq4,
         liftW_exec hbr A (qf := b6) (wf := wv) ?_⟩
       rcases hwv_not_true with h0 | h0 <;>
         (have hx0 := Block.branch3_exec hbr_iso (t := wv) (t' := wv)
-          (by rcases wv with ⟨lw, hw, rw⟩; simp at h0; subst h0; simp [BinaryMachine.action, BinaryMachine.write])
+          (by rcases wv with ⟨lw, hw, rw⟩; simp only at h0; subst h0; simp [BinaryMachine.action, BinaryMachine.write])
          simpa [h0, b6, oEntry] using hx0)
   obtain ⟨t5, q5, ht5, hq5, hrun5⟩ := hstep5
   obtain ⟨t6, ht6, hex6⟩ := returnFromX_exec (isoBinProg_installed hret.1 hret.2.1) x out v nr
   have hrun6 : OracleTapeMachine.run p A t6 (b6, (wv, q5)) = (exits 0, (wt, q5)) := by
     rw [hwt_eq]; exact liftW_exec hret A hex6
   set M := (user.sum + 1) * (20 * user.sum + 25 * (U + 3) + 40)
-  have h4M : 4 * M = 4 * (user.sum + 1) * (20 * user.sum + 25 * (U + 3) + 40) :=
-    (Nat.mul_assoc 4 _ _).symm
+  have h4M : 4 * M = 4 * (user.sum + 1) * (20 * user.sum + 25 * (U + 3) + 40) := (Nat.mul_assoc 4 _ _).symm
   have hb1 : t1 ≤ M := le_trans ht1 (Nat.mul_le_mul (by omega) (by omega))
   have hb2 : t2 ≤ M := le_trans ht2 (Nat.mul_le_mul (by omega) (by omega))
   have hb4 : t4 ≤ M := le_trans ht4 (Nat.mul_le_mul (by omega) (by omega))
@@ -1431,17 +1408,11 @@ private theorem readXBlock_exec {p : Program} {U idx dst base : Nat} {exits : Fi
     simpa [b1, oEntry] using hrun1
   have hrun2' : OracleTapeMachine.run p A t2 (b1, (wt, q1)) = (b2, (wt, q2)) := by
     simpa [b1, b2, oEntry] using hrun2
-  have hrun3' : OracleTapeMachine.run p A (out.length + x.length + 4) (b2, (wt, q2)) =
-      (b4, (([none], (((x.map some) ++ R_out).head?.getD none), (((x.map some) ++ R_out).tail)), q2)) := by
-    simpa [b1, b2, b4, Nat.add_assoc] using hrun3
   have hrun4' : OracleTapeMachine.run p A t4
       (b4, (([none], (((x.map some) ++ R_out).head?.getD none), (((x.map some) ++ R_out).tail)), q2)) =
       (b5, (wv, q4)) := by
     simpa [b1, b2, b4, b5, wv, yv, oEntry, Nat.add_assoc] using hrun4
-  have hrun5' : OracleTapeMachine.run p A t5 (b5, (wv, q4)) = (b6, (wv, q5)) := hrun5
-  have hrun6' : OracleTapeMachine.run p A t6 (b6, (wv, q5)) = (exits 0, (wt, q5)) := by
-    simpa [b1, b2, b4, b5, b6, Nat.add_assoc] using hrun6
-  exact run_seq hrun1' (run_seq hrun2' (run_seq hrun3' (run_seq hrun4' (run_seq hrun5' hrun6'))))
+  exact run_seq hrun1' (run_seq hrun2' (run_seq hrun3 (run_seq hrun4' (run_seq hrun5 hrun6))))
 
 /-! ### Stream Initialization (`initStream`) and Finalization (`finishStream`) -/
 
@@ -1483,8 +1454,7 @@ private theorem initArenaBin_exec {p : BinaryMachine.Program} {S base : Nat} {ex
     rw [har, ht] at hall
     exact hall
 
-private def initStream (U : Nat) : OBlock 1 :=
-  let S := U + 3
+private def initStream (U : Nat) : OBlock 1 := let S := U + 3
   (liftQ (initArenaBin S)).seq
     ((liftW ((Block.atom 1).seq (Block.atom 2))).seq
       (OBlock.loop ((liftW (Block.branch3 (k := 2) (0, 2) (1, 2) (1, 2))).seq2
@@ -1517,7 +1487,8 @@ private theorem initStream_exec {p : Program} {U base : Nat} {exits : Fin 1 → 
       (base + (2 * S + 1) + 2, (([none], xh, xt), q_init)) := by
     have he_lp : oEntry (OBlock.loop ((liftW (Block.branch3 (k := 2) (0, 2) (1, 2) (1, 2))).seq2
         (OBlock.nop.retarget (fun _ => 0)) ((regInc S 0).retarget (fun _ => 1))))
-        (base + (2 * S + 1) + 2) exits = base + (2 * S + 1) + 2 := by simp [oEntry]
+        (base + (2 * S + 1) + 2) exits = base + (2 * S + 1) + 2 :=
+      oEntry_of_pos (Nat.add_pos_left (Nat.zero_lt_one) _) _ _
     have hsetup' : OInstalled (liftW ((Block.atom 1).seq (Block.atom 2))) p
         (base + (2 * S + 1)) (exits1 (base + (2 * S + 1) + 2)) := by
       simpa [S, he_lp, Nat.add_assoc] using hsetup
@@ -1547,8 +1518,7 @@ private theorem initStream_exec {p : Program} {U base : Nat} {exits : Fin 1 → 
       have hs := Block.branch3_exec hbr_iso (t := (L, none, [])) (t' := (none :: L, none, []))
         (by simp [BinaryMachine.action, BinaryMachine.right])
       have hrun_end : OracleTapeMachine.run p A 1 (bL, ((L, none, []), qt)) =
-          (exits 0, ((none :: L, none, []), qt)) :=
-        liftW_exec hbr A (by simpa [oEntry, exits2] using hs)
+          (exits 0, ((none :: L, none, []), qt)) := liftW_exec hbr A (by simpa [oEntry, exits2] using hs)
       exact ⟨1, (none :: L, none, []), qt, by simp, by simp, by simpa using hqt, hrun_end⟩
     | cons b bs ih =>
       intro L cnt qt hqt
@@ -1575,8 +1545,7 @@ private theorem initStream_exec {p : Program} {U base : Nat} {exits : Fin 1 → 
   have hrep_S : List.replicate S 0 = 0 :: List.replicate (S - 1) 0 := by
     have : S = (S - 1) + 1 := by omega
     conv_lhs => rw [this, List.replicate_succ]
-  have hqt0 : RegTape S (0 :: List.replicate (S - 1) 0) q_init :=
-    ⟨by simp [S], 0, by rw [← hrep_S]⟩
+  have hqt0 : RegTape S (0 :: List.replicate (S - 1) 0) q_init := ⟨by simp [S], 0, by rw [← hrep_S]⟩
   obtain ⟨t3, wt', qt', ht3, hwt', hqt', hrun3⟩ := hscan x [none] 0 hqt0
   simp only [Nat.zero_add] at ht3 hqt'
   have huser_pad : (x.length :: List.replicate (S - 1) 0) =
@@ -1592,8 +1561,7 @@ private theorem initStream_exec {p : Program} {U base : Nat} {exits : Fin 1 → 
     dsimp [S]; omega
   · exact run_seq hrun1 (run_seq hrun2 hrun3)
 
-private def wipeBitsRight : Block 1 :=
-  Block.loop ((Block.branch3 (0, 2) (1, 3) (1, 3)).seq2
+private def wipeBitsRight : Block 1 := Block.loop ((Block.branch3 (0, 2) (1, 3) (1, 3)).seq2
     (Block.nop.retarget (fun _ => 0))
     ((Block.atom 2).retarget (fun _ => 1)))
 
@@ -1684,8 +1652,7 @@ private theorem finishStream_exec {p : Program} {U base : Nat} {exits : Fin 1 �
       | nil => exact ⟨[], nr, 0, by simp [wt', R_fin, blanks, List.replicate_succ], by simp [BinaryMachine.initial]⟩
       | cons b bs =>
         exact ⟨bs.map some, nr + 1, 0, by simp [wt', R_fin, blanks], by simp [BinaryMachine.initial]⟩
-  have heq_q : TapeEquiv (blanks nl, none, []) blank :=
-    ⟨⟨[], nl, 0, by simp [blanks], rfl⟩, rfl, BlankEq.refl _⟩
+  have heq_q : TapeEquiv (blanks nl, none, []) blank := ⟨⟨[], nl, 0, by simp [blanks], rfl⟩, rfl, BlankEq.refl _⟩
   refine ⟨((out.length + x.length + 4) + (2 * x.length + 1)) + tq, wt', (blanks nl, none, []),
     by omega, heq_w, heq_q, run_seq hrun_w hrun_q⟩
 
@@ -1698,8 +1665,7 @@ private theorem unitCost_mono {U p1 p2 xlen o1 o2 : Nat} (hp : p1 ≤ p2) (ho : 
     UnitCost U p1 xlen o1 ≤ UnitCost U p2 xlen o2 := by
   unfold UnitCost
   have hm : 4 * (p1 + 1) * (40 * p1 + 25 * (U + 3) + 40) ≤
-      4 * (p2 + 1) * (40 * p2 + 25 * (U + 3) + 40) :=
-    Nat.mul_le_mul (by omega) (by omega)
+      4 * (p2 + 1) * (40 * p2 + 25 * (U + 3) + 40) := Nat.mul_le_mul (by omega) (by omega)
   omega
 
 private structure SRuns (U : Nat) (x : Word) (B : OBlock 1)
@@ -1830,8 +1796,7 @@ private theorem sClear_runs {U j : Nat} {x : Word} {u : List Nat} {out : Word} {
   refine ⟨t, wt, qt', ?_, hw, ⟨by simp [hU], hq'⟩, ?_⟩
   · rw [Nat.one_mul]; unfold UnitCost
     have hm : (u.getD j 0 + 1) * (2 * u.sum + 5 * (U + 3) + 6) ≤
-        4 * (peak + 1) * (40 * peak + 25 * (U + 3) + 40) :=
-      Nat.mul_le_mul (by omega) (by omega)
+        4 * (peak + 1) * (40 * peak + 25 * (U + 3) + 40) := Nat.mul_le_mul (by omega) (by omega)
     omega
   · rw [oEntry_of_pos (clearSlot_len_pos _ _)]; exact hrun
 
@@ -1857,8 +1822,7 @@ private theorem sReadX_runs {U idx dst : Nat} {x : Word} {u : List Nat} {out : W
   refine ⟨t, wt, qt', ?_, hw, hq', hrun⟩
   rw [Nat.one_mul]; unfold UnitCost
   have hm : 4 * (u.sum + 1) * (20 * u.sum + 25 * (U + 3) + 40) ≤
-      4 * (peak + 1) * (40 * peak + 25 * (U + 3) + 40) :=
-    Nat.mul_le_mul (by omega) (by omega)
+      4 * (peak + 1) * (40 * peak + 25 * (U + 3) + 40) := Nat.mul_le_mul (by omega) (by omega)
   omega
 
 private theorem sReadX32_b {idx dst : Nat} {x : Word} {u : List Nat} {out : Word} {peak : Nat}
@@ -1869,8 +1833,7 @@ private theorem sReadX32_b {idx dst : Nat} {x : Word} {u : List Nat} {out : Word
   simp only [Bool.and_eq_true] at h
   exact sReadX_runs hlen (nat_lt_of_ble h.1) (nat_lt_of_ble h.2) hs
 
-private def sIfLt (U a b : Nat) (Bt Bf : OBlock 1) : OBlock 1 :=
-  (cmpLtBlock U a b).seq2 Bf Bt
+private def sIfLt (U a b : Nat) (Bt Bf : OBlock 1) : OBlock 1 := (cmpLtBlock U a b).seq2 Bf Bt
 
 private theorem sIfLt_runs {U a b : Nat} {x : Word} {Bt Bf : OBlock 1}
     {u u' : List Nat} {out out' : Word} {c peak : Nat}
@@ -1889,8 +1852,7 @@ private theorem sIfLt_runs {U a b : Nat} {x : Word} {Bt Bf : OBlock 1}
   have ht1' : t1 ≤ 1 * UnitCost U peak x.length out'.length := by
     rw [Nat.one_mul]; unfold UnitCost
     have hm : 4 * (u.sum + 1) * (40 * u.sum + 25 * (U + 3) + 40) ≤
-        4 * (peak + 1) * (40 * peak + 25 * (U + 3) + 40) :=
-      Nat.mul_le_mul (by omega) (by omega)
+        4 * (peak + 1) * (40 * peak + 25 * (U + 3) + 40) := Nat.mul_le_mul (by omega) (by omega)
     omega
   by_cases hlt : u.getD a 0 < u.getD b 0
   · simp only [hlt, ↓reduceIte, exits2_one] at hbranch hrun1
@@ -1899,13 +1861,11 @@ private theorem sIfLt_runs {U a b : Nat} {x : Word} {Bt Bf : OBlock 1}
     refine ⟨t1 + t2, w2, q2, by rw [Nat.add_mul]; omega, hw2, hq2, ?_⟩
     rw [hent]; exact run_seq hrun1 hr2
   · simp only [hlt, ↓reduceIte, exits2_zero] at hbranch hrun1
-    obtain ⟨t2, w2, q2, ht2, hw2, hq2, hr2⟩ :=
-      hbranch.exec p (base + (cmpLtBlock U a b).len) exits A wt q1 hbf hw hq1
+    obtain ⟨t2, w2, q2, ht2, hw2, hq2, hr2⟩ := hbranch.exec p (base + (cmpLtBlock U a b).len) exits A wt q1 hbf hw hq1
     refine ⟨t1 + t2, w2, q2, by rw [Nat.add_mul]; omega, hw2, hq2, ?_⟩
     rw [hent]; exact run_seq hrun1 hr2
 
-private def sForRange (U idx bound : Nat) (Bbody : OBlock 1) : OBlock 1 :=
-  (clearSlot (U + 3) idx).seq
+private def sForRange (U idx bound : Nat) (Bbody : OBlock 1) : OBlock 1 := (clearSlot (U + 3) idx).seq
     (OBlock.loop ((cmpLtBlock U idx bound).seq2
       (OBlock.nop.retarget (fun _ => 0))
       ((Bbody.seq (regInc (U + 3) idx)).retarget (fun _ => 1))))
@@ -1968,8 +1928,7 @@ private theorem sForRange_runs {U idx bound : Nat} {x : Word} {Bbody : OBlock 1}
     refine ⟨t1, wt, q1, ?_, hw, hq1, by rwa [hent]⟩
     simp only [Nat.zero_mul, Nat.add_zero, Nat.one_mul]; unfold UnitCost
     have hm : 4 * ((st N).1.sum + 1) * (40 * (st N).1.sum + 25 * (U + 3) + 40) ≤
-        4 * (peak + 1) * (40 * peak + 25 * (U + 3) + 40) :=
-      Nat.mul_le_mul (by omega) (by omega)
+        4 * (peak + 1) * (40 * peak + 25 * (U + 3) + 40) := Nat.mul_le_mul (by omega) (by omega)
     omega
   | succ rem ih =>
     intro i hi hli hgi hgb hgs
@@ -2008,8 +1967,7 @@ private theorem sForRange_runs {U idx bound : Nat} {x : Word} {Bbody : OBlock 1}
     have ht1' : t1 ≤ 1 * UnitCost U peak x.length (st N).2.length := by
       rw [Nat.one_mul]; unfold UnitCost
       have hm : 4 * ((st i).1.sum + 1) * (40 * (st i).1.sum + 25 * (U + 3) + 40) ≤
-          4 * (peak + 1) * (40 * peak + 25 * (U + 3) + 40) :=
-        Nat.mul_le_mul (by omega) (by omega)
+          4 * (peak + 1) * (40 * peak + 25 * (U + 3) + 40) := Nat.mul_le_mul (by omega) (by omega)
       omega
     have ht2' : t2 ≤ (c_step + 1) * UnitCost U peak x.length (st N).2.length :=
       le_trans ht2 (Nat.mul_le_mul_left _ (unitCost_mono (Nat.le_refl _) hrem_runs.out_mono))
@@ -2046,8 +2004,7 @@ private theorem sIncConst_runs {U dst : Nat} (c : Nat) {x : Word} {u : List Nat}
     rw [hu2_eq] at h2
     simpa [sIncConst, oRepSeq, Nat.add_comm 1 c] using sSeq_runs h1 h2
 
-private def sSetConst (U dst c : Nat) : OBlock 1 :=
-  (clearSlot (U + 3) dst).seq (sIncConst U dst c)
+private def sSetConst (U dst c : Nat) : OBlock 1 := (clearSlot (U + 3) dst).seq (sIncConst U dst c)
 
 private theorem sSetConst_runs {U dst : Nat} (c : Nat) {x : Word} {u : List Nat} {out : Word}
     {peak : Nat} (hlen : u.length = U) (hdst : dst < U) (hs : u.sum + c ≤ peak) :
@@ -2125,7 +2082,7 @@ private theorem sAddScaledConst_runs {U dst src tmp : Nat} (k : Nat) {x : Word}
       rw [getD_set_ne hne_dt, getD_set_same (hlen ▸ hdst), set_comm_collapse hne_dt, Nat.mul_succ, Nat.add_assoc, list_set_comm_ne u hne_dt]
   have hfor := sForRange_runs (U := U) (idx := tmp) (bound := src) (Bbody := sIncConst U dst k)
     (c_step := k) (peak := peak) hlen htmp hsrc hne_st.symm (by omega) st hst0 hinv
-  have hclr := sClear_runs (U := U) (x := x) (out := out) (peak := peak) hfor.len_out htmp hfor.sum_out
+  have hclr := sClear_runs (U := U) (x := x) (out := out) hfor.len_out htmp hfor.sum_out
   have hfin : (st v).1.set tmp 0 = u.set dst (u.getD dst 0 + k * v) := by
     dsimp [st]; rw [List.set_set, list_set_comm_ne _ hne_dt, set_eq_self_of_getD (hlen ▸ htmp) htmp0]
   rw [hfin] at hclr
@@ -2146,8 +2103,7 @@ private theorem sAddReg_runs {U dst src tmp : Nat} {x : Word} {u : List Nat} {ou
     hlen hdst hsrc htmp hne_ds hne_dt hne_st htmp0 hs
   simpa [sAddReg, Nat.one_mul, Nat.mul_comm _ 3] using h
 
-private def sCopy (U dst src tmp : Nat) : OBlock 1 :=
-  (clearSlot (U + 3) dst).seq (sAddReg U dst src tmp)
+private def sCopy (U dst src tmp : Nat) : OBlock 1 := (clearSlot (U + 3) dst).seq (sAddReg U dst src tmp)
 
 private theorem sCopy_runs {U dst src tmp : Nat} {x : Word} {u : List Nat} {out : Word} {peak : Nat}
     (hlen : u.length = U) (hdst : dst < U) (hsrc : src < U) (htmp : tmp < U)
@@ -2174,15 +2130,22 @@ private theorem sCopy32_runs {dst src tmp : Nat} {x : Word} {u : List Nat} {out 
     SRuns 32 x (sCopy 32 dst src tmp) u out (4 + 3 * u.getD src 0) peak (u.set dst (u.getD src 0)) out :=
   sCopy_runs hlen h.1 h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2.1 h.2.2.2.2.2 htmp0 hs
 
+private theorem reg3_ok {a b c : Nat}
+    (h : (Nat.ble (a + 1) 32 && Nat.ble (b + 1) 32 && Nat.ble (c + 1) 32 &&
+      !Nat.beq a b && !Nat.beq a c && !Nat.beq b c) = true) :
+    a < 32 ∧ b < 32 ∧ c < 32 ∧ a ≠ b ∧ a ≠ c ∧ b ≠ c := by
+  simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
+  exact ⟨nat_lt_of_ble h.1.1.1.1.1, nat_lt_of_ble h.1.1.1.1.2, nat_lt_of_ble h.1.1.1.2,
+    nat_ne_of_beq h.1.1.2, nat_ne_of_beq h.1.2, nat_ne_of_beq h.2⟩
+
 private theorem sCopy32_b {dst src tmp : Nat} {x : Word} {u : List Nat} {out : Word} {peak : Nat}
     (hlen : u.length = 32)
     (h : (Nat.ble (dst + 1) 32 && Nat.ble (src + 1) 32 && Nat.ble (tmp + 1) 32 &&
       !Nat.beq dst src && !Nat.beq dst tmp && !Nat.beq src tmp) = true)
     (htmp0 : u.getD tmp 0 = 0) (hs : u.sum + 2 * u.getD src 0 ≤ peak) :
-    SRuns 32 x (sCopy 32 dst src tmp) u out (4 + 3 * u.getD src 0) peak (u.set dst (u.getD src 0)) out := by
-  simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
-  exact sCopy_runs hlen (nat_lt_of_ble h.1.1.1.1.1) (nat_lt_of_ble h.1.1.1.1.2)
-    (nat_lt_of_ble h.1.1.1.2) (nat_ne_of_beq h.1.1.2) (nat_ne_of_beq h.1.2) (nat_ne_of_beq h.2) htmp0 hs
+    SRuns 32 x (sCopy 32 dst src tmp) u out (4 + 3 * u.getD src 0) peak (u.set dst (u.getD src 0)) out :=
+  let r := reg3_ok h
+  sCopy_runs hlen r.1 r.2.1 r.2.2.1 r.2.2.2.1 r.2.2.2.2.1 r.2.2.2.2.2 htmp0 hs
 
 private theorem sSetConst32_b (c : Nat) {dst : Nat} {x : Word} {u : List Nat} {out : Word} {peak : Nat}
     (hlen : u.length = 32) (hdst : Nat.ble (dst + 1) 32 = true) (hs : u.sum + c ≤ peak) :
@@ -2191,13 +2154,11 @@ private theorem sSetConst32_b (c : Nat) {dst : Nat} {x : Word} {u : List Nat} {o
 
 private theorem sInc32_b {j : Nat} {x : Word} {u : List Nat} {out : Word} {peak : Nat}
     (hlen : u.length = 32) (hj : Nat.ble (j + 1) 32 = true) (hs : u.sum + 1 ≤ peak) :
-    SRuns 32 x (regInc 35 j) u out 1 peak (u.set j (u.getD j 0 + 1)) out :=
-  sInc_runs hlen (nat_lt_of_ble hj) hs
+    SRuns 32 x (regInc 35 j) u out 1 peak (u.set j (u.getD j 0 + 1)) out := sInc_runs hlen (nat_lt_of_ble hj) hs
 
 private theorem sDecOne32_b {j : Nat} {x : Word} {u : List Nat} {out : Word} {peak : Nat}
     (hlen : u.length = 32) (hj : Nat.ble (j + 1) 32 = true) (hs : u.sum ≤ peak) :
-    SRuns 32 x (sDecOne 32 j) u out 1 peak (u.set j (u.getD j 0 - 1)) out :=
-  sDecOne_runs hlen (nat_lt_of_ble hj) hs
+    SRuns 32 x (sDecOne 32 j) u out 1 peak (u.set j (u.getD j 0 - 1)) out := sDecOne_runs hlen (nat_lt_of_ble hj) hs
 
 private theorem sIncConst32_b (c : Nat) {dst : Nat} {x : Word} {u : List Nat} {out : Word} {peak : Nat}
     (hlen : u.length = 32) (hdst : Nat.ble (dst + 1) 32 = true) (hs : u.sum + c ≤ peak) :
@@ -2206,15 +2167,13 @@ private theorem sIncConst32_b (c : Nat) {dst : Nat} {x : Word} {u : List Nat} {o
 
 private theorem sClear32_b {j : Nat} {x : Word} {u : List Nat} {out : Word} {peak : Nat}
     (hlen : u.length = 32) (hj : Nat.ble (j + 1) 32 = true) (hs : u.sum ≤ peak) :
-    SRuns 32 x (clearSlot 35 j) u out 1 peak (u.set j 0) out :=
-  sClear_runs hlen (nat_lt_of_ble hj) hs
+    SRuns 32 x (clearSlot 35 j) u out 1 peak (u.set j 0) out := sClear_runs hlen (nat_lt_of_ble hj) hs
 
 private theorem sClear2_32_b {j1 j2 : Nat} {x : Word} {u : List Nat} {out : Word} {peak : Nat}
     (hlen : u.length = 32) (h1 : Nat.ble (j1 + 1) 32 = true) (h2 : Nat.ble (j2 + 1) 32 = true)
     (hs : u.sum ≤ peak) :
     SRuns 32 x ((clearSlot 35 j1).seq (clearSlot 35 j2)) u out (1 + 1) peak
-      ((u.set j1 0).set j2 0) out :=
-  have c1 := sClear32_b hlen h1 hs
+      ((u.set j1 0).set j2 0) out := have c1 := sClear32_b hlen h1 hs
   sSeq_runs c1 (sClear32_b c1.len_out h2 c1.sum_out)
 
 private theorem sAddScaledConst32_b (k : Nat) {dst src tmp : Nat} {x : Word} {u : List Nat} {out : Word} {peak : Nat}
@@ -2224,9 +2183,8 @@ private theorem sAddScaledConst32_b (k : Nat) {dst src tmp : Nat} {x : Word} {u 
     (htmp0 : u.getD tmp 0 = 0) (hs : u.sum + (k + 1) * u.getD src 0 ≤ peak) :
     SRuns 32 x (sAddScaledConst 32 dst src k tmp) u out
       (3 + u.getD src 0 * (k + 2)) peak (u.set dst (u.getD dst 0 + k * u.getD src 0)) out := by
-  simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
-  exact sAddScaledConst_runs k hlen (nat_lt_of_ble h.1.1.1.1.1) (nat_lt_of_ble h.1.1.1.1.2)
-    (nat_lt_of_ble h.1.1.1.2) (nat_ne_of_beq h.1.1.2) (nat_ne_of_beq h.1.2) (nat_ne_of_beq h.2) htmp0 hs
+  have r := reg3_ok h
+  exact sAddScaledConst_runs k hlen r.1 r.2.1 r.2.2.1 r.2.2.2.1 r.2.2.2.2.1 r.2.2.2.2.2 htmp0 hs
 
 private theorem sAddReg32_b {dst src tmp : Nat} {x : Word} {u : List Nat} {out : Word} {peak : Nat}
     (hlen : u.length = 32)
@@ -2234,10 +2192,8 @@ private theorem sAddReg32_b {dst src tmp : Nat} {x : Word} {u : List Nat} {out :
       !Nat.beq dst src && !Nat.beq dst tmp && !Nat.beq src tmp) = true)
     (htmp0 : u.getD tmp 0 = 0) (hs : u.sum + 2 * u.getD src 0 ≤ peak) :
     SRuns 32 x (sAddReg 32 dst src tmp) u out
-      (3 + 3 * u.getD src 0) peak (u.set dst (u.getD dst 0 + u.getD src 0)) out := by
-  simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
-  exact sAddReg_runs hlen (nat_lt_of_ble h.1.1.1.1.1) (nat_lt_of_ble h.1.1.1.1.2)
-    (nat_lt_of_ble h.1.1.1.2) (nat_ne_of_beq h.1.1.2) (nat_ne_of_beq h.1.2) (nat_ne_of_beq h.2) htmp0 hs
+      (3 + 3 * u.getD src 0) peak (u.set dst (u.getD dst 0 + u.getD src 0)) out := let r := reg3_ok h
+  sAddReg_runs hlen r.1 r.2.1 r.2.2.1 r.2.2.2.1 r.2.2.2.2.1 r.2.2.2.2.2 htmp0 hs
 
 private def sSubReg (U dst src tmp : Nat) : OBlock 1 :=
   (sForRange U tmp src (sDecOne U dst)).seq (clearSlot (U + 3) tmp)
@@ -2288,7 +2244,7 @@ private theorem sSubReg_runs {U dst src tmp : Nat} {x : Word} {u : List Nat} {ou
     · dsimp [st]; rw [getD_set_ne hne_dt, getD_set_same (hlen ▸ hdst), Nat.sub_sub, list_set_comm_ne _ hne_dt.symm, List.set_set, List.set_set]
   have hfor := sForRange_runs (U := U) (idx := tmp) (bound := src) (Bbody := sDecOne U dst)
     (c_step := 1) (peak := peak) hlen htmp hsrc hne_st.symm (by omega) st hst0 hinv
-  have hclr := sClear_runs (U := U) (x := x) (out := out) (peak := peak) hfor.len_out htmp hfor.sum_out
+  have hclr := sClear_runs (U := U) (x := x) (out := out) hfor.len_out htmp hfor.sum_out
   have hfin : (st v).1.set tmp 0 = u.set dst (u.getD dst 0 - v) := by
     dsimp [st]; rw [List.set_set, list_set_comm_ne _ hne_dt, set_eq_self_of_getD (hlen ▸ htmp) htmp0]
   rw [hfin] at hclr
@@ -2303,12 +2259,10 @@ private theorem sSubReg32_b {dst src tmp : Nat} {x : Word} {u : List Nat} {out :
     (htmp0 : u.getD tmp 0 = 0) (hs : u.sum + u.getD src 0 ≤ peak) :
     SRuns 32 x (sSubReg 32 dst src tmp) u out
       (3 + 3 * u.getD src 0) peak (u.set dst (u.getD dst 0 - u.getD src 0)) out := by
-  simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
-  exact sSubReg_runs hlen (nat_lt_of_ble h.1.1.1.1.1) (nat_lt_of_ble h.1.1.1.1.2)
-    (nat_lt_of_ble h.1.1.1.2) (nat_ne_of_beq h.1.1.2) (nat_ne_of_beq h.1.2) (nat_ne_of_beq h.2) htmp0 hs
+  have r := reg3_ok h
+  exact sSubReg_runs hlen r.1 r.2.1 r.2.2.1 r.2.2.2.1 r.2.2.2.2.1 r.2.2.2.2.2 htmp0 hs
 
-private def sMulReg (U dst a b tmp0 tmp1 : Nat) : OBlock 1 :=
-  (clearSlot (U + 3) dst).seq
+private def sMulReg (U dst a b tmp0 tmp1 : Nat) : OBlock 1 := (clearSlot (U + 3) dst).seq
     ((sForRange U tmp0 a (sAddReg U dst b tmp1)).seq (clearSlot (U + 3) tmp0))
 
 private theorem sMulReg_runs {U dst a b tmp0 tmp1 : Nat} {x : Word} {u : List Nat} {out : Word}
@@ -2373,7 +2327,7 @@ private theorem sMulReg_runs {U dst a b tmp0 tmp1 : Nat} {x : Word} {u : List Na
   have hfor := sForRange_runs (U := U) (idx := tmp0) (bound := a) (Bbody := sAddReg U dst b tmp1)
     (c_step := 3 + 3 * vb) (peak := peak) hclr_d.len_out ht0 ha hne_at0.symm (by omega) st hst0 hinv
   rw [hu0_a] at hfor
-  have hclr_t := sClear_runs (U := U) (x := x) (out := out) (peak := peak) hfor.len_out ht0 hfor.sum_out
+  have hclr_t := sClear_runs (U := U) (x := x) (out := out) hfor.len_out ht0 hfor.sum_out
   have hfin : (st va).1.set tmp0 0 = u.set dst (va * vb) := by
     dsimp [st]; rw [List.set_set, list_set_comm_ne _ hne_dt0, set_eq_self_of_getD (hlen ▸ ht0) ht0_z]
   rw [hfin] at hclr_t
@@ -2410,8 +2364,7 @@ private theorem sPowConst_runs {U dst src tmp0 tmp1 tmp2 : Nat} (k : Nat)
     exact h.mono_s (by simp; omega)
   | succ k ih =>
     set b := u.getD src 0
-    have hpow_le : (b + 1) ^ (k + 1) ≤ (b + 1) ^ (k + 2) :=
-      Nat.pow_le_pow_right (by omega) (by omega)
+    have hpow_le : (b + 1) ^ (k + 1) ≤ (b + 1) ^ (k + 2) := Nat.pow_le_pow_right (by omega) (by omega)
     have hbk_le : b ^ k ≤ (b + 1) ^ k := Nat.pow_le_pow_left (by omega) k
     have hs_b : u.sum + 4 * (b + 1) ^ (k + 2) ≤ peak := hs
     have h1 := ih (by omega : u.sum + 4 * (b + 1) ^ (k + 1) ≤ peak)
@@ -2432,16 +2385,14 @@ private theorem sPowConst_runs {U dst src tmp0 tmp1 tmp2 : Nat} (k : Nat)
       h1.len_out ht2 hdst ht0 hne_dt2.symm hne_t02.symm hne_dt0 hu1_t0 (by rwa [hu1_dst])
     rw [hu1_dst] at h2
     set u2 := u1.set tmp2 (b ^ k)
-    have hu2_sum : u2.sum ≤ u.sum + 2 * b ^ k :=
-      le_trans (sum_set_le_add u1 tmp2 (b ^ k)) (by omega)
+    have hu2_sum : u2.sum ≤ u.sum + 2 * b ^ k := le_trans (sum_set_le_add u1 tmp2 (b ^ k)) (by omega)
     have hu2_t2 : u2.getD tmp2 0 = b ^ k := getD_set_same (h1.len_out ▸ ht2) (b ^ k)
     have hu2_src : u2.getD src 0 = b := by rw [getD_set_ne hne_st2]; exact hu1_src
     have hu2_t0 : u2.getD tmp0 0 = 0 := by rw [getD_set_ne hne_t02]; exact hu1_t0
     have hu2_t1 : u2.getD tmp1 0 = 0 := by rw [getD_set_ne hne_t12]; exact hu1_t1
     have hpeak_mul : u2.sum + b ^ k * b + b ^ k + 2 * b ≤ peak := by
       have hpow2 : (b + 1) ^ (k + 2) = (b + 1) ^ (k + 1) * (b + 1) := Nat.pow_succ _ _
-      have h3bk : b ^ k ≤ (b + 1) ^ (k + 1) :=
-        le_trans hbk_le (Nat.pow_le_pow_right (by omega) (by omega))
+      have h3bk : b ^ k ≤ (b + 1) ^ (k + 1) := le_trans hbk_le (Nat.pow_le_pow_right (by omega) (by omega))
       have hbkb : b ^ k * b = b ^ (k + 1) := (Nat.pow_succ b k).symm
       have htot : 3 * b ^ k + b ^ (k + 1) + 2 * b ≤ 4 * (b + 1) ^ (k + 2) := by
         have hbk1 : b ^ (k + 1) ≤ (b + 1) ^ (k + 1) := Nat.pow_le_pow_left (by omega) (k + 1)
@@ -2461,7 +2412,7 @@ private theorem sPowConst_runs {U dst src tmp0 tmp1 tmp2 : Nat} (k : Nat)
       hu2_t0 hu2_t1 (by rwa [hu2_t2, hu2_src])
     rw [hu2_t2, hu2_src, ← Nat.pow_succ b k] at h3
     have h4 := sClear_runs (U := U) (j := tmp2) (x := x) (u := u2.set dst (b ^ (k + 1)))
-      (out := out) (peak := peak) h3.len_out ht2 h3.sum_out
+      (out := out) h3.len_out ht2 h3.sum_out
     have hfin : (u2.set dst (b ^ (k + 1))).set tmp2 0 = u.set dst (b ^ (k + 1)) := by
       dsimp only [u2, u1]; rw [set_comm_collapse hne_dt2, set_eq_self_of_getD (hlen ▸ ht2) ht2_z]
     rw [hfin] at h4
@@ -2469,8 +2420,7 @@ private theorem sPowConst_runs {U dst src tmp0 tmp1 tmp2 : Nat} (k : Nat)
     refine hall.mono_s ?_
     have hpow2 : (b + 1) ^ (k + 2) = (b + 1) ^ (k + 1) * (b + 1) := Nat.pow_succ _ _
     have hge1 : 1 ≤ (b + 1) ^ (k + 2) := Nat.one_le_pow _ _ (by omega)
-    have hbk_p1 : b ^ k ≤ (b + 1) ^ (k + 1) :=
-      le_trans hbk_le (Nat.pow_le_pow_right (by omega) (by omega))
+    have hbk_p1 : b ^ k ≤ (b + 1) ^ (k + 1) := le_trans hbk_le (Nat.pow_le_pow_right (by omega) (by omega))
     have hbk_p2 : b ^ k ≤ (b + 1) ^ (k + 2) := le_trans hbk_p1 hpow_le
     have hprod2 : b ^ k * (5 + 3 * b) ≤ 5 * (b + 1) ^ (k + 2) := by
       calc b ^ k * (5 + 3 * b)
@@ -2482,8 +2432,7 @@ private theorem sPowConst_runs {U dst src tmp0 tmp1 tmp2 : Nat} (k : Nat)
     have hih_bnd : (k + 1) * (20 * (b + 1) ^ (k + 1)) ≤ (k + 1) * (20 * (b + 1) ^ (k + 2)) :=
       Nat.mul_le_mul_left (k + 1) (Nat.mul_le_mul_left 20 hpow_le)
     calc (k + 1) * (20 * (b + 1) ^ (k + 1)) + ((4 + 3 * b ^ k) + ((4 + b ^ k * (5 + 3 * b)) + 1))
-        ≤ (k + 1) * (20 * (b + 1) ^ (k + 2)) + 20 * (b + 1) ^ (k + 2) :=
-          Nat.add_le_add hih_bnd hstep_bnd
+        ≤ (k + 1) * (20 * (b + 1) ^ (k + 2)) + 20 * (b + 1) ^ (k + 2) := Nat.add_le_add hih_bnd hstep_bnd
       _ = ((k + 1) + 1) * (20 * (b + 1) ^ (k + 2)) := (Nat.add_one_mul _ _).symm
 
 private theorem sMulReg32_b {dst a b tmp0 tmp1 : Nat} {x : Word} {u : List Nat} {out : Word} {peak : Nat}
@@ -2560,8 +2509,7 @@ private theorem sEmitWord_runs {U : Nat} {x : Word} (w : Word) {u : List Nat} {o
     have h2 := ih (out := out ++ [b])
     simpa [sEmitWord, oListSeq, List.append_assoc, Nat.add_comm 1 ws.length] using sSeq_runs h1 h2
 
-private def sEmitUnary (U src tmp : Nat) : OBlock 1 :=
-  (sForRange U tmp src (emitBitBlock true)).seq
+private def sEmitUnary (U src tmp : Nat) : OBlock 1 := (sForRange U tmp src (emitBitBlock true)).seq
     ((clearSlot (U + 3) tmp).seq (emitBitBlock false))
 
 private theorem sEmitUnary_runs {U src tmp : Nat} {x : Word} {u : List Nat} {out : Word} {peak : Nat}
@@ -2594,7 +2542,7 @@ private theorem sEmitUnary_runs {U src tmp : Nat} {x : Word} {u : List Nat} {out
   have hfor := sForRange_runs (U := U) (idx := tmp) (bound := src) (Bbody := emitBitBlock true)
     (c_step := 1) (peak := peak) hlen htmp hsrc hne.symm (by omega) st hst0 hinv
   have hclr := sClear_runs (U := U) (j := tmp) (x := x) (u := (st v).1) (out := (st v).2)
-    (peak := peak) hfor.len_out htmp hfor.sum_out
+    hfor.len_out htmp hfor.sum_out
   have hfin : (st v).1.set tmp 0 = u := by
     dsimp [st]; rw [List.set_set]; exact set_eq_self_of_getD (hlen ▸ htmp) htmp0
   rw [hfin] at hclr
@@ -2637,24 +2585,25 @@ private theorem sEmitClampedUnary_runs {U src gReg tmp : Nat} {x : Word}
   have hc : 1 + (4 + 3 * u.getD src 0) = 5 + 3 * u.getD src 0 := by omega
   rwa [hc] at hif
 
-private theorem oListSeq_runs {U : Nat} {x : Word} {α : Type*} :
-    ∀ (xs : List α) (f : α → OBlock 1) (st : Nat → List Nat × Word) (c_step peak : Nat),
-      (st 0).1.length = U → (st 0).1.sum ≤ peak →
-      (∀ (i : Nat) (hi : i < xs.length),
-        SRuns U x (f (xs[i]'hi)) (st i).1 (st i).2 c_step peak
-          (st (i + 1)).1 (st (i + 1)).2) →
-      SRuns U x (oListSeq (xs.map f)) (st 0).1 (st 0).2 (xs.length * c_step) peak
-        (st xs.length).1 (st xs.length).2
-  | [], _, st, _, peak, hl0, hs0, _ => by
-      simpa [oListSeq] using sSkip_runs (U := U) (x := x) (out := (st 0).2) hl0 hs0
-  | a :: xs, f, st, c_step, peak, _, _, hstep => by
-      have h0 := hstep 0 (by simp)
-      have htail := oListSeq_runs xs f (fun i => st (i + 1)) c_step peak
-        h0.len_out h0.sum_out (fun i hi => hstep (i + 1) (Nat.succ_lt_succ hi))
+private theorem oListSeq_runs {U : Nat} {x : Word} {α : Type*}
+    (xs : List α) (f : α → OBlock 1) (st : Nat → List Nat × Word) (c_step peak : Nat)
+    (hl0 : (st 0).1.length = U) (hs0 : (st 0).1.sum ≤ peak)
+    (hstep : ∀ (i : Nat) (hi : i < xs.length),
+      SRuns U x (f (xs[i]'hi)) (st i).1 (st i).2 c_step peak
+        (st (i + 1)).1 (st (i + 1)).2) :
+    SRuns U x (oListSeq (xs.map f)) (st 0).1 (st 0).2 (xs.length * c_step) peak
+      (st xs.length).1 (st xs.length).2 := by
+  induction xs generalizing st with
+  | nil => simpa only [List.map_nil, oListSeq, List.length_nil, Nat.zero_mul] using
+      sSkip_runs (U := U) (x := x) (out := (st 0).2) hl0 hs0
+  | cons a xs ih =>
+      have h0 : SRuns U x (f a) (st 0).1 (st 0).2 c_step peak (st 1).1 (st 1).2 := hstep 0 (Nat.zero_lt_succ _)
+      have htail := ih (fun i => st (i + 1)) h0.len_out h0.sum_out
+        (fun i hi => hstep (i + 1) (Nat.succ_lt_succ hi))
       have hseq := sSeq_runs h0 htail
       have hc : c_step + xs.length * c_step = (a :: xs).length * c_step := by
-        simp [Nat.succ_mul, Nat.add_comm]
-      simpa [oListSeq, hc] using hseq
+        rw [List.length_cons, Nat.succ_mul, Nat.add_comm]
+      simpa only [List.map_cons, oListSeq, List.length_cons, hc] using hseq
 
 /-! ## Section 3: Definitional Mirror of `compileOracleVerifier` and Gate-Builder Blocks -/
 
@@ -2698,14 +2647,12 @@ private def sEmitNot (gs : List sGateT) (u : Nat) : List sGateT × Nat :=
 private def sEmitAnd (gs : List sGateT) (u v : Nat) : List sGateT × Nat :=
   (gs ++ [(4, sClampIdx gs.length u, sClampIdx gs.length v, [])], gs.length)
 
-private def sEmitOr (gs : List sGateT) (u v : Nat) : List sGateT × Nat :=
-  let r1 := sEmitNot gs u
+private def sEmitOr (gs : List sGateT) (u v : Nat) : List sGateT × Nat := let r1 := sEmitNot gs u
   let r2 := sEmitNot r1.1 v
   let r3 := sEmitAnd r2.1 r1.2 r2.2
   sEmitNot r3.1 r3.2
 
-private def sEmitMux (gs : List sGateT) (c wt wf : Nat) : List sGateT × Nat :=
-  let r1 := sEmitAnd gs c wt
+private def sEmitMux (gs : List sGateT) (c wt wf : Nat) : List sGateT × Nat := let r1 := sEmitAnd gs c wt
   let r2 := sEmitNot r1.1 c
   let r3 := sEmitAnd r2.1 r2.2 wf
   sEmitOr r3.1 r1.2 r3.2
@@ -2729,8 +2676,7 @@ private def sEmitSymMux (gs : List sGateT) (c : Nat) (wt wf : sWireSym) : List s
   (r2.1, (r1.2, r2.2))
 
 private def sEmitSymListMux (gs : List sGateT) (c : Nat) (ts fs : List sWireSym) :
-    List sGateT × List sWireSym :=
-  sEmitList gs (List.range ts.length) fun g i =>
+    List sGateT × List sWireSym := sEmitList gs (List.range ts.length) fun g i =>
     sEmitSymMux g c (ts.getD i (0, 0)) (fs.getD i (0, 0))
 
 private def sEmitTapeMux (gs : List sGateT) (c : Nat) (wt wf : sWireTape) : List sGateT × sWireTape :=
@@ -2745,12 +2691,10 @@ private def sWireTapeLeft (wt : sWireTape) : sWireTape :=
 private def sWireTapeRight (wt : sWireTape) : sWireTape :=
   (wt.2.1 :: wt.1.take (wt.1.length - 1), (wt.2.2.head?.getD (0, 0), wt.2.2.tail ++ [(0, 0)]))
 
-private def sWireTapeWrite (ws : sWireSym) (wt : sWireTape) : sWireTape :=
-  (wt.1, (ws, wt.2.2))
+private def sWireTapeWrite (ws : sWireSym) (wt : sWireTape) : sWireTape := (wt.1, (ws, wt.2.2))
 
 private def sEmitApplyTapeOps (gs : List sGateT) (wt : sWireTape) (fL fR fWN fWF fWT : Nat) :
-    List sGateT × sWireTape :=
-  let r1 := sEmitTapeMux gs fWT (sWireTapeWrite (1, 1) wt) wt
+    List sGateT × sWireTape := let r1 := sEmitTapeMux gs fWT (sWireTapeWrite (1, 1) wt) wt
   let r2 := sEmitTapeMux r1.1 fWF (sWireTapeWrite (1, 0) wt) r1.2
   let r3 := sEmitTapeMux r2.1 fWN (sWireTapeWrite (0, 0) wt) r2.2
   let r4 := sEmitTapeMux r3.1 fR (sWireTapeRight wt) r3.2
@@ -2764,13 +2708,11 @@ private def sEmitSymCodeMatches (gs : List sGateT) (ws : sWireSym) : List sGateT
   (r4.1, [r1.2, r3.2, r4.2])
 
 private def sEmitCellGrid (Q : Nat) (gs : List sGateT) (stateHot wCodes qCodes : List Nat) :
-    List sGateT × List Nat :=
-  sEmitList gs (List.range ((Q + 1) * 9)) fun g idx =>
+    List sGateT × List Nat := sEmitList gs (List.range ((Q + 1) * 9)) fun g idx =>
     let r1 := sEmitAnd g (stateHot.getD (idx / 9) 0) (wCodes.getD ((idx % 9) / 3) 0)
     sEmitAnd r1.1 r1.2 (qCodes.getD (idx % 3) 0)
 
-private def sIsAcceptCell (p : Program) (idx : Nat) : Bool :=
-  let q := idx / 9
+private def sIsAcceptCell (p : Program) (idx : Nat) : Bool := let q := idx / 9
   if q < p.length then
     match (GetElem?.getElem? p q).bind fun row => GetElem?.getElem? row (idx % 9) with
     | some (_, _, 0) => true
@@ -2778,8 +2720,7 @@ private def sIsAcceptCell (p : Program) (idx : Nat) : Bool :=
   else false
 
 private def sEmitAcceptFromTable (Q : Nat) (accTable : List Bool) (gs : List sGateT)
-    (stateHot : List Nat) (wH qH : sWireSym) : List sGateT × Nat :=
-  let nCells := (Q + 1) * 9
+    (stateHot : List Nat) (wH qH : sWireSym) : List sGateT × Nat := let nCells := (Q + 1) * 9
   let r1 := sEmitSymCodeMatches gs wH
   let r2 := sEmitSymCodeMatches r1.1 qH
   let r3 := sEmitCellGrid Q r2.1 stateHot r1.2 r2.2
@@ -2799,8 +2740,7 @@ private def sEmitOracleMux (T : Nat) (gs : List sGateT) (qTape : sWireTape) : Li
     sEmitAnd s4.1 s3.2 s4.2
   sEmitAny r1.1 r1.2
 
-private def sCellLeadsToState (p : Program) (q wc qc target : Nat) : Nat :=
-  let Q := p.length
+private def sCellLeadsToState (p : Program) (q wc qc target : Nat) : Nat := let Q := p.length
   if q < Q then
     match (GetElem?.getElem? p q).bind fun row => GetElem?.getElem? row (3 * wc + qc) with
     | none => if target = q then 1 else 0
@@ -2817,8 +2757,7 @@ private def sCellLeadsToState (p : Program) (q wc qc target : Nat) : Nat :=
         else if target = q then 1 else 0
   else if target = q then 1 else 0
 
-private def sCellHasOp (p : Program) (q wc qc targetOp : Nat) : Bool :=
-  let Q := p.length
+private def sCellHasOp (p : Program) (q wc qc targetOp : Nat) : Bool := let Q := p.length
   if q < Q then
     match (GetElem?.getElem? p q).bind fun row => GetElem?.getElem? row (3 * wc + qc) with
     | some (qF, _, op) => decide (qF < Q ∧ op = targetOp)
@@ -2827,8 +2766,7 @@ private def sCellHasOp (p : Program) (q wc qc targetOp : Nat) : Bool :=
 
 private def sEmitTableauStepFromTables (Q : Nat) (leadsTable : List (List Nat))
     (opTable : List (List Bool)) (T : Nat) (gs : List sGateT) (wst : sWireState) :
-    List sGateT × sWireState :=
-  let nCells := (Q + 1) * 9
+    List sGateT × sWireState := let nCells := (Q + 1) * 9
   let stateHot := wst.1; let wTape := wst.2.1; let qTape := wst.2.2
   let r1 := sEmitSymCodeMatches gs wTape.2.1
   let r2 := sEmitSymCodeMatches r1.1 qTape.2.1
@@ -2865,8 +2803,7 @@ private def sTableauIterStep (Q : Nat) (accTable : List Bool)
 
 private def sCompileVerifierTuple (Q : Nat) (accTable : List Bool)
     (leadsTable : List (List Nat)) (opTable : List (List Bool))
-    (c_V k_V c_w k_w : Nat) (x : Word) : Nat × (List sGateT × Nat) :=
-  let W := c_w * (x.length + 1) ^ k_w
+    (c_V k_V c_w k_w : Nat) (x : Word) : Nat × (List sGateT × Nat) := let W := c_w * (x.length + 1) ^ k_w
   let pre := OracleCircuit.unary x.length ++ x
   let P := pre.length
   let T := c_V * (P + W + 1) ^ k_V
@@ -2879,8 +2816,7 @@ private def sCompileVerifierTuple (Q : Nat) (accTable : List Bool)
     let s2 := sEmitAnd s1.1 (r2.2.getD (i + 1) 0) s1.2
     sEmitNot s2.1 s2.2
   let r4 := sEmitAll r3.1 r3.2
-  let initSyms : List sWireSym :=
-    (pre.map fun b => (1, if b then 1 else 0)) ++
+  let initSyms : List sWireSym := (pre.map fun b => (1, if b then 1 else 0)) ++
     ((List.range W).map fun i => (r2.2.getD i 0, r1.2.getD i 0)) ++
     List.replicate (T + 2) (0, 0)
   let wTape₀ : sWireTape := (List.replicate M (0, 0), (initSyms.head?.getD (0, 0), initSyms.tail))
@@ -2904,8 +2840,7 @@ private def sCompileVerifierTuple (Q : Nat) (accTable : List Bool)
   let r9 := sEmitAnd r8.1 r4.2 r8.2
   (vc, (r9.1, r9.2))
 
-private def sCompileOracleVerifier (e_V c_V k_V c_w k_w : Nat) (x : Word) : Circuit :=
-  let p := decodeProgram e_V
+private def sCompileOracleVerifier (e_V c_V k_V c_w k_w : Nat) (x : Word) : Circuit := let p := decodeProgram e_V
   let Q := p.length
   let accTable := (List.range ((Q + 1) * 9)).map (sIsAcceptCell p)
   let leadsTable := (List.range (Q + 1)).map fun target =>
@@ -2917,8 +2852,7 @@ private def sCompileOracleVerifier (e_V c_V k_V c_w k_w : Nat) (x : Word) : Circ
 
 set_option maxRecDepth 50000 in
 private theorem sCompileOracleVerifier_eq (e_V c_V k_V c_w k_w : Nat) (x : Word) :
-    sCompileOracleVerifier e_V c_V k_V c_w k_w x = compileOracleVerifier e_V c_V k_V c_w k_w x :=
-  rfl
+    sCompileOracleVerifier e_V c_V k_V c_w k_w x = compileOracleVerifier e_V c_V k_V c_w k_w x := rfl
 
 private theorem encode_sCompileOracleVerifier (e_V c_V k_V c_w k_w : Nat) (x : Word) :
     let p := decodeProgram e_V
@@ -2940,12 +2874,10 @@ private theorem encode_sCompileOracleVerifier (e_V c_V k_V c_w k_w : Nat) (x : W
 
 /-! ### Fixed-Arena (`U = 32`) Scratch Invariants, `WireExpr`, and Primitive Gate Emitters -/
 
-private def CleanFrom (k : Nat) (u : List Nat) : Prop :=
-  u.length = 32 ∧ ∀ j, k ≤ j → j < 32 → u.getD j 0 = 0
+private def CleanFrom (k : Nat) (u : List Nat) : Prop := u.length = 32 ∧ ∀ j, k ≤ j → j < 32 → u.getD j 0 = 0
 
 private theorem CleanFrom.mono {k₁ k₂ : Nat} (hle : k₁ ≤ k₂) {u : List Nat}
-    (h : CleanFrom k₁ u) : CleanFrom k₂ u :=
-  ⟨h.1, fun j hj1 hj2 => h.2 j (le_trans hle hj1) hj2⟩
+    (h : CleanFrom k₁ u) : CleanFrom k₂ u := ⟨h.1, fun j hj1 hj2 => h.2 j (le_trans hle hj1) hj2⟩
 
 private theorem CleanFrom.set_lt {k : Nat} {u : List Nat} (h : CleanFrom k u)
     {r : Nat} (hr : r < k) (v : Nat) : CleanFrom k (u.set r v) := by
@@ -2953,38 +2885,32 @@ private theorem CleanFrom.set_lt {k : Nat} {u : List Nat} (h : CleanFrom k u)
   rw [getD_set_ne (by omega)]; exact h.2 j hj1 hj2
 
 private theorem CleanFrom.getD_zero {k : Nat} {u : List Nat} (h : CleanFrom k u)
-    {j : Nat} (hj1 : k ≤ j) (hj2 : j < 32) : u.getD j 0 = 0 :=
-  h.2 j hj1 hj2
+    {j : Nat} (hj1 : k ≤ j) (hj2 : j < 32) : u.getD j 0 = 0 := h.2 j hj1 hj2
 
 private theorem CleanFrom.step_zero {k : Nat} {u : List Nat}
-    (hk : u.getD k 0 = 0) (h : CleanFrom (k + 1) u) : CleanFrom k u :=
-  ⟨h.1, fun j hj1 hj2 => by
+    (hk : u.getD k 0 = 0) (h : CleanFrom (k + 1) u) : CleanFrom k u := ⟨h.1, fun j hj1 hj2 => by
     by_cases hjk : j = k
     · subst hjk; exact hk
     · exact h.2 j (Nat.lt_of_le_of_ne hj1 (Ne.symm hjk)) hj2⟩
 
 private theorem CleanFrom.set_zero_any {k : Nat} {u : List Nat} (h : CleanFrom k u)
-    {r : Nat} (hr : r < 32) : CleanFrom k (u.set r 0) :=
-  ⟨by simp [h.1], fun j hj1 hj2 => by
+    {r : Nat} (hr : r < 32) : CleanFrom k (u.set r 0) := ⟨by simp [h.1], fun j hj1 hj2 => by
     by_cases hjr : j = r
     · subst hjr; exact getD_set_same (h.1 ▸ hr) 0
     · rw [getD_set_ne hjr]; exact h.2 j hj1 hj2⟩
 
 private theorem CleanFrom.mono_b {k₁ k₂ : Nat} (hle : Nat.ble k₁ k₂ = true) {u : List Nat}
-    (h : CleanFrom k₁ u) : CleanFrom k₂ u :=
-  h.mono (nat_le_of_ble hle)
+    (h : CleanFrom k₁ u) : CleanFrom k₂ u := h.mono (nat_le_of_ble hle)
 
 private theorem CleanFrom.set_lt_b {k : Nat} {u : List Nat} (h : CleanFrom k u)
-    {r : Nat} (hr : Nat.ble (r + 1) k = true) (v : Nat) : CleanFrom k (u.set r v) :=
-  h.set_lt (nat_lt_of_ble hr) v
+    {r : Nat} (hr : Nat.ble (r + 1) k = true) (v : Nat) : CleanFrom k (u.set r v) := h.set_lt (nat_lt_of_ble hr) v
 
 private theorem CleanFrom.getD_zero_b {k : Nat} {u : List Nat} (h : CleanFrom k u)
     {j : Nat} (hj1 : Nat.ble k j = true) (hj2 : Nat.ble (j + 1) 32 = true) : u.getD j 0 = 0 :=
   h.2 j (nat_le_of_ble hj1) (nat_lt_of_ble hj2)
 
 private theorem CleanFrom.set_zero_any_b {k : Nat} {u : List Nat} (h : CleanFrom k u)
-    {r : Nat} (hr : Nat.ble (r + 1) 32 = true) : CleanFrom k (u.set r 0) :=
-  h.set_zero_any (nat_lt_of_ble hr)
+    {r : Nat} (hr : Nat.ble (r + 1) 32 = true) : CleanFrom k (u.set r 0) := h.set_zero_any (nat_lt_of_ble hr)
 
 private theorem CleanFrom.step_set_zero_b {k : Nat} {u : List Nat}
     (hk : Nat.ble (k + 1) 32 = true) (h : CleanFrom (k + 1) u) : CleanFrom k (u.set k 0) :=
@@ -3071,46 +2997,42 @@ private theorem set_clear_other {u : List Nat} {i j : Nat} (hne : i ≠ j)
     ((u.set i vi).set j vj).set j 0 = u.set i vi := by
   rw [List.set_set]; exact set_eq_self_of_getD (by simp [hj]) (by rw [getD_set_ne hne.symm]; exact hz)
 
-private theorem list_sum_drop_zero : ∀ {u : List Nat} {k : Nat},
-    (∀ j, k ≤ j → j < u.length → u.getD j 0 = 0) → (u.drop k).sum = 0
-  | [], _, _ => by simp
-  | x :: xs, 0, h => by
-      have hx : x = 0 := h 0 (Nat.zero_le 0) (Nat.zero_lt_succ _)
-      have hxs : (xs.drop 0).sum = 0 :=
-        list_sum_drop_zero (u := xs) (k := 0) (fun j _ hj => h (j + 1) (Nat.zero_le _) (Nat.succ_lt_succ hj))
-      change x + (xs.drop 0).sum = 0
-      rw [hx, hxs]
-  | _ :: xs, k + 1, h =>
-      list_sum_drop_zero (u := xs) (k := k) (fun j hj1 hj2 => h (j + 1) (Nat.succ_le_succ hj1) (Nat.succ_lt_succ hj2))
+private theorem list_sum_drop_zero {u : List Nat} {k : Nat}
+    (h : ∀ j, k ≤ j → j < u.length → u.getD j 0 = 0) : (u.drop k).sum = 0 := by
+  induction u generalizing k with
+  | nil => simp only [List.drop_nil, List.sum_nil]
+  | cons x xs ih => cases k with
+      | zero => have hx : x = 0 := h 0 (Nat.zero_le 0) (Nat.zero_lt_succ _)
+                rw [List.drop_zero, List.sum_cons, hx, Nat.zero_add]
+                simpa only [List.drop_zero] using ih (k := 0) (fun j _ hj => h (j + 1) (Nat.zero_le _) (Nat.succ_lt_succ hj))
+      | succ k => exact ih fun j hj1 hj2 => h (j + 1) (Nat.succ_le_succ hj1) (Nat.succ_lt_succ hj2)
 
-private theorem list_sum_split : ∀ (u : List Nat) (k : Nat),
-    u.sum = (u.take k).sum + (u.drop k).sum
-  | [], _ => by simp
-  | _ :: _, 0 => (Nat.zero_add _).symm
-  | x :: xs, k + 1 =>
-      (congrArg (x + ·) (list_sum_split xs k)).trans (Nat.add_assoc x _ _).symm
+private theorem list_sum_split (u : List Nat) (k : Nat) :
+    u.sum = (u.take k).sum + (u.drop k).sum := by
+  induction u generalizing k with
+  | nil => simp only [List.take_nil, List.drop_nil, List.sum_nil]; rfl
+  | cons x xs ih => cases k with | zero => exact (Nat.zero_add _).symm | succ k => exact (congrArg (x + ·) (ih k)).trans (Nat.add_assoc x _ _).symm
 
-private theorem list_sum_take_succ : ∀ (u : List Nat) (k : Nat),
-    (u.take (k + 1)).sum = (u.take k).sum + u.getD k 0
-  | [], _ => by simp
-  | x :: _, 0 => by simp [List.getD_eq_getElem?_getD]
-  | x :: xs, k + 1 => by
-      have hgd : (x :: xs).getD (k + 1) 0 = xs.getD k 0 := by simp [List.getD_eq_getElem?_getD]
-      change x + (xs.take (k + 1)).sum = (x + (xs.take k).sum) + (x :: xs).getD (k + 1) 0
-      rw [list_sum_take_succ xs k, hgd, Nat.add_assoc]
+private theorem list_sum_take_succ (u : List Nat) (k : Nat) :
+    (u.take (k + 1)).sum = (u.take k).sum + u.getD k 0 := by
+  induction u generalizing k with
+  | nil => simp only [List.take_nil, List.sum_nil, List.getD_eq_getElem?_getD, List.getElem?_nil]; rfl
+  | cons x xs ih => cases k with
+      | zero => simp only [List.take_zero, List.take_succ_cons, List.sum_cons, List.sum_nil, Nat.add_zero, Nat.zero_add, List.getD_eq_getElem?_getD, List.getElem?_cons_zero]; rfl
+      | succ k => exact (congrArg (x + ·) (ih k)).trans (Nat.add_assoc x _ _).symm
 
 private theorem list_sum_of_clean {u : List Nat} {k : Nat}
     (hc : CleanFrom k u) : u.sum = (u.take k).sum := by
-  have hd : (u.drop k).sum = 0 :=
-    list_sum_drop_zero (fun j hj1 hj2 => hc.getD_zero hj1 (hc.1 ▸ hj2))
+  have hd : (u.drop k).sum = 0 := list_sum_drop_zero (fun j hj1 hj2 => hc.getD_zero hj1 (hc.1 ▸ hj2))
   rw [list_sum_split u k, hd, Nat.add_zero]
 
-private theorem list_sum_take_eq_range : ∀ (n : Nat) (u : List Nat),
-    (u.take n).sum = ((List.range n).map (u.getD · 0)).sum
-  | 0, _ => rfl
-  | n + 1, u => by
+private theorem list_sum_take_eq_range (n : Nat) (u : List Nat) :
+    (u.take n).sum = ((List.range n).map (u.getD · 0)).sum := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
       rw [list_sum_take_succ, List.range_succ, List.map_append, List.map_cons, List.map_nil,
-        List.sum_append, List.sum_singleton, list_sum_take_eq_range n u]
+        List.sum_append, List.sum_singleton, ih]
 
 private theorem set_3clear_comm {u : List Nat} {k i a b c : Nat} (hc : CleanFrom k u)
     (vi va vb vc : Nat)
@@ -3198,8 +3120,7 @@ private theorem WireExpr.Safe.mono {b1 b2 : Nat} (hle : b1 ≤ b2) {e : WireExpr
   | reg2Add _ _ _ => exact ⟨Nat.lt_of_lt_of_le h.1 hle, Nat.lt_of_lt_of_le h.2.1 hle, h.2.2⟩
 
 private theorem WireExpr.Safe.mono_b {b1 b2 : Nat} (hle : Nat.ble b1 b2 = true) {e : WireExpr}
-    (h : e.Safe b1) : e.Safe b2 :=
-  h.mono (nat_le_of_ble hle)
+    (h : e.Safe b1) : e.Safe b2 := h.mono (nat_le_of_ble hle)
 
 private theorem safe_regAdd_b {r off k : Nat} (h : (Nat.ble (r + 1) k && !Nat.beq r 1) = true) :
     (WireExpr.regAdd r off).Safe k := by
@@ -3236,6 +3157,9 @@ private def bLoadExpr27 : WireExpr → OBlock 1
   | .reg2Add r1 r2 off =>
       (sCopy 32 27 r1 29).seq ((sAddReg 32 27 r2 29).seq (sIncConst 32 27 off))
 
+private theorem lt32_of_lt27 {r : Nat} (h : r < 27) : r < 32 := Nat.lt_trans h nat_lt_of_ble
+private theorem ne27_of_lt27 {r : Nat} (h : r < 27) : (27 : Nat) ≠ r := Nat.ne_of_gt h
+private theorem ne29_of_lt27 {r : Nat} (h : r < 27) : r ≠ 29 := Nat.ne_of_lt (Nat.lt_trans h nat_lt_of_ble)
 private theorem bLoadExpr27_runs {B : Nat} (e : WireExpr) (hsafe : e.Safe 27)
     {x : Word} {u : List Nat} {out : Word} {peak : Nat}
     (hc : CleanFrom 27 u) (he_le : e.eval u ≤ B) (hsum : u.sum + 3 * B + 4 ≤ peak) :
@@ -3251,8 +3175,8 @@ private theorem bLoadExpr27_runs {B : Nat} (e : WireExpr) (hsafe : e.Safe 27)
       obtain ⟨hr, _⟩ := hsafe
       dsimp [WireExpr.eval] at he_le ⊢
       have h1 := sCopy_runs (U := 32) (dst := 27) (src := r) (tmp := 29) (x := x) (u := u)
-        (out := out) (peak := peak) hc.1 (nat_lt_of_ble rfl) (by omega) (nat_lt_of_ble rfl)
-        (by omega) (nat_ne_of_beq rfl) (by omega) ht29 (by omega)
+        (out := out) (peak := peak) hc.1 nat_lt_of_ble (lt32_of_lt27 hr) nat_lt_of_ble
+        (ne27_of_lt27 hr) nat_ne_of_beq (ne29_of_lt27 hr) ht29 (by omega)
       have hu1_sum : (u.set 27 (u.getD r 0)).sum ≤ u.sum + u.getD r 0 := sum_set_le_add _ _ _
       have h2 := sIncConst32_b off (dst := 27) (x := x)
         (u := u.set 27 (u.getD r 0)) (out := out) (peak := peak)
@@ -3263,15 +3187,15 @@ private theorem bLoadExpr27_runs {B : Nat} (e : WireExpr) (hsafe : e.Safe 27)
       obtain ⟨hr1, hr2, _⟩ := hsafe
       dsimp [WireExpr.eval] at he_le ⊢
       have h1 := sCopy_runs (U := 32) (dst := 27) (src := r1) (tmp := 29) (x := x) (u := u)
-        (out := out) (peak := peak) hc.1 (nat_lt_of_ble rfl) (by omega) (nat_lt_of_ble rfl)
-        (by omega) (nat_ne_of_beq rfl) (by omega) ht29 (by omega)
+        (out := out) (peak := peak) hc.1 nat_lt_of_ble (lt32_of_lt27 hr1) nat_lt_of_ble
+        (ne27_of_lt27 hr1) nat_ne_of_beq (ne29_of_lt27 hr1) ht29 (by omega)
       set u1 := u.set 27 (u.getD r1 0)
       have hu1_sum : u1.sum ≤ u.sum + u.getD r1 0 := sum_set_le_add _ _ _
-      have hu1_r2 : u1.getD r2 0 = u.getD r2 0 := getD_set_ne (by omega) _
+      have hu1_r2 : u1.getD r2 0 = u.getD r2 0 := getD_set_ne (ne27_of_lt27 hr2).symm _
       have hu1_29 : u1.getD 29 0 = 0 := (getD_set_ne_b rfl _).trans ht29
       have h2 := sAddReg_runs (U := 32) (dst := 27) (src := r2) (tmp := 29) (x := x)
-        (u := u1) (out := out) (peak := peak) h1.len_out (nat_lt_of_ble rfl) (by omega) (nat_lt_of_ble rfl)
-        (by omega) (nat_ne_of_beq rfl) (by omega) hu1_29 (by rw [hu1_r2]; omega)
+        (u := u1) (out := out) (peak := peak) h1.len_out nat_lt_of_ble (lt32_of_lt27 hr2) nat_lt_of_ble
+        (ne27_of_lt27 hr2) nat_ne_of_beq (ne29_of_lt27 hr2) hu1_29 (by rw [hu1_r2]; omega)
       rw [hu1_r2, getD_set_same32 hc.1 rfl, List.set_set] at h2
       set u2 := u.set 27 (u.getD r1 0 + u.getD r2 0)
       have hu2_sum : u2.sum ≤ u.sum + u.getD r1 0 + u.getD r2 0 := by
@@ -3295,7 +3219,7 @@ private theorem bEvalEmitClamped_runs (emit : Bool) {B : Nat} (e : WireExpr) (hs
   · simpa [bEvalEmitClamped] using
       (sSkip_runs (U := 32) (x := x) (out := out) hc.1 (by omega)).mono_s (by omega)
   · simp only [bEvalEmitClamped, ↓reduceIte]
-    have h1 := bLoadExpr27_runs (B := B) e hsafe (x := x) (out := out) (peak := peak) hc he_le hsum
+    have h1 := bLoadExpr27_runs (B := B) e hsafe (x := x) (out := out) hc he_le hsum
     set u1 := u.set 27 (e.eval u)
     have hu1_sum : u1.sum ≤ u.sum + e.eval u := sum_set_le_add u 27 (e.eval u)
     have hu1_27 : u1.getD 27 0 = e.eval u := getD_set_same32 hc.1 rfl _
@@ -3303,15 +3227,15 @@ private theorem bEvalEmitClamped_runs (emit : Bool) {B : Nat} (e : WireExpr) (hs
     have hu1_31 : u1.getD 31 0 = 0 := (getD_set_ne_b rfl _).trans (hc.getD_zero_b rfl rfl)
     have h2 := sEmitClampedUnary_runs (U := 32) (src := 27) (gReg := 1) (tmp := 31)
       (x := x) (u := u1) (out := out) (peak := peak)
-      h1.len_out (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (nat_lt_of_ble rfl)
-      (nat_ne_of_beq rfl) hu1_31 (by rw [hu1_27]; omega)
+      h1.len_out nat_lt_of_ble nat_lt_of_ble nat_lt_of_ble
+      nat_ne_of_beq hu1_31 (by rw [hu1_27]; omega)
     rw [hu1_27, hu1_1] at h2
-    have h3 := sClear32_b (j := 27) (x := x) (u := u1)
+    have h3 := sClear32_b (j := 27) (x := x)
       (out := out ++ OracleCircuit.unary (sClampIdx (u.getD 1 0) (e.eval u)))
-      (peak := peak) h2.len_out rfl h2.sum_out
+      h2.len_out rfl h2.sum_out
     have hfin : u1.set 27 0 = u := by
       dsimp [u1]; rw [List.set_set]
-      exact set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble rfl) (hc.getD_zero_b rfl rfl)
+      exact set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble) (hc.getD_zero_b rfl rfl)
     rw [hfin] at h3
     exact (sSeq_runs h1 (sSeq_runs h2 h3)).mono_s (by omega)
 
@@ -3365,8 +3289,10 @@ private theorem gs_8g {g B : Nat} (hg : g ≤ B) :
   have h1 : 5 + 3 * g ≤ GateStep B := (gs_lin (c := 1) hg (by decide) (by decide)).trans (Nat.one_mul _).le
   omega
 
-private def bEmitInput (emit : Bool) (eIdx : WireExpr) : OBlock 1 :=
-  (bLoadExpr27 eIdx).seq
+private theorem bPassR7Body_cost_le (X T G : Nat) : 4 * G + (G + ((X + (T + 8) * G) + 2 * G)) ≤ X + (T + 15) * G := by
+  rw [Nat.add_mul, Nat.add_mul]; generalize T * G = TG; omega
+
+private def bEmitInput (emit : Bool) (eIdx : WireExpr) : OBlock 1 := (bLoadExpr27 eIdx).seq
     ((sIfLt 32 27 6
       ((bEmitMaybeWord emit [false, true, false]).seq (bEmitMaybeUnary emit 27))
       (bEmitMaybeWord emit [false, false, false])).seq
@@ -3382,7 +3308,7 @@ private theorem bEmitInput_runs (emit : Bool) {B : Nat} (eIdx : WireExpr) (hsafe
   set idx := eIdx.eval u
   set vc := u.getD 6 0
   set out0 := BuilderOut emit hdr gs
-  have h1 := bLoadExpr27_runs (B := B) eIdx hsafe (x := x) (out := out0) (peak := peak) hc he_le hsum
+  have h1 := bLoadExpr27_runs (B := B) eIdx hsafe (x := x) (out := out0) hc he_le hsum
   set u1 := u.set 27 idx
   have hu1_sum : u1.sum ≤ u.sum + idx := sum_set_le_add u 27 idx
   have hu1_27 : u1.getD 27 0 = idx := getD_set_same32 hc.1 rfl _
@@ -3400,7 +3326,7 @@ private theorem bEmitInput_runs (emit : Bool) {B : Nat} (eIdx : WireExpr) (hsafe
     split_ifs with hlt
     · have hw := bEmitMaybeWord_runs emit [false, true, false] (x := x) (u := u1) (out := out0)
         (peak := peak) h1.len_out (by omega)
-      have hun := bEmitMaybeUnary_runs emit (src := 27) (nat_lt_of_ble rfl) (x := x) (u := u1)
+      have hun := bEmitMaybeUnary_runs emit (src := 27) nat_lt_of_ble (x := x) (u := u1)
         (out := out0 ++ (if emit then [false, true, false] else [])) (peak := peak)
         hc31 (by rw [hu1_27]; omega)
       rw [hu1_27] at hun
@@ -3416,12 +3342,11 @@ private theorem bEmitInput_runs (emit : Bool) {B : Nat} (eIdx : WireExpr) (hsafe
       rw [hout_eq] at hw
       exact hw.mono_s (by simp; omega)
   have h2 := sIfLt_runs (U := 32) (a := 27) (b := 6) (c := 7 + 3 * idx) (peak := peak)
-    h1.len_out (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (by omega) hbr
-  have h3 := sClear32_b (j := 27) (x := x) (u := u1) (out := out_br) (peak := peak)
-    h2.len_out rfl h2.sum_out
+    h1.len_out nat_lt_of_ble nat_lt_of_ble (by omega) hbr
+  have h3 := sClear32_b (j := 27) (x := x) (out := out_br) h2.len_out rfl h2.sum_out
   have hfin : u1.set 27 0 = u := by
     dsimp [u1]; rw [List.set_set]
-    exact set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble rfl) (hc.getD_zero_b rfl rfl)
+    exact set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble) (hc.getD_zero_b rfl rfl)
   rw [hfin] at h3
   have h4 := sInc32_b (j := 1) (x := x) (u := u) (out := out_br) (peak := peak)
     hc.1 rfl (by omega)
@@ -3438,8 +3363,7 @@ private theorem bEmitInput_runs (emit : Bool) {B : Nat} (eIdx : WireExpr) (hsafe
   rw [hr_len, hr_out] at hall
   exact hall.mono_s (by unfold GateStep; omega)
 
-private def bEmitNot (emit : Bool) (eu : WireExpr) : OBlock 1 :=
-  (bEmitMaybeWord emit [false, true, true]).seq
+private def bEmitNot (emit : Bool) (eu : WireExpr) : OBlock 1 := (bEmitMaybeWord emit [false, true, true]).seq
     ((bEvalEmitClamped emit eu).seq (regInc 35 1))
 
 private theorem bEmitNot_runs (emit : Bool) {B : Nat} (eu : WireExpr) (hsafe : eu.Safe 27)
@@ -3452,8 +3376,8 @@ private theorem bEmitNot_runs (emit : Bool) {B : Nat} (eu : WireExpr) (hsafe : e
   set out0 := BuilderOut emit hdr gs
   have h1 := bEmitMaybeWord_runs emit [false, true, true] (x := x) (u := u) (out := out0)
     (peak := peak) hc.1 (by omega)
-  have h2 := bEvalEmitClamped_runs emit (B := B) eu hsafe (x := x) (u := u)
-    (out := out0 ++ (if emit then [false, true, true] else [])) (peak := peak) hc he_le hsum
+  have h2 := bEvalEmitClamped_runs emit (B := B) eu hsafe (x := x)
+    (out := out0 ++ (if emit then [false, true, true] else [])) hc he_le hsum
   have h3 := sInc_runs (U := 32) (j := 1) (x := x) (u := u)
     (out := (out0 ++ (if emit then [false, true, true] else [])) ++
       (if emit then OracleCircuit.unary (sClampIdx (u.getD 1 0) (eu.eval u)) else []))
@@ -3468,8 +3392,7 @@ private theorem bEmitNot_runs (emit : Bool) {B : Nat} (eu : WireExpr) (hsafe : e
   rw [hout_eq, hlen_eq] at hall
   exact hall.mono_s (by simp; unfold GateStep; omega)
 
-private def bEmitAnd (emit : Bool) (eu ev : WireExpr) : OBlock 1 :=
-  (bEmitMaybeWord emit [true, false, false]).seq
+private def bEmitAnd (emit : Bool) (eu ev : WireExpr) : OBlock 1 := (bEmitMaybeWord emit [true, false, false]).seq
     ((bEvalEmitClamped emit eu).seq ((bEvalEmitClamped emit ev).seq (regInc 35 1)))
 
 private theorem bEmitAnd_runs (emit : Bool) {B : Nat} (eu ev : WireExpr)
@@ -3483,12 +3406,12 @@ private theorem bEmitAnd_runs (emit : Bool) {B : Nat} (eu ev : WireExpr)
   set out0 := BuilderOut emit hdr gs
   have h1 := bEmitMaybeWord_runs emit [true, false, false] (x := x) (u := u) (out := out0)
     (peak := peak) hc.1 (by omega)
-  have h2 := bEvalEmitClamped_runs emit (B := B) eu hsu (x := x) (u := u)
-    (out := out0 ++ (if emit then [true, false, false] else [])) (peak := peak) hc hu_le hsum
-  have h3 := bEvalEmitClamped_runs emit (B := B) ev hsv (x := x) (u := u)
+  have h2 := bEvalEmitClamped_runs emit (B := B) eu hsu (x := x)
+    (out := out0 ++ (if emit then [true, false, false] else [])) hc hu_le hsum
+  have h3 := bEvalEmitClamped_runs emit (B := B) ev hsv (x := x)
     (out := (out0 ++ (if emit then [true, false, false] else [])) ++
       (if emit then OracleCircuit.unary (sClampIdx (u.getD 1 0) (eu.eval u)) else []))
-    (peak := peak) hc hv_le hsum
+    hc hv_le hsum
   have h4 := sInc_runs (U := 32) (j := 1) (x := x) (u := u)
     (out := ((out0 ++ (if emit then [true, false, false] else [])) ++
       (if emit then OracleCircuit.unary (sClampIdx (u.getD 1 0) (eu.eval u)) else [])) ++
@@ -3506,8 +3429,7 @@ private theorem bEmitAnd_runs (emit : Bool) {B : Nat} (eu ev : WireExpr)
   rw [hout_eq, hlen_eq] at hall
   exact hall.mono_s (by simp; unfold GateStep; omega)
 
-private def bEmitOr (emit : Bool) (eu ev : WireExpr) : OBlock 1 :=
-  (sCopy 32 26 1 29).seq
+private def bEmitOr (emit : Bool) (eu ev : WireExpr) : OBlock 1 := (sCopy 32 26 1 29).seq
     ((bEmitNot emit eu).seq
       ((bEmitNot emit ev).seq
         ((bEmitAnd emit (.regAdd 26 0) (.regAdd 26 1)).seq
@@ -3546,7 +3468,7 @@ private theorem bEmitOr_runs (emit : Bool) {B : Nat} (eu ev : WireExpr)
   have hc0 : CleanFrom 27 u0 := (hc.mono_b rfl).set_lt_b rfl g0
   have hu0_sum : u0.sum ≤ u.sum + g0 := sum_set_le_add u 26 g0
   have hu0_g : u0.getD 1 0 = g0 := (getD_set_ne_b rfl _).trans hg
-  have heu0 : eu.eval u0 = eu.eval u := eu.eval_set_ge hsu (nat_le_of_ble rfl) g0
+  have heu0 : eu.eval u0 = eu.eval u := eu.eval_set_ge hsu nat_le_of_ble g0
   have h1 := bEmitNot_runs emit (B := B) eu (hsu.mono_b rfl) (x := x) (hdr := hdr)
     (gs := gs) (u := u0) (peak := peak) hc0 hu0_g (heu0.symm ▸ hu_le) (by omega)
   rw [heu0] at h1
@@ -3556,9 +3478,9 @@ private theorem bEmitOr_runs (emit : Bool) {B : Nat} (eu ev : WireExpr)
   have hc1 : CleanFrom 27 u1 := hc0.set_lt_b rfl _
   have hu1_g : u1.getD 1 0 = r1.1.length := getD_set_same32 hc0.1 rfl _
   have hu1_sum : u1.sum ≤ u0.sum + 1 := sum_set1_add hc0 hu0_g hr1_len.1
-  have hev1 : ev.eval u1 = ev.eval u := (ev.eval_set_g hsv _).trans (ev.eval_set_ge hsv (nat_le_of_ble rfl) g0)
+  have hev1 : ev.eval u1 = ev.eval u := (ev.eval_set_g hsv _).trans (ev.eval_set_ge hsv nat_le_of_ble g0)
   have h2 := bEmitNot_runs emit (B := B) ev (hsv.mono_b rfl) (x := x) (hdr := hdr)
-    (gs := r1.1) (u := u1) (peak := peak) hc1 hu1_g (hev1.symm ▸ hv_le)
+    (gs := r1.1) (u := u1) hc1 hu1_g (hev1.symm ▸ hv_le)
     (emit_peak4 hg_le hu0_sum hu1_sum (Nat.le_succ _) (Nat.le_succ _) hsum)
   rw [hev1] at h2
   set r2 := sEmitNot r1.1 (ev.eval u)
@@ -3567,13 +3489,12 @@ private theorem bEmitOr_runs (emit : Bool) {B : Nat} (eu ev : WireExpr)
   have hc2 : CleanFrom 27 u2 := hc1.set_lt_b rfl _
   have hu2_g : u2.getD 1 0 = r2.1.length := getD_set_same32 hc1.1 rfl _
   have hu2_sum : u2.sum ≤ u1.sum + 1 := sum_set1_add hc1 (hu1_g.trans hr1_len.1) hr2_len.1
-  have hu2_26 : u2.getD 26 0 = g0 :=
-    (getD_set2_ne_b rfl rfl ..).trans (getD_set_same32 hc.1 rfl _)
+  have hu2_26 : u2.getD 26 0 = g0 := (getD_set2_ne_b rfl rfl ..).trans (getD_set_same32 hc.1 rfl _)
   have h3 := bEmitAnd_runs emit (B := B) (.regAdd 26 0) (.regAdd 26 1)
     (safe_regAdd_b rfl) (safe_regAdd_b rfl) (x := x) (hdr := hdr) (gs := r2.1)
     (u := u2) (peak := peak) hc2 hu2_g
     (by dsimp [WireExpr.eval]; rw [hu2_26]; exact Nat.le_trans (Nat.le_add_right _ _) hg_le)
-    (by dsimp [WireExpr.eval]; rw [hu2_26]; exact Nat.le_trans (Nat.add_le_add_left (nat_le_of_ble rfl) _) hg_le)
+    (by dsimp [WireExpr.eval]; rw [hu2_26]; exact Nat.le_trans (Nat.add_le_add_left nat_le_of_ble _) hg_le)
     (emit_peak4 hg_le hu0_sum hu1_sum hu2_sum (Nat.le_succ _) hsum)
   rw [show (WireExpr.regAdd 26 0).eval u2 = r1.2 from by dsimp [WireExpr.eval]; rw [hu2_26, hr1_len.2],
       show (WireExpr.regAdd 26 1).eval u2 = r2.2 from by dsimp [WireExpr.eval]; rw [hu2_26, hr2_len.2]] at h3
@@ -3586,19 +3507,18 @@ private theorem bEmitOr_runs (emit : Bool) {B : Nat} (eu ev : WireExpr)
   have hu3_26 : u3.getD 26 0 = g0 := (getD_set_ne_b rfl _).trans hu2_26
   have h4 := bEmitNot_runs emit (B := B) (.regAdd 26 2) (safe_regAdd_b rfl) (x := x)
     (hdr := hdr) (gs := r3.1) (u := u3) (peak := peak) hc3 hu3_g
-    (by dsimp [WireExpr.eval]; rw [hu3_26]; exact Nat.le_trans (Nat.add_le_add_left (nat_le_of_ble rfl) _) hg_le)
+    (by dsimp [WireExpr.eval]; rw [hu3_26]; exact Nat.le_trans (Nat.add_le_add_left nat_le_of_ble _) hg_le)
     (emit_peak4 hg_le hu0_sum hu1_sum hu2_sum hu3_sum hsum)
   rw [show (WireExpr.regAdd 26 2).eval u3 = r3.2 from by dsimp [WireExpr.eval]; rw [hu3_26, hr3_len.2]] at h4
   set r4 := sEmitNot r3.1 r3.2
   have hclr := sClear32_b (j := 26) (x := x) (u := u3.set 1 r4.1.length)
-    (out := BuilderOut emit hdr r4.1) (peak := peak) h4.len_out rfl h4.sum_out
+    (out := BuilderOut emit hdr r4.1) h4.len_out rfl h4.sum_out
   rw [show (u3.set 1 r4.1.length).set 26 0 = u.set 1 r4.1.length from by
     dsimp only [u3, u2, u1, u0]; rw [List.set_set, List.set_set, List.set_set]; exact cf_set1_b hc _ _ rfl] at hclr
   exact (sSeq_runs hcopy (sSeq_runs h1 (sSeq_runs h2 (sSeq_runs h3 (sSeq_runs h4 hclr))))).mono_s
     (gs_4g (Nat.le_trans (Nat.le_add_right g0 4) hg_le))
 
-private def bEmitMux (emit : Bool) (ec et ef : WireExpr) : OBlock 1 :=
-  (sCopy 32 25 1 29).seq
+private def bEmitMux (emit : Bool) (ec et ef : WireExpr) : OBlock 1 := (sCopy 32 25 1 29).seq
     ((bEmitAnd emit ec et).seq
       ((bEmitNot emit ec).seq
         ((bEmitAnd emit (.regAdd 25 1) ef).seq
@@ -3623,8 +3543,8 @@ private theorem bEmitMux_runs (emit : Bool) {B : Nat} (ec et ef : WireExpr)
   have hc0 : CleanFrom 27 u0 := hc0_26.mono_b rfl
   have hu0_sum : u0.sum ≤ u.sum + g0 := sum_set_le_add u 25 g0
   have hu0_g : u0.getD 1 0 = g0 := (getD_set_ne_b rfl _).trans hg
-  have hec0 : ec.eval u0 = ec.eval u := ec.eval_set_ge hsc (nat_le_of_ble rfl) g0
-  have het0 : et.eval u0 = et.eval u := et.eval_set_ge hst (nat_le_of_ble rfl) g0
+  have hec0 : ec.eval u0 = ec.eval u := ec.eval_set_ge hsc nat_le_of_ble g0
+  have het0 : et.eval u0 = et.eval u := et.eval_set_ge hst nat_le_of_ble g0
   have h1 := bEmitAnd_runs emit (B := B) ec et (hsc.mono_b rfl) (hst.mono_b rfl)
     (x := x) (hdr := hdr) (gs := gs) (u := u0) (peak := peak) hc0 hu0_g (hec0.symm ▸ hc_le) (het0.symm ▸ ht_le) (by omega)
   rw [hec0, het0] at h1
@@ -3647,12 +3567,12 @@ private theorem bEmitMux_runs (emit : Bool) {B : Nat} (ec et ef : WireExpr)
   have hc2_26 : CleanFrom 26 u2 := hc1_26.set_lt_b rfl _
   have hc2 : CleanFrom 27 u2 := hc2_26.mono_b rfl
   have hu2_sum : u2.sum ≤ u1.sum + 1 := sum_set1_add hc1 (hu1_g.trans hr1_len.1) hr2_len.1
-  have hu2_25 : u2.getD 25 0 = g0 := (getD_set2_ne_b rfl rfl _ _).trans (getD_set_same32 hc.1 rfl _)
+  have hu2_25 : u2.getD 25 0 = g0 := (getD_set2_ne_b rfl rfl ..).trans (getD_set_same32 hc.1 rfl _)
   have hef2 : ef.eval u2 = ef.eval u :=
-    (ef.eval_set_g hsf _).trans ((ef.eval_set_g hsf _).trans (ef.eval_set_ge hsf (nat_le_of_ble rfl) g0))
+    (ef.eval_set_g hsf _).trans ((ef.eval_set_g hsf _).trans (ef.eval_set_ge hsf nat_le_of_ble g0))
   have h3 := bEmitAnd_runs emit (B := B) (.regAdd 25 1) ef (safe_regAdd_b rfl) (hsf.mono_b rfl)
     (x := x) (hdr := hdr) (gs := r2.1) (u := u2) (peak := peak) hc2 (getD_set_same32 hc1.1 rfl _)
-    (by dsimp [WireExpr.eval]; rw [hu2_25]; exact Nat.le_trans (Nat.add_le_add_left (nat_le_of_ble rfl) _) hg_le)
+    (by dsimp [WireExpr.eval]; rw [hu2_25]; exact Nat.le_trans (Nat.add_le_add_left nat_le_of_ble _) hg_le)
     (hef2.symm ▸ hf_le)
     (Nat.le_trans (by omega : u2.sum + 3 * B + 4 ≤ u2.sum + 4 * B + 8)
       (emit_peak7 hg_le hu0_sum hu1_sum hu2_sum (Nat.le_succ _) hsum))
@@ -3667,13 +3587,13 @@ private theorem bEmitMux_runs (emit : Bool) {B : Nat} (ec et ef : WireExpr)
     (safe_regAdd_b rfl) (safe_regAdd_b rfl) (x := x) (hdr := hdr) (gs := r3.1)
     (u := u3) (peak := peak) hc3_26 (getD_set_same32 hc2.1 rfl _) (hr3_len.1.symm ▸ (Nat.add_assoc g0 3 4).symm ▸ hg_le)
     (by dsimp [WireExpr.eval]; rw [hu3_25]; exact Nat.le_trans (Nat.le_add_right _ _) hg_le)
-    (by dsimp [WireExpr.eval]; rw [hu3_25]; exact Nat.le_trans (Nat.add_le_add_left (nat_le_of_ble rfl) _) hg_le)
+    (by dsimp [WireExpr.eval]; rw [hu3_25]; exact Nat.le_trans (Nat.add_le_add_left nat_le_of_ble _) hg_le)
     (emit_peak7 hg_le hu0_sum hu1_sum hu2_sum hu3_sum hsum)
   rw [show (WireExpr.regAdd 25 0).eval u3 = r1.2 from by dsimp [WireExpr.eval]; rw [hu3_25, ← hr1_len.2],
       show (WireExpr.regAdd 25 2).eval u3 = r3.2 from by dsimp [WireExpr.eval]; rw [hu3_25, ← hr3_len.2]] at h4
   set r4 := sEmitOr r3.1 r1.2 r3.2
   have hclr := sClear32_b (j := 25) (x := x) (u := u3.set 1 r4.1.length)
-    (out := BuilderOut emit hdr r4.1) (peak := peak) h4.len_out rfl h4.sum_out
+    (out := BuilderOut emit hdr r4.1) h4.len_out rfl h4.sum_out
   rw [show (u3.set 1 r4.1.length).set 25 0 = u.set 1 r4.1.length from by
     dsimp only [u3, u2, u1, u0]; rw [List.set_set, List.set_set, List.set_set]; exact cf_set1_b hc _ _ rfl] at hclr
   exact (sSeq_runs hcopy (sSeq_runs h1 (sSeq_runs h2 (sSeq_runs h3 (sSeq_runs h4 hclr))))).mono_s
@@ -3751,19 +3671,16 @@ private theorem sEmitAny_len (gs : List sGateT) (us : List Nat) :
       simp only [List.length_append, List.length_singleton, Nat.succ_ne_zero, ↓reduceIte]
       exact ⟨by omega, by omega⟩
 
-private def WellSizedTape (M : Nat) (wt : sWireTape) : Prop :=
-  wt.1.length = M ∧ wt.2.2.length = M
+private def WellSizedTape (M : Nat) (wt : sWireTape) : Prop := wt.1.length = M ∧ wt.2.2.length = M
 
 private def tapeSlot (M : Nat) (wt : sWireTape) (s : Nat) : sWireSym :=
   if s < M then wt.1.getD s (0, 0)
   else if s = M then wt.2.1
   else wt.2.2.getD (s - (M + 1)) (0, 0)
 
-private def contigSym (base k : Nat) : sWireSym :=
-  (base + 14 * k + 6, base + 14 * k + 13)
+private def contigSym (base k : Nat) : sWireSym := (base + 14 * k + 6, base + 14 * k + 13)
 
-private def contigTape (M base : Nat) : sWireTape :=
-  ((List.range M).map (fun i => contigSym base i),
+private def contigTape (M base : Nat) : sWireTape := ((List.range M).map (fun i => contigSym base i),
    (contigSym base M,
     (List.range M).map (fun j => contigSym base (M + 1 + j))))
 
@@ -3783,8 +3700,7 @@ private theorem tapeSlot_contigTape {M base s : Nat} (hs : s < 2 * M + 1) :
     simp [List.getD_eq_getElem?_getD, List.getElem?_range hj, hadd]
 
 private theorem wellSizedTape_write {M : Nat} (ws : sWireSym) {wt : sWireTape}
-    (h : WellSizedTape M wt) : WellSizedTape M (sWireTapeWrite ws wt) :=
-  ⟨h.1, h.2⟩
+    (h : WellSizedTape M wt) : WellSizedTape M (sWireTapeWrite ws wt) := ⟨h.1, h.2⟩
 
 private theorem wellSizedTape_left {M : Nat} (hM : 1 ≤ M) {wt : sWireTape}
     (h : WellSizedTape M wt) : WellSizedTape M (sWireTapeLeft wt) := by
@@ -3841,7 +3757,7 @@ private theorem tapeSlot_write {M : Nat} (ws : sWireSym) (wt : sWireTape) (s : N
   · have hne : s ≠ M := by omega
     simp [hlt, hne]
   · by_cases heq : s = M
-    · simp [hlt, heq]
+    · simp [heq]
     · simp [hlt, heq]
 
 private theorem tapeSlot_left {M : Nat} (hM : 1 ≤ M) {wt : sWireTape}
@@ -3853,10 +3769,10 @@ private theorem tapeSlot_left {M : Nat} (hM : 1 ≤ M) {wt : sWireTape}
       else tapeSlot M wt 0 := by
   unfold sWireTapeLeft
   by_cases hlt : s < M
-  · simp only [tapeSlot, hlt, ↓reduceIte, hwt.1]
+  · simp only [tapeSlot, hlt, ↓reduceIte]
     rw [getD_tail_append_zero hwt.1 hM hlt]
     split_ifs with hs1
-    · simp [hs1]
+    · simp
     · rfl
   · by_cases hgt : M < s
     · have hneM : s ≠ M := by omega
@@ -3895,9 +3811,9 @@ private theorem tapeSlot_right {M : Nat} (hM : 1 ≤ M) {wt : sWireTape}
     · rw [hsM]
       have h1 : M + 1 < 2 * M + 1 := by omega
       have hnot1 : ¬(M + 1 < M) ∧ M + 1 ≠ M := by omega
-      simp [tapeSlot, h1, hnot1.1, hnot1.2, head_getD_eq_getD_zero hwt.2 hM]
+      simp [tapeSlot, h1, hnot1.1, head_getD_eq_getD_zero hwt.2 hM]
     · have hj : s - (M + 1) < M := by omega
-      simp only [tapeSlot, hlt, hsM, ↓reduceIte, hwt.2]
+      simp only [tapeSlot, hlt, hsM, ↓reduceIte]
       rw [getD_tail_append_zero hwt.2 hM hj]
       by_cases hj1 : s - (M + 1) + 1 < M
       · have h1 : s + 1 < 2 * M + 1 := by omega
@@ -4335,66 +4251,62 @@ private theorem sEmitTableauStepFromTables_spec (Q : Nat) (leadsTable : List (Li
     (r7.2.getD 0 0) (r7.2.getD 1 0) (r7.2.getD 2 0) (r7.2.getD 3 0) (r7.2.getD 4 0)
   have hr9 := sEmitApplyTapeOps_spec hM r8.1 hw2
     (r7.2.getD 5 0) (r7.2.getD 6 0) (r7.2.getD 7 0) (r7.2.getD 8 0) (r7.2.getD 9 0)
-  refine ⟨?_, hr6_2, ?_, ?_⟩
-  · unfold tabStepGates; omega
-  · rw [hr8.2, hr7_len]
-  · rw [hr9.2, hr8.1, hr7_len]; congr 1; dsimp [S]; omega
+  refine ⟨?_, hr6_2, hr8.2.trans (by rw [hr7_len]), ?_⟩
+  · rw [hr9.1, hr8.1, hr7_len, tabStepGates, Nat.add_assoc]
+    exact (congrArg (gs.length + wtOff Q T + ·) (Nat.add_mul 5 5 _).symm).trans (Nat.add_assoc _ _ _)
+  · rw [hr9.2, hr8.1, hr7_len]; exact congrArg (contigTape M) ((Nat.add_assoc _ _ _).trans (congrArg (gs.length + wtOff Q T + ·) (Nat.add_mul 5 4 _).symm))
 
 /-! ### Section 3C: `RepParams`, `RepWst`, Initial `wTape₀` Equations, and Slot/State Loaders -/
 
 private theorem sIfLt_true {U a b : Nat} {x : Word} {Bt : OBlock 1} (Bf : OBlock 1)
     {u u' : List Nat} {out out' : Word} {c peak : Nat}
-    (hlen : u.length = U) (ha : a < U) (hb : b < U) (hs : u.sum ≤ peak)
+    (hlen : u.length = U) (ha : a < U) (hb : b < U)
     (hlt : u.getD a 0 < u.getD b 0)
     (ht : SRuns U x Bt u out c peak u' out') :
     SRuns U x (sIfLt U a b Bt Bf) u out (1 + c) peak u' out' :=
-  sIfLt_runs hlen ha hb hs (by simp only [hlt, ↓reduceIte]; exact ht)
+  sIfLt_runs hlen ha hb ht.sum_in (by simp only [hlt, ↓reduceIte]; exact ht)
 
 private theorem sIfLt_false {U a b : Nat} {x : Word} (Bt : OBlock 1) {Bf : OBlock 1}
     {u u' : List Nat} {out out' : Word} {c peak : Nat}
-    (hlen : u.length = U) (ha : a < U) (hb : b < U) (hs : u.sum ≤ peak)
+    (hlen : u.length = U) (ha : a < U) (hb : b < U)
     (hnlt : ¬(u.getD a 0 < u.getD b 0))
     (hf : SRuns U x Bf u out c peak u' out') :
     SRuns U x (sIfLt U a b Bt Bf) u out (1 + c) peak u' out' :=
-  sIfLt_runs hlen ha hb hs (by simp only [hnlt, ↓reduceIte]; exact hf)
+  sIfLt_runs hlen ha hb hf.sum_in (by simp only [hnlt, ↓reduceIte]; exact hf)
 
 private theorem sIfLt32_true {a b : Nat} {x : Word} {Bt : OBlock 1} (Bf : OBlock 1)
     {u u' : List Nat} {out out' : Word} {c peak : Nat}
     (hlen : u.length = 32) (hab : (Nat.ble (a + 1) 32 && Nat.ble (b + 1) 32) = true)
-    (hs : u.sum ≤ peak) (hlt : u.getD a 0 < u.getD b 0)
+    (hlt : u.getD a 0 < u.getD b 0)
     (ht : SRuns 32 x Bt u out c peak u' out') :
     SRuns 32 x (sIfLt 32 a b Bt Bf) u out (1 + c) peak u' out' := by
   simp only [Bool.and_eq_true] at hab
-  exact sIfLt_true Bf hlen (nat_lt_of_ble hab.1) (nat_lt_of_ble hab.2) hs hlt ht
+  exact sIfLt_true Bf hlen (nat_lt_of_ble hab.1) (nat_lt_of_ble hab.2) hlt ht
 
 private theorem sIfLt32_false {a b : Nat} {x : Word} (Bt : OBlock 1) {Bf : OBlock 1}
     {u u' : List Nat} {out out' : Word} {c peak : Nat}
     (hlen : u.length = 32) (hab : (Nat.ble (a + 1) 32 && Nat.ble (b + 1) 32) = true)
-    (hs : u.sum ≤ peak) (hnlt : ¬(u.getD a 0 < u.getD b 0))
+    (hnlt : ¬(u.getD a 0 < u.getD b 0))
     (hf : SRuns 32 x Bf u out c peak u' out') :
     SRuns 32 x (sIfLt 32 a b Bt Bf) u out (1 + c) peak u' out' := by
   simp only [Bool.and_eq_true] at hab
-  exact sIfLt_false Bt hlen (nat_lt_of_ble hab.1) (nat_lt_of_ble hab.2) hs hnlt hf
+  exact sIfLt_false Bt hlen (nat_lt_of_ble hab.1) (nat_lt_of_ble hab.2) hnlt hf
 
 private def symBit (sndBit : Bool) (ws : sWireSym) : Nat :=
   if sndBit then ws.2 else ws.1
 
-private def sInitSyms (x : Word) (W T : Nat) : List sWireSym :=
-  let pre := OracleCircuit.unary x.length ++ x
+private def sInitSyms (x : Word) (W T : Nat) : List sWireSym := let pre := OracleCircuit.unary x.length ++ x
   (pre.map fun b => (1, if b then 1 else 0)) ++
     ((List.range W).map fun i => (2 + W + i, 2 + i)) ++
     List.replicate (T + 2) (0, 0)
 
-private def sWTape0 (x : Word) (W T : Nat) : sWireTape :=
-  let M := (2 * x.length + 1) + W + T + 1
+private def sWTape0 (x : Word) (W T : Nat) : sWireTape := let M := (2 * x.length + 1) + W + T + 1
   let syms := sInitSyms x W T
   (List.replicate M (0, 0), (syms.head?.getD (0, 0), syms.tail))
 
-private def sQTape0 (M : Nat) : sWireTape :=
-  (List.replicate M (0, 0), ((0, 0), List.replicate M (0, 0)))
+private def sQTape0 (M : Nat) : sWireTape := (List.replicate M (0, 0), ((0, 0), List.replicate M (0, 0)))
 
-private def sWst0 (Q : Nat) (x : Word) (W T : Nat) : sWireState :=
-  let M := (2 * x.length + 1) + W + T + 1
+private def sWst0 (Q : Nat) (x : Word) (W T : Nat) : sWireState := let M := (2 * x.length + 1) + W + T + 1
   (1 :: List.replicate Q 0, (sWTape0 x W T, sQTape0 M))
 
 private theorem pre_length_eq (x : Word) :
@@ -4521,21 +4433,20 @@ private theorem rep_ne {j k : Nat} (hj : j = 1 ∨ 11 ≤ j) (h1 : k ≠ 1) (h11
 private theorem RepParams.set_ne {x : Word} {W T : Nat} {u : List Nat}
     (h : RepParams x W T u) {j : Nat} (hj : j = 1 ∨ 11 ≤ j) (v : Nat) :
     RepParams x W T (u.set j v) where
-  r0 := (getD_set_ne (rep_ne hj (nat_ne_of_beq rfl) (nat_lt_of_ble rfl)) v).trans h.r0
-  r2 := (getD_set_ne (rep_ne hj (nat_ne_of_beq rfl) (nat_lt_of_ble rfl)) v).trans h.r2
-  r3 := (getD_set_ne (rep_ne hj (nat_ne_of_beq rfl) (nat_lt_of_ble rfl)) v).trans h.r3
-  r4 := (getD_set_ne (rep_ne hj (nat_ne_of_beq rfl) (nat_lt_of_ble rfl)) v).trans h.r4
-  r5 := (getD_set_ne (rep_ne hj (nat_ne_of_beq rfl) (nat_lt_of_ble rfl)) v).trans h.r5
-  r6 := (getD_set_ne (rep_ne hj (nat_ne_of_beq rfl) (nat_lt_of_ble rfl)) v).trans h.r6
-  r7 := (getD_set_ne (rep_ne hj (nat_ne_of_beq rfl) (nat_lt_of_ble rfl)) v).trans h.r7
-  r8 := (getD_set_ne (rep_ne hj (nat_ne_of_beq rfl) (nat_lt_of_ble rfl)) v).trans h.r8
-  r9 := (getD_set_ne (rep_ne hj (nat_ne_of_beq rfl) (nat_lt_of_ble rfl)) v).trans h.r9
-  r10 := (getD_set_ne (rep_ne hj (nat_ne_of_beq rfl) (nat_lt_of_ble rfl)) v).trans h.r10
+  r0 := (getD_set_ne (rep_ne hj nat_ne_of_beq nat_lt_of_ble) v).trans h.r0
+  r2 := (getD_set_ne (rep_ne hj nat_ne_of_beq nat_lt_of_ble) v).trans h.r2
+  r3 := (getD_set_ne (rep_ne hj nat_ne_of_beq nat_lt_of_ble) v).trans h.r3
+  r4 := (getD_set_ne (rep_ne hj nat_ne_of_beq nat_lt_of_ble) v).trans h.r4
+  r5 := (getD_set_ne (rep_ne hj nat_ne_of_beq nat_lt_of_ble) v).trans h.r5
+  r6 := (getD_set_ne (rep_ne hj nat_ne_of_beq nat_lt_of_ble) v).trans h.r6
+  r7 := (getD_set_ne (rep_ne hj nat_ne_of_beq nat_lt_of_ble) v).trans h.r7
+  r8 := (getD_set_ne (rep_ne hj nat_ne_of_beq nat_lt_of_ble) v).trans h.r8
+  r9 := (getD_set_ne (rep_ne hj nat_ne_of_beq nat_lt_of_ble) v).trans h.r9
+  r10 := (getD_set_ne (rep_ne hj nat_ne_of_beq nat_lt_of_ble) v).trans h.r10
 
 private theorem RepParams.set_ne_b {x : Word} {W T : Nat} {u : List Nat}
     (h : RepParams x W T u) {j : Nat} (hj : (Nat.beq j 1 || Nat.ble 11 j) = true) (v : Nat) :
-    RepParams x W T (u.set j v) :=
-  h.set_ne (by
+    RepParams x W T (u.set j v) := h.set_ne (by
     cases h1 : Nat.beq j 1
     · simp [h1] at hj; exact Or.inr hj
     · exact Or.inl (Nat.eq_of_beq_eq_true h1)) v
@@ -4568,8 +4479,7 @@ private theorem RepWst.set_ne {B Q : Nat} {x : Word} {W T : Nat} {wst : sWireSta
 
 private theorem RepWst.set_ne_b {B Q : Nat} {x : Word} {W T : Nat} {wst : sWireState} {u : List Nat}
     (h : RepWst B Q x W T wst u) {j : Nat} (hj : (Nat.ble (j + 1) 14 || Nat.ble 18 j) = true) (v : Nat) :
-    RepWst B Q x W T wst (u.set j v) :=
-  h.set_ne (by
+    RepWst B Q x W T wst (u.set j v) := h.set_ne (by
     cases h1 : Nat.ble (j + 1) 14
     · simp [h1] at hj; exact Or.inr hj
     · exact Or.inl (nat_lt_of_ble h1)) v
@@ -4613,8 +4523,7 @@ private theorem oracleMux_cost_mono {g0 T B : Nat} (hg : g0 ≤ B) :
       _ = (10 * T * T + 21 * T) * G := by ring
       _ ≤ (10 * T * T + 22 * T) * G := Nat.mul_le_mul_right G (by omega)
   have h2G : 7 * G + 2 ≤ 10 * G := by dsimp [G]; unfold GateStep; omega
-  have h2 : T * (7 * G + 2) ≤ (10 * T) * G :=
-    (Nat.mul_le_mul_left T h2G).trans (le_of_eq (by ring))
+  have h2 : T * (7 * G + 2) ≤ (10 * T) * G := (Nat.mul_le_mul_left T h2G).trans (le_of_eq (by ring))
   calc _ = ((4 + 3 * g0) + 3 + (4 + 3 * g0) + 1 + 3 + 1) + T * ((10 * T + 20) * G + 2) + T * (7 * G + 2) := by omega
     _ ≤ 16 * G + (10 * T * T + 22 * T) * G + (10 * T) * G := Nat.add_le_add (Nat.add_le_add hf h1) h2
     _ = (10 * T * T + 32 * T + 16) * G := by ring
@@ -4675,8 +4584,7 @@ private theorem suffix89_final_cost (W B : Nat) :
     let G := GateStep B
     (G + (8 * W + 9) * G) + (2 * G + G) = (8 * W + 13) * G := by dsimp only; ring
 
-private def bLoadStateWire (Q q dst : Nat) : OBlock 1 :=
-  sIfLt 32 14 10
+private def bLoadStateWire (Q q dst : Nat) : OBlock 1 := sIfLt 32 14 10
     (sSetConst 32 dst (if q = 0 then 1 else 0))
     ((sCopy 32 dst 15 29).seq
       (sIncConst 32 dst (q * (5 * ((Q + 1) * 9)) + (5 * ((Q + 1) * 9) - 1))))
@@ -4691,45 +4599,43 @@ private theorem bLoadStateWire_runs {B Q q dst : Nat} (hq : q < Q + 1)
     wst.1.getD q 0 ≤ B := by
   have ht29 : u.getD 29 0 = 0 := hc.getD_zero_b rfl rfl
   rcases hw.mode with ⟨h14, rfl⟩ | ⟨h14, hsh, _, _, hb15, _, _⟩
-  · have hlt : u.getD 14 0 < u.getD 10 0 := h14.symm ▸ hp.r10.symm ▸ nat_lt_of_ble rfl
+  · have hlt : u.getD 14 0 < u.getD 10 0 := h14.symm ▸ hp.r10.symm ▸ nat_lt_of_ble
     have hval : (sWst0 Q x W T).1.getD q 0 = (if q = 0 then 1 else 0) := by
       dsimp [sWst0]
       cases q with
       | zero => rfl
       | succ q' =>
           have hq' : q' < Q := by omega
-          simp [List.getD_eq_getElem?_getD, List.getElem?_replicate, hq']
+          simp [List.getD_eq_getElem?_getD, hq']
     have hbnd : (sWst0 Q x W T).1.getD q 0 ≤ B := by
       have := hw.bnd_basic.1; rw [hval]; split_ifs <;> omega
     have hbr : SRuns 32 x (sSetConst 32 dst (if q = 0 then 1 else 0)) u out
         (1 + (if q = 0 then 1 else 0)) peak (u.set dst ((sWst0 Q x W T).1.getD q 0)) out := by
       rw [hval]
       exact sSetConst_runs _ hc.1 (by omega) (by split_ifs <;> omega)
-    exact ⟨(sIfLt_true _ hc.1 (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (by omega) hlt hbr).mono_s
+    exact ⟨(sIfLt_true _ hc.1 nat_lt_of_ble nat_lt_of_ble hlt hbr).mono_s
       (by unfold GateStep; split_ifs <;> omega), hbnd⟩
   · have hlt : ¬(u.getD 14 0 < u.getD 10 0) := by rw [h14, hp.r10]; exact Nat.lt_irrefl 1
     set c_off := q * (5 * ((Q + 1) * 9)) + (5 * ((Q + 1) * 9) - 1)
     have hval : wst.1.getD q 0 = u.getD 15 0 + c_off := by
       rw [hsh]; simp [List.getD_eq_getElem?_getD, List.getElem?_range hq, c_off, Nat.add_assoc]
     have hcoff_le : u.getD 15 0 + c_off ≤ B := by
-      have h1 : (q + 1) * (5 * ((Q + 1) * 9)) ≤ (Q + 1) * (5 * ((Q + 1) * 9)) :=
-        Nat.mul_le_mul_right _ hq
+      have h1 : (q + 1) * (5 * ((Q + 1) * 9)) ≤ (Q + 1) * (5 * ((Q + 1) * 9)) := Nat.mul_le_mul_right _ hq
       rw [Nat.add_one_mul] at h1; dsimp [c_off]; omega
     have h1 := sCopy_runs (U := 32) (dst := dst) (src := 15) (tmp := 29)
       (x := x) (u := u) (out := out) (peak := peak)
-      hc.1 (by omega) (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (by omega) (by omega) (nat_ne_of_beq rfl) ht29 (by omega)
+      hc.1 (by omega) nat_lt_of_ble nat_lt_of_ble (by omega) (by omega) nat_ne_of_beq ht29 (by omega)
     have hu1_sum : (u.set dst (u.getD 15 0)).sum ≤ u.sum + u.getD 15 0 := sum_set_le_add _ _ _
     have h2 := sIncConst_runs c_off (U := 32) (dst := dst)
       (x := x) (u := u.set dst (u.getD 15 0)) (out := out) (peak := peak)
       h1.len_out (by omega) (by omega)
     rw [getD_set_same (hc.1 ▸ by omega), List.set_set, ← hval] at h2
-    exact ⟨(sIfLt_false _ hc.1 (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (by omega) hlt (sSeq_runs h1 h2)).mono_s
+    exact ⟨(sIfLt_false _ hc.1 nat_lt_of_ble nat_lt_of_ble hlt (sSeq_runs h1 h2)).mono_s
       (by unfold GateStep; omega), by rw [hval]; exact hcoff_le⟩
 
 attribute [irreducible] bLoadStateWire
 
-private def bLoadOrigTapeSymBit (isQ sndBit : Bool) (srcSlot dst : Nat) : OBlock 1 :=
-  sIfLt 32 14 10
+private def bLoadOrigTapeSymBit (isQ sndBit : Bool) (srcSlot dst : Nat) : OBlock 1 := sIfLt 32 14 10
     (if isQ then clearSlot 35 dst
      else
        sIfLt 32 srcSlot 5
@@ -4766,10 +4672,10 @@ private theorem sInit_hdW_tail (sndBit : Bool) {B dst : Nat}
       (if sndBit then (sSetConst 32 dst 2).seq (sAddReg 32 dst 25 29)
        else (sSetConst 32 dst 2).seq ((sAddReg 32 dst 2 29).seq (sAddReg 32 dst 25 29)))
       u2 out (10 + 6 * B) peak (u2.set dst v) out ∧ v ≤ B := by
-  have hdst32 : dst < 32 := Nat.lt_trans hdst_hi (nat_lt_of_ble rfl)
-  have hne_d29 : dst ≠ 29 := Nat.ne_of_lt (Nat.lt_of_lt_of_le hdst_hi (nat_le_of_ble rfl))
+  have hdst32 : dst < 32 := Nat.lt_trans hdst_hi nat_lt_of_ble
+  have hne_d29 : dst ≠ 29 := Nat.ne_of_lt (Nat.lt_of_lt_of_le hdst_hi nat_le_of_ble)
   have hne_d25 : dst ≠ 25 := Nat.ne_of_lt hdst_hi
-  have hne_d2 : dst ≠ 2 := Nat.ne_of_gt (Nat.lt_of_lt_of_le (nat_lt_of_ble rfl) hdst_lo)
+  have hne_d2 : dst ≠ 2 := Nat.ne_of_gt (Nat.lt_of_lt_of_le nat_lt_of_ble hdst_lo)
   have hu2_len : (u0.set 25 iW).length = 32 := by simp [hu0_len]
   have hu2_sum : (u0.set 25 iW).sum ≤ u0.sum + iW := sum_set_le_add u0 25 iW
   have hu2_29 : (u0.set 25 iW).getD 29 0 = 0 := (getD_set_ne_b rfl _).trans hu0_29
@@ -4781,21 +4687,21 @@ private theorem sInit_hdW_tail (sndBit : Bool) {B dst : Nat}
   cases sndBit
   · have ha2 := sAddReg_runs (U := 32) (dst := dst) (src := 2) (tmp := 29)
       (x := x) (u := (u0.set 25 iW).set dst 2) (out := out) (peak := peak)
-      ha1.len_out hdst32 (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) hne_d2 hne_d29 (nat_ne_of_beq rfl)
+      ha1.len_out hdst32 nat_lt_of_ble nat_lt_of_ble hne_d2 hne_d29 nat_ne_of_beq
       (by rw [getD_set_ne hne_d29.symm]; exact hu2_29)
       (by rw [getD_set_ne hne_d2.symm, hu2_2]; omega)
     rw [getD_set_same (hu2_len ▸ hdst32), getD_set_ne hne_d2.symm, hu2_2, List.set_set] at ha2
     have hs2 : ((u0.set 25 iW).set dst (2 + W)).sum ≤ (u0.set 25 iW).sum + (2 + W) := sum_set_le_add _ dst _
     have ha3 := sAddReg_runs (U := 32) (dst := dst) (src := 25) (tmp := 29)
       (x := x) (u := (u0.set 25 iW).set dst (2 + W)) (out := out) (peak := peak)
-      ha2.len_out hdst32 (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) hne_d25 hne_d29 (nat_ne_of_beq rfl)
+      ha2.len_out hdst32 nat_lt_of_ble nat_lt_of_ble hne_d25 hne_d29 nat_ne_of_beq
       (by rw [getD_set_ne hne_d29.symm]; exact hu2_29)
       (by rw [getD_set_ne hne_d25.symm, hu2_25]; omega)
     rw [getD_set_same (hu2_len ▸ hdst32), getD_set_ne hne_d25.symm, hu2_25, List.set_set] at ha3
     exact ⟨(sSeq_runs ha1 (sSeq_runs ha2 ha3)).mono_s (by omega), by dsimp; omega⟩
   · have ha2 := sAddReg_runs (U := 32) (dst := dst) (src := 25) (tmp := 29)
       (x := x) (u := (u0.set 25 iW).set dst 2) (out := out) (peak := peak)
-      ha1.len_out hdst32 (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) hne_d25 hne_d29 (nat_ne_of_beq rfl)
+      ha1.len_out hdst32 nat_lt_of_ble nat_lt_of_ble hne_d25 hne_d29 nat_ne_of_beq
       (by rw [getD_set_ne hne_d29.symm]; exact hu2_29)
       (by rw [getD_set_ne hne_d25.symm, hu2_25]; omega)
     rw [getD_set_same (hu2_len ▸ hdst32), getD_set_ne hne_d25.symm, hu2_25, List.set_set] at ha2
@@ -4827,18 +4733,18 @@ private theorem bLoadOrigTapeSymBit_sInitSyms (sndBit : Bool) {B dst : Nat}
   have hu1_25 : u1.getD 25 0 = idx := getD_set_same32 hu0_len rfl _
   have hu1_29 : u1.getD 29 0 = 0 := by rw [getD_set_ne_b rfl]; exact hu0_29
   have hp1 : RepParams x W T u1 := hp0.set_ne_b rfl idx
-  have hdst32 : dst < 32 := Nat.lt_trans hdst_hi (nat_lt_of_ble rfl)
-  have hne_d29 : dst ≠ 29 := Nat.ne_of_lt (Nat.lt_of_lt_of_le hdst_hi (nat_le_of_ble rfl))
+  have hdst32 : dst < 32 := Nat.lt_trans hdst_hi nat_lt_of_ble
+  have hne_d29 : dst ≠ 29 := Nat.ne_of_lt (Nat.lt_of_lt_of_le hdst_hi nat_le_of_ble)
   have hne_d25 : dst ≠ 25 := Nat.ne_of_lt hdst_hi
-  have hne_d2 : dst ≠ 2 := Nat.ne_of_gt (Nat.lt_of_lt_of_le (nat_lt_of_ble rfl) hdst_lo)
-  have h25_32 : 25 < 32 := nat_lt_of_ble rfl
-  have h29_32 : 29 < 32 := nat_lt_of_ble rfl
-  have hne_25_3 : 25 ≠ 3 := nat_ne_of_beq rfl
-  have hne_25_8 : 25 ≠ 8 := nat_ne_of_beq rfl
-  have hne_25_29 : 25 ≠ 29 := nat_ne_of_beq rfl
-  have hne_3_29 : 3 ≠ 29 := nat_ne_of_beq rfl
-  have hne_8_29 : 8 ≠ 29 := nat_ne_of_beq rfl
-  have hne_2_29 : 2 ≠ 29 := nat_ne_of_beq rfl
+  have hne_d2 : dst ≠ 2 := Nat.ne_of_gt (Nat.lt_of_lt_of_le nat_lt_of_ble hdst_lo)
+  have h25_32 : 25 < 32 := nat_lt_of_ble
+  have h29_32 : 29 < 32 := nat_lt_of_ble
+  have hne_25_3 : 25 ≠ 3 := nat_ne_of_beq
+  have hne_25_8 : 25 ≠ 8 := nat_ne_of_beq
+  have hne_25_29 : 25 ≠ 29 := nat_ne_of_beq
+  have hne_3_29 : 3 ≠ 29 := nat_ne_of_beq
+  have hne_8_29 : 8 ≠ 29 := nat_ne_of_beq
+  have hne_2_29 : 2 ≠ 29 := nat_ne_of_beq
   have hcomm1 : ∀ w, u1.set dst w = (u0.set dst w).set 25 idx :=
     fun w => list_set_comm_ne u0 hne_d25.symm idx w
   have mkConst : ∀ (c : Nat), c ≤ 1 →
@@ -4852,7 +4758,7 @@ private theorem bLoadOrigTapeSymBit_sInitSyms (sndBit : Bool) {B dst : Nat}
     have h11 : symBit sndBit (1, 1) = 1 := by cases sndBit <;> rfl
     refine ⟨idx, ?_, ?_⟩
     · simp only [ha, ↓reduceIte, h11]
-      exact (sIfLt32_true _ hu1_len rfl (by omega) ha' (mkConst 1 (Nat.le_refl 1))).mono_s (by omega)
+      exact (sIfLt32_true _ hu1_len rfl ha' (mkConst 1 (Nat.le_refl 1))).mono_s (by omega)
     · simp only [ha, ↓reduceIte, h11]; omega
   · have ha' : ¬(u1.getD 25 0 < u1.getD 0 0) := by rw [hu1_25, hp1.r0]; exact ha
     by_cases hb : idx < x.length + 1
@@ -4861,8 +4767,8 @@ private theorem bLoadOrigTapeSymBit_sInitSyms (sndBit : Bool) {B dst : Nat}
       have hv_b : symBit sndBit (1, 0) = b01 := by cases sndBit <;> rfl
       refine ⟨idx, ?_, ?_⟩
       · simp only [ha, hb, ↓reduceIte, hv_b]
-        exact (sIfLt32_false _ hu1_len rfl (by omega) ha'
-          (sIfLt32_true _ hu1_len rfl (by omega) hb'
+        exact (sIfLt32_false _ hu1_len rfl ha'
+          (sIfLt32_true _ hu1_len rfl hb'
             (mkConst b01 (by dsimp [b01]; split_ifs <;> omega)))).mono_s (by omega)
       · simp only [ha, hb, ↓reduceIte, symBit]; split_ifs <;> omega
     · have hb' : ¬(u1.getD 25 0 < u1.getD 8 0) := by rw [hu1_25, hp1.r8]; exact hb
@@ -4871,9 +4777,9 @@ private theorem bLoadOrigTapeSymBit_sInitSyms (sndBit : Bool) {B dst : Nat}
         cases sndBit
         · refine ⟨idx, ?_, ?_⟩
           · simp only [ha, hb, hcP, ↓reduceIte, symBit]
-            exact (sIfLt32_false _ hu1_len rfl (by omega) ha'
-              (sIfLt32_false _ hu1_len rfl (by omega) hb'
-                (sIfLt32_true _ hu1_len rfl (by omega) hcP'
+            exact (sIfLt32_false _ hu1_len rfl ha'
+              (sIfLt32_false _ hu1_len rfl hb'
+                (sIfLt32_true _ hu1_len rfl hcP'
                   (mkConst 1 (Nat.le_refl 1))))).mono_s (by omega)
           · simp only [ha, hb, hcP, ↓reduceIte, symBit]; dsimp; omega
         · have hsub := sSubReg32_b (dst := 25) (src := 8) (tmp := 29)
@@ -4893,9 +4799,9 @@ private theorem bLoadOrigTapeSymBit_sInitSyms (sndBit : Bool) {B dst : Nat}
           have hseq := sSeq_runs hsub hrd
           refine ⟨k_x, ?_, ?_⟩
           · simp only [ha, hb, hcP, ↓reduceIte, symBit]
-            exact (sIfLt32_false _ hu1_len rfl (by omega) ha'
-              (sIfLt32_false _ hu1_len rfl (by omega) hb'
-                (sIfLt32_true _ hu1_len rfl (by omega) hcP' hseq))).mono_s (by omega)
+            exact (sIfLt32_false _ hu1_len rfl ha'
+              (sIfLt32_false _ hu1_len rfl hb'
+                (sIfLt32_true _ hu1_len rfl hcP' hseq))).mono_s (by omega)
           · simp only [ha, hb, hcP, ↓reduceIte, symBit, b_lk]; split_ifs <;> omega
       · have hcP' : ¬(u1.getD 25 0 < u1.getD 3 0) := by rw [hu1_25, hp1.r3]; exact hcP
         by_cases hdW : idx < (2 * x.length + 1) + W
@@ -4913,10 +4819,10 @@ private theorem bLoadOrigTapeSymBit_sInitSyms (sndBit : Bool) {B dst : Nat}
               (if sndBit then 2 + iW else 2 + W + iW) := by cases sndBit <;> rfl
           refine ⟨iW, ?_, ?_⟩
           · simp only [ha, hb, hcP, hdW, ↓reduceIte, hsym_eq]
-            exact (sIfLt32_false _ hu1_len rfl (by omega) ha'
-              (sIfLt32_false _ hu1_len rfl (by omega) hb'
-                (sIfLt32_false _ hu1_len rfl (by omega) hcP'
-                  (sIfLt32_true _ hu1_len rfl (by omega) hdW' hseq)))).mono_s (by omega)
+            exact (sIfLt32_false _ hu1_len rfl ha'
+              (sIfLt32_false _ hu1_len rfl hb'
+                (sIfLt32_false _ hu1_len rfl hcP'
+                  (sIfLt32_true _ hu1_len rfl hdW' hseq)))).mono_s (by omega)
           · simp only [ha, hb, hcP, hdW, ↓reduceIte, hsym_eq]; exact hv_B
         · have hdW' : ¬(u1.getD 25 0 < u1.getD 9 0) := by rw [hu1_25, hp1.r9]; exact hdW
           have hclr := sClear_runs (U := 32) (j := dst) (x := x) (u := u1) (out := out)
@@ -4925,10 +4831,10 @@ private theorem bLoadOrigTapeSymBit_sInitSyms (sndBit : Bool) {B dst : Nat}
           refine ⟨idx, ?_, ?_⟩
           · have hv0 : symBit sndBit (0, 0) = 0 := by cases sndBit <;> rfl
             simp only [ha, hb, hcP, hdW, ↓reduceIte, hv0]
-            exact (sIfLt32_false _ hu1_len rfl (by omega) ha'
-              (sIfLt32_false _ hu1_len rfl (by omega) hb'
-                (sIfLt32_false _ hu1_len rfl (by omega) hcP'
-                  (sIfLt32_false _ hu1_len rfl (by omega) hdW' hclr)))).mono_s (by omega)
+            exact (sIfLt32_false _ hu1_len rfl ha'
+              (sIfLt32_false _ hu1_len rfl hb'
+                (sIfLt32_false _ hu1_len rfl hcP'
+                  (sIfLt32_false _ hu1_len rfl hdW' hclr)))).mono_s (by omega)
           · have hv0 : symBit sndBit (0, 0) = 0 := by cases sndBit <;> rfl
             simp only [ha, hb, hcP, hdW, ↓reduceIte, hv0]; exact Nat.zero_le B
 
@@ -4949,18 +4855,17 @@ private theorem bLoadOrigTapeSymBit_runs (isQ sndBit : Bool) {B Q srcSlot dst : 
   have ht29 : u.getD 29 0 = 0 := hc.getD_zero_b rfl rfl
   have h2W_le : 2 + 2 * W ≤ B := hw.bnd_basic.1
   have h2M_le : 2 * M + 2 ≤ B := hw.bnd_basic.2
-  have hsrc32 : srcSlot < 32 := by omega
-  have hdst32 : dst < 32 := by omega
-  have h25_32 : 25 < 32 := nat_lt_of_ble rfl
-  have h29_32 : 29 < 32 := nat_lt_of_ble rfl
-  have h5_32 : 5 < 32 := nat_lt_of_ble rfl
+  have hsrc32 : srcSlot < 32 := Nat.lt_trans hsrc_hi nat_lt_of_ble
+  have hdst32 : dst < 32 := Nat.lt_trans hdst_hi nat_lt_of_ble
+  have h25_32 : 25 < 32 := nat_lt_of_ble
+  have h29_32 : 29 < 32 := nat_lt_of_ble
+  have h5_32 : 5 < 32 := nat_lt_of_ble
   rcases hw.mode with ⟨h14, rfl⟩ | ⟨h14, _, hwt_eq, hqt_eq, _, hb16, hb17⟩
   · have hlt14 : u.getD 14 0 < u.getD 10 0 := by rw [h14, hp.r10]; exact Nat.one_pos
     cases isQ
     · dsimp only [sWst0, bLoadOrigTapeSymBit, Bool.false_eq_true, ↓reduceIte]
       have hts : tapeSlot M (sWTape0 x W T) s =
-          if s < M then (0, 0) else (sInitSyms x W T).getD (s - M) (0, 0) :=
-        tapeSlot_sWTape0 x W T s
+          if s < M then (0, 0) else (sInitSyms x W T).getD (s - M) (0, 0) := tapeSlot_sWTape0 x W T s
       set v := symBit sndBit (tapeSlot M (sWTape0 x W T) s)
       by_cases hsM : s < M
       · have hv0 : v = 0 := by dsimp [v]; rw [hts]; simp only [hsM, ↓reduceIte]; cases sndBit <;> rfl
@@ -4968,9 +4873,9 @@ private theorem bLoadOrigTapeSymBit_runs (isQ sndBit : Bool) {B Q srcSlot dst : 
         have hclr := sClear_runs (U := 32) (j := dst) (x := x) (u := u) (out := out) (peak := peak)
           hc.1 hdst32 (by omega)
         rw [← hv0] at hclr
-        exact ⟨(sIfLt32_true _ hc.1 rfl (by omega) hlt14
-          (sIfLt_true _ hc.1 hsrc32 h5_32 (by omega) hsM' hclr)).mono_s
-          ((gs_const (c := 1) (nat_le_of_ble rfl)).trans (Nat.one_mul _).le),
+        exact ⟨(sIfLt32_true _ hc.1 rfl hlt14
+          (sIfLt_true _ hc.1 hsrc32 h5_32 hsM' hclr)).mono_s
+          ((gs_const (c := 1) nat_le_of_ble).trans (Nat.one_mul _).le),
           by change v ≤ B; rw [hv0]; exact Nat.zero_le B⟩
       · have hsM' : ¬(u.getD srcSlot 0 < u.getD 5 0) := by rw [hp.r5]; exact hsM
         set idx := s - M
@@ -4983,18 +4888,17 @@ private theorem bLoadOrigTapeSymBit_runs (isQ sndBit : Bool) {B Q srcSlot dst : 
         have hu1_sum : (u.set 25 s).sum ≤ u.sum + s := sum_set_le_add u 25 s
         have hc2 := sSubReg_runs (U := 32) (dst := 25) (src := 5) (tmp := 29)
           (x := x) (u := u.set 25 s) (out := out) (peak := peak)
-          hc1.len_out h25_32 h5_32 h29_32 (nat_ne_of_beq rfl) (nat_ne_of_beq rfl) (nat_ne_of_beq rfl)
+          hc1.len_out h25_32 h5_32 h29_32 nat_ne_of_beq nat_ne_of_beq nat_ne_of_beq
           ((getD_set_ne_b rfl _).trans ht29) (by rw [getD_set_ne_b rfl, hp.r5]; omega)
         rw [getD_set_same32 hc.1 rfl, getD_set_ne_b rfl, hp.r5, List.set_set] at hc2
         obtain ⟨idx_end, hrun_in, hv_le⟩ := bLoadOrigTapeSymBit_sInitSyms sndBit hdst_lo hdst_hi
           (u0 := u) (out := out) (peak := peak) hc.1 ht25 ht29 hp hidx_le h2W_le h2M_le (by dsimp [idx, M] at *; omega)
         rw [← hv_eq] at hrun_in hv_le
         have hclr25 := sClear32_b (j := 25) (x := x)
-          (u := (u.set dst v).set 25 idx_end) (out := out) (peak := peak)
-          hrun_in.len_out rfl hrun_in.sum_out
+          (u := (u.set dst v).set 25 idx_end) (out := out) hrun_in.len_out rfl hrun_in.sum_out
         rw [set_clear_other (by omega) (hc.1 ▸ h25_32) ht25 v idx_end] at hclr25
-        exact ⟨(sIfLt32_true _ hc.1 rfl (by omega) hlt14
-          (sIfLt_false _ hc.1 hsrc32 h5_32 (by omega) hsM'
+        exact ⟨(sIfLt32_true _ hc.1 rfl hlt14
+          (sIfLt_false _ hc.1 hsrc32 h5_32 hsM'
             (sSeq_runs hc1 (sSeq_runs hc2 (sSeq_runs hrun_in hclr25))))).mono_s
           (by dsimp [M] at h2M_le; unfold GateStep; omega), hv_le⟩
     · dsimp only [sWst0, bLoadOrigTapeSymBit, ↓reduceIte]
@@ -5003,15 +4907,15 @@ private theorem bLoadOrigTapeSymBit_runs (isQ sndBit : Bool) {B Q srcSlot dst : 
       have hclr := sClear_runs (U := 32) (j := dst) (x := x) (u := u) (out := out) (peak := peak)
         hc.1 hdst32 (by omega)
       rw [← hv0] at hclr
-      exact ⟨(sIfLt32_true _ hc.1 rfl (by omega) hlt14 hclr).mono_s
-        ((gs_const (c := 1) (nat_le_of_ble rfl)).trans (Nat.one_mul _).le),
+      exact ⟨(sIfLt32_true _ hc.1 rfl hlt14 hclr).mono_s
+        ((gs_const (c := 1) nat_le_of_ble).trans (Nat.one_mul _).le),
         by rw [show (if true = true then sQTape0 M else sWTape0 x W T) = sQTape0 M from rfl, hv0]; exact Nat.zero_le B⟩
   · have hlt14 : ¬(u.getD 14 0 < u.getD 10 0) := by rw [h14, hp.r10]; exact Nat.not_lt.mpr (Nat.le_refl 1)
     dsimp only [bLoadOrigTapeSymBit]
     let baseReg := if isQ then 17 else 16
-    have hbReg_lt : baseReg < 32 := by cases isQ <;> exact nat_lt_of_ble rfl
-    have hbReg_ne_dst : dst ≠ baseReg := by cases isQ <;> dsimp [baseReg] <;> omega
-    have hbReg_ne_29 : baseReg ≠ 29 := by cases isQ <;> exact nat_ne_of_beq rfl
+    have hbReg_lt : baseReg < 32 := by cases isQ <;> exact nat_lt_of_ble
+    have hbReg_ne_dst : dst ≠ baseReg := by cases isQ <;> exact Nat.ne_of_gt (Nat.lt_of_lt_of_le nat_lt_of_ble hdst_lo)
+    have hbReg_ne_29 : baseReg ≠ 29 := by cases isQ <;> exact nat_ne_of_beq
     set base := u.getD baseReg 0
     have hbase_le : base + 14 * (2 * M + 1) ≤ B := by
       dsimp [base, baseReg]; cases isQ <;> assumption
@@ -5035,14 +4939,13 @@ private theorem bLoadOrigTapeSymBit_runs (isQ sndBit : Bool) {B Q srcSlot dst : 
       ((getD_set_ne (by omega) _).trans ht29)
       (by rw [getD_set_ne hne_sd]; omega)
     rw [getD_set_same (hc.1 ▸ hdst32), getD_set_ne hne_sd, List.set_set] at h2
-    have hu2_sum : (u.set dst (base + 14 * s)).sum ≤ u.sum + (base + 14 * s) :=
-      sum_set_le_add u dst _
+    have hu2_sum : (u.set dst (base + 14 * s)).sum ≤ u.sum + (base + 14 * s) := sum_set_le_add u dst _
     have h3 := sIncConst_runs c_bit (U := 32) (dst := dst)
       (x := x) (u := u.set dst (base + 14 * s)) (out := out) (peak := peak)
       h2.len_out hdst32 (by dsimp [c_bit]; cases sndBit <;> omega)
     rw [getD_set_same (hc.1 ▸ hdst32), List.set_set, ← hv_eq] at h3
     have hseq := sSeq_runs h1 (sSeq_runs h2 h3)
-    exact ⟨(sIfLt32_false _ hc.1 rfl (by omega) hlt14 hseq).mono_s
+    exact ⟨(sIfLt32_false _ hc.1 rfl hlt14 hseq).mono_s
       (by unfold GateStep; dsimp [c_bit]; cases sndBit <;> omega),
       by rw [hv_eq]; exact hv_le⟩
 
@@ -5109,16 +5012,16 @@ private theorem bLoadMut_decStep (isQ sndBit : Bool) {B Q srcSlot dst : Nat}
   have hne_d24 : dst ≠ 24 := Nat.ne_of_lt hdst_hi
   have ht24 : u.getD 24 0 = 0 := hc.getD_zero_b rfl rfl
   have hc1 := sCopy_runs (U := 32) (dst := 24) (src := srcSlot) (tmp := 29) (x := x) (u := u)
-    (out := out) (peak := peak) hc.1 (nat_lt_of_ble rfl) (Nat.lt_trans hsrc_hi (nat_lt_of_ble rfl))
-    (nat_lt_of_ble rfl) (Nat.ne_of_lt hsrc_hi).symm (nat_ne_of_beq rfl)
-    (Nat.ne_of_lt (Nat.lt_of_lt_of_le hsrc_hi (nat_le_of_ble rfl))) (hc.getD_zero_b rfl rfl) (by omega)
+    (out := out) (peak := peak) hc.1 nat_lt_of_ble (Nat.lt_trans hsrc_hi nat_lt_of_ble)
+    nat_lt_of_ble (Nat.ne_of_lt hsrc_hi).symm nat_ne_of_beq
+    (Nat.ne_of_lt (Nat.lt_of_lt_of_le hsrc_hi nat_le_of_ble)) (hc.getD_zero_b rfl rfl) (by omega)
   have hu1_sum : (u.set 24 s).sum ≤ u.sum + s := sum_set_le_add u 24 s
   have hc2 := sDecOne32_b (j := 24) (x := x) (u := u.set 24 s) (out := out) (peak := peak) hc1.len_out rfl (by omega)
   rw [getD_set_same32 hc.1 rfl, List.set_set] at hc2
   set u1 := u.set 24 (s - 1)
   have hu1_sum' : u1.sum ≤ u.sum + (s - 1) := sum_set_le_add u 24 (s - 1)
-  obtain ⟨hld, hv_le⟩ := bLoadOrigTapeSymBit_runs isQ sndBit (B := B) (Q := Q)
-    (srcSlot := 24) (nat_lt_of_ble rfl) hdst_lo (Nat.lt_trans hdst_hi (nat_lt_of_ble rfl)) hne_d24.symm
+  obtain ⟨hld, hv_le⟩ := bLoadOrigTapeSymBit_runs isQ sndBit
+    (srcSlot := 24) nat_lt_of_ble hdst_lo (Nat.lt_trans hdst_hi nat_lt_of_ble) hne_d24.symm
     (u := u1) (out := out) (peak := peak)
     ((hc.mono_b rfl).set_lt_b rfl _) (hp.set_ne_b rfl _) (hw.set_ne_b rfl _)
     (by dsimp [u1]; rw [getD_set_same32 hc.1 rfl]; dsimp [M] at *; omega) (by omega)
@@ -5127,8 +5030,8 @@ private theorem bLoadMut_decStep (isQ sndBit : Bool) {B Q srcSlot dst : Nat}
   rw [getD_set_same32 hc.1 rfl] at hv_le
   have hclr := sClear32_b (j := 24) (x := x)
     (u := (u.set dst (symBit sndBit (tapeSlot M (if isQ then wst.2.2 else wst.2.1) (s - 1)))).set 24 (s - 1))
-    (out := out) (peak := peak) hld.len_out rfl hld.sum_out
-  rw [set_clear_other hne_d24 (hc.1 ▸ nat_lt_of_ble rfl) ht24] at hclr
+    (out := out) hld.len_out rfl hld.sum_out
+  rw [set_clear_other hne_d24 (hc.1 ▸ nat_lt_of_ble) ht24] at hclr
   exact ⟨sSeq_runs hc1 (sSeq_runs hc2 (sSeq_runs hld hclr)), hv_le⟩
 
 private theorem bLoadMut_incIfStep (isQ sndBit : Bool) {B Q srcSlot dst boundReg boundVal : Nat}
@@ -5153,16 +5056,16 @@ private theorem bLoadMut_incIfStep (isQ sndBit : Bool) {B Q srcSlot dst boundReg
   set M := (2 * x.length + 1) + W + T + 1
   set s := u.getD srcSlot 0
   have hs_le_B : s ≤ B := by have := hw.bnd_basic.2; dsimp [M] at *; omega
-  have hsrc32 : srcSlot < 32 := Nat.lt_trans hsrc_hi (nat_lt_of_ble rfl)
-  have hdst32 : dst < 32 := Nat.lt_trans hdst_hi (nat_lt_of_ble rfl)
+  have hsrc32 : srcSlot < 32 := Nat.lt_trans hsrc_hi nat_lt_of_ble
+  have hdst32 : dst < 32 := Nat.lt_trans hdst_hi nat_lt_of_ble
   have hne_s24 : srcSlot ≠ 24 := Nat.ne_of_lt hsrc_hi
-  have hne_s29 : srcSlot ≠ 29 := Nat.ne_of_lt (Nat.lt_of_lt_of_le hsrc_hi (nat_le_of_ble rfl))
+  have hne_s29 : srcSlot ≠ 29 := Nat.ne_of_lt (Nat.lt_of_lt_of_le hsrc_hi nat_le_of_ble)
   have hne_d24 : dst ≠ 24 := Nat.ne_of_lt hdst_hi
   have ht24 : u.getD 24 0 = 0 := hc.getD_zero_b rfl rfl
   have ht29 : u.getD 29 0 = 0 := hc.getD_zero_b rfl rfl
   have hc1 := sCopy_runs (U := 32) (dst := 24) (src := srcSlot) (tmp := 29)
     (x := x) (u := u) (out := out) (peak := peak)
-    hc.1 (nat_lt_of_ble rfl) hsrc32 (nat_lt_of_ble rfl) hne_s24.symm (nat_ne_of_beq rfl) hne_s29 ht29 (by omega)
+    hc.1 nat_lt_of_ble hsrc32 nat_lt_of_ble hne_s24.symm nat_ne_of_beq hne_s29 ht29 (by omega)
   have hu0_sum : (u.set 24 s).sum ≤ u.sum + s := sum_set_le_add u 24 s
   have hc2 := sInc32_b (j := 24) (x := x) (u := u.set 24 s) (out := out)
     (peak := peak) hc1.len_out rfl (by omega)
@@ -5175,20 +5078,19 @@ private theorem bLoadMut_incIfStep (isQ sndBit : Bool) {B Q srcSlot dst boundReg
   · have hsB' : u1.getD 24 0 < u1.getD boundReg 0 := by
       dsimp [u1]; rw [getD_set_same32 hc.1 rfl, hbReg_val u1 hp1]; exact hsB
     simp only [hsB, ↓reduceIte]
-    obtain ⟨hld, hv_le⟩ := bLoadOrigTapeSymBit_runs isQ sndBit (B := B) (Q := Q)
-      (srcSlot := 24) (nat_lt_of_ble rfl) hdst_lo (Nat.lt_trans hdst_hi (nat_lt_of_ble rfl)) hne_d24.symm
+    obtain ⟨hld, hv_le⟩ := bLoadOrigTapeSymBit_runs isQ sndBit
+      (srcSlot := 24) nat_lt_of_ble hdst_lo (Nat.lt_trans hdst_hi nat_lt_of_ble) hne_d24.symm
       (u := u1) (out := out) (peak := peak)
       ((hc.mono_b rfl).set_lt_b rfl _) hp1 (hw.set_ne_b rfl _)
       (by dsimp [u1]; rw [getD_set_same32 hc.1 rfl]; dsimp [M] at *; omega) (by omega)
     dsimp only [u1] at hld hv_le
     rw [getD_set_same32 hc.1 rfl, list_set_comm_ne u hne_d24.symm _ _] at hld
     rw [getD_set_same32 hc.1 rfl] at hv_le
-    have hif2 := sIfLt_true (clearSlot 35 dst) hu1_len (nat_lt_of_ble rfl) hbReg_lt (by omega) hsB' hld
+    have hif2 := sIfLt_true (clearSlot 35 dst) hu1_len nat_lt_of_ble hbReg_lt hsB' hld
     have hclr := sClear32_b (j := 24) (x := x)
       (u := (u.set dst (symBit sndBit (tapeSlot M (if isQ then wst.2.2 else wst.2.1) (s + 1)))).set 24 (s + 1))
-      (out := out) (peak := peak) hif2.len_out rfl hif2.sum_out
-    rw [set_clear_other hne_d24 (hc.1 ▸ nat_lt_of_ble rfl) ht24] at hclr
-    have hseq := sSeq_runs hc1 (sSeq_runs hc2 (sSeq_runs hif2 hclr))
+      (out := out) hif2.len_out rfl hif2.sum_out
+    rw [set_clear_other hne_d24 (hc.1 ▸ nat_lt_of_ble) ht24] at hclr
     exact ⟨sSeq_runs hc1 (sSeq_runs hc2 (sSeq_runs hif2 hclr)), hv_le⟩
   · have hsB' : ¬(u1.getD 24 0 < u1.getD boundReg 0) := by
       dsimp [u1]; rw [getD_set_same32 hc.1 rfl, hbReg_val u1 hp1]; exact hsB
@@ -5199,10 +5101,10 @@ private theorem bLoadMut_incIfStep (isQ sndBit : Bool) {B Q srcSlot dst boundReg
       (peak := peak) hu1_len hdst32 (by omega)
     rw [list_set_comm_ne u hne_d24.symm _ _] at hcd
     have hif2 := sIfLt_false (bLoadOrigTapeSymBit isQ sndBit 24 dst)
-      hu1_len (nat_lt_of_ble rfl) hbReg_lt (by omega) hsB' hcd
+      hu1_len nat_lt_of_ble hbReg_lt hsB' hcd
     have hclr := sClear32_b (j := 24) (x := x)
-      (u := (u.set dst 0).set 24 (s + 1)) (out := out) (peak := peak) hif2.len_out rfl hif2.sum_out
-    rw [set_clear_other hne_d24 (hc.1 ▸ nat_lt_of_ble rfl) ht24] at hclr
+      (u := (u.set dst 0).set 24 (s + 1)) (out := out) hif2.len_out rfl hif2.sum_out
+    rw [set_clear_other hne_d24 (hc.1 ▸ nat_lt_of_ble) ht24] at hclr
     have hseq := sSeq_runs hc1 (sSeq_runs hc2 (sSeq_runs hif2 hclr))
     exact ⟨hseq.mono_s (by unfold GateStep; omega), Nat.zero_le B⟩
 
@@ -5224,12 +5126,12 @@ private theorem bLoadMutTapeSymBit_runs (isQ sndBit : Bool) {B Q opKind srcSlot 
   have hwt_sz : WellSizedTape M wt := by dsimp [wt]; cases isQ; exact hw.wt_sz; exact hw.qt_sz
   set s := u.getD srcSlot 0
   have hs_le_B : s ≤ B := by have := hw.bnd_basic.2; dsimp [M] at *; omega
-  have hsrc32 : srcSlot < 32 := Nat.lt_trans hsrc_hi (nat_lt_of_ble rfl)
-  have hdst32 : dst < 32 := Nat.lt_trans hdst_hi (nat_lt_of_ble rfl)
-  have hdst25 : dst < 25 := Nat.lt_trans hdst_hi (nat_lt_of_ble rfl)
-  have h5_32 : 5 < 32 := nat_lt_of_ble rfl
-  have h7_32 : 7 < 32 := nat_lt_of_ble rfl
-  have h10_32 : 10 < 32 := nat_lt_of_ble rfl
+  have hsrc32 : srcSlot < 32 := Nat.lt_trans hsrc_hi nat_lt_of_ble
+  have hdst32 : dst < 32 := Nat.lt_trans hdst_hi nat_lt_of_ble
+  have hdst25 : dst < 25 := Nat.lt_trans hdst_hi nat_lt_of_ble
+  have h5_32 : 5 < 32 := nat_lt_of_ble
+  have h7_32 : 7 < 32 := nat_lt_of_ble
+  have h10_32 : 10 < 32 := nat_lt_of_ble
   have hc25 : CleanFrom 25 u := hc.mono_b rfl
   have ht24 : u.getD 24 0 = 0 := hc.getD_zero_b rfl rfl
   by_cases hop3 : opKind < 3
@@ -5242,26 +5144,26 @@ private theorem bLoadMutTapeSymBit_runs (isQ sndBit : Bool) {B Q opKind srcSlot 
     · have hsM' : u.getD srcSlot 0 < u.getD 5 0 := by rw [hp.r5]; exact hsM
       have hneM : s ≠ M := by omega
       simp only [hneM, ↓reduceIte]
-      obtain ⟨hld, hv_le⟩ := bLoadOrigTapeSymBit_runs isQ sndBit (B := B) (Q := Q)
-        (Nat.lt_trans hsrc_hi (nat_lt_of_ble rfl)) hdst_lo hdst25 hne_sd (out := out) (peak := peak) hc25 hp hw hs_lt (by omega)
-      exact ⟨(sIfLt_true _ hc.1 hsrc32 h5_32 (by omega) hsM' hld).mono_s (gs_1_add_gs B), hv_le⟩
+      obtain ⟨hld, hv_le⟩ := bLoadOrigTapeSymBit_runs isQ sndBit
+        (Nat.lt_trans hsrc_hi nat_lt_of_ble) hdst_lo hdst25 hne_sd (out := out) (peak := peak) hc25 hp hw hs_lt (by omega)
+      exact ⟨(sIfLt_true _ hc.1 hsrc32 h5_32 hsM' hld).mono_s (gs_1_add_gs B), hv_le⟩
     · have hsM' : ¬(u.getD srcSlot 0 < u.getD 5 0) := by rw [hp.r5]; exact hsM
       by_cases hgtM : M < s
       · have hgtM' : u.getD 5 0 < u.getD srcSlot 0 := by rw [hp.r5]; exact hgtM
         have hneM : s ≠ M := by omega
         simp only [hneM, ↓reduceIte]
-        obtain ⟨hld, hv_le⟩ := bLoadOrigTapeSymBit_runs isQ sndBit (B := B) (Q := Q)
-          (Nat.lt_trans hsrc_hi (nat_lt_of_ble rfl)) hdst_lo hdst25 hne_sd (out := out) (peak := peak) hc25 hp hw hs_lt (by omega)
-        exact ⟨(sIfLt_false _ hc.1 hsrc32 h5_32 (by omega) hsM'
-          (sIfLt_true _ hc.1 h5_32 hsrc32 (by omega) hgtM' hld)).mono_s (gs_2_add_gs B), hv_le⟩
+        obtain ⟨hld, hv_le⟩ := bLoadOrigTapeSymBit_runs isQ sndBit
+          (Nat.lt_trans hsrc_hi nat_lt_of_ble) hdst_lo hdst25 hne_sd (out := out) (peak := peak) hc25 hp hw hs_lt (by omega)
+        exact ⟨(sIfLt_false _ hc.1 hsrc32 h5_32 hsM'
+          (sIfLt_true _ hc.1 h5_32 hsrc32 hgtM' hld)).mono_s (gs_2_add_gs B), hv_le⟩
       · have heqM : s = M := by omega
         have hgtM' : ¬(u.getD 5 0 < u.getD srcSlot 0) := by rw [hp.r5]; omega
         simp only [heqM, ↓reduceIte]
         have hws_le : symBit sndBit ws ≤ 1 := by dsimp [ws, symBit]; split_ifs <;> omega
         have hsc := sSetConst_runs (symBit sndBit ws) (U := 32) (dst := dst) (x := x) (u := u)
           (out := out) (peak := peak) hc.1 hdst32 (by omega)
-        exact ⟨(sIfLt_false _ hc.1 hsrc32 h5_32 (by omega) hsM'
-          (sIfLt_false _ hc.1 h5_32 hsrc32 (by omega) hgtM' hsc)).mono_s
+        exact ⟨(sIfLt_false _ hc.1 hsrc32 h5_32 hsM'
+          (sIfLt_false _ hc.1 h5_32 hsrc32 hgtM' hsc)).mono_s
           (gs_const (c := 2) (by omega)),
           by have := hw.bnd_basic.1; omega⟩
   · by_cases hop_eq3 : opKind = 3
@@ -5274,27 +5176,27 @@ private theorem bLoadMutTapeSymBit_runs (isQ sndBit : Bool) {B Q opKind srcSlot 
         by_cases hs1 : s < 1
         · have hs1' : u.getD srcSlot 0 < u.getD 10 0 := by rw [hp.r10]; exact hs1
           simp only [hs1, ↓reduceIte]
-          obtain ⟨hld, hv_le⟩ := bLoadOrigTapeSymBit_runs isQ sndBit (B := B) (Q := Q)
-            (srcSlot := 5) (nat_lt_of_ble rfl) hdst_lo hdst25 (by omega) (out := out) (peak := peak)
+          obtain ⟨hld, hv_le⟩ := bLoadOrigTapeSymBit_runs isQ sndBit
+            (srcSlot := 5) nat_lt_of_ble hdst_lo hdst25 (by omega) (out := out) (peak := peak)
             hc25 hp hw (by rw [hp.r5]; dsimp [M] at *; omega) (by omega)
           rw [hp.r5] at hld hv_le
-          exact ⟨(sIfLt_true _ hc.1 hsrc32 h5_32 (by omega) hsM'
-            (sIfLt_true _ hc.1 hsrc32 h10_32 (by omega) hs1' hld)).mono_s (gs_2_add_gs B), hv_le⟩
+          exact ⟨(sIfLt_true _ hc.1 hsrc32 h5_32 hsM'
+            (sIfLt_true _ hc.1 hsrc32 h10_32 hs1' hld)).mono_s (gs_2_add_gs B), hv_le⟩
         · have hs1' : ¬(u.getD srcSlot 0 < u.getD 10 0) := by rw [hp.r10]; exact hs1
           simp only [hs1, ↓reduceIte]
           obtain ⟨hseq, hv_le⟩ := bLoadMut_decStep isQ sndBit hsrc_hi hdst_lo hdst_hi hc hp hw (by omega) hs_lt hsum
-          exact ⟨(sIfLt_true _ hc.1 hsrc32 h5_32 (by omega) hsM'
-            (sIfLt_false _ hc.1 hsrc32 h10_32 (by omega) hs1' hseq)).mono_s (gs_mut_b hs_le_B), hv_le⟩
+          exact ⟨(sIfLt_true _ hc.1 hsrc32 h5_32 hsM'
+            (sIfLt_false _ hc.1 hsrc32 h10_32 hs1' hseq)).mono_s (gs_mut_b hs_le_B), hv_le⟩
       · have hsM' : ¬(u.getD srcSlot 0 < u.getD 5 0) := by rw [hp.r5]; exact hsM
         simp only [hsM, ↓reduceIte]
         obtain ⟨hseq, hv_le⟩ := bLoadMut_incIfStep isQ sndBit hsrc_hi hdst_lo hdst_hi h7_32
           (fun _ hp' => hp'.r7) (Nat.le_refl _) hc hp hw hs_lt hsum
         rw [← apply_ite (symBit sndBit)] at hseq hv_le
-        exact ⟨(sIfLt_false _ hc.1 hsrc32 h5_32 (by omega) hsM' hseq).mono_s (gs_mut_d hs_le_B), hv_le⟩
+        exact ⟨(sIfLt_false _ hc.1 hsrc32 h5_32 hsM' hseq).mono_s (gs_mut_d hs_le_B), hv_le⟩
     · have hop4 : opKind = 4 := by omega
       subst hop4
       have hmut_eq : mutTapeOfKind 4 wt = sWireTapeLeft wt := rfl
-      simp only [bLoadMutTapeSymBit, show ¬(4 < 3) from Nat.not_lt.mpr (nat_le_of_ble rfl), show ¬(4 = 3) from nat_ne_of_beq rfl,
+      simp only [bLoadMutTapeSymBit, show ¬(4 < 3) from Nat.not_lt.mpr nat_le_of_ble, show ¬(4 = 3) from nat_ne_of_beq,
         ↓reduceIte, hmut_eq, tapeSlot_left hM1 hwt_sz hs_lt]
       by_cases hsM : s < M
       · have hsM' : u.getD srcSlot 0 < u.getD 5 0 := by rw [hp.r5]; exact hsM
@@ -5302,23 +5204,23 @@ private theorem bLoadMutTapeSymBit_runs (isQ sndBit : Bool) {B Q opKind srcSlot 
         obtain ⟨hseq, hv_le⟩ := bLoadMut_incIfStep isQ sndBit hsrc_hi hdst_lo hdst_hi h5_32
           (fun _ hp' => hp'.r5) (by omega) hc hp hw hs_lt hsum
         rw [← apply_ite (symBit sndBit)] at hseq hv_le
-        exact ⟨(sIfLt_true _ hc.1 hsrc32 h5_32 (by omega) hsM' hseq).mono_s (gs_mut_d hs_le_B), hv_le⟩
+        exact ⟨(sIfLt_true _ hc.1 hsrc32 h5_32 hsM' hseq).mono_s (gs_mut_d hs_le_B), hv_le⟩
       · have hsM' : ¬(u.getD srcSlot 0 < u.getD 5 0) := by rw [hp.r5]; exact hsM
         simp only [hsM, ↓reduceIte]
         by_cases hgtM : M < s
         · have hgtM' : u.getD 5 0 < u.getD srcSlot 0 := by rw [hp.r5]; exact hgtM
           simp only [hgtM, ↓reduceIte]
           obtain ⟨hseq, hv_le⟩ := bLoadMut_decStep isQ sndBit hsrc_hi hdst_lo hdst_hi hc hp hw (by omega) hs_lt hsum
-          exact ⟨(sIfLt_false _ hc.1 hsrc32 h5_32 (by omega) hsM'
-            (sIfLt_true _ hc.1 h5_32 hsrc32 (by omega) hgtM' hseq)).mono_s (gs_mut_b hs_le_B), hv_le⟩
+          exact ⟨(sIfLt_false _ hc.1 hsrc32 h5_32 hsM'
+            (sIfLt_true _ hc.1 h5_32 hsrc32 hgtM' hseq)).mono_s (gs_mut_b hs_le_B), hv_le⟩
         · have hgtM' : ¬(u.getD 5 0 < u.getD srcSlot 0) := by rw [hp.r5]; exact hgtM
           simp only [hgtM, ↓reduceIte]
-          obtain ⟨hld, hv_le⟩ := bLoadOrigTapeSymBit_runs isQ sndBit (B := B) (Q := Q)
-            (srcSlot := 24) (nat_lt_of_ble rfl) hdst_lo hdst25 (by omega) (u := u) (out := out)
+          obtain ⟨hld, hv_le⟩ := bLoadOrigTapeSymBit_runs isQ sndBit
+            (srcSlot := 24) nat_lt_of_ble hdst_lo hdst25 (by omega) (out := out)
             (peak := peak) hc25 hp hw (by rw [ht24]; dsimp [M] at *; omega) (by omega)
           rw [ht24] at hld hv_le
-          exact ⟨(sIfLt_false _ hc.1 hsrc32 h5_32 (by omega) hsM'
-            (sIfLt_false _ hc.1 h5_32 hsrc32 (by omega) hgtM' hld)).mono_s (gs_2_add_gs B), hv_le⟩
+          exact ⟨(sIfLt_false _ hc.1 hsrc32 h5_32 hsM'
+            (sIfLt_false _ hc.1 h5_32 hsrc32 hgtM' hld)).mono_s (gs_2_add_gs B), hv_le⟩
 
 attribute [irreducible] bLoadMutTapeSymBit
 
@@ -5345,8 +5247,7 @@ private theorem oListSeq_range_runs {U : Nat} {x : Word} (N : Nat) (f : Nat → 
 attribute [irreducible] BuilderOut OBlock.seq OBlock.nop sIfLt sForRange clearSlot regInc sDecOne
   readXBlock oListSeq bEmitMaybeWord bEmitMaybeClamped bEmitMaybeUnary sEmitAll sEmitAny
 
-private def bEmitSymCodeMatches (emit : Bool) (eu1 eu2 : WireExpr) : OBlock 1 :=
-  (sCopy 32 26 1 29).seq
+private def bEmitSymCodeMatches (emit : Bool) (eu1 eu2 : WireExpr) : OBlock 1 := (sCopy 32 26 1 29).seq
     ((bEmitNot emit eu1).seq
       ((bEmitNot emit eu2).seq
         ((bEmitAnd emit eu1 (.regAdd 26 1)).seq
@@ -5370,7 +5271,7 @@ private theorem bEmitSymCodeMatches_runs (emit : Bool) {B : Nat} (eu1 eu2 : Wire
   have hc0 : CleanFrom 27 u0 := (hc.mono_b rfl).set_lt_b rfl g0
   have hu0_sum : u0.sum ≤ u.sum + g0 := sum_set_le_add u 26 g0
   have hu0_g : u0.getD 1 0 = g0 := by rw [getD_set_ne_b rfl]; exact hg
-  have he1_0 : eu1.eval u0 = eu1.eval u := eu1.eval_set_ge hs1 (nat_le_of_ble rfl) g0
+  have he1_0 : eu1.eval u0 = eu1.eval u := eu1.eval_set_ge hs1 nat_le_of_ble g0
   have h1 := bEmitNot_runs emit (B := B) eu1 (hs1.mono_b rfl) (x := x) (hdr := hdr)
     (gs := gs) (u := u0) (peak := peak) hc0 hu0_g (by rw [he1_0]; exact h1_le) (by omega)
   rw [he1_0] at h1
@@ -5380,14 +5281,12 @@ private theorem bEmitSymCodeMatches_runs (emit : Bool) {B : Nat} (eu1 eu2 : Wire
   have hc1 : CleanFrom 27 u1 := hc0.set_lt_b rfl _
   have hu1_g : u1.getD 1 0 = r1.1.length := getD_set_same32 hc0.1 rfl _
   have hu1_sum : u1.sum ≤ u0.sum + 1 := sum_set1_add hc0 hu0_g hr1_len.1
-  have he2_1 : eu2.eval u1 = eu2.eval u :=
-    (eu2.eval_set_g hs2 _).trans (eu2.eval_set_ge hs2 (nat_le_of_ble rfl) g0)
+  have he2_1 : eu2.eval u1 = eu2.eval u := (eu2.eval_set_g hs2 _).trans (eu2.eval_set_ge hs2 nat_le_of_ble g0)
   have h2 := bEmitNot_runs emit (B := B) eu2 (hs2.mono_b rfl) (x := x) (hdr := hdr)
     (gs := r1.1) (u := u1) (peak := peak) hc1 hu1_g (by rw [he2_1]; exact h2_le) (by omega)
   rw [he2_1] at h2
   set r2 := sEmitNot r1.1 (eu2.eval u)
-  have hr2_len : r2.1.length = g0 + 2 ∧ r2.2 = g0 + 1 :=
-    ⟨by simp [r2, sEmitNot, hr1_len.1], hr1_len.1⟩
+  have hr2_len : r2.1.length = g0 + 2 ∧ r2.2 = g0 + 1 := ⟨by simp [r2, sEmitNot, hr1_len.1], hr1_len.1⟩
   set u2 := u1.set 1 r2.1.length
   have hc2 : CleanFrom 27 u2 := hc1.set_lt_b rfl _
   have hu2_g : u2.getD 1 0 = r2.1.length := getD_set_same32 hc1.1 rfl _
@@ -5395,8 +5294,7 @@ private theorem bEmitSymCodeMatches_runs (emit : Bool) {B : Nat} (eu1 eu2 : Wire
   have hu2_26 : u2.getD 26 0 = g0 := by
     dsimp [u2, u1, u0]
     rw [getD_set_ne_b rfl, getD_set_ne_b rfl, getD_set_same32 hc.1 rfl]
-  have he1_2 : eu1.eval u2 = eu1.eval u :=
-    (eu1.eval_set_g hs1 _).trans ((eu1.eval_set_g hs1 _).trans he1_0)
+  have he1_2 : eu1.eval u2 = eu1.eval u := (eu1.eval_set_g hs1 _).trans ((eu1.eval_set_g hs1 _).trans he1_0)
   have h3 := bEmitAnd_runs emit (B := B) eu1 (.regAdd 26 1)
     (hs1.mono_b rfl) (safe_regAdd_b rfl) (x := x) (hdr := hdr) (gs := r2.1)
     (u := u2) (peak := peak) hc2 hu2_g (by rw [he1_2]; exact h1_le)
@@ -5411,22 +5309,21 @@ private theorem bEmitSymCodeMatches_runs (emit : Bool) {B : Nat} (eu1 eu2 : Wire
   have hu3_g : u3.getD 1 0 = r3.1.length := getD_set_same32 hc2.1 rfl _
   have hu3_sum : u3.sum ≤ u2.sum + 1 := sum_set1_add hc2 (hu2_g.trans hr2_len.1) hr3_len
   have he1_3 : eu1.eval u3 = eu1.eval u := (eu1.eval_set_g hs1 _).trans he1_2
-  have he2_3 : eu2.eval u3 = eu2.eval u :=
-    (eu2.eval_set_g hs2 _).trans ((eu2.eval_set_g hs2 _).trans he2_1)
+  have he2_3 : eu2.eval u3 = eu2.eval u := (eu2.eval_set_g hs2 _).trans ((eu2.eval_set_g hs2 _).trans he2_1)
   have h4 := bEmitAnd_runs emit (B := B) eu1 eu2 (hs1.mono_b rfl) (hs2.mono_b rfl)
     (x := x) (hdr := hdr) (gs := r3.1) (u := u3) (peak := peak) hc3 hu3_g
     (by rw [he1_3]; exact h1_le) (by rw [he2_3]; exact h2_le) (by omega)
   rw [he1_3, he2_3] at h4
   set r4 := sEmitAnd r3.1 (eu1.eval u) (eu2.eval u)
   have hclr := sClear32_b (j := 26) (x := x) (u := u3.set 1 r4.1.length)
-    (out := BuilderOut emit hdr r4.1) (peak := peak) h4.len_out rfl h4.sum_out
+    (out := BuilderOut emit hdr r4.1) h4.len_out rfl h4.sum_out
   have hfin : (u3.set 1 r4.1.length).set 26 0 = u.set 1 r4.1.length := by
     dsimp only [u3, u2, u1, u0]
     rw [List.set_set, List.set_set, List.set_set]
     exact cf_set1_b hc _ _ rfl
   rw [hfin] at hclr
   have hall := sSeq_runs hcopy (sSeq_runs h1 (sSeq_runs h2 (sSeq_runs h3 (sSeq_runs h4 hclr))))
-  exact hall.mono_s ((gs_4g (by omega)).trans (Nat.mul_le_mul_right _ (nat_le_of_ble rfl)))
+  exact hall.mono_s ((gs_4g (by omega)).trans (Nat.mul_le_mul_right _ nat_le_of_ble))
 
 attribute [irreducible] bEmitSymCodeMatches sEmitSymCodeMatches
 
@@ -5443,6 +5340,12 @@ private def bEmitCellGrid (Q : Nat) (emit : Bool) (baseReg : Nat) : OBlock 1 :=
         ((bEmitAnd emit (.regAdd baseReg (8 + 2 * idx))
           (.regAdd baseReg (4 + codeOff (idx % 3)))).seq
           (clearSlot 35 24))))
+
+private theorem codeOff_le {k : Nat} (hk : k < 3) : codeOff k ≤ 3 := by unfold codeOff; split_ifs <;> omega
+
+private theorem qCodes_getD_eq (g0 k : Nat) (hk : k < 3) :
+    ([g0 + 4, g0 + 6, g0 + 7] : List Nat).getD k 0 = g0 + (4 + codeOff k) := by
+  rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2) with rfl | rfl | rfl <;> rfl
 
 private theorem bEmitCellGrid_runs (Q : Nat) (emit : Bool) {B baseReg : Nat}
     (hb_lo : 18 ≤ baseReg) (hb_hi : baseReg < 24)
@@ -5478,7 +5381,9 @@ private theorem bEmitCellGrid_runs (Q : Nat) (emit : Bool) {B baseReg : Nat}
   let st : Nat → List Nat × Word := fun k =>
     (u.set 1 (gsAt k).length, BuilderOut emit hdr (gsAt k))
   have hst0 : st 0 = (u, BuilderOut emit hdr gs) := by
-    dsimp [st, gsAt]; rw [set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble rfl) hg]
+    dsimp [st, gsAt]; rw [set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble) hg]
+  have hbase_lt27 : baseReg < 27 := by omega
+  have hbase_ne1 : baseReg ≠ 1 := by omega
   have hstep : ∀ i < nCells,
       SRuns 32 x
         ((bLoadStateWire Q (i / 9) 24).seq
@@ -5495,21 +5400,19 @@ private theorem bEmitCellGrid_runs (Q : Nat) (emit : Bool) {B baseReg : Nat}
     have hui_len_le : (gsAt i).length + 2 ≤ B := by rw [hgsAt_len]; omega
     have hui_b : ui.getD baseReg 0 = g0 := getD_set_ne (by omega) _
     have hq_lt : i / 9 < Q + 1 := by omega
-    obtain ⟨hld, hsh_le⟩ := bLoadStateWire_runs (dst := 24) hq_lt (nat_le_of_ble rfl) (nat_lt_of_ble rfl)
+    obtain ⟨hld, hsh_le⟩ := bLoadStateWire_runs (dst := 24) hq_lt nat_le_of_ble nat_lt_of_ble
       (u := ui) (out := BuilderOut emit hdr (gsAt i)) (peak := peak)
       hui_c25 (hp.set_ne_b rfl _) (hw.set_ne_b rfl _) (by omega)
     set u_a := ui.set 24 (wst.1.getD (i / 9) 0)
     have hua_c27 : CleanFrom 27 u_a := (hui_c25.mono_b rfl).set_lt_b rfl _
     have hua_sum : u_a.sum ≤ ui.sum + wst.1.getD (i / 9) 0 := sum_set_le_add ui 24 _
-    have hua_g : u_a.getD 1 0 = (gsAt i).length :=
-      (getD_set_ne_b rfl _).trans (getD_set_same32 hc.1 rfl _)
+    have hua_g : u_a.getD 1 0 = (gsAt i).length := (getD_set_ne_b rfl _).trans (getD_set_same32 hc.1 rfl _)
     have hua_24 : u_a.getD 24 0 = wst.1.getD (i / 9) 0 := getD_set_same32 hui_c24.1 rfl _
     have hua_b : u_a.getD baseReg 0 = g0 := (getD_set_ne (by omega) _).trans hui_b
-    have hwc_eq : wCodes.getD ((i % 9) / 3) 0 = g0 + codeOff ((i % 9) / 3) :=
-      symCodes_getD_eq g0 _ (by omega)
-    have hwc_le : g0 + codeOff ((i % 9) / 3) ≤ B := by dsimp [codeOff]; split_ifs <;> omega
+    have hwc_eq : wCodes.getD ((i % 9) / 3) 0 = g0 + codeOff ((i % 9) / 3) := symCodes_getD_eq g0 _ (by omega)
+    have hwc_le : g0 + codeOff ((i % 9) / 3) ≤ B := by have := codeOff_le (by omega : (i % 9) / 3 < 3); omega
     have ha1 := bEmitAnd_runs emit (B := B) (.regAdd 24 0) (.regAdd baseReg (codeOff ((i % 9) / 3)))
-      (safe_regAdd_b rfl) ⟨by omega, by omega⟩ (x := x) (hdr := hdr) (gs := gsAt i)
+      (safe_regAdd_b rfl) ⟨hbase_lt27, hbase_ne1⟩ (x := x) (hdr := hdr) (gs := gsAt i)
       (u := u_a) (peak := peak) hua_c27 hua_g
       (by dsimp [WireExpr.eval]; rw [hua_24]; exact hsh_le)
       (by dsimp [WireExpr.eval]; rw [hua_b]; exact hwc_le) (by omega)
@@ -5523,13 +5426,12 @@ private theorem bEmitCellGrid_runs (Q : Nat) (emit : Bool) {B baseReg : Nat}
     have hub_g : u_b.getD 1 0 = r1.1.length := getD_set_same32 hua_c27.1 rfl _
     have hub_sum : u_b.sum ≤ u_a.sum + 1 := sum_set1_add hua_c27 hua_g hr1_len.1
     have hub_b : u_b.getD baseReg 0 = g0 := (getD_set_ne (by omega) _).trans hua_b
-    have hqc_eq : qCodes.getD (i % 3) 0 = g0 + (4 + codeOff (i % 3)) := by
-      rcases (by omega : i % 3 = 0 ∨ i % 3 = 1 ∨ i % 3 = 2) with h | h | h <;>
-        simp [qCodes, h, codeOff, Nat.add_assoc]
-    have hqc_le : g0 + (4 + codeOff (i % 3)) ≤ B := by dsimp [codeOff]; split_ifs <;> omega
+    have hqc_eq : qCodes.getD (i % 3) 0 = g0 + (4 + codeOff (i % 3)) :=
+      qCodes_getD_eq g0 (i % 3) (Nat.mod_lt i (by decide))
+    have hqc_le : g0 + (4 + codeOff (i % 3)) ≤ B := by have := codeOff_le (Nat.mod_lt i (by decide)); omega
     have ha2 := bEmitAnd_runs emit (B := B) (.regAdd baseReg (8 + 2 * i))
       (.regAdd baseReg (4 + codeOff (i % 3)))
-      ⟨by omega, by omega⟩ ⟨by omega, by omega⟩ (x := x) (hdr := hdr) (gs := r1.1)
+      ⟨hbase_lt27, hbase_ne1⟩ ⟨hbase_lt27, hbase_ne1⟩ (x := x) (hdr := hdr) (gs := r1.1)
       (u := u_b) (peak := peak) hub_c27 hub_g
       (by dsimp [WireExpr.eval]; rw [hub_b]; omega)
       (by dsimp [WireExpr.eval]; rw [hub_b]; exact hqc_le) (by omega)
@@ -5539,10 +5441,10 @@ private theorem bEmitCellGrid_runs (Q : Nat) (emit : Bool) {B baseReg : Nat}
       dsimp [gsAt]; rw [List.range_succ, List.foldl_append]; rfl
     rw [hgs_next] at ha2
     have hclr := sClear32_b (j := 24) (x := x) (u := u_b.set 1 (gsAt (i + 1)).length)
-      (out := BuilderOut emit hdr (gsAt (i + 1))) (peak := peak) ha2.len_out rfl ha2.sum_out
+      (out := BuilderOut emit hdr (gsAt (i + 1))) ha2.len_out rfl ha2.sum_out
     rw [show (u_b.set 1 (gsAt (i + 1)).length).set 24 0 = u.set 1 (gsAt (i + 1)).length from by
       dsimp only [u_b, u_a, ui]; rw [List.set_set]
-      exact cf_set1_ow hc _ _ _ ⟨nat_le_of_ble rfl, nat_lt_of_ble rfl, nat_ne_of_beq rfl⟩] at hclr
+      exact cf_set1_ow hc _ _ _ ⟨nat_le_of_ble rfl, nat_lt_of_ble, nat_ne_of_beq⟩] at hclr
     exact (sSeq_runs hld (sSeq_runs ha1 (sSeq_runs ha2 hclr))).mono_s (by unfold GateStep; omega)
   have hol := oListSeq_range_runs nCells
     (fun idx =>
@@ -5565,8 +5467,7 @@ private theorem bEmitCellGrid_runs (Q : Nat) (emit : Bool) {B baseReg : Nat}
 attribute [irreducible] bEmitCellGrid sEmitCellGrid
 
 private def bEmitStaticAny (emit : Bool) (baseReg startOff : Nat) (elemOff : Nat → Nat) (N : Nat) :
-    OBlock 1 :=
-  oListSeq ((List.range N).map fun idx =>
+    OBlock 1 := oListSeq ((List.range N).map fun idx =>
     bEmitOr emit
       (if idx = 0 then .const 0 else .regAdd baseReg (startOff + 4 * idx - 1))
       (.regAdd baseReg (elemOff idx)))
@@ -5599,7 +5500,7 @@ private theorem bEmitStaticAny_runs (emit : Bool) {B baseReg startOff : Nat}
   let st : Nat → List Nat × Word := fun k =>
     (u.set 1 (gsAt k).length, BuilderOut emit hdr (gsAt k))
   have hst0 : st 0 = (u, BuilderOut emit hdr gs) := by
-    dsimp [st, gsAt]; rw [set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble rfl) hg]
+    dsimp [st, gsAt]; rw [set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble) hg]
   have hstep : ∀ i < N,
       SRuns 32 x
         (bEmitOr emit
@@ -5780,8 +5681,7 @@ private theorem bEmitStaticMuxMask_runs (emit : Bool) (accTable : List Bool)
 
 attribute [irreducible] bEmitStaticMuxMask
 
-private def bEmitStepPreamble (Q : Nat) (emit : Bool) : OBlock 1 :=
-  (sCopy 32 19 1 29).seq
+private def bEmitStepPreamble (Q : Nat) (emit : Bool) : OBlock 1 := (sCopy 32 19 1 29).seq
     (((bLoadOrigTapeSymBit false false 5 20).seq
       ((bLoadOrigTapeSymBit false true 5 21).seq
         (bEmitSymCodeMatches emit (.regAdd 20 0) (.regAdd 21 0)))).seq
@@ -5811,11 +5711,11 @@ private theorem preamble_load_match_sym (isQ emit : Bool) {B Q dst1 dst2 : Nat}
   have hM_lt : (2 * x.length + 1) + W + T + 1 < 2 * ((2 * x.length + 1) + W + T + 1) + 1 := by omega
   have ht_eq : ∀ K, tapeSlot K (if isQ then wst.2.2 else wst.2.1) K =
       (if isQ then wst.2.2.2.1 else wst.2.1.2.1) := fun _ => by cases isQ <;> simp [tapeSlot]
-  have hd1_32 : dst1 < 32 := Nat.lt_trans h1_25 (nat_lt_of_ble rfl)
-  have hd2_32 : dst2 < 32 := Nat.lt_trans h2_25 (nat_lt_of_ble rfl)
-  obtain ⟨hl1, hw1⟩ := bLoadOrigTapeSymBit_runs isQ false (B := B) (Q := Q)
-    (srcSlot := 5) (dst := dst1) (nat_lt_of_ble rfl) h18_1 h1_25 (by omega)
-    (u := u) (out := BuilderOut emit hdr gs) (peak := peak)
+  have hd1_32 : dst1 < 32 := Nat.lt_trans h1_25 nat_lt_of_ble
+  have hd2_32 : dst2 < 32 := Nat.lt_trans h2_25 nat_lt_of_ble
+  obtain ⟨hl1, hw1⟩ := bLoadOrigTapeSymBit_runs isQ false
+    (srcSlot := 5) (dst := dst1) nat_lt_of_ble h18_1 h1_25 (by omega)
+    (out := BuilderOut emit hdr gs) (peak := peak)
     (hc.mono (by omega)) hp hw (by rw [hp.r5]; exact hM_lt) (by omega)
   rw [hp.r5, ht_eq] at hl1 hw1
   set s1 := (if isQ then wst.2.2.2.1 else wst.2.1.2.1).1
@@ -5823,8 +5723,8 @@ private theorem preamble_load_match_sym (isQ emit : Bool) {B Q dst1 dst2 : Nat}
   have hs1_B : s1 ≤ B := by dsimp only [symBit] at hw1; exact hw1
   change SRuns 32 x _ u _ _ _ (u.set dst1 s1) _ at hl1
   have hu1_sum : (u.set dst1 s1).sum ≤ u.sum + s1 := sum_set_le_add u dst1 s1
-  obtain ⟨hl2, hw2⟩ := bLoadOrigTapeSymBit_runs isQ true (B := B) (Q := Q)
-    (srcSlot := 5) (dst := dst2) (nat_lt_of_ble rfl) h18_2 h2_25 (by omega)
+  obtain ⟨hl2, hw2⟩ := bLoadOrigTapeSymBit_runs isQ true
+    (srcSlot := 5) (dst := dst2) nat_lt_of_ble h18_2 h2_25 (by omega)
     (u := u.set dst1 s1) (out := BuilderOut emit hdr gs) (peak := peak)
     ((hc.mono (by omega)).set_lt (by omega) _) (hp.set_ne (by omega) _) (hw.set_ne (by omega) _)
     (by rw [getD_set_ne (by omega), hp.r5]; exact hM_lt) (by omega)
@@ -5874,8 +5774,8 @@ private theorem bEmitStepPreamble_runs (Q : Nat) (emit : Bool)
   have hu0_sum : u0.sum ≤ u.sum + g0 := sum_set_le_add u 19 g0
   obtain ⟨hpartW, hw1_le, hw2_le⟩ := preamble_load_match_sym false emit (B := B) (Q := Q) (dst1 := 20) (dst2 := 21)
     ((hc.mono_b rfl).set_lt_b rfl _) (hp.set_ne_b rfl _) (hw.set_ne_b rfl _)
-    (nat_le_of_ble rfl) (nat_lt_of_ble rfl) (nat_le_of_ble rfl) (nat_lt_of_ble rfl)
-    (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (u := u0) (peak := peak)
+    nat_le_of_ble nat_lt_of_ble nat_le_of_ble nat_lt_of_ble
+    nat_lt_of_ble nat_lt_of_ble (u := u0) (peak := peak)
     ((getD_set_ne_b rfl _).trans hg) (by omega) (by dsimp [g0] at *; omega)
   simp only [Bool.false_eq_true, ↓reduceIte] at hpartW hw1_le hw2_le
   set r1 := sEmitSymCodeMatches gs wst.2.1.2.1
@@ -5895,21 +5795,21 @@ private theorem bEmitStepPreamble_runs (Q : Nat) (emit : Bool)
   have hw3 : RepWst B Q x W T wst u3 := (((hw.set_ne_b rfl _).set_ne_b rfl _).set_ne_b rfl _).set_ne_b rfl _
   obtain ⟨hpartQ, _, _⟩ := preamble_load_match_sym true emit (B := B) (Q := Q) (dst1 := 22) (dst2 := 23)
     (hu2_c22.set_lt_b rfl _) hp3 hw3
-    (nat_le_of_ble rfl) (nat_lt_of_ble rfl) (nat_le_of_ble rfl) (nat_lt_of_ble rfl)
-    (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (u := u3) (peak := peak)
+    nat_le_of_ble nat_lt_of_ble nat_le_of_ble nat_lt_of_ble
+    nat_lt_of_ble nat_lt_of_ble (u := u3) (peak := peak)
     (getD_set_same32 hu2_c22.1 rfl _) (by rw [hr1_len]; omega) (by omega)
   simp only [↓reduceIte] at hpartQ
   set r2 := sEmitSymCodeMatches r1.1 wst.2.2.2.1
   have hr2_spec := sEmitSymCodeMatches_spec r1.1 wst.2.2.2.1
   set u5 := (u3.set 22 wst.2.2.2.1.1).set 23 wst.2.2.2.1.2
   have hc22 := sClear32_b (j := 22) (x := x) (u := u5.set 1 r2.1.length)
-    (out := BuilderOut emit hdr r2.1) (peak := peak) hpartQ.len_out rfl hpartQ.sum_out
+    (out := BuilderOut emit hdr r2.1) hpartQ.len_out rfl hpartQ.sum_out
   have hc23 := sClear32_b (j := 23) (x := x) (u := (u5.set 1 r2.1.length).set 22 0)
-    (out := BuilderOut emit hdr r2.1) (peak := peak) hc22.len_out rfl hc22.sum_out
+    (out := BuilderOut emit hdr r2.1) hc22.len_out rfl hc22.sum_out
   have hu6_eq : ((u5.set 1 r2.1.length).set 22 0).set 23 0 = u2.set 1 r2.1.length :=
     cf_set2_ow hu2_c22 r1.1.length _ _ r2.1.length
-      ⟨nat_le_of_ble rfl, nat_le_of_ble rfl, nat_lt_of_ble rfl, nat_lt_of_ble rfl,
-       nat_ne_of_beq rfl, nat_ne_of_beq rfl, nat_ne_of_beq rfl⟩
+      ⟨nat_le_of_ble rfl, nat_le_of_ble, nat_lt_of_ble, nat_lt_of_ble,
+       nat_ne_of_beq, nat_ne_of_beq, nat_ne_of_beq⟩
   rw [hu6_eq] at hc23
   set u6 := u2.set 1 r2.1.length
   have hu6_19 : u6.getD 19 0 = g0 := by
@@ -5917,7 +5817,7 @@ private theorem bEmitStepPreamble_runs (Q : Nat) (emit : Bool)
   have h2len : r2.1.length = gs.length + 8 := by rw [hr2_spec.1, hr1_spec.1, Nat.add_assoc]
   have hr2_B : r2.1.length ≤ B := by dsimp [g0] at hg_le; rw [h2len]; omega
   have hu6_sum : u6.sum ≤ u.sum + 4 * B := by have := sum_set_le_add u2 1 r2.1.length; dsimp [u6]; omega
-  have hcg := bEmitCellGrid_runs Q emit (B := B) (baseReg := 19) (nat_le_of_ble rfl) (nat_lt_of_ble rfl)
+  have hcg := bEmitCellGrid_runs Q emit (baseReg := 19) nat_le_of_ble nat_lt_of_ble
     (hdr := hdr) (gs := r2.1) (u := u6) (peak := peak) ((hu2_c22.set_lt_b rfl _).mono_b rfl)
     (((hp.set_ne_b rfl _).set_ne_b rfl _).set_ne_b rfl _ |>.set_ne_b rfl _)
     (((hw.set_ne_b rfl _).set_ne_b rfl _).set_ne_b rfl _ |>.set_ne_b rfl _)
@@ -5975,18 +5875,17 @@ private theorem bEmitAcceptFromTable_runs (Q : Nat) (accTable : List Bool) (emit
       (u.set 1 r.1.length) (BuilderOut emit hdr r.1) := by
   have hg0_acc : gs.length + (10 + 13 * ((Q + 1) * 9)) ≤ B := hg_le
   obtain ⟨hpre, hw1_le, hw2_le, hr3_len, hr3_getD⟩ :=
-    bEmitStepPreamble_runs Q emit (B := B) (hdr := hdr) (gs := gs) (u := u) (peak := peak)
+    bEmitStepPreamble_runs Q emit (hdr := hdr) (gs := gs) (peak := peak)
       hc hp hw hg (by omega) (by omega)
   set r1 := sEmitSymCodeMatches gs wst.2.1.2.1
   set r2 := sEmitSymCodeMatches r1.1 wst.2.2.2.1
   set r3 := sEmitCellGrid Q r2.1 wst.1 r1.2 r2.2
   set ub := ((u.set 19 gs.length).set 20 wst.2.1.2.1.1).set 21 wst.2.1.2.1.2
-  have hub_c22 : CleanFrom 22 ub :=
-    (((hc.mono_b rfl).set_lt_b rfl _).set_lt_b rfl _).set_lt_b rfl _
+  have hub_c22 : CleanFrom 22 ub := (((hc.mono_b rfl).set_lt_b rfl _).set_lt_b rfl _).set_lt_b rfl _
   have hub_19 : ub.getD 19 0 = gs.length := (getD_set2_ne_b rfl rfl ..).trans (getD_set_same32 hc.1 rfl _)
   have hub_20 : ub.getD 20 0 = wst.2.1.2.1.1 :=
     (getD_set_ne_b rfl _).trans (getD_set_same32 ((List.length_set ..).trans hc.1) rfl _)
-  have hub_21 : ub.getD 21 0 = wst.2.1.2.1.2 := getD_set_same32 (by simp [ub, hc.1]) rfl _
+  have hub_21 : ub.getD 21 0 = wst.2.1.2.1.2 := getD_set_same32 (by simp [hc.1]) rfl _
   have hub_sum : ub.sum ≤ u.sum + 3 * B := by
     have := sum_set3_le_of 19 20 21 (le_refl u.sum) (by omega : gs.length ≤ B) hw1_le hw2_le
     dsimp only [ub]; omega
@@ -5995,7 +5894,7 @@ private theorem bEmitAcceptFromTable_runs (Q : Nat) (accTable : List Bool) (emit
   have hstep_19 : ∀ l, (ub.set 1 l).getD 19 0 = gs.length := fun _ => (getD_set_ne_b rfl _).trans hub_19
   have hstep_sum : ∀ l, l ≤ B → (ub.set 1 l).sum ≤ u.sum + 4 * B := fun _ hl => sum_set1_u4B hub_sum hl
   obtain ⟨hr4_runs, hr4_len, hr4_2_eq⟩ := bEmitStaticMuxMask_runs emit accTable
-    (B := B) (baseReg := 19) (N := (Q + 1) * 9) (g0 := gs.length) (nat_le_of_ble rfl) (nat_lt_of_ble rfl)
+    (B := B) (baseReg := 19) (N := (Q + 1) * 9) (g0 := gs.length) nat_le_of_ble nat_lt_of_ble
     (x := x) (hdr := hdr) (gs := r3.1) (cellWires := r3.2) (u := ub.set 1 r3.1.length) (peak := peak)
     ((hstep_c22 _).mono_b rfl) (hstep_g _) (hstep_19 _) hr3_len (by rw [hr3_len]; omega) hr3_getD
     (by have := hstep_sum r3.1.length (by rw [hr3_len]; omega); omega)
@@ -6004,7 +5903,7 @@ private theorem bEmitAcceptFromTable_runs (Q : Nat) (accTable : List Bool) (emit
   rw [List.set_set] at hr4_runs
   have hr5_runs := bEmitStaticAny_runs emit (B := B) (baseReg := 19)
     (startOff := 8 + 9 * ((Q + 1) * 9))
-    (fun idx => 8 + 2 * ((Q + 1) * 9) + 7 * idx + 6) ((Q + 1) * 9) (nat_lt_of_ble rfl) (nat_ne_of_beq rfl)
+    (fun idx => 8 + 2 * ((Q + 1) * 9) + 7 * idx + 6) ((Q + 1) * 9) nat_lt_of_ble nat_ne_of_beq
     (x := x) (hdr := hdr) (gs := r4.1) (u := ub.set 1 r4.1.length) (peak := peak)
     ((hstep_c22 _).mono_b rfl) (hstep_g _)
     (by rw [hstep_19 _, hr4_len]; omega) (by rw [hr4_len]; omega)
@@ -6028,7 +5927,7 @@ private theorem bEmitAcceptFromTable_runs (Q : Nat) (accTable : List Bool) (emit
     (u := ub.set 1 r5.1.length) (peak := peak) ((hstep_c22 _).mono_b rfl) (hstep_g _)
     (by dsimp [WireExpr.eval]; rw [getD_set_ne_b rfl, hub_20]; exact hw1_le)
     (by dsimp [WireExpr.eval]; rw [getD_set_ne_b rfl, hub_21]; exact hw2_le)
-    (peak_sub30_4B (hstep_sum _ (hr5_len.1.symm ▸ acc_off_le hg0_acc (nat_le_of_ble rfl))) hsum)
+    (peak_sub30_4B (hstep_sum _ (hr5_len.1.symm ▸ acc_off_le hg0_acc nat_le_of_ble)) hsum)
   dsimp only [WireExpr.eval] at hr6_runs
   rw [getD_set_ne_b (i := 20) (j := 1) rfl, getD_set_ne_b (i := 21) (j := 1) rfl,
     hub_20, hub_21, Nat.add_zero, Nat.add_zero, List.set_set] at hr6_runs
@@ -6040,19 +5939,19 @@ private theorem bEmitAcceptFromTable_runs (Q : Nat) (accTable : List Bool) (emit
   have hr7_runs := bEmitAnd_runs emit (B := B) (.regAdd 19 (7 + 13 * ((Q + 1) * 9)))
     (.regAdd 19 (8 + 13 * ((Q + 1) * 9))) (safe_regAdd_b rfl) (safe_regAdd_b rfl)
     (x := x) (hdr := hdr) (gs := r6.1) (u := ub.set 1 r6.1.length) (peak := peak) ((hstep_c22 _).mono_b rfl) (hstep_g _)
-    (by dsimp [WireExpr.eval]; rw [hstep_19 _]; exact acc_off_le hg0_acc (nat_le_of_ble rfl))
-    (by dsimp [WireExpr.eval]; rw [hstep_19 _]; exact acc_off_le hg0_acc (nat_le_of_ble rfl))
-    (peak_sub30_4B (hstep_sum _ (hr6_len.1.symm ▸ acc_off_le hg0_acc (nat_le_of_ble rfl))) hsum)
+    (by dsimp [WireExpr.eval]; rw [hstep_19 _]; exact acc_off_le hg0_acc nat_le_of_ble)
+    (by dsimp [WireExpr.eval]; rw [hstep_19 _]; exact acc_off_le hg0_acc nat_le_of_ble)
+    (peak_sub30_4B (hstep_sum _ (hr6_len.1.symm ▸ acc_off_le hg0_acc nat_le_of_ble)) hsum)
   dsimp only [WireExpr.eval] at hr7_runs
   rw [hstep_19 _, ← hr5_len.2, ← hr6_len.2, List.set_set] at hr7_runs
   set r7 := sEmitAnd r6.1 r5.2 r6.2
   have hc19 := sClear32_b (j := 19) (x := x) (u := ub.set 1 r7.1.length)
-    (out := BuilderOut emit hdr r7.1) (peak := peak) hr7_runs.len_out rfl hr7_runs.sum_out
+    (out := BuilderOut emit hdr r7.1) hr7_runs.len_out rfl hr7_runs.sum_out
   have hc20 := sClear32_b (j := 20) (x := x) (u := (ub.set 1 r7.1.length).set 19 0)
-    (out := BuilderOut emit hdr r7.1) (peak := peak) hc19.len_out rfl hc19.sum_out
+    (out := BuilderOut emit hdr r7.1) hc19.len_out rfl hc19.sum_out
   have hc21 := sClear32_b (j := 21) (x := x)
     (u := ((ub.set 1 r7.1.length).set 19 0).set 20 0)
-    (out := BuilderOut emit hdr r7.1) (peak := peak) hc20.len_out rfl hc20.sum_out
+    (out := BuilderOut emit hdr r7.1) hc20.len_out rfl hc20.sum_out
   have hfin : (((ub.set 1 r7.1.length).set 19 0).set 20 0).set 21 0 = u.set 1 r7.1.length :=
     set_3clear_comm hc r7.1.length gs.length wst.2.1.2.1.1 wst.2.1.2.1.2 (by decide)
   rw [hfin] at hc21
@@ -6098,7 +5997,7 @@ private theorem bForRangeClean_runs {idx bound : Nat} {x : Word} {Bbody : OBlock
       · dsimp [st]; rw [List.set_set])
   obtain ⟨hlN, hidxN, _⟩ := hinv_u N (Nat.le_refl N)
   have hclr := sClear_runs (U := 32) (j := idx) (x := x) (u := (st N).1) (out := (st N).2)
-    (peak := peak) hfr.len_out hidx hfr.sum_out
+    hfr.len_out hidx hfr.sum_out
   have hfin : ((uAt N).set idx N).set idx 0 = uAt N := by
     rw [List.set_set]; exact set_eq_self_of_getD (hlN ▸ hidx) hidxN
   dsimp [st] at hfr hclr
@@ -6119,8 +6018,7 @@ private theorem wellSizedTape_mutTapeOfKind {M : Nat} (hM : 1 ≤ M) (opKind : N
   · exact wellSizedTape_left hM hwt
 
 private def bEmitTapeSlotBitMux (isQ sndBit emit : Bool) (opKind : Nat)
-    (useOrigFalse : Bool) (ec : WireExpr) : OBlock 1 :=
-  (bLoadMutTapeSymBit isQ sndBit opKind 22 23).seq
+    (useOrigFalse : Bool) (ec : WireExpr) : OBlock 1 := (bLoadMutTapeSymBit isQ sndBit opKind 22 23).seq
     ((if useOrigFalse then bLoadOrigTapeSymBit isQ sndBit 22 24
       else (sCopy 32 24 21 29).seq
         ((sAddScaledConst 32 24 22 14 29).seq
@@ -6153,9 +6051,9 @@ private theorem bEmitTapeSlotBitMux_runs (isQ sndBit emit : Bool) {B Q opKind : 
   set s := u.getD 22 0
   set vt := symBit sndBit (tapeSlot M (mutTapeOfKind opKind wt) s)
   set vf := symBit sndBit (tapeSlot M wf s)
-  obtain ⟨hld_t, hvt_le⟩ := bLoadMutTapeSymBit_runs isQ sndBit (B := B) (Q := Q)
-    (opKind := opKind) (srcSlot := 22) (dst := 23) hop (nat_lt_of_ble rfl) (nat_le_of_ble rfl) (nat_lt_of_ble rfl) (nat_ne_of_beq rfl)
-    (u := u) (out := BuilderOut emit hdr gs) (peak := peak)
+  obtain ⟨hld_t, hvt_le⟩ := bLoadMutTapeSymBit_runs isQ sndBit
+    (opKind := opKind) (srcSlot := 22) (dst := 23) hop nat_lt_of_ble nat_le_of_ble nat_lt_of_ble nat_ne_of_beq
+    (out := BuilderOut emit hdr gs) (peak := peak)
     (hc.mono_b rfl) hp hw hs_lt (by omega)
   have hvt_le' : vt ≤ B := hvt_le
   set u1 := u.set 23 vt
@@ -6203,8 +6101,8 @@ private theorem bEmitTapeSlotBitMux_runs (isQ sndBit emit : Bool) {B Q opKind : 
       exact ⟨(sSeq_runs h1 (sSeq_runs h2 h3)).mono_s
         (by unfold GateStep; split_ifs <;> omega), hvf_le⟩
     · simp only [↓reduceIte]
-      obtain ⟨hld, hvf_le⟩ := bLoadOrigTapeSymBit_runs isQ sndBit (B := B) (Q := Q)
-        (srcSlot := 22) (dst := 24) (nat_lt_of_ble rfl) (nat_le_of_ble rfl) (nat_lt_of_ble rfl) (nat_ne_of_beq rfl)
+      obtain ⟨hld, hvf_le⟩ := bLoadOrigTapeSymBit_runs isQ sndBit
+        (srcSlot := 22) (dst := 24) nat_lt_of_ble nat_le_of_ble nat_lt_of_ble nat_ne_of_beq
         (u := u1) (out := BuilderOut emit hdr gs) (peak := peak)
         hu1_c25 (hp.set_ne_b rfl vt) (hw.set_ne_b rfl vt)
         (by rw [hu1_22]; exact hs_lt) (by omega)
@@ -6219,9 +6117,8 @@ private theorem bEmitTapeSlotBitMux_runs (isQ sndBit emit : Bool) {B Q opKind : 
   have hu2_23 : u2.getD 23 0 = vt := by
     dsimp [u2, u1]; rw [getD_set_ne_b rfl, getD_set_same32 hc.1 rfl]
   have hu2_24 : u2.getD 24 0 = vf := getD_set_same32 hu1_c25.1 rfl vf
-  have hec2 : ec.eval u2 = ec.eval u :=
-    (ec.eval_set_ge hs_ec (nat_le_of_ble rfl) vf).trans
-      (ec.eval_set_ge hs_ec (nat_le_of_ble rfl) vt)
+  have hec2 : ec.eval u2 = ec.eval u := (ec.eval_set_ge hs_ec nat_le_of_ble vf).trans
+      (ec.eval_set_ge hs_ec nat_le_of_ble vt)
   have hm := bEmitMux_runs emit (B := B) ec (.regAdd 23 0) (.regAdd 24 0)
     (hs_ec.mono_b rfl) (safe_regAdd_b rfl) (safe_regAdd_b rfl)
     (x := x) (hdr := hdr) (gs := gs) (u := u2) (peak := peak)
@@ -6270,7 +6167,7 @@ private theorem bEmitTapeMuxOp_runs (isQ emit : Bool) {B Q opKind : Nat}
   let gsAt : Nat → List sGateT := fun k => sTapeMuxIter M c (mutTapeOfKind opKind wt) wf gs k
   let uAt : Nat → List Nat := fun k => u.set 1 (gsAt k).length
   let outAt : Nat → Word := fun k => BuilderOut emit hdr (gsAt k)
-  have hu0 : uAt 0 = u := by dsimp [uAt, gsAt, sTapeMuxIter_zero]; exact set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble rfl) hg
+  have hu0 : uAt 0 = u := by dsimp [uAt, gsAt, sTapeMuxIter_zero]; exact set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble) hg
   have hr7 : u.getD 7 0 = 2 * M + 1 := hp.r7
   have hinv_u : ∀ i ≤ u.getD 7 0,
       (uAt i).length = 32 ∧ (uAt i).getD 22 0 = 0 ∧ (uAt i).getD 7 0 = u.getD 7 0 := fun i _ =>
@@ -6303,9 +6200,9 @@ private theorem bEmitTapeMuxOp_runs (isQ emit : Bool) {B Q opKind : Nat}
       have hu'_21 : u'.getD 21 0 = u.getD 21 0 := getD_set2_ne_b rfl rfl ..
       have hu'_sum : u'.sum ≤ u.sum + 2 * B := by
         have := sum_set2_le_of 1 22 (le_refl u.sum) (by omega : len1 ≤ B) hi_le_B; dsimp only [u']; omega
-      have hec' : ec.eval u' = c := (ec.eval_set_ge hs_ec (nat_le_of_ble rfl) i).trans (ec.eval_set_g hs_ec _)
+      have hec' : ec.eval u' = c := (ec.eval_set_ge hs_ec nat_le_of_ble i).trans (ec.eval_set_g hs_ec _)
       have hb := bEmitTapeSlotBitMux_runs isQ sndBit emit hop useOrigFalse ec hs_ec
-        (B := B) (Q := Q) (hdr := hdr) (gs := g') (u := u') (peak := peak)
+        (hdr := hdr) (gs := g') (u := u') (peak := peak)
         hu'_c23 ((hp.set_ne_b rfl _).set_ne_b rfl i) ((hw.set_ne_b rfl _).set_ne_b rfl i)
         ((getD_set_ne_b rfl _).trans ((getD_set_same32 hc.1 rfl _).trans hlen1.symm))
         (by rw [hu'_22]; exact hi) (by omega)
@@ -6333,7 +6230,7 @@ private theorem bEmitTapeMuxOp_runs (isQ emit : Bool) {B Q opKind : Nat}
       dsimp only [uAt] at *; omega
     exact ⟨(sSeq_runs hb1 hb2).mono_s (by omega), hsum_end⟩
   have hfr := bForRangeClean_runs (idx := 22) (bound := 7) (x := x)
-    (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (nat_ne_of_beq rfl) uAt outAt hu0 hinv_u (by omega) hstep
+    nat_lt_of_ble nat_lt_of_ble nat_ne_of_beq uAt outAt hu0 hinv_u (by omega) hstep
   dsimp only [uAt, outAt, gsAt] at hfr
   rw [hr7] at hfr
   have hiter_eq := (sEmitTapeMux_eq_iter gs c (wf := wf)
@@ -6395,7 +6292,7 @@ private theorem applyTapeOp_base (isQ emit : Bool) (opKind : Nat) (hk : opKind <
     have := sum_set2_le_of 21 1 (le_refl u.sum) hprev_B (by omega : gs_in.length ≤ B); change u0.sum ≤ _ at this; omega
   have hu0_21 : u0.getD 21 0 = prev21 := (getD_set_ne_b rfl _).trans (getD_set_same32 hc.1 rfl _)
   have he_u0 : e.eval u0 = e.eval u := (e.eval_set_g hse _).trans (e.eval_set_ge hse (Nat.le_refl 21) _)
-  have hop := bEmitTapeMuxOp_runs isQ emit (B := B) (Q := Q) (opKind := opKind) hk useOrigFalse e hse
+  have hop := bEmitTapeMuxOp_runs isQ emit (opKind := opKind) hk useOrigFalse e hse
     (hdr := hdr) (gs := gs_in) (u := u0) (peak := peak)
     (((hc.mono_b rfl).set_lt_b rfl _).set_lt_b rfl _) ((hp.set_ne_b rfl _).set_ne_b rfl _)
     ((hw.set_ne_b rfl _).set_ne_b rfl _) (getD_set_same32 (by simp [hc.1]) rfl _) hgs_B
@@ -6478,8 +6375,10 @@ private theorem bEmitApplyTapeOps_runs (isQ emit : Bool) {B Q : Nat}
       ((150 * (2 * M + 1) + 30) * GateStep B) peak
       (u.set 1 r.1.length) (BuilderOut emit hdr r.1) := by
   set M := (2 * x.length + 1) + W + T + 1
-  have hM1 : 1 ≤ M := by dsimp [M]; omega
+  have hM1 : 1 ≤ M := Nat.le_add_left 1 _
   set S := 14 * (2 * M + 1)
+  have h0S : gs.length ≤ B := by simpa only [Nat.zero_mul, Nat.add_zero] using tapeOp_le (k := 0) hg_le (by decide)
+  have h1S : gs.length + S ≤ B := by simpa only [Nat.zero_mul, Nat.add_zero] using tapeOp_rem (k := 0) hg_le (by decide)
   set wt := if isQ then wst.2.2 else wst.2.1
   have hwt_sz : WellSizedTape M wt := by dsimp [wt]; cases isQ; exact hw.wt_sz; exact hw.qt_sz
   have ht29 : u.getD 29 0 = 0 := hc.getD_zero_b (j := 29) rfl rfl
@@ -6490,9 +6389,8 @@ private theorem bEmitApplyTapeOps_runs (isQ emit : Bool) {B Q : Nat}
   rw [show u.set 21 gs.length = (u.set 21 gs.length).set 1 gs.length from by
     symm; exact set_eq_self_of_getD (by simp [hc.1]) (by rw [getD_set_ne_b rfl]; exact hg)] at hcp
   -- 1. opKind = 0 (WT, useOrigFalse = true)
-  have hop0 := applyTapeOp_base isQ emit 0 (nat_lt_of_ble rfl) true hsWT (hdr := hdr) (gs_in := gs) (wf_in := wt)
-    (prev21 := gs.length) hc hp hw (by omega)
-    (by dsimp only [S] at hg_le; omega)
+  have hop0 := applyTapeOp_base isQ emit 0 nat_lt_of_ble true hsWT (hdr := hdr) (gs_in := gs) (wf_in := wt)
+    (prev21 := gs.length) hc hp hw h0S h1S
     (fun hf => absurd rfl hf) hbWT (fun hf => absurd rfl hf) hsum
   change SRuns 32 x (bEmitTapeMuxOp isQ emit 0 true efWT) ((u.set 21 gs.length).set 1 gs.length)
     (BuilderOut emit hdr gs) ((30 * (2 * M + 1) + 4) * GateStep B) peak
@@ -6501,49 +6399,47 @@ private theorem bEmitApplyTapeOps_runs (isQ emit : Bool) {B Q : Nat}
   set r1 := sEmitTapeMux gs (efWT.eval u) (sWireTapeWrite (1, 1) wt) wt
   have hr1_spec := sEmitTapeMux_len gs (efWT.eval u) (wf := wt) (wellSizedTape_write (1, 1) hwt_sz)
   have hr1_len : r1.1.length = gs.length + S := hr1_spec.1
-  have hr1_leB : r1.1.length ≤ B := by rw [hr1_len]; dsimp only [S] at hg_le; omega
+  have hr1_leB : r1.1.length ≤ B := hr1_len ▸ h1S
   -- 2. opKind = 1 (WF, useOrigFalse = false, 21 = gs.length -> contigTape M gs.length = r1.2)
-  have hst1 := applyTapeOp_step isQ emit 1 (nat_lt_of_ble rfl) hsWF (hdr := hdr) (gs_in := r1.1) hc hp hw
-    hr1_spec.2.symm (by dsimp only [S] at hg_le; omega)
-    (by rw [hr1_len]; dsimp only [S] at hg_le; omega) ht29 hbWF hsum
+  have hS2 : r1.1.length + S ≤ B := by
+    rw [hr1_len]; simpa only [Nat.one_mul] using tapeOp_rem (k := 1) hg_le (by decide)
+  have hst1 := applyTapeOp_step isQ emit 1 nat_lt_of_ble hsWF (hdr := hdr) (gs_in := r1.1) hc hp hw
+    hr1_spec.2.symm h1S hS2 ht29 hbWF hsum
   -- Add S to reg 21 -> r1.1.length
   dsimp only at hst1
   rw [show mutTapeOfKind 1 (if isQ = true then wst.2.2 else wst.2.1) = sWireTapeWrite (1, 0) wt from rfl,
       show gs.length + 14 * (2 * (2 * x.length + 1 + W + T + 1) + 1) = r1.1.length from hr1_len.symm] at hst1
   set r2 := sEmitTapeMux r1.1 (efWF.eval u) (sWireTapeWrite (1, 0) wt) r1.2
   have hr2_spec := sEmitTapeMux_len r1.1 (efWF.eval u) (wf := r1.2) (wellSizedTape_write (1, 0) hwt_sz)
-  have hr2_len : r2.1.length = gs.length + 2 * S := by rw [hr2_spec.1, hr1_len]; omega
+  have hr2_len : r2.1.length = gs.length + 2 * S := by rw [hr2_spec.1, hr1_len, Nat.add_assoc, ← Nat.two_mul]
+  have hS3 : r2.1.length + S ≤ B := hr2_len ▸ tapeOp_rem (k := 2) hg_le (by decide)
   -- 3. opKind = 2 (WN, 21 = r1.1.length -> contigTape M r1.1.length = r2.2)
-  have hst2 := applyTapeOp_step isQ emit 2 (nat_lt_of_ble rfl) hsWN (hdr := hdr) (gs_in := r2.1) hc hp hw
-    hr2_spec.2.symm (by rw [hr1_len]; dsimp only [S] at hg_le; omega)
-    (by rw [hr2_len]; dsimp only [S] at hg_le; omega) ht29 hbWN hsum
+  have hst2 := applyTapeOp_step isQ emit 2 nat_lt_of_ble hsWN (hdr := hdr) (gs_in := r2.1) hc hp hw
+    hr2_spec.2.symm hS2 hS3 ht29 hbWN hsum
   -- Add S to reg 21 -> r2.1.length
   dsimp only at hst2
   rw [show mutTapeOfKind 2 (if isQ = true then wst.2.2 else wst.2.1) = sWireTapeWrite (0, 0) wt from rfl,
-      show r1.1.length + 14 * (2 * (2 * x.length + 1 + W + T + 1) + 1) = r2.1.length from by
-        rw [hr2_len, hr1_len]; dsimp only [S]; omega] at hst2
+      show r1.1.length + S = r2.1.length from hr2_spec.1.symm] at hst2
   set r3 := sEmitTapeMux r2.1 (efWN.eval u) (sWireTapeWrite (0, 0) wt) r2.2
   have hr3_spec := sEmitTapeMux_len r2.1 (efWN.eval u) (wf := r2.2) (wellSizedTape_write (0, 0) hwt_sz)
-  have hr3_len : r3.1.length = gs.length + 3 * S := by rw [hr3_spec.1, hr2_len]; omega
-  have hr2_leB : r2.1.length ≤ B := by rw [hr2_len]; dsimp only [S] at hg_le; omega
-  have hr3_leB : r3.1.length ≤ B := by rw [hr3_len]; dsimp only [S] at hg_le; omega
+  have hr3_len : r3.1.length = gs.length + 3 * S := by rw [hr3_spec.1, hr2_len, Nat.add_assoc, ← Nat.succ_mul]
+  have hr2_leB : r2.1.length ≤ B := hr2_len ▸ tapeOp_le (k := 2) hg_le (by decide)
+  have hr3_leB : r3.1.length ≤ B := hr3_len ▸ tapeOp_le (k := 3) hg_le (by decide)
+  have hS4 : r3.1.length + S ≤ B := hr3_len ▸ tapeOp_rem (k := 3) hg_le (by decide)
   -- 4. opKind = 3 (R, 21 = r2.1.length -> contigTape M r2.1.length = r3.2)
-  have hst3 := applyTapeOp_step isQ emit 3 (nat_lt_of_ble rfl) hsR (hdr := hdr) (gs_in := r3.1) hc hp hw
-    hr3_spec.2.symm (by rw [hr2_len]; dsimp only [S] at hg_le; omega)
-    (by rw [hr3_len]; dsimp only [S] at hg_le; omega) ht29 hbR hsum
+  have hst3 := applyTapeOp_step isQ emit 3 nat_lt_of_ble hsR (hdr := hdr) (gs_in := r3.1) hc hp hw
+    hr3_spec.2.symm hS3 hS4 ht29 hbR hsum
   -- Add S to reg 21 -> r3.1.length
   dsimp only at hst3
   rw [show mutTapeOfKind 3 (if isQ = true then wst.2.2 else wst.2.1) = sWireTapeRight wt from rfl,
-      show r2.1.length + 14 * (2 * (2 * x.length + 1 + W + T + 1) + 1) = r3.1.length from by
-        rw [hr3_len, hr2_len]; dsimp only [S]; omega] at hst3
+      show r2.1.length + S = r3.1.length from hr3_spec.1.symm] at hst3
   set r4 := sEmitTapeMux r3.1 (efR.eval u) (sWireTapeRight wt) r3.2
   have hr4_spec := sEmitTapeMux_len r3.1 (efR.eval u) (wf := r3.2) (wellSizedTape_right hM1 hwt_sz)
-  have hr4_len : r4.1.length = gs.length + 4 * S := by rw [hr4_spec.1, hr3_len]; omega
-  have hr4_leB : r4.1.length ≤ B := by rw [hr4_len]; dsimp only [S] at hg_le; omega
+  have hr4_len : r4.1.length = gs.length + 4 * S := by rw [hr4_spec.1, hr3_len, Nat.add_assoc, ← Nat.succ_mul]
+  have hr4_leB : r4.1.length ≤ B := hr4_len ▸ tapeOp_le (k := 4) hg_le (by decide)
   -- 5. opKind = 4 (L, 21 = r3.1.length -> contigTape M r3.1.length = r4.2)
-  have hop4 := applyTapeOp_base isQ emit 4 (nat_lt_of_ble rfl) false hsL (hdr := hdr) (gs_in := r4.1) hc hp hw
-    hr3_leB (by rw [hr4_len]; dsimp only [S] at hg_le; omega)
-    (fun _ => by rw [hr3_len]; dsimp only [S] at hg_le; omega) hbL
+  have hop4 := applyTapeOp_base isQ emit 4 nat_lt_of_ble false hsL (hdr := hdr) (gs_in := r4.1) hc hp hw
+    hr3_leB (hr4_len ▸ tapeOp_rem (k := 4) hg_le (by decide)) (fun _ => hS4) hbL
     (fun _ => hr4_spec.2) hsum
   dsimp only at hop4
   rw [show (if false = true then (if isQ = true then wst.2.2 else wst.2.1) else r4.2) = r4.2 from rfl,
@@ -6551,9 +6447,9 @@ private theorem bEmitApplyTapeOps_runs (isQ emit : Bool) {B Q : Nat}
   set r5 := sEmitTapeMux r4.1 (efL.eval u) (sWireTapeLeft wt) r4.2
   -- Clear reg 21
   have hclr21 := sClear32_b (j := 21) (x := x) (u := (u.set 21 r3.1.length).set 1 r5.1.length)
-    (out := BuilderOut emit hdr r5.1) (peak := peak) hop4.len_out rfl hop4.sum_out
+    (out := BuilderOut emit hdr r5.1) hop4.len_out rfl hop4.sum_out
   rw [list_set_comm_ne_b _ (i := 1) (j := 21) rfl, List.set_set,
-      set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble rfl) (hc.getD_zero_b (j := 21) rfl rfl)] at hclr21
+      set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble) (hc.getD_zero_b (j := 21) rfl rfl)] at hclr21
   have hr_eq : sEmitApplyTapeOps gs wt (efL.eval u) (efR.eval u) (efWN.eval u) (efWF.eval u) (efWT.eval u) = r5 := by
     delta sEmitApplyTapeOps; rfl
   dsimp only; rw [hr_eq]
@@ -6571,7 +6467,7 @@ private theorem qSeq_getD_eq_tapeSlot (M T : Nat) (qTape : sWireTape) {k : Nat} 
       have h1 : ¬(M + (k' + 1) < M) := by omega
       have h2 : M + (k' + 1) ≠ M := by omega
       have h3 : M + (k' + 1) - (M + 1) = k' := by omega
-      simp [tapeSlot, h1, h2, h3, List.getD_eq_getElem?_getD]
+      simp [tapeSlot, h1, h3, List.getD_eq_getElem?_getD]
 
 private def bLoadQSeqBit (sndBit : Bool) (idxReg : Nat) : OBlock 1 :=
   (sCopy 32 23 5 29).seq
@@ -6599,8 +6495,8 @@ private theorem bLoadQSeqBit_runs (sndBit : Bool) {B Q idxReg : Nat}
   have hs1 := sum_set_le_add u 23 M
   have h2 := sAddReg_runs (U := 32) (dst := 23) (src := idxReg) (tmp := 29)
     (x := x) (u := u.set 23 M) (out := out) (peak := peak)
-    h1.len_out (nat_lt_of_ble rfl) (Nat.lt_trans hidx_hi (nat_lt_of_ble rfl)) (nat_lt_of_ble rfl)
-    (Nat.ne_of_gt hidx_hi) (nat_ne_of_beq rfl) (Nat.ne_of_lt (Nat.lt_trans hidx_hi (nat_lt_of_ble rfl)))
+    h1.len_out nat_lt_of_ble (Nat.lt_trans hidx_hi nat_lt_of_ble) nat_lt_of_ble
+    (Nat.ne_of_gt hidx_hi) nat_ne_of_beq (Nat.ne_of_lt (Nat.lt_trans hidx_hi nat_lt_of_ble))
     (by rw [getD_set_ne_b rfl]; exact ht29)
     (by rw [getD_set_ne (by omega)]; dsimp [k] at *; omega)
   rw [getD_set_same32 hc.1 rfl, getD_set_ne (by omega), List.set_set] at h2
@@ -6608,8 +6504,8 @@ private theorem bLoadQSeqBit_runs (sndBit : Bool) {B Q idxReg : Nat}
   have hu1_c25 : CleanFrom 25 u1 := ((hc.mono_b (k₂ := 24) rfl).set_lt_b rfl (M + k)).mono_b rfl
   have hu1_sum : u1.sum ≤ u.sum + (M + k) := sum_set_le_add u 23 (M + k)
   have hu1_23 : u1.getD 23 0 = M + k := getD_set_same32 hc.1 rfl (M + k)
-  obtain ⟨hld, hv_le⟩ := bLoadOrigTapeSymBit_runs true sndBit (B := B) (Q := Q)
-    (srcSlot := 23) (dst := 24) (nat_lt_of_ble rfl) (nat_le_of_ble rfl) (nat_lt_of_ble rfl) (nat_ne_of_beq rfl)
+  obtain ⟨hld, hv_le⟩ := bLoadOrigTapeSymBit_runs true sndBit
+    (srcSlot := 23) (dst := 24) nat_lt_of_ble nat_le_of_ble nat_lt_of_ble nat_ne_of_beq
     (u := u1) (out := out) (peak := peak)
     hu1_c25 (hp.set_ne_b rfl _) (hw.set_ne_b rfl _)
     (by rw [hu1_23]; dsimp [M]; omega) (by omega)
@@ -6617,7 +6513,7 @@ private theorem bLoadQSeqBit_runs (sndBit : Bool) {B Q idxReg : Nat}
   rw [hu1_23, ← qSeq_getD_eq_tapeSlot M T wst.2.2 hk_lt] at hld hv_le
   set v := symBit sndBit (((wst.2.2.2.1 :: wst.2.2.2.2).take T).getD k (0, 0))
   have hc23 := sClear32_b (j := 23) (x := x) (u := u1.set 24 v)
-    (out := out) (peak := peak) hld.len_out rfl hld.sum_out
+    (out := out) hld.len_out rfl hld.sum_out
   have hfin : (u1.set 24 v).set 23 0 = u.set 24 v := cf_set1_b hc v _ rfl
   rw [hfin] at hc23
   have hall := sSeq_runs h1 (sSeq_runs h2 (sSeq_runs hld hc23))
@@ -6652,7 +6548,7 @@ private theorem bEmitOracleQSeq_runs (emit : Bool) {B Q : Nat}
   have hw_tag := bEmitMaybeWord_runs emit [true, false, true] (x := x) (u := u) (out := out0)
     (peak := peak) hc.1 (by omega)
   set out1 := out0 ++ (if emit then [true, false, true] else [])
-  have hw_len := bEmitMaybeUnary_runs emit (src := 21) (nat_lt_of_ble rfl) (x := x) (u := u)
+  have hw_len := bEmitMaybeUnary_runs emit (src := 21) nat_lt_of_ble (x := x) (u := u)
     (out := out1) (peak := peak) (hc.mono_b rfl) (by omega)
   set out2 := out1 ++ (if emit then OracleCircuit.unary m else [])
   let usAt : Nat → List Nat := fun k => (List.range k).map fun j => (qSeq.getD j (0, 0)).2
@@ -6675,8 +6571,8 @@ private theorem bEmitOracleQSeq_runs (emit : Bool) {B Q : Nat}
     have huj_c23 : CleanFrom 23 uj := (hc.mono_b rfl).set_lt_b rfl j
     have huj_22 : uj.getD 22 0 = j := getD_set_same32 hc.1 rfl j
     have huj_sum : uj.sum ≤ u.sum + j := sum_set_le_add u 22 j
-    obtain ⟨hld, hv_le⟩ := bLoadQSeqBit_runs true (B := B) (Q := Q) (idxReg := 22)
-      (nat_le_of_ble rfl) (nat_lt_of_ble rfl) (u := uj) (out := outAt j) (peak := peak)
+    obtain ⟨hld, hv_le⟩ := bLoadQSeqBit_runs true (idxReg := 22)
+      nat_le_of_ble nat_lt_of_ble (u := uj) (out := outAt j) (peak := peak)
       huj_c23 (hp.set_ne_b rfl j) (hw.set_ne_b rfl j) (by rw [huj_22]; exact hjT) (by omega)
     simp only [symBit, ↓reduceIte, huj_22] at hld hv_le
     set vj := (qSeq.getD j (0, 0)).2
@@ -6686,7 +6582,7 @@ private theorem bEmitOracleQSeq_runs (emit : Bool) {B Q : Nat}
     have huj1_1 : uj1.getD 1 0 = gs.length := by
       dsimp [uj1, uj]; rw [getD_set_ne_b rfl, getD_set_ne_b rfl, hg]
     have huj1_24 : uj1.getD 24 0 = vj := getD_set_same32 huj_c23.1 rfl vj
-    have hclmp := bEmitMaybeClamped_runs emit (src := 24) (nat_lt_of_ble rfl) (x := x)
+    have hclmp := bEmitMaybeClamped_runs emit (src := 24) nat_lt_of_ble (x := x)
       (u := uj1) (out := outAt j) (peak := peak) huj1_c31 (by rw [huj1_24]; omega)
     rw [huj1_1, huj1_24] at hclmp
     have hout_next : outAt j ++ (if emit then OracleCircuit.unary (sClampIdx gs.length vj) else []) =
@@ -6696,18 +6592,18 @@ private theorem bEmitOracleQSeq_runs (emit : Bool) {B Q : Nat}
           List.map_append, List.map_cons, List.map_nil]
       cases emit <;> simp [OracleCircuit.fields, List.append_assoc, vj]
     rw [hout_next] at hclmp
-    have hc24 := sClear32_b (j := 24) (x := x) (u := uj1) (out := outAt (j + 1))
-      (peak := peak) hclmp.len_out rfl hclmp.sum_out
+    have hc24 := sClear32_b (j := 24) (x := x) (out := outAt (j + 1))
+      hclmp.len_out rfl hclmp.sum_out
     rw [show uj1.set 24 0 = uj from by
       dsimp [uj1]; rw [List.set_set]
-      exact set_eq_self_of_getD (huj_c23.1 ▸ nat_lt_of_ble rfl) (huj_c23.getD_zero_b (j := 24) rfl rfl)] at hc24
+      exact set_eq_self_of_getD (huj_c23.1 ▸ nat_lt_of_ble) (huj_c23.getD_zero_b (j := 24) rfl rfl)] at hc24
     exact ⟨(sSeq_runs hld (sSeq_runs hclmp hc24)).mono_s (steps' := 3 * GateStep B) (by unfold GateStep; omega),
       by omega⟩
   have hfr := bForRangeClean_runs (idx := 22) (bound := 21) (x := x) (u := u)
-    (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (nat_ne_of_beq rfl) uAt outAt rfl hinv_u (by omega) hstep
+    nat_lt_of_ble nat_lt_of_ble nat_ne_of_beq uAt outAt rfl hinv_u (by omega) hstep
   dsimp only [uAt] at hfr
   rw [hout0_eq] at hfr
-  have hinc := sInc32_b (j := 1) (x := x) (u := u) (out := outAt m) (peak := peak) hc.1 rfl (by omega)
+  have hinc := sInc32_b (j := 1) (x := x) (out := outAt m) (peak := peak) hc.1 rfl (by omega)
   rw [hg] at hinc
   set r := sEmitOracle gs (usAt m)
   have hr_out : outAt m = BuilderOut emit hdr r.1 := by
@@ -6768,7 +6664,7 @@ private theorem bEmitOracleMuxS1_runs (emit : Bool) {B Q : Nat}
         rw [hstep_eq, (sEmitAnd_len ..).1, ih]; omega
   let uAt : Nat → List Nat := fun k => u.set 1 (gsAt k).length
   let outAt : Nat → Word := fun k => BuilderOut emit hdr (gsAt k)
-  have hu0 : uAt 0 = u := by dsimp [uAt, gsAt]; exact set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble rfl) hg
+  have hu0 : uAt 0 = u := by dsimp [uAt, gsAt]; exact set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble) hg
   have hinv_u : ∀ j ≤ u.getD 21 0,
       (uAt j).length = 32 ∧ (uAt j).getD 22 0 = 0 ∧ (uAt j).getD 21 0 = u.getD 21 0 := fun j _ =>
     ⟨by simp [uAt, hc.1],
@@ -6799,7 +6695,7 @@ private theorem bEmitOracleMuxS1_runs (emit : Bool) {B Q : Nat}
       have s2 := sum_set_le_add (uAt j) 22 j
       have hl := hgsAt_len j; dsimp only [uj, uAt] at *; omega
     obtain ⟨hld, hv_le⟩ := bLoadQSeqBit_runs false (B := B) (Q := Q) (idxReg := 22)
-      (nat_le_of_ble rfl) (nat_lt_of_ble rfl) (u := uj) (out := outAt j) (peak := peak)
+      nat_le_of_ble nat_lt_of_ble (u := uj) (out := outAt j) (peak := peak)
       huj_c23 huj_p huj_w (by rw [huj_22]; exact hjT) (by omega)
     simp only [symBit, Bool.false_eq_true, ↓reduceIte, huj_22] at hld hv_le
     set vj := (qSeq.getD j (0, 0)).1
@@ -6838,7 +6734,7 @@ private theorem bEmitOracleMuxS1_runs (emit : Bool) {B Q : Nat}
         exact (sIfLt32_true ((sCopy 32 23 1 29).seq
             ((sDecOne 32 23).seq
               ((bEmitAnd emit (.regAdd 23 0) (.regAdd 24 0)).seq (clearSlot 35 23))))
-          huj1_c25.1 rfl (by omega) hlt10 ha).mono_s
+          huj1_c25.1 rfl hlt10 ha).mono_s
           (by unfold GateStep; omega)
       · have hlt10 : ¬(uj1.getD 22 0 < uj1.getD 10 0) := by rw [huj1_22, huj1_10]; omega
         have ht29 : uj1.getD 29 0 = 0 := huj1_c25.getD_zero_b (j := 29) rfl rfl
@@ -6866,17 +6762,17 @@ private theorem bEmitOracleMuxS1_runs (emit : Bool) {B Q : Nat}
         rw [getD_set_same32 huj1_c25.1 rfl, getD_set_ne_b rfl, huj1_24,
           Nat.add_zero, Nat.add_zero, hwprev_eq, hnext_gs] at ha
         have hc23 := sClear32_b (j := 23) (x := x) (u := uj2.set 1 (gsAt (j + 1)).length)
-          (out := outAt (j + 1)) (peak := peak) ha.len_out rfl ha.sum_out
+          (out := outAt (j + 1)) ha.len_out rfl ha.sum_out
         rw [set_1clear_comm (by simp [uj1, huj_c23.1])
           (by dsimp only [uj1]; rw [getD_set_ne_b rfl]; exact huj_c23.getD_zero_b rfl rfl)
-          _ _ (nat_ne_of_beq rfl)] at hc23
-        exact (sIfLt32_false _ huj1_c25.1 rfl (by omega) hlt10
+          _ _ nat_ne_of_beq] at hc23
+        exact (sIfLt32_false _ huj1_c25.1 rfl hlt10
           (sSeq_runs hc1 (sSeq_runs hd1 (sSeq_runs ha hc23)))).mono_s (by rw [hgsAt_len]; unfold GateStep; omega)
     have hc24 := sClear32_b (j := 24) (x := x) (u := uj1.set 1 (gsAt (j + 1)).length)
-      (out := outAt (j + 1)) (peak := peak) hbr.len_out rfl hbr.sum_out
+      (out := outAt (j + 1)) hbr.len_out rfl hbr.sum_out
     have hfin24 : (uj1.set 1 (gsAt (j + 1)).length).set 24 0 = (uAt (j + 1)).set 22 j := by
       dsimp only [uj1, uj, uAt]
-      rw [set_1clear_comm (by simp [hc.1]) (by rw [getD_set_ne_b rfl, getD_set_ne_b rfl]; exact hc.getD_zero_b rfl rfl) _ _ (nat_ne_of_beq rfl),
+      rw [set_1clear_comm (by simp [hc.1]) (by rw [getD_set_ne_b rfl, getD_set_ne_b rfl]; exact hc.getD_zero_b rfl rfl) _ _ nat_ne_of_beq,
         list_set_comm_ne_b _ (i := 22) (j := 1) rfl, List.set_set]
     rw [hfin24] at hc24
     have hsum_end : ((uAt (j + 1)).set 22 j).sum + 1 ≤ peak := by
@@ -6887,7 +6783,7 @@ private theorem bEmitOracleMuxS1_runs (emit : Bool) {B Q : Nat}
       dsimp only [uAt] at s2 ⊢; omega
     exact ⟨(sSeq_runs hld (sSeq_runs hbr hc24)).mono_s (by unfold GateStep; omega), hsum_end⟩
   have hfr := bForRangeClean_runs (idx := 22) (bound := 21) (x := x)
-    (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (nat_ne_of_beq rfl) uAt outAt hu0 hinv_u (by omega) hstep
+    nat_lt_of_ble nat_lt_of_ble nat_ne_of_beq uAt outAt hu0 hinv_u (by omega) hstep
   dsimp only [uAt, outAt] at hfr
   have hall_eq := (sEmitAll_map_range gs m (fun j => (qSeq.getD j (0, 0)).1)).1
   have hgs_m : gsAt m = (sEmitAll gs ((List.range m).map fun j => (qSeq.getD j (0, 0)).1)).1 :=
@@ -6961,12 +6857,12 @@ private theorem bEmitAndRecent_runs (emit guardM0 : Bool) {B w1 w2 : Nat}
         have hsc := sSetConst32_b 1 (dst := 22) (x := x) (u := u)
           (out := BuilderOut emit hdr gs) (peak := peak) hc.1 rfl (by omega)
         exact (sIfLt32_true ((sCopy 32 22 1 29).seq ((sDecOne 32 22).seq (sDecOne 32 22)))
-          hc.1 rfl (by omega) hlt hsc).mono_s
+          hc.1 rfl hlt hsc).mono_s
           (by unfold GateStep; omega)
       · have hlt : ¬(u.getD 21 0 < u.getD 10 0) := by rw [hr10]; omega
         have hw1' : w1 = gs.length - 2 := by rw [hw1]; simp only [hm0, ↓reduceIte]
         rw [hw1']
-        exact (sIfLt32_false _ hc.1 rfl (by omega) hlt hsub2).mono_s
+        exact (sIfLt32_false _ hc.1 rfl hlt hsub2).mono_s
           (by unfold GateStep; omega)
   set ua := u.set 22 w1
   have hua_sum : ua.sum ≤ u.sum + w1 := sum_set_le_add u 22 w1
@@ -7034,8 +6930,8 @@ private theorem bEmitOracleMuxBody_runs (emit : Bool) {B Q : Nat}
   set m := u.getD 21 0
   have h1_le_B : 1 ≤ B := by have := hw.bnd_basic.1; omega
   -- 1. s1
-  have hs1_runs := bEmitOracleMuxS1_runs emit (B := B) (Q := Q) (hdr := hdr) (gs := gs)
-    (u := u) (peak := peak) hc hp hw hg hm_lt (by omega) (by omega)
+  have hs1_runs := bEmitOracleMuxS1_runs emit (hdr := hdr) (gs := gs)
+    (peak := peak) hc hp hw hg hm_lt (by omega) (by omega)
   set s1 := sEmitAll gs ((List.range m).map fun j => (qSeq.getD j (0, 0)).1)
   have hs1_spec := sEmitAll_len gs ((List.range m).map fun j => (qSeq.getD j (0, 0)).1)
   simp only [List.length_map, List.length_range] at hs1_spec
@@ -7046,8 +6942,8 @@ private theorem bEmitOracleMuxBody_runs (emit : Bool) {B Q : Nat}
   have hu1_sum : u1.sum ≤ u.sum + B := by
     have := sum_set_le_add u 1 s1.1.length; dsimp only [u1]; omega
   -- 2. s2
-  obtain ⟨hld_m, hvm_le⟩ := bLoadQSeqBit_runs false (B := B) (Q := Q) (idxReg := 21)
-    (nat_le_of_ble rfl) (nat_lt_of_ble rfl) (u := u1) (out := BuilderOut emit hdr s1.1) (peak := peak)
+  obtain ⟨hld_m, hvm_le⟩ := bLoadQSeqBit_runs false (idxReg := 21)
+    nat_le_of_ble nat_lt_of_ble (u := u1) (out := BuilderOut emit hdr s1.1) (peak := peak)
     (hu1_c22.mono_b rfl) (hp.set_ne_b rfl _) (hw.set_ne_b rfl _) (by rw [hu1_21]; exact hm_lt) (by omega)
   simp only [symBit, Bool.false_eq_true, ↓reduceIte, hu1_21] at hld_m hvm_le
   set vm := (qSeq.getD m (0, 0)).1
@@ -7066,7 +6962,7 @@ private theorem bEmitOracleMuxBody_runs (emit : Bool) {B Q : Nat}
   have hs2_len : s2.1.length = gs.length + m + 1 ∧ s2.2 = gs.length + m :=
     ⟨by rw [hs2_spec.1, hs1_len1], by rw [hs2_spec.2, hs1_len1]⟩
   have hc24_s2 := sClear32_b (j := 24) (x := x) (u := u1'.set 1 s2.1.length)
-    (out := BuilderOut emit hdr s2.1) (peak := peak) hn2.len_out rfl hn2.sum_out
+    (out := BuilderOut emit hdr s2.1) hn2.len_out rfl hn2.sum_out
   rw [show (u1'.set 1 s2.1.length).set 24 0 = u.set 1 s2.1.length from cf_set1_ow hc _ _ _ (by decide)] at hc24_s2
   have hs2_runs := sSeq_runs hld_m (sSeq_runs hn2 hc24_s2)
   -- 3. s3 via bEmitAndRecent emit true
@@ -7089,7 +6985,7 @@ private theorem bEmitOracleMuxBody_runs (emit : Bool) {B Q : Nat}
   set u3 := u.set 1 s3.1.length
   have hu3_sum : u3.sum ≤ u.sum + B := by
     have := sum_set_le_add u 1 s3.1.length; have := hs3_len.1; dsimp only [u3]; omega
-  have hs4_runs := bEmitOracleQSeq_runs emit (B := B) (Q := Q) (hdr := hdr) (gs := s3.1)
+  have hs4_runs := bEmitOracleQSeq_runs emit (hdr := hdr) (gs := s3.1)
     (u := u3) (peak := peak) (hc.set_lt_b rfl _) (hp.set_ne_b rfl _)
     (hw.set_ne_b rfl _) (getD_set_same32 hc.1 rfl _)
     (by rw [getD_set_ne_b rfl]; exact hm_lt) (by rw [hs3_len.1]; omega) (by omega)
@@ -7210,7 +7106,7 @@ private theorem oracleMux_step1 (emit : Bool) {B Q : Nat}
     (u := um) (peak := peak) hum_c22 hum_p hum_w hum_1 (hum_21.symm ▸ hm)
     (by rw [hum_21, hgs1_len m]; exact Bnd.s1_gsm_le hm)
     (Nat.add_le_add_right (Nat.add_le_add_right hum_sum _) _ |>.trans
-      (peak_mk (nat_le_of_ble rfl) (nat_le_of_ble rfl) hsum))
+      (peak_mk nat_le_of_ble nat_le_of_ble hsum))
   dsimp only at hb
   rw [hum_21] at hb
   have hnext_gs : (step (gs1At m) m).1 = gs1At (m + 1) := by
@@ -7286,7 +7182,7 @@ private theorem oracleMux_step2 (emit : Bool) {B : Nat}
     (Nat.le_of_eq (Nat.add_zero _ |>.trans hum_20) |>.trans hanym_2_le)
     (by dsimp [WireExpr.eval]; rw [hum_22, hum_21]; exact Bnd.s2_ev_le hm)
     (Nat.add_le_add_right (Nat.add_le_add_right hum_sum _) _ |>.trans
-      (peak_mk (nat_le_of_ble rfl) (nat_le_of_ble rfl) hsum))
+      (peak_mk nat_le_of_ble nat_le_of_ble hsum))
   dsimp only [WireExpr.eval] at hor
   rw [hum_20, Nat.add_zero, hum_22, hum_21] at hor
   have hany_next : sEmitOr (anyAt m).1 (anyAt m).2 (gs.length + oracleMuxPrefix m + m + 3) =
@@ -7295,41 +7191,41 @@ private theorem oracleMux_step2 (emit : Bool) {B : Nat}
   rw [hany_next] at hor
   have hanym1_le : (anyAt (m + 1)).1.length ≤ B := (hany_len (m + 1)).1 ▸ hr1_len ▸ Bnd.s2_anym1_le hm
   set um1 := um.set 1 (anyAt (m + 1)).1.length
-  have hum1_sum : um1.sum ≤ u.sum + 5 * B := sum_kB_le (nat_le_of_ble rfl) (sum_set_le_of 1 hum_sum hanym1_le)
+  have hum1_sum : um1.sum ≤ u.sum + 5 * B := sum_kB_le nat_le_of_ble (sum_set_le_of 1 hum_sum hanym1_le)
   have ht29_m1 : um1.getD 29 0 = 0 := (getD_set_ne_b rfl _).trans (hum_c26.getD_zero_b (j := 29) rfl rfl)
   have hum1_1 : um1.getD 1 0 = (anyAt (m + 1)).1.length := getD_set_same32 hum_c26.1 rfl _
   have hc_acc := sCopy32_b (dst := 20) (src := 1) (tmp := 29)
-    (x := x) (u := um1) (out := out2At (m + 1)) (peak := peak)
+    (x := x) (out := out2At (m + 1))
     hor.len_out rfl ht29_m1 (Nat.add_le_add hum1_sum (Nat.mul_le_mul_left 2 (hum1_1.symm ▸ hanym1_le)) |>.trans
-      (peak_mk0 (nat_le_of_ble rfl) hsum))
+      (peak_mk0 nat_le_of_ble hsum))
   rw [hum1_1] at hc_acc
   have hs_cacc := sum_set_le_add um1 20 (anyAt (m + 1)).1.length
   have hd_acc := sDecOne32_b (j := 20) (x := x)
-    (u := um1.set 20 (anyAt (m + 1)).1.length) (out := out2At (m + 1)) (peak := peak)
+    (u := um1.set 20 (anyAt (m + 1)).1.length) (out := out2At (m + 1))
     hc_acc.len_out rfl (hs_cacc.trans (Nat.add_le_add hum1_sum hanym1_le) |>.trans
-      (peak_m1 (nat_le_of_ble rfl) hsum))
+      (peak_m1 nat_le_of_ble hsum))
   have hany_2_next : (anyAt (m + 1)).1.length - 1 = (anyAt (m + 1)).2 := by
     rw [(hany_len (m + 1)).1, (hany_len (m + 1)).2]; exact Nat.add_sub_cancel _ 1
   rw [getD_set_same32 ((List.length_set ..).trans hum_c26.1) rfl, List.set_set, hany_2_next] at hd_acc
   set um2 := um1.set 20 (anyAt (m + 1)).2
   have hanym2_le : (anyAt (m + 1)).2 ≤ B := hany_2_next ▸ le_trans (Nat.sub_le _ 1) hanym1_le
-  have hum2_sum : um2.sum ≤ u.sum + 6 * B := sum_kB_le (nat_le_of_ble rfl) (sum_set_le_of 20 hum1_sum hanym2_le)
+  have hum2_sum : um2.sum ≤ u.sum + 6 * B := sum_kB_le nat_le_of_ble (sum_set_le_of 20 hum1_sum hanym2_le)
   have hum2_22 : um2.getD 22 0 = gs.length + oracleMuxPrefix m := (getD_set2_ne_b rfl rfl ..).trans hum_22
   have hum2_21 : um2.getD 21 0 = m := (getD_set2_ne_b rfl rfl ..).trans hum_21
   have hm_B' : m ≤ B := by
     have := Bnd.s2_ev_le hm; exact le_trans (Nat.le_add_left _ _) (le_trans (Nat.le_add_right _ 3) this)
   have hadd_g := sAddReg32_b (dst := 22) (src := 21) (tmp := 29)
-    (x := x) (u := um2) (out := out2At (m + 1)) (peak := peak)
+    (x := x) (out := out2At (m + 1))
     hd_acc.len_out rfl ((getD_set_ne_b rfl _).trans ht29_m1)
     (Nat.add_le_add hum2_sum (Nat.mul_le_mul_left 2 (hum2_21.symm ▸ hm_B')) |>.trans
-      (peak_mk0 (nat_le_of_ble rfl) hsum))
+      (peak_mk0 nat_le_of_ble hsum))
   rw [hum2_22, hum2_21] at hadd_g
   have hs_addg := sum_set_le_add um2 22 (gs.length + oracleMuxPrefix m + m)
   have hinc_g := sIncConst32_b 4 (dst := 22) (x := x)
-    (u := um2.set 22 (gs.length + oracleMuxPrefix m + m)) (out := out2At (m + 1)) (peak := peak)
+    (u := um2.set 22 (gs.length + oracleMuxPrefix m + m)) (out := out2At (m + 1))
     hadd_g.len_out rfl
     (Nat.add_le_add_right (hs_addg.trans (Nat.add_le_add hum2_sum (le_trans (Nat.le_add_right _ 3) (Bnd.s2_ev_le hm)))) 4 |>.trans
-      (peak_m1_c (nat_le_of_ble rfl) (nat_le_of_ble rfl) hsum))
+      (peak_m1_c nat_le_of_ble nat_le_of_ble hsum))
   have hpref_next : gs.length + oracleMuxPrefix m + m + 4 = gs.length + oracleMuxPrefix (m + 1) := by
     simp [oracleMuxPrefix, Nat.add_assoc]
   rw [getD_set_same32 ((List.length_set ..).trans ((List.length_set ..).trans hum_c26.1)) rfl,
@@ -7404,14 +7300,14 @@ private theorem bEmitOracleMux_runs (emit : Bool) {B Q : Nat}
   let u1At : Nat → List Nat := fun k => u0.set 1 (gs1At k).length
   let out1At : Nat → Word := fun k => BuilderOut emit hdr (gs1At k)
   have hu1_0 : u1At 0 = u0 :=
-    set_eq_self_of_getD (hu0_c21.1 ▸ nat_lt_of_ble rfl) ((getD_set_ne_b rfl _).trans hg)
+    set_eq_self_of_getD (hu0_c21.1 ▸ nat_lt_of_ble) ((getD_set_ne_b rfl _).trans hg)
   have hinv1 : ∀ m ≤ u0.getD 4 0,
       (u1At m).length = 32 ∧ (u1At m).getD 21 0 = 0 ∧ (u1At m).getD 4 0 = u0.getD 4 0 := fun m _ =>
     ⟨(List.length_set ..).trans hu0_c21.1,
       (getD_set_ne_b rfl _).trans (hu0_c21.getD_zero_b (j := 21) rfl rfl),
       getD_set_ne_b rfl _⟩
   have hfr1 := bForRangeClean_runs (idx := 21) (bound := 4) (x := x)
-    (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (nat_ne_of_beq rfl) u1At out1At hu1_0 hinv1
+    nat_lt_of_ble nat_lt_of_ble nat_ne_of_beq u1At out1At hu1_0 hinv1
     (by have := Bnd.g0_B; omega) (oracleMux_step1 emit Bnd hsum hc hp hw hu0_sum hgs1_len)
   dsimp only [u1At, out1At] at hfr1
   rw [hu0_p.r4] at hfr1
@@ -7434,7 +7330,7 @@ private theorem bEmitOracleMux_runs (emit : Bool) {B Q : Nat}
     hua_29 (by have := Bnd.g0_B; rw [hua_20]; omega)
   rw [hua_20] at hcp2
   have hclr20 := sClear32_b (j := 20) (x := x) (u := ua.set 22 gs.length)
-    (out := BuilderOut emit hdr r1.1) (peak := peak) hcp2.len_out rfl hcp2.sum_out
+    (out := BuilderOut emit hdr r1.1) hcp2.len_out rfl hcp2.sum_out
   -- 3. Phase 2 loop (sEmitAny r1.1 r1.2)
   let anyAt : Nat → List sGateT × Nat := fun k =>
     sEmitAny r1.1 ((List.range k).map (fun m => gs.length + oracleMuxPrefix m + m + 3))
@@ -7454,7 +7350,7 @@ private theorem bEmitOracleMux_runs (emit : Bool) {B Q : Nat}
       (getD_set3_ne_b rfl rfl rfl ..).trans (hc.getD_zero_b (j := 21) rfl rfl),
       (getD_set3_ne_b rfl rfl rfl ..).trans (hp.r4.trans hu4_eq.symm)⟩
   have hfr2 := bForRangeClean_runs (idx := 21) (bound := 4) (x := x) (u := u2At 0)
-    (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (nat_ne_of_beq rfl) u2At out2At rfl hinv2 hclr20.sum_out
+    nat_lt_of_ble nat_lt_of_ble nat_ne_of_beq u2At out2At rfl hinv2 hclr20.sum_out
     (oracleMux_step2 emit Bnd hsum hc hp hr1_len)
   dsimp only at hfr2
   rw [hu4_eq] at hfr2
@@ -7471,11 +7367,11 @@ private theorem bEmitOracleMux_runs (emit : Bool) {B Q : Nat}
   set r := sEmitOracleMux T gs wst.2.2
   have hc22_end := sClear32_b (j := 22) (x := x)
     (u := ((u.set 20 r.2).set 1 r.1.length).set 22 (gs.length + oracleMuxPrefix T))
-    (out := BuilderOut emit hdr r.1) (peak := peak) hfr2.len_out rfl hfr2.sum_out
+    (out := BuilderOut emit hdr r.1) hfr2.len_out rfl hfr2.sum_out
   have hfin_end : (((u.set 20 r.2).set 1 r.1.length).set 22 (gs.length + oracleMuxPrefix T)).set 22 0 =
       (u.set 20 r.2).set 1 r.1.length := by
     rw [List.set_set]
-    exact set_eq_self_of_getD ((List.length_set ..).trans ((List.length_set ..).trans hc.1) ▸ nat_lt_of_ble rfl)
+    exact set_eq_self_of_getD ((List.length_set ..).trans ((List.length_set ..).trans hc.1) ▸ nat_lt_of_ble)
       ((getD_set_ne_b rfl _).trans ((getD_set_ne_b rfl _).trans (hc.getD_zero_b (j := 22) rfl rfl)))
   rw [hfin_end] at hc22_end
   have hr2_le : r.2 ≤ B := by
@@ -7572,12 +7468,12 @@ private theorem bEmitLeadsRow_runs (Q : Nat) (rowModes : List Nat) (target : Nat
         exact run_mode (.regAdd 19 (9 + 2 * i)) (.const 1) (safe_regAdd_b rfl) trivial
           (by dsimp [WireExpr.eval]; rw [hui_19, ← hcw_eq]) rfl hcw_le h1_le
       · by_cases hm2 : rowModes.getD i 0 = 2
-        · simp only [hm1, hm2, ↓reduceIte]
+        · simp only [hm2, ↓reduceIte]
           exact run_mode (.regAdd 19 (9 + 2 * i)) (.regAdd 21 0) (safe_regAdd_b rfl) (safe_regAdd_b rfl)
             (by dsimp [WireExpr.eval]; rw [hui_19, ← hcw_eq])
             (by dsimp [WireExpr.eval]; rw [hui_21]) hcw_le hw5_le
         · by_cases hm3 : rowModes.getD i 0 = 3
-          · simp only [hm1, hm2, hm3, ↓reduceIte]
+          · simp only [hm3, ↓reduceIte]
             exact run_mode (.regAdd 19 (9 + 2 * i)) (.regAdd 20 0) (safe_regAdd_b rfl) (safe_regAdd_b rfl)
               (by dsimp [WireExpr.eval]; rw [hui_19, ← hcw_eq])
               (by dsimp [WireExpr.eval]; rw [hui_20]) hcw_le hw4_le
@@ -7595,7 +7491,7 @@ private theorem bEmitLeadsRow_runs (Q : Nat) (rowModes : List Nat) (target : Nat
     rw [hrt_2_eq]; refine List.map_congr_left fun idx _ => ?_; rw [hg_eq]; omega
   have hany_runs := bEmitStaticAny_runs emit (B := B) (baseReg := 22)
     (startOff := target * (5 * nCells) + nCells)
-    (fun idx => target * (5 * nCells) + idx) nCells (nat_lt_of_ble rfl) (nat_ne_of_beq rfl)
+    (fun idx => target * (5 * nCells) + idx) nCells nat_lt_of_ble nat_ne_of_beq
     (x := x) (hdr := hdr) (gs := rt.1) (u := u1) (peak := peak)
     hu1_c26 hu1_g (by rw [hu1_22, hrt_len', hg_eq]; omega)
     (by rw [hrt_len']; omega)
@@ -7786,7 +7682,7 @@ private theorem bEmitOpsRow_runs (Q : Nat) (rowOps : List Bool) (opIdx : Nat) (e
     rw [hrt_2_eq]; refine List.map_congr_left fun idx _ => ?_; rw [hg_eq]; omega
   have hany_runs := bEmitStaticAny_runs emit (B := B) (baseReg := 20)
     (startOff := opIdx * (5 * nCells) + nCells)
-    (fun idx => opIdx * (5 * nCells) + idx) nCells (nat_lt_of_ble rfl) (nat_ne_of_beq rfl)
+    (fun idx => opIdx * (5 * nCells) + idx) nCells nat_lt_of_ble nat_ne_of_beq
     (x := x) (hdr := hdr) (gs := rt.1) (u := u1) (peak := peak)
     hu1_c26 hu1_g (by rw [hu1_20, hrt_len', hg_eq]; omega)
     (by rw [hrt_len']; omega)
@@ -7956,9 +7852,9 @@ private theorem bUpdateWstRegs_runs (Q : Nat) {B g0 : Nat}
     unfold tabStepGates wtOff at hnext_le; dsimp only [shB, M, nCells] at hnext_le ⊢
     simpa only [Nat.add_assoc] using hnext_le
   have h57_le : 57 * (2 * M + 1) ≤ 10 * (14 * (2 * M + 1)) :=
-    (Nat.mul_le_mul_right _ (nat_le_of_ble rfl)).trans (Nat.mul_assoc 10 14 _).le
+    (Nat.mul_le_mul_right _ nat_le_of_ble).trans (Nat.mul_assoc 10 14 _).le
   have h127_le : 127 * (2 * M + 1) ≤ 10 * (14 * (2 * M + 1)) :=
-    (Nat.mul_le_mul_right _ (nat_le_of_ble rfl)).trans (Nat.mul_assoc 10 14 _).le
+    (Nat.mul_le_mul_right _ nat_le_of_ble).trans (Nat.mul_assoc 10 14 _).le
   have hwtB_eq : shB + (Q + 11) * (5 * nCells) + 56 * (2 * M + 1) = wtB := by
     dsimp [shB, wtB, wtOff, nCells]; rw [← Nat.mul_assoc 4 14, Nat.add_assoc g0]
   have hqtB_eq : shB + (Q + 11) * (5 * nCells) + 126 * (2 * M + 1) = qtB := by
@@ -7968,16 +7864,16 @@ private theorem bUpdateWstRegs_runs (Q : Nat) {B g0 : Nat}
   have hwtB_le : wtB ≤ B := by
     rw [← hwtB_eq]
     have h56 : 56 * (2 * M + 1) ≤ 10 * (14 * (2 * M + 1)) :=
-      (Nat.mul_le_mul_right _ (nat_le_of_ble rfl)).trans (Nat.mul_assoc 10 14 _).le
+      (Nat.mul_le_mul_right _ nat_le_of_ble).trans (Nat.mul_assoc 10 14 _).le
     exact Nat.le_trans (Nat.add_le_add_left h56 _) htab_expand
   have hqtB_le : qtB ≤ B := by
     rw [← hqtB_eq]
     have h126 : 126 * (2 * M + 1) ≤ 10 * (14 * (2 * M + 1)) :=
-      (Nat.mul_le_mul_right _ (nat_le_of_ble rfl)).trans (Nat.mul_assoc 10 14 _).le
+      (Nat.mul_le_mul_right _ nat_le_of_ble).trans (Nat.mul_assoc 10 14 _).le
     exact Nat.le_trans (Nat.add_le_add_left h126 _) htab_expand
   have ht29 : u.getD 29 0 = 0 := hc.getD_zero_b rfl rfl
   -- 1. Set 14 := 1
-  have hs14 := sSetConst32_b 1 (dst := 14) (x := x) (u := u) (out := out) (peak := peak) hc.1 rfl (by omega)
+  have hs14 := sSetConst32_b 1 (dst := 14) (x := x) (out := out) (peak := peak) hc.1 rfl (by omega)
   set u1 := u.set 14 1
   have hu1_sum : u1.sum ≤ u.sum + 1 := sum_set_le_add u 14 1
   -- 2. Copy 19 -> 15
@@ -8030,8 +7926,8 @@ private theorem bUpdateWstRegs_runs (Q : Nat) {B g0 : Nat}
     · rw [hu'_15]
       have : (Q + 1) * (5 * nCells) ≤ (Q + 11) * (5 * nCells) := Nat.mul_le_mul_right _ (by omega)
       dsimp only [nCells] at *; omega
-    · rw [hu'_16]; exact updWst_tape_bnd (nat_le_of_ble rfl) hnext'
-    · rw [hu'_17]; exact updWst_tape_bnd (nat_le_of_ble rfl) hnext'
+    · rw [hu'_16]; exact updWst_tape_bnd nat_le_of_ble hnext'
+    · rw [hu'_17]; exact updWst_tape_bnd nat_le_of_ble hnext'
   · intro j hj; dsimp [u', u4, u3, u2, u1]
     rw [getD_set_ne (by omega), getD_set_ne (by omega), getD_set_ne (by omega),
         getD_set_ne (by omega), getD_set_ne (by omega), getD_set_ne (by omega)]
@@ -8064,9 +7960,9 @@ private theorem tab_r6c_comm {u : List Nat} (hc : CleanFrom 19 u) (g0 a4 a5 b5 a
     list_set_comm_ne_b _ (i := 22) (j := 21) rfl, List.set_set,
     list_set_comm_ne_b _ (i := 1) (j := 20) rfl, list_set_comm_ne_b _ (i := 22) (j := 20) rfl,
     list_set_comm_ne_b _ (i := 21) (j := 20) rfl, list_set_comm_ne_b _ (i := 1) (j := 20) rfl, List.set_set,
-    set_eq_self_of_getD (j := 20) (hub_c20.1 ▸ nat_lt_of_ble rfl) (hub_c20.getD_zero_b rfl rfl),
+    set_eq_self_of_getD (j := 20) (hub_c20.1 ▸ nat_lt_of_ble) (hub_c20.getD_zero_b rfl rfl),
     list_set_comm_ne_b _ (i := 1) (j := 21) rfl,
-    set_eq_self_of_getD (j := 21) (hub_c20.1 ▸ nat_lt_of_ble rfl) (hub_c20.getD_zero_b rfl rfl),
+    set_eq_self_of_getD (j := 21) (hub_c20.1 ▸ nat_lt_of_ble) (hub_c20.getD_zero_b rfl rfl),
     list_set_comm_ne_b _ (i := 22) (j := 1) rfl, List.set_set,
     list_set_comm_ne_b _ (i := 1) (j := 22) rfl]
 
@@ -8095,19 +7991,24 @@ private structure TabStepBounds (g0 Q T M B : Nat) : Prop where
   r8_B : g0 + wtOff Q T + 5 * (14 * (2 * M + 1)) ≤ B
   r8_qt_B2 : (g0 + wtOff Q T + 5 * (14 * (2 * M + 1))) + 5 * (14 * (2 * M + 1)) ≤ B
 
+private theorem mk_tabStepBounds_core {g0 q9 om sh Qq5 q10 wt m5 B : Nat}
+    (hsh : sh = 9 + 2 * q9 + om) (hwt : wt = sh + Qq5 + q10) (htab : g0 + wt + (m5 + m5) ≤ B) :
+    g0 ≤ B ∧ g0 + 8 + 2 * q9 ≤ B ∧ g0 + 8 + 2 * q9 + om ≤ B ∧ g0 + sh ≤ B ∧
+    (g0 + sh) + Qq5 ≤ B ∧ (g0 + sh + Qq5) + q10 ≤ B ∧ g0 + sh + Qq5 ≤ B ∧
+    g0 + wt ≤ B ∧ (g0 + wt) + m5 ≤ B ∧ g0 + wt + m5 ≤ B ∧ (g0 + wt + m5) + m5 ≤ B := by
+  repeat' apply And.intro <;> omega
+
 private theorem mk_tabStepBounds {g0 Q T M B : Nat}
     (htab : g0 + tabStepGates Q T M ≤ B) : TabStepBounds g0 Q T M B := by
-  unfold tabStepGates wtOff shOff at htab
   have hq11 : (Q + 1) * (5 * ((Q + 1) * 9)) + 10 * (5 * ((Q + 1) * 9)) =
       (Q + 11) * (5 * ((Q + 1) * 9)) := (Nat.add_mul (Q + 1) 10 _).symm
   have hwt : shOff Q T + (Q + 1) * (5 * ((Q + 1) * 9)) + 10 * (5 * ((Q + 1) * 9)) = wtOff Q T := by
-    unfold wtOff shOff; omega
-  have hsh : g0 + shOff Q T + (Q + 1) * (5 * ((Q + 1) * 9)) + 10 * (5 * ((Q + 1) * 9)) +
-      10 * (14 * (2 * M + 1)) ≤ B := by
-    unfold shOff; rw [Nat.add_assoc (g0 + _), hq11]; omega
-  have hwt_B : (g0 + wtOff Q T) + 10 * (14 * (2 * M + 1)) ≤ B := by
-    rw [← hwt]; omega
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hwt, ?_, ?_, ?_, ?_⟩ <;> omega
+    unfold wtOff; rw [Nat.add_assoc, hq11]
+  unfold tabStepGates at htab
+  rw [← Nat.add_assoc, show 10 = 5 + 5 from rfl, Nat.add_mul] at htab
+  obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11⟩ :=
+    mk_tabStepBounds_core (q9 := (Q + 1) * 9) (om := oracleMuxGates T) rfl hwt.symm htab
+  exact ⟨b1, b2, b3, b4, b5, b6, b7, hwt, b8, b9, b10, b11⟩
 
 private theorem tab_cell_wire_le {w idx g0 nCells B : Nat}
     (hw : w = g0 + (9 + 2 * idx)) (hi : idx < nCells) (hB : g0 + 8 + 2 * nCells ≤ B) : w ≤ B := by
@@ -8149,14 +8050,14 @@ private theorem tab_apply_ops_runs (isQ emit : Bool) (k0 : Nat) {B Q W T Msum g6
       ((150 * (2 * ((2 * x.length + 1) + W + T + 1) + 1) + 30) * GateStep B) peak
       (u_base8.set 1 r.1.length) (BuilderOut emit hdr r.1) := by
   intro nCells opWire r
-  have hop_safe : ∀ k, (opWire k).Safe 21 := fun _ => ⟨nat_lt_of_ble rfl, nat_ne_of_beq rfl⟩
+  have hop_safe : ∀ k, (opWire k).Safe 21 := fun _ => ⟨nat_lt_of_ble rfl, nat_ne_of_beq⟩
   have hop_eval : ∀ k < 10, ∀ v1, (opWire k).eval (u_base8.set 1 v1) = r7_2.getD k 0 ∧ r7_2.getD k 0 ≤ B :=
     fun k hk v1 => tab_opWire_eval hr7_2_eq hg6_le h20 hk v1
   have hu_in_sum : (u_base8.set 1 gs.length).sum ≤ Msum + B := sum_set_le_of 1 hu_sum hgs_B
   have hrun := bEmitApplyTapeOps_runs isQ emit
     (opWire k0) (opWire (k0 + 1)) (opWire (k0 + 2)) (opWire (k0 + 3)) (opWire (k0 + 4))
     (hop_safe k0) (hop_safe (k0 + 1)) (hop_safe (k0 + 2)) (hop_safe (k0 + 3)) (hop_safe (k0 + 4))
-    (B := B) (Q := Q) (hdr := hdr) (gs := gs) (u := u_base8.set 1 gs.length) (peak := peak)
+    (hdr := hdr) (gs := gs) (u := u_base8.set 1 gs.length) (peak := peak)
     (hc.set_lt_b rfl _) (hp.set_ne_b rfl _) (hw.set_ne_b rfl _)
     (getD_set_same32 hc.1 rfl _) hgs_qt
     ((hop_eval k0 (by omega) _).1.symm ▸ (hop_eval k0 (by omega) 0).2)
@@ -8201,25 +8102,25 @@ private theorem bEmitTableauStepFromTables_runs (Q : Nat) (leadsTable : List (Li
   have Bnd := mk_tabStepBounds (g0 := g0) (Q := Q) (T := T) (M := M) (B := B) hg_le
   -- 1. Step preamble + clear 20, 21
   obtain ⟨hpre, _, _, hr3_len, hr3_getD⟩ :=
-    bEmitStepPreamble_runs Q emit (B := B) (hdr := hdr) (gs := gs) (u := u) (peak := peak)
-      hc hp hw hg Bnd.pre_B (peak_k (nat_le_of_ble rfl) (nat_le_of_ble rfl) hsum)
+    bEmitStepPreamble_runs Q emit (hdr := hdr) (gs := gs)
+      hc hp hw hg Bnd.pre_B (peak_k nat_le_of_ble nat_le_of_ble hsum)
   obtain ⟨r1, hr1_def⟩ : ∃ r1, r1 = sEmitSymCodeMatches gs wst.2.1.2.1 := ⟨_, rfl⟩
   obtain ⟨r2, hr2_def⟩ : ∃ r2, r2 = sEmitSymCodeMatches r1.1 wst.2.2.2.1 := ⟨_, rfl⟩
   obtain ⟨r3, hr3_def⟩ : ∃ r3, r3 = sEmitCellGrid Q r2.1 wst.1 r1.2 r2.2 := ⟨_, rfl⟩
   rw [← hr1_def, ← hr2_def, ← hr3_def] at hpre hr3_len hr3_getD
   have hc20_p := sClear32_b (j := 20) (x := x)
     (u := (((u.set 19 g0).set 20 wst.2.1.2.1.1).set 21 wst.2.1.2.1.2).set 1 r3.1.length)
-    (out := BuilderOut emit hdr r3.1) (peak := peak) hpre.len_out rfl hpre.sum_out
+    (out := BuilderOut emit hdr r3.1) hpre.len_out rfl hpre.sum_out
   have hc21_p := sClear32_b (j := 21) (x := x)
     (u := ((((u.set 19 g0).set 20 wst.2.1.2.1.1).set 21 wst.2.1.2.1.2).set 1 r3.1.length).set 20 0)
-    (out := BuilderOut emit hdr r3.1) (peak := peak) hc20_p.len_out rfl hc20_p.sum_out
+    (out := BuilderOut emit hdr r3.1) hc20_p.len_out rfl hc20_p.sum_out
   have hfin_p : (((((u.set 19 g0).set 20 wst.2.1.2.1.1).set 21 wst.2.1.2.1.2).set 1 r3.1.length).set 20 0).set 21 0 =
       (u.set 19 g0).set 1 r3.1.length :=
-    set_2clear_comm ((List.length_set ..).trans hc.1 ▸ nat_lt_of_ble rfl)
-      ((List.length_set ..).trans hc.1 ▸ nat_lt_of_ble rfl)
+    set_2clear_comm ((List.length_set ..).trans hc.1 ▸ nat_lt_of_ble)
+      ((List.length_set ..).trans hc.1 ▸ nat_lt_of_ble)
       ((getD_set_ne_b rfl _).trans (hc.getD_zero_b rfl rfl))
       ((getD_set_ne_b rfl _).trans (hc.getD_zero_b rfl rfl)) _ _ _
-      ⟨nat_ne_of_beq rfl, nat_ne_of_beq rfl, nat_ne_of_beq rfl⟩
+      ⟨nat_ne_of_beq rfl, nat_ne_of_beq, nat_ne_of_beq⟩
   rw [hfin_p] at hc21_p
   have hpart1a := sSeq_runs hpre (sSeq_runs hc20_p hc21_p)
   -- 2. bEmitOracleMux
@@ -8232,12 +8133,12 @@ private theorem bEmitTableauStepFromTables_runs (Q : Nat) (leadsTable : List (Li
   have hr3_len_B : r3.1.length ≤ B := hr3_len ▸ Bnd.pre_B
   have hur3_sum : u_r3.sum ≤ u.sum + 2 * B := sum_0_2B_le (sum_set_le_of 1 hub_sum hr3_len_B)
   obtain ⟨hom_runs, hr4_2_le⟩ := bEmitOracleMux_runs emit (B := B) (Q := Q)
-    (hdr := hdr) (gs := r3.1) (u := u_r3) (peak := peak)
+    (hdr := hdr) (gs := r3.1) (u := u_r3)
     (hub_c20.set_lt_b rfl _) (hub_p.set_ne_b rfl _) (hub_w.set_ne_b rfl _)
     (getD_set_same32 hub_c20.1 rfl _)
     (hr3_len ▸ Bnd.r3_mux_B)
     (Nat.add_le_add_right (Nat.add_le_add_right hur3_sum _) _ |>.trans
-      (peak_mk (nat_le_of_ble rfl) (nat_le_of_ble rfl) hsum))
+      (peak_mk nat_le_of_ble nat_le_of_ble hsum))
   obtain ⟨r4, hr4_def⟩ : ∃ r4, r4 = sEmitOracleMux T r3.1 wst.2.2 := ⟨_, rfl⟩
   rw [← hr4_def] at hom_runs hr4_2_le
   have hr4_len : r4.1.length = g0 + 8 + 2 * nCells + oracleMuxGates T :=
@@ -8256,12 +8157,12 @@ private theorem bEmitTableauStepFromTables_runs (Q : Nat) (leadsTable : List (Li
     sum_0_3B_le (sum_set2_le_of 20 1 hub_sum hr4_2_le hr4_len_B)
   have hur4_20 : u_r4.getD 20 0 = r4.2 :=
     (getD_set_ne_b rfl _).trans (getD_set_same32 hub_c20.1 rfl _)
-  have hn5 := bEmitNot_runs emit (B := B) (.regAdd 20 0) ⟨nat_lt_of_ble rfl, nat_ne_of_beq rfl⟩
-    (x := x) (hdr := hdr) (gs := r4.1) (u := u_r4) (peak := peak)
+  have hn5 := bEmitNot_runs emit (B := B) (.regAdd 20 0) ⟨nat_lt_of_ble rfl, nat_ne_of_beq⟩
+    (x := x) (hdr := hdr) (gs := r4.1) (u := u_r4)
     (hur4_c21.mono_b rfl) (getD_set_same32 ((List.length_set ..).trans hub_c20.1) rfl _)
     (Nat.le_of_eq (Nat.add_zero _ |>.trans hur4_20) |>.trans hr4_2_le)
     (Nat.add_le_add_right (Nat.add_le_add_right hur4_sum _) _ |>.trans
-      (peak_mk (nat_le_of_ble rfl) (nat_le_of_ble rfl) hsum))
+      (peak_mk nat_le_of_ble nat_le_of_ble hsum))
   dsimp only [WireExpr.eval] at hn5
   obtain ⟨r5, hr5_def⟩ : ∃ r5, r5 = sEmitNot r4.1 r4.2 := ⟨_, rfl⟩
   rw [hur4_20, Nat.add_zero, show u_r4.set 1 (sEmitNot r4.1 r4.2).1.length =
@@ -8279,32 +8180,32 @@ private theorem bEmitTableauStepFromTables_runs (Q : Nat) (leadsTable : List (Li
     (getD_set3_ne_b rfl rfl rfl ..).trans (hc.getD_zero_b rfl rfl)
   have hur5_1 : u_r5.getD 1 0 = r5.1.length := getD_set_same32 ((List.length_set ..).trans hub_c20.1) rfl _
   have hc21_5 := sCopy32_b (dst := 21) (src := 1) (tmp := 29)
-    (x := x) (u := u_r5) (out := BuilderOut emit hdr r5.1) (peak := peak)
+    (x := x) (out := BuilderOut emit hdr r5.1)
     hn5.len_out rfl ht29_5 (Nat.add_le_add hur5_sum (Nat.mul_le_mul_left 2 (hur5_1.symm ▸ hr5_len_B)) |>.trans
-      (peak_mk0 (nat_le_of_ble rfl) hsum))
+      (peak_mk0 nat_le_of_ble hsum))
   rw [hur5_1] at hc21_5
   have hs_21_5 := sum_set_le_add u_r5 21 r5.1.length
   have hd21_5 := sDecOne32_b (j := 21) (x := x) (u := u_r5.set 21 r5.1.length)
-    (out := BuilderOut emit hdr r5.1) (peak := peak) hc21_5.len_out rfl
-    (hs_21_5.trans (Nat.add_le_add hur5_sum hr5_len_B) |>.trans (peak_m1 (nat_le_of_ble rfl) hsum))
+    (out := BuilderOut emit hdr r5.1) hc21_5.len_out rfl
+    (hs_21_5.trans (Nat.add_le_add hur5_sum hr5_len_B) |>.trans (peak_m1 nat_le_of_ble hsum))
   have hr5_2_sub : r5.1.length - 1 = r5.2 :=
     hr5_def ▸ hr5_spec.2 ▸ hr5_spec.1 ▸ Nat.add_sub_cancel r4.1.length 1
   rw [getD_set_same32 ((List.length_set ..).trans ((List.length_set ..).trans hub_c20.1)) rfl,
     List.set_set, hr5_2_sub] at hd21_5
   set u_r5a := u_r5.set 21 r5.2
-  have hur5a_sum : u_r5a.sum ≤ u.sum + 4 * B := sum_kB_le (nat_le_of_ble rfl) (sum_set_le_of 21 hur5_sum hr5_2_B)
+  have hur5a_sum : u_r5a.sum ≤ u.sum + 4 * B := sum_kB_le nat_le_of_ble (sum_set_le_of 21 hur5_sum hr5_2_B)
   have hur5a_1 : u_r5a.getD 1 0 = r5.1.length := (getD_set_ne_b rfl _).trans hur5_1
   have hc22_5 := sCopy32_b (dst := 22) (src := 1) (tmp := 29)
-    (x := x) (u := u_r5a) (out := BuilderOut emit hdr r5.1) (peak := peak)
+    (x := x) (out := BuilderOut emit hdr r5.1)
     hd21_5.len_out rfl ((getD_set_ne_b rfl _).trans ht29_5)
     (Nat.add_le_add hur5a_sum (Nat.mul_le_mul_left 2 (hur5a_1.symm ▸ hr5_len_B)) |>.trans
-      (peak_mk0 (nat_le_of_ble rfl) hsum))
+      (peak_mk0 nat_le_of_ble hsum))
   rw [hur5a_1] at hc22_5
   set u_r5b := u_r5a.set 22 r5.1.length
   have hur5b_c23 : CleanFrom 23 u_r5b :=
     ((((((hub_c20.mono_b (k₂ := 21) rfl).set_lt_b rfl _).set_lt_b rfl _).mono_b
       (k₂ := 22) rfl).set_lt_b rfl _).mono_b (k₂ := 23) rfl).set_lt_b rfl _
-  have hur5b_sum : u_r5b.sum ≤ u.sum + 5 * B := sum_kB_le (nat_le_of_ble rfl) (sum_set_le_of 22 hur5a_sum hr5_len_B)
+  have hur5b_sum : u_r5b.sum ≤ u.sum + 5 * B := sum_kB_le nat_le_of_ble (sum_set_le_of 22 hur5a_sum hr5_len_B)
   have hr5_leads_le : r5.1.length + (Q + 1) * (5 * nCells) ≤ B := hr5_len_1 ▸ Bnd.r5_leads_B
   obtain ⟨hr6_runs, hr6_len⟩ := bEmitLeadsTable_runs Q leadsTable emit
     (B := B) (g0 := g0) (w4 := r4.2) (w5 := r5.2)
@@ -8319,7 +8220,7 @@ private theorem bEmitTableauStepFromTables_runs (Q : Nat) (leadsTable : List (Li
     (fun idx hidx => ⟨hr3_getD idx hidx, tab_cell_wire_le (hr3_getD idx hidx) hidx Bnd.pre_B⟩)
     hr5_leads_le
     (Nat.add_le_add_right (Nat.add_le_add_right hur5b_sum _) _ |>.trans
-      (peak_mk (nat_le_of_ble rfl) (nat_le_of_ble rfl) hsum))
+      (peak_mk nat_le_of_ble nat_le_of_ble hsum))
   obtain ⟨r6, hr6_def⟩ : ∃ r6, r6 = sEmitList r5.1 (List.range (Q + 1)) (fun g target =>
     let rowModes := leadsTable.getD target []
     let rt := sEmitList g (List.range nCells) fun gC idx =>
@@ -8335,10 +8236,10 @@ private theorem bEmitTableauStepFromTables_runs (Q : Nat) (leadsTable : List (Li
     (sSeq_runs (sSeq_runs hc21_5 hd21_5) (sSeq_runs hc22_5 hr6_runs))))
   -- 4. Second half: clear 20, 21; copy 1 -> 20; bEmitOpsTable; copy 22 -> 19; clear 22
   set u_r6 := u_r5b.set 1 r6.1.length
-  have hc20_6 := sClear32_b (j := 20) (x := x) (u := u_r6)
-    (out := BuilderOut emit hdr r6.1) (peak := peak) hr6_runs.len_out rfl hr6_runs.sum_out
+  have hc20_6 := sClear32_b (j := 20) (x := x)
+    (out := BuilderOut emit hdr r6.1) hr6_runs.len_out rfl hr6_runs.sum_out
   have hc21_6 := sClear32_b (j := 21) (x := x) (u := u_r6.set 20 0)
-    (out := BuilderOut emit hdr r6.1) (peak := peak) hc20_6.len_out rfl hc20_6.sum_out
+    (out := BuilderOut emit hdr r6.1) hc20_6.len_out rfl hc20_6.sum_out
   have hu_r6c_eq : (u_r6.set 20 0).set 21 0 = ((ub.set 22 r5.1.length).set 1 r6.1.length) :=
     tab_r6c_comm hc g0 r4.2 r5.1.length r5.2 r6.1.length
   rw [hu_r6c_eq] at hc21_6
@@ -8350,16 +8251,16 @@ private theorem bEmitTableauStepFromTables_runs (Q : Nat) (leadsTable : List (Li
     sum_0_3B_le (sum_set2_le_of 22 1 hub_sum hr5_len_B hr6_len_B)
   have hur6c_1 : u_r6c.getD 1 0 = r6.1.length := getD_set_same32 ((List.length_set ..).trans hub_c20.1) rfl _
   have hc20_op := sCopy32_b (dst := 20) (src := 1) (tmp := 29)
-    (x := x) (u := u_r6c) (out := BuilderOut emit hdr r6.1) (peak := peak)
+    (x := x) (out := BuilderOut emit hdr r6.1)
     hc21_6.len_out rfl
     ((getD_set3_ne_b rfl rfl rfl ..).trans (hc.getD_zero_b rfl rfl))
     (Nat.add_le_add hur6c_sum (Nat.mul_le_mul_left 2 (hur6c_1.symm ▸ hr6_len_B)) |>.trans
-      (peak_mk0 (nat_le_of_ble rfl) hsum))
+      (peak_mk0 nat_le_of_ble hsum))
   rw [hur6c_1] at hc20_op
   set u_op := u_r6c.set 20 r6.1.length
   have huop_c23 : CleanFrom 23 u_op :=
     (((hub_c20.mono_b (k₂ := 23) rfl).set_lt_b rfl _).set_lt_b rfl _).set_lt_b rfl _
-  have huop_sum : u_op.sum ≤ u.sum + 4 * B := sum_kB_le (nat_le_of_ble rfl) (sum_set_le_of 20 hur6c_sum hr6_len_B)
+  have huop_sum : u_op.sum ≤ u.sum + 4 * B := sum_kB_le nat_le_of_ble (sum_set_le_of 20 hur6c_sum hr6_len_B)
   obtain ⟨hr7_runs, hr7_len, hr7_2_eq⟩ := bEmitOpsTable_runs Q opTable emit
     (B := B) (g0 := g0) (x := x) (hdr := hdr) (cellWires := r3.2) (gs := r6.1)
     (u := u_op) (peak := peak) huop_c23
@@ -8370,7 +8271,7 @@ private theorem bEmitTableauStepFromTables_runs (Q : Nat) (leadsTable : List (Li
     (fun idx hidx => ⟨hr3_getD idx hidx, tab_cell_wire_le (hr3_getD idx hidx) hidx Bnd.pre_B⟩)
     hur6_len_B
     (Nat.add_le_add_right (Nat.add_le_add_right huop_sum _) _ |>.trans
-      (peak_mk (nat_le_of_ble rfl) (nat_le_of_ble rfl) hsum))
+      (peak_mk nat_le_of_ble nat_le_of_ble hsum))
   obtain ⟨r7, hr7_def⟩ : ∃ r7, r7 = sEmitList r6.1 (List.range 10) (fun g opIdx =>
     let rowOps := opTable.getD opIdx []
     let rt := sEmitList g (List.range nCells) fun gC idx =>
@@ -8381,18 +8282,18 @@ private theorem bEmitTableauStepFromTables_runs (Q : Nat) (leadsTable : List (Li
     rw [hr7_len, hr6_len, hr5_len_1, Nat.add_assoc g0, Nat.add_assoc g0, Bnd.wt_split]
   have hr7_len_B : r7.1.length ≤ B := hr7_len_wt ▸ Bnd.r7_B
   set u_r7 := u_op.set 1 r7.1.length
-  have hur7_sum : u_r7.sum ≤ u.sum + 5 * B := sum_kB_le (nat_le_of_ble rfl) (sum_set_le_of 1 huop_sum hr7_len_B)
+  have hur7_sum : u_r7.sum ≤ u.sum + 5 * B := sum_kB_le nat_le_of_ble (sum_set_le_of 1 huop_sum hr7_len_B)
   have hur7_22 : u_r7.getD 22 0 = r5.1.length :=
     (getD_set3_ne_b rfl rfl rfl ..).trans (getD_set_same32 hub_c20.1 rfl _)
   have hc19_sh := sCopy32_b (dst := 19) (src := 22) (tmp := 29)
-    (x := x) (u := u_r7) (out := BuilderOut emit hdr r7.1) (peak := peak)
+    (x := x) (out := BuilderOut emit hdr r7.1)
     hr7_runs.len_out rfl
     ((getD_set5_ne_b rfl rfl rfl rfl rfl ..).trans (hc.getD_zero_b rfl rfl))
     (Nat.add_le_add hur7_sum (Nat.mul_le_mul_left 2 (hur7_22.symm ▸ hr5_len_B)) |>.trans
-      (peak_mk0 (nat_le_of_ble rfl) hsum))
+      (peak_mk0 nat_le_of_ble hsum))
   rw [hur7_22] at hc19_sh
   have hclr22_7 := sClear32_b (j := 22) (x := x) (u := u_r7.set 19 r5.1.length)
-    (out := BuilderOut emit hdr r7.1) (peak := peak) hc19_sh.len_out rfl hc19_sh.sum_out
+    (out := BuilderOut emit hdr r7.1) hc19_sh.len_out rfl hc19_sh.sum_out
   have hu_pre8_eq : (u_r7.set 19 r5.1.length).set 22 0 =
       ((u.set 19 r5.1.length).set 20 r6.1.length).set 1 r7.1.length :=
     tab_pre8_comm hc g0 r5.1.length r6.1.length r7.1.length
@@ -8408,8 +8309,8 @@ private theorem bEmitTableauStepFromTables_runs (Q : Nat) (leadsTable : List (Li
   have hub8_sum : u_base8.sum ≤ u.sum + 2 * B :=
     sum_0_2B_le (sum_set2_le_of 19 20 (le_refl _) hr5_len_B hr6_len_B)
   have hu_20 : u_base8.getD 20 0 = r6.1.length := getD_set_same32 ((List.length_set ..).trans hc.1) rfl _
-  have hr8_runs := tab_apply_ops_runs false emit 0 (hdr := hdr) hub8_c21 hub8_p hub8_w hu_20 hr7_2_eq hur6_len_B (nat_lt_of_ble rfl)
-    (hr7_len_wt ▸ Bnd.r7_qt_B) hr7_len_B hub8_sum (peak_mk (nat_le_of_ble rfl) (nat_le_of_ble rfl) hsum)
+  have hr8_runs := tab_apply_ops_runs false emit 0 (hdr := hdr) hub8_c21 hub8_p hub8_w hu_20 hr7_2_eq hur6_len_B nat_lt_of_ble
+    (hr7_len_wt ▸ Bnd.r7_qt_B) hr7_len_B hub8_sum (peak_mk nat_le_of_ble nat_le_of_ble hsum)
   simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_add] at hr8_runs
   obtain ⟨r8, hr8_def⟩ : ∃ r8, r8 = sEmitApplyTapeOps r7.1 wst.2.1
     (r7.2.getD 0 0) (r7.2.getD 1 0) (r7.2.getD 2 0) (r7.2.getD 3 0) (r7.2.getD 4 0) := ⟨_, rfl⟩
@@ -8417,8 +8318,8 @@ private theorem bEmitTableauStepFromTables_runs (Q : Nat) (leadsTable : List (Li
   have hr8_len : r8.1.length = g0 + wtOff Q T + 5 * (14 * (2 * M + 1)) :=
     hr8_def ▸ (sEmitApplyTapeOps_spec hM1 r7.1 hw.wt_sz ..).1.trans (congrArg (· + 5 * (14 * (2 * M + 1))) hr7_len_wt)
   have hr8_len_B : r8.1.length ≤ B := hr8_len ▸ Bnd.r8_B
-  have hr9_runs := tab_apply_ops_runs true emit 5 (hdr := hdr) hub8_c21 hub8_p hub8_w hu_20 hr7_2_eq hur6_len_B (nat_lt_of_ble rfl)
-    (hr8_len ▸ Bnd.r8_qt_B2) hr8_len_B hub8_sum (peak_mk (nat_le_of_ble rfl) (nat_le_of_ble rfl) hsum)
+  have hr9_runs := tab_apply_ops_runs true emit 5 (hdr := hdr) hub8_c21 hub8_p hub8_w hu_20 hr7_2_eq hur6_len_B nat_lt_of_ble
+    (hr8_len ▸ Bnd.r8_qt_B2) hr8_len_B hub8_sum (peak_mk nat_le_of_ble nat_le_of_ble hsum)
   simp only [↓reduceIte] at hr9_runs
   obtain ⟨r, hr_def⟩ : ∃ r, r = sEmitTableauStepFromTables Q leadsTable opTable T gs wst := ⟨_, rfl⟩
   have hr_spec := sEmitTableauStepFromTables_spec Q leadsTable opTable T hM1 gs hw.wt_sz hw.qt_sz
@@ -8429,21 +8330,21 @@ private theorem bEmitTableauStepFromTables_runs (Q : Nat) (leadsTable : List (Li
   rw [hr9_eq] at hr9_runs
   have hr_len_B : r.1.length ≤ B := hr_spec.1.symm ▸ hg_le
   have hu_upd_sum : (u_base8.set 1 r.1.length).sum ≤ u.sum + 3 * B :=
-    sum_kB_le (nat_le_of_ble rfl) (sum_set_le_of 1 hub8_sum hr_len_B)
+    sum_kB_le nat_le_of_ble (sum_set_le_of 1 hub8_sum hr_len_B)
   obtain ⟨u', hupd_runs, hu'_c19, hu'_p, hu'_w, hu'_lo, hu'_18⟩ :=
     bUpdateWstRegs_runs Q (B := B) (g0 := g0) (x := x) (W := W) (T := T) (wstNext := r.2)
-      (u := u_base8.set 1 r.1.length) (out := BuilderOut emit hdr r.1) (peak := peak)
+      (u := u_base8.set 1 r.1.length) (out := BuilderOut emit hdr r.1)
       (hub8_c21.set_lt_b rfl _) (hub8_p.set_ne_b rfl _) hw.bnd_basic
       ((getD_set2_ne_b rfl rfl ..).trans ((getD_set_same32 hc.1 rfl _).trans hr5_len_1))
       hg_le hr_spec.2.1 hr_spec.2.2.1 hr_spec.2.2.2
       (Nat.add_le_add_right (Nat.add_le_add_right hu_upd_sum _) _ |>.trans
-        (peak_mk (nat_le_of_ble rfl) (nat_le_of_ble rfl) hsum))
+        (peak_mk nat_le_of_ble nat_le_of_ble hsum))
   have hall := sSeq_runs hpart1 (sSeq_runs hpart2a (sSeq_runs hr8_runs (sSeq_runs hr9_runs hupd_runs)))
   dsimp only; rw [← hr_def]
   refine ⟨u', hall.mono_s ?_, hu'_c19, hu'_p, hu'_w, ?_, ?_, ?_⟩
   · exact tabStep_cost_mono (g5 := r5.1.length) (g6 := r6.1.length) (Q := Q) (T := T)
       (M := 2 * x.length + 1 + W + T + 1) hr5_len_B (le_trans (Nat.le_add_right _ (10 * (5 * nCells))) hur6_len_B)
-  · exact (hu'_lo 1 (nat_lt_of_ble rfl)).trans (getD_set_same32 hub8_c21.1 rfl _)
+  · exact (hu'_lo 1 nat_lt_of_ble).trans (getD_set_same32 hub8_c21.1 rfl _)
   · intro j hj hne1
     rw [hu'_lo j hj]; dsimp [u_base8]
     rw [getD_set_ne hne1, getD_set_ne (by omega), getD_set_ne (by omega)]
@@ -8484,8 +8385,8 @@ private theorem bTableauIterStep_runs (Q : Nat) (accTable : List Bool)
   set M := (2 * x.length + 1) + W + T + 1
   have hM1 : 1 ≤ M := by dsimp [M]; omega
   unfold iterStepGates at hg_le
-  have hacc_runs := bEmitAcceptFromTable_runs Q accTable emit (B := B) (hdr := hdr)
-    (W := W) (T := T) (wst := st.2.1) (gs := st.1) (u := u) (peak := peak)
+  have hacc_runs := bEmitAcceptFromTable_runs Q accTable emit (hdr := hdr)
+    (wst := st.2.1) (gs := st.1) (peak := peak)
     hc hp hw hg (by omega) (by omega)
   dsimp only at hacc_runs
   set rAcc := sEmitAcceptFromTable Q accTable st.1 st.2.1.1 st.2.1.2.1.2.1 st.2.1.2.2.2.1
@@ -8495,8 +8396,8 @@ private theorem bTableauIterStep_runs (Q : Nat) (accTable : List Bool)
     have : rAcc.1.length ≤ B := by rw [hacc_len.1]; dsimp [M] at hg_le; omega
     omega
   obtain ⟨u', hstep_runs, hu'_c19, hu'_p, hu'_w, hu'_1, hu'_lo, hu'_18⟩ :=
-    bEmitTableauStepFromTables_runs Q leadsTable opTable emit (B := B) (hdr := hdr)
-      (W := W) (T := T) (wst := st.2.1) (gs := rAcc.1) (u := u.set 1 rAcc.1.length) (peak := peak)
+    bEmitTableauStepFromTables_runs Q leadsTable opTable emit (hdr := hdr)
+      (wst := st.2.1) (gs := rAcc.1) (u := u.set 1 rAcc.1.length) (peak := peak)
       (hc.set_lt_b rfl _) (hp.set_ne_b rfl _) (hw.set_ne_b rfl _)
       (getD_set_same32 hc.1 rfl _) (by rw [hacc_len.1]; dsimp [M] at hg_le ⊢; omega) (by omega)
   have htab_len := (sEmitTableauStepFromTables_spec Q leadsTable opTable T hM1 rAcc.1 hw.wt_sz hw.qt_sz).1
@@ -8689,8 +8590,8 @@ private theorem bSetupWT_hs2 (c_w k_w W P xw pk_w : Nat) {x : Word} {ua : List N
     ((getD_set_ne_b rfl _).trans (hc_ua.getD_zero_b rfl rfl))
     (by have := sum_set_le_add ua 25 xw; dsimp only [ua1]; rw [hua1_25, hcw_prod]; omega)
   rw [hua1_25, hua1_2, Nat.zero_add, ← hW] at hs2b
-  have hs2c := sClear32_b (j := 25) (x := x) (u := ua1.set 2 W) (out := []) (peak := peak) hs2b.len_out rfl hs2b.sum_out
-  rw [set_1clear_comm (hc_ua.1 ▸ nat_lt_of_ble rfl) (hc_ua.getD_zero_b rfl rfl) W xw (nat_ne_of_beq rfl)] at hs2c
+  have hs2c := sClear32_b (j := 25) (x := x) (u := ua1.set 2 W) (out := []) hs2b.len_out rfl hs2b.sum_out
+  rw [set_1clear_comm (hc_ua.1 ▸ nat_lt_of_ble) (hc_ua.getD_zero_b rfl rfl) W xw nat_ne_of_beq] at hs2c
   exact sSeq_runs hs2a (sSeq_runs hs2b hs2c)
 
 private theorem bSetupWT_hs5 (c_V k_V W P T pw pk_V : Nat) {x : Word} {ud : List Nat} {peak : Nat}
@@ -8730,10 +8631,22 @@ private theorem bSetupWT_hs5 (c_V k_V W P T pw pk_V : Nat) {x : Word} {ud : List
     (getD_set_ne_b rfl _).trans ((getD_set_ne_b rfl _).trans hud_4)
   have hs5d := sAddScaledConst32_b c_V (dst := 4) (src := 26) (tmp := 29)
     (x := x) (u := ud2) (out := []) (peak := peak) hs5c.len_out rfl
-    ((getD_set2_ne_b rfl rfl _ _).trans (hc_ud.getD_zero_b rfl rfl)) (by rw [hud2_26, hcv_prod]; omega)
+    ((getD_set2_ne_b rfl rfl ..).trans (hc_ud.getD_zero_b rfl rfl)) (by rw [hud2_26, hcv_prod]; omega)
   rw [hud2_26, hud2_4, Nat.zero_add, ← hT] at hs5d
   have hs5ef := sClear2_cf_b (x := x) (out := []) hc_ud T (P + W + 1) pw rfl hs5d.sum_out
   exact sSeq_runs (sSeq_runs hs5a hs5b) (sSeq_runs hs5c (sSeq_runs hs5d hs5ef))
+
+private theorem add_le_l {a b c d : Nat} (h1 : a ≤ b) (h2 : b + c ≤ d) : a + c ≤ d :=
+  Nat.le_trans (Nat.add_le_add_right h1 c) h2
+
+private theorem bSetupWT_peak_bounds {xl P W T M xw pw pk_w pk_V peak : Nat}
+    (hP : P = 2 * xl + 1) (hM : M = P + W + T + 1) (hxw : xw ≤ pk_w) (hpw : pw ≤ pk_V)
+    (hpeak : 16 * M + 6 * pk_w + 6 * pk_V ≤ peak) :
+    P ≤ M ∧ W ≤ M ∧ T ≤ M ∧ xl ≤ M ∧ P + 4 * pk_w ≤ peak ∧ P + xw + 4 * (W + xw + 2) ≤ peak ∧
+    2 * P + W + 2 * P ≤ peak ∧ 3 * P + W + 2 * W ≤ peak ∧
+    3 * P + 2 * W + 4 * (P + W) + 4 ≤ peak ∧ 4 * P + 3 * W + 1 + 4 * pk_V ≤ peak ∧
+    4 * P + 3 * W + 1 + pw + 4 * (T + pw + 2) ≤ peak ∧ 3 * P + 2 * W + T ≤ 8 * M := by
+  repeat' apply And.intro <;> omega
 
 private theorem bSetupWT_runs_core (c_V k_V c_w k_w W P T M xw pw pk_w pk_V PK : Nat)
     {x : Word} {peak : Nat}
@@ -8750,18 +8663,21 @@ private theorem bSetupWT_runs_core (c_V k_V c_w k_w W P T M xw pw pk_w pk_V PK :
       u1.getD 3 0 = P ∧ u1.getD 4 0 = T ∧ u1.getD 5 0 = 0 ∧
       u1.getD 6 0 = 0 ∧ u1.getD 7 0 = 0 ∧ u1.getD 8 0 = x.length + 1 ∧
       u1.getD 9 0 = P + W ∧ u1.sum ≤ 8 * M := by
+  obtain ⟨hb_PM, hb_WM, hb_TM, hb_xlM, hb_2a, hb_2b, hb_4a, hb_4b, hb_5ab, hb_5c, hb_5d, hb_u1⟩ :=
+    bSetupWT_peak_bounds hP hM hxw_le hpw_le hsum_op
   have hc0 : CleanFrom 10 (x.length :: List.replicate 31 0) := cleanFrom10_setupWT x.length
   have hu0_sum : (x.length :: List.replicate 31 0).sum = x.length := by simp
   have hu0_0 : (x.length :: List.replicate 31 0).getD 0 0 = x.length := rfl
   have hu0_zero : ∀ j, 1 ≤ j → j < 8 → (x.length :: List.replicate 31 0).getD j 0 = 0 := by
     intro j h1 h8; interval_cases j <;> rfl
   generalize (x.length :: List.replicate 31 0) = u0 at hc0 hu0_sum hu0_0 hu0_zero ⊢
+  have hu0_z {j} (h1 : Nat.ble 1 j = true) (h8 : Nat.ble (j + 1) 8 = true) : u0.getD j 0 = 0 :=
+    hu0_zero j (nat_le_of_ble h1) (nat_lt_of_ble h8)
   have hu0_len : u0.length = 32 := hc0.1
   have hcw_prod : (c_w + 1) * xw = W + xw := (Nat.add_one_mul c_w xw).trans (congrArg (· + xw) hW.symm)
   have hcw_cost : xw * (c_w + 2) = W + 2 * xw := by rw [Nat.mul_add, Nat.mul_comm _ c_w, hW, Nat.mul_comm xw 2]
   have hcv_prod : (c_V + 1) * pw = T + pw := (Nat.add_one_mul c_V pw).trans (congrArg (· + pw) hT.symm)
   have hcv_cost : pw * (c_V + 2) = T + 2 * pw := by rw [Nat.mul_add, Nat.mul_comm _ c_V, hT, Nat.mul_comm pw 2]
-  -- 1. reg 8 := x.length + 1
   have hs1a := sCopy32_b (dst := 8) (src := 0) (tmp := 29) (x := x) (u := u0) (out := [])
     (peak := peak) hu0_len rfl (hc0.getD_zero_b rfl rfl) (by omega)
   rw [hu0_0] at hs1a
@@ -8773,18 +8689,15 @@ private theorem bSetupWT_runs_core (c_V k_V c_w k_w W P T M xw pw pk_w pk_V PK :
   have hc_ua : CleanFrom 10 ua := hc0.set_lt_b rfl _
   have hua_sum : ua.sum ≤ P := (sum_set_le_of 8 (le_of_eq hu0_sum) (le_refl _)).trans (by omega)
   have hua_8 : ua.getD 8 0 = x.length + 1 := getD_set_same32 hu0_len rfl _
-  -- 2. reg 2 := W (via reg 25 := (x.length + 1)^k_w)
   have hs2 := bSetupWT_hs2 c_w k_w W P xw pk_w hW hxw_def hpkw_def hc_ua hua_sum hua_8
-    ((getD_set_ne_b rfl _).trans (hu0_zero 2 (by decide) (by decide))) hcw_prod (peak := peak)
-    (by omega) (by have hM2 : 2 ≤ M := by omega
-                   omega)
+    ((getD_set_ne_b rfl _).trans (hu0_z rfl rfl)) hcw_prod
+    (add_le_l hua_sum hb_2a) (add_le_l (Nat.add_le_add_right hua_sum xw) hb_2b)
   clear hxw_def hpkw_def hcw_prod hs1a hs1b hs1a_sum hua_8 hua_sum
   set ub := ua.set 2 W
   have hc_ub : CleanFrom 10 ub := hc_ua.set_lt_b rfl _
   have hub_sum : ub.sum ≤ P + W := sum_set_le_of 2 (sum_set_le_of 8 (le_of_eq hu0_sum) (le_refl _) |>.trans (by omega)) (le_refl _)
-  have hub_0 : ub.getD 0 0 = x.length := (getD_set2_ne_b rfl rfl _ _).trans hu0_0
-  have hub_3 : ub.getD 3 0 = 0 := (getD_set2_ne_b rfl rfl _ _).trans (hu0_zero 3 (by decide) (by decide))
-  -- 3. reg 3 := P = 2 * x.length + 1
+  have hub_0 : ub.getD 0 0 = x.length := (getD_set2_ne_b rfl rfl ..).trans hu0_0
+  have hub_3 : ub.getD 3 0 = 0 := (getD_set2_ne_b rfl rfl ..).trans (hu0_z rfl rfl)
   have hs3a := sAddScaledConst32_b 2 (dst := 3) (src := 0) (tmp := 29)
     (x := x) (u := ub) (out := []) (peak := peak) hs2.len_out rfl (hc_ub.getD_zero_b rfl rfl) (by rw [hub_0]; omega)
   rw [hub_0, hub_3, Nat.zero_add] at hs3a
@@ -8797,40 +8710,39 @@ private theorem bSetupWT_runs_core (c_V k_V c_w k_w W P T M xw pw pk_w pk_V PK :
   have huc_sum : uc.sum ≤ 2 * P + W := (sum_set_le_of 3 hub_sum (le_refl _)).trans (by omega)
   have huc_3 : uc.getD 3 0 = P := getD_set_same32 hs2.len_out rfl _
   have huc_2 : uc.getD 2 0 = W := (getD_set_ne_b rfl _).trans (getD_set_same32 hs1.len_out rfl _)
-  -- 4. reg 9 := P + W
-  have hs4a := sCopy32_b (dst := 9) (src := 3) (tmp := 29) (x := x) (u := uc) (out := [])
-    (peak := peak) hs3.len_out rfl (hc_uc.getD_zero_b rfl rfl) (by rw [huc_3]; omega)
+  have hs4a := sCopy32_b (dst := 9) (src := 3) (tmp := 29) (x := x) (u := uc) (out := []) (peak := peak)
+    hs3.len_out rfl (hc_uc.getD_zero_b rfl rfl) (by rw [huc_3]; exact add_le_l huc_sum hb_4a)
   rw [huc_3] at hs4a
   have hs4a_sum : (uc.set 9 P).sum ≤ 3 * P + W := (sum_set_le_of 9 huc_sum (le_refl _)).trans (by omega)
-  have hs4b := sAddReg32_b (dst := 9) (src := 2) (tmp := 29) (x := x) (u := uc.set 9 P) (out := [])
-    (peak := peak) hs4a.len_out rfl ((getD_set_ne_b rfl _).trans (hc_uc.getD_zero_b rfl rfl)) (by rw [getD_set_ne_b rfl, huc_2]; omega)
+  have hs4b := sAddReg32_b (dst := 9) (src := 2) (tmp := 29) (x := x) (u := uc.set 9 P) (out := []) (peak := peak)
+    hs4a.len_out rfl ((getD_set_ne_b rfl _).trans (hc_uc.getD_zero_b rfl rfl))
+    (by rw [getD_set_ne_b rfl, huc_2]; exact add_le_l hs4a_sum hb_4b)
   rw [getD_set_same32 hs3.len_out rfl, getD_set_ne_b rfl, huc_2, List.set_set] at hs4b
   have hs4 := sSeq_runs hs4a hs4b
   set ud := uc.set 9 (P + W)
   have hc_ud : CleanFrom 10 ud := hc_uc.set_lt_b rfl _
   have hud_sum : ud.sum ≤ 3 * P + 2 * W := (sum_set_le_of 9 huc_sum (le_refl _)).trans (by omega)
-  -- 5. reg 4 := T (via reg 25 := P + W + 1, reg 26 := (P + W + 1)^k_V)
   have hs5 := bSetupWT_hs5 c_V k_V W P T pw pk_V (x := x) hT hpw_def hpkv_def hc_ud hud_sum
-    (getD_set_same32 hs3.len_out rfl _) ((getD_set4_ne_b rfl rfl rfl rfl _ _ _ _).trans (hu0_zero 4 (by decide) (by decide)))
-    hcv_prod (peak := peak) (by omega) (by omega) (by omega)
+    (getD_set_same32 hs3.len_out rfl _) ((getD_set4_ne_b rfl rfl rfl rfl ..).trans (hu0_z rfl rfl))
+    hcv_prod (add_le_l (Nat.add_le_add_right hud_sum _) hb_5ab) hb_5c hb_5d
   set u1 := ud.set 4 T
-  have hu1_sum : u1.sum ≤ 8 * M := (sum_set_le_of 4 hud_sum (le_refl _)).trans (by omega)
+  have hu1_sum : u1.sum ≤ 8 * M := (sum_set_le_of 4 hud_sum (le_refl _)).trans hb_u1
   clear hpw_def hpkv_def hcv_prod hs3a hs3b hs3a_sum hs4a hs4b hs4a_sum hub_sum huc_sum hud_sum hub_0 hub_3 huc_3 huc_2
   have hall := sSeq_runs hs1 (sSeq_runs hs2 (sSeq_runs hs3 (sSeq_runs hs4 hs5)))
   refine ⟨u1, hall.mono_s ?_, hc_ud.set_lt_b rfl _,
-    (getD_set5_ne_b rfl rfl rfl rfl rfl _ _ _ _ _).trans hu0_0,
-    (getD_set5_ne_b rfl rfl rfl rfl rfl _ _ _ _ _).trans (hu0_zero 1 (by decide) (by decide)),
-    (getD_set3_ne_b rfl rfl rfl _ _ _).trans (getD_set_same32 hs1.len_out rfl W),
-    (getD_set2_ne_b rfl rfl _ _).trans (getD_set_same32 hs2.len_out rfl P),
+    (getD_set5_ne_b rfl rfl rfl rfl rfl ..).trans hu0_0,
+    (getD_set5_ne_b rfl rfl rfl rfl rfl ..).trans (hu0_z rfl rfl),
+    (getD_set3_ne_b rfl rfl rfl ..).trans (getD_set_same32 hs1.len_out rfl W),
+    (getD_set2_ne_b rfl rfl ..).trans (getD_set_same32 hs2.len_out rfl P),
     getD_set_same32 hs4.len_out rfl T,
-    (getD_set5_ne_b rfl rfl rfl rfl rfl _ _ _ _ _).trans (hu0_zero 5 (by decide) (by decide)),
-    (getD_set5_ne_b rfl rfl rfl rfl rfl _ _ _ _ _).trans (hu0_zero 6 (by decide) (by decide)),
-    (getD_set5_ne_b rfl rfl rfl rfl rfl _ _ _ _ _).trans (hu0_zero 7 (by decide) (by decide)),
-    (getD_set4_ne_b rfl rfl rfl rfl _ _ _ _).trans (getD_set_same32 hu0_len rfl _),
+    (getD_set5_ne_b rfl rfl rfl rfl rfl ..).trans (hu0_z rfl rfl),
+    (getD_set5_ne_b rfl rfl rfl rfl rfl ..).trans (hu0_z rfl rfl),
+    (getD_set5_ne_b rfl rfl rfl rfl rfl ..).trans (hu0_z rfl rfl),
+    (getD_set4_ne_b rfl rfl rfl rfl ..).trans (getD_set_same32 hu0_len rfl _),
     (getD_set_ne_b rfl _).trans (getD_set_same32 hs3.len_out rfl _),
     hu1_sum⟩
   rw [hcw_cost, hcv_cost]
-  exact bSetupWT_cost_le hPK hxw_le hpw_le (by omega) (by omega) (by omega) (by omega)
+  exact bSetupWT_cost_le hPK hxw_le hpw_le hb_xlM hb_PM hb_WM hb_TM
 
 private theorem bSetupWT_runs (c_V k_V c_w k_w : Nat) {x : Word} {peak : Nat}
     (hsum : 16 * ((2 * x.length + 1) + c_w * (x.length + 1) ^ k_w +
@@ -8949,6 +8861,12 @@ private def bFinishParams : OBlock 1 :=
       (((sAddScaledConst 32 7 5 2 29).seq (regInc 35 7)).seq
         (sSetConst 32 10 1)))
 
+private theorem bFinishParams_peak_bounds {P W T M peak : Nat} (hM : M = P + W + T + 1)
+    (hpeak : 20 * M ≤ peak) :
+    8 * M + 2 * (P + W) ≤ peak ∧ 8 * M + (P + W) + 2 * T ≤ peak ∧ 8 * M + (P + W + T) + 1 ≤ peak ∧
+    9 * M + 3 * W ≤ peak ∧ 11 * M + 3 * M ≤ peak ∧ 11 * M + 2 * M + 1 ≤ peak ∧ 14 * M + 1 ≤ peak := by
+  repeat' apply And.intro <;> omega
+
 private theorem bFinishParams_runs {x : Word} {W T : Nat} {u1 : List Nat} {peak : Nat}
     (hc : CleanFrom 10 u1)
     (h0 : u1.getD 0 0 = x.length) (h1 : u1.getD 1 0 = 0) (h2 : u1.getD 2 0 = W)
@@ -8965,37 +8883,38 @@ private theorem bFinishParams_runs {x : Word} {W T : Nat} {u1 : List Nat} {peak 
       u2.getD 1 0 = 0 := by
   set P := 2 * x.length + 1
   set M := P + W + T + 1
+  obtain ⟨hb1, hb2, hb3, hb4, hb5, hb6, hb7⟩ := bFinishParams_peak_bounds (P := P) (W := W) (T := T) rfl hpeak
   have ht29 : u1.getD 29 0 = 0 := hc.getD_zero_b rfl rfl
   have hs1a := sCopy32_b (dst := 5) (src := 9) (tmp := 29) (x := x) (u := u1) (out := [])
-    (peak := peak) hc.1 rfl ht29 (by rw [h9]; omega)
+    (peak := peak) hc.1 rfl ht29 (by rw [h9]; exact add_le_l hu1_sum hb1)
   rw [show u1.getD 9 0 = P + W from h9] at hs1a
-  have hs1a_sum := sum_set_le_add u1 5 (P + W)
   have hs1b := sAddReg32_b (dst := 5) (src := 4) (tmp := 29) (x := x)
     (u := u1.set 5 (P + W)) (out := []) (peak := peak) hs1a.len_out rfl
-    (by rw [getD_set_ne_b rfl]; exact ht29) (by rw [getD_set_ne_b rfl, h4]; omega)
+    (by rw [getD_set_ne_b rfl]; exact ht29)
+    (by rw [getD_set_ne_b rfl, h4]; exact add_le_l (sum_set_le_of 5 hu1_sum (le_refl _)) hb2)
   rw [getD_set_same32 hc.1 rfl, getD_set_ne_b rfl, h4, List.set_set] at hs1b
-  have hs1b_sum := sum_set_le_add u1 5 (P + W + T)
-  have hs1c := sInc32_b (j := 5) (x := x) (u := u1.set 5 (P + W + T)) (out := []) (peak := peak) hs1b.len_out rfl (by omega)
+  have hs1c := sInc32_b (j := 5) (x := x) (u := u1.set 5 (P + W + T)) (out := []) hs1b.len_out rfl
+    (add_le_l (sum_set_le_of 5 hu1_sum (le_refl _)) hb3)
   rw [getD_set_same32 hc.1 rfl, List.set_set] at hs1c
   change SRuns 32 x _ _ [] 1 peak (u1.set 5 M) [] at hs1c
   set ua := u1.set 5 M
-  have hua_sum : ua.sum ≤ 9 * M := by have := sum_set_le_add u1 5 M; dsimp only [ua]; omega
+  have hua_sum : ua.sum ≤ 9 * M := (sum_set_le_of 5 hu1_sum (le_refl _)).trans (by omega)
   have hua_2 : ua.getD 2 0 = W := (getD_set_ne_b rfl _).trans h2
   have hs2 := sAddScaledConst32_b 2 (dst := 6) (src := 2) (tmp := 29) (x := x) (u := ua) (out := [])
-    (peak := peak) hs1c.len_out rfl ((getD_set_ne_b rfl _).trans ht29) (by rw [hua_2]; omega)
+    (peak := peak) hs1c.len_out rfl ((getD_set_ne_b rfl _).trans ht29) (by rw [hua_2]; exact add_le_l hua_sum hb4)
   rw [(getD_set_ne_b rfl _).trans h6, hua_2, Nat.zero_add] at hs2
   set ub := ua.set 6 (2 * W)
-  have hub_sum : ub.sum ≤ 11 * M := by have := sum_set_le_add ua 6 (2 * W); dsimp only [ub]; omega
+  have hub_sum : ub.sum ≤ 11 * M := (sum_set_le_of 6 hua_sum (by omega : 2 * W ≤ 2 * M)).trans (by omega)
   have hub_5 : ub.getD 5 0 = M := (getD_set_ne_b rfl _).trans (getD_set_same32 hc.1 rfl _)
   have hs3a := sAddScaledConst32_b 2 (dst := 7) (src := 5) (tmp := 29) (x := x) (u := ub) (out := [])
-    (peak := peak) hs2.len_out rfl ((getD_set2_ne_b rfl rfl _ _).trans ht29) (by rw [hub_5]; omega)
-  rw [(getD_set2_ne_b rfl rfl _ _).trans h7, hub_5, Nat.zero_add] at hs3a
-  have hs3a_sum := sum_set_le_add ub 7 (2 * M)
-  have hs3b := sInc32_b (j := 7) (x := x) (u := ub.set 7 (2 * M)) (out := []) (peak := peak) hs3a.len_out rfl (by omega)
+    (peak := peak) hs2.len_out rfl ((getD_set2_ne_b rfl rfl ..).trans ht29) (by rw [hub_5]; exact add_le_l hub_sum hb5)
+  rw [(getD_set2_ne_b rfl rfl ..).trans h7, hub_5, Nat.zero_add] at hs3a
+  have hs3b := sInc32_b (j := 7) (x := x) (u := ub.set 7 (2 * M)) (out := []) hs3a.len_out rfl
+    (add_le_l (sum_set_le_of 7 hub_sum (le_refl _)) hb6)
   rw [getD_set_same32 hs2.len_out rfl, List.set_set] at hs3b
   set uc := ub.set 7 (2 * M + 1)
-  have huc_sum : uc.sum ≤ 14 * M := by have := sum_set_le_add ub 7 (2 * M + 1); dsimp only [uc]; omega
-  have hs4 := sSetConst32_b 1 (dst := 10) (x := x) (u := uc) (out := []) (peak := peak) hs3b.len_out rfl (by omega)
+  have huc_sum : uc.sum ≤ 14 * M := (sum_set_le_of 7 hub_sum (le_refl _)).trans (by omega)
+  have hs4 := sSetConst32_b 1 (dst := 10) (x := x) (out := []) hs3b.len_out rfl (add_le_l huc_sum hb7)
   set u2 := uc.set 10 1
   have hall := sSeq_runs (sSeq_runs (sSeq_runs hs1a hs1b) hs1c)
     (sSeq_runs hs2 (sSeq_runs (sSeq_runs hs3a hs3b) hs4))
@@ -9005,8 +8924,8 @@ private theorem bFinishParams_runs {x : Word} {W T : Nat} {u1 : List Nat} {peak 
     ((((hc.mono_b rfl).set_lt_b rfl M).set_lt_b rfl (2 * W)).set_lt_b rfl (2 * M + 1)).set_lt_b rfl 1,
     ⟨(h_other rfl rfl rfl rfl).trans h0, (h_other rfl rfl rfl rfl).trans h2,
      (h_other rfl rfl rfl rfl).trans h3, (h_other rfl rfl rfl rfl).trans h4,
-     (getD_set3_ne_b rfl rfl rfl _ _ _).trans (getD_set_same32 hc.1 rfl M),
-     (getD_set2_ne_b rfl rfl _ _).trans (getD_set_same32 hs1c.len_out rfl (2 * W)),
+     (getD_set3_ne_b rfl rfl rfl ..).trans (getD_set_same32 hc.1 rfl M),
+     (getD_set2_ne_b rfl rfl ..).trans (getD_set_same32 hs1c.len_out rfl (2 * W)),
      (getD_set_ne_b rfl _).trans (getD_set_same32 hs2.len_out rfl (2 * M + 1)),
      (h_other rfl rfl rfl rfl).trans h8, (h_other rfl rfl rfl rfl).trans h9,
      getD_set_same32 hs3b.len_out rfl 1⟩, (h_other rfl rfl rfl rfl).trans h1⟩
@@ -9089,7 +9008,7 @@ private theorem passPrefix_input_loop (emit : Bool) {B W T off : Nat} {e : WireE
     (bEmitInput emit e) (fun g i => sEmitInput (2 * W) g (off + i))
     (emit := emit) (x := x) (hdr := hdr) (gs := gs0) (u := ug)
     (c_step := GateStep B) (peak := peak)
-    (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (nat_ne_of_beq rfl) (nat_ne_of_beq rfl) (nat_ne_of_beq rfl)
+    nat_lt_of_ble nat_lt_of_ble nat_ne_of_beq nat_ne_of_beq nat_ne_of_beq
     hc.1 hg (hc.getD_zero_b rfl rfl) (by omega)
     (fun i hi => by
       rw [hp.r2] at hi
@@ -9113,7 +9032,7 @@ private theorem passPrefix_input_loop (emit : Bool) {B W T off : Nat} {e : WireE
         (by rw [he_eval hui_2 hui_20]; omega) (by omega)
       rw [hui_6, he_eval hui_2 hui_20] at hin
       dsimp only [ui] at hin
-      rw [list_set_1_comm (nat_ne_of_beq rfl)] at hin
+      rw [list_set_1_comm nat_ne_of_beq] at hin
       have hsum_end : ((ug.set 1 (sEmitInput (2 * W) g (off + i)).1.length).set 20 i).sum + 1 ≤ peak := by
         have := sum_set2_le_of 1 20 hug_sum
           (by rw [(sEmitInput_len (2 * W) g (off + i)).1]; omega : (sEmitInput (2 * W) g (off + i)).1.length ≤ B)
@@ -9151,7 +9070,7 @@ private theorem bPassPrefix12_runs (emit : Bool) {B : Nat} {x hdr : Word} {W T :
   have hr2_2 : r2.2 = (List.range W).map (fun i => 2 + W + i) := by
     rw [hr2_spec.2, hr1_len]; exact List.map_congr_left fun i _ => by omega
   have hb1 := bEmitMaybeWord_runs emit [false, false, false, false, false, true]
-    (x := x) (u := u) (out := hdr) (peak := peak) hc.1 (by omega)
+    (x := x) (out := hdr) (peak := peak) hc.1 (by omega)
   rw [builderOut_sBaseGates emit hdr] at hb1
   have hb2 := sSetConst32_b 2 (dst := 1) (x := x) (u := u)
     (out := BuilderOut emit hdr sBaseGates) (peak := peak) hc.1 rfl (by omega)
@@ -9244,7 +9163,7 @@ private theorem bPassPrefixR3Body_runs (emit : Bool) {B W i w0 w1 : Nat}
   set s3 := sEmitNot s2.1 s2.2
   have hclr22 := sClear32_b (j := 22) (x := x)
     (u := uc.set 1 s3.1.length) (out := BuilderOut emit hdr s3.1)
-    (peak := peak) hn3.len_out rfl hn3.sum_out
+    hn3.len_out rfl hn3.sum_out
   have hfin22 : (uc.set 1 s3.1.length).set 22 0 = u.set 1 s3.1.length := by
     dsimp only [uc, ub, ua]; rw [List.set_set, List.set_set]
     exact cf_set1_b hc _ _ rfl
@@ -9348,9 +9267,9 @@ private theorem pass34_r3_step (emit : Bool) {B : Nat} {x hdr : Word} {W T : Nat
     hr2_i hr2_i1
     (hg_len ▸ Bnd.r3_g3_B hi) (Bnd.r3_w_B hi)
     (Nat.add_le_add_right (Nat.add_le_add_right hui_sum _) _ |>.trans
-      (peak_mk (nat_le_of_ble rfl) (nat_le_of_ble rfl) hsum))
+      (peak_mk nat_le_of_ble nat_le_of_ble hsum))
   dsimp only at hb3
-  rw [← hstep3_eq g i, list_set_1_comm (nat_ne_of_beq rfl)] at hb3
+  rw [← hstep3_eq g i, list_set_1_comm nat_ne_of_beq] at hb3
   have hnext_B : (step3 g i).1.length ≤ B := (hstep3_spec g i).1 ▸ hg_len ▸ Bnd.r3_g3_B hi
   have hs2 := sum_set2_le_of 1 20 hug2w_sum hnext_B (le_of_lt hiW)
   exact ⟨hb3, by dsimp only [ug2w]; exact Nat.le_trans (Nat.succ_le_succ hs2) (by omega)⟩
@@ -9398,30 +9317,30 @@ private theorem pass34_r4_step (emit : Bool) {B : Nat} {x hdr : Word} {W : Nat}
     (getD_set_ne_b rfl _).trans (getD_set_same32 ((List.length_set ..).trans
       ((List.length_set ..).trans ((List.length_set ..).trans hc.1))) rfl _)
   have hand := bEmitAnd_runs emit (B := B) (.regAdd 11 0) (.regAdd 22 0)
-    ⟨nat_lt_of_ble rfl, nat_ne_of_beq rfl⟩ ⟨nat_lt_of_ble rfl, nat_ne_of_beq rfl⟩ (x := x) (hdr := hdr)
-    (gs := (allAt k).1) (u := uk) (peak := peak) huk_c27 huk_1
+    ⟨nat_lt_of_ble rfl, nat_ne_of_beq⟩ ⟨nat_lt_of_ble rfl, nat_ne_of_beq⟩ (x := x) (hdr := hdr)
+    (gs := (allAt k).1) huk_c27 huk_1
     (Nat.le_of_eq (Nat.add_zero _ |>.trans huk_11) |>.trans hak2)
     (Nat.le_of_eq (Nat.add_zero _ |>.trans huk_22) |>.trans hf3_k_B)
     (Nat.add_le_add_right (Nat.add_le_add_right huk_sum _) _ |>.trans
-      (peak_mk (nat_le_of_ble rfl) (nat_le_of_ble rfl) hsum))
+      (peak_mk nat_le_of_ble nat_le_of_ble hsum))
   dsimp only [WireExpr.eval] at hand
   rw [huk_11, huk_22, Nat.add_zero, Nat.add_zero, ← hall_succ] at hand
   set uk1 := uk.set 1 (allAt (k + 1)).1.length
   have hlen_k1_B : (allAt (k + 1)).1.length ≤ B := (hall_len (k + 1)).1 ▸ hr3_len ▸ Bnd.r4_k1_B hk
-  have huk1_sum : uk1.sum ≤ u.sum + 6 * B := sum_kB_le (nat_le_of_ble rfl) (sum_set_le_of 1 huk_sum hlen_k1_B)
+  have huk1_sum : uk1.sum ≤ u.sum + 6 * B := sum_kB_le nat_le_of_ble (sum_set_le_of 1 huk_sum hlen_k1_B)
   have huk1_1 : uk1.getD 1 0 = (allAt (k + 1)).1.length := getD_set_same32 huk_c27.1 rfl _
   have hcp11 := sCopy32_b (dst := 11) (src := 1) (tmp := 29)
-    (x := x) (u := uk1) (out := out4At (k + 1)) (peak := peak)
+    (x := x) (u := uk1) (out := out4At (k + 1))
     ((List.length_set ..).trans huk_c27.1) rfl
     ((getD_set_ne_b rfl _).trans (huk_c27.getD_zero_b rfl rfl))
     (Nat.add_le_add huk1_sum (Nat.mul_le_mul_left 2 (huk1_1.symm ▸ hlen_k1_B)) |>.trans
-      (peak_mk0 (nat_le_of_ble rfl) hsum))
+      (peak_mk0 nat_le_of_ble hsum))
   rw [huk1_1] at hcp11
   have hs_cp11 := sum_set_le_add uk1 11 (allAt (k + 1)).1.length
   have hdec11 := sDecOne32_b (j := 11) (x := x)
     (u := uk1.set 11 (allAt (k + 1)).1.length) (out := out4At (k + 1))
-    (peak := peak) hcp11.len_out rfl
-    (hs_cp11.trans (Nat.add_le_add huk1_sum hlen_k1_B) |>.trans (peak_m1 (nat_le_of_ble rfl) hsum))
+    hcp11.len_out rfl
+    (hs_cp11.trans (Nat.add_le_add huk1_sum hlen_k1_B) |>.trans (peak_m1 nat_le_of_ble hsum))
   rw [getD_set_same32 ((List.length_set ..).trans huk_c27.1) rfl, List.set_set] at hdec11
   have hak1_2 : (allAt (k + 1)).1.length - 1 = (allAt (k + 1)).2 := by
     rw [hall_succ, (sEmitAnd_len ..).1, (sEmitAnd_len ..).2]; exact Nat.add_sub_cancel _ 1
@@ -9430,9 +9349,9 @@ private theorem pass34_r4_step (emit : Bool) {B : Nat} {x hdr : Word} {W : Nat}
   have hs_dec11 := sum_set_le_add uk1 11 (allAt (k + 1)).2
   have hinc22 := sIncConst32_b 3 (dst := 22) (x := x)
     (u := uk1.set 11 (allAt (k + 1)).2) (out := out4At (k + 1))
-    (peak := peak) hdec11.len_out rfl
+    hdec11.len_out rfl
     (Nat.add_le_add_right (hs_dec11.trans (Nat.add_le_add huk1_sum hak1_2_B)) 3 |>.trans
-      (peak_m1_c (nat_le_of_ble rfl) (nat_le_of_ble rfl) hsum))
+      (peak_m1_c nat_le_of_ble nat_le_of_ble hsum))
   have h22_uk1 : (uk1.set 11 (allAt (k + 1)).2).getD 22 0 = f3 k :=
     (getD_set2_ne_b rfl rfl ..).trans huk_22
   have hf3_succ : f3 k + 3 = f3 (k + 1) := by dsimp [f3]; omega
@@ -9508,7 +9427,7 @@ private theorem bPassPrefix34_runs (emit : Bool) {B : Nat} {x hdr : Word} {W T :
     (bPassPrefixR3Body emit) step3
     (emit := emit) (x := x) (hdr := hdr) (gs := gs2) (u := ug2w)
     (c_step := 5 * GateStep B) (peak := peak)
-    (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (nat_ne_of_beq rfl) (nat_ne_of_beq rfl) (nat_ne_of_beq rfl)
+    nat_lt_of_ble nat_lt_of_ble nat_ne_of_beq nat_ne_of_beq nat_ne_of_beq
     hug2w_len ((getD_set_ne_b rfl _).trans hg2) ((getD_set_ne_b rfl _).trans (hc.getD_zero_b rfl rfl))
     (by omega)
     (hug2w_21 ▸ pass34_r3_step emit Bnd hbnd1 hsum hc hp hgs2_len hr2w step3 (fun _ _ => rfl) hstep3_spec hug2w_sum)
@@ -9557,8 +9476,7 @@ private theorem bPassPrefix34_runs (emit : Bool) {B : Nat} {x hdr : Word} {W T :
     (bEmitAnd emit (.regAdd 11 0) (.regAdd 22 0)).seq
       (((sCopy 32 11 1 29).seq (sDecOne 32 11)).seq (sIncConst 32 22 3))
   have hR4 := bForRangeClean_runs (idx := 20) (bound := 21) (x := x) (Bbody := bStep4)
-    (c_step := 3 * GateStep B) (peak := peak)
-    (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (nat_ne_of_beq rfl) u4At out4At rfl hinv4 hsetup4.sum_out
+    (c_step := 3 * GateStep B) nat_lt_of_ble nat_lt_of_ble nat_ne_of_beq u4At out4At rfl hinv4 hsetup4.sum_out
     (hu4_21 ▸ pass34_r4_step emit Bnd hbnd1 hsum hc hr3_len)
   dsimp only [out4At] at hR4
   rw [hall0, hu4_21] at hR4
@@ -9576,8 +9494,8 @@ private theorem bPassPrefix34_runs (emit : Bool) {B : Nat} {x hdr : Word} {W T :
     have h22 : ((u.set 1 r4.1.length).set 11 r4.2).getD 22 0 = 0 :=
       (getD_set2_ne_b rfl rfl ..).trans (hc.getD_zero_b rfl rfl)
     rw [list_set_comm_ne_b _ (i := 22) (j := 21) rfl, List.set_set, List.set_set,
-      set_eq_self_of_getD ((List.length_set ..).trans ((List.length_set ..).trans hc.1) ▸ nat_lt_of_ble rfl) h21,
-      set_eq_self_of_getD ((List.length_set ..).trans ((List.length_set ..).trans hc.1) ▸ nat_lt_of_ble rfl) h22]
+      set_eq_self_of_getD ((List.length_set ..).trans ((List.length_set ..).trans hc.1) ▸ nat_lt_of_ble) h21,
+      set_eq_self_of_getD ((List.length_set ..).trans ((List.length_set ..).trans hc.1) ▸ nat_lt_of_ble) h22]
   rw [hfin_pre] at hclr
   have hall_runs := sSeq_runs hset21 (sSeq_runs hR3' (sSeq_runs hsetup4 (sSeq_runs hR4' hclr)))
   have hfin := hall_runs.mono_s (le_of_eq (pass34_final_cost W B))
@@ -9731,9 +9649,9 @@ private theorem bPassTableauBody_runs (Q : Nat) (accTable : List Bool)
   change st'.2.2 = st.2.2 ++ [st.1.length + (accGates Q - 1)] at hst'_acc
   have hmid_wb : RepWstBounded B u_mid :=
     sTableauIterStep_repWstBounded Q accTable leadsTable opTable hin_w hmid_w
-  have hmid_11 : u_mid.getD 11 0 = w4 := by rw [hmid_lo 11 (nat_le_of_ble rfl) (nat_ne_of_beq rfl)]; exact hin_11
-  have hmid_12 : u_mid.getD 12 0 = g4 := by rw [hmid_lo 12 (nat_le_of_ble rfl) (nat_ne_of_beq rfl)]; exact hin_12
-  have hmid_13 : u_mid.getD 13 0 = uk.getD 13 0 := by rw [hmid_lo 13 (nat_le_of_ble rfl) (nat_ne_of_beq rfl)]; exact hin_13
+  have hmid_11 : u_mid.getD 11 0 = w4 := by rw [hmid_lo 11 nat_le_of_ble nat_ne_of_beq]; exact hin_11
+  have hmid_12 : u_mid.getD 12 0 = g4 := by rw [hmid_lo 12 nat_le_of_ble nat_ne_of_beq]; exact hin_12
+  have hmid_13 : u_mid.getD 13 0 = uk.getD 13 0 := by rw [hmid_lo 13 nat_le_of_ble nat_ne_of_beq]; exact hin_13
   rw [hin_18] at hmid_18
   have hst'_le : st'.1.length ≤ B := by omega
   have hmid_sum : u_mid.sum ≤ 14 * B := by
@@ -9761,13 +9679,13 @@ private theorem bPassTableauBody_runs (Q : Nat) (accTable : List Bool)
       have hdiff : st'.1.length - g4 = iterStepGates Q T M := by
         rw [hst'_len, hst_len_M, hk0, Nat.zero_mul, Nat.add_zero]; omega
       rw [hdiff] at hsub
-      exact (sIfLt32_true OBlock.nop hmid_c19.1 rfl (by omega) hlt10
+      exact (sIfLt32_true OBlock.nop hmid_c19.1 rfl hlt10
         (sSeq_runs hcp hsub)).mono_s (by rw [gateStep_eq]; omega)
     · have hnlt10 : ¬(u_mid.getD 18 0 < u_mid.getD 10 0) := by rw [hmid_18, hmid_p.r10]; omega
       have h13_eq : u_mid.getD 13 0 = iterStepGates Q T M := by rw [hmid_13, h13_M]; simp [hk0]
-      have hu_eq : u_end = u_mid := set_eq_self_of_getD (hmid_c19.1 ▸ nat_lt_of_ble rfl) h13_eq
+      have hu_eq : u_end = u_mid := set_eq_self_of_getD (hmid_c19.1 ▸ nat_lt_of_ble) h13_eq
       rw [hu_eq]
-      exact (sIfLt32_false _ hmid_c19.1 rfl (by omega) hnlt10
+      exact (sIfLt32_false _ hmid_c19.1 rfl hnlt10
         (sSkip_runs hmid_c19.1 (by omega))).mono_s (by rw [gateStep_eq]; omega)
   set uk1 := u_end.set 18 0
   have hend_18 : u_end.getD 18 0 = k := by dsimp [u_end]; rw [getD_set_ne_b rfl]; exact hmid_18
@@ -9866,7 +9784,7 @@ private theorem bPassTableau_runs (Q : Nat) (accTable : List Bool)
   obtain ⟨u_tab, hfr, hInvT⟩ := bForRangeRel_runs
     (idx := 18) (bound := 4) (x := x) (Bbody := bPassTableauBody Q accTable leadsTable opTable emit)
     (u0 := u0) (c_step := (iterCostUnits Q T M + 1) * GateStep B) (peak := peak)
-    (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (nat_ne_of_beq rfl) Inv (fun k => BuilderOut emit hdr (stAt k).1) hInv0
+    nat_lt_of_ble nat_lt_of_ble nat_ne_of_beq Inv (fun k => BuilderOut emit hdr (stAt k).1) hInv0
     (fun k hk uk hik => by
       rw [hu0_4] at hk
       obtain ⟨hk_c19, hk_p, _, hk_wb, hk_1, hk_11, hk_12, hk_13, hk_18, hk_len, _⟩ := hik
@@ -9891,7 +9809,7 @@ private theorem bPassTableau_runs (Q : Nat) (accTable : List Bool)
       obtain ⟨uk1, hbody, h1_c19, h1_p, h1_w, h1_wb, h1_1, h1_11, h1_12, h1_13, h1_18, hlen1, hacc1⟩ :=
         bPassTableauBody_runs Q accTable leadsTable opTable emit (B := B) (k := k) (w4 := w4)
           (g4 := gs4.length) (x := x) (hdr := hdr) (W := W) (T := T) (st := stAt k) (uk := uk)
-          (peak := peak) hk_c19 hk_p hk_w hk_wb hk_1 hk_11 hk_12 hk_13 hk_len hk hw4_le hg_step_le hpeak
+          hk_c19 hk_p hk_w hk_wb hk_1 hk_11 hk_12 hk_13 hk_len hk hw4_le hg_step_le hpeak
       have hst_eq : sTableauIterStep Q accTable leadsTable opTable T (stAt k) = stAt (k + 1) := (hst_succ k).symm
       rw [hst_eq] at hbody h1_w h1_1 hlen1 hacc1
       refine ⟨uk1, hbody, h1_c19, h1_p, h1_w, h1_wb, h1_1, h1_11, h1_12, ?_, h1_18, ?_, ?_⟩
@@ -9949,31 +9867,32 @@ private theorem bPassR7Sel_runs (emit : Bool) {B W L : Nat}
     rSel.2 = rSel.1.length - 1 := by
   have hc27 : CleanFrom 27 u := hc.mono_b rfl
   have hgs_pos := gateStep_ge_200 B
+  have h2B : 2 ≤ B := Nat.le_trans (Nat.le_add_right 2 _) hbndW
+  have h1B : 1 ≤ B := Nat.le_trans (by decide) h2B
+  have hgs4_2 : 1 + GateStep B ≤ 4 * GateStep B := by omega
+  have hgs4_3 : 1 + (1 + GateStep B) ≤ 4 * GateStep B := by omega
   by_cases hW0 : W = 0
   · have hlt2 : u.getD 2 0 < u.getD 10 0 := by rw [h2, hW0, h10]; exact Nat.zero_lt_one
     have ha := bEmitAnd_runs emit (B := B) (.const 1) (.const 1) trivial trivial
-      (x := x) (hdr := hdr) (gs := g) (u := u) (peak := peak) hc27 h1
-      (by dsimp [WireExpr.eval]; omega) (by dsimp [WireExpr.eval]; omega) (by omega)
+      (x := x) (hdr := hdr) (gs := g) (peak := peak) hc27 h1 h1B h1B (by omega)
     dsimp only [WireExpr.eval] at ha
     have hlen := sEmitAnd_len g 1 1
     simp only [hW0, ↓reduceIte]
-    refine ⟨(sIfLt32_true _ hc.1 rfl (by omega) hlt2 ha).mono_s
-      (by omega), hlen.1, by omega⟩
+    refine ⟨(sIfLt32_true _ hc.1 rfl hlt2 ha).mono_s hgs4_2, hlen.1, by rw [hlen.1]; exact hlen.2⟩
   · have hnlt2 : ¬(u.getD 2 0 < u.getD 10 0) := by rw [h2, h10]; omega
     have hW_pos : 0 < W := by omega
     by_cases hL0 : L = 0
     · have hlt20 : u.getD 20 0 < u.getD 10 0 := by rw [h20, hL0, h10]; exact Nat.zero_lt_one
       have hr2_0 : r2w.getD 0 0 = W + 2 := by rw [hr2w, getD_map_range _ hW_pos]; omega
       have hn := bEmitNot_runs emit (B := B) (.regAdd 2 2) (safe_regAdd_b rfl)
-        (x := x) (hdr := hdr) (gs := g) (u := u) (peak := peak) hc27 h1
+        (x := x) (hdr := hdr) (gs := g) (peak := peak) hc27 h1
         (by dsimp [WireExpr.eval]; rw [h2]; omega) (by omega)
       dsimp only [WireExpr.eval] at hn
       rw [h2, ← hr2_0] at hn
       have hlen := sEmitNot_len g (r2w.getD 0 0)
       simp only [hW0, hL0, ↓reduceIte]
-      refine ⟨(sIfLt32_false _ hc.1 rfl (by omega) hnlt2
-        (sIfLt32_true _ hc.1 rfl (by omega) hlt20 hn)).mono_s
-        (by omega), hlen.1, by omega⟩
+      refine ⟨(sIfLt32_false _ hc.1 rfl hnlt2
+        (sIfLt32_true _ hc.1 rfl hlt20 hn)).mono_s hgs4_3, hlen.1, by rw [hlen.1]; exact hlen.2⟩
     · have hnlt20 : ¬(u.getD 20 0 < u.getD 10 0) := by rw [h20, h10]; omega
       by_cases hLW : L < W
       · have hltLW : u.getD 20 0 < u.getD 2 0 := by rw [h20, h2]; exact hLW
@@ -9986,7 +9905,7 @@ private theorem bPassR7Sel_runs (emit : Bool) {B W L : Nat}
         rw [h1] at hcp21
         set u1 := u.set 21 g.length
         have hu1_c27 : CleanFrom 27 u1 := ((hc.mono_b (k₂ := 22) rfl).set_lt_b rfl _).mono_b rfl
-        have hu1_sum : u1.sum ≤ u.sum + B := by have := sum_set_le_add u 21 g.length; dsimp only [u1]; omega
+        have hu1_sum : u1.sum ≤ u.sum + B := sum_set_le_of 21 (le_refl _) (by omega)
         have hn := bEmitNot_runs emit (B := B) (.reg2Add 2 20 2)
           (safe_reg2Add_b rfl) (x := x) (hdr := hdr) (gs := g)
           (u := u1) (peak := peak) hu1_c27 ((getD_set_ne_b rfl _).trans h1)
@@ -9998,8 +9917,8 @@ private theorem bPassR7Sel_runs (emit : Bool) {B W L : Nat}
         have hgn1 : gn.1.length = g.length + 1 := hgn_len.1
         set u2 := u1.set 1 gn.1.length
         have hu2_c27 : CleanFrom 27 u2 := hu1_c27.set_lt_b rfl _
-        have hu2_sum : u2.sum ≤ u.sum + 2 * B := by
-          have := sum_set_le_add u1 1 gn.1.length; dsimp only [u2]; omega
+        have hu2_sum : u2.sum ≤ u.sum + 2 * B :=
+          (sum_set_le_of 1 hu1_sum (by omega : gn.1.length ≤ B)).trans (by omega)
         have ha := bEmitAnd_runs emit (B := B) (.reg2Add 2 20 1) (.regAdd 21 0)
           (safe_reg2Add_b rfl) (safe_regAdd_b rfl)
           (x := x) (hdr := hdr) (gs := gn.1) (u := u2) (peak := peak) hu2_c27 (getD_set_same32 hu1_c27.1 rfl _)
@@ -10013,30 +9932,31 @@ private theorem bPassR7Sel_runs (emit : Bool) {B W L : Nat}
         have hrS1 : rS.1.length = gn.1.length + 1 := hrS_len.1
         have hrS2 : rS.2 = gn.1.length := hrS_len.2
         have hclr21 := sClear32_b (j := 21) (x := x) (u := u2.set 1 rS.1.length)
-          (out := BuilderOut emit hdr rS.1) (peak := peak) ha.len_out rfl ha.sum_out
+          (out := BuilderOut emit hdr rS.1) ha.len_out rfl ha.sum_out
         rw [show (u2.set 1 rS.1.length).set 21 0 = u.set 1 rS.1.length from by
           dsimp only [u2, u1]; rw [List.set_set]; exact cf_set1_b hc _ _ rfl] at hclr21
+        have hcost_LW : 1 + (1 + (1 + ((4 + 3 * g.length) + (GateStep B + (GateStep B + 1))))) ≤ 4 * GateStep B := by
+          have := gateStep_eq B; omega
         simp only [hW0, hL0, hLW, ↓reduceIte]
-        refine ⟨(sIfLt32_false _ hc.1 rfl (by omega) hnlt2
-          (sIfLt32_false _ hc.1 rfl (by omega) hnlt20
-            (sIfLt32_true _ hc.1 rfl (by omega) hltLW
-              (sSeq_runs hcp21 (sSeq_runs hn (sSeq_runs ha hclr21)))))).mono_s
-          (by rw [gateStep_eq]; omega), by omega, by omega⟩
+        refine ⟨(sIfLt32_false _ hc.1 rfl hnlt2
+          (sIfLt32_false _ hc.1 rfl hnlt20
+            (sIfLt32_true _ hc.1 rfl hltLW
+              (sSeq_runs hcp21 (sSeq_runs hn (sSeq_runs ha hclr21)))))).mono_s hcost_LW,
+          by rw [hrS1, hgn1, Nat.add_assoc], by rw [hrS2, hrS1]; rfl⟩
       · have hnltLW : ¬(u.getD 20 0 < u.getD 2 0) := by rw [h20, h2]; exact hLW
         have hWm1 : W - 1 < W := by omega
         have hr2_Wm1 : r2w.getD (W - 1) 0 = 2 * W + 1 := by rw [hr2w, getD_map_range _ hWm1]; omega
         have ha := bEmitAnd_runs emit (B := B) (.regAdd 6 1) (.const 1)
           (safe_regAdd_b rfl) trivial (x := x) (hdr := hdr) (gs := g)
-          (u := u) (peak := peak) hc27 h1
+          (peak := peak) hc27 h1
           (by dsimp [WireExpr.eval]; rw [h6]; omega) (by dsimp [WireExpr.eval]; omega) (by omega)
         dsimp only [WireExpr.eval] at ha
         rw [h6, ← hr2_Wm1] at ha
         have hlen := sEmitAnd_len g (r2w.getD (W - 1) 0) 1
         simp only [hW0, hL0, hLW, ↓reduceIte]
-        refine ⟨(sIfLt32_false _ hc.1 rfl (by omega) hnlt2
-          (sIfLt32_false _ hc.1 rfl (by omega) hnlt20
-            (sIfLt32_false _ hc.1 rfl (by omega) hnltLW ha))).mono_s
-          (by omega), hlen.1, by omega⟩
+        refine ⟨(sIfLt32_false _ hc.1 rfl hnlt2
+          (sIfLt32_false _ hc.1 rfl hnlt20
+            (sIfLt32_false _ hc.1 rfl hnltLW ha))).mono_s (by omega), hlen.1, by rw [hlen.1]; exact hlen.2⟩
 
 attribute [irreducible] bPassR7Sel
 
@@ -10068,6 +9988,13 @@ private theorem bComputeAccWire_cost_le (k_V PWK T B : Nat) :
         _ = (T + 4) * GateStep B := by congr 1; omega
     rw [this]; exact Nat.mul_le_mul_right _ (by omega)
   omega
+
+private theorem bComputeAccWire_peak_bounds {us P L PWK T B peak : Nat}
+    (hPL2 : (P + L + 2) ^ 1 ≤ PWK) (hT : T ≤ B) (hsum_op : us + 10 * B + 6 * PWK + 32 ≤ peak) :
+    ((4 + 3 * P) + (3 + 3 * L)) + 1 ≤ 22 * PWK ∧
+    us + PWK + 4 * PWK ≤ peak ∧ us + 2 * PWK + (B + PWK) ≤ peak := by
+  have : P + L + 2 ≤ PWK := by simpa only [Nat.pow_one] using hPL2
+  repeat' apply And.intro <;> omega
 
 private theorem bComputeAccWire_runs_core (Q c_V k_V P tL wAcc PWK plk : Nat)
     {B W T L g4 isg : Nat} {x out : Word} {u : List Nat} {peak : Nat}
@@ -10102,9 +10029,9 @@ private theorem bComputeAccWire_runs_core (Q c_V k_V P tL wAcc PWK plk : Nat)
     omega
   have hgs := gateStep_ge_200 B
   have hgs_eq := gateStep_eq B
-  -- 1. reg 22 := P + L + 1
-  have hs1a := sCopy32_b (dst := 22) (src := 3) (tmp := 29) (x := x) (u := u) (out := out) (peak := peak)
-    hc.1 rfl ht29 (by omega)
+  obtain ⟨hb_22, hb_2a, hb_3a⟩ := bComputeAccWire_peak_bounds
+    (le_trans (Nat.pow_le_pow_right (by omega) (Nat.succ_pos k_V)) hPL2_le) hT_le hsum_op
+  have hs1a := sCopy32_b (dst := 22) (src := 3) (tmp := 29) (x := x) (out := out) (peak := peak) hc.1 rfl ht29 (by omega)
   rw [h3] at hs1a
   have hs1a_sum : (u.set 22 P).sum ≤ u.sum + P := sum_set_le_add u 22 P
   have hs1b := sAddReg32_b (dst := 22) (src := 20) (tmp := 29) (x := x) (u := u.set 22 P) (out := out) (peak := peak)
@@ -10113,27 +10040,27 @@ private theorem bComputeAccWire_runs_core (Q c_V k_V P tL wAcc PWK plk : Nat)
   have hs1b_sum : (u.set 22 (P + L)).sum ≤ u.sum + (P + L) := sum_set_le_add u 22 (P + L)
   have hs1c := sInc32_b (j := 22) (x := x) (u := u.set 22 (P + L)) (out := out) (peak := peak) hs1b.len_out rfl (by omega)
   rw [getD_set_same32 hc.1 rfl, List.set_set] at hs1c
-  have hs1 := (sSeq_runs (sSeq_runs hs1a hs1b) hs1c).mono_s (steps' := 22 * PWK) (by omega)
+  have hs1 := (sSeq_runs (sSeq_runs hs1a hs1b) hs1c).mono_s (steps' := 22 * PWK) hb_22
   set u1 := u.set 22 (P + L + 1)
   have hu1_sum : u1.sum ≤ u.sum + PWK := sum_set_le_of 22 (le_refl _) hPB
-  -- 2. reg 23 := (P + L + 1)^k_V
   have hu1_22 : u1.getD 22 0 = P + L + 1 := getD_set_same32 hc.1 rfl _
   have hs2 := sPowConst32_b k_V (dst := 23) (src := 22) (tmp0 := 28) (tmp1 := 29) (tmp2 := 30)
     (x := x) (u := u1) (out := out) (peak := peak) hs1.len_out rfl
     ((getD_set_ne_b rfl _).trans (hc.getD_zero_b rfl rfl)) ((getD_set_ne_b rfl _).trans ht29)
     ((getD_set_ne_b rfl _).trans (hc.getD_zero_b rfl rfl))
-    (by rw [hu1_22, show P + L + 1 + 1 = P + L + 2 from rfl]; have := Nat.mul_le_mul_left 4 hPL2_le; omega)
+    (by rw [hu1_22, show P + L + 1 + 1 = P + L + 2 from rfl]
+        exact Nat.le_trans (Nat.add_le_add hu1_sum (Nat.mul_le_mul_left 4 hPL2_le)) hb_2a)
   rw [hu1_22, ← hplk, show P + L + 1 + 1 = P + L + 2 from rfl] at hs2
   have hs2' := hs2.mono_s (Nat.mul_le_mul_left (k_V + 1) (Nat.mul_le_mul_left 20 hPL2_le))
   set u2 := u1.set 23 plk
-  have hu2_sum : u2.sum ≤ u.sum + 2 * PWK := by have := sum_set_le_of 23 hu1_sum hPL_le_PWK; dsimp only [u2]; omega
-  -- 3. reg 24 := tL = c_V * (P + L + 1)^k_V, then clear 22, 23
+  have hu2_sum : u2.sum ≤ u.sum + 2 * PWK := (sum_set_le_of 23 hu1_sum hPL_le_PWK).trans (by omega)
   have hu2_23 : u2.getD 23 0 = plk := getD_set_same32 hs1.len_out rfl _
   have hcv_prod : (c_V + 1) * plk = tL + plk := (Nat.add_one_mul c_V plk).trans (congrArg (· + plk) htL.symm)
   have hcv_cost : plk * (c_V + 2) = tL + 2 * plk := by rw [Nat.mul_add, Nat.mul_comm _ c_V, htL, Nat.mul_comm plk 2]
-  have hs3a := sAddScaledConst32_b c_V (dst := 24) (src := 23) (tmp := 29) (x := x) (u := u2) (out := out)
-    (peak := peak) hs2'.len_out rfl ((getD_set2_ne_b rfl rfl _ _).trans ht29) (by rw [hu2_23, hcv_prod]; omega)
-  rw [hu2_23, (getD_set2_ne_b rfl rfl _ _).trans (hc.getD_zero_b rfl rfl), Nat.zero_add, ← htL] at hs3a
+  have hs3a := sAddScaledConst32_b c_V (dst := 24) (src := 23) (tmp := 29) (x := x) (u := u2) (out := out) (peak := peak)
+    hs2'.len_out rfl ((getD_set2_ne_b rfl rfl ..).trans ht29)
+    (by rw [hu2_23, hcv_prod]; exact Nat.le_trans (Nat.add_le_add hu2_sum (Nat.add_le_add (le_trans htL_le_T hT_le) hPL_le_PWK)) hb_3a)
+  rw [hu2_23, (getD_set2_ne_b rfl rfl ..).trans (hc.getD_zero_b rfl rfl), Nat.zero_add, ← htL] at hs3a
   have hs3 := (sSeq_runs hs3a (sClear2_cf_b hc tL (P + L + 1) plk rfl hs3a.sum_out)).mono_s
     (steps' := 2 * PWK + GateStep B) (by rw [hcv_cost]; omega)
   clear hplk hPWK hT_eq hP hPL_pow_le hPL2_le hPL_le_PWK hPB hcv_prod hcv_cost hu2_23 hu2_sum hu1_22 hu1_sum hs1a hs1b hs1c hs1a_sum hs1b_sum hs2 hs3a htL
@@ -10167,7 +10094,7 @@ private theorem bComputeAccWire_runs_core (Q c_V k_V P tL wAcc PWK plk : Nat)
   have hs4c := sIncConst32_b (accGates Q - 1) (dst := 25) (x := x) (u := u3.set 25 (g4 + tL * isg))
     (out := out) (peak := peak) hs4b.len_out rfl (by omega)
   rw [getD_set_same32 hs3.len_out rfl, List.set_set, ← hwAcc] at hs4c
-  have hs4d := sClear32_b (j := 24) (x := x) (u := u3.set 25 wAcc) (out := out) (peak := peak) hs4c.len_out rfl hs4c.sum_out
+  have hs4d := sClear32_b (j := 24) (x := x) (u := u3.set 25 wAcc) (out := out) hs4c.len_out rfl hs4c.sum_out
   rw [cf_set1_b hc _ _ rfl] at hs4d
   have hs4_tail := (sSeq_runs (sSeq_runs hs4b hs4c) hs4d).mono_s (steps' := 2 * GateStep B) (by omega)
   have hall := sSeq_runs hs1 (sSeq_runs hs2' (sSeq_runs hs3 (sSeq_runs hs4a' hs4_tail)))
@@ -10294,18 +10221,14 @@ private theorem bPassR7Body_runs (Q c_V k_V : Nat) (emit : Bool)
   rw [hu3_21, hu3_25, Nat.add_zero, Nat.add_zero] at hand
   set r := sEmitAnd rSel.1 rSel.2 (accWires.getD tL 0)
   have hclr21 := sClear32_b (j := 21) (x := x) (u := u3.set 1 r.1.length)
-    (out := BuilderOut emit hdr r.1) (peak := peak) hand.len_out rfl hand.sum_out
+    (out := BuilderOut emit hdr r.1) hand.len_out rfl hand.sum_out
   have hclr25 := sClear32_b (j := 25) (x := x) (u := (u3.set 1 r.1.length).set 21 0)
-    (out := BuilderOut emit hdr r.1) (peak := peak) hclr21.len_out rfl hclr21.sum_out
+    (out := BuilderOut emit hdr r.1) hclr21.len_out rfl hclr21.sum_out
   rw [show ((u3.set 1 r.1.length).set 21 0).set 25 0 = u.set 1 r.1.length from
     cf_set2_ow hc _ _ _ _ (by decide)] at hclr25
-  have htail := (sSeq_runs hand (sSeq_runs hclr21 hclr25)).mono_s
-    (show GateStep B + (1 + 1) ≤ 2 * GateStep B by omega)
-  have hall := sSeq_runs hsel (sSeq_runs hsave21 (sSeq_runs hcomp htail))
-  refine hall.mono_s ?_
-  change 4 * GateStep B + (GateStep B + (((k_V + 2) * (22 * PWK) + (T + 8) * GateStep B) + 2 * GateStep B)) ≤
-    (k_V + 2) * (22 * PWK) + (T + 15) * GateStep B
-  ring_nf; omega
+  have htail := (sSeq_runs hand (sSeq_runs hclr21 hclr25)).mono_s (steps' := 2 * GateStep B) (by have := gs_pos B; omega)
+  exact (sSeq_runs hsel (sSeq_runs hsave21 (sSeq_runs hcomp htail))).mono_s
+    (bPassR7Body_cost_le ((k_V + 2) * (22 * PWK)) T (GateStep B))
 
 attribute [irreducible] bPassR7Body
 
@@ -10366,7 +10289,7 @@ private theorem sEmitList_step7_spec (W : Nat) (gs6 : List sGateT) (r2w : List N
               have hk_le : k ≤ W := by omega
               simp [hW0, hk0, hkW, hk1W, hk_le]; omega
             · have hk_eq : k = W := by omega
-              subst hk_eq; simp [hW0, hk0]; omega
+              subst hk_eq; simp [hW0]; omega
       · rw [ih2, List.map_append, List.map_cons, List.map_nil, hsl2, ih1]
         congr 1; congr 1
         by_cases hW0 : W = 0
@@ -10381,7 +10304,7 @@ private theorem sEmitList_step7_spec (W : Nat) (gs6 : List sGateT) (r2w : List N
               have hkle : k ≤ W := by omega
               simp [hW0, hW_pos, hk0, hkW, hkne, hkle]; omega
             · have hk_eq : k = W := by omega
-              subst hk_eq; simp [hW0, hW_pos, hk0]; omega
+              subst hk_eq; simp [hW0, hW_pos]; omega
 
 private def bPassR8Body (emit : Bool) : OBlock 1 :=
   (sIfLt 32 20 2
@@ -10410,7 +10333,17 @@ private theorem bPassR8Body_runs (emit : Bool) {B W L base7 wAccIn : Nat}
   set wElem := if 0 < W ∧ L = W then base7 + 3 * W else base7 + 3 * L + 1
   set r := sEmitOr g wAccIn wElem
   have hc26 : CleanFrom 26 u := hc.mono_b rfl
-  have hgs_pos := gateStep_ge_200 B
+  have hpeak4 : u.sum + 4 * B + 8 ≤ peak := peak_k (by decide) (by decide) hsum
+  have hor_p1 : wElem = base7 + 3 * L + 1 →
+      SRuns 32 x (bEmitOr emit (.regAdd 18 0) (.regAdd 17 1))
+        u (BuilderOut emit hdr g) (5 * GateStep B) peak (u.set 1 r.1.length) (BuilderOut emit hdr r.1) := by
+    intro hwElem
+    have hor := bEmitOr_runs emit (B := B) (.regAdd 18 0) (.regAdd 17 1)
+      (safe_regAdd_b rfl) (safe_regAdd_b rfl) (x := x) (hdr := hdr) (gs := g)
+      (peak := peak) hc26 h1 hg_le
+      (by dsimp [WireExpr.eval]; rw [h18]; exact hw_in_le)
+      (by dsimp [WireExpr.eval]; rw [h17]; exact hbase_le) hpeak4
+    dsimp only [WireExpr.eval] at hor; rw [h18, h17, Nat.add_zero, ← hwElem] at hor; exact hor
   have hor_branch : SRuns 32 x
       (sIfLt 32 20 2
         (bEmitOr emit (.regAdd 18 0) (.regAdd 17 1))
@@ -10421,73 +10354,49 @@ private theorem bPassR8Body_runs (emit : Bool) {B W L base7 wAccIn : Nat}
       (u.set 1 r.1.length) (BuilderOut emit hdr r.1) := by
     by_cases hltLW : L < W
     · have hlt : u.getD 20 0 < u.getD 2 0 := by rw [h20, h2]; exact hltLW
-      have hwElem : wElem = base7 + 3 * L + 1 := by dsimp [wElem]; simp [ Nat.ne_of_lt hltLW ]
-      have hor := bEmitOr_runs emit (B := B) (.regAdd 18 0) (.regAdd 17 1)
-        (safe_regAdd_b rfl) (safe_regAdd_b rfl) (x := x) (hdr := hdr) (gs := g)
-        (u := u) (peak := peak) hc26 h1 hg_le
-        (by dsimp [WireExpr.eval]; rw [h18]; omega)
-        (by dsimp [WireExpr.eval]; rw [h17]; omega) (by omega)
-      dsimp only [WireExpr.eval] at hor
-      rw [h18, h17, Nat.add_zero, ← hwElem] at hor
-      exact (sIfLt32_true _ hc.1 rfl (by omega) hlt hor).mono_s
-        (by omega)
+      have hwElem : wElem = base7 + 3 * L + 1 := by dsimp [wElem]; simp only [Nat.ne_of_lt hltLW, and_false, ↓reduceIte]
+      exact (sIfLt32_true _ hc.1 rfl hlt (hor_p1 hwElem)).mono_s (by have := gs_pos B; omega)
     · have hnlt : ¬(u.getD 20 0 < u.getD 2 0) := by rw [h20, h2]; exact hltLW
-      have hLeqW : L = W := by omega
+      have hLeqW : L = W := Nat.le_antisymm hLW (Nat.le_of_not_lt hltLW)
       by_cases hW0 : W = 0
       · have hltW0 : u.getD 2 0 < u.getD 10 0 := by rw [h2, hW0, h10]; exact Nat.zero_lt_one
-        have hwElem : wElem = base7 + 3 * L + 1 := by dsimp [wElem]; simp [hW0]
-        have hor := bEmitOr_runs emit (B := B) (.regAdd 18 0) (.regAdd 17 1)
-          (safe_regAdd_b rfl) (safe_regAdd_b rfl) (x := x) (hdr := hdr) (gs := g)
-          (u := u) (peak := peak) hc26 h1 hg_le
-          (by dsimp [WireExpr.eval]; rw [h18]; omega)
-          (by dsimp [WireExpr.eval]; rw [h17]; omega) (by omega)
-        dsimp only [WireExpr.eval] at hor
-        rw [h18, h17, Nat.add_zero, ← hwElem] at hor
-        exact (sIfLt32_false _ hc.1 rfl (by omega) hnlt
-          (sIfLt32_true _ hc.1 rfl (by omega) hltW0 hor)).mono_s
-          (by omega)
-      · have hnltW0 : ¬(u.getD 2 0 < u.getD 10 0) := by rw [h2, h10]; omega
-        have hW_pos : 0 < W := by omega
-        have hwElem : wElem = base7 + 3 * L := by dsimp [wElem]; simp [hW_pos, hLeqW]
+        have hwElem : wElem = base7 + 3 * L + 1 := by dsimp [wElem]; simp only [hW0, Nat.lt_irrefl, false_and, ↓reduceIte]
+        exact (sIfLt32_false _ hc.1 rfl hnlt (sIfLt32_true _ hc.1 rfl hltW0 (hor_p1 hwElem))).mono_s (by have := gs_pos B; omega)
+      · have hnltW0 : ¬(u.getD 2 0 < u.getD 10 0) := by rw [h2, h10]; exact Nat.not_lt_of_ge (Nat.pos_of_ne_zero hW0)
+        have hW_pos : 0 < W := Nat.pos_of_ne_zero hW0
+        have hwElem : wElem = base7 + 3 * L := by dsimp [wElem]; simp only [hW_pos, hLeqW, and_self, ↓reduceIte]
         have hor := bEmitOr_runs emit (B := B) (.regAdd 18 0) (.regAdd 17 0)
           (safe_regAdd_b rfl) (safe_regAdd_b rfl) (x := x) (hdr := hdr) (gs := g)
-          (u := u) (peak := peak) hc26 h1 hg_le
-          (by dsimp [WireExpr.eval]; rw [h18]; omega)
-          (by dsimp [WireExpr.eval]; rw [h17]; omega) (by omega)
-        dsimp only [WireExpr.eval] at hor
-        rw [h18, h17, Nat.add_zero, Nat.add_zero, ← hwElem] at hor
-        exact (sIfLt32_false _ hc.1 rfl (by omega) hnlt
-          (sIfLt32_false _ hc.1 rfl (by omega) hnltW0 hor)).mono_s
-          (by omega)
+          (peak := peak) hc26 h1 hg_le
+          (by dsimp [WireExpr.eval]; rw [h18]; exact hw_in_le)
+          (by dsimp [WireExpr.eval]; rw [h17]; exact Nat.le_trans (Nat.le_succ _) hbase_le) hpeak4
+        dsimp only [WireExpr.eval] at hor; rw [h18, h17, Nat.add_zero, Nat.add_zero, ← hwElem] at hor
+        exact (sIfLt32_false _ hc.1 rfl hnlt (sIfLt32_false _ hc.1 rfl hnltW0 hor)).mono_s (by have := gs_pos B; omega)
   have hr1 : r.1.length = g.length + 4 := (sEmitOr_len g wAccIn wElem).1
   have hr2 : r.2 = g.length + 3 := (sEmitOr_len g wAccIn wElem).2
+  have hr1_B : r.1.length ≤ B := hr1 ▸ hg_le
+  have hr2_B : r.2 ≤ B := by rw [hr2]; exact Nat.le_trans (Nat.le_add_right _ 1) hg_le
   set u1 := u.set 1 r.1.length
-  have hu1_sum : u1.sum ≤ u.sum + B := by have := sum_set_le_add u 1 r.1.length; dsimp only [u1]; omega
+  have hu1_sum : u1.sum ≤ u.sum + 1 * B := (Nat.one_mul B).symm ▸ sum_set_le_of 1 (Nat.le_refl _) hr1_B
   have hu1_1 : u1.getD 1 0 = r.1.length := getD_set_same32 hc.1 rfl _
-  have hcp18 := sCopy32_b (dst := 18) (src := 1) (tmp := 29)
-    (x := x) (u := u1) (out := BuilderOut emit hdr r.1) (peak := peak)
-    hor_branch.len_out rfl
-    (by dsimp [u1]; rw [getD_set_ne_b rfl]; exact hc.getD_zero_b rfl rfl)
-    (by rw [hu1_1]; omega)
+  let o8 := BuilderOut emit hdr r.1
+  have hcp18 := sCopy32_b (dst := 18) (src := 1) (tmp := 29) (x := x) (u := u1) (out := o8) (peak := peak)
+    hor_branch.len_out rfl (by dsimp [u1]; rw [getD_set_ne_b rfl]; exact hc.getD_zero_b rfl rfl)
+    (by rw [hu1_1]; exact Nat.le_trans (Nat.add_le_add hu1_sum (Nat.mul_le_mul_left 2 hr1_B)) (peak_mk0 nat_le_of_ble hsum))
   rw [hu1_1] at hcp18
-  have hs_cp18 := sum_set_le_add u1 18 r.1.length
-  have hdec18 := sDecOne32_b (j := 18) (x := x) (u := u1.set 18 r.1.length)
-    (out := BuilderOut emit hdr r.1) (peak := peak) hcp18.len_out rfl
-    (by omega)
+  have hdec18 := sDecOne32_b (j := 18) (x := x) (u := u1.set 18 r.1.length) (out := o8) hcp18.len_out rfl
+    (Nat.le_trans (sum_set_le_of 18 hu1_sum hr1_B) (peak_m1 nat_le_of_ble hsum))
   rw [getD_set_same32 hor_branch.len_out rfl, List.set_set] at hdec18
-  have hr2_eq : r.1.length - 1 = r.2 := by omega
+  have hr2_eq : r.1.length - 1 = r.2 := by rw [hr1, hr2]; rfl
   rw [hr2_eq] at hdec18
-  have hs_dec18 := sum_set_le_add u1 18 r.2
-  have hinc17 := sIncConst32_b 3 (dst := 17) (x := x) (u := u1.set 18 r.2)
-    (out := BuilderOut emit hdr r.1) (peak := peak) hdec18.len_out rfl
-    (by omega)
+  have hinc17 := sIncConst32_b 3 (dst := 17) (x := x) (u := u1.set 18 r.2) (out := o8) hdec18.len_out rfl
+    (Nat.le_trans (Nat.add_le_add_right (sum_set_le_of 18 hu1_sum hr2_B) 3) (peak_m1_c nat_le_of_ble nat_le_of_ble hsum))
   have hu18_17 : (u1.set 18 r.2).getD 17 0 = base7 + 3 * L := by
     dsimp [u1]; rw [getD_set_ne_b rfl, getD_set_ne_b rfl]; exact h17
-  have h17_succ : (base7 + 3 * L) + 3 = base7 + 3 * (L + 1) := by omega
+  have h17_succ : (base7 + 3 * L) + 3 = base7 + 3 * (L + 1) := by rw [Nat.mul_add, Nat.mul_one, Nat.add_assoc]
   rw [hu18_17, h17_succ] at hinc17
-  have htail := (sSeq_runs (sSeq_runs hcp18 hdec18) hinc17).mono_s
-    (show ((4 + 3 * r.1.length) + 1) + 3 ≤ GateStep B by rw [gateStep_eq]; omega)
-  exact (sSeq_runs hor_branch htail).mono_s (by omega)
+  have htail := (sSeq_runs (sSeq_runs hcp18 hdec18) hinc17).mono_s (steps' := GateStep B) (by unfold GateStep; omega)
+  exact (sSeq_runs hor_branch htail).mono_s (Nat.succ_mul 6 _).symm.le
 
 attribute [irreducible] bPassR8Body
 
@@ -10574,7 +10483,7 @@ private theorem pass67_r7_step (Q c_V k_V : Nat) (emit : Bool)
     (by change ui.sum + 14 * B + 6 * PWK + 48 ≤ peak; dsimp only [PWK, P]; omega)
   change SRuns 32 x (bPassR7Body Q c_V k_V emit) ui (BuilderOut emit hdr g) _ peak
     (ui.set 1 (step7 g L).1.length) (BuilderOut emit hdr (step7 g L).1) at hbody
-  rw [list_set_1_comm (nat_ne_of_beq rfl)] at hbody
+  rw [list_set_1_comm nat_ne_of_beq] at hbody
   have hnext_eq : (step7 g L).1 = (sEmitList gs6 (List.range (L + 1)) step7).1 := by
     rw [List.range_succ, sEmitList_snoc]
   have hn_lt : (step7 g L).1.length ≤ gs6.length + 3 * W + 2 :=
@@ -10583,6 +10492,10 @@ private theorem pass67_r7_step (Q c_V k_V : Nat) (emit : Bool)
   have hsum_end : ((u3.set 1 (step7 g L).1.length).set 20 L).sum + 1 ≤ peak := by
     have hs := sum_set2_le_of 1 20 hu3_sum hnext_le ((Nat.le_of_lt_succ hL).trans (by omega : W ≤ B)); omega
   exact ⟨hbody, hsum_end⟩
+
+private theorem sum_set_zero_le {l : List Nat} (i : Nat) {M : Nat} (hl : l.sum ≤ M) :
+    (l.set i 0).sum ≤ M :=
+  (sum_set_le_of i hl (Nat.zero_le _)).trans (Nat.add_zero _).le
 
 private theorem bPassSuffix67_runs (Q : Nat) (accTable : List Bool) (c_V k_V : Nat) (emit : Bool)
     {B W T w4 g4 isg : Nat} {x hdr : Word} {r2w : List Nat}
@@ -10637,8 +10550,8 @@ private theorem bPassSuffix67_runs (Q : Nat) (accTable : List Bool) (c_V k_V : N
   have hu_sum : u.sum ≤ 14 * B := by
     have hs := repParams_clean19_sum hc hp hwb
     rw [h1, h11, h12, h13, h18] at hs; dsimp only [P] at hbndM; omega
-  have hacc := bEmitAcceptFromTable_runs Q accTable emit (B := B) (hdr := hdr)
-    (W := W) (T := T) (wst := r5_wst) (gs := gs5) (u := u) (peak := peak)
+  have hacc := bEmitAcceptFromTable_runs Q accTable emit (hdr := hdr)
+    (wst := r5_wst) (gs := gs5) (peak := peak)
     hc hp hw h1 (by omega) (by omega)
   dsimp only at hacc
   set r6 := sEmitAcceptFromTable Q accTable gs5 r5_wst.1 r5_wst.2.1.2.1 r5_wst.2.2.2.1
@@ -10653,23 +10566,19 @@ private theorem bPassSuffix67_runs (Q : Nat) (accTable : List Bool) (c_V k_V : N
     congr 1; congr 1; omega
   set u1 := u.set 1 r6.1.length
   have hu1_sum : u1.sum ≤ 15 * B := by have := sum_set_le_add u 1 r6.1.length; dsimp only [u1]; omega
-  have hc14 := sClear32_b (j := 14) (x := x) (u := u1) (out := BuilderOut emit hdr r6.1)
-    (peak := peak) hacc.len_out rfl hacc.sum_out
+  have hc14 := sClear32_b (j := 14) (x := x) (out := BuilderOut emit hdr r6.1)
+    hacc.len_out rfl hacc.sum_out
   have hc15 := sClear32_b (j := 15) (x := x) (u := u1.set 14 0) (out := BuilderOut emit hdr r6.1)
-    (peak := peak) hc14.len_out rfl hc14.sum_out
+    hc14.len_out rfl hc14.sum_out
   have hc16 := sClear32_b (j := 16) (x := x) (u := (u1.set 14 0).set 15 0) (out := BuilderOut emit hdr r6.1)
-    (peak := peak) hc15.len_out rfl hc15.sum_out
+    hc15.len_out rfl hc15.sum_out
   have hc17 := sClear32_b (j := 17) (x := x) (u := ((u1.set 14 0).set 15 0).set 16 0)
-    (out := BuilderOut emit hdr r6.1) (peak := peak) hc16.len_out rfl hc16.sum_out
+    (out := BuilderOut emit hdr r6.1) hc16.len_out rfl hc16.sum_out
   have hclrs := (sSeq_runs hc14 (sSeq_runs hc15 (sSeq_runs hc16 hc17))).mono_s
-    (show 1 + (1 + (1 + 1)) ≤ GateStep B by omega)
+    (Nat.le_trans (by decide) (gateStep_ge_200 B))
   set u2 := (((u1.set 14 0).set 15 0).set 16 0).set 17 0
-  have hu2_sum : u2.sum ≤ 15 * B := by
-    have s14 := sum_set_le_add u1 14 0
-    have s15 := sum_set_le_add (u1.set 14 0) 15 0
-    have s16 := sum_set_le_add ((u1.set 14 0).set 15 0) 16 0
-    have s17 := sum_set_le_add (((u1.set 14 0).set 15 0).set 16 0) 17 0
-    dsimp only [u2]; omega
+  have hu2_sum : u2.sum ≤ 15 * B :=
+    sum_set_zero_le 17 (sum_set_zero_le 16 (sum_set_zero_le 15 (sum_set_zero_le 14 hu1_sum)))
   have hu2_c14 : CleanFrom 14 u2 := suffix67_clean14 hc h18 r6.1.length
   have hu2_p : RepParams x W T u2 :=
     ((((hp.set_ne_b rfl _).set_ne_b rfl 0).set_ne_b rfl 0).set_ne_b rfl 0).set_ne_b rfl 0
@@ -10681,17 +10590,16 @@ private theorem bPassSuffix67_runs (Q : Nat) (accTable : List Bool) (c_V k_V : N
     (out := BuilderOut emit hdr r6.1) (peak := peak) hu2_c14.1 rfl (hu2_c14.getD_zero_b rfl rfl)
     (by rw [hu2_p.r2]; omega)
   rw [hu2_p.r2] at hcp14
-  have hs_cp14 := sum_set_le_add u2 14 W
   have hinc14 := sInc32_b (j := 14) (x := x) (u := u2.set 14 W) (out := BuilderOut emit hdr r6.1)
-    (peak := peak) hcp14.len_out rfl (by omega)
+    (peak := peak) hcp14.len_out rfl (by have := sum_set_le_of (v := W) 14 hu2_sum (by omega : W ≤ B); omega)
   rw [getD_set_same32 hu2_c14.1 rfl, List.set_set] at hinc14
-  have hs_inc14 := sum_set_le_add u2 14 (W + 1)
   have hcp15 := sCopy32_b (dst := 15) (src := 1) (tmp := 29) (x := x) (u := u2.set 14 (W + 1))
     (out := BuilderOut emit hdr r6.1) (peak := peak) hinc14.len_out rfl
-    ((getD_set_ne_b rfl _).trans (hu2_c14.getD_zero_b rfl rfl)) (by rw [getD_set_ne_b rfl, hu2_1]; omega)
+    ((getD_set_ne_b rfl _).trans (hu2_c14.getD_zero_b rfl rfl))
+    (by rw [getD_set_ne_b rfl, hu2_1]; have := sum_set_le_of (v := W + 1) 14 hu2_sum (by omega : W + 1 ≤ B); omega)
   rw [getD_set_ne_b rfl, hu2_1] at hcp15
   have hsetup67 := (sSeq_runs (sSeq_runs hcp14 hinc14) hcp15).mono_s
-    (show ((4 + 3 * W) + 1) + (4 + 3 * r6.1.length) ≤ 2 * GateStep B by rw [gateStep_eq]; omega)
+    (steps' := 2 * GateStep B) (by have := gateStep_eq B; omega)
   set u3 := (u2.set 14 (W + 1)).set 15 r6.1.length
   have hu3_c16 : CleanFrom 16 u3 :=
     (((hu2_c14.mono_b (k₂ := 15) rfl).set_lt_b rfl (W + 1)).mono_b (k₂ := 16) rfl).set_lt_b rfl r6.1.length
@@ -10714,7 +10622,7 @@ private theorem bPassSuffix67_runs (Q : Nat) (accTable : List Bool) (c_V k_V : N
   set c7 := (k_V + 2) * (22 * PWK) + (T + 15) * GateStep B
   have hR7 := bForRangeEmitList_runs (idx := 20) (bound := 14) (bPassR7Body Q c_V k_V emit) step7
     (emit := emit) (x := x) (hdr := hdr) (gs := r6.1) (u := u3) (c_step := c7) (peak := peak)
-    (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (nat_ne_of_beq rfl) (nat_ne_of_beq rfl) (nat_ne_of_beq rfl)
+    nat_lt_of_ble nat_lt_of_ble nat_ne_of_beq nat_ne_of_beq nat_ne_of_beq
     hu3_c16.1 hu3_1 (hu3_c16.getD_zero_b rfl rfl) (by omega)
     (pass67_r7_step Q c_V k_V emit hu3_c16 hu3_p hu3_1 hu3_12 hu3_13 hu3_14 hr2w haccW_eq hT_eq
       hbndW (by rw [← hgs5_len]; omega) hT_le hisg_le (by rw [hr6_1]; omega) hu3_sum hpeak)
@@ -10731,7 +10639,7 @@ private theorem bPassSuffix67_runs (Q : Nat) (accTable : List Bool) (c_V k_V : N
     (getD_set_ne_b rfl _).trans hu3_12,
     (getD_set_ne_b rfl _).trans hu3_13,
     (getD_set_ne_b rfl _).trans hu3_14,
-    (getD_set_ne_b rfl _).trans (getD_set_same32 (by simp [hu2_c14.1]) rfl _),
+    (getD_set_ne_b rfl _).trans (getD_set_same32 hinc14.len_out rfl _),
     hr7_spec.1 ▸ step7_len_le r6.1.length W (W + 1) (Nat.le_refl _),
     hr7_spec.2⟩
 
@@ -10863,8 +10771,8 @@ private theorem bPassSuffix89_runs (emit : Bool) {B W T w4 base7 : Nat}
   let out8At : Nat → Word := fun k => BuilderOut emit hdr (anyAt k).1
   have hu8_0 : u.set 17 base7 = u8At 0 := by
     dsimp only [u8At]; rw [hany0]; dsimp only
-    rw [set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble rfl) h1,
-        set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble rfl) (hc.getD_zero_b rfl rfl)]; simp
+    rw [set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble) h1,
+        set_eq_self_of_getD (hc.1 ▸ nat_lt_of_ble) (hc.getD_zero_b rfl rfl)]; simp
   rw [hu8_0] at hcp17
   have hu8_14 : (u8At 0).getD 14 0 = W + 1 := by
     dsimp only [u8At]; rw [getD_set_ne_b rfl, getD_set_ne_b rfl, getD_set_ne_b rfl]; exact h14
@@ -10874,7 +10782,7 @@ private theorem bPassSuffix89_runs (emit : Bool) {B W T w4 base7 : Nat}
       by dsimp only [u8At]; rw [getD_set_ne_b rfl, getD_set_ne_b rfl, getD_set_ne_b rfl]; exact hc.getD_zero_b rfl rfl,
       by dsimp only [u8At]; rw [getD_set_ne_b rfl, getD_set_ne_b rfl, getD_set_ne_b rfl, h14, hu8_14]⟩
   have hR8 := bForRangeClean_runs (idx := 20) (bound := 14) (x := x) (Bbody := bPassR8Body emit)
-    (c_step := 7 * GateStep B) (peak := peak) (nat_lt_of_ble rfl) (nat_lt_of_ble rfl) (nat_ne_of_beq rfl)
+    (c_step := 7 * GateStep B) nat_lt_of_ble nat_lt_of_ble nat_ne_of_beq
     u8At out8At rfl hinv8 hcp17.sum_out (pass89_r8_step emit hc hp h14 hbase_le hgs7_le hsum)
   dsimp only [out8At] at hR8; rw [hany0, hu8_14] at hR8
   set r8 := sEmitAny gs7 r7w
@@ -10920,21 +10828,14 @@ private theorem bPassSuffix89_runs (emit : Bool) {B W T w4 base7 : Nat}
   have hr9_part := (sSeq_runs hand (sSeq_runs hcp11 hdec11)).mono_s
     (show GateStep B + ((4 + 3 * r9.1.length) + 1) ≤ 2 * GateStep B by rw [gateStep_eq]; omega)
   set ua := u9.set 11 r9.2
-  have hc12 := sClear32_b (j := 12) (x := x) (u := ua) (out := BuilderOut emit hdr r9.1)
-    (peak := peak) hr9_part.len_out rfl hr9_part.sum_out
-  have hc13 := sClear32_b (j := 13) (x := x) (u := ua.set 12 0) (out := BuilderOut emit hdr r9.1)
-    (peak := peak) hc12.len_out rfl hc12.sum_out
-  have hc14 := sClear32_b (j := 14) (x := x) (u := (ua.set 12 0).set 13 0)
-    (out := BuilderOut emit hdr r9.1) (peak := peak) hc13.len_out rfl hc13.sum_out
-  have hc15 := sClear32_b (j := 15) (x := x) (u := ((ua.set 12 0).set 13 0).set 14 0)
-    (out := BuilderOut emit hdr r9.1) (peak := peak) hc14.len_out rfl hc14.sum_out
-  have hc17 := sClear32_b (j := 17) (x := x) (u := (((ua.set 12 0).set 13 0).set 14 0).set 15 0)
-    (out := BuilderOut emit hdr r9.1) (peak := peak) hc15.len_out rfl hc15.sum_out
-  have hc18 := sClear32_b (j := 18) (x := x)
-    (u := ((((ua.set 12 0).set 13 0).set 14 0).set 15 0).set 17 0)
-    (out := BuilderOut emit hdr r9.1) (peak := peak) hc17.len_out rfl hc17.sum_out
-  have hclrs := (sSeq_runs hc12 (sSeq_runs hc13 (sSeq_runs hc14 (sSeq_runs hc15 (sSeq_runs hc17 hc18))))).mono_s
-    (show 1 + (1 + (1 + (1 + (1 + 1)))) ≤ GateStep B by omega)
+  let o9 := BuilderOut emit hdr r9.1
+  have hc12 := sClear32_b (j := 12) (x := x) (out := o9) hr9_part.len_out rfl hr9_part.sum_out
+  have hc13 := sClear32_b (j := 13) (x := x) (u := ua.set 12 0) (out := o9) hc12.len_out rfl hc12.sum_out
+  have hc14 := sClear32_b (j := 14) (x := x) (u := (ua.set 12 0).set 13 0) (out := o9) hc13.len_out rfl hc13.sum_out
+  have hc15 := sClear32_b (j := 15) (x := x) (u := ((ua.set 12 0).set 13 0).set 14 0) (out := o9) hc14.len_out rfl hc14.sum_out
+  have hc17 := sClear32_b (j := 17) (x := x) (u := (((ua.set 12 0).set 13 0).set 14 0).set 15 0) (out := o9) hc15.len_out rfl hc15.sum_out
+  have hc18 := sClear32_b (j := 18) (x := x) (u := ((((ua.set 12 0).set 13 0).set 14 0).set 15 0).set 17 0) (out := o9) hc17.len_out rfl hc17.sum_out
+  have hclrs := (sSeq_runs hc12 (sSeq_runs hc13 (sSeq_runs hc14 (sSeq_runs hc15 (sSeq_runs hc17 hc18))))).mono_s (Nat.le_trans (by decide) (gs_pos B))
   set u_out := (((((ua.set 12 0).set 13 0).set 14 0).set 15 0).set 17 0).set 18 0
   have hall := sSeq_runs (sSeq_runs hcp17 hR8') (sSeq_runs hr9_part hclrs)
   have hp_out : RepParams x W T u_out := by
@@ -11206,7 +11107,7 @@ private theorem bPass_runs (Q : Nat) (accTable : List Bool)
     bPassSuffix67_runs Q accTable c_V k_V emit (B := B) (W := W) (T := T)
       (w4 := r4.2) (g4 := r4.1.length) (isg := iterStepGates Q T M)
       (x := x) (hdr := hdr) (r2w := r2.2) (r5_wst := r5.2.1) (r5_acc := r5.2.2) (gs5 := r5.1)
-      (u := u_tab) (peak := peak)
+      (u := u_tab)
       htab_c19 htab_p htab_w htab_wb htab_1 htab_11 htab_12 htab_13 htab_18 hr2_2 hr5_acc
       hr5_len rfl hr4_2_le ha2.2.2.2.2.1 hisg_le ha2.2.2.2.2.2.1 (bPass_arith_s67_peak hpeak)
   dsimp only at hs67 h67_1 h67_15 hr7_len_le hr7_2
@@ -11240,7 +11141,7 @@ private theorem bPass_runs (Q : Nat) (accTable : List Bool)
       hs89_bnds.1 (le_trans (Nat.le_add_right _ (4 * (W + 1) + 2)) hs89_bnds.2) hr4_2_le ha2.2.2.2.2.2.2 hisg_le
   obtain ⟨u_out, hs89, hout_c12, hout_p, hout_1, hout_11⟩ :=
     bPassSuffix89_runs emit (B := B) (W := W) (T := T) (w4 := r4.2) (base7 := r6.1.length)
-      (x := x) (hdr := hdr) (r7w := r7.2) (gs7 := r7.1) (u := u67) (peak := peak)
+      (x := x) (hdr := hdr) (r7w := r7.2) (gs7 := r7.1) (u := u67)
       h67_c16 h67_p h67_1 h67_11 h67_14 h67_15 hr7_2 hr4_2_le
       hs89_bnds.1 hs89_bnds.2 (bPass_arith_s89_peak hpeak hu67_sum)
   have htup_eq : sCompileVerifierTuple Q accTable leadsTable opTable c_V k_V c_w k_w x = (2 * W, (r9.1, r9.2)) :=
@@ -11275,28 +11176,31 @@ private theorem bEmitHeaderAndReset_runs {B W T v6 v1 v11 : Nat} {x : Word} {u :
       RepParams x W T u_hdr ∧
       u_hdr.getD 1 0 = 0 := by
   have ht31 : u.getD 31 0 = 0 := hc.getD_zero_b rfl rfl
-  have hz : ∀ {j}, 12 ≤ j → j < 32 → u.getD j 0 = 0 := fun hj1 hj2 => hc.getD_zero hj1 hj2
   have hu_sum : u.sum ≤ 16 * B := by
     have hs := repParams_clean19_sum (hc.mono_b rfl) hp
-      ⟨by rw [hz (by omega) (by omega)]; exact Nat.zero_le 1,
-       by rw [hz (by omega) (by omega)], by rw [hz (by omega) (by omega)], by rw [hz (by omega) (by omega)]⟩
-    rw [h1, h11, hz (by omega) (by omega), hz (by omega) (by omega), hz (by omega) (by omega)] at hs
+      ⟨(hc.getD_zero_b (j := 14) rfl rfl).symm ▸ Nat.zero_le 1,
+       (hc.getD_zero_b (j := 15) rfl rfl).symm ▸ Nat.zero_le B,
+       (hc.getD_zero_b (j := 16) rfl rfl).symm ▸ Nat.zero_le B,
+       (hc.getD_zero_b (j := 17) rfl rfl).symm ▸ Nat.zero_le B⟩
+    rw [h1, h11, hc.getD_zero_b (j := 12) rfl rfl, hc.getD_zero_b (j := 13) rfl rfl,
+        hc.getD_zero_b (j := 18) rfl rfl] at hs
     omega
+  have h17B : u.sum + B ≤ peak := by omega
   have emitU : ∀ src v out0, u.getD src 0 = v → v ≤ B → Nat.ble (src + 1) 32 = true → Nat.beq src 31 = false →
       SRuns 32 x (sEmitUnary 32 src 31) u out0 (3 * B + 4) peak u (out0 ++ OracleCircuit.unary v) := by
     intro src v out0 hsrc hv h32 hne
     have h := sEmitUnary_runs (U := 32) (src := src) (tmp := 31) (x := x) (u := u) (out := out0)
-      (peak := peak) hc.1 (nat_lt_of_ble h32) (nat_lt_of_ble rfl) (nat_ne_of_beq hne) ht31 (by rw [hsrc]; omega)
+      (peak := peak) hc.1 (nat_lt_of_ble h32) nat_lt_of_ble (nat_ne_of_beq hne) ht31
+      (by rw [hsrc]; exact (Nat.add_le_add_left hv _).trans h17B)
     rw [hsrc] at h; exact h.mono_s (by omega)
   have he6 := emitU 6 v6 [] h6 hv6 rfl rfl
   rw [List.nil_append] at he6
   have he1 := emitU 1 v1 (OracleCircuit.unary v6) h1 hv1 rfl rfl
   have he11 := emitU 11 v11 (OracleCircuit.unary v6 ++ OracleCircuit.unary v1) h11 hv11 rfl rfl
   set hdr := OracleCircuit.unary v6 ++ OracleCircuit.unary v1 ++ OracleCircuit.unary v11
-  have hc1 := sClear32_b (j := 1) (x := x) (u := u) (out := hdr)
-    (peak := peak) hc.1 rfl (by omega)
-  have hc11 := sClear32_b (j := 11) (x := x) (u := u.set 1 0) (out := hdr)
-    (peak := peak) hc1.len_out rfl hc1.sum_out
+  have hc1 := sClear32_b (j := 1) (x := x) (out := hdr) (peak := peak) hc.1 rfl
+    ((Nat.le_add_right _ B).trans h17B)
+  have hc11 := sClear32_b (j := 11) (x := x) (u := u.set 1 0) (out := hdr) hc1.len_out rfl hc1.sum_out
   set u_hdr := (u.set 1 0).set 11 0
   have hu_hdr_c11 : CleanFrom 11 u_hdr := (hc.set_zero_any_b rfl).step_set_zero_b rfl
   have hall := sSeq_runs he6 (sSeq_runs he1 (sSeq_runs he11 (sSeq_runs hc1 hc11)))
