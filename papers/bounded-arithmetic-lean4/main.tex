@@ -290,6 +290,8 @@ In \texttt{[propext, Quot.sound]}:
 \end{enumerate}
 \end{theorem}
 
+The companion implicit-complexity modules \id{BellantoniCookSafeRecCore} and \texttt{BellantoniCook\allowbreak{}FPCharacterization} extend Coq's Bellantoni--Cook formalization (Heraud and Nowak 2011) to a choice-free five-way equivalence connecting safe recursion (\id{BCFunc}), Leivant's ramified word recurrence (\id{RamifiedRec}), $\PVone$, $\Sone$/$\ISone$, and clocked \id{BinaryMachine} transducers (\id{bellantoni_cook_fp_equivalence}, \id{bellantoni_cook_leivant_grand_synthesis}).
+
 \subsection{Buss's \texorpdfstring{$\Sone$}{S1\_2} and \texorpdfstring{$\ISone$}{IS1\_2} Witnessing into Clocked Turing Machines}
 
 In \id{BussS12WitnessingCore} and \id{BussS12Witnessing}, \texttt{BussForm ctx} formalizes first-order bounded arithmetic formulas over \texttt{PV1Term false ctx} with sharply bounded quantifiers ($\forall x \le |t|$, $\exists x \le |t|$) and general bounded quantifiers ($\forall x \le t$, $\exists x \le t$).
@@ -369,6 +371,8 @@ Every \id{T12Proof} embeds constructively into \id{S22Proof} via binary-search i
 \end{enumerate}
 \end{theorem}
 
+The companion four-module chain \texttt{BoundedArithHierarchy\-Core}, \id{Witnessing}, \id{PLSWitnessing}, and \id{Conservativity} generalizes these witnessing and conservativity results uniformly across every level $i \ge 1$ ($\mathsf{S}^i_2 \leftrightarrow \mathsf{FP}^{\Sigma^p_{i-1}}$ via \id{si2_sigma_i_b_witnessing_fp_sigmaP}, $\mathsf{T}^i_2 \leftrightarrow \mathsf{PLS}^{\Sigma^p_{i-1}}$, and Buss's $\forall\Sigma^b_{i+1}$-conservativity).
+
 \section{Relativized Separations, Approximate Counting, and Syntactic \texorpdfstring{$\TFNP$}{TFNP}}
 \label{sec:rel-tfnp}
 
@@ -447,6 +451,7 @@ Following \citet{cook1975feasibly} and \citet{krajicek1989propositional}, \textt
   \item \emph{Cubic self-reflection:} Extended Frege is sound (\id{efCodeSystem_sound}) and proves its own reflection formulas in size at most $15{,}000{,}000 \cdot (n + m + 2)^3$ (\id{ef_proves_own_reflection_cubic}).
   \item \emph{Reflection--simulation duality and $p$-optimality:} $\EF$ $p$-simulates $P$ iff $\EF$ proves $P$'s reflection in polynomial size (\id{ef_p_simulates_iff_ef_proves_rfn}), and $\EF$ is $p$-optimal iff $\EF$ proves all sound reflection formulas (\id{ef_p_optimal_iff_ef_proves_all_sound_rfn}), bridged cleanly to Cook--Reckhow optimality and $\PVone$/$\Sone$ reflection soundness.
   \item \emph{Companion equivalence across Extended, Substitution, and Circuit Frege:} Building on this hierarchy, companion published modules \texttt{ExtendedAndSubstitution\-Frege\-Basis}, \texttt{Core}, \texttt{SFToEF}, and \texttt{Equiv} prove Boolean basis invariance and choice-free (\texttt{[propext, Quot.sound]}) mutual polynomial simulations $\EF \equiv_p \mathrm{SF}_{01} \equiv_p \mathrm{SF} \equiv_p \mathrm{CF}$ (\id{ef_p_equiv_sf}, \id{ef_p_equivalent_cf}, and \id{frege_ef_sf_cf_grand_equivalence}).
+  \item \emph{Companion second-order arithmetic and quantified Frege $G_i$:} Companion modules \texttt{SecondOrder\-PSpaceExpArithCore}, \id{Definability}, and \texttt{SecondOrder\-PSpaceExpArith} formalize $U^1_2 \leftrightarrow \mathrm{PSPACE}$, $V^1_2 \leftrightarrow \mathrm{EXP}$, the Kraj\'i\v{c}ek--Pudl\'ak translation \id{u12_translates_to_poly_fullG}, and reverse-mathematics collapses (\id{v1_eq_u12_implies_p_eq_pspace}), while \id{QuantifiedFregeGCore}, \id{G0AndG1Star}, and \id{Equiv} prove $G_1^* \equiv_p \EF$ (\id{g1Star_p_equiv_ef}) alongside translations from $\Sone$ and $\Tone$ (\id{g_hierarchy_and_bounded_arith_synthesis}).
 \end{enumerate}
 
 \subsection{Feasible Interpolation and Cutting Planes Lower Bounds}
@@ -469,7 +474,7 @@ In \id{ProofComplexityGeneratorsCore} and \id{ProofComplexityGenerators}, we for
   \item $k$-round \id{gameCNF} unsatisfiability is equivalent to a circuit Student win, and pseudo-surjectivity in $\PVone$ fails to admit a $\PVonea$ KPT witness for the generic oracle generator while $\APC(\alpha)$ proves $\rwPHP(\alpha)$.
 \end{itemize}
 
-In \id{RazborovUnprovabilityCore} and \id{RazborovUnprovabilityBarrier}, \id{bounded_arithmetic_barrier} packages six unprovability results---$\Sone$ $\PVone$-refuter extraction, $\Stwo$ $\FPNP$-refuter extraction, relativized $\Sonea$ locality and escape-clause unprovability, plain oracle unprovability, $\Sonea \nvdash \WPHP(\alpha)$, and \citet{razborov1995unprovability}--\citet{razborov1997natural} PRF unprovability in $\Sone$ and $\Stwo$---and \id{four_barriers_p_vs_np_grand_synthesis} unifies relativization, natural proofs, algebrization, and bounded-arithmetic unprovability into a single audited theorem.
+In \id{RazborovUnprovabilityCore} and \id{RazborovUnprovabilityBarrier}, \id{bounded_arithmetic_barrier} packages six unprovability results---$\Sone$ $\PVone$-refuter extraction, $\Stwo$ $\FPNP$-refuter extraction, relativized $\Sonea$ locality and escape-clause unprovability, plain oracle unprovability, $\Sonea \nvdash \WPHP(\alpha)$, and \citet{razborov1995unprovability}--\citet{razborov1997natural} PRF unprovability in $\Sone$ and $\Stwo$---and \id{four_barriers_p_vs_np_grand_synthesis} unifies relativization, natural proofs, algebrization, and bounded-arithmetic unprovability into a single audited theorem. Companion published modules extend this barrier layer across three fronts: \texttt{WilkieParis\-ExpIndependence} and \texttt{PudlakFinitistic\-ConsistencyBounds} prove Wilkie--Paris $\Sone \nvdash \mathrm{Exp}$, Pudl\'ak's $\Omega(n)$ proof-length lower bound for $\mathrm{Con}_T(n)$, and G\"odel--Pudl\'ak exponential speedup (\id{wilkie_paris_pudlak_grand_synthesis}); \id{PichSanthanamUnprovCore} and \id{PichSanthanamMetaComplexity} extend lower-bound unprovability to $\APC$ and $\EFR{R}$ truth-table tautologies (\id{pich_santhanam_2021_ef_tfnp_tt_bridge}); and \id{AlgebraicNaturalProofsCore} and \id{Barrier} prove the algebraic natural-proofs barrier against $\mathsf{VP}$ and assemble the five-barrier synthesis \id{five_barriers_p_vs_np_and_vp_synthesis}.
 
 \subsection{Kraj\'i\v{c}ek's Forcing with Random Variables and Non-Standard Models}
 
