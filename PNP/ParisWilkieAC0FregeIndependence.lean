@@ -147,6 +147,22 @@ private theorem satSigmaB0_eq_satArithAtom (ρ : Nat → Nat) (σ : Nat → Word
     satSigmaB0 ρ σ φ = satArithAtom ρ (fun X => (σ X).length) φ := by
   cases φ <;> simp [SigmaB0Form.isArithAtom] at ha <;> rfl
 
+private theorem mem_exch_form {α : Type} (A₁ A₂ : List α) (φ ψ x : α)
+    (hx : x ∈ A₁ ++ φ :: ψ :: A₂) : x ∈ A₁ ++ ψ :: φ :: A₂ := by
+  rcases List.mem_append.mp hx with h1 | h2
+  · exact List.mem_append_left _ h1
+  · apply List.mem_append_right
+    rcases List.mem_cons.mp h2 with rfl | h3
+    · exact List.mem_cons_of_mem _ List.mem_cons_self
+    · rcases List.mem_cons.mp h3 with rfl | h4
+      · exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h4)
+
+private theorem satSigmaB0_update_above (σ : Nat → Word) (φ : SigmaB0Form) (ρ : Nat → Nat) (x i : Nat)
+    (h : φ.maxVar < x) : satSigmaB0 (updateEnv ρ x i) σ φ = satSigmaB0 ρ σ φ :=
+  satSigmaB0_congr_env σ φ (updateEnv ρ x i) ρ fun _ hy =>
+    updateEnv_ne ρ i (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy h))
+
 /-- **Soundness of `V0Proof` (`[propext, Quot.sound]`):**
 Every `V0Proof Γ Δ` holds semantically under every two-sorted assignment `(ρ, σ)`. -/
 theorem v0Proof_sound {Γ Δ : List SigmaB0Form} (π : V0Proof Γ Δ) :
@@ -159,49 +175,20 @@ theorem v0Proof_sound {Γ Δ : List SigmaB0Form} (π : V0Proof Γ Δ) :
       intro ρ σ h
       obtain ⟨δ, hδ, hδt⟩ := ih ρ σ h
       exact ⟨δ, List.mem_cons_of_mem _ hδ, hδt⟩
-  | contrL φ _ ih =>
-      intro ρ σ h
-      exact ih ρ σ fun γ hγ => by
-        rcases List.mem_cons.mp hγ with rfl | h1
-        · exact h γ List.mem_cons_self
-        · exact h γ h1
-  | contrR φ _ ih =>
-      intro ρ σ h
-      obtain ⟨δ, hδ, hδt⟩ := ih ρ σ h
-      rcases List.mem_cons.mp hδ with rfl | h1
-      · exact ⟨δ, List.mem_cons_self, hδt⟩
-      · exact ⟨δ, h1, hδt⟩
+  | contrL _ _ ih =>
+      intro ρ σ h; exact ih ρ σ fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ h _ List.mem_cons_self) (h γ)
+  | contrR _ _ ih =>
+      intro ρ σ h; obtain ⟨δ, hδ, hδt⟩ := ih ρ σ h
+      exact ⟨δ, (List.mem_cons.mp hδ).elim (fun e => e ▸ List.mem_cons_self) id, hδt⟩
   | exchL φ ψ _ ih =>
-      intro ρ σ h
-      refine ih ρ σ fun γ hγ => h γ ?_
-      rcases List.mem_append.mp hγ with h1 | h2
-      · exact List.mem_append_left _ h1
-      · apply List.mem_append_right
-        rcases List.mem_cons.mp h2 with rfl | h3
-        · exact List.mem_cons_of_mem _ List.mem_cons_self
-        · rcases List.mem_cons.mp h3 with rfl | h4
-          · exact List.mem_cons_self
-          · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h4)
+      intro ρ σ h; exact ih ρ σ fun γ hγ => h γ (mem_exch_form _ _ φ ψ γ hγ)
   | exchR φ ψ _ ih =>
-      intro ρ σ h
-      obtain ⟨δ, hδ, hδt⟩ := ih ρ σ h
-      refine ⟨δ, ?_, hδt⟩
-      rcases List.mem_append.mp hδ with h1 | h2
-      · exact List.mem_append_left _ h1
-      · apply List.mem_append_right
-        rcases List.mem_cons.mp h2 with rfl | h3
-        · exact List.mem_cons_of_mem _ List.mem_cons_self
-        · rcases List.mem_cons.mp h3 with rfl | h4
-          · exact List.mem_cons_self
-          · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h4)
-  | cut φ _ _ ih1 ih2 =>
-      intro ρ σ h
-      obtain ⟨δ, hδ, hδt⟩ := ih1 ρ σ h
+      intro ρ σ h; obtain ⟨δ, hδ, hδt⟩ := ih ρ σ h
+      exact ⟨δ, mem_exch_form _ _ φ ψ δ hδ, hδt⟩
+  | cut _ _ _ ih1 ih2 =>
+      intro ρ σ h; obtain ⟨δ, hδ, hδt⟩ := ih1 ρ σ h
       rcases List.mem_cons.mp hδ with rfl | hrest
-      · exact ih2 ρ σ fun γ hγ => by
-          rcases List.mem_cons.mp hγ with rfl | hγ'
-          · exact hδt
-          · exact h γ hγ'
+      · exact ih2 ρ σ fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hδt) (h γ)
       · exact ⟨δ, hrest, hδt⟩
   | constFalseL => intro ρ σ h; cases h (.const false) List.mem_cons_self
   | constTrueR => intro ρ σ _; exact ⟨.const true, List.mem_cons_self, rfl⟩
@@ -217,27 +204,16 @@ theorem v0Proof_sound {Γ Δ : List SigmaB0Form} (π : V0Proof Γ Δ) :
       cases hφ : satSigmaB0 ρ σ φ with
       | false => exact ⟨.neg φ, List.mem_cons_self, by simp [satSigmaB0, hφ]⟩
       | true =>
-          obtain ⟨δ, hδ, hδt⟩ := ih ρ σ fun γ hγ => by
-            rcases List.mem_cons.mp hγ with rfl | hγ'
-            · exact hφ
-            · exact h γ hγ'
+          obtain ⟨δ, hδ, hδt⟩ := ih ρ σ fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hφ) (h γ)
           exact ⟨δ, List.mem_cons_of_mem _ hδ, hδt⟩
   | andL₁ φ ψ _ ih =>
       intro ρ σ h
-      have hand := h (.and φ ψ) List.mem_cons_self
-      simp only [satSigmaB0, Bool.and_eq_true] at hand
-      exact ih ρ σ fun γ hγ => by
-        rcases List.mem_cons.mp hγ with rfl | hγ'
-        · exact hand.1
-        · exact h γ (List.mem_cons_of_mem _ hγ')
+      have hand := (Bool.and_eq_true _ _).mp (h (.and φ ψ) List.mem_cons_self)
+      exact ih ρ σ fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hand.1) fun hγ' => h γ (List.mem_cons_of_mem _ hγ')
   | andL₂ φ ψ _ ih =>
       intro ρ σ h
-      have hand := h (.and φ ψ) List.mem_cons_self
-      simp only [satSigmaB0, Bool.and_eq_true] at hand
-      exact ih ρ σ fun γ hγ => by
-        rcases List.mem_cons.mp hγ with rfl | hγ'
-        · exact hand.2
-        · exact h γ (List.mem_cons_of_mem _ hγ')
+      have hand := (Bool.and_eq_true _ _).mp (h (.and φ ψ) List.mem_cons_self)
+      exact ih ρ σ fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hand.2) fun hγ' => h γ (List.mem_cons_of_mem _ hγ')
   | andR φ ψ _ _ ih1 ih2 =>
       intro ρ σ h
       obtain ⟨δ₁, hδ₁, h1⟩ := ih1 ρ σ h
@@ -249,26 +225,16 @@ theorem v0Proof_sound {Γ Δ : List SigmaB0Form} (π : V0Proof Γ Δ) :
       · exact ⟨δ₁, List.mem_cons_of_mem _ hrest1, h1⟩
   | orL φ ψ _ _ ih1 ih2 =>
       intro ρ σ h
-      have hor := h (.or φ ψ) List.mem_cons_self
-      simp only [satSigmaB0, Bool.or_eq_true] at hor
-      rcases hor with h1 | h2
-      · exact ih1 ρ σ fun γ hγ => by
-          rcases List.mem_cons.mp hγ with rfl | hγ'
-          · exact h1
-          · exact h γ (List.mem_cons_of_mem _ hγ')
-      · exact ih2 ρ σ fun γ hγ => by
-          rcases List.mem_cons.mp hγ with rfl | hγ'
-          · exact h2
-          · exact h γ (List.mem_cons_of_mem _ hγ')
+      rcases (Bool.or_eq_true _ _).mp (h (.or φ ψ) List.mem_cons_self) with h1 | h2
+      · exact ih1 ρ σ fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ h1) fun hγ' => h γ (List.mem_cons_of_mem _ hγ')
+      · exact ih2 ρ σ fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ h2) fun hγ' => h γ (List.mem_cons_of_mem _ hγ')
   | orR₁ φ ψ _ ih =>
-      intro ρ σ h
-      obtain ⟨δ, hδ, hδt⟩ := ih ρ σ h
+      intro ρ σ h; obtain ⟨δ, hδ, hδt⟩ := ih ρ σ h
       rcases List.mem_cons.mp hδ with rfl | hrest
       · exact ⟨.or δ ψ, List.mem_cons_self, by simp [satSigmaB0, hδt]⟩
       · exact ⟨δ, List.mem_cons_of_mem _ hrest, hδt⟩
   | orR₂ φ ψ _ ih =>
-      intro ρ σ h
-      obtain ⟨δ, hδ, hδt⟩ := ih ρ σ h
+      intro ρ σ h; obtain ⟨δ, hδ, hδt⟩ := ih ρ σ h
       rcases List.mem_cons.mp hδ with rfl | hrest
       · exact ⟨.or φ δ, List.mem_cons_self, by simp [satSigmaB0, hδt]⟩
       · exact ⟨δ, List.mem_cons_of_mem _ hrest, hδt⟩
@@ -278,28 +244,21 @@ theorem v0Proof_sound {Γ Δ : List SigmaB0Form} (π : V0Proof Γ Δ) :
       have hall := List.all_eq_true.mp (h (.bAll x b φ) (List.mem_cons_of_mem _ List.mem_cons_self))
       have hinst : satSigmaB0 ρ σ (φ.substNum x s) = true := by
         rw [satSigmaB0_substNum]; exact hall (s.eval ρ σ) (List.mem_range.mpr hlt)
-      exact ih ρ σ fun γ hγ => by
-        rcases List.mem_cons.mp hγ with rfl | hγ'
-        · exact hinst
-        · exact h γ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hγ'))
+      exact ih ρ σ fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hinst) fun hγ' =>
+        h γ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hγ'))
   | bAllR x b φ hfresh _ ih =>
       intro ρ σ h
       cases hall : (List.range (b.eval ρ σ)).all (fun i => satSigmaB0 (updateEnv ρ x i) σ φ) with
       | true => exact ⟨.bAll x b φ, List.mem_cons_self, hall⟩
       | false =>
-          have hex : ∃ i ∈ List.range (b.eval ρ σ), satSigmaB0 (updateEnv ρ x i) σ φ = false := by
-            have h1 : ∀ l : List Nat, l.all (fun i => satSigmaB0 (updateEnv ρ x i) σ φ) = false →
-                ∃ i ∈ l, satSigmaB0 (updateEnv ρ x i) σ φ = false := by
-              intro l; induction l with
-              | nil => intro hf; cases hf
-              | cons a l ihl =>
-                  intro hf
-                  simp only [List.all_cons, Bool.and_eq_false_iff] at hf
-                  rcases hf with ha | hl
-                  · exact ⟨a, List.mem_cons_self, ha⟩
-                  · obtain ⟨j, hj, hjf⟩ := ihl hl; exact ⟨j, List.mem_cons_of_mem _ hj, hjf⟩
-            exact h1 _ hall
-          obtain ⟨i, hi, hif⟩ := hex
+          obtain ⟨i, hi, hif⟩ : ∃ i ∈ List.range (b.eval ρ σ), satSigmaB0 (updateEnv ρ x i) σ φ = false := by
+            by_contra hex
+            have ht : (List.range (b.eval ρ σ)).all (fun i => satSigmaB0 (updateEnv ρ x i) σ φ) = true :=
+              List.all_eq_true.mpr fun i hi => by
+                cases hv : satSigmaB0 (updateEnv ρ x i) σ φ with
+                | true => rfl
+                | false => exact False.elim (hex ⟨i, hi, hv⟩)
+            rw [ht] at hall; cases hall
           have hi_lt : i < b.eval ρ σ := List.mem_range.mp hi
           have hb_eq : b.eval (updateEnv ρ x i) σ = b.eval ρ σ :=
             evalLen_update_above b ρ _ x i hfresh.1
@@ -307,13 +266,10 @@ theorem v0Proof_sound {Γ Δ : List SigmaB0Form} (π : V0Proof Γ Δ) :
             rcases List.mem_cons.mp hγ with rfl | hγ'
             · simp only [satSigmaB0, NumTerm.eval, NumTerm.evalLen, updateEnv_same]
               exact decide_eq_true (by dsimp only [NumTerm.eval] at hb_eq hi_lt; rw [hb_eq]; exact hi_lt)
-            · rw [satSigmaB0_congr_env σ γ (updateEnv ρ x i) ρ fun y hy =>
-                updateEnv_ne ρ i (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (hfresh.2.1 γ hγ')))]
-              exact h γ hγ'
+            · rw [satSigmaB0_update_above σ γ ρ x i (hfresh.2.1 γ hγ')]; exact h γ hγ'
           rcases List.mem_cons.mp hδ with rfl | hrest
           · rw [hif] at hδt; cases hδt
-          · rw [satSigmaB0_congr_env σ δ (updateEnv ρ x i) ρ fun y hy =>
-              updateEnv_ne ρ i (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (hfresh.2.2 δ hrest)))] at hδt
+          · rw [satSigmaB0_update_above σ δ ρ x i (hfresh.2.2 δ hrest)] at hδt
             exact ⟨δ, List.mem_cons_of_mem _ hrest, hδt⟩
   | bExL x b φ hfresh _ ih =>
       intro ρ σ h
@@ -328,11 +284,9 @@ theorem v0Proof_sound {Γ Δ : List SigmaB0Form} (π : V0Proof Γ Δ) :
           exact decide_eq_true (by dsimp only [NumTerm.eval] at hb_eq hi_lt; rw [hb_eq]; exact hi_lt)
         · rcases List.mem_cons.mp h1 with rfl | hγ'
           · exact hit
-          · rw [satSigmaB0_congr_env σ γ (updateEnv ρ x i) ρ fun y hy =>
-              updateEnv_ne ρ i (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (hfresh.2.1 γ hγ')))]
+          · rw [satSigmaB0_update_above σ γ ρ x i (hfresh.2.1 γ hγ')]
             exact h γ (List.mem_cons_of_mem _ hγ')
-      rw [satSigmaB0_congr_env σ δ (updateEnv ρ x i) ρ fun y hy =>
-        updateEnv_ne ρ i (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (hfresh.2.2 δ hδ)))] at hδt
+      rw [satSigmaB0_update_above σ δ ρ x i (hfresh.2.2 δ hδ)] at hδt
       exact ⟨δ, hδ, hδt⟩
   | bExR x b s φ _ ih =>
       intro ρ σ h
@@ -379,11 +333,11 @@ theorem v0Proof_sound {Γ Δ : List SigmaB0Form} (π : V0Proof Γ Δ) :
   | basicEqSymm t₁ t₂ =>
       intro ρ σ h
       exact ⟨_, List.mem_cons_self, decide_eq_true (of_decide_eq_true (h _ List.mem_cons_self)).symm⟩
-  | basicEqTrans t₁ t₂ t₃ =>
+  | basicEqTrans _ _ _ =>
       intro ρ σ h
-      have h1 := of_decide_eq_true (h _ List.mem_cons_self)
-      have h2 := of_decide_eq_true (h _ (List.mem_cons_of_mem _ List.mem_cons_self))
-      exact ⟨_, List.mem_cons_self, decide_eq_true (h1.trans h2)⟩
+      exact ⟨_, List.mem_cons_self, decide_eq_true
+        ((of_decide_eq_true (h _ List.mem_cons_self)).trans
+          (of_decide_eq_true (h _ (List.mem_cons_of_mem _ List.mem_cons_self))))⟩
   | basicMemLtLen t X =>
       intro ρ σ h
       have hm := h (.mem t X) List.mem_cons_self
@@ -423,9 +377,7 @@ theorem v0Proof_sound {Γ Δ : List SigmaB0Form} (π : V0Proof Γ Δ) :
             · obtain ⟨δ', hδ', hδ't⟩ := ihs (updateEnv ρ x m) σ fun γ hγ => by
                 rcases List.mem_cons.mp hγ with rfl | hγ'
                 · exact hm
-                · rw [satSigmaB0_congr_env σ γ (updateEnv ρ x m) ρ fun y hy =>
-                    updateEnv_ne ρ m (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (hfresh.1 γ hγ')))]
-                  exact h γ hγ'
+                · rw [satSigmaB0_update_above σ γ ρ x m (hfresh.1 γ hγ')]; exact h γ hγ'
               rcases List.mem_cons.mp hδ' with rfl | hrest'
               · rw [satSigmaB0_substNum] at hδ't
                 have hupd : updateEnv (updateEnv ρ x m) x
@@ -437,8 +389,7 @@ theorem v0Proof_sound {Γ Δ : List SigmaB0Form} (π : V0Proof Γ Δ) :
                   · rw [updateEnv_ne _ _ hy, updateEnv_ne _ _ hy, updateEnv_ne _ _ hy]
                 rw [hupd] at hδ't
                 exact ⟨φ, List.mem_cons_self, Or.inl ⟨rfl, hδ't⟩⟩
-              · rw [satSigmaB0_congr_env σ δ' (updateEnv ρ x m) ρ fun y hy =>
-                  updateEnv_ne ρ m (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (hfresh.2 δ' hrest')))] at hδ't
+              · rw [satSigmaB0_update_above σ δ' ρ x m (hfresh.2 δ' hrest')] at hδ't
                 exact ⟨δ', List.mem_cons_of_mem _ hrest', Or.inr ⟨hrest', hδ't⟩⟩
             · exact ⟨δ, List.mem_cons_of_mem _ hrest, Or.inr ⟨hrest, hδt⟩⟩
       obtain ⟨δ, _, hcase⟩ := hgo (t.eval ρ σ)
@@ -610,6 +561,55 @@ private theorem steps_len_push {α : Type} {a b : List α} {x : α} (h : a = b +
     a.length = b.length + 1 := by
   rw [h, List.length_append, List.length_singleton]
 
+private def pushOrR20 {n d maxSz : Nat}
+    (bld : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz)
+    (i idx : Nat) (f₀ f₁ : AC02Formula n) (hidx : idx < 2)
+    (hget : ac0FregeGet (ac0FregeRun [] bld.steps) i = some ⟨[], [[f₀, f₁].getD idx (.const false)]⟩)
+    (hnx0 : f₀.hasNoXor = true) (hnx1 : f₁.hasNoXor = true)
+    (hd : max f₀.depth f₁.depth + 1 ≤ d) (hs : f₀.size + f₁.size + 2 ≤ maxSz) :
+    { p : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz × Nat //
+      p.1.steps = bld.steps ++ [.orR i idx [f₀, f₁] [] []] ∧
+      p.2 = bld.steps.length ∧
+      ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 = some ⟨[], [.orList [f₀, f₁]]⟩ } :=
+  bld.push (.orR i idx [f₀, f₁] [] [])
+    (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hget ⊢
+        simp only [hget, List.length_cons, List.length_nil,
+          decide_eq_true hidx, List.all_cons, List.all_nil, hnx0, hnx1, decide_true, Bool.and_true])
+    (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
+    (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
+
+private def pushAndR20 {n d maxSz : Nat}
+    (bld : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz)
+    (i₀ i₁ : Nat) (f₀ f₁ : AC02Formula n)
+    (hget0 : ac0FregeGet (ac0FregeRun [] bld.steps) i₀ = some ⟨[], [f₀]⟩)
+    (hget1 : ac0FregeGet (ac0FregeRun [] bld.steps) i₁ = some ⟨[], [f₁]⟩)
+    (hd : max f₀.depth f₁.depth + 1 ≤ d) (hs : f₀.size + f₁.size + 2 ≤ maxSz) :
+    { p : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz × Nat //
+      p.1.steps = bld.steps ++ [.andR [i₀, i₁] [f₀, f₁] [] []] ∧
+      p.2 = bld.steps.length ∧
+      ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 = some ⟨[], [.andList [f₀, f₁]]⟩ } :=
+  bld.push (.andR [i₀, i₁] [f₀, f₁] [] [])
+    (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hget0 hget1 ⊢
+        simp only [hget0, hget1, List.length_cons, List.length_nil,
+          List.all_nil, List.zip_cons_cons, List.zip_nil_right, List.all_cons, decide_true, Bool.and_true])
+    (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
+    (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
+
+private def pushNegR20 {n d maxSz : Nat}
+    (bld : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz)
+    (i : Nat) (f : AC02Formula n)
+    (hget : ac0FregeGet (ac0FregeRun [] bld.steps) i = some ⟨[f], []⟩)
+    (hd : f.depth + 1 ≤ d) (hs : f.size + 2 ≤ maxSz) :
+    { p : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz × Nat //
+      p.1.steps = bld.steps ++ [.negR i f [] []] ∧
+      p.2 = bld.steps.length ∧
+      ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 = some ⟨[], [.neg f]⟩ } :=
+  bld.push (.negR i f [] [])
+    (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hget ⊢; simp only [hget, decide_true])
+    (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]
+        rw [Nat.zero_max, Nat.max_zero]; exact Nat.le_of_succ_le hd)
+    (by simp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
+
 /-- Emit `[] ⇒ [.andList [.orList [.neg (.const b), .const b], .orList [.neg (.const b), .const b]]]`
 in `≤ 10` steps at depth `≤ 2` and size `≤ 20`. -/
 private def emitConstIff {n d maxSz : Nat} (b : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz)
@@ -622,71 +622,29 @@ private def emitConstIff {n d maxSz : Nat} (b : AC0FregeBuilder ([] : Pigeonhole
       p.1.steps.length ≤ b.steps.length + 10 } := by
   cases v with
   | true =>
-      let r1 := b.push .constTrueR rfl
-        (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth,
-              AC02Formula.depth]; omega)
-        (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize,
-              AC02Formula.size]; omega)
-      let r2 := r1.1.1.push (.orR r1.1.2 1 [.neg (.const true), .const true] [] [])
-        (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at r1 ⊢
-            simp only [r1.2.2.2, AC0FregeStep.sequent, AC02Formula.hasNoXor,
-              List.length_cons, List.length_nil, List.all_cons, List.all_nil,
-              List.getD_cons_succ, List.getD_cons_zero,
-              show (1 : Nat) < 2 by decide, decide_true, Bool.and_true])
-        (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth,
-              AC02Formula.depth]; omega)
-        (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize,
-              AC02Formula.size]; omega)
-      let r3 := r2.1.1.push
-        (.andR [r2.1.2, r2.1.2]
-          [.orList [.neg (.const true), .const true], .orList [.neg (.const true), .const true]] [] [])
-        (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at r2 ⊢
-            simp only [r2.2.2.2, AC0FregeStep.sequent, List.length_cons, List.length_nil,
-              List.all_nil, List.zip_cons_cons, List.zip_nil_right, List.all_cons,
-              decide_true, Bool.and_true])
-        (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth,
-              AC02Formula.depth]; omega)
-        (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize,
-              AC02Formula.size]; omega)
-      refine ⟨r3.1, ⟨_, steps_ext_eq r3.2.1 (steps_ext_eq r2.2.1 r1.2.1)⟩, r3.2.2.2, ?_⟩
-      have h3 := steps_len_push r3.2.1; have h2 := steps_len_push r2.2.1; have h1 := steps_len_push r1.2.1; omega
+      obtain ⟨⟨b1, i1⟩, h1eq, _, h1get⟩ := b.push .constTrueR rfl (Nat.zero_le d)
+        (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
+      obtain ⟨⟨b2, i2⟩, h2eq, _, h2get⟩ := pushOrR20 b1 i1 1 (.neg (.const true)) (.const true)
+        (by decide) h1get rfl rfl (by simp only [AC02Formula.depth]; omega) (by simp only [AC02Formula.size]; omega)
+      obtain ⟨⟨b3, i3⟩, h3eq, _, h3get⟩ := pushAndR20 b2 i2 i2
+        (.orList [.neg (.const true), .const true]) (.orList [.neg (.const true), .const true])
+        h2get h2get (by simp only [AC02Formula.depth, AC02Formula.depth.maxDepth]; omega)
+        (by simp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+      refine ⟨(b3, i3), ⟨_, steps_ext_eq h3eq (steps_ext_eq h2eq h1eq)⟩, h3get, ?_⟩
+      rw [steps_len_push h3eq, steps_len_push h2eq, steps_len_push h1eq]; omega
   | false =>
-      let r1 := b.push .constFalseL rfl
-        (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth,
-              AC02Formula.depth]; omega)
-        (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize,
-              AC02Formula.size]; omega)
-      let r2 := r1.1.1.push (.negR r1.1.2 (.const false) [] [])
-        (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at r1 ⊢
-            simp only [r1.2.2.2, AC0FregeStep.sequent, decide_true])
-        (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth,
-              AC02Formula.depth]; omega)
-        (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize,
-              AC02Formula.size]; omega)
-      let r3 := r2.1.1.push (.orR r2.1.2 0 [.neg (.const false), .const false] [] [])
-        (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at r2 ⊢
-            simp only [r2.2.2.2, AC0FregeStep.sequent, AC02Formula.hasNoXor,
-              List.length_cons, List.length_nil, List.all_cons, List.all_nil,
-              List.getD_cons_zero, show (0 : Nat) < 2 by decide, decide_true, Bool.and_true])
-        (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth,
-              AC02Formula.depth]; omega)
-        (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize,
-              AC02Formula.size]; omega)
-      let r4 := r3.1.1.push
-        (.andR [r3.1.2, r3.1.2]
-          [.orList [.neg (.const false), .const false], .orList [.neg (.const false), .const false]] [] [])
-        (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at r3 ⊢
-            simp only [r3.2.2.2, AC0FregeStep.sequent, List.length_cons, List.length_nil,
-              List.all_nil, List.zip_cons_cons, List.zip_nil_right, List.all_cons,
-              decide_true, Bool.and_true])
-        (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth,
-              AC02Formula.depth]; omega)
-        (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize,
-              AC02Formula.size]; omega)
-      refine ⟨r4.1, ⟨_, steps_ext_eq r4.2.1 (steps_ext_eq r3.2.1 (steps_ext_eq r2.2.1 r1.2.1))⟩,
-        r4.2.2.2, ?_⟩
-      have h4 := steps_len_push r4.2.1; have h3 := steps_len_push r3.2.1
-      have h2 := steps_len_push r2.2.1; have h1 := steps_len_push r1.2.1; omega
+      obtain ⟨⟨b1, i1⟩, h1eq, _, h1get⟩ := b.push .constFalseL rfl (Nat.zero_le d)
+        (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
+      obtain ⟨⟨b2, i2⟩, h2eq, _, h2get⟩ := pushNegR20 b1 i1 (.const false) h1get
+        (by simp only [AC02Formula.depth]; omega) (by simp only [AC02Formula.size]; omega)
+      obtain ⟨⟨b3, i3⟩, h3eq, _, h3get⟩ := pushOrR20 b2 i2 0 (.neg (.const false)) (.const false)
+        (by decide) h2get rfl rfl (by simp only [AC02Formula.depth]; omega) (by simp only [AC02Formula.size]; omega)
+      obtain ⟨⟨b4, i4⟩, h4eq, _, h4get⟩ := pushAndR20 b3 i3 i3
+        (.orList [.neg (.const false), .const false]) (.orList [.neg (.const false), .const false])
+        h3get h3get (by simp only [AC02Formula.depth, AC02Formula.depth.maxDepth]; omega)
+        (by simp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+      refine ⟨(b4, i4), ⟨_, steps_ext_eq h4eq (steps_ext_eq h3eq (steps_ext_eq h2eq h1eq))⟩, h4get, ?_⟩
+      rw [steps_len_push h4eq, steps_len_push h3eq, steps_len_push h2eq, steps_len_push h1eq]; omega
 
 /-- Emit `[] ⇒ [.andList [.orList [.neg (.const b), .orList [.const c, .const e]], ...]]` when
 `b = (c || e)` in `≤ 12` steps at depth `≤ 3` and size `≤ 32`. -/
@@ -702,119 +660,77 @@ private def emitConstLeIff {n d maxSz : Nat}
       p.1.steps.length ≤ bld.steps.length + 12 } := by
   subst hrel
   by_cases hce : (c || e) = true
-  · have hpos : c = true ∨ e = true := Bool.or_eq_true _ _ |>.mp hce
-    let idx : Nat := if c then 0 else 1
+  · let idx : Nat := if c then 0 else 1
     have hget : ([AC02Formula.const (n := n) c, .const e]).getD idx (.const false) = .const true := by
-      dsimp only [idx]
-      cases c <;> cases e
-      · cases hce
-      · simp only [Bool.false_eq_true, ↓reduceIte]; rfl
-      · simp only [↓reduceIte]; rfl
-      · simp only [↓reduceIte]; rfl
+      dsimp only [idx]; cases c <;> cases e; cases hce; rfl; rfl; rfl
     have hidx_lt : idx < 2 := by dsimp only [idx]; split_ifs <;> omega
-    let r1 := bld.push .constTrueR rfl (Nat.zero_le d)
+    obtain ⟨⟨b1, i1⟩, h1eq, _, h1get⟩ := bld.push .constTrueR rfl (Nat.zero_le d)
       (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-    let r2 := r1.1.1.push (.orR r1.1.2 idx [.const c, .const e] [] [])
-      (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at r1 ⊢
-          simp only [List.length_cons, List.length_nil, decide_eq_true hidx_lt, List.all_cons,
-            List.all_nil, AC02Formula.hasNoXor, Bool.and_true, hget, r1.2.2.2,
-            AC0FregeStep.sequent, decide_true])
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-    let r3 := r2.1.1.push (.orR r2.1.2 1 [.neg (.const (c || e)), .orList [.const c, .const e]] [] [])
-      (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at r2 ⊢
-          simp only [r2.2.2.2, AC0FregeStep.sequent, AC02Formula.hasNoXor,
-            AC02Formula.hasNoXor.allNoXor, List.length_cons, List.length_nil, List.all_cons,
-            List.all_nil, List.getD_cons_succ, List.getD_cons_zero,
-            show (1 : Nat) < 2 by decide, decide_true, Bool.and_true])
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-    have hr1_3 : ac0FregeGet (ac0FregeRun [] r3.1.1.steps) r1.1.2 = some ⟨[], [.const (c || e)]⟩ := by
-      have hm : ac0FregeGet (ac0FregeRun [] r3.1.1.steps) r1.1.2 = some ⟨[], [.const true]⟩ := by
-        rw [steps_ext_eq r3.2.1 r2.2.1]; exact ac0FregeRun_mono_get _ _ _ _ r1.2.2.2
+    obtain ⟨⟨b2, i2⟩, h2eq, _, h2get⟩ := pushOrR20 b1 i1 idx (.const c) (.const e)
+      hidx_lt (hget ▸ h1get) rfl rfl (by simp only [AC02Formula.depth]; omega) (by simp only [AC02Formula.size]; omega)
+    obtain ⟨⟨b3, i3⟩, h3eq, _, h3get⟩ := pushOrR20 b2 i2 1 (.neg (.const (c || e))) (.orList [.const c, .const e])
+      (by decide) h2get rfl (by simp [AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor])
+      (by simp only [AC02Formula.depth, AC02Formula.depth.maxDepth]; omega)
+      (by simp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+    have hr1_3 : ac0FregeGet (ac0FregeRun [] b3.steps) i1 = some ⟨[], [.const (c || e)]⟩ := by
+      have hm : ac0FregeGet (ac0FregeRun [] b3.steps) i1 = some ⟨[], [.const true]⟩ := by
+        rw [steps_ext_eq h3eq h2eq]; exact ac0FregeRun_mono_get _ _ _ _ h1get
       rw [hm]; exact congrArg (fun x => some (AC0Sequent.mk [] [.const x])) hce.symm
-    let r4 := r3.1.1.push (.orR r1.1.2 1 [.neg (.orList [.const c, .const e]), .const (c || e)] [] [])
-      (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hr1_3 ⊢
-          simp only [hr1_3, AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor,
-            List.length_cons, List.length_nil, List.all_cons, List.all_nil,
-            List.getD_cons_succ, List.getD_cons_zero,
-            show (1 : Nat) < 2 by decide, decide_true, Bool.and_true])
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-    have hr3_4 : ac0FregeGet (ac0FregeRun [] r4.1.1.steps) r3.1.2 =
+    obtain ⟨⟨b4, i4⟩, h4eq, _, h4get⟩ := pushOrR20 b3 i1 1 (.neg (.orList [.const c, .const e])) (.const (c || e))
+      (by decide) hr1_3 (by simp [AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor]) rfl
+      (by simp only [AC02Formula.depth, AC02Formula.depth.maxDepth]; omega)
+      (by simp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+    have hr3_4 : ac0FregeGet (ac0FregeRun [] b4.steps) i3 =
         some ⟨[], [.orList [.neg (.const (c || e)), .orList [.const c, .const e]]]⟩ := by
-      rw [r4.2.1]; exact ac0FregeRun_mono_get _ _ _ _ r3.2.2.2
-    let r5 := r4.1.1.push (.andR [r3.1.2, r4.1.2]
-      [.orList [.neg (.const (c || e)), .orList [.const c, .const e]],
-       .orList [.neg (.orList [.const c, .const e]), .const (c || e)]] [] [])
-      (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hr3_4 r4 ⊢
-          simp only [hr3_4, r4.2.2.2, AC0FregeStep.sequent, List.length_cons, List.length_nil,
-            List.all_nil, List.zip_cons_cons, List.zip_nil_right, List.all_cons,
-            decide_true, Bool.and_true])
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-    refine ⟨r5.1, ⟨_, steps_ext_eq r5.2.1 (steps_ext_eq r4.2.1
-      (steps_ext_eq r3.2.1 (steps_ext_eq r2.2.1 r1.2.1)))⟩, r5.2.2.2, ?_⟩
-    have h5 := steps_len_push r5.2.1; have h4 := steps_len_push r4.2.1
-    have h3 := steps_len_push r3.2.1; have h2 := steps_len_push r2.2.1
-    have h1 := steps_len_push r1.2.1; omega
+      rw [h4eq]; exact ac0FregeRun_mono_get _ _ _ _ h3get
+    obtain ⟨⟨b5, i5⟩, h5eq, _, h5get⟩ := pushAndR20 b4 i3 i4
+      (.orList [.neg (.const (c || e)), .orList [.const c, .const e]])
+      (.orList [.neg (.orList [.const c, .const e]), .const (c || e)])
+      hr3_4 h4get
+      (by simp only [AC02Formula.depth, AC02Formula.depth.maxDepth]; omega)
+      (by simp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+    refine ⟨(b5, i5), ⟨_, steps_ext_eq h5eq (steps_ext_eq h4eq
+      (steps_ext_eq h3eq (steps_ext_eq h2eq h1eq)))⟩, h5get, ?_⟩
+    rw [steps_len_push h5eq, steps_len_push h4eq, steps_len_push h3eq, steps_len_push h2eq, steps_len_push h1eq]; omega
   · have hcf : c = false ∧ e = false := by
       cases c <;> cases e <;> first | exact ⟨rfl, rfl⟩ | exact absurd rfl hce
     rcases hcf with ⟨rfl, rfl⟩
-    let r1 := bld.push .constFalseL rfl (Nat.zero_le d)
+    obtain ⟨⟨b1, i1⟩, h1eq, _, h1get⟩ := bld.push .constFalseL rfl (Nat.zero_le d)
       (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-    let r2 := r1.1.1.push (.negR r1.1.2 (.const false) [] [])
-      (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at r1 ⊢
-          simp only [r1.2.2.2, AC0FregeStep.sequent, decide_true])
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-    let r3 := r2.1.1.push (.orR r2.1.2 0 [.neg (.const false), .orList [.const false, .const false]] [] [])
-      (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at r2 ⊢
-          simp only [r2.2.2.2, AC0FregeStep.sequent, AC02Formula.hasNoXor,
-            AC02Formula.hasNoXor.allNoXor, List.length_cons, List.length_nil, List.all_cons,
-            List.all_nil, List.getD_cons_zero, show (0 : Nat) < 2 by decide,
-            decide_true, Bool.and_true])
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-    have hr1_3 : ac0FregeGet (ac0FregeRun [] r3.1.1.steps) r1.1.2 = some ⟨[.const false], []⟩ := by
-      rw [r3.2.1, r2.2.1]; exact ac0FregeRun_mono_get _ _ _ _ (ac0FregeRun_mono_get _ _ _ _ r1.2.2.2)
-    let r4 := r3.1.1.push (.orL [r1.1.2, r1.1.2] [.const false, .const false] [] [])
+    obtain ⟨⟨b2, i2⟩, h2eq, _, h2get⟩ := pushNegR20 b1 i1 (.const false) h1get
+      (by simp only [AC02Formula.depth]; omega) (by simp only [AC02Formula.size]; omega)
+    obtain ⟨⟨b3, i3⟩, h3eq, _, h3get⟩ := pushOrR20 b2 i2 0 (.neg (.const false)) (.orList [.const false, .const false])
+      (by decide) h2get rfl (by simp [AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor])
+      (by simp only [AC02Formula.depth, AC02Formula.depth.maxDepth]; omega)
+      (by simp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+    have hr1_3 : ac0FregeGet (ac0FregeRun [] b3.steps) i1 = some ⟨[.const false], []⟩ := by
+      rw [h3eq, h2eq]; exact ac0FregeRun_mono_get _ _ _ _ (ac0FregeRun_mono_get _ _ _ _ h1get)
+    obtain ⟨⟨b4, i4⟩, h4eq, _, h4get⟩ := b3.push (.orL [i1, i1] [.const false, .const false] [] [])
       (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hr1_3 ⊢
           simp only [hr1_3, List.length_cons, List.length_nil, List.all_nil,
             List.zip_cons_cons, List.zip_nil_right, List.all_cons, decide_true, Bool.and_true])
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-    let r5 := r4.1.1.push (.negR r4.1.2 (.orList [.const false, .const false]) [] [])
-      (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at r4 ⊢
-          simp only [r4.2.2.2, AC0FregeStep.sequent, decide_true])
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-    let r6 := r5.1.1.push (.orR r5.1.2 0 [.neg (.orList [.const false, .const false]), .const false] [] [])
-      (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at r5 ⊢
-          simp only [r5.2.2.2, AC0FregeStep.sequent, AC02Formula.hasNoXor,
-            AC02Formula.hasNoXor.allNoXor, List.length_cons, List.length_nil, List.all_cons,
-            List.all_nil, List.getD_cons_zero, show (0 : Nat) < 2 by decide,
-            decide_true, Bool.and_true])
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-    have hr3_6 : ac0FregeGet (ac0FregeRun [] r6.1.1.steps) r3.1.2 =
+      (by simp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
+      (by simp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
+    obtain ⟨⟨b5, i5⟩, h5eq, _, h5get⟩ := pushNegR20 b4 i4 (.orList [.const false, .const false]) h4get
+      (by simp only [AC02Formula.depth, AC02Formula.depth.maxDepth]; omega)
+      (by simp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+    obtain ⟨⟨b6, i6⟩, h6eq, _, h6get⟩ := pushOrR20 b5 i5 0 (.neg (.orList [.const false, .const false])) (.const false)
+      (by decide) h5get (by simp [AC02Formula.hasNoXor, AC02Formula.hasNoXor.allNoXor]) rfl
+      (by simp only [AC02Formula.depth, AC02Formula.depth.maxDepth]; omega)
+      (by simp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+    have hr3_6 : ac0FregeGet (ac0FregeRun [] b6.steps) i3 =
         some ⟨[], [.orList [.neg (.const false), .orList [.const false, .const false]]]⟩ := by
-      rw [steps_ext_eq r6.2.1 (steps_ext_eq r5.2.1 r4.2.1)]; exact ac0FregeRun_mono_get _ _ _ _ r3.2.2.2
-    let r7 := r6.1.1.push (.andR [r3.1.2, r6.1.2]
-      [.orList [.neg (.const false), .orList [.const false, .const false]],
-       .orList [.neg (.orList [.const false, .const false]), .const false]] [] [])
-      (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hr3_6 r6 ⊢
-          simp only [hr3_6, r6.2.2.2, AC0FregeStep.sequent, List.length_cons, List.length_nil,
-            List.all_nil, List.zip_cons_cons, List.zip_nil_right, List.all_cons,
-            decide_true, Bool.and_true])
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth]; omega)
-      (by dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size]; omega)
-    refine ⟨r7.1, ⟨_, steps_ext_eq r7.2.1 (steps_ext_eq r6.2.1 (steps_ext_eq r5.2.1
-      (steps_ext_eq r4.2.1 (steps_ext_eq r3.2.1 (steps_ext_eq r2.2.1 r1.2.1)))))⟩, r7.2.2.2, ?_⟩
-    have h7 := steps_len_push r7.2.1; have h6 := steps_len_push r6.2.1
-    have h5 := steps_len_push r5.2.1; have h4 := steps_len_push r4.2.1
-    have h3 := steps_len_push r3.2.1; have h2 := steps_len_push r2.2.1
-    have h1 := steps_len_push r1.2.1; omega
+      rw [steps_ext_eq h6eq (steps_ext_eq h5eq h4eq)]; exact ac0FregeRun_mono_get _ _ _ _ h3get
+    obtain ⟨⟨b7, i7⟩, h7eq, _, h7get⟩ := pushAndR20 b6 i3 i6
+      (.orList [.neg (.const false), .orList [.const false, .const false]])
+      (.orList [.neg (.orList [.const false, .const false]), .const false])
+      hr3_6 h6get
+      (by simp only [AC02Formula.depth, AC02Formula.depth.maxDepth]; omega)
+      (by simp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+    refine ⟨(b7, i7), ⟨_, steps_ext_eq h7eq (steps_ext_eq h6eq (steps_ext_eq h5eq
+      (steps_ext_eq h4eq (steps_ext_eq h3eq (steps_ext_eq h2eq h1eq)))))⟩, h7get, ?_⟩
+    rw [steps_len_push h7eq, steps_len_push h6eq, steps_len_push h5eq, steps_len_push h4eq,
+      steps_len_push h3eq, steps_len_push h2eq, steps_len_push h1eq]; omega
 
 private theorem pwTranslate_arithAtom_eq_const (n : Nat) (ρ : Nat → Nat) (φ : SigmaB0Form)
     (ha : φ.isArithAtom = true) :
@@ -976,6 +892,126 @@ private def pushStructStep {n d maxSz B e : Nat} (hB2 : 2 ≤ B)
   have hpow := pow_add_const_le_pow_add2 (e := e) (c := 1) hB2 (by omega)
   omega
 
+private theorem updateEnv_le_pow_pw {B e : Nat} (he : 0 < e)
+    (ρ : Nat → Nat) (hρ : ∀ y, ρ y ≤ B) {x k m : Nat} (hk : k < m) (hm : m ≤ B ^ e) :
+    ∀ y, updateEnv ρ x k y ≤ B ^ e := by
+  have hBB' : B ≤ B ^ e := Nat.le_self_pow (Nat.ne_of_gt he) B
+  intro y
+  by_cases hy : y = x
+  · subst hy; rw [updateEnv_same]; exact Nat.le_trans (Nat.le_of_lt hk) hm
+  · rw [updateEnv_ne _ _ hy]; exact Nat.le_trans (hρ y) hBB'
+
+private theorem pwTranslate_update_lt_true (n x k : Nat) (b : NumTerm) (ρ : Nat → Nat)
+    (hfresh : b.maxVar < x) (hk : k < b.evalLen ρ (singleLen n)) :
+    pwTranslate n (updateEnv ρ x k) (.lt (.var x) b) = .const true := by
+  simp only [pwTranslate, NumTerm.evalLen, updateEnv_same,
+    evalLen_update_above b ρ (singleLen n) x k hfresh, decide_eq_true hk]
+
+private theorem pwMap_update_congr (n x k : Nat) (ρ : Nat → Nat) (fs : List SigmaB0Form)
+    (hfresh : ∀ f ∈ fs, f.maxVar < x) :
+    fs.map (pwTranslate n (updateEnv ρ x k)) = fs.map (pwTranslate n ρ) :=
+  List.map_congr_left fun f hf => pwTranslate_congr_env n f _ _ fun _ hy =>
+    updateEnv_ne ρ k (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (hfresh f hf)))
+
+private theorem pow_quant_step_bound {m B e stepE : Nat} (hB2 : 2 ≤ B) (he : 0 < e)
+    (hm : m ≤ B ^ e) :
+    m * ((B ^ e) ^ stepE + 3) + 1 ≤ B ^ (e * (stepE + 3) + 2) := by
+  have hBpos : 0 < B := by omega
+  have hB'2 : 2 ≤ B ^ e := Nat.le_trans hB2 (Nat.le_self_pow (Nat.ne_of_gt he) B)
+  have hp1 : 1 ≤ (B ^ e) ^ stepE := Nat.pow_pos (by omega)
+  have h4 : 4 ≤ (B ^ e) ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hB'2 hB'2
+  have hstep : (B ^ e) ^ stepE + 3 ≤ (B ^ e) ^ (stepE + 2) := by
+    calc (B ^ e) ^ stepE + 3 ≤ 4 * (B ^ e) ^ stepE := by omega
+      _ ≤ (B ^ e) ^ 2 * (B ^ e) ^ stepE := Nat.mul_le_mul_right _ h4
+      _ = (B ^ e) ^ (stepE + 2) := by rw [Nat.pow_add, Nat.mul_comm]
+  have hmul : m * ((B ^ e) ^ stepE + 3) ≤ B ^ (e * (stepE + 3)) := by
+    calc m * ((B ^ e) ^ stepE + 3) ≤ B ^ e * (B ^ e) ^ (stepE + 2) := Nat.mul_le_mul hm hstep
+      _ = (B ^ e) ^ (stepE + 3) := by rw [Nat.mul_comm, ← Nat.pow_succ]
+      _ = B ^ (e * (stepE + 3)) := by rw [← Nat.pow_mul]
+  have hadd := pow_add_const_le_pow_add2 (e := e * (stepE + 3)) (c := 1) hB2 (by omega)
+  omega
+
+private abbrev PWSub (n d maxSz B e : Nat) (Γ Δ : List SigmaB0Form) :=
+  ∀ (ρ' : Nat → Nat), (∀ y, ρ' y ≤ B) →
+    ∀ cur : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz,
+      { p : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz × Nat //
+        (∃ ex, p.1.steps = cur.steps ++ ex) ∧
+        ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 = some (pwSequent n ρ' Γ Δ) ∧
+        p.1.steps.length ≤ cur.steps.length + B ^ e }
+
+private def compileV0BAllRLoop {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {b : NumTerm}
+    {φ : SigmaB0Form} {n d maxSz B stepE : Nat}
+    (ρ : Nat → Nat) (hρ : ∀ y, ρ y ≤ B)
+    (hfresh : b.maxVar < x ∧ (∀ γ ∈ Γ₀, γ.maxVar < x) ∧ (∀ δ ∈ Δ₀, δ.maxVar < x))
+    (hm_le : b.evalLen ρ (singleLen n) ≤ B ^ b.polyExp)
+    (hs_ct_le : ∀ i < b.evalLen ρ (singleLen n),
+      (AC0Sequent.mk (Γ₀.map (pwTranslate n ρ))
+        (.const true :: pwTranslate n (updateEnv ρ x i) φ :: Δ₀.map (pwTranslate n ρ))).size ≤ maxSz)
+    (sub : PWSub n d maxSz (B ^ b.polyExp) stepE (.lt (.var x) b :: Γ₀) (φ :: Δ₀)) :
+    ∀ (k : Nat), k ≤ b.evalLen ρ (singleLen n) →
+      (cur : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz) →
+      { r : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz × List Nat //
+        (∃ ex, r.1.steps = cur.steps ++ ex) ∧
+        r.2.length = k ∧
+        (∀ p ∈ r.2.zip ((List.range k).map fun i => pwTranslate n (updateEnv ρ x i) φ),
+          ac0FregeGet (ac0FregeRun [] r.1.steps) p.1 =
+            some ⟨Γ₀.map (pwTranslate n ρ), p.2 :: Δ₀.map (pwTranslate n ρ)⟩) ∧
+        r.1.steps.length ≤ cur.steps.length + k * ((B ^ b.polyExp) ^ stepE + 3) }
+  | 0, _, cur =>
+      ⟨(cur, []), ⟨[], (List.append_nil _).symm⟩, rfl, (fun _ h => by cases h),
+        by rw [Nat.zero_mul, Nat.add_zero]⟩
+  | k' + 1, hk, cur => by
+      have hk'lt : k' < b.evalLen ρ (singleLen n) := hk
+      obtain ⟨⟨bPrev, idxs⟩, hPrevEx, hPrevLen, hPrevGet, hPrevLenBd⟩ :=
+        compileV0BAllRLoop ρ hρ hfresh hm_le hs_ct_le sub k' (Nat.le_of_lt hk'lt) cur
+      have hρk : ∀ y, updateEnv ρ x k' y ≤ B ^ b.polyExp :=
+        updateEnv_le_pow_pw b.polyExp_pos ρ hρ hk'lt hm_le
+      obtain ⟨⟨bC, iC⟩, hCEx, hCGet, hCLenBd⟩ := sub (updateEnv ρ x k') hρk bPrev
+      have hrc_eq : ac0FregeGet (ac0FregeRun [] bC.steps) iC =
+          some ⟨.const true :: Γ₀.map (pwTranslate n ρ),
+            pwTranslate n (updateEnv ρ x k') φ :: Δ₀.map (pwTranslate n ρ)⟩ :=
+        hCGet.trans (congrArg some (by
+          dsimp only [pwSequent]
+          rw [List.map_cons, List.map_cons, pwTranslate_update_lt_true n x k' b ρ hfresh.1 hk'lt,
+            pwMap_update_congr n x k' ρ Γ₀ hfresh.2.1, pwMap_update_congr n x k' ρ Δ₀ hfresh.2.2]))
+      have hd_ct : (AC0Sequent.mk (Γ₀.map (pwTranslate n ρ))
+          (.const true :: pwTranslate n (updateEnv ρ x k') φ :: Δ₀.map (pwTranslate n ρ))).depth ≤ d := by
+        have hS := bC.depth_le _ (List.mem_of_getElem? hrc_eq)
+        dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth] at hS ⊢; omega
+      have hs_ct := hs_ct_le k' hk'lt
+      obtain ⟨⟨bT, iT⟩, hTEx, hTGet, hTLenEq⟩ := emitFromConstTrue bC (Γ₀.map (pwTranslate n ρ))
+        (.const true :: pwTranslate n (updateEnv ρ x k') φ :: Δ₀.map (pwTranslate n ρ))
+        List.mem_cons_self (pwMap_hasNoXor n ρ _)
+        (by simp only [List.all_cons, AC02Formula.hasNoXor, pwTranslate_hasNoXor, pwMap_hasNoXor, Bool.and_true])
+        hd_ct hs_ct
+      have hrc_t : ac0FregeGet (ac0FregeRun [] bT.steps) iC =
+          some ⟨.const true :: Γ₀.map (pwTranslate n ρ),
+            pwTranslate n (updateEnv ρ x k') φ :: Δ₀.map (pwTranslate n ρ)⟩ := by
+        obtain ⟨ext, hext⟩ := hTEx; rw [hext]; exact ac0FregeRun_mono_get _ ext _ _ hrc_eq
+      have hd_cut : (AC0Sequent.mk (Γ₀.map (pwTranslate n ρ))
+          (pwTranslate n (updateEnv ρ x k') φ :: Δ₀.map (pwTranslate n ρ))).depth ≤ d := by
+        dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth] at hd_ct ⊢; omega
+      have hs_cut : (AC0Sequent.mk (Γ₀.map (pwTranslate n ρ))
+          (pwTranslate n (updateEnv ρ x k') φ :: Δ₀.map (pwTranslate n ρ))).size ≤ maxSz := by
+        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size] at hs_ct ⊢; omega
+      obtain ⟨⟨bCut, iCut⟩, hCutEx, _, hCutGet⟩ := bT.push (.cut iT iC (.const true) _ _)
+        (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hTGet hrc_t ⊢
+            simp only [hTGet, hrc_t, decide_true, Bool.and_true])
+        hd_cut hs_cut
+      refine ⟨(bCut, idxs ++ [iCut]),
+        exists_ext_push (exists_ext_trans (exists_ext_trans hPrevEx hCEx) hTEx) hCutEx,
+        by rw [List.length_append, List.length_singleton, hPrevLen], fun p hp => ?_, ?_⟩
+      · rw [List.range_succ, List.map_append, List.map_singleton,
+          List.zip_append (by rw [hPrevLen, List.length_map, List.length_range])] at hp
+        rcases List.mem_append.mp hp with hp1 | hp2
+        · obtain ⟨ex_c, hex_c⟩ := hCEx; obtain ⟨ext, hext⟩ := hTEx
+          rw [steps_ext_eq hCutEx (steps_ext_eq hext hex_c)]
+          exact ac0FregeRun_mono_get _ _ _ _ (hPrevGet p hp1)
+        · simp only [List.zip_cons_cons, List.zip_nil_right, List.mem_singleton] at hp2
+          subst hp2; exact hCutGet
+      · rw [hCutEx, List.length_append, List.length_singleton, Nat.succ_mul]
+        dsimp only at hPrevLenBd hCLenBd hTLenEq; omega
+
 private def compileV0BAllRHelper {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {b : NumTerm}
     {φ : SigmaB0Form} {n d maxSz B stepE maxE : Nat}
     (hB : n + 2 ≤ B) (ρ : Nat → Nat) (hρ : ∀ y, ρ y ≤ B)
@@ -985,13 +1021,7 @@ private def compileV0BAllRHelper {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {b :
     (hexp : max (listSizeExp (.lt (.var x) b :: Γ₀)) (listSizeExp (φ :: Δ₀)) + 2 ≤ maxE)
     (hs1 : (B ^ b.polyExp) ^ maxE ≤ maxSz)
     (bld : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz)
-    (sub : ∀ (ρ' : Nat → Nat), (∀ y, ρ' y ≤ B ^ b.polyExp) →
-      ∀ cur : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz,
-        { p : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz × Nat //
-          (∃ ex, p.1.steps = cur.steps ++ ex) ∧
-          ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 =
-            some (pwSequent n ρ' (.lt (.var x) b :: Γ₀) (φ :: Δ₀)) ∧
-          p.1.steps.length ≤ cur.steps.length + (B ^ b.polyExp) ^ stepE }) :
+    (sub : PWSub n d maxSz (B ^ b.polyExp) stepE (.lt (.var x) b :: Γ₀) (φ :: Δ₀)) :
     { p : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz × Nat //
       (∃ ex, p.1.steps = bld.steps ++ ex) ∧
       ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 = some (pwSequent n ρ Γ₀ (.bAll x b φ :: Δ₀)) ∧
@@ -1001,154 +1031,111 @@ private def compileV0BAllRHelper {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {b :
   have hL : ∀ X, singleLen n X ≤ B := fun X => by dsimp only [singleLen]; split_ifs <;> omega
   let m := b.evalLen ρ (singleLen n)
   have hm_le : m ≤ B ^ b.polyExp := NumTerm.evalLen_le_pow B hB2 ρ (singleLen n) hρ hL b
-  let B' := B ^ b.polyExp
-  have hBB' : B ≤ B' := by rw [← Nat.pow_one B]; exact Nat.pow_le_pow_right hBpos b.polyExp_pos
-  have hB'2 : 2 ≤ B' := Nat.le_trans hB2 hBB'
+  have hBB' : B ≤ B ^ b.polyExp := Nat.le_self_pow (Nat.ne_of_gt b.polyExp_pos) B
   have hs_ct_le : ∀ i < m,
       (AC0Sequent.mk (Γ₀.map (pwTranslate n ρ))
         (.const true :: pwTranslate n (updateEnv ρ x i) φ :: Δ₀.map (pwTranslate n ρ))).size ≤
         maxSz := fun i hi => by
-    have hρi : ∀ y, updateEnv ρ x i y ≤ B' := fun y => by
-      by_cases hy : y = x
-      · subst hy; simp only [updateEnv_same]; exact Nat.le_trans (Nat.le_of_lt hi) hm_le
-      · rw [updateEnv_ne _ _ hy]; exact Nat.le_trans (hρ y) hBB'
-    have hlt_eq : pwTranslate n (updateEnv ρ x i) (.lt (.var x) b) = .const true := by
-      dsimp only [m] at hi
-      simp only [pwTranslate, NumTerm.evalLen, updateEnv_same,
-        evalLen_update_above b ρ (singleLen n) x i hfresh.1, decide_eq_true hi]
-    have hΓ_eq : Γ₀.map (pwTranslate n (updateEnv ρ x i)) = Γ₀.map (pwTranslate n ρ) :=
-      List.map_congr_left fun γ hγ => pwTranslate_congr_env n γ _ _ fun y hy =>
-        updateEnv_ne ρ i (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (hfresh.2.1 γ hγ)))
-    have hΔ_eq : Δ₀.map (pwTranslate n (updateEnv ρ x i)) = Δ₀.map (pwTranslate n ρ) :=
-      List.map_congr_left fun δ hδ => pwTranslate_congr_env n δ _ _ fun y hy =>
-        updateEnv_ne ρ i (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (hfresh.2.2 δ hδ)))
-    have hsz := pwSequent_size_le n B' (Nat.le_trans hB hBB') (updateEnv ρ x i) hρi
+    dsimp only [m] at hi
+    have hρi := updateEnv_le_pow_pw (x := x) b.polyExp_pos ρ hρ hi hm_le
+    have hsz := pwSequent_size_le n (B ^ b.polyExp) (Nat.le_trans hB hBB') (updateEnv ρ x i) hρi
       (.lt (.var x) b :: Γ₀) (φ :: Δ₀)
     have h_eq : (pwSequent n (updateEnv ρ x i) (.lt (.var x) b :: Γ₀) (φ :: Δ₀)).size =
         (AC0Sequent.mk (Γ₀.map (pwTranslate n ρ))
           (.const true :: pwTranslate n (updateEnv ρ x i) φ :: Δ₀.map (pwTranslate n ρ))).size := by
       simp only [pwSequent, AC0Sequent.size, List.map_cons, AC02Formula.size.sumSize,
-        hlt_eq, hΓ_eq, hΔ_eq]; omega
+        pwTranslate_update_lt_true n x i b ρ hfresh.1 hi,
+        pwMap_update_congr n x i ρ Γ₀ hfresh.2.1, pwMap_update_congr n x i ρ Δ₀ hfresh.2.2]; omega
     rw [← h_eq]
     exact Nat.le_trans hsz (Nat.le_trans (Nat.pow_le_pow_right (by omega) hexp) hs1)
-  let loop : ∀ (k : Nat), k ≤ m →
+  obtain ⟨⟨bL, idxsL⟩, hLEx, hLLen, hLGet, hLLenBd⟩ :=
+    compileV0BAllRLoop ρ hρ hfresh hm_le hs_ct_le sub m (Nat.le_refl m) bld
+  obtain ⟨⟨bFin, iFin⟩, hFinEx, _, hFinGet⟩ := bL.push (.andR idxsL _ _ _)
+    (by dsimp only [AC0FregeStep.isValid]
+        simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
+        refine ⟨⟨⟨by rw [hLLen, List.length_map, List.length_range],
+          List.all_eq_true.mp (pwMap_hasNoXor n ρ Γ₀)⟩,
+          List.all_eq_true.mp (pwMap_hasNoXor n ρ Δ₀)⟩, fun p hp => hLGet p hp⟩)
+    hd_seq hs_seq
+  refine ⟨(bFin, iFin), exists_ext_push hLEx hFinEx, hFinGet, ?_⟩
+  rw [hFinEx, List.length_append, List.length_singleton]
+  dsimp only at hLLenBd
+  have hprod := pow_quant_step_bound hB2 b.polyExp_pos hm_le (stepE := stepE)
+  omega
+
+private def compileV0BExLLoop {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {b : NumTerm}
+    {φ : SigmaB0Form} {n d maxSz B stepE : Nat}
+    (ρ : Nat → Nat) (hρ : ∀ y, ρ y ≤ B)
+    (hfresh : b.maxVar < x ∧ (∀ γ ∈ Γ₀, γ.maxVar < x) ∧ (∀ δ ∈ Δ₀, δ.maxVar < x))
+    (hm_le : b.evalLen ρ (singleLen n) ≤ B ^ b.polyExp)
+    (hs_ct_le : ∀ i < b.evalLen ρ (singleLen n),
+      (AC0Sequent.mk (pwTranslate n (updateEnv ρ x i) φ :: Γ₀.map (pwTranslate n ρ))
+        (.const true :: Δ₀.map (pwTranslate n ρ))).size ≤ maxSz)
+    (sub : PWSub n d maxSz (B ^ b.polyExp) stepE (.lt (.var x) b :: φ :: Γ₀) Δ₀) :
+    ∀ (k : Nat), k ≤ b.evalLen ρ (singleLen n) →
       (cur : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz) →
       { r : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz × List Nat //
         (∃ ex, r.1.steps = cur.steps ++ ex) ∧
         r.2.length = k ∧
         (∀ p ∈ r.2.zip ((List.range k).map fun i => pwTranslate n (updateEnv ρ x i) φ),
           ac0FregeGet (ac0FregeRun [] r.1.steps) p.1 =
-            some ⟨Γ₀.map (pwTranslate n ρ), p.2 :: Δ₀.map (pwTranslate n ρ)⟩) ∧
-        r.1.steps.length ≤ cur.steps.length + k * (B' ^ stepE + 3) } := by
-    intro k
-    induction k with
-    | zero =>
-        intro _ cur
-        exact ⟨(cur, []), ⟨[], (List.append_nil _).symm⟩, rfl, (fun _ h => by cases h),
-          by rw [Nat.zero_mul, Nat.add_zero]⟩
-    | succ k' ih =>
-        intro hk cur
-        have hk'lt : k' < m := hk
-        let prev := ih (Nat.le_of_lt hk'lt) cur
-        have hρk : ∀ y, updateEnv ρ x k' y ≤ B' := fun y => by
-          by_cases hy : y = x
-          · rw [hy]; simp only [updateEnv_same]; exact Nat.le_trans (Nat.le_of_lt hk'lt) hm_le
-          · rw [updateEnv_ne _ _ hy]; exact Nat.le_trans (hρ y) hBB'
-        let rc := sub (updateEnv ρ x k') hρk prev.1.1
-        have hlt_eq : pwTranslate n (updateEnv ρ x k') (.lt (.var x) b) = .const true := by
-          have hk'lt' : k' < b.evalLen ρ (singleLen n) := hk'lt
-          simp only [pwTranslate, NumTerm.evalLen, updateEnv_same,
-            evalLen_update_above b ρ (singleLen n) x k' hfresh.1, decide_eq_true hk'lt']
-        have hΓ_eq : Γ₀.map (pwTranslate n (updateEnv ρ x k')) = Γ₀.map (pwTranslate n ρ) :=
-          List.map_congr_left fun γ hγ => pwTranslate_congr_env n γ _ _ fun y hy =>
-            updateEnv_ne ρ k' (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (hfresh.2.1 γ hγ)))
-        have hΔ_eq : Δ₀.map (pwTranslate n (updateEnv ρ x k')) = Δ₀.map (pwTranslate n ρ) :=
-          List.map_congr_left fun δ hδ => pwTranslate_congr_env n δ _ _ fun y hy =>
-            updateEnv_ne ρ k' (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (hfresh.2.2 δ hδ)))
-        have hrc_eq : ac0FregeGet (ac0FregeRun [] rc.1.1.steps) rc.1.2 =
-            some ⟨.const true :: Γ₀.map (pwTranslate n ρ),
-              pwTranslate n (updateEnv ρ x k') φ :: Δ₀.map (pwTranslate n ρ)⟩ :=
-          rc.2.2.1.trans (congrArg some (by
-            dsimp only [pwSequent]; rw [List.map_cons, List.map_cons, hlt_eq, hΓ_eq, hΔ_eq]))
-        have hd_ct : (AC0Sequent.mk (Γ₀.map (pwTranslate n ρ))
-            (.const true :: pwTranslate n (updateEnv ρ x k') φ ::
-              Δ₀.map (pwTranslate n ρ))).depth ≤ d := by
-          have hS := rc.1.1.depth_le _ (List.mem_of_getElem? hrc_eq)
-          dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth] at hS ⊢
-          omega
-        have hs_ct := hs_ct_le k' hk'lt
-        let rt := emitFromConstTrue rc.1.1 (Γ₀.map (pwTranslate n ρ))
-          (.const true :: pwTranslate n (updateEnv ρ x k') φ :: Δ₀.map (pwTranslate n ρ))
-          List.mem_cons_self (pwMap_hasNoXor n ρ _)
-          (by simp only [List.all_cons, AC02Formula.hasNoXor, pwTranslate_hasNoXor, pwMap_hasNoXor,
-                Bool.and_true]) hd_ct hs_ct
-        have hrc_t : ac0FregeGet (ac0FregeRun [] rt.1.1.steps) rc.1.2 =
-            some ⟨.const true :: Γ₀.map (pwTranslate n ρ),
-              pwTranslate n (updateEnv ρ x k') φ :: Δ₀.map (pwTranslate n ρ)⟩ := by
-          obtain ⟨ext, hext⟩ := rt.2.1
-          rw [hext]; exact ac0FregeRun_mono_get _ ext _ _ hrc_eq
-        have hd_cut : (AC0Sequent.mk (Γ₀.map (pwTranslate n ρ))
-            (pwTranslate n (updateEnv ρ x k') φ :: Δ₀.map (pwTranslate n ρ))).depth ≤ d := by
-          dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth] at hd_ct ⊢
-          omega
-        have hs_cut : (AC0Sequent.mk (Γ₀.map (pwTranslate n ρ))
-            (pwTranslate n (updateEnv ρ x k') φ :: Δ₀.map (pwTranslate n ρ))).size ≤ maxSz := by
-          dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size] at hs_ct ⊢
-          omega
-        have hv_cut : (AC0FregeStep.cut rt.1.2 rc.1.2 (.const true)
-            (Γ₀.map (pwTranslate n ρ))
-            (pwTranslate n (updateEnv ρ x k') φ :: Δ₀.map (pwTranslate n ρ))).isValid []
-            (ac0FregeRun [] rt.1.1.steps) = true := by
-          dsimp only [AC0FregeStep.isValid, ac0FregeGet] at rt hrc_t ⊢
-          simp only [rt.2.2.1, hrc_t, decide_true, Bool.and_true]
-        let rcut := rt.1.1.push (.cut rt.1.2 rc.1.2 (.const true) _ _) hv_cut hd_cut hs_cut
-        refine ⟨(rcut.1.1, prev.1.2 ++ [rcut.1.2]),
-          exists_ext_push (exists_ext_trans (exists_ext_trans prev.2.1 rc.2.1) rt.2.1) rcut.2.1,
-          by rw [List.length_append, List.length_singleton, prev.2.2.1], fun p hp => ?_, ?_⟩
-        · rw [List.range_succ, List.map_append, List.map_singleton,
-            List.zip_append (by rw [prev.2.2.1, List.length_map, List.length_range])] at hp
-          rcases List.mem_append.mp hp with hp1 | hp2
-          · obtain ⟨ex_c, hex_c⟩ := rc.2.1
-            obtain ⟨ext, hext⟩ := rt.2.1
-            rw [steps_ext_eq rcut.2.1 (steps_ext_eq hext hex_c)]
-            exact ac0FregeRun_mono_get _ _ _ _ (prev.2.2.2.1 p hp1)
-          · simp only [List.zip_cons_cons, List.zip_nil_right, List.mem_singleton] at hp2
-            subst hp2; exact rcut.2.2.2
-        · have hp_len := prev.2.2.2.2
-          have hc_len := rc.2.2.2
-          have ht_len := rt.2.2.2
-          rw [rcut.2.1, List.length_append, List.length_singleton, Nat.succ_mul]
-          dsimp only [B'] at *; omega
-  let rl := loop m (Nat.le_refl m) bld
-  have hv_and : (AC0FregeStep.andR rl.1.2
-      ((List.range m).map fun i => pwTranslate n (updateEnv ρ x i) φ)
-      (Γ₀.map (pwTranslate n ρ)) (Δ₀.map (pwTranslate n ρ))).isValid []
-      (ac0FregeRun [] rl.1.1.steps) = true := by
-    dsimp only [AC0FregeStep.isValid]
-    simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
-    refine ⟨⟨⟨by rw [rl.2.2.1, List.length_map, List.length_range],
-      List.all_eq_true.mp (pwMap_hasNoXor n ρ Γ₀)⟩,
-      List.all_eq_true.mp (pwMap_hasNoXor n ρ Δ₀)⟩, fun p hp => rl.2.2.2.1 p hp⟩
-  let rfin := rl.1.1.push (.andR rl.1.2 _ _ _) hv_and hd_seq hs_seq
-  refine ⟨rfin.1, exists_ext_push rl.2.1 rfin.2.1, rfin.2.2.2, ?_⟩
-  have hll := rl.2.2.2.2
-  rw [rfin.2.1, List.length_append, List.length_singleton]
-  have hprod : m * (B' ^ stepE + 3) + 1 ≤ B ^ (b.polyExp * (stepE + 3) + 2) := by
-    have hp1 : 1 ≤ B' ^ stepE := Nat.pow_pos (by omega)
-    have h4 : 4 ≤ B' ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hB'2 hB'2
-    have hstep : B' ^ stepE + 3 ≤ B' ^ (stepE + 2) := by
-      calc B' ^ stepE + 3 ≤ 4 * B' ^ stepE := by omega
-        _ ≤ B' ^ 2 * B' ^ stepE := Nat.mul_le_mul_right _ h4
-        _ = B' ^ (stepE + 2) := by rw [Nat.pow_add, Nat.mul_comm]
-    have hmul : m * (B' ^ stepE + 3) ≤ B' ^ (stepE + 3) := by
-      calc m * (B' ^ stepE + 3) ≤ B' * B' ^ (stepE + 2) := Nat.mul_le_mul hm_le hstep
-        _ = B' ^ (stepE + 3) := by rw [Nat.mul_comm, ← Nat.pow_succ]
-    have hpow_eq : B' ^ (stepE + 3) = B ^ (b.polyExp * (stepE + 3)) := by
-      dsimp only [B']; rw [← Nat.pow_mul]
-    rw [hpow_eq] at hmul
-    have hadd := pow_add_const_le_pow_add2 (e := b.polyExp * (stepE + 3)) (c := 1) hB2 (by omega)
-    omega
-  omega
+            some ⟨p.2 :: Γ₀.map (pwTranslate n ρ), Δ₀.map (pwTranslate n ρ)⟩) ∧
+        r.1.steps.length ≤ cur.steps.length + k * ((B ^ b.polyExp) ^ stepE + 3) }
+  | 0, _, cur =>
+      ⟨(cur, []), ⟨[], (List.append_nil _).symm⟩, rfl, (fun _ h => by cases h),
+        by rw [Nat.zero_mul, Nat.add_zero]⟩
+  | k' + 1, hk, cur => by
+      have hk'lt : k' < b.evalLen ρ (singleLen n) := hk
+      obtain ⟨⟨bPrev, idxs⟩, hPrevEx, hPrevLen, hPrevGet, hPrevLenBd⟩ :=
+        compileV0BExLLoop ρ hρ hfresh hm_le hs_ct_le sub k' (Nat.le_of_lt hk'lt) cur
+      have hρk : ∀ y, updateEnv ρ x k' y ≤ B ^ b.polyExp :=
+        updateEnv_le_pow_pw b.polyExp_pos ρ hρ hk'lt hm_le
+      obtain ⟨⟨bC, iC⟩, hCEx, hCGet, hCLenBd⟩ := sub (updateEnv ρ x k') hρk bPrev
+      have hrc_eq : ac0FregeGet (ac0FregeRun [] bC.steps) iC =
+          some ⟨.const true :: pwTranslate n (updateEnv ρ x k') φ :: Γ₀.map (pwTranslate n ρ),
+            Δ₀.map (pwTranslate n ρ)⟩ :=
+        hCGet.trans (congrArg some (by
+          dsimp only [pwSequent]
+          rw [List.map_cons, List.map_cons, pwTranslate_update_lt_true n x k' b ρ hfresh.1 hk'lt,
+            pwMap_update_congr n x k' ρ Γ₀ hfresh.2.1, pwMap_update_congr n x k' ρ Δ₀ hfresh.2.2]))
+      have hd_ct : (AC0Sequent.mk (pwTranslate n (updateEnv ρ x k') φ :: Γ₀.map (pwTranslate n ρ))
+          (.const true :: Δ₀.map (pwTranslate n ρ))).depth ≤ d := by
+        have hS := bC.depth_le _ (List.mem_of_getElem? hrc_eq)
+        dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth] at hS ⊢; omega
+      have hs_ct := hs_ct_le k' hk'lt
+      obtain ⟨⟨bT, iT⟩, hTEx, hTGet, hTLenEq⟩ := emitFromConstTrue bC
+        (pwTranslate n (updateEnv ρ x k') φ :: Γ₀.map (pwTranslate n ρ))
+        (.const true :: Δ₀.map (pwTranslate n ρ))
+        List.mem_cons_self
+        (by simp only [List.all_cons, pwTranslate_hasNoXor, pwMap_hasNoXor, Bool.and_true])
+        (by simp only [List.all_cons, AC02Formula.hasNoXor, pwMap_hasNoXor, Bool.and_true]) hd_ct hs_ct
+      have hrc_t : ac0FregeGet (ac0FregeRun [] bT.steps) iC =
+          some ⟨.const true :: pwTranslate n (updateEnv ρ x k') φ :: Γ₀.map (pwTranslate n ρ),
+            Δ₀.map (pwTranslate n ρ)⟩ := by
+        obtain ⟨ext, hext⟩ := hTEx; rw [hext]; exact ac0FregeRun_mono_get _ ext _ _ hrc_eq
+      have hd_cut : (AC0Sequent.mk (pwTranslate n (updateEnv ρ x k') φ :: Γ₀.map (pwTranslate n ρ))
+          (Δ₀.map (pwTranslate n ρ))).depth ≤ d := by
+        dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth] at hd_ct ⊢; omega
+      have hs_cut : (AC0Sequent.mk (pwTranslate n (updateEnv ρ x k') φ :: Γ₀.map (pwTranslate n ρ))
+          (Δ₀.map (pwTranslate n ρ))).size ≤ maxSz := by
+        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size] at hs_ct ⊢; omega
+      obtain ⟨⟨bCut, iCut⟩, hCutEx, _, hCutGet⟩ := bT.push (.cut iT iC (.const true) _ _)
+        (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hTGet hrc_t ⊢
+            simp only [hTGet, hrc_t, decide_true, Bool.and_true])
+        hd_cut hs_cut
+      refine ⟨(bCut, idxs ++ [iCut]),
+        exists_ext_push (exists_ext_trans (exists_ext_trans hPrevEx hCEx) hTEx) hCutEx,
+        by rw [List.length_append, List.length_singleton, hPrevLen], fun p hp => ?_, ?_⟩
+      · rw [List.range_succ, List.map_append, List.map_singleton,
+          List.zip_append (by rw [hPrevLen, List.length_map, List.length_range])] at hp
+        rcases List.mem_append.mp hp with hp1 | hp2
+        · obtain ⟨ex_c, hex_c⟩ := hCEx; obtain ⟨ext, hext⟩ := hTEx
+          rw [steps_ext_eq hCutEx (steps_ext_eq hext hex_c)]
+          exact ac0FregeRun_mono_get _ _ _ _ (hPrevGet p hp1)
+        · simp only [List.zip_cons_cons, List.zip_nil_right, List.mem_singleton] at hp2
+          subst hp2; exact hCutGet
+      · rw [hCutEx, List.length_append, List.length_singleton, Nat.succ_mul]
+        dsimp only at hPrevLenBd hCLenBd hTLenEq; omega
 
 private def compileV0BExLHelper {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {b : NumTerm}
     {φ : SigmaB0Form} {n d maxSz B stepE maxE : Nat}
@@ -1159,13 +1146,7 @@ private def compileV0BExLHelper {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {b : 
     (hexp : max (listSizeExp (.lt (.var x) b :: φ :: Γ₀)) (listSizeExp Δ₀) + 2 ≤ maxE)
     (hs1 : (B ^ b.polyExp) ^ maxE ≤ maxSz)
     (bld : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz)
-    (sub : ∀ (ρ' : Nat → Nat), (∀ y, ρ' y ≤ B ^ b.polyExp) →
-      ∀ cur : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz,
-        { p : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz × Nat //
-          (∃ ex, p.1.steps = cur.steps ++ ex) ∧
-          ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 =
-            some (pwSequent n ρ' (.lt (.var x) b :: φ :: Γ₀) Δ₀) ∧
-          p.1.steps.length ≤ cur.steps.length + (B ^ b.polyExp) ^ stepE }) :
+    (sub : PWSub n d maxSz (B ^ b.polyExp) stepE (.lt (.var x) b :: φ :: Γ₀) Δ₀) :
     { p : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz × Nat //
       (∃ ex, p.1.steps = bld.steps ++ ex) ∧
       ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 = some (pwSequent n ρ (.bEx x b φ :: Γ₀) Δ₀) ∧
@@ -1175,153 +1156,123 @@ private def compileV0BExLHelper {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {b : 
   have hL : ∀ X, singleLen n X ≤ B := fun X => by dsimp only [singleLen]; split_ifs <;> omega
   let m := b.evalLen ρ (singleLen n)
   have hm_le : m ≤ B ^ b.polyExp := NumTerm.evalLen_le_pow B hB2 ρ (singleLen n) hρ hL b
-  let B' := B ^ b.polyExp
-  have hBB' : B ≤ B' := by rw [← Nat.pow_one B]; exact Nat.pow_le_pow_right hBpos b.polyExp_pos
-  have hB'2 : 2 ≤ B' := Nat.le_trans hB2 hBB'
+  have hBB' : B ≤ B ^ b.polyExp := Nat.le_self_pow (Nat.ne_of_gt b.polyExp_pos) B
   have hs_ct_le : ∀ i < m,
       (AC0Sequent.mk (pwTranslate n (updateEnv ρ x i) φ :: Γ₀.map (pwTranslate n ρ))
         (.const true :: Δ₀.map (pwTranslate n ρ))).size ≤ maxSz := fun i hi => by
-    have hρi : ∀ y, updateEnv ρ x i y ≤ B' := fun y => by
-      by_cases hy : y = x
-      · subst hy; simp only [updateEnv_same]; exact Nat.le_trans (Nat.le_of_lt hi) hm_le
-      · rw [updateEnv_ne _ _ hy]; exact Nat.le_trans (hρ y) hBB'
-    have hlt_eq : pwTranslate n (updateEnv ρ x i) (.lt (.var x) b) = .const true := by
-      dsimp only [m] at hi
-      simp only [pwTranslate, NumTerm.evalLen, updateEnv_same,
-        evalLen_update_above b ρ (singleLen n) x i hfresh.1, decide_eq_true hi]
-    have hΓ_eq : Γ₀.map (pwTranslate n (updateEnv ρ x i)) = Γ₀.map (pwTranslate n ρ) :=
-      List.map_congr_left fun γ hγ => pwTranslate_congr_env n γ _ _ fun y hy =>
-        updateEnv_ne ρ i (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (hfresh.2.1 γ hγ)))
-    have hΔ_eq : Δ₀.map (pwTranslate n (updateEnv ρ x i)) = Δ₀.map (pwTranslate n ρ) :=
-      List.map_congr_left fun δ hδ => pwTranslate_congr_env n δ _ _ fun y hy =>
-        updateEnv_ne ρ i (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (hfresh.2.2 δ hδ)))
-    have hsz := pwSequent_size_le n B' (Nat.le_trans hB hBB') (updateEnv ρ x i) hρi
+    dsimp only [m] at hi
+    have hρi := updateEnv_le_pow_pw (x := x) b.polyExp_pos ρ hρ hi hm_le
+    have hsz := pwSequent_size_le n (B ^ b.polyExp) (Nat.le_trans hB hBB') (updateEnv ρ x i) hρi
       (.lt (.var x) b :: φ :: Γ₀) Δ₀
     have h_eq : (pwSequent n (updateEnv ρ x i) (.lt (.var x) b :: φ :: Γ₀) Δ₀).size =
         (AC0Sequent.mk (pwTranslate n (updateEnv ρ x i) φ :: Γ₀.map (pwTranslate n ρ))
           (.const true :: Δ₀.map (pwTranslate n ρ))).size := by
       simp only [pwSequent, AC0Sequent.size, List.map_cons, AC02Formula.size.sumSize,
-        hlt_eq, hΓ_eq, hΔ_eq]; omega
+        pwTranslate_update_lt_true n x i b ρ hfresh.1 hi,
+        pwMap_update_congr n x i ρ Γ₀ hfresh.2.1, pwMap_update_congr n x i ρ Δ₀ hfresh.2.2]; omega
     rw [← h_eq]
     exact Nat.le_trans hsz (Nat.le_trans (Nat.pow_le_pow_right (by omega) hexp) hs1)
-  let loopEx : ∀ (k : Nat), k ≤ m →
-      (cur : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz) →
-      { r : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz × List Nat //
-        (∃ ex, r.1.steps = cur.steps ++ ex) ∧
-        r.2.length = k ∧
-        (∀ p ∈ r.2.zip ((List.range k).map fun i => pwTranslate n (updateEnv ρ x i) φ),
-          ac0FregeGet (ac0FregeRun [] r.1.steps) p.1 =
-            some ⟨p.2 :: Γ₀.map (pwTranslate n ρ), Δ₀.map (pwTranslate n ρ)⟩) ∧
-        r.1.steps.length ≤ cur.steps.length + k * (B' ^ stepE + 3) } := by
-    intro k
-    induction k with
-    | zero =>
-        intro _ cur
-        exact ⟨(cur, []), ⟨[], (List.append_nil _).symm⟩, rfl, (fun _ h => by cases h),
-          by rw [Nat.zero_mul, Nat.add_zero]⟩
-    | succ k' ih =>
-        intro hk cur
-        have hk'lt : k' < m := hk
-        let prev := ih (Nat.le_of_lt hk'lt) cur
-        have hρk : ∀ y, updateEnv ρ x k' y ≤ B' := fun y => by
-          by_cases hy : y = x
-          · rw [hy]; simp only [updateEnv_same]; exact Nat.le_trans (Nat.le_of_lt hk'lt) hm_le
-          · rw [updateEnv_ne _ _ hy]; exact Nat.le_trans (hρ y) hBB'
-        let rc := sub (updateEnv ρ x k') hρk prev.1.1
-        have hlt_eq : pwTranslate n (updateEnv ρ x k') (.lt (.var x) b) = .const true := by
-          have hk'lt' : k' < b.evalLen ρ (singleLen n) := hk'lt
-          simp only [pwTranslate, NumTerm.evalLen, updateEnv_same,
-            evalLen_update_above b ρ (singleLen n) x k' hfresh.1, decide_eq_true hk'lt']
-        have hΓ_eq : Γ₀.map (pwTranslate n (updateEnv ρ x k')) = Γ₀.map (pwTranslate n ρ) :=
-          List.map_congr_left fun γ hγ => pwTranslate_congr_env n γ _ _ fun y hy =>
-            updateEnv_ne ρ k' (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (hfresh.2.1 γ hγ)))
-        have hΔ_eq : Δ₀.map (pwTranslate n (updateEnv ρ x k')) = Δ₀.map (pwTranslate n ρ) :=
-          List.map_congr_left fun δ hδ => pwTranslate_congr_env n δ _ _ fun y hy =>
-            updateEnv_ne ρ k' (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (hfresh.2.2 δ hδ)))
-        have hrc_eq : ac0FregeGet (ac0FregeRun [] rc.1.1.steps) rc.1.2 =
-            some ⟨.const true :: pwTranslate n (updateEnv ρ x k') φ :: Γ₀.map (pwTranslate n ρ),
-              Δ₀.map (pwTranslate n ρ)⟩ :=
-          rc.2.2.1.trans (congrArg some (by
-            dsimp only [pwSequent]; rw [List.map_cons, List.map_cons, hlt_eq, hΓ_eq, hΔ_eq]))
-        have hd_ct : (AC0Sequent.mk (pwTranslate n (updateEnv ρ x k') φ :: Γ₀.map (pwTranslate n ρ))
-            (.const true :: Δ₀.map (pwTranslate n ρ))).depth ≤ d := by
-          have hS := rc.1.1.depth_le _ (List.mem_of_getElem? hrc_eq)
-          dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth] at hS ⊢
-          omega
-        have hs_ct := hs_ct_le k' hk'lt
-        let rt := emitFromConstTrue rc.1.1
-          (pwTranslate n (updateEnv ρ x k') φ :: Γ₀.map (pwTranslate n ρ))
-          (.const true :: Δ₀.map (pwTranslate n ρ))
-          List.mem_cons_self
-          (by simp only [List.all_cons, pwTranslate_hasNoXor, pwMap_hasNoXor, Bool.and_true])
-          (by simp only [List.all_cons, AC02Formula.hasNoXor, pwMap_hasNoXor, Bool.and_true]) hd_ct hs_ct
-        have hrc_t : ac0FregeGet (ac0FregeRun [] rt.1.1.steps) rc.1.2 =
-            some ⟨.const true :: pwTranslate n (updateEnv ρ x k') φ :: Γ₀.map (pwTranslate n ρ),
-              Δ₀.map (pwTranslate n ρ)⟩ := by
-          obtain ⟨ext, hext⟩ := rt.2.1
-          rw [hext]; exact ac0FregeRun_mono_get _ ext _ _ hrc_eq
-        have hd_cut : (AC0Sequent.mk (pwTranslate n (updateEnv ρ x k') φ :: Γ₀.map (pwTranslate n ρ))
-            (Δ₀.map (pwTranslate n ρ))).depth ≤ d := by
-          dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, AC02Formula.depth] at hd_ct ⊢
-          omega
-        have hs_cut : (AC0Sequent.mk (pwTranslate n (updateEnv ρ x k') φ :: Γ₀.map (pwTranslate n ρ))
-            (Δ₀.map (pwTranslate n ρ))).size ≤ maxSz := by
-          dsimp only [AC0Sequent.size, AC02Formula.size.sumSize, AC02Formula.size] at hs_ct ⊢
-          omega
-        have hv_cut : (AC0FregeStep.cut rt.1.2 rc.1.2 (.const true)
-            (pwTranslate n (updateEnv ρ x k') φ :: Γ₀.map (pwTranslate n ρ))
-            (Δ₀.map (pwTranslate n ρ))).isValid []
-            (ac0FregeRun [] rt.1.1.steps) = true := by
-          dsimp only [AC0FregeStep.isValid, ac0FregeGet] at rt hrc_t ⊢
-          simp only [rt.2.2.1, hrc_t, decide_true, Bool.and_true]
-        let rcut := rt.1.1.push (.cut rt.1.2 rc.1.2 (.const true) _ _) hv_cut hd_cut hs_cut
-        refine ⟨(rcut.1.1, prev.1.2 ++ [rcut.1.2]),
-          exists_ext_push (exists_ext_trans (exists_ext_trans prev.2.1 rc.2.1) rt.2.1) rcut.2.1,
-          by rw [List.length_append, List.length_singleton, prev.2.2.1], fun p hp => ?_, ?_⟩
-        · rw [List.range_succ, List.map_append, List.map_singleton,
-            List.zip_append (by rw [prev.2.2.1, List.length_map, List.length_range])] at hp
-          rcases List.mem_append.mp hp with hp1 | hp2
-          · obtain ⟨ex_c, hex_c⟩ := rc.2.1
-            obtain ⟨ext, hext⟩ := rt.2.1
-            rw [steps_ext_eq rcut.2.1 (steps_ext_eq hext hex_c)]
-            exact ac0FregeRun_mono_get _ _ _ _ (prev.2.2.2.1 p hp1)
-          · simp only [List.zip_cons_cons, List.zip_nil_right, List.mem_singleton] at hp2
-            subst hp2; exact rcut.2.2.2
-        · have hp_len := prev.2.2.2.2
-          have hc_len := rc.2.2.2
-          have ht_len := rt.2.2.2
-          rw [rcut.2.1, List.length_append, List.length_singleton, Nat.succ_mul]
-          dsimp only [B'] at *; omega
-  let rl := loopEx m (Nat.le_refl m) bld
-  have hv_or : (AC0FregeStep.orL rl.1.2
-      ((List.range m).map fun i => pwTranslate n (updateEnv ρ x i) φ)
-      (Γ₀.map (pwTranslate n ρ)) (Δ₀.map (pwTranslate n ρ))).isValid []
-      (ac0FregeRun [] rl.1.1.steps) = true := by
-    dsimp only [AC0FregeStep.isValid]
-    simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
-    refine ⟨⟨⟨by rw [rl.2.2.1, List.length_map, List.length_range],
-      List.all_eq_true.mp (pwMap_hasNoXor n ρ Γ₀)⟩,
-      List.all_eq_true.mp (pwMap_hasNoXor n ρ Δ₀)⟩, fun p hp => rl.2.2.2.1 p hp⟩
-  let rfin := rl.1.1.push (.orL rl.1.2 _ _ _) hv_or hd_seq hs_seq
-  refine ⟨rfin.1, exists_ext_push rl.2.1 rfin.2.1, rfin.2.2.2, ?_⟩
-  have hll := rl.2.2.2.2
-  rw [rfin.2.1, List.length_append, List.length_singleton]
-  have hprod : m * (B' ^ stepE + 3) + 1 ≤ B ^ (b.polyExp * (stepE + 3) + 2) := by
-    have hp1 : 1 ≤ B' ^ stepE := Nat.pow_pos (by omega)
-    have h4 : 4 ≤ B' ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hB'2 hB'2
-    have hstep : B' ^ stepE + 3 ≤ B' ^ (stepE + 2) := by
-      calc B' ^ stepE + 3 ≤ 4 * B' ^ stepE := by omega
-        _ ≤ B' ^ 2 * B' ^ stepE := Nat.mul_le_mul_right _ h4
-        _ = B' ^ (stepE + 2) := by rw [Nat.pow_add, Nat.mul_comm]
-    have hmul : m * (B' ^ stepE + 3) ≤ B' ^ (stepE + 3) := by
-      calc m * (B' ^ stepE + 3) ≤ B' * B' ^ (stepE + 2) := Nat.mul_le_mul hm_le hstep
-        _ = B' ^ (stepE + 3) := by rw [Nat.mul_comm, ← Nat.pow_succ]
-    have hpow_eq : B' ^ (stepE + 3) = B ^ (b.polyExp * (stepE + 3)) := by
-      dsimp only [B']; rw [← Nat.pow_mul]
-    rw [hpow_eq] at hmul
-    have hadd := pow_add_const_le_pow_add2 (e := b.polyExp * (stepE + 3)) (c := 1) hB2 (by omega)
-    omega
+  obtain ⟨⟨bL, idxsL⟩, hLEx, hLLen, hLGet, hLLenBd⟩ :=
+    compileV0BExLLoop ρ hρ hfresh hm_le hs_ct_le sub m (Nat.le_refl m) bld
+  obtain ⟨⟨bFin, iFin⟩, hFinEx, _, hFinGet⟩ := bL.push (.orL idxsL _ _ _)
+    (by dsimp only [AC0FregeStep.isValid]
+        simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
+        refine ⟨⟨⟨by rw [hLLen, List.length_map, List.length_range],
+          List.all_eq_true.mp (pwMap_hasNoXor n ρ Γ₀)⟩,
+          List.all_eq_true.mp (pwMap_hasNoXor n ρ Δ₀)⟩, fun p hp => hLGet p hp⟩)
+    hd_seq hs_seq
+  refine ⟨(bFin, iFin), exists_ext_push hLEx hFinEx, hFinGet, ?_⟩
+  rw [hFinEx, List.length_append, List.length_singleton]
+  dsimp only at hLLenBd
+  have hprod := pow_quant_step_bound hB2 b.polyExp_pos hm_le (stepE := stepE)
   omega
+
+private def compileV0IndLoop {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {t : NumTerm}
+    {φ : SigmaB0Form} {n d maxSz B es : Nat}
+    (ρ : Nat → Nat) (hρ : ∀ y, ρ y ≤ B)
+    (hfresh : (∀ γ ∈ Γ₀, γ.maxVar < x) ∧ (∀ δ ∈ Δ₀, δ.maxVar < x))
+    (hm_le : t.evalLen ρ (singleLen n) ≤ B ^ t.polyExp)
+    (b0 : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz) (i0 : Nat)
+    (hr0_eq : ac0FregeGet (ac0FregeRun [] b0.steps) i0 =
+      some ⟨Γ₀.map (pwTranslate n ρ), pwTranslate n (updateEnv ρ x 0) φ :: Δ₀.map (pwTranslate n ρ)⟩)
+    (subStep : PWSub n d maxSz (B ^ t.polyExp) es (φ :: Γ₀) (φ.substNum x (.add (.var x) .one) :: Δ₀)) :
+    ∀ (k : Nat), k ≤ t.evalLen ρ (singleLen n) →
+      { r : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz × Nat //
+        (∃ ex, r.1.steps = b0.steps ++ ex) ∧
+        ac0FregeGet (ac0FregeRun [] r.1.steps) r.2 =
+          some ⟨Γ₀.map (pwTranslate n ρ), pwTranslate n (updateEnv ρ x k) φ :: Δ₀.map (pwTranslate n ρ)⟩ ∧
+        r.1.steps.length ≤ b0.steps.length + k * ((B ^ t.polyExp) ^ es + 2) }
+  | 0, _ => ⟨(b0, i0), ⟨[], (List.append_nil _).symm⟩, hr0_eq, by rw [Nat.zero_mul, Nat.add_zero]⟩
+  | k' + 1, hk => by
+      have hk'lt : k' < t.evalLen ρ (singleLen n) := hk
+      obtain ⟨⟨bPrev, iPrev⟩, hPrevEx, hPrevGet, hPrevLenBd⟩ :=
+        compileV0IndLoop ρ hρ hfresh hm_le b0 i0 hr0_eq subStep k' (Nat.le_of_lt hk'lt)
+      have hρk : ∀ y, updateEnv ρ x k' y ≤ B ^ t.polyExp :=
+        updateEnv_le_pow_pw t.polyExp_pos ρ hρ hk'lt hm_le
+      obtain ⟨⟨bS, iS⟩, hSEx, hSGet, hSLenBd⟩ := subStep (updateEnv ρ x k') hρk bPrev
+      have hsucc_eq : pwTranslate n (updateEnv ρ x k') (φ.substNum x (.add (.var x) .one)) =
+          pwTranslate n (updateEnv ρ x (k' + 1)) φ := by
+        rw [pwTranslate_substNum]
+        have hupd : updateEnv (updateEnv ρ x k') x
+            ((NumTerm.add (.var x) .one).evalLen (updateEnv ρ x k') (singleLen n)) =
+            updateEnv ρ x (k' + 1) := by
+          funext y; by_cases hy : y = x
+          · subst hy; rw [updateEnv_same, updateEnv_same]; dsimp only [NumTerm.evalLen]; rw [updateEnv_same]
+          · rw [updateEnv_ne _ _ hy, updateEnv_ne _ _ hy, updateEnv_ne _ _ hy]
+        rw [hupd]
+      have hrs_eq : ac0FregeGet (ac0FregeRun [] bS.steps) iS =
+          some ⟨pwTranslate n (updateEnv ρ x k') φ :: Γ₀.map (pwTranslate n ρ),
+            pwTranslate n (updateEnv ρ x (k' + 1)) φ :: Δ₀.map (pwTranslate n ρ)⟩ :=
+        hSGet.trans (congrArg some (by
+          dsimp only [pwSequent]
+          rw [List.map_cons, List.map_cons, pwMap_update_congr n x k' ρ Γ₀ hfresh.1,
+            pwMap_update_congr n x k' ρ Δ₀ hfresh.2, hsucc_eq]))
+      have hprev_s : ac0FregeGet (ac0FregeRun [] bS.steps) iPrev =
+          some ⟨Γ₀.map (pwTranslate n ρ),
+            pwTranslate n (updateEnv ρ x k') φ :: Δ₀.map (pwTranslate n ρ)⟩ := by
+        obtain ⟨ex_s, hex_s⟩ := hSEx; rw [hex_s]; exact ac0FregeRun_mono_get _ ex_s _ _ hPrevGet
+      have hprev_w := pwSequent_struct_helper bS iPrev _ _
+        (Γ₀.map (pwTranslate n ρ))
+        (pwTranslate n (updateEnv ρ x k') φ :: pwTranslate n (updateEnv ρ x (k' + 1)) φ ::
+          Δ₀.map (pwTranslate n ρ)) hprev_s
+        (fun z hz => hz)
+        (fun y hy => by
+          rcases List.mem_cons.mp hy with rfl | hr
+          · exact List.mem_cons_self
+          · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))
+        (pwMap_hasNoXor n ρ _)
+        (by simp only [List.all_cons, pwTranslate_hasNoXor, pwMap_hasNoXor, Bool.and_true])
+      have hd_step : (AC0Sequent.mk (Γ₀.map (pwTranslate n ρ))
+          (pwTranslate n (updateEnv ρ x k') φ :: pwTranslate n (updateEnv ρ x (k' + 1)) φ ::
+            Δ₀.map (pwTranslate n ρ))).depth ≤ d := by
+        have hS := bS.depth_le _ (List.mem_of_getElem? hrs_eq)
+        dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth] at hS ⊢; omega
+      have hs_step : (AC0Sequent.mk (Γ₀.map (pwTranslate n ρ))
+          (pwTranslate n (updateEnv ρ x k') φ :: pwTranslate n (updateEnv ρ x (k' + 1)) φ ::
+            Δ₀.map (pwTranslate n ρ))).size ≤ maxSz := by
+        have hS := bS.size_le _ (List.mem_of_getElem? hrs_eq)
+        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize] at hS ⊢; omega
+      obtain ⟨⟨bW1, iW1⟩, hW1Ex, _, hW1Get⟩ := bS.push (.struct iPrev _ _) hprev_w hd_step hs_step
+      have hrs_w : ac0FregeGet (ac0FregeRun [] bW1.steps) iS =
+          some ⟨pwTranslate n (updateEnv ρ x k') φ :: Γ₀.map (pwTranslate n ρ),
+            pwTranslate n (updateEnv ρ x (k' + 1)) φ :: Δ₀.map (pwTranslate n ρ)⟩ := by
+        rw [hW1Ex]; exact ac0FregeRun_mono_get _ _ _ _ hrs_eq
+      have hd_cut : (AC0Sequent.mk (Γ₀.map (pwTranslate n ρ))
+          (pwTranslate n (updateEnv ρ x (k' + 1)) φ :: Δ₀.map (pwTranslate n ρ))).depth ≤ d := by
+        dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth] at hd_step ⊢; omega
+      have hs_cut : (AC0Sequent.mk (Γ₀.map (pwTranslate n ρ))
+          (pwTranslate n (updateEnv ρ x (k' + 1)) φ :: Δ₀.map (pwTranslate n ρ))).size ≤ maxSz := by
+        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize] at hs_step ⊢; omega
+      obtain ⟨⟨bCut, iCut⟩, hCutEx, _, hCutGet⟩ := bW1.push
+        (.cut iW1 iS (pwTranslate n (updateEnv ρ x k') φ) _ _)
+        (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hW1Get hrs_w ⊢
+            simp only [hW1Get, hrs_w, AC0FregeStep.sequent, decide_true, Bool.and_true])
+        hd_cut hs_cut
+      refine ⟨(bCut, iCut), exists_ext_push (exists_ext_push
+        (exists_ext_trans hPrevEx hSEx) hW1Ex) hCutEx, hCutGet, ?_⟩
+      rw [hCutEx, hW1Ex, List.length_append, List.length_singleton, List.length_append,
+        List.length_singleton, Nat.succ_mul]
+      dsimp only at hPrevLenBd hSLenBd; omega
 
 private def compileV0IndHelper {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {t : NumTerm}
     {φ : SigmaB0Form} {n d maxSz B e0 es : Nat}
@@ -1333,13 +1284,7 @@ private def compileV0IndHelper {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {t : N
       ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 =
         some (pwSequent n ρ Γ₀ (φ.substNum x .zero :: Δ₀)) ∧
       p.1.steps.length ≤ bld.steps.length + B ^ e0 })
-    (subStep : ∀ (ρ' : Nat → Nat), (∀ y, ρ' y ≤ B ^ t.polyExp) →
-      ∀ cur : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz,
-        { p : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz × Nat //
-          (∃ ex, p.1.steps = cur.steps ++ ex) ∧
-          ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 =
-            some (pwSequent n ρ' (φ :: Γ₀) (φ.substNum x (.add (.var x) .one) :: Δ₀)) ∧
-          p.1.steps.length ≤ cur.steps.length + (B ^ t.polyExp) ^ es }) :
+    (subStep : PWSub n d maxSz (B ^ t.polyExp) es (φ :: Γ₀) (φ.substNum x (.add (.var x) .one) :: Δ₀)) :
     { p : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz × Nat //
       (∃ ex, p.1.steps = bld.steps ++ ex) ∧
       ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 =
@@ -1351,117 +1296,21 @@ private def compileV0IndHelper {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {t : N
   let m := t.evalLen ρ (singleLen n)
   have hm_le : m ≤ B ^ t.polyExp := NumTerm.evalLen_le_pow B hB2 ρ (singleLen n) hρ hL t
   let B' := B ^ t.polyExp
-  have hBB' : B ≤ B' := by rw [← Nat.pow_one B]; exact Nat.pow_le_pow_right hBpos t.polyExp_pos
+  have hBB' : B ≤ B' := Nat.le_self_pow (Nat.ne_of_gt t.polyExp_pos) B
   have hB'2 : 2 ≤ B' := Nat.le_trans hB2 hBB'
   have hr0_eq : ac0FregeGet (ac0FregeRun [] r0.1.1.steps) r0.1.2 =
       some ⟨Γ₀.map (pwTranslate n ρ),
         pwTranslate n (updateEnv ρ x 0) φ :: Δ₀.map (pwTranslate n ρ)⟩ :=
     r0.2.2.1.trans (congrArg some (by
       dsimp only [pwSequent]; rw [List.map_cons, pwTranslate_substNum]; rfl))
-  let loopInd : ∀ (k : Nat), k ≤ m →
-      { r : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz × Nat //
-        (∃ ex, r.1.steps = r0.1.1.steps ++ ex) ∧
-        ac0FregeGet (ac0FregeRun [] r.1.steps) r.2 =
-          some ⟨Γ₀.map (pwTranslate n ρ),
-            pwTranslate n (updateEnv ρ x k) φ :: Δ₀.map (pwTranslate n ρ)⟩ ∧
-        r.1.steps.length ≤ r0.1.1.steps.length + k * (B' ^ es + 2) } := by
-    intro k
-    induction k with
-    | zero =>
-        intro _
-        exact ⟨r0.1, ⟨[], (List.append_nil _).symm⟩, hr0_eq,
-          by rw [Nat.zero_mul, Nat.add_zero]⟩
-    | succ k' ih =>
-        intro hk
-        have hk'lt : k' < m := hk
-        let prev := ih (Nat.le_of_lt hk'lt)
-        have hρk : ∀ y, updateEnv ρ x k' y ≤ B' := fun y => by
-          by_cases hy : y = x
-          · rw [hy]; simp only [updateEnv_same]; exact Nat.le_trans (Nat.le_of_lt hk'lt) hm_le
-          · rw [updateEnv_ne _ _ hy]; exact Nat.le_trans (hρ y) hBB'
-        let rs := subStep (updateEnv ρ x k') hρk prev.1.1
-        have hΓ_eq : Γ₀.map (pwTranslate n (updateEnv ρ x k')) = Γ₀.map (pwTranslate n ρ) :=
-          List.map_congr_left fun γ hγ => pwTranslate_congr_env n γ _ _ fun y hy =>
-            updateEnv_ne ρ k' (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (hfresh.1 γ hγ)))
-        have hΔ_eq : Δ₀.map (pwTranslate n (updateEnv ρ x k')) = Δ₀.map (pwTranslate n ρ) :=
-          List.map_congr_left fun δ hδ => pwTranslate_congr_env n δ _ _ fun y hy =>
-            updateEnv_ne ρ k' (Nat.ne_of_lt (Nat.lt_of_le_of_lt hy (hfresh.2 δ hδ)))
-        have hsucc_eq : pwTranslate n (updateEnv ρ x k') (φ.substNum x (.add (.var x) .one)) =
-            pwTranslate n (updateEnv ρ x (k' + 1)) φ := by
-          rw [pwTranslate_substNum]
-          have hupd : updateEnv (updateEnv ρ x k') x
-              ((NumTerm.add (.var x) .one).evalLen (updateEnv ρ x k') (singleLen n)) =
-              updateEnv ρ x (k' + 1) := by
-            funext y; by_cases hy : y = x
-            · subst hy; rw [updateEnv_same, updateEnv_same]; dsimp only [NumTerm.evalLen]
-              rw [updateEnv_same]
-            · rw [updateEnv_ne _ _ hy, updateEnv_ne _ _ hy, updateEnv_ne _ _ hy]
-          rw [hupd]
-        have hrs_eq : ac0FregeGet (ac0FregeRun [] rs.1.1.steps) rs.1.2 =
-            some ⟨pwTranslate n (updateEnv ρ x k') φ :: Γ₀.map (pwTranslate n ρ),
-              pwTranslate n (updateEnv ρ x (k' + 1)) φ :: Δ₀.map (pwTranslate n ρ)⟩ :=
-          rs.2.2.1.trans (congrArg some (by
-            dsimp only [pwSequent]
-            rw [List.map_cons, List.map_cons, hΓ_eq, hΔ_eq, hsucc_eq]))
-        have hprev_s : ac0FregeGet (ac0FregeRun [] rs.1.1.steps) prev.1.2 =
-            some ⟨Γ₀.map (pwTranslate n ρ),
-              pwTranslate n (updateEnv ρ x k') φ :: Δ₀.map (pwTranslate n ρ)⟩ := by
-          obtain ⟨ex_s, hex_s⟩ := rs.2.1
-          rw [hex_s]; exact ac0FregeRun_mono_get _ ex_s _ _ prev.2.2.1
-        have hprev_w := pwSequent_struct_helper rs.1.1 prev.1.2 _ _
-          (Γ₀.map (pwTranslate n ρ))
-          (pwTranslate n (updateEnv ρ x k') φ :: pwTranslate n (updateEnv ρ x (k' + 1)) φ ::
-            Δ₀.map (pwTranslate n ρ)) hprev_s
-          (fun z hz => hz)
-          (fun y hy => by
-            rcases List.mem_cons.mp hy with rfl | hr
-            · exact List.mem_cons_self
-            · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))
-          (pwMap_hasNoXor n ρ _)
-          (by simp only [List.all_cons, pwTranslate_hasNoXor, pwMap_hasNoXor, Bool.and_true])
-        have hd_step : (AC0Sequent.mk (Γ₀.map (pwTranslate n ρ))
-            (pwTranslate n (updateEnv ρ x k') φ :: pwTranslate n (updateEnv ρ x (k' + 1)) φ ::
-              Δ₀.map (pwTranslate n ρ))).depth ≤ d := by
-          have hS := rs.1.1.depth_le _ (List.mem_of_getElem? hrs_eq)
-          dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth] at hS ⊢; omega
-        have hs_step : (AC0Sequent.mk (Γ₀.map (pwTranslate n ρ))
-            (pwTranslate n (updateEnv ρ x k') φ :: pwTranslate n (updateEnv ρ x (k' + 1)) φ ::
-              Δ₀.map (pwTranslate n ρ))).size ≤ maxSz := by
-          have hS := rs.1.1.size_le _ (List.mem_of_getElem? hrs_eq)
-          dsimp only [AC0Sequent.size, AC02Formula.size.sumSize] at hS ⊢; omega
-        let rw1 := rs.1.1.push (.struct prev.1.2 _ _) hprev_w hd_step hs_step
-        have hrs_w : ac0FregeGet (ac0FregeRun [] rw1.1.1.steps) rs.1.2 =
-            some ⟨pwTranslate n (updateEnv ρ x k') φ :: Γ₀.map (pwTranslate n ρ),
-              pwTranslate n (updateEnv ρ x (k' + 1)) φ :: Δ₀.map (pwTranslate n ρ)⟩ := by
-          rw [rw1.2.1]; exact ac0FregeRun_mono_get _ _ _ _ hrs_eq
-        have hd_cut : (AC0Sequent.mk (Γ₀.map (pwTranslate n ρ))
-            (pwTranslate n (updateEnv ρ x (k' + 1)) φ :: Δ₀.map (pwTranslate n ρ))).depth ≤ d := by
-          dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth] at hd_step ⊢; omega
-        have hs_cut : (AC0Sequent.mk (Γ₀.map (pwTranslate n ρ))
-            (pwTranslate n (updateEnv ρ x (k' + 1)) φ :: Δ₀.map (pwTranslate n ρ))).size ≤ maxSz := by
-          dsimp only [AC0Sequent.size, AC02Formula.size.sumSize] at hs_step ⊢; omega
-        have hv_cut : (AC0FregeStep.cut rw1.1.2 rs.1.2
-            (pwTranslate n (updateEnv ρ x k') φ)
-            (Γ₀.map (pwTranslate n ρ))
-            (pwTranslate n (updateEnv ρ x (k' + 1)) φ :: Δ₀.map (pwTranslate n ρ))).isValid []
-            (ac0FregeRun [] rw1.1.1.steps) = true := by
-          dsimp only [AC0FregeStep.isValid, ac0FregeGet] at rw1 hrs_w ⊢
-          simp only [rw1.2.2.2, hrs_w, AC0FregeStep.sequent, decide_true, Bool.and_true]
-        let rcut := rw1.1.1.push (.cut rw1.1.2 rs.1.2 _ _ _) hv_cut hd_cut hs_cut
-        refine ⟨rcut.1, exists_ext_push (exists_ext_push
-          (exists_ext_trans prev.2.1 rs.2.1) rw1.2.1) rcut.2.1, rcut.2.2.2, ?_⟩
-        have h1 := prev.2.2.2; have h2 := rs.2.2.2
-        have h3 := steps_len_push rw1.2.1; have h4 := steps_len_push rcut.2.1
-        rw [Nat.succ_mul]
-        dsimp only [B'] at *; omega
-  let rl := loopInd m (Nat.le_refl m)
-  have hfinal_eq : ac0FregeGet (ac0FregeRun [] rl.1.1.steps) rl.1.2 =
+  obtain ⟨⟨bL, iL⟩, hLEx, hLGet, hLLenBd⟩ :=
+    compileV0IndLoop ρ hρ hfresh hm_le r0.1.1 r0.1.2 hr0_eq subStep m (Nat.le_refl m)
+  dsimp only at hLLenBd ⊢
+  have hfinal_eq : ac0FregeGet (ac0FregeRun [] bL.steps) iL =
       some (pwSequent n ρ Γ₀ (φ.substNum x t :: Δ₀)) :=
-    rl.2.2.1.trans (congrArg some (by
-      dsimp only [pwSequent]; rw [List.map_cons, pwTranslate_substNum]))
-  refine ⟨rl.1, exists_ext_trans r0.2.1 rl.2.1, hfinal_eq, ?_⟩
+    hLGet.trans (congrArg some (by dsimp only [pwSequent]; rw [List.map_cons, pwTranslate_substNum]))
+  refine ⟨(bL, iL), exists_ext_trans r0.2.1 hLEx, hfinal_eq, ?_⟩
   have hlen0 := r0.2.2.2
-  have hlenl := rl.2.2.2
   have hmul : m * (B' ^ es + 2) ≤ B ^ (t.polyExp * (es + 3)) := by
     have hp1 : 1 ≤ B' ^ es := Nat.pow_pos (by omega)
     have h4 : 4 ≤ B' ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hB'2 hB'2
@@ -1476,7 +1325,8 @@ private def compileV0IndHelper {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {t : N
   have hmono : B ^ (max e0 (t.polyExp * (es + 3)) + 1) ≤
       B ^ (max e0 (t.polyExp * (es + 3)) + 2) :=
     Nat.pow_le_pow_right hBpos (by omega)
-  omega
+  dsimp only [B'] at hmul
+  dsimp only at hlen0 ⊢; omega
 
 private def pushUnaryRuleStep {n d maxSz B e : Nat} (hB2 : 2 ≤ B)
     (bld : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz)
@@ -1535,6 +1385,18 @@ private def pushBinaryRuleStep {n d maxSz B e₁ e₂ : Nat} (hB2 : 2 ≤ B)
       _ = B ^ (max e₁ e₂ + 2) := by rw [Nat.mul_comm, ← Nat.pow_succ]
   omega
 
+private theorem pw_quant_fs_props (n x k : Nat) (ρ : Nat → Nat) (s b : NumTerm)
+    (φ : SigmaB0Form) (hk : k = s.evalLen ρ (singleLen n)) (hkm : k < b.evalLen ρ (singleLen n)) :
+    let fs := (List.range (b.evalLen ρ (singleLen n))).map fun i => pwTranslate n (updateEnv ρ x i) φ
+    fs.getD k (.const false) = pwTranslate n ρ (φ.substNum x s) ∧
+    k < fs.length ∧ fs.all AC02Formula.hasNoXor = true := by
+  intro fs
+  have hlen : k < fs.length := by dsimp only [fs]; rw [List.length_map, List.length_range]; exact hkm
+  refine ⟨?_, hlen, ?_⟩
+  · rw [pwTranslate_substNum, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlen,
+      Option.getD_some]; dsimp only [fs]; rw [List.getElem_map, List.getElem_range, hk]
+  · rw [List.all_map, List.all_eq_true]; intro _ _; exact pwTranslate_hasNoXor n φ _
+
 private def compileV0BAllLHelper {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {b s : NumTerm}
     {φ : SigmaB0Form} {n d maxSz B e : Nat}
     (hB2 : 2 ≤ B) (ρ : Nat → Nat)
@@ -1556,13 +1418,7 @@ private def compileV0BAllLHelper {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {b s
   let m := b.evalLen ρ (singleLen n)
   by_cases hkm : k < m
   · let fs := (List.range m).map fun i => pwTranslate n (updateEnv ρ x i) φ
-    have hget : fs.getD k (.const false) = pwTranslate n ρ (φ.substNum x s) := by
-      rw [pwTranslate_substNum]
-      dsimp only [fs, k, m]
-      have hlen_fs : k < ((List.range m).map fun i => pwTranslate n (updateEnv ρ x i) φ).length := by
-        simp only [List.length_map, List.length_range]; exact hkm
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlen_fs, Option.getD_some,
-        List.getElem_map, List.getElem_range]
+    obtain ⟨hget, hfs_len, hfs_nox⟩ := pw_quant_fs_props n x k ρ s b φ rfl hkm
     have hs_mid : (pwSequent n ρ (.bAll x b φ :: Γ₀) Δ₀).size ≤ maxSz := by
       have hle : (pwSequent n ρ (.bAll x b φ :: Γ₀) Δ₀).size ≤
           (pwSequent n ρ (.lt s b :: .bAll x b φ :: Γ₀) Δ₀).size := by
@@ -1570,15 +1426,12 @@ private def compileV0BAllLHelper {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {b s
       exact Nat.le_trans hle hs_seq
     have hv2 : (AC0FregeStep.andL r1.1.2 k fs (Γ₀.map (pwTranslate n ρ))
         (Δ₀.map (pwTranslate n ρ))).isValid [] (ac0FregeRun [] r1.1.1.steps) = true := by
-      have hfs_len : k < fs.length := by
-        dsimp only [fs]; rw [List.length_map, List.length_range]; exact hkm
-      have hfs_nox : fs.all AC02Formula.hasNoXor = true := by
-        rw [List.all_map, List.all_eq_true]; intro i _; exact pwTranslate_hasNoXor n φ _
-      have hr1 : ac0FregeGet (ac0FregeRun [] r1.1.1.steps) r1.1.2 = some (pwSequent n ρ _ _) :=
+      have hr1 : ac0FregeGet (ac0FregeRun [] r1.1.1.steps) r1.1.2 =
+          some ⟨pwTranslate n ρ (φ.substNum x s) :: Γ₀.map (pwTranslate n ρ), Δ₀.map (pwTranslate n ρ)⟩ :=
         r1.2.2.1
-      dsimp only [AC0FregeStep.isValid, ac0FregeGet, pwSequent] at hr1 ⊢
-      simp only [decide_eq_true hfs_len, hfs_nox, hget, hr1, List.map_cons, decide_true,
-        Bool.and_true]
+      dsimp only [AC0FregeStep.isValid, ac0FregeGet, fs, k, m] at hget hfs_len hfs_nox hr1 ⊢
+      rw [hfs_nox, hget, hr1]
+      simp only [decide_eq_true hfs_len, decide_true, Bool.and_true]
     let r2 := r1.1.1.push (.andL r1.1.2 k fs _ _) hv2 hd_mid hs_mid
     have hv3 := pwSequent_struct_helper r2.1.1 r2.1.2
       (AC02Formula.andList fs :: Γ₀.map (pwTranslate n ρ)) (Δ₀.map (pwTranslate n ρ))
@@ -1627,13 +1480,7 @@ private def compileV0BExRHelper {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {b s 
   let m := b.evalLen ρ (singleLen n)
   by_cases hkm : k < m
   · let fs := (List.range m).map fun i => pwTranslate n (updateEnv ρ x i) φ
-    have hget : fs.getD k (.const false) = pwTranslate n ρ (φ.substNum x s) := by
-      rw [pwTranslate_substNum]
-      dsimp only [fs, k, m]
-      have hlen_fs : k < ((List.range m).map fun i => pwTranslate n (updateEnv ρ x i) φ).length := by
-        simp only [List.length_map, List.length_range]; exact hkm
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlen_fs, Option.getD_some,
-        List.getElem_map, List.getElem_range]
+    obtain ⟨hget, hfs_len, hfs_nox⟩ := pw_quant_fs_props n x k ρ s b φ rfl hkm
     have hs_mid : (pwSequent n ρ Γ₀ (.bEx x b φ :: Δ₀)).size ≤ maxSz := by
       have hle : (pwSequent n ρ Γ₀ (.bEx x b φ :: Δ₀)).size ≤
           (pwSequent n ρ (.lt s b :: Γ₀) (.bEx x b φ :: Δ₀)).size := by
@@ -1641,15 +1488,12 @@ private def compileV0BExRHelper {Γ₀ Δ₀ : List SigmaB0Form} {x : Nat} {b s 
       exact Nat.le_trans hle hs_seq
     have hv2 : (AC0FregeStep.orR r1.1.2 k fs (Γ₀.map (pwTranslate n ρ))
         (Δ₀.map (pwTranslate n ρ))).isValid [] (ac0FregeRun [] r1.1.1.steps) = true := by
-      have hfs_len : k < fs.length := by
-        dsimp only [fs]; rw [List.length_map, List.length_range]; exact hkm
-      have hfs_nox : fs.all AC02Formula.hasNoXor = true := by
-        rw [List.all_map, List.all_eq_true]; intro i _; exact pwTranslate_hasNoXor n φ _
-      have hr1 : ac0FregeGet (ac0FregeRun [] r1.1.1.steps) r1.1.2 = some (pwSequent n ρ _ _) :=
+      have hr1 : ac0FregeGet (ac0FregeRun [] r1.1.1.steps) r1.1.2 =
+          some ⟨Γ₀.map (pwTranslate n ρ), pwTranslate n ρ (φ.substNum x s) :: Δ₀.map (pwTranslate n ρ)⟩ :=
         r1.2.2.1
-      dsimp only [AC0FregeStep.isValid, ac0FregeGet, pwSequent] at hr1 ⊢
-      simp only [decide_eq_true hfs_len, hfs_nox, hget, hr1, List.map_cons, decide_true,
-        Bool.and_true]
+      dsimp only [AC0FregeStep.isValid, ac0FregeGet, fs, k, m] at hget hfs_len hfs_nox hr1 ⊢
+      rw [hfs_nox, hget, hr1]
+      simp only [decide_eq_true hfs_len, decide_true, Bool.and_true]
     let r2 := r1.1.1.push (.orR r1.1.2 k fs _ _) hv2 hd_mid hs_mid
     have hv3 := pwSequent_struct_helper r2.1.1 r2.1.2
       (Γ₀.map (pwTranslate n ρ)) (AC02Formula.orList fs :: Δ₀.map (pwTranslate n ρ))
@@ -1965,372 +1809,334 @@ private theorem two_le_pow_maxSeqExp {Γ Δ : List SigmaB0Form} {B maxSz : Nat} 
     (Nat.ne_of_gt (Nat.lt_of_lt_of_le (by decide : 0 < 3)
       (Nat.le_trans (Nat.le_add_left 3 _) (v0Proof_maxSeqExp_ge π)))) B) h)
 
-private def compileV0ProofAux : (fuel : Nat) → {Γ Δ : List SigmaB0Form} → (π : V0Proof Γ Δ) →
+private abbrev PWRes (n d maxSz B e : Nat) (ρ : Nat → Nat) (Γ Δ : List SigmaB0Form)
+    (bld : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz) :=
+  { p : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz × Nat //
+    (∃ ex, p.1.steps = bld.steps ++ ex) ∧
+    ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 = some (pwSequent n ρ Γ Δ) ∧
+    p.1.steps.length ≤ bld.steps.length + B ^ e }
+
+private def compileV0AxArm {n d maxSz B : Nat} (hB : n + 2 ≤ B)
+    (ρ : Nat → Nat) (hρ : ∀ x, ρ x ≤ B) (φ : SigmaB0Form)
+    (hd : (V0Proof.ax φ).depthBound ≤ d) (hs : B ^ (V0Proof.ax φ).maxSeqExp ≤ maxSz)
+    (bld : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz) :
+    PWRes n d maxSz B (V0Proof.ax φ).stepExp ρ [φ] [φ] bld :=
+  let hBpos : 0 < B := Nat.lt_of_lt_of_le (Nat.zero_lt_succ 1) (Nat.le_trans (Nat.le_add_left 2 n) hB)
+  let r := bld.push (.ax (pwTranslate n ρ φ)) (pwTranslate_hasNoXor n φ ρ)
+    (Nat.le_trans (pwSequent_depth_le n ρ [φ] [φ]) hd)
+    (Nat.le_trans (pwSequent_size_le n B hB ρ hρ [φ] [φ]) (maxSeqExp_seq_le hBpos (.ax φ) hs))
+  ⟨r.1, ⟨[_], r.2.1⟩, r.2.2.2, by rw [r.2.1, List.length_append, List.length_singleton]; exact Nat.add_le_add_left (Nat.pow_pos hBpos) _⟩
+
+private theorem mem_contr_map (n : Nat) (ρ : Nat → Nat) (φ : SigmaB0Form) (A : List SigmaB0Form) :
+    ∀ x ∈ (φ :: φ :: A).map (pwTranslate n ρ), x ∈ (φ :: A).map (pwTranslate n ρ) :=
+  fun _ hx => (List.mem_cons.mp hx).elim (fun e => e ▸ List.mem_cons_self) id
+
+private theorem mem_exch_map (n : Nat) (ρ : Nat → Nat) (A₁ A₂ : List SigmaB0Form) (φ ψ : SigmaB0Form) :
+    ∀ x ∈ (A₁ ++ φ :: ψ :: A₂).map (pwTranslate n ρ), x ∈ (A₁ ++ ψ :: φ :: A₂).map (pwTranslate n ρ) := by
+  intro x hx; rcases List.mem_map.mp hx with ⟨a, ha, rfl⟩
+  exact List.mem_map.mpr ⟨a, mem_exch_form A₁ A₂ φ ψ a ha, rfl⟩
+
+private theorem valid_cut_pw {n : Nat} (ρ : Nat → Nat) (φ : SigmaB0Form) (Γ₀ Δ₀ : List SigmaB0Form)
+    {steps : List (AC0FregeStep n)} {i₁ i₂ : Nat}
+    (h1 : ac0FregeGet (ac0FregeRun [] steps) i₁ = some (pwSequent n ρ Γ₀ (φ :: Δ₀)))
+    (h2 : ac0FregeGet (ac0FregeRun [] steps) i₂ = some (pwSequent n ρ (φ :: Γ₀) Δ₀)) :
+    (AC0FregeStep.cut i₁ i₂ (pwTranslate n ρ φ) (Γ₀.map (pwTranslate n ρ))
+      (Δ₀.map (pwTranslate n ρ))).isValid [] (ac0FregeRun [] steps) = true := by
+  dsimp only [AC0FregeStep.isValid, ac0FregeGet, pwSequent] at h1 h2 ⊢
+  rw [List.map_cons] at h1 h2; simp only [h1, h2, decide_true, Bool.and_true]
+
+private theorem valid_andL_pw {n : Nat} (ρ : Nat → Nat) (b : Bool)
+    (φ ψ : SigmaB0Form) (Γ₀ Δ₀ : List SigmaB0Form) {steps : List (AC0FregeStep n)} {i : Nat}
+    (h1 : ac0FregeGet (ac0FregeRun [] steps) i = some (pwSequent n ρ (cond b φ ψ :: Γ₀) Δ₀)) :
+    (AC0FregeStep.andL i (cond b 0 1) [pwTranslate n ρ φ, pwTranslate n ρ ψ]
+      (Γ₀.map (pwTranslate n ρ)) (Δ₀.map (pwTranslate n ρ))).isValid [] (ac0FregeRun [] steps) = true := by
+  cases b
+  · dsimp only [AC0FregeStep.isValid, ac0FregeGet, pwSequent, cond] at h1 ⊢
+    rw [List.map_cons] at h1
+    simp only [List.length_cons, List.length_nil, List.all_cons, List.all_nil, List.getD_cons_succ,
+      List.getD_cons_zero, pwTranslate_hasNoXor, h1, show (1 : Nat) < 2 by decide, decide_true, Bool.and_true]
+  · dsimp only [AC0FregeStep.isValid, ac0FregeGet, pwSequent, cond] at h1 ⊢
+    rw [List.map_cons] at h1
+    simp only [List.length_cons, List.length_nil, List.all_cons, List.all_nil, List.getD_cons_zero,
+      pwTranslate_hasNoXor, h1, show (0 : Nat) < 2 by decide, decide_true, Bool.and_true]
+
+private theorem valid_orR_pw {n : Nat} (ρ : Nat → Nat) (b : Bool)
+    (φ ψ : SigmaB0Form) (Γ₀ Δ₀ : List SigmaB0Form) {steps : List (AC0FregeStep n)} {i : Nat}
+    (h1 : ac0FregeGet (ac0FregeRun [] steps) i = some (pwSequent n ρ Γ₀ (cond b φ ψ :: Δ₀))) :
+    (AC0FregeStep.orR i (cond b 0 1) [pwTranslate n ρ φ, pwTranslate n ρ ψ]
+      (Γ₀.map (pwTranslate n ρ)) (Δ₀.map (pwTranslate n ρ))).isValid [] (ac0FregeRun [] steps) = true := by
+  cases b
+  · dsimp only [AC0FregeStep.isValid, ac0FregeGet, pwSequent, cond] at h1 ⊢
+    rw [List.map_cons] at h1
+    simp only [List.length_cons, List.length_nil, List.all_cons, List.all_nil, List.getD_cons_succ,
+      List.getD_cons_zero, pwTranslate_hasNoXor, h1, show (1 : Nat) < 2 by decide, decide_true, Bool.and_true]
+  · dsimp only [AC0FregeStep.isValid, ac0FregeGet, pwSequent, cond] at h1 ⊢
+    rw [List.map_cons] at h1
+    simp only [List.length_cons, List.length_nil, List.all_cons, List.all_nil, List.getD_cons_zero,
+      pwTranslate_hasNoXor, h1, show (0 : Nat) < 2 by decide, decide_true, Bool.and_true]
+
+private theorem valid_andR_pw {n : Nat} (ρ : Nat → Nat) (φ ψ : SigmaB0Form) (Γ₀ Δ₀ : List SigmaB0Form)
+    {steps : List (AC0FregeStep n)} {i₁ i₂ : Nat}
+    (h1 : ac0FregeGet (ac0FregeRun [] steps) i₁ = some (pwSequent n ρ Γ₀ (φ :: Δ₀)))
+    (h2 : ac0FregeGet (ac0FregeRun [] steps) i₂ = some (pwSequent n ρ Γ₀ (ψ :: Δ₀))) :
+    (AC0FregeStep.andR [i₁, i₂] [pwTranslate n ρ φ, pwTranslate n ρ ψ]
+      (Γ₀.map (pwTranslate n ρ)) (Δ₀.map (pwTranslate n ρ))).isValid [] (ac0FregeRun [] steps) = true := by
+  dsimp only [AC0FregeStep.isValid, ac0FregeGet, pwSequent] at h1 h2 ⊢
+  rw [List.map_cons] at h1 h2
+  simp only [List.length_cons, List.length_nil, List.zip_cons_cons, List.zip_nil_right,
+    List.all_cons, List.all_nil, pwMap_hasNoXor, h1, h2, decide_true, Bool.and_true]
+
+private theorem valid_orL_pw {n : Nat} (ρ : Nat → Nat) (φ ψ : SigmaB0Form) (Γ₀ Δ₀ : List SigmaB0Form)
+    {steps : List (AC0FregeStep n)} {i₁ i₂ : Nat}
+    (h1 : ac0FregeGet (ac0FregeRun [] steps) i₁ = some (pwSequent n ρ (φ :: Γ₀) Δ₀))
+    (h2 : ac0FregeGet (ac0FregeRun [] steps) i₂ = some (pwSequent n ρ (ψ :: Γ₀) Δ₀)) :
+    (AC0FregeStep.orL [i₁, i₂] [pwTranslate n ρ φ, pwTranslate n ρ ψ]
+      (Γ₀.map (pwTranslate n ρ)) (Δ₀.map (pwTranslate n ρ))).isValid [] (ac0FregeRun [] steps) = true := by
+  dsimp only [AC0FregeStep.isValid, ac0FregeGet, pwSequent] at h1 h2 ⊢
+  rw [List.map_cons] at h1 h2
+  simp only [List.length_cons, List.length_nil, List.zip_cons_cons, List.zip_nil_right,
+    List.all_cons, List.all_nil, pwMap_hasNoXor, h1, h2, decide_true, Bool.and_true]
+
+private theorem pow_quant_step_le {B p e m maxSz : Nat} (hBpos : 0 < B)
+    (hm : p * (e + 2) ≤ m) (hs : B ^ m ≤ maxSz) : (B ^ p) ^ e ≤ maxSz := by
+  have hp : (B ^ p) ^ e ≤ B ^ (p * (e + 2)) := by
+    rw [← Nat.pow_mul]; exact Nat.pow_le_pow_right hBpos (Nat.mul_le_mul_left _ (by omega))
+  exact Nat.le_trans hp (Nat.le_trans (Nat.pow_le_pow_right hBpos hm) hs)
+
+private theorem bAllL_mid_depth_le {n d x b s} {φ : SigmaB0Form} {Γ₀ Δ₀ : List SigmaB0Form}
+    {p₁ : V0Proof (φ.substNum x s :: Γ₀) Δ₀} (ρ : Nat → Nat)
+    (hd : (V0Proof.bAllL x b s φ p₁).depthBound ≤ d) : (pwSequent n ρ (.bAll x b φ :: Γ₀) Δ₀).depth ≤ d :=
+  Nat.le_trans (pwSequent_depth_le n ρ _ _) (by dsimp only [V0Proof.depthBound, listQDepth] at hd ⊢; omega)
+
+private theorem bExR_mid_depth_le {n d x b s} {φ : SigmaB0Form} {Γ₀ Δ₀ : List SigmaB0Form}
+    {p₁ : V0Proof Γ₀ (φ.substNum x s :: Δ₀)} (ρ : Nat → Nat)
+    (hd : (V0Proof.bExR x b s φ p₁).depthBound ≤ d) : (pwSequent n ρ Γ₀ (.bEx x b φ :: Δ₀)).depth ≤ d :=
+  Nat.le_trans (pwSequent_depth_le n ρ _ _) (by dsimp only [V0Proof.depthBound, listQDepth] at hd ⊢; omega)
+
+private theorem pwSequent_size_le_of_exp {n B maxSz s₁ : Nat} (hB : n + 2 ≤ B) (ρ : Nat → Nat)
+    (hρ : ∀ x, ρ x ≤ B) {Γ Δ : List SigmaB0Form}
+    (hs : B ^ max (max (listSizeExp Γ) (listSizeExp Δ) + 3) s₁ ≤ maxSz) :
+    (pwSequent n ρ Γ Δ).size ≤ maxSz :=
+  let hBpos := Nat.lt_of_lt_of_le (Nat.zero_lt_succ 1) (Nat.le_trans (Nat.le_add_left 2 n) hB)
+  Nat.le_trans (pwSequent_size_le n B hB ρ hρ Γ Δ)
+    (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_trans (Nat.le_succ _) (Nat.le_max_left _ _))) hs)
+
+private def finishStructArm {n d maxSz B : Nat} (hB : n + 2 ≤ B) (ρ : Nat → Nat) (hρ : ∀ x, ρ x ≤ B)
+    {Γ₁ Δ₁ Γ₂ Δ₂ : List SigmaB0Form} {e₁ d₁ s₁ : Nat}
+    (hd : max (max (listQDepth Γ₂) (listQDepth Δ₂)) d₁ ≤ d)
+    (hs : B ^ max (max (listSizeExp Γ₂) (listSizeExp Δ₂) + 3) s₁ ≤ maxSz)
+    (bld : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz)
+    (r1 : PWRes n d maxSz B e₁ ρ Γ₁ Δ₁ bld)
+    (hL : ∀ x ∈ Γ₁.map (pwTranslate n ρ), x ∈ Γ₂.map (pwTranslate n ρ))
+    (hR : ∀ y ∈ Δ₁.map (pwTranslate n ρ), y ∈ Δ₂.map (pwTranslate n ρ)) :
+    PWRes n d maxSz B (e₁ + 2) ρ Γ₂ Δ₂ bld :=
+  pushStructStep (Nat.le_trans (Nat.le_add_left 2 n) hB) bld ρ Γ₁ Δ₁ Γ₂ Δ₂ r1 hL hR
+    (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
+    (pwSequent_size_le_of_exp hB ρ hρ hs)
+
+private def finishUnaryArm {n d maxSz B : Nat} (hB : n + 2 ≤ B) (ρ : Nat → Nat) (hρ : ∀ x, ρ x ≤ B)
+    {Γ₁ Δ₁ Γ₂ Δ₂ : List SigmaB0Form} {e₁ d₁ s₁ : Nat}
+    (hd : max (max (listQDepth Γ₂) (listQDepth Δ₂)) d₁ ≤ d)
+    (hs : B ^ max (max (listSizeExp Γ₂) (listSizeExp Δ₂) + 3) s₁ ≤ maxSz)
+    (bld : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz)
+    (r1 : PWRes n d maxSz B e₁ ρ Γ₁ Δ₁ bld)
+    (step : AC0FregeStep n) (hseq : step.sequent = pwSequent n ρ Γ₂ Δ₂)
+    (hvalid : step.isValid [] (ac0FregeRun [] r1.1.1.steps) = true) :
+    PWRes n d maxSz B (e₁ + 2) ρ Γ₂ Δ₂ bld :=
+  pushUnaryRuleStep (Nat.le_trans (Nat.le_add_left 2 n) hB) bld ρ Γ₁ Δ₁ Γ₂ Δ₂ r1 step hseq hvalid
+    (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
+    (pwSequent_size_le_of_exp hB ρ hρ hs)
+
+private def finishBinaryArm {n d maxSz B : Nat} (hB : n + 2 ≤ B) (ρ : Nat → Nat) (hρ : ∀ x, ρ x ≤ B)
+    {Γ₁ Δ₁ Γ₂ Δ₂ Γ₃ Δ₃ : List SigmaB0Form} {e₁ e₂ d₁ s₁ : Nat}
+    (hd : max (max (listQDepth Γ₃) (listQDepth Δ₃)) d₁ ≤ d)
+    (hs : B ^ max (max (listSizeExp Γ₃) (listSizeExp Δ₃) + 3) s₁ ≤ maxSz)
+    (bld : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz)
+    (r1 : PWRes n d maxSz B e₁ ρ Γ₁ Δ₁ bld) (r2 : PWRes n d maxSz B e₂ ρ Γ₂ Δ₂ r1.1.1)
+    (step : AC0FregeStep n) (hseq : step.sequent = pwSequent n ρ Γ₃ Δ₃)
+    (hvalid : ac0FregeGet (ac0FregeRun [] r2.1.1.steps) r1.1.2 = some (pwSequent n ρ Γ₁ Δ₁) →
+      step.isValid [] (ac0FregeRun [] r2.1.1.steps) = true) :
+    PWRes n d maxSz B (max e₁ e₂ + 2) ρ Γ₃ Δ₃ bld :=
+  let h1_at_2 : ac0FregeGet (ac0FregeRun [] r2.1.1.steps) r1.1.2 = some (pwSequent n ρ Γ₁ Δ₁) := by
+    obtain ⟨ex2, hex2⟩ := r2.2.1; rw [hex2]; exact ac0FregeRun_mono_get _ ex2 _ _ r1.2.2.1
+  pushBinaryRuleStep (Nat.le_trans (Nat.le_add_left 2 n) hB) bld ρ Γ₁ Δ₁ Γ₂ Δ₂ Γ₃ Δ₃ r1 r2 step hseq
+    (hvalid h1_at_2) (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
+    (pwSequent_size_le_of_exp hB ρ hρ hs)
+
+private theorem compileV0BasicSize {n B maxSz : Nat} {Γ Δ : List SigmaB0Form}
+    (hB : n + 2 ≤ B) (ρ : Nat → Nat) (hρ : ∀ x, ρ x ≤ B) (π : V0Proof Γ Δ)
+    (hs : B ^ π.maxSeqExp ≤ maxSz) : (pwSequent n ρ Γ Δ).size ≤ maxSz :=
+  Nat.le_trans (pwSequent_size_le n B hB ρ hρ Γ Δ)
+    (maxSeqExp_seq_le (Nat.lt_of_lt_of_le (Nat.zero_lt_succ 1) (Nat.le_trans (Nat.le_add_left 2 n) hB)) π hs)
+
+private def compileV0ProofAux (fuel n d maxSz : Nat) : {Γ Δ : List SigmaB0Form} → (π : V0Proof Γ Δ) →
     π.proofSize ≤ fuel →
-    (n d maxSz B : Nat) → (hB : n + 2 ≤ B) → (ρ : Nat → Nat) → (hρ : ∀ x, ρ x ≤ B) →
-    (hd : π.depthBound ≤ d) → (hs : B ^ π.maxSeqExp ≤ maxSz) →
+    (B : Nat) → n + 2 ≤ B → (ρ : Nat → Nat) → (∀ x, ρ x ≤ B) →
+    π.depthBound ≤ d → B ^ π.maxSeqExp ≤ maxSz →
     (bld : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz) →
-    { p : AC0FregeBuilder ([] : PigeonholeTreeResolution.CNF n) d maxSz × Nat //
-      (∃ ex, p.1.steps = bld.steps ++ ex) ∧
-      ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 = some (pwSequent n ρ Γ Δ) ∧
-      p.1.steps.length ≤ bld.steps.length + B ^ π.stepExp }
-  | 0, _, _, π, hfuel, _, _, _, _, _, _, _, _, _, _ =>
-      False.elim (Nat.not_lt_of_ge hfuel π.proofSize_pos)
-  | fuel + 1, _, _, π, hfuel, n, d, maxSz, B, hB, ρ, hρ, hd, hs, bld =>
-      have hB2 : 2 ≤ B := Nat.le_trans (Nat.le_add_left 2 n) hB
-      have hBpos : 0 < B := Nat.lt_of_lt_of_le (by decide : 0 < 2) hB2
-      match π with
-  | .ax φ =>
-      let hd_seq := Nat.le_trans (pwSequent_depth_le n ρ [φ] [φ]) hd
-      let hs_seq := Nat.le_trans (pwSequent_size_le n B hB ρ hρ [φ] [φ])
-        (maxSeqExp_seq_le hBpos (.ax φ) hs)
-      let r := bld.push (.ax (pwTranslate n ρ φ)) (pwTranslate_hasNoXor n φ ρ) hd_seq hs_seq
-      ⟨r.1, ⟨[_], r.2.1⟩, r.2.2.2, by
-        rw [r.2.1, List.length_append, List.length_singleton]
-        exact Nat.add_le_add_left (Nat.pow_pos hBpos) _⟩
-  | @V0Proof.weakL Γ₀ Δ₀ φ p₁ =>
-      let r1 := compileV0ProofAux fuel p₁ (Nat.le_of_succ_le_succ hfuel)
-        n d maxSz B hB ρ hρ (Nat.le_trans (Nat.le_max_right _ _) hd)
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)) hs) bld
-      pushStructStep hB2 bld ρ Γ₀ Δ₀ (φ :: Γ₀) Δ₀ r1
-        (fun _ hx => List.mem_cons_of_mem _ hx) (fun _ hy => hy)
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _) (maxSeqExp_seq_le hBpos (.weakL φ p₁) hs))
-  | @V0Proof.weakR Γ₀ Δ₀ φ p₁ =>
-      let r1 := compileV0ProofAux fuel p₁ (Nat.le_of_succ_le_succ hfuel)
-        n d maxSz B hB ρ hρ (Nat.le_trans (Nat.le_max_right _ _) hd)
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)) hs) bld
-      pushStructStep hB2 bld ρ Γ₀ Δ₀ Γ₀ (φ :: Δ₀) r1
-        (fun _ hx => hx) (fun _ hy => List.mem_cons_of_mem _ hy)
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _) (maxSeqExp_seq_le hBpos (.weakR φ p₁) hs))
-  | @V0Proof.contrL Γ₀ Δ₀ φ p₁ =>
-      let r1 := compileV0ProofAux fuel p₁ (Nat.le_of_succ_le_succ hfuel)
-        n d maxSz B hB ρ hρ (Nat.le_trans (Nat.le_max_right _ _) hd)
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)) hs) bld
-      pushStructStep hB2 bld ρ (φ :: φ :: Γ₀) Δ₀ (φ :: Γ₀) Δ₀ r1
-        (fun _ hx => by rcases List.mem_cons.mp hx with rfl | h1; exact List.mem_cons_self; exact h1)
-        (fun _ hy => hy)
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _) (maxSeqExp_seq_le hBpos (.contrL φ p₁) hs))
-  | @V0Proof.contrR Γ₀ Δ₀ φ p₁ =>
-      let r1 := compileV0ProofAux fuel p₁ (Nat.le_of_succ_le_succ hfuel)
-        n d maxSz B hB ρ hρ (Nat.le_trans (Nat.le_max_right _ _) hd)
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)) hs) bld
-      pushStructStep hB2 bld ρ Γ₀ (φ :: φ :: Δ₀) Γ₀ (φ :: Δ₀) r1
-        (fun _ hx => hx)
-        (fun _ hy => by rcases List.mem_cons.mp hy with rfl | h1; exact List.mem_cons_self; exact h1)
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _) (maxSeqExp_seq_le hBpos (.contrR φ p₁) hs))
-  | @V0Proof.exchL Γ₁ Γ₂ Δ₀ φ ψ p₁ =>
-      let r1 := compileV0ProofAux fuel p₁ (Nat.le_of_succ_le_succ hfuel)
-        n d maxSz B hB ρ hρ (Nat.le_trans (Nat.le_max_right _ _) hd)
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)) hs) bld
-      pushStructStep hB2 bld ρ (Γ₁ ++ φ :: ψ :: Γ₂) Δ₀ (Γ₁ ++ ψ :: φ :: Γ₂) Δ₀ r1
-        (fun _ hx => by
-          rw [List.map_append] at hx ⊢
-          rcases List.mem_append.mp hx with h1 | h2
-          · exact List.mem_append_left _ h1
-          · apply List.mem_append_right
-            rcases List.mem_cons.mp h2 with rfl | h3
-            · exact List.mem_cons_of_mem _ List.mem_cons_self
-            · rcases List.mem_cons.mp h3 with rfl | h4
-              · exact List.mem_cons_self
-              · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h4))
-        (fun _ hy => hy)
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _) (maxSeqExp_seq_le hBpos (.exchL φ ψ p₁) hs))
-  | @V0Proof.exchR Γ₀ Δ₁ Δ₂ φ ψ p₁ =>
-      let r1 := compileV0ProofAux fuel p₁ (Nat.le_of_succ_le_succ hfuel)
-        n d maxSz B hB ρ hρ (Nat.le_trans (Nat.le_max_right _ _) hd)
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)) hs) bld
-      pushStructStep hB2 bld ρ Γ₀ (Δ₁ ++ φ :: ψ :: Δ₂) Γ₀ (Δ₁ ++ ψ :: φ :: Δ₂) r1
-        (fun _ hx => hx)
-        (fun _ hy => by
-          rw [List.map_append] at hy ⊢
-          rcases List.mem_append.mp hy with h1 | h2
-          · exact List.mem_append_left _ h1
-          · apply List.mem_append_right
-            rcases List.mem_cons.mp h2 with rfl | h3
-            · exact List.mem_cons_of_mem _ List.mem_cons_self
-            · rcases List.mem_cons.mp h3 with rfl | h4
-              · exact List.mem_cons_self
-              · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h4))
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _) (maxSeqExp_seq_le hBpos (.exchR φ ψ p₁) hs))
-  | @V0Proof.cut Γ₀ Δ₀ φ p₁ p₂ =>
-      let r1 := compileV0ProofAux fuel p₁
-        (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_of_succ_le_succ hfuel))
-        n d maxSz B hB ρ hρ
-        (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) hd))
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))) hs) bld
-      let r2 := compileV0ProofAux fuel p₂
-        (Nat.le_trans (Nat.le_add_left _ _) (Nat.le_of_succ_le_succ hfuel))
-        n d maxSz B hB ρ hρ
-        (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) hd))
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos
-          (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))) hs) r1.1.1
-      pushBinaryRuleStep hB2 bld ρ Γ₀ (φ :: Δ₀) (φ :: Γ₀) Δ₀ Γ₀ Δ₀ r1 r2
-        (.cut r1.1.2 r2.1.2 (pwTranslate n ρ φ) (Γ₀.map (pwTranslate n ρ)) (Δ₀.map (pwTranslate n ρ)))
-        rfl
-        (by
-          have h1_at_2 : ac0FregeGet (ac0FregeRun [] r2.1.1.steps) r1.1.2 =
-              some ⟨Γ₀.map (pwTranslate n ρ), pwTranslate n ρ φ :: Δ₀.map (pwTranslate n ρ)⟩ := by
-            obtain ⟨ex2, hex2⟩ := r2.2.1; rw [hex2]; exact ac0FregeRun_mono_get _ ex2 _ _ r1.2.2.1
-          dsimp only [AC0FregeStep.isValid, ac0FregeGet] at h1_at_2 r2 ⊢
-          simp only [h1_at_2, r2.2.2.1, pwSequent, List.map_cons, decide_true, Bool.and_true])
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _) (maxSeqExp_seq_le hBpos (.cut φ p₁ p₂) hs))
-  | .constFalseL =>
-      emitConstFalseBasic hB2 bld ρ [.const false] [] rfl (two_le_pow_maxSeqExp hB2 .constFalseL hs)
-  | .constTrueR =>
-      emitConstTrueBasic hB2 bld ρ [] [.const true] rfl (two_le_pow_maxSeqExp hB2 .constTrueR hs)
-  | @V0Proof.negL Γ₀ Δ₀ φ p₁ =>
-      let r1 := compileV0ProofAux fuel p₁ (Nat.le_of_succ_le_succ hfuel)
-        n d maxSz B hB ρ hρ (Nat.le_trans (Nat.le_max_right _ _) hd)
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)) hs) bld
-      pushUnaryRuleStep hB2 bld ρ Γ₀ (φ :: Δ₀) (.neg φ :: Γ₀) Δ₀ r1
-        (.negL r1.1.2 (pwTranslate n ρ φ) (Γ₀.map (pwTranslate n ρ)) (Δ₀.map (pwTranslate n ρ)))
-        rfl (decide_eq_true r1.2.2.1)
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _) (maxSeqExp_seq_le hBpos (.negL φ p₁) hs))
-  | @V0Proof.negR Γ₀ Δ₀ φ p₁ =>
-      let r1 := compileV0ProofAux fuel p₁ (Nat.le_of_succ_le_succ hfuel)
-        n d maxSz B hB ρ hρ (Nat.le_trans (Nat.le_max_right _ _) hd)
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)) hs) bld
-      pushUnaryRuleStep hB2 bld ρ (φ :: Γ₀) Δ₀ Γ₀ (.neg φ :: Δ₀) r1
-        (.negR r1.1.2 (pwTranslate n ρ φ) (Γ₀.map (pwTranslate n ρ)) (Δ₀.map (pwTranslate n ρ)))
-        rfl (decide_eq_true r1.2.2.1)
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _) (maxSeqExp_seq_le hBpos (.negR φ p₁) hs))
-  | @V0Proof.andL₁ Γ₀ Δ₀ φ ψ p₁ =>
-      let r1 := compileV0ProofAux fuel p₁ (Nat.le_of_succ_le_succ hfuel)
-        n d maxSz B hB ρ hρ (Nat.le_trans (Nat.le_max_right _ _) hd)
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)) hs) bld
-      pushUnaryRuleStep hB2 bld ρ (φ :: Γ₀) Δ₀ (.and φ ψ :: Γ₀) Δ₀ r1
-        (.andL r1.1.2 0 [pwTranslate n ρ φ, pwTranslate n ρ ψ]
-          (Γ₀.map (pwTranslate n ρ)) (Δ₀.map (pwTranslate n ρ)))
-        rfl (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at r1 ⊢
-                simp only [pwSequent, List.map_cons, List.length_cons, List.length_nil,
-                  List.all_cons, List.all_nil, List.getD_cons_zero, pwTranslate_hasNoXor,
-                  r1.2.2.1, show (0 : Nat) < 2 by decide, decide_true, Bool.and_true])
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _) (maxSeqExp_seq_le hBpos (.andL₁ φ ψ p₁) hs))
-  | @V0Proof.andL₂ Γ₀ Δ₀ φ ψ p₁ =>
-      let r1 := compileV0ProofAux fuel p₁ (Nat.le_of_succ_le_succ hfuel)
-        n d maxSz B hB ρ hρ (Nat.le_trans (Nat.le_max_right _ _) hd)
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)) hs) bld
-      pushUnaryRuleStep hB2 bld ρ (ψ :: Γ₀) Δ₀ (.and φ ψ :: Γ₀) Δ₀ r1
-        (.andL r1.1.2 1 [pwTranslate n ρ φ, pwTranslate n ρ ψ]
-          (Γ₀.map (pwTranslate n ρ)) (Δ₀.map (pwTranslate n ρ)))
-        rfl (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at r1 ⊢
-                simp only [pwSequent, List.map_cons, List.length_cons, List.length_nil,
-                  List.all_cons, List.all_nil, List.getD_cons_succ, List.getD_cons_zero,
-                  pwTranslate_hasNoXor, r1.2.2.1, show (1 : Nat) < 2 by decide, decide_true,
-                  Bool.and_true])
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _) (maxSeqExp_seq_le hBpos (.andL₂ φ ψ p₁) hs))
-  | @V0Proof.andR Γ₀ Δ₀ φ ψ p₁ p₂ =>
-      let r1 := compileV0ProofAux fuel p₁
-        (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_of_succ_le_succ hfuel))
-        n d maxSz B hB ρ hρ
-        (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) hd))
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))) hs) bld
-      let r2 := compileV0ProofAux fuel p₂
-        (Nat.le_trans (Nat.le_add_left _ _) (Nat.le_of_succ_le_succ hfuel))
-        n d maxSz B hB ρ hρ
-        (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) hd))
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos
-          (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))) hs) r1.1.1
-      pushBinaryRuleStep hB2 bld ρ Γ₀ (φ :: Δ₀) Γ₀ (ψ :: Δ₀) Γ₀ (.and φ ψ :: Δ₀) r1 r2
-        (.andR [r1.1.2, r2.1.2] [pwTranslate n ρ φ, pwTranslate n ρ ψ]
-          (Γ₀.map (pwTranslate n ρ)) (Δ₀.map (pwTranslate n ρ)))
-        rfl
-        (by
-          have h1_at_2 : ac0FregeGet (ac0FregeRun [] r2.1.1.steps) r1.1.2 =
-              some ⟨Γ₀.map (pwTranslate n ρ), pwTranslate n ρ φ :: Δ₀.map (pwTranslate n ρ)⟩ := by
-            obtain ⟨ex2, hex2⟩ := r2.2.1; rw [hex2]; exact ac0FregeRun_mono_get _ ex2 _ _ r1.2.2.1
-          dsimp only [AC0FregeStep.isValid, ac0FregeGet] at h1_at_2 r2 ⊢
-          simp only [pwSequent, List.map_cons, List.length_cons, List.length_nil,
-            List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
-            pwMap_hasNoXor, h1_at_2, r2.2.2.1, decide_true, Bool.and_true])
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _) (maxSeqExp_seq_le hBpos (.andR φ ψ p₁ p₂) hs))
-  | @V0Proof.orL Γ₀ Δ₀ φ ψ p₁ p₂ =>
-      let r1 := compileV0ProofAux fuel p₁
-        (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_of_succ_le_succ hfuel))
-        n d maxSz B hB ρ hρ
-        (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) hd))
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))) hs) bld
-      let r2 := compileV0ProofAux fuel p₂
-        (Nat.le_trans (Nat.le_add_left _ _) (Nat.le_of_succ_le_succ hfuel))
-        n d maxSz B hB ρ hρ
-        (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) hd))
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos
-          (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))) hs) r1.1.1
-      pushBinaryRuleStep hB2 bld ρ (φ :: Γ₀) Δ₀ (ψ :: Γ₀) Δ₀ (.or φ ψ :: Γ₀) Δ₀ r1 r2
-        (.orL [r1.1.2, r2.1.2] [pwTranslate n ρ φ, pwTranslate n ρ ψ]
-          (Γ₀.map (pwTranslate n ρ)) (Δ₀.map (pwTranslate n ρ)))
-        rfl
-        (by
-          have h1_at_2 : ac0FregeGet (ac0FregeRun [] r2.1.1.steps) r1.1.2 =
-              some ⟨pwTranslate n ρ φ :: Γ₀.map (pwTranslate n ρ), Δ₀.map (pwTranslate n ρ)⟩ := by
-            obtain ⟨ex2, hex2⟩ := r2.2.1; rw [hex2]; exact ac0FregeRun_mono_get _ ex2 _ _ r1.2.2.1
-          dsimp only [AC0FregeStep.isValid, ac0FregeGet] at h1_at_2 r2 ⊢
-          simp only [pwSequent, List.map_cons, List.length_cons, List.length_nil,
-            List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,
-            pwMap_hasNoXor, h1_at_2, r2.2.2.1, decide_true, Bool.and_true])
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _) (maxSeqExp_seq_le hBpos (.orL φ ψ p₁ p₂) hs))
-  | @V0Proof.orR₁ Γ₀ Δ₀ φ ψ p₁ =>
-      let r1 := compileV0ProofAux fuel p₁ (Nat.le_of_succ_le_succ hfuel)
-        n d maxSz B hB ρ hρ (Nat.le_trans (Nat.le_max_right _ _) hd)
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)) hs) bld
-      pushUnaryRuleStep hB2 bld ρ Γ₀ (φ :: Δ₀) Γ₀ (.or φ ψ :: Δ₀) r1
-        (.orR r1.1.2 0 [pwTranslate n ρ φ, pwTranslate n ρ ψ]
-          (Γ₀.map (pwTranslate n ρ)) (Δ₀.map (pwTranslate n ρ)))
-        rfl (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at r1 ⊢
-                simp only [pwSequent, List.map_cons, List.length_cons, List.length_nil,
-                  List.all_cons, List.all_nil, List.getD_cons_zero, pwTranslate_hasNoXor,
-                  r1.2.2.1, show (0 : Nat) < 2 by decide, decide_true, Bool.and_true])
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _) (maxSeqExp_seq_le hBpos (.orR₁ φ ψ p₁) hs))
-  | @V0Proof.orR₂ Γ₀ Δ₀ φ ψ p₁ =>
-      let r1 := compileV0ProofAux fuel p₁ (Nat.le_of_succ_le_succ hfuel)
-        n d maxSz B hB ρ hρ (Nat.le_trans (Nat.le_max_right _ _) hd)
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)) hs) bld
-      pushUnaryRuleStep hB2 bld ρ Γ₀ (ψ :: Δ₀) Γ₀ (.or φ ψ :: Δ₀) r1
-        (.orR r1.1.2 1 [pwTranslate n ρ φ, pwTranslate n ρ ψ]
-          (Γ₀.map (pwTranslate n ρ)) (Δ₀.map (pwTranslate n ρ)))
-        rfl (by dsimp only [AC0FregeStep.isValid, ac0FregeGet] at r1 ⊢
-                simp only [pwSequent, List.map_cons, List.length_cons, List.length_nil,
-                  List.all_cons, List.all_nil, List.getD_cons_succ, List.getD_cons_zero,
-                  pwTranslate_hasNoXor, r1.2.2.1, show (1 : Nat) < 2 by decide, decide_true,
-                  Bool.and_true])
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _) (maxSeqExp_seq_le hBpos (.orR₂ φ ψ p₁) hs))
-  | @V0Proof.bAllL Γ₀ Δ₀ x b s φ p₁ =>
-      let r1 := compileV0ProofAux fuel p₁ (Nat.le_of_succ_le_succ hfuel)
-        n d maxSz B hB ρ hρ (Nat.le_trans (Nat.le_max_right _ _) hd)
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)) hs) bld
-      compileV0BAllLHelper hB2 ρ
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _)
-          (maxSeqExp_seq_le hBpos (.bAllL x b s φ p₁) hs))
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _)
-          (by dsimp only [V0Proof.depthBound, listQDepth] at hd ⊢; omega)) bld r1
-  | @V0Proof.bExR Γ₀ Δ₀ x b s φ p₁ =>
-      let r1 := compileV0ProofAux fuel p₁ (Nat.le_of_succ_le_succ hfuel)
-        n d maxSz B hB ρ hρ (Nat.le_trans (Nat.le_max_right _ _) hd)
-        (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)) hs) bld
-      compileV0BExRHelper hB2 ρ
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _)
-          (maxSeqExp_seq_le hBpos (.bExR x b s φ p₁) hs))
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _)
-          (by dsimp only [V0Proof.depthBound, listQDepth] at hd ⊢; omega)) bld r1
-  | @V0Proof.bAllR Γ₀ Δ₀ x b φ hfresh p₁ =>
-      have hBB' : B ≤ B ^ b.polyExp := Nat.le_self_pow (Nat.ne_of_gt b.polyExp_pos) B
-      have hd1 : p₁.depthBound ≤ d := Nat.le_trans (Nat.le_max_right _ _) hd
-      have hs1 : (B ^ b.polyExp) ^ p₁.maxSeqExp ≤ maxSz := by
-        have hp : (B ^ b.polyExp) ^ p₁.maxSeqExp ≤ B ^ (b.polyExp * (p₁.maxSeqExp + 2)) := by
-          rw [← Nat.pow_mul]; exact Nat.pow_le_pow_right hBpos (Nat.mul_le_mul_left _ (by omega))
-        exact Nat.le_trans hp (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)) hs)
-      compileV0BAllRHelper hB ρ hρ hfresh
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _)
-          (maxSeqExp_seq_le hBpos (.bAllR x b φ hfresh p₁) hs))
-        (Nat.le_trans (Nat.le_succ _) (v0Proof_maxSeqExp_ge p₁)) hs1 bld
-        (fun ρ' hρ' cur => compileV0ProofAux fuel p₁ (Nat.le_of_succ_le_succ hfuel)
-          n d maxSz (B ^ b.polyExp) (Nat.le_trans hB hBB') ρ' hρ' hd1 hs1 cur)
-  | @V0Proof.bExL Γ₀ Δ₀ x b φ hfresh p₁ =>
-      have hBB' : B ≤ B ^ b.polyExp := Nat.le_self_pow (Nat.ne_of_gt b.polyExp_pos) B
-      have hd1 : p₁.depthBound ≤ d := Nat.le_trans (Nat.le_max_right _ _) hd
-      have hs1 : (B ^ b.polyExp) ^ p₁.maxSeqExp ≤ maxSz := by
-        have hp : (B ^ b.polyExp) ^ p₁.maxSeqExp ≤ B ^ (b.polyExp * (p₁.maxSeqExp + 2)) := by
-          rw [← Nat.pow_mul]; exact Nat.pow_le_pow_right hBpos (Nat.mul_le_mul_left _ (by omega))
-        exact Nat.le_trans hp (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)) hs)
-      compileV0BExLHelper hB ρ hρ hfresh
-        (Nat.le_trans (pwSequent_depth_le n ρ _ _) (Nat.le_trans (Nat.le_max_left _ _) hd))
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _)
-          (maxSeqExp_seq_le hBpos (.bExL x b φ hfresh p₁) hs))
-        (Nat.le_trans (Nat.le_succ _) (v0Proof_maxSeqExp_ge p₁)) hs1 bld
-        (fun ρ' hρ' cur => compileV0ProofAux fuel p₁ (Nat.le_of_succ_le_succ hfuel)
-          n d maxSz (B ^ b.polyExp) (Nat.le_trans hB hBB') ρ' hρ' hd1 hs1 cur)
-  | .basicAddZero t =>
-      emitConstTrueBasic hB2 bld ρ [] [.eq (.add t .zero) t]
-        (by simp only [pwSequent, pwTranslate, NumTerm.evalLen, List.map, Nat.add_zero, decide_true])
-        (two_le_pow_maxSeqExp hB2 (.basicAddZero t) hs)
-  | .basicAddSucc t₁ t₂ =>
-      emitConstTrueBasic hB2 bld ρ [] [.eq (.add t₁ (.add t₂ .one)) (.add (.add t₁ t₂) .one)]
-        (by simp only [pwSequent, pwTranslate, NumTerm.evalLen, List.map, Nat.add_assoc, decide_true])
-        (two_le_pow_maxSeqExp hB2 (.basicAddSucc t₁ t₂) hs)
-  | .basicMulZero t =>
-      emitConstTrueBasic hB2 bld ρ [] [.eq (.mul t .zero) .zero]
-        (by simp only [pwSequent, pwTranslate, NumTerm.evalLen, List.map, Nat.mul_zero, decide_true])
-        (two_le_pow_maxSeqExp hB2 (.basicMulZero t) hs)
-  | .basicMulSucc t₁ t₂ =>
-      emitConstTrueBasic hB2 bld ρ [] [.eq (.mul t₁ (.add t₂ .one)) (.add (.mul t₁ t₂) t₁)]
-        (by simp only [pwSequent, pwTranslate, NumTerm.evalLen, List.map, Nat.mul_add, Nat.mul_one,
-              decide_true])
-        (two_le_pow_maxSeqExp hB2 (.basicMulSucc t₁ t₂) hs)
-  | .basicLtZero t =>
-      emitConstFalseBasic hB2 bld ρ [.lt t .zero] []
-        (by simp only [pwSequent, pwTranslate, NumTerm.evalLen, List.map, Nat.not_lt_zero,
-              decide_false])
-        (two_le_pow_maxSeqExp hB2 (.basicLtZero t) hs)
-  | .basicLtSucc t₁ t₂ =>
-      compileV0BasicLtSuccHelper hB2 bld ρ t₁ t₂ hd (pow5_le_maxSz hB2 hs)
-  | .basicLeIff t₁ t₂ =>
-      compileV0BasicLeIffHelper hB2 bld ρ t₁ t₂ hd (pow5_le_maxSz hB2 hs)
-  | .basicEqRefl t =>
-      emitConstTrueBasic hB2 bld ρ [] [.eq t t]
-        (by simp only [pwSequent, pwTranslate, List.map, decide_true])
-        (two_le_pow_maxSeqExp hB2 (.basicEqRefl t) hs)
-  | .basicEqSymm t₁ t₂ =>
-      compileV0BasicEqSymmHelper hB2 bld ρ t₁ t₂
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _)
-          (maxSeqExp_seq_le hBpos (.basicEqSymm t₁ t₂) hs))
-  | .basicEqTrans t₁ t₂ t₃ =>
-      compileV0BasicEqTransHelper hB2 bld ρ t₁ t₂ t₃
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _)
-          (maxSeqExp_seq_le hBpos (.basicEqTrans t₁ t₂ t₃) hs))
-  | .basicMemLtLen t X =>
-      compileV0BasicMemLtLenHelper hB2 bld ρ t X
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _)
-          (maxSeqExp_seq_le hBpos (.basicMemLtLen t X) hs))
-  | .basicMemCong t₁ t₂ X =>
-      compileV0BasicMemCongHelper hB2 bld ρ t₁ t₂ X
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _)
-          (maxSeqExp_seq_le hBpos (.basicMemCong t₁ t₂ X) hs))
-  | @V0Proof.basicArith Γ₀ Δ₀ hatoms hvalid =>
-      compileV0BasicArithHelper hB2 bld ρ Γ₀ Δ₀ hatoms hvalid
-        (Nat.le_trans (pwSequent_size_le n B hB ρ hρ _ _)
-          (maxSeqExp_seq_le hBpos (.basicArith hatoms hvalid) hs))
-  | @V0Proof.ind Γ₀ Δ₀ x t φ hfresh π₀ πs =>
-      have hBB' : B ≤ B ^ t.polyExp := Nat.le_self_pow (Nat.ne_of_gt t.polyExp_pos) B
-      have hd0 : π₀.depthBound ≤ d :=
-        Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) hd)
-      have hds : πs.depthBound ≤ d :=
-        Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) hd)
-      have hs0 : B ^ π₀.maxSeqExp ≤ maxSz :=
-        Nat.le_trans (Nat.pow_le_pow_right hBpos
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))) hs
-      have hss : (B ^ t.polyExp) ^ πs.maxSeqExp ≤ maxSz := by
-        have hp : (B ^ t.polyExp) ^ πs.maxSeqExp ≤ B ^ (t.polyExp * (πs.maxSeqExp + 2)) := by
-          rw [← Nat.pow_mul]; exact Nat.pow_le_pow_right hBpos (Nat.mul_le_mul_left _ (by omega))
-        exact Nat.le_trans hp (Nat.le_trans (Nat.pow_le_pow_right hBpos
-          (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))) hs)
-      let r0 := compileV0ProofAux fuel π₀
-        (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_of_succ_le_succ hfuel))
-        n d maxSz B hB ρ hρ hd0 hs0 bld
-      compileV0IndHelper hB ρ hρ hfresh bld r0
-        (fun ρ' hρ' cur => compileV0ProofAux fuel πs
-          (Nat.le_trans (Nat.le_add_left _ _) (Nat.le_of_succ_le_succ hfuel))
-          n d maxSz (B ^ t.polyExp) (Nat.le_trans hB hBB') ρ' hρ' hds hss cur)
+    PWRes n d maxSz B π.stepExp ρ Γ Δ bld :=
+  match fuel with
+  | 0 => fun π hfuel _ _ _ _ _ _ _ => False.elim (Nat.not_lt_of_ge hfuel π.proofSize_pos)
+  | fuel + 1 => fun π hfuel B hB ρ hρ hd hs bld =>
+    let hB2 : 2 ≤ B := Nat.le_trans (Nat.le_add_left 2 n) hB
+    let hBpos : 0 < B := Nat.lt_of_lt_of_le (Nat.zero_lt_succ 1) hB2
+    let go {Γ' Δ'} (p' : V0Proof Γ' Δ') (hp' : p'.proofSize ≤ fuel)
+        (hd' : p'.depthBound ≤ d) (hs' : B ^ p'.maxSeqExp ≤ maxSz) cur :=
+      compileV0ProofAux fuel n d maxSz p' hp' B hB ρ hρ hd' hs' cur
+    let goU {Γ₁ Δ₁ Γ₂ Δ₂ : List SigmaB0Form} (p₁ : V0Proof Γ₁ Δ₁) (hp : p₁.proofSize + 1 ≤ fuel + 1)
+        (hd_u : max (max (listQDepth Γ₂) (listQDepth Δ₂)) p₁.depthBound ≤ d)
+        (hs_u : B ^ max (max (listSizeExp Γ₂) (listSizeExp Δ₂) + 3) p₁.maxSeqExp ≤ maxSz) :=
+      go p₁ (Nat.le_of_succ_le_succ hp) (Nat.le_trans (Nat.le_max_right _ _) hd_u)
+        (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)) hs_u) bld
+    let goL {Γ₁ Δ₁ Γ₂ Δ₂ Γ₃ Δ₃ : List SigmaB0Form} (p₁ : V0Proof Γ₁ Δ₁) (p₂ : V0Proof Γ₂ Δ₂)
+        (hp : p₁.proofSize + p₂.proofSize + 1 ≤ fuel + 1)
+        (hd_b : max (max (listQDepth Γ₃) (listQDepth Δ₃)) (max p₁.depthBound p₂.depthBound) ≤ d)
+        (hs_b : B ^ max (max (listSizeExp Γ₃) (listSizeExp Δ₃) + 3) (max p₁.maxSeqExp p₂.maxSeqExp) ≤ maxSz) :=
+      go p₁ (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_of_succ_le_succ hp))
+        (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) hd_b))
+        (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))) hs_b) bld
+    let goR {Γ₁ Δ₁ Γ₂ Δ₂ Γ₃ Δ₃ : List SigmaB0Form} (p₁ : V0Proof Γ₁ Δ₁) (p₂ : V0Proof Γ₂ Δ₂)
+        (hp : p₁.proofSize + p₂.proofSize + 1 ≤ fuel + 1)
+        (hd_b : max (max (listQDepth Γ₃) (listQDepth Δ₃)) (max p₁.depthBound p₂.depthBound) ≤ d)
+        (hs_b : B ^ max (max (listSizeExp Γ₃) (listSizeExp Δ₃) + 3) (max p₁.maxSeqExp p₂.maxSeqExp) ≤ maxSz) cur :=
+      go p₂ (Nat.le_trans (Nat.le_add_left _ _) (Nat.le_of_succ_le_succ hp))
+        (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) hd_b))
+        (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))) hs_b) cur
+    let bsz {Γ' Δ'} (q : V0Proof Γ' Δ') (hq : B ^ q.maxSeqExp ≤ maxSz) :=
+      compileV0BasicSize hB ρ hρ q hq
+    let seq_hd {Γ' Δ' : List SigmaB0Form} {e₁ : Nat}
+        (h : max (max (listQDepth Γ') (listQDepth Δ')) e₁ ≤ d) :=
+      Nat.le_trans (pwSequent_depth_le n ρ Γ' Δ') (Nat.le_trans (Nat.le_max_left _ _) h)
+    let bt {Γ' Δ' : List SigmaB0Form} (q : V0Proof Γ' Δ')
+        (heq : pwSequent n ρ Γ' Δ' = ⟨[], [.const true]⟩) (hq : B ^ q.maxSeqExp ≤ maxSz) :=
+      emitConstTrueBasic hB2 bld ρ Γ' Δ' heq (two_le_pow_maxSeqExp hB2 q hq)
+    let mp (A : List SigmaB0Form) := A.map (pwTranslate n ρ)
+    let pr (φ ψ : SigmaB0Form) := [pwTranslate n ρ φ, pwTranslate n ρ ψ]
+    match π with
+    | .ax φ => compileV0AxArm hB ρ hρ φ hd hs bld
+    | .weakL _ p₁ =>
+        finishStructArm hB ρ hρ hd hs bld (goU p₁ hfuel hd hs)
+          (fun _ hx => List.mem_cons_of_mem _ hx) (fun _ hy => hy)
+    | .weakR _ p₁ =>
+        finishStructArm hB ρ hρ hd hs bld (goU p₁ hfuel hd hs)
+          (fun _ hx => hx) (fun _ hy => List.mem_cons_of_mem _ hy)
+    | .contrL φ p₁ =>
+        finishStructArm hB ρ hρ hd hs bld (goU p₁ hfuel hd hs)
+          (mem_contr_map n ρ φ _) (fun _ hy => hy)
+    | .contrR φ p₁ =>
+        finishStructArm hB ρ hρ hd hs bld (goU p₁ hfuel hd hs)
+          (fun _ hx => hx) (mem_contr_map n ρ φ _)
+    | .exchL φ ψ p₁ =>
+        finishStructArm hB ρ hρ hd hs bld (goU p₁ hfuel hd hs)
+          (mem_exch_map n ρ _ _ φ ψ) (fun _ hy => hy)
+    | .exchR φ ψ p₁ =>
+        finishStructArm hB ρ hρ hd hs bld (goU p₁ hfuel hd hs)
+          (fun _ hx => hx) (mem_exch_map n ρ _ _ φ ψ)
+    | @V0Proof.cut Γ₀ Δ₀ φ p₁ p₂ =>
+        let r1 := goL p₁ p₂ hfuel hd hs
+        let r2 := goR p₁ p₂ hfuel hd hs r1.1.1
+        finishBinaryArm hB ρ hρ hd hs bld r1 r2
+          (.cut r1.1.2 r2.1.2 (pwTranslate n ρ φ) (mp Γ₀) (mp Δ₀))
+          rfl (fun h1 => valid_cut_pw ρ φ Γ₀ Δ₀ h1 r2.2.2.1)
+    | .constFalseL => emitConstFalseBasic hB2 bld ρ [.const false] [] rfl (two_le_pow_maxSeqExp hB2 .constFalseL hs)
+    | .constTrueR => bt .constTrueR rfl hs
+    | @V0Proof.negL Γ₀ Δ₀ φ p₁ =>
+        let r1 := goU p₁ hfuel hd hs
+        finishUnaryArm hB ρ hρ hd hs bld r1
+          (.negL r1.1.2 (pwTranslate n ρ φ) (mp Γ₀) (mp Δ₀))
+          rfl (decide_eq_true r1.2.2.1)
+    | @V0Proof.negR Γ₀ Δ₀ φ p₁ =>
+        let r1 := goU p₁ hfuel hd hs
+        finishUnaryArm hB ρ hρ hd hs bld r1
+          (.negR r1.1.2 (pwTranslate n ρ φ) (mp Γ₀) (mp Δ₀))
+          rfl (decide_eq_true r1.2.2.1)
+    | @V0Proof.andL₁ Γ₀ Δ₀ φ ψ p₁ =>
+        let r1 := goU p₁ hfuel hd hs
+        finishUnaryArm hB ρ hρ hd hs bld r1
+          (.andL r1.1.2 0 (pr φ ψ) (mp Γ₀) (mp Δ₀))
+          rfl (valid_andL_pw ρ true φ ψ Γ₀ Δ₀ r1.2.2.1)
+    | @V0Proof.andL₂ Γ₀ Δ₀ φ ψ p₁ =>
+        let r1 := goU p₁ hfuel hd hs
+        finishUnaryArm hB ρ hρ hd hs bld r1
+          (.andL r1.1.2 1 (pr φ ψ) (mp Γ₀) (mp Δ₀))
+          rfl (valid_andL_pw ρ false φ ψ Γ₀ Δ₀ r1.2.2.1)
+    | @V0Proof.andR Γ₀ Δ₀ φ ψ p₁ p₂ =>
+        let r1 := goL p₁ p₂ hfuel hd hs
+        let r2 := goR p₁ p₂ hfuel hd hs r1.1.1
+        finishBinaryArm hB ρ hρ hd hs bld r1 r2
+          (.andR [r1.1.2, r2.1.2] (pr φ ψ) (mp Γ₀) (mp Δ₀))
+          rfl (fun h1 => valid_andR_pw ρ φ ψ Γ₀ Δ₀ h1 r2.2.2.1)
+    | @V0Proof.orL Γ₀ Δ₀ φ ψ p₁ p₂ =>
+        let r1 := goL p₁ p₂ hfuel hd hs
+        let r2 := goR p₁ p₂ hfuel hd hs r1.1.1
+        finishBinaryArm hB ρ hρ hd hs bld r1 r2
+          (.orL [r1.1.2, r2.1.2] (pr φ ψ) (mp Γ₀) (mp Δ₀))
+          rfl (fun h1 => valid_orL_pw ρ φ ψ Γ₀ Δ₀ h1 r2.2.2.1)
+    | @V0Proof.orR₁ Γ₀ Δ₀ φ ψ p₁ =>
+        let r1 := goU p₁ hfuel hd hs
+        finishUnaryArm hB ρ hρ hd hs bld r1
+          (.orR r1.1.2 0 (pr φ ψ) (mp Γ₀) (mp Δ₀))
+          rfl (valid_orR_pw ρ true φ ψ Γ₀ Δ₀ r1.2.2.1)
+    | @V0Proof.orR₂ Γ₀ Δ₀ φ ψ p₁ =>
+        let r1 := goU p₁ hfuel hd hs
+        finishUnaryArm hB ρ hρ hd hs bld r1
+          (.orR r1.1.2 1 (pr φ ψ) (mp Γ₀) (mp Δ₀))
+          rfl (valid_orR_pw ρ false φ ψ Γ₀ Δ₀ r1.2.2.1)
+    | .bAllL x b s φ p₁ =>
+        compileV0BAllLHelper hB2 ρ (seq_hd hd) (bsz (.bAllL x b s φ p₁) hs)
+          (bAllL_mid_depth_le ρ hd) bld (goU p₁ hfuel hd hs)
+    | .bAllR x b φ hfresh p₁ =>
+        let hBB' := Nat.le_self_pow (Nat.ne_of_gt b.polyExp_pos) B
+        let hd1 := Nat.le_trans (Nat.le_max_right _ _) hd
+        let hs1 := pow_quant_step_le hBpos (Nat.le_max_right _ _) hs
+        compileV0BAllRHelper hB ρ hρ hfresh (seq_hd hd) (bsz (.bAllR x b φ hfresh p₁) hs)
+          (Nat.le_trans (Nat.le_succ _) (v0Proof_maxSeqExp_ge p₁)) hs1 bld
+          (fun ρ' hρ' cur => compileV0ProofAux fuel n d maxSz p₁ (Nat.le_of_succ_le_succ hfuel)
+            (B ^ b.polyExp) (Nat.le_trans hB hBB') ρ' hρ' hd1 hs1 cur)
+    | .bExL x b φ hfresh p₁ =>
+        let hBB' := Nat.le_self_pow (Nat.ne_of_gt b.polyExp_pos) B
+        let hd1 := Nat.le_trans (Nat.le_max_right _ _) hd
+        let hs1 := pow_quant_step_le hBpos (Nat.le_max_right _ _) hs
+        compileV0BExLHelper hB ρ hρ hfresh (seq_hd hd) (bsz (.bExL x b φ hfresh p₁) hs)
+          (Nat.le_trans (Nat.le_succ _) (v0Proof_maxSeqExp_ge p₁)) hs1 bld
+          (fun ρ' hρ' cur => compileV0ProofAux fuel n d maxSz p₁ (Nat.le_of_succ_le_succ hfuel)
+            (B ^ b.polyExp) (Nat.le_trans hB hBB') ρ' hρ' hd1 hs1 cur)
+    | .bExR x b s φ p₁ =>
+        compileV0BExRHelper hB2 ρ (seq_hd hd) (bsz (.bExR x b s φ p₁) hs)
+          (bExR_mid_depth_le ρ hd) bld (goU p₁ hfuel hd hs)
+    | .basicAddZero t =>
+        bt (.basicAddZero t) (by simp only [pwSequent, pwTranslate, NumTerm.evalLen, List.map, Nat.add_zero, decide_true]) hs
+    | .basicAddSucc t₁ t₂ =>
+        bt (.basicAddSucc t₁ t₂) (by simp only [pwSequent, pwTranslate, NumTerm.evalLen, List.map, Nat.add_assoc, decide_true]) hs
+    | .basicMulZero t =>
+        bt (.basicMulZero t) (by simp only [pwSequent, pwTranslate, NumTerm.evalLen, List.map, Nat.mul_zero, decide_true]) hs
+    | .basicMulSucc t₁ t₂ =>
+        bt (.basicMulSucc t₁ t₂) (by simp only [pwSequent, pwTranslate, NumTerm.evalLen, List.map, Nat.mul_add, Nat.mul_one, decide_true]) hs
+    | .basicLtZero t =>
+        emitConstFalseBasic hB2 bld ρ [.lt t .zero] []
+          (by simp only [pwSequent, pwTranslate, NumTerm.evalLen, List.map, Nat.not_lt_zero, decide_false])
+          (two_le_pow_maxSeqExp hB2 (.basicLtZero t) hs)
+    | .basicLtSucc t₁ t₂ => compileV0BasicLtSuccHelper hB2 bld ρ t₁ t₂ hd (pow5_le_maxSz hB2 hs)
+    | .basicLeIff t₁ t₂ => compileV0BasicLeIffHelper hB2 bld ρ t₁ t₂ hd (pow5_le_maxSz hB2 hs)
+    | .basicEqRefl t =>
+        bt (.basicEqRefl t) (by simp only [pwSequent, pwTranslate, List.map, decide_true]) hs
+    | .basicEqSymm t₁ t₂ => compileV0BasicEqSymmHelper hB2 bld ρ t₁ t₂ (bsz (.basicEqSymm t₁ t₂) hs)
+    | .basicEqTrans t₁ t₂ t₃ => compileV0BasicEqTransHelper hB2 bld ρ t₁ t₂ t₃ (bsz (.basicEqTrans t₁ t₂ t₃) hs)
+    | .basicMemLtLen t X => compileV0BasicMemLtLenHelper hB2 bld ρ t X (bsz (.basicMemLtLen t X) hs)
+    | .basicMemCong t₁ t₂ X => compileV0BasicMemCongHelper hB2 bld ρ t₁ t₂ X (bsz (.basicMemCong t₁ t₂ X) hs)
+    | @V0Proof.basicArith Γ₀ Δ₀ hatoms hvalid =>
+        compileV0BasicArithHelper hB2 bld ρ Γ₀ Δ₀ hatoms hvalid (bsz (.basicArith hatoms hvalid) hs)
+    | .ind x t φ hfresh π₀ πs =>
+        let hBB' := Nat.le_self_pow (Nat.ne_of_gt t.polyExp_pos) B
+        let r0 := go π₀ (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_of_succ_le_succ hfuel))
+          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) hd))
+          (Nat.le_trans (Nat.pow_le_pow_right hBpos (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))) hs) bld
+        let hds := Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) hd)
+        let hss := pow_quant_step_le hBpos (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)) hs
+        compileV0IndHelper hB ρ hρ hfresh bld r0
+          (fun ρ' hρ' cur => compileV0ProofAux fuel n d maxSz πs
+            (Nat.le_trans (Nat.le_add_left _ _) (Nat.le_of_succ_le_succ hfuel))
+            (B ^ t.polyExp) (Nat.le_trans hB hBB') ρ' hρ' hds hss cur)
 
 /-- Recursive Paris–Wilkie (`1985`) proof compiler translating any `π : V0Proof Γ Δ` into an
 explicit constant-depth, polynomial-size, XOR-free `AC0FregeBuilder` derivation of
@@ -2343,7 +2149,7 @@ def compileV0Proof {Γ Δ : List SigmaB0Form} (π : V0Proof Γ Δ)
       (∃ ex, p.1.steps = bld.steps ++ ex) ∧
       ac0FregeGet (ac0FregeRun [] p.1.steps) p.2 = some (pwSequent n ρ Γ Δ) ∧
       p.1.steps.length ≤ bld.steps.length + B ^ π.stepExp } :=
-  compileV0ProofAux π.proofSize π (Nat.le_refl _) n d maxSz B hB ρ hρ hd hs bld
+  compileV0ProofAux π.proofSize n d maxSz π (Nat.le_refl _) B hB ρ hρ hd hs bld
 
 /-- **Paris–Wilkie (`1985`) Proof Translation Theorem (`V⁰` → Constant-Depth Polynomial `AC⁰`-Frege):**
 Every `π : V0Proof Γ Δ` compiles into constants `d` and `k` (depending solely on `π`) such that for
@@ -2503,35 +2309,15 @@ theorem ac0_frege_cnf_superpoly_lb_implies_v0_unprovable
         refine ⟨?_, by rw [hseq, List.append_assoc]; exact hrec.2 hv.2⟩
         cases s with
         | ax _ | hyp _ | constFalseL | constTrueR => exact hv.1
-        | struct i Γ' Δ' =>
+        | struct i _ _ | negL i _ _ _ | negR i _ _ _ | andL i _ _ _ _ | orR i _ _ _ _ =>
             dsimp only [shiftStep, AC0FregeStep.isValid] at hv ⊢
             dsimp only [ac0FregeGet] at hget
             rw [hget i]; exact hv.1
-        | cut i j ψ Γ Δ =>
+        | cut i j _ _ _ =>
             dsimp only [shiftStep, AC0FregeStep.isValid] at hv ⊢
             dsimp only [ac0FregeGet] at hget
             rw [hget i, hget j]; exact hv.1
-        | negL i ψ Γ Δ | negR i ψ Γ Δ =>
-            dsimp only [shiftStep, AC0FregeStep.isValid] at hv ⊢
-            dsimp only [ac0FregeGet] at hget
-            rw [hget i]; exact hv.1
-        | andL i idx fs Γ Δ | orR i idx fs Γ Δ =>
-            dsimp only [shiftStep, AC0FregeStep.isValid] at hv ⊢
-            dsimp only [ac0FregeGet] at hget
-            rw [hget i]; exact hv.1
-        | andR idxs fs Γ Δ =>
-            dsimp only [shiftStep, AC0FregeStep.isValid] at hv ⊢
-            dsimp only [ac0FregeGet] at hget
-            simp only [Bool.and_eq_true, List.length_map, List.all_eq_true] at hv ⊢
-            refine ⟨hv.1.1, fun p hp => ?_⟩
-            obtain ⟨m, hm, rfl⟩ := List.mem_iff_getElem.mp hp
-            simp only [List.length_zip, List.length_map] at hm
-            have hmem : (idxs[m]'(by omega), fs[m]'(by omega)) ∈ idxs.zip fs := by
-              rw [List.mem_iff_getElem]; exact ⟨m, by simp [hm], by simp⟩
-            have horig := hv.1.2 _ hmem
-            simp only [List.getElem_zip, List.getElem_map] at horig ⊢
-            rw [hget]; exact horig
-        | orL idxs fs Γ Δ =>
+        | andR idxs fs Γ Δ | orL idxs fs Γ Δ =>
             dsimp only [shiftStep, AC0FregeStep.isValid] at hv ⊢
             dsimp only [ac0FregeGet] at hget
             simp only [Bool.and_eq_true, List.length_map, List.all_eq_true] at hv ⊢
@@ -2589,30 +2375,19 @@ theorem ac0_frege_cnf_superpoly_lb_implies_v0_unprovable
     dsimp only [ac0FregeStepsValid, cutStep, AC0FregeStep.isValid]
     dsimp only [ac0FregeGet] at hget0 hget1
     simp only [hget0, hget1, decide_true, Bool.and_true]
-  have hdepth_fold : ∀ (l : List (AC0Sequent n)) (acc b : Nat),
-      l.foldl (fun a S => max a S.depth) 0 ≤ b →
-      l.foldl (fun a S => max a S.depth) acc ≤ max acc b := by
-    intro l
-    induction l with
-    | nil => intro acc b _; exact Nat.le_max_left _ _
-    | cons S ss ih =>
-        intro acc b hle
-        have hstep : ∀ (xs : List (AC0Sequent n)) (a₁ a₂ : Nat),
-            xs.foldl (fun a T => max a T.depth) (max a₁ a₂) =
-              max a₁ (xs.foldl (fun a T => max a T.depth) a₂) := by
-          intro xs; induction xs with
-          | nil => intro _ _; rfl
-          | cons T ts iht => intro a₁ a₂; simp only [List.foldl_cons, Nat.max_assoc, iht]
-        simp only [List.foldl_cons] at hle ⊢
-        rw [hstep ss acc S.depth]
-        have h0 : max 0 S.depth = S.depth := Nat.zero_max _
-        rw [h0] at hle
-        omega
+  have hdepth_fold : ∀ (l : List (AC0Sequent n)) (a₁ a₂ : Nat),
+      l.foldl (fun a S => max a S.depth) (max a₁ a₂) =
+        max a₁ (l.foldl (fun a S => max a S.depth) a₂) := by
+    intro l; induction l with
+    | nil => intro _ _; rfl
+    | cons _ _ ih => intro _ _; simp only [List.foldl_cons, Nat.max_assoc, ih]
   have hcomb_depth : (ac0FregeRun [] combSteps).foldl (fun acc S => max acc S.depth) 0 ≤ d := by
     rw [hrun_comb, List.foldl_append, List.foldl_append, List.foldl_cons, List.foldl_nil]
     have h0 : (ac0FregeRun [] D₀.steps).foldl (fun acc S => max acc S.depth) 0 ≤ d₀ := D₀.depth_le
-    have h1 := hdepth_fold (ac0FregeRun [] D₁.steps)
-      ((ac0FregeRun [] D₀.steps).foldl (fun acc S => max acc S.depth) 0) d₁ D₁.depth_le
+    have h1 : (ac0FregeRun [] D₁.steps).foldl (fun acc S => max acc S.depth) 0 ≤ d₁ := D₁.depth_le
+    have hf := hdepth_fold (ac0FregeRun [] D₁.steps)
+      ((ac0FregeRun [] D₀.steps).foldl (fun acc S => max acc S.depth) 0) 0
+    rw [Nat.max_zero] at hf; rw [hf]
     dsimp only [AC0Sequent.depth, AC02Formula.depth.maxDepth, d] at *
     omega
   have hcomb_nox : (ac0FregeRun [] combSteps).all AC0Sequent.hasNoXor = true := by
@@ -2906,6 +2681,13 @@ private theorem V0SigmaB1Proof.proofSize_pos {L : List (Nat × NumTerm)} {Γ : L
     {Δ : List SigmaB1Form} (π : V0SigmaB1Proof L Γ Δ) : 0 < π.proofSize := by
   cases π <;> exact Nat.succ_pos _
 
+private theorem updateEnv_len_eval (Y : Nat) (F : SigmaB0StrDef) (ρ : Nat → Nat) (σ : Nat → Word) :
+    (fun U => (updateEnv σ Y (F.eval ρ σ) U).length) =
+      updateEnv (fun U => (σ U).length) Y (F.lenTerm.eval ρ σ) := by
+  funext U; by_cases hU : U = Y
+  · subst hU; rw [updateEnv_same, updateEnv_same, SigmaB0StrDef.eval_length]
+  · rw [updateEnv_ne _ _ hU, updateEnv_ne _ _ hU]
+
 private def extractV0WitnessAux : (fuel : Nat) → {L : List (Nat × NumTerm)} →
     {Γ : List SigmaB0Form} → {Δ : List SigmaB1Form} → (π : V0SigmaB1Proof L Γ Δ) →
     π.proofSize ≤ fuel →
@@ -2964,15 +2746,7 @@ private def extractV0WitnessAux : (fuel : Nat) → {L : List (Nat × NumTerm)} �
         · exact Or.inr h3⟩
   | fuel + 1, _, _, _, .exchL _ _ p₁, h =>
       let r := extractV0WitnessAux fuel p₁ (by dsimp only [V0SigmaB1Proof.proofSize] at h; omega)
-      ⟨r.1, fun ρ σ hL hΓ => r.2 ρ σ hL fun γ hγ => hΓ γ (by
-        rcases List.mem_append.mp hγ with h1 | h2
-        · exact List.mem_append_left _ h1
-        · apply List.mem_append_right
-          rcases List.mem_cons.mp h2 with rfl | h3
-          · exact List.mem_cons_of_mem _ List.mem_cons_self
-          · rcases List.mem_cons.mp h3 with rfl | h4
-            · exact List.mem_cons_self
-            · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h4))⟩
+      ⟨r.1, fun ρ σ hL hΓ => r.2 ρ σ hL fun γ hγ => hΓ γ (mem_exch_form _ _ _ _ γ hγ)⟩
   | fuel + 1, _, _, _, @V0SigmaB1Proof.exchR _ _ Δ₁ Δ₂ (.s0 _) (.s0 _) p₁, h =>
       let r := extractV0WitnessAux fuel p₁ (by dsimp only [V0SigmaB1Proof.proofSize] at h; omega)
       let sp := WitnessList.split Δ₁ r.1
@@ -3018,11 +2792,7 @@ private def extractV0WitnessAux : (fuel : Nat) → {L : List (Nat × NumTerm)} �
       ⟨(⟨F, rfl⟩, PUnit.unit), fun ρ σ _ _ => by
         left
         dsimp only [satSigmaB0]
-        have hL : (fun U => (updateEnv σ Y (F.eval ρ σ) U).length) =
-            updateEnv (fun U => (σ U).length) Y (t.eval ρ σ) := by
-          funext U; by_cases hU : U = Y
-          · subst hU; rw [updateEnv_same, updateEnv_same, SigmaB0StrDef.eval_length]
-          · rw [updateEnv_ne _ _ hU, updateEnv_ne _ _ hU]
+        have hL := updateEnv_len_eval Y F ρ σ
         have ht_eq : t.eval ρ (updateEnv σ Y (F.eval ρ σ)) = t.eval ρ σ := by
           dsimp only [NumTerm.eval]; rw [hL, evalLen_updateStr_unused Y _ ρ _ t htY]
         rw [ht_eq, List.all_eq_true]
@@ -3069,11 +2839,7 @@ private def extractV0WitnessAux : (fuel : Nat) → {L : List (Nat × NumTerm)} �
           have hL' : ∀ p ∈ (Y, t) :: L,
               (updateEnv σ Y (G.1.eval ρ σ) p.1).length = p.2.eval ρ (updateEnv σ Y (G.1.eval ρ σ)) := by
             intro p hp
-            have hLen : (fun U => (updateEnv σ Y (G.1.eval ρ σ) U).length) =
-                updateEnv (fun U => (σ U).length) Y (G.1.lenTerm.eval ρ σ) := by
-              funext U; by_cases hU : U = Y
-              · subst hU; rw [updateEnv_same, updateEnv_same, SigmaB0StrDef.eval_length]
-              · rw [updateEnv_ne _ _ hU, updateEnv_ne _ _ hU]
+            have hLen := updateEnv_len_eval Y G.1 ρ σ
             rcases List.mem_cons.mp hp with rfl | hrest
             · simp only [updateEnv_same, SigmaB0StrDef.eval_length, G.2]
               dsimp only [NumTerm.eval]

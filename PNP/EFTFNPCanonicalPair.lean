@@ -55,10 +55,6 @@ superpolynomial Extended Frege lower bounds, `NP ≠ coNP`, and `TFNP ≠ FP` ar
 nor claimed.
 -/
 
-set_option maxHeartbeats 1600000
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-
 namespace PNP.EFTFNPCanonicalPair
 
 open PNP.FiniteSearch
@@ -76,6 +72,78 @@ Given any `SplitCNF` `F` and any `π : EFTFNPProof R F.toCNF`, we compress the a
 `concreteEFTFNPCanonPair R`, encoded via a zero-gate `MultiCircuit nZ m`. -/
 
 namespace SplitReduce
+
+section DagHelpers
+variable {R : CircuitTFNP} {instSize s : Nat}
+
+private theorem inBounds_zero (p : DagPB R instSize s) : p.InBounds 0 := by
+  dsimp only [DagPB.InBounds, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase,
+    DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega
+private theorem inBounds_one (p : DagPB R instSize s) : p.InBounds 1 := by
+  dsimp only [DagPB.InBounds, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase,
+    DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega
+private theorem inBounds_of_lt_pfBase (p : DagPB R instSize s)
+    {g : Nat} (hg : g < DagLayout.pfBase R instSize s) : p.InBounds g := by
+  dsimp only [DagPB.InBounds]; omega
+
+section GoldenHelpers
+variable {nA nB nZ M E : Nat}
+  {gates : List (InterpGate ((nA + nB + nZ) + R.outLen instSize))}
+  {S extDefs : List (FregeFormula (((nA + nB + nZ) + R.outLen instSize + M) + E))}
+  {activeX : List (Fin nA)} {activeZ : List (Fin nZ)} {y : Assignment nB}
+  {nodeOf : FregeFormula (((nA + nB + nZ) + R.outLen instSize + M) + E) → Nat}
+
+private theorem goldenMono {pb0 pb1 : DagPB R instSize s} (he : pb0.Ext pb1)
+    (hG : ∀ φ ∈ S, GoldenNode S gates extDefs activeX activeZ y pb0 nodeOf φ) :
+    ∀ φ ∈ S, GoldenNode S gates extDefs activeX activeZ y pb1 nodeOf φ := fun φ hφ => by
+  have h := hG φ hφ; refine ⟨h.1.mono he, ?_⟩
+  cases φ with
+  | falsum => exact h.2
+  | var _ => exact h.2
+  | imp a b =>
+      dsimp only [GoldenNode] at h ⊢
+      by_cases hab : a ∈ S ∧ b ∈ S
+      · simp only [hab, and_self, ↓reduceIte] at h ⊢; exact h.2.mono he
+      · simp only [hab, ↓reduceIte] at h ⊢; exact h.2
+private theorem goldenImp_of {pb : DagPB R instSize s}
+    (hG : ∀ φ ∈ S, GoldenNode S gates extDefs activeX activeZ y pb nodeOf φ)
+    {a b : FregeFormula (((nA + nB + nZ) + R.outLen instSize + M) + E)}
+    (ha : a ∈ S) (hb : b ∈ S) (hab : a.imp b ∈ S) :
+    pb.HasImp (nodeOf (a.imp b)) (nodeOf a) (nodeOf b) := by
+  have h := (hG _ hab).2; dsimp only [GoldenNode] at h
+  simp only [ha, hb, and_self, ↓reduceIte] at h; exact h
+private theorem goldenNeg_of (hFalsum : .falsum ∈ S) {pb : DagPB R instSize s}
+    (hG : ∀ φ ∈ S, GoldenNode S gates extDefs activeX activeZ y pb nodeOf φ)
+    {a : FregeFormula (((nA + nB + nZ) + R.outLen instSize + M) + E)}
+    (ha : a ∈ S) (hab : a.imp .falsum ∈ S) :
+    pb.HasImp (nodeOf (a.imp .falsum)) (nodeOf a) 0 := by
+  rw [← (hG .falsum hFalsum).2]; exact goldenImp_of hG ha hFalsum hab
+private theorem zVar_hasImp (hZLen : activeZ.length ≤ s)
+    (hZMem : ∀ v : Fin nZ, FregeFormula.var ⟨nA + nB + v.val, by omega⟩ ∈ S → v ∈ activeZ)
+    {z : Assignment nZ} (pb0 : DagPB R instSize s)
+    (hZCh : ∀ (j : Nat) (hj : j < activeZ.length), pb0.aChild j = (1, if z activeZ[j] then 1 else 0))
+    {v : Fin (nA + nB + nZ)} (hNotX : ¬ v.val < nA) (hy : ¬ v.val < nA + nB)
+    (hVarMem : FregeFormula.var ⟨v.val, by omega⟩ ∈ S)
+    (hNodeV : nodeOf (.var ⟨v.val, by omega⟩) = varNodeOf s activeX activeZ y v)
+    {b : Bool} (hzb : z ⟨v.val - (nA + nB), by omega⟩ = b) :
+    pb0.HasImp (nodeOf (.var ⟨v.val, by omega⟩)) 1 (if b then 1 else 0) := by
+  have hmem := hZMem ⟨v.val - (nA + nB), by omega⟩ (by
+    have hEq : (⟨nA + nB + (v.val - (nA + nB)), by omega⟩ :
+        Fin (((nA + nB + nZ) + R.outLen instSize + M) + E)) = ⟨v.val, by omega⟩ := Fin.ext (by dsimp; omega)
+    rw [hEq]; exact hVarMem)
+  set j := findIdxOf ⟨v.val - (nA + nB), by omega⟩ activeZ
+  have hjLt : j < activeZ.length := findIdxOf_lt hmem
+  have hvZ : nodeOf (.var ⟨v.val, by omega⟩) = DagLayout.aGateNode s j := by
+    rw [hNodeV]; dsimp only [varNodeOf]; simp only [hNotX, hy, ↓reduceDIte]; rfl
+  have hChJ : pb0.aChild j = (1, if b then 1 else 0) := by
+    rw [hZCh j hjLt, getElem_findIdxOf hmem, hzb]
+  rw [hvZ]
+  refine pb0.hasImp_aGate j 1 (if b then 1 else 0) (Nat.lt_of_lt_of_le hjLt hZLen) hChJ
+    (by dsimp only [DagLayout.aGateNode, j]; omega) ?_
+  cases b <;> (dsimp only [DagLayout.aGateNode, j]; simp; try omega)
+
+end GoldenHelpers
+end DagHelpers
 
 /-- Phase B2: derive `nodeOf (liftFormula E (liftClause W_R M c))` for any satisfied `B`-clause `c`
 (`≤ 56 + 2 * decPrefixLen S c` nodes, `≤ 42 + 2 * decPrefixLen S c` steps). -/
@@ -99,9 +167,6 @@ private theorem deriveBClause {nA nB nZ instSize M E : Nat} {R : CircuitTFNP} {s
     PBStep pb0 (56 + 2 * decPrefixLen S c) (42 + 2 * decPrefixLen S c)
       (nodeOf (liftFormula E (liftClause (R.outLen instSize) M c))) := by
   have h0Eq : nodeOf .falsum = 0 := (hG .falsum hFalsum).2
-  have hIB1 : ∀ p : DagPB R instSize s, p.InBounds 1 := fun p => by
-    dsimp only [DagPB.InBounds, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase,
-      DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega
   induction c with
   | nil => simp [Clause.eval] at hSat
   | cons l rest ih =>
@@ -147,14 +212,13 @@ private theorem deriveBClause {nA nB nZ instSize M E : Nat} {R : CircuitTFNP} {s
               exact hLit _ hLNegMem _ (by simp [litCloseOne])
             have hVNegMem' : FregeFormula.imp (.var ⟨l.var.val, by omega⟩) .falsum ∈ S := hVNegMem
             have hImpVNeg : pb0.HasImp (nodeOf (FregeFormula.var ⟨l.var.val, by omega⟩).neg)
-                (nodeOf (.var ⟨l.var.val, by omega⟩)) 0 := by
-              have h := (hG _ hVNegMem).2; dsimp only [FregeFormula.neg, GoldenNode] at h
-              simp only [hVarMem, hFalsum, and_self, ↓reduceIte] at h; rw [← h0Eq]; exact h
+                (nodeOf (.var ⟨l.var.val, by omega⟩)) 0 :=
+              goldenNeg_of hFalsum hG hVarMem hVNegMem'
             have hImpNN : pb0.HasImp (nodeOf (liftedLitForm (W_R := R.outLen instSize) (M := M) (E := E) l).neg)
                 (nodeOf (FregeFormula.var ⟨l.var.val, by omega⟩).neg) 0 := by
-              have h := (hG _ hLNegMem).2; dsimp only [liftedLitForm, FregeFormula.neg, GoldenNode] at h ⊢
-              rw [hsg] at h ⊢; simp only [Bool.false_eq_true, ↓reduceIte, hVNegMem', hFalsum, and_self] at h ⊢
-              rw [← h0Eq]; exact h
+              dsimp only [liftedLitForm, FregeFormula.neg] at hLNegMem ⊢
+              rw [hsg] at hLNegMem ⊢; simp only [Bool.false_eq_true, ↓reduceIte] at hLNegMem ⊢
+              exact goldenNeg_of hFalsum hG hVNegMem' hLNegMem
             have hDerVNeg : PBStep pb0 20 15 (nodeOf (FregeFormula.var ⟨l.var.val, by omega⟩).neg) := by
               by_cases hy : l.var.val < nA + nB
               · have hyf : y ⟨l.var.val - nA, by omega⟩ = false := by
@@ -169,26 +233,13 @@ private theorem deriveBClause {nA nB nZ instSize M E : Nat} {R : CircuitTFNP} {s
                 exact ⟨p1, idx, e1, v1, by omega, by omega, hd1⟩
               · have hzf : z ⟨l.var.val - (nA + nB), by omega⟩ = false := by
                   dsimp only [splitAssign] at hValF; simp only [hNotX, hy, ↓reduceDIte] at hValF; exact hValF
-                have hmem := hZMem ⟨l.var.val - (nA + nB), by omega⟩ (by
-                  have hEq : (⟨nA + nB + (l.var.val - (nA + nB)), by omega⟩ : Fin (((nA + nB + nZ) + R.outLen instSize + M) + E)) =
-                      ⟨l.var.val, by omega⟩ := Fin.ext (by dsimp; omega)
-                  rw [hEq]; exact hVarMem)
-                set j := findIdxOf ⟨l.var.val - (nA + nB), by omega⟩ activeZ
-                have hjLt : j < activeZ.length := findIdxOf_lt hmem
-                have hjEq : activeZ[j] = ⟨l.var.val - (nA + nB), by omega⟩ := getElem_findIdxOf hmem
-                have hvZ : nodeOf (.var ⟨l.var.val, by omega⟩) = DagLayout.aGateNode s j := by
-                  rw [hNodeV]; dsimp only [varNodeOf]; simp only [hNotX, hy, ↓reduceDIte]; rfl
-                have hChJ : pb0.aChild j = (1, 0) := by
-                  rw [hZCh j hjLt, hjEq, hzf]; rfl
-                have hZImp : pb0.HasImp (nodeOf (.var ⟨l.var.val, by omega⟩)) 1 0 := by
-                  rw [hvZ]
-                  exact pb0.hasImp_aGate j 1 0 (Nat.lt_of_lt_of_le hjLt hZLen) hChJ
-                    (by dsimp only [DagLayout.aGateNode]; omega) (by dsimp only [DagLayout.aGateNode]; omega)
+                have hZImp : pb0.HasImp (nodeOf (.var ⟨l.var.val, by omega⟩)) 1 0 :=
+                  zVar_hasImp hZLen hZMem pb0 hZCh hNotX hy hVarMem hNodeV hzf
                 -- From `vN = 1 → 0`, derive `vN → 0` via `pbTop` + `pbId vN` + `pbWeaken (vN → 1)` + `pbImpMPAt` (`17, 15`).
                 obtain ⟨p1, iT, e1, v1, n1, sc1, hT⟩ := pbTop pb0 hv0 (by omega) (by omega)
                 obtain ⟨p2, iId, vv, e2, v2, n2, sc2, hvv, ivv, hId⟩ := pbId p1 v1 (by omega) (by omega) ((hG _ hVarMem).1.mono e1)
                 obtain ⟨p3, iW, v1n, e3, v3, n3, sc3, hv1n, iv1n, hW⟩ := pbWeaken p2 v2 (by omega) (by omega)
-                  (hIB1 p2) ((hG _ hVarMem).1.mono (e1.trans e2)) (hT.mono e2)
+                  (inBounds_one p2) ((hG _ hVarMem).1.mono (e1.trans e2)) (hT.mono e2)
                 obtain ⟨p4, idx, e4, v4, n4, sc4, hd4⟩ := pbImpMPAt p3 v3 (by omega) (by omega)
                   (hZImp.mono (e1.trans (e2.trans e3))) (hvv.mono e3) hv1n (hImpVNeg.mono (e1.trans (e2.trans e3)))
                   (ivv.mono e3) iv1n ((hG _ hVNegMem).1.mono (e1.trans (e2.trans e3))) (hId.mono e3) hW
@@ -203,9 +254,9 @@ private theorem deriveBClause {nA nB nZ instSize M E : Nat} {R : CircuitTFNP} {s
               dsimp only [Lit.eval] at hLitSat; rw [hsg] at hLitSat; simpa using hLitSat
             have hImpVNeg : pb0.HasImp (nodeOf (liftedLitForm (W_R := R.outLen instSize) (M := M) (E := E) l).neg)
                 (nodeOf (.var ⟨l.var.val, by omega⟩)) 0 := by
-              have h := (hG _ hLNegMem).2; dsimp only [liftedLitForm, FregeFormula.neg, GoldenNode] at h ⊢
-              rw [hsg] at h ⊢; simp only [↓reduceIte, hVarMem, hFalsum, and_self] at h ⊢
-              rw [← h0Eq]; exact h
+              dsimp only [liftedLitForm, FregeFormula.neg] at hLNegMem ⊢
+              rw [hsg] at hLNegMem ⊢; simp only [↓reduceIte] at hLNegMem ⊢
+              exact goldenNeg_of hFalsum hG hVarMem hLNegMem
             have hDerV : PBStep pb0 6 5 (nodeOf (.var ⟨l.var.val, by omega⟩)) := by
               by_cases hy : l.var.val < nA + nB
               · have hyt : y ⟨l.var.val - nA, by omega⟩ = true := by
@@ -215,21 +266,9 @@ private theorem deriveBClause {nA nB nZ instSize M E : Nat} {R : CircuitTFNP} {s
                 rw [hv1]; exact pbTop pb0 hv0 (by omega) (by omega)
               · have hzt : z ⟨l.var.val - (nA + nB), by omega⟩ = true := by
                   dsimp only [splitAssign] at hValT; simp only [hNotX, hy, ↓reduceDIte] at hValT; exact hValT
-                have hmem := hZMem ⟨l.var.val - (nA + nB), by omega⟩ (by
-                  have hEq : (⟨nA + nB + (l.var.val - (nA + nB)), by omega⟩ : Fin (((nA + nB + nZ) + R.outLen instSize + M) + E)) =
-                      ⟨l.var.val, by omega⟩ := Fin.ext (by dsimp; omega)
-                  rw [hEq]; exact hVarMem)
-                set j := findIdxOf ⟨l.var.val - (nA + nB), by omega⟩ activeZ
-                have hjLt : j < activeZ.length := findIdxOf_lt hmem
-                have hjEq : activeZ[j] = ⟨l.var.val - (nA + nB), by omega⟩ := getElem_findIdxOf hmem
-                have hvZ : nodeOf (.var ⟨l.var.val, by omega⟩) = DagLayout.aGateNode s j := by
-                  rw [hNodeV]; dsimp only [varNodeOf]; simp only [hNotX, hy, ↓reduceDIte]; rfl
-                have hChJ : pb0.aChild j = (1, 1) := by rw [hZCh j hjLt, hjEq, hzt]; rfl
-                have hZImp : pb0.HasImp (nodeOf (.var ⟨l.var.val, by omega⟩)) 1 1 := by
-                  rw [hvZ]
-                  exact pb0.hasImp_aGate j 1 1 (Nat.lt_of_lt_of_le hjLt hZLen) hChJ
-                    (by dsimp only [DagLayout.aGateNode]; omega) (by dsimp only [DagLayout.aGateNode]; omega)
-                exact pbIdAt pb0 hv0 (by omega) (by omega) hZImp (hIB1 pb0) (hG _ hVarMem).1
+                have hZImp : pb0.HasImp (nodeOf (.var ⟨l.var.val, by omega⟩)) 1 1 :=
+                  zVar_hasImp hZLen hZMem pb0 hZCh hNotX hy hVarMem hNodeV hzt
+                exact pbIdAt pb0 hv0 (by omega) (by omega) hZImp (inBounds_one pb0) (hG _ hVarMem).1
             obtain ⟨p1, iV, e1, v1, n1, sc1, hV⟩ := hDerV
             obtain ⟨p2, idx, e2, v2, n2, sc2, hd2⟩ := pbDeriveNegImp p1 v1 (by omega) (by omega)
               (hImpVNeg.mono e1) (hImpCl.mono e1) ((hG _ hVarMem).1.mono e1) ((hG _ hLNegMem).1.mono e1)
@@ -281,6 +320,23 @@ private theorem phaseB5_soundDeriv {nA nB nZ instSize E : Nat} {R : CircuitTFNP}
         hTpl φ (List.mem_append_left _ hφ)
       have hRestTpl : ∀ φ ∈ collectStepsTemplates extDefs (prev ++ [st.formula extDefs prev]) rest, φ ∈ S := fun φ hφ =>
         hTpl φ (List.mem_append_right _ hφ)
+      have hExtEq : ∀ (i : Nat) (hi : i < E),
+          (FregeFormula.var ⟨(nA + nB + nZ) + R.outLen instSize + cGates.length + i, by omega⟩ :
+            FregeFormula (((nA + nB + nZ) + R.outLen instSize + cGates.length) + E)) ∈ S →
+          nodeOf (.var ⟨(nA + nB + nZ) + R.outLen instSize + cGates.length + i, by omega⟩) =
+            nodeOf (extDefs.getD i .falsum) := fun i hi hmV => by
+        have h := (hG _ hmV).2; dsimp only [GoldenNode] at h
+        simp only [show ¬ ((nA + nB + nZ) + R.outLen instSize + cGates.length + i < nA + nB + nZ) by omega,
+          show ¬ ((nA + nB + nZ) + R.outLen instSize + cGates.length + i < nA + nB + nZ + R.outLen instSize) by omega,
+          show ¬ ((nA + nB + nZ) + R.outLen instSize + cGates.length + i < nA + nB + nZ + R.outLen instSize + cGates.length) by omega,
+          ↓reduceDIte, ↓reduceIte, Nat.add_sub_cancel_left] at h; exact h
+      have hN' : pb0.pfNodes.length + 6 * rest.length + 6 ≤ dagBudgetConst * (s * s) := by
+        simp only [List.length_cons, Nat.mul_succ] at hN; omega
+      have hS' : pb0.steps.length + 5 * rest.length + 5 ≤ dagBudgetConst * (s * s) := by
+        simp only [List.length_cons, Nat.mul_succ] at hS; omega
+      have hN'' : pb0.pfNodes.length + 6 ≤ dagBudgetConst * (s * s) := by omega
+      have hS'' : pb0.steps.length + 5 ≤ dagBudgetConst * (s * s) := by omega
+      have hS1 : pb0.steps.length + 1 ≤ dagBudgetConst * (s * s) := by omega
       have hOne : PBStep pb0 6 5 (nodeOf (st.formula extDefs prev)) := by
         cases st with
         | hyp φ =>
@@ -298,17 +354,10 @@ private theorem phaseB5_soundDeriv {nA nB nZ instSize E : Nat} {R : CircuitTFNP}
             have hmVD : vF.imp dF ∈ S := hStTpl _ List.mem_cons_self
             have hmV : vF ∈ S := hStTpl _ (by simp)
             have hmD : dF ∈ S := hStTpl _ (by simp)
-            have hvEqD : nodeOf vF = nodeOf dF := by
-              have h := (hG vF hmV).2; dsimp only [vF, GoldenNode] at h
-              simp only [show ¬ ((nA + nB + nZ) + R.outLen instSize + cGates.length + i < nA + nB + nZ) by omega,
-                show ¬ ((nA + nB + nZ) + R.outLen instSize + cGates.length + i < nA + nB + nZ + R.outLen instSize) by omega,
-                show ¬ ((nA + nB + nZ) + R.outLen instSize + cGates.length + i < nA + nB + nZ + R.outLen instSize + cGates.length) by omega,
-                ↓reduceDIte, ↓reduceIte, Nat.add_sub_cancel_left] at h; exact h
             have hImp : pb0.HasImp (nodeOf (vF.imp dF)) (nodeOf vF) (nodeOf vF) := by
-              have h := (hG _ hmVD).2; dsimp only [GoldenNode] at h
-              simp only [hmV, hmD, and_self, ↓reduceIte] at h; rw [← hvEqD] at h; exact h
-            exact pbIdAt pb0 hv0 (by simp only [List.length_cons] at hN; omega)
-              (by simp only [List.length_cons] at hS; omega) hImp (hG _ hmV).1 (hG _ hmVD).1
+              have h0 := goldenImp_of hG hmV hmD hmVD
+              rw [← hExtEq i hi hmV] at h0; exact h0
+            exact pbIdAt pb0 hv0 hN'' hS'' hImp (hG _ hmV).1 (hG _ hmVD).1
         | extBwd i =>
             simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq] at hVal
             have hi : i < E := hVal.1.1
@@ -320,29 +369,18 @@ private theorem phaseB5_soundDeriv {nA nB nZ instSize E : Nat} {R : CircuitTFNP}
             have hmDV : dF.imp vF ∈ S := hStTpl _ List.mem_cons_self
             have hmV : vF ∈ S := hStTpl _ (by simp)
             have hmD : dF ∈ S := hStTpl _ (by simp)
-            have hvEqD : nodeOf vF = nodeOf dF := by
-              have h := (hG vF hmV).2; dsimp only [vF, GoldenNode] at h
-              simp only [show ¬ ((nA + nB + nZ) + R.outLen instSize + cGates.length + i < nA + nB + nZ) by omega,
-                show ¬ ((nA + nB + nZ) + R.outLen instSize + cGates.length + i < nA + nB + nZ + R.outLen instSize) by omega,
-                show ¬ ((nA + nB + nZ) + R.outLen instSize + cGates.length + i < nA + nB + nZ + R.outLen instSize + cGates.length) by omega,
-                ↓reduceDIte, ↓reduceIte, Nat.add_sub_cancel_left] at h; exact h
             have hImp : pb0.HasImp (nodeOf (dF.imp vF)) (nodeOf vF) (nodeOf vF) := by
-              have h := (hG _ hmDV).2; dsimp only [GoldenNode] at h
-              simp only [hmD, hmV, and_self, ↓reduceIte] at h; rw [← hvEqD] at h; exact h
-            exact pbIdAt pb0 hv0 (by simp only [List.length_cons] at hN; omega)
-              (by simp only [List.length_cons] at hS; omega) hImp (hG _ hmV).1 (hG _ hmDV).1
+              have h0 := goldenImp_of hG hmD hmV hmDV
+              rw [← hExtEq i hi hmV] at h0; exact h0
+            exact pbIdAt pb0 hv0 hN'' hS'' hImp (hG _ hmV).1 (hG _ hmDV).1
         | axK φ ψ =>
             have h1 : φ.imp (ψ.imp φ) ∈ S := hStTpl _ (by simp [efStepTemplates])
             have h2 : ψ.imp φ ∈ S := hStTpl _ (by simp [efStepTemplates])
             have h3 : φ ∈ S := hStTpl _ (by simp [efStepTemplates])
             have h4 : ψ ∈ S := hStTpl _ (by simp [efStepTemplates])
-            have hi1 : pb0.HasImp (nodeOf (φ.imp (ψ.imp φ))) (nodeOf φ) (nodeOf (ψ.imp φ)) := by
-              have h := (hG _ h1).2; dsimp only [GoldenNode] at h; simp only [h3, h2, and_self, ↓reduceIte] at h; exact h
-            have hi2 : pb0.HasImp (nodeOf (ψ.imp φ)) (nodeOf ψ) (nodeOf φ) := by
-              have h := (hG _ h2).2; dsimp only [GoldenNode] at h; simp only [h4, h3, and_self, ↓reduceIte] at h; exact h
-            obtain ⟨p1, idx, e1, v1, n1, sc1, hd1⟩ := pbEmit pb0 hv0
-              (by simp only [List.length_cons] at hS; omega)
-              (.axK (nodeOf (φ.imp (ψ.imp φ))) (nodeOf φ) (nodeOf ψ) (nodeOf (ψ.imp φ))) ⟨hi1, hi2⟩
+            obtain ⟨p1, idx, e1, v1, n1, sc1, hd1⟩ := pbEmit pb0 hv0 hS1
+              (.axK (nodeOf (φ.imp (ψ.imp φ))) (nodeOf φ) (nodeOf ψ) (nodeOf (ψ.imp φ)))
+              ⟨goldenImp_of hG h3 h2 h1, goldenImp_of hG h4 h3 h2⟩
             exact ⟨p1, idx, e1, v1, by omega, by omega, hd1⟩
         | axS φ ψ χ =>
             have hL : (φ.imp (ψ.imp χ)).imp ((φ.imp ψ).imp (φ.imp χ)) ∈ S := hStTpl _ (by simp [efStepTemplates])
@@ -354,32 +392,21 @@ private theorem phaseB5_soundDeriv {nA nB nZ instSize E : Nat} {R : CircuitTFNP}
             have h1 : φ ∈ S := hStTpl _ (by simp [efStepTemplates])
             have h2 : ψ ∈ S := hStTpl _ (by simp [efStepTemplates])
             have h3 : χ ∈ S := hStTpl _ (by simp [efStepTemplates])
-            have mkI : ∀ {a b}, a.imp b ∈ S → a ∈ S → b ∈ S → pb0.HasImp (nodeOf (a.imp b)) (nodeOf a) (nodeOf b) :=
-              fun hab ha hb => by have h := (hG _ hab).2; dsimp only [GoldenNode] at h; simp only [ha, hb, and_self, ↓reduceIte] at h; exact h
-            obtain ⟨p1, idx, e1, v1, n1, sc1, hd1⟩ := pbEmit pb0 hv0
-              (by simp only [List.length_cons] at hS; omega)
+            obtain ⟨p1, idx, e1, v1, n1, sc1, hd1⟩ := pbEmit pb0 hv0 hS1
               (.axS (nodeOf ((φ.imp (ψ.imp χ)).imp ((φ.imp ψ).imp (φ.imp χ))))
                 (nodeOf φ) (nodeOf ψ) (nodeOf χ) (nodeOf (ψ.imp χ)) (nodeOf (φ.imp (ψ.imp χ)))
                 (nodeOf (φ.imp ψ)) (nodeOf (φ.imp χ)) (nodeOf ((φ.imp ψ).imp (φ.imp χ))))
-              ⟨mkI hL h5 h8, mkI h5 h1 h4, mkI h4 h2 h3, mkI h8 h6 h7, mkI h6 h1 h2, mkI h7 h1 h3⟩
+              ⟨goldenImp_of hG h5 h8 hL, goldenImp_of hG h1 h4 h5, goldenImp_of hG h2 h3 h4,
+               goldenImp_of hG h6 h7 h8, goldenImp_of hG h1 h2 h6, goldenImp_of hG h1 h3 h7⟩
             exact ⟨p1, idx, e1, v1, by omega, by omega, hd1⟩
         | axDN φ =>
             have hL : φ.neg.neg.imp φ ∈ S := hStTpl _ (by simp [efStepTemplates])
             have hNN : φ.neg.neg ∈ S := hStTpl _ (by simp [efStepTemplates])
             have hN' : φ.neg ∈ S := hStTpl _ (by simp [efStepTemplates])
             have hP : φ ∈ S := hStTpl _ (by simp [efStepTemplates])
-            have hi1 : pb0.HasImp (nodeOf (φ.neg.neg.imp φ)) (nodeOf φ.neg.neg) (nodeOf φ) := by
-              have h := (hG _ hL).2; dsimp only [GoldenNode] at h; simp only [hNN, hP, and_self, ↓reduceIte] at h; exact h
-            have hi2 : pb0.HasImp (nodeOf φ.neg.neg) (nodeOf φ.neg) 0 := by
-              have h := (hG _ hNN).2; dsimp only [FregeFormula.neg, GoldenNode] at h
-              have hN'' : φ.imp .falsum ∈ S := hN'
-              simp only [hN'', hFalsum, and_self, ↓reduceIte] at h; rw [← h0Eq]; exact h
-            have hi3 : pb0.HasImp (nodeOf φ.neg) (nodeOf φ) 0 := by
-              have h := (hG _ hN').2; dsimp only [FregeFormula.neg, GoldenNode] at h
-              simp only [hP, hFalsum, and_self, ↓reduceIte] at h; rw [← h0Eq]; exact h
-            obtain ⟨p1, idx, e1, v1, n1, sc1, hd1⟩ := pbEmit pb0 hv0
-              (by simp only [List.length_cons] at hS; omega)
-              (.axDN (nodeOf (φ.neg.neg.imp φ)) (nodeOf φ) (nodeOf φ.neg) (nodeOf φ.neg.neg)) ⟨hi1, hi2, hi3⟩
+            obtain ⟨p1, idx, e1, v1, n1, sc1, hd1⟩ := pbEmit pb0 hv0 hS1
+              (.axDN (nodeOf (φ.neg.neg.imp φ)) (nodeOf φ) (nodeOf φ.neg) (nodeOf φ.neg.neg))
+              ⟨goldenImp_of hG hNN hP hL, goldenNeg_of hFalsum hG hN' hNN, goldenNeg_of hFalsum hG hP hN'⟩
             exact ⟨p1, idx, e1, v1, by omega, by omega, hd1⟩
         | mp i j =>
             simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq] at hVal
@@ -397,25 +424,12 @@ private theorem phaseB5_soundDeriv {nA nB nZ instSize E : Nat} {R : CircuitTFNP}
                 have hmAB : a.imp b ∈ S := hStTpl _ (by simp)
                 have hmA : a ∈ S := haEq ▸ hStTpl _ (by simp)
                 have hmB : b ∈ S := hStTpl _ (by simp)
-                have hImp : pb0.HasImp (nodeOf (a.imp b)) (nodeOf a) (nodeOf b) := by
-                  have h := (hG _ hmAB).2; dsimp only [GoldenNode] at h
-                  simp only [hmA, hmB, and_self, ↓reduceIte] at h; exact h
                 rw [hlj] at hStepJ; rw [← haEq] at hStepI
                 obtain ⟨p1, idx, e1, v1, n1, sc1, hd1⟩ := pbMP pb0 hv0
-                  (by simp only [List.length_cons] at hS; omega) hImp hStepI hStepJ
+                  hS1 (goldenImp_of hG hmA hmB hmAB) hStepI hStepJ
                 exact ⟨p1, idx, e1, v1, by omega, by omega, hd1⟩
       obtain ⟨p1, iNew, e1, v1, n1, sc1, hNew⟩ := hOne
-      have hG1 : ∀ φ ∈ S, GoldenNode S cGates extDefs activeX activeZ y p1 nodeOf φ := fun φ hφ => by
-        have h := hG φ hφ
-        refine ⟨h.1.mono e1, ?_⟩
-        cases φ with
-        | falsum => exact h.2
-        | var _ => exact h.2
-        | imp a b =>
-            dsimp only [GoldenNode] at h ⊢
-            by_cases hab : a ∈ S ∧ b ∈ S
-            · simp only [hab, and_self, ↓reduceIte] at h ⊢; exact h.2.mono e1
-            · simp only [hab, ↓reduceIte] at h ⊢; exact h.2
+      have hG1 := goldenMono e1 hG
       have hPrev1 : ∀ j, j < (prev ++ [st.formula extDefs prev]).length →
           ∃ idx, p1.HasStep idx (nodeOf ((prev ++ [st.formula extDefs prev]).getD j .falsum)) := fun j hj => by
         by_cases hlt : j < prev.length
@@ -429,7 +443,7 @@ private theorem phaseB5_soundDeriv {nA nB nZ instSize E : Nat} {R : CircuitTFNP}
           exact ⟨iNew, hNew⟩
       obtain ⟨p2, e2, v2, n2, sc2, hAll⟩ := ih p1 v1 hG1
         (fun φ hφ => let ⟨idx, hidx⟩ := hHyps φ hφ; ⟨idx, hidx.mono e1⟩) (prev ++ [st.formula extDefs prev]) hPrev1 hRestTpl hVal.2
-        (by simp only [List.length_cons] at hN; omega) (by simp only [List.length_cons] at hS; omega)
+        (by omega) (by omega)
       exact ⟨p2, e1.trans e2, v2, by simp only [List.length_cons]; omega, by simp only [List.length_cons]; omega, hAll⟩
 
 /-- Phase B6: peel `fregeDisj` of `goalDisjuncts` down to `0` (`botNode`) using derived clause nodes
@@ -469,7 +483,7 @@ private theorem phaseB6_peelGoal {nA nB nZ instSize E : Nat} {R : CircuitTFNP} {
       have hSpRest : fregeDisj (rest.map fun q => fregeAnd q.1 q.2.neg) ∈ S := by
         cases rest with
         | nil => exact hFalsum
-        | cons q qs => exact hSpine _ (by simp [disjSpine, d])
+        | cons q qs => exact hSpine _ (by simp [disjSpine])
       have hPIn := hDisj p List.mem_cons_self
       have hmAnd : d ∈ S := hPIn _ (by simp [goalDisjunctNodes, d])
       have hmImp : p.1.imp p.2.neg.neg ∈ S := hPIn _ (by simp [goalDisjunctNodes])
@@ -477,58 +491,38 @@ private theorem phaseB6_peelGoal {nA nB nZ instSize E : Nat} {R : CircuitTFNP} {
       have hmNeg : p.2.neg ∈ S := hPIn _ (by simp [goalDisjunctNodes])
       have hmCl : p.2 ∈ S := hPIn _ (by simp [goalDisjunctNodes])
       have hmB : p.1 ∈ S := hPIn _ (by simp [goalDisjunctNodes])
-      have hImpNeg : pb0.HasImp (nodeOf p.2.neg) (nodeOf p.2) 0 := by
-        have h := (hG _ hmNeg).2; dsimp only [FregeFormula.neg, GoldenNode] at h
-        simp only [hmCl, hFalsum, and_self, ↓reduceIte] at h; rw [← h0Eq]; exact h
-      have hImpNN : pb0.HasImp (nodeOf p.2.neg.neg) (nodeOf p.2.neg) 0 := by
-        have h := (hG _ hmNN).2; dsimp only [FregeFormula.neg, GoldenNode] at h
-        have hmNeg' : p.2.imp .falsum ∈ S := hmNeg
-        simp only [hmNeg', hFalsum, and_self, ↓reduceIte] at h; rw [← h0Eq]; exact h
-      have hImpBNN : pb0.HasImp (nodeOf (p.1.imp p.2.neg.neg)) (nodeOf p.1) (nodeOf p.2.neg.neg) := by
-        have h := (hG _ hmImp).2; dsimp only [GoldenNode] at h
-        simp only [hmB, hmNN, and_self, ↓reduceIte] at h; exact h
-      have hImpAnd : pb0.HasImp (nodeOf d) (nodeOf (p.1.imp p.2.neg.neg)) 0 := by
-        have h := (hG _ hmAnd).2; dsimp only [d, fregeAnd, FregeFormula.neg, GoldenNode] at h
-        have hmImp' : p.1.imp ((p.2.imp .falsum).imp .falsum) ∈ S := hmImp
-        simp only [hmImp', hFalsum, and_self, ↓reduceIte] at h; rw [← h0Eq]; exact h
-      have hImpDNeg : pb0.HasImp (nodeOf d.neg) (nodeOf d) 0 := by
-        have h := (hG _ hSpDNeg).2; dsimp only [FregeFormula.neg, GoldenNode] at h
-        simp only [hmAnd, hFalsum, and_self, ↓reduceIte] at h; rw [← h0Eq]; exact h
+      have hImpNeg : pb0.HasImp (nodeOf p.2.neg) (nodeOf p.2) 0 := goldenNeg_of hFalsum hG hmCl hmNeg
+      have hImpNN : pb0.HasImp (nodeOf p.2.neg.neg) (nodeOf p.2.neg) 0 := goldenNeg_of hFalsum hG hmNeg hmNN
+      have hImpBNN : pb0.HasImp (nodeOf (p.1.imp p.2.neg.neg)) (nodeOf p.1) (nodeOf p.2.neg.neg) :=
+        goldenImp_of hG hmB hmNN hmImp
+      have hImpAnd : pb0.HasImp (nodeOf d) (nodeOf (p.1.imp p.2.neg.neg)) 0 :=
+        goldenNeg_of hFalsum hG hmImp hmAnd
+      have hImpDNeg : pb0.HasImp (nodeOf d.neg) (nodeOf d) 0 := goldenNeg_of hFalsum hG hmAnd hSpDNeg
       have hImpDisj : pb0.HasImp (nodeOf (fregeDisj (d :: rest.map fun q => fregeAnd q.1 q.2.neg)))
-          (nodeOf d.neg) (nodeOf (fregeDisj (rest.map fun q => fregeAnd q.1 q.2.neg))) := by
-        have h := (hG _ hSpCur).2; dsimp only [fregeDisj, fregeOr, GoldenNode] at h
-        simp only [hSpDNeg, hSpRest, and_self, ↓reduceIte] at h; exact h
+          (nodeOf d.neg) (nodeOf (fregeDisj (rest.map fun q => fregeAnd q.1 q.2.neg))) :=
+        goldenImp_of hG hSpDNeg hSpRest hSpCur
+      have hN' : pb0.pfNodes.length + 35 * rest.length + 35 ≤ dagBudgetConst * (s * s) := by
+        simp only [List.length_cons, Nat.mul_succ] at hN; omega
+      have hS' : pb0.steps.length + 25 * rest.length + 25 ≤ dagBudgetConst * (s * s) := by
+        simp only [List.length_cons, Nat.mul_succ] at hS; omega
       obtain ⟨iCl, hCl⟩ := hClauses p List.mem_cons_self
-      obtain ⟨p1, i1, e1, v1, n1, sc1, h1⟩ := pbDNIAt pb0 hv0
-        (by simp only [List.length_cons] at hN; omega) (by simp only [List.length_cons] at hS; omega)
+      obtain ⟨p1, i1, e1, v1, n1, sc1, h1⟩ := pbDNIAt pb0 hv0 (by omega) (by omega)
         hImpNeg hImpNN (hG _ hmCl).1 (hG _ hmNeg).1 (hG _ hmNN).1 hCl
-      obtain ⟨p2, i2, e2, v2, n2, sc2, h2⟩ := pbWeakenAt p1 v1
-        (by simp only [List.length_cons] at hN; omega) (by simp only [List.length_cons] at hS; omega)
+      obtain ⟨p2, i2, e2, v2, n2, sc2, h2⟩ := pbWeakenAt p1 v1 (by omega) (by omega)
         (hImpBNN.mono e1) ((hG _ hmNN).1.mono e1) ((hG _ hmImp).1.mono e1) h1
-      obtain ⟨p3, i3, e3, v3, n3, sc3, h3⟩ := pbDNIAt p2 v2
-        (by simp only [List.length_cons] at hN; omega) (by simp only [List.length_cons] at hS; omega)
+      obtain ⟨p3, i3, e3, v3, n3, sc3, h3⟩ := pbDNIAt p2 v2 (by omega) (by omega)
         (hImpAnd.mono (e1.trans e2)) (hImpDNeg.mono (e1.trans e2))
         ((hG _ hmImp).1.mono (e1.trans e2)) ((hG _ hmAnd).1.mono (e1.trans e2))
         ((hG _ hSpDNeg).1.mono (e1.trans e2)) h2
       let e03 := e1.trans (e2.trans e3)
-      obtain ⟨p4, i4, e4, v4, n4, sc4, h4⟩ := pbMP p3 v3
-        (by simp only [List.length_cons] at hS; omega) (hImpDisj.mono e03) h3 (hGoal.mono e03)
+      obtain ⟨p4, i4, e4, v4, n4, sc4, h4⟩ := pbMP p3 v3 (by omega) (hImpDisj.mono e03) h3 (hGoal.mono e03)
       let e04 := e03.trans e4
-      have hG4 : ∀ φ ∈ S, GoldenNode S cGates extDefs activeX activeZ y p4 nodeOf φ := fun φ hφ => by
-        have h := hG φ hφ; refine ⟨h.1.mono e04, ?_⟩
-        cases φ with
-        | falsum => exact h.2
-        | var _ => exact h.2
-        | imp a b =>
-            dsimp only [GoldenNode] at h ⊢
-            by_cases hab : a ∈ S ∧ b ∈ S
-            · simp only [hab, and_self, ↓reduceIte] at h ⊢; exact h.2.mono e04
-            · simp only [hab, ↓reduceIte] at h ⊢; exact h.2
+      have hG4 := goldenMono e04 hG
       obtain ⟨p5, idx, e5, v5, n5, sc5, hd5⟩ := ih
-        (fun φ hφ => hSpine φ (by simp [disjSpine, d, hφ]))
+        (fun φ hφ => hSpine φ (by simp [disjSpine, hφ]))
         (fun q hq => hDisj q (List.mem_cons_of_mem p hq))
         p4 v4 hG4 (fun q hq => let ⟨k, hk⟩ := hClauses q (List.mem_cons_of_mem p hq); ⟨k, hk.mono e04⟩)
-        h4 (by simp only [List.length_cons] at hN; omega) (by simp only [List.length_cons] at hS; omega)
+        h4 (by omega) (by omega)
       exact ⟨p5, idx, e04.trans e5, v5, by simp only [List.length_cons]; omega, by simp only [List.length_cons]; omega, hd5⟩
 
 /-- Helper: `castAddWire W_R w` equals `w` on constants/gates and casts literal variables into `N0 + W_R`. -/
@@ -541,6 +535,115 @@ private theorem wireToFrege_castAddWire {N0 W_R M : Nat} (w : InterpWire N0) :
       | .lit v false => (FregeFormula.var ⟨v.val, by omega⟩).neg
       | .gate idx => if h : idx < M then .var ⟨N0 + W_R + idx, by omega⟩ else .falsum := by
   rcases w with (_ | _) | ⟨v, (_ | _)⟩ | idx <;> rfl
+
+section PbEquivHelpers
+variable {R : CircuitTFNP} {instSize s : Nat}
+
+private theorem pbEquiv_top (p0 : DagPB R instSize s)
+    (hv0 : p0.Valid) (hN : p0.pfNodes.length + 67 ≤ dagBudgetConst * (s * s))
+    (hS : p0.steps.length + 49 ≤ dagBudgetConst * (s * s))
+    {t : Nat} (ht : p0.InBounds t) (hTop : p0.HasImp t 0 0) :
+    ∃ p, p0.Ext p ∧ p.Valid ∧ p.pfNodes.length ≤ p0.pfNodes.length + 67 ∧
+      p.steps.length ≤ p0.steps.length + 49 ∧ p.Equiv DagLayout.topNode t := by
+  obtain ⟨p1, e1, v1, n1, sc1, hEq0⟩ := pbEquivRefl p0 hv0 (by omega) (by omega) (inBounds_zero p0)
+  obtain ⟨p2, e2, v2, n2, sc2, hEqT⟩ := pbEquivImp p1 v1 (by omega) (by omega)
+    p1.hasImp_top (hTop.mono e1) (inBounds_zero p1) (inBounds_zero p1)
+    (inBounds_zero p1) (inBounds_zero p1) (inBounds_one p1) (ht.mono e1) hEq0 hEq0
+  exact ⟨p2, e1.trans e2, v2, by omega, by omega, hEqT⟩
+private theorem pbEquiv_neg (p0 : DagPB R instSize s)
+    (hv0 : p0.Valid) (hN : p0.pfNodes.length + 67 ≤ dagBudgetConst * (s * s))
+    (hS : p0.steps.length + 49 ≤ dagBudgetConst * (s * s))
+    {a1 b1 a2 b2 : Nat} (hA : p0.HasImp a1 b1 0) (hB : p0.HasImp a2 b2 0)
+    (ia1 : p0.InBounds a1) (ia2 : p0.InBounds a2) (ib1 : p0.InBounds b1) (ib2 : p0.InBounds b2)
+    (hEqB : p0.Equiv b1 b2) :
+    ∃ p, p0.Ext p ∧ p.Valid ∧ p.pfNodes.length ≤ p0.pfNodes.length + 67 ∧
+      p.steps.length ≤ p0.steps.length + 49 ∧ p.Equiv a1 a2 := by
+  obtain ⟨p1, e1, v1, n1, sc1, hEq0⟩ := pbEquivRefl p0 hv0 (by omega) (by omega) (inBounds_zero p0)
+  obtain ⟨p2, e2, v2, n2, sc2, hEqN⟩ := pbEquivImp p1 v1 (by omega) (by omega)
+    (hA.mono e1) (hB.mono e1) (ib1.mono e1) (ib2.mono e1) (inBounds_zero p1) (inBounds_zero p1)
+    (ia1.mono e1) (ia2.mono e1) (hEqB.mono e1) hEq0
+  exact ⟨p2, e1.trans e2, v2, by omega, by omega, hEqN⟩
+private theorem pbEquiv_neg_refl (p0 : DagPB R instSize s)
+    (hv0 : p0.Valid) (hN : p0.pfNodes.length + 74 ≤ dagBudgetConst * (s * s))
+    (hS : p0.steps.length + 54 ≤ dagBudgetConst * (s * s))
+    {a1 a2 b : Nat} (hA : p0.HasImp a1 b 0) (hB : p0.HasImp a2 b 0)
+    (ia1 : p0.InBounds a1) (ia2 : p0.InBounds a2) (ib : p0.InBounds b) :
+    ∃ p, p0.Ext p ∧ p.Valid ∧ p.pfNodes.length ≤ p0.pfNodes.length + 74 ∧
+      p.steps.length ≤ p0.steps.length + 54 ∧ p.Equiv a1 a2 := by
+  obtain ⟨p1, e1, v1, n1, sc1, hEqB⟩ := pbEquivRefl p0 hv0 (by omega) (by omega) ib
+  obtain ⟨p2, e2, v2, n2, sc2, hEqN⟩ := pbEquiv_neg p1 v1 (by omega) (by omega)
+    (hA.mono e1) (hB.mono e1) (ia1.mono e1) (ia2.mono e1) (ib.mono e1) (ib.mono e1) hEqB
+  exact ⟨p2, e1.trans e2, v2, by omega, by omega, hEqN⟩
+private theorem pbEquiv_and (p0 : DagPB R instSize s)
+    (hv0 : p0.Valid) (hN : p0.pfNodes.length + 187 ≤ dagBudgetConst * (s * s))
+    (hS : p0.steps.length + 137 ≤ dagBudgetConst * (s * s))
+    {nL nR nNR nLR nOut gL gR gNR gLR gOut : Nat}
+    (hF0 : p0.HasImp nNR nR 0) (hF1 : p0.HasImp nLR nL nNR) (hF2 : p0.HasImp nOut nLR 0)
+    (hG0 : p0.HasImp gNR gR 0) (hG1 : p0.HasImp gLR gL gNR) (hG2 : p0.HasImp gOut gLR 0)
+    (inL : p0.InBounds nL) (inR : p0.InBounds nR) (inNR : p0.InBounds nNR) (inLR : p0.InBounds nLR)
+    (inOut : p0.InBounds nOut) (igL : p0.InBounds gL) (igR : p0.InBounds gR)
+    (igNR : p0.InBounds gNR) (igLR : p0.InBounds gLR) (igOut : p0.InBounds gOut)
+    (hEqL : p0.Equiv nL gL) (hEqR : p0.Equiv nR gR) :
+    ∃ p, p0.Ext p ∧ p.Valid ∧ p.pfNodes.length ≤ p0.pfNodes.length + 187 ∧
+      p.steps.length ≤ p0.steps.length + 137 ∧ p.Equiv nOut gOut := by
+  obtain ⟨p1, e1, v1, n1, sc1, hEq0⟩ := pbEquivRefl p0 hv0 (by omega) (by omega) (inBounds_zero p0)
+  obtain ⟨p2, e2, v2, n2, sc2, hEqNR⟩ := pbEquivImp p1 v1 (by omega) (by omega)
+    (hF0.mono e1) (hG0.mono e1) (inR.mono e1) (igR.mono e1) (inBounds_zero p1) (inBounds_zero p1)
+    (inNR.mono e1) (igNR.mono e1) (hEqR.mono e1) hEq0
+  let e12 := e1.trans e2
+  obtain ⟨p3, e3, v3, n3, sc3, hEqLR⟩ := pbEquivImp p2 v2 (by omega) (by omega)
+    (hF1.mono e12) (hG1.mono e12) (inL.mono e12) (igL.mono e12) (inNR.mono e12) (igNR.mono e12)
+    (inLR.mono e12) (igLR.mono e12) (hEqL.mono e12) hEqNR
+  let e13 := e12.trans e3
+  obtain ⟨p4, e4, v4, n4, sc4, hEqOut⟩ := pbEquivImp p3 v3 (by omega) (by omega)
+    (hF2.mono e13) (hG2.mono e13) (inLR.mono e13) (igLR.mono e13) (inBounds_zero p3) (inBounds_zero p3)
+    (inOut.mono e13) (igOut.mono e13) hEqLR ((hEq0.mono e2).mono e3)
+  exact ⟨p4, e13.trans e4, v4, by omega, by omega, hEqOut⟩
+private theorem pbEquiv_or (p0 : DagPB R instSize s)
+    (hv0 : p0.Valid) (hN : p0.pfNodes.length + 127 ≤ dagBudgetConst * (s * s))
+    (hS : p0.steps.length + 93 ≤ dagBudgetConst * (s * s))
+    {nL nR nNL nOut gL gR gNL gOut : Nat}
+    (hF0 : p0.HasImp nNL nL 0) (hF1 : p0.HasImp nOut nNL nR)
+    (hG0 : p0.HasImp gNL gL 0) (hG1 : p0.HasImp gOut gNL gR)
+    (inL : p0.InBounds nL) (inR : p0.InBounds nR) (inNL : p0.InBounds nNL) (inOut : p0.InBounds nOut)
+    (igL : p0.InBounds gL) (igR : p0.InBounds gR) (igNL : p0.InBounds gNL) (igOut : p0.InBounds gOut)
+    (hEqL : p0.Equiv nL gL) (hEqR : p0.Equiv nR gR) :
+    ∃ p, p0.Ext p ∧ p.Valid ∧ p.pfNodes.length ≤ p0.pfNodes.length + 127 ∧
+      p.steps.length ≤ p0.steps.length + 93 ∧ p.Equiv nOut gOut := by
+  obtain ⟨p1, e1, v1, n1, sc1, hEq0⟩ := pbEquivRefl p0 hv0 (by omega) (by omega) (inBounds_zero p0)
+  obtain ⟨p2, e2, v2, n2, sc2, hEqNL⟩ := pbEquivImp p1 v1 (by omega) (by omega)
+    (hF0.mono e1) (hG0.mono e1) (inL.mono e1) (igL.mono e1) (inBounds_zero p1) (inBounds_zero p1)
+    (inNL.mono e1) (igNL.mono e1) (hEqL.mono e1) hEq0
+  let e12 := e1.trans e2
+  obtain ⟨p3, e3, v3, n3, sc3, hEqOut⟩ := pbEquivImp p2 v2 (by omega) (by omega)
+    (hF1.mono e12) (hG1.mono e12) (inNL.mono e12) (igNL.mono e12) (inR.mono e12) (igR.mono e12)
+    (inOut.mono e12) (igOut.mono e12) hEqNL (hEqR.mono e12)
+  exact ⟨p3, e12.trans e3, v3, by omega, by omega, hEqOut⟩
+private theorem pbChainTop1 (p0 : DagPB R instSize s)
+    (hv0 : p0.Valid) (hN : p0.pfNodes.length + 34 ≤ dagBudgetConst * (s * s))
+    (hS : p0.steps.length + 26 ≤ dagBudgetConst * (s * s))
+    {n0 n1 b : Nat} (hF : p0.HasImp n1 1 n0)
+    (in0 : p0.InBounds n0) (in1 : p0.InBounds n1) (ib : p0.InBounds b) (hEq : p0.Equiv n0 b) :
+    ∃ p, p0.Ext p ∧ p.Valid ∧ p.pfNodes.length ≤ p0.pfNodes.length + 34 ∧
+      p.steps.length ≤ p0.steps.length + 26 ∧ p.Equiv n1 b := by
+  obtain ⟨p1, e1, v1, n1', sc1, hT⟩ := pbTopImpEquiv p0 hv0 (by omega) (by omega) hF in0 in1
+  obtain ⟨p2, e2, v2, n2', sc2, hOut⟩ := pbEquivTrans p1 v1 (by omega) (by omega)
+    (in1.mono e1) (ib.mono e1) hT (hEq.mono e1)
+  exact ⟨p2, e1.trans e2, v2, by omega, by omega, hOut⟩
+private theorem pbChainTop2 (p0 : DagPB R instSize s)
+    (hv0 : p0.Valid) (hN : p0.pfNodes.length + 68 ≤ dagBudgetConst * (s * s))
+    (hS : p0.steps.length + 52 ≤ dagBudgetConst * (s * s))
+    {n0 n1 n2 b : Nat} (hF1 : p0.HasImp n1 1 n0) (hF2 : p0.HasImp n2 1 n1)
+    (in0 : p0.InBounds n0) (in1 : p0.InBounds n1) (in2 : p0.InBounds n2) (ib : p0.InBounds b)
+    (hEq : p0.Equiv n0 b) :
+    ∃ p, p0.Ext p ∧ p.Valid ∧ p.pfNodes.length ≤ p0.pfNodes.length + 68 ∧
+      p.steps.length ≤ p0.steps.length + 52 ∧ p.Equiv n2 b := by
+  obtain ⟨p1, e1, v1, n1', sc1, hEq1⟩ := pbChainTop1 p0 hv0 (by omega) (by omega) hF1 in0 in1 ib hEq
+  obtain ⟨p2, e2, v2, n2', sc2, hEq2⟩ := pbChainTop1 p1 v1 (by omega) (by omega)
+    (hF2.mono e1) (in1.mono e1) (in2.mono e1) (ib.mono e1) hEq1
+  exact ⟨p2, e1.trans e2, v2, by omega, by omega, hEq2⟩
+
+end PbEquivHelpers
 
 /-- Phase B4 helper: equivalence between `fwdWireNode` and `nodeOf (liftFormula E (wireToFrege M (castAddWire W_R w)))`
 (`≤ 75` nodes, `≤ 55` steps). -/
@@ -570,47 +673,32 @@ private theorem pbEquivFwdWire {nA nB nZ instSize E : Nat} {R : CircuitTFNP} {s 
       pb.Equiv (fwdWireNode s activeX activeZ y negSlot w)
         (nodeOf (liftFormula E (wireToFrege cGates.length (castAddWire (R.outLen instSize) w)))) := by
   have h0Eq : nodeOf .falsum = 0 := (hG .falsum hFalsum).2
-  have hIBOf : ∀ g, g < DagLayout.yBase instSize s → pb0.InBounds g := fun g hg => by
-    dsimp only [DagPB.InBounds, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase,
-      DagLayout.uNegBase] at hg ⊢; omega
+  have hIBOf : ∀ g, g < DagLayout.yBase instSize s → pb0.InBounds g := fun g hg =>
+    inBounds_of_lt_pfBase pb0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase] at *; omega)
   rcases w with b | ⟨v, sg⟩ | idx
   · cases b
     · dsimp only [fwdWireNode, castAddWire, wireToFrege, liftFormula]; rw [h0Eq]
-      obtain ⟨p1, e1, v1, n1, sc1, hEq⟩ := pbEquivRefl pb0 hv0 (by omega) (by omega)
-        (hIBOf 0 (by dsimp only [DagLayout.yBase, DagLayout.fwdBase]; omega))
+      obtain ⟨p1, e1, v1, n1, sc1, hEq⟩ := pbEquivRefl pb0 hv0 (by omega) (by omega) (inBounds_zero pb0)
       exact ⟨p1, e1, v1, by omega, by omega, hEq⟩
     · dsimp only [fwdWireNode, castAddWire, wireToFrege, fregeTop, liftFormula]
       have hTopMem : (FregeFormula.falsum.imp .falsum : FregeFormula (((nA + nB + nZ) + R.outLen instSize + cGates.length) + E)) ∈ S :=
         hSub _ (mem_allSubforms_self _)
-      have hTopImp : pb0.HasImp (nodeOf (.imp .falsum .falsum)) 0 0 := by
-        have h := (hG _ hTopMem).2; dsimp only [GoldenNode] at h
-        simp only [hFalsum, and_self, ↓reduceIte] at h; rw [← h0Eq]; exact h
-      obtain ⟨p1, e1, v1, n1, sc1, hEq0⟩ := pbEquivRefl pb0 hv0 (by omega) (by omega)
-        (hIBOf 0 (by dsimp only [DagLayout.yBase, DagLayout.fwdBase]; omega))
-      obtain ⟨p2, e2, v2, n2, sc2, hEqT⟩ := pbEquivImp p1 v1 (by omega) (by omega)
-        p1.hasImp_top (hTopImp.mono e1) ((hIBOf 0 (by dsimp only [DagLayout.yBase, DagLayout.fwdBase]; omega)).mono e1)
-        ((hIBOf 0 (by dsimp only [DagLayout.yBase, DagLayout.fwdBase]; omega)).mono e1)
-        ((hIBOf 0 (by dsimp only [DagLayout.yBase, DagLayout.fwdBase]; omega)).mono e1)
-        ((hIBOf 0 (by dsimp only [DagLayout.yBase, DagLayout.fwdBase]; omega)).mono e1)
-        ((hIBOf 1 (by dsimp only [DagLayout.yBase, DagLayout.fwdBase]; omega)).mono e1)
-        ((hG _ hTopMem).1.mono e1) hEq0 hEq0
-      exact ⟨p2, e1.trans e2, v2, by omega, by omega, hEqT⟩
+      obtain ⟨p2, e2, v2, n2, sc2, hEqT⟩ := pbEquiv_top pb0 hv0 (by omega) (by omega)
+        (hG _ hTopMem).1 (h0Eq ▸ goldenNeg_of hFalsum hG hFalsum hTopMem)
+      exact ⟨p2, e2, v2, by omega, by omega, hEqT⟩
   · cases sg
     · -- `.lit v false`: `fwdBase s + negSlot` (`varNodeOf v → 0`) vs `nodeOf ((.var v).neg)`.
       dsimp only [fwdWireNode]
       have hNegMem : (FregeFormula.var ⟨v.val, by omega⟩ : FregeFormula (((nA + nB + nZ) + R.outLen instSize + cGates.length) + E)).neg ∈ S :=
         hSub _ (mem_allSubforms_self _)
-      have hVMem : (FregeFormula.var ⟨v.val, by omega⟩ : FregeFormula (((nA + nB + nZ) + R.outLen instSize + cGates.length) + E)) ∈ S := by
-        have h1 := mem_allSubforms_imp (mem_allSubforms_self (liftFormula E (wireToFrege cGates.length (castAddWire (R.outLen instSize) (.lit v false)))))
-        exact hSub _ h1.1
+      have hVMem : (FregeFormula.var ⟨v.val, by omega⟩ : FregeFormula (((nA + nB + nZ) + R.outLen instSize + cGates.length) + E)) ∈ S :=
+        hSub _ (mem_allSubforms_imp (mem_allSubforms_self _)).1
       have hvEq : nodeOf (.var ⟨v.val, by omega⟩) = varNodeOf s activeX activeZ y v := by
         have h := (hG _ hVMem).2; dsimp only [GoldenNode] at h
         simp only [v.isLt, ↓reduceDIte] at h; exact h
       have hvLt : varNodeOf s activeX activeZ y v < DagLayout.fwdBase s :=
         varNodeOf_lt_fwdBase s activeX activeZ y v hXLen hZLen
-          (fun hx => hXMem ⟨v.val, hx⟩ (by
-            have hEq : (⟨v.val, by omega⟩ : Fin (((nA + nB + nZ) + R.outLen instSize + cGates.length) + E)) = ⟨v.val, by omega⟩ := rfl
-            exact hEq ▸ hVMem))
+          (fun hx => hXMem ⟨v.val, hx⟩ hVMem)
           (fun hz => hZMem ⟨v.val - (nA + nB), by omega⟩ (by
             have hEq : (⟨nA + nB + (v.val - (nA + nB)), by omega⟩ : Fin (((nA + nB + nZ) + R.outLen instSize + cGates.length) + E)) =
                 ⟨v.val, by omega⟩ := Fin.ext (by dsimp; omega)
@@ -619,21 +707,11 @@ private theorem pbEquivFwdWire {nA nB nZ instSize E : Nat} {R : CircuitTFNP} {s 
         pb0.hasImp_fwd negSlot (varNodeOf s activeX activeZ y v) 0 (by omega) (hNegCh v rfl) (by omega)
           (by dsimp only [DagLayout.fwdBase]; omega)
       have hImpG : pb0.HasImp (nodeOf (FregeFormula.var ⟨v.val, by omega⟩).neg) (varNodeOf s activeX activeZ y v) 0 := by
-        have h := (hG _ hNegMem).2; dsimp only [FregeFormula.neg, GoldenNode] at h
-        simp only [hVMem, hFalsum, and_self, ↓reduceIte] at h; rw [← hvEq, ← h0Eq]; exact h
-      obtain ⟨p1, e1, v1, n1, sc1, hEqV⟩ := pbEquivRefl pb0 hv0 (by omega) (by omega)
-        (hIBOf (varNodeOf s activeX activeZ y v) (by dsimp only [DagLayout.yBase]; omega))
-      obtain ⟨p2, e2, v2, n2, sc2, hEq0⟩ := pbEquivRefl p1 v1 (by omega) (by omega)
-        ((hIBOf 0 (by dsimp only [DagLayout.yBase, DagLayout.fwdBase]; omega)).mono e1)
-      obtain ⟨p3, e3, v3, n3, sc3, hEqN⟩ := pbEquivImp p2 v2 (by omega) (by omega)
-        (hImpF.mono (e1.trans e2)) (hImpG.mono (e1.trans e2))
-        ((hIBOf (varNodeOf s activeX activeZ y v) (by dsimp only [DagLayout.yBase]; omega)).mono (e1.trans e2))
-        ((hIBOf (varNodeOf s activeX activeZ y v) (by dsimp only [DagLayout.yBase]; omega)).mono (e1.trans e2))
-        ((hIBOf 0 (by dsimp only [DagLayout.yBase, DagLayout.fwdBase]; omega)).mono (e1.trans e2))
-        ((hIBOf 0 (by dsimp only [DagLayout.yBase, DagLayout.fwdBase]; omega)).mono (e1.trans e2))
-        ((hIBOf (DagLayout.fwdBase s + negSlot) (by dsimp only [DagLayout.yBase]; omega)).mono (e1.trans e2))
-        ((hG _ hNegMem).1.mono (e1.trans e2)) (hEqV.mono e2) hEq0
-      exact ⟨p3, e1.trans (e2.trans e3), v3, by omega, by omega, hEqN⟩
+        rw [← hvEq]; exact goldenNeg_of hFalsum hG hVMem hNegMem
+      obtain ⟨p3, e3, v3, n3, sc3, hEqN⟩ := pbEquiv_neg_refl pb0 hv0 (by omega) (by omega) hImpF hImpG
+        (hIBOf _ (by dsimp only [DagLayout.yBase]; omega)) (hG _ hNegMem).1
+        (hIBOf _ (by dsimp only [DagLayout.yBase]; omega))
+      exact ⟨p3, e3, v3, by omega, by omega, hEqN⟩
     · -- `.lit v true`: both are `varNodeOf s activeX activeZ y v`.
       dsimp only [fwdWireNode, castAddWire, wireToFrege, liftFormula, Fin.castAdd, Fin.castLE]
       have hVMem : (FregeFormula.var ⟨v.val, by omega⟩ : FregeFormula (((nA + nB + nZ) + R.outLen instSize + cGates.length) + E)) ∈ S := by
@@ -766,23 +844,11 @@ private theorem allSubforms_trans {N : Nat} {χ₁ χ₂ χ₃ : FregeFormula N}
 /-- `GoldenNode` is monotone under `DagPB.Ext`. -/
 private theorem goldenNode_mono {nA nB nZ instSize E : Nat} {R : CircuitTFNP} {s : Nat}
     {gates : List (InterpGate ((nA + nB + nZ) + R.outLen instSize))}
-    {S : List (FregeFormula (((nA + nB + nZ) + R.outLen instSize + gates.length) + E))}
-    {extDefs : List (FregeFormula (((nA + nB + nZ) + R.outLen instSize + gates.length) + E))}
-    {activeX : List (Fin nA)} {activeZ : List (Fin nZ)} {y : Assignment nB}
-    {pb0 pb1 : DagPB R instSize s}
-    {nodeOf : FregeFormula (((nA + nB + nZ) + R.outLen instSize + gates.length) + E) → Nat}
-    (he : pb0.Ext pb1)
+    {S extDefs : List (FregeFormula (((nA + nB + nZ) + R.outLen instSize + gates.length) + E))}
+    {activeX : List (Fin nA)} {activeZ : List (Fin nZ)} {y : Assignment nB} {pb0 pb1 : DagPB R instSize s}
+    {nodeOf : FregeFormula (((nA + nB + nZ) + R.outLen instSize + gates.length) + E) → Nat} (he : pb0.Ext pb1)
     (hG : ∀ φ ∈ S, GoldenNode S gates extDefs activeX activeZ y pb0 nodeOf φ) :
-    ∀ φ ∈ S, GoldenNode S gates extDefs activeX activeZ y pb1 nodeOf φ := fun φ hφ => by
-  have h := hG φ hφ; refine ⟨h.1.mono he, ?_⟩
-  cases φ with
-  | falsum => exact h.2
-  | var _ => exact h.2
-  | imp a b =>
-      dsimp only [GoldenNode] at h ⊢
-      by_cases hab : a ∈ S ∧ b ∈ S
-      · simp only [hab, and_self, ↓reduceIte] at h ⊢; exact h.2.mono he
-      · simp only [hab, ↓reduceIte] at h ⊢; exact h.2
+    ∀ φ ∈ S, GoldenNode S gates extDefs activeX activeZ y pb1 nodeOf φ := goldenMono he hG
 
 /-- Every subformula of `liftFormula E (gateToFrege gates.length gates[idx])` lies in `S`. -/
 private theorem phaseB4_gateInS {N E : Nat} (gates : List (InterpGate N))
@@ -831,6 +897,205 @@ private theorem phaseB4_varEqGate {nA nB nZ instSize E : Nat} {R : CircuitTFNP} 
   simp only [h1, h2, h3, ↓reduceDIte, ↓reduceIte, Nat.add_sub_cancel_left] at h
   rw [h]; congr 2; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hidx, Option.getD_some]
 
+private theorem fwdWireNode_lt_fwdBase {nA nB nZ W_R M E s : Nat}
+    (activeX : List (Fin nA)) (activeZ : List (Fin nZ)) (y : Assignment nB)
+    (hXLen : activeX.length ≤ s) (hZLen : activeZ.length ≤ s)
+    {S : List (FregeFormula (((nA + nB + nZ) + W_R + M) + E))}
+    (hXMem : ∀ v : Fin nA, FregeFormula.var ⟨v.val, by omega⟩ ∈ S → v ∈ activeX)
+    (hZMem : ∀ v : Fin nZ, FregeFormula.var ⟨nA + nB + v.val, by omega⟩ ∈ S → v ∈ activeZ)
+    (lim negSlot : Nat) (w : InterpWire (nA + nB + nZ)) {bound : Nat} (_hw : w.valid bound = true)
+    (hgi : ∀ idx, w = .gate idx → 5 * idx + 4 < lim) (hns : negSlot < lim)
+    (hWSub : ∀ ψ ∈ allSubforms (liftFormula E (wireToFrege M (castAddWire W_R w))), ψ ∈ S) :
+    fwdWireNode s activeX activeZ y negSlot w < DagLayout.fwdBase s + lim := by
+  rcases w with (_ | _) | ⟨v, (_ | _)⟩ | idx
+  · dsimp only [fwdWireNode, DagLayout.fwdBase]; omega
+  · dsimp only [fwdWireNode, DagLayout.fwdBase]; omega
+  · dsimp only [fwdWireNode]; omega
+  · dsimp only [fwdWireNode]
+    have hVMem : (FregeFormula.var ⟨v.val, by omega⟩ : FregeFormula (((nA + nB + nZ) + W_R + M) + E)) ∈ S := by
+      simpa [castAddWire, wireToFrege, liftFormula, Fin.castAdd, Fin.castLE] using hWSub _ (mem_allSubforms_self _)
+    have hlt := varNodeOf_lt_fwdBase s activeX activeZ y v hXLen hZLen
+      (fun hx => hXMem ⟨v.val, hx⟩ hVMem)
+      (fun hz => hZMem ⟨v.val - (nA + nB), by omega⟩ (by
+        have hEq : (⟨nA + nB + (v.val - (nA + nB)), by omega⟩ : Fin (((nA + nB + nZ) + W_R + M) + E)) = ⟨v.val, by omega⟩ :=
+          Fin.ext (by dsimp; omega)
+        rw [hEq]; exact hVMem))
+    omega
+  · have := hgi idx rfl; dsimp only [fwdWireNode, fwdGateOut]; omega
+
+private theorem uNeg_hasImp {R : CircuitTFNP} {instSize s : Nat} (p : DagPB R instSize s)
+    (k : Nat) (hk : k < instSize) :
+    p.HasImp (DagLayout.uNegNode R instSize s k) (DagLayout.uNode instSize s k) 0 := by
+  have hNK : DagLayout.nodeKind R instSize s (DagLayout.uNegNode R instSize s k) = .fixed (DagLayout.uNode instSize s k) 0 := by
+    dsimp only [DagLayout.nodeKind, DagLayout.uNegNode]
+    simp only [show DagLayout.uNegBase R instSize s + k ≠ 0 by dsimp only [DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega,
+      show DagLayout.uNegBase R instSize s + k ≠ 1 by dsimp only [DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega,
+      show ¬ (DagLayout.uNegBase R instSize s + k < DagLayout.aGateBase s) by dsimp only [DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase, DagLayout.aGateBase]; omega,
+      show ¬ (DagLayout.uNegBase R instSize s + k < DagLayout.fwdBase s) by dsimp only [DagLayout.uNegBase, DagLayout.yBase]; omega,
+      show ¬ (DagLayout.uNegBase R instSize s + k < DagLayout.yBase instSize s) by dsimp only [DagLayout.uNegBase]; omega,
+      show ¬ (DagLayout.uNegBase R instSize s + k < DagLayout.uNegBase R instSize s) by omega,
+      show DagLayout.uNegBase R instSize s + k < DagLayout.yNegBase R instSize s by dsimp only [DagLayout.yNegBase]; omega,
+      ↓reduceIte, Nat.add_sub_cancel_left]
+  exact p.hasImp_fixed _ _ _ (by dsimp only [DagLayout.uNegNode, DagLayout.totalNodes, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase]; omega) hNK
+
+private theorem yNeg_hasImp {R : CircuitTFNP} {instSize s : Nat} (p : DagPB R instSize s)
+    (j : Nat) (hj : j < R.outLen instSize) :
+    p.HasImp (DagLayout.yNegNode R instSize s j) (DagLayout.yNode instSize s j) 0 := by
+  have hNK : DagLayout.nodeKind R instSize s (DagLayout.yNegNode R instSize s j) = .fixed (DagLayout.yNode instSize s j) 0 := by
+    dsimp only [DagLayout.nodeKind, DagLayout.yNegNode]
+    simp only [show DagLayout.yNegBase R instSize s + j ≠ 0 by dsimp only [DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega,
+      show DagLayout.yNegBase R instSize s + j ≠ 1 by dsimp only [DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega,
+      show ¬ (DagLayout.yNegBase R instSize s + j < DagLayout.aGateBase s) by
+        dsimp only [DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase, DagLayout.aGateBase]; omega,
+      show ¬ (DagLayout.yNegBase R instSize s + j < DagLayout.fwdBase s) by dsimp only [DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega,
+      show ¬ (DagLayout.yNegBase R instSize s + j < DagLayout.yBase instSize s) by dsimp only [DagLayout.yNegBase, DagLayout.uNegBase]; omega,
+      show ¬ (DagLayout.yNegBase R instSize s + j < DagLayout.uNegBase R instSize s) by dsimp only [DagLayout.yNegBase]; omega,
+      show ¬ (DagLayout.yNegBase R instSize s + j < DagLayout.yNegBase R instSize s) by omega,
+      show DagLayout.yNegBase R instSize s + j < DagLayout.rBase R instSize s by dsimp only [DagLayout.rBase]; omega,
+      ↓reduceIte, Nat.add_sub_cancel_left]
+  exact p.hasImp_fixed _ _ _ (by dsimp only [DagLayout.yNegNode, DagLayout.totalNodes, DagLayout.pfBase, DagLayout.rBase]; omega) hNK
+
+private theorem rNodeKind_at (R : CircuitTFNP) (instSize s q : Nat)
+    (hq : q < (R.verifier instSize).gates.length) (sub : Nat) (hsub : sub < 3) :
+    DagLayout.nodeKind R instSize s (DagLayout.rBase R instSize s + 3 * q + sub) =
+      match (R.verifier instSize).gates.getD q (.not (.const false)) with
+      | .not w => if sub = 0 then .fixed (DagLayout.rWireNode R instSize s w) 0
+          else if sub = 1 then .fixed 1 (DagLayout.rBase R instSize s + 3 * q)
+          else .fixed 1 (DagLayout.rBase R instSize s + 3 * q + 1)
+      | .and lw rw_ => if sub = 0 then .fixed (DagLayout.rWireNode R instSize s rw_) 0
+          else if sub = 1 then .fixed (DagLayout.rWireNode R instSize s lw) (DagLayout.rBase R instSize s + 3 * q)
+          else .fixed (DagLayout.rBase R instSize s + 3 * q + 1) 0
+      | .or lw rw_ => if sub = 0 then .fixed (DagLayout.rWireNode R instSize s lw) 0
+          else if sub = 1 then .fixed (DagLayout.rBase R instSize s + 3 * q) (DagLayout.rWireNode R instSize s rw_)
+          else .fixed 1 (DagLayout.rBase R instSize s + 3 * q + 1) := by
+  dsimp only [DagLayout.nodeKind]
+  have hdiv : (3 * q + sub) / 3 = q := by rw [Nat.mul_add_div (by decide : 0 < 3), Nat.div_eq_of_lt hsub, Nat.add_zero]
+  have hmod : (3 * q + sub) % 3 = sub := by rw [Nat.mul_add_mod, Nat.mod_eq_of_lt hsub]
+  simp only [show DagLayout.rBase R instSize s + 3 * q + sub ≠ 0 by dsimp only [DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega,
+    show DagLayout.rBase R instSize s + 3 * q + sub ≠ 1 by dsimp only [DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega,
+    show ¬ (DagLayout.rBase R instSize s + 3 * q + sub < DagLayout.aGateBase s) by
+      dsimp only [DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase, DagLayout.aGateBase]; omega,
+    show ¬ (DagLayout.rBase R instSize s + 3 * q + sub < DagLayout.fwdBase s) by dsimp only [DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega,
+    show ¬ (DagLayout.rBase R instSize s + 3 * q + sub < DagLayout.yBase instSize s) by dsimp only [DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase]; omega,
+    show ¬ (DagLayout.rBase R instSize s + 3 * q + sub < DagLayout.uNegBase R instSize s) by dsimp only [DagLayout.rBase, DagLayout.yNegBase]; omega,
+    show ¬ (DagLayout.rBase R instSize s + 3 * q + sub < DagLayout.yNegBase R instSize s) by dsimp only [DagLayout.rBase]; omega,
+    show ¬ (DagLayout.rBase R instSize s + 3 * q + sub < DagLayout.rBase R instSize s) by omega,
+    show DagLayout.rBase R instSize s + 3 * q + sub < DagLayout.pfBase R instSize s by dsimp only [DagLayout.pfBase]; omega,
+    ↓reduceIte, show DagLayout.rBase R instSize s + 3 * q + sub - DagLayout.rBase R instSize s = 3 * q + sub by omega,
+    hdiv, hmod]
+  cases (R.verifier instSize).gates.getD q (.not (.const false)) <;> rfl
+
+section InBoundsHelpers
+variable {R : CircuitTFNP} {instSize s : Nat}
+
+private theorem inBounds_fwdBase_add (p : DagPB R instSize s) (offset : Nat)
+    (hoff : offset < 4 * s + 2 * instSize) : p.InBounds (DagLayout.fwdBase s + offset) :=
+  inBounds_of_lt_pfBase p (by
+    dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega)
+private theorem inBounds_fwdGateOut {k : Nat} (p : DagPB R instSize s) (hk : 5 * k + 4 < 4 * s) :
+    p.InBounds (fwdGateOut s k) := by
+  dsimp only [fwdGateOut]
+  exact inBounds_fwdBase_add p (5 * k + 4) (by omega)
+private theorem inBounds_lt_fwdBase_add {g : Nat} (p : DagPB R instSize s) (offset : Nat)
+    (hg : g < DagLayout.fwdBase s + offset) (hoff : offset ≤ 4 * s + 2 * instSize) :
+    p.InBounds g :=
+  inBounds_of_lt_pfBase p (by
+    dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase] at *; omega)
+private theorem one_lt_fwdBase_add (s off : Nat) : 1 < DagLayout.fwdBase s + off := by
+  dsimp only [DagLayout.fwdBase]; omega
+private theorem inBounds_uNode (p : DagPB R instSize s) {k : Nat} (hk : k < instSize) :
+    p.InBounds (DagLayout.uNode instSize s k) :=
+  inBounds_of_lt_pfBase p (by
+    dsimp only [DagLayout.uNode, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega)
+private theorem inBounds_uNegNode (p : DagPB R instSize s) {k : Nat} (hk : k < instSize) :
+    p.InBounds (DagLayout.uNegNode R instSize s k) :=
+  inBounds_of_lt_pfBase p (by dsimp only [DagLayout.uNegNode, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase]; omega)
+private theorem inBounds_yNode (p : DagPB R instSize s) {j : Nat} (hj : j < R.outLen instSize) :
+    p.InBounds (DagLayout.yNode instSize s j) :=
+  inBounds_of_lt_pfBase p (by
+    dsimp only [DagLayout.yNode, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase]; omega)
+private theorem inBounds_yNegNode (p : DagPB R instSize s) {j : Nat} (hj : j < R.outLen instSize) :
+    p.InBounds (DagLayout.yNegNode R instSize s j) :=
+  inBounds_of_lt_pfBase p (by dsimp only [DagLayout.yNegNode, DagLayout.pfBase, DagLayout.rBase]; omega)
+private theorem inBounds_rBase_add (p : DagPB R instSize s) {q : Nat}
+    (hq : q < (R.verifier instSize).gates.length) (sub : Nat) (hsub : sub < 3) :
+    p.InBounds (DagLayout.rBase R instSize s + 3 * q + sub) :=
+  inBounds_of_lt_pfBase p (by dsimp only [DagLayout.pfBase]; omega)
+private theorem rNode_lt_totalNodes {q : Nat}
+    (hq : q < (R.verifier instSize).gates.length) (sub : Nat) (hsub : sub < 3) :
+    DagLayout.rBase R instSize s + 3 * q + sub < DagLayout.totalNodes R instSize s := by
+  dsimp only [DagLayout.totalNodes, DagLayout.pfBase]; omega
+private theorem zero_lt_fwdBase_add (s off : Nat) : 0 < DagLayout.fwdBase s + off := by
+  dsimp only [DagLayout.fwdBase]; omega
+
+end InBoundsHelpers
+
+private theorem rWireNode_lt_pfBase (R : CircuitTFNP) (instSize s bound : Nat)
+    (hb : bound ≤ (R.verifier instSize).gates.length) (w : InterpWire (instSize + R.outLen instSize))
+    (hw : w.valid bound = true) :
+    DagLayout.rWireNode R instSize s w < DagLayout.pfBase R instSize s := by
+  rcases w with (_ | _) | ⟨v, (_ | _)⟩ | idx
+  · dsimp only [DagLayout.rWireNode, DagLayout.botNode, DagLayout.pfBase, DagLayout.rBase,
+      DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega
+  · dsimp only [DagLayout.rWireNode, DagLayout.topNode, DagLayout.pfBase, DagLayout.rBase,
+      DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega
+  · have hvLt := v.isLt
+    dsimp only [DagLayout.rWireNode]; split_ifs <;>
+      (dsimp only [DagLayout.uNode, DagLayout.yNode, DagLayout.uNegNode, DagLayout.yNegNode,
+        DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega)
+  · have hvLt := v.isLt
+    dsimp only [DagLayout.rWireNode]; split_ifs <;>
+      (dsimp only [DagLayout.uNode, DagLayout.yNode, DagLayout.uNegNode, DagLayout.yNegNode,
+        DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega)
+  · have := of_decide_eq_true hw; dsimp only [DagLayout.rWireNode, DagLayout.rGateOut, DagLayout.pfBase]; omega
+
+private theorem fwdChildAt_step {nA nB nZ instSize s : Nat} (fwd : MultiCircuit (nA + nB + nZ) instSize)
+    (activeX : List (Fin nA)) (activeZ : List (Fin nZ)) (y : Assignment nB)
+    (h5Fwd : 5 * fwd.gates.length ≤ 4 * s) {k : Nat} (hk : k < fwd.gates.length)
+    {sub : Nat} (hsub : sub < 5) :
+    fwdChildAt fwd s activeX activeZ y (5 * k + sub) =
+      match fwd.gates[k] with
+      | .not u =>
+          if sub = 0 then match u with | .lit v false => (varNodeOf s activeX activeZ y v, 0) | _ => (0, 0)
+          else if sub = 4 then (fwdWireNode s activeX activeZ y (5 * k) u, 0)
+          else (0, 0)
+      | .and l r =>
+          if sub = 0 then match l with | .lit v false => (varNodeOf s activeX activeZ y v, 0) | _ => (0, 0)
+          else if sub = 1 then match r with | .lit v false => (varNodeOf s activeX activeZ y v, 0) | _ => (0, 0)
+          else if sub = 2 then (fwdWireNode s activeX activeZ y (5 * k + 1) r, 0)
+          else if sub = 3 then (fwdWireNode s activeX activeZ y (5 * k) l, DagLayout.fwdBase s + (5 * k + 2))
+          else (DagLayout.fwdBase s + (5 * k + 3), 0)
+      | .or l r =>
+          if sub = 0 then match l with | .lit v false => (varNodeOf s activeX activeZ y v, 0) | _ => (0, 0)
+          else if sub = 1 then match r with | .lit v false => (varNodeOf s activeX activeZ y v, 0) | _ => (0, 0)
+          else if sub = 2 then (fwdWireNode s activeX activeZ y (5 * k) l, 0)
+          else if sub = 4 then (DagLayout.fwdBase s + (5 * k + 2), fwdWireNode s activeX activeZ y (5 * k + 1) r)
+          else (0, 0) := by
+  dsimp only [fwdChildAt]
+  have hlt4s : 5 * k + sub < 4 * s := by omega
+  simp only [hlt4s, ↓reduceIte]
+  have hd : (5 * k + sub) / 5 = k := by rw [Nat.mul_add_div (by decide : 0 < 5), Nat.div_eq_of_lt hsub, Nat.add_zero]
+  have hm : (5 * k + sub) % 5 = sub := by rw [Nat.mul_add_mod, Nat.mod_eq_of_lt hsub]
+  revert hd hm; generalize (5 * k + sub) / 5 = k'; generalize (5 * k + sub) % 5 = sub'; rintro rfl rfl
+  simp only [hk, ↓reduceDIte]; rfl
+
+private theorem golden_yVar_eq {nA nB nZ instSize E : Nat} {R : CircuitTFNP} {s : Nat}
+    {gates : List (InterpGate ((nA + nB + nZ) + R.outLen instSize))}
+    {S : List (FregeFormula (((nA + nB + nZ) + R.outLen instSize + gates.length) + E))}
+    {extDefs : List (FregeFormula (((nA + nB + nZ) + R.outLen instSize + gates.length) + E))}
+    {activeX : List (Fin nA)} {activeZ : List (Fin nZ)} {y : Assignment nB}
+    {pb : DagPB R instSize s}
+    {nodeOf : FregeFormula (((nA + nB + nZ) + R.outLen instSize + gates.length) + E) → Nat}
+    (hG : ∀ φ ∈ S, GoldenNode S gates extDefs activeX activeZ y pb nodeOf φ)
+    {j : Nat} (hjLt : j < R.outLen instSize)
+    (hmY : (FregeFormula.var ⟨(nA + nB + nZ) + j, by omega⟩ :
+      FregeFormula (((nA + nB + nZ) + R.outLen instSize + gates.length) + E)) ∈ S) :
+    nodeOf (.var ⟨(nA + nB + nZ) + j, by omega⟩) = DagLayout.yNode instSize s j := by
+  have h := (hG _ hmY).2; dsimp only [GoldenNode] at h
+  simp only [show ¬ ((nA + nB + nZ) + j < nA + nB + nZ) by omega,
+    show (nA + nB + nZ) + j < (nA + nB + nZ) + R.outLen instSize by omega,
+    ↓reduceDIte, ↓reduceIte, Nat.add_sub_cancel_left] at h; exact h
+
 /-- Phase B4 Step 1: prove `fwdGateOut s k` equivalences for all `k < fwd.gates.length`. -/
 private theorem phaseB4_step1_fwd {nA nB nZ instSize K E : Nat} {R : CircuitTFNP} {s : Nat}
     (fwd : MultiCircuit (nA + nB + nZ) instSize) (hfwd : fwd.WellFormed)
@@ -863,33 +1128,13 @@ private theorem phaseB4_step1_fwd {nA nB nZ instSize K E : Nat} {R : CircuitTFNP
   let V_R := (R.verifier instSize).gates.length
   obtain ⟨hCLenGe, hCGFwd, _, _, _⟩ := efTFNPCombined_gates_spec R fwd bwd
   have hCLenGe' : fwd.gates.length + (instSize + W_R) + V_R ≤ M := hCLenGe
-  have h0Eq : nodeOf .falsum = 0 := (hG .falsum hFalsum).2
-  have hIBBase : ∀ (p : DagPB R instSize s) (g : Nat), g < DagLayout.pfBase R instSize s → p.InBounds g := fun p g hg => by
-    dsimp only [DagPB.InBounds]; omega
+  have hIBBase : ∀ (p : DagPB R instSize s) (g : Nat), g < DagLayout.pfBase R instSize s → p.InBounds g := inBounds_of_lt_pfBase
   have hSubTrans := @allSubforms_trans ((N0 + W_R + M) + E)
   have hGateInS := phaseB4_gateInS C.gates S hGateSub
   have hVarEqGate := phaseB4_varEqGate C.gates S extDefs activeX activeZ y pb0 nodeOf hGateSub hG
   have hGExt : ∀ {p : DagPB R instSize s}, pb0.Ext p → ∀ φ ∈ S,
       GoldenNode S C.gates extDefs activeX activeZ y p nodeOf φ := fun he => goldenNode_mono he hG
-  have hFWLtGen : ∀ (lim negSlot : Nat) (w : InterpWire N0), w.valid fwd.gates.length = true →
-      (∀ idx, w = .gate idx → 5 * idx + 4 < lim) → negSlot < lim →
-      (∀ ψ ∈ allSubforms (liftFormula E (wireToFrege M (castAddWire W_R w))), ψ ∈ S) →
-      fwdWireNode s activeX activeZ y negSlot w < DagLayout.fwdBase s + lim := fun lim negSlot w _ hgi hns hWSub => by
-    rcases w with (_ | _) | ⟨v, (_ | _)⟩ | idx
-    · dsimp only [fwdWireNode, DagLayout.fwdBase]; omega
-    · dsimp only [fwdWireNode, DagLayout.fwdBase]; omega
-    · dsimp only [fwdWireNode]; omega
-    · dsimp only [fwdWireNode]
-      have hVMem : (FregeFormula.var ⟨v.val, by omega⟩ : FregeFormula ((N0 + W_R + M) + E)) ∈ S := by
-        simpa [castAddWire, wireToFrege, liftFormula, Fin.castAdd, Fin.castLE] using hWSub _ (mem_allSubforms_self _)
-      have hlt := varNodeOf_lt_fwdBase s activeX activeZ y v hXLen hZLen
-        (fun hx => hXMem ⟨v.val, hx⟩ hVMem)
-        (fun hz => hZMem ⟨v.val - (nA + nB), by omega⟩ (by
-          have hEq : (⟨nA + nB + (v.val - (nA + nB)), by omega⟩ : Fin ((N0 + W_R + M) + E)) = ⟨v.val, by omega⟩ :=
-            Fin.ext (by dsimp; omega)
-          rw [hEq]; exact hVMem))
-      omega
-    · have := hgi idx rfl; dsimp only [fwdWireNode, fwdGateOut]; omega
+  have hFWLtGen := fwdWireNode_lt_fwdBase activeX activeZ y hXLen hZLen hXMem hZMem
   -- Step 1: Forward circuit gates `k < fwd.gates.length`.
   have hFwdPhase : ∀ (bound : Nat) (hb : bound ≤ fwd.gates.length),
       ∃ pb, pb0.Ext pb ∧ pb.Valid ∧
@@ -911,40 +1156,7 @@ private theorem phaseB4_step1_fwd {nA nB nZ instSize K E : Nat} {R : CircuitTFNP
         have hgkVal := hfwd.2 k hk
         have hFCh : ∀ wIdx, p0.fwdChild wIdx = fwdChildAt fwd s activeX activeZ y wIdx := fun wIdx => by
           rw [e0.2.1, hFwdCh]
-        have hDiv5 : ∀ sub, sub < 5 → (5 * k + sub) / 5 = k ∧ (5 * k + sub) % 5 = sub := fun sub hsub => by
-          constructor
-          · rw [Nat.mul_add_div (by decide : 0 < 5), Nat.div_eq_of_lt hsub, Nat.add_zero]
-          · rw [Nat.mul_add_mod, Nat.mod_eq_of_lt hsub]
-        have hFwdAt : ∀ sub (hsub : sub < 5),
-            fwdChildAt fwd s activeX activeZ y (5 * k + sub) =
-              match fwd.gates[k] with
-              | .not u =>
-                  if sub = 0 then match u with | .lit v false => (varNodeOf s activeX activeZ y v, 0) | _ => (0, 0)
-                  else if sub = 4 then (fwdWireNode s activeX activeZ y (5 * k) u, 0)
-                  else (0, 0)
-              | .and l r =>
-                  if sub = 0 then match l with | .lit v false => (varNodeOf s activeX activeZ y v, 0) | _ => (0, 0)
-                  else if sub = 1 then match r with | .lit v false => (varNodeOf s activeX activeZ y v, 0) | _ => (0, 0)
-                  else if sub = 2 then (fwdWireNode s activeX activeZ y (5 * k + 1) r, 0)
-                  else if sub = 3 then (fwdWireNode s activeX activeZ y (5 * k) l, DagLayout.fwdBase s + (5 * k + 2))
-                  else (DagLayout.fwdBase s + (5 * k + 3), 0)
-              | .or l r =>
-                  if sub = 0 then match l with | .lit v false => (varNodeOf s activeX activeZ y v, 0) | _ => (0, 0)
-                  else if sub = 1 then match r with | .lit v false => (varNodeOf s activeX activeZ y v, 0) | _ => (0, 0)
-                  else if sub = 2 then (fwdWireNode s activeX activeZ y (5 * k) l, 0)
-                  else if sub = 4 then (DagLayout.fwdBase s + (5 * k + 2), fwdWireNode s activeX activeZ y (5 * k + 1) r)
-                  else (0, 0) := fun sub hsub => by
-          dsimp only [fwdChildAt]
-          have hlt4s : 5 * k + sub < 4 * s := by omega
-          simp only [hlt4s, ↓reduceIte]
-          have hd : (5 * k + sub) / 5 = k := (hDiv5 sub hsub).1
-          have hm : (5 * k + sub) % 5 = sub := (hDiv5 sub hsub).2
-          revert hd hm
-          generalize (5 * k + sub) / 5 = k'
-          generalize (5 * k + sub) % 5 = sub'
-          rintro rfl rfl
-          have hkLt : k' < fwd.gates.length := hk
-          simp only [hkLt, ↓reduceDIte]; rfl
+        have hFwdAt := @fwdChildAt_step nA nB nZ instSize s fwd activeX activeZ y h5Fwd k hk
         have hStepEq : ∃ p1, p0.Ext p1 ∧ p1.Valid ∧
             p1.pfNodes.length ≤ p0.pfNodes.length + 380 ∧ p1.steps.length ≤ p0.steps.length + 280 ∧
             p1.Equiv (fwdGateOut s k) (nodeOf (.var ⟨N0 + W_R + k, by omega⟩)) := by
@@ -963,30 +1175,23 @@ private theorem phaseB4_step1_fwd {nA nB nZ instSize K E : Nat} {R : CircuitTFNP
               have huMem : uF ∈ S := hSubK _ hS1.1
               have hAllMem : uF.imp .falsum ∈ S := hSubK _ (mem_allSubforms_self _)
               have hNegCh : ∀ v, u = .lit v false → p0.fwdChild (5 * k) = (varNodeOf s activeX activeZ y v, 0) := fun v hv => by
-                rw [hFCh, ← Nat.add_zero (5 * k), hFwdAt 0 (by decide), hg, hv]; rfl
+                rw [hFCh, ← Nat.add_zero (5 * k), hFwdAt (by decide), hg, hv]; rfl
               obtain ⟨p1, e1, v1, n1, sc1, hEqU⟩ := pbEquivFwdWire C.gates extDefs S hFalsum activeX activeZ y hXLen hZLen
                 nodeOf p0 v0 hG0 k (by omega) (by omega) hPrev (5 * k) (by omega) u hgkVal hUSub hNegCh hXMem hZMem
                 (by omega) (by omega)
-              obtain ⟨p2, e2, v2, n2, sc2, hEq0⟩ := pbEquivRefl p1 v1 (by omega) (by omega)
-                (hIBBase p1 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-              have hCh4 : p2.fwdChild (5 * k + 4) = (fwdWireNode s activeX activeZ y (5 * k) u, 0) := by
-                rw [e2.2.1, e1.2.1, hFCh, hFwdAt 4 (by decide), hg]; rfl
+              have hCh4 : p1.fwdChild (5 * k + 4) = (fwdWireNode s activeX activeZ y (5 * k) u, 0) := by
+                rw [e1.2.1, hFCh, hFwdAt (by decide), hg]; rfl
               have huLt : fwdWireNode s activeX activeZ y (5 * k) u < DagLayout.fwdBase s + (5 * k + 4) :=
-                hFWLtGen (5 * k + 4) (5 * k) u (InterpWire.valid_mono (by omega) hgkVal)
+                hFWLtGen (5 * k + 4) (5 * k) u hgkVal
                   (fun idx hidx => by rw [hidx] at hgkVal; have := of_decide_eq_true hgkVal; omega) (by omega) hUSub
-              have hImpF : p2.HasImp (fwdGateOut s k) (fwdWireNode s activeX activeZ y (5 * k) u) 0 :=
-                p2.hasImp_fwd (5 * k + 4) _ 0 (by omega) hCh4 huLt (by dsimp only [DagLayout.fwdBase]; omega)
-              have hImpG : p2.HasImp (nodeOf (uF.imp .falsum)) (nodeOf uF) 0 := by
-                have h := (hG0 _ hAllMem).2; dsimp only [GoldenNode] at h
-                simp only [huMem, hFalsum, and_self, ↓reduceIte] at h; rw [← h0Eq]; exact (h.mono e1).mono e2
-              obtain ⟨p3, e3, v3, n3, sc3, hEqOut⟩ := pbEquivImp p2 v2 (by omega) (by omega) hImpF hImpG
-                (hIBBase p2 _ (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-                ((hG0 _ huMem).1.mono (e1.trans e2))
-                (hIBBase p2 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-                (hIBBase p2 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-                (hIBBase p2 _ (by dsimp only [fwdGateOut, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-                ((hG0 _ hAllMem).1.mono (e1.trans e2)) (hEqU.mono e2) hEq0
-              exact ⟨p3, e1.trans (e2.trans e3), v3, by omega, by omega, hEqOut⟩
+              have hImpF : p1.HasImp (fwdGateOut s k) (fwdWireNode s activeX activeZ y (5 * k) u) 0 :=
+                p1.hasImp_fwd (5 * k + 4) _ 0 (by omega) hCh4 huLt (zero_lt_fwdBase_add s _)
+              have hG1 := goldenNode_mono e1 hG0
+              obtain ⟨p3, e3, v3, n3, sc3, hEqOut⟩ := pbEquiv_neg p1 v1 (by omega) (by omega)
+                hImpF (goldenNeg_of hFalsum hG1 huMem hAllMem)
+                (inBounds_fwdGateOut p1 (by omega)) (hG1 _ hAllMem).1
+                (inBounds_lt_fwdBase_add p1 (5 * k + 4) huLt (by omega)) (hG1 _ huMem).1 hEqU
+              exact ⟨p3, e1.trans e3, v3, by omega, by omega, hEqOut⟩
           | and lw rw_ =>
               rw [hg] at hgkVal hSubK
               simp only [InterpGate.valid, Bool.and_eq_true] at hgkVal
@@ -1004,68 +1209,43 @@ private theorem phaseB4_step1_fwd {nA nB nZ instSize K E : Nat} {R : CircuitTFNP
               have hmLR : lF.imp (rF.imp .falsum) ∈ S := hSubK _ hS1.1
               have hmAll : (lF.imp (rF.imp .falsum)).imp .falsum ∈ S := hSubK _ (mem_allSubforms_self _)
               have hNegL : ∀ v, lw = .lit v false → p0.fwdChild (5 * k) = (varNodeOf s activeX activeZ y v, 0) := fun v hv => by
-                rw [hFCh, ← Nat.add_zero (5 * k), hFwdAt 0 (by decide), hg, hv]; rfl
+                rw [hFCh, ← Nat.add_zero (5 * k), hFwdAt (by decide), hg, hv]; rfl
               obtain ⟨p1, e1, v1, n1, sc1, hEqL⟩ := pbEquivFwdWire C.gates extDefs S hFalsum activeX activeZ y hXLen hZLen
                 nodeOf p0 v0 hG0 k (by omega) (by omega) hPrev (5 * k) (by omega) lw hgkVal.1 hLSub hNegL hXMem hZMem
                 (by omega) (by omega)
               have hNegR : ∀ v, rw_ = .lit v false → p1.fwdChild (5 * k + 1) = (varNodeOf s activeX activeZ y v, 0) := fun v hv => by
-                rw [e1.2.1, hFCh, hFwdAt 1 (by decide), hg, hv]; rfl
+                rw [e1.2.1, hFCh, hFwdAt (by decide), hg, hv]; rfl
               obtain ⟨p2, e2, v2, n2, sc2, hEqR⟩ := pbEquivFwdWire C.gates extDefs S hFalsum activeX activeZ y hXLen hZLen
                 nodeOf p1 v1 (hGExt (e0.trans e1)) k (by omega) (by omega) (fun j hj => (hPrev j hj).mono e1)
                 (5 * k + 1) (by omega) rw_ hgkVal.2 hRSub hNegR hXMem hZMem (by omega) (by omega)
-              obtain ⟨p3, e3, v3, n3, sc3, hEq0⟩ := pbEquivRefl p2 v2 (by omega) (by omega)
-                (hIBBase p2 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-              let e03 := e1.trans (e2.trans e3)
-              have hCh2 : p3.fwdChild (5 * k + 2) = (fwdWireNode s activeX activeZ y (5 * k + 1) rw_, 0) := by
-                rw [e03.2.1, hFCh, hFwdAt 2 (by decide), hg]; rfl
-              have hCh3 : p3.fwdChild (5 * k + 3) = (fwdWireNode s activeX activeZ y (5 * k) lw, DagLayout.fwdBase s + (5 * k + 2)) := by
-                rw [e03.2.1, hFCh, hFwdAt 3 (by decide), hg]; rfl
-              have hCh4 : p3.fwdChild (5 * k + 4) = (DagLayout.fwdBase s + (5 * k + 3), 0) := by
-                rw [e03.2.1, hFCh, hFwdAt 4 (by decide), hg]; rfl
+              let e02 := e1.trans e2
+              have hCh2 : p2.fwdChild (5 * k + 2) = (fwdWireNode s activeX activeZ y (5 * k + 1) rw_, 0) := by
+                rw [e02.2.1, hFCh, hFwdAt (by decide), hg]; rfl
+              have hCh3 : p2.fwdChild (5 * k + 3) = (fwdWireNode s activeX activeZ y (5 * k) lw, DagLayout.fwdBase s + (5 * k + 2)) := by
+                rw [e02.2.1, hFCh, hFwdAt (by decide), hg]; rfl
+              have hCh4 : p2.fwdChild (5 * k + 4) = (DagLayout.fwdBase s + (5 * k + 3), 0) := by
+                rw [e02.2.1, hFCh, hFwdAt (by decide), hg]; rfl
               have hrLt : fwdWireNode s activeX activeZ y (5 * k + 1) rw_ < DagLayout.fwdBase s + (5 * k + 2) :=
-                hFWLtGen (5 * k + 2) (5 * k + 1) rw_ (InterpWire.valid_mono (by omega) hgkVal.2)
+                hFWLtGen (5 * k + 2) (5 * k + 1) rw_ hgkVal.2
                   (fun idx hidx => by rw [hidx] at hgkVal; have := of_decide_eq_true hgkVal.2; omega) (by omega) hRSub
               have hlLt : fwdWireNode s activeX activeZ y (5 * k) lw < DagLayout.fwdBase s + (5 * k + 3) :=
-                hFWLtGen (5 * k + 3) (5 * k) lw (InterpWire.valid_mono (by omega) hgkVal.1)
+                hFWLtGen (5 * k + 3) (5 * k) lw hgkVal.1
                   (fun idx hidx => by rw [hidx] at hgkVal; have := of_decide_eq_true hgkVal.1; omega) (by omega) hLSub
-              have hF2 : p3.HasImp (DagLayout.fwdBase s + (5 * k + 2)) (fwdWireNode s activeX activeZ y (5 * k + 1) rw_) 0 :=
-                p3.hasImp_fwd (5 * k + 2) _ 0 (by omega) hCh2 hrLt (by dsimp only [DagLayout.fwdBase]; omega)
-              have hF3 : p3.HasImp (DagLayout.fwdBase s + (5 * k + 3)) (fwdWireNode s activeX activeZ y (5 * k) lw) (DagLayout.fwdBase s + (5 * k + 2)) :=
-                p3.hasImp_fwd (5 * k + 3) _ _ (by omega) hCh3 hlLt (by omega)
-              have hF4 : p3.HasImp (fwdGateOut s k) (DagLayout.fwdBase s + (5 * k + 3)) 0 :=
-                p3.hasImp_fwd (5 * k + 4) _ 0 (by omega) hCh4 (by omega) (by dsimp only [DagLayout.fwdBase]; omega)
-              have hGNR : p3.HasImp (nodeOf (rF.imp .falsum)) (nodeOf rF) 0 := by
-                have h := (hG0 _ hmNR).2; dsimp only [GoldenNode] at h
-                simp only [hmR, hFalsum, and_self, ↓reduceIte] at h; rw [← h0Eq]; exact h.mono e03
-              have hGLR : p3.HasImp (nodeOf (lF.imp (rF.imp .falsum))) (nodeOf lF) (nodeOf (rF.imp .falsum)) := by
-                have h := (hG0 _ hmLR).2; dsimp only [GoldenNode] at h
-                simp only [hmL, hmNR, and_self, ↓reduceIte] at h; exact h.mono e03
-              have hGAll : p3.HasImp (nodeOf ((lF.imp (rF.imp .falsum)).imp .falsum)) (nodeOf (lF.imp (rF.imp .falsum))) 0 := by
-                have h := (hG0 _ hmAll).2; dsimp only [GoldenNode] at h
-                simp only [hmLR, hFalsum, and_self, ↓reduceIte] at h; rw [← h0Eq]; exact h.mono e03
-              obtain ⟨p4, e4, v4, n4, sc4, hEqNR⟩ := pbEquivImp p3 v3 (by omega) (by omega) hF2 hGNR
-                (hIBBase p3 _ (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-                ((hG0 _ hmR).1.mono e03)
-                (hIBBase p3 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-                (hIBBase p3 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-                (hIBBase p3 _ (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-                ((hG0 _ hmNR).1.mono e03) (hEqR.mono e3) hEq0
-              obtain ⟨p5, e5, v5, n5, sc5, hEqLR⟩ := pbEquivImp p4 v4 (by omega) (by omega) (hF3.mono e4) (hGLR.mono e4)
-                (hIBBase p4 _ (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-                ((hG0 _ hmL).1.mono (e03.trans e4))
-                (hIBBase p4 _ (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-                ((hG0 _ hmNR).1.mono (e03.trans e4))
-                (hIBBase p4 _ (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-                ((hG0 _ hmLR).1.mono (e03.trans e4)) (hEqL.mono (e2.trans (e3.trans e4))) hEqNR
-              obtain ⟨p6, e6, v6, n6, sc6, hEqOut⟩ := pbEquivImp p5 v5 (by omega) (by omega)
-                ((hF4.mono e4).mono e5) ((hGAll.mono e4).mono e5)
-                (hIBBase p5 _ (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-                ((hG0 _ hmLR).1.mono (e03.trans (e4.trans e5)))
-                (hIBBase p5 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-                (hIBBase p5 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-                (hIBBase p5 _ (by dsimp only [fwdGateOut, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-                ((hG0 _ hmAll).1.mono (e03.trans (e4.trans e5))) hEqLR ((hEq0.mono e4).mono e5)
-              exact ⟨p6, e03.trans (e4.trans (e5.trans e6)), v6, by omega, by omega, hEqOut⟩
+              have hF2 : p2.HasImp (DagLayout.fwdBase s + (5 * k + 2)) (fwdWireNode s activeX activeZ y (5 * k + 1) rw_) 0 :=
+                p2.hasImp_fwd (5 * k + 2) _ 0 (by omega) hCh2 hrLt (zero_lt_fwdBase_add s _)
+              have hF3 : p2.HasImp (DagLayout.fwdBase s + (5 * k + 3)) (fwdWireNode s activeX activeZ y (5 * k) lw) (DagLayout.fwdBase s + (5 * k + 2)) :=
+                p2.hasImp_fwd (5 * k + 3) _ _ (by omega) hCh3 hlLt (by omega)
+              have hF4 : p2.HasImp (fwdGateOut s k) (DagLayout.fwdBase s + (5 * k + 3)) 0 :=
+                p2.hasImp_fwd (5 * k + 4) _ 0 (by omega) hCh4 (by omega) (zero_lt_fwdBase_add s _)
+              have hG2 := goldenNode_mono e02 hG0
+              obtain ⟨p6, e6, v6, n6, sc6, hEqOut⟩ := pbEquiv_and p2 v2 (by omega) (by omega)
+                hF2 hF3 hF4 (goldenNeg_of hFalsum hG2 hmR hmNR) (goldenImp_of hG2 hmL hmNR hmLR) (goldenNeg_of hFalsum hG2 hmLR hmAll)
+                (inBounds_lt_fwdBase_add p2 (5 * k + 3) hlLt (by omega)) (inBounds_lt_fwdBase_add p2 (5 * k + 2) hrLt (by omega))
+                (inBounds_fwdBase_add p2 (5 * k + 2) (by omega)) (inBounds_fwdBase_add p2 (5 * k + 3) (by omega))
+                (inBounds_fwdGateOut p2 (by omega))
+                (hG2 _ hmL).1 (hG2 _ hmR).1 (hG2 _ hmNR).1 (hG2 _ hmLR).1 (hG2 _ hmAll).1
+                (hEqL.mono e2) hEqR
+              exact ⟨p6, e02.trans e6, v6, by omega, by omega, hEqOut⟩
           | or lw rw_ =>
               rw [hg] at hgkVal hSubK
               simp only [InterpGate.valid, Bool.and_eq_true] at hgkVal
@@ -1081,53 +1261,38 @@ private theorem phaseB4_step1_fwd {nA nB nZ instSize K E : Nat} {R : CircuitTFNP
               have hmNL : lF.imp .falsum ∈ S := hSubK _ hS1.1
               have hmAll : (lF.imp .falsum).imp rF ∈ S := hSubK _ (mem_allSubforms_self _)
               have hNegL : ∀ v, lw = .lit v false → p0.fwdChild (5 * k) = (varNodeOf s activeX activeZ y v, 0) := fun v hv => by
-                rw [hFCh, ← Nat.add_zero (5 * k), hFwdAt 0 (by decide), hg, hv]; rfl
+                rw [hFCh, ← Nat.add_zero (5 * k), hFwdAt (by decide), hg, hv]; rfl
               obtain ⟨p1, e1, v1, n1, sc1, hEqL⟩ := pbEquivFwdWire C.gates extDefs S hFalsum activeX activeZ y hXLen hZLen
                 nodeOf p0 v0 hG0 k (by omega) (by omega) hPrev (5 * k) (by omega) lw hgkVal.1 hLSub hNegL hXMem hZMem
                 (by omega) (by omega)
               have hNegR : ∀ v, rw_ = .lit v false → p1.fwdChild (5 * k + 1) = (varNodeOf s activeX activeZ y v, 0) := fun v hv => by
-                rw [e1.2.1, hFCh, hFwdAt 1 (by decide), hg, hv]; rfl
+                rw [e1.2.1, hFCh, hFwdAt (by decide), hg, hv]; rfl
               obtain ⟨p2, e2, v2, n2, sc2, hEqR⟩ := pbEquivFwdWire C.gates extDefs S hFalsum activeX activeZ y hXLen hZLen
                 nodeOf p1 v1 (hGExt (e0.trans e1)) k (by omega) (by omega) (fun j hj => (hPrev j hj).mono e1)
                 (5 * k + 1) (by omega) rw_ hgkVal.2 hRSub hNegR hXMem hZMem (by omega) (by omega)
-              obtain ⟨p3, e3, v3, n3, sc3, hEq0⟩ := pbEquivRefl p2 v2 (by omega) (by omega)
-                (hIBBase p2 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-              let e03 := e1.trans (e2.trans e3)
-              have hCh2 : p3.fwdChild (5 * k + 2) = (fwdWireNode s activeX activeZ y (5 * k) lw, 0) := by
-                rw [e03.2.1, hFCh, hFwdAt 2 (by decide), hg]; rfl
-              have hCh4 : p3.fwdChild (5 * k + 4) = (DagLayout.fwdBase s + (5 * k + 2), fwdWireNode s activeX activeZ y (5 * k + 1) rw_) := by
-                rw [e03.2.1, hFCh, hFwdAt 4 (by decide), hg]; rfl
+              let e02 := e1.trans e2
+              have hCh2 : p2.fwdChild (5 * k + 2) = (fwdWireNode s activeX activeZ y (5 * k) lw, 0) := by
+                rw [e02.2.1, hFCh, hFwdAt (by decide), hg]; rfl
+              have hCh4 : p2.fwdChild (5 * k + 4) = (DagLayout.fwdBase s + (5 * k + 2), fwdWireNode s activeX activeZ y (5 * k + 1) rw_) := by
+                rw [e02.2.1, hFCh, hFwdAt (by decide), hg]; rfl
               have hlLt : fwdWireNode s activeX activeZ y (5 * k) lw < DagLayout.fwdBase s + (5 * k + 2) :=
-                hFWLtGen (5 * k + 2) (5 * k) lw (InterpWire.valid_mono (by omega) hgkVal.1)
+                hFWLtGen (5 * k + 2) (5 * k) lw hgkVal.1
                   (fun idx hidx => by rw [hidx] at hgkVal; have := of_decide_eq_true hgkVal.1; omega) (by omega) hLSub
               have hrLt : fwdWireNode s activeX activeZ y (5 * k + 1) rw_ < DagLayout.fwdBase s + (5 * k + 4) :=
-                hFWLtGen (5 * k + 4) (5 * k + 1) rw_ (InterpWire.valid_mono (by omega) hgkVal.2)
+                hFWLtGen (5 * k + 4) (5 * k + 1) rw_ hgkVal.2
                   (fun idx hidx => by rw [hidx] at hgkVal; have := of_decide_eq_true hgkVal.2; omega) (by omega) hRSub
-              have hF2 : p3.HasImp (DagLayout.fwdBase s + (5 * k + 2)) (fwdWireNode s activeX activeZ y (5 * k) lw) 0 :=
-                p3.hasImp_fwd (5 * k + 2) _ 0 (by omega) hCh2 hlLt (by dsimp only [DagLayout.fwdBase]; omega)
-              have hF4 : p3.HasImp (fwdGateOut s k) (DagLayout.fwdBase s + (5 * k + 2)) (fwdWireNode s activeX activeZ y (5 * k + 1) rw_) :=
-                p3.hasImp_fwd (5 * k + 4) _ _ (by omega) hCh4 (by omega) hrLt
-              have hGNL : p3.HasImp (nodeOf (lF.imp .falsum)) (nodeOf lF) 0 := by
-                have h := (hG0 _ hmNL).2; dsimp only [GoldenNode] at h
-                simp only [hmL, hFalsum, and_self, ↓reduceIte] at h; rw [← h0Eq]; exact h.mono e03
-              have hGAll : p3.HasImp (nodeOf ((lF.imp .falsum).imp rF)) (nodeOf (lF.imp .falsum)) (nodeOf rF) := by
-                have h := (hG0 _ hmAll).2; dsimp only [GoldenNode] at h
-                simp only [hmNL, hmR, and_self, ↓reduceIte] at h; exact h.mono e03
-              obtain ⟨p4, e4, v4, n4, sc4, hEqNL⟩ := pbEquivImp p3 v3 (by omega) (by omega) hF2 hGNL
-                (hIBBase p3 _ (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-                ((hG0 _ hmL).1.mono e03)
-                (hIBBase p3 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-                (hIBBase p3 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-                (hIBBase p3 _ (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-                ((hG0 _ hmNL).1.mono e03) (hEqL.mono (e2.trans e3)) hEq0
-              obtain ⟨p5, e5, v5, n5, sc5, hEqOut⟩ := pbEquivImp p4 v4 (by omega) (by omega) (hF4.mono e4) (hGAll.mono e4)
-                (hIBBase p4 _ (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-                ((hG0 _ hmNL).1.mono (e03.trans e4))
-                (hIBBase p4 _ (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-                ((hG0 _ hmR).1.mono (e03.trans e4))
-                (hIBBase p4 _ (by dsimp only [fwdGateOut, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-                ((hG0 _ hmAll).1.mono (e03.trans e4)) hEqNL (hEqR.mono (e3.trans e4))
-              exact ⟨p5, e03.trans (e4.trans e5), v5, by omega, by omega, hEqOut⟩
+              have hF2 : p2.HasImp (DagLayout.fwdBase s + (5 * k + 2)) (fwdWireNode s activeX activeZ y (5 * k) lw) 0 :=
+                p2.hasImp_fwd (5 * k + 2) _ 0 (by omega) hCh2 hlLt (zero_lt_fwdBase_add s _)
+              have hF4 : p2.HasImp (fwdGateOut s k) (DagLayout.fwdBase s + (5 * k + 2)) (fwdWireNode s activeX activeZ y (5 * k + 1) rw_) :=
+                p2.hasImp_fwd (5 * k + 4) _ _ (by omega) hCh4 (by omega) hrLt
+              have hG2 := goldenNode_mono e02 hG0
+              obtain ⟨p5, e5, v5, n5, sc5, hEqOut⟩ := pbEquiv_or p2 v2 (by omega) (by omega)
+                hF2 hF4 (goldenNeg_of hFalsum hG2 hmL hmNL) (goldenImp_of hG2 hmNL hmR hmAll)
+                (inBounds_lt_fwdBase_add p2 (5 * k + 2) hlLt (by omega)) (inBounds_lt_fwdBase_add p2 (5 * k + 4) hrLt (by omega))
+                (inBounds_fwdBase_add p2 (5 * k + 2) (by omega)) (inBounds_fwdGateOut p2 (by omega))
+                (hG2 _ hmL).1 (hG2 _ hmR).1 (hG2 _ hmNL).1 (hG2 _ hmAll).1
+                (hEqL.mono e2) hEqR
+              exact ⟨p5, e02.trans e5, v5, by omega, by omega, hEqOut⟩
         obtain ⟨p1, e1, v1, n1, sc1, hEqK⟩ := hStepEq
         refine ⟨p1, e0.trans e1, v1,
           Nat.le_trans n1 (by rw [Nat.mul_succ, ← Nat.add_assoc]; exact Nat.add_le_add_right n0 380),
@@ -1185,34 +1350,14 @@ private theorem phaseB4_step23_uy {nA nB nZ instSize K E : Nat} {R : CircuitTFNP
   obtain ⟨hCLenGe, _, hCGNeg, _, _⟩ := efTFNPCombined_gates_spec R fwd bwd
   have hCLenGe' : fwd.gates.length + (instSize + W_R) + V_R ≤ C.gates.length := hCLenGe
   have hCLenGeM : fwd.gates.length + (instSize + W_R) + V_R ≤ M := hCLenGe
-  have h0Eq : nodeOf .falsum = 0 := (hG .falsum hFalsum).2
-  have hIBBase : ∀ (p : DagPB R instSize s) (g : Nat), g < DagLayout.pfBase R instSize s → p.InBounds g := fun p g hg => by
-    dsimp only [DagPB.InBounds]; omega
+  have hIBBase : ∀ (p : DagPB R instSize s) (g : Nat), g < DagLayout.pfBase R instSize s → p.InBounds g := inBounds_of_lt_pfBase
   have hSubTrans := @allSubforms_trans ((N0 + W_R + M) + E)
   have hGateInS := phaseB4_gateInS C.gates S hGateSub
   have hVarEqGate := phaseB4_varEqGate C.gates S extDefs activeX activeZ y pb1 nodeOf hGateSub hG
   have e1 : pb1.Ext pb1 := DagPB.Ext.refl pb1
   have hGExt : ∀ {p : DagPB R instSize s}, pb1.Ext p → ∀ φ ∈ S,
       GoldenNode S C.gates extDefs activeX activeZ y p nodeOf φ := fun he => goldenNode_mono he hG
-  have hFWLtGen : ∀ (lim negSlot : Nat) (w : InterpWire N0), w.valid fwd.gates.length = true →
-      (∀ idx, w = .gate idx → 5 * idx + 4 < lim) → negSlot < lim →
-      (∀ ψ ∈ allSubforms (liftFormula E (wireToFrege M (castAddWire W_R w))), ψ ∈ S) →
-      fwdWireNode s activeX activeZ y negSlot w < DagLayout.fwdBase s + lim := fun lim negSlot w _ hgi hns hWSub => by
-    rcases w with (_ | _) | ⟨v, (_ | _)⟩ | idx
-    · dsimp only [fwdWireNode, DagLayout.fwdBase]; omega
-    · dsimp only [fwdWireNode, DagLayout.fwdBase]; omega
-    · dsimp only [fwdWireNode]; omega
-    · dsimp only [fwdWireNode]
-      have hVMem : (FregeFormula.var ⟨v.val, by omega⟩ : FregeFormula ((N0 + W_R + M) + E)) ∈ S := by
-        simpa [castAddWire, wireToFrege, liftFormula, Fin.castAdd, Fin.castLE] using hWSub _ (mem_allSubforms_self _)
-      have hlt := varNodeOf_lt_fwdBase s activeX activeZ y v hXLen hZLen
-        (fun hx => hXMem ⟨v.val, hx⟩ hVMem)
-        (fun hz => hZMem ⟨v.val - (nA + nB), by omega⟩ (by
-          have hEq : (⟨nA + nB + (v.val - (nA + nB)), by omega⟩ : Fin ((N0 + W_R + M) + E)) = ⟨v.val, by omega⟩ :=
-            Fin.ext (by dsimp; omega)
-          rw [hEq]; exact hVMem))
-      omega
-    · have := hgi idx rfl; dsimp only [fwdWireNode, fwdGateOut]; omega
+  have hFWLtGen := fwdWireNode_lt_fwdBase activeX activeZ y hXLen hZLen hXMem hZMem
   -- Step 2: `uNode` and `uNegNode` equivalences for `k < instSize`.
   have hUPhase : ∀ (ks : List (Fin instSize)) (p : DagPB R instSize s),
       pb1.Ext p → p.Valid →
@@ -1270,53 +1415,22 @@ private theorem phaseB4_step23_uy {nA nB nZ instSize K E : Nat} {R : CircuitTFNP
           have hEqIdx : DagLayout.uNode instSize s k.val = DagLayout.fwdBase s + (4 * s + instSize + k.val) := by
             dsimp only [DagLayout.uNode]; omega
           rw [hEqIdx]
-          exact p1.hasImp_fwd (4 * s + instSize + k.val) 1 _ (by omega) hChU (by dsimp only [DagLayout.fwdBase]; omega) hwLt
-        obtain ⟨p2, eU2, vU2, nU2, scU2, hTopEq⟩ := pbTopImpEquiv p1 vU1
-          (by omega) (by omega)
-          hImpU (hIBBase p1 _ (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-          (hIBBase p1 _ (by dsimp only [DagLayout.uNode, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-        have hEqW' : p2.Equiv (fwdWireNode s activeX activeZ y (4 * s + k.val) wOut) (nodeOf uF) := by
-          dsimp only [uF]; rw [hInK]; exact hEqW.mono eU2
-        obtain ⟨p3, eU3, vU3, nU3, scU3, hEqU⟩ := pbEquivTrans p2 vU2
-          (by omega) (by omega)
-          (hIBBase p2 _ (by dsimp only [DagLayout.uNode, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-          ((hG _ hmU).1.mono (e1.trans (he.trans (eU1.trans eU2))))
-          hTopEq hEqW'
-        obtain ⟨p4, eU4, vU4, nU4, scU4, hEq0⟩ := pbEquivRefl p3 vU3
-          (by omega) (by omega)
-          (hIBBase p3 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-        have hNKUN : DagLayout.nodeKind R instSize s (DagLayout.uNegNode R instSize s k.val) =
-            .fixed (DagLayout.uNode instSize s k.val) 0 := by
-          dsimp only [DagLayout.nodeKind, DagLayout.uNegNode]
-          simp only [show DagLayout.uNegBase R instSize s + k.val ≠ 0 by dsimp only [DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega,
-            show DagLayout.uNegBase R instSize s + k.val ≠ 1 by dsimp only [DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega,
-            show ¬ (DagLayout.uNegBase R instSize s + k.val < DagLayout.aGateBase s) by dsimp only [DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase, DagLayout.aGateBase]; omega,
-            show ¬ (DagLayout.uNegBase R instSize s + k.val < DagLayout.fwdBase s) by dsimp only [DagLayout.uNegBase, DagLayout.yBase]; omega,
-            show ¬ (DagLayout.uNegBase R instSize s + k.val < DagLayout.yBase instSize s) by dsimp only [DagLayout.uNegBase]; omega,
-            show ¬ (DagLayout.uNegBase R instSize s + k.val < DagLayout.uNegBase R instSize s) by omega,
-            show DagLayout.uNegBase R instSize s + k.val < DagLayout.yNegBase R instSize s by dsimp only [DagLayout.yNegBase]; omega,
-            ↓reduceIte, Nat.add_sub_cancel_left]
-        have hImpUN : p4.HasImp (DagLayout.uNegNode R instSize s k.val) (DagLayout.uNode instSize s k.val) 0 :=
-          p4.hasImp_fixed _ _ _ (by dsimp only [DagLayout.uNegNode, DagLayout.totalNodes, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase]; omega) hNKUN
-        have hImpGN : p4.HasImp (nodeOf (uF.imp .falsum)) (nodeOf uF) 0 := by
-          have h := (hG _ hmUN).2; dsimp only [GoldenNode] at h
-          simp only [hmU, hFalsum, and_self, ↓reduceIte] at h; rw [← h0Eq]
-          exact h.mono (e1.trans (he.trans (eU1.trans (eU2.trans (eU3.trans eU4)))))
-        obtain ⟨p5, eU5, vU5, nU5, scU5, hEqUN⟩ := pbEquivImp p4 vU4
-          (by omega) (by omega)
-          hImpUN hImpGN
-          (hIBBase p4 _ (by dsimp only [DagLayout.uNode, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega))
-          ((hG _ hmU).1.mono (e1.trans (he.trans (eU1.trans (eU2.trans (eU3.trans eU4))))))
-          (hIBBase p4 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-          (hIBBase p4 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-          (hIBBase p4 _ (by dsimp only [DagLayout.uNegNode, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase]; omega))
-          ((hG _ hmUN).1.mono (e1.trans (he.trans (eU1.trans (eU2.trans (eU3.trans eU4)))))) (hEqU.mono eU4) hEq0
-        let eAll := eU1.trans (eU2.trans (eU3.trans (eU4.trans eU5)))
+          exact p1.hasImp_fwd (4 * s + instSize + k.val) 1 _ (by omega) hChU (one_lt_fwdBase_add s _) hwLt
+        have hEqW' : p1.Equiv (fwdWireNode s activeX activeZ y (4 * s + k.val) wOut) (nodeOf uF) := by
+          dsimp only [uF]; rw [hInK]; exact hEqW
+        have hG1 := hGExt (he.trans eU1)
+        obtain ⟨p3, eU3, vU3, nU3, scU3, hEqU⟩ := pbChainTop1 p1 vU1 (by omega) (by omega)
+          hImpU (inBounds_lt_fwdBase_add p1 (4 * s + instSize + k.val) hwLt (by omega)) (inBounds_uNode p1 k.isLt) (hG1 _ hmU).1 hEqW'
+        have hG3 := hGExt (he.trans (eU1.trans eU3))
+        obtain ⟨p5, eU5, vU5, nU5, scU5, hEqUN⟩ := pbEquiv_neg p3 vU3 (by omega) (by omega)
+          (uNeg_hasImp p3 k.val k.isLt) (goldenNeg_of hFalsum hG3 hmU hmUN)
+          (inBounds_uNegNode p3 k.isLt) (hG3 _ hmUN).1 (inBounds_uNode p3 k.isLt) (hG3 _ hmU).1 hEqU
+        let eAll := eU1.trans (eU3.trans eU5)
         obtain ⟨p6, eRest, vRest, nRest, scRest, hRest⟩ := ih p5 (he.trans eAll) vU5 (by omega) (by omega)
         refine ⟨p6, eAll.trans eRest, vRest, by simp only [List.length_cons, Nat.mul_succ]; omega,
           by simp only [List.length_cons, Nat.mul_succ]; omega, fun j hj => ?_⟩
         rcases List.mem_cons.mp hj with rfl | hj'
-        · exact ⟨((hEqU.mono eU4).mono eU5).mono eRest, by rw [hVeqNeg]; exact hEqUN.mono eRest⟩
+        · exact ⟨(hEqU.mono eU5).mono eRest, by rw [hVeqNeg]; exact hEqUN.mono eRest⟩
         · exact hRest j hj'
   obtain ⟨pb2, e2, v2, n2, sc2, hUEqAll⟩ := hUPhase (List.finRange instSize) pb1 (DagPB.Ext.refl pb1) v1
     (by rw [List.length_finRange]; omega) (by rw [List.length_finRange]; omega)
@@ -1354,45 +1468,15 @@ private theorem phaseB4_step23_uy {nA nB nZ instSize K E : Nat} {R : CircuitTFNP
         have hS1 := mem_allSubforms_imp (mem_allSubforms_self (yV.imp .falsum))
         have hmY : yV ∈ S := hSubNeg _ hS1.1
         have hmYN : yV.imp .falsum ∈ S := hSubNeg _ (mem_allSubforms_self _)
-        have hyEq : nodeOf yV = DagLayout.yNode instSize s j.val := by
-          have h := (hG _ hmY).2; dsimp only [yV, GoldenNode, N0, W_R] at h
-          have hjLt : j.val < R.outLen instSize := j.isLt
-          simp only [show ¬ (nA + nB + nZ + j.val < nA + nB + nZ) by omega,
-            show nA + nB + nZ + j.val < nA + nB + nZ + R.outLen instSize by omega,
-            ↓reduceDIte, ↓reduceIte, Nat.add_sub_cancel_left] at h; exact h
-        have hNKYN : DagLayout.nodeKind R instSize s (DagLayout.yNegNode R instSize s j.val) =
-            .fixed (DagLayout.yNode instSize s j.val) 0 := by
-          dsimp only [DagLayout.nodeKind, DagLayout.yNegNode]
-          simp only [show DagLayout.yNegBase R instSize s + j.val ≠ 0 by dsimp only [DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega,
-            show DagLayout.yNegBase R instSize s + j.val ≠ 1 by dsimp only [DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega,
-            show ¬ (DagLayout.yNegBase R instSize s + j.val < DagLayout.aGateBase s) by
-              dsimp only [DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase, DagLayout.aGateBase]; omega,
-            show ¬ (DagLayout.yNegBase R instSize s + j.val < DagLayout.fwdBase s) by dsimp only [DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega,
-            show ¬ (DagLayout.yNegBase R instSize s + j.val < DagLayout.yBase instSize s) by dsimp only [DagLayout.yNegBase, DagLayout.uNegBase]; omega,
-            show ¬ (DagLayout.yNegBase R instSize s + j.val < DagLayout.uNegBase R instSize s) by dsimp only [DagLayout.yNegBase]; omega,
-            show ¬ (DagLayout.yNegBase R instSize s + j.val < DagLayout.yNegBase R instSize s) by omega,
-            show DagLayout.yNegBase R instSize s + j.val < DagLayout.rBase R instSize s by dsimp only [DagLayout.rBase]; omega,
-            ↓reduceIte, Nat.add_sub_cancel_left]
-        have hImpYN : p.HasImp (DagLayout.yNegNode R instSize s j.val) (DagLayout.yNode instSize s j.val) 0 :=
-          p.hasImp_fixed _ _ _ (by dsimp only [DagLayout.yNegNode, DagLayout.totalNodes, DagLayout.pfBase, DagLayout.rBase]; omega) hNKYN
+        have hyEq : nodeOf yV = DagLayout.yNode instSize s j.val :=
+          golden_yVar_eq hG j.isLt hmY
         have hImpGN : p.HasImp (nodeOf (yV.imp .falsum)) (DagLayout.yNode instSize s j.val) 0 := by
-          have h := (hG _ hmYN).2; dsimp only [GoldenNode] at h
-          simp only [hmY, hFalsum, and_self, ↓reduceIte] at h; rw [← hyEq, ← h0Eq]; exact h.mono (e1.trans (e2.trans he))
-        obtain ⟨p1, eY1, vY1, nY1, scY1, hEqY⟩ := pbEquivRefl p hv (by omega) (by omega)
-          (hIBBase p (DagLayout.yNode instSize s j.val) (by have := j.isLt; dsimp only [DagLayout.yNode, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase]; omega))
-        obtain ⟨p2, eY2, vY2, nY2, scY2, hEq0⟩ := pbEquivRefl p1 vY1 (by omega) (by omega)
-          (hIBBase p1 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-        obtain ⟨p3, eY3, vY3, nY3, scY3, hEqYN⟩ := pbEquivImp p2 vY2 (by omega) (by omega)
-          (hImpYN.mono (eY1.trans eY2)) (hImpGN.mono (eY1.trans eY2))
-          (hIBBase p2 _ (by have := j.isLt; dsimp only [DagLayout.yNode, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase]; omega))
-          (hIBBase p2 _ (by dsimp only [DagLayout.yNode, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase]; omega))
-          (hIBBase p2 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-          (hIBBase p2 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-          (hIBBase p2 _ (by dsimp only [DagLayout.yNegNode, DagLayout.pfBase, DagLayout.rBase]; omega))
-          ((hG _ hmYN).1.mono (e1.trans (e2.trans (he.trans (eY1.trans eY2))))) (hEqY.mono eY2) hEq0
-        let eAll := eY1.trans (eY2.trans eY3)
-        obtain ⟨p4, eRest, vRest, nRest, scRest, hRest⟩ := ih p3 (he.trans eAll) vY3 (by omega) (by omega)
-        refine ⟨p4, eAll.trans eRest, vRest, by simp only [List.length_cons, Nat.mul_succ]; omega,
+          rw [← hyEq]; exact goldenNeg_of hFalsum (hGExt (e2.trans he)) hmY hmYN
+        obtain ⟨p3, eY3, vY3, nY3, scY3, hEqYN⟩ := pbEquiv_neg_refl p hv (by omega) (by omega)
+          (yNeg_hasImp p j.val j.isLt) hImpGN
+          (inBounds_yNegNode p j.isLt) ((hG _ hmYN).1.mono (e1.trans (e2.trans he))) (inBounds_yNode p j.isLt)
+        obtain ⟨p4, eRest, vRest, nRest, scRest, hRest⟩ := ih p3 (he.trans eY3) vY3 (by omega) (by omega)
+        refine ⟨p4, eY3.trans eRest, vRest, by simp only [List.length_cons, Nat.mul_succ]; omega,
           by simp only [List.length_cons, Nat.mul_succ]; omega, fun t ht => ?_⟩
         rcases List.mem_cons.mp ht with rfl | ht'
         · rw [hVeqNeg]; exact hEqYN.mono eRest
@@ -1447,14 +1531,12 @@ private theorem phaseB4_step45_rOut {nA nB nZ instSize K E : Nat} {R : CircuitTF
   obtain ⟨hCLenGe, _, _, hCGR, hCOut0⟩ := efTFNPCombined_gates_spec R fwd bwd
   have hCLenGe' : fwd.gates.length + (instSize + W_R) + V_R ≤ M := hCLenGe
   have h0Eq : nodeOf .falsum = 0 := (hG .falsum hFalsum).2
-  have hIBBase : ∀ (p : DagPB R instSize s) (g : Nat), g < DagLayout.pfBase R instSize s → p.InBounds g := fun p g hg => by
-    dsimp only [DagPB.InBounds]; omega
+  have hIBBase : ∀ (p : DagPB R instSize s) (g : Nat), g < DagLayout.pfBase R instSize s → p.InBounds g := inBounds_of_lt_pfBase
   have hSubTrans := @allSubforms_trans ((N0 + W_R + M) + E)
   have hGateInS := phaseB4_gateInS C.gates S hGateSub
   have hVarEqGate := phaseB4_varEqGate C.gates S extDefs activeX activeZ y pb3 nodeOf hGateSub hG
-  have e1 : pb3.Ext pb3 := DagPB.Ext.refl pb3
-  have e2 : pb3.Ext pb3 := DagPB.Ext.refl pb3
-  have e3 : pb3.Ext pb3 := DagPB.Ext.refl pb3
+  have hGExt : ∀ {p : DagPB R instSize s}, pb3.Ext p → ∀ φ ∈ S,
+      GoldenNode S C.gates extDefs activeX activeZ y p nodeOf φ := fun he => goldenNode_mono he hG
   have hUEqAll : ∀ k ∈ List.finRange instSize,
       pb3.Equiv (DagLayout.uNode instSize s k.val)
         (nodeOf (liftFormula E (wireToFrege M (inWires ⟨k.val, by omega⟩)))) ∧
@@ -1479,35 +1561,25 @@ private theorem phaseB4_step45_rOut {nA nB nZ instSize K E : Nat} {R : CircuitTF
     rcases w with b | ⟨v, sg⟩ | gi
     · cases b
       · dsimp only [DagLayout.rWireNode, DagLayout.botNode, substWire, wireToFrege, liftFormula]; rw [h0Eq]
-        obtain ⟨p', e', v', n', sc', hEq⟩ := pbEquivRefl p hv (by omega) (by omega)
-          (hIBBase p 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
+        obtain ⟨p', e', v', n', sc', hEq⟩ := pbEquivRefl p hv (by omega) (by omega) (inBounds_zero p)
         exact ⟨p', e', v', by omega, by omega, hEq⟩
       · dsimp only [DagLayout.rWireNode, DagLayout.topNode, substWire, wireToFrege, fregeTop, liftFormula]
         have hTopMem : (FregeFormula.falsum.imp .falsum : FregeFormula ((N0 + W_R + M) + E)) ∈ S :=
           hWSub _ (mem_allSubforms_self _)
-        have hTopImp : p.HasImp (nodeOf (.imp .falsum .falsum)) 0 0 := by
-          have h := (hG _ hTopMem).2; dsimp only [GoldenNode] at h
-          simp only [hFalsum, and_self, ↓reduceIte] at h; rw [← h0Eq]; exact h.mono (e1.trans (e2.trans (e3.trans he)))
-        obtain ⟨p1, eT1, vT1, nT1, scT1, hEq0⟩ := pbEquivRefl p hv (by omega) (by omega)
-          (hIBBase p 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-        obtain ⟨p2, eT2, vT2, nT2, scT2, hEqT⟩ := pbEquivImp p1 vT1 (by omega) (by omega) p1.hasImp_top (hTopImp.mono eT1)
-          (hIBBase p1 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-          (hIBBase p1 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-          (hIBBase p1 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-          (hIBBase p1 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-          (hIBBase p1 1 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-          ((hG _ hTopMem).1.mono (e1.trans (e2.trans (e3.trans (he.trans eT1))))) hEq0 hEq0
-        exact ⟨p2, eT1.trans eT2, vT2, by omega, by omega, hEqT⟩
+        have hGp := hGExt he
+        obtain ⟨p2, eT2, vT2, nT2, scT2, hEqT⟩ := pbEquiv_top p hv (by omega) (by omega)
+          (hGp _ hTopMem).1 (h0Eq ▸ goldenNeg_of hFalsum hGp hFalsum hTopMem)
+        exact ⟨p2, eT2, vT2, by omega, by omega, hEqT⟩
     · by_cases hvI : v.val < instSize
       · cases sg
         · dsimp only [DagLayout.rWireNode, substWire, wireToFrege]
           have hLtM : fwd.gates.length + v.val < M := by omega
           simp only [hvI, Bool.false_eq_true, ↓reduceIte, hLtM, ↓reduceDIte, liftFormula]
-          exact ⟨p, DagPB.Ext.refl p, hv, by omega, by omega, ((hUEqAll ⟨v.val, hvI⟩ (List.mem_finRange _)).2.mono e3).mono he⟩
+          exact ⟨p, DagPB.Ext.refl p, hv, by omega, by omega, (hUEqAll ⟨v.val, hvI⟩ (List.mem_finRange _)).2.mono he⟩
         · dsimp only [DagLayout.rWireNode, substWire]
           simp only [hvI, ↓reduceIte]
           have hFin : (⟨v.val, by omega⟩ : Fin (instSize + W_R)) = v := Fin.ext rfl
-          exact ⟨p, DagPB.Ext.refl p, hv, by omega, by omega, by rw [← hFin]; exact ((hUEqAll ⟨v.val, hvI⟩ (List.mem_finRange _)).1.mono e3).mono he⟩
+          exact ⟨p, DagPB.Ext.refl p, hv, by omega, by omega, by rw [← hFin]; exact (hUEqAll ⟨v.val, hvI⟩ (List.mem_finRange _)).1.mono he⟩
       · cases sg
         · dsimp only [DagLayout.rWireNode, substWire, wireToFrege]
           have hLtM : fwd.gates.length + v.val < M := by omega
@@ -1527,17 +1599,13 @@ private theorem phaseB4_step45_rOut {nA nB nZ instSize K E : Nat} {R : CircuitTF
           dsimp only [wireToFrege, liftFormula, Fin.castAdd, Fin.castLE] at hWSub ⊢
           have hmY : (FregeFormula.var ⟨N0 + (v.val - instSize), by omega⟩ : FregeFormula ((N0 + W_R + M) + E)) ∈ S :=
             hWSub _ (mem_allSubforms_self _)
-          have hyEq : nodeOf (.var ⟨N0 + (v.val - instSize), by omega⟩) = DagLayout.yNode instSize s (v.val - instSize) := by
-            have h := (hG _ hmY).2; dsimp only [GoldenNode, N0, W_R] at h
-            have hvLt : v.val < instSize + R.outLen instSize := v.isLt
-            simp only [show ¬ (nA + nB + nZ + (v.val - instSize) < nA + nB + nZ) by omega,
-              show nA + nB + nZ + (v.val - instSize) < nA + nB + nZ + R.outLen instSize by omega,
-              ↓reduceDIte, ↓reduceIte, Nat.add_sub_cancel_left] at h; exact h
+          have hvSubLt : v.val - instSize < R.outLen instSize := by
+            have := v.isLt; dsimp only [W_R] at this; omega
+          have hyEq : nodeOf (.var ⟨N0 + (v.val - instSize), by omega⟩) = DagLayout.yNode instSize s (v.val - instSize) :=
+            golden_yVar_eq hG hvSubLt hmY
           rw [hyEq]
           obtain ⟨p', e', v', n', sc', hEq⟩ := pbEquivRefl p hv (by omega) (by omega)
-            (hIBBase p (DagLayout.yNode instSize s (v.val - instSize))
-              (by have hvLt := v.isLt; dsimp only [W_R] at hvLt
-                  dsimp only [DagLayout.yNode, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase]; omega))
+            (inBounds_yNode p hvSubLt)
           exact ⟨p', e', v', by omega, by omega, hEq⟩
     · have hgi : gi < bound := of_decide_eq_true hw
       dsimp only [DagLayout.rWireNode, substWire, wireToFrege]
@@ -1561,33 +1629,7 @@ private theorem phaseB4_step45_rOut {nA nB nZ instSize K E : Nat} {R : CircuitTF
         have hVeqQ := hVarEqGate (fwd.gates.length + (instSize + W_R) + q) (by omega)
         rw [hCGR q hq] at hVeqQ
         have hqVal := (R.verifier_wf instSize).2 q hq
-        have hNodeR : ∀ sub, sub < 3 → DagLayout.nodeKind R instSize s (DagLayout.rBase R instSize s + 3 * q + sub) =
-            match (R.verifier instSize).gates.getD q (.not (.const false)) with
-            | .not w => if sub = 0 then .fixed (DagLayout.rWireNode R instSize s w) 0
-                else if sub = 1 then .fixed 1 (DagLayout.rBase R instSize s + 3 * q)
-                else .fixed 1 (DagLayout.rBase R instSize s + 3 * q + 1)
-            | .and lw rw_ => if sub = 0 then .fixed (DagLayout.rWireNode R instSize s rw_) 0
-                else if sub = 1 then .fixed (DagLayout.rWireNode R instSize s lw) (DagLayout.rBase R instSize s + 3 * q)
-                else .fixed (DagLayout.rBase R instSize s + 3 * q + 1) 0
-            | .or lw rw_ => if sub = 0 then .fixed (DagLayout.rWireNode R instSize s lw) 0
-                else if sub = 1 then .fixed (DagLayout.rBase R instSize s + 3 * q) (DagLayout.rWireNode R instSize s rw_)
-                else .fixed 1 (DagLayout.rBase R instSize s + 3 * q + 1) := fun sub hsub => by
-          dsimp only [DagLayout.nodeKind]
-          have hdiv : (3 * q + sub) / 3 = q := by rw [Nat.mul_add_div (by decide : 0 < 3), Nat.div_eq_of_lt hsub, Nat.add_zero]
-          have hmod : (3 * q + sub) % 3 = sub := by rw [Nat.mul_add_mod, Nat.mod_eq_of_lt hsub]
-          simp only [show DagLayout.rBase R instSize s + 3 * q + sub ≠ 0 by dsimp only [DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega,
-            show DagLayout.rBase R instSize s + 3 * q + sub ≠ 1 by dsimp only [DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega,
-            show ¬ (DagLayout.rBase R instSize s + 3 * q + sub < DagLayout.aGateBase s) by
-              dsimp only [DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase, DagLayout.aGateBase]; omega,
-            show ¬ (DagLayout.rBase R instSize s + 3 * q + sub < DagLayout.fwdBase s) by dsimp only [DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase]; omega,
-            show ¬ (DagLayout.rBase R instSize s + 3 * q + sub < DagLayout.yBase instSize s) by dsimp only [DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase]; omega,
-            show ¬ (DagLayout.rBase R instSize s + 3 * q + sub < DagLayout.uNegBase R instSize s) by dsimp only [DagLayout.rBase, DagLayout.yNegBase]; omega,
-            show ¬ (DagLayout.rBase R instSize s + 3 * q + sub < DagLayout.yNegBase R instSize s) by dsimp only [DagLayout.rBase]; omega,
-            show ¬ (DagLayout.rBase R instSize s + 3 * q + sub < DagLayout.rBase R instSize s) by omega,
-            show DagLayout.rBase R instSize s + 3 * q + sub < DagLayout.pfBase R instSize s by dsimp only [DagLayout.pfBase]; omega,
-            ↓reduceIte, show DagLayout.rBase R instSize s + 3 * q + sub - DagLayout.rBase R instSize s = 3 * q + sub by omega,
-            hdiv, hmod]
-          cases (R.verifier instSize).gates.getD q (.not (.const false)) <;> rfl
+        have hNodeR := rNodeKind_at R instSize s q hq
         have hGetQ : (R.verifier instSize).gates.getD q (.not (.const false)) = (R.verifier instSize).gates[q] := by
           rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hq, Option.getD_some]
         have hStepQ : ∃ p1, p0.Ext p1 ∧ p1.Valid ∧ p1.pfNodes.length ≤ p0.pfNodes.length + 360 ∧
@@ -1599,26 +1641,10 @@ private theorem phaseB4_step45_rOut {nA nB nZ instSize K E : Nat} {R : CircuitTF
           have hqMulS : 270 * q + 270 ≤ 270 * V_R := by
             have := Nat.mul_le_mul_left 270 hq; rw [Nat.mul_succ] at this; exact this
           rw [hVeqQ]
-          have hlt0 : DagLayout.rBase R instSize s + 3 * q < DagLayout.totalNodes R instSize s := by
-            dsimp only [DagLayout.totalNodes, DagLayout.pfBase]; omega
-          have hlt1 : DagLayout.rBase R instSize s + 3 * q + 1 < DagLayout.totalNodes R instSize s := by
-            dsimp only [DagLayout.totalNodes, DagLayout.pfBase]; omega
-          have hlt2 : DagLayout.rBase R instSize s + 3 * q + 2 < DagLayout.totalNodes R instSize s := by
-            dsimp only [DagLayout.totalNodes, DagLayout.pfBase]; omega
-          have hRWLt : ∀ w : InterpWire (instSize + W_R), w.valid q = true →
-              DagLayout.rWireNode R instSize s w < DagLayout.pfBase R instSize s := fun w hw => by
-            rcases w with (_ | _) | ⟨v, (_ | _)⟩ | idx
-            · dsimp only [DagLayout.rWireNode, DagLayout.botNode, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega
-            · dsimp only [DagLayout.rWireNode, DagLayout.topNode, DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega
-            · have hvLt := v.isLt; dsimp only [W_R] at hvLt
-              dsimp only [DagLayout.rWireNode]; split_ifs <;>
-                (dsimp only [DagLayout.uNode, DagLayout.yNode, DagLayout.uNegNode, DagLayout.yNegNode,
-                  DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega)
-            · have hvLt := v.isLt; dsimp only [W_R] at hvLt
-              dsimp only [DagLayout.rWireNode]; split_ifs <;>
-                (dsimp only [DagLayout.uNode, DagLayout.yNode, DagLayout.uNegNode, DagLayout.yNegNode,
-                  DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega)
-            · have := of_decide_eq_true hw; dsimp only [DagLayout.rWireNode, DagLayout.rGateOut, DagLayout.pfBase]; omega
+          have hlt0 := rNode_lt_totalNodes (s := s) hq 0 (by decide)
+          have hlt1 := rNode_lt_totalNodes (s := s) hq 1 (by decide)
+          have hlt2 := rNode_lt_totalNodes (s := s) hq 2 (by decide)
+          have hRWLt := rWireNode_lt_pfBase R instSize s q (Nat.le_of_lt hq)
           cases hg : (R.verifier instSize).gates[q] with
           | not w =>
               rw [hg] at hqVal hSubQ
@@ -1629,36 +1655,21 @@ private theorem phaseB4_step45_rOut {nA nB nZ instSize K E : Nat} {R : CircuitTF
               have hmW : wF ∈ S := hSubQ _ hS1.1
               have hmAll : wF.imp .falsum ∈ S := hSubQ _ (mem_allSubforms_self _)
               obtain ⟨p1, eQ1, vQ1, nQ1, scQ1, hEqW⟩ := hRWireEq q (Nat.le_of_lt hq) p0 eR0 vR0 hRPrev w hqVal hWSub (by omega) (by omega)
-              obtain ⟨p2, eQ2, vQ2, nQ2, scQ2, hEq0⟩ := pbEquivRefl p1 vQ1 (by omega) (by omega)
-                (hIBBase p1 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
               have hn0 := hNodeR 0 (by decide); rw [hGetQ, hg] at hn0; simp only [Nat.add_zero, ↓reduceIte] at hn0
               have hn1 := hNodeR 1 (by decide); rw [hGetQ, hg] at hn1; simp only [show ¬(1 = 0) by decide, ↓reduceIte] at hn1
               have hn2 := hNodeR 2 (by decide); rw [hGetQ, hg] at hn2; simp only [show ¬(2 = 0) by decide, show ¬(2 = 1) by decide, ↓reduceIte] at hn2
-              have hF0 := p2.hasImp_fixed _ _ _ hlt0 hn0
-              have hF1 := p2.hasImp_fixed _ _ _ hlt1 hn1
-              have hF2 := p2.hasImp_fixed _ _ _ hlt2 hn2
-              have hGAll : p2.HasImp (nodeOf (wF.imp .falsum)) (nodeOf wF) 0 := by
-                have h := (hG _ hmAll).2; dsimp only [GoldenNode] at h
-                simp only [hmW, hFalsum, and_self, ↓reduceIte] at h; rw [← h0Eq]
-                exact h.mono (e1.trans (e2.trans (e3.trans (eR0.trans (eQ1.trans eQ2)))))
-              obtain ⟨p3, eQ3, vQ3, nQ3, scQ3, hEqN⟩ := pbEquivImp p2 vQ2 (by omega) (by omega) hF0 hGAll
-                (hIBBase p2 _ (hRWLt w hqVal)) ((hG _ hmW).1.mono (e1.trans (e2.trans (e3.trans (eR0.trans (eQ1.trans eQ2))))))
-                (hIBBase p2 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-                (hIBBase p2 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-                (hIBBase p2 _ (by dsimp only [DagLayout.pfBase]; omega))
-                ((hG _ hmAll).1.mono (e1.trans (e2.trans (e3.trans (eR0.trans (eQ1.trans eQ2)))))) (hEqW.mono eQ2) hEq0
-              obtain ⟨p4, eQ4, vQ4, nQ4, scQ4, hT1⟩ := pbTopImpEquiv p3 vQ3 (by omega) (by omega) (hF1.mono eQ3)
-                (hIBBase p3 _ (by dsimp only [DagLayout.pfBase]; omega)) (hIBBase p3 _ (by dsimp only [DagLayout.pfBase]; omega))
-              obtain ⟨p5, eQ5, vQ5, nQ5, scQ5, hT2⟩ := pbTopImpEquiv p4 vQ4 (by omega) (by omega) ((hF2.mono eQ3).mono eQ4)
-                (hIBBase p4 _ (by dsimp only [DagLayout.pfBase]; omega)) (hIBBase p4 _ (by dsimp only [DagLayout.pfBase]; omega))
-              obtain ⟨p6, eQ6, vQ6, nQ6, scQ6, hTr1⟩ := pbEquivTrans p5 vQ5 (by omega) (by omega)
-                (hIBBase p5 _ (by dsimp only [DagLayout.pfBase]; omega)) (hIBBase p5 _ (by dsimp only [DagLayout.pfBase]; omega))
-                hT2 (hT1.mono eQ5)
-              obtain ⟨p7, eQ7, vQ7, nQ7, scQ7, hEqOut⟩ := pbEquivTrans p6 vQ6 (by omega) (by omega)
-                (hIBBase p6 _ (by dsimp only [DagLayout.pfBase]; omega))
-                ((hG _ hmAll).1.mono (e1.trans (e2.trans (e3.trans (eR0.trans (eQ1.trans (eQ2.trans (eQ3.trans (eQ4.trans (eQ5.trans eQ6))))))))))
-                hTr1 (((hEqN.mono eQ4).mono eQ5).mono eQ6)
-              exact ⟨p7, eQ1.trans (eQ2.trans (eQ3.trans (eQ4.trans (eQ5.trans (eQ6.trans eQ7))))), vQ7, by omega, by omega, hEqOut⟩
+              have hGp1 := hGExt (eR0.trans eQ1)
+              obtain ⟨p3, eQ3, vQ3, nQ3, scQ3, hEqN⟩ := pbEquiv_neg p1 vQ1 (by omega) (by omega)
+                (p1.hasImp_fixed _ _ _ hlt0 hn0) (goldenNeg_of hFalsum hGp1 hmW hmAll)
+                (inBounds_rBase_add p1 hq 0 (by decide)) (hGp1 _ hmAll).1
+                (hIBBase p1 _ (hRWLt w hqVal)) (hGp1 _ hmW).1 hEqW
+              have eQ13 := eQ1.trans eQ3
+              have hGp3 := hGExt (eR0.trans eQ13)
+              obtain ⟨p7, eQ7, vQ7, nQ7, scQ7, hEqOut⟩ := pbChainTop2 p3 vQ3 (by omega) (by omega)
+                (p3.hasImp_fixed _ _ _ hlt1 hn1) (p3.hasImp_fixed _ _ _ hlt2 hn2)
+                (inBounds_rBase_add p3 hq 0 (by decide)) (inBounds_rBase_add p3 hq 1 (by decide))
+                (inBounds_rBase_add p3 hq 2 (by decide)) (hGp3 _ hmAll).1 hEqN
+              exact ⟨p7, eQ13.trans eQ7, vQ7, by omega, by omega, hEqOut⟩
           | and lw rw_ =>
               rw [hg] at hqVal hSubQ
               simp only [InterpGate.valid, Bool.and_eq_true] at hqVal
@@ -1678,43 +1689,20 @@ private theorem phaseB4_step45_rOut {nA nB nZ instSize K E : Nat} {R : CircuitTF
               obtain ⟨p1, eQ1, vQ1, nQ1, scQ1, hEqL⟩ := hRWireEq q (Nat.le_of_lt hq) p0 eR0 vR0 hRPrev lw hqVal.1 hLSub (by omega) (by omega)
               obtain ⟨p2, eQ2, vQ2, nQ2, scQ2, hEqR⟩ := hRWireEq q (Nat.le_of_lt hq) p1 (eR0.trans eQ1) vQ1
                 (fun j hj => (hRPrev j hj).mono eQ1) rw_ hqVal.2 hRSub (by omega) (by omega)
-              obtain ⟨p3, eQ3, vQ3, nQ3, scQ3, hEq0⟩ := pbEquivRefl p2 vQ2 (by omega) (by omega)
-                (hIBBase p2 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-              let e03 := eQ1.trans (eQ2.trans eQ3)
+              let eQ12 := eQ1.trans eQ2
               have hn0 := hNodeR 0 (by decide); rw [hGetQ, hg] at hn0; simp only [Nat.add_zero, ↓reduceIte] at hn0
               have hn1 := hNodeR 1 (by decide); rw [hGetQ, hg] at hn1; simp only [show ¬(1 = 0) by decide, ↓reduceIte] at hn1
               have hn2 := hNodeR 2 (by decide); rw [hGetQ, hg] at hn2; simp only [show ¬(2 = 0) by decide, show ¬(2 = 1) by decide, ↓reduceIte] at hn2
-              have hF0 := p3.hasImp_fixed _ _ _ hlt0 hn0
-              have hF1 := p3.hasImp_fixed _ _ _ hlt1 hn1
-              have hF2 := p3.hasImp_fixed _ _ _ hlt2 hn2
-              let eFull := e1.trans (e2.trans (e3.trans (eR0.trans e03)))
-              have hGNR : p3.HasImp (nodeOf (rF.imp .falsum)) (nodeOf rF) 0 := by
-                have h := (hG _ hmNR).2; dsimp only [GoldenNode] at h; simp only [hmR, hFalsum, and_self, ↓reduceIte] at h
-                rw [← h0Eq]; exact h.mono eFull
-              have hGLR : p3.HasImp (nodeOf (lF.imp (rF.imp .falsum))) (nodeOf lF) (nodeOf (rF.imp .falsum)) := by
-                have h := (hG _ hmLR).2; dsimp only [GoldenNode] at h; simp only [hmL, hmNR, and_self, ↓reduceIte] at h
-                exact h.mono eFull
-              have hGAll : p3.HasImp (nodeOf ((lF.imp (rF.imp .falsum)).imp .falsum)) (nodeOf (lF.imp (rF.imp .falsum))) 0 := by
-                have h := (hG _ hmAll).2; dsimp only [GoldenNode] at h; simp only [hmLR, hFalsum, and_self, ↓reduceIte] at h
-                rw [← h0Eq]; exact h.mono eFull
-              obtain ⟨p4, eQ4, vQ4, nQ4, scQ4, hEqNR⟩ := pbEquivImp p3 vQ3 (by omega) (by omega) hF0 hGNR
-                (hIBBase p3 _ (hRWLt rw_ hqVal.2)) ((hG _ hmR).1.mono eFull)
-                (hIBBase p3 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-                (hIBBase p3 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-                (hIBBase p3 _ (by dsimp only [DagLayout.pfBase]; omega)) ((hG _ hmNR).1.mono eFull) (hEqR.mono eQ3) hEq0
-              obtain ⟨p5, eQ5, vQ5, nQ5, scQ5, hEqLR⟩ := pbEquivImp p4 vQ4 (by omega) (by omega) (hF1.mono eQ4) (hGLR.mono eQ4)
-                (hIBBase p4 _ (hRWLt lw hqVal.1)) ((hG _ hmL).1.mono (eFull.trans eQ4))
-                (hIBBase p4 _ (by dsimp only [DagLayout.pfBase]; omega)) ((hG _ hmNR).1.mono (eFull.trans eQ4))
-                (hIBBase p4 _ (by dsimp only [DagLayout.pfBase]; omega)) ((hG _ hmLR).1.mono (eFull.trans eQ4))
-                (hEqL.mono (eQ2.trans (eQ3.trans eQ4))) hEqNR
-              obtain ⟨p6, eQ6, vQ6, nQ6, scQ6, hEqOut⟩ := pbEquivImp p5 vQ5 (by omega) (by omega)
-                ((hF2.mono eQ4).mono eQ5) ((hGAll.mono eQ4).mono eQ5)
-                (hIBBase p5 _ (by dsimp only [DagLayout.pfBase]; omega)) ((hG _ hmLR).1.mono (eFull.trans (eQ4.trans eQ5)))
-                (hIBBase p5 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-                (hIBBase p5 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-                (hIBBase p5 _ (by dsimp only [DagLayout.pfBase]; omega)) ((hG _ hmAll).1.mono (eFull.trans (eQ4.trans eQ5)))
-                hEqLR ((hEq0.mono eQ4).mono eQ5)
-              exact ⟨p6, e03.trans (eQ4.trans (eQ5.trans eQ6)), vQ6, by omega, by omega, hEqOut⟩
+              have hGp2 := hGExt (eR0.trans eQ12)
+              obtain ⟨p6, eQ6, vQ6, nQ6, scQ6, hEqOut⟩ := pbEquiv_and p2 vQ2 (by omega) (by omega)
+                (p2.hasImp_fixed _ _ _ hlt0 hn0) (p2.hasImp_fixed _ _ _ hlt1 hn1) (p2.hasImp_fixed _ _ _ hlt2 hn2)
+                (goldenNeg_of hFalsum hGp2 hmR hmNR) (goldenImp_of hGp2 hmL hmNR hmLR) (goldenNeg_of hFalsum hGp2 hmLR hmAll)
+                (hIBBase p2 _ (hRWLt lw hqVal.1)) (hIBBase p2 _ (hRWLt rw_ hqVal.2))
+                (inBounds_rBase_add p2 hq 0 (by decide)) (inBounds_rBase_add p2 hq 1 (by decide))
+                (inBounds_rBase_add p2 hq 2 (by decide))
+                (hGp2 _ hmL).1 (hGp2 _ hmR).1 (hGp2 _ hmNR).1 (hGp2 _ hmLR).1 (hGp2 _ hmAll).1
+                (hEqL.mono eQ2) hEqR
+              exact ⟨p6, eQ12.trans eQ6, vQ6, by omega, by omega, hEqOut⟩
           | or lw rw_ =>
               rw [hg] at hqVal hSubQ
               simp only [InterpGate.valid, Bool.and_eq_true] at hqVal
@@ -1732,38 +1720,25 @@ private theorem phaseB4_step45_rOut {nA nB nZ instSize K E : Nat} {R : CircuitTF
               obtain ⟨p1, eQ1, vQ1, nQ1, scQ1, hEqL⟩ := hRWireEq q (Nat.le_of_lt hq) p0 eR0 vR0 hRPrev lw hqVal.1 hLSub (by omega) (by omega)
               obtain ⟨p2, eQ2, vQ2, nQ2, scQ2, hEqR⟩ := hRWireEq q (Nat.le_of_lt hq) p1 (eR0.trans eQ1) vQ1
                 (fun j hj => (hRPrev j hj).mono eQ1) rw_ hqVal.2 hRSub (by omega) (by omega)
-              obtain ⟨p3, eQ3, vQ3, nQ3, scQ3, hEq0⟩ := pbEquivRefl p2 vQ2 (by omega) (by omega)
-                (hIBBase p2 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-              let e03 := eQ1.trans (eQ2.trans eQ3)
+              let eQ12 := eQ1.trans eQ2
               have hn0 := hNodeR 0 (by decide); rw [hGetQ, hg] at hn0; simp only [Nat.add_zero, ↓reduceIte] at hn0
               have hn1 := hNodeR 1 (by decide); rw [hGetQ, hg] at hn1; simp only [show ¬(1 = 0) by decide, ↓reduceIte] at hn1
               have hn2 := hNodeR 2 (by decide); rw [hGetQ, hg] at hn2; simp only [show ¬(2 = 0) by decide, show ¬(2 = 1) by decide, ↓reduceIte] at hn2
-              have hF0 := p3.hasImp_fixed _ _ _ hlt0 hn0
-              have hF1 := p3.hasImp_fixed _ _ _ hlt1 hn1
-              have hF2 := p3.hasImp_fixed _ _ _ hlt2 hn2
-              let eFull := e1.trans (e2.trans (e3.trans (eR0.trans e03)))
-              have hGNL : p3.HasImp (nodeOf (lF.imp .falsum)) (nodeOf lF) 0 := by
-                have h := (hG _ hmNL).2; dsimp only [GoldenNode] at h; simp only [hmL, hFalsum, and_self, ↓reduceIte] at h
-                rw [← h0Eq]; exact h.mono eFull
-              have hGAll : p3.HasImp (nodeOf ((lF.imp .falsum).imp rF)) (nodeOf (lF.imp .falsum)) (nodeOf rF) := by
-                have h := (hG _ hmAll).2; dsimp only [GoldenNode] at h; simp only [hmNL, hmR, and_self, ↓reduceIte] at h
-                exact h.mono eFull
-              obtain ⟨p4, eQ4, vQ4, nQ4, scQ4, hEqNL⟩ := pbEquivImp p3 vQ3 (by omega) (by omega) hF0 hGNL
-                (hIBBase p3 _ (hRWLt lw hqVal.1)) ((hG _ hmL).1.mono eFull)
-                (hIBBase p3 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-                (hIBBase p3 0 (by dsimp only [DagLayout.pfBase, DagLayout.rBase, DagLayout.yNegBase, DagLayout.uNegBase, DagLayout.yBase, DagLayout.fwdBase]; omega))
-                (hIBBase p3 _ (by dsimp only [DagLayout.pfBase]; omega)) ((hG _ hmNL).1.mono eFull) (hEqL.mono (eQ2.trans eQ3)) hEq0
-              obtain ⟨p5, eQ5, vQ5, nQ5, scQ5, hEqOr⟩ := pbEquivImp p4 vQ4 (by omega) (by omega) (hF1.mono eQ4) (hGAll.mono eQ4)
-                (hIBBase p4 _ (by dsimp only [DagLayout.pfBase]; omega)) ((hG _ hmNL).1.mono (eFull.trans eQ4))
-                (hIBBase p4 _ (hRWLt rw_ hqVal.2)) ((hG _ hmR).1.mono (eFull.trans eQ4))
-                (hIBBase p4 _ (by dsimp only [DagLayout.pfBase]; omega)) ((hG _ hmAll).1.mono (eFull.trans eQ4))
-                hEqNL (hEqR.mono (eQ3.trans eQ4))
-              obtain ⟨p6, eQ6, vQ6, nQ6, scQ6, hT2⟩ := pbTopImpEquiv p5 vQ5 (by omega) (by omega) ((hF2.mono eQ4).mono eQ5)
-                (hIBBase p5 _ (by dsimp only [DagLayout.pfBase]; omega)) (hIBBase p5 _ (by dsimp only [DagLayout.pfBase]; omega))
-              obtain ⟨p7, eQ7, vQ7, nQ7, scQ7, hEqOut⟩ := pbEquivTrans p6 vQ6 (by omega) (by omega)
-                (hIBBase p6 _ (by dsimp only [DagLayout.pfBase]; omega)) ((hG _ hmAll).1.mono (eFull.trans (eQ4.trans (eQ5.trans eQ6))))
-                hT2 (hEqOr.mono eQ6)
-              exact ⟨p7, e03.trans (eQ4.trans (eQ5.trans (eQ6.trans eQ7))), vQ7, by omega, by omega, hEqOut⟩
+              have hGp2 := hGExt (eR0.trans eQ12)
+              obtain ⟨p5, eQ5, vQ5, nQ5, scQ5, hEqOr⟩ := pbEquiv_or p2 vQ2 (by omega) (by omega)
+                (p2.hasImp_fixed _ _ _ hlt0 hn0) (p2.hasImp_fixed _ _ _ hlt1 hn1)
+                (goldenNeg_of hFalsum hGp2 hmL hmNL) (goldenImp_of hGp2 hmNL hmR hmAll)
+                (hIBBase p2 _ (hRWLt lw hqVal.1)) (hIBBase p2 _ (hRWLt rw_ hqVal.2))
+                (inBounds_rBase_add p2 hq 0 (by decide)) (inBounds_rBase_add p2 hq 1 (by decide))
+                (hGp2 _ hmL).1 (hGp2 _ hmR).1 (hGp2 _ hmNL).1 (hGp2 _ hmAll).1
+                (hEqL.mono eQ2) hEqR
+              have eQ15 := eQ12.trans eQ5
+              have hGp5 := hGExt (eR0.trans eQ15)
+              obtain ⟨p7, eQ7, vQ7, nQ7, scQ7, hEqOut⟩ := pbChainTop1 p5 vQ5 (by omega) (by omega)
+                (p5.hasImp_fixed _ _ _ hlt2 hn2)
+                (inBounds_rBase_add p5 hq 1 (by decide)) (inBounds_rBase_add p5 hq 2 (by decide))
+                (hGp5 _ hmAll).1 hEqOr
+              exact ⟨p7, eQ15.trans eQ7, vQ7, by omega, by omega, hEqOut⟩
         obtain ⟨p1, eQ, vQ, nQ, scQ, hEqQ⟩ := hStepQ
         refine ⟨p1, eR0.trans eQ, vQ,
           Nat.le_trans nQ (by rw [Nat.mul_succ, ← Nat.add_assoc]; exact Nat.add_le_add_right nR0 360),
@@ -1954,16 +1929,7 @@ private theorem deriveAClausesLoop {nA nB nZ instSize M E : Nat} {R : CircuitTFN
       obtain ⟨ab, _, iAB, _, hImpAB, _, _, _, hStepAB, _⟩ := hEq1
       obtain ⟨p2, iC, e2, v2, n2, sc2, hC⟩ := pbMP p1 v1 (by omega) hImpAB (hU.mono e1) hStepAB
       have e02 : pb0.Ext p2 := e1.trans e2
-      have hG2 : ∀ φ ∈ S, GoldenNode S cGates extDefs activeX activeZ y p2 nodeOf φ := fun φ hφ => by
-        have h := hG φ hφ; refine ⟨h.1.mono e02, ?_⟩
-        cases φ with
-        | falsum => exact h.2
-        | var _ => exact h.2
-        | imp a b =>
-            dsimp only [GoldenNode] at h ⊢
-            by_cases hab : a ∈ S ∧ b ∈ S
-            · simp only [hab, and_self, ↓reduceIte] at h ⊢; exact h.2.mono e02
-            · simp only [hab, ↓reduceIte] at h ⊢; exact h.2
+      have hG2 := goldenMono e02 hG
       obtain ⟨p3, e3, v3, n3, sc3, hRest⟩ := ih r1.1 (Nat.le_trans hZGs hP1.1)
         (fun d hd => hcsA d (List.mem_cons_of_mem c hd))
         (fun d hd => hcsMem d (List.mem_cons_of_mem c hd))
@@ -2015,16 +1981,7 @@ private theorem deriveBClausesLoop {nA nB nZ instSize M E : Nat} {R : CircuitTFN
         activeX activeZ hZLen hZMem y z nodeOf pb0 hv0 hG hZCh c
         (hcsB c List.mem_cons_self) (hcsMem c List.mem_cons_self) (hSat c List.mem_cons_self)
         (by omega) (by omega)
-      have hG1 : ∀ φ ∈ S, GoldenNode S cGates extDefs activeX activeZ y p1 nodeOf φ := fun φ hφ => by
-        have h := hG φ hφ; refine ⟨h.1.mono e1, ?_⟩
-        cases φ with
-        | falsum => exact h.2
-        | var _ => exact h.2
-        | imp a b =>
-            dsimp only [GoldenNode] at h ⊢
-            by_cases hab : a ∈ S ∧ b ∈ S
-            · simp only [hab, and_self, ↓reduceIte] at h ⊢; exact h.2.mono e1
-            · simp only [hab, ↓reduceIte] at h ⊢; exact h.2
+      have hG1 := goldenMono e1 hG
       obtain ⟨p2, e2, v2, n2, sc2, hRest⟩ := ih p1 v1 hG1
         (fun j hj => by rw [e1.1]; exact hZCh j hj)
         (fun d hd => hcsB d (List.mem_cons_of_mem c hd))
@@ -2038,20 +1995,108 @@ private theorem deriveBClausesLoop {nA nB nZ instSize M E : Nat} {R : CircuitTFN
         · exact ⟨iC, hC.mono e2⟩
         · exact hRest d hd'
 
+private theorem mul_add_const_le_lin {A B s c1 c2 : Nat} (hAB : B * A ≤ s) (hB : B ≤ s) :
+    (c1 * A + c2) * B ≤ c1 * s + c2 * s := by
+  rw [Nat.add_mul, Nat.mul_assoc, Nat.mul_comm A B]
+  have h1 := Nat.mul_le_mul_left c1 hAB
+  have h2 := Nat.mul_le_mul_left c2 hB
+  omega
+private theorem const_add_mul_le_sq {A B s c1 c2 : Nat} (hAB : B * A ≤ s * s) (hB : B ≤ s) :
+    (c1 + c2 * A) * B ≤ c1 * s + c2 * (s * s) := by
+  rw [Nat.add_mul, Nat.mul_assoc, Nat.mul_comm A B]
+  have h1 := Nat.mul_le_mul_left c1 hB
+  have h2 := Nat.mul_le_mul_left c2 hAB
+  omega
+
+section BSide
+variable {nA nB nZ : Nat} (R : CircuitTFNP)
+  (F : BoundedDepthFregeAndInterpolation.SplitCNF nA nB nZ) (π : EFTFNPProof R F.toCNF) (s0 : Nat)
+  (S : List (FregeFormula (((nA + nB + nZ) + R.outLen π.instSize +
+    (efTFNPCombined R π.instSize π.fwd π.bwd).gates.length) + π.soundDeriv.extCount)))
+  (hFalsumS : .falsum ∈ S) (activeX : List (Fin nA)) (activeZ : List (Fin nZ)) (aGates : List (AGateDesc nZ))
+  (hTplS : ∀ φ ∈ collectStepsTemplates π.soundDeriv.extDefs [] π.soundDeriv.steps, φ ∈ S)
+  (hSpineS : ∀ φ ∈ disjSpine (((List.finRange F.toCNF.length).map fun i =>
+    (liftFormula π.soundDeriv.extCount (wireToFrege (efTFNPCombined R π.instSize π.fwd π.bwd).gates.length
+      ((efTFNPCombined R π.instSize π.fwd π.bwd).outputs.getD (1 + i.val) (.const false))),
+     liftFormula π.soundDeriv.extCount (liftClause (R.outLen π.instSize)
+       (efTFNPCombined R π.instSize π.fwd π.bwd).gates.length F.toCNF[i.val]))).map fun p => fregeAnd p.1 p.2.neg), φ ∈ S)
+  (hDisjS : ∀ p ∈ ((List.finRange F.toCNF.length).map fun i =>
+    (liftFormula π.soundDeriv.extCount (wireToFrege (efTFNPCombined R π.instSize π.fwd π.bwd).gates.length
+      ((efTFNPCombined R π.instSize π.fwd π.bwd).outputs.getD (1 + i.val) (.const false))),
+     liftFormula π.soundDeriv.extCount (liftClause (R.outLen π.instSize)
+       (efTFNPCombined R π.instSize π.fwd π.bwd).gates.length F.toCNF[i.val]))), ∀ φ ∈ goalDisjunctNodes p.1 p.2, φ ∈ S)
+  (z : Assignment nZ) (y : Assignment nB)
+include hFalsumS hTplS hSpineS hDisjS
+
+private theorem splitReduce_B_phase56
+    (nodeOf : FregeFormula (((nA + nB + nZ) + R.outLen π.instSize +
+      (efTFNPCombined R π.instSize π.fwd π.bwd).gates.length) + π.soundDeriv.extCount) → Nat)
+    (pb4 : DagPB R π.instSize (s0 + 1)) (hv4 : pb4.Valid)
+    (haCh4 : pb4.aChild = fun i => (aGates.getD i (.fixed 1 1)).evalChildren z)
+    (hG4 : ∀ φ ∈ S, GoldenNode S (efTFNPCombined R π.instSize π.fwd π.bwd).gates
+      π.soundDeriv.extDefs activeX activeZ y pb4 nodeOf φ)
+    (hHyps4 : ∀ φ ∈ gateEquivHyps (efTFNPCombined R π.instSize π.fwd π.bwd).gates ++
+      [wireToFrege (efTFNPCombined R π.instSize π.fwd π.bwd).gates.length
+        ((efTFNPCombined R π.instSize π.fwd π.bwd).outputs.getD 0 (.const false))],
+      ∃ idx, pb4.HasStep idx (nodeOf (liftFormula π.soundDeriv.extCount φ)))
+    (hClauses4 : ∀ c ∈ F.clausesA ++ F.clausesB, ∃ idx, pb4.HasStep idx
+      (nodeOf (liftFormula π.soundDeriv.extCount (liftClause (R.outLen π.instSize)
+        (efTFNPCombined R π.instSize π.fwd π.bwd).gates.length c))))
+    (hN4 : pb4.pfNodes.length + (6 * π.soundDeriv.steps.length + 35 * F.toCNF.length) ≤
+      dagBudgetConst * ((s0 + 1) * (s0 + 1)))
+    (hS4 : pb4.steps.length + (5 * π.soundDeriv.steps.length + 25 * F.toCNF.length) <
+      dagBudgetConst * ((s0 + 1) * (s0 + 1))) :
+    ∃ wB : Assignment ((concreteEFTFNPCanonPair R).witnessLenB (encodeSliceLen π.instSize s0)),
+      ((concreteEFTFNPCanonPair R).verifierB (encodeSliceLen π.instSize s0)).eval
+        (concatAssign wB ((mkEncCircuit (s0 + 1) (encodeSliceLen π.instSize s0) aGates).evalAssign z)) = true := by
+  let instSize := π.instSize; let W_R := R.outLen instSize; let K := F.toCNF.length
+  let C := efTFNPCombined R instSize π.fwd π.bwd; let M := C.gates.length
+  let E := π.soundDeriv.extCount; let L := π.soundDeriv.steps.length
+  let s := s0 + 1; let m := encodeSliceLen instSize s0
+  let goalPairs := (List.finRange K).map fun i =>
+    (liftFormula E (wireToFrege M (C.outputs.getD (1 + i.val) (.const false))),
+     liftFormula E (liftClause W_R M F.toCNF[i.val]))
+  have hsPos : 0 < s := Nat.succ_pos s0
+  have h8s : 8 * (s * s) ≤ m := eight_sq_le_encodeSliceLen instSize s0
+  obtain ⟨pb5, e5, v5, n5, sc5, hRun5⟩ := phaseB5_soundDeriv C.gates
+    (gateEquivHyps C.gates ++ [wireToFrege M (C.outputs.getD 0 (.const false))])
+    π.soundDeriv.extDefs S hFalsumS activeX activeZ y nodeOf pb4 hv4 hG4 hHyps4
+    π.soundDeriv.steps [] (fun _ h => by cases h) hTplS π.soundDeriv.valid
+    (by clear * - hN4; omega) (by clear * - hS4; omega)
+  have hLPos : 0 < L := by
+    cases hs : π.soundDeriv.steps with
+    | nil => exact False.elim (π.soundDeriv.nonempty hs)
+    | cons _ _ => simp [L, hs]
+  obtain ⟨iGoal, hGoal5⟩ := hRun5 (L - 1) (by rw [efRun_length]; dsimp only [L]; simp; omega)
+  rw [π.soundDeriv.last_eq] at hGoal5
+  have hGoalEq : liftFormula E (efTFNPGoalDisj F.toCNF π.fwd π.bwd) =
+      fregeDisj (goalPairs.map fun p => fregeAnd p.1 p.2.neg) := by
+    dsimp only [efTFNPGoalDisj, goalPairs]
+    rw [liftFormula_fregeDisj, List.map_map, List.map_map]
+    exact congrArg fregeDisj (List.map_congr_left fun _ _ => rfl)
+  rw [hGoalEq] at hGoal5
+  have hClauses5 : ∀ p ∈ goalPairs, ∃ idx, pb5.HasStep idx (nodeOf p.2) := fun p hp => by
+    obtain ⟨i, _, rfl⟩ := List.mem_map.mp hp
+    obtain ⟨idx, hIdx⟩ := hClauses4 _ (List.getElem_mem i.isLt)
+    exact ⟨idx, hIdx.mono e5⟩
+  have hGL : goalPairs.length = K := by simp [goalPairs]
+  obtain ⟨pb6, iBot, e6, v6, n6, sc6, hBot⟩ := phaseB6_peelGoal C.gates π.soundDeriv.extDefs S hFalsumS
+    activeX activeZ y nodeOf goalPairs hSpineS hDisjS pb5 v5 (goldenMono e5 hG4) hClauses5 hGoal5
+    (by rw [hGL]; clear * - n5 hN4; omega) (by rw [hGL]; clear * - sc5 hS4; omega)
+  have hStepsLt : pb6.steps.length < dagBudgetConst * (s * s) := by
+    rw [hGL] at sc6; dsimp only [s]; clear * - sc6 sc5 hS4; omega
+  obtain ⟨wB, hwB⟩ := DagPB.toWitB_valid hsPos h8s pb6 ((mkEncCircuit s m aGates).evalAssign z) v6
+    (fun i hi k hk isR => by rw [mkEncCircuit_eval_zChildBit s m hsPos h8s aGates z i hi k hk isR, (e5.trans e6).1, haCh4])
+    hStepsLt ⟨iBot, hBot⟩
+  exact verifierB_at_encodeSliceLen R instSize s0 wB ((mkEncCircuit s m aGates).evalAssign z) h8s hwB
+
 /-- B-side reduction helper with abstract `S`, `activeX`, `activeZ`, `aGates`, and `s0`:
 executes Phases B0–B6 and emits a valid witness for `(concreteEFTFNPCanonPair R).verifierB m`. -/
-private theorem splitReduce_B_side {nA nB nZ : Nat} (R : CircuitTFNP)
-    (F : BoundedDepthFregeAndInterpolation.SplitCNF nA nB nZ)
-    (π : EFTFNPProof R F.toCNF)
-    (s0 : Nat)
-    (S : List (FregeFormula (((nA + nB + nZ) + R.outLen π.instSize +
-      (efTFNPCombined R π.instSize π.fwd π.bwd).gates.length) + π.soundDeriv.extCount)))
+private theorem splitReduce_B_side
     (hSortedS : IsKeySorted ((nA + nB + nZ) + R.outLen π.instSize) S)
-    (hLitS : IsLitClosed S) (hFalsumS : .falsum ∈ S)
-    (activeX : List (Fin nA)) (activeZ : List (Fin nZ))
+    (hLitS : IsLitClosed S)
     (hXMem : ∀ v : Fin nA, FregeFormula.var ⟨v.val, by omega⟩ ∈ S → v ∈ activeX)
     (hZMem : ∀ v : Fin nZ, FregeFormula.var ⟨nA + nB + v.val, by omega⟩ ∈ S → v ∈ activeZ)
-    (aGates : List (AGateDesc nZ))
     (hZPrefA : activeZ.length ≤ aGates.length ∧
       ∀ (j : Nat) (hj : j < activeZ.length), aGates.getD j (.fixed 1 1) = .zBit activeZ[j])
     (haGatesPref : ∀ i, i < (conjNodesA (s0 + 1)
@@ -2078,21 +2123,6 @@ private theorem splitReduce_B_side {nA nB nZ : Nat} (R : CircuitTFNP)
     (hClMemS : ∀ c ∈ F.toCNF,
       liftFormula π.soundDeriv.extCount
         (liftClause (R.outLen π.instSize) (efTFNPCombined R π.instSize π.fwd π.bwd).gates.length c) ∈ S)
-    (hTplS : ∀ φ ∈ collectStepsTemplates π.soundDeriv.extDefs [] π.soundDeriv.steps, φ ∈ S)
-    (hSpineS : ∀ φ ∈ disjSpine (((List.finRange F.toCNF.length).map fun i =>
-      (liftFormula π.soundDeriv.extCount
-        (wireToFrege (efTFNPCombined R π.instSize π.fwd π.bwd).gates.length
-          ((efTFNPCombined R π.instSize π.fwd π.bwd).outputs.getD (1 + i.val) (.const false))),
-       liftFormula π.soundDeriv.extCount
-        (liftClause (R.outLen π.instSize) (efTFNPCombined R π.instSize π.fwd π.bwd).gates.length
-          F.toCNF[i.val]))).map fun p => fregeAnd p.1 p.2.neg), φ ∈ S)
-    (hDisjS : ∀ p ∈ ((List.finRange F.toCNF.length).map fun i =>
-      (liftFormula π.soundDeriv.extCount
-        (wireToFrege (efTFNPCombined R π.instSize π.fwd π.bwd).gates.length
-          ((efTFNPCombined R π.instSize π.fwd π.bwd).outputs.getD (1 + i.val) (.const false))),
-       liftFormula π.soundDeriv.extCount
-        (liftClause (R.outLen π.instSize) (efTFNPCombined R π.instSize π.fwd π.bwd).gates.length
-          F.toCNF[i.val]))), ∀ φ ∈ goalDisjunctNodes p.1 p.2, φ ∈ S)
     (hSBounds : activeX.length ≤ S.length ∧ activeZ.length ≤ S.length ∧
       S.length ≤ s0 ∧ 40 ≤ s0 ∧
       F.clausesA.length * S.length ≤ s0 ∧ F.clausesA.length ≤ s0 ∧ F.clausesB.length ≤ s0 ∧
@@ -2100,7 +2130,7 @@ private theorem splitReduce_B_side {nA nB nZ : Nat} (R : CircuitTFNP)
       R.outLen π.instSize ≤ s0 ∧ (R.verifier π.instSize).gates.length ≤ s0 ∧
       (efTFNPCombined R π.instSize π.fwd π.bwd).gates.length ≤ s0 ∧
       π.soundDeriv.steps.length ≤ s0)
-    (z : Assignment nZ) (y : Assignment nB) (hy : F.evalB y z = true) :
+    (hy : F.evalB y z = true) :
     ∃ wB : Assignment ((concreteEFTFNPCanonPair R).witnessLenB (encodeSliceLen π.instSize s0)),
       ((concreteEFTFNPCanonPair R).verifierB (encodeSliceLen π.instSize s0)).eval
         (concatAssign wB ((mkEncCircuit (s0 + 1) (encodeSliceLen π.instSize s0) aGates).evalAssign z)) = true := by
@@ -2120,12 +2150,8 @@ private theorem splitReduce_B_side {nA nB nZ : Nat} (R : CircuitTFNP)
   let resConj := conjNodesA s resA.1 resA.2
   let finalOut := resConj.2
   let verOut := wireToFrege M (C.outputs.getD 0 (.const false))
-  let goalPairs := (List.finRange K).map fun i =>
-    (liftFormula E (wireToFrege M (C.outputs.getD (1 + i.val) (.const false))),
-     liftFormula E (liftClause W_R M F.toCNF[i.val]))
   obtain ⟨hXL, hZL, hSL, h40, hFAS, hFAL, hFBL, hKL, hFwdL, hInstL, hWRL, hVRL, hML, hLL⟩ := hSBounds
   have hsPos : 0 < s := Nat.succ_pos s0
-  have h8s : 8 * (s * s) ≤ m := eight_sq_le_encodeSliceLen instSize s0
   have hgs0Len : gs0.length = activeZ.length := by simp [gs0]
   have hP1 := compileClausesAList_prefix S s activeX activeZ gs0 F.clausesA
   have hP2 := conjNodesA_prefix s resA.1 resA.2 hP1.2.2.2
@@ -2150,10 +2176,14 @@ private theorem splitReduce_B_side {nA nB nZ : Nat} (R : CircuitTFNP)
     have hget : C.gates.getD k (.not (.const false)) = C.gates[k] := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk', Option.getD_some]
     rw [hget]; exact hIn
+  have hSL' : S.length ≤ s := Nat.le_trans hSL (Nat.le_succ s0)
+  have hXL' : activeX.length ≤ s := Nat.le_trans hXL hSL'
+  have hZL' : activeZ.length ≤ s := Nat.le_trans hZL hSL'
+  have hMLC : C.gates.length ≤ s := Nat.le_trans hML (Nat.le_succ s0)
   let resAlloc := allocActiveNodes S C.gates π.soundDeriv.extDefs activeX activeZ y pbInit
-  have hAlloc := allocActiveNodes_spec S hSortedS (by omega) (by omega) C.gates rfl
+  have hAlloc := allocActiveNodes_spec S hSortedS hSL' hsPos C.gates rfl
     (efTFNPCombined_wf π.fwd_wf π.bwd_wf).2 π.soundDeriv.extDefs π.soundDeriv.extLen
-    π.soundDeriv.extValid activeX activeZ y (by omega) (by omega) hXMem hZMem hGateCl hExtCl pbInit rfl rfl
+    π.soundDeriv.extValid activeX activeZ y hXL' hZL' hXMem hZMem hGateCl hExtCl pbInit rfl rfl
   set pb0 := resAlloc.1
   set nodeOf := getMemo resAlloc.2
   have hv0 : pb0.Valid := hAlloc.1
@@ -2164,93 +2194,91 @@ private theorem splitReduce_B_side {nA nB nZ : Nat} (R : CircuitTFNP)
   have hG0 : ∀ φ ∈ S, GoldenNode S C.gates π.soundDeriv.extDefs activeX activeZ y pb0 nodeOf φ :=
     hAlloc.2.2.2.2.2
   have hGExt : ∀ {p : DagPB R instSize s}, pb0.Ext p → ∀ φ ∈ S,
-      GoldenNode S C.gates π.soundDeriv.extDefs activeX activeZ y p nodeOf φ := fun he φ hφ => by
-    have h := hG0 φ hφ; refine ⟨h.1.mono he, ?_⟩
-    cases φ with
-    | falsum => exact h.2
-    | var _ => exact h.2
-    | imp a b =>
-        dsimp only [GoldenNode] at h ⊢
-        by_cases hab : a ∈ S ∧ b ∈ S
-        · simp only [hab, and_self, ↓reduceIte] at h ⊢; exact h.2.mono he
-        · simp only [hab, ↓reduceIte] at h ⊢; exact h.2
+      GoldenNode S C.gates π.soundDeriv.extDefs activeX activeZ y p nodeOf φ := fun he => goldenMono he hG0
   -- Budget arithmetic (`s ≥ 41 → 40 * s ≤ s * s`).
-  have hss : 40 * s ≤ s * s := Nat.mul_le_mul_right s (by omega)
-  have hFBS : F.clausesB.length * S.length ≤ s * s := Nat.mul_le_mul (by omega) (by omega)
-  have hBud : 2 * (s * s) + 1600 * s + 200 < dagBudgetConst * (s * s) := by
-    dsimp only [dagBudgetConst]; omega
+  have h5Fwd : 5 * π.fwd.gates.length ≤ 4 * s := by clear * - hFwdL; dsimp only [s]; omega
+  have hss : 40 * s ≤ s * s := Nat.mul_le_mul_right s (by clear * - h40; dsimp only [s]; omega)
+  have hFAS' : F.clausesA.length * S.length ≤ s := Nat.le_trans hFAS (Nat.le_succ s0)
+  have hFAL' : F.clausesA.length ≤ s := Nat.le_trans hFAL (Nat.le_succ s0)
+  have hFBL' : F.clausesB.length ≤ s := Nat.le_trans hFBL (Nat.le_succ s0)
+  have hFBS : F.clausesB.length * S.length ≤ s * s := Nat.mul_le_mul hFBL' hSL'
+  have hBud : 2 * (s * s) + 1600 * s + 200 < dagBudgetConst * (s * s) := by clear * - hss; dsimp only [dagBudgetConst]; omega
+  have hN0S : pb0.pfNodes.length ≤ s := Nat.le_trans hN0 hSL'
   -- Phase B1: emit `.fA`, unwrap `finalOut`, peel `conjNodesA`, and bridge every `A`-clause.
-  obtain ⟨pb1a, iFA, e1a, v1a, n1a, sc1a, hFA⟩ := pbEmit pb0 hv0 (by omega) (.fA (DagLayout.aOutNode s)) rfl
-  obtain ⟨pb1b, iTop, e1b, v1b, n1b, sc1b, hTop⟩ := pbTop pb1a v1a (by omega) (by omega)
+  obtain ⟨pb1a, iFA, e1a, v1a, n1a, sc1a, hFA⟩ := pbEmit pb0 hv0 (by clear * - hS0 hBud; omega) (.fA (DagLayout.aOutNode s)) rfl
+  obtain ⟨pb1b, iTop, e1b, v1b, n1b, sc1b, hTop⟩ := pbTop pb1a v1a (by clear * - hN0S n1a hBud hss; omega) (by clear * - hS0 sc1a hBud; omega)
   have hImpLast : pb1b.HasImp (DagLayout.aOutNode s) 1 finalOut := by
     have hCh : pb1b.aChild (s - 1) = (1, finalOut) := by
       rw [(e1a.trans e1b).1, haCh0]; dsimp only [pbInit, s]; rw [Nat.add_sub_cancel, haGatesLast]; rfl
     have hOutEq : DagLayout.aGateNode s (s - 1) = DagLayout.aOutNode s := by
       dsimp only [DagLayout.aGateNode, DagLayout.aOutNode, s]; omega
     rw [← hOutEq]
-    exact pb1b.hasImp_aGate (s - 1) 1 finalOut (by omega) hCh
-      (by dsimp only [DagLayout.aGateNode]; omega)
-      (by
-        have h1 := hP2.2.2
-        have h2 : (conjNodesA s resA.1 resA.2).1.length ≤ s0 := hgs2LtS
-        dsimp only [DagLayout.aGateNode, s, finalOut, resConj] at h1 h2 ⊢; omega)
-  obtain ⟨pb1c, iFin, e1c, v1c, n1c, sc1c, hFin⟩ :=
-    pbMP pb1b v1b (by omega) hImpLast hTop (hFA.mono e1b)
+    exact pb1b.hasImp_aGate (s - 1) 1 finalOut (by clear * - h40; dsimp only [s]; omega) hCh
+      (by dsimp only [DagLayout.aGateNode]; clear * - h40; dsimp only [s]; omega)
+      (by have h1 := hP2.2.2; have h2 : (conjNodesA s resA.1 resA.2).1.length ≤ s0 := hgs2LtS
+          dsimp only [DagLayout.aGateNode, s, finalOut, resConj] at h1 h2 ⊢; clear * - h1 h2; omega)
+  obtain ⟨pb1c, iFin, e1c, v1c, n1c, sc1c, hFin⟩ := pbMP pb1b v1b (by clear * - hS0 sc1a sc1b hBud; omega) hImpLast hTop (hFA.mono e1b)
   have e01c : pb0.Ext pb1c := e1a.trans (e1b.trans e1c)
   have hResA2Len : resA.2.length = F.clausesA.length := hP1.2.2.1
   obtain ⟨pb1d, e1d, v1d, n1d, sc1d, hPeeled⟩ := peelConjNodesA z resA.1 resA.2 hP1.2.2.2
     (by exact Nat.le_trans hgs2LtS' (Nat.le_succ s0)) pb1c v1c
     (fun i hi => by rw [e01c.1, haCh0]; dsimp only [pbInit]; rw [haGatesPref i hi])
-    hFin (by rw [hResA2Len]; omega) (by rw [hResA2Len]; omega)
+    hFin (by rw [hResA2Len]; clear * - hN0S n1a n1b n1c hFAL' hBud hss; omega)
+    (by rw [hResA2Len]; clear * - hS0 sc1a sc1b sc1c hFAL' hBud hss; omega)
   have e01d : pb0.Ext pb1d := e01c.trans e1d
-  have hMulA1 : (210 * S.length + 12) * F.clausesA.length ≤ 210 * s + 12 * s := by
-    rw [Nat.add_mul, Nat.mul_assoc, Nat.mul_comm S.length F.clausesA.length]
-    have h1 : 210 * (F.clausesA.length * S.length) ≤ 210 * s := Nat.mul_le_mul_left 210 (by omega)
-    have h2 : 12 * F.clausesA.length ≤ 12 * s := Nat.mul_le_mul_left 12 (by omega)
-    omega
-  have hMulA2 : (155 * S.length + 12) * F.clausesA.length ≤ 155 * s + 12 * s := by
-    rw [Nat.add_mul, Nat.mul_assoc, Nat.mul_comm S.length F.clausesA.length]
-    have h1 : 155 * (F.clausesA.length * S.length) ≤ 155 * s := Nat.mul_le_mul_left 155 (by omega)
-    have h2 : 12 * F.clausesA.length ≤ 12 * s := Nat.mul_le_mul_left 12 (by omega)
-    omega
+  have hN1d : pb1d.pfNodes.length ≤ 41 * s + 7 := by clear * - hN0 n1a n1b n1c n1d hSL hFAL hResA2Len; dsimp only [s]; omega
+  have hS1d : pb1d.steps.length ≤ 28 * s + 5 := by clear * - hS0 sc1a sc1b sc1c sc1d hFAL hResA2Len; dsimp only [s]; omega
+  have hMulA1 := mul_add_const_le_lin (c1 := 210) (c2 := 12) hFAS' hFAL'
+  have hMulA2 := mul_add_const_le_lin (c1 := 155) (c2 := 12) hFAS' hFAL'
   obtain ⟨pb1, e1e, v1, n1, sc1, hAClauses⟩ := deriveAClausesLoop S hLitS hFalsumS C.gates
-    π.soundDeriv.extDefs activeX activeZ (by omega) (by omega) hXMem hZMem y z nodeOf gs0
+    π.soundDeriv.extDefs activeX activeZ hXL' hZL' hXMem hZMem y z nodeOf gs0
     (by rw [hgs0Len]) F.clausesA F.onlyXZ
     (fun c hc => hClMemS c (List.mem_append_left _ hc)) (Nat.le_trans hP2.1 (Nat.le_trans hgs2LtS' (Nat.le_succ s0)))
     pb1d v1d (hGExt e01d)
     (fun i hi => by
       rw [e01d.1, haCh0]; dsimp only [pbInit]
       rw [haGatesPref i (Nat.lt_of_lt_of_le hi hP2.1), hP2.2.1 i hi])
-    hPeeled (by omega) (by omega)
+    hPeeled (by clear * - hN1d hMulA1 hBud hss; omega)
+    (by clear * - hS1d hMulA2 hBud hss; omega)
   have e01 : pb0.Ext pb1 := e01d.trans e1e
+  have hN1 : pb1.pfNodes.length ≤ 263 * s + 7 := by clear * - n1 hN1d hMulA1; omega
+  have hS1 : pb1.steps.length ≤ 195 * s + 5 := by clear * - sc1 hS1d hMulA2; omega
   -- Phase B2: derive every satisfied `B`-clause in `F.clausesB`.
-  have hMulB1 : (56 + 2 * S.length) * F.clausesB.length ≤ 56 * s + 2 * (s * s) := by
-    rw [Nat.add_mul, Nat.mul_assoc, Nat.mul_comm S.length F.clausesB.length]
-    have h1 : 56 * F.clausesB.length ≤ 56 * s := Nat.mul_le_mul_left 56 (by omega)
-    have h2 : 2 * (F.clausesB.length * S.length) ≤ 2 * (s * s) := Nat.mul_le_mul_left 2 hFBS
-    omega
-  have hMulB2 : (42 + 2 * S.length) * F.clausesB.length ≤ 42 * s + 2 * (s * s) := by
-    rw [Nat.add_mul, Nat.mul_assoc, Nat.mul_comm S.length F.clausesB.length]
-    have h1 : 42 * F.clausesB.length ≤ 42 * s := Nat.mul_le_mul_left 42 (by omega)
-    have h2 : 2 * (F.clausesB.length * S.length) ≤ 2 * (s * s) := Nat.mul_le_mul_left 2 hFBS
-    omega
+  have hMulB1 := const_add_mul_le_sq (c1 := 56) (c2 := 2) hFBS hFBL'
+  have hMulB2 := const_add_mul_le_sq (c1 := 42) (c2 := 2) hFBS hFBL'
   obtain ⟨pb2, e2, v2, n2, sc2, hBClauses⟩ := deriveBClausesLoop S hLitS hFalsumS C.gates
-    π.soundDeriv.extDefs activeX activeZ (by omega) hZMem y z nodeOf pb1 v1 (hGExt e01)
+    π.soundDeriv.extDefs activeX activeZ hZL' hZMem y z nodeOf pb1 v1 (hGExt e01)
     (fun j hj => by rw [e01.1, haCh0]; dsimp only [pbInit]; rw [hZPrefA.2 j hj]; rfl)
     F.clausesB F.onlyYZ (fun c hc => hClMemS c (List.mem_append_right _ hc))
-    (fun c hc => List.all_eq_true.mp hy c hc) (by omega) (by omega)
+    (fun c hc => List.all_eq_true.mp hy c hc)
+    (by clear * - hN1 hMulB1 hBud hss; omega)
+    (by clear * - hS1 hMulB2 hBud hss; omega)
   have e02 : pb0.Ext pb2 := e01.trans e2
+  have hN2 : pb2.pfNodes.length ≤ 2 * (s * s) + 319 * s + 7 := by clear * - n2 hN1 hMulB1; omega
+  have hS2 : pb2.steps.length ≤ 2 * (s * s) + 237 * s + 5 := by clear * - sc2 hS1 hMulB2; omega
   -- Phase B3: derive all gate-equivalence hypotheses of `C`.
   obtain ⟨pb3, e3, v3, n3, sc3, hGateHyps⟩ := phaseB3_gateEquivHyps C.gates S hFalsumS
     π.soundDeriv.extDefs activeX activeZ y nodeOf hGateSub pb2 v2 (hGExt e02)
-    (by omega) (by omega)
+    (by clear * - hN2 hMLC hBud hss; omega)
+    (by clear * - hS2 hMLC hBud hss; omega)
   have e03 : pb0.Ext pb3 := e02.trans e3
+  have hN3 : pb3.pfNodes.length ≤ 2 * (s * s) + 369 * s + 7 := by clear * - n3 hN2 hMLC; omega
+  have hS3 : pb3.steps.length ≤ 2 * (s * s) + 277 * s + 5 := by clear * - sc3 hS2 hMLC; omega
   -- Phase B4: derive `verOut` from `.fR (rNodeIdx R instSize s)`.
+  have hFwd2S : 2 * π.fwd.gates.length ≤ s := Nat.le_trans hFwdL (Nat.le_succ s0)
+  have hInstS : π.instSize ≤ s := Nat.le_trans hInstL (Nat.le_succ s0)
+  have hWRS : R.outLen π.instSize ≤ s := Nat.le_trans hWRL (Nat.le_succ s0)
+  have hVRS : (R.verifier π.instSize).gates.length ≤ s := Nat.le_trans hVRL (Nat.le_succ s0)
   obtain ⟨pb4, iVer, e4, v4, n4, sc4, hVerStep⟩ := phaseB4_verOut π.fwd π.fwd_wf π.bwd S hFalsumS
-    π.soundDeriv.extDefs activeX activeZ y (by omega) (by omega) (by omega)
+    π.soundDeriv.extDefs activeX activeZ y hXL' hZL' h5Fwd
     hXMem hZMem hGateSub hVerSub nodeOf pb3 v3 (by rw [e03.2.1, hfCh0]) (hGExt e03)
-    (by omega) (by omega)
+    (by clear * - hN3 hFwd2S hInstS hWRS hVRS hBud; omega)
+    (by clear * - hS3 hFwd2S hInstS hWRS hVRS hBud; omega)
   have e04 : pb0.Ext pb4 := e03.trans e4
+  have hN4 : pb4.pfNodes.length ≤ 2 * (s * s) + 1284 * s + 87 := by
+    clear * - n4 hN3 hFwd2S hInstS hWRS hVRS; omega
+  have hS4 : pb4.steps.length ≤ 2 * (s * s) + 957 * s + 65 := by
+    clear * - sc4 hS3 hFwd2S hInstS hWRS hVRS; omega
   -- Phase B5: replay `π.soundDeriv` to prove the goal disjunction.
   have hHyps4 : ∀ φ ∈ gateEquivHyps C.gates ++ [verOut],
       ∃ idx, pb4.HasStep idx (nodeOf (liftFormula E φ)) := fun φ hφ => by
@@ -2259,47 +2287,22 @@ private theorem splitReduce_B_side {nA nB nZ : Nat} (R : CircuitTFNP)
       exact ⟨idx, hIdx.mono e4⟩
     · obtain rfl := List.mem_singleton.mp hV'
       exact ⟨iVer, hVerStep⟩
-  obtain ⟨pb5, e5, v5, n5, sc5, hRun5⟩ := phaseB5_soundDeriv C.gates (gateEquivHyps C.gates ++ [verOut])
-    π.soundDeriv.extDefs S hFalsumS activeX activeZ y nodeOf pb4 v4 (hGExt e04) hHyps4
-    π.soundDeriv.steps [] (fun _ h => by cases h) hTplS π.soundDeriv.valid
-    (by omega) (by omega)
-  have e05 : pb0.Ext pb5 := e04.trans e5
-  have hLPos : 0 < L := by
-    cases hs : π.soundDeriv.steps with
-    | nil => exact False.elim (π.soundDeriv.nonempty hs)
-    | cons _ _ => simp [L, hs]
-  obtain ⟨iGoal, hGoal5⟩ := hRun5 (L - 1) (by rw [efRun_length]; dsimp only [L]; simp; omega)
-  rw [π.soundDeriv.last_eq] at hGoal5
-  have hGoalEq : liftFormula E (efTFNPGoalDisj F.toCNF π.fwd π.bwd) =
-      fregeDisj (goalPairs.map fun p => fregeAnd p.1 p.2.neg) := by
-    dsimp only [efTFNPGoalDisj, goalPairs]
-    rw [liftFormula_fregeDisj, List.map_map, List.map_map]
-    apply congrArg fregeDisj
-    apply List.map_congr_left
-    intro i _
-    rfl
-  rw [hGoalEq] at hGoal5
-  -- Phase B6: peel the goal disjunction using the proven `A`-clauses and `B`-clauses to reach node `0`.
-  have hClauses5 : ∀ p ∈ goalPairs, ∃ idx, pb5.HasStep idx (nodeOf p.2) := fun p hp => by
-    obtain ⟨i, _, rfl⟩ := List.mem_map.mp hp
-    have hcMem : F.toCNF[i.val] ∈ F.clausesA ++ F.clausesB := List.getElem_mem i.isLt
-    rcases List.mem_append.mp hcMem with hA' | hB'
+  have hLS : π.soundDeriv.steps.length ≤ s := Nat.le_trans hLL (Nat.le_succ s0)
+  have hKS : K ≤ s := Nat.le_trans hKL (Nat.le_succ s0)
+  have hClauses4 : ∀ c ∈ F.clausesA ++ F.clausesB, ∃ idx, pb4.HasStep idx
+      (nodeOf (liftFormula E (liftClause W_R M c))) := fun c hc => by
+    rcases List.mem_append.mp hc with hA' | hB'
     · obtain ⟨idx, hIdx⟩ := hAClauses _ hA'
-      exact ⟨idx, hIdx.mono (e2.trans (e3.trans (e4.trans e5)))⟩
+      exact ⟨idx, hIdx.mono (e2.trans (e3.trans e4))⟩
     · obtain ⟨idx, hIdx⟩ := hBClauses _ hB'
-      exact ⟨idx, hIdx.mono (e3.trans (e4.trans e5))⟩
-  have hGL : goalPairs.length = K := by simp [goalPairs]
-  obtain ⟨pb6, iBot, e6, v6, n6, sc6, hBot⟩ := phaseB6_peelGoal C.gates π.soundDeriv.extDefs S hFalsumS
-    activeX activeZ y nodeOf goalPairs hSpineS hDisjS pb5 v5 (hGExt e05) hClauses5 hGoal5
-    (by rw [hGL]; omega) (by rw [hGL]; omega)
-  have e06 : pb0.Ext pb6 := e05.trans e6
-  have hStepsLt : pb6.steps.length < dagBudgetConst * (s * s) := by rw [hGL] at sc6; omega
-  obtain ⟨wB, hwB⟩ := DagPB.toWitB_valid hsPos h8s pb6
-    ((mkEncCircuit s m aGates).evalAssign z) v6
-    (fun i hi k hk isR => by
-      rw [mkEncCircuit_eval_zChildBit s m hsPos h8s aGates z i hi k hk isR, e06.1, haCh0])
-    hStepsLt ⟨iBot, hBot⟩
-  exact verifierB_at_encodeSliceLen R instSize s0 wB ((mkEncCircuit s m aGates).evalAssign z) h8s hwB
+      exact ⟨idx, hIdx.mono (e3.trans e4)⟩
+  -- Phase B6: peel the goal disjunction using the proven `A`-clauses and `B`-clauses to reach node `0`.
+  exact splitReduce_B_phase56 R F π s0 S hFalsumS activeX activeZ aGates hTplS hSpineS hDisjS z y
+    nodeOf pb4 v4 (by rw [e04.1, haCh0]) (hGExt e04) hHyps4 hClauses4
+    (by dsimp only [s] at hN4 hBud ⊢; clear * - hN4 hLS hKS hBud; omega)
+    (by dsimp only [s] at hS4 hBud ⊢; clear * - hS4 hLS hKS hBud; omega)
+
+end BSide
 
 /-- Pure arithmetic polynomial upper bound on `encodeSliceLen instSize s0` for `poly_split_reduce`. -/
 private theorem poly_split_reduce_m_bound
@@ -2323,37 +2326,26 @@ private theorem poly_split_reduce_m_bound
   have hPiLePow : piSize + 1 ≤ (piSize + 1) ^ k0 := by
     calc piSize + 1 = (piSize + 1) ^ 1 := (Nat.pow_one _).symm
       _ ≤ (piSize + 1) ^ k0 := Nat.pow_le_pow_right (Nat.succ_pos _) (by dsimp only [k0]; omega)
-  have hWRLe : W_R ≤ D * (piSize + 1) ^ k0 := by
-    have h2 : (instSize + 1) ^ kW ≤ (piSize + 1) ^ k0 :=
-      Nat.le_trans (Nat.pow_le_pow_left (by omega) kW)
-        (Nat.pow_le_pow_right (Nat.succ_pos _) (by dsimp only [k0]; omega))
-    exact Nat.le_trans hW (Nat.le_trans (Nat.mul_le_mul_left cW h2)
-      (Nat.mul_le_mul_right _ (by dsimp only [D]; omega)))
-  have hVRLe : V_R ≤ D * (piSize + 1) ^ k0 := by
-    have h2 : (instSize + 1) ^ kV ≤ (piSize + 1) ^ k0 :=
-      Nat.le_trans (Nat.pow_le_pow_left (by omega) kV)
-        (Nat.pow_le_pow_right (Nat.succ_pos _) (by dsimp only [k0]; omega))
-    exact Nat.le_trans hV (Nat.le_trans (Nat.mul_le_mul_left cV h2)
-      (Nat.mul_le_mul_right _ (by dsimp only [D]; omega)))
+  have hPowDom : ∀ {x c k : Nat}, k ≤ k0 → c ≤ D → x ≤ c * (instSize + 1) ^ k → x ≤ D * (piSize + 1) ^ k0 :=
+    fun hk hc hx => Nat.le_trans hx (Nat.le_trans (Nat.mul_le_mul_left _ (Nat.le_trans
+      (Nat.pow_le_pow_left (by omega) _) (Nat.pow_le_pow_right (Nat.succ_pos _) hk))) (Nat.mul_le_mul_right _ hc))
+  have hWRLe : W_R ≤ D * (piSize + 1) ^ k0 := hPowDom (by dsimp only [k0]; omega) (by dsimp only [D]; omega) hW
+  have hVRLe : V_R ≤ D * (piSize + 1) ^ k0 := hPowDom (by dsimp only [k0]; omega) (by dsimp only [D]; omega) hV
   have hMLe : M ≤ (2 * D + 2) * (piSize + 1) ^ k0 := by
     have hEq : 2 * (piSize + 1) ^ k0 + D * (piSize + 1) ^ k0 + D * (piSize + 1) ^ k0 =
-        (2 * D + 2) * (piSize + 1) ^ k0 := by
-      rw [← Nat.add_mul, ← Nat.add_mul]; exact congrArg (· * (piSize + 1) ^ k0) (by omega)
+        (2 * D + 2) * (piSize + 1) ^ k0 := by rw [← Nat.add_mul, ← Nat.add_mul]; exact congrArg (· * _) (by omega)
     omega
   have hSLePow : sLen ≤ (330 * D + 500) * (piSize + 1) ^ k0 := by
     have hMul1 : 160 * ((2 * D + 2) * (piSize + 1) ^ k0) = (320 * D + 320) * (piSize + 1) ^ k0 := by
-      rw [← Nat.mul_assoc]; exact congrArg (· * (piSize + 1) ^ k0) (by omega)
+      rw [← Nat.mul_assoc]; exact congrArg (· * _) (by omega)
     have hMul2 : 4 * (D * (piSize + 1) ^ k0) = (4 * D) * (piSize + 1) ^ k0 := by rw [← Nat.mul_assoc]
     have hEq : (320 * D + 320) * (piSize + 1) ^ k0 + (4 * D) * (piSize + 1) ^ k0 +
         104 * (piSize + 1) ^ k0 ≤ (330 * D + 500) * (piSize + 1) ^ k0 := by
       rw [← Nat.add_mul, ← Nat.add_mul]; exact Nat.mul_le_mul_right _ (by omega)
     omega
   have hFAsLe : faLen * sLen ≤ (330 * D + 500) * (piSize + 1) ^ (k0 + 1) := by
-    calc faLen * sLen
-        ≤ (piSize + 1) * ((330 * D + 500) * (piSize + 1) ^ k0) := Nat.mul_le_mul (by omega) hSLePow
-      _ = (330 * D + 500) * ((piSize + 1) ^ k0 * (piSize + 1)) := by
-          rw [Nat.mul_comm (piSize + 1), Nat.mul_assoc]
-      _ = (330 * D + 500) * (piSize + 1) ^ (k0 + 1) := by rw [← Nat.pow_succ]
+    calc faLen * sLen ≤ (piSize + 1) * ((330 * D + 500) * (piSize + 1) ^ k0) := Nat.mul_le_mul (by omega) hSLePow
+      _ = (330 * D + 500) * (piSize + 1) ^ (k0 + 1) := by rw [Nat.mul_comm (piSize + 1), Nat.mul_assoc, ← Nat.pow_succ]
   have hPowK0Le : (piSize + 1) ^ k0 ≤ (piSize + 1) ^ (k0 + 1) :=
     Nat.pow_le_pow_right (Nat.succ_pos _) (Nat.le_succ k0)
   have hSumLe : instSize + s0 + 1 ≤ B0 * (piSize + 1) ^ (k0 + 1) := by
@@ -2578,9 +2570,9 @@ private theorem splitReduce_from_active {nA nB nZ : Nat} (R : CircuitTFNP)
       (Nat.le_trans hSBounds.1 (Nat.le_trans hSBounds.2.2.1 (Nat.le_succ s0))) hXMem hZMem
       aGates hZPrefA haGatesPref haGatesLast hgs2LtS z x hx
   · rintro z ⟨y, hy⟩
-    exact splitReduce_B_side R F π s0 S hSortedS hLitS hFalsumS activeX activeZ hXMem hZMem
-      aGates hZPrefA haGatesPref haGatesLast hgs2LtS hGateSub hVerSub hExtCl hClMemS hTplS
-      hSpineS hDisjS hSBounds z y hy
+    exact splitReduce_B_side R F π s0 S hFalsumS activeX activeZ aGates hTplS hSpineS hDisjS z y
+      hSortedS hLitS hXMem hZMem hZPrefA haGatesPref haGatesLast hgs2LtS hGateSub hVerSub hExtCl
+      hClMemS hSBounds hy
 
 /-- Assemble the raw active formula list for `(F, π)` as an irreducible top-level definition so
 downstream `topoSort` / `splitReduce_of_S` calls never unfold it during `whnf`. -/

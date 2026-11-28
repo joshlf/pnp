@@ -42,8 +42,6 @@ open PNP.CircuitClosureOracle
 open PNP.CircuitClosureCollapse
 open PNP.OracleComplexityClasses
 
-set_option maxHeartbeats 800000
-
 section FastMeta
 open Lean Meta Elab Tactic
 private def unfoldEx (bwd : Bool) : TacticM Unit := do
@@ -213,25 +211,25 @@ private theorem evalGates_prefix_step (A : Word → Bool) (z : Word) :
         gvals = evalGates A z gs acc)
   | [], acc, gvals, hlen, htk => by
       have heq : gvals = acc := by
-        have hl : acc.length = gvals.length := by simpa using hlen.symm
-        simpa [hl] using htk
+        have hl : acc.length = gvals.length := hlen.symm
+        simpa only [hl, List.take_length] using htk
       simp [evalGates, heq]
   | g :: gs, acc, gvals, hlen, htk => by
       let acc' := acc ++ [g.eval A z acc]
-      have hlen_lt : acc.length < gvals.length := by simp at hlen; omega
+      have hlen_lt : acc.length < gvals.length := by simp only [List.length_cons] at hlen; omega
       constructor
       · intro hall
-        have h0 := hall 0 (by simp)
+        have h0 := hall 0 (Nat.zero_lt_succ _)
         simp only [Nat.add_zero, List.getElem_cons_zero, htk, OracleCircuit.lookup,
           List.getElem?_eq_getElem hlen_lt, Option.getD_some] at h0
         have htk' : gvals.take acc'.length = acc' := by
           dsimp [acc']
           rw [List.length_append, List.length_singleton, List.take_succ_eq_append_getElem hlen_lt, htk, h0]
-        have hlen' : gvals.length = acc'.length + gs.length := by simp [acc'] at hlen ⊢; omega
+        have hlen' : gvals.length = acc'.length + gs.length := by simp only [acc', List.length_append, List.length_singleton]; simp only [List.length_cons] at hlen; omega
         refine (evalGates_prefix_step A z gs acc' gvals hlen' htk').mp fun j hj => ?_
-        have hsucc := hall (j + 1) (by simp [hj])
-        have heq_idx : acc.length + (j + 1) = acc'.length + j := by simp [acc']; omega
-        simpa [heq_idx] using hsucc
+        have hsucc := hall (j + 1) (Nat.succ_lt_succ hj)
+        have heq_idx : acc.length + (j + 1) = acc'.length + j := by simp only [acc', List.length_append, List.length_singleton]; omega
+        simpa only [heq_idx, List.getElem_cons_succ] using hsucc
       · rintro rfl
         let res := evalGates A z gs acc'
         have hlen_eg : res.length = acc'.length + gs.length := evalGates_length_acc A z gs acc'
@@ -244,18 +242,18 @@ private theorem evalGates_prefix_step (A : Word → Bool) (z : Word) :
             change OracleCircuit.lookup res acc.length = g.eval A z (res.take acc.length)
             have htk0 : res.take acc.length = acc := by
               have h := congrArg (·.take acc.length) htk_eg
-              rw [List.take_take, Nat.min_eq_left (by simp [acc'])] at h
-              simpa [acc'] using h
-            have hlt' : acc.length < acc'.length := by simp [acc']
+              rw [List.take_take, Nat.min_eq_left (by simp only [acc', List.length_append, List.length_singleton, Nat.le_add_right])] at h
+              simpa only [acc', List.take_left] using h
+            have hlt' : acc.length < acc'.length := by simp only [acc', List.length_append, List.length_singleton, Nat.lt_add_one]
             have hget : res[acc.length]? = acc'[acc.length]? := by
               rw [← htk_eg, List.getElem?_take_of_lt hlt']
             rw [htk0]
-            simpa [OracleCircuit.lookup, acc'] using congrArg (Option.getD · false) hget
+            simpa only [OracleCircuit.lookup, acc', List.getElem?_append_right (le_refl _), Nat.sub_self, List.getElem?_cons_zero, Option.getD_some] using congrArg (Option.getD · false) hget
         | succ j =>
-            have hj' : j < gs.length := by simp at hj; exact hj
+            have hj' : j < gs.length := Nat.lt_of_succ_lt_succ hj
             have hstep := ih j hj'
-            have heq_idx : acc.length + (j + 1) = acc'.length + j := by simp [acc']; omega
-            simpa [evalGates, res, heq_idx] using hstep
+            have heq_idx : acc.length + (j + 1) = acc'.length + j := by simp only [acc', List.length_append, List.length_singleton]; omega
+            simpa only [evalGates, res, heq_idx, List.getElem_cons_succ] using hstep
 
 /-- A gate-value word `gvals` satisfies the local topological equations
 `GateConsistent A c z gvals` if and only if it equals the recursive evaluation
@@ -266,17 +264,17 @@ theorem gateConsistent_iff_eq_evalGates (A : Word → Bool) (c : Circuit) (z gva
   simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range]
   constructor
   · rintro ⟨hlen, hall⟩
-    refine (evalGates_prefix_step A z c.gates [] gvals (by simpa using hlen) (by simp)).mp ?_
+    refine (evalGates_prefix_step A z c.gates [] gvals (by simpa only [List.length_nil, Nat.zero_add] using hlen) List.take_zero).mp ?_
     intro j hj
     have hj_some := hall j hj
-    simpa [List.getElem?_eq_getElem hj] using hj_some
+    simpa only [List.getElem?_eq_getElem hj, List.length_nil, Nat.zero_add, Option.getD_some, beq_iff_eq] using hj_some
   · rintro rfl
     have hlen : (evalGates A z c.gates []).length = c.gates.length := by
-      simpa using evalGates_length_acc A z c.gates []
+      simpa only [List.length_nil, Nat.zero_add] using evalGates_length_acc A z c.gates []
     refine ⟨hlen, fun i hi => ?_⟩
     have hall := (evalGates_prefix_step A z c.gates [] (evalGates A z c.gates [])
-      (by simpa using hlen) (by simp)).mpr rfl i hi
-    simpa [List.getElem?_eq_getElem hi] using hall
+      (by simpa only [List.length_nil, Nat.zero_add] using hlen) List.take_zero).mpr rfl i hi
+    simpa only [List.getElem?_eq_getElem hi, List.length_nil, Nat.zero_add, Option.getD_some, beq_iff_eq] using hall
 
 /-- `LocalValid A c z gvals` holds if and only if `z` has length `c.varCount`,
 `gvals` equals `evalGates A z c.gates []`, and the circuit's designated output wire evaluates
@@ -607,6 +605,23 @@ private theorem blankTape_of_unary_zero {qt : Tape} (h : UnaryTape 0 qt) : Blank
   obtain ⟨ql, h1, hql, h2, h3⟩ := h
   exact ⟨by simpa using h1 ▸ hql, h2, h3⟩
 
+private theorem unaryTape_zero_left {qt : Tape} (h : UnaryTape 0 qt) :
+    (bmL qt).2.1 = none ∧ BlankTape (bmL qt) := by
+  obtain ⟨ql, h1, hql, h2, h3⟩ := h
+  simp only [List.replicate_zero, List.nil_append] at h1
+  have h1' : BlankList ql := hql
+  refine ⟨by simp only [BinaryMachine.left, h1, blankList_headD h1'],
+    by simp only [BinaryMachine.left, h1, blankList_tail h1'],
+    by simp only [BinaryMachine.left, h1, blankList_headD h1'],
+    by simp only [BinaryMachine.left]; exact blankList_cons.mpr ⟨h2, h3⟩⟩
+
+private theorem unaryTape_succ_left {n : Nat} {qt : Tape} (h : UnaryTape (n + 1) qt) :
+    (bmL qt).2.1 = some true ∧ UnaryTape n (bmW none (bmL qt)) := by
+  obtain ⟨ql, h1, hql, h2, h3⟩ := h
+  refine ⟨by simp only [BinaryMachine.left, h1, List.replicate_succ, List.cons_append, List.head?_cons, Option.getD_some],
+    ql, by simp only [BinaryMachine.write, BinaryMachine.left, h1, List.replicate_succ, List.cons_append, List.tail_cons],
+    hql, rfl, by simp only [BinaryMachine.write, BinaryMachine.left]; exact blankList_cons.mpr ⟨h2, h3⟩⟩
+
 private def TapeAt (ls : List Symbol) (cur : List Symbol) (t : Tape) : Prop :=
   ∃ rt, BlankList rt ∧ t = (ls, (cur ++ rt).head?.getD none, (cur ++ rt).tail)
 
@@ -680,18 +695,18 @@ private theorem skipBlk_spec {p : Program} {base next : Nat} (A : Word → Bool)
       have hh : w.2.1 = none := tapeAt_head_cons hw
       have hstep : run p A 1 (base, (w, qt)) = (next, (bmR w, qt)) :=
         subprog_work_wRow 0 2 A hsub (Nat.add_zero base).symm (dt rfl) rfl
-          (by simp [hh]) hnext (dt rfl) rfl
-      exact ⟨1, Nat.le_refl _, BinaryMachine.right w, hstep, by simpa using tapeAt_right_cons hw⟩
+          (by rw [hh]) hnext (dt rfl) rfl
+      exact ⟨1, Nat.le_refl _, BinaryMachine.right w, hstep, tapeAt_right_cons hw⟩
   | cons b bs ih =>
       intro ls rest w qt hw
-      have hw' : TapeAt ls (some b :: (bs.map some ++ (none :: rest))) w := by simpa using hw
+      have hw' : TapeAt ls (some b :: (bs.map some ++ (none :: rest))) w := hw
       have hh : w.2.1 = some b := tapeAt_head_cons hw'
       have hbase := subprog_base_lt hsub (dt rfl)
       have h1 : run p A 1 (base, (w, qt)) = (base, (bmR w, qt)) :=
         subprog_work_wRow 0 2 A hsub (Nat.add_zero base).symm (dt rfl) rfl
-          (by cases b <;> simp [hh]) hbase (dt rfl) rfl
+          (by cases b <;> simp only [hh]) hbase (dt rfl) rfl
       obtain ⟨t₂, ht₂, w₂, hrun₂, htw₂⟩ := ih (some b :: ls) rest (bmR w) qt (tapeAt_right_cons hw')
-      refine ⟨1 + t₂, by simp; omega, w₂, ?_, ?_⟩
+      refine ⟨1 + t₂, by simp only [List.length_cons]; omega, w₂, ?_, ?_⟩
       · rchain [h1, hrun₂]
       · simpa [List.reverse_cons, List.map_append, List.append_assoc] using htw₂
 
@@ -724,7 +739,7 @@ private theorem rewindScan_spec {p : Program} {base next : Nat} (A : Word → Bo
       have hstep : run p A 1 (base + 1, (bmL w, qt)) =
           (next, (bmW none (bmL w), qt)) :=
         subprog_work_wRow 1 3 A hsub rfl (dt rfl) rfl
-          (by simp [hh]) hnext (dt rfl) rfl
+          (by rw [hh]) hnext (dt rfl) rfl
       exact ⟨1, by omega, _, hstep, by simpa using tapeAt_write_cons hwL⟩
   | cons b bs ih =>
       intro ls' cur w qt hls' hw
@@ -735,9 +750,9 @@ private theorem rewindScan_spec {p : Program} {base next : Nat} (A : Word → Bo
       have hstep : run p A 1 (base + 1, (bmL w, qt)) =
           (base + 1, (bmL (bmL w), qt)) :=
         subprog_work_wRow 1 1 A hsub rfl (dt rfl) rfl
-          (by cases b <;> simp [hh]) hb1 (dt rfl) rfl
+          (by cases b <;> simp only [hh]) hb1 (dt rfl) rfl
       obtain ⟨t₂, ht₂, w₂, hrun₂, htw₂⟩ := ih ls' (some b :: cur) (bmL w) qt hls' hwL
-      refine ⟨1 + t₂, by simp; omega, w₂, ?_, ?_⟩
+      refine ⟨1 + t₂, by simp only [List.length_cons]; omega, w₂, ?_, ?_⟩
       · rchain [hstep, hrun₂]
       · simpa [List.reverse_cons, List.map_append, List.append_assoc] using htw₂
 
@@ -755,7 +770,7 @@ private theorem rewindBlk_spec {p : Program} {base next : Nat} (A : Word → Boo
       hb1 (dt rfl) rfl
   obtain ⟨t₂, ht₂, w₂, hrun₂, htw₂⟩ :=
     rewindScan_spec A hsub hnext blk.reverse ls' (none :: rest) w qt hls' hw
-  refine ⟨1 + t₂, by simp at ht₂; omega, w₂, ?_, ?_⟩
+  refine ⟨1 + t₂, by simp only [List.length_reverse] at ht₂; omega, w₂, ?_, ?_⟩
   · rchain [h1, hrun₂]
   · simpa [List.reverse_reverse, List.append_assoc] using htw₂
 
@@ -793,11 +808,11 @@ private theorem readUnaryBlk_loop {p : Program} {base next rej : Nat} (A : Word 
       have hh : w.2.1 = none := tapeAt_head_cons hw
       have h1 : run p A 1 (base, (w, qt)) = (rej, (bmW (some false) w, qt)) :=
         subprog_work_wRow 0 4 A hsub (Nat.add_zero base).symm (dt rfl) rfl
-          (by simp [hh]) hrej (dt rfl) rfl
+          (by rw [hh]) hrej (dt rfl) rfl
       exact ⟨1, by omega, _, qt, h1⟩
   | cons b bs ih =>
       intro acc ls rest w qt hls hw hqt
-      have hw' : TapeAt ls (some b :: (bs.map some ++ (none :: rest))) w := by simpa using hw
+      have hw' : TapeAt ls (some b :: (bs.map some ++ (none :: rest))) w := hw
       have hh : w.2.1 = some b := tapeAt_head_cons hw'
       have hb0 := subprog_base_lt hsub (dt rfl)
       have hb1 := subprog_state_lt 1 hsub (dt rfl)
@@ -809,7 +824,7 @@ private theorem readUnaryBlk_loop {p : Program} {base next rej : Nat} (A : Word 
           dsimp only [parseUnary]
           have s1 : run p A 1 (base, (w, qt)) = (base + 4, (bmW none w, qt)) :=
             subprog_work_wRow 0 3 A hsub (Nat.add_zero base).symm (dt rfl) rfl
-              (by simp [hh]) hb4 (dt rfl) rfl
+              (by rw [hh]) hb4 (dt rfl) rfl
           have s2 : run p A 1 (base + 4, (bmW none w, qt)) =
               (next, (bmR (bmW none w), qt)) :=
             subprog_work_jump 4 2 A hsub rfl (dt rfl) rfl
@@ -822,7 +837,7 @@ private theorem readUnaryBlk_loop {p : Program} {base next rej : Nat} (A : Word 
       | true =>
           have s1 : run p A 1 (base, (w, qt)) = (base + 1, (bmW none w, qt)) :=
             subprog_work_wRow 0 3 A hsub (Nat.add_zero base).symm (dt rfl) rfl
-              (by simp [hh]) hb1 (dt rfl) rfl
+              (by rw [hh]) hb1 (dt rfl) rfl
           let w1 := bmR (bmW none w)
           have s2 : run p A 1 (base + 1, (bmW none w, qt)) = (base + 2, (w1, qt)) :=
             subprog_work_jump 1 2 A hsub rfl (dt rfl) rfl
@@ -848,7 +863,7 @@ private theorem readUnaryBlk_loop {p : Program} {base next rej : Nat} (A : Word 
               rw [hp] at hrec
               simp only [parseUnary, hp, Option.map_none]
               obtain ⟨t₂, ht₂, wf, qtf, hrun₂⟩ := hrec
-              refine ⟨4 + t₂, by simp; omega, wf, qtf, ?_⟩
+              refine ⟨4 + t₂, by simp only [List.length_cons]; omega, wf, qtf, ?_⟩
               rchain [h4, hrun₂]
           | some pv =>
               rcases pv with ⟨v, rem'⟩
@@ -884,17 +899,11 @@ private theorem matchLenBlk_spec {p : Program} {base next rej : Nat} (A : Word �
   induction v with
   | zero =>
       intro raw ls rest w qt hw hqt
-      obtain ⟨ql, hq1, hql, hq2, hq3⟩ := hqt
-      simp only [List.replicate_zero, List.nil_append] at hq1
+      obtain ⟨hqL_head, hqL_blank⟩ := unaryTape_zero_left hqt
       have hb1 := subprog_state_lt 1 hsub (dt rfl)
       have s1 : run p A 1 (base, (w, qt)) = (base + 1, (w, bmL qt)) :=
         subprog_query_jump 0 6 A hsub (Nat.add_zero base).symm (dt rfl) rfl
           hb1 (dt rfl) rfl
-      have hqL_head : (bmL qt).2.1 = none := by
-        simp [BinaryMachine.left, hq1, blankList_headD hql]
-      have hqL_blank : BlankTape (bmL qt) := by
-        refine ⟨by simp [BinaryMachine.left, hq1, blankList_tail hql], hqL_head, ?_⟩
-        simp [BinaryMachine.left, hq2, blankList_cons, hq3]
       cases raw with
       | nil =>
           simp only [List.length_nil, ↓reduceIte]
@@ -902,31 +911,29 @@ private theorem matchLenBlk_spec {p : Program} {base next rej : Nat} (A : Word �
           have s2 : run p A 1 (base + 1, (w, bmL qt)) =
               (next, (bmR w, bmL qt)) :=
             subprog_work_matchQRow 1 2 A hsub rfl (dt rfl) rfl
-              (by simp [hqL_head, hw_head]) hnext (dt rfl) rfl
+              (by rw [hqL_head, hw_head]) hnext (dt rfl) rfl
           refine ⟨2, by omega, bmR w, bmL qt, ?_, ?_, hqL_blank⟩
           · exact run2 s1 s2
           · simpa using tapeAt_right_cons hw
       | cons b bs =>
           simp only [List.length_cons, Nat.add_one_ne_zero, ↓reduceIte]
-          have hw' : TapeAt ls (some b :: (bs.map some ++ (none :: rest))) w := by simpa using hw
+          have hw' : TapeAt ls (some b :: (bs.map some ++ (none :: rest))) w := hw
           have hw_head : w.2.1 = some b := tapeAt_head_cons hw'
           have s2 : run p A 1 (base + 1, (w, bmL qt)) =
               (rej, (bmW (some false) w, bmL qt)) :=
             subprog_work_matchQRow 1 4 A hsub rfl (dt rfl) rfl
-              (by cases b <;> simp [hqL_head, hw_head]) hrej (dt rfl) rfl
+              (by cases b <;> simp only [hqL_head, hw_head]) hrej (dt rfl) rfl
           exact ⟨2, by omega, bmW (some false) w, bmL qt,
             run2 s1 s2⟩
   | succ v ih =>
       intro raw ls rest w qt hw hqt
-      obtain ⟨ql, hq1, hql, hq2, hq3⟩ := hqt
+      obtain ⟨hqL_head, hqt'⟩ := unaryTape_succ_left hqt
       have hb0 := subprog_base_lt hsub (dt rfl)
       have hb1 := subprog_state_lt 1 hsub (dt rfl)
       have hb2 := subprog_state_lt 2 hsub (dt rfl)
       have s1 : run p A 1 (base, (w, qt)) = (base + 1, (w, bmL qt)) :=
         subprog_query_jump 0 6 A hsub (Nat.add_zero base).symm (dt rfl) rfl
           hb1 (dt rfl) rfl
-      have hqL_head : (bmL qt).2.1 = some true := by
-        simp [BinaryMachine.left, hq1, List.replicate_succ]
       cases raw with
       | nil =>
           simp only [List.length_nil, Nat.zero_ne_add_one, ↓reduceIte]
@@ -934,25 +941,21 @@ private theorem matchLenBlk_spec {p : Program} {base next rej : Nat} (A : Word �
           have s2 : run p A 1 (base + 1, (w, bmL qt)) =
               (rej, (bmW (some false) w, bmL qt)) :=
             subprog_work_matchQRow 1 4 A hsub rfl (dt rfl) rfl
-              (by simp [hqL_head, hw_head]) hrej (dt rfl) rfl
+              (by rw [hqL_head, hw_head]) hrej (dt rfl) rfl
           exact ⟨2, by omega, bmW (some false) w, bmL qt,
             run2 s1 s2⟩
       | cons b bs =>
-          have hw' : TapeAt ls (some b :: (bs.map some ++ (none :: rest))) w := by simpa using hw
+          have hw' : TapeAt ls (some b :: (bs.map some ++ (none :: rest))) w := hw
           have hw_head : w.2.1 = some b := tapeAt_head_cons hw'
           let qt' := bmW none (bmL qt)
           have s2 : run p A 1 (base + 1, (w, bmL qt)) = (base + 2, (w, qt')) :=
             subprog_query_matchQRow 1 8 A hsub rfl (dt rfl) rfl
-              (by cases b <;> simp [hqL_head, hw_head]) hb2 (dt rfl) rfl
+              (by cases b <;> simp only [hqL_head, hw_head]) hb2 (dt rfl) rfl
           let w1 := bmR w
           have s3 : run p A 1 (base + 2, (w, qt')) = (base, (w1, qt')) :=
             subprog_work_jump 2 2 A hsub rfl (dt rfl) rfl
               hb0 (dt rfl) rfl
           have h3 : run p A 3 (base, (w, qt)) = (base, (w1, qt')) := run3 s1 s2 s3
-          have hqt' : UnaryTape v qt' := by
-            refine ⟨ql, ?_, hql, rfl, ?_⟩
-            · simp [qt', BinaryMachine.write, BinaryMachine.left, hq1, List.replicate_succ]
-            · simp [qt', BinaryMachine.write, BinaryMachine.left, hq2, blankList_cons, hq3]
           have hrec := ih bs (some b :: ls) rest w1 qt' (tapeAt_right_cons hw') hqt'
           by_cases heq : bs.length = v
           · have heq' : (b :: bs).length = v + 1 := by simp [heq]
@@ -996,16 +999,16 @@ private theorem scanToNone_spec {p blk : Program} {base next : Nat} (i : Nat) (A
       intro ls rest w qt hw
       have hh : w.2.1 = none := tapeAt_head_cons hw
       have s1 : run p A 1 (base + i, (w, qt)) = (next, (bmW none w, qt)) :=
-        subprog_work_wRow i 3 A hsub rfl hi hrow (by simp [hh]) hnext (dt rfl) rfl
+        subprog_work_wRow i 3 A hsub rfl hi hrow (by rw [hh]) hnext (dt rfl) rfl
       exact ⟨1, Nat.le_refl _, _, s1, by simpa using tapeAt_write_cons hw⟩
   | cons b bs ih =>
       intro ls rest w qt hw
-      have hw' : TapeAt ls (some b :: (bs.map some ++ (none :: rest))) w := by simpa using hw
+      have hw' : TapeAt ls (some b :: (bs.map some ++ (none :: rest))) w := hw
       have hh : w.2.1 = some b := tapeAt_head_cons hw'
       have s1 : run p A 1 (base + i, (w, qt)) = (base + i, (bmR w, qt)) :=
-        subprog_work_wRow i 2 A hsub rfl hi hrow (by cases b <;> simp [hh]) hst (dt rfl) rfl
+        subprog_work_wRow i 2 A hsub rfl hi hrow (by cases b <;> simp only [hh]) hst (dt rfl) rfl
       obtain ⟨t₂, ht₂, w₂, hrun₂, htw₂⟩ := ih (some b :: ls) rest (bmR w) qt (tapeAt_right_cons hw')
-      refine ⟨1 + t₂, by simp; omega, w₂, ?_, ?_⟩
+      refine ⟨1 + t₂, by simp only [List.length_cons]; omega, w₂, ?_, ?_⟩
       · rchain [s1, hrun₂]
       · simpa [List.reverse_cons, List.map_append, List.append_assoc] using htw₂
 
@@ -1036,28 +1039,23 @@ private theorem indexBlk_spec {p : Program} {base nextF nextT rej : Nat} (A : Wo
           have hh : w.2.1 = none := tapeAt_head_cons hw
           have s1 : run p A 1 (base, (w, qt)) = (rej, (bmW (some false) w, qt)) :=
             subprog_work_wRow 0 4 A hsub (Nat.add_zero base).symm (dt rfl) rfl
-              (by simp [hh]) hrej (dt rfl) rfl
+              (by rw [hh]) hrej (dt rfl) rfl
           exact ⟨1, by omega, _, qt, s1⟩
       | cons b bs =>
           simp only [List.length_cons, Nat.zero_lt_succ, ↓reduceDIte, List.getElem_cons_zero]
-          have hw' : TapeAt ls (some b :: (bs.map some ++ (none :: rest))) w := by simpa using hw
+          have hw' : TapeAt ls (some b :: (bs.map some ++ (none :: rest))) w := hw
           have hh : w.2.1 = some b := tapeAt_head_cons hw'
-          obtain ⟨ql, hq1, hql, hq2, hq3⟩ := hqt
-          simp only [List.replicate_zero, List.nil_append] at hq1
           let qtL := bmL qt
-          have hqL_head : qtL.2.1 = none := by simp [qtL, BinaryMachine.left, hq1, blankList_headD hql]
-          have hqL_blank : BlankTape qtL :=
-            ⟨by simp [qtL, BinaryMachine.left, hq1, blankList_tail hql], hqL_head,
-             by simp [qtL, BinaryMachine.left, hq2, blankList_cons, hq3]⟩
+          obtain ⟨hqL_head, hqL_blank⟩ := unaryTape_zero_left hqt
           have s1 : run p A 1 (base, (w, qt)) = (base + 1, (w, qtL)) :=
             subprog_query_wRow 0 6 A hsub (Nat.add_zero base).symm (dt rfl) rfl
-              (by cases b <;> simp [hh]) hb1 (dt rfl) rfl
+              (by cases b <;> simp only [hh]) hb1 (dt rfl) rfl
           have hsc : ∃ t₃ ≤ bs.length + 1, ∃ wf,
               run p A (1 + t₃) (base + 1, (w, qtL)) = ((if b then nextT else nextF), (wf, qtL)) ∧
               TapeAt (bs.reverse.map some ++ some b :: ls) (none :: rest) wf := by
             have s2 : run p A 1 (base + 1, (w, qtL)) = ((if b then base + 4 else base + 3), (bmR w, qtL)) := by
               cases b <;> exact subprog_work_q0Row 1 2 A hsub rfl (dt rfl) rfl
-                (by simp [hqL_head, hh]) (by assumption) (dt rfl) rfl
+                (by rw [hqL_head, hh]; simp only [Bool.false_eq_true, eq_self, ↓reduceIte]) (by assumption) (dt rfl) rfl
             obtain ⟨t₃, ht₃, wf, hrun₃, hwf⟩ : ∃ t₃ ≤ bs.length + 1, ∃ wf,
                 run p A t₃ ((if b then base + 4 else base + 3), (bmR w, qtL)) =
                   ((if b then nextT else nextF), (wf, qtL)) ∧
@@ -1080,43 +1078,39 @@ private theorem indexBlk_spec {p : Program} {base nextF nextT rej : Nat} (A : Wo
           have hh : w.2.1 = none := tapeAt_head_cons hw
           have s1 : run p A 1 (base, (w, qt)) = (rej, (bmW (some false) w, qt)) :=
             subprog_work_wRow 0 4 A hsub (Nat.add_zero base).symm (dt rfl) rfl
-              (by simp [hh]) hrej (dt rfl) rfl
+              (by rw [hh]) hrej (dt rfl) rfl
           exact ⟨1, by omega, _, qt, s1⟩
       | cons b bs =>
-          have hw' : TapeAt ls (some b :: (bs.map some ++ (none :: rest))) w := by simpa using hw
+          have hw' : TapeAt ls (some b :: (bs.map some ++ (none :: rest))) w := hw
           have hh : w.2.1 = some b := tapeAt_head_cons hw'
-          obtain ⟨ql, hq1, hql, hq2, hq3⟩ := hqt
           let qtL := bmL qt
-          have hqL_head : qtL.2.1 = some true := by simp [qtL, BinaryMachine.left, hq1, List.replicate_succ]
+          obtain ⟨hqL_head, hqt'⟩ := unaryTape_succ_left hqt
           have s1 : run p A 1 (base, (w, qt)) = (base + 1, (w, qtL)) :=
             subprog_query_wRow 0 6 A hsub (Nat.add_zero base).symm (dt rfl) rfl
-              (by cases b <;> simp [hh]) hb1 (dt rfl) rfl
+              (by cases b <;> simp only [hh]) hb1 (dt rfl) rfl
           let qt' := bmW none qtL
           have s2 : run p A 1 (base + 1, (w, qtL)) = (base + 2, (w, qt')) :=
             subprog_query_q0Row 1 8 A hsub rfl (dt rfl) rfl
-              (by simp [hqL_head]) hb2 (dt rfl) rfl
+              (by simp only [qtL, hqL_head]) hb2 (dt rfl) rfl
           let w1 := bmR w
           have s3 : run p A 1 (base + 2, (w, qt')) = (base, (w1, qt')) :=
             subprog_work_jump 2 2 A hsub rfl (dt rfl) rfl
               hb0 (dt rfl) rfl
           have h3 : run p A 3 (base, (w, qt)) = (base, (w1, qt')) := run3 s1 s2 s3
-          have hqt' : UnaryTape idx qt' :=
-            ⟨ql, by simp [qt', qtL, BinaryMachine.write, BinaryMachine.left, hq1, List.replicate_succ],
-             hql, rfl, by simp [qt', qtL, BinaryMachine.write, BinaryMachine.left, hq2, blankList_cons, hq3]⟩
           have hrec := ih bs (some b :: ls) rest w1 qt' (tapeAt_right_cons hw') hqt'
           by_cases hlt : idx < bs.length
           · have hlt' : idx + 1 < (b :: bs).length := by simp [hlt]
             simp only [hlt, ↓reduceDIte] at hrec
             simp only [hlt', ↓reduceDIte, List.getElem_cons_succ]
             obtain ⟨t₂, ht₂, wf, qtf, hrun₂, hwf, hqtf⟩ := hrec
-            refine ⟨3 + t₂, by simp; omega, wf, qtf, ?_, ?_, hqtf⟩
+            refine ⟨3 + t₂, by simp only [List.length_cons]; omega, wf, qtf, ?_, ?_, hqtf⟩
             · rchain [h3, hrun₂]
             · simpa [List.reverse_cons, List.map_append, List.append_assoc] using hwf
           · have hlt' : ¬idx + 1 < (b :: bs).length := by simp [hlt]
             simp only [hlt, ↓reduceDIte] at hrec
             simp only [hlt', ↓reduceDIte]
             obtain ⟨t₂, ht₂, wf, qtf, hrun₂⟩ := hrec
-            refine ⟨3 + t₂, by simp; omega, wf, qtf, ?_⟩
+            refine ⟨3 + t₂, by simp only [List.length_cons]; omega, wf, qtf, ?_⟩
             rchain [h3, hrun₂]
 
 /-- 5-row block: starting ON `[none]` between `gd` and `gt`
@@ -1159,7 +1153,7 @@ private theorem swapGateBlk_spec {p : Program} {base : Nat} {eb : Bool} {next re
       have s2 : run p A 1 (base + 1, (bmR w, qt)) =
           (rej, (bmW (some false) (bmR w), qt)) :=
         subprog_work_wRow 1 4 A hsub rfl (dt rfl) rfl
-          (by simp [hh]) hrej (dt rfl) rfl
+          (by rw [hh]) hrej (dt rfl) rfl
       exact ⟨2, by omega, bmW (some false) (bmR w),
         run2 s1 s2⟩
   | cons b gt' =>
@@ -1172,7 +1166,7 @@ private theorem swapGateBlk_spec {p : Program} {base : Nat} {eb : Bool} {next re
         let w2 := bmW none (bmR w)
         have s2 : run p A 1 (base + 1, (bmR w, qt)) = (base + 2, (w2, qt)) :=
           subprog_work_wRow 1 3 A hsub rfl (dt rfl) rfl
-            (by cases b <;> simp [hh]) hb2 (dt rfl) rfl
+            (by rw [hh]; cases b <;> rfl) hb2 (dt rfl) rfl
         let w3 := bmL w2
         have s3 : run p A 1 (base + 2, (w2, qt)) = (base + 3, (w3, qt)) :=
           subprog_work_jump 2 1 A hsub rfl (dt rfl) rfl
@@ -1409,7 +1403,7 @@ private theorem initScan_spec {p : Program} {base : Nat} (A : Word → Bool)
       have hh : w.2.1 = none := tapeAt_head_cons hw'
       have s1 : run p A 1 (base, (w, qt)) = (base + 1, (bmW none w, qt)) :=
         subprog_work_wRow 0 3 A hsub (Nat.add_zero base).symm (dt rfl) rfl
-          (by simp [hh]) hb1 (dt rfl) rfl
+          (by rw [hh]) hb1 (dt rfl) rfl
       exact ⟨1, Nat.le_refl _, _, s1, by simpa using tapeAt_write_cons (s := none) hw'⟩
   | cons b bs ih =>
       intro ls w qt hw
@@ -1417,9 +1411,9 @@ private theorem initScan_spec {p : Program} {base : Nat} (A : Word → Bool)
       have hh : w.2.1 = some b := tapeAt_head_cons hw'
       have s1 : run p A 1 (base, (w, qt)) = (base, (bmR w, qt)) :=
         subprog_work_wRow 0 2 A hsub (Nat.add_zero base).symm (dt rfl) rfl
-          (by cases b <;> simp [hh]) hb0 (dt rfl) rfl
+          (by cases b <;> simp only [hh]) hb0 (dt rfl) rfl
       obtain ⟨t₂, ht₂, w₂, hrun₂, htw₂⟩ := ih (some b :: ls) (bmR w) qt (tapeAt_right_cons hw')
-      refine ⟨1 + t₂, by simp; omega, w₂, ?_, ?_⟩
+      refine ⟨1 + t₂, by simp only [List.length_cons]; omega, w₂, ?_, ?_⟩
       · rchain [s1, hrun₂]
       · simpa [List.reverse_cons, List.map_append, List.append_assoc] using htw₂
 
@@ -1475,14 +1469,9 @@ private theorem splitAtUnaryBlk_loop {p : Program} {base next rej : Nat} (A : Wo
   induction x with
   | nil =>
       intro accX w_in ls w qt hw hqt
-      obtain ⟨ql, hq1, hql, hq2, hq3⟩ := hqt
-      simp only [List.length_nil, List.replicate_zero, List.nil_append] at hq1
       have hb1 := subprog_state_lt 1 hsub (dt rfl)
       let qtL := bmL qt
-      have hqL_head : qtL.2.1 = none := by simp [qtL, BinaryMachine.left, hq1, blankList_headD hql]
-      have hqL_blank : BlankTape qtL :=
-        ⟨by simp [qtL, BinaryMachine.left, hq1, blankList_tail hql], hqL_head,
-         by simp [qtL, BinaryMachine.left, hq2, blankList_cons, hq3]⟩
+      obtain ⟨hqL_head, hqL_blank⟩ := unaryTape_zero_left hqt
       have s1 : run p A 1 (base, (w, qt)) = (base + 1, (w, qtL)) :=
         subprog_query_jump 0 6 A hsub (Nat.add_zero base).symm (dt rfl) rfl
           hb1 (dt rfl) rfl
@@ -1491,11 +1480,11 @@ private theorem splitAtUnaryBlk_loop {p : Program} {base next rej : Nat} (A : Wo
           have hh : w.2.1 = none := tapeAt_head_cons (by simpa using hw)
           have s2 : run p A 1 (base + 1, (w, qtL)) = (rej, (bmW (some false) w, qtL)) :=
             subprog_work_q0Row 1 4 A hsub rfl (dt rfl) rfl
-              (by simp [hqL_head, hh]) hrej (dt rfl) rfl
+              (by rw [hqL_head, hh]) hrej (dt rfl) rfl
           exact ⟨2, by omega, bmW (some false) w, qtL,
             run2 s1 s2⟩
       | cons bw w₁ =>
-          have hw' : TapeAt (accX.reverse.map some ++ (none :: ls)) (some bw :: (w₁.map some ++ [none])) w := by simpa using hw
+          have hw' : TapeAt (accX.reverse.map some ++ (none :: ls)) (some bw :: (w₁.map some ++ [none])) w := hw
           have hh : w.2.1 = some bw := tapeAt_head_cons hw'
           cases bw with
           | false =>
@@ -1513,28 +1502,24 @@ private theorem splitAtUnaryBlk_loop {p : Program} {base next rej : Nat} (A : Wo
                 run2 s1 s2⟩
   | cons b bs ih =>
       intro accX w_in ls w qt hw hqt
-      obtain ⟨ql, hq1, hql, hq2, hq3⟩ := hqt
       have hb0 := subprog_base_lt hsub (dt rfl)
       have hb1 := subprog_state_lt 1 hsub (dt rfl)
       have hb2 := subprog_state_lt 2 hsub (dt rfl)
-      have hw' : TapeAt (accX.reverse.map some ++ (none :: ls)) (some b :: ((bs ++ w_in).map some ++ [none])) w := by simpa using hw
+      have hw' : TapeAt (accX.reverse.map some ++ (none :: ls)) (some b :: ((bs ++ w_in).map some ++ [none])) w := hw
       let qtL := bmL qt
-      have hqL_head : qtL.2.1 = some true := by simp [qtL, BinaryMachine.left, hq1, List.replicate_succ]
+      obtain ⟨hqL_head, hqt'⟩ := unaryTape_succ_left hqt
       have s1 : run p A 1 (base, (w, qt)) = (base + 1, (w, qtL)) :=
         subprog_query_jump 0 6 A hsub (Nat.add_zero base).symm (dt rfl) rfl
           hb1 (dt rfl) rfl
       let qt' := bmW none qtL
       have s2 : run p A 1 (base + 1, (w, qtL)) = (base + 2, (w, qt')) :=
         subprog_query_q0Row 1 8 A hsub rfl (dt rfl) rfl
-          (by simp [hqL_head]) hb2 (dt rfl) rfl
+          (by simp only [qtL, hqL_head]) hb2 (dt rfl) rfl
       let w1 := bmR w
       have s3 : run p A 1 (base + 2, (w, qt')) = (base, (w1, qt')) :=
         subprog_work_jump 2 2 A hsub rfl (dt rfl) rfl
           hb0 (dt rfl) rfl
       have h3 : run p A 3 (base, (w, qt)) = (base, (w1, qt')) := run3 s1 s2 s3
-      have hqt' : UnaryTape bs.length qt' :=
-        ⟨ql, by simp [qt', qtL, BinaryMachine.write, BinaryMachine.left, hq1, List.replicate_succ],
-         hql, rfl, by simp [qt', qtL, BinaryMachine.write, BinaryMachine.left, hq2, blankList_cons, hq3]⟩
       have hw1 : TapeAt ((accX ++ [b]).reverse.map some ++ (none :: ls))
           ((bs ++ w_in).map some ++ [none]) w1 := by
         simpa [List.reverse_append, List.append_assoc] using tapeAt_right_cons hw'
@@ -1542,17 +1527,17 @@ private theorem splitAtUnaryBlk_loop {p : Program} {base next rej : Nat} (A : Wo
       cases w_in with
       | nil =>
           obtain ⟨t₂, ht₂, wf, qtf, hrun₂⟩ := hrec
-          exact ⟨3 + t₂, by simp; omega, wf, qtf, by rchain [h3, hrun₂]⟩
+          exact ⟨3 + t₂, by simp only [List.length_cons]; omega, wf, qtf, by rchain [h3, hrun₂]⟩
       | cons bw w₁ =>
           cases bw with
           | false =>
               obtain ⟨t₂, ht₂, wf, qtf, hrun₂, hwf, hqtf⟩ := hrec
-              refine ⟨3 + t₂, by simp; omega, wf, qtf, ?_, ?_, hqtf⟩
+              refine ⟨3 + t₂, by simp only [List.length_cons]; omega, wf, qtf, ?_, ?_, hqtf⟩
               · rchain [h3, hrun₂]
               · simpa [List.append_assoc] using hwf
           | true =>
               obtain ⟨t₂, ht₂, wf, qtf, hrun₂⟩ := hrec
-              exact ⟨3 + t₂, by simp; omega, wf, qtf, by rchain [h3, hrun₂]⟩
+              exact ⟨3 + t₂, by simp only [List.length_cons]; omega, wf, qtf, by rchain [h3, hrun₂]⟩
 
 private theorem splitAtUnaryBlk_spec {p : Program} {base next rej : Nat} (A : Word → Bool)
     (hsub : SubprogAt p base (splitAtUnaryBlk base next rej))
@@ -1620,16 +1605,11 @@ private theorem splitZBlk_spec {p : Program} {base next rej : Nat} (A : Word →
           have hh : w.2.1 = none := tapeAt_head_cons (by simpa using hw)
           have s1 : run p A 1 (base, (w, qt)) = (rej, (bmW (some false) w, qt)) :=
             subprog_work_wRow 0 4 A hsub (Nat.add_zero base).symm (dt rfl) rfl
-              (by simp [hh]) hrej (dt rfl) rfl
+              (by rw [hh]) hrej (dt rfl) rfl
           exact ⟨1, by omega, bmW (some false) w, qt, s1⟩
       | cons b₁ ws =>
-          obtain ⟨ql, hq1, hql, hq2, hq3⟩ := hqt
-          simp only [List.replicate_zero, List.nil_append] at hq1
           let qtL := bmL qt
-          have hqL_head : qtL.2.1 = none := by simp [qtL, BinaryMachine.left, hq1, blankList_headD hql]
-          have hqL_blank : BlankTape qtL :=
-            ⟨by simp [qtL, BinaryMachine.left, hq1, blankList_tail hql], hqL_head,
-             by simp [qtL, BinaryMachine.left, hq2, blankList_cons, hq3]⟩
+          obtain ⟨hqL_head, hqL_blank⟩ := unaryTape_zero_left hqt
           have hw' : TapeAt (accZ.reverse.map some ++ (none :: revChain done ls))
               (some b₁ :: (ws.map some ++ [none])) w := by simpa using hw
           have hh : w.2.1 = some b₁ := tapeAt_head_cons hw'
@@ -1641,14 +1621,14 @@ private theorem splitZBlk_spec {p : Program} {base next rej : Nat} (A : Word →
               simp only [extractZ, Nat.zero_le, ↓reduceIte, List.drop_zero]
               have s2 : run p A 1 (base + 1, (w, qtL)) = (rej, (bmW (some false) w, qtL)) :=
                 subprog_work_q0Row 1 4 A hsub rfl (dt rfl) rfl
-                  (by simp [hqL_head, hh]) hrej (dt rfl) rfl
+                  (by rw [hqL_head, hh]) hrej (dt rfl) rfl
               exact ⟨2, by omega, bmW (some false) w, qtL,
                 run2 s1 s2⟩
           | false =>
               let w1 := bmW none w
               have s2 : run p A 1 (base + 1, (w, qtL)) = (base + 3, (w1, qtL)) :=
                 subprog_work_q0Row 1 3 A hsub rfl (dt rfl) rfl
-                  (by simp [hqL_head, hh]) hb3 (dt rfl) rfl
+                  (by rw [hqL_head, hh]) hb3 (dt rfl) rfl
               let w2 := bmR w1
               have s3 : run p A 1 (base + 3, (w1, qtL)) = (base + 4, (w2, qtL)) :=
                 subprog_work_jump 3 2 A hsub rfl (dt rfl) rfl
@@ -1662,11 +1642,11 @@ private theorem splitZBlk_spec {p : Program} {base next rej : Nat} (A : Word →
                   have hh2 : w2.2.1 = none := tapeAt_head_cons (by simpa using hw2)
                   have s4 : run p A 1 (base + 4, (w2, qtL)) = (rej, (bmW (some false) w2, qtL)) :=
                     subprog_work_wRow 4 4 A hsub rfl (dt rfl) rfl
-                      (by simp [hh2]) hrej (dt rfl) rfl
+                      (by rw [hh2]) hrej (dt rfl) rfl
                   exact ⟨4, by omega, bmW (some false) w2, qtL, run4 s1 s2 s3 s4⟩
               | cons b₂ gvals =>
                   have hw2' : TapeAt (none :: (accZ.reverse.map some ++ (none :: revChain done ls)))
-                      (some b₂ :: (gvals.map some ++ [none])) w2 := by simpa using hw2
+                      (some b₂ :: (gvals.map some ++ [none])) w2 := hw2
                   have hh2 : w2.2.1 = some b₂ := tapeAt_head_cons hw2'
                   cases b₂ with
                   | true =>
@@ -1674,14 +1654,14 @@ private theorem splitZBlk_spec {p : Program} {base next rej : Nat} (A : Word →
                       have s4 : run p A 1 (base + 4, (w2, qtL)) =
                           (rej, (bmW (some false) w2, qtL)) :=
                         subprog_work_wRow 4 4 A hsub rfl (dt rfl) rfl
-                          (by simp [hh2]) hrej (dt rfl) rfl
+                          (by rw [hh2]) hrej (dt rfl) rfl
                       exact ⟨4, by omega, bmW (some false) w2, qtL, run4 s1 s2 s3 s4⟩
                   | false =>
                       simp only [extractZ, Nat.zero_le, ↓reduceIte, List.drop_zero, List.take_zero]
                       let w3 := bmW none w2
                       have s4 : run p A 1 (base + 4, (w2, qtL)) = (next, (w3, qtL)) :=
                         subprog_work_wRow 4 3 A hsub rfl (dt rfl) rfl
-                          (by simp [hh2]) hnext (dt rfl) rfl
+                          (by rw [hh2]) hnext (dt rfl) rfl
                       refine ⟨4, by omega, w3, qtL, ?_, ?_, hqL_blank⟩
                       · exact run4 s1 s2 s3 s4
                       · simpa [revChain] using tapeAt_write_cons (s := none) hw2'
@@ -1698,30 +1678,26 @@ private theorem splitZBlk_spec {p : Program} {base next rej : Nat} (A : Word →
           have hh : w.2.1 = none := tapeAt_head_cons (by simpa using hw)
           have s1 : run p A 1 (base, (w, qt)) = (rej, (bmW (some false) w, qt)) :=
             subprog_work_wRow 0 4 A hsub (Nat.add_zero base).symm (dt rfl) rfl
-              (by simp [hh]) hrej (dt rfl) rfl
+              (by rw [hh]) hrej (dt rfl) rfl
           exact ⟨1, by omega, bmW (some false) w, qt, s1⟩
       | cons b ws =>
-          obtain ⟨ql, hq1, hql, hq2, hq3⟩ := hqt
           let qtL := bmL qt
-          have hqL_head : qtL.2.1 = some true := by simp [qtL, BinaryMachine.left, hq1, List.replicate_succ]
+          obtain ⟨hqL_head, hqt'⟩ := unaryTape_succ_left hqt
           have hw' : TapeAt (accZ.reverse.map some ++ (none :: revChain done ls))
-              (some b :: (ws.map some ++ [none])) w := by simpa using hw
+              (some b :: (ws.map some ++ [none])) w := hw
           have hh : w.2.1 = some b := tapeAt_head_cons hw'
           have s1 : run p A 1 (base, (w, qt)) = (base + 1, (w, qtL)) :=
             subprog_query_wRow 0 6 A hsub (Nat.add_zero base).symm (dt rfl) rfl
-              (by cases b <;> simp [hh]) hb1 (dt rfl) rfl
+              (by cases b <;> simp only [hh]) hb1 (dt rfl) rfl
           let qt' := bmW none qtL
           have s2 : run p A 1 (base + 1, (w, qtL)) = (base + 2, (w, qt')) :=
             subprog_query_q0Row 1 8 A hsub rfl (dt rfl) rfl
-              (by simp [hqL_head]) hb2 (dt rfl) rfl
+              (by simp only [qtL, hqL_head]) hb2 (dt rfl) rfl
           let w1 := bmR w
           have s3 : run p A 1 (base + 2, (w, qt')) = (base, (w1, qt')) :=
             subprog_work_jump 2 2 A hsub rfl (dt rfl) rfl
               hb0 (dt rfl) rfl
           have h3 : run p A 3 (base, (w, qt)) = (base, (w1, qt')) := run3 s1 s2 s3
-          have hqt' : UnaryTape vc qt' :=
-            ⟨ql, by simp [qt', qtL, BinaryMachine.write, BinaryMachine.left, hq1, List.replicate_succ],
-             hql, rfl, by simp [qt', qtL, BinaryMachine.write, BinaryMachine.left, hq2, blankList_cons, hq3]⟩
           have hw1 : TapeAt ((accZ ++ [b]).reverse.map some ++ (none :: revChain done ls))
               (ws.map some ++ [none]) w1 := by
             simpa [List.reverse_append, List.append_assoc] using tapeAt_right_cons hw'
@@ -1778,7 +1754,7 @@ private theorem readBitBlk_spec {p : Program} {base nextF nextT rej : Nat} (A : 
       have hh : w.2.1 = none := tapeAt_head_cons hw
       exact ⟨bmW (some false) w,
         subprog_work_wRow 0 4 A hsub (Nat.add_zero base).symm (dt rfl) rfl
-          (by simp [hh]) hrej (dt rfl) rfl⟩
+          (by rw [hh]) hrej (dt rfl) rfl⟩
   | cons b rem' =>
       have hw' : TapeAt (none :: ls) (some b :: (rem'.map some ++ (none :: rest))) w := by simpa using hw
       have hh : w.2.1 = some b := tapeAt_head_cons hw'
@@ -1834,40 +1810,34 @@ private theorem allocUnaryBlk_spec {p : Program} {base next : Nat} (A : Word →
   induction m with
   | zero =>
       intro acc done ls w qt hw hqt
-      obtain ⟨ql, hq1, hql, hq2, hq3⟩ := hqt
-      simp only [List.replicate_zero, List.nil_append] at hq1
       have hb1 := subprog_state_lt 1 hsub (dt rfl)
       let qtL := bmL qt
-      have hqL_head : qtL.2.1 = none := by simp [qtL, BinaryMachine.left, hq1, blankList_headD hql]
-      have hqL_blank : BlankTape qtL :=
-        ⟨by simp [qtL, BinaryMachine.left, hq1, blankList_tail hql], hqL_head,
-         by simp [qtL, BinaryMachine.left, hq2, blankList_cons, hq3]⟩
+      obtain ⟨hqL_head, hqL_blank⟩ := unaryTape_zero_left hqt
       have hh : w.2.1 = none := tapeAt_head_cons hw
       have s1 : run p A 1 (base, (w, qt)) = (base + 1, (w, qtL)) :=
         subprog_query_jump 0 6 A hsub (Nat.add_zero base).symm (dt rfl) rfl
           hb1 (dt rfl) rfl
       have s2 : run p A 1 (base + 1, (w, qtL)) = (next, (bmW none w, qtL)) :=
         subprog_work_q0Row 1 3 A hsub rfl (dt rfl) rfl
-          (by simp [hqL_head, hh]) hnext (dt rfl) rfl
+          (by rw [hqL_head, hh]) hnext (dt rfl) rfl
       refine ⟨2, by omega, bmW none w, qtL, ?_, ?_, hqL_blank⟩
       · exact run2 s1 s2
       · simpa [revChain] using tapeAt_write_cons (s := none) hw
   | succ m ih =>
       intro acc done ls w qt hw hqt
-      obtain ⟨ql, hq1, hql, hq2, hq3⟩ := hqt
       have hb0 := subprog_base_lt hsub (dt rfl)
       have hb1 := subprog_state_lt 1 hsub (dt rfl)
       have hb2 := subprog_state_lt 2 hsub (dt rfl)
       have hb3 := subprog_state_lt 3 hsub (dt rfl)
       let qtL := bmL qt
-      have hqL_head : qtL.2.1 = some true := by simp [qtL, BinaryMachine.left, hq1, List.replicate_succ]
+      obtain ⟨hqL_head, hqt'⟩ := unaryTape_succ_left hqt
       have s1 : run p A 1 (base, (w, qt)) = (base + 1, (w, qtL)) :=
         subprog_query_jump 0 6 A hsub (Nat.add_zero base).symm (dt rfl) rfl
           hb1 (dt rfl) rfl
       let qt' := bmW none qtL
       have s2 : run p A 1 (base + 1, (w, qtL)) = (base + 2, (w, qt')) :=
         subprog_query_q0Row 1 8 A hsub rfl (dt rfl) rfl
-          (by simp [hqL_head]) hb2 (dt rfl) rfl
+          (by simp only [qtL, hqL_head]) hb2 (dt rfl) rfl
       let w1 := bmW (some true) w
       have s3 : run p A 1 (base + 2, (w, qt')) = (base + 3, (w1, qt')) :=
         subprog_work_jump 2 5 A hsub rfl (dt rfl) rfl
@@ -1876,9 +1846,6 @@ private theorem allocUnaryBlk_spec {p : Program} {base next : Nat} (A : Word →
       have s4 : run p A 1 (base + 3, (w1, qt')) = (base, (w2, qt')) :=
         subprog_work_jump 3 2 A hsub rfl (dt rfl) rfl
           hb0 (dt rfl) rfl
-      have hqt' : UnaryTape m qt' :=
-        ⟨ql, by simp [qt', qtL, BinaryMachine.write, BinaryMachine.left, hq1, List.replicate_succ],
-         hql, rfl, by simp [qt', qtL, BinaryMachine.write, BinaryMachine.left, hq2, blankList_cons, hq3]⟩
       have hw2 : TapeAt ((List.replicate (acc + 1) true).reverse.map some ++ (none :: revChain done ls)) [none] w2 := by
         have hnil : TapeAt (some true :: ((List.replicate acc true).reverse.map some ++ (none :: revChain done ls))) [] w2 :=
           tapeAt_right_cons (tapeAt_write_cons (s := some true) hw)
@@ -1921,7 +1888,7 @@ private theorem popRScan_spec {p : Program} {base nextSucc : Nat} {nextZero : Na
       let w1 := bmL w
       have s1 : run p A 1 (base + 1, (w, qt)) = (base + 2, (w1, qt)) :=
         subprog_work_wRow 1 1 A hsub rfl (dt rfl) rfl
-          (by simp [hh]) hb2 (dt rfl) rfl
+          (by rw [hh]) hb2 (dt rfl) rfl
       have hw1 : TapeAt ((List.replicate acc true).map some ++ ls') [some true, none] w1 :=
         tapeAt_left_cons (by simpa using hw)
       let w2 := bmW none w1
@@ -1940,7 +1907,7 @@ private theorem popRScan_spec {p : Program} {base nextSucc : Nat} {nextZero : Na
       let w1 := bmR w
       have s1 : run p A 1 (base + 1, (w, qt)) = (base + 1, (w1, qt)) :=
         subprog_work_wRow 1 2 A hsub rfl (dt rfl) rfl
-          (by simp [hh]) hb1 (dt rfl) rfl
+          (by rw [hh]) hb1 (dt rfl) rfl
       have hw1 : TapeAt (some true :: (List.replicate (acc + 1) true).map some ++ ls')
           ((List.replicate k true).map some ++ [none]) w1 := by
         simpa [List.replicate_succ] using tapeAt_right_cons hw'
@@ -1965,25 +1932,24 @@ private theorem popRBlk_spec {p : Program} {base nextZero nextSucc : Nat} (A : W
   have hb1 := subprog_state_lt 1 hsub (dt rfl)
   cases r with
   | zero =>
-      have hw0 : TapeAt (none :: revChain done ls) [none] w := by simpa using hw
+      have hw0 : TapeAt (none :: revChain done ls) [none] w := hw
       have hh : w.2.1 = none := tapeAt_head_cons hw0
       have s1 : run p A 1 (base, (w, qt)) = (nextZero, (bmL w, qt)) :=
         subprog_work_wRow 0 1 A hsub (Nat.add_zero base).symm (dt rfl) rfl
-          (by simp [hh]) hnextZ (dt rfl) rfl
+          (by rw [hh]) hnextZ (dt rfl) rfl
       exact ⟨bmL w, s1,
         tapeAt_left_cons (tapeAt_nil_iff_singleton_none.mpr hw0)⟩
   | succ r' =>
       have hw' : TapeAt (none :: revChain done ls)
-          (some true :: ((List.replicate r' true).map some ++ [none])) w := by
-        simpa [List.replicate_succ] using hw
+          (some true :: ((List.replicate r' true).map some ++ [none])) w := hw
       have hh : w.2.1 = some true := tapeAt_head_cons hw'
       let w1 := bmR w
       have s1 : run p A 1 (base, (w, qt)) = (base + 1, (w1, qt)) :=
         subprog_work_wRow 0 2 A hsub (Nat.add_zero base).symm (dt rfl) rfl
-          (by simp [hh]) hb1 (dt rfl) rfl
+          (by rw [hh]) hb1 (dt rfl) rfl
       obtain ⟨t₂, ht₂, wf, hrun₂, hwf⟩ :=
         popRScan_spec A hsub hnextS r' 0 (none :: revChain done ls) w1 qt
-          (by simpa using tapeAt_right_cons hw')
+          (tapeAt_right_cons hw')
       refine ⟨1 + t₂, by omega, wf, ?_, ?_⟩
       · rchain [s1, hrun₂]
       · simpa [revChain] using hwf
@@ -2014,12 +1980,12 @@ private theorem appendScan_spec {p : Program} {base next : Nat} {bit : Bool} (A 
   induction k with
   | zero =>
       intro acc ls' w qt hw
-      have hw0 : TapeAt ((List.replicate acc true).map some ++ ls') [none] w := by simpa using hw
+      have hw0 : TapeAt ((List.replicate acc true).map some ++ ls') [none] w := hw
       have hh : w.2.1 = none := tapeAt_head_cons hw0
       let w1 := bmW (some true) w
       have s1 : run p A 1 (base + 4, (w, qt)) = (base + 5, (w1, qt)) :=
         subprog_work_wRow 4 5 A hsub rfl (dt rfl) rfl
-          (by simp [hh]) hb5 (dt rfl) rfl
+          (by rw [hh]) hb5 (dt rfl) rfl
       let w2 := bmR w1
       have s2 : run p A 1 (base + 5, (w1, qt)) = (next, (w2, qt)) :=
         subprog_work_jump 5 2 A hsub rfl (dt rfl) rfl
@@ -2032,13 +1998,12 @@ private theorem appendScan_spec {p : Program} {base next : Nat} {bit : Bool} (A 
   | succ k ih =>
       intro acc ls' w qt hw
       have hw' : TapeAt ((List.replicate acc true).map some ++ ls')
-          (some true :: ((List.replicate k true).map some ++ [none])) w := by
-        simpa [List.replicate_succ] using hw
+          (some true :: ((List.replicate k true).map some ++ [none])) w := hw
       have hh : w.2.1 = some true := tapeAt_head_cons hw'
       let w1 := bmR w
       have s1 : run p A 1 (base + 4, (w, qt)) = (base + 4, (w1, qt)) :=
         subprog_work_wRow 4 2 A hsub rfl (dt rfl) rfl
-          (by simp [hh]) hb4 (dt rfl) rfl
+          (by rw [hh]) hb4 (dt rfl) rfl
       obtain ⟨t₂, ht₂, wf, hrun₂, hwf⟩ := ih (acc + 1) ls' w1 qt
         (by simpa [List.replicate_succ] using tapeAt_right_cons hw')
       refine ⟨1 + t₂, by omega, wf, ?_, ?_⟩
@@ -2076,7 +2041,7 @@ private theorem appendQBitBlk_spec {p : Program} {base : Nat} {bit : Bool} {next
       let w3 := bmR w2
       have s3 : run p A 1 (base + 2, (w2, qt)) = (next, (w3, qt)) :=
         subprog_work_wRow 2 2 A hsub rfl (dt rfl) rfl
-          (by simp [hh]) hnext (dt rfl) rfl
+          (by rw [hh]) hnext (dt rfl) rfl
       refine ⟨3, by omega, w3, ?_, ?_⟩
       · rw [show (3 : Nat) = 1 + (1 + 1) from rfl, run_add_steps, s1, run_add_steps, s2, s3]
       · have hnil : TapeAt (none :: revChain ((q_acc ++ [bit]) :: done) ls) [] w3 :=
@@ -2090,7 +2055,7 @@ private theorem appendQBitBlk_spec {p : Program} {base : Nat} {bit : Bool} {next
       let w3 := bmW none w2
       have s3 : run p A 1 (base + 2, (w2, qt)) = (base + 3, (w3, qt)) :=
         subprog_work_wRow 2 3 A hsub rfl (dt rfl) rfl
-          (by simp [hh]) hb3 (dt rfl) rfl
+          (by rw [hh]) hb3 (dt rfl) rfl
       let w4 := bmR w3
       have s4 : run p A 1 (base + 3, (w3, qt)) = (base + 4, (w4, qt)) :=
         subprog_work_jump 3 2 A hsub rfl (dt rfl) rfl hb4 (dt rfl) rfl
@@ -2170,14 +2135,13 @@ private theorem loadQueryLoop_spec {p : Program} {base nextF nextT : Nat} (A : W
       let w1 := bmL w
       have s1 : run p A 1 (base, (w, qt)) = (base + 1, (w1, qt)) :=
         subprog_work_jump 0 1 A hsub (Nat.add_zero base).symm (dt rfl) rfl hb1 (dt rfl) rfl
-      have hw1 : TapeAt (revChain done ls) [none, none] w1 :=
-        tapeAt_left_cons (by simpa using hw)
+      have hw1 : TapeAt (revChain done ls) [none, none] w1 := tapeAt_left_cons hw
       have hh : w1.2.1 = none := tapeAt_head_cons hw1
       let w2 := bmW none w1
       have s2 : run p A 1 (base + 1, (w1, qt)) = (base + 6, (w2, qt)) :=
         subprog_work_wRow 1 3 A hsub rfl (dt rfl) rfl
-          (by simp [hh]) hb6 (dt rfl) rfl
-      refine ⟨2, by omega, w2, qt, ?_, ?_, by simpa using hqt⟩
+          (by rw [hh]) hb6 (dt rfl) rfl
+      refine ⟨2, by omega, w2, qt, ?_, ?_, hqt⟩
       · exact run2 s1 s2
       · exact tapeAt_double_none (tapeAt_write_cons (s := none) hw1)
   | cons b bs ih =>
@@ -2185,8 +2149,7 @@ private theorem loadQueryLoop_spec {p : Program} {base nextF nextT : Nat} (A : W
       let w1 := bmL w
       have s1 : run p A 1 (base, (w, qt)) = (base + 1, (w1, qt)) :=
         subprog_work_jump 0 1 A hsub (Nat.add_zero base).symm (dt rfl) rfl hb1 (dt rfl) rfl
-      have hw1 : TapeAt (bs.map some ++ (none :: revChain done ls)) [some b, none] w1 :=
-        tapeAt_left_cons (by simpa using hw)
+      have hw1 : TapeAt (bs.map some ++ (none :: revChain done ls)) [some b, none] w1 := tapeAt_left_cons hw
       have hh : w1.2.1 = some b := tapeAt_head_cons hw1
       let w2 := bmW none w1
       have hw2 : TapeAt (bs.map some ++ (none :: revChain done ls)) [none] w2 :=
@@ -2194,7 +2157,7 @@ private theorem loadQueryLoop_spec {p : Program} {base nextF nextT : Nat} (A : W
       cases b with
       | false =>
           have s2 : run p A 1 (base + 1, (w1, qt)) = (base + 2, (w2, qt)) :=
-            subprog_work_wRow 1 3 A hsub rfl (dt rfl) rfl (by simp [hh]) hb2 (dt rfl) rfl
+            subprog_work_wRow 1 3 A hsub rfl (dt rfl) rfl (by rw [hh]) hb2 (dt rfl) rfl
           let qt1 := bmL qt
           have s3 : run p A 1 (base + 2, (w2, qt)) = (base + 3, (w2, qt1)) :=
             subprog_query_jump 2 6 A hsub rfl (dt rfl) rfl hb3 (dt rfl) rfl
@@ -2203,12 +2166,12 @@ private theorem loadQueryLoop_spec {p : Program} {base nextF nextT : Nat} (A : W
             subprog_query_jump 3 9 A hsub rfl (dt rfl) rfl hb0 (dt rfl) rfl
           obtain ⟨t₂, ht₂, wf, qtf, hrun₂, hwf, hqtf⟩ :=
             ih (false :: suf) done ls w2 qt2 hw2 (queryWordTape_push false hqt)
-          refine ⟨4 + t₂, by simp; omega, wf, qtf, ?_, hwf, by simpa [List.reverse_cons, List.append_assoc] using hqtf⟩
+          refine ⟨4 + t₂, by simp only [List.length_cons]; omega, wf, qtf, ?_, hwf, by simpa [List.reverse_cons, List.append_assoc] using hqtf⟩
           rw [show 4 + t₂ = 1 + (1 + (1 + (1 + t₂))) by omega,
             run_add_steps, s1, run_add_steps, s2, run_add_steps, s3, run_add_steps, s4, hrun₂]
       | true =>
           have s2 : run p A 1 (base + 1, (w1, qt)) = (base + 4, (w2, qt)) :=
-            subprog_work_wRow 1 3 A hsub rfl (dt rfl) rfl (by simp [hh]) hb4 (dt rfl) rfl
+            subprog_work_wRow 1 3 A hsub rfl (dt rfl) rfl (by rw [hh]) hb4 (dt rfl) rfl
           let qt1 := bmL qt
           have s3 : run p A 1 (base + 4, (w2, qt)) = (base + 5, (w2, qt1)) :=
             subprog_query_jump 4 6 A hsub rfl (dt rfl) rfl hb5 (dt rfl) rfl
@@ -2217,7 +2180,7 @@ private theorem loadQueryLoop_spec {p : Program} {base nextF nextT : Nat} (A : W
             subprog_query_jump 5 10 A hsub rfl (dt rfl) rfl hb0 (dt rfl) rfl
           obtain ⟨t₂, ht₂, wf, qtf, hrun₂, hwf, hqtf⟩ :=
             ih (true :: suf) done ls w2 qt2 hw2 (queryWordTape_push true hqt)
-          refine ⟨4 + t₂, by simp; omega, wf, qtf, ?_, hwf, by simpa [List.reverse_cons, List.append_assoc] using hqtf⟩
+          refine ⟨4 + t₂, by simp only [List.length_cons]; omega, wf, qtf, ?_, hwf, by simpa [List.reverse_cons, List.append_assoc] using hqtf⟩
           rw [show 4 + t₂ = 1 + (1 + (1 + (1 + t₂))) by omega,
             run_add_steps, s1, run_add_steps, s2, run_add_steps, s3, run_add_steps, s4, hrun₂]
 
@@ -2241,28 +2204,24 @@ private theorem clearQueryLoop_spec {p blk : Program} {base next : Nat} (i : Nat
   | nil =>
       intro ls' w qt hw hqt
       obtain ⟨hql, qr, hqr, hq⟩ := hqt
-      have hqt_hd : qt.2.1 = none := by
-        have := congrArg List.head? hq; simpa using this
-      have hqt_tl : qt.2.2 = qr := by
-        have := congrArg List.tail hq; simpa using this
+      have hqt_hd : qt.2.1 = none := (List.cons.inj hq).1
+      have hqt_tl : qt.2.2 = qr := (List.cons.inj hq).2
       have hh : w.2.1 = none := tapeAt_head_cons hw
       let w1 := bmW none w
       have s1 : run p A 1 (base + i, (w, qt)) = (next, (w1, qt)) :=
         subprog_work_q0Row i 3 A hsub rfl hi0 hrow0
-          (by simp [hqt_hd, hh]) hnext (dt rfl) rfl
+          (by rw [hqt_hd, hh]) hnext (dt rfl) rfl
       exact ⟨1, by omega, w1, qt, s1, tapeAt_write_cons (s := none) hw,
         ⟨hql, hqt_hd, hqt_tl ▸ hqr⟩⟩
   | cons b bs ih =>
       intro ls' w qt hw hqt
       obtain ⟨hql, qr, hqr, hq⟩ := hqt
-      have hqt_hd : qt.2.1 = some b := by
-        have := congrArg List.head? hq; simpa using this
-      have hqt_tl : qt.2.2 = bs.map some ++ (none :: qr) := by
-        have := congrArg List.tail hq; simpa using this
+      have hqt_hd : qt.2.1 = some b := (List.cons.inj hq).1
+      have hqt_tl : qt.2.2 = bs.map some ++ (none :: qr) := (List.cons.inj hq).2
       let qt1 := bmW none qt
       have s1 : run p A 1 (base + i, (w, qt)) = (base + (i + 1), (w, qt1)) :=
         subprog_query_q0Row i 8 A hsub rfl hi0 hrow0
-          (by simp [hqt_hd]) hst1 (dt rfl) rfl
+          (by rw [hqt_hd]) hst1 (dt rfl) rfl
       let qt2 := bmR qt1
       have s2 : run p A 1 (base + (i + 1), (w, qt1)) = (base + i, (w, qt2)) :=
         subprog_query_jump (i + 1) 7 A hsub rfl hi1 hrow1
@@ -2281,7 +2240,7 @@ private theorem clearQueryLoop_spec {p blk : Program} {base next : Nat} (i : Nat
             subst hqt_tl
             simp [qt2, qt1, BinaryMachine.right, BinaryMachine.write]
       obtain ⟨t₂, ht₂, wf, qtf, hrun₂, hwf, hqtf⟩ := ih ls' w qt2 hw hqt2
-      refine ⟨2 + t₂, by simp; omega, wf, qtf, ?_, hwf, hqtf⟩
+      refine ⟨2 + t₂, by simp only [List.length_cons]; omega, wf, qtf, ?_, hwf, hqtf⟩
       rw [show 2 + t₂ = 1 + (1 + t₂) by omega, run_add_steps, s1, run_add_steps, s2, hrun₂]
 
 private theorem evalOracleQueryBlk_spec {p : Program} {base nextF nextT : Nat} (A : Word → Bool)
@@ -2308,13 +2267,13 @@ private theorem evalOracleQueryBlk_spec {p : Program} {base nextF nextT : Nat} (
       simp only [hA, Bool.false_eq_true, ↓reduceIte] at s_ask ⊢
       obtain ⟨t₂, ht₂, wf, qtf, hrun₂, hwf, hqtf⟩ :=
         clearQueryLoop_spec 7 A hsub (dt rfl) rfl rfl hnextF q_acc (revChain done ls) w₁ qt₁ htw₁ hqt₁'
-      refine ⟨t₁ + (1 + t₂), by simp at ht₁; omega, wf, qtf, ?_, hwf, hqtf⟩
+      refine ⟨t₁ + (1 + t₂), by simp only [List.length_reverse] at ht₁; omega, wf, qtf, ?_, hwf, hqtf⟩
       rchain [hrun₁, s_ask, hrun₂]
   | true =>
       simp only [hA, ↓reduceIte] at s_ask ⊢
       obtain ⟨t₂, ht₂, wf, qtf, hrun₂, hwf, hqtf⟩ :=
         clearQueryLoop_spec 9 A hsub (dt rfl) rfl rfl hnextT q_acc (revChain done ls) w₁ qt₁ htw₁ hqt₁'
-      refine ⟨t₁ + (1 + t₂), by simp at ht₁; omega, wf, qtf, ?_, hwf, hqtf⟩
+      refine ⟨t₁ + (1 + t₂), by simp only [List.length_reverse] at ht₁; omega, wf, qtf, ?_, hwf, hqtf⟩
       rchain [hrun₁, s_ask, hrun₂]
 
 private def satVerifierBlocks : List Program :=
@@ -2421,6 +2380,15 @@ private theorem readUnaryBlk_spec {p : Program} {base next rej : Nat} (A : Word 
 local macro "sp" idx:num base:num blk:term : term =>
   `(subprogAt_fast $idx $base $blk (by decide) rfl rfl)
 
+private theorem sp_lt {n : Nat} (h : n < 330 := by decide) : n < satVerifierProg.length :=
+  satVerifierProg_length ▸ h
+
+private theorem cne {α : Type*} {a : α} {as : List α} : a :: as ≠ [] := List.cons_ne_nil a as
+
+private theorem olookup (xs : Word) {i : Nat} (h : i < xs.length) :
+    OracleCircuit.lookup xs i = xs[i] := by
+  simp only [OracleCircuit.lookup, List.getElem?_eq_getElem h, Option.getD_some]
+
 private theorem rej_halts (A : Word → Bool) {t : Nat} {s₀ : Config} {w qt : Tape}
     (hrun : run satVerifierProg A t s₀ = (6, (w, qt))) :
     ∃ tf ≤ t + 1, ∃ sf,
@@ -2454,16 +2422,16 @@ private theorem swapOnly_spec (A : Word → Bool) (eb : Bool)
   have hrew : SubprogAt satVerifierProg (if eb then 140 else 125) (rewindKBlk 3 (if eb then 140 else 125) 80) := by
     cases eb; · exact sp 33 125 (rewindKBlk 3 125 80)
     · exact sp 37 140 (rewindKBlk 3 140 80)
-  have hsw := swapGateBlk_spec A hswap (by cases eb <;> simp) (by simp)
+  have hsw := swapGateBlk_spec A hswap (by cases eb <;> exact sp_lt) sp_lt
     gd (b_k :: gt') (none :: revChain [z, rem_x] ls) [] w qt (by simpa [revChain] using hw)
   by_cases hbk : b_k = eb
   · subst hbk; simp only [↓reduceIte] at hsw ⊢
     obtain ⟨w₂, hrun₂, htw₂⟩ := hsw
     obtain ⟨t₃, ht₃, w₃, hrun₃, htw₃⟩ :=
-      rewindKBlk_spec [gd ++ [b_k], z, rem_x] A hrew (by simp) ls
+      rewindKBlk_spec [gd ++ [b_k], z, rem_x] A hrew sp_lt ls
         (gt'.map some ++ [none]) w₂ qt (by simpa [revChain] using htw₂)
     refine ⟨5 + t₃, ?_, w₃, by rchain [hrun₂, hrun₃], by simpa [fwdChain] using htw₃⟩
-    simp [sumLengths] at ht₃; omega
+    simp only [sumLengths, List.length_cons, List.length_nil, List.length_append] at ht₃; omega
   · simp only [hbk, ↓reduceIte] at hsw ⊢; exact hsw
 
 private theorem scanGdAndSwap_spec (A : Word → Bool) (eb : Bool)
@@ -2481,7 +2449,7 @@ private theorem scanGdAndSwap_spec (A : Word → Bool) (eb : Bool)
     cases eb; · exact sp 31 119 (scanToNoneBlk 119 120)
     · exact sp 35 134 (scanToNoneBlk 134 135)
   obtain ⟨t₁, ht₁, w₁, hrun₁, htw₁⟩ :=
-    scanToNone_spec 0 A hscan (dt rfl) rfl (by cases eb <;> simp)
+    scanToNone_spec 0 A hscan (dt rfl) rfl (by cases eb <;> exact sp_lt)
       gd (none :: revChain [z, rem_x] ls) ((b_k :: gt').map some ++ [none]) w qt
       (by simpa [fwdChain] using hw)
   have hrun₁' : run satVerifierProg A t₁ ((if eb then 134 else 119), (w, qt)) =
@@ -2565,14 +2533,14 @@ private theorem oracleFieldLoop_spec (A : Word → Bool) (z gd : Word) (b_k : Bo
       have hrewF := sp 77 326 (rewindBlk 326 120)
       have hrewT := sp 78 328 (rewindBlk 328 135)
       obtain ⟨t₁, ht₁, w₁, hrun₁, htw₁⟩ :=
-        skipKBlk_spec [rem, z, gd, b_k :: gt', q_acc] A hsk5 (by simp) (by simp)
+        skipKBlk_spec [rem, z, gd, b_k :: gt', q_acc] A hsk5 cne sp_lt
           [] ls ((List.replicate 0 true).map some ++ [none]) w qt
           (by simpa [fwdChain, revChain] using hw)
       obtain ⟨w₂, hrun₂, htw₂⟩ :=
-        popRBlk_spec A hpop (by simp) (by simp) 0 [q_acc, b_k :: gt', gd, z, rem] ls w₁ qt
+        popRBlk_spec A hpop sp_lt sp_lt 0 [q_acc, b_k :: gt', gd, z, rem] ls w₁ qt
           (by simpa using htw₁)
       obtain ⟨t₃, ht₃, w₃, qt₃, hrun₃, htw₃, hqt₃⟩ :=
-        evalOracleQueryBlk_spec A hevq (by simp) (by simp) q_acc [b_k :: gt', gd, z, rem] ls w₂ qt htw₂ hqt
+        evalOracleQueryBlk_spec A hevq sp_lt sp_lt q_acc [b_k :: gt', gd, z, rem] ls w₂ qt htw₂ hqt
       have hfin : ∀ (eb : Bool), A q_acc = eb →
           SubprogAt satVerifierProg (if eb then 328 else 326) (rewindBlk (if eb then 328 else 326) (if eb then 135 else 120)) →
           if b_k = eb then
@@ -2582,19 +2550,19 @@ private theorem oracleFieldLoop_spec (A : Word → Bool) (z gd : Word) (b_k : Bo
         intro eb hA hrew
         rw [hA] at hrun₃
         obtain ⟨t₄, ht₄, w₄, hrun₄, htw₄⟩ :=
-          rewindBlk_spec A hrew (by cases eb <;> simp) (b_k :: gt') (none :: revChain [gd, z, rem] ls) [] w₃ qt₃ rfl
+          rewindBlk_spec A hrew (by cases eb <;> exact sp_lt) (b_k :: gt') (none :: revChain [gd, z, rem] ls) [] w₃ qt₃ rfl
             (by simpa [revChain] using htw₃)
         have hsw := swapOnly_spec A eb rem z gd b_k gt' ls w₄ qt₃ (by simpa [revChain] using htw₄)
         by_cases hbk : b_k = eb
         · simp only [hbk, ↓reduceIte] at hsw ⊢
           obtain ⟨t₅, ht₅, w₅, hrun₅, htw₅⟩ := hsw
           refine ⟨t₁ + (1 + (t₃ + (t₄ + t₅))), ?_, ls, w₅, qt₃, ?_, hls, hqt₃, htw₅⟩
-          · simp [sumLengths] at ht₁ ht₄; dsimp only [M]; omega
+          · simp only [sumLengths, List.length_cons, List.length_nil] at ht₁ ht₄; dsimp only [M]; omega
           · rchain [hrun₁, hrun₂, hrun₃, hrun₄, hrun₅]
         · simp only [hbk, ↓reduceIte] at hsw ⊢
           obtain ⟨t₅, ht₅, w₅, hrun₅⟩ := hsw
           refine ⟨t₁ + (1 + (t₃ + (t₄ + t₅))), ?_, w₅, qt₃, ?_⟩
-          · simp [sumLengths] at ht₁ ht₄; dsimp only [M]; omega
+          · simp only [sumLengths, List.length_cons, List.length_nil] at ht₁ ht₄; dsimp only [M]; omega
           · rchain [hrun₁, hrun₂, hrun₃, hrun₄, hrun₅]
       cases hA : A q_acc
       · exact hfin false hA hrewF
@@ -2612,15 +2580,15 @@ private theorem oracleFieldLoop_spec (A : Word → Bool) (z gd : Word) (b_k : Bo
       have hidx := sp 66 277 (indexBlk 277 282 292 6)
       have hrew6b := sp 75 302 (rewindKBlk 6 302 249)
       obtain ⟨t₁, ht₁, w₁, hrun₁, htw₁⟩ :=
-        skipKBlk_spec [rem, z, gd, b_k :: gt', q_acc] A hsk5 (by simp) (by simp)
+        skipKBlk_spec [rem, z, gd, b_k :: gt', q_acc] A hsk5 cne sp_lt
           [] ls ((List.replicate (r' + 1) true).map some ++ [none]) w qt
           (by simpa [fwdChain, revChain] using hw)
       obtain ⟨t₂, ht₂, w₂, hrun₂, htw₂⟩ :=
-        popRBlk_spec A hpop (by simp) (by simp) (r' + 1) [q_acc, b_k :: gt', gd, z, rem] ls w₁ qt
+        popRBlk_spec A hpop sp_lt sp_lt (r' + 1) [q_acc, b_k :: gt', gd, z, rem] ls w₁ qt
           (by simpa using htw₁)
       obtain ⟨t₃, ht₃, w₃, hrun₃, htw₃⟩ :=
-        rewindKBlk_spec [List.replicate r' true, q_acc, b_k :: gt', gd, z, rem] A hrew6a (by simp) ls [] w₂ qt htw₂
-      have hru_res := readUnaryBlk_spec A hru (by simp) (by simp) rem ls
+        rewindKBlk_spec [List.replicate r' true, q_acc, b_k :: gt', gd, z, rem] A hrew6a sp_lt ls [] w₂ qt htw₂
+      have hru_res := readUnaryBlk_spec A hru sp_lt sp_lt rem ls
         (fwdChain [z, gd, b_k :: gt', q_acc, List.replicate r' true] []) w₃ qt hls
         (by simpa [fwdChain] using htw₃) hqt
       cases hp : parseUnary rem with
@@ -2629,7 +2597,7 @@ private theorem oracleFieldLoop_spec (A : Word → Bool) (z gd : Word) (b_k : Bo
           simp only [evalOracleFields, hp, bind, Option.bind]
           obtain ⟨t₄, ht₄, w₄, qt₄, hrun₄⟩ := hru_res
           refine ⟨t₁ + (t₂ + (t₃ + t₄)), ?_, w₄, qt₄, ?_⟩
-          · simp [sumLengths] at ht₁ ht₃
+          · simp only [sumLengths, List.length_cons, List.length_nil, List.length_replicate] at ht₁ ht₃
             have hsum : t₁ + (t₂ + (t₃ + t₄)) ≤ 15 * M + 70 := by dsimp only [M]; omega
             exact le_trans hsum hgeM
           · rchain [hrun₁, hrun₂, hrun₃, hrun₄]
@@ -2639,10 +2607,10 @@ private theorem oracleFieldLoop_spec (A : Word → Bool) (z gd : Word) (b_k : Bo
           have hrem_len := parseUnary_length_gt hp
           obtain ⟨t₄, ht₄, ls₄, w₄, qt₄, hrun₄, hls₄, htw₄, hqt₄⟩ := hru_res
           obtain ⟨t₅, ht₅, w₅, hrun₅, htw₅⟩ :=
-            skipKBlk_spec [rem', z] A hsk2 (by simp) (by simp) [] ls₄
+            skipKBlk_spec [rem', z] A hsk2 cne sp_lt [] ls₄
               (fwdChain [gd, b_k :: gt', q_acc, List.replicate r' true] []) w₄ qt₄
               (by simpa [fwdChain, revChain] using htw₄)
-          have hidx_res := indexBlk_spec A hidx (by simp) (by simp) (by simp) u gd
+          have hidx_res := indexBlk_spec A hidx sp_lt sp_lt sp_lt u gd
             (none :: revChain [z, rem'] ls₄)
             (fwdChain [b_k :: gt', q_acc, List.replicate r' true] []) w₅ qt₄
             (by simpa [fwdChain] using htw₅) hqt₄
@@ -2671,29 +2639,29 @@ private theorem oracleFieldLoop_spec (A : Word → Bool) (z gd : Word) (b_k : Bo
                 · exact sp 74 296 (appendQBitBlk 296 true 302)
               have s1 : run satVerifierProg A 1 ((if bit then 292 else 282), (w₆, qt₆)) =
                   ((if bit then 293 else 283), (bmR w₆, qt₆)) :=
-                subprog_work_jump 0 2 A hj1 rfl (dt rfl) rfl (by cases bit <;> simp) (dt rfl) rfl
+                subprog_work_jump 0 2 A hj1 rfl (dt rfl) rfl (by cases bit <;> exact sp_lt) (dt rfl) rfl
               obtain ⟨ta, hta, wa, hruna, htwa⟩ :=
-                skipKBlk_spec [b_k :: gt', q_acc] A hsk (by simp) (by cases bit <;> simp) [gd, z, rem'] ls₄
+                skipKBlk_spec [b_k :: gt', q_acc] A hsk cne (by cases bit <;> exact sp_lt) [gd, z, rem'] ls₄
                   ((List.replicate r' true).map some ++ [none]) (bmR w₆) qt₆
                   (by simpa [revChain, fwdChain] using tapeAt_right_cons htw₆)
               have s2 : run satVerifierProg A 1 ((if bit then 295 else 285), (wa, qt₆)) =
                   ((if bit then 296 else 286), (bmL wa, qt₆)) :=
-                subprog_work_jump 0 1 A hj2 rfl (dt rfl) rfl (by cases bit <;> simp) (dt rfl) rfl
+                subprog_work_jump 0 1 A hj2 rfl (dt rfl) rfl (by cases bit <;> exact sp_lt) (dt rfl) rfl
               obtain ⟨tb, htb, wb, hrunb, htwb⟩ :=
-                appendQBitBlk_spec A hap (by simp) r' q_acc [b_k :: gt', gd, z, rem'] ls₄
+                appendQBitBlk_spec A hap sp_lt r' q_acc [b_k :: gt', gd, z, rem'] ls₄
                   (bmL wa) qt₆ (tapeAt_left_cons htwa)
-              refine ⟨1 + (ta + (1 + tb)), by simp [sumLengths] at hta; omega, wb, ?_, htwb⟩
+              refine ⟨1 + (ta + (1 + tb)), by simp only [sumLengths, List.length_cons, List.length_nil] at hta; omega, wb, ?_, htwb⟩
               rchain [s1, hruna, s2, hrunb]
             obtain ⟨t₇, ht₇, w₇, hrun₇, htw₇⟩ := happend_branch
             obtain ⟨t₈, ht₈, w₈, hrun₈, htw₈⟩ :=
               rewindKBlk_spec [List.replicate r' true, q_acc ++ [gd[u]], b_k :: gt', gd, z, rem']
-                A hrew6b (by simp) ls₄ [] w₇ qt₆ htw₇
+                A hrew6b sp_lt ls₄ [] w₇ qt₆ htw₇
             let t_step := t₁ + (t₂ + (t₃ + (t₄ + (t₅ + (t₆ + (t₇ + t₈))))))
             have hstep_run : run satVerifierProg A t_step (249, (w, qt)) = (249, (w₈, qt₆)) := by
               dsimp only [t_step]
               rchain [hrun₁, hrun₂, hrun₃, hrun₄, hrun₅, hrun₆, hrun₇, hrun₈]
             have hstep_le : t_step ≤ 15 * M + 70 := by
-              simp [sumLengths] at ht₁ ht₃ ht₅ ht₈
+              simp only [sumLengths, List.length_cons, List.length_nil, List.length_replicate, List.length_append] at ht₁ ht₃ ht₅ ht₈
               dsimp only [t_step, M]
               omega
             have hmono : ∀ tr,
@@ -2726,7 +2694,7 @@ private theorem oracleFieldLoop_spec (A : Word → Bool) (z gd : Word) (b_k : Bo
             simp only [evalOracleFields, hp, bind, Option.bind, hu, ↓reduceDIte]
             obtain ⟨t₆, ht₆, w₆, qt₆, hrun₆⟩ := hidx_res
             refine ⟨t₁ + (t₂ + (t₃ + (t₄ + (t₅ + t₆)))), ?_, w₆, qt₆, ?_⟩
-            · simp [sumLengths] at ht₁ ht₃ ht₅
+            · simp only [sumLengths, List.length_cons, List.length_nil, List.length_replicate] at ht₁ ht₃ ht₅
               have hsum : t₁ + (t₂ + (t₃ + (t₄ + (t₅ + t₆)))) ≤ 15 * M + 70 := by dsimp only [M]; omega
               exact le_trans hsum hgeM
             · rchain [hrun₁, hrun₂, hrun₃, hrun₄, hrun₅, hrun₆]
@@ -2861,14 +2829,14 @@ private theorem readTag_spec (A : Word → Bool) (rem_x : Word)
     | nil => obtain ⟨w₃, hr₃⟩ := s2; exact ⟨4 + 1, by omega, w₃, by rchain [hr12, hr₃]⟩
     | cons b₂ rem₁ =>
         cases b₂ <;> (obtain ⟨w₃, hr₃, htw₃⟩ := s2; exact ⟨w₃, by rw [show (6 : Nat) = 4 + 2 from rfl, run_add_steps, hr12, hr₃]; rfl, htw₃⟩)
-  have s0 := readBitBlk_spec A hb99 (by simp) (by simp) (by simp) rem_x ls rest w qt hw
+  have s0 := readBitBlk_spec A hb99 sp_lt sp_lt sp_lt rem_x ls rest w qt hw
   cases rem_x with
   | nil => obtain ⟨w₁, hr₁⟩ := s0; exact ⟨1, by omega, w₁, hr₁⟩
   | cons b₀ r₀ =>
       cases b₀ with
       | false =>
           obtain ⟨w₁, hr₁, htw₁⟩ := s0
-          have s1 := readBitBlk_spec A hb102 (by simp) (by simp) (by simp) r₀ (none :: ls) rest w₁ qt htw₁
+          have s1 := readBitBlk_spec A hb102 sp_lt sp_lt sp_lt r₀ (none :: ls) rest w₁ qt htw₁
           cases r₀ with
           | nil => obtain ⟨w₂, hr₂⟩ := s1; exact ⟨2 + 1, by omega, w₂, by rchain [hr₁, hr₂]⟩
           | cons b₁ r₁ =>
@@ -2876,14 +2844,14 @@ private theorem readTag_spec (A : Word → Bool) (rem_x : Word)
               · obtain ⟨w₂, hr₂, htw₂⟩ := s1
                 have hr12 : run satVerifierProg A 4 (99, (w, qt)) = (108, (w₂, qt)) := by
                   rw [show (4 : Nat) = 2 + 2 from rfl, run_add_steps, hr₁, hr₂]
-                have h2 := hstep2 hb108 (by simp) (by simp) hr12 htw₂; rcases r₁ with _ | ⟨_ | _, _⟩ <;> exact h2
+                have h2 := hstep2 hb108 sp_lt sp_lt hr12 htw₂; rcases r₁ with _ | ⟨_ | _, _⟩ <;> exact h2
               · obtain ⟨w₂, hr₂, htw₂⟩ := s1
                 have hr12 : run satVerifierProg A 4 (99, (w, qt)) = (111, (w₂, qt)) := by
                   rw [show (4 : Nat) = 2 + 2 from rfl, run_add_steps, hr₁, hr₂]
-                have h2 := hstep2 hb111 (by simp) (by simp) hr12 htw₂; rcases r₁ with _ | ⟨_ | _, _⟩ <;> exact h2
+                have h2 := hstep2 hb111 sp_lt sp_lt hr12 htw₂; rcases r₁ with _ | ⟨_ | _, _⟩ <;> exact h2
       | true =>
           obtain ⟨w₁, hr₁, htw₁⟩ := s0
-          have s1 := readBitBlk_spec A hb105 (by simp) (by simp) (by simp) r₀ (none :: ls) rest w₁ qt htw₁
+          have s1 := readBitBlk_spec A hb105 sp_lt sp_lt sp_lt r₀ (none :: ls) rest w₁ qt htw₁
           cases r₀ with
           | nil => obtain ⟨w₂, hr₂⟩ := s1; exact ⟨2 + 1, by omega, w₂, by rchain [hr₁, hr₂]⟩
           | cons b₁ r₁ =>
@@ -2893,7 +2861,7 @@ private theorem readTag_spec (A : Word → Bool) (rem_x : Word)
                   obtain ⟨w₂, hr₂, htw₂⟩ := s1
                   have hr12 : run satVerifierProg A 4 (99, (w, qt)) = (114, (w₂, qt)) := by
                     rw [show (4 : Nat) = 2 + 2 from rfl, run_add_steps, hr₁, hr₂]
-                  have h2 := hstep2 hb114 (by simp) (by simp) hr12 htw₂; rcases r₁ with _ | ⟨_ | _, _⟩ <;> exact h2
+                  have h2 := hstep2 hb114 sp_lt sp_lt hr12 htw₂; rcases r₁ with _ | ⟨_ | _, _⟩ <;> exact h2
 
 private def gateSize (rem_x z gd : Word) (gt_len : Nat) : Nat :=
   rem_x.length + z.length + gd.length + gt_len + 1
@@ -2959,7 +2927,7 @@ private theorem gateStep_spec (A : Word → Bool) (vc : Nat) (z gd : Word)
   have hinv : ∀ {rx : Word}, (∃ t ≤ 6, ∃ w', run satVerifierProg A t (99, (w, qt)) = (6, (w', qt))) →
       ∃ t ≤ 140 * (gateSize rx z gd gt'.length * gateSize rx z gd gt'.length), ∃ w' qt',
         run satVerifierProg A t (99, (w, qt)) = (6, (w', qt')) := fun ⟨t, ht, w', hr⟩ =>
-    ⟨t, lin_le_sq_mul 140 (by simp [gateSize]; omega), w', qt, hr⟩
+    ⟨t, lin_le_sq_mul 140 (by simp only [gateSize]; omega), w', qt, hr⟩
   rcases rem_x with _ | ⟨t₀, _ | ⟨t₁, _ | ⟨t₂, rem₁⟩⟩⟩
   · exact hinv htag
   · cases t₀ <;> exact hinv htag
@@ -2984,7 +2952,7 @@ private theorem gateStep_spec (A : Word → Bool) (vc : Nat) (z gd : Word)
               cases t₂ <;> simp [checkGateStep, parseGate, Gate.valid, Gate.eval]
             rw [hchk]
             exact hdone_scan t₂ rem₁ (6 + t₂s) _ w₂ qt (by rchain [hr₁, hr₂]) hls3 hqt htw₂
-              (lin_le_sq_mul 140 (by simp [sumLengths] at ht₂; simp [gateSize]; omega))
+              (lin_le_sq_mul 140 (by simp only [sumLengths, List.length_cons, List.length_nil] at ht₂; simp only [gateSize, List.length_cons]; omega))
         | true =>
             cases t₂ with
             | false =>
@@ -2993,14 +2961,14 @@ private theorem gateStep_spec (A : Word → Bool) (vc : Nat) (z gd : Word)
                 have hsk := sp 39 152 (skipKBlk 1 152 153)
                 have hidx := sp 40 153 (indexBlk 153 158 159 6)
                 have hjmp := sp 41 158 [jumpRow 119 2, jumpRow 134 2]
-                have hru_res := readUnaryBlk_spec A hru (by simp) (by simp) rem₁
+                have hru_res := readUnaryBlk_spec A hru sp_lt sp_lt rem₁
                   (none :: (none :: (none :: ls))) (fwdChain [z, gd, b_k :: gt'] []) w₁ qt hls3 htw₁ hqt
                 cases hp : parseUnary rem₁ with
                 | none =>
                     rw [hp] at hru_res
                     simp only [checkGateStep, parseGate, hp, Option.map_none, bind, Option.bind]
                     obtain ⟨t₂, ht₂, w₂, qt₂, hr₂⟩ := hru_res
-                    exact ⟨6 + t₂, lin_le_sq_mul 140 (by simp [gateSize]; omega), w₂, qt₂,
+                    exact ⟨6 + t₂, lin_le_sq_mul 140 (by simp only [gateSize, List.length_cons]; omega), w₂, qt₂,
                       by rchain [hr₁, hr₂]⟩
                 | some pv =>
                     rcases pv with ⟨idx, rem₂⟩
@@ -3008,49 +2976,48 @@ private theorem gateStep_spec (A : Word → Bool) (vc : Nat) (z gd : Word)
                     have hlen := parseUnary_length_gt hp
                     obtain ⟨t₂, ht₂, ls₂, w₂, qt₂, hr₂, hls₂, htw₂, hqt₂⟩ := hru_res
                     obtain ⟨t₃, ht₃, w₃, hr₃, htw₃⟩ :=
-                      skipKBlk_spec [rem₂] A hsk (by simp) (by simp) [] ls₂
+                      skipKBlk_spec [rem₂] A hsk cne sp_lt [] ls₂
                         (fwdChain [z, gd, b_k :: gt'] []) w₂ qt₂ (by simpa [fwdChain, revChain] using htw₂)
-                    have hidx_res := indexBlk_spec A hidx (by simp) (by simp) (by simp) idx z
+                    have hidx_res := indexBlk_spec A hidx sp_lt sp_lt sp_lt idx z
                       (none :: revChain [rem₂] ls₂) (fwdChain [gd, b_k :: gt'] []) w₃ qt₂
                       (by simpa [fwdChain] using htw₃) hqt₂
                     by_cases hlt : idx < z.length
                     · simp only [hlt, ↓reduceDIte] at hidx_res
                       have hlt_vc : idx < vc := hz ▸ hlt
-                      have hlk : OracleCircuit.lookup z idx = z[idx] := by
-                        simp [OracleCircuit.lookup, List.getElem?_eq_getElem hlt]
+                      have hlk := olookup z hlt
                       simp only [checkGateStep, parseGate, hp, Option.map_some, bind, Option.bind,
                         Gate.valid, decide_eq_true hlt_vc, Bool.true_and, Gate.eval, hlk]
                       obtain ⟨t₄, ht₄, w₄, qt₄, hr₄, htw₄, hqt₄⟩ := hidx_res
                       have hjstep : run satVerifierProg A 1 ((if z[idx] then 159 else 158), (w₄, qt₄)) =
                           ((if z[idx] then 134 else 119), (bmR w₄, qt₄)) := by
                         cases z[idx]
-                        · exact subprog_work_jump 0 2 A hjmp rfl (dt rfl) rfl (by simp) (dt rfl) rfl
-                        · exact subprog_work_jump 1 2 A hjmp rfl (dt rfl) rfl (by simp) (dt rfl) rfl
+                        · exact subprog_work_jump 0 2 A hjmp rfl (dt rfl) rfl sp_lt (dt rfl) rfl
+                        · exact subprog_work_jump 1 2 A hjmp rfl (dt rfl) rfl sp_lt (dt rfl) rfl
                       exact hdone_scan z[idx] rem₂ (6 + (t₂ + (t₃ + (t₄ + 1)))) ls₂ (bmR w₄) qt₄
                         (by rchain [hr₁, hr₂, hr₃, hr₄, hjstep])
                         hls₂ hqt₄ (by simpa [revChain] using tapeAt_right_cons htw₄)
-                        (lin_le_sq_mul 140 (by simp [sumLengths] at ht₃; simp [gateSize]; omega))
+                        (lin_le_sq_mul 140 (by simp only [sumLengths, List.length_cons, List.length_nil] at ht₃; simp only [gateSize, List.length_cons]; omega))
                     · simp only [hlt, ↓reduceDIte] at hidx_res
                       have hlt_vc : ¬idx < vc := hz ▸ hlt
                       simp only [checkGateStep, parseGate, hp, Option.map_some, bind, Option.bind,
                         Gate.valid, decide_eq_false hlt_vc, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
                       obtain ⟨t₄, ht₄, w₄, qt₄, hr₄⟩ := hidx_res
                       refine ⟨6 + (t₂ + (t₃ + t₄)), lin_le_sq_mul 140 ?_, w₄, qt₄, ?_⟩
-                      · simp [sumLengths] at ht₃; simp [gateSize]; omega
+                      · simp only [sumLengths, List.length_cons, List.length_nil] at ht₃; simp only [gateSize, List.length_cons]; omega
                       · rchain [hr₁, hr₂, hr₃, hr₄]
             | true =>
                 obtain ⟨w₁, hr₁, htw₁⟩ := htag
                 have hru := sp 42 160 (readUnaryBlk 160 165 6)
                 have hsk := sp 43 165 (skipKBlk 2 165 167)
                 have hidx := sp 44 167 (indexBlk 167 135 120 6)
-                have hru_res := readUnaryBlk_spec A hru (by simp) (by simp) rem₁
+                have hru_res := readUnaryBlk_spec A hru sp_lt sp_lt rem₁
                   (none :: (none :: (none :: ls))) (fwdChain [z, gd, b_k :: gt'] []) w₁ qt hls3 htw₁ hqt
                 cases hp : parseUnary rem₁ with
                 | none =>
                     rw [hp] at hru_res
                     simp only [checkGateStep, parseGate, hp, Option.map_none, bind, Option.bind]
                     obtain ⟨t₂, ht₂, w₂, qt₂, hr₂⟩ := hru_res
-                    exact ⟨6 + t₂, lin_le_sq_mul 140 (by simp [gateSize]; omega), w₂, qt₂,
+                    exact ⟨6 + t₂, lin_le_sq_mul 140 (by simp only [gateSize, List.length_cons]; omega), w₂, qt₂,
                       by rchain [hr₁, hr₂]⟩
                 | some pv =>
                     rcases pv with ⟨u, rem₂⟩
@@ -3058,15 +3025,14 @@ private theorem gateStep_spec (A : Word → Bool) (vc : Nat) (z gd : Word)
                     have hlen := parseUnary_length_gt hp
                     obtain ⟨t₂, ht₂, ls₂, w₂, qt₂, hr₂, hls₂, htw₂, hqt₂⟩ := hru_res
                     obtain ⟨t₃, ht₃, w₃, hr₃, htw₃⟩ :=
-                      skipKBlk_spec [rem₂, z] A hsk (by simp) (by simp) [] ls₂
+                      skipKBlk_spec [rem₂, z] A hsk cne sp_lt [] ls₂
                         (fwdChain [gd, b_k :: gt'] []) w₂ qt₂ (by simpa [fwdChain, revChain] using htw₂)
-                    have hidx_res := indexBlk_spec A hidx (by simp) (by simp) (by simp) u gd
+                    have hidx_res := indexBlk_spec A hidx sp_lt sp_lt sp_lt u gd
                       (none :: revChain [z, rem₂] ls₂) (fwdChain [b_k :: gt'] []) w₃ qt₂
                       (by simpa [fwdChain] using htw₃) hqt₂
                     by_cases hu : u < gd.length
                     · simp only [hu, ↓reduceDIte] at hidx_res
-                      have hlk : OracleCircuit.lookup gd u = gd[u] := by
-                        simp [OracleCircuit.lookup, List.getElem?_eq_getElem hu]
+                      have hlk := olookup gd hu
                       simp only [checkGateStep, parseGate, hp, Option.map_some, bind, Option.bind,
                         Gate.valid, decide_eq_true hu, Bool.true_and, Gate.eval, hlk]
                       obtain ⟨t₄, ht₄, w₄, qt₄, hr₄, htw₄, hqt₄⟩ := hidx_res
@@ -3076,13 +3042,13 @@ private theorem gateStep_spec (A : Word → Bool) (vc : Nat) (z gd : Word)
                       exact hdone_swap (!gd[u]) rem₂ (6 + (t₂ + (t₃ + t₄))) ls₂ w₄ qt₄
                         (by rchain [hr₁, hr₂, hr₃, hr₄])
                         hls₂ hqt₄ (by simpa [revChain, fwdChain] using htw₄)
-                        (lin_le_sq_mul 140 (by simp [sumLengths] at ht₃; simp [gateSize]; omega))
+                        (lin_le_sq_mul 140 (by simp only [sumLengths, List.length_cons, List.length_nil] at ht₃; simp only [gateSize, List.length_cons]; omega))
                     · simp only [hu, ↓reduceDIte] at hidx_res
                       simp only [checkGateStep, parseGate, hp, Option.map_some, bind, Option.bind,
                         Gate.valid, decide_eq_false hu, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
                       obtain ⟨t₄, ht₄, w₄, qt₄, hr₄⟩ := hidx_res
                       refine ⟨6 + (t₂ + (t₃ + t₄)), lin_le_sq_mul 140 ?_, w₄, qt₄, ?_⟩
-                      · simp [sumLengths] at ht₃; simp [gateSize]; omega
+                      · simp only [sumLengths, List.length_cons, List.length_nil] at ht₃; simp only [gateSize, List.length_cons]; omega
                       · rchain [hr₁, hr₂, hr₃, hr₄]
     | true =>
         cases t₁ with
@@ -3094,14 +3060,14 @@ private theorem gateStep_spec (A : Word → Bool) (vc : Nat) (z gd : Word)
                 have hru1 := sp 45 172 (readUnaryBlk 172 177 6)
                 have hsk1 := sp 46 177 (skipKBlk 2 177 179)
                 have hidx1 := sp 47 179 (indexBlk 179 184 203 6)
-                have hru1_res := readUnaryBlk_spec A hru1 (by simp) (by simp) rem₁
+                have hru1_res := readUnaryBlk_spec A hru1 sp_lt sp_lt rem₁
                   (none :: (none :: (none :: ls))) (fwdChain [z, gd, b_k :: gt'] []) w₁ qt hls3 htw₁ hqt
                 cases hp1 : parseUnary rem₁ with
                 | none =>
                     rw [hp1] at hru1_res
                     simp only [checkGateStep, parseGate, hp1, bind, Option.bind]
                     obtain ⟨t₂, ht₂, w₂, qt₂, hr₂⟩ := hru1_res
-                    exact ⟨6 + t₂, lin_le_sq_mul 140 (by simp [gateSize]; omega), w₂, qt₂,
+                    exact ⟨6 + t₂, lin_le_sq_mul 140 (by simp only [gateSize, List.length_cons]; omega), w₂, qt₂,
                       by rchain [hr₁, hr₂]⟩
                 | some pv1 =>
                     rcases pv1 with ⟨u, rem₂⟩
@@ -3109,16 +3075,15 @@ private theorem gateStep_spec (A : Word → Bool) (vc : Nat) (z gd : Word)
                     have hlen1 := parseUnary_length_gt hp1
                     obtain ⟨t₂, ht₂, ls₂, w₂, qt₂, hr₂, hls₂, htw₂, hqt₂⟩ := hru1_res
                     obtain ⟨t₃, ht₃, w₃, hr₃, htw₃⟩ :=
-                      skipKBlk_spec [rem₂, z] A hsk1 (by simp) (by simp) [] ls₂
+                      skipKBlk_spec [rem₂, z] A hsk1 cne sp_lt [] ls₂
                         (fwdChain [gd, b_k :: gt'] []) w₂ qt₂ (by simpa [fwdChain, revChain] using htw₂)
-                    have hidx1_res := indexBlk_spec A hidx1 (by simp) (by simp) (by simp) u gd
+                    have hidx1_res := indexBlk_spec A hidx1 sp_lt sp_lt sp_lt u gd
                       (none :: revChain [z, rem₂] ls₂) (fwdChain [b_k :: gt'] []) w₃ qt₂
                       (by simpa [fwdChain] using htw₃) hqt₂
                     by_cases hu : u < gd.length
                     · simp only [hu, ↓reduceDIte] at hidx1_res
                       obtain ⟨t₄, ht₄, w₄, qt₄, hr₄, htw₄, hqt₄⟩ := hidx1_res
-                      have hlku : OracleCircuit.lookup gd u = gd[u] := by
-                        simp [OracleCircuit.lookup, List.getElem?_eq_getElem hu]
+                      have hlku := olookup gd hu
                       let bu := gd[u]
                       have hrew : SubprogAt satVerifierProg (if bu then 203 else 184)
                           (rewindKBlk 3 (if bu then 203 else 184) (if bu then 210 else 191)) := by
@@ -3137,9 +3102,9 @@ private theorem gateStep_spec (A : Word → Bool) (vc : Nat) (z gd : Word)
                         cases bu; · exact sp 51 198 (indexBlk 198 120 120 6)
                         · exact sp 55 217 (indexBlk 217 120 135 6)
                       obtain ⟨t₅, ht₅, w₅, hr₅, htw₅⟩ :=
-                        rewindKBlk_spec [gd, z, rem₂] A hrew (by cases bu <;> simp) ls₂
+                        rewindKBlk_spec [gd, z, rem₂] A hrew (by cases bu <;> exact sp_lt) ls₂
                           ((b_k :: gt').map some ++ [none]) w₄ qt₄ (by simpa [revChain, fwdChain] using htw₄)
-                      have hru2_res := readUnaryBlk_spec A hru2 (by cases bu <;> simp) (by simp) rem₂ ls₂
+                      have hru2_res := readUnaryBlk_spec A hru2 (by cases bu <;> exact sp_lt) sp_lt rem₂ ls₂
                         (fwdChain [z, gd, b_k :: gt'] []) w₅ qt₄ hls₂ (by simpa [fwdChain] using htw₅) hqt₄
                       cases hp2 : parseUnary rem₂ with
                       | none =>
@@ -3147,7 +3112,7 @@ private theorem gateStep_spec (A : Word → Bool) (vc : Nat) (z gd : Word)
                           simp only [checkGateStep, parseGate, hp1, hp2, bind, Option.bind]
                           obtain ⟨t₆, ht₆, w₆, qt₆, hr₆⟩ := hru2_res
                           refine ⟨6 + (t₂ + (t₃ + (t₄ + (t₅ + t₆)))), lin_le_sq_mul 140 ?_, w₆, qt₆, ?_⟩
-                          · simp [sumLengths] at ht₃ ht₅; simp [gateSize]; omega
+                          · simp only [sumLengths, List.length_cons, List.length_nil] at ht₃ ht₅; simp only [gateSize, List.length_cons]; omega
                           · rchain [hr₁, hr₂, hr₃, hr₄, hr₅, hr₆]
                       | some pv2 =>
                           rcases pv2 with ⟨v, rem₃⟩
@@ -3155,15 +3120,14 @@ private theorem gateStep_spec (A : Word → Bool) (vc : Nat) (z gd : Word)
                           have hlen2 := parseUnary_length_gt hp2
                           obtain ⟨t₆, ht₆, ls₆, w₆, qt₆, hr₆, hls₆, htw₆, hqt₆⟩ := hru2_res
                           obtain ⟨t₇, ht₇, w₇, hr₇, htw₇⟩ :=
-                            skipKBlk_spec [rem₃, z] A hsk2 (by simp) (by cases bu <;> simp) [] ls₆
+                            skipKBlk_spec [rem₃, z] A hsk2 cne (by cases bu <;> exact sp_lt) [] ls₆
                               (fwdChain [gd, b_k :: gt'] []) w₆ qt₆ (by simpa [fwdChain, revChain] using htw₆)
-                          have hidx2_res := indexBlk_spec A hidx2 (by simp) (by cases bu <;> simp) (by simp) v gd
+                          have hidx2_res := indexBlk_spec A hidx2 sp_lt (by cases bu <;> exact sp_lt) sp_lt v gd
                             (none :: revChain [z, rem₃] ls₆) (fwdChain [b_k :: gt'] []) w₇ qt₆
                             (by simpa [fwdChain] using htw₇) hqt₆
                           by_cases hv : v < gd.length
                           · simp only [hv, ↓reduceDIte] at hidx2_res
-                            have hlkv : OracleCircuit.lookup gd v = gd[v] := by
-                              simp [OracleCircuit.lookup, List.getElem?_eq_getElem hv]
+                            have hlkv := olookup gd hv
                             simp only [checkGateStep, parseGate, hp1, hp2, pure, bind, Option.bind,
                               Gate.valid, decide_eq_true (And.intro hu hv), Bool.true_and, Gate.eval, hlku, hlkv]
                             obtain ⟨t₈, ht₈, w₈, qt₈, hr₈, htw₈, hqt₈⟩ := hidx2_res
@@ -3173,14 +3137,14 @@ private theorem gateStep_spec (A : Word → Bool) (vc : Nat) (z gd : Word)
                             exact hdone_swap (bu && gd[v]) rem₃ (6 + (t₂ + (t₃ + (t₄ + (t₅ + (t₆ + (t₇ + t₈))))))) ls₆ w₈ qt₈
                               (by rchain [hr₁, hr₂, hr₃, hr₄, hr₅, hr₆, hr₇, hr₈])
                               hls₆ hqt₈ (by simpa [revChain, fwdChain] using htw₈)
-                              (lin_le_sq_mul 140 (by simp [sumLengths] at ht₃ ht₅ ht₇; simp [gateSize]; omega))
+                              (lin_le_sq_mul 140 (by simp only [sumLengths, List.length_cons, List.length_nil] at ht₃ ht₅ ht₇; simp only [gateSize, List.length_cons]; omega))
                           · simp only [hv, ↓reduceDIte] at hidx2_res
                             have hnv : ¬(u < gd.length ∧ v < gd.length) := fun h => hv h.2
                             simp only [checkGateStep, parseGate, hp1, hp2, pure, bind, Option.bind,
                               Gate.valid, decide_eq_false hnv, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
                             obtain ⟨t₈, ht₈, w₈, qt₈, hr₈⟩ := hidx2_res
                             refine ⟨6 + (t₂ + (t₃ + (t₄ + (t₅ + (t₆ + (t₇ + t₈)))))), lin_le_sq_mul 140 ?_, w₈, qt₈, ?_⟩
-                            · simp [sumLengths] at ht₃ ht₅ ht₇; simp [gateSize]; omega
+                            · simp only [sumLengths, List.length_cons, List.length_nil] at ht₃ ht₅ ht₇; simp only [gateSize, List.length_cons]; omega
                             · rchain [hr₁, hr₂, hr₃, hr₄, hr₅, hr₆, hr₇, hr₈]
                     · simp only [hu, ↓reduceDIte] at hidx1_res
                       have hnone : checkGateStep A vc z gd b_k (true :: false :: false :: rem₁) = none := by
@@ -3195,7 +3159,7 @@ private theorem gateStep_spec (A : Word → Bool) (vc : Nat) (z gd : Word)
                       rw [hnone]
                       obtain ⟨t₄, ht₄, w₄, qt₄, hr₄⟩ := hidx1_res
                       refine ⟨6 + (t₂ + (t₃ + t₄)), lin_le_sq_mul 140 ?_, w₄, qt₄, ?_⟩
-                      · simp [sumLengths] at ht₃; simp [gateSize]; omega
+                      · simp only [sumLengths, List.length_cons, List.length_nil] at ht₃; simp only [gateSize, List.length_cons]; omega
                       · rchain [hr₁, hr₂, hr₃, hr₄]
             | true =>
                 obtain ⟨w₁, hr₁, htw₁⟩ := htag
@@ -3204,14 +3168,14 @@ private theorem gateStep_spec (A : Word → Bool) (vc : Nat) (z gd : Word)
                 have hj231 := sp 58 231 [jumpRow 232 2]
                 have halloc := sp 59 232 (allocUnaryBlk 232 236)
                 have hrew6 := sp 60 236 (rewindKBlk 6 236 249)
-                have hru_res := readUnaryBlk_spec A hru (by simp) (by simp) rem₁
+                have hru_res := readUnaryBlk_spec A hru sp_lt sp_lt rem₁
                   (none :: (none :: (none :: ls))) (fwdChain [z, gd, b_k :: gt'] []) w₁ qt hls3 htw₁ hqt
                 cases hp : parseUnary rem₁ with
                 | none =>
                     rw [hp] at hru_res
                     simp only [checkGateStep, parseGate, hp, bind, Option.bind]
                     obtain ⟨t₂, ht₂, w₂, qt₂, hr₂⟩ := hru_res
-                    exact ⟨6 + t₂, lin_le_sq_mul 140 (by simp [gateSize]; omega), w₂, qt₂,
+                    exact ⟨6 + t₂, lin_le_sq_mul 140 (by simp only [gateSize, List.length_cons]; omega), w₂, qt₂,
                       by rchain [hr₁, hr₂]⟩
                 | some pv =>
                     rcases pv with ⟨m, rem₂⟩
@@ -3219,10 +3183,10 @@ private theorem gateStep_spec (A : Word → Bool) (vc : Nat) (z gd : Word)
                     have hlen := parseUnary_length_gt hp
                     obtain ⟨t₂, ht₂, ls₂, w₂, qt₂, hr₂, hls₂, htw₂, hqt₂⟩ := hru_res
                     obtain ⟨t₃, ht₃, w₃, hr₃, htw₃⟩ :=
-                      skipKBlk_spec [rem₂, z, gd, b_k :: gt'] A hsk4 (by simp) (by simp) [] ls₂ [] w₂ qt₂
+                      skipKBlk_spec [rem₂, z, gd, b_k :: gt'] A hsk4 cne sp_lt [] ls₂ [] w₂ qt₂
                         (by simpa [fwdChain, revChain] using htw₂)
                     have s4 : run satVerifierProg A 1 (231, (w₃, qt₂)) = (232, (bmR w₃, qt₂)) :=
-                      subprog_work_jump 0 2 A hj231 rfl (dt rfl) rfl (by simp) (dt rfl) rfl
+                      subprog_work_jump 0 2 A hj231 rfl (dt rfl) rfl sp_lt (dt rfl) rfl
                     have htw3' : TapeAt (none :: revChain [b_k :: gt', gd, z, rem₂] ls₂) [none] w₃ :=
                       tapeAt_nil_iff_singleton_none.mp (by simpa using htw₃)
                     have htw4 : TapeAt ((List.replicate 0 true).reverse.map some ++
@@ -3230,27 +3194,27 @@ private theorem gateStep_spec (A : Word → Bool) (vc : Nat) (z gd : Word)
                         [none] (bmR w₃) := by
                       simpa [revChain] using tapeAt_nil_iff_singleton_none.mp (tapeAt_right_cons htw3')
                     obtain ⟨t₅, ht₅, w₅, qt₅, hr₅, htw₅, hqt₅⟩ :=
-                      allocUnaryBlk_spec A halloc (by simp) m 0 ([] :: (b_k :: gt') :: gd :: z :: rem₂ :: [])
+                      allocUnaryBlk_spec A halloc sp_lt m 0 ([] :: (b_k :: gt') :: gd :: z :: rem₂ :: [])
                         ls₂ (bmR w₃) qt₂ htw4 hqt₂
                     obtain ⟨t₆, ht₆, w₆, hr₆, htw₆⟩ :=
-                      rewindKBlk_spec [List.replicate m true, [], b_k :: gt', gd, z, rem₂] A hrew6 (by simp)
-                        ls₂ [] w₅ qt₅ (by simpa using htw₅)
+                      rewindKBlk_spec [List.replicate m true, [], b_k :: gt', gd, z, rem₂] A hrew6 sp_lt
+                        ls₂ [] w₅ qt₅ (by simpa only [Nat.zero_add] using htw₅)
                     let S := gateSize (true :: false :: true :: rem₁) z gd gt'.length
                     let t_pre := 6 + (t₂ + (t₃ + (1 + (t₅ + t₆))))
                     have hr_pre : run satVerifierProg A t_pre (99, (w, qt)) = (249, (w₆, qt₅)) := by
                       dsimp only [t_pre]
                       rchain [hr₁, hr₂, hr₃, s4, hr₅, hr₆]
                     have ht_pre : t_pre ≤ 55 * (S * S) := lin_le_sq_mul 55 <| by
-                      simp [sumLengths] at ht₃ ht₆
-                      dsimp only [t_pre, S, gateSize]; simp; omega
+                      simp only [sumLengths, List.length_cons, List.length_nil, List.length_replicate] at ht₃ ht₆
+                      dsimp only [t_pre, S, gateSize]; simp only [List.length_cons]; omega
                     have hloop := oracleFieldLoop_spec A z gd b_k gt' m [] rem₂ ls₂ w₆ qt₅ hls₂ hqt₅
                       (by simpa [fwdChain] using htw₆)
                     have hloop_bound :
                         (m + 1) * (15 * (rem₂.length + z.length + gd.length + gt'.length + 1 + 0 + m) + 70) ≤
                           85 * (S * S) := by
-                      have hm_le : m + 1 ≤ S := by dsimp only [S, gateSize]; simp; omega
+                      have hm_le : m + 1 ≤ S := by dsimp only [S, gateSize]; simp only [List.length_cons]; omega
                       have hinner : 15 * (rem₂.length + z.length + gd.length + gt'.length + 1 + 0 + m) + 70 ≤ 85 * S := by
-                        dsimp only [S, gateSize]; simp; omega
+                        dsimp only [S, gateSize]; simp only [List.length_cons]; omega
                       have hmul := Nat.mul_le_mul hm_le hinner
                       have heq : S * (85 * S) = 85 * (S * S) := by ring
                       omega
@@ -3306,24 +3270,24 @@ private theorem gateLoop_spec (A : Word → Bool) (vc : Nat) (z : Word) (hz : z.
       have hrew3 := sp 21 84 (rewindKBlk 3 84 91)
       have hr91 := sp 22 91 [wRow (4, 4, 3) (6, 6, 4) (6, 6, 4)]
       obtain ⟨t₁, ht₁, w₁, hr₁, htw₁⟩ :=
-        skipKBlk_spec [rem_x, z, gd] A hsk3 (by simp) (by simp) [] ls [none] w qt
+        skipKBlk_spec [rem_x, z, gd] A hsk3 cne sp_lt [] ls [none] w qt
           (by simpa [fwdChain, revChain] using hw)
       have hh1 : w₁.2.1 = none := tapeAt_head_cons htw₁
       have s2 : run satVerifierProg A 1 (83, (w₁, qt)) = (84, (bmL w₁, qt)) :=
-        subprog_work_wRow 0 1 A hr83 rfl (dt rfl) rfl (by simp [hh1]) (by simp) (dt rfl) rfl
+        subprog_work_wRow 0 1 A hr83 rfl (dt rfl) rfl (by rw [hh1]) sp_lt (dt rfl) rfl
       have htw2 : TapeAt (revChain [gd, z, rem_x] ls) [none] (bmL w₁) :=
         tapeAt_double_none (tapeAt_left_cons htw₁)
       obtain ⟨t₃, ht₃, w₃, hr₃, htw₃⟩ :=
-        rewindKBlk_spec [gd, z, rem_x] A hrew3 (by simp) ls [] (bmL w₁) qt htw2
+        rewindKBlk_spec [gd, z, rem_x] A hrew3 sp_lt ls [] (bmL w₁) qt htw2
       cases rem_x with
       | nil =>
           simp only [checkGates, List.isEmpty_nil, ↓reduceIte]
           have hh3 : w₃.2.1 = none := tapeAt_head_cons (by simpa [fwdChain] using htw₃)
           have s4 : run satVerifierProg A 1 (91, (w₃, qt)) = (4, (bmW none w₃, qt)) :=
-            subprog_work_wRow 0 3 A hr91 rfl (dt rfl) rfl (by simp [hh3]) (by simp) (dt rfl) rfl
+            subprog_work_wRow 0 3 A hr91 rfl (dt rfl) rfl (by rw [hh3]) sp_lt (dt rfl) rfl
           refine ⟨t₁ + (1 + (t₃ + 1)), ?_, bmW none w₃, qt, ?_⟩
           · simp only [List.length_nil, Nat.zero_add, Nat.one_mul]
-            exact lin_le_sq_mul 150 (by simp [sumLengths] at ht₁ ht₃; simp [gateSize]; omega)
+            exact lin_le_sq_mul 150 (by simp only [sumLengths, List.length_cons, List.length_nil] at ht₁ ht₃; simp only [gateSize]; omega)
           · rchain [hr₁, s2, hr₃, s4]
       | cons b bs =>
           simp only [checkGates, List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte]
@@ -3331,10 +3295,10 @@ private theorem gateLoop_spec (A : Word → Bool) (vc : Nat) (z : Word) (hz : z.
             simpa [fwdChain] using htw₃
           have hh3 : w₃.2.1 = some b := tapeAt_head_cons htw3'
           have s4 : run satVerifierProg A 1 (91, (w₃, qt)) = (6, (bmW (some false) w₃, qt)) :=
-            subprog_work_wRow 0 4 A hr91 rfl (dt rfl) rfl (by cases b <;> simp [hh3]) (by simp) (dt rfl) rfl
+            subprog_work_wRow 0 4 A hr91 rfl (dt rfl) rfl (by cases b <;> simp only [hh3]) sp_lt (dt rfl) rfl
           refine ⟨t₁ + (1 + (t₃ + 1)), ?_, bmW (some false) w₃, qt, ?_⟩
           · simp only [List.length_nil, Nat.zero_add, Nat.one_mul]
-            exact lin_le_sq_mul 150 (by simp [sumLengths] at ht₁ ht₃; simp [gateSize]; omega)
+            exact lin_le_sq_mul 150 (by simp only [sumLengths, List.length_cons, List.length_nil] at ht₁ ht₃; simp only [gateSize, List.length_cons]; omega)
           · rchain [hr₁, s2, hr₃, s4]
   | b_k :: gt', gd, rem_x, ls, w, qt, hls, hqt, hw => by
       let S := gateSize rem_x z gd (b_k :: gt').length
@@ -3348,23 +3312,22 @@ private theorem gateLoop_spec (A : Word → Bool) (vc : Nat) (z : Word) (hz : z.
       have hr83 := sp 20 83 [wRow (84, 84, 1) (92, 92, 1) (92, 92, 1)]
       have hrew3 := sp 23 92 (rewindKBlk 3 92 99)
       obtain ⟨t₁, ht₁, w₁, hr₁, htw₁⟩ :=
-        skipKBlk_spec [rem_x, z, gd] A hsk3 (by simp) (by simp) [] ls
+        skipKBlk_spec [rem_x, z, gd] A hsk3 cne sp_lt [] ls
           ((b_k :: gt').map some ++ [none]) w qt (by simpa [fwdChain, revChain] using hw)
-      have htw1' : TapeAt (none :: revChain [gd, z, rem_x] ls) (some b_k :: (gt'.map some ++ [none])) w₁ := by
-        simpa using htw₁
+      have htw1' : TapeAt (none :: revChain [gd, z, rem_x] ls) (some b_k :: (gt'.map some ++ [none])) w₁ := htw₁
       have hh1 : w₁.2.1 = some b_k := tapeAt_head_cons htw1'
       have s2 : run satVerifierProg A 1 (83, (w₁, qt)) = (92, (bmL w₁, qt)) :=
         subprog_work_wRow 0 1 A hr83 rfl (dt rfl) rfl
-          (by cases b_k <;> simp [hh1]) (by simp) (dt rfl) rfl
+          (by cases b_k <;> simp only [hh1]) sp_lt (dt rfl) rfl
       obtain ⟨t₃, ht₃, w₃, hr₃, htw₃⟩ :=
-        rewindKBlk_spec [gd, z, rem_x] A hrew3 (by simp) ls
+        rewindKBlk_spec [gd, z, rem_x] A hrew3 sp_lt ls
           ((b_k :: gt').map some ++ [none]) (bmL w₁) qt (tapeAt_left_cons htw₁)
       have hstep := gateStep_spec A vc z gd b_k gt' rem_x ls w₃ qt hz hls hqt
         (by simpa [fwdChain] using htw₃)
       have hpre_le : t₁ + (1 + t₃) ≤ 10 * (S * S) := lin_le_sq_mul 10 <| by
-        simp [sumLengths] at ht₁ ht₃; dsimp only [S, gateSize]; simp; omega
+        simp only [sumLengths, List.length_cons, List.length_nil] at ht₁ ht₃; dsimp only [S, gateSize]; simp only [List.length_cons]; omega
       have hS_eq : gateSize rem_x z gd gt'.length ≤ S := by
-        dsimp only [S, gateSize]; simp
+        dsimp only [S, gateSize]; exact Nat.le_add_right _ _
       cases hchk : checkGateStep A vc z gd b_k rem_x with
       | none =>
           rw [hchk] at hstep
@@ -3384,7 +3347,7 @@ private theorem gateLoop_spec (A : Word → Bool) (vc : Nat) (z : Word) (hz : z.
           obtain ⟨t₅, ht₅, wf, qtf, hr₅⟩ :=
             gateLoop_spec A vc z hz gt' (gd ++ [b_k]) rem_x' ls₄ w₄ qt₄ hls₄ hqt₄ htw₄
           have hS'_le : gateSize rem_x' z (gd ++ [b_k]) gt'.length ≤ S := by
-            dsimp only [S, gateSize]; simp; omega
+            dsimp only [S, gateSize]; simp only [List.length_append, List.length_cons, List.length_nil]; omega
           have ht₅' : t₅ ≤ (gt'.length + 1) * (150 * (S * S)) :=
             le_trans ht₅ (Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ (Nat.mul_le_mul hS'_le hS'_le)))
           refine ⟨t₁ + (1 + (t₃ + (t₄ + t₅))), ?_, wf, qtf, ?_⟩
@@ -3447,8 +3410,8 @@ theorem satVerifierProg_decides (A : Word → Bool) (x w : Word) :
     exact Nat.le_mul_of_pos_right _ hN1
   have hN_le_N3 : N ≤ N ^ 3 := le_trans hNN hNNN
   have h1_le_N3 : 1 ≤ N ^ 3 := le_trans hN1 hN_le_N3
-  have hx_lt : x.length < N := by dsimp only [N, inp]; simp; omega
-  have hw_lt : w.length < N := by dsimp only [N, inp]; simp; omega
+  have hx_lt : x.length < N := by dsimp only [N, inp]; simp only [pairWord, List.length_append]; omega
+  have hw_lt : w.length < N := by dsimp only [N, inp]; simp only [pairWord, List.length_append]; omega
   have hinp_lt : inp.length < N := by dsimp only [N]; omega
   have rej_done : ∀ {t : Nat} {wr qtr : Tape},
       t ≤ 1499 * N ^ 3 →
@@ -3459,48 +3422,48 @@ theorem satVerifierProg_decides (A : Word → Bool) (x w : Word) :
     intro t wr qtr ht hr hnvp
     obtain ⟨tf, htf, sf, hrsf, hhalt⟩ := rej_halts A hr
     have htf_T : tf ≤ T := by dsimp only [T]; omega
-    exact ⟨false, eval_of_halts_within htf_T hrsf hhalt, by simp [hnvp]⟩
+    exact ⟨false, eval_of_halts_within htf_T hrsf hhalt, by simp only [Bool.false_eq_true, false_iff]; exact hnvp⟩
   -- Step 0: initPadBlk 0 8
   have hinit := sp 0 0 (initPadBlk 0 8)
-  obtain ⟨t₀, ht₀, w₀, hr₀, htw₀⟩ := initPadBlk_spec A hinit (by simp) inp
+  obtain ⟨t₀, ht₀, w₀, hr₀, htw₀⟩ := initPadBlk_spec A hinit sp_lt inp
   -- Phase 0: readUnaryBlk 8 13 6, splitAtUnaryBlk 13 16 6, rewindKBlk 1 16 19
   have hru0 := sp 3 8 (readUnaryBlk 8 13 6)
   have hsp0 := sp 4 13 (splitAtUnaryBlk 13 16 6)
   have hrew0 := sp 5 16 (rewindKBlk 1 16 19)
   have hp0 : parseUnary inp = some (x.length, x ++ w) := by
     simp [inp, pairWord, List.append_assoc]
-  have hru0_res := readUnaryBlk_spec A hru0 (by simp) (by simp) inp [] [] w₀ blank
-    blankList_nil (by simpa using htw₀) blankTape_initial
+  have hru0_res := readUnaryBlk_spec A hru0 sp_lt sp_lt inp [] [] w₀ blank
+    blankList_nil htw₀ blankTape_initial
   rw [hp0] at hru0_res
   obtain ⟨t₁, ht₁, ls₁, w₁, qt₁, hr₁, hls₁, htw₁, hqt₁⟩ := hru0_res
-  have hsp0_res := splitAtUnaryBlk_spec A hsp0 (by simp) (by simp) x w ls₁ w₁ qt₁
+  have hsp0_res := splitAtUnaryBlk_spec A hsp0 sp_lt sp_lt x w ls₁ w₁ qt₁
     (by simpa using htw₁) hqt₁
   rcases w with _ | ⟨bw₀, w_tail⟩
   · obtain ⟨t₂, ht₂, wr, qtr, hr₂⟩ := hsp0_res
     apply rej_done (t := t₀ + (t₁ + t₂)) (by omega)
       (by rw [initial, run_add_steps, hr₀, run_add_steps, hr₁, hr₂])
-    rintro ⟨_, z, gvals, _, hw_eq, _⟩; simp at hw_eq
+    rintro ⟨_, z, gvals, _, hw_eq, _⟩; cases hw_eq
   · cases bw₀ with
     | true =>
         obtain ⟨t₂, ht₂, wr, qtr, hr₂⟩ := hsp0_res
         apply rej_done (t := t₀ + (t₁ + t₂)) (by omega)
           (by rw [initial, run_add_steps, hr₀, run_add_steps, hr₁, hr₂])
-        rintro ⟨_, z, gvals, _, hw_eq, _⟩; simp at hw_eq
+        rintro ⟨_, z, gvals, _, hw_eq, _⟩; cases hw_eq
     | false =>
         obtain ⟨t₂, ht₂, w₂, qt₂, hr₂, htw₂, hqt₂⟩ := hsp0_res
         obtain ⟨t₃, ht₃, w₃, hr₃, htw₃⟩ :=
-          rewindKBlk_spec [x] A hrew0 (by simp) ls₁ (w_tail.map some ++ [none]) w₂ qt₂ htw₂
+          rewindKBlk_spec [x] A hrew0 sp_lt ls₁ (w_tail.map some ++ [none]) w₂ qt₂ htw₂
         let tP0 := t₀ + (t₁ + (t₂ + t₃))
         have hrP0 : run satVerifierProg A tP0 (initial inp) = (19, (w₃, qt₂)) := by
           dsimp only [tP0]
           rw [initial, run_add_steps, hr₀, run_add_steps, hr₁, run_add_steps, hr₂, hr₃]
-        have htP0 : tP0 ≤ 25 * N := by simp [sumLengths] at ht₃; dsimp only [tP0]; omega
+        have htP0 : tP0 ≤ 25 * N := by simp only [sumLengths, List.length_cons, List.length_nil] at ht₃; dsimp only [tP0]; omega
         -- Phase 1a: `vc` & `splitZBlk`
         have hru1a := sp 6 19 (readUnaryBlk 19 24 6)
         have hsk1a := sp 7 24 (skipKBlk 1 24 25)
         have hspZ := sp 8 25 (splitZBlk 25 30 6)
         have hrew1a := sp 9 30 (rewindKBlk 3 30 37)
-        have hru1a_res := readUnaryBlk_spec A hru1a (by simp) (by simp) x ls₁
+        have hru1a_res := readUnaryBlk_spec A hru1a sp_lt sp_lt x ls₁
           (w_tail.map some ++ [none]) w₃ qt₂ hls₁ (by simpa [fwdChain] using htw₃) hqt₂
         cases hp_vc : parseUnary x with
         | none =>
@@ -3516,16 +3479,16 @@ theorem satVerifierProg_decides (A : Word → Bool) (x w : Word) :
             have hvc_len := parseUnary_length_gt hp_vc
             obtain ⟨ta, hta, ls_a, wa, qta, hra, hls_a, htwa, hqta⟩ := hru1a_res
             obtain ⟨tb, htb, wb, hrb, htwb⟩ :=
-              skipKBlk_spec [x₁] A hsk1a (by simp) (by simp) [] ls_a (w_tail.map some ++ [none]) wa qta
+              skipKBlk_spec [x₁] A hsk1a cne sp_lt [] ls_a (w_tail.map some ++ [none]) wa qta
                 (by simpa [fwdChain, revChain] using htwa)
-            have hspZ_res := splitZBlk_spec A hspZ (by simp) (by simp) vc w_tail [] [x₁] ls_a wb qta
+            have hspZ_res := splitZBlk_spec A hspZ sp_lt sp_lt vc w_tail [] [x₁] ls_a wb qta
               (by simpa using htwb) hqta
             cases hexZ : extractZ vc w_tail with
             | none =>
                 rw [hexZ] at hspZ_res
                 obtain ⟨tc, htc, wr, qtr, hrc⟩ := hspZ_res
                 apply rej_done (t := tP0 + (ta + (tb + tc)))
-                  (by simp [sumLengths] at htb; omega)
+                  (by simp only [sumLengths, List.length_cons, List.length_nil] at htb; omega)
                   (by rchain [hrP0, hra, hrb, hrc])
                 rintro ⟨c, z, gvals, hpx, hw_eq, hlv⟩
                 have hc_vc : c.varCount = vc := by
@@ -3542,23 +3505,23 @@ theorem satVerifierProg_decides (A : Word → Bool) (x w : Word) :
                 rw [hexZ] at hspZ_res
                 obtain ⟨hz_len, hw_tail⟩ := extractZ_eq_some_iff.mp hexZ
                 have hzg_lt : z.length + gvals.length + 3 ≤ w_tail.length + 1 := by
-                  rw [hw_tail]; simp; omega
+                  rw [hw_tail]; simp only [List.length_append, List.length_cons, List.length_nil]; omega
                 obtain ⟨tc, htc, wc, qtc, hrc, htwc, hqtc⟩ := hspZ_res
                 obtain ⟨td, htd, wd, hrd, htwd⟩ :=
-                  rewindKBlk_spec [[], z, x₁] A hrew1a (by simp) ls_a (gvals.map some ++ [none]) wc qtc
+                  rewindKBlk_spec [[], z, x₁] A hrew1a sp_lt ls_a (gvals.map some ++ [none]) wc qtc
                     (by simpa using htwc)
                 let tP1a := tP0 + (ta + (tb + (tc + td)))
                 have hrP1a : run satVerifierProg A tP1a (initial inp) = (37, (wd, qtc)) := by
                   dsimp only [tP1a]
                   rchain [hrP0, hra, hrb, hrc, hrd]
-                have htP1a : tP1a ≤ 45 * N := by simp [sumLengths] at htb htd; dsimp only [tP1a]; omega
+                have htP1a : tP1a ≤ 45 * N := by simp only [sumLengths, List.length_cons, List.length_nil] at htb htd; dsimp only [tP1a]; omega
                 -- Phase 1b: `G` & `matchLenBlk`
                 have hru1b := sp 10 37 (readUnaryBlk 37 42 6)
                 have hsk1b := sp 11 42 (skipKBlk 3 42 45)
                 have hml1b := sp 12 45 (matchLenBlk 45 48 6)
                 have hj48 := sp 13 48 [jumpRow 49 1]
                 have hrew1b := sp 14 49 (rewindKBlk 4 49 58)
-                have hru1b_res := readUnaryBlk_spec A hru1b (by simp) (by simp) x₁ ls_a
+                have hru1b_res := readUnaryBlk_spec A hru1b sp_lt sp_lt x₁ ls_a
                   (fwdChain [z, [], gvals] []) wd qtc hls_a (by simpa [fwdChain] using htwd) hqtc
                 cases hp_G : parseUnary x₁ with
                 | none =>
@@ -3574,30 +3537,30 @@ theorem satVerifierProg_decides (A : Word → Bool) (x w : Word) :
                     have hG_len := parseUnary_length_gt hp_G
                     obtain ⟨te, hte, ls_e, we, qte, hre, hls_e, htwe, hqte⟩ := hru1b_res
                     obtain ⟨tf, htf, wf, hrf, htwf⟩ :=
-                      skipKBlk_spec [x₂, z, []] A hsk1b (by simp) (by simp) [] ls_e
+                      skipKBlk_spec [x₂, z, []] A hsk1b cne sp_lt [] ls_e
                         (gvals.map some ++ [none]) we qte (by simpa [fwdChain, revChain] using htwe)
-                    have hml_res := matchLenBlk_spec A hml1b (by simp) (by simp) G gvals
+                    have hml_res := matchLenBlk_spec A hml1b sp_lt sp_lt G gvals
                       (none :: revChain [[], z, x₂] ls_e) [] wf qte (by simpa using htwf) hqte
                     by_cases hg_len : gvals.length = G
                     · simp only [hg_len, ↓reduceIte] at hml_res
                       obtain ⟨tg, htg, wg, qtg, hrg, htwg, hqtg⟩ := hml_res
                       have sj48 : run satVerifierProg A 1 (48, (wg, qtg)) = (49, (bmL wg, qtg)) :=
-                        subprog_work_jump 0 1 A hj48 rfl (dt rfl) rfl (by simp) (dt rfl) rfl
+                        subprog_work_jump 0 1 A hj48 rfl (dt rfl) rfl sp_lt (dt rfl) rfl
                       have htw_j48 : TapeAt (revChain [gvals, [], z, x₂] ls_e) [none] (bmL wg) :=
                         tapeAt_left_cons (by simpa [revChain] using htwg)
                       obtain ⟨th, hth, wh, hrh, htwh⟩ :=
-                        rewindKBlk_spec [gvals, [], z, x₂] A hrew1b (by simp) ls_e [] (bmL wg) qtg htw_j48
+                        rewindKBlk_spec [gvals, [], z, x₂] A hrew1b sp_lt ls_e [] (bmL wg) qtg htw_j48
                       let tP1b := tP1a + (te + (tf + (tg + (1 + th))))
                       have hrP1b : run satVerifierProg A tP1b (initial inp) = (58, (wh, qtg)) := by
                         dsimp only [tP1b]
                         rchain [hrP1a, hre, hrf, hrg, sj48, hrh]
-                      have htP1b : tP1b ≤ 70 * N := by simp [sumLengths] at htf hth; dsimp only [tP1b]; omega
+                      have htP1b : tP1b ≤ 70 * N := by simp only [sumLengths, List.length_cons, List.length_nil] at htf hth; dsimp only [tP1b]; omega
                       -- Phase 1c: `out` & `indexBlk`
                       have hru1c := sp 15 58 (readUnaryBlk 58 63 6)
                       have hsk1c := sp 16 63 (skipKBlk 3 63 66)
                       have hidx1c := sp 17 66 (indexBlk 66 6 71 6)
                       have hrew1c := sp 18 71 (rewindKBlk 4 71 80)
-                      have hru1c_res := readUnaryBlk_spec A hru1c (by simp) (by simp) x₂ ls_e
+                      have hru1c_res := readUnaryBlk_spec A hru1c sp_lt sp_lt x₂ ls_e
                         (fwdChain [z, [], gvals] []) wh qtg hls_e (by simpa [fwdChain] using htwh) hqtg
                       cases hp_out : parseUnary x₂ with
                       | none =>
@@ -3613,9 +3576,9 @@ theorem satVerifierProg_decides (A : Word → Bool) (x w : Word) :
                           have hout_len := parseUnary_length_gt hp_out
                           obtain ⟨ti, hti, ls_i, wi, qti, hri, hls_i, htwi, hqti⟩ := hru1c_res
                           obtain ⟨tj, htj, wj, hrj, htwj⟩ :=
-                            skipKBlk_spec [x₃, z, []] A hsk1c (by simp) (by simp) [] ls_i
+                            skipKBlk_spec [x₃, z, []] A hsk1c cne sp_lt [] ls_i
                               (gvals.map some ++ [none]) wi qti (by simpa [fwdChain, revChain] using htwi)
-                          have hidx_out := indexBlk_spec A hidx1c (by simp) (by simp) (by simp) out gvals
+                          have hidx_out := indexBlk_spec A hidx1c sp_lt sp_lt sp_lt out gvals
                             (none :: revChain [[], z, x₃] ls_i) [] wj qti (by simpa using htwj) hqti
                           have hhdr : ∀ c : Circuit, OracleCircuit.parse x = some c →
                               c.varCount = vc ∧ c.gates.length = G ∧ c.output = out ∧ encodeGates c.gates = x₃ := by
@@ -3635,7 +3598,7 @@ theorem satVerifierProg_decides (A : Word → Bool) (x w : Word) :
                             | false =>
                                 simp only [hbout, Bool.false_eq_true, ↓reduceIte] at hrk
                                 apply rej_done (t := tP1b + (ti + (tj + tk)))
-                                  (by simp [sumLengths] at htj; omega)
+                                  (by simp only [sumLengths, List.length_cons, List.length_nil] at htj; omega)
                                   (by rchain [hrP1b, hri, hrj, hrk])
                                 rintro ⟨c, z', gvals', hpx, hw_eq, hlv⟩
                                 obtain ⟨rfl, _, rfl, _⟩ := hhdr c hpx
@@ -3647,19 +3610,19 @@ theorem satVerifierProg_decides (A : Word → Bool) (x w : Word) :
                             | true =>
                                 simp only [hbout, ↓reduceIte] at hrk
                                 obtain ⟨tl, htl, wl, hrl, htwl⟩ :=
-                                  rewindKBlk_spec [gvals, [], z, x₃] A hrew1c (by simp) ls_i [] wk qtk
+                                  rewindKBlk_spec [gvals, [], z, x₃] A hrew1c sp_lt ls_i [] wk qtk
                                     (by simpa [revChain] using htwk)
                                 let tP1 := tP1b + (ti + (tj + (tk + tl)))
                                 have hrP1 : run satVerifierProg A tP1 (initial inp) = (80, (wl, qtk)) := by
                                   dsimp only [tP1]
                                   rchain [hrP1b, hri, hrj, hrk, hrl]
-                                have htP1 : tP1 ≤ 95 * N := by simp [sumLengths] at htj htl; dsimp only [tP1]; omega
+                                have htP1 : tP1 ≤ 95 * N := by simp only [sumLengths, List.length_cons, List.length_nil] at htj htl; dsimp only [tP1]; omega
                                 -- Phase 2: `gateLoop_spec`
                                 obtain ⟨tm, htm, wm, qtm, hrm⟩ :=
                                   gateLoop_spec A vc z hz_len gvals [] x₃ ls_i wl qtk hls_i hqtk
                                     (by simpa [fwdChain] using htwl)
                                 have hS_le : gateSize x₃ z [] gvals.length ≤ 3 * N := by
-                                  simp [gateSize]; omega
+                                  simp only [gateSize, List.length_nil]; omega
                                 have htm_le : tm ≤ 1350 * N ^ 3 := by
                                   have hSS_le : gateSize x₃ z [] gvals.length * gateSize x₃ z [] gvals.length ≤ (3 * N) * (3 * N) :=
                                     Nat.mul_le_mul hS_le hS_le
@@ -3684,7 +3647,7 @@ theorem satVerifierProg_decides (A : Word → Bool) (x w : Word) :
                                     let c : Circuit := ⟨vc, gs, out⟩
                                     have hwf : c.WellFormed := by
                                       refine ⟨by dsimp [c]; omega, fun ⟨i, hi⟩ => ?_⟩
-                                      simpa [c] using (hall i hi).1
+                                      simpa only [List.length_nil, Nat.zero_add] using (hall i hi).1
                                     have hx_enc : x = OracleCircuit.encode c := by
                                       obtain ⟨_, hx3_eq⟩ := parseGates_sound _ _ _ _ hpgs
                                       rw [parseUnary_sound x vc x₁ hp_vc,
@@ -3723,17 +3686,17 @@ theorem satVerifierProg_decides (A : Word → Bool) (x w : Word) :
                                     obtain ⟨rfl, rfl⟩ := Prod.mk.inj hzg_eq
                                     have hcg_true : checkGates A c.varCount z' [] gvals' (encodeGates c.gates) = true := by
                                       apply (checkGates_iff A c.varCount z' gvals' [] (encodeGates c.gates)).mpr
-                                      refine ⟨c.gates, ?_, fun j hj => ⟨by simpa using hwf.2 ⟨j, hj⟩, ?_⟩⟩
-                                      · simpa [hg_len] using parseGates_append c.gates []
+                                      refine ⟨c.gates, ?_, fun j hj => ⟨by simpa only [List.length_nil, Nat.zero_add] using hwf.2 ⟨j, hj⟩, ?_⟩⟩
+                                      · simpa only [hg_len, List.append_nil] using parseGates_append c.gates []
                                       · unfold LocalValid at hlv
                                         simp only [Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at hlv
                                         have hj_step := hlv.2 j hj
-                                        simpa [List.getElem?_eq_getElem hj] using hj_step
+                                        simpa only [List.getElem?_eq_getElem hj, Option.getD_some, List.nil_append, List.length_nil, Nat.zero_add, beq_iff_eq] using hj_step
                                     rw [hcg] at hcg_true; cases hcg_true
                           · simp only [hout_lt, ↓reduceDIte] at hidx_out
                             obtain ⟨tk, htk, wr, qtr, hrk⟩ := hidx_out
                             apply rej_done (t := tP1b + (ti + (tj + tk)))
-                              (by simp [sumLengths] at htj; omega)
+                              (by simp only [sumLengths, List.length_cons, List.length_nil] at htj; omega)
                               (by rchain [hrP1b, hri, hrj, hrk])
                             rintro ⟨c, _, _, hpx, _, _⟩
                             have hwf := parse_wellFormed x c hpx
@@ -3742,7 +3705,7 @@ theorem satVerifierProg_decides (A : Word → Bool) (x w : Word) :
                     · simp only [hg_len, ↓reduceIte] at hml_res
                       obtain ⟨tg, htg, wr, qtr, hrg⟩ := hml_res
                       apply rej_done (t := tP1a + (te + (tf + tg)))
-                        (by simp [sumLengths] at htf; omega)
+                        (by simp only [sumLengths, List.length_cons, List.length_nil] at htf; omega)
                         (by rchain [hrP1a, hre, hrf, hrg])
                       rintro ⟨c, z', gvals', hpx, hw_eq, hlv⟩
                       have hx_enc := parse_sound x c hpx
@@ -4031,7 +3994,6 @@ private theorem fun_eq_vec_five {α : Type*} (v : Fin 5 → α) :
   rcases this with rfl | rfl | rfl | rfl | rfl <;> rfl
 
 section HFSCircuitParser
-set_option linter.unusedSimpArgs false
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
 /-- Primitive-recursive `𝚺ᴬ₁` blueprint scanning a unary natural number (`1^v 0`) in
@@ -4265,7 +4227,7 @@ def parseGateHFSDef : 𝚺ᴬ₁.Semisentence 5 := .mkSigma
 @[simp] theorem parseGateHFSDef_eval (r y vc k pos : V) :
     parseGateHFSDef.val.Evalb ![r, y, vc, k, pos] ↔ r = parseGateHFS y vc k pos := by
   unfold parseGateHFSDef parseGateHFS; eval_sigma
-  simp only [gateTagHFSDef_eval, parseUnaryHFSDef_eval, parseUnaryGateHFSDef_eval,
+  simp only [gateTagHFSDef_eval, parseUnaryGateHFSDef_eval,
     parseConjGateHFSDef_eval, parseOracleGateHFSDef_eval]
   exact ⟨by unfold_ex_bwd; exact ite7_tg.mp (by assumption), by intro hr; intro_ex_eqs; exact ite7_tg.mpr hr⟩
 
@@ -4606,7 +4568,6 @@ theorem parseUnaryHFS_eq_some_iff (y p0 v np : V) :
 end HFSCircuitParser
 
 section HFSCircuitNatCorrespondence
-set_option linter.unusedSimpArgs false
 
 @[simp] private theorem sub_nat_eq (a b : Nat) :
     @HSub.hSub Nat Nat Nat (@instHSub Nat instSub_foundation) a b =
@@ -4691,7 +4652,7 @@ private theorem parseUnaryHFS_nat (xs : List Bool) (p : Nat) :
         match parseUnary rem with
         | none => 0
         | some (v, _) => (⟪cnt + v, q + v + 1⟫ : Nat) + 1 by
-    have hrem : (xs.drop p).length ≤ xs.length := by simp
+    have hrem : (xs.drop p).length ≤ xs.length := by simp only [List.length_drop, Nat.sub_le]
     simpa [parseUnaryHFS, hly, hiter] using this (xs.drop p) p 0 xs.length rfl hrem
   intro rem; induction rem with
   | nil =>
@@ -4716,7 +4677,7 @@ private theorem parseUnaryHFS_nat (xs : List Bool) (p : Nat) :
         have : (xs.drop q).drop 1 = rest := by rw [hdrop]; rfl
         simpa [List.drop_drop] using this
       cases k with
-      | zero => simp at hk
+      | zero => cases hk
       | succ k =>
           have hql : q < (lh y : Nat) := by omega
           have hzy : (znth y q : Nat) = if b then 1 else 0 := by
@@ -4730,14 +4691,14 @@ private theorem parseUnaryHFS_nat (xs : List Bool) (p : Nat) :
           | true =>
               rw [show parseUnaryStep (V := Nat) y ⟪0, ⟪cnt, q⟫⟫ = ⟪0, ⟪cnt + 1, q + 1⟫⟫ by
                 simp [parseUnaryStep, hql, hzy]]
-              have hres := ih (q + 1) (cnt + 1) k hdr' (by simpa using hk)
+              have hres := ih (q + 1) (cnt + 1) k hdr' (Nat.le_of_succ_le_succ hk)
               dsimp only at hres ⊢
               rw [hres]
               cases hpr : parseUnary rest with
               | none => simp [parseUnary, hpr]
               | some pv =>
                   rcases pv with ⟨v, r'⟩
-                  simp [parseUnary, hpr, Nat.add_assoc, Nat.add_left_comm, Nat.add_comm]
+                  simp [parseUnary, hpr, Nat.add_left_comm, Nat.add_comm]
 
 private theorem parseFields_drop_eq {m : Nat} {xs : List Bool} {p : Nat} {vs : List Nat} {rest : List Bool}
     (h : parseFields m (xs.drop p) = some (vs, rest)) :
@@ -4746,7 +4707,7 @@ private theorem parseFields_drop_eq {m : Nat} {xs : List Bool} {p : Nat} {vs : L
   refine ⟨hlen, ?_⟩
   have hdr : (xs.drop p).drop (OracleCircuit.fields vs).length = rest := by
     rw [hs, List.drop_left]
-  simpa [List.drop_drop] using hdr.symm
+  simpa only [List.drop_drop] using hdr.symm
 
 private theorem parseFieldsHFS_nat (xs : List Bool) (p m : Nat) :
     (parseFieldsHFS (encodeWordNat xs : Nat) p m : Nat) =
@@ -4782,7 +4743,7 @@ private theorem parseFieldsHFS_nat (xs : List Bool) (p m : Nat) :
       | none =>
           rw [hpu] at hu
           rw [show parseFieldsStep (V := Nat) y ((⟪encodeNatSeq acc, q⟫ : Nat) + 1) = 0 by
-            simp [parseFieldsStep, sub_nat_eq, y, hu], hzero]
+            simp [parseFieldsStep, y, hu], hzero]
           simp [Option.bind]
       | some pv =>
           rcases pv with ⟨v, tail⟩
@@ -4790,14 +4751,14 @@ private theorem parseFieldsHFS_nat (xs : List Bool) (p m : Nat) :
           obtain ⟨rfl, _⟩ := parseUnary_drop_eq hpu
           have hstep : parseFieldsStep (V := Nat) y ((⟪encodeNatSeq acc, q⟫ : Nat) + 1) =
               (⟪encodeNatSeq (acc ++ [v]), q + v + 1⟫ : Nat) + 1 := by
-            simp [parseFieldsStep, sub_nat_eq, y, hu, encodeNatSeq_snoc]
+            simp [parseFieldsStep, y, hu, encodeNatSeq_snoc]
           rw [hstep, ih (acc ++ [v]) (q + v + 1)]
           dsimp only [Option.bind]
           cases hpf : parseFields k (xs.drop (q + v + 1)) with
-          | none => simp [Option.bind]
+          | none => simp
           | some pvs =>
               rcases pvs with ⟨vs, rest⟩
-              simp [Option.bind, pure, OracleCircuit.fields, unary_length, List.append_assoc, Nat.add_assoc]
+              simp [pure, OracleCircuit.fields, unary_length, List.append_assoc, Nat.add_assoc]
 
 private noncomputable def encodeGateNat : Gate → Nat
   | .falsum => ⟪0, 0⟫
@@ -4846,35 +4807,35 @@ private theorem parseGateHFS_nat (xs : List Bool) (vc k p : Nat) :
       rw [Arithmetic.le_def, hly]; omega
     have htg_eq : (gateTagHFS y p : Nat) =
         4 * (if xs[p] then 1 else 0) + 2 * (if xs[p + 1] then 1 else 0) + (if xs[p + 2] then 1 else 0) + 1 := by
-      simp [gateTagHFS, OfNat.ofNat, Zero.zero, One.one, natCast_nat, hp3_f, hz0, hz1, hz2]
+      simp [gateTagHFS, OfNat.ofNat, One.one, natCast_nat, hp3_f, hz0, hz1, hz2]
     rw [hdr]
     cases hb0 : xs[p] <;> cases hb1 : xs[p + 1] <;> cases hb2 : xs[p + 2]
-    · simp [parseGateHFS, show (gateTagHFS y p : Nat) = 1 by simp [htg_eq, hb0, hb1, hb2], parseGate, Gate.valid, encodeGateNat, encodeGate, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
-    · simp [parseGateHFS, show (gateTagHFS y p : Nat) = 2 by simp [htg_eq, hb0, hb1, hb2], parseGate, Gate.valid, encodeGateNat, encodeGate, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
+    · simp [parseGateHFS, show (gateTagHFS y p : Nat) = 1 by rw [htg_eq, hb0, hb1, hb2]; rfl, parseGate, Gate.valid, encodeGateNat, encodeGate, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
+    · simp [parseGateHFS, show (gateTagHFS y p : Nat) = 2 by rw [htg_eq, hb0, hb1, hb2]; rfl, parseGate, Gate.valid, encodeGateNat, encodeGate, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
     · -- 010: input
-      have htg : (gateTagHFS y p : Nat) = 3 := by simp [htg_eq, hb0, hb1, hb2]
+      have htg : (gateTagHFS y p : Nat) = 3 := by rw [htg_eq, hb0, hb1, hb2]; rfl
       rw [parseGateHFS]; simp only [htg, OfNat.ofNat, Zero.zero, One.one, natCast_nat, ↓reduceIte,
         show (3 : Nat) ≠ 1 by decide, show (3 : Nat) ≠ 2 by decide, parseUnaryGateHFS, sub_nat_eq, y, parseUnaryHFS_nat, parseGate]
       cases parseUnary (xs.drop (p + 3)) with
-      | none => simp
-      | some pv => rcases pv with ⟨i, _⟩; by_cases hv : i < vc <;> (simp [Gate.valid, encodeGateNat, encodeGate, unary_length, pi₁_pair, pi₂_pair, Nat.add_sub_cancel, Nat.add_one_ne_zero, hv, Nat.add_assoc]; try omega)
+      | none => rfl
+      | some pv => rcases pv with ⟨i, _⟩; by_cases hv : i < vc <;> (simp [Gate.valid, encodeGateNat, encodeGate, unary_length, pi₁_pair, pi₂_pair, hv, Nat.add_assoc]; try omega)
     · -- 011: neg
-      have htg : (gateTagHFS y p : Nat) = 4 := by simp [htg_eq, hb0, hb1, hb2]
+      have htg : (gateTagHFS y p : Nat) = 4 := by rw [htg_eq, hb0, hb1, hb2]; rfl
       rw [parseGateHFS]; simp only [htg, OfNat.ofNat, Zero.zero, One.one, natCast_nat, ↓reduceIte,
         show (4 : Nat) ≠ 1 by decide, show (4 : Nat) ≠ 2 by decide, show (4 : Nat) ≠ 3 by decide, parseUnaryGateHFS, sub_nat_eq, y, parseUnaryHFS_nat, parseGate]
       cases parseUnary (xs.drop (p + 3)) with
-      | none => simp
-      | some pv => rcases pv with ⟨i, _⟩; by_cases hv : i < k <;> (simp [Gate.valid, encodeGateNat, encodeGate, unary_length, pi₁_pair, pi₂_pair, Nat.add_sub_cancel, Nat.add_one_ne_zero, hv, Nat.add_assoc]; try omega)
+      | none => rfl
+      | some pv => rcases pv with ⟨i, _⟩; by_cases hv : i < k <;> (simp [Gate.valid, encodeGateNat, encodeGate, unary_length, pi₁_pair, pi₂_pair, hv, Nat.add_assoc]; try omega)
     · -- 100: conj
-      have htg : (gateTagHFS y p : Nat) = 5 := by simp [htg_eq, hb0, hb1, hb2]
+      have htg : (gateTagHFS y p : Nat) = 5 := by rw [htg_eq, hb0, hb1, hb2]; rfl
       have hu1 := parseUnaryHFS_nat xs (p + 3)
       rw [parseGateHFS]
-      simp only [htg, OfNat.ofNat, Zero.zero, One.one, natCast_nat, ↓reduceIte,
+      simp only [htg, OfNat.ofNat, One.one, natCast_nat, ↓reduceIte,
         show (5 : Nat) ≠ 1 by decide, show (5 : Nat) ≠ 2 by decide,
         show (5 : Nat) ≠ 3 by decide, show (5 : Nat) ≠ 4 by decide]
       simp only [parseConjGateHFS, sub_nat_eq, y, hu1, parseGate, bind]
       cases hpu1 : parseUnary (xs.drop (p + 3)) with
-      | none => simp [Option.bind]
+      | none => rfl
       | some pv1 =>
           rcases pv1 with ⟨i, tail⟩
           obtain ⟨rfl, _⟩ := parseUnary_drop_eq hpu1
@@ -4883,25 +4844,25 @@ private theorem parseGateHFS_nat (xs : List Bool) (vc k p : Nat) :
           simp only [pi₁_pair, pi₂_pair, Nat.add_sub_cancel, Nat.add_one_ne_zero,
             ne_eq, not_false_eq_true, true_and, hu2]
           cases hpu2 : parseUnary (xs.drop (p + 3 + i + 1)) with
-          | none => simp [Option.bind]
+          | none => rfl
           | some pv2 =>
               rcases pv2 with ⟨j, rest⟩
               dsimp only [Option.bind, pure]
               simp only [pi₁_pair, pi₂_pair, Nat.add_sub_cancel, Nat.add_one_ne_zero,
-                ne_eq, not_false_eq_true, true_and, Gate.valid, Bool.and_eq_true, decide_eq_true_eq,
+                not_false_eq_true, true_and, Gate.valid, decide_eq_true_eq,
                 encodeGateNat, encodeGate, List.length_append, List.length_cons,
                 List.length_nil, unary_length]
               by_cases hv : i < k ∧ j < k <;> simp [hv, Nat.add_assoc]
     · -- 101: oracle
-      have htg : (gateTagHFS y p : Nat) = 6 := by simp [htg_eq, hb0, hb1, hb2]
+      have htg : (gateTagHFS y p : Nat) = 6 := by rw [htg_eq, hb0, hb1, hb2]; rfl
       have hum := parseUnaryHFS_nat xs (p + 3)
       rw [parseGateHFS]
-      simp only [htg, OfNat.ofNat, Zero.zero, One.one, natCast_nat, ↓reduceIte,
+      simp only [htg, OfNat.ofNat, One.one, natCast_nat, ↓reduceIte,
         show (6 : Nat) ≠ 1 by decide, show (6 : Nat) ≠ 2 by decide,
         show (6 : Nat) ≠ 3 by decide, show (6 : Nat) ≠ 4 by decide, show (6 : Nat) ≠ 5 by decide]
       simp only [parseOracleGateHFS, sub_nat_eq, y, hum, parseGate, bind]
       cases hpum : parseUnary (xs.drop (p + 3)) with
-      | none => simp [Option.bind]
+      | none => rfl
       | some pvm =>
           rcases pvm with ⟨m, tail⟩
           obtain ⟨rfl, _⟩ := parseUnary_drop_eq hpum
@@ -4910,30 +4871,30 @@ private theorem parseGateHFS_nat (xs : List Bool) (vc k p : Nat) :
           simp only [pi₁_pair, pi₂_pair, Nat.add_sub_cancel, Nat.add_one_ne_zero,
             ne_eq, not_false_eq_true, true_and, huf]
           cases hpuf : parseFields m (xs.drop (p + 3 + m + 1)) with
-          | none => simp [Option.bind]
+          | none => rfl
           | some pvf =>
               rcases pvf with ⟨is, rest⟩
               obtain ⟨hlen_is, _⟩ := parseFields_drop_eq hpuf
               subst hlen_is
               dsimp only [Option.bind, pure]
               simp only [pi₁_pair, pi₂_pair, Nat.add_sub_cancel, Nat.add_one_ne_zero,
-                ne_eq, not_false_eq_true, true_and, allLt_encodeNatSeq, Gate.valid, encodeGateNat,
+                not_false_eq_true, true_and, allLt_encodeNatSeq, Gate.valid, encodeGateNat,
                 encodeGate, List.length_append, List.length_cons, List.length_nil,
                 unary_length]
               by_cases hv : (is.all fun i => decide (i < k)) = true <;> simp [hv, Nat.add_assoc]
-    · simp [parseGateHFS, show (gateTagHFS y p : Nat) = 7 by simp [htg_eq, hb0, hb1, hb2], parseGate, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
-    · simp [parseGateHFS, show (gateTagHFS y p : Nat) = 8 by simp [htg_eq, hb0, hb1, hb2], parseGate, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
-  · have hlt3 : (xs.drop p).length < 3 := by simp; omega
+    · simp [parseGateHFS, show (gateTagHFS y p : Nat) = 7 by rw [htg_eq, hb0, hb1, hb2]; rfl, parseGate, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
+    · simp [parseGateHFS, show (gateTagHFS y p : Nat) = 8 by rw [htg_eq, hb0, hb1, hb2]; rfl, parseGate, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
+  · have hlt3 : (xs.drop p).length < 3 := by simp only [List.length_drop]; omega
     have hpnone : parseGate (xs.drop p) = none := by
       rcases hrem : xs.drop p with _ | ⟨b0, _ | ⟨b1, _ | ⟨b2, _⟩⟩⟩
       · rfl
       · cases b0 <;> rfl
       · cases b0 <;> cases b1 <;> rfl
-      · rw [hrem] at hlt3; simp at hlt3; omega
+      · rw [hrem] at hlt3; simp only [List.length_cons] at hlt3; omega
     have hp3_nf : ¬@LE.le Nat instLE_foundation (p + 3) (lh y) := by
       rw [Arithmetic.le_def, hly]; omega
     have htg0 : (gateTagHFS y p : Nat) = 0 := by
-      simp [gateTagHFS, OfNat.ofNat, Zero.zero, One.one, natCast_nat, hp3_nf]
+      simp [gateTagHFS, OfNat.ofNat, Zero.zero, natCast_nat, hp3_nf]
     simp [parseGateHFS, htg0, hpnone, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
 
 private theorem parseGates_succ_snoc (G : Nat) (s : List Bool) :
@@ -4967,7 +4928,7 @@ private theorem parseGates_drop_eq {G : Nat} {xs : List Bool} {p : Nat} {gs : Li
   refine ⟨hlen, ?_⟩
   have hdr : (xs.drop p).drop (encodeGates gs).length = rest := by
     rw [hs, List.drop_left]
-  simpa [List.drop_drop] using hdr.symm
+  simpa only [List.drop_drop] using hdr.symm
 
 private theorem parseGatesHFS_nat (xs : List Bool) (vc p0 G : Nat) :
     (parseGatesHFS (encodeWordNat xs : Nat) vc p0 G : Nat) =
@@ -4999,10 +4960,10 @@ private theorem parseGatesHFS_nat (xs : List Bool) (vc p0 G : Nat) :
             have hstep : parseGatesStep (V := Nat) y vc G ((⟪encodeGatesNat gs, p0 + (encodeGates gs).length⟫ : Nat) + 1) =
                 (let gr := parseGateHFS (V := Nat) y vc G (p0 + (encodeGates gs).length)
                  if gr = 0 then 0 else (⟪encodeGatesNat gs ⁀' π₁ (gr - 1), π₂ (gr - 1)⟫ : Nat) + 1) := by
-              simp [parseGatesStep, sub_nat_eq]
+              simp [parseGatesStep]
             rw [hstep, hpg]
             cases hgate : parseGate (xs.drop (p0 + (encodeGates gs).length)) with
-            | none => simp [Option.map]
+            | none => rfl
             | some gr =>
                 rcases gr with ⟨g, rest⟩
                 dsimp only [Option.map]
@@ -5015,7 +4976,7 @@ private theorem parseGatesHFS_nat (xs : List Bool) (vc p0 G : Nat) :
                       simp [hlen_gs, hgv] at hlast
                     · rfl
                 | true =>
-                    simp only [↓reduceIte, Nat.add_one_ne_zero, sub_nat_eq, Nat.add_sub_cancel, pi₁_pair, pi₂_pair]
+                    simp only [↓reduceIte, Nat.add_one_ne_zero, Nat.add_sub_cancel, pi₁_pair, pi₂_pair]
                     split_ifs with hall'
                     · simp [encodeGatesNat, encodeNatSeq_snoc, encodeGates, Nat.add_assoc]
                     · exfalso; apply hall'
@@ -5027,7 +4988,7 @@ private theorem parseGatesHFS_nat (xs : List Bool) (vc p0 G : Nat) :
           · have hstep0 : parseGatesStep (V := Nat) y vc G 0 = 0 := by simp [parseGatesStep]
             rw [hstep0]
             cases parseGate (xs.drop (p0 + (encodeGates gs).length)) with
-            | none => simp [Option.map]
+            | none => rfl
             | some gr =>
                 rcases gr with ⟨g, rest⟩
                 dsimp only [Option.map]
@@ -5047,43 +5008,40 @@ private theorem parseCircuitHFS_nat (xs : List Bool) :
   have hly : (lh (encodeWordNat xs : Nat) : Nat) = xs.length := by
     simpa [encodeWordNat_eq] using encodeWord_length (V := Nat) xs
   unfold parseCircuitHFS
-  simp only [hnorm, hly, sub_nat_eq, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
+  simp only [hnorm, hly, sub_nat_eq, OfNat.ofNat, Zero.zero, One.one]
   unfold OracleCircuit.parse parseRaw
   have hr1 := parseUnaryHFS_nat xs 0
   simp only [List.drop_zero, Nat.zero_add] at hr1
   rw [hr1]
   cases hp1 : parseUnary xs with
-  | none => simp [bind, Option.bind]
+  | none => rfl
   | some pv1 =>
       rcases pv1 with ⟨vc, t1⟩
       obtain ⟨rfl, _⟩ := parseUnary_drop_eq (p := 0) (by simpa using hp1)
       dsimp only [bind, Option.bind]
-      simp only [Nat.zero_add, Nat.add_one_ne_zero, Nat.add_sub_cancel, pi₁_pair, pi₂_pair,
-        ne_eq, not_false_eq_true, true_and]
+      simp only [Nat.zero_add, Nat.add_sub_cancel, pi₁_pair, pi₂_pair, ne_eq]
       have hr2 := parseUnaryHFS_nat xs (vc + 1)
       rw [hr2]
       cases hp2 : parseUnary (xs.drop (vc + 1)) with
-      | none => simp [bind, Option.bind]
+      | none => rfl
       | some pv2 =>
           rcases pv2 with ⟨G, t2⟩
           obtain ⟨rfl, _⟩ := parseUnary_drop_eq hp2
           dsimp only [bind, Option.bind]
-          simp only [Nat.add_one_ne_zero, Nat.add_sub_cancel, pi₁_pair, pi₂_pair,
-            ne_eq, not_false_eq_true, true_and]
+          simp only [Nat.add_sub_cancel, pi₁_pair, pi₂_pair]
           have hr3 := parseUnaryHFS_nat xs (vc + 1 + G + 1)
           rw [hr3]
           cases hp3 : parseUnary (xs.drop (vc + 1 + G + 1)) with
-          | none => simp [bind, Option.bind]
+          | none => rfl
           | some pv3 =>
               rcases pv3 with ⟨out, t3⟩
               obtain ⟨rfl, _⟩ := parseUnary_drop_eq hp3
               dsimp only [bind, Option.bind]
-              simp only [Nat.add_one_ne_zero, Nat.add_sub_cancel, pi₁_pair, pi₂_pair,
-                ne_eq, not_false_eq_true, true_and]
+              simp only [Nat.add_sub_cancel, pi₁_pair, pi₂_pair]
               have hr4 := parseGatesHFS_nat xs vc (vc + 1 + G + 1 + out + 1) G
               rw [hr4]
               cases hp4 : parseGates G (xs.drop (vc + 1 + G + 1 + out + 1)) with
-              | none => simp [bind, Option.bind]
+              | none => simp
               | some pv4 =>
                   rcases pv4 with ⟨gs, rest⟩
                   obtain ⟨hlen_gs, rfl⟩ := parseGates_drop_eq hp4
@@ -5092,8 +5050,7 @@ private theorem parseCircuitHFS_nat (xs : List Bool) :
                     rw [← hlen_gs]
                     simpa [encodeGatesNat] using (encodeNatSeq_spec (gs.map encodeGateNat)).2.1
                   by_cases hall : ∀ (i : Nat) (hi : i < gs.length), Gate.valid vc i gs[i] = true
-                  · simp only [hall, ↓reduceIte, Nat.add_one_ne_zero, Nat.add_sub_cancel,
-                      pi₁_pair, pi₂_pair, ne_eq, not_false_eq_true, true_and, hlgs, and_true]
+                  · simp only [hall]
                     by_cases hrest : xs.drop (vc + 1 + G + 1 + out + 1 + (encodeGates gs).length) = []
                     · have heq_len : vc + 1 + G + 1 + out + 1 + (encodeGates gs).length = xs.length := by
                         have := List.drop_eq_nil_iff.mp hrest
@@ -5106,17 +5063,17 @@ private theorem parseCircuitHFS_nat (xs : List Bool) :
                       have hwf_iff : (Circuit.mk vc gs out).WellFormed ↔ out < G := by
                         simp only [Circuit.WellFormed, hlen_gs]
                         exact ⟨fun h => h.1, fun hout => ⟨hout, fun ⟨i, hi⟩ => hall i (hlen_gs ▸ hi)⟩⟩
-                      by_cases hout : out < G <;> simp [Option.bind, hrest, heq_len, hwf_iff, hout, hlgs]
+                      by_cases hout : out < G <;> simp [heq_len, hwf_iff, hout, hlgs]
                     · have hne_len : vc + 1 + G + 1 + out + 1 + (encodeGates gs).length ≠ xs.length := by
                         intro heq; exact hrest (List.drop_eq_nil_iff.mpr (by omega))
-                      simp [Option.bind, hrest, hne_len]
-                  · simp only [hall, ↓reduceIte, ne_eq, not_true_eq_false, false_and]
+                      simp [hrest, hne_len]
+                  · simp only [hall, ↓reduceIte, not_true_eq_false, false_and]
                     by_cases hrest : xs.drop (vc + 1 + G + 1 + out + 1 + (encodeGates gs).length) = []
                     · have hnwf : ¬(Circuit.mk vc gs out).WellFormed := by
                         rintro ⟨_, hwf_g⟩; apply hall; intro i hi
                         exact hwf_g ⟨i, hi⟩
-                      simp [Option.bind, hrest, hnwf]
-                    · simp [Option.bind, hrest]
+                      simp [hrest, hnwf]
+                    · simp [hrest]
 
 private theorem projectBitsHFS_nat (gvals : List Bool) (is : List Nat) (idx : Nat)
     (hidx : idx ≤ gvals.length) (hall : ∀ u ∈ is, u < idx) :
@@ -5150,7 +5107,6 @@ end HFSCircuitNatCorrespondence
 /-! ### Section 4.3: General First-Order Oracle Circuit-SAT and Certificates -/
 
 section OracleCertificateFormulas
-set_option linter.unusedSimpArgs false
 
 /-- Single-gate local evaluation relation on HFS gate `g = ⟪tg, arg⟫` at topological index `idx`. -/
 def gateStepRel (O : ArithmeticSemisentence 1) : ArithmeticSemisentence 5 :=
@@ -5246,22 +5202,22 @@ theorem evalGatePropV_congr_lt {O : ArithmeticSemisentence 1} {z vs₁ vs₂ idx
   classical
   unfold evalGatePropV; dsimp only
   by_cases h0 : π₁ g = 0; · simp [h0]
-  by_cases h1 : π₁ g = 1; · simp [h0, h1]
-  by_cases h2 : π₁ g = 2; · simp [h0, h1, h2]
+  by_cases h1 : π₁ g = 1; · simp [h1]
+  by_cases h2 : π₁ g = 2; · simp [h2]
   by_cases h3 : π₁ g = 3
   · by_cases hle : idx ≤ π₂ g
-    · simp [h0, h1, h2, h3, hle]
+    · simp [h3, hle]
     · rw [h (π₂ g) (lt_of_not_ge hle)]
-      simp [h0, h1, h2, h3, hle]
+      simp [h3, hle]
   by_cases h4 : π₁ g = 4
   · by_cases hc : π₁ (π₂ g) < idx ∧ π₂ (π₂ g) < idx
     · rw [h _ hc.1, h _ hc.2]
-      simp [h0, h1, h2, h3, h4, hc.1, hc.2]
+      simp [h4, hc.1, hc.2]
     · have hnc1 : ¬(π₁ (π₂ g) < idx ∧ π₂ (π₂ g) < idx ∧ znth vs₁ (π₁ (π₂ g)) = 1 ∧ znth vs₁ (π₂ (π₂ g)) = 1) :=
         fun hh => hc ⟨hh.1, hh.2.1⟩
       have hnc2 : ¬(π₁ (π₂ g) < idx ∧ π₂ (π₂ g) < idx ∧ znth vs₂ (π₁ (π₂ g)) = 1 ∧ znth vs₂ (π₂ (π₂ g)) = 1) :=
         fun hh => hc ⟨hh.1, hh.2.1⟩
-      simp [h0, h1, h2, h3, h4, hnc1, hnc2]
+      simp [h4, hnc1, hnc2]
   · rw [projectBitsHFS_congr_lt h]
     simp [h0, h1, h2, h3, h4]
 
@@ -5293,23 +5249,23 @@ private theorem gateStep_body_iff {O : ArithmeticSemisentence 1} {Ppos Pneg : V 
     ⟨fun ⟨_, _, h1, h2, hp⟩ => h1 ▸ h2 ▸ hp, fun hp => ⟨_, _, rfl, rfl, hp⟩⟩
   rw [h1]; unfold evalGatePropV; dsimp only
   by_cases h0 : π₁ g = 0; · simp [h0]
-  by_cases h1 : π₁ g = 1; · simp [h0, h1]
+  by_cases h1 : π₁ g = 1; · simp [h1]
   by_cases h2 : π₁ g = 2
   · simp only [h0, h1, false_and, false_or, ↓reduceIte]
     simp only [h2, show (2 : V) ≠ 3 by norm_num, show (2 : V) ≠ 4 by norm_num, true_and, false_and, or_false,
-      ↓reduceIte, true_or, or_true, not_true_eq_false]
+      ↓reduceIte, not_true_eq_false]
     exact ⟨fun ⟨_, h, hb⟩ => h ▸ ite_iff.mp hb, fun hr => ⟨_, rfl, ite_iff.mpr hr⟩⟩
   by_cases h3 : π₁ g = 3
   · simp only [h0, h1, h2, false_and, false_or, ↓reduceIte]
     simp only [h3, show (3 : V) ≠ 4 by norm_num, true_and, false_and, or_false,
-      ↓reduceIte, true_or, or_true, not_true_eq_false, htg3]
+      ↓reduceIte, not_true_eq_false, htg3]
     by_cases hle : idx ≤ π₂ g
     · simp [hle, not_lt_of_ge hle]
     · simp only [hle, lt_of_not_ge hle, false_and, false_or, true_and, ↓reduceIte]
       exact ⟨fun ⟨_, h, hb⟩ => h ▸ ite_iff.mp hb, fun hr => ⟨_, rfl, ite_iff.mpr hr⟩⟩
   by_cases h4 : π₁ g = 4
   · simp only [h0, h1, h2, h3, false_and, false_or, ↓reduceIte]
-    simp only [h4, true_and, false_and, or_false, ↓reduceIte, true_or, or_true, not_true_eq_false]
+    simp only [h4, true_and, false_and, or_false, ↓reduceIte, not_true_eq_false]
     exact ⟨by unfold_ex_bwd; exact ite4_iff.mp (by assumption), by intro hr; intro_ex_eqs; exact ite4_iff.mpr hr⟩
   · simp only [h0, h1, h2, h3, h4, false_and, false_or, true_and, ↓reduceIte, or_false, not_false_eq_true]
     have hq := hP (projectBitsHFS vs (π₂ g) idx) (projectBitsHFS_word vs (π₂ g) idx)
@@ -5322,7 +5278,7 @@ on `(b, z, vs, idx, g)` iff `b = evalGatePropV O z vs idx g`. -/
 @[simp] theorem gateStepRel_eval (O : ArithmeticSemisentence 1) (b z vs idx g : V) :
     (gateStepRel O).Evalb ![b, z, vs, idx, g] ↔ b = evalGatePropV O z vs idx g := by
   unfold gateStepRel; eval_sigma
-  simp only [projectBitsHFSDef_eval, Matrix.constant_eq_singleton]
+  simp only [projectBitsHFSDef_eval]
   exact gateStep_body_iff (fun _ _ => ⟨Iff.rfl, Iff.rfl⟩) (fun _ => Iff.rfl)
 
 /-- Semantic gate-value consistency predicate in `V`: `vs` is an HFS binary word of
@@ -5335,9 +5291,10 @@ def GateValsConsistent (O : ArithmeticSemisentence 1) (gs z k vs : V) : Prop :=
 /-- Semantic characterization of `gateValsConsistentRel O` in any model `V ⊧ 𝗜𝚺₁`. -/
 @[simp] theorem gateValsConsistentRel_eval (O : ArithmeticSemisentence 1) (k gs z vs : V) :
     (gateValsConsistentRel O).Evalb ![k, gs, z, vs] ↔ GateValsConsistent O gs z k vs := by
-  simp only [gateValsConsistentRel, GateValsConsistent, Semiformula.Evalb]
-  simp [Semiformula.eval_substs, Matrix.constant_eq_singleton, Matrix.fun_eq_vec_two,
-    Matrix.fun_eq_vec_three, fun_eq_vec_five, eq_comm]
+  unfold gateValsConsistentRel GateValsConsistent; eval_sigma; simp only [gateStepRel_eval]
+  exact and_congr_right fun _ =>
+    ⟨fun ⟨hk, hall⟩ => ⟨hk.symm, fun idx hidx => by obtain ⟨g, b, rfl, rfl, hb⟩ := hall idx hidx; exact hb⟩,
+     fun ⟨hk, hall⟩ => ⟨hk.symm, fun idx hidx => ⟨_, _, rfl, rfl, hall idx hidx⟩⟩⟩
 
 /-- Uniqueness of consistent gate-value vectors in `𝗜𝚺₁`: two words satisfying
 `GateValsConsistent O gs z k` are equal. -/
@@ -5409,7 +5366,7 @@ private theorem oracleCircuitSat_body_iff {O : ArithmeticSemisentence 1} {x : V}
     exact ⟨c, hc, z, hz, hlz.symm, vs, hgvc, h1.symm⟩
   · rintro ⟨c, hc, z, hz, hlz, vs, hgvc, h1⟩
     exact ⟨_, _, _, _, _, _, z, vs, rfl, by rw [hc]; simp, rfl, rfl, rfl, rfl, rfl, hz,
-      by rw [hc, add_sub_self, hlz], by simpa [hc] using hgvc, by simpa [hc] using h1.symm⟩
+      by rw [hc, add_sub_self, hlz], by simpa only [hc, add_sub_self] using hgvc, by simpa only [hc, add_sub_self] using h1.symm⟩
 
 /-- Semantic unfolding of `oracleCircuitSat O` in any model `V ⊧ 𝗜𝚺₁`: `x` parses via
 `parseCircuitHFS` to `c + 1` admitting a variable assignment `z` of length `program c` and a
@@ -5421,13 +5378,13 @@ consistent gate-value word `vs` with `znth vs (coefficient c) = 1`. -/
           ∃ vs, GateValsConsistent O (exponent c) z (lh (exponent c)) vs ∧
             znth vs (coefficient c) = 1 := by
   unfold oracleCircuitSat; eval_sigma
-  simp only [parseCircuitHFSDef_eval, gateValsConsistentRel_eval]
+  simp only [gateValsConsistentRel_eval]
   exact oracleCircuitSat_body_iff
 
 /-- `oracleCircuitSat O` is invariant under `WordNormalization.norm`. -/
 @[simp] theorem oracleCircuitSat_norm (O : ArithmeticSemisentence 1) (x : V) :
     (oracleCircuitSat O).Evalb ![WordNormalization.norm x] ↔ (oracleCircuitSat O).Evalb ![x] := by
-  simp [oracleCircuitSat_eval]
+  simp only [oracleCircuitSat_eval, parseCircuitHFS_norm]
 
 /-- The initial oracle-machine configuration `initOracle x` is invariant under
 `WordNormalization.norm`. -/
@@ -5437,7 +5394,7 @@ consistent gate-value word `vs` with `znth vs (coefficient c) = 1`. -/
 /-- `IsOracleTrace O e x t tr` is invariant under normalizing `x`. -/
 @[simp] theorem isOracleTrace_norm (O : ArithmeticSemisentence 1) (e x t tr : V) :
     IsOracleTrace O e (WordNormalization.norm x) t tr ↔ IsOracleTrace O e x t tr := by
-  simp [IsOracleTrace]
+  simp only [IsOracleTrace, initOracle_norm]
 
 /-- `oracleRunTrace O` is invariant under normalizing the input word `x`. -/
 @[simp] theorem oracleRunTrace_norm (O : ArithmeticSemisentence 1) (z e x t : V) :
@@ -5450,8 +5407,8 @@ consistent gate-value word `vs` with `znth vs (coefficient c) = 1`. -/
 @[simp] theorem oracleRelation_eval (O : ArithmeticSemisentence 1) (w x b : V) :
     (oracleRelation O).Evalb ![w, x, b] ↔
       b < 2 ∧ (oracleRunTrace O).Evalb ![b + 1, program w, x, clock w x] := by
-  simp [oracleRelation, Semiformula.eval_substs, Matrix.fun_eq_vec_two, Matrix.fun_eq_vec_three,
-    Matrix.fun_eq_vec_four, -oracleRunTrace_eval]
+  unfold oracleRelation; eval_sigma
+  exact and_congr_right fun _ => ⟨fun ⟨_, _, he, ht, hr⟩ => he ▸ ht ▸ hr, fun hr => ⟨_, _, rfl, rfl, hr⟩⟩
 
 /-- `oracleRelation O` is invariant under normalizing the input word `x`. -/
 @[simp] theorem oracleRelation_norm (O : ArithmeticSemisentence 1) (w x b : V) :
@@ -5480,7 +5437,7 @@ end OracleCertificateModel
 theorem pa_oracleCircuitSat_normalization (O : ArithmeticSemisentence 1) :
     Peano ⊢ normalizationInvariant (oracleCircuitSat O) := by
   apply complete.{0} Peano _; intro M _ _
-  simp [models_iff, normalizationInvariant, Semiformula.eval_substs, Rew.q_subst,
+  simp [models_iff, normalizationInvariant, Semiformula.eval_substs,
     Function.comp_def, Matrix.constant_eq_singleton]
 
 /-- `Peano` proves that `oracleSpecCert O` is equivalent to the word-guarded
@@ -5503,9 +5460,8 @@ theorem pa_oracleSpecCert_dyadic (O : ArithmeticSemisentence 1) :
   have hg := Theory.Proof.sound (pa_oracleSpecCert_guarded O) (pM M)
   simp [models_iff, -oracleCircuitSat_eval, -oracleRelation_eval] at hg ⊢
   intro w; rw [hg w]
-  simp only [guardedCertificate_eval, dyadicOracleSpecCert]
-  simp [Semiformula.eval_substs, Semiformula.Evalb, Matrix.constant_eq_singleton,
-    ← Matrix.fun_eq_vec_two, ← Matrix.fun_eq_vec_three, numeral_eq_natCast,
+  simp only [dyadicOracleSpecCert]
+  simp [Semiformula.eval_substs, Semiformula.Evalb,
     -oracleCircuitSat_eval, -oracleRelation_eval]
   constructor
   · intro h r; exact h (wordUnrankHFS r) (wordUnrankHFS_word r)
@@ -5601,7 +5557,7 @@ theorem pa_oracleRawPsi_transport (O₁ O₂ : ArithmeticSemisentence 1) :
       ∀ e, (!(oracleRawPsi O₁) e ↔ !(oracleRawPsi O₂) e)” : ArithmeticSentence) :=
   pa_agree_all1 fun _ _ _ hag e => by
     unfold oracleRawPsi; eval_sigma
-    simp only [Matrix.constant_eq_singleton, model_oracleSpecCert_transport hag]
+    simp only [model_oracleSpecCert_transport hag]
 
 /-- Internal `Peano` adequacy: unconditional correctness on `oracleCircuitSat O` plus
 polynomial-time Boolean halting is equivalent to `oracleRawPsi O` (via output uniqueness). -/
@@ -5706,11 +5662,10 @@ private theorem stepCfgProp_encode_nat (O : ArithmeticSemisentence 1) (A : Word 
       rw [show encode (some (qF, qT, op) : Option Instruction) = (pack qF qT op : Nat) + 1 by
         simp [pack, nat_pair_eq, Encodable.encode_prod_val]]
       simp only [sub_nat_eq, OfNat.ofNat, Zero.zero, One.one, natCast_nat,
-        Nat.add_one_ne_zero, Nat.add_sub_cancel, program_pack, coefficient_pack,
-        exponent_pack, ne_eq, not_false_eq_true, true_and]
+        Nat.add_sub_cancel, program_pack, coefficient_pack, exponent_pack, ne_eq]
       by_cases hop0 : op = 0
       · subst hop0; simp
-      · simp only [hop0, not_false_eq_true, true_and, ↓reduceIte]
+      · simp only [hop0, ↓reduceIte]
         by_cases hop11 : op = 11
         · subst hop11
           by_cases hv : qF < p.length ∧ qT < p.length
@@ -5718,7 +5673,7 @@ private theorem stepCfgProp_encode_nat (O : ArithmeticSemisentence 1) (A : Word 
             rcases s with ⟨_, w, qt⟩
             cases A (OracleTapeMachine.queryWord qt) <;> simp [OracleTapeMachine.run, pack_encode_config]
           · simp [hv]
-        · simp only [hop11, false_and, not_false_eq_true, true_and, ↓reduceIte]
+        · simp only [hop11, false_and, ↓reduceIte]
           by_cases hv : qF < p.length
           · simp only [hv, ↓reduceIte, ordinaryOracle_encode]
             cases OracleTapeMachine.ordinary op s.2 <;> simp [OracleTapeMachine.run]
@@ -5789,7 +5744,7 @@ private theorem evalGatePropV_encodeGateNat (O : ArithmeticSemisentence 1) (A : 
         List.getElem?_eq_getElem hi, Option.getD_some]
       cases gvals[i] <;> simp
   | conj i j =>
-      simp only [Gate.valid, Bool.and_eq_true, decide_eq_true_eq] at hgv
+      simp only [Gate.valid, decide_eq_true_eq] at hgv
       have hi : i < gvals.length := Nat.lt_of_lt_of_le hgv.1 hidx
       have hj : j < gvals.length := Nat.lt_of_lt_of_le hgv.2 hidx
       simp only [evalGatePropV, encodeGateNat, pi₁_pair, pi₂_pair, OfNat.ofNat, Zero.zero, One.one, natCast_nat,
@@ -5958,7 +5913,7 @@ theorem oracleSpecCert_nat_iff (O : ArithmeticSemisentence 1) (A : Word → Bool
       hm, oracleCircuitSat_encodeWordNat_iff_satBool O A hA]
     have hxs := h xs
     rcases hs : satBool A xs with _ | _
-    · refine ⟨fun ht => by simp [hs] at ht, fun _ => ?_⟩
+    · refine ⟨fun ht => by simp at ht, fun _ => ?_⟩
       rw [oracleRelation_eval, hclk, oracleRunTrace_nat_eq O A hA, hxs, hs]
       exact ⟨by decide, rfl⟩
     · refine ⟨fun _ => ?_, fun hf => False.elim (hf rfl)⟩
@@ -5980,7 +5935,7 @@ theorem oracleSpecExists_nat_iff_inPA (O : ArithmeticSemisentence 1) (A : Word �
     (hA : ∀ q : Word, O.Evalb (M := Nat) ![encodeWordNat q] ↔ A q = true) :
     (∃¹ (oracleSpecCert O)).Evalb (M := Nat) ![] ↔ InPA A (satBool A) := by
   rw [inPA_iff_evalCode_eq]
-  simp only [Semiformula.Evalb, Semiformula.eval_ex, Matrix.constant_eq_singleton]
+  simp only [Semiformula.Evalb, Semiformula.eval_ex]
   have hconv (w : Nat) : (oracleSpecCert O).Eval ![w] Empty.elim ↔
       (oracleSpecCert O).Evalb (M := Nat) ![w] := Iff.rfl
   simp only [hconv]
@@ -6002,7 +5957,7 @@ theorem oracleRawPsi_nat_iff (O : ArithmeticSemisentence 1) (A : Word → Bool)
         OracleTapeMachine.evalCode e A xs (c * (xs.length + 1) ^ k) = some (satBool A xs) := by
   have hraw : (oracleRawPsi O).Evalb (M := Nat) ![e] ↔
       ∃ c k : Nat, (oracleSpecCert O).Evalb (M := Nat) ![pack (e : Nat) c k] := by
-    simp [oracleRawPsi, Semiformula.eval_substs, Matrix.constant_eq_singleton, Matrix.fun_eq_vec_four]
+    simp [oracleRawPsi, Semiformula.eval_substs, Matrix.fun_eq_vec_four]
   rw [hraw]
   refine exists_congr fun c => exists_congr fun k => ?_
   have hidx : (pack (e : Nat) c k : Nat) = PNP.CodedClockedFamily.index e c k := by
@@ -6015,7 +5970,6 @@ end OracleCertificateFormulas
 /-! ### Section 4.4: Computable Choice-Free `PrenexBounded` Normal Forms (`oracleCertPrenex`, `oraclePsi`) -/
 
 section OraclePrenexBoundedCertificates
-set_option linter.unusedSimpArgs false
 
 /-- Internal `𝚫ᴬ₁` presentation hypothesis for a first-order oracle `O` on all HFS binary words. -/
 def OracleDelta1Hypothesis (O : ArithmeticSemisentence 1)
@@ -6178,8 +6132,7 @@ theorem oracleDelta1Hypothesis_eval (O : ArithmeticSemisentence 1)
     (OracleDelta1Hypothesis O Opos Oneg).Evalb (M := V) ![] ↔
       ∀ q : V, WordNormalization.Word q →
         ((O.Evalb ![q] ↔ Opos.val.Evalb ![q]) ∧ (¬O.Evalb ![q] ↔ Oneg.val.Evalb ![q])) := by
-  simp [OracleDelta1Hypothesis, Semiformula.Evalb, Semiformula.eval_substs,
-    Matrix.constant_eq_singleton]
+  simp [OracleDelta1Hypothesis, Semiformula.Evalb]
 
 /-- Under a `𝚫ᴬ₁` presentation `(Opos, Oneg)` of `O` on binary words,
 `gateStepDelta1 Opos Oneg` defines `b = evalGatePropV O z vs idx g` in any model `V ⊧ 𝗜𝚺₁`. -/
@@ -6190,7 +6143,7 @@ theorem gateStepDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ�
     (gateStepDelta1 Opos Oneg).val.Evalb ![b, z, vs, idx, g] ↔
       b = evalGatePropV O z vs idx g := by
   unfold gateStepDelta1; eval_sigma
-  simp only [projectBitsHFSDef_eval, Matrix.constant_eq_singleton]
+  simp only [projectBitsHFSDef_eval]
   exact gateStep_body_iff hag (fun _ => not_lt)
 
 /-- Under `(Opos, Oneg)` presenting `O`, `gateValsConsistentDelta1 Opos Oneg` is
@@ -6201,9 +6154,10 @@ theorem gateValsConsistentDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg 
     (k gs z vs : V) :
     (gateValsConsistentDelta1 Opos Oneg).val.Evalb ![k, gs, z, vs] ↔
       GateValsConsistent O gs z k vs := by
-  simp only [gateValsConsistentDelta1, GateValsConsistent, Semiformula.Evalb]
-  simp [Semiformula.eval_substs, Matrix.constant_eq_singleton, Matrix.fun_eq_vec_two,
-    Matrix.fun_eq_vec_three, fun_eq_vec_five, gateStepDelta1_eval hag, eq_comm]
+  unfold gateValsConsistentDelta1 GateValsConsistent; eval_sigma; simp only [gateStepDelta1_eval hag]
+  exact and_congr_right fun _ =>
+    ⟨fun ⟨hk, hall⟩ => ⟨hk.symm, fun idx hidx => by obtain ⟨g, b, rfl, rfl, hb⟩ := hall idx hidx; exact hb⟩,
+     fun ⟨hk, hall⟩ => ⟨hk.symm, fun idx hidx => ⟨_, _, rfl, rfl, hall idx hidx⟩⟩⟩
 
 /-- Under `(Opos, Oneg)` presenting `O`, the positive `𝚺ᴬ₁` formula
 `oracleCircuitSatPos Opos Oneg` is equivalent to `oracleCircuitSat O` in any model `V ⊧ 𝗜𝚺₁`. -/
@@ -6213,7 +6167,7 @@ theorem oracleCircuitSatPos_eval {O : ArithmeticSemisentence 1} {Opos Oneg : �
     (x : V) :
     (oracleCircuitSatPos Opos Oneg).val.Evalb ![x] ↔ (oracleCircuitSat O).Evalb ![x] := by
   rw [oracleCircuitSat_eval]; unfold oracleCircuitSatPos; eval_sigma
-  simp only [parseCircuitHFSDef_eval, gateValsConsistentDelta1_eval hag]
+  simp only [gateValsConsistentDelta1_eval hag]
   exact oracleCircuitSat_body_iff
 
 /-- Under `(Opos, Oneg)` presenting `O`, the positive `𝚺ᴬ₁` formula
@@ -6234,7 +6188,7 @@ theorem oracleCircuitSatNeg_eval [V↓[ℒₒᵣ] ⊧* Peano]
             (lh (exponent (parseCircuitHFS x - 1))) vs ∧
             znth vs (coefficient (parseCircuitHFS x - 1)) ≠ 1) := by
     unfold oracleCircuitSatNeg; eval_sigma
-    simp only [parseCircuitHFSDef_eval, gateValsConsistentDelta1_eval hag]
+    simp only [gateValsConsistentDelta1_eval hag]
     constructor
     · rintro ⟨_, rfl, hp0 | ⟨hne, _, _, _, _, _, _, rfl, rfl, rfl, rfl, rfl, rfl, hall⟩⟩
       · exact Or.inl hp0
@@ -6294,7 +6248,7 @@ theorem stepRelDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ�
   rw [h1]; unfold stepCfgProp
   by_cases hm : oracleBranchMode e cfg = 2
   · by_cases ho : O.Evalb ![cfgQueryWord cfg] <;> simp [hm, ho, ← hq.1, ← hq.2]
-  · simp [hm, stepCfgByAnswer_nonquery hm (b := 0), stepCfgByAnswer_nonquery hm]
+  · simp [hm, stepCfgByAnswer_nonquery hm (b := 0)]
 
 /-- Under `(Opos, Oneg)` presenting `O`, `oracleTraceAtDelta1 Opos Oneg` is
 equivalent to `IsOracleTrace O` in any model `V ⊧ 𝗜𝚺₁`. -/
@@ -6303,8 +6257,10 @@ theorem oracleTraceAtDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg : �
       ((O.Evalb ![q] ↔ Opos.val.Evalb ![q]) ∧ (¬O.Evalb ![q] ↔ Oneg.val.Evalb ![q])))
     (t e x tr : V) :
     (oracleTraceAtDelta1 Opos Oneg).val.Evalb ![t, e, x, tr] ↔ IsOracleTrace O e x t tr := by
-  simp [oracleTraceAtDelta1, IsOracleTrace, Semiformula.eval_substs, Matrix.fun_eq_vec_two,
-    Matrix.fun_eq_vec_three, Matrix.fun_eq_vec_four, stepRelDelta1_eval hag, eq_comm]
+  unfold oracleTraceAtDelta1 IsOracleTrace; eval_sigma; simp only [stepRelDelta1_eval hag]
+  exact and_congr_right fun _ =>
+    ⟨fun ⟨hlh, ⟨_, hc0, hi⟩, hall⟩ => ⟨hlh.symm, hc0 ▸ hi, fun s hs => by obtain ⟨_, _, rfl, rfl, hst⟩ := hall s hs; exact hst⟩,
+     fun ⟨hlh, hi, hall⟩ => ⟨hlh.symm, ⟨_, rfl, hi⟩, fun s hs => ⟨_, _, rfl, rfl, hall s hs⟩⟩⟩
 
 /-- Under `(Opos, Oneg)` presenting `O`, `oracleRunTraceDelta1 Opos Oneg` is
 equivalent to `oracleRunTrace O` in any model `V ⊧ 𝗜𝚺₁`. -/
@@ -6314,9 +6270,9 @@ theorem oracleRunTraceDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg : �
     (z e x t : V) :
     (oracleRunTraceDelta1 Opos Oneg).val.Evalb ![z, e, x, t] ↔
       (oracleRunTrace O).Evalb ![z, e, x, t] := by
-  rw [oracleRunTrace_eval]
-  simp [oracleRunTraceDelta1, Semiformula.eval_substs, Matrix.fun_eq_vec_two,
-    Matrix.fun_eq_vec_three, Matrix.fun_eq_vec_four, oracleTraceAtDelta1_eval hag]
+  unfold oracleRunTraceDelta1; eval_sigma; simp only [oracleRunTrace_eval, oracleTraceAtDelta1_eval hag]
+  exact and_congr_right fun _ => exists_congr fun _ => and_congr_right fun _ =>
+    ⟨fun ⟨_, h1, h2⟩ => h1 ▸ h2, fun h => ⟨_, rfl, h⟩⟩
 
 /-- Under `(Opos, Oneg)` presenting `O`, `oracleEvalRunDelta1 Opos Oneg` defines the
 clocked evaluation outcome of `program w` on `x` at fuel `clock w x`. -/
@@ -6326,9 +6282,8 @@ theorem oracleEvalRunDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg : �
     (z w x : V) :
     (oracleEvalRunDelta1 Opos Oneg).val.Evalb ![z, w, x] ↔
       (oracleRunTrace O).Evalb ![z, program w, x, clock w x] := by
-  simp [oracleEvalRunDelta1, Semiformula.eval_substs, Matrix.fun_eq_vec_two,
-    Matrix.fun_eq_vec_three, Matrix.fun_eq_vec_four, oracleRunTraceDelta1_eval hag,
-    -oracleRunTrace_eval]
+  unfold oracleEvalRunDelta1; eval_sigma; simp only [oracleRunTraceDelta1_eval hag]
+  exact ⟨fun ⟨_, _, h1, h2, h3⟩ => h1 ▸ h2 ▸ h3, fun h => ⟨_, _, rfl, rfl, h⟩⟩
 
 /-- Under `(Opos, Oneg)` presenting `O`, the `𝚷ᴬ₁` certificate
 `oracleCertPi Opos Oneg` is equivalent to `oracleSpecCert O` in every model of `Peano`. -/
@@ -6342,8 +6297,8 @@ theorem oracleCertPi_eval [V↓[ℒₒᵣ] ⊧* Peano]
       ∀ x z : V, (oracleEvalRunDelta1 Opos Oneg).val.Evalb ![z, w, x] →
         ((z = 2 ∧ ¬(oracleCircuitSatNeg Opos Oneg).val.Evalb ![x]) ∨
          (z = 1 ∧ ¬(oracleCircuitSatPos Opos Oneg).val.Evalb ![x])) := by
-    simp [oracleCertPi, Semiformula.Evalb, Semiformula.eval_substs, Matrix.constant_eq_singleton,
-      Matrix.fun_eq_vec_three, or_iff_not_imp_left, numeral_eq_natCast]
+    simp [oracleCertPi, Semiformula.Evalb, Semiformula.eval_substs,
+      Matrix.fun_eq_vec_three, or_iff_not_imp_left]
   have hspec : (oracleSpecCert O).Evalb ![w] ↔
       ∀ x : V, ((oracleCircuitSat O).Evalb ![x] →
           (oracleRunTrace O).Evalb ![2, program w, x, clock w x]) ∧
@@ -6432,7 +6387,7 @@ theorem pa_oracleCertPrenex_equiv_imp (O : ArithmeticSemisentence 1)
     Entailment.WeakerThan.pbl (isigma1_oracleCertPrenex_of_pi Opos Oneg)
   apply complete.{0} Peano _; intro M _ _
   have hn := Theory.Proof.sound hnorm (pM M)
-  simp [models_iff, Semiformula.Evalb] at hn
+  simp [models_iff] at hn
   suffices (OracleDelta1Hypothesis O Opos Oneg).Evalb (M := M) ![] →
       ∀ w : M, (oracleSpecCert O).Evalb ![w] ↔ (oracleCertPrenex Opos Oneg).Evalb ![w] by
     simpa [models_iff, Semiformula.Evalb] using this
@@ -6485,7 +6440,7 @@ theorem pa_oraclePsi_equiv_imp (O : ArithmeticSemisentence 1)
   have hs' : (oraclePsiPi Opos Oneg).val.Evalb ![k, c, e] ↔ (oraclePsiMatrix Opos Oneg).Evalb ![k, c, e] := by
     simpa [Semiformula.Evalb, ← Matrix.fun_eq_vec_three] using hs ![k, c, e]
   rw [← hs', ← oracleCertPi_eval hag (pack e c k)]
-  simp [oraclePsiPi, Semiformula.Evalb, Semiformula.eval_substs, Matrix.constant_eq_singleton,
+  simp [oraclePsiPi, Semiformula.Evalb, Semiformula.eval_substs,
     Matrix.fun_eq_vec_four, or_iff_not_imp_left]
 
 /-- Detached universal equivalence in `Peano` between `oracleRawPsi O` and
@@ -6634,7 +6589,7 @@ theorem oracleCertPrenex_nat_iff {O : ArithmeticSemisentence 1}
           ((coefficient (w : Nat)) * (xs.length + 1) ^ (exponent (w : Nat))) = some (satBool A xs) := by
   have hn := Theory.Proof.sound (isigma1_oracleCertPrenex_of_pi Opos Oneg)
     pNS1
-  simp [models_iff, Semiformula.Evalb] at hn
+  simp [models_iff] at hn
   exact (hn w).symm.trans
     ((oracleCertPi_eval ((oracleDelta1Hypothesis_eval (V := Nat) O Opos Oneg).mp hΔ_nat) w).trans
       (oracleSpecCert_nat_iff O A hA w))
@@ -6659,7 +6614,7 @@ theorem oracleExistsPrenex_nat_iff_inPA {O : ArithmeticSemisentence 1}
     (oracleExistsPrenex Opos Oneg).Evalb (M := Nat) ![] ↔ InPA A (satBool A) := by
   have hn := Theory.Proof.sound (isigma1_oracleCertPrenex_of_pi Opos Oneg)
     pNS1
-  simp [models_iff, Semiformula.Evalb] at hn
+  simp [models_iff] at hn
   have heqw : ∀ w : Nat, (oracleCertPrenex Opos Oneg).Eval (M := Nat) ![w] Empty.elim ↔
       (oracleSpecCert O).Eval (M := Nat) ![w] Empty.elim := fun w =>
     (hn w).symm.trans (oracleCertPi_eval ((oracleDelta1Hypothesis_eval (V := Nat) O Opos Oneg).mp hΔ_nat) w)
@@ -6679,7 +6634,7 @@ theorem oraclePsi_nat_iff {O : ArithmeticSemisentence 1}
         OracleTapeMachine.evalCode e A xs (c * (xs.length + 1) ^ k) = some (satBool A xs) := by
   have heq := Theory.Proof.sound (pa_oraclePsi_equiv_imp O Opos Oneg)
     pNP
-  simp [models_iff, Semiformula.Evalb] at heq
+  simp [models_iff] at heq
   exact (heq hΔ_nat e).symm.trans (oracleRawPsi_nat_iff O A hA e)
 
 end OraclePrenexBoundedCertificates

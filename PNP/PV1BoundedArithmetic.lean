@@ -58,9 +58,6 @@ two-point sample measure lifts `APX₁(α)` proofs into `PV₁(α)` witnesses). 
 complexity separation (`P ≠ NP`, `NP ≠ coNP`, or unrelativized `APX₁ ⊬ rwPHP`) is claimed.
 -/
 
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-
 namespace PNP.PV1BoundedArithmetic
 
 open PNP.ProbabilisticBoundedArithmeticAPX1
@@ -619,18 +616,13 @@ theorem evalPV1_pure_irrel (α₁ α₂ : OracleFamily) :
   | _, .smash, _ | _, .cond, _ | _, .eqB, _ | _, .leB, _ => rfl
   | _, .comp g hs, xs => by
       simp only [evalPV1]
-      rw [show (fun j => evalPV1 α₁ (hs j) xs) = (fun j => evalPV1 α₂ (hs j) xs) from
-        funext fun j => evalPV1_pure_irrel α₁ α₂ (hs j) xs]
-      exact evalPV1_pure_irrel α₁ α₂ g _
+      exact (congrArg (evalPV1 α₁ g) (funext fun j => evalPV1_pure_irrel α₁ α₂ (hs j) xs)).trans (evalPV1_pure_irrel α₁ α₂ g _)
   | _, .lrn base step0 step1 bound, xs => by
-      simp only [evalPV1]
-      rw [evalPV1_pure_irrel α₁ α₂ base _,
-        show (fun c p => evalPV1 α₁ step0 (consEnv c (consEnv p (tailEnv xs)))) =
-          (fun c p => evalPV1 α₂ step0 (consEnv c (consEnv p (tailEnv xs)))) from funext fun _ => funext fun _ => evalPV1_pure_irrel α₁ α₂ step0 _,
-        show (fun c p => evalPV1 α₁ step1 (consEnv c (consEnv p (tailEnv xs)))) =
-          (fun c p => evalPV1 α₂ step1 (consEnv c (consEnv p (tailEnv xs)))) from funext fun _ => funext fun _ => evalPV1_pure_irrel α₁ α₂ step1 _,
-        show (fun c => evalPV1 α₁ bound (consEnv c (tailEnv xs))) =
-          (fun c => evalPV1 α₂ bound (consEnv c (tailEnv xs))) from funext fun _ => evalPV1_pure_irrel α₁ α₂ bound _]
+      simp only [evalPV1]; congr 1
+      · exact evalPV1_pure_irrel α₁ α₂ base _
+      · funext _ _; exact evalPV1_pure_irrel α₁ α₂ step0 _
+      · funext _ _; exact evalPV1_pure_irrel α₁ α₂ step1 _
+      · funext _; exact evalPV1_pure_irrel α₁ α₂ bound _
   | _, .oracleF hb, _ | _, .oracleG hb, _ => by cases hb
 
 /-- Lifting an unrelativized `PV₁` function preserves its evaluation under every oracle. -/
@@ -641,19 +633,13 @@ theorem evalPV1_liftRel (α : OracleFamily) :
   | _, .smash, _ | _, .cond, _ | _, .eqB, _ | _, .leB, _ => rfl
   | _, .comp g hs, xs => by
       simp only [PV1Func.liftRel, evalPV1, evalPV1Pure]
-      rw [show (fun j => evalPV1 α (hs j).liftRel xs) = (fun j => evalPV1 defaultOracleFamily (hs j) xs) from
-        funext fun j => evalPV1_liftRel α (hs j) xs]
-      exact evalPV1_liftRel α g _
+      exact (congrArg (evalPV1 α g.liftRel) (funext fun j => evalPV1_liftRel α (hs j) xs)).trans (evalPV1_liftRel α g _)
   | _, .lrn base step0 step1 bound, xs => by
-      simp only [PV1Func.liftRel, evalPV1, evalPV1Pure]
-      rw [evalPV1_liftRel α base _,
-        show (fun c p => evalPV1 α step0.liftRel (consEnv c (consEnv p (tailEnv xs)))) =
-          (fun c p => evalPV1 defaultOracleFamily step0 (consEnv c (consEnv p (tailEnv xs)))) from funext fun _ => funext fun _ => evalPV1_liftRel α step0 _,
-        show (fun c p => evalPV1 α step1.liftRel (consEnv c (consEnv p (tailEnv xs)))) =
-          (fun c p => evalPV1 defaultOracleFamily step1 (consEnv c (consEnv p (tailEnv xs)))) from funext fun _ => funext fun _ => evalPV1_liftRel α step1 _,
-        show (fun c => evalPV1 α bound.liftRel (consEnv c (tailEnv xs))) =
-          (fun c => evalPV1 defaultOracleFamily bound (consEnv c (tailEnv xs))) from funext fun _ => evalPV1_liftRel α bound _]
-      rfl
+      simp only [PV1Func.liftRel, evalPV1, evalPV1Pure]; congr 1
+      · exact evalPV1_liftRel α base _
+      · funext _ _; exact evalPV1_liftRel α step0 _
+      · funext _ _; exact evalPV1_liftRel α step1 _
+      · funext _; exact evalPV1_liftRel α bound _
   | _, .oracleF hb, _ | _, .oracleG hb, _ => by cases hb
 
 /-- Fold a `Fin m`-indexed family of `PolyBound`s under `PolyBound.max`. -/
@@ -695,7 +681,7 @@ uniformly over all oracles `α` and inputs `xs`. -/
 theorem pv1_rel_poly_bitLen (α : OracleFamily) {b : Bool} :
     ∀ {k : Nat} (f : PV1Func b k) (xs : Fin k → Nat),
       bitLen (evalPV1 α f xs) ≤ (lenPoly f).eval (maxBitLen xs)
-  | _, .zero _, _ => by simp only [evalPV1, bitLen_zero, lenPoly, PolyBound.eval_const]; omega
+  | _, .zero _, _ => by simp only [evalPV1, bitLen_zero]; exact Nat.zero_le _
   | _, .proj i, xs => by simp only [evalPV1, lenPoly, PolyBound.eval_id]; exact Nat.le_trans (bitLen_le_maxBitLen xs i) (Nat.le_succ _)
   | _, .s0, xs => by simp only [evalPV1, lenPoly, PolyBound.eval_id]; exact Nat.le_trans (bitLen_s0_le _) (Nat.add_le_add_right (bitLen_le_maxBitLen xs 0) 1)
   | _, .s1, xs => by simp only [evalPV1, bitLen_s1, lenPoly, PolyBound.eval_id]; exact Nat.add_le_add_right (bitLen_le_maxBitLen xs 0) 1
@@ -759,13 +745,10 @@ charging bit-length work on basic operations and full recursive cost on `comp` a
 def stepsPV1 (α : OracleFamily) {b : Bool} : ∀ {k : Nat}, PV1Func b k → (Fin k → Nat) → Nat
   | _, .zero _, _ => 1
   | _, .proj i, xs => bitLen (xs i) + 1
-  | _, .s0, xs => bitLen (xs 0) + 1
-  | _, .s1, xs => bitLen (xs 0) + 1
-  | _, .half, xs => bitLen (xs 0) + 1
+  | _, .s0, xs | _, .s1, xs | _, .half, xs => bitLen (xs 0) + 1
   | _, .smash, xs => bitLen (xs 0) * bitLen (xs 1) + 1
   | _, .cond, xs => bitLen (xs 0) + bitLen (xs 1) + bitLen (xs 2) + 1
-  | _, .eqB, xs => bitLen (xs 0) + bitLen (xs 1) + 1
-  | _, .leB, xs => bitLen (xs 0) + bitLen (xs 1) + 1
+  | _, .eqB, xs | _, .leB, xs | _, .oracleF _, xs | _, .oracleG _, xs => bitLen (xs 0) + bitLen (xs 1) + 1
   | _, .comp g hs, xs =>
       sumFin (fun j => stepsPV1 α (hs j) xs) + stepsPV1 α g (fun j => evalPV1 α (hs j) xs) + 1
   | _, .lrn base step0 step1 bound, xs =>
@@ -780,8 +763,6 @@ def stepsPV1 (α : OracleFamily) {b : Bool} : ∀ {k : Nat}, PV1Func b k → (Fi
         (fun cur => stepsPV1 α bound (consEnv cur rest))
         (evalPV1 α base rest)
         (xs 0)
-  | _, .oracleF _, xs => bitLen (xs 0) + bitLen (xs 1) + 1
-  | _, .oracleG _, xs => bitLen (xs 0) + bitLen (xs 1) + 1
 
 /-- Pure step complexity of an unrelativized `PV₁` function. -/
 def stepsPV1Pure {k : Nat} (f : PV1Func false k) (xs : Fin k → Nat) : Nat :=
@@ -846,19 +827,20 @@ all oracles `α` and inputs `xs`. -/
 theorem pv1_rel_poly_steps (α : OracleFamily) {b : Bool} :
     ∀ {k : Nat} (f : PV1Func b k) (xs : Fin k → Nat),
       stepsPV1 α f xs ≤ (stepPoly f).eval (maxBitLen xs)
-  | _, .zero _, _ => by simp only [stepsPV1, stepPoly, PolyBound.eval_const]; omega
+  | _, .zero _, _ => by simp only [stepsPV1, stepPoly]; exact (PolyBound.const 1).eval_pos _
   | _, .proj i, xs => by simp only [stepsPV1, stepPoly, PolyBound.eval_id]; exact Nat.add_le_add_right (bitLen_le_maxBitLen xs i) 1
   | _, .s0, xs | _, .s1, xs | _, .half, xs => by simp only [stepsPV1, stepPoly, PolyBound.eval_id]; exact Nat.add_le_add_right (bitLen_le_maxBitLen xs 0) 1
   | _, .smash, xs => by
       simp only [stepsPV1, stepPoly, PolyBound.eval, Nat.one_mul]
       have hmul := Nat.mul_le_mul (bitLen_le_maxBitLen xs 0) (bitLen_le_maxBitLen xs 1)
-      have hsq := sq_succ_bound (maxBitLen xs); omega
+      exact Nat.le_trans (Nat.add_le_add_right hmul 1) (sq_succ_bound (maxBitLen xs))
   | _, .cond, xs => by
       simp only [stepsPV1, stepPoly, PolyBound.eval, Nat.pow_one]
-      have := bitLen_le_maxBitLen xs 0; have := bitLen_le_maxBitLen xs 1; have := bitLen_le_maxBitLen xs 2; omega
+      have h0 := bitLen_le_maxBitLen xs 0; have h1 := bitLen_le_maxBitLen xs 1; have h2 := bitLen_le_maxBitLen xs 2
+      omega
   | _, .eqB, xs | _, .leB, xs | _, .oracleF _, xs | _, .oracleG _, xs => by
       simp only [stepsPV1, stepPoly, PolyBound.eval, Nat.pow_one]
-      have := bitLen_le_maxBitLen xs 0; have := bitLen_le_maxBitLen xs 1; omega
+      have h0 := bitLen_le_maxBitLen xs 0; have h1 := bitLen_le_maxBitLen xs 1; omega
   | _, .comp g hs, xs => by
       simp only [stepsPV1, stepPoly]; let M := maxBitLen xs; let ys := fun j => evalPV1 α (hs j) xs
       have hsum := sumFin_le_sumPolyFin (fun j => stepsPV1 α (hs j) xs) (fun j => stepPoly (hs j)) M (fun j => pv1_rel_poly_steps α (hs j) xs)
@@ -866,7 +848,7 @@ theorem pv1_rel_poly_steps (α : OracleFamily) {b : Bool} :
         maxBitLen_le fun j => Nat.le_trans (pv1_rel_poly_bitLen α (hs j) xs) (le_eval_maxPolyFin (fun j => lenPoly (hs j)) j M)
       have hg := Nat.le_trans (pv1_rel_poly_steps α g ys) (Nat.le_trans ((stepPoly g).eval_mono hys) (PolyBound.le_eval_comp _ _ M))
       have h12 := Nat.le_trans (Nat.add_le_add hsum hg) (PolyBound.le_eval_add _ _ M)
-      exact Nat.le_trans (Nat.add_le_add h12 (by simp only [PolyBound.eval_const]; omega : 1 ≤ (PolyBound.const 1).eval M)) (PolyBound.le_eval_add _ _ M)
+      exact Nat.le_trans (Nat.add_le_add h12 ((PolyBound.const 1).eval_pos M)) (PolyBound.le_eval_add _ _ M)
   | _, .lrn base step0 step1 bound, xs => by
       simp only [stepsPV1, stepPoly]; let M := maxBitLen xs; let rest := tailEnv xs
       have hrest : maxBitLen rest ≤ M := maxBitLen_tailEnv_le xs
@@ -874,7 +856,7 @@ theorem pv1_rel_poly_steps (α : OracleFamily) {b : Bool} :
       let perBit := (((stepPoly step0).max (stepPoly step1)).comp prevLen).add ((stepPoly bound).add (PolyBound.const 1))
       have hbaseStep : stepsPV1 α base rest + 1 ≤ ((stepPoly base).add (PolyBound.const 1)).eval M :=
         Nat.le_trans (Nat.add_le_add (Nat.le_trans (pv1_rel_poly_steps α base rest) ((stepPoly base).eval_mono hrest))
-          (by simp only [PolyBound.eval_const]; omega : 1 ≤ (PolyBound.const 1).eval M)) (PolyBound.le_eval_add _ _ M)
+          ((PolyBound.const 1).eval_pos M)) (PolyBound.le_eval_add _ _ M)
       have hgen : ∀ cur : Nat, cur ≤ xs 0 →
           stepsLRN (stepsPV1 α base rest)
             (fun c p => evalPV1 α step0 (consEnv c (consEnv p rest))) (fun c p => evalPV1 α step1 (consEnv c (consEnv p rest)))
@@ -886,8 +868,9 @@ theorem pv1_rel_poly_steps (α : OracleFamily) {b : Bool} :
             intro hcur; cases cur with
             | zero => rw [stepsLRN, bitLen_zero, Nat.zero_mul, Nat.add_zero]; exact hbaseStep
             | succ m =>
-                let c := m + 1; have ih_div := ih (c / 2) (by omega) (by omega)
-                have hbit_c : bitLen c = bitLen (c / 2) + 1 := bitLen_pos (by omega)
+                let c := m + 1
+                have ih_div := ih (c / 2) (Nat.div_lt_self (Nat.succ_pos m) Nat.one_lt_two) (Nat.le_trans (Nat.div_le_self c 2) hcur)
+                have hbit_c : bitLen c = bitLen (c / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
                 let prevV := evalLRN (evalPV1 α base rest)
                   (fun c' p => evalPV1 α step0 (consEnv c' (consEnv p rest)))
                   (fun c' p => evalPV1 α step1 (consEnv c' (consEnv p rest)))
@@ -897,8 +880,9 @@ theorem pv1_rel_poly_steps (α : OracleFamily) {b : Bool} :
                   | zero => rw [evalLRN]; exact Nat.le_trans (pv1_rel_poly_bitLen α base rest) (Nat.le_trans ((lenPoly base).eval_mono hrest) (PolyBound.le_eval_max_left _ _ M))
                   | succ k =>
                       rw [evalLRN]
+                      have hk_le : k + 1 ≤ xs 0 := hcd ▸ Nat.le_trans (Nat.div_le_self c 2) hcur
                       have hkM : maxBitLen (consEnv (k + 1) rest) ≤ M := by
-                        rw [maxBitLen_consEnv]; exact Nat.max_le.mpr ⟨Nat.le_trans (bitLen_mono (by omega : k + 1 ≤ xs 0)) (bitLen_le_maxBitLen xs 0), hrest⟩
+                        rw [maxBitLen_consEnv]; exact Nat.max_le.mpr ⟨Nat.le_trans (bitLen_mono hk_le) (bitLen_le_maxBitLen xs 0), hrest⟩
                       exact Nat.le_trans (bitLen_min_le_right _ _) (Nat.le_trans (pv1_rel_poly_bitLen α bound _) (Nat.le_trans ((lenPoly bound).eval_mono hkM) (PolyBound.le_eval_max_right _ _ M)))
                 have hcM : maxBitLen (consEnv c rest) ≤ M := by
                   rw [maxBitLen_consEnv]; exact Nat.max_le.mpr ⟨Nat.le_trans (bitLen_mono hcur) (bitLen_le_maxBitLen xs 0), hrest⟩
@@ -914,13 +898,14 @@ theorem pv1_rel_poly_steps (α : OracleFamily) {b : Bool} :
                   · exact Nat.le_trans (pv1_rel_poly_steps α step1 _) (Nat.le_trans (PolyBound.le_eval_max_right _ _ _) (Nat.le_trans (((stepPoly step0).max (stepPoly step1)).eval_mono hprevM) (PolyBound.le_eval_comp _ _ M)))
                 have hbdStep : stepsPV1 α bound (consEnv c rest) + 1 ≤ ((stepPoly bound).add (PolyBound.const 1)).eval M :=
                   Nat.le_trans (Nat.add_le_add (Nat.le_trans (pv1_rel_poly_steps α bound _) ((stepPoly bound).eval_mono hcM))
-                    (by simp only [PolyBound.eval_const]; omega : 1 ≤ (PolyBound.const 1).eval M)) (PolyBound.le_eval_add _ _ M)
+                    ((PolyBound.const 1).eval_pos M)) (PolyBound.le_eval_add _ _ M)
                 have hbitCost : (if c % 2 = 0 then stepsPV1 α step0 (consEnv c (consEnv prevV rest)) else stepsPV1 α step1 (consEnv c (consEnv prevV rest))) +
                     (stepsPV1 α bound (consEnv c rest) + 1) ≤ perBit.eval M :=
                   Nat.le_trans (Nat.add_le_add hrawStep hbdStep) (PolyBound.le_eval_add _ _ M)
-                rw [stepsLRN, hbit_c, Nat.add_mul, Nat.one_mul]
+                rw [stepsLRN, hbit_c, Nat.add_mul, Nat.one_mul, ← Nat.add_assoc]
                 dsimp only [c, prevV] at hbitCost ih_div ⊢
-                omega
+                rw [Nat.add_assoc _ _ 1, Nat.add_assoc]
+                exact Nat.add_le_add ih_div hbitCost
       have hbit0 : bitLen (xs 0) ≤ PolyBound.id.eval M := by simp only [PolyBound.eval_id]; exact Nat.le_trans (bitLen_le_maxBitLen xs 0) (Nat.le_succ _)
       have hmul : bitLen (xs 0) * perBit.eval M ≤ (PolyBound.id.mul perBit).eval M := by rw [PolyBound.eval_mul]; exact Nat.mul_le_mul_right _ hbit0
       exact Nat.le_trans (hgen (xs 0) (Nat.le_refl _)) (Nat.le_trans (Nat.add_le_add_left hmul _) (PolyBound.le_eval_add _ _ M))
@@ -955,7 +940,7 @@ theorem evalPV1_onesLenFunc (α : OracleFamily) {b : Bool} (xs : Fin 1 → Nat) 
         | zero => rw [evalLRN, bitLen_zero]; rfl
         | succ m =>
             let cur := m + 1
-            have hih := ih (cur / 2) (by omega)
+            have hih := ih (cur / 2) (Nat.div_lt_self (Nat.succ_pos m) Nat.one_lt_two)
             rw [evalLRN]
             change Nat.min (if cur % 2 = 0 then 2 * _ + 1 else 2 * _ + 1) (2 * cur + 1) =
               onesWord (bitLen cur)
@@ -967,7 +952,6 @@ theorem evalPV1_onesLenFunc (α : OracleFamily) {b : Bool} (xs : Fin 1 → Nat) 
                   (fun c => 2 * c + 1) (cur / 2) + 1) =
               2 * onesWord (bitLen (cur / 2)) + 1 := by
               rw [hih]; split_ifs <;> rfl
-            rw [hite]
             have hpow_le : 2 ^ (bitLen cur - 1) ≤ cur := two_pow_bitLen_pred_le (Nat.succ_ne_zero m)
             have hbit : bitLen cur = bitLen (cur / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
             have hones : 2 * onesWord (bitLen (cur / 2)) + 1 = onesWord (bitLen cur) := by
@@ -975,7 +959,7 @@ theorem evalPV1_onesLenFunc (α : OracleFamily) {b : Bool} (xs : Fin 1 → Nat) 
               rw [hbit, Nat.pow_succ]
               have h1 : 1 ≤ 2 ^ bitLen (cur / 2) := Nat.one_le_two_pow
               omega
-            rw [hones]
+            rw [hite, hones]
             apply Nat.min_eq_left
             unfold onesWord
             rw [hbit, Nat.pow_succ]
@@ -1036,9 +1020,7 @@ theorem bitLen_evalPV1_iterS1 (α : OracleFamily) {b : Bool} {k : Nat} (n : Nat)
     bitLen (evalPV1 α (iterS1 n f) xs) = bitLen (evalPV1 α f xs) + n := by
   induction n with
   | zero => exact (Nat.add_zero _).symm
-  | succ n ih =>
-      simp only [iterS1, evalPV1, bitLen_s1, ih]
-      omega
+  | succ n ih => simp only [iterS1, evalPV1, bitLen_s1, ih]; exact Nat.add_assoc _ _ _
 
 /-- `iterS1 n f` is monotone whenever `f` is monotone. -/
 theorem evalPV1_iterS1_mono (α : OracleFamily) {b : Bool} {k : Nat} (n : Nat)
@@ -1047,9 +1029,7 @@ theorem evalPV1_iterS1_mono (α : OracleFamily) {b : Bool} {k : Nat} (n : Nat)
     evalPV1 α (iterS1 n f) xs ≤ evalPV1 α (iterS1 n f) ys := by
   induction n with
   | zero => exact h
-  | succ n ih =>
-      simp only [iterS1, evalPV1]
-      omega
+  | succ n ih => simp only [iterS1, evalPV1]; exact Nat.add_le_add_right (Nat.mul_le_mul_left 2 ih) 1
 
 /-- Iterated `smash` function computing a monotone `PV₁` value of bit-length `≥ (|m| + 1) ^ d`. -/
 def powSmashFunc {b : Bool} {k : Nat} : Nat → PV1Func b k → PV1Func b k
@@ -1067,8 +1047,7 @@ theorem bitLen_evalPV1_powSmashFunc (α : OracleFamily) {b : Bool} {k : Nat} (d 
   | succ d ih =>
       simp only [powSmashFunc, evalPV1, vec2, Fin.val_zero, Fin.val_one, ↓reduceIte, Nat.one_ne_zero,
         bitLen_smash, bitLen_s1, Nat.pow_succ]
-      have hmul := Nat.mul_le_mul_right (bitLen (evalPV1 α m xs) + 1) ih
-      omega
+      exact Nat.le_trans (Nat.mul_le_mul_right (bitLen (evalPV1 α m xs) + 1) ih) (Nat.le_succ _)
 
 /-- `powSmashFunc d m` is monotone whenever `m` is monotone. -/
 theorem evalPV1_powSmashFunc_mono (α : OracleFamily) {b : Bool} {k : Nat} (d : Nat)
@@ -1079,7 +1058,7 @@ theorem evalPV1_powSmashFunc_mono (α : OracleFamily) {b : Bool} {k : Nat} (d : 
   | zero => exact Nat.le_refl _
   | succ d ih =>
       simp only [powSmashFunc, evalPV1, vec2, Fin.val_zero, Fin.val_one, ↓reduceIte, Nat.one_ne_zero]
-      exact smash_mono ih (by omega)
+      exact smash_mono ih (Nat.add_le_add_right (Nat.mul_le_mul_left 2 h) 1)
 
 /-- Constructive monotone `PV₁` polynomial upper-bound function `polyBoundFunc k p`:
 evaluates to at least `2 ^ (p.eval (maxBitLen xs))`, so it bounds every value of bit-length
@@ -1236,15 +1215,11 @@ theorem QueryTree.depth_bind_le {n m : Nat} {α β : Type} {P : α → Prop} {D 
       simp only [QueryTree.bind, QueryTree.depth, Nat.zero_add]
       exact hk v hp
   | .queryF _ c, hp => by
-      simp only [QueryTree.bind, QueryTree.depth]
-      have hfold := foldl_max_add_le (D := D)
-        (fun y => QueryTree.depth_bind_le hk (hp y)) (List.finRange (2 ^ m)) 0 0 (Nat.zero_le _)
-      omega
+      simp only [QueryTree.bind, QueryTree.depth, Nat.add_assoc]
+      exact Nat.add_le_add_left (foldl_max_add_le (D := D) (fun y => QueryTree.depth_bind_le hk (hp y)) (List.finRange (2 ^ m)) 0 0 (Nat.zero_le _)) 1
   | .queryG _ c, hp => by
-      simp only [QueryTree.bind, QueryTree.depth]
-      have hfold := foldl_max_add_le (D := D)
-        (fun x => QueryTree.depth_bind_le hk (hp x)) (List.finRange (2 ^ n)) 0 0 (Nat.zero_le _)
-      omega
+      simp only [QueryTree.bind, QueryTree.depth, Nat.add_assoc]
+      exact Nat.add_le_add_left (foldl_max_add_le (D := D) (fun x => QueryTree.depth_bind_le hk (hp x)) (List.finRange (2 ^ n)) 0 0 (Nat.zero_le _)) 1
 
 /-- `AllLeaves` propagates through `QueryTree.map`. -/
 theorem QueryTree.allLeaves_map {n m : Nat} {α β : Type} {P : α → Prop} {Q : β → Prop}
@@ -1342,15 +1317,7 @@ decreasing_by omega
 
 /-- Constructive polynomial oracle-query upper bound `queryPoly f` for any `f : PV1Func true k`. -/
 def queryPoly : ∀ {k : Nat}, PV1Func true k → PolyBound
-  | _, .zero _ => PolyBound.const 0
-  | _, .proj _ => PolyBound.const 0
-  | _, .s0 => PolyBound.const 0
-  | _, .s1 => PolyBound.const 0
-  | _, .half => PolyBound.const 0
-  | _, .smash => PolyBound.const 0
-  | _, .cond => PolyBound.const 0
-  | _, .eqB => PolyBound.const 0
-  | _, .leB => PolyBound.const 0
+  | _, .zero _ | _, .proj _ | _, .s0 | _, .s1 | _, .half | _, .smash | _, .cond | _, .eqB | _, .leB => PolyBound.const 0
   | _, .comp g hs =>
       (sumPolyFin (fun j => queryPoly (hs j))).add
         ((queryPoly g).comp (maxPolyFin (fun j => lenPoly (hs j))))
@@ -1358,8 +1325,7 @@ def queryPoly : ∀ {k : Nat}, PV1Func true k → PolyBound
       let prevLen := PolyBound.id.max ((lenPoly base).max (lenPoly bound))
       let perBit := (((queryPoly step0).max (queryPoly step1)).comp prevLen).add (queryPoly bound)
       (queryPoly base).add (PolyBound.id.mul perBit)
-  | _, .oracleF _ => PolyBound.const 1
-  | _, .oracleG _ => PolyBound.const 1
+  | _, .oracleF _ | _, .oracleG _ => PolyBound.const 1
 
 /-- Compile any relativized `PV₁(α)` function `f : PV1Func true k` at target parameter `n`
 (with background family `bg` on lengths `≠ n`) and concrete inputs `xs` into an adaptive
@@ -1430,7 +1396,7 @@ theorem compilePV1Tree_run (n : Nat) (bg : OracleFamily) (inst : RWPHPInstance n
             cases x with
             | zero => rw [compileLRNTree, evalLRN]; exact compilePV1Tree_run n bg inst base rest
             | succ m =>
-                rw [compileLRNTree, evalLRN, QueryTree.run_bind, ih ((m + 1) / 2) (by omega)]
+                rw [compileLRNTree, evalLRN, QueryTree.run_bind, ih ((m + 1) / 2) (Nat.div_lt_self (Nat.succ_pos m) Nat.one_lt_two)]
                 dsimp only; rw [QueryTree.run_bind, QueryTree.run_map, compilePV1Tree_run n bg inst bound]
                 split_ifs <;> rw [compilePV1Tree_run]
       exact hgen (xs 0)
@@ -1453,15 +1419,15 @@ theorem compilePV1Tree_spec (n : Nat) (bg : OracleFamily) :
     ∀ {k : Nat} (f : PV1Func true k) (xs : Fin k → Nat),
       (compilePV1Tree n bg f xs).AllLeaves (fun v => bitLen v ≤ (lenPoly f).eval (maxBitLen xs)) ∧
       (compilePV1Tree n bg f xs).depth ≤ (queryPoly f).eval (maxBitLen xs)
-  | _, .zero _, _ => ⟨by simp only [compilePV1Tree, QueryTree.AllLeaves, bitLen_zero, lenPoly, PolyBound.eval_const]; omega, Nat.zero_le _⟩
+  | _, .zero _, _ => ⟨by simp only [compilePV1Tree, QueryTree.AllLeaves, bitLen_zero]; exact Nat.zero_le _, Nat.zero_le _⟩
   | _, .proj i, xs => ⟨by simp only [compilePV1Tree, QueryTree.AllLeaves, lenPoly, PolyBound.eval_id]; exact Nat.le_trans (bitLen_le_maxBitLen xs i) (Nat.le_succ _), Nat.zero_le _⟩
   | _, .s0, xs => ⟨by simp only [compilePV1Tree, QueryTree.AllLeaves, lenPoly, PolyBound.eval_id]; exact Nat.le_trans (bitLen_s0_le _) (Nat.add_le_add_right (bitLen_le_maxBitLen xs 0) 1), Nat.zero_le _⟩
   | _, .s1, xs => ⟨by simp only [compilePV1Tree, QueryTree.AllLeaves, bitLen_s1, lenPoly, PolyBound.eval_id]; exact Nat.add_le_add_right (bitLen_le_maxBitLen xs 0) 1, Nat.zero_le _⟩
   | _, .half, xs => ⟨by simp only [compilePV1Tree, QueryTree.AllLeaves, bitLen_div_two, lenPoly, PolyBound.eval_id]; have := bitLen_le_maxBitLen xs 0; omega, Nat.zero_le _⟩
   | _, .smash, xs =>
       ⟨by simp only [compilePV1Tree, QueryTree.AllLeaves, bitLen_smash, lenPoly, PolyBound.eval, Nat.one_mul]
-          have hmul := Nat.mul_le_mul (bitLen_le_maxBitLen xs 0) (bitLen_le_maxBitLen xs 1)
-          have hsq := sq_succ_bound (maxBitLen xs); omega, Nat.zero_le _⟩
+          exact Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul (bitLen_le_maxBitLen xs 0) (bitLen_le_maxBitLen xs 1)) 1) (sq_succ_bound (maxBitLen xs)),
+        Nat.zero_le _⟩
   | _, .cond, xs =>
       ⟨by simp only [compilePV1Tree, QueryTree.AllLeaves, lenPoly, PolyBound.eval_id]; split_ifs
           · exact Nat.le_trans (bitLen_le_maxBitLen xs 2) (Nat.le_succ _)
@@ -1485,25 +1451,21 @@ theorem compilePV1Tree_spec (n : Nat) (bg : OracleFamily) :
       simp only [compilePV1Tree, lenPoly, queryPoly]; let M := maxBitLen xs; let rest := tailEnv xs
       have hrest := maxBitLen_tailEnv_le xs; let outLen := (lenPoly base).max (lenPoly bound)
       let prevLen := PolyBound.id.max outLen; let perBit := (((queryPoly step0).max (queryPoly step1)).comp prevLen).add (queryPoly bound)
+      let T := compileLRNTree n (compilePV1Tree n bg base rest) (fun c p => compilePV1Tree n bg step0 (consEnv c (consEnv p rest)))
+        (fun c p => compilePV1Tree n bg step1 (consEnv c (consEnv p rest))) (fun c => compilePV1Tree n bg bound (consEnv c rest))
       have hgen : ∀ cur : Nat, cur ≤ xs 0 →
-          (compileLRNTree n (compilePV1Tree n bg base rest)
-            (fun c p => compilePV1Tree n bg step0 (consEnv c (consEnv p rest)))
-            (fun c p => compilePV1Tree n bg step1 (consEnv c (consEnv p rest)))
-            (fun c => compilePV1Tree n bg bound (consEnv c rest)) cur).AllLeaves (fun v => bitLen v ≤ outLen.eval M) ∧
-          (compileLRNTree n (compilePV1Tree n bg base rest)
-            (fun c p => compilePV1Tree n bg step0 (consEnv c (consEnv p rest)))
-            (fun c p => compilePV1Tree n bg step1 (consEnv c (consEnv p rest)))
-            (fun c => compilePV1Tree n bg bound (consEnv c rest)) cur).depth ≤ (queryPoly base).eval M + bitLen cur * perBit.eval M := by
+          (T cur).AllLeaves (fun v => bitLen v ≤ outLen.eval M) ∧ (T cur).depth ≤ (queryPoly base).eval M + bitLen cur * perBit.eval M := by
         intro cur; induction cur using Nat.strongRecOn with
         | ind cur ih =>
             intro hcur; cases cur with
             | zero =>
-                rw [compileLRNTree, bitLen_zero, Nat.zero_mul]; obtain ⟨hL, hD⟩ := compilePV1Tree_spec n bg base rest
+                dsimp only [T]; rw [compileLRNTree, bitLen_zero, Nat.zero_mul]; obtain ⟨hL, hD⟩ := compilePV1Tree_spec n bg base rest
                 exact ⟨QueryTree.allLeaves_mono (fun v hv => Nat.le_trans hv (Nat.le_trans ((lenPoly base).eval_mono hrest) (PolyBound.le_eval_max_left _ _ M))) hL,
                   by rw [Nat.add_zero ((queryPoly base).eval M)]; exact Nat.le_trans hD ((queryPoly base).eval_mono hrest)⟩
             | succ m =>
-                let c := m + 1; obtain ⟨ihL, ihD⟩ := ih (c / 2) (by omega) (by omega)
-                have hbit_c : bitLen c = bitLen (c / 2) + 1 := bitLen_pos (by omega)
+                let c := m + 1
+                obtain ⟨ihL, ihD⟩ := ih (c / 2) (Nat.div_lt_self (Nat.succ_pos m) Nat.one_lt_two) (Nat.le_trans (Nat.div_le_self c 2) hcur)
+                have hbit_c : bitLen c = bitLen (c / 2) + 1 := bitLen_pos (Nat.succ_ne_zero m)
                 have hcM : maxBitLen (consEnv c rest) ≤ M := by
                   rw [maxBitLen_consEnv]; exact Nat.max_le.mpr ⟨Nat.le_trans (bitLen_mono hcur) (bitLen_le_maxBitLen xs 0), hrest⟩
                 obtain ⟨hbL, hbD⟩ := compilePV1Tree_spec n bg bound (consEnv c rest)
@@ -1522,7 +1484,7 @@ theorem compilePV1Tree_spec (n : Nat) (bg : OracleFamily) :
                     exact ⟨QueryTree.allLeaves_mono (fun _ _ => trivial) hL, Nat.le_trans hD (Nat.le_trans (PolyBound.le_eval_max_left _ _ _) (Nat.le_trans (((queryPoly step0).max (queryPoly step1)).eval_mono hprevM) (PolyBound.le_eval_comp _ _ M)))⟩
                   · obtain ⟨hL, hD⟩ := compilePV1Tree_spec n bg step1 _
                     exact ⟨QueryTree.allLeaves_mono (fun _ _ => trivial) hL, Nat.le_trans hD (Nat.le_trans (PolyBound.le_eval_max_right _ _ _) (Nat.le_trans (((queryPoly step0).max (queryPoly step1)).eval_mono hprevM) (PolyBound.le_eval_comp _ _ M)))⟩
-                rw [compileLRNTree]
+                dsimp only [T]; rw [compileLRNTree]
                 refine ⟨QueryTree.allLeaves_bind (fun prev hprev => QueryTree.allLeaves_bind (fun raw _ =>
                   QueryTree.allLeaves_map (Q := fun v => bitLen v ≤ outLen.eval M) (fun bVal hbVal => Nat.le_trans (bitLen_min_le_right raw bVal) hbVal) hbL') (hstepSpec prev hprev).1) ihL, ?_⟩
                 have houter := QueryTree.depth_bind_le (P := fun v => bitLen v ≤ outLen.eval M) (D := perBit.eval M)
@@ -1532,20 +1494,21 @@ theorem compilePV1Tree_spec (n : Nat) (bg : OracleFamily) :
                     (k := fun raw => (compilePV1Tree n bg bound (consEnv c rest)).map fun bVal => Nat.min raw bVal)
                     (fun _ _ => by rw [QueryTree.depth_map]; exact hbD') (hstepSpec prev hprev).1)
                     (Nat.le_trans (Nat.add_le_add_right (hstepSpec prev hprev).2 _) (PolyBound.le_eval_add _ _ M))) ihL
-                rw [hbit_c, Nat.add_mul, Nat.one_mul]; exact Nat.le_trans houter (by omega)
+                rw [hbit_c, Nat.add_mul, Nat.one_mul, ← Nat.add_assoc]
+                exact Nat.le_trans houter (Nat.add_le_add_right ihD _)
       obtain ⟨hL, hD⟩ := hgen (xs 0) (Nat.le_refl _)
       have hbit0 : bitLen (xs 0) ≤ PolyBound.id.eval M := by simp only [PolyBound.eval_id]; exact Nat.le_trans (bitLen_le_maxBitLen xs 0) (Nat.le_succ _)
       have hmul : bitLen (xs 0) * perBit.eval M ≤ (PolyBound.id.mul perBit).eval M := by rw [PolyBound.eval_mul]; exact Nat.mul_le_mul_right _ hbit0
       exact ⟨hL, Nat.le_trans hD (Nat.le_trans (Nat.add_le_add_left hmul _) (PolyBound.le_eval_add _ _ M))⟩
   | _, .oracleF _, xs => by
       simp only [compilePV1Tree, lenPoly, queryPoly, PolyBound.eval_id, PolyBound.eval_const]; split_ifs with h
-      · exact ⟨fun y => by simp only [QueryTree.AllLeaves]; have := bitLen_le_iff_lt_two_pow.mpr y.isLt; have := bitLen_le_maxBitLen xs 0; omega,
-          by simp only [QueryTree.depth, foldl_max_zero]; omega⟩
+      · subst h; exact ⟨fun y => by simp only [QueryTree.AllLeaves]; exact Nat.le_trans (bitLen_le_iff_lt_two_pow.mpr y.isLt) (Nat.add_le_add_right (bitLen_le_maxBitLen xs 0) 1),
+          by simp only [QueryTree.depth, foldl_max_zero]; exact Nat.le_succ 1⟩
       · exact ⟨by simp only [QueryTree.AllLeaves]; exact Nat.le_trans (bitLen_evalOracleF_le bg _ _) (Nat.add_le_add_right (bitLen_le_maxBitLen xs 0) 1), Nat.zero_le _⟩
   | _, .oracleG _, xs => by
       simp only [compilePV1Tree, lenPoly, queryPoly, PolyBound.eval_id, PolyBound.eval_const]; split_ifs with h
-      · exact ⟨fun x => by simp only [QueryTree.AllLeaves]; have := bitLen_le_iff_lt_two_pow.mpr x.isLt; have := bitLen_le_maxBitLen xs 0; omega,
-          by simp only [QueryTree.depth, foldl_max_zero]; omega⟩
+      · subst h; exact ⟨fun x => by simp only [QueryTree.AllLeaves]; exact Nat.le_trans (bitLen_le_iff_lt_two_pow.mpr x.isLt) (Nat.le_succ_of_le (bitLen_le_maxBitLen xs 0)),
+          by simp only [QueryTree.depth, foldl_max_zero]; exact Nat.le_succ 1⟩
       · exact ⟨by simp only [QueryTree.AllLeaves]; exact Nat.le_trans (bitLen_evalOracleG_le bg _ _) (Nat.le_trans (bitLen_le_maxBitLen xs 0) (Nat.le_succ _)), Nat.zero_le _⟩
 
 /-- Polynomial query-depth bound extracted from `compilePV1Tree_spec`. -/
@@ -1846,22 +1809,15 @@ theorem evalQF_weaken (α : OracleFamily) {b : Bool} {ctx : Nat}
 ignores variable `1` (`v`) while preserving witness `0` (`y`) and parameters `ρ`. -/
 theorem evalQF_weakenTarget (α : OracleFamily) {b : Bool} {ctx : Nat}
     (y v : Nat) (ρ : Fin ctx → Nat) (target : PV1QFFormula b (ctx + 1)) :
-    evalQF α (consEnv y (consEnv v ρ)) (target.rename (liftRen Fin.succ)) =
-      evalQF α (consEnv y ρ) target := by
-  rw [evalQF_rename]
-  have henv : (fun i => consEnv y (consEnv v ρ) (liftRen Fin.succ i)) = consEnv y ρ := by
-    funext i
-    cases i using Fin.cases <;> rfl
-  rw [henv]
+    evalQF α (consEnv y (consEnv v ρ)) (target.rename (liftRen Fin.succ)) = evalQF α (consEnv y ρ) target := by
+  rw [evalQF_rename]; congr 1; funext i; cases i using Fin.cases <;> rfl
 
 /-- Evaluating a substituted `PV1QFFormula` equals evaluating in the substituted environment. -/
 theorem evalQF_subst (α : OracleFamily) {b : Bool} {ctx₁ ctx₂ : Nat}
     (σ : Fin ctx₁ → PV1Term b ctx₂) (ρ : Fin ctx₂ → Nat) :
     ∀ φ : PV1QFFormula b ctx₁, evalQF α ρ (φ.subst σ) = evalQF α (fun i => evalTerm α ρ (σ i)) φ
-  | .bot => rfl
-  | .top => rfl
-  | .eq t₁ t₂ => by simp only [PV1QFFormula.subst, evalQF, evalTerm_subst]
-  | .le t₁ t₂ => by simp only [PV1QFFormula.subst, evalQF, evalTerm_subst]
+  | .bot | .top => rfl
+  | .eq _ _ | .le _ _ => by simp only [PV1QFFormula.subst, evalQF, evalTerm_subst]
   | .neg φ => congrArg Bool.not (evalQF_subst α σ ρ φ)
   | .conj φ ψ => congrArg₂ Bool.and (evalQF_subst α σ ρ φ) (evalQF_subst α σ ρ ψ)
   | .disj φ ψ => congrArg₂ Bool.or (evalQF_subst α σ ρ φ) (evalQF_subst α σ ρ ψ)
@@ -1871,11 +1827,7 @@ theorem evalQF_subst (α : OracleFamily) {b : Bool} {ctx₁ ctx₂ : Nat}
 theorem evalQF_substOne (α : OracleFamily) {b : Bool} {ctx : Nat}
     (ρ : Fin ctx → Nat) (s : PV1Term b ctx) (φ : PV1QFFormula b (ctx + 1)) :
     evalQF α ρ (φ.subst (substOne s)) = evalQF α (consEnv (evalTerm α ρ s) ρ) φ := by
-  rw [evalQF_subst]
-  have henv : (fun i => evalTerm α ρ (substOne s i)) = consEnv (evalTerm α ρ s) ρ := by
-    funext i
-    cases i using Fin.cases <;> rfl
-  rw [henv]
+  rw [evalQF_subst]; congr 1; funext i; cases i using Fin.cases <;> rfl
 
 /-- Compile any quantifier-free formula `q : PV1QFFormula b ctx` into its `0 / 1`-valued
 characteristic `PV1Func b ctx`. -/
@@ -1895,13 +1847,15 @@ theorem evalPV1_qfToFunc (α : OracleFamily) {b : Bool} {ctx : Nat} (ρ : Fin ct
   | .bot => rfl
   | .top => rfl
   | .eq t₁ t₂ => by
-      simp only [PV1QFFormula.toFunc, evalPV1, vec2, Fin.val_zero, Fin.val_one, ↓reduceIte,
-        Nat.one_ne_zero, evalPV1_termToFunc, evalQF]
-      by_cases h : evalTerm α ρ t₁ = evalTerm α ρ t₂ <;> simp [h]
+      simp only [PV1QFFormula.toFunc, evalPV1, vec2, Fin.val_zero, Fin.val_one, ↓reduceIte, Nat.one_ne_zero, evalPV1_termToFunc, evalQF]
+      by_cases h : evalTerm α ρ t₁ = evalTerm α ρ t₂
+      · simp only [h, ↓reduceIte, decide_true]
+      · simp only [h, ↓reduceIte, decide_false]; rfl
   | .le t₁ t₂ => by
-      simp only [PV1QFFormula.toFunc, evalPV1, vec2, Fin.val_zero, Fin.val_one, ↓reduceIte,
-        Nat.one_ne_zero, evalPV1_termToFunc, evalQF]
-      by_cases h : evalTerm α ρ t₁ ≤ evalTerm α ρ t₂ <;> simp [h]
+      simp only [PV1QFFormula.toFunc, evalPV1, vec2, Fin.val_zero, Fin.val_one, ↓reduceIte, Nat.one_ne_zero, evalPV1_termToFunc, evalQF]
+      by_cases h : evalTerm α ρ t₁ ≤ evalTerm α ρ t₂
+      · simp only [h, ↓reduceIte, decide_true]
+      · simp only [h, ↓reduceIte, decide_false]; rfl
   | .neg φ => by
       change (if evalPV1 α φ.toFunc ρ = 0 then 1 else 0) = if (!evalQF α ρ φ) = true then 1 else 0
       rw [evalPV1_qfToFunc]
@@ -2037,18 +1991,33 @@ theorem pv1EqAx_sound (α : OracleFamily) {b : Bool} {ctx : Nat} (ρ : Fin ctx �
   | halfS0 _ => exact decide_eq_true (by simp only [evalTerm_halfTerm, evalTerm_s0Term, Nat.mul_div_right _ Nat.zero_lt_two])
   | halfS1 _ => exact decide_eq_true (by simp only [evalTerm_halfTerm, evalTerm_s1Term]; omega)
   | condZero _ _ =>
-      exact decide_eq_true (by simp only [condTerm, evalTerm, evalPV1, vec3, Fin.val_zero, Fin.val_one, Fin.val_two,
-        ↓reduceIte, Nat.one_ne_zero, Nat.reduceEqDiff, evalTerm_zeroTerm])
+      exact decide_eq_true (by simp only [condTerm, evalTerm, evalPV1, vec3, Fin.val_zero, Fin.val_two,
+        ↓reduceIte, Nat.reduceEqDiff, evalTerm_zeroTerm])
   | condNz c _ _ =>
-      simp only [evalQF, condTerm, evalTerm, evalPV1, vec3, Fin.val_zero, Fin.val_one, Fin.val_two,
-        ↓reduceIte, Nat.one_ne_zero, Nat.reduceEqDiff]
-      by_cases hc : evalTerm α ρ c = 0 <;> simp [hc]
-  | eqBTrue t₁ t₂ | eqBFalse t₁ t₂ =>
+      simp only [evalQF, condTerm, evalTerm, evalPV1, vec3, Fin.val_zero, Fin.val_one, Fin.val_two, ↓reduceIte, Nat.one_ne_zero, Nat.reduceEqDiff]
+      by_cases hc : evalTerm α ρ c = 0
+      · simp only [hc, ↓reduceIte, evalTerm_zeroTerm, decide_true, Bool.not_true, Bool.not_false, Bool.true_or]
+      · simp only [hc, ↓reduceIte, decide_true, Bool.or_true]
+  | eqBTrue t₁ t₂ =>
       simp only [evalQF, evalTerm, evalPV1, vec2, Fin.val_zero, Fin.val_one, ↓reduceIte, Nat.one_ne_zero]
-      by_cases h : evalTerm α ρ t₁ = evalTerm α ρ t₂ <;> simp [h]
-  | leBTrue t₁ t₂ | leBFalse t₁ t₂ =>
+      by_cases h : evalTerm α ρ t₁ = evalTerm α ρ t₂
+      · simp only [h, ↓reduceIte, evalTerm_oneTerm, decide_true, Bool.or_true]
+      · simp only [h, ↓reduceIte, decide_false, Bool.not_false, Bool.true_or]
+  | eqBFalse t₁ t₂ =>
       simp only [evalQF, evalTerm, evalPV1, vec2, Fin.val_zero, Fin.val_one, ↓reduceIte, Nat.one_ne_zero]
-      by_cases h : evalTerm α ρ t₁ ≤ evalTerm α ρ t₂ <;> simp [h]
+      by_cases h : evalTerm α ρ t₁ = evalTerm α ρ t₂
+      · simp only [h, ↓reduceIte, decide_true, Bool.not_true, Bool.not_false, Bool.true_or]
+      · simp only [h, ↓reduceIte, evalTerm_zeroTerm, decide_true, Bool.or_true]
+  | leBTrue t₁ t₂ =>
+      simp only [evalQF, evalTerm, evalPV1, vec2, Fin.val_zero, Fin.val_one, ↓reduceIte, Nat.one_ne_zero]
+      by_cases h : evalTerm α ρ t₁ ≤ evalTerm α ρ t₂
+      · simp only [h, ↓reduceIte, evalTerm_oneTerm, decide_true, Bool.or_true]
+      · simp only [h, ↓reduceIte, decide_false, Bool.not_false, Bool.true_or]
+  | leBFalse t₁ t₂ =>
+      simp only [evalQF, evalTerm, evalPV1, vec2, Fin.val_zero, Fin.val_one, ↓reduceIte, Nat.one_ne_zero]
+      by_cases h : evalTerm α ρ t₁ ≤ evalTerm α ρ t₂
+      · simp only [h, ↓reduceIte, decide_true, Bool.not_true, Bool.not_false, Bool.true_or]
+      · simp only [h, ↓reduceIte, evalTerm_zeroTerm, decide_true, Bool.or_true]
   | lrnBase _ _ _ _ _ =>
       apply decide_eq_true; simp only [evalTerm, evalPV1]
       change evalLRN _ _ _ _ 0 = _; rw [evalLRN]; rfl
@@ -2056,12 +2025,12 @@ theorem pv1EqAx_sound (α : OracleFamily) {b : Bool} {ctx : Nat} (ρ : Fin ctx �
       simp only [evalQF, evalTerm_minTerm, Bool.or_eq_true, Bool.not_eq_true', Bool.and_eq_false_iff,
         decide_eq_false_iff_not, decide_eq_true_eq]
       by_cases hx0 : evalTerm α ρ x = 0
-      · left; left; simp [hx0]
+      · left; left; simp only [evalTerm_zeroTerm, hx0, decide_true, Bool.not_true]
       · by_cases hev : evalTerm α ρ x = 2 * (evalTerm α ρ x / 2)
         · right; cases hxv : evalTerm α ρ x with
           | zero => exact absurd hxv hx0
           | succ m =>
-              have hmod : (m + 1) % 2 = 0 := by omega
+              have hmod : (m + 1) % 2 = 0 := Nat.mod_eq_zero_of_dvd ⟨(m + 1) / 2, hxv ▸ hev⟩
               have ⟨h1, h2⟩ := evalLRN_succ_arg_eq α ρ base step0 step1 bound x ys hxv
               change evalLRN _ _ _ _ (evalTerm α ρ (Fin.cases x ys 0)) = Nat.min (evalPV1 α step0 _) (evalPV1 α bound _)
               rw [show evalTerm α ρ (Fin.cases x ys 0) = m + 1 from hxv, evalLRN, h1, h2]
@@ -2069,7 +2038,7 @@ theorem pv1EqAx_sound (α : OracleFamily) {b : Bool} {ctx : Nat} (ρ : Fin ctx �
         · left; right; exact hev
   | lrnStepOdd base step0 step1 bound x ys =>
       simp only [evalQF, evalTerm_minTerm, Bool.or_eq_true, Bool.not_eq_true', Bool.and_eq_false_iff,
-        decide_eq_false_iff_not, decide_eq_true_eq]
+        decide_eq_true_eq]
       by_cases hx0 : evalTerm α ρ x = 0
       · left; left; simp only [evalTerm_zeroTerm, hx0, decide_true, Bool.not_true]
       · by_cases hev : evalTerm α ρ x = 2 * (evalTerm α ρ x / 2)
@@ -2078,7 +2047,7 @@ theorem pv1EqAx_sound (α : OracleFamily) {b : Bool} {ctx : Nat} (ρ : Fin ctx �
         · right; cases hxv : evalTerm α ρ x with
           | zero => exact absurd hxv hx0
           | succ m =>
-              have hmod : (m + 1) % 2 ≠ 0 := by omega
+              have hmod : (m + 1) % 2 ≠ 0 := fun h => hev (hxv.symm ▸ (Nat.mul_div_cancel' (Nat.dvd_of_mod_eq_zero h)).symm)
               have ⟨h1, h2⟩ := evalLRN_succ_arg_eq α ρ base step0 step1 bound x ys hxv
               change evalLRN _ _ _ _ (evalTerm α ρ (Fin.cases x ys 0)) = Nat.min (evalPV1 α step1 _) (evalPV1 α bound _)
               rw [show evalTerm α ρ (Fin.cases x ys 0) = m + 1 from hxv, evalLRN, h1, h2]
@@ -2259,10 +2228,10 @@ theorem evalQF_pindWitnessTerm (α : OracleFamily) {b : Bool} {ctx : Nat} (ρ : 
             | true => exact Or.inr rfl
             | false => exact Or.inl (hBase hp0)
         | succ m =>
-            let cur := m + 1; obtain ⟨hprev_le, hprev_ok⟩ := ih (cur / 2) (by omega)
+            let cur := m + 1; obtain ⟨hprev_le, hprev_ok⟩ := ih (cur / 2) (Nat.div_lt_self (Nat.succ_pos m) Nat.one_lt_two)
             have hbound_mono : evalPV1 α (polyBoundFunc (b := b) (ctx + 1) boundP) (consEnv (cur / 2) ρ) ≤
                 evalPV1 α (polyBoundFunc (b := b) (ctx + 1) boundP) (consEnv cur ρ) :=
-              evalPV1_polyBoundFunc_mono α boundP fun i => by cases i using Fin.cases with | zero => simp only [consEnv_zero]; omega | succ _ => exact Nat.le_refl _
+              evalPV1_polyBoundFunc_mono α boundP fun i => by cases i using Fin.cases with | zero => exact Nat.div_le_self cur 2 | succ _ => exact Nat.le_refl _
             have hprev_le_cur := Nat.le_trans hprev_le hbound_mono
             have hstep_le_cur : evalTerm α (consEnv cur ρ) wStep ≤ evalPV1 α (polyBoundFunc (b := b) (ctx + 1) boundP) (consEnv cur ρ) :=
               le_evalPV1_polyBoundFunc_of_bitLen α boundP (by
@@ -2294,7 +2263,7 @@ theorem evalQF_pindWitnessTerm (α : OracleFamily) {b : Bool} {ctx : Nat} (ρ : 
                 simp only [↓reduceIte, hmin, hpt, true_or]
             | false =>
                 simp only [Bool.false_eq_true, ↓reduceIte, Nat.min_eq_left hstep_le_cur]
-                have hp_div : P (cur / 2) = true := hprev_ok.resolve_left (by rw [hpt]; decide)
+                have hp_div : P (cur / 2) = true := hprev_ok.resolve_left (hpt ▸ Bool.false_ne_true)
                 cases hpc : P cur with
                 | true => exact Or.inr rfl
                 | false => exact Or.inl (hStep cur hp_div hpc)
@@ -2303,7 +2272,7 @@ theorem evalQF_pindWitnessTerm (α : OracleFamily) {b : Bool} {ctx : Nat} (ρ : 
     simp only [pindWitnessTerm, evalTerm]
     rw [show (fun j => evalTerm α ρ (Fin.cases t PV1Term.var j)) = consEnv (evalTerm α ρ t) ρ from
       funext fun j => by cases j using Fin.cases <;> rfl]
-  rw [happ]; exact (hgen (evalTerm α ρ t)).2.resolve_right (by rw [ht]; decide)
+  rw [happ]; exact (hgen (evalTerm α ρ t)).2.resolve_right (ht ▸ Bool.false_ne_true)
 
 /-- **Herbrand / `∀Σ_1^b` Witnessing Theorem for Genuine `PV₁` & `PV₁(α)` + `PIND`
 (`pv1_herbrand_witnessing`, `[propext, Quot.sound]`):**
@@ -2465,22 +2434,14 @@ theorem no_pv1_witness_for_rwphp (w : PV1Func true 1) :
   have hfg_eq : evalTerm α (consEnv y (fun _ : Fin 1 => onesWord n))
       (oracleFTerm (.var 1) (oracleGTerm (.var 1) (.var 0))) = y := by
     rw [evalTerm_oracleFTerm, evalTerm_oracleGTerm]
-    have h0 : evalTerm α (consEnv y (fun _ : Fin 1 => onesWord n)) (.var 0 : PV1Term true 2) = y := rfl
-    have h1 : evalTerm α (consEnv y (fun _ : Fin 1 => onesWord n)) (.var 1 : PV1Term true 2) = onesWord n := rfl
-    rw [h0, h1, evalOracleG_onesWord α n y hdom]
-    have hgy_lt : ((α.inst n).g ⟨y, hdom⟩).val < 2 ^ n := ((α.inst n).g _).isLt
-    rw [evalOracleF_onesWord α n _ hgy_lt]
-    have heta : (⟨((α.inst n).g ⟨y, hdom⟩).val, hgy_lt⟩ : BitWord n) = (α.inst n).g ⟨y, hdom⟩ := rfl
-    rw [heta]
-    have hpt : α.inst n = inst := patchOracle_self n defaultOracleFamily inst
-    rw [hpt]
-    have hy_fin : (⟨y, hdom⟩ : BitWord (n + 1)) = T.run inst := Fin.ext hty.symm
-    rw [hy_fin, hfail, hty]
+    change evalOracleF α (onesWord n) (evalOracleG α (onesWord n) y) = y
+    rw [evalOracleG_onesWord α n y hdom, evalOracleF_onesWord α n _ ((α.inst n).g _).isLt,
+      show (⟨((α.inst n).g ⟨y, hdom⟩).val, ((α.inst n).g _).isLt⟩ : BitWord n) = (α.inst n).g ⟨y, hdom⟩ from rfl,
+      patchOracle_self n defaultOracleFamily inst, show (⟨y, hdom⟩ : BitWord (n + 1)) = T.run inst from Fin.ext hty.symm, hfail, hty]
   have hne := hsat'.2
   change decide (evalTerm α (consEnv y (fun _ : Fin 1 => onesWord n))
     (oracleFTerm (.var 1) (oracleGTerm (.var 1) (.var 0))) = y) = false at hne
-  rw [hfg_eq, decide_eq_true rfl] at hne
-  cases hne
+  rw [hfg_eq, decide_eq_true rfl] at hne; cases hne
 
 /-- **Relativized `PV₁(α) + PIND ⊬ rwPHP(α)` (`pv1_unprovable_rwphp`, `[propext, Quot.sound]`):**
 Genuine Cook `PV₁(α)` with binary-length induction `PIND` cannot prove the relativized retraction
@@ -2846,7 +2807,7 @@ theorem pv1_apc1_proves_rwphp : PV1APC1Proof [] [] pv1RwphpBody := by
     qf_subst_rename_id (liftRen Fin.succ) (substOne (.var 0))
       (fun i => by cases i using Fin.cases <;> rfl) pv1RwphpBody
   have hFu : F.subst (substZeroInPlace u) = oracleFTerm (.var 1) (oracleGTerm (.var 1) (.var 0)) := by
-    simp only [F, u, oracleFTerm, oracleGTerm, PV1Term.subst, substZeroInPlace]
+    simp only [F, u, oracleFTerm, oracleGTerm, PV1Term.subst]
     congr 1; funext i
     cases i using Fin.cases with
     | zero => rfl
@@ -3175,6 +3136,123 @@ private theorem std_inDom_bitWord (l : Bool) (α : OracleFamily) {ctx : Nat} (ρ
   (evalQF_inDom_iff l α (consEnv x.val ρ) (.var 0) (a.rename Fin.succ)).mpr
     (by simpa only [evalTerm, consEnv_zero, evalTerm_weaken] using x.isLt)
 
+private theorem evalQF_weakenTarget_ex {α : OracleFamily} {ctx : Nat} {ρ : Fin ctx → Nat} {x : Nat}
+    {target : PV1QFFormula true (ctx + 1)} (h : ∃ y : Nat, evalQF α (consEnv y (consEnv x ρ)) (target.rename (liftRen Fin.succ)) = true) :
+    ∃ y : Nat, evalQF α (consEnv y ρ) target = true :=
+  let ⟨y, hy⟩ := h; ⟨y, by simpa only [evalQF_weakenTarget] using hy⟩
+
+private theorem of_std_countGe {α : OracleFamily} {ctx : Nat} {ρ : Fin ctx → Nat} {isAPC l : Bool}
+    {a : PV1Term true ctx} {q : PV1QFFormula true (ctx + 1)} {k m : Nat} (h : evalProbStdB α ρ (.countGe isAPC l a q k m) = true) :
+    k ≤ m ∧ k * 2 ^ domExp l (evalTerm α ρ a) ≤ countPred (fun x : BitWord (domExp l (evalTerm α ρ a)) => evalQF α (consEnv x.val ρ) q) * m :=
+  of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte] using h)
+
+private theorem of_std_countLe {α : OracleFamily} {ctx : Nat} {ρ : Fin ctx → Nat} {isAPC l : Bool}
+    {a : PV1Term true ctx} {q : PV1QFFormula true (ctx + 1)} {k m : Nat} (h : evalProbStdB α ρ (.countLe isAPC l a q k m) = true) :
+    countPred (fun x : BitWord (domExp l (evalTerm α ρ a)) => evalQF α (consEnv x.val ρ) q) * m ≤ k * 2 ^ domExp l (evalTerm α ρ a) :=
+  of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte] using h)
+
+private theorem std_countGe_true {α : OracleFamily} {ctx : Nat} {ρ : Fin ctx → Nat} {isAPC l : Bool}
+    {a : PV1Term true ctx} {q : PV1QFFormula true (ctx + 1)} {k m : Nat}
+    (h : k ≤ m ∧ k * 2 ^ domExp l (evalTerm α ρ a) ≤ countPred (fun x : BitWord (domExp l (evalTerm α ρ a)) => evalQF α (consEnv x.val ρ) q) * m) :
+    evalProbStdB α ρ (.countGe isAPC l a q k m) = true := by
+  simp only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte]; exact decide_eq_true h
+
+private theorem std_countLe_true {α : OracleFamily} {ctx : Nat} {ρ : Fin ctx → Nat} {isAPC l : Bool}
+    {a : PV1Term true ctx} {q : PV1QFFormula true (ctx + 1)} {k m : Nat}
+    (h : countPred (fun x : BitWord (domExp l (evalTerm α ρ a)) => evalQF α (consEnv x.val ρ) q) * m ≤ k * 2 ^ domExp l (evalTerm α ρ a)) :
+    evalProbStdB α ρ (.countLe isAPC l a q k m) = true := by
+  simp only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte]; exact decide_eq_true h
+
+private theorem std_mono_split {α : OracleFamily} {ctx : Nat} (ρ : Fin ctx → Nat) (l : Bool) (a : PV1Term true ctx)
+    (q₁ q₂ : PV1QFFormula true (ctx + 1)) :
+    (∃ x : BitWord (domExp l (evalTerm α ρ a)), evalQF α (consEnv x.val ρ) q₁ = true ∧ evalQF α (consEnv x.val ρ) q₂ = false) ∨
+      countPred (fun x : BitWord (domExp l (evalTerm α ρ a)) => evalQF α (consEnv x.val ρ) q₁) ≤
+        countPred (fun x : BitWord (domExp l (evalTerm α ρ a)) => evalQF α (consEnv x.val ρ) q₂) := by
+  rcases std_find_bad_or_all (fun x : BitWord (domExp l (evalTerm α ρ a)) => evalQF α (consEnv x.val ρ) q₁ && !evalQF α (consEnv x.val ρ) q₂) with ⟨x, hx⟩ | hall
+  · simp only [Bool.and_eq_true, Bool.not_eq_true'] at hx; exact Or.inl ⟨x, hx⟩
+  · refine Or.inr (countPred_mono fun x hx => ?_)
+    have hnx := hall x; rw [hx, Bool.true_and, Bool.not_eq_false'] at hnx; exact hnx
+
+private theorem std_fubiniGe_split {isAPC : Bool} {ctx : Nat} (α : OracleFamily) (ρ : Fin ctx → Nat)
+    (a₁ a₂ : PV1Term true ctx) (r : PV1QFFormula true (ctx + 2)) (k m : Nat)
+    (hd : evalProbStdB α ρ (.countGeProd isAPC a₁ a₂ r k m) = false) :
+    ∃ x : BitWord (bitLen (evalTerm α ρ a₁)), evalProbStdB α (consEnv x.val ρ) (.countGe isAPC false (a₂.rename Fin.succ) r k m) = false := by
+  let n₁ := bitLen (evalTerm α ρ a₁); let n₂ := bitLen (evalTerm α ρ a₂); let h1 := Nat.two_pow_pos n₁; let h2 := Nat.two_pow_pos n₂
+  let P : BitWord n₁ → BitWord n₂ → Bool := fun x₁ x₂ => evalQF α (consEnv x₂.val (consEnv x₁.val ρ)) r
+  rcases std_find_bad_or_all (fun x : BitWord n₁ => !evalProbStdB α (consEnv x.val ρ) (.countGe isAPC false (a₂.rename Fin.succ) r k m)) with ⟨x, hx⟩ | hall
+  · exact ⟨x, bool_not_true hx⟩
+  · exfalso
+    have hall' : ∀ x : BitWord n₁, k ≤ m ∧ k * 2 ^ n₂ ≤ countPred (P x) * m := fun x => by
+      have hdec := of_std_countGe (bool_not_false (hall x)); rw [evalTerm_weaken] at hdec; exact hdec
+    have hprod : k ≤ m ∧ k * (2 ^ n₁ * 2 ^ n₂) ≤ countPred (fun z : Fin (2 ^ n₁ * 2 ^ n₂) => P (finFst h2 z) (finSnd h2 z)) * m := by
+      rcases Nat.eq_zero_or_pos m with rfl | hm
+      · have hk0 := Nat.eq_zero_of_le_zero (hall' ⟨0, h1⟩).1; subst hk0; exact ⟨Nat.le_refl 0, by rw [Nat.zero_mul]; exact Nat.zero_le _⟩
+      · exact (surjLower_iff_countPred (Nat.mul_pos h1 h2) hm _).mp (surjLower_prod h1 h2 fun x => (surjLower_iff_countPred h2 hm (P x)).mpr (hall' x))
+    have htrue : evalProbStdB α ρ (.countGeProd isAPC a₁ a₂ r k m) = true := by simp only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte]; exact decide_eq_true hprod
+    rw [htrue] at hd; cases hd
+
+private theorem std_fubiniLe_slices {isAPC : Bool} {ctx : Nat} (α : OracleFamily) (ρ : Fin ctx → Nat)
+    (a₁ a₂ : PV1Term true ctx) (r : PV1QFFormula true (ctx + 2)) (k m : Nat) :
+    (∃ x : BitWord (bitLen (evalTerm α ρ a₁)), evalProbStdB α (consEnv x.val ρ) (.countLe isAPC false (a₂.rename Fin.succ) r k m) = false) ∨
+      ∀ x : BitWord (bitLen (evalTerm α ρ a₁)), countPred (fun x₂ : BitWord (bitLen (evalTerm α ρ a₂)) => evalQF α (consEnv x₂.val (consEnv x.val ρ)) r) * m ≤ k * 2 ^ bitLen (evalTerm α ρ a₂) := by
+  rcases std_find_bad_or_all (fun x : BitWord (bitLen (evalTerm α ρ a₁)) => !evalProbStdB α (consEnv x.val ρ) (.countLe isAPC false (a₂.rename Fin.succ) r k m)) with ⟨x, hx⟩ | hall
+  · exact Or.inl ⟨x, bool_not_true hx⟩
+  · exact Or.inr fun x => by have hdec := of_std_countLe (bool_not_false (hall x)); rw [evalTerm_weaken] at hdec; exact hdec
+
+private theorem std_fubiniLe_split {isAPC : Bool} {ctx : Nat} (α : OracleFamily) (ρ : Fin ctx → Nat)
+    (a₁ a₂ : PV1Term true ctx) (r : PV1QFFormula true (ctx + 2)) (k m : Nat)
+    (hd : evalProbStdB α ρ (.countLeProd isAPC a₁ a₂ r k m) = false) :
+    ∃ x : BitWord (bitLen (evalTerm α ρ a₁)), evalProbStdB α (consEnv x.val ρ) (.countLe isAPC false (a₂.rename Fin.succ) r k m) = false := by
+  rcases std_fubiniLe_slices α ρ a₁ a₂ r k m with hx | hall'
+  · exact hx
+  · exfalso; let n₁ := bitLen (evalTerm α ρ a₁); let n₂ := bitLen (evalTerm α ρ a₂); let h1 := Nat.two_pow_pos n₁; let h2 := Nat.two_pow_pos n₂
+    have hprod : countPred (fun z : Fin (2 ^ n₁ * 2 ^ n₂) => evalQF α (consEnv (finSnd h2 z).val (consEnv (finFst h2 z).val ρ)) r) * m ≤ k * (2 ^ n₁ * 2 ^ n₂) := by
+      rcases Nat.eq_zero_or_pos m with rfl | hm
+      · rw [Nat.mul_zero]; exact Nat.zero_le _
+      · exact (surjUpper_iff_countPred (Nat.mul_pos h1 h2) hm _).mp (surjUpper_prod h2 fun x => (surjUpper_iff_countPred h2 hm _).mpr (hall' x))
+    have htrue : evalProbStdB α ρ (.countLeProd isAPC a₁ a₂ r k m) = true := by simp only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte]; exact decide_eq_true hprod
+    rw [htrue] at hd; cases hd
+
+private theorem std_fubiniMarkov_split {isAPC : Bool} {ctx : Nat} (α : OracleFamily) (ρ : Fin ctx → Nat)
+    (a₁ a₂ : PV1Term true ctx) (r : PV1QFFormula true (ctx + 2)) {k u m : Nat} (hm : 0 < m) (hlt : u < k)
+    (hg : evalProbStdB α ρ (.countGeProd isAPC a₁ a₂ r k m) = true) :
+    ∃ x : BitWord (bitLen (evalTerm α ρ a₁)), evalProbStdB α (consEnv x.val ρ) (.countLe isAPC false (a₂.rename Fin.succ) r u m) = false := by
+  rcases std_fubiniLe_slices α ρ a₁ a₂ r u m with hx | hall'
+  · exact hx
+  · exfalso; let n₁ := bitLen (evalTerm α ρ a₁); let n₂ := bitLen (evalTerm α ρ a₂); let h1 := Nat.two_pow_pos n₁; let h2 := Nat.two_pow_pos n₂
+    have hlo : SurjLower (fun z : Fin (2 ^ n₁ * 2 ^ n₂) => evalQF α (consEnv (finSnd h2 z).val (consEnv (finFst h2 z).val ρ)) r) m k :=
+      (surjLower_iff_countPred (Nat.mul_pos h1 h2) hm _).mpr (of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte] using hg))
+    exact surjLower_prod_markov_of_dwphp dwphpCoveringPrinciple_holds h1 h2 hm hlo hlt fun x => (surjUpper_iff_countPred h2 hm _).mpr (hall' x)
+
+private theorem std_largeHalf_true (isAPC : Bool) {ctx : Nat} (α : OracleFamily) (ρ : Fin ctx → Nat) (a : PV1Term true ctx) :
+    evalProbStdB α ρ (.conj (.countGe isAPC true a (isOddQF (.var 0)) 1 2) (.countLe isAPC true a (isOddQF (.var 0)) 1 2)) = true := by
+  let n := bitLen (evalTerm α ρ a); let oddQ : PV1QFFormula true (ctx + 1) := isOddQF (.var 0)
+  have hpred : (fun y : BitWord (n + 1) => evalQF α (consEnv y.val ρ) oddQ) = (fun y : BitWord (n + 1) => decide (y.val ≠ 2 * (y.val / 2))) := by
+    funext y; simp only [oddQ, isOddQF, evalQF, evalTerm_s0Term, evalTerm_halfTerm, evalTerm, consEnv_zero]
+    exact Bool.eq_iff_iff.mpr (by simp only [Bool.not_eq_true', decide_eq_true_eq]; exact decide_eq_false_iff_not)
+  have hcnt : countPred (fun y : BitWord (n + 1) => evalQF α (consEnv y.val ρ) oddQ) * 2 = 1 * 2 ^ (n + 1) := by
+    rw [hpred, countPred_odd_two_pow_succ n, Nat.pow_succ, Nat.one_mul]
+  exact (Bool.and_eq_true _ _).mpr ⟨std_countGe_true ⟨Nat.le_succ 1, hcnt ▸ Nat.le_refl _⟩, std_countLe_true (hcnt ▸ Nat.le_refl _)⟩
+
+private theorem std_dwphpElim_witness {ctx : Nat} (α : OracleFamily) (ρ : Fin ctx → Nat) (a : PV1Term true ctx) (F u : PV1Term true (ctx + 1)) :
+    ∃ y0 : BitWord (bitLen (evalTerm α ρ a) + 1),
+      evalQF α (consEnv y0.val ρ) (.impl (inSmallDom u (a.rename Fin.succ)) (.neg (.eq (F.subst (substZeroInPlace u)) (.var 0)))) = true := by
+  let n := bitLen (evalTerm α ρ a)
+  have hlt : 2 ^ n < 2 ^ (n + 1) := by rw [Nat.pow_succ, Nat.mul_two]; exact Nat.lt_add_of_pos_left (Nat.two_pow_pos n)
+  let Fhat : BitWord n → Option (BitWord (n + 1)) := fun x => let v := evalTerm α (consEnv x.val ρ) F; if hv : v < 2 ^ (n + 1) then some ⟨v, hv⟩ else none
+  obtain ⟨y0, hy0⟩ := finite_no_option_surjection_of_lt hlt Fhat
+  refine ⟨y0, ?_⟩; simp only [evalQF, Bool.or_eq_true, Bool.not_eq_true']
+  cases hu : evalQF α (consEnv y0.val ρ) (inSmallDom u (a.rename Fin.succ)) with
+  | false => exact Or.inl rfl
+  | true =>
+      right
+      have hu_lt : evalTerm α (consEnv y0.val ρ) u < 2 ^ n := by simpa only [evalTerm_weaken] using (evalQF_inSmallDom_iff α (consEnv y0.val ρ) u (a.rename Fin.succ)).mp hu
+      have hFu_eq : evalTerm α (consEnv y0.val ρ) (F.subst (substZeroInPlace u)) = evalTerm α (consEnv (evalTerm α (consEnv y0.val ρ) u) ρ) F := by
+        rw [evalTerm_subst]; congr 1; funext i; cases i using Fin.cases <;> rfl
+      exact decide_eq_false fun heq => by
+        rw [hFu_eq] at heq
+        exact hy0 ⟨evalTerm α (consEnv y0.val ρ) u, hu_lt⟩ (by dsimp only [Fhat]; rw [dite_eq_left (heq.symm ▸ y0.isLt)]; exact congrArg some (Fin.ext heq))
+
 /-- **Standard-Model Soundness of `APC₁(α)` (`pv1_apc1_sound_standard`, `[propext, Quot.sound]`):**
 Every derivation in `PV1ProbProof isAPC Γ Δ target` (both `APX₁(α)` and `APC₁(α)`) is
 constructively sound in the standard model over `ℕ` under every oracle family `α`. -/
@@ -3221,7 +3299,7 @@ theorem pv1_apc1_sound_standard {isAPC : Bool} {ctx : Nat}
   | eqSubst t₁ t₂ φ =>
       intro α ρ hΓ hΔ; have heq := of_decide_eq_true (hΓ _ List.mem_cons_self)
       have h1 := hΓ _ (List.mem_cons_of_mem _ List.mem_cons_self); have h2 := hΔ _ List.mem_cons_self
-      simp only [evalProbStdB, evalProbSample, evalProb_substOne] at h1 h2; rw [heq] at h1; rw [h1] at h2; cases h2
+      simp only [evalProbStdB, evalProb_substOne] at h1 h2; rw [heq] at h1; rw [h1] at h2; cases h2
   | weaken h1 h2 _ ih => intro α ρ hΓ hΔ; exact ih α ρ (fun γ h => hΓ γ (h1 γ h)) (fun δ h => hΔ δ (h2 δ h))
   | @exR _ _ _ tgt t _ ih =>
       intro α ρ hΓ hΔ; cases ht : evalQF α (consEnv (evalTerm α ρ t) ρ) tgt with
@@ -3229,18 +3307,18 @@ theorem pv1_apc1_sound_standard {isAPC : Bool} {ctx : Nat}
       | false => exact ih α ρ hΓ (forall_cons (by simpa only [evalProbStdB, evalProb, evalQF_substOne] using ht) hΔ)
   | @pind _ _ _ tgt φ t _ _ ihB ihS =>
       intro α ρ hΓ hΔ
-      have htF : evalProbStdB α (consEnv (evalTerm α ρ t) ρ) φ = false := by simpa only [evalProbStdB, evalProbSample, evalProb_substOne] using hΔ _ List.mem_cons_self
+      have htF : evalProbStdB α (consEnv (evalTerm α ρ t) ρ) φ = false := by simpa only [evalProbStdB, evalProb_substOne] using hΔ _ List.mem_cons_self
       have hrec : ∀ x : Nat, evalProbStdB α (consEnv x ρ) φ = false → ∃ y : Nat, evalQF α (consEnv y ρ) tgt = true := by
         intro x; induction x using Nat.strongRecOn with
         | ind x ih =>
             intro hxF; cases x with
-            | zero => exact ihB α ρ hΓ (forall_cons (by simpa only [evalProbStdB, evalProbSample, evalProb_substOne, evalTerm_zeroTerm] using hxF) (tail_all hΔ))
+            | zero => exact ihB α ρ hΓ (forall_cons (by simpa only [evalProbStdB, evalProb_substOne, evalTerm_zeroTerm] using hxF) (tail_all hΔ))
             | succ m =>
                 cases hhalf : evalProbStdB α (consEnv ((m + 1) / 2) ρ) φ with
-                | false => exact ih ((m + 1) / 2) (Nat.div_lt_self (Nat.succ_pos m) (by omega)) hhalf
+                | false => exact ih ((m + 1) / 2) (Nat.div_lt_self (Nat.succ_pos m) Nat.one_lt_two) hhalf
                 | true =>
                     have hpre : evalProbStdB α (consEnv (m + 1) ρ) (φ.subst (substZeroInPlace (halfTerm (.var 0)))) = true := by
-                      simp only [evalProbStdB, evalProbSample, evalProb_substZeroInPlace]
+                      simp only [evalProbStdB, evalProb_substZeroInPlace]
                       simpa only [evalTerm_halfTerm, evalTerm, consEnv_zero, tailEnv_consEnv] using hhalf
                     obtain ⟨y, hy⟩ := ihS α (consEnv (m + 1) ρ) (forall_cons hpre (lift_evalProb_list false α (m + 1) ρ hΓ))
                       (forall_cons hxF (lift_evalProb_list false α (m + 1) ρ (tail_all hΔ)))
@@ -3254,8 +3332,8 @@ theorem pv1_apc1_sound_standard {isAPC : Bool} {ctx : Nat}
       simp only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte, evalQF, countPred_true, Nat.le_refl, true_and, Nat.mul_comm, decide_true] at h; cases h
   | consistency l a q hm hlt =>
       intro α ρ hΓ _
-      have h1 := of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte] using hΓ _ List.mem_cons_self)
-      have h2 := of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte] using hΓ _ (List.mem_cons_of_mem _ List.mem_cons_self))
+      have h1 := of_std_countGe (hΓ _ List.mem_cons_self)
+      have h2 := of_std_countLe (hΓ _ (List.mem_cons_of_mem _ List.mem_cons_self))
       exact False.elim (Nat.not_lt.mpr (Nat.le_of_mul_le_mul_right (Nat.le_trans h1.2 h2) (Nat.two_pow_pos _)) hlt)
   | consistencyProd a₁ a₂ r hm hlt =>
       intro α ρ hΓ _
@@ -3263,58 +3341,40 @@ theorem pv1_apc1_sound_standard {isAPC : Bool} {ctx : Nat}
       have h2 := of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte] using hΓ _ (List.mem_cons_of_mem _ List.mem_cons_self))
       exact False.elim (Nat.not_lt.mpr (Nat.le_of_mul_le_mul_right (Nat.le_trans h1.2 h2) (Nat.mul_pos (Nat.two_pow_pos _) (Nat.two_pow_pos _))) hlt)
   | monoGe l a q₁ q₂ k m _ ih =>
-      intro α ρ hΓ hΔ; let n := domExp l (evalTerm α ρ a)
-      let P₁ : BitWord n → Bool := fun x => evalQF α (consEnv x.val ρ) q₁; let P₂ : BitWord n → Bool := fun x => evalQF α (consEnv x.val ρ) q₂
-      rcases std_find_bad_or_all (fun x : BitWord n => P₁ x && !P₂ x) with ⟨x, hx⟩ | hall
-      · simp only [Bool.and_eq_true, Bool.not_eq_true'] at hx
-        obtain ⟨y, hy⟩ := ih α (consEnv x.val ρ) (forall_cons (std_inDom_bitWord l α ρ a x) (forall_cons hx.1 (lift_evalProb_list false α x.val ρ (tail_all hΓ))))
-          (forall_cons hx.2 (lift_evalProb_list false α x.val ρ (tail_all hΔ)))
-        exact ⟨y, by simpa only [evalQF_weakenTarget] using hy⟩
-      · exfalso
-        have himp : ∀ x : BitWord n, P₁ x = true → P₂ x = true := fun x hx => by have := hall x; cases h2 : P₂ x <;> simp_all
-        have h1 := of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte] using hΓ _ List.mem_cons_self)
-        have htrue : evalProbStdB α ρ (.countGe isAPC l a q₂ k m) = true := by
-          simp only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte]; exact decide_eq_true ⟨h1.1, Nat.le_trans h1.2 (Nat.mul_le_mul_right m (countPred_mono himp))⟩
-        have hd := hΔ _ List.mem_cons_self; rw [htrue] at hd; cases hd
+      intro α ρ hΓ hΔ
+      rcases std_mono_split ρ l a q₁ q₂ with ⟨x, hx1, hx2⟩ | hcnt
+      · exact evalQF_weakenTarget_ex (ih α (consEnv x.val ρ) (forall_cons (std_inDom_bitWord l α ρ a x) (forall_cons hx1 (lift_evalProb_list false α x.val ρ (tail_all hΓ))))
+          (forall_cons hx2 (lift_evalProb_list false α x.val ρ (tail_all hΔ))))
+      · exfalso; have h1 := of_std_countGe (hΓ _ List.mem_cons_self); have hd := hΔ _ List.mem_cons_self
+        rw [std_countGe_true ⟨h1.1, Nat.le_trans h1.2 (Nat.mul_le_mul_right m hcnt)⟩] at hd; cases hd
   | monoLe l a q₁ q₂ k m _ ih =>
-      intro α ρ hΓ hΔ; let n := domExp l (evalTerm α ρ a)
-      let P₁ : BitWord n → Bool := fun x => evalQF α (consEnv x.val ρ) q₁; let P₂ : BitWord n → Bool := fun x => evalQF α (consEnv x.val ρ) q₂
-      rcases std_find_bad_or_all (fun x : BitWord n => P₁ x && !P₂ x) with ⟨x, hx⟩ | hall
-      · simp only [Bool.and_eq_true, Bool.not_eq_true'] at hx
-        obtain ⟨y, hy⟩ := ih α (consEnv x.val ρ) (forall_cons (std_inDom_bitWord l α ρ a x) (forall_cons hx.1 (lift_evalProb_list false α x.val ρ (tail_all hΓ))))
-          (forall_cons hx.2 (lift_evalProb_list false α x.val ρ (tail_all hΔ)))
-        exact ⟨y, by simpa only [evalQF_weakenTarget] using hy⟩
-      · exfalso
-        have himp : ∀ x : BitWord n, P₁ x = true → P₂ x = true := fun x hx => by have := hall x; cases h2 : P₂ x <;> simp_all
-        have h1 := of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte] using hΓ _ List.mem_cons_self)
-        have htrue : evalProbStdB α ρ (.countLe isAPC l a q₁ k m) = true := by
-          simp only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte]; exact decide_eq_true (Nat.le_trans (Nat.mul_le_mul_right m (countPred_mono himp)) h1)
-        have hd := hΔ _ List.mem_cons_self; rw [htrue] at hd; cases hd
+      intro α ρ hΓ hΔ
+      rcases std_mono_split ρ l a q₁ q₂ with ⟨x, hx1, hx2⟩ | hcnt
+      · exact evalQF_weakenTarget_ex (ih α (consEnv x.val ρ) (forall_cons (std_inDom_bitWord l α ρ a x) (forall_cons hx1 (lift_evalProb_list false α x.val ρ (tail_all hΓ))))
+          (forall_cons hx2 (lift_evalProb_list false α x.val ρ (tail_all hΔ))))
+      · exfalso; have h1 := of_std_countLe (hΓ _ List.mem_cons_self); have hd := hΔ _ List.mem_cons_self
+        rw [std_countLe_true (Nat.le_trans (Nat.mul_le_mul_right m hcnt) h1)] at hd; cases hd
   | union l a q₁ q₂ k₁ k₂ m =>
       intro α ρ hΓ hΔ; exfalso
-      have h1 := of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte] using hΓ _ List.mem_cons_self)
-      have h2 := of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte] using hΓ _ (List.mem_cons_of_mem _ List.mem_cons_self))
+      have h1 := of_std_countLe (hΓ _ List.mem_cons_self); have h2 := of_std_countLe (hΓ _ (List.mem_cons_of_mem _ List.mem_cons_self))
       let n := domExp l (evalTerm α ρ a)
       have hle : countPred (fun x : BitWord n => evalQF α (consEnv x.val ρ) (.disj q₁ q₂)) * m ≤ (k₁ + k₂) * 2 ^ n := by
         calc _ ≤ (_ + _) * m := Nat.mul_le_mul_right m (countPred_or_le (fun x : BitWord n => evalQF α (consEnv x.val ρ) q₁) (fun x : BitWord n => evalQF α (consEnv x.val ρ) q₂))
           _ = _ * m + _ * m := Nat.add_mul _ _ _
           _ ≤ k₁ * 2 ^ n + k₂ * 2 ^ n := Nat.add_le_add h1 h2
           _ = (k₁ + k₂) * 2 ^ n := (Nat.add_mul _ _ _).symm
-      have htrue : evalProbStdB α ρ (.countLe isAPC l a (.disj q₁ q₂) (k₁ + k₂) m) = true := by simp only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte]; exact decide_eq_true hle
-      have hd := hΔ _ List.mem_cons_self; rw [htrue] at hd; cases hd
+      have hd := hΔ _ List.mem_cons_self; rw [std_countLe_true hle] at hd; cases hd
   | @disjoint _ _ _ _ l a q₁ q₂ k₁ k₂ hi m hm hlt _ ih =>
       intro α ρ hΓ hΔ; let n := domExp l (evalTerm α ρ a)
       let P₁ : BitWord n → Bool := fun x => evalQF α (consEnv x.val ρ) q₁; let P₂ : BitWord n → Bool := fun x => evalQF α (consEnv x.val ρ) q₂
       rcases std_find_bad_or_all (fun x : BitWord n => P₁ x && P₂ x) with ⟨x, hx⟩ | hall
       · have hs := (Bool.and_eq_true _ _).mp hx
-        obtain ⟨y, hy⟩ := ih α (consEnv x.val ρ) (forall_cons (std_inDom_bitWord l α ρ a x) (forall_cons hs.1 (forall_cons hs.2
-            (lift_evalProb_list false α x.val ρ (tail_all (tail_all (tail_all hΓ))))))) (lift_evalProb_list false α x.val ρ hΔ)
-        exact ⟨y, by simpa only [evalQF_weakenTarget] using hy⟩
+        exact evalQF_weakenTarget_ex (ih α (consEnv x.val ρ) (forall_cons (std_inDom_bitWord l α ρ a x) (forall_cons hs.1 (forall_cons hs.2
+            (lift_evalProb_list false α x.val ρ (tail_all (tail_all (tail_all hΓ))))))) (lift_evalProb_list false α x.val ρ hΔ))
       · exfalso
         have hdisj : ∀ x : BitWord n, Bool.not (P₁ x && P₂ x) = true := fun x => by rw [hall x]; rfl
-        have h1 := of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte] using hΓ _ List.mem_cons_self)
-        have h2 := of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte] using hΓ _ (List.mem_cons_of_mem _ List.mem_cons_self))
-        have h3 := of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte] using hΓ _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+        have h1 := of_std_countGe (hΓ _ List.mem_cons_self); have h2 := of_std_countGe (hΓ _ (List.mem_cons_of_mem _ List.mem_cons_self))
+        have h3 := of_std_countLe (hΓ _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
         have hle : (k₁ + k₂) * 2 ^ n ≤ hi * 2 ^ n := by
           calc (k₁ + k₂) * 2 ^ n = k₁ * 2 ^ n + k₂ * 2 ^ n := Nat.add_mul _ _ _
             _ ≤ countPred P₁ * m + countPred P₂ * m := Nat.add_le_add h1.2 h2.2
@@ -3324,122 +3384,47 @@ theorem pv1_apc1_sound_standard {isAPC : Bool} {ctx : Nat}
         exact Nat.not_lt.mpr (Nat.le_of_mul_le_mul_right hle (Nat.two_pow_pos n)) hlt
   | @complGe _ _ _ _ l a q k m hk =>
       intro α ρ hΓ hΔ; exfalso; let n := domExp l (evalTerm α ρ a)
-      have h1 := of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte] using hΓ _ List.mem_cons_self)
-      have htrue : evalProbStdB α ρ (.countGe isAPC l a (.neg q) (m - k) m) = true := by
-        simp only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte]
-        exact decide_eq_true ⟨Nat.sub_le m k, (compl_count_iff hk (countPred_add_not (fun x : BitWord n => evalQF α (consEnv x.val ρ) q))).mp h1⟩
-      have hd := hΔ _ List.mem_cons_self; rw [htrue] at hd; cases hd
+      have h1 := of_std_countLe (hΓ _ List.mem_cons_self); have hd := hΔ _ List.mem_cons_self
+      rw [std_countGe_true ⟨Nat.sub_le m k, (compl_count_iff hk (countPred_add_not (fun x : BitWord n => evalQF α (consEnv x.val ρ) q))).mp h1⟩] at hd; cases hd
   | @complLe _ _ _ _ l a q k m hk =>
       intro α ρ hΓ hΔ; exfalso; let n := domExp l (evalTerm α ρ a)
-      have h1 := of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte] using hΓ _ List.mem_cons_self)
-      have htrue : evalProbStdB α ρ (.countLe isAPC l a q k m) = true := by
-        simp only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte]
-        exact decide_eq_true ((compl_count_iff hk (countPred_add_not (fun x : BitWord n => evalQF α (consEnv x.val ρ) q))).mpr h1.2)
-      have hd := hΔ _ List.mem_cons_self; rw [htrue] at hd; cases hd
+      have h1 := of_std_countGe (hΓ _ List.mem_cons_self); have hd := hΔ _ List.mem_cons_self
+      rw [std_countLe_true ((compl_count_iff hk (countPred_add_not (fun x : BitWord n => evalQF α (consEnv x.val ρ) q))).mpr h1.2)] at hd; cases hd
   | fubiniGe a₁ a₂ r k m _ ih =>
-      intro α ρ hΓ hΔ; let n₁ := bitLen (evalTerm α ρ a₁); let n₂ := bitLen (evalTerm α ρ a₂)
-      let h1 := Nat.two_pow_pos n₁; let h2 := Nat.two_pow_pos n₂
-      let P : BitWord n₁ → BitWord n₂ → Bool := fun x₁ x₂ => evalQF α (consEnv x₂.val (consEnv x₁.val ρ)) r
-      rcases std_find_bad_or_all (fun x : BitWord n₁ => !evalProbStdB α (consEnv x.val ρ) (.countGe isAPC false (a₂.rename Fin.succ) r k m)) with ⟨x, hx⟩ | hall
-      · obtain ⟨y, hy⟩ := ih α (consEnv x.val ρ) (forall_cons (std_inDom_bitWord false α ρ a₁ x) (lift_evalProb_list false α x.val ρ hΓ))
-          (forall_cons (bool_not_true hx) (lift_evalProb_list false α x.val ρ (tail_all hΔ)))
-        exact ⟨y, by simpa only [evalQF_weakenTarget] using hy⟩
-      · exfalso
-        have hall' : ∀ x : BitWord n₁, k ≤ m ∧ k * 2 ^ n₂ ≤ countPred (P x) * m := fun x => by
-          have hdec := of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte, domExp] using bool_not_false (hall x))
-          rw [evalTerm_weaken] at hdec; exact hdec
-        have hprod : k ≤ m ∧ k * (2 ^ n₁ * 2 ^ n₂) ≤ countPred (fun z : Fin (2 ^ n₁ * 2 ^ n₂) => P (finFst h2 z) (finSnd h2 z)) * m := by
-          rcases Nat.eq_zero_or_pos m with rfl | hm
-          · have hk0 := Nat.eq_zero_of_le_zero (hall' ⟨0, h1⟩).1; subst hk0; exact ⟨Nat.le_refl 0, by rw [Nat.zero_mul]; exact Nat.zero_le _⟩
-          · exact (surjLower_iff_countPred (Nat.mul_pos h1 h2) hm _).mp (surjLower_prod h1 h2 fun x => (surjLower_iff_countPred h2 hm (P x)).mpr (hall' x))
-        have htrue : evalProbStdB α ρ (.countGeProd isAPC a₁ a₂ r k m) = true := by simp only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte]; exact decide_eq_true hprod
-        have hd := hΔ _ List.mem_cons_self; rw [htrue] at hd; cases hd
+      intro α ρ hΓ hΔ; obtain ⟨x, hx⟩ := std_fubiniGe_split α ρ a₁ a₂ r k m (hΔ _ List.mem_cons_self)
+      exact evalQF_weakenTarget_ex (ih α (consEnv x.val ρ) (forall_cons (std_inDom_bitWord false α ρ a₁ x) (lift_evalProb_list false α x.val ρ hΓ))
+        (forall_cons hx (lift_evalProb_list false α x.val ρ (tail_all hΔ))))
   | fubiniLe a₁ a₂ r k m _ ih =>
-      intro α ρ hΓ hΔ; let n₁ := bitLen (evalTerm α ρ a₁); let n₂ := bitLen (evalTerm α ρ a₂)
-      let h1 := Nat.two_pow_pos n₁; let h2 := Nat.two_pow_pos n₂
-      let P : BitWord n₁ → BitWord n₂ → Bool := fun x₁ x₂ => evalQF α (consEnv x₂.val (consEnv x₁.val ρ)) r
-      rcases std_find_bad_or_all (fun x : BitWord n₁ => !evalProbStdB α (consEnv x.val ρ) (.countLe isAPC false (a₂.rename Fin.succ) r k m)) with ⟨x, hx⟩ | hall
-      · obtain ⟨y, hy⟩ := ih α (consEnv x.val ρ) (forall_cons (std_inDom_bitWord false α ρ a₁ x) (lift_evalProb_list false α x.val ρ hΓ))
-          (forall_cons (bool_not_true hx) (lift_evalProb_list false α x.val ρ (tail_all hΔ)))
-        exact ⟨y, by simpa only [evalQF_weakenTarget] using hy⟩
-      · exfalso
-        have hall' : ∀ x : BitWord n₁, countPred (P x) * m ≤ k * 2 ^ n₂ := fun x => by
-          have hdec := of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte, domExp] using bool_not_false (hall x))
-          rw [evalTerm_weaken] at hdec; exact hdec
-        have hprod : countPred (fun z : Fin (2 ^ n₁ * 2 ^ n₂) => P (finFst h2 z) (finSnd h2 z)) * m ≤ k * (2 ^ n₁ * 2 ^ n₂) := by
-          rcases Nat.eq_zero_or_pos m with rfl | hm
-          · rw [Nat.mul_zero]; exact Nat.zero_le _
-          · exact (surjUpper_iff_countPred (Nat.mul_pos h1 h2) hm _).mp (surjUpper_prod h2 fun x => (surjUpper_iff_countPred h2 hm (P x)).mpr (hall' x))
-        have htrue : evalProbStdB α ρ (.countLeProd isAPC a₁ a₂ r k m) = true := by simp only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte]; exact decide_eq_true hprod
-        have hd := hΔ _ List.mem_cons_self; rw [htrue] at hd; cases hd
+      intro α ρ hΓ hΔ; obtain ⟨x, hx⟩ := std_fubiniLe_split α ρ a₁ a₂ r k m (hΔ _ List.mem_cons_self)
+      exact evalQF_weakenTarget_ex (ih α (consEnv x.val ρ) (forall_cons (std_inDom_bitWord false α ρ a₁ x) (lift_evalProb_list false α x.val ρ hΓ))
+        (forall_cons hx (lift_evalProb_list false α x.val ρ (tail_all hΔ))))
   | @fubiniMarkov _ _ _ _ a₁ a₂ r k u m hm hlt _ ih =>
-      intro α ρ hΓ hΔ; let n₁ := bitLen (evalTerm α ρ a₁); let n₂ := bitLen (evalTerm α ρ a₂)
-      let h1 := Nat.two_pow_pos n₁; let h2 := Nat.two_pow_pos n₂
-      let P : BitWord n₁ → BitWord n₂ → Bool := fun x₁ x₂ => evalQF α (consEnv x₂.val (consEnv x₁.val ρ)) r
-      rcases std_find_bad_or_all (fun x : BitWord n₁ => !evalProbStdB α (consEnv x.val ρ) (.countLe isAPC false (a₂.rename Fin.succ) r u m)) with ⟨x, hx⟩ | hall
-      · obtain ⟨y, hy⟩ := ih α (consEnv x.val ρ) (forall_cons (std_inDom_bitWord false α ρ a₁ x) (lift_evalProb_list false α x.val ρ (tail_all hΓ)))
-          (forall_cons (bool_not_true hx) (lift_evalProb_list false α x.val ρ hΔ))
-        exact ⟨y, by simpa only [evalQF_weakenTarget] using hy⟩
-      · exfalso
-        have hlo : SurjLower (fun z : Fin (2 ^ n₁ * 2 ^ n₂) => P (finFst h2 z) (finSnd h2 z)) m k :=
-          (surjLower_iff_countPred (Nat.mul_pos h1 h2) hm _).mpr (of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte] using hΓ _ List.mem_cons_self))
-        have hslices : ∀ x : BitWord n₁, SurjUpper (P x) m u := fun x => by
-          have hdec := of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte, domExp] using bool_not_false (hall x))
-          rw [evalTerm_weaken] at hdec; exact (surjUpper_iff_countPred h2 hm (P x)).mpr hdec
-        exact surjLower_prod_markov_of_dwphp dwphpCoveringPrinciple_holds h1 h2 hm hlo hlt hslices
+      intro α ρ hΓ hΔ; obtain ⟨x, hx⟩ := std_fubiniMarkov_split α ρ a₁ a₂ r hm hlt (hΓ _ List.mem_cons_self)
+      exact evalQF_weakenTarget_ex (ih α (consEnv x.val ρ) (forall_cons (std_inDom_bitWord false α ρ a₁ x) (lift_evalProb_list false α x.val ρ (tail_all hΓ)))
+        (forall_cons hx (lift_evalProb_list false α x.val ρ hΔ)))
   | witness l a q hk hm _ ih =>
       intro α ρ hΓ hΔ; let n := domExp l (evalTerm α ρ a); let P : BitWord n → Bool := fun x => evalQF α (consEnv x.val ρ) q
-      have h1 := of_decide_eq_true (by simpa only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte] using hΓ _ List.mem_cons_self)
+      have h1 := of_std_countGe (hΓ _ List.mem_cons_self)
       have hpos : 0 < countPred P := by
         have hmul := Nat.lt_of_lt_of_le (Nat.mul_pos hk (Nat.two_pow_pos n)) h1.2
         rcases Nat.eq_zero_or_pos (countPred P) with hz | hp
         · rw [hz, Nat.zero_mul] at hmul; exact False.elim (Nat.lt_irrefl 0 hmul)
         · exact hp
       obtain ⟨x, hx⟩ := exists_of_countPred_pos hpos
-      obtain ⟨y, hy⟩ := ih α (consEnv x.val ρ) (forall_cons (std_inDom_bitWord l α ρ a x) (forall_cons hx (lift_evalProb_list false α x.val ρ (tail_all hΓ))))
-        (lift_evalProb_list false α x.val ρ hΔ)
-      exact ⟨y, by simpa only [evalQF_weakenTarget] using hy⟩
+      exact evalQF_weakenTarget_ex (ih α (consEnv x.val ρ) (forall_cons (std_inDom_bitWord l α ρ a x) (forall_cons hx (lift_evalProb_list false α x.val ρ (tail_all hΓ))))
+        (lift_evalProb_list false α x.val ρ hΔ))
   | @approxExists _ _ _ _ l a q m hm =>
       intro α ρ _ hΔ; exfalso; let n := domExp l (evalTerm α ρ a)
       obtain ⟨k, hk_le, hlo, hhi⟩ := approx_interval_exists (Nat.two_pow_pos n) (countPred_le (fun x : BitWord n => evalQF α (consEnv x.val ρ) q)) (m := m)
-      have hconj : evalProbStdB α ρ (.conj (.countGe isAPC l a q k m) (.countLe isAPC l a q (k + 1) m)) = true := by
-        simp only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true]; exact ⟨decide_eq_true ⟨hk_le, hlo⟩, decide_eq_true hhi⟩
+      have hconj : evalProbStdB α ρ (.conj (.countGe isAPC l a q k m) (.countLe isAPC l a q (k + 1) m)) = true :=
+        (Bool.and_eq_true _ _).mpr ⟨std_countGe_true ⟨hk_le, hlo⟩, std_countLe_true hhi⟩
       have h := (evalProb_bigDisj_true false α ρ (fun j => .conj (.countGe isAPC l a q j m) (.countLe isAPC l a q (j + 1) m)) (Nat.lt_succ_of_le hk_le) hconj).symm.trans (hΔ _ List.mem_cons_self); cases h
   | @largeHalf c _ _ _ a =>
-      intro α ρ _ hΔ; exfalso; let n := bitLen (evalTerm α ρ a); let oddQ : PV1QFFormula true (c + 1) := isOddQF (.var 0)
-      have hpred : (fun y : BitWord (n + 1) => evalQF α (consEnv y.val ρ) oddQ) = (fun y : BitWord (n + 1) => decide (y.val ≠ 2 * (y.val / 2))) := by
-        funext y; simp only [oddQ, isOddQF, evalQF, evalTerm_s0Term, evalTerm_halfTerm, evalTerm, consEnv_zero]
-        exact Bool.eq_iff_iff.mpr (by simp only [Bool.not_eq_true', decide_eq_true_eq]; exact decide_eq_false_iff_not)
-      have hcnt : countPred (fun y : BitWord (n + 1) => evalQF α (consEnv y.val ρ) oddQ) = 2 ^ n := by rw [hpred]; exact countPred_odd_two_pow_succ n
-      have hpow : 2 ^ (n + 1) = 2 ^ n * 2 := Nat.pow_succ 2 n
-      have htrue : evalProbStdB α ρ (.conj (.countGe isAPC true a oddQ 1 2) (.countLe isAPC true a oddQ 1 2)) = true := by
-        simp only [evalProbStdB, evalProb, Bool.false_eq_true, ↓reduceIte, domExp, Bool.and_eq_true]
-        exact ⟨decide_eq_true ⟨by omega, by change 1 * 2 ^ (n + 1) ≤ countPred (fun y : BitWord (n + 1) => evalQF α (consEnv y.val ρ) oddQ) * 2; rw [hcnt, hpow]; omega⟩,
-          decide_eq_true (by change countPred (fun y : BitWord (n + 1) => evalQF α (consEnv y.val ρ) oddQ) * 2 ≤ 1 * 2 ^ (n + 1); rw [hcnt, hpow]; omega)⟩
-      have hd := hΔ _ List.mem_cons_self; rw [htrue] at hd; cases hd
+      intro α ρ _ hΔ; exfalso; have h := (std_largeHalf_true isAPC α ρ a).symm.trans (hΔ _ List.mem_cons_self); cases h
   | dwphpElim _ a F u _ ih =>
-      intro α ρ hΓ hΔ; let n := bitLen (evalTerm α ρ a)
-      have hlt : 2 ^ n < 2 ^ (n + 1) := by rw [Nat.pow_succ]; have := Nat.two_pow_pos n; omega
-      let Fhat : BitWord n → Option (BitWord (n + 1)) := fun x =>
-        let v := evalTerm α (consEnv x.val ρ) F; if hv : v < 2 ^ (n + 1) then some ⟨v, hv⟩ else none
-      obtain ⟨y0, hy0⟩ := finite_no_option_surjection_of_lt hlt Fhat
-      have himpl : evalQF α (consEnv y0.val ρ) (.impl (inSmallDom u (a.rename Fin.succ)) (.neg (.eq (F.subst (substZeroInPlace u)) (.var 0)))) = true := by
-        simp only [evalQF, Bool.or_eq_true, Bool.not_eq_true']
-        cases hu : evalQF α (consEnv y0.val ρ) (inSmallDom u (a.rename Fin.succ)) with
-        | false => exact Or.inl rfl
-        | true =>
-            right
-            have hu_lt : evalTerm α (consEnv y0.val ρ) u < 2 ^ n := by
-              simpa only [evalTerm_weaken] using (evalQF_inSmallDom_iff α (consEnv y0.val ρ) u (a.rename Fin.succ)).mp hu
-            have hFu_eq : evalTerm α (consEnv y0.val ρ) (F.subst (substZeroInPlace u)) = evalTerm α (consEnv (evalTerm α (consEnv y0.val ρ) u) ρ) F := by
-              rw [evalTerm_subst]; congr 1; funext i; cases i using Fin.cases <;> rfl
-            exact decide_eq_false fun heq => by
-              rw [hFu_eq] at heq
-              exact hy0 ⟨evalTerm α (consEnv y0.val ρ) u, hu_lt⟩
-                (by dsimp only [Fhat]; rw [dite_eq_left (heq.symm ▸ y0.isLt)]; exact congrArg some (Fin.ext heq))
-      obtain ⟨y, hy⟩ := ih α (consEnv y0.val ρ) (forall_cons (std_inDom_bitWord true α ρ a y0) (forall_cons himpl (lift_evalProb_list false α y0.val ρ hΓ)))
-        (lift_evalProb_list false α y0.val ρ hΔ)
-      exact ⟨y, by simpa only [evalQF_weakenTarget] using hy⟩
+      intro α ρ hΓ hΔ; obtain ⟨y0, himpl⟩ := std_dwphpElim_witness α ρ a F u
+      exact evalQF_weakenTarget_ex (ih α (consEnv y0.val ρ) (forall_cons (std_inDom_bitWord true α ρ a y0) (forall_cons himpl (lift_evalProb_list false α y0.val ρ hΓ)))
+        (lift_evalProb_list false α y0.val ρ hΔ))
 
 private theorem sampleSize_pos (l : Bool) (av : Nat) : 0 < sampleSize l av := by
   dsimp only [sampleSize]; split <;> omega
@@ -3519,6 +3504,8 @@ private theorem sample_split_01 (l : Bool) (α : OracleFamily) {ctx : Nat} (ρ :
           | true => exact evalQF_sampleCombine01 α ρ target w (Or.inr (h1 hh1 hb1))
           | false => exact False.elim (hnone hb0 fun _ => hb1)
 
+private theorem mul_two_add (k s : Nat) : k * (2 * s) = k * s + k * s := by rw [Nat.mul_left_comm, Nat.two_mul]
+
 private theorem sample_fubini_ge_false {ctx : Nat} (α : OracleFamily) (ρ : Fin ctx → Nat)
     (a₁ a₂ : PV1Term true ctx) (r : PV1QFFormula true (ctx + 2)) (k m : Nat)
     (ht0 : evalProbSample α (consEnv 0 ρ) (.countGe false false (a₂.rename Fin.succ) r k m) = true)
@@ -3528,15 +3515,13 @@ private theorem sample_fubini_ge_false {ctx : Nat} (α : OracleFamily) (ρ : Fin
   have hd0 := of_decide_eq_true (by simpa only [evalProbSample, evalProb, ↓reduceIte, evalTerm_weaken] using ht0)
   cases hh1 : sampleHasOne false (evalTerm α ρ a₁) with
   | false =>
-      simp only [evalProbSample, evalProb, ↓reduceIte, sampleCountProd, sampleSizeProd, sampleSize, hh1,
-        Bool.false_eq_true, Nat.add_zero, Nat.one_mul]; exact decide_eq_true hd0
+      simp only [evalProbSample, evalProb, ↓reduceIte, sampleCountProd, sampleSizeProd, sampleSize, hh1, Bool.false_eq_true, Nat.add_zero, Nat.one_mul]
+      exact decide_eq_true hd0
   | true =>
       have hd1 := of_decide_eq_true (by simpa only [evalProbSample, evalProb, ↓reduceIte, evalTerm_weaken] using ht1 hh1)
       simp only [evalProbSample, evalProb, ↓reduceIte, sampleCountProd, sampleSizeProd, sampleSize, hh1]
       refine decide_eq_true ⟨hd0.1, ?_⟩
-      have hmul : k * (2 * sampleSize false (evalTerm α ρ a₂)) = k * sampleSize false (evalTerm α ρ a₂) + k * sampleSize false (evalTerm α ρ a₂) := by
-        rw [Nat.mul_left_comm, Nat.two_mul]
-      rw [show (if sampleHasOne false (evalTerm α ρ a₂) = true then 2 else 1) = sampleSize false (evalTerm α ρ a₂) from rfl, hmul, Nat.add_mul]
+      rw [show (if sampleHasOne false (evalTerm α ρ a₂) = true then 2 else 1) = sampleSize false (evalTerm α ρ a₂) from rfl, mul_two_add, Nat.add_mul]
       exact Nat.add_le_add hd0.2 hd1.2
 
 private theorem sample_fubini_le_false {ctx : Nat} (α : OracleFamily) (ρ : Fin ctx → Nat)
@@ -3548,15 +3533,13 @@ private theorem sample_fubini_le_false {ctx : Nat} (α : OracleFamily) (ρ : Fin
   have hd0 := of_decide_eq_true (by simpa only [evalProbSample, evalProb, ↓reduceIte, evalTerm_weaken] using ht0)
   cases hh1 : sampleHasOne false (evalTerm α ρ a₁) with
   | false =>
-      simp only [evalProbSample, evalProb, ↓reduceIte, sampleCountProd, sampleSizeProd, sampleSize, hh1,
-        Bool.false_eq_true, Nat.add_zero, Nat.one_mul]; exact decide_eq_true hd0
+      simp only [evalProbSample, evalProb, ↓reduceIte, sampleCountProd, sampleSizeProd, sampleSize, hh1, Bool.false_eq_true, Nat.add_zero, Nat.one_mul]
+      exact decide_eq_true hd0
   | true =>
       have hd1 := of_decide_eq_true (by simpa only [evalProbSample, evalProb, ↓reduceIte, evalTerm_weaken] using ht1 hh1)
       simp only [evalProbSample, evalProb, ↓reduceIte, sampleCountProd, sampleSizeProd, sampleSize, hh1]
       refine decide_eq_true ?_
-      have hmul : k * (2 * sampleSize false (evalTerm α ρ a₂)) = k * sampleSize false (evalTerm α ρ a₂) + k * sampleSize false (evalTerm α ρ a₂) := by
-        rw [Nat.mul_left_comm, Nat.two_mul]
-      rw [show (if sampleHasOne false (evalTerm α ρ a₂) = true then 2 else 1) = sampleSize false (evalTerm α ρ a₂) from rfl, hmul, Nat.add_mul]
+      rw [show (if sampleHasOne false (evalTerm α ρ a₂) = true then 2 else 1) = sampleSize false (evalTerm α ρ a₂) from rfl, mul_two_add, Nat.add_mul]
       exact Nat.add_le_add hd0 hd1
 
 private theorem sample_fubini_markov_contra {ctx : Nat} (α : OracleFamily) (ρ : Fin ctx → Nat)
@@ -3574,17 +3557,38 @@ private theorem sample_fubini_markov_contra {ctx : Nat} (α : OracleFamily) (ρ 
   | true =>
       have hd1 := of_decide_eq_true (by simpa only [evalProbSample, evalProb, ↓reduceIte, evalTerm_weaken] using ht1 hh1)
       simp only [sampleCountProd, sampleSizeProd, sampleSize, hh1, ↓reduceIte] at hlo
-      have hpos := Nat.mul_pos (by omega : 0 < 2) (sampleSize_pos false (evalTerm α ρ a₂))
-      let c0 := sampleCount false (evalTerm α ρ a₂) (evalQF α (consEnv 0 (consEnv 0 ρ)) r) (evalQF α (consEnv 1 (consEnv 0 ρ)) r)
-      let c1 := sampleCount false (evalTerm α ρ a₂) (evalQF α (consEnv 0 (consEnv 1 ρ)) r) (evalQF α (consEnv 1 (consEnv 1 ρ)) r)
-      have hsum : (c0 + c1) * m ≤ u * (2 * sampleSize false (evalTerm α ρ a₂)) := by
-        rw [Nat.add_mul]
-        have hle : c0 * m + c1 * m ≤ u * sampleSize false (evalTerm α ρ a₂) + u * sampleSize false (evalTerm α ρ a₂) := Nat.add_le_add hd0 hd1
-        have heq : u * sampleSize false (evalTerm α ρ a₂) + u * sampleSize false (evalTerm α ρ a₂) = u * (2 * sampleSize false (evalTerm α ρ a₂)) := by
-          rw [Nat.mul_left_comm, Nat.two_mul]
-        rwa [heq] at hle
-      rw [show (if sampleHasOne false (evalTerm α ρ a₂) = true then 2 else 1) = sampleSize false (evalTerm α ρ a₂) from rfl] at hlo
-      exact Nat.not_lt.mpr (Nat.le_of_mul_le_mul_right (Nat.le_trans hlo.2 hsum) hpos) hlt
+      let s₂ := sampleSize false (evalTerm α ρ a₂)
+      have hsum : (sampleCount false (evalTerm α ρ a₂) (evalQF α (consEnv 0 (consEnv 0 ρ)) r) (evalQF α (consEnv 1 (consEnv 0 ρ)) r) +
+          sampleCount false (evalTerm α ρ a₂) (evalQF α (consEnv 0 (consEnv 1 ρ)) r) (evalQF α (consEnv 1 (consEnv 1 ρ)) r)) * m ≤ u * (2 * s₂) := by
+        rw [Nat.add_mul, mul_two_add]; exact Nat.add_le_add hd0 hd1
+      rw [show (if sampleHasOne false (evalTerm α ρ a₂) = true then 2 else 1) = s₂ from rfl] at hlo
+      exact Nat.not_lt.mpr (Nat.le_of_mul_le_mul_right (Nat.le_trans hlo.2 hsum) (Nat.mul_pos Nat.zero_lt_two (sampleSize_pos false _))) hlt
+
+private theorem sample_mono_combine {l : Bool} {ctx : Nat} {g₀ d₀ : PV1ProbFormula ctx} {Γ Δ : List (PV1ProbFormula ctx)}
+    {a : PV1Term true ctx} {q₁ q₂ : PV1QFFormula true (ctx + 1)} {target : PV1QFFormula true (ctx + 1)}
+    {w : PV1Term true (ctx + 1)}
+    (hw : ∀ (α : OracleFamily) (ρ : Fin (ctx + 1) → Nat),
+      (∀ γ ∈ .qf (inDom l (.var 0) (a.rename Fin.succ)) :: .qf q₁ :: Γ.map (·.rename Fin.succ), evalProbSample α ρ γ = true) →
+      (∀ δ ∈ .qf q₂ :: Δ.map (·.rename Fin.succ), evalProbSample α ρ δ = false) →
+      evalQF α (consEnv (evalTerm α ρ w) ρ) (target.rename (liftRen Fin.succ)) = true)
+    (hcnt_false : ∀ (α : OracleFamily) (ρ : Fin ctx → Nat),
+      (∀ γ ∈ g₀ :: Γ, evalProbSample α ρ γ = true) → (∀ δ ∈ d₀ :: Δ, evalProbSample α ρ δ = false) →
+      sampleCount l (evalTerm α ρ a) (evalQF α (consEnv 0 ρ) q₁) (evalQF α (consEnv 1 ρ) q₁) ≤
+        sampleCount l (evalTerm α ρ a) (evalQF α (consEnv 0 ρ) q₂) (evalQF α (consEnv 1 ρ) q₂) → False) :
+    ∀ (α : OracleFamily) (ρ : Fin ctx → Nat),
+      (∀ γ ∈ g₀ :: Γ, evalProbSample α ρ γ = true) → (∀ δ ∈ d₀ :: Δ, evalProbSample α ρ δ = false) →
+      evalQF α (consEnv (evalTerm α ρ (sampleCombine01 target w)) ρ) target = true := fun α ρ hΓ hΔ =>
+  sample_split_01 l α ρ a w (evalQF α (consEnv 0 ρ) q₁ && !evalQF α (consEnv 0 ρ) q₂)
+    (evalQF α (consEnv 1 ρ) q₁ && !evalQF α (consEnv 1 ρ) q₂)
+    (fun h0 => let ⟨ha, hb⟩ := (Bool.and_eq_true _ _).mp h0
+      hw α (consEnv 0 ρ) (forall_cons (sample_inDom_zero l α ρ a) (forall_cons ha (lift_evalProb_list true α 0 ρ (tail_all hΓ))))
+        (forall_cons (bool_not_true hb) (lift_evalProb_list true α 0 ρ (tail_all hΔ))))
+    (fun hh1 h1 => let ⟨ha, hb⟩ := (Bool.and_eq_true _ _).mp h1
+      hw α (consEnv 1 ρ) (forall_cons (sample_inDom_one l α ρ a hh1) (forall_cons ha (lift_evalProb_list true α 1 ρ (tail_all hΓ))))
+        (forall_cons (bool_not_true hb) (lift_evalProb_list true α 1 ρ (tail_all hΔ))))
+    (fun h0 h1 => hcnt_false α ρ hΓ hΔ (sampleCount_mono l (evalTerm α ρ a)
+      (fun hb => by cases hc : evalQF α (consEnv 0 ρ) q₂ with | true => rfl | false => rw [hb, hc] at h0; cases h0)
+      (fun hh hb => by have h1' := h1 hh; cases hc : evalQF α (consEnv 1 ρ) q₂ with | true => rfl | false => rw [hb, hc] at h1'; cases h1')))
 
 /-- **`APX₁(α)` Herbrand Witnessing Theorem (`pv1_apx1_herbrand_witnessing`, `[propext, Quot.sound]`):**
 Every `APX₁(α)` derivation over genuine `PV₁(α)` + `PIND` yields an explicit `PV₁(α)` witness term
@@ -3657,7 +3661,7 @@ theorem pv1_apx1_herbrand_witnessing {ctx : Nat}
       exact ⟨zeroTerm, fun α ρ hΓ hΔ => by
         have heq := of_decide_eq_true (hΓ _ List.mem_cons_self)
         have h1 := hΓ _ (List.mem_cons_of_mem _ List.mem_cons_self); have h2 := hΔ _ List.mem_cons_self
-        simp only [evalProbStdB, evalProbSample, evalProb_substOne] at h1 h2; rw [heq] at h1; rw [h1] at h2; cases h2⟩
+        simp only [evalProbSample, evalProb_substOne] at h1 h2; rw [heq] at h1; rw [h1] at h2; cases h2⟩
   | weaken h1 h2 _ ih =>
       rcases ih with ⟨w, hw⟩
       exact ⟨w, fun α ρ hΓ hΔ => hw α ρ (fun γ h => hΓ γ (h1 γ h)) (fun δ h => hΔ δ (h2 δ h))⟩
@@ -3674,7 +3678,7 @@ theorem pv1_apx1_herbrand_witnessing {ctx : Nat}
         (fun h0 => hw₀ α ρ hΓ (forall_cons (by simpa only [evalProbStdB, evalProbSample, evalProb_substOne, evalTerm_zeroTerm] using h0) (tail_all hΔ)))
         (fun x hhalf hx => by
           have hpre : evalProbSample α (consEnv x ρ) (φ.subst (substZeroInPlace (halfTerm (.var 0)))) = true := by
-            simp only [evalProbStdB, evalProbSample, evalProb_substZeroInPlace]
+            simp only [evalProbSample, evalProb_substZeroInPlace]
             simpa only [evalTerm_halfTerm, evalTerm, consEnv_zero, tailEnv_consEnv] using hhalf
           have hy := hwStep α (consEnv x ρ)
             (forall_cons hpre (lift_evalProb_list true α x ρ hΓ))
@@ -3708,95 +3712,55 @@ theorem pv1_apx1_herbrand_witnessing {ctx : Nat}
           (Nat.mul_pos (sampleSize_pos false _) (sampleSize_pos false _))) hlt)⟩
   | monoGe l a q₁ q₂ k m _ ih =>
       rcases ih with ⟨w, hw⟩
-      refine ⟨sampleCombine01 _ w, fun α ρ hΓ hΔ => sample_split_01 l α ρ a w
-        (evalQF α (consEnv 0 ρ) q₁ && !evalQF α (consEnv 0 ρ) q₂)
-        (evalQF α (consEnv 1 ρ) q₁ && !evalQF α (consEnv 1 ρ) q₂)
-        (fun h0 => by
-          have ⟨ha, hb⟩ := (Bool.and_eq_true _ _).mp h0
-          exact hw α (consEnv 0 ρ) (forall_cons (sample_inDom_zero l α ρ a) (forall_cons ha (lift_evalProb_list true α 0 ρ (tail_all hΓ))))
-            (forall_cons (bool_not_true hb) (lift_evalProb_list true α 0 ρ (tail_all hΔ))))
-        (fun hh1 h1 => by
-          have ⟨ha, hb⟩ := (Bool.and_eq_true _ _).mp h1
-          exact hw α (consEnv 1 ρ) (forall_cons (sample_inDom_one l α ρ a hh1) (forall_cons ha (lift_evalProb_list true α 1 ρ (tail_all hΓ))))
-            (forall_cons (bool_not_true hb) (lift_evalProb_list true α 1 ρ (tail_all hΔ))))
-        (fun h0 h1 => by
-          have hcnt : sampleCount l (evalTerm α ρ a) (evalQF α (consEnv 0 ρ) q₁) (evalQF α (consEnv 1 ρ) q₁) ≤
-              sampleCount l (evalTerm α ρ a) (evalQF α (consEnv 0 ρ) q₂) (evalQF α (consEnv 1 ρ) q₂) :=
-            sampleCount_mono l (evalTerm α ρ a)
-              (fun hb => by cases hc : evalQF α (consEnv 0 ρ) q₂ with | true => rfl | false => rw [hb, hc] at h0; cases h0)
-              (fun hh hb => by have h1' := h1 hh; cases hc : evalQF α (consEnv 1 ρ) q₂ with | true => rfl | false => rw [hb, hc] at h1'; cases h1')
-          have ha1 := of_decide_eq_true (by simpa only [evalProbSample, evalProb, ↓reduceIte] using hΓ _ List.mem_cons_self)
-          have htrue : evalProbSample α ρ (.countGe false l a q₂ k m) = true := by
-            simp only [evalProbSample, evalProb, ↓reduceIte]; exact decide_eq_true ⟨ha1.1, Nat.le_trans ha1.2 (Nat.mul_le_mul_right m hcnt)⟩
-          have hd := hΔ _ List.mem_cons_self; rw [htrue] at hd; cases hd)⟩
+      exact ⟨sampleCombine01 _ w, sample_mono_combine hw fun α ρ hΓ hΔ hcnt => by
+        have ha1 := of_decide_eq_true (by simpa only [evalProbSample, evalProb, ↓reduceIte] using hΓ _ List.mem_cons_self)
+        have htrue : evalProbSample α ρ (.countGe false l a q₂ k m) = true := by
+          simp only [evalProbSample, evalProb, ↓reduceIte]; exact decide_eq_true ⟨ha1.1, Nat.le_trans ha1.2 (Nat.mul_le_mul_right m hcnt)⟩
+        have hd := hΔ _ List.mem_cons_self; rw [htrue] at hd; cases hd⟩
   | monoLe l a q₁ q₂ k m _ ih =>
       rcases ih with ⟨w, hw⟩
-      refine ⟨sampleCombine01 _ w, fun α ρ hΓ hΔ => sample_split_01 l α ρ a w
-        (evalQF α (consEnv 0 ρ) q₁ && !evalQF α (consEnv 0 ρ) q₂)
-        (evalQF α (consEnv 1 ρ) q₁ && !evalQF α (consEnv 1 ρ) q₂)
-        (fun h0 => by
-          have ⟨ha, hb⟩ := (Bool.and_eq_true _ _).mp h0
-          exact hw α (consEnv 0 ρ) (forall_cons (sample_inDom_zero l α ρ a) (forall_cons ha (lift_evalProb_list true α 0 ρ (tail_all hΓ))))
-            (forall_cons (bool_not_true hb) (lift_evalProb_list true α 0 ρ (tail_all hΔ))))
-        (fun hh1 h1 => by
-          have ⟨ha, hb⟩ := (Bool.and_eq_true _ _).mp h1
-          exact hw α (consEnv 1 ρ) (forall_cons (sample_inDom_one l α ρ a hh1) (forall_cons ha (lift_evalProb_list true α 1 ρ (tail_all hΓ))))
-            (forall_cons (bool_not_true hb) (lift_evalProb_list true α 1 ρ (tail_all hΔ))))
-        (fun h0 h1 => by
-          have hcnt : sampleCount l (evalTerm α ρ a) (evalQF α (consEnv 0 ρ) q₁) (evalQF α (consEnv 1 ρ) q₁) ≤
-              sampleCount l (evalTerm α ρ a) (evalQF α (consEnv 0 ρ) q₂) (evalQF α (consEnv 1 ρ) q₂) :=
-            sampleCount_mono l (evalTerm α ρ a)
-              (fun hb => by cases hc : evalQF α (consEnv 0 ρ) q₂ with | true => rfl | false => rw [hb, hc] at h0; cases h0)
-              (fun hh hb => by have h1' := h1 hh; cases hc : evalQF α (consEnv 1 ρ) q₂ with | true => rfl | false => rw [hb, hc] at h1'; cases h1')
-          have ha1 := of_decide_eq_true (by simpa only [evalProbSample, evalProb, ↓reduceIte] using hΓ _ List.mem_cons_self)
-          have htrue : evalProbSample α ρ (.countLe false l a q₁ k m) = true := by
-            simp only [evalProbSample, evalProb, ↓reduceIte]; exact decide_eq_true (Nat.le_trans (Nat.mul_le_mul_right m hcnt) ha1)
-          have hd := hΔ _ List.mem_cons_self; rw [htrue] at hd; cases hd)⟩
+      exact ⟨sampleCombine01 _ w, sample_mono_combine hw fun α ρ hΓ hΔ hcnt => by
+        have ha1 := of_decide_eq_true (by simpa only [evalProbSample, evalProb, ↓reduceIte] using hΓ _ List.mem_cons_self)
+        have htrue : evalProbSample α ρ (.countLe false l a q₁ k m) = true := by
+          simp only [evalProbSample, evalProb, ↓reduceIte]; exact decide_eq_true (Nat.le_trans (Nat.mul_le_mul_right m hcnt) ha1)
+        have hd := hΔ _ List.mem_cons_self; rw [htrue] at hd; cases hd⟩
   | union l a q₁ q₂ k₁ k₂ m =>
       refine ⟨zeroTerm, fun α ρ hΓ hΔ => ?_⟩; exfalso
       have h1 := of_decide_eq_true (by simpa only [evalProbSample, evalProb, ↓reduceIte] using hΓ _ List.mem_cons_self)
       have h2 := of_decide_eq_true (by simpa only [evalProbSample, evalProb, ↓reduceIte] using hΓ _ (List.mem_cons_of_mem _ List.mem_cons_self))
-      have hor := sampleCount_or_le l (evalTerm α ρ a) (evalQF α (consEnv 0 ρ) q₁)
-        (evalQF α (consEnv 1 ρ) q₁) (evalQF α (consEnv 0 ρ) q₂) (evalQF α (consEnv 1 ρ) q₂)
-      have hle : sampleCount l (evalTerm α ρ a) (evalQF α (consEnv 0 ρ) (.disj q₁ q₂))
-            (evalQF α (consEnv 1 ρ) (.disj q₁ q₂)) * m ≤ (k₁ + k₂) * sampleSize l (evalTerm α ρ a) := by
+      let s := sampleSize l (evalTerm α ρ a)
+      have hor := sampleCount_or_le l (evalTerm α ρ a) (evalQF α (consEnv 0 ρ) q₁) (evalQF α (consEnv 1 ρ) q₁) (evalQF α (consEnv 0 ρ) q₂) (evalQF α (consEnv 1 ρ) q₂)
+      have hle : sampleCount l (evalTerm α ρ a) (evalQF α (consEnv 0 ρ) (.disj q₁ q₂)) (evalQF α (consEnv 1 ρ) (.disj q₁ q₂)) * m ≤ (k₁ + k₂) * s :=
         calc _ ≤ (_ + _) * m := Nat.mul_le_mul_right m hor
           _ = _ * m + _ * m := Nat.add_mul _ _ _
-          _ ≤ k₁ * sampleSize l (evalTerm α ρ a) + k₂ * sampleSize l (evalTerm α ρ a) := Nat.add_le_add h1 h2
-          _ = (k₁ + k₂) * sampleSize l (evalTerm α ρ a) := (Nat.add_mul _ _ _).symm
+          _ ≤ k₁ * s + k₂ * s := Nat.add_le_add h1 h2
+          _ = (k₁ + k₂) * s := (Nat.add_mul _ _ _).symm
       have htrue : evalProbSample α ρ (.countLe false l a (.disj q₁ q₂) (k₁ + k₂) m) = true := by
         simp only [evalProbSample, evalProb, ↓reduceIte]; exact decide_eq_true hle
       have hd := hΔ _ List.mem_cons_self; rw [htrue] at hd; cases hd
   | @disjoint _ _ _ _ l a q₁ q₂ k₁ k₂ hi m hm hlt _ ih =>
       rcases ih with ⟨w, hw⟩
       refine ⟨sampleCombine01 _ w, fun α ρ hΓ hΔ => sample_split_01 l α ρ a w
-        (evalQF α (consEnv 0 ρ) q₁ && evalQF α (consEnv 0 ρ) q₂)
-        (evalQF α (consEnv 1 ρ) q₁ && evalQF α (consEnv 1 ρ) q₂)
-        (fun h0 => by
-          have ⟨ha, hb⟩ := (Bool.and_eq_true _ _).mp h0
-          exact hw α (consEnv 0 ρ) (forall_cons (sample_inDom_zero l α ρ a) (forall_cons ha (forall_cons hb
-            (lift_evalProb_list true α 0 ρ (tail_all (tail_all (tail_all hΓ))))))) (lift_evalProb_list true α 0 ρ hΔ))
-        (fun hh1 h1 => by
-          have ⟨ha, hb⟩ := (Bool.and_eq_true _ _).mp h1
-          exact hw α (consEnv 1 ρ) (forall_cons (sample_inDom_one l α ρ a hh1) (forall_cons ha (forall_cons hb
-            (lift_evalProb_list true α 1 ρ (tail_all (tail_all (tail_all hΓ))))))) (lift_evalProb_list true α 1 ρ hΔ))
+        (evalQF α (consEnv 0 ρ) q₁ && evalQF α (consEnv 0 ρ) q₂) (evalQF α (consEnv 1 ρ) q₁ && evalQF α (consEnv 1 ρ) q₂)
+        (fun h0 => have ⟨ha, hb⟩ := (Bool.and_eq_true _ _).mp h0
+          hw α (consEnv 0 ρ) (forall_cons (sample_inDom_zero l α ρ a) (forall_cons ha (forall_cons hb (lift_evalProb_list true α 0 ρ (tail_all (tail_all (tail_all hΓ))))))) (lift_evalProb_list true α 0 ρ hΔ))
+        (fun hh1 h1 => have ⟨ha, hb⟩ := (Bool.and_eq_true _ _).mp h1
+          hw α (consEnv 1 ρ) (forall_cons (sample_inDom_one l α ρ a hh1) (forall_cons ha (forall_cons hb (lift_evalProb_list true α 1 ρ (tail_all (tail_all (tail_all hΓ))))))) (lift_evalProb_list true α 1 ρ hΔ))
         (fun h0 h1 => by
-          have heq := sampleCount_or_disjoint l (evalTerm α ρ a)
-            (evalQF α (consEnv 0 ρ) q₁) (evalQF α (consEnv 1 ρ) q₁)
-            (evalQF α (consEnv 0 ρ) q₂) (evalQF α (consEnv 1 ρ) q₂)
-            (fun ⟨ha, hb⟩ => by rw [ha, hb] at h0; cases h0)
-            (fun ⟨hh, ha, hb⟩ => by have h1' := h1 hh; rw [ha, hb] at h1'; cases h1')
+          let av := evalTerm α ρ a; let s := sampleSize l av
+          let c₁ := sampleCount l av (evalQF α (consEnv 0 ρ) q₁) (evalQF α (consEnv 1 ρ) q₁)
+          let c₂ := sampleCount l av (evalQF α (consEnv 0 ρ) q₂) (evalQF α (consEnv 1 ρ) q₂)
+          have heq := sampleCount_or_disjoint l av (evalQF α (consEnv 0 ρ) q₁) (evalQF α (consEnv 1 ρ) q₁) (evalQF α (consEnv 0 ρ) q₂) (evalQF α (consEnv 1 ρ) q₂)
+            (fun ⟨ha, hb⟩ => by rw [ha, hb] at h0; cases h0) (fun ⟨hh, ha, hb⟩ => by have h1' := h1 hh; rw [ha, hb] at h1'; cases h1')
           have ha1 := of_decide_eq_true (by simpa only [evalProbSample, evalProb, ↓reduceIte] using hΓ _ List.mem_cons_self)
           have ha2 := of_decide_eq_true (by simpa only [evalProbSample, evalProb, ↓reduceIte] using hΓ _ (List.mem_cons_of_mem _ List.mem_cons_self))
           have ha3 := of_decide_eq_true (by simpa only [evalProbSample, evalProb, ↓reduceIte] using hΓ _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
-          have hle : (k₁ + k₂) * sampleSize l (evalTerm α ρ a) ≤ hi * sampleSize l (evalTerm α ρ a) := by
-            calc (k₁ + k₂) * sampleSize l (evalTerm α ρ a) = k₁ * sampleSize l (evalTerm α ρ a) + k₂ * sampleSize l (evalTerm α ρ a) := Nat.add_mul _ _ _
-              _ ≤ sampleCount l (evalTerm α ρ a) (evalQF α (consEnv 0 ρ) q₁) (evalQF α (consEnv 1 ρ) q₁) * m +
-                  sampleCount l (evalTerm α ρ a) (evalQF α (consEnv 0 ρ) q₂) (evalQF α (consEnv 1 ρ) q₂) * m := Nat.add_le_add ha1.2 ha2.2
-              _ = (sampleCount l (evalTerm α ρ a) (evalQF α (consEnv 0 ρ) q₁) (evalQF α (consEnv 1 ρ) q₁) +
-                   sampleCount l (evalTerm α ρ a) (evalQF α (consEnv 0 ρ) q₂) (evalQF α (consEnv 1 ρ) q₂)) * m := (Nat.add_mul _ _ _).symm
-              _ = sampleCount l (evalTerm α ρ a) (evalQF α (consEnv 0 ρ) (.disj q₁ q₂)) (evalQF α (consEnv 1 ρ) (.disj q₁ q₂)) * m := by rw [← heq]; rfl
-              _ ≤ hi * sampleSize l (evalTerm α ρ a) := ha3
+          have hle : (k₁ + k₂) * s ≤ hi * s :=
+            calc (k₁ + k₂) * s = k₁ * s + k₂ * s := Nat.add_mul _ _ _
+              _ ≤ c₁ * m + c₂ * m := Nat.add_le_add ha1.2 ha2.2
+              _ = (c₁ + c₂) * m := (Nat.add_mul _ _ _).symm
+              _ = sampleCount l av (evalQF α (consEnv 0 ρ) (.disj q₁ q₂)) (evalQF α (consEnv 1 ρ) (.disj q₁ q₂)) * m := by rw [← heq]; rfl
+              _ ≤ hi * s := ha3
           exact Nat.not_lt.mpr (Nat.le_of_mul_le_mul_right hle (sampleSize_pos l _)) hlt)⟩
   | @complGe _ _ _ _ l a q k m hk =>
       refine ⟨zeroTerm, fun α ρ hΓ hΔ => ?_⟩; exfalso
@@ -3814,38 +3778,34 @@ theorem pv1_apx1_herbrand_witnessing {ctx : Nat}
       have hd := hΔ _ List.mem_cons_self; rw [htrue] at hd; cases hd
   | fubiniGe a₁ a₂ r k m _ ih =>
       rcases ih with ⟨w, hw⟩
-      refine ⟨sampleCombine01 _ w, fun α ρ hΓ hΔ => sample_split_01 false α ρ a₁ w
-        (!evalProbSample α (consEnv 0 ρ) (.countGe false false (a₂.rename Fin.succ) r k m))
-        (!evalProbSample α (consEnv 1 ρ) (.countGe false false (a₂.rename Fin.succ) r k m))
-        (fun h0 => hw α (consEnv 0 ρ) (forall_cons (sample_inDom_zero false α ρ a₁) (lift_evalProb_list true α 0 ρ hΓ))
-          (forall_cons (bool_not_true h0) (lift_evalProb_list true α 0 ρ (tail_all hΔ))))
-        (fun hh1 h1 => hw α (consEnv 1 ρ) (forall_cons (sample_inDom_one false α ρ a₁ hh1) (lift_evalProb_list true α 1 ρ hΓ))
-          (forall_cons (bool_not_true h1) (lift_evalProb_list true α 1 ρ (tail_all hΔ))))
-        (fun h0 h1 => by
-          have ht := sample_fubini_ge_false α ρ a₁ a₂ r k m (bool_not_false h0) (fun hh => bool_not_false (h1 hh))
-          have hd := hΔ _ List.mem_cons_self; rw [ht] at hd; cases hd)⟩
+      refine ⟨sampleCombine01 _ w, fun α ρ hΓ hΔ =>
+        let p := fun i => !evalProbSample α (consEnv i ρ) (.countGe false false (a₂.rename Fin.succ) r k m)
+        sample_split_01 false α ρ a₁ w (p 0) (p 1)
+          (fun h0 => hw α (consEnv 0 ρ) (forall_cons (sample_inDom_zero false α ρ a₁) (lift_evalProb_list true α 0 ρ hΓ))
+            (forall_cons (bool_not_true h0) (lift_evalProb_list true α 0 ρ (tail_all hΔ))))
+          (fun hh1 h1 => hw α (consEnv 1 ρ) (forall_cons (sample_inDom_one false α ρ a₁ hh1) (lift_evalProb_list true α 1 ρ hΓ))
+            (forall_cons (bool_not_true h1) (lift_evalProb_list true α 1 ρ (tail_all hΔ))))
+          (fun h0 h1 => by have ht := sample_fubini_ge_false α ρ a₁ a₂ r k m (bool_not_false h0) (fun hh => bool_not_false (h1 hh)); have hd := hΔ _ List.mem_cons_self; rw [ht] at hd; cases hd)⟩
   | fubiniLe a₁ a₂ r k m _ ih =>
       rcases ih with ⟨w, hw⟩
-      refine ⟨sampleCombine01 _ w, fun α ρ hΓ hΔ => sample_split_01 false α ρ a₁ w
-        (!evalProbSample α (consEnv 0 ρ) (.countLe false false (a₂.rename Fin.succ) r k m))
-        (!evalProbSample α (consEnv 1 ρ) (.countLe false false (a₂.rename Fin.succ) r k m))
-        (fun h0 => hw α (consEnv 0 ρ) (forall_cons (sample_inDom_zero false α ρ a₁) (lift_evalProb_list true α 0 ρ hΓ))
-          (forall_cons (bool_not_true h0) (lift_evalProb_list true α 0 ρ (tail_all hΔ))))
-        (fun hh1 h1 => hw α (consEnv 1 ρ) (forall_cons (sample_inDom_one false α ρ a₁ hh1) (lift_evalProb_list true α 1 ρ hΓ))
-          (forall_cons (bool_not_true h1) (lift_evalProb_list true α 1 ρ (tail_all hΔ))))
-        (fun h0 h1 => by
-          have ht := sample_fubini_le_false α ρ a₁ a₂ r k m (bool_not_false h0) (fun hh => bool_not_false (h1 hh))
-          have hd := hΔ _ List.mem_cons_self; rw [ht] at hd; cases hd)⟩
+      refine ⟨sampleCombine01 _ w, fun α ρ hΓ hΔ =>
+        let p := fun i => !evalProbSample α (consEnv i ρ) (.countLe false false (a₂.rename Fin.succ) r k m)
+        sample_split_01 false α ρ a₁ w (p 0) (p 1)
+          (fun h0 => hw α (consEnv 0 ρ) (forall_cons (sample_inDom_zero false α ρ a₁) (lift_evalProb_list true α 0 ρ hΓ))
+            (forall_cons (bool_not_true h0) (lift_evalProb_list true α 0 ρ (tail_all hΔ))))
+          (fun hh1 h1 => hw α (consEnv 1 ρ) (forall_cons (sample_inDom_one false α ρ a₁ hh1) (lift_evalProb_list true α 1 ρ hΓ))
+            (forall_cons (bool_not_true h1) (lift_evalProb_list true α 1 ρ (tail_all hΔ))))
+          (fun h0 h1 => by have ht := sample_fubini_le_false α ρ a₁ a₂ r k m (bool_not_false h0) (fun hh => bool_not_false (h1 hh)); have hd := hΔ _ List.mem_cons_self; rw [ht] at hd; cases hd)⟩
   | @fubiniMarkov _ _ _ _ a₁ a₂ r k u m hm hlt _ ih =>
       rcases ih with ⟨w, hw⟩
-      refine ⟨sampleCombine01 _ w, fun α ρ hΓ hΔ => sample_split_01 false α ρ a₁ w
-        (!evalProbSample α (consEnv 0 ρ) (.countLe false false (a₂.rename Fin.succ) r u m))
-        (!evalProbSample α (consEnv 1 ρ) (.countLe false false (a₂.rename Fin.succ) r u m))
-        (fun h0 => hw α (consEnv 0 ρ) (forall_cons (sample_inDom_zero false α ρ a₁) (lift_evalProb_list true α 0 ρ (tail_all hΓ)))
-          (forall_cons (bool_not_true h0) (lift_evalProb_list true α 0 ρ hΔ)))
-        (fun hh1 h1 => hw α (consEnv 1 ρ) (forall_cons (sample_inDom_one false α ρ a₁ hh1) (lift_evalProb_list true α 1 ρ (tail_all hΓ)))
-          (forall_cons (bool_not_true h1) (lift_evalProb_list true α 1 ρ hΔ)))
-        (fun h0 h1 => sample_fubini_markov_contra α ρ a₁ a₂ r hlt (hΓ _ List.mem_cons_self) (bool_not_false h0) (fun hh => bool_not_false (h1 hh)))⟩
+      refine ⟨sampleCombine01 _ w, fun α ρ hΓ hΔ =>
+        let p := fun i => !evalProbSample α (consEnv i ρ) (.countLe false false (a₂.rename Fin.succ) r u m)
+        sample_split_01 false α ρ a₁ w (p 0) (p 1)
+          (fun h0 => hw α (consEnv 0 ρ) (forall_cons (sample_inDom_zero false α ρ a₁) (lift_evalProb_list true α 0 ρ (tail_all hΓ)))
+            (forall_cons (bool_not_true h0) (lift_evalProb_list true α 0 ρ hΔ)))
+          (fun hh1 h1 => hw α (consEnv 1 ρ) (forall_cons (sample_inDom_one false α ρ a₁ hh1) (lift_evalProb_list true α 1 ρ (tail_all hΓ)))
+            (forall_cons (bool_not_true h1) (lift_evalProb_list true α 1 ρ hΔ)))
+          (fun h0 h1 => sample_fubini_markov_contra α ρ a₁ a₂ r hlt (hΓ _ List.mem_cons_self) (bool_not_false h0) (fun hh => bool_not_false (h1 hh)))⟩
   | witness l a q hk hm _ ih =>
       rcases ih with ⟨w, hw⟩
       refine ⟨sampleCombine01 _ w, fun α ρ hΓ hΔ => sample_split_01 l α ρ a w
@@ -3857,36 +3817,31 @@ theorem pv1_apx1_herbrand_witnessing {ctx : Nat}
         (fun h0 h1 => by
           have hlo := of_decide_eq_true (by simpa only [evalProbSample, evalProb, ↓reduceIte] using hΓ _ List.mem_cons_self)
           cases hh1 : sampleHasOne l (evalTerm α ρ a) with
-          | false => simp only [sampleCount, sampleSize, h0, hh1, Bool.false_eq_true, ↓reduceIte, Nat.add_zero, Nat.zero_mul, Nat.mul_one] at hlo; omega
+          | false =>
+              simp only [sampleCount, sampleSize, h0, hh1, Bool.false_eq_true, ↓reduceIte, Nat.add_zero, Nat.zero_mul] at hlo
+              exact Nat.not_lt.mpr hlo.2 (Nat.mul_pos hk (Nat.zero_lt_one))
           | true =>
               have hf1 := h1 hh1
-              simp only [sampleCount, sampleSize, h0, hf1, hh1, Bool.false_eq_true, ↓reduceIte, Nat.add_zero, Nat.zero_mul] at hlo; omega)⟩
+              simp only [sampleCount, sampleSize, h0, hf1, hh1, Bool.false_eq_true, ↓reduceIte, Nat.add_zero, Nat.zero_mul] at hlo
+              exact Nat.not_lt.mpr hlo.2 (Nat.mul_pos hk Nat.zero_lt_two))⟩
   | @approxExists _ _ _ _ l a q m hm =>
       refine ⟨zeroTerm, fun α ρ _ hΔ => ?_⟩; exfalso
       obtain ⟨k, hk_le, hlo, hhi⟩ := approx_interval_exists (sampleSize_pos l (evalTerm α ρ a))
         (sampleCount_le_size l (evalTerm α ρ a) (evalQF α (consEnv 0 ρ) q) (evalQF α (consEnv 1 ρ) q)) (m := m)
       have hconj : evalProbSample α ρ (.conj (.countGe false l a q k m) (.countLe false l a q (k + 1) m)) = true := by
-        simp only [evalProbSample, evalProb, ↓reduceIte, Bool.and_eq_true]
-        exact ⟨decide_eq_true ⟨hk_le, hlo⟩, decide_eq_true hhi⟩
-      have hdisj := evalProb_bigDisj_true true α ρ
-        (fun j => .conj (.countGe false l a q j m) (.countLe false l a q (j + 1) m))
-        (Nat.lt_succ_of_le hk_le) hconj
-      have h := hdisj.symm.trans (hΔ _ List.mem_cons_self); cases h
+        simp only [evalProbSample, evalProb, ↓reduceIte, Bool.and_eq_true]; exact ⟨decide_eq_true ⟨hk_le, hlo⟩, decide_eq_true hhi⟩
+      have h := (evalProb_bigDisj_true true α ρ (fun j => .conj (.countGe false l a q j m) (.countLe false l a q (j + 1) m))
+        (Nat.lt_succ_of_le hk_le) hconj).symm.trans (hΔ _ List.mem_cons_self); cases h
   | @largeHalf c _ _ _ a =>
       refine ⟨zeroTerm, fun α ρ _ hΔ => ?_⟩; exfalso
       let oddQ : PV1QFFormula true (c + 1) := isOddQF (.var 0)
       have h0 : evalQF α (consEnv 0 ρ) oddQ = false := by
-        simp only [oddQ, isOddQF, evalQF, evalTerm_s0Term, evalTerm_halfTerm, evalTerm, consEnv_zero]
-        exact congrArg (!·) (decide_eq_true (rfl : 0 = 2 * (0 / 2)))
+        simp only [oddQ, isOddQF, evalQF, evalTerm_s0Term, evalTerm_halfTerm, evalTerm, consEnv_zero]; rfl
       have h1 : evalQF α (consEnv 1 ρ) oddQ = true := by
-        simp only [oddQ, isOddQF, evalQF, evalTerm_s0Term, evalTerm_halfTerm, evalTerm, consEnv_zero]
-        exact congrArg (!·) (decide_eq_false (by omega : 1 ≠ 2 * (1 / 2)))
-      have htrue : evalProbSample α ρ
-          (.conj (.countGe false true a oddQ 1 2) (.countLe false true a oddQ 1 2)) = true := by
-        simp only [evalProbSample, evalProb, h0, h1, sampleCount, sampleSize, sampleHasOne, Bool.true_or,
-          Bool.false_eq_true, ↓reduceIte, Nat.zero_add, Nat.mul_one, Nat.one_mul, Nat.le_refl,
-          decide_true, Bool.and_self]
-        decide
+        simp only [oddQ, isOddQF, evalQF, evalTerm_s0Term, evalTerm_halfTerm, evalTerm, consEnv_zero,
+          Bool.not_eq_true']; exact decide_eq_false_iff_not.mpr Nat.one_ne_zero
+      have htrue : evalProbSample α ρ (.conj (.countGe false true a oddQ 1 2) (.countLe false true a oddQ 1 2)) = true := by
+        simp only [evalProbSample, evalProb, h0, h1, sampleCount, sampleSize, sampleHasOne, Bool.true_or, Bool.false_eq_true, ↓reduceIte, Nat.zero_add, Nat.one_mul]; decide
       have hd := hΔ _ List.mem_cons_self; rw [htrue] at hd; cases hd
   | dwphpElim hAPC _ _ _ _ => cases hAPC
 
@@ -3946,13 +3901,13 @@ theorem pv1_bounded_arithmetic_synthesis :
     (∀ {n m : Nat}, n < m → ∀ inst : RWPHPInstance n m, ∃ y : BitWord m, inst.f (inst.g y) ≠ y) :=
   ⟨fun f => ⟨lenPoly f, pv1_poly_bitLen f⟩,
    fun f => ⟨stepPoly f, pv1_poly_steps f⟩,
-   fun π α ρ hΓ hΔ => pv1_eq_pind_sound π α ρ hΓ hΔ,
+   pv1_eq_pind_sound,
    fun f => ⟨queryPoly f, fun n => ⟨pv1ToRWPHPTree n defaultOracleFamily f, pv1_func_to_rwphp_tree n defaultOracleFamily f⟩⟩,
    pv1_unprovable_rwphp,
-   fun π => pv1_apx1_subseteq_apc1 π,
-   fun π α ρ hΓ hΔ => pv1_apc1_sound_standard π α ρ hΓ hΔ,
+   pv1_apx1_subseteq_apc1,
+   pv1_apc1_sound_standard,
    pv1_apc1_proves_rwphp,
    pv1_apx1_unprovable_rwphp,
-   fun hnm inst => rwphp_total_choice_free hnm inst⟩
+   rwphp_total_choice_free⟩
 
 end PNP.PV1BoundedArithmetic
