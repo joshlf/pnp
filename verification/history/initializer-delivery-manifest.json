@@ -1,0 +1,18 @@
+{
+  "archive": "outputs/PNP-initializer-source.zip",
+  "bytes": 883357,
+  "sha256": "e41baae897ac9cdc1dcead34d0c7931070ad38b861be6c8ffc88768654d36a23",
+  "zip_entries": 292,
+  "manifest_hashes_verified": 288,
+  "report_copies_verified": true,
+  "latest_source_exact": true,
+  "candidate_instruction_rows_unchanged": true,
+  "candidate_syntax_repair": null,
+  "latest_source_sha256": "33ff05a5043afc9b7c58e9a8870d215fc371da7dacb9cdf31b8c0d775cf214d6",
+  "dependency_pins_verified": true,
+  "strict_build_jobs": 1526,
+  "audited_modules": 220,
+  "audited_declarations": 8963,
+  "audit_regressions_passed": 8,
+  "status": "verified"
+}

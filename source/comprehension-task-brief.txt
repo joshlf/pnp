@@ -1,0 +1,110 @@
+Task brief derived from the user's complete inline response on 2026-10-08.
+This is a working outline, NOT a verbatim transcript. The authoritative full
+response is in the current Codex conversation. Its opening was:
+“The remaining ordinary-language application can be reduced further: it does
+not need an internal correctness theorem for the particular diagonal-vector
+algorithm. PA can construct a finite bit vector representing the diagonal
+predicate by finite comprehension.”
+
+The completed bounded erasure, external square compiler, ordinary language
+transport, and pattern prefix results must stay closed. Every proposed new
+contract is unverified until actually compiled.
+
+1. WORD NORMALIZATION
+In every PA model define Word(x) := Seq(x) and forall i<lh(x), znth(x,i)<2.
+N(x)=x if Word(x), otherwise empty HFS sequence epsilon. Machine length
+ell(x)=lh(N(x)). Prove represented graphs/totality and actual PA:
+Word(Nx), Word(x)->Nx=x, N(Nx)=Nx, not Word(x)->Nx=epsilon and ell(x)=0.
+Prove testWordDef(x,i,p)->Word(x) and lh(x)>0 using an INTERNAL repeat-symbol
+invariant, not merely standard absoluteness. Then for arbitrary B(p,i),
+G(p,x)=exists i<p (testWordDef(x,i,p) and B(p,i)) satisfies G(p,epsilon)=false
+and G(p,Nx)<->G(p,x); same for switched language. Existing raw membership
+formulas can stay. Only execution and clock use normalization.
+Prove equivalence of all-input normalized certificates for J composed with N
+and valid-word guarded certificates for J, using Word(Nx) and fixing valid x.
+The machine receives decoded binary words, not binary expansions of HFS codes;
+normalization is mathematical representation, not omitted preprocessing time.
+Keep numerical program enumeration unchanged.
+
+2. ARITHMETIC EVALUATOR
+Represent direct instruction lookup on EXISTING Encodable program index,
+matching malformed decode to empty program. Init converts HFS bits0/1 to tape
+symbols1/2 (blank0), starts actual head/control. Next performs one existing
+active transition and leaves terminal states absorbing. Observe returns0/1/2
+with nonzero only on actual successful halt with Boolean output. Running,
+invalid, or halted blank are failure0. Halt row is recognized without another
+active transition. Define run by PR.Blueprint recursion on arbitrary model t:
+run(e,s,0)=s; run(e,s,t+1)=next(e,run(e,s,t)); E(e,x,t)=observe(e,run(e,init(x),t)).
+First prove actual uniform PA existence/uniqueness, output<3, recurrences;
+then standard agreement with existing BinaryMachine.evalCode(e,u,t) for HFS(u).
+R(w,x,b): b<2 and E(program w,x, coefficient w*(ell(x)+1)^(exponent w))=b+1.
+Output exclusivity: PA proves not(R(w,x,0) and R(w,x,1)).
+Compiler lookup law for actual emitted code, square automaton rows plus halt
+row, then uniform PA success at ell(x)+1 for arbitrary internal p,v,x under
+BitVector(v,p). Exact no-earlier-halt need not be internalized.
+
+3. ABSTRACT DEFEAT AND FINITE COMPREHENSION
+For arbitrary R with PA output exclusivity, B(p,i):=forall x
+(testWordDef(x,i,p)->not R(i,x,1)). Actual graph totality/functionality/injectivity
+prove for i<p and t=testWord(i,p): G(p,t)<->not R(i,t,1). Certificate(i) implies
+contradiction by classical split on R(i,t,1), so actual PA familyDefeat.
+This needs exclusivity, not evaluator totality or algorithm correctness.
+For EACH FIXED arithmetic formula B(p,i), prove full PA finite comprehension:
+forall p exists v: BitVector(v,p) and forall i<p (znth(v,i)=1 iff B(p,i)).
+BitVector(v,n): Seq v, lh(v)=n, every in-range bit<2. Hold p fixed, induct on
+FRESH n using FULL PA induction with parameters. At n=0 use empty sequence;
+at successor classically split on B(p,n), append1 or0, preserve old indices.
+Instantiate n=p at end. NOT arbitrary coded truth evaluation; NOT sigma1
+comprehension for arbitrary B. Combine this with a uniform square program
+execution theorem to get PA forall p exists e certificate_G(p)(pack(e,1,1)).
+No need to internalize particular external diagonal-vector algorithm. Baseline
+solvability follows from p=0 and language transport. Remaining substantive
+machine work: represented deterministic evaluator and uniform square execution.
+Pi1/PrenexBounded syntax, PR switched trigger, unnamed-bound results separate.
+
+4. NUMERIC CHECKER
+Reuse classical matrix header coding/validation (one bound variable,no free)
+from Foundation Classical.PrimrecCoding. Give intuitionistic syntax its own
+raw codes with primitive-recursive pairing/projections:
+list nil=0; cons(a,s)=1+pair(a,s); node(tag,fields)=1+pair(tag,listCode(fields)).
+Tags: falsum, relation, and, or, imply, forall, exists; relation only eq/lt with
+2 term codes. Reuse actual arithmetic term codes, validate scope explicitly.
+Reject unknown tags, incorrect field counts, malformed/out-of-scope terms.
+Prove children smaller than parents. Keep computational operations numerical:
+wellformedness/support, shift/substitution, negative translation of header,
+axiom-tag expansion/closure, list contexts/multiset comparison, exact LJ rule
+premises incl shifts/free/optional succedent, earlier-node references.
+Use bounded/strong code recursion with previous-value table if needed; avoid
+runtime-dependent Fin vectors. Prove typed parsing correspondence for each
+operation. Numeric decoder failure0/success(r+1) distinct from machine tags.
+Target total computable V(q):Bool, Acode(q), mode(q), malformed header defaults,
+V(q)=true implies exists typed c decoded from q with typedValid(c)=true and
+header agreement. Conservative rejection allowed, but do not call a vacuous
+checker or tiny subfragment the completed general target. Completeness not
+needed. Compose actual mode-specific partial-recursive PA search:
+F(q)=0 if rejected; 1+Search_mode(Acode q) if accepted. Prove metalevel totality.
+No PR extractor bound, PA totality, efficient runtime, or emitted code numeral
+unless separately constructed.
+
+5. CONCRETE ORACLE TARGETS
+Circuit format: three-bit tags, unary U(k)=1^k0 natural fields, topological gate
+list; include variable count, gate count, output index. Gates false,true,input,
+not,and,oracle-query; oracle gate has explicit list of predecessor indices.
+Reject malformed circuits, forward references, invalid input indices,trailing
+unparsed bits. Test phi_n: input gates0..n-1, true at n, oracle at n+1 with args
+[n,0,..,n-1], output n+1. It asks A(1z). Proposed exact size n²+9n+15 and bound
+16(n+1)² need checking for the explicitly selected field format; correct count
+if needed, don't assume it. Prove Sat_A(encode phi_n) iff exists z:Bool^n,A(1z).
+No SAT completeness/baseline collapse needed. Connect FreshBlock a16,d2.
+Numeric oracle machine: finite control, explicit query tape/query instruction;
+ordinary actions move/write ONE cell. Query branch consumes one fuel, query
+formation must be tape operations, no uncharged arbitrary-long construction.
+Prove numeric outcome/transcript=generic OracleFuel outcome/transcript. PR
+transcript only for A_S=baseline union finite S with baseline PR, not arbitrary A.
+Fixed p-stage loop processes j<p, maintain coded insertion list S_j/protection
+L_j/prior tests: |S_j|<=j; insertions prefix1,length<=L_j and >p; all i<j keep
+failed clocked tests; later stages agree through L_j. Baseline excludes prefix1,
+fresh bound makes new block empty. Use existing full-block defeat/protection
+for successor. End external PR finite-extension family defeats indexed clocks
+below p, prefix agreement. Uniform PA and baseline finite-table collapse still
+separate; baseline PR is not enough for exponential simulation-cost theorem.

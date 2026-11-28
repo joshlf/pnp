@@ -1,0 +1,640 @@
+# Proof status — circuit-closure oracle counterexample, physical transducers, SAT formalization, and proof/register compilers
+
+The original thread and all user-supplied full responses have been read. The
+latest attached response is preserved verbatim in `source/indexed-reader-response.txt`.
+`ARCHITECTURE_DECISION.md` records the adopted `CircuitClosureOracle.bstar`,
+`BinaryBlock`/`RegisterMachineBlock`, and `LocalValid` architecture (`#8`, `#9`,
+`#11`, `#63`–`#75`), `WAVES_0_4_SUMMARY.md` synthesizes the 33-module Waves 0–4
+formalization, `BEYOND_PNP_AND_POSSIBILITY_TREE.md` records the 5-module
+Beyond-PNP generalization suite and 12-module (`35`-node) Possibility Tree +
+Level-7 Capstone synthesis, and `EFFICIENCY_AND_GENERALIZATIONS.md` records the
+companion 4D-Pareto proof-efficiency and theorem-generalization (`G01`–`G29`)
+catalogs, while `READER.md`, `FRAMED.md`, `INITIALIZER.md`,
+`MOVING.md`, `DISPATCH.md`, `SELECTOR.md`, `DECODER.md`, `COUNTED.md`,
+`NORMALFORM.md`, `SQUARE.md`, `COMPREHENSION.md`, `REDUCTIONS.md`,
+`MILESTONES.md` and `FOLLOWUP.md` preserve preceding snapshots and their
+then-current boundaries. **Ordinary unrelativized P versus NP and ordinary SAT
+questions `OrdinaryQ1`–`OrdinaryQ4` (`#45`–`#48`) remain genuinely open
+mathematical problems and are not resolved here.** The relativized same-oracle
+counterexample (`O05`–`O08`, `#73`) under `[Entailment.Consistent Peano]` and
+unconditional class-level non-uniformity (`O09`, `#72`/`#74`) are proved over the
+primitive-recursive circuit-closure baseline `CircuitClosureOracle.bstar`
+(`bstar ≠ BoundedAcceptance.baseline`).
+
+## Current results and boundaries
+
+| Direction | Checked result | Remaining boundary |
+|---|---|---|
+| Word representation | Actual PA binary-word normalization, idempotence, valid nonempty test words, normalization-invariant pattern/switch formulas and equivalence to Word-guarded certificates; exact HFS-to-existing-tape conversion; choice-free HFS word tables and `wordRank`/`wordUnrank` (`HFSWordTable`) | Input complexity means decoded-word length, not bit length of the HFS integer |
+| Finite comprehension | Full PA proves a truth vector exists for every fixed arithmetic formula, with its parameter held fixed during induction | No universal coded truth evaluator or PR truth-vector computation for arbitrary formulas |
+| Ordinary consistency switch | Actual PA existence/noncertification under PA consistency; literal supported Π₁ certificate with same-candidate PA equivalence (`ArithmeticCertificateNormalForm` and constructive `PrimitiveProofPredicate.normalizedCertificate`); `PrimrecPred (Proof Peano)` and uniform PA equivalence give `Primrec` membership for the unchanged old `leastProof` language (`#56` Target 1) | Optional raw-`Fixpoint` `Heyting` `∼∼` proof for the unnormalized formula (`#56` Target 2) is unexercised; `PrenexBounded` certificates carry full faithful `Heyting` consequences |
+| Witness-stage switch | Separate PR word language with standard HFS correspondence, bounded trigger with uniform PA contracts, complete PA existence/noncertification theorem, and symbolic `Code` numeral (`PrimitiveProofPredicate`) | Deliberately distinct from the least-proof-code language |
+| Raw-program family and new switch | Concrete PR family; uniform PA all-clock defeat and finite support collection; actual rectangular compiler with uniform linear execution; `PrenexBounded` `rawCert` with faithful `Heyting` consequences via `ExistentialClockErasure` and separate `Primrec` witness-stage raw switch (`RawProgramSwitchSyntax`, `#57`) | Least-proof-code and witness-stage raw-program languages remain distinct |
+| Arithmetic machine & register execution | Existing-code lookup, actual PA totality and iteration, represented square/rectangular compilers, choice-free external arbitrary-width table compiler (`ComputableTableCompiler`, `#75`), relocatable `BinaryBlock` + `RegisterMachineBlock` (`#9`), `MinskyPartrec` (`#55`), and internal PA register execution (`ArithmeticRegisterExecution`, `#54`) | Internal PA arbitrary-width mixed-word trie compilation remains an optional refinement beyond external `#75` and fixed-width internal compilers |
+| Compiler correspondence | Choice-free PR external square and arbitrary-width table compilers with exact `|x|+1` real-machine runtime; equality with the arithmetic square compiler on HFS-encoded Boolean vectors of length p | Compiler construction time remains distinct from execution time |
+| Numerical Heyting checker & effective maps | Exact all-raw PR original validator (`NumericValidation`) plus pure `PrimrecAST` `validRawCode` (`#[]` axioms, `NumericValidatorCode`) and symbolic `extractorCode`/`extractorCodeNumeral` (`ExtractorNumeral`, `#58`); `Primrec₂ validHeytingProof` (`44`-case completeness) and computable `Partrec` proof maps `i08Convert`, `paToHeytingMap`, `paToHeytingCertMap`, `heytingToPaMap` (`NumericHeytingTranslation`, `#50`); full constructive `Heyting` numerical existence & disjunction properties (`HeytingKleeneSlash`, `#49`) | `i08Convert`/`paToHeytingMap` use unbounded proof search (`Partrec`), without claiming `Primrec` runtime bounds or `Peano`-internal totality |
+| Ordinary SAT, `Q1`–`Q4`, combiner, universal search, NCI & perturbations | Monotone bit-codec `satWord` (`Primrec`), `PrenexBounded` `satCert`, `satPsi`, `R01`–`R04`, and `Primrec` Cook-Levin reduction (`SATCertificate`, `#44`); neutral `OrdinaryQ1`–`OrdinaryQ4` equivalences (`SATQuestions`, `#45`–`#48`); PA finite-cover candidate combiner (`SATCandidateCombiner`, `#51`); counted `MovingPacketSimulator` universal witness search and certificate-justified timeout (`SATUniversalSearch`, `#52`); operational `Code` Kreisel `NCI` controller (`KreiselNCI`, `#53`); `SATPerturbation` §8.2 halting bridge (`#55`); `SlowProgram` `I.10` (`#54`) | **Ordinary `P vs NP` and unconditional `OrdinaryQ1`–`OrdinaryQ4` remain open.** Extracting a PA-proved finite cover from bare `Peano ⊢ satExists` (`N03`/`OrdinaryQ1`) and proving object-level `Peano ⊢ satExists → Polytime(↑U)` (`OrdinaryQ4`) remain open |
+| Oracle circuit & physical `P^A` / `NP^A` transducers | Validating binary codec, `LocalValid` topological gate-witness checker (`#11`), physical `InPA`/`InNPA`, `Primrec` `(T+1)`-gate verifier compiler (`OracleComplexityClasses`), physical `inNPA_satBool` (`OracleCircuitVerifier`), and unconditional physical 2-tape Cook-Levin tableau transducer (`OraclePhysicalTransducer`, `#72`) giving `InPA A (satBool A) ↔ ∀ L, InNPA A L → InPA A L` | Physical `P^A`/`NP^A` complexity is proved over `OracleTapeMachine` and `OracleCircuit.Sat A` |
+| Circuit-closure oracle baseline & full relativized counterexample (`O01`–`O09`) | Primitive-recursive baseline `CircuitClosureOracle.bstar` (`#63`), external linear-time 1-query collapse (`CircuitClosureCollapse`, `#64`), uniform `Peano` oracle semantics & trace transport (`ArithmeticOracleCore`, `#67`), uniform `Peano` `bstar` 1-query collapse (`ArithmeticCircuitClosure`, `#68`), specified-clock PA switch (`ArithmeticOracleSchedule`, `#69`), all-clock `OracleLimit` PA switch (`OracleRawProgramLimit`, `#70`), full same-oracle `O05`–`O08` / `Q1`–`Q4` counterexample under `[Consistent Peano]` (`OracleCounterexample`, `#73`), and unconditional `O09` (`#74`) | Uses `CircuitClosureOracle.bstar` (`docs/ARCHITECTURE_DECISION.md`, `#8`). `BoundedAcceptance.baseline` is preserved unchanged; its physical `V_S` collapse route (`#65`, `#66`, `#10`) and syntactic oracle self-reference (`#71`) are retired as not-planned alternatives. Relativized `Q1`–`Q4` failures do **not** settle ordinary `SAT` |
+| Earlier physical one-tape & reader routines | Supplied 484-state initializer, 3,402-state `BoundedAcceptance.baseline` decider (`2^(5|y|+18)`), 2,610-state dispatcher, 2,917-state `MovingPacketSimulator`, `BinaryFramedCall` (`20(H+n+2)`), `BinaryFramedCapacity`, `OracleOneQuery` (`(3a+11)|x|+3e+3b+20`), and 53-state `IndexedBoolReader` (`8(I+2)²`) | All 267 baseline modules are preserved verbatim |
+| Earlier proof-theoretic & unary-automata results | Equality transport, full parameterized Heyting induction, bounded erasure and unwrapped results for explicit `PrenexBounded` syntax, actual PA search domains, and unary `SingletonAutomata` counterexample | `StandardRoot.Heyting` equivalence to `OpenHeyting` is now proved in `HeytingKleeneSlash`; external third-party HA presentations remain separate |
+| Beyond-PNP generalizations (`5` modules) | Parametric `SpecQ1`–`Q4` & modular `O08` (`AbstractBehavioralSwitch`), Prover–Skeptic `TQBF` referee & `O09_PSPACE` (`SelfReduciblePSPACE`), Friedman 1978 $A$-translation $\Pi_2^0$-conservativity & $\Pi_2^0$ vs $\Sigma_2^0$ advice phase transition (`Pi2AdviceVsSigma2Uniform`), unconditional `PA ⊢ TFNP_Q4` & switched `PPP^O` `Q4 ∧ ¬Q1–Q3` (`TFNPUniversalQ4`), and `M_inv` $k$-induction depth unextractability (`UnextractableInvariants`) | Unrelativized `P vs PSPACE` and `TFNP_Q1` clock extraction for `uTFNPCode` remain open |
+| Possibility Tree Trunks A–D & Level-7 Capstone (`12` modules, `35` nodes) | GST 3-query refuter, lacunary obstruction, window collapse, & Levin `Kt` (`UniformSATRefuter`, `WindowCollapseAndMetaComplexity`); choice-free Karp–Lipton, **100% choice-free/LEM-free single-language constructive Kannan** (`B4.C`), Kabanets/IKW easy-witness, & Williams `CAPP` bridge (`ConstructiveKarpLipton`, `KannanTheorem`, `EasyWitnessWilliamsBridge`); 1-tape crossing cut-and-paste refuting $O(n \log n)$ & linear-time `satWord` via $\Omega(N^{3/2})$, $\Theta(T^4)$ unary tableaux, $\sqrt{T \cdot S}$ waypoints, & $c^* < 2$ `barrierModel` (`BinaryCrossingLowerBound`, `WhiteBoxTableauDiagonal`, `SATTimeSpaceTradeoff`); Cook–Reckhow, Krajíček–Pudlák optimal proof systems, bounded `KPT`, choice-free Razborov–Rudich + evasion (`OptimalProofSystems`, `CoNPQuestionsAndKPT`, `NaturalProofsBarrier`); and `[propext, Quot.sound]` constructive core, 7-way `¬InP satWord` equivalence, & 4-barrier synthesis (`GrandBarrierSynthesis`) | **Ordinary `P vs NP`, `NP vs coNP`, `OrdinaryQ1`–`OrdinaryQ4`, and `OrdinaryCoNP_Q1`–`OrdinaryCoNP_Q4` remain open.** Crossing lower bounds hold on physical 1-tape `BinaryMachine`s and unary-variable `satWord` encoding |
+| Phase-2 Chokepoint Frontier Level 8 (`4` modules: `E8`, `F8`, `G8`, `H8`) | Choice-free Fast $\mathbb{F}_2$ Zeta/Möbius transform ($n \cdot 2^{n-1}$ XORs) + projected-cover $n+G$ break & Williams `NEXP` bridge + degree-`n` `AND_n` barrier (`WilliamsPolynomialMethod`); unconditional **`S_2^p ⊈ SIZE(n^k)`** + `F8a` simultaneity spoofing + exact `S_2^p / 1` single-language constructive threshold (`SymmetricAlternationKannan`); choice-free arbitrary-depth Razborov–Smolensky **`PARITY ∉ AC^0[3]`** & Razborov–Rudich naturalization vs. `D5` evasion (`AC0ParityLowerBound`); and choice-free Pudlák–Impagliazzo **`≥ 2^n`** `PHP` Tree-Resolution/DPLL lower bound + unconditional $o(N^{3/2})$ Bellman `hasLocalDefect` lower bounds (`PigeonholeTreeResolution`) | Unrestricted `NEXP ⊄ P/poly`, `NP ⊄ P/poly`, depth-3 `TC^0`, and `P ≠ NP` remain open |
+| Phase-2 Chokepoint Frontier Level 9 (`4` modules: `E9`, `F9`, `G9`, `H9`) | `1,300/1,300` choice-free `fastZetaNat`, Toda/Beigel–Tarui `SYM⁺` degree-1 compilation of `AND`/`OR`/`MOD_m` shattering `E8c`, Williams `SYM⁺` `NEXP` bridge, & pure-`Int` Minsky–Papert `parity_ptf_requires_degree_n` (`WilliamsACC0Bridge`); `O_2^p ⊆ S_2^p ∩ P/poly`, Chakaravarthy–Roy Karp–Lipton collapse, zero-`LEM` finite-window `O_2^p` dichotomy, `P/poly` ceiling, & `AMSelfCheckSpec → MA/1` lifter (`ObliviousSymmetricKannan`); choice-free `PARITY ∈ TC^0 \ AC^0[3]`, pure-`Int` Lindsey discrepancy `IP_2 ∉ MAJ ∘ LTF` vs linear depth-3 `TC^0`, & exact second-moment `LargeDensity` depth-3 Razborov–Rudich barrier (`ThresholdAndNaturalProofsFrontier`); and choice-free Ben-Sasson–Wigderson DAG Resolution width-to-size, 4D-grid Tseitin $2^{\Omega(\sqrt{N})}$ `CookReckhow` lower bound, linear $O(N)$ `ParityExtendedRes` separation, & constructive `KPT` `D3` fixed-budget defeat (`DAGResolutionWidthSize`) | Unrestricted `NEXP ⊄ TC^0`, `NP ⊄ P/poly`, depth-3 `TC^0` lower bounds, and `Frege` / `P ≠ NP` remain open |
+| Phase-2 Chokepoint Frontier Level 10 (`4` modules: `E10`, `F10`, `G10`, `H10`) | `1,439/1,439` choice-free multi-layer `ACC^0[m] → SYM⁺ → NEXP` (+ `O(1)` advice), `CAPP` faster-than-brute-force batching, `NEXP vs NP` witness barrier, & `TC^0` `(2W+1)^s` batch-eval state-space barrier (`WilliamsTC0AndNonUniformBarrier`); constructive `GF(2^q)` Schwartz–Zippel + Shamir `IP = PSPACE` instance-checker, Santhanam (`2007`) **`MA / 1 ⊄ SIZE(n^k)`** + zero-`LEM` window dichotomy, `MA/0` regime-spoofing obstruction, & choice-free `PRG → NP/1 ⊄ SIZE(n^k)` (`IKW`) + `advice_elimination_iff_regime_decidable` (`SanthanamMA1LowerBound`); keyed `Depth-3 TC^0 ⊄ Depth-2 PolyWeight TC^0`, sharp depth-3 `TC^0` Razborov–Rudich barrier, & dual constructive evasions (`firstHardDepth3TC0Prop` `uniformHits = 1` + syntactic non-extensionality) (`Depth3TC0AndPRFFrontier`); and `1,270/1,270` choice-free Krajíček–Pudlák DAG Resolution Feasible & Monotone Interpolation, sound Cutting Planes + `≤ 3(n+1)^3` `PHP` refutation separating `CP` from `TreeRes`, & Bonet–Pitassi–Raz cryptographic `Frege` interpolation barrier (`BoundedDepthFregeAndInterpolation`) | Unrelativized `NEXP ⊄ TC^0`, `NP ⊄ P/poly`, `NP/1 ⊄ SIZE(n^k)`, depth-3 `TC^0` lower bounds, and `Frege` / `P ≠ NP` remain open |
+| Phase-2 Capstone (`L11`) & Phase-3 Frontier (`L12`: `I12`, `J12`, `K12`) | Unified all `12` Phase-2 modules (`E8`–`H10`) + `GrandBarrierSynthesis` (`22` choice-free separations, full $\Sigma_3^p \to \Sigma_2^p \to S_2^p \to O_2^p \to MA/1 \to NP/1$ ladder, & cross-chokepoint dual walls in `ChokepointFrontierSynthesis`); Ben-David–Ebtehaj (`arXiv:2611.25046`) `HeytingAlgebra SearchIdeal`, `x ∧ ¬x = ⊥ → R ∈ FP`, constructive window dichotomy, `LJ`/`Heyting` soundness, & unconditional `LEM`/`Peirce` failure (`HeytingRefutationLattice`); Hirsch–Volkovich (`TR26-328`/`TR26-250`) `ONP ⊆ OM ⊆ OMIN ∩ O_2^p ∩ S_2^p ∩ P^{prOMA} ∩ ZPP^{ONP}`, `O_2^p ↔ ONP^{prONP}`, ultimate Karp–Lipton collapse into `OM`, & `OM ⊆ P/poly` ceiling (`UltimateKarpLiptonOM`); and Carmosino–Juvekar (`TR26-176`) $KP^t$ ↔ natural proofs/PRFs, Alekseev et al. (`TR26-316`/`TR26-319`) semantic pseudo-reductions, & Hsieh et al. (`2026/1180`) unprovable `EF` ↔ succinct arguments + `Peano` `D1d`/`D6` wiring (`ParallelKtAndWeakProofBarrier`) | Unrelativized `P vs NP`, `NP vs coNP`, `NEXP ⊄ TC^0`, `NP ⊄ P/poly`, and `Frege` lower bounds remain open; Phase-3 Level 13 (`I13`–`L13`: `APX_1` vs `APC_1`, `⟨EF, R⟩` TFNP witnessing, `E^{prMA}/1` `2^n/n` + `B_2` gate elimination, `AVOID` plasticity & `nKt` asymmetry) next |
+
+## Completed ordinary-language application
+
+`ArithmeticSquareExecution.pa_uniformTables` proves the previously missing
+uniform PA solver theorem for the actual encoded evaluator, with the packed
+linear clock. `ordinary_switch`, under consistency of PA, now proves PA
+certificate existence and metatheoretic nonprovability of each standard
+candidate's certificate. The proof uses the internal compiler and execution
+at arbitrary model parameters, not merely the standard correspondence.
+
+This is the raw ordinary-language result for explicit program/coefficient/exponent
+triples. It does not assert PA refutes each instance. Its quantifiers are unchanged.
+The separate `ArithmeticRawProgramSwitch` now proves the stronger named-program
+noncertification statement with the clock existentially quantified inside PA,
+for its separately defined raw-program language.
+`ArithmeticCertificateNormalForm` now supplies the supported Π₁ presentation for
+the unchanged certificate; `WitnessBoundedSwitch` supplies a separate effective
+trigger language with its own PA switch theorem.
+
+`ArithmeticSquareConsequences` now also proves the translated Heyting double
+negation, nonexistence and failure of stability. The faithful-reading existential
+is unprovable directly by the root-model witness theorem. `ArithmeticFaithfulStability` additionally proves failure of stability for that
+old faithful reading without assuming erasure. For the new supported certificate,
+`ArithmeticCertificateNormalForm.faithful_consequences` proves faithful double
+negation, nonexistence and nonstability using the completed erasure theorem. No
+Heyting equivalence between the old and new faithful readings is inferred.
+
+## Earlier completed arithmetic separation
+
+`PNP.Incompleteness.classical_existence_without_certified_instance` proves:
+
+```lean
+theorem classical_existence_without_certified_instance
+    [Entailment.Consistent Peano] :
+    (Peano ⊢ existential) ∧ ∀ n : ℕ, Peano ⊬ instanceAt n
+```
+
+Here `⊢` is Foundation's actual first-order PA provability relation. The
+statement is not an arbitrary predicate on Lean propositions. `counterexample`
+is a Π₁ arithmetic formula, `existential` has Σ₂ complexity, and `instanceAt n`
+substitutes the numeral for n. Its standard meaning is consistency at zero
+and a contradiction-proof claim at a successor.
+
+The existential proof uses classical completeness. The zero-instance exclusion
+uses the formal second incompleteness theorem. Positive instances are refuted
+using the real Δ₁ proof predicate and Σ₁ completeness for each finite code.
+This establishes the PA portion of I.6. The follow-up now also proves
+`Witnesses.pa_existence_without_heyting_existence`: PA proves the existential,
+whereas the explicit `StandardRoot.Heyting` theory does not prove its faithful
+intuitionistic reading. The root-model witness argument and HA-to-PA embedding
+are actual proofs, not assumed interfaces. The presentation uses faithful NNF
+readings of ordered-semiring base axioms and all closed parameterized induction
+instances; no equivalence to an independently formalized HA presentation is
+claimed.
+
+## Original statements
+
+| Claim | Checked contribution | Remaining obligation for the full source claim |
+|---|---|---|
+| I.1: primitive-recursive SAT matrix, Σ₂ existence, Π₁ certificate | **Completed (`SATCertificate`, `#44`):** monotone bit-codec `satWord` (`Primrec`), internal `satWordDef`, literal `PrenexBounded` `satCert`, `satExists`, `satPsi`, `InP`/`InNP`, and `Primrec` Cook-Levin reduction `inNP_polyPrimrecReduces_satWord` | Does **not** settle whether `satExists` (`P = NP`) holds |
+| I.2: HA numerical existence | **Completed (`HeytingKleeneSlash`, `#49`):** Kleene-slash realizability proves full constructive numerical existence (`Heyting ⊢ ∃¹ A → ∃ n, Heyting ⊢ A/[↑n]`), disjunction property, and `OpenHeyting` equivalence | Equivalence to external non-`StandardRoot` HA presentations is not claimed |
+| I.3: fixed PA/HA certificate equivalence | **Completed (`SATCertificate` + `BoundedTranslation`):** `satCert` is literally `PrenexBounded`, so `Peano` and `StandardRoot.Heyting` prove the exact same numeral instances without matrix negative-translation wrappers | Applies to `PrenexBounded` certificates; arbitrary classical formulas require negative translation |
+| I.3: effective certificate conversion | **Completed (`NumericHeytingTranslation`, `#50`):** `Primrec₂ validHeytingProof` (`44`-case completeness) and computable `Partrec` proof-code transformers `paToHeytingMap`, `paToHeytingCertMap`, `heytingToPaMap` (`0` `noncomputable` defs) | Proof-code maps use unbounded proof search (`Partrec`); no `Primrec` runtime bound or `Peano`-internal totality is claimed |
+| I.4: HA E iff some PA certificate; weaker dichotomy | **Completed for ordinary SAT (`SATCertificate` + `HeytingKleeneSlash`):** constructive `Heyting` existence for `satCert` is unconditionally equivalent to a `Peano`-provable numeral solver certificate | Does **not** decide which branch of the classical dichotomy holds for ordinary SAT |
+| I.5: PA E iff HA ¬¬E | **Completed for ordinary SAT (`SATCertificate`):** `PrenexBounded` erasure yields `Peano ⊢ satExists ↔ Heyting ⊢ ∼∼∃¹ (intuitionisticReading satCert)` without extra matrix translation | Removing `∼∼` (`OrdinaryQ1` / `OrdinaryQ2`) remains open for ordinary SAT |
+| I.6: existential theorem without a provable numeral instance | **PA and explicit-presentation HA theorem completed**, with Π₁/Σ₂ syntax, proof coding, Gödel II, actual root soundness and countermodels | Not an ordinary SAT counterexample; no extraction from arbitrary PA existential proofs is claimed |
+| I.7: finite candidate combination | **Completed (`SATCandidateCombiner`, `#51`):** `Primrec combineCandidates`, uniform `Peano` soundness & branch correctness `pa_combineCandidates_branch`, and derivation of a `Peano` SAT certificate (`Heyting` existence) from any single `Peano`-proved finite disjunction/rectangle cover | Obtaining a `Peano`-proved finite rectangle/disjunction from bare `Peano ⊢ satExists` (`N03` / `OrdinaryQ1`, `#45`) remains open |
+| I.8: effective certificate search | **Completed (`NumericValidatorCode`, `ExtractorNumeral`, `#58`):** pure `#[]`-axiom `PrimrecAST` `validRawCode` (`93` defs) and emitted `extractorCode` / `extractorCodeNumeral` equal to `NumericSearchTotalizer.extract` | Extraction time remains unbounded search (`Partrec`); no `Peano`-internal totality is claimed |
+| I.8: proof transformation by enumeration | **Completed (`NumericHeytingTranslation.i08Convert`, `#50`):** total-on-valid-inputs `Partrec` proof-code conversion over `ActualProofCoding` (`checkProofPeanoNat` / `validHeytingProof`) | Direct primitive-recursive syntax-directed proof normalization without search is separate |
+| I.9: universal positive search | **Completed (`SATUniversalSearch`, `#52`):** concrete `universalSearchCode` wrapping `MovingPacketSimulator`, zero false positives on unsatisfiable inputs, and polynomial positive-instance halting from any true/certified bit-supplier | Proving inside `Peano` that `satExists` implies polynomial runtime of `universalSearchCode` (`OrdinaryQ4`, `#48`) remains open |
+| I.9: explicit timeout yields a decider | **Completed (`SATUniversalSearch`, `#52`):** concrete `timeoutSearchCode` yields a total polynomial-time SAT decider whenever supplied an explicit covering certificate/bound | Does **not** invent a polynomial timeout from bare `Peano ⊢ satExists` (`OrdinaryQ4` remains open) |
+| I.10: named program with no provable numerical polynomial bound | **Completed (`ArithmeticRegisterExecution` + `SlowProgram`, `#54`):** concrete `e_slow` for constant-false with `Peano`-provable correctness and `Peano`-provable `∃ c k` polynomial bound, yet under `[Consistent Peano]` no `Peano`-provable standard `(c, k)` (nor `Heyting`-extractable clock) | Proves clock non-extractability for a fixed constant-false program; does not separate `P` from `NP` |
+
+## Stability and conditional-disproof statements
+
+| Claim | Checked contribution | Remaining obligation |
+|---|---|---|
+| R01: stability iff conditional certification | **Completed (`SATCertificate` + `SATQuestions`, `#44`/`#46`):** instantiated directly on `PrenexBounded` `satCert` (`ordinaryQ2_iff_conditional_pa_cert`) alongside emitted `extractorCode` (`#58`) | Whether `OrdinaryQ2` holds unconditionally for SAT remains open |
+| R01 negative-premise rule | **Completed (`BoundedWitnessSearch` + `SATCertificate` + `ExtractorNumeral`):** instantiated on unwrapped `satCert` with `#[]`-axiom `extractorCode` | Whether `Heyting` proves stability of `satCert` remains open |
+| R02: if E is false, stability iff PA refutes E | **Completed (`SATCertificate` + `SATQuestions`, `#44`/`#46`):** instantiated directly on original `satCert` (`ordinaryQ2_of_false_iff_pa_refutes` and `ordinaryQ2_of_not_inP_iff_pa_refutes`) | Standard-model falsity (`¬InP satWord`) and `Peano` independence of `satExists` remain open mathematical hypotheses |
+| R02: true but PA-independent separation obstructs stability | **Completed conditionally (`SATQuestions`):** follows for unwrapped `satCert` under explicit `¬InP satWord` and `Peano ⊬ ∼satExists` premises | Those premises are **not** established for ordinary SAT |
+| R03: under PA E, HA E iff stability | **Completed (`SATCertificate` + `SATQuestions`, `#44`/`#45`/`#46`):** proved directly for unwrapped `satCert` (`ordinaryQ2_of_pa_exists_iff_pa_cert`, `ordinaryQ1_iff_pa_cert_of_pa_exists`) | Unconditional `OrdinaryQ1` and `OrdinaryQ2` remain open |
+| R04: finite failure implies PA refutation of a candidate | **Completed (`SATCertificate`, `#44`):** numeralwise bounded-evaluation refutation inside `Peano` for any candidate failing a concrete SAT instance | Does not refute all polynomial-time candidates |
+
+## Oracle proposal
+
+| Claim | Checked contribution | Remaining obligation |
+|---|---|---|
+| O01: uniform primitive-recursive diagonal family | **Completed (`CircuitClosureOracle`, `CircuitClosureCollapse`, `ArithmeticCircuitClosure`, `ArithmeticOracleSchedule`, `OracleRawProgramLimit`, `#63`–`#70`):** proved both externally and uniformly inside `Peano` over the circuit-closure baseline `CircuitClosureOracle.bstar` | Uses `CircuitClosureOracle.bstar` (`docs/ARCHITECTURE_DECISION.md`, `#8`); physical `V_S` collapse for `BoundedAcceptance.baseline` (`#65`, `#66`, `#10`) is retired as not planned |
+| O02: extensional bounded fixed point | **Completed via non-self-referential witness switch (`OracleTrigger`, `ArithmeticOracleSchedule`, `OracleRawProgramLimit`):** prefix-preserving `leastHitDef` trigger equals `bstar` when unhit and stabilizes to the finite-extension family at the least hit | Syntactic oracle self-reference (`#71`) is retired as not planned in favor of witness-bounded switching |
+| O03: PA-provable fixed point | **Completed via PA witness-switch characterization (`ArithmeticOracleSchedule` `#69`, `OracleRawProgramLimit` `#70`, `OracleCounterexample` `#73`):** `𝚫ᴬ₁` membership and uniform `Peano` case split between no-hit (`bstar`) and least-hit finite extension | Uses non-self-referential `leastHitDef` (`#71` retired as not planned) |
+| O04: certification transport under provable oracle equality | **Completed (`ArithmeticOracleCore.pa_oracle_trace_transport`, `#67`):** uniform `𝗜𝚺₁`/`Peano` oracle-trace uniqueness and certification transport under `Peano`-provable wordwise oracle equality | Extensional equality in `ℕ` alone does **not** imply `Peano`-provable equality (`O08`) |
+| O05: proof-sensitive counterexample | **Completed (`OracleCounterexample.o05_same_oracle_counterexample`, `#73`):** under `[Entailment.Consistent Peano]`, `Peano` proves an oracle-SAT solver certificate exists for `counterexampleOracle` (`P^A = NP^A` via `#72`), yet no standard raw program `e` has a `Peano`-provable existential polynomial clock | Relativized theorem over `counterexampleOracle` / `bstar`; does **not** settle ordinary unrelativized SAT |
+| O06: extension equals the baseline | **Completed (`OracleCounterexample.counterexampleOracle_eq_bstar` & `o06_heyting_consequences`, `#73`):** under `[Entailment.Consistent Peano]`, `counterexampleOracle` equals `bstar` on every word in `ℕ`, and `Heyting` proves `∼∼∃¹` while proving neither `∃¹` nor Markov stability | Holds under `[Entailment.Consistent Peano]` |
+| O07: the same oracle defeats Q1–Q4 | **Completed (`OracleCounterexample.o07_simultaneous_q1_q4_failure` & `o07_class_collapse_counterexample`, `#73`):** one fixed computable `counterexampleOracle` simultaneously refutes relativized `Q1`–`Q4` (both negative-translated and faithful `PrenexBounded`, including same-`U` `RelativizedQ4`) | Oracle-relative failures do **not** resolve `OrdinaryQ1`–`OrdinaryQ4` (`#45`–`#48`) |
+| O08: extensional equality without PA-provable equality | **Completed (`OracleCounterexample.o08_extensional_equality_separation`, `#73`):** under `[Consistent Peano]`, `counterexampleOracle = bstar` extensionally on all words, `bstar` has a concrete `Peano`-certified linear-time 1-query solver (`#68`), and `Peano` proves neither wordwise nor point-specific equality | Illustrates the non-negotiable separation between `ℕ` truth and `Peano` provability |
+| O09: no uniform oracle solver | **Completed unconditionally (`CircuitClosureCollapse.no_uniform_collapsing_solver` & `OraclePhysicalTransducer.no_uniform_class_collapsing_solver_unconditional`, `#74`):** no single oracle program `e` decides `OracleCircuit.Sat A` across all collapsing oracles `A` ( whether `Sat A ∈ P^A` or full class collapse `NP^A ⊆ P^A`), even with oracle-dependent clocks `(c_A, k_A)` | Proved unconditionally without `[Consistent Peano]` |
+
+The internal PA existence proof needs uniform family theorems because its
+least proof code can be nonstandard. An external noncertification contradiction
+can sometimes use numeralwise PA theorems after selecting an actual standard
+least code; it should not be burdened with unnecessary uniformity assumptions.
+The follow-up proposes a consistency switch that avoids syntactic self-reference.
+Its finite binary-language core, finite automata, PR-preserving membership,
+actual code compiler, elementary exponential domination, and internal least-proof
+lemmas are now checked. `ConsistencySwitch.switch_theorem` proves the generic
+PA implication with the actual uniform-family and equality-transport PA proofs
+as explicit inputs; its translated HA consequences are also checked. The new
+`LanguageTransport.ordinary_switch` discharges both transport inputs for its
+actual ordinary-language certificate. The new comprehension and diagonal reduction derive the baseline and defeat obligations from family solvability and output exclusivity.
+The generic bounded-input-length version additionally requires the PA prefix
+condition. `PatternLanguage` discharges that condition for its actual coded
+test-word family. The preceding square pass closes the actual uniform internal square-table solver and
+`ArithmeticSquareExecution.ordinary_switch` supplies the raw ordinary-language
+instance under PA consistency alone. Literal supported certificate syntax is
+now proved for the same matrix/candidate meaning. A distinct witness-stage switch
+now has PR membership and its own complete PA theorem.
+The oracle instance remains unproved: the tagged PR bounded-acceptance predicate
+is implemented, but its real exponential machine clock, collapse/finite-table
+solver, and uniform PA interpreter/schedule proofs remain. `OracleFiniteSchedule` now supplies the actual external finite loop
+and robustness proof; `OracleLimit`'s stabilization auxiliaries are unnecessary
+for this fixed-p construction. Neither the ordinary compiler's runtime theorem
+nor PR oracle membership supplies the baseline's exponential simulation cost.
+
+## Effective extraction and open questions
+
+| Claim | Result of this attempt |
+|---|---|
+| N01: computable no-counterexample interpretation of a PA proof | **Completed (`KreiselNCI`, `#53`):** operational `Nat.Partrec.Code` controller `nciControllerOfCode` (`#[]` axioms) / `nciControllerCode` (`Classical.choice`-free) defeating every total recursive challenger for any `Peano`-proved `𝚺₂` sentence (`sat_kreisel_nci`) |
+| Challenged success need not be global correctness | `Challenge.defeats_every_challenger`, `challenged_success_is_not_global`, and `KreiselNCI.obstructionOracleController_range_true_but_pa_uncertifiable` (`N02`) prove semantic challenge success / finite range does not yield a `Peano`-provable certificate |
+| Least-counterexample search cannot be a total refuter if a correct candidate exists | `certificate_excludes_total_refuter` and concrete instances checked |
+| N03: extract a global PA certificate from PA E | **Still unresolved for ordinary SAT.** `SATCandidateCombiner` (`#51`) and `KreiselNCI.ordinaryQ1_of_pa_certified_nci_rectangle` derive a `Peano` SAT certificate from any single `Peano`-proved finite rectangle/disjunction cover, while obtaining that `Peano` finite cover from bare `Peano ⊢ satExists` remains the open `OrdinaryQ1` question (`#45`) |
+| §8.2 finite-testing converse | **Completed (`MinskyPartrec` + `SATPerturbation`, `#55`):** `satCheck_hasPerturbationCompilers` discharges `CounterexampleSearch.HasPerturbationCompilers` for polynomial-clocked `satWord` `BinaryMachine` candidates (`satCandidateCheck_has_bound_iff_not_inP`, `satCheck_correctness_computable_iff_not_satExists`, and conditional `p_ne_np_iff_satCheck_of_correspondence` without assuming `P = NP` or `P ≠ NP`) |
+| N04/N05: universal witness search and timeout | **Completed (`SATUniversalSearch`, `#52`):** counted `MovingPacketSimulator` universal witness search `universalSearchCode` and certificate-justified timeout decider `timeoutSearchCode`, keeping object-level `OrdinaryQ4` (`#48`) explicitly separate |
+| Q1–Q4 for ordinary SAT | **Not resolved (`#45`–`#48` remain open).** `SATQuestions` defines neutral `OrdinaryQ1`–`OrdinaryQ4 : Prop` and proves their logical equivalences and `R01`–`R03` characterizations without claiming unconditional truth or falsity; relativized `Q1`–`Q4` failures (`O07`, `#73`) do not settle ordinary SAT |
+
+The one-query example does not prove that every no-counterexample functional
+has infinite range, or that no other extraction method can succeed. It only
+refutes the inference from success at the selected challenge to that output's
+global correctness.
+
+## Verification and trust
+
+The current snapshot passes **1,627 strict build jobs**, audits
+**36,742 owned declarations** across **321 proof/support modules** (`322` total
+`PNP/*.lean` files including `PNP/AxiomAudit.lean`), and passes all **eight
+audit regressions**. Only `propext`, `Classical.choice`, and `Quot.sound` occur
+in the transitive axiom closure, and a standalone three-tier `Lean.collectAxioms`
+audit confirms zero axioms (`#[]`) on all pure AST/Code/evaluator/controller
+definitions, `Classical.choice`-freedom on finite-table/prenex/NCI/constructive-Kannan/Razborov–Rudich
+bridges, and `!Lean.isNoncomputable` on blueprint/translation/normalizer
+maps. Source hashes are recorded in `verification.json` and `verification/`.
+Earlier Waves 0–4 (`1,606` jobs, `26,820` declarations in `300` modules),
+normal-form (`1,407` jobs, `5,944` declarations in `102` modules), and
+square (`1,391` jobs, `5,198` declarations in `86` modules) counts below are
+historical snapshots. Strict builds, the environment-wide axiom audit and all
+eight audit regressions are required before packaging.
+
+The current environment-wide audit and follow-up results supersede the original
+124-named-declaration audit described below. Run `scripts/check.sh`; it imports
+every local module and fails on any transitive axiom outside the exact list
+`propext`, `Classical.choice`, `Quot.sound`. It covers private and generated declarations. Compilation treats warnings as
+errors, rejecting proof holes even in anonymous examples that do not remain in
+the environment. Regression tests exercise both protections, including imported
+unused private axioms. Current counts and hashes are recorded in `verification.json`.
+
+### Original snapshot
+
+`./scripts/check.sh` completed successfully on 8 October 2026. The full Lake
+build succeeded (1,256 jobs, including cached dependencies). The axiom audit
+covered 124 explicitly named project definitions and theorems and found only
+`propext`, `Classical.choice`, and `Quot.sound`. The project contains no added
+axioms or proof holes.
+`PNP/AxiomAudit.lean` prints the transitive axioms of all explicitly named
+project definitions and theorems. Standard metatheoretic axioms are visible;
+proofs in HA are not inferred merely because Lean uses classical logic.
+
+The imported formalization is pinned to Foundation commit
+`1fb01b72de546e1b50821fd05b1314a8d958583f`, using Lean and Mathlib 4.34.0.
+The original generated archive was not available through the retrieved thread;
+this is a fresh implementation of checked components from the full transcript.
+
+Detailed correspondence audits are preserved as `oracle-audit.txt` and
+`computational-notes.txt` beside this file.
+
+## Counted machine and stronger raw-program pass
+
+`BinaryCounter` gives exact physical step counts, numerical decrement/zero
+correctness, composable exits and unchanged outside cells. `BinaryFuelProgram`
+combines initialization and repeated countdown into one finite 13-state program:
+from an isolated delimited `1^s0` field, exact runtime is `8*2^s+7*s+9`, returning
+to the same delimiter with `s+1` zeros. It is a subroutine, not a Boolean answer
+or a complete parser/simulator. The real countdown also visits every same-width Boolean assignment before
+halting, including the width-zero assignment (`BinaryAssignmentEnumeration`).
+A circuit callback is not inserted. `BinaryUnaryCopy` is a concrete restoring
+unary copier with exact cost `3*n*n+8*n+3` and explicit reserved-target-blank
+preconditions. The main counted universal simulator remains open.
+
+`ArithmeticEvaluationPersistence` and `ArithmeticPowerLaws` supply arbitrary-model
+successful-output uniqueness and explicit exponential domination.
+`ArithmeticRawProgramDiagonal` uses them to defeat all internally quantified
+polynomial clocks of each smaller raw program, and proves standard correspondence
+with the existing external family. `ArithmeticFiniteCollection` and
+`ArithmeticRectangularSupport` collect the internal finite support; the actual
+rectangular rows/residual/execution proofs yield uniform linear solver existence.
+`ArithmeticRawProgramSwitch` discharges all switch premises and obtains the
+existential-clock noncertification conclusion under PA consistency. The new
+matrix's negative-translated Heyting consequences are also proved.
+
+See `COUNTED.md` for the exact contracts, limits and remaining machine work.
+
+The final counted pass passes 1,426 strict build jobs, audits 6,785 owned declarations
+in all 121 proof/support modules, and passes all eight audit regressions. Only
+`propext`, `Classical.choice`, and `Quot.sound` occur in their transitive axiom closure.
+
+## Unary decoder prerequisite pass
+
+`BinaryUnaryCompare` proves a concrete restoring 24-state comparator with the
+proposed exact counts and arbitrary exit rows/exterior frames. The supplied
+sandbox candidate could not be retrieved; this is an independent implementation
+of the described algorithm. `BinaryUnaryIncrement` and `BinaryUnaryClear` prove
+all four compact-field updates, including moved delimiters, explicit reserved
+blanks and exact physical counts. `BinaryUnaryRecord` supplies common scans.
+
+`SquareShell` proves `walk n = Nat.unpair n` and intermediate coordinate bounds.
+`BinaryTableAssembly` supplies counted caller continuations in global
+coordinates. The 92-state `BinarySquareShell` computes an actual successor with
+count at most `20*(a+b+3)^2` while conserving the explicit record capacity.
+`BinaryUnpairDriver` accounts for source marking/restoration and all head travel
+around successful body traces. `BinaryUnaryUnpair` fully instantiates that body
+premise: one 101-state program restores the unary source and computes the actual
+`Nat.unpair` fields in at most `24*(n+3)^3` transitions, using n+1 supplied blank
+cells. Exact bounded execution and ordinary TM0/code bridges are checked.
+
+`SelectedListDecoder` proves PR optional selection and exact instruction, step
+and halt-observation agreement for every original numeric program code. It
+retains present-zero instructions, present-empty rows and the existing halt
+semantics. Its traversal/projection bounds are numerical work bounds. The
+physical optional selector and complete instruction decoder remain open, as do
+the packet parser, simulator tape operations/arena ledger, exponential baseline
+machine clock, oracle collapse and uniform PA oracle instance. See `DECODER.md`
+for exact contracts, provenance and remaining dependencies.
+
+The final decoder pass passes 1,436 strict build jobs and all eight audit
+regressions. Its environment-wide audit covers 7,318 owned declarations in 131
+proof/support modules and finds only `propext`, `Classical.choice`, `Quot.sound`.
+This adds ten modules and 533 declarations over the counted snapshot.
+
+## Physical optional selector pass
+
+The physical selector obligation recorded above is now closed.
+`PromotionSelectorCandidate` preserves the inline tables from the complete
+`source/selector-response.txt`. `BinaryUnaryPromotion` and
+`BinaryPreparedPredecessor` prove their exact tape transformations and physical
+counts; `BinaryEmptyPortAssembly` handles the unpairer's internal empty exit.
+`BinarySelectorDriver`, `BinarySelectorRestoration` and `BinarySelectorDecodeBlocks`
+prove the marked-index and arithmetic paths. `BinaryOptionalSelector.selects`
+instantiates them into the literal 265-state table, with no assumed machine body.
+It restores the index and exterior frames, resets scratch and distinguishes
+absent from present zero. Its exact recurrence and stated polynomial runtime
+are physical transition counts, with boundedRun/TM0/numerical-code bridges.
+
+`BinarySelectorIndexReset` proves three actual symbol-tag reset programs with
+new capacity C+I-a; the successful-row premise proves the next selector has
+sufficient reserve. `BinaryOpcodeClassifier` restores its unary field and
+classifies 0 through 5 versus at least 6 in at most 15 actual transitions.
+`DecoderResources` bounds numerical payloads and labels reachable from the
+original initializer without assuming a bound for arbitrary raw labels.
+
+Prepared input and reserved workspace remain explicit premises. The working
+code is consumed; an original program code needed for successor lookup must be
+saved separately. Full physical selected instruction dispatch, packet parsing,
+workspace preparation, target-tape operations, the universal runtime ledger,
+exponential baseline clock, oracle collapse and uniform PA oracle instance
+remain open. Earlier arithmetic/logical results are unchanged. `SELECTOR.md`
+gives exact contracts, the corrected predecessor call boundary, and next steps.
+
+The final selector pass passes 1,448 strict build jobs and all eight audit
+regressions. Its complete audit covers 7,719 owned declarations in 143
+proof/support modules and finds only `propext`, `Classical.choice`, `Quot.sound`.
+This adds twelve modules and 401 declarations over the decoder snapshot.
+
+## Counted instruction dispatcher pass (historical snapshot)
+
+The full response is preserved as `source/dispatch-response.txt`. Its supplied
+13-state copier and 2,610-state dispatcher are now physically verified. One
+missing closing bracket in the candidate's block list was repaired; no
+instruction rows changed. `BinarySelectedDispatch.dispatches` proves exact
+physical execution with every linking transition charged, and
+`intended_execution` discharges the original candidate contract. The proposed
+quartic bound `256*(e+q+4)^4` is a bound on actual moves/writes.
+
+The initial reserve is C>=3e+2. The saved program, actual supplied symbol, both
+frames and footprint are preserved; q is consumed and replaced by the returned
+label. Failure/halt clear the label. Active return validates even an empty
+successor row, clears its payload, and leaves the successor. Halt observes the
+actual symbol without successor lookup. Missing and present-zero codes remain
+distinct. Empty standalone exits yield no Boolean machine answer. Arbitrary
+caller rows are relocated by the builder and are not executed by the theorem.
+
+`DispatchSemantics` connects output tags to the original machine's halt and
+active-step semantics for every program number. This specification connection
+does not perform a target action. The complete simulator still needs packet
+validation/conversion and initialization, actual target-tape operations and
+symbol acquisition, workspace preparation, charged transfers, fuel integration
+and its full arena/runtime ledger. The exponential baseline machine, finite-table
+oracle collapse and uniform PA oracle internalization remain open.
+
+The full `./scripts/check.sh` passes 1,466 strict build jobs, audits all
+8,205 owned declarations across 160 proof/support modules, and passes
+all eight audit regressions. This adds 17 modules and 486 audited
+declarations over the selector snapshot. Independent read-only reviews found
+no defect in the new copier, assembly, layouts, branches, costs or semantics.
+
+## Prepared moving-packet pass (historical snapshot)
+
+`MovingPacketSimulator.intended_output` discharges the complete original
+candidate contract. No action, fuel, dispatch or loop premise is assumed.
+Both literal rotations take `5*ell+1` transitions. The counter excursion costs
+`2*d+6+counterCost`. The complete runtime is bounded by
+`(T+1)*(256*(2e+4)^4+7*(e+M+6)+9*width+31)` for every prepared configuration
+with `q<=e` and `M>=4e+2`, where `T` is the binary fuel value. Halting is observed
+before zero-fuel rejection. Only bounded output is reconstructed on terminal
+paths; the consumed old label need not be restored.
+
+The arbitrary frames remain the actual target tape, not uncharged storage.
+`intermediate_span` and `bounded_prefix_span` bound actual intermediate tape
+spans by initial prepared span plus the full budget. The existing enumeration
+and TM0 semantics agree with the same machine and count.
+
+The remaining ordinary external-input obligation is validation and charged
+conversion of `0 U(e) U(|x|) x U(s)` to the prepared tape, including cleanup and
+malformed inputs. No exponential baseline clock, baseline-plus-finite-table
+collapse, or uniform PA oracle schedule theorem follows yet. The earlier
+arithmetic, checker/extractor and external finite-schedule results remain closed.
+
+The full `./scripts/check.sh` passes 1,490 strict build jobs, audits all
+8,489 owned declarations across 184 proof/support modules, and passes all
+eight audit regressions. This adds 24 modules and 284 audited declarations
+over the dispatcher snapshot. Only `propext`, `Classical.choice`, and `Quot.sound`
+occur in the transitive axiom closure. Independent read-only reviews found no
+issue in the physical routines, composed output theorem, costs, or arena scope.
+
+## Ordinary-input initializer and exponential baseline pass (historical snapshot)
+
+`BinaryExternalInitialization.intended_initialization` proves the original
+complete `ExternalInitializerCandidate.IntendedInitialization` without added
+premises. The literal 484-state table is unchanged. Valid input
+`0 U(e) U(n) x U(s)`, with `n=x.length`, reaches the exact requested physical
+prepared configuration in
+
+```
+23e² + 33en + 10es + 6n² + 5ns + 175e + 108n + 43s + 299
+  + (if s=0 then 0 else 10e+14)
+```
+
+transitions, at most `32*(input_length+1)^2`. Every malformed ordinary input
+reaches an explicit false halt within `256*(input_length+1)^2` transitions.
+Allocation creates the reserve and fuel by actual moves and writes, and cleanup
+physically erases every nonblank parser marker. Blank-padding congruence then
+preserves the same trace count and actual tape. It provides no free nonblank
+storage. The rotation generators are instantiated through the new containing
+table's actual lookups and return addresses.
+
+`BinaryBooleanize` preserves valid active source steps and adds exactly one
+terminal Boolean write, using the old source length for active-successor
+validity and retaining opcode-zero halt semantics. Literal table assembly and
+the charged ready transfer compose this with the prepared kernel.
+`BinaryExternalDecider.intended_baseline` proves the original
+`ExternalInitializerCandidate.IntendedBaseline` unconditionally:
+
+```
+evalCode baselineCode y (2^(5*y.length+18))
+  = some (BoundedAcceptance.baseline y)
+```
+
+for every ordinary external word. `actual_moves` gives the same bound in
+ordinary TM0 semantics with a physical Boolean head and halt; `prefix_span`
+bounds every actual execution prefix by input length plus the clock plus one.
+The full 3,402-state baseline table is unchanged. No earlier dispatcher or
+prepared-kernel proof source was modified.
+
+The full `./scripts/check.sh` passes 1,526 strict build jobs, audits all
+8,963 owned declarations in 220 proof/support modules, and passes all eight
+audit regressions. This adds 36 modules and 474 audited declarations over the
+prepared-simulator snapshot. Only `propext`, `Classical.choice`, and `Quot.sound`
+occur in the transitive axiom closure. Independent read-only reviews found no
+defect in allocation, packet construction, rotations, cleanup, aggregate
+initialization, or final scope.
+
+The finite-table oracle-SAT evaluator, its one-query reduction, the actual
+baseline-plus-finite-table collapse, and uniform PA oracle internalization
+remain open. The completed ordinary-language switches and numerical
+checker/extractor retain their earlier scopes. No P-versus-NP result follows.
+
+## Returning-call and physical one-query pass
+
+`BinaryFramedCall.intended_return` discharges the unchanged original supplied
+returning-call contract for arbitrary nonempty source programs, caller exit rows,
+result symbols and exterior frames. If the actual source halts in `t≤H` steps,
+the literal compiled machine returns its Booleanized answer, erases the whole
+copied input and scratch interval, restores the original caller head position,
+and preserves both frames in at most `20*(H+n+2)` transitions. The paired-cell
+invariant includes the empty-input marked blank cell and the extra right guard.
+It neither validates malformed prepared layouts nor provides a timeout mechanism.
+
+`BinaryFramedWeighted`, `BinaryFramedCounts`, and `BinaryFramedExact` prove the
+exact count in terms of actual source opcodes:
+
+```
+2H+4 + 3*tL+5*tR+tW + 2*left_length + 8*visited_width + 2*left_guard + 9.
+```
+
+The guard/interval ledger turns this into the proposed bounds. Exact ordinary
+TM0 transitions are exported. The compiled baseline has exactly 17,040 rows.
+`BinaryFramedUnion.common_guard` proves that `2^(5N+19)` suffices for every
+reserved-union query of length at most `N`, provided the actual guarded call
+layout has already been prepared. No preparation cost is silently omitted.
+
+`BinaryUnionDecider` proves the literal prefix-dispatched baseline-plus-reserved
+finite-table program correct within `2^(5n+19)` on all ordinary words. The
+successful Boolean halt is explicitly preserved under relocation. The existing
+finite-table compiler remains noncomputable in Lean, so this result provides
+fixed-table machine existence, not an executable uniform table compiler.
+
+`OracleOneQuery.intended_query` discharges the unchanged original one-query
+contract for every `e,a,b,A,x`. All writes, moves, scans and head restorations
+are actual instructions. The singleton query is exactly
+`BoundedAcceptance.encode e x (a*x.length+b)`, and the correct oracle answer
+halts after exactly `(3*a+11)*x.length+3*e+3*b+20` transitions. Parameter-zero
+and empty-input cases are included. Names, addresses and reference ranges are
+proved for the actual parameter-generated program.
+
+`OracleOneQueryApplication` supplies a concrete coded oracle reduction at clock
+`(3*a+3*e+3*b+31)*(n+1)`, with its singleton transcript retained at that larger
+budget. Its SAT specialization still requires an actual ordinary program
+correct on all circuit input words, including malformed words, at `2^(a*n+b)`.
+The one-query construction and runtime are fully discharged; that ordinary
+circuit solver is the remaining computational premise.
+
+The new candidates required only quoting Lean's reserved `prefix` identifier
+and spacing `!=` after a field projection. Generated instructions, contracts,
+encodings and proposed costs are unchanged. Existing closed machine and logical
+proofs remain unchanged. The full `./scripts/check.sh` passes 1,556 strict build
+jobs, audits 9,604 owned declarations across 250 proof/support modules, and
+passes all eight audit regressions. This adds 30 modules and 641 audited
+declarations. Only `propext`, `Classical.choice`, and `Quot.sound` occur in the
+transitive axiom closure. Independent reviews found no material defect in the
+complete framed-call or one-query/reduction tracks.
+
+Remaining: physical long-guard workspace preparation, a restoring reader of
+physical Boolean fields, counted circuit parsing/gate evaluation, and an
+assignment loop containing actual evaluation calls. These must construct the
+ordinary exponential-time `V_S`. The prospective ledger's linear-exponent
+arithmetic is proved, but no corresponding execution is inferred. Full
+finite-table collapse and uniform PA oracle internalization remain unproved.
+No P-versus-NP conclusion is claimed.
+
+
+## Returning physical Boolean-field reader pass
+
+The unchanged 53-state candidate now satisfies both original contracts:
+`IndexedBoolReader.intended_read` and `intended_bound`. For every prepared
+unary index I, physical Boolean word x, arbitrary caller exit rows and exterior
+frames, the reader restores the literal initial tape and head and returns at
+27/39/51 according as `x[I]?` is absent/false/true. The anchor remains blank;
+these are subroutine control-flow ports, not successful Boolean-output halts.
+
+For k=min(I,|x|), actual execution costs exactly
+`4*I*k+k*k+23*k+2*I+7 ≤ 5*I^2+25*I+7 ≤ 8*(I+2)^2`.
+The forward proof commits an index marker only after moving a real source bit;
+reverse traversal restores one marker and shifted bit per iteration. Equality
+I=|x|, out-of-range I, index zero and empty words are included. Exact TM0 and
+numerical prepared-run bridges are proved. There is no ordinary-input reader
+initializer, and neither the gap nor the unary index is allocated by this table.
+
+`BinaryFramedCapacity.fixed_capacity` applies the existing common-guard theorem
+with a padded blank right frame. Every query of length at most N returns to
+exactly the same cleared workspace, in at most `20*(2^(5*N+19)+N+2)` actual
+transitions. Both prepared and final regions have fixed capacity, including
+empty queries. This establishes reusable cleanup, not a loader.
+
+The complete `Confined` trace certifies every intermediate state and constant
+finite tape span. `IndexedBoolReaderPhysical.physical_prefix` proves signed head
+positions stay in `[0,I+3+min(I,|x|)]` for every actual prefix, including an empty
+left frame; neither exterior frame is visited. This is proved phase by phase,
+not inferred from endpoint restoration.
+
+The full `./scripts/check.sh` passes 1,573 strict build jobs, audits all 9,934
+owned declarations across 267 proof/support modules, and passes all eight
+regressions. This adds 17 modules and 330 declarations. The only axioms found
+are `propext`, `Classical.choice`, and `Quot.sound`. Independent reviews found no
+material defect in the reader, signed confinement, or fixed-capacity results.
+
+Remaining (at the reader snapshot): a charged loader from the cleared region,
+actual circuit parsing and gate evaluation on persistent fields, and the
+assignment/evaluation loop needed for ordinary exponential-time `V_S`.
+
+## Waves 0–4 completion pass (33 additive modules)
+
+All 267 baseline proof/support modules above are preserved byte-for-byte intact.
+Thirty-three additive modules (`89,246` lines, `+16,886` audited declarations)
+resolve the architectural decision (`docs/ARCHITECTURE_DECISION.md`, `#8`),
+complete the circuit-closure oracle hierarchy and relativized counterexamples
+(`#63`, `#64`, `#67`–`#70`, `#72`–`#74`), complete the constructive Heyting,
+primitive-recursive proof-predicate, symbolic normalizer/extractor, register
+compiler, slow-program, Kreisel `NCI`, SAT combiner, universal witness search,
+and perturbation-compiler tracks (`#9`, `#11`, `#44`, `#49`–`#58`, `#75`), and
+formalize neutral equivalence bridges for the open ordinary SAT questions
+(`#45`–`#48`):
+
+* **Wave 0 (`HFSWordTable`, `ArithmeticOracleCore`, `ExistentialClockErasure`):**
+  Choice-free HFS word tables and `#[]`-axiom `wordRank`/`wordUnrank`; uniform
+  `𝗜𝚺₁`/`Peano` 2-tape `OracleTapeMachine` semantics, trace uniqueness, and
+  certification transport under `Peano`-provable wordwise oracle equality (`O04`,
+  `#67`); constructive `LJ` double-negation erasure for visible-`∃ c k`
+  `PrenexBounded` raw-program certificates (`#57`).
+* **Wave 1 (`CircuitClosureOracle`, `CircuitClosureCollapse`,
+  `ArithmeticCircuitClosure`, `SATCertificate`, `HeytingKleeneSlash`,
+  `ReifiedPartrec`, `ComputablePeanoProof`, `ConstructivePrenex`,
+  `ComputableTableCompiler`, `RawProgramSwitchSyntax`, `BinaryBlock`,
+  `RegisterMachineBlock`):**
+  Primitive-recursive circuit-closure baseline `CircuitClosureOracle.bstar` by
+  strict query-length descent (`#63`, distinct from `BoundedAcceptance.baseline`);
+  external `(3 * encodeTableNat S + 31) * (|x| + 1)` 1-query collapse (`#64`) and
+  uniform `Peano` 1-query collapse over internal HFS tables (`#68`); monotone
+  bit-codec `satWord`, `PrenexBounded` `satCert`, `R01`–`R04`, and `Primrec`
+  Cook-Levin reduction (`#44`); Kleene-slash numerical existence, disjunction
+  property, and `OpenHeyting` equivalence (`#49`); `#[]`-axiom `PrimrecAST`,
+  `checkProofPeanoAST`/`Nat`/`Code`, `substNumeralNat`, and computable
+  `toBlueprint`/`checkProofBlueprint` (`#56` Pt 1); choice-free prenex normalizer
+  (`#58` Pt 1); choice-free `|x| + 1`-step external table compiler (`#75`);
+  `PrenexBounded` raw-program switch syntax (`#57`); relocatable `BinaryBlock`
+  and `RegisterMachineBlock` compilers (`#9`).
+* **Wave 2 (`OracleComplexityClasses`, `OracleCircuitVerifier`, `MinskyPartrec`,
+  `SATPerturbation`, `ArithmeticRegisterExecution`, `NumericHeytingTranslation`,
+  `NumericValidatorCode`, `SATQuestions`, `PrimitiveProofPredicate`,
+  `ArithmeticOracleSchedule`, `OracleRawProgramLimit`):**
+  Physical `InPA`/`InNPA`, `(T + 1)`-gate verifier compilation, `LocalValid`
+  gate-witness checking (`#11`), and physical `inNPA_satBool` (`#72` Pts 1–2);
+  `Partrec`-to-register halting compilation and §8.2 `HasPerturbationCompilers`
+  for polynomial-clocked `satWord` `BinaryMachine` candidates (`#55`); uniform
+  `Peano` register execution (`#54` Pt 1); `Primrec₂ validHeytingProof` (`44`-case
+  completeness) and `Partrec` proof-code transformers (`#50`); `#[]`-axiom
+  `validRawCode` (`#58` Pt 2); neutral `OrdinaryQ1`–`OrdinaryQ4` definitions and
+  conditional equivalences (`#45`–`#48`); uniform `Peano` equivalence for
+  `checkProofBlueprint` (`#56` Target 1) and symbolic `normalizedCertificateCode`
+  (`#58` Crit 1); specified-clock PA oracle switch (`#69`); and 3-field
+  `OracleLimit` all-clock PA defeat (`#70`).
+* **Wave 3 (`ExtractorNumeral`, `SlowProgram`, `OracleCounterexample`,
+  `OraclePhysicalTransducer`):**
+  `#[]`-axiom `extractorCode` and `extractorCodeNumeral` equal to
+  `NumericSearchTotalizer.extract` (`#58` Pt 3); concrete `e_slow` for
+  constant-false with `Peano`-provable `∃ c k` polynomial bound and
+  non-certifiable standard `(c, k)` under `[Consistent Peano]` (`I.10`, `#54`);
+  same-oracle relativized counterexample `counterexampleOracle` establishing
+  `O05`, `O06`, simultaneous `Q1`–`Q4` failure `O07`, and extensional vs.
+  `Peano`-provable oracle equality separation `O08` under `[Consistent Peano]`
+  (`#73`); physical 2-tape Cook-Levin oracle tableau transducer proving
+  `InPA A (satBool A) ↔ ∀ L, InNPA A L → InPA A L` (`#72` Pt 3) and unconditional
+  class-level non-uniformity `O09` (`#74`).
+* **Wave 4 (`KreiselNCI`, `SATUniversalSearch`, `SATCandidateCombiner`):**
+  Operational `#[]`-axiom `nciControllerOfCode` / choice-free `nciControllerCode`
+  defeating every total recursive challenger (`N01`, `#53`); counted
+  `MovingPacketSimulator` universal witness search `universalSearchCode` and
+  certificate-justified timeout decider `timeoutSearchCode` (`#52`); `Primrec`
+  `combineCandidates` with uniform `Peano` branch execution deriving a `Peano`
+  SAT certificate from any single `Peano`-proved finite rectangle/disjunction
+  cover (`#51`).
+
+### Explicit scope and honesty boundaries (`AGENTS.md`)
+
+1. **Ordinary `P vs NP` and `OrdinaryQ1`–`OrdinaryQ4` (`#45`–`#48`) remain open:**
+   No theorem resolves ordinary `P = NP`, `P ≠ NP`, `N03` finite-cover extraction
+   from bare `Peano ⊢ satExists`, or object-level `Peano ⊢ satExists → Polytime(↑U)`.
+2. **Five distinct modalities:** Truth in `ℕ`, `Peano` provability,
+   `StandardRoot.Heyting` provability, computability (`Primrec`/`Partrec`), and
+   counted physical `BinaryMachine` / `OracleTapeMachine` steps are kept strictly
+   separate throughout.
+3. **Baseline oracle distinction (`bstar ≠ BoundedAcceptance.baseline`):** The
+   oracle collapse and counterexample theorems (`#63`, `#64`, `#68`–`#70`, `#72`–`#74`)
+   use `CircuitClosureOracle.bstar`; `BoundedAcceptance.baseline` is unchanged and
+   its physical `V_S` collapse route (`#65`, `#66`, `#10`) plus syntactic oracle
+   self-reference (`#71`) are retired as not-planned alternatives.
+4. **Optional follow-up boundaries:** `#56` Target 2's optional raw-`Fixpoint`
+   `Heyting` `∼∼` route (not needed by `PrenexBounded` certificates) and internal
+   `Peano` arbitrary-width mixed-word trie compilation beyond `#75`'s external
+   compiler and `#68`/square/rectangular internal compilers remain optional
+   refinements.
+
+The full `./scripts/check.sh` passes **1,606 strict build jobs**, audits all
+**26,820 owned declarations** across **300 proof/support modules**, and passes all
+**eight audit regressions**, with only `propext`, `Classical.choice`, and
+`Quot.sound` in the transitive axiom closure.

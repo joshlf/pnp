@@ -1,0 +1,459 @@
+**The reported results substantially change the remaining work: the abstract PA/Heyting arguments no longer need to wait for a full constructive witness-extraction development.** The main unresolved applications now concern the arithmetic representation of computations and, for the complexity counterexamples, a few specific runtime theorems.
+
+I have not independently checked the new sources or rerun the reported build. Below, \(H\) denotes the project’s concrete `Heyting` theory. The additional constructions are mathematical proof sketches, not newly verified Lean results.
+
+There are several ways to reduce the remaining workload. The most useful are:
+
+1. Finish translation erasure for a restricted syntactic class, independently of SAT.
+2. Obtain a complete automata counterexample without any universal machine.
+3. Diagonalize against **explicitly clocked candidates** first, postponing the stronger unnamed-bound theorem.
+4. Separate the cost of the diagonal construction from the cost of the solver whose existence it establishes.
+
+## 1. The next proof-theoretic target is syntactic, not computational
+
+The new `NegativeCertificates` theorems already address arbitrary actual arithmetic matrices. Consequently, the following restricted bridge would make many of them usable without developing a machine model first.
+
+### Target: erase the translation of a prenex Π₁ matrix
+
+Let
+
+\[
+A(w)=\forall z_1\cdots\forall z_r\,\delta(w,z_1,\ldots,z_r),
+\]
+
+where \(\delta\) has only bounded quantifiers. Write \(A^{\mathrm i}\) for its faithful intuitionistic reading and \(A^{\mathrm N}\) for its negative translation.
+
+The target is an actual \(H\) derivation of
+
+\[
+\boxed{
+\forall w\,
+\bigl(A^{\mathrm N}(w)\leftrightarrow A^{\mathrm i}(w)\bigr).
+}
+\tag{1}
+\]
+
+The standard negative-translation argument uses decidability of arithmetic atoms and preserves universal quantifiers; these are precisely the ingredients needed here. [Carnegie Mellon University](https://www.andrew.cmu.edu/user/avigad/Papers/dialect.pdf)
+
+**Proof plan.** Prove, structurally, that bounded arithmetic formulas are decidable in \(H\), and that their negative translations are equivalent to their faithful readings. Bounded quantification uses finite induction. Then lift that equivalence through the leading universal quantifiers.
+
+Once (1) is available, the completed results give, for
+
+\[
+E=\exists w\,A^{\mathrm i}(w),
+\]
+
+the intended unwrapped statements:
+
+\[
+H\vdash E
+\quad\Longleftrightarrow\quad
+\exists w\in\mathbb N\
+\mathrm{PA}\vdash A(\overline w),
+\]
+
+and
+
+\[
+H\vdash\neg\neg E\to E
+\quad\Longleftrightarrow\quad
+\exists w\in\mathbb N\
+\mathrm{PA}\vdash
+(\exists v\,A(v))\to A(\overline w).
+\]
+
+This would complete an important generic theorem family even before its SAT instantiation.
+
+### A qualification about the hierarchy predicate
+
+**Use an explicit prenex class, not merely “classically equivalent to a Π₁ formula.”**
+
+For example,
+
+\[
+(\forall x\,P(x))\lor(\forall y\,Q(y))
+\]
+
+is classically equivalent to
+
+\[
+\forall x\,\forall y\,(P(x)\lor Q(y)),
+\]
+
+but that equivalence is not generally intuitionistically reversible. A classical prenex conversion cannot silently serve as the required \(H\)-equivalence.
+
+Thus the bridge should either consume a syntactically prenex formula or consume an already-proved \(H\)-equivalence to one. This is especially important when a library distinguishes a broad arithmetic hierarchy from a prenex hierarchy.
+
+**Remaining SAT obligation:** subsequently prove that the chosen SAT certificate is \(H\)-equivalent to a matrix covered by (1). That is a separate theorem; it need not hold up the generic bridge.
+
+---
+
+## 2. A complete automata counterexample can avoid diagonalization altogether
+
+There is an even simpler milestone than the finite-language construction we have been pursuing.
+
+Let
+
+\[
+\operatorname{FirstBad}(p)
+:=
+B(p)\land\forall q<p\,\neg B(q),
+\]
+
+where \(B\) is the actual PA contradiction-proof predicate.
+
+Define the unary language
+
+\[
+L=\{\,0^p:\operatorname{FirstBad}(p)\,\}.
+\tag{2}
+\]
+
+Classically, \(L\) is either empty or a singleton.
+
+### Proposed theorem
+
+Assuming PA is consistent,
+
+\[
+\boxed{
+\mathrm{PA}\vdash
+\text{“some finite automaton recognizes \(L\)”},
+}
+\tag{3}
+\]
+
+but for every particular encoded finite automaton \(d\),
+
+\[
+\boxed{
+\mathrm{PA}\nvdash
+\text{“\(d\) recognizes \(L\)”}.
+}
+\tag{4}
+\]
+
+This requires neither arbitrary-machine execution nor polynomial-time analysis.
+
+### Why PA proves existence
+
+PA reasons by cases.
+
+If no contradiction proof exists, \(L\) is empty and the rejecting automaton recognizes it.
+
+Otherwise, the already-formalized least-proof theorem supplies \(p\), and
+
+\[
+L=\{0^p\}.
+\]
+
+An explicit singleton-language compiler supplies a finite automaton for that word. The report already describes an executable compiler for arbitrary finite word lists.
+
+The internal theorem needed is uniform in \(p\), but its construction is elementary: a chain of states that counts exactly \(p\) zeros, together with a rejecting sink.
+
+### Why no particular automaton can be certified
+
+Fix an actual automaton \(d\) with \(s\) states.
+
+The relevant finite-state lemma is:
+
+> If an \(s\)-state automaton accepts any word, it accepts some word of length less than \(s\).
+
+Choose a shortest accepted word. Its state path cannot repeat a state, because deleting the intervening cycle would produce a shorter accepted word. Mathlib already provides DFA evaluation and pumping infrastructure for the external version of this argument; finite state types must be supplied explicitly. [Lean Community](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Computability/DFA.html)
+
+Now suppose PA proves that this particular \(d\) recognizes \(L\). If a contradiction proof exists, \(L\) is nonempty, so \(d\) accepts some \(0^q\) with \(q<s\). Correctness implies \(B(q)\). Therefore PA proves
+
+\[
+\operatorname{Recognizes}_L(\overline d)
+\to
+\left[
+(\exists p\,B(p))
+\to
+\exists q<\overline s\,B(q)
+\right].
+\]
+
+The completed finite-proof obstruction excludes the supposed certification.
+
+### Why this is worth doing
+
+This would produce a full theorem about a recognizable language and an actual finite computational device:
+
+> **PA proves that a recognizer exists, but cannot certify any named recognizer.**
+
+Under consistency, the language is actually empty. Its arithmetic presentation—not its extensional difficulty—creates the obstruction.
+
+The result is deliberately restricted to finite automata. **It does not exclude a PA-certified general program for \(L\), polynomial-time or otherwise.** A general program can inspect proof codes without having to encode the relevant cutoff into finitely many states.
+
+### Narrow implementation requirements
+
+The remaining pieces are coded DFA evaluation, uniform singleton compilation, the short-accepted-word lemma inside PA, and internal recognition formulas. Mathlib’s `DFA` is a suitable semantic target, but an arithmetic encoding should use explicit finite transition and acceptance tables rather than arbitrary Lean functions and sets. [Lean Community](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Computability/DFA.html)
+
+This appears substantially smaller than completing either final complexity counterexample.
+
+---
+
+## 3. Explicit clocks remove the first-fast-run search
+
+For the stronger finite-language project, the previous construction diagonalized against a **program whose polynomial bound remained existential**. That is why it needed first-fast-run searches and exponential domination.
+
+A cheaper intermediate theorem can diagonalize against **program-and-clock pairs**.
+
+### Fix the weaker—but still significant—target
+
+Enumerate triples
+
+\[
+w=(e,c,k).
+\]
+
+Let \(\widehat M_w(x)\) run \(e\) for at most
+
+\[
+c(|x|+1)^k
+\]
+
+actual machine steps and return its Boolean answer, with a fixed default such as false for timeout or invalid output.
+
+The distinction between this bounded simulation and `Nat.Partrec.Code.evaln` matters. Mathlib documents `evaln` as an approximation that bounds encountered numerical values; it is not a count of ordinary machine steps. [Lean Community](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Computability/PartrecCode.html)
+
+### A finite family with an immediate disagreement
+
+For \(w<p\), choose distinct test words
+
+\[
+x_{w,p}=1^w0^{p+1}.
+\]
+
+Define
+
+\[
+L_p=
+\{\,x_{w,p}:w<p
+\text{ and }\widehat M_w(x_{w,p})=\mathrm{false}\,\}.
+\tag{5}
+\]
+
+All other words are rejected.
+
+For every \(w<p\),
+
+\[
+\chi_{L_p}(x_{w,p})
+=
+\neg\widehat M_w(x_{w,p}).
+\tag{6}
+\]
+
+There is no search for a first fast run. Each candidate is tested once under its supplied clock.
+
+The construction has the needed properties:
+
+**Explicit finite support.** A bounded loop through \(w<p\) computes the complete accepted-word list.
+
+**Prefix agreement.** Every possible accepted word has length at least \(p+1\), so the language agrees with the empty baseline on shorter words.
+
+**Uniform defeat.** If \(e\) really decided \(L_p\) within the supplied clock, its bounded answer would be correct on \(x_{w,p}\), contradicting (6). A timeout cannot rescue a certificate: the certificate itself requires successful halting within that clock.
+
+**Uniform solver existence.** Compile the computed finite list into its finite-state recognizer, then into the chosen ordinary machine model.
+
+Apply the already-checked consistency switch, using \(p\) as the least contradiction-proof code.
+
+### Proposed intermediate complexity theorem
+
+For the resulting language \(L_{\mathrm{clk}}\),
+
+\[
+\boxed{
+\mathrm{PA}\vdash
+\exists w\,C_{L_{\mathrm{clk}}}(w),
+\qquad
+\forall w\in\mathbb N\
+\mathrm{PA}\nvdash C_{L_{\mathrm{clk}}}(\overline w).
+}
+\tag{7}
+\]
+
+Here \(C_L(w)\) is the full certification of a specified program **and specified polynomial bound**.
+
+This already reproduces the original existence-versus-certification gap for an ordinary decision problem with polynomial-time solutions. The reported `NegativeCertificates` theorem immediately excludes the existential with negatively translated matrix; the faithful version follows once the bridge in section 1 applies.
+
+### What it does not prove
+
+It does **not** establish
+
+\[
+\forall e\in\mathbb N\
+\mathrm{PA}\nvdash\exists c,k\,C_L(e,c,k).
+\tag{8}
+\]
+
+A PA proof with an existential bound need not provide a particular bound. The earlier I.10 work is exactly why this distinction cannot be ignored.
+
+The first-fast-run construction remains useful for (8). But it should not block completion of (7).
+
+---
+
+## 4. The same weakening makes the oracle family a finite computation
+
+The explicit-clock method also simplifies the oracle construction. It does not remove the baseline-collapse theorem, but it removes the open-ended scheduling and stabilization argument.
+
+Enumerate oracle program-and-clock pairs \(w_0,\ldots,w_{p-1}\). Construct the family oracle through **exactly \(p\) stages**, processing one pair at each stage.
+
+At stage \(i\), suppose the current oracle is the baseline plus an explicit finite table. Maintain the protection bound for earlier transcripts and test blocks.
+
+Choose a fresh test length \(n\) beyond that protection bound, large enough that
+
+\[
+c_i(|\phi_n|+1)^{k_i}<2^n,
+\tag{9}
+\]
+
+where
+
+\[
+\phi_n=\exists z\in\{0,1\}^n\,A(1z).
+\]
+
+The checked exponential-domination theorem becomes useful here. It only needs a verified polynomial bound on the encoding length of \(\phi_n\).
+
+Run the candidate for its supplied clock.
+
+- If it accepts, leave the fresh block empty.
+- If it rejects, insert an unqueried string in that block.
+- If it times out or returns invalid output, leave the oracle unchanged.
+
+**In every case, including timeout, protect the queried strings and the whole test block.**
+
+That last condition is important. Without protecting a timed-out run, a later oracle change might alter its transcript and make it halt within its bound in the final oracle.
+
+After \(p\) stages, the final explicit finite table preserves every failure. Each candidate either gives the wrong Boolean answer or fails its clock on its designated input.
+
+### What disappears
+
+For this weaker theorem, there is no need to prove that an infinite scheduler stabilizes or that a guarded limit defines membership. Membership simply computes the finite \(p\)-stage construction and consults its resulting table.
+
+Provided the bounded simulator and each stage operation are jointly primitive recursive, primitive recursion over \(p\) gives uniform primitive recursiveness.
+
+The uniform finite-table collapse theorem remains essential:
+
+\[
+\mathrm{PA}\vdash
+\forall S\,
+\text{“baseline plus finite table \(S\) admits a polynomial oracle-SAT solver.”}
+\]
+
+### Resulting scope
+
+The consistency switch would then yield
+
+\[
+\mathrm{PA}\vdash E_A,
+\qquad
+\forall w\in\mathbb N\
+\mathrm{PA}\nvdash C_A(\overline w).
+\tag{10}
+\]
+
+With the matrix-equivalence bridge, that is sufficient for counterexamples to the oracle-relative versions of **Q1, Q2, and Q3**.
+
+It is **not sufficient for Q4**, whose proposed solver may have only an existentially certified polynomial bound. Nor does it establish the stronger “no named program with any provable polynomial bound” conclusion.
+
+Thus the oracle project can have two explicit milestones rather than one all-or-nothing target.
+
+---
+
+## 5. The finite-language theorem needs less runtime infrastructure than the report’s shared plan
+
+This applies even to the original, stronger first-fast-run finite-language construction.
+
+**The algorithm that computes the diagonal language is not the algorithm claimed to run in polynomial time.**
+
+The diagonal language may be extremely expensive to evaluate from its defining predicate. PA proves that some other program—a finite-table recognizer—decides it efficiently.
+
+Consequently, the minimal infrastructure is:
+
+### An honest machine-step semantics
+
+Choose an ordinary finite-alphabet machine model. Define a jointly primitive-recursive bounded evaluator
+
+\[
+\operatorname{run}(e,x,t)
+\]
+
+that follows exactly \(t\) of that machine’s transitions, or reports earlier halting.
+
+The transition model itself must be appropriate for time complexity: arbitrary unbounded arithmetic operations cannot be treated as single steps.
+
+However, **the Lean-level or compiled interpreter implementing `run` need not have a polynomial-overhead runtime theorem** for this application. It is being used to define and reason about the language, not as its fast decider.
+
+### One small efficient compiler
+
+For a coded finite word list \(S\), construct a machine \(\operatorname{tableCode}(S)\). Prove uniformly inside PA that it returns the membership answer within
+
+\[
+a(S)(|x|+1)+b(S)
+\tag{11}
+\]
+
+steps.
+
+The coefficients may depend arbitrarily on \(S\). There is no need for \(a(S)\), \(b(S)\), or the compilation time to be polynomial in the length of \(S\): each compiled solver treats \(S\) as fixed.
+
+A DFA-based compiler is particularly suitable because the transition table becomes part of the machine’s fixed finite control. DFA evaluation is already expressed in Mathlib as folding the transition function over the input. [Lean Community](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Computability/DFA.html)
+
+### Arithmetic representation and transport
+
+The remaining internal obligations are correctness of the represented bounded evaluator, the finite-list construction, and transfer of solver correctness under the proved language equality.
+
+These are still substantive. But they do **not** require first building a general-purpose efficient universal interpreter, a polynomial-time compiler for all primitive-recursive functions, or a fast proof-checking machine.
+
+For the finite-language project, the only algorithm whose efficiency needs to be established is the finite-table solver. The proof predicate’s execution cost is also irrelevant to that solver’s runtime.
+
+The oracle baseline does need additional simulation bounds. That is a reason to keep it downstream of the ordinary finite-language theorem.
+
+---
+
+## 6. Effective witness extraction can now be obtained by search
+
+The report lists effective witness algorithms as still missing. The completed existence theorems mean that the algorithm need not follow the model-theoretic proof or compute its chosen countermodels.
+
+Suppose the source theorem is
+
+\[
+H\vdash\exists n\,A^{\mathrm N}(n)
+\Longrightarrow
+\exists n\in\mathbb N\
+\mathrm{PA}\vdash A(\overline n).
+\]
+
+Once proof checking and substitution are encoded, use this algorithm:
+
+> Check whether the input is a valid \(H\) proof of the indicated existential. If not, return a default. If it is, enumerate pairs \((n,q)\) until \(q\) checks as a PA proof of \(A(\overline n)\).
+
+The search terminates on every valid source proof by the completed theorem; it terminates immediately on invalid inputs. Thus it gives a total computable extractor at the metalevel.
+
+The same approach applies to the conditional witness rule. The checker’s target conclusion becomes
+
+\[
+H_0^{\mathrm c}\to A^{\mathrm c}(\overline n).
+\]
+
+Mathlib already provides partial-recursive codes, effective parameter specialization, and universal evaluation suitable for encoding such searches. This establishes a computability route, not a useful complexity bound. [Lean Community](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Computability/PartrecCode.html)
+
+**Do not infer that PA proves the extractor total.** Metatheoretic totality, internal provable totality, and primitive recursiveness are separate claims. What this removes is the need for a new realizability or normalization algorithm merely to obtain a computable extractor.
+
+---
+
+## Revised implementation order
+
+| Milestone | Why it should come next |
+|---|---|
+| **Prenex Π₁ translation erasure** | Converts the completed negative-matrix theorems into the intended generic certificate statements, independently of machine construction. |
+| **Least-proof singleton automata theorem** | Gives a full recognizer-existence/noncertification theorem with no universal machine or runtime theory. |
+| **Real-step bounded evaluator plus finite-table machine compiler** | Supplies the minimal computational infrastructure for both versions of the finite-language theorem. |
+| **Explicit-clock finite-language theorem** | Avoids first-fast-run searches while establishing the program-and-bound certification separation. |
+| **Original unnamed-bound finite-language theorem** | Reuses that infrastructure and adds the already-developed first-fast-run and domination arguments. |
+| **Oracle family, explicit clocks first** | Reuses finite transcript protection while postponing the stronger scheduler-based theorem and Q4 separation. |
+
+The main correction to the work plan is therefore **not to treat a general arithmetized complexity library as a prerequisite for every remaining result**. The abstract proof theory can be completed syntactically; the automata example needs only finite-state reasoning; and the ordinary finite-language counterexample needs a truthful bounded execution semantics plus one efficient finite-table compiler.

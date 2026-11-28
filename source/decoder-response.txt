@@ -1,0 +1,482 @@
+**I accessed the private repository and verified that current `main` is `f1733d476040681784eaa3a6cb0cbdd0ef67b0a6`.** I read `docs/COUNTED.md`, `docs/STATUS.md`, the README, and the relevant machine, copier, composition, observation, arithmetic-lookup, baseline, and raw-program-switch sources. I did not rerun the Lean build. 
+
+The most concrete next addition is a **restoring three-way unary comparator**. I constructed a 24-state table in your existing three-symbol machine format, derived exact transition counts, and tested it independently. It requires **no allocated destination or scratch cells**.
+
+A second useful reduction follows from the actual encoding: **the decoder need not compute square roots, and it need not compute the program’s length.** A square-shell successor algorithm computes `Nat.unpair` using comparison, increment, and clearing; selected-list traversal can check successor validity by testing whether that row exists.
+
+pnp-decoder-proposal.zip[Download the candidate table, proof contracts, and tests]([attachment unavailable]). The UnaryCompareCandidate.lean[Lean candidate]([attachment unavailable]) contains definitions and proposed propositions—not proved execution theorems. **It has not been compiled in Lean.**
+
+## 1. Source-inspected findings
+
+### The stronger arithmetic switch is genuinely closed at the stated quantifier order
+
+`ArithmeticRawProgramSwitch.rawCertificate` places `∃ c k w` inside the arithmetic formula, with `e` as its sole external parameter. Its `ordinary_switch` invokes the completed family solvability, all-clock defeat, and transport proofs; there is no remaining machine-family hypothesis in that theorem. I found no reason to reopen that branch. 
+
+### Two existing operational boundaries must govern the decoder
+
+`BinaryMachine.lookup` first performs optional program-row lookup and then optional symbol-cell lookup. `haltOutput` recognizes opcode zero independently of its successor; `step` requires an in-range successor for an active transition. `BinaryObservation` explicitly tests the halt-with-successor-999 case. A decoder that globally rejects malformed rows, or checks the successor before recognizing halt, would not implement this semantics. 
+
+The composition theorem has the appropriate narrower scope: `executes_linked` preserves a supplied sequence of **successful transitions**. It does not preserve every unsuccessful transition of an arbitrary table after concatenation. Consequently, it is suitable for linking verified decoder subroutines, but not for “simulating” an arbitrary target program by relocating its table into the simulator. 
+
+### The copier is useful, but allocation remains a separate operation
+
+`BinaryUnaryCopy.initial` supplies a source of \(n\) ones, a separator, \(n\) reserved target blanks, and a final delimiter. Its theorem proves the intended quadratic execution and restoration. A larger reserved blank area can contain that footprint, but the theorem does not create the reservation or move intervening data. 
+
+**I found no concrete defect in these inspected statements.** The following work addresses missing simulator operations, not corrections to those theorems.
+
+---
+
+## 2. Proposed next machine: restoring unary comparison
+
+### 2.1. Exact interface
+
+Prepare adjacent unary fields
+
+\[
+\square\;1^a\;\square\;1^b\;\square.
+\]
+
+The head starts on the first blank. The machine returns to that same blank with:
+
+- exit label \(21\) when \(a<b\);
+- exit label \(22\) when \(a=b\);
+- exit label \(23\) when \(a>b\).
+
+**The entire tape is restored**, including both operands, all three delimiters, and arbitrary exterior frames. The return value is a control label, not a Boolean tape output.
+
+Using your conventions:
+
+```lean
+def initial (a b : Nat) (l r : List Symbol) : Config :=
+  (enter, l, none,
+    List.replicate a (some true) ++ none ::
+      (List.replicate b (some true) ++ none :: r))
+```
+
+The target final configuration has exactly the same `TapeData`, with only the label changed.
+
+These are **blank-delimited working fields**, not the original packet’s zero-terminated fields `U(n) = 1^n 0`. Converting or copying packet fields into this layout remains a charged caller operation.
+
+### 2.2. Algorithm
+
+Temporarily replace matched ones by zero bits.
+
+At a loop boundary after \(i\) successful matches, the fields are
+
+\[
+0^i1^{a-i}
+\quad\text{and}\quad
+0^i1^{b-i}.
+\tag{1}
+\]
+
+The head is at the first cell of the left field, or its following delimiter if that field is empty.
+
+A matching iteration scans past the left markers, marks one left one, crosses to the right field, scans its markers, and marks one right one. It then returns to the left-field start.
+
+There are two terminal cases.
+
+**Left field exhausted.** Scan the right markers. An unmatched one means \(a<b\); its final delimiter means \(a=b\). Restore the right markers and then the left markers.
+
+**Right field exhausted.** The current attempt has already marked one additional left one. Therefore restore \(b\) right markers and **\(b+1\) left markers**, while preserving the remaining unmarked left suffix. This is the \(a>b\) case.
+
+That additional left marker is an important part of the terminal invariant.
+
+The artifact supplies the full table as `programWithExits ltRow eqRow gtRow`. Like your counter and copier, the execution contract stops on arrival at a caller-owned exit; it does not execute the exit row.
+
+### 2.3. Exact proposed counts
+
+One successful match from loop index \(i<\min(a,b)\) takes
+
+\[
+\boxed{2a+2i+6}
+\tag{2}
+\]
+
+transitions.
+
+The count includes every marker write, separator crossing, return move, and restart move. It is independent of the unmatched suffix of the right operand because that suffix is never visited during a successful match.
+
+Arrival at loop index \(i\), including the initial entry move, therefore takes
+
+\[
+\boxed{1+2ai+i^2+5i.}
+\tag{3}
+\]
+
+The terminal paths take
+
+\[
+6a+4 \quad\text{when }a\le b,
+\tag{4}
+\]
+
+and
+
+\[
+2a+4b+6 \quad\text{when }b<a.
+\tag{5}
+\]
+
+Combining these gives the exact total:
+
+\[
+\boxed{
+\operatorname{cost}(a,b)=
+\begin{cases}
+3a^2+11a+5,&a\le b,\\[2mm]
+2ab+b^2+2a+9b+7,&b<a.
+\end{cases}}
+\tag{6}
+\]
+
+A convenient uniform bound is
+
+\[
+\operatorname{cost}(a,b)\le4(a+b+2)^2.
+\tag{7}
+\]
+
+The cases \(a=0\), \(b=0\), and \(a=b=0\) use the same table.
+
+### 2.4. Small Lean proof decomposition
+
+The candidate file names four propositions, deliberately without asserting them:
+
+| Contract | Required result |
+|---|---|
+| `ShuttleContract` | Loop \(i\) to loop \(i+1\) in the count (2) |
+| `LeftEndContract` | Left-exhausted loop to restored `<`/`=` exit in (4) |
+| `RightEndContract` | Right-exhausted loop to restored `>` exit in (5) |
+| `ExecutionContract` | Initial configuration to fully restored final configuration in (6) |
+
+The proof approach can follow `BinaryUnaryCopy.shuttle`: prove scans and individual writes, concatenate with `BinaryCounter.executes_trans`, then induct over the number of remaining matches. The actual source already supplies that counted concatenation lemma and the count-preserving TM0 bridge. 
+
+Because the final raw `TapeData` equals the initial one, frame preservation is stronger than a separate assertion about untouched exterior cells. A useful supplementary invariant says the head never crosses the two outer delimiters.
+
+### 2.5. Independent test evidence
+
+The table passed:
+
+- all \(4{,}225\) pairs \(0\le a,b\le64\);
+- all \(6{,}561\) combinations of \(0\le a,b\le8\) and every two-cell exterior frame on each side over the three symbols.
+
+The tests checked the exit, exact count, head return, full tape restoration, delimiter confinement, matched-prefix invariant, and loop-arrival count (3). The maximum tested run took \(12{,}997\) transitions.
+
+The check_unary_compare.py[test script]([attachment unavailable]) implements the inspected `BinaryMachine.step` conventions. The test-results.json[results]([attachment unavailable]) are **finite simulation evidence, not a Lean proof**. I also checked that its 21 working rows exactly match the candidate Lean table; the remaining three rows are exits.
+
+---
+
+## 3. Compute the square-pair projections without a square-root routine
+
+The pinned pairing is
+
+\[
+\operatorname{pair}(a,b)=
+\begin{cases}
+b^2+a,&a<b,\\
+a^2+a+b,&b\le a.
+\end{cases}
+\]
+
+Its `unpair` definition uses square root, but an implementation of the inverse need not use that algorithm. 
+
+### 3.1. Walk to the next pair
+
+Define
+
+\[
+\operatorname{nextPair}(a,b)=
+\begin{cases}
+(a+1,b),&a+1<b,\\
+(b,0),&a<b\land a+1=b,\\
+(a,b+1),&b<a,\\
+(0,b+1),&a=b.
+\end{cases}
+\tag{8}
+\]
+
+The cases partition \(\mathbb N^2\). Direct arithmetic gives
+
+\[
+\boxed{
+\operatorname{pair}(\operatorname{nextPair}(a,b))
+=\operatorname{pair}(a,b)+1.
+}
+\tag{9}
+\]
+
+For example, the boundary transition \((b-1,b)\mapsto(b,0)\) changes the pair number from \(b^2+b-1\) to \(b^2+b\). The diagonal transition \((a,a)\mapsto(0,a+1)\) changes it from \(a^2+2a\) to \((a+1)^2\).
+
+Now define
+
+\[
+\operatorname{walk}(0)=(0,0),\qquad
+\operatorname{walk}(n+1)=\operatorname{nextPair}(\operatorname{walk}(n)).
+\]
+
+Induction using (9) gives
+
+\[
+\operatorname{pair}(\operatorname{walk}(n))=n,
+\]
+
+and the existing inverse theorem gives
+
+\[
+\boxed{\operatorname{walk}(n)=\operatorname{Nat.unpair}(n).}
+\tag{10}
+\]
+
+These are proposed arithmetic lemmas. Their proof is substantially smaller than a physical square-root implementation.
+
+### 3.2. Why the slower iteration is acceptable here
+
+The baseline packet contains the program number \(e\) **in unary**. `BoundedAcceptance.parsed_bounds` proves \(e\le m\), where \(m\) is the physical packet length. The list and instruction subcodes obtained while decoding are no larger than their containing codes. 
+
+Thus the decoder can afford up to \(e\) square-shell iterations. It is not running this unary loop for the exponentially large fuel value \(2^s\); that remains the already-implemented binary counter.
+
+At iteration \(i\),
+
+\[
+\operatorname{pair}(a_i,b_i)=i,
+\]
+
+so both output counters are bounded by \(i\). The physical implementation therefore needs only polynomially bounded unary working space.
+
+Operationally, (8) requires only:
+
+- three-way comparison;
+- increment of a unary field;
+- clearing a unary field;
+- a second comparison after increment in the \(a<b\) branch.
+
+It needs **no physical multiplication, division, square root, or general subtraction routine**.
+
+### 3.3. The remaining physical layout obligation
+
+Equation (10) is not yet a counted unpairing machine. The caller must maintain the adjacent unary-field layout expected by the comparator while fields grow or are cleared.
+
+The next small field-manipulation contracts should explicitly specify:
+
+\[
+\operatorname{IncFirst},\quad
+\operatorname{IncSecond},\quad
+\operatorname{ClearFirst},\quad
+\operatorname{ClearSecond},
+\]
+
+each returning to the same record anchor, preserving other fields and exterior data, and consuming only explicitly reserved capacity.
+
+A compact two-field record can be maintained by counted shifts. Alternatively, a padded record can work, but then its comparison routine must distinguish padding from temporary marks. **Do not reuse the comparator on padded fields without proving that compatibility.**
+
+These routines still require concrete tables and counted proofs. The reduction here is that they replace the proposed odd-number subtraction/square-root machinery.
+
+One possible unpairing contract is:
+
+> From a preserved unary input field \(1^n\) and an explicitly reserved workspace, return unary fields for `n.unpair.1` and `n.unpair.2`, restore the source and designated scratch fields, and restore the caller’s head anchor.
+
+The source can be consumed by temporary zero marks and restored after \(n\) iterations. A counted shuttle to the working record must be included; the recurrence count cannot treat head travel as free.
+
+---
+
+## 4. Selected-list decoding avoids a global table decoder and length computation
+
+This reduction follows directly from the inspected program representation.
+
+For a numerical list code,
+
+\[
+\operatorname{nil}=0,\qquad
+\operatorname{cons}(h,t)=1+\operatorname{pair}(h,t).
+\tag{11}
+\]
+
+`ArithmeticMachine.encode_list_cons` connects precisely this layout to the existing external `Encodable` lists. The standard correspondence also proves that every natural number denotes a program under the unchanged numbering. 
+
+### 4.1. A single optional-list selector
+
+The numerical algorithm is:
+
+```text
+select(code, index):
+    repeat:
+        if code = 0:
+            return absent
+        (head, tail) := unpair(code - 1)
+        if index = 0:
+            return present(head)
+        code := tail
+        index := index - 1
+```
+
+The physical implementation should preserve a caller-owned source code or work on its explicitly prepared copy.
+
+The central semantic contract is
+
+\[
+\boxed{
+\operatorname{select}(\operatorname{encode}(xs),i)
+=
+\operatorname{encodeOption}(xs[i]?),
+}
+\tag{12}
+\]
+
+with
+
+\[
+\operatorname{encodeOption}(\mathrm{none})=0,
+\qquad
+\operatorname{encodeOption}(\mathrm{some}(h))=h+1.
+\]
+
+A present payload zero must return one, not zero.
+
+The loop invariant is:
+
+\[
+\begin{aligned}
+\text{current code}&=\operatorname{encode}(xs.\operatorname{drop}(j)),\\
+\text{remaining index}&=i-j,
+\end{aligned}
+\]
+
+until either \(j=i\) or the list ends. Each nonempty tail code is strictly smaller than its predecessor, so there are at most \(e+1\) list tests when the original code is at most \(e\).
+
+Only one of those tests performs the “subtract one before unpair” adjustment in (11) at each visited cell. For an instruction payload itself, use `unpair(payload)` **without subtracting one**.
+
+### 4.2. Instruction lookup is two selectors and one pair split
+
+Given program number \(e\), current label \(q\), and tape-symbol tag \(a\in\{0,1,2\}\):
+
+1. Select row \(q\) from \(e\). Absence is failure.
+2. Select cell \(a\) from that row. Absence is failure.
+3. Unpair the present instruction payload into **`(nextLabel, opcode)`**, in that order.
+
+No unrelated row’s opcode needs validation.
+
+The selected instruction’s zero payload represents `(0,0)`, an explicit halt instruction. An empty selected row is different: it is a **present row** whose selected cell is absent. The source’s `instruction` function already preserves these distinctions by using code-plus-one for presence. 
+
+### 4.3. Validate an active successor without computing `program.length`
+
+For an active instruction, the original condition is
+
+\[
+q'<\operatorname{length}(P).
+\]
+
+It is equivalent to
+
+\[
+P[q']?\ne\mathrm{none}.
+\tag{13}
+\]
+
+Therefore run the **outer selector only** at \(q'\). A present row suffices—even if its payload is zero and hence that row is empty.
+
+An empty successor row is a valid destination. Its next instruction lookup fails on the following iteration, which matches the existing machine. Requiring that the successor row contain all three symbol entries would wrongly strengthen the semantics. 
+
+The resulting dispatch order remains:
+
+\[
+\boxed{
+\text{selected lookup}
+\to
+\text{opcode-zero observation}
+\to
+\text{active opcode/successor checks}
+\to
+\text{fuel check}
+\to
+\text{one target action}.
+}
+\tag{14}
+\]
+
+In particular, skip the successor-row check completely for opcode zero.
+
+### 4.4. A bounded decoder work envelope
+
+For a valid active step, decoding requires approximately:
+
+- \(q+1\) list cells to reach the current row;
+- at most three cells to reach its selected symbol;
+- one unpairing of the instruction payload;
+- \(q'+1\) list cells to validate the successor.
+
+Both valid labels are bounded by the program’s list length, and all visited numeric payloads are bounded by the original code. Thus a coarse **linear number of projection calls in \(e+1\)** suffices per simulated target step.
+
+This is a numerical work-count lemma, not yet a TM runtime bound. Once each projection and the field shuttles have proved polynomial physical costs in the reserved width, it gives the decoder portion of the simulator ledger.
+
+The important simplification is that there is no separate requirement to materialize and validate the entire program or count all its rows before execution.
+
+---
+
+## 5. The proof contracts that should come next
+
+I would make the next pass narrow enough to finish a concrete dependency chain.
+
+### First: verify the supplied comparator table
+
+Prove the three path lemmas and the total execution theorem from section 2. Quantify over arbitrary caller-owned exit rows and arbitrary exterior frames, as the existing counter/copier modules do.
+
+Then export:
+
+```lean
+Executes (Turing.TM0.step (machine program))
+  (toConfig start) exactCount (toConfig finish)
+```
+
+through `executes_toTM0`. With halt rows installed at all three exits, obtain the corresponding exact bounded-run theorem. Do not interpret the blank exit head as a Boolean answer.
+
+### Second: prove the square-shell arithmetic identity
+
+This can be a small independent module containing `nextPair`, `walk`, equations (9)–(10), and bounds on its intermediate coordinates.
+
+It establishes the intended algorithm before any tape-layout implementation. It should not be called a counted decoder.
+
+### Third: implement the field updates and a counted unpairing program
+
+The field-update theorems must state:
+
+- the exact operand layout;
+- reserved capacity;
+- which delimiters can move;
+- entry and exit head positions;
+- preservation of source and unrelated fields;
+- actual transition bounds.
+
+Then combine them with the comparator into the square-shell walker. The completed copier may be used where its reservation precondition is satisfied, but workspace allocation and moving between regions remain charged operations.
+
+### Fourth: implement optional list selection
+
+Keep **presence and payload separate** in either finite control or a dedicated output flag. The physical postcondition should state which output is valid on the absent branch; zero should not ambiguously mean both “missing” and “present halt.”
+
+Prove (12), selected-row/cell lookup agreement, and successor-presence equivalence (13) against the existing `BinaryMachine` definitions.
+
+At that point the decoder will have its own counted machine theorem. It can be incorporated into the larger simulator invariant without assuming an efficient implementation of the PR evaluator.
+
+---
+
+## 6. What remains outside this next pass
+
+The packet parser still needs a physical implementation and layout proof. The simulator still needs counted target-tape actions, scratch restoration, loop-boundary head positions, and an arena bound. The prepared-field subroutines do not provide those automatically.
+
+For an eventual macro-step bound, distinguish:
+
+\[
+\text{decoder work depending on }m
+\]
+
+from
+
+\[
+\text{travel and target-tape work depending on the current arena width}.
+\]
+
+Here \(e\le m\) comes from the actual unary packet encoding, whereas the simulated tape span grows with the number of target steps. The source already proves the latter span bound but not the simulator’s traversal cost. 
+
+I would not spend this pass on the closed erasure, collection, rectangular execution, validator, or finite-stage oracle proofs. Nor would I attempt to use `executes_linked` as a shortcut around target-program validation.
+
+**The immediate concrete deliverable is the restoring comparator; the next algorithmic reduction is square-shell unpairing followed by optional selected-list traversal.** Together they replace a large “decode the program” task with small counted operations while preserving the exact existing numbering, presence semantics, and halt behavior. None of the proposed decoder work yet supplies the complete universal-simulation overhead or the oracle-collapse theorem.

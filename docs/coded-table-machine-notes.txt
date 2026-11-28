@@ -1,0 +1,33 @@
+CodedTableMachine.lean — final frozen module
+
+Compiles arbitrary DFA M : DFA Bool Q, explicit acceptance function accept : Q → Bool,
+and explicit equivalence index : Q ≃ Fin n to BinaryMachine.Program, then the actual
+Encodable natural-number code. No compiler existence premise is used.
+
+Rows: label 0 duplicates M.start; labels 1..n represent indexed DFA reading states;
+label n+1 is explicit halt. All rows have blank/false/true instruction columns.
+Reading a bit moves right and updates the state in one actual machine transition.
+Reading blank writes acceptance and enters the halt row in one transition.
+
+Proved row lookup, exact tape-zipper execution, exact HaltsIn |input|+1, and
+BinaryMachine.evaluate/evalCode correctness under every fuel >= |input|+1.
+BinaryMachine's already verified correspondence identifies these steps with
+ordinary Mathlib TM0 steps. Numeric evaluator efficiency is not asserted.
+
+Finite-word-list wrapper tableCode uses the existing concrete finite-language DFA,
+choosing its finite-state equivalence with Fintype.equivFin. Consequently tableCode
+is explicitly noncomputable. Every finite language has an actual numerical program
+accepted by BinaryMachine.evalCode under coefficient 1/exponent 1. This proves
+code existence and correctness; it does not claim uniform PR compilation of arbitrary
+finite-language DFA enumeration or PA internalization.
+
+Main API:
+  code M accept index : Nat
+  evalCode_correct M accept index input fuel (hf : input.length + 1 <= fuel)
+  tableCode words : Nat
+  tableCode_correct words input fuel (hf : input.length + 1 <= fuel) :
+    BinaryMachine.evalCode (tableCode words) input fuel = some (decide (input ∈ words))
+
+Validation: strict lake build PNP.CodedTableMachine passed (972 jobs); targeted exact
+module axiom audit checks every generated/private/public declaration and allows only
+propext, Classical.choice, Quot.sound. Root runs integrated check separately.

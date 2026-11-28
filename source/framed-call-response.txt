@@ -1,0 +1,621 @@
+**I verified that current `main` is `43fdd4b25c6793a6782b83df1d331c17a4668159`.** I inspected the aggregate initializer and baseline proofs, the circuit semantics and size bounds, the finite-table compiler, assignment enumeration, and the oracle-machine instruction model. I found no specific defect in those inspected statements. I did not rerun the Lean build. 
+
+The next useful construction is **a returning, scratch-clearing call to the now-proved baseline decider**. Its ordinary-input theorem does not guarantee that it preserves a surrounding circuit, assignment, or previous gate values. That is the main obstacle to using it as a gate-evaluation subroutine.
+
+I constructed two unverified candidates:
+
+| Candidate | Purpose |
+|---|---|
+| **Framed-call compiler: \(5|P|+30\) states** | Run a fixed ordinary program on a separated work area, erase its input and scratch, and return its Boolean answer to a fixed caller anchor. |
+| **One-query constructor** | Physically write exactly `BoundedAcceptance.encode e x (a*|x|+b)`, issue one oracle query, and return its answer in an exact affine number of transitions. |
+
+Both passed independent finite simulations. **Neither candidate has been compiled or proved in Lean.** Essential definitions are inline below; the pnp-framed-call-candidate.zip[candidate files and tests]([attachment unavailable]) are supplementary.
+
+## 1. A small preliminary theorem: decide \(B\cup S\) by its first bit
+
+Let \(B\) be the existing bounded-acceptance baseline and assume every word in the finite insertion table \(S\) begins with true.
+
+There is no need to compute baseline membership and table membership sequentially:
+
+- On a false-prefixed input, use the existing baseline decider.
+- On a true-prefixed input, use the existing finite-table decider.
+- On empty input, the baseline decider returns false.
+
+The baseline rejects every true-prefixed word, and the reserved table contains neither empty nor false-prefixed words. These are the exact reservation facts already represented in `BoundedAcceptance`. 
+
+Here is the entire proposed ordinary-machine composition:
+
+```lean
+noncomputable def unionProgram (S : List Word) : Program :=
+  let b := PNP.ExternalInitializerCandidate.baselineProgram
+  let f := decodeProgram (PNP.CodedTableMachine.tableCode S)
+  [[(1,3),(1,4),(1+b.length,5)]] ++
+  PNP.BinarySubroutineComposition.relocate 1 b ++
+  PNP.BinarySubroutineComposition.relocate (1+b.length) f
+```
+
+The first transition preserves the input head and selects a branch. The existing finite-table program has clock \(|x|+1\); the baseline has clock \(2^{5|x|+18}\). Consequently the proposed theorem is
+
+\[
+\boxed{
+\operatorname{evalCode}(\ulcorner D_S\urcorner,x,2^{5|x|+19})
+=
+\operatorname{some}\bigl(B(x)\lor x\in S\bigr).
+}
+\tag{1}
+\]
+
+This should require only counted relocation, the existing two decision theorems, and terminal-output correspondence. Successful-step relocation alone is not a theorem about arbitrary terminal behavior, so explicitly prove that each branch’s successful Boolean halt remains such a halt after relocation. 
+
+**The compiler qualification remains:** `tableCode S` currently uses a noncomputable finite-state enumeration. This construction proves existence for each fixed \(S\); it does not yet supply an executable uniform \(S\)-to-program compiler. Its running-time bound need not depend on the size of that finite control, because the table is compiled into the machine rather than read from its input.
+
+## 2. The main new bridge: a returning, scratch-clearing call
+
+### 2.1. Use paired data/marker cells
+
+Use the existing three symbols:
+
+\[
+B=\text{blank},\qquad 0=\text{false},\qquad 1=\text{true}.
+\]
+
+Represent each simulated source cell by **two physical cells**:
+
+\[
+[\text{data},\text{marker}].
+\]
+
+A marker is blank if the cell is unused, and false if it belongs to the initialized or visited source interval. A single true marker identifies the caller’s return anchor. The compiled source never interprets markers as source data.
+
+For an input word \(x\), define
+
+\[
+\operatorname{Marked}(x)=
+\begin{cases}
+[B,0],&x=[],\\
+[x_0,0,x_1,0,\ldots,x_{n-1},0],&n>0.
+\end{cases}
+\]
+
+Even an empty source input has one marked blank cell.
+
+The prepared call layout is
+
+\[
+\boxed{
+L\;a\;1\;(BB)^H\;\operatorname{Marked}(x)\;(BB)^{H+1}\;R,
+}
+\tag{2}
+\]
+
+with the head on \(a\). Here:
+
+- \(a\) is the caller’s result cell and may initially contain any symbol;
+- \(L,R\) are arbitrary preserved exterior frames;
+- \(H\) is a bound on the number of source transitions;
+- the query copy \(x\) is disposable.
+
+The proposed final layout is
+
+\[
+\boxed{
+L\;b\;1\;(BB)^{\,2H+\max(n,1)+1}\;R,
+}
+\tag{3}
+\]
+
+at the original result cell. Thus the entire work area—including the copied query—is blank afterward. Only the result cell changes; the return marker and both frames remain intact.
+
+**The guard is a precondition, not a timeout mechanism.** The contract requires an actual source execution that halts within \(H\). For \(D_S\), equation (1) would supply that bound.
+
+### 2.2. Source execution has constant counted overhead
+
+The source program is compiled into finite control. No runtime numerical interpreter is involved.
+
+At a source checkpoint, the physical head is on its data cell and that cell’s marker is false.
+
+- A source write takes one physical write.
+- A source left move takes three transitions: move to the preceding cell’s marker, mark it false, then move left to its data.
+- A source right move takes five transitions: cross the current marker and destination data, mark the destination marker false, then return to its data.
+
+The active successor is checked against the **old source-program length at compilation time**. An opcode-zero halt ignores its successor. Other terminal cases return false under the Booleanization convention.
+
+This does not change the model’s cost convention: each generated instruction is one ordinary move or write. [Lean Community](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Computability/TuringMachine/PostTuringMachine.html)
+
+### 2.3. Cleanup needs no execution-history log
+
+The initialized marked cells form one contiguous interval. Each source move either stays inside it or extends it by one cell, so contiguity persists.
+
+At source termination, the compiler remembers the Boolean result in its control label and:
+
+1. scans left on the marker positions to the first blank marker or the caller anchor;
+2. sweeps right through the marked interval, erasing both data and markers;
+3. scans left through the now-blank marker positions to the unique true caller marker;
+4. writes the result immediately to its left and exits.
+
+The time-bound guard ensures that source execution cannot reach the caller anchor. The extra right guard ensures that cleanup can inspect the first unmarked cell after the visited interval without touching \(R\).
+
+The caller’s circuit, assignment, and previous gate values can all lie in \(L\). They are not part of the simulated source tape and are not inspected.
+
+### 2.4. Exact proposed cost accounting
+
+Suppose the source terminates after \(t\le H\) transitions. Let \(n_0=\max(n,1)\), let its final marked interval be \([u,v]\), and let its final head be at logical position \(h\), with the caller anchor at zero. Put \(V=v-u+1\).
+
+If the source trace contains \(t_L,t_R,t_W\) left moves, right moves, and writes, the candidate’s exact count is
+
+\[
+\boxed{
+2H+4
++3t_L+5t_R+t_W
++2(h-u+1)+6V+2v+7.
+}
+\tag{4}
+\]
+
+The first term locates the source input. The remaining cleanup terms count the left search, six transitions per erased cell, and return to the caller.
+
+Since
+
+\[
+V\le n_0+t,\qquad v\le H+n_0+t,
+\]
+
+equation (4) gives
+
+\[
+k\le4H+10n_0+15t+11
+\le
+\boxed{20(H+n+2)}.
+\tag{5}
+\]
+
+This bound includes cleanup and head restoration, but **not preparation of layout (2)**.
+
+### 2.5. Essential candidate source
+
+The compiler has \(5|P|+30\) rows. For the 3,402-state baseline alone, that is 17,040 rows. The theorem is intended for nonempty source programs; the baseline and finite-table compositions satisfy that condition.
+
+```lean
+import PNP.BinaryExternalDecider
+import PNP.CodedTableMachine
+import PNP.BinarySubroutineComposition
+
+/-! UNVERIFIED CANDIDATE against joshlf/pnp
+43fdd4b25c6793a6782b83df1d331c17a4668159.
+No execution theorem is asserted. -/
+namespace PNP.FramedCallCandidate
+open PNP.BinaryMachine
+
+abbrev Row := List Instruction
+def same (q op : Nat) : Row := [(q,op),(q,op),(q,op)]
+def bad : Instruction := (0,0)
+
+def source (q : Nat) : Nat := 4+q
+def helper (p : Program) (q i : Nat) : Nat :=
+  4+p.length+4*q+i
+
+def cleanup (p : Program) (b : Bool) : Nat :=
+  4+5*p.length+13*(if b then 1 else 0)
+
+def exit (p : Program) (b : Bool) : Nat := cleanup p b+12
+
+def compileInstruction (p : Program) (q : Nat)
+    (s : Symbol) : Instruction :=
+  match lookup p q s with
+  | none => (cleanup p false,2)
+  | some (next,op) =>
+    if op=0 then (cleanup p (decide (s=some true)),2)
+    else if next<p.length ∧ 1≤op ∧ op≤5 then
+      if op=1 then (helper p next 0,1)
+      else if op=2 then (helper p next 2,2)
+      else (source next,op)
+    else (cleanup p false,2)
+
+/-- Locate the first marked input cell beyond the left guard. -/
+def prefix : Program :=
+  [same 1 2, [bad,bad,(2,2)], same 3 2,
+   [(2,2),(4,1),bad]]
+
+def helperRows (p : Program) (q : Nat) : Program :=
+  [[(helper p q 1,4),(helper p q 1,4),bad],
+   same (source q) 1,
+   same (helper p q 3) 2,
+   same (helper p q 0) 2]
+
+/-- Erase the visited interval and return to the caller marker. -/
+def cleanupRows (p : Program) (b : Bool)
+    (exitRow : Row) : Program :=
+  let k := cleanup p b
+  [[(k+2,2),(k+1,1),(k+2,2)],
+   same k 1, same (k+3) 2,
+   [(k+9,1),(k+4,3),bad],
+   same (k+5) 1, same (k+6) 3,
+   same (k+7) 2, same (k+8) 2, same (k+3) 2,
+   same (k+10) 1,
+   [(k+9,1),bad,(k+11,1)],
+   same (k+12) (if b then 5 else 4),
+   exitRow]
+
+def compile (p : Program) (falseRow trueRow : Row) : Program :=
+  prefix ++
+  (List.range p.length).map (fun q =>
+    [compileInstruction p q none,
+     compileInstruction p q (some false),
+     compileInstruction p q (some true)]) ++
+  (List.range p.length).flatMap (helperRows p) ++
+  cleanupRows p false falseRow ++
+  cleanupRows p true trueRow
+
+def markedInput : Word → List Symbol
+  | [] => [none,some false]
+  | x@(_::_) => x.flatMap (fun b => [some b,some false])
+
+def prepared (H : Nat) (x : Word) (old : Symbol)
+    (L R : List Symbol) : Config :=
+  (0,L,old,[some true] ++ List.replicate (2*H) none ++
+    markedInput x ++ List.replicate (2*(H+1)) none ++ R)
+
+def finished (p : Program) (H : Nat) (x : Word) (b : Bool)
+    (L R : List Symbol) : Config :=
+  (exit p b,L,some b,[some true] ++
+    List.replicate (2*(2*H+max x.length 1+1)) none ++ R)
+
+/-- Proposed contract, not a theorem. The source run must halt within H. -/
+def IntendedReturn : Prop :=
+  ∀ (p : Program) (fr tr : Row) (x : Word) (H t : Nat)
+      (c : Config) (old : Symbol) (L R : List Symbol),
+    0<p.length → t≤H →
+    PNP.ClockedSearch.Executes (step p) (initial x) t c →
+    step p c=none →
+    ∃ k, k≤20*(H+x.length+2) ∧
+      PNP.ClockedSearch.Executes (step (compile p fr tr))
+        (prepared H x old L R) k
+        (finished p H x
+          (decide (haltOutput p c=some true)) L R)
+
+noncomputable def unionProgram (S : List Word) : Program :=
+  let b := PNP.ExternalInitializerCandidate.baselineProgram
+  let f := decodeProgram (PNP.CodedTableMachine.tableCode S)
+  [[(1,3),(1,4),(1+b.length,5)]] ++
+  PNP.BinarySubroutineComposition.relocate 1 b ++
+  PNP.BinarySubroutineComposition.relocate (1+b.length) f
+
+end PNP.FramedCallCandidate
+```
+
+The immediate proof sequence is: row lookup and lengths; paired-cell simulation; contiguous marked interval; left-edge search; erasing sweep; anchor return; exact cost accumulation.
+
+Malformed prepared layouts are outside `IntendedReturn`. The default rows must not be described as a validated parser or timeout detector.
+
+## 3. A one-query constructor can be proved independently of \(V_S\)
+
+There is a second small construction worth closing now. It does not require the circuit evaluator to exist yet.
+
+For fixed natural numbers \(e,a,b\), construct an oracle machine that makes exactly
+
+\[
+Q_{e,a,b}(x)
+=
+\operatorname{BoundedAcceptance.encode}
+(e,x,a|x|+b).
+\tag{6}
+\]
+
+For **every oracle \(A\)**, it returns \(A(Q_{e,a,b}(x))\).
+
+The existing oracle machine has separately charged work-tape actions, query-tape actions, and the query instruction. Its query reads the actual contiguous nonblank word at the query head. The constructor below restores that head before issuing the query. 
+
+### 3.1. Three input scans suffice
+
+It performs:
+
+| Phase | Proposed exact count |
+|---|---:|
+| Write `0 U(e)` | \(2e+4\) |
+| Scan input, writing `U(|x|)` | \(3n+2\) |
+| Restore work head | \(n+2\) |
+| Copy \(x\) to query tape | \(3n\) |
+| Restore work head | \(n+2\) |
+| Write \(b\) constant ones | \(2b\) |
+| Scan input, writing \(a\) ones per bit, then the final zero | \((2a+1)n+2\) |
+| Restore query head | \(|Q|+2\) |
+| Query and write its Boolean result | \(2\) |
+
+The exact query length is
+
+\[
+|Q|=e+(a+2)n+b+4.
+\]
+
+The total is therefore
+
+\[
+\boxed{
+(3a+11)n+3e+3b+20.
+}
+\tag{7}
+\]
+
+The constants \(e,a,b\) are compiled into finite control. There is no runtime multiplication instruction and no runtime extraction of a program number.
+
+In particular, the \(a=0\), \(b=0\), and empty-input cases are included.
+
+### 3.2. Essential candidate source
+
+```lean
+import PNP.OracleTapeMachine
+import PNP.BoundedAcceptance
+
+/-! UNVERIFIED CANDIDATE. One physically constructed oracle query. -/
+namespace PNP.OneQueryCandidate
+open PNP.BinaryMachine (Symbol Word)
+
+structure Node where
+  name : String
+  instruction : Symbol → Symbol → String × String × Nat
+
+def node (n : String)
+    (f : Symbol → Symbol → String × String × Nat) : Node :=
+  ⟨n,f⟩
+
+def jump (n target : String) (op : Nat) : Node :=
+  node n (fun _ _ => (target,target,op))
+
+def emit (name : String) (xs : Word) (out : String) : List Node :=
+  (List.range xs.length).flatMap fun i =>
+    let n := name++toString i
+    [jump n (n++"R") (if xs[i]?.getD false then 10 else 9),
+     jump (n++"R")
+       (if i+1=xs.length then out else name++toString (i+1)) 7]
+
+def nodes (e a b : Nat) : List Node :=
+  emit "prefix" ([false]++List.replicate e true++[false]) "count" ++
+  [node "count" (fun w _ =>
+     if w=none then ("countEndR","countEndR",9)
+     else ("countQR","countQR",10)),
+   jump "countQR" "countWR" 7,
+   jump "countWR" "count" 2,
+   jump "countEndR" "restore1" 7,
+   jump "restore1" "restore1Scan" 1,
+   node "restore1Scan" (fun w _ =>
+     if w=none then ("copy","copy",2)
+     else ("restore1Scan","restore1Scan",1)),
+   node "copy" (fun w _ => match w with
+     | none => ("restore2Scan","restore2Scan",1)
+     | some z => ("copyQR","copyQR",if z then 10 else 9)),
+   jump "copyQR" "copyWR" 7,
+   jump "copyWR" "copy" 2,
+   node "restore2Scan" (fun w _ =>
+     if w=none then
+       let target := if b=0 then "exp" else "beta0"
+       (target,target,2)
+     else ("restore2Scan","restore2Scan",1))] ++
+  emit "beta" (List.replicate b true) "exp" ++
+  (if a=0 then
+    [node "exp" (fun w _ =>
+      if w=none then ("expEndR","expEndR",9)
+      else ("exp","exp",2))]
+   else
+    [node "exp" (fun w _ =>
+       if w=none then ("expEndR","expEndR",9)
+       else ("exp0R","exp0R",10)),
+     jump "exp0R" (if a=1 then "expWR" else "exp1") 7] ++
+    (List.range (a-1)).flatMap (fun j =>
+      let i := j+1
+      let n := "exp"++toString i
+      [jump n (n++"R") 10,
+       jump (n++"R")
+         (if i+1=a then "expWR" else "exp"++toString (i+1)) 7]) ++
+    [jump "expWR" "exp" 2]) ++
+  [jump "expEndR" "queryBack" 7,
+   jump "queryBack" "queryBackScan" 6,
+   node "queryBackScan" (fun _ q =>
+     if q=none then ("ask","ask",7)
+     else ("queryBackScan","queryBackScan",6)),
+   node "ask" (fun _ _ => ("false","true",11)),
+   jump "false" "halt" 4,
+   jump "true" "halt" 5,
+   jump "halt" "halt" 0]
+
+def address (ns : List Node) (n : String) : Nat :=
+  (ns.takeWhile fun x => x.name!=n).length
+
+def program (e a b : Nat) : PNP.OracleTapeMachine.Program :=
+  let ns := nodes e a b
+  let symbols : List Symbol := [none,some false,some true]
+  ns.map fun s => symbols.flatMap fun w => symbols.map fun q =>
+    let r := s.instruction w q
+    (address ns r.1,address ns r.2.1,r.2.2)
+
+def cost (e a b n : Nat) : Nat :=
+  (3*a+11)*n+3*e+3*b+20
+
+/-- Proposed exact trace and singleton-transcript contract. -/
+def IntendedQuery : Prop :=
+  ∀ (e a b : Nat) (A : Word → Bool) (x : Word),
+    let p := program e a b
+    let packet := PNP.BoundedAcceptance.encode e x (a*x.length+b)
+    ∃ c : PNP.OracleTapeMachine.Config,
+      PNP.ClockedSearch.Executes
+        (PNP.OracleFuel.transition (PNP.OracleTapeMachine.machine p) A)
+        (PNP.OracleTapeMachine.initial x) (cost e a b x.length) c ∧
+      PNP.OracleTapeMachine.machine p c = .halt (some (A packet)) ∧
+      PNP.OracleTapeMachine.transcript p A (cost e a b x.length)
+        (PNP.OracleTapeMachine.initial x) = [packet]
+
+end PNP.OneQueryCandidate
+```
+
+As in previous candidates, name uniqueness, resolved addresses, row lengths, and reference validity are construction-time lemmas still to prove.
+
+### 3.3. The precise conditional collapse theorem
+
+Suppose an actual ordinary program \(v_S\) has been proved to decide the concrete \(\operatorname{Sat}_{B\cup S}\) language within
+
+\[
+2^{a_S n+b_S}.
+\tag{8}
+\]
+
+Instantiate the query constructor with \(e=v_S\), \(a=a_S\), \(b=b_S\). The existing reserved-prefix theorem identifies its one query’s answer with acceptance by that program at exactly the supplied budget. 
+
+Then the oracle solver has an explicit **linear** clock:
+
+\[
+c_S(n+1),\qquad
+c_S=3a_S+3v_S+3b_S+31.
+\tag{9}
+\]
+
+This is a conditional reduction, not a completed collapse theorem. Its remaining computational premise is (8), including malformed circuit inputs.
+
+The large unary program field contributes the fixed constant \(3v_S\). That is legitimate for a solver with fixed \(S\), but it must not be omitted from the clock.
+
+## 4. What remains to construct \(V_S\)
+
+The returning-call compiler isolates the difficult preservation obligation. It does not implement circuit parsing, gate indexing, or query-workspace preparation.
+
+### 4.1. Keep runtime data as physical words and fields
+
+A suitable ordinary evaluator layout contains:
+
+\[
+\text{circuit}\mid
+\text{assignment}\mid
+\text{gate position}\mid
+\text{previous values}\mid
+\text{query buffer}\mid
+\text{call anchor and workspace}.
+\]
+
+All persistent evaluator state belongs to the framed call’s left exterior.
+
+Do **not** feed an `Encodable.encode` of the whole previous-value list to the unary numeric selector. Repeated pairing can make that natural-number value far too large for the desired input-length bound. The numerical selector was appropriate for a *fixed unary program number*; it is not automatically an efficient indexed reader for a growing circuit-value vector.
+
+The next small reader should instead select directly from a physical Boolean field with a unary index, restore that index and field, and return the selected bit in finite control. Its intended cost should be polynomial in the **field length plus index length**, both bounded by circuit-input size.
+
+### 4.2. Single-assignment gate invariant
+
+The actual semantics are topological: gate \(i\) reads only the assignment and the already-produced value prefix. The inspected code makes this explicit through `Gate.valid`, `Gate.eval`, and `evalGates`. 
+
+After \(i\) gates, the physical invariant should state:
+
+\[
+\begin{aligned}
+&\text{stored values have length }i,\\
+&\text{stored values equal the semantic values of the first }i\text{ gates},\\
+&\text{circuit and assignment are unchanged},\\
+&\text{query-call workspace is blank and its head anchor is restored}.
+\end{aligned}
+\tag{10}
+\]
+
+The six gate cases then require concrete operations:
+
+| Gate | Physical operation |
+|---|---|
+| false/true | Append one constant bit |
+| input | Read the indexed assignment bit |
+| negation | Read one previous value, complement, append |
+| conjunction | Read two previous values, retain the first in control, append their conjunction |
+| oracle | Read sources in order into a query buffer; prepare and execute the returning call to \(D_S\); append its result |
+
+The existing parser proves structural facts, not these execution costs. Its reported size bounds ensure that variables, gate counts, and oracle argument lengths are at most the original input length. 
+
+### 4.3. Prepare the call with a common guard
+
+For a circuit input of length \(n\), use
+
+\[
+H(n)=2^{5n+19}
+\tag{11}
+\]
+
+for every oracle gate. Since every query has length at most \(n\), equation (1) bounds every \(D_S\) call by this same \(H(n)\).
+
+A concrete preparation plan is to maintain a temporary frontier marker to the right of the caller and advance it by two cells per countdown iteration. Use the existing binary-counter subroutine with width \(5n+20\) to perform \(H(n)\) iterations. Each iteration’s travel to and from the frontier is charged. This gives a conservative quadratic-in-\(H\) construction rather than a fictitious constant-time placement.
+
+After reaching the source origin, copy the query as data/false-marker pairs, including the marked blank case for an empty query. Restore the temporary counters and frontier markers before entering the call.
+
+The preparation theorem must prove layout (2), not merely its numerical size. A sufficient target is
+
+\[
+\operatorname{Time}_{\mathrm{prepare}}
+\le A(n+1)^d(H(n)+1)^2.
+\tag{12}
+\]
+
+This is an **unproved implementation target**. The right blank guard can use the ordinary tape’s blank exterior, but the long travel needed to place the source behind the left guard remains charged. For arbitrary nonblank right frames, the full reserved-region precondition must be supplied.
+
+### 4.4. Reuse the counter as an assignment loop, not an assumed callback
+
+Start with the all-ones assignment, evaluate it, and accept if its output gate is true. Otherwise invoke one actual decrement call. A positive result supplies the next assignment; a zero result ends with rejection after the zero assignment has already been evaluated.
+
+The existing assignment-enumeration theorem proves coverage for the standalone countdown. It does not by itself prove the new loop with gate evaluation inserted. Use its value and width lemmas in a new induction whose step contains the actual gate-evaluation trace and the actual counter trace. 
+
+This includes width zero: evaluate its unique empty assignment once.
+
+### 4.5. A linear exponent should suffice
+
+Suppose the completed preparation and gate routines give the conservative ledger
+
+\[
+A(n+1)^d\,(H(n)+1)^2
+\]
+
+per oracle call or comparable gate-processing unit. With at most \(n\) gates and at most \(2^n\) assignments, the total is bounded by
+
+\[
+A'(n+1)^{d+1}2^n(H(n)+1)^2.
+\tag{13}
+\]
+
+Since \(H(n)+1\le2^{5n+20}\), (13) is at most
+
+\[
+2^{(d+12)n+K+40}
+\]
+
+for an explicit \(K\) with \(A'\le2^K\).
+
+Thus the future \(V_S\) theorem can target the linear exponent required by the concrete one-query constructor. There is no need to commit to a larger polynomial exponent merely because the circuit uses nested calls.
+
+The constants must come from the counted implementation. They may be kept \(S\)-dependent until a proof shows otherwise. Hardwiring \(S\) in finite control permits a stronger uniform running-time analysis, but does not establish an effective compiler or uniform PA theorem automatically.
+
+## 5. Independent tests and exact remaining scope
+
+The new framed-call table passed **19,605 halting test cases**, including 336 forced multi-step left/right runs. Tests checked:
+
+- the Booleanized source answer;
+- return to the fixed anchor;
+- complete scratch erasure;
+- unchanged arbitrary exterior frames;
+- no exterior-cell access;
+- the exact count (4) and bound (5).
+
+Random cases that did not halt within their selected \(H\) were excluded, matching the theorem’s premise. These tests did **not** run the actual 3,402-state baseline table.
+
+The one-query constructor passed **7,750 cases**, covering constants \(e,a,b\) from zero through four, all input words through length four, and both oracle answers. It produced exactly one expected query and matched the exact count (7).
+
+These are Python transcriptions and finite simulations—not Lean execution or kernel evidence. The pnp-framed-call-candidate.zip[test reports]([attachment unavailable]) preserve those qualifications.
+
+The proposed next dependency chain is:
+
+\[
+\boxed{
+\begin{gathered}
+\text{prefix-dispatched }B\cup S\text{ decider}\\
++\ \text{returning-call execution theorem}\\
++\ \text{physical query-workspace preparation}\\
+\Downarrow\\
+\text{counted single-assignment circuit evaluator}\\
+\Downarrow\\
+\text{actual }V_S\text{ with exponential clock}\\
+\Downarrow\\
+\text{one-query constructor and finite-table collapse}.
+\end{gathered}}
+\]
+
+The one-query constructor can be proved in parallel; its theorem is valid for arbitrary oracles and does not assume \(V_S\).
+
+Uniform PA internalization remains downstream. None of the proposed external runtime theorems supplies a PA proof for possibly nonstandard table or circuit parameters merely by being primitive recursive. The completed initializer, baseline, arithmetic switches, and extraction results remain closed at their documented scopes.

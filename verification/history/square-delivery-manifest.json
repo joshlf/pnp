@@ -1,0 +1,11 @@
+{
+  "archive": "PNP-square-source.zip",
+  "bytes": 400890,
+  "sha256": "1137356173b24116df518d04758e02eb95f9261b57a8e8db15b4be29081af4f3",
+  "zip_entries": 130,
+  "manifest_hashes_verified": 126,
+  "audited_declarations": 5198,
+  "proof_support_modules": 86,
+  "full_build_jobs": 1391,
+  "audit_regressions_passed": 8
+}

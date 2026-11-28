@@ -1,0 +1,15 @@
+{
+  "conversation_url": "[redacted]",
+  "latest_turn_id": "29e1531e-65c6-4f9b-b23c-05f9f6139b54",
+  "latest_response_file": "followup-response.txt",
+  "latest_response_truncated": false,
+  "latest_response_characters": 33137,
+  "ends_at": "Complete response through Recommended handoff order",
+  "handoff_feedback_file": "handoff-feedback.txt",
+  "handoff_feedback_truncated": false,
+  "original_conversation_file": "conversation.txt",
+  "original_four_turns_complete": true,
+  "note": "The initial tool retrieval was truncated at 20,000 characters. The user subsequently supplied the full response; all sections have now been read.",
+  "source": "User-supplied full response",
+  "original_tool_prefix_file": "followup-response-prefix.txt"
+}

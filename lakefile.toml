@@ -1,0 +1,16 @@
+name = "PNP"
+version = "0.1.0"
+defaultTargets = ["PNP"]
+
+[leanOptions]
+autoImplicit = false
+warningAsError = true
+
+[[lean_lib]]
+name = "PNP"
+globs = ["PNP", "PNP.+"]
+
+[[require]]
+name = "Foundation"
+git = "https://github.com/FormalizedFormalLogic/Foundation.git"
+rev = "1fb01b72de546e1b50821fd05b1314a8d958583f"

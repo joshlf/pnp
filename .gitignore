@@ -1,0 +1,5 @@
+.lake/
+vendor/
+.DS_Store
+
+work/

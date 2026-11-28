@@ -1,0 +1,114 @@
+Computational formalization audit: I.7--I.10
+==========================================
+
+Read source: work/thread.txt (entire retrieved conversation); exact I.7--I.10
+claims and sketches additionally extracted and read without output truncation.
+
+Deliverable: PNP/FiniteSearch.lean
+Compiler: Lean 4.34.0, project `lake env lean PNP/FiniteSearch.lean`, exit 0.
+Dependencies: Std only. No sorry, admit, or added axioms.
+
+I.7 (finite candidate combination): substantive algorithmic core proved
+----------------------------------------------------------------------
+Concrete Formula n syntax (variables Fin n, false, conjunction, negation),
+Boolean assignments, formula restriction, and exhaustive recursive SAT are
+implemented. sat_iff_satisfiable proves agreement with existential semantics.
+
+extract is an executable search-to-decision reduction: query the candidate on
+the false branch, recurse into false if accepted, otherwise recurse into true.
+extract_complete proves correctness when the decision candidate is globally
+correct. combine runs this reduction for each candidate and verifies all
+assignments. combine_sound holds for every list, including entirely bad lists;
+combine_complete/combine_correct require only that some list member is correct.
+combinedCandidate_correct packages the algorithm as a single candidate.
+
+The existential premise is an ordinary semantic existential over the finite
+list. This is NOT mislabeled as a PA proof of an object-language disjunction.
+Bridging PA disjunction proofs to a PA certificate for the combined solver
+requires encoding these programs/formulas, proving the reductions internally,
+and bounding their machine execution costs. No such bridge is assumed.
+
+There are executable `by decide` examples: an intentionally always-false oracle
+combined with exhaustive SAT accepts a satisfiable formula and rejects a
+contradiction. These are kernel-reduced examples, not native_decide axioms.
+
+Structural cost extension:
+* Formula.mass assigns variables weight 2; restrict_mass_le proves each
+  restriction never increases this measure.
+* queryTrace records exactly the queries of extract; queryTrace_length proves
+  there are exactly n queries, and queryTrace_mass_le bounds every query mass.
+* queryTrace_cost_bound bounds actual summed query charges by
+  n*c*(mass+1)^k when individual query charges satisfy that clock.
+* budgetSum_bound gives explicit finite polynomial closure with coefficient
+  sum and maximum exponent. finite_query_budget_bound accounts for n calls.
+* ChargedCandidate is an explicit query-charge interface, not a claim that a
+  function is a machine step count. totalQueryCharge_polynomial combines a
+  fixed list into the bound C*(n+mass+1)^(K+1), where C sums coefficients and K
+  is the maximum exponent. It is tied to the actual query traces.
+* Formula transformation, interpretation, verification, and data-structure
+  implementation costs still need a chosen executable machine cost model.
+
+I.8 (effective proof enumeration): checker-independent search core proved
+------------------------------------------------------------------------
+firstCode checks [0,...,fuel-1], returning the first successful code.
+firstCode_sound, firstCode_complete, firstCode_eq_some_iff prove soundness,
+bounded completeness, and minimality. certificate_search_terminates proves
+that existence of any accepted code yields finite fuel returning an accepted
+code. This is executable bounded enumeration with a mathematical termination
+certificate. It does not instantiate a PA/HA proof syntax checker or translate
+PA proofs into HA proofs. The theorem should be described as the search core,
+not as a completed proof of the full proof-theoretic I.8.
+
+I.9 (universal witness search): verification, schedule, and timeout core proved
+----------------------------------------------------------------------------
+SearchStream records candidate proposals at each observation time. verifiedAt
+checks a proposed assignment against the concrete formula. verifiedAt_sound
+and no_verified_time_of_unsatisfiable show false positives cannot occur.
+timeout explicitly observes times [0,...,limit-1], then rejects. timeout_correct
+proves it decides SAT when every satisfiable input's successful observation
+falls below the stated limit. The limit must be supplied in the theorem.
+
+dovetail observes every program index and time below stage. dovetail_sound,
+dovetail_complete, and dovetail_eventually_finds prove that it finds any
+verified output in the family, at stage p+t+1 at latest for program p and time t.
+
+This family is a bounded simulator interface, not an arbitrary Lean function
+declared computable. Implementing an enumerated universal machine, charging for
+simulation and verification, and proving polynomial overhead under P=NP remain
+unformalized. A finite dovetail schedule does not itself give a justified
+unsatisfiable-input stopping criterion.
+
+I.10 (unnamed polynomial bound): nontrivial growth mechanism fully proved
+------------------------------------------------------------------------
+slowTime(check,n) is 1 if no code <=n is accepted; if least p<=n is accepted,
+it is (n+2)^(p+1). It is a total executable numerical function. LeastHit and
+exists_least_hit isolate the least accepted code. Before/after/no-hit equations
+are proved.
+
+slowTime_has_polynomial proves, classically, for EVERY Boolean checker:
+  exists c k, forall n, slowTime check n <= c*(n+1)^k.
+In the hit case choose c=2^(p+1), k=p+1; in the no-hit case choose c=1,k=0.
+
+polynomial_bound_forces_small_hit proves that an explicit bound (c,k) forces
+every least hit p to satisfy p<k. For p>=k, take n=c+p+1 and derive
+  c*(n+1)^k < (n+1)^(k+1) <= (n+2)^(p+1) = slowTime check n,
+contradicting the bound.
+
+polynomial_bound_and_finite_checks_exclude_all_hits proves the key implication:
+  [explicit polynomial bound] + [all codes p<k fail] => [every code fails].
+
+Remaining I.10 obligations:
+* slowTime models the intentional delay only, not actual execution cost.
+* Choose a concrete PA proof encoding/checker with polynomial cost in code
+  length; merely assuming a primitive-recursive checker is insufficient for
+  the sketch's polynomial-checking-overhead sentence.
+* Implement the delay as an actual machine whose lower bound includes at least
+  slowTime, and whose upper bound includes the search/checking overhead.
+* Prove PA totality and the runtime case analysis inside PA.
+* Prove that PA verifies each externally fixed invalid code and that a fixed
+  runtime certificate plus those finite checks yields PA consistency.
+* Invoke/prove the correct version of second incompleteness with the required
+  proof predicate. These steps are not replaced by Lean's classical logic.
+
+The mathematical growth part of I.10 is sound; its full proof-theoretic claim
+is not established by these arithmetic lemmas alone.

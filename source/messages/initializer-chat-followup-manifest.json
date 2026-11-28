@@ -1,0 +1,14 @@
+{
+  "sent_at_utc": "2026-10-09T15:40:42.878367+00:00",
+  "thread_id": "[redacted]",
+  "thread_url": "[redacted]",
+  "repository": "https://github.com/joshlf/pnp",
+  "commit": "43fdd4b25c6793a6782b83df1d331c17a4668159",
+  "file": "outputs/initializer-chat-followup.txt",
+  "bytes": 10772,
+  "sha256": "a4ec2dc6beec14f13ef77762f403dd04805374707dfc7276615caeb7ebcf572f",
+  "send_tool_is_error": false,
+  "send_tool_confirmed_thread_id": "[redacted]",
+  "attachment_uploaded": false,
+  "delivery": "private repository plus detailed inline progress message"
+}

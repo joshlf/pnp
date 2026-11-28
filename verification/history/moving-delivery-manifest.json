@@ -1,0 +1,18 @@
+{
+  "archive": "outputs/PNP-moving-source.zip",
+  "bytes": 791669,
+  "sha256": "012e7de9a82e7ac2df0eb9774db3f2134f242dfb1f8a9401fac2a8b288f4b7d8",
+  "zip_entries": 252,
+  "manifest_hashes_verified": 248,
+  "report_copies_verified": true,
+  "latest_source_exact": true,
+  "candidate_instruction_rows_unchanged": true,
+  "candidate_syntax_repair": "Two Option.flatten calls replaced by Option.join",
+  "latest_source_sha256": "f955cf5142a81171fba8a145d4226e4bd9da4f17823f10ddd6d1389df193fbb7",
+  "dependency_pins_verified": true,
+  "strict_build_jobs": 1490,
+  "audited_modules": 184,
+  "audited_declarations": 8489,
+  "audit_regressions_passed": 8,
+  "status": "verified"
+}

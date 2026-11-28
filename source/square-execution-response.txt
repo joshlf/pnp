@@ -1,0 +1,788 @@
+**The remaining ordinary-language premise can be proved with one table-construction invariant and one remaining-input induction.** The latter can quantify over the left tape without analyzing it: the square program only moves right until its final write.
+
+The raw-state convention does not require a new rejection guard for this application. For the checker, the remaining computability proof can be organized as numerical implementations of the missing operations, followed by an equality theorem with the existing validator. For the oracle family, a fixed-\(p\) loop needs only the insertion list and protection bound as runtime state; its proof can retain earlier failures without storing their transcripts.
+
+I take the project results and boundaries from your report. I inspected relevant pinned upstream definitions, not the unseen project archive. **The constructions and theorem contracts below are unverified proposals.** Names introduced below are suggested lemma names, not claims about declarations already present in the project.
+
+## 1. Proving the uniform square-table execution theorem
+
+Fix an arbitrary model \(M\models\mathrm{PA}\). Every parameter in this section—including \(p\), vector lengths, program labels, and execution lengths—is an element of \(M\). The argument must use represented recursion and arithmetic induction, not external induction over standard lists.
+
+Write
+
+\[
+h=p+1,\qquad Q=h^2,\qquad D=Q-1,\qquad H=Q.
+\]
+
+There are \(Q\) automaton rows, numbered \(0,\ldots,D\), and the additional halt row is \(H\). Thus the program has \(Q+1\) rows.
+
+The goal is the actual PA theorem
+
+\[
+\boxed{
+\forall p\,v\,
+\left(
+\operatorname{BitVector}(v,p)\to
+C_{L_{p,v}}\bigl(\operatorname{pack}(\Gamma(p,v),1,1)\bigr)
+\right),
+}
+\tag{1}
+\]
+
+where \(\Gamma\) is the represented numerical square compiler and \(C\) uses the already-fixed `relationDef`.
+
+### 1.1. Build the actual row list backward
+
+Use the existing cons-code operation
+
+\[
+a\mathbin{\mathtt{::}}s=1+\pi(a,s).
+\]
+
+The pinned Foundation vector development already provides its projection, injectivity, and nonzero facts. These apply to the cons-coded program and tape vectors, not to HFS acceptance sequences. 
+
+Let \(\operatorname{Row}(p,v,q)\) be the numerical row assembled using the **existing opcode and row constructors**. Do not introduce new opcode numbers.
+
+Put \(N=Q+1\). Construct a backward accumulator:
+
+\[
+F(0)=0,
+\]
+
+\[
+F(r+1)=
+\begin{cases}
+\operatorname{Row}(p,v,N-1-r)\mathbin{\mathtt{::}}F(r),&r<N,\\
+F(r),&r\ge N.
+\end{cases}
+\tag{2}
+\]
+
+Then define \(\Gamma(p,v)=F(N)\).
+
+The useful induction invariant, for \(r\le N\), is
+
+\[
+\begin{aligned}
+&\operatorname{vlength}(F(r))=r,\\
+&\forall j<r,\quad
+\operatorname{vnth}(F(r),j)
+=\operatorname{Row}(p,v,N-r+j).
+\end{aligned}
+\tag{3}
+\]
+
+The successor proof has only the cases \(j=0\) and \(j=j'+1\). The latter uses
+
+\[
+N-(r+1)+(j'+1)=N-r+j'.
+\]
+
+If represented vector length is inconvenient, replace its first assertion by the equivalent two facts: \(r\) tail operations reach nil, and fewer than \(r\) tail operations do not.
+
+At \(r=N\), obtain
+
+\[
+\operatorname{vlength}(\Gamma(p,v))=Q+1,
+\qquad
+q<Q+1\to
+\operatorname{vnth}(\Gamma(p,v),q)=\operatorname{Row}(p,v,q).
+\tag{4}
+\]
+
+Foundation’s primitive-recursion construction supplies result existence, uniqueness, and the zero/successor equations for arbitrary model arguments. The new work is proving invariant (3) for this particular recurrence. 
+
+**Preserve row presence.** The instruction-lookup conclusion must say that the row or instruction is *present*, even when its numerical code is zero. A default-zero `vnth` equation by itself does not distinguish that from a missing row.
+
+This construction represents the existing emitted table. In the standard model, the acceptance-vector boundary should be recorded as
+
+\[
+\Gamma^{\mathbb N}(p,\operatorname{hfsBits}(v))
+=
+\operatorname{compileVectorCode}
+\bigl(p,\operatorname{Encodable.encode}(v)\bigr),
+\tag{5}
+\]
+
+for the relevant valid vectors. The two encodings of \(v\) are not identical; direct HFS lookup during row construction avoids needing to convert the whole acceptance vector first.
+
+### 1.2. Prove the row-decoding law by arithmetic ranges
+
+Use the existing labels
+
+\[
+P_i=i \quad(i<p),
+\]
+
+\[
+Z_{i,j}=p+ih+(j-1)
+\quad(i<p,\ 1\le j\le h),
+\]
+
+and the sink \(D\).
+
+For a zero-counting state \(p\le q<D\), set
+
+\[
+r=q-p,\qquad i=r/h,\qquad j=1+(r\bmod h).
+\]
+
+The required arithmetic facts are
+
+\[
+i<p,\qquad 1\le j\le h,\qquad
+q=p+ih+(j-1).
+\tag{6}
+\]
+
+They follow from \(h>0\), \(r<ph\), and quotient/remainder equations. There is no division-by-zero case, including at \(p=0\).
+
+Let \(\delta_p(q,b)\) denote the already-specified automaton transition on bit \(b\), and \(a_{p,v}(q)\in\{0,1\}\) its acceptance bit.
+
+The exact instruction law should be:
+
+\[
+q<Q\Longrightarrow
+\begin{cases}
+\operatorname{lookup}(\Gamma,q,0)
+ =\operatorname{present}(\operatorname{Write}(a_{p,v}(q)+1,H)),\\
+\operatorname{lookup}(\Gamma,q,1)
+ =\operatorname{present}(\operatorname{MoveRight}(\delta_p(q,0))),\\
+\operatorname{lookup}(\Gamma,q,2)
+ =\operatorname{present}(\operatorname{MoveRight}(\delta_p(q,1))).
+\end{cases}
+\tag{7}
+\]
+
+At \(q=H\), all three relevant symbol cases decode as the explicit halt instruction.
+
+The companion bounds are
+
+\[
+q<Q,\ b<2\Longrightarrow\delta_p(q,b)<Q,
+\qquad H<Q+1.
+\tag{8}
+\]
+
+Together, these establish every active-successor range check required by the evaluator. The unused successor fields of the halt row need no extra range condition, matching the reported convention.
+
+The \(p=0\) case needs no alternate construction: \(Q=1\), \(D=0\), initial label zero is the sink, and the halt row is one.
+
+### 1.3. Use a remaining-suffix specification for the control state
+
+This avoids internalizing a long classification of every consumed prefix.
+
+In this subsection, \(s\) is a **cons-coded list of nonblank tape symbols**, so symbol \(1\) means a false bit and symbol \(2\) means a true bit. Let \(1^r s\) and \(2^r s\) mean repeated cons onto \(s\).
+
+Define the residual acceptance predicate \(\mathcal R(p,v,q,s)\) by:
+
+\[
+\mathcal R(p,v,P_i,s)
+\iff
+\exists r\,
+\left[
+i+r<p\land v_{i+r}=1
+\land s=2^r1^h[]
+\right],
+\tag{9}
+\]
+
+\[
+\mathcal R(p,v,Z_{i,j},s)
+\iff
+v_i=1\land s=1^{h-j}[],
+\tag{10}
+\]
+
+and
+
+\[
+\mathcal R(p,v,D,s)\iff\bot.
+\]
+
+The two central lemmas are
+
+\[
+\boxed{
+\mathcal R(p,v,q,[])
+\leftrightarrow a_{p,v}(q)=1,
+}
+\tag{11}
+\]
+
+and, for \(q<Q\) and \(b<2\),
+
+\[
+\boxed{
+\mathcal R(p,v,q,(b+1)\mathbin{\mathtt{::}}s)
+\leftrightarrow
+\mathcal R(p,v,\delta_p(q,b),s).
+}
+\tag{12}
+\]
+
+These are arithmetic word-decomposition proofs:
+
+- At \(P_i\), a leading true symbol removes one of the initial ones. If no prefix state remains, the residual language is empty.
+- A leading false symbol at \(P_i\) forces the number of remaining initial ones to be zero and enters \(Z_{i,1}\).
+- At \(Z_{i,j}\), a false symbol consumes one required zero unless \(j=h\), in which case an extra symbol must reject.
+- A true symbol in a zero-counting state rejects.
+- The sink always rejects.
+
+Cons injectivity and \(1\ne2\) handle the incompatible leading-symbol cases. Internal induction gives the elementary repeated-cons decompositions.
+
+At the initial state,
+
+\[
+\mathcal R(p,v,0,\operatorname{input}(x))
+\leftrightarrow L_{p,v}(x).
+\tag{13}
+\]
+
+The new representation lemma needed here is quite narrow:
+
+\[
+\operatorname{input}(\operatorname{testWord}(i,p))
+=2^i1^h[],
+\]
+
+with the converse on normalized binary words. Prove it from the reported internal input-length and input-entry theorems, followed by sequence extensionality. Then use the already-proved normalization invariance of the pattern language.
+
+This is an internal use of the input specification, not an appeal to its standard-model correspondence.
+
+### 1.4. State the tape invariant so that induction can consume one symbol
+
+Define a configuration abbreviation
+
+\[
+\operatorname{Cfg}(q,L,s)
+\]
+
+whose control is \(q\), left tape vector is \(L\), and head/right tape are obtained by exposing the first symbol of \(s\). Empty \(s\) gives a blank head and empty right vector.
+
+Let \(\operatorname{BinarySymbols}(s,n)\) say that \(s\) contains exactly \(n\) entries, all in \(\{1,2\}\). Its essential decomposition laws are
+
+\[
+\operatorname{BinarySymbols}(s,0)\leftrightarrow s=[],
+\]
+
+\[
+\operatorname{BinarySymbols}(s,n+1)
+\leftrightarrow
+\exists b<2\,\exists t\,
+\left[
+s=(b+1)\mathbin{\mathtt{::}}t
+\land\operatorname{BinarySymbols}(t,n)
+\right].
+\tag{14}
+\]
+
+For a nonempty suffix, equation (7) and the represented move-right definition give
+
+\[
+\operatorname{next}
+\bigl(\Gamma,\operatorname{Cfg}(q,L,(b+1)::t)\bigr)
+=
+\operatorname{Cfg}
+\bigl(\delta_p(q,b),(b+1)::L,t\bigr).
+\tag{15}
+\]
+
+At the empty suffix, one transition writes \(a_{p,v}(q)+1\), leaves that symbol under the head, and enters \(H\).
+
+The main invariant is:
+
+> For every \(q<Q\), every admissible left vector \(L\), and every \(s\) with \(\operatorname{BinarySymbols}(s,n)\), execution from \(\operatorname{Cfg}(q,L,s)\) succeeds after \(n+1\) transitions, returning true exactly when \(\mathcal R(p,v,q,s)\).
+
+As a first-order formula, express “returning true exactly when” using both branches:
+
+\[
+\begin{aligned}
+&\mathcal R(p,v,q,s)\to
+ \operatorname{observeRun}(\Gamma,\operatorname{Cfg}(q,L,s),n+1)=2,\\
+&\neg\mathcal R(p,v,q,s)\to
+ \operatorname{observeRun}(\Gamma,\operatorname{Cfg}(q,L,s),n+1)=1.
+\end{aligned}
+\tag{16}
+\]
+
+Apply **internal PA induction on \(n\)**, universally quantifying \(q,L,s\) in the induction matrix. Parameters \(p,v\) remain fixed, with full parameter closure.
+
+The zero case is the blank-write/halt-row calculation. The successor case uses (14), takes the transition (15), applies the induction hypothesis to the tail, and transports the answer using (12).
+
+If the existing run recurrence iterates from the other end, first prove the generic identity
+
+\[
+\operatorname{run}(e,s,t+1)
+=
+\operatorname{run}(e,\operatorname{next}(e,s),t).
+\tag{17}
+\]
+
+It is a short induction from the reported run equations. It prevents repeated rearrangement of iterates in the main proof.
+
+This induction proves successful output at the required budget. **It does not need an additional proof of minimal halting time.**
+
+### 1.5. Discharge `uniformTables relation`
+
+Specialize (16) to initial control zero, empty left tape, and the reported normalized input vector. Use (13), then the already-proved simplification
+
+\[
+T(\operatorname{pack}(\Gamma(p,v),1,1),x)
+=\ell(x)+1.
+\]
+
+This yields (1), hence the actual `uniformTables relation` premise.
+
+The remaining proof chain is therefore concrete:
+
+| New internal lemma | Main proof |
+|---|---|
+| `square_rows_lookup` | Backward row construction invariant (3), then row decoding (7). |
+| `square_residual_nil` / `square_residual_cons` | Arithmetic decomposition of repeated symbols. |
+| `square_suffix_execution` | Internal induction on remaining input length, using (15). |
+| `square_input_pattern` | Existing input entries/length plus sequence extensionality. |
+| `pa_uniform_tables` | Initialization, packed-clock simplification, and the preceding lemmas. |
+
+Once that final proof exists, the reported comprehension and application theorems—not a new reduction—supply the ordinary-language conclusion.
+
+---
+
+## 2. Raw-state validity: no new global guard is needed
+
+**An initialized-run validity invariant is sufficient.** The reported absence of a global malformed-state rejection check is not, by itself, a defect in the evaluator used by these certificates.
+
+The distinction is between
+
+\[
+\operatorname{evaluate}(e,x,t)
+=
+\operatorname{observe}
+\bigl(e,\operatorname{run}(e,\operatorname{init}(N(x)),t)\bigr)
+\tag{18}
+\]
+
+and a separate API purporting to interpret every raw natural number as either a valid typed configuration or a rejected one.
+
+The certificate uses (18). It never supplies an arbitrary raw left/right tape vector as its starting configuration.
+
+### 2.1. A sufficient general invariant
+
+A useful audit theorem would be:
+
+\[
+\mathrm{PA}\vdash
+\forall e,x,t\;
+\operatorname{TapeSymbolsValid}
+\bigl(\operatorname{run}(e,\operatorname{init}(N(x)),t)\bigr).
+\tag{19}
+\]
+
+Here validity concerns the finite tape vectors and their symbol tags, together with whatever error/terminal representation the existing definitions use.
+
+Its proof checks that initialization uses only tags \(0,1,2\), moves preserve that property, well-formed writes insert only those tags, and invalid instructions follow the existing unsuccessful/absorbing behavior.
+
+Do **not** require every control label to be in range for every arbitrary program. For example, an empty program can legitimately fail at its initial lookup. The invariant must admit such failure states.
+
+### 2.2. The ordinary switch needs even less
+
+The positive solvability proof only requires validity along **square-program executions**. The suffix invariant above proves the relevant facts directly: its moves preserve the represented suffix, its writes are Boolean, and its successors are in range.
+
+The negative diagonal argument uses the already-proved exclusivity of result tags. It does not require a separate semantic theorem for every raw configuration.
+
+Thus (19) is useful assurance, but need not become another prerequisite for `uniformTables` if the specialized execution invariant already handles its runs.
+
+The left-vector parameter in (16) may even be unrestricted if the represented right-move and write equations hold for every raw \(L\): the program never reads back from it. Otherwise impose the ordinary tape-symbol invariant on \(L\). Either version suffices from the initialized empty left tape.
+
+### 2.3. When a guard would become necessary
+
+A new guard or a restricted theorem domain would be needed for a later contract claiming:
+
+> On every arbitrary raw state code, numerical evaluation agrees with a decoder that rejects all malformed typed configurations.
+
+That is stronger than the reported correspondence and stronger than the current application needs.
+
+Likewise, a theorem invoking typed-config correspondence must retain the encoded-configuration or reachability hypothesis. It cannot apply that correspondence to arbitrary raw states just because the arithmetic step function is total.
+
+**Recommendation:** retain the current semantics. Prove the reachable invariant required by each exported theorem rather than changing observation and reopening the evaluator correspondence.
+
+---
+
+## 3. Completing whole-validator computability
+
+The missing theorem should be obtained by composition, not by inferring computability from the executable definitions.
+
+The most direct route is to implement numerical counterparts **only for the operations still lacking computability proofs**, then establish agreement with the current raw validator on all raw inputs.
+
+### 3.1. Fix a uniform numerical operation boundary
+
+The formula codec is now supplied, including normalization and primitive recursiveness jointly in scope and raw code. Reuse it.
+
+For each remaining transformation \(f\), define a numerical function \(f_{\#}\) and prove:
+
+\[
+\operatorname{decode}_{m}(f_{\#}(\text{parameters},a))
+=
+\operatorname{map}(f)
+\bigl(\operatorname{decode}_{n}(a)\bigr),
+\tag{20}
+\]
+
+with the appropriate successful-decoding and scope conditions, plus a computability or primitive-recursiveness theorem jointly in **all numerical parameters**.
+
+This joint formulation matters when parsing reads a binder depth or arity from the input. The pinned Foundation coding development explicitly distinguishes such joint uniformity from a family of fixed-arity `Primcodable` instances. 
+
+The missing operations fall into five groups:
+
+| Group | Numerical functions and correspondence needed |
+|---|---|
+| Rewriting | Term replacement, binder lifting, free-variable shift, opening, and the substitutions actually used by LJ rules. |
+| Support and closure | A finite support bound; the exact parameter-closure routine used by induction tags. |
+| Formula templates | Classical-to-intuitionistic negative translation, existential target construction, and stability-target construction. |
+| Context operations | Concatenation, singleton insertion, mapped rewriting, optional heads, and equality as multisets. |
+| Validation | Rule-premise reconstruction, prior-node lookup, axiom-tag expansion, and the final root comparison. |
+
+Do not conflate the LJ free-variable shift with de Bruijn binder lifting. The numerical equations must match the actual maps used by the typed checker. Foundation’s intuitionistic rewriting operation passes the lifted substitution `ω.q` under each quantifier. 
+
+### 3.2. Prove substitution primitive recursive with bounded traversal
+
+A recurring complication is that binder depth and substitution data change during recursion. A code-history table computed at one fixed depth does not automatically justify calls at another depth.
+
+A concrete alternative is a numerical work-stack traversal.
+
+A work item contains a source subformula code, current depth, the numerical substitution descriptor, and an enter/finish tag. Visiting a binder updates the descriptor using the numerical counterpart of `ω.q`. Visiting an atom invokes the already-established numerical term operation. Finishing a node assembles its transformed children.
+
+Use a structural node-count function \(\nu(a)\) on the **source syntax**. It can be defined by numerical recursion on subcodes, with malformed cases assigned a harmless default. The code-size bounds already proved for the parser supply the well-founded structure.
+
+For a standard enter/finish traversal, at most \(2\nu(a)+1\) work-stack iterations suffice: each source node is entered once and finished at most once. The replacement terms are emitted, not recursively substituted again.
+
+Each stack step is a composition of primitive-recursive numerical operations. Bounded iteration therefore proves that the whole transformation is primitive recursive.
+
+Two details keep this argument honest:
+
+**Inserted terms can be large.** That does not invalidate primitive recursiveness; the proof needs primitive-recursive construction of each output, not a polynomial bound on output size.
+
+**The iteration count is a proof bound for the numerical traversal, not a target-machine runtime claim.** It is unrelated to the earlier machine clocks.
+
+The term-level substitution and lifting operations should be done first, so the formula traversal can invoke them as established primitive-recursive functions.
+
+### 3.3. Compare contexts without a computable multiset enumeration
+
+The encoder’s choice of a list representing a multiset is irrelevant to raw validation. Work directly with the parsed context lists.
+
+Normalize each successfully parsed formula to its canonical code. Then define context equality by multiplicity:
+
+\[
+\operatorname{CtxEq}(u,v)
+:=
+\forall a\text{ occurring in }u\mathbin{+\!\!+}v,\quad
+\operatorname{count}(a,u)=\operatorname{count}(a,v).
+\tag{21}
+\]
+
+This is a finite nested-list computation. It is equivalent to equality of the represented multisets. No sorting algorithm, quotient representative, or `Multiset.toList` choice is needed.
+
+Failed formula parses must cause rejection; failure code zero must not be treated as a canonical formula code.
+
+The pinned Mathlib list computability file provides `list_foldl`, `list_foldr`, `list_map`, append, and indexed-access combinators suitable for these operations. 
+
+Optional succedents must separately preserve the distinction between no conclusion and a conclusion equal to falsum.
+
+### 3.4. Check the node sequence by one primitive-recursive fold
+
+Represent the fold accumulator by numerical data:
+
+\[
+(\text{next index},\ \text{valid-so-far},\ \text{checked claims}).
+\]
+
+For each raw node:
+
+1. Parse its annotation and claim.
+2. Reject any premise reference not below the current index.
+3. Retrieve the referenced claims.
+4. Reconstruct the exact expected premises and conclusion using the operations above.
+5. Compare their contexts and optional heads.
+6. Append the claim and update the validity flag.
+
+Once the flag is false it remains false.
+
+Axiom-tag expansion computes the actual finite axiom context. Induction tags reconstruct the exact closed induction instance; target expansion computes the existential or stability conclusion from the classical header matrix. The final check compares the last claim with that context and target.
+
+The two important new theorems are
+
+\[
+\operatorname{Primrec}(V_{\#})
+\tag{22}
+\]
+
+and
+
+\[
+\boxed{\forall q,\quad V_{\#}(q)=\operatorname{valid}(q).}
+\tag{23}
+\]
+
+Equation (23) must cover **all raw codes**, including malformed ones—not only codes obtained by round-tripping typed certificates.
+
+If proving full `Primrec` closure is cumbersome in one component, a proved `Computable` component suffices for the first total-computable-extractor target. There is no requirement that the validator itself be shown primitive recursive before that target can close.
+
+### 3.5. The total extractor then follows from existing results
+
+Also prove computability of the raw header matrix-code and mode functions, with fixed defaults on rejected inputs.
+
+Define the partial-recursive computation
+
+\[
+F(q)=
+\begin{cases}
+0,&V_{\#}(q)=\mathrm{false},\\
+1+\operatorname{Search}_{\operatorname{mode}(q)}
+       (\operatorname{matrixCode}(q)),
+ &V_{\#}(q)=\mathrm{true}.
+\end{cases}
+\tag{24}
+\]
+
+The reported acceptance theorem supplies termination of the second branch; the first terminates immediately. Consequently one can obtain a partial-recursive code \(c_F\) together with
+
+\[
+\forall q\,\exists r,\quad c_F(q)\downarrow=r,
+\tag{25}
+\]
+
+and the existing mode-specific PA-proof correctness statement for accepted inputs.
+
+This closes the gap between the reported `guardedSearch_total` and a **total computable numerical extractor**. It still supplies neither a primitive-recursive witness bound nor a PA proof of extractor totality. An emitted code numeral is a further deliverable beyond a theorem that a suitable `Nat.Partrec.Code` exists.
+
+---
+
+## 4. A concrete fixed-\(p\) oracle loop
+
+The joint-in-\(S\) interpreter theorem is exactly what this loop needs. No additional generic fueled-unrolling or preservation theorem is required.
+
+Fix a primitive-recursive baseline \(B\) satisfying
+
+\[
+B(1z)=\mathrm{false}
+\quad\text{for every binary word }z.
+\tag{26}
+\]
+
+For a finite insertion list \(S\), write
+
+\[
+A_S(y)=B(y)\lor y\in S.
+\]
+
+These remain hypotheses on the baseline. Its collapse properties are not used in this section.
+
+### 4.1. Runtime state contains only two components
+
+For fixed \(p\), define
+
+\[
+(S_0,L_0)=([],p).
+\]
+
+At stage \(j<p\), decode candidate \(j\) as \((e_j,c_j,k_j)\).
+
+Using the checked fresh-length operation, compute \(n_j\) from \(p,L_j,c_j,k_j\) and the actual circuit-size bound. Put
+
+\[
+x_j=\operatorname{encode}(\operatorname{testCircuit}(n_j)),
+\]
+
+\[
+t_j=c_j(|x_j|+1)^{k_j}.
+\]
+
+Run the **already-proved joint-in-\(S\)** evaluator and transcript generator:
+
+\[
+r_j=\operatorname{evalFinite}(S_j,e_j,x_j,t_j),
+\]
+
+\[
+\tau_j=\operatorname{transcriptFinite}(S_j,e_j,x_j,t_j).
+\]
+
+Define the insertion:
+
+\[
+I_j=
+\begin{cases}
+\operatorname{selectUnqueried}(n_j,t_j,\tau_j),
+ &r_j=\operatorname{some}(\mathrm{false}),\\
+\operatorname{none},&\text{otherwise}.
+\end{cases}
+\tag{27}
+\]
+
+If \(I_j=\operatorname{some}(y)\), set \(S_{j+1}=y::S_j\); otherwise leave \(S_j\) unchanged.
+
+Finally set
+
+\[
+L_{j+1}
+=
+\max\left(
+L_j,\ n_j+1,\ \max_{q\in\tau_j}|q|
+\right).
+\tag{28}
+\]
+
+All of this is total numerical computation. On arbitrary invalid intermediate data, the finite selector may return `none`; the invariant will prove that this failure cannot occur in the successful-false branch of a valid stage. There is no unbounded search or choice operation in the update.
+
+Timeout and invalid output leave the insertion list unchanged, but **still update the protection bound**. Successful true also leaves the block empty and updates the bound.
+
+### 4.2. A minimal invariant with no stored proof history
+
+The structural invariant after stage \(j\) is:
+
+\[
+\begin{aligned}
+&|S_j|\le j,\\
+&\text{every word in }S_j\text{ begins with }1,\\
+&\forall y\in S_j,\quad p<|y|\le L_j,\\
+&L_j\ge p.
+\end{aligned}
+\tag{29}
+\]
+
+The first three facts guarantee the reserved prefix and the empty-fresh-block premise at the next stage. Freshness also makes insertions distinct, though `Nodup` is not necessary merely to prove the support-size upper bound.
+
+For preservation of earlier defeats, use a **robustness invariant** rather than storing transcripts.
+
+Define
+
+\[
+\operatorname{Agree}_{L}(S,T)
+:=
+\forall y,\ |y|\le L\to A_S(y)=A_T(y).
+\]
+
+Let \(\operatorname{Fails}(i,T,n)\) mean that candidate \(i\), using its specified clock, fails successful SAT certification on the concrete test circuit at length \(n\), relative to \(A_T\).
+
+Maintain
+
+\[
+\boxed{
+\forall i<j\,\forall T,\quad
+\operatorname{Agree}_{L_j}(S_j,T)
+\to
+\operatorname{Fails}(i,T,n_i).
+}
+\tag{30}
+\]
+
+Here \(n_i\) is defined from the earlier loop state \((S_i,L_i)\). It need not be stored in the runtime state. The invariant is a proposition about the computation’s prefixes.
+
+Quantifying over finite insertion tables \(T\), rather than arbitrary oracle functions, also makes this statement closer to a later first-order arithmetic formulation. No internal PA version is being asserted yet.
+
+### 4.3. The successor proof
+
+The fresh-length theorem gives \(n_j>L_j\). Therefore the whole block
+
+\[
+\{1z:|z|=n_j\}
+\]
+
+is empty in \(A_{S_j}\), by (26) and (29).
+
+The checked circuit-stage theorem now supplies the new defeat:
+
+- Successful true is wrong because the block remains empty.
+- Successful false is wrong after inserting the selected unqueried word.
+- Timeout or invalid output fails the successful-halt requirement.
+
+It also supplies robustness through \(L_{j+1}\), because that bound protects the transcript and the full block. This is precisely the \(i=j\) case of (30).
+
+For an earlier \(i<j\), any new insertion has length \(n_j+1>L_j\). Hence
+
+\[
+\operatorname{Agree}_{L_j}(S_j,S_{j+1}).
+\]
+
+If \(T\) agrees with \(S_{j+1}\) through \(L_{j+1}\), then, since \(L_j\le L_{j+1}\), it agrees with \(S_j\) through \(L_j\). Apply the old robustness invariant.
+
+This is the whole earlier-defeat preservation argument. The program need not retain \(\tau_i\), its run tree, or a list of “already marked” candidates.
+
+### 4.4. Primitive recursiveness of the family
+
+The update uses only:
+
+- the existing candidate projections;
+- the checked fresh-length and circuit constructors;
+- the joint-in-\(S\) bounded evaluator and transcript;
+- finite selection and list operations;
+- arithmetic maxima and word lengths.
+
+Thus, once this explicit update is assembled and its composition proof is checked, primitive recursion on the stage index gives a jointly primitive-recursive state function
+
+\[
+(p,j)\longmapsto(S_j,L_j).
+\]
+
+The final family is
+
+\[
+D_p(y)=B(y)\lor y\in S_p.
+\tag{31}
+\]
+
+The target external theorem is
+
+\[
+\boxed{
+\begin{aligned}
+&\operatorname{Primrec}\bigl((p,y)\mapsto D_p(y)\bigr),\\
+&\forall p,\quad |S_p|\le p,\\
+&\forall p,y,\quad |y|<p\to D_p(y)=B(y),\\
+&\forall p\,\forall i<p,\quad
+\neg C^{\mathrm{oracle}}_{D_p}(i).
+\end{aligned}
+}
+\tag{32}
+\]
+
+The final defeat follows from (30) by taking \(T=S_p\).
+
+No claim about collapse follows from (32). To obtain the full oracle application, one still needs the chosen baseline’s finite-extension solver theorem and the relevant uniform PA internalizations.
+
+---
+
+## 5. Exact remaining boundaries
+
+The proposed work does not reopen the reported completed components. Its remaining obligations are:
+
+| Branch | Next concrete proof | What remains separate afterward |
+|---|---|---|
+| Ordinary language | Row-generation lookup, suffix execution induction, and `pa_uniform_tables` | Literal certificate syntax and the intended effective switched-language presentation |
+| Raw-state audit | The reachable or specialized tape invariant actually used by the execution theorem | Any stronger API promising rejection of every malformed raw state |
+| Numerical extractor | Computability of missing operations, their correspondence, and whole-validator computability | Primitive-recursive extraction, PA-provable totality, or an emitted program numeral |
+| Oracle family | The two-component \(p\)-stage loop and invariants (29)–(30) | Baseline collapse, PA internalization, and the complete switch instance |
+
+Three distinctions remain essential.
+
+**First, a PA proof of the compiler theorem must quantify internally over \(p,v,x\).** The new proof cannot end with another standard-model `square_standard` result, even when its compiler is primitive recursive.
+
+**Second, the arithmetic application and its syntactic presentation are different milestones.** The switch can use the actual certificate formulas once `uniformTables relation` is proved. Applying `PrenexBounded` erasure to their faithful readings still requires supported literal syntax or the appropriate proved equivalences. A length-bounded trigger alone supplies neither that syntax nor effective membership.
+
+**Third, every diagonal family in this response targets specified program-and-clock candidates.** Failure of PA certification for every standard triple does not exclude a PA proof that a named program has *some* polynomial bound. The latter conclusion and Q4 remain stronger subsequent tasks.
+
+The most concentrated next proof is therefore:
+
+\[
+\boxed{
+\text{backward row lookup}
+\;+\;
+\text{residual-language derivative}
+\;+\;
+\text{remaining-suffix induction}
+\;\Longrightarrow\;
+\texttt{uniformTables relation}.
+}
+\]
+
+It uses the represented evaluator now in place, handles nonstandard parameters through internal induction, and avoids adding either a global raw-state guard or another general-purpose compiler layer.

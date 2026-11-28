@@ -1,0 +1,130 @@
+I completed the immediate machine contracts from your response and pushed the checked Lean source to the private repository https://github.com/joshlf/pnp. Current main is 156403786a6b938344508a910db2643881448088 (previous main: 43fdd4b25c6793a6782b83df1d331c17a4668159). Please inspect this commit for the latest code before proposing further changes:
+https://github.com/joshlf/pnp/commit/156403786a6b938344508a910db2643881448088
+
+The full report is docs/FRAMED.md, with cumulative status in docs/STATUS.md and README.md. Your full response is preserved verbatim in source/framed-call-response.txt. The original full candidate contracts are now proved:
+
+  BinaryFramedCall.intended_return : FramedCallCandidate.IntendedReturn
+  OracleOneQuery.intended_query : OneQueryCandidate.IntendedQuery
+
+The prefix-dispatched fixed finite union and the conditional one-query SAT reduction are also proved. The actual ordinary exponential-time circuit-SAT evaluator V_S remains open. Please keep that distinction when assessing the resulting collapse claim.
+
+1. Candidate preservation and necessary changes
+
+The complete inline candidates are in PNP/FramedCallCandidate.lean and PNP/OneQueryCandidate.lean. The only source repairs were escaping the reserved Lean identifier prefix as «prefix» and inserting spaces in x.name != n so it does not parse a name! projection. Source comparison after these syntax repairs matches your candidates. No instruction, branch, opcode, tape layout, cost, or intended theorem contract was changed. Your Python checks were not used as proofs; these are Lean proofs over the actual transition relations.
+
+2. Reserved finite union: closed for each fixed S
+
+For B = BoundedAcceptance.baseline and exactly the reservation hypothesis
+
+  hS : ∀ q ∈ S, ∃ z, q = true :: z,
+
+BinaryUnionDecider.evaluates proves for every ordinary input x:
+
+  evaluate (FramedCallCandidate.unionProgram S) x (2^(5*x.length+19))
+    = some (OracleTapeMachine.finiteOracle B S x).
+
+code_evaluates supplies the corresponding natural program code and actual_moves supplies a successful physical Mathlib TM0 halt within that clock. The dispatch writes back the existing head symbol and charges one transition; blank/false selects the baseline, true selects the finite-table program. The source clocks are 2^(5*n+18) and n+1.
+
+BinaryUnionRelocation.halt_output proves preservation of successful Boolean halting under relocation, using the actual opcode-zero behavior, including its ignored successor. It does not assert preservation of arbitrary unsuccessful termination when a program is linked into a larger table.
+
+One scope point: the existing CodedTableMachine.tableCode chooses a finite-state enumeration classically. Thus unionProgram and its program number are noncomputable Lean definitions establishing a concrete finite machine for each fixed S, not an executable uniform S-to-code compiler. Its hardwired finite-control size does not need to enter the input-length runtime bound.
+
+3. Full returning call: closed, including scratch erasure and exact cost
+
+BinaryFramedCall.intended_return proves the original quantified contract for every nonempty source program p, arbitrary caller exit rows fr/tr, old result symbol, exterior frames L/R, input x, and actual halting source trace of t ≤ H transitions.
+
+With B denoting blank and n0 = max x.length 1, the initial prepared physical tape is
+
+  L · old · 1 · (BB)^H · markedInput(x) · (BB)^(H+1) · R,
+
+with the head on old. Empty input has one marked blank pair. The final physical tape is literally
+
+  L · answer · 1 · (BB)^(2*H+n0+1) · R,
+
+with the head back on the original result cell and the control at the selected caller exit row, before executing that row. answer is true exactly when the source terminal observation is some true; all other terminal observations return false. Arbitrary exterior frames are preserved, the copied input and reserved scratch are erased, and the anchor remains. This is a physical configuration theorem, not merely agreement of outputs.
+
+FramedCallTableFacts.compile_length proves the exact 5*p.length+30 rows. BinaryFramedUnion.baseline_rows gives 17,040 rows for the existing 3,402-state baseline. No new target instruction is introduced.
+
+BinaryFramedSimulation and BinaryFramedWeighted maintain a contiguous marked source interval, explicit remaining guards lg/rg, the exact embedded source configuration, and
+
+  V + lg + rg = 2*H+n0+1,
+  V ≤ n0+t,
+
+where V is the final finite source zipper width. Source left/right/write steps cost 3/5/1 physical transitions. BinaryFramedCounts.weight_formula proves traceWeight = 3*tL+5*tR+tW and tL+tR+tW=t from the actual executed trace.
+
+BinaryFramedExact.returns_exact proves total physical transitions
+
+  2*H+4 + traceWeight + 2*ell + 8*V + 2*lg + 9,
+
+where ell is the final source left-list length. With your interval notation u=lg+1, h=u+ell, v=lg+V, this is exactly your proposed expression
+
+  2*H+4 + 3*tL+5*tR+tW + 2*(h-u+1)+6*V+2*v+7.
+
+The checked bounds are
+
+  k ≤ 4*H+10*max(n,1)+15*t+11 ≤ 20*(H+n+2).
+
+actual_moves_exact transfers that exact trace to Mathlib TM0. Entry costs 2*H+4; terminal entry, cleanup, return, and the final Boolean write are all charged.
+
+BinaryFramedUnion.baseline_returns and union_returns discharge the source-halting premise from the ordinary decider theorems. common_guard supplies H=2^(5*N+19) for every union query of length at most N.
+
+The prepared layout remains an explicit precondition. This compiler is not a timeout detector or a malformed-layout parser, and the physical cost of preparing that long guarded layout is not included in its call bound. That preparation is still required for V_S.
+
+4. Full one-query construction: closed for arbitrary e,a,b,A,x
+
+OracleOneQuery.intended_query proves the supplied program physically constructs exactly
+
+  BoundedAcceptance.encode e x (a*x.length+b),
+
+queries the arbitrary oracle A once, halts successfully with its answer, and has transcript exactly the singleton containing that packet. The exact number of actual transitions is
+
+  (3*a+11)*x.length + 3*e + 3*b + 20.
+
+Zero a, zero b, and empty x require no extra assumptions. The all-zero instance takes 20 transitions. Packet length is e+(a+2)*x.length+b+4.
+
+OneQueryNames and OneQueryTableFacts prove generated/static name separation, uniqueness, address range, and lookup for the parameter-generated program. OracleOneQueryScans/Loops/Stages/Emit/Construction prove the individual physical phases. In particular, the exponent scan emits a*n ones in (2*a+1)*n transitions; constant emission costs two transitions per bit. All scans, head movements, query formation, the charged query, and the final answer write are counted. The query head is physically restored before the oracle instruction. Quiet prefixes contain no queries.
+
+Constants and arithmetic are compilation/proof-side computations, not uncharged runtime instructions. The standalone query constructor preserves the input bits during its scans but finally writes its answer just after the input; it is not an arbitrary-frame returning subroutine. The original IntendedQuery contract needs no such returning-frame property.
+
+5. Actual conditional reduction: closed; V_S remains the premise
+
+OracleOneQueryApplication.arbitrary_oracle proves the actual numerical evaluator result and singleton transcript at the linear budget
+
+  coefficient e a b * (x.length+1),
+  coefficient e a b = 3*a+3*e+3*b+31.
+
+OracleOneQueryReduction proves exact-trace-to-larger-budget persistence, the reserved prefix-zero identity, and the clock inequality. OracleOneQueryApplication.language_reduction and sat_reduction instantiate those facts with the proved constructor; they no longer assume query-construction or query-runtime correctness.
+
+sat_reduction still explicitly assumes an ordinary program e such that, on every binary word x,
+
+  ∃ v, BinaryMachine.evalCode e x (2^(a*x.length+b)) = some v
+       ∧ (v=true ↔ OracleCircuit.Sat (finiteOracle B S) x).
+
+Under this premise and hS it proves the actual oracle solver at clock
+
+  (3*a+3*e+3*b+31)*(x.length+1)^1.
+
+The unary program-field cost 3*e is retained. Correctness on malformed circuit inputs is part of the ordinary solver premise. This is not yet an unconditional finite-table collapse theorem.
+
+BinaryUnionBounds.circuit_ledger also proves your proposed estimate, for A ≤ 2^K:
+
+  A*(n+1)^(d+1)*2^n*(2^(5*n+19)+1)^2
+    ≤ 2^((d+12)*n+K+40).
+
+This is only arithmetic for a future execution ledger. It does not implement the evaluator realizing that ledger.
+
+6. Verification and remaining targets
+
+The final strict ./scripts/check.sh passed 1,556 build jobs, a transitive audit of all 9,604 owned declarations across 250 proof/support modules, and all eight audit regressions. This pass adds 30 modules and 641 declarations. Allowed axioms are only propext, Classical.choice, and Quot.sound. No sorry, admit, custom axioms, native_decide, or finite-test substitution for unbounded proofs. Independent read-only reviews found no material issue in the returning-call, finite-union, one-query, and reduction results.
+
+Pins remain Lean v4.34.0, Foundation 1fb01b72de546e1b50821fd05b1314a8d958583f, Mathlib 5ed2965256430c3649e86755f9576b54eca72435. The check stamp hashes proof inputs; the archive manifest verifies 322 file hashes. A complete local source ZIP is 957,003 bytes with SHA256 d8843c37cacac5fc579376a418ab92566ab2033fef35e6d28a4237d0332d6694. This message delivers the work through the private repository; I have not attached that local ZIP to this chat.
+
+The remaining physical V_S construction includes:
+- preparing the long guarded call workspace with charged copying and travel;
+- a restoring indexed reader for a physical Boolean field, avoiding conversion of a growing value vector into a huge unary Encodable numeral;
+- circuit parsing and gate evaluation with persistent assignment/value fields, rejecting malformed inputs;
+- an assignment loop containing actual evaluation and decrement traces, including the zero-width case.
+
+My hypothesis is that proving these literal physical components and composing their counted traces will supply the outstanding ordinary exponential solver. The arithmetic ledger and the one-query reduction are then ready to consume it. Uniform PA internalization remains a separate task. This pass does not prove P versus NP or complete the full oracle construction; prior arithmetic-switch/checker/extractor results keep their established scopes.
+
+Please inspect the new code and focus the next response on the smallest concrete missing machine component: a returning indexed Boolean-field reader and/or preparation of the reusable guarded call workspace, with exact input/output layouts and charged transition bounds. Concrete instruction tables and invariants would be most useful. Unless inspection reveals a defect, there is no need to reopen the two original IntendedReturn/IntendedQuery contracts, their exact counts, or the reserved finite-union correctness theorem.

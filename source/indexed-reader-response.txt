@@ -1,0 +1,429 @@
+**I verified that current `main` is `156403786a6b938344508a910db2643881448088` and inspected the framed-call proof, exact-count proof, finite-union instantiation, conditional one-query application, and current machine definitions.** I found no specific defect in those inspected statements. I did not rerun the Lean build. 
+
+The next concrete component should be a **returning reader for an indexed physical Boolean field**. I constructed a **53-state candidate** that restores the entire tape, preserves arbitrary exterior frames, and returns at distinct absence/false/true ports. It requires only one reusable blank beside the Boolean field—not a numerical encoding of that field.
+
+**The candidate has not been compiled or proved in Lean.** Independent finite simulations passed, including exact counts, intermediate invariants, out-of-range indices, and literal zipper restoration. Essential source is inline below; the pnp-indexed-reader-candidate.zip[candidate and test harness]([attachment unavailable]) are supplementary.
+
+There is also a small useful workspace result: the proved `common_guard` theorem should yield a **fixed-capacity reusable call area for all queries of length at most \(N\)** simply by choosing its right frame appropriately. That is a cleanup corollary, not a workspace-preparation algorithm.
+
+## 1. Source-inspected boundaries
+
+The code now supports the distinctions in your report.
+
+`BinaryFramedCall.intended_return` obtains a real simulated source trace, enters cleanup, and returns to the original anchor with the scratch region erased. Its actual source-halting and guard hypotheses remain explicit. `BinaryFramedExact.returns_exact` supplies the more precise source-weighted count. I see no reason to reopen either theorem. 
+
+`BinaryFramedUnion.common_guard` instantiates the source computation for each query of length at most \(N\), with guard \(2^{5N+19}\). Its arbitrary right frame is the feature used in the fixed-capacity corollary below. It does not populate the prepared work area. 
+
+`OracleOneQueryApplication.sat_reduction` still explicitly requires the actual ordinary exponential-time solver on **every input**, including malformed circuit encodings. Thus the one-query implementation does not close the missing \(V_S\) construction. 
+
+The numerical finite-table union also retains its documented compiler scope: it is a machine for each fixed \(S\), not yet an executable uniform \(S\)-to-code compiler. 
+
+## 2. The returning Boolean-field reader
+
+Write \(B\) for blank and \(0,1\) for the two Boolean tape symbols.
+
+### 2.1. Exact prepared layout
+
+The input is
+
+\[
+\boxed{
+L\;\cdot B\;1^I\;B\;B\;x\;B\;\cdot R,
+}
+\tag{1}
+\]
+
+with the head on the first blank. Here \(I\) is the zero-based index and \(x\) is an ordinary physical Boolean word.
+
+There are two blanks between the index and \(x\):
+
+- the first is the permanent index-field delimiter;
+- the second is a movable gap.
+
+The gap is an explicit layout precondition. The machine does not insert or allocate it.
+
+The proposed final configuration has **exactly the same tape and head position**. Only its control label differs:
+
+| Exit | Meaning |
+|---:|---|
+| 27 | \(x[I]?\;=\mathrm{none}\) |
+| 39 | \(x[I]?\;=\mathrm{some}(\mathrm{false})\) |
+| 51 | \(x[I]?\;=\mathrm{some}(\mathrm{true})\) |
+
+The index is restored, the Boolean word is restored, and both arbitrary exterior frames are preserved. Caller-owned exit rows are reached but not executed.
+
+Standalone exits are empty. The result is a **control-flow result**, not a Boolean symbol written over the blank anchor. Absence therefore cannot accidentally become a successful false answer.
+
+### 2.2. A moving gap avoids marking Boolean data
+
+At a forward checkpoint after consuming \(j\) index positions, maintain
+
+\[
+\boxed{
+B\;0^j1^{I-j}\;B\;
+\operatorname{take}(j,x)\;B\;\operatorname{drop}(j,x)\;B.
+}
+\tag{2}
+\]
+
+The head is at the first index cell, in state 1.
+
+One iteration shifts the next source bit left across the gap, then records that completed shift by changing the first remaining index one to zero. The bit itself is not encoded or permanently marked.
+
+**The index marker is committed only after a source bit has been found and shifted.** If the Boolean field ends too early, there is no unmatched index marker to repair. This is the main reason for using a slightly longer forward path.
+
+When either the index is exhausted or the source ends, the machine captures the optional answer in one of three copies of the restoration routine.
+
+### 2.3. Restoration is a reverse traversal of the same invariant
+
+At a restoration checkpoint, the tape still has shape (2), but the head is on its movable gap.
+
+For \(j>0\), one restoration iteration:
+
+1. moves left across the shifted prefix and permanent delimiter;
+2. finds the rightmost zero in the index and restores it to one;
+3. returns to the movable gap;
+4. moves the last shifted prefix bit right across that gap;
+5. returns to the new gap.
+
+This changes \(j\) to \(j-1\), preserving the answer in finite control.
+
+At \(j=0\), the routine finds no index markers, returns to the original anchor, and enters the selected exit. It does not scan the unvisited suffix of \(x\).
+
+The construction uses only the repository’s move and write opcodes. In particular, moving a bit across a gap requires separately counted moves and writes; it is not a block-movement primitive.  [Lean Community](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Computability/TuringMachine/PostTuringMachine.html)
+
+## 3. Exact proposed cost and proof decomposition
+
+Let
+
+\[
+k=\min(I,|x|).
+\]
+
+The proposed exact count is
+
+\[
+\boxed{
+T(I,x)=4Ik+k^2+23k+2I+7.
+}
+\tag{3}
+\]
+
+The count does not depend on the bit values.
+
+The following decomposition gives small execution lemmas rather than one large table reduction:
+
+| New execution lemma | Count |
+|---|---:|
+| Enter the first forward checkpoint | \(1\) |
+| Forward checkpoint \(j\to j+1\) | \(2I+2j+13\) |
+| At \(j=k\), capture the optional answer and reach restoration | \(I+k+3\) |
+| Restore one marker and undo one shift | \(2I+10\) |
+| Finish restoration when \(j=0\) | \(I+3\) |
+
+Summing the forward iterations gives
+
+\[
+\sum_{j<k}(2I+2j+13)=2Ik+k^2+12k.
+\]
+
+Adding the remaining phases gives (3).
+
+### Forward execution lemma
+
+The main forward lemma should quantify over arbitrary exterior frames and a decomposition \(x=u++b::v\), with
+
+\[
+|u|=j,\qquad j<I.
+\]
+
+Its conclusion is a real trace from checkpoint \(j\) to checkpoint \(j+1\) in \(2I+2j+13\) transitions.
+
+The intermediate configurations should distinguish the brief interval in which the bit has moved but the corresponding index zero has not yet been committed. The stable invariant (2) resumes only after that write and return scan.
+
+### Capture lemma
+
+At \(k=\min(I,|x|)\), split into:
+
+- \(I\le |x|\): the fully marked index selects `valueRead`;
+- \(|x|<I\): an unmarked index remains, but `advanceRead` encounters the word’s terminating blank.
+
+Both reach the matching restoration entry in \(I+k+3\) transitions.
+
+The equality case \(I=|x|\) returns absence through the first branch. No special empty-input machine is needed.
+
+### Restoration lemma
+
+For each of the three result modes, prove a trace from restoration checkpoint \(j+1\) to checkpoint \(j\) in \(2I+10\) transitions.
+
+Its cost is independent of \(j\): the shortened shifted prefix is offset by the longer restored-one suffix of the index.
+
+After composing these lemmas, the arithmetic bound is immediate:
+
+\[
+T(I,x)\le5I^2+25I+7
+\le
+\boxed{8(I+2)^2}.
+\tag{4}
+\]
+
+This is polynomial in the **physical unary-index length**. It is not a bound in the binary length of a numerical index.
+
+A useful additional confinement theorem is that every visited cell lies between the original anchor and position
+
+\[
+I+3+\min(I,|x|).
+\]
+
+Thus no unvisited suffix or exterior frame is consulted. That should be proved from the phase configurations; endpoint restoration alone does not prove confinement.
+
+## 4. Complete candidate source
+
+This defines the full 53-state table. The three restoration blocks retain the optional answer in their control labels. The `bad` instruction uses an invalid opcode on paths outside the intended layout invariant.
+
+There are no execution theorems or proof holes in this candidate. `IntendedRead` and `IntendedBound` are proposed propositions to prove.
+
+```lean
+import PNP.BinaryMachine
+
+/-!
+UNVERIFIED CANDIDATE for joshlf/pnp
+156403786a6b938344508a910db2643881448088.
+
+This defines a 53-state physical reader and proposed execution contracts.
+No execution theorem, axiom, or proof hole is asserted here.
+-/
+namespace PNP.IndexedBoolReaderCandidate
+open PNP.BinaryMachine
+
+abbrev Row := List Instruction
+
+def bad : Instruction := (52,6)
+def same (q op : Nat) : Row := [(q,op),(q,op),(q,op)]
+
+/-- From a moving-gap checkpoint, restore one index marker and move
+one prefix bit back to the right. Base+11 is the caller-owned exit. -/
+def restoreRows (base : Nat) (exitRow : Row) : Program :=
+  [ [(base+1,1),bad,bad],
+    [(base+2,1),(base+1,1),(base+1,1)],
+    [(base+11,3),(base+3,5),(base+2,1)],
+    same (base+4) 2,
+    [(base+5,2),bad,(base+4,2)],
+    [(base+6,1),(base+5,2),(base+5,2)],
+    [bad,(base+7,2),(base+8,2)],
+    [(base+9,4),bad,bad],
+    [(base+9,5),bad,bad],
+    same (base+10) 1,
+    same base 3,
+    exitRow ]
+
+/-- The forward pass marks an index cell only after a bit was moved.
+Thus an exhausted Boolean field never leaves an unmatched index marker. -/
+def forwardRows : Program :=
+  [ [(1,2),bad,bad],
+    [(14,2),(1,2),(2,2)],
+    [(3,2),bad,(2,2)],
+    [(4,2),(3,2),(3,2)],
+    [(16,1),(5,1),(6,1)],
+    [(7,4),bad,bad],
+    [(7,5),bad,bad],
+    same 8 2,
+    same 9 3,
+    same 10 1,
+    [(11,1),(10,1),(10,1)],
+    [(12,2),(12,2),(11,1)],
+    [bad,bad,(13,4)],
+    [(1,2),(13,1),bad],
+    [(15,2),(14,2),(14,2)],
+    [(16,1),(28,1),(40,1)] ]
+
+/-- Caller rows are reached but not executed by the intended trace.
+27/39/51 mean absent/false/true. All standalone exits are empty. -/
+def programWithExits (absentRow falseRow trueRow : Row) : Program :=
+  forwardRows ++ restoreRows 16 absentRow ++ restoreRows 28 falseRow ++
+    restoreRows 40 trueRow ++ [[]]
+
+def program : Program := programWithExits [] [] []
+def code : Nat := Encodable.encode program
+
+def exit : Option Bool → Nat
+  | none => 27
+  | some false => 39
+  | some true => 51
+
+def tapeData (index : Nat) (xs : Word) (L R : List Symbol) : TapeData :=
+  (L,none,List.replicate index (some true) ++ [none,none] ++
+    xs.map some ++ [none] ++ R)
+
+def initial (index : Nat) (xs : Word) (L R : List Symbol) : Config :=
+  (0,tapeData index xs L R)
+
+def final (index : Nat) (xs : Word) (L R : List Symbol) : Config :=
+  (exit (xs[index]?),tapeData index xs L R)
+
+def cost (index length : Nat) : Nat :=
+  let k := min index length
+  4*index*k+k*k+23*k+2*index+7
+
+/-- Proposed exact physical execution, not a checked theorem. -/
+def IntendedRead : Prop :=
+  ∀ (absentRow falseRow trueRow : Row) (index : Nat) (xs : Word)
+      (L R : List Symbol),
+    PNP.ClockedSearch.Executes
+      (step (programWithExits absentRow falseRow trueRow))
+      (initial index xs L R) (cost index xs.length)
+      (final index xs L R)
+
+/-- Proposed physical bound, retaining the prepared unary-index cost. -/
+def IntendedBound : Prop :=
+  ∀ (index : Nat) (xs : Word),
+    cost index xs.length ≤ 8*(index+2)^2
+
+end PNP.IndexedBoolReaderCandidate
+```
+
+The table has forward states 0–15, restoration blocks 16–27, 28–39, and 40–51, and the unused failure row 52.
+
+All three exit rows are passed through literally. When embedding the reader in a larger program, the existing successful-trace assembly machinery can relocate its empty ports and install continuations. Each continuation’s own move or write remains a separate charge.
+
+### Why this is the right interface for circuit evaluation
+
+For a well-formed gate, the caller can establish that the index is in range and use the false/true branches. An unexpected absence can instead lead to the malformed-circuit rejection path.
+
+The machine does not convert the physical Boolean field to an `Encodable` natural number. It therefore avoids the representation-growth problem of applying the numerical-list selector to a growing vector of gate values.
+
+Two preparation obligations remain explicit:
+
+- the unary index must already be placed beside the chosen field;
+- the reusable gap must be present.
+
+In particular, a circuit reference encoded as \(1^I0\) is not already the blank-delimited index in (1). Parsing or copying that reference into the working index field is still charged work.
+
+The caller also pays for travel between the reader anchor and its gate-processing location. The reader’s bound does not include unrelated caller-region scans.
+
+## 5. Independent test evidence
+
+The tests used an independent Python implementation of the inspected numerical move/write semantics. They did not execute Lean-generated code or reproduce the repository build. The harness checked agreement between independently written symbolic and literal numerical renderings of the candidate table.
+
+| Test group | Coverage |
+|---|---:|
+| Exhaustive ordinary words of lengths 0–9, indices 0–13 | 14,322 cases |
+| Indices 0–5, words through length 4, all two-cell exterior frames on both sides | 15,066 cases |
+| Larger indices and long suffixes | 245 cases |
+| Intermediate invariant/count checks | 29,628 cases |
+| Literal finite-zipper restoration checks | 15,306 cases |
+
+The larger tests included unary index 1,024 and Boolean fields of length 8,192. The largest tested execution took **325,147 transitions**.
+
+Checks covered the optional result, exact count (3), bound (4), restored anchor and full tape, delimiter confinement, forward-checkpoint shape, and every restoration checkpoint. The full-field suffix does not need to be scanned when the requested index is small.
+
+The pnp-indexed-reader-candidate.zip[test report and runnable harness]([attachment unavailable]) record those checks. They are evidence for the candidate, **not a proof of `IntendedRead`**.
+
+## 6. A fixed-capacity reusable guarded call area
+
+There is a useful smaller bridge available before constructing the long-guard preparation machine.
+
+Fix an upper query-length bound \(N\), and write
+
+\[
+N_0=\max(N,1),\qquad n_0=\max(|x|,1),\qquad
+H=2^{5N+19}.
+\]
+
+For \(|x|\le N\), define the desired prepared call region as
+
+\[
+\boxed{
+L\;\cdot a\;1\;
+B^{2H}\;
+\operatorname{markedInput}(x)\;
+B^{2(H+1+N_0-n_0)}
+\;\cdot R.
+}
+\tag{5}
+\]
+
+Its total capacity is independent of \(|x|\). The proposed return is
+
+\[
+\boxed{
+L\;\cdot A_S(x)\;1\;
+B^{2(2H+N_0+1)}
+\;\cdot R,
+}
+\tag{6}
+\]
+
+where \(A_S=B\cup S\), at the same anchor.
+
+### Derivation from the existing theorem
+
+Apply the already-proved `BinaryFramedUnion.common_guard` with right frame
+
+\[
+R'=
+B^{2(N_0-n_0)}++R.
+\]
+
+Its ordinary prepared suffix is
+
+\[
+\operatorname{markedInput}(x)
+++B^{2(H+1)}
+++R',
+\]
+
+which is exactly (5). Its returned cleared suffix is
+
+\[
+B^{2(2H+n_0+1)}++R',
+\]
+
+which is exactly (6).
+
+The cost remains
+
+\[
+20(H+|x|+2)\le20(H+N+2).
+\tag{7}
+\]
+
+This should be a short new theorem using `common_guard`, list concatenation, and \(n_0\le N_0\). It does **not** change the returning-call contract or require a stronger source simulation theorem. The source-inspected `common_guard` already quantifies over arbitrary exterior frames. 
+
+### What this accomplishes
+
+Every query in a circuit can return to **one fixed cleared workspace shape**, even when its query length differs from the preceding query.
+
+It also avoids allocating a separately sized right guard for each query. Unused source capacity can be treated as part of the preserved blank frame.
+
+### What it does not accomplish
+
+The following physical operations remain open:
+
+1. Locate the source-input position after \(2H\) blank cells.
+2. Copy the query there in data/false-marker pairs.
+3. Handle the empty query as one marked blank pair.
+4. Remove temporary frontier/counter markers and return to the original call anchor.
+
+Equation (5) is not an instruction to jump \(2H\) cells, and choosing \(R'\) in a proof does not prepare that layout.
+
+A conservative next preparation contract can start from the fully blank region (6), with the query preserved in a separate caller field, and end at (5). Its execution must explicitly charge the query copying, counter/frontier manipulation, and repeated travel.
+
+The reader above is useful for obtaining bits from that preserved query, but composing it into such a loader still requires a physical return path and a counted destination-position mechanism.
+
+## 7. Updated immediate proof sequence
+
+I would make the next pass concentrate on these deliverables:
+
+| Order | Concrete target |
+|---|---|
+| 1 | Table metadata for the 53-state reader: lengths, references, and the three empty standalone exits |
+| 2 | The forward shifted-prefix invariant and the optional-answer capture paths |
+| 3 | Restoration at one marker per iteration, including every empty-field case |
+| 4 | `IntendedRead`, exact count, polynomial bound, and literal frame/TM0 bridges |
+| In parallel | Fixed-capacity guarded-call corollary (5)–(7) |
+| Next | A charged loader from the fixed cleared area to its prepared marked-input layout |
+
+For the reader, the result is an actual finite table awaiting a proof—not another abstract “indexed access” premise. For the workspace, the fixed-capacity result is a genuine consequence of the existing framed contract, but the loader remains a separate machine construction.
+
+The ordinary exponential-time circuit evaluator \(V_S\) still needs physical parsing, persistent gate-state operations, query preparation, and its assignment/evaluation loop. Neither the candidate reader nor the workspace corollary discharges that full premise or changes the scope of the completed one-query reduction.

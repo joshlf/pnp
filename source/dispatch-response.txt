@@ -1,0 +1,569 @@
+**I verified that current `main` is `fc5f46a14bf622b68ca9a9e1ba3a64f76dcb400a` and inspected the new selector, index-reset, classifier, resource, assembly, and supporting machine sources.** I found no concrete defect in the inspected statements. I did not rerun the repository build; its successful build and audit remain reported verification. 
+
+I constructed a **complete candidate dispatcher with 2,610 states**. It preserves one saved program field, reuses one workspace, performs successor lookup only for active instructions, and returns a cleaned workspace on every exit. Its only new data-moving primitive is a **13-state unary copier that crosses one preserved index field**.
+
+**The new candidate is not Lean-verified or compiled here.** Independent finite simulation passed, including exact branch-cost checks. Essential source is included inline below; the pnp-dispatch-candidate.zip[candidate and test harness]([attachment unavailable]) are supplementary, not the only copy.
+
+## 1. The shared layout and dispatch contract
+
+### 1.1. Prepared input
+
+Use a physical cell containing the current simulated head symbol \(s\), followed by
+
+\[
+\boxed{
+s\;B\,1^e\;B\,1^q\;B\,B\,B\,B\,B^C\,R,
+\qquad C\ge3e+2.
+}
+\tag{1}
+\]
+
+Here \(B\) is blank, \(e\) is the **saved original program number**, \(q\) is a working current-label field, and \(R\) is an arbitrary exterior frame. The head initially reads \(s\).
+
+The cell \(s\) is part of the caller’s simulation-state representation. The caller must establish that it equals the simulated target’s current symbol. This contract does not silently copy that symbol from some other location, and it does not interpret a decoder delimiter as the target symbol.
+
+The dispatcher preserves:
+
+- the saved program \(e\);
+- the symbol cell \(s\);
+- both arbitrary exterior frames;
+- the total workspace footprint.
+
+It consumes the working \(q\) field. On an active result, that field becomes the decoded successor; on failure or halt, it becomes zero. A caller that needs the old label afterward must retain it separately.
+
+### 1.2. Results
+
+The eight exits mean:
+
+| Tag | Meaning | Returned label field |
+|---:|---|---:|
+| 0 | Missing/invalid instruction, invalid active successor, or halted blank output | 0 |
+| 1 | Explicit halt with false target head | 0 |
+| 2 | Explicit halt with true target head | 0 |
+| 3–7 | Valid active opcode 1–5 | Decoded successor |
+
+An active result does **not** perform the target action or consume simulated fuel. It tells the simulator which action to perform after its fuel check.
+
+The final layout is
+
+\[
+\boxed{
+s\;B\,1^e\;B\,1^d\;B\,B\,B\,B\,B^{C+q-d}\,R,
+}
+\tag{2}
+\]
+
+with the head restored to \(s\). Here \(d\) is the returned label from the table above.
+
+Standalone exits are empty rows. This avoids turning a failed dispatch into a successful Boolean machine result merely because the restored physical head happens to contain a Boolean.
+
+### 1.3. A fixed-footprint notation
+
+Set \(M=C+q\), and write
+
+\[
+P(I,c;M):=
+B\,1^I\,B\,1^c\,B\,B\,B\,B^{M-I-c}.
+\]
+
+The saved prefix is \(s\,B\,1^e\); the remainder is \(P(I,c;M)\).
+
+The complete path is:
+
+| Stage | Workspace |
+|---|---|
+| Initial | \(P(q,0;M)\) |
+| Copy saved program across the index | \(P(q,e;M)\) |
+| Outer selection succeeds with row \(r\) | \(P(q,r;M)\) |
+| Reset index to symbol tag \(a\le2\) | \(P(a,r;M)\) |
+| Inner selection succeeds with instruction payload \(j\) | \(P(a,j;M)\) |
+| Unpair raw \(j\) | Expanded fields \(a,j,d,o\) |
+| Two head promotions | \(P(d,0;M)\) |
+| Copy saved program for successor lookup | \(P(d,e;M)\) |
+| Successor selection succeeds with row payload \(u\) | \(P(d,u;M)\) |
+| Clear that payload | \(P(d,0;M)\) |
+
+The two promotions remove the raw instruction and opcode fields without requiring another shuffle primitive.
+
+The existing source proves that successful selected payloads are strictly below their containing code, and that the decoded instruction fields have sum below the containing program code. Those facts justify the reserve calculations, including for an explicit halt whose successor exceeds the program’s *row count*. 
+
+The new capacity condition has a specific purpose. At successor lookup,
+
+\[
+M-d=C+q-d\ge 2e,
+\]
+
+because \(d<e\) and \(C\ge3e+2\). Thus the saved program can be selected again even when the successor field is wider than the original current-label field.
+
+---
+
+## 2. The one new primitive: copy across the index
+
+The existing copier handles adjacent source and destination fields. Its source-preserving marking strategy extends by two scan states to cross one intervening unary field. The original copier’s explicit-reserve requirement remains appropriate; no allocation is inferred from copying. 
+
+The proposed contract is
+
+\[
+B\,1^n\,B\,1^I\,B\,B^{n+1}R
+\;\longrightarrow\;
+B\,1^n\,B\,1^I\,B\,1^n\,B\,R.
+\tag{3}
+\]
+
+It restores the source, index, anchor, and arbitrary exterior frames.
+
+At a copying-loop boundary after \(i\) copies, the source is
+
+\[
+0^i1^{n-i},
+\]
+
+the middle field remains \(1^I\), and the destination has \(i\) ones. Each shuttle crosses the additional field in both directions. Relative to the existing copier, the extra cost is \(2I+2\) per copied source symbol.
+
+The exact proposed count is therefore
+
+\[
+\boxed{
+X(n,I)=3n^2+(2I+10)n+3.
+}
+\tag{4}
+\]
+
+A convenient bound is
+
+\[
+X(n,I)\le4(n+I+3)^2.
+\]
+
+The complete 13-state table appears first in the candidate source below.
+
+For the dispatcher, the required destination reserve is already part of \(P(I,0;M)\). The copier writes exactly \(e\) cells. All unused cells remain blank, producing \(P(I,e;M)\). It neither scans nor allocates the entire reserve.
+
+---
+
+## 3. How the composition preserves the exact semantics
+
+### 3.1. Outer selection and symbol acquisition
+
+The dispatcher first copies \(e\) across \(q\), then invokes the checked selector.
+
+On outer absence, it clears the working index and returns failure.
+
+On outer presence, it travels left over the **unchanged saved program**, reaches the physical \(s\) cell, and branches into one of the three checked index-reset programs. It then returns right to the workspace and performs inner selection.
+
+The reset theorem explicitly changes selector capacity from \(C\) to \(C+q-a\); this is exactly the same fixed-footprint equation encoded by \(P(a,r;M)\). 
+
+### 3.2. Raw instruction split and classification
+
+On inner presence, it traverses the symbol-index field and invokes `unpairBlock` on the **raw instruction payload \(j\)**.
+
+There is **no predecessor call here**. The list-node subtraction was already performed inside the optional selector.
+
+The dispatcher then crosses the restored \(j\) field and decoded successor field to reach the opcode. The checked classifier returns one of seven control exits. Its bounded scan and complete restoration are used unchanged. 
+
+### 3.3. Cleanup through two existing head promotions
+
+At classifier exit, the workspace has the shape
+
+\[
+B\,1^a\,B\,1^j\,B\,1^d\,B\,1^o\,B\,
+B^{M-a-j-d-o}.
+\]
+
+Return to the \(j\)-field anchor and apply head promotion to \((j,d,o)\). This gives \(P(a,d;M)\).
+
+Return across \(a\), then apply head promotion to \((a,d,0)\). The extra empty field is already present in the selector scratch. This gives \(P(d,0;M)\).
+
+The opcode class is retained in finite control by seven copies of this short cleanup path.
+
+### 3.4. Halt and active paths now separate completely
+
+For opcode zero, the dispatcher clears \(d\), returns to \(s\), and **reads that cell again**. It returns false, true, or unsuccessful blank accordingly. It never invokes successor-row selection.
+
+For an invalid opcode, it clears \(d\) and returns failure.
+
+For active opcodes 1–5, it copies the saved program across \(d\) and selects row \(d\). A present row—including a present empty row—is valid. The selected row payload is then erased; \(d\) remains as the output label.
+
+This preserves the numerical distinction already proved by `selects_present`, `selects_absent`, and the decoder resource theorems. In particular, a present payload zero is not treated as absence. 
+
+The current empty-port assembly theorem handles one replaced empty port. The full dispatcher needs its straightforward finite-port version: all patched source rows are empty, so no successful source transition originates in any of them. This is an extension of the existing successful-trace transport proof, **not** an assumption that arbitrary failed behavior survives linking. 
+
+---
+
+## 4. Complete candidate source
+
+This source builds a fixed finite table. The block names and address calculations run while constructing that table; they are not target-machine operations.
+
+It deliberately defines an `IntendedExecution` proposition rather than asserting its proof. The source has **not been compiled here**.
+
+```lean
+import PNP.BinaryOptionalSelector
+import PNP.BinarySelectorIndexReset
+import PNP.BinaryOpcodeClassifier
+import PNP.BinaryUnaryCopy
+import PNP.BinaryUnaryClear
+import PNP.DecoderResources
+
+/-!
+UNVERIFIED CANDIDATE against
+joshlf/pnp fc5f46a14bf622b68ca9a9e1ba3a64f76dcb400a.
+
+No execution theorem is asserted here. String operations below construct
+one constant finite instruction table; they are not machine instructions.
+-/
+namespace PNP.SelectedDispatchCandidate
+open PNP.BinaryMachine PNP.BinarySubroutineComposition
+
+abbrev Row := List Instruction
+
+def bad : Instruction := (0, 0)
+def same (q op : Nat) : Row := [(q,op),(q,op),(q,op)]
+
+/--
+B 1^n B 1^i B B^(n+1) R -> B 1^n B 1^i B 1^n B R.
+Head returns to the first B. Entry 0; caller-owned exit 12.
+-/
+def copyAcross (exitRow : Row) : Program :=
+  [ [(1,2),bad,bad],
+    [(8,1),(1,2),(2,4)],
+    same 3 2,
+    [(10,2),bad,(3,2)],
+    [(5,5),bad,(4,2)],
+    same 6 1,
+    [(11,1),bad,(6,1)],
+    [(1,2),(7,1),(7,1)],
+    [(12,3),(9,5),bad],
+    same 8 1,
+    [(4,2),bad,(10,2)],
+    [(7,1),bad,(11,1)],
+    exitRow ]
+
+def copyCost (n i : Nat) : Nat :=
+  3*n*n + (2*i+10)*n + 3
+
+/-- Reference: block name, local label, opcode. -/
+abbrev Ref := String × Nat × Nat
+abbrev Patch := Nat × List Ref
+
+structure Block where
+  name : String
+  body : Program
+  patches : List Patch
+
+def block (name : String) (body : Program)
+    (patches : List Patch := []) : Block :=
+  ⟨name, body, patches⟩
+
+def go (name : String) (op : Nat := 3) : List Ref :=
+  List.replicate 3 (name, 0, op)
+
+def call (name : String) (p : Program)
+    (ports : List (Nat × String)) : Block :=
+  block name p (ports.map fun x => (x.1, go x.2))
+
+/-- Cross one unary field, with a final counted blank-write transfer.
+Cost: field length + 2. -/
+def cross (name : String) (dir : Nat) (target : String) : Block :=
+  block name
+    [[(1,dir),bad,bad],[(0,0),bad,(1,dir)]]
+    [(1,[(target,0,3),(name,0,0),(name,1,dir)])]
+
+/-- Cross two fields. Cost: sum of lengths + 3. -/
+def crossTwo (name : String) (dir : Nat) (target : String) : Block :=
+  block name
+    [[(1,dir),bad,bad],[(2,dir),bad,(1,dir)],
+      [(0,0),bad,(2,dir)]]
+    [(2,[(target,0,3),(name,0,0),(name,2,dir)])]
+
+/-- From the index anchor, cross the saved program leftward,
+then step onto the symbol cell. Cost: saved code + 2. -/
+def toSymbol (name target : String) : Block :=
+  block name
+    [[(1,1),bad,bad],[(0,0),bad,(1,1)]]
+    [(1,[(target,0,1),(name,0,0),(name,1,1)])]
+
+def exitName (i : Nat) : String :=
+  if i=0 then "fail"
+  else if i=1 then "false"
+  else if i=2 then "true"
+  else "act" ++ toString (i-2)
+
+def cleanupPath (k : Nat) : List Block :=
+  let s := toString k
+  let target :=
+    if k=0 then "clearHalt"
+    else if k=6 then "clearFail"
+    else "toSaved" ++ s
+  [ crossTwo ("backRaw"++s) 1 ("promoteRaw"++s),
+    call ("promoteRaw"++s)
+      (PNP.PromotionSelectorCandidate.headPromotion [])
+      [(18,"backIndex"++s)],
+    cross ("backIndex"++s) 1 ("promoteIndex"++s),
+    call ("promoteIndex"++s)
+      (PNP.PromotionSelectorCandidate.headPromotion [])
+      [(18,target)] ] ++
+  if 1≤k ∧ k≤5 then
+    [ cross ("toSaved"++s) 1 ("copySuccessor"++s),
+      call ("copySuccessor"++s) (copyAcross [])
+        [(12,"toSuccessor"++s)],
+      cross ("toSuccessor"++s) 2 ("successor"++s),
+      call ("successor"++s)
+        (PNP.PromotionSelectorCandidate.selector [] [])
+        [(12,"clearResult"++s),(15,"clearFail")],
+      call ("clearResult"++s)
+        (PNP.BinaryUnaryClear.Second.programWithExit [])
+        [(7,"returnAct"++s)],
+      toSymbol ("returnAct"++s) ("act"++s) ]
+  else []
+
+def blocks (exits : Fin 8 → Row) : List Block :=
+  [ block "enter" [[]] [(0,go "copyInitial" 2)],
+    call "copyInitial" (copyAcross []) [(12,"toOuter")],
+    cross "toOuter" 2 "outer",
+    call "outer" (PNP.PromotionSelectorCandidate.selector [] [])
+      [(12,"readSymbol"),(15,"clearFail")],
+    toSymbol "readSymbol" "chooseReset",
+    block "chooseReset" [[]]
+      [(0,(List.range 3).map fun a =>
+        ("fromSymbol"++toString a,0,2))] ] ++
+  (List.range 3).flatMap (fun a =>
+    [ cross ("fromSymbol"++toString a) 2 ("reset"++toString a),
+      call ("reset"++toString a)
+        (PNP.BinarySelectorIndexReset.programWithExit a [])
+        [(38,"inner")] ]) ++
+  [ call "inner" (PNP.PromotionSelectorCandidate.selector [] [])
+      [(12,"toInstruction"),(15,"clearFail")],
+    cross "toInstruction" 2 "splitInstruction",
+    call "splitInstruction" PNP.PromotionSelectorCandidate.unpairBlock
+      [(8,"toOpcode")],
+    crossTwo "toOpcode" 2 "classify",
+    call "classify"
+      (PNP.BinaryOpcodeClassifier.programWithExits (fun _ => []))
+      ((List.range 7).map fun k =>
+        (15+k,"backRaw"++toString k)) ] ++
+  (List.range 7).flatMap cleanupPath ++
+  [ call "clearFail" (PNP.BinaryUnaryClear.First.programWithExit [])
+      [(17,"returnFail")],
+    toSymbol "returnFail" "fail",
+    call "clearHalt" (PNP.BinaryUnaryClear.First.programWithExit [])
+      [(17,"returnHalt")],
+    toSymbol "returnHalt" "haltRead",
+    block "haltRead" [[]]
+      [(0,[("fail",0,3),("false",0,4),("true",0,5)])] ++
+  List.ofFn (fun i : Fin 8 => block (exitName i.val) [exits i])
+
+def address (bs : List Block) (name : String) : Nat :=
+  ((bs.takeWhile fun b => b.name != name).map
+    fun b => b.body.length).sum
+
+def render (bs : List Block) (b : Block) : Program :=
+  b.patches.foldl
+    (fun p change =>
+      p.set change.1
+        (change.2.map fun r =>
+          (address bs r.1 + r.2.1, r.2.2)))
+    (relocate (address bs b.name) b.body)
+
+def programWithExits (exits : Fin 8 → Row) : Program :=
+  let bs := blocks exits
+  bs.flatMap (render bs)
+
+/-- Empty exits do not turn failed dispatch into a Boolean halt. -/
+def program : Program := programWithExits (fun _ => [])
+def code : Nat := Encodable.encode program
+
+/--
+Specification result: (exit tag, returned target label).
+0 = failure; 1/2 = halt false/true; 3..7 = active opcode 1..5.
+-/
+def result (e q : Nat) (s : Symbol) : Nat × Nat :=
+  match PNP.SelectedListDecoder.lookupCode e q (Encodable.encode s) with
+  | none => (0,0)
+  | some (next,op) =>
+    if op=0 then
+      match s with
+      | none => (0,0)
+      | some false => (1,0)
+      | some true => (2,0)
+    else if op≤5 ∧ PNP.SelectedListDecoder.rowPresent e next=true then
+      (op+2,next)
+    else (0,0)
+
+def store (e label reserve : Nat) (R : List Symbol) : List Symbol :=
+  [none] ++ List.replicate e (some true) ++ [none] ++
+    List.replicate label (some true) ++
+    List.replicate (reserve+4) none ++ R
+
+def initial (e q C : Nat) (s : Symbol)
+    (l R : List Symbol) : Config :=
+  (0,l,s,store e q C R)
+
+def final (exits : Fin 8 → Row) (e q C : Nat) (s : Symbol)
+    (l R : List Symbol) : Config :=
+  let out := result e q s
+  (address (blocks exits) (exitName out.1),
+    l,s,store e out.2 (C+q-out.2) R)
+
+/-- Proposed specification only, NOT a theorem. -/
+def IntendedExecution : Prop :=
+  ∀ (exits : Fin 8 → Row) (e q C : Nat)
+      (s : Symbol) (l R : List Symbol),
+    3*e+2≤C → ∃ t,
+      t≤256*(e+q+4)^4 ∧
+      PNP.ClockedSearch.Executes
+        (PNP.BinaryMachine.step (programWithExits exits))
+        (initial e q C s l R)
+        t
+        (final exits e q C s l R)
+
+end PNP.SelectedDispatchCandidate
+```
+
+The block builder has 88 named blocks and 2,610 rows in the independently evaluated assembly. The eight final ports are rows 2602–2609. These size/address facts should become simple checked lemmas before the execution proof uses them.
+
+The assembler should also receive explicit checks or proofs that block names are unique, references exist, patch indices are in range, and the copied routine ports are empty. Those are finite table-construction obligations, not semantic assumptions about the simulated program.
+
+---
+
+## 5. Exact counted composition
+
+Let the following abbreviate **existing physical subroutine costs**:
+
+\[
+\begin{aligned}
+\Sigma(I,c)&=\operatorname{SelectorCost.cost}(I,I,c),\\
+U(j)&=\operatorname{BinaryUnaryUnpair.cost}(j),\\
+\rho(a,I,r)&=\operatorname{BinarySelectorIndexReset.cost}(a,I,r),\\
+H(n,h,t)&=\operatorname{headCost}(n,h,t),\\
+F(i,u)&=\operatorname{BinaryUnaryClear.First.cost}(i,u),\\
+G(i,u)&=2i+4u+5,\\
+K(o)&=2\min(o,6)+3.
+\end{aligned}
+\]
+
+Together with the new copier cost \(X\), these give a compact exact branch-count specification.
+
+After the outer selector and its installed continuation, the accumulated count is
+
+\[
+P=X(e,q)+\Sigma(q,e)+e+5.
+\tag{5}
+\]
+
+If outer selection fails, the total is
+
+\[
+P+F(q,0)+e+3.
+\tag{6}
+\]
+
+If it succeeds with raw row \(r\), put \(a=\operatorname{encode}(s)\). After reset and inner selection,
+
+\[
+Q=P+2e+7+\rho(a,q,r)+\Sigma(a,r).
+\tag{7}
+\]
+
+If inner selection fails, the total is
+
+\[
+Q+F(a,0)+e+3.
+\tag{8}
+\]
+
+Otherwise let \(j\) be the raw instruction payload and \((d,o)=\operatorname{unpair}(j)\). After unpairing, classification, and the two promotions,
+
+\[
+\boxed{
+R=
+Q+U(j)+K(o)+H(j,d,o)+H(a,d,0)
++2(a+j+d)+14.
+}
+\tag{9}
+\]
+
+The terminal continuations are:
+
+\[
+\begin{array}{ll}
+o=0:&R+F(d,0)+e+4,\\
+o>5:&R+F(d,0)+e+3.
+\end{array}
+\tag{10}
+\]
+
+For \(1\le o\le5\), after saved-program copying and successor selection,
+
+\[
+Z=R+2e+6+X(e,d)+\Sigma(d,e).
+\tag{11}
+\]
+
+If that selection is absent, the total is
+
+\[
+Z+F(d,0)+e+3.
+\]
+
+If it is present with row payload \(u\), the total is
+
+\[
+Z+G(d,u)+e+3.
+\tag{12}
+\]
+
+Every added constant comes from an actual bridge, branch, write, or return move in the supplied table. In particular, the final halt-symbol read performs one write preserving the observed symbol before entering its result port.
+
+The proposed coarse bound
+
+\[
+\boxed{t\le256(e+q+4)^4}
+\tag{13}
+\]
+
+is deliberately loose. There are at most three selector calls, two saved-program copies, one raw unpair, two promotions, one index reset, and one final clearing routine. The source-inspected bounds on selected payloads reduce every intermediate numerical field to \(e\); the generic input \(q\) remains visible. The bound is in **prepared unary lengths/values**, not binary input length.
+
+These equations specify the physical trace to prove. They are not a substitute for the trace proof. Each move or write is a separate TM0 transition under the existing model. [Lean Community](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Computability/TuringMachine/PostTuringMachine.html)
+
+### Suggested proof decomposition
+
+The shortest useful sequence is:
+
+1. **`copyAcross_copies`:** mark-and-shuttle invariant, exact cost (4), source/index restoration, and arbitrary frames.
+2. **Finite-port assembly transport:** generalize the existing empty-port argument to the selector’s two exits and classifier’s seven exits.
+3. **Bridge executions:** one-field/two-field scans and return-to-symbol paths, with their stated counts.
+4. **`decode_to_classifier`:** outer selector, actual symbol read, reset, inner selector, and raw unpairing, ending at the opcode anchor.
+5. **`cleanup_to_successor_index`:** the two head promotions establish \(P(d,0;M)\).
+6. **Branch endings:** halt reread, invalid-opcode return, and active successor lookup with cleanup.
+7. **Whole execution:** combine the traces, then derive (13) from the exact branch expression.
+
+This reuses the checked selector and cleanup routines without reopening their internal proofs.
+
+---
+
+## 6. Independent testing and remaining scope
+
+The new tables were tested by an independent Python transcription of the existing machine operations and primitive tables—not by running Lean-generated code.
+
+| Test group | Coverage |
+|---|---|
+| New copier | 5,184 cases, covering both operand lengths \(0\ldots7\) and every two-cell exterior frame over the three symbols |
+| Full dispatcher | 1,560 cases with program numbers \(0\ldots64\), labels \(0\ldots7\), and all three head symbols |
+| Additional full runs | 32 cases, including a valid move-right program and unary indices through 257 |
+| Post-unpair/classifier suffix | 81 cases covering every active opcode, opcode zero, and invalid opcodes, with successor-present and successor-absent outcomes |
+
+The full runs checked exact branch costs (5)–(12), the proposed coarse bound, output tags, saved-program preservation, unchanged symbol, restored head, and final cleaned layout.
+
+The suffix tests deliberately start from a valid post-unpair interface. They exercise active opcodes whose full unary program encodings would be expensive to simulate in this test harness; **they are not claimed as full encoded-program runs**.
+
+### Important integration boundaries
+
+**This is selected instruction dispatch, not a simulated target step.** The active exits return an opcode class and successor. Target-tape movement/writing and physical fuel handling remain caller work.
+
+**The working current label is consumed.** For a simulator requiring exact reconstruction of the old target configuration on timeout, retain that old label separately or treat the returned label field as uncommitted decoder output. For bounded-acceptance output alone, a valid active result followed by exhausted fuel can terminate unsuccessfully without taking the action.
+
+**The symbol is read physically, but its interpretation remains a caller invariant.** The prepared cell must represent the target’s current head. No relation to a distant target-tape encoding is supplied by this dispatcher.
+
+**Prepared storage is still a precondition.** The construction creates both working program copies from the saved \(e\), with every copy charged. It does not parse the original packet, allocate the arena, or initially populate the saved program and current-label fields.
+
+The concrete next target is now the execution proof for this composed table—not another numerical decoder interface. The saved program survives both lookups, successor presence preserves empty rows, raw instruction unpairing performs no extra subtraction, and opcode zero bypasses successor validation. The remaining universal simulator and oracle-collapse obligations are unchanged.

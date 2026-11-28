@@ -1,0 +1,8 @@
+Allowed: accepted as expected
+Unexpected: rejected as expected
+Private: rejected as expected
+Anonymous: rejected as expected
+ProofHole: rejected as expected
+Unused: rejected as expected
+Imported unused private axiom: rejected as expected
+Anonymous proof hole: rejected by strict compilation as expected

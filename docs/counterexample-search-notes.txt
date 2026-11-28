@@ -1,0 +1,15 @@
+CounterexampleSearch.lean — full latest source §8.2
+
+Completed without a compiler assumption:
+- leastFailure check fails w = Nat.find (fails w). Its tested value is false and every strictly earlier value true.
+- leastFailure_computable: uniform Computable₂ checker plus ∀w∃x failure gives a genuine Mathlib Computable least-failure function (using proved computable unbounded minimization).
+- leastFailure_program: actual Mathlib Nat.Partrec.Code evaluating on encoded w to that least witness.
+- has_bound_of_all_fail: ∀w ¬Correct(w) gives total computable code-dependent counterexample bound. This is the newly visible converse of §8.2, for every explicitly uniformly computable checking family.
+- prefixPass executable bounded checker, computable by primitive recursion with computable steps; correctness iff passing a sufficient finite prefix.
+- has_bound_iff_correctness_computable: existence of total computable counterexample bound exactly iff global correctness is a ComputablePred. Reverse searches the computable predicate Correct(w) ∨ Failure(w,x), guaranteed to have a witness; correct candidates return 0.
+- perturbCheck_has_no_computable_bound: actual FiniteTesting bounded-halting perturbation family supplies a concrete uniformly computable checker and unconditional reduction from nonhalting. Existing total program compiler applies when the Boolean baseline is computable. The checker itself is computable for any baseline because agreement simplifies to absence of a bounded halting observation.
+
+Explicit remaining hypothesis for full standard SAT/P-vs-NP equivalence:
+- HasPerturbationCompilers check: from any globally correct candidate, produce a Computable map from arbitrary partial-recursive codes into this candidate enumeration, whose global correctness is equivalent to nonhalting on zero.
+- has_bound_iff_all_fail_of_compilers is proved under this named compiler obligation. It does not assert the needed polynomial clock compiler exists for a fixed SAT enumeration.
+- The concrete perturbCheck theorem uses Code.evaln, whose parameter is not a machine-step count. No assertion that these functions are polynomial SAT solvers, no PA-internal theorem, and no P-vs-NP conclusion is made.

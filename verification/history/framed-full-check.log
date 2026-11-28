@@ -1,0 +1,16 @@
+Auditing every declaration in 250 project modules.
+✔ [1553/1556] Built PNP.OracleOneQueryApplication (1.1s)
+✔ [1554/1556] Built PNP (1.5s)
+ℹ [1555/1556] Built PNP.AxiomAudit (9.3s)
+info: PNP/AxiomAudit.lean:253:0: AXIOM_AUDIT_OK declarations=9604 allowed=[propext, Classical.choice, Quot.sound]
+Build completed successfully (1556 jobs).
+AXIOM_AUDIT_OK declarations=9604 allowed=[propext, Classical.choice, Quot.sound]
+Allowed: accepted as expected
+Unexpected: rejected as expected
+Private: rejected as expected
+Anonymous: rejected as expected
+ProofHole: rejected as expected
+Unused: rejected as expected
+Imported unused private axiom: rejected as expected
+Anonymous proof hole: rejected by strict compilation as expected
+Verification stamp recorded for current proof inputs.

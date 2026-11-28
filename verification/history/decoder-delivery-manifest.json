@@ -1,0 +1,16 @@
+{
+  "archive": "outputs/PNP-decoder-source.zip",
+  "bytes": 624504,
+  "sha256": "50286ae8f182a72e62db71f7df6ca6fe6f7189fa0251dd34257411c0a9a1e78e",
+  "zip_entries": 187,
+  "manifest_hashes_verified": 183,
+  "report_copies_verified": true,
+  "latest_source_exact": true,
+  "latest_source_sha256": "2fd39bf09c4777ca49dba160e7564dec950d5d23a81f1e0441a1d0a5559c5dbe",
+  "dependency_pins_verified": true,
+  "strict_build_jobs": 1436,
+  "audited_modules": 131,
+  "audited_declarations": 7318,
+  "audit_regressions_passed": 8,
+  "status": "verified"
+}

@@ -1,0 +1,21 @@
+New response §§3–4: ClockedDiagonal.lean and ClockedOracle.lean
+
+ClockedDiagonal:
+- Candidate is an explicit triple (program, coefficient, exponent); suppliedClock computes c*(|input|+1)^k; withClocks composes a supplied actual-transition bounded evaluator with the enumeration. No Code.evaln clock substitution.
+- testWord w p is actual 1^w 0^(p+1), parser roundtrip and injectivity checked.
+- support run p is executable range(p).filterMap, testing every candidate once; length ≤p. Timeout/invalid output defaults to false and thus includes its test word.
+- language has exactly that finite support. Immediate disagreement holds at testWord for every w<p. Prefix is empty even for |input|≤p.
+- CorrectWithinClock explicitly requires run w input = some target(input) for every input; defeats_candidate rules it out for every w<p. It cannot certify default answers from timeout.
+- automaton and finite_table_solver are actual existing finite-list DFA compiler instances; recognizer correctness and regularity have no compiler premise. Support is computed, not a classically selected finite witness.
+- withClocks_primrec proves PR preservation under actual jointly PR bounded evaluator and PR enumeration; support_primrec and language_primrec prove whole family PR under a PR bounded run premise. No actual finite-alphabet universal machine evaluator or PA arithmetization has been supplied.
+
+ClockedOracle:
+- New finite QueryTree terminals hold Option Bool, where none means timeout or invalid output.
+- project is explicitly ONLY an adversary branch selector: it maps none to the no-insertion branch. It does not assert a successful true answer from a timed-out machine.
+- Actual Option outcome and query trace preservation follow by tree induction and frozen queried bits.
+- Reuses executable List.find? fresh selection and finite stages. In all cases the entire block and trace are frozen; timeout changes neither oracle nor inserted list.
+- timeout_remains_defeated requires no freshness or counting hypothesis and proves timeout cannot turn into successful output after arbitrary later stages.
+- runStages_defeats_all and finite_support cover any finite list, so p stages give ≤p inserted strings.
+- Exact source FreshReady is now supported: block distinct and empty, whole block disjoint from previous frozen bits, and only current trace length < block length. fresh_selection_exists derives the actual List.find? success. runStages_defeats_all_fresh proves all final disagreements under these sharper hypotheses. The earlier Ready theorem remains as a stronger sufficient alternative. Actual machine→tree compilation, fresh lengths/query-count estimates, uniform PR encoded-stage implementation, baseline finite-table collapse, and all PA-internal statements remain open.
+
+Final concrete fast-solver bridge: ClockedDiagonal.tableMachine compiles its computed support into the root agent’s actual FiniteTableMachine TM0 compiler. tableMachine_correct_and_time proves the resulting ordinary finite-control, three-symbol machine returns language membership after exactly |input|+1 actual TM0 transitions. No efficient universal interpreter premise is used. Numeric machine codes and PA-internal uniform representation remain open.

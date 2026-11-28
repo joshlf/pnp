@@ -1,0 +1,12 @@
+{
+  "conversation": "[redacted]",
+  "repository": "https://github.com/joshlf/pnp",
+  "branch": "main",
+  "commit": "f6ad70004bf87a54e4265a69a95b5c8820a43c0c",
+  "message_file": "outputs/dispatch-chat-followup.txt",
+  "message_bytes": 11143,
+  "message_sha256": "28a4e65f071ac010da6a444a398817469a72941fc212d56f6b92afd0f06e13e2",
+  "send_tool_succeeded": true,
+  "post_send_thread_status": "active",
+  "readback_note": "The immediate thread read still returned the preceding completed turn; the new turn was active."
+}

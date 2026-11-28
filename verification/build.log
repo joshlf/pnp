@@ -1,0 +1,6 @@
+✔ [1642/1646] Built PNP.WilliamsTC0AndNonUniformBarrier (12s)
+✔ [1643/1646] Built PNP.ChokepointFrontierSynthesis (7.1s)
+✔ [1644/1646] Built PNP (2.3s)
+ℹ [1645/1646] Built PNP.AxiomAudit (51s)
+info: PNP/AxiomAudit.lean:336:0: AXIOM_AUDIT_OK declarations=51082 allowed=[propext, Classical.choice, Quot.sound]
+Build completed successfully (1646 jobs).

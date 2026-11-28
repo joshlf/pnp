@@ -1,0 +1,600 @@
+**I verified that current `main` is `b5a68d9e1797e35149b54769283631298e46ef07` and inspected the prepared simulator, cycle, action, terminal, input-representation, and fuel-initialization sources.** I found no mismatch in those inspected contracts. I did not rerun the repository’s Lean build. 
+
+I constructed a **484-state candidate external initializer** for the exact existing packet format. It performs validation, creates the actual dispatcher reserve and binary fuel, removes all nonblank parsing scratch, and places the packet beside the first target-input symbol. A terminal-output compiler then combines it with the existing prepared kernel into a **3,402-state candidate Boolean baseline decider**.
+
+**Neither new candidate has been compiled or proved in Lean.** Independent finite simulations passed, including malformed inputs, exact proposed initialization counts, literal final tape layouts, and end-to-end Boolean baseline outputs. Essential source is inline below; the pnp-external-initializer-candidate.zip[candidate and tests]([attachment unavailable]) are supplementary.
+
+## 1. The main simplification: allow erased blank padding
+
+The initializer need not return the target input to its original absolute position.
+
+For a valid packet
+
+\[
+y=0\,U(e)\,U(n)\,x\,U(s),\qquad |x|=n,
+\]
+
+the proposed initializer ends with the physical head \(e+n+3\) positions to the right of its starting position. Its configuration is
+
+\[
+\begin{aligned}
+(&\texttt{ready},\\
+ &B^{e+n+3},\\
+ &\operatorname{headDefault}(x),\\
+ &K(e,s)\mathbin{+\!\!+}\operatorname{tail}(x)),
+\end{aligned}
+\tag{1}
+\]
+
+where Boolean lists are mapped to tape symbols and
+
+\[
+K(e,s)=
+\operatorname{payload}
+\bigl(e,0,4e+2,\;0^s1\bigr).
+\]
+
+**Every former parser cell to the left is physically erased.** The only difference from the input of `prepared_word` is a finite list of blank cells on the left.
+
+`BinaryMachine.toTape` already maps both finite sides through `Turing.ListBlank.mk`. Thus the appropriate connection is equality of `toConfig`, not a costly physical shift of the completed result back to its original position. 
+
+### Small new representation lemma
+
+The useful contract is:
+
+\[
+\boxed{
+\begin{gathered}
+\operatorname{toConfig}(c)=\operatorname{toConfig}(c'),\\
+\operatorname{Executes}(\operatorname{step}P,c,t,d)
+\\[1mm]\Longrightarrow\\
+\exists d'\;
+\operatorname{Executes}(\operatorname{step}P,c',t,d')
+\land
+\operatorname{toConfig}(d)=\operatorname{toConfig}(d').
+\end{gathered}}
+\tag{2}
+\]
+
+Prove it by induction on the execution, using the existing `step_corresponds`. The corresponding bounded-output congruence follows because `haltOutput` depends only on the label and current symbol.
+
+This also handles a minor library-interface issue: an unused blank beyond a finite list’s endpoint and an explicitly represented trailing blank describe the same physical tape. A counted subroutine can be transported between those representations using (2).
+
+**This does not allocate scratch or erase data for free.** It permits only representational blank padding. Every nonblank parser marker must still be physically removed, and every newly occupied workspace cell is reached and written by the candidate.
+
+## 2. The initializer’s concrete phases
+
+Write \(B\) for blank and \(0/1\) for the false/true tape symbols.
+
+### 2.1. Validate and separate the packet
+
+First turn the leading packet zero and the separators after \(e\) and \(n\) into blanks.
+
+Insert one additional blank before the remaining contiguous input. The helper implements
+
+\[
+B\,w\,B\,B\,R\longrightarrow B\,B\,w\,B\,R
+\]
+
+in a proposed exact count \(5|w|+5\), restoring its starting anchor.
+
+The length-controlled parsing loop maintains
+
+\[
+B\,1^e\,B\,0^j1^{n-j}\,B\,
+x_{\lt j}\,B\,w_{\ge j}.
+\tag{3}
+\]
+
+One iteration marks one length-counter bit and swaps the next input bit left across the moving blank. The permanent blank after the counter distinguishes the counter from the consumed input prefix.
+
+If another input bit is required but the machine sees blank, it rejects. Once the counter is exhausted, it checks that the remaining suffix is exactly \(1^s0\), followed by the end of the ordinary input. A trailing nonblank bit rejects.
+
+The valid result is
+
+\[
+\boxed{
+B\,1^e\,B\,0^n\,B\,x\,B\,1^s\,B.
+}
+\tag{4}
+\]
+
+The machine returns to the first blank. No target computation has begun.
+
+### 2.2. Construct the metadata beside the input
+
+The initializer builds the packet **after** \(x\), while retaining the original \(e\) and \(n\) fields as temporary counters.
+
+It first creates an empty field before \(1^s\). For each original program-field one, it marks that source bit, crosses the length and input fields, and invokes the checked first-field increment routine. It returns across the same fields and eventually restores the source.
+
+This creates
+
+\[
+B\,1^e\,B\,0^n\,B\,x\,B\,1^e\,B\,1^s\,B.
+\]
+
+A second loop creates a reservoir between the copied program and \(s\): seven actual increments initially, then four actual increments per original program-field one. The result is
+
+\[
+\boxed{
+B\,1^e\,B\,0^n\,B\,x\,B\,1^e\,B\,1^{4e+7}\,B\,1^s\,B.
+}
+\tag{5}
+\]
+
+The reservoir is then changed into:
+
+- \(4e+6\) blank cells;
+- the first false-bit fence.
+
+The preceding separator after the copied program supplies the remaining blank in the dispatcher data. The resulting dispatcher portion is exactly
+
+\[
+B\,1^e\,B^{4e+7}
+=
+\operatorname{store}(e,0,4e+2,[]).
+\]
+
+The initializer writes a false terminator after the unary \(s\) field and invokes the existing `BinaryFuelInitialization` routine, obtaining \(0^s1\) in its proved \(3s+4\) transitions. It then writes the final fence. 
+
+At this point the tape is
+
+\[
+\boxed{
+B\,1^e\,B\,0^n\,B\,x\,K(e,s).
+}
+\tag{6}
+\]
+
+All copying, reservoir growth, delimiter movement, fuel preparation, and fence writes are actual table operations. There is no “allocate \(4e+2\) cells” instruction.
+
+### 2.3. Place the packet and erase parser scratch
+
+Use the original \(n\)-field again, changing its zeros to ones. After \(j\) packet rotations, maintain
+
+\[
+\boxed{
+B\,1^e\,B\,1^j0^{n-j}\,B\,
+x_{\lt n-j}\,K(e,s)\,x_{\ge n-j}.
+}
+\tag{7}
+\]
+
+Each iteration moves the completed packet left across one input bit. After \(n\) iterations,
+
+\[
+B\,1^e\,B\,1^n\,B\,K(e,s)\,x.
+\]
+
+Temporarily mark the blank before \(K\), physically erase both original unary fields, return across the erased blanks to that marker, and restore it.
+
+Finally, perform **one right packet rotation**. For nonempty \(x\), this places the head on its first bit with \(K\) immediately to the right. For empty \(x\), it places the head on a blank with the same arrangement.
+
+This gives (1). The general rotation shapes already proved in the repository are exactly the shapes needed here. Their use in this newly assembled table still needs the appropriate lookup/renaming instantiation; merely reusing their block generators is not itself a theorem transfer. 
+
+## 3. Proposed exact count and malformed-input bound
+
+For a valid packet, the candidate’s proposed exact initialization count is
+
+\[
+\boxed{
+\begin{aligned}
+I(e,n,s)={}&23e^2+33en+10es+6n^2+5ns\\
+&+175e+108n+43s+299\\
+&+\begin{cases}
+0,&s=0,\\
+10e+14,&s>0.
+\end{cases}
+\end{aligned}}
+\tag{8}
+\]
+
+The branch difference comes from the checked compact-field increment’s empty/nonempty second-field cases.
+
+With
+
+\[
+m=|y|=e+2n+s+4,
+\]
+
+the displayed polynomial is bounded by \(32(m+1)^2\). A deliberately looser **all-input** target is
+
+\[
+\boxed{t_{\mathrm{init}}\le256(m+1)^2.}
+\tag{9}
+\]
+
+Malformed packets enter only the validation phase, never the allocation loops. Its length counter has at most \(m\) cells; each unsuccessful or completed iteration scans \(O(m)\) cells. The proposed rejection proof should establish (9) directly for those paths rather than substituting fictitious parsed values \(e,n,s\).
+
+The required initializer theorem has two branches:
+
+**Successful parse.** An actual trace of length (8) reaches a configuration `toConfig`-equal to (1).
+
+**Failed parse.** An actual trace within (9) reaches `rejectHalt`, with a physically written false symbol and an explicit halt.
+
+The candidate does not claim correctness on arbitrary raw tapes with internal blanks. Its input is the existing ordinary `Word = List Bool` initializer.
+
+## 4. A one-transition Boolean output wrapper
+
+The prepared kernel returns an `Option Bool`. The baseline must decide the Boolean predicate “the simulated result was `some true`.”
+
+The exported `IntendedOutput` does not identify the final control label; it supplies a halted configuration and its observation. There is no need to strengthen that theorem to recover terminal-site information. 
+
+Instead, compile each in-range source row into three explicit symbol cases:
+
+- retain every valid active instruction unchanged;
+- replace every terminal case by a write of true exactly when its original observation was `some true`;
+- otherwise write false;
+- enter one appended halt row.
+
+**Active-successor validation uses the old source-program length.** Otherwise a formerly invalid successor could become valid merely because the wrapper appends a row.
+
+The two proof contracts are:
+
+\[
+\operatorname{step}P(c)=\operatorname{some}(d)
+\Longrightarrow
+\operatorname{step}(\operatorname{booleanize}P)(c)
+=\operatorname{some}(d),
+\tag{10}
+\]
+
+and, for \(c.q<|P|\),
+
+\[
+\boxed{
+\operatorname{step}P(c)=\mathrm{none}
+\Longrightarrow
+\text{one new transition writes }
+[\operatorname{haltOutput}P(c)=\operatorname{some}(\mathrm{true})]
+\text{ and enters explicit halt}.
+}
+\tag{11}
+\]
+
+Opcode zero ignores the stored successor in (11), preserving the reported semantics. A missing instruction, invalid active instruction, halted blank, and successful false all become Boolean false.
+
+For the nonempty prepared kernel, its entry is in range and successful source steps preserve that property. Thus (10)–(11) apply to the final configuration provided by the existing theorem.
+
+The combined candidate appends this Booleanized kernel and patches the initializer’s empty `ready` row with one symbol-preserving transfer. No kernel trace is assumed to execute the old terminal row.
+
+### External exponential clock
+
+Specializing the checked prepared budget to \(M=4e+2\), fuel width \(s+1\), and value \(2^s\), gives
+
+\[
+(2^s+1)
+\left[
+256(2e+4)^4+35e+9s+96
+\right].
+\]
+
+The whole valid-packet computation therefore has the proposed bound
+
+\[
+256(m+1)^2+1+
+(2^s+1)
+\left[
+256(2e+4)^4+35e+9s+96
+\right]+1.
+\tag{12}
+\]
+
+The two additional ones are the entry transfer and terminal Boolean write.
+
+Using \(e,s\le m\), \(m+2\le2^{m+1}\), and a coarse constant bound, (12) is at most
+
+\[
+\boxed{2^{5m+18}.}
+\tag{13}
+\]
+
+The rejection bound also fits (13). Thus the final proposed theorem is an ordinary numerical-program statement:
+
+\[
+\boxed{
+\forall y,\quad
+\operatorname{evalCode}
+(\texttt{baselineCode},y,2^{5|y|+18})
+=
+\operatorname{some}(\operatorname{BoundedAcceptance.baseline}(y)).
+}
+\tag{14}
+\]
+
+This theorem is **not yet proved**. It follows from the new initializer execution and wrapper contracts, together with the already-proved prepared kernel.
+
+## 5. Complete candidate source
+
+The following definitions construct the full initializer and wrapper. They contain proposed propositions, not execution proofs. The strings and list generation build finite control tables; they are not runtime operations.
+
+```lean
+import PNP.MovingPacketSimulator
+import PNP.BinaryFuelInitialization
+import PNP.BinaryUnaryIncrement
+import PNP.BoundedAcceptance
+
+/-!
+UNVERIFIED CANDIDATE for joshlf/pnp
+b5a68d9e1797e35149b54769283631298e46ef07.
+
+No execution theorem is asserted here. This file has not been compiled.
+-/
+namespace PNP.ExternalInitializerCandidate
+open PNP.BinaryMachine
+open PNP.SelectedDispatchCandidate (Block Ref block address render)
+
+abbrev Row := List Instruction
+
+def ref (n : String) (op : Nat) : Ref := (n,0,op)
+def bad : Ref := ref "bad" 0
+def reject : Ref := ref "reject" 3
+
+def node (n : String) (row : List Ref) : Block :=
+  block n [[]] [(0,row)]
+
+def go (n target : String) (op : Nat := 3) : Block :=
+  node n (List.replicate 3 (ref target op))
+
+def row (n : String) (b f t : Ref) : Block :=
+  node n [b,f,t]
+
+def bits (n : String) (dir : Nat) (target : String) (op : Nat) : Block :=
+  row n (ref target op) (ref n dir) (ref n dir)
+
+def call (n : String) (p : Program) (port : Nat) (out : String) : Block :=
+  block n p [(port,List.replicate 3 (ref out 3))]
+
+/-- Cross k blank-delimited binary fields. -/
+def cross (n : String) (dir : Nat) (out : String) (k : Nat) : List Block :=
+  [go n (n++".0") dir] ++ (List.range k).map (fun i =>
+    bits (n++"."++toString i) dir
+      (if i+1=k then out else n++"."++toString (i+1))
+      (if i+1=k then 3 else dir))
+
+/-- B w B B R -> B B w B R, restoring the original left anchor. -/
+def insertBlank (n out : String) : List Block :=
+  [go n (n++".scan") 2,
+   bits (n++".scan") 2 (n++".back") 1,
+   row (n++".back") (ref (n++".finishR") 2)
+     (ref (n++".w0") 2) (ref (n++".w1") 2)] ++
+  (List.range 2).flatMap (fun b =>
+    [go (n++".w"++toString b) (n++".ret"++toString b) (b+4),
+     go (n++".ret"++toString b) (n++".skip") 1]) ++
+  [go (n++".skip") (n++".back") 1,
+   go (n++".finishR") (n++".finishL") 3,
+   go (n++".finishL") out 1]
+
+/-- Mark source ones, cross middle fields, run real increments,
+return, and finally restore the source. -/
+def sourceLoop (p : String) (middle copies : Nat) (out : String) : List Block :=
+  [go p (p++".scan") 2,
+   row (p++".scan") (ref (p++".restore") 1)
+     (ref (p++".scan") 2) (ref (p++".advance") 4),
+   go (p++".advance") (p++".remaining") 2,
+   row (p++".remaining") (ref (p++".over0") 2) bad
+     (ref (p++".remaining") 2)] ++
+  (List.range middle).map (fun i =>
+    bits (p++".over"++toString i) 2
+      (if i+1=middle then p++".inc0"
+       else p++".over"++toString (i+1))
+      (if i+1=middle then 3 else 2)) ++
+  (List.range copies).map (fun i =>
+    call (p++".inc"++toString i)
+      (PNP.BinaryUnaryIncrement.First.programWithExit []) 9
+      (if i+1=copies then p++".back"
+       else p++".inc"++toString (i+1))) ++
+  cross (p++".back") 1 p (middle+1) ++
+  [row (p++".restore") (ref out 3) (ref (p++".restoreL") 5) bad,
+   go (p++".restoreL") (p++".restore") 1]
+
+/-- Validate exactly 0 U(e) U(n) x U(s), with |x|=n. -/
+def parserBlocks : List Block :=
+  [row "enter" reject (ref "prefixR" 3) reject,
+   go "prefixR" "readE" 2,
+   row "readE" reject (ref "endE" 3) (ref "readE" 2),
+   go "endE" "readN" 2,
+   row "readN" reject (ref "endN" 3) (ref "readN" 2),
+   go "endN" "splitSpace" 3] ++
+  insertBlank "splitSpace" "toLength" ++
+  cross "toLength" 1 "length" 1 ++
+  [go "length" "length.scan" 2,
+   row "length.scan" (ref "length.doneX" 2) (ref "length.scan" 2)
+     (ref "length.advance" 4),
+   go "length.advance" "length.rest" 2,
+   row "length.rest" (ref "length.prefix" 2) bad (ref "length.rest" 2),
+   bits "length.prefix" 2 "length.read" 2,
+   row "length.read" reject (ref "length.put0" 1) (ref "length.put1" 1),
+   go "length.put0" "length.toOld" 4,
+   go "length.put1" "length.toOld" 5,
+   go "length.toOld" "length.eraseOld" 2,
+   go "length.eraseOld" "length.returnX" 3,
+   go "length.returnX" "length.backX" 1,
+   bits "length.backX" 1 "length.backN" 1,
+   bits "length.backN" 1 "length.scan" 2,
+   bits "length.doneX" 2 "readS" 2,
+   row "readS" reject (ref "checkEnd" 2) (ref "readS" 2),
+   row "checkEnd" (ref "clearTerm" 1) reject reject,
+   go "clearTerm" "parsedReturn" 3] ++
+  cross "parsedReturn" 1 "parsed" 4
+
+/-- Build a copied program field and a reservoir of length 4e+7. -/
+def allocationBlocks : List Block :=
+  cross "parsed" 2 "copySpace" 3 ++
+  insertBlank "copySpace" "copyReturn" ++
+  cross "copyReturn" 1 "copyE" 3 ++
+  sourceLoop "copyE" 2 1 "copiedE" ++
+  cross "copiedE" 2 "reserveSpace" 4 ++
+  insertBlank "reserveSpace" "reserveConst0" ++
+  (List.range 7).map (fun i =>
+    call ("reserveConst"++toString i)
+      (PNP.BinaryUnaryIncrement.First.programWithExit []) 9
+      (if i=6 then "reserveReturn"
+       else "reserveConst"++toString (i+1))) ++
+  cross "reserveReturn" 1 "reserveE" 4 ++
+  sourceLoop "reserveE" 3 4 "reserved" ++
+  cross "reserved" 2 "packetMark" 3
+
+/-- Turn the reservoir into dispatcher blanks and its first fence;
+initialize fuel 0^s1 and append the last fence. -/
+def packetBlocks : List Block :=
+  [go "packetMark" "packetE" 4,
+   go "packetE" "packet.scanE" 2,
+   row "packet.scanE" (ref "reserve.mark" 2) bad (ref "packet.scanE" 2),
+   row "reserve.mark" (ref "reserve.keep" 1) bad (ref "reserve.markR" 4),
+   go "reserve.markR" "reserve.mark" 2,
+   row "reserve.keep" bad (ref "reserve.erase" 1) bad,
+   row "reserve.erase" (ref "reserve.toFence" 2)
+     (ref "reserve.eraseL" 3) bad,
+   go "reserve.eraseL" "reserve.erase" 1,
+   row "reserve.toFence" (ref "reserve.toFence" 2)
+     (ref "fuel.termStart" 2) bad,
+   go "fuel.termStart" "fuel.termScan" 2,
+   row "fuel.termScan" (ref "fuel.termBack" 4) bad (ref "fuel.termScan" 2),
+   go "fuel.termBack" "fuel.termReturn" 1,
+   row "fuel.termReturn" (ref "fuel.init" 3) bad (ref "fuel.termReturn" 1),
+   call "fuel.init" (PNP.BinaryFuelInitialization.programWithExit [])
+     4 "fuel.append",
+   go "fuel.append" "fuel.toEnd" 2,
+   bits "fuel.toEnd" 2 "fuel.endR" 2,
+   go "fuel.endR" "fuel.backEnd" 4,
+   go "fuel.backEnd" "fuel.backDelimiter" 1,
+   row "fuel.backDelimiter" (ref "fuel.backBits" 1) bad bad,
+   bits "fuel.backBits" 1 "fuel.backFence" 1,
+   row "fuel.backFence" bad (ref "fuel.backData" 1) bad,
+   row "fuel.backData" (ref "fuel.backData" 1)
+     (ref "packet.done" 3) (ref "fuel.backData" 1)]
+
+/-- Move the packet across x, erase both parser counters,
+then move right once to the first target-input bit or blank. -/
+def placementBlocks : List Block :=
+  cross "packet.done" 1 "rotate" 2 ++
+  [go "rotate" "rotate.scan" 2,
+   row "rotate.scan" (ref "wipe.mark" 4) (ref "rotate.advance" 5)
+     (ref "rotate.scan" 2),
+   go "rotate.advance" "rotate.rest" 2,
+   row "rotate.rest" (ref "rotate.x" 2) (ref "rotate.rest" 2) bad,
+   bits "rotate.x" 2 "L.enter" 1,
+   bits "rotate.back" 1 "rotate.backN" 1,
+   bits "rotate.backN" 1 "rotate.scan" 2,
+   go "wipe.mark" "wipe.N" 1,
+   row "wipe.N" (ref "wipe.E" 1) bad (ref "wipe.NL" 3),
+   go "wipe.NL" "wipe.N" 1,
+   row "wipe.E" (ref "wipe.return" 2) bad (ref "wipe.EL" 3),
+   go "wipe.EL" "wipe.E" 1,
+   row "wipe.return" (ref "wipe.return" 2) (ref "R.enter" 3) bad] ++
+  PNP.MovingPacketCandidate.leftBlocks "rotate.back" ++
+  PNP.MovingPacketCandidate.rightBlocks "ready"
+
+def blocks : List Block :=
+  parserBlocks ++ allocationBlocks ++ packetBlocks ++ placementBlocks ++
+  [block "ready" [[]], go "reject" "rejectHalt" 4,
+   block "rejectHalt" [[(0,0),(0,0),(0,0)]], block "bad" [[]]]
+
+def program : Program := blocks.flatMap (render blocks)
+def code : Nat := Encodable.encode program
+
+def fuel (s : Nat) : Word := List.replicate s false ++ [true]
+
+def prepared (label e : Nat) (x : Word) (s : Nat) : Config :=
+  (label,List.replicate (e+x.length+3) none,
+    (x.map some).head?.getD none,
+    PNP.MovingPacketCandidate.payload e 0 (4*e+2) (fuel s) ++
+      (x.map some).tail)
+
+/-- Proposed exact count, not a proved execution theorem. -/
+def validCost (e n s : Nat) : Nat :=
+  23*e*e + 33*e*n + 10*e*s + 6*n*n + 5*n*s +
+  175*e + 108*n + 43*s + 299 +
+  (if s=0 then 0 else 10*e+14)
+
+def IntendedInitialization : Prop :=
+  ∀ y : Word,
+    match PNP.BoundedAcceptance.parse y with
+    | some (e,x,s) =>
+      (∃ c, PNP.ClockedSearch.Executes (step program) (initial y)
+        (validCost e x.length s) c ∧
+        toConfig c=toConfig (prepared (address blocks "ready") e x s)) ∧
+      validCost e x.length s ≤ 256*(y.length+1)^2
+    | none =>
+      ∃ t c, t≤256*(y.length+1)^2 ∧
+        PNP.ClockedSearch.Executes (step program) (initial y) t c ∧
+        c.1=address blocks "rejectHalt" ∧
+        c.2.2.1=some false ∧ step program c=none
+
+/-- Terminal normalization for source labels q<p.length.
+Range checks use the OLD program length. -/
+def booleanInstruction (p : Program) (q : Nat) (s : Symbol) : Instruction :=
+  match lookup p q s with
+  | none => (p.length,4)
+  | some (next,op) =>
+    if next<p.length ∧ 1≤op ∧ op≤5 then (next,op)
+    else (p.length,if op=0 ∧ s=some true then 5 else 4)
+
+def booleanize (p : Program) : Program :=
+  (List.range p.length).map (fun q =>
+    [booleanInstruction p q none,
+     booleanInstruction p q (some false),
+     booleanInstruction p q (some true)]) ++
+  [[(p.length,0),(p.length,0),(p.length,0)]]
+
+def baselineBlocks : List Block :=
+  (blocks.map fun b => if b.name="ready" then
+    node "ready" [ref "kernel" 3,ref "kernel" 4,ref "kernel" 5]
+    else b) ++
+  [block "kernel" (booleanize PNP.MovingPacketCandidate.program)]
+
+def baselineProgram : Program :=
+  baselineBlocks.flatMap (render baselineBlocks)
+
+def baselineCode : Nat := Encodable.encode baselineProgram
+
+def IntendedBaseline : Prop :=
+  ∀ y : Word,
+    evalCode baselineCode y (2^(5*y.length+18)) =
+      some (PNP.BoundedAcceptance.baseline y)
+
+end PNP.ExternalInitializerCandidate
+```
+
+The independent assembly produces 372 named initializer blocks and 484 rows. Appending the Booleanized kernel gives 373 blocks and 3,402 rows. Those finite table facts, reference validity, and port conditions still need to be checked in Lean.
+
+## 6. Proof order and remaining hypotheses
+
+The smallest proof sequence is:
+
+| New proof | Essential invariant |
+|---|---|
+| Blank-padding transport | Equal `toConfig` representations preserve counted transitions and observations |
+| `insertBlank` | Backward copying shifts one contiguous binary word by one cell; only the supplied/default blank is newly occupied |
+| Length-controlled parser | Equation (3), with an actual moving blank and a fixed-width marked counter |
+| Program/reservoir construction | Source marks, crossed-field preservation, exact number of actual increments, and restored source |
+| Packet finishing | Reservoir length \(4e+7\), correct fences, and the existing exact fuel initializer |
+| Packet placement and erasure | Equation (7), followed by physical removal of every parser marker |
+| Booleanization | Equations (10)–(11), explicitly using the old program length |
+| Final composition | Ready-port transfer, prepared kernel, terminal write, and inequality (13) |
+
+There are two linking issues to keep explicit.
+
+**First, the rotations are reused in a different containing table.** Their block definitions are unchanged except for return references, but the exported execution theorems refer to the old whole program. Prove the appropriate local-lookup/label-renaming transport or instantiate their existing segment lemmas under the new table. Do not count block-generator reuse as a discharged execution premise.
+
+**Second, the initializer uses the tape’s existing blank exterior as its growth area.** The ordinary `initial y` representation guarantees that exterior is blank. A library call that expects explicitly listed blank cells may need (2) to reconcile its finite list with the actual configuration. The writes and moves that occupy those cells remain charged. This is not an arbitrary-exterior-frame initializer contract.
+
+No changes to the closed dispatcher, action adapters, fuel semantics, or prepared-kernel theorem are required.
+
+## 7. Independent test evidence
+
+The tests used an independent Python implementation of the transition rules and transcriptions of the existing primitive tables. They did **not** execute Lean-generated machine code or reproduce the kernel check.
+
+| Tests | Coverage |
+|---|---:|
+| Exhaustive raw words through length 12 | 8,191 inputs |
+| Additional valid packets | 3,987 cases |
+| Literal finite-zipper final-layout checks | 500 cases |
+| Complete candidate baseline executions | 347 valid and 480 malformed inputs |
+
+The valid-packet tests checked the exact proposed count (8). The raw-input tests checked the bound (9), rejection behavior, or the expected payload and target input. Literal-zipper tests checked that the only left-side parser residue was exactly the stated blank padding and that the right list contained precisely the payload followed by the input tail.
+
+The largest initializer test took **1,960,639 physical transitions**. End-to-end tests included both true and false explicit-halt regressions and a target that repeatedly moves left until fuel exhaustion. These tests support the candidate; they do not prove the universal contracts.
+
+If the new contracts close, the result will be an **actual ordinary-input Boolean decider for the existing bounded-acceptance baseline with an explicit exponential clock**. The finite-table oracle-SAT evaluator, its one-query reduction, and uniform PA oracle internalization remain subsequent obligations. The already-closed arithmetic and checker results need not be revisited.

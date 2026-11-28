@@ -1,0 +1,805 @@
+**Two remaining tasks can be made substantially smaller.** First, bounded-quantifier erasure can build on the checked `UniversalQF` fragment rather than reconstructing intuitionistic ordered arithmetic. Second, the explicit-clock diagonal family has a direct compiler with exactly \((p+1)^2\) automaton states; it does not require a general finite-list compiler or `Fintype.equivFin`.
+
+There is also an important simplification in connecting the ordinary-language construction to `ConsistencySwitch`: **transport under language equality is purely logical.** Unlike an oracle machine, the ordinary evaluator does not depend on the language being decided.
+
+I use the reported project results as premises below. I inspected relevant definitions in the pinned upstream Foundation source, but have not inspected or independently verified the new project snapshot. The constructions and derivations below are proposed additions, not newly checked Lean results.
+
+## 1. Extending erasure through bounded terminal matrices
+
+The clean dependency order is:
+
+\[
+\text{equality transport}
+\;\longrightarrow\;
+\text{bounded splitting}
+\;\longrightarrow\;
+\text{finite-search decidability}
+\;\longrightarrow\;
+\text{bounded erasure}.
+\]
+
+The order facts used in splitting can come from the already-checked translation machinery.
+
+### 1.1. Equality substitution: prove a general structural transport lemma
+
+The desired one-variable result is an actual intuitionistic derivation of
+
+\[
+s=t\ \to\ \bigl(\varphi[s/x]\leftrightarrow\varphi[t/x]\bigr),
+\tag{1}
+\]
+
+with arbitrary remaining parameters and capture-avoiding substitution.
+
+I would prove the more general simultaneous-substitution version first. Given two finite tuples of terms \(\sigma,\tau\), let
+
+\[
+\operatorname{EqTuple}(\sigma,\tau)
+=\bigwedge_i \sigma_i=\tau_i.
+\]
+
+Construct derivations of
+
+\[
+\operatorname{EqTuple}(\sigma,\tau)
+\to u[\sigma]=u[\tau]
+\tag{2}
+\]
+
+for terms, and
+
+\[
+\operatorname{EqTuple}(\sigma,\tau)
+\to\bigl(\varphi[\sigma]\leftrightarrow\varphi[\tau]\bigr)
+\tag{3}
+\]
+
+for formulas. Equation (1) follows by taking all but one substitution entry equal.
+
+Foundation’s equality axioms provide precisely the atomic ingredients: reflexivity, symmetry, transitivity, function congruence, and relation congruence. The latter is directional, so use symmetry of the term equalities to obtain its reverse direction. 
+
+The structural cases should be handled as follows.
+
+**Terms and atoms.** Variables use a component of `EqTuple`; constants use reflexivity; function applications use the term induction hypotheses and `funcExt`. Relation applications use those term equalities and `relExt`.
+
+**Implication.** This is the case where a one-directional induction hypothesis is inconvenient. To transport \(A[\sigma]\to B[\sigma]\) to \(A[\tau]\to B[\tau]\), transport the assumed \(A[\tau]\) *backward* to \(A[\sigma]\), apply the implication, then transport \(B[\sigma]\) forward. Prove both directions together.
+
+**Quantifiers.** Lift both substitutions through the binder:
+
+\[
+\sigma^\uparrow(0)=\#0,\qquad
+\sigma^\uparrow(i+1)=\operatorname{lift}(\sigma(i)),
+\]
+
+and likewise for \(\tau\). The new component equality is reflexivity of the fresh variable. The other equalities are shifted copies of the old ones.
+
+This matches Foundation’s actual implementation: formula rewriting passes `ω.q` underneath both quantifiers, while the LJ introduction/elimination rules explicitly shift the context and use `Rewriting.free`. 
+
+**Implementation boundary:** an object-language assumption \(s=t\) does not justify a Lean `rw` replacing the syntax for \(s\) by the syntax for \(t\). The replacement must be performed by the derived object-calculus rule. Lean rewriting remains appropriate for the syntactic identities governing substitution and lifting.
+
+No decidability assumption on \(\varphi\) is needed for this transport lemma.
+
+### 1.2. Obtain the order facts through the existing `UniversalQF` bridge
+
+The needed arithmetic facts are:
+
+\[
+\neg(x<0),\qquad b<b+1,
+\]
+
+and
+
+\[
+\boxed{x<b+1\ \leftrightarrow\ (x<b\lor x=b).}
+\tag{4}
+\]
+
+Their universal closures have quantifier-free bodies. Therefore the checked PA-to-Heyting translation followed by `UniversalQF` erasure can turn their existing PA proofs into proofs of their faithful intuitionistic readings.
+
+This is noncircular: bounded-formula erasure is not needed to transfer these quantifier-free conclusions.
+
+For reference, the pinned PA-minus presentation has trichotomy, additive monotonicity, the difference-witness axiom, \(0\le x\), and \(0<x\to1\le x\). These suffice to establish the PA order facts. For example, to exclude \(b<x<b+1\), write \(x=b+d\); then \(d>0\), so \(d\ge1\), contradicting \(x<b+1\). 
+
+One syntactic issue matters here. Foundation’s classical formulas are in negation-normal form. The faithful reading of a classical guarded universal can therefore contain
+
+\[
+\neg(x<b)\lor\varphi
+\]
+
+rather than the literal intuitionistic implication \(x<b\to\varphi\). Use the already-proved decidability of \(x<b\) to derive
+
+\[
+(\neg(x<b)\lor\varphi)
+\leftrightarrow
+(x<b\to\varphi).
+\tag{5}
+\]
+
+Do not identify these by definitional equality.
+
+### 1.3. Prove bounded zero/successor splitting for arbitrary formulas
+
+Fix a formula \(\varphi(x,\vec a)\). Introduce a **fresh bound variable** \(b\) that does not occur in this formula, and define
+
+\[
+U_\varphi(b,\vec a):=\forall x<b\,\varphi(x,\vec a),
+\]
+
+\[
+V_\varphi(b,\vec a):=\exists x<b\,\varphi(x,\vec a).
+\]
+
+The four target derivations are
+
+\[
+U_\varphi(0,\vec a)\leftrightarrow\top,
+\qquad
+V_\varphi(0,\vec a)\leftrightarrow\bot,
+\tag{6}
+\]
+
+\[
+\boxed{
+U_\varphi(b+1,\vec a)
+\leftrightarrow
+\bigl(U_\varphi(b,\vec a)\land\varphi(b,\vec a)\bigr),
+}
+\tag{7}
+\]
+
+\[
+\boxed{
+V_\varphi(b+1,\vec a)
+\leftrightarrow
+\bigl(V_\varphi(b,\vec a)\lor\varphi(b,\vec a)\bigr).
+}
+\tag{8}
+\]
+
+These require no decidability of \(\varphi\).
+
+For (7), the forward direction specializes the universal at \(b\) and restricts it to \(x<b\). For the reverse direction, introduce arbitrary \(x<b+1\), split using (4), and use either the bounded universal or equality substitution from \(\varphi(b,\vec a)\).
+
+For (8), eliminate the bounded existential and split its witness using (4). In the reverse direction, reuse the old witness or introduce the witness \(b\).
+
+The zero cases follow from \(\neg(x<0)\), using intuitionistic explosion where necessary. These proofs fit the existing `positiveForall`, `negativeForall`, `positiveExists`, `negativeExists`, and propositional LJ rules. 
+
+**Freshness is essential.** For an eventual formula \(\forall x<t(\vec a)\,\delta(x,\vec a)\), perform induction with a fresh accumulator \(b\), holding \(\vec a\) fixed. Substitute \(t(\vec a)\) for \(b\) only afterward. Otherwise the successor step may unintentionally change parameters occurring in the body.
+
+### 1.4. Package parameterized induction as one reusable derivation constructor
+
+Write
+
+\[
+\operatorname{Dec}(P):=P\lor\neg P,
+\qquad
+D(\vec a):=\forall x\,\operatorname{Dec}(\varphi(x,\vec a)).
+\]
+
+The useful generic theorem is
+
+\[
+\boxed{
+H\vdash
+\forall\vec a\,
+\left(
+D(\vec a)\to
+\forall b\,
+\left[
+\operatorname{Dec}(U_\varphi(b,\vec a))
+\land
+\operatorname{Dec}(V_\varphi(b,\vec a))
+\right]
+\right).
+}
+\tag{9}
+\]
+
+A robust way to discharge the contextual-assumption bookkeeping is to apply the existing fully parameterized induction schema to
+
+\[
+Q(b,\vec a):=
+D(\vec a)\to
+\left[
+\operatorname{Dec}(U_\varphi(b,\vec a))
+\land
+\operatorname{Dec}(V_\varphi(b,\vec a))
+\right].
+\]
+
+Then:
+
+- The zero case uses (6).
+- In the successor case, assume \(D\), apply the induction hypothesis, and obtain \(\operatorname{Dec}(\varphi(b,\vec a))\) by specialization.
+- Use the ordinary intuitionistic closure of decidability under conjunction and disjunction, then (7)–(8).
+
+All parameters remain universally closed in the induction axiom. After applying it, elementary quantifier rules rearrange \(\forall b(D\to P(b))\) into \(D\to\forall bP(b)\), since \(b\) is absent from \(D\).
+
+This avoids needing a special induction rule for an open context: induction applies to the explicit formula \(D\to P(b)\).
+
+### 1.5. Finish bounded erasure by simultaneous structural induction
+
+For each bounded terminal formula \(\delta\), prove together:
+
+\[
+H\vdash \operatorname{uc}\bigl(\delta^{\mathrm i}\lor\neg\delta^{\mathrm i}\bigr),
+\tag{10}
+\]
+
+\[
+H\vdash \operatorname{uc}\bigl(\delta^{\mathrm N}\leftrightarrow\delta^{\mathrm i}\bigr).
+\tag{11}
+\]
+
+Atoms and propositional connectives use the existing fragment.
+
+For a bounded existential, the matrix induction hypothesis and the checked quantifier-negation equivalence identify its negative translation with
+
+\[
+\neg\neg\exists x<t\,\delta^{\mathrm i}(x).
+\]
+
+Equation (9) supplies decidability of that bounded existential, which permits double-negation elimination.
+
+For a bounded universal, after translating the guard and matrix, the relevant local expression reduces to
+
+\[
+\neg\bigl((x<t)\land\neg\delta^{\mathrm i}(x)\bigr).
+\]
+
+This is equivalent to \(x<t\to\neg\neg\delta^{\mathrm i}(x)\). The matrix’s decidability removes the inner double negation, and (5) aligns the result with the faithful guarded syntax.
+
+Finally, lift **equivalence, not decidability**, through the leading unbounded universal prefix. There is no claim that arbitrary universally quantified certificates become decidable in \(H\).
+
+This gives a concrete route to the full prenex Π₁ erasure target without a general classical prenex-conversion theorem.
+
+---
+
+## 2. A choice-free compiler specialized to the diagonal family
+
+For the current finite-language application, a general finite-word-list compiler is more than is needed.
+
+Let \(v\) be a coded Boolean vector of length \(p\). Consider
+
+\[
+L_{p,v}
+=
+\{\,1^i0^{p+1}:i<p\text{ and }v_i=\mathrm{true}\,\}.
+\tag{12}
+\]
+
+The following DFA has exactly
+
+\[
+Q=(p+1)^2
+\]
+
+states, already labeled by the integers \(0,\ldots,Q-1\).
+
+### 2.1. Explicit states and transitions
+
+Use three kinds of state:
+
+\[
+P_i=i
+\qquad(0\le i<p),
+\]
+
+\[
+Z_{i,j}=p+i(p+1)+(j-1)
+\qquad(0\le i<p,\ 1\le j\le p+1),
+\]
+
+and
+
+\[
+D=p(p+2)=Q-1.
+\]
+
+Here \(P_i\) means “read exactly \(i\) initial ones,” \(Z_{i,j}\) means “read \(i\) ones followed by \(j\) zeros,” and \(D\) is the rejecting sink.
+
+The initial label is **zero**. When \(p=0\), zero is the sink, so the same layout handles the empty family.
+
+The transition table is:
+
+| State | Input `1` | Input `0` |
+|---|---|---|
+| \(P_i\) | \(P_{i+1}\) if \(i+1<p\), otherwise \(D\) | \(Z_{i,1}\) |
+| \(Z_{i,j}\) | \(D\) | \(Z_{i,j+1}\) if \(j<p+1\), otherwise \(D\) |
+| \(D\) | \(D\) | \(D\) |
+
+Only \(Z_{i,p+1}\) can accept, and it accepts exactly when \(v_i\) is true.
+
+There is no quotient, deduplication, abstract finite-state type, or choice of enumeration.
+
+### 2.2. Correctness invariant
+
+After reading a word \(u\), the state is:
+
+\[
+\begin{cases}
+P_i,&u=1^i,\ i<p,\\
+Z_{i,j},&u=1^i0^j,\ i<p,\ 1\le j\le p+1,\\
+D,&\text{otherwise}.
+\end{cases}
+\tag{13}
+\]
+
+Induction over the input proves this directly from the table. Acceptance then gives exactly (12).
+
+The same argument can be expressed arithmetically using coded words and internal induction on their length. In particular, it does not require interpreting a possibly nonstandard collection of states as a Lean `Fintype`.
+
+### 2.3. Numerical compilation
+
+Generate the numerical transition rows by bounded loops:
+
+1. Emit the \(p\) prefix-state rows.
+2. For each \(i<p\), emit its \(p+1\) zero-counting rows.
+3. Emit the sink row.
+4. Use the existing assembler’s blank/output/halt convention.
+
+The data-dependent acceptance decisions are evaluated during compilation and written into the finite control. They are not recomputed while the resulting machine reads an input.
+
+This gives a candidate primitive-recursive compiler
+
+\[
+\Gamma(p,v).
+\]
+
+Its target uniform correctness theorem is
+
+\[
+\boxed{
+\mathrm{PA}\vdash
+\forall p\,\forall v\,
+\left(
+\operatorname{BitVector}(v,p)\to
+\forall x\,
+\operatorname{evalCode}
+(\Gamma(p,v),x,|x|+1)
+=
+\operatorname{success}(\chi_{L_{p,v}}(x))
+\right).
+}
+\tag{14}
+\]
+
+Here and below, function notation abbreviates arithmetic graph representations whose totality and uniqueness must be established.
+
+The existing standard-model \(|x|+1\) theorem supplies the intended assembler convention. If changing the row layout changes its exact count, a fixed bound such as \(2(|x|+1)\) would serve equally well. There is no mathematical need to optimize that constant.
+
+**For this application, (14) can replace the general finite-list compiler theorem.** The internal finite-support theorem can remain useful, but solver existence need not pass through it.
+
+For a later general compiler, a similarly choice-free fallback is the complete binary-prefix tree up to the maximum word length, with numerical heap labels and a sink. Its exponential number of states is harmless for a fixed-language solver, but the specialized square-state construction is the smaller immediate target.
+
+---
+
+## 3. The smallest uniform PA interface for `ConsistencySwitch`
+
+The central requirement is not to internalize every external theorem about `BinaryMachine`. It is to give the particular numerical functions canonical arithmetic interpretations and prove a small collection of uniform contracts.
+
+### 3.1. Reuse Foundation’s model-level primitive recursion
+
+The pinned Foundation already supplies:
+
+- `PR.Blueprint` for graph formulas defining a primitive recursion;
+- `PR.Construction` for interpreting it in arbitrary \(I\Sigma_1\) models;
+- result existence and uniqueness;
+- `result_zero` and `result_succ`;
+- Σ₁ and Δ₁ graph representations.
+
+Crucially, the recursion length in these theorems is an element of the model, not a standard `Nat`. 
+
+That suggests the following proof route.
+
+For each of the **fixed functions used by this construction**, build its graph representation and canonical interpretation in an arbitrary PA model \(M\). Prove the required identities for parameters \(p,e,x,t\in M\), using internal induction. Then obtain the PA theorem through the existing completeness interface.
+
+This is not a way to turn arbitrary true Lean theorems about `Nat` into PA proofs. The necessary work is the invariant proof in arbitrary PA models.
+
+Nor does it require a universal evaluator for all primitive-recursive definitions. The ordinary machine evaluator is one particular primitive-recursive function of its numerical program, input, and step bound.
+
+### 3.2. Five contracts are sufficient
+
+#### A. Coding equations
+
+Prove uniformly the equations for:
+
+- program/clock packing and projection;
+- input length;
+- the test-word constructor \(x_{i,p}=1^i0^{p+1}\);
+- Boolean and `Option Bool` output tags.
+
+In particular, use an explicit packing function with PA-provable projection identities:
+
+\[
+\operatorname{program}(\operatorname{pack}(e,c,k))=e,
+\]
+
+and similarly for \(c,k\).
+
+A standard-model surjectivity theorem for the enumeration is not the uniform theorem needed to introduce a solver at a nonstandard family parameter.
+
+For test words, the essential facts are
+
+\[
+|x_{i,p}|=i+p+1,
+\]
+
+and
+
+\[
+x_{i,p}=x_{j,p}\to i=j.
+\]
+
+For fixed \(p\), the second already follows from the length equation and additive cancellation.
+
+#### B. Numerical execution equations
+
+Represent the existing numerical initializer, step operation, bounded iteration, and output finalizer. Prove their zero/successor equations and the facts distinguishing successful Boolean halts from timeout or malformed execution.
+
+The required uniform contract concerns this numerical transition system. It is unnecessary to encode Mathlib’s entire `TM0` development inside PA. The reported standard-model correspondence to `TM0` identifies the intended external machine semantics; the internal PA proofs can operate directly on the matching numerical recurrences.
+
+#### C. Diagonal membership
+
+Set
+
+\[
+o(p,w)=
+\operatorname{evalCode}
+\bigl(e_w,x_{w,p},c_w(|x_{w,p}|+1)^{k_w}\bigr),
+\]
+
+and, for \(w<p\),
+
+\[
+v(p)_w=
+\begin{cases}
+\mathrm{false},&o(p,w)=\operatorname{success}(\mathrm{true}),\\
+\mathrm{true},&\text{otherwise}.
+\end{cases}
+\]
+
+Define \(L_p=L_{p,v(p)}\).
+
+The uniform membership theorem at a test input is
+
+\[
+w<p\to
+\chi_{L_p}(x_{w,p})
+=
+\begin{cases}
+\mathrm{false},&o(p,w)=\operatorname{success}(\mathrm{true}),\\
+\mathrm{true},&\text{otherwise}.
+\end{cases}
+\tag{15}
+\]
+
+The certificate fails in all cases: successful true and false answers disagree with membership; timeout or invalid output violates successful halting.
+
+Thus
+
+\[
+\boxed{
+\mathrm{PA}\vdash
+\forall p\,\forall w<p\,\neg C_p(w).
+}
+\tag{16}
+\]
+
+The same membership definition gives short-prefix agreement:
+
+\[
+\mathrm{PA}\vdash
+\forall p\,\forall x\,
+\bigl(|x|<p\to\neg L_p(x)\bigr).
+\tag{17}
+\]
+
+No asymptotic runtime theorem is needed for (15)–(17).
+
+#### D. The specialized compiler
+
+Instantiate (14) with the internally constructed vector \(v(p)\). This yields
+
+\[
+\boxed{
+\mathrm{PA}\vdash
+\forall p\,
+C_p\bigl(\operatorname{pack}(\Gamma(p,v(p)),1,1)\bigr).
+}
+\tag{18}
+\]
+
+An equivalent graph-based statement with an existential program code is sufficient. A primitive-recursive compiler is useful, but **uniform PA existence of a correctly assembled table would already discharge this switch premise**.
+
+#### E. Trigger equalities and logical transport
+
+For the consistency-switched language \(A\), prove internally:
+
+\[
+\operatorname{Con}(\mathrm{PA})
+\to
+\forall x\,\neg A(x),
+\tag{19}
+\]
+
+\[
+\forall p\,
+\left(
+\operatorname{FirstBad}(p)\to
+\forall x\,[A(x)\leftrightarrow L_p(x)]
+\right).
+\tag{20}
+\]
+
+The reported bounded-trigger lemmas give the proof design. Their arithmetic versions must use the same defining formulas.
+
+Then transport is immediate:
+
+\[
+\left(\forall x\,[A(x)\leftrightarrow L_p(x)]\right)
+\to
+\forall w\,[C_A(w)\leftrightarrow C_p(w)].
+\tag{21}
+\]
+
+**No induction over machine computations is needed for (21).** The evaluator and clock are identical on both sides; only the membership specification changes. Oracle equality transport is harder because oracle answers affect execution itself.
+
+### 3.3. Exactly where uniformity is needed
+
+The distinctions are:
+
+| Result | Sufficient for the internal switch? |
+|---|---|
+| Every standard \(p\) has a solver in \(\mathbb N\) | No. |
+| For every standard \(p\), PA proves a solver exists for \(\overline p\) | Still no. |
+| PA proves \(\forall p\,\exists e\) the relevant solver specification | Yes. |
+| For every standard cutoff, PA refutes the finitely many bad-proof codes below it | Yes, for the external noncertification argument’s final cutoff step. |
+
+The uniform compiler proof must handle internally coded vectors and tables of length \(p\in M\), including nonstandard \(p\). This is why the numerical row construction is preferable to trying to reuse the choice-based finite-type enumeration in arbitrary models.
+
+### 3.4. Formula complexity needs its own check
+
+Do not accidentally turn the intended Π₁ certificate into a \(\forall x\exists y\) formula by choosing an existential graph representation everywhere.
+
+For a total primitive-recursive Boolean checker, Foundation’s Δ₁ graph machinery provides a route to a Π₁-side representation. But retain the distinction between that graph’s actual syntax and any subsequent prenex conversion. If faithful Heyting erasure is desired, the relevant equivalences must be proved for the selected formula—not inferred from agreement in \(\mathbb N\). 
+
+Also, the arithmetic switch itself does not require an efficient proof checker. If its final language is additionally advertised as **primitive-recursively presented**, the bounded trigger must use a primitive-recursive checker proved equivalent to the chosen \(B(p)\). The report’s computable PA checker alone does not establish that stronger implementation property.
+
+### A sharper resulting target
+
+With the existing linear-time assembler convention, solver existence can have a **fixed numerical bound**:
+
+\[
+\mathrm{PA}\vdash
+\exists e\,\forall x\,
+\operatorname{evalCode}(e,x,|x|+1)
+=
+\operatorname{success}(\chi_A(x)).
+\tag{22}
+\]
+
+Meanwhile, consistency would exclude a PA certificate for every specified program-and-polynomial-bound pair.
+
+Thus the proposed separation need not depend on hiding the solver’s exponent. The existentially hidden program alone suffices. This is a consequence to obtain after the uniform contracts are proved, not a claim that they have already been discharged.
+
+---
+
+## 4. A minimal numeric Heyting checker
+
+The smallest useful checker should validate **annotated finite derivations**, not solve axiom-membership inverse problems.
+
+### 4.1. Put the matrix in the input header
+
+Encode an input as
+
+\[
+q=\langle \text{mode},\ulcorner A\urcorner,\text{derivation data}\rangle,
+\]
+
+where \(A\) is parsed as an actual arithmetic formula with one available bound variable and no free variables.
+
+For the existential mode, reconstruct the required conclusion:
+
+\[
+E_A^{\mathrm N}:=\exists x\,A^{\mathrm N}(x).
+\]
+
+For the conditional mode, reconstruct
+
+\[
+\neg\neg E_A^{\mathrm N}\to E_A^{\mathrm N}.
+\]
+
+This avoids trying to invert negative translation from an arbitrary conclusion. The checker merely compares its computed conclusion with a formula computed from the header.
+
+### 4.2. Use tagged axiom certificates
+
+For an axiom leaf, require either:
+
+- a tag identifying a concrete base axiom; or
+- an induction tag containing the body formula and its parameter information.
+
+The checker reconstructs the exact axiom using the same closure/substitution routine as the concrete `Heyting` definition.
+
+This is easier than deciding whether an arbitrary formula lies in the image of the base-reading map or in the range of an induction-schema constructor. The certificate supplies the preimage.
+
+If a closure helper produces a derivable formula rather than a literal axiom, handle that leaf through the corresponding proof and cut. Do not silently treat it as an axiom.
+
+### 4.3. Validate ordinary LJ rules bottom-up
+
+A topologically ordered list of proof nodes is convenient. Each node contains its conclusion, rule tag, auxiliary formulas/terms, and references only to earlier nodes.
+
+Validate the actual rules, including their context operations and optional succedent. In particular, the quantifier rules must check the exact computed shift/free/substitution expressions, not an informal freshness condition. Foundation’s calculus makes these expressions explicit. 
+
+Contexts can be encoded as lists, with equality as multisets checked by finite syntactic comparison. Efficient canonicalization is unnecessary.
+
+The soundness proof reconstructs an actual `Theoryᵢ.Proof` from each accepted certificate. Its target is not semantic validity but the concrete derivation type already used by the project.
+
+### 4.4. Only soundness is required to instantiate the totalizer
+
+The immediate interface is:
+
+\[
+\operatorname{valid}(q)=\mathrm{true}
+\to
+H\vdash \exists x\,A_q^{\mathrm N}(x),
+\tag{23}
+\]
+
+together with computability of `valid` and of the matrix decoder.
+
+Then the existing target search terminates on every accepted input. Rejected inputs return the default result.
+
+A theorem that **every** concrete Heyting proof has some accepted encoding is desirable, but is not needed for this first totalization theorem. This distinction permits an incremental checker: start with the rule and axiom forms actually emitted by the project, then extend coverage.
+
+What is not needed here is equally important:
+
+- no PA proof that the checker is sound;
+- no decidability of Heyting provability;
+- no primitive-recursive bound on the extracted witness;
+- no code-level implementation of the standard-root countermodel construction.
+
+The checker only validates finite syntax. The completed metatheorem supplies termination of the subsequent search.
+
+---
+
+## 5. A smaller oracle milestone: computable fresh-block selection
+
+Beyond trace and block preservation, the next useful theorem is a **total fresh-block selector for an explicit clock**. It can be split into a small operational theorem and a purely numerical construction.
+
+### 5.1. Fueled execution gives a query bound
+
+For a deterministic oracle machine, define its bounded unfolding into an `Option Bool` query tree:
+
+- At fuel zero, return the already-halted successful output if one exists; otherwise `none`.
+- A halted configuration returns immediately.
+- An ordinary transition consumes one unit of fuel.
+- An oracle query produces a query node, and each answer branch continues with one less unit of fuel.
+
+The two targets are
+
+\[
+\operatorname{answer}(\operatorname{unroll}(e,x,t),A)
+=
+\operatorname{evalOracle}(e,A,x,t),
+\tag{24}
+\]
+
+and
+
+\[
+\left|
+\operatorname{queries}(\operatorname{unroll}(e,x,t),A)
+\right|
+\le t.
+\tag{25}
+\]
+
+Both follow by induction on fuel, provided every query consumes a target-machine step.
+
+**The construction need not materialize the whole tree at runtime.** A bounded interpreter can produce only the actual transcript. The tree can serve as the proof-level connection to the already-checked adversary theorem. This avoids making an efficient—or even separately primitive-recursive—tree materialization theorem a prerequisite.
+
+### 5.2. Derive an explicit compatible block length
+
+Suppose the eventual circuit encoder has a proved bound
+
+\[
+|\phi_n|\le a(n+1)^d.
+\]
+
+For a candidate clock \(c(|x|+1)^k\), set
+
+\[
+C=c(a+1)^k,\qquad K=dk.
+\]
+
+Then
+
+\[
+c(|\phi_n|+1)^k
+\le C(n+1)^K.
+\]
+
+Let \(L\) bound every previously protected string length, and let \(p\) be the family’s prefix threshold. Choose
+
+\[
+N=\max(p,L+1),
+\]
+
+\[
+m=2(C+K+N+2),\qquad n=2^m.
+\tag{26}
+\]
+
+The reported explicit-domination theorem gives
+
+\[
+n\ge N,\qquad
+c(|\phi_n|+1)^k<2^n.
+\tag{27}
+\]
+
+Consequently, the new block \(\{1z:|z|=n\}\) is disjoint from every protected input and is larger than the entire possible query transcript.
+
+This selection is explicit; it does not search for a sufficiently large length.
+
+### 5.3. Search only \(t+1\) candidate strings
+
+Let
+
+\[
+t=c(|\phi_n|+1)^k.
+\]
+
+To find an unqueried string, it is unnecessary to enumerate the whole block of \(2^n\) strings.
+
+Generate only
+
+\[
+1\,\operatorname{bits}_n(j),
+\qquad 0\le j\le t,
+\]
+
+where \(\operatorname{bits}_n(j)\) is the \(n\)-bit encoding of \(j\). These strings are distinct because \(t<2^n\). Since the transcript contains at most \(t\) queries, at least one of these \(t+1\) strings is unqueried.
+
+A bounded first-match search therefore returns an unqueried word. Its construction is primitive recursive once transcript membership and fixed-length bit encoding are.
+
+Update the protection bound to
+
+\[
+L'=\max\!\left(
+L,\ n+1,\ \max_{q\text{ in transcript}}|q|
+\right).
+\]
+
+There is no need to store or enumerate the full candidate block merely to freeze it: preventing later insertions at lengths at most \(L'\) protects it.
+
+### The exact next oracle theorem
+
+This gives a concrete target:
+
+> Given an explicit clock, a protected-length bound, a circuit-size bound, and a bounded transcript satisfying (25), compute a fresh test length and—when required—an unqueried candidate word; prove that the resulting finite stage defeats that clocked candidate and supplies a valid new protection bound.
+
+This is genuinely beyond preservation: it constructs the fresh resources that preservation assumes.
+
+Its arithmetic internalization, the real oracle-machine implementation of (24), and the baseline-collapse theorem remain separate. None follows merely from the external numerical construction.
+
+---
+
+## Recommended next sequence
+
+The most direct route is now:
+
+| Next result | What it unlocks |
+|---|---|
+| Equality transport, then bounded splitting and finite-search decidability | Full bounded-terminal translation erasure. |
+| Square-state compiler \(\Gamma(p,v)\) with explicit numeric rows | Eliminates the current choice wrapper for the diagonal family. |
+| Model-level evaluator and compiler invariants for arbitrary PA-model parameters | Uniform family existence and defeat, not just standard-code versions. |
+| Ordinary-language trigger equalities plus logical certificate transport | Instantiation of `ConsistencySwitch`. |
+| Annotated numeric LJ validator | Instantiation of the already-proved total extractor. |
+| Fuel/query bound and explicit fresh-block selector | A complete finite oracle stage, before baseline collapse. |
+
+The largest simplification is the specialized compiler: **the ordinary explicit-clock counterexample can proceed without first proving a general internal finite-support-to-DFA theorem.** Its solver is an explicitly numbered pattern recognizer whose acceptance bits are computed during compilation.
+
+All proposed noncertification conclusions here concern **specified program-and-bound candidates**. Excluding a certificate for a named program whose bound remains existential is still the stronger, separate problem; these reductions do not establish that conclusion or Q4.

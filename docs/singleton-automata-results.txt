@@ -1,0 +1,72 @@
+Singleton automata (§2 of latest response): completed mathematical result
+
+Module: PNP/SingletonAutomata.lean
+Only this proof module changed by audit_oracle. No shared docs/scripts/imports modified.
+
+Representation:
+- A unary word is represented by its natural-number length.
+- s is the number of states, q the initial state, t a coded HFS finite sequence
+  giving one transition per state, and a a coded HFS set of accepting states.
+- Valid requires s>0, q<s, Seq t, lh t=s, and every entry below s.
+- Evaluation uses Foundation PR.Blueprint / PR.Construction and the actual Sigma1
+  arithmetic graph runDef. Totality and recursion hold in every IΣ1 model.
+- codeRecognizerDef decodes one arithmetic number into these four fields with
+  Foundation's nested arithmetic pairing. Different unused tails may encode
+  the same automaton, harmlessly. Malformed transition tables fail Valid.
+- leastProof is the existing actual Delta1 PA contradiction-proof predicate,
+  strengthened to be its least instance. No arbitrary external B is substituted.
+
+Key verified conclusions:
+- internal_singleton_compiler: actual PA theorem, uniformly over all arithmetic
+  p, that an explicit p+2-state chain (including rejecting sink) recognizes only p.
+  singleton_table_exists and singleton_run prove the construction for arbitrary
+  IΣ1-model p, including nonstandard p; this is not numeral-by-numeral existence.
+- recognizer_exists: actual PA proof of existence of four DFA code components
+  recognizing exactly leastProof.
+- tableDFA_run identifies the standard arithmetic evaluator with Mathlib DFA
+  evaluation, over explicit finite state type Fin s and unary alphabet Unit.
+- short_reaching_word: external finite-DFA shortest-path/loop-deletion theorem.
+- short_run_model: for EVERY fixed standard valid table, internal Sigma1 induction
+  proves all (also nonstandard) run lengths have equal-state representatives <s.
+  Standard finite reachability plus the common Sigma1 evaluator graph's absoluteness
+  supplies the induction step. No assumed pumping or internal soundness interface.
+- named_recognizer_forces_cutoff: actual PA implication from the named quadruple's
+  correctness to (SomeProof -> exists proof-code < numeral s).
+- no_named_recognizer: consistency of PA implies PA cannot prove correctness of
+  any specific four-component code.
+- coded_recognizer_exists: PA |- exists d, codeRecognizerDef(d), one numerical code.
+- no_named_coded_recognizer: assuming Consistent PA, for EVERY standard natural d,
+  PA does not prove codedRecognizerAt(d). Uses the proved finite-proof obstruction.
+- standard_language_empty: under consistency the language is empty in Nat.
+- heyting_double_negated_recognizer: actual Heyting proves double negation of
+  exists d, (codeRecognizerDef)^N(d), by the completed negative-translation bridge.
+- heyting_no_recognizer: under PA consistency actual Heyting does not prove that
+  translated-matrix existential, by the verified actual-PA certificate theorem.
+- heyting_recognizer_not_stable: under PA consistency that translated existential
+  is not provably stable in Heyting.
+
+Boundaries:
+- This completes the stated unary FINITE-AUTOMATON counterexample, including its
+  actual arithmetic coding, uniform internal singleton compiler and every named
+  recognizer's finite cutoff. It is not merely a semantic automata/interface result.
+- It does not exclude a certified general program, decide P versus NP, or prove
+  a polynomial-time counterexample. No runtime claim is made.
+- Heyting consequences retain negative translation of the matrix. No erasure to
+  the faithful intuitionistic recognizer reading has been established here.
+- Classical completeness and Foundation's semantic recursion construction give
+  genuine PA/Heyting derivation objects noncomputably in Lean. This does not claim
+  an extracted executable primitive-recursive proof transformer or executable
+  natural-number singleton compiler from the Lean definitions.
+- The internal short-path argument is established for each STANDARD named code,
+  exactly what the obstruction requires. We have not separately packaged a uniform
+  PA short-path theorem ranging over arbitrary nonstandard state counts and tables.
+
+Verification completed:
+- `lake build PNP.SingletonAutomata`: success, 1280 jobs, strict warning-as-error
+  settings, project-pinned Lean v4.34.0.
+- Dedicated imported-module audit checked every one of 115 generated/private/public
+  declarations owned by PNP.SingletonAutomata. AXIOM_AUDIT_OK; transitive axioms
+  exactly within {propext, Classical.choice, Quot.sound}.
+- Individual printed axiom sets for coded_recognizer_exists,
+  no_named_coded_recognizer and heyting_no_recognizer each contain only those three.
+- The full shared scripts/check.sh was deliberately left for root's integration.

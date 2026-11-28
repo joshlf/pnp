@@ -1,0 +1,16 @@
+{
+  "archive": "outputs/PNP-normalform-source.zip",
+  "bytes": 464902,
+  "sha256": "dde2794e18bcf1c6e1ce93dcf0c82949810d7fbae3a4158b3e530f26ec568774",
+  "zip_entries": 148,
+  "manifest_hashes_verified": 144,
+  "report_copies_verified": true,
+  "latest_source_exact": true,
+  "latest_source_sha256": "e07d88687b54df4bc361b4f91185e9d53cc7650229a9127df5c83f812feb42d8",
+  "dependency_pins_verified": true,
+  "strict_build_jobs": 1407,
+  "audited_modules": 102,
+  "audited_declarations": 5944,
+  "audit_regressions_passed": 8,
+  "status": "verified"
+}

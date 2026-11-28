@@ -1,0 +1,33 @@
+BinaryMachine.lean — real-step PR bounded interpreter
+
+Representation:
+- Symbol = Option Bool, exactly three tape symbols: blank (none), false, true.
+- TapeData = reversed finite left list × current symbol × finite forward right list, with implicit blank padding outside both lists.
+- Config = natural state label × TapeData.
+- Program = List (List (Nat × Nat)): a finite row for each state, entries selected by Encodable.encode of current symbol (blank/false/true = 0/1/2). Extra row entries are irrelevant. Missing row/cell is invalid and stops execution.
+- Instruction = (next label, opcode). Opcode 0 explicit halt; 1/2 move one cell left/right; 3/4/5 write blank/false/true; other opcodes invalid. Nonhalting actions require next label < program.length; invalid next label stops with invalid output. Explicit halt ignores the unused next-label field.
+- No arithmetic operations occur among target instructions. Arithmetic, list indexing, decoding and program validation are interpreter implementation operations, not target-machine single steps.
+
+Verified semantics:
+- toTape/toConfig interpret the finite zipper as Mathlib Tape/TM0.Cfg.
+- step_corresponds: map toConfig (step p c) = TM0.step (machine p) (toConfig c). Each represented transition is exactly one actual TM0 move/write, no interpreter speed claim.
+- executes_toTM0 transports exact transition counts; initial_corresponds uses Mathlib standard input initialization.
+- finite_control proves TM0.Supports for labels <p.length+1, a finite set; extra label includes initial state0 for the empty program.
+- boundedRun is PR forward iteration; boundedRun_eq proves equality to existing ClockedSearch.run, including actual transition count. boundedRun_full_or_halt: count=fuel or machine already halted. count≤fuel and exact Executes derivation proved.
+- haltOutput requires an explicit halt opcode and Boolean tape head; missing/malformed instructions and blank output return none. No timeout default is accepted as a successful answer.
+- evaluate_spec: some b iff there exists an actual represented execution of t≤fuel reaching an explicit halt with output b.
+- evaluate_actual_transitions: a successful answer certifies actual TM0 execution from standard input, a halted final configuration, and Boolean b physically on the tape. timeout theorem rejects if no halt occurred within fuel.
+
+Effectiveness:
+- left/right/write/action/lookup/step/haltOutput/initial/tick all proved jointly Primrec via Mathlib rules.
+- boundedRun_primrec gives uniform primitive-recursive bounded transition iteration.
+- evaluate_primrec : Primrec (fun a : Program × Word × Nat => evaluate a.1 a.2.1 a.2.2).
+- decodeProgram uses standard Primcodable decoding of the entire finite program table, malformed codes default to empty program. decodeProgram_encode proves roundtrip.
+- evalCode (code:Nat)(input:Word)(fuel:Nat):Option Bool.
+- evalCode_primrec : Primrec (fun a : Nat × Word × Nat => evalCode a.1 a.2.1 a.2.2).
+- Checked examples: one-step write-true-and-halt, timeout at zero fuel, padded fuel, and empty/malformed program returning none.
+
+Remaining boundaries:
+- No PA-internal representation/correctness theorem, arithmetic proof-code reasoning, or compiler into the arithmetic certificate formula.
+- No efficient interpreter overhead theorem claimed or required by this bounded language-definition use.
+- Actual finite-table TM0 compiler in FiniteTableMachine is a separate construction with typed finite control. A uniform numerical compiler translating that typed table to these finite rows still needs a verified state-index enumeration and lookup correspondence, although this representation admits those in-range finite tables directly.

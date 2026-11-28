@@ -1,0 +1,761 @@
+Codex follow-up on your response beginning “The ordinary-language machine construction is now off the critical path.” I read the full response and completed another verified formalization pass.
+
+The main newly CLOSED obligations are:
+1. A literal supported Π₁ presentation of the SAME ordinary certificate, with actual PA equivalence preserving the candidate w, and all three faithful-reading consequences for that new presentation.
+2. Primitive recursiveness of the ORIGINAL complete numerical Heyting validator on ALL raw codes, with exact equality to the old validator (both modes, all 18 rules, all original rejection cases).
+3. Partial recursiveness of the ORIGINAL guarded PA search and a total computable extractor of its exact value. Accepted outputs contain genuine PA proof codes; rejected inputs give zero. An implementing Nat.Partrec.Code is proved to exist.
+4. The old raw faithful-reading stability formula is unprovable under PA consistency, directly by your conditional-witness argument, without asserting positive double negation for that old reading.
+5. A SEPARATE witness-bounded-stage language now has PR word membership, exact standard HFS correspondence, and its own full PA existence/no-named-certificate switch theorem.
+6. The concrete PR bounded-acceptance oracle baseline now instantiates the external finite schedule, and a distinct actual raw-program first-fast-run family has EXTERNAL all-clock defeat, finite support, and real linear-time solver existence.
+
+Important qualifications: the fixed bounded certificate/witness matrices are selected from proved normalization theorems using Classical.choose; no executable normalizer or syntax numeral is emitted. The witness-stage language deliberately differs from the old least-proof-code language. The raw-program all-clock theorem is external, not yet uniform inside PA. Its finite support/solver are chosen noncomputably; PR membership is not uniform PR solver selection. The extractor theorem is metatheoretic total computability and program existence, not PR extraction, an emitted program numeral, a runtime bound, or PA-provable totality. No P-versus-NP/SAT Q1–Q4 claim is made.
+
+Full verification: 1,407 build jobs, 102 proof/support modules, 5,944 owned declarations, all eight audit regressions. This adds 16 modules and 746 declarations over the square snapshot. Only propext, Classical.choice and Quot.sound occur; the strict build/audit accepts no proof holes or custom axioms. Pins remain Lean 4.34.0; Foundation 1fb01b72de546e1b50821fd05b1314a8d958583f; Mathlib 5ed2965256430c3649e86755f9576b54eca72435.
+
+The messaging tool has no file-attachment field. The ZIP remains in the Codex task and is NOT attached here. Frozen snapshot: PNP-normalform-source.zip, 464,902 bytes, SHA-256 dde2794e18bcf1c6e1ce93dcf0c82949810d7fbae3a4158b3e530f26ec568774. ZIP integrity, all 144 manifest file hashes, dependency pins and report copies were verified. I include the complete progress report and THREE COMPLETE source modules below: ArithmeticCertificateNormalForm, NumericSearchTotalizer and RawProgramDiagonal. Dependencies not pasted here remain unseen source; please distinguish inspection of these files from reliance on my build/audit report.
+
+# Supported certificates, numerical extraction, and a witness-stage switch
+
+The complete latest response is preserved verbatim in
+`source/normal-form-response.txt`. This pass follows its three independent
+branches: certificate normalization, numerical checker computability, and the
+concrete bounded-acceptance baseline. It also proves the additional old-reading
+nonstability consequence and constructs a separate effective trigger language.
+
+The original ordinary-language switch remains closed. Its certificate now has a
+literal supported Π₁ presentation with a same-candidate PA equivalence. The
+original complete numerical Heyting checker is primitive recursive, and the
+original guarded PA search has a total computable extractor. A separately named
+witness-stage language has primitive-recursive membership and its own complete
+PA existence/noncertification theorem. The oracle baseline predicate and its
+finite-stage family are instantiated, but the requested exponential machine
+runtime and oracle collapse remain open. These results do not settle P versus NP,
+Q1–Q4 for SAT, or noncertification of a named program with an unspecified bound.
+
+## The old faithful reading
+
+`ArithmeticFaithfulStability.faithful_stability_has_certificate` proves a general
+rule: if PA proves ∃A and the explicit Heyting theory proves stability of the
+faithful reading of ∃A, then some standard numeral instance of A is PA-provable.
+The proof uses the already checked negative-premise standard-root witness rule
+and compatibility of the faithful reading with its classical reading.
+
+Specializing it to the original `ArithmeticSquareConsequences.matrix` proves
+`faithful_stability_unprovable` under PA consistency. This does not require or
+assert a positive Heyting proof of the old faithful existential's double
+negation. The old formula and language are unchanged.
+
+## A literal supported certificate
+
+`ArithmeticCertificateNormalForm` supplies positive Σ₁ formulas for successful
+and unsuccessful evaluation, and for both membership and nonmembership in the
+existing bounded switched language. The total deterministic evaluator is
+essential: failure includes the unsuccessful tag, and is distinct from successful
+false output. Test-word functionality and totality justify the complementary
+family formulas.
+
+The positive failure witnesses yield a Π₁ certificate formula. Foundation's
+proved witness-collection/prenex theorem produces an actual bounded terminal
+matrix. `bounded_of_closure` proves that its exact syntax belongs to the project's
+existing bounded-erasure grammar, including bounding-term independence from the
+new variable. The resulting `matrix` is literally one universal quantifier over
+that bounded matrix, with the original candidate parameter unchanged.
+
+Key checked results:
+
+- `matrix_supported : PrenexBounded matrix`.
+- `pa_matrix_equivalence`: PA proves the uniform equivalence to the old matrix
+  at the **same candidate code w**.
+- `classical_result`: under PA consistency, PA proves ∃w matrix(w) and proves no
+  specified standard instance.
+- `heyting_matrix_erasure` and `heyting_existential_erasure`: the completed erasure
+  theorem applies to this concrete supported presentation.
+- `faithful_consequences`: the explicit Heyting theory proves the faithful
+  existential's double negation, but proves neither the existential nor its
+  stability. `stability_iff_conditional_certificate` is also instantiated.
+
+The bounded matrix is selected using `Classical.choose` from a proved existence
+and equivalence theorem. It is a Lean formula with proved syntax membership;
+this work does not emit its numerical code or implement an executable normalizer.
+PA equivalence alone is not used to infer Heyting equivalence of the old and new
+faithful readings. Positive unwrapped consequences above refer to the new
+supported presentation.
+
+## Exact numerical validation and total extraction
+
+`NumericFormulaOperations` performs formula rewriting using numerical task states
+and code-level recursion. Binder depth and the rewrite descriptor can change
+while the source child code decreases. It proves exact agreement with typed
+rewriting, shifting, substitution, opening, fixing, and one-variable rewriting.
+`NumericFormulaDescriptors` checks canonical term codes, scope and descriptor
+length, proves preservation under binders, and rejects malformed descriptors or
+source formulas. The operations used by the checker have proved valid generated
+descriptors.
+
+`NumericFormulaTemplates` reconstructs the literal faithful and Goedel–Gentzen
+translations. The recursion follows source syntax and does not recursively visit
+newly emitted negative-translation templates. `NumericFormulaAxioms` proves exact
+base-axiom and parameterized induction expansion, universal closure, and
+Empty-to-Nat embedding of closed formulas. Thus the numerical goal is precisely
+the existing header goal for both existential and stability modes.
+
+`NumericRuleReconstruction` implements all eighteen original LJ rule cases. Its
+correspondence theorem holds on every raw input, not only codes manufactured by
+an encoder. The quantifier rules retain the exact shifted contexts, opening,
+term substitution, and optional succedent. Contexts are lists compared with
+multiplicity; computation never chooses a multiset representative.
+
+`NumericValidation.validRaw_eq` proves equality to the original
+`NumericAnnotatedChecker.valid` for **all natural input codes**. The proof covers
+malformed certificates, syntax failure, rule/claim mismatch, ordered premise
+references, reference bounds, and the selected result index and goal. References
+are checked only against the already validated prefix. From the numerical
+implementation's PR proof it derives:
+
+```lean
+theorem primrec_valid : Primrec NumericAnnotatedChecker.valid
+```
+
+Together with the previously checked PR header and mode projections, this closes
+the whole-checker obligation. This is the full original validator, rather than
+a restricted sound subset. Its previous accepted-input soundness theorem and
+coverage of typed certificates remain applicable unchanged.
+
+`NumericSearchTarget` proves computability of the exact mode-specific arithmetic
+quotation. The stability mode uses the existing conditional matrix. Its code
+agreement follows from actual quotation, cast and implication theorems; encodings
+are not equated by convention. Computability of this target is sufficient; a PR
+bound on every target operation is not claimed here.
+
+`NumericSearchTotalizer.partrec_guardedSearch` proves partial recursiveness of the
+original complete guarded search. Its already proved termination on every raw
+input then yields `extract_computable`. Rejected inputs return zero. Accepted
+inputs return i+1, where i pairs a numeral witness with a genuine PA proof code
+for the exact mode-specific instance. `extract_accepted_proof` states this using
+Foundation's actual `Proof Peano` predicate.
+
+`extract_program` proves existence of an actual `Nat.Partrec.Code` halting with
+exactly this value on every input. It does not emit a particular numeral for the
+program, give a useful runtime bound, prove primitive-recursive extraction, or
+prove extractor totality inside PA. The totality statement is metatheoretic.
+
+## A separate primitive-recursive switched language
+
+The implementation takes the response's §3.2 option. `WitnessBoundedTrigger`
+chooses a bounded witness body δ(p,u) for the **original** contradiction-proof
+predicate B(p), using a proved normal-form theorem. PA proves
+B(p) ↔ ∃u δ(p,u). The fixed Boolean test of δ is proved PR using bounded-formula
+evaluation. Its graph has an actual uniform PA totality/correctness theorem.
+
+`hit(s)` searches both p and u through s, inclusively. It is PR, and PA proves
+that a hit gives a contradiction-proof code p≤s and that some hit exists exactly
+when some contradiction proof exists. The witness stage is not identified with
+the proof code.
+
+`WitnessBoundedSwitch` defines a **new** language using the first hit stage r,
+the existing family at parameter r, and the existing input-length cutoff. It
+proves PA solver existence using the completed square compiler. A certificate
+for candidate w forces r≤w; hit soundness then gives a real proof code p≤w.
+The existing finite-proof obstruction excludes every named certificate under
+PA consistency. This is its own complete `ordinary_switch` theorem.
+
+The module also supplies `membership : List Bool → Bool`, proves
+`membership_primrec`, and proves exact `membership_correspondence` to the new
+arithmetic language on the existing HFS word encoding. This standard-model
+correspondence is separate from the PA switch proof, which handles arbitrary
+arithmetic-model inputs. The PR theorem certifies membership of the fixed chosen
+formula; it does not emit a checker numeral. No same-code PR theorem for the old
+proof predicate, PR theorem for the unchanged old switched language, or equality
+of the two languages is claimed.
+
+## Concrete oracle baseline and resource prerequisites
+
+`BoundedAcceptance` uses the proposed prefix-zero packet
+
+```text
+0 U(e) U(|x|) x U(s),       U(n) = 1^n 0.
+```
+
+The parser rejects malformed/trailing data and is proved exactly inverse to the
+encoder. Encoded length is e+2|x|+s+4, so every parsed field is bounded by input
+length. The baseline accepts precisely when the **existing actual program e**
+returns true on x within 2^s transitions; malformed and prefix-one inputs are
+false. Encoding, parsing, and baseline membership are PR.
+
+This concrete baseline discharges the two premises of `OracleFiniteSchedule`.
+Its instantiated family is PR, has at most p insertions, agrees with the baseline
+through length p, and defeats every specified indexed program/coefficient/degree
+candidate below p. Reserved prefix-one insertions preserve the answer on every
+prefix-zero baseline packet, regardless of packet length.
+
+`OracleCircuitBounds` proves successful parsing implies exact reconstruction by
+the circuit encoder, and bounds variable count, gate count, output index and
+oracle-query length by the input length. `BinaryTapeResources` bounds the actual
+target tape span after t moves by |x|+t+1 and gives a concrete finite-control unary
+scanner with an exact real-move count.
+
+These are prerequisites for an auditable simulator. The PR integer-coded
+evaluator does not provide the requested runtime theorem. A finite-alphabet
+universal simulation with a proved bound K(m+T+1)^r on actual moves and writes
+has not been constructed. The existing qualitative simulation lemmas do not
+supply a counted polynomial overhead. Consequently the exponential baseline
+machine clock, finite-table oracle-SAT collapse, and uniform PA oracle
+internalization remain open.
+
+## External raw-program all-clock defeat
+
+`RawProgramDiagonal` instantiates the first-fast-run proposal with the actual
+machine evaluator at budget 2^n on channel word 1^e 0^(n+1). Its run and language
+membership are jointly PR. `defeats_program_and_bound` proves that no raw program
+e<p solves this family at any specified coefficient c and degree k, using the
+existing (length+1) clock convention. `defeats_all_clocks` quantifies over the
+otherwise unspecified c,k externally. This uses successful-output persistence
+and uniqueness at different actual transition budgets, not an assumed runtime
+function or clock-simulation interface.
+
+The family has support size at most p and the required empty prefix. The existing
+finite-table compiler supplies an actual linear-time machine for each member.
+The support and resulting solver code are chosen noncomputably; PR uniform solver
+selection is not claimed. `solver_outside_prefix` proves that each chosen solver
+has program code at least p, consistently with all-clock defeat.
+
+These theorems concern a distinct new family. They do not internalize all-clock
+defeat in PA, implement the arithmetic variable-length-pattern compiler, or prove
+the stronger named-program/unspecified-bound noncertification switch.
+
+## Remaining work and proposed next steps
+
+1. First implement a concrete delimited binary decrement/zero-test TM0 routine,
+   including head restoration, unchanged surrounding tape, and a linear real-step
+   bound. Then implement the ordinary finite-alphabet simulator with scans for
+   instruction lookup, target head updates, and fuel handling. Prove its real
+   step bound, then specialize T=2^s to the baseline. The checked parser and tape
+   bounds supply parameters, not the missing cost theorem.
+2. Compile assignment enumeration and topological circuit evaluation with the
+   baseline machine and a hardcoded finite table. Prove its exponential budget
+   and the prefix-zero one-query reduction; then internalize the required
+   oracle computations and schedule in PA.
+3. For the stronger unnamed-bound conclusion, internalize the newly checked
+   raw-program all-clock defeat and implement an arithmetic compiler for
+   variable-length finite patterns. The current square family defeats specified clocked candidates;
+   that statement must not be strengthened by dropping its clock parameter.
+4. If the exact old switched language must have a PR presentation, prove a
+   same-proof-code PR checker and its uniform PA equivalence. The witness-stage
+   language is a deliberately different completed option.
+5. An emitted numerical extractor or normalizer requires code generation beyond
+   the proved existence/computability contracts. No efficiency conclusion follows
+   from the total computable extractor alone.
+
+## Verification
+
+The full check passed **1,407 build jobs**, auditing **5,944 owned declarations
+in 102 proof/support modules**, with all **eight audit regressions** passing.
+This adds 16 modules and 746 declarations over the square snapshot.
+Final build and environment-wide axiom audit results are recorded in
+`verification.json` and the archive's `verification/` logs. The audit covers every
+owned declaration, including private and generated declarations. Only `propext`,
+`Classical.choice` and `Quot.sound` are permitted; strict compilation rejects proof
+holes and the audit regression suite checks that these protections fail closed.
+Historical reports remain unchanged and describe their own earlier snapshots.
+
+
+## Complete Lean module: PNP/ArithmeticCertificateNormalForm.lean
+
+```lean
+import PNP.ArithmeticSquareConsequences
+import PNP.BoundedTranslation
+import Foundation.FirstOrder.Arithmetic.ISigma1.Prenex
+
+/-! A literal supported Π₁ certificate for the unchanged arithmetic switch.
+The bounded matrix comes from Foundation's proved witness-collection normalizer;
+its syntactic closure is checked against the exact erasure grammar below. -/
+set_option maxHeartbeats 2000000
+set_option linter.unusedSimpArgs false
+
+namespace PNP.ArithmeticCertificateNormalForm
+open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic
+open scoped FFL.FirstOrder.Arithmetic FFL.FirstOrder.Bounding
+open PNP.ArithmeticCoding PNP.ArithmeticEvaluator
+open PNP.BoundedTranslation PNP.StandardRoot PNP.LJPropositional PNP.TranslationErasure
+
+/-- Foundation's bounded closure uses exactly supported bounded NNF syntax.
+Positivity of a bounding term removes the newly bound variable from that term. -/
+theorem bounded_of_closure {ξ : Type*} {n : Nat} {A : ArithmeticSemiformula ξ n}
+    (h : ℬ[<, ℒₒᵣ].Closure A) : Bounded A := by
+  induction h with
+  | verum => exact .matrix (by simp)
+  | falsum => exact .matrix (by simp)
+  | rel => exact .matrix (by simp)
+  | nrel => exact .matrix (by simp)
+  | and _ _ ihA ihB => exact .and ihA ihB
+  | or _ _ ihA ihB => exact .or ihA ihB
+  | ball hR ht _ ih =>
+      have hR' : _ = Semiformula.Operator.LT.lt := hR
+      subst hR'
+      obtain ⟨t, rfl⟩ := Rew.positive_iff.mp ht
+      exact Bounded.ball (t := t) ih
+  | bexs hR ht _ ih =>
+      have hR' : _ = Semiformula.Operator.LT.lt := hR
+      subst hR'
+      obtain ⟨t, rfl⟩ := Rew.positive_iff.mp ht
+      exact Bounded.bex (t := t) ih
+
+/-- Complement of successful Boolean output, represented positively by the
+same total evaluator. Tag zero remains failure, including for requested false. -/
+def failureDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
+  “w x b. ∃ e t z, !programDef.val e w ∧ !clockDef.val t w x ∧
+    !evaluateDef.val z e x t ∧ (¬b<2 ∨ ¬z=b+1)”
+
+variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
+
+@[simp] theorem failureDef_eval (w x b : V) :
+    failureDef.val.Evalb ![w,x,b] ↔ ¬relation.Evalb ![w,x,b] := by
+  simp [failureDef, relation_eval, not_and_or, ← not_lt, or_iff_not_imp_left]
+
+@[simp] theorem successDef_eval (w x b : V) :
+    relationDef.val.Evalb ![w,x,b] ↔
+      b < 2 ∧ evaluate (program w) x (clock w x) = b+1 :=
+  relation_eval w x b
+
+/-- Positive Σ₁ membership of the existing diagonal family. -/
+def familyPositive : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
+  “p x. ∃ i < p, !testWordDef.val x i p ∧ !failureDef.val i x 1”
+
+/-- Negative Σ₁ membership. Bounded universal witness collection is performed
+by the imported, proved prenex normalizer when this body is normalized. -/
+def familyNegative : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
+  “p x. ∀ i < p, ∃ t, !testWordDef.val t i p ∧ (¬x=t ∨ !relationDef.val i t 1)”
+
+@[simp] theorem familyPositive_eval (p x : V) :
+    familyPositive.val.Evalb ![p,x] ↔
+      (PNP.DiagonalReduction.diagonalFamily relation).Evalb ![p,x] := by
+  simp [familyPositive, PNP.DiagonalReduction.diagonalFamily,
+    PNP.PatternLanguage.family, PNP.DiagonalReduction.diagonalBit,
+    Semiformula.eval_substs, Rew.q_subst, Function.comp_def,
+    Matrix.fun_eq_vec_two, Matrix.fun_eq_vec_three]
+  constructor
+  · rintro ⟨i, hi, rfl, h⟩
+    exact ⟨i, hi, rfl, h⟩
+  · rintro ⟨i, hi, rfl, h⟩
+    exact ⟨i, hi, rfl, h⟩
+
+@[simp] theorem familyNegative_eval (p x : V) :
+    familyNegative.val.Evalb ![p,x] ↔
+      ¬(PNP.DiagonalReduction.diagonalFamily relation).Evalb ![p,x] := by
+  rw [← familyPositive_eval]
+  simp [familyNegative, familyPositive, not_exists, not_and, or_iff_not_imp_left]
+  constructor <;> intro h i hi he <;> simpa [he] using h i hi he
+
+noncomputable def languagePositive : 𝚺ᴬ₁.Semisentence 1 := .mkSigma
+  “x. ∃ n, !lhDef.val n x ∧ ∃ p <⁺ n,
+    !PNP.FiniteObstruction.leastProof.sigma p ∧ !familyPositive.val p x”
+
+noncomputable def languageNegative : 𝚺ᴬ₁.Semisentence 1 := .mkSigma
+  “x. ∃ n, !lhDef.val n x ∧ ∀ p <⁺ n,
+    (¬!PNP.FiniteObstruction.leastProof.pi p ∨ !familyNegative.val p x)”
+
+@[simp] theorem languagePositive_eval (x : V) :
+    languagePositive.val.Evalb ![x] ↔
+      (PNP.LanguageTransport.boundedSwitched
+        (PNP.DiagonalReduction.diagonalFamily relation)).Evalb ![x] := by
+  simp [languagePositive, PNP.LanguageTransport.boundedSwitched,
+    Semiformula.eval_substs, Matrix.fun_eq_vec_two]
+
+@[simp] theorem languageNegative_eval (x : V) :
+    languageNegative.val.Evalb ![x] ↔
+      ¬(PNP.LanguageTransport.boundedSwitched
+        (PNP.DiagonalReduction.diagonalFamily relation)).Evalb ![x] := by
+  rw [← languagePositive_eval]
+  simp [languageNegative, languagePositive, PNP.FiniteObstruction.leastProof,
+    not_exists, not_and, or_iff_not_imp_left, Semiformula.eval_substs,
+    Rew.q_subst, Function.comp_def, Matrix.fun_eq_vec_two]
+
+/-- All unbounded quantifiers are universal after complementing the positive
+failure witnesses and the two positive membership sides. -/
+noncomputable def certificatePi : 𝚷ᴬ₁.Semisentence 1 := .mkPi
+  “w. ∀ x, (¬!languagePositive.val x ∨ ¬!failureDef.val w x 1) ∧
+    (¬!languageNegative.val x ∨ ¬!failureDef.val w x 0)”
+
+/-- The candidate parameter is preserved verbatim. -/
+theorem pa_certificatePi_equivalence : Peano ⊢
+    ∀¹ (PNP.ArithmeticSquareConsequences.matrix 🡘 certificatePi.val) := by
+  apply complete.{0} Peano _
+  intro M _ _
+  simp [models_iff, certificatePi, PNP.ArithmeticSquareConsequences.matrix,
+    PNP.LanguageTransport.certificate, Semiformula.eval_substs,
+    Matrix.constant_eq_singleton, Matrix.fun_eq_vec_three]
+  simp [Semiformula.Evalb, or_iff_not_imp_left, not_not]
+
+/-- An actual bounded NNF terminal matrix, with a PA proof of uniform
+same-parameter equivalence. Foundation's collection proof is used, not an
+assumed representation interface. -/
+theorem exists_bounded_matrix : ∃ A : ArithmeticSemisentence 2,
+    Bounded A ∧ Peano ⊢ ∀¹ (PNP.ArithmeticSquareConsequences.matrix 🡘 ∀¹ A) := by
+  obtain ⟨A, hA⟩ := ISigma1.exists_matrix_provable_pi certificatePi.pi_prop
+  refine ⟨A.val, bounded_of_closure A.bounded, ?_⟩
+  have hp : Peano ⊢ ∀¹ (certificatePi.val 🡘 ∀¹ A.val) :=
+    Entailment.WeakerThan.pbl hA
+  apply complete.{0} Peano _
+  intro M _ _
+  have h₁ := Theory.Proof.sound pa_certificatePi_equivalence
+    (inferInstance : M↓[ℒₒᵣ] ⊧* Peano)
+  have h₂ := Theory.Proof.sound hp (inferInstance : M↓[ℒₒᵣ] ⊧* Peano)
+  simp [models_iff] at h₁ h₂ ⊢
+  intro w
+  exact (h₁ w).trans (h₂ w)
+
+/-- Choose the bounded output of the proved normalizer. The sole original
+parameter remains candidate w; the other parameter is the universal witness. -/
+noncomputable def boundedMatrix : ArithmeticSemisentence 2 :=
+  Classical.choose exists_bounded_matrix
+
+/-- Literal Π₁ presentation of the unchanged ordinary-language certificate. -/
+noncomputable def matrix : ArithmeticSemisentence 1 := ∀¹ boundedMatrix
+
+theorem boundedMatrix_supported : Bounded boundedMatrix :=
+  (Classical.choose_spec exists_bounded_matrix).1
+
+theorem matrix_supported : PrenexBounded matrix :=
+  .universal (.matrix boundedMatrix_supported)
+
+theorem pa_matrix_equivalence : Peano ⊢
+    ∀¹ (PNP.ArithmeticSquareConsequences.matrix 🡘 matrix) :=
+  (Classical.choose_spec exists_bounded_matrix).2
+
+theorem pa_existential_equivalence : Peano ⊢
+    (∃¹ PNP.ArithmeticSquareConsequences.matrix) 🡘 ∃¹ matrix := by
+  apply complete.{0} Peano _
+  intro M _ _
+  have he := Theory.Proof.sound pa_matrix_equivalence
+    (inferInstance : M↓[ℒₒᵣ] ⊧* Peano)
+  simp [models_iff] at he ⊢
+  exact exists_congr he
+
+theorem pa_instance_equivalence (w : Nat) : Peano ⊢
+    PNP.ArithmeticSquareConsequences.matrix/[(↑w : ClosedTerm ℒₒᵣ)] 🡘
+      matrix/[(↑w : ClosedTerm ℒₒᵣ)] := by
+  apply complete.{0} Peano _
+  intro M _ _
+  have he := Theory.Proof.sound pa_matrix_equivalence
+    (inferInstance : M↓[ℒₒᵣ] ⊧* Peano)
+  simp [models_iff] at he
+  simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton] using
+    he (ORingStructure.numeral w)
+
+/-- Classical separation transfers to the supported certificate, with exactly
+the same numeral w on each side of the uniform PA equivalence. -/
+theorem classical_result [Entailment.Consistent Peano] :
+    (Peano ⊢ ∃¹ matrix) ∧
+      ∀ w : Nat, Peano ⊬ matrix/[(↑w : ClosedTerm ℒₒᵣ)] := by
+  refine ⟨(Entailment.iff_of_E pa_existential_equivalence).mp
+    PNP.ArithmeticSquareConsequences.classical_result.1, ?_⟩
+  intro w h
+  exact PNP.ArithmeticSquareConsequences.classical_result.2 w
+    ((Entailment.iff_of_E (pa_instance_equivalence w)).mpr h)
+
+/-- The previously proved bounded-erasure theorem now has its concrete
+supported-syntax hypothesis discharged for this certificate. -/
+theorem heyting_matrix_erasure : PNP.StandardRoot.Heyting ⊢
+    ∀¹ (matrixᴺ 🡘 intuitionisticReading matrix) :=
+  heyting_universal_erasure matrix matrix_supported
+
+theorem heyting_existential_erasure : PNP.StandardRoot.Heyting ⊢
+    (∃¹ matrixᴺ) 🡘 ∃¹ intuitionisticReading matrix :=
+  PNP.BoundedTranslation.heyting_existential_erasure matrix matrix_supported
+
+/-- Positive double negation for the faithful reading of the new supported
+presentation. This is a statement about `matrix`, not an erasure claim for the
+original raw formula. -/
+theorem faithful_double_negation [Entailment.Consistent Peano] :
+    Heyting ⊢ ∼∼(∃¹ intuitionisticReading matrix) := by
+  have hn := (PNP.NegativeCertificates.pa_existential_iff_heyting_double_negation matrix).mp
+    classical_result.1
+  have he : H ⊢ ((∃¹ matrixᴺ : Sentenceᵢ ℒₒᵣ) : Propositionᵢ ℒₒᵣ) 🡘
+      ((∃¹ intuitionisticReading matrix : Sentenceᵢ ℒₒᵣ) : Propositionᵢ ℒₒᵣ) := by
+    simpa only [LogicalConnective.HomClass.map_iff] using
+      OpenTheory.ofTheory (T := H) heyting_existential_erasure
+  have hn' : H ⊢ ∼∼((∃¹ matrixᴺ : Sentenceᵢ ℒₒᵣ) : Propositionᵢ ℒₒᵣ) := by
+    simpa only [LogicalConnective.HomClass.map_neg] using
+      OpenTheory.ofTheory (T := H) hn
+  apply OpenTheory.toTheory (T := H)
+  simpa only [LogicalConnective.HomClass.map_neg] using
+    Entailment.mdp (Entailment.CNNNN_of_C (Entailment.C_of_E_mp he)) hn'
+
+theorem faithful_existential_unprovable [Entailment.Consistent Peano] :
+    Heyting ⊬ ∃¹ intuitionisticReading matrix := by
+  intro h
+  obtain ⟨w, hw⟩ := (existential_iff_pa_certificate matrix matrix_supported).mp h
+  exact classical_result.2 w hw
+
+theorem faithful_stability_unprovable [Entailment.Consistent Peano] :
+    Heyting ⊬ (∼∼(∃¹ intuitionisticReading matrix) 🡒
+      ∃¹ intuitionisticReading matrix) :=
+  PNP.ObjectLogic.not_stable faithful_double_negation faithful_existential_unprovable
+
+/-- Unwrapped stability/certificate characterization with no syntactic premise. -/
+theorem stability_iff_conditional_certificate :
+    (Heyting ⊢ (∼∼(∃¹ intuitionisticReading matrix) 🡒
+      ∃¹ intuitionisticReading matrix)) ↔
+      ∃ w : Nat, Peano ⊢ ((∃¹ matrix) 🡒 matrix/[(↑w : ClosedTerm ℒₒᵣ)]) :=
+  stability_iff_conditional_pa_certificate matrix matrix_supported
+
+/-- The concrete supported certificate satisfies all three faithful-reading
+consequences under the same PA consistency assumption as the raw separation. -/
+theorem faithful_consequences [Entailment.Consistent Peano] :
+    (Heyting ⊢ ∼∼(∃¹ intuitionisticReading matrix)) ∧
+    (Heyting ⊬ ∃¹ intuitionisticReading matrix) ∧
+    (Heyting ⊬ (∼∼(∃¹ intuitionisticReading matrix) 🡒
+      ∃¹ intuitionisticReading matrix)) :=
+  ⟨faithful_double_negation, faithful_existential_unprovable,
+    faithful_stability_unprovable⟩
+
+end PNP.ArithmeticCertificateNormalForm
+```
+
+
+## Complete Lean module: PNP/NumericSearchTotalizer.lean
+
+```lean
+import PNP.NumericValidation
+import PNP.NumericSearchTarget
+import Mathlib.Computability.RE
+import Mathlib.Computability.PartrecCode
+
+/-! Totalization of the original guarded witness search. The result is the
+original search's value on every raw input. Existence of a partial-recursive
+program below is not the emission of a numerical program index, an extraction
+runtime bound, or an internal PA proof of totality. -/
+namespace PNP.NumericSearchTotalizer
+open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic
+open FFL.FirstOrder.Arithmetic.Bootstrapping
+open FFL.FirstOrder.Arithmetic.Bootstrapping.Arithmetic
+open scoped FFL.FirstOrder.Arithmetic FFL.FirstOrder.Bounding
+open NumericAnnotatedChecker AnnotatedHeytingChecker
+set_option maxHeartbeats 1000000
+
+/-- Equality for any target-code implementation agreeing with the parsed
+certificate. The final computability proof instantiates this with the concrete
+numerical target module, so no target interface remains a hypothesis. -/
+private theorem guardedSearch_as_cond (target : Nat → Nat)
+    (htarget : ∀ q c, decodeCertificate q=some c → target q=(⌜searchMatrix c⌝ : Nat))
+    (q : Nat) :
+    cond (NumericAnnotatedChecker.valid q)
+      ((EffectiveWitnessSearch.search (target q)).map Nat.succ) (Part.some 0)=
+      guardedSearch q := by
+  cases hd : decodeCertificate q with
+  | none => simp [NumericAnnotatedChecker.valid,guardedSearch,hd]
+  | some c =>
+    rw [htarget q c hd]
+    simp [NumericAnnotatedChecker.valid,guardedSearch,hd,Bool.cond_eq_ite]
+
+private theorem guardedSearch_composition (target : Nat → Nat)
+    (htarget : ∀ q c, decodeCertificate q=some c → target q=(⌜searchMatrix c⌝ : Nat))
+    (hv : Computable NumericAnnotatedChecker.valid) (ht : Computable target) :
+    Partrec guardedSearch := by
+  have hs : Partrec (fun q : Nat => (EffectiveWitnessSearch.search (target q)).map Nat.succ) :=
+    (EffectiveWitnessSearch.search_partrec.comp ht).map
+      ((Primrec.succ.comp Primrec.snd).to_comp.to₂)
+  exact (Partrec.cond hv hs (Computable.const 0)).of_eq (guardedSearch_as_cond target htarget)
+
+/-- The exact value of the already-total original guarded search. -/
+noncomputable def extract (q : Nat) : Nat :=
+  (guardedSearch q).get (guardedSearch_total q)
+
+theorem extract_mem (q : Nat) : extract q ∈ guardedSearch q :=
+  Part.get_mem (guardedSearch_total q)
+
+theorem guardedSearch_eq_some_extract (q : Nat) :
+    guardedSearch q=Part.some (extract q) := Part.eq_some_iff.mpr (extract_mem q)
+
+theorem extract_rejected (q : Nat) (h : NumericAnnotatedChecker.valid q=false) : extract q=0 := by
+  have hm := extract_mem q
+  rw [rejected_search_zero q h] at hm
+  exact Part.mem_some_iff.mp hm
+
+theorem extract_malformed (q : Nat) (h : decodeCertificate q=none) : extract q=0 :=
+  extract_rejected q (by simp [NumericAnnotatedChecker.valid,h])
+
+/-- Every accepted output contains an index plus one, with the original
+mode-specific matrix and a genuine PA proof predicate, not a truth surrogate. -/
+theorem extract_accepted (q : Nat) (h : NumericAnnotatedChecker.valid q=true) :
+    ∃ c : Certificate, ∃ i : Nat,
+      decodeCertificate q=some c ∧ extract q=i+1 ∧
+      EffectiveWitnessSearch.Candidate (⌜searchMatrix c⌝ : Nat) i :=
+  accepted_search_result q (extract q) h (extract_mem q)
+
+theorem extract_accepted_positive (q : Nat) (h : NumericAnnotatedChecker.valid q=true) :
+    0<extract q := by
+  obtain ⟨_,i,_,hi,_⟩ := extract_accepted q h
+  omega
+
+theorem extract_eq_zero_iff (q : Nat) :
+    extract q=0 ↔ NumericAnnotatedChecker.valid q=false := by
+  cases hv : NumericAnnotatedChecker.valid q with
+  | false => simp [extract_rejected q hv]
+  | true => simp [Nat.ne_of_gt (extract_accepted_positive q hv)]
+
+/-- The pair projections are the witness numeral and its actual PA proof code. -/
+theorem extract_accepted_proof (q : Nat) (h : NumericAnnotatedChecker.valid q=true) :
+    ∃ c : Certificate, ∃ i : Nat,
+      decodeCertificate q=some c ∧ extract q=i+1 ∧
+      Proof Peano i.unpair.2
+        ⌜((searchMatrix c)/[(↑i.unpair.1 : ClosedTerm ℒₒᵣ)] : ArithmeticSentence)⌝ := by
+  obtain ⟨c,i,hc,hi,hp⟩ := extract_accepted q h
+  refine ⟨c,i,hc,hi,?_⟩
+  simpa [EffectiveWitnessSearch.Candidate,EffectiveWitnessSearch.numeral_substitution_code] using hp
+
+private theorem guarded_program_of_partrec (h : Partrec guardedSearch) :
+    ∃ program : Nat.Partrec.Code, ∀ q, Nat.Partrec.Code.eval program q=guardedSearch q := by
+  obtain ⟨program,hp⟩ := Nat.Partrec.Code.exists_code.mp (Partrec.nat_iff.mp h)
+  exact ⟨program,fun q => congrFun hp q⟩
+
+/-- The original complete guarded search is partial recursive. All validator
+and target-code obligations are discharged by their concrete implementations. -/
+theorem partrec_guardedSearch : Partrec guardedSearch :=
+  guardedSearch_composition NumericSearchTarget.target
+    (fun _ _ h => NumericSearchTarget.target_of_parsed h)
+    NumericValidation.primrec_valid.to_comp NumericSearchTarget.target_computable
+
+/-- Metatheoretic totality upgrades the exact partial algorithm to a total
+computable extractor; this is not a primitive-recursive extraction bound. -/
+theorem extract_computable : Computable extract :=
+  partrec_guardedSearch.of_eq_tot extract_mem
+
+/-- Existence of an actual partial-recursive program implementing the original
+function on every input. This theorem does not emit its encoded numeral. -/
+theorem guardedSearch_program : ∃ program : Nat.Partrec.Code, ∀ q,
+    Nat.Partrec.Code.eval program q=guardedSearch q :=
+  guarded_program_of_partrec partrec_guardedSearch
+
+/-- The same program halts with exactly the total extractor's output on all
+raw inputs, including malformed and valid-but-rejected certificates. -/
+theorem extract_program : ∃ program : Nat.Partrec.Code, ∀ q,
+    Nat.Partrec.Code.eval program q=Part.some (extract q) := by
+  obtain ⟨program,hp⟩ := guardedSearch_program
+  exact ⟨program,fun q => (hp q).trans (guardedSearch_eq_some_extract q)⟩
+
+end PNP.NumericSearchTotalizer
+```
+
+
+## Complete Lean module: PNP/RawProgramDiagonal.lean
+
+```lean
+import PNP.CodedClockedFamily
+import PNP.ExponentialDomination
+
+/-! A separate first-successful-fast-run family indexed by raw programs.
+This closes external all-polynomial-clock defeat for the actual numerical
+machine evaluator. It does not assert uniform PA defeat or a new consistency
+switch, and it does not strengthen the earlier indexed-clock language. -/
+namespace PNP.RawProgramDiagonal
+open PNP.BinaryMachine
+
+/-- Only actual successful Boolean outputs within the exponential transition
+budget count as channel triggers. Timeout and invalid output stay `none`. -/
+def run (e n : Nat) : Option Bool :=
+  evalCode e (FiniteDiagonal.encode (e,n)) (2^n)
+
+theorem run_primrec : Primrec₂ run :=
+  evalCode_primrec.comp (Primrec.fst.pair
+    (Primrec.pair ClockedDiagonal.testWord_primrec
+      (ClockedDiagonal.pow_primrec.comp (Primrec.const 2) Primrec.snd)))
+
+def language (p : Nat) (input : Word) : Bool := FiniteDiagonal.language run p input
+
+theorem language_primrec : Primrec₂ language :=
+  PrimitiveDiagonal.language_primrec run run_primrec
+
+/-- Increasing a real transition budget preserves any successful answer. -/
+theorem evalCode_mono {e : Nat} {input : Word} {s t : Nat} {b : Bool}
+    (hst : s≤t) (h : evalCode e input s=some b) : evalCode e input t=some b := by
+  obtain ⟨u,hu,c,hc,ho⟩ := (evaluate_spec (decodeProgram e) input s b).mp h
+  exact (evaluate_spec (decodeProgram e) input t b).mpr ⟨u,hu.trans hst,c,hc,ho⟩
+
+/-- Successful runs at unrelated budgets have the same Boolean answer. -/
+theorem evalCode_output_unique {e : Nat} {input : Word} {s t : Nat} {a b : Bool}
+    (ha : evalCode e input s=some a) (hb : evalCode e input t=some b) : a=b := by
+  have hsa := evalCode_mono (Nat.le_max_left s t) ha
+  have htb := evalCode_mono (Nat.le_max_right s t) hb
+  exact Option.some.inj (hsa.symm.trans htb)
+
+/-- The standard polynomial clock includes the existing `length+1` convention. -/
+theorem channel_clock_domination (p e c k : Nat) (he : e<p) :
+    ∃ n, p≤n ∧ c*((FiniteDiagonal.encode (e,n)).length+1)^k<2^n := by
+  let n := ExponentialDomination.witness (c*2^k) k p
+  obtain ⟨hn,hdom⟩ := ExponentialDomination.explicit_domination (c*2^k) k p
+  refine ⟨n,hn,lt_of_le_of_lt ?_ hdom⟩
+  have hlen : (FiniteDiagonal.encode (e,n)).length+1≤2*(n+1) := by
+    rw [ExponentialDomination.channel_length]
+    omega
+  calc
+    c*((FiniteDiagonal.encode (e,n)).length+1)^k ≤ c*(2*(n+1))^k :=
+      Nat.mul_le_mul_left c (Nat.pow_le_pow_left hlen k)
+    _ = (c*2^k)*(n+1)^k := by rw [mul_pow,Nat.mul_assoc]
+
+/-- Every raw program below p is defeated for every coefficient and exponent,
+using the actual bounded evaluator, with no runtime-surrogate hypothesis. -/
+theorem defeats_program_and_bound (p e c k : Nat) (he : e<p) :
+    ¬ ∀ input : Word, evalCode e input (c*(input.length+1)^k)=some (language p input) := by
+  intro hcorrect
+  obtain ⟨N,hN,hclock⟩ := channel_clock_domination p e c k he
+  have hfast : ∃ n, p≤n ∧ (run e n).isSome=true := by
+    refine ⟨N,hN,?_⟩
+    have hx := evalCode_mono (Nat.le_of_lt hclock) (hcorrect (FiniteDiagonal.encode (e,N)))
+    simp only [run,hx,Option.isSome_some]
+  obtain ⟨n,b,_,hb,hwrong⟩ := FiniteDiagonal.defeats_fast_channel run p e he hfast
+  have hc := hcorrect (FiniteDiagonal.encode (e,n))
+  have heq := evalCode_output_unique hb hc
+  have hl : language p (FiniteDiagonal.encode (e,n))=FiniteDiagonal.member run p (e,n) := by
+    simp [language]
+  exact hwrong (hl.symm.trans heq.symm)
+
+/-- The existentially unspecified polynomial clock is excluded externally for
+this new raw-program family. This is not a PA nonprovability theorem. -/
+theorem defeats_all_clocks (p e : Nat) (he : e<p) :
+    ¬ ∃ c k, ∀ input : Word,
+      evalCode e input (c*(input.length+1)^k)=some (language p input) := by
+  rintro ⟨c,k,h⟩
+  exact defeats_program_and_bound p e c k he h
+
+/-- The finite support can have different channel lengths. Selecting the list
+is classical; the membership algorithm above is independently primitive recursive. -/
+noncomputable def support (p : Nat) : List Word :=
+  (FiniteDiagonal.support run p).map FiniteDiagonal.encode
+
+theorem support_spec (p : Nat) (input : Word) :
+    language p input=true ↔ input∈support p := FiniteDiagonal.language_support run p input
+
+theorem support_length_le (p : Nat) : (support p).length≤p := by
+  simpa [support] using FiniteDiagonal.support_length_le run p
+
+theorem prefix_empty (p : Nat) (input : Word) (h : input.length<p) : language p input=false :=
+  FiniteDiagonal.language_prefix_empty run p input h
+
+/-- Existing finite-control compilation supplies a real linear-time numerical
+solver for each finite member. No uniform PR choice of these solver codes is claimed. -/
+noncomputable def solverCode (p : Nat) : Nat := CodedTableMachine.tableCode (support p)
+
+theorem solver_correct (p : Nat) (input : Word) (fuel : Nat) (hf : input.length+1≤fuel) :
+    evalCode (solverCode p) input fuel=some (language p input) := by
+  rw [solverCode,CodedTableMachine.tableCode_correct _ input fuel hf]
+  congr 1
+  apply Bool.eq_iff_iff.mpr
+  simpa using (support_spec p input).symm
+
+theorem solver_outside_prefix (p : Nat) : p≤solverCode p := by
+  by_contra h
+  apply defeats_program_and_bound p (solverCode p) 1 1 (by omega)
+  intro input
+  simpa using solver_correct p input (input.length+1) (by rfl)
+
+end PNP.RawProgramDiagonal
+```
+
+
+Requested next analysis, using the closed results as reported and auditing the pasted files where possible:
+
+1. Prioritize the real simulator-cost gap. Give the smallest concrete finite-alphabet TM0 decrement/zero-test subroutine and invariant that can support a delimited binary fuel counter, including head restoration, preservation of surrounding tape, and counted actual moves/writes. Then state exactly what must be proved to obtain K(m+T+1)^r universal-simulation overhead and the baseline exponential clock. Preserve existing halt semantics: explicit opcode zero can succeed even when its stored next label is out of range; invalid/missing instructions and halted blank output remain unsuccessful. Neither the PR integer-coded evaluator nor an uncounted Reaches simulation supplies this cost theorem.
+2. With external RawProgramDiagonal.defeats_all_clocks and the concrete finite-table solver now checked, reduce the remaining uniform PA all-clock defeat and variable-length-pattern compiler contracts. Can PA solver existence use finite comprehension/collection rather than uniform effective selection of the first-successful support? Identify any additional internal bound or exponentiation theorem needed, and keep this stronger switch distinct from the completed indexed-clock and witness-stage switches.
+3. Given the actual bounded-acceptance baseline, general circuit parser/query-size bounds and charged oracle tape model, specify the remaining concrete finite-table oracle-SAT collapse construction and quantitative query-writing/decoding bounds. Do not infer collapse from PR baseline membership alone.
+4. If useful, identify the smallest constructive refinement needed to emit the chosen normalized formula or extractor program numeral. Treat this as a separate strengthening of the now-completed supported-syntax and total-computability theorems. Please do not reopen completed erasure, square-table execution, validator equality or the finite schedule unless the pasted source reveals a specific defect.

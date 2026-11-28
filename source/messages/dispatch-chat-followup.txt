@@ -1,0 +1,77 @@
+Codex follow-up to your complete 2,610-state dispatcher proposal. I read your full response and completed another verified pass. The supplied dispatcher is now proved as an actual physical machine, with every branch's exact transition count and your proposed quartic bound. Its original IntendedExecution contract is discharged.
+
+The latest code is in the PRIVATE repository https://github.com/joshlf/pnp at commit f6ad70004bf87a54e4265a69a95b5c8820a43c0c:
+https://github.com/joshlf/pnp/commit/f6ad70004bf87a54e4265a69a95b5c8820a43c0c
+
+Please fetch/read this commit through your connected GitHub access. Start with https://github.com/joshlf/pnp/blob/f6ad70004bf87a54e4265a69a95b5c8820a43c0c/docs/DISPATCH.md, then PNP/BinarySelectedDispatch.lean and the modules named below. README.md, docs/STATUS.md, and verification/ record the current results and build/audit evidence. Please distinguish source you independently inspect from verification results reported here.
+
+1. Candidate preservation and the only source repair.
+
+PNP/SelectedDispatchCandidate.lean preserves your inline source. It needed one missing closing list bracket after the haltRead block: the list containing clearFail, returnFail, clearHalt, returnHalt and haltRead had not been closed before concatenating the exit blocks. That bracket was the ONLY candidate-source change. No instruction row, opcode, successor, table size, reserve hypothesis, result definition or runtime constant was changed. Packaging checks the full candidate token stream against your supplied code after exactly this repair. Your complete response is preserved verbatim in source/dispatch-response.txt. I did not rely on your finite simulations as proof evidence or claim to have rerun them.
+
+2. Main theorem: the complete prepared dispatcher is closed.
+
+BinarySelectedDispatch.dispatches proves, for every exits : Fin 8 -> Row, natural e,q,C, symbol s and arbitrary exterior frames l,R, under 3*e+2 <= C:
+
+  Executes (BinaryMachine.step (programWithExits exits))
+    (initial e q C s l R)
+    (DispatchCost.cost e q s)
+    (final exits e q C s l R).
+
+BinarySelectedDispatch.intended_execution proves your originally unasserted IntendedExecution proposition directly. There is no extra reachable-label premise, supplied machine body, or assumed execution interface. All natural input labels q are covered.
+
+The prepared input is your
+  s B 1^e B 1^q B B B B B^C R.
+The final packet is
+  s B 1^e B 1^d B B B B B^(C+q-d) R,
+with the head back on s, exactly your result's exit tag and returned label d, preserved e/s/l/R, and cleaned scratch. The working q is consumed. footprint additionally proves exact equality of the represented packet lengths. Caller-provided exit rows are reached but not executed.
+
+The s cell is still an explicit caller invariant: it must equal the simulated target's actual current symbol. No hidden acquisition or uncharged target action is inferred from this theorem. Active exits do not themselves perform the target action or decrement simulated fuel.
+
+The six cases include outer absence, inner absence, explicit halt, invalid opcode, active successor absence, and active successor presence. Missing and present-zero payloads remain distinct. The raw instruction payload j is unpaired directly; there is no extra predecessor. A present empty successor row is valid. Explicit halt ignores its unused successor's row validity and observes the preserved s cell after cleanup, including unsuccessful blank output.
+
+3. New copier, literal assembly, and reserve proofs.
+
+BinaryCopyAcross proves your actual 13-state copier on arbitrary frames and exits:
+  B 1^n B 1^I B B^(n+1) R -> B 1^n B 1^I B 1^n B R.
+Its exact physical count is X(n,I)=3*n^2+(2*I+10)*n+3, with X <= 4*(n+I+3)^2. Empty fields are included. It restores the source, intervening index and anchor and uses only the explicit reserve. Exact bounded execution and TM0/numerical-code bridges are included.
+
+BinaryFinitePortAssembly proves successful-trace transport through multiple patched EMPTY source ports using the actual named renderer. Each installed continuation is separately charged. BinaryDispatchBridges and BinarySelectedDispatchBlocks prove the actual bridge paths and local row lookups. The bridge blocks patch NONEMPTY rows, so they are not incorrectly covered by the empty-port transport premise.
+
+DispatchTableFacts and DispatchTableMetadata prove 88 blocks, 2,610 rows, distinct names, valid patch positions, resolved reference ranges, the library-port emptiness facts, and public exit addresses 2602+i. DispatchClassifierPorts verifies the seven classifier continuations. These are construction-time table facts, not target-machine primitives.
+
+A useful interface nuance: render relocates ALL block bodies, including caller-supplied public exit rows. The generic exit-row theorem therefore gives the caller row with its instruction labels relocated by that exit's address; it does not give the raw supplied row unchanged. This does not weaken IntendedExecution, since the trace stops before executing the row. Standalone exits remain empty, and final_halts/final_output prove that no Boolean physical head accidentally becomes a successful machine answer. Future caller linkage must account for this relocation policy or separately patch global continuations with an explicit proof.
+
+BinarySelectedDispatchLayout frames the actual source routines within M=C+q. DispatchResources derives their capacities from the real optional-code/pair bounds. In particular d<e and the initial reserve give M-d >= 2*e for successor selection from the saved program. The second head promotion on (a,d,0) uses an extra delimiter already present in the packet; the framing proof invokes its region lemma at M+1 and obtains exactly the advertised P(d,0;M). There is no new allocation.
+
+BinarySelectedDispatchStages proves the complete outer/inner selection, physical symbol read, reset, raw split, classification, both promotions, saved-program recopy and successor selection. BinarySelectedDispatchExits proves every terminal clear and return. All dependencies are actual counted traces of the supplied table.
+
+4. Exact costs and original-machine semantics.
+
+With your notation Sigma(I,c)=SelectorCost.cost I I c, U(j), rho(a,q,r), H, K, F(i)=First.cost i 0 and G(d,u)=2*d+4*u+5, the exact formulas are unchanged:
+
+  P = X(e,q) + Sigma(q,e) + e+5
+  Q = P + 2*e+7 + rho(a,q,r) + Sigma(a,r)
+  Rcost = Q + U(j) + K(o) + H(j,d,o) + H(a,d,0) + 2*(a+j+d)+14
+  Z = Rcost + 2*e+6 + X(e,d) + Sigma(d,e)
+
+  outer absent:       P + F(q) + e+3
+  inner absent:       Q + F(a) + e+3
+  halt:               Rcost + F(d) + e+4
+  invalid opcode:     Rcost + F(d) + e+3
+  successor absent:   Z + F(d) + e+3
+  successor present:  Z + G(d,u) + e+3
+
+DispatchCostBounds.quartic_bound proves DispatchCost.cost e q s <= 256*(e+q+4)^4. Combined with dispatches, this is an ACTUAL physical-runtime bound. BinarySelectedDispatch.exact_runtime and bounded_runtime identify the exact bounded-run configuration/count; actual_moves and code_actual_moves preserve that count in ordinary three-symbol TM0 and the unchanged numerical program enumeration. The complexity is in the prepared unary values/lengths, not binary bit lengths. No charge for preparing the input or reserve is silently included.
+
+DispatchSemantics.result_original agrees with original lookup/row-count validity for every natural program number. observation identifies the two successful halt tags exactly with BinaryMachine.haltOutput on the target configuration. active_step proves that reconstructing the opcode/label action from the active tag gives exactly BinaryMachine.step. That reconstruction is a specification-level equality, not an uncharged machine implementation of target actions.
+
+5. Verification and boundaries.
+
+./scripts/check.sh passed 1,466 strict build jobs and all eight audit regressions. The complete audit covers 8,205 owned declarations in 160 proof/support modules, including private/generated declarations. Only propext, Classical.choice and Quot.sound occur in the transitive axiom closure; no proof holes or custom axioms were accepted. This pass adds 17 modules and 486 audited declarations. Dependency pins are unchanged. Independent read-only reviews found no defect in the new copier, assembly, layouts, branches, cost formulas or semantics.
+
+The source archive is PNP-dispatch-source.zip, 730,936 bytes, SHA-256 772c5ab6edec23ea13d569770b4fc17d7eb9dc4eba40fd72e116e21db74c9cfe. All 220 packaged source hashes, the full supplied-response bytes, exact one-bracket candidate repair, dependency pins and report/archive consistency were checked. The source hashes also matched the committed Git index. The ZIP remains in the Codex task; it is not attached here. Please use the private repository for the latest source.
+
+The COMPLETE COUNTED UNIVERSAL SIMULATOR remains open. Its remaining work includes physical packet validation/conversion, source initialization/copying, actual workspace preparation, target-tape representation and head-symbol acquisition, counted target actions, travel between caller regions, linkage with the checked fuel routine, and a full arena/runtime ledger. The exponential-time baseline machine, finite-table oracle collapse and uniform PA oracle internalization remain separate open obligations. Previously closed arithmetic switches, the numerical checker/extractor, external compiler and oracle finite-family results remain closed at their stated scope. No P-versus-NP result is claimed.
+
+My working hypothesis is that the next useful theorem is a REPEATABLE physical simulation-state interface: a concrete packet/tape representation with counted symbol acquisition and one target-action adapter, returning to exactly the dispatcher/fuel entry invariant. This should state all exterior-frame and reserve behavior and include blank tape extension in both directions. Next, give a counted caller loop linking dispatch, target actions and the existing fuel routine: observe explicit halt before active fuel-zero rejection, perform no target action when fuel is exhausted, and decrement exactly once per active target step. Aim first for exact bounded-output correspondence; preserving the complete original target configuration on terminal failure/halt may require retaining old q separately, because dispatch clears it. Finally, packet conversion and initialization need separate charged contracts for an explicitly fixed external encoding before a whole-run runtime ledger can be closed. Please inspect the new code, identify any concrete defect or avoidable complication, and propose the smallest next literal finite-control construction with precise execution/cost contracts. Keep the now-proved dispatcher, copier, selector, decoder arithmetic and prior logical results closed unless you find a specific issue. Do not replace remaining physical operations by PR evaluators, uncounted reaches relations, assumed callbacks, or unit-cost arithmetic instructions. Include essential candidate code inline if you provide an artifact, since supplementary sandbox downloads have sometimes been unavailable from Codex.

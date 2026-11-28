@@ -1,0 +1,618 @@
+**I verified that current `main` is `9e11fc1689281fd8c34a55a7816f6c676d3f2e15` and inspected the new decoder sources.** The most useful next step is a pair of concrete promotion routines, followed by a selector that **marks and later restores its index instead of repeatedly moving the index field**. This avoids a substantial amount of field-repacking work. 
+
+I constructed and independently simulated:
+
+- a **16-state tail-promotion/reset table**;
+- a **19-state head-promotion/reset table**;
+- a small **6-state prepared-source predecessor**;
+- a **265-state optional selector**, assembled from those tables and two copies of the repository’s existing physical unpairer.
+
+**These are unverified Lean candidates, not newly checked theorems.** Their essential definitions are inline below; no sandbox attachment is needed. I did not rerun the repository’s Lean build.
+
+## 1. Source inspection and one important integration boundary
+
+I read the complete `BinaryUnaryUnpair`, `SelectedListDecoder`, `BinaryTableAssembly`, `SquareShell`, and shared-record modules, together with the relevant comparator, increment, clear, driver, and status sections.
+
+The inspected code supports the reported boundaries:
+
+**The unpairer is a concrete machine, not an assumed body.** `unpairs` instantiates the driver with the actual square-shell table. Its final layout preserves the source, returns `Nat.unpair n`, and exposes the remaining reserve. Its caller-owned exit is **label 8 inside the 101-row table**, not the last row. 
+
+**The numerical selector preserves the required distinctions.** `select_encode`, `lookupCode_eq`, `rowPresent_eq`, `selectedStep_eq`, and `selectedObserve_eq` use the original numbering and preserve absent entries, present-zero payloads, present empty rows, and halt behavior. I found no specific defect in those statements. 
+
+**`First.decrement` is an iteration lemma, not yet a standalone call-return predecessor.** It starts at `record enter (a+1) b` and ends at `record enter a b`. Continuing that same program would start the next clearing iteration. This is not a defect, but a caller cannot simply treat that endpoint as a separate return port. 
+
+The proposed selector below avoids that issue. Its index is marked rather than decremented, and its code-field predecessor is a separate six-state routine whose suffix is already blank scratch.
+
+---
+
+## 2. Promotion by compacting a marked gap
+
+Write \(B\) for blank, \(0\) for a temporary false-bit marker, and \(1\) for a unary one.
+
+### 2.1. Tail promotion
+
+The requested transformation is
+
+\[
+B\,1^n\,B\,1^h\,B\,1^t\,B\,B^zR
+\;\longrightarrow\;
+B\,1^t\,B\,B\,B\,B^{z+n+h}R.
+\tag{1}
+\]
+
+The anchor and exterior frames remain fixed. No additional scratch or reserved cell is needed.
+
+First turn the first two fields **and their following separators** into zero markers. This produces
+
+\[
+B\,0^g\,1^t\,B\,B^zR,
+\qquad g=n+h+2.
+\]
+
+Then repeatedly move the first remaining one across the marked gap. The loop invariant is
+
+\[
+B\,1^i\,0^g\,1^{t-i}\,B\,B^zR,
+\tag{2}
+\]
+
+with the head at the first remaining source symbol—or at its terminal blank.
+
+One iteration:
+
+1. changes that source one to zero;
+2. moves left across the gap;
+3. changes the first gap zero to one;
+4. moves right across the gap to the next source symbol.
+
+The gap retains length \(g\). Each iteration takes exactly \(2g+5\) transitions.
+
+After all source ones have moved, erase the gap while returning left, then pass over the output ones to the original anchor.
+
+The resulting exact proposed count is
+
+\[
+\boxed{
+T(n,h,t)=(2n+2h+10)t+4n+4h+11.
+}
+\tag{3}
+\]
+
+A useful proof decomposition is:
+
+| Phase | Count |
+|---|---:|
+| Mark the first two fields and separators; reach the source | \(2g+1\) |
+| Move all \(t\) source ones across the gap | \(t(2g+5)\) |
+| Erase the gap and return over the output | \(2g+t+2\) |
+
+All phases stay between the original outer delimiters. In particular, they do not search through the blank reserve for a marker supplied by the caller.
+
+### 2.2. Head promotion
+
+The corresponding head transformation is
+
+\[
+B\,1^n\,B\,1^h\,B\,1^t\,B\,B^zR
+\;\longrightarrow\;
+B\,1^h\,B\,B\,B\,B^{z+n+t}R.
+\tag{4}
+\]
+
+This table first marks the source field and its separator, producing a gap of length \(g=n+1\). It then visits and erases the third field, returns to the head field, and uses the same gap-compaction mechanism.
+
+Its exact proposed count is
+
+\[
+\boxed{
+H(n,h,t)=(2n+10)h+4n+4t+11.
+}
+\tag{5}
+\]
+
+The extra preliminary pass over the head and tail costs \(2h+4t+4\). The remaining cost follows from the same compaction invariant as above.
+
+The tables handle \(n=0\), \(h=0\), and \(t=0\), including the all-empty record.
+
+### 2.3. Complete candidate tables
+
+The following definitions use the repository’s existing opcode convention: halt \(0\), left/right \(1/2\), write blank/false/true \(3/4/5\). Rows are ordered blank/false/true.
+
+They contain **no theorem declarations or proof holes**. They have not been elaborated in Lean here.
+
+```lean
+import PNP.BinaryUnaryUnpair
+import PNP.BinarySubroutineComposition
+import PNP.SelectedListDecoder
+
+namespace PNP.PromotionSelectorCandidate
+
+open PNP.BinaryMachine
+
+abbrev Row := List PNP.BinaryMachine.Instruction
+
+def bad : PNP.BinaryMachine.Instruction := (0, 0)
+
+def same (q op : Nat) : Row :=
+  [(q, op), (q, op), (q, op)]
+
+def haltRow : Row := same 0 0
+
+/--
+Input:  B 1^n B 1^h B 1^t B R
+Output: B 1^t B B B B^(n+h) R
+Entry 0; caller-owned exit 15.
+-/
+def tailPromotion (exitRow : Row) : Program :=
+  [ [(1,2), bad, bad],             -- 0: enter
+    [(3,4), bad, (2,4)],           -- 1: mark source field
+    same 1 2,                     -- 2: advance
+    same 4 2,                     -- 3: cross marked separator
+    [(6,4), bad, (5,4)],           -- 4: mark head field
+    same 4 2,                     -- 5: advance
+    same 7 2,                     -- 6: reach tail field
+    [(12,1), (7,2), (8,4)],        -- 7: find/mark next source one
+    same 9 1,                     -- 8: start returning across gap
+    [(10,2), (9,1), (10,2)],       -- 9: return to left edge of gap
+    [bad, (11,5), bad],            -- 10: fill first gap position
+    same 7 2,                     -- 11: advance to next gap position
+    [(15,3), (13,3), (14,1)],      -- 12: erase gap / start output return
+    same 12 1,                    -- 13: move after erasing
+    [(15,3), bad, (14,1)],         -- 14: return across output ones
+    exitRow ]
+
+/--
+Input:  B 1^n B 1^h B 1^t B R
+Output: B 1^h B B B B^(n+t) R
+Entry 0; caller-owned exit 18.
+-/
+def headPromotion (exitRow : Row) : Program :=
+  [ [(1,2), bad, bad],             -- 0: enter
+    [(3,4), bad, (2,4)],           -- 1: mark source and separator
+    same 1 2,                     -- 2: advance
+    same 4 2,                     -- 3: reach head field
+    [(5,2), bad, (4,2)],           -- 4: scan preserved head field
+    [(7,1), bad, (6,4)],           -- 5: mark tail field
+    same 5 2,                     -- 6: advance
+    [(9,1), (8,3), bad],           -- 7: erase tail markers
+    same 7 1,                     -- 8: move after erasing
+    [bad, (10,2), (9,1)],          -- 9: return over head to marked gap
+    [(15,1), (10,2), (11,4)],      -- 10: find/mark next source one
+    same 12 1,                    -- 11: start returning across gap
+    [(13,2), (12,1), (13,2)],      -- 12: return to left edge of gap
+    [bad, (14,5), bad],            -- 13: fill first gap position
+    same 10 2,                    -- 14: advance
+    [(18,3), (16,3), (17,1)],      -- 15: erase gap / output return
+    same 15 1,                    -- 16: move after erasing
+    [(18,3), bad, (17,1)],         -- 17: return across output ones
+    exitRow ]
+
+def tailCost (n h t : Nat) : Nat :=
+  (2*n + 2*h + 10)*t + 4*n + 4*h + 11
+
+def headCost (n h t : Nat) : Nat :=
+  (2*n + 10)*h + 4*n + 4*t + 11
+
+/--
+For c > 0:
+  B 1^c B R  ->  B 1^(c-1) B B R.
+Entry 0; caller-owned exit 5.
+No following data moves; one cell becomes blank reserve.
+-/
+def preparedPred (exitRow : Row) : Program :=
+  [ [(1,2), bad, bad],
+    [(2,1), bad, (1,2)],
+    [bad, bad, (3,3)],
+    same 4 1,
+    [(5,3), bad, (4,1)],
+    exitRow ]
+
+def predCost (c : Nat) : Nat := 2*c + 4
+
+end PNP.PromotionSelectorCandidate
+```
+
+The predecessor deliberately has a positive-source precondition. The selector checks source emptiness before invoking it.
+
+It differs from the existing compact-record predecessor: it simply turns the last code one into a blank, leaving an additional blank before the unchanged suffix. That is exactly what is needed when the following fields are empty scratch.
+
+---
+
+## 3. A selector that preserves its index without shifting it
+
+The main simplification is to keep the index field at a fixed width.
+
+### 3.1. Prepared input and result
+
+Use this initial layout:
+
+\[
+B\,1^I\,B\,1^e\,B\,B\,B\,B^{C-e}R,
+\qquad C\ge2e.
+\tag{6}
+\]
+
+The first unary field is the index \(I\); the second is a **working copy** of the list code \(e\). The head starts at the first blank.
+
+The selector restores the index, but consumes the working code. If the result is present with payload \(u\), it returns
+
+\[
+B\,1^I\,B\,1^u\,B\,B\,B\,B^{C-u}R
+\tag{7}
+\]
+
+at exit label 12. If absent, it returns the same layout with \(u=0\), at exit label 15.
+
+Thus:
+
+- **present zero:** exit 12 with an empty payload field;
+- **absent:** exit 15 with an empty payload field.
+
+These are different control results even though the payload field is empty in both cases. Their numerical optional values are respectively one and zero.
+
+The caller must preserve an original program code elsewhere if it will be needed again. This routine does not copy it for free.
+
+### 3.2. Loop invariant
+
+After \(j\) tail advances, maintain
+
+\[
+\boxed{
+B\,0^j1^{I-j}\,B\,1^c\,B\,B\,B\,B^{C-c}R,
+}
+\tag{8}
+\]
+
+at the original anchor, with
+
+\[
+j\le I,\qquad c\le e,
+\qquad
+c=\operatorname{tailCode}^{[j]}(e).
+\]
+
+The repository’s `select_loop_invariant` supplies the numerical specification:
+
+\[
+\operatorname{select}(c,I-j)=\operatorname{select}(e,I).
+\]
+
+This invariant and strict tail-code decrease are already proved numerically; the new work is matching them to (8)’s physical execution. 
+
+At each loop boundary:
+
+1. Scan the leading zero markers.
+2. If an index one remains, mark one zero and remember **tail mode** in finite control.
+3. Otherwise remember **head mode**.
+4. Reach the working code field and test whether it is empty.
+5. For a nonempty code \(c\), decrement it to \(n=c-1\), run the existing unpairer, and obtain \((h,t)=\operatorname{unpair}(n)\).
+6. In tail mode, promote \(t\) and loop. In head mode, promote \(h\) and return present.
+7. On an empty working code, return absent.
+
+At either final exit, restore every index marker to one.
+
+Marking the index before discovering an empty code is harmless: that branch restores the additional marker before returning absent. The loop invariant is only asserted at loop boundaries, not at that intermediate point.
+
+### 3.3. Why the reserve suffices
+
+Before unpairing, \(n=c-1\le e-1\). After the predecessor, the reserve is \(C-n\). The existing unpairer requires \(n+1\) reserve cells, and
+
+\[
+C-n\ge n+1
+\]
+
+follows from \(C\ge2e\).
+
+Its output layout is
+
+\[
+B\,1^n\,B\,1^h\,B\,1^t\,B\,
+B^{C-n-h-t}R.
+\tag{9}
+\]
+
+The repository’s coordinate bound gives \(h+t\le n\). Tail promotion turns (9) into
+
+\[
+B\,1^t\,B\,B\,B\,B^{C-t}R,
+\]
+
+and head promotion gives the analogous layout for \(h\). **The total code-region footprint never changes.** No later loop must allocate more cells. 
+
+### 3.4. Complete assembled selector definition
+
+The next block continues the same namespace. It duplicates the unpairer to retain head/tail mode in finite control; this avoids adding a mode field to the tape.
+
+The unused driver labels 6 and 8 are empty. Caller exits are 12 and 15.
+
+```lean
+namespace PNP.PromotionSelectorCandidate
+
+open PNP.BinaryMachine
+open PNP.BinarySubroutineComposition
+
+/-- Relocate a source table, then install one global continuation row. -/
+def plug (offset : Nat) (p : Program)
+    (port next op : Nat) : Program :=
+  (relocate offset p).set port [(next, op)]
+
+def unpairBlock : Program :=
+  PNP.BinaryUnaryUnpair.programWithExit []
+
+def selectorDriver (presentRow absentRow : Row) : Program :=
+  [ [(1,2), bad, bad],             -- 0: loop anchor
+    [(4,2), (1,2), (2,4)],         -- 1: scan index; select mode
+    same 3 2,                     -- 2: advance after marking
+    [(5,2), bad, (3,2)],           -- 3: tail-mode scan to code
+    [(11,1), bad, (139,1)],        -- 4: head-mode code test
+    [(11,1), bad, (16,1)],         -- 5: tail-mode code test
+    [],                           -- 6: unused
+    [(0,3), (7,1), (7,1)],         -- 7: return to loop, keep markers
+    [],                           -- 8: unused
+    [(12,3), (10,5), (9,1)],       -- 9: restore index; present exit
+    same 9 1,                     -- 10: move after restoration
+    same 13 1,                    -- 11: start absent return
+    presentRow,                   -- 12
+    [(15,3), (14,5), (13,1)],      -- 13: restore index; absent exit
+    same 13 1,                    -- 14: move after restoration
+    absentRow ]                   -- 15
+
+/--
+One fixed 265-row table.
+
+Block starts:
+  tail predecessor 16, tail unpairer 22, tail promotion 123;
+  head predecessor 139, head unpairer 145, head promotion 246.
+-/
+def selector (presentRow absentRow : Row) : Program :=
+  selectorDriver presentRow absentRow ++
+  plug 16  (preparedPred [])   5  22  3 ++
+  plug 22  unpairBlock         8  123 3 ++
+  plug 123 (tailPromotion [])  15 7   1 ++
+  plug 139 (preparedPred [])   5  145 3 ++
+  plug 145 unpairBlock         8  246 3 ++
+  plug 246 (headPromotion [])  18 9   1
+
+def selectorProgram : Program :=
+  selector haltRow haltRow
+
+def selectorCode : Nat :=
+  Encodable.encode selectorProgram
+
+end PNP.PromotionSelectorCandidate
+```
+
+This is a complete table definition using current repository definitions. It does not invoke a numerical arithmetic function as an uncharged target-machine instruction. Its nontrivial arithmetic is performed by the existing physical unpairer.
+
+### 3.5. The needed assembly lemma
+
+The existing `BinaryTableAssembly` handles empty exits at the end of a core. Here the unpairer’s empty exit is internal, at label 8. 
+
+The small extension is:
+
+> If a source row is empty, replacing its relocated copy by a caller continuation preserves every successful source execution up to its endpoint, with the same transition count.
+
+Proof: a successful source transition cannot originate at that empty row. Thus every transition in the supplied source trace uses an unchanged relocated row.
+
+This is not a claim that unsuccessful behavior is preserved. It is the same successful-trace argument already used by the assembly module, generalized from trailing empty rows to a specified empty slot.
+
+The installed continuation then performs its own counted transition:
+
+- predecessor and unpairer exits perform a blank-preserving write;
+- promotion exits perform a left move into the index-return code.
+
+Those transitions are included in the counts below.
+
+---
+
+## 4. Exact selector cost and proof decomposition
+
+Let \(U(n)\) denote the existing `BinaryUnaryUnpair.cost n`.
+
+Define \(S(I,k,c)\) as the selector’s remaining cost when the physical index width is \(I\), the number of unconsumed index ones is \(k\), and the current code is \(c\). The precondition is \(k\le I\).
+
+For an empty code:
+
+\[
+S(I,0,0)=3I+5,
+\]
+
+\[
+S(I,k,0)=2I+(I-k)+7
+\qquad(k>0).
+\tag{10}
+\]
+
+For \(c>0\), put \(n=c-1\) and \((h,t)=\operatorname{unpair}(n)\).
+
+The head case is
+
+\[
+\boxed{
+S(I,0,c)
+=3I+2c+11+U(n)+H(n,h,t).
+}
+\tag{11}
+\]
+
+The tail case is
+
+\[
+\boxed{
+S(I,k+1,c)
+=2I+2c+12+U(n)+T(n,h,t)+S(I,k,t).
+}
+\tag{12}
+\]
+
+The initial total is \(S(I,I,e)\).
+
+These recurrences include index scans, marker writes and restoration, both continuation writes, promotion’s exit move, and return to the global anchor. They are not an assigned cost for a high-level selector; they are the proposed count of the concrete table above.
+
+A deliberately loose target bound is
+
+\[
+\boxed{
+S(I,I,e)\le
+(e+1)\left[
+24(e+2)^3+12(e+1)^2+2e+3I+12
+\right].
+}
+\tag{13}
+\]
+
+To prove it, bound each nonempty call by the bracket using the existing unpairer bound and \(h+t\le c-1\), then use `visits_le_code`. The unary index width \(I\) remains in the bound, as it must. 
+
+### Main execution contract
+
+For every prepared input satisfying \(C\ge2e\), let
+
+\[
+s=\operatorname{SelectedListDecoder.select}(e,I),
+\qquad
+u=s-1.
+\]
+
+Prove an actual `Executes` theorem for `selector presentRow absentRow`:
+
+- start: layout (6), control label 0;
+- count: \(S(I,I,e)\);
+- finish: layout (7), with label 15 if \(s=0\), otherwise label 12.
+
+The index and both exterior frames are restored. The working source is replaced by the selected payload or zero. Neither exit row is executed by this trace.
+
+A strong enough induction hypothesis quantifies over the physical loop state (8), arbitrary \(c\le e\), and \(k=I-j\). Induction on \(k\) handles the tail recursion; the empty-code case is handled before making any recursive call.
+
+### Independent test evidence
+
+I tested the tables using a direct Python implementation of the repository’s move/write semantics:
+
+| Candidate | Tests performed |
+|---|---:|
+| Tail promotion | 4,096 parameter-grid cases plus 5,184 exterior-frame cases |
+| Head promotion | 4,096 parameter-grid cases plus 5,184 exterior-frame cases |
+| Assembled selector | 1,536 code/index cases, 72 larger-index cases, and 3,888 exterior-frame cases |
+
+The larger-index cases included unary index length 1,024. Tests checked the presence/absence exit, payload, restored index, anchor, exterior frames, and the exact recurrence (10)–(12). I also checked 8,100 observed loop boundaries against invariant (8).
+
+For the composed test, the existing unpairer was transcribed from the inspected source tables and assembly definitions. This was **not an execution of Lean-generated code** and is not a substitute for proving the new execution contracts.
+
+---
+
+## 5. Moving from the selector to selected instruction dispatch
+
+The selector result deliberately uses **a control flag plus the raw payload**, not a unary field containing the payload-plus-one code.
+
+That makes the next layers precise.
+
+### 5.1. Outer row selection
+
+Given a saved original program code \(e\), prepare a working copy and index \(q\), then run the selector.
+
+- Absent exit: instruction lookup fails.
+- Present exit with payload \(r\): continue with row code \(r\).
+- Present payload zero means a present empty row, not absence.
+
+This is the physical implementation target for the first optional selection in `instructionCode`. 
+
+### 5.2. Reset the index to the symbol tag
+
+The second index is the tape-symbol tag \(a\in\{0,1,2\}\).
+
+The selector leaves a compact index/code pair followed by blank scratch. Therefore the existing field operations can reset it:
+
+1. clear the old index with `BinaryUnaryClear.First.clears`;
+2. increment that field \(a\) times with `BinaryUnaryIncrement.First.increments`.
+
+The row payload remains unchanged. Released and consumed cells must be accounted for in the reserve.
+
+For a successful outer selection, \(r+1\le e\), so the working reserve is large enough for these at-most-two increments when starting with \(C\ge2e\). Nevertheless, the caller proof must show the resulting selector-capacity inequality; it should not simply reuse the old capacity parameter after the index’s physical width changes. The relevant field movement and reservation contracts are explicit in the existing modules. 
+
+This reset is needed between **different selector calls**. The marked-index algorithm eliminates it from every internal list-tail advance.
+
+### 5.3. Inner cell selection
+
+Run the selector on row \(r\) at index \(a\).
+
+- Absent exit: instruction lookup fails.
+- Present exit with payload \(j\): \(j\) is the raw instruction code.
+
+Then invoke the existing physical unpairer on **\(j\), not \(j-1\)**.
+
+The predecessor belongs to decoding a nonempty list node. It does not belong to splitting the instruction’s pair payload. `lookupCode` makes that distinction explicitly. 
+
+The resulting fields represent
+
+\[
+(\text{next label},\text{opcode}).
+\]
+
+### 5.4. Preserve the opcode-zero boundary
+
+At this point a small finite-state scan can classify the unary opcode as
+
+\[
+0,\ 1,\ 2,\ 3,\ 4,\ 5,\ \text{greater than }5.
+\]
+
+It should preserve the next-label field. This scan need not count the entire opcode once six ones have been observed, though it must still account for any head restoration required by its interface.
+
+The dispatch order is:
+
+\[
+\boxed{
+\text{selected row/cell lookup}
+\to
+\text{opcode-zero observation}
+\to
+\text{active opcode and successor checks}
+\to
+\text{fuel check}
+\to
+\text{target action}.
+}
+\tag{14}
+\]
+
+For opcode zero, do not validate the successor. Read the **simulated target tape head**, not the selector’s blank anchor, to determine successful true, successful false, or unsuccessful blank output.
+
+For a nonzero active opcode, use a selector call on the saved original program code at the decoded successor label. Only its **presence exit** matters. A present empty row is a valid destination; its next instruction lookup may fail later.
+
+The source’s `rowPresent_eq` and `selectedObserve_eq` already specify these semantics on every numerical program code. The new task is charged physical composition, not another proof of their numerical meaning. 
+
+### 5.5. Bounds for simulator-specific indices
+
+The generic selector must retain \(I\) in its runtime contract. For the simulator, separate numerical lemmas can bound its particular indices.
+
+From the inspected `select_le`, `instructionCode_le`, and square-pair coordinate bounds:
+
+- a selected row payload is below the original nonempty program code;
+- a selected instruction payload is below its containing row code;
+- the decoded next label and opcode are at most the instruction payload.
+
+These bounds follow from the actual pairing, not from a new program-number convention. The pinned project already proves coordinate bounds; Mathlib’s pairing definitions provide the corresponding general inequalities.  [Lean Community](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Data/Nat/Pairing.html)
+
+For initialized simulated executions, the current control label also has its own bound: initially it is zero, and every successful active transition uses an in-range successor. That invariant is what permits specializing the generic selector bound to a polynomial in the unary program-code size. It must not be asserted for an arbitrary externally supplied raw control label.
+
+---
+
+## 6. What is—and is not—closed by this proposal
+
+The new source inspected here revealed **no concrete defect requiring changes to the completed arithmetic or logical work**. The implementation issue with `First.decrement` is a call-interface boundary, and the new six-state predecessor avoids it for the prepared code region.
+
+The proposed concrete proof chain is now:
+
+| Next proof | What it supplies |
+|---|---|
+| Tail/head promotion execution | Exact three-field reset, fixed footprint, restored anchor |
+| Prepared-source predecessor execution | A genuine single-call return port for code-minus-one |
+| Empty-port patching lemma | Reuse of the unpairer’s internal caller exit at label 8 |
+| Marked-index selector execution | One fixed optional selector with exact presence semantics and a physical cost |
+| Index reset and nested-call composition | Selected row/cell lookup |
+| Opcode classification and successor-presence call | Physical selected instruction dispatch |
+
+The 265-state selector candidate is more concrete than a new interface: its full table is defined above. **Its execution theorem remains to be proved.** The full selected instruction dispatcher is not yet supplied as a completed table or theorem.
+
+Workspace preparation, preserving/copying the original program code, travel between caller regions, packet conversion, simulated tape actions, and integration with the binary fuel routine also remain charged obligations. The selector assumes the prepared layout (6); it does not manufacture it.
+
+The principal simplification is that **only the code region changes during list traversal**. Its footprint remains fixed, while the index stays in place as a marked unary field and is restored on exit. That removes repeated index-field compaction from the critical path and leaves a direct route from the verified unpairer to a counted physical optional selector—without altering the existing enumeration or treating an empty payload as absence.

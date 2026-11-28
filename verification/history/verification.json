@@ -1,0 +1,29 @@
+{
+  "verified_on": "2026-10-08",
+  "lean": "4.34.0",
+  "foundation_revision": "1fb01b72de546e1b50821fd05b1314a8d958583f",
+  "build_exit_code": 0,
+  "axiom_audit_exit_code": 0,
+  "named_declarations_audited": 124,
+  "named_theorem_or_lemma_declarations": 72,
+  "allowed_axioms_found": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+  ],
+  "source_conversation_sha256": "16c7471501a2462386086b7c9b40b98ed301d3d9a080c96f2a53b6b79cfab357",
+  "files_sha256": {
+    "PNP.lean": "900419ad5b834cb860de83b70572b1785b64a1ca08daa7397972eb84c686375e",
+    "lakefile.toml": "19eeef038a33362e18974f287e9f4e3d487f91a09c6876aa0ca425aa6dfaaf33",
+    "lake-manifest.json": "5d9b65d4e2f5e29c9f6df6575c3bd6931554d26ad6359141848357cdf8e1af82",
+    "lean-toolchain": "8733782dc070a99b312039cda424f601b80f3be6f6f512627da5ba25adc27632",
+    "PNP/AxiomAudit.lean": "a813392a6febfb6b7c10337320d28450043e20a8f98a1c54e98ee10be1590bb6",
+    "PNP/Certificates.lean": "d9cc6da7a2f2f5e7ca84339cc1541f6dcd02eaae5e6ae41d7de81b6b9358415f",
+    "PNP/Challenge.lean": "091a4127ab7fa7033305fae022b63e4a0e5736a8d4c044c98fba4a6b38481872",
+    "PNP/FiniteSearch.lean": "9af1646f60082fa7d41eb35e80ca05c8b71b46a13463fe2bd91eed0a3fa79415",
+    "PNP/Incompleteness.lean": "6930c0ba0cf39d7eda20c9d4080c408601471dcbb08090da349e70103393c797",
+    "PNP/NegativeTranslation.lean": "2de34893813b014b1202ac88d371a10b25e8412485ce99b090c2a9604dc3dabf",
+    "PNP/ObjectLogic.lean": "a2a4921fc40151c58248500e8ee0e6bf7cc2db9ac93d9dc9409f6e8e49f0f926",
+    "PNP/OracleTrigger.lean": "b42416a36e790b49399cf7ef9e07f0ddef76224c04422061aa6ddc40dc064f2b"
+  }
+}

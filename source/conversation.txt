@@ -1,0 +1,1288 @@
+--- User ---
+
+I have a hypothesis that *if* P = NP can be proven using classical logic, that implies the existence of a *constructive&#x20;*&#x70;roof of that equality.
+
+
+
+In particular:
+
+- Assume a classical proof of P = NP
+- Let Q be an NP-complete problem
+- By the preceding proof, there exists a `q` which is a polynomial-time solution for Q
+- `q` in and of itself constitutes a constructive proof of P = NP
+
+
+
+The only gap I see in this argument is that it's possible that it might be impossible to construct a proof that `q` solves Q. I haven't convinced myself that there must always exist *some* proof of `q` solving Q. Thus, a weaker form of the argument is that: a classical proof of P = NP implies the existence of a constructive proof of P = NP *or* implies that no polynomial-time solution to any NP-complete problem can be proven to be a polynomial-time solution to that problem.
+
+
+
+Help me think through:
+
+- Is my logic sound?
+- Is my weaker form of the argument sound?
+- Is there any way to prove the stronger form of the argument?
+- Is this a known result, or related to any known result?
+
+--- Assistant ---
+
+**Your argument identifies a real gap, but does not close it.** A classical theory can prove that a suitable object exists while proving the required property of **no particular candidate**. This is not merely a difficulty in extracting the candidate from the proof.
+
+There is also a useful positive result close to your idea: **a classical proof in Peano arithmetic that a particular program solves SAT within a particular polynomial bound can be converted into an intuitionistic proof.** The distinction between “some program and bound exist” and “this program and bound work” is therefore central.
+
+## 1. What should “constructive proof” mean here?
+
+Two interpretations lead to different questions.
+
+An **explicit-algorithm proof** presents a particular program and proves that it correctly solves an NP-complete problem in polynomial time. Under this interpretation, the correctness proof may itself use classical reasoning.
+
+An **intuitionistic proof** must also justify the conclusion without unrestricted classical principles such as excluded middle. Having explicit source code is not, by itself, enough.
+
+For the second interpretation, we need to specify the theories being compared. A standard comparison is between **Peano arithmetic (PA)** and **Heyting arithmetic (HA)**: they have the same arithmetic axioms, but PA uses classical logic and HA uses intuitionistic logic. Comparing, say, ZFC with HA would change the available mathematical axioms as well as the logic. 
+
+Your argument is closest to the explicit-algorithm interpretation, but your question about whether a proof of correctness exists leads naturally to the PA-versus-HA comparison. I will distinguish them below.
+
+## 2. The exact gap: existence versus a provable instance
+
+Use SAT as the NP-complete problem. A polynomial-time SAT algorithm suffices to establish \(P=NP\), through the standard completeness reductions. 
+
+Let \(w\) encode three things:
+
+\[
+w=(e,c,k),
+\]
+
+where \(e\) is a program and \(c(|x|+1)^k\) is its proposed running-time bound.
+
+Define
+
+\[
+R(w,x)
+\]
+
+to mean:
+
+> Program \(e\) halts on input \(x\) within \(c(|x|+1)^k\) steps and gives the correct SAT answer.
+
+For fixed \(w,x\), this is decidable: simulate the bounded computation and compare its answer with a brute-force SAT computation. That comparison need not be efficient; we are using it to define the mathematical specification.
+
+Write
+
+\[
+C(w):=\forall x\,R(w,x).
+\]
+
+Then \(P=NP\) can be expressed as
+
+\[
+E:=\exists w\,C(w)
+  =\exists w\,\forall x\,R(w,x).
+\]
+
+Now fix a classical theory \(T\). Your premise gives
+
+\[
+T\vdash \exists w\,C(w).
+\]
+
+What you would like to conclude is
+
+\[
+\exists w\in\mathbb N\quad T\vdash C(\overline w),
+\]
+
+where \(\overline w\) means the numeral spelling out a particular program and bound.
+
+**Those are different statements.** The first says that \(T\) proves an existential statement. The second says that some particular instance of that statement has a proof in \(T\).
+
+The step “let \(q\) be such an algorithm” is valid when reasoning *under an existential assumption*. It does not turn that assumption into source code for a particular algorithm, or into a proof about a particular numeral.
+
+More importantly, you are asking whether a suitable proof **exists**, not necessarily whether we can efficiently extract it. That distinction does not repair the inference: the second statement can genuinely fail even when the first holds.
+
+The property that would justify the inference is called the **numerical existence property**:
+
+\[
+T\vdash\exists n\,A(n)
+\quad\Longrightarrow\quad
+\text{for some numeral }\overline n,\ T\vdash A(\overline n).
+\]
+
+HA has this property. Classical PA does not have it in general. Friedman’s paper on the numerical existence property gives the definition and discusses the HA result. 
+
+## 3. A concrete counterexample to the general inference
+
+Here is an example with the **same quantifier pattern** as the formulation of \(P=NP\) above.
+
+Assume PA is consistent. Let
+
+\[
+B(p)
+\]
+
+be the decidable predicate “\(p\) encodes a valid PA proof of a contradiction.”
+
+Define a decidable predicate \(S(n,m)\) by
+
+\[
+S(n,m)=
+\begin{cases}
+\neg B(m), & n=0,\\
+B(n-1), & n>0.
+\end{cases}
+\]
+
+Finally, let
+
+\[
+\Phi(n):=\forall m\,S(n,m).
+\]
+
+The specification means:
+
+- For \(n=0\), \(\Phi(n)\) says that PA is consistent.
+- For \(n=p+1>0\), \(\Phi(n)\) says that \(p\) is a PA proof of a contradiction.
+
+### PA proves that a suitable \(n\) exists
+
+Classically, either there is a PA proof of a contradiction or there is not.
+
+If there is one, take its code \(p\) and choose \(n=p+1\). Otherwise, choose \(n=0\).
+
+Thus PA proves
+
+\[
+\exists n\,\Phi(n),
+\]
+
+or equivalently,
+
+\[
+\exists n\,\forall m\,S(n,m).
+\]
+
+### But PA proves no particular instance
+
+For \(n=0\), a proof of \(\Phi(0)\) would be a PA proof of PA’s own consistency, which Gödel’s second incompleteness theorem excludes under our consistency assumption. 
+
+For any particular \(n>0\), the alleged contradiction proof \(n-1\) is invalid, because PA is consistent. PA can check that particular finite object and prove that it is invalid. Consequently, PA cannot also prove \(\Phi(\overline n)\) without being inconsistent.
+
+So we have
+
+\[
+\mathrm{PA}\vdash\exists n\,\forall m\,S(n,m),
+\]
+
+but
+
+\[
+\text{there is no }n\in\mathbb N
+\text{ such that }
+\mathrm{PA}\vdash\forall m\,S(\overline n,m).
+\]
+
+This is exactly the kind of gap you were worried about: **the existential theorem is provable, but no particular witness has a proof of satisfying the specification.**
+
+Moreover, HA cannot prove the existential theorem either. Its numerical existence property would produce a provable particular instance, and that instance would then also be provable in PA.
+
+**Important limitation:** this refutes the *general principle used in your argument*. It does **not** refute your particular hypothesis about \(P=NP\). SAT might have special properties that support a witness-extraction result unavailable for arbitrary predicates. The counterexample tells us that such a result would require additional reasoning.
+
+## 4. Is your weaker dichotomy sound?
+
+Under the explicit-algorithm interpretation, essentially yes—but it is an exhaustive case split rather than a substantive consequence of \(P=NP\).
+
+Fix a theory \(T\), and ask:
+
+> Is there a particular program for which \(T\) proves that it correctly solves SAT in polynomial time?
+
+If yes, that program and proof constitute an explicit-algorithm proof of \(P=NP\). If no, no particular SAT solver has that certification in \(T\).
+
+That dichotomy holds at the classical metalevel whether or not \(T\) proves \(P=NP\). Your additional premise makes the second possibility interesting: it would mean that \(T\) proves a solver exists without certifying any individual solver.
+
+Three qualifications matter.
+
+**First, “unprovable” must be relative to a theory.** “There is no proof in PA” is a precise claim. “There is no proof in any possible mathematical system” is not the right conclusion; stronger systems may prove what weaker systems cannot.
+
+**Second, the required certification includes both correctness and running time.** A program with an explicit polynomial clock is easily proved to run in polynomial time. That does not make it a SAT solver.
+
+**Third, an explicit-algorithm proof and an intuitionistic proof are not interchangeable by definition.** A classical proof about a named program could still contain nonconstructive reasoning. In particular, a proof that it has *some* polynomial running-time bound need not specify that bound.
+
+Thus, under the strict intuitionistic interpretation, your weaker dichotomy needs an additional bridge:
+
+> A classical certification of a particular solver must imply a constructive proof of \(P=NP\).
+
+There is such a bridge in an important case, described next.
+
+Your phrase “any NP-complete problem” is also appropriate provided that the chosen theory can prove the relevant completeness reduction. A certified solver for such a problem yields a certified SAT solver by composition.
+
+## 5. A positive theorem: fully specified classical certificates become constructive
+
+Return to
+
+\[
+C(w)=\forall x\,R(w,x),
+\]
+
+where \(w\) specifies **both the program and the numerical polynomial bound**.
+
+For a fixed \(w\), this is a universal statement with a decidable matrix. Such statements are called \(\Pi^0_1\) statements. The existential statement
+
+\[
+\exists w\,\forall x\,R(w,x)
+\]
+
+has the more complicated form \(\Sigma^0_2\). These names refer to the *arithmetical hierarchy*, not the polynomial hierarchy.
+
+The **Gödel–Gentzen negative translation** transforms PA proofs into HA proofs of translated statements. For a \(\Pi^0_1\) statement of this form, HA can remove the translation: the decidable matrix is equivalent to its translation, and the universal quantifier introduces no additional obstacle. Hence
+
+\[
+\mathrm{PA}\vdash C(\overline w)
+\quad\Longrightarrow\quad
+\mathrm{HA}\vdash C(\overline w).
+\]
+
+The underlying translation theorem is stated in Avigad and Feferman’s treatment of Gödel’s functional interpretation. 
+
+Applying it here gives:
+
+> **If PA proves that a specific program correctly decides SAT within a specific polynomial bound, then HA proves the same certification and therefore proves \(P=NP\).**
+
+This is stronger than merely saying that the program provides an “explicit-algorithm proof.” It gives an intuitionistic proof.
+
+### An exact characterization
+
+Combining this translation with HA’s numerical existence property gives the following equivalence for our formulation \(E\):
+
+\[
+\boxed{
+\mathrm{HA}\vdash E
+\quad\Longleftrightarrow\quad
+\exists w\in\mathbb N\
+\bigl(\mathrm{PA}\vdash C(\overline w)\bigr).
+}
+\]
+
+The two directions are straightforward:
+
+From left to right, HA’s existence property supplies a particular \(w\) and an HA proof of \(C(\overline w)\). Every HA proof is also a PA proof.
+
+From right to left, negative translation supplies an HA proof of \(C(\overline w)\), after which existential introduction gives \(E\). 
+
+This precisely locates the remaining question. Your stronger hypothesis, in this setting, asks whether
+
+\[
+\mathrm{PA}\vdash E
+\quad\Longrightarrow\quad
+\exists w\in\mathbb N\
+\bigl(\mathrm{PA}\vdash C(\overline w)\bigr).
+\]
+
+In other words:
+
+> **Does PA have the numerical existence property for this particular existential statement, even though it lacks that property in general?**
+
+That is a substantive, sharply formulated version of your hypothesis.
+
+### Why translating the whole classical proof is not enough
+
+Applying negative translation directly to a PA proof of \(E\) gives an HA proof of
+
+\[
+\neg\neg E,
+\]
+
+not necessarily of \(E\). The outer existential quantifier is where the double negation remains. Removing it would require an additional principle or an argument specific to this \(E\). This follows directly from the translation’s treatment of existential quantifiers. 
+
+### Once a certificate is known to exist, finding it is possible in principle
+
+Suppose we could establish that *some* particular program and bound have a PA certification. We could then enumerate PA proofs until finding such a certification.
+
+That search need not be remotely practical, but it would terminate. It would identify both the program and its bound.
+
+So your question about the **existence of a proof** really is central. Proof enumeration removes the subsequent search problem; it does not establish that the certificate being searched for exists.
+
+## 6. Can SAT’s special structure help?
+
+It can help under stronger assumptions. For example, suppose a classical proof establishes that **at least one member of an explicit finite list of polynomially clocked programs correctly decides SAT**, without identifying which one.
+
+We can construct a solver without choosing the correct member.
+
+For each candidate, use the usual SAT search-to-decision reduction to try to construct a satisfying assignment. This reduction fixes variables one at a time, querying the candidate on the resulting formulas. A correct decision procedure produces a satisfying assignment whenever one exists. 
+
+Run this process for every candidate, respecting their clocks, and check every proposed assignment. Accept if any assignment passes verification; otherwise reject.
+
+This works because a correct candidate guarantees a witness on every satisfiable input, while verification prevents an incorrect candidate from causing acceptance of an unsatisfiable input. The finite list and explicit clocks give a polynomial bound for the combined algorithm.
+
+Thus, **a proof need not identify which of several candidates works in order to yield an explicit solver**. But a bare unbounded existential proof does not automatically give such a finite list.
+
+### What about Levin’s universal search?
+
+This is the most relevant algorithmic connection, but it has an important limitation.
+
+Levin-style universal search runs all programs in an interleaved schedule and checks the candidate solutions they produce. For SAT, it accepts only a verified satisfying assignment. If \(P=NP\), some program finds these assignments in polynomial time, so universal search also finds them in polynomial time whenever they exist. Levin describes the general optimal-search construction, and Aaronson discusses this particular \(P=NP\) consequence. 
+
+**The problem is unsatisfiable inputs.** No program can produce a satisfying assignment for them. Universal search alone gives no point at which it can safely conclude that none exists.
+
+An explicit, justified polynomial timeout would fix that: run universal search until the timeout, then reject if no witness appeared. But merely knowing classically that *some* polynomial bound exists does not provide that timeout.
+
+Likewise, running brute-force SAT alongside universal search guarantees termination, but does not guarantee polynomial running time on unsatisfiable inputs.
+
+Universal search therefore gets remarkably close to the intuition behind your argument—it avoids needing to identify the successful search program—but it does not automatically supply the full decision algorithm with a constructive time-bound proof.
+
+## 7. How this relates to the literature
+
+The closest proof-theoretic concepts are **numerical existence**, **witness extraction**, and **negative translation**. They distinguish exactly the three things at issue here: proving existence, certifying a particular witness, and converting classical certification into intuitionistic certification. Friedman’s paper and Avigad–Feferman’s chapter are useful starting points. 
+
+The possibility of a nonconstructive \(P=NP\) proof also appears explicitly in complexity-theory discussions. Aaronson’s survey has a section titled “The Constructivity Objection,” which discusses proving that an algorithm exists without knowing the algorithm. Cook’s official Clay problem description likewise discusses a possible nonconstructive route to \(P=NP\). Neither discussion, by itself, establishes that no alternative constructive proof could exist—the stronger issue you are raising. 
+
+The resulting assessment is:
+
+**Your original inference is not sound as a general inference from classical existence to constructive provability.** The consistency example demonstrates a genuine failure, not just an extraction difficulty.
+
+**Your weaker dichotomy is sound under the explicit-algorithm interpretation, with provability relative to a fixed theory.** Under the intuitionistic interpretation, it needs qualifications about the theory and the form of the certification.
+
+**There is a substantial positive result:** for PA and HA, a classically certified, fully specified program-and-polynomial-bound pair is enough for an intuitionistic proof. What remains is whether a PA proof of \(P=NP\) must yield such a certified pair.
+
+I have not established that last \(P=NP\)-specific implication or its negation. The sources establish the surrounding witness-extraction and translation results, but do not supply a resolution of that particular implication. The general counterexample is therefore a reason your argument needs another step—not a refutation of your stronger hypothesis.
+
+========================================
+
+--- User ---
+
+Please list all statements which you believe you have a proof sketch for, and then list all statements which you believe to be interesting open problems. For the former, provide a terse proof sketch for each.
+
+--- Assistant ---
+
+I will use **“constructive proof” to mean a proof in Heyting arithmetic (HA)**, and compare it with classical Peano arithmetic (PA). This fixes both the axioms and the meaning of “provable.”
+
+Let \(w=(e,c,k)\) encode a program and a polynomial bound. Define
+
+\[
+C(w):=\forall x\,R(w,x),
+\]
+
+where \(R(w,x)\) checks that program \(e\) correctly decides SAT on input \(x\) within \(c(|x|+1)^k\) steps. Write
+
+\[
+E:=\exists w\,C(w)
+\]
+
+for this formulation of \(P=NP\). A **certificate** below means a proof of \(C(\overline w)\) for a particular numeral \(\overline w\): **both the program and its bound are specified.**
+
+## I. Statements for which I have proof sketches
+
+### 1. \(P=NP\) has a \(\Sigma^0_2\) formulation; each fixed certificate is \(\Pi^0_1\)
+
+**Statement.** \(E\) expresses \(P=NP\), with \(R\) primitive recursive. Thus \(E\) has the form \(\exists w\forall x\,R(w,x)\), whereas a fixed certification \(C(\overline w)\) has the form \(\forall x\,R(\overline w,x)\).
+
+**Sketch.** Check the bounded execution and compare its answer with exhaustive SAT evaluation. Both checks are primitive recursive. SAT’s NP-completeness supplies the equivalence with \(P=NP\). Here the hierarchy superscripts refer to the **arithmetical hierarchy**, not the polynomial hierarchy. 
+
+### 2. HA has the numerical existence property
+
+**Statement.** For any formula \(A(n)\) with no other free variables,
+
+\[
+\mathrm{HA}\vdash\exists n\,A(n)
+\quad\Longrightarrow\quad
+\exists n\in\mathbb N\;\bigl(\mathrm{HA}\vdash A(\overline n)\bigr).
+\]
+
+**Sketch.** Normalize the intuitionistic arithmetic derivation. A closed existential proof yields a witness and a derivation of its instance; evaluating the witness gives a numeral. Realizability provides another standard proof of this property. 
+
+### 3. A fully specified PA certificate can be converted into an HA certificate
+
+**Statement.** For every particular \(w\),
+
+\[
+\mathrm{PA}\vdash C(\overline w)
+\quad\Longleftrightarrow\quad
+\mathrm{HA}\vdash C(\overline w).
+\]
+
+**Sketch.** Gödel–Gentzen negative translation converts a PA proof into an HA proof of the translated formula. For this universal statement with a primitive-recursive matrix, HA proves equivalence with the original formula. The reverse direction holds because every HA proof is also a PA proof. 
+
+### 4. Constructive provability is equivalent to the existence of a fully specified classical certificate
+
+**Statement.**
+
+\[
+\boxed{
+\mathrm{HA}\vdash E
+\quad\Longleftrightarrow\quad
+\exists w\in\mathbb N\;\bigl(\mathrm{PA}\vdash C(\overline w)\bigr).
+}
+\]
+
+**Sketch.** Left to right: apply statement 2 and regard the resulting HA proof as a PA proof. Right to left: apply statement 3, then introduce the existential quantifier.
+
+**Corollary: a precise version of your weaker dichotomy.** At the classical metalevel, either HA proves \(E\), or PA certifies no particular program-and-bound pair. Apply excluded middle to the right-hand side of the equivalence.
+
+The premise \(\mathrm{PA}\vdash E\) is unnecessary for that dichotomy. Also, **“no fully specified certificate” is narrower than “no program can be proved to have some polynomial bound.”** Statement 10 illustrates the distinction.
+
+### 5. A classical proof of \(E\) is equivalent to a constructive proof of \(\neg\neg E\)
+
+**Statement.**
+
+\[
+\mathrm{PA}\vdash E
+\quad\Longleftrightarrow\quad
+\mathrm{HA}\vdash\neg\neg E.
+\]
+
+**Sketch.** Negative translation sends \(E=\exists w\,C(w)\) to a formula HA-equivalent to \(\neg\neg E\), because \(C(w)\) is equivalent to its own translation. Conversely, PA accepts the HA proof and removes the double negation. 
+
+This does **not** establish \(\mathrm{HA}\vdash E\).
+
+### 6. Classical existential provability need not yield any provable instance—even at this quantifier complexity
+
+**Statement.** Assuming PA is consistent, there is a primitive-recursive \(S(n,m)\) such that
+
+\[
+\mathrm{PA}\vdash\exists n\forall m\,S(n,m),
+\]
+
+but, for every standard \(n\),
+
+\[
+\mathrm{PA}\nvdash\forall m\,S(\overline n,m).
+\]
+
+Consequently, HA does not prove that existential statement.
+
+**Sketch.** Let \(B(p)\) mean that \(p\) is a PA proof of a contradiction, and define
+
+\[
+S(n,m)=
+\begin{cases}
+\neg B(m),&n=0,\\
+B(n-1),&n>0.
+\end{cases}
+\]
+
+PA proves the existential statement by cases: either a contradiction proof exists, supplying \(n=p+1\), or none exists, supplying \(n=0\).
+
+The instance \(n=0\) asserts \(\operatorname{Con}(\mathrm{PA})\), which PA cannot prove by Gödel’s second incompleteness theorem. Each particular positive instance is refutable by checking that finite purported proof. HA’s numerical existence property then rules out an HA proof of the existential statement. 
+
+This refutes the **general inference**, not its specialization to \(P=NP\).
+
+### 7. An explicit finite list of candidate certificates suffices
+
+**Statement.** Suppose \(w_1,\ldots,w_r\) are explicit program-and-bound pairs and
+
+\[
+\mathrm{PA}\vdash C(\overline w_1)\lor\cdots\lor C(\overline w_r).
+\]
+
+Then one can construct a particular \(w_*\) such that
+
+\[
+\mathrm{PA}\vdash C(\overline w_*),
+\]
+
+and hence \(\mathrm{HA}\vdash E\).
+
+**Sketch.** Clock each candidate using its specified bound. Use each as a decision subroutine in SAT’s search-to-decision reduction, producing a proposed satisfying assignment. Accept exactly when some proposed assignment verifies.
+
+A correct candidate finds a witness on every satisfiable input; verification prevents false acceptance on unsatisfiable inputs. The finite list and explicit clocks give an explicit polynomial bound. The construction is justified in PA under every disjunct, so PA proves its certification. 
+
+This avoids having to identify **which candidate** works.
+
+### 8. Once a certificate is known to exist, it can be found effectively
+
+**Statement.** If some \(w\) has a PA certificate, a computable search can find both \(w\) and its certificate.
+
+**Sketch.** Enumerate PA proofs and inspect their conclusions for statements \(C(\overline w)\). The search terminates under the stated hypothesis. Apply statement 3 afterward.
+
+**Corollary.** For this fixed \(E\), the implication
+
+\[
+\mathrm{PA}\vdash E\Longrightarrow\mathrm{HA}\vdash E
+\]
+
+would also suffice for a computable procedure that converts any supplied PA proof of \(E\) into an HA proof: simply search for the HA proof. No efficiency claim follows.
+
+Thus **mere computability of extraction is not a separate obstacle once existence of the required proof is established**.
+
+### 9. Universal search gives an explicit polynomial-time witness finder conditional on \(P=NP\), but not by itself a SAT decider
+
+**Statement.** There is an explicit program \(U\) that searches for satisfying assignments and, if \(P=NP\), finds one in polynomial time on every satisfiable input. On unsatisfiable inputs, this search does not terminate.
+
+**Sketch.** Interleave all programs and verify their proposed assignments. Under \(P=NP\), one program finds assignments in polynomial time; a suitable interleaving incurs only polynomial overhead relative to that fixed program. No proposed assignment verifies on an unsatisfiable input. 
+
+**Corollary.** An explicit, justified polynomial bound on the successful searches would yield a full SAT decider: reject when that timeout expires. A bare assertion that some such bound exists does not specify the timeout.
+
+### 10. Even a named program can be provably polynomial-time without having any provable particular polynomial bound
+
+This is an additional counterexample that sharpens the bound issue.
+
+**Statement.** Assuming PA is consistent, there is an explicit, PA-provably total program \(M\) such that PA proves
+
+\[
+\exists c,k\;\forall x\quad
+\operatorname{time}_M(x)\le c(|x|+1)^k,
+\]
+
+but proves no instance with particular numerical \(c,k\).
+
+**Sketch.** On input of length \(n\), check all codes \(p\le n\) for PA contradiction proofs. If none exists, halt. Otherwise let \(p\) be the least such code, waste at least \((n+2)^{p+1}\) steps, and halt.
+
+PA proves polynomial runtime by classical cases. With no contradiction proof, the checking overhead is polynomial. With a least contradiction proof \(p\), the eventual exponent is fixed by \(p\).
+
+A proof of any particular polynomial bound would exclude all sufficiently large least-proof codes. PA can separately exclude the finitely many smaller codes by direct checking, using our consistency assumption externally. The bound proof would therefore yield a PA proof of \(\operatorname{Con}(\mathrm{PA})\), contradicting the second incompleteness theorem.
+
+The program can always return zero, so its correctness for a trivial decision problem is unproblematic. **This is an obstruction to certifying that program’s bound, not to finding another efficient program for the same problem.**
+
+## II. Interesting unresolved questions
+
+**I have not established that all the exact formulations below are recognized open problems in the literature.** They are the unresolved questions from this analysis. The sources discuss related constructivity and independence questions, but do not settle these precise formulations. 
+
+### Q1. Does the classical-to-constructive implication hold specifically for \(P=NP\)?
+
+\[
+\boxed{
+\mathrm{PA}\vdash E
+\quad\Longrightarrow\quad
+\mathrm{HA}\vdash E\;?
+}
+\]
+
+Equivalently, by statement 4:
+
+\[
+\mathrm{PA}\vdash\exists w\,C(w)
+\quad\Longrightarrow\quad
+\exists w\;\bigl(\mathrm{PA}\vdash C(\overline w)\bigr)\;?
+\]
+
+**This is the central formulation of your hypothesis.** Statement 6 shows why general witness extraction does not settle it; statement 7 identifies one sufficient intermediate result.
+
+Under PA soundness, \(P\ne NP\) would make this implication vacuously true. The useful target is therefore a proof that does not first resolve \(P\) versus \(NP\).
+
+### Q2. Can HA itself eliminate the double negation for this particular statement?
+
+\[
+\boxed{
+\mathrm{HA}\vdash\neg\neg E\to E\;?
+}
+\]
+
+A positive answer would resolve Q1 by statement 5.
+
+This asks for a **single implication proved inside HA**, rather than an external implication between the existence of PA and HA proofs. It is therefore a stronger sufficient target, not merely another notation for Q1.
+
+### Q3. Does the truth of \(P=NP\) already guarantee a certifiable solver?
+
+\[
+\boxed{
+\mathbb N\models E
+\quad\Longrightarrow\quad
+\exists w\;\bigl(\mathrm{PA}\vdash C(\overline w)\bigr)\;?
+}
+\]
+
+Equivalently, by statement 4:
+
+> Could \(P=NP\) be true while HA does not prove it?
+
+Unlike Q1, this question does **not** assume that PA proves \(P=NP\). Under PA soundness, a positive answer would imply Q1, but would establish more.
+
+### Q4. Can we exhibit an always-correct SAT decider whose polynomial runtime follows from \(P=NP\)?
+
+More precisely, can we construct a particular program \(U\), prove its total correctness in PA, and prove
+
+\[
+\mathrm{PA}\vdash E\to\operatorname{PolyTime}(U),
+\]
+
+where \(\operatorname{PolyTime}(U)\) still existentially quantifies over the polynomial bound?
+
+This asks whether one can overcome universal search’s rejecting-input problem **without identifying the hypothetical polynomial solver**. Gasarch explicitly posed a closely related question about eliminating all errors from a conditional SAT algorithm. I have not verified its current resolution status. 
+
+A positive answer would identify a program, but would **not by itself resolve Q1**: the polynomial bound could remain existential, as statement 10 warns.
+
+========================================
+
+--- User ---
+
+Attempt to find proof sketches or disproof sketches for any of the open questions. Use your judgment as to what seems most tractable and where to spend your effort. Where possible, share reasoning across the statements.
+
+--- Assistant ---
+
+**The strongest progress is an oracle-relative counterexample construction:** assuming PA is consistent, it gives a primitive-recursively defined oracle \(A\) such that PA proves \(P^A=NP^A\), yet PA cannot certify **any particular program** as a polynomial-time solver for \(\mathrm{SAT}^A\)—even when its polynomial bound is left existential.
+
+That would refute the corresponding oracle-relative versions of all four questions. It does **not** refute your hypothesis about ordinary \(P=NP\).
+
+I also obtained an exact characterization of Q2 and a conditional obstruction to it for ordinary SAT. I present these first, then the oracle construction. The proof-theoretic tools and underlying oracle diagonalization are established results; the combined, proof-sensitive oracle construction below is my proposed proof sketch. I have not mechanically formalized it or established whether that exact construction already appears in the literature.
+
+## 1. Q2 is equivalent to conditionally certifying one fixed program and bound
+
+Keep our notation:
+
+\[
+C(w)=\forall x\,R(w,x),\qquad E=\exists w\,C(w),
+\]
+
+where \(w=(e,c,k)\) specifies a program and an explicit polynomial bound.
+
+Recall Q2:
+
+\[
+\mathrm{HA}\vdash\neg\neg E\to E\;?
+\]
+
+### Result
+
+\[
+\boxed{
+\mathrm{HA}\vdash\neg\neg E\to E
+\quad\Longleftrightarrow\quad
+\exists w\in\mathbb N\;
+\bigl(\mathrm{PA}\vdash E\to C(\overline w)\bigr).
+}
+\tag{1}
+\]
+
+In words:
+
+> HA can eliminate the double negation for \(P=NP\) exactly when some particular program and particular polynomial bound can be certified in PA under the assumption \(P=NP\).
+
+This is stronger than identifying a program whose bound remains existential.
+
+### Proof sketch
+
+**Forward.** HA has a witness-extraction rule for implications with a closed negative premise. In the form needed here:
+
+\[
+\mathrm{HA}\vdash H\to\exists w\,A(w)
+\quad\Longrightarrow\quad
+\text{some numeral }\overline w\text{ satisfies }
+\mathrm{HA}\vdash H\to A(\overline w).
+\]
+
+This follows from independence of premise together with numerical witness extraction. Technically, we can write the premise \(\neg\neg E\) as the equivalent existential-free formula \(\neg\forall w\,\neg C(w)\), so the standard restricted rule applies. 
+
+Applying the rule to an HA proof of \(\neg\neg E\to E\) gives a particular \(w\) with
+
+\[
+\mathrm{HA}\vdash\neg\neg E\to C(\overline w).
+\]
+
+PA accepts that proof and proves \(E\to\neg\neg E\), giving the right-hand side of (1).
+
+**Backward.** Suppose PA proves \(E\to C(\overline w)\). Negative translation gives HA a proof of
+
+\[
+\neg\neg E\to C(\overline w),
+\]
+
+because \(C(\overline w)\), a universal statement with a decidable matrix, is equivalent to its negative translation. Existential introduction then gives \(\neg\neg E\to E\). 
+
+### What this changes
+
+Q2 initially looks like a question about removing a logical wrapper. Equation (1) shows that it asks for something concrete:
+
+> Find a single, fully specified polynomial-time candidate that PA can prove succeeds whenever any polynomial-time SAT solver exists.
+
+The candidate does not get to depend on which hypothetical solver establishes \(P=NP\).
+
+This also explains why universal search does not immediately establish Q2: even a fixed search program leaves us needing a **fixed, conditionally justified timeout**.
+
+## 2. A conditional disproof of Q2
+
+Equation (1) gives the following sharper result.
+
+### Result
+
+Assuming \(P\ne NP\) is true,
+
+\[
+\boxed{
+\mathrm{HA}\vdash\neg\neg E\to E
+\quad\Longleftrightarrow\quad
+\mathrm{PA}\vdash\neg E.
+}
+\tag{2}
+\]
+
+Thus:
+
+> **If \(P\ne NP\) is true but unprovable in PA, then Q2 has a negative answer.**
+
+This is conditional; I have not established its premise.
+
+### Proof sketch
+
+Suppose \(E\) is false and HA proves its stability. By (1), some particular \(w\) satisfies
+
+\[
+\mathrm{PA}\vdash E\to C(\overline w).
+\]
+
+Since \(E\) is false, that particular candidate must fail on some particular input \(x\):
+
+\[
+\neg R(w,x).
+\]
+
+That failure is a finite computation. PA can verify it and therefore prove
+
+\[
+\neg C(\overline w).
+\]
+
+Combining the two proofs gives \(\mathrm{PA}\vdash\neg E\).
+
+Conversely, a PA proof of \(\neg E\) negative-translates to an HA proof of \(\neg E\). From that, HA proves \(\neg\neg E\to E\) by contradiction.
+
+### Relationship to Q1
+
+This distinguishes Q2 from Q1 when no PA proof of \(E\) is available. Under PA soundness, a false \(E\) makes Q1’s implication vacuously true; it does not automatically make Q2 true.
+
+However, **once we assume that PA actually proves \(E\), Q1 and Q2 stand or fall together**. Negative translation supplies \(\mathrm{HA}\vdash\neg\neg E\), so Q2 yields \(\mathrm{HA}\vdash E\). Conversely, an HA proof of \(E\) immediately gives an HA proof of \(\neg\neg E\to E\).
+
+---
+
+## 3. A shared counterexample construction for the oracle-relative questions
+
+The next construction preserves the complexity-theoretic form of the problem, rather than replacing \(P=NP\) with an arbitrary existential sentence.
+
+An oracle machine can ask whether a string belongs to a fixed set \(A\). Let \(\mathrm{SAT}^A\) be satisfiability for Boolean circuits that may contain oracle gates. Write
+
+\[
+\Psi_A(e)
+\]
+
+for:
+
+> Oracle program \(e\) correctly decides \(\mathrm{SAT}^A\) within some polynomial bound.
+
+Thus
+
+\[
+\Psi_A(e)=\exists c,k\,C_A(e,c,k),
+\qquad
+E_A=\exists e\,\Psi_A(e).
+\]
+
+Here \(E_A\) expresses \(P^A=NP^A\). Importantly, \(\Psi_A(\overline e)\) specifies **only the program**, not its polynomial bound.
+
+### Proposed result
+
+Assuming PA is consistent, there is a primitive-recursively presented oracle \(A\) such that
+
+\[
+\boxed{
+\mathrm{PA}\vdash E_A,
+\qquad
+\text{but for every standard }e,\quad
+\mathrm{PA}\nvdash\Psi_A(\overline e).
+}
+\tag{3}
+\]
+
+The second clause is stronger than the absence of a fully specified program-and-bound certificate.
+
+The construction combines an oracle diagonalization with self-reference about PA proofs.
+
+### 3.1. The computational ingredient: defeat one program while preserving the collapse
+
+Fortnow proved that no fixed oracle machine correctly solves \(\mathrm{SAT}^A\) in polynomial time for every oracle satisfying \(P^A=NP^A\). The following is the diagonal step behind that result. 
+
+Take
+
+\[
+B=\{0x:x\in\mathrm{TQBF}\},
+\]
+
+where \(\mathrm{TQBF}\) contains the true quantified Boolean formulas. This oracle satisfies \(P^B=NP^B\).
+
+For a program \(e\) and threshold \(N\), consider inputs
+
+\[
+\phi_n:\quad \exists z\in\{0,1\}^n\; A(1z),
+\]
+
+and look for the first \(n\ge N\) on which \(e^B(\phi_n)\) halts in fewer than \(2^n\) steps.
+
+If none exists, keep \(B\): the program is not polynomial-time. If the first fast run accepts, keep \(B\): its answer is wrong. If it rejects, add one unqueried string \(1z\) of length \(n+1\). The computation remains unchanged, but its answer becomes wrong. Adding one string preserves the collapse. 
+
+Call the resulting oracle \(B_{e,N}\).
+
+### 3.2. Make that oracle decidable without waiting forever
+
+For the proof-sensitive construction, two implementation details matter.
+
+First, \(B_{e,N}\) agrees with \(B\) on all strings shorter than \(N\).
+
+Second, we can make the family \(B_{e,N}\) **uniformly primitive recursive**, despite the phrase “look for the first \(n\).”
+
+To answer whether a string \(y\) belongs to \(B_{e,N}\), search only
+
+\[
+N\le n<|y|.
+\]
+
+Each search step is a bounded simulation. If the first fast run exists beyond that range, its possible exceptional string is longer than \(y\), so it cannot affect the answer for \(y\).
+
+Consequently, this is a bounded computation, not an algorithm that waits indefinitely to discover whether a fast run exists.
+
+The argument can be formalized in PA to give, for each specified \(e,N\),
+
+\[
+\mathrm{PA}\vdash E_{B_{e,N}},
+\qquad
+\mathrm{PA}\vdash\neg\Psi_{B_{e,N}}(\overline e).
+\tag{4}
+\]
+
+For the second statement, PA reasons by cases. Either no fast run exists, excluding every polynomial bound, or a first fast run exists and supplies a wrong answer. For the first statement, PA proves that the oracle is \(B\) with at most one additional string and applies the usual finite-exception simulation.
+
+Thus we have a uniform construction that defeats a chosen program while retaining a classically provable collapse.
+
+### 3.3. Choose the program by looking for a proof about the oracle itself
+
+We now arrange for \(A\) to defeat the first program that PA certifies **for \(A\)**.
+
+Informally, its membership algorithm is:
+
+> On input \(y\), inspect all proof codes \(p\le |y|\). Look for a PA proof of \(\Psi_A(\overline e)\), for any program \(e\).  
+> If none appears, answer according to \(B\).  
+> Otherwise, let \(p\) be the least such proof code and \(e\) its certified program. Answer according to \(B_{e,p}\).
+
+This refers to the syntax of its own definition, but does not recursively evaluate itself. Checking whether a finite string is a PA proof with a specified kind of conclusion is a syntactic computation.
+
+The parameterized diagonal lemma supplies such a self-referential definition. Since the proof search is bounded and the oracle family from the preceding step is primitive recursive, the resulting predicate can be given a primitive-recursive presentation, with the defining equivalence provable in arithmetic. The standard fixed-point machinery is described in Avigad’s treatment of the diagonal lemma. 
+
+**The bound \(p\le |y|\) is essential.** We are not waiting for a proof to appear.
+
+### 3.4. PA proves \(P^A=NP^A\)
+
+PA can reason classically by cases.
+
+**No certification proof exists.** Then the definition gives \(A=B\), hence \(E_A\).
+
+**A certification proof exists.** Let \(p\) be its least code, certifying program \(e\). Then
+
+\[
+A=B_{e,p}.
+\]
+
+To check this equality, consider any string \(y\). When \(|y|\ge p\), the bounded proof search finds \(p\). When \(|y|<p\), the search does not find it—but \(B_{e,p}\) agrees with \(B\) on those short strings anyway.
+
+Equation (4) now gives \(E_A\).
+
+Therefore,
+
+\[
+\mathrm{PA}\vdash E_A.
+\]
+
+This proof does not need to decide which case holds, identify the least proof code, or supply the resulting solver’s source code.
+
+### 3.5. No particular program can have a PA certification
+
+Now assume PA is consistent.
+
+Suppose some actual PA proof of \(\Psi_A(\overline e)\) exists, and choose the least such proof code \(p\).
+
+Because \(p\) is a particular finite number, PA can check its syntax and check every smaller code. It can therefore prove that \(p\) is the first certification proof. The defining equation then gives a PA proof of
+
+\[
+A=B_{e,p}.
+\]
+
+But the diagonal construction gives
+
+\[
+\mathrm{PA}\vdash\neg\Psi_{B_{e,p}}(\overline e).
+\]
+
+Substituting the oracle equality yields
+
+\[
+\mathrm{PA}\vdash\neg\Psi_A(\overline e).
+\]
+
+The supposed proof \(p\) proves the opposite. This contradicts consistency.
+
+Hence no such proof exists.
+
+**Only consistency is used here, not a blanket assumption that every PA theorem is true.** The argument turns a hypothetical certification proof into a PA proof of its negation.
+
+### 3.6. Consequences for all four questions
+
+This one construction supplies the following oracle-relative conclusions.
+
+**Q1 fails.** PA proves \(E_A\), but HA cannot prove it. An HA proof would, by the numerical existence property, supply a particular program \(e\) and an HA proof of \(\Psi_A(\overline e)\). That would also be a PA proof, contradicting (3). 
+
+**Q2 fails.** Negative translation gives an HA proof of \(\neg\neg E_A\). An HA proof of \(\neg\neg E_A\to E_A\) would therefore yield the impossible HA proof of \(E_A\).
+
+**Q3 fails.** The collapse is true in the standard model, yet no particular program has a PA certification. Indeed, under consistency no certification proof ever appears, so the constructed oracle is actually \(B\).
+
+**Q4 fails in its PA-certification form.** Suppose a particular \(U\) had a PA proof of unconditional correctness for \(\mathrm{SAT}^A\), together with a PA proof of
+
+\[
+E_A\to\operatorname{PolyTime}(U).
+\]
+
+Since PA already proves \(E_A\), those proofs would certify \(\Psi_A(\overline U)\), again contradicting (3).
+
+This last conclusion permits the program to be chosen specifically for the constructed oracle. It is therefore a proof-sensitive strengthening of the obstacle to choosing one universal machine for all oracles.
+
+### 3.7. What the construction does—and does not—show
+
+There are two important boundaries.
+
+**The presentation of the oracle matters.** Under consistency, \(A\) is extensionally equal to the familiar oracle \(B\). But PA cannot prove that equality for this presentation of \(A\): doing so would transfer a known certified solver for \(B\) and contradict the construction.
+
+The obstruction is therefore not that the collapse lacks actual algorithms. It is that PA cannot justify the identification needed to certify one.
+
+**Oracle computation is not ordinary computation.** Oracle-machine running time counts a query as an oracle operation; it does not charge for computing the primitive-recursive definition of \(A\). Replacing those queries with ordinary computations can destroy the polynomial bound.
+
+Consequently, we cannot erase the superscript \(A\) and obtain a counterexample for ordinary SAT.
+
+The part of this proposed theorem most worth independently checking is the formal implementation of the self-referential, primitive-recursive predicate and the uniform PA proofs in (4). The argument above explains how both should work; I have not supplied a complete formal derivation.
+
+---
+
+## 4. What a classical proof does let us extract
+
+There is also a positive result that helps explain why the straightforward proof-extraction approach stops short.
+
+Applied to a PA proof of
+
+\[
+\exists w\forall x\,R(w,x),
+\]
+
+Kreisel’s **no-counterexample interpretation** extracts a computable functional \(F\) satisfying
+
+\[
+\boxed{
+\forall g:\mathbb N\to\mathbb N,\qquad
+R\bigl(F(g),\,g(F(g))\bigr).
+}
+\tag{5}
+\]
+
+Here \(g(w)\) proposes a counterexample input for candidate \(w\); \(F\) produces a candidate that passes the proposed test. This is a specialization of the standard functional-interpretation result. 
+
+Equation (5) does **not** say
+
+\[
+\forall x\,R(F(g),x).
+\]
+
+The candidate depends on the challenger \(g\), and the guarantee concerns its challenged input.
+
+One might try to choose \(g(w)\) as the first input on which \(w\) fails. But that search does not terminate when \(w\) is globally correct. It therefore fails to provide the total challenger required by (5).
+
+This locates a shared obstruction:
+
+> Classical proof extraction can produce a candidate that defeats each supplied challenge without producing one candidate certified against every challenge.
+
+Our earlier finite-list construction would overcome this for SAT if we could obtain an explicit, fixed finite list containing a correct candidate. Equation (5) does not by itself provide such a list or a bound on the range of \(F\).
+
+## 5. Updated status
+
+| Question | Progress from this attempt |
+|---|---|
+| **Q1: PA-provable \(P=NP\) implies HA-provable \(P=NP\)?** | No resolution for ordinary SAT. The proposed arithmetized oracle construction gives a counterexample to the corresponding oracle-relative claim. |
+| **Q2: HA proves \(\neg\neg E\to E\)?** | Equivalent to PA conditionally certifying one fixed program-and-bound pair. If \(P\ne NP\) is true, Q2 holds exactly when PA proves \(P\ne NP\). |
+| **Q3: True \(P=NP\) implies a PA-certifiable solver exists?** | No resolution for ordinary SAT. The same oracle construction separates true collapse from certification of every particular program. |
+| **Q4: An unconditionally correct, PA-verified decider whose polynomial runtime follows from \(P=NP\)?** | Fortnow rules out a uniform oracle-machine solution. The proposed construction also blocks PA-certified solutions for one specifically presented oracle. |
+
+The principal conclusion is that **the missing step is not just finding an algorithm or exposing its polynomial bound**. In the oracle construction, PA proves that an efficient solver exists but cannot certify any named solver even with an unnamed bound. A positive answer for ordinary SAT must use something beyond the generic existence argument, standard witness extraction, and the oracle-compatible structure exploited here.
+
+========================================
+
+--- User ---
+
+For each statement, formulate it in Lean 4. Where possible, build on existing definitions from external libraries like the Lean standard library, Mathlib, Cslib, etc.
+
+--- Assistant ---
+
+[Download the Lean 4 formulations]([attachment unavailable])
+
+The package covers **I.1–I.10, Q1–Q4, and the subsequent stability, oracle, and effective-extraction statements**, with a declaration map connecting each claim to its Lean definition.
+
+For direct inspection, see the [single-file arithmetic and metatheoretic formulation]([attachment unavailable]), the [CSLib computational definitions]([attachment unavailable]), and the [README and declaration map]([attachment unavailable]).
+
+**These are statement formulations, not completed proofs, and I have not compiled them.** The proof-theory layer uses actual first-order syntax and derivations. The SAT arithmetization, proof coding, and oracle semantics remain explicit, uninstantiated interfaces. Consequently, this is not yet a closed, end-to-end formalization about one fully implemented SAT encoding. No claim is introduced as a new `axiom`, and the files contain no `sorry` proof holes.
+
+## 1. Foundations reused
+
+The main choice was to use **Foundation** for the object-level logic, rather than approximate PA and HA with arbitrary predicates on Lean propositions.
+
+| Component | Implementation |
+|---|---|
+| Arithmetic formulas, terms, quantifiers, and substitution | Foundation’s first-order syntax, including its separate intuitionistic syntax.  |
+| Classical Peano arithmetic | Foundation’s `Arithmetic.Peano` theory and classical proof type.  |
+| Heyting arithmetic | An explicit local HA axiom presentation using Foundation’s `Theoryᵢ.Proof` and LJ calculus. Equivalence with other HA presentations remains a proof obligation.  |
+| Negative translation | Foundation already supplies first-order Gödel–Gentzen translation infrastructure. The SAT-specific consequences are formulated separately.  |
+| Effective programs and proof transformations | Mathlib’s `Nat.Partrec.Code`, rather than arbitrary Lean functions. |
+| Computational complexity semantics | CSLib’s finite-state multi-tape Turing machines and propositional syntax.  |
+
+The two library revisions inspected use different Lean versions: Foundation uses **4.34.0**, while CSLib uses **4.35.0-rc4**. I therefore provided separate, pinned Lake projects rather than claiming that the current revisions build together. 
+
+## 2. The distinction between truth, classical proof, and constructive proof
+
+The central aliases use **actual object-calculus proof types**:
+
+```lean
+abbrev PAProof (p : Sentence) :=
+  FFL.FirstOrder.Theory.Proof Arithmetic.Peano (toClassical p)
+
+abbrev HAProof (p : Sentence) :=
+  FFL.FirstOrder.Theoryᵢ.Proof Heyting.theory p
+
+def PA (p : Sentence) : Prop :=
+  Nonempty (PAProof p)
+
+def HA (p : Sentence) : Prop :=
+  Nonempty (HAProof p)
+
+def ConPA : Prop :=
+  ¬ PA .falsum
+```
+
+Here `Sentence` is Foundation’s intuitionistic arithmetic syntax, **not Lean’s `Prop`**. `TrueN p` separately interprets a sentence in the standard natural numbers.
+
+This makes the distinction between these expressions substantive:
+
+```lean
+PA S.E → HA S.E           -- An implication in Lean's metatheory.
+
+HA (.imp (dn S.E) S.E)    -- An HA proof of an object-language implication.
+```
+
+In particular, using Lean’s classical logic does not automatically prove the second statement.
+
+For a fixed intended SAT presentation `S`, the definitions distinguish:
+
+```lean
+S.C w        -- A particular program AND numerical polynomial bound.
+S.Psi e      -- A particular program; the bound remains existential.
+S.E          -- Some program and polynomial bound exist.
+```
+
+A witness is a triple encoded as:
+
+```lean
+abbrev Witness := Nat × (Nat × Nat)
+--                    program, coefficient, exponent
+```
+
+The polynomial is `c * (n + 1)^k`, where `n` is the **length of the input word**, not the numerical value of its encoding.
+
+## 3. The original ten statements
+
+Each claim is a named proposition definition. For example:
+
+```lean
+def I03_FixedCertificate (S : Presentation) : Prop :=
+  ∀ w : Witness, PA (S.C w) ↔ HA (S.C w)
+```
+
+This defines what the claim says; it does not assert that the claim holds.
+
+The complete declarations are in [`Statements.lean`]([attachment unavailable]).
+
+| Earlier statement | Lean declaration |
+|---|---|
+| **I.1.** Primitive-recursive matrix and the existential/universal formulation | `I01_NormalForm` |
+| **I.1.** Equivalence with actual Σ₂/Π₁ arithmetic formulas | `I01_HierarchyNormalization` |
+| **I.2.** HA’s numerical existence property | `I02_NumericalExistence` |
+| **I.3.** PA/HA agreement on fixed certificates; effective conversion | `I03_FixedCertificate`, `I03_EffectiveCertificateTranslation` |
+| **I.4.** HA proves \(E\) iff PA certifies a particular pair; weaker dichotomy | `I04_ConstructivityIffCertificate`, `I04_Dichotomy` |
+| **I.5.** PA proves \(E\) iff HA proves \(\neg\neg E\) | `I05_NegativeTranslation` |
+| **I.6.** Classical existential theorem with no provable instance | `I06_GeneralCounterexample`, `I06_SpecificCounterexample` |
+| **I.7.** Combining a finite list of candidates | `I07_FiniteCandidates`, `I07_EffectiveFiniteCandidates` |
+| **I.8.** Effective certificate search and proof conversion | `I08_ProofSearch`, `I08_ProofTransformation` |
+| **I.9.** Universal positive-instance search and the timeout consequence | `I09_UniversalPositiveSearch`, `N04_UniversalWitnessSearch`, `N05_TimeoutIsCorrect` |
+| **I.10.** A named program with no provable particular polynomial bound | `I10_UnextractableBound` |
+
+For orientation, several central formulations are:
+
+```lean
+def I02_NumericalExistence : Prop :=
+  ∀ a : Formula 1,
+    HA (.exs a) → ∃ n : Nat, HA (inst a ![n])
+
+def I04_ConstructivityIffCertificate (S : Presentation) : Prop :=
+  HA S.E ↔ ∃ w : Witness, PA (S.C w)
+
+def I04_Dichotomy (S : Presentation) : Prop :=
+  HA S.E ∨ ∀ w : Witness, ¬ PA (S.C w)
+
+def I05_NegativeTranslation (S : Presentation) : Prop :=
+  PA S.E ↔ HA (dn S.E)
+
+def I07_FiniteCandidates (S : Presentation) : Prop :=
+  ∀ ws : List Witness,
+    PA (objDisjunction (ws.map S.C)) →
+      ∃ w : Witness, PA (S.C w)
+```
+
+The finite-list premise deliberately contains **one PA proof of an object-level disjunction**. Replacing it with a Lean disjunction of individual PA proofs would change the claim.
+
+I also separated primitive-recursive matrix normal form from syntactic hierarchy membership. `I01_HierarchyNormalization` requests equivalence with formulas in Foundation’s actual arithmetic hierarchy; it does not silently treat an arbitrary primitive-recursive predicate as a quantifier-free arithmetic formula. Foundation supplies the hierarchy definitions used here. 
+
+## 4. Q1–Q4
+
+The four questions translate as follows:
+
+```lean
+/-- Classical provability implies constructive provability. -/
+def Q1 (S : Presentation) : Prop :=
+  PA S.E → HA S.E
+
+/-- HA proves double-negation elimination for this sentence. -/
+def Q2 (S : Presentation) : Prop :=
+  HA (.imp (dn S.E) S.E)
+
+/-- Standard truth implies a PA-certifiable program-and-bound pair. -/
+def Q3 (S : Presentation) : Prop :=
+  TrueN S.E → ∃ w : Witness, PA (S.C w)
+
+/-- One fixed, PA-verified correct program is conditionally polynomial. -/
+def Q4 (S : Presentation) : Prop :=
+  ∃ u : Nat,
+    PA (S.Correct u) ∧
+    PA (.imp S.E (S.Polytime u))
+```
+
+In Q4, the same program `u` appears in both assertions. `S.Polytime u` still existentially quantifies over the polynomial bound.
+
+## 5. The subsequent stability and conditional-disproof statements
+
+These preserve the difference between **standard falsity** and **PA-provable refutation**:
+
+```lean
+/-- Equation (1) from the previous response. -/
+def R01_StabilityIffConditionalCertificate
+    (S : Presentation) : Prop :=
+  Q2 S ↔ ∃ w : Witness, PA (.imp S.E (S.C w))
+
+/-- Restricted extraction used in the forward direction. -/
+def R01_NegativePremiseRule (S : Presentation) : Prop :=
+  HA (.imp (dn S.E) S.E) →
+    ∃ w : Witness, HA (.imp (dn S.E) (S.C w))
+
+/-- Equation (2): assumes standard falsity, not a PA refutation. -/
+def R02_StabilityWhenFalse (S : Presentation) : Prop :=
+  ¬ TrueN S.E → (Q2 S ↔ PA (neg S.E))
+
+/-- The conditional obstruction to Q2. -/
+def R02_IndependentSeparationObstruction
+    (S : Presentation) : Prop :=
+  ¬ TrueN S.E → ¬ PA (neg S.E) → ¬ Q2 S
+
+/-- Equivalence once a classical proof is available. -/
+def R03_UnderClassicalProof (S : Presentation) : Prop :=
+  PA S.E → (HA S.E ↔ Q2 S)
+
+/-- A failed bounded computation can be refuted in PA. -/
+def R04_FiniteRefutation (S : Presentation) : Prop :=
+  ∀ w x,
+    S.computation.check w x = false →
+      PA (neg (S.C w))
+```
+
+These remain formulation targets, including the restricted extraction rule underlying the proposed equivalence.
+
+## 6. The oracle statements
+
+The oracle file retains both an oracle’s membership function and its **defining arithmetic formula**. It does not quotient oracle presentations by extensional equality.
+
+That is necessary to express the difference between:
+
+```lean
+SameExtension A B
+```
+
+and:
+
+```lean
+PA (sameOracleSentence A B)
+```
+
+The central proposed counterexample is:
+
+```lean
+def O05_ProofSensitiveCounterexample (O : Encoding) : Prop :=
+  ConPA → ∃ A : Presented,
+    PA ((O.problem A).E) ∧
+    ∀ e : Nat, ¬ PA ((O.problem A).Psi e)
+```
+
+The failure of all four relativized questions is formulated **for the same oracle**:
+
+```lean
+def O07_AllFourFailures (O : Encoding) : Prop :=
+  ConPA → ∃ A : Presented,
+    let S := O.problem A
+    TrueN S.E ∧
+    PA S.E ∧
+    (∀ e : Nat, ¬ PA (S.Psi e)) ∧
+    ¬ Q1 S ∧
+    ¬ Q2 S ∧
+    ¬ Q3 S ∧
+    ¬ Q4 S
+```
+
+The supporting statements are separately recorded in [`Oracle.lean`]([attachment unavailable]):
+
+| Claim | Declaration |
+|---|---|
+| Uniform primitive-recursive diagonal family | `O01_DiagonalFamily` |
+| Extensional bounded fixed point | `O02_BoundedFixedPoint` |
+| **PA-provable** fixed point | `O03_ProvableFixedPoint` |
+| Certification transport under provable oracle equality | `O04_ProvableEqualityTransport` |
+| Extension equals the baseline oracle | `O06_BaselineExtension` |
+| Extensional equality without PA-provable equality | `O08_ExtensionalButNotProvablyEqual` |
+| No uniform oracle solver | `O09_NoUniversalOracleSolver` |
+
+The bounded proof-trigger operation itself is defined. Its arithmetization and the claimed fixed-point theorem are not supplied as proofs.
+
+## 7. Effective extraction
+
+For the no-counterexample interpretation, quantifying over an arbitrary Lean function
+
+```lean
+F : (Nat → Nat) → Nat
+```
+
+would fail to express the claimed **computability**.
+
+Instead, [`Effective.lean`]([attachment unavailable]) defines a finite oracle interaction driven by a `Nat.Partrec.Code`. `Run controller g 0 w` means that this computable controller terminates with output `w` when it can query the total challenger `g`.
+
+The statement is:
+
+```lean
+def N01_NoCounterexampleInterpretation
+    (S : Presentation) : Prop :=
+  PA S.E →
+    ∃ controller : Nat.Partrec.Code,
+      ∀ g : Nat → Nat, ∃ w : Nat,
+        Run controller g 0 w ∧
+        S.computation.check (decodeWitness w) (g w) = true
+```
+
+The missing stronger conclusion is separately named:
+
+```lean
+def N03_ExtractGlobalCertificate (S : Presentation) : Prop :=
+  PA S.E → ∃ w : Witness, PA (S.C w)
+```
+
+Thus the formalization does not conflate “defeats every supplied challenger” with “produces a globally certified solver.”
+
+## 8. What remains before these are fully instantiated statements about SAT
+
+The package exposes three substantial boundaries.
+
+**Computation and arithmetic must be connected.** The CSLib module defines a concrete SAT language, finite-machine polynomial-time computation, and verifier-based NP. The arithmetic side needs a matching machine encoding, bounded evaluator, and formulas whose internal behavior PA and HA can verify. CSLib provides the machine and execution definitions used for the semantic side. 
+
+**Standard-model agreement is not enough for provability claims.** The interfaces record standard meanings, but an implementation must also establish the relevant PA/HA equivalences. Replacing an arithmetic formula by one that merely has the same truth value in ℕ can change the questions under investigation.
+
+**The source still needs elaboration and checking.** The archive includes pinned dependencies and build entry points, but no successful build has been run. In particular, the proposed oracle counterexample remains a precisely stated target—not a Lean-verified result.

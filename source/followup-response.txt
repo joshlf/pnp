@@ -1,0 +1,888 @@
+**The most useful progress is a way to avoid two of the largest proposed formalization tasks:** full HA witness extraction and syntactic self-reference in the oracle construction.
+
+A standard-root model argument appears sufficient for the witness-extraction consequences we actually need. Separately, a **consistency-triggered finite diagonalization** gives a simpler route to both an ordinary-language counterexample and the proposed oracle counterexample.
+
+These are mathematical proof sketches, not newly checked Lean results. The finite-stage oracle construction below is the most substantial new proposal and deserves independent checking, particularly where its computational properties become uniform PA theorems.
+
+## Priorities and outcomes
+
+I worked through the following targets, roughly from local extensions toward larger constructions.
+
+| Target | Progress |
+|---|---|
+| Factor out the finite-proof-code obstruction | A reusable lemma covers the slowdown, bounded-range, and new diagonalization arguments. |
+| Simplify the SAT certification predicate | Local self-reduction equations characterize SAT correctness and avoid exhaustive SAT evaluation inside each test. |
+| Avoid full HA numerical existence and negative-premise extraction | A standard-natural-number root with classical PA models as leaves supplies weaker—but sufficient—witness lemmas. |
+| Complete the arithmetic negative-translation bridge | The remaining proof reduces to explicit axiom translations, with induction translating to another induction instance. |
+| Complete I.10’s machine construction | A precise runtime contract connects clocked contradiction search to the already-checked numerical slowdown. |
+| Replace self-reference with a consistency switch | A proposed ordinary **finite language** has PA-provably existing polynomial solvers but no PA-certifiable named solver. |
+| Rebuild the oracle counterexample | Finite-stage diagonalization and a bounded-acceptance baseline remove the need for a self-referential membership definition. |
+| Revisit direct extraction for ordinary SAT | A provable finite candidate cover suffices; a computable finite-testing bound is impossible under \(P=NP\). |
+
+Throughout, let \(B(p)\) be the actual arithmetic predicate “\(p\) is a PA proof of contradiction.” For SAT, retain
+
+\[
+C(w)=\forall x\,R(w,x),\qquad E=\exists w\,C(w),
+\]
+
+with \(w\) specifying both a program and a numerical polynomial clock.
+
+---
+
+## 1. A reusable finite-obstruction lemma
+
+Several arguments have the same final step. It is worth formalizing that step once, directly over Foundation’s arithmetic proof relation.
+
+### Lemma
+
+Assume PA is consistent. Let \(P\) be an arithmetic sentence and \(K\) a particular standard natural number. If
+
+\[
+\mathrm{PA}\vdash
+P\to
+\left[
+(\exists p\,B(p))\to
+\exists p<K\,B(p)
+\right],
+\tag{1}
+\]
+
+then
+
+\[
+\mathrm{PA}\nvdash P.
+\]
+
+### Proof
+
+For each \(p<K\), consistency tells us that the particular alleged contradiction proof is invalid. The handoff already provides a PA refutation of every such individual proof-code claim.
+
+Combine those finitely many refutations into
+
+\[
+\mathrm{PA}\vdash\forall p<K\,\neg B(p).
+\]
+
+Equation (1) then gives
+
+\[
+\mathrm{PA}\vdash P\to\operatorname{Con}(\mathrm{PA}).
+\]
+
+A PA proof of \(P\) would therefore yield a PA proof of its own consistency, contrary to the second incompleteness theorem. The incompleteness theorem used here is the ordinary one for the specified arithmetic proof predicate. [Carnegie Mellon University](https://www.andrew.cmu.edu/user/avigad/Teaching/candi_notes.pdf)
+
+**Lean target:** the genuinely new local work is converting the available numeralwise refutations into a proof of a bounded universal statement. That should require only arithmetic induction or finite case analysis over the *particular numeral* \(K\).
+
+### Application: an extension of the no-counterexample example
+
+Use the I.6 matrix
+
+\[
+R(w,x)=
+\begin{cases}
+\neg B(x),&w=0,\\
+B(w-1),&w>0.
+\end{cases}
+\]
+
+Define a one-query controller
+
+\[
+F(g)=
+\begin{cases}
+g(0)+1,&B(g(0)),\\
+0,&\neg B(g(0)).
+\end{cases}
+\]
+
+It satisfies
+
+\[
+\forall g:\mathbb N\to\mathbb N,\quad
+R(F(g),g(F(g))).
+\]
+
+The proof is just the displayed case split. In the first case, the specification of the returned positive candidate is \(B(g(0))\), independent of the challenger’s next value. In the second, the returned zero passes its already-observed challenge.
+
+Under consistency, **this controller is extensionally constant zero**. Nevertheless, PA cannot certify any particular numerical upper bound on its outputs, even when restricted to constant challengers.
+
+Indeed, define the ordinary numerical function
+
+\[
+f(m)=
+\begin{cases}
+m+1,&B(m),\\
+0,&\neg B(m).
+\end{cases}
+\]
+
+For every standard \(K\),
+
+\[
+\boxed{
+\mathrm{PA}\nvdash\forall m\,f(m)\le K.
+}
+\tag{2}
+\]
+
+Such a bound would imply \(B(m)\to m<K\), and the finite-obstruction lemma applies.
+
+This strengthens the handoff’s earlier one-query example:
+
+> **Even an actually constant no-counterexample controller need not have a PA-provable finite range bound.**
+
+It does not formalize Kreisel’s extraction theorem. It gives a small, explicit test case showing why *actual* finite range and *provably* finite range must remain separate.
+
+---
+
+## 2. Replace exhaustive SAT checking with local consistency equations
+
+This is probably the cheapest useful extension to `FiniteSearch.lean`.
+
+For a candidate
+
+\[
+D_n:\mathrm{Formula}(n)\to\mathrm{Bool},
+\]
+
+define `LocalCorrect D` by two conditions:
+
+\[
+D_0(f)=\operatorname{eval}(f,\varnothing),
+\tag{3}
+\]
+
+and
+
+\[
+D_{n+1}(f)
+=
+D_n(f[0:=\mathrm{false}])
+\lor
+D_n(f[0:=\mathrm{true}]).
+\tag{4}
+\]
+
+### Result
+
+\[
+\boxed{
+\operatorname{LocalCorrect}(D)
+\quad\Longleftrightarrow\quad
+\forall n,f,\ D_n(f)=\operatorname{sat}(f).
+}
+\tag{5}
+\]
+
+### Proof
+
+The forward direction is induction on \(n\). Equation (3) is the base case; equation (4), the two induction hypotheses, and the definition of `sat` prove the successor case.
+
+The reverse direction follows by substituting `sat` and unfolding its definition.
+
+All ingredients already exist in the supplied source.
+
+### Why this matters for arithmetization
+
+For a program-and-clock pair \(w\), a local test can:
+
+- run the program on \(f\);
+- run it on the two restrictions;
+- require the bounded runs to halt with Boolean answers;
+- check equation (4).
+
+For zero-variable formulas, it checks equation (3).
+
+Thus a fixed certificate can be expressed using **three bounded machine runs and simple syntax operations**, rather than a bounded run compared against an exhaustive SAT computation.
+
+The universal local specification still proves full correctness by induction. This does not turn global verification into a decidable problem; it simplifies the individual decidable tests.
+
+Two conditions must survive the implementation:
+
+**Halting must be part of the test.** Otherwise the specification may certify a timeout-wrapped program rather than the originally named program.
+
+**The encoded size must account for the available variables.** The current `Formula n` development permits large \(n\) even for a tiny formula. Either include \(n\) appropriately in the size or use a dense-variable encoding. The existing `mass` measure alone is not yet a machine-input length theorem.
+
+Finally, replacing the old certificate requires a **PA/HA-provable equivalence**, not just agreement in \(\mathbb N\).
+
+---
+
+## 3. Obtain the needed witnesses without proving full HA numerical existence
+
+This is the highest-leverage change to the proof-theoretic plan.
+
+The construction uses the standard technique of adjoining a standard-natural-number root below Kripke models. Related root-adjoining arguments are used in the literature to establish existence properties for arithmetic theories. The specialization below needs only classical PA countermodels as terminal leaves. [arXiv](https://arxiv.org/pdf/2006.11910)
+
+### 3.1. The standard-root construction
+
+Take a nonempty family of classical PA models \(M_i\). Form a Kripke model with:
+
+- one root whose domain is the actual \(\mathbb N\);
+- one terminal leaf for each \(M_i\);
+- the usual numeral embedding \(\mathbb N\to M_i\).
+
+At a leaf, intuitionistic forcing agrees with classical satisfaction of the formula’s classical reading.
+
+The crucial claim is:
+
+\[
+\boxed{\text{The root forces HA.}}
+\tag{6}
+\]
+
+The important case is induction, so it should be proved explicitly rather than hidden in a generic model assumption.
+
+Suppose the root forces \(\phi(0)\) and
+
+\[
+\forall x\,(\phi(x)\to\phi(x+1)),
+\]
+
+with standard parameters. External induction on \(n\) proves that the root forces \(\phi(n)\) for every standard \(n\).
+
+But forcing \(\forall x\,\phi(x)\) also requires handling future, nonstandard elements. At each leaf, the persistent base and step assumptions hold; classical PA induction in that leaf therefore supplies \(\phi(a)\) for **every** element \(a\) of the leaf.
+
+That proves the universal conclusion at the root. Induction instances evaluated directly at leaves hold because the leaves model PA.
+
+### 3.2. A weaker existence property that is enough for I.4
+
+For an arithmetic formula \(A(n)\), write \(A^{\mathrm c}\) for its classical reading—not its negative translation.
+
+Then:
+
+\[
+\boxed{
+\mathrm{HA}\vdash\exists n\,A(n)
+\quad\Longrightarrow\quad
+\exists n\in\mathbb N\
+\mathrm{PA}\vdash A^{\mathrm c}(\overline n).
+}
+\tag{7}
+\]
+
+**Proof.** Suppose no standard instance has a PA proof. By classical completeness, for every \(n\) choose
+
+\[
+M_n\models\mathrm{PA}+\neg A^{\mathrm c}(\overline n).
+\]
+
+Build the standard-root model. The root cannot force \(A(\overline n)\): persistence would make its designated leaf \(M_n\) satisfy that formula. Therefore the root cannot force the existential, contradicting HA soundness. Classical completeness is the only completeness theorem needed here. [Carnegie Mellon University](https://www.andrew.cmu.edu/user/avigad/Teaching/candi_notes.pdf)
+
+This is weaker than HA’s full numerical existence property: the extracted instance is proved in **PA**, not necessarily HA.
+
+But it is exactly enough for the forward direction of I.4:
+
+\[
+\mathrm{HA}\vdash E
+\Longrightarrow
+\exists w\ \mathrm{PA}\vdash C(\overline w).
+\]
+
+Fixed-certificate negative translation supplies the reverse direction.
+
+### 3.3. A conditional version that bypasses negative-premise extraction
+
+For arbitrary closed arithmetic \(H\) and arbitrary \(A(n)\),
+
+\[
+\boxed{
+\mathrm{HA}\vdash
+\neg\neg H\to\exists n\,A(n)
+\Longrightarrow
+\exists n\in\mathbb N\
+\mathrm{PA}\vdash
+H^{\mathrm c}\to A^{\mathrm c}(\overline n).
+}
+\tag{8}
+\]
+
+**Proof.** If no conditional instance is PA-provable, choose
+
+\[
+M_n\models
+\mathrm{PA}+H^{\mathrm c}+\neg A^{\mathrm c}(\overline n).
+\]
+
+The root still fails to force the existential. But it forces \(\neg\neg H\): every leaf forces \(H\), so no leaf forces \(\neg H\), and the root cannot force \(\neg H\) either.
+
+That contradicts the assumed HA implication.
+
+Taking \(H=E\) and \(A=C\) gives the forward direction of R01:
+
+\[
+\mathrm{HA}\vdash\neg\neg E\to E
+\Longrightarrow
+\exists w\ \mathrm{PA}\vdash E\to C(\overline w).
+\]
+
+**This route does not need a general Harrop-premise extraction theorem.** It also avoids questions about whether a primitive-recursive predicate’s arithmetization is literally existential-free.
+
+### 3.4. An especially small HA corollary of I.6
+
+The existing arithmetic counterexample needs only **one leaf**, not a whole family.
+
+Under consistency, choose
+
+\[
+M\models\mathrm{PA}+\neg\operatorname{Con}(\mathrm{PA}).
+\]
+
+The zero instance of I.6 fails in \(M\). Every standard positive instance also fails, because the handoff already supplies a PA refutation of each such instance.
+
+Adjoin the standard root. No standard number can witness the existential at the root. Hence HA does not prove that existential.
+
+This gives a direct route from the completed PA theorem to its HA nonprovability corollary without first developing full witness extraction.
+
+### Implementation boundary
+
+The pinned Foundation Kripke interface currently requires a **relational language**. Its existing model class cannot simply be instantiated with the arithmetic language containing functions. 
+
+A focused alternative is to implement only these star models. Root forcing can be defined recursively, using ordinary Tarski evaluation at the leaves. For example:
+
+\[
+\begin{aligned}
+r\Vdash A\to B
+&\iff
+(r\Vdash A\Rightarrow r\Vdash B)
+\land
+\forall i\,M_i\models A^{\mathrm c}\to B^{\mathrm c},\\
+r\Vdash\forall x\,A(x)
+&\iff
+(\forall n\in\mathbb N\,r\Vdash A(\overline n))
+\land
+\forall i\,M_i\models\forall x\,A^{\mathrm c}(x),\\
+r\Vdash\exists x\,A(x)
+&\iff
+\exists n\in\mathbb N\,r\Vdash A(\overline n).
+\end{aligned}
+\]
+
+Prove term transport, persistence, LJ soundness, and the HA axiom cases for this specialized semantics. That is a concrete alternative to either relationalizing all arithmetic or implementing full normalization/realizability.
+
+---
+
+## 4. Reduce arithmetic negative translation to an axiom bridge
+
+The handoff already translates actual classical derivations into derivations over the translated theory. The next task is not another general logical translation theorem.
+
+It is:
+
+\[
+\text{Every translated PA axiom has an HA proof.}
+\tag{9}
+\]
+
+For induction,
+
+\[
+\operatorname{Ind}(\phi)
+=
+\bigl(\phi(0)\land
+\forall x(\phi(x)\to\phi(x+1))\bigr)
+\to\forall x\,\phi(x).
+\]
+
+Its negative translation is intuitionistically interderivable with
+
+\[
+\operatorname{Ind}(\phi^{\mathrm N}),
+\]
+
+which is another HA induction instance. The standard arithmetic negative-translation proof proceeds this way, with decidability of arithmetic equality handling the elementary axioms. [Carnegie Mellon University](https://www.andrew.cmu.edu/user/avigad/Papers/dialect.pdf)
+
+Foundation’s classical formulas use a different connective presentation, so this may be an interderivability theorem rather than a definitional equality. The handoff’s existing translation lemmas are relevant here.
+
+For fixed certificates, establish the separate uniform equivalence
+
+\[
+\mathrm{HA}\vdash
+\forall w\,
+\bigl(C(w)^{\mathrm N}\leftrightarrow C(w)\bigr).
+\tag{10}
+\]
+
+A controlled way to do this is a conservative extension naming the particular primitive-recursive checking functions, followed by proof-preserving elimination. The important requirement is an **HA derivation of the equivalence**, not merely a metatheoretic assertion that the checking relation is decidable.
+
+Combining this bridge with the preceding section would establish the relevant instances of I.3–I.5 and R01–R03 without full HA numerical existence or general negative-premise extraction.
+
+**Where I stopped:** the remaining uncertainty is the exact HA axiom presentation and the concrete representation of the checker. Those must be fixed before choosing the correct axiom-by-axiom proofs.
+
+---
+
+## 5. A precise machine contract for the repaired slowdown
+
+The clocked-search repair can be reduced to one implementation theorem.
+
+Let \(S\) search for a PA contradiction proof, with a PA-provable specification
+
+\[
+S\text{ halts}\leftrightarrow\exists p\,B(p).
+\]
+
+On an input of length \(n\), let \(D(n)\) be the already-studied delay:
+
+- \(D(n)=1\) if \(S\) has not halted in the bounded simulation;
+- \(D(n)=(n+2)^{r+1}\) if its first detected halting stage is \(r\le n\).
+
+Construct a total machine \(M\), always returning zero, with fixed constants \(K,d\) such that PA proves
+
+\[
+\boxed{
+D(|x|)
+\le \operatorname{time}_M(x)
+\le
+K(|x|+2)^d\bigl(D(|x|)+1\bigr).
+}
+\tag{11}
+\]
+
+This is a useful contract because it cleanly separates the actual machine from the numerical argument.
+
+A binary-counter implementation of the deliberate delay should satisfy it. The exponent \(r+1\) is at most \(n+1\), so the counter’s bit length is polynomially bounded in \(n\); counter manipulation contributes only a polynomial factor to the deliberate number of iterations.
+
+The bounded simulation of \(S\) also has polynomial overhead. **The proof checker inside \(S\) need not itself be polynomial-time:** \(M\) simulates only a fixed number of its machine steps.
+
+Once (11) is proved internally:
+
+- PA classically proves some polynomial bound for \(D\), hence for \(M\).
+- A particular bound on \(M\) gives the same particular bound on \(D\).
+- The checked growth argument forces any first halting stage below that bound’s exponent.
+- Checking the finitely many earlier stages excludes them.
+- Therefore a particular bound certification implies PA’s consistency.
+
+This completes the conceptual repair of I.10. The remaining substantive work is the implementation and internal proof of (11), plus the search machine’s specification—not a polynomial-time theorem for unrestricted proof checking.
+
+---
+
+## 6. A general consistency switch that removes self-reference
+
+Here is the central new construction principle.
+
+Suppose we have a baseline object \(D_*\) and a uniformly primitive-recursive family \(D_p\). An “object” can be either an ordinary language or an oracle. Let \(\operatorname{Good}_D(e)\) mean that program \(e\) correctly solves the associated problem in some polynomial time.
+
+Require uniform PA proofs of:
+
+\[
+\forall p\,\exists e\,\operatorname{Good}_{D_p}(e),
+\tag{12}
+\]
+
+\[
+\forall p\,\forall e<p\,
+\neg\operatorname{Good}_{D_p}(e),
+\tag{13}
+\]
+
+and prefix agreement:
+
+\[
+|y|<p\Longrightarrow D_p(y)=D_*(y).
+\tag{14}
+\]
+
+Also require a certified baseline solver and the relevant internal equality-transport lemma.
+
+Define \(A(y)\) by the handoff’s existing bounded-trigger construction:
+
+> Search proof codes \(p\le |y|\) for a PA contradiction proof. If none appears, use \(D_*(y)\). Otherwise use \(D_p(y)\) for the least such code.
+
+This definition does **not** search for a proof about \(A\). There is no syntactic fixed point.
+
+### PA proves a polynomial solver exists
+
+PA reasons classically.
+
+If no contradiction proof exists, \(A=D_*\).
+
+Otherwise there is a least contradiction-proof code \(p\), and prefix agreement gives
+
+\[
+A=D_p
+\]
+
+on all inputs—including inputs too short to see \(p\) in the bounded search.
+
+The baseline theorem or uniform theorem (12) supplies the existential solver.
+
+Thus
+
+\[
+\mathrm{PA}\vdash\exists e\,\operatorname{Good}_A(e).
+\tag{15}
+\]
+
+### No particular program can be certified
+
+Fix a standard program code \(e\).
+
+If PA certifies it and a contradiction proof exists, let \(p\) be the least such proof. If \(p>e\), equations (13) and \(A=D_p\) contradict the certification.
+
+Consequently, PA proves
+
+\[
+\operatorname{Good}_A(\overline e)
+\to
+\left[
+(\exists p\,B(p))
+\to
+\exists p\le\overline e\,B(p)
+\right].
+\]
+
+The finite-obstruction lemma, with cutoff \(e+1\), gives
+
+\[
+\boxed{
+\mathrm{PA}\nvdash\operatorname{Good}_A(\overline e).
+}
+\tag{16}
+\]
+
+This uses consistency, not blanket PA soundness.
+
+**The common mechanism is now explicit:** a named certificate forces any contradiction proof below a particular standard bound; finitely many proof-code checks then turn that certificate into a consistency proof.
+
+The remaining question is whether we can build families satisfying (12)–(14). For ordinary finite languages, the construction is fairly direct.
+
+### 6.1. An ordinary finite-language instantiation
+
+Choose distinct test inputs
+
+\[
+x_{e,n}=1^e0^{n+1}.
+\]
+
+For each \(p\), define a language \(L_p\) separately on the channels \(e<p\).
+
+Let a run be *fast* when program \(e\) on \(x_{e,n}\) halts in fewer than \(2^n\) steps. Search for the first fast \(n\ge p\).
+
+If there is no such \(n\), put nothing in that channel. If the first fast run accepts, also put nothing in the channel. If it rejects at \(n\), put exactly \(x_{e,n}\) in the language.
+
+To decide membership of a given \(x_{e,n}\), search only \(p\le m\le n\). A later first fast run cannot affect this input. Therefore membership is uniformly primitive recursive.
+
+The family has three uniform properties.
+
+**Finiteness.** Each channel contributes at most one string, so \(L_p\) contains at most \(p\) strings. Inside PA, induction over the channels proves that a finite cutoff exists. A finite-table or finite-automaton compiler then supplies a polynomial-time decider.
+
+**Prefix agreement.** Every possible accepted word has length at least \(p+1\), so \(L_p\) agrees with the empty baseline below length \(p\).
+
+**Defeat.** For \(e<p\), a polynomial-time program must eventually have a fast run, because
+
+\[
+|x_{e,n}|=e+n+1\le 2n+1
+\qquad(n\ge p).
+\]
+
+At its first fast run, the language’s answer is the opposite of its answer. Thus PA can prove uniformly
+
+\[
+\forall p\,\forall e<p\,
+\neg\operatorname{Good}_{L_p}(e).
+\]
+
+The required exponential-domination lemma can be proved using elementary arithmetic rather than real asymptotics:
+
+\[
+\forall c,k,N\;\exists n\ge N,\quad c(n+1)^k<2^n.
+\]
+
+For example, one can take
+
+\[
+m=2(c+k+N+2),\qquad n=2^m.
+\]
+
+Use \(2^m\ge m^2>c+k(m+1)\), \(c\le2^c\), and \(n+1\le2^{m+1}\).
+
+### Proposed theorem
+
+Applying the consistency switch gives a primitive-recursively presented ordinary language \(L\) such that, assuming PA is consistent,
+
+\[
+\boxed{
+\mathrm{PA}\vdash L\in P,
+\qquad
+\forall e\in\mathbb N\
+\mathrm{PA}\nvdash
+\text{“\(e\) decides \(L\) in polynomial time.”}
+}
+\tag{17}
+\]
+
+PA also proves that \(L\) is finite. Under consistency, its actual extension is empty.
+
+This is stronger than the numerical I.6 example and the named-machine slowdown: **no named solver is certifiable, even with its bound left existential.**
+
+It is not a counterexample for ordinary SAT. The language is not NP-complete, and the obstruction depends on its arithmetic presentation. It provides an intermediate theorem that tests the main mechanism without oracle computation, a collapse theorem, or syntactic self-reference.
+
+---
+
+## 7. A finite-stage oracle family
+
+The same consistency switch can handle the oracle problem if \(D_p\) defeats all oracle programs \(e<p\) while remaining a finite extension of a collapsing baseline.
+
+The key is to avoid processing programs sequentially and getting stuck forever on one that never runs fast.
+
+### 7.1. Use bounded acceptance instead of TQBF as the baseline
+
+Let
+
+\[
+\mathcal B=
+\{\langle e,x,1^s\rangle:
+\text{ordinary machine }e\text{ accepts }x
+\text{ within }2^s\text{ steps}\}.
+\]
+
+This is a variant of the standard bounded-acceptance construction with a succinct time bound. Binary-time bounded acceptance is an established EXP-complete problem. [Harvard SEAS](https://people.seas.harvard.edu/~salil/cs221/spring14/spr10-lec8.pdf)
+
+Use the tagged baseline
+
+\[
+D_*=\{0u:u\in\mathcal B\},
+\]
+
+leaving the prefix-\(1\) region empty.
+
+For any finite set \(S\) of prefix-\(1\) strings, let
+
+\[
+D_S=D_*\cup S.
+\]
+
+There is a direct uniform proof that \(\mathrm{SAT}^{D_S}\) has a polynomial-time oracle solver.
+
+An ordinary machine \(T_S\) can exhaustively evaluate an oracle circuit: enumerate its assignments, evaluate prefix-\(0\) queries by bounded simulation, and evaluate prefix-\(1\) queries by comparison with the hardcoded finite table \(S\).
+
+For a standard explicit circuit encoding, this takes at most
+
+\[
+2^{q(|\phi|+\|S\|+1)}
+\]
+
+ordinary steps for some fixed polynomial \(q\). Therefore an oracle solver can ask the single prefix-\(0\) query
+
+\[
+0\left\langle
+\ulcorner T_S\urcorner,\phi,
+1^{q(|\phi|+\|S\|+1)}
+\right\rangle.
+\]
+
+For fixed \(S\), constructing this query takes polynomial time in \(|\phi|\), and its answer is exactly the satisfiability answer.
+
+**Formalization advantage:** this uses bounded machine simulation and finite-table comparison—the same infrastructure needed elsewhere—rather than a separate PSPACE-completeness development for TQBF.
+
+The proof must be uniform in the coded finite table \(S\). No exact exponent should be asserted before fixing the simulation model.
+
+### 7.2. Construct \(D_p\) by finitely many permanent diagonalizations
+
+Fix \(p\). At construction stage \(s\), maintain:
+
+- a finite set \(S_s\) of inserted prefix-\(1\) strings;
+- a set \(J_s\subseteq\{0,\ldots,p-1\}\) of already-defeated programs;
+- a protection bound \(\ell_s\), covering the lengths of all inserted strings and all queries used in previously protected runs.
+
+Choose
+
+\[
+n_s=\max(p+s,\ell_s+1).
+\]
+
+Use the test circuit
+
+\[
+\phi_{n_s}:
+\quad
+\exists z\in\{0,1\}^{n_s}\ D(1z).
+\]
+
+Under the current oracle \(D_*\cup S_s\), this circuit is false: all previous inserted strings are shorter than its candidate strings.
+
+Run every unprocessed program \(e<p\) on this circuit for fewer than \(2^{n_s}\) steps, using the current oracle.
+
+If none finishes, do nothing.
+
+Otherwise choose one that finishes.
+
+**If it accepts**, its current answer is already wrong. Mark it defeated and protect its query transcript.
+
+**If it rejects**, fewer than \(2^{n_s}\) queries have been made, so some candidate string \(1z\) was unqueried. Insert that string, mark the program defeated, and protect its transcript.
+
+Increase \(\ell_s\) to cover the transcript and the entire candidate-string length \(n_s+1\).
+
+The finite adversary and transcript-preservation lemmas in the handoff are directly applicable.
+
+### 7.3. Why earlier defeats remain valid
+
+Every later inserted string is longer than the updated protection bound. Therefore no later insertion changes any query answer from a protected run.
+
+If the protected run accepted, no later insertion has its test length, so its existential test remains false.
+
+If it rejected, the inserted witness remains present, so its test remains true.
+
+Thus each marked program is permanently wrong on its recorded input.
+
+### 7.4. Why every unmarked program is nonpolynomial
+
+There are at most \(p\) marking events. PA can prove that the construction eventually stops changing \(J_s,S_s,\ell_s\).
+
+The arithmetic fact needed is:
+
+\[
+a_s\le p,\quad a_s\le a_{s+1}
+\quad\Longrightarrow\quad
+\exists t\,\forall s\ge t,\ a_s=a_t.
+\tag{18}
+\]
+
+Apply it to \(a_s=|J_s|\). Every state change strictly increases this number.
+
+This is a **classical** stabilization argument. It does not provide an effective bound on the last event. A direct PA proof is induction on the upper bound, splitting on whether the largest possible value is ever attained.
+
+After stabilization, the current oracle is the final oracle and \(\ell_s\) is fixed, while \(n_s\) grows without bound.
+
+If any unmarked \(e<p\) ran in polynomial time relative to the final oracle, it would eventually finish within \(2^{n_s}\) steps. That would cause another marking event, contradicting stabilization.
+
+Therefore every unmarked program is nonpolynomial, and every marked program is incorrect. Uniformly,
+
+\[
+\mathrm{PA}\vdash
+\forall p\,\forall e<p\,
+\neg\Psi_{D_p}(e).
+\tag{19}
+\]
+
+### 7.5. Why final membership is primitive recursive
+
+This is where a finite-stage construction could otherwise conceal a limit-computability problem.
+
+At stage \(s\), every new string has length
+
+\[
+n_s+1\ge s+1.
+\]
+
+To determine the final membership of a string of length \(m\), simulate only the first \(m+1\) construction stages. No later stage can add that string.
+
+Each stage is a bounded computation with the primitive-recursive baseline evaluator. The stage recurrence is primitive recursive, even though it may be extremely expensive.
+
+Thus \(D_p(y)\) is uniformly primitive recursive. It also agrees with the baseline below length \(p\), and it differs from the baseline on at most \(p\) strings.
+
+The finite-extension collapse argument gives
+
+\[
+\mathrm{PA}\vdash\forall p\,E_{D_p}.
+\tag{20}
+\]
+
+### 7.6. Apply the consistency switch
+
+Equations (19)–(20), prefix agreement, and internal oracle-equality transport are precisely the generic requirements from section 6.
+
+The resulting proposed oracle \(A\) satisfies
+
+\[
+\boxed{
+\mathrm{PA}\vdash E_A,
+\qquad
+\forall e\in\mathbb N\
+\mathrm{PA}\nvdash\Psi_A(\overline e),
+}
+\tag{21}
+\]
+
+assuming PA is consistent.
+
+Under consistency, \(A\) is extensionally the baseline, because no contradiction-proof trigger occurs.
+
+This would give the same intended oracle-relative consequences as the earlier proposal. In particular, the weak witness lemma from section 3 rules out an HA proof of \(E_A\); negative translation then rules out HA stability as well. A PA-verified always-correct solver whose polynomial runtime followed from \(E_A\) would also contradict (21).
+
+**What changed:** the construction no longer needs to recognize proofs of its own certification formula, apply a syntactic diagonal lemma, or establish that a self-referential definition preserves primitive recursiveness.
+
+**What remains substantial:** machine-to-transcript compilation, the uniform finite-table baseline solver, the stage invariants inside PA, and oracle-equality transport. The sketch explains how these fit together; none has been added to the checked project here. Identifying the chosen \(E_A\) with \(P^A=NP^A\) also retains the oracle-SAT completeness obligation.
+
+---
+
+## 8. What the direct ordinary-SAT attempt now reduces to
+
+The preceding constructions do not resolve Q1–Q4 for the fixed ordinary SAT presentation. I pursued two more direct routes.
+
+### 8.1. A provable finite candidate cover would suffice
+
+For distinct explicit candidates \(w_1,\ldots,w_r\), consider
+
+\[
+\forall x_1,\ldots,x_r\;
+\bigvee_{i=1}^r R(w_i,x_i).
+\tag{22}
+\]
+
+Classically, this is equivalent to
+
+\[
+\bigvee_{i=1}^r\forall x\,R(w_i,x).
+\tag{23}
+\]
+
+For the nontrivial direction, negate every universal disjunct, select one counterexample for each of the finitely many candidates, and contradict (22).
+
+Therefore a PA proof of (22) supplies the finite disjunction needed by I.7. The verified finite-candidate SAT construction then yields one named solver.
+
+A no-counterexample controller with a **PA-provable fixed finite range** could supply (22): specialize its challengers to finite lookup tables assigning the proposed \(x_i\) to \(w_i\).
+
+But the constant-controller example in section 1 shows why actual finite range is insufficient. What is needed is an internal proof of the finite cover or of the resulting rectangle statement.
+
+**This is where that extraction route stopped:** I have no argument turning an arbitrary PA proof of ordinary \(E\) into such a provable finite cover.
+
+### 8.2. Finite testing cannot provide a general substitute under \(P=NP\)
+
+There is a useful computability obstruction.
+
+For the standard effective enumeration of polynomially clocked SAT candidates, suppose a total computable function \(b\) satisfied
+
+\[
+\neg C(w)
+\Longrightarrow
+\exists x\le b(w)\,\neg R(w,x).
+\tag{24}
+\]
+
+Then finite testing would decide whether \(C(w)\) holds.
+
+Under \(P=NP\), that is impossible.
+
+**Proof sketch.** Fix an actual polynomial-time SAT solver \(q\) and its clock. From an arbitrary machine \(S\), construct a polynomially clocked candidate that, on input \(x\):
+
+1. simulates \(S\) for \(|x|\) steps;
+2. runs \(q(x)\);
+3. flips the answer if that simulation observed a halt.
+
+This candidate is correct on every input exactly when \(S\) never halts. Its program and polynomial clock can be produced effectively from \(S\), with the chosen solver and its clock hardcoded. A function \(b\) satisfying (24) would therefore decide nonhalting, contradicting the undecidability of the halting problem. [Carnegie Mellon University](https://www.andrew.cmu.edu/user/avigad/Teaching/candi_notes.pdf)
+
+Conversely, if \(P\ne NP\), every candidate fails, and searching for its first counterexample gives a total computable \(b\).
+
+Thus, for this standard candidate enumeration,
+
+\[
+\boxed{
+\text{A total computable counterexample bound as in (24) exists}
+\quad\Longleftrightarrow\quad
+P\ne NP.
+}
+\tag{25}
+\]
+
+This is a semantic computability statement, not a PA-provability result. It does not obstruct proof extraction that uses the particular classical proof. It rules out replacing that proof-sensitive task with a universally effective finite-testing criterion.
+
+---
+
+## Recommended handoff order
+
+The first small additions should be the **bounded proof-code obstruction**, the **local SAT recurrence characterization**, and the **unprovable finite-range example**. They extend existing files with little new infrastructure.
+
+The highest-leverage proof-theoretic addition is then the **standard-root semantics**. Together with the arithmetic negative-translation bridge, it supplies the needed certificate and stability consequences without full HA numerical existence or general Harrop extraction.
+
+For the computational incompleteness work, the **ordinary finite-language construction should precede the oracle construction**. It exercises the same consistency switch and uniform finite diagonalization while avoiding oracle transcripts and collapse proofs.
+
+The strongest new proposed result is the revised oracle construction: **finite permanent diagonalizations, a length guard making membership primitive recursive, and a contradiction-proof trigger replace the previous self-referential definition.** The unresolved ordinary-SAT step remains the production of a particular PA-certifiable candidate—or a provable finite candidate cover—from an arbitrary PA proof of \(E\).

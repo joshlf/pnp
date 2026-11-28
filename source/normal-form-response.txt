@@ -1,0 +1,734 @@
+**The ordinary-language machine construction is now off the critical path.** In the pasted source, `ordinary_switch` has only the PA-consistency assumption; `pa_uniformTables` is supplied by a theorem, not retained as a premise.
+
+The next work separates into three independent branches: a literal certificate normal form, whole-validator computability, and a concrete oracle baseline with a genuine runtime bound. There is also a small additional consequence of the completed root-model argument: **the faithful-reading existential’s stability is already refutable, without first proving its double negation.**
+
+I reviewed the two pasted modules and relevant pinned upstream definitions. I have not inspected the other project sources or rerun the build. **All new lemmas and constructions below are unverified proposals**, even where their proof sketches use only reported completed results.
+
+## 1. One further faithful-reading consequence should close immediately
+
+Let \(C(w)\) be `ArithmeticSquareConsequences.matrix`, and distinguish
+
+\[
+E_{\mathrm{raw}}:=\exists w\,C^{\mathrm i}(w)
+\]
+
+from
+
+\[
+E_{\mathrm N}:=\exists w\,C^{\mathrm N}(w).
+\]
+
+The reported results give
+
+\[
+\mathrm{PA}\vdash\exists w\,C(w),
+\qquad
+\forall n\in\mathbb N\;
+\mathrm{PA}\nvdash C(\overline n).
+\tag{1}
+\]
+
+They also give the standard-root conditional witness rule for a double-negated premise.
+
+### Proposed corollary
+
+Under PA consistency,
+
+\[
+\boxed{
+H\nvdash\neg\neg E_{\mathrm{raw}}\to E_{\mathrm{raw}}.
+}
+\tag{2}
+\]
+
+**Proof.** Suppose \(H\) proved that implication. Apply the completed double-negated-premise witness rule with premise \(E_{\mathrm{raw}}\) and witness matrix \(C^{\mathrm i}\). It supplies a standard \(n\) with
+
+\[
+\mathrm{PA}\vdash
+(\exists w\,C(w))\to C(\overline n),
+\]
+
+after the same classical-reading compatibility used elsewhere in the project. Combine this with the PA existential proof in (1), contradicting its no-named-instance clause.
+
+This does **not** establish \(H\vdash\neg\neg E_{\mathrm{raw}}\). It establishes nonstability directly. Consequently, the remaining faithful-reading positive theorem is genuinely narrower than “all faithful-reading consequences remain open.”
+
+---
+
+## 2. A literal Π₁ presentation without first proving a PR trigger
+
+The certificate-normalization branch should not depend on proving that the actual Foundation proof checker is primitive recursive. **PA-provable two-sided Σ₁ representations suffice.**
+
+### 2.1. Use bounded witness bodies, not only hierarchy membership
+
+For each predicate \(D(\vec x)\) needed in the certificate, construct explicit bounded NNF formulas \(\delta_D^+\) and \(\delta_D^-\), together with actual PA proofs
+
+\[
+D(\vec x)\leftrightarrow
+\exists\vec u\,\delta_D^+(\vec x,\vec u),
+\tag{3}
+\]
+
+\[
+\neg D(\vec x)\leftrightarrow
+\exists\vec v\,\delta_D^-(\vec x,\vec v).
+\tag{4}
+\]
+
+“Bounded” here means the **literal grammar already supported by `BoundedTranslation`**. A theorem that a formula belongs to a broad Σ₁ hierarchy is an input to this construction, not the final syntactic certificate.
+
+This is a fixed-formula normalization task. It need not implement a truth predicate for arbitrary formula codes.
+
+The required base cases are now quite specific.
+
+**Successful output.** Incorporate the represented clock into an evaluation graph \(E_w(x,z)\). Its reported PA totality and functionality give
+
+\[
+\neg R(w,x,b)
+\leftrightarrow
+\exists z\,
+\bigl(E_w(x,z)\land z\ne b+1\bigr)
+\qquad(b<2).
+\tag{5}
+\]
+
+Thus both success and failure have Σ₁ presentations. Timeout remains \(z=0\), not successful false.
+
+**Test words, normalization, lengths, and other function graphs.** For a total functional Σ₁ graph \(F(\vec x,y)\),
+
+\[
+\neg F(\vec x,y)
+\leftrightarrow
+\exists y'\,
+\bigl(F(\vec x,y')\land y'\ne y\bigr).
+\tag{6}
+\]
+
+Use the actual uniform PA totality/uniqueness theorem for each graph.
+
+**The contradiction-proof predicate.** Use the actual Foundation predicate’s Σ₁ and Π₁ presentations and their PA-provable equivalence. This supplies (3)–(4) for the particular predicate \(B(p)\). It does not supply a PR implementation of \(B\).
+
+**Bounded Boolean combinations.** The only nontrivial closure step is gathering witnesses for a bounded universal. For a fixed bounded \(\delta\), prove
+
+\[
+\forall i<t\,\exists u\,\delta(i,u,\vec a)
+\leftrightarrow
+\exists s\,
+\left[
+\operatorname{Seq}(s)\land\operatorname{lh}(s)=t
+\land
+\forall i<t\,\delta(i,\operatorname{znth}(s,i),\vec a)
+\right].
+\tag{7}
+\]
+
+This follows by internal finite induction, keeping \(t,\vec a\) fixed while constructing the witness sequence. Multiple existential witnesses can be stored as tuples.
+
+After replacing lookup notation by its bounded graph and bounding entries by the sequence code, the terminal formula is literally bounded. This is a witness-collection lemma, not arbitrary-formula finite comprehension.
+
+These constructions give two-sided Σ₁ presentations of `leastProof`, the diagonal bit, the bounded pattern membership, and finally `boundedSwitched`. For example, the diagonal bit’s universal test-word formulation can be reduced using the **total unique test word** to an existential test-word graph plus unsuccessful-true evaluation.
+
+The outer length existential in `boundedSwitched` is handled using the total functional length graph. It is not declared bounded by inspection.
+
+### 2.2. Normalize the whole certificate by describing a failed computation
+
+Let \(A(x)\) be the current switched-language formula.
+
+Construct bounded formulas
+
+\[
+\varepsilon(w,x,z,\vec u)
+\]
+
+and
+
+\[
+\lambda(x,b,\vec v)
+\]
+
+with PA proofs that:
+
+\[
+E_w(x,z)\leftrightarrow
+\exists\vec u\,\varepsilon(w,x,z,\vec u),
+\tag{8}
+\]
+
+and, for \(b<2\),
+
+\[
+\exists\vec v\,\lambda(x,b,\vec v)
+\leftrightarrow
+\begin{cases}
+A(x),&b=1,\\
+\neg A(x),&b=0.
+\end{cases}
+\tag{9}
+\]
+
+There must also be the PA theorem that every input has exactly one such **Boolean value** \(b\). The witness tuple need not be unique.
+
+Define the bounded bad-test body
+
+\[
+\operatorname{Bad}(w,x,z,b,\vec u,\vec v)
+:=
+b<2\land
+\varepsilon(w,x,z,\vec u)\land
+\lambda(x,b,\vec v)\land
+z\ne b+1.
+\]
+
+Now define
+
+\[
+\boxed{
+C_\Pi(w):=
+\forall x\,z\,b\,\vec u\,\vec v\;
+\neg\operatorname{Bad}(w,x,z,b,\vec u,\vec v).
+}
+\tag{10}
+\]
+
+Construct its negation in NNF using the already-supported bounded grammar. Equation (10) is then **literally a universal prefix over a bounded terminal matrix**.
+
+The central contract is
+
+\[
+\boxed{
+\mathrm{PA}\vdash
+\forall w\,
+\bigl(C(w)\leftrightarrow C_\Pi(w)\bigr).
+}
+\tag{11}
+\]
+
+**Proof.** A raw certificate prevents a mismatch between a witnessed language answer and a witnessed machine result. Conversely, on any input, PA’s totality theorems supply both witnesses. Equation (10) forces the machine result to equal \(b+1\), giving successful output of the appropriate Boolean answer.
+
+This construction preserves the original witness \(w\). Auxiliary computation witnesses become universal variables in \(C_\Pi\); they do not become additional existential solver parameters.
+
+### 2.3. What follows from PA equivalence alone
+
+Let
+
+\[
+E_\Pi:=\exists w\,C_\Pi^{\mathrm i}(w).
+\]
+
+Once (11) and literal `PrenexBounded` membership are checked, the completed project theorems give
+
+\[
+H\vdash\neg\neg E_\Pi,
+\qquad
+H\nvdash E_\Pi,
+\qquad
+H\nvdash\neg\neg E_\Pi\to E_\Pi.
+\tag{12}
+\]
+
+They also give the unwrapped certificate and stability equivalences **for this new literal presentation**.
+
+This is a useful completed milestone even if the old raw faithful reading has not been related to it inside \(H\).
+
+### 2.4. What is still needed for the old faithful reading
+
+PA equivalence does not automatically give
+
+\[
+H\vdash\forall w\,
+\bigl(C^{\mathrm i}(w)\leftrightarrow C_\Pi^{\mathrm i}(w)\bigr).
+\tag{13}
+\]
+
+Negative translation of (11), followed by erasure of \(C_\Pi\), instead relates
+
+\[
+C^{\mathrm N}(w)
+\quad\text{to}\quad
+C_\Pi^{\mathrm i}(w).
+\]
+
+That is not (13).
+
+For the positive old-reading theorem, a **one-way** bridge is enough:
+
+\[
+\boxed{
+H\vdash
+\forall w\,
+\bigl(C_\Pi^{\mathrm i}(w)\to C^{\mathrm i}(w)\bigr).
+}
+\tag{14}
+\]
+
+It yields \(E_\Pi\to E_{\mathrm{raw}}\), hence \(\neg\neg E_\Pi\to\neg\neg E_{\mathrm{raw}}\).
+
+A direct proof of (14) would use Heyting-provable totality and correctness of the language-answer and machine-result witness relations. The universal no-bad-test condition then forces the correct result. If the faithful raw certificate contains NNF disjunction guards, use the witnessed Boolean language answer to construct the appropriate disjunct; do not replace those guards silently by implication.
+
+The reverse direction generally needs only the corresponding witness-soundness facts, rather than witness totality. Proving both gives (13) and transfers the full stability characterization.
+
+**Critical distinction:** the project has completed these computational totality theorems in PA. Their corresponding Heyting proofs remain separate unless supplied by an existing supported-syntax theorem or an explicit constructive graph development. Equation (14) should remain a visible target, not be treated as a consequence of (11).
+
+---
+
+## 3. The PR trigger: preserve the old language or deliberately define a new one
+
+There are two legitimate routes, with different deliverables.
+
+### 3.1. Preserving the exact current switched language
+
+The required contract is an explicit Boolean function \(b_{\mathrm{PA}}\) with
+
+\[
+\operatorname{Primrec}(b_{\mathrm{PA}})
+\]
+
+and
+
+\[
+\boxed{
+\mathrm{PA}\vdash
+\forall p\,
+\bigl(b_{\mathrm{PA}}(p)=1\leftrightarrow B(p)\bigr).
+}
+\tag{15}
+\]
+
+The graph of \(b_{\mathrm{PA}}\) must be represented, and the equation must concern the **same proof code \(p\)** used by the current `leastProof`.
+
+Then implement:
+
+\[
+a(x)=
+\begin{cases}
+0,&\text{no }p\le\ell(x)\text{ passes }b_{\mathrm{PA}},\\
+g(p,x),&p\text{ is the first passing code}.
+\end{cases}
+\tag{16}
+\]
+
+Here \(g\) is the already-available effective diagonal-family membership implementation, with the appropriate input wrapper.
+
+The missing correctness theorem is a uniform PA equivalence between (16)’s represented graph and the current `boundedSwitched` formula. The existing prefix and least-trigger results can be reused.
+
+The reported `Computable` proof checker does not prove (15). Nor does the predicate’s Δ₁ status. This route requires an actual analysis of that particular syntactic proof-code checker.
+
+### 3.2. A smaller PR trigger that changes the switched language
+
+There is a way to avoid proving that the whole existing checker is PR.
+
+First normalize the **positive** proof predicate into
+
+\[
+\mathrm{PA}\vdash
+B(p)\leftrightarrow\exists u\,\delta(p,u),
+\tag{17}
+\]
+
+where \(\delta\) is a fixed literal bounded formula.
+
+Implement a Boolean evaluator \(d(p,u)\) for this particular bounded formula. Prove its primitive recursiveness by structural recursion through its bounded loops, and prove its represented PA correctness.
+
+Define
+
+\[
+\operatorname{Hit}(s)
+:=
+\exists p\le s\,\exists u\le s\;d(p,u)=1.
+\tag{18}
+\]
+
+This is an explicit primitive-recursive test. Its required PA contracts are
+
+\[
+\operatorname{Hit}(s)\to\exists p\le s\,B(p),
+\tag{19}
+\]
+
+\[
+\boxed{
+\exists s\,\operatorname{Hit}(s)
+\leftrightarrow
+\exists p\,B(p).
+}
+\tag{20}
+\]
+
+For the reverse direction of (20), use \(s=\max(p,u)\).
+
+Now switch to family member \(G(r,\cdot)\), where \(r\) is the least `Hit` stage, rather than the least original proof code. The bounded effective membership algorithm searches \(r\le\ell(x)\).
+
+The consistency argument still works. A certificate for standard candidate \(w\) forces any first hit to occur at \(r\le w\). Equation (19) then forces a contradiction proof code \(p\le w\), which the existing finite-proof obstruction excludes.
+
+The existence proof uses the same uniform family solver, and the existing prefix theorem handles short inputs.
+
+**This is a new switched language.** Its least trigger need not equal the least original proof code, so it must receive new names and a new switch instantiation. It is not a PR presentation of the unchanged old formula.
+
+This route shares its bounded-witness normalizer with section 2 and needs only positive Σ₁ proof witnesses—not a PR decision procedure for the actual proof predicate.
+
+---
+
+## 4. `nat_omega_rec'` fits the remaining formula operations directly
+
+Yes: **the decreasing measure can be the source formula code alone, while depth and replacement descriptors change arbitrarily through their proved PR update functions.**
+
+The pinned theorem has the relevant shape:
+
+```lean
+Primrec.nat_omega_rec'
+  (f : β → σ)
+  (hm : Primrec m)
+  (hl : Primrec children)
+  (hg : Primrec₂ assemble)
+  (decreases : ∀ s, ∀ s' ∈ children s, m s' < m s)
+  (equation :
+    ∀ s, assemble s ((children s).map f) = some (f s))
+```
+
+The implementation supports a general primitive-coded state and a finite list of smaller recursive calls; it is not restricted to a fixed-parameter history table. 
+
+### 4.1. Use a numerical rewrite-task state
+
+A suitable state contains
+
+\[
+(n_{\mathrm{src}},n_{\mathrm{dst}},k_{\mathrm{free}},
+  \rho_{\mathrm{bound}},\rho_{\mathrm{free}},a),
+\]
+
+where \(a\) is the source formula code. Define the rank as \(a\).
+
+The descriptors are finite numerical lists of replacement term codes. A correctness predicate should require:
+
+- successful parsing of the source at \(n_{\mathrm{src}}\);
+- enough bound replacements for the source scope;
+- enough free replacements for the source formula’s actual finite free support;
+- successful parsing of the used replacement terms at \(n_{\mathrm{dst}}\).
+
+Default behavior outside the covered support may be arbitrary but fixed. It cannot justify correctness for a source variable that actually uses an absent or invalid entry.
+
+Under a binder, update the descriptors with the already-proved `qBound` and `qFree`, and increment source and target depths. Prove
+
+\[
+\operatorname{GoodDesc}(s)
+\to
+\operatorname{GoodDesc}(\operatorname{underBinder}(s)).
+\tag{21}
+\]
+
+Use the exact reported `ω.q` correspondence rather than introducing a second lifting convention.
+
+### 4.2. Define the recursive children and assembler
+
+For an atom or bottom, the formula-child list is empty. The atom assembler invokes the completed term-rewriting function.
+
+For a binary connective, children are the two source subformulas with unchanged descriptors.
+
+For a quantifier, the child is its body with the updated depths and lifted descriptors.
+
+Every child’s **source code** is smaller than the parent’s, by the existing codec bounds. The replacement lists may grow, and the output code may be much larger; neither affects the rank condition.
+
+Return zero for a failed transformation and canonical output code plus one for success. Malformed source syntax or invalid descriptors must have explicitly defined numerical behavior.
+
+There is an important `Option` detail: `nat_omega_rec'` expects
+
+\[
+\operatorname{assemble}(s,\operatorname{map}(f,\operatorname{children}(s)))
+=\operatorname{some}(f(s)).
+\]
+
+Therefore a legitimate decoder failure is usually represented by **`some 0` at the assembler layer**, not by violating the equation with `none`. The output number zero remains the transformation’s failure value.
+
+The typed-correctness target is
+
+\[
+\boxed{
+\operatorname{GoodDesc}(s)\land
+\operatorname{decode}(a)=\varphi
+\to
+\operatorname{rewriteCode}(s)
+=
+1+\operatorname{code}(\varphi[\rho]).
+}
+\tag{22}
+\]
+
+Separately prove failure propagation for malformed inputs. This does not require correctness hypotheses about nonexistent typed replacements.
+
+### 4.3. The remaining operations follow through smaller recursions
+
+**Support.** Compute the maximum free-variable index plus one through formula syntax, delegating atoms to term support. Binders do not bind the free-variable namespace. Prove exact agreement with the support computation actually used by the typed induction-tag expansion.
+
+**Induction closure.** Implement the existing closure routine using the now-numerical rewriting operations and bounded iteration. The output must equal the original syntactic closure—not merely a logically equivalent formula with more or differently ordered quantifiers.
+
+**Negative translation.** Recurse on the classical source formula code. Rebuild the exact intuitionistic templates already used by Foundation and the typed checker. Only source children are recursive calls; newly emitted negations and quantifiers are not recursively translated again.
+
+**Target expansion.** Construct the translated existential and, in stability mode, its double-negation implication. These become primitive-recursive compositions once translation is proved.
+
+**Rule reconstruction.** For each of the eighteen rule tags, prove a numerical reconstruction lemma matching the existing typed reconstruction, including optional succedents, contexts, bound-variable scope, and prior-node references.
+
+The header and context-comparison functions are reported as already PR. Reuse them unchanged.
+
+### 4.4. Generated descriptors need their own local validity proofs
+
+The validator does not accept arbitrary substitution descriptors as mathematical functions. It generates them from parsed rule data.
+
+For each rule that performs rewriting, prove:
+
+\[
+\text{its parsed typed inputs exist}
+\to
+\operatorname{GoodDesc}(\text{descriptor generated by that rule}).
+\tag{23}
+\]
+
+This is where short replacement lists, wrong-scope terms, and invalid numerical descriptors are ruled out.
+
+Do not add a stricter numerical rejection policy and assume equality with the old validator. Either show that the new checks always pass on the old parser’s typed inputs, or explicitly prove that both sides reject the remaining cases.
+
+### 4.5. Finish with equality to the existing validator on every raw code
+
+Construct a PR numerical fold implementing the remaining validation steps and prove
+
+\[
+\boxed{
+\forall q,\quad
+\operatorname{valid}_{\#}(q)
+=
+\operatorname{NumericAnnotatedChecker.valid}(q).
+}
+\tag{24}
+\]
+
+The proof should split first on whole-certificate parsing.
+
+If parsing fails, both reject. If it succeeds, induction over the node list uses the exact operation-correspondence lemmas. This covers parsed but invalid proofs: forward references, incorrect rules, bad final result indices, and mismatched conclusions.
+
+The standard list-fold combinators are available in the pinned Mathlib development; no new general recursion theorem is needed for the outer validation fold. 
+
+Once (24) and computability of the numerical fold are proved, the reported all-raw-code PR theorems for the **original** `matrixCode` and `mode` complete the composition with guarded search.
+
+### A legitimate `Computable` fallback
+
+If a formula operation becomes awkward to express via `nat_omega_rec'`, implement its explicit numerical traversal as a partial-recursive work-stack program. Prove that its stack processing terminates by a decreasing source-syntax measure, and prove its output equals the existing total operation.
+
+That establishes computability from **a formal partial-recursive implementation plus a termination/correctness proof**. It is not an inference from executable Lean syntax or from metatheoretic termination alone.
+
+For the first total-computable-extractor theorem, this is sufficient. Primitive recursiveness of every validator component is a stronger convenience, not a prerequisite.
+
+---
+
+## 5. The next oracle instance should be the bounded-acceptance baseline
+
+I would prioritize the **external baseline decider and its runtime theorem** before uniform PA internalization of the oracle schedule. The schedule is now a concrete verified construction; the baseline still lacks the computational fact that makes its finite extensions collapse oracle SAT.
+
+A smallest meaningful milestone is a particular reserved-prefix baseline \(B\), a particular ordinary machine deciding it, and a proved exponential clock for that machine.
+
+### 5.1. Choose an encoding that makes the simulator’s cost auditable
+
+One deliberately inefficient but simple encoding is
+
+\[
+0\;U(e)\;U(|x|)\;x\;U(s),
+\qquad U(n)=1^n0.
+\]
+
+Define
+
+\[
+B\bigl(0\,U(e)\,U(|x|)\,x\,U(s)\bigr)
+\iff
+\operatorname{BinaryMachine.evalCode}(e,x,2^s)
+=\operatorname{some}(\mathrm{true}),
+\tag{25}
+\]
+
+and reject malformed strings and all prefix-one strings.
+
+The program number’s unary representation is intentional: its numerical magnitude is bounded by the baseline input length. That simplifies a coarse runtime analysis of decoding the existing numerical table. It does not change what program number \(e\) denotes.
+
+No efficiency claim about the *encoding map* \(e\mapsto U(e)\) is needed when a later solver hardcodes a particular \(e\).
+
+### 5.2. Prove a real simulator bound—not a numerical-interpreter bound
+
+Construct an ordinary finite-alphabet simulator using explicit tape strings and a marked head. It should simulate the existing target-machine semantics without maintaining the target tape as one repeatedly paired huge integer.
+
+The required contract is
+
+\[
+\boxed{
+\operatorname{Time}_{\mathrm{sim}}(e,x,T)
+\le K(m+T+1)^r,
+}
+\tag{26}
+\]
+
+where \(m\) is the length of the simulator’s encoded input, and \(K,r\) are fixed numerical constants obtained from the actual implementation.
+
+The ingredients are concrete:
+
+- parse the existing numerical program table;
+- retain the distinction between missing and present-zero instructions;
+- maintain an explicit visited-tape segment of length at most \(|x|+T+O(1)\);
+- locate and update the simulated head by scans;
+- maintain a bounded-step counter in binary;
+- reproduce explicit halt, invalid instruction, and output-tag behavior.
+
+The runtime proof must count the simulator’s actual moves and writes. Running the existing primitive-recursive **integer-coded evaluator** does not supply (26): its representation-manipulation cost has not been bounded that way.
+
+Because \(s\le m\), equation (26) yields, after enlarging a fixed constant \(a\),
+
+\[
+\operatorname{Time}_{D_B}(y)\le 2^{a(|y|+1)}.
+\tag{27}
+\]
+
+A higher-degree exponent would also suffice. There is no reason to optimize it.
+
+The genuine first instance theorem is therefore:
+
+\[
+\boxed{
+\begin{gathered}
+\operatorname{Primrec}(B),\qquad B(1z)=\mathrm{false},\\
+D_B\text{ decides }B,\qquad
+\operatorname{Time}_{D_B}(y)\le 2^{a(|y|+1)^d}.
+\end{gathered}
+}
+\tag{28}
+\]
+
+Here \(B,D_B,a,d\) must be the constructed objects, not remaining existential-interface assumptions.
+
+### 5.3. Then compile the finite-table oracle-SAT solver
+
+For a finite insertion table \(S\), construct an **ordinary**, oracle-free machine \(V_S\) deciding satisfiability of circuits relative to \(B\cup S\).
+
+It exhaustively enumerates assignments, evaluates the circuit in topological order, decides baseline queries using \(D_B\), and checks the hardcoded finite table \(S\).
+
+The concrete circuit format supplies the needed size bounds: the numbers of input variables and gates, and each oracle argument length, are bounded by the encoded circuit length. Those bounds should be exported separately from the already-proved special-test size theorem.
+
+The desired cost theorem is
+
+\[
+\operatorname{Time}_{V_S}(\varphi)
+\le
+2^{q(|\varphi|+h(S)+1)},
+\tag{29}
+\]
+
+where \(q\) is a fixed polynomial and \(h(S)\) is an explicit effective bound covering the hardcoded table and compiled-machine overhead.
+
+Now construct an oracle program \(U_S\) that writes the single query
+
+\[
+0\;U(\ulcorner V_S\urcorner)\;
+U(|\varphi|)\;\varphi\;
+U\!\left(q(|\varphi|+h(S)+1)\right).
+\tag{30}
+\]
+
+The query begins with zero, so prefix-one insertions do not change its answer. Equations (25) and (29) give its correctness.
+
+The query must actually be written on the charged query tape. Its length is polynomial in \(|\varphi|\) for fixed \(S\), so the construction should yield explicit \(c(S)\) and a fixed exponent \(k_0\) with
+
+\[
+\boxed{
+\forall S,\quad
+C^{\mathrm{oracle}}_{B\cup S}
+\bigl(\operatorname{pack}(U_S,c(S),k_0)\bigr).
+}
+\tag{31}
+\]
+
+This is the external finite-extension collapse theorem to combine with the now-closed oracle family.
+
+### 5.4. What PA internalization subsequently needs
+
+The later internal theorem must quantify over coded finite tables:
+
+\[
+\mathrm{PA}\vdash
+\forall S\,
+\left(
+\operatorname{ReservedFiniteTable}(S)
+\to
+C^{\mathrm{oracle}}_{B\cup S}
+(\operatorname{solverIndex}(S))
+\right).
+\tag{32}
+\]
+
+It requires arithmetic representations of the circuit parser/evaluator, oracle interpreter, the two compilers, and their runtime proofs. The existing external family’s prefix and defeat invariants also require uniform internal versions.
+
+Neither (28) nor (31) is supplied merely by the current PR baseline hypothesis. Conversely, proving (28) first supplies a concrete cost fact against which the rest of the proposed collapse construction can be tested before undertaking all of (32).
+
+---
+
+## 6. The unnamed-bound theorem needs a different diagonal family
+
+The checked statement is
+
+\[
+\forall w\in\mathbb N\;
+\mathrm{PA}\nvdash C(\overline w),
+\]
+
+where \(w\) contains the program and its clock.
+
+It does not imply
+
+\[
+\forall e\in\mathbb N\;
+\mathrm{PA}\nvdash
+\exists c,k\,C(\overline e,c,k).
+\tag{33}
+\]
+
+The missing bound-extraction step is exactly one of the phenomena this project studies.
+
+A viable proposed route to a stronger **new-language** theorem remains the first-fast-run family. Its additional uniform PA target is
+
+\[
+\boxed{
+\mathrm{PA}\vdash
+\forall p\,\forall e<p\,\forall c,k\;
+\neg C_{F_p}(e,c,k).
+}
+\tag{34}
+\]
+
+Unlike the current indexed-clock family, \(F_p\) diagonalizes against raw program numbers.
+
+For channel \(e<p\), test inputs \(1^e0^{n+1}\), \(n\ge p\), and select the first \(n\) at which the program produces a **successful Boolean output** within the exponential test budget. Put that test word in the language exactly when the output was false.
+
+Under a hypothesized polynomial certificate, the already-developed exponential-domination argument forces such a successful stage to exist. At its first occurrence, the answer is wrong. That proves (34).
+
+Each channel contributes at most one word. Solver existence therefore needs a new internal compiler theorem for **variable-length channel patterns**, rather than the existing equal-zero-length square family. A sufficiently explicit target is:
+
+\[
+\forall p,\vec n,\vec a\;
+\text{a numerical linear-time machine recognizes }
+\{1^i0^{n_i+1}:i<p,\ a_i=1\}.
+\tag{35}
+\]
+
+A rectangular state layout using a common maximum of the \(n_i\) can support (35); the acceptance test selects the individual terminal position in each channel. The supplied length data can be obtained by classical finite choice over first-fast-run cases.
+
+The new requirements are thus **uniform all-clock defeat (34)** and **variable-length finite-pattern solvability (35)**. The current `ordinary_switch` does not already prove either, and the resulting stronger theorem need not concern the current switched language.
+
+---
+
+## Revised critical path
+
+| Priority | New result | Main dependency |
+|---|---|---|
+| 1 | Faithful-reading nonstability, equation (2) | Completed conditional root witness plus the closed PA separation |
+| 2 | Literal \(C_\Pi\) and uniform PA equivalence | Two-sided Σ₁ witnesses and bounded witness collection |
+| 3 | Whole-validator computability | `nat_omega_rec'` formula operations, exact closure/templates, validation-fold agreement |
+| 4 | Effective trigger | Exact same-code PR checker, or explicitly separate witness-bounded-trigger language |
+| 5 | Concrete oracle baseline with exponential clock | Actual simulator cost theorem |
+| 6 | Unnamed-bound separation for a new family | First-fast-run all-clock defeat and variable-length compiler |
+
+The main reductions are now: **certificate normal form need not wait for a PR proof checker; raw faithful nonstability need not wait for positive double negation; and formula rewriting can use the existing measure-recursion theorem without freezing binder depth.** The completed ordinary machine and external oracle schedule need not be reconstructed.
+
+The remaining ordinary-SAT questions are unchanged. These proposals concern the concrete separation language and the next oracle instance, not a resolution of \(P\) versus \(NP\) or Q1–Q4.

@@ -1,0 +1,16 @@
+{
+  "archive": "outputs/PNP-counted-source.zip",
+  "bytes": 532116,
+  "sha256": "43d02d99bc6963f4faffa02621bc48c656493d699c7600c8aa79d8e5a72f8c57",
+  "zip_entries": 169,
+  "manifest_hashes_verified": 165,
+  "report_copies_verified": true,
+  "latest_source_exact": true,
+  "latest_source_sha256": "d1f297c7e4119356a0ce21e98187d0f9e5d4dcf60688646d99f573574ddd96bd",
+  "dependency_pins_verified": true,
+  "strict_build_jobs": 1426,
+  "audited_modules": 121,
+  "audited_declarations": 6785,
+  "audit_regressions_passed": 8,
+  "status": "verified"
+}

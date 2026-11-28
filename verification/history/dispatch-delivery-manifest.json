@@ -1,0 +1,18 @@
+{
+  "archive": "outputs/PNP-dispatch-source.zip",
+  "bytes": 730936,
+  "sha256": "772c5ab6edec23ea13d569770b4fc17d7eb9dc4eba40fd72e116e21db74c9cfe",
+  "zip_entries": 224,
+  "manifest_hashes_verified": 220,
+  "report_copies_verified": true,
+  "latest_source_exact": true,
+  "candidate_instruction_rows_unchanged": true,
+  "candidate_syntax_repair": "Added one closing list bracket after haltRead",
+  "latest_source_sha256": "3efb887999aa38801031f7e5dd352f45707f7663fd25f2e809bd188d0b348c39",
+  "dependency_pins_verified": true,
+  "strict_build_jobs": 1466,
+  "audited_modules": 160,
+  "audited_declarations": 8205,
+  "audit_regressions_passed": 8,
+  "status": "verified"
+}

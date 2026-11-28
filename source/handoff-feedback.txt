@@ -1,0 +1,146 @@
+**The handoff supports one completed arithmetic theorem, several substantial checked components, and explicit gaps—not the full set of earlier claims.** I reviewed the inline source and status ledger, but have not independently rerun the build or verified the supplied hashes. The successful compilation and axiom audit remain attributed to the Codex report.
+
+Two points deserve additional analysis: **where the oracle construction needs uniformity**, and **how to repair I.10 without requiring a polynomial-time PA proof checker**.
+
+## 1. Updated status of the claims
+
+The principal completed theorem in the supplied source is:
+
+```lean
+theorem classical_existence_without_certified_instance
+    [Entailment.Consistent Peano] :
+    (Peano ⊢ existential) ∧ ∀ n : ℕ, Peano ⊬ instanceAt n
+```
+
+The accompanying declarations in `PNP/Incompleteness.lean` establish the intended distinctions: the witness predicate is an actual Π₁ arithmetic formula, its existential closure is Σ₂, and the instances substitute actual numerals. This is the PA portion of I.6, rather than a theorem about an abstract predicate merely called “provability.”
+
+**Its significance for the original question is precise:** the general implication
+
+\[
+\mathrm{PA}\vdash\exists n\,A(n)
+\quad\Longrightarrow\quad
+\exists n\in\mathbb N\;\mathrm{PA}\vdash A(\overline n)
+\]
+
+fails even for a Π₁ witness predicate. It remains possible that the particular sentence expressing \(P=NP\) has additional structure that makes the implication hold.
+
+For the rest of the development, the source makes the remaining assumptions visible:
+
+| Area | What the supplied code establishes |
+|---|---|
+| Negative translation | Actual proof transformations into the **translated theory**, not yet an arithmetic PA-to-HA theorem. |
+| Finite candidate combination | Concrete SAT correctness, structural query bounds, and separate object-level disjunction elimination—not yet a PA-certified polynomial-time machine. |
+| Enumeration and universal search | Correct bounded searches and schedules for supplied checkers/simulators—not yet the required encoded universal machine and cost correspondence. |
+| Slowdown | The numerical growth argument—not yet the full machine-runtime incompleteness theorem. |
+| Oracle construction | Finite-query diagonalization and extensional bounded-trigger behavior—not yet the self-referential arithmetic oracle or its collapse theorem. |
+
+In particular, my earlier oracle-relative separation should remain labeled **a proposed proof sketch with substantial unproved steps**. This handoff does not validate the combined construction.
+
+## 2. A refinement to the oracle uniformity correction
+
+The handoff correctly identifies that separate proofs for standard parameters cannot automatically be used with parameters quantified inside PA. I would refine **which part of the argument needs which strength**.
+
+Let \(G(e,N)\) be the arithmetic formula expressing the collapse for the constructed oracle \(B_{e,N}\). These are different assertions:
+
+\[
+\forall e,N\in\mathbb N,\quad
+\mathrm{PA}\vdash G(\overline e,\overline N),
+\tag{a}
+\]
+
+and
+
+\[
+\mathrm{PA}\vdash\forall e\,\forall N\,G(e,N).
+\tag{b}
+\]
+
+### The internal collapse proof needs uniformity
+
+To prove \(\mathrm{PA}\vdash E_A\), the proposed argument reasons **inside PA** by cases on whether a certification proof exists. In the positive case, its least code \(p\) and decoded program \(e\) are variables in the arithmetic argument.
+
+Consequently, that step needs something like (b), or a suitably restricted internal implication covering the selected parameters. Assertion (a) alone does not supply it.
+
+This is an essential gap in the earlier presentation, not merely a missing Lean abstraction.
+
+### The external consistency contradiction can use numeralwise results
+
+The argument that **no actual certification proof exists** has a different shape. At the metalevel, suppose an actual proof exists and select its least code \(p\). Now \(p\) and its decoded program \(e\) are particular standard natural numbers.
+
+For that contradiction, numeralwise proofs can suffice:
+
+\[
+\mathrm{PA}\vdash A=B_{\overline e,\overline p},
+\qquad
+\mathrm{PA}\vdash
+\neg\Psi_{B_{\overline e,\overline p}}(\overline e).
+\]
+
+Together with an appropriate PA equality-transport theorem, they contradict the supposed proof.
+
+Thus the more precise dependency is:
+
+> **The PA proof of collapse needs internal uniformity. The external no-certification argument can use numeralwise fixed-point, defeat, and transport results for the selected standard proof.**
+
+Those numeralwise results still need to be constructed. This distinction does not complete the oracle theorem, but it avoids imposing a stronger uniformity requirement on every component than that component actually uses.
+
+## 3. A concrete repair for I.10’s proof-checking overhead
+
+The handoff identifies a real defect in the earlier runtime sketch: primitive recursiveness of a proof checker does not establish polynomial checking overhead.
+
+There is a way to avoid that requirement.
+
+### Replace “check all proof codes up to \(n\)” with clocked contradiction search
+
+Fix an ordinary machine \(S\) that searches for a PA proof of contradiction and halts when it finds one. Its proof checking may be expensive.
+
+Construct a machine \(M\) that, on an input of length \(n\):
+
+1. Simulates only the first \(n+1\) steps of \(S\), recording any first halting stage \(r\le n\).
+2. If no halt appears, returns zero.
+3. If a halt appears at stage \(r\), performs at least \((n+2)^{r+1}\) deliberate steps, then returns zero.
+
+The important change is that **\(r\) is a halting stage, not a proof code**. The simulation is explicitly clocked, so an expensive proof checker cannot cause unbounded checking overhead on a particular input.
+
+### Why the same incompleteness argument applies
+
+Classically, either \(S\) never halts or it has a first halting stage \(r\).
+
+If it never halts, \(M\) performs only its bounded simulation and ordinary bookkeeping. If it halts at stage \(r\), the exponent \(r+1\) is fixed; an appropriately implemented delay and simulator therefore have some polynomial bound.
+
+Now suppose PA certifies a particular bound
+
+\[
+\operatorname{time}_M(x)\le c(|x|+1)^k.
+\]
+
+If \(S\) had first halting stage \(r\ge k\), the deliberate delay would eventually exceed that bound. Hence the certification implies that any first halting stage satisfies
+
+\[
+r<k.
+\]
+
+Under PA consistency, \(S\) does not actually halt. For the particular numeral \(k\), its first \(k\) stages can be checked and their failure formalized in PA. Combining that finite check with the bound certification would prove that \(S\) never halts—and, once the search machine’s specification is internalized, prove PA’s consistency.
+
+This reuses the mechanism already checked in:
+
+```lean
+polynomial_bound_forces_small_hit
+polynomial_bound_and_finite_checks_exclude_all_hits
+```
+
+by taking `check r` to recognize halting within a bounded number of steps.
+
+**This is a proposed repair, not an additional checked result.** It still requires a concrete machine model, simulation and delay cost bounds, and PA-internal correspondence proofs. But it removes the need to prove that unrestricted proof checking itself runs in polynomial time.
+
+## 4. The verification report and the audit script make different guarantees
+
+The reported axiom set—`propext`, `Classical.choice`, and `Quot.sound`—is compatible with using Lean’s classical metatheory to establish facts about separately encoded PA and HA derivations. Those ambient axioms do not become rules of the encoded HA calculus. Lean’s documentation explicitly distinguishes its classical axioms from computational constructions and explains the role of axiom inspection. 
+
+There is, however, one tooling limitation visible in `scripts/check.sh`: it **does not enforce that exact axiom allowlist**. It rejects three particular names and certain source patterns. A different unexpected imported axiom could appear in the audit output without making those checks fail.
+
+That does not contradict the reported inspection of this snapshot. It means future runs should reject **every axiom outside the stated allowed set**, rather than relying only on the current denylist.
+
+The mathematical distinction remains the more important one: an axiom-clean proof of a conditional theorem does not discharge its hypotheses. The supplied development handles this correctly—for example, `no_certificate_of_first_refutation` leaves the decisive `defeated` premise explicit.
+
+**The resulting position is stronger than the earlier formulation-only package but narrower than the informal conjectural picture: I.6’s PA counterexample is reported as checked end to end; the oracle theorem is not established; and clocked contradiction search offers a specific route toward completing I.10 without the problematic proof-checking cost assumption.**

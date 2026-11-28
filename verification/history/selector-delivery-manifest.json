@@ -1,0 +1,17 @@
+{
+  "archive": "outputs/PNP-selector-source.zip",
+  "bytes": 674204,
+  "sha256": "b5ace0576c0aa3f83660253501bf213801247c588dfb1336b0dc9e38fe4e4257",
+  "zip_entries": 203,
+  "manifest_hashes_verified": 199,
+  "report_copies_verified": true,
+  "latest_source_exact": true,
+  "candidate_tables_unchanged": true,
+  "latest_source_sha256": "6f8cb602b34aaecb540bbeeb18b68f1cfe5beb7860edee7a5e9ce5be8d04c5cb",
+  "dependency_pins_verified": true,
+  "strict_build_jobs": 1448,
+  "audited_modules": 143,
+  "audited_declarations": 7719,
+  "audit_regressions_passed": 8,
+  "status": "verified"
+}

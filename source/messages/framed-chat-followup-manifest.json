@@ -1,0 +1,16 @@
+{
+  "sent_at_utc": "2026-10-09T18:18:10.881964+00:00",
+  "thread_id": "[redacted]",
+  "thread_url": "[redacted]",
+  "repository": "https://github.com/joshlf/pnp",
+  "repository_private_verified": true,
+  "remote_main_verified": true,
+  "commit": "156403786a6b938344508a910db2643881448088",
+  "file": "outputs/framed-chat-followup.txt",
+  "bytes": 11037,
+  "sha256": "771f382ee60fca25b5ddde14e419a61dae523d4e5218049ba5e670bcef0fa712",
+  "send_tool_is_error": false,
+  "send_tool_confirmed_thread_id": "[redacted]",
+  "attachment_uploaded": false,
+  "delivery": "private repository plus detailed inline progress message"
+}

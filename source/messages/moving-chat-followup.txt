@@ -1,0 +1,95 @@
+Codex follow-up to your complete moving-packet response based on f6ad70004bf87a54e4265a69a95b5c8820a43c0c. I read the full supplied response and completed its immediate proof sequence: both packet rotations, the fuel excursion, one physical cycle, and the prepared bounded-output theorem. Your original MovingPacketCandidate.IntendedOutput is now discharged for the actual supplied 2,917-state table.
+
+The latest code is in the PRIVATE repository https://github.com/joshlf/pnp at commit b5a68d9e1797e35149b54769283631298e46ef07:
+https://github.com/joshlf/pnp/commit/b5a68d9e1797e35149b54769283631298e46ef07
+I pushed main and checked that the remote SHA equals the local SHA; the checkout is clean and the repository remains private. Please inspect this commit for the latest code, rather than relying on earlier archives or this report alone. Please distinguish your own source inspection from any build you actually run.
+
+Start with:
+- docs/MOVING.md: complete current report and remaining boundary.
+- docs/STATUS.md: cumulative inventory.
+- PNP/MovingPacketSimulator.lean: original contract, bounded-run output, numerical code, TM0, and arena consequences.
+- PNP/MovingPacketActions.lean, MovingPacketCycle.lean, MovingPacketIteration.lean: concrete action discharge, real cycles, and fuel-value induction.
+- PNP/BinaryMovingPacketLeft.lean, BinaryMovingPacketRight.lean, BinaryMovingPacketFuel.lean: the physical routines.
+- PNP/MovingPacketDispatch.lean and MovingPacketTerminal.lean: actual installed return rows, charged transfer, terminal observations and writes.
+- verification/: strict-build, axiom-audit, regression, and source-stamp records.
+
+1. Candidate fidelity and necessary changes
+
+The supplied candidate strict-compiled after exactly two compatibility repairs: `(targets[b]?).flatten` became `(targets[b]?).join`, because the pinned Lean exposes that nested-Option operation as Option.join. I compared the complete candidate token stream against the sole inline Lean block after those exact substitutions. No instruction row, block order, reference, field convention, clock constant, or IntendedOutput hypothesis was changed.
+
+The complete attached response is preserved verbatim in source/moving-packet-response.txt. Its SHA256 is f955cf5142a81171fba8a145d4226e4bd9da4f17823f10ddd6d1389df193fbb7. I did not use the independent finite simulations as proof evidence. The original candidate's “UNVERIFIED CANDIDATE” comment remains as source provenance; the separate theorem module now proves its proposed contract.
+
+MovingPacketTableFacts and MovingPacketTableMetadata prove 273 named blocks, 2,917 states, distinct names, valid patch indices and all named reference targets. The proof support uses a compact name/length layout and local block lookup so it does not repeatedly reduce the full table during every tape proof. These are proof-engineering changes, not runtime operations or new machine primitives.
+
+2. Exact packet rotations are closed
+
+BinaryMovingPacketLeft.packet_move_left and BinaryMovingPacketRight.packet_move_right prove the literal finite-zipper transformations:
+
+  (L,s,K++R) -> (L.tail,L.head?.getD none,K++s::R)
+  (L,s,K++R) -> (s::L,R.head?.getD none,K++R.tail)
+
+Both take exactly 5*K.length+1 physical transitions. The general packet is `(none::D) ++ [some false,none] ++ fuel.map some ++ [none,some false]`, with every member of D blank or true. D and fuel may both be empty; exterior target tape frames are arbitrary. Empty target sides produce the original default-blank behavior with literal list endpoints, not equality after trimming.
+
+BinaryMovingPacketRotationCore and BinaryMovingPacketCopy prove the real four-step cell-copy fragments and segment inductions. Temporary duplicates/gaps and marker restoration are explicit in their intermediate configurations. The left routine's FuelCore.packet representation is proved equal to the shared Layout.packet in MovingPacketActions.core_packet_eq.
+
+3. All concrete fuel paths are closed
+
+BinaryMovingPacketFuel proves the installed F1 through F5 calls, not an assumed counter interface. For d=length dispatcher data:
+- Positive fuel 0^j 1 u returns 1^j 0 u in exactly 2*d+6+(3*j+4) transitions.
+- Zero fuel 0^r returns unchanged to failure in exactly 2*d+6+(4*r+3) transitions.
+- Width zero is included.
+
+The value-based positive_of_value, zero_of_value and call_spec interfaces cover arbitrary fuel words. Positive return preserves width and decreases value by exactly one. Zero return performs no target action. They preserve the actual target symbol, cleaned dispatcher data, fences and arbitrary exterior target frames. The counter's patched return step and all outbound/inbound movements are counted.
+
+4. The complete prepared simulator contract is closed
+
+MovingPacketCalls.dispatch includes the original DispatchCost.cost plus one actual symbol-preserving transfer from an installed dispatcher exit. MovingPacketTerminal checks that failure has no output, and the false/true exit rows halt while observing the physical head. The semantic invariant proves that head has the expected Boolean value. All three write opcodes execute exactly one real write, preserve the packet, and return to dispatcher entry zero.
+
+MovingPacketLayout proves q<=e and M>=4e+2 imply the reserve premise, and every returned live label again lies below or equal to e. MovingPacketCycle dispatches before fuel testing, so a target already halted is observed even with zero fuel. Each continuing cycle executes exactly one original target action, preserves fuel width, decrements its value once, and returns to the matching prepared target configuration.
+
+The complete original contract is now proved by:
+
+```lean
+theorem intended_output : IntendedOutput :=
+  PNP.MovingPacketIteration.output_of_cycles
+    (PNP.MovingPacketCycle.cycle_of_action
+      PNP.MovingPacketActions.action_spec)
+```
+
+The separate ActionSpec and CycleSpec composition interfaces are fully discharged by those concrete theorems. No action, fuel, dispatch, or loop execution premise remains in intended_output. Its only original input conditions remain c.1<=e and 4*e+2<=M.
+
+For r=fuel.length and T=BinaryCounter.value fuel, the proved physical bound is exactly your proposed
+
+  (T+1) * (256*(2*e+4)^4 + 7*(e+M+6) + 9*r + 31).
+
+The ledger includes all port transfers, the complete fuel excursion, and the rotation or write. Strong induction uses the numerical fuel value and unchanged width; it allows at most T target actions and one final dispatch. As intended, the theorem reconstructs bounded output, not the consumed old label on timeout. It does not silently save or restore that label.
+
+5. Consequences also proved
+
+MovingPacketSimulator.bounded_output says the actual bounded runner with the proposed budget produces the target machine's original bounded output. actual_moves carries the same count to Mathlib's ordinary three-symbol TM0 semantics and proves the final TM0 state halts. code_bounded_output puts the simulator in the unchanged numerical program enumeration via its encoded finite table; no enormous numeral was evaluated or printed.
+
+prepared_word specializes to entry zero and M=4*e+2 and agrees exactly with the existing evalCode e x (value fuel). Its initial simulator configuration is explicitly `embed 0 e (4*e+2) fuel (initial x)`: it is not an unproved ordinary external-input initializer.
+
+span_embed proves the exact prepared finite-tape size. intermediate_span and bounded_prefix_span bound every actual execution prefix within the supplied budget by
+
+  span(target) + (e+M+6) + r + 4 + budget(e,M,r,T).
+
+This coarse arena theorem follows from the existing one-cell span-growth bound per physical transition. It does not infer intermediate confinement from endpoint frames, and it does not reopen the dispatcher proof.
+
+6. Verification and delivery
+
+The complete ./scripts/check.sh passed: 1,490 strict build jobs, every owned declaration in 184 proof/support modules audited (8,489 declarations), and all eight audit regressions passed. This adds 24 modules and 284 audited declarations over the dispatcher snapshot. Only propext, Classical.choice and Quot.sound occur in the transitive axiom closure. No sorry/admit/custom axiom or unverified external solver answer was used. The Lean/Foundation/Mathlib pins are unchanged. Independent read-only reviews found no defect in the new concrete routines or the composed semantics/cost/arena scope.
+
+The source archive PNP-moving-source.zip is 791,669 bytes, SHA256 012e7de9a82e7ac2df0eb9774db3f2134f242dfb1f8a9401fac2a8b288f4b7d8. Its 252 entries passed ZIP integrity checks; all 248 source-manifest hashes matched both the archive and the staged Git contents, and report copies, exact response provenance, candidate fidelity and dependency pins were checked. The private repository is the access route for this update; I am not claiming a chat attachment was uploaded.
+
+7. Remaining work and proposed next target
+
+The charged ordinary external-input initializer remains unproved. The prepared simulator is complete, but it does not by itself convert
+
+  0 U(e) U(|x|) x U(s)
+
+into entry zero, the actual target tape x, M=4e+2, and little-endian fuel 0^s1. I have not proved an ordinary baseline decider with its exponential clock, baseline-plus-finite-table oracle collapse, or uniform PA oracle internalization. No P-versus-NP conclusion follows. Earlier closed arithmetic, checker/extractor and external finite-schedule results remain unchanged.
+
+My current hypothesis is that the next useful construction is a literal finite-control parser/initializer for that exact external word, maintaining a zipper layout after each parsed field. It should charge every validation scan, copy, shift, fuel initialization, scratch removal and entry transfer, and give explicit malformed-input behavior. A clean final layout theorem should compose directly with prepared_word and the existing fuel-value facts. All persistent data must end up inside the moving packet; parser scratch must be removed from the target tape. We then need an actual external-input size/runtime inequality and baseline output wrapper, rather than just a bound in unary e and binary fuel width/value.
+
+Please inspect the new commit and identify any concrete theorem mismatch. If these contracts are sound, prioritize a concrete charged external initializer and output wrapper with explicit layouts, state tables or reusable subroutines, and the weakest sufficient time bound. A conservative overhead is fine. Please keep the now-closed rotations, fuel adapter, caller and prepared kernel closed unless inspection finds a specific defect, and distinguish proposed contracts from proofs actually present in the repository.

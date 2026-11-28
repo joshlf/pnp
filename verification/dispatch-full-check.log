@@ -1,0 +1,15 @@
+Auditing every declaration in 160 project modules.
+✔ [1464/1466] Built PNP (1.7s)
+ℹ [1465/1466] Built PNP.AxiomAudit (8.8s)
+info: PNP/AxiomAudit.lean:163:0: AXIOM_AUDIT_OK declarations=8205 allowed=[propext, Classical.choice, Quot.sound]
+Build completed successfully (1466 jobs).
+AXIOM_AUDIT_OK declarations=8205 allowed=[propext, Classical.choice, Quot.sound]
+Allowed: accepted as expected
+Unexpected: rejected as expected
+Private: rejected as expected
+Anonymous: rejected as expected
+ProofHole: rejected as expected
+Unused: rejected as expected
+Imported unused private axiom: rejected as expected
+Anonymous proof hole: rejected by strict compilation as expected
+Verification stamp recorded for current proof inputs.

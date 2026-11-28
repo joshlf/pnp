@@ -1,0 +1,120 @@
+import PNP.IndexedBoolReaderCore
+import PNP.BinaryTapeResources
+
+/-! All intermediate configurations of a physical trace, with a fixed explicit
+segment. Constant span excludes hidden moves beyond either end of the zipper. -/
+namespace PNP.IndexedBoolReaderConfinementCore
+open PNP.BinaryMachine PNP.ClockedSearch
+open PNP.BinaryUnaryRecord (cursor)
+open PNP.BinaryMovingPacketFuelCore (reverseCursor)
+open PNP.BinaryTapeResources (span)
+
+def Bounds (lo hi : Nat) (c : Config) : Prop :=
+  lo ≤ c.2.1.length ∧ c.2.1.length ≤ hi
+
+inductive Confined (p : Program) (lo hi : Nat) : Config → Nat → Config → Prop where
+  | refl (c : Config) (hc : Bounds lo hi c) : Confined p lo hi c 0 c
+  | next {c c' d : Config} {t : Nat} (hc : Bounds lo hi c)
+      (hs : step p c = some c') (he : span c'.2 = span c.2)
+      (rest : Confined p lo hi c' t d) : Confined p lo hi c (t+1) d
+
+namespace Confined
+variable {p : Program} {lo hi lo' hi' : Nat} {c d e : Config} {t u : Nat}
+
+theorem executes (h : Confined p lo hi c t d) : Executes (step p) c t d := by
+  induction h with
+  | refl c _ => exact Executes.refl c
+  | next _ hs _ _ ih => exact Executes.next hs ih
+
+theorem start (h : Confined p lo hi c t d) : Bounds lo hi c := by
+  cases h <;> assumption
+
+theorem finish (h : Confined p lo hi c t d) : Bounds lo hi d := by
+  induction h with
+  | refl _ hc => exact hc
+  | next _ _ _ _ ih => exact ih
+
+theorem span_eq (h : Confined p lo hi c t d) : span d.2 = span c.2 := by
+  induction h with
+  | refl => rfl
+  | next _ _ he _ ih => exact ih.trans he
+
+theorem one (hs : step p c=some d) (hc : Bounds lo hi c) (hd : Bounds lo hi d)
+    (he : span d.2=span c.2) : Confined p lo hi c 1 d :=
+  .next hc hs he (.refl d hd)
+
+theorem trans (h : Confined p lo hi c t d) (h' : Confined p lo hi d u e) :
+    Confined p lo hi c (t+u) e := by
+  induction h with
+  | refl => simpa using h'
+  | next hc hs he _ ih => simpa only [Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] using
+      (Confined.next hc hs he (ih h'))
+
+theorem mono (h : Confined p lo hi c t d) (hl : lo'≤lo) (hh : hi≤hi') :
+    Confined p lo' hi' c t d := by
+  induction h with
+  | refl c hc => exact .refl c ⟨hl.trans hc.1,hc.2.trans hh⟩
+  | next hc hs he _ ih => exact .next ⟨hl.trans hc.1,hc.2.trans hh⟩ hs he ih
+
+/-- Every actual prefix ends within the certified interval and retains the
+same explicit segment. Determinism identifies it with the certified trace. -/
+theorem prefix_bounds (h : Confined p lo hi c t d) {k : Nat} {v : Config}
+    (hk : k≤t) (hv : Executes (step p) c k v) :
+    Bounds lo hi v ∧ span v.2=span c.2 := by
+  induction hv generalizing t with
+  | refl => exact ⟨h.start,rfl⟩
+  | @next c c' v k hs _ ih =>
+    cases h with
+    | refl => omega
+    | next hc hs' he hr =>
+      have hcc : c'= _ := Option.some.inj (hs.symm.trans hs')
+      subst c'
+      obtain ⟨hb,he'⟩ := ih hr (by omega)
+      exact ⟨hb,he'.trans he⟩
+end Confined
+
+/-- A read-only right scan, retaining the cell reached after the scan. -/
+theorem scan_right (p : Program) (q : Nat) (xs l r : List Symbol)
+    (hq : q<p.length) (hrows : ∀ a∈xs,lookup p q a=some (q,2))
+    {lo hi : Nat} (hlo : lo≤l.length) (hhi : l.length+xs.length≤hi)
+    (hr : r≠[]) : Confined p lo hi (cursor q l (xs++r)) xs.length
+      (cursor q (xs.reverse++l) r) := by
+  induction xs generalizing l with
+  | nil => apply Confined.refl; simpa [Bounds,cursor] using And.intro hlo hhi
+  | cons a xs ih =>
+    have hs := PNP.BinaryUnaryRecord.right_step p q a l (xs++r) hq (hrows a (by simp))
+    have ht := ih (a::l) (fun b hb => hrows b (by simp [hb])) (by simpa using hlo.trans (Nat.le_succ _)) (by simp_all only [List.length_cons]; omega)
+    have he : span (cursor q (a::l) (xs++r)).2 = span (cursor q l ((a::xs)++r)).2 := by
+      cases r with
+      | nil => contradiction
+      | cons b r => simp [span,cursor,List.length_tail]; omega
+    have hc : Bounds lo hi (cursor q l ((a::xs)++r)) := by simp only [Bounds,cursor]; omega
+    simpa only [List.cons_append,List.length_cons,List.reverse_cons,List.append_assoc,
+      List.singleton_append,List.nil_append] using Confined.next hc hs he ht
+
+/-- Leftward scan with a retained cell beyond its scanned prefix. -/
+theorem scan_left (p : Program) (q : Nat) (xs l r : List Symbol)
+    (hq : q<p.length) (hrows : ∀ a∈xs,lookup p q a=some (q,1))
+    {lo hi : Nat} (hlo : lo≤l.length-1) (hhi : xs.length+l.length-1≤hi)
+    (hl : l≠[]) : Confined p lo hi (reverseCursor q (xs++l) r) xs.length
+      (reverseCursor q l (xs.reverse++r)) := by
+  induction xs generalizing r with
+  | nil => apply Confined.refl; simpa [Bounds,reverseCursor,List.length_tail] using And.intro hlo hhi
+  | cons a xs ih =>
+    have hs : step p (reverseCursor q ((a::xs)++l) r)=
+        some (reverseCursor q (xs++l) (a::r)) := by
+      apply PNP.BinaryMovingPacketFuelCore.step_instruction p q q 1 _ _ (hrows a (by simp)) hq
+      rfl
+    have ht := ih (a::r) (fun b hb => hrows b (by simp [hb])) (by simp_all only [List.length_cons]; omega)
+    have he : span (reverseCursor q (xs++l) (a::r)).2 =
+        span (reverseCursor q ((a::xs)++l) r).2 := by
+      cases l with
+      | nil => contradiction
+      | cons b l => simp [span,reverseCursor,List.length_tail]; omega
+    have hc : Bounds lo hi (reverseCursor q ((a::xs)++l) r) := by
+      simp only [List.length_cons] at hhi
+      simp only [Bounds,reverseCursor,List.length_tail,List.length_append,List.length_cons]
+      omega
+    simpa only [List.length_cons,List.reverse_cons,List.append_assoc,List.singleton_append,
+      List.nil_append] using Confined.next hc hs he ht
+end PNP.IndexedBoolReaderConfinementCore

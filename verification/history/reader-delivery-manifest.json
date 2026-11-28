@@ -1,0 +1,18 @@
+{
+  "archive": "outputs/PNP-reader-source.zip",
+  "bytes": 1006729,
+  "sha256": "812d7d80b9d231702e68c123e88fcdeb39ab11fd7b0103e7ee760d643a7e357b",
+  "zip_entries": 347,
+  "manifest_hashes_verified": 343,
+  "report_copies_verified": true,
+  "latest_source_exact": true,
+  "candidate_instruction_rows_unchanged": true,
+  "candidate_syntax_repair": null,
+  "latest_source_sha256": "e7e5be466b783e7fff30c418bd3888e9b85de4783f67d3ccab4036fd96b8d3d5",
+  "dependency_pins_verified": true,
+  "strict_build_jobs": 1573,
+  "audited_modules": 267,
+  "audited_declarations": 9934,
+  "audit_regressions_passed": 8,
+  "status": "verified"
+}

@@ -1,0 +1,750 @@
+**The next substantial theorem is the counted simulator, not another logical reduction.** A small counter routine can provide an exact cost lemma immediately. The simulator can then be built from explicit tape scans, with a deliberately loose polynomial bound.
+
+The stronger ordinary-language result can proceed independently: **PA can collect a bound covering the first successful run in every relevant channel, without computing that bound or selecting the support effectively.** A variable-length pattern compiler then supplies the missing solver-existence theorem.
+
+I found no specific defect in the three pasted modules that would justify reopening their completed results. In particular, `RawProgramDiagonal` correctly uses output uniqueness across *different budgets on the same input*; it does not assume that the polynomial clock is dominated at the first successful channel test. I have not inspected the remaining dependencies or independently rerun the build.
+
+**All new constructions and theorem contracts below are unverified proposals.**
+
+## 1. A concrete counted decrement-and-zero-test routine
+
+### 1.1. Representation and interface
+
+Use exactly the three tape symbols already relevant to the project:
+
+\[
+\{\square,0,1\}.
+\]
+
+A counter occupies a delimited field
+
+\[
+\square\ b_0b_1\cdots b_{r-1}\ \square,
+\]
+
+with **least significant bit first**, width \(r\ge1\), and value
+
+\[
+v=\sum_{i<r}b_i2^i.
+\]
+
+The head starts on the left delimiter. Leading high-order zeros are allowed; the routine preserves the width.
+
+The routine returns at that same delimiter, with one of two control labels:
+
+- `positive`: the original value was positive, and the field now represents \(v-1\);
+- `zero`: the original value was zero, and the field remains unchanged.
+
+Those are subroutine exit labels, not Boolean tape outputs. A caller can resume from them.
+
+Mathlib’s TM0 model permits one move **or** one write per transition. A write followed by a move must therefore be counted as two transitions. Its `Reaches` relation alone records no transition count. [Lean Community](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Computability/TuringMachine/PostTuringMachine.html)
+
+### 1.2. Six working states and two exits suffice
+
+Here is the complete reachable transition table. `R` and `L` mean one-cell moves; every `write` stays on the current cell.
+
+| State | Read | Action | Next state |
+|---|---|---|---|
+| `enter` | \(\square\) | R | `borrow` |
+| `borrow` | 0 | write 1 | `advance` |
+| `advance` | any | R | `borrow` |
+| `borrow` | 1 | write 0 | `return` |
+| `return` | 0 or 1 | L | `return` |
+| `return` | \(\square\) | write \(\square\) | `positive` |
+| `borrow` | \(\square\) | L | `restore` |
+| `restore` | 1 | write 0 | `back` |
+| `back` | any | L | `restore` |
+| `restore` | \(\square\) | write \(\square\) | `zero` |
+
+Unspecified cases may stop unsuccessfully; the entry invariant proves they are unreachable. The two delimiter writes are intentional counted transitions that transfer control to the appropriate exit without moving the head.
+
+If a one-bit is found, this is ordinary binary borrowing. If every bit was zero, the outward pass has changed the field to all ones; the `restore` pass changes it back to all zeros.
+
+### 1.3. Exact transition counts
+
+For \(v>0\), write the input bits as
+
+\[
+0^j\,1\,u,
+\]
+
+where \(j\) is the number of low-order zeros. The result is
+
+\[
+1^j\,0\,u.
+\]
+
+The transition count is exactly
+
+\[
+\boxed{3j+4.}
+\tag{1}
+\]
+
+There is one initial move, two transitions for each borrowed zero, one write at the first one, \(j+1\) return moves, and one delimiter write.
+
+For \(v=0\), the count is exactly
+
+\[
+\boxed{4r+3.}
+\tag{2}
+\]
+
+Thus every call takes at most \(4r+3\) transitions.
+
+The strongest useful frame condition is:
+
+\[
+\boxed{
+\text{Every tape cell outside the \(r\) counter-bit positions is unchanged.}
+}
+\tag{3}
+\]
+
+Both delimiters are preserved, and the head never crosses either delimiter. Arbitrary surrounding tape contents therefore do not affect correctness.
+
+The Lean proof can be organized around two list-shaped invariants:
+
+**Borrow invariant.** After passing \(j\) initial zeros, those \(j\) positions contain ones; all later positions retain their original values; the head is at the next bit.
+
+**Restore invariant.** On the zero-input branch, the unvisited part of the return path contains ones and the already-restored part contains zeros.
+
+Each invariant advances by the two explicit transitions in the table. The positive return is a one-transition-per-cell scan.
+
+A standalone read-only zero-test is also small: scan the whole field remembering whether a one occurred, return to the left delimiter, and transfer to an exit by a delimiter-preserving write. Its exact count is \(2r+3\). The combined routine above avoids needing that extra pass during ordinary countdown.
+
+### 1.4. An optional amortized improvement
+
+The per-call bound is sufficient for the simulator. There is also a useful sharper aggregate bound.
+
+A positive decrement with \(j\) trailing zeros changes the number of one-bits by \(j-1\). Equation (1) can therefore be written
+
+\[
+\operatorname{cost}(v)
+=
+7+3\bigl(\operatorname{ones}(v-1)-\operatorname{ones}(v)\bigr).
+\]
+
+Summing all positive decrements from \(T\) down to zero gives
+
+\[
+\sum_{v=1}^{T}\operatorname{cost}(v)
+=
+7T-3\operatorname{ones}(T)
+\le 7T.
+\tag{4}
+\]
+
+Including a final zero-detection call adds \(4r+3\).
+
+This is not needed to establish polynomial overhead, but it shows that restoring the head does not make the complete countdown cost \(T r\). Travel between the counter field and other simulator fields remains a separate cost.
+
+---
+
+## 2. Building the counted simulator
+
+### 2.1. Preserve the exact order of semantic checks
+
+The simulator should inspect the current target configuration in this order:
+
+1. Locate the instruction for the current control label and symbol. A missing instruction is unsuccessful.
+2. If the opcode is zero, recognize the explicit halt immediately. Return the Boolean head value when present; a blank head is unsuccessful. **Ignore the stored next label in this case.**
+3. Otherwise check that the active opcode and active successor are valid. Invalid cases are unsuccessful.
+4. Only for a valid active instruction, test/decrement the remaining fuel. If it was zero, return timeout.
+5. Perform exactly one simulated target action and repeat.
+
+In particular, the simulator must inspect halt **before** rejecting exhausted fuel. This covers a program already halted at budget zero and a program that reaches its halt row on the last permitted active transition.
+
+Preprocessing the program must not reject the whole table because an unused row is invalid or a halt instruction has an out-of-range next label. Store the relevant fields; perform active-successor validation only when executing a non-halting instruction.
+
+The counter’s zero branch restores its field, so an unsuccessful attempt to take another step does not corrupt the simulated fuel state.
+
+### 2.2. Use explicit tape data, not the paired-integer tape evaluator
+
+A practical simulator layout contains delimited regions for:
+
+\[
+\text{decoded program}\;|\;\text{target control}\;|\;
+\text{target tape with head marker}\;|\;\text{fuel}\;|\;\text{scratch}.
+\]
+
+For the baseline packet, the original program number \(e\) is unary and satisfies \(e\le m\), where \(m\) is the packet length. This allows a simple, inefficient decoder whose cost is polynomial in \(m\).
+
+A concrete decoding strategy is:
+
+- maintain unary copies of numbers extracted from the original code;
+- implement the pairing projections using a counted square-root/remainder routine;
+- peel at most \(e+1\) list cells;
+- expand each relevant instruction into delimited opcode/successor fields.
+
+For the usual square-based pairing, square root can be computed by repeatedly subtracting successive odd numbers:
+
+\[
+\text{remainder}:=n,\quad d:=1,\quad q:=0;
+\]
+
+while \(\text{remainder}\ge d\), subtract \(d\), increment \(q\), and increase \(d\) by two. All numbers remain bounded by \(O(m)\), and every subtraction/comparison must be implemented by actual tape scans.
+
+The exact connection to the existing codec is an obligation:
+
+\[
+\boxed{
+\operatorname{decodedLookup}(e,q,a)
+=
+\operatorname{existingInstructionLookup}(e,q,a),
+}
+\tag{5}
+\]
+
+including presence bits, zero-valued instructions, and missing rows.
+
+Store the simulated target tape as an explicit finite string with a head marker. Its stored span grows by at most a constant per simulated transition. Do not maintain the whole visited tape as one iterated pairing number and then assume that arithmetic on that number is cheap.
+
+### 2.3. A sufficient cost ledger
+
+The following deliberately loose ledger would establish the requested bound. The constants and subroutine bounds must come from the actual implementations.
+
+| Component | Sufficient counted target |
+|---|---|
+| Packet parsing and program expansion | \(A(m+1)^6\) transitions |
+| Simulator arena after \(u\) target steps | at most \(A((m+1)^2+u+1)\) cells |
+| One complete target-step cycle, including scans and fuel handling | \(A W^3\) transitions when the current arena has width at most \(W\) |
+| Terminal inspection/output | the same per-cycle bound |
+
+The cubic scan bound is intentionally permissive. A row search may scan every row and perform marked unary comparisons; a tape extension may shift a suffix; scratch cleanup may make additional whole-arena passes. These are finite, explicitly bounded loops, not unit-cost arithmetic operations.
+
+From this ledger,
+
+\[
+W_u\le A'(m+u+1)^2,
+\]
+
+and at most \(T+1\) cycles are needed. Hence
+
+\[
+\operatorname{Time}_{\mathrm{sim}}(e,x,T)
+\le K(m+T+1)^7.
+\tag{6}
+\]
+
+**The exponent seven is a proposed sufficient budget, not an established runtime theorem.** If a concrete subroutine needs a larger fixed degree, increase it. More generally, setup degree \(a\), arena degree \(d\), and per-cycle arena exponent \(b\) give overall degree
+
+\[
+\max(a,db+1).
+\]
+
+The proof should expose a relation such as
+
+\[
+\operatorname{Rep}(e,x,T,u,c_{\mathrm{target}},c_{\mathrm{sim}})
+\]
+
+at simulator loop boundaries. It asserts the decoded program, target configuration, remaining fuel \(T-u\), arena bound, and restored positions of scratch-field heads.
+
+Then prove a **counted macro-step lemma**, not merely reachability:
+
+> From a represented loop-boundary state, the simulator either reaches the correct terminal outcome or reaches the next represented target state in at most the stated number of TM0 transitions.
+
+Induction on \(u\le T\) sums these counts.
+
+### 2.4. Account for any richer working alphabet
+
+Using finitely many marked versions of symbols can simplify the simulator. But the final baseline must be implemented by a program in the **existing three-symbol numerical enumeration**.
+
+A sufficient route is a counted fixed-block alphabet compilation. Encode each symbol of the simulator’s fixed alphabet by a constant-width block, encode its blank by an all-blank block, and keep the physical head aligned to block boundaries at macro-step boundaries.
+
+Each source move or write then takes a fixed number of target moves/writes. Raw-input expansion and final Boolean-output conversion need their own counted wrappers, for example a quadratic initialization bound.
+
+Qualitative alphabet-simulation theorems cannot replace these counts. Mathlib provides machine transformations and semantic simulation statements, but the pinned TM0 `Reaches` definition is reflexive-transitive closure without a time parameter. 
+
+### 2.5. Specialize to the bounded-acceptance baseline
+
+For
+
+\[
+0\,U(e)\,U(|x|)\,x\,U(s),
+\]
+
+initialize the fuel field directly as
+
+\[
+0^s1
+\]
+
+in little-endian order. Its width is \(s+1\), and its value is \(2^s\). There is no need to compute that value by \(2^s\) arithmetic iterations.
+
+With \(T=2^s\) and \(s\le m\),
+
+\[
+m+T+1\le 2^{m+1}.
+\]
+
+Therefore any proved simulator bound
+
+\[
+K(m+T+1)^r
+\]
+
+yields
+
+\[
+K(m+T+1)^r
+\le 2^{a(m+1)}
+\tag{7}
+\]
+
+for an explicit constant \(a\); \(a=r+K\) is a simple overestimate when \(K\ge1\).
+
+The completed instance theorem should name a **particular numerical baseline-decider program** \(d_B\) and prove
+
+\[
+\boxed{
+\forall y,\quad
+\operatorname{evalCode}(d_B,y,2^{a(|y|+1)})
+=
+\operatorname{some}(B(y)).
+}
+\tag{8}
+\]
+
+Malformed packets must be rejected within the same bound. Successful false and unsuccessful target outcomes both mean false for this baseline predicate, but the simulator should preserve their distinction until the baseline wrapper performs that final conversion.
+
+---
+
+## 3. Uniform PA all-clock defeat and solver existence
+
+This branch does not depend on the efficient universal simulator. It uses the already-represented evaluator, not the runtime of an interpreter for that evaluator.
+
+### 3.1. Port the external all-clock proof almost literally
+
+Let
+
+\[
+W(e,n)=1^e0^{n+1},
+\]
+
+and let \(\operatorname{Fast}(e,n)\) mean that the represented evaluator on \(W(e,n)\), at budget \(2^n\), returns tag one or two.
+
+The required uniform execution facts are:
+
+\[
+\mathrm{PA}\vdash
+\forall e,x,s,t,z\,
+\left[
+s\le t\land E(e,x,s)=z\land 1\le z<3
+\to E(e,x,t)=z
+\right],
+\tag{9}
+\]
+
+and therefore
+
+\[
+\mathrm{PA}\vdash
+E(e,x,s)=a+1\land E(e,x,t)=b+1\land a,b<2
+\to a=b.
+\tag{10}
+\]
+
+These should follow from the represented absorbing-run equations and successful-halt persistence. They do not require efficient simulation.
+
+The numerical domination theorem must also become an actual PA theorem:
+
+\[
+\boxed{
+\mathrm{PA}\vdash
+\forall p,e,c,k\,
+\left[
+e<p\to
+\exists N\ge p\;
+c\bigl(|W(e,N)|+1\bigr)^k<2^N
+\right].
+}
+\tag{11}
+\]
+
+The already-checked external witness can be retained. Set
+
+\[
+c'=c\,2^k,\qquad
+m=2(c'+k+p+2),\qquad N=2^m.
+\]
+
+Its internal proof needs the represented exponentiation laws, monotonicity, and the elementary estimate
+
+\[
+m\ge4\to 2^m\ge m^2.
+\]
+
+The rest is the same finite arithmetic argument used externally. The important change is that \(p,e,c,k,m,N\) are arbitrary model elements.
+
+Under a putative certificate for program \(e<p\), equation (11) supplies some successful fast test. Take its least stage \(n\ge p\). The family’s membership is opposite to the successful answer at that stage, and equation (10) identifies that answer with the certificate’s answer.
+
+**Do not try to prove domination at the least stage \(n\).** It may be false there. The pasted `RawProgramDiagonal` proof correctly avoids that requirement by using output uniqueness.
+
+The resulting target is
+
+\[
+\boxed{
+\mathrm{PA}\vdash
+\forall p\,\forall e<p\,\forall c,k\;
+\neg C_{F_p}(e,c,k).
+}
+\tag{12}
+\]
+
+This is stronger than the completed indexed-clock family theorem and concerns the distinct raw-program family.
+
+### 3.2. PA can bound all successful channels without selecting support effectively
+
+The smallest useful collection theorem is
+
+\[
+\boxed{
+\mathrm{PA}\vdash
+\forall p\,\exists H\ge p\,
+\forall e<p\,
+\left[
+(\exists n\ge p\,\operatorname{Fast}(e,n))
+\to
+\exists n\in[p,H]\,\operatorname{Fast}(e,n)
+\right].
+}
+\tag{13}
+\]
+
+Prove it by full PA induction on a fresh channel-count variable \(j\), keeping \(p\) fixed.
+
+For the next channel, split classically on whether it ever has a successful fast run. If not, preserve the old bound. If so, choose one witness \(n\) and replace the bound by its maximum with \(n\).
+
+At \(j=p\), obtain \(H\).
+
+This theorem provides no computable function \(p\mapsto H\), and none is required. It is a bounded collection argument for the particular arithmetic predicate.
+
+Now each channel’s first successful stage, when it exists, lies below \(H\). Collect two internal vectors:
+
+- an activity bit \(a_e\);
+- a length parameter \(n_e\le H\).
+
+Choose \(a_e=1\) exactly when the first successful run is false; in that case choose its first stage as \(n_e\). In the other cases take \(a_e=0\), with an arbitrary default length such as zero.
+
+Using finite collection, PA proves
+
+\[
+\boxed{
+F_p(x)\leftrightarrow
+\exists e<p\,
+\left[
+a_e=1\land x=1^e0^{n_e+1}
+\right].
+}
+\tag{14}
+\]
+
+This is the needed support representation. It does not assert primitive-recursive support selection, and it does not require the external `Classical.choose` support to be the table selected internally.
+
+### 3.3. A rectangular compiler handles variable channel lengths
+
+Given \(p,H,\vec a,\vec n\), with \(a_e<2\) and \(n_e\le H\), use these numeric states:
+
+\[
+P_e=e\qquad(e<p),
+\]
+
+\[
+Z_{e,j}=p+e(H+1)+j
+\qquad(e<p,\ 0\le j\le H),
+\]
+
+and sink
+
+\[
+D=p+p(H+1).
+\]
+
+Here \(j\) counts zeros **after the first zero**, matching the current square compiler’s coordinate convention. The automaton count is \(D+1\); append one halt row.
+
+Transitions follow the existing square pattern:
+
+- prefix ones advance \(P_e\), or enter the sink after the allowed prefix;
+- the first zero enters \(Z_{e,0}\);
+- zeros increment \(j\), until the maximum, after which they enter the sink;
+- a one from a zero-counting state enters the sink;
+- the sink loops.
+
+Accept \(Z_{e,j}\) exactly when
+
+\[
+a_e=1\land j=n_e.
+\]
+
+This recognizes (14). Every input still takes one right move per bit and one final Boolean write.
+
+The new contract is
+
+\[
+\boxed{
+\mathrm{PA}\vdash
+\forall p,H,\vec a,\vec n\,
+\left[
+\operatorname{TableData}(p,H,\vec a,\vec n)
+\to
+\exists e\;
+C_{L_{p,\vec a,\vec n}}(e,1,1)
+\right].
+}
+\tag{15}
+\]
+
+This is a new compiler theorem, not a reproof of the square result. Its reusable machinery is the represented backward row assembly and remaining-input execution argument. Its new semantic work is the acceptance test at the individual \(n_e\), rather than at a common endpoint.
+
+For a zero-counting state, the residual condition becomes
+
+\[
+a_e=1\land j\le n_e
+\land\text{remaining suffix}=0^{\,n_e-j}.
+\]
+
+That makes the consuming-symbol proof almost the same shape as the square residual proof.
+
+### 3.4. What the stronger switch would then establish
+
+Equations (12)–(15), plus the existing trigger and transport machinery adapted to the new family, would yield a separate language \(L_{\mathrm{raw}}\) satisfying
+
+\[
+\mathrm{PA}\vdash\exists e,c,k\,C_{L_{\mathrm{raw}}}(e,c,k),
+\]
+
+but, under consistency,
+
+\[
+\boxed{
+\forall e\in\mathbb N,\quad
+\mathrm{PA}\nvdash
+\exists c,k\,C_{L_{\mathrm{raw}}}(\overline e,c,k).
+}
+\tag{16}
+\]
+
+The cutoff in the final obstruction is the **raw program number \(e\)**, independent of its existentially quantified clock. If the trigger parameter exceeds \(e\), equation (12) defeats every possible \(c,k\).
+
+This argument performs existential elimination *inside PA* using the uniform all-clock theorem. It does not extract a particular clock from a PA proof.
+
+It applies to a new switch using the raw-program family. It does not strengthen the quantifiers of either completed switch.
+
+---
+
+## 4. The concrete finite-table oracle-SAT collapse
+
+The baseline theorem (8) is the main missing resource fact. After it, the collapse can be assembled with explicit bounds.
+
+### 4.1. Build an ordinary exhaustive evaluator \(V_S\)
+
+For a fixed finite reserved-prefix table \(S\), construct an ordinary machine \(V_S\) that decides the concrete circuit language relative to \(B\cup S\).
+
+On input \(\varphi\) of length \(n\):
+
+1. Parse and validate the circuit; reject malformed inputs.
+2. Enumerate all assignments to its declared variables.
+3. Evaluate gates in topological order, storing one Boolean per gate.
+4. At an oracle gate, construct its argument word \(q\), decide \(B(q)\) using the compiled baseline machine, and test membership in the hardcoded table \(S\).
+5. Accept on the first satisfying assignment; otherwise reject after the last assignment.
+
+The new decrement routine can also enumerate assignments: start at the all-ones assignment, evaluate it, decrement, and stop after evaluating zero. The zero-variable case has exactly one assignment.
+
+The reported parser bounds imply at most \(n\) variables, at most \(n\) gates, and oracle arguments of length at most \(n\). These are the bounds to use—not only the special test-circuit size theorem.
+
+The actual subroutine interfaces need preservation of the circuit, current assignment, gate values, and hardcoded table across a baseline call. A separate scratch region or a counted fixed-track implementation can provide this. Clearing or reinitializing the baseline scratch must be charged; its size is bounded by the call’s visited span.
+
+Let \(s_S\) measure the literal stored table length. A sufficient pre-compilation bound is
+
+\[
+A(n+s_S+1)^u\,2^n
+\left[1+n\,2^{a(n+1)}\right].
+\tag{17}
+\]
+
+The polynomial factor covers parsing, scanning gate values, assignment changes, table comparisons, and call setup/restoration.
+
+If combining tracks or compiling to the actual three-symbol model causes another fixed polynomial slowdown, it only changes the constant and degree in an exponential upper bound. But that slowdown must itself be counted.
+
+The final target is a **particular ordinary program number** \(e_S\) and explicit effective \(h(S)\), with fixed constants \(A_0,d\), such that
+
+\[
+\boxed{
+\operatorname{evalCode}
+\left(e_S,\varphi,2^{A_0(n+h(S)+1)^d}\right)
+=
+\operatorname{some}(\operatorname{Sat}_{B\cup S}(\varphi)).
+}
+\tag{18}
+\]
+
+The left side must be the existing `BinaryMachine.evalCode`, after all alphabet and subroutine compilation.
+
+### 4.2. The one-query program and its actual query length
+
+Choose \(h(S)\) large enough to include \(e_S\) itself, as well as the table and fixed compilation constants. Using a unary program field makes \(e_S\) a potentially enormous but legitimate constant for the fixed-\(S\) solver.
+
+Set
+
+\[
+z=A_0(n+h(S)+1)^d.
+\]
+
+The oracle program writes
+
+\[
+q_S(\varphi)
+=
+0\,U(e_S)\,U(n)\,\varphi\,U(z).
+\tag{19}
+\]
+
+Its exact length is
+
+\[
+\boxed{|q_S(\varphi)|=e_S+2n+z+4.}
+\tag{20}
+\]
+
+The checked prefix reservation gives
+
+\[
+(B\cup S)(q_S(\varphi))=B(q_S(\varphi)),
+\]
+
+and the baseline packet semantics plus (18) gives
+
+\[
+B(q_S(\varphi))
+=
+\operatorname{Sat}_{B\cup S}(\varphi).
+\tag{21}
+\]
+
+The ordinary baseline decider’s runtime is **not** charged during this oracle call. The oracle machine pays for physically constructing the query and for the query instruction. The baseline runtime was needed to construct the ordinary program \(V_S\) whose computation the query describes.
+
+### 4.3. Count query construction and head restoration
+
+The query tape starts blank. Write the packet sequentially, leaving a blank immediately after its last bit. At completion, restore the query head to the leading zero.
+
+For a packet of length \(P\), starting from the blank just after it, this return can be done in \(P+2\) moves: move left across the packet to the blank before it, then move right once.
+
+Polynomial arithmetic for \(z\) cannot be treated as a free operation. Since \(d\) is fixed, an elementary implementation can emit \(U(z)\) through \(d\) nested bounded counters. A deliberately loose builder target is
+
+\[
+\operatorname{Time}_{\mathrm{build}}
+\le K_0(n+h(S)+1)^{2d+2},
+\tag{22}
+\]
+
+including counter travel, copying the input, writing every bit, and restoring the query head. Prove this from the chosen routines; the formula is a sufficient target, not an already-established count.
+
+The query consumes one transition in the reported oracle model. Store its answer in finite control, write the corresponding Boolean on the work tape, and enter explicit halt.
+
+Using
+
+\[
+n+h+1\le(h+1)(n+1),
+\]
+
+equation (22) supplies an explicit clock coefficient
+
+\[
+c(S)=K_1(h(S)+1)^{2d+2}
+\]
+
+and fixed exponent \(k_0=2d+2\), after absorbing the final query/output steps.
+
+The external collapse theorem is therefore
+
+\[
+\boxed{
+\forall S,\quad
+C^{\mathrm{oracle}}_{B\cup S}
+\bigl(\operatorname{pack}(u_S,c(S),k_0)\bigr),
+}
+\tag{23}
+\]
+
+for the actual compiled one-query program \(u_S\).
+
+### 4.4. What remains before the oracle switch
+
+The closed external finite schedule and equation (23) would give the intended external finite-extension family with both defeat and solver existence.
+
+A PA oracle switch still requires uniform arithmetic versions of those statements, including internally coded circuits, finite tables, interpreter transcripts, compiled programs, and the runtime bound. The theorem must quantify over the table parameter inside PA.
+
+Likewise, a separate oracle-SAT completeness theorem is needed if the final result is stated as equality of complexity classes rather than directly as polynomial-time solvability of the chosen oracle circuit-SAT language.
+
+---
+
+## 5. Emitting a normalized formula or extractor numeral
+
+These are now optional constructive strengthenings. They should not block the simulator or the stronger arithmetic separation.
+
+### 5.1. Emit a new certified normal form by search
+
+The smallest approach need not implement a general efficient normalizer.
+
+Enumerate pairs consisting of:
+
+- a numerical code for a candidate bounded terminal formula \(D\);
+- a PA proof code of
+  \[
+  \forall w\,
+  \bigl(C(w)\leftrightarrow\forall z\,D(w,z)\bigr).
+  \]
+
+Check the candidate’s literal bounded grammar, scope, and the actual PA proof code. The existing existence theorem guarantees that this search terminates once the fixed source formula’s numerical quotation and the target-formula constructor are supplied.
+
+The emitted object is a formula code **together with a checked equivalence proof**, not merely a proposed formula.
+
+This selects a deterministic search output. It need not equal the existing
+
+```lean
+Classical.choose exists_bounded_matrix
+```
+
+definition syntactically. Either introduce a separately named emitted presentation or deliberately replace the choice-based definition and transport its proofs. Do not claim to have computed the particular value of an opaque choice expression.
+
+An executable proof-producing normalizer would be more efficient, but is a larger task than this one-off certified search.
+
+### 5.2. Emit the extractor by constructing code as data
+
+The pasted `NumericSearchTotalizer` correctly obtains a code-existence theorem from `Partrec guardedSearch`. That theorem does not provide an executable code object for printing.
+
+The refinement is a data-valued construction:
+
+```lean
+structure ImplementingCode (f : Nat →. Nat) where
+  code : Nat.Partrec.Code
+  correct : ∀ n, code.eval n = f n
+```
+
+Build such an object for the validator, target computation, and proof search, then compose them using explicit `Nat.Partrec.Code` constructors or proved executable code combinators. Mathlib’s code language and evaluation semantics provide the relevant target representation. [Lean Community](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Computability/PartrecCode.html)
+
+The important boundary is that a proof of computability lives in `Prop`. One should not expect to obtain executable data merely by eliminating that proposition or by applying choice to its existential code theorem.
+
+For this program, only the concrete guarded-search pipeline needs a data-producing compiler. A general compiler from every possible computability proof is unnecessary.
+
+Once a closed `code` definition is produced, emit its encoded numeral and verify by readback that decoding yields that code. Its existing correctness and totality theorems then apply. No new PR extraction bound or PA-provable-totality theorem follows.
+
+---
+
+## Recommended next proof sequence
+
+| Order | Concrete deliverable |
+|---|---|
+| 1 | The delimited decrement routine, exact counts (1)–(2), and frame condition (3) |
+| 2 | Counted program decoding, scan/copy routines, and one simulator macro-step |
+| 3 | A particular baseline decider with exponential real-machine clock (8) |
+| In parallel | Uniform PA persistence, output uniqueness, domination, and all-clock defeat (12) |
+| In parallel | Finite-channel bound (13), collected pattern data, and rectangular compiler (15) |
+| 4 | Ordinary circuit evaluator \(V_S\), followed by the charged one-query solver (23) |
+| Optional | Certified normal-form emission and a data-valued extractor code |
+
+The key separations are unchanged. The all-clock branch would establish a **new** named-program/unspecified-bound counterexample only after its uniform PA contracts close. The oracle branch needs a real simulator cost theorem before its baseline can support collapse. The completed normal-form and extractor theorems do not need to be reopened merely because their concrete numerical witnesses have not yet been emitted.
+
+Nothing in these proposed extensions resolves ordinary \(P\) versus \(NP\) or the original SAT questions.

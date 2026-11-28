@@ -1,0 +1,14 @@
+{
+  "sent_at_utc": "2026-10-09T14:30:11.108839+00:00",
+  "thread_id": "[redacted]",
+  "thread_url": "[redacted]",
+  "commit": "b5a68d9e1797e35149b54769283631298e46ef07",
+  "message_bytes": 10723,
+  "message_sha256": "8753a1f73c22cd697426bf900212e1e4a2964f6a97e21562c23835ecccf57b3a",
+  "send_tool_success": true,
+  "readback_thread_status": "active",
+  "readback_latest_completed_turn": "6d2c912c-9220-4711-be09-945af642119e",
+  "readback_note": "Immediate readback still showed the prior completed turn; message send returned success and thread became active.",
+  "attachment_uploaded": false,
+  "delivery_route": "private GitHub repository, with source archive available in Codex outputs"
+}

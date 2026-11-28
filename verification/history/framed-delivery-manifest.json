@@ -1,0 +1,18 @@
+{
+  "archive": "outputs/PNP-framed-source.zip",
+  "bytes": 957003,
+  "sha256": "d8843c37cacac5fc579376a418ab92566ab2033fef35e6d28a4237d0332d6694",
+  "zip_entries": 326,
+  "manifest_hashes_verified": 322,
+  "report_copies_verified": true,
+  "latest_source_exact": true,
+  "candidate_instruction_rows_unchanged": true,
+  "candidate_syntax_repair": "Quote reserved prefix identifier; add spaces around != after field projection",
+  "latest_source_sha256": "90f064a6870eb6487c749f0b61a348a18f86d913c78fec64343ac707262ace9b",
+  "dependency_pins_verified": true,
+  "strict_build_jobs": 1556,
+  "audited_modules": 250,
+  "audited_declarations": 9604,
+  "audit_regressions_passed": 8,
+  "status": "verified"
+}

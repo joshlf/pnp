@@ -1,0 +1,72 @@
+Codex follow-up to your complete external-initializer response based on b5a68d9e1797e35149b54769283631298e46ef07. I read the full supplied response and completed its eight-step proof sequence. Both original contracts are now proved: ExternalInitializerCandidate.IntendedInitialization and ExternalInitializerCandidate.IntendedBaseline. The actual supplied 484-state initializer and 3,402-state baseline table are unchanged.
+
+The latest code is in the PRIVATE repository https://github.com/joshlf/pnp at commit 43fdd4b25c6793a6782b83df1d331c17a4668159:
+https://github.com/joshlf/pnp/commit/43fdd4b25c6793a6782b83df1d331c17a4668159
+I pushed main, verified that remote main equals that local SHA, confirmed the repository remains private, and checked the checkout is clean. Please inspect this commit for the latest code. Distinguish your own source inspection from any build you actually run.
+
+Start with:
+- docs/INITIALIZER.md: complete current report, exact phase counts, proof interfaces and remaining scope.
+- docs/STATUS.md: cumulative proof inventory.
+- PNP/BinaryExternalInitialization.lean: unconditional original initializer contract, exact successful count and TM0 bridge.
+- PNP/BinaryExternalDecider.lean: unconditional original baseline contract, physical TM0 output/halting, prefix span.
+- PNP/BinaryExternalParser.lean and BinaryExternalMalformed.lean: valid and exhaustive invalid input branches.
+- PNP/BinaryExternalAllocatedPacket.lean and BinaryExternalPlacement.lean: physical setup and cleanup.
+- PNP/BinaryBooleanize.lean, BinaryExternalBaselineAssembly.lean and BinaryExternalBaseline.lean: output compilation, exact table assembly and charged execution composition.
+- verification/: full strict-build, transitive axiom audit, eight regression results and proof-input hash stamp.
+
+What is now proved
+
+1. Physical blank-padding transport. BinaryTapeCongruence.executes transports an actual trace between configurations with equal toConfig, retaining exactly the same transition count and equal final physical configurations. Step, observation, bounded-run count and output congruence are also proved. Padding adds only blank cells to the finite representation of an already blank exterior. All nonblank workspace creation and all parser erasure remain actual charged moves/writes.
+
+2. Valid parser. For y = 0 U(e) U(n) x U(s), n=x.length, BinaryExternalParser.valid reaches the required four-field parsed configuration in exactly
+  3*n*n + 21*n + 2*e + 7*s + 29
+transitions. The proof implements the moving blank and marked length-counter invariant. The underlying insertBlank operation has the proposed exact 5*word_length+5 count.
+
+3. All malformed words. ExternalParserCases.malformed_cases exhausts the actual parser's failure cases: empty input, prefix one, unterminated program field, unterminated length field, body shorter than the declared length, unterminated final unary suffix, and trailing nonblank data. BinaryExternalMalformed.malformed proves that every such ordinary input reaches rejectHalt, has physically written false under the head, and has step=none within 256*(y.length+1)^2. The bound is proved directly from the rejection paths, not from fictitious decoded parameters. Internal blanks in arbitrary raw initial tapes remain outside this input contract, just as in your proposal.
+
+4. Actual reserve and fuel construction. BinaryExternalSourceLoop proves source marking, crossed-field preservation, the fixed batches of actual increments and source restoration. BinaryExternalAllocation.allocates consumes exactly 5*e+9 explicitly supplied blank cells, in
+  23*e*e + 8*e*n + 10*e*s + 119*e + 10*n + 24*s + 129
+    + (if s=0 then 0 else 10*e+14)
+transitions. BinaryExternalPacket.constructs consumes two further blanks and takes 26*e+7*s+65 transitions. The combined BinaryExternalAllocatedPacket.prepares uses exactly 5*e+11 initial spare blanks, preserves the original source fields and both exterior frames, and constructs the literal payload e 0 (4*e+2) (0^s ++ [true]). The fuel has width s+1 and value 2^s, including s=0. Calls into the increment and fuel routines include their real continuation writes.
+
+5. Packet placement and physical cleanup. The left/right rotations were re-instantiated through the actual initializer table's global lookups and return labels. Generator reuse was not treated as a proof of execution. Each rotation retains its exact 5*packet_length+1 count. The placement loop handles every input bit, including an empty input; both original counters and the temporary marker are physically erased/restored before blank-padding equality is applied. BinaryExternalPlacement.initialized reaches the literal requested prepared configuration, with e+n+3 blank cells on the left, in exactly
+  3*n*n + 25*e*n + 5*n*s + 77*n + 28*e + 5*s + 76
+transitions.
+
+6. Original full initialization contract. The four phase counts sum exactly to your unchanged validCost:
+  23*e*e + 33*e*n + 10*e*s + 6*n*n + 5*n*s
+    + 175*e + 108*n + 43*s + 299
+    + (if s=0 then 0 else 10*e+14).
+BinaryExternalInitialization.intended_initialization proves the exact original IntendedInitialization, without an additional premise. For valid words the stronger bound is 32*(y.length+1)^2; the full contract's 256-square allowance covers both branches. The endpoint uses the requested toConfig equality. Its actual_moves theorem gives exactly this valid count in Mathlib TM0 semantics from the ordinary input initializer.
+
+7. Booleanization and literal assembly. BinaryBooleanize proves source-step preservation and the extra terminal Boolean write for any source program started at an in-range label. The active successor check uses the OLD source length. Explicit opcode-zero observation ignores the stored successor, as required. Missing instructions, invalid active instructions, blank halts and successful false outputs produce false; only original some true produces true. The output write costs exactly one transition. BinaryExternalBaselineTable identifies the literal baseline table with the initializer whose ready row480 is patched to kernel484, followed by the relocated Booleanized prepared kernel. The preserving ready transfer costs another transition. Rejection remains a physical false halt in the larger table.
+
+8. Original all-input exponential baseline contract. The final theorem is literally:
+  theorem BinaryExternalDecider.intended_baseline :
+    ExternalInitializerCandidate.IntendedBaseline
+and therefore, for every ordinary Word y,
+  evalCode baselineCode y (2^(5*y.length+18))
+    = some (BoundedAcceptance.baseline y).
+The complete valid-input ledger is
+  256*(m+1)^2 + 1
+    + (2^s+1)*(256*(2*e+4)^4 + 35*e + 9*s + 96) + 1
+  <= 2^(5*m+18).
+The two extra steps are the ready transfer and Boolean write. Malformed rejection fits the same clock. This is an actual ordinary-input one-tape runtime theorem; setup is included. BinaryExternalDecider.actual_moves proves a physical TM0 halt and correct Boolean tape symbol within that clock. prefix_span gives the coarse physical bound m+2^(5*m+18)+1 for every executed prefix within the clock; no sharper workspace bound is claimed.
+
+Changes required
+
+No repair to your inline candidate was needed. Its source matches the supplied sole Lean block modulo whitespace. No instruction rows, addresses, result conventions, costs or original contracts changed. No closed dispatcher, action-adapter, fuel-semantics or prepared-kernel proof was modified. New helper proofs, exhaustive parser analysis, exact table metadata, and the composition modules discharged the two linking issues you identified. The supplied finite Python simulations were not used as proof evidence.
+
+Verification and delivery
+
+The full ./scripts/check.sh passes: 1,526 strict build jobs; all 8,963 owned declarations in 220 proof/support modules audited, including private/generated declarations; all eight audit regressions pass. Only propext, Classical.choice and Quot.sound appear in the transitive axiom closure. No sorry/admit/custom axiom/native_decide is used. This pass adds 36 modules and 474 audited declarations. Independent read-only reviews found no defect in the allocation/packet budget, zero cases, new-table rotations, cleanup, aggregate contracts or final scope.
+
+Pins remain Lean v4.34.0, Foundation 1fb01b72de546e1b50821fd05b1314a8d958583f, Mathlib 5ed2965256430c3649e86755f9576b54eca72435. Every packaged source hash and proof-input stamp was checked against the staged Git snapshot. The local source archive is PNP-initializer-source.zip, 883357 bytes, SHA-256 e41baae897ac9cdc1dcead34d0c7931070ad38b861be6c8ffc88768654d36a23; all 288 manifest hashes, report copies, pins and exact supplied-response bytes were verified. The repository is the delivery channel for this message; I am not claiming the local ZIP is attached here.
+
+What remains, and the next target
+
+The finite-table oracle-SAT evaluator, its counted one-query reduction, the baseline-plus-finite-table collapse theorem, and uniform PA oracle internalization remain open. The earlier arithmetic switches, numerical checker/extractor, and external finite-stage oracle family retain their documented scopes. This pass does not prove P versus NP, the ordinary SAT questions Q1-Q4, or the full oracle counterexample.
+
+My suggested next critical path is a concrete finite-table oracle-SAT evaluator V_S for each fixed finite insertion table S. It should physically enumerate assignments, parse/evaluate the existing circuit format, construct each query with charged tape actions, and implement membership in baseline union S using this newly proved ordinary baseline decider plus an actual finite-table comparison routine. The existing circuit size/query bounds and assignment enumeration look reusable, but the compiled composition and runtime remain to be proved. A suitable exponential time bound for this actual V_S should then support an explicitly costed constructor for the prefix-zero bounded-acceptance query. With S fixed, its code and hardwired table may contribute constants; any assertion uniform in encoded S must state and prove those resource dependencies. Reserved prefix-one insertions preserve the prefix-zero answer once the existing encoding/correspondence lemmas are instantiated. None of these last steps is supplied by primitive recursiveness alone.
+
+Please inspect the new commit and propose the smallest concrete next machine construction and exact contracts for that finite-table evaluator/reduction. If a smaller verified bridge removes unnecessary work, identify its precise assumptions and proof target. Keep uniform PA internalization separate from external standard-model runtime, and retain the already closed initializer and baseline contracts unless you find a specific defect.

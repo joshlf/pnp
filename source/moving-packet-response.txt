@@ -1,0 +1,569 @@
+**I verified that current `main` is `f6ad70004bf87a54e4265a69a95b5c8820a43c0c` and inspected the dispatcher proof, semantics, exit metadata, finite-port assembly, counter, and current status report.** I found no concrete defect in those inspected statements. I did not rerun the repository build. 
+
+The smallest repeatable interface I found avoids both a cached target symbol and a separately encoded target tape:
+
+> **Keep the target tape in its ordinary three-symbol representation, and move the dispatcher packet and fuel field across one target cell whenever the target moves.**
+
+I constructed an **unverified 2,917-state prepared-simulation candidate** implementing that design. It includes the unchanged 2,610-state dispatcher, the existing counter, two new packet-rotation routines, and their caller loop. Independent finite tests passed. **The candidate has not been compiled or proved in Lean.**
+
+The essential source is inline below. The pnp-moving-packet-candidate.zip[candidate and independent tests]([attachment unavailable]) are supplementary.
+
+## 1. Source-inspected conclusions
+
+The dispatcher theorem supplies exactly the needed interface: it restores the physical head to the supplied symbol, preserves arbitrary exterior frames, and changes the current-label field while retaining the packet footprint. Its source does not assume a target-action implementation. 
+
+The caller-row nuance is real. `DispatchTableMetadata.exit_row` explicitly relocates supplied exit rows by their block address. The candidate below therefore embeds the **standalone dispatcher with empty exits** and patches those ports with global references. It does not pass global continuations through `programWithExits`. The existing finite-port assembly theorem is suitable for this use. 
+
+The cleared old label is not an obstacle to **bounded-output correspondence**. At live loop boundaries, the stored label matches the target. On terminal failure, halt, or fuel exhaustion, that equality can be dropped. The target tape and answer still have the required meaning. Saving the old label is necessary only for a stronger terminal-configuration reconstruction theorem.
+
+## 2. A moving packet gives a repeatable physical interface
+
+Use these tape-symbol names:
+
+\[
+B=\text{blank},\qquad \mathbf0=\text{false},\qquad \mathbf1=\text{true}.
+\]
+
+Let the cleaned dispatcher data be
+
+\[
+D(e,q,M)
+=
+B\,\mathbf1^e\,B\,\mathbf1^q\,B^{M-q+4}.
+\]
+
+For \(q\le M\),
+
+\[
+|D|=e+M+6.
+\]
+
+This is precisely the existing `store e q (M-q) []`, not a new decoder layout. It contains only \(B\) and \(\mathbf1\), and begins with \(B\). 
+
+Append the existing binary counter representation between two false-bit fences:
+
+\[
+\boxed{
+K(e,q,M,f)
+=
+D(e,q,M)\;
+\mathbf0\,B\,f\,B\,\mathbf0,
+}
+\tag{1}
+\]
+
+where \(f\) is a fixed-width little-endian Boolean fuel field. Write
+
+\[
+d=|D|=e+M+6,\qquad r=|f|,\qquad
+\ell=|K|=d+r+4.
+\]
+
+For a target configuration \((q,L,s,R)\), represent it physically as
+
+\[
+\boxed{
+(\text{control},\ L,\ s,\ K(e,q,M,f)++R).
+}
+\tag{2}
+\]
+
+The physical head reads the **actual represented target symbol \(s\)**. The rest of the target tape is stored literally outside \(K\).
+
+This eliminates symbol acquisition: there is no second copy of \(s\) to maintain.
+
+Choose
+
+\[
+M\ge4e+2.
+\]
+
+At every live target state \(q\le e\),
+
+\[
+M-q\ge3e+2,
+\]
+
+so the dispatcher’s capacity premise holds. The reported reachable-label theorem supplies \(q\le e\) from the zero-label initializer and preserves it across successful target steps. This remains a live-state invariant, not a claim about arbitrary supplied labels. 
+
+### Why the fences are unambiguous
+
+The cleaned dispatcher data contains no \(\mathbf0\). Its first following \(\mathbf0\) therefore locates the fuel area. The fuel field itself is blank-delimited, so its bits may contain either Boolean value without ambiguity.
+
+The routines only rely on this structure **between completed calls**. The dispatcher may use temporary markers internally; its proved return layout restores the cleaned structure before a packet operation starts.
+
+No unrelated simulator storage may be placed on the \(L\) or \(R\) side and silently treated as protected metadata. Those cells are the simulated target tape. All persistent simulator data in this proposal travels inside \(K\).
+
+## 3. Two linear-time target-move adapters
+
+The new operations move the metadata packet, not an integer encoding of the target tape.
+
+### Right move
+
+The transformation is
+
+\[
+\cdots L\;s\;K\;a\;R'
+\quad\longrightarrow\quad
+\cdots L\;s\;a\;K\;R',
+\]
+
+with the head moving from \(s\) to \(a\).
+
+In the repository’s reversed-left-list convention, the proposed exact contract is
+
+\[
+\boxed{
+(L,s,K++R)
+\longrightarrow
+(s::L,\operatorname{headDefault}(R),K++\operatorname{tail}(R)).
+}
+\tag{3}
+\]
+
+If \(R=[]\), the next target symbol is blank. The routine creates the needed physical extension by moving the packet into the neighboring blank cell.
+
+### Left move
+
+The corresponding transformation is
+
+\[
+\cdots L'\;a\;s\;K\;R
+\quad\longrightarrow\quad
+\cdots L'\;a\;K\;s\;R,
+\]
+
+with the head moving from \(s\) to \(a\). Its proposed contract is
+
+\[
+\boxed{
+(L,s,K++R)
+\longrightarrow
+(\operatorname{tail}(L),\operatorname{headDefault}(L),K++s::R).
+}
+\tag{4}
+\]
+
+Again, an empty left list yields blank extension.
+
+Both contracts preserve **the packet itself**, including the fuel bits and saved program, and implement the exact target tape movement. Mathlib’s tape model supports the corresponding default-blank behavior when moving beyond represented cells. [Lean Community](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Computability/TuringMachine/PostTuringMachine.html)
+
+### Exact proposed count
+
+Both routines take
+
+\[
+\boxed{5\ell+1}
+\tag{5}
+\]
+
+physical transitions.
+
+The mechanism is a counted one-cell rotation. Copying a source cell one position left or right and advancing to the next source position takes four transitions:
+
+1. move to the destination;
+2. write the remembered symbol;
+3. move back;
+4. move to the next source cell.
+
+The right adapter remembers the next target symbol in one of three finite-control branches. The left adapter similarly remembers the old current symbol. Temporary markers distinguish the packet’s first delimiter; the routines restore that delimiter before returning.
+
+The proposed proof should establish literal `TapeData` equalities (3)–(4), not only equivalence after trimming blank tails. The independent tests below checked both forms.
+
+Target writes are simpler: opcodes 3, 4, and 5 perform one actual write at the current physical head, leaving \(K\) unchanged.
+
+## 4. A counted excursion to the existing fuel counter
+
+The fuel adapter starts on \(s\), temporarily marks the first dispatcher delimiter, crosses the cleaned dispatcher data, and enters the existing counter at its left blank delimiter.
+
+On either counter exit it returns across the same data, restores the temporary marker, and returns to \(s\).
+
+If the counter call itself costs \(c(f)\), the complete excursion costs
+
+\[
+\boxed{2d+6+c(f).}
+\tag{6}
+\]
+
+Specifically,
+
+\[
+c(f)=
+\begin{cases}
+3j+4,&f=0^j1u,\\
+4r+3,&f=0^r.
+\end{cases}
+\]
+
+These are the existing counter’s execution contracts. Its width and exterior-frame preservation permit the fences, dispatcher data, and target tape to serve as its frames. 
+
+The positive exit returns fuel of value \(T-1\); the zero exit restores the original zero field. Both preserve its width.
+
+### Caller ordering
+
+The candidate loop is:
+
+\[
+\boxed{
+\text{dispatch}
+\;\to\;
+\begin{cases}
+\text{return halt/failure},&\text{nonactive tag},\\
+\text{counter excursion},&\text{active tag},
+\end{cases}
+}
+\]
+
+followed, only on a positive counter result, by the single target-action adapter and the next dispatch.
+
+Thus:
+
+- explicit halt is observed before any fuel-zero rejection;
+- an active instruction with zero fuel performs **no target action**;
+- each executed target action consumes exactly one unit of fuel;
+- a halt reached on the final permitted target step is observed by the next dispatch without another decrement.
+
+The extra symbol-preserving write used to leave a dispatcher port is charged as a physical transition. It is not counted as a simulated target action.
+
+`DispatchSemantics.observation` and `active_step` already provide the exact specification-level facts needed to relate this control flow to the original machine. 
+
+## 5. The concrete candidate
+
+The following is the complete candidate source. It adds no axioms or asserted execution theorems. `IntendedOutput` at the end is the proposed theorem type.
+
+The string operations and finite loops construct one finite transition table; they are not runtime instructions.
+
+```lean
+import PNP.BinarySelectedDispatch
+import PNP.BinaryCounter
+
+/-!
+UNVERIFIED CANDIDATE for joshlf/pnp
+f6ad70004bf87a54e4265a69a95b5c8820a43c0c.
+
+All strings and finite-list generation below construct one finite table.
+They are not operations performed by the target machine.
+No new theorem or axiom is asserted in this file.
+-/
+namespace PNP.MovingPacketCandidate
+open PNP.BinaryMachine
+open PNP.SelectedDispatchCandidate (Block Ref block address render)
+
+abbrev Row := List Instruction
+
+def ref (n : String) (op : Nat) : Ref := (n,0,op)
+def badRef : Ref := ref "bad" 0
+
+def node (n : String) (row : List Ref) : Block :=
+  block n [[]] [(0,row)]
+
+def jump (n target : String) (op : Nat) : Block :=
+  node n (List.replicate 3 (ref target op))
+
+def preserve (target : String) : List Ref :=
+  (List.range 3).map fun b => ref target (b+3)
+
+/-- Copy a source cell one place in direction dir, then advance to the
+next source cell in the opposite direction. Exactly four transitions.
+A missing target uses the supplied direct branch instead. -/
+def copyOne (n : String) (dir : Nat) (targets : List (Option String))
+    (other : List Ref := List.replicate 3 badRef) : List Block :=
+  (List.range 3).flatMap (fun b =>
+    match (targets[b]?).flatten with
+    | none => []
+    | some next =>
+      let z := toString b
+      [ jump (n++".w"++z) (n++".r"++z) (b+3),
+        jump (n++".r"++z) (n++".k"++z) (3-dir),
+        jump (n++".k"++z) next (3-dir) ]) ++
+  [node n ((List.range 3).map fun b =>
+    match (targets[b]?).flatten with
+    | none => (other[b]?).getD badRef
+    | some _ => ref (n++".w"++toString b) dir)]
+
+/-- Rotate the entire protected payload right across the next target cell. -/
+def rightBlocks (out : String) : List Block :=
+  [ jump "R.enter" "R.mark" 2,
+    node "R.mark" [ref "R.advance" 4,badRef,badRef],
+    jump "R.advance" "R.scanD" 2,
+    node "R.scanD" [ref "R.scanD" 2,ref "R.cross" 2,ref "R.scanD" 2],
+    node "R.cross" [ref "R.scanFuel" 2,badRef,badRef],
+    node "R.scanFuel" [ref "R.end" 2,ref "R.scanFuel" 2,ref "R.scanFuel" 2],
+    node "R.end" [badRef,ref "R.capture" 2,badRef],
+    node "R.capture" ((List.range 3).map fun b => ref ("R.back"++toString b) 4) ] ++
+  (List.range 3).flatMap (fun b =>
+    let p := "R"++toString b
+    [ jump ("R.back"++toString b) (p++".skip") 1,
+      jump (p++".skip") (p++".del") 1 ] ++
+    copyOne (p++".del") 2 [some (p++".fuel"),none,none] ++
+    copyOne (p++".fuel") 2
+      [some (p++".sep"),some (p++".fuel"),some (p++".fuel")] ++
+    copyOne (p++".sep") 2 [none,some (p++".data"),none] ++
+    copyOne (p++".data") 2 [some (p++".data"),none,some (p++".data")]
+      [badRef,ref (p++".first") 2,badRef] ++
+    [ jump (p++".first") (p++".back") 3,
+      jump (p++".back") (p++".head") 1,
+      jump (p++".head") out (b+3) ])
+
+/-- Rotate the entire protected payload left, preserving the old target
+head at the front of the resulting right target tape. -/
+def leftBlocks (out : String) : List Block :=
+  [node "L.enter" ((List.range 3).map fun b => ref ("L"++toString b++".advance") 4)] ++
+  (List.range 3).flatMap (fun b =>
+    let p := "L"++toString b
+    [ jump (p++".advance") (p++".skip") 2,
+      node (p++".skip") [ref (p++".data") 2,badRef,badRef] ] ++
+    copyOne (p++".data") 1
+      [some (p++".data"),some (p++".del"),some (p++".data")] ++
+    copyOne (p++".del") 1 [some (p++".fuel"),none,none] ++
+    copyOne (p++".fuel") 1
+      [some (p++".end"),some (p++".fuel"),some (p++".fuel")] ++
+    [ node (p++".end") [badRef,ref (p++".writeFence") 1,badRef],
+      jump (p++".writeFence") (p++".toOldEnd") 4,
+      jump (p++".toOldEnd") (p++".oldHead") 2,
+      jump (p++".oldHead") (p++".retStart") (b+3),
+      jump (p++".retStart") (p++".retFence") 1,
+      node (p++".retFence") [badRef,ref (p++".retDel") 1,badRef],
+      node (p++".retDel") [ref (p++".retFuel") 1,badRef,badRef],
+      node (p++".retFuel")
+        [ref (p++".retSep") 1,ref (p++".retFuel") 1,ref (p++".retFuel") 1],
+      node (p++".retSep") [badRef,ref (p++".retData") 1,badRef],
+      node (p++".retData")
+        [ref (p++".retData") 1,ref (p++".finish") 3,ref (p++".retData") 1],
+      jump (p++".finish") out 1 ])
+
+/-- Visit the actual counter, then return to the same target-head cell.
+The leftmost dispatcher delimiter is temporarily marked, then restored. -/
+def fuelBlocks (p pos zero : String) : List Block :=
+  [ jump (p++".enter") (p++".mark") 2,
+    node (p++".mark") [ref (p++".advance") 4,badRef,badRef],
+    jump (p++".advance") (p++".scan") 2,
+    node (p++".scan")
+      [ref (p++".scan") 2,ref (p++".counter") 2,ref (p++".scan") 2],
+    block (p++".counter") (PNP.BinaryCounter.programWithExits [] [])
+      [(6,List.replicate 3 (ref (p++".yesSep") 1)),
+       (7,List.replicate 3 (ref (p++".noSep") 1))] ] ++
+  [("yes",pos),("no",zero)].flatMap (fun choice =>
+    let k := p++"."++choice.1
+    [ node (k++"Sep") [badRef,ref (k++"Data") 1,badRef],
+      node (k++"Data")
+        [ref (k++"Data") 1,ref (k++"Head") 3,ref (k++"Data") 1],
+      jump (k++"Head") choice.2 1 ])
+
+def actionEntry (op : Nat) : String :=
+  if op=1 then "L.enter"
+  else if op=2 then "R.enter"
+  else "write"++toString (op-3)
+
+/-- Patch only the standalone dispatcher's already-proved empty public ports.
+The patches are global references; caller rows are not passed through its
+public-exit relocation interface. -/
+def blocks : List Block :=
+  [block "dispatch" PNP.SelectedDispatchCandidate.program
+    ([(2602,preserve "fail"),(2603,preserve "false"),(2604,preserve "true")] ++
+     (List.range 5).map (fun i =>
+       (2605+i,preserve ("F"++toString (i+1)++".enter"))))] ++
+  (List.range 5).flatMap (fun i =>
+    fuelBlocks ("F"++toString (i+1)) (actionEntry (i+1)) "fail") ++
+  leftBlocks "dispatch" ++ rightBlocks "dispatch" ++
+  (List.range 3).map (fun b => jump ("write"++toString b) "dispatch" (b+3)) ++
+  [block "fail" [[]],
+   block "false" [[(0,0),(0,0),(0,0)]],
+   block "true" [[(0,0),(0,0),(0,0)]],
+   block "bad" [[]]]
+
+def program : Program := blocks.flatMap (render blocks)
+def code : Nat := Encodable.encode program
+
+/-- Fixed-width dispatcher data, two false-bit fences, and the ordinary
+blank-delimited binary counter representation. -/
+def payload (e q M : Nat) (fuel : Word) : List Symbol :=
+  PNP.SelectedDispatchCandidate.store e q (M-q) [] ++
+  [some false,none] ++ fuel.map some ++ [none,some false]
+
+/-- Removing the payload recovers the simulated target tape. -/
+def embed (label e M : Nat) (fuel : Word) (c : Config) : Config :=
+  (label,c.2.1,c.2.2.1,payload e c.1 M fuel ++ c.2.2.2)
+
+def budget (e M width T : Nat) : Nat :=
+  (T+1)*(256*(2*e+4)^4 + 7*(e+M+6) + 9*width + 31)
+
+/-- Proposed contract only. Packet construction from an ordinary input
+is NOT included in this interface. -/
+def IntendedOutput : Prop :=
+  ∀ (e M : Nat) (fuel : Word) (c : Config),
+    c.1≤e → 4*e+2≤M → ∃ t final,
+      t≤budget e M fuel.length (PNP.BinaryCounter.value fuel) ∧
+      PNP.ClockedSearch.Executes (step program) (embed 0 e M fuel c) t final ∧
+      step program final=none ∧
+      haltOutput program final =
+        haltOutput (decodeProgram e)
+          (boundedRun (decodeProgram e) (PNP.BinaryCounter.value fuel) c).1
+
+end PNP.MovingPacketCandidate
+```
+
+The numerical construction produced **273 named blocks and 2,917 states** in the independent implementation. Those finite metadata facts, reference validity, and name uniqueness should be checked in Lean before proving execution.
+
+The `bad` defaults are not a packet validator. The intended theorems require the stated packet shape; no correctness or totality claim is made for arbitrary malformed raw tape states.
+
+## 6. Proof decomposition and runtime ledger
+
+### 6.1. Prove the adapters independently first
+
+A useful general payload theorem takes
+
+\[
+D=B::D',\qquad
+\forall a\in D',\ a\in\{B,\mathbf1\},
+\]
+
+rather than requiring the arithmetic form of `store`.
+
+The proof targets are:
+
+| New lemma | Exact conclusion |
+|---|---|
+| `copy_one` | One source-cell transfer and advance takes four transitions |
+| `packet_move_right` | Equation (3), cost \(5\ell+1\), all packet contents preserved |
+| `packet_move_left` | Equation (4), cost \(5\ell+1\), including empty-left extension |
+| `fuel_excursion` | Same head/tape frame, one counter result, cost \(2d+6+c(f)\) |
+| `payload_store_shape` | The cleaned dispatcher packet satisfies the general payload hypotheses |
+
+The rotation proofs should follow list induction through the data segment and fuel segment separately. Their scanning modes—not a numerical length counter—distinguish the two fences and the fuel delimiters.
+
+No new alphabet is needed. No previously proved routine is being replaced by a PR evaluator or an assumed callback.
+
+### 6.2. Prove one physical simulation cycle
+
+At a live checkpoint, use invariant
+
+\[
+\operatorname{embed}
+\bigl(0,e,M,f,(q,L,s,R)\bigr),
+\qquad q\le e,\quad M\ge4e+2.
+\tag{7}
+\]
+
+Apply `dispatches` with the fuel-and-fence suffix as part of its right exterior frame.
+
+For an active result \((\mathrm{tag},q')\), the intermediate packet has the same tape but label \(q'\). The fuel excursion then either:
+
+- returns failure with no target action; or
+- produces \(f'\), with \(\operatorname{value}(f')=\operatorname{value}(f)-1\), and enters the appropriate physical action.
+
+That action returns exactly to invariant (7) for the target’s next configuration. The existing active-step semantics supplies the correspondence.
+
+For a nonactive dispatch, the loop reaches its terminal port without inspecting fuel. The successful false/true ports have explicit halt rows. Failure has an empty row, so a Boolean current symbol cannot accidentally turn failure into successful output.
+
+### 6.3. Bounded-output correctness by induction on fuel value
+
+Induct on \(T=\operatorname{value}(f)\), retaining the width \(r\).
+
+At each induction step, split on the actual dispatch result:
+
+- halt/failure terminates directly;
+- active with \(T=0\) terminates unsuccessfully;
+- active with \(T>0\) performs one correct target action and invokes the induction hypothesis.
+
+This proves the `IntendedOutput` proposition.
+
+It need not reconstruct the target’s old control label at termination. For example, on an active result followed by zero fuel, the packet contains the decoded successor even though no target action occurred. That does not affect the answer theorem. Saving the old label would be an additional requirement for exact terminal-configuration correspondence.
+
+A stronger tape-only theorem is also plausible: after removing the payload, the terminal tape equals the target’s bounded-run tape, while the packet’s terminal label is left unconstrained. That is separate from the minimal output contract.
+
+### 6.4. Proposed whole-run bound
+
+At a live checkpoint,
+
+\[
+\operatorname{DispatchCost}(e,q,s)
+\le256(2e+4)^4.
+\]
+
+An active cycle has at most:
+
+\[
+\begin{aligned}
+&\text{dispatch}\\
+&+1 &&\text{port transfer}\\
+&+(2d+6)+(4r+3) &&\text{fuel excursion}\\
+&+(5\ell+1) &&\text{largest action adapter}.
+\end{aligned}
+\]
+
+Since \(\ell=d+r+4\), this is bounded by
+
+\[
+\boxed{
+B(e,M,r)=256(2e+4)^4+7d+9r+31.
+}
+\tag{8}
+\]
+
+A run performs at most \(T\) positive-fuel actions and one final dispatch. Thus the proposed physical bound is
+
+\[
+\boxed{
+(T+1)\,B(e,M,r).
+}
+\tag{9}
+\]
+
+This is a particularly useful reduction: target-move overhead depends on the **fixed metadata/fuel width**, not on the length of the target’s visited tape. Each move rotates only the packet past one neighboring cell.
+
+For an arena bound, do not infer intermediate confinement merely from the dispatcher’s endpoint frame equality. At live checkpoints the representation gives the target span plus \(\ell\); the existing general span-per-transition bound can cover each intervening cycle using (8). A coarse arena bound is sufficient and does not require reopening the dispatcher proof.
+
+## 7. Independent finite testing
+
+The tests used a Python implementation of the existing transition semantics and an earlier hand transcription of the unchanged dispatcher tables. They did **not** run Lean-generated machine bytes or independently check the repository proof.
+
+| Test group | Coverage |
+|---|---:|
+| Exhaustive left/right rotation and fuel excursions | 342,225 executions |
+| Additional literal finite-zipper equalities | 3,000 executions |
+| Complete prepared-kernel runs | 1,403 cases |
+| Fuel-plus-action suffixes covering all five opcodes | 420 cases |
+
+The rotation tests included empty target sides, zero-width fuel, all-zero fuel, both Boolean fuel bits, arbitrary short exterior tape frames, and dispatcher-data strings containing both blanks and ones.
+
+The full-kernel tests checked exact branch costs, the bound (9), final outcomes, packet reconstruction, fuel value, and target-head displacement. They included actual left- and right-moving target programs. The largest tested run took **13,764,774 physical transitions**.
+
+The suffix tests start at the post-dispatch active interface and cover all three writes as well as both moves. They are not claimed as full dispatcher executions for every opcode.
+
+The test-results.json[test report]([attachment unavailable]) records these distinctions. Finite tests support the candidate, but the execution lemmas and `IntendedOutput` remain unproved.
+
+## 8. What this removes—and what remains
+
+If the candidate contracts close, they remove several currently proposed complications:
+
+- The current target symbol needs no acquisition routine: it is under the physical head.
+- The target tape needs no integer codec or separate stack compiler.
+- Blank extension in either direction is handled by packet rotation.
+- Fuel and saved-program storage travel with the target head.
+- The dispatcher’s current-label clearing does not block bounded-output correctness.
+- No new fixed-block alphabet compiler is needed for this prepared kernel.
+
+The remaining external-input task is still substantial and separate. It must transform the actual packet
+
+\[
+0\,U(e)\,U(|x|)\,x\,U(s)
+\]
+
+into the initial representation with target label zero, target tape \(x\), \(M=4e+2\), and little-endian fuel \(0^s1\). It must validate the packet, charge every copy and shift, remove parsing scratch from the target-tape region, and handle malformed inputs. The existing fuel initializer only addresses its prepared field, not that entire conversion.
+
+The immediate next proof sequence is therefore:
+
+\[
+\boxed{
+\text{packet rotations}
+\;\to\;
+\text{fuel excursion}
+\;\to\;
+\text{one physical cycle}
+\;\to\;
+\text{prepared bounded-output theorem}.
+}
+\]
+
+Only then should the charged external packet initializer and baseline output wrapper complete the whole simulator. The completed dispatcher and earlier logical results remain unchanged; the candidate does not yet establish the exponential baseline clock, oracle collapse, or any ordinary \(P\)-versus-\(NP\) conclusion.

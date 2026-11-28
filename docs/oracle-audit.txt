@@ -1,0 +1,167 @@
+Audit of the stability and oracle proof sketches
+================================================
+
+Scope and conclusion
+--------------------
+I read all 1,288 lines of the captured thread. I did not find a decisive
+counterexample to the proposed oracle argument or to its stability equivalences.
+The broad argument is plausible, but it is not a completed proof. In particular,
+the source's standard-model interfaces cannot establish the PA-internal claims.
+The source explicitly acknowledges that those interfaces are uninstantiated.
+
+Verified contributions made in this task
+---------------------------------------
+PNP/OracleTrigger.lean:
+* Executable firstTrigger scans codes 0 through the supplied bound.
+* firstTrigger_none_iff, firstTrigger_some_spec, and firstTrigger_eq_some give
+  full least-match specifications.
+* no_trigger_eq_baseline and least_trigger_eq_family establish both extensional
+  cases of the proof-trigger construction, including inputs too short to see
+  the first proof code. Prefix agreement is an explicit, necessary hypothesis.
+* no_trigger_of_first_impossible formalizes minimal-counterexample reasoning.
+* no_certificate_of_first_refutation isolates the consistency argument, with
+  its substantial PA-specific refutation construction a visible hypothesis.
+* QueryTree is an actual finite deterministic oracle computation. Its answer
+  and query list are executable functions.
+* answer_eq_of_agree and unqueried_insert_preserves_answer prove transcript
+  invariance under changes to unqueried oracle bits.
+* exists_unqueried is the finite counting step.
+* finite_oracle_adversary constructs a baseline-or-one-bit-modified oracle
+  defeating a query tree's emptiness answer when it asks too few queries.
+These are substantive formal ingredients, not a proof of P^A = NP^A or of the
+self-referential oracle theorem. The file was checked with Lean 4.34.1 before
+the project switched to its dependency-matching toolchain.
+
+PNP/NegativeTranslation.lean:
+* forallNegIffNegExists and negForallNegIffDoubleNegExists are actual Foundation
+  LJ InterDerivation objects, not proofs about a redefined Provable predicate.
+* translateTheory maps a finite classical Theory.Proof to a proof over the
+  theory consisting of its negatively translated axioms.
+* translateExistential displays the double negation left around an existential
+  after translating its proof. The matrix remains negatively translated.
+The arithmetic bridge identifying the translated PA axioms with HA theorems
+has not been proved by these logical constructions.
+
+Stability claims: specific remaining obligations
+-----------------------------------------------
+R01: The forward direction uses the admissible Harrop/negative-premise numerical
+existence rule for the specific HA calculus. This is not a theorem of ordinary
+intuitionistic logic, nor something Lean's classical metatheory can supply.
+The premise not-not E is itself Harrop because its outer connective is negation;
+one need not insist that an arithmetization of every primitive-recursive matrix
+is literally existential-free in the base arithmetic syntax. The source's
+existential-free rewriting requires additional care if such matrices are
+represented by formulas with hidden quantifiers. This is a presentation issue,
+not a counterexample to the Harrop version of the claim.
+
+R01 backward: Need a PA-to-HA arithmetic negative-translation theorem, plus an
+HA proof that each concrete fixed certificate is equivalent to its translation.
+Pure first-order translateTheory proves only the translation into T.doubleNegation.
+
+R02: Once R01 is available, standard falsity of E supplies a finite failing
+input for the extracted witness. Turning that failing computation into a PA
+refutation requires numeralwise correctness of the chosen arithmetic encoding.
+Standard-model agreement alone does not give this. The converse uses negative
+translation of a PA refutation and intuitionistic explosion. No P-versus-NP
+resolution follows without the stated truth/unprovability hypotheses.
+
+R03: A straightforward consequence of modus ponens and implication introduction
+once HA's proof of not-not E has actually been constructed. ObjectLogic.lean
+contains the corresponding actual-calculus logical operations.
+
+Oracle claim audit by declaration
+--------------------------------
+O01, diagonal family:
+  The bounded membership search N <= n < |y| is enough: the exceptional string
+  has length n+1, so later stages cannot affect y. The least successful stage
+  must be selected consistently at every query length. It is essential to use
+  a machine convention in which an oracle query costs at least one step, and
+  encode the challenge formula phi_n with polynomial (preferably linear) size.
+  Then fewer than 2^n steps leave an unqueried candidate. The finite mechanism
+  has been verified by finite_oracle_adversary; the machine unrolling, TQBF
+  baseline, primitive-recursive uniform evaluation, exponential-domination
+  arithmetic, and complexity collapse under a finite exception remain open
+  implementation obligations.
+
+  A crucial quantifier issue: proving the two claims separately for every
+  standard numeral e,N does not by itself let PA reason about a variable e,p
+  obtained from a hypothetical least proof. The construction needs uniform
+  PA derivations with free parameters, or their universal closures. The text
+  gestures toward uniformity but its displayed (4) alone is insufficient.
+
+O02, extensional bounded fixed point:
+  The prefix argument is now verified after supplying the test and family.
+  It does not construct a syntactic fixed point for the test referring to its
+  own oracle presentation.
+
+O03, PA-provable fixed point:
+  Need a concrete effective encoding of formulas and proofs, a primitive-
+  recursive transformation taking the oracle formula code to the code of
+  Psi_A(e), and a parameterized diagonal construction. A general recursion
+  theorem by itself does not ensure a primitive-recursive fixed-point
+  membership function. The safer route is syntactic diagonalization in a
+  conservative arithmetic language naming primitive-recursive functions,
+  followed by proof-preserving elimination of the extra function symbols.
+  Need prove the defining equivalence inside PA, not merely in Lean about N.
+
+O04, equality transport:
+  Need PA proofs that extensionally equivalent oracle predicates induce the
+  same bounded machine runs, circuit evaluations, correctness formulas, and
+  time statements. This should follow by arithmetic induction after a concrete
+  encoding is fixed. Equality true only in the standard model is insufficient.
+
+O05, proof-sensitive counterexample:
+  Requires O01's uniform PA theorems, O03, O04, and correctness of concrete
+  syntactic proof checking for each actual numeral p. If a first proof exists,
+  all smaller proof-code checks are finite and PA-verifiable. This produces
+  both a formal certification and its formal refutation, using consistency
+  rather than global soundness. no_certificate_of_first_refutation verifies
+  the final logical contradiction only, and labels the refutation-construction
+  hypothesis honestly.
+
+O06, baseline extension:
+  After no successful proof code is established, no_trigger_eq_baseline closes
+  this extensional step. A = B in N must not be promoted to PA |- A = B.
+
+O07, four failures:
+  Q1 uses HA's numerical existence property and the genuine HA-to-PA embedding.
+  Q2 additionally uses the arithmetic negative-translation bridge for E_A.
+  Q3 needs the actual baseline collapse to establish standard truth.
+  Q4 needs PA-provable equivalence between Correct(e) and Polytime(e) jointly
+  and Psi_A(e), including the representation of its existential bound.
+  These conclusions are not supplied by the bounded-trigger theorem alone.
+
+O08, extension without provable equality:
+  In addition to O06 and O04, needs an actual PA-certified baseline solver.
+
+O09, no uniform oracle solver:
+  The finite perturbation argument is established in the cited original
+  Fortnow source. Our query-tree theorem verifies its finite adversarial core.
+  Full runtime asymptotics, oracle machine semantics, and the collapse for
+  the chosen baseline and its finite modification are still required.
+
+Sources checked
+---------------
+Lance Fortnow, "P = NP Need Not Give a SAT Algorithm" (2018), original post:
+https://blog.computationalcomplexity.org/2018/11/p-np-need-not-give-sat-algorithm.html
+The search result states the no-uniform-oracle-machine theorem. The site's
+full page did not load through the web tool. This source does NOT establish
+the stronger proof-sensitive oracle construction proposed in the conversation.
+
+Troelstra and van Dalen, Constructivism in Mathematics, Chapter 3, Arithmetic:
+https://doi.org/10.1016/S0049-237X(09)70528-2
+Publisher summary explicitly includes closure under independence-of-premise
+and existence rules; exact formalization still must be proved for the chosen
+Foundation HA presentation.
+
+Avigad and Feferman, Godel's Functional (Dialectica) Interpretation:
+https://math.stanford.edu/~feferman/papers/dialectica.pdf
+The negative-translation and no-counterexample metatheorems are useful
+background, but do not fill the concrete SAT or self-reference interfaces.
+
+Integration follow-up
+---------------------
+ObjectLogic.classicalFiniteImplication and classicalFiniteCases were added
+and checked after the independent review. They now provide the actual
+classical-theory disjunction elimination step. The PA-internal arithmetic
+branch proofs and machine-cost correspondence are still missing.

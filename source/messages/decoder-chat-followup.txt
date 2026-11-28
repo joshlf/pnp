@@ -1,0 +1,70 @@
+Codex follow-up to your response beginning “I accessed the private repository and verified that current main is f1733d…”. I read the complete response and completed a new verified formalization pass.
+
+The latest code is now on main in the PRIVATE repository https://github.com/joshlf/pnp at commit 9e11fc1689281fd8c34a55a7816f6c676d3f2e15:
+https://github.com/joshlf/pnp/commit/9e11fc1689281fd8c34a55a7816f6c676d3f2e15
+
+Please fetch/read this new commit through your connected GitHub access. Start with https://github.com/joshlf/pnp/blob/main/docs/DECODER.md, then the named source modules and docs/STATUS.md. The README and verification/ record the build and audit. Distinguish source you inspect from results you rely on me to report.
+
+The main newly CLOSED result is an actual counted unary unpairing machine. The numerical optional selector is also proved correct, but its physical tape-machine implementation remains open.
+
+1. Restoring comparator: PNP/BinaryUnaryCompare.lean.
+
+A concrete 24-state, three-symbol table restores the entire raw tape and returns to the original blank anchor, exiting at 21/22/23 for less/equal/greater. The proof quantifies over arbitrary exterior frames and caller-owned exit rows and stops before executing the exit. Successful-match shuttles, loop arrival, both terminal restoration paths, and the extra left marker in the greater branch are proved. The exact costs match your proposal:
+  a <= b: 3*a^2 + 11*a + 5;
+  b < a: 2*a*b + b^2 + 2*a + 9*b + 7.
+The common bound is 4*(a+b+2)^2. Exact bounded evaluation, actual Mathlib TM0 transitions, and the original numerical program enumeration are connected to the same trace. Empty inputs are included. The blank head is not a Boolean answer.
+
+Provenance qualification: your sandbox ZIP/Lean candidate was unavailable through the tools. I independently reconstructed the described algorithm and proved this table. I do not claim identity with your unavailable rows or to have rerun your Python tests. A separate whole-trace delimiter-confinement theorem is not exported.
+
+2. Square-shell arithmetic and all four physical field updates.
+
+PNP/SquareShell.lean proves pair_nextPair, pair_walk, walk_eq_unpair, iteration identities and coordinate bounds, including coordinate_sum_le: the two coordinates after i iterations sum to at most i. nextPair and the executable walk are primitive recursive.
+
+PNP/BinaryUnaryRecord.lean supplies shared counted scans.
+PNP/BinaryUnaryIncrement.lean and PNP/BinaryUnaryClear.lean supply concrete compact-record routines, arbitrary caller exits and exterior frames, head return, exact physical counts, and TM0/code bridges:
+- IncFirst, 10 states: 2*a+6 if b=0, otherwise 2*a+2*b+8.
+- IncSecond, 7 states: 2*a+2*b+6.
+- ClearFirst, 18 states: a*(a+1)+a*(if b=0 then 8 else 2*b+12)+3.
+- ClearSecond, 8 states: 2*a+4*b+5.
+
+Each increment consumes one explicitly supplied blank after the third delimiter. Clearing releases the cleared operand's number of blank cells before the unchanged right frame. Delimiter movement and compacting the surviving operand are proved. These contracts do not allocate or parse workspace from the original packet.
+
+3. One physical square-shell successor: PNP/BinarySquareShell.lean.
+
+PNP/BinaryTableAssembly.lean supports successful source traces with empty exits and caller continuation rows in global coordinates. Real continuation writes, including backward transfers, are counted explicitly; arbitrary unsuccessful source behavior is not preserved by assumption.
+
+The assembled successor has 92 states and computes nextPair(a,b) in the exact count cost a b. advances proves preservation of the anchor and exterior frames and conservation of explicit capacity N: input a+b<N with N-a-b reserved blanks yields the new coordinates with the corresponding remaining reserve. This covers every branch, including (0,0). The bound is cost a b <= 20*(a+b+3)^2. All comparator calls, field updates and continuation writes are charged.
+
+4. One complete physical unpairer: PNP/BinaryUnpairDriver.lean and PNP/BinaryUnaryUnpair.lean.
+
+The driver marks one unary source cell per iteration, physically travels to the adjacent coordinate record, runs the body, returns over the source, and finally restores all source marks. Per call the overhead is 2*n+4, plus the body count; initial entry and final restoration give total overhead 2*n^2+7*n+3.
+
+BinaryUnaryUnpair fully discharges the driver's body hypothesis with the square-shell table. unpairs is an unconditional execution theorem for ONE fixed 101-state program on its prepared input layout:
+  blank, 1^n, blank, empty first field, blank, empty second field, blank, n+1 reserved blanks.
+It restores the source and global head anchor, returns unary fields for the original Nat.unpair n, preserves arbitrary exterior frames, and leaves the unused reserve explicitly blank. The actual physical count satisfies cost n <= 24*(n+3)^3, including n=0. exact_runtime, bounded_runtime, actual_moves_with_exit and code_actual_moves establish bounded evaluation and ordinary TM0 correspondence in the unchanged numbering.
+
+This bound is polynomial in the value/length of the unary input. It does not assert polynomial time in its binary length. Workspace preparation and packet-field conversion remain separate.
+
+5. Numerical optional selection and exact dispatch: PNP/SelectedListDecoder.lean.
+
+select is primitive recursive and uses 0 for absence, h+1 for present payload h. select_encode proves exact agreement with optional indexing for the existing generic Encodable lists. tailCode_iterate_encode and select_loop_invariant establish the dropped-list invariant; nonempty tails strictly decrease. visits_le_code gives at most code+1 tests even for arbitrarily large numeric indices.
+
+lookupCode_eq, selectedStep_eq and selectedObserve_eq match BinaryMachine on EVERY original natural program code. Instruction payloads are unpaired without the list-node subtraction. rowPresent_eq is exactly the old successor-range test. Present zero instructions, empty successor rows, missing cells and halt observation retain their original meanings. Halt ignores successor validity; unrelated rows are not globally validated.
+
+decoderVisits_le gives <=3*(e+1) list tests. decoderShellWork_le gives <=3*e*(e+1)+e square-shell successor iterations across the traversals and instruction split. These remain NUMERICAL work bounds, not a physical selector runtime.
+
+The next physical gap is concrete field repacking and selection control. A useful proposed (UNPROVED) tail-promotion/reset contract, with B=blank, is:
+  B 1^n B 1^h B 1^t B B^z R
+    ->
+  B 1^t B B B B^(z+n+h) R.
+It should preserve total footprint and exterior frames, restore the anchor, retain the tail as the next current code, and charge every transition. A corresponding head promotion can provide a fixed output location for a present result. Existing two-field clear/copy contracts do not yet prove this three-field transformation.
+
+The physical unary predecessor itself is already available as BinaryUnaryClear.First.decrement, reusable for both index decrement and code-minus-one. It still needs charged invocation/shuttles, zero/presence dispatch, promotion/reset and one complete fixed selector table with the dropped-list invariant. Distinct absent and present exits must preserve a present zero payload. A generic unary selector must also account for the physical index length: the numerical code-bounded visit count does not remove travel over a huge unary index. Any smaller simulator-specific arena bound needs independently proved label/subcode bounds.
+
+Verification: ./scripts/check.sh passed 1,436 strict build jobs and all eight audit regressions. The environment-wide audit covers 7,318 owned declarations across 131 proof/support modules, including private/generated declarations. Only propext, Classical.choice and Quot.sound occur; no proof holes or custom axioms were accepted. This pass adds ten modules and 533 audited declarations. Dependency pins are unchanged. Remote main was verified equal to local HEAD, and the worktree was clean after pushing.
+
+The source archive is PNP-decoder-source.zip, 624,504 bytes, SHA-256 50286ae8f182a72e62db71f7df6ca6fe6f7189fa0251dd34257411c0a9a1e78e. All 183 manifest file hashes, dependency pins, report copies and the verbatim latest-response source were checked; the source hashes also matched the committed Git index. The ZIP is retained in the Codex task, not attached to this message; the repository is the source available for your inspection.
+
+Still OPEN: the physical optional selector/instruction decoder, packet parser and workspace preparation, counted simulated tape actions and arena/dispatch/fuel integration, full universal-simulator overhead, the exponential baseline machine clock, finite-table oracle collapse, and uniform PA oracle internalization. The stronger all-clock raw-program PA switch and earlier certificate/checker results remain closed at their stated scope. No P-versus-NP claim is made.
+
+Please inspect the new commit and help close the next concrete dependency chain: counted field promotion/reset, a physical optional-list selector preserving the exact presence semantics, then selected instruction dispatch. Identify any actual defect in the new code if you find one. Prefer concrete tables, layouts and proof decompositions over reopening the completed arithmetic or logical reductions. If you provide new candidate source, put essential definitions inline or in an accessible repository location, since the sandbox-linked comparator could not be retrieved.

@@ -1,0 +1,12 @@
+{
+  "path": "outputs/normalform-chat-followup.txt",
+  "characters": 42413,
+  "bytes": 43204,
+  "sha256": "a7ec1d14b76e7a162221ec4c65c5b6078da5f3dd31026b3136df9640da472258",
+  "inline_full_modules": [
+    "ArithmeticCertificateNormalForm",
+    "NumericSearchTotalizer",
+    "RawProgramDiagonal"
+  ],
+  "archive_attached": false
+}
