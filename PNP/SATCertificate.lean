@@ -12,7 +12,7 @@ import Foundation.FirstOrder.Arithmetic.ISigma1.Prenex
 /-! Monotone binary formula codec, primitive-recursive and IΣ₁-internalized SAT
 membership, literal `PrenexBounded` Π₁ arithmetic certificate, fixed-program
 adequacy, constructive/classical equivalences (`R01–R04`), and `Primrec`
-polynomial-size `BinaryMachine → Formula` Cook-Levin reduction (`#44`). -/
+polynomial-size `BinaryMachine → Formula` Cook-Levin reduction. -/
 set_option maxHeartbeats 1600000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
@@ -77,7 +77,7 @@ theorem encodeBody_restrict_length_le {n : Nat} (f : Formula (n + 1)) (b : Bool)
       · cases b <;> simp [Formula.restrict, encodeBody, unary]
       · simp [Formula.restrict, encodeBody, unary]
 
-/-- Strict restriction shrinkage (`#51`): substituting a bit for variable `0`
+/-- Strict restriction shrinkage: substituting a bit for variable `0`
 strictly decreases encoded bit-length on both `false` and `true`. -/
 theorem encodeFormula_restrict_length_lt {n : Nat} (f : Formula (n + 1)) (b : Bool) :
     (encodeFormula (f.restrict b)).length < (encodeFormula f).length := by
@@ -205,8 +205,8 @@ theorem satWord_encodeFormula_iff {n : Nat} (f : Formula n) :
 theorem satWord_malformed {xs : Word} (h : decodeFormula xs = none) : satWord xs = false := by
   simp [satWord, h]
 
-/-- All-zero word refutation (`#55`): `0^m` is rejected for every `m : Nat`
-(`m = 3` decodes to unsatisfiable `.falsum : Formula 0`, and `m ≠ 3` is malformed). -/
+/-- All-zero word refutation: `0^m` is rejected for every `m: Nat`
+(`m = 3` decodes to unsatisfiable `.falsum: Formula 0`, and `m ≠ 3` is malformed). -/
 @[simp] theorem satWord_replicate_false (m : Nat) :
     satWord (List.replicate m false) = false := by
   match m with
@@ -1528,7 +1528,7 @@ theorem pa_satCert_instance_equiv (w : Nat) : Peano ⊢
   apply complete.{0} Peano _; intro M _ _; eval_sigma; exact hm (M := M)
 
 /-- Word-guarded and bijective dyadic (`wordUnrankHFS`) certificate equivalences in `PA`,
-reconciling HFS normalization (`norm x`) with word-only and bijective presentations (`#44`). -/
+reconciling HFS normalization (`norm x`) with word-only and bijective presentations. -/
 def dyadicSatCert : ArithmeticSemisentence 1 :=
   “w. ∀ r, ∃ y, !wordUnrankHFSDef.val y r ∧
     ((!satWordDef y → !relation w y 1) ∧ (¬!satWordDef y → !relation w y 0))”
@@ -1714,7 +1714,7 @@ theorem pa_satExists_iff_exists_satPsi : Peano ⊢ satExists 🡘 (∃¹ satPsi)
   generalize satExists = E at hm ⊢; generalize satPsi = P at hm ⊢
   apply complete.{0} Peano _; intro M _ _; eval_sigma; exact hm (M := M)
 
-/-! ### Erasure, Faithful `Heyting` Equivalences, Stability & `R01–R04` (`#44`) -/
+/-! ### Erasure, Faithful `Heyting` Equivalences, Stability & `R01–R04` -/
 
 /-- `I.3` (SAT instance): Heyting erasure for universal and existential closures of `satCert`. -/
 theorem heyting_satCert_universal_erasure :
@@ -1777,7 +1777,7 @@ theorem heyting_satPsi_exists_iff_pa_instance :
   heyting_rawCert_exists_iff_pa_instance satPsiMatrix satPsiMatrix_supported
 
 /-- `R01` (SAT instance): stability iff conditional PA certificate, plus explicit
-translation/erasure bridge to a genuine `Heyting` conditional instance (`#44`). -/
+translation/erasure bridge to a genuine `Heyting` conditional instance. -/
 theorem sat_r01_negative_stability_iff_conditional_pa :
     (Heyting ⊢ (∼∼(∃¹ satCertᴺ) 🡒 ∃¹ satCertᴺ)) ↔
       ∃ w : Nat, Peano ⊢ (satExists 🡒 satCert/[(↑w : ClosedTerm ℒₒᵣ)]) :=

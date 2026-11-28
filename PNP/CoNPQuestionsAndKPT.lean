@@ -1408,7 +1408,7 @@ theorem boundedKPTController_rectangle (K : Nat) (rChkAST : PrimrecAST) (hK : 0 
     (fun _ _ h => Fin.ext h) F (fun w y => evalAST rChkAST (Nat.pair w y) ≠ 0)
     (fun g => ⟨⟨F g, hF_lt g⟩, rfl⟩) hF_ok
 
-/-! ### Sharp Contrast with Unbounded `KreiselNCI` (`kpt_finite_bound_essential`, `#53` `N02`–`N03`) -/
+/-! ### Sharp Contrast with Unbounded `KreiselNCI` (`kpt_finite_bound_essential`, `N02`–`N03`) -/
 
 /-- General deterministic adaptive Student strategy allowed up to `B` rounds against an arbitrary
 Boolean acceptance oracle `R : Nat → Nat → Bool` and counterexample Teacher `T`. -/

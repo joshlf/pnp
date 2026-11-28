@@ -43,35 +43,26 @@ abbrev Word := PNP.OracleCircuit.Word
 
 /-! ## Shared Choice-Free Arithmetic & List Helpers -/
 
-private theorem two_pow_le_nat {a b : Nat} (h : a ≤ b) : 2 ^ a ≤ 2 ^ b := by
-  induction b with
-  | zero =>
-      have ha : a = 0 := by omega
-      subst ha; exact Nat.le_refl _
-  | succ b ih =>
-      if hle : a ≤ b then
-        rw [Nat.pow_succ]; exact Nat.le_trans (ih hle) (Nat.le_mul_of_pos_right _ (by decide))
-      else
-        have ha : a = b + 1 := by omega
-        subst ha; exact Nat.le_refl _
+private theorem two_pow_le_nat {a b : Nat} (h : a ≤ b) : 2 ^ a ≤ 2 ^ b := Nat.pow_le_pow_right Nat.zero_lt_two h
 
 private theorem lt_two_pow_self : ∀ n : Nat, n < 2 ^ n
-  | 0 => by decide
+  | 0 => Nat.zero_lt_one
   | n + 1 => by have ih := lt_two_pow_self n; rw [Nat.pow_succ, Nat.mul_two]; omega
 
 private theorem two_pow_succ_sub_one (n : Nat) :
     2 ^ n ≤ 2 ^ (n + 1) - 1 ∧ (2 ^ (n + 1) - 1) % 2 ^ n = 2 ^ n - 1 := by
   have hpos : 1 ≤ 2 ^ n := Nat.one_le_two_pow
-  have hge : 2 ^ n ≤ 2 ^ (n + 1) - 1 := by rw [Nat.pow_succ, Nat.mul_two]; omega
-  refine ⟨hge, ?_⟩
-  rw [show 2 ^ (n + 1) - 1 = 2 ^ n + (2 ^ n - 1) by rw [Nat.pow_succ, Nat.mul_two]; omega,
-    Nat.add_mod_left, Nat.mod_eq_of_lt (by omega : 2 ^ n - 1 < 2 ^ n)]
+  have hsplit : 2 ^ (n + 1) - 1 = 2 ^ n + (2 ^ n - 1) := by
+    rw [Nat.pow_succ, Nat.mul_two, Nat.add_sub_assoc hpos]
+  refine ⟨hsplit ▸ Nat.le_add_right _ _, ?_⟩
+  rw [hsplit, Nat.add_mod_left, Nat.mod_eq_of_lt (Nat.sub_lt hpos Nat.zero_lt_one)]
 
 private theorem split_two_pow_succ {n m : Nat} (hm : m < 2 ^ (n + 1)) (hge : 2 ^ n ≤ m) :
     m - 2 ^ n < 2 ^ n ∧ m % 2 ^ n = m - 2 ^ n := by
-  have hr : m - 2 ^ n < 2 ^ n := by rw [Nat.pow_succ, Nat.mul_two] at hm; omega
+  rw [Nat.pow_succ, Nat.mul_two] at hm
+  have hr : m - 2 ^ n < 2 ^ n := Nat.sub_lt_left_of_lt_add hge hm
   refine ⟨hr, ?_⟩
-  conv_lhs => rw [show m = 2 ^ n + (m - 2 ^ n) by omega]
+  conv_lhs => rw [← Nat.add_sub_cancel' hge]
   rw [Nat.add_mod_left, Nat.mod_eq_of_lt hr]
 
 private theorem getElem?_take_of_lt {α : Type} :
@@ -314,40 +305,44 @@ private theorem compileDAGConstraints_iff_cf {N m : Nat} {gs : List BGate}
     (σ : Assignment (N + 1)) (hwf : wfDAG m gs) (hN : m + gs.length ≤ N) :
     (compileDAGConstraints N m gs).eval σ = true ↔
       ∀ (i : Nat) (hi : i < m + gs.length),
-        σ ⟨i, by omega⟩ = wireVal (evalDAG (extractWitness_cf m σ) gs) i := by
+        σ ⟨i, by clear * - hN hi; omega⟩ = wireVal (evalDAG (extractWitness_cf m σ) gs) i := by
   set w := extractWitness_cf m σ
   have hw_len : w.length = m := by simp only [w, extractWitness_cf, List.length_map, List.length_range]
   induction gs with
   | nil =>
       simp only [compileDAGConstraints, Formula.eval, Bool.not_false, true_iff, List.length_nil, Nat.add_zero]
-      intro i hi; rw [evalDAG, wireVal_of_lt_cf (by omega : i < w.length)]
-      simp only [w, extractWitness_cf, List.getElem_map, List.getElem_range, show i < N + 1 by omega, ↓reduceDIte]
+      intro i hi; rw [evalDAG, wireVal_of_lt_cf (hw_len ▸ hi)]
+      simp only [w, extractWitness_cf, List.getElem_map, List.getElem_range,
+        show i < N + 1 by clear * - hN hi; omega, ↓reduceDIte]
   | cons g gs ih =>
       obtain ⟨hwf_gs, hwf_g⟩ := hwf; simp only [List.length_cons] at hN
-      simp only [compileDAGConstraints, Formula.eval, Bool.and_eq_true, ih hwf_gs (by omega), List.length_cons]
+      have hN1 : m + gs.length ≤ N := Nat.le_of_succ_le hN
+      have hmN : m + gs.length < N + 1 := Nat.lt_succ_of_le hN1
+      simp only [compileDAGConstraints, Formula.eval, Bool.and_eq_true, ih hwf_gs hN1, List.length_cons]
       have hlen_vals : (evalDAG w gs).length = m + gs.length := by rw [evalDAG_length, hw_len]
       have hsnoc : wireVal (evalDAG w gs ++ [evalGate (evalDAG w gs) g]) (m + gs.length) =
           evalGate (evalDAG w gs) g := by rw [← hlen_vals]; exact wireVal_snoc_self_cf _ _
       constructor
       · rintro ⟨hprev, hgate⟩ i hi; simp only [evalDAG]
-        if hlt : i < m + gs.length then rw [wireVal_append_left_cf (by omega)]; exact hprev i hlt
+        if hlt : i < m + gs.length then rw [wireVal_append_left_cf (hlen_vals ▸ hlt)]; exact hprev i hlt
         else
-          have heq : i = m + gs.length := by omega
+          have heq : i = m + gs.length := by clear * - hi hlt; omega
           subst heq
-          have hrhs := eval_gateRhs_cf σ (vals := evalDAG w gs) (by omega) (by rw [hlen_vals]; exact hwf_g)
-            (fun j hj => hprev j (by omega))
+          have hrhs := eval_gateRhs_cf σ (vals := evalDAG w gs) (hlen_vals ▸ hN1)
+            (hlen_vals ▸ hwf_g) (fun j hj => hprev j (hlen_vals ▸ hj))
           change (formulaIff (wireVar N (m + gs.length)) (gateRhs N g)).eval σ = true at hgate
-          rw [eval_formulaIff, beq_iff_eq, eval_wireVar_cf (by omega : m + gs.length < N + 1), hrhs] at hgate
+          rw [eval_formulaIff, beq_iff_eq, eval_wireVar_cf hmN, hrhs] at hgate
           exact hgate.trans hsnoc.symm
       · intro hall
-        have hprev : ∀ (i : Nat) (hi : i < m + gs.length), σ ⟨i, by omega⟩ = wireVal (evalDAG w gs) i :=
-          fun i hi => by simpa only [evalDAG, wireVal_append_left_cf (by omega : i < (evalDAG w gs).length)] using hall i (by omega)
+        have hprev : ∀ (i : Nat) (hi : i < m + gs.length), σ ⟨i, Nat.lt_of_lt_of_le hi (Nat.le_trans hN1 (Nat.le_succ _))⟩ =
+            wireVal (evalDAG w gs) i :=
+          fun i hi => by simpa only [evalDAG, wireVal_append_left_cf (hlen_vals ▸ hi)] using hall i (Nat.lt_succ_of_lt hi)
         refine ⟨hprev, ?_⟩
-        have hrhs := eval_gateRhs_cf σ (vals := evalDAG w gs) (by omega) (by rw [hlen_vals]; exact hwf_g)
-          (fun j hj => hprev j (by omega))
-        have hlast := hall (m + gs.length) (by omega); simp only [evalDAG, hsnoc] at hlast
+        have hrhs := eval_gateRhs_cf σ (vals := evalDAG w gs) (hlen_vals ▸ hN1)
+          (hlen_vals ▸ hwf_g) (fun j hj => hprev j (hlen_vals ▸ hj))
+        have hlast := hall (m + gs.length) (Nat.lt_succ_self _); simp only [evalDAG, hsnoc] at hlast
         change (formulaIff (wireVar N (m + gs.length)) (gateRhs N g)).eval σ = true
-        rw [eval_formulaIff, beq_iff_eq, eval_wireVar_cf (by omega : m + gs.length < N + 1), hrhs, hlast]
+        rw [eval_formulaIff, beq_iff_eq, eval_wireVar_cf hmN, hrhs, hlast]
 
 private theorem satisfiable_compileDAG_iff_cf {m : Nat} {gs : List BGate} {out : Nat}
     (hwf : wfDAG m gs) (hout : out < m + gs.length) :
@@ -529,24 +524,22 @@ theorem fastZetaF2_length : ∀ (n : Nat) (coeffs : List Bool),
       have hlo := fastZetaF2_length n (coeffs.take (2 ^ n))
       have hhi := fastZetaF2_length n (coeffs.drop (2 ^ n))
       simp only [fastZetaF2, List.length_append, List.length_zipWith, hlo, hhi, Nat.min_self,
-        Nat.pow_succ]
-      omega
+        Nat.pow_succ, Nat.mul_two]
 
 theorem fastZetaF2_xorCount : ∀ n : Nat, fastZetaF2XorCount n = n * 2 ^ (n - 1)
   | 0 => rfl
   | 1 => rfl
   | n + 2 => by
       have ih := fastZetaF2_xorCount (n + 1)
-      rw [fastZetaF2XorCount, ih, Nat.add_sub_cancel, show n + 2 - 1 = n + 1 by omega]
-      rw [show 2 * ((n + 1) * 2 ^ n) = (n + 1) * (2 ^ n * 2) by ac_rfl, ← Nat.pow_succ]
-      rw [← Nat.succ_mul]
+      rw [fastZetaF2XorCount, ih, show n + 2 - 1 = n + 1 from rfl, Nat.add_sub_cancel]
+      rw [show 2 * ((n + 1) * 2 ^ n) = (n + 1) * (2 ^ n * 2) by ac_rfl, ← Nat.pow_succ, ← Nat.succ_mul]
 
 theorem fastZetaF2_xorCount_lt_naive (n : Nat) :
     fastZetaF2XorCount n < naiveF2EvalCount n := by
   rw [fastZetaF2_xorCount]
   unfold naiveF2EvalCount
   cases n with
-  | zero => decide
+  | zero => exact Nat.zero_lt_one
   | succ k =>
       have hlt : k + 1 < 2 ^ (k + 1) := lt_two_pow_self (k + 1)
       have hpow : 2 ^ k ≤ 2 ^ (k + 1) := two_pow_le_nat (Nat.le_succ k)
@@ -599,7 +592,7 @@ For every `n`, every coefficient list `coeffs`, and every input point `mask < 2 
 theorem fastZetaF2_spec : ∀ (n : Nat) (coeffs : List Bool) (mask : Nat),
     mask < 2 ^ n → getElem? (fastZetaF2 n coeffs) mask = some (evalF2Poly n coeffs mask)
   | 0, coeffs, mask, hm => by
-      have hm0 : mask = 0 := by omega
+      have hm0 : mask = 0 := Nat.lt_one_iff.mp (by rwa [Nat.pow_zero] at hm)
       subst hm0
       simp only [fastZetaF2, List.getElem?_cons_zero, evalF2Poly, Nat.pow_zero, List.range_one,
         List.foldl_cons, List.foldl_nil, monomialMask, Bool.and_true, Bool.false_xor]
@@ -611,15 +604,17 @@ theorem fastZetaF2_spec : ∀ (n : Nat) (coeffs : List Bool) (mask : Nat),
       if hlt : mask < 2 ^ n then
         have ih := fastZetaF2_spec n (coeffs.take (2 ^ n)) mask hlt
         change getElem? (zLo ++ List.zipWith xor zLo zHi) mask = _
-        rw [List.getElem?_append_left (by rw [hlo_len]; exact hlt)]
+        rw [List.getElem?_append_left (hlo_len ▸ hlt)]
         exact ih.trans (congrArg some (evalF2Poly_succ_lt n coeffs hlt).symm)
       else
+        have hge : 2 ^ n ≤ mask := Nat.le_of_not_lt hlt
         let r := mask - 2 ^ n
-        have hr : r < 2 ^ n := by rw [Nat.pow_succ, Nat.mul_two] at hm; omega
+        have hr : r < 2 ^ n :=
+          Nat.sub_lt_left_of_lt_add hge (by rw [Nat.pow_succ, Nat.mul_two] at hm; exact hm)
         have ihLo := fastZetaF2_spec n (coeffs.take (2 ^ n)) r hr
         have ihHi := fastZetaF2_spec n (coeffs.drop (2 ^ n)) r hr
         change getElem? (zLo ++ List.zipWith xor zLo zHi) mask = _
-        rw [List.getElem?_append_right (by rw [hlo_len]; omega), hlo_len]
+        rw [List.getElem?_append_right (hlo_len ▸ hge), hlo_len]
         let zZip := List.zipWith xor zLo zHi
         have hzip_lt : r < zZip.length := by
           simp only [zZip, List.length_zipWith, hlo_len, hhi_len, Nat.min_self]; exact hr
@@ -628,8 +623,8 @@ theorem fastZetaF2_spec : ∀ (n : Nat) (coeffs : List Bool) (mask : Nat),
         simp only [zZip, List.getElem_zipWith]
         rw [List.getElem?_eq_getElem (by rw [hlo_len]; exact hr)] at ihLo
         rw [List.getElem?_eq_getElem (by rw [hhi_len]; exact hr)] at ihHi
-        rw [Option.some.inj ihLo, Option.some.inj ihHi, show mask = 2 ^ n + r by omega,
-          evalF2Poly_succ_ge n coeffs hr]
+        rw [Option.some.inj ihLo, Option.some.inj ihHi, ← evalF2Poly_succ_ge n coeffs hr,
+          Nat.add_sub_cancel' hge]
 
 theorem evalF2Poly_eq_fastZetaF2_getD (n : Nat) (coeffs : List Bool) {mask : Nat}
     (hm : mask < 2 ^ n) :
@@ -832,7 +827,7 @@ def polynomialBatch_to_fasterThanBruteForceSAT {D_bound splitK T_poly : Nat → 
 Direct instantiation of `EasyWitnessWilliamsBridge.williams_nexp_ntime_hierarchy_bridge`:
 if every `NTIME(2^n)` verifier has `S`-easy witnesses and `D_bound`-sized defect circuits, and
 `D_bound`-circuits admit split-variable polynomial batching in time
-`T_poly n + (n - splitK n + 1) * 2 ^ (n - splitK n) ≪ 2 ^ n`, then `False` follows unconditionally! -/
+`T_poly n + (n - splitK n + 1) * 2 ^ (n - splitK n) ≪ 2 ^ n`, then `False` follows inside `sys`! -/
 theorem williams_polynomial_batch_implies_nexp_lower_bound (sys : WilliamsComplexitySystem)
     {S D_bound splitK T_poly : Nat → Nat}
     (hEasyAll : ∀ V : SuccinctTableVerifier, HasEasyWitnesses V S)
@@ -900,29 +895,32 @@ theorem popcount_allOnes : ∀ n : Nat, popcount n (2 ^ n - 1) = n
       simp only [popcount, hge, ↓reduceIte, hmod, popcount_allOnes n]
       omega
 
+private theorem length_take_pow {α : Type} {n : Nat} {xs : List α} (h : xs.length = 2 ^ (n + 1)) :
+    (xs.take (2 ^ n)).length = 2 ^ n := by
+  rw [List.length_take, h, Nat.pow_succ, Nat.mul_two]; exact Nat.min_eq_left (Nat.le_add_right _ _)
+
+private theorem length_drop_pow {α : Type} {n : Nat} {xs : List α} (h : xs.length = 2 ^ (n + 1)) :
+    (xs.drop (2 ^ n)).length = 2 ^ n := by
+  rw [List.length_drop, h, Nat.pow_succ, Nat.mul_two, Nat.add_sub_cancel_left]
+
+private theorem bool_xor4 (p q r s : Bool) : xor (xor p q) (xor r s) = xor (xor p r) (xor q s) := by
+  rw [Bool.xor_assoc, Bool.xor_left_comm q r s, ← Bool.xor_assoc]
+
 private theorem fastZetaF2_xor : ∀ (n : Nat) (a b : List Bool),
     a.length = 2 ^ n → b.length = 2 ^ n →
     fastZetaF2 n (List.zipWith xor a b) =
       List.zipWith xor (fastZetaF2 n a) (fastZetaF2 n b)
   | 0, a, b, ha, hb => by match a, b with | [x], [y] => rfl
   | n + 1, a, b, ha, hb => by
-      have hlo_a : (a.take (2 ^ n)).length = 2 ^ n := by rw [List.length_take, ha, Nat.pow_succ, Nat.mul_two]; omega
-      have hlo_b : (b.take (2 ^ n)).length = 2 ^ n := by rw [List.length_take, hb, Nat.pow_succ, Nat.mul_two]; omega
-      have hhi_a : (a.drop (2 ^ n)).length = 2 ^ n := by rw [List.length_drop, ha, Nat.pow_succ, Nat.mul_two]; omega
-      have hhi_b : (b.drop (2 ^ n)).length = 2 ^ n := by rw [List.length_drop, hb, Nat.pow_succ, Nat.mul_two]; omega
-      have ihLo := fastZetaF2_xor n (a.take (2 ^ n)) (b.take (2 ^ n)) hlo_a hlo_b
-      have ihHi := fastZetaF2_xor n (a.drop (2 ^ n)) (b.drop (2 ^ n)) hhi_a hhi_b
+      have ihLo := fastZetaF2_xor n (a.take (2 ^ n)) (b.take (2 ^ n)) (length_take_pow ha) (length_take_pow hb)
+      have ihHi := fastZetaF2_xor n (a.drop (2 ^ n)) (b.drop (2 ^ n)) (length_drop_pow ha) (length_drop_pow hb)
       simp only [fastZetaF2, List.take_zipWith, List.drop_zipWith, ihLo, ihHi]
       have h1 := fastZetaF2_length n (a.take (2 ^ n)); have h2 := fastZetaF2_length n (b.take (2 ^ n))
       have h3 := fastZetaF2_length n (a.drop (2 ^ n)); have h4 := fastZetaF2_length n (b.drop (2 ^ n))
       rw [List.zipWith_append (by rw [h1, h2])]
       congr 1; apply List.ext_getElem
       · simp only [List.length_zipWith, h1, h2, h3, h4, Nat.min_self]
-      · intro i _ _
-        simp only [List.getElem_zipWith]
-        have hxor4 : ∀ p q r s : Bool, xor (xor p q) (xor r s) = xor (xor p r) (xor q s) := by
-          intro p q r s; cases p <;> cases q <;> cases r <;> cases s <;> rfl
-        exact hxor4 _ _ _ _
+      · intro i _ _; simp only [List.getElem_zipWith]; exact bool_xor4 _ _ _ _
 
 /-- **Node `E8c` Möbius Involutivity (`fastZetaF2_involutive`, `Classical.choice`-free):**
 `fastZetaF2 n` is an exact involution over $\mathbb{F}_2$ on all `2 ^ n`-length vectors. -/
@@ -931,8 +929,8 @@ theorem fastZetaF2_involutive : ∀ (n : Nat) (v : List Bool),
   | 0, v, hv => by match v with | [x] => rfl
   | n + 1, v, hv => by
       let lo := v.take (2 ^ n); let hi := v.drop (2 ^ n)
-      have hlo : lo.length = 2 ^ n := by simp only [lo, List.length_take, hv, Nat.pow_succ, Nat.mul_two]; omega
-      have hhi : hi.length = 2 ^ n := by simp only [hi, List.length_drop, hv, Nat.pow_succ, Nat.mul_two]; omega
+      have hlo : lo.length = 2 ^ n := length_take_pow hv
+      have hhi : hi.length = 2 ^ n := length_drop_pow hv
       let zLo := fastZetaF2 n lo; let zHi := fastZetaF2 n hi
       have hzLo : zLo.length = 2 ^ n := fastZetaF2_length n lo
       have hzHi : zHi.length = 2 ^ n := fastZetaF2_length n hi
@@ -941,7 +939,7 @@ theorem fastZetaF2_involutive : ∀ (n : Nat) (v : List Bool),
       have hcancel : List.zipWith xor lo (List.zipWith xor lo hi) = hi := by
         apply List.ext_getElem
         · simp only [List.length_zipWith, hlo, hhi, Nat.min_self]
-        · intro i _ _; simp only [List.getElem_zipWith]; cases lo[i] <;> cases hi[i] <;> rfl
+        · intro i _ _; simp only [List.getElem_zipWith]; rw [← Bool.xor_assoc, Bool.xor_self, Bool.false_xor]
       change fastZetaF2 (n + 1) (zLo ++ List.zipWith xor zLo zHi) = v
       dsimp only [fastZetaF2]
       rw [List.take_left' hzLo, List.drop_left' hzLo, ihLo,
@@ -993,42 +991,42 @@ def andAll (n mask : Nat) : Bool := decide (mask = 2 ^ n - 1)
 /-- `OR_n` on `n`-bit masks (`mask ≠ 0`). -/
 def orAll (_n mask : Nat) : Bool := decide (mask ≠ 0)
 
+private theorem decide_sub_two_pow_eq {n m : Nat} (hge : 2 ^ n ≤ m) :
+    decide (m - 2 ^ n = 2 ^ n - 1) = decide (m = 2 ^ (n + 1) - 1) := by
+  have heq : (m - 2 ^ n = 2 ^ n - 1) ↔ (m = 2 ^ (n + 1) - 1) := by
+    have hpos : 1 ≤ 2 ^ n := Nat.one_le_two_pow
+    rw [Nat.pow_succ, Nat.mul_two]; constructor <;> intro h <;> omega
+  exact Bool.eq_iff_iff.mpr (by simp only [decide_eq_true_eq, heq])
+
 theorem andAll_eq_word_all (n : Nat) {mask : Nat} (hm : mask < 2 ^ n) :
     andAll n mask = (maskToWord n mask).all id := by
   induction n generalizing mask with
-  | zero =>
-      have hm0 : mask = 0 := by omega
-      subst hm0; rfl
+  | zero => have hm0 : mask = 0 := Nat.lt_one_iff.mp (by rwa [Nat.pow_zero] at hm); subst hm0; rfl
   | succ n ih =>
       rw [maskToWord, List.all_cons]
       if hge : 2 ^ n ≤ mask then
         obtain ⟨hr, hmod⟩ := split_two_pow_succ hm hge
         rw [decide_eq_true hge, id_eq, Bool.true_and, hmod, ← ih hr]; unfold andAll
-        have hr_eq : (mask = 2 ^ (n + 1) - 1) ↔ (mask - 2 ^ n = 2 ^ n - 1) := by
-          rw [Nat.pow_succ, Nat.mul_two]; constructor <;> intro h <;> omega
-        exact Bool.eq_iff_iff.mpr (by simp only [decide_eq_true_eq, hr_eq])
+        exact (decide_sub_two_pow_eq hge).symm
       else
         rw [decide_eq_false hge, id_eq, Bool.false_and]; unfold andAll
-        exact decide_eq_false (by rw [Nat.pow_succ, Nat.mul_two]; omega : mask ≠ 2 ^ (n + 1) - 1)
+        have hpos : 1 ≤ 2 ^ n := Nat.one_le_two_pow
+        exact decide_eq_false (by rw [Nat.pow_succ, Nat.mul_two]; clear * - hge hpos; omega)
 
 private theorem monomialMask_allOnes : ∀ (n m : Nat), m < 2 ^ n →
     monomialMask n (2 ^ n - 1) m = andAll n m
-  | 0, m, hm => by
-      have hm0 : m = 0 := by omega
-      subst hm0; rfl
+  | 0, m, hm => by have hm0 : m = 0 := Nat.lt_one_iff.mp (by rwa [Nat.pow_zero] at hm); subst hm0; rfl
   | n + 1, m, hm => by
       obtain ⟨hge, hmod⟩ := two_pow_succ_sub_one n
       unfold monomialMask; simp only [hge, decide_true, Bool.not_true, Bool.false_or, hmod]
       if hm_ge : 2 ^ n ≤ m then
         obtain ⟨hr, hm_mod⟩ := split_two_pow_succ hm hm_ge
         rw [decide_eq_true hm_ge, Bool.true_and, hm_mod, monomialMask_allOnes n (m - 2 ^ n) hr]
-        unfold andAll
-        have heq : (m - 2 ^ n = 2 ^ n - 1) ↔ (m = 2 ^ (n + 1) - 1) := by
-          rw [Nat.pow_succ, Nat.mul_two]; constructor <;> intro h <;> omega
-        exact Bool.eq_iff_iff.mpr (by simp only [decide_eq_true_eq, heq])
+        exact decide_sub_two_pow_eq hm_ge
       else
         rw [decide_eq_false hm_ge, Bool.false_and]; unfold andAll
-        exact (decide_eq_false (by rw [Nat.pow_succ, Nat.mul_two]; omega : m ≠ 2 ^ (n + 1) - 1)).symm
+        have hpos : 1 ≤ 2 ^ n := Nat.one_le_two_pow
+        exact (decide_eq_false (by rw [Nat.pow_succ, Nat.mul_two]; clear * - hm_ge hpos; omega)).symm
 
 private theorem evalF2Poly_andAllMono (n : Nat) {mask : Nat} (hm : mask < 2 ^ n) :
     evalF2Poly n (List.replicate (2 ^ n - 1) false ++ [true]) mask = andAll n mask := by
@@ -1109,39 +1107,37 @@ private theorem fastZetaF2_const_one_table (n : Nat) :
     rw [List.getElem?_eq_getElem hm1, evalF2Poly_const_one n m] at hspec
     rw [List.getElem_replicate]; exact Option.some.inj hspec
 
+private theorem two_pow_sub_one_add_one (n : Nat) : (2 ^ n - 1) + 1 = 2 ^ n :=
+  Nat.sub_add_cancel Nat.one_le_two_pow
+
 private theorem fastZetaF2_orAll_table (n : Nat) :
     fastZetaF2 n (false :: List.replicate (2 ^ n - 1) true) =
       false :: List.replicate (2 ^ n - 1) true := by
-  have hpos : 1 ≤ 2 ^ n := Nat.one_le_two_pow
   let e0 := true :: List.replicate (2 ^ n - 1) false
   let all1 := List.replicate (2 ^ n) true
   let orC := false :: List.replicate (2 ^ n - 1) true
-  have he0_len : e0.length = 2 ^ n := by simp only [e0, List.length_cons, List.length_replicate]; omega
+  have he0_len : e0.length = 2 ^ n := by rw [List.length_cons, List.length_replicate, two_pow_sub_one_add_one]
   have hall1_len : all1.length = 2 ^ n := List.length_replicate
   have horC_eq : orC = List.zipWith xor all1 e0 := by
     apply List.ext_getElem
-    · simp only [orC, all1, e0, List.length_zipWith, List.length_cons, List.length_replicate]; omega
+    · rw [List.length_zipWith, hall1_len, he0_len, Nat.min_self, List.length_cons, List.length_replicate, two_pow_sub_one_add_one]
     · intro i _ _; simp only [orC, all1, e0, List.getElem_zipWith]
-      cases i with
-      | zero => simp only [List.getElem_cons_zero, List.getElem_replicate, Bool.true_xor, Bool.not_true]
-      | succ j => simp only [List.getElem_cons_succ, List.getElem_replicate, Bool.xor_false]
+      cases i <;> simp only [List.getElem_cons_zero, List.getElem_cons_succ, List.getElem_replicate, Bool.true_xor, Bool.not_true, Bool.xor_false]
   have hfe0 : fastZetaF2 n e0 = all1 := fastZetaF2_const_one_table n
   have hfall1 : fastZetaF2 n all1 = e0 := by rw [← hfe0, fastZetaF2_involutive n e0 he0_len]
   have hres : fastZetaF2 n orC = List.zipWith xor e0 all1 := by
     rw [horC_eq, fastZetaF2_xor n all1 e0 hall1_len he0_len, hfall1, hfe0]
   rw [show false :: List.replicate (2 ^ n - 1) true = orC from rfl, hres]
   apply List.ext_getElem
-  · simp only [List.length_zipWith, e0, all1, orC, List.length_cons, List.length_replicate]; omega
+  · rw [List.length_zipWith, he0_len, hall1_len, Nat.min_self, List.length_cons, List.length_replicate, two_pow_sub_one_add_one]
   · intro i _ _; simp only [e0, all1, orC, List.getElem_zipWith]
-    cases i with
-    | zero => simp only [List.getElem_cons_zero, List.getElem_replicate, Bool.xor_true, Bool.not_true]
-    | succ j => simp only [List.getElem_cons_succ, List.getElem_replicate, Bool.false_xor]
+    cases i <;> simp only [List.getElem_cons_zero, List.getElem_cons_succ, List.getElem_replicate,
+      Bool.xor_true, Bool.not_true, Bool.not_false]
 
 private theorem truthTableMask_orAll (n : Nat) :
     truthTableMask n (orAll n) = false :: List.replicate (2 ^ n - 1) true := by
   apply List.ext_getElem
-  · simp only [truthTableMask_length, List.length_cons, List.length_replicate]
-    have hpos : 1 ≤ 2 ^ n := Nat.one_le_two_pow; omega
+  · rw [truthTableMask_length, List.length_cons, List.length_replicate, two_pow_sub_one_add_one]
   · intro i hi1 _
     have hi : i < 2 ^ n := by rwa [truthTableMask_length] at hi1
     simp only [truthTableMask, List.getElem_map, List.getElem_range]
@@ -1158,7 +1154,7 @@ theorem orAll_unique_degree_n (n : Nat) (p : F2Poly n)
       (1 ≤ n → p.coeffs[2 ^ n - 1]?.getD false = true ∧ ¬HasDegreeAtMost n (n - 1) p.coeffs) := by
   let orCoeffs := false :: List.replicate (2 ^ n - 1) true
   have hor_len : orCoeffs.length = 2 ^ n := by
-    have hpos : 1 ≤ 2 ^ n := Nat.one_le_two_pow; simp only [orCoeffs, List.length_cons, List.length_replicate]; omega
+    rw [List.length_cons, List.length_replicate, two_pow_sub_one_add_one]
   have hor_eval : ∀ mask < 2 ^ n, evalF2Poly n orCoeffs mask = orAll n mask := by
     intro mask hm
     rw [evalF2Poly_eq_fastZetaF2_getD n orCoeffs hm, fastZetaF2_orAll_table, ← truthTableMask_orAll]

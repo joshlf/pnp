@@ -62,7 +62,7 @@ private theorem two_pow_le_nat {a b : Nat} (h : a ≤ b) : 2 ^ a ≤ 2 ^ b := by
       subst ha; exact Nat.le_refl _
   | succ b ih =>
       if hle : a ≤ b then
-        rw [Nat.pow_succ]; exact Nat.le_trans (ih hle) (Nat.le_mul_of_pos_right _ (by decide))
+        rw [Nat.pow_succ]; exact Nat.le_trans (ih hle) (Nat.le_mul_of_pos_right _ Nat.zero_lt_two)
       else
         have ha : a = b + 1 := by omega
         subst ha; exact Nat.le_refl _
@@ -74,7 +74,7 @@ private theorem two_pow_lt_nat {a b : Nat} (h : a < b) : 2 ^ a < 2 ^ b := by
   omega
 
 private theorem lt_two_pow_self : ∀ n : Nat, n < 2 ^ n
-  | 0 => by decide
+  | 0 => Nat.zero_lt_one
   | n + 1 => by have ih := lt_two_pow_self n; rw [Nat.pow_succ, Nat.mul_two]; omega
 
 private theorem split_two_pow_succ {n m : Nat} (hm : m < 2 ^ (n + 1)) (hge : 2 ^ n ≤ m) :
@@ -243,7 +243,7 @@ theorem fastZetaNat_addCount_lt_naive (n : Nat) :
     fastZetaNatAddCount n < 2 ^ n * 2 ^ n := by
   rw [fastZetaNat_addCount]
   cases n with
-  | zero => decide
+  | zero => exact Nat.zero_lt_one
   | succ k =>
       have hlt : k + 1 < 2 ^ (k + 1) := lt_two_pow_self (k + 1)
       have hpow : 2 ^ k ≤ 2 ^ (k + 1) := two_pow_le_nat (Nat.le_succ k)
@@ -412,7 +412,7 @@ private theorem prodWordMask_eq_monomialMask :
           rw [maskToWord, prodWordMask, ih, monomialMask, hwt]
           cases b with
           | false =>
-              have hnot : ¬(2 ^ n ≤ wordToMask xs) := by omega
+              have hnot : ¬(2 ^ n ≤ wordToMask xs) := Nat.not_le.mpr hlt_xs
               simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_add,
                 decide_eq_false hnot, Nat.mod_eq_of_lt hlt_xs]
               cases decide (2 ^ n ≤ s) <;>
@@ -639,7 +639,7 @@ private theorem div_mod_two_pow_add (s k m : Nat) :
   have hltP : (s / 2 ^ m) % 2 ^ k * 2 ^ m + s % 2 ^ m < 2 ^ (k + m) := by
     have h2 : ((s / 2 ^ m) % 2 ^ k + 1) * 2 ^ m ≤ 2 ^ k * 2 ^ m := Nat.mul_le_mul_right _ hremk
     rw [Nat.add_mul, Nat.one_mul, ← hP] at h2
-    clear * - h2 hrem; omega
+    exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left hrem _) h2
   have hsplit : s = ((s / 2 ^ m) / 2 ^ k) * 2 ^ (k + m) +
       ((s / 2 ^ m) % 2 ^ k * 2 ^ m + s % 2 ^ m) := by
     rw [hP]
@@ -648,17 +648,7 @@ private theorem div_mod_two_pow_add (s k m : Nat) :
     conv_lhs => rw [hsplit]
     rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hltP]
   have hcmp : 2 ^ (k + m) ≤ s ↔ 2 ^ k ≤ s / 2 ^ m := by
-    rw [hP]
-    constructor
-    · intro hle
-      by_contra hlt
-      have h1 : s / 2 ^ m + 1 ≤ 2 ^ k := by clear * - hlt; omega
-      have h2 : (s / 2 ^ m + 1) * 2 ^ m ≤ 2 ^ k * 2 ^ m := Nat.mul_le_mul_right _ h1
-      rw [Nat.add_mul, Nat.one_mul] at h2
-      clear * - hle hdiv hrem h2; omega
-    · intro hle
-      have h2 := Nat.mul_le_mul_right (2 ^ m) hle
-      clear * - hdiv h2; omega
+    rw [hP, Nat.le_div_iff_mul_le hpos_m]
   refine ⟨hcmp, ?_, ?_⟩
   · rw [hmodP, Nat.add_comm, Nat.add_mul_div_right _ _ hpos_m, Nat.div_eq_of_lt hrem, Nat.zero_add]
   · rw [hmodP, Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hrem]
@@ -669,7 +659,7 @@ theorem monomialMask_split :
         (monomialMask k (s / 2 ^ m) mα && monomialMask m (s % 2 ^ m) mβ)
   | 0, m, s, mα, mβ, hs, hmα, _ => by
       have hmα0 : mα = 0 := by omega
-      have hs_m : s < 2 ^ m := by simpa only [Nat.zero_add] using hs
+      have hs_m : s < 2 ^ m := Nat.zero_add m ▸ hs
       subst hmα0
       simp only [Nat.zero_add, Nat.zero_mul, monomialMask, Bool.true_and, Nat.mod_eq_of_lt hs_m]
   | k + 1, m, s, mα, mβ, _, _, hmβ => by
@@ -680,8 +670,7 @@ theorem monomialMask_split :
           Nat.div_eq_of_lt hmβ, Nat.zero_add]
       have hm_mod : (mα * 2 ^ m + mβ) % 2 ^ m = mβ := by
         rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hmβ]
-      have hm_cmp : 2 ^ (k + m) ≤ mα * 2 ^ m + mβ ↔ 2 ^ k ≤ mα := by
-        simpa only [hm_div] using hm_comb.1
+      have hm_cmp : 2 ^ (k + m) ≤ mα * 2 ^ m + mβ ↔ 2 ^ k ≤ mα := by rw [hm_comb.1, hm_div]
       have hm_rem : (mα * 2 ^ m + mβ) % 2 ^ (k + m) = (mα % 2 ^ k) * 2 ^ m + mβ := by
         have hdm := Nat.div_add_mod ((mα * 2 ^ m + mβ) % 2 ^ (k + m)) (2 ^ m)
         rw [Nat.mul_comm (2 ^ m), hm_comb.2.1, hm_comb.2.2, hm_div, hm_mod] at hdm
@@ -697,7 +686,7 @@ theorem popcount_split :
     ∀ (k m s : Nat), s < 2 ^ (k + m) →
       popcount (k + m) s = popcount k (s / 2 ^ m) + popcount m (s % 2 ^ m)
   | 0, m, s, hs => by
-      have hs_m : s < 2 ^ m := by simpa only [Nat.zero_add] using hs
+      have hs_m : s < 2 ^ m := Nat.zero_add m ▸ hs
       simp only [Nat.zero_add, popcount, Nat.mod_eq_of_lt hs_m]
   | k + 1, m, s, _ => by
       obtain ⟨hs_cmp, hsd, hsm⟩ := div_mod_two_pow_add s k m
@@ -711,6 +700,19 @@ theorem popcount_split :
       else
         have hnot2 : ¬(2 ^ k ≤ s / 2 ^ m) := fun h => hle (hs_cmp.mpr h)
         simp only [hle, hnot2, ↓reduceIte]; rw [Nat.zero_add, Nat.zero_add]
+
+private theorem popcount_zero : ∀ k : Nat, popcount k 0 = 0
+  | 0 => rfl
+  | k + 1 => by
+      simp only [popcount, Nat.not_le.mpr (Nat.one_le_two_pow : 0 < 2 ^ k), ↓reduceIte,
+        Nat.zero_add, Nat.zero_mod, popcount_zero k]
+
+private theorem popcount_lt_pow {n r : Nat} (hr : r < 2 ^ n) : popcount (n + 1) r = popcount n r := by
+  simp only [popcount, Nat.not_le.mpr hr, ↓reduceIte, Nat.zero_add, Nat.mod_eq_of_lt hr]
+
+private theorem popcount_add_pow {n r : Nat} (hr : r < 2 ^ n) :
+    popcount (n + 1) (2 ^ n + r) = 1 + popcount n r := by
+  simp only [popcount, Nat.le_add_right, ↓reduceIte, Nat.add_mod_left, Nat.mod_eq_of_lt hr]
 
 /-- Substitute a `k`-bit prefix mask `mα` into `n`-variable monomial terms (`k ≤ n`). -/
 def restrictTermsPrefix (n k mα : Nat) (terms : List SymTerm) : List SymTerm :=
@@ -927,11 +929,9 @@ theorem symPlus_batch_eval_spec {n : Nat} (C : SymPlusCircuit n) (k : Nat) (hk :
           have hp := hps p List.mem_cons_self
           have ih' := ih (fun q hq => hps q (List.mem_cons_of_mem p hq))
           simp only [natSumList_cons]
+          have h1M : 1 < M_mod := Nat.lt_of_le_of_lt Nat.one_le_two_pow hM_gt
           have h1lt : (if f (p * 2 ^ (n - k) + mβ) = true then 1 else 0) < M_mod := by
-            have h1M : 1 < M_mod := Nat.lt_of_le_of_lt Nat.one_le_two_pow hM_gt
-            cases f (p * 2 ^ (n - k) + mβ)
-            · exact Nat.zero_lt_of_lt h1M
-            · exact h1M
+            cases f _ <;> [exact Nat.zero_lt_of_lt h1M; exact h1M]
           rw [Nat.add_mod, ih', hrep _ (hlt_tot p hp)]
           conv_rhs => rw [Nat.add_mod, Nat.mod_eq_of_lt h1lt]
     exact hmod_gen (List.range (2 ^ k)) (fun p hp => List.mem_range.mp hp)
@@ -1003,29 +1003,28 @@ private theorem todaStepInt_sub_one (z : Int) :
   rw [h1, h2, h3]
   omega
 
+private theorem int_sq_mul_assoc (a b c : Int) :
+    a * b * (a * b) * c = a * a * (b * b * c) := by
+  rw [Int.mul_assoc a b, Int.mul_left_comm b a b, ← Int.mul_assoc a a, Int.mul_assoc]
+
 theorem modAmpInt_zero_mod : ∀ (t m : Nat) (y : Int),
     (m : Int) ∣ y → (m : Int) ^ (2 ^ t) ∣ modAmpInt t y
-  | 0, m, y, hy => by simpa only [Nat.pow_zero, Int.pow_one, modAmpInt] using hy
+  | 0, m, _, hy => by rw [Nat.pow_zero, Int.pow_one]; exact hy
   | t + 1, m, y, hy => by
       obtain ⟨q, hq⟩ := modAmpInt_zero_mod t m y hy
       refine ⟨q * q * (3 - 2 * modAmpInt t y), ?_⟩
       simp only [modAmpInt, todaStepInt]
       rw [hq, Nat.pow_succ, Nat.mul_two, Int.pow_add]
-      have hl : (m : Int) ^ 2 ^ t * q * ((m : Int) ^ 2 ^ t * q) * (3 - 2 * ((m : Int) ^ 2 ^ t * q)) =
-          (m : Int) ^ 2 ^ t * (m : Int) ^ 2 ^ t * (q * q * (3 - 2 * ((m : Int) ^ 2 ^ t * q))) := by
-        rw [Int.mul_assoc ((m : Int) ^ 2 ^ t) q, Int.mul_left_comm q ((m : Int) ^ 2 ^ t) q,
-          ← Int.mul_assoc ((m : Int) ^ 2 ^ t) ((m : Int) ^ 2 ^ t), Int.mul_assoc]
-      exact hl
+      exact int_sq_mul_assoc _ _ _
 
 theorem modAmpInt_one_mod : ∀ (t m : Nat) (y : Int),
     (m : Int) ∣ (y - 1) → (m : Int) ^ (2 ^ t) ∣ (modAmpInt t y - 1)
-  | 0, m, y, hy => by simpa only [Nat.pow_zero, Int.pow_one, modAmpInt] using hy
+  | 0, m, _, hy => by rw [Nat.pow_zero, Int.pow_one]; exact hy
   | t + 1, m, y, hy => by
       obtain ⟨q, hq⟩ := modAmpInt_one_mod t m y hy
       refine ⟨q * q * (-2 * modAmpInt t y - 1), ?_⟩
       simp only [modAmpInt, todaStepInt_sub_one, hq, Nat.pow_succ, Nat.mul_two, Int.pow_add]
-      rw [Int.mul_assoc ((m : Int) ^ 2 ^ t) q, Int.mul_left_comm q ((m : Int) ^ 2 ^ t) q,
-        ← Int.mul_assoc ((m : Int) ^ 2 ^ t) ((m : Int) ^ 2 ^ t), Int.mul_assoc]
+      exact int_sq_mul_assoc _ _ _
 
 private theorem int_pow_dvd_of_le (a : Int) {j k : Nat} (h : j ≤ k) : a ^ j ∣ a ^ k := by
   have hk : k = j + (k - j) := by omega
@@ -1106,8 +1105,7 @@ private theorem univarNatAdd_length_le : ∀ (xs ys : List Nat),
       cases xs <;> simp only [univarNatAdd, List.length_nil, Nat.max_zero, Nat.le_refl]
   | _ :: xs, _ :: ys => by
       simp only [univarNatAdd, List.length_cons]
-      have ih := univarNatAdd_length_le xs ys
-      omega
+      have ih := univarNatAdd_length_le xs ys; omega
 
 private theorem univarNatMul_length_le : ∀ (xs ys : List Nat) (d e : Nat),
     xs.length ≤ d + 1 → ys.length ≤ e + 1 → (univarNatMul xs ys).length ≤ d + e + 1
@@ -1122,10 +1120,9 @@ private theorem univarNatMul_length_le : ∀ (xs ys : List Nat) (d e : Nat),
           omega
       | cons a' as' =>
           cases d with
-          | zero => simp only [List.length_cons] at hxs; omega
+          | zero => exact absurd (Nat.le_of_succ_le_succ hxs) (Nat.not_succ_le_zero _)
           | succ d' =>
-              simp only [List.length_cons] at hxs
-              have ih := univarNatMul_length_le (a' :: as') bs d' e (by simp only [List.length_cons]; omega) hys
+              have ih := univarNatMul_length_le (a' :: as') bs d' e (Nat.le_of_succ_le_succ hxs) hys
               have hm : univarNatMul (a :: a' :: as') bs =
                   univarNatAdd (univarNatScale a bs) (0 :: univarNatMul (a' :: as') bs) := rfl
               rw [hm]
@@ -1159,29 +1156,23 @@ theorem modAmpUnivar_coeffs_lt {M : Nat} (hM : 0 < M) (t : Nat) :
       exact Nat.mod_lt _ hM
 
 theorem modAmpUnivar_length_le (M : Nat) : ∀ t : Nat, (modAmpUnivar M t).length ≤ 3 ^ t + 1
-  | 0 => by simp only [modAmpUnivar, List.length_cons, List.length_nil, Nat.pow_zero]; omega
+  | 0 => by simp only [modAmpUnivar, List.length_cons, List.length_nil, Nat.pow_zero]; exact Nat.le_refl 2
   | t + 1 => by
       have ih := modAmpUnivar_length_le M t
       let q := modAmpUnivar M t
       let q2 := univarNatMul q q
       let q3 := univarNatMul q2 q
-      have hq2 : (univarNatMul (modAmpUnivar M t) (modAmpUnivar M t)).length ≤ 2 * 3 ^ t + 1 :=
-        univarNatMul_length_le _ _ (3 ^ t) (3 ^ t) ih ih |>.trans (by omega)
-      have hq3 : (univarNatMul (univarNatMul (modAmpUnivar M t) (modAmpUnivar M t)) (modAmpUnivar M t)).length ≤ 3 * 3 ^ t + 1 :=
-        univarNatMul_length_le _ _ (2 * 3 ^ t) (3 ^ t) hq2 ih |>.trans (by omega)
+      have hq2 : q2.length ≤ 2 * 3 ^ t + 1 :=
+        (univarNatMul_length_le q q (3 ^ t) (3 ^ t) ih ih).trans (by rw [Nat.two_mul])
+      have hq3 : q3.length ≤ 3 * 3 ^ t + 1 :=
+        (univarNatMul_length_le q2 q (2 * 3 ^ t) (3 ^ t) hq2 ih).trans (by rw [← Nat.succ_mul 2])
+      have hadd := univarNatAdd_length_le (univarNatScale (3 % M) q2)
+        (univarNatScale ((M - 2 % M) % M) q3)
+      simp only [univarNatScale, List.length_map] at hadd
       simp only [modAmpUnivar, univarNatMod, List.length_map]
-      have hadd := univarNatAdd_length_le
-        (univarNatScale (3 % M) (univarNatMul (modAmpUnivar M t) (modAmpUnivar M t)))
-        (univarNatScale ((M - 2 % M) % M) (univarNatMul (univarNatMul (modAmpUnivar M t) (modAmpUnivar M t)) (modAmpUnivar M t)))
-      have hs1 : (univarNatScale (3 % M) (univarNatMul (modAmpUnivar M t) (modAmpUnivar M t))).length =
-          (univarNatMul (modAmpUnivar M t) (modAmpUnivar M t)).length := by
-        simp only [univarNatScale, List.length_map]
-      have hs2 : (univarNatScale ((M - 2 % M) % M) (univarNatMul (univarNatMul (modAmpUnivar M t) (modAmpUnivar M t)) (modAmpUnivar M t))).length =
-          (univarNatMul (univarNatMul (modAmpUnivar M t) (modAmpUnivar M t)) (modAmpUnivar M t)).length := by
-        simp only [univarNatScale, List.length_map]
-      rw [hs1, hs2] at hadd
       rw [Nat.pow_succ, Nat.mul_comm (3 ^ t) 3]
-      omega
+      exact Nat.le_trans hadd (Nat.max_le.mpr
+        ⟨Nat.le_trans hq2 (Nat.add_le_add_right (Nat.mul_le_mul_right _ (Nat.le_succ 2)) 1), hq3⟩)
 
 /-- Nonnegative `Nat` modulus-amplifying polynomial `modAmpNat m k y` modulo `m ^ k`. -/
 def modAmpNat (m k y : Nat) : Nat :=
@@ -1199,8 +1190,7 @@ private theorem int_dvd_of_nat_mod_eq {a : Nat} {b : Int} {M : Nat}
   rw [hm]
   have h1 := int_dvd_mod_sub_self (a : Int) M
   have h2 := Int.dvd_add h1 h
-  rwa [show ((a : Int) % (M : Int) - (a : Int)) + ((a : Int) - b) =
-    (a : Int) % (M : Int) - b from by omega] at h2
+  rwa [show ((a : Int) % (M : Int) - (a : Int)) + ((a : Int) - b) = (a : Int) % (M : Int) - b from by clear * -; omega] at h2
 
 private theorem dvd_pow_sub_pow {M : Int} {a b : Int} (hab : M ∣ a - b) :
     ∀ k : Nat, M ∣ a ^ k - b ^ k
@@ -1209,7 +1199,7 @@ private theorem dvd_pow_sub_pow {M : Int} {a b : Int} (hab : M ∣ a - b) :
       have hident : a ^ (k + 1) - b ^ (k + 1) = (a - b) * a ^ k + b * (a ^ k - b ^ k) := by
         rw [Int.pow_succ, Int.pow_succ, Int.sub_mul, Int.mul_sub, Int.mul_comm (a ^ k) a,
           Int.mul_comm (b ^ k) b]
-        omega
+        clear * -; omega
       rw [hident]
       exact Int.dvd_add (Int.dvd_mul_of_dvd_left hab) (Int.dvd_mul_of_dvd_right (dvd_pow_sub_pow hab k))
 
@@ -1293,10 +1283,10 @@ private theorem int_dvd_sub_one_of_mod_eq_one {m y : Nat} (hm : 0 < m) (h : y % 
           refine ⟨(y / (m'' + 2) : Nat), ?_⟩
           have hdiv := Nat.div_add_mod y (m'' + 2)
           rw [h] at hdiv
-          have hy : (y : Int) - 1 = ((m'' + 2 : Nat) : Int) * ((y / (m'' + 2) : Nat) : Int) := by
-            conv_lhs => rw [← hdiv]
-            simp only [Int.natCast_add, Int.natCast_mul]; omega
-          exact hy
+          have hdiv_int : (((m'' + 2) * (y / (m'' + 2)) + 1 : Nat) : Int) = (y : Int) :=
+            congrArg Int.ofNat hdiv
+          rw [Int.natCast_add, Int.natCast_mul] at hdiv_int
+          exact Int.sub_eq_iff_eq_add.mpr hdiv_int.symm
 
 private theorem nat_mod_eq_of_int_dvd_sub {M a b : Nat}
     (hd : (M : Int) ∣ ((a : Int) - (b : Int))) : a % M = b % M := by
@@ -1329,7 +1319,7 @@ theorem modAmpUnivar_spec {m k t y : Nat} (hm : 0 < m) (hk : k ≤ 2 ^ t) :
       have hsum := Int.dvd_add hcongr hpow'
       rwa [show ((evalUnivarNat (modAmpUnivar (m ^ k) t) y : Int) - modAmpInt t (y : Int)) +
           modAmpInt t (y : Int) = (evalUnivarNat (modAmpUnivar (m ^ k) t) y : Int) from by clear * -; omega] at hsum
-    simpa only [Nat.zero_mod] using nat_mod_eq_of_int_dvd_sub hd_ev
+    exact (nat_mod_eq_of_int_dvd_sub hd_ev).trans (Nat.zero_mod _)
   · intro hy1
     have hy_dvd : (m : Int) ∣ ((y : Int) - 1) := int_dvd_sub_one_of_mod_eq_one hm hy1
     have hamp : (m : Int) ^ 2 ^ t ∣ (modAmpInt t (y : Int) - 1) :=
@@ -1445,8 +1435,8 @@ theorem ac0ToACC0_spec (C : AC0Circuit) :
   · unfold ACC0Circuit.eval AC0Circuit.eval ac0ToACC0
     rw [ac0EvalGates_to_acc0]
   · refine ⟨by simp only [ac0ToACC0, List.length_map]; exact hout, fun i => ?_⟩
-    have hi : i.val < C.gates.length := by
-      simpa only [ac0ToACC0, List.length_map] using i.isLt
+    have hi : i.val < C.gates.length :=
+      List.length_map ac0GateToACC0 ▸ (i.isLt : i.val < (C.gates.map ac0GateToACC0).length)
     have hvi := hwf ⟨i.val, hi⟩
     simp only [ac0ToACC0, List.getElem_map]
     cases hgate : C.gates[i.val] <;>
@@ -1499,21 +1489,12 @@ private theorem popcount_varMask : ∀ (n i : Nat), i < n → popcount n (varMas
   | 0, _, hi => absurd hi (Nat.not_lt_zero _)
   | n + 1, 0, _ => by
       simp only [varMask, Nat.add_sub_cancel, Nat.sub_zero, popcount, Nat.le_refl, ↓reduceIte,
-        Nat.mod_self]
-      have hz : ∀ k : Nat, popcount k 0 = 0 := fun k => by
-        induction k with
-        | zero => rfl
-        | succ k ih =>
-            have hnot : ¬(2 ^ k ≤ 0) := by have := @Nat.one_le_two_pow k; omega
-            simp only [popcount, hnot, ↓reduceIte, Nat.zero_mod, ih]
-      rw [hz n]
+        Nat.mod_self, popcount_zero]
   | n + 1, i + 1, hi => by
       have hi' : i < n := Nat.lt_of_succ_lt_succ hi
       have hvar : varMask (n + 1) (i + 1) = varMask n i := by
         unfold varMask; congr 1; omega
-      have hnot : ¬(2 ^ n ≤ varMask n i) := Nat.not_le.mpr (varMask_lt hi')
-      rw [hvar]
-      simp only [popcount, hnot, ↓reduceIte, Nat.zero_add, Nat.mod_eq_of_lt (varMask_lt hi')]
+      rw [hvar, popcount_lt_pow (varMask_lt hi')]
       exact popcount_varMask n i hi'
 
 /-- Degree-1 linear sum `x₀ + x₁ + ⋯ + x_{n-1}` as `n` unit-weight `SymTerm`s. -/
@@ -1612,9 +1593,8 @@ private theorem popcount_ne_zero_iff : ∀ (n mask : Nat), mask < 2 ^ n →
       subst hm0; simp only [popcount]
   | n + 1, mask, hm => by
       if hlt : mask < 2 ^ n then
-        have hnot : ¬(2 ^ n ≤ mask) := Nat.not_le.mpr hlt
-        have ih := popcount_ne_zero_iff n mask hlt
-        simpa only [popcount, hnot, ↓reduceIte, Nat.zero_add, Nat.mod_eq_of_lt hlt] using ih
+        rw [popcount_lt_pow hlt]
+        exact popcount_ne_zero_iff n mask hlt
       else
         have hge : 2 ^ n ≤ mask := Nat.le_of_not_lt hlt
         have hpos : 0 < 2 ^ n := Nat.one_le_two_pow
@@ -1730,27 +1710,20 @@ theorem popcount_maskUnion_le : ∀ (n a b : Nat),
       have hult := maskUnion_lt n (a % 2 ^ n) (b % 2 ^ n)
       rw [maskUnion]
       if ha : 2 ^ n ≤ a then
-        simp only [decide_eq_true ha, Bool.true_or, ↓reduceIte]
-        have hge : 2 ^ n ≤ 2 ^ n + maskUnion n (a % 2 ^ n) (b % 2 ^ n) := Nat.le_add_right _ _
-        have hmod : (2 ^ n + maskUnion n (a % 2 ^ n) (b % 2 ^ n)) % 2 ^ n = maskUnion n (a % 2 ^ n) (b % 2 ^ n) := by
-          rw [Nat.add_mod_left, Nat.mod_eq_of_lt hult]
-        simp only [popcount, hge, ha, ↓reduceIte, hmod]
+        simp only [decide_eq_true ha, Bool.true_or, ↓reduceIte, popcount_add_pow hult]
+        simp only [popcount, ha, ↓reduceIte]
         if hb : 2 ^ n ≤ b then
           simp only [hb, ↓reduceIte]; omega
         else
           simp only [hb, ↓reduceIte, Nat.zero_add]; omega
       else if hb : 2 ^ n ≤ b then
-        simp only [decide_eq_false ha, decide_eq_true hb, Bool.false_or, ↓reduceIte]
-        have hge : 2 ^ n ≤ 2 ^ n + maskUnion n (a % 2 ^ n) (b % 2 ^ n) := Nat.le_add_right _ _
-        have hmod : (2 ^ n + maskUnion n (a % 2 ^ n) (b % 2 ^ n)) % 2 ^ n = maskUnion n (a % 2 ^ n) (b % 2 ^ n) := by
-          rw [Nat.add_mod_left, Nat.mod_eq_of_lt hult]
-        simp only [popcount, hge, ha, hb, ↓reduceIte, hmod, Nat.zero_add]
+        simp only [decide_eq_false ha, decide_eq_true hb, Bool.false_or, ↓reduceIte, popcount_add_pow hult]
+        simp only [popcount, ha, hb, ↓reduceIte, Nat.zero_add]
         omega
       else
         simp only [decide_eq_false ha, decide_eq_false hb, Bool.or_self, Bool.false_eq_true,
-          ↓reduceIte, Nat.zero_add]
-        have hnot : ¬(2 ^ n ≤ maskUnion n (a % 2 ^ n) (b % 2 ^ n)) := Nat.not_le.mpr hult
-        simp only [popcount, hnot, ha, hb, ↓reduceIte, Nat.zero_add, Nat.mod_eq_of_lt hult]
+          ↓reduceIte, Nat.zero_add, popcount_lt_pow hult]
+        simp only [popcount, ha, hb, ↓reduceIte, Nat.zero_add]
         omega
 
 theorem monomialMask_maskUnion : ∀ (n a b mask : Nat),
@@ -1871,7 +1844,7 @@ theorem evalTermSumMask_polyEvalUnivar (n M : Nat) (coeffs : List Nat) (ts : Lis
   induction coeffs with
   | nil => rfl
   | cons c cs ih =>
-      conv_lhs => simp only [polyEvalUnivar, List.foldr_cons]
+      rw [polyEvalUnivar, List.foldr_cons]
       rw [evalTermSumMask_polyModTerms, polyAddTerms, evalTermSumMask_append,
         evalTermSumMask_polyConstTerms, evalTermSumMask_polyMulTerms]
       change (c + evalTermSumMask n ts mask * evalTermSumMask n (polyEvalUnivar n M cs ts) mask) % M =
@@ -1888,14 +1861,7 @@ private theorem polyConstTerms_wf (n c : Nat) :
   else
     simp only [hc, ↓reduceIte, List.mem_singleton] at ht
     subst ht
-    exact ⟨Nat.one_le_two_pow, by
-      have hz : ∀ k : Nat, popcount k 0 = 0 := fun k => by
-        induction k with
-        | zero => rfl
-        | succ k ih =>
-            have hnot : ¬(2 ^ k ≤ 0) := by have := @Nat.one_le_two_pow k; omega
-            simp only [popcount, hnot, ↓reduceIte, Nat.zero_mod, ih]
-      rw [hz n], Nat.le_refl c⟩
+    exact ⟨Nat.one_le_two_pow, by rw [popcount_zero], Nat.le_refl c⟩
 
 private theorem polyEvalUnivar_wf (n M : Nat) (hM : 0 < M) (ts : List SymTerm) (d : Nat)
     (hts : ∀ t ∈ ts, t.mask < 2 ^ n ∧ popcount n t.mask ≤ d) :
@@ -2081,7 +2047,7 @@ private theorem isPrimeNat_dvd_choose {p k : Nat} (hp : IsPrimeNat p) (hk0 : 0 <
   | zero => omega
   | succ k' =>
       cases p with
-      | zero => exact absurd hp.1 (by decide)
+      | zero => exact absurd hp.1 (Nat.not_succ_le_zero 1)
       | succ p' =>
           have hmul := succ_mul_choose_succ p' k'
           have hd : p' + 1 ∣ (k' + 1) * Nat.choose (p' + 1) (k' + 1) :=
@@ -2136,12 +2102,10 @@ private theorem binSum_eq_add_one_pow (a : Nat) : ∀ n : Nat, binSum a n = (a +
       have htail :
           1 + natSumList (List.range (n + 1)) (fun k => Nat.choose n (k + 1) * a ^ (k + 1)) =
             binSum a n := by
-        have h1 : (1 : Nat) = Nat.choose n 0 * a ^ 0 := by simp only [Nat.choose_zero_right, Nat.pow_zero, Nat.mul_one]
-        conv_lhs => arg 1; rw [h1]
-        rw [← natSumList_range_succ' (n + 1) (fun k => Nat.choose n k * a ^ k),
-          natSumList_range_succ (n + 1), Nat.choose_eq_zero_of_lt (Nat.lt_succ_self n),
-          Nat.zero_mul, Nat.add_zero]
-        rfl
+        have h := natSumList_range_succ' (n + 1) (fun k => Nat.choose n k * a ^ k)
+        rw [Nat.choose_zero_right, Nat.pow_zero, Nat.mul_one, natSumList_range_succ (n + 1),
+          Nat.choose_eq_zero_of_lt (Nat.lt_succ_self n), Nat.zero_mul, Nat.add_zero] at h
+        exact h.symm
       rw [binSum, natSumList_range_succ', Nat.choose_zero_right, Nat.pow_zero, Nat.mul_one,
         hmid, ← natSumList_mul_left, ← binSum,
         show 1 + (a * binSum a n + natSumList (List.range (n + 1)) (fun k => Nat.choose n (k + 1) * a ^ (k + 1))) =
@@ -2166,10 +2130,10 @@ private theorem nat_choose_self : ∀ n : Nat, Nat.choose n n = 1
 private theorem pow_add_one_mod_prime {p : Nat} (hp : IsPrimeNat p) (a : Nat) :
     (a + 1) ^ p % p = (a ^ p + 1) % p := by
   cases p with
-  | zero => exact absurd hp.1 (by decide)
+  | zero => exact absurd hp.1 (Nat.not_succ_le_zero 1)
   | succ p' =>
       cases p' with
-      | zero => exact absurd hp.1 (by decide)
+      | zero => exact absurd hp.1 (Nat.not_succ_le_self 1)
       | succ p'' =>
           have hbin : (a + 1) ^ (p'' + 2) = a ^ (p'' + 2) + 1 +
               natSumList (List.range (p'' + 1)) (fun k => Nat.choose (p'' + 2) (k + 1) * a ^ (k + 1)) := by
@@ -2189,7 +2153,7 @@ private theorem pow_add_one_mod_prime {p : Nat} (hp : IsPrimeNat p) (a : Nat) :
 private theorem pow_prime_mod_self {p : Nat} (hp : IsPrimeNat p) : ∀ a : Nat, a ^ p % p = a % p
   | 0 => by
       cases p with
-      | zero => exact absurd hp.1 (by decide)
+      | zero => exact absurd hp.1 (Nat.not_succ_le_zero 1)
       | succ p' => simp only [Nat.zero_pow (Nat.succ_pos p'), Nat.zero_mod]
   | a + 1 => by
       rw [pow_add_one_mod_prime hp a, Nat.add_mod, pow_prime_mod_self hp a, ← Nat.add_mod]
@@ -2581,12 +2545,8 @@ def f2PolySymPlus (n d : Nat) (p : F2Poly n) (hdeg : HasDegreeAtMost n d p.coeff
 
 private theorem xor_decide_one_add (init : Bool) (k : Nat) :
     xor (xor init true) (decide (k % 2 ≠ 0)) = xor init (decide ((1 + k) % 2 ≠ 0)) := by
-  have hk2 : k % 2 = 0 ∨ k % 2 = 1 := by omega
-  have h1k : (1 + k) % 2 = (1 + k % 2) % 2 := by rw [Nat.add_mod]
-  rw [h1k]
-  rcases hk2 with hk0 | hk1
-  · rw [hk0]; cases init <;> decide
-  · rw [hk1]; cases init <;> decide
+  rw [Nat.add_mod]
+  rcases Nat.mod_two_eq_zero_or_one k with hk | hk <;> rw [hk] <;> cases init <;> rfl
 
 theorem f2Poly_to_symPlus (n d : Nat) (p : F2Poly n) (hdeg : HasDegreeAtMost n d p.coeffs) :
     (f2PolySymPlus n d p hdeg).deg = d ∧
@@ -3222,16 +3182,17 @@ private theorem atLeastWires_eval (n k : Nat) (hk : k ≤ n + 1) (x : Word) (hx 
     evalMajWires ((atLeastWires n k).map (MajLit.eval x)) =
       decide (k ≤ natSumList (List.range n) (fun i => if OracleCircuit.lookup x i then 1 else 0)) := by
   unfold evalMajWires atLeastWires
-  have hlen : (( (List.range n).map MajLit.posVar ++ List.replicate (n + 1 - k) (MajLit.const true) ++
-      List.replicate k (MajLit.const false) ).map (MajLit.eval x)).length = 2 * n + 1 := by
-    simp only [List.length_map, List.length_append, List.length_range, List.length_replicate]; omega
-  have hcnt : ((( (List.range n).map MajLit.posVar ++ List.replicate (n + 1 - k) (MajLit.const true) ++
-      List.replicate k (MajLit.const false) ).map (MajLit.eval x)).filter (· == true)).length =
+  let ws := ((List.range n).map MajLit.posVar ++ List.replicate (n + 1 - k) (MajLit.const true) ++
+      List.replicate k (MajLit.const false)).map (MajLit.eval x)
+  have hlen : ws.length = 2 * n + 1 := by
+    simp only [ws, List.length_map, List.length_append, List.length_range, List.length_replicate]; omega
+  have hcnt : (ws.filter (· == true)).length =
       natSumList (List.range n) (fun i => if OracleCircuit.lookup x i then 1 else 0) + (n + 1 - k) := by
-    simp only [List.map_append, List.map_replicate, MajLit.eval, filter_true_append, List.map_map,
+    simp only [ws, List.map_append, List.map_replicate, MajLit.eval, filter_true_append, List.map_map,
       Function.comp_def]
     rw [filter_true_count (List.range n) (fun i => OracleCircuit.lookup x i),
       filter_replicate_true_len (n + 1 - k), filter_replicate_false_len k, Nat.add_zero]
+  change decide (ws.length < 2 * (ws.filter (· == true)).length) = _
   rw [hlen, hcnt]
   if h : k ≤ natSumList (List.range n) (fun i => if OracleCircuit.lookup x i then 1 else 0) then
     rw [decide_eq_true (by omega), decide_eq_true h]
@@ -3258,15 +3219,11 @@ private theorem word_lookup_sum_eq_popcount : ∀ (n : Nat) (x : Word), x.length
           have hlt_xs : wordToMask xs < 2 ^ n := hx ▸ wordToMask_lt xs
           cases b with
           | false =>
-              have hnot : ¬(2 ^ n ≤ wordToMask xs) := Nat.not_le.mpr hlt_xs
               simp only [OracleCircuit.lookup, List.getElem?_cons_zero, Option.getD_some,
-                Bool.false_eq_true, ↓reduceIte, Nat.zero_add, popcount, hnot, Nat.mod_eq_of_lt hlt_xs]
+                Bool.false_eq_true, ↓reduceIte, Nat.zero_add, popcount_lt_pow hlt_xs]
           | true =>
-              have hge : 2 ^ n ≤ 2 ^ n + wordToMask xs := Nat.le_add_right _ _
-              have hmod : (2 ^ n + wordToMask xs) % 2 ^ n = wordToMask xs := by
-                rw [Nat.add_mod_left, Nat.mod_eq_of_lt hlt_xs]
               simp only [OracleCircuit.lookup, List.getElem?_cons_zero, Option.getD_some,
-                ↓reduceIte, popcount, hge, hmod]
+                ↓reduceIte, popcount_add_pow hlt_xs]
 
 private theorem parityWord_eq_popcount_mod2 : ∀ (n : Nat) (x : Word), x.length = n →
     parityWord x = decide (popcount n (wordToMask x) % 2 ≠ 0)
@@ -3294,14 +3251,10 @@ private theorem parityWord_eq_popcount_mod2 : ∀ (n : Nat) (x : Word), x.length
             clear * -; omega
           cases b with
           | false =>
-              have hnot : ¬(2 ^ n ≤ wordToMask xs) := Nat.not_le.mpr hlt_xs
-              simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_add, popcount, hnot,
-                Nat.mod_eq_of_lt hlt_xs, Bool.false_xor]
+              simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_add, popcount_lt_pow hlt_xs,
+                Bool.false_xor]
           | true =>
-              have hge : 2 ^ n ≤ 2 ^ n + wordToMask xs := Nat.le_add_right _ _
-              have hmod : (2 ^ n + wordToMask xs) % 2 ^ n = wordToMask xs := by
-                rw [Nat.add_mod_left, Nat.mod_eq_of_lt hlt_xs]
-              simp only [↓reduceIte, popcount, hge, hmod, Bool.true_xor]
+              simp only [↓reduceIte, popcount_add_pow hlt_xs, Bool.true_xor]
               rcases hmod2 with h0 | h1
               · have h1' : (1 + popcount n (wordToMask xs)) % 2 = 1 := by clear * - h0; omega
                 simp only [h0, h1']; rfl
@@ -3314,24 +3267,24 @@ private theorem maj_pair_delta (w m : Nat) :
       1 + (if w < 2 * (m + 1) ∧ w % 2 ≠ 0 then 1 else 0) := by
   if h1 : 2 * m + 1 ≤ w then
     if h2 : 2 * m + 2 ≤ w then
-      have hn1 : ¬(w < 2 * m) := by clear * - h2; omega
-      have hn2 : ¬(w < 2 * (m + 1)) := by clear * - h2; omega
+      have hn1 : ¬(w < 2 * m) := Nat.not_lt.mpr (Nat.le_trans (Nat.le_succ _) h1)
+      have hn2 : ¬(w < 2 * (m + 1)) := Nat.not_lt.mpr h2
       simp only [h1, h2, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hn1, hn2, false_and]
     else
-      have hw : w = 2 * m + 1 := by omega
-      have hn1 : ¬(w < 2 * m) := by clear * - h1; omega
-      have hlt2 : w < 2 * (m + 1) := by clear * - h2; omega
-      have hmod : w % 2 ≠ 0 := by clear * - hw; omega
+      have hw : w = 2 * m + 1 := Nat.le_antisymm (Nat.lt_succ_iff.mp (Nat.lt_of_not_le h2)) h1
+      have hn1 : ¬(w < 2 * m) := Nat.not_lt.mpr (Nat.le_of_lt h1)
+      have hlt2 : w < 2 * (m + 1) := Nat.lt_of_not_le h2
+      have hmod : w % 2 ≠ 0 := by rw [hw, Nat.mul_add_mod]; exact Nat.one_ne_zero
       simp only [h1, h2, decide_true, decide_false, Bool.not_false, ↓reduceIte,
         hn1, false_and, hlt2, true_and, eq_true hmod]
   else
-    have hn2 : ¬(2 * m + 2 ≤ w) := by omega
-    have hlt2 : w < 2 * (m + 1) := by clear * - h1; omega
+    have hn2 : ¬(2 * m + 2 ≤ w) := fun h => h1 (Nat.le_trans (Nat.le_succ _) h)
+    have hlt2 : w < 2 * (m + 1) := Nat.lt_succ_of_lt (Nat.lt_of_not_le h1)
     simp only [h1, hn2, decide_false, Bool.false_eq_true, Bool.not_false, ↓reduceIte, hlt2, true_and]
     if hw : w < 2 * m then
       simp only [hw, true_and]; exact Nat.add_comm _ 1
     else
-      have heq : w = 2 * m := by clear * - h1 hw; omega
+      have heq : w = 2 * m := Nat.le_antisymm (Nat.lt_succ_iff.mp (Nat.lt_of_not_le h1)) (Nat.le_of_not_lt hw)
       have hmod : ¬(w % 2 ≠ 0) := fun h => h (heq ▸ Nat.mul_mod_right 2 m)
       simp only [hw, hmod, false_and, ↓reduceIte]
 
@@ -3439,9 +3392,7 @@ private theorem subsetHitCount_eq_choose : ∀ (n s w : Nat), s < 2 ^ n →
       unfold subsetHitCount
       cases w with
       | zero => rfl
-      | succ w' => simp only [Nat.pow_zero, List.range_one, List.countP_cons, List.countP_nil,
-          popcount, Nat.zero_ne_add_one, decide_false, Bool.false_and, Nat.zero_le, ↓reduceIte,
-          Nat.sub_zero, Nat.choose_zero_succ]; rfl
+      | succ w' => rw [popcount_zero]; simp only [Nat.zero_le, ↓reduceIte]; rfl
   | n + 1, s, w, hs => by
       unfold subsetHitCount
       rw [Nat.pow_succ, Nat.mul_two, List.range_add, countP_append_list]
@@ -3610,7 +3561,7 @@ private theorem evalUnivarInt_add : ∀ xs ys x,
   | _ :: _, [], _ => by simp only [univarIntAdd, evalUnivarInt, Int.add_zero]
   | a :: xs, b :: ys, x => by
       simp only [univarIntAdd, evalUnivarInt, evalUnivarInt_add xs ys x, Int.mul_add]
-      omega
+      rw [Int.add_assoc a b, Int.add_left_comm b, ← Int.add_assoc a]
 
 private theorem evalUnivarInt_scale : ∀ c xs x,
     evalUnivarInt (univarIntScale c xs) x = c * evalUnivarInt xs x
@@ -3645,9 +3596,9 @@ private theorem univarIntMul_len : ∀ xs ys d e,
           simp only [List.length_singleton, hs] at ha; omega
       | cons a' as' =>
           cases d with
-          | zero => simp only [List.length_cons] at hxs; omega
+          | zero => exact absurd (Nat.le_of_succ_le_succ hxs) (Nat.not_succ_le_zero _)
           | succ d' =>
-              have ih := univarIntMul_len (a' :: as') bs d' e (by simp only [List.length_cons] at hxs ⊢; omega) hys
+              have ih := univarIntMul_len (a' :: as') bs d' e (Nat.le_of_succ_le_succ hxs) hys
               have hm : univarIntMul (a :: a' :: as') bs =
                   univarIntAdd (univarIntScale a bs) (0 :: univarIntMul (a' :: as') bs) := rfl
               rw [hm]
@@ -3665,30 +3616,29 @@ private theorem fallingFactPoly_len : ∀ k, (fallingFactPoly k).length ≤ k + 
       have ih := fallingFactPoly_len k
       exact univarIntMul_len (fallingFactPoly k) [-(k : Int), 1] k 1 ih (show ([-(k : Int), 1] : List Int).length ≤ 1 + 1 from Nat.le_refl 2)
 
+private theorem fallingFactNat_step : ∀ x y : Nat, y ≤ x →
+    fallingFactNat x (y + 1) = fallingFactNat x y * (x - y)
+  | x, 0, _ => by simp only [fallingFactNat, Nat.sub_zero, Nat.one_mul, Nat.mul_one]
+  | 0, y' + 1, hy => absurd hy (Nat.not_succ_le_zero _)
+  | x' + 1, y' + 1, hy => by
+      change (x' + 1) * fallingFactNat x' (y' + 1) =
+        (x' + 1) * fallingFactNat x' y' * (x' + 1 - (y' + 1))
+      rw [fallingFactNat_step x' y' (Nat.le_of_succ_le_succ hy), Nat.succ_sub_succ_eq_sub, Nat.mul_assoc]
+
 private theorem fallingFactPoly_eval : ∀ (k w : Nat),
     evalUnivarInt (fallingFactPoly k) (w : Int) = (fallingFactNat w k : Int)
   | 0, _ => rfl
   | k + 1, w => by
       simp only [fallingFactPoly, evalUnivarInt_mul, fallingFactPoly_eval k w]
       have hlin : evalUnivarInt [-(k : Int), 1] (w : Int) = (w : Int) - (k : Int) := by
-        simp only [evalUnivarInt, Int.mul_zero, Int.add_zero, Int.mul_one]; omega
+        simp only [evalUnivarInt, Int.mul_zero, Int.add_zero, Int.mul_one]
+        rw [Int.add_comm, Int.sub_eq_add_neg]
       rw [hlin]
       if hkw : k ≤ w then
-        have hstep : ∀ x y : Nat, y ≤ x → fallingFactNat x (y + 1) = fallingFactNat x y * (x - y) := by
-          intro x y hy
-          induction y generalizing x with
-          | zero => simp only [fallingFactNat, Nat.sub_zero, Nat.one_mul, Nat.mul_one]
-          | succ y' ihy =>
-              cases x with
-              | zero => omega
-              | succ x' =>
-                  change (x' + 1) * fallingFactNat x' (y' + 1) =
-                    (x' + 1) * fallingFactNat x' y' * (x' + 1 - (y' + 1))
-                  rw [ihy x' (by omega), show x' + 1 - (y' + 1) = x' - y' from by omega, Nat.mul_assoc]
-        rw [hstep w k hkw, Int.natCast_mul, Int.ofNat_sub hkw]
+        rw [fallingFactNat_step w k hkw, Int.natCast_mul, Int.ofNat_sub hkw]
       else
         have hlt : w < k := Nat.lt_of_not_le hkw
-        rw [fallingFactNat_zero_of_lt w k hlt, fallingFactNat_zero_of_lt w (k + 1) (by omega),
+        rw [fallingFactNat_zero_of_lt w k hlt, fallingFactNat_zero_of_lt w (k + 1) (Nat.lt_succ_of_lt hlt),
           Int.natCast_zero, Int.zero_mul]
 
 private def monomInt : Nat → List Int
@@ -3716,12 +3666,12 @@ private theorem diffMonomInt_len : ∀ k, (diffMonomInt k).length ≤ k
       have ih := diffMonomInt_len (k + 1)
       simp only [diffMonomInt]
       refine Nat.le_trans (univarIntAdd_len _ _) (Nat.max_le.mpr ⟨?_, by rw [monomInt_len]⟩)
-      exact (univarIntMul_len [1, 1] (diffMonomInt (k + 1)) 1 k (Nat.le_refl _) ih).trans (by clear * -; omega)
+      exact (univarIntMul_len [1, 1] (diffMonomInt (k + 1)) 1 k (Nat.le_refl _) ih).trans (by rw [Nat.add_comm 1 k])
 
 private theorem diffMonomInt_eval : ∀ k x, evalUnivarInt (diffMonomInt k) x = (x + 1) ^ k - x ^ k
   | 0, _ => by simp only [diffMonomInt, evalUnivarInt, Int.pow_zero, Int.sub_self]
   | 1, x => by
-      simp only [diffMonomInt, evalUnivarInt, Int.mul_zero, Int.add_zero, Int.pow_one]; omega
+      simp only [diffMonomInt, evalUnivarInt, Int.mul_zero, Int.add_zero, Int.pow_one, Int.add_comm x 1, Int.add_sub_cancel]
   | k + 2, x => by
       simp only [diffMonomInt, evalUnivarInt_add, evalUnivarInt_mul,
         diffMonomInt_eval (k + 1) x, monomInt_eval]
@@ -3782,7 +3732,7 @@ private theorem univarIntDiff_len (cs : List Int) (d : Nat) (hle : cs.length ≤
   cases cs with
   | nil => exact Nat.zero_le d
   | cons c cs =>
-      exact univarIntDiffAux_len (c :: cs) 0 d (List.cons_ne_nil _ _) (by simpa only [Nat.zero_add] using hle)
+      exact univarIntDiffAux_len (c :: cs) 0 d (List.cons_ne_nil _ _) (by rw [Nat.zero_add]; exact hle)
 
 private theorem univarIntDiff_eval (cs : List Int) (x : Int) :
     evalUnivarInt (univarIntDiff cs) x = evalUnivarInt cs (x + 1) - evalUnivarInt cs x := by
@@ -3847,10 +3797,6 @@ private theorem intSumList_add {α : Type} (l : List α) (f g : α → Int) :
     intSumList l (fun a => f a + g a) = intSumList l f + intSumList l g := by
   induction l with | nil => rfl | cons a l ih => simp only [intSumList_cons, ih]; omega
 
-private theorem intSumList_mul_left {α : Type} (l : List α) (c : Int) (f : α → Int) :
-    c * intSumList l f = intSumList l (fun a => c * f a) := by
-  induction l with | nil => simp only [intSumList_nil, Int.mul_zero] | cons a l ih => simp only [intSumList_cons, Int.mul_add, ih]
-
 private theorem intSumList_le {α : Type} {l : List α} {f g : α → Int}
     (h : ∀ a ∈ l, f a ≤ g a) : intSumList l f ≤ intSumList l g := by
   induction l with
@@ -3914,8 +3860,6 @@ private theorem symPolyInt_spec (n d w : Nat) (hdn : d ≤ n) (hwn : w ≤ n) :
         (Nat.choose n w : Int) * evalUnivarInt (symPolyInt n d ts) (w : Int)
   | [], _ => by
       have hz : intSumList (List.range (2 ^ n)) (fun m => if decide (popcount n m = w) then (0 : Int) else 0) = 0 := by
-        have h0 : intSumList (List.range (2 ^ n)) (fun m => if decide (popcount n m = w) then (0 : Int) else 0) =
-            intSumList (List.range (2 ^ n)) (fun m => if decide (popcount n m = w) then (0 : Int) else 0) := rfl
         have hind : ∀ l : List Nat, intSumList l (fun m => if decide (popcount n m = w) then (0 : Int) else 0) = 0 := fun l => by
           induction l with | nil => rfl | cons _ l ih => rw [intSumList_cons, ih, ite_self, Int.add_zero]
         exact hind (List.range (2 ^ n))
@@ -3956,25 +3900,8 @@ private theorem symPolyInt_spec (n d w : Nat) (hdn : d ≤ n) (hwn : w ≤ n) :
           (Nat.choose n w : Int) * ((fallingFactNat w (popcount n t.mask) : Int) *
             (fallingFactNat (n - popcount n t.mask) (d - popcount n t.mask) : Int)) := by
         rw [← Int.natCast_mul, ← Int.natCast_mul, ← Int.natCast_mul, hff]
-      calc
-        (fallingFactNat n d : Int) *
-            (((if popcount n t.mask ≤ w then Nat.choose (n - popcount n t.mask) (w - popcount n t.mask) else 0 : Nat) : Int) * t.weight)
-            = ((fallingFactNat n d : Int) *
-                ((if popcount n t.mask ≤ w then Nat.choose (n - popcount n t.mask) (w - popcount n t.mask) else 0 : Nat) : Int)) * t.weight := by
-              rw [Int.mul_assoc]
-        _ = ((Nat.choose n w : Int) * ((fallingFactNat w (popcount n t.mask) : Int) *
-              (fallingFactNat (n - popcount n t.mask) (d - popcount n t.mask) : Int))) * t.weight := by
-              rw [hff_int]
-        _ = (Nat.choose n w : Int) *
-              (t.weight * (fallingFactNat (n - popcount n t.mask) (d - popcount n t.mask) : Int) *
-                (fallingFactNat w (popcount n t.mask) : Int)) := by
-              rw [Int.mul_assoc (Nat.choose n w : Int), Int.mul_comm _ t.weight, Int.mul_assoc, Int.mul_comm (fallingFactNat w (popcount n t.mask) : Int), ← Int.mul_assoc t.weight]
-
-private theorem popcount_zero_val : ∀ k : Nat, popcount k 0 = 0
-  | 0 => rfl
-  | k + 1 => by
-      simp only [popcount, Nat.not_le.mpr (Nat.one_le_two_pow : 0 < 2 ^ k), ↓reduceIte,
-        Nat.zero_add, Nat.zero_mod, popcount_zero_val k]
+      rw [← Int.mul_assoc, hff_int, Int.mul_assoc (Nat.choose n w : Int), Int.mul_comm _ t.weight,
+        Int.mul_assoc, Int.mul_comm (fallingFactNat w (popcount n t.mask) : Int), ← Int.mul_assoc t.weight]
 
 /-- **Pure-`Int` Minsky–Papert (`1969`) Degree-`n` Lower Bound (`parity_ptf_requires_degree_n`, `Classical.choice`-free):**
 Any integer-polynomial threshold (`IntPTF` / `THR ∘ AND_d`) computing `majMajParity n` (`PARITY`)
@@ -4000,10 +3927,11 @@ theorem parity_ptf_requires_degree_n (n : Nat) (P : IntPTF n)
       refine Nat.le_trans (univarIntAdd_len _ _) (Nat.max_le.mpr ⟨symPolyInt_len n P.deg P.terms P.terms_wf, Nat.le_add_left 1 P.deg⟩)
     have hparity_mask : ∀ mask < 2 ^ n, P.evalMask mask = decide (popcount n mask % 2 ≠ 0) := by
       intro mask hm
-      have h1 := hcomp (maskToWord n mask) (maskToWord_length n mask)
-      have h2 := (majMajParity_eval n).2 (maskToWord n mask) (maskToWord_length n mask)
+      let w := maskToWord n mask
+      have hw := maskToWord_length n mask
+      have h1 := hcomp w hw
       rw [wordToMask_maskToWord n mask hm] at h1
-      rw [h1, h2, parityWord_eq_popcount_mod2 n (maskToWord n mask) (maskToWord_length n mask),
+      rw [h1, (majMajParity_eval n).2 w hw, parityWord_eq_popcount_mod2 n w hw,
         wordToMask_maskToWord n mask hm]
     have hT_alt : AlternatesOn T (P.deg + 1) := by
       intro w hw
@@ -4012,16 +3940,14 @@ theorem parity_ptf_requires_degree_n (n : Nat) (P : IntPTF n)
       have hsym := symPolyInt_spec n P.deg w hdn_le hwn P.terms P.terms_wf
       have hcount0 : (List.range (2 ^ n)).countP (fun m => decide (popcount n m = w)) = Nat.choose n w := by
         have hz := subsetHitCount_eq_choose n 0 w Nat.one_le_two_pow
-        rw [popcount_zero_val n, Nat.sub_zero, Nat.sub_zero] at hz
+        rw [popcount_zero n, Nat.sub_zero, Nat.sub_zero] at hz
         simp only [Nat.zero_le, ↓reduceIte] at hz
-        unfold subsetHitCount at hz
-        have heq_cnt : (List.range (2 ^ n)).countP (fun m => decide (popcount n m = w)) =
-            (List.range (2 ^ n)).countP (fun m => decide (popcount n m = w) && monomialMask n 0 m) := by
-          apply List.countP_congr; intro m _; simp only [monomialMask_zero, Bool.and_true]
-        rw [heq_cnt, hz]
+        have heq_cnt : (List.range (2 ^ n)).countP (fun m => decide (popcount n m = w)) = subsetHitCount n 0 w := by
+          apply List.countP_congr; intro m _; rw [monomialMask_zero, Bool.and_true]
+        exact heq_cnt.trans hz
       have hT_eval : evalUnivarInt T (w : Int) = 2 * (evalUnivarInt S (w : Int) - C_d * P.threshold) + 1 := by
-        simp only [T, evalUnivarInt_add, evalUnivarInt_scale, evalUnivarInt, Int.mul_zero, Int.add_zero]
-        clear * -; omega
+        simp only [T, evalUnivarInt_add, evalUnivarInt_scale, evalUnivarInt, Int.mul_zero, Int.add_zero,
+          ← Int.sub_eq_add_neg]
       constructor
       · intro heven
         have hsum_ub : intSumList (List.range (2 ^ n))
@@ -4074,7 +4000,7 @@ theorem parity_ptf_requires_degree_n (n : Nat) (P : IntPTF n)
             have hpe := hparity_mask m hm_lt
             have htrue : P.evalMask m = true := by
               rw [hpe, hmw]; exact decide_eq_true (hodd ▸ Nat.one_ne_zero)
-            simpa only [IntPTF.evalMask, decide_eq_true_eq] using htrue
+            exact decide_eq_true_eq.mp htrue
           else
             simp only [hmw, decide_false, Bool.false_eq_true, ↓reduceIte, Int.le_refl]
         have hmul_lb : C_d * ((Nat.choose n w : Int) * P.threshold) ≤

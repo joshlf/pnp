@@ -804,21 +804,20 @@ private theorem two_pow_lift_mod3 (e : Nat) :
             _ = 3 ^ ((e + 2) + (2 * e + 1)) := by congr 1; omega
             _ = 3 ^ (e + 2) * 3 ^ (2 * e + 1) := Nat.pow_add _ _ _
         rw [hk_eq, this]
-      have h1 : (1 + k * c) ^ 3 = 1 + 3 * (k * c) + 3 * (k * c) ^ 2 + (k * c) ^ 3 := by
-        simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul, Nat.mul_add, Nat.add_mul, Nat.mul_one]
+      have h1 : ∀ x : Nat, (1 + x) ^ 3 = 1 + 3 * x + 3 * x ^ 2 + x ^ 3 := fun x => by
+        have hsq : (1 + x) * (1 + x) = 1 + 2 * x + x * x := by
+          rw [Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.one_mul, Nat.mul_one]; omega
+        rw [Nat.pow_succ (1 + x) 2, Nat.pow_two (1 + x), hsq, Nat.mul_add, Nat.mul_one,
+          Nat.add_mul, Nat.add_mul, Nat.one_mul, Nat.pow_succ x 2, Nat.pow_two x]
+        have h2x : 2 * x * x = 2 * (x * x) := Nat.mul_assoc 2 x x
         omega
-      have h2 : 3 * (k * c) = (k * 3) * c := by ac_rfl
+      have h2 : 3 * (k * c) = (k * 3) * c := by rw [← Nat.mul_assoc, Nat.mul_comm 3 k]
       have h3 : 3 * (k * c) ^ 2 = (k * 3) * (k * c ^ 2) := by
-        rw [Nat.mul_pow, Nat.pow_two k]
-        ac_rfl
+        rw [Nat.mul_pow, Nat.pow_two k, ← Nat.mul_assoc, ← Nat.mul_assoc, Nat.mul_comm 3 k, Nat.mul_assoc]
       have h4 : (k * c) ^ 3 = (k * 3) * (3 ^ (2 * e + 1) * c ^ 3) := by
         rw [Nat.mul_pow, hk_cube, Nat.mul_assoc]
-      rw [h1, h2, h3, h4]
-      simp only [Nat.mul_add]
-      have hsum : 1 + k * 3 * c + k * 3 * (k * c ^ 2) + k * 3 * (3 ^ (2 * e + 1) * c ^ 3) =
-          1 + (k * 3) * c + (k * 3) * (k * c ^ 2) + (k * 3) * (3 ^ (2 * e + 1) * c ^ 3) := rfl
-      rw [hsum, hk_eq]
-      ac_rfl
+      rw [h1 (k * c), h2, h3, h4, hk_eq, Nat.add_assoc, Nat.add_assoc, Nat.add_assoc,
+        ← Nat.mul_add, ← Nat.mul_add, Nat.add_assoc]
 
 private theorem two_pow_odd_mod3 {n : Nat} (hn : n % 2 = 1) : 2 ^ n % 3 = 2 := by
   induction n using Nat.strong_induction_on with
@@ -903,9 +902,7 @@ private theorem order_two_mod_pow3 {e d : Nat} (hdiv : 3 ^ (e + 1) ∣ 2 ^ d - 1
         obtain ⟨k, hk⟩ := h3d
         have heq := Nat.div_add_mod' (2 ^ g) (3 ^ (e + 1))
         rw [hg_mod, hk] at heq
-        have heq' : 3 * (k * (2 ^ g / (3 * k))) + 1 = 2 ^ g := by
-          calc 3 * (k * (2 ^ g / (3 * k))) + 1 = 2 ^ g / (3 * k) * (3 * k) + 1 := by ac_rfl
-          _ = 2 ^ g := heq
+        rw [Nat.mul_comm _ (3 * k), Nat.mul_assoc] at heq
         omega
       have h2m := two_pow_odd_mod3 hodd
       omega
@@ -913,7 +910,7 @@ private theorem order_two_mod_pow3 {e d : Nat} (hdiv : 3 ^ (e + 1) ∣ 2 ^ d - 1
     rw [hm_eq] at hg_mod hg_dvd_r hg_dvd_d
     have hm_dvd : m ∣ 3 ^ e := by
       obtain ⟨k, hk⟩ := hg_dvd_r
-      exact ⟨k, Nat.eq_of_mul_eq_mul_left (by decide : 0 < 2) (by rw [hk]; ac_rfl)⟩
+      exact ⟨k, Nat.eq_of_mul_eq_mul_left (by decide : 0 < 2) (by rw [hk, Nat.mul_assoc])⟩
     have hm_pos : 0 < m := by
       have hg_pos : 0 < g := Nat.gcd_pos_of_pos_left _ (Nat.succ_pos d0)
       rw [hm_eq] at hg_pos
@@ -935,15 +932,12 @@ private theorem order_two_mod_pow3 {e d : Nat} (hdiv : 3 ^ (e + 1) ∣ 2 ^ d - 1
       have hm_prev : m ∣ 3 ^ (e - 1) := by
         refine ⟨q', ?_⟩
         have hpow : 3 * 3 ^ (e - 1) = 3 * (m * q') := by
-          calc 3 * 3 ^ (e - 1) = 3 ^ ((e - 1) + 1) := by rw [Nat.pow_succ, Nat.mul_comm]
-          _ = 3 ^ e := by rw [Nat.sub_add_cancel he_pos]
-          _ = m * (3 * q') := by rw [hq, hq']
-          _ = 3 * (m * q') := by ac_rfl
+          rw [Nat.mul_comm 3 (3 ^ (e - 1)), ← Nat.pow_succ 3 (e - 1)]
+          have h3e : 3 ^ ((e - 1) + 1) = 3 ^ e := congrArg (3 ^ ·) (Nat.sub_add_cancel he_pos)
+          rw [h3e, hq, hq', Nat.mul_left_comm]
         exact Nat.eq_of_mul_eq_mul_left (by decide) hpow
       obtain ⟨r, hr⟩ := hm_prev
-      have hexp : 2 * 3 ^ (e - 1) = (2 * m) * r := by
-        calc 2 * 3 ^ (e - 1) = 2 * (m * r) := by rw [hr]
-        _ = (2 * m) * r := by ac_rfl
+      have hexp : 2 * 3 ^ (e - 1) = (2 * m) * r := by rw [hr, Nat.mul_assoc]
       have hpow_prev : 2 ^ (2 * 3 ^ (e - 1)) % 3 ^ (e + 1) = 1 := by
         rw [hexp, Nat.pow_mul, Nat.pow_mod, hg_mod, Nat.one_pow, Nat.mod_eq_of_lt h3pos]
       obtain ⟨c, hc3, hc_eq⟩ := two_pow_lift_mod3 (e - 1)
@@ -961,9 +955,7 @@ private theorem order_two_mod_pow3 {e d : Nat} (hdiv : 3 ^ (e + 1) ∣ 2 ^ d - 1
       have h3e_pos : 0 < 3 ^ e := Nat.pow_pos (by decide)
       have hc_3 : c = 3 * t := by
         have hmul : 3 ^ e * c = 3 ^ e * (3 * t) := by
-          calc 3 ^ e * c = 3 ^ (e + 1) * t := ht
-          _ = (3 ^ e * 3) * t := by rw [Nat.pow_succ]
-          _ = 3 ^ e * (3 * t) := by ac_rfl
+          rw [ht, Nat.pow_succ, Nat.mul_assoc]
         exact Nat.eq_of_mul_eq_mul_left h3e_pos hmul
       omega
     rw [hm_val] at hg_dvd_d
@@ -1207,7 +1199,7 @@ theorem serretPoly_no_proper_factor (e : Nat) :
         have hd'_mem : d' ∈ List.range G := List.mem_range.mpr (lt_of_bitLen_lt hd'_lt)
         have htrue : (List.range G).any
             (fun d'' => decide (2 ≤ d'' ∧ bitLen d'' < bitLen G ∧ f2Mod G d'' = 0)) = true :=
-          List.any_eq_true.mpr ⟨d', hd'_mem, by simp [hd'_ge, hd'_lt, hdiv]⟩
+          List.any_eq_true.mpr ⟨d', hd'_mem, decide_eq_true ⟨hd'_ge, hd'_lt, hdiv⟩⟩
         exact hcomp htrue
       have hG_mod2 : G % 2 = 1 := by
         obtain ⟨q, hq⟩ := (f2Mod_eq_zero_iff_exists hG_pos).mp hG_dvd
@@ -1216,11 +1208,11 @@ theorem serretPoly_no_proper_factor (e : Nat) :
         have hGeven : G % 2 = 0 := by omega
         have hqpos : 0 < q := by
           cases q with
-          | zero => simp at hq; omega
+          | zero => rw [f2Mul_zero_left] at hq; omega
           | succ k => exact Nat.succ_pos k
         have hqG2 : (f2Mul q G) % 2 = 0 := by
-          rw [f2Mul_comm, f2Mul_succ G q hG_pos, hGeven]
-          simp [Nat.shiftLeft_eq]
+          rw [f2Mul_comm, f2Mul_succ G q hG_pos, hGeven, Nat.shiftLeft_eq, Nat.pow_one]
+          simp only [Nat.zero_ne_one, ↓reduceIte, Nat.zero_xor, Nat.mul_mod_left]
         rw [← hq] at hqG2
         omega
       have hG_not2 : f2Mod 2 G ≠ 0 := by
@@ -1228,25 +1220,24 @@ theorem serretPoly_no_proper_factor (e : Nat) :
         rcases h2lt with hlt | hle
         · rw [f2Mod_eq_self hlt]; omega
         · have hbl2 : bitLen (2 : Nat) = 2 := by
-            rw [bitLen_div_two (by decide), bitLen_div_two (by decide)]; simp
+            rw [bitLen_div_two (by decide), bitLen_one_eq]
           have hG2 : bitLen G = 2 := by
-            have := (pow_le_iff_bitLen (k := 1) hG_pos).mpr (by simpa using hG_ge)
+            have := (pow_le_iff_bitLen (k := 1) hG_pos).mpr (Nat.pow_one 2 ▸ hG_ge)
             omega
-          have hG_lt4 : G < 4 := by simpa [hG2] using lt_two_pow_bitLen G
+          have hG_lt4 : G < 4 := by have := lt_two_pow_bitLen G; rw [hG2] at this; exact this
           have hG3 : G = 3 := by omega
           subst hG3
           intro hz
           obtain ⟨q, hq⟩ := (f2Mod_eq_zero_iff_exists (by decide : 0 < 3)).mp hz
-          have hq0 : q = 0 ∨ 0 < q := Nat.eq_zero_or_pos q
-          rcases hq0 with rfl | hqpos
-          · simp at hq
+          rcases Nat.eq_zero_or_pos q with rfl | hqpos
+          · rw [f2Mul_zero_left] at hq; exact absurd hq (by decide)
           · have hblq := bitLen_f2Mul hqpos (by decide : 0 < 3)
             rw [← hq, hbl2] at hblq
             have hq1 : bitLen q = 1 := by have := bitLen_pos_iff.mpr hqpos; omega
-            have hqlt : q < 2 := by simpa [hq1] using lt_two_pow_bitLen q
+            have hqlt : q < 2 := by have := lt_two_pow_bitLen q; rw [hq1] at this; exact this
             have hq_eq : q = 1 := by omega
             subst hq_eq
-            simp at hq
+            rw [f2Mul_one_left] at hq; exact absurd hq (by decide)
       set d := bitLen G - 1
       have hd_pos : 1 ≤ d := by
         have := (pow_le_iff_bitLen (k := 1) hG_pos).mpr (by simpa using hG_ge)
@@ -1297,30 +1288,27 @@ theorem serretPoly_no_proper_factor (e : Nat) :
       have hR'_nd : R'.Nodup :=
         List.Nodup.map_on (fun x hx y hy heq => hstep_inj x hx y hy heq) hR_nodup
       have hperm : R'.Perm R :=
-        list_nodup_perm_of_subset hR'_nd hR_nodup (by simp [R']) fun z hz => by
+        list_nodup_perm_of_subset hR'_nd hR_nodup (List.length_map _) fun z hz => by
           obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hz
           exact hstep_mem x hx
+      have hR_len : R.length = 2 ^ d - 1 := by simp only [R, List.length_map, List.length_range]
       have hprod_eq : listF2Prod G R =
           f2Mod (f2Mul (f2PowMod G 2 (2 ^ d - 1)) (listF2Prod G R)) G := by
         calc
           listF2Prod G R = listF2Prod G R' := (listF2Prod_perm G hG_pos hperm).symm
           _ = f2Mod (f2Mul (f2PowMod G 2 R.length) (listF2Prod G R)) G :=
             listF2Prod_map_const_mul G 2 R hG_pos
-          _ = f2Mod (f2Mul (f2PowMod G 2 (2 ^ d - 1)) (listF2Prod G R)) G := by
-            simp [R]
+          _ = f2Mod (f2Mul (f2PowMod G 2 (2 ^ d - 1)) (listF2Prod G R)) G := by rw [hR_len]
+      have h1mod : f2Mod 1 G = 1 := f2Mod_eq_self (by rw [bitLen_one_eq]; omega)
       have hprod_nz : f2Mod (listF2Prod G R) G ≠ 0 := by
         rw [f2Mod_listF2Prod G R hG_pos]
         have hforall : ∀ xs : List Nat, (∀ x ∈ xs, 1 ≤ x ∧ x < 2 ^ d) → listF2Prod G xs ≠ 0 := by
           intro xs hxs
           induction xs with
-          | nil =>
-            simp only [listF2Prod]
-            have h1mod : f2Mod 1 G = 1 := f2Mod_eq_self (by rw [bitLen_one_eq]; omega)
-            rw [h1mod]
-            decide
+          | nil => rw [listF2Prod, h1mod]; decide
           | cons a xs ih =>
-            have ha := hxs a (by simp)
-            have hxs' := ih fun z hz => hxs z (by simp [hz])
+            have ha := hxs a List.mem_cons_self
+            have hxs' := ih fun z hz => hxs z (List.mem_cons_of_mem a hz)
             intro hz
             change f2Mod (f2Mul a (listF2Prod G xs)) G = 0 at hz
             rcases f2_euclid_of_no_proper_factor hG_ge hno hz with ha0 | htail0
@@ -1331,7 +1319,6 @@ theorem serretPoly_no_proper_factor (e : Nat) :
               exact hxs' htail0
         exact hforall R fun x hx => (hR_mem x).mp hx
       have hfermat : f2PowMod G 2 (2 ^ d - 1) = 1 := by
-        have h1mod : f2Mod 1 G = 1 := f2Mod_eq_self (by rw [bitLen_one_eq]; omega)
         have hdiff_zero : f2Mod (f2Mul (f2PowMod G 2 (2 ^ d - 1) ^^^ 1) (listF2Prod G R)) G = 0 := by
           rw [f2Mul_xor_left, f2Mod_xor _ _ G hG_pos, ← hprod_eq, f2Mul_one_left,
             f2Mod_listF2Prod G R hG_pos, Nat.xor_self]
@@ -1343,10 +1330,8 @@ theorem serretPoly_no_proper_factor (e : Nat) :
               (by omega) (by omega)
             omega
           rw [f2Mod_eq_self hblp] at hp
-          exact xor_eq_cancel_right (by simpa [Nat.xor_self] using hp :
-            f2PowMod G 2 (2 ^ d - 1) ^^^ 1 = 1 ^^^ 1)
+          exact xor_eq_cancel_right (hp.trans (Nat.xor_self 1).symm)
         · exact absurd hpr hprod_nz
-      have h1mod : f2Mod 1 G = 1 := f2Mod_eq_self (by rw [bitLen_one_eq]; omega)
       have hpow_3 : f2PowMod G 2 (3 ^ (e + 1)) = 1 := by
         have hexp : 3 ^ (e + 1) = 3 * 3 ^ e := by rw [Nat.pow_succ]; omega
         rw [hexp, f2PowMod_two_eq G (3 * 3 ^ e) hG_pos]
@@ -1359,8 +1344,7 @@ theorem serretPoly_no_proper_factor (e : Nat) :
               rw [show serretPoly e = f2Mul q G from hq, f2Mul_assoc, f2Mul_comm G _, ← f2Mul_assoc,
                 f2Mul_comm q _]⟩)
         rw [f2Mod_xor _ _ G hG_pos, h1mod] at hmod_prod
-        exact xor_eq_cancel_right (by simpa [Nat.xor_self] using hmod_prod :
-          f2Mod (1 <<< (3 * 3 ^ e)) G ^^^ 1 = 1 ^^^ 1)
+        exact xor_eq_cancel_right (hmod_prod.trans (Nat.xor_self 1).symm)
       have hpow_not : f2PowMod G 2 (3 ^ e) ≠ 1 := by
         intro heq
         rw [f2PowMod_two_eq G (3 ^ e) hG_pos] at heq
@@ -1374,7 +1358,7 @@ theorem serretPoly_no_proper_factor (e : Nat) :
           rw [hsh]
           rfl
         have hM1 : f2Mod M G = 1 := by
-          have h0mod : f2Mod 0 G = 0 := f2Mod_eq_self (by simp [bitLen_pos_iff.mpr hG_pos])
+          have h0mod : f2Mod 0 G = 0 := f2Mod_eq_self (by rw [bitLen_zero]; exact bitLen_pos_iff.mpr hG_pos)
           rw [hid2, f2Mod_xor _ _ G hG_pos, f2Mod_f2Mul _ _ G hG_pos, hsub0,
             f2Mul_zero_right, h0mod, Nat.zero_xor, h1mod]
         rw [hG_dvd] at hM1
@@ -1393,13 +1377,9 @@ theorem serretPoly_no_proper_factor (e : Nat) :
           by_contra hnz
           exact hq1 (pow3_dvd_eq_one_of_not_dvd ⟨g, by rw [hq, Nat.mul_comm]⟩ hnz)
         obtain ⟨q', rfl⟩ : 3 ∣ q := Nat.dvd_of_mod_eq_zero hq3
-        have hg_prev : g ∣ 3 ^ e := ⟨q', by
-          have hpow : 3 * 3 ^ e = 3 * (g * q') := by
-            calc 3 * 3 ^ e = 3 ^ e * 3 := Nat.mul_comm _ _
-            _ = 3 ^ (e + 1) := (Nat.pow_succ 3 e).symm
-            _ = g * (3 * q') := hq
-            _ = 3 * (g * q') := by ac_rfl
-          exact Nat.eq_of_mul_eq_mul_left (by decide) hpow⟩
+        have hg_prev : g ∣ 3 ^ e := ⟨q',
+          Nat.eq_of_mul_eq_mul_left (by decide : 0 < 3) (by
+            rw [Nat.mul_comm 3 (3 ^ e), ← Nat.pow_succ, hq, Nat.mul_left_comm])⟩
         obtain ⟨t, ht⟩ := hg_prev
         have hbad : f2PowMod G 2 (3 ^ e) = 1 := by
           rw [ht, f2PowMod_mul G 2 g t hG_pos, hgcd_pow]
@@ -1715,23 +1695,23 @@ theorem gfPoly_roots_le_deg (e : Nat) :
     intro L hnd hroots hlt hnz
     cases L with
     | nil =>
-      rcases hnz with ⟨c, hc_mem, _⟩
+      rcases hnz with ⟨_, hc_mem, _⟩
       cases cs with
       | nil => cases hc_mem
-      | cons _ _ => rw [← hlen]; simp
+      | cons _ _ => rw [← hlen]; exact Nat.succ_le_succ (Nat.zero_le _)
     | cons x₀ L' =>
-      have hx₀ := hroots x₀ (by simp)
+      have hx₀ := hroots x₀ List.mem_cons_self
       cases cs with
       | nil => rcases hnz with ⟨_, hc, _⟩; cases hc
       | cons c rest =>
         cases rest with
         | nil =>
           rcases hnz with ⟨c', hc', hne⟩
-          have hc_eq : c' = c := by simpa using hc'
+          have hc_eq : c' = c := List.mem_singleton.mp hc'
           subst hc_eq
           have h0 := hx₀.2
           simp only [evalGFPoly, gfMul_zero_right, Nat.xor_zero] at h0
-          rw [gfReduce_of_lt e c' (hlt c' (by simp))] at h0
+          rw [gfReduce_of_lt e c' (hlt c' List.mem_cons_self)] at h0
           exact absurd h0 hne
         | cons a rest' =>
           set P := c :: a :: rest'
@@ -1739,13 +1719,13 @@ theorem gfPoly_roots_le_deg (e : Nat) :
             rcases hnz with ⟨c', hc', hne⟩
             obtain ⟨i, hi, heq⟩ := List.getElem_of_mem hc'
             refine ⟨i, hi, ?_⟩
-            simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, heq]
+            rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some, heq]
           have hex_top : ∃ j, j < P.length ∧ P.getD j 0 ≠ 0 ∧ ∀ k, j < k → P.getD k 0 = 0 := by
             have hspec : ∀ n, (∃ i < n, P.getD i 0 ≠ 0) →
                 ∃ j < n, P.getD j 0 ≠ 0 ∧ ∀ k, j < k → k < n → P.getD k 0 = 0 := by
               intro n
               induction n with
-              | zero => rintro ⟨i, hi, _⟩; omega
+              | zero => rintro ⟨_, hi, _⟩; exact absurd hi (Nat.not_lt_zero _)
               | succ n ihn =>
                 rintro ⟨i, hi, hne⟩
                 by_cases htop : P.getD n 0 = 0
@@ -1758,43 +1738,40 @@ theorem gfPoly_roots_le_deg (e : Nat) :
                   rcases Nat.lt_succ_iff_lt_or_eq.mp hkn with hklt | rfl
                   · exact hjz k hkj hklt
                   · exact htop
-                · exact ⟨n, Nat.lt_succ_self n, htop, fun k hkn hkn1 => by omega⟩
+                · exact ⟨n, Nat.lt_succ_self n, htop, fun k hkn hkn1 => absurd hkn1 (Nat.not_lt_of_ge hkn)⟩
             obtain ⟨i, hi, hne⟩ := hP_nz
             obtain ⟨j, hj, hjne, hjz⟩ := hspec P.length ⟨i, hi, hne⟩
             refine ⟨j, hj, hjne, fun k hkj => ?_⟩
             by_cases hk : k < P.length
             · exact hjz k hkj hk
-            · simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none (Nat.le_of_not_lt hk)]
+            · exact List.getD_eq_default P 0 (Nat.le_of_not_lt hk)
           obtain ⟨j, hj_lt, hj_nz, hj_top⟩ := hex_top
           have hj_pos : 1 ≤ j := by
             by_contra hj0
-            have hjeq : j = 0 := by omega
+            have hjeq : j = 0 := Nat.lt_one_iff.mp (Nat.lt_of_not_ge hj0)
             subst hjeq
             have h0 := hx₀.2
-            have hrest_zero : ∀ k, (a :: rest').getD k 0 = 0 := fun k => hj_top (k + 1) (by omega)
+            have hrest_zero : ∀ k, (a :: rest').getD k 0 = 0 := fun k => hj_top (k + 1) (Nat.succ_pos k)
             have heval_zero : ∀ r : List Nat, (∀ k, r.getD k 0 = 0) → evalGFPoly e r x₀ = 0 := by
               intro r
               induction r with
-              | nil => intro _; simp [evalGFPoly]
+              | nil => intro _; rfl
               | cons b bs ihb =>
                 intro hr
                 have hb0 : b = 0 := hr 0
                 subst hb0
                 simp only [evalGFPoly]
-                rw [gfReduce_of_lt e 0 (Nat.pow_pos (by decide)), Nat.zero_xor,
+                rw [gfReduce_of_lt e 0 (Nat.pow_pos (Nat.succ_pos 1)), Nat.zero_xor,
                   ihb (fun k => by rw [← getD_cons_succ]; exact hr (k + 1)), gfMul_zero_right]
             have heval0 := heval_zero (a :: rest') hrest_zero
             change gfReduce e c ^^^ gfMul e x₀ (evalGFPoly e (a :: rest') x₀) = 0 at h0
             rw [heval0, gfMul_zero_right, Nat.xor_zero,
               gfReduce_of_lt e c (hlt c List.mem_cons_self)] at h0
-            have hc0 : P.getD 0 0 = c := rfl
-            rw [hc0] at hj_nz
             exact hj_nz h0
           set Q := gfDiffQuo e P x₀
           have hQ_len : Q.length = P.length - 1 := gfDiffQuo_length e P x₀
           have hQ_lt : Q.length < m := by
-            rw [hQ_len, ← hlen]
-            simp [P]
+            rw [hQ_len, ← hlen]; exact Nat.sub_lt (Nat.succ_pos _) (Nat.succ_pos 0)
           have hQ_coeff : ∀ b ∈ Q, b < 2 ^ serretDeg e := by
             intro b hb
             have hQ_lt_all : ∀ xs : List Nat, (∀ z ∈ xs, z < 2 ^ serretDeg e) →
@@ -1805,25 +1782,25 @@ theorem gfPoly_roots_le_deg (e : Nat) :
               | cons z zs ihz =>
                 intro w hw
                 change w ∈ gfPolyXor zs (gfPolyScale e x₀ (gfDiffQuo e zs x₀)) at hw
-                refine gfPolyXor_mem_lt e zs _ (fun t ht => hxs t (by simp [ht])) ?_ w hw
+                refine gfPolyXor_mem_lt e zs _ (fun t ht => hxs t (List.mem_cons_of_mem z ht)) ?_ w hw
                 intro s hs
                 simp only [gfPolyScale, List.mem_map] at hs
-                obtain ⟨t, ht_in, rfl⟩ := hs
+                obtain ⟨t, _, rfl⟩ := hs
                 exact gfMul_lt e x₀ t
             exact hQ_lt_all P hlt b hb
           have hQ_nz : ∃ b ∈ Q, b ≠ 0 := by
             have htop := (gfDiffQuo_top_spec e P x₀ j hj_top).2 hj_pos
-            have hj1 : j - 1 < Q.length := by rw [hQ_len]; omega
+            have hj1 : j - 1 < Q.length := by rw [hQ_len]; exact Nat.sub_lt_sub_right hj_pos hj_lt
             refine ⟨Q[j - 1], List.getElem_mem hj1, ?_⟩
             have hget : Q.getD (j - 1) 0 = Q[j - 1] := by
-              simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj1]
+              simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj1, Option.getD_some]
             rw [← hget, htop]
             exact hj_nz
           have hnd' : L'.Nodup := (List.nodup_cons.mp hnd).2
           have hx₀_notin : x₀ ∉ L' := (List.nodup_cons.mp hnd).1
           have hQ_roots : ∀ x ∈ L', x < 2 ^ serretDeg e ∧ evalGFPoly e Q x = 0 := by
             intro x hx
-            have hx_spec := hroots x (by simp [hx])
+            have hx_spec := hroots x (List.mem_cons_of_mem x₀ hx)
             refine ⟨hx_spec.1, ?_⟩
             have hdiff := gfDiffQuo_eval e P x x₀
             change evalGFPoly e P x ^^^ evalGFPoly e P x₀ =
@@ -1832,7 +1809,7 @@ theorem gfPoly_roots_le_deg (e : Nat) :
             have hmul0 : gfMul e (x ^^^ x₀) (evalGFPoly e Q x) = 0 := hdiff.symm
             rcases (gfMul_eq_zero_iff e (Nat.xor_lt_two_pow hx_spec.1 hx₀.1)
               (evalGFPoly_lt e Q x)).mp hmul0 with hxx₀ | hQx
-            · have heq : x = x₀ := xor_eq_cancel_right (by simpa [Nat.xor_self] using hxx₀ : x ^^^ x₀ = x₀ ^^^ x₀)
+            · have heq : x = x₀ := xor_eq_cancel_right (hxx₀.trans (Nat.xor_self x₀).symm)
               exact absurd (heq ▸ hx) hx₀_notin
             · exact hQx
           have hih := ih Q.length hQ_lt Q rfl L' hnd' hQ_roots hQ_coeff hQ_nz
@@ -2081,21 +2058,21 @@ theorem wordsOfLen_add_perm (a b : Nat) :
         (xs.flatMap fun u => (wordsOfLen b).map fun v => u ++ v).Nodup := by
       intro xs hxs hlen
       induction xs with
-      | nil => simp
+      | nil => exact List.nodup_nil
       | cons u us ih =>
         simp only [List.flatMap_cons]
         have hnd := List.nodup_cons.mp hxs
-        refine List.Nodup.append ((wordsOfLen_nodup b).map fun v₁ v₂ h => List.append_cancel_left h)
-          (ih hnd.2 fun w hw => hlen w (by simp [hw])) ?_
+        refine List.Nodup.append ((wordsOfLen_nodup b).map fun _ _ h => List.append_cancel_left h)
+          (ih hnd.2 fun w hw => hlen w (List.mem_cons_of_mem u hw)) ?_
         intro z hz1 hz2
         simp only [List.mem_map, List.mem_flatMap] at hz1 hz2
-        obtain ⟨v₁, hv₁, rfl⟩ := hz1
-        obtain ⟨u₂, hu₂, v₂, hv₂, heq⟩ := hz2
-        have hlu : u.length = u₂.length := by
-          rw [hlen u (by simp), hlen u₂ (by simp [hu₂])]
+        obtain ⟨v₁, _, rfl⟩ := hz1
+        obtain ⟨u₂, hu₂, v₂, _, heq⟩ := hz2
+        have hu1 := hlen u List.mem_cons_self
+        have hu2 := hlen u₂ (List.mem_cons_of_mem u hu₂)
         have hu_eq : u₂ = u := by
           have := congrArg (List.take a) heq
-          simpa [hlen u (by simp), hlen u₂ (by simp [hu₂])] using this
+          rwa [List.take_left' hu2, List.take_left' hu1] at this
         exact hnd.1 (hu_eq ▸ hu₂)
     exact hind (wordsOfLen a) (wordsOfLen_nodup a) fun u hu => (mem_wordsOfLen_iff a u).mp hu
   · simp only [wordsOfLen_length]
@@ -2103,19 +2080,17 @@ theorem wordsOfLen_add_perm (a b : Nat) :
         (xs.flatMap fun u => (wordsOfLen b).map fun v => u ++ v).length = xs.length * 2 ^ b := by
       intro xs
       induction xs with
-      | nil => simp
-      | cons u us ih =>
+      | nil => simp only [List.flatMap_nil, List.length_nil, Nat.zero_mul]
+      | cons _ _ ih =>
         simp only [List.flatMap_cons, List.length_append, List.length_map, wordsOfLen_length, ih,
-          List.length_cons, Nat.succ_mul]
-        omega
+          List.length_cons, Nat.succ_mul, Nat.add_comm]
     rw [hsum, wordsOfLen_length, Nat.pow_add]
   · intro w hw
     have hlen : w.length = a + b := (mem_wordsOfLen_iff (a + b) w).mp hw
-    refine List.mem_flatMap.mpr ⟨w.take a, (mem_wordsOfLen_iff a _).mpr ?_, ?_⟩
-    · simp [List.length_take, hlen]
-    · refine List.mem_map.mpr ⟨w.drop a, (mem_wordsOfLen_iff b _).mpr ?_, ?_⟩
-      · simp [List.length_drop, hlen]
-      · exact List.take_append_drop a w
+    refine List.mem_flatMap.mpr ⟨w.take a, (mem_wordsOfLen_iff a _).mpr
+      (by rw [List.length_take, hlen, Nat.min_eq_left (Nat.le_add_right a b)]), ?_⟩
+    exact List.mem_map.mpr ⟨w.drop a, (mem_wordsOfLen_iff b _).mpr
+      (by rw [List.length_drop, hlen, Nat.add_sub_cancel_left]), List.take_append_drop a w⟩
 
 theorem filter_wordsOfLen_add_sum (a b : Nat) (P : Word → Bool) :
     ((wordsOfLen (a + b)).filter P).length =
@@ -2468,79 +2443,65 @@ theorem evalOps_shamirOpsFrom_eq (e : Nat) (qs : List Bool) :
   | cons q rest ih =>
     intro i n h σ f xs hxs
     have h1lt : (1 : Nat) < 2 ^ serretDeg e := one_lt_serretPow e
-    let σF : Fin (i + 1) → Bool := fun j => if hj : j.1 < i then σ ⟨j.1, hj⟩ else false
-    let σT : Fin (i + 1) → Bool := fun j => if hj : j.1 < i then σ ⟨j.1, hj⟩ else true
-    have hF_bool : ∀ (j : Fin n), j.1 < i + 1 → finUpd xs i 0 j = 0 ∨ finUpd xs i 0 j = 1 := by
-      intro j hj
-      simp only [finUpd]
-      split_ifs with heq
-      · exact Or.inl rfl
-      · have hji : j.1 < i := by omega
-        rw [hxs j hji]
-        cases σ ⟨j.1, hji⟩ <;> simp
-    have hT_bool : ∀ (j : Fin n), j.1 < i + 1 → finUpd xs i 1 j = 0 ∨ finUpd xs i 1 j = 1 := by
-      intro j hj
-      simp only [finUpd]
-      split_ifs with heq
-      · exact Or.inr rfl
-      · have hji : j.1 < i := by omega
-        rw [hxs j hji]
-        cases σ ⟨j.1, hji⟩ <;> simp
-    have hF_lin := evalOps_lin_range_bool e (i + 1) (shamirOpsFrom (i + 1) rest) f (finUpd xs i 0) hF_bool
-    have hT_lin := evalOps_lin_range_bool e (i + 1) (shamirOpsFrom (i + 1) rest) f (finUpd xs i 1) hT_bool
-    have hF_xs : ∀ (j : Fin n) (hj : j.1 < i + 1), finUpd xs i 0 j = if σF ⟨j.1, hj⟩ then 1 else 0 := by
-      intro j hj
-      by_cases heq : j.1 = i
-      · simp [finUpd, σF, heq]
-      · have hji : j.1 < i := by omega
-        simp [finUpd, σF, heq, hji, hxs j hji]
-    have hT_xs : ∀ (j : Fin n) (hj : j.1 < i + 1), finUpd xs i 1 j = if σT ⟨j.1, hj⟩ then 1 else 0 := by
-      intro j hj
-      by_cases heq : j.1 = i
-      · simp [finUpd, σT, heq]
-      · have hji : j.1 < i := by omega
-        simp [finUpd, σT, heq, hji, hxs j hji]
-    have hF_eq := ih (i + 1) n (by simp at h; omega) σF f (finUpd xs i 0) hF_xs
-    have hT_eq := ih (i + 1) n (by simp at h; omega) σT f (finUpd xs i 1) hT_xs
-    have hF_qbf : evalQBF rest (substPrefix σF (by simp at h; omega) f) =
-        evalQBF rest ((substPrefix σ h f).restrict false) := by
-      refine evalQBF_congr rest fun τ => ?_
-      rw [eval_substPrefix, eval_restrict_prepend, eval_substPrefix]
-      congr 1
-      funext j
-      by_cases hj_lt : j.1 < i
-      · have hj1 : j.1 < i + 1 := by omega
-        simp [hj_lt, hj1, σF]
-      · by_cases hj_eq : j.1 = i
+    have h1n : i + 1 + rest.length = n := by simp only [List.length_cons] at h; omega
+    let σB (b : Bool) : Fin (i + 1) → Bool := fun j => if hj : j.1 < i then σ ⟨j.1, hj⟩ else b
+    have hB_all : ∀ b : Bool,
+        evalOps e ((List.range (i + 1)).map ShamirOp.lin ++ shamirOpsFrom (i + 1) rest) f
+            (finUpd xs i (if b then 1 else 0)) =
+          if evalQBF rest ((substPrefix σ h f).restrict b) then 1 else 0 := by
+      intro b
+      have hbool : ∀ (j : Fin n), j.1 < i + 1 →
+          finUpd xs i (if b then 1 else 0) j = 0 ∨ finUpd xs i (if b then 1 else 0) j = 1 := by
+        intro j hj
+        by_cases heq : j.1 = i
+        · simp only [finUpd, heq, ↓reduceIte]
+          cases b
+          · exact Or.inl rfl
+          · exact Or.inr rfl
+        · have hji : j.1 < i := by omega
+          simp only [finUpd, heq, ↓reduceIte, hxs j hji]
+          cases σ ⟨j.1, hji⟩
+          · exact Or.inl rfl
+          · exact Or.inr rfl
+      have hlin := evalOps_lin_range_bool e (i + 1) (shamirOpsFrom (i + 1) rest) f
+        (finUpd xs i (if b then 1 else 0)) hbool
+      have hxsB : ∀ (j : Fin n) (hj : j.1 < i + 1),
+          finUpd xs i (if b then 1 else 0) j = if σB b ⟨j.1, hj⟩ then 1 else 0 := by
+        intro j hj
+        by_cases heq : j.1 = i
+        · simp only [finUpd, σB, heq, ↓reduceIte, Nat.lt_irrefl, ↓reduceDIte]
+        · have hji : j.1 < i := by omega
+          simp only [finUpd, σB, heq, ↓reduceIte, hji, ↓reduceDIte, hxs j hji]
+      have heq := ih (i + 1) n h1n (σB b) f (finUpd xs i (if b then 1 else 0)) hxsB
+      have hqbf : evalQBF rest (substPrefix (σB b) h1n f) =
+          evalQBF rest ((substPrefix σ h f).restrict b) := by
+        refine evalQBF_congr rest fun τ => ?_
+        rw [eval_substPrefix, eval_restrict_prepend, eval_substPrefix]
+        congr 1; funext j
+        by_cases hj_lt : j.1 < i
         · have hj1 : j.1 < i + 1 := by omega
-          have hsub : j.1 - i = 0 := by omega
-          simp [hj_lt, hj1, hsub, σF]
-        · have hj1 : ¬ j.1 < i + 1 := by omega
-          have hne : j.1 - i ≠ 0 := by omega
-          have hsub : j.1 - i - 1 = j.1 - (i + 1) := by omega
-          simp [hj_lt, hj1, hne, hsub]
-    have hT_qbf : evalQBF rest (substPrefix σT (by simp at h; omega) f) =
-        evalQBF rest ((substPrefix σ h f).restrict true) := by
-      refine evalQBF_congr rest fun τ => ?_
-      rw [eval_substPrefix, eval_restrict_prepend, eval_substPrefix]
-      congr 1
-      funext j
-      by_cases hj_lt : j.1 < i
-      · have hj1 : j.1 < i + 1 := by omega
-        simp [hj_lt, hj1, σT]
-      · by_cases hj_eq : j.1 = i
-        · have hj1 : j.1 < i + 1 := by omega
-          have hsub : j.1 - i = 0 := by omega
-          simp [hj_lt, hj1, hsub, σT]
-        · have hj1 : ¬ j.1 < i + 1 := by omega
-          have hne : j.1 - i ≠ 0 := by omega
-          have hsub : j.1 - i - 1 = j.1 - (i + 1) := by omega
-          simp [hj_lt, hj1, hne, hsub]
+          simp only [hj_lt, hj1, ↓reduceDIte, σB]
+        · by_cases hj_eq : j.1 = i
+          · have hj1 : j.1 < i + 1 := by omega
+            have hsub : j.1 - i = 0 := by omega
+            simp only [hj_lt, hj1, hsub, ↓reduceDIte, σB]
+          · have hj1 : ¬ j.1 < i + 1 := by omega
+            have hne : j.1 - i ≠ 0 := by omega
+            have hsub : j.1 - i - 1 = j.1 - (i + 1) := by omega
+            simp only [hj_lt, hj1, hne, ↓reduceDIte]
+            exact congrArg τ (Fin.ext hsub)
+      rw [hlin, heq, hqbf]
+    have hF_all : evalOps e ((List.range (i + 1)).map ShamirOp.lin ++ shamirOpsFrom (i + 1) rest) f
+        (finUpd xs i 0) = if evalQBF rest ((substPrefix σ h f).restrict false) then 1 else 0 := hB_all false
+    have hT_all : evalOps e ((List.range (i + 1)).map ShamirOp.lin ++ shamirOpsFrom (i + 1) rest) f
+        (finUpd xs i 1) = if evalQBF rest ((substPrefix σ h f).restrict true) then 1 else 0 := hB_all true
     cases q <;> simp only [shamirOpsFrom, evalOps] <;>
-      rw [hF_lin, hT_lin, hF_eq, hT_eq, hF_qbf, hT_qbf] <;>
+      rw [hF_all, hT_all] <;>
       (cases hF : evalQBF rest ((substPrefix σ h f).restrict false) <;>
         cases hT : evalQBF rest ((substPrefix σ h f).restrict true) <;>
-        simp [evalQBF, hF, hT, gfMul_one_left e 1 h1lt, gfMul_zero_left, gfMul_zero_right])
+        simp only [evalQBF, hF, hT, Bool.false_eq_true, ↓reduceIte, Bool.false_and, Bool.true_and,
+          Bool.false_or, Bool.true_or, Nat.xor_self, Nat.xor_zero,
+          gfMul_one_left e 1 h1lt, gfMul_zero_left, gfMul_zero_right])
 
 theorem evalOps_shamirOps_eq_evalQBF (e : Nat) (qs : List Bool)
     (f : FiniteSearch.Formula qs.length) (xs : Fin qs.length → Nat) :
@@ -2663,32 +2624,29 @@ theorem evalOpsGFPoly_length_le (e : Nat) {n : Nat} (ops : List ShamirOp)
       cases isExists
       · simp only [evalOpsGFPoly, opDegBound]
         split_ifs with heq
-        · simp
+        · exact Nat.le_refl 1
         · have hm := gfPolyMul_length_le e
             (evalOpsGFPoly e ops f (finUpd xs j 0) v)
             (evalOpsGFPoly e ops f (finUpd xs j 1) v)
-          have h0 := ih (finUpd xs j 0)
-          have h1 := ih (finUpd xs j 1)
-          omega
+          have h0 := ih (finUpd xs j 0); have h1 := ih (finUpd xs j 1)
+          clear * - hm h0 h1; omega
       · simp only [evalOpsGFPoly, opDegBound]
         split_ifs with heq
-        · simp
+        · exact Nat.le_refl 1
         · simp only [gfPolyXor_length, List.length_singleton]
           have hm := gfPolyMul_length_le e
             (gfPolyXor [1] (evalOpsGFPoly e ops f (finUpd xs j 0) v))
             (gfPolyXor [1] (evalOpsGFPoly e ops f (finUpd xs j 1) v))
-          have h0 := ih (finUpd xs j 0)
-          have h1 := ih (finUpd xs j 1)
+          have h0 := ih (finUpd xs j 0); have h1 := ih (finUpd xs j 1)
           simp only [gfPolyXor_length, List.length_singleton] at hm
-          omega
+          clear * - hm h0 h1; omega
     | lin j =>
       simp only [evalOpsGFPoly, opDegBound]
       split_ifs with heq
-      · simp
+      · exact Nat.le_refl 2
       · simp only [gfPolyXor_length, gfPolyScale_length]
-        have h0 := ih (finUpd xs j 0)
-        have h1 := ih (finUpd xs j 1)
-        omega
+        have h0 := ih (finUpd xs j 0); have h1 := ih (finUpd xs j 1)
+        exact Nat.max_le.mpr ⟨h0, h1⟩
 
 theorem evalOpsGFPoly_mem_lt (e : Nat) {n : Nat} (ops : List ShamirOp)
     (f : FiniteSearch.Formula n) (xs : Fin n → Nat) (v : Nat) :
@@ -2832,7 +2790,7 @@ theorem shamirOps_deg_le (qs : List Bool) (f : FiniteSearch.Formula qs.length) :
       opDegBound (ops.drop (k + 1)) f (ops[k]'hk).var ≤ max 2 f.mass := by
     intro rest
     induction rest with
-    | nil => intro i k hk; simp [shamirOpsFrom] at hk
+    | nil => intro _ _ hk; exact absurd hk (Nat.not_lt_zero _)
     | cons q rest' ih =>
       intro i k hk
       dsimp only
@@ -2841,60 +2799,50 @@ theorem shamirOps_deg_le (qs : List Bool) (f : FiniteSearch.Formula qs.length) :
       | zero =>
         simp only [List.getElem_cons_zero, List.drop_succ_cons, List.drop_zero, ShamirOp.var]
         exact le_trans (opDegBound_lin_range (i + 1) i (shamirOpsFrom (i + 1) rest') f (Nat.lt_succ_self i))
-          (le_trans (by decide : 1 ≤ 2) (le_max_left 2 f.mass))
+          (le_trans (Nat.le_succ 1) (Nat.le_max_left 2 f.mass))
       | succ k' =>
         simp only [List.getElem_cons_succ, List.drop_succ_cons]
         set L := (List.range (i + 1)).map ShamirOp.lin
-        have hkLT : k' < (L ++ shamirOpsFrom (i + 1) rest').length := by
-          simp only [List.length_cons] at hk; omega
+        have hkLT : k' < (L ++ shamirOpsFrom (i + 1) rest').length := Nat.lt_of_succ_lt_succ hk
         set T := shamirOpsFrom (i + 1) rest'
         set R := L ++ T
         have hkR : k' < R.length := hkLT
         by_cases hkL : k' < L.length
-        · have hLlen : L.length = i + 1 := by simp [L]
-          have hv : L[k'] = ShamirOp.lin k' := by simp [L]
-          have hget : R[k'] = ShamirOp.lin k' := by
-            dsimp only [R]; rw [List.getElem_append_left hkL, hv]
-          rw [hget]
-          simp only [ShamirOp.var]
-          have hdrop : R.drop (k' + 1) = L.drop (k' + 1) ++ T := by
-            dsimp only [R, T]; exact List.drop_append_of_le_length (by omega)
+        · have hLlen : L.length = i + 1 := by simp only [L, List.length_map, List.length_range]
+          have hv : L[k'] = ShamirOp.lin k' := by simp only [L, List.getElem_map, List.getElem_range]
+          have hget : R[k'] = ShamirOp.lin k' := by dsimp only [R]; rw [List.getElem_append_left hkL, hv]
+          rw [hget]; simp only [ShamirOp.var]
+          have hdrop : R.drop (k' + 1) = L.drop (k' + 1) ++ T := List.drop_append_of_le_length hkL
           rw [hdrop]
           have hskip_drop : ∀ (xs : List Nat) (ops : List ShamirOp), (∀ j ∈ xs, j ≠ k') →
               opDegBound (xs.map ShamirOp.lin ++ ops) f k' = opDegBound ops f k' := by
             intro xs ops hxs
             induction xs with
-            | nil => simp
+            | nil => rfl
             | cons a as iha =>
-              simp only [List.map_cons, List.cons_append, opDegBound]
-              have hne : a ≠ k' := hxs a (by simp)
-              simp only [hne, ↓reduceIte]
-              exact iha fun z hz => hxs z (by simp [hz])
-          have hLdrop : L.drop (k' + 1) = ((List.range (i + 1)).drop (k' + 1)).map ShamirOp.lin := by
-            simp [L, List.map_drop]
+              simp only [List.map_cons, List.cons_append, opDegBound, hxs a List.mem_cons_self, ↓reduceIte]
+              exact iha fun z hz => hxs z (List.mem_cons_of_mem a hz)
+          have hLdrop : L.drop (k' + 1) = ((List.range (i + 1)).drop (k' + 1)).map ShamirOp.lin := List.map_drop.symm
           rw [hLdrop, hskip_drop _ _ fun j hj => by
-            obtain ⟨idx, hidx, hjeq⟩ := List.getElem_of_mem hj
+            obtain ⟨idx, _, hjeq⟩ := List.getElem_of_mem hj
             simp only [List.getElem_drop, List.getElem_range] at hjeq
-            omega]
+            clear * - hjeq; omega]
           cases rest' with
-          | nil =>
-            simp [T, shamirOpsFrom, opDegBound]
+          | nil => exact Nat.le_max_right 2 f.mass
           | cons q₂ rest₂ =>
             simp only [T, shamirOpsFrom, opDegBound]
-            have hne : i + 1 ≠ k' := by omega
+            have hne : i + 1 ≠ k' := Nat.ne_of_gt (hLlen ▸ hkL)
             simp only [hne, ↓reduceIte]
-            have h1 := opDegBound_lin_range (i + 1 + 1) k' (shamirOpsFrom (i + 1 + 1) rest₂) f (by omega)
-            omega
+            have h1 := opDegBound_lin_range (i + 1 + 1) k' (shamirOpsFrom (i + 1 + 1) rest₂) f
+              (Nat.lt_succ_of_lt (hLlen ▸ hkL))
+            exact le_trans (Nat.mul_le_mul_left 2 h1) (Nat.le_max_left 2 f.mass)
         · have hkT : k' - L.length < T.length := by
-            dsimp only [R, T] at hkR ⊢; simp only [List.length_append] at hkR; omega
-          have hget : R[k'] = T[k' - L.length] := by
-            dsimp only [R, T]; exact List.getElem_append_right (Nat.le_of_not_lt hkL)
+            dsimp only [R, T] at hkR ⊢; simp only [List.length_append] at hkR; clear * - hkR hkL; omega
+          have hget : R[k'] = T[k' - L.length] := List.getElem_append_right (Nat.le_of_not_lt hkL)
           have hdrop : R.drop (k' + 1) = T.drop ((k' - L.length) + 1) := by
             dsimp only [R, T]
-            rw [List.drop_append]
-            have hnil : L.drop (k' + 1) = [] := List.drop_eq_nil_of_le (by omega)
-            have heq1 : k' + 1 - L.length = (k' - L.length) + 1 := by omega
-            simp [hnil, heq1]
+            rw [List.drop_append, List.drop_eq_nil_of_le (Nat.le_succ_of_le (Nat.le_of_not_lt hkL)),
+              List.nil_append, show k' + 1 - L.length = (k' - L.length) + 1 from by clear * - hkL; omega]
           rw [hget, hdrop]
           exact ih (i + 1) (k' - L.length) hkT
   exact hgen qs 0
@@ -3019,29 +2967,31 @@ theorem decodeNatVec_encode_of_len (cnt w : Nat) (xs : List Nat) (hcnt : xs.leng
 theorem decodeNatVec_sound :
     ∀ (cnt w : Nat) (ys : Word) (xs : List Nat) (tail : Word),
       decodeNatVec cnt w ys = some (xs, tail) →
-      ys = encodeNatVec w xs ++ tail ∧ xs.length = cnt ∧ ∀ x ∈ xs, x < 2 ^ w
-  | 0, _, ys, xs, tail, h => by
+      ys = encodeNatVec w xs ++ tail ∧ xs.length = cnt ∧ ∀ x ∈ xs, x < 2 ^ w := by
+  intro cnt
+  induction cnt with
+  | zero =>
+    intro _ ys xs tail h
     simp only [decodeNatVec, Option.some.injEq, Prod.mk.injEq] at h
     rcases h with ⟨rfl, rfl⟩
-    simp [encodeNatVec]
-  | cnt + 1, w, ys, xs, tail, h => by
+    exact ⟨rfl, rfl, fun _ h => absurd h List.not_mem_nil⟩
+  | succ cnt ih =>
+    intro w ys xs tail h
     simp only [decodeNatVec] at h
     rcases ht : takeNatField w ys with _ | ⟨x, rest⟩
-    · simp [ht] at h
+    · simp only [ht] at h; cases h
     · simp only [ht] at h
       rcases hd : decodeNatVec cnt w rest with _ | ⟨xs', tail'⟩
-      · simp [hd] at h
+      · simp only [hd] at h; cases h
       · simp only [hd, Option.some.injEq, Prod.mk.injEq] at h
         rcases h with ⟨rfl, rfl⟩
         obtain ⟨hys, hx⟩ := takeNatField_sound ht
-        obtain ⟨hrest, hlen, hmem⟩ := decodeNatVec_sound cnt w rest xs' tail' hd
-        refine ⟨?_, ?_, ?_⟩
-        · simp [encodeNatVec, hys, hrest, List.append_assoc]
-        · simp [hlen]
-        · intro z hz
-          rcases List.mem_cons.mp hz with rfl | hz'
-          · exact hx
-          · exact hmem z hz'
+        obtain ⟨hrest, hlen, hmem⟩ := ih w rest xs' tail' hd
+        refine ⟨by rw [hys, hrest, encodeNatVec, encodeNatVec, List.flatMap_cons, List.append_assoc],
+          by simp only [List.length_cons, hlen], fun z hz => ?_⟩
+        rcases List.mem_cons.mp hz with rfl | hz'
+        · exact hx
+        · exact hmem z hz'
 
 /-- Canonical `ShamirQuery` parameters derived purely from `(qs, f)`. -/
 def shamirExp {qs : List Bool} (f : FiniteSearch.Formula qs.length) : Nat :=
@@ -3164,12 +3114,17 @@ private theorem all_eq_false_replicate (n : Nat) :
   | succ n _ => simp [List.replicate_succ]
 
 private theorem eq_replicate_of_all_eq_false :
-    ∀ (pad : Word), pad.all (· == false) = true → pad = List.replicate pad.length false
-  | [], _ => rfl
-  | false :: xs, h => by
-    simp only [List.all_cons, beq_self_eq_true, Bool.true_and] at h
-    simpa [List.length_cons, List.replicate_succ] using congrArg (false :: ·) (eq_replicate_of_all_eq_false xs h)
-  | true :: _, h => by simp at h
+    ∀ (pad : Word), pad.all (· == false) = true → pad = List.replicate pad.length false := by
+  intro pad
+  induction pad with
+  | nil => intro _; rfl
+  | cons b xs ih =>
+    intro h
+    cases b with
+    | false =>
+      simp only [List.all_cons, beq_self_eq_true, Bool.true_and] at h
+      exact congrArg (false :: ·) (ih h)
+    | true => exact absurd h Bool.noConfusion
 
 theorem decodeShamirQuery_encodeShamirQuery {padLen : Nat} {Q : ShamirQuery}
     (hv : Q.Valid) (hpad : shamirHdrLen Q.f ≤ padLen) :
@@ -3215,26 +3170,26 @@ theorem decodeShamirQuery_sound {y : Word} {Q : ShamirQuery} (h : decodeShamirQu
       shamirHdrLen Q.f ≤ y.length ∧ Q.Valid := by
   unfold decodeShamirQuery at h
   rcases hu : unframeWord y with _ | ⟨qbfBytes, rest0⟩
-  · simp [hu] at h
+  · simp only [hu] at h; cases h
   · simp only [hu] at h
     rcases hq : decodeQBF qbfBytes with _ | ⟨qs, f⟩
-    · simp [hq] at h
+    · simp only [hq] at h; cases h
     · simp only [hq] at h
       cases rest0 with
-      | nil => simp at h
+      | nil => cases h
       | cons isPoly rest1 =>
         simp only at h
         rcases hs : takeNatField (shamirStepBits qs) rest1 with _ | ⟨stepIdx, rest2⟩
-        · simp [hs] at h
+        · simp only [hs] at h; cases h
         · simp only [hs] at h
           rcases hv : decodeNatVec qs.length (shamirWordBits f) rest2 with _ | ⟨xs, rest3⟩
-          · simp [hv] at h
+          · simp only [hv] at h; cases h
           · simp only [hv] at h
             rcases hc : takeNatField (shamirCoeffBits f) rest3 with _ | ⟨coeffIdx, rest4⟩
-            · simp [hc] at h
+            · simp only [hc] at h; cases h
             · simp only [hc] at h
               rcases hb : takeNatField (shamirBitIdxBits f) rest4 with _ | ⟨bitIdx, pad⟩
-              · simp [hb] at h
+              · simp only [hb] at h; cases h
               · simp only [hb] at h
                 split_ifs at h with hok
                 · cases h
@@ -3250,16 +3205,15 @@ theorem decodeShamirQuery_sound {y : Word} {Q : ShamirQuery} (h : decodeShamirQu
                   have hy_eq : y = encodeShamirHdr qs f isPoly stepIdx xs coeffIdx bitIdx ++
                       List.replicate pad.length false := by
                     rw [hy, hqbf, hs'.1, hv'.1, hc'.1, hb'.1, ← hpad_eq]
-                    simp [encodeShamirHdr, List.append_assoc]
+                    simp only [encodeShamirHdr, List.append_assoc, List.cons_append, List.nil_append]
                   have hhdr : (encodeShamirHdr qs f isPoly stepIdx xs coeffIdx bitIdx).length =
                       shamirHdrLen f :=
                     encodeShamirHdr_length qs f isPoly stepIdx xs hv'.2.1 coeffIdx bitIdx
                   have hlen : y.length = shamirHdrLen f + pad.length := by
                     rw [hy_eq, List.length_append, hhdr, List.length_replicate]
-                  have hpad_le : shamirHdrLen f ≤ y.length := by omega
-                  refine ⟨?_, hpad_le, hvalid⟩
+                  refine ⟨?_, hlen ▸ Nat.le_add_right _ _, hvalid⟩
                   dsimp only [encodeShamirQuery]
-                  rw [hhdr, show y.length - shamirHdrLen f = pad.length by omega]
+                  rw [hhdr, hlen, Nat.add_sub_cancel_left]
                   exact hy_eq
 
 /-- Convert `xs : List Nat` to `Fin n → Nat`. -/
@@ -3305,25 +3259,25 @@ theorem listToFinFun_listUpd {n : Nat} {xs : List Nat} (hxs : xs.length = n) (v 
       (listUpd l k val).getD idx 0 = if idx < l.length ∧ idx = k then val else l.getD idx 0 := by
     intro l
     induction l with
-    | nil => intro idx k; simp [listUpd]
+    | nil =>
+      intro idx k
+      simp only [listUpd, List.length_nil, Nat.not_lt_zero, false_and, ↓reduceIte]
     | cons a l ih =>
       intro idx k
       cases k with
       | zero =>
-        cases idx <;> simp [listUpd]
+        cases idx with
+        | zero => simp only [listUpd, List.length_cons, Nat.succ_pos, and_self, ↓reduceIte]; rfl
+        | succ idx => simp only [listUpd, Nat.succ_ne_zero, and_false, ↓reduceIte]; rfl
       | succ k =>
         cases idx with
-        | zero => simp [listUpd]
+        | zero => simp only [listUpd, Nat.zero_ne_add_one, and_false, ↓reduceIte]; rfl
         | succ idx =>
           simp only [listUpd, List.length_cons, Nat.succ_lt_succ_iff, Nat.succ_inj]
-          simpa using ih idx k
+          exact ih idx k
   have hi : i.1 < xs.length := hxs ▸ i.isLt
   rw [hgetD]
-  split_ifs with h1 h2
-  · rfl
-  · omega
-  · omega
-  · rfl
+  simp only [hi, true_and]
 
 /-- Truth-value QBF / Shamir-polynomial bit language `tvQBF` (purely `PSPACE`). -/
 def tvQBF (y : Word) : Bool :=
@@ -3367,10 +3321,10 @@ theorem bitsToNat_testBit_eq {w a : Nat} (ha : a < 2 ^ w) :
     rw [htb, hdiv]
     have hm : a % 2 = 0 ∨ a % 2 = 1 := by omega
     rcases hm with hm | hm
-    · have htb0 : a.testBit 0 = false := by simp [Nat.testBit_zero, hm]
-      simp [htb0]; omega
-    · have htb0 : a.testBit 0 = true := by simp [Nat.testBit_zero, hm]
-      simp [htb0]; omega
+    · have htb0 : a.testBit 0 = false := by rw [Nat.testBit_zero, hm]; rfl
+      simp only [htb0, Bool.false_eq_true, ↓reduceIte, Nat.zero_add]; omega
+    · have htb0 : a.testBit 0 = true := by rw [Nat.testBit_zero, hm]; rfl
+      simp only [htb0, ↓reduceIte]; omega
 
 theorem bitsToNat_congr (w : Nat) {f₁ f₂ : Nat → Bool} (h : ∀ j < w, f₁ j = f₂ j) :
     bitsToNat w f₁ = bitsToNat w f₂ := by
@@ -3388,23 +3342,20 @@ theorem evalGFPoly_eq_of_getD_eq (e : Nat) (p q : List Nat)
     induction q with
     | nil => rfl
     | cons b bs ihq =>
-      have hb0 : b = 0 := by simpa using (h 0).symm
-      have hrest : ∀ i, ([] : List Nat).getD i 0 = bs.getD i 0 := fun i => by
-        simpa using h (i + 1)
-      simp only [evalGFPoly, hb0, gfReduce_of_lt e 0 (Nat.pow_pos (by decide)), Nat.zero_xor,
+      have hb0 : b = 0 := (h 0).symm
+      have hrest : ∀ i, ([] : List Nat).getD i 0 = bs.getD i 0 := fun i => h (i + 1)
+      simp only [evalGFPoly, hb0, gfReduce_of_lt e 0 (Nat.pow_pos (Nat.succ_pos 1)), Nat.zero_xor,
         ← ihq hrest, gfMul_zero_right]
   | cons a as ihp =>
     cases q with
     | nil =>
-      have ha0 : a = 0 := by simpa using h 0
-      have hrest : ∀ i, as.getD i 0 = ([] : List Nat).getD i 0 := fun i => by
-        simpa using h (i + 1)
-      simp only [evalGFPoly, ha0, gfReduce_of_lt e 0 (Nat.pow_pos (by decide)), Nat.zero_xor,
+      have ha0 : a = 0 := h 0
+      have hrest : ∀ i, as.getD i 0 = ([] : List Nat).getD i 0 := fun i => h (i + 1)
+      simp only [evalGFPoly, ha0, gfReduce_of_lt e 0 (Nat.pow_pos (Nat.succ_pos 1)), Nat.zero_xor,
         ihp [] hrest, gfMul_zero_right]
     | cons b bs =>
-      have hab : a = b := by simpa using h 0
-      have hrest : ∀ i, as.getD i 0 = bs.getD i 0 := fun i => by
-        simpa using h (i + 1)
+      have hab : a = b := h 0
+      have hrest : ∀ i, as.getD i 0 = bs.getD i 0 := fun i => h (i + 1)
       simp only [evalGFPoly, hab, ihp bs hrest]
 
 /-- Read a degree-`≤ D` polynomial over `GF(2^wLen)` from oracle `O : Word → Bool`. -/
@@ -3500,18 +3451,18 @@ private theorem sum_map_le_of_good_bad {α : Type} (xs : List α) (isBad : α �
     (hbad : ∀ x ∈ xs, f x ≤ B₁) (hgood : ∀ x ∈ xs, isBad x = false → f x ≤ B₂) :
     (xs.map f).sum ≤ (xs.filter isBad).length * B₁ + xs.length * B₂ := by
   induction xs with
-  | nil => simp
+  | nil => exact Nat.zero_le _
   | cons x xs ih =>
-    have ih' := ih (fun z hz => hbad z (by simp [hz])) (fun z hz hnz => hgood z (by simp [hz]) hnz)
-    have hfx := hbad x (by simp)
+    have ih' := ih (fun z hz => hbad z (List.mem_cons_of_mem x hz)) (fun z hz hnz => hgood z (List.mem_cons_of_mem x hz) hnz)
+    have hfx := hbad x List.mem_cons_self
     cases hbx : isBad x
-    · have hfg := hgood x (by simp) hbx
+    · have hfg := hgood x List.mem_cons_self hbx
       simp only [List.map_cons, List.sum_cons, List.filter_cons, hbx, Bool.false_eq_true,
         ↓reduceIte, List.length_cons, Nat.succ_mul]
-      omega
+      clear * - ih' hfg; omega
     · simp only [List.map_cons, List.sum_cons, List.filter_cons, hbx, ↓reduceIte,
         List.length_cons, Nat.succ_mul]
-      omega
+      clear * - ih' hfx; omega
 
 private theorem sum_map_mul_right {α : Type} (xs : List α) (f : α → Nat) (c : Nat) :
     (xs.map fun x => f x * c).sum = (xs.map f).sum * c := by
@@ -3522,16 +3473,21 @@ private theorem sum_map_mul_right {α : Type} (xs : List α) (f : α → Nat) (c
 
 private theorem drop_drop_succ_eq {α : Type} :
     ∀ (l : List α) (k : Nat) (x : α) (rest : List α),
-      l.drop k = x :: rest → l.drop (k + 1) = rest ∧ ∃ hk : k < l.length, l[k]'hk = x
-  | [], _, _, _, h => by simp at h
-  | a :: as, 0, x, rest, h => by
-    simp only [List.drop_zero, List.cons.injEq] at h
-    rcases h with ⟨rfl, rfl⟩
-    exact ⟨rfl, Nat.succ_pos _, rfl⟩
-  | _ :: as, k + 1, x, rest, h => by
-    simp only [List.drop_succ_cons] at h ⊢
-    obtain ⟨hd, hk, hget⟩ := drop_drop_succ_eq as k x rest h
-    exact ⟨hd, Nat.succ_lt_succ hk, hget⟩
+      l.drop k = x :: rest → l.drop (k + 1) = rest ∧ ∃ hk : k < l.length, l[k]'hk = x := by
+  intro l
+  induction l with
+  | nil => intro _ _ _ h; simp only [List.drop_nil] at h; cases h
+  | cons a as ih =>
+    intro k x rest h
+    cases k with
+    | zero =>
+      simp only [List.drop_zero, List.cons.injEq] at h
+      rcases h with ⟨rfl, rfl⟩
+      exact ⟨rfl, Nat.succ_pos _, rfl⟩
+    | succ k =>
+      simp only [List.drop_succ_cons] at h ⊢
+      obtain ⟨hd, hk, hget⟩ := ih k x rest h
+      exact ⟨hd, Nat.succ_lt_succ hk, hget⟩
 
 private theorem shamirOpStepOk_iff {n : Nat} (e : Nat) (op : ShamirOp) (rest : List ShamirOp)
     (f : FiniteSearch.Formula n) {xs : List Nat} (hxs : xs.length = n) (claim : Nat) (p : List Nat)
@@ -3618,12 +3574,16 @@ private theorem shamirLoopCheck_complete {padLen : Nat} {qs : List Bool}
       xs.length = qs.length →
       (∀ x ∈ xs, x < 2 ^ shamirWordBits f) →
       claim = evalOps (shamirExp f) rem f (listToFinFun xs) →
-      shamirLoopCheck padLen qs f O stepIdx rem xs claim r = true
-  | [], _, xs, claim, _, _, _, _, hclaim => by
+      shamirLoopCheck padLen qs f O stepIdx rem xs claim r = true := by
+  intro rem
+  induction rem with
+  | nil =>
+    intro _ xs claim _ _ _ _ hclaim
     unfold shamirLoopCheck
     simp only [evalOps] at hclaim ⊢
     exact decide_eq_true hclaim
-  | op :: rest, stepIdx, xs, claim, r, hrem, hxs_len, hxs_lt, hclaim => by
+  | cons op rest ih =>
+    intro stepIdx xs claim r hrem hxs_len hxs_lt hclaim
     obtain ⟨hdrop, hstep, hget⟩ := drop_drop_succ_eq (shamirOps qs) stepIdx op rest hrem.symm
     let e := shamirExp f
     let wLen := serretDeg e
@@ -3631,7 +3591,7 @@ private theorem shamirLoopCheck_complete {padLen : Nat} {qs : List Bool}
     let truePoly := evalOpsGFPoly e rest f (listToFinFun xs) op.var
     have hgetD : ∀ i, p.getD i 0 = truePoly.getD i 0 := by
       have htmp := readPolyFromOracle_eq_truePoly hO hpad hstep hxs_len hxs_lt
-      simpa [p, truePoly, hget, ← hdrop] using htmp
+      simpa only [p, truePoly, hget, ← hdrop] using htmp
     have hpeval : ∀ T < 2 ^ wLen, evalGFPoly e p T = evalOps e rest f (finUpd (listToFinFun xs) op.var T) := by
       intro T hT
       rw [evalGFPoly_eq_of_getD_eq e p truePoly hgetD T]
@@ -3640,17 +3600,13 @@ private theorem shamirLoopCheck_complete {padLen : Nat} {qs : List Bool}
       (shamirOpStepOk_iff e op rest f hxs_len claim p
         (hpeval 0 (Nat.pow_pos (by decide)))
         (hpeval 1 (one_lt_serretPow e))).mpr hclaim.symm
-    unfold shamirLoopCheck
-    dsimp only
-    rw [h01]
-    simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-    have hrVal_lt : wordToNat (r.take wLen) < 2 ^ wLen := by
-      have ht : (r.take wLen).length ≤ wLen := List.length_take_le _ _
-      exact lt_of_lt_of_le (wordToNat_lt _) (Nat.pow_le_pow_right (by decide) ht)
-    refine shamirLoopCheck_complete hO hpad rest (stepIdx + 1)
-      (listUpd xs op.var (wordToNat (r.take wLen))) (evalGFPoly e p (wordToNat (r.take wLen)))
-      (r.drop wLen) hdrop.symm (by rw [listUpd_length]; exact hxs_len)
-      (listUpd_mem_lt hxs_lt hrVal_lt _) ?_
+    unfold shamirLoopCheck; dsimp only
+    rw [h01]; simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+    have hrVal_lt : wordToNat (r.take wLen) < 2 ^ wLen :=
+      lt_of_lt_of_le (wordToNat_lt _) (Nat.pow_le_pow_right (by decide) (List.length_take_le _ _))
+    refine ih (stepIdx + 1) (listUpd xs op.var (wordToNat (r.take wLen)))
+      (evalGFPoly e p (wordToNat (r.take wLen))) (r.drop wLen) hdrop.symm
+      (by rw [listUpd_length]; exact hxs_len) (listUpd_mem_lt hxs_lt hrVal_lt _) ?_
     rw [listToFinFun_listUpd hxs_len]
     exact hpeval _ hrVal_lt
 
@@ -3727,14 +3683,17 @@ private theorem shamirLoopCheck_sound {padLen : Nat} {qs : List Bool}
       rem.length * shamirWordBits f ≤ mr →
       ((wordsOfLen mr).filter fun r =>
         shamirLoopCheck padLen qs f O stepIdx rem xs claim r).length * 2 ^ shamirWordBits f ≤
-          rem.length * max 2 f.mass * 2 ^ mr
-  | [], stepIdx, xs, claim, _, _, _, _, hne, _ => by
-    have hf : ∀ r, shamirLoopCheck padLen qs f O stepIdx [] xs claim r = false := fun r => by
-      unfold shamirLoopCheck
-      simp only [evalOps] at hne ⊢
-      exact decide_eq_false hne
-    simp [hf]
-  | op :: rest, stepIdx, xs, claim, mr, hrem, hxs_len, hxs_lt, hne, hmr => by
+          rem.length * max 2 f.mass * 2 ^ mr := by
+  intro rem
+  induction rem with
+  | nil =>
+    intro stepIdx xs claim mr _ _ _ hne _
+    have hnil : (wordsOfLen mr).filter (fun r => shamirLoopCheck padLen qs f O stepIdx [] xs claim r) = [] :=
+      List.filter_eq_nil_iff.mpr fun r _ => by
+        unfold shamirLoopCheck; simp only [evalOps] at hne ⊢; rw [decide_eq_false hne]; exact Bool.false_ne_true
+    rw [hnil, List.length_nil, Nat.zero_mul]; exact Nat.zero_le _
+  | cons op rest ih =>
+    intro stepIdx xs claim mr hrem hxs_len hxs_lt hne hmr
     obtain ⟨hdrop, hstep, hget⟩ := drop_drop_succ_eq (shamirOps qs) stepIdx op rest hrem.symm
     let e := shamirExp f
     let wLen := shamirWordBits f
@@ -3743,15 +3702,12 @@ private theorem shamirLoopCheck_sound {padLen : Nat} {qs : List Bool}
     by_cases hok : shamirOpStepOk e op xs claim p
     · let truePoly := evalOpsGFPoly e rest f (listToFinFun xs) op.var
       have hdeg : opDegBound rest f op.var ≤ D := by
-        rw [← hget, ← hdrop]
-        exact shamirOps_deg_le qs f stepIdx hstep
+        rw [← hget, ← hdrop]; exact shamirOps_deg_le qs f stepIdx hstep
       have hTlen : truePoly.length ≤ D + 1 :=
         le_trans (evalOpsGFPoly_length_le e rest f (listToFinFun xs) op.var) (Nat.succ_le_succ hdeg)
-      have hPlen : p.length ≤ D + 1 := by
-        rw [readPolyFromOracle_length]
+      have hPlen : p.length ≤ D + 1 := by rw [readPolyFromOracle_length]
       have hPmem : ∀ c ∈ p, c < 2 ^ wLen := readPolyFromOracle_mem_lt _ _ _ _ _ _
-      have hTmem : ∀ c ∈ truePoly, c < 2 ^ wLen :=
-        evalOpsGFPoly_mem_lt e rest f (listToFinFun xs) op.var
+      have hTmem : ∀ c ∈ truePoly, c < 2 ^ wLen := evalOpsGFPoly_mem_lt e rest f (listToFinFun xs) op.var
       have hdiff : ∃ i, p.getD i 0 ≠ truePoly.getD i 0 := by
         by_contra hsame
         have hsame' : ∀ i, p.getD i 0 = truePoly.getD i 0 := fun i => by
@@ -3761,18 +3717,15 @@ private theorem shamirLoopCheck_sound {padLen : Nat} {qs : List Bool}
           rw [evalGFPoly_eq_of_getD_eq e p truePoly hsame' T]
           exact evalOpsGFPoly_eval e rest f (listToFinFun xs) op.var T hT
         have heq := (shamirOpStepOk_iff e op rest f hxs_len claim p
-          (hpeval 0 (Nat.pow_pos (by decide)))
-          (hpeval 1 (one_lt_serretPow e))).mp hok
+          (hpeval 0 (Nat.pow_pos (by decide))) (hpeval 1 (one_lt_serretPow e))).mp hok
         exact hne heq.symm
       have hrootsW := shamir_step_rootsW_le e D p truePoly hPlen hTlen hPmem hTmem hdiff
       have hmr' : rest.length * wLen + wLen ≤ mr := by
         have h' : (op :: rest).length * wLen ≤ mr := hmr
-        simp only [List.length_cons, Nat.succ_mul] at h'
-        exact h'
+        simp only [List.length_cons, Nat.succ_mul] at h'; exact h'
       have hmr_split : wLen + (mr - wLen) = mr := by omega
       have hmr_rest : rest.length * wLen ≤ mr - wLen := by omega
-      let stepP : Word → Bool := fun r =>
-        shamirLoopCheck padLen qs f O stepIdx (op :: rest) xs claim r
+      let stepP : Word → Bool := fun r => shamirLoopCheck padLen qs f O stepIdx (op :: rest) xs claim r
       let isBad : Word → Bool := fun r₀ =>
         evalGFPoly e p (wordToNat r₀) == evalGFPoly e truePoly (wordToNat r₀)
       have hgood : ∀ r₀ ∈ wordsOfLen wLen, isBad r₀ = false →
@@ -3786,44 +3739,38 @@ private theorem shamirLoopCheck_sound {padLen : Nat} {qs : List Bool}
             shamirLoopCheck padLen qs f O (stepIdx + 1) rest
               (listUpd xs op.var (wordToNat r₀)) (evalGFPoly e p (wordToNat r₀)) r' := fun r' => by
           change shamirLoopCheck padLen qs f O stepIdx (op :: rest) xs claim (r₀ ++ r') = _
-          conv_lhs =>
-            unfold shamirLoopCheck
-            dsimp only
-          rw [hok]
-          simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+          conv_lhs => unfold shamirLoopCheck; dsimp only
+          rw [hok]; simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
           rw [List.take_left' hr₀_len', List.drop_left' hr₀_len']
         simp_rw [hstep_eq]
         have hneq_next : evalGFPoly e p (wordToNat r₀) ≠
             evalOps (shamirExp f) rest f (listToFinFun (listUpd xs op.var (wordToNat r₀))) := by
           rw [listToFinFun_listUpd hxs_len, ← evalOpsGFPoly_eval e rest f (listToFinFun xs) op.var (wordToNat r₀) hr₀_lt]
-          simpa [isBad, beq_iff_eq] using hnot
-        exact shamirLoopCheck_sound O rest (stepIdx + 1) (listUpd xs op.var (wordToNat r₀))
+          simpa only [isBad, beq_eq_false_iff_ne] using hnot
+        exact ih (stepIdx + 1) (listUpd xs op.var (wordToNat r₀))
           (evalGFPoly e p (wordToNat r₀)) (mr - wLen) hdrop.symm (by rw [listUpd_length]; exact hxs_len)
           (listUpd_mem_lt hxs_lt hr₀_lt _) hneq_next hmr_rest
       simpa only [List.length_cons, Nat.add_comm rest.length 1] using
         shamir_step_sum_bound wLen mr rest.length D stepP isBad hmr_split hrootsW hgood
-    · have hf : ∀ r : Word, shamirLoopCheck padLen qs f O stepIdx (op :: rest) xs claim r = false :=
-        fun r => by
-          unfold shamirLoopCheck
-          dsimp only
-          rw [Bool.eq_false_iff.mpr hok]
-          rfl
-      simp [hf]
+    · have hnil : (wordsOfLen mr).filter (fun r => shamirLoopCheck padLen qs f O stepIdx (op :: rest) xs claim r) = [] :=
+        List.filter_eq_nil_iff.mpr fun r _ => by
+          unfold shamirLoopCheck; dsimp only; rw [Bool.eq_false_iff.mpr hok]; exact Bool.false_ne_true
+      rw [hnil, List.length_nil, Nat.zero_mul]; exact Nat.zero_le _
 
 private theorem formula_mass_le_encodeBody_length :
-    ∀ {n : Nat} (f : FiniteSearch.Formula n), f.mass ≤ (SATCertificate.encodeBody f).length
-  | _, .falsum => by simp [FiniteSearch.Formula.mass, SATCertificate.encodeBody]
-  | _, .var i => by simp [FiniteSearch.Formula.mass, SATCertificate.encodeBody, SATCertificate.unary_length]
-  | _, .conj a b => by
-    have ha := formula_mass_le_encodeBody_length a
-    have hb := formula_mass_le_encodeBody_length b
-    simp only [FiniteSearch.Formula.mass, SATCertificate.encodeBody, List.length_append, List.length_cons]
-    omega
-  | _, .neg a => by
-    have ha := formula_mass_le_encodeBody_length a
-    simp only [FiniteSearch.Formula.mass, SATCertificate.encodeBody, List.length_append]
-    simp only [List.length_cons, List.length_nil]
-    omega
+    ∀ {n : Nat} (f : FiniteSearch.Formula n), f.mass ≤ (SATCertificate.encodeBody f).length := by
+  intro n f
+  induction f with
+  | falsum => exact Nat.le_succ 1
+  | var i =>
+    simp only [FiniteSearch.Formula.mass, SATCertificate.encodeBody, List.length_append,
+      List.length_cons, List.length_nil, SATCertificate.unary_length]; omega
+  | conj a b ha hb =>
+    simp only [FiniteSearch.Formula.mass, SATCertificate.encodeBody, List.length_append,
+      List.length_cons]; omega
+  | neg a ha =>
+    simp only [FiniteSearch.Formula.mass, SATCertificate.encodeBody, List.length_append,
+      List.length_cons, List.length_nil]; omega
 
 private theorem succ_le_two_pow_local (n : Nat) : n + 1 ≤ 2 ^ (n + 1) := by
   induction n with
@@ -3911,7 +3858,7 @@ theorem tvQBF_instanceCheckable :
   · intro htv C hwf hvc hcomp r hr
     simp only [shamirSelfCheck, decide_eq_true hwf, decide_eq_true hvc, Bool.true_and]
     rcases hQ : decodeShamirQuery y with _ | Q
-    · simp [tvQBF, hQ] at htv
+    · simp only [tvQBF, hQ] at htv; exact absurd htv Bool.noConfusion
     · obtain ⟨_, hpad, hvalid⟩ := decodeShamirQuery_sound hQ
       rcases hvalid with ⟨hxs_len, hxs_lt, hv_rest⟩
       unfold shamirCheckWithOracle
@@ -3922,7 +3869,7 @@ theorem tvQBF_instanceCheckable :
       · simp only [Bool.not_false, ↓reduceIte] at htv ⊢
         simp only [tvQBF, hQ, hp, Bool.not_false, ↓reduceIte] at htv
         refine shamirLoopCheck_complete hcomp_pad hpad (shamirOps Q.qs) 0
-          (List.replicate Q.qs.length 0) 1 r rfl (by simp) (fun _ h => by
+          (List.replicate Q.qs.length 0) 1 r rfl (List.length_replicate) (fun _ h => by
             rcases List.mem_replicate.mp h with ⟨_, rfl⟩; exact Nat.pow_pos (by decide)) ?_
         have hfun : ∀ xs : Fin Q.qs.length → Nat,
             evalOps (shamirExp Q.f) (shamirOps Q.qs) Q.f xs = if evalQBF Q.qs Q.f then 1 else 0 :=
@@ -3961,9 +3908,10 @@ theorem tvQBF_instanceCheckable :
         exact evalOpsGFPoly_eval e (ops.drop (Q.stepIdx + 1)) Q.f (listToFinFun Q.xs) v _ hrVal_lt
   · intro htv C
     rcases hQ : decodeShamirQuery y with _ | Q
-    · have hf : ∀ r : Word, shamirSelfCheck y C r = false := fun r => by
-        simp [shamirSelfCheck, shamirCheckWithOracle, hQ]
-      simp [hf]
+    · have hnil : (wordsOfLen mr).filter (fun r => shamirSelfCheck y C r) = [] :=
+        List.filter_eq_nil_iff.mpr fun r _ => by
+          simp only [shamirSelfCheck, shamirCheckWithOracle, hQ, Bool.and_false]; exact Bool.false_ne_true
+      rw [hnil, List.length_nil]; exact Nat.zero_le _
     · obtain ⟨_, _, hvalid⟩ := decodeShamirQuery_sound hQ
       rcases hvalid with ⟨hxs_len, hxs_lt, hv_rest⟩
       have hmr_bound : (shamirOps Q.qs).length * shamirWordBits Q.f ≤ mr :=
@@ -3991,7 +3939,7 @@ theorem tvQBF_instanceCheckable :
             rfl
           simp_rw [hcheck_eq]
           refine shamirLoopCheck_sound (evalPure C) ops 0 (List.replicate Q.qs.length 0) 1 mr
-            rfl (by simp) (fun _ h => by
+            rfl (List.length_replicate) (fun _ h => by
               rcases List.mem_replicate.mp h with ⟨_, rfl⟩; exact Nat.pow_pos (by decide))
             ?_ hmr_bound
           rw [evalOps_shamirOps_eq_evalQBF, htv]
@@ -4259,9 +4207,8 @@ theorem eval_fAtMostOne {V : Nat} (w : Nat) (x : Nat → FiniteSearch.Formula V)
     subst hfeq
     simp only [FiniteSearch.Formula.eval]
     cases hj : (x j).eval τ
-    · simp
-    · have hi := h i j hji hiw hj
-      simp [hi]
+    · rfl
+    · rw [h i j hji hiw hj]; rfl
 
 theorem eval_fExactOne {V : Nat} (w : Nat) (x : Nat → FiniteSearch.Formula V) (τ : Fin V → Bool) :
     (fExactOne w x).eval τ = true ↔
@@ -4269,23 +4216,21 @@ theorem eval_fExactOne {V : Nat} (w : Nat) (x : Nat → FiniteSearch.Formula V) 
   simp only [fExactOne, FiniteSearch.Formula.eval, Bool.and_eq_true, eval_fOrList,
     eval_fAtMostOne, List.mem_map, List.mem_range]
   constructor
-  · rintro ⟨⟨g, ⟨i, hiw, rfl⟩, hxi⟩, hamo⟩
+  · rintro ⟨⟨_, ⟨i, hiw, rfl⟩, hxi⟩, hamo⟩
     refine ⟨i, hiw, fun j hjw => ?_⟩
     rcases Nat.lt_trichotomy j i with hji | rfl | hij
-    · simp [Nat.ne_of_lt hji]
-      by_contra hjt
-      have := hamo i j hji hiw (by simpa using hjt)
-      simp [this] at hxi
-    · simp [hxi]
-    · simp [Nat.ne_of_gt hij]
-      exact hamo j i hij hjw hxi
+    · rw [decide_eq_false (Nat.ne_of_lt hji)]
+      cases hjt : (x j).eval τ
+      · rfl
+      · have := hamo i j hji hiw hjt; rw [this] at hxi; exact absurd hxi Bool.noConfusion
+    · rw [hxi, decide_eq_true rfl]
+    · rw [decide_eq_false (Nat.ne_of_gt hij)]; exact hamo j i hij hjw hxi
   · rintro ⟨i, hiw, huniq⟩
-    refine ⟨⟨x i, ⟨i, hiw, rfl⟩, by simpa using huniq i hiw⟩, fun i' j' hj'i' hi'w hj't => ?_⟩
+    refine ⟨⟨x i, ⟨i, hiw, rfl⟩, (huniq i hiw).trans (decide_eq_true rfl)⟩, fun i' j' hj'i' hi'w hj't => ?_⟩
     have hi'eq := huniq i' hi'w
     have hj'eq := huniq j' (Nat.lt_trans hj'i' hi'w)
-    rw [hj'eq, decide_eq_true_eq] at hj't
-    subst hj't
-    simp [hi'eq, Nat.ne_of_gt hj'i']
+    rw [hj'eq, decide_eq_true_eq] at hj't; subst hj't
+    exact hi'eq.trans (decide_eq_false (Nat.ne_of_gt hj'i'))
 
 theorem mass_fExactOne_le {V : Nat} (w : Nat) (x : Nat → FiniteSearch.Formula V) (B : Nat)
     (hx : ∀ i < w, (x i).mass ≤ B) :
@@ -4409,32 +4354,56 @@ private theorem ripple_complete_step (a₁ a₂ P : Nat) (b₁ b₂ c₀ : Bool)
       xor (xor b₁ b₂) c₀) ∧
     (decide (2 * P ≤ (a₁ + if b₁ then P else 0) + (a₂ + if b₂ then P else 0)) =
       ((b₁ && b₂) || (xor b₁ b₂ && c₀))) := by
-  let sum := (a₁ + if b₁ then P else 0) + (a₂ + if b₂ then P else 0)
-  have hlt : sum < 2 * (2 * P) := by dsimp only [sum]; cases b₁ <;> cases b₂ <;> simp <;> omega
-  have hmod : sum % (2 * P) = if sum < 2 * P then sum else sum - 2 * P := by
-    split_ifs with hs
-    · exact Nat.mod_eq_of_lt hs
-    · rw [Nat.mod_eq_sub_mod (Nat.le_of_not_lt hs), Nat.mod_eq_of_lt (by omega)]
-  rw [hmod]
-  dsimp only [sum]
   subst hc₀
-  cases b₁ <;> cases b₂ <;> by_cases hc : P ≤ a₁ + a₂ <;> simp [hc] <;> split_ifs <;> omega
+  have hs : a₁ + a₂ < 2 * P := by omega
+  have hmid : ∀ x, x = a₁ + a₂ + P →
+      decide (P ≤ x % (2 * P)) = !decide (P ≤ a₁ + a₂) ∧ decide (2 * P ≤ x) = decide (P ≤ a₁ + a₂) := by
+    rintro _ rfl
+    by_cases hc : P ≤ a₁ + a₂
+    · have hmod : (a₁ + a₂ + P) % (2 * P) = a₁ + a₂ - P := by
+        rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]; omega
+      rw [hmod, decide_eq_true hc, decide_eq_false (by omega), decide_eq_true (by omega)]; exact ⟨rfl, rfl⟩
+    · rw [Nat.mod_eq_of_lt (by omega), decide_eq_false hc, decide_eq_true (by omega), decide_eq_false (by omega)]
+      exact ⟨rfl, rfl⟩
+  cases b₁ <;> cases b₂
+  · simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero, Bool.xor_false, Bool.false_xor,
+      Bool.false_and, Bool.false_or]
+    rw [Nat.mod_eq_of_lt hs, decide_eq_false (Nat.not_le_of_gt hs)]; exact ⟨rfl, rfl⟩
+  · simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero, Bool.false_xor, Bool.true_xor,
+      Bool.false_and, Bool.true_and, Bool.false_or]
+    exact hmid _ (Nat.add_assoc a₁ a₂ P).symm
+  · simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero, Bool.xor_false, Bool.true_xor,
+      Bool.and_false, Bool.true_and, Bool.false_or]
+    exact hmid _ (Nat.add_right_comm a₁ P a₂)
+  · simp only [↓reduceIte, Bool.xor_self, Bool.false_xor, Bool.true_and, Bool.true_or]
+    have hsum : (a₁ + P) + (a₂ + P) = (a₁ + a₂) + 2 * P := by omega
+    rw [hsum, Nat.add_mod_right, Nat.mod_eq_of_lt hs, decide_eq_true (Nat.le_add_left _ _)]; exact ⟨rfl, rfl⟩
 
 private theorem cmpConst_step_odd (bx0 : Bool) (rest s : Nat) (hs : s % 2 = 1) :
     (decide (rest < s / 2) || (decide (rest ≤ s / 2) && !bx0)) =
       decide ((if bx0 then 1 else 0) + 2 * rest < s) ∧
     decide (rest ≤ s / 2) = decide ((if bx0 then 1 else 0) + 2 * rest ≤ s) := by
-  constructor
-  · cases bx0 <;> by_cases hb1 : rest < s / 2 <;> by_cases hb2 : rest ≤ s / 2 <;> simp [hb1, hb2] <;> omega
-  · cases bx0 <;> by_cases hb2 : rest ≤ s / 2 <;> simp [hb2] <;> omega
+  cases bx0
+  · refine ⟨Bool.eq_iff_iff.mpr ?_, Bool.eq_iff_iff.mpr ?_⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte, Bool.not_false, Bool.and_true, Bool.or_eq_true, decide_eq_true_eq]
+      exact ⟨fun h => by rcases h with h | h <;> omega, fun h => Or.inr (by omega)⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte, decide_eq_true_eq]
+      exact ⟨fun h => by omega, fun h => by omega⟩
+  · simp only [↓reduceIte, Bool.not_true, Bool.and_false, Bool.or_false, decide_eq_decide]
+    exact ⟨⟨fun h => by omega, fun h => by omega⟩, ⟨fun h => by omega, fun h => by omega⟩⟩
 
 private theorem cmpConst_step_even (bx0 : Bool) (rest s : Nat) (hs : s % 2 = 0) :
     decide (rest < s / 2) = decide ((if bx0 then 1 else 0) + 2 * rest < s) ∧
     (decide (rest < s / 2) || (decide (rest ≤ s / 2) && !bx0)) =
       decide ((if bx0 then 1 else 0) + 2 * rest ≤ s) := by
-  constructor
-  · cases bx0 <;> by_cases hb1 : rest < s / 2 <;> simp [hb1] <;> omega
-  · cases bx0 <;> by_cases hb1 : rest < s / 2 <;> by_cases hb2 : rest ≤ s / 2 <;> simp [hb1, hb2] <;> omega
+  cases bx0
+  · refine ⟨Bool.eq_iff_iff.mpr ?_, Bool.eq_iff_iff.mpr ?_⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte, decide_eq_true_eq]
+      exact ⟨fun h => by omega, fun h => by omega⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte, Bool.not_false, Bool.and_true, Bool.or_eq_true, decide_eq_true_eq]
+      exact ⟨fun h => by rcases h with h | h <;> omega, fun h => Or.inr (by omega)⟩
+  · simp only [↓reduceIte, Bool.not_true, Bool.and_false, Bool.or_false, decide_eq_decide]
+    exact ⟨⟨fun h => by omega, fun h => by omega⟩, ⟨fun h => by omega, fun h => by omega⟩⟩
 
 theorem eval_fRippleAdd {V : Nat} (B : Nat) (a b cout sum : Nat → FiniteSearch.Formula V)
     (τ : Fin V → Bool) :
@@ -4495,26 +4464,25 @@ theorem eval_fRippleAdd_complete {V : Nat} (B : Nat) (a b cout sum : Nat → Fin
   have hcin : (if k = 0 then FiniteSearch.Formula.falsum else cout (k - 1)).eval τ =
       decide (2 ^ k ≤ n₁ % 2 ^ k + n₂ % 2 ^ k) := by
     cases k with
-    | zero => simp [FiniteSearch.Formula.eval, Nat.mod_one]
+    | zero => simp only [↓reduceIte, FiniteSearch.Formula.eval, Nat.pow_zero, Nat.mod_one, Nat.add_zero]; rfl
     | succ k' =>
       simp only [Nat.succ_ne_zero, ↓reduceIte, Nat.add_sub_cancel]
       exact hc k' (Nat.lt_of_succ_lt hk)
   have hmod : ∀ x : Nat, x % 2 ^ (k + 1) = x % 2 ^ k + if x.testBit k then 2 ^ k else 0 := by
     intro x
-    have hb0 : x.testBit k = decide ((x / 2 ^ k) % 2 = 1) := by
-      simp [Nat.testBit_eq_decide_div_mod_eq]
     have h1 : (x % 2 ^ (k + 1)) / 2 ^ k = (x / 2 ^ k) % 2 := by
       rw [Nat.pow_succ, Nat.mul_comm (2 ^ k) 2, Nat.mod_mul_left_div_self]
     have h2 : (x % 2 ^ (k + 1)) % 2 ^ k = x % 2 ^ k := by
       rw [Nat.pow_succ, Nat.mul_comm (2 ^ k) 2, Nat.mod_mul_left_mod]
     have hdiv' : 2 ^ k * ((x / 2 ^ k) % 2) + x % 2 ^ k = x % 2 ^ (k + 1) := by
-      rw [← h1, ← h2]
-      exact Nat.div_add_mod (x % 2 ^ (k + 1)) (2 ^ k)
-    have hm : (x / 2 ^ k) % 2 = 0 ∨ (x / 2 ^ k) % 2 = 1 := by omega
-    rw [hb0]
-    rcases hm with hm | hm
-    · rw [hm] at hdiv'; simp [hm]; omega
-    · rw [hm] at hdiv'; simp [hm]; omega
+      rw [← h1, ← h2]; exact Nat.div_add_mod (x % 2 ^ (k + 1)) (2 ^ k)
+    rw [Nat.testBit_eq_decide_div_mod_eq]
+    rcases Nat.mod_two_eq_zero_or_one (x / 2 ^ k) with hm | hm
+    · rw [hm, Nat.mul_zero, Nat.zero_add] at hdiv'
+      simp only [hm, Nat.zero_ne_one, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_zero, hdiv']
+    · rw [hm, Nat.mul_one, Nat.add_comm] at hdiv'
+      simp only [hm, decide_true, ↓reduceIte, hdiv']
+  have h2p : 0 < 2 ^ k := Nat.pow_pos (Nat.succ_pos 1)
   have hadd_bit : ((n₁ + n₂).testBit k =
       xor (xor (n₁.testBit k) (n₂.testBit k)) (decide (2 ^ k ≤ n₁ % 2 ^ k + n₂ % 2 ^ k))) ∧
       (decide (2 ^ (k + 1) ≤ n₁ % 2 ^ (k + 1) + n₂ % 2 ^ (k + 1)) =
@@ -4524,13 +4492,12 @@ theorem eval_fRippleAdd_complete {V : Nat} (B : Nat) (a b cout sum : Nat → Fin
       Nat.add_mod n₁ n₂ _
     have hsum_bit : (n₁ + n₂).testBit k = decide (2 ^ k ≤ (n₁ % 2 ^ (k + 1) + n₂ % 2 ^ (k + 1)) % 2 ^ (k + 1)) := by
       have htb := hmod (n₁ + n₂)
-      have hlt_pow : (n₁ + n₂) % 2 ^ k < 2 ^ k := Nat.mod_lt _ (Nat.pow_pos (by decide))
       rw [← hsum_mod, htb]
-      exact testBit_eq_decide_pow_le ((n₁ + n₂) % 2 ^ k) (2 ^ k) ((n₁ + n₂).testBit k) hlt_pow
+      exact testBit_eq_decide_pow_le ((n₁ + n₂) % 2 ^ k) (2 ^ k) ((n₁ + n₂).testBit k) (Nat.mod_lt _ h2p)
     have h1 := hmod n₁
     have h2 := hmod n₂
-    have hm1 : n₁ % 2 ^ k < 2 ^ k := Nat.mod_lt _ (Nat.pow_pos (by decide))
-    have hm2 : n₂ % 2 ^ k < 2 ^ k := Nat.mod_lt _ (Nat.pow_pos (by decide))
+    have hm1 : n₁ % 2 ^ k < 2 ^ k := Nat.mod_lt _ h2p
+    have hm2 : n₂ % 2 ^ k < 2 ^ k := Nat.mod_lt _ h2p
     rw [hsum_bit, h1, h2, Nat.pow_succ, Nat.mul_comm (2 ^ k) 2]
     exact ripple_complete_step (n₁ % 2 ^ k) (n₂ % 2 ^ k) (2 ^ k)
       (n₁.testBit k) (n₂.testBit k) (decide (2 ^ k ≤ n₁ % 2 ^ k + n₂ % 2 ^ k)) hm1 hm2 rfl
@@ -4643,17 +4610,13 @@ def stripOracleCircuit (C : OracleCircuit.Circuit) : OracleCircuit.Circuit :=
 
 theorem stripOracleCircuit_wellFormed {C : OracleCircuit.Circuit} (hwf : C.WellFormed) :
     (stripOracleCircuit C).WellFormed := by
-  refine ⟨by simp [stripOracleCircuit, hwf.1], fun ⟨i, hi⟩ => ?_⟩
+  refine ⟨by simp only [stripOracleCircuit, List.length_map]; exact hwf.1, fun ⟨i, hi⟩ => ?_⟩
   simp only [stripOracleCircuit, List.length_map] at hi
   simp only [stripOracleCircuit, List.getElem_map]
   have hvi := hwf.2 ⟨i, hi⟩
   cases hg : C.gates[i] with
-  | falsum => rfl
-  | verum => rfl
-  | input idx => simp [stripOracleGate, OracleCircuit.Gate.valid]; simp [hg, OracleCircuit.Gate.valid] at hvi; exact hvi
-  | neg src => simp [stripOracleGate, OracleCircuit.Gate.valid]; simp [hg, OracleCircuit.Gate.valid] at hvi; exact hvi
-  | conj l r => simp [stripOracleGate, OracleCircuit.Gate.valid]; simp [hg, OracleCircuit.Gate.valid] at hvi; exact hvi
-  | oracle _ => rfl
+  | falsum | verum | oracle _ => rfl
+  | input _ | neg _ | conj _ _ => rw [hg] at hvi; exact hvi
 
 theorem encodeGate_stripOracleGate_length_le (g : OracleCircuit.Gate) :
     (OracleCircuit.encodeGate (stripOracleGate g)).length ≤ (OracleCircuit.encodeGate g).length := by
@@ -4754,31 +4717,38 @@ private theorem evalGates_prefix_eq (A : Word → Bool) (z : Word) (gs : List Or
 private theorem evalGates_getElem (A : Word → Bool) (z : Word) :
     ∀ (gs : List OracleCircuit.Gate) (acc : List Bool) (t : Nat) (ht : t < gs.length),
       OracleCircuit.lookup (OracleCircuit.evalGates A z gs acc) (acc.length + t) =
-        (gs[t]'ht).eval A z ((OracleCircuit.evalGates A z gs acc).take (acc.length + t))
-  | [], _, _, ht => absurd ht (Nat.not_lt_zero _)
-  | g :: gs, acc, 0, _ => by
-    simp only [Nat.add_zero, List.getElem_cons_zero, OracleCircuit.evalGates]
-    have hlt : acc.length < (acc ++ [g.eval A z acc]).length := by simp
-    rw [evalGates_prefix_eq A z gs _ hlt]
-    have hl : OracleCircuit.lookup (acc ++ [g.eval A z acc]) acc.length = g.eval A z acc := by
-      simp [OracleCircuit.lookup]
-    have htake : (OracleCircuit.evalGates A z gs (acc ++ [g.eval A z acc])).take acc.length = acc := by
-      refine List.ext_getElem ?_ fun i hi1 hi2 => ?_
-      · simp [evalGates_length]; omega
-      · have hilt : i < (acc ++ [g.eval A z acc]).length := by simp; omega
-        have heglt : i < (OracleCircuit.evalGates A z gs (acc ++ [g.eval A z acc])).length := by
-          rw [evalGates_length]; simp; omega
-        have heq := evalGates_prefix_eq A z gs (acc ++ [g.eval A z acc]) hilt
-        simp only [OracleCircuit.lookup, List.getElem?_eq_getElem heglt, List.getElem?_eq_getElem hilt,
-          Option.getD_some, List.getElem_append_left hi2] at heq
-        simpa [List.getElem_take] using heq
-    rw [hl, htake]
-  | g :: gs, acc, t + 1, ht => by
-    simp only [List.getElem_cons_succ, OracleCircuit.evalGates]
-    have ih := evalGates_getElem A z gs (acc ++ [g.eval A z acc]) t (Nat.lt_of_succ_lt_succ ht)
-    have hlen : (acc ++ [g.eval A z acc]).length = acc.length + 1 := by simp
-    rw [hlen, Nat.add_assoc, Nat.add_comm 1 t] at ih
-    exact ih
+        (gs[t]'ht).eval A z ((OracleCircuit.evalGates A z gs acc).take (acc.length + t)) := by
+  intro gs
+  induction gs with
+  | nil => intro _ _ ht; exact absurd ht (Nat.not_lt_zero _)
+  | cons g gs ih =>
+    intro acc t ht
+    have hlen : (acc ++ [g.eval A z acc]).length = acc.length + 1 := by
+      simp only [List.length_append, List.length_cons, List.length_nil]
+    cases t with
+    | zero =>
+      simp only [Nat.add_zero, List.getElem_cons_zero, OracleCircuit.evalGates]
+      have hlt : acc.length < (acc ++ [g.eval A z acc]).length := by rw [hlen]; exact Nat.lt_succ_self _
+      rw [evalGates_prefix_eq A z gs _ hlt]
+      have hl : OracleCircuit.lookup (acc ++ [g.eval A z acc]) acc.length = g.eval A z acc := by
+        simp only [OracleCircuit.lookup, List.getElem?_eq_getElem hlt, Option.getD_some,
+          List.getElem_append_right (Nat.le_refl _), Nat.sub_self, List.getElem_cons_zero]
+      have htake : (OracleCircuit.evalGates A z gs (acc ++ [g.eval A z acc])).take acc.length = acc := by
+        refine List.ext_getElem ?_ fun i hi1 hi2 => ?_
+        · simp only [List.length_take, evalGates_length, hlen]; omega
+        · have hilt : i < (acc ++ [g.eval A z acc]).length := by rw [hlen]; omega
+          have heglt : i < (OracleCircuit.evalGates A z gs (acc ++ [g.eval A z acc])).length := by
+            rw [evalGates_length, hlen]; omega
+          have heq := evalGates_prefix_eq A z gs (acc ++ [g.eval A z acc]) hilt
+          simp only [OracleCircuit.lookup, List.getElem?_eq_getElem heglt, List.getElem?_eq_getElem hilt,
+            Option.getD_some, List.getElem_append_left hi2] at heq
+          rw [List.getElem_take]; exact heq
+      rw [hl, htake]
+    | succ t =>
+      simp only [List.getElem_cons_succ, OracleCircuit.evalGates]
+      have ih' := ih (acc ++ [g.eval A z acc]) t (Nat.lt_of_succ_lt_succ ht)
+      rw [hlen, Nat.add_assoc, Nat.add_comm 1 t] at ih'
+      exact ih'
 
 theorem evalGates_gate_agree {C : OracleCircuit.Circuit} (hwf : C.WellFormed)
     (hz_no_oracle : ∀ g ∈ C.gates, match g with | .oracle _ => False | _ => True)
@@ -4983,33 +4953,33 @@ def varTableSynthFormula (m S : Nat) : FiniteSearch.Formula (synthVarCount m S) 
 /-! ### Soundness & Completeness of `varTableSynthFormula` -/
 
 private theorem wordPos_lt_length_of_mem :
-    ∀ {ws : List Word} {z : Word}, z ∈ ws → wordPos ws z < ws.length
-  | [], _, hz => by simp at hz
-  | w :: ws, z, hz => by
+    ∀ {ws : List Word} {z : Word}, z ∈ ws → wordPos ws z < ws.length := by
+  intro ws
+  induction ws with
+  | nil => intro _ hz; exact absurd hz List.not_mem_nil
+  | cons w ws ih =>
+    intro z hz
     simp only [wordPos, List.length_cons]
     by_cases hzw : z = w
-    · simp [hzw]
+    · simp only [hzw, ↓reduceIte]; exact Nat.succ_pos _
     · simp only [hzw, ↓reduceIte]
-      have hz' : z ∈ ws := by
-        rcases List.mem_cons.mp hz with rfl | hmem
-        · exact absurd rfl hzw
-        · exact hmem
-      have hlt := wordPos_lt_length_of_mem hz'
-      omega
+      rcases List.mem_cons.mp hz with rfl | hmem
+      · exact absurd rfl hzw
+      · exact Nat.succ_lt_succ (ih hmem)
 
 private theorem wordPos_getElem_eq_of_mem :
     ∀ {ws : List Word} {z : Word} (hz : z ∈ ws),
-      ws[wordPos ws z]'(wordPos_lt_length_of_mem hz) = z
-  | [], _, hz => by simp at hz
-  | w :: ws, z, hz => by
+      ws[wordPos ws z]'(wordPos_lt_length_of_mem hz) = z := by
+  intro ws
+  induction ws with
+  | nil => intro _ hz; exact absurd hz List.not_mem_nil
+  | cons w ws ih =>
+    intro z hz
     by_cases hzw : z = w
-    · subst hzw; simp [wordPos]
-    · have hz' : z ∈ ws := by
-        rcases List.mem_cons.mp hz with rfl | hmem
-        · exact absurd rfl hzw
-        · exact hmem
-      simp only [wordPos, hzw, ↓reduceIte, List.getElem_cons_succ]
-      exact wordPos_getElem_eq_of_mem hz'
+    · subst hzw; simp only [wordPos, ↓reduceIte, List.getElem_cons_zero]
+    · rcases List.mem_cons.mp hz with rfl | hmem
+      · exact absurd rfl hzw
+      · simp only [wordPos, hzw, ↓reduceIte, List.getElem_cons_succ]; exact ih hmem
 
 private theorem wordIndex_lt {m : Nat} {z : Word} (hz : z.length = m) :
     wordIndex m z < 2 ^ m := by
@@ -5057,18 +5027,12 @@ private theorem gateDelta_sum_eq (g : OracleCircuit.Gate) (bef : Bool)
     gateDelta1 g bef + gateDelta2 g =
       (OracleCircuit.encodeGate g).length + 1 + (if bef then 1 else 0) := by
   cases g with
-  | falsum => cases bef <;> simp [gateDelta1, gateDelta2, OracleCircuit.encodeGate]
-  | verum => cases bef <;> simp [gateDelta1, gateDelta2, OracleCircuit.encodeGate]
-  | input u =>
+  | falsum | verum => cases bef <;> rfl
+  | input u | neg u | conj u _ =>
     cases bef <;>
-      simp [gateDelta1, gateDelta2, OracleCircuit.encodeGate, OracleCircuit.unary_length] <;> omega
-  | neg u =>
-    cases bef <;>
-      simp [gateDelta1, gateDelta2, OracleCircuit.encodeGate, OracleCircuit.unary_length] <;> omega
-  | conj u v =>
-    cases bef <;>
-      simp [gateDelta1, gateDelta2, OracleCircuit.encodeGate, OracleCircuit.unary_length] <;> omega
-  | oracle _ => simp at hno
+      simp only [gateDelta1, gateDelta2, OracleCircuit.encodeGate, OracleCircuit.unary_length,
+        List.length_append, List.length_cons, List.length_nil, Bool.false_eq_true, ↓reduceIte] <;> omega
+  | oracle _ => exact False.elim hno
 
 private def slotPrevLen (C : OracleCircuit.Circuit) : Nat → Nat
   | 0 => C.varCount + 3
@@ -5111,31 +5075,29 @@ private theorem slotPrevLen_eq_prefix (C : OracleCircuit.Circuit)
         (OracleCircuit.encodeGates (C.gates.take t)).length := by
   intro t ht
   induction t with
-  | zero => simp [slotPrevLen, OracleCircuit.encodeGates]
+  | zero => rfl
   | succ k ih =>
     have hk : k < C.gates.length := ht
     have ih' := ih (Nat.le_of_lt hk)
     have hgno := hno (C.gates[k]'hk) (List.getElem_mem hk)
     have hsum := gateDelta_sum_eq (C.gates[k]'hk) (decide (k < C.output)) hgno
     have htake : C.gates.take (k + 1) = C.gates.take k ++ [C.gates[k]'hk] := by
-      rw [List.take_add_one, List.getElem?_eq_getElem hk]
-      rfl
+      rw [List.take_add_one, List.getElem?_eq_getElem hk]; rfl
     have henc_take : (OracleCircuit.encodeGates (C.gates.take (k + 1))).length =
         (OracleCircuit.encodeGates (C.gates.take k)).length +
           (OracleCircuit.encodeGate (C.gates[k]'hk)).length := by
       rw [htake]
       simp only [OracleCircuit.encodeGates, List.flatMap_append, List.flatMap_cons,
         List.flatMap_nil, List.append_nil, List.length_append]
-    dsimp only [slotPrevLen]
-    simp only [hk, ↓reduceDIte]
-    rw [ih', henc_take]
+    dsimp only [slotPrevLen]; simp only [hk, ↓reduceDIte]; rw [ih', henc_take]
     by_cases hko : k < C.output
     · simp only [hko, decide_true, ↓reduceIte] at hsum ⊢
-      rw [Nat.min_eq_left (by omega), Nat.min_eq_left (by omega)]
-      omega
+      rw [Nat.min_eq_left hko, Nat.min_eq_left (Nat.le_of_lt hko)]
+      clear * - hsum; omega
     · simp only [hko, decide_false, Bool.false_eq_true, ↓reduceIte] at hsum ⊢
-      rw [Nat.min_eq_right (by omega), Nat.min_eq_right (by omega)]
-      omega
+      have hge := Nat.le_of_not_lt hko
+      rw [Nat.min_eq_right (Nat.le_succ_of_le hge), Nat.min_eq_right hge]
+      clear * - hsum; omega
 
 private theorem slotPrevLen_ge_eq (C : OracleCircuit.Circuit) :
     ∀ t : Nat, C.gates.length ≤ t → slotPrevLen C t = slotPrevLen C C.gates.length := by
@@ -5273,6 +5235,9 @@ private theorem svVar_slot_eval (m S : Nat) (C : OracleCircuit.Circuit)
   simp only [fVarSafe, hlt, ↓reduceDIte, FiniteSearch.Formula.eval]
   exact synthWitnessForCircuit_slot m S C hok ht hoff
 
+private theorem nat_lt_add_of_le {a b c d : Nat} (h1 : a < b) (h2 : c + b ≤ d) : c + a < d :=
+  Nat.lt_of_lt_of_le (Nat.add_lt_add_left h1 c) h2
+
 private theorem svField_lt_stride (m S : Nat) :
     0 < synthStride m S ∧ 1 < synthStride m S ∧ 2 < synthStride m S ∧
     (∀ k < 5, 3 + k < synthStride m S) ∧
@@ -5288,10 +5253,36 @@ private theorem svField_lt_stride (m S : Nat) :
     (∀ b < synthB S, 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b < synthStride m S) ∧
     (∀ b < synthB S, 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b < synthStride m S) := by
   simp only [synthStride]
-  refine ⟨by omega, by omega, by omega, fun k hk => by omega, fun u hu => by omega,
-    fun v hv => by omega, fun i hi => by omega, fun i hi => by omega, fun i hi => by omega,
-    fun b hb => by omega, fun b hb => by omega, fun b hb => by omega, fun b hb => by omega,
-    fun b hb => by omega, fun b hb => by omega⟩
+  generalize synthW1 m S = w1; generalize synthW2 S = w2; generalize synthTcnt m = tc; generalize synthB S = B
+  have hle_b5 : 8 + w1 + w2 + 3 * tc + 5 * B + B ≤ 8 + w1 + w2 + 3 * tc + 6 * B := by
+    rw [Nat.add_assoc _ (5 * B) B, ← Nat.succ_mul]
+  have hle_b4 : 8 + w1 + w2 + 3 * tc + 4 * B + B ≤ 8 + w1 + w2 + 3 * tc + 6 * B :=
+    Nat.le_trans (by rw [Nat.add_assoc _ (4 * B) B, ← Nat.succ_mul]; exact Nat.add_le_add_left (Nat.mul_le_mul_right B (Nat.le_succ 5)) _) (Nat.le_refl _)
+  have hle_b3 : 8 + w1 + w2 + 3 * tc + 3 * B + B ≤ 8 + w1 + w2 + 3 * tc + 6 * B := by
+    rw [Nat.add_assoc _ (3 * B) B, ← Nat.succ_mul]; exact Nat.add_le_add_left (Nat.mul_le_mul_right B (by decide)) _
+  have hle_b2 : 8 + w1 + w2 + 3 * tc + 2 * B + B ≤ 8 + w1 + w2 + 3 * tc + 6 * B := by
+    rw [Nat.add_assoc _ (2 * B) B, ← Nat.succ_mul]; exact Nat.add_le_add_left (Nat.mul_le_mul_right B (by decide)) _
+  have hle_b1 : 8 + w1 + w2 + 3 * tc + B + B ≤ 8 + w1 + w2 + 3 * tc + 6 * B := by
+    rw [Nat.add_assoc _ B B, ← Nat.two_mul]; exact Nat.add_le_add_left (Nat.mul_le_mul_right B (by decide)) _
+  have hle_b0 : 8 + w1 + w2 + 3 * tc + B ≤ 8 + w1 + w2 + 3 * tc + 6 * B :=
+    Nat.add_le_add_left (Nat.le_mul_of_pos_left B (Nat.succ_pos 5)) _
+  have hle_t2 : 8 + w1 + w2 + 2 * tc + tc ≤ 8 + w1 + w2 + 3 * tc + 6 * B :=
+    Nat.le_trans (by rw [Nat.add_assoc _ (2 * tc) tc, ← Nat.succ_mul]) (Nat.le_add_right _ _)
+  have hle_t1 : 8 + w1 + w2 + tc + tc ≤ 8 + w1 + w2 + 3 * tc + 6 * B :=
+    Nat.le_trans (by rw [Nat.add_assoc _ tc tc, ← Nat.two_mul]; exact Nat.add_le_add_left (Nat.mul_le_mul_right tc (Nat.le_succ 2)) _) (Nat.le_add_right _ _)
+  have hle_t0 : 8 + w1 + w2 + tc ≤ 8 + w1 + w2 + 3 * tc + 6 * B :=
+    Nat.le_trans (Nat.add_le_add_left (Nat.le_mul_of_pos_left tc (Nat.succ_pos 2)) _) (Nat.le_add_right _ _)
+  have hle_w2 : 8 + w1 + w2 ≤ 8 + w1 + w2 + 3 * tc + 6 * B := Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ _)
+  have hle_w1 : 8 + w1 ≤ 8 + w1 + w2 + 3 * tc + 6 * B := Nat.le_trans (Nat.le_add_right _ _) hle_w2
+  have hle_8 : 8 ≤ 8 + w1 + w2 + 3 * tc + 6 * B := Nat.le_trans (Nat.le_add_right _ _) hle_w1
+  exact ⟨Nat.lt_of_lt_of_le (Nat.succ_pos 7) hle_8, Nat.lt_of_lt_of_le (by decide) hle_8,
+    Nat.lt_of_lt_of_le (by decide) hle_8, fun _ hk => nat_lt_add_of_le hk hle_8,
+    fun _ hu => nat_lt_add_of_le hu hle_w1, fun _ hv => nat_lt_add_of_le hv hle_w2,
+    fun _ hi => nat_lt_add_of_le hi hle_t0, fun _ hi => nat_lt_add_of_le hi hle_t1,
+    fun _ hi => nat_lt_add_of_le hi hle_t2, fun _ hb => nat_lt_add_of_le hb hle_b0,
+    fun _ hb => nat_lt_add_of_le hb hle_b1, fun _ hb => nat_lt_add_of_le hb hle_b2,
+    fun _ hb => nat_lt_add_of_le hb hle_b3, fun _ hb => nat_lt_add_of_le hb hle_b4,
+    fun _ hb => nat_lt_add_of_le hb hle_b5⟩
 
 private theorem svTable_eval (m S idx : Nat) (hidx : idx < synthTcnt m)
     (T : Word) (w : Fin (synthWitnessCnt m S) → Bool) :
@@ -5302,148 +5293,61 @@ private theorem svTable_eval (m S idx : Nat) (hidx : idx < synthTcnt m)
   simp only [hidx, ↓reduceDIte]
   rfl
 
-private theorem slotWitnessFun_delta1 (m S : Nat) (C : OracleCircuit.Circuit) {t b : Nat}
-    (hb : b < synthB S) :
-    slotWitnessFun m S C t (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + b) =
-      (if h : t < C.gates.length then gateDelta1 (C.gates[t]'h) (decide (t < C.output)) else 0).testBit b := by
-  have h0 : 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + b ≠ 0 := by omega
-  have h1 : 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + b ≠ 1 := by omega
-  have h2 : 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + b ≠ 2 := by omega
-  have h3 : ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + b < 8) := by omega
-  have h4 : ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + b < 8 + synthW1 m S) := by omega
-  have h5 : ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + b < 8 + synthW1 m S + synthW2 S) := by omega
-  have h6 : ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + b < 8 + synthW1 m S + synthW2 S + synthTcnt m) := by omega
-  have h7 : ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + b < 8 + synthW1 m S + synthW2 S + 2 * synthTcnt m) := by omega
-  have h8 : ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m) := by omega
-  have h9 : 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S := by omega
-  unfold slotWitnessFun; dsimp only
-  simp only [h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, ↓reduceIte,
-    show 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + b -
-      (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m) = b from by omega]
+private theorem nat_ge_8_ne {a : Nat} (h : 8 ≤ a) :
+    a ≠ 0 ∧ a ≠ 1 ∧ a ≠ 2 ∧ ¬ (a < 8) :=
+  ⟨Nat.ne_of_gt (Nat.lt_of_lt_of_le (Nat.succ_pos 7) h),
+   Nat.ne_of_gt (Nat.lt_of_lt_of_le (by decide) h),
+   Nat.ne_of_gt (Nat.lt_of_lt_of_le (by decide) h),
+   Nat.not_lt_of_ge h⟩
 
-private theorem slotWitnessFun_delta2 (m S : Nat) (C : OracleCircuit.Circuit) {t b : Nat}
-    (hb : b < synthB S) :
-    slotWitnessFun m S C t (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S + b) =
-      (if h : t < C.gates.length then gateDelta2 (C.gates[t]'h) else 0).testBit b := by
-  have hc : 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S + b ≠ 0 ∧
-      8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S + b ≠ 1 ∧
-      8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S + b ≠ 2 ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S + b < 8) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S + b < 8 + synthW1 m S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S + b < 8 + synthW1 m S + synthW2 S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S + b < 8 + synthW1 m S + synthW2 S + synthTcnt m) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S + b < 8 + synthW1 m S + synthW2 S + 2 * synthTcnt m) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S) ∧
-      8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S := by omega
-  unfold slotWitnessFun; dsimp only
-  simp only [hc.1, hc.2.1, hc.2.2.1, hc.2.2.2.1, hc.2.2.2.2.1, hc.2.2.2.2.2.1, hc.2.2.2.2.2.2.1,
-    hc.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.2.2,
-    ↓reduceIte, show 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S + b -
-      (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S) = b from by omega]
+private theorem add_assoc5 (a b c d e f : Nat) :
+    a + b + c + d + e + f = a + (b + c + d + e + f) := by simp only [Nat.add_assoc]
 
-private theorem slotWitnessFun_mid (m S : Nat) (C : OracleCircuit.Circuit) {t b : Nat}
-    (hb : b < synthB S) :
-    slotWitnessFun m S C t (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S + b) =
-      (slotPrevLen C t +
-        if h : t < C.gates.length then gateDelta1 (C.gates[t]'h) (decide (t < C.output)) else 0).testBit b := by
-  have hc : 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S + b ≠ 0 ∧
-      8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S + b ≠ 1 ∧
-      8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S + b ≠ 2 ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S + b < 8) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S + b < 8 + synthW1 m S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S + b < 8 + synthW1 m S + synthW2 S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S + b < 8 + synthW1 m S + synthW2 S + synthTcnt m) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S + b < 8 + synthW1 m S + synthW2 S + 2 * synthTcnt m) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S) ∧
-      8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S := by omega
-  unfold slotWitnessFun; dsimp only
-  simp only [hc.1, hc.2.1, hc.2.2.1, hc.2.2.2.1, hc.2.2.2.2.1, hc.2.2.2.2.2.1, hc.2.2.2.2.2.2.1,
-    hc.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.2.2.1,
-    hc.2.2.2.2.2.2.2.2.2.2.2, ↓reduceIte,
-    show 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S + b -
-      (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S) = b from by omega]
+private theorem add_assoc6 (a b c d e f g : Nat) :
+    a + b + c + d + e + f + g = a + (b + c + d + e + f + g) := by simp only [Nat.add_assoc]
 
-private theorem slotWitnessFun_acc (m S : Nat) (C : OracleCircuit.Circuit) {t b : Nat}
-    (hb : b < synthB S) :
-    slotWitnessFun m S C t (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S + b) =
-      (slotPrevLen C t +
-        (if h : t < C.gates.length then gateDelta1 (C.gates[t]'h) (decide (t < C.output)) else 0) +
-        (if h : t < C.gates.length then gateDelta2 (C.gates[t]'h) else 0)).testBit b := by
-  have hc : 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S + b ≠ 0 ∧
-      8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S + b ≠ 1 ∧
-      8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S + b ≠ 2 ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S + b < 8) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S + b < 8 + synthW1 m S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S + b < 8 + synthW1 m S + synthW2 S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S + b < 8 + synthW1 m S + synthW2 S + synthTcnt m) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S + b < 8 + synthW1 m S + synthW2 S + 2 * synthTcnt m) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S) ∧
-      8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S := by omega
-  unfold slotWitnessFun; dsimp only
-  simp only [hc.1, hc.2.1, hc.2.2.1, hc.2.2.2.1, hc.2.2.2.2.1, hc.2.2.2.2.2.1, hc.2.2.2.2.2.2.1,
-    hc.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.2.2.1,
-    hc.2.2.2.2.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.2.2.2.2, ↓reduceIte,
-    show 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S + b -
-      (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S) = b from by omega]
+private theorem not_kmul_add_lt {k j B b : Nat} (hkj : j ≤ k) : ¬ (k * B + b < j * B) :=
+  Nat.not_lt_of_ge (Nat.le_trans (Nat.mul_le_mul_right B hkj) (Nat.le_add_right _ b))
 
-private theorem slotWitnessFun_carry1 (m S : Nat) (C : OracleCircuit.Circuit) {t b : Nat}
-    (hb : b < synthB S) :
-    slotWitnessFun m S C t (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b) =
-      decide (2 ^ (b + 1) ≤ slotPrevLen C t % 2 ^ (b + 1) +
-        (if h : t < C.gates.length then gateDelta1 (C.gates[t]'h) (decide (t < C.output)) else 0) % 2 ^ (b + 1)) := by
-  have hc : 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b ≠ 0 ∧
-      8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b ≠ 1 ∧
-      8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b ≠ 2 ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b < 8) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b < 8 + synthW1 m S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b < 8 + synthW1 m S + synthW2 S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b < 8 + synthW1 m S + synthW2 S + synthTcnt m) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b < 8 + synthW1 m S + synthW2 S + 2 * synthTcnt m) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S) ∧
-      8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S := by omega
-  unfold slotWitnessFun; dsimp only
-  simp only [hc.1, hc.2.1, hc.2.2.1, hc.2.2.2.1, hc.2.2.2.2.1, hc.2.2.2.2.2.1, hc.2.2.2.2.2.2.1,
-    hc.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.2.2.1,
-    hc.2.2.2.2.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.2.2.2.2.2,
-    ↓reduceIte, show 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b -
-      (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S) = b from by omega]
+private theorem kmul_add_lt_succ {k B b : Nat} (hb : b < B) : k * B + b < (k + 1) * B :=
+  (Nat.succ_mul k B).symm ▸ Nat.add_lt_add_left hb (k * B)
 
-private theorem slotWitnessFun_carry2 (m S : Nat) (C : OracleCircuit.Circuit) {t b : Nat}
-    (hb : b < synthB S) :
-    slotWitnessFun m S C t (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b) =
-      decide (2 ^ (b + 1) ≤ (slotPrevLen C t +
-        if h : t < C.gates.length then gateDelta1 (C.gates[t]'h) (decide (t < C.output)) else 0) % 2 ^ (b + 1) +
-        (if h : t < C.gates.length then gateDelta2 (C.gates[t]'h) else 0) % 2 ^ (b + 1)) := by
-  have hc : 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b ≠ 0 ∧
-      8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b ≠ 1 ∧
-      8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b ≠ 2 ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b < 8) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b < 8 + synthW1 m S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b < 8 + synthW1 m S + synthW2 S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b < 8 + synthW1 m S + synthW2 S + synthTcnt m) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b < 8 + synthW1 m S + synthW2 S + 2 * synthTcnt m) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S) := by omega
+private theorem slotWitnessFun_ge_B0 (m S : Nat) (C : OracleCircuit.Circuit) (t r : Nat) :
+    let B0 := 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m
+    let B := synthB S
+    let prev := slotPrevLen C t
+    let d1 := if h : t < C.gates.length then gateDelta1 (C.gates[t]'h) (decide (t < C.output)) else 0
+    let d2 := if h : t < C.gates.length then gateDelta2 (C.gates[t]'h) else 0
+    let mid := prev + d1
+    let acc := mid + d2
+    slotWitnessFun m S C t (B0 + r) =
+      if r < B then d1.testBit r
+      else if r < 2 * B then d2.testBit (r - B)
+      else if r < 3 * B then mid.testBit (r - 2 * B)
+      else if r < 4 * B then acc.testBit (r - 3 * B)
+      else if r < 5 * B then
+        let b := r - 4 * B
+        decide (2 ^ (b + 1) ≤ prev % 2 ^ (b + 1) + d1 % 2 ^ (b + 1))
+      else
+        let b := r - 5 * B
+        decide (2 ^ (b + 1) ≤ mid % 2 ^ (b + 1) + d2 % 2 ^ (b + 1)) := by
   unfold slotWitnessFun; dsimp only
-  simp only [hc.1, hc.2.1, hc.2.2.1, hc.2.2.2.1, hc.2.2.2.2.1, hc.2.2.2.2.2.1, hc.2.2.2.2.2.2.1,
-    hc.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.2.2.1,
-    hc.2.2.2.2.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.2.2.2.2.1, hc.2.2.2.2.2.2.2.2.2.2.2.2.2,
-    ↓reduceIte, show 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b -
-      (8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S) = b from by omega]
+  generalize synthW1 m S = W1; generalize synthW2 S = W2; generalize synthTcnt m = Tcnt; generalize synthB S = B
+  have h9 : ¬ (8 + W1 + W2 + 3 * Tcnt + r < 8 + W1 + W2 + 3 * Tcnt) := Nat.not_lt_of_ge (Nat.le_add_right _ r)
+  have h7 : ¬ (8 + W1 + W2 + 3 * Tcnt + r < 8 + W1 + W2 + 2 * Tcnt) :=
+    Nat.not_lt_of_ge (Nat.le_trans (Nat.add_le_add_left (Nat.mul_le_mul_right Tcnt (Nat.le_succ 2)) _) (Nat.le_add_right _ r))
+  have h6 : ¬ (8 + W1 + W2 + 3 * Tcnt + r < 8 + W1 + W2 + Tcnt) :=
+    Nat.not_lt_of_ge (Nat.le_trans (Nat.add_le_add_left (Nat.le_mul_of_pos_left Tcnt (Nat.succ_pos 2)) _) (Nat.le_add_right _ r))
+  have h5 : ¬ (8 + W1 + W2 + 3 * Tcnt + r < 8 + W1 + W2) :=
+    Nat.not_lt_of_ge (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ r))
+  have h4 : ¬ (8 + W1 + W2 + 3 * Tcnt + r < 8 + W1) :=
+    Nat.not_lt_of_ge (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ r)))
+  have h8 := nat_ge_8_ne (Nat.le_trans (Nat.le_add_right 8 W1)
+    (Nat.le_trans (Nat.le_add_right _ W2) (Nat.le_trans (Nat.le_add_right _ (3 * Tcnt)) (Nat.le_add_right _ r))))
+  have hsub : ∀ k, 8 + W1 + W2 + 3 * Tcnt + r - (8 + W1 + W2 + 3 * Tcnt + k) = r - k := fun k => by
+    rw [Nat.sub_add_eq, Nat.add_sub_cancel_left]
+  simp only [h8.1, h8.2.1, h8.2.2.1, h8.2.2.2, h4, h5, h6, h7, h9, ↓reduceIte,
+    Nat.add_lt_add_iff_left, Nat.add_sub_cancel_left, hsub]
 
 private def slotTau (m S : Nat) (C : OracleCircuit.Circuit) : Fin (synthVarCount m S) → Bool :=
   combAssign (wordToFinFun m (circuitTable m C)) (synthWitnessForCircuit m S C)
@@ -5480,9 +5384,9 @@ private theorem slotTau_kind (m S : Nat) (C : OracleCircuit.Circuit)
         | .oracle _ => false
       else false := by
   refine (svVar_slot_eval m S C hok ht (3 + k) ((svField_lt_stride m S).2.2.2.1 k hk) (by omega)).trans ?_
-  have hge3 : ¬ (3 + k = 0) ∧ ¬ (3 + k = 1) ∧ ¬ (3 + k = 2) ∧ 3 + k < 8 := by omega
   unfold slotWitnessFun; dsimp only
-  simp only [hge3.1, hge3.2.1, hge3.2.2.1, hge3.2.2.2, ↓reduceIte, Nat.add_sub_cancel_left]
+  simp only [show 3 + k ≠ 0 from by omega, show 3 + k ≠ 1 from by omega,
+    show 3 + k ≠ 2 from by omega, show 3 + k < 8 from by omega, ↓reduceIte, Nat.add_sub_cancel_left]
 
 private theorem slotTau_arg1 (m S : Nat) (C : OracleCircuit.Circuit)
     (hok : 1 ≤ synthGmax S ∧ m + 3 ≤ S) {t u : Nat} (ht : t < synthGmax S) (hu : u < synthW1 m S) :
@@ -5495,11 +5399,9 @@ private theorem slotTau_arg1 (m S : Nat) (C : OracleCircuit.Circuit)
         | _ => false
       else false := by
   refine (svVar_slot_eval m S C hok ht (8 + u) ((svField_lt_stride m S).2.2.2.2.1 u hu) (by omega)).trans ?_
-  have hcnd : ¬ (8 + u = 0) ∧ ¬ (8 + u = 1) ∧ ¬ (8 + u = 2) ∧ ¬ (8 + u < 8) ∧
-      8 + u < 8 + synthW1 m S := by omega
+  have h8 := nat_ge_8_ne (a := 8 + u) (Nat.le_add_right 8 u)
   unfold slotWitnessFun; dsimp only
-  simp only [hcnd.1, hcnd.2.1, hcnd.2.2.1, hcnd.2.2.2.1, hcnd.2.2.2.2, ↓reduceIte,
-    Nat.add_sub_cancel_left]
+  simp only [h8.1, h8.2.1, h8.2.2.1, h8.2.2.2, Nat.add_lt_add_iff_left, hu, ↓reduceIte, Nat.add_sub_cancel_left]
 
 private theorem slotTau_arg2 (m S : Nat) (C : OracleCircuit.Circuit)
     (hok : 1 ≤ synthGmax S ∧ m + 3 ≤ S) {t v : Nat} (ht : t < synthGmax S) (hv : v < synthW2 S) :
@@ -5511,13 +5413,11 @@ private theorem slotTau_arg2 (m S : Nat) (C : OracleCircuit.Circuit)
       else false := by
   refine (svVar_slot_eval m S C hok ht (8 + synthW1 m S + v)
     ((svField_lt_stride m S).2.2.2.2.2.1 v hv) (by omega)).trans ?_
-  have hcnd : ¬ (8 + synthW1 m S + v = 0) ∧ ¬ (8 + synthW1 m S + v = 1) ∧
-      ¬ (8 + synthW1 m S + v = 2) ∧ ¬ (8 + synthW1 m S + v < 8) ∧
-      ¬ (8 + synthW1 m S + v < 8 + synthW1 m S) ∧
-      8 + synthW1 m S + v < 8 + synthW1 m S + synthW2 S := by omega
+  have h8 := nat_ge_8_ne (a := 8 + synthW1 m S + v) (by omega)
   unfold slotWitnessFun; dsimp only
-  simp only [hcnd.1, hcnd.2.1, hcnd.2.2.1, hcnd.2.2.2.1, hcnd.2.2.2.2.1, hcnd.2.2.2.2.2,
-    ↓reduceIte, Nat.add_sub_cancel_left]
+  simp only [h8.1, h8.2.1, h8.2.2.1, h8.2.2.2,
+    show ¬ (8 + synthW1 m S + v < 8 + synthW1 m S) from Nat.not_lt_of_ge (Nat.le_add_right _ _),
+    Nat.add_lt_add_iff_left, hv, ↓reduceIte, Nat.add_sub_cancel_left]
 
 private theorem slotTau_val (m S : Nat) (C : OracleCircuit.Circuit)
     (hok : 1 ≤ synthGmax S ∧ m + 3 ≤ S) {t idx : Nat}
@@ -5529,16 +5429,12 @@ private theorem slotTau_val (m S : Nat) (C : OracleCircuit.Circuit)
       else false := by
   refine (svVar_slot_eval m S C hok ht (8 + synthW1 m S + synthW2 S + idx)
     ((svField_lt_stride m S).2.2.2.2.2.2.1 idx hidx) (by omega)).trans ?_
-  have hcnd : ¬ (8 + synthW1 m S + synthW2 S + idx = 0) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + idx = 1) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + idx = 2) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + idx < 8) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + idx < 8 + synthW1 m S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + idx < 8 + synthW1 m S + synthW2 S) ∧
-      8 + synthW1 m S + synthW2 S + idx < 8 + synthW1 m S + synthW2 S + synthTcnt m := by omega
+  have h8 := nat_ge_8_ne (a := 8 + synthW1 m S + synthW2 S + idx) (by omega)
   unfold slotWitnessFun; dsimp only
-  simp only [hcnd.1, hcnd.2.1, hcnd.2.2.1, hcnd.2.2.2.1, hcnd.2.2.2.2.1, hcnd.2.2.2.2.2.1,
-    hcnd.2.2.2.2.2.2, ↓reduceIte, Nat.add_sub_cancel_left, hidx, and_true]
+  simp only [h8.1, h8.2.1, h8.2.2.1, h8.2.2.2,
+    show ¬ (8 + synthW1 m S + synthW2 S + idx < 8 + synthW1 m S) from by omega,
+    show ¬ (8 + synthW1 m S + synthW2 S + idx < 8 + synthW1 m S + synthW2 S) from Nat.not_lt_of_ge (Nat.le_add_right _ _),
+    Nat.add_lt_add_iff_left, hidx, ↓reduceIte, Nat.add_sub_cancel_left, and_true]
 
 private theorem slotTau_w1 (m S : Nat) (C : OracleCircuit.Circuit)
     (hok : 1 ≤ synthGmax S ∧ m + 3 ≤ S) {t idx : Nat}
@@ -5558,19 +5454,14 @@ private theorem slotTau_w1 (m S : Nat) (C : OracleCircuit.Circuit)
       else false := by
   refine (svVar_slot_eval m S C hok ht (8 + synthW1 m S + synthW2 S + synthTcnt m + idx)
     ((svField_lt_stride m S).2.2.2.2.2.2.2.1 idx hidx) (by omega)).trans ?_
-  have hcnd : ¬ (8 + synthW1 m S + synthW2 S + synthTcnt m + idx = 0) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + synthTcnt m + idx = 1) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + synthTcnt m + idx = 2) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + synthTcnt m + idx < 8) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + synthTcnt m + idx < 8 + synthW1 m S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + synthTcnt m + idx < 8 + synthW1 m S + synthW2 S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + synthTcnt m + idx < 8 + synthW1 m S + synthW2 S + synthTcnt m) ∧
-      8 + synthW1 m S + synthW2 S + synthTcnt m + idx < 8 + synthW1 m S + synthW2 S + 2 * synthTcnt m := by omega
+  have h8 := nat_ge_8_ne (a := 8 + synthW1 m S + synthW2 S + synthTcnt m + idx) (by omega)
   unfold slotWitnessFun; dsimp only
-  simp only [hcnd.1, hcnd.2.1, hcnd.2.2.1, hcnd.2.2.2.1, hcnd.2.2.2.2.1, hcnd.2.2.2.2.2.1,
-    hcnd.2.2.2.2.2.2.1, hcnd.2.2.2.2.2.2.2, ↓reduceIte,
-    show 8 + synthW1 m S + synthW2 S + synthTcnt m + idx -
-      (8 + synthW1 m S + synthW2 S + synthTcnt m) = idx from by omega, hidx, and_true]
+  simp only [h8.1, h8.2.1, h8.2.2.1, h8.2.2.2,
+    show ¬ (8 + synthW1 m S + synthW2 S + synthTcnt m + idx < 8 + synthW1 m S) from by omega,
+    show ¬ (8 + synthW1 m S + synthW2 S + synthTcnt m + idx < 8 + synthW1 m S + synthW2 S) from by omega,
+    show ¬ (8 + synthW1 m S + synthW2 S + synthTcnt m + idx < 8 + synthW1 m S + synthW2 S + synthTcnt m) from Nat.not_lt_of_ge (Nat.le_add_right _ _),
+    show 8 + synthW1 m S + synthW2 S + synthTcnt m + idx < 8 + synthW1 m S + synthW2 S + 2 * synthTcnt m from by omega,
+    ↓reduceIte, Nat.add_sub_cancel_left, hidx, and_true]
 
 private theorem slotTau_w2 (m S : Nat) (C : OracleCircuit.Circuit)
     (hok : 1 ≤ synthGmax S ∧ m + 3 ≤ S) {t idx : Nat}
@@ -5587,20 +5478,15 @@ private theorem slotTau_w2 (m S : Nat) (C : OracleCircuit.Circuit)
       else false := by
   refine (svVar_slot_eval m S C hok ht (8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx)
     ((svField_lt_stride m S).2.2.2.2.2.2.2.2.1 idx hidx) (by omega)).trans ?_
-  have hcnd : ¬ (8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx = 0) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx = 1) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx = 2) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx < 8) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx < 8 + synthW1 m S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx < 8 + synthW1 m S + synthW2 S) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx < 8 + synthW1 m S + synthW2 S + synthTcnt m) ∧
-      ¬ (8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx < 8 + synthW1 m S + synthW2 S + 2 * synthTcnt m) ∧
-      8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m := by omega
+  have h8 := nat_ge_8_ne (a := 8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx) (by omega)
   unfold slotWitnessFun; dsimp only
-  simp only [hcnd.1, hcnd.2.1, hcnd.2.2.1, hcnd.2.2.2.1, hcnd.2.2.2.2.1, hcnd.2.2.2.2.2.1,
-    hcnd.2.2.2.2.2.2.1, hcnd.2.2.2.2.2.2.2.1, hcnd.2.2.2.2.2.2.2.2, ↓reduceIte,
-    show 8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx -
-      (8 + synthW1 m S + synthW2 S + 2 * synthTcnt m) = idx from by omega, hidx, and_true]
+  simp only [h8.1, h8.2.1, h8.2.2.1, h8.2.2.2,
+    show ¬ (8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx < 8 + synthW1 m S) from by omega,
+    show ¬ (8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx < 8 + synthW1 m S + synthW2 S) from by omega,
+    show ¬ (8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx < 8 + synthW1 m S + synthW2 S + synthTcnt m) from by omega,
+    show ¬ (8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx < 8 + synthW1 m S + synthW2 S + 2 * synthTcnt m) from Nat.not_lt_of_ge (Nat.le_add_right _ _),
+    show 8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx < 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m from by omega,
+    ↓reduceIte, Nat.add_sub_cancel_left, hidx, and_true]
 
 private theorem slotTau_num (m S : Nat) (C : OracleCircuit.Circuit)
     (hok : 1 ≤ synthGmax S ∧ m + 3 ≤ S) {t b : Nat}
@@ -5617,19 +5503,43 @@ private theorem slotTau_num (m S : Nat) (C : OracleCircuit.Circuit)
     (svCarry1 m S t b).eval (slotTau m S C) = decide (2 ^ (b + 1) ≤ prev % 2 ^ (b + 1) + d1 % 2 ^ (b + 1)) ∧
     (svCarry2 m S t b).eval (slotTau m S C) = decide (2 ^ (b + 1) ≤ mid % 2 ^ (b + 1) + d2 % 2 ^ (b + 1)) := by
   have hfld := svField_lt_stride m S
-  exact ⟨
-    (svVar_slot_eval m S C hok ht _ (hfld.2.2.2.2.2.2.2.2.2.1 b hb) (by omega)).trans
-      (slotWitnessFun_delta1 m S C hb),
-    (svVar_slot_eval m S C hok ht _ (hfld.2.2.2.2.2.2.2.2.2.2.1 b hb) (by omega)).trans
-      (slotWitnessFun_delta2 m S C hb),
-    (svVar_slot_eval m S C hok ht _ (hfld.2.2.2.2.2.2.2.2.2.2.2.1 b hb) (by omega)).trans
-      (slotWitnessFun_mid m S C hb),
-    (svVar_slot_eval m S C hok ht _ (hfld.2.2.2.2.2.2.2.2.2.2.2.2.1 b hb) (by omega)).trans
-      (slotWitnessFun_acc m S C hb),
-    (svVar_slot_eval m S C hok ht _ (hfld.2.2.2.2.2.2.2.2.2.2.2.2.2.1 b hb) (by omega)).trans
-      (slotWitnessFun_carry1 m S C hb),
-    (svVar_slot_eval m S C hok ht _ (hfld.2.2.2.2.2.2.2.2.2.2.2.2.2.2 b hb) (by omega)).trans
-      (slotWitnessFun_carry2 m S C hb)⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  · refine (svVar_slot_eval m S C hok ht _ (hfld.2.2.2.2.2.2.2.2.2.1 b hb) (add_assoc5 _ _ _ _ _ _)).trans ?_
+    rw [slotWitnessFun_ge_B0]; simp only [hb, ↓reduceIte]
+  · refine (svVar_slot_eval m S C hok ht _ (hfld.2.2.2.2.2.2.2.2.2.2.1 b hb) (add_assoc6 _ _ _ _ _ _ _)).trans ?_
+    rw [Nat.add_assoc _ (synthB S) b, slotWitnessFun_ge_B0]
+    simp only [Nat.not_lt_of_ge (Nat.le_add_right (synthB S) b),
+      show synthB S + b < 2 * synthB S from (Nat.two_mul (synthB S)).symm ▸ Nat.add_lt_add_left hb (synthB S),
+      ↓reduceIte, Nat.add_sub_cancel_left]
+  · refine (svVar_slot_eval m S C hok ht _ (hfld.2.2.2.2.2.2.2.2.2.2.2.1 b hb) (add_assoc6 _ _ _ _ _ _ _)).trans ?_
+    rw [Nat.add_assoc _ (2 * synthB S) b, slotWitnessFun_ge_B0]
+    simp only [Nat.one_mul (synthB S) ▸ not_kmul_add_lt (k := 2) (j := 1) (Nat.le_succ 1),
+      not_kmul_add_lt (k := 2) (j := 2) (Nat.le_refl 2), kmul_add_lt_succ (k := 2) hb,
+      ↓reduceIte, Nat.add_sub_cancel_left]
+  · refine (svVar_slot_eval m S C hok ht _ (hfld.2.2.2.2.2.2.2.2.2.2.2.2.1 b hb) (add_assoc6 _ _ _ _ _ _ _)).trans ?_
+    rw [Nat.add_assoc _ (3 * synthB S) b, slotWitnessFun_ge_B0]
+    simp only [Nat.one_mul (synthB S) ▸ not_kmul_add_lt (k := 3) (j := 1) (by decide),
+      not_kmul_add_lt (k := 3) (j := 2) (Nat.le_succ 2),
+      not_kmul_add_lt (k := 3) (j := 3) (Nat.le_refl 3), kmul_add_lt_succ (k := 3) hb,
+      ↓reduceIte, Nat.add_sub_cancel_left]
+  · refine (svVar_slot_eval m S C hok ht _ (hfld.2.2.2.2.2.2.2.2.2.2.2.2.2.1 b hb) (add_assoc6 _ _ _ _ _ _ _)).trans ?_
+    rw [Nat.add_assoc _ (4 * synthB S) b, slotWitnessFun_ge_B0]
+    simp only [Nat.one_mul (synthB S) ▸ not_kmul_add_lt (k := 4) (j := 1) (by decide),
+      not_kmul_add_lt (k := 4) (j := 2) (by decide),
+      not_kmul_add_lt (k := 4) (j := 3) (Nat.le_succ 3),
+      not_kmul_add_lt (k := 4) (j := 4) (Nat.le_refl 4), kmul_add_lt_succ (k := 4) hb,
+      ↓reduceIte, Nat.add_sub_cancel_left]
+  · refine (svVar_slot_eval m S C hok ht _ (hfld.2.2.2.2.2.2.2.2.2.2.2.2.2.2 b hb) (add_assoc6 _ _ _ _ _ _ _)).trans ?_
+    rw [Nat.add_assoc _ (5 * synthB S) b, slotWitnessFun_ge_B0]
+    simp only [Nat.one_mul (synthB S) ▸ not_kmul_add_lt (k := 5) (j := 1) (by decide),
+      not_kmul_add_lt (k := 5) (j := 2) (by decide),
+      not_kmul_add_lt (k := 5) (j := 3) (by decide),
+      not_kmul_add_lt (k := 5) (j := 4) (Nat.le_succ 4),
+      not_kmul_add_lt (k := 5) (j := 5) (Nat.le_refl 5), ↓reduceIte, Nat.add_sub_cancel_left]
+
+private theorem slotTau_table (m S idx : Nat) (hidx : idx < synthTcnt m) (C : OracleCircuit.Circuit) :
+    (svTable m S idx).eval (slotTau m S C) = (circuitTable m C).getD idx false :=
+  svTable_eval m S idx hidx (circuitTable m C) (synthWitnessForCircuit m S C)
 
 private theorem eval_fImpl_false {V : Nat} {a b : FiniteSearch.Formula V} {τ : Fin V → Bool}
     (ha : a.eval τ = false) : (fImpl a b).eval τ = true := by
@@ -5644,6 +5554,25 @@ private theorem evalGates_getElem_nil (A : Word → Bool) (z : Word)
     OracleCircuit.lookup (OracleCircuit.evalGates A z gs []) t =
       (gs[t]'ht).eval A z ((OracleCircuit.evalGates A z gs []).take t) := by
   simpa using evalGates_getElem A z gs [] t ht
+
+section SlotCompleteIrred
+
+attribute [local irreducible] slotTau slotWitnessFun synthWitnessForCircuit
+  fImpl fIff fDisj fEqConst fRippleAdd fExactOne fCmpConst
+  svActive svIsOut svBeforeOut svKind svArg1 svArg2 svVal svW1 svW2
+  svDelta1 svDelta2 svMidAcc svAcc svCarry1 svCarry2 svTable
+
+private theorem lt5_0 : 0 < 5 := Nat.succ_pos 4
+private theorem lt5_1 : 1 < 5 := by decide
+private theorem lt5_2 : 2 < 5 := by decide
+private theorem lt5_3 : 3 < 5 := by decide
+private theorem lt5_4 : 4 < 5 := Nat.lt_succ_self 4
+
+private theorem slot_active_false {m S : Nat} {C : OracleCircuit.Circuit}
+    (hok : 1 ≤ synthGmax S ∧ m + 3 ≤ S) {t : Nat} (ht : t < synthGmax S)
+    (htg : ¬ t < C.gates.length) (kF rhs : FiniteSearch.Formula (synthVarCount m S)) :
+    (fImpl (.conj (svActive m S t) kF) rhs).eval (slotTau m S C) = true :=
+  eval_fImpl_false (by simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht, decide_eq_false htg, Bool.false_and])
 
 private theorem slotCEval_complete (m S : Nat) (C : OracleCircuit.Circuit)
     (hwf : C.WellFormed) (hno : ∀ g ∈ C.gates, match g with | .oracle _ => False | _ => True)
@@ -5687,9 +5616,7 @@ private theorem slotCEval_complete (m S : Nat) (C : OracleCircuit.Circuit)
   · by_cases hto : t = C.output
     · subst hto
       rw [eval_fImpl_true (by rw [slotTau_isOut m S C hok ht]; exact decide_eq_true rfl)]
-      rw [eval_fIff, slotTau_val m S C hok ht hidx]
-      dsimp only [slotTau]
-      rw [svTable_eval m S idx hidx]
+      rw [eval_fIff, slotTau_val m S C hok ht hidx, slotTau_table m S idx hidx C]
       simp only [hout, ↓reduceIte, htab_eq, evalPure, OracleCircuit.evaluate, beq_self_eq_true]
     · exact eval_fImpl_false (by rw [slotTau_isOut m S C hok ht]; exact decide_eq_false hto)
   · by_cases htg : t < C.gates.length
@@ -5697,7 +5624,7 @@ private theorem slotCEval_complete (m S : Nat) (C : OracleCircuit.Circuit)
       | falsum =>
         rw [eval_fImpl_true (by
           simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 0 ht (by decide), htg, ↓reduceDIte, hg]; rfl)]
+            slotTau_kind m S C hok 0 ht lt5_0, htg, ↓reduceDIte, hg]; rfl)]
         simp only [FiniteSearch.Formula.eval, slotTau_val m S C hok ht hidx, htg, ↓reduceIte,
           Bool.not_eq_true']
         rw [evalGates_getElem_nil emptyOracle ((wordsOfLen m).getD idx []) C.gates t htg]
@@ -5705,38 +5632,34 @@ private theorem slotCEval_complete (m S : Nat) (C : OracleCircuit.Circuit)
       | verum | input _ | neg _ | conj _ _ =>
         exact eval_fImpl_false (by
           simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 0 ht (by decide), htg, ↓reduceDIte, hg]; rfl)
+            slotTau_kind m S C hok 0 ht lt5_0, htg, ↓reduceDIte, hg]; rfl)
       | oracle _ =>
         have hgno := hno (C.gates[t]'htg) (List.getElem_mem htg)
         rw [hg] at hgno; exact False.elim hgno
-    · exact eval_fImpl_false (by
-        simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht, htg, decide_false,
-          Bool.false_and])
+    · exact slot_active_false hok ht htg _ _
   · by_cases htg : t < C.gates.length
     · cases hg : C.gates[t]'htg with
       | verum =>
         rw [eval_fImpl_true (by
           simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 1 ht (by decide), htg, ↓reduceDIte, hg]; rfl)]
+            slotTau_kind m S C hok 1 ht lt5_1, htg, ↓reduceDIte, hg]; rfl)]
         simp only [slotTau_val m S C hok ht hidx, htg, ↓reduceIte]
         rw [evalGates_getElem_nil emptyOracle ((wordsOfLen m).getD idx []) C.gates t htg]
         simp only [hg, OracleCircuit.Gate.eval]
       | falsum | input _ | neg _ | conj _ _ =>
         exact eval_fImpl_false (by
           simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 1 ht (by decide), htg, ↓reduceDIte, hg]; rfl)
+            slotTau_kind m S C hok 1 ht lt5_1, htg, ↓reduceDIte, hg]; rfl)
       | oracle _ =>
         have hgno := hno (C.gates[t]'htg) (List.getElem_mem htg)
         rw [hg] at hgno; exact False.elim hgno
-    · exact eval_fImpl_false (by
-        simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht, htg, decide_false,
-          Bool.false_and])
+    · exact slot_active_false hok ht htg _ _
   · by_cases htg : t < C.gates.length
     · cases hg : C.gates[t]'htg with
       | input i =>
         rw [eval_fImpl_true (by
           simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 2 ht (by decide), htg, ↓reduceDIte, hg]; rfl)]
+            slotTau_kind m S C hok 2 ht lt5_2, htg, ↓reduceDIte, hg]; rfl)]
         simp only [eval_fAndList, List.mem_map, List.mem_range]
         rintro fi ⟨u, hu, rfl⟩
         have hu_w1 : u < synthW1 m S := by simp only [synthW1]; omega
@@ -5760,19 +5683,17 @@ private theorem slotCEval_complete (m S : Nat) (C : OracleCircuit.Circuit)
       | falsum | verum | neg _ | conj _ _ =>
         exact eval_fImpl_false (by
           simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 2 ht (by decide), htg, ↓reduceDIte, hg]; rfl)
+            slotTau_kind m S C hok 2 ht lt5_2, htg, ↓reduceDIte, hg]; rfl)
       | oracle _ =>
         have hgno := hno (C.gates[t]'htg) (List.getElem_mem htg)
         rw [hg] at hgno; exact False.elim hgno
-    · exact eval_fImpl_false (by
-        simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht, htg, decide_false,
-          Bool.false_and])
+    · exact slot_active_false hok ht htg _ _
   · by_cases htg : t < C.gates.length
     · cases hg : C.gates[t]'htg with
       | neg i =>
         rw [eval_fImpl_true (by
           simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 3 ht (by decide), htg, ↓reduceDIte, hg]; rfl)]
+            slotTau_kind m S C hok 3 ht lt5_3, htg, ↓reduceDIte, hg]; rfl)]
         simp only [eval_fAndList, List.mem_map, List.mem_range]
         rintro fn ⟨u, hu, rfl⟩
         have hu_w1 : u < synthW1 m S := by simp only [synthW1]; omega
@@ -5793,13 +5714,11 @@ private theorem slotCEval_complete (m S : Nat) (C : OracleCircuit.Circuit)
       | falsum | verum | input _ | conj _ _ =>
         exact eval_fImpl_false (by
           simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 3 ht (by decide), htg, ↓reduceDIte, hg]; rfl)
+            slotTau_kind m S C hok 3 ht lt5_3, htg, ↓reduceDIte, hg]; rfl)
       | oracle _ =>
         have hgno := hno (C.gates[t]'htg) (List.getElem_mem htg)
         rw [hg] at hgno; exact False.elim hgno
-    · exact eval_fImpl_false (by
-        simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht, htg, decide_false,
-          Bool.false_and])
+    · exact slot_active_false hok ht htg _ _
   · simp only [eval_fAndList, List.mem_map, List.mem_range]
     rintro fw1 ⟨u, hu, rfl⟩
     by_cases htg : t < C.gates.length
@@ -5853,7 +5772,7 @@ private theorem slotCEval_complete (m S : Nat) (C : OracleCircuit.Circuit)
         have hj_lt : j < C.gates.length := by omega
         rw [eval_fImpl_true (by
           simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 4 ht (by decide), htg, ↓reduceDIte, hg]; rfl)]
+            slotTau_kind m S C hok 4 ht lt5_4, htg, ↓reduceDIte, hg]; rfl)]
         simp only [eval_fIff, FiniteSearch.Formula.eval, slotTau_val m S C hok ht hidx,
           slotTau_w1 m S C hok ht hidx, slotTau_w2 m S C hok ht hidx, htg, ↓reduceDIte, hg,
           hi_lt, hj_lt, ↓reduceIte, beq_iff_eq]
@@ -5863,13 +5782,11 @@ private theorem slotCEval_complete (m S : Nat) (C : OracleCircuit.Circuit)
       | falsum | verum | input _ | neg _ =>
         exact eval_fImpl_false (by
           simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 4 ht (by decide), htg, ↓reduceDIte, hg]; rfl)
+            slotTau_kind m S C hok 4 ht lt5_4, htg, ↓reduceDIte, hg]; rfl)
       | oracle _ =>
         have hgno := hno (C.gates[t]'htg) (List.getElem_mem htg)
         rw [hg] at hgno; exact False.elim hgno
-    · exact eval_fImpl_false (by
-        simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht, htg, decide_false,
-          Bool.false_and])
+    · exact slot_active_false hok ht htg _ _
 
 private theorem slotCLen_complete (m S : Nat) (C : OracleCircuit.Circuit)
     (hwf : C.WellFormed) (hvc : C.varCount = m)
@@ -5969,27 +5886,25 @@ private theorem slotCLen_complete (m S : Nat) (C : OracleCircuit.Circuit)
       | falsum | verum =>
         rw [eval_fImpl_true (by
           simp only [FiniteSearch.Formula.eval, eval_fDisj, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 0 ht (by decide), slotTau_kind m S C hok 1 ht (by decide),
+            slotTau_kind m S C hok 0 ht lt5_0, slotTau_kind m S C hok 1 ht lt5_1,
             htg, ↓reduceDIte, hg]; rfl)]
         simpa only [FiniteSearch.Formula.eval, Bool.and_eq_true] using
           hdelta1_ite htg 5 4 (by rw [hg]; rfl) (by rw [hg]; rfl)
       | input _ | neg _ | conj _ _ =>
         exact eval_fImpl_false (by
           simp only [FiniteSearch.Formula.eval, eval_fDisj, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 0 ht (by decide), slotTau_kind m S C hok 1 ht (by decide),
+            slotTau_kind m S C hok 0 ht lt5_0, slotTau_kind m S C hok 1 ht lt5_1,
             htg, ↓reduceDIte, hg]; rfl)
       | oracle _ =>
         have hgno := hno (C.gates[t]'htg) (List.getElem_mem htg)
         rw [hg] at hgno; exact False.elim hgno
-    · exact eval_fImpl_false (by
-        simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht, htg, decide_false,
-          Bool.false_and])
+    · exact slot_active_false hok ht htg _ _
   · by_cases htg : t < C.gates.length
     · cases hg : C.gates[t]'htg with
       | input i | neg i =>
         rw [eval_fImpl_true (by
           simp only [FiniteSearch.Formula.eval, eval_fDisj, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 2 ht (by decide), slotTau_kind m S C hok 3 ht (by decide),
+            slotTau_kind m S C hok 2 ht lt5_2, slotTau_kind m S C hok 3 ht lt5_3,
             htg, ↓reduceDIte, hg]; rfl)]
         simp only [eval_fAndList, List.mem_map, List.mem_range]
         rintro fu ⟨u, hu, rfl⟩
@@ -6004,20 +5919,18 @@ private theorem slotCLen_complete (m S : Nat) (C : OracleCircuit.Circuit)
       | falsum | verum | conj _ _ =>
         exact eval_fImpl_false (by
           simp only [FiniteSearch.Formula.eval, eval_fDisj, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 2 ht (by decide), slotTau_kind m S C hok 3 ht (by decide),
+            slotTau_kind m S C hok 2 ht lt5_2, slotTau_kind m S C hok 3 ht lt5_3,
             htg, ↓reduceDIte, hg]; rfl)
       | oracle _ =>
         have hgno := hno (C.gates[t]'htg) (List.getElem_mem htg)
         rw [hg] at hgno; exact False.elim hgno
-    · exact eval_fImpl_false (by
-        simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht, htg, decide_false,
-          Bool.false_and])
+    · exact slot_active_false hok ht htg _ _
   · by_cases htg : t < C.gates.length
     · cases hg : C.gates[t]'htg with
       | conj i _ =>
         rw [eval_fImpl_true (by
           simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 4 ht (by decide), htg, ↓reduceDIte, hg]; rfl)]
+            slotTau_kind m S C hok 4 ht lt5_4, htg, ↓reduceDIte, hg]; rfl)]
         simp only [eval_fAndList, List.mem_map, List.mem_range]
         rintro fu ⟨u, hu, rfl⟩
         by_cases hui : u = i
@@ -6031,23 +5944,21 @@ private theorem slotCLen_complete (m S : Nat) (C : OracleCircuit.Circuit)
       | falsum | verum | input _ | neg _ =>
         exact eval_fImpl_false (by
           simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 4 ht (by decide), htg, ↓reduceDIte, hg]; rfl)
+            slotTau_kind m S C hok 4 ht lt5_4, htg, ↓reduceDIte, hg]; rfl)
       | oracle _ =>
         have hgno := hno (C.gates[t]'htg) (List.getElem_mem htg)
         rw [hg] at hgno; exact False.elim hgno
-    · exact eval_fImpl_false (by
-        simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht, htg, decide_false,
-          Bool.false_and])
+    · exact slot_active_false hok ht htg _ _
   · by_cases htg : t < C.gates.length
     · cases hg : C.gates[t]'htg with
       | conj _ _ =>
         exact eval_fImpl_false (by
           simp only [eval_fDisj, FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 4 ht (by decide), htg, ↓reduceDIte, hg]; rfl)
+            slotTau_kind m S C hok 4 ht lt5_4, htg, ↓reduceDIte, hg]; rfl)
       | falsum | verum | input _ | neg _ =>
         rw [eval_fImpl_true (by
           simp only [eval_fDisj, FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 4 ht (by decide), htg, ↓reduceDIte, hg]; rfl)]
+            slotTau_kind m S C hok 4 ht lt5_4, htg, ↓reduceDIte, hg]; rfl)]
         exact (eval_fEqConst _ _ _ _).mpr (fun b hb => by
           rw [(slotTau_num m S C hok ht hb).2.1]
           simp only [htg, ↓reduceDIte, hg, gateDelta2, Nat.zero_testBit])
@@ -6064,7 +5975,7 @@ private theorem slotCLen_complete (m S : Nat) (C : OracleCircuit.Circuit)
       | conj _ j =>
         rw [eval_fImpl_true (by
           simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 4 ht (by decide), htg, ↓reduceDIte, hg]; rfl)]
+            slotTau_kind m S C hok 4 ht lt5_4, htg, ↓reduceDIte, hg]; rfl)]
         simp only [eval_fAndList, List.mem_map, List.mem_range]
         rintro fv ⟨v, hv, rfl⟩
         by_cases hvj : v = j
@@ -6078,13 +5989,11 @@ private theorem slotCLen_complete (m S : Nat) (C : OracleCircuit.Circuit)
       | falsum | verum | input _ | neg _ =>
         exact eval_fImpl_false (by
           simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-            slotTau_kind m S C hok 4 ht (by decide), htg, ↓reduceDIte, hg]; rfl)
+            slotTau_kind m S C hok 4 ht lt5_4, htg, ↓reduceDIte, hg]; rfl)
       | oracle _ =>
         have hgno := hno (C.gates[t]'htg) (List.getElem_mem htg)
         rw [hg] at hgno; exact False.elim hgno
-    · exact eval_fImpl_false (by
-        simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht, htg, decide_false,
-          Bool.false_and])
+    · exact slot_active_false hok ht htg _ _
   · refine eval_fRippleAdd_complete (synthB S) _ _ _ _ (slotTau m S C) (slotPrevLen C t) d1 ?_ ?_ ?_ ?_
     · intro b hb
       cases t with
@@ -6174,8 +6083,8 @@ private theorem varTableSynthFormula_complete_of_circuit (m S : Nat)
       · subst ht0
         have h0_eq : decide (0 < C.output) = !decide (0 = C.output) := by
           rcases Nat.eq_or_lt_of_le (Nat.zero_le C.output) with h0 | h0
-          · simp [← h0]
-          · simp [Nat.ne_of_lt h0, h0]
+          · rw [← h0]; rfl
+          · rw [decide_eq_true h0, decide_eq_false (Nat.ne_of_lt h0)]; rfl
         simp only [↓reduceIte, eval_fIff, FiniteSearch.Formula.eval,
           slotTau_beforeOut m S C hok ht, slotTau_isOut m S C hok ht, h0_eq, beq_self_eq_true]
       · have ht1 : t - 1 < synthGmax S := by omega
@@ -6218,24 +6127,22 @@ private theorem varTableSynthFormula_complete_of_circuit (m S : Nat)
         | falsum | verum =>
           exact eval_fImpl_false (by
             simp only [FiniteSearch.Formula.eval, eval_fDisj, slotTau_active m S C hok ht,
-              slotTau_kind m S C hok 2 ht (by decide), slotTau_kind m S C hok 3 ht (by decide),
-              slotTau_kind m S C hok 4 ht (by decide), htg, ↓reduceDIte, hg]; rfl)
+              slotTau_kind m S C hok 2 ht lt5_2, slotTau_kind m S C hok 3 ht lt5_3,
+              slotTau_kind m S C hok 4 ht lt5_4, htg, ↓reduceDIte, hg]; rfl)
         | input i | neg i | conj i _ =>
           simp only [hg, OracleCircuit.Gate.valid, decide_eq_true_eq] at hvalid
           have hi_w1 : i < synthW1 m S := by simp only [synthW1]; omega
           rw [eval_fImpl_true (by
             simp only [FiniteSearch.Formula.eval, eval_fDisj, slotTau_active m S C hok ht,
-              slotTau_kind m S C hok 2 ht (by decide), slotTau_kind m S C hok 3 ht (by decide),
-              slotTau_kind m S C hok 4 ht (by decide), htg, ↓reduceDIte, hg]; rfl)]
+              slotTau_kind m S C hok 2 ht lt5_2, slotTau_kind m S C hok 3 ht lt5_3,
+              slotTau_kind m S C hok 4 ht lt5_4, htg, ↓reduceDIte, hg]; rfl)]
           rw [eval_fExactOne]
           exact ⟨i, hi_w1, fun u hu => by
             rw [slotTau_arg1 m S C hok ht hu]; simp only [htg, ↓reduceDIte, hg]⟩
         | oracle _ =>
           have hgno := hno (C.gates[t]'htg) (List.getElem_mem htg)
           rw [hg] at hgno; exact False.elim hgno
-      · exact eval_fImpl_false (by
-          simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht, htg, decide_false,
-            Bool.false_and])
+      · exact slot_active_false hok ht htg _ _
     · by_cases htg : t < C.gates.length
       · have hvalid := hwf.2 ⟨t, htg⟩
         cases hg : C.gates[t]'htg with
@@ -6243,7 +6150,7 @@ private theorem varTableSynthFormula_complete_of_circuit (m S : Nat)
           simp only [hg, OracleCircuit.Gate.valid, decide_eq_true_eq] at hvalid
           rw [eval_fImpl_true (by
             simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-              slotTau_kind m S C hok 2 ht (by decide), htg, ↓reduceDIte, hg]; rfl)]
+              slotTau_kind m S C hok 2 ht lt5_2, htg, ↓reduceDIte, hg]; rfl)]
           simp only [eval_fAndList, List.mem_map, List.mem_range]
           rintro f0 ⟨u, hu, rfl⟩
           by_cases hum : u < m
@@ -6254,13 +6161,11 @@ private theorem varTableSynthFormula_complete_of_circuit (m S : Nat)
         | falsum | verum | neg _ | conj _ _ =>
           exact eval_fImpl_false (by
             simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-              slotTau_kind m S C hok 2 ht (by decide), htg, ↓reduceDIte, hg]; rfl)
+              slotTau_kind m S C hok 2 ht lt5_2, htg, ↓reduceDIte, hg]; rfl)
         | oracle _ =>
           have hgno := hno (C.gates[t]'htg) (List.getElem_mem htg)
           rw [hg] at hgno; exact False.elim hgno
-      · exact eval_fImpl_false (by
-          simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht, htg, decide_false,
-            Bool.false_and])
+      · exact slot_active_false hok ht htg _ _
     · by_cases htg : t < C.gates.length
       · have hvalid := hwf.2 ⟨t, htg⟩
         cases hg : C.gates[t]'htg with
@@ -6268,7 +6173,7 @@ private theorem varTableSynthFormula_complete_of_circuit (m S : Nat)
           simp only [hg, OracleCircuit.Gate.valid, decide_eq_true_eq] at hvalid
           rw [eval_fImpl_true (by
             simp only [FiniteSearch.Formula.eval, eval_fDisj, slotTau_active m S C hok ht,
-              slotTau_kind m S C hok 3 ht (by decide), slotTau_kind m S C hok 4 ht (by decide),
+              slotTau_kind m S C hok 3 ht lt5_3, slotTau_kind m S C hok 4 ht lt5_4,
               htg, ↓reduceDIte, hg]; rfl)]
           simp only [eval_fAndList, List.mem_map, List.mem_range]
           rintro f0 ⟨u, hu, rfl⟩
@@ -6280,14 +6185,12 @@ private theorem varTableSynthFormula_complete_of_circuit (m S : Nat)
         | falsum | verum | input _ =>
           exact eval_fImpl_false (by
             simp only [FiniteSearch.Formula.eval, eval_fDisj, slotTau_active m S C hok ht,
-              slotTau_kind m S C hok 3 ht (by decide), slotTau_kind m S C hok 4 ht (by decide),
+              slotTau_kind m S C hok 3 ht lt5_3, slotTau_kind m S C hok 4 ht lt5_4,
               htg, ↓reduceDIte, hg]; rfl)
         | oracle _ =>
           have hgno := hno (C.gates[t]'htg) (List.getElem_mem htg)
           rw [hg] at hgno; exact False.elim hgno
-      · exact eval_fImpl_false (by
-          simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht, htg, decide_false,
-          Bool.false_and])
+      · exact slot_active_false hok ht htg _ _
     · by_cases htg : t < C.gates.length
       · have hvalid := hwf.2 ⟨t, htg⟩
         cases hg : C.gates[t]'htg with
@@ -6296,20 +6199,18 @@ private theorem varTableSynthFormula_complete_of_circuit (m S : Nat)
           have hj_w2 : j < synthW2 S := by simp only [synthW2]; omega
           rw [eval_fImpl_true (by
             simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-              slotTau_kind m S C hok 4 ht (by decide), htg, ↓reduceDIte, hg]; rfl)]
+              slotTau_kind m S C hok 4 ht lt5_4, htg, ↓reduceDIte, hg]; rfl)]
           rw [eval_fExactOne]
           exact ⟨j, hj_w2, fun v hv => by
             rw [slotTau_arg2 m S C hok ht hv]; simp only [htg, ↓reduceDIte, hg]⟩
         | falsum | verum | input _ | neg _ =>
           exact eval_fImpl_false (by
             simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-              slotTau_kind m S C hok 4 ht (by decide), htg, ↓reduceDIte, hg]; rfl)
+              slotTau_kind m S C hok 4 ht lt5_4, htg, ↓reduceDIte, hg]; rfl)
         | oracle _ =>
           have hgno := hno (C.gates[t]'htg) (List.getElem_mem htg)
           rw [hg] at hgno; exact False.elim hgno
-      · exact eval_fImpl_false (by
-          simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht, htg, decide_false,
-            Bool.false_and])
+      · exact slot_active_false hok ht htg _ _
     · by_cases htg : t < C.gates.length
       · have hvalid := hwf.2 ⟨t, htg⟩
         cases hg : C.gates[t]'htg with
@@ -6317,7 +6218,7 @@ private theorem varTableSynthFormula_complete_of_circuit (m S : Nat)
           simp only [hg, OracleCircuit.Gate.valid, decide_eq_true_eq] at hvalid
           rw [eval_fImpl_true (by
             simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-              slotTau_kind m S C hok 4 ht (by decide), htg, ↓reduceDIte, hg]; rfl)]
+              slotTau_kind m S C hok 4 ht lt5_4, htg, ↓reduceDIte, hg]; rfl)]
           simp only [eval_fAndList, List.mem_map, List.mem_range]
           rintro f0 ⟨v, hv, rfl⟩
           by_cases hvt : v < t
@@ -6328,13 +6229,11 @@ private theorem varTableSynthFormula_complete_of_circuit (m S : Nat)
         | falsum | verum | input _ | neg _ =>
           exact eval_fImpl_false (by
             simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht,
-              slotTau_kind m S C hok 4 ht (by decide), htg, ↓reduceDIte, hg]; rfl)
+              slotTau_kind m S C hok 4 ht lt5_4, htg, ↓reduceDIte, hg]; rfl)
         | oracle _ =>
           have hgno := hno (C.gates[t]'htg) (List.getElem_mem htg)
           rw [hg] at hgno; exact False.elim hgno
-      · exact eval_fImpl_false (by
-          simp only [FiniteSearch.Formula.eval, slotTau_active m S C hok ht, htg, decide_false,
-            Bool.false_and])
+      · exact slot_active_false hok ht htg _ _
     · exact slotCEval_complete m S C hwf hno hok ht
     · exact slotCLen_complete m S C hwf hvc hno hok hprev_le_S ht
   · have hGm1 : synthGmax S - 1 < synthGmax S := Nat.sub_lt hok.1 (by decide)
@@ -6355,6 +6254,8 @@ private theorem varTableSynthFormula_complete_of_circuit (m S : Nat)
       rw [hcong, hlast, bitsToNat_testBit_eq (lt_of_le_of_lt (hprev_le_S _) (by omega : S < 2 ^ synthB S))]
     rw [hbits]
     exact decide_eq_true (hprev_le_S (synthGmax S))
+
+end SlotCompleteIrred
 
 theorem varTableSynthFormula_complete {m S : Nat} {T : Word} (hcov : T ∈ coveredTables m S) :
     ∃ w : Fin (synthWitnessCnt m S) → Bool,
@@ -6385,30 +6286,33 @@ private def findFirstFalse (a : Nat → Bool) : Nat → Nat → Nat
   | fuel + 1, acc => if a acc then findFirstFalse a fuel (acc + 1) else acc
 
 private theorem findFirstFalse_ge (a : Nat → Bool) :
-    ∀ fuel acc, acc ≤ findFirstFalse a fuel acc
-  | 0, acc => Nat.le_refl _
-  | fuel + 1, acc => by
-    dsimp only [findFirstFalse]
-    split_ifs
-    · exact Nat.le_trans (Nat.le_succ acc) (findFirstFalse_ge a fuel (acc + 1))
+    ∀ fuel acc, acc ≤ findFirstFalse a fuel acc := by
+  intro fuel
+  induction fuel with
+  | zero => intro acc; exact Nat.le_refl _
+  | succ fuel ih =>
+    intro acc; dsimp only [findFirstFalse]; split_ifs
+    · exact Nat.le_trans (Nat.le_succ acc) (ih (acc + 1))
     · exact Nat.le_refl _
 
 private theorem findFirstFalse_le (a : Nat → Bool) :
-    ∀ fuel acc, findFirstFalse a fuel acc ≤ acc + fuel
-  | 0, acc => Nat.le_refl _
-  | fuel + 1, acc => by
-    dsimp only [findFirstFalse]
-    split_ifs
-    · have := findFirstFalse_le a fuel (acc + 1); omega
+    ∀ fuel acc, findFirstFalse a fuel acc ≤ acc + fuel := by
+  intro fuel
+  induction fuel with
+  | zero => intro acc; exact Nat.le_refl _
+  | succ fuel ih =>
+    intro acc; dsimp only [findFirstFalse]; split_ifs
+    · have := ih (acc + 1); omega
     · omega
 
 private theorem findFirstFalse_true_lt (a : Nat → Bool) :
-    ∀ fuel acc, (∀ t < acc, a t = true) → ∀ t < findFirstFalse a fuel acc, a t = true
-  | 0, acc, hacc, t, ht => hacc t ht
-  | fuel + 1, acc, hacc, t, ht => by
-    dsimp only [findFirstFalse] at ht
-    split_ifs at ht with ha
-    · refine findFirstFalse_true_lt a fuel (acc + 1) ?_ t ht
+    ∀ fuel acc, (∀ t < acc, a t = true) → ∀ t < findFirstFalse a fuel acc, a t = true := by
+  intro fuel
+  induction fuel with
+  | zero => intro acc hacc t ht; exact hacc t ht
+  | succ fuel ih =>
+    intro acc hacc t ht; dsimp only [findFirstFalse] at ht; split_ifs at ht with ha
+    · refine ih (acc + 1) ?_ t ht
       intro u hu
       rcases Nat.lt_or_eq_of_le (Nat.lt_succ_iff.mp hu) with hlt | rfl
       · exact hacc u hlt
@@ -6416,12 +6320,13 @@ private theorem findFirstFalse_true_lt (a : Nat → Bool) :
     · exact hacc t ht
 
 private theorem findFirstFalse_false_at (a : Nat → Bool) :
-    ∀ fuel acc, findFirstFalse a fuel acc < acc + fuel → a (findFirstFalse a fuel acc) = false
-  | 0, acc, hlt => by simp [findFirstFalse] at hlt
-  | fuel + 1, acc, hlt => by
-    dsimp only [findFirstFalse] at hlt ⊢
-    split_ifs at hlt ⊢ with ha
-    · exact findFirstFalse_false_at a fuel (acc + 1) (by omega)
+    ∀ fuel acc, findFirstFalse a fuel acc < acc + fuel → a (findFirstFalse a fuel acc) = false := by
+  intro fuel
+  induction fuel with
+  | zero => intro acc hlt; exact absurd hlt (Nat.lt_irrefl _)
+  | succ fuel ih =>
+    intro acc hlt; dsimp only [findFirstFalse] at hlt ⊢; split_ifs at hlt ⊢ with ha
+    · exact ih (acc + 1) (by omega)
     · exact Bool.eq_false_iff.mpr ha
 
 private theorem downward_closed_false {Gmax : Nat} {a : Nat → Bool}
@@ -6728,6 +6633,12 @@ private def SynthGateProp (m S : Nat) (τ : Fin (synthVarCount m S) → Bool)
      (∀ v' < synthW2 S, (svArg2 m S t v').eval τ = decide (v' = v)) ∧
      C_rec.gates[t]'ht = .conj u v))
 
+section SynthReconstructIrred
+
+attribute [local irreducible] fImpl fIff fDisj fEqConst fRippleAdd fExactOne fCmpConst
+  svActive svIsOut svBeforeOut svKind svArg1 svArg2 svVal svW1 svW2
+  svDelta1 svDelta2 svMidAcc svAcc svCarry1 svCarry2 svTable
+
 private theorem synth_reconstruct_wf {m S : Nat} (τ : Fin (synthVarCount m S) → Bool)
     (hok : 1 ≤ synthGmax S ∧ m + 3 ≤ S)
     (hact0 : (svActive m S 0).eval τ = true)
@@ -6799,15 +6710,11 @@ private theorem synth_reconstruct_wf {m S : Nat} (τ : Fin (synthVarCount m S) �
     have hk_cases : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 := by omega
     rcases hk_cases with hk0 | hk1 | hk2 | hk3 | hk4
     · have hk0' : findTrueIdx 5 (fun j => (svKind m S t j).eval τ) = 0 := hk0
-      refine ⟨hk_lt, hk_uniq, ?_, ?_, Or.inl ⟨hk0, ?_⟩⟩
-      · rw [hgate_eq]; dsimp only [extractSynthGate]; simp [hk0', OracleCircuit.Gate.valid]
-      · rw [hgate_eq]; dsimp only [extractSynthGate]; simp [hk0']
-      · rw [hgate_eq]; dsimp only [extractSynthGate]; simp [hk0']
+      have hg0 : C_rec.gates[t]'ht = .falsum := by rw [hgate_eq]; dsimp only [extractSynthGate]; rw [hk0']; rfl
+      exact ⟨hk_lt, hk_uniq, by rw [hg0]; rfl, by rw [hg0]; trivial, Or.inl ⟨hk0, hg0⟩⟩
     · have hk1' : findTrueIdx 5 (fun j => (svKind m S t j).eval τ) = 1 := hk1
-      refine ⟨hk_lt, hk_uniq, ?_, ?_, Or.inr (Or.inl ⟨hk1, ?_⟩)⟩
-      · rw [hgate_eq]; dsimp only [extractSynthGate]; simp [hk1', OracleCircuit.Gate.valid]
-      · rw [hgate_eq]; dsimp only [extractSynthGate]; simp [hk1']
-      · rw [hgate_eq]; dsimp only [extractSynthGate]; simp [hk1']
+      have hg1 : C_rec.gates[t]'ht = .verum := by rw [hgate_eq]; dsimp only [extractSynthGate]; rw [hk1']; rfl
+      exact ⟨hk_lt, hk_uniq, by rw [hg1]; rfl, by rw [hg1]; trivial, Or.inr (Or.inl ⟨hk1, hg1⟩)⟩
     · have hk2' : findTrueIdx 5 (fun j => (svKind m S t j).eval τ) = 2 := hk2
       have ha1_sat : (fExactOne (synthW1 m S) (svArg1 m S t)).eval τ = true := by
         have ha1 := slot_cArg1Need hst
@@ -6824,14 +6731,11 @@ private theorem synth_reconstruct_wf {m S : Nat} (τ : Fin (synthVarCount m S) �
           Bool.not_true, Bool.false_or, eval_fAndList, List.mem_map, List.mem_range] at hinp
         have hf_u := hinp _ ⟨u, hu_w1, rfl⟩
         by_contra hnot
-        simp only [hnot, ↓reduceIte, FiniteSearch.Formula.eval] at hf_u
-        have hu_t : (svArg1 m S t u).eval τ = true := by rw [hu_uniq u hu_w1, decide_eq_true rfl]
-        rw [hu_t] at hf_u
-        simp at hf_u
-      refine ⟨hk_lt, hk_uniq, ?_, ?_, Or.inr (Or.inr (Or.inl ⟨hk2, u, hu_w1, hu_m, hu_uniq, ?_⟩))⟩
-      · rw [hgate_eq]; dsimp only [extractSynthGate]; simp [hk2', OracleCircuit.Gate.valid]; exact hu_m
-      · rw [hgate_eq]; dsimp only [extractSynthGate]; simp [hk2']
-      · rw [hgate_eq]; dsimp only [extractSynthGate]; simp [hk2']; rfl
+        simp only [hnot, ↓reduceIte, FiniteSearch.Formula.eval, hu_uniq u hu_w1, decide_true, Bool.not_true] at hf_u
+        exact Bool.noConfusion hf_u
+      have hg2 : C_rec.gates[t]'ht = .input u := by rw [hgate_eq]; dsimp only [extractSynthGate]; rw [hk2']; rfl
+      exact ⟨hk_lt, hk_uniq, by rw [hg2]; exact decide_eq_true hu_m, by rw [hg2]; trivial,
+        Or.inr (Or.inr (Or.inl ⟨hk2, u, hu_w1, hu_m, hu_uniq, hg2⟩))⟩
     · have hk3' : findTrueIdx 5 (fun j => (svKind m S t j).eval τ) = 3 := hk3
       have ha1_sat : (fExactOne (synthW1 m S) (svArg1 m S t)).eval τ = true := by
         have ha1 := slot_cArg1Need hst
@@ -6849,14 +6753,11 @@ private theorem synth_reconstruct_wf {m S : Nat} (τ : Fin (synthVarCount m S) �
           eval_fAndList, List.mem_map, List.mem_range] at hdep
         have hf_u := hdep _ ⟨u, hu_w1, rfl⟩
         by_contra hnot
-        simp only [hnot, ↓reduceIte, FiniteSearch.Formula.eval] at hf_u
-        have hut : (svArg1 m S t u).eval τ = true := by rw [hu_uniq u hu_w1, decide_eq_true rfl]
-        rw [hut] at hf_u
-        simp at hf_u
-      refine ⟨hk_lt, hk_uniq, ?_, ?_, Or.inr (Or.inr (Or.inr (Or.inl ⟨hk3, u, hu_w1, hu_t, hu_uniq, ?_⟩)))⟩
-      · rw [hgate_eq]; dsimp only [extractSynthGate]; simp [hk3', OracleCircuit.Gate.valid]; exact hu_t
-      · rw [hgate_eq]; dsimp only [extractSynthGate]; simp [hk3']
-      · rw [hgate_eq]; dsimp only [extractSynthGate]; simp [hk3']; rfl
+        simp only [hnot, ↓reduceIte, FiniteSearch.Formula.eval, hu_uniq u hu_w1, decide_true, Bool.not_true] at hf_u
+        exact Bool.noConfusion hf_u
+      have hg3 : C_rec.gates[t]'ht = .neg u := by rw [hgate_eq]; dsimp only [extractSynthGate]; rw [hk3']; rfl
+      exact ⟨hk_lt, hk_uniq, by rw [hg3]; exact decide_eq_true hu_t, by rw [hg3]; trivial,
+        Or.inr (Or.inr (Or.inr (Or.inl ⟨hk3, u, hu_w1, hu_t, hu_uniq, hg3⟩)))⟩
     · have hk4' : findTrueIdx 5 (fun j => (svKind m S t j).eval τ) = 4 := hk4
       have ha1_sat : (fExactOne (synthW1 m S) (svArg1 m S t)).eval τ = true := by
         have ha1 := slot_cArg1Need hst
@@ -6882,10 +6783,8 @@ private theorem synth_reconstruct_wf {m S : Nat} (τ : Fin (synthVarCount m S) �
           eval_fAndList, List.mem_map, List.mem_range] at hdep
         have hf_u := hdep _ ⟨u, hu_w1, rfl⟩
         by_contra hnot
-        simp only [hnot, ↓reduceIte, FiniteSearch.Formula.eval] at hf_u
-        have hut : (svArg1 m S t u).eval τ = true := by rw [hu_uniq u hu_w1, decide_eq_true rfl]
-        rw [hut] at hf_u
-        simp at hf_u
+        simp only [hnot, ↓reduceIte, FiniteSearch.Formula.eval, hu_uniq u hu_w1, decide_true, Bool.not_true] at hf_u
+        exact Bool.noConfusion hf_u
       have hv_t : v < t := by
         have hdep := slot_cArg2Dep hst
         rw [hk4] at hk_true
@@ -6894,14 +6793,11 @@ private theorem synth_reconstruct_wf {m S : Nat} (τ : Fin (synthVarCount m S) �
           eval_fAndList, List.mem_map, List.mem_range] at hdep
         have hf_v := hdep _ ⟨v, hv_w2, rfl⟩
         by_contra hnot
-        simp only [hnot, ↓reduceIte, FiniteSearch.Formula.eval] at hf_v
-        have hvt : (svArg2 m S t v).eval τ = true := by rw [hv_uniq v hv_w2, decide_eq_true rfl]
-        rw [hvt] at hf_v
-        simp at hf_v
-      refine ⟨hk_lt, hk_uniq, ?_, ?_, Or.inr (Or.inr (Or.inr (Or.inr ⟨hk4, u, hu_w1, hu_t, hu_uniq, v, hv_w2, hv_t, hv_uniq, ?_⟩)))⟩
-      · rw [hgate_eq]; dsimp only [extractSynthGate]; simp [hk4', OracleCircuit.Gate.valid]; exact ⟨hu_t, hv_t⟩
-      · rw [hgate_eq]; dsimp only [extractSynthGate]; simp [hk4']
-      · rw [hgate_eq]; dsimp only [extractSynthGate]; simp [hk4']; exact ⟨rfl, rfl⟩
+        simp only [hnot, ↓reduceIte, FiniteSearch.Formula.eval, hv_uniq v hv_w2, decide_true, Bool.not_true] at hf_v
+        exact Bool.noConfusion hf_v
+      have hg4 : C_rec.gates[t]'ht = .conj u v := by rw [hgate_eq]; dsimp only [extractSynthGate]; rw [hk4']; rfl
+      exact ⟨hk_lt, hk_uniq, by rw [hg4]; exact decide_eq_true ⟨hu_t, hv_t⟩, by rw [hg4]; trivial,
+        Or.inr (Or.inr (Or.inr (Or.inr ⟨hk4, u, hu_w1, hu_t, hu_uniq, v, hv_w2, hv_t, hv_uniq, hg4⟩)))⟩
   have hwf_rec : C_rec.WellFormed := by
     refine ⟨by rw [hG_len, hout_rec]; exact hout_lt_G, fun ⟨t, ht⟩ => ?_⟩
     exact (hgate_prop t ht).2.2.1
@@ -7051,8 +6947,8 @@ private theorem synth_reconstruct_enc_le {m S : Nat} (τ : Fin (synthVarCount m 
       simp only [↓reduceIte, eval_fIff, FiniteSearch.Formula.eval, beq_iff_eq] at hbo
       rw [hbo, hout_uniq 0 hok.1]
       rcases Nat.eq_or_lt_of_le (Nat.zero_le out) with h0 | h0
-      · simp [← h0]
-      · simp [Nat.ne_of_lt h0, h0]
+      · rw [← h0]; rfl
+      · rw [decide_eq_false (Nat.ne_of_lt h0), decide_eq_true h0]; rfl
     | succ k ih =>
       intro hk1
       have hk := Nat.lt_of_succ_lt hk1
@@ -7062,13 +6958,10 @@ private theorem synth_reconstruct_enc_le {m S : Nat} (τ : Fin (synthVarCount m 
         FiniteSearch.Formula.eval, beq_iff_eq] at hbo
       rw [hbo, ih', hout_uniq (k + 1) hk1]
       rcases Nat.lt_trichotomy (k + 1) out with hlt | heq | hgt
-      · have h1 : k < out := by omega
-        have hne : k + 1 ≠ out := Nat.ne_of_lt hlt
-        simp [hlt, h1, hne]
-      · rw [heq]; simp
-      · have h1 : ¬ (k < out) := by omega
-        have hne : k + 1 ≠ out := Nat.ne_of_gt hgt
-        simp [Nat.not_lt_of_gt hgt, h1, hne]
+      · rw [decide_eq_true hlt, decide_eq_true (Nat.lt_of_succ_lt hlt), decide_eq_false (Nat.ne_of_lt hlt)]; rfl
+      · rw [heq, decide_eq_false (Nat.lt_irrefl _), decide_eq_true rfl, Bool.not_true, Bool.and_false]
+      · rw [decide_eq_false (Nat.not_lt_of_gt hgt), decide_eq_false (by omega : ¬ k < out),
+          decide_eq_false (Nat.ne_of_gt hgt)]; rfl
   have hBpos : 0 < synthB S := bitLen_pos_iff.mpr (by omega)
   have hpowB : 4 * S + 32 < 2 ^ synthB S := lt_two_pow_bitLen (4 * S + 32)
   have hm3_lt : m + 3 < 2 ^ synthB S := by omega
@@ -7078,7 +6971,7 @@ private theorem synth_reconstruct_enc_le {m S : Nat} (τ : Fin (synthVarCount m 
       slotPrevLen C_rec t := by
     intro t ht
     induction t with
-    | zero => simp [slotPrevLen, C_rec, reconstructSynthCircuit]
+    | zero => rfl
     | succ k ih =>
       have hk : k < synthGmax S := ht
       have ih' := ih (Nat.le_of_lt hk)
@@ -7125,10 +7018,10 @@ private theorem synth_reconstruct_enc_le {m S : Nat} (τ : Fin (synthVarCount m 
           by_cases hko : k < out
           · have heqc := (eval_fEqConst _ _ _ _).mp (by
               simpa only [hbef_k, hko, decide_true, Bool.not_true, Bool.false_or] using hpair.1)
-            rw [bitsToNat_congr (synthB S) heqc, bitsToNat_testBit_eq hc1]; simp [hko]
+            rw [bitsToNat_congr (synthB S) heqc, bitsToNat_testBit_eq hc1, decide_eq_true hko]; rfl
           · have heqc := (eval_fEqConst _ _ _ _).mp (by
               simpa only [hbef_k, hko, decide_false, Bool.not_false, Bool.not_true, Bool.false_or] using hpair.2)
-            rw [bitsToNat_congr (synthB S) heqc, bitsToNat_testBit_eq hc0]; simp [hko]
+            rw [bitsToNat_congr (synthB S) heqc, bitsToNat_testBit_eq hc0, decide_eq_false hko]; rfl
         have hd1_val : bitsToNat (synthB S) (fun b => (svDelta1 m S k b).eval τ) =
             gateDelta1 (C_rec.gates[k]'hk_rec) (decide (k < out)) := by
           rcases hp_k.2.2.2.2 with ⟨hk0, hgeq⟩ | ⟨hk1, hgeq⟩ | ⟨hk2, u, hu_w1, hu_m, hu_uniq, hgeq⟩ |
@@ -7234,6 +7127,8 @@ private theorem synth_reconstruct_enc_le {m S : Nat} (τ : Fin (synthVarCount m 
   rw [hvc_rec] at henc_eq
   have hge_eq := slotPrevLen_ge_eq C_rec (synthGmax S) (by rw [hG_len]; exact hGle)
   omega
+
+end SynthReconstructIrred
 
 theorem varTableSynthFormula_sound {m S : Nat} (τ : Fin (synthVarCount m S) → Bool)
     (hsat : (varTableSynthFormula m S).eval τ = true) :
@@ -7344,6 +7239,33 @@ private theorem mass_fExactOne_var_le {V : Nat} (n S : Nat) (f : Nat → FiniteS
   have hm2 : 18 * ((n + 1) * (n + 1)) ≤ 18 * (S + 1) ^ 2 := Nat.mul_le_mul_left 18 hm'
   omega
 
+section MassIrred
+
+attribute [local irreducible] fImpl fIff fDisj fEqConst fRippleAdd fExactOne fCmpConst
+
+private theorem add8_le {a1 a2 a3 a4 a5 a6 a7 a8 b1 b2 b3 b4 b5 b6 b7 b8 c : Nat}
+    (h1 : a1 ≤ b1) (h2 : a2 ≤ b2) (h3 : a3 ≤ b3) (h4 : a4 ≤ b4) (h5 : a5 ≤ b5)
+    (h6 : a6 ≤ b6) (h7 : a7 ≤ b7) (h8 : a8 ≤ b8) :
+    a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + c ≤ b1 + b2 + b3 + b4 + b5 + b6 + b7 + b8 + c :=
+  Nat.add_le_add_right (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add
+    (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add h1 h2) h3) h4) h5) h6) h7) h8) c
+
+private theorem add10_le {a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 c : Nat}
+    (h1 : a1 ≤ b1) (h2 : a2 ≤ b2) (h3 : a3 ≤ b3) (h4 : a4 ≤ b4) (h5 : a5 ≤ b5)
+    (h6 : a6 ≤ b6) (h7 : a7 ≤ b7) (h8 : a8 ≤ b8) (h9 : a9 ≤ b9) (h10 : a10 ≤ b10) :
+    a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9 + a10 + c ≤
+      b1 + b2 + b3 + b4 + b5 + b6 + b7 + b8 + b9 + b10 + c :=
+  Nat.add_le_add_right (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add
+    (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add h1 h2) h3) h4) h5) h6) h7) h8) h9) h10) c
+
+private theorem add11_le {a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 b11 c : Nat}
+    (h1 : a1 ≤ b1) (h2 : a2 ≤ b2) (h3 : a3 ≤ b3) (h4 : a4 ≤ b4) (h5 : a5 ≤ b5)
+    (h6 : a6 ≤ b6) (h7 : a7 ≤ b7) (h8 : a8 ≤ b8) (h9 : a9 ≤ b9) (h10 : a10 ≤ b10) (h11 : a11 ≤ b11) :
+    a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9 + a10 + a11 + c ≤
+      b1 + b2 + b3 + b4 + b5 + b6 + b7 + b8 + b9 + b10 + b11 + c :=
+  Nat.add_le_add_right (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add
+    (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add h1 h2) h3) h4) h5) h6) h7) h8) h9) h10) h11) c
+
 theorem varTableSynthFormula_mass_le (m S : Nat) :
     (varTableSynthFormula m S).mass ≤ 30000 * (2 ^ m + S + 1) * (S + 1) ^ 2 := by
   by_cases hok : 1 ≤ synthGmax S ∧ m + 3 ≤ S
@@ -7352,391 +7274,163 @@ theorem varTableSynthFormula_mass_le (m S : Nat) :
     have hW1_le : synthW1 m S ≤ S := by simp only [synthW1]; omega
     have hW2_le : synthW2 S ≤ S := by simp only [synthW2]; omega
     have hS4 : 4 ≤ S := by simp only [synthGmax] at hok; omega
-    have hSp1_pos : 1 ≤ S + 1 := by omega
     have hSp1_sq_ge : 25 ≤ (S + 1) ^ 2 := by
-      calc 25 = 5 * 5 := rfl
-        _ ≤ (S + 1) * (S + 1) := Nat.mul_le_mul (by omega) (by omega)
-        _ = (S + 1) ^ 2 := (Nat.pow_two (S + 1)).symm
-    have hSp1_le_sq : S + 1 ≤ (S + 1) ^ 2 := by
-      rw [Nat.pow_two]; exact Nat.le_mul_self (S + 1)
-    have hB_le : synthB S ≤ 10 * (S + 1) := by
-      have := bitLen_le_self (4 * S + 32)
-      dsimp only [synthB]; omega
+      rw [Nat.pow_two]; exact Nat.mul_le_mul (Nat.succ_le_succ hS4) (Nat.succ_le_succ hS4)
+    have hSp1_le_sq : S + 1 ≤ (S + 1) ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_self (S + 1)
+    have h5sp_sq : 5 * (S + 1) ≤ (S + 1) ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul_right (S + 1) (Nat.succ_le_succ hS4)
+    have hB_le : synthB S ≤ 10 * (S + 1) := by have := bitLen_le_self (4 * S + 32); dsimp only [synthB]; omega
     have hpowB_le : 2 ^ synthB S ≤ 20 * (S + 1) := by
-      have := two_pow_bitLen_le (n := 4 * S + 32) (by omega)
-      dsimp only [synthB]; omega
-    have hprev_mass : ∀ t b : Nat, (svPrevAcc m S t b).mass ≤ 2 := by
-      intro t b
+      have := two_pow_bitLen_le (n := 4 * S + 32) (Nat.succ_pos _); dsimp only [synthB]; omega
+    have hv := @mass_fVarSafe_le (synthVarCount m S)
+    have hI : ∀ {a b : FiniteSearch.Formula (synthVarCount m S)} {na nb},
+        a.mass ≤ na → b.mass ≤ nb → (fImpl a b).mass ≤ na + nb + 5 := fun ha hb => by
+      rw [mass_fImpl]; exact Nat.add_le_add_right (Nat.add_le_add ha hb) 5
+    have hE : ∀ {a b : FiniteSearch.Formula (synthVarCount m S)} {na nb},
+        a.mass ≤ na → b.mass ≤ nb → (fIff a b).mass ≤ 2 * na + 2 * nb + 11 := fun ha hb => by
+      rw [mass_fIff]; exact Nat.add_le_add_right (Nat.add_le_add (Nat.mul_le_mul_left 2 ha) (Nat.mul_le_mul_left 2 hb)) 11
+    have hD : ∀ {a b : FiniteSearch.Formula (synthVarCount m S)} {na nb},
+        a.mass ≤ na → b.mass ≤ nb → (fDisj a b).mass ≤ na + nb + 4 := fun ha hb => by
+      rw [mass_fDisj]; exact Nat.add_le_add_right (Nat.add_le_add ha hb) 4
+    have hC : ∀ {a b : FiniteSearch.Formula (synthVarCount m S)} {na nb},
+        a.mass ≤ na → b.mass ≤ nb → (FiniteSearch.Formula.conj a b).mass ≤ 1 + na + nb := fun ha hb =>
+      Nat.add_le_add (Nat.add_le_add_left ha 1) hb
+    have hN : ∀ {a : FiniteSearch.Formula (synthVarCount m S)} {na},
+        a.mass ≤ na → (FiniteSearch.Formula.neg a).mass ≤ 1 + na := fun ha => Nat.add_le_add_left ha 1
+    have hprev_mass : ∀ t b : Nat, (svPrevAcc m S t b).mass ≤ 2 := fun t b => by
       dsimp only [svPrevAcc]
-      by_cases ht0 : t = 0
-      · simp only [ht0, ↓reduceIte]
-        by_cases hb : (m + 3).testBit b
-        · simp [hb, fTrue, FiniteSearch.Formula.mass]
-        · simp [hb, FiniteSearch.Formula.mass]
-      · simp only [ht0, ↓reduceIte]
-        exact mass_fVarSafe_le _ _
+      split_ifs
+      · exact Nat.le_refl 2
+      · exact Nat.le_succ 1
+      · exact hv _
     have hslot_le : ∀ t < synthGmax S,
         (varTableSlotFormula m S t).mass ≤ 2000 * (2 ^ m + S + 1) * (S + 1) := by
       intro t ht
       have htS : t ≤ S := le_trans (Nat.le_of_lt ht) hGle
-      unfold varTableSlotFormula
-      dsimp only
-      have h1 : (if t + 1 < synthGmax S then fImpl (svActive m S (t + 1)) (svActive m S t) else fTrue).mass ≤ 20 := by
-        by_cases htg : t + 1 < synthGmax S
-        · have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S (t + 1))
-          have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t)
-          simp only [htg, ↓reduceIte, svActive, mass_fImpl]; omega
-        · simp only [htg, ↓reduceIte, fTrue, FiniteSearch.Formula.mass]; omega
-      have h2 : (fImpl (svIsOut m S t) (svActive m S t)).mass ≤ 20 := by
-        have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 1)
-        have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t)
-        simp only [svIsOut, svActive, mass_fImpl]; omega
-      have h3 : (if t = 0 then fIff (svBeforeOut m S 0) (.neg (svIsOut m S 0))
-          else fIff (svBeforeOut m S t) (.conj (svBeforeOut m S (t - 1)) (.neg (svIsOut m S t)))).mass ≤ 30 := by
-        by_cases ht0 : t = 0
-        · have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S 0 + 2)
-          have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S 0 + 1)
-          simp only [ht0, ↓reduceIte, svBeforeOut, svIsOut, mass_fIff, FiniteSearch.Formula.mass]; omega
-        · have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 2)
-          have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S (t - 1) + 2)
-          have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 1)
-          simp only [ht0, ↓reduceIte, svBeforeOut, svIsOut, mass_fIff, FiniteSearch.Formula.mass]; omega
-      have h4 : (fImpl (svActive m S t) (fExactOne 5 (svKind m S t))).mass ≤ 700 := by
-        have hm := mass_fExactOne_le 5 (svKind m S t) 2 (fun k _ => mass_fVarSafe_le _ _)
-        have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t)
-        simp only [svActive, mass_fImpl]; omega
-      have h5 : (fImpl (.conj (svActive m S t) (fDisj (svKind m S t 2) (fDisj (svKind m S t 3) (svKind m S t 4))))
-          (fExactOne (synthW1 m S) (svArg1 m S t))).mass ≤ 20 * (S + 1) ^ 2 := by
-        have hm := mass_fExactOne_var_le (synthW1 m S) S (svArg1 m S t) hW1_le (fun _ => mass_fVarSafe_le _ _)
-        have ha := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t)
-        have hk2 := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 3 + 2)
-        have hk3 := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 3 + 3)
-        have hk4 := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 3 + 4)
-        simp only [svActive, svKind, mass_fImpl, FiniteSearch.Formula.mass, mass_fDisj]
-        omega
-      have h6 : (fImpl (.conj (svActive m S t) (svKind m S t 2))
-          (fAndList ((List.range (synthW1 m S)).map fun u =>
-            if u < m then fTrue else .neg (svArg1 m S t u)))).mass ≤ 12 * (S + 1) := by
-        refine le_trans (mass_fImpl_conj_fAndList_range_le _ _ _ 3 2 _
-          (mass_fVarSafe_le _ _) (mass_fVarSafe_le _ _) fun u _ => ?_) (by omega)
-        by_cases hum : u < m
-        · simp [hum, fTrue, FiniteSearch.Formula.mass]
-        · have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 8 + u)
-          simp only [hum, ↓reduceIte, svArg1, FiniteSearch.Formula.mass]; omega
-      have h7 : (fImpl (.conj (svActive m S t) (fDisj (svKind m S t 3) (svKind m S t 4)))
-          (fAndList ((List.range (synthW1 m S)).map fun u =>
-            if u < t then fTrue else .neg (svArg1 m S t u)))).mass ≤ 18 * (S + 1) := by
-        refine le_trans (mass_fImpl_conj_fAndList_range_le _ _ _ 3 8 _ (mass_fVarSafe_le _ _) (by
-          have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 3 + 3)
-          have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 3 + 4)
-          simp only [svKind, mass_fDisj]; omega) fun u _ => ?_) (by omega)
-        by_cases hut : u < t
-        · simp [hut, fTrue, FiniteSearch.Formula.mass]
-        · have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 8 + u)
-          simp only [hut, ↓reduceIte, svArg1, FiniteSearch.Formula.mass]; omega
-      have h8 : (fImpl (.conj (svActive m S t) (svKind m S t 4))
-          (fExactOne (synthW2 S) (svArg2 m S t))).mass ≤ 20 * (S + 1) ^ 2 := by
-        have hm := mass_fExactOne_var_le (synthW2 S) S (svArg2 m S t) hW2_le (fun _ => mass_fVarSafe_le _ _)
-        have ha := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t)
-        have hk4 := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 3 + 4)
-        simp only [svActive, svKind, mass_fImpl, FiniteSearch.Formula.mass]; omega
-      have h9 : (fImpl (.conj (svActive m S t) (svKind m S t 4))
-          (fAndList ((List.range (synthW2 S)).map fun v =>
-            if v < t then fTrue else .neg (svArg2 m S t v)))).mass ≤ 12 * (S + 1) := by
-        refine le_trans (mass_fImpl_conj_fAndList_range_le _ _ _ 3 2 _
-          (mass_fVarSafe_le _ _) (mass_fVarSafe_le _ _) fun v _ => ?_) (by omega)
-        by_cases hvt : v < t
-        · simp [hvt, fTrue, FiniteSearch.Formula.mass]
-        · have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 8 + synthW1 m S + v)
-          simp only [hvt, ↓reduceIte, svArg2, FiniteSearch.Formula.mass]; omega
-      let mkEvalItem : Nat → FiniteSearch.Formula (synthVarCount m S) := fun idx =>
-        let z := (wordsOfLen m).getD idx []
-        fAndList [
-          fImpl (svIsOut m S t) (fIff (svVal m S t idx) (svTable m S idx)),
-          fImpl (.conj (svActive m S t) (svKind m S t 0)) (.neg (svVal m S t idx)),
-          fImpl (.conj (svActive m S t) (svKind m S t 1)) (svVal m S t idx),
-          fImpl (.conj (svActive m S t) (svKind m S t 2))
-            (fAndList ((List.range m).map fun u =>
-              fImpl (svArg1 m S t u)
-                (if OracleCircuit.lookup z u then svVal m S t idx else .neg (svVal m S t idx)))),
-          fImpl (.conj (svActive m S t) (svKind m S t 3))
-            (fAndList ((List.range t).map fun u =>
-              fImpl (svArg1 m S t u) (fIff (svVal m S t idx) (.neg (svVal m S u idx))))),
-          fAndList ((List.range t).map fun u =>
-            fImpl (svArg1 m S t u) (fIff (svW1 m S t idx) (svVal m S u idx))),
-          fAndList ((List.range t).map fun v =>
-            fImpl (svArg2 m S t v) (fIff (svW2 m S t idx) (svVal m S v idx))),
-          fImpl (.conj (svActive m S t) (svKind m S t 4))
-            (fIff (svVal m S t idx) (.conj (svW1 m S t idx) (svW2 m S t idx)))
-        ]
-      have h10_item : ∀ idx : Nat, (mkEvalItem idx).mass ≤ 150 * (S + 1) := by
-        intro idx
-        dsimp only [mkEvalItem]
-        have ha := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t)
-        have ho := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 1)
-        have hk0 := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 3 + 0)
-        have hk1 := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 3 + 1)
-        have hk2 := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 3 + 2)
-        have hk3 := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 3 + 3)
-        have hk4 := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 3 + 4)
-        have hvt := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 8 + synthW1 m S + synthW2 S + idx)
-        have htb := mass_fVarSafe_le (synthVarCount m S) idx
-        have hw1t := mass_fVarSafe_le (synthVarCount m S)
-          (synthSlotBase m S t + 8 + synthW1 m S + synthW2 S + synthTcnt m + idx)
-        have hw2t := mass_fVarSafe_le (synthVarCount m S)
-          (synthSlotBase m S t + 8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx)
-        have he1 : (fImpl (svIsOut m S t) (fIff (svVal m S t idx) (svTable m S idx))).mass ≤ 26 := by
-          simp only [mass_fImpl, mass_fIff, svIsOut, svVal, svTable]; omega
-        have he2 : (fImpl (.conj (svActive m S t) (svKind m S t 0)) (.neg (svVal m S t idx))).mass ≤ 13 := by
-          simp only [mass_fImpl, FiniteSearch.Formula.mass, svActive, svKind, svVal]; omega
-        have he3 : (fImpl (.conj (svActive m S t) (svKind m S t 1)) (svVal m S t idx)).mass ≤ 12 := by
-          simp only [mass_fImpl, FiniteSearch.Formula.mass, svActive, svKind, svVal]; omega
-        have he4 := mass_fImpl_conj_fAndList_range_le (svActive m S t) (svKind m S t 2) m 10 2
-          (fun u => fImpl (svArg1 m S t u)
-            (if OracleCircuit.lookup ((wordsOfLen m).getD idx []) u then svVal m S t idx else .neg (svVal m S t idx)))
-          (mass_fVarSafe_le _ _) (mass_fVarSafe_le _ _) fun u _ => by
-            have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 8 + u)
-            cases OracleCircuit.lookup ((wordsOfLen m).getD idx []) u
-            · simp only [Bool.false_eq_true, ↓reduceIte, svArg1, svVal, mass_fImpl, FiniteSearch.Formula.mass]; omega
-            · simp only [↓reduceIte, svArg1, svVal, mass_fImpl]; omega
-        have he5 := mass_fImpl_conj_fAndList_range_le (svActive m S t) (svKind m S t 3) t 28 2
-          (fun u => fImpl (svArg1 m S t u) (fIff (svVal m S t idx) (.neg (svVal m S u idx))))
-          (mass_fVarSafe_le _ _) (mass_fVarSafe_le _ _) fun u _ => by
-            have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 8 + u)
-            have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S u + 8 + synthW1 m S + synthW2 S + idx)
-            simp only [svArg1, svVal, mass_fImpl, mass_fIff, FiniteSearch.Formula.mass]; omega
-        have he6 := mass_fAndList_range_le t 26
-          (fun u => fImpl (svArg1 m S t u) (fIff (svW1 m S t idx) (svVal m S u idx))) fun u _ => by
-            have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 8 + u)
-            have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S u + 8 + synthW1 m S + synthW2 S + idx)
-            simp only [svArg1, svW1, svVal, mass_fImpl, mass_fIff]; omega
-        have he7 := mass_fAndList_range_le t 26
-          (fun v => fImpl (svArg2 m S t v) (fIff (svW2 m S t idx) (svVal m S v idx))) fun v _ => by
-            have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 8 + synthW1 m S + v)
-            have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S v + 8 + synthW1 m S + synthW2 S + idx)
-            simp only [svArg2, svW2, svVal, mass_fImpl, mass_fIff]; omega
-        have he8 : (fImpl (.conj (svActive m S t) (svKind m S t 4))
-            (fIff (svVal m S t idx) (.conj (svW1 m S t idx) (svW2 m S t idx)))).mass ≤ 35 := by
-          simp only [mass_fImpl, mass_fIff, FiniteSearch.Formula.mass, svActive, svKind, svVal, svW1, svW2]; omega
-        rw [mass_fAndList_8]
-        have hsum := Nat.add_le_add he1 (Nat.add_le_add he2 (Nat.add_le_add he3
-          (Nat.add_le_add he4 (Nat.add_le_add he5 (Nat.add_le_add he6 (Nat.add_le_add he7 he8))))))
-        clear ha ho hk0 hk1 hk2 hk3 hk4 hvt htb hw1t hw2t he1 he2 he3 he4 he5 he6 he7 he8 h1 h2 h3 h4 h5 h6 h7 h8 h9 hprev_mass hB_le hpowB_le hSp1_sq_ge hSp1_le_sq mkEvalItem
-        omega
-      have h10 : (fAndList ((List.range (synthTcnt m)).map mkEvalItem)).mass ≤ 155 * 2 ^ m * (S + 1) := by
-        have hm := mass_fAndList_range_le (synthTcnt m) (150 * (S + 1)) mkEvalItem fun idx _ => h10_item idx
-        have hTcnt : synthTcnt m = 2 ^ m := rfl
-        have h1pow : 1 ≤ 2 ^ m := Nat.one_le_two_pow
-        have hm1 : 2 ^ m * (150 * (S + 1) + 1) ≤ 2 ^ m * (151 * (S + 1)) :=
-          Nat.mul_le_mul_left _ (by omega)
-        have hm2 : 2 ≤ 4 * (2 ^ m * (S + 1)) := by
-          have : 1 ≤ 2 ^ m * (S + 1) := Nat.mul_pos h1pow hSp1_pos
-          omega
-        calc
-          _ ≤ 2 ^ m * (150 * (S + 1) + 1) + 2 := by simpa only [hTcnt] using hm
-          _ ≤ 2 ^ m * (151 * (S + 1)) + 4 * (2 ^ m * (S + 1)) := Nat.add_le_add hm1 hm2
-          _ = 151 * (2 ^ m * (S + 1)) + 4 * (2 ^ m * (S + 1)) := by
-            rw [Nat.mul_left_comm (2 ^ m) 151]
-          _ = 155 * (2 ^ m * (S + 1)) := by omega
-          _ = 155 * 2 ^ m * (S + 1) := by rw [← Nat.mul_assoc]
-      have hEq1 : ∀ c : Nat, (fEqConst (synthB S) (svDelta1 m S t) c).mass ≤ 40 * (S + 1) + 2 := by
-        intro c
-        have hm := mass_fEqConst_le (synthB S) (svDelta1 m S t) c 2 (fun _ _ => mass_fVarSafe_le _ _)
-        have hB4 : synthB S * (2 + 2) ≤ 40 * (S + 1) := by omega
-        omega
-      have hEq2 : ∀ c : Nat, (fEqConst (synthB S) (svDelta2 m S t) c).mass ≤ 40 * (S + 1) + 2 := by
-        intro c
-        have hm := mass_fEqConst_le (synthB S) (svDelta2 m S t) c 2 (fun _ _ => mass_fVarSafe_le _ _)
-        have hB4 : synthB S * (2 + 2) ≤ 40 * (S + 1) := by omega
-        omega
+      have hEq1 : ∀ c : Nat, (fEqConst (synthB S) (svDelta1 m S t) c).mass ≤ 40 * (S + 1) + 2 := fun c =>
+        le_trans (mass_fEqConst_le (synthB S) (svDelta1 m S t) c 2 (fun _ _ => hv _))
+          (Nat.add_le_add_right (by have := Nat.mul_le_mul_right 4 hB_le; clear * - this; omega) 2)
+      have hEq2 : ∀ c : Nat, (fEqConst (synthB S) (svDelta2 m S t) c).mass ≤ 40 * (S + 1) + 2 := fun c =>
+        le_trans (mass_fEqConst_le (synthB S) (svDelta2 m S t) c 2 (fun _ _ => hv _))
+          (Nat.add_le_add_right (by have := Nat.mul_le_mul_right 4 hB_le; clear * - this; omega) 2)
       have hl_d1 : ∀ (kF : FiniteSearch.Formula (synthVarCount m S)), kF.mass ≤ 8 → ∀ a b : Nat,
           (fImpl (.conj (svActive m S t) kF)
             (fAndList ((List.range (synthW1 m S)).map fun u =>
               fImpl (svArg1 m S t u)
                 (.conj (fImpl (svBeforeOut m S t) (fEqConst (synthB S) (svDelta1 m S t) (a + u)))
                        (fImpl (.neg (svBeforeOut m S t)) (fEqConst (synthB S) (svDelta1 m S t) (b + u))))))).mass ≤
-            110 * (S + 1) ^ 2 := by
-        intro kF hkF a b
-        refine le_trans (mass_fImpl_conj_fAndList_range_le _ _ _ (80 * (S + 1) + 30) 8 _
-          (mass_fVarSafe_le _ _) hkF fun u _ => ?_) ?_
-        · have ha1 := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 8 + u)
-          have hbo := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 2)
-          have heqa := hEq1 (a + u)
-          have heqb := hEq1 (b + u)
-          simp only [svArg1, svBeforeOut, mass_fImpl, FiniteSearch.Formula.mass]; omega
-        · have hmul : synthW1 m S * (80 * (S + 1) + 30 + 1) ≤ (S + 1) * (100 * (S + 1)) :=
-            Nat.mul_le_mul (by omega) (by omega)
-          have hsq : (S + 1) * (100 * (S + 1)) = 100 * (S + 1) ^ 2 := by
-            rw [Nat.pow_two, Nat.mul_left_comm (S + 1) 100 (S + 1)]
-          omega
-      have hl3 := hl_d1 (fDisj (svKind m S t 2) (svKind m S t 3)) (by
-        have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 3 + 2)
-        have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 3 + 3)
-        simp only [svKind, mass_fDisj]; omega) 6 5
-      have hl4 := hl_d1 (svKind m S t 4) (by
-        have := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 3 + 4)
-        simp only [svKind]; omega) 7 6
-      have hl6 : (fImpl (.conj (svActive m S t) (svKind m S t 4))
-          (fAndList ((List.range (synthW2 S)).map fun v =>
-            fImpl (svArg2 m S t v) (fEqConst (synthB S) (svDelta2 m S t) v)))).mass ≤
-          60 * (S + 1) ^ 2 := by
-        refine le_trans (mass_fImpl_conj_fAndList_range_le _ _ _ (40 * (S + 1) + 12) 2 _
-          (mass_fVarSafe_le _ _) (mass_fVarSafe_le _ _) fun v _ => ?_) ?_
-        · have ha2 := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 8 + synthW1 m S + v)
-          have heqv := hEq2 v
-          simp only [svArg2, mass_fImpl]; omega
-        · have hmul : synthW2 S * (40 * (S + 1) + 12 + 1) ≤ (S + 1) * (50 * (S + 1)) :=
-            Nat.mul_le_mul (by omega) (by omega)
-          have hsq : (S + 1) * (50 * (S + 1)) = 50 * (S + 1) ^ 2 := by
-            rw [Nat.pow_two, Nat.mul_left_comm (S + 1) 50 (S + 1)]
-          omega
-      have hl7 : (fRippleAdd (synthB S) (svPrevAcc m S t) (svDelta1 m S t)
-          (svCarry1 m S t) (svMidAcc m S t)).mass ≤ 1820 * (S + 1) + 2 := by
-        have hm := mass_fRippleAdd_le (synthB S) (svPrevAcc m S t) (svDelta1 m S t)
-          (svCarry1 m S t) (svMidAcc m S t) 2
-          (fun b _ => hprev_mass t b) (fun _ _ => mass_fVarSafe_le _ _)
-          (fun _ _ => mass_fVarSafe_le _ _) (fun _ _ => mass_fVarSafe_le _ _)
-        have hmul : synthB S * (38 * 2 + 106) ≤ 10 * (S + 1) * 182 := Nat.mul_le_mul_right 182 hB_le
-        omega
-      have hl9 : (fRippleAdd (synthB S) (svMidAcc m S t) (svDelta2 m S t)
-          (svCarry2 m S t) (svAcc m S t)).mass ≤ 1820 * (S + 1) + 2 := by
-        have hm := mass_fRippleAdd_le (synthB S) (svMidAcc m S t) (svDelta2 m S t)
-          (svCarry2 m S t) (svAcc m S t) 2
-          (fun _ _ => mass_fVarSafe_le _ _) (fun _ _ => mass_fVarSafe_le _ _)
-          (fun _ _ => mass_fVarSafe_le _ _) (fun _ _ => mass_fVarSafe_le _ _)
-        have hmul : synthB S * (38 * 2 + 106) ≤ 10 * (S + 1) * 182 := Nat.mul_le_mul_right 182 hB_le
-        omega
-      let cLen : FiniteSearch.Formula (synthVarCount m S) := fAndList [
-        fImpl (.neg (svActive m S t)) (fEqConst (synthB S) (svDelta1 m S t) 0),
-        fImpl (.conj (svActive m S t) (fDisj (svKind m S t 0) (svKind m S t 1)))
-          (.conj (fImpl (svBeforeOut m S t) (fEqConst (synthB S) (svDelta1 m S t) 5))
-                 (fImpl (.neg (svBeforeOut m S t)) (fEqConst (synthB S) (svDelta1 m S t) 4))),
-        fImpl (.conj (svActive m S t) (fDisj (svKind m S t 2) (svKind m S t 3)))
-          (fAndList ((List.range (synthW1 m S)).map fun u =>
-            fImpl (svArg1 m S t u)
-              (.conj (fImpl (svBeforeOut m S t) (fEqConst (synthB S) (svDelta1 m S t) (6 + u)))
-                     (fImpl (.neg (svBeforeOut m S t)) (fEqConst (synthB S) (svDelta1 m S t) (5 + u)))))),
-        fImpl (.conj (svActive m S t) (svKind m S t 4))
-          (fAndList ((List.range (synthW1 m S)).map fun u =>
-            fImpl (svArg1 m S t u)
-              (.conj (fImpl (svBeforeOut m S t) (fEqConst (synthB S) (svDelta1 m S t) (7 + u)))
-                     (fImpl (.neg (svBeforeOut m S t)) (fEqConst (synthB S) (svDelta1 m S t) (6 + u)))))),
-        fImpl (fDisj (.neg (svActive m S t)) (.neg (svKind m S t 4)))
-          (fEqConst (synthB S) (svDelta2 m S t) 0),
-        fImpl (.conj (svActive m S t) (svKind m S t 4))
-          (fAndList ((List.range (synthW2 S)).map fun v =>
-            fImpl (svArg2 m S t v) (fEqConst (synthB S) (svDelta2 m S t) v))),
-        fRippleAdd (synthB S) (svPrevAcc m S t) (svDelta1 m S t) (svCarry1 m S t) (svMidAcc m S t),
-        .neg (svCarry1 m S t (synthB S - 1)),
-        fRippleAdd (synthB S) (svMidAcc m S t) (svDelta2 m S t) (svCarry2 m S t) (svAcc m S t),
-        .neg (svCarry2 m S t (synthB S - 1))
-      ]
-      have h11 : cLen.mass ≤ 1200 * (S + 1) ^ 2 := by
-        have ha := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t)
-        have hbo := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 2)
-        have hk0 := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 3 + 0)
-        have hk1 := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 3 + 1)
-        have hc1 := mass_fVarSafe_le (synthVarCount m S)
-          (synthSlotBase m S t + 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + (synthB S - 1))
-        have hc2 := mass_fVarSafe_le (synthVarCount m S)
-          (synthSlotBase m S t + 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + (synthB S - 1))
-        have heq0 := hEq1 0
-        have heq4 := hEq1 4
-        have heq5 := hEq1 5
-        have heq20 := hEq2 0
-        have hsp_sq : 5 * (S + 1) ≤ (S + 1) ^ 2 := by
-          rw [Nat.pow_two]; exact Nat.mul_le_mul_right (S + 1) (by omega)
-        have hl1 : (fImpl (.neg (svActive m S t)) (fEqConst (synthB S) (svDelta1 m S t) 0)).mass ≤
-            40 * (S + 1) + 12 := by
-          simp only [mass_fImpl, FiniteSearch.Formula.mass, svActive]; omega
-        have hl2 : (fImpl (.conj (svActive m S t) (fDisj (svKind m S t 0) (svKind m S t 1)))
-            (.conj (fImpl (svBeforeOut m S t) (fEqConst (synthB S) (svDelta1 m S t) 5))
-                   (fImpl (.neg (svBeforeOut m S t)) (fEqConst (synthB S) (svDelta1 m S t) 4)))).mass ≤
-            80 * (S + 1) + 40 := by
-          simp only [mass_fImpl, FiniteSearch.Formula.mass, mass_fDisj, svActive, svKind, svBeforeOut]; omega
-        have hk4 := mass_fVarSafe_le (synthVarCount m S) (synthSlotBase m S t + 3 + 4)
-        have hl5 : (fImpl (fDisj (.neg (svActive m S t)) (.neg (svKind m S t 4)))
-            (fEqConst (synthB S) (svDelta2 m S t) 0)).mass ≤ 40 * (S + 1) + 20 := by
-          simp only [mass_fImpl, mass_fDisj, FiniteSearch.Formula.mass, svActive, svKind]; omega
-        have hl8 : (FiniteSearch.Formula.neg (svCarry1 m S t (synthB S - 1))).mass ≤ 3 := by
-          simp only [FiniteSearch.Formula.mass, svCarry1]; omega
-        have hl10 : (FiniteSearch.Formula.neg (svCarry2 m S t (synthB S - 1))).mass ≤ 3 := by
-          simp only [FiniteSearch.Formula.mass, svCarry2]; omega
-        dsimp only [cLen]
-        rw [mass_fAndList_10]
-        have hsum := Nat.add_le_add hl1 (Nat.add_le_add hl2 (Nat.add_le_add hl3 (Nat.add_le_add hl4
-          (Nat.add_le_add hl5 (Nat.add_le_add hl6 (Nat.add_le_add hl7 (Nat.add_le_add hl8 (Nat.add_le_add hl9 hl10))))))))
-        clear ha hbo hk0 hk1 hk4 hc1 hc2 heq0 heq4 heq5 heq20 hEq1 hEq2 hl1 hl2 hl3 hl4 hl5 hl6 hl7 hl8 hl9 hl10 hl_d1 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10_item hprev_mass hB_le hpowB_le mkEvalItem cLen
-        omega
+            110 * (S + 1) ^ 2 := fun kF hkF a b =>
+        le_trans (mass_fImpl_conj_fAndList_range_le _ _ _ (80 * (S + 1) + 30) 8 _ (hv _) hkF fun u _ =>
+          le_trans (hI (hv _) (hC (hI (hv _) (hEq1 (a + u))) (hI (hN (hv _)) (hEq1 (b + u))))) (by clear * -; omega)) (by
+            have hmul : synthW1 m S * (80 * (S + 1) + 30 + 1) ≤ (S + 1) * (100 * (S + 1)) :=
+              Nat.mul_le_mul (Nat.le_succ_of_le hW1_le) (by clear * - hS4; omega)
+            rw [Nat.mul_left_comm (S + 1) 100 (S + 1), ← Nat.pow_two] at hmul; clear * - hmul hSp1_sq_ge; omega)
       have hrhs : 155 * 2 ^ m * (S + 1) + 1400 * (S + 1) ^ 2 ≤ 2000 * (2 ^ m + S + 1) * (S + 1) := by
         rw [Nat.add_assoc (2 ^ m), Nat.mul_add 2000, Nat.add_mul, Nat.mul_assoc 2000 (S + 1) (S + 1), ← Nat.pow_two]
         have h2m : 155 * 2 ^ m * (S + 1) ≤ 2000 * 2 ^ m * (S + 1) :=
           Nat.mul_le_mul_right (S + 1) (Nat.mul_le_mul_right _ (by decide))
-        omega
-      refine le_trans (b := 155 * 2 ^ m * (S + 1) + 1400 * (S + 1) ^ 2) ?_ hrhs
-      rw [mass_fAndList_11]
-      have hcomb := Nat.add_le_add (Nat.add_le_add h1 h2)
-        (Nat.add_le_add (Nat.add_le_add h3 h4)
-          (Nat.add_le_add (Nat.add_le_add h5 h6)
-            (Nat.add_le_add (Nat.add_le_add h7 h8)
-              (Nat.add_le_add h9 (Nat.add_le_add h10 h11)))))
-      clear h1 h2 h3 h4 h5 h6 h7 h8 h9 h10_item h10 h11 hprev_mass
-      dsimp only [mkEvalItem, cLen] at hcomb
-      omega
-    have hact0 : (svActive m S 0).mass ≤ 2 := mass_fVarSafe_le _ _
-    have houtExact : (fExactOne (synthGmax S) (svIsOut m S)).mass ≤ 20 * (S + 1) ^ 2 := by
-      have hm := mass_fExactOne_var_le (synthGmax S) S (svIsOut m S) hGle (fun _ => mass_fVarSafe_le _ _)
-      omega
+        clear * - h2m; omega
+      refine le_trans ?_ hrhs
+      unfold varTableSlotFormula; dsimp only; rw [mass_fAndList_11]
+      refine le_trans (add11_le (b1 := 9) (b2 := 9) (b3 := 27) (b4 := 700)
+        (b5 := 20 * (S + 1) ^ 2) (b6 := 12 * (S + 1)) (b7 := 18 * (S + 1))
+        (b8 := 20 * (S + 1) ^ 2) (b9 := 12 * (S + 1)) (b10 := 155 * 2 ^ m * (S + 1))
+        (b11 := 1200 * (S + 1) ^ 2) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_) ?_
+      · split_ifs
+        · exact hI (hv _) (hv _)
+        · change 2 ≤ 9; decide
+      · exact hI (hv _) (hv _)
+      · split_ifs
+        · exact le_trans (hE (hv _) (hN (hv _))) (by decide)
+        · exact hE (hv _) (hC (hv _) (hN (hv _)))
+      · exact le_trans (hI (hv _) (mass_fExactOne_le 5 (svKind m S t) 2 (fun _ _ => hv _))) (by decide)
+      · exact le_trans (hI (hC (hv _) (hD (hv _) (hD (hv _) (hv _))))
+          (mass_fExactOne_var_le (synthW1 m S) S (svArg1 m S t) hW1_le (fun _ => hv _))) (by clear * - hSp1_sq_ge; omega)
+      · exact le_trans (mass_fImpl_conj_fAndList_range_le _ _ _ 3 2 _ (hv _) (hv _) fun u _ => by
+          split_ifs; exact Nat.le_succ 2; exact hN (hv _)) (by clear * - hW1_le hS4; omega)
+      · exact le_trans (mass_fImpl_conj_fAndList_range_le _ _ _ 3 8 _ (hv _) (hD (hv _) (hv _)) fun u _ => by
+          split_ifs; exact Nat.le_succ 2; exact hN (hv _)) (by clear * - hW1_le hS4; omega)
+      · exact le_trans (hI (hC (hv _) (hv _))
+          (mass_fExactOne_var_le (synthW2 S) S (svArg2 m S t) hW2_le (fun _ => hv _))) (by clear * - hSp1_sq_ge; omega)
+      · exact le_trans (mass_fImpl_conj_fAndList_range_le _ _ _ 3 2 _ (hv _) (hv _) fun v _ => by
+          split_ifs; exact Nat.le_succ 2; exact hN (hv _)) (by clear * - hW2_le hS4; omega)
+      · refine le_trans (mass_fAndList_range_le (synthTcnt m) (150 * (S + 1)) _ fun idx _ => ?_) ?_
+        · rw [mass_fAndList_8]
+          refine le_trans (add8_le
+            (hI (hv _) (hE (hv _) (hv _)))
+            (hI (hC (hv _) (hv _)) (hN (hv _)))
+            (hI (hC (hv _) (hv _)) (hv _))
+            (mass_fImpl_conj_fAndList_range_le _ _ _ 10 2 _ (hv _) (hv _) fun u _ => by
+              split_ifs; exact le_trans (hI (hv _) (hv _)) (by decide); exact hI (hv _) (hN (hv _)))
+            (mass_fImpl_conj_fAndList_range_le _ _ _ 28 2 _ (hv _) (hv _) fun u _ =>
+              hI (hv _) (hE (hv _) (hN (hv _))))
+            (mass_fAndList_range_le _ 26 _ fun u _ => hI (hv _) (hE (hv _) (hv _)))
+            (mass_fAndList_range_le _ 26 _ fun v _ => hI (hv _) (hE (hv _) (hv _)))
+            (hI (hC (hv _) (hv _)) (hE (hv _) (hC (hv _) (hv _))))) ?_
+          clear * - hmS htS; omega
+        · have h1p : 1 ≤ 2 ^ m * (S + 1) := Nat.mul_pos Nat.one_le_two_pow (Nat.succ_pos S)
+          have hm1 : 2 ^ m * (150 * (S + 1) + 1) ≤ 151 * (2 ^ m * (S + 1)) := by
+            rw [← Nat.mul_left_comm]; exact Nat.mul_le_mul_left _ (by clear * -; omega)
+          change 2 ^ m * (150 * (S + 1) + 1) + 2 ≤ 155 * 2 ^ m * (S + 1)
+          rw [Nat.mul_assoc 155]; clear * - hm1 h1p; omega
+      · rw [mass_fAndList_10]
+        refine le_trans (add10_le
+          (hI (hN (hv _)) (hEq1 0))
+          (hI (hC (hv _) (hD (hv _) (hv _))) (hC (hI (hv _) (hEq1 5)) (hI (hN (hv _)) (hEq1 4))))
+          (hl_d1 (fDisj (svKind m S t 2) (svKind m S t 3)) (hD (hv _) (hv _)) 6 5)
+          (hl_d1 (svKind m S t 4) (le_trans (hv _) (by decide)) 7 6)
+          (hI (hD (hN (hv _)) (hN (hv _))) (hEq2 0))
+          (le_trans (mass_fImpl_conj_fAndList_range_le _ _ _ (40 * (S + 1) + 12) 2 _ (hv _) (hv _) fun v _ =>
+            le_trans (hI (hv _) (hEq2 v)) (by clear * -; omega)) (by
+              have hmul : synthW2 S * (40 * (S + 1) + 12 + 1) ≤ (S + 1) * (50 * (S + 1)) :=
+                Nat.mul_le_mul (Nat.le_succ_of_le hW2_le) (by clear * - hS4; omega)
+              rw [Nat.mul_left_comm (S + 1) 50 (S + 1), ← Nat.pow_two] at hmul; clear * - hmul hSp1_sq_ge; omega : _ ≤ 60 * (S + 1) ^ 2))
+          (le_trans (mass_fRippleAdd_le _ _ _ _ _ 2 (fun b _ => hprev_mass t b)
+            (fun _ _ => hv _) (fun _ _ => hv _) (fun _ _ => hv _))
+            (Nat.add_le_add_right (Nat.mul_le_mul_right 182 hB_le) 2))
+          (hN (hv _))
+          (le_trans (mass_fRippleAdd_le _ _ _ _ _ 2 (fun _ _ => hv _)
+            (fun _ _ => hv _) (fun _ _ => hv _) (fun _ _ => hv _))
+            (Nat.add_le_add_right (Nat.mul_le_mul_right 182 hB_le) 2))
+          (hN (hv _))) ?_
+        clear * - h5sp_sq hSp1_sq_ge; omega
+      · clear * - hSp1_sq_ge hSp1_le_sq; omega
+    have hact0 : (svActive m S 0).mass ≤ 2 := hv _
+    have houtExact : (fExactOne (synthGmax S) (svIsOut m S)).mass ≤ 20 * (S + 1) ^ 2 :=
+      le_trans (mass_fExactOne_var_le (synthGmax S) S (svIsOut m S) hGle (fun _ => hv _)) (by clear * - hSp1_sq_ge; omega)
     have hslots : (fAndList ((List.range (synthGmax S)).map (varTableSlotFormula m S))).mass ≤
         2002 * ((2 ^ m + S + 1) * (S + 1) ^ 2) := by
       have hm := mass_fAndList_range_le (synthGmax S)
         (2000 * (2 ^ m + S + 1) * (S + 1)) (varTableSlotFormula m S) hslot_le
-      have h1_le_term : 1 ≤ (2 ^ m + S + 1) * (S + 1) :=
-        Nat.mul_pos (Nat.succ_pos (2 ^ m + S)) hSp1_pos
-      have hterm_add : 2000 * (2 ^ m + S + 1) * (S + 1) + 1 ≤
-          2001 * ((2 ^ m + S + 1) * (S + 1)) := by
-        rw [Nat.mul_assoc]; omega
+      have h1_le_term : 1 ≤ (2 ^ m + S + 1) * (S + 1) := Nat.mul_pos (Nat.succ_pos _) (Nat.succ_pos S)
+      have hterm_add : 2000 * (2 ^ m + S + 1) * (S + 1) + 1 ≤ 2001 * ((2 ^ m + S + 1) * (S + 1)) := by
+        rw [Nat.mul_assoc]; clear * - h1_le_term; omega
       have hm1 : synthGmax S * (2000 * (2 ^ m + S + 1) * (S + 1) + 1) ≤
-          (S + 1) * (2001 * ((2 ^ m + S + 1) * (S + 1))) :=
-        Nat.mul_le_mul (by omega) hterm_add
-      have hm2 : (S + 1) * (2001 * ((2 ^ m + S + 1) * (S + 1))) =
           2001 * ((2 ^ m + S + 1) * (S + 1) ^ 2) := by
-        calc
-          (S + 1) * (2001 * ((2 ^ m + S + 1) * (S + 1)))
-            = 2001 * ((S + 1) * ((2 ^ m + S + 1) * (S + 1))) := Nat.mul_left_comm _ _ _
-          _ = 2001 * ((2 ^ m + S + 1) * ((S + 1) * (S + 1))) := by rw [Nat.mul_left_comm (S + 1)]
-          _ = 2001 * ((2 ^ m + S + 1) * (S + 1) ^ 2) := by rw [← Nat.pow_two]
-      have h25_le_sq : 25 ≤ (2 ^ m + S + 1) * (S + 1) ^ 2 := by
-        calc 25 = 1 * 25 := by omega
-          _ ≤ (2 ^ m + S + 1) * (S + 1) ^ 2 := Nat.mul_le_mul (Nat.succ_pos (2 ^ m + S)) hSp1_sq_ge
-      omega
-    have hcmp : ((fCmpConst (synthB S) (svAcc m S (synthGmax S - 1)) S).2).mass ≤
-        280 * (S + 1) ^ 2 := by
-      have hm := (mass_fCmpConst_le (synthB S) (svAcc m S (synthGmax S - 1)) S 2
-        (fun _ _ => mass_fVarSafe_le _ _)).2
-      have h14 : 2 ^ synthB S * (2 * 2 + 10) ≤ 20 * (S + 1) * 14 :=
-        Nat.mul_le_mul_right 14 hpowB_le
+        have h0 := Nat.mul_le_mul (Nat.le_succ_of_le hGle) hterm_add
+        rw [Nat.mul_left_comm (S + 1) 2001, Nat.mul_left_comm (S + 1), ← Nat.pow_two] at h0; exact h0
+      have h25_le_sq : 25 ≤ (2 ^ m + S + 1) * (S + 1) ^ 2 :=
+        Nat.one_mul 25 ▸ Nat.mul_le_mul (Nat.succ_pos _) hSp1_sq_ge
+      clear * - hm hm1 h25_le_sq; omega
+    have hcmp : ((fCmpConst (synthB S) (svAcc m S (synthGmax S - 1)) S).2).mass ≤ 280 * (S + 1) ^ 2 := by
+      have hm := (mass_fCmpConst_le (synthB S) (svAcc m S (synthGmax S - 1)) S 2 (fun _ _ => hv _)).2
+      have h14 : 2 ^ synthB S * (2 * 2 + 10) ≤ 20 * (S + 1) * 14 := Nat.mul_le_mul_right 14 hpowB_le
       have hsq : 280 * (S + 1) ≤ 280 * (S + 1) ^ 2 := Nat.mul_le_mul_left 280 hSp1_le_sq
-      omega
+      clear * - hm h14 hsq; omega
     have htot : (varTableSynthFormula m S).mass ≤ 3000 * ((2 ^ m + S + 1) * (S + 1) ^ 2) := by
       simp only [varTableSynthFormula, hok, and_self, ↓reduceDIte]
       rw [mass_fAndList_4]
       have hsq_le : (S + 1) ^ 2 ≤ (2 ^ m + S + 1) * (S + 1) ^ 2 := by
-        calc (S + 1) ^ 2 = 1 * (S + 1) ^ 2 := (Nat.one_mul _).symm
-          _ ≤ (2 ^ m + S + 1) * (S + 1) ^ 2 :=
-            Nat.mul_le_mul_right _ (Nat.le_add_left 1 (2 ^ m + S))
+        simpa only [Nat.one_mul] using Nat.mul_le_mul_right ((S + 1) ^ 2) (Nat.le_add_left 1 (2 ^ m + S))
       have h1_le_sq : 1 ≤ (2 ^ m + S + 1) * (S + 1) ^ 2 :=
-        Nat.mul_pos (Nat.succ_pos (2 ^ m + S)) (Nat.one_le_pow 2 (S + 1) (by omega))
-      omega
-    have hfin : 3000 * ((2 ^ m + S + 1) * (S + 1) ^ 2) ≤ 30000 * (2 ^ m + S + 1) * (S + 1) ^ 2 := by
-      rw [Nat.mul_assoc 30000]
-      exact Nat.mul_le_mul_right _ (by omega)
-    exact le_trans htot hfin
+        Nat.mul_pos (Nat.succ_pos _) (Nat.one_le_pow 2 (S + 1) (Nat.succ_pos S))
+      clear * - hact0 houtExact hslots hcmp hsq_le h1_le_sq; omega
+    exact le_trans htot (by rw [Nat.mul_assoc 30000]; exact Nat.mul_le_mul_right _ (by decide))
   · simp only [varTableSynthFormula, hok, ↓reduceDIte, FiniteSearch.Formula.mass]
     have h1 : 1 ≤ (2 ^ m + S + 1) * (S + 1) ^ 2 :=
-      Nat.mul_pos (Nat.succ_pos (2 ^ m + S)) (Nat.one_le_pow 2 (S + 1) (by omega))
-    rw [Nat.mul_assoc 30000]
-    omega
+      Nat.mul_pos (Nat.succ_pos _) (Nat.one_le_pow 2 (S + 1) (Nat.succ_pos S))
+    rw [Nat.mul_assoc 30000]; clear * - h1; omega
+
+end MassIrred
 
 end KannanQBFSection
 
@@ -7771,29 +7465,22 @@ theorem mass_mapFormulaVars {n m : Nat} (g : Fin n → Fin m) (F : FiniteSearch.
 
 theorem encodeBody_length_le_mass_mul :
     ∀ {n : Nat} (f : FiniteSearch.Formula n),
-      (SATCertificate.encodeBody f).length ≤ (n + 3) * f.mass
-  | _, .falsum => by
-      simp only [SATCertificate.encodeBody, List.length_cons, List.length_nil,
-        FiniteSearch.Formula.mass, Nat.mul_one]
-      omega
-  | n, .var i => by
-      have hi : i.val < n := i.isLt
-      simp only [SATCertificate.encodeBody, List.length_append, List.length_cons, List.length_nil,
-        SATCertificate.unary_length, FiniteSearch.Formula.mass]
-      omega
-  | n, .neg a => by
-      have iha := encodeBody_length_le_mass_mul a
-      simp only [SATCertificate.encodeBody, List.length_append, List.length_cons, List.length_nil,
-        FiniteSearch.Formula.mass]
-      rw [Nat.mul_add, Nat.mul_one]
-      omega
-  | n, .conj a b => by
-      have iha := encodeBody_length_le_mass_mul a
-      have ihb := encodeBody_length_le_mass_mul b
-      simp only [SATCertificate.encodeBody, List.length_append, List.length_cons, List.length_nil,
-        FiniteSearch.Formula.mass]
-      rw [Nat.mul_add, Nat.mul_add, Nat.mul_one]
-      omega
+      (SATCertificate.encodeBody f).length ≤ (n + 3) * f.mass := by
+  intro n f
+  induction f with
+  | falsum =>
+    simp only [SATCertificate.encodeBody, List.length_cons, List.length_nil,
+      FiniteSearch.Formula.mass, Nat.mul_one]; omega
+  | var i =>
+    have hi : i.val < n := i.isLt
+    simp only [SATCertificate.encodeBody, List.length_append, List.length_cons, List.length_nil,
+      SATCertificate.unary_length, FiniteSearch.Formula.mass]; omega
+  | neg a iha =>
+    simp only [SATCertificate.encodeBody, List.length_append, List.length_cons, List.length_nil,
+      FiniteSearch.Formula.mass, Nat.mul_add, Nat.mul_one]; omega
+  | conj a b iha ihb =>
+    simp only [SATCertificate.encodeBody, List.length_append, List.length_cons, List.length_nil,
+      FiniteSearch.Formula.mass, Nat.mul_add, Nat.mul_one]; omega
 
 /-- Semantics of `evalQBF` lifted to arbitrary Boolean predicates over `Fin qs.length → Bool`. -/
 def evalQBFPred : (qs : List Bool) → ((Fin qs.length → Bool) → Bool) → Bool
@@ -7807,29 +7494,27 @@ def evalQBFPred : (qs : List Bool) → ((Fin qs.length → Bool) → Bool) → B
 
 theorem evalQBF_eq_evalQBFPred :
     ∀ (qs : List Bool) (f : FiniteSearch.Formula qs.length),
-      evalQBF qs f = evalQBFPred qs (fun α => f.eval α)
-  | [], f => rfl
-  | true :: qs, f => by
-      dsimp only [evalQBF, evalQBFPred]
-      rw [evalQBF_eq_evalQBFPred qs (f.restrict false), evalQBF_eq_evalQBFPred qs (f.restrict true)]
-      simp only [FiniteSearch.Formula.eval_restrict]
-  | false :: qs, f => by
-      dsimp only [evalQBF, evalQBFPred]
-      rw [evalQBF_eq_evalQBFPred qs (f.restrict false), evalQBF_eq_evalQBFPred qs (f.restrict true)]
-      simp only [FiniteSearch.Formula.eval_restrict]
+      evalQBF qs f = evalQBFPred qs (fun α => f.eval α) := by
+  intro qs
+  induction qs with
+  | nil => intro _; rfl
+  | cons q qs ih =>
+    intro f
+    cases q <;>
+      (dsimp only [evalQBF, evalQBFPred]; rw [ih (f.restrict false), ih (f.restrict true)];
+        simp only [FiniteSearch.Formula.eval_restrict])
 
 theorem evalQBFPred_congr :
     ∀ {qs : List Bool} {P Q : (Fin qs.length → Bool) → Bool},
-      (∀ α, P α = Q α) → evalQBFPred qs P = evalQBFPred qs Q
-  | [], P, Q, h => h Fin.elim0
-  | true :: qs, P, Q, h => by
-      dsimp only [evalQBFPred]
-      rw [evalQBFPred_congr (qs := qs) (fun α => h (FiniteSearch.extend false α)),
-          evalQBFPred_congr (qs := qs) (fun α => h (FiniteSearch.extend true α))]
-  | false :: qs, P, Q, h => by
-      dsimp only [evalQBFPred]
-      rw [evalQBFPred_congr (qs := qs) (fun α => h (FiniteSearch.extend false α)),
-          evalQBFPred_congr (qs := qs) (fun α => h (FiniteSearch.extend true α))]
+      (∀ α, P α = Q α) → evalQBFPred qs P = evalQBFPred qs Q := by
+  intro qs
+  induction qs with
+  | nil => intro _ _ h; exact h Fin.elim0
+  | cons q qs ih =>
+    intro P Q h
+    cases q <;>
+      (dsimp only [evalQBFPred]; rw [ih (fun α => h (FiniteSearch.extend false α)),
+        ih (fun α => h (FiniteSearch.extend true α))])
 
 private theorem extend_cast_symm {k : Nat} (b q : Bool)
     (α : Fin (List.replicate k q).length → Bool) :
@@ -7848,93 +7533,56 @@ theorem evalQBFPred_replicate_true :
     ∀ (k : Nat) (P : (Fin k → Bool) → Bool),
       evalQBFPred (List.replicate k true)
         (fun α => P (fun i => α (i.cast (List.length_replicate (n := k) (a := true)).symm))) = true ↔
-        ∃ α : Fin k → Bool, P α = true
-  | 0, P => by
-      simp only [List.replicate_zero, evalQBFPred]
-      constructor
-      · intro h
-        refine ⟨Fin.elim0, ?_⟩
-        rw [show Fin.elim0 = (fun i : Fin 0 => Fin.elim0 (i.cast (List.length_replicate (n := 0) (a := true)).symm)) from
-          fin_elim0_eq _ _]
-        exact h
-      · rintro ⟨α, hα⟩
-        rw [show (fun i : Fin 0 => Fin.elim0 (i.cast (List.length_replicate (n := 0) (a := true)).symm)) = α from
-          fin_elim0_eq _ _]
-        exact hα
-  | k + 1, P => by
-      have hs0 : ∀ β : Fin (List.replicate k true).length → Bool,
-          (fun i : Fin (k + 1) => (FiniteSearch.extend false β) (i.cast (List.length_replicate (n := k + 1) (a := true)).symm)) =
-          FiniteSearch.extend false (fun j : Fin k => β (j.cast (List.length_replicate (n := k) (a := true)).symm)) :=
-        fun β => extend_cast_symm false true β
-      have hs1 : ∀ β : Fin (List.replicate k true).length → Bool,
-          (fun i : Fin (k + 1) => (FiniteSearch.extend true β) (i.cast (List.length_replicate (n := k + 1) (a := true)).symm)) =
-          FiniteSearch.extend true (fun j : Fin k => β (j.cast (List.length_replicate (n := k) (a := true)).symm)) :=
-        fun β => extend_cast_symm true true β
-      simp only [List.replicate_succ, evalQBFPred, hs0, hs1, Bool.or_eq_true,
-        evalQBFPred_replicate_true k (fun γ => P (FiniteSearch.extend false γ)),
-        evalQBFPred_replicate_true k (fun γ => P (FiniteSearch.extend true γ))]
-      constructor
-      · rintro (⟨β, hβ⟩ | ⟨β, hβ⟩)
-        · exact ⟨FiniteSearch.extend false β, hβ⟩
-        · exact ⟨FiniteSearch.extend true β, hβ⟩
-      · rintro ⟨α, hα⟩
-        let β : Fin k → Bool := fun i => α i.succ
-        have hdecomp : α = FiniteSearch.extend (α 0) β := by
-          funext j
-          rcases j with ⟨jv, hjv⟩
-          cases jv with
-          | zero => rfl
-          | succ m => rfl
-        rw [hdecomp] at hα
-        cases hb : α 0
-        · rw [hb] at hα; exact Or.inl ⟨β, hα⟩
-        · rw [hb] at hα; exact Or.inr ⟨β, hα⟩
+        ∃ α : Fin k → Bool, P α = true := by
+  intro k
+  induction k with
+  | zero =>
+    intro P
+    simp only [List.replicate_zero, evalQBFPred]
+    refine ⟨fun h => ⟨Fin.elim0, (congrArg P (fin_elim0_eq _ _)).trans h⟩,
+      fun ⟨α, hα⟩ => (congrArg P (fin_elim0_eq _ α)).trans hα⟩
+  | succ k ih =>
+    intro P
+    simp only [List.replicate_succ, evalQBFPred, extend_cast_symm false true, extend_cast_symm true true,
+      Bool.or_eq_true, ih (fun γ => P (FiniteSearch.extend false γ)), ih (fun γ => P (FiniteSearch.extend true γ))]
+    constructor
+    · rintro (⟨β, hβ⟩ | ⟨β, hβ⟩)
+      · exact ⟨FiniteSearch.extend false β, hβ⟩
+      · exact ⟨FiniteSearch.extend true β, hβ⟩
+    · rintro ⟨α, hα⟩
+      let β : Fin k → Bool := fun i => α i.succ
+      have hdecomp : α = FiniteSearch.extend (α 0) β := funext fun ⟨jv, _⟩ => by cases jv <;> rfl
+      rw [hdecomp] at hα
+      cases hb : α 0
+      · rw [hb] at hα; exact Or.inl ⟨β, hα⟩
+      · rw [hb] at hα; exact Or.inr ⟨β, hα⟩
 
 theorem evalQBFPred_replicate_false :
     ∀ (k : Nat) (P : (Fin k → Bool) → Bool),
       evalQBFPred (List.replicate k false)
         (fun α => P (fun i => α (i.cast (List.length_replicate (n := k) (a := false)).symm))) = true ↔
-        ∀ β : Fin k → Bool, P β = true
-  | 0, P => by
-      simp only [List.replicate_zero, evalQBFPred]
-      constructor
-      · intro h β
-        have h1 : (fun i : Fin 0 => Fin.elim0 (i.cast (List.length_replicate (n := 0) (a := false)).symm)) = Fin.elim0 :=
-          fin_elim0_eq _ _
-        rw [h1] at h
-        rwa [fin_elim0_eq β Fin.elim0]
-      · intro h
-        have h0 := h Fin.elim0
-        have h1 : (fun i : Fin 0 => Fin.elim0 (i.cast (List.length_replicate (n := 0) (a := false)).symm)) = Fin.elim0 :=
-          fin_elim0_eq _ _
-        rwa [h1]
-  | k + 1, P => by
-      have hs0 : ∀ β : Fin (List.replicate k false).length → Bool,
-          (fun i : Fin (k + 1) => (FiniteSearch.extend false β) (i.cast (List.length_replicate (n := k + 1) (a := false)).symm)) =
-          FiniteSearch.extend false (fun j : Fin k => β (j.cast (List.length_replicate (n := k) (a := false)).symm)) :=
-        fun β => extend_cast_symm false false β
-      have hs1 : ∀ β : Fin (List.replicate k false).length → Bool,
-          (fun i : Fin (k + 1) => (FiniteSearch.extend true β) (i.cast (List.length_replicate (n := k + 1) (a := false)).symm)) =
-          FiniteSearch.extend true (fun j : Fin k => β (j.cast (List.length_replicate (n := k) (a := false)).symm)) :=
-        fun β => extend_cast_symm true false β
-      simp only [List.replicate_succ, evalQBFPred, hs0, hs1, Bool.and_eq_true,
-        evalQBFPred_replicate_false k (fun γ => P (FiniteSearch.extend false γ)),
-        evalQBFPred_replicate_false k (fun γ => P (FiniteSearch.extend true γ))]
-      constructor
-      · rintro ⟨h0, h1⟩ α
-        let β : Fin k → Bool := fun i => α i.succ
-        have hdecomp : α = FiniteSearch.extend (α 0) β := by
-          funext j
-          rcases j with ⟨jv, hjv⟩
-          cases jv with
-          | zero => rfl
-          | succ m => rfl
-        rw [hdecomp]
-        cases α 0
-        · exact h0 β
-        · exact h1 β
-      · intro h
-        exact ⟨fun β => h (FiniteSearch.extend false β), fun β => h (FiniteSearch.extend true β)⟩
+        ∀ β : Fin k → Bool, P β = true := by
+  intro k
+  induction k with
+  | zero =>
+    intro P
+    simp only [List.replicate_zero, evalQBFPred]
+    refine ⟨fun h β => (congrArg P (fin_elim0_eq β _)).trans h,
+      fun h => (congrArg P (fin_elim0_eq _ Fin.elim0)).trans (h Fin.elim0)⟩
+  | succ k ih =>
+    intro P
+    simp only [List.replicate_succ, evalQBFPred, extend_cast_symm false false, extend_cast_symm true false,
+      Bool.and_eq_true, ih (fun γ => P (FiniteSearch.extend false γ)), ih (fun γ => P (FiniteSearch.extend true γ))]
+    constructor
+    · rintro ⟨h0, h1⟩ α
+      let β : Fin k → Bool := fun i => α i.succ
+      have hdecomp : α = FiniteSearch.extend (α 0) β := funext fun ⟨jv, _⟩ => by cases jv <;> rfl
+      rw [hdecomp]
+      cases α 0
+      · exact h0 β
+      · exact h1 β
+    · intro h
+      exact ⟨fun β => h (FiniteSearch.extend false β), fun β => h (FiniteSearch.extend true β)⟩
 
 private theorem extend_combAssign {a b : Nat} (t : Bool)
     (α : Fin a → Bool) (β : Fin b → Bool) :
@@ -7969,44 +7617,37 @@ theorem evalQBFPred_append :
     ∀ (qs₁ qs₂ : List Bool) (P : (Fin (qs₁.length + qs₂.length) → Bool) → Bool),
       evalQBFPred (qs₁ ++ qs₂)
         (fun x => P (fun i => x (i.cast (List.length_append (as := qs₁) (bs := qs₂)).symm))) =
-        evalQBFPred qs₁ (fun α => evalQBFPred qs₂ (fun β => P (combAssign α β)))
-  | [], qs₂, P => by
-      simp only [List.nil_append, evalQBFPred]
-      refine evalQBFPred_congr (qs := qs₂) fun β => ?_
-      have hfun : (fun i : Fin (([] : List Bool).length + qs₂.length) =>
-          β (i.cast (List.length_append (as := []) (bs := qs₂)).symm)) = combAssign Fin.elim0 β := by
-        funext ⟨iv, hiv⟩
-        have hnot : ¬ (iv < 0) := Nat.not_lt_zero iv
-        simp only [combAssign, Fin.cast, hnot, ↓reduceDIte, Nat.sub_zero]
-      rw [hfun]
-  | q :: qs₁, qs₂, P => by
-      have hstep : ∀ t : Bool,
+        evalQBFPred qs₁ (fun α => evalQBFPred qs₂ (fun β => P (combAssign α β))) := by
+  intro qs₁
+  induction qs₁ with
+  | nil =>
+    intro qs₂ P
+    simp only [List.nil_append, evalQBFPred]
+    refine evalQBFPred_congr (qs := qs₂) fun β => congrArg P (funext fun ⟨iv, _⟩ => ?_)
+    have hnot : ¬ (iv < 0) := Nat.not_lt_zero iv
+    simp only [List.length_nil, combAssign, Fin.cast, hnot, ↓reduceDIte, Nat.sub_zero]
+  | cons q qs₁ ih =>
+    intro qs₂ P
+    have hstep : ∀ t : Bool,
+        evalQBFPred (qs₁ ++ qs₂)
+          (fun γ => P (fun i => (FiniteSearch.extend t γ)
+            (i.cast (List.length_append (as := q :: qs₁) (bs := qs₂)).symm))) =
+        evalQBFPred qs₁ (fun α =>
+          evalQBFPred qs₂ (fun β => P (combAssign (FiniteSearch.extend t α) β))) := by
+      intro t
+      have hcon : evalQBFPred (qs₁ ++ qs₂)
+          (fun γ => P (fun i => (FiniteSearch.extend t γ)
+            (i.cast (List.length_append (as := q :: qs₁) (bs := qs₂)).symm))) =
           evalQBFPred (qs₁ ++ qs₂)
-            (fun γ => P (fun i => (FiniteSearch.extend t γ)
-              (i.cast (List.length_append (as := q :: qs₁) (bs := qs₂)).symm))) =
-          evalQBFPred qs₁ (fun α =>
-            evalQBFPred qs₂ (fun β => P (combAssign (FiniteSearch.extend t α) β))) := by
-        intro t
-        have hcon : evalQBFPred (qs₁ ++ qs₂)
-            (fun γ => P (fun i => (FiniteSearch.extend t γ)
-              (i.cast (List.length_append (as := q :: qs₁) (bs := qs₂)).symm))) =
-            evalQBFPred (qs₁ ++ qs₂)
-              (fun γ => P (fun i =>
-                FiniteSearch.extend t (fun j => γ (j.cast (List.length_append (as := qs₁) (bs := qs₂)).symm))
-                  (i.cast (Nat.add_right_comm qs₁.length 1 qs₂.length)))) := by
-          refine evalQBFPred_congr (qs := qs₁ ++ qs₂) fun γ => ?_
-          congr 1
-          funext ⟨iv, hiv⟩
-          cases iv with
-          | zero => rfl
-          | succ m => rfl
-        rw [hcon, evalQBFPred_append qs₁ qs₂
-          (fun δ => P (fun i => FiniteSearch.extend t δ (i.cast (Nat.add_right_comm qs₁.length 1 qs₂.length))))]
-        refine evalQBFPred_congr (qs := qs₁) fun α =>
-          evalQBFPred_congr (qs := qs₂) fun β => ?_
-        congr 1
-        exact extend_combAssign t α β
-      cases q <;> simp only [List.cons_append, evalQBFPred, hstep false, hstep true]
+            (fun γ => P (fun i =>
+              FiniteSearch.extend t (fun j => γ (j.cast (List.length_append (as := qs₁) (bs := qs₂)).symm))
+                (i.cast (Nat.add_right_comm qs₁.length 1 qs₂.length)))) :=
+        evalQBFPred_congr (qs := qs₁ ++ qs₂) fun γ => congrArg P (funext fun ⟨iv, _⟩ => by cases iv <;> rfl)
+      rw [hcon, ih qs₂
+        (fun δ => P (fun i => FiniteSearch.extend t δ (i.cast (Nat.add_right_comm qs₁.length 1 qs₂.length))))]
+      exact evalQBFPred_congr (qs := qs₁) fun α =>
+        evalQBFPred_congr (qs := qs₂) fun β => congrArg P (extend_combAssign t α β)
+    cases q <;> simp only [List.cons_append, evalQBFPred, hstep false, hstep true]
 
 theorem evalQBF_sigma3_iff (k₁ k₂ k₃ : Nat) (F : FiniteSearch.Formula (k₁ + k₂ + k₃))
     (hql : ((List.replicate k₁ true ++ List.replicate k₂ false) ++ List.replicate k₃ true).length =
@@ -8104,14 +7745,13 @@ def fLexLt {N : Nat} (u v : Nat → FiniteSearch.Formula N) (len : Nat) :
 
 theorem mass_fLexLtFrom_le {N : Nat} (u v : Nat → FiniteSearch.Formula N)
     (hu : ∀ i, (u i).mass ≤ 2) (hv : ∀ i, (v i).mass ≤ 2) :
-    ∀ k i : Nat, (fLexLtFrom u v k i).mass ≤ 30 * k + 1
-  | 0, _ => by simp only [fLexLtFrom, FiniteSearch.Formula.mass]; omega
-  | k + 1, i => by
-      have ih := mass_fLexLtFrom_le u v hu hv k (i + 1)
-      have hui := hu i
-      have hvi := hv i
-      simp only [fLexLtFrom, mass_fDisj, FiniteSearch.Formula.mass, mass_fIff]
-      omega
+    ∀ k i : Nat, (fLexLtFrom u v k i).mass ≤ 30 * k + 1 := by
+  intro k
+  induction k with
+  | zero => intro _; exact Nat.le_refl 1
+  | succ k ih =>
+    intro i; have := ih (i + 1); have := hu i; have := hv i
+    simp only [fLexLtFrom, mass_fDisj, FiniteSearch.Formula.mass, mass_fIff]; omega
 
 theorem mass_fLexLt_le {N : Nat} (u v : Nat → FiniteSearch.Formula N)
     (hu : ∀ i, (u i).mass ≤ 2) (hv : ∀ i, (v i).mass ≤ 2) (len : Nat) :
@@ -8127,33 +7767,29 @@ theorem eval_fLexLtFrom {N : Nat} (u v : Nat → FiniteSearch.Formula N)
     ∀ k i : Nat, T₁.length = i + k → T₂.length = i + k →
       (∀ j < k, (u (i + j)).eval τ = T₁.getD (i + j) false) →
       (∀ j < k, (v (i + j)).eval τ = T₂.getD (i + j) false) →
-      (fLexLtFrom u v k i).eval τ = wordLexLt (T₁.drop i) (T₂.drop i)
-  | 0, i, h1, h2, _, _ => by
-      have hd1 : T₁.drop i = [] := List.drop_eq_nil_of_le (by omega)
-      have hd2 : T₂.drop i = [] := List.drop_eq_nil_of_le (by omega)
-      rw [hd1, hd2]
-      rfl
-  | k + 1, i, h1, h2, hu, hv => by
-      have hi1 : i < T₁.length := by omega
-      have hi2 : i < T₂.length := by omega
-      have hd1 : T₁.drop i = T₁[i] :: T₁.drop (i + 1) := List.drop_eq_getElem_cons hi1
-      have hd2 : T₂.drop i = T₂[i] :: T₂.drop (i + 1) := List.drop_eq_getElem_cons hi2
-      have hu0 : (u i).eval τ = T₁[i] := by
-        have := hu 0 (Nat.succ_pos k)
-        rwa [Nat.add_zero, list_getD_eq_getElem_bool T₁ hi1] at this
-      have hv0 : (v i).eval τ = T₂[i] := by
-        have := hv 0 (Nat.succ_pos k)
-        rwa [Nat.add_zero, list_getD_eq_getElem_bool T₂ hi2] at this
-      have ih := eval_fLexLtFrom u v τ T₁ T₂ k (i + 1) (by omega) (by omega)
-        (fun j hj => by
-          have := hu (j + 1) (Nat.succ_lt_succ hj)
-          rwa [← Nat.add_assoc i j 1, Nat.add_right_comm i j 1] at this)
-        (fun j hj => by
-          have := hv (j + 1) (Nat.succ_lt_succ hj)
-          rwa [← Nat.add_assoc i j 1, Nat.add_right_comm i j 1] at this)
-      simp only [fLexLtFrom, eval_fDisj, FiniteSearch.Formula.eval, eval_fIff, hu0, hv0, ih]
-      rw [hd1, hd2]
-      cases T₁[i] <;> cases T₂[i] <;> simp [wordLexLt]
+      (fLexLtFrom u v k i).eval τ = wordLexLt (T₁.drop i) (T₂.drop i) := by
+  intro k
+  induction k with
+  | zero =>
+    intro i h1 h2 _ _
+    rw [List.drop_eq_nil_of_le (by omega : T₁.length ≤ i), List.drop_eq_nil_of_le (by omega : T₂.length ≤ i)]
+    rfl
+  | succ k ih =>
+    intro i h1 h2 hu hv
+    have hi1 : i < T₁.length := by omega
+    have hi2 : i < T₂.length := by omega
+    have hd1 : T₁.drop i = T₁[i] :: T₁.drop (i + 1) := List.drop_eq_getElem_cons hi1
+    have hd2 : T₂.drop i = T₂[i] :: T₂.drop (i + 1) := List.drop_eq_getElem_cons hi2
+    have hu0 : (u i).eval τ = T₁[i] := by
+      have := hu 0 (Nat.succ_pos k); rwa [Nat.add_zero, list_getD_eq_getElem_bool T₁ hi1] at this
+    have hv0 : (v i).eval τ = T₂[i] := by
+      have := hv 0 (Nat.succ_pos k); rwa [Nat.add_zero, list_getD_eq_getElem_bool T₂ hi2] at this
+    have ih' := ih (i + 1) (by omega) (by omega)
+      (fun j hj => by have := hu (j + 1) (Nat.succ_lt_succ hj); rwa [← Nat.add_assoc i j 1, Nat.add_right_comm i j 1] at this)
+      (fun j hj => by have := hv (j + 1) (Nat.succ_lt_succ hj); rwa [← Nat.add_assoc i j 1, Nat.add_right_comm i j 1] at this)
+    simp only [fLexLtFrom, eval_fDisj, FiniteSearch.Formula.eval, eval_fIff, hu0, hv0, ih']
+    rw [hd1, hd2]
+    cases T₁[i] <;> cases T₂[i] <;> rfl
 
 /-- Convert a Boolean function `α : Fin k → Bool` to a length-`k` word. -/
 def finFunToWord (k : Nat) (α : Fin k → Bool) : Word :=
@@ -8815,35 +8451,31 @@ theorem findMinRec_spec (P : Nat → Bool) :
     ∀ n : Nat,
       findMinRec P n ≤ n ∧
       ((∃ j ≤ n, P j = true) → P (findMinRec P n) = true) ∧
-      (∀ j ≤ n, P j = true → findMinRec P n ≤ j)
-  | 0 => by
-      dsimp only [findMinRec]
-      refine ⟨Nat.le_refl 0, ?_, fun j hj _ => by omega⟩
-      rintro ⟨j, hj, hPj⟩
-      obtain rfl : j = 0 := by omega
-      exact hPj
-  | n + 1 => by
-      obtain ⟨hle, hex, hmin⟩ := findMinRec_spec P n
-      dsimp only [findMinRec]
-      cases hp : P (findMinRec P n)
-      · simp only [Bool.false_eq_true, ↓reduceIte]
-        refine ⟨Nat.le_refl _, ?_, fun j hj hPj => ?_⟩
-        · rintro ⟨j, hj, hPj⟩
-          rcases Nat.lt_or_eq_of_le hj with hlt | rfl
-          · have htr := hex ⟨j, Nat.lt_succ_iff.mp hlt, hPj⟩
-            rw [hp] at htr
-            exact absurd htr Bool.noConfusion
-          · exact hPj
-        · rcases Nat.lt_or_eq_of_le hj with hlt | rfl
-          · have htr := hex ⟨j, Nat.lt_succ_iff.mp hlt, hPj⟩
-            rw [hp] at htr
-            exact absurd htr Bool.noConfusion
-          · exact Nat.le_refl _
-      · simp only [↓reduceIte]
-        refine ⟨Nat.le_succ_of_le hle, fun _ => hp, fun j hj hPj => ?_⟩
-        rcases Nat.lt_or_eq_of_le hj with hlt | rfl
-        · exact hmin j (Nat.lt_succ_iff.mp hlt) hPj
-        · exact Nat.le_succ_of_le hle
+      (∀ j ≤ n, P j = true → findMinRec P n ≤ j) := by
+  intro n
+  induction n with
+  | zero =>
+    dsimp only [findMinRec]
+    exact ⟨Nat.le_refl 0, fun ⟨j, hj, hPj⟩ => Nat.eq_zero_of_le_zero hj ▸ hPj, fun _ _ _ => Nat.zero_le _⟩
+  | succ n ih =>
+    obtain ⟨hle, hex, hmin⟩ := ih
+    dsimp only [findMinRec]
+    cases hp : P (findMinRec P n)
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      have hnone : ∀ j < n + 1, P j ≠ true := fun j hlt hPj => by
+        have htr := hex ⟨j, Nat.lt_succ_iff.mp hlt, hPj⟩; rw [hp] at htr; exact Bool.noConfusion htr
+      refine ⟨Nat.le_refl _, fun ⟨j, hj, hPj⟩ => ?_, fun j hj hPj => ?_⟩
+      · rcases Nat.lt_or_eq_of_le hj with hlt | rfl
+        · exact absurd hPj (hnone j hlt)
+        · exact hPj
+      · rcases Nat.lt_or_eq_of_le hj with hlt | rfl
+        · exact absurd hPj (hnone j hlt)
+        · exact Nat.le_refl _
+    · simp only [↓reduceIte]
+      refine ⟨Nat.le_succ_of_le hle, fun _ => hp, fun j hj hPj => ?_⟩
+      rcases Nat.lt_or_eq_of_le hj with hlt | rfl
+      · exact hmin j (Nat.lt_succ_iff.mp hlt) hPj
+      · exact Nat.le_succ_of_le hle
 
 /-- Exact constructive minimum circuit size of `L` on slice `m`. -/
 def minCircuitSize (L : Word → Bool) (m : Nat) : Nat :=
@@ -9027,13 +8659,15 @@ private theorem shamirCoins_unpad_le (k n : Nat) :
 private theorem filter_wordsOfLen_drop_add (P : Word → Bool) (a : Nat) :
     ∀ b : Nat,
       ((wordsOfLen (b + a)).filter fun r => P (r.drop b)).length =
-        2 ^ b * ((wordsOfLen a).filter P).length
-  | 0 => by simp only [Nat.zero_add, List.drop_zero, Nat.pow_zero, Nat.one_mul]
-  | b + 1 => by
-      rw [Nat.add_right_comm b 1 a, wordsOfLen, List.filter_append,
-        List.length_append, List.filter_map, List.filter_map, List.length_map, List.length_map]
-      simp only [Function.comp_def, List.drop_succ_cons]
-      rw [filter_wordsOfLen_drop_add P a b, ← Nat.two_mul, ← Nat.mul_assoc, ← Nat.pow_succ']
+        2 ^ b * ((wordsOfLen a).filter P).length := by
+  intro b
+  induction b with
+  | zero => simp only [Nat.zero_add, List.drop_zero, Nat.pow_zero, Nat.one_mul]
+  | succ b ih =>
+    rw [Nat.add_right_comm b 1 a, wordsOfLen, List.filter_append,
+      List.length_append, List.filter_map, List.filter_map, List.length_map, List.length_map]
+    simp only [Function.comp_def, List.drop_succ_cons]
+    rw [ih, ← Nat.two_mul, ← Nat.mul_assoc, ← Nat.pow_succ']
 
 private theorem filter_eq_nil_of_forall_false {α : Type} {xs : List α} {P : α → Bool}
     (hP : ∀ x, P x = false) : xs.filter P = [] := by
@@ -9580,16 +9214,21 @@ private def maxNatList : List Nat → Nat
   | [] => 1
   | x :: xs => max x (maxNatList xs)
 
-private theorem le_maxNatList_of_mem : ∀ {xs : List Nat} {x : Nat}, x ∈ xs → x ≤ maxNatList xs
-  | [], _, h => absurd h List.not_mem_nil
-  | y :: xs, x, h => by
-      rcases List.mem_cons.mp h with rfl | hx
-      · exact Nat.le_max_left _ _
-      · exact le_trans (le_maxNatList_of_mem hx) (Nat.le_max_right _ _)
+private theorem le_maxNatList_of_mem : ∀ {xs : List Nat} {x : Nat}, x ∈ xs → x ≤ maxNatList xs := by
+  intro xs
+  induction xs with
+  | nil => intro _ h; exact absurd h List.not_mem_nil
+  | cons y xs ih =>
+    intro x h
+    rcases List.mem_cons.mp h with rfl | hx
+    · exact Nat.le_max_left _ _
+    · exact le_trans (ih hx) (Nat.le_max_right _ _)
 
-private theorem one_le_maxNatList : ∀ xs : List Nat, 1 ≤ maxNatList xs
-  | [] => Nat.le_refl 1
-  | _ :: xs => le_trans (one_le_maxNatList xs) (Nat.le_max_right _ _)
+private theorem one_le_maxNatList : ∀ xs : List Nat, 1 ≤ maxNatList xs := by
+  intro xs
+  induction xs with
+  | nil => exact Nat.le_refl 1
+  | cons _ xs ih => exact le_trans ih (Nat.le_max_right _ _)
 
 /-- **Main Node `F10a` (`Santhanam 2007`): `∀ k, MA / 1 ⊄ SIZE(n^k)` (`[propext, Quot.sound, Classical.choice]`):**
 Instantiates `ObliviousSymmetricKannan.AMSelfCheckSpec` via `Classical.em (InPPoly tvQBF)` (Easy-PSPACE
@@ -9830,32 +9469,14 @@ theorem ma_zero_advice_regime_spoofing_obstruction (k : Nat) :
             santhanamSwitchZeroVerifier k y₁ u' r).length = 2 ^ santhanamCoinLen k y₁.length) ∧
     (∀ c k' N₀ : Nat, ¬ HasCircuitOfBitSize (fixedTableDuelLang (c * (windowTargetLen c k' N₀ + 1) ^ k'))
         (windowTargetLen c k' N₀) (c * (windowTargetLen c k' N₀ + 1) ^ k')) := by
-  refine ⟨?_, ?_, ?_, fun c k' N₀ => fixedTableDuelLang_not_size c k' N₀⟩
-  · intro y B _ htv ⟨C, hClen, hCwf, hCvc, hCev⟩
-    let q := y.take (santhanamUnpadLen y.length)
-    have hq_len : q.length = santhanamUnpadLen y.length :=
-      List.length_take_of_le (santhanamUnpadLen_le y.length)
-    have hC_q : evalPure C q = true := (hCev q hq_len).trans htv
-    have hcomp := (tvQBF_instanceCheckable q).1 htv C hCwf (hCvc.trans hq_len.symm)
-      (fun z hz => hCev z (hz.trans hq_len))
-    have hmr_le : 20 * (q.length + 1) ^ 3 ≤ santhanamCoinLen k y.length := by
-      rw [hq_len]; exact shamirCoins_unpad_le k y.length
-    refine ⟨false :: OracleCircuit.encode C, by simp only [List.length_cons]; omega, ?_⟩
-    have hself : (wordsOfLen (santhanamCoinLen k y.length)).filter (fun r =>
-          santhanamSwitchZeroVerifier k y (false :: OracleCircuit.encode C) r) =
-        wordsOfLen (santhanamCoinLen k y.length) := by
-      refine List.filter_eq_self.mpr fun r hr => ?_
-      dsimp only [santhanamSwitchZeroVerifier]
-      rw [santhanamSwitchVerifier_false_eq (OracleCircuit.parse_encode C hCwf)]
-      dsimp only [q] at hC_q ⊢
-      rw [hC_q, Bool.true_and]
-      have hlen_r : (r.drop (santhanamCoinLen k y.length - 20 * (q.length + 1) ^ 3)).length =
-          20 * (q.length + 1) ^ 3 := by
-        rw [List.length_drop, (mem_wordsOfLen_iff _ r).mp hr]
-        omega
-      exact hcomp _ ((mem_wordsOfLen_iff _ _).mpr hlen_r)
-    rw [hself, wordsOfLen_length]
-  · intro y B _ hky ⟨C, hClen, hCwf, hCvc, hCev⟩
+  have hpart2 : ∀ (y : Word) (B : Nat),
+      tvQBF (y.take (santhanamUnpadLen y.length)) = false →
+      kannanSlice k y = true →
+      HasCircuitOfBitSize tvQBF (qbfPadLen ((y.length + 1) ^ (k + 1))) B →
+      ∃ u' : Word, u'.length ≤ B + 1 ∧
+        ((wordsOfLen (santhanamCoinLen k y.length)).filter fun r =>
+          santhanamSwitchZeroVerifier k y u' r).length = 2 ^ santhanamCoinLen k y.length := by
+    intro y B _ hky ⟨C, hClen, hCwf, hCvc, hCev⟩
     let S := (y.length + 1) ^ (k + 1)
     let m := prefixVarCount S
     have hle : m ≤ y.length := by
@@ -9863,13 +9484,11 @@ theorem ma_zero_advice_regime_spoofing_obstruction (k : Nat) :
       by_cases hm : m ≤ y.length
       · exact hm
       · have hnot : ¬ (prefixVarCount ((y.length + 1) ^ (k + 1)) ≤ y.length) := hm
-        simp only [hnot, ↓reduceIte] at hky
-        exact absurd hky Bool.noConfusion
+        simp only [hnot, ↓reduceIte] at hky; exact absurd hky Bool.noConfusion
     have heval : evalTable m (firstHardTable m S) (y.take m) = true := by
       dsimp only [kannanSlice] at hky
       have hm' : prefixVarCount ((y.length + 1) ^ (k + 1)) ≤ y.length := hle
-      simp only [hm', ↓reduceIte] at hky
-      exact hky
+      simp only [hm', ↓reduceIte] at hky; exact hky
     let q := kannanQBF m S (y.take m)
     let xq := qbfRootQuery (qbfPadLen S) q.1 q.2
     have hxlen : xq.length = qbfPadLen S := qbfRootQuery_length (qbfPadLen_ge_hdr S (y.take m))
@@ -9894,6 +9513,30 @@ theorem ma_zero_advice_regime_spoofing_obstruction (k : Nat) :
       rw [hC_xq, Bool.true_and]
       have hlen_r : (r.drop (santhanamCoinLen k y.length - 20 * (xq.length + 1) ^ 3)).length =
           20 * (xq.length + 1) ^ 3 := by
+        rw [List.length_drop, (mem_wordsOfLen_iff _ r).mp hr]; omega
+      exact hcomp _ ((mem_wordsOfLen_iff _ _).mpr hlen_r)
+    rw [hself, wordsOfLen_length]
+  refine ⟨?_, hpart2, ?_, fun c k' N₀ => fixedTableDuelLang_not_size c k' N₀⟩
+  · intro y B _ htv ⟨C, hClen, hCwf, hCvc, hCev⟩
+    let q := y.take (santhanamUnpadLen y.length)
+    have hq_len : q.length = santhanamUnpadLen y.length :=
+      List.length_take_of_le (santhanamUnpadLen_le y.length)
+    have hC_q : evalPure C q = true := (hCev q hq_len).trans htv
+    have hcomp := (tvQBF_instanceCheckable q).1 htv C hCwf (hCvc.trans hq_len.symm)
+      (fun z hz => hCev z (hz.trans hq_len))
+    have hmr_le : 20 * (q.length + 1) ^ 3 ≤ santhanamCoinLen k y.length := by
+      rw [hq_len]; exact shamirCoins_unpad_le k y.length
+    refine ⟨false :: OracleCircuit.encode C, by simp only [List.length_cons]; omega, ?_⟩
+    have hself : (wordsOfLen (santhanamCoinLen k y.length)).filter (fun r =>
+          santhanamSwitchZeroVerifier k y (false :: OracleCircuit.encode C) r) =
+        wordsOfLen (santhanamCoinLen k y.length) := by
+      refine List.filter_eq_self.mpr fun r hr => ?_
+      dsimp only [santhanamSwitchZeroVerifier]
+      rw [santhanamSwitchVerifier_false_eq (OracleCircuit.parse_encode C hCwf)]
+      dsimp only [q] at hC_q ⊢
+      rw [hC_q, Bool.true_and]
+      have hlen_r : (r.drop (santhanamCoinLen k y.length - 20 * (q.length + 1) ^ 3)).length =
+          20 * (q.length + 1) ^ 3 := by
         rw [List.length_drop, (mem_wordsOfLen_iff _ r).mp hr]
         omega
       exact hcomp _ ((mem_wordsOfLen_iff _ _).mpr hlen_r)
@@ -9937,44 +9580,7 @@ theorem ma_zero_advice_regime_spoofing_obstruction (k : Nat) :
       have hyn : y₁.length = n₀ := hy₁_len
       change kannanSlice k (z₁ ++ List.replicate (n₀ - m₀) false) = true at *
       exact heq.trans hev₁
-    refine ⟨y₁, hy₁_len, htv_f, hhard_f, hkan_t, fun B hB => ?_⟩
-    -- Apply part (2) cleanly on `y₁`:
-    obtain ⟨C, hClen, hCwf, hCvc, hCev⟩ := hB
-    let q := kannanQBF m₀ S₀ (y₁.take m₀)
-    let xq := qbfRootQuery (qbfPadLen S₀) q.1 q.2
-    have hyn : y₁.length = n₀ := hy₁_len
-    have hxlen : xq.length = qbfPadLen ((y₁.length + 1) ^ (k + 1)) := by
-      rw [hyn]; exact qbfRootQuery_length (qbfPadLen_ge_hdr S₀ (y₁.take m₀))
-    have hm_y : prefixVarCount ((y₁.length + 1) ^ (k + 1)) ≤ y₁.length := by rw [hyn]; exact hm_le
-    have htv_t : tvQBF xq = true := by
-      dsimp only [xq, q]
-      rw [tvQBF_qbfRootQuery_eq (qbfPadLen_ge_hdr S₀ (y₁.take m₀)),
-          evalQBF_kannanQBF_eq (prefixVarCount_spec S₀).1 (y₁.take m₀)]
-      simp only [kannanSlice, hm_y, ↓reduceIte] at hkan_t
-      simpa only [S₀, m₀, ← hyn] using hkan_t
-    have hC_xq : evalPure C xq = true := (hCev xq hxlen).trans htv_t
-    have hcomp := (tvQBF_instanceCheckable xq).1 htv_t C hCwf (hCvc.trans hxlen.symm)
-      (fun z hz => hCev z (hz.trans hxlen))
-    have hmr_le : 20 * (xq.length + 1) ^ 3 ≤ santhanamCoinLen k y₁.length := by
-      rw [hxlen]; exact shamirCoins_easy_le k y₁.length
-    refine ⟨true :: OracleCircuit.encode C, by simp only [List.length_cons]; omega, ?_⟩
-    have hself : (wordsOfLen (santhanamCoinLen k y₁.length)).filter (fun r =>
-          santhanamSwitchZeroVerifier k y₁ (true :: OracleCircuit.encode C) r) =
-        wordsOfLen (santhanamCoinLen k y₁.length) := by
-      refine List.filter_eq_self.mpr fun r hr => ?_
-      dsimp only [santhanamSwitchZeroVerifier]
-      rw [santhanamSwitchVerifier_true_eq (OracleCircuit.parse_encode C hCwf) hm_y]
-      have h_eq : (let S := (y₁.length + 1) ^ (k + 1); let m := prefixVarCount S;
-          let q' := kannanQBF m S (y₁.take m); qbfRootQuery (qbfPadLen S) q'.1 q'.2) = xq := by
-        rw [hyn]
-      dsimp only at h_eq
-      rw [h_eq, hC_xq, Bool.true_and]
-      have hlen_r : (r.drop (santhanamCoinLen k y₁.length - 20 * (xq.length + 1) ^ 3)).length =
-          20 * (xq.length + 1) ^ 3 := by
-        rw [List.length_drop, (mem_wordsOfLen_iff _ r).mp hr]
-        omega
-      exact hcomp _ ((mem_wordsOfLen_iff _ _).mpr hlen_r)
-    rw [hself, wordsOfLen_length]
+    exact ⟨y₁, hy₁_len, htv_f, hhard_f, hkan_t, fun B hB => hpart2 y₁ B htv_f hkan_t hB⟩
 
 end SanthanamF10b
 
@@ -10020,29 +9626,24 @@ theorem prg_derandomizes_ma_advice1_to_np_advice1
     let hits_r := ((wordsOfLen mr).filter fun r => V (a x.length) x u r).length
     let hits_s := ((wordsOfLen (ms x.length)).filter fun s => V (a x.length) x u (G x.length s)).length
     have h4 : 4 * 2 ^ ms x.length * 2 ^ mr ≤ 6 * hits_r * 2 ^ ms x.length := by
-      have hmul : 2 * 2 ^ mr * (2 * 2 ^ ms x.length) ≤ 3 * hits_r * (2 * 2 ^ ms x.length) :=
-        Nat.mul_le_mul_right _ hhits
-      calc
-        4 * 2 ^ ms x.length * 2 ^ mr = 2 * 2 ^ mr * (2 * 2 ^ ms x.length) := by
-            rw [show (4 : Nat) = 2 * 2 by decide]; ac_rfl
-        _ ≤ 3 * hits_r * (2 * 2 ^ ms x.length) := hmul
-        _ = 6 * hits_r * 2 ^ ms x.length := by
-            rw [show (6 : Nat) = 3 * 2 by decide]; ac_rfl
+      have hmul := Nat.mul_le_mul_right (2 * 2 ^ ms x.length) hhits
+      have hl : 2 * 2 ^ mr * (2 * 2 ^ ms x.length) = 4 * 2 ^ ms x.length * 2 ^ mr := by
+        rw [Nat.mul_right_comm 2 (2 ^ mr), ← Nat.mul_assoc]
+      have hr : 3 * hits_r * (2 * 2 ^ ms x.length) = 6 * hits_r * 2 ^ ms x.length := by
+        rw [← Nat.mul_assoc, Nat.mul_right_comm 3 hits_r 2]
+      rwa [hl, hr] at hmul
     have hlt : 3 * 2 ^ ms x.length * 2 ^ mr < 6 * hits_s * 2 ^ mr := by
-      have h1 : 4 * 2 ^ ms x.length * 2 ^ mr < 6 * hits_s * 2 ^ mr + 2 ^ ms x.length * 2 ^ mr :=
-        lt_of_le_of_lt h4 hlo
-      have h31 : 3 * 2 ^ ms x.length * 2 ^ mr + 2 ^ ms x.length * 2 ^ mr =
-          4 * 2 ^ ms x.length * 2 ^ mr := by
-        rw [show (4 : Nat) = 3 + 1 by decide, Nat.add_mul, Nat.one_mul, Nat.add_mul]
+      have h1 := lt_of_le_of_lt h4 hlo
+      have h31 : 3 * 2 ^ ms x.length * 2 ^ mr + 2 ^ ms x.length * 2 ^ mr = 4 * 2 ^ ms x.length * 2 ^ mr := by
+        rw [show (4 : Nat) = 3 + 1 from rfl, Nat.add_mul, Nat.one_mul, Nat.add_mul]
       exact Nat.lt_of_add_lt_add_right (h31 ▸ h1)
     have hcancel : 2 ^ ms x.length < 2 * hits_s := by
-      have hmul' : 2 ^ ms x.length * (3 * 2 ^ mr) < 2 * hits_s * (3 * 2 ^ mr) := by
-        calc
-          2 ^ ms x.length * (3 * 2 ^ mr) = 3 * 2 ^ ms x.length * 2 ^ mr := by ac_rfl
-          _ < 6 * hits_s * 2 ^ mr := hlt
-          _ = 2 * hits_s * (3 * 2 ^ mr) := by
-              rw [show (6 : Nat) = 2 * 3 by decide]; ac_rfl
-      exact hlt_mul hmul'
+      have hl : 2 ^ ms x.length * (3 * 2 ^ mr) = 3 * 2 ^ ms x.length * 2 ^ mr := by
+        rw [← Nat.mul_assoc, Nat.mul_comm (2 ^ ms x.length) 3]
+      have hr : 2 * hits_s * (3 * 2 ^ mr) = 6 * hits_s * 2 ^ mr := by
+        rw [← Nat.mul_assoc, Nat.mul_right_comm 2 hits_s 3]
+      rw [← hl, ← hr] at hlt
+      exact hlt_mul hlt
     exact ⟨u, hu, by simp only [V_np, decide_eq_true_eq]; exact hcancel⟩
   · rintro ⟨u, hu, hu_true⟩
     cases hLx : L x with
@@ -10054,28 +9655,23 @@ theorem prg_derandomizes_ma_advice1_to_np_advice1
         let hits_r := ((wordsOfLen mr).filter fun r => V (a x.length) x u r).length
         let hits_s := ((wordsOfLen (ms x.length)).filter fun s => V (a x.length) x u (G x.length s)).length
         have h2 : 6 * hits_r * 2 ^ ms x.length ≤ 2 * 2 ^ ms x.length * 2 ^ mr := by
-          have hmul : 3 * hits_r * (2 * 2 ^ ms x.length) ≤ 2 ^ mr * (2 * 2 ^ ms x.length) :=
-            Nat.mul_le_mul_right _ hsound
-          calc
-            6 * hits_r * 2 ^ ms x.length = 3 * hits_r * (2 * 2 ^ ms x.length) := by
-                rw [show (6 : Nat) = 3 * 2 by decide]; ac_rfl
-            _ ≤ 2 ^ mr * (2 * 2 ^ ms x.length) := hmul
-            _ = 2 * 2 ^ ms x.length * 2 ^ mr := by ac_rfl
+          have hmul := Nat.mul_le_mul_right (2 * 2 ^ ms x.length) hsound
+          have hl : 3 * hits_r * (2 * 2 ^ ms x.length) = 6 * hits_r * 2 ^ ms x.length := by
+            rw [← Nat.mul_assoc, Nat.mul_right_comm 3 hits_r 2]
+          have hr : 2 ^ mr * (2 * 2 ^ ms x.length) = 2 * 2 ^ ms x.length * 2 ^ mr := Nat.mul_comm _ _
+          rwa [hl, hr] at hmul
         have hlt : 6 * hits_s * 2 ^ mr < 3 * 2 ^ ms x.length * 2 ^ mr := by
-          have h1 : 6 * hits_s * 2 ^ mr < 2 * 2 ^ ms x.length * 2 ^ mr + 2 ^ ms x.length * 2 ^ mr :=
-            lt_of_lt_of_le hhi (Nat.add_le_add_right h2 _)
-          have h21 : 2 * 2 ^ ms x.length * 2 ^ mr + 2 ^ ms x.length * 2 ^ mr =
-              3 * 2 ^ ms x.length * 2 ^ mr := by
-            rw [show (3 : Nat) = 2 + 1 by decide, Nat.add_mul, Nat.one_mul, Nat.add_mul]
+          have h1 := lt_of_lt_of_le hhi (Nat.add_le_add_right h2 _)
+          have h21 : 2 * 2 ^ ms x.length * 2 ^ mr + 2 ^ ms x.length * 2 ^ mr = 3 * 2 ^ ms x.length * 2 ^ mr := by
+            rw [show (3 : Nat) = 2 + 1 from rfl, Nat.add_mul, Nat.one_mul, Nat.add_mul]
           exact h21 ▸ h1
         have hcancel : 2 * hits_s < 2 ^ ms x.length := by
-          have hmul' : 2 * hits_s * (3 * 2 ^ mr) < 2 ^ ms x.length * (3 * 2 ^ mr) := by
-            calc
-              2 * hits_s * (3 * 2 ^ mr) = 6 * hits_s * 2 ^ mr := by
-                  rw [show (6 : Nat) = 2 * 3 by decide]; ac_rfl
-              _ < 3 * 2 ^ ms x.length * 2 ^ mr := hlt
-              _ = 2 ^ ms x.length * (3 * 2 ^ mr) := by ac_rfl
-          exact hlt_mul hmul'
+          have hl : 2 * hits_s * (3 * 2 ^ mr) = 6 * hits_s * 2 ^ mr := by
+            rw [← Nat.mul_assoc, Nat.mul_right_comm 2 hits_s 3]
+          have hr : 2 ^ ms x.length * (3 * 2 ^ mr) = 3 * 2 ^ ms x.length * 2 ^ mr := by
+            rw [← Nat.mul_assoc, Nat.mul_comm (2 ^ ms x.length) 3]
+          rw [← hl, ← hr] at hlt
+          exact hlt_mul hlt
         have hgt : 2 ^ ms x.length < 2 * hits_s := by
           simpa only [V_np, decide_eq_true_eq] using hu_true
         omega

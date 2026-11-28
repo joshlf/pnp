@@ -288,7 +288,7 @@ private theorem filter_length_eq_length_iff {α : Type} (p : α → Bool) :
       | false =>
           simp only [List.filter_cons, hx, Bool.false_eq_true, ↓reduceIte, List.length_cons]
           have hle := List.length_filter_le p xs
-          exact ⟨fun heq => by omega,
+          exact ⟨fun heq => False.elim (Nat.ne_of_lt (Nat.lt_succ_of_le hle) heq),
             fun h => False.elim (Bool.false_ne_true (hx ▸ h x List.mem_cons_self))⟩
 
 theorem isCircuitTautology_iff_forall (n : Nat) (C : OracleCircuit.Circuit) :
@@ -360,9 +360,9 @@ theorem capp_decides_gap_circuitSAT (A : CAPPAlgorithm) (n : Nat) (C : OracleCir
   have hpos : 1 ≤ 2 ^ n := Nat.one_le_two_pow
   refine ⟨fun h0 => ?_, fun hd => ?_⟩
   · rw [h0, Nat.mul_zero, Nat.zero_add] at hacc
-    have hlt : 2 * A.approx n C < 2 ^ n := by omega
+    have hlt : 2 * A.approx n C < 2 ^ n := by clear * - hacc hpos; omega
     rw [hrun, decide_eq_false (Nat.not_le.mpr hlt)]
-  · have hge : 2 ^ n ≤ 2 * A.approx n C := by omega
+  · have hge : 2 ^ n ≤ 2 * A.approx n C := by clear * - hacc hd hpos; omega
     rw [hrun, decide_eq_true hge]
 
 /-- Truth-table density property (`≥ 1 / 2` accepting inputs on `{0,1}^n`) used to connect CAPP
@@ -375,7 +375,11 @@ private theorem word_count_true_add_neg :
   | [] => rfl
   | b :: bs => by
       have ih := word_count_true_add_neg bs
-      cases b <;> simp <;> omega
+      cases b
+      · rw [List.map_cons, List.count_cons_of_ne Bool.false_ne_true, show (!false) = true from rfl,
+          List.count_cons_self, List.length_cons, ← Nat.add_assoc, ih]
+      · rw [List.map_cons, List.count_cons_self, show (!true) = false from rfl,
+          List.count_cons_of_ne Bool.false_ne_true, List.length_cons, Nat.add_right_comm, ih]
 
 private theorem filter_ne_length_lt {α : Type} [BEq α] [LawfulBEq α] (a : α) :
     ∀ (l : List α), a ∈ l → (l.filter (· != a)).length < l.length
@@ -400,9 +404,7 @@ private theorem nodup_length_le_of_subset {α : Type} [BEq α] [LawfulBEq α] :
       have ih := nodup_length_le_of_subset tl (l₂.filter (· != a)) htl_nd fun x hx =>
         List.mem_filter.mpr ⟨hs x (List.mem_cons_of_mem a hx),
           bne_iff_ne.mpr fun heq => ha_not (by subst heq; exact hx)⟩
-      have hlt := filter_ne_length_lt a l₂ ha_in
-      change tl.length + 1 ≤ l₂.length
-      omega
+      exact Nat.lt_of_le_of_lt ih (filter_ne_length_lt a l₂ ha_in)
 
 private theorem filter_disjoint_complement_union :
     ∀ (xs : List Word) (n : Nat),
@@ -425,11 +427,15 @@ private theorem filter_disjoint_complement_union :
         by_cases h1 : n ≤ 2 * y.count true
         · cases h2 : decide (n ≤ 2 * (y.map (!·)).count true)
           · simp only [List.filter_cons, h1, h2, decide_true, Bool.false_eq_true, ↓reduceIte,
-              List.length_cons]; omega
-          · simp only [List.filter_cons, h1, h2, decide_true, ↓reduceIte, List.length_cons]; omega
-        · have h2 : n ≤ 2 * (y.map (!·)).count true := by omega
+              List.length_cons]
+            exact Nat.le_trans (Nat.succ_le_succ ihtl) (Nat.le_of_eq (Nat.add_right_comm _ 1 _).symm)
+          · simp only [List.filter_cons, h1, h2, decide_true, ↓reduceIte, List.length_cons]
+            rw [Nat.add_right_comm _ 1, ← Nat.add_assoc _ _ 1]
+            exact Nat.le_succ_of_le (Nat.succ_le_succ ihtl)
+        · have h2 : n ≤ 2 * (y.map (!·)).count true := by clear * - h1 hcnt; omega
           simp only [List.filter_cons, h1, h2, decide_false, decide_true, Bool.false_eq_true,
-            ↓reduceIte, List.length_cons]; omega
+            ↓reduceIte, List.length_cons]
+          exact Nat.succ_le_succ ihtl
   have hsum_xs := hsum xs hlen
   let p : Word → Bool := fun T => decide (n ≤ 2 * T.count true)
   let neg : Word → Word := fun T => T.map (!·)
@@ -438,7 +444,8 @@ private theorem filter_disjoint_complement_union :
       induction w with
       | nil => rfl
       | cons c cs ihc => simp only [neg, List.map_cons, Bool.not_not, ihc]
-    simpa [hinv a, hinv b] using congrArg neg hab
+    have h := congrArg neg hab
+    rwa [hinv a, hinv b] at h
   have hmem_map : ∀ U ∈ (xs.filter fun T => p (neg T)).map neg, U ∈ xs.filter p := by
     intro U hU
     obtain ⟨T, hT, rfl⟩ := List.mem_map.mp hU
@@ -448,7 +455,7 @@ private theorem filter_disjoint_complement_union :
   rw [List.length_map] at hle
   change (xs.filter fun T => decide (n ≤ 2 * (T.map (!·)).count true)).length ≤
     (xs.filter fun T => decide (n ≤ 2 * T.count true)).length at hle
-  omega
+  exact Nat.le_trans hsum_xs (Nat.two_mul _ ▸ Nat.add_le_add_left hle _)
 
 /-- Complement involution proves `halfOnesProp` satisfies `LargeDensity` with `invDenom = 2`
 (`Classical.choice`-free!). -/
@@ -467,7 +474,9 @@ private theorem count_true_map {α : Type} (p : α → Bool) :
   | [] => rfl
   | x :: xs => by
       have ih := count_true_map p xs
-      cases hx : p x <;> simp [hx] <;> omega
+      cases hx : p x <;>
+        simp only [List.map_cons, List.filter_cons, hx, Bool.false_eq_true, ↓reduceIte,
+          List.count_cons_of_ne Bool.false_ne_true, List.count_cons_self, List.length_cons, ih]
 
 theorem count_true_circuitTable (n : Nat) (C : OracleCircuit.Circuit) :
     (circuitTable n C).count true = acceptanceCount n C :=
@@ -492,7 +501,7 @@ theorem zero_prfHits_and_large_distinguishes
       | cons a tl ih =>
           have h0 := hxs a List.mem_cons_self
           have htl := ih (fun b hb => hxs b (List.mem_cons_of_mem a hb))
-          simp [h0, htl]
+          simp only [List.filter_cons, h0, Bool.false_eq_true, ↓reduceIte, htl]
     rw [hnil _ (fun s _ => hn₀ n hn s)]
     rfl
   have hld : 2 ^ (2 ^ n) ≤ invDenom n * uniformHits P n := hLarge n
@@ -500,13 +509,11 @@ theorem zero_prfHits_and_large_distinguishes
   unfold DistinguishesPRFWithInvAdvantage prfDistinguishGap
   dsimp only
   rw [hfz, Nat.zero_mul]
-  have hge : uniformHits P n * F.seedCount n ≥ 0 := Nat.zero_le _
-  simp only [hge, ↓reduceIte, Nat.sub_zero]
+  simp only [Nat.zero_le, ↓reduceIte, Nat.sub_zero]
   have hmul : F.seedCount n * 2 ^ (2 ^ n) ≤ F.seedCount n * (invDenom n * uniformHits P n) :=
     Nat.mul_le_mul_left (F.seedCount n) hld
-  have heq : F.seedCount n * (invDenom n * uniformHits P n) =
-      invDenom n * (uniformHits P n * F.seedCount n) := by ac_rfl
-  omega
+  rw [Nat.mul_comm (F.seedCount n) (invDenom n * uniformHits P n), Nat.mul_assoc] at hmul
+  exact hmul
 
 /-- Any `CAPPAlgorithm` separates every sparse PRF ensemble (`acceptanceCount = 0`) from dense
 circuits (`constTrueCircuit n` with `acceptanceCount = 2^n`) AND breaks `PRFSecure` via
@@ -534,7 +541,8 @@ theorem capp_breaks_sparse_prf_vs_dense (A : CAPPAlgorithm) {S : Nat → Nat} (F
         | succ k => cases Nat.not_lt_zero k (Nat.lt_of_succ_lt_succ hv)⟩
     have hcnt : acceptanceCount n Ctrue = 2 ^ n :=
       (isCircuitTautology_iff_forall n Ctrue).mpr fun _ _ => rfl
-    exact (capp_decides_gap_circuitSAT A n Ctrue hwf rfl).2 (by rw [hcnt]; omega)
+    exact (capp_decides_gap_circuitSAT A n Ctrue hwf rfl).2
+      (hcnt ▸ Nat.mul_le_mul_right (2 ^ n) (Nat.le_succ 5))
   · rintro ⟨p_dist, c_d, k_d, hCons⟩ hSec
     obtain ⟨n₀, hn₀⟩ := hSparse
     have hZero : ∃ m₀ : Nat, ∀ n ≥ m₀, ∀ s : Fin (F.seedCount n),
@@ -545,7 +553,7 @@ theorem capp_breaks_sparse_prf_vs_dense (A : CAPPAlgorithm) {S : Nat → Nat} (F
       have hpos : 1 ≤ 2 ^ n := Nat.one_le_two_pow
       unfold halfOnesProp
       rw [hcnt]
-      exact decide_eq_false (by omega)
+      exact decide_eq_false (Nat.not_le_of_gt (Nat.mul_zero 2 ▸ hpos))
     obtain ⟨m₁, hm₁⟩ := zero_prfHits_and_large_distinguishes F hZero halfOnes_large_density
     apply hSec p_dist c_d k_d
     refine ⟨m₁, fun n hn => ?_⟩
@@ -671,9 +679,10 @@ theorem williams_faster_sat_implies_circuit_lower_bound
   obtain ⟨pad, hdom⟩ := H.hBeat
   let e := Encodable.encode H.p_sim
   let x := PNP.FiniteDiagonal.encode (e, pad)
-  have hdef := diagClocked_defeats_clock B e (H.T_sim x.length) 0 pad (by simpa [x] using hdom)
+  have hdef := diagClocked_defeats_clock B e (H.T_sim x.length) 0 pad
+    (by rw [Nat.pow_zero, Nat.mul_one]; exact hdom)
   have heval : evalCode e x (H.T_sim x.length * (x.length + 1) ^ 0) = some (diagClocked B x) := by
-    simpa [e, evalCode, Nat.pow_zero, Nat.mul_one] using hdecide x
+    dsimp only [e]; rw [evalCode, decodeProgram_encode, Nat.pow_zero, Nat.mul_one]; exact hdecide x
   exact hdef heval
 
 /-- Axiom-free complexity-class system formalizing Williams (2011) `NEXP ⊈ P/poly` from
@@ -702,7 +711,7 @@ Inside any `WilliamsComplexitySystem`, if:
    defect circuits `DefectCircuitSpec V D_bound`, and
 2. `FasterThanBruteForceSAT D_bound T_fast` holds with superpolynomial speedup over `2^n`
    (`(S n + T_fast n + D_bound n + n + 1) * (n + 1)^2 < 2^n` eventually, e.g. `T_fast n = 2^n / (n + 1)^3`),
-then **`False`** follows unconditionally (establishing `NEXP` witness lower bounds from nontrivial `CircuitSAT`)! -/
+then **`False`** follows inside `sys` (establishing conditional `NEXP` witness lower bounds from nontrivial `CircuitSAT` relative to any instantiation of `WilliamsComplexitySystem`)! -/
 theorem williams_nexp_ntime_hierarchy_bridge (sys : WilliamsComplexitySystem)
     {S D_bound T_fast : Nat → Nat}
     (hEasyAll : ∀ V : SuccinctTableVerifier, HasEasyWitnesses V S)
@@ -816,7 +825,7 @@ distinct active variables (`n` input wires + `G` Tseitin gate wires), `Classical
 theorem input_plus_gates_le_usedVars_card (n : Nat) (gs : List BGate) (out : Nat) :
     n + gs.length ≤ (usedVars (inputTaggedFormula n gs out)).card := by
   let wires : List (Fin (n + gs.length + 1)) :=
-    (List.finRange (n + gs.length)).map fun k => ⟨k.val, by omega⟩
+    (List.finRange (n + gs.length)).map fun k => ⟨k.val, Nat.lt_succ_of_lt k.isLt⟩
   have hnd : wires.Nodup :=
     List.Nodup.map (fun _ _ heq => Fin.ext (Fin.mk.inj heq))
       (List.nodup_finRange (n + gs.length))
@@ -827,41 +836,27 @@ theorem input_plus_gates_le_usedVars_card (n : Nat) (gs : List BGate) (out : Nat
     simp only [inputTaggedFormula, hasVar_conj, Bool.or_eq_true]
     if hk : k.val < n then
       left
-      exact hasVar_inputVarGuards (n + gs.length + 1) n k.val hk (by omega)
+      exact hasVar_inputVarGuards (n + gs.length + 1) n k.val hk
+        (Nat.lt_of_lt_of_le hk (Nat.le_succ_of_le (Nat.le_add_right _ _)))
     else
       right
-      have hj : k.val - n < gs.length := by omega
+      have hj : k.val - n < gs.length := Nat.sub_lt_left_of_lt_add (Nat.not_lt.mp hk) k.isLt
       have hcon := hasVar_compileDAGConstraints' (N := n + gs.length) (m := n)
         gs (k.val - n) hj (Nat.le_refl _)
-      have hidx : (⟨n + (k.val - n), by omega⟩ : Fin (n + gs.length + 1)) = ⟨k.val, by omega⟩ :=
-        Fin.ext (by dsimp only; omega)
+      have hidx : (⟨n + (k.val - n), by omega⟩ : Fin (n + gs.length + 1)) =
+          ⟨k.val, Nat.lt_succ_of_lt k.isLt⟩ := Fin.ext (Nat.add_sub_of_le (Nat.not_lt.mp hk))
       simp only [compileDAG, hasVar_conj, Bool.or_eq_true]
       left; left
       rwa [hidx] at hcon
   have hle : wires.length ≤ (activeVarsList (inputTaggedFormula n gs out)).length :=
     nodup_length_le_of_subset wires _ hnd hsub
-  have hw : wires.length = n + gs.length := by simp only [wires, List.length_map, List.length_finRange]
-  rw [hw] at hle
-  rwa [usedVars_card_eq]
-
-private theorem two_pow_le_nat' {a b : Nat} (h : a ≤ b) : 2 ^ a ≤ 2 ^ b := by
-  induction b with
-  | zero =>
-      have : a = 0 := by omega
-      subst this; exact Nat.le_refl _
-  | succ b ih =>
-      if hle : a ≤ b then
-        rw [Nat.pow_succ]
-        exact Nat.le_trans (ih hle) (Nat.le_mul_of_pos_right _ (by decide))
-      else
-        have : a = b + 1 := by omega
-        subst this; exact Nat.le_refl _
+  have hw : wires.length = n + gs.length := by rw [List.length_map, List.length_finRange]
+  rwa [hw, ← usedVars_card_eq] at hle
 
 private theorem two_pow_lt_nat' {a b : Nat} (h : a < b) : 2 ^ a < 2 ^ b := by
-  have h1 : 2 ^ (a + 1) ≤ 2 ^ b := two_pow_le_nat' h
-  have hpos : 0 < 2 ^ a := Nat.one_le_two_pow
+  have h1 := Nat.pow_le_pow_right Nat.zero_lt_two h
   rw [Nat.pow_succ, Nat.mul_two] at h1
-  omega
+  exact Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right Nat.one_le_two_pow) h1
 
 /-- **Node `B6a` (`tseitin_activeVars_never_beats_brute_force`, `Classical.choice`-free):**
 Although `WhiteBoxTableauDiagonal.satActiveVars` decides any Tseitin formula `inputTaggedFormula n gs out`
@@ -880,14 +875,13 @@ theorem tseitin_activeVars_never_beats_brute_force (n : Nat) (gs : List BGate) (
   dsimp only
   have hsub := subexponential_active_var_sat (inputTaggedFormula n gs out)
   have hvars := input_plus_gates_le_usedVars_card n gs out
-  have hpow_ng : 2 ^ (n + gs.length) ≤ 2 ^ (usedVars (inputTaggedFormula n gs out)).card :=
-    two_pow_le_nat' hvars
-  have hpow_n : 2 ^ n ≤ 2 ^ (n + gs.length) := two_pow_le_nat' (Nat.le_add_right n gs.length)
+  have hpow_ng := Nat.pow_le_pow_right Nat.zero_lt_two hvars
+  have hpow_n := Nat.pow_le_pow_right Nat.zero_lt_two (Nat.le_add_right n gs.length)
   refine ⟨hsub.1, hsub.2.1, hsub.2.2, ?_, ?_, fun hgs => ?_⟩
   · rw [hsub.2.1]; exact hpow_ng
   · rw [hsub.2.1]; exact Nat.le_trans hpow_n hpow_ng
   · rw [hsub.2.1]
-    exact two_pow_lt_nat' (by omega)
+    exact two_pow_lt_nat' (Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right hgs) hvars)
 
 /-- **Node `B6` Capstone (`active_var_vs_input_arity_frontier`, `Classical.choice`-free):**
 Exact necessary and sufficient characterization of when `satActiveVars` beats `2 ^ n` brute force:
@@ -899,24 +893,12 @@ theorem active_var_vs_input_arity_frontier {M : Nat} (f : Formula M) (n : Nat) :
     (evalOverVarsCount (activeVarsList f) < 2 ^ n ↔ (usedVars f).card < n) ∧
     (∀ div : Nat, 1 ≤ div →
       evalOverVarsCount (activeVarsList f) * div < 2 ^ n → (usedVars f).card < n) := by
-  have hcnt : evalOverVarsCount (activeVarsList f) = 2 ^ (usedVars f).card := by
-    rw [evalOverVarsCount_eq, usedVars_card_eq]
-  rw [hcnt]
-  constructor
-  · constructor
-    · intro hlt
-      by_contra hge
-      have hle : n ≤ (usedVars f).card := by omega
-      have hpow : 2 ^ n ≤ 2 ^ (usedVars f).card := two_pow_le_nat' hle
-      omega
-    · intro hlt
-      exact two_pow_lt_nat' hlt
-  · intro div hdiv hmul
-    by_contra hge
-    have hle : n ≤ (usedVars f).card := by omega
-    have hpow : 2 ^ n ≤ 2 ^ (usedVars f).card := two_pow_le_nat' hle
-    have h1 : 2 ^ (usedVars f).card ≤ 2 ^ (usedVars f).card * div :=
-      Nat.le_mul_of_pos_right _ hdiv
-    omega
+  rw [evalOverVarsCount_eq, usedVars_card_eq]
+  exact ⟨⟨fun hlt => if h : (usedVars f).card < n then h else False.elim
+        (Nat.not_lt_of_ge (Nat.pow_le_pow_right Nat.zero_lt_two (Nat.not_lt.mp h)) hlt),
+      fun hlt => two_pow_lt_nat' hlt⟩,
+    fun _ hdiv hmul => if h : (usedVars f).card < n then h else False.elim
+      (Nat.not_lt_of_ge (Nat.le_trans (Nat.pow_le_pow_right Nat.zero_lt_two (Nat.not_lt.mp h))
+        (Nat.le_mul_of_pos_right _ hdiv)) hmul)⟩
 
 end PNP.EasyWitnessWilliamsBridge

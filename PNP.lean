@@ -167,6 +167,7 @@ import PNP.EffectiveWitnessSearch
 import PNP.EqualityTransport
 import PNP.ExistentialClockErasure
 import PNP.ExponentialDomination
+import PNP.ExtendedFregeTFNPWitnessing
 import PNP.ExternalInitializerBlocks
 import PNP.ExternalInitializerBounds
 import PNP.ExternalInitializerCandidate
@@ -235,6 +236,7 @@ import PNP.MovingPacketTableMetadata
 import PNP.MovingPacketTerminal
 import PNP.MovingPacketWrites
 import PNP.NaturalProofsBarrier
+import PNP.NearMaxCircuitAndLinearBounds
 import PNP.NegativeCertificates
 import PNP.NegativeTranslation
 import PNP.NumericAnnotatedChecker
@@ -290,7 +292,9 @@ import PNP.Pi2AdviceVsSigma2Uniform
 import PNP.PigeonholeTreeResolution
 import PNP.PrimitiveDiagonal
 import PNP.PrimitiveProofPredicate
+import PNP.ProbabilisticBoundedArithmeticAPX1
 import PNP.PromotionSelectorCandidate
+import PNP.RangeAvoidanceAndNktAsymmetry
 import PNP.RawProgramDiagonal
 import PNP.RawProgramSwitchSyntax
 import PNP.ReadingTranslation

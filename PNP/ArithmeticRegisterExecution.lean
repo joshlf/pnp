@@ -8,7 +8,7 @@ import PNP.ArithmeticPowerLaws
 /-! Internal register-machine execution across arbitrary `𝗜𝚺₁`/`Peano` models,
 lifting `RegisterMachineBlock.compileUnboundedProg`, plus the 4th `PrimrecAST`
 backend (`compileASTToReg`), unbounded proof search (`searchASTProg`), and the
-fuel-metered exponential-delay program (`slowDelayProgram`) for `#54`. -/
+fuel-metered exponential-delay program (`slowDelayProgram`) for `SlowProgram`. -/
 
 set_option maxHeartbeats 600000
 

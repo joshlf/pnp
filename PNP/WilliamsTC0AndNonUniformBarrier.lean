@@ -300,7 +300,9 @@ theorem stripFactor_spec :
       · have hstep : stripFactor m p =
             ((stripFactor (m / p) p).1 + 1, (stripFactor (m / p) p).2) := by
           conv_lhs => rw [stripFactor]
-          simp [hcond]
+          split
+          · rfl
+          · contradiction
         rw [hstep]
         have hm_div : 1 ≤ m / p := by
           have : 0 < m / p := Nat.div_pos hcond.2.1 (by omega)
@@ -315,7 +317,9 @@ theorem stripFactor_spec :
           exact ⟨by omega, by omega⟩
       · have hstep : stripFactor m p = (0, m) := by
           conv_lhs => rw [stripFactor]
-          simp [hcond]
+          split
+          · contradiction
+          · rfl
         rw [hstep]
         have hnotmod : m % p ≠ 0 := by
           intro hm0
@@ -324,7 +328,7 @@ theorem stripFactor_spec :
           · have hlt : m < p := by omega
             have : m % p = m := Nat.mod_eq_of_lt hlt
             omega
-        exact ⟨by simp, hm, le_rfl, fun hm0 => absurd hm0 hnotmod, hnotmod⟩
+        exact ⟨by simp only [Nat.pow_zero, Nat.one_mul], hm, le_rfl, fun hm0 => absurd hm0 hnotmod, hnotmod⟩
 termination_by m _ => m
 decreasing_by
   exact Nat.div_lt_self (by omega) (by omega)
@@ -347,13 +351,17 @@ theorem primePowerFactors_cons {m : Nat} (hm : 2 ≤ m) :
       (leastPrimeFactor m, (stripFactor m (leastPrimeFactor m)).1) ::
         primePowerFactors (stripFactor m (leastPrimeFactor m)).2 := by
   conv_lhs => rw [primePowerFactors]
-  simp [hm]
+  split
+  · rfl
+  · contradiction
 
 theorem primePowerFactors_of_le_one {m : Nat} (hm : m ≤ 1) :
     primePowerFactors m = [] := by
   conv_lhs => rw [primePowerFactors]
   have hnot : ¬ 2 ≤ m := by omega
-  simp [hnot]
+  split
+  · contradiction
+  · rfl
 
 /-- Product of prime powers `∏ (p, e) ∈ fs, p ^ e`. -/
 def primePowerProd : List (Nat × Nat) → Nat
@@ -383,14 +391,8 @@ theorem primePowerFactors_spec :
           · exact ⟨hprime, hm0⟩
           · exact ih.2.1 pe hrest
         · have hrest_le : (stripFactor m (leastPrimeFactor m)).2 ≤ m / 2 := by
-            have h1 : leastPrimeFactor m ^ 1 ≤
-                leastPrimeFactor m ^ (stripFactor m (leastPrimeFactor m)).1 :=
-              Nat.pow_le_pow_right (by omega) hm0
-            have hp_le : leastPrimeFactor m ≤
-                leastPrimeFactor m ^ (stripFactor m (leastPrimeFactor m)).1 := by
-              simpa using h1
             have hpow_ge2 : 2 ≤ leastPrimeFactor m ^ (stripFactor m (leastPrimeFactor m)).1 :=
-              le_trans hpf.1 hp_le
+              le_trans hpf.1 (Nat.le_self_pow (Nat.ne_of_gt hm0) _)
             have hmul_le : 2 * (stripFactor m (leastPrimeFactor m)).2 ≤ m := by
               calc
                 2 * (stripFactor m (leastPrimeFactor m)).2
@@ -407,7 +409,7 @@ theorem primePowerFactors_spec :
       · have hm1 : m = 1 := by omega
         subst hm1
         rw [primePowerFactors_of_le_one (by omega)]
-        simp [primePowerProd]
+        exact ⟨rfl, (fun _ h => nomatch h), Nat.zero_le _⟩
 termination_by m => m
 decreasing_by
   have hspec := leastPrimeFactor_spec h2
@@ -439,7 +441,7 @@ theorem isPrimeNat_dvd_pow {p a : Nat} (hp : IsPrimeNat p) :
     ∀ k : Nat, p ∣ a ^ k → p ∣ a
   | 0 => fun h => by
       simp only [Nat.pow_zero] at h
-      have hp1 : p ≤ 1 := Nat.le_of_dvd (by decide) h
+      have hp1 : p ≤ 1 := Nat.le_of_dvd Nat.one_pos h
       have hp2 := hp.1
       omega
   | k + 1 => fun h => by
@@ -780,7 +782,7 @@ theorem evalTermSumMask_cons (n : Nat) (t : SymTerm) (ts : List SymTerm) (mask :
         acc + List.foldl (fun a u => a + if monomialMask n u.mask mask = true then u.weight else 0) 0 l := by
     intro acc l
     induction l generalizing acc with
-    | nil => simp
+    | nil => exact (Nat.add_zero acc).symm
     | cons u us ih =>
         simp only [List.foldl_cons]
         rw [ih (acc + _), ih (0 + _)]
@@ -879,7 +881,7 @@ theorem popcount_pow_two : ∀ n k : Nat, k < n → popcount n (2 ^ k) = 1
 
 theorem varMask_lt {n i : Nat} (hi : i < n) : varMask n i < 2 ^ n := by
   unfold varMask
-  exact nat_pow_lt_pow_right (by decide) (by omega)
+  exact nat_pow_lt_pow_right (Nat.lt_succ_self 1) (by omega)
 
 theorem popcount_varMask {n i : Nat} (hi : i < n) : popcount n (varMask n i) = 1 := by
   unfold varMask
@@ -897,10 +899,10 @@ theorem symPolyWF_mono {n d₁ d₂ W₁ W₂ : Nat} (hd : d₁ ≤ d₂) (hW : 
 theorem symPolyWF_polyConstTerms (n c : Nat) : SymPolyWF n 0 c (polyConstTerms c) := by
   intro u hu
   by_cases hc : c = 0
-  · simp [polyConstTerms, hc] at hu
+  · simp only [polyConstTerms, hc, ↓reduceIte, List.not_mem_nil] at hu
   · simp only [polyConstTerms, hc, ↓reduceIte, List.mem_singleton] at hu
     subst hu
-    exact ⟨Nat.one_le_pow n 2 (by decide), by rw [popcount_zero], le_rfl⟩
+    exact ⟨Nat.one_le_two_pow, by rw [popcount_zero], le_rfl⟩
 
 theorem symPolyWF_polyAddTerms {n d₁ d₂ W₁ W₂ : Nat} {t₁ t₂ : List SymTerm}
     (h₁ : SymPolyWF n d₁ W₁ t₁) (h₂ : SymPolyWF n d₂ W₂ t₂) :
@@ -1038,7 +1040,7 @@ theorem univarNatMul_length_le : ∀ a b : List Nat,
       rw [hstep]
       have ih := univarNatMul_length_le as bs
       have hadd := univarNatAdd_length_le (univarNatScale a bs) (0 :: univarNatMul as bs)
-      have hsc : (univarNatScale a bs).length = bs.length := by simp [univarNatScale]
+      have hsc : (univarNatScale a bs).length = bs.length := by simp only [univarNatScale, List.length_map]
       rw [hsc, List.length_cons] at hadd
       simp only [List.length_cons]
       omega
@@ -1048,7 +1050,7 @@ theorem modAmpUnivar_length_le (M : Nat) :
   | 0 => by
       have h0 : modAmpUnivar M 0 = [0, 1 % M] := rfl
       rw [h0]
-      simp
+      exact le_rfl
   | t + 1 => by
       have ih := modAmpUnivar_length_le M t
       have hstep : modAmpUnivar M (t + 1) =
@@ -1059,14 +1061,14 @@ theorem modAmpUnivar_length_le (M : Nat) :
                 (modAmpUnivar M t)))) := rfl
       rw [hstep]
       have hq_max : max 1 (modAmpUnivar M t).length ≤ 3 ^ t + 1 :=
-        max_le (by have := Nat.one_le_pow t 3 (by decide); omega) ih
+        max_le (by have := Nat.one_le_pow t 3 (Nat.succ_pos 2); omega) ih
       have hq2_len : (univarNatMul (modAmpUnivar M t) (modAmpUnivar M t)).length ≤
           2 * 3 ^ t + 1 := by
         have h := univarNatMul_length_le (modAmpUnivar M t) (modAmpUnivar M t)
         omega
       have hq2_max : max 1 (univarNatMul (modAmpUnivar M t) (modAmpUnivar M t)).length ≤
           2 * 3 ^ t + 1 :=
-        max_le (by have := Nat.one_le_pow t 3 (by decide); omega) hq2_len
+        max_le (by have := Nat.one_le_pow t 3 (Nat.succ_pos 2); omega) hq2_len
       have hq3_len : (univarNatMul (univarNatMul (modAmpUnivar M t) (modAmpUnivar M t))
           (modAmpUnivar M t)).length ≤ 3 ^ (t + 1) + 1 := by
         have h := univarNatMul_length_le
@@ -1093,7 +1095,7 @@ theorem evalTermSumMask_polyPowMod (n M : Nat) (ts : List SymTerm) :
       evalTermSumMask n (polyPowMod n M ts k) mask % M =
         (evalTermSumMask n ts mask) ^ k % M
   | 0, mask => by
-      simp [polyPowMod]
+      simp only [polyPowMod, evalTermSumMask_polyConstTerms, Nat.pow_zero, Nat.mod_mod]
   | k + 1, mask => by
       simp only [polyPowMod, evalTermSumMask_polyModTerms, evalTermSumMask_polyMulTerms]
       have ih := evalTermSumMask_polyPowMod n M ts k mask
@@ -1109,7 +1111,10 @@ theorem polyPowMod_wf {n M d W : Nat} (hM : 0 < M) {ts : List SymTerm}
         symPolyWF_mono (Nat.le_of_eq (Nat.zero_mul d).symm) (Nat.le_sub_one_of_lt (Nat.mod_lt 1 hM))
           (symPolyWF_polyConstTerms n (1 % M))
       refine ⟨h0, ?_⟩
-      by_cases h : 1 % M = 0 <;> simp [polyPowMod, polyConstTerms, h]
+      by_cases h : 1 % M = 0 <;>
+        simp only [polyPowMod, polyConstTerms, h, ↓reduceIte, List.length_nil, List.length_cons, Nat.pow_zero]
+      · exact Nat.zero_le _
+      · exact le_rfl
   | k + 1 => by
       have ih := polyPowMod_wf hM hts k
       refine ⟨?_, ?_⟩
@@ -1131,7 +1136,7 @@ theorem representsMod_constBool (n M : Nat) (b : Bool) :
     RepresentsMod n M (polyConstTerms (if b then 1 % M else 0)) (fun _ => b) := by
   intro mask _
   rw [evalTermSumMask_polyConstTerms]
-  cases b <;> simp
+  cases b <;> simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_mod, Nat.mod_mod]
 
 def inputTerm (n M idx : Nat) : List SymTerm :=
   if idx < n then [{ weight := 1 % M, mask := varMask n idx }] else []
@@ -1139,14 +1144,15 @@ def inputTerm (n M idx : Nat) : List SymTerm :=
 theorem inputTerm_wf {n M : Nat} (hM : 0 < M) (idx : Nat) :
     SymPolyWF n 1 (M - 1) (inputTerm n M idx) ∧ (inputTerm n M idx).length ≤ 1 := by
   by_cases hi : idx < n
-  · refine ⟨?_, by simp [inputTerm, hi]⟩
+  · refine ⟨?_, by simp only [inputTerm, hi, ↓reduceIte, List.length_singleton, le_rfl]⟩
     intro u hu
     simp only [inputTerm, hi, ↓reduceIte, List.mem_singleton] at hu
     subst hu
     have hmod : 1 % M < M := Nat.mod_lt 1 hM
     dsimp only
     exact ⟨varMask_lt hi, by rw [popcount_varMask hi], by omega⟩
-  · refine ⟨fun u hu => by simp [inputTerm, hi] at hu, by simp [inputTerm, hi]⟩
+  · refine ⟨fun u hu => by simp only [inputTerm, hi, ↓reduceIte, List.not_mem_nil] at hu,
+      by simp only [inputTerm, hi, ↓reduceIte, List.length_nil, Nat.zero_le]⟩
 
 theorem maskToWord_length (n mask : Nat) : (maskToWord n mask).length = n := by
   induction n generalizing mask with
@@ -1169,13 +1175,14 @@ theorem representsMod_input (n M idx : Nat) :
   · simp only [inputTerm, hi, ↓reduceIte, evalTermSumMask_cons, evalTermSumMask_nil, Nat.add_zero]
     have hlu := lookup_maskToWord n idx mask hi
     simp only [hlu]
-    cases hmon : monomialMask n (varMask n idx) mask <;> simp
+    cases hmon : monomialMask n (varMask n idx) mask <;>
+      simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_mod, Nat.mod_mod]
   · simp only [inputTerm, hi, ↓reduceIte, evalTermSumMask_nil]
     have hge : (maskToWord n mask).length ≤ idx := by
       rw [maskToWord_length]
       omega
     have hl : lookup (maskToWord n mask) idx = false := lookup_ge_length hge
-    simp [hl]
+    simp only [hl, Bool.false_eq_true, ↓reduceIte, Nat.zero_mod]
 
 def polyNotTerms (M : Nat) (ts : List SymTerm) : List SymTerm :=
   polyModTerms M (polyAddTerms (polyConstTerms (1 % M)) (polyScaleTerms (M - 1) ts))
@@ -1212,8 +1219,9 @@ theorem representsMod_not {n M : Nat} (hM : 1 ≤ M) {ts : List SymTerm} {f : Na
     have hmod1 : (1 % M + (M - 1)) % M = (1 + (M - 1)) % M := by
       rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod]
     rw [hmod1, show 1 + (M - 1) = M by omega, Nat.mod_self]
-    simp
-  · simp [hfb]
+    simp only [Bool.false_eq_true, ↓reduceIte]
+  · simp only [hfb, Bool.false_eq_true, ↓reduceIte, Bool.not_false, Nat.mul_zero, Nat.zero_mod,
+      Nat.add_zero, Nat.mod_mod]
 
 theorem representsMod_mul {n M : Nat} {t₁ t₂ : List SymTerm} {f₁ f₂ : Nat → Bool}
     (h₁ : RepresentsMod n M t₁ f₁) (h₂ : RepresentsMod n M t₂ f₂) :
@@ -1223,7 +1231,8 @@ theorem representsMod_mul {n M : Nat} {t₁ t₂ : List SymTerm} {f₁ f₂ : Na
   simp only [evalTermSumMask_polyModTerms, evalTermSumMask_polyMulTerms]
   rw [Nat.mul_mod, h₁ mask hmask, h₂ mask hmask]
   by_cases hb1 : f₁ mask = true <;> by_cases hb2 : f₂ mask = true <;>
-    simp [hb1, hb2]
+    simp only [hb1, hb2, Bool.false_eq_true, ↓reduceIte, Bool.and_true, Bool.and_false,
+      Nat.mul_zero, Nat.zero_mul, Nat.zero_mod, Nat.mul_one, ← Nat.mul_mod]
 
 def polyAndList (n M : Nat) : List (List SymTerm) → List SymTerm
   | [] => polyConstTerms (1 % M)
@@ -1371,12 +1380,12 @@ theorem elemSymStep_length (n M : Nat) (u : List SymTerm) (dp : List (List SymTe
     (elemSymStep n M u dp).length = dp.length := by
   cases dp with
   | nil => rfl
-  | cons d0 ds => simp [elemSymStep, elemSymStepAux_length]
+  | cons d0 ds => simp only [elemSymStep, List.length_cons, elemSymStepAux_length]
 
 theorem elemSymDP_length (n M K : Nat) (inputs : List (List SymTerm)) :
     (elemSymDP n M K inputs).length = K + 1 := by
   induction inputs with
-  | nil => simp [elemSymDP, elemSymInit]
+  | nil => simp only [elemSymDP, List.foldr_nil, elemSymInit, List.length_cons, List.length_replicate]
   | cons u us ih =>
       simp only [elemSymDP, List.foldr_cons] at ih ⊢
       rw [elemSymStep_length, ih]
@@ -1488,6 +1497,16 @@ theorem elemSymDP_spec (n M K : Nat) :
             rw [heq, Nat.choose_succ_succ]
             rw [← Nat.mul_mod, Nat.one_mul, ← Nat.add_mod, Nat.add_comm]
 
+private theorem dp_step_len_le (k L j : Nat) :
+    (k * L + 1) ^ (j + 1) + L * (k * L + 1) ^ j ≤ ((k + 1) * L + 1) ^ (j + 1) := by
+  rw [Nat.pow_succ, Nat.pow_succ]
+  have hleft : (k * L + 1) ^ j * (k * L + 1) + L * (k * L + 1) ^ j =
+      (k * L + 1) ^ j * ((k + 1) * L + 1) := by
+    rw [Nat.succ_mul, Nat.mul_comm L ((k * L + 1) ^ j), ← Nat.mul_add]
+    congr 1; omega
+  rw [hleft]
+  exact Nat.mul_le_mul_right _ (Nat.pow_le_pow_left (by rw [Nat.succ_mul]; omega) j)
+
 theorem elemSymDP_wf {n M K d W L : Nat} (hM : 0 < M) :
     ∀ (inputs : List (List SymTerm)),
       (∀ u ∈ inputs, SymPolyWF n d W u ∧ u.length ≤ L) →
@@ -1505,10 +1524,10 @@ theorem elemSymDP_wf {n M K d W L : Nat} (hM : 0 < M) :
           refine ⟨h0, ?_⟩
           by_cases h1 : 1 % M = 0
           · simp only [List.getD_cons_zero, polyConstTerms, h1, ↓reduceIte, List.length_nil]
-            omega
+            exact Nat.zero_le _
           · simp only [List.getD_cons_zero, polyConstTerms, h1, ↓reduceIte, List.length_cons,
               List.length_nil]
-            omega
+            exact le_rfl
       | succ j' =>
           simp only [List.getD_cons_succ, list_getD_replicate_default]
           exact ⟨(fun _ hu => nomatch hu),
@@ -1525,10 +1544,10 @@ theorem elemSymDP_wf {n M K d W L : Nat} (hM : 0 < M) :
               (List.foldr (elemSymStep n M) (elemSymInit M K) us)).getD 0 [] =
               (List.foldr (elemSymStep n M) (elemSymInit M K) us).getD 0 [] := by
             cases hdp : List.foldr (elemSymStep n M) (elemSymInit M K) us with
-            | nil => rw [hdp, List.length_nil] at hlen; omega
+            | nil => rw [hdp, List.length_nil] at hlen; exact Nat.noConfusion hlen
             | cons d0 ds => simp only [elemSymStep, List.getD_cons_zero]
           rw [h0]
-          have ih0 := ih 0 (by omega)
+          have ih0 := ih 0 (Nat.zero_le K)
           simp only [List.length_cons, Nat.zero_mul, Nat.pow_zero] at ih0 ⊢
           exact ih0
       | succ j' =>
@@ -1544,28 +1563,8 @@ theorem elemSymDP_wf {n M K d W L : Nat} (hM : 0 < M) :
             exact symPolyWF_mono (by rw [hdeg]) le_rfl hadd
           · simp only [polyModTerms_length, polyAddTerms_length, polyMulTerms_length,
               List.length_cons]
-            have hlen_le :
-                ((List.foldr (elemSymStep n M) (elemSymInit M K) us).getD (j' + 1) []).length +
-                  u.length *
-                    ((List.foldr (elemSymStep n M) (elemSymInit M K) us).getD j' []).length ≤
-                  (us.length * L + 1) ^ (j' + 1) + L * (us.length * L + 1) ^ j' :=
-              Nat.add_le_add ih1.2 (Nat.mul_le_mul hu.2 ih0.2)
-            have halg :
-                (us.length * L + 1) ^ (j' + 1) + L * (us.length * L + 1) ^ j' ≤
-                  ((us.length + 1) * L + 1) ^ (j' + 1) := by
-              rw [Nat.pow_succ, Nat.pow_succ]
-              have hleft :
-                  (us.length * L + 1) ^ j' * (us.length * L + 1) + L * (us.length * L + 1) ^ j' =
-                    (us.length * L + 1) ^ j' * ((us.length + 1) * L + 1) := by
-                rw [Nat.succ_mul, Nat.mul_comm L ((us.length * L + 1) ^ j'), ← Nat.mul_add]
-                congr 1
-                omega
-              rw [hleft]
-              have hbase_le : us.length * L + 1 ≤ (us.length + 1) * L + 1 := by
-                rw [Nat.succ_mul]
-                omega
-              exact Nat.mul_le_mul_right _ (Nat.pow_le_pow_left hbase_le j')
-            exact le_trans hlen_le halg
+            exact le_trans (Nat.add_le_add ih1.2 (Nat.mul_le_mul hu.2 ih0.2))
+              (dp_step_len_le us.length L j')
 
 def modPrimePowerEq0 (n p e : Nat) (inputs : List (List SymTerm)) : List SymTerm :=
   let dp := elemSymDP n p (p ^ (e - 1)) inputs
@@ -1706,6 +1705,19 @@ theorem modPrimePowerEq0_wf {n p e d W L : Nat} (hp : IsPrimeNat p) (_he : 1 ≤
   rw [hmap_eq, hsum_deg, hlen_eq] at hand
   exact hand
 
+private theorem range_choose_all_eq_decide_mod {p : Nat} (hp : IsPrimeNat p) (e c : Nat) :
+    (List.range e).all (fun t => decide (Nat.choose c (p ^ t) % p = 0)) = decide (c % p ^ e = 0) := by
+  have hdvd := dvd_pow_prime_iff_forall_choose hp e c
+  by_cases hc : c % p ^ e = 0
+  · rw [decide_eq_true hc, List.all_eq_true]
+    intro t ht
+    exact decide_eq_true (hdvd.mp (Nat.dvd_of_mod_eq_zero hc) t (List.mem_range.mp ht))
+  · rw [decide_eq_false hc, Bool.eq_false_iff]
+    intro hall
+    rw [List.all_eq_true] at hall
+    exact hc (Nat.mod_eq_zero_of_dvd (hdvd.mpr (fun t ht =>
+      of_decide_eq_true (hall t (List.mem_range.mpr ht)))))
+
 theorem modPrimePowerEq0_spec {n p e : Nat} (hp : IsPrimeNat p) (_he : 1 ≤ e)
     (pairs : List (List SymTerm × (Nat → Bool)))
     (hprs : ∀ pr ∈ pairs, RepresentsMod n p pr.1 pr.2) :
@@ -1754,28 +1766,9 @@ theorem modPrimePowerEq0_spec {n p e : Nat} (hp : IsPrimeNat p) (_he : 1 ≤ e)
   have hall_iff :
       tPairs.all (fun tp => tp.2 mask) =
         decide (natSumList pairs (fun pr => if pr.2 mask = true then 1 else 0) % p ^ e = 0) := by
-    have hdvd_iff := dvd_pow_prime_iff_forall_choose hp e
-      (natSumList pairs (fun pr => if pr.2 mask = true then 1 else 0))
-    have hrange_iff :
-        tPairs.all (fun tp => tp.2 mask) = true ↔
-          ∀ t : Nat, t < e →
-            Nat.choose (natSumList pairs (fun pr => if pr.2 mask = true then 1 else 0)) (p ^ t) % p = 0 := by
-      simp only [tPairs, List.all_map, List.all_eq_true, List.mem_range]
-      exact ⟨fun hall t ht => of_decide_eq_true (hall t ht), fun hall t ht => decide_eq_true (hall t ht)⟩
-    cases hlhs : tPairs.all (fun tp => tp.2 mask) <;>
-      cases hrhs : decide (natSumList pairs (fun pr => if pr.2 mask = true then 1 else 0) % p ^ e = 0)
-    · rfl
-    · exfalso
-      have htrue := hrange_iff.mpr (hdvd_iff.mp (Nat.dvd_of_mod_eq_zero (of_decide_eq_true hrhs)))
-      rw [hlhs] at htrue; exact Bool.noConfusion htrue
-    · exfalso
-      have hmod0 := Nat.mod_eq_zero_of_dvd (hdvd_iff.mpr (hrange_iff.mp hlhs))
-      rw [decide_eq_true hmod0] at hrhs; exact Bool.noConfusion hrhs
-    · rfl
-  have hall_iff' : (tPairs.all fun pr => pr.2 mask) =
-      decide (natSumList pairs (fun pr => if pr.2 mask = true then 1 else 0) % p ^ e = 0) :=
-    hall_iff
-  simp only [hall_iff']
+    simp only [tPairs, List.all_map, Function.comp_def]
+    exact range_choose_all_eq_decide_mod hp e _
+  simp only [hall_iff]
 
 theorem modPrimePowerTerms_wf {n p e d W L : Nat} (hp : IsPrimeNat p) (he : 1 ≤ e)
     (inputs : List (List SymTerm))
@@ -1799,7 +1792,8 @@ theorem modPrimePowerTerms_spec {n p e : Nat} (hp : IsPrimeNat p) (he : 1 ≤ e)
   simp only [modPrimePowerTerms]
   rw [hn]
   by_cases hc : natSumList pairs (fun pr => if pr.2 mask = true then 1 else 0) % p ^ e = 0 <;>
-    simp [hc]
+    simp only [hc, ↓reduceIte, ne_eq, not_true_eq_false, not_false_eq_true,
+      decide_false, decide_true, Bool.false_eq_true, Bool.not_true, Bool.not_false]
 
 theorem modPrimePowerAmpTerms_wf {n p e K t_amp d W L : Nat} (hp : IsPrimeNat p) (he : 1 ≤ e)
     (inputs : List (List SymTerm))
@@ -1855,39 +1849,25 @@ def acc0BoolFanIn : ACC0GateOp → Nat
 def acc0MaxBoolFanIn (gs : List ACC0GateOp) : Nat :=
   gs.foldl (fun mx g => max mx (acc0BoolFanIn g)) 1
 
-theorem acc0MaxBoolFanIn_ge_one (gs : List ACC0GateOp) : 1 ≤ acc0MaxBoolFanIn gs := by
-  have hgen : ∀ (acc : Nat) (l : List ACC0GateOp),
-      acc ≤ l.foldl (fun mx g => max mx (acc0BoolFanIn g)) acc := by
-    intro acc l
-    induction l generalizing acc with
-    | nil => simp
-    | cons x xs ih =>
-        simp only [List.foldl_cons]
-        exact le_trans (Nat.le_max_left _ _) (ih _)
-  exact hgen 1 gs
+private theorem foldl_max_map_ge_init {α : Type} (f : α → Nat) :
+    ∀ (l : List α) (a : Nat), a ≤ l.foldl (fun mx x => max mx (f x)) a
+  | [], _ => le_rfl
+  | _ :: xs, _ => le_trans (Nat.le_max_left _ _) (foldl_max_map_ge_init f xs _)
+
+private theorem foldl_max_map_mem_le {α : Type} (f : α → Nat) :
+    ∀ (l : List α) (a : Nat) {x : α}, x ∈ l → f x ≤ l.foldl (fun mx y => max mx (f y)) a
+  | [], _, _, hx => nomatch hx
+  | _ :: ys, _, _, hx => by
+      rcases List.mem_cons.mp hx with rfl | hys
+      · exact le_trans (Nat.le_max_right _ _) (foldl_max_map_ge_init f ys _)
+      · exact foldl_max_map_mem_le f ys _ hys
+
+theorem acc0MaxBoolFanIn_ge_one (gs : List ACC0GateOp) : 1 ≤ acc0MaxBoolFanIn gs :=
+  foldl_max_map_ge_init acc0BoolFanIn gs 1
 
 theorem acc0BoolFanIn_le_max (gs : List ACC0GateOp) :
-    ∀ g ∈ gs, acc0BoolFanIn g ≤ acc0MaxBoolFanIn gs := by
-  have hgen : ∀ (acc : Nat) (l : List ACC0GateOp),
-      ∀ g ∈ l, acc0BoolFanIn g ≤ l.foldl (fun mx op => max mx (acc0BoolFanIn op)) acc := by
-    intro acc l g hg
-    induction l generalizing acc with
-    | nil => simp at hg
-    | cons x xs ih =>
-        simp only [List.mem_cons] at hg
-        simp only [List.foldl_cons]
-        rcases hg with rfl | hxs
-        · have hle : ∀ (a : Nat) (r : List ACC0GateOp),
-              a ≤ r.foldl (fun mx op => max mx (acc0BoolFanIn op)) a := by
-            intro a r
-            induction r generalizing a with
-            | nil => simp
-            | cons y ys ihy =>
-                simp only [List.foldl_cons]
-                exact le_trans (Nat.le_max_left _ _) (ihy _)
-          exact le_trans (Nat.le_max_right acc (acc0BoolFanIn g)) (hle _ xs)
-        · exact ih (max acc (acc0BoolFanIn x)) hxs
-  exact hgen 1 gs
+    ∀ g ∈ gs, acc0BoolFanIn g ≤ acc0MaxBoolFanIn gs :=
+  fun _ hg => foldl_max_map_mem_le acc0BoolFanIn gs 1 hg
 
 def acc0GateDepthStep (ds : List Nat) : ACC0GateOp → Nat
   | .const _ => 0
@@ -1904,64 +1884,40 @@ def acc0Depth (gs : List ACC0GateOp) : Nat :=
   (acc0GateDepths gs).foldl max 0
 
 theorem foldl_max_ge_init (l : List Nat) (a : Nat) :
-    a ≤ l.foldl max a := by
-  induction l generalizing a with
-  | nil => simp
-  | cons x xs ih =>
-      simp only [List.foldl_cons]
-      exact le_trans (Nat.le_max_left _ _) (ih _)
+    a ≤ l.foldl max a :=
+  foldl_max_map_ge_init id l a
 
 theorem foldl_max_elem_le (l : List Nat) (a x : Nat) (hx : x ∈ l) :
-    x ≤ l.foldl max a := by
-  induction l generalizing a with
-  | nil => simp at hx
-  | cons y ys ih =>
-      simp only [List.mem_cons] at hx
-      simp only [List.foldl_cons]
-      rcases hx with rfl | hys
-      · exact le_trans (Nat.le_max_right _ _) (foldl_max_ge_init _ _)
-      · exact ih (max a y) hys
+    x ≤ l.foldl max a :=
+  foldl_max_map_mem_le id l a hx
 
 theorem foldl_max_cond_lt (ds : List Nat) (srcs : List Nat) (init : Nat)
     (hinit : 1 ≤ init) :
     1 ≤ srcs.foldl (fun mx s => max mx (if s < ds.length then ds.getD s 0 + 1 else 0)) init ∧
       ∀ s ∈ srcs, s < ds.length →
         ds.getD s 0 + 1 ≤
-          srcs.foldl (fun mx u => max mx (if u < ds.length then ds.getD u 0 + 1 else 0)) init := by
-  have hge_init : ∀ (l : List Nat) (a : Nat),
-      a ≤ l.foldl (fun mx u => max mx (if u < ds.length then ds.getD u 0 + 1 else 0)) a := by
-    intro l a
-    induction l generalizing a with
-    | nil => simp
-    | cons x xs ih =>
-        simp only [List.foldl_cons]
-        exact le_trans (Nat.le_max_left _ _) (ih _)
-  refine ⟨le_trans hinit (hge_init srcs init), ?_⟩
-  intro s hs hslt
-  induction srcs generalizing init with
-  | nil => cases hs
-  | cons y ys ih =>
-      simp only [List.mem_cons] at hs
-      simp only [List.foldl_cons]
-      rcases hs with rfl | hys
-      · have hle : ds.getD s 0 + 1 ≤
-            max init (if s < ds.length then ds.getD s 0 + 1 else 0) := by
-          simp only [hslt, ↓reduceIte, Nat.le_max_right]
-        exact le_trans hle (hge_init ys _)
-      · exact ih (max init (if y < ds.length then ds.getD y 0 + 1 else 0)) (le_trans hinit (Nat.le_max_left _ _)) hys
+          srcs.foldl (fun mx u => max mx (if u < ds.length then ds.getD u 0 + 1 else 0)) init :=
+  let f := fun s => if s < ds.length then ds.getD s 0 + 1 else 0
+  ⟨le_trans hinit (foldl_max_map_ge_init f srcs init), fun _ hs hslt => by
+    have hmem := foldl_max_map_mem_le f srcs init hs
+    simp only [f, hslt, ↓reduceIte] at hmem
+    exact hmem⟩
+
+theorem list_foldl_append_step_len {α β : Type} (step : List β → α → β) :
+    ∀ (l : List α) (init : List β),
+      (l.foldl (fun acc x => acc ++ [step acc x]) init).length = init.length + l.length
+  | [], _ => (Nat.add_zero _).symm
+  | x :: xs, init => by
+      simp only [List.foldl_cons, List.length_cons]
+      rw [list_foldl_append_step_len step xs (init ++ [step init x]),
+        List.length_append, List.length_singleton]
+      omega
 
 theorem acc0GateDepths_length (gs : List ACC0GateOp) :
     (acc0GateDepths gs).length = gs.length := by
-  have hgen : ∀ (ds : List Nat) (l : List ACC0GateOp),
-      (l.foldl (fun acc g => acc ++ [acc0GateDepthStep acc g]) ds).length = ds.length + l.length := by
-    intro ds l
-    induction l generalizing ds with
-    | nil => simp
-    | cons x xs ih =>
-        simp only [List.foldl_cons, ih, List.length_append]
-        simp
-        omega
-  simpa [acc0GateDepths] using hgen [] gs
+  unfold acc0GateDepths
+  rw [list_foldl_append_step_len]
+  exact Nat.zero_add _
 
 /-- Recursive degree bound for depth-`d` `ACC^0[m]` polynomial compilation (`t_amp = ceilLog2 K`). -/
 def acc0DegBase (b m t_amp : Nat) : Nat :=
@@ -2016,53 +1972,16 @@ def acc0ModFanIn : ACC0GateOp → Nat
 def acc0MaxModFanIn (gs : List ACC0GateOp) : Nat :=
   gs.foldl (fun mx g => max mx (acc0ModFanIn g)) 1
 
-theorem acc0MaxModFanIn_ge_one (gs : List ACC0GateOp) : 1 ≤ acc0MaxModFanIn gs := by
-  have hgen : ∀ (acc : Nat) (l : List ACC0GateOp),
-      acc ≤ l.foldl (fun mx g => max mx (acc0ModFanIn g)) acc := by
-    intro acc l
-    induction l generalizing acc with
-    | nil => simp
-    | cons x xs ih =>
-        simp only [List.foldl_cons]
-        exact le_trans (Nat.le_max_left _ _) (ih _)
-  exact hgen 1 gs
+theorem acc0MaxModFanIn_ge_one (gs : List ACC0GateOp) : 1 ≤ acc0MaxModFanIn gs :=
+  foldl_max_map_ge_init acc0ModFanIn gs 1
 
 theorem acc0ModFanIn_le_max (gs : List ACC0GateOp) :
-    ∀ g ∈ gs, acc0ModFanIn g ≤ acc0MaxModFanIn gs := by
-  have hgen : ∀ (acc : Nat) (l : List ACC0GateOp),
-      ∀ g ∈ l, acc0ModFanIn g ≤ l.foldl (fun mx op => max mx (acc0ModFanIn op)) acc := by
-    intro acc l g hg
-    induction l generalizing acc with
-    | nil => simp at hg
-    | cons x xs ih =>
-        simp only [List.mem_cons] at hg
-        simp only [List.foldl_cons]
-        rcases hg with rfl | hxs
-        · have hle : ∀ (a : Nat) (r : List ACC0GateOp),
-              a ≤ r.foldl (fun mx op => max mx (acc0ModFanIn op)) a := by
-            intro a r
-            induction r generalizing a with
-            | nil => simp
-            | cons y ys ihy =>
-                simp only [List.foldl_cons]
-                exact le_trans (Nat.le_max_left _ _) (ihy _)
-          exact le_trans (Nat.le_max_right acc (acc0ModFanIn g)) (hle _ xs)
-        · exact ih (max acc (acc0BoolFanIn x |> fun _ => acc0ModFanIn x)) hxs
-  exact hgen 1 gs
+    ∀ g ∈ gs, acc0ModFanIn g ≤ acc0MaxModFanIn gs :=
+  fun _ hg => foldl_max_map_mem_le acc0ModFanIn gs 1 hg
 
 theorem list_getD_append_left {α : Type} (l₁ l₂ : List α) (d : α) (i : Nat) (hi : i < l₁.length) :
     (l₁ ++ l₂).getD i d = l₁.getD i d := by
   simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hi]
-
-theorem list_foldl_append_step_len {α β : Type} (step : List β → α → β) :
-    ∀ (l : List α) (init : List β),
-      (l.foldl (fun acc x => acc ++ [step acc x]) init).length = init.length + l.length
-  | [], init => by simp
-  | x :: xs, init => by
-      simp only [List.foldl_cons, List.length_cons]
-      rw [list_foldl_append_step_len step xs (init ++ [step init x]),
-        List.length_append, List.length_singleton]
-      omega
 
 theorem list_foldl_append_step_prefix {α β : Type} (step : List β → α → β) (d : β) :
     ∀ (l : List α) (init : List β) (i : Nat), i < init.length →
@@ -2086,10 +2005,12 @@ theorem list_getD_append_right_single {α : Type} (l : List α) (x d : α) :
 
 theorem list_filter_length_eq_natSumList {α : Type} (p : α → Bool) :
     ∀ l : List α, (l.filter p).length = natSumList l (fun x => if p x = true then 1 else 0)
-  | [] => by simp [natSumList]
+  | [] => rfl
   | x :: xs => by
       simp only [List.filter_cons, natSumList_cons]
-      cases p x <;> simp [list_filter_length_eq_natSumList p xs, Nat.add_comm]
+      cases p x <;>
+        simp only [Bool.false_eq_true, ↓reduceIte, List.length_cons,
+          list_filter_length_eq_natSumList p xs, Nat.add_comm, Nat.zero_add]
 
 /-- Compile one `ACC0GateOp` modulo `p ^ K` given compiled polynomials for earlier gates. -/
 def compileACC0PrimePowerStep (n p e K t_amp : Nat) (polys : List (List SymTerm)) :
@@ -2134,7 +2055,7 @@ theorem representsMod_mod_divisor {n M₁ M₂ : Nat} (hdvd : M₂ ∣ M₁)
     (Nat.mod_mul_right_mod (evalTermSumMask n ts mask) M₂ q).symm
   rw [hmod, hm]
   cases f mask
-  · simp
+  · simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_mod]
   · simp only [↓reduceIte]
     exact Nat.mod_mul_right_mod 1 M₂ q
 
@@ -2542,7 +2463,7 @@ theorem acc0_primePower_representsMod_sound {p e K : Nat}
         rw [hinv.2.1]; clear * - hout; omega
       have hce : C.eval (maskToWord C.varCount mask) = false := lookup_ge_length hout_ev
       dsimp only
-      simp [hce]
+      simp only [hce, Bool.false_eq_true, ↓reduceIte, evalTermSumMask_nil, Nat.zero_mod]
   have hfilter :
       ((compileACC0PrimePowerGates C.varCount p e K t_amp C.gates).getD C.output []).filter (fun u =>
         decide (u.mask < 2 ^ C.varCount ∧
@@ -2566,8 +2487,8 @@ theorem acc0_primePower_representsMod_sound {p e K : Nat}
       simp only [Nat.pow_one] at h1
       omega
     by_cases hce : C.eval (maskToWord C.varCount mask) = true
-    · simp [hce, Nat.mod_eq_of_lt hMK_gt1]
-    · simp [hce]
+    · simp only [hce, ↓reduceIte, Nat.mod_eq_of_lt hMK_gt1]; rfl
+    · simp only [hce, ↓reduceIte, Bool.false_eq_true]; rfl
 
 /-! ### Part 2D: General Composite `m ≥ 1` Multi-Layer `ACC^0[m] → SYM⁺` (Top-Down Beigel–Tarui) -/
 
@@ -2612,7 +2533,7 @@ theorem dvd_primePowerFactors_iff :
           · exact (ih.mp (Nat.dvd_trans (Nat.dvd_mul_left _ _) hmc)) pe hrest
         · intro hall
           have h1 : leastPrimeFactor m ^ (stripFactor m (leastPrimeFactor m)).1 ∣ c :=
-            hall (leastPrimeFactor m, (stripFactor m (leastPrimeFactor m)).1) (by simp)
+            hall (leastPrimeFactor m, (stripFactor m (leastPrimeFactor m)).1) List.mem_cons_self
           have h2' : (stripFactor m (leastPrimeFactor m)).2 ∣ c :=
             ih.mpr (fun pe hpe => hall pe (List.mem_cons_of_mem _ hpe))
           rw [hs.1]
@@ -2620,7 +2541,7 @@ theorem dvd_primePowerFactors_iff :
       · have hm1 : m = 1 := by omega
         subst hm1
         rw [primePowerFactors_of_le_one (by omega)]
-        simp
+        simp only [List.not_mem_nil, IsEmpty.forall_iff, implies_true, Nat.one_dvd]
 termination_by m _ => m
 decreasing_by
   have hspec := leastPrimeFactor_spec h2
@@ -2636,13 +2557,13 @@ theorem mod_ne_zero_iff_exists_primePowerFactors {m c : Nat} (hm : 1 ≤ m) :
     have h0 : c % m = 0 := by
       by_cases h : c % m = 0
       · exact h
-      · simp [h] at hl
+      · simp only [h, ne_eq, not_false_eq_true, decide_true, Bool.true_eq_false] at hl
     have hdvd : m ∣ c := Nat.dvd_of_mod_eq_zero h0
     rw [List.any_eq_true] at hr
     rcases hr with ⟨pe, hpe_mem, hpe_ne⟩
     have hpe_dvd := (hiff.mp hdvd) pe hpe_mem
     have hmod0 : c % pe.1 ^ pe.2 = 0 := Nat.mod_eq_zero_of_dvd hpe_dvd
-    simp [hmod0] at hpe_ne
+    simp only [hmod0, ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true] at hpe_ne
   · exfalso
     have hne : c % m ≠ 0 := of_decide_eq_true hl
     have hall : ∀ pe ∈ primePowerFactors m, pe.1 ^ pe.2 ∣ c := by
@@ -2654,7 +2575,7 @@ theorem mod_ne_zero_iff_exists_primePowerFactors {m c : Nat} (hm : 1 ≤ m) :
           rw [List.any_eq_true]
           exact ⟨pe, hpe, decide_eq_true hmod0⟩
         rw [htrue] at hr
-        simp at hr
+        exact Bool.noConfusion hr
     exact hne (Nat.mod_eq_zero_of_dvd (hiff.mpr hall))
   · rfl
 
@@ -2734,13 +2655,13 @@ theorem acc0OpToLayered_boolFanIn_le (j : Nat) (g : ACC0GateOp) :
 theorem acc0OpToLayered_modFanIn_le (j : Nat) (g : ACC0GateOp) :
     layeredModFanIn (acc0OpToLayered j g) ≤ acc0ModFanIn g := by
   cases g with
-  | const _ => simp [acc0OpToLayered, layeredModFanIn, acc0ModFanIn]
-  | input _ => simp [acc0OpToLayered, layeredModFanIn, acc0ModFanIn]
-  | neg s => by_cases hs : s < j <;> simp [acc0OpToLayered, hs, layeredModFanIn, acc0ModFanIn]
+  | const _ | input _ | orGate _ => exact le_rfl
+  | neg s =>
+      by_cases hs : s < j <;>
+        simp only [acc0OpToLayered, hs, ↓reduceIte, layeredModFanIn, acc0ModFanIn, le_rfl]
   | andGate srcs =>
       by_cases hall : srcs.all (· < j) <;>
-        simp [acc0OpToLayered, hall, layeredModFanIn, acc0ModFanIn]
-  | orGate _ => simp [acc0OpToLayered, layeredModFanIn, acc0ModFanIn]
+        simp only [acc0OpToLayered, hall, Bool.false_eq_true, ↓reduceIte, layeredModFanIn, acc0ModFanIn, le_rfl]
   | modGate srcs =>
       simp only [acc0OpToLayered, layeredModFanIn, acc0ModFanIn]
       exact List.length_filter_le _ _
@@ -2770,15 +2691,15 @@ theorem acc0OpToLayered_eval (m j : Nat) (x prev₁ prev₂ : List Bool) (g : AC
     · exfalso
       have hfl := lookup_ge_length (by rw [h1]; omega : prev₁.length ≤ s)
       rw [hfl] at hlu
-      simp at hlu
+      exact Bool.noConfusion hlu
   cases g with
   | const b => rfl
   | input idx => rfl
   | neg s =>
       by_cases hs : s < j
-      · simp [acc0OpToLayered, hs, LayeredACC0Op.eval, ACC0GateOp.eval, hagree s hs rfl]
+      · simp only [acc0OpToLayered, hs, ↓reduceIte, LayeredACC0Op.eval, ACC0GateOp.eval, hagree s hs rfl]
       · have hfl : lookup prev₁ s = false := lookup_ge_length (by rw [h1]; omega)
-        simp [acc0OpToLayered, hs, LayeredACC0Op.eval, ACC0GateOp.eval, hfl]
+        simp only [acc0OpToLayered, hs, ↓reduceIte, LayeredACC0Op.eval, ACC0GateOp.eval, hfl, Bool.not_false]
   | andGate srcs =>
       by_cases hall : srcs.all (· < j)
       · simp only [acc0OpToLayered, hall, ↓reduceIte, LayeredACC0Op.eval, ACC0GateOp.eval]
@@ -2798,7 +2719,8 @@ theorem acc0OpToLayered_eval (m j : Nat) (x prev₁ prev₂ : List Bool) (g : AC
         exact hrec srcs (fun s hs => of_decide_eq_true (hall s hs))
           (fun s hs hsj => hagree s hsj hs)
       · have hallf : srcs.all (· < j) = false := Bool.eq_false_iff.mpr hall
-        simp [acc0OpToLayered, hallf, LayeredACC0Op.eval, ACC0GateOp.eval, hall_false srcs hallf]
+        simp only [acc0OpToLayered, hallf, Bool.false_eq_true, ↓reduceIte, LayeredACC0Op.eval,
+          ACC0GateOp.eval, hall_false srcs hallf]
   | orGate srcs =>
       simp only [acc0OpToLayered, LayeredACC0Op.eval, ACC0GateOp.eval]
       have hrec : ∀ (l : List Nat),
@@ -2828,9 +2750,11 @@ theorem acc0OpToLayered_eval (m j : Nat) (x prev₁ prev₂ : List Bool) (g : AC
             simp only [List.filter_cons]
             by_cases haj : a < j
             · simp only [decide_eq_true haj, ↓reduceIte, List.filter_cons, ← hag a List.mem_cons_self haj]
-              cases lookup prev₁ a <;> simp [iha (fun u hu => hag u (List.mem_cons_of_mem _ hu))]
+              cases lookup prev₁ a <;>
+                simp only [Bool.false_eq_true, ↓reduceIte, iha (fun u hu => hag u (List.mem_cons_of_mem _ hu))]
             · have hfl : lookup prev₁ a = false := lookup_ge_length (by rw [h1]; omega)
-              simp [haj, hfl, iha (fun u hu => hag u (List.mem_cons_of_mem _ hu))]
+              simp only [decide_eq_false haj, Bool.false_eq_true, ↓reduceIte, hfl,
+                iha (fun u hu => hag u (List.mem_cons_of_mem _ hu))]
       rw [hrec srcs (fun s hs hsj => hagree s hsj hs)]
 
 def acc0LayerAtDepth (gs : List ACC0GateOp) (ds : List Nat) (lvl : Nat) : List LayeredACC0Op :=
@@ -2899,15 +2823,7 @@ theorem acc0GateDepth_srcs_lt (gs : List ACC0GateOp) :
               rw [hdj, hds s hs]
               simp only [acc0GateDepthStep, hs, ↓reduceIte]
               exact Nat.lt_succ_self _
-          | andGate srcs =>
-              intro s hsmem hs
-              rw [hdj, hds s hs]
-              exact (foldl_max_cond_lt ds_init srcs 1 le_rfl).2 s hsmem hs
-          | orGate srcs =>
-              intro s hsmem hs
-              rw [hdj, hds s hs]
-              exact (foldl_max_cond_lt ds_init srcs 1 le_rfl).2 s hsmem hs
-          | modGate srcs =>
+          | andGate srcs | orGate srcs | modGate srcs =>
               intro s hsmem hs
               rw [hdj, hds s hs]
               exact (foldl_max_cond_lt ds_init srcs 1 le_rfl).2 s hsmem hs
@@ -2942,7 +2858,7 @@ theorem acc0EvalGates_at_index (m : Nat) (x : List Bool) :
   induction gs with
   | nil =>
       intro init j hj
-      simp at hj
+      exact absurd hj (Nat.not_lt_zero j)
   | cons g gs_rest ih =>
       intro init j hj
       cases j with
@@ -2959,7 +2875,8 @@ theorem acc0EvalGates_at_index (m : Nat) (x : List Bool) :
           have hlen : (init ++ [ACC0GateOp.eval m x init g]).length + j' = init.length + (j' + 1) := by
             rw [List.length_append, List.length_singleton]; omega
           rw [hlen] at ih'
-          simpa [acc0EvalGates, List.foldl_cons, List.take_succ_cons, List.getD_cons_succ] using ih'
+          simp only [acc0EvalGates, List.foldl_cons, List.take_succ_cons, List.getD_cons_succ] at ih' ⊢
+          exact ih'
 
 theorem acc0ToLayered_eval {m : Nat} (C : ACC0Circuit m) (x : List Bool) :
     (acc0ToLayered C).eval x = C.eval x := by
@@ -3676,21 +3593,8 @@ theorem wireElemSymDP_wf {M K D W L : Nat} (hM : 0 < M) :
               rw [Nat.succ_mul, Nat.add_comm (j' * D) D, Nat.max_self]
             exact wirePolyWF_mono (Nat.le_of_eq hdeg) le_rfl hmod.1
           · rw [hmod.2, hadd.2, hmul.2, List.length_cons]
-            have hlen_le :
-                ((List.foldr (wireElemSymStep M) (wireElemSymInit M K) us).getD (j' + 1) []).length +
-                  u.length * ((List.foldr (wireElemSymStep M) (wireElemSymInit M K) us).getD j' []).length ≤
-                  (us.length * L + 1) ^ (j' + 1) + L * (us.length * L + 1) ^ j' :=
-              Nat.add_le_add ih1.2 (Nat.mul_le_mul hu.2 ih0.2)
-            rw [Nat.pow_succ] at hlen_le
-            rw [Nat.pow_succ]
-            have hleft :
-                (us.length * L + 1) ^ j' * (us.length * L + 1) + L * (us.length * L + 1) ^ j' =
-                  (us.length * L + 1) ^ j' * ((us.length + 1) * L + 1) := by
-              rw [Nat.succ_mul, Nat.mul_comm L ((us.length * L + 1) ^ j'), ← Nat.mul_add]
-              congr 1; omega
-            have hbase_le : us.length * L + 1 ≤ (us.length + 1) * L + 1 := by
-              rw [Nat.succ_mul]; omega
-            exact le_trans hlen_le (by rw [hleft]; exact Nat.mul_le_mul_right _ (Nat.pow_le_pow_left hbase_le j'))
+            exact le_trans (Nat.add_le_add ih1.2 (Nat.mul_le_mul hu.2 ih0.2))
+              (dp_step_len_le us.length L j')
 
 def wireModPrimePowerEq0 (p e : Nat) (inputs : List (List WireTerm)) : List WireTerm :=
   let dp := wireElemSymDP p (p ^ (e - 1)) inputs
@@ -3819,24 +3723,8 @@ theorem wireModPrimePowerAmp_rep {p e K t_amp : Nat} (hp : IsPrimeNat p) (_he : 
   have hall_iff :
       tPairs.all Prod.snd =
         decide (natSumList pairs (fun pr => if pr.2 = true then 1 else 0) % p ^ e = 0) := by
-    have hdvd_iff := dvd_pow_prime_iff_forall_choose hp e
-      (natSumList pairs (fun pr => if pr.2 = true then 1 else 0))
-    have hrange_iff :
-        tPairs.all Prod.snd = true ↔
-          ∀ t : Nat, t < e →
-            Nat.choose (natSumList pairs (fun pr => if pr.2 = true then 1 else 0)) (p ^ t) % p = 0 := by
-      simp only [tPairs, List.all_map, List.all_eq_true, List.mem_range]
-      exact ⟨fun hall t ht => of_decide_eq_true (hall t ht), fun hall t ht => decide_eq_true (hall t ht)⟩
-    cases hlhs : tPairs.all Prod.snd <;>
-      cases hrhs : decide (natSumList pairs (fun pr => if pr.2 = true then 1 else 0) % p ^ e = 0)
-    · rfl
-    · exfalso
-      have htrue := hrange_iff.mpr (hdvd_iff.mp (Nat.dvd_of_mod_eq_zero (of_decide_eq_true hrhs)))
-      rw [hlhs] at htrue; exact Bool.noConfusion htrue
-    · exfalso
-      have hmod0 := Nat.mod_eq_zero_of_dvd (hdvd_iff.mpr (hrange_iff.mp hlhs))
-      rw [decide_eq_true hmod0] at hrhs; exact Bool.noConfusion hrhs
-    · rfl
+    simp only [tPairs, List.all_map, Function.comp_def]
+    exact range_choose_all_eq_decide_mod hp e _
   rw [hall_iff] at hand
   have hmpp := wireNot_rep hp1 hand
   have hbnot : (!decide (natSumList pairs (fun pr => if pr.2 = true then 1 else 0) % p ^ e = 0)) =
@@ -3867,14 +3755,17 @@ def wireSubst (M : Nat) (sub : Nat → List WireTerm) (P : List WireTerm) : List
 theorem wireSubstTerm_eval (M : Nat) (sub : Nat → List WireTerm) (y w : List Bool)
     (hsub : ∀ v : Nat, WireRepMod M (sub v) y (lookup w v)) :
     ∀ vs : List Nat, WireRepMod M (wireSubstTerm M sub vs) y (vs.all (lookup w))
-  | [] => by simp [WireRepMod, wireSubstTerm, wirePolyEval_wireConst]
+  | [] => by
+      simp only [WireRepMod, wireSubstTerm, wirePolyEval_wireConst, List.all_nil, ↓reduceIte, Nat.mod_mod]
   | v :: vs => by
       have ih := wireSubstTerm_eval M sub y w hsub vs
       have hv := hsub v
       unfold WireRepMod at hv ih ⊢
       simp only [wireSubstTerm, wirePolyEval_wireMod, wirePolyEval_wireMul, List.all_cons]
       rw [Nat.mul_mod, hv, ih]
-      by_cases h1 : lookup w v = true <;> by_cases h2 : vs.all (lookup w) = true <;> simp [h1, h2]
+      by_cases h1 : lookup w v = true <;> by_cases h2 : vs.all (lookup w) = true <;>
+        simp only [h1, h2, Bool.false_eq_true, ↓reduceIte, Bool.and_true, Bool.and_false,
+          Nat.mul_zero, Nat.zero_mul, Nat.zero_mod, Nat.mul_one, ← Nat.mul_mod]
 
 theorem wireSubst_eval (M : Nat) (sub : Nat → List WireTerm) (y w : List Bool)
     (hsub : ∀ v : Nat, WireRepMod M (sub v) y (lookup w v)) (P : List WireTerm) :
@@ -3889,8 +3780,8 @@ theorem wireSubst_eval (M : Nat) (sub : Nat → List WireTerm) (y w : List Bool)
   rw [Nat.mul_mod, ht]
   unfold wireTermEval
   by_cases hwt : t.vars.all (lookup w) = true
-  · simp [hwt]
-  · simp [hwt]
+  · simp only [hwt, ↓reduceIte, ← Nat.mul_mod, Nat.mul_one]
+  · simp only [hwt, Bool.false_eq_true, ↓reduceIte, Nat.mul_zero, Nat.zero_mod]
 
 theorem wireSubst_wf {M D_s W_s L_s D_P : Nat} (hM : 0 < M) (sub : Nat → List WireTerm)
     (hsub : ∀ v : Nat, WirePolyWF D_s W_s (sub v) ∧ (sub v).length ≤ L_s)
@@ -3928,7 +3819,7 @@ theorem wireSubst_wf {M D_s W_s L_s D_P : Nat} (hM : 0 < M) (sub : Nat → List 
   · simp only [wireSubst, wireMod, List.length_map]
     clear hM
     induction P with
-    | nil => simp
+    | nil => simp only [List.flatMap_nil, List.length_nil, Nat.zero_mul, le_rfl]
     | cons t ts ih =>
         simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.succ_mul]
         have h1 : (wireScale t.weight (wireSubstTerm M sub t.vars)).length ≤ (L_s + 1) ^ D_P := by
@@ -3989,7 +3880,7 @@ theorem wireVarsIn_powMod {Q : Nat → Prop} (M : Nat) (P : List WireTerm) (h : 
 theorem wireVarsIn_evalUnivar {Q : Nat → Prop} (M : Nat) (coeffs : List Nat)
     (P : List WireTerm) (h : WireVarsIn Q P) : WireVarsIn Q (wireEvalUnivar M coeffs P) := by
   induction coeffs with
-  | nil => intro t ht; simp [wireEvalUnivar] at ht
+  | nil => intro _ ht; simp only [wireEvalUnivar, List.foldr_nil, List.not_mem_nil] at ht
   | cons c cs ih =>
       simp only [wireEvalUnivar, List.foldr_cons] at ih ⊢
       exact wireVarsIn_mod M (wireVarsIn_add ((wireConst_wf c).2.2 Q) (wireVarsIn_mul h ih))
@@ -4092,7 +3983,8 @@ theorem monomialMask_varMask {n i mask : Nat} (hi : i < n) (hmask : mask < 2 ^ n
   rw [hev] at hrep
   cases hl : monomialMask n (varMask n i) mask <;>
     cases hr : lookup (maskToWord n mask) i <;>
-    simp [hl, hr] at hrep ⊢
+    simp only [hl, hr, Bool.false_eq_true, ↓reduceIte] at hrep ⊢ <;>
+    first | rfl | exact absurd hrep Nat.one_ne_zero | exact absurd hrep Nat.zero_ne_one
 
 def wireVarsMask (n : Nat) : List Nat → Nat
   | [] => 0
@@ -4701,7 +4593,7 @@ theorem peelModFactorStep_varsIn {n shift F : Nat} (ops : List LayeredACC0Op)
           rcases hu with ⟨s, _, rfl⟩
           exact wireVarsIn_var (Or.inr (Or.inl (by omega)))
       | const _ | input _ | wire _ | neg _ | andGate _ | orGate _ =>
-          intro t ht; simp at ht
+          intro _ ht; simp only [List.not_mem_nil] at ht
     · simp only [hrem, ↓reduceIte]
       have hrem_rs : (v - n) % F ∈ rs := by
         rcases List.mem_cons.mp hrem_in with heq | hmem
@@ -4724,7 +4616,7 @@ theorem peelModFactors_eval_varsIn {n m : Nat} (hm : 1 ≤ m) {x prev : List Boo
       rcases hVars t ht v hv with h | h | h
       · exact Or.inl h
       · exact Or.inr h
-      · simp at h⟩
+      · simp only [List.not_mem_nil] at h⟩
   | r :: rs, st, hrs, hVars => by
       have hr := hrs r List.mem_cons_self
       have hev1 := peelModFactorStep_eval (prev := prev) hm hx ops hr st
@@ -4774,7 +4666,8 @@ theorem peelLayers_reverse_eval {n m : Nat} (hm : 1 ≤ m) {x : List Bool} (hx :
       simp only [List.reverse_cons, peelLayers_append, peelLayers]
       have h1 := peelLayer_eval (prev := init) hm hx ops (peelLayers n m ls.reverse st)
       have ih := peelLayers_reverse_eval hm hx ls (ops.map (LayeredACC0Op.eval m x init)) st
-      simpa [evalLayeredACC0Layers] using h1.trans ih
+      simp only [evalLayeredACC0Layers]
+      exact h1.trans ih
 
 /-! #### Explicit Computable Bounds for Composite `ACC^0[m]` Peeling -/
 
@@ -4896,13 +4789,7 @@ theorem peelStepABound_wf {n b F : Nat} (ops : List LayeredACC0Op)
             exact ⟨wirePolyWF_mono hs_bEff le_rfl hor.1, le_trans hor.2 (Nat.add_le_add_right hpow3 1)⟩
         | modGate _ =>
             simp only [peelBoolOrModOp]
-            have hinp : ∀ u ∈ (List.range F).map (fun r => wireVar (n + (v - n) * F + r)),
-                WirePolyWF 1 1 u ∧ u.length ≤ 1 := by
-              intro u hu
-              rw [List.mem_map] at hu
-              rcases hu with ⟨r, _, rfl⟩
-              exact ⟨(wireVar_wf _).1, le_of_eq (wireVar_wf _).2⟩
-            have hor := wireOrList_wf hM_A_pos _ 1 hinp
+            have hor := wireOrList_wf hM_A_pos _ 1 (wireVar_map_wf (n + (v - n) * F) (List.range F))
             rw [List.length_map, List.length_range, Nat.mul_one, show (1 + 2 : Nat) = 3 from rfl] at hor
             have hpow3 : 3 ^ F ≤ 3 ^ bEff := Nat.pow_le_pow_right (Nat.succ_pos 2) hF_bEff
             exact ⟨wirePolyWF_mono hF_bEff le_rfl hor.1, le_trans hor.2 (Nat.add_le_add_right hpow3 1)⟩
@@ -5111,7 +4998,8 @@ theorem acc0_to_symPlus_sound {m : Nat} (hm : 1 ≤ m) (C : ACC0Circuit m) :
     induction ls with
     | nil =>
         intro k st _ hwf hlen
-        simpa [peelLayers] using ⟨hwf, hlen⟩
+        rw [List.length_nil, Nat.zero_add]
+        exact ⟨hwf, hlen⟩
     | cons ops rest ih =>
         intro k st hls hwf hlen
         have hstep := peelLayerBound_wf (n := C.varCount) hm ops
@@ -5164,8 +5052,8 @@ theorem acc0_to_symPlus_sound {m : Nat} (hm : 1 ≤ m) (C : ACC0Circuit m) :
       have hout_eq : Lc.output = C.output := rfl
       rw [hout_eq]
       by_cases hb : lookup (evalLayeredACC0Layers m x Lc.layers []) C.output = true
-      · simp [hb]
-      · simp [hb]
+      · simp only [hb, ↓reduceIte]; rfl
+      · simp only [hb, Bool.false_eq_true, ↓reduceIte]; rfl
     rw [List.append_nil] at hpeel
     rw [hpeel, hev_top]
     exact acc0ToLayered_eval C x
@@ -5175,7 +5063,7 @@ theorem acc0_to_symPlus_sound {m : Nat} (hm : 1 ≤ m) (C : ACC0Circuit m) :
 /-! ### 3.1 Constructive Polylogarithmic-vs-Exponential Domination (`[propext, Quot.sound]`) -/
 
 theorem lt_two_pow_nat : ∀ k : Nat, k < 2 ^ k
-  | 0 => by decide
+  | 0 => Nat.zero_lt_one
   | k + 1 => by
       have ih := lt_two_pow_nat k
       rw [Nat.pow_succ]
@@ -5184,7 +5072,7 @@ theorem lt_two_pow_nat : ∀ k : Nat, k < 2 ^ k
 theorem sq_add_two_le_two_pow : ∀ r : Nat, 10 ≤ r → (r + 2) * (r + 2) ≤ 2 ^ r := by
   intro r hr
   induction r, hr using Nat.le_induction with
-  | base => decide
+  | base => exact Nat.le_of_lt (by omega : (10 + 2) * (10 + 2) < 2 ^ 10)
   | succ k hk ih =>
       have hstep : (k + 1 + 2) * (k + 1 + 2) = (k + 2) * (k + 2) + (2 * k + 5) := by
         simp only [Nat.add_mul, Nat.mul_add]; clear * -; omega
@@ -5267,7 +5155,7 @@ theorem polylog_lt_div (C E d_div : Nat) (hd : 1 ≤ d_div) :
   have h4_le : 4 ≤ m := by dsimp only [m₁] at hm_lt; clear * - hm_lt; omega
   have hpoly := hm₀ m hm_ge
   have h2m_le : 2 ^ m ≤ n + 2 := two_pow_floorLog2_le (n + 2) (Nat.succ_pos _)
-  have h16_le : 16 ≤ 2 ^ m := le_trans (by decide : 16 ≤ 2 ^ 4) (Nat.pow_le_pow_right Nat.zero_lt_two h4_le)
+  have h16_le : 16 ≤ 2 ^ m := Nat.pow_le_pow_right Nat.zero_lt_two h4_le
   have hpow_pos : 1 ≤ (m + 2) ^ E := Nat.one_le_pow _ _ (Nat.succ_pos _)
   have hmul_le : d_div * (C * (m + 2) ^ E) ≤ n := by
     have hcalc : 4 * (d_div * ((C + 1) * (m + 2) ^ E)) ≤ n + 1 := by
@@ -5419,13 +5307,13 @@ theorem acc0LenBound_pow_le (S b m e t_amp d : Nat) (hm : 1 ≤ m) (he : 1 ≤ e
       exact le_trans hstep (le_trans h1 (Nat.pow_le_pow_right (by omega) hexp))
 
 theorem three_pow_ceilLog2_le (K : Nat) (hK : 1 ≤ K) : 3 ^ ceilLog2 K ≤ 4 * K ^ 2 := by
-  have h4 : 3 ^ ceilLog2 K ≤ 4 ^ ceilLog2 K := Nat.pow_le_pow_left (by decide) _
+  have h4 : 3 ^ ceilLog2 K ≤ 4 ^ ceilLog2 K := Nat.pow_le_pow_left (Nat.le_succ 3) _
   have h2pow : 4 ^ ceilLog2 K = (2 ^ ceilLog2 K) ^ 2 := by
     rw [show (4 : Nat) = 2 ^ 2 from rfl, ← Nat.pow_mul, Nat.mul_comm 2 _, Nat.pow_mul]
   have h2K : 2 ^ ceilLog2 K ≤ 2 * K := by
     by_cases h1 : K ≤ 1
     · have : K = 1 := by omega
-      subst this; decide
+      subst this; exact Nat.le_succ 1
     · simp only [ceilLog2, h1, ↓reduceIte, Nat.pow_succ, Nat.mul_two]
       have hle := two_pow_floorLog2_le (K - 1) (by omega)
       omega
@@ -5719,12 +5607,9 @@ theorem williams_multiLayer_acc0_implies_nexp_lower_bound
             1 * (n + 2) ^ K_all * 2 ^ (A_M * (floorLog2 (n + 2) + 2) ^ (2 * dEff + 1)) := by
           rw [Nat.one_mul]
           exact le_trans (hM_bound_pow n) (Nat.le_mul_of_pos_left _ (Nat.one_le_pow _ _ (Nat.succ_pos _)))
-        have hC_split : C_all * (n + 2) ^ K_all * 2 ^ (A_M * (floorLog2 (n + 2) + 2) ^ (2 * dEff + 1)) =
-            (C_all - 1) * (n + 2) ^ K_all * 2 ^ (A_M * (floorLog2 (n + 2) + 2) ^ (2 * dEff + 1)) +
-              1 * (n + 2) ^ K_all * 2 ^ (A_M * (floorLog2 (n + 2) + 2) ^ (2 * dEff + 1)) := by
-          have : C_all = (C_all - 1) + 1 := by dsimp only [C_all]; clear * -; omega
-          conv_lhs => rw [this, Nat.add_mul, Nat.add_mul]
-        clear * - hpoly_part hpoly_lift hM_lift hC_split; omega
+        have hC_eq2 : (C_all - 1) + 1 = C_all := by dsimp only [C_all]; clear * -; omega
+        rw [← hC_eq2, Nat.add_mul, Nat.add_mul]
+        clear * - hpoly_part hpoly_lift hM_lift; omega
       exact le_trans hsum_pre (le_trans (le_of_lt h2_dom) hpow_half)
     exact symPlus_general_beats_brute_force n (Nat.min_le_left _ _) h1 h2
   exact williams_symPlus_implies_nexp_lower_bound sys hEasyAll hDefectAll hBatch hFaster
@@ -5897,7 +5782,7 @@ private theorem natSumList_congr_local {α : Type} {l : List α} {f g : α → N
 private theorem natSumList_add_local {α : Type} (l : List α) (f g : α → Nat) :
     natSumList l (fun a => f a + g a) = natSumList l f + natSumList l g := by
   induction l with
-  | nil => simp [natSumList]
+  | nil => rfl
   | cons a as ih =>
       simp only [natSumList_cons, ih]
       omega
@@ -5905,7 +5790,7 @@ private theorem natSumList_add_local {α : Type} (l : List α) (f g : α → Nat
 private theorem natSumList_append_local {α : Type} (l₁ l₂ : List α) (f : α → Nat) :
     natSumList (l₁ ++ l₂) f = natSumList l₁ f + natSumList l₂ f := by
   induction l₁ with
-  | nil => simp [natSumList]
+  | nil => simp only [List.nil_append, natSumList_nil, Nat.zero_add]
   | cons a as ih =>
       simp only [List.cons_append, natSumList_cons, ih]
       omega
@@ -5953,14 +5838,16 @@ theorem natSumList_range_mul (A B : Nat) (g : Nat → Nat) :
         fun _ _ => rfl
       rw [natSumList_congr_local h0]
       clear * -
-      induction (List.range B) <;> simp [natSumList, *]
+      induction (List.range B) with
+      | nil => rfl
+      | cons _ _ ih => simp only [natSumList_cons, ih, Nat.zero_add]
   | succ A ih =>
       have hstep : ∀ b ∈ List.range B,
           natSumList (List.range (A + 1)) (fun a => g (a * B + b)) =
             natSumList (List.range A) (fun a => g (a * B + b)) + g (A * B + b) := by
         intro b _
         rw [List.range_succ, natSumList_append_local]
-        simp [natSumList]
+        simp only [natSumList_cons, natSumList_nil, Nat.add_zero]
       rw [natSumList_congr_local hstep, natSumList_add_local, ih, Nat.succ_mul, List.range_add,
         natSumList_append_local, natSumList_map_local]
 
@@ -6079,7 +5966,7 @@ theorem symPlus_batch_implies_fasterThanBruteForceCAPP
       (hBatch.modBase_gt n D hWf hVar hLen) (hBatch.compileSymPlus n D) D
       (hBatch.represents_eval n D hWf hVar hLen)]
     rw [hTaut]
-    have hlt : 2 ^ (n - 1) < 2 ^ n := nat_pow_lt_pow_right (by decide) (by omega)
+    have hlt : 2 ^ (n - 1) < 2 ^ n := nat_pow_lt_pow_right (Nat.lt_succ_self 1) (by omega)
     exact decide_eq_true hlt
   · intro n D hn1 hWf hVar hLen hHalf
     dsimp only [symPlusBatchCAPP]
@@ -6233,8 +6120,7 @@ theorem nexp_vs_np_witness_size_barrier (cw kw ct kt : Nat) :
       rw [List.getElem?_set_ne hne_idx.symm]
     · dsimp only [OracleCircuit.lookup, W']
       rw [show wordIndex n q₀ = idx₀ from rfl, List.getElem?_set_self hidx₀_lt, Option.getD_some]
-      intro h
-      cases hval : W[idx₀]?.getD false <;> simp only [hval, Bool.not_false, Bool.not_true] at h <;> cases h
+      exact Bool.not_ne_self _
 
 /-- Constructive (`[propext, Quot.sound]`) polynomial-witness verifier predicate (matching
 `WilliamsComplexitySystem`'s abstract machine model without `BinaryMachine.evaluate` choice axioms). -/
@@ -6509,7 +6395,7 @@ theorem depth2_ltf_state_space_spec {n W : Nat} (C : Depth2MAJLTFCircuit n)
     fun w => ?_⟩
   have hmem_wt : ltfWeightProfile W C.gates w ∈ boundedNatTuples (2 * W + 1) C.gates.length := by
     rw [mem_boundedNatTuples_iff]
-    refine ⟨by simp [ltfWeightProfile], fun a ha => ?_⟩
+    refine ⟨by simp only [ltfWeightProfile, List.length_map], fun a ha => ?_⟩
     rw [ltfWeightProfile, List.mem_map] at ha
     rcases ha with ⟨g, hg, rfl⟩
     have hbd := ltfGate_weightedSum_abs_bound g (wordAssignment (m := n) w)
@@ -6517,7 +6403,7 @@ theorem depth2_ltf_state_space_spec {n W : Nat} (C : Depth2MAJLTFCircuit n)
     omega
   have hmem_sgn : ltfSignVector C.gates w ∈ wordsOfLen C.gates.length := by
     rw [mem_wordsOfLen_iff]
-    simp [ltfSignVector]
+    simp only [ltfSignVector, List.length_map]
   have henc_lt : encodeTuple (2 * W + 1) (ltfWeightProfile W C.gates w) <
       (2 * W + 1) ^ C.gates.length := by
     have hprops := (mem_boundedNatTuples_iff (2 * W + 1) C.gates.length _).mp hmem_wt
@@ -6547,7 +6433,7 @@ Proves constructively (`[propext, Quot.sound]`) why Williams' `fastZetaNat` pipe
 private theorem list_nodup_map_on_local {α β : Type} :
     ∀ (l : List α) (f : α → β), l.Nodup → (∀ x₁ ∈ l, ∀ x₂ ∈ l, f x₁ = f x₂ → x₁ = x₂) →
       (l.map f).Nodup
-  | [], _, _, _ => by simp
+  | [], _, _, _ => List.nodup_nil
   | a :: as, f, hnd, hinj => by
       obtain ⟨ha, has⟩ := List.nodup_cons.mp hnd
       rw [List.map_cons, List.nodup_cons]
@@ -6556,7 +6442,7 @@ private theorem list_nodup_map_on_local {α β : Type} :
       intro hmem
       rw [List.mem_map] at hmem
       rcases hmem with ⟨b, hb, hfab⟩
-      exact ha ((hinj b (List.mem_cons_of_mem _ hb) a (by simp) hfab) ▸ hb)
+      exact ha ((hinj b (List.mem_cons_of_mem _ hb) a List.mem_cons_self hfab) ▸ hb)
 
 private theorem list_length_le_of_inj_mem_local {α β : Type} [DecidableEq β]
     {xs : List α} {ys : List β} (f : α → β) (hnd : xs.Nodup)
@@ -6607,7 +6493,8 @@ theorem tc0_batch_eval_state_space_barrier (n s W : Nat) :
       (∀ x ∈ wordsOfLen n, ∀ y ∈ wordsOfLen n, C.eval (x ++ y) = ip2 x y) →
       2 ^ n ≤ (C.gates.length + 1) ^ 2 * (2 * W + 1) ^ 2 ∧
         2 ^ (n / 2) ≤ (C.gates.length + 1) * (2 * W + 1)) := by
-  refine ⟨⟨?_, ?_, ?_⟩, ⟨?_, ?_⟩, ?_, ⟨?_, ?_, ?_, ?_⟩, ?_⟩
+  have hbar := symPlus_degree_monomial_barrier n
+  refine ⟨⟨?_, ?_, ?_⟩, ⟨?_, ?_⟩, ?_, ⟨?_, hbar.2.2.1, hbar.2.1, hbar.2.2.2.1⟩, ?_⟩
   · intro hn
     have h2 : 2 ^ floorLog2 (2 * W + 1) ≤ 2 * W + 1 :=
       two_pow_floorLog2_le (2 * W + 1) (Nat.succ_pos _)
@@ -6636,12 +6523,9 @@ theorem tc0_batch_eval_state_space_barrier (n s W : Nat) :
       (fun u hu => List.mem_range.mpr (hlt u hu)) hinj
     rwa [List.length_range] at hlen
   · intro splitK M_bound T_compile hle
-    exact ((symPlus_degree_monomial_barrier n).2.2.2.2.2 (fun _ => 0) (fun _ => 0) splitK M_bound T_compile hle).1
+    exact (hbar.2.2.2.2.2 (fun _ => 0) (fun _ => 0) splitK M_bound T_compile hle).1
   · intro g
     exact (ltfGate_to_intPTF_deg1 g).1
-  · exact (symPlus_degree_monomial_barrier n).2.2.1
-  · exact (symPlus_degree_monomial_barrier n).2.1
-  · exact (symPlus_degree_monomial_barrier n).2.2.2.1
   · intro C hW hcomp
     exact ip2_depth2_tc0_exp_lower_bound n W C hW hcomp
 

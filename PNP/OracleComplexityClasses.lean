@@ -5,7 +5,7 @@ import PNP.OracleCircuitBounds
 /-! Relativized polynomial-time oracle classes `InPA` and `InNPA` over physical
 `OracleTapeMachine.evalCode`, self-delimiting witness pairing `pairWord`, and the
 `Primrec` polynomial-size tableau-to-circuit compiler `compileOracleVerifier`
-with dynamic-length oracle-gate multiplexing (`#72` Part 1). -/
+with dynamic-length oracle-gate multiplexing (Part 1). -/
 namespace PNP.OracleComplexityClasses
 open PNP.OracleCircuit PNP.OracleTapeMachine PNP.CircuitClosureOracle
 set_option maxHeartbeats 800000
@@ -364,7 +364,7 @@ theorem inPA_imp_inNPA {A : Word → Bool} {L : Word → Bool} (h : InPA A L) : 
       obtain rfl := List.eq_nil_of_length_eq_zero (by simpa using hw)
       exact Option.some.inj ((hrun x).symm.trans hev)⟩
 
-/-! ### Section 3: Fixed-Width Zipper Tableau & `compileOracleVerifier` (`#72` Part 1) -/
+/-! ### Section 3: Fixed-Width Zipper Tableau & `compileOracleVerifier` (Part 1) -/
 
 private abbrev Sym2 := Bool × Bool
 private abbrev SimTape := List Sym2 × (Sym2 × List Sym2)
@@ -416,83 +416,60 @@ private theorem take_pred_blankEq_of_last_none :
       have ih := take_pred_blankEq_of_last_none (b :: xs) (by simp) (by simpa using hlast)
       simpa using ih.cons (toSym s)
 
+private theorem tail_append_blank_none {M r i : Nat} {xs : List Sym2}
+    (hlen : xs.length = M) (hbl : ∀ j, M - (r + 1) ≤ j → j < M → toSym (xs.getD j blankSym2) = none)
+    (hlo : M - r ≤ i) (hhi : i < M) :
+    toSym ((xs.tail ++ [blankSym2]).getD i blankSym2) = none := by
+  rw [List.getD_eq_getElem?_getD]
+  by_cases hlast : i = M - 1
+  · subst hlast
+    rw [List.getElem?_append_right (by rw [List.length_tail, hlen]), List.length_tail, hlen, Nat.sub_self]; rfl
+  · rw [List.getElem?_append_left (by rw [List.length_tail, hlen]; omega)]
+    rcases xs with _ | ⟨_, tl⟩
+    · simp at hlen; omega
+    · simpa only [List.tail_cons, List.getD_eq_getElem?_getD, List.getElem?_cons_succ] using
+        hbl (i + 1) (by omega) (by omega)
+
+private theorem cons_take_pred_none {M r i : Nat} {h0 : Sym2} {xs : List Sym2}
+    (hrem : r + 1 < M) (hlen : xs.length = M)
+    (hbl : ∀ j, M - (r + 1) ≤ j → j < M → toSym (xs.getD j blankSym2) = none)
+    (hlo : M - r ≤ i) (hhi : i < M) :
+    toSym ((h0 :: xs.take (xs.length - 1)).getD i blankSym2) = none := by
+  obtain ⟨j, rfl⟩ : ∃ j, i = j + 1 := ⟨i - 1, by omega⟩
+  have hj : j < (xs.take (xs.length - 1)).length := by rw [List.length_take, hlen]; omega
+  rw [List.getD_eq_getElem?_getD, List.getElem?_cons_succ, List.getElem?_eq_getElem hj, List.getElem_take]
+  have hj' : j < xs.length := by omega
+  simpa only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj'] using hbl j (by omega) (by omega)
+
 private theorem simLeft_inv {M r : Nat} {actual : Tape} {st : SimTape}
     (h : SimTapeInv M (r + 1) actual st) :
     SimTapeInv M r (BinaryMachine.left actual) (simLeft st) := by
   obtain ⟨hrem, hl1, hl2, heq, hbl⟩ := h
   have hpos : 0 < M := by omega
-  have hlastR := (hbl (M - 1) (by omega) (by omega)).2
-  refine ⟨by omega, by simp [simLeft, hl1]; omega, by simp [simLeft, hl2]; omega, ?_, ?_⟩
-  · apply heq.left.trans
-    refine ⟨?_, ?_, ?_⟩
-    · dsimp [BinaryMachine.left, toActualTape, simLeft]
-      rw [List.map_append, List.map_tail]
-      exact ⟨(st.1.map toSym).tail, 0, 1, by simp, rfl⟩
-    · dsimp [BinaryMachine.left, toActualTape, simLeft]; cases st.1 <;> rfl
-    · dsimp [BinaryMachine.left, toActualTape, simLeft]
-      exact (take_pred_blankEq_of_last_none st.2.2 (hl2 ▸ hpos) (hl2 ▸ hlastR)).cons (toSym st.2.1)
-  · intro i hlo hhi
-    simp only [List.getD_eq_getElem?_getD] at hbl ⊢
-    constructor
-    · dsimp [simLeft]
-      by_cases hlast : i = M - 1
-      · subst hlast
-        have hge : st.1.tail.length ≤ M - 1 := by simp [hl1]
-        rw [List.getElem?_append_right hge]
-        have hsub : M - 1 - (M - 1) = 0 := by omega
-        simp [hl1, hsub, blankSym2, toSym]
-      · have hlt : i < st.1.tail.length := by simp [hl1]; omega
-        rw [List.getElem?_append_left hlt]
-        cases hst1 : st.1 with
-        | nil => simp [hst1] at hl1; omega
-        | cons _ tl =>
-            have hget : tl[i]? = st.1[i + 1]? := by simp [hst1]
-            simpa [List.tail_cons, hget] using (hbl (i + 1) (by omega) (by omega)).1
-    · dsimp [simLeft]
-      obtain ⟨j, rfl⟩ : ∃ j, i = j + 1 := ⟨i - 1, by omega⟩
-      have hj : j < (st.2.2.take (st.2.2.length - 1)).length := by simp [hl2]; omega
-      have hj' : j < st.2.2.length := by omega
-      rw [List.getElem?_cons_succ, List.getElem?_eq_getElem hj, List.getElem_take]
-      simpa [List.getElem?_eq_getElem hj'] using (hbl j (by omega) (by omega)).2
+  refine ⟨by omega, by simp only [simLeft, List.length_append, List.length_tail, List.length_singleton, hl1]; omega,
+    by simp only [simLeft, List.length_cons, List.length_take, hl2]; omega, heq.left.trans ?_,
+    fun i hlo hhi => ⟨tail_append_blank_none hl1 (fun j a b => (hbl j a b).1) hlo hhi,
+      cons_take_pred_none hrem hl2 (fun j a b => (hbl j a b).2) hlo hhi⟩⟩
+  refine ⟨?_, by dsimp only [BinaryMachine.left, toActualTape, simLeft]; cases st.1 <;> rfl,
+    (take_pred_blankEq_of_last_none st.2.2 (hl2 ▸ hpos) (hl2 ▸ (hbl (M - 1) (by omega) (by omega)).2)).cons (toSym st.2.1)⟩
+  dsimp only [BinaryMachine.left, toActualTape, simLeft]
+  rw [List.map_append, List.map_tail]
+  exact ⟨(st.1.map toSym).tail, 0, 1, by simp only [List.replicate_zero, List.append_nil], rfl⟩
 
 private theorem simRight_inv {M r : Nat} {actual : Tape} {st : SimTape}
     (h : SimTapeInv M (r + 1) actual st) :
     SimTapeInv M r (BinaryMachine.right actual) (simRight st) := by
   obtain ⟨hrem, hl1, hl2, heq, hbl⟩ := h
   have hpos : 0 < M := by omega
-  have hlastL := (hbl (M - 1) (by omega) (by omega)).1
-  refine ⟨by omega, by simp [simRight, hl1]; omega, by simp [simRight, hl2]; omega, ?_, ?_⟩
-  · apply heq.right.trans
-    refine ⟨?_, ?_, ?_⟩
-    · dsimp [BinaryMachine.right, toActualTape, simRight]
-      exact (take_pred_blankEq_of_last_none st.1 (hl1 ▸ hpos) (hl1 ▸ hlastL)).cons (toSym st.2.1)
-    · dsimp [BinaryMachine.right, toActualTape, simRight]; cases st.2.2 <;> rfl
-    · dsimp [BinaryMachine.right, toActualTape, simRight]
-      rw [List.map_append, List.map_tail]
-      exact ⟨(st.2.2.map toSym).tail, 0, 1, by simp, rfl⟩
-  · intro i hlo hhi
-    simp only [List.getD_eq_getElem?_getD] at hbl ⊢
-    constructor
-    · dsimp [simRight]
-      obtain ⟨j, rfl⟩ : ∃ j, i = j + 1 := ⟨i - 1, by omega⟩
-      have hj : j < (st.1.take (st.1.length - 1)).length := by simp [hl1]; omega
-      have hj' : j < st.1.length := by omega
-      rw [List.getElem?_cons_succ, List.getElem?_eq_getElem hj, List.getElem_take]
-      simpa [List.getElem?_eq_getElem hj'] using (hbl j (by omega) (by omega)).1
-    · dsimp [simRight]
-      by_cases hlast : i = M - 1
-      · subst hlast
-        have hge : st.2.2.tail.length ≤ M - 1 := by simp [hl2]
-        rw [List.getElem?_append_right hge]
-        have hsub : M - 1 - (M - 1) = 0 := by omega
-        simp [hl2, hsub, blankSym2, toSym]
-      · have hlt : i < st.2.2.tail.length := by simp [hl2]; omega
-        rw [List.getElem?_append_left hlt]
-        cases hst2 : st.2.2 with
-        | nil => simp [hst2] at hl2; omega
-        | cons _ tl =>
-            have hget : tl[i]? = st.2.2[i + 1]? := by simp [hst2]
-            simpa [List.tail_cons, hget] using (hbl (i + 1) (by omega) (by omega)).2
+  refine ⟨by omega, by simp only [simRight, List.length_cons, List.length_take, hl1]; omega,
+    by simp only [simRight, List.length_append, List.length_tail, List.length_singleton, hl2]; omega, heq.right.trans ?_,
+    fun i hlo hhi => ⟨cons_take_pred_none hrem hl1 (fun j a b => (hbl j a b).1) hlo hhi,
+      tail_append_blank_none hl2 (fun j a b => (hbl j a b).2) hlo hhi⟩⟩
+  refine ⟨(take_pred_blankEq_of_last_none st.1 (hl1 ▸ hpos) (hl1 ▸ (hbl (M - 1) (by omega) (by omega)).1)).cons (toSym st.2.1),
+    by dsimp only [BinaryMachine.right, toActualTape, simRight]; cases st.2.2 <;> rfl, ?_⟩
+  dsimp only [BinaryMachine.right, toActualTape, simRight]
+  rw [List.map_append, List.map_tail]
+  exact ⟨(st.2.2.map toSym).tail, 0, 1, by simp only [List.replicate_zero, List.append_nil], rfl⟩
 
 private theorem simWrite_inv {M r : Nat} (s : Sym2) {actual : Tape} {st : SimTape}
     (h : SimTapeInv M (r + 1) actual st) :
@@ -523,19 +500,21 @@ private def tapePresWeight (st : SimTape) : Nat :=
 
 private theorem tapePresWeight_applyTapeOps (st : SimTape) (fL fR fWN fWF fWT : Bool) :
     tapePresWeight (applyTapeOps st fL fR fWN fWF fWT) ≤ tapePresWeight st + 1 := by
+  have hhd (xs : List Sym2) : (if (xs.head?.getD blankSym2).1 then 1 else 0) + countPres xs.tail = countPres xs := by
+    rcases xs with _ | ⟨⟨_ | _, _⟩, _⟩ <;> rfl
   unfold applyTapeOps
-  split_ifs
-  · dsimp [tapePresWeight, simLeft]; rw [countPres_append_blank]
-    have h1 : countPres st.1.tail + (if (st.1.head?.getD blankSym2).1 then 1 else 0) = countPres st.1 := by
-      rcases st.1 with _ | ⟨⟨_ | _, _⟩, tl⟩ <;> simp [countPres, blankSym2, Nat.add_comm]
+  cases fL
+  · cases fR
+    · rcases st with ⟨l, ⟨_ | _, _⟩, r⟩ <;> cases fWN <;> cases fWF <;> cases fWT <;>
+        simp only [Bool.false_eq_true, ↓reduceIte, tapePresWeight, simWrite] <;> omega
+    · simp only [Bool.false_eq_true, ↓reduceIte, tapePresWeight, simRight, countPres_append_blank]
+      have h1 := countPres_take_le (st.1.length - 1) st.1
+      have h2 := hhd st.2.2
+      rcases st.2.1 with ⟨_ | _, _⟩ <;> simp only [countPres, Bool.false_eq_true, ↓reduceIte] at * <;> omega
+  · simp only [↓reduceIte, tapePresWeight, simLeft, countPres_append_blank]
+    have h1 := hhd st.1
     have h2 := countPres_take_le (st.2.2.length - 1) st.2.2
-    rcases st.2.1 with ⟨_ | _, _⟩ <;> simp only [countPres] at * <;> omega
-  · dsimp [tapePresWeight, simRight]; rw [countPres_append_blank]
-    have h1 := countPres_take_le (st.1.length - 1) st.1
-    have h2 : (if (st.2.2.head?.getD blankSym2).1 then 1 else 0) + countPres st.2.2.tail = countPres st.2.2 := by
-      rcases st.2.2 with _ | ⟨⟨_ | _, _⟩, tl⟩ <;> simp [countPres, blankSym2]
-    rcases st.2.1 with ⟨_ | _, _⟩ <;> simp only [countPres] at * <;> omega
-  all_goals dsimp [tapePresWeight, simWrite]; rcases st.2.1 with ⟨_ | _, _⟩ <;> omega
+    rcases st.2.1 with ⟨_ | _, _⟩ <;> simp only [countPres, Bool.false_eq_true, ↓reduceIte] at * <;> omega
 
 private theorem readQuery_take_of_countPres_lt :
     ∀ (xs : List Sym2) (rest : List Symbol), countPres xs < xs.length →
@@ -564,29 +543,35 @@ private theorem firstBlankAt_eq_decide {qSeq : List Sym2} (hcnt : countPres qSeq
       intro m hm
       cases hs : s.1 with
       | false =>
+          have hrq : readQuery ((s :: xs).map toSym) = [] := by
+            simp only [List.map_cons, toSym, hs, Bool.false_eq_true, ↓reduceIte, readQuery]
           cases m with
-          | zero => simp [firstBlankAt, toSym, hs, readQuery]
+          | zero =>
+              refine ⟨by simp only [firstBlankAt, List.range_zero, List.all_nil, List.getD_cons_zero, hs,
+                Bool.not_false, Bool.true_and, hrq, List.length_nil, decide_true], fun _ => by rw [hrq]; rfl⟩
           | succ k =>
               have h0 : ((List.range (k + 1)).all fun j => ((s :: xs).getD j blankSym2).1) = false := by
-                rw [List.range_succ_eq_map, List.all_cons]; simp [hs]
-              unfold firstBlankAt; rw [h0]; simp [toSym, hs, readQuery]
+                rw [List.range_succ_eq_map, List.all_cons]; simp only [List.getD_cons_zero, hs, Bool.false_and]
+              rw [hrq]; exact ⟨by unfold firstBlankAt; rw [h0]; rfl, fun h => by cases h⟩
       | true =>
+          have hrq : readQuery ((s :: xs).map toSym) = s.2 :: readQuery (xs.map toSym) := by
+            simp only [List.map_cons, toSym, hs, ↓reduceIte, readQuery]
           simp only [countPres, hs, ↓reduceIte, List.length_cons] at hcnt hm
           cases m with
-          | zero => simp [firstBlankAt, toSym, hs, readQuery]
+          | zero =>
+              rw [hrq]; exact ⟨by simp only [firstBlankAt, List.getD_cons_zero, hs, Bool.not_true, Bool.and_false, List.length_cons]; rfl, fun h => by cases h⟩
           | succ k =>
               obtain ⟨hfb, hword⟩ := ih (by omega) k (by omega)
               have hall_step : ((List.range (k + 1)).all fun j => ((s :: xs).getD j blankSym2).1) =
                   ((List.range k).all fun j => (xs.getD j blankSym2).1) := by
-                rw [List.range_succ_eq_map, List.all_cons]; simp [hs, List.all_map]; rfl
+                rw [List.range_succ_eq_map, List.all_cons, List.all_map]; simp only [List.getD_cons_zero, hs, Bool.true_and]; rfl
               have hfb_step : firstBlankAt (s :: xs) (k + 1) = firstBlankAt xs k := by
                 unfold firstBlankAt; rw [hall_step]; rfl
-              rw [hfb_step, hfb]
-              refine ⟨by simp [toSym, hs, readQuery], fun hk => ?_⟩
-              have hk' : k = (readQuery (xs.map toSym)).length := by simpa [toSym, hs, readQuery] using hk
+              rw [hfb_step, hfb, hrq, List.length_cons]
+              refine ⟨by simp only [Nat.succ.injEq], fun hk => ?_⟩
               rw [List.range_succ_eq_map, List.map_cons, List.map_map]
               change s.2 :: (List.range k).map (fun j => (xs.getD j blankSym2).2) = _
-              rw [hword hk']; simp [toSym, hs, readQuery]
+              rw [hword (Nat.succ.inj hk)]
 
 private theorem mux_oracle_eq (A : Word → Bool) {M T : Nat} {actualQt : Tape} {qTape : SimTape}
     (hl2 : qTape.2.2.length = M) (heq : TapeEquiv actualQt (toActualTape qTape))
@@ -719,101 +704,68 @@ private theorem simStep_matches_run (p : Program) (A : Word → Bool) {M r : Nat
     unfold ordinary; have h5 : ¬op ≤ 5 := by omega
     have hbad : op - 5 ≠ 1 ∧ op - 5 ≠ 2 ∧ op - 5 ≠ 3 ∧ op - 5 ≠ 4 ∧ op - 5 ≠ 5 := by omega
     simp [h5, BinaryMachine.action, hbad.1, hbad.2.1, hbad.2.2.1, hbad.2.2.2.1, hbad.2.2.2.2]
-  refine ⟨?_, ?_, ?_, ?_, hw_wt⟩
-  all_goals
-    try unfold run
-    try unfold machine
-    try unfold OracleTapeMachine.lookup
-    try unfold simNextState
-    try unfold simHasOp
-    try unfold cellHasOp
-    dsimp only
-    try rw [hq_eq]
-    try rw [hwH]
-    try rw [hqH]
-  · by_cases hlt : curQ < p.length
-    · simp only [hlt, ↓reduceIte]
-      rcases (p[curQ]?).bind (fun row => row[3 * Encodable.encode (toSym wTape.2.1) + Encodable.encode (toSym qTape.2.1)]?) with _ | ⟨qF, qT, op⟩
-      · exact hq_eq
-      · dsimp only
-        by_cases h0 : op = 0; · simp [h0, hq_eq]
-        simp only [h0, ↓reduceIte]
-        by_cases h11 : op = 11
-        · simp only [h11, ↓reduceIte]
-          by_cases hv : qF < p.length ∧ qT < p.length <;> simp [hv, run, hq_eq]
-        simp only [h11, ↓reduceIte]
-        by_cases hv : qF < p.length
-        · simp only [hv, true_and, ↓reduceIte]
-          by_cases hop : 1 ≤ op ∧ op ≤ 10
-          · simp only [hop, and_self, ↓reduceIte]
-            have hc : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10 := by omega
-            rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-              simp [run, ordinary, BinaryMachine.action]
-          · simp [hop, hord_none op h0 hop, hq_eq]
-        · simp [hv, hq_eq]
-    · simp [hlt, List.getElem?_eq_none (by omega : p.length ≤ curQ), hq_eq]
-  · by_cases hlt : curQ < p.length
-    · simp only [hlt, ↓reduceIte]
-      rcases (p[curQ]?).bind (fun row => row[3 * Encodable.encode (toSym wTape.2.1) + Encodable.encode (toSym qTape.2.1)]?) with _ | ⟨qF, qT, op⟩
-      · exact hcur
-      · dsimp only; split_ifs <;> omega
-    · simp only [hlt, ↓reduceIte]; exact hcur
-  · by_cases hlt : curQ < p.length
-    · simp only [hlt, ↓reduceIte]
-      rcases (p[curQ]?).bind (fun row => row[3 * Encodable.encode (toSym wTape.2.1) + Encodable.encode (toSym qTape.2.1)]?) with _ | ⟨qF, qT, op⟩
-      · simpa [applyTapeOps] using simStay_inv hw_inv
-      · dsimp only
-        by_cases h0 : op = 0; · subst h0; simpa [applyTapeOps] using simStay_inv hw_inv
-        simp only [h0, ↓reduceIte]
-        by_cases h11 : op = 11
-        · simp only [h11, ↓reduceIte]
-          by_cases hv : qF < p.length ∧ qT < p.length <;> simpa [hv, run, applyTapeOps] using simStay_inv hw_inv
-        simp only [h11, ↓reduceIte]
-        by_cases hv : qF < p.length
-        · simp only [hv, true_and, ↓reduceIte]
-          by_cases hop : 1 ≤ op ∧ op ≤ 10
-          · have hc : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10 := by omega
-            rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-            · simpa [run, ordinary, BinaryMachine.action, applyTapeOps] using simLeft_inv hw_inv
-            · simpa [run, ordinary, BinaryMachine.action, applyTapeOps] using simRight_inv hw_inv
-            · simpa [run, ordinary, BinaryMachine.action, applyTapeOps, toSym] using simWrite_inv (false, false) hw_inv
-            · simpa [run, ordinary, BinaryMachine.action, applyTapeOps, toSym] using simWrite_inv (true, false) hw_inv
-            · simpa [run, ordinary, BinaryMachine.action, applyTapeOps, toSym] using simWrite_inv (true, true) hw_inv
-            all_goals simpa [run, ordinary, BinaryMachine.action, applyTapeOps] using simStay_inv hw_inv
-          · have hno : op ≠ 1 ∧ op ≠ 2 ∧ op ≠ 3 ∧ op ≠ 4 ∧ op ≠ 5 := by omega
-            simpa [hord_none op h0 hop, applyTapeOps, hno.1, hno.2.1, hno.2.2.1, hno.2.2.2.1, hno.2.2.2.2] using simStay_inv hw_inv
-        · simpa [hv, applyTapeOps] using simStay_inv hw_inv
-    · simpa [hlt, List.getElem?_eq_none (by omega : p.length ≤ curQ), applyTapeOps] using simStay_inv hw_inv
-  · by_cases hlt : curQ < p.length
-    · simp only [hlt, ↓reduceIte]
-      rcases (p[curQ]?).bind (fun row => row[3 * Encodable.encode (toSym wTape.2.1) + Encodable.encode (toSym qTape.2.1)]?) with _ | ⟨qF, qT, op⟩
-      · simpa [applyTapeOps] using simStay_inv hq_inv
-      · dsimp only
-        by_cases h0 : op = 0; · subst h0; simpa [applyTapeOps] using simStay_inv hq_inv
-        simp only [h0, ↓reduceIte]
-        by_cases h11 : op = 11
-        · simp only [h11, ↓reduceIte]
-          by_cases hv : qF < p.length ∧ qT < p.length <;> simpa [hv, run, applyTapeOps] using simStay_inv hq_inv
-        simp only [h11, ↓reduceIte]
-        by_cases hv : qF < p.length
-        · simp only [hv, true_and, ↓reduceIte]
-          by_cases hop : 1 ≤ op ∧ op ≤ 10
-          · have hc : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10 := by omega
-            rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-            · simpa [run, ordinary, BinaryMachine.action, applyTapeOps] using simStay_inv hq_inv
-            · simpa [run, ordinary, BinaryMachine.action, applyTapeOps] using simStay_inv hq_inv
-            · simpa [run, ordinary, BinaryMachine.action, applyTapeOps] using simStay_inv hq_inv
-            · simpa [run, ordinary, BinaryMachine.action, applyTapeOps] using simStay_inv hq_inv
-            · simpa [run, ordinary, BinaryMachine.action, applyTapeOps] using simStay_inv hq_inv
-            · simpa [run, ordinary, BinaryMachine.action, applyTapeOps] using simLeft_inv hq_inv
-            · simpa [run, ordinary, BinaryMachine.action, applyTapeOps] using simRight_inv hq_inv
-            · simpa [run, ordinary, BinaryMachine.action, applyTapeOps, toSym] using simWrite_inv (false, false) hq_inv
-            · simpa [run, ordinary, BinaryMachine.action, applyTapeOps, toSym] using simWrite_inv (true, false) hq_inv
-            · simpa [run, ordinary, BinaryMachine.action, applyTapeOps, toSym] using simWrite_inv (true, true) hq_inv
-          · have hno : op ≠ 6 ∧ op ≠ 7 ∧ op ≠ 8 ∧ op ≠ 9 ∧ op ≠ 10 := by omega
-            simpa [hord_none op h0 hop, applyTapeOps, hno.1, hno.2.1, hno.2.2.1, hno.2.2.2.1, hno.2.2.2.2] using simStay_inv hq_inv
-        · simpa [hv, applyTapeOps] using simStay_inv hq_inv
-    · simpa [hlt, List.getElem?_eq_none (by omega : p.length ≤ curQ), applyTapeOps] using simStay_inv hq_inv
+  suffices (run p A 1 actual).1 = simNextState p curQ wTape.2.1 qTape.2.1 (A (queryWord actual.2.2)) ∧
+      simNextState p curQ wTape.2.1 qTape.2.1 (A (queryWord actual.2.2)) ≤ p.length ∧
+      SimTapeInv M r (run p A 1 actual).2.1 (applyTapeOps wTape
+        (simHasOp p curQ wTape.2.1 qTape.2.1 1) (simHasOp p curQ wTape.2.1 qTape.2.1 2)
+        (simHasOp p curQ wTape.2.1 qTape.2.1 3) (simHasOp p curQ wTape.2.1 qTape.2.1 4)
+        (simHasOp p curQ wTape.2.1 qTape.2.1 5)) ∧
+      SimTapeInv M r (run p A 1 actual).2.2 (applyTapeOps qTape
+        (simHasOp p curQ wTape.2.1 qTape.2.1 6) (simHasOp p curQ wTape.2.1 qTape.2.1 7)
+        (simHasOp p curQ wTape.2.1 qTape.2.1 8) (simHasOp p curQ wTape.2.1 qTape.2.1 9)
+        (simHasOp p curQ wTape.2.1 qTape.2.1 10)) from
+    ⟨this.1, this.2.1, this.2.2.1, this.2.2.2, hw_wt⟩
+  simp only [run, machine, OracleTapeMachine.lookup, simNextState, simHasOp, cellHasOp, hq_eq, hwH, hqH]
+  by_cases hlt : curQ < p.length
+  · simp only [hlt, ↓reduceIte]
+    rcases (p[curQ]?).bind (fun row => row[3 * Encodable.encode (toSym wTape.2.1) + Encodable.encode (toSym qTape.2.1)]?) with _ | ⟨qF, qT, op⟩
+    · simp only [applyTapeOps, Bool.false_eq_true, ↓reduceIte]
+      exact ⟨hq_eq, hcur, simStay_inv hw_inv, simStay_inv hq_inv⟩
+    · dsimp only
+      by_cases h0 : op = 0
+      · subst h0; simp only [↓reduceIte, OfNat.ofNat_ne_zero, Nat.reduceEqDiff, and_false, decide_false, applyTapeOps, Bool.false_eq_true]
+        exact ⟨hq_eq, hcur, simStay_inv hw_inv, simStay_inv hq_inv⟩
+      simp only [h0, ↓reduceIte]
+      by_cases h11 : op = 11
+      · subst h11; simp only [↓reduceIte, OfNat.ofNat_ne_zero, Nat.reduceEqDiff, and_false, decide_false, applyTapeOps, Bool.false_eq_true]
+        by_cases hv : qF < p.length ∧ qT < p.length
+        · rcases hv with ⟨hF, hT⟩
+          simp only [hF, hT, and_self, ↓reduceIte]
+          cases A (queryWord actual.2.2) <;> simp only [Bool.false_eq_true, ↓reduceIte] <;>
+            exact ⟨trivial, by omega, simStay_inv hw_inv, simStay_inv hq_inv⟩
+        · simp only [hv, ↓reduceIte]
+          exact ⟨hq_eq, hcur, simStay_inv hw_inv, simStay_inv hq_inv⟩
+      simp only [h11, ↓reduceIte]
+      by_cases hv : qF < p.length
+      · simp only [hv, true_and, ↓reduceIte]
+        by_cases hop : 1 ≤ op ∧ op ≤ 10
+        · simp only [hop, and_self, ↓reduceIte]
+          have hqF : qF ≤ p.length := Nat.le_of_lt hv
+          have hc : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 ∨ op = 6 ∨ op = 7 ∨ op = 8 ∨ op = 9 ∨ op = 10 := by omega
+          rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+            simp only [ordinary, BinaryMachine.action, applyTapeOps, Option.map_some, Nat.reduceLeDiff,
+              Nat.reduceSub, Nat.reduceEqDiff, OfNat.ofNat_ne_zero, decide_true, decide_false,
+              Bool.false_eq_true, ↓reduceIte, toSym]
+          · exact ⟨trivial, hqF, simLeft_inv hw_inv, simStay_inv hq_inv⟩
+          · exact ⟨trivial, hqF, simRight_inv hw_inv, simStay_inv hq_inv⟩
+          · exact ⟨trivial, hqF, simWrite_inv (false, false) hw_inv, simStay_inv hq_inv⟩
+          · exact ⟨trivial, hqF, simWrite_inv (true, false) hw_inv, simStay_inv hq_inv⟩
+          · exact ⟨trivial, hqF, simWrite_inv (true, true) hw_inv, simStay_inv hq_inv⟩
+          · exact ⟨trivial, hqF, simStay_inv hw_inv, simLeft_inv hq_inv⟩
+          · exact ⟨trivial, hqF, simStay_inv hw_inv, simRight_inv hq_inv⟩
+          · exact ⟨trivial, hqF, simStay_inv hw_inv, simWrite_inv (false, false) hq_inv⟩
+          · exact ⟨trivial, hqF, simStay_inv hw_inv, simWrite_inv (true, false) hq_inv⟩
+          · exact ⟨trivial, hqF, simStay_inv hw_inv, simWrite_inv (true, true) hq_inv⟩
+        · have hno : op ≠ 1 ∧ op ≠ 2 ∧ op ≠ 3 ∧ op ≠ 4 ∧ op ≠ 5 ∧ op ≠ 6 ∧ op ≠ 7 ∧ op ≠ 8 ∧ op ≠ 9 ∧ op ≠ 10 := by omega
+          simp only [hop, hord_none op h0 hop, hno.1, hno.2.1, hno.2.2.1, hno.2.2.2.1, hno.2.2.2.2.1,
+            hno.2.2.2.2.2.1, hno.2.2.2.2.2.2.1, hno.2.2.2.2.2.2.2.1, hno.2.2.2.2.2.2.2.2.1, hno.2.2.2.2.2.2.2.2.2,
+            decide_false, ↓reduceIte, applyTapeOps, Bool.false_eq_true]
+          exact ⟨hq_eq, hcur, simStay_inv hw_inv, simStay_inv hq_inv⟩
+      · simp only [hv, false_and, ↓reduceIte, applyTapeOps, Bool.false_eq_true]
+        exact ⟨hq_eq, hcur, simStay_inv hw_inv, simStay_inv hq_inv⟩
+  · simp only [hlt, List.getElem?_eq_none (by omega : p.length ≤ curQ), Option.bind_none, ↓reduceIte,
+      applyTapeOps, Bool.false_eq_true]
+    exact ⟨hq_eq, hcur, simStay_inv hw_inv, simStay_inv hq_inv⟩
 
 /-! ### Section 3.2: Functional `evalWire` Gate Builder & Generic `emitList` -/
 
@@ -1141,6 +1093,36 @@ private theorem emitList_spec {α β γ : Type*} {vc R B : Nat} {gs₀ : List Ga
         congr 1
         exact (List.map_congr_left fun y hy => EvalMono he2 (hw1 y hy)).trans (hv1 A z)
 
+attribute [local irreducible] emitMux emitOracle emitAll emitAny emitList
+
+private theorem getD_lt {α : Type*} {l : List α} {i : Nat} {d : α} (h : i < l.length) :
+    l.getD i d = l[i] := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h, Option.getD_some]
+
+private theorem evalWire_getD_range {A : Word → Bool} {z : Word} {gs : List GateT}
+    {ws : List Nat} {n : Nat} {f : Nat → Bool}
+    (hv : ws.map (evalWire A z gs) = (List.range n).map f) {i : Nat} (hi : i < n) :
+    evalWire A z gs (ws.getD i 0) = f i := by
+  have hi' : i < ws.length := by have h := congrArg List.length hv; simp only [List.length_map, List.length_range] at h; omega
+  rw [getD_lt hi']
+  simpa only [List.getElem?_map, List.getElem?_eq_getElem hi', List.getElem?_range hi,
+    Option.map_some, Option.some.injEq] using congrArg (·[i]?) hv
+
+private theorem emitList_wire_spec {α : Type*} {vc R B : Nat} {gs₀ : List GateT}
+    (hg₀ : GoodBuilder vc R gs₀) (xs : List α)
+    (step : List GateT → α → List GateT × Nat)
+    {r : List GateT × List Nat} (hr : r = emitList gs₀ xs step)
+    (target : (Word → Bool) → Word → α → Bool)
+    (hstep : ∀ {g : List GateT} (x : α), x ∈ xs → GoodBuilder vc R g → Extends gs₀ g →
+      let r := step g x
+      GoodBuilder vc R r.1 ∧ Extends g r.1 ∧ r.1.length ≤ g.length + B ∧
+        r.2 < r.1.length ∧ ∀ A z, evalWire A z r.1 r.2 = target A z x) :
+    GoodBuilder vc R r.1 ∧ Extends gs₀ r.1 ∧ r.1.length ≤ gs₀.length + B * xs.length ∧
+      r.2.length = xs.length ∧ (∀ y ∈ r.2, y < r.1.length) ∧
+      ∀ A z, r.2.map (evalWire A z r.1) = xs.map (target A z) :=
+  hr ▸ emitList_spec hg₀ xs step (fun n w => w < n) (fun hle hw => Nat.lt_of_lt_of_le hw hle)
+    evalWire (fun he hw => evalWire_mono he hw) target hstep
+
 /-! ### Section 3.3: Tape & Tableau Step Wiring -/
 
 private abbrev WireSym := Nat × Nat
@@ -1201,6 +1183,8 @@ private theorem emitSymMux_spec {vc R : Nat} {gs : List GateT} (hg : GoodBuilder
     evalWire_mono he1 hc, evalWire_mono he1 hwt.2, evalWire_mono he1 hwf.2]
   cases evalWire A z gs c <;> rfl
 
+attribute [local irreducible] emitSymMux
+
 private def emitSymListMux (gs : List GateT) (c : Nat) (ts fs : List WireSym) :
     List GateT × List WireSym :=
   emitList gs (List.range ts.length) fun g i =>
@@ -1244,6 +1228,8 @@ private theorem emitSymListMux_spec {vc R M : Nat} {gs : List GateT} (hg : GoodB
     intro i _ hi2
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using hi2 : i < ts.length)]
 
+attribute [local irreducible] emitSymListMux
+
 private def emitTapeMux (gs : List GateT) (c : Nat) (wt wf : WireTape) : List GateT × WireTape :=
   let r1 := emitSymListMux gs c wt.1 wf.1
   let r2 := emitSymMux r1.1 c wt.2.1 wf.2.1
@@ -1282,6 +1268,8 @@ private theorem emitTapeMux_spec {vc R M : Nat} {gs : List GateT} (hg : GoodBuil
     List.map_congr_left fun s hs => evalSym_mono (he1.trans he2) (hwf.2.2.2.2 s hs)] at p3
   rw [p1, p2, p3]
   cases evalWire A z gs c <;> rfl
+
+attribute [local irreducible] emitTapeMux
 
 private def wireTapeLeft (wt : WireTape) : WireTape :=
   (wt.1.tail ++ [(0, 0)], (wt.1.head?.getD (0, 0), wt.2.1 :: wt.2.2.take (wt.2.2.length - 1)))
@@ -1378,14 +1366,14 @@ private theorem emitApplyTapeOps_spec {vc R M : Nat} (hM : 0 < M)
     simp [evalTape, wireTapeWrite, simWrite, evalSym, evalWire_one hg]
   rw [hw00, hw10, hw11]; rfl
 
+attribute [local irreducible] wireTapeLeft wireTapeRight wireTapeWrite emitApplyTapeOps
+
 private def emitSymCodeMatches (gs : List GateT) (ws : WireSym) : List GateT × List Nat :=
   let r1 := emitNot gs ws.1
   let r2 := emitNot r1.1 ws.2
   let r3 := emitAnd r2.1 ws.1 r2.2
   let r4 := emitAnd r3.1 ws.1 ws.2
   (r4.1, [r1.2, r3.2, r4.2])
-
-attribute [local irreducible] emitMux emitOracle emitAll emitAny
 
 private theorem emitSymCodeMatches_spec {vc R : Nat} {gs : List GateT} (hg : GoodBuilder vc R gs)
     (ws : WireSym) (hws : SymLt gs.length ws) :
@@ -1442,15 +1430,11 @@ private theorem emitCellGrid_spec {vc R : Nat} (Q : Nat) {gs : List GateT} (hg :
   unfold emitCellGrid
   have hget {xs : List Nat} {len : Nat} (hx : xs.length = len ∧ ∀ u ∈ xs, u < gs.length)
       {i : Nat} (hi : i < len) : xs.getD i 0 < gs.length := by
-    have hi' : i < xs.length := hx.1 ▸ hi
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi']
-    exact hx.2 xs[i] (List.getElem_mem hi')
-  obtain ⟨hgF, heF, hlF, hlenF, hwF, hvF⟩ := emitList_spec (B := 2) hg (List.range ((Q + 1) * 9))
+    rw [getD_lt (hx.1 ▸ hi)]; exact hx.2 _ (List.getElem_mem _)
+  obtain ⟨hgF, heF, hlF, hlenF, hwF, hvF⟩ := emitList_wire_spec (B := 2) hg (List.range ((Q + 1) * 9))
     (fun g idx =>
       let r1 := emitAnd g (stateHot.getD (idx / 9) 0) (wCodes.getD ((idx % 9) / 3) 0)
-      emitAnd r1.1 r1.2 (qCodes.getD (idx % 3) 0))
-    (fun n w => w < n) (fun hle hw => Nat.lt_of_lt_of_le hw hle)
-    evalWire (fun he hw => evalWire_mono he hw)
+      emitAnd r1.1 r1.2 (qCodes.getD (idx % 3) 0)) rfl
     (fun A z idx =>
       evalWire A z gs (stateHot.getD (idx / 9) 0) &&
       evalWire A z gs (wCodes.getD ((idx % 9) / 3) 0) &&
@@ -1506,6 +1490,64 @@ private theorem grid_active_at (Q : Nat) {curQ : Nat} (hcur : curQ ≤ Q) (sw sq
 
 attribute [local irreducible] emitCellGrid
 
+private theorem emitCellGridFromSyms_spec {vc R : Nat} (Q : Nat) {gs : List GateT} (hg : GoodBuilder vc R gs)
+    (stateHot : List Nat) (hst : stateHot.length = Q + 1 ∧ ∀ u ∈ stateHot, u < gs.length)
+    (wH qH : WireSym) (hwH : SymLt gs.length wH) (hqH : SymLt gs.length qH)
+    {r3 : List GateT × List Nat}
+    (hr3 : r3 = let r1 := emitSymCodeMatches gs wH; let r2 := emitSymCodeMatches r1.1 qH
+      emitCellGrid Q r2.1 stateHot r1.2 r2.2) :
+    GoodBuilder vc R r3.1 ∧ Extends gs r3.1 ∧ r3.1.length ≤ gs.length + 18 * (Q + 1) + 8 ∧
+      r3.2.length = (Q + 1) * 9 ∧ (∀ u ∈ r3.2, u < r3.1.length) ∧
+      ∀ A z curQ, curQ ≤ Q →
+        stateHot.map (evalWire A z gs) = (List.range (Q + 1)).map (· == curQ) →
+        ∀ idx < (Q + 1) * 9,
+          evalWire A z r3.1 (r3.2.getD idx 0) =
+            decide (idx = curQ * 9 + 3 * Encodable.encode (toSym (evalSym A z gs wH)) +
+              Encodable.encode (toSym (evalSym A z gs qH))) := by
+  subst hr3; dsimp only
+  obtain ⟨hg1, he1, hl1, hwc_len, hwc_lt, hvwc⟩ := emitSymCodeMatches_spec hg wH hwH
+  set r1 := emitSymCodeMatches gs wH
+  obtain ⟨hg2, he2, hl2, hqc_len, hqc_lt, hvqc⟩ := emitSymCodeMatches_spec hg1 qH (hqH.mono he1.length_le)
+  set r2 := emitSymCodeMatches r1.1 qH
+  have he12 := he1.trans he2
+  obtain ⟨hg3, he3, hl3, hgr_len, hgr_lt, hvgr⟩ := emitCellGrid_spec Q hg2 stateHot r1.2 r2.2
+    ⟨hst.1, fun u hu => Nat.lt_of_lt_of_le (hst.2 u hu) he12.length_le⟩
+    ⟨hwc_len, fun u hu => Nat.lt_of_lt_of_le (hwc_lt u hu) he2.length_le⟩ ⟨hqc_len, hqc_lt⟩
+  refine ⟨hg3, he12.trans he3, by omega, hgr_len, hgr_lt, fun A z curQ hcur hst_ev idx hidx => ?_⟩
+  rw [evalWire_getD_range (hvgr A z) hidx, ← grid_active_at Q hcur _ _ idx hidx]
+  have h1 : evalWire A z r2.1 (stateHot.getD (idx / 9) 0) = ((idx / 9) == curQ) := by
+    have hq_lt : idx / 9 < stateHot.length := by omega
+    rw [evalWire_mono he12 (by rw [getD_lt hq_lt]; exact hst.2 _ (List.getElem_mem hq_lt))]
+    exact evalWire_getD_range hst_ev (by omega)
+  have h3_get (ws : List Nat) (hws : ws.length = 3) (s : Sym2) (g' : List GateT)
+      (hv : ws.map (evalWire A z g') = [symCodeMatch s 0, symCodeMatch s 1, symCodeMatch s 2])
+      {c : Nat} (hc : c < 3) : evalWire A z g' (ws.getD c 0) = symCodeMatch s c := by
+    rw [getD_lt (hws ▸ hc)]
+    have hm := congrArg (·[c]?) hv
+    rcases c with _ | _ | _ | c <;> try omega
+    all_goals simpa only [List.getElem?_map, List.getElem?_eq_getElem (hws ▸ hc), Option.map_some,
+      List.getElem?_cons_zero, List.getElem?_cons_succ, Option.some.injEq] using hm
+  have h2 : evalWire A z r2.1 (r1.2.getD ((idx % 9) / 3) 0) = symCodeMatch (evalSym A z gs wH) ((idx % 9) / 3) := by
+    have hc : (idx % 9) / 3 < r1.2.length := by omega
+    rw [evalWire_mono he2 (by rw [getD_lt hc]; exact hwc_lt _ (List.getElem_mem hc))]
+    exact h3_get r1.2 hwc_len _ r1.1 (hvwc A z) (by omega)
+  have h3 : evalWire A z r2.1 (r2.2.getD (idx % 3) 0) = symCodeMatch (evalSym A z gs qH) (idx % 3) := by
+    have hm := hvqc A z; rw [evalSym_mono he1 hqH] at hm
+    exact h3_get r2.2 hqc_len _ r2.1 hm (by omega)
+  rw [h1, h2, h3]
+
+private theorem grid_any_single {n idx₀ : Nat} (hidx₀ : idx₀ < n) {v : Nat → Bool}
+    (hv : ∀ idx < n, v idx = decide (idx = idx₀))
+    (f : Nat → Bool → Bool) (hf : ∀ idx, f idx false = false) :
+    ((List.range n).map fun idx => f idx (v idx)).any id = f idx₀ true := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [List.any_map, List.any_eq_true, List.mem_range, Function.comp_apply, id_eq]
+  refine ⟨fun ⟨idx, hidx, h⟩ => ?_, fun h => ⟨idx₀, hidx₀, by rw [hv idx₀ hidx₀, decide_eq_true rfl]; exact h⟩⟩
+  rw [hv idx hidx] at h
+  by_cases heq : idx = idx₀
+  · subst heq; rwa [decide_eq_true rfl] at h
+  · rw [decide_eq_false heq, hf] at h; cases h
+
 private theorem emitAcceptFromTable_spec {vc R : Nat} (p : Program)
     {gs : List GateT} (hg : GoodBuilder vc R gs)
     (stateHot : List Nat) (hst : stateHot.length = p.length + 1 ∧ ∀ u ∈ stateHot, u < gs.length)
@@ -1517,127 +1559,62 @@ private theorem emitAcceptFromTable_spec {vc R : Nat} (p : Program)
       ∀ A z curQ, curQ ≤ p.length →
         stateHot.map (evalWire A z gs) = (List.range (p.length + 1)).map (· == curQ) →
         evalWire A z r.1 r.2 = simAcceptNow p curQ (evalSym A z gs wH) (evalSym A z gs qH) := by
-  dsimp only
+  unfold emitAcceptFromTable
+  extract_lets accTable nCells r1 r2 r3 r4 r5 r6 r
+  dsimp only [r]
   set Q := p.length
-  set accTable := (List.range ((Q + 1) * 9)).map (isAcceptCell p)
-  unfold emitAcceptFromTable; dsimp only
-  obtain ⟨hg1, he1, hl1, hwc_len, hwc_lt, hvwc⟩ := emitSymCodeMatches_spec hg wH hwH
-  set r1 := emitSymCodeMatches gs wH
-  obtain ⟨hg2, he2, hl2, hqc_len, hqc_lt, hvqc⟩ := emitSymCodeMatches_spec hg1 qH (hqH.mono he1.length_le)
-  set r2 := emitSymCodeMatches r1.1 qH
-  have he12 := he1.trans he2
-  obtain ⟨hg3, he3, hl3, hgr_len, hgr_lt, hvgr⟩ := emitCellGrid_spec Q hg2 stateHot r1.2 r2.2
-    ⟨hst.1, fun u hu => Nat.lt_of_lt_of_le (hst.2 u hu) he12.length_le⟩
-    ⟨hwc_len, fun u hu => Nat.lt_of_lt_of_le (hwc_lt u hu) he2.length_le⟩
-    ⟨hqc_len, hqc_lt⟩
-  set r3 := emitCellGrid Q r2.1 stateHot r1.2 r2.2
-  have he123 := he12.trans he3
-  have hgr_get (idx : Nat) (hidx : idx < (Q + 1) * 9) : r3.2.getD idx 0 < r3.1.length := by
-    have hlt : idx < r3.2.length := hgr_len ▸ hidx
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]
-    exact hgr_lt r3.2[idx] (List.getElem_mem hlt)
-  obtain ⟨hg4, he4, hl4, htm_len, htm_lt, hvtm⟩ := emitList_spec (B := 7) hg3 (List.range ((Q + 1) * 9))
-    (fun g idx => emitMux g (if accTable.getD idx false then 1 else 0) (r3.2.getD idx 0) 0)
-    (fun n w => w < n) (fun hle hw => Nat.lt_of_lt_of_le hw hle)
-    evalWire (fun he hw => evalWire_mono he hw)
+  obtain ⟨hg3, he123, hl3, hgr_len, hgr_lt, hgrid⟩ := emitCellGridFromSyms_spec Q hg stateHot hst wH qH hwH hqH (r3 := r3) rfl
+  have hgr_get (idx : Nat) (hidx : idx < nCells) : r3.2.getD idx 0 < r3.1.length := by
+    rw [getD_lt (hgr_len ▸ hidx)]; exact hgr_lt _ (List.getElem_mem _)
+  obtain ⟨hg4, he4, hl4, htm_len, htm_lt, hvtm⟩ := emitList_wire_spec (B := 7) hg3 (List.range nCells)
+    (fun g idx => emitMux g (if accTable.getD idx false then 1 else 0) (r3.2.getD idx 0) 0) (r := r4) rfl
     (fun A z idx => if accTable.getD idx false then evalWire A z r3.1 (r3.2.getD idx 0) else false)
     (fun {g} idx hidx hgG heG => by
-      have hi : idx < (Q + 1) * 9 := List.mem_range.mp hidx
-      have hc_lt : (if accTable.getD idx false then 1 else 0) < g.length := by
-        have := hgG.pos; split <;> omega
+      have hi : idx < nCells := List.mem_range.mp hidx
       obtain ⟨hg', he', hl', hw', hv'⟩ := emitMux_spec hgG (if accTable.getD idx false then 1 else 0) (r3.2.getD idx 0) 0
       refine ⟨hg', he', by omega, hw', fun A z => ?_⟩
-      rw [hv' hc_lt (Nat.lt_of_lt_of_le (hgr_get idx hi) heG.length_le) (by have := hgG.pos; omega) A z,
-        evalWire_mono heG (hgr_get idx hi), evalWire_zero hgG]
-      cases hacc : accTable.getD idx false
+      rw [hv' (by have := hgG.pos; split <;> omega) (Nat.lt_of_lt_of_le (hgr_get idx hi) heG.length_le)
+        (by have := hgG.pos; omega) A z, evalWire_mono heG (hgr_get idx hi), evalWire_zero hgG]
+      cases accTable.getD idx false
       · simp only [Bool.false_eq_true, ↓reduceIte, evalWire_zero hgG]
       · simp only [↓reduceIte, evalWire_one hgG])
-  set r4 := emitList r3.1 (List.range ((Q + 1) * 9)) fun g idx =>
-    emitMux g (if accTable.getD idx false then 1 else 0) (r3.2.getD idx 0) 0
   obtain ⟨hg5, he5, hl5, hw5, hv5⟩ := emitAny_spec hg4 r4.2
-  set r5 := emitAny r4.1 r4.2
   obtain ⟨hg6, he6, hl6, hw6, hv6⟩ := emitAnd_spec hg5 wH.1 wH.2
-  set r6 := emitAnd r5.1 wH.1 wH.2
   obtain ⟨hg7, he7, hl7, hw7, hv7⟩ := emitAnd_spec hg6 r5.2 r6.2
-  have heAll := he123.trans (he4.trans (he5.trans (he6.trans he7)))
-  refine ⟨hg7, heAll, by simp at hl4 htm_len; omega, hw7, fun A z curQ hcur hst_ev => ?_⟩
-  set sw := evalSym A z gs wH
-  set sq := evalSym A z gs qH
-  have hgrid_vals : ∀ idx < (Q + 1) * 9,
-      evalWire A z r3.1 (r3.2.getD idx 0) =
-        (((idx / 9) == curQ) && symCodeMatch sw ((idx % 9) / 3) && symCodeMatch sq (idx % 3)) := by
-    intro idx hidx
-    have hlt_gr : idx < r3.2.length := hgr_len ▸ hidx
-    have hmap_idx := congrArg (fun l => l.getD idx false) (hvgr A z)
-    rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hlt_gr,
-      Option.map_some, Option.getD_some,
-      List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hidx,
-      Option.map_some, Option.getD_some] at hmap_idx
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt_gr, Option.getD_some, hmap_idx]
-    have h1 : evalWire A z r2.1 (stateHot.getD (idx / 9) 0) = ((idx / 9) == curQ) := by
-      have hq_lt : idx / 9 < stateHot.length := by omega
-      rw [evalWire_mono he12 (by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hq_lt]; exact hst.2 _ (List.getElem_mem hq_lt))]
-      have hm := congrArg (fun l => l.getD (idx / 9) false) hst_ev
-      simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hq_lt,
-        List.getElem?_range (by omega : idx / 9 < Q + 1)] using hm
-    have h2 : evalWire A z r2.1 (r1.2.getD ((idx % 9) / 3) 0) = symCodeMatch sw ((idx % 9) / 3) := by
-      have hc_lt : (idx % 9) / 3 < r1.2.length := by omega
-      rw [evalWire_mono he2 (by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc_lt]; exact hwc_lt _ (List.getElem_mem hc_lt))]
-      have hm := congrArg (fun l => l.getD ((idx % 9) / 3) false) (hvwc A z)
-      have hc3 : (idx % 9) / 3 = 0 ∨ (idx % 9) / 3 = 1 ∨ (idx % 9) / 3 = 2 := by omega
-      rcases hc3 with h0 | h0 | h0 <;> simp only [h0] at hm hc_lt ⊢ <;>
-        simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc_lt, sw] using hm
-    have h3 : evalWire A z r2.1 (r2.2.getD (idx % 3) 0) = symCodeMatch sq (idx % 3) := by
-      have hc_lt : idx % 3 < r2.2.length := by omega
-      have hm := congrArg (fun l => l.getD (idx % 3) false) (hvqc A z)
-      rw [evalSym_mono he1 hqH] at hm
-      have hc3 : idx % 3 = 0 ∨ idx % 3 = 1 ∨ idx % 3 = 2 := by omega
-      rcases hc3 with h0 | h0 | h0 <;> simp only [h0] at hm hc_lt ⊢ <;>
-        simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc_lt, sq] using hm
-    rw [h1, h2, h3]
   have he12345 := he123.trans (he4.trans he5)
+  refine ⟨hg7, he12345.trans (he6.trans he7), by
+    simp only [List.length_range] at hl4 htm_len
+    change r4.1.length ≤ _ at hl4; change r5.1.length = r4.1.length + 4 * r4.2.length at hl5
+    change r6.1.length = r5.1.length + 1 at hl6; change (emitAnd r6.1 r5.2 r6.2).1.length = r6.1.length + 1 at hl7
+    omega, hw7, fun A z curQ hcur hst_ev => ?_⟩
   rw [hv7 (Nat.lt_of_lt_of_le hw5 he6.length_le) hw6 A z,
     evalWire_mono he6 hw5, hv5 htm_lt A z, hvtm A z,
     hv6 (Nat.lt_of_lt_of_le hwH.1 he12345.length_le) (Nat.lt_of_lt_of_le hwH.2 he12345.length_le) A z,
     evalWire_mono he12345 hwH.1, evalWire_mono he12345 hwH.2]
-  set wc₀ := Encodable.encode (toSym sw)
-  set qc₀ := Encodable.encode (toSym sq)
+  set sw := evalSym A z gs wH; set sq := evalSym A z gs qH
+  set wc₀ := Encodable.encode (toSym sw); set qc₀ := Encodable.encode (toSym sq)
   have hwc₀ : wc₀ < 3 := by dsimp [wc₀]; cases toSym sw with | none => decide | some b => cases b <;> decide
   have hqc₀ : qc₀ < 3 := by dsimp [qc₀]; cases toSym sq with | none => decide | some b => cases b <;> decide
   set idx₀ := curQ * 9 + 3 * wc₀ + qc₀
   have hidx₀ : idx₀ < (Q + 1) * 9 := by omega
-  have hany_eq : (((List.range ((Q + 1) * 9)).map fun idx =>
-      if accTable.getD idx false then evalWire A z r3.1 (r3.2.getD idx 0) else false).any id) =
-      isAcceptCell p idx₀ := by
-    apply Bool.eq_iff_iff.mpr
-    simp only [List.any_map, List.any_eq_true, List.mem_range, Function.comp_apply, id_eq]
-    constructor
-    · rintro ⟨idx, hidx, h⟩
-      rw [hgrid_vals idx hidx, grid_active_at Q hcur sw sq idx hidx] at h
-      change (if accTable.getD idx false then decide (idx = idx₀) else false) = true at h
-      by_cases heq : idx = idx₀
-      · subst heq
-        have hacc : accTable.getD idx₀ false = isAcceptCell p idx₀ := by
-          simp [accTable, List.getD_eq_getElem?_getD, List.getElem?_range hidx₀]
-        rw [hacc] at h
-        simpa using h
-      · simp only [heq, decide_false, ite_self, Bool.false_eq_true] at h
-    · intro his
-      refine ⟨idx₀, hidx₀, ?_⟩
-      have hacc : accTable.getD idx₀ false = true := by
-        simpa [accTable, List.getD_eq_getElem?_getD, List.getElem?_range hidx₀] using his
-      rw [hacc]; simp only [↓reduceIte]
-      rw [hgrid_vals idx₀ hidx₀, grid_active_at Q hcur sw sq idx₀ hidx₀]
-      exact decide_eq_true rfl
-  rw [hany_eq]
+  dsimp only [nCells]
+  rw [grid_any_single hidx₀ (hgrid A z curQ hcur hst_ev)
+    (fun idx b => if accTable.getD idx false then b else false) (fun idx => by split <;> rfl)]
+  have hacc : (if accTable.getD idx₀ false = true then true else false) = isAcceptCell p idx₀ := by
+    have h : accTable.getD idx₀ false = isAcceptCell p idx₀ := by
+      simp only [accTable, Q, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hidx₀, Option.map_some, Option.getD_some]
+    rw [h]; cases isAcceptCell p idx₀ <;> rfl
+  rw [hacc]
   unfold isAcceptCell simAcceptNow
   have hdiv : idx₀ / 9 = curQ := by omega
   have hmod : idx₀ % 9 = 3 * wc₀ + qc₀ := by omega
   rw [hdiv, hmod]
   by_cases hlt : curQ < p.length
   · simp only [hlt, ↓reduceIte]
-    rcases (p[curQ]?).bind (fun row => row[3 * wc₀ + qc₀]?) with _ | ⟨qF, qT, _ | op⟩ <;> simp [sw, evalSym]
-  · simp [hlt, List.getElem?_eq_none (by omega : p.length ≤ curQ)]
+    rcases (p[curQ]?).bind (fun row => row[3 * wc₀ + qc₀]?) with _ | ⟨qF, qT, _ | op⟩ <;> simp only [evalSym, Bool.and_false, Bool.false_and, Bool.true_and, sw]
+  · simp only [hlt, List.getElem?_eq_none (by omega : p.length ≤ curQ), Option.bind_none, ↓reduceIte, Bool.false_and]
+
+attribute [local irreducible] emitAcceptFromTable
 
 private def emitOracleMux (T : Nat) (gs : List GateT) (qTape : WireTape) : List GateT × Nat :=
   let qSeq := (qTape.2.1 :: qTape.2.2).take T
@@ -1662,23 +1639,19 @@ private theorem emitOracleMux_spec {vc R M T : Nat} (hTR : T ≤ R) (hMT : T ≤
   unfold emitOracleMux; dsimp only
   set wSeq := (qTape.2.1 :: qTape.2.2).take T
   have hwSeq_len : wSeq.length = T := by simp [wSeq, hqt.2.1]; omega
-  have hwSeq_lt : ∀ j < T, SymLt gs.length (wSeq.getD j (0, 0)) := by
-    intro j hj
+  have hwSeq_lt : ∀ j < T, SymLt gs.length (wSeq.getD j (0, 0)) := fun j hj => by
     have hj' : j < wSeq.length := hwSeq_len ▸ hj
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj']
-    have hmem : wSeq[j] ∈ qTape.2.1 :: qTape.2.2 := List.mem_of_mem_take (List.getElem_mem hj')
-    rcases List.mem_cons.mp hmem with heq | hm
-    · rw [heq]; exact hqt.2.2.2.1
+    rw [getD_lt hj']
+    rcases List.mem_cons.mp (List.mem_of_mem_take (List.getElem_mem hj')) with heq | hm
+    · exact heq ▸ hqt.2.2.2.1
     · exact hqt.2.2.2.2 _ hm
-  obtain ⟨hg1, he1, hl1, htm_len, htm_lt, hvtm⟩ := emitList_spec (B := T + 5) hg (List.range T)
+  obtain ⟨hg1, he1, hl1, htm_len, htm_lt, hvtm⟩ := emitList_wire_spec (B := T + 5) hg (List.range T)
     (fun g m =>
       let s1 := emitAll g ((List.range m).map fun j => (wSeq.getD j (0, 0)).1)
       let s2 := emitNot s1.1 (wSeq.getD m (0, 0)).1
       let s3 := emitAnd s2.1 s1.2 s2.2
       let s4 := emitOracle s3.1 ((List.range m).map fun j => (wSeq.getD j (0, 0)).2)
-      emitAnd s4.1 s3.2 s4.2)
-    (fun n w => w < n) (fun hle hw => Nat.lt_of_lt_of_le hw hle)
-    evalWire (fun he hw => evalWire_mono he hw)
+      emitAnd s4.1 s3.2 s4.2) rfl
     (fun A z m =>
       let sSeq := ((evalTape A z gs qTape).2.1 :: (evalTape A z gs qTape).2.2).take T
       firstBlankAt sSeq m && A ((List.range m).map fun j => (sSeq.getD j blankSym2).2))
@@ -1818,7 +1791,130 @@ private theorem cellLeadsToState_spec (p : Program) (curQ : Nat) (sw sq : Sym2) 
         · simp only [hv, ↓reduceIte]; by_cases ht : target = curQ <;> simp [ht]
   · simp only [hlt, ↓reduceIte]; by_cases ht : target = curQ <;> simp [ht]
 
-attribute [local irreducible] emitSymMux emitSymListMux emitTapeMux wireTapeLeft wireTapeRight wireTapeWrite emitApplyTapeOps emitAcceptFromTable emitOracleMux
+attribute [local irreducible] emitOracleMux
+
+private theorem emitLeadsLoop_spec {vc R : Nat} (Q : Nat) (leadsTable : List (List Nat))
+    {gs : List GateT} (hg : GoodBuilder vc R gs) (gridW : List Nat) (oAns noAns : Nat)
+    (hgr : ∀ idx < (Q + 1) * 9, gridW.getD idx 0 < gs.length)
+    (ho : oAns < gs.length) (hno : noAns < gs.length)
+    (hno_ev : ∀ A z, evalWire A z gs noAns = !evalWire A z gs oAns)
+    {r : List GateT × List Nat} :
+    let step := fun (g : List GateT) (target : Nat) =>
+      let rt := emitList g (List.range ((Q + 1) * 9)) fun gC idx =>
+        let mode := (leadsTable.getD target []).getD idx 0
+        if mode = 1 then emitAnd gC (gridW.getD idx 0) 1
+        else if mode = 2 then emitAnd gC (gridW.getD idx 0) noAns
+        else if mode = 3 then emitAnd gC (gridW.getD idx 0) oAns
+        else emitAnd gC 0 0
+      emitAny rt.1 rt.2
+    r = emitList gs (List.range (Q + 1)) step →
+    let tgt := fun (A : Word → Bool) (z : Word) (target : Nat) =>
+      ((List.range ((Q + 1) * 9)).map fun idx =>
+        let cellB := evalWire A z gs (gridW.getD idx 0)
+        let mode := (leadsTable.getD target []).getD idx 0
+        if mode = 1 then cellB
+        else if mode = 2 then cellB && !evalWire A z gs oAns
+        else if mode = 3 then cellB && evalWire A z gs oAns
+        else false).any id
+    GoodBuilder vc R r.1 ∧ Extends gs r.1 ∧ r.1.length ≤ gs.length + 45 * (Q + 1) ^ 2 ∧
+      r.2.length = Q + 1 ∧ (∀ u ∈ r.2, u < r.1.length) ∧
+      ∀ A z, r.2.map (evalWire A z r.1) = (List.range (Q + 1)).map (tgt A z) := by
+  extract_lets step tgt; intro hr; subst hr
+  obtain ⟨hg6, he6, hl6, hlen6, hlt6, hv6⟩ := emitList_wire_spec (B := 5 * ((Q + 1) * 9)) hg (List.range (Q + 1))
+    step rfl tgt (fun {g} target _ hgG heG => by
+      dsimp only [step, tgt]
+      let inner := fun (gC : List GateT) (idx : Nat) =>
+        let mode := (leadsTable.getD target []).getD idx 0
+        if mode = 1 then emitAnd gC (gridW.getD idx 0) 1 else if mode = 2 then emitAnd gC (gridW.getD idx 0) noAns
+        else if mode = 3 then emitAnd gC (gridW.getD idx 0) oAns else emitAnd gC 0 0
+      let iTgt := fun (A : Word → Bool) (z : Word) (idx : Nat) =>
+        let cellB := evalWire A z gs (gridW.getD idx 0); let mode := (leadsTable.getD target []).getD idx 0
+        if mode = 1 then cellB else if mode = 2 then cellB && !evalWire A z gs oAns
+        else if mode = 3 then cellB && evalWire A z gs oAns else false
+      obtain ⟨hgT, heT, hlT, ht_len, ht_lt, hvt⟩ := emitList_wire_spec (B := 1) hgG (List.range ((Q + 1) * 9))
+        inner rfl iTgt (fun {gC} idx hidx hgC heC => by
+          dsimp only [inner, iTgt]
+          have hi : idx < (Q + 1) * 9 := List.mem_range.mp hidx
+          have heGC := heG.trans heC
+          have hcC := Nat.lt_of_lt_of_le (hgr idx hi) heGC.length_le
+          set mode := (leadsTable.getD target []).getD idx 0
+          by_cases m1 : mode = 1
+          · simp only [m1, ↓reduceIte]
+            obtain ⟨hg', he', hl', hw', hv'⟩ := emitAnd_spec hgC (gridW.getD idx 0) 1
+            exact ⟨hg', he', by omega, hw', fun A z => by
+              rw [hv' hcC (by have := hgC.pos; omega) A z, evalWire_one hgC, Bool.and_true, evalWire_mono heGC (hgr idx hi)]⟩
+          · simp only [m1, ↓reduceIte]
+            by_cases m2 : mode = 2
+            · simp only [m2, ↓reduceIte]
+              obtain ⟨hg', he', hl', hw', hv'⟩ := emitAnd_spec hgC (gridW.getD idx 0) noAns
+              exact ⟨hg', he', by omega, hw', fun A z => by
+                rw [hv' hcC (Nat.lt_of_lt_of_le hno heGC.length_le) A z, evalWire_mono heGC (hgr idx hi),
+                  evalWire_mono heGC hno, hno_ev A z]⟩
+            · simp only [m2, ↓reduceIte]
+              by_cases m3 : mode = 3
+              · simp only [m3, ↓reduceIte]
+                obtain ⟨hg', he', hl', hw', hv'⟩ := emitAnd_spec hgC (gridW.getD idx 0) oAns
+                exact ⟨hg', he', by omega, hw', fun A z => by
+                  rw [hv' hcC (Nat.lt_of_lt_of_le ho heGC.length_le) A z, evalWire_mono heGC (hgr idx hi),
+                    evalWire_mono heGC ho]⟩
+              · simp only [m3, ↓reduceIte]
+                obtain ⟨hg', he', hl', hw', hv'⟩ := emitAnd_spec hgC 0 0
+                exact ⟨hg', he', by omega, hw', fun A z => by
+                  rw [hv' (by have := hgC.pos; omega) (by have := hgC.pos; omega) A z, evalWire_zero hgC]; rfl⟩)
+      set rt := emitList g (List.range ((Q + 1) * 9)) inner
+      obtain ⟨hgA, heA, hlA, hwA, hvA⟩ := emitAny_spec hgT rt.2
+      rw [ht_len, List.length_range] at hlA; rw [List.length_range] at hlT
+      exact ⟨hgA, heT.trans heA, by omega, hwA, fun A z => by rw [hvA ht_lt A z, hvt A z]⟩)
+  have hmul : 5 * ((Q + 1) * 9) * (Q + 1) = 45 * (Q + 1) ^ 2 := by
+    rw [Nat.pow_two]; simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+  rw [List.length_range, hmul] at hl6
+  exact ⟨hg6, he6, hl6, by simpa only [List.length_range] using hlen6, hlt6, hv6⟩
+
+private theorem emitOpsLoop_spec {vc R : Nat} (Q : Nat) (opTable : List (List Bool))
+    {gs₀ gs : List GateT} (he0 : Extends gs₀ gs) (hg : GoodBuilder vc R gs) (gridW : List Nat)
+    (hgr : ∀ idx < (Q + 1) * 9, gridW.getD idx 0 < gs₀.length) {r : List GateT × List Nat} :
+    let step := fun (g : List GateT) (opIdx : Nat) =>
+      let rt := emitList g (List.range ((Q + 1) * 9)) fun gC idx =>
+        if (opTable.getD opIdx []).getD idx false then emitAnd gC (gridW.getD idx 0) 1 else emitAnd gC 0 0
+      emitAny rt.1 rt.2
+    r = emitList gs (List.range 10) step →
+    let tgt := fun (A : Word → Bool) (z : Word) (opIdx : Nat) =>
+      ((List.range ((Q + 1) * 9)).map fun idx =>
+        if (opTable.getD opIdx []).getD idx false then evalWire A z gs₀ (gridW.getD idx 0) else false).any id
+    GoodBuilder vc R r.1 ∧ Extends gs r.1 ∧ r.1.length ≤ gs.length + 450 * (Q + 1) ∧
+      r.2.length = 10 ∧ (∀ u ∈ r.2, u < r.1.length) ∧
+      ∀ A z, r.2.map (evalWire A z r.1) = (List.range 10).map (tgt A z) := by
+  extract_lets step tgt; intro hr; subst hr
+  obtain ⟨hg7, he7, hl7, hlen7, hlt7, hv7⟩ := emitList_wire_spec (B := 5 * ((Q + 1) * 9)) hg (List.range 10)
+    step rfl tgt (fun {g} opIdx _ hgG heG => by
+      dsimp only [step, tgt]
+      let inner := fun (gC : List GateT) (idx : Nat) =>
+        if (opTable.getD opIdx []).getD idx false then emitAnd gC (gridW.getD idx 0) 1 else emitAnd gC 0 0
+      let iTgt := fun (A : Word → Bool) (z : Word) (idx : Nat) =>
+        if (opTable.getD opIdx []).getD idx false then evalWire A z gs₀ (gridW.getD idx 0) else false
+      obtain ⟨hgT, heT, hlT, ht_len, ht_lt, hvt⟩ := emitList_wire_spec (B := 1) hgG (List.range ((Q + 1) * 9))
+        inner rfl iTgt (fun {gC} idx hidx hgC heC => by
+          dsimp only [inner, iTgt]
+          have hi : idx < (Q + 1) * 9 := List.mem_range.mp hidx
+          have heAll := he0.trans (heG.trans heC)
+          by_cases hb : (opTable.getD opIdx []).getD idx false
+          · simp only [hb, ↓reduceIte]
+            obtain ⟨hg', he', hl', hw', hv'⟩ := emitAnd_spec hgC (gridW.getD idx 0) 1
+            exact ⟨hg', he', by omega, hw', fun A z => by
+              rw [hv' (Nat.lt_of_lt_of_le (hgr idx hi) heAll.length_le) (by have := hgC.pos; omega) A z,
+                evalWire_one hgC, Bool.and_true, evalWire_mono heAll (hgr idx hi)]⟩
+          · simp only [hb, Bool.false_eq_true, ↓reduceIte]
+            obtain ⟨hg', he', hl', hw', hv'⟩ := emitAnd_spec hgC 0 0
+            exact ⟨hg', he', by omega, hw', fun A z => by
+              rw [hv' (by have := hgC.pos; omega) (by have := hgC.pos; omega) A z, evalWire_zero hgC]; rfl⟩)
+      set rt := emitList g (List.range ((Q + 1) * 9)) inner
+      obtain ⟨hgA, heA, hlA, hwA, hvA⟩ := emitAny_spec hgT rt.2
+      rw [ht_len, List.length_range] at hlA; rw [List.length_range] at hlT
+      exact ⟨hgA, heT.trans heA, by omega, hwA, fun A z => by rw [hvA ht_lt A z, hvt A z]⟩)
+  have hmul : 5 * ((Q + 1) * 9) * 10 = 450 * (Q + 1) := by
+    simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+  rw [List.length_range, hmul] at hl7
+  exact ⟨hg7, he7, hl7, by simpa only [List.length_range] using hlen7, hlt7, hv7⟩
 
 private theorem emitTableauStepFromTables_spec {vc R M T : Nat} (p : Program)
     (hTR : T ≤ R) (hMT : T ≤ M) (hM : 0 < M)
@@ -1846,300 +1942,110 @@ private theorem emitTableauStepFromTables_spec {vc R M T : Nat} (p : Program)
           SimTapeInv M rem nextActual.2.1 (evalTape A z r.1 r.2.2.1) ∧
           SimTapeInv M rem nextActual.2.2 (evalTape A z r.1 r.2.2.2) ∧
           tapePresWeight (evalTape A z r.1 r.2.2.2) ≤ tapePresWeight (evalTape A z gs wst.2.2) + 1 := by
-  dsimp only
-  set Q := p.length
-  set leadsTable := (List.range (Q + 1)).map fun target =>
-    (List.range ((Q + 1) * 9)).map fun idx => cellLeadsToState p (idx / 9) ((idx % 9) / 3) (idx % 3) target
-  set opTable := (List.range 10).map fun opIdx =>
-    (List.range ((Q + 1) * 9)).map fun idx => cellHasOp p (idx / 9) ((idx % 9) / 3) (idx % 3) (opIdx + 1)
-  unfold emitTableauStepFromTables; dsimp only
-  obtain ⟨hg1, he1, hl1, hwc_len, hwc_lt, hvwc⟩ := emitSymCodeMatches_spec hg wst.2.1.2.1 hwst.2.2.1.2.2.2.1
-  set r1 := emitSymCodeMatches gs wst.2.1.2.1
-  obtain ⟨hg2, he2, hl2, hqc_len, hqc_lt, hvqc⟩ := emitSymCodeMatches_spec hg1 wst.2.2.2.1
-    (hwst.2.2.2.2.2.2.1.mono he1.length_le)
-  set r2 := emitSymCodeMatches r1.1 wst.2.2.2.1
-  have he12 := he1.trans he2
-  obtain ⟨hg3, he3, hl3, hgr_len, hgr_lt, hvgr⟩ := emitCellGrid_spec Q hg2 wst.1 r1.2 r2.2
-    ⟨hwst.1, fun u hu => Nat.lt_of_lt_of_le (hwst.2.1 u hu) he12.length_le⟩
-    ⟨hwc_len, fun u hu => Nat.lt_of_lt_of_le (hwc_lt u hu) he2.length_le⟩
-    ⟨hqc_len, hqc_lt⟩
-  set r3 := emitCellGrid Q r2.1 wst.1 r1.2 r2.2
-  have he123 := he12.trans he3
-  obtain ⟨hg4, he4, hl4, hw_oAns, hv_oAns⟩ := emitOracleMux_spec hTR hMT hg3 wst.2.2
-    (hwst.2.2.2.mono he123.length_le)
-  set r4 := emitOracleMux T r3.1 wst.2.2
+  unfold emitTableauStepFromTables
+  extract_lets Q leadsTable opTable nCells stateHot wTape qTape r1 r2 r3 r4 r5 r6 r7 r8 r9 r
+  dsimp only [r]
+  obtain ⟨hg3, he123, hl3, hgr_len, hgr_lt, hgrid⟩ := emitCellGridFromSyms_spec Q hg wst.1 ⟨hwst.1, hwst.2.1⟩
+    wst.2.1.2.1 wst.2.2.2.1 hwst.2.2.1.2.2.2.1 hwst.2.2.2.2.2.2.1 (r3 := r3) rfl
+  obtain ⟨hg4, he4, hl4, hw_oAns, hv_oAns⟩ := emitOracleMux_spec hTR hMT hg3 wst.2.2 (hwst.2.2.2.mono he123.length_le)
   obtain ⟨hg5, he5, hl5, hw_noAns, hv_noAns⟩ := emitNot_spec hg4 r4.2
-  set r5 := emitNot r4.1 r4.2
   have he45 := he4.trans he5
-  have hgr_get5 (idx : Nat) (hidx : idx < (Q + 1) * 9) : r3.2.getD idx 0 < r5.1.length := by
-    have hlt : idx < r3.2.length := hgr_len ▸ hidx
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]
-    exact Nat.lt_of_lt_of_le (hgr_lt r3.2[idx] (List.getElem_mem hlt)) he45.length_le
+  have hgr_get5 (idx : Nat) (hidx : idx < nCells) : r3.2.getD idx 0 < r5.1.length := by
+    rw [getD_lt (hgr_len ▸ hidx)]; exact Nat.lt_of_lt_of_le (hgr_lt _ (List.getElem_mem _)) he45.length_le
   have hoAns5 : r4.2 < r5.1.length := Nat.lt_of_lt_of_le hw_oAns he5.length_le
-  let cellGate := fun (rowModes : List Nat) (gC : List GateT) (idx : Nat) =>
-    let cellW := r3.2.getD idx 0
-    let mode := rowModes.getD idx 0
-    if mode = 1 then emitAnd gC cellW 1
-    else if mode = 2 then emitAnd gC cellW r5.2
-    else if mode = 3 then emitAnd gC cellW r4.2
-    else emitAnd gC 0 0
-  let step6 := fun (g : List GateT) (target : Nat) =>
-    let rt := emitList g (List.range ((Q + 1) * 9)) (cellGate (leadsTable.getD target []))
-    emitAny rt.1 rt.2
-  obtain ⟨hg6, he6, hl6, hns_len, hns_lt, hvns⟩ := emitList_spec (B := 5 * ((Q + 1) * 9)) hg5 (List.range (Q + 1))
-    step6
-    (fun n w => w < n) (fun hle hw => Nat.lt_of_lt_of_le hw hle)
-    evalWire (fun he hw => evalWire_mono he hw)
-    (fun A z target =>
-      ((List.range ((Q + 1) * 9)).map fun idx =>
-        let cellB := evalWire A z r5.1 (r3.2.getD idx 0)
-        let mode := (leadsTable.getD target []).getD idx 0
-        if mode = 1 then cellB
-        else if mode = 2 then cellB && !evalWire A z r5.1 r4.2
-        else if mode = 3 then cellB && evalWire A z r5.1 r4.2
-        else false).any id)
-    (fun {g} target _ hgG heG => by
-      dsimp only [step6]
-      obtain ⟨hgT, heT, hlT, ht_len, ht_lt, hvt⟩ := emitList_spec (B := 1) hgG (List.range ((Q + 1) * 9))
-        (cellGate (leadsTable.getD target []))
-        (fun n w => w < n) (fun hle hw => Nat.lt_of_lt_of_le hw hle)
-        evalWire (fun he hw => evalWire_mono he hw)
-        (fun A z idx =>
-          let cellB := evalWire A z r5.1 (r3.2.getD idx 0)
-          let mode := (leadsTable.getD target []).getD idx 0
-          if mode = 1 then cellB
-          else if mode = 2 then cellB && !evalWire A z r5.1 r4.2
-          else if mode = 3 then cellB && evalWire A z r5.1 r4.2
-          else false)
-        (fun {gC} idx hidx hgC heC => by
-          dsimp only [cellGate]
-          have hi : idx < (Q + 1) * 9 := List.mem_range.mp hidx
-          have hcellC := Nat.lt_of_lt_of_le (hgr_get5 idx hi) (heG.trans heC).length_le
-          have hoC := Nat.lt_of_lt_of_le hoAns5 (heG.trans heC).length_le
-          have hnoC := Nat.lt_of_lt_of_le hw_noAns (heG.trans heC).length_le
-          set mode := (leadsTable.getD target []).getD idx 0
-          by_cases m1 : mode = 1
-          · simp only [m1, ↓reduceIte]
-            obtain ⟨hg', he', hl', hw', hv'⟩ := emitAnd_spec hgC (r3.2.getD idx 0) 1
-            refine ⟨hg', he', by omega, hw', fun A z => ?_⟩
-            rw [hv' hcellC (by have := hgC.pos; omega) A z, evalWire_one hgC, Bool.and_true,
-              evalWire_mono (heG.trans heC) (hgr_get5 idx hi)]
-          · simp only [m1, ↓reduceIte]
-            by_cases m2 : mode = 2
-            · simp only [m2, ↓reduceIte]
-              obtain ⟨hg', he', hl', hw', hv'⟩ := emitAnd_spec hgC (r3.2.getD idx 0) r5.2
-              refine ⟨hg', he', by omega, hw', fun A z => ?_⟩
-              rw [hv' hcellC hnoC A z, evalWire_mono (heG.trans heC) (hgr_get5 idx hi),
-                evalWire_mono (heG.trans heC) hw_noAns, hv_noAns hw_oAns A z, evalWire_mono he5 hw_oAns]
-            · simp only [m2, ↓reduceIte]
-              by_cases m3 : mode = 3
-              · simp only [m3, ↓reduceIte]
-                obtain ⟨hg', he', hl', hw', hv'⟩ := emitAnd_spec hgC (r3.2.getD idx 0) r4.2
-                refine ⟨hg', he', by omega, hw', fun A z => ?_⟩
-                rw [hv' hcellC hoC A z, evalWire_mono (heG.trans heC) (hgr_get5 idx hi),
-                  evalWire_mono (heG.trans heC) hoAns5]
-              · simp only [m3, ↓reduceIte]
-                obtain ⟨hg', he', hl', hw', hv'⟩ := emitAnd_spec hgC 0 0
-                refine ⟨hg', he', by omega, hw', fun A z => ?_⟩
-                rw [hv' (by have := hgC.pos; omega) (by have := hgC.pos; omega) A z, evalWire_zero hgC]; rfl)
-      set rt := emitList g (List.range ((Q + 1) * 9)) (cellGate (leadsTable.getD target []))
-      obtain ⟨hgA, heA, hlA, hwA, hvA⟩ := emitAny_spec hgT rt.2
-      refine ⟨hgA, heT.trans heA, by simp [ht_len] at hlT hlA; omega, hwA, fun A z => ?_⟩
-      rw [hvA ht_lt A z, hvt A z])
-  set r6 := emitList r5.1 (List.range (Q + 1)) step6
-  let opGate := fun (rowOps : List Bool) (gC : List GateT) (idx : Nat) =>
-    if rowOps.getD idx false then emitAnd gC (r3.2.getD idx 0) 1 else emitAnd gC 0 0
-  let step7 := fun (g : List GateT) (opIdx : Nat) =>
-    let rt := emitList g (List.range ((Q + 1) * 9)) (opGate (opTable.getD opIdx []))
-    emitAny rt.1 rt.2
-  obtain ⟨hg7, he7, hl7, hop_len, hop_lt, hvop⟩ := emitList_spec (B := 5 * ((Q + 1) * 9)) hg6 (List.range 10)
-    step7
-    (fun n w => w < n) (fun hle hw => Nat.lt_of_lt_of_le hw hle)
-    evalWire (fun he hw => evalWire_mono he hw)
-    (fun A z opIdx =>
-      ((List.range ((Q + 1) * 9)).map fun idx =>
-        if (opTable.getD opIdx []).getD idx false then
-          evalWire A z r5.1 (r3.2.getD idx 0)
-        else false).any id)
-    (fun {g} opIdx _ hgG heG => by
-      dsimp only [step7]
-      obtain ⟨hgT, heT, hlT, ht_len, ht_lt, hvt⟩ := emitList_spec (B := 1) hgG (List.range ((Q + 1) * 9))
-        (opGate (opTable.getD opIdx []))
-        (fun n w => w < n) (fun hle hw => Nat.lt_of_lt_of_le hw hle)
-        evalWire (fun he hw => evalWire_mono he hw)
-        (fun A z idx =>
-          if (opTable.getD opIdx []).getD idx false then
-            evalWire A z r5.1 (r3.2.getD idx 0)
-          else false)
-        (fun {gC} idx hidx hgC heC => by
-          dsimp only [opGate]
-          have hi : idx < (Q + 1) * 9 := List.mem_range.mp hidx
-          have hcellC := Nat.lt_of_lt_of_le (hgr_get5 idx hi) (he6.trans (heG.trans heC)).length_le
-          by_cases hb : (opTable.getD opIdx []).getD idx false
-          · simp only [hb, ↓reduceIte]
-            obtain ⟨hg', he', hl', hw', hv'⟩ := emitAnd_spec hgC (r3.2.getD idx 0) 1
-            refine ⟨hg', he', by omega, hw', fun A z => ?_⟩
-            rw [hv' hcellC (by have := hgC.pos; omega) A z, evalWire_one hgC, Bool.and_true,
-              evalWire_mono (he6.trans (heG.trans heC)) (hgr_get5 idx hi)]
-          · simp only [hb, Bool.false_eq_true, ↓reduceIte]
-            obtain ⟨hg', he', hl', hw', hv'⟩ := emitAnd_spec hgC 0 0
-            refine ⟨hg', he', by omega, hw', fun A z => ?_⟩
-            rw [hv' (by have := hgC.pos; omega) (by have := hgC.pos; omega) A z, evalWire_zero hgC]; rfl)
-      set rt := emitList g (List.range ((Q + 1) * 9)) (opGate (opTable.getD opIdx []))
-      obtain ⟨hgA, heA, hlA, hwA, hvA⟩ := emitAny_spec hgT rt.2
-      refine ⟨hgA, heT.trans heA, by simp [ht_len] at hlT hlA; omega, hwA, fun A z => ?_⟩
-      rw [hvA ht_lt A z, hvt A z])
-  set r7 := emitList r6.1 (List.range 10) step7
+  obtain ⟨hg6, he6, hl6, hns_len, hns_lt, hvns⟩ := emitLeadsLoop_spec Q leadsTable hg5 r3.2 r4.2 r5.2
+    hgr_get5 hoAns5 hw_noAns (fun A z => by rw [hv_noAns hw_oAns A z, evalWire_mono he5 hw_oAns]) (r := r6) rfl
+  obtain ⟨hg7, he7, hl7, hop_len, hop_lt, hvop⟩ := emitOpsLoop_spec Q opTable he6 hg6 r3.2 hgr_get5 (r := r7) rfl
   have hop_get (k : Nat) (hk : k < 10) : r7.2.getD k 0 < r7.1.length := by
-    have hlt : k < r7.2.length := by simp at hop_len; omega
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]
-    exact hop_lt _ (List.getElem_mem hlt)
+    rw [getD_lt (hop_len ▸ hk)]; exact hop_lt _ (List.getElem_mem _)
   have heTo7 := he123.trans (he45.trans (he6.trans he7))
-  obtain ⟨hg8, he8, hl8, hwt8, hv8⟩ := emitApplyTapeOps_spec hM hg7 wst.2.1
-    (hwst.2.2.1.mono heTo7.length_le)
+  obtain ⟨hg8, he8, hl8, hwt8, hv8⟩ := emitApplyTapeOps_spec hM hg7 wst.2.1 (hwst.2.2.1.mono heTo7.length_le)
     (hop_get 0 (by decide)) (hop_get 1 (by decide)) (hop_get 2 (by decide))
     (hop_get 3 (by decide)) (hop_get 4 (by decide))
-  set r8 := emitApplyTapeOps r7.1 wst.2.1
-    (r7.2.getD 0 0) (r7.2.getD 1 0) (r7.2.getD 2 0) (r7.2.getD 3 0) (r7.2.getD 4 0)
   have heTo8 := heTo7.trans he8
-  obtain ⟨hg9, he9, hl9, hqt9, hv9⟩ := emitApplyTapeOps_spec hM hg8 wst.2.2
-    (hwst.2.2.2.mono heTo8.length_le)
+  obtain ⟨hg9, he9, hl9, hqt9, hv9⟩ := emitApplyTapeOps_spec hM hg8 wst.2.2 (hwst.2.2.2.mono heTo8.length_le)
     (Nat.lt_of_lt_of_le (hop_get 5 (by decide)) he8.length_le)
     (Nat.lt_of_lt_of_le (hop_get 6 (by decide)) he8.length_le)
     (Nat.lt_of_lt_of_le (hop_get 7 (by decide)) he8.length_le)
     (Nat.lt_of_lt_of_le (hop_get 8 (by decide)) he8.length_le)
     (Nat.lt_of_lt_of_le (hop_get 9 (by decide)) he8.length_le)
-  set r9 := emitApplyTapeOps r8.1 wst.2.2
-    (r7.2.getD 5 0) (r7.2.getD 6 0) (r7.2.getD 7 0) (r7.2.getD 8 0) (r7.2.getD 9 0)
-  have heAll := heTo8.trans he9
-  refine ⟨hg9, heAll, ?_, ?_, ?_⟩
-  · simp only [List.length_range] at hl6 hl7
-    have hp6 : 5 * ((Q + 1) * 9) * (Q + 1) = 45 * (Q + 1) ^ 2 := by
-      rw [Nat.pow_two]; simp [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
-    have hp7 : 5 * ((Q + 1) * 9) * 10 = 450 * (Q + 1) := by
-      simp [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+  refine ⟨hg9, heTo8.trans he9, ?_,
+    ⟨hns_len, fun u hu => Nat.lt_of_lt_of_le (hns_lt u hu) (he7.trans (he8.trans he9)).length_le,
+      hwt8.mono he9.length_le, hqt9⟩, ?_⟩
+  · change r4.1.length ≤ r3.1.length + (T + 5) * T + 4 * T at hl4; change r5.1.length = r4.1.length + 1 at hl5
+    change r6.1.length ≤ r5.1.length + 45 * (Q + 1) ^ 2 at hl6
+    change r8.1.length ≤ r7.1.length + 140 * M + 70 at hl8; change r9.1.length ≤ r8.1.length + 140 * M + 70 at hl9
     have hp4 : (T + 5) * T + 4 * T = (T + 9) * T := by rw [← Nat.add_mul, Nat.add_assoc]
-    rw [hp6] at hl6; rw [hp7] at hl7
     omega
-  · exact ⟨by simp at hns_len; exact hns_len,
-      fun u hu => Nat.lt_of_lt_of_le (hns_lt u hu) (he7.trans (he8.trans he9)).length_le,
-      hwt8.mono he9.length_le, hqt9⟩
   · intro A z actual curQ rem hq_eq hcur hst_ev hw_inv hq_inv hweight
-    set wT0 := evalTape A z gs wst.2.1
-    set qT0 := evalTape A z gs wst.2.2
+    set wT0 := evalTape A z gs wst.2.1; set qT0 := evalTape A z gs wst.2.2
     set sw := wT0.2.1; set sq := qT0.2.1
     have hsim := simStep_matches_run p A hq_eq hcur hw_inv hq_inv
-    have hgrid_ev : ∀ idx < (Q + 1) * 9,
+    have hgrid_ev : ∀ idx < nCells,
         evalWire A z r5.1 (r3.2.getD idx 0) =
-          decide (idx = curQ * 9 + 3 * Encodable.encode (toSym sw) + Encodable.encode (toSym sq)) := by
-      intro idx hidx
-      have hlt_gr : idx < r3.2.length := hgr_len ▸ hidx
-      rw [evalWire_mono he45 (by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt_gr]; exact hgr_lt _ (List.getElem_mem hlt_gr))]
-      have hmap_idx := congrArg (fun l => l.getD idx false) (hvgr A z)
-      rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hlt_gr,
-        Option.map_some, Option.getD_some,
-        List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hidx,
-        Option.map_some, Option.getD_some] at hmap_idx
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt_gr, Option.getD_some, hmap_idx,
-        ← grid_active_at Q hcur sw sq idx hidx]
-      have h1 : evalWire A z r2.1 (wst.1.getD (idx / 9) 0) = ((idx / 9) == curQ) := by
-        have hq_lt : idx / 9 < wst.1.length := by have := hwst.1; omega
-        rw [evalWire_mono he12 (by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hq_lt]; exact hwst.2.1 _ (List.getElem_mem hq_lt))]
-        have hm := congrArg (fun l => l.getD (idx / 9) false) hst_ev
-        simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hq_lt,
-          List.getElem?_range (by omega : idx / 9 < Q + 1)] using hm
-      have h2 : evalWire A z r2.1 (r1.2.getD ((idx % 9) / 3) 0) = symCodeMatch sw ((idx % 9) / 3) := by
-        have hc_lt : (idx % 9) / 3 < r1.2.length := by omega
-        rw [evalWire_mono he2 (by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc_lt]; exact hwc_lt _ (List.getElem_mem hc_lt))]
-        have hm := congrArg (fun l => l.getD ((idx % 9) / 3) false) (hvwc A z)
-        have hc3 : (idx % 9) / 3 = 0 ∨ (idx % 9) / 3 = 1 ∨ (idx % 9) / 3 = 2 := by omega
-        rcases hc3 with h0 | h0 | h0 <;> simp only [h0] at hm hc_lt ⊢ <;>
-          simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc_lt, sw, wT0, evalTape] using hm
-      have h3 : evalWire A z r2.1 (r2.2.getD (idx % 3) 0) = symCodeMatch sq (idx % 3) := by
-        have hc_lt : idx % 3 < r2.2.length := by omega
-        have hm := congrArg (fun l => l.getD (idx % 3) false) (hvqc A z)
-        rw [evalSym_mono he1 hwst.2.2.2.2.2.2.1] at hm
-        have hc3 : idx % 3 = 0 ∨ idx % 3 = 1 ∨ idx % 3 = 2 := by omega
-        rcases hc3 with h0 | h0 | h0 <;> simp only [h0] at hm hc_lt ⊢ <;>
-          simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc_lt, sq, qT0, evalTape] using hm
-      rw [h1, h2, h3]
+          decide (idx = curQ * 9 + 3 * Encodable.encode (toSym sw) + Encodable.encode (toSym sq)) := fun idx hidx => by
+      rw [evalWire_mono he45 (by rw [getD_lt (hgr_len ▸ hidx)]; exact hgr_lt _ (List.getElem_mem _))]
+      exact hgrid A z curQ hcur hst_ev idx hidx
     have hoAns_ev : evalWire A z r5.1 r4.2 = A (queryWord actual.2.2) := by
       rw [evalWire_mono he5 hw_oAns]
       have hqt_eq := evalTape_mono (A := A) (z := z) he123 hwst.2.2.2
       exact hv_oAns A z actual.2.2 (hqt_eq ▸ hq_inv.2.2.2.1) (hqt_eq.symm ▸ hweight)
-    set wc₀ := Encodable.encode (toSym sw)
-    set qc₀ := Encodable.encode (toSym sq)
-    have hwc₀ : wc₀ < 3 := by dsimp [wc₀]; cases toSym sw with | none => simp | some b => cases b <;> simp
-    have hqc₀ : qc₀ < 3 := by dsimp [qc₀]; cases toSym sq with | none => simp | some b => cases b <;> simp
+    set wc₀ := Encodable.encode (toSym sw); set qc₀ := Encodable.encode (toSym sq)
+    have hwc₀ : wc₀ < 3 := by dsimp [wc₀]; cases toSym sw with | none => decide | some b => cases b <;> decide
+    have hqc₀ : qc₀ < 3 := by dsimp [qc₀]; cases toSym sq with | none => decide | some b => cases b <;> decide
     set idx₀ := curQ * 9 + 3 * wc₀ + qc₀
-    have hidx₀ : idx₀ < (Q + 1) * 9 := by omega
+    have hidx₀ : idx₀ < nCells := by omega
     have hdiv0 : idx₀ / 9 = curQ := by omega
     have hwc0 : (idx₀ % 9) / 3 = wc₀ := by omega
     have hqc0 : idx₀ % 3 = qc₀ := by omega
-    have hgrid_any (f : Nat → Bool → Bool) (hf : ∀ idx, f idx false = false) :
-        (((List.range ((Q + 1) * 9)).map fun idx => f idx (evalWire A z r5.1 (r3.2.getD idx 0))).any id) = f idx₀ true := by
-      apply Bool.eq_iff_iff.mpr
-      simp only [List.any_map, List.any_eq_true, List.mem_range, Function.comp_apply, id_eq]
-      constructor
-      · rintro ⟨idx, hidx, h⟩
-        rw [hgrid_ev idx hidx] at h
-        by_cases heq : idx = idx₀
-        · subst heq; simpa using h
-        · simp [heq, hf] at h
-      · intro h
-        refine ⟨idx₀, hidx₀, ?_⟩
-        rw [hgrid_ev idx₀ hidx₀]; simpa using h
     have hns_ev : r6.2.map (evalWire A z r9.1) =
         (List.range (Q + 1)).map (· == (simStep p curQ wT0 qT0 (A (queryWord actual.2.2))).1) := by
       rw [List.map_congr_left fun u hu => evalWire_mono (he7.trans (he8.trans he9)) (hns_lt u hu), hvns A z]
       refine List.map_congr_left fun target htarget => ?_
+      dsimp only
       have ht_lt : target < Q + 1 := List.mem_range.mp htarget
       have hleads_row : leadsTable.getD target [] =
-          (List.range ((Q + 1) * 9)).map fun idx => cellLeadsToState p (idx / 9) ((idx % 9) / 3) (idx % 3) target := by
-        simp [leadsTable, List.getD_eq_getElem?_getD, List.getElem?_range ht_lt]
+          (List.range nCells).map fun idx => cellLeadsToState p (idx / 9) ((idx % 9) / 3) (idx % 3) target := by
+        simp only [leadsTable, nCells, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range ht_lt, Option.map_some, Option.getD_some]
       rw [hleads_row, hoAns_ev]
       set bO := A (queryWord actual.2.2)
-      rw [hgrid_any (fun idx b =>
-        let mode := ((List.range ((Q + 1) * 9)).map fun i => cellLeadsToState p (i / 9) ((i % 9) / 3) (i % 3) target).getD idx 0
+      rw [grid_any_single hidx₀ hgrid_ev (fun idx b =>
+        let mode := ((List.range nCells).map fun i => cellLeadsToState p (i / 9) ((i % 9) / 3) (i % 3) target).getD idx 0
         if mode = 1 then b else if mode = 2 then b && !bO else if mode = 3 then b && bO else false)
-        (fun idx => by dsimp only; split_ifs <;> simp)]
+        (fun idx => by dsimp only; split_ifs <;> rfl)]
       dsimp only [simStep]
-      simpa [List.getD_eq_getElem?_getD, List.getElem?_range hidx₀, hdiv0, hwc0, hqc0, wc₀, qc₀] using
-        cellLeadsToState_spec p curQ sw sq bO target
-    have hop_ev (k : Nat) (hk : k < 10) :
-        evalWire A z r7.1 (r7.2.getD k 0) = simHasOp p curQ sw sq (k + 1) := by
-      have hmap_k := congrArg (fun l => l.getD k false) (hvop A z)
-      have hlt_op : k < r7.2.length := by simp at hop_len; omega
-      rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hlt_op,
-        Option.map_some, Option.getD_some,
-        List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hk,
-        Option.map_some, Option.getD_some] at hmap_k
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt_op, Option.getD_some, hmap_k]
+      have hmd : ((List.range nCells).map fun i => cellLeadsToState p (i / 9) ((i % 9) / 3) (i % 3) target).getD idx₀ 0 =
+          cellLeadsToState p curQ wc₀ qc₀ target := by
+        simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hidx₀, Option.map_some, Option.getD_some, hdiv0, hwc0, hqc0]
+      simp only [hmd, Bool.true_and]
+      exact cellLeadsToState_spec p curQ sw sq bO target
+    have hop_ev (k : Nat) (hk : k < 10) : evalWire A z r7.1 (r7.2.getD k 0) = simHasOp p curQ sw sq (k + 1) := by
+      rw [evalWire_getD_range (hvop A z) hk]; dsimp only
       have hrow : opTable.getD k [] =
-          (List.range ((Q + 1) * 9)).map fun idx => cellHasOp p (idx / 9) ((idx % 9) / 3) (idx % 3) (k + 1) := by
-        simp [opTable, List.getD_eq_getElem?_getD, List.getElem?_range hk]
-      rw [hrow, hgrid_any (fun idx b =>
-        if ((List.range ((Q + 1) * 9)).map fun i => cellHasOp p (i / 9) ((i % 9) / 3) (i % 3) (k + 1)).getD idx false = true
+          (List.range nCells).map fun idx => cellHasOp p (idx / 9) ((idx % 9) / 3) (idx % 3) (k + 1) := by
+        simp only [opTable, nCells, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hk, Option.map_some, Option.getD_some]
+      rw [hrow, grid_any_single hidx₀ hgrid_ev (fun idx b =>
+        if ((List.range nCells).map fun i => cellHasOp p (i / 9) ((i % 9) / 3) (i % 3) (k + 1)).getD idx false = true
         then b else false) (fun idx => by split_ifs <;> rfl)]
-      simp [List.getD_eq_getElem?_getD, List.getElem?_range hidx₀, hdiv0, hwc0, hqc0, wc₀, qc₀, simHasOp]
-    have hwT'_ev : evalTape A z r9.1 r8.2 =
-        (simStep p curQ wT0 qT0 (A (queryWord actual.2.2))).2.1 := by
+      have hco : ((List.range nCells).map fun i => cellHasOp p (i / 9) ((i % 9) / 3) (i % 3) (k + 1)).getD idx₀ false =
+          simHasOp p curQ sw sq (k + 1) := by
+        simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hidx₀, Option.map_some,
+          Option.getD_some, hdiv0, hwc0, hqc0, simHasOp, wc₀, qc₀]
+      rw [hco]; cases simHasOp p curQ sw sq (k + 1) <;> rfl
+    have hwT'_ev : evalTape A z r9.1 r8.2 = (simStep p curQ wT0 qT0 (A (queryWord actual.2.2))).2.1 := by
       rw [evalTape_mono he9 hwt8, hv8 A z, evalTape_mono heTo7 hwst.2.2.1,
-        hop_ev 0 (by decide), hop_ev 1 (by decide), hop_ev 2 (by decide),
-        hop_ev 3 (by decide), hop_ev 4 (by decide)]
-      rfl
-    have hqT'_ev : evalTape A z r9.1 r9.2 =
-        (simStep p curQ wT0 qT0 (A (queryWord actual.2.2))).2.2 := by
+        hop_ev 0 (by decide), hop_ev 1 (by decide), hop_ev 2 (by decide), hop_ev 3 (by decide), hop_ev 4 (by decide)]; rfl
+    have hqT'_ev : evalTape A z r9.1 r9.2 = (simStep p curQ wT0 qT0 (A (queryWord actual.2.2))).2.2 := by
       rw [hv9 A z, evalTape_mono heTo8 hwst.2.2.2,
         evalWire_mono he8 (hop_get 5 (by decide)), evalWire_mono he8 (hop_get 6 (by decide)),
         evalWire_mono he8 (hop_get 7 (by decide)), evalWire_mono he8 (hop_get 8 (by decide)),
         evalWire_mono he8 (hop_get 9 (by decide)),
-        hop_ev 5 (by decide), hop_ev 6 (by decide), hop_ev 7 (by decide),
-        hop_ev 8 (by decide), hop_ev 9 (by decide)]
-      rfl
+        hop_ev 5 (by decide), hop_ev 6 (by decide), hop_ev 7 (by decide), hop_ev 8 (by decide), hop_ev 9 (by decide)]; rfl
     rw [← hsim.1] at hns_ev
     rw [hwT'_ev, hqT'_ev]
     exact ⟨hsim.1.symm ▸ hsim.2.1, hns_ev, hsim.2.2.1, hsim.2.2.2.1, hsim.2.2.2.2⟩
+
+attribute [local irreducible] emitTableauStepFromTables
 
 /-! ### Section 3.4: Full `compileOracleVerifier` Definition & Theorems -/
 
@@ -2288,28 +2194,27 @@ private theorem encodeGates_goodBuilder_le {vc R : Nat} {gs : List GateT}
           rcases hgk : gs[k] with ⟨tag, i, j, us⟩
           rw [hgk] at hval_k
           have h2 : 2 * (gs.length + 1) ≤ (R + 2) * (gs.length + 1) := Nat.mul_le_mul_right _ (by omega)
-          by_cases t0 : tag = 0; · subst t0; simp [toGate, encodeGate]
-          by_cases t1 : tag = 1; · subst t1; simp [toGate, encodeGate]
-          by_cases t2 : tag = 2
-          · subst t2; simp [toGate, Gate.valid] at hval_k
-            simp [toGate, encodeGate]; omega
-          by_cases t3 : tag = 3
-          · subst t3; simp [toGate, Gate.valid] at hval_k
-            simp [toGate, encodeGate]; omega
-          by_cases t4 : tag = 4
-          · subst t4; simp [toGate, Gate.valid] at hval_k
-            simp [toGate, encodeGate]; omega
-          · by_cases t5 : tag = 5
-            · subst t5
-              have h5 : us.length ≤ R := horacle (5, i, j, us) (hgk ▸ List.getElem_mem hk_lt) rfl
-              simp [toGate, Gate.valid] at hval_k
-              have hf := fields_length_le (N := gs.length) fun u hu => by have := hval_k u hu; omega
-              have hmul : us.length * (gs.length + 1) ≤ (R + 2) * (gs.length + 1) :=
-                Nat.mul_le_mul_right _ (by omega)
-              have hcomb : us.length + (fields us).length ≤ us.length * (gs.length + 1) := by
-                rw [Nat.mul_add, Nat.mul_one, Nat.add_comm (us.length * gs.length)]; omega
-              simp [toGate, encodeGate]; omega
-            · simp [toGate, t0, t1, t2, t3, t4, t5, encodeGate]
+          rcases tag with _ | _ | _ | _ | _ | _ | tag
+          · change 3 ≤ _; omega
+          · change 3 ≤ _; omega
+          · have hi : i < vc := of_decide_eq_true hval_k
+            change (unary i).length + 3 ≤ _; rw [unary_length]; omega
+          · have hi : i < k := of_decide_eq_true hval_k
+            change (unary i).length + 3 ≤ _; rw [unary_length]; omega
+          · have h4 : i < k ∧ j < k := of_decide_eq_true hval_k
+            change (unary i ++ unary j).length + 3 ≤ _; rw [List.length_append, unary_length, unary_length]; omega
+          · have h5 : us.length ≤ R := horacle (5, i, j, us) (hgk ▸ List.getElem_mem hk_lt) rfl
+            rw [show (toGate (5, i, j, us)).valid vc k = us.all (fun u => decide (u < k)) from rfl, List.all_eq_true] at hval_k
+            have hf := fields_length_le (N := gs.length) fun u hu => by have := of_decide_eq_true (hval_k u hu); omega
+            have hmul := Nat.mul_le_mul_right (gs.length + 1) (show us.length ≤ R + 2 by omega)
+            have hcomb : us.length + (fields us).length ≤ us.length * (gs.length + 1) := by
+              rw [Nat.mul_add, Nat.mul_one, Nat.add_comm (us.length * gs.length)]; omega
+            change (unary us.length ++ fields us).length + 3 ≤ _; rw [List.length_append, unary_length]; omega
+          · have hfal : toGate (tag + 6, i, j, us) = .falsum := by
+              simp only [toGate, Nat.add_eq_zero_iff, OfNat.ofNat_ne_zero, and_false, ↓reduceIte,
+                show tag + 6 ≠ 1 by omega, show tag + 6 ≠ 2 by omega, show tag + 6 ≠ 3 by omega,
+                show tag + 6 ≠ 4 by omega, show tag + 6 ≠ 5 by omega]
+            rw [hfal]; change 3 ≤ _; omega
         rw [Nat.succ_mul]
         exact Nat.add_le_add hprev hgate_le
   have hfin := hsum gs.length (Nat.le_refl _)
@@ -2425,7 +2330,181 @@ private theorem selVal_eq_decide (W L L₀ : Nat) (hL : L ≤ W) (hL₀ : L₀ �
       · simp only [hlt, ↓reduceIte]; apply Bool.eq_iff_iff.mpr; simp; omega
       · simp only [hlt, ↓reduceIte]; apply Bool.eq_iff_iff.mpr; simp; omega
 
-attribute [local irreducible] emitTableauStepFromTables tableauIterStep
+attribute [local irreducible] tableauIterStep
+
+private theorem emitSelLoop_spec {vc W P T c_V k_V : Nat} {gs : List GateT}
+    (hg : GoodBuilder vc T gs) (hT : T = c_V * (P + W + 1) ^ k_V)
+    (r2w accWires : List Nat)
+    (hr2 : ∀ i < W, r2w.getD i 0 < gs.length)
+    (hacc : ∀ t ≤ T, accWires.getD t 0 < gs.length) {r : List GateT × List Nat} :
+    let step := fun (g : List GateT) (L : Nat) =>
+      let rSel :=
+        if W = 0 then emitAnd g 1 1
+        else if L = 0 then emitNot g (r2w.getD 0 0)
+        else if L < W then let gn := emitNot g (r2w.getD L 0); emitAnd gn.1 (r2w.getD (L - 1) 0) gn.2
+        else emitAnd g (r2w.getD (W - 1) 0) 1
+      emitAnd rSel.1 rSel.2 (accWires.getD (c_V * (P + L + 1) ^ k_V) 0)
+    r = emitList gs (List.range (W + 1)) step →
+    let tgt := fun (A : Word → Bool) (z : Word) (L : Nat) =>
+      (if W = 0 then true
+       else if L = 0 then !evalWire A z gs (r2w.getD 0 0)
+       else if L < W then evalWire A z gs (r2w.getD (L - 1) 0) && !evalWire A z gs (r2w.getD L 0)
+       else evalWire A z gs (r2w.getD (W - 1) 0)) &&
+      evalWire A z gs (accWires.getD (c_V * (P + L + 1) ^ k_V) 0)
+    GoodBuilder vc T r.1 ∧ Extends gs r.1 ∧ r.1.length ≤ gs.length + 3 * (W + 1) ∧
+      r.2.length = W + 1 ∧ (∀ u ∈ r.2, u < r.1.length) ∧
+      ∀ A z, r.2.map (evalWire A z r.1) = (List.range (W + 1)).map (tgt A z) := by
+  extract_lets step tgt; intro hr; subst hr
+  obtain ⟨hg7, he7, hl7, hlen7, hlt7, hv7⟩ := emitList_wire_spec (B := 3) hg (List.range (W + 1))
+    step rfl tgt (fun {g} L hL_mem hgG heG => by
+      dsimp only [step, tgt]
+      have hLW : L ≤ W := by have := List.mem_range.mp hL_mem; omega
+      have hacc_lt := hacc (c_V * (P + L + 1) ^ k_V) (hT ▸ Nat.mul_le_mul_left c_V (Nat.pow_le_pow_left (by omega) k_V))
+      set selG :=
+        if W = 0 then emitAnd g 1 1
+        else if L = 0 then emitNot g (r2w.getD 0 0)
+        else if L < W then let gn := emitNot g (r2w.getD L 0); emitAnd gn.1 (r2w.getD (L - 1) 0) gn.2
+        else emitAnd g (r2w.getD (W - 1) 0) 1
+      have hSel :
+          GoodBuilder vc T selG.1 ∧ Extends g selG.1 ∧ selG.1.length ≤ g.length + 2 ∧ selG.2 < selG.1.length ∧
+            ∀ A z, evalWire A z selG.1 selG.2 =
+              (if W = 0 then true else if L = 0 then !evalWire A z gs (r2w.getD 0 0)
+               else if L < W then evalWire A z gs (r2w.getD (L - 1) 0) && !evalWire A z gs (r2w.getD L 0)
+               else evalWire A z gs (r2w.getD (W - 1) 0)) := by
+        dsimp only [selG]
+        by_cases hW : W = 0
+        · simp only [hW, ↓reduceIte]
+          obtain ⟨hgS, heS, hlS, hwS, hvS⟩ := emitAnd_spec hgG 1 1
+          exact ⟨hgS, heS, by omega, hwS, fun A z => by rw [hvS (by have := hgG.pos; omega) (by have := hgG.pos; omega) A z, evalWire_one hgG]; rfl⟩
+        · simp only [hW, ↓reduceIte]
+          by_cases h0 : L = 0
+          · simp only [h0, ↓reduceIte]
+            obtain ⟨hgS, heS, hlS, hwS, hvS⟩ := emitNot_spec hgG (r2w.getD 0 0)
+            exact ⟨hgS, heS, by omega, hwS, fun A z => by
+              rw [hvS (Nat.lt_of_lt_of_le (hr2 0 (by omega)) heG.length_le) A z, evalWire_mono heG (hr2 0 (by omega))]⟩
+          · simp only [h0, ↓reduceIte]
+            by_cases hlt : L < W
+            · simp only [hlt, ↓reduceIte]
+              obtain ⟨hgN1, heN1, hlN1, hwN1, hvN1⟩ := emitNot_spec hgG (r2w.getD L 0)
+              obtain ⟨hgA2, heA2, hlA2, hwA2, hvA2⟩ := emitAnd_spec hgN1 (r2w.getD (L - 1) 0) (emitNot g (r2w.getD L 0)).2
+              exact ⟨hgA2, heN1.trans heA2, by omega, hwA2, fun A z => by
+                rw [hvA2 (Nat.lt_of_lt_of_le (hr2 (L - 1) (by omega)) (heG.trans heN1).length_le) hwN1 A z,
+                  evalWire_mono (heG.trans heN1) (hr2 (L - 1) (by omega)),
+                  hvN1 (Nat.lt_of_lt_of_le (hr2 L hlt) heG.length_le) A z, evalWire_mono heG (hr2 L hlt)]⟩
+            · simp only [hlt, ↓reduceIte]
+              obtain ⟨hgS, heS, hlS, hwS, hvS⟩ := emitAnd_spec hgG (r2w.getD (W - 1) 0) 1
+              exact ⟨hgS, heS, by omega, hwS, fun A z => by
+                rw [hvS (Nat.lt_of_lt_of_le (hr2 (W - 1) (by omega)) heG.length_le) (by have := hgG.pos; omega) A z,
+                  evalWire_one hgG, Bool.and_true, evalWire_mono heG (hr2 (W - 1) (by omega))]⟩
+      obtain ⟨hgS, heS, hlS, hwS, hvS⟩ := hSel
+      obtain ⟨hgF, heF, hlF, hwF, hvF⟩ := emitAnd_spec hgS selG.2 (accWires.getD (c_V * (P + L + 1) ^ k_V) 0)
+      exact ⟨hgF, heS.trans heF, by omega, hwF, fun A z => by
+        rw [hvF hwS (Nat.lt_of_lt_of_le hacc_lt (heG.trans heS).length_le) A z, hvS A z,
+          evalWire_mono (heG.trans heS) hacc_lt]⟩)
+  exact ⟨hg7, he7, by simpa only [List.length_range] using hl7, by simpa only [List.length_range] using hlen7, hlt7, hv7⟩
+
+private theorem initSimInv_of_wires {vc R Q W T M : Nat} (x : Word)
+    (hM : M = (OracleCircuit.unary x.length ++ x).length + W + T + 1)
+    {gs : List GateT} (hg : GoodBuilder vc R gs) (r1w r2w : List Nat)
+    (A : Word → Bool) (z w : Word) (hz_len : z.length = 2 * W) (hw_le : w.length ≤ W)
+    (hzw : z.take w.length = w)
+    (hr1_val : ∀ i < W, evalWire A z gs (r1w.getD i 0) = OracleCircuit.lookup z i)
+    (hr2_val : ∀ i < W, evalWire A z gs (r2w.getD i 0) = decide (i < w.length)) :
+    let pre := OracleCircuit.unary x.length ++ x
+    let initSyms : List WireSym :=
+      (pre.map fun b => (1, if b then 1 else 0)) ++
+      ((List.range W).map fun i => (r2w.getD i 0, r1w.getD i 0)) ++
+      List.replicate (T + 2) (0, 0)
+    let wst₀ : WireState := (1 :: List.replicate Q 0,
+      ((List.replicate M (0, 0), (initSyms.head?.getD (0, 0), initSyms.tail)),
+       (List.replicate M (0, 0), ((0, 0), List.replicate M (0, 0)))))
+    wst₀.1.map (evalWire A z gs) = (List.range (Q + 1)).map (· == 0) ∧
+    SimTapeInv M T (BinaryMachine.initial (pairWord x w)).2 (evalTape A z gs wst₀.2.1) ∧
+    SimTapeInv M T blank (evalTape A z gs wst₀.2.2) ∧
+    tapePresWeight (evalTape A z gs wst₀.2.2) = 0 := by
+  extract_lets pre initSyms wst₀
+  set L₀ := w.length
+  have hpre_len : pre.length = (OracleCircuit.unary x.length ++ x).length := rfl
+  have hinit_len : initSyms.length = M + 1 := by simp only [initSyms, List.length_append, List.length_map, List.length_range, List.length_replicate]; omega
+  have hrep0 : (List.replicate M ((0 : Nat), (0 : Nat))).map (evalSym A z gs) = List.replicate M blankSym2 := by
+    simp only [List.map_replicate, evalSym, evalWire_zero hg, blankSym2]
+  have hrep0_sym : ((List.replicate M ((0 : Nat), (0 : Nat))).map (evalSym A z gs)).map toSym = List.replicate M none := by
+    rw [hrep0, List.map_replicate]; rfl
+  have hrep0_get (i : Nat) (hi : i < M) : toSym (((List.replicate M ((0 : Nat), (0 : Nat))).map (evalSym A z gs)).getD i blankSym2) = none := by
+    rw [hrep0, getD_lt (by rw [List.length_replicate]; exact hi), List.getElem_replicate]; rfl
+  have hcp0 : ∀ n, countPres (List.replicate n blankSym2) = 0 := fun n => by
+    induction n with
+    | zero => rfl
+    | succ n ih => rw [List.replicate_succ]; change 0 + countPres _ = 0; rw [Nat.zero_add, ih]
+  have hst0_ev : wst₀.1.map (evalWire A z gs) = (List.range (Q + 1)).map (· == 0) := by
+    dsimp only [wst₀]; rw [List.range_succ_eq_map, List.map_cons, List.map_cons, evalWire_one hg]
+    congr 1; apply List.ext_getElem (by simp only [List.length_map, List.length_replicate, List.length_range])
+    intro j _ _; simp only [List.getElem_map, List.getElem_replicate, List.getElem_range, evalWire_zero hg]; rfl
+  have hq_inv0 : SimTapeInv M T blank (evalTape A z gs wst₀.2.2) :=
+    ⟨by omega, by simp only [wst₀, evalTape, hrep0, List.length_replicate], by simp only [wst₀, evalTape, hrep0, List.length_replicate],
+      ⟨⟨[], 0, M, rfl, by simp only [toActualTape, wst₀, evalTape, hrep0_sym, List.nil_append]⟩,
+        by simp only [toActualTape, wst₀, evalTape, evalSym, evalWire_zero hg, toSym, blank, Bool.false_eq_true, ↓reduceIte],
+        ⟨[], 0, M, rfl, by simp only [toActualTape, wst₀, evalTape, hrep0_sym, List.nil_append]⟩⟩,
+      fun i _ hiM => ⟨hrep0_get i hiM, hrep0_get i hiM⟩⟩
+  have hinit_syms_ev : (initSyms.map (evalSym A z gs)).map toSym =
+      (pairWord x w).map some ++ List.replicate (W - L₀ + (T + 2)) none := by
+    have hp1 : (((pre.map fun b : Bool => ((1 : Nat), if b then (1 : Nat) else 0)).map (evalSym A z gs)).map toSym) = pre.map some := by
+      rw [List.map_map, List.map_map]
+      exact List.map_congr_left fun b _ => by cases b <;> simp only [Function.comp_apply, evalSym, evalWire_zero hg, evalWire_one hg, toSym, Bool.false_eq_true, ↓reduceIte]
+    have hp2 : ((((List.range W).map fun i => (r2w.getD i 0, r1w.getD i 0)).map (evalSym A z gs)).map toSym) =
+        w.map some ++ List.replicate (W - L₀) none := by
+      apply List.ext_getElem (by simp only [List.length_map, List.length_range, List.length_append, List.length_replicate]; omega)
+      intro i hi1 _
+      have hiW : i < W := by simp only [List.length_map, List.length_range] at hi1; exact hi1
+      simp only [List.getElem_map, List.getElem_range]
+      by_cases hiL : i < L₀
+      · have hiz : i < z.length := by omega
+        let ztk := z.take L₀
+        have htk : ztk[i]? = w[i]? := congrArg (·[i]?) hzw
+        dsimp only [ztk] at htk
+        rw [List.getElem?_take_of_lt hiL, List.getElem?_eq_getElem hiz, List.getElem?_eq_getElem hiL] at htk
+        have hzi : OracleCircuit.lookup z i = w[i] := by
+          simp only [OracleCircuit.lookup, List.getElem?_eq_getElem hiz, Option.getD_some, Option.some.inj htk]
+        rw [List.getElem_append_left (by simp only [List.length_map]; exact hiL), List.getElem_map]
+        simp only [evalSym, hr1_val i hiW, hr2_val i hiW, hiL, decide_true, hzi, toSym, ↓reduceIte]
+      · rw [List.getElem_append_right (by simp only [List.length_map]; omega), List.getElem_replicate]
+        simp only [evalSym, hr2_val i hiW, hiL, decide_false, toSym, Bool.false_eq_true, ↓reduceIte]
+    have hp3 : (((List.replicate (T + 2) ((0 : Nat), (0 : Nat))).map (evalSym A z gs)).map toSym) = List.replicate (T + 2) none := by
+      simp only [List.map_replicate, evalSym, evalWire_zero hg, toSym, Bool.false_eq_true, ↓reduceIte]
+    dsimp only [initSyms]
+    rw [List.map_append, List.map_append, List.map_append, List.map_append, hp1, hp2, hp3]
+    simp only [pre, pairWord, List.map_append, List.replicate_add, List.append_assoc]
+  have hw_inv0 : SimTapeInv M T (BinaryMachine.initial (pairWord x w)).2 (evalTape A z gs wst₀.2.1) := by
+    refine ⟨by omega, by simp only [wst₀, evalTape, hrep0, List.length_replicate],
+      by simp only [wst₀, evalTape, List.length_map, List.length_tail, hinit_len, Nat.add_sub_cancel], ?_, ?_⟩
+    · rcases hpw : (pairWord x w).map some with _ | ⟨hd, tl⟩
+      · simp [pairWord, OracleCircuit.unary] at hpw
+      · have his : (initSyms.map (evalSym A z gs)).map toSym = hd :: (tl ++ List.replicate (W - L₀ + (T + 2)) none) := by
+          simpa only [hpw, List.cons_append] using hinit_syms_ev
+        rcases his_raw : (initSyms : List WireSym) with _ | ⟨s0, ss⟩
+        · rw [his_raw] at hinit_len; simp at hinit_len
+        · rw [his_raw, List.map_cons, List.map_cons] at his
+          refine ⟨⟨[], 0, M, rfl, by simp only [toActualTape, wst₀, evalTape, hrep0_sym, List.nil_append]⟩, ?_, ?_⟩
+          · dsimp only [BinaryMachine.initial, toActualTape, wst₀, evalTape]; rw [hpw, his_raw]; exact (List.cons.inj his).1.symm
+          · dsimp only [BinaryMachine.initial, toActualTape, wst₀, evalTape]
+            rw [hpw, his_raw, List.tail_cons, List.tail_cons, (List.cons.inj his).2]
+            exact ⟨tl, 0, W - L₀ + (T + 2), by simp only [List.replicate_zero, List.append_nil], rfl⟩
+    · intro i hlo hiM
+      refine ⟨hrep0_get i hiM, ?_⟩
+      rcases his_raw : (initSyms : List WireSym) with _ | ⟨s0, ss⟩
+      · rw [his_raw] at hinit_len; simp at hinit_len
+      · have hss : i < ss.length := by rw [his_raw, List.length_cons] at hinit_len; omega
+        have hss_map : i < (ss.map (evalSym A z gs)).length := by rw [List.length_map]; exact hss
+        have hge : ((pre.map fun b : Bool => ((1 : Nat), if b then (1 : Nat) else 0)) ++
+            (List.range W).map fun j => (r2w.getD j 0, r1w.getD j 0)).length ≤ i + 1 := by
+          simp only [List.length_append, List.length_map, List.length_range]; omega
+        have h00 : ss[i] = (0, 0) := by
+          have h1 : ss[i] = initSyms[i + 1] := by simp only [his_raw, List.getElem_cons_succ]
+          rw [h1]; dsimp only [initSyms]; rw [List.getElem_append_right hge, List.getElem_replicate]
+        dsimp only [wst₀, evalTape]
+        rw [his_raw, List.tail_cons, getD_lt hss_map, List.getElem_map, h00]
+        simp only [evalSym, evalWire_zero hg, toSym, Bool.false_eq_true, ↓reduceIte]
+  exact ⟨hst0_ev, hw_inv0, hq_inv0, by simp only [wst₀, evalTape, tapePresWeight, hrep0, hcp0, evalSym, evalWire_zero hg, Bool.false_eq_true, ↓reduceIte]⟩
 
 private theorem compileVerifierTuple_spec (e_V c_V k_V c_w k_w : Nat) (x : Word) :
     let p := decodeProgram e_V
@@ -2447,438 +2526,174 @@ private theorem compileVerifierTuple_spec (e_V c_V k_V c_w k_w : Nat) (x : Word)
           ∃ w : Word, w.length ≤ W ∧ z.take w.length = w ∧
             (∀ i < W, OracleCircuit.lookup z (W + i) = decide (i < w.length)) ∧
             evalCode e_V A (pairWord x w) (c_V * ((pairWord x w).length + 1) ^ k_V) = some true) := by
-  dsimp only
-  set p := decodeProgram e_V
-  set Q := p.length
-  set accTable := (List.range ((Q + 1) * 9)).map (isAcceptCell p)
-  set leadsTable := (List.range (Q + 1)).map fun target =>
-    (List.range ((Q + 1) * 9)).map fun idx => cellLeadsToState p (idx / 9) ((idx % 9) / 3) (idx % 3) target
-  set opTable := (List.range 10).map fun opIdx =>
-    (List.range ((Q + 1) * 9)).map fun idx => cellHasOp p (idx / 9) ((idx % 9) / 3) (idx % 3) (opIdx + 1)
-  unfold compileVerifierTuple; dsimp only
-  set W := c_w * (x.length + 1) ^ k_w
-  set pre := OracleCircuit.unary x.length ++ x
-  have hP_eq : pre.length = 2 * x.length + 1 := by simp [pre]; omega
-  set P := pre.length
-  set T := c_V * (P + W + 1) ^ k_V
-  set M := P + W + T + 1
-  set vc := 2 * W
-  have hg0 := baseGates_good vc T
-  obtain ⟨hg1, he1, hl1, hlen1, hlt1, hv1⟩ := emitList_spec (B := 1) hg0 (List.range W)
-    (emitInput vc) (fun n w => w < n) (fun hle hw => Nat.lt_of_lt_of_le hw hle)
-    evalWire (fun he hw => evalWire_mono he hw)
-    (fun _ z i => OracleCircuit.lookup z i)
+  unfold compileVerifierTuple
+  extract_lets p Q accTable leadsTable opTable W P T M pre P' T' M' vc r1 r2 r3 r4 initSyms wTape₀ qTape₀ stateHot₀ wst₀ r5 r6 accWires r7 r8 r9 t
+  dsimp only [t]
+  have hP_eq : P = 2 * x.length + 1 := by simp only [P, List.length_append, unary_length]; omega
+  obtain ⟨hg1, he1, hl1, hlen1, hlt1, hv1⟩ := emitList_wire_spec (B := 1) (baseGates_good vc T) (List.range W)
+    (emitInput vc) (r := r1) rfl (fun _ z i => OracleCircuit.lookup z i)
     (fun {g} i hi hgG _ => by
       have hiW : i < W := List.mem_range.mp hi
       obtain ⟨hg', he', hl', hw', hv'⟩ := emitInput_spec hgG i
       exact ⟨hg', he', by omega, hw', hv' (by omega)⟩)
-  set r1 := emitList baseGates (List.range W) (emitInput vc)
-  obtain ⟨hg2, he2, hl2, hlen2, hlt2, hv2⟩ := emitList_spec (B := 1) hg1 (List.range W)
-    (fun g i => emitInput vc g (W + i)) (fun n w => w < n) (fun hle hw => Nat.lt_of_lt_of_le hw hle)
-    evalWire (fun he hw => evalWire_mono he hw)
-    (fun _ z i => OracleCircuit.lookup z (W + i))
+  obtain ⟨hg2, he2, hl2, hlen2, hlt2, hv2⟩ := emitList_wire_spec (B := 1) hg1 (List.range W)
+    (fun g i => emitInput vc g (W + i)) (r := r2) rfl (fun _ z i => OracleCircuit.lookup z (W + i))
     (fun {g} i hi hgG _ => by
       have hiW : i < W := List.mem_range.mp hi
       obtain ⟨hg', he', hl', hw', hv'⟩ := emitInput_spec hgG (W + i)
       exact ⟨hg', he', by omega, hw', hv' (by omega)⟩)
-  set r2 := emitList r1.1 (List.range W) fun g i => emitInput vc g (W + i)
   have hr1_get (i : Nat) (hi : i < W) : r1.2.getD i 0 < r2.1.length := by
-    have hi' : i < r1.2.length := by simp at hlen1; omega
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi']
-    exact Nat.lt_of_lt_of_le (hlt1 _ (List.getElem_mem hi')) he2.length_le
+    have hi' : i < r1.2.length := by rw [hlen1, List.length_range]; exact hi
+    rw [getD_lt hi']; exact Nat.lt_of_lt_of_le (hlt1 _ (List.getElem_mem hi')) he2.length_le
   have hr2_get (i : Nat) (hi : i < W) : r2.2.getD i 0 < r2.1.length := by
-    have hi' : i < r2.2.length := by simp at hlen2; omega
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi']
-    exact hlt2 _ (List.getElem_mem hi')
-  let step3 := fun (g : List GateT) (i : Nat) =>
-    let s1 := emitNot g (r2.2.getD i 0)
-    let s2 := emitAnd s1.1 (r2.2.getD (i + 1) 0) s1.2
-    emitNot s2.1 s2.2
-  obtain ⟨hg3, he3, hl3, hlen3, hlt3, hv3⟩ := emitList_spec (B := 3) hg2 (List.range (W - 1))
-    step3
-    (fun n w => w < n) (fun hle hw => Nat.lt_of_lt_of_le hw hle)
-    evalWire (fun he hw => evalWire_mono he hw)
-    (fun A z i => !(evalWire A z r2.1 (r2.2.getD (i + 1) 0) && !evalWire A z r2.1 (r2.2.getD i 0)))
+    have hi' : i < r2.2.length := by rw [hlen2, List.length_range]; exact hi
+    rw [getD_lt hi']; exact hlt2 _ (List.getElem_mem hi')
+  obtain ⟨hg3, he3, hl3, hlen3, hlt3, hv3⟩ := emitList_wire_spec (B := 3) hg2 (List.range (W - 1))
+    (fun g i => let s1 := emitNot g (r2.2.getD i 0); let s2 := emitAnd s1.1 (r2.2.getD (i + 1) 0) s1.2; emitNot s2.1 s2.2)
+    (r := r3) rfl (fun A z i => !(evalWire A z r2.1 (r2.2.getD (i + 1) 0) && !evalWire A z r2.1 (r2.2.getD i 0)))
     (fun {g} i hi hgG heG => by
-      dsimp only [step3]
+      dsimp only
       have hiW : i + 1 < W := by have := List.mem_range.mp hi; omega
       obtain ⟨hgS1, heS1, hlS1, hwS1, hvS1⟩ := emitNot_spec hgG (r2.2.getD i 0)
-      set s1 := emitNot g (r2.2.getD i 0)
-      obtain ⟨hgS2, heS2, hlS2, hwS2, hvS2⟩ := emitAnd_spec hgS1 (r2.2.getD (i + 1) 0) s1.2
-      set s2 := emitAnd s1.1 (r2.2.getD (i + 1) 0) s1.2
-      obtain ⟨hgS3, heS3, hlS3, hwS3, hvS3⟩ := emitNot_spec hgS2 s2.2
-      refine ⟨hgS3, heS1.trans (heS2.trans heS3), by omega, hwS3, fun A z => ?_⟩
-      have u0 := hr2_get i (by omega)
-      have u1 := hr2_get (i + 1) hiW
-      rw [hvS3 hwS2 A z, hvS2 (Nat.lt_of_lt_of_le u1 (heG.trans heS1).length_le) hwS1 A z,
-        evalWire_mono (heG.trans heS1) u1, hvS1 (Nat.lt_of_lt_of_le u0 heG.length_le) A z,
-        evalWire_mono heG u0])
-  set r3 := emitList r2.1 (List.range (W - 1)) step3
+      obtain ⟨hgS2, heS2, hlS2, hwS2, hvS2⟩ := emitAnd_spec hgS1 (r2.2.getD (i + 1) 0) (emitNot g (r2.2.getD i 0)).2
+      obtain ⟨hgS3, heS3, hlS3, hwS3, hvS3⟩ := emitNot_spec hgS2 _
+      have u0 := hr2_get i (by omega); have u1 := hr2_get (i + 1) hiW
+      exact ⟨hgS3, heS1.trans (heS2.trans heS3), by omega, hwS3, fun A z => by
+        rw [hvS3 hwS2 A z, hvS2 (Nat.lt_of_lt_of_le u1 (heG.trans heS1).length_le) hwS1 A z,
+          evalWire_mono (heG.trans heS1) u1, hvS1 (Nat.lt_of_lt_of_le u0 heG.length_le) A z, evalWire_mono heG u0]⟩)
   obtain ⟨hg4, he4, hl4, hw4, hv4⟩ := emitAll_spec hg3 r3.2
-  set r4 := emitAll r3.1 r3.2
+  have hr4_pos : 2 ≤ r4.1.length := hg4.pos
   have he24 := he3.trans he4
-  set initSyms : List WireSym :=
-    (pre.map fun b => (1, if b then 1 else 0)) ++
-    ((List.range W).map fun i => (r2.2.getD i 0, r1.2.getD i 0)) ++
-    List.replicate (T + 2) (0, 0)
-  set wTape₀ : WireTape := (List.replicate M (0, 0), (initSyms.head?.getD (0, 0), initSyms.tail))
-  set qTape₀ : WireTape := (List.replicate M (0, 0), ((0, 0), List.replicate M (0, 0)))
-  set stateHot₀ : List Nat := 1 :: List.replicate Q 0
-  set wst₀ : WireState := (stateHot₀, (wTape₀, qTape₀))
-  have hinit_len : initSyms.length = M + 1 := by simp [initSyms, M, P]; omega
-  have h01_r4 : SymLt r4.1.length (0, 0) ∧ SymLt r4.1.length (1, 0) ∧ SymLt r4.1.length (1, 1) := by
-    have := hg4.pos; exact ⟨⟨by omega, by omega⟩, ⟨by omega, by omega⟩, ⟨by omega, by omega⟩⟩
-  have hinit_lt : ∀ s ∈ initSyms, SymLt r4.1.length s := by
-    intro s hs
+  have hinit_len : initSyms.length = M + 1 := by simp only [initSyms, pre, M', P', T', M, P, T, List.length_append, List.length_map, List.length_range, List.length_replicate]; omega
+  have h01_r4 : SymLt r4.1.length (0, 0) ∧ SymLt r4.1.length (1, 0) ∧ SymLt r4.1.length (1, 1) :=
+    ⟨⟨by omega, by omega⟩, ⟨by omega, by omega⟩, ⟨by omega, by omega⟩⟩
+  have hinit_lt : ∀ s ∈ initSyms, SymLt r4.1.length s := fun s hs => by
     rcases List.mem_append.mp hs with h12 | hrep
     · rcases List.mem_append.mp h12 with hpre | hwit
-      · obtain ⟨b, _, rfl⟩ := List.mem_map.mp hpre
-        cases b <;> [exact h01_r4.2.1; exact h01_r4.2.2]
-      · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hwit
-        have hiW : i < W := List.mem_range.mp hi
-        exact ⟨Nat.lt_of_lt_of_le (hr2_get i hiW) he24.length_le,
-          Nat.lt_of_lt_of_le (hr1_get i hiW) he24.length_le⟩
-    · obtain ⟨_, rfl⟩ := List.mem_replicate.mp hrep
-      exact h01_r4.1
-  have hwst₀ : WireStateLt r4.1.length Q M wst₀ := by
-    refine ⟨by simp [wst₀, stateHot₀], ?_, ?_, ?_⟩
-    · intro u hu; simp [wst₀, stateHot₀] at hu
-      have := hg4.pos; rcases hu with rfl | ⟨_, rfl⟩ <;> omega
-    · refine ⟨by simp [wst₀, wTape₀], by simp [wst₀, wTape₀, hinit_len], ?_, ?_, ?_⟩
-      · intro s hs; obtain ⟨_, rfl⟩ := List.mem_replicate.mp hs; exact h01_r4.1
-      · dsimp [wst₀, wTape₀]; cases hhd : initSyms with
-        | nil => exact h01_r4.1
-        | cons hd _ => exact hinit_lt hd (by simp [hhd])
-      · intro s hs; exact hinit_lt s (List.mem_of_mem_tail hs)
-    · refine ⟨by simp [wst₀, qTape₀], by simp [wst₀, qTape₀], ?_, h01_r4.1, ?_⟩
-      · intro s hs; obtain ⟨_, rfl⟩ := List.mem_replicate.mp hs; exact h01_r4.1
-      · intro s hs; obtain ⟨_, rfl⟩ := List.mem_replicate.mp hs; exact h01_r4.1
+      · obtain ⟨b, _, rfl⟩ := List.mem_map.mp hpre; cases b <;> [exact h01_r4.2.1; exact h01_r4.2.2]
+      · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hwit; have hiW := List.mem_range.mp hi
+        exact ⟨Nat.lt_of_lt_of_le (hr2_get i hiW) he24.length_le, Nat.lt_of_lt_of_le (hr1_get i hiW) he24.length_le⟩
+    · exact (List.mem_replicate.mp hrep).2 ▸ h01_r4.1
+  have hwst₀ : WireStateLt r4.1.length Q M wst₀ :=
+    ⟨by simp only [wst₀, stateHot₀, List.length_cons, List.length_replicate],
+      fun u hu => by rcases List.mem_cons.mp hu with rfl | h' <;> [omega; exact (List.mem_replicate.mp h').2 ▸ by omega],
+      ⟨List.length_replicate, by simp only [wst₀, wTape₀, List.length_tail, hinit_len, Nat.add_sub_cancel],
+        fun _ hs => (List.mem_replicate.mp hs).2 ▸ h01_r4.1,
+        by dsimp only [wst₀, wTape₀]; cases hhd : (initSyms : List WireSym) with | nil => exact h01_r4.1 | cons hd _ => exact hinit_lt hd (hhd ▸ List.mem_cons_self),
+        fun s hs => hinit_lt s (List.mem_of_mem_tail hs)⟩,
+      ⟨List.length_replicate, List.length_replicate,
+        fun _ hs => (List.mem_replicate.mp hs).2 ▸ h01_r4.1, h01_r4.1, fun _ hs => (List.mem_replicate.mp hs).2 ▸ h01_r4.1⟩⟩
   obtain ⟨hg5, he5, hl5, hwst5, hlen5, hlt5, hsem5⟩ :=
-    tableauIter_spec p (Nat.le_refl T) (by simp [M]; omega) (by simp [M]) hg4 wst₀ hwst₀ T (Nat.le_refl T)
-  set r5 := ((tableauIterStep Q accTable leadsTable opTable T)^[T]) (r4.1, (wst₀, []))
+    tableauIter_spec p (Nat.le_refl T) (by omega) (by omega) hg4 wst₀ hwst₀ T (Nat.le_refl T)
+  change r5.2.2.length = T at hlen5
   obtain ⟨hg6, he6, hl6, hw6, hv6⟩ := emitAcceptFromTable_spec p hg5 r5.2.1.1
-    ⟨hwst5.1, hwst5.2.1⟩ r5.2.1.2.1.2.1 r5.2.1.2.2.2.1
-    hwst5.2.2.1.2.2.2.1 hwst5.2.2.2.2.2.2.1
-  set r6 := emitAcceptFromTable Q accTable r5.1 r5.2.1.1 r5.2.1.2.1.2.1 r5.2.1.2.2.2.1
-  set accWires := r5.2.2 ++ [r6.2]
+    ⟨hwst5.1, hwst5.2.1⟩ r5.2.1.2.1.2.1 r5.2.1.2.2.2.1 hwst5.2.2.1.2.2.2.1 hwst5.2.2.2.2.2.2.1
   have he26 := he24.trans (he5.trans he6)
   have hacc_get (t : Nat) (ht : t ≤ T) : accWires.getD t 0 < r6.1.length := by
-    have ht' : t < accWires.length := by simp [accWires, hlen5]; omega
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem ht', Option.getD_some]
-    have hm := List.getElem_mem ht'
-    rcases List.mem_append.mp hm with h1 | h2
+    have ht' : t < accWires.length := by simp only [accWires, List.length_append, List.length_singleton, hlen5]; omega
+    rw [getD_lt ht']
+    rcases List.mem_append.mp (List.getElem_mem ht') with h1 | h2
     · exact Nat.lt_of_lt_of_le (hlt5 _ h1) he6.length_le
-    · simp at h2; rw [h2]; exact hw6
-  let selGate := fun (g : List GateT) (L : Nat) =>
-    if W = 0 then emitAnd g 1 1
-    else if L = 0 then emitNot g (r2.2.getD 0 0)
-    else if L < W then
-      let gn := emitNot g (r2.2.getD L 0)
-      emitAnd gn.1 (r2.2.getD (L - 1) 0) gn.2
-    else emitAnd g (r2.2.getD (W - 1) 0) 1
-  let step7 := fun (g : List GateT) (L : Nat) =>
-    let rSel := selGate g L
-    let tL := c_V * (P + L + 1) ^ k_V
-    emitAnd rSel.1 rSel.2 (accWires.getD tL 0)
-  obtain ⟨hg7, he7, hl7, hlen7, hlt7, hv7⟩ := emitList_spec (B := 3) hg6 (List.range (W + 1))
-    step7
-    (fun n w => w < n) (fun hle hw => Nat.lt_of_lt_of_le hw hle)
-    evalWire (fun he hw => evalWire_mono he hw)
-    (fun A z L =>
-      (if W = 0 then true
-       else if L = 0 then !evalWire A z r6.1 (r2.2.getD 0 0)
-       else if L < W then evalWire A z r6.1 (r2.2.getD (L - 1) 0) && !evalWire A z r6.1 (r2.2.getD L 0)
-       else evalWire A z r6.1 (r2.2.getD (W - 1) 0)) &&
-      evalWire A z r6.1 (accWires.getD (c_V * (P + L + 1) ^ k_V) 0))
-    (fun {g} L hL_mem hgG heG => by
-      dsimp only [step7]
-      have hLW : L ≤ W := by have := List.mem_range.mp hL_mem; omega
-      have htL : c_V * (P + L + 1) ^ k_V ≤ T :=
-        Nat.mul_le_mul_left c_V (Nat.pow_le_pow_left (by omega) k_V)
-      have hacc_lt := hacc_get (c_V * (P + L + 1) ^ k_V) htL
-      have hSel :
-          let rSel := selGate g L
-          GoodBuilder vc T rSel.1 ∧ Extends g rSel.1 ∧ rSel.1.length ≤ g.length + 2 ∧ rSel.2 < rSel.1.length ∧
-            ∀ A z, evalWire A z rSel.1 rSel.2 =
-              (if W = 0 then true
-               else if L = 0 then !evalWire A z r6.1 (r2.2.getD 0 0)
-               else if L < W then evalWire A z r6.1 (r2.2.getD (L - 1) 0) && !evalWire A z r6.1 (r2.2.getD L 0)
-               else evalWire A z r6.1 (r2.2.getD (W - 1) 0)) := by
-        dsimp only [selGate]
-        by_cases hW : W = 0
-        · simp only [hW, ↓reduceIte]
-          obtain ⟨hgS, heS, hlS, hwS, hvS⟩ := emitAnd_spec hgG 1 1
-          refine ⟨hgS, heS, by omega, hwS, fun A z => ?_⟩
-          rw [hvS (by have := hgG.pos; omega) (by have := hgG.pos; omega) A z, evalWire_one hgG]; rfl
-        · simp only [hW, ↓reduceIte]
-          by_cases h0 : L = 0
-          · simp only [h0, ↓reduceIte]
-            obtain ⟨hgS, heS, hlS, hwS, hvS⟩ := emitNot_spec hgG (r2.2.getD 0 0)
-            have hu0 := Nat.lt_of_lt_of_le (hr2_get 0 (by omega)) he26.length_le
-            refine ⟨hgS, heS, by omega, hwS, fun A z => ?_⟩
-            rw [hvS (Nat.lt_of_lt_of_le hu0 heG.length_le) A z, evalWire_mono heG hu0]
-          · simp only [h0, ↓reduceIte]
-            by_cases hlt : L < W
-            · simp only [hlt, ↓reduceIte]
-              obtain ⟨hgN1, heN1, hlN1, hwN1, hvN1⟩ := emitNot_spec hgG (r2.2.getD L 0)
-              set gn := emitNot g (r2.2.getD L 0)
-              obtain ⟨hgA2, heA2, hlA2, hwA2, hvA2⟩ := emitAnd_spec hgN1 (r2.2.getD (L - 1) 0) gn.2
-              have huL := Nat.lt_of_lt_of_le (hr2_get L hlt) he26.length_le
-              have huLm := Nat.lt_of_lt_of_le (hr2_get (L - 1) (by omega)) he26.length_le
-              refine ⟨hgA2, heN1.trans heA2, by omega, hwA2, fun A z => ?_⟩
-              rw [hvA2 (Nat.lt_of_lt_of_le huLm (heG.trans heN1).length_le) hwN1 A z,
-                evalWire_mono (heG.trans heN1) huLm,
-                hvN1 (Nat.lt_of_lt_of_le huL heG.length_le) A z, evalWire_mono heG huL]
-            · simp only [hlt, ↓reduceIte]
-              obtain ⟨hgS, heS, hlS, hwS, hvS⟩ := emitAnd_spec hgG (r2.2.getD (W - 1) 0) 1
-              have huW := Nat.lt_of_lt_of_le (hr2_get (W - 1) (by omega)) he26.length_le
-              refine ⟨hgS, heS, by omega, hwS, fun A z => ?_⟩
-              rw [hvS (Nat.lt_of_lt_of_le huW heG.length_le) (by have := hgG.pos; omega) A z,
-                evalWire_one hgG, Bool.and_true, evalWire_mono heG huW]
-      obtain ⟨hgS, heS, hlS, hwS, hvS⟩ := hSel
-      set rSel := selGate g L
-      obtain ⟨hgF, heF, hlF, hwF, hvF⟩ := emitAnd_spec hgS rSel.2 (accWires.getD (c_V * (P + L + 1) ^ k_V) 0)
-      refine ⟨hgF, heS.trans heF, by omega, hwF, fun A z => ?_⟩
-      rw [hvF hwS (Nat.lt_of_lt_of_le hacc_lt (heG.trans heS).length_le) A z,
-        hvS A z, evalWire_mono (heG.trans heS) hacc_lt])
-  set r7 := emitList r6.1 (List.range (W + 1)) step7
+    · exact (List.mem_singleton.mp h2) ▸ hw6
+  obtain ⟨hg7, he7, hl7, hlen7, hlt7, hv7⟩ := emitSelLoop_spec hg6 rfl r2.2 accWires
+    (fun i hi => Nat.lt_of_lt_of_le (hr2_get i hi) he26.length_le) hacc_get (r := r7) rfl
   obtain ⟨hg8, he8, hl8, hw8, hv8⟩ := emitAny_spec hg7 r7.2
-  set r8 := emitAny r7.1 r7.2
   obtain ⟨hg9, he9, hl9, hw9, hv9⟩ := emitAnd_spec hg8 r4.2 r8.2
   have he48 := he5.trans (he6.trans (he7.trans he8))
   refine ⟨rfl, hg9, hw9, ?_, ?_⟩
-  · simp only [baseGates, List.length_cons, List.length_nil, List.length_range] at hl1 hl2 hl3 hl4 hl7 hl8 hlen3 hlen7
-    dsimp only [Q] at hl5 hl6 ⊢
-    omega
+  · simp only [baseGates, List.length_cons, List.length_nil, List.length_range] at hl1 hl2 hl3 hlen3
+    rw [hlen3] at hl4; rw [hlen7] at hl8
+    have hbound : ∀ a1 a2 a3 a4 a5 a6 a7 a8 a9 : Nat,
+        a1 ≤ 2 + 1 * W → a2 ≤ a1 + 1 * W → a3 ≤ a2 + 3 * (W - 1) → a4 = a3 + (W - 1) →
+        a5 ≤ a4 + T * tableauStepCost Q M T → a6 ≤ a5 + 12 + 126 * (Q + 1) →
+        a7 ≤ a6 + 3 * (W + 1) → a8 = a7 + 4 * (W + 1) → a9 = a8 + 1 →
+        a9 ≤ 13 * W + T * tableauStepCost Q M T + 126 * (Q + 1) + 25 := fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ => by omega
+    exact hbound r1.1.length r2.1.length r3.1.length r4.1.length r5.1.length r6.1.length r7.1.length r8.1.length r9.1.length
+      hl1 hl2 hl3 hl4 hl5 hl6 hl7 hl8 hl9
   · intro A z hz_len
-    have hr1_val (i : Nat) (hi : i < W) :
-        evalWire A z r4.1 (r1.2.getD i 0) = OracleCircuit.lookup z i := by
-      have hi' : i < r1.2.length := by simp at hlen1; omega
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi', Option.getD_some,
-        evalWire_mono (he2.trans he24) (hlt1 _ (List.getElem_mem hi'))]
-      have hm := congrArg (fun l => l.getD i false) (hv1 A z)
-      simpa [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hi',
-        List.getElem?_range hi] using hm
-    have hr2_val (i : Nat) (hi : i < W) :
-        evalWire A z r2.1 (r2.2.getD i 0) = OracleCircuit.lookup z (W + i) := by
-      have hi' : i < r2.2.length := by simp at hlen2; omega
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi', Option.getD_some]
-      have hm := congrArg (fun l => l.getD i false) (hv2 A z)
-      simpa [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hi',
-        List.getElem?_range hi] using hm
-    have hr2_val6 (i : Nat) (hi : i < W) :
-        evalWire A z r6.1 (r2.2.getD i 0) = OracleCircuit.lookup z (W + i) := by
+    have hr1_val (i : Nat) (hi : i < W) : evalWire A z r4.1 (r1.2.getD i 0) = OracleCircuit.lookup z i := by
+      have hi' : i < r1.2.length := by rw [hlen1, List.length_range]; exact hi
+      rw [evalWire_mono (he2.trans he24) (by rw [getD_lt hi']; exact hlt1 _ (List.getElem_mem hi'))]
+      exact evalWire_getD_range (hv1 A z) hi
+    have hr2_val (i : Nat) (hi : i < W) : evalWire A z r2.1 (r2.2.getD i 0) = OracleCircuit.lookup z (W + i) :=
+      evalWire_getD_range (hv2 A z) hi
+    have hr2_val6 (i : Nat) (hi : i < W) : evalWire A z r6.1 (r2.2.getD i 0) = OracleCircuit.lookup z (W + i) := by
       rw [evalWire_mono he26 (hr2_get i hi), hr2_val i hi]
     have hr4_ev : evalWire A z r8.1 r4.2 =
-        ((List.range (W - 1)).map fun i =>
-          !(OracleCircuit.lookup z (W + (i + 1)) && !OracleCircuit.lookup z (W + i))).all id := by
+        ((List.range (W - 1)).map fun i => !(OracleCircuit.lookup z (W + (i + 1)) && !OracleCircuit.lookup z (W + i))).all id := by
       rw [evalWire_mono he48 hw4, hv4 hlt3 A z, hv3 A z]
-      congr 1; refine List.map_congr_left fun i hi => ?_
-      have hiW : i + 1 < W := by have := List.mem_range.mp hi; omega
-      rw [hr2_val (i + 1) hiW, hr2_val i (by omega)]
+      congr 1; exact List.map_congr_left fun i hi => by
+        have hiW : i + 1 < W := by have := List.mem_range.mp hi; omega
+        rw [hr2_val (i + 1) hiW, hr2_val i (by omega)]
     rw [hv9 (Nat.lt_of_lt_of_le hw4 he48.length_le) hw8 A z, hr4_ev, hv8 hlt7 A z, hv7 A z]
     have hsim_run : ∀ (w : Word), w.length ≤ W → z.take w.length = w →
         (∀ i < W, OracleCircuit.lookup z (W + i) = decide (i < w.length)) →
         ∀ t ≤ T, evalWire A z r6.1 (accWires.getD t 0) =
-          decide (evalCode e_V A (pairWord x w) t = some true) := by
-      intro w hw_le hzw hact
-      set L₀ := w.length
-      have hst0_ev : wst₀.1.map (evalWire A z r4.1) = (List.range (Q + 1)).map (· == 0) := by
-        dsimp [wst₀, stateHot₀]
-        rw [List.range_succ_eq_map, List.map_cons, evalWire_one hg4]
-        congr 1
-        apply List.ext_getElem (by simp)
-        intro j hj1 hj2
-        simp [evalWire_zero hg4]
-      have hq_inv0 : SimTapeInv M T blank (evalTape A z r4.1 wst₀.2.2) := by
-        refine ⟨by simp [M], by simp [wst₀, qTape₀, evalTape], by simp [wst₀, qTape₀, evalTape], ?_, ?_⟩
-        · refine ⟨⟨[], 0, M, rfl, by simp [toActualTape, wst₀, qTape₀, evalTape, evalSym, evalWire_zero hg4, toSym]⟩,
-            by simp [toActualTape, wst₀, qTape₀, evalTape, evalSym, evalWire_zero hg4, toSym, blank],
-            ⟨[], 0, M, rfl, by simp [toActualTape, wst₀, qTape₀, evalTape, evalSym, evalWire_zero hg4, toSym]⟩⟩
-        · intro i _ hiM
-          simp [wst₀, qTape₀, evalTape, List.getD_eq_getElem?_getD, hiM, evalSym, evalWire_zero hg4, toSym]
-      have hinit_syms_ev : (initSyms.map (evalSym A z r4.1)).map toSym =
-          (pairWord x w).map some ++ List.replicate (W - L₀ + (T + 2)) none := by
-        have hp1 : (((pre.map fun b : Bool => ((1 : Nat), if b then (1 : Nat) else 0)).map
-            (evalSym A z r4.1)).map toSym) = pre.map some := by
-          rw [List.map_map, List.map_map]
-          refine List.map_congr_left fun b _ => ?_
-          cases b <;> simp [evalSym, evalWire_zero hg4, evalWire_one hg4, toSym]
-        have hp2 : ((((List.range W).map fun i => (r2.2.getD i 0, r1.2.getD i 0)).map
-            (evalSym A z r4.1)).map toSym) = w.map some ++ List.replicate (W - L₀) none := by
-          apply List.ext_getElem (by simp [L₀, hw_le])
-          intro i hi1 hi2
-          have hiW : i < W := by simp at hi1; omega
-          simp only [List.getElem_map, List.getElem_range]
-          have he1_i : evalWire A z r4.1 (r1.2.getD i 0) = OracleCircuit.lookup z i := hr1_val i hiW
-          have he2_i : evalWire A z r4.1 (r2.2.getD i 0) = decide (i < L₀) := by
-            rw [evalWire_mono he24 (hr2_get i hiW), hr2_val i hiW, hact i hiW]
-          by_cases hiL : i < L₀
-          · have hzi : OracleCircuit.lookup z i = w[i] := by
-              let ztk := z.take L₀
-              have htk : ztk[i]? = w[i]? := congrArg (·[i]?) hzw
-              have hiz : i < z.length := by omega
-              dsimp [ztk] at htk
-              rw [List.getElem?_take_of_lt hiL, List.getElem?_eq_getElem hiz,
-                List.getElem?_eq_getElem hiL] at htk
-              simpa [OracleCircuit.lookup, List.getElem?_eq_getElem hiz] using Option.some.inj htk
-            rw [List.getElem_append_left (by simpa [L₀] using hiL)]
-            simp [evalSym, ← List.getD_eq_getElem?_getD, he1_i, he2_i, hiL, hzi, toSym]
-          · rw [List.getElem_append_right (by simp [L₀]; omega)]
-            simp [evalSym, ← List.getD_eq_getElem?_getD, he1_i, he2_i, hiL, toSym]
-        have hp3 : (((List.replicate (T + 2) ((0 : Nat), (0 : Nat))).map
-            (evalSym A z r4.1)).map toSym) = List.replicate (T + 2) none := by
-          simp [evalSym, evalWire_zero hg4, toSym]
-        dsimp only [initSyms]
-        rw [List.map_append, List.map_append, List.map_append, List.map_append, hp1, hp2, hp3]
-        dsimp only [pre]
-        simp only [pairWord, List.map_append, List.replicate_add, List.append_assoc]
-      have hw_inv0 : SimTapeInv M T (BinaryMachine.initial (pairWord x w)).2 (evalTape A z r4.1 wst₀.2.1) := by
-        refine ⟨by simp [M], by simp [wst₀, wTape₀, evalTape],
-          by simp [wst₀, wTape₀, evalTape, hinit_len], ?_, ?_⟩
-        · have hne : (pairWord x w).map some ≠ [] := by simp [pairWord, OracleCircuit.unary]
-          rcases hpw : (pairWord x w).map some with _ | ⟨hd, tl⟩
-          · exact False.elim (hne hpw)
-          · have his : (initSyms.map (evalSym A z r4.1)).map toSym =
-                hd :: (tl ++ List.replicate (W - L₀ + (T + 2)) none) := by
-              simpa [hpw] using hinit_syms_ev
-            refine ⟨⟨[], 0, M, rfl, by simp [toActualTape, wst₀, wTape₀, evalTape, evalSym, evalWire_zero hg4, toSym]⟩, ?_, ?_⟩
-            · dsimp [BinaryMachine.initial, toActualTape, wst₀, wTape₀]
-              rw [hpw]; dsimp only [List.head?_cons, Option.getD_some]
-              cases his_raw : (initSyms : List WireSym) with
-              | nil => rw [his_raw] at hinit_len; simp at hinit_len
-              | cons s0 ss =>
-                  rw [his_raw] at his
-                  simp only [List.map_cons] at his
-                  exact (List.cons.inj his).1.symm
-            · dsimp [BinaryMachine.initial, toActualTape, wst₀, wTape₀]
-              rw [hpw]; dsimp only [List.tail_cons]
-              cases his_raw : (initSyms : List WireSym) with
-              | nil => rw [his_raw] at hinit_len; simp at hinit_len
-              | cons s0 ss =>
-                  rw [his_raw] at his
-                  simp only [List.map_cons] at his
-                  dsimp [evalTape]
-                  simp only [List.tail_cons, List.map_map, ← List.map_map (g := toSym) (f := evalSym A z r4.1),
-                    (List.cons.inj his).2]
-                  exact ⟨tl, 0, W - L₀ + (T + 2), by simp, rfl⟩
-        · intro i hlo hiM
-          constructor
-          · simp [wst₀, wTape₀, evalTape, List.getD_eq_getElem?_getD, hiM, evalSym, evalWire_zero hg4, toSym]
-          · dsimp [wst₀, wTape₀, evalTape]
-            have hi1 : i + 1 < initSyms.length := by rw [hinit_len]; omega
-            have htail_get : ∀ (xs : List WireSym) (h : i + 1 < xs.length),
-                (xs.tail.map (evalSym A z r4.1)).getD i blankSym2 = evalSym A z r4.1 (xs[i + 1]'h) := by
-              rintro (_ | ⟨s0, ss⟩) h
-              · simp at h
-              · have hss : i < ss.length := by simp at h; omega
-                simp [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hss]
-            rw [htail_get initSyms hi1]
-            have hge : ((pre.map fun b : Bool => ((1 : Nat), if b then (1 : Nat) else 0)) ++
-                (List.range W).map (fun j => (r2.2.getD j 0, r1.2.getD j 0))).length ≤ i + 1 := by
-              simp [M] at hlo ⊢; omega
-            have hget_rep : initSyms[i + 1] = (0, 0) := by
-              dsimp only [initSyms]
-              rw [List.getElem_append_right hge]
-              simp
-            rw [hget_rep]
-            simp [evalSym, evalWire_zero hg4, toSym]
-      have hwt0 : tapePresWeight (evalTape A z r4.1 wst₀.2.2) = 0 := by
-        have hcp : ∀ n, countPres (List.replicate n blankSym2) = 0 := by
-          intro n; induction n with
-          | zero => rfl
-          | succ n ih =>
-              rw [List.replicate_succ]
-              change 0 + countPres (List.replicate n blankSym2) = 0
-              rw [Nat.zero_add, ih]
-        have hrep : List.map (evalSym A z r4.1) (List.replicate M (0, 0)) = List.replicate M blankSym2 := by
-          simp [evalSym, evalWire_zero hg4, blankSym2]
-        simp [wst₀, qTape₀, evalTape, tapePresWeight, hrep, hcp, evalSym, evalWire_zero hg4]
-      obtain ⟨hq_T, hst_T, hw_T, hq_inv_T, _, hprev_T⟩ :=
-        hsem5 A z (initial (pairWord x w)) rfl hst0_ev hw_inv0 hq_inv0 hwt0
+          decide (evalCode e_V A (pairWord x w) t = some true) := fun w hw_le hzw hact => by
+      obtain ⟨hst0_ev, hw_inv0, hq_inv0, hwt0⟩ := initSimInv_of_wires (Q := Q) (W := W) (T := T) (M := M) x rfl hg4 r1.2 r2.2 A z w
+        hz_len hw_le hzw hr1_val fun i hi => by rw [evalWire_mono he24 (hr2_get i hi), hr2_val i hi, hact i hi]
+      obtain ⟨hq_T, hst_T, hw_T, hq_inv_T, _, hprev_T⟩ := hsem5 A z (initial (pairWord x w)) rfl hst0_ev hw_inv0 hq_inv0 hwt0
       intro t ht
       rcases Nat.lt_or_eq_of_le ht with hlt | rfl
       · have hlt' : t < r5.2.2.length := hlen5 ▸ hlt
-        rw [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt',
-          List.getElem?_eq_getElem hlt', Option.getD_some,
+        rw [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt', List.getElem?_eq_getElem hlt', Option.getD_some,
           evalWire_mono he6 (hlt5 _ (List.getElem_mem hlt'))]
-        have hp := hprev_T t hlt
-        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt', Option.getD_some] at hp
-        exact hp.trans rfl
-      · rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (hlen5 ▸ Nat.le_refl _),
-          hlen5, Nat.sub_self, List.getElem?_cons_zero, Option.getD_some,
-          hv6 A z (run p A T (initial (pairWord x w))).1 hq_T hst_T]
-        exact (simAcceptNow_eq_output p hw_T.2.2.2.1.2.1 hq_inv_T.2.2.2.1.2.1).trans rfl
+        have hp := hprev_T t hlt; rw [getD_lt hlt'] at hp; exact hp
+      · rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (hlen5 ▸ Nat.le_refl _), hlen5, Nat.sub_self,
+          List.getElem?_cons_zero, Option.getD_some, hv6 A z (run p A T (initial (pairWord x w))).1 hq_T hst_T]
+        exact simAcceptNow_eq_output p hw_T.2.2.2.1.2.1 hq_inv_T.2.2.2.1.2.1
     simp only [Bool.and_eq_true, List.all_map, List.all_eq_true, List.mem_range,
       List.any_map, List.any_eq_true, Function.comp_apply, id_eq]
     have hsel_eval (L L₀ : Nat) (hLW : L ≤ W) (hL0 : L₀ ≤ W)
         (hact_z : ∀ i < W, OracleCircuit.lookup z (W + i) = decide (i < L₀)) :
-        (if W = 0 then true
-         else if L = 0 then !evalWire A z r6.1 (r2.2.getD 0 0)
+        (if W = 0 then true else if L = 0 then !evalWire A z r6.1 (r2.2.getD 0 0)
          else if L < W then evalWire A z r6.1 (r2.2.getD (L - 1) 0) && !evalWire A z r6.1 (r2.2.getD L 0)
          else evalWire A z r6.1 (r2.2.getD (W - 1) 0)) = decide (L = L₀) := by
-      by_cases hW : W = 0
-      · simpa [hW] using selVal_eq_decide W L L₀ hLW hL0
-      · simp only [hW, ↓reduceIte]
-        by_cases h0 : L = 0
-        · simp only [h0, ↓reduceIte]
-          rw [hr2_val6 0 (by omega), hact_z 0 (by omega), ← h0]
-          simpa [hW, h0] using selVal_eq_decide W L L₀ hLW hL0
-        · simp only [h0, ↓reduceIte]
-          by_cases hlt : L < W
-          · simp only [hlt, ↓reduceIte]
-            rw [hr2_val6 (L - 1) (by omega), hr2_val6 L hlt,
-              hact_z (L - 1) (by omega), hact_z L hlt]
-            simpa [hW, h0, hlt] using selVal_eq_decide W L L₀ hLW hL0
-          · simp only [hlt, ↓reduceIte]
-            rw [hr2_val6 (W - 1) (by omega), hact_z (W - 1) (by omega)]
-            simpa [hW, h0, hlt] using selVal_eq_decide W L L₀ hLW hL0
+      have hs := selVal_eq_decide W L L₀ hLW hL0
+      by_cases hW : W = 0; · simpa only [hW, ↓reduceIte] using hs
+      simp only [hW, ↓reduceIte] at hs ⊢
+      by_cases h0 : L = 0; · simp only [h0, ↓reduceIte, hr2_val6 0 (by omega), hact_z 0 (by omega)] at hs ⊢; exact hs
+      simp only [h0, ↓reduceIte] at hs ⊢
+      by_cases hlt : L < W
+      · simp only [hlt, ↓reduceIte, hr2_val6 (L - 1) (by omega), hr2_val6 L hlt, hact_z (L - 1) (by omega), hact_z L hlt] at hs ⊢; exact hs
+      · simp only [hlt, ↓reduceIte, hr2_val6 (W - 1) (by omega), hact_z (W - 1) (by omega)] at hs ⊢; exact hs
     constructor
     · rintro ⟨hmono, L, hLW_lt, hsel, hacc_t⟩
       set actVals := (List.range W).map fun i => OracleCircuit.lookup z (W + i)
-      have hact_mono : ∀ i < actVals.length - 1, !(actVals.getD (i + 1) false && !actVals.getD i false) = true := by
-        intro i hi
-        have hiW : i < W - 1 := by simpa [actVals] using hi
+      obtain ⟨hL0_le_len, hact_char⟩ := mono_act_characterization actVals fun i hi => by
+        have hiW : i < W - 1 := by simp only [actVals, List.length_map, List.length_range] at hi; exact hi
         have hi1 : i + 1 < W := by omega
         have hi0 : i < W := by omega
-        simpa [actVals, List.getD_eq_getElem?_getD, List.getElem?_map,
-          List.getElem?_range hi1, List.getElem?_range hi0] using hmono i hiW
-      obtain ⟨hL0_le_len, hact_char⟩ := mono_act_characterization actVals hact_mono
+        have hm := hmono i hiW
+        simp only [actVals, List.getD_eq_getElem?_getD, List.getElem?_map,
+          List.getElem?_range hi1, List.getElem?_range hi0, Option.map_some, Option.getD_some]
+        simpa only [Bool.decide_eq_true] using hm
       set L₀ := (actVals.filter (· == true)).length
-      have hL0_le : L₀ ≤ W := by simpa [actVals] using hL0_le_len
-      have hact_z : ∀ i < W, OracleCircuit.lookup z (W + i) = decide (i < L₀) := by
-        intro i hi
-        have hc := hact_char i (by simpa [actVals] using hi)
-        simpa [actVals, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi] using hc
-      rw [hsel_eval L L₀ (by omega) hL0_le hact_z, decide_eq_true_eq] at hsel
-      subst hsel
+      have hL0_le : L₀ ≤ W := by simpa only [actVals, List.length_map, List.length_range] using hL0_le_len
+      have hact_z : ∀ i < W, OracleCircuit.lookup z (W + i) = decide (i < L₀) := fun i hi => by
+        simpa only [actVals, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi,
+          Option.map_some, Option.getD_some] using hact_char i (by simp only [actVals, List.length_map, List.length_range]; exact hi)
+      rw [hsel_eval L L₀ (by omega) hL0_le hact_z, decide_eq_true_eq] at hsel; subst hsel
       set w := z.take L₀
-      have hw_len : w.length = L₀ := by simp [w, hz_len]; omega
-      have htL0 : c_V * (P + L₀ + 1) ^ k_V ≤ T :=
-        Nat.mul_le_mul_left c_V (Nat.pow_le_pow_left (by omega) k_V)
-      have hev := hsim_run w (hw_len ▸ hL0_le) (by simp [w, hw_len]) (hw_len ▸ hact_z)
-        (c_V * (P + L₀ + 1) ^ k_V) htL0
+      have hw_len : w.length = L₀ := by simp only [w, List.length_take, hz_len]; omega
+      have hev := hsim_run w (hw_len ▸ hL0_le) (by simp only [w, hw_len]) (hw_len ▸ hact_z)
+        (c_V * (P + L₀ + 1) ^ k_V) (Nat.mul_le_mul_left c_V (Nat.pow_le_pow_left (by omega) k_V))
       rw [hev, decide_eq_true_eq] at hacc_t
-      have hpw_len : (pairWord x w).length + 1 = P + L₀ + 1 := by
-        rw [pairWord_length, hw_len, hP_eq]; omega
-      exact ⟨w, hw_len ▸ hL0_le, by simp [w, hw_len], hw_len ▸ hact_z, hpw_len ▸ hacc_t⟩
+      have hpw_len : (pairWord x w).length + 1 = P + L₀ + 1 := by rw [pairWord_length, hw_len, hP_eq]; omega
+      exact ⟨w, hw_len ▸ hL0_le, by simp only [w, hw_len], hw_len ▸ hact_z, hpw_len ▸ hacc_t⟩
     · rintro ⟨w, hw_le, hzw, hact_z, heval_true⟩
       set L₀ := w.length
-      refine ⟨?_, L₀, by omega, ?_, ?_⟩
-      · intro i hi
-        rw [hact_z (i + 1) (by omega), hact_z i (by omega)]
+      refine ⟨fun i hi => ?_, L₀, by omega, by rw [hsel_eval L₀ L₀ hw_le hw_le hact_z, decide_eq_true rfl], ?_⟩
+      · rw [hact_z (i + 1) (by omega), hact_z i (by omega)]
         by_cases h1 : i + 1 < L₀
-        · have h0 : i < L₀ := by omega
-          simp [h1, h0]
-        · simp [h1]
-      · rw [hsel_eval L₀ L₀ hw_le hw_le hact_z]; exact decide_eq_true rfl
-      · have htL0 : c_V * (P + L₀ + 1) ^ k_V ≤ T :=
-          Nat.mul_le_mul_left c_V (Nat.pow_le_pow_left (by omega) k_V)
-        rw [hsim_run w hw_le hzw hact_z (c_V * (P + L₀ + 1) ^ k_V) htL0]
-        have hpw_len : (pairWord x w).length + 1 = P + L₀ + 1 := by
-          rw [pairWord_length, hP_eq]; omega
-        rw [← hpw_len]
+        · simp only [h1, show i < L₀ by omega, decide_true, Bool.not_true, Bool.and_false, Bool.not_false]
+        · simp only [h1, decide_false, Bool.false_and, Bool.not_false]
+      · rw [hsim_run w hw_le hzw hact_z (c_V * (P + L₀ + 1) ^ k_V)
+          (Nat.mul_le_mul_left c_V (Nat.pow_le_pow_left (by omega) k_V))]
+        rw [← show (pairWord x w).length + 1 = P + L₀ + 1 by rw [pairWord_length, hP_eq]; omega]
         exact decide_eq_true heval_true
+
+attribute [local irreducible] compileVerifierTuple
 
 theorem compileOracleVerifier_wellFormed (e_V c_V k_V c_w k_w : Nat) (x : Word) :
     (compileOracleVerifier e_V c_V k_V c_w k_w x).WellFormed := by
@@ -2901,26 +2716,7 @@ theorem compileOracleVerifier_sat_iff (e_V c_V k_V c_w k_w : Nat) (A : Word → 
   set W := c_w * (x.length + 1) ^ k_w
   constructor
   · rintro ⟨z, hz, hev⟩
-    have hz' : z.length = 2 * W := by simpa [compileOracleVerifier, hvc, W] using hz
-    have hev' : evalWire A z (compileVerifierTuple (decodeProgram e_V).length
-        ((List.range (((decodeProgram e_V).length + 1) * 9)).map (isAcceptCell (decodeProgram e_V)))
-        ((List.range ((decodeProgram e_V).length + 1)).map fun target =>
-          (List.range (((decodeProgram e_V).length + 1) * 9)).map fun idx =>
-            cellLeadsToState (decodeProgram e_V) (idx / 9) ((idx % 9) / 3) (idx % 3) target)
-        ((List.range 10).map fun opIdx =>
-          (List.range (((decodeProgram e_V).length + 1) * 9)).map fun idx =>
-            cellHasOp (decodeProgram e_V) (idx / 9) ((idx % 9) / 3) (idx % 3) (opIdx + 1))
-        c_V k_V c_w k_w x).2.1
-        (compileVerifierTuple (decodeProgram e_V).length
-        ((List.range (((decodeProgram e_V).length + 1) * 9)).map (isAcceptCell (decodeProgram e_V)))
-        ((List.range ((decodeProgram e_V).length + 1)).map fun target =>
-          (List.range (((decodeProgram e_V).length + 1) * 9)).map fun idx =>
-            cellLeadsToState (decodeProgram e_V) (idx / 9) ((idx % 9) / 3) (idx % 3) target)
-        ((List.range 10).map fun opIdx =>
-          (List.range (((decodeProgram e_V).length + 1) * 9)).map fun idx =>
-            cellHasOp (decodeProgram e_V) (idx / 9) ((idx % 9) / 3) (idx % 3) (opIdx + 1))
-        c_V k_V c_w k_w x).2.2 = true := hev
-    obtain ⟨w, hw_le, _, _, heval_true⟩ := (hsem A z hz').mp hev'
+    obtain ⟨w, hw_le, _, _, heval_true⟩ := (hsem A z (by simpa only [compileOracleVerifier, hvc, W] using hz)).mp hev
     exact ⟨w, hw_le, heval_true⟩
   · rintro ⟨w, hw_le, heval_true⟩
     set L₀ := w.length
@@ -2968,7 +2764,7 @@ private theorem poly_mul {f g : Nat → Nat} {c₁ k₁ c₂ k₂ : Nat}
     (hf : ∀ n, f n ≤ c₁ * (n + 1) ^ k₁) (hg : ∀ n, g n ≤ c₂ * (n + 1) ^ k₂) :
     ∀ n, f n * g n ≤ (c₁ * c₂) * (n + 1) ^ (k₁ + k₂) := fun n => by
   calc f n * g n ≤ (c₁ * (n + 1) ^ k₁) * (c₂ * (n + 1) ^ k₂) := Nat.mul_le_mul (hf n) (hg n)
-    _ = (c₁ * c₂) * ((n + 1) ^ k₁ * (n + 1) ^ k₂) := by ring
+    _ = (c₁ * c₂) * ((n + 1) ^ k₁ * (n + 1) ^ k₂) := Nat.mul_mul_mul_comm _ _ _ _
     _ = (c₁ * c₂) * (n + 1) ^ (k₁ + k₂) := by rw [← Nat.pow_add]
 
 private theorem poly_pow {f : Nat → Nat} {c k d : Nat}
@@ -3033,22 +2829,10 @@ theorem compileOracleVerifier_size_bound (e_V c_V k_V c_w k_w : Nat) :
     rw [compileOracleVerifier]; dsimp only; exact hvc
   have henc_gates : (encodeGates (compileOracleVerifier e_V c_V k_V c_w k_w x).gates).length ≤
       fG x.length * (2 * fW x.length + (fT x.length + 2) * (fG x.length + 1) + 4) := by
-    let rawGs := (compileVerifierTuple (decodeProgram e_V).length
-      ((List.range (((decodeProgram e_V).length + 1) * 9)).map (isAcceptCell (decodeProgram e_V)))
-      ((List.range ((decodeProgram e_V).length + 1)).map fun target =>
-        (List.range (((decodeProgram e_V).length + 1) * 9)).map fun idx =>
-          cellLeadsToState (decodeProgram e_V) (idx / 9) ((idx % 9) / 3) (idx % 3) target)
-      ((List.range 10).map fun opIdx =>
-        (List.range (((decodeProgram e_V).length + 1) * 9)).map fun idx =>
-          cellHasOp (decodeProgram e_V) (idx / 9) ((idx % 9) / 3) (idx % 3) (opIdx + 1))
-      c_V k_V c_w k_w x).2.1
-    have hG_raw : rawGs.length ≤ fG x.length := by simpa [compileOracleVerifier, rawGs] using hG_le
-    have hg' : GoodBuilder (2 * fW x.length) (fT x.length) rawGs := by
-      simpa only [fT, fPW1, fW, hP_eq] using hg
-    change (encodeGates (rawGs.map toGate)).length ≤ _
-    refine le_trans (encodeGates_goodBuilder_le hg') (Nat.mul_le_mul hG_raw ?_)
-    have hm : (fT x.length + 2) * (rawGs.length + 1) ≤ (fT x.length + 2) * (fG x.length + 1) :=
-      Nat.mul_le_mul_left _ (by omega)
+    have hG_raw := hG_le; dsimp only [compileOracleVerifier] at hG_raw ⊢; rw [List.length_map] at hG_raw
+    refine le_trans (encodeGates_goodBuilder_le (vc := 2 * fW x.length) (R := fT x.length)
+      (by simpa only [fT, fPW1, fW, hP_eq] using hg)) (Nat.mul_le_mul hG_raw ?_)
+    have hm := Nat.mul_le_mul_left (fT x.length + 2) (Nat.add_le_add_right hG_raw 1)
     omega
   dsimp only [OracleCircuit.encode, fEnc]
   rw [List.length_append, List.length_append, List.length_append,
@@ -3170,6 +2954,8 @@ private theorem emitList_primrec {α β γ : Type*} [Primcodable α] [Primcodabl
     exact (Primrec.fst.comp r).pair
       (snoc_primrec (Primrec.snd.comp (Primrec.fst.comp Primrec.snd)) (Primrec.snd.comp r))).of_eq
     fun _ => rfl
+
+attribute [local irreducible] emitList
 
 private theorem emitSymMux_primrec :
     Primrec (fun p : List GateT × (Nat × (WireSym × WireSym)) => emitSymMux p.1 p.2.1 p.2.2.1 p.2.2.2) := by
@@ -3374,115 +3160,88 @@ private theorem emitOracleMux_primrec :
 
 attribute [local irreducible] emitOracleMux
 
+open Primrec in
 private theorem emitTableauStepFromTables_primrec (Q : Nat)
     (leadsTable : List (List Nat)) (opTable : List (List Bool)) :
     Primrec (fun p : Nat × (List GateT × WireState) =>
       emitTableauStepFromTables Q leadsTable opTable p.1 p.2.1 p.2.2) := by
+  let LDom := (List GateT × List Nat) × (Nat × Nat)
+  have hleads : Primrec (fun u : LDom =>
+      emitList u.1.1 (List.range (Q + 1)) fun g target =>
+        let rowModes := leadsTable.getD target []
+        let rt := emitList g (List.range ((Q + 1) * 9)) fun gC idx =>
+          let cellW := u.1.2.getD idx 0; let mode := rowModes.getD idx 0
+          if mode = 1 then emitAnd gC cellW 1 else if mode = 2 then emitAnd gC cellW u.2.2
+          else if mode = 3 then emitAnd gC cellW u.2.1 else emitAnd gC 0 0
+        emitAny rt.1 rt.2) :=
+    emitList_primrec (fst.comp fst) (const (List.range (Q + 1))) <| by
+      let SDom := LDom × (List GateT × Nat)
+      have hrt := emitList_primrec
+        (step := fun (q : SDom) (gC : List GateT) (idx : Nat) =>
+          let cellW := q.1.1.2.getD idx 0; let mode := (leadsTable.getD q.2.2 []).getD idx 0
+          if mode = 1 then emitAnd gC cellW 1 else if mode = 2 then emitAnd gC cellW q.1.2.2
+          else if mode = 3 then emitAnd gC cellW q.1.2.1 else emitAnd gC 0 0)
+        (fst.comp snd) (const (List.range ((Q + 1) * 9))) <| by
+        let IDom := SDom × (List GateT × Nat)
+        have hu : Primrec (fun v : IDom => v.1.1) := fst.comp fst
+        have ht : Primrec (fun v : IDom => v.1.2.2) := snd.comp (snd.comp fst)
+        have hi : Primrec (fun v : IDom => v.2.2) := snd.comp snd
+        have hg : Primrec (fun v : IDom => v.2.1) := fst.comp snd
+        have hcw := (list_getD 0).comp (snd.comp (fst.comp hu)) hi
+        have hmd := (list_getD 0).comp ((list_getD ([] : List Nat)).comp (const leadsTable) ht) hi
+        have ho := fst.comp (snd.comp hu); have hno := snd.comp (snd.comp hu)
+        exact (ite (Primrec.eq.comp hmd (const 1)) (emitAnd_primrec.comp (hg.pair (hcw.pair (const 1))))
+          (ite (Primrec.eq.comp hmd (const 2)) (emitAnd_primrec.comp (hg.pair (hcw.pair hno)))
+            (ite (Primrec.eq.comp hmd (const 3)) (emitAnd_primrec.comp (hg.pair (hcw.pair ho)))
+              (emitAnd_primrec.comp (hg.pair (const (0, 0))))))).of_eq fun _ => rfl
+      exact (emitAny_primrec.comp (fst.comp hrt) (snd.comp hrt)).of_eq fun _ => rfl
+  let ODom := List GateT × List Nat
+  have hops : Primrec (fun u : ODom =>
+      emitList u.1 (List.range 10) fun g opIdx =>
+        let rowOps := opTable.getD opIdx []
+        let rt := emitList g (List.range ((Q + 1) * 9)) fun gC idx =>
+          if rowOps.getD idx false then emitAnd gC (u.2.getD idx 0) 1 else emitAnd gC 0 0
+        emitAny rt.1 rt.2) :=
+    emitList_primrec fst (const (List.range 10)) <| by
+      let SDom := ODom × (List GateT × Nat)
+      have hrt := emitList_primrec
+        (step := fun (q : SDom) (gC : List GateT) (idx : Nat) =>
+          if (opTable.getD q.2.2 []).getD idx false then emitAnd gC (q.1.2.getD idx 0) 1 else emitAnd gC 0 0)
+        (fst.comp snd) (const (List.range ((Q + 1) * 9))) <| by
+        let IDom := SDom × (List GateT × Nat)
+        have hcw := (list_getD 0).comp (snd.comp (fst.comp (fst (α := SDom) (β := List GateT × Nat)))) (snd.comp snd)
+        have ht : Primrec (fun v : IDom => v.1.2.2) := snd.comp (snd.comp fst)
+        have hhas := (list_getD false).comp ((list_getD ([] : List Bool)).comp (const opTable) ht) (snd.comp snd)
+        have hg : Primrec (fun v : IDom => v.2.1) := fst.comp snd
+        exact (ite (Primrec.eq.comp hhas (const true))
+          (emitAnd_primrec.comp (hg.pair (hcw.pair (const 1))))
+          (emitAnd_primrec.comp (hg.pair (const (0, 0))))).of_eq fun _ => rfl
+      exact (emitAny_primrec.comp (fst.comp hrt) (snd.comp hrt)).of_eq fun _ => rfl
+  let PDom := (List GateT × List Nat) × (List Nat × (WireTape × WireTape))
+  have hpair : Primrec (fun u : PDom =>
+      let r8 := emitApplyTapeOps u.1.1 u.2.2.1
+        (u.1.2.getD 0 0) (u.1.2.getD 1 0) (u.1.2.getD 2 0) (u.1.2.getD 3 0) (u.1.2.getD 4 0)
+      let r9 := emitApplyTapeOps r8.1 u.2.2.2
+        (u.1.2.getD 5 0) (u.1.2.getD 6 0) (u.1.2.getD 7 0) (u.1.2.getD 8 0) (u.1.2.getD 9 0)
+      (r9.1, (u.2.1, (r8.2, r9.2)))) := by
+    have hop (k : Nat) := (list_getD 0).comp (snd.comp (fst (α := List GateT × List Nat) (β := List Nat × (WireTape × WireTape)))) (const k)
+    have hr8 := emitApplyTapeOps_primrec.comp ((fst.comp fst).pair ((fst.comp (snd.comp snd)).pair
+      ((hop 0).pair ((hop 1).pair ((hop 2).pair ((hop 3).pair (hop 4)))))))
+    have hr9 := emitApplyTapeOps_primrec.comp ((fst.comp hr8).pair ((snd.comp (snd.comp snd)).pair
+      ((hop 5).pair ((hop 6).pair ((hop 7).pair ((hop 8).pair (hop 9)))))))
+    exact ((fst.comp hr9).pair ((fst.comp snd).pair ((snd.comp hr8).pair (snd.comp hr9)))).of_eq fun _ => rfl
   let Dom := Nat × (List GateT × WireState)
-  have hgs : Primrec (fun p : Dom => p.2.1) := Primrec.fst.comp Primrec.snd
-  have hwst : Primrec (fun p : Dom => p.2.2) := Primrec.snd.comp Primrec.snd
-  have hst := Primrec.fst.comp hwst
-  have hwT := Primrec.fst.comp (Primrec.snd.comp hwst)
-  have hqT := Primrec.snd.comp (Primrec.snd.comp hwst)
-  have r1 := emitSymCodeMatches_primrec.comp hgs (Primrec.fst.comp (Primrec.snd.comp hwT))
-  have r2 := emitSymCodeMatches_primrec.comp (Primrec.fst.comp r1) (Primrec.fst.comp (Primrec.snd.comp hqT))
-  let f3 (p : Dom) :=
-    let a1 := emitSymCodeMatches p.2.1 p.2.2.2.1.2.1
-    let a2 := emitSymCodeMatches a1.1 p.2.2.2.2.2.1
-    emitCellGrid Q a2.1 p.2.2.1 a1.2 a2.2
-  have hr3 : Primrec f3 := ((emitCellGrid_primrec Q).comp
-    ((Primrec.fst.comp r2).pair (hst.pair ((Primrec.snd.comp r1).pair (Primrec.snd.comp r2))))).of_eq fun _ => rfl
-  let f4 (p : Dom) := emitOracleMux p.1 (f3 p).1 p.2.2.2.2
-  have hr4 : Primrec f4 := (emitOracleMux_primrec.comp (Primrec.fst.pair ((Primrec.fst.comp hr3).pair hqT))).of_eq fun _ => rfl
-  let f5 (p : Dom) := emitNot (f4 p).1 (f4 p).2
-  have hr5 : Primrec f5 := (emitNot_primrec.comp (Primrec.fst.comp hr4) (Primrec.snd.comp hr4)).of_eq fun _ => rfl
-  let f6 (p : Dom) := emitList (f5 p).1 (List.range (Q + 1)) fun g target =>
-    let rowModes := leadsTable.getD target []
-    let rt := emitList g (List.range ((Q + 1) * 9)) fun gC idx =>
-      let cellW := (f3 p).2.getD idx 0
-      let mode := rowModes.getD idx 0
-      if mode = 1 then emitAnd gC cellW 1
-      else if mode = 2 then emitAnd gC cellW (f5 p).2
-      else if mode = 3 then emitAnd gC cellW (f4 p).2
-      else emitAnd gC 0 0
-    emitAny rt.1 rt.2
-  have hr6 : Primrec f6 := emitList_primrec
-    (step := fun (p : Dom) (g : List GateT) (target : Nat) =>
-      let rowModes := leadsTable.getD target []
-      let rt := emitList g (List.range ((Q + 1) * 9)) fun gC idx =>
-        let cellW := (f3 p).2.getD idx 0
-        let mode := rowModes.getD idx 0
-        if mode = 1 then emitAnd gC cellW 1
-        else if mode = 2 then emitAnd gC cellW (f5 p).2
-        else if mode = 3 then emitAnd gC cellW (f4 p).2
-        else emitAnd gC 0 0
-      emitAny rt.1 rt.2)
-    (Primrec.fst.comp hr5) (Primrec.const (List.range (Q + 1))) <| by
-    let SDom := Dom × (List GateT × Nat)
-    have hrt := emitList_primrec
-      (step := fun (q : SDom) (gC : List GateT) (idx : Nat) =>
-        let cellW := (f3 q.1).2.getD idx 0
-        let mode := (leadsTable.getD q.2.2 []).getD idx 0
-        if mode = 1 then emitAnd gC cellW 1
-        else if mode = 2 then emitAnd gC cellW (f5 q.1).2
-        else if mode = 3 then emitAnd gC cellW (f4 q.1).2
-        else emitAnd gC 0 0)
-      (Primrec.fst.comp Primrec.snd) (Primrec.const (List.range ((Q + 1) * 9))) <| by
-      let IDom := SDom × (List GateT × Nat)
-      have houter : Primrec (fun u : IDom => u.1.1) := Primrec.fst.comp Primrec.fst
-      have htarget : Primrec (fun u : IDom => u.1.2.2) := Primrec.snd.comp (Primrec.snd.comp Primrec.fst)
-      have hidx : Primrec (fun u : IDom => u.2.2) := Primrec.snd.comp Primrec.snd
-      have hgC : Primrec (fun u : IDom => u.2.1) := Primrec.fst.comp Primrec.snd
-      have hcellW := (Primrec.list_getD 0).comp (Primrec.snd.comp (hr3.comp houter)) hidx
-      have hmode := (Primrec.list_getD 0).comp
-        ((Primrec.list_getD ([] : List Nat)).comp (Primrec.const leadsTable) htarget) hidx
-      have hoAns := Primrec.snd.comp (hr4.comp houter)
-      have hnoAns := Primrec.snd.comp (hr5.comp houter)
-      exact (Primrec.ite (Primrec.eq.comp hmode (Primrec.const 1))
-        (emitAnd_primrec.comp (hgC.pair (hcellW.pair (Primrec.const 1))))
-        (Primrec.ite (Primrec.eq.comp hmode (Primrec.const 2))
-          (emitAnd_primrec.comp (hgC.pair (hcellW.pair hnoAns)))
-          (Primrec.ite (Primrec.eq.comp hmode (Primrec.const 3))
-            (emitAnd_primrec.comp (hgC.pair (hcellW.pair hoAns)))
-            (emitAnd_primrec.comp (hgC.pair (Primrec.const (0, 0))))))).of_eq fun _ => rfl
-    exact (emitAny_primrec.comp (Primrec.fst.comp hrt) (Primrec.snd.comp hrt)).of_eq fun _ => rfl
-  let f7 (p : Dom) := emitList (f6 p).1 (List.range 10) fun g opIdx =>
-    let rowOps := opTable.getD opIdx []
-    let rt := emitList g (List.range ((Q + 1) * 9)) fun gC idx =>
-      if rowOps.getD idx false then emitAnd gC ((f3 p).2.getD idx 0) 1 else emitAnd gC 0 0
-    emitAny rt.1 rt.2
-  have hr7 : Primrec f7 := emitList_primrec
-    (step := fun (p : Dom) (g : List GateT) (opIdx : Nat) =>
-      let rowOps := opTable.getD opIdx []
-      let rt := emitList g (List.range ((Q + 1) * 9)) fun gC idx =>
-        if rowOps.getD idx false then emitAnd gC ((f3 p).2.getD idx 0) 1 else emitAnd gC 0 0
-      emitAny rt.1 rt.2)
-    (Primrec.fst.comp hr6) (Primrec.const (List.range 10)) <| by
-    let SDom := Dom × (List GateT × Nat)
-    have hrt := emitList_primrec
-      (step := fun (q : SDom) (gC : List GateT) (idx : Nat) =>
-        if (opTable.getD q.2.2 []).getD idx false then emitAnd gC ((f3 q.1).2.getD idx 0) 1 else emitAnd gC 0 0)
-      (Primrec.fst.comp Primrec.snd) (Primrec.const (List.range ((Q + 1) * 9))) <| by
-      let IDom := SDom × (List GateT × Nat)
-      have houter : Primrec (fun u : IDom => u.1.1) := Primrec.fst.comp Primrec.fst
-      have hopIdx : Primrec (fun u : IDom => u.1.2.2) := Primrec.snd.comp (Primrec.snd.comp Primrec.fst)
-      have hidx : Primrec (fun u : IDom => u.2.2) := Primrec.snd.comp Primrec.snd
-      have hgC : Primrec (fun u : IDom => u.2.1) := Primrec.fst.comp Primrec.snd
-      have hcellW := (Primrec.list_getD 0).comp (Primrec.snd.comp (hr3.comp houter)) hidx
-      have hhas := (Primrec.list_getD false).comp
-        ((Primrec.list_getD ([] : List Bool)).comp (Primrec.const opTable) hopIdx) hidx
-      exact (Primrec.ite (Primrec.eq.comp hhas (Primrec.const true))
-        (emitAnd_primrec.comp (hgC.pair (hcellW.pair (Primrec.const 1))))
-        (emitAnd_primrec.comp (hgC.pair (Primrec.const (0, 0))))).of_eq fun _ => rfl
-    exact (emitAny_primrec.comp (Primrec.fst.comp hrt) (Primrec.snd.comp hrt)).of_eq fun _ => rfl
-  have hopGet (k : Nat) := (Primrec.list_getD 0).comp (Primrec.snd.comp hr7) (Primrec.const k)
-  have r8 := emitApplyTapeOps_primrec.comp
-    ((Primrec.fst.comp hr7).pair (hwT.pair
-      ((hopGet 0).pair ((hopGet 1).pair ((hopGet 2).pair ((hopGet 3).pair (hopGet 4)))))))
-  have r9 := emitApplyTapeOps_primrec.comp
-    ((Primrec.fst.comp r8).pair (hqT.pair
-      ((hopGet 5).pair ((hopGet 6).pair ((hopGet 7).pair ((hopGet 8).pair (hopGet 9)))))))
-  exact ((Primrec.fst.comp r9).pair ((Primrec.snd.comp hr6).pair ((Primrec.snd.comp r8).pair (Primrec.snd.comp r9)))).of_eq fun _ => rfl
+  have hgs : Primrec (fun p : Dom => p.2.1) := fst.comp snd
+  have hwst : Primrec (fun p : Dom => p.2.2) := snd.comp snd
+  have hst := fst.comp hwst; have hwT := fst.comp (snd.comp hwst); have hqT := snd.comp (snd.comp hwst)
+  have r1 := emitSymCodeMatches_primrec.comp hgs (fst.comp (snd.comp hwT))
+  have r2 := emitSymCodeMatches_primrec.comp (fst.comp r1) (fst.comp (snd.comp hqT))
+  have hr3 := (emitCellGrid_primrec Q).comp ((fst.comp r2).pair (hst.pair ((snd.comp r1).pair (snd.comp r2))))
+  have hr4 := emitOracleMux_primrec.comp (fst.pair ((fst.comp hr3).pair hqT))
+  have hr5 := emitNot_primrec.comp (fst.comp hr4) (snd.comp hr4)
+  have hr6 := hleads.comp (((fst.comp hr5).pair (snd.comp hr3)).pair ((snd.comp hr4).pair (snd.comp hr5)))
+  have hr7 := hops.comp ((fst.comp hr6).pair (snd.comp hr3))
+  exact (hpair.comp (hr7.pair ((snd.comp hr6).pair (hwT.pair hqT)))).of_eq fun _ => rfl
 
 attribute [local irreducible] emitTableauStepFromTables
 
@@ -3554,11 +3313,11 @@ private theorem encodeGatesT_primrec : Primrec (fun gs : List GateT => encodeGat
           rw [List.foldl_cons, ih (pfx ++ encodeGateT g), encodeGateT_eq]
           simp [encodeGates, List.append_assoc]
 
+open Primrec in
 /-- The circuit encoding emitted by `compileOracleVerifier` is primitive recursive in `x`. -/
 theorem compileOracleVerifier_encode_primrec (e_V c_V k_V c_w k_w : Nat) :
     Primrec (fun x : Word => OracleCircuit.encode (compileOracleVerifier e_V c_V k_V c_w k_w x)) := by
-  let p := decodeProgram e_V
-  let Q := p.length
+  let p := decodeProgram e_V; let Q := p.length
   let accTable := (List.range ((Q + 1) * 9)).map (isAcceptCell p)
   let leadsTable := (List.range (Q + 1)).map fun target =>
     (List.range ((Q + 1) * 9)).map fun idx => cellLeadsToState p (idx / 9) ((idx % 9) / 3) (idx % 3) target
@@ -3570,150 +3329,88 @@ theorem compileOracleVerifier_encode_primrec (e_V c_V k_V c_w k_w : Nat) :
   let fT (x : Word) := c_V * (fP x + fW x + 1) ^ k_V
   let fM (x : Word) := fP x + fW x + fT x + 1
   let fvc (x : Word) := 2 * fW x
-  have hW : Primrec fW :=
-    Primrec.nat_mul.comp (Primrec.const c_w)
-      (ClockedDiagonal.pow_primrec.comp (Primrec.succ.comp Primrec.list_length) (Primrec.const k_w))
-  have hpre : Primrec fpre :=
-    Primrec.list_append.comp (OracleCircuit.unary_primrec.comp Primrec.list_length) Primrec.id
-  have hP : Primrec fP := Primrec.list_length.comp hpre
-  have hT : Primrec fT :=
-    Primrec.nat_mul.comp (Primrec.const c_V)
-      (ClockedDiagonal.pow_primrec.comp (Primrec.succ.comp (Primrec.nat_add.comp hP hW)) (Primrec.const k_V))
-  have hM : Primrec fM :=
-    Primrec.succ.comp (Primrec.nat_add.comp (Primrec.nat_add.comp hP hW) hT)
-  have hvc : Primrec fvc := Primrec.nat_mul.comp (Primrec.const 2) hW
+  have hW : Primrec fW := nat_mul.comp (const c_w) (ClockedDiagonal.pow_primrec.comp (succ.comp list_length) (const k_w))
+  have hpre : Primrec fpre := list_append.comp (OracleCircuit.unary_primrec.comp list_length) Primrec.id
+  have hP : Primrec fP := list_length.comp hpre
+  have hT : Primrec fT := nat_mul.comp (const c_V) (ClockedDiagonal.pow_primrec.comp (succ.comp (nat_add.comp hP hW)) (const k_V))
+  have hM : Primrec fM := succ.comp (nat_add.comp (nat_add.comp hP hW) hT)
+  have hvc : Primrec fvc := nat_mul.comp (const 2) hW
   let f1 (x : Word) := emitList baseGates (List.range (fW x)) (emitInput (fvc x))
-  have hr1 : Primrec f1 := emitList_primrec
-    (step := fun (x : Word) (g : List GateT) (i : Nat) => emitInput (fvc x) g i)
-    (Primrec.const baseGates) (Primrec.list_range.comp hW) <|
-    (emitInput_primrec.comp ((hvc.comp Primrec.fst).pair Primrec.snd)).of_eq fun _ => rfl
+  have hr1 : Primrec f1 := emitList_primrec (step := fun (x : Word) (g : List GateT) (i : Nat) => emitInput (fvc x) g i)
+    (const baseGates) (list_range.comp hW) ((emitInput_primrec.comp ((hvc.comp fst).pair snd)).of_eq fun _ => rfl)
   let f2 (x : Word) := emitList (f1 x).1 (List.range (fW x)) fun g i => emitInput (fvc x) g (fW x + i)
-  have hr2 : Primrec f2 := emitList_primrec
-    (step := fun (x : Word) (g : List GateT) (i : Nat) => emitInput (fvc x) g (fW x + i))
-    (Primrec.fst.comp hr1) (Primrec.list_range.comp hW) <|
-    (emitInput_primrec.comp
-      ((hvc.comp Primrec.fst).pair
-        ((Primrec.fst.comp Primrec.snd).pair
-          (Primrec.nat_add.comp (hW.comp Primrec.fst) (Primrec.snd.comp Primrec.snd))))).of_eq fun _ => rfl
-  let f3 (x : Word) := emitList (f2 x).1 (List.range (fW x - 1)) fun g i =>
-    let s1 := emitNot g ((f2 x).2.getD i 0)
-    let s2 := emitAnd s1.1 ((f2 x).2.getD (i + 1) 0) s1.2
-    emitNot s2.1 s2.2
-  have hr3 : Primrec f3 := emitList_primrec
-    (step := fun (x : Word) (g : List GateT) (i : Nat) =>
-      let s1 := emitNot g ((f2 x).2.getD i 0)
-      let s2 := emitAnd s1.1 ((f2 x).2.getD (i + 1) 0) s1.2
-      emitNot s2.1 s2.2)
-    (Primrec.fst.comp hr2)
-    (Primrec.list_range.comp (Primrec.nat_sub.comp hW (Primrec.const 1))) <| by
-    let SDom := Word × (List GateT × Nat)
-    have hr2_w : Primrec (fun q : SDom => (f2 q.1).2) := Primrec.snd.comp (hr2.comp Primrec.fst)
-    have hi : Primrec (fun q : SDom => q.2.2) := Primrec.snd.comp Primrec.snd
-    have u0 := (Primrec.list_getD 0).comp hr2_w hi
-    have u1 := (Primrec.list_getD 0).comp hr2_w (Primrec.succ.comp hi)
-    have s1 := emitNot_primrec.comp (Primrec.fst.comp Primrec.snd) u0
-    have s2 := emitAnd_primrec.comp ((Primrec.fst.comp s1).pair (u1.pair (Primrec.snd.comp s1)))
-    exact (emitNot_primrec.comp (Primrec.fst.comp s2) (Primrec.snd.comp s2)).of_eq fun _ => rfl
-  let f4 (x : Word) := emitAll (f3 x).1 (f3 x).2
-  have hr4 : Primrec f4 := emitAll_primrec.comp (Primrec.fst.comp hr3) (Primrec.snd.comp hr3)
+  have hr2 : Primrec f2 := emitList_primrec (step := fun (x : Word) (g : List GateT) (i : Nat) => emitInput (fvc x) g (fW x + i))
+    (fst.comp hr1) (list_range.comp hW)
+    ((emitInput_primrec.comp ((hvc.comp fst).pair ((fst.comp snd).pair (nat_add.comp (hW.comp fst) (snd.comp snd))))).of_eq fun _ => rfl)
+  let M3Dom := (List GateT × List Nat) × Nat
+  have hmono3 : Primrec (fun u : M3Dom => emitList u.1.1 (List.range (u.2 - 1)) fun g i =>
+      let s1 := emitNot g (u.1.2.getD i 0); let s2 := emitAnd s1.1 (u.1.2.getD (i + 1) 0) s1.2; emitNot s2.1 s2.2) :=
+    emitList_primrec (fst.comp fst) (list_range.comp (nat_sub.comp snd (const 1))) <| by
+      have hw := snd.comp (fst.comp (fst (α := M3Dom) (β := List GateT × Nat)))
+      have hi : Primrec (fun q : M3Dom × (List GateT × Nat) => q.2.2) := snd.comp snd
+      have s1 := emitNot_primrec.comp (fst.comp snd) ((list_getD 0).comp hw hi)
+      have s2 := emitAnd_primrec.comp ((fst.comp s1).pair (((list_getD 0).comp hw (succ.comp hi)).pair (snd.comp s1)))
+      exact (emitNot_primrec.comp (fst.comp s2) (snd.comp s2)).of_eq fun _ => rfl
+  have hr3 := hmono3.comp (hr2.pair hW)
+  have hr4 := emitAll_primrec.comp (fst.comp hr3) (snd.comp hr3)
   let fInit (x : Word) : List WireSym :=
     ((fpre x).map fun b => ((1 : Nat), if b then (1 : Nat) else 0)) ++
     ((List.range (fW x)).map fun i => ((f2 x).2.getD i 0, (f1 x).2.getD i 0)) ++
     List.replicate (fT x + 2) ((0 : Nat), (0 : Nat))
   have hinitSyms : Primrec fInit := by
     have hib : Primrec (fun q : Word × Bool => if q.2 then (1 : Nat) else 0) :=
-      Primrec.ite (Primrec.eq.comp Primrec.snd (Primrec.const true)) (Primrec.const 1) (Primrec.const 0)
-    have p1 := Primrec.list_map hpre ((Primrec.const (1 : Nat)).pair hib).to₂
-    have p2 := Primrec.list_map (Primrec.list_range.comp hW)
-      ((((Primrec.list_getD 0).comp (Primrec.snd.comp (hr2.comp Primrec.fst)) Primrec.snd).pair
-        ((Primrec.list_getD 0).comp (Primrec.snd.comp (hr1.comp Primrec.fst)) Primrec.snd))).to₂
-    have p3 := list_replicate_primrec (Primrec.nat_add.comp hT (Primrec.const 2)) (Primrec.const ((0 : Nat), (0 : Nat)))
-    exact Primrec.list_append.comp (Primrec.list_append.comp p1 p2) p3
-  have hrepM := list_replicate_primrec hM (Primrec.const ((0 : Nat), (0 : Nat)))
-  have hwTape0 := hrepM.pair
-    ((Primrec.option_getD.comp (Primrec.list_head?.comp hinitSyms) (Primrec.const ((0 : Nat), (0 : Nat)))).pair
-      (Primrec.list_tail.comp hinitSyms))
-  have hqTape0 := hrepM.pair ((Primrec.const ((0 : Nat), (0 : Nat))).pair hrepM)
-  let fwst0 (x : Word) : WireState :=
-    (1 :: List.replicate Q 0,
-      ((List.replicate (fM x) (0, 0), ((fInit x).head?.getD (0, 0), (fInit x).tail)),
-       (List.replicate (fM x) (0, 0), ((0, 0), List.replicate (fM x) (0, 0)))))
-  have hwst0 : Primrec fwst0 := (Primrec.const (1 :: List.replicate Q 0)).pair (hwTape0.pair hqTape0)
-  let f5 (x : Word) := ((tableauIterStep Q accTable leadsTable opTable (fT x))^[fT x]) ((f4 x).1, (fwst0 x, []))
-  have hr5 : Primrec f5 := Primrec.nat_iterate hT
-    ((Primrec.fst.comp hr4).pair (hwst0.pair (Primrec.const ([] : List Nat))))
-    ((tableauIterStep_primrec Q accTable leadsTable opTable).comp
-      ((hT.comp Primrec.fst).pair Primrec.snd)).to₂
-  have hwst5 := Primrec.fst.comp (Primrec.snd.comp hr5)
-  let f6 (x : Word) := emitAcceptFromTable Q accTable (f5 x).1 (f5 x).2.1.1 (f5 x).2.1.2.1.2.1 (f5 x).2.1.2.2.2.1
-  have hr6 : Primrec f6 := ((emitAcceptFromTable_primrec Q accTable).comp
-    ((Primrec.fst.comp hr5).pair
-      ((Primrec.fst.comp hwst5).pair
-        ((Primrec.fst.comp (Primrec.snd.comp (Primrec.fst.comp (Primrec.snd.comp hwst5)))).pair
-          (Primrec.fst.comp (Primrec.snd.comp (Primrec.snd.comp (Primrec.snd.comp hwst5)))))))).of_eq fun _ => rfl
-  let faccW (x : Word) := (f5 x).2.2 ++ [(f6 x).2]
-  have haccW : Primrec faccW := snoc_primrec (Primrec.snd.comp (Primrec.snd.comp hr5)) (Primrec.snd.comp hr6)
-  let f7 (x : Word) := emitList (f6 x).1 (List.range (fW x + 1)) fun g L =>
-    let rSel :=
-      if fW x = 0 then emitAnd g 1 1
-      else if L = 0 then emitNot g ((f2 x).2.getD 0 0)
-      else if L < fW x then
-        let gn := emitNot g ((f2 x).2.getD L 0)
-        emitAnd gn.1 ((f2 x).2.getD (L - 1) 0) gn.2
-      else emitAnd g ((f2 x).2.getD (fW x - 1) 0) 1
-    let tL := c_V * (fP x + L + 1) ^ k_V
-    emitAnd rSel.1 rSel.2 ((faccW x).getD tL 0)
-  have hr7 : Primrec f7 := emitList_primrec
-    (step := fun (x : Word) (g : List GateT) (L : Nat) =>
+      ite (Primrec.eq.comp snd (const true)) (const 1) (const 0)
+    have p1 := list_map hpre ((const (1 : Nat)).pair hib).to₂
+    have p2 := list_map (list_range.comp hW)
+      ((((list_getD 0).comp (snd.comp (hr2.comp fst)) snd).pair ((list_getD 0).comp (snd.comp (hr1.comp fst)) snd))).to₂
+    have p3 := list_replicate_primrec (nat_add.comp hT (const 2)) (const ((0 : Nat), (0 : Nat)))
+    exact list_append.comp (list_append.comp p1 p2) p3
+  have hrepM := list_replicate_primrec hM (const ((0 : Nat), (0 : Nat)))
+  have hwst0 := (const (1 :: List.replicate Q 0)).pair
+    ((hrepM.pair ((option_getD.comp (list_head?.comp hinitSyms) (const ((0 : Nat), (0 : Nat)))).pair (list_tail.comp hinitSyms))).pair
+      (hrepM.pair ((const ((0 : Nat), (0 : Nat))).pair hrepM)))
+  have hr5 := nat_iterate hT ((fst.comp hr4).pair (hwst0.pair (const ([] : List Nat))))
+    ((tableauIterStep_primrec Q accTable leadsTable opTable).comp ((hT.comp fst).pair snd)).to₂
+  have hwst5 := fst.comp (snd.comp hr5)
+  have hr6 := (emitAcceptFromTable_primrec Q accTable).comp ((fst.comp hr5).pair ((fst.comp hwst5).pair
+    ((fst.comp (snd.comp (fst.comp (snd.comp hwst5)))).pair (fst.comp (snd.comp (snd.comp (snd.comp hwst5)))))))
+  have haccW := snoc_primrec (snd.comp (snd.comp hr5)) (snd.comp hr6)
+  let S7Dom := (List GateT × (List Nat × List Nat)) × (Nat × Nat)
+  have hsel7 : Primrec (fun u : S7Dom => emitList u.1.1 (List.range (u.2.1 + 1)) fun g L =>
       let rSel :=
-        if fW x = 0 then emitAnd g 1 1
-        else if L = 0 then emitNot g ((f2 x).2.getD 0 0)
-        else if L < fW x then
-          let gn := emitNot g ((f2 x).2.getD L 0)
-          emitAnd gn.1 ((f2 x).2.getD (L - 1) 0) gn.2
-        else emitAnd g ((f2 x).2.getD (fW x - 1) 0) 1
-      let tL := c_V * (fP x + L + 1) ^ k_V
-      emitAnd rSel.1 rSel.2 ((faccW x).getD tL 0))
-    (Primrec.fst.comp hr6) (Primrec.list_range.comp (Primrec.succ.comp hW)) <| by
-    let SDom := Word × (List GateT × Nat)
-    have hWx : Primrec (fun q : SDom => fW q.1) := hW.comp Primrec.fst
-    have hPx : Primrec (fun q : SDom => fP q.1) := hP.comp Primrec.fst
-    have hr2_w : Primrec (fun q : SDom => (f2 q.1).2) := Primrec.snd.comp (hr2.comp Primrec.fst)
-    have hL : Primrec (fun q : SDom => q.2.2) := Primrec.snd.comp Primrec.snd
-    have hg : Primrec (fun q : SDom => q.2.1) := Primrec.fst.comp Primrec.snd
-    have bW0 := emitAnd_primrec.comp (hg.pair (Primrec.const (1, 1)))
-    have bL0 := emitNot_primrec.comp hg ((Primrec.list_getD 0).comp hr2_w (Primrec.const 0))
-    have gn := emitNot_primrec.comp hg ((Primrec.list_getD 0).comp hr2_w hL)
-    have bLt := emitAnd_primrec.comp
-      ((Primrec.fst.comp gn).pair
-        (((Primrec.list_getD 0).comp hr2_w (Primrec.nat_sub.comp hL (Primrec.const 1))).pair
-          (Primrec.snd.comp gn)))
-    have bEq := emitAnd_primrec.comp
-      (hg.pair (((Primrec.list_getD 0).comp hr2_w (Primrec.nat_sub.comp hWx (Primrec.const 1))).pair (Primrec.const 1)))
-    have rSel := Primrec.ite (Primrec.eq.comp hWx (Primrec.const 0)) bW0
-      (Primrec.ite (Primrec.eq.comp hL (Primrec.const 0)) bL0
-        (Primrec.ite (Primrec.nat_lt.comp hL hWx) bLt bEq))
-    have htL := Primrec.nat_mul.comp (Primrec.const c_V)
-      (ClockedDiagonal.pow_primrec.comp (Primrec.succ.comp (Primrec.nat_add.comp hPx hL)) (Primrec.const k_V))
-    have hacc_t := (Primrec.list_getD 0).comp (haccW.comp Primrec.fst) htL
-    exact (emitAnd_primrec.comp ((Primrec.fst.comp rSel).pair ((Primrec.snd.comp rSel).pair hacc_t))).of_eq
-      fun _ => rfl
-  have hr8 := emitAny_primrec.comp (Primrec.fst.comp hr7) (Primrec.snd.comp hr7)
-  have hr9 := emitAnd_primrec.comp ((Primrec.fst.comp hr8).pair ((Primrec.snd.comp hr4).pair (Primrec.snd.comp hr8)))
+        if u.2.1 = 0 then emitAnd g 1 1 else if L = 0 then emitNot g (u.1.2.1.getD 0 0)
+        else if L < u.2.1 then let gn := emitNot g (u.1.2.1.getD L 0); emitAnd gn.1 (u.1.2.1.getD (L - 1) 0) gn.2
+        else emitAnd g (u.1.2.1.getD (u.2.1 - 1) 0) 1
+      emitAnd rSel.1 rSel.2 (u.1.2.2.getD (c_V * (u.2.2 + L + 1) ^ k_V) 0)) :=
+    emitList_primrec (fst.comp fst) (list_range.comp (succ.comp (fst.comp snd))) <| by
+      let IDom := S7Dom × (List GateT × Nat)
+      have hWx : Primrec (fun q : IDom => q.1.2.1) := fst.comp (snd.comp fst)
+      have hPx : Primrec (fun q : IDom => q.1.2.2) := snd.comp (snd.comp fst)
+      have hr2w : Primrec (fun q : IDom => q.1.1.2.1) := fst.comp (snd.comp (fst.comp fst))
+      have hacc : Primrec (fun q : IDom => q.1.1.2.2) := snd.comp (snd.comp (fst.comp fst))
+      have hL : Primrec (fun q : IDom => q.2.2) := snd.comp snd
+      have hg : Primrec (fun q : IDom => q.2.1) := fst.comp snd
+      have gn := emitNot_primrec.comp hg ((list_getD 0).comp hr2w hL)
+      have rSel := ite (Primrec.eq.comp hWx (const 0)) (emitAnd_primrec.comp (hg.pair (const (1, 1))))
+        (ite (Primrec.eq.comp hL (const 0)) (emitNot_primrec.comp hg ((list_getD 0).comp hr2w (const 0)))
+          (ite (nat_lt.comp hL hWx)
+            (emitAnd_primrec.comp ((fst.comp gn).pair (((list_getD 0).comp hr2w (nat_sub.comp hL (const 1))).pair (snd.comp gn))))
+            (emitAnd_primrec.comp (hg.pair (((list_getD 0).comp hr2w (nat_sub.comp hWx (const 1))).pair (const 1))))))
+      have htL := nat_mul.comp (const c_V) (ClockedDiagonal.pow_primrec.comp (succ.comp (nat_add.comp hPx hL)) (const k_V))
+      exact (emitAnd_primrec.comp ((fst.comp rSel).pair ((snd.comp rSel).pair ((list_getD 0).comp hacc htL)))).of_eq fun _ => rfl
+  have hr7 := hsel7.comp (((fst.comp hr6).pair ((snd.comp hr2).pair haccW)).pair (hW.pair hP))
+  have hr8 := emitAny_primrec.comp (fst.comp hr7) (snd.comp hr7)
+  have hr9 := emitAnd_primrec.comp ((fst.comp hr8).pair ((snd.comp hr4).pair (snd.comp hr8)))
   have hTuple : Primrec (compileVerifierTuple Q accTable leadsTable opTable c_V k_V c_w k_w) :=
     (hvc.pair hr9).of_eq fun _ => rfl
   have hEncTuple : Primrec (fun t : Nat × (List GateT × Nat) =>
       OracleCircuit.unary t.1 ++ OracleCircuit.unary t.2.1.length ++ OracleCircuit.unary t.2.2 ++
         encodeGates (t.2.1.map toGate)) :=
-    Primrec.list_append.comp
-      (Primrec.list_append.comp
-        (Primrec.list_append.comp
-          (OracleCircuit.unary_primrec.comp Primrec.fst)
-          (OracleCircuit.unary_primrec.comp (Primrec.list_length.comp (Primrec.fst.comp Primrec.snd))))
-        (OracleCircuit.unary_primrec.comp (Primrec.snd.comp Primrec.snd)))
-      (encodeGatesT_primrec.comp (Primrec.fst.comp Primrec.snd))
+    list_append.comp (list_append.comp (list_append.comp
+      (OracleCircuit.unary_primrec.comp fst) (OracleCircuit.unary_primrec.comp (list_length.comp (fst.comp snd))))
+      (OracleCircuit.unary_primrec.comp (snd.comp snd))) (encodeGatesT_primrec.comp (fst.comp snd))
   exact (hEncTuple.comp hTuple).of_eq fun x => by
-    simp [compileOracleVerifier, OracleCircuit.encode, p, Q, accTable, leadsTable, opTable]
+    simp only [compileOracleVerifier, OracleCircuit.encode, List.length_map, p, Q, accTable, leadsTable, opTable]
 
 end PrimrecIrred
 

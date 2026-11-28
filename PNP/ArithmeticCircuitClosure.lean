@@ -6,8 +6,8 @@ import PNP.OneQueryTableFacts
 
 /-! Internalized oracle-circuit parser/evaluator, dyadic bitset closure oracle `B*`
 (`bstarVal1` / `bstarDef`), reserved-prefix finite extensions (`finiteBstarVal`),
-packet equation, fresh-block test-circuit characterization (`#67`), and uniform
-`Peano` linear-clock execution of `OneQueryCandidate.program e 0 0` (`#68`). -/
+packet equation, fresh-block test-circuit characterization, and uniform
+`Peano` linear-clock execution of `OneQueryCandidate.program e 0 0`. -/
 set_option maxHeartbeats 800000
 set_option linter.unusedSimpArgs false
 set_option linter.unnecessarySimpa false

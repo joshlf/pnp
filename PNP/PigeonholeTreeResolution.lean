@@ -36,7 +36,6 @@ Chokepoint 3 on both the `D1` (`OptimalProofSystems`) and `A1`/`A4` (`UniformSAT
      `chokepoint3_unconditional_synthesis`).
 -/
 
-set_option maxHeartbeats 1600000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 
@@ -367,15 +366,18 @@ private theorem length_eraseFirst_of_mem {α : Type} [DecidableEq α] {a : α} :
 
 /-- Constructive (`Classical.choice`-free) list pigeonhole length inequality. -/
 theorem nodup_length_le_of_subset {α : Type} [DecidableEq α] :
-    ∀ (l₁ l₂ : List α), l₁.Nodup → (∀ x ∈ l₁, x ∈ l₂) → l₁.length ≤ l₂.length
-  | [], _, _, _ => Nat.zero_le _
-  | x :: xs, l₂, hnd, hsub => by
+    ∀ (l₁ l₂ : List α), l₁.Nodup → (∀ x ∈ l₁, x ∈ l₂) → l₁.length ≤ l₂.length := by
+  intro l₁
+  induction l₁ with
+  | nil => intro _ _ _; exact Nat.zero_le _
+  | cons x xs ih =>
+      intro l₂ hnd hsub
       obtain ⟨hx_nmem, hxs_nd⟩ := List.nodup_cons.mp hnd
       have hx_in : x ∈ l₂ := hsub x List.mem_cons_self
-      have hxs_in : ∀ y ∈ xs, y ∈ eraseFirst x l₂ := fun y hy => by
-        have hne : y ≠ x := fun heq => hx_nmem (heq ▸ hy)
-        exact mem_eraseFirst_of_ne hne l₂ (hsub y (List.mem_cons_of_mem x hy))
-      have ih := nodup_length_le_of_subset xs (eraseFirst x l₂) hxs_nd hxs_in
+      have hxs_in : ∀ y ∈ xs, y ∈ eraseFirst x l₂ := fun y hy =>
+        mem_eraseFirst_of_ne (fun heq : y = x => hx_nmem (heq ▸ hy)) l₂
+          (hsub y (List.mem_cons_of_mem x hy))
+      have hih := ih (eraseFirst x l₂) hxs_nd hxs_in
       have hlen_erase := length_eraseFirst_of_mem l₂ hx_in
       simp only [List.length_cons]
       omega
@@ -891,7 +893,7 @@ def rawCNFToCNF (n : Nat) (cnf : RawCNF) : CNF n :=
 
 theorem encodeRawLit_eq {n : Nat} (l : RawLit) (h : l.1 < n) :
     encodeRawLit l = encodeBody (⟨⟨l.1, h⟩, l.2⟩ : Lit n).toFormula := by
-  cases hb : l.2 <;> simp [encodeRawLit, Lit.toFormula, encodeBody, hb]
+  cases hb : l.2 <;> simp only [encodeRawLit, Lit.toFormula, encodeBody, hb] <;> rfl
 
 theorem encodeRawClause_eq {n : Nat} (c : RawClause)
     (hc : c.all (fun l => decide (l.1 < n)) = true) :
@@ -1141,21 +1143,18 @@ private theorem foldl_proofDecStep_clause (c : RawClause) (ph n : Nat)
         List.singleton_append]
       have hdiv : (2 * l.1 + if l.2 then 1 else 0) / 2 = l.1 := by
         cases l.2
-        · simp
+        · simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero]; omega
         · simp only [↓reduceIte]; omega
       have hmod : decide ((2 * l.1 + if l.2 then 1 else 0) % 2 = 1) = l.2 := by
-        cases l.2 <;> simp
-      rcases hph with rfl | rfl
-      · change (List.map encLitTok ls).foldl proofDecStep
-            (1, n, ((2 * l.1 + if l.2 then 1 else 0) / 2,
+        cases l.2
+        · simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero, Nat.mul_mod_right]; rfl
+        · simp only [↓reduceIte, Nat.mul_add_mod_self_left]; rfl
+      rcases hph with rfl | rfl <;>
+        (change (List.map encLitTok ls).foldl proofDecStep
+            (_, n, ((2 * l.1 + if l.2 then 1 else 0) / 2,
               decide ((2 * l.1 + if l.2 then 1 else 0) % 2 = 1)) :: cur, cnfR, stR) = _
-        rw [hdiv, hmod]
-        exact ih (l :: cur)
-      · change (List.map encLitTok ls).foldl proofDecStep
-            (2, n, ((2 * l.1 + if l.2 then 1 else 0) / 2,
-              decide ((2 * l.1 + if l.2 then 1 else 0) % 2 = 1)) :: cur, cnfR, stR) = _
-        rw [hdiv, hmod]
-        exact ih (l :: cur)
+         rw [hdiv, hmod]
+         exact ih (l :: cur))
 
 theorem decodeProofWord_encodeProofWord (n : Nat) (cnf : RawCNF) (steps : List RawResStep)
     (hsteps : ∀ s ∈ steps, s.1 = false → s.2.1 = 0) :
@@ -1455,23 +1454,24 @@ private theorem primrec_list_mem {α β : Type} [Primcodable α] [Primcodable β
           cases b <;> simp only [Bool.false_or, Bool.true_or, hne, false_or]
 
 theorem checkTreeResProof_primrec : Primrec₂ checkTreeResProof := by
-  have h_and : ∀ {α : Type} [Primcodable α] (p q : α → Bool),
-      Primrec p → Primrec q → Primrec (fun x => p x && q x) := fun p q hp hq =>
+  have h_and : ∀ {α : Type} [Primcodable α] {p q : α → Bool},
+      Primrec p → Primrec q → Primrec (fun x => p x && q x) := fun {α _ p q} hp hq =>
     (Primrec.cond hp hq (Primrec.const false)).of_eq fun x => by cases p x <;> rfl
-  have h_or : ∀ {α : Type} [Primcodable α] (p q : α → Bool),
-      Primrec p → Primrec q → Primrec (fun x => p x || q x) := fun p q hp hq =>
+  have h_or : ∀ {α : Type} [Primcodable α] {p q : α → Bool},
+      Primrec p → Primrec q → Primrec (fun x => p x || q x) := fun {α _ p q} hp hq =>
     (Primrec.cond hp (Primrec.const true) hq).of_eq fun x => by cases p x <;> rfl
-  have h_not : ∀ {α : Type} [Primcodable α] (p : α → Bool),
-      Primrec p → Primrec (fun x => !p x) := fun p hp =>
+  have h_not : ∀ {α : Type} [Primcodable α] {p : α → Bool},
+      Primrec p → Primrec (fun x => !p x) := fun {α _ p} hp =>
     (Primrec.cond hp (Primrec.const false) (Primrec.const true)).of_eq fun x => by cases p x <;> rfl
   have hSubEx : Primrec (fun q : (RawClause × RawClause) × RawLit =>
       rawClauseSubExcept q.1.1 q.1.2 q.2) := by
     let Q := ((RawClause × RawClause) × RawLit) × RawLit
     exact (primrec_list_all (Primrec.fst.comp Primrec.fst)
-      (h_or (fun x : Q => decide (x.2 = x.1.2)) (fun x : Q => decide (x.2 ∈ x.1.1.2))
-        ((Primrec.eq.comp Primrec.snd (Primrec.snd.comp Primrec.fst)).decide)
-        (primrec_list_mem Primrec.snd (Primrec.snd.comp (Primrec.fst.comp Primrec.fst))))).of_eq
-      fun _ => rfl
+      (h_or
+        ((Primrec.eq.comp Primrec.snd (Primrec.snd.comp Primrec.fst)).decide :
+          Primrec (fun x : Q => decide (x.2 = x.1.2)))
+        (primrec_list_mem Primrec.snd (Primrec.snd.comp (Primrec.fst.comp Primrec.fst)) :
+          Primrec (fun x : Q => decide (x.2 ∈ x.1.1.2))))).of_eq fun _ => rfl
   have hStep : Primrec (fun p : (Nat × RawCNF) × ((List RawClause × Bool) × RawResStep) =>
       evalResRPNStep p.1.1 p.1.2 p.2.1 p.2.2) := by
     let P := (Nat × RawCNF) × ((List RawClause × Bool) × RawResStep)
@@ -1485,32 +1485,31 @@ theorem checkTreeResProof_primrec : Primrec₂ checkTreeResProof := by
     have hfail : Primrec (fun _ : P => (([] : List RawClause), false)) := Primrec.const ([], false)
     have hwfC : Primrec (fun p : P => p.2.2.2.2.all (fun l => decide (l.1 < p.1.1))) :=
       primrec_list_all pc ((Primrec.nat_lt.comp (Primrec.fst.comp Primrec.snd) (pn.comp Primrec.fst)).decide)
-    have hpush := Primrec.cond (h_and _ _ (primrec_list_mem pc pcnf) hwfC)
+    have hpush := Primrec.cond (h_and (primrec_list_mem pc pcnf) hwfC)
       ((Primrec.list_cons.comp pc pst1).pair (Primrec.const true)) hfail
-    have hres_branch := by
-      have hc2 := Primrec.option_getD.comp (Primrec.list_head?.comp pst1) (Primrec.const ([] : RawClause))
-      have htl1 := Primrec.list_tail.comp pst1
-      have hc1 := Primrec.option_getD.comp (Primrec.list_head?.comp htl1) (Primrec.const ([] : RawClause))
-      have hrest := Primrec.list_tail.comp htl1
-      have hlen2 := (Primrec.nat_le.comp (Primrec.const 2) (Primrec.list_length.comp pst1)).decide
-      have hvt := pv.pair (Primrec.const true)
-      have hvf := pv.pair (Primrec.const false)
-      have hok_res := h_and _ _
-        (h_and _ _ (h_and _ _ (primrec_list_mem hvt hc1) (primrec_list_mem hvf hc2))
-          (hSubEx.comp ((hc1.pair pc).pair hvt)))
-        (hSubEx.comp ((hc2.pair pc).pair hvf))
-      have hinner := Primrec.cond (h_and _ _ hlen2 hok_res)
-        ((Primrec.list_cons.comp pc hrest).pair (Primrec.const true)) hfail
-      exact Primrec.cond (h_and _ _ ((Primrec.nat_lt.comp pv pn).decide) hwfC) hinner hfail
-    refine (Primrec.cond (h_not _ pst2) hfail
-      (Primrec.cond (h_not _ pkind) hpush hres_branch)).of_eq fun p => ?_
+    have hc2 := Primrec.option_getD.comp (Primrec.list_head?.comp pst1) (Primrec.const ([] : RawClause))
+    have htl1 := Primrec.list_tail.comp pst1
+    have hc1 := Primrec.option_getD.comp (Primrec.list_head?.comp htl1) (Primrec.const ([] : RawClause))
+    have hrest := Primrec.list_tail.comp htl1
+    have hlen2 := (Primrec.nat_le.comp (Primrec.const 2) (Primrec.list_length.comp pst1)).decide
+    have hvt := pv.pair (Primrec.const true)
+    have hvf := pv.pair (Primrec.const false)
+    have hok_res := h_and
+      (h_and (h_and (primrec_list_mem hvt hc1) (primrec_list_mem hvf hc2))
+        (hSubEx.comp ((hc1.pair pc).pair hvt)))
+      (hSubEx.comp ((hc2.pair pc).pair hvf))
+    have hinner := Primrec.cond (h_and hlen2 hok_res)
+      ((Primrec.list_cons.comp pc hrest).pair (Primrec.const true)) hfail
+    have hres_branch := Primrec.cond (h_and ((Primrec.nat_lt.comp pv pn).decide) hwfC) hinner hfail
+    refine (Primrec.cond (h_not pst2) hfail
+      (Primrec.cond (h_not pkind) hpush hres_branch)).of_eq fun p => ?_
     rcases p with ⟨⟨n, cnf⟩, ⟨⟨stk, ok⟩, ⟨kind, v, c⟩⟩⟩
     cases ok <;> cases kind
     · rfl
     · rfl
     · simp only [evalResRPNStep, Bool.not_true, Bool.false_eq_true, Bool.cond_false, Bool.not_false,
         Bool.cond_true, ↓reduceIte]
-      cases h : decide (c ∈ cnf) && c.all (fun l => decide (l.1 < n)) <;> rfl
+      cases _ : decide (c ∈ cnf) && c.all (fun l => decide (l.1 < n)) <;> rfl
     · simp only [evalResRPNStep, Bool.not_true, Bool.false_eq_true, Bool.cond_false, ↓reduceIte]
       cases decide (v < n) && c.all (fun l => decide (l.1 < n)) with
       | false => rfl
@@ -1523,13 +1522,13 @@ theorem checkTreeResProof_primrec : Primrec₂ checkTreeResProof := by
               | cons c1 rest =>
                   dsimp only [evalResRPNStep]
                   simp only [Bool.not_true, Bool.false_eq_true, Bool.cond_false, Bool.cond_eq_ite,
-                    ↓reduceIte, List.length_cons, show 2 ≤ rest.length + 1 + 1 by omega, decide_true,
+                    ↓reduceIte, List.length_cons, Nat.le_add_left 2 rest.length, decide_true,
                     Bool.true_and]
                   rfl
   have hCheckRes : Primrec (fun a : Nat × (RawCNF × List RawResStep) => checkResRPN a.1 a.2.1 a.2.2) := by
     have hfold := Primrec.list_foldl (Primrec.snd.comp Primrec.snd) (Primrec.const ([], true))
       (hStep.comp (((Primrec.fst.pair (Primrec.fst.comp Primrec.snd)).comp Primrec.fst).pair Primrec.snd)).to₂
-    exact (h_and _ _ (Primrec.snd.comp hfold)
+    exact (h_and (Primrec.snd.comp hfold)
       ((Primrec.eq.comp (Primrec.fst.comp hfold) (Primrec.const [[]])).decide)).of_eq fun _ => rfl
   have hCheckRaw : Primrec (fun a : Word × ((Nat × RawCNF) × List RawResStep) =>
       checkTreeResRaw a.1 a.2.1.1 a.2.1.2 a.2.2) := by
@@ -1539,7 +1538,7 @@ theorem checkTreeResProof_primrec : Primrec₂ checkTreeResProof := by
     have hwfAll := primrec_list_all pcnf
       (primrec_list_all Primrec.snd ((Primrec.nat_lt.comp (Primrec.fst.comp Primrec.snd) (pn.comp (Primrec.fst.comp Primrec.fst))).decide))
     have heqX := (Primrec.eq.comp (encodeRawCNF_primrec.comp pn pcnf) (Primrec.fst : Primrec (fun a : A => a.1))).decide
-    exact (h_and _ _ (h_and _ _ hwfAll heqX)
+    exact (h_and (h_and hwfAll heqX)
       (hCheckRes.comp (pn.pair (pcnf.pair (Primrec.snd.comp Primrec.snd))))).of_eq fun _ => rfl
   have hdecUnary : Primrec decodeUnaryTokens := by
     have hstep : Primrec (fun p : (Nat × List Nat) × Bool => unaryTokStep p.1 p.2) :=
@@ -1626,19 +1625,19 @@ theorem prover_delayer_dpll_lower_bound {n : Nat} {cnf : CNF n}
           rw [hfalse] at hno; cases hno
   | branch v l r ihL ihR =>
       cases hpot : D.pot s with
-      | zero => exact Nat.le_trans (by decide) ((DPLLTree.branch v l r).one_le_leaves)
+      | zero => exact (DPLLTree.branch v l r).one_le_leaves
       | succ k =>
           simp only [DPLLTree.isValid, Bool.and_eq_true, Option.isNone_iff_eq_none] at ht
           obtain ⟨⟨hnone, hlv⟩, hrv⟩ := ht
           rcases D.move s hs (by omega) v hnone with
             ⟨s₀, hs₀, ha₀, hp₀⟩ | ⟨s₁, hs₁, ha₁, hp₁⟩ | ⟨s₀, s₁, hs₀, hs₁, ha₀, ha₁, hp₀, hp₁⟩
           · have ih := ihL s₀ hs₀ (ha₀ ▸ hlv)
-            have hpow := Nat.pow_le_pow_right (by decide : 0 < 2) (by omega : D.pot s ≤ D.pot s₀)
+            have hpow := Nat.pow_le_pow_right Nat.zero_lt_two (by omega : D.pot s ≤ D.pot s₀)
             rw [hpot] at hpow
             have hsum : 2 ^ (k + 1) ≤ l.leaves := Nat.le_trans hpow ih
             simp only [DPLLTree.leaves]; omega
           · have ih := ihR s₁ hs₁ (ha₁ ▸ hrv)
-            have hpow := Nat.pow_le_pow_right (by decide : 0 < 2) (by omega : D.pot s ≤ D.pot s₁)
+            have hpow := Nat.pow_le_pow_right Nat.zero_lt_two (by omega : D.pot s ≤ D.pot s₁)
             rw [hpot] at hpow
             have hsum : 2 ^ (k + 1) ≤ r.leaves := Nat.le_trans hpow ih
             simp only [DPLLTree.leaves]; omega
@@ -1646,8 +1645,8 @@ theorem prover_delayer_dpll_lower_bound {n : Nat} {cnf : CNF n}
             have ih₁ := ihR s₁ hs₁ (ha₁ ▸ hrv)
             have hk₀ : k ≤ D.pot s₀ := by omega
             have hk₁ : k ≤ D.pot s₁ := by omega
-            have hp0 := Nat.le_trans (Nat.pow_le_pow_right (by decide : 0 < 2) hk₀) ih₀
-            have hp1 := Nat.le_trans (Nat.pow_le_pow_right (by decide : 0 < 2) hk₁) ih₁
+            have hp0 := Nat.le_trans (Nat.pow_le_pow_right Nat.zero_lt_two hk₀) ih₀
+            have hp1 := Nat.le_trans (Nat.pow_le_pow_right Nat.zero_lt_two hk₁) ih₁
             have hsucc : 2 ^ D.pot s = 2 ^ k + 2 ^ k := by
               rw [hpot, Nat.pow_succ]; omega
             simp only [DPLLTree.leaves]; omega
@@ -1733,18 +1732,14 @@ def phpDelayer (n : Nat) : DelayerStrategy (phpCNF n) where
       refine ⟨?_, ?_, ?_, ?_⟩
       · intro a b₁ b₂ hb₁ hb₂
         dsimp only at hb₁ hb₂
-        match decEq (phpVar n a b₁) v, decEq (phpVar n a b₂) v with
-        | isTrue e₁, _ => rw [e₁, assignSet_self] at hb₁; cases hb₁
-        | _, isTrue e₂ => rw [e₂, assignSet_self] at hb₂; cases hb₂
-        | isFalse e₁, isFalse e₂ =>
-            rw [assignSet_ne _ e₁] at hb₁; rw [assignSet_ne _ e₂] at hb₂; exact hrow a b₁ b₂ hb₁ hb₂
+        have hne₁ : phpVar n a b₁ ≠ v := fun heq => by rw [heq, assignSet_self] at hb₁; cases hb₁
+        have hne₂ : phpVar n a b₂ ≠ v := fun heq => by rw [heq, assignSet_self] at hb₂; cases hb₂
+        rw [assignSet_ne _ hne₁] at hb₁; rw [assignSet_ne _ hne₂] at hb₂; exact hrow a b₁ b₂ hb₁ hb₂
       · intro a₁ a₂ b ha₁ ha₂
         dsimp only at ha₁ ha₂
-        match decEq (phpVar n a₁ b) v, decEq (phpVar n a₂ b) v with
-        | isTrue e₁, _ => rw [e₁, assignSet_self] at ha₁; cases ha₁
-        | _, isTrue e₂ => rw [e₂, assignSet_self] at ha₂; cases ha₂
-        | isFalse e₁, isFalse e₂ =>
-            rw [assignSet_ne _ e₁] at ha₁; rw [assignSet_ne _ e₂] at ha₂; exact hcol a₁ a₂ b ha₁ ha₂
+        have hne₁ : phpVar n a₁ b ≠ v := fun heq => by rw [heq, assignSet_self] at ha₁; cases ha₁
+        have hne₂ : phpVar n a₂ b ≠ v := fun heq => by rw [heq, assignSet_self] at ha₂; cases ha₂
+        rw [assignSet_ne _ hne₁] at ha₁; rw [assignSet_ne _ hne₂] at ha₂; exact hcol a₁ a₂ b ha₁ ha₂
       · intro a b hab
         dsimp only at hab
         have hne : phpVar n a b ≠ v := by
@@ -1753,17 +1748,15 @@ def phpDelayer (n : Nat) : DelayerStrategy (phpCNF n) where
         exact hsub _ (htrue_in a b hab)
       · intro a b hab
         dsimp only at hab ⊢
-        match decEq (phpVar n a b) v with
-        | isTrue e =>
-            rw [← hv_eq] at e
-            obtain ⟨rfl, rfl⟩ := phpVar_inj e
-            exact hcov_new
-        | isFalse e =>
-            rw [assignSet_ne _ e] at hab
-            rcases hfalse_cov a b hab with hsp | ⟨b', hb'⟩ | ⟨a', ha'⟩
-            · exact Or.inl (hsub _ hsp)
-            · exact Or.inr (Or.inl ⟨b', hpres false a b' hb'⟩)
-            · exact Or.inr (Or.inr ⟨a', hpres false a' b ha'⟩)
+        by_cases e : phpVar n a b = v
+        · rw [← hv_eq] at e
+          obtain ⟨rfl, rfl⟩ := phpVar_inj e
+          exact hcov_new
+        · rw [assignSet_ne _ e] at hab
+          rcases hfalse_cov a b hab with hsp | ⟨b', hb'⟩ | ⟨a', ha'⟩
+          · exact Or.inl (hsub _ hsp)
+          · exact Or.inr (Or.inl ⟨b', hpres false a b' hb'⟩)
+          · exact Or.inr (Or.inr ⟨a', hpres false a' b ha'⟩)
     cases hpm : (List.finRange n).find? (fun j' => s.assign (phpVar n i j') == some true) with
     | some b' =>
         have hb' : s.assign (phpVar n i b') = some true :=
@@ -1797,33 +1790,31 @@ def phpDelayer (n : Nat) : DelayerStrategy (phpCNF n) where
               refine ⟨?_, ?_, ?_, ?_⟩
               · intro a b₁ b₂ hb₁ hb₂
                 dsimp only [s₁] at hb₁ hb₂
-                match decEq (phpVar n a b₁) v, decEq (phpVar n a b₂) v with
-                | isTrue e₁, isTrue e₂ => rw [← e₁] at e₂; exact (phpVar_inj e₂).2.symm
-                | isTrue e₁, isFalse e₂ =>
-                    rw [← hv_eq] at e₁; obtain ⟨rfl, rfl⟩ := phpVar_inj e₁
+                by_cases e₁ : phpVar n a b₁ = v
+                · by_cases e₂ : phpVar n a b₂ = v
+                  · rw [← e₁] at e₂; exact (phpVar_inj e₂).2.symm
+                  · rw [← hv_eq] at e₁; obtain ⟨rfl, rfl⟩ := phpVar_inj e₁
                     rw [assignSet_ne _ e₂] at hb₂; exact False.elim (hnpm ⟨b₂, hb₂⟩)
-                | isFalse e₁, isTrue e₂ =>
-                    rw [← hv_eq] at e₂; obtain ⟨rfl, rfl⟩ := phpVar_inj e₂
+                · by_cases e₂ : phpVar n a b₂ = v
+                  · rw [← hv_eq] at e₂; obtain ⟨rfl, rfl⟩ := phpVar_inj e₂
                     rw [assignSet_ne _ e₁] at hb₁; exact False.elim (hnpm ⟨b₁, hb₁⟩)
-                | isFalse e₁, isFalse e₂ =>
-                    rw [assignSet_ne _ e₁] at hb₁; rw [assignSet_ne _ e₂] at hb₂; exact hrow a b₁ b₂ hb₁ hb₂
+                  · rw [assignSet_ne _ e₁] at hb₁; rw [assignSet_ne _ e₂] at hb₂; exact hrow a b₁ b₂ hb₁ hb₂
               · intro a₁ a₂ b ha₁ ha₂
                 dsimp only [s₁] at ha₁ ha₂
-                match decEq (phpVar n a₁ b) v, decEq (phpVar n a₂ b) v with
-                | isTrue e₁, isTrue e₂ => rw [← e₁] at e₂; exact (phpVar_inj e₂).1.symm
-                | isTrue e₁, isFalse e₂ =>
-                    rw [← hv_eq] at e₁; obtain ⟨rfl, rfl⟩ := phpVar_inj e₁
+                by_cases e₁ : phpVar n a₁ b = v
+                · by_cases e₂ : phpVar n a₂ b = v
+                  · rw [← e₁] at e₂; exact (phpVar_inj e₂).1.symm
+                  · rw [← hv_eq] at e₁; obtain ⟨rfl, rfl⟩ := phpVar_inj e₁
                     rw [assignSet_ne _ e₂] at ha₂; exact False.elim (hnhu ⟨a₂, ha₂⟩)
-                | isFalse e₁, isTrue e₂ =>
-                    rw [← hv_eq] at e₂; obtain ⟨rfl, rfl⟩ := phpVar_inj e₂
+                · by_cases e₂ : phpVar n a₂ b = v
+                  · rw [← hv_eq] at e₂; obtain ⟨rfl, rfl⟩ := phpVar_inj e₂
                     rw [assignSet_ne _ e₁] at ha₁; exact False.elim (hnhu ⟨a₁, ha₁⟩)
-                | isFalse e₁, isFalse e₂ =>
-                    rw [assignSet_ne _ e₁] at ha₁; rw [assignSet_ne _ e₂] at ha₂; exact hcol a₁ a₂ b ha₁ ha₂
+                  · rw [assignSet_ne _ e₁] at ha₁; rw [assignSet_ne _ e₂] at ha₂; exact hcol a₁ a₂ b ha₁ ha₂
               · intro a b hab
                 dsimp only [s₁] at hab ⊢
-                match decEq (phpVar n a b) v with
-                | isTrue e => rw [← hv_eq] at e; obtain ⟨rfl, rfl⟩ := phpVar_inj e; exact List.mem_cons_self
-                | isFalse e => rw [assignSet_ne _ e] at hab; exact List.mem_cons_of_mem _ (htrue_in a b hab)
+                by_cases e : phpVar n a b = v
+                · rw [← hv_eq] at e; obtain ⟨rfl, rfl⟩ := phpVar_inj e; exact List.mem_cons_self
+                · rw [assignSet_ne _ e] at hab; exact List.mem_cons_of_mem _ (htrue_in a b hab)
               · intro a b hab
                 dsimp only [s₁] at hab ⊢
                 have hne : phpVar n a b ≠ v := by intro heq; rw [heq, assignSet_self] at hab; cases hab
@@ -1848,7 +1839,7 @@ theorem php_dpll_exp_lower_bound (n : Nat) (d : DPLLTree ((n + 1) * n))
      (fun _ _ h => by cases h)⟩
   have hge := prover_delayer_dpll_lower_bound (phpDelayer n) d s₀ hs₀ hd
   simp only [phpDelayer, s₀, List.length_nil, Nat.sub_zero] at hge
-  exact ⟨hge, Nat.le_trans (Nat.pow_le_pow_right (by decide) (Nat.div_le_self n 2)) hge⟩
+  exact ⟨hge, Nat.le_trans (Nat.pow_le_pow_right Nat.zero_lt_two (Nat.div_le_self n 2)) hge⟩
 
 /-- **Exponential Tree-Resolution Lower Bound for `PHP(n + 1, n)` (`H8a`):**
 Every valid Tree-Like Resolution refutation of `phpCNF n` has `≥ 2 ^ n` (and `≥ 2 ^ (n / 2)`)
@@ -2053,6 +2044,20 @@ theorem wordsInRange_bounds {N₀ M : Nat} {xs : Word} (h : xs ∈ wordsInRange 
   rw [mem_wordsOfLen_iff] at hmem
   omega
 
+private theorem find_wordsInRange_or_all_false (P : Word → Bool) (N₀ M : Nat) :
+    (∃ xs, N₀ ≤ xs.length ∧ xs.length ≤ M ∧ P xs = true) ∨
+      (∀ xs, N₀ ≤ xs.length → xs.length ≤ M → P xs = false) := by
+  cases hf : (wordsInRange N₀ M).find? P with
+  | some xs =>
+      have hb := wordsInRange_bounds (List.mem_of_find?_eq_some hf)
+      exact Or.inl ⟨xs, hb.1, hb.2, List.find?_some hf⟩
+  | none =>
+      refine Or.inr fun xs hge hle => ?_
+      have hf' := List.find?_eq_none.mp hf xs (mem_wordsInRange hge hle)
+      cases hres : P xs with
+      | false => rfl
+      | true => exact absurd hres hf'
+
 /-- **Unconditional `H8b` Main Theorem (`linear_and_const_clocked_infinite_local_defects`):**
 For EVERY candidate `w : Nat` with clock exponent `k ≤ 1` (`k = 0` constant-time or `k = 1`
 linear-time `BinaryMachine`) and EVERY length threshold `N₀ : Nat`, we construct (`[propext, Quot.sound]`)
@@ -2106,21 +2111,14 @@ theorem linear_and_const_clocked_infinite_local_defects (w : Nat) (hk : defectEx
   let B := Nat.log2 (p.length + 1) + 1
   let m := 4 * c * B + 4 * N₀ + 36
   let M := 4 * N₀ + 10 + 10 * m ^ 2
-  cases hf : (wordsInRange N₀ M).find? (fun xs => hasLocalDefect w xs) with
-  | some xs =>
-      have hmem := List.mem_of_find?_eq_some hf
-      have hdef : hasLocalDefect w xs = true := List.find?_some hf
-      exact ⟨xs, (wordsInRange_bounds hmem).1, hdef, defectCandidates_length_le_three xs,
+  cases find_wordsInRange_or_all_false (hasLocalDefect w) N₀ M with
+  | inl h =>
+      rcases h with ⟨xs, hge, _, hdef⟩
+      exact ⟨xs, hge, hdef, defectCandidates_length_le_three xs,
         defect_yields_explicit_counterexample hdef,
         gst_self_reduction_refuter ⟨xs, rfl, hdef⟩⟩
-  | none =>
+  | inr hno =>
       exfalso
-      have hno : ∀ xs : Word, N₀ ≤ xs.length → xs.length ≤ M → hasLocalDefect w xs = false := by
-        intro xs hge hle
-        have hf' := List.find?_eq_none.mp hf xs (mem_wordsInRange hge hle)
-        cases hres : hasLocalDefect w xs with
-        | false => rfl
-        | true => exact absurd hres hf'
       have hm30 : 30 ≤ m := by dsimp only [m]; omega
       let clock : Nat → Nat := fun L => c * (L + 1) ^ defectExp w
       refine paddedEcho_diagonal_absurd p clock N₀ m hm30 (fun L hL => ?_) (fun a ha b hb => ?_)
@@ -2128,26 +2126,24 @@ theorem linear_and_const_clocked_infinite_local_defects (w : Nat) (hk : defectEx
           refine (Nat.le_div_iff_mul_le (by dsimp only [B]; omega)).mpr ?_
           have heq : 2 * c * (2 * B) = 4 * c * B := by
             rw [Nat.mul_assoc 2 c, Nat.mul_left_comm c 2 B, ← Nat.mul_assoc 2 2, ← Nat.mul_assoc]
-          dsimp only [m]; rw [heq]; omega
+          dsimp only [m]; rw [heq]; clear * -; omega
         have hmSq : 4 * N₀ + 11 ≤ m ^ 2 := by
-          have h1 : 4 * N₀ + 11 ≤ m := by dsimp only [m]; omega
+          have h1 : 4 * N₀ + 11 ≤ m := by dsimp only [m]; clear * -; omega
           have h2 : m ≤ m * m := Nat.le_mul_self m
-          rw [Nat.pow_two]; omega
-        have hx1 : L + 1 ≤ 12 * m ^ 2 := by omega
+          rw [Nat.pow_two]; clear * - h1 h2; omega
+        have hx1 : L + 1 ≤ 12 * m ^ 2 := by clear * - hL hmSq; omega
         have hpow_le : (L + 1) ^ defectExp w ≤ L + 1 := by
           cases hde : defectExp w with
           | zero => rw [Nat.pow_zero]; omega
           | succ d =>
-              have hd0 : d = 0 := by omega
+              have hd0 : d = 0 := by clear * - hk hde; omega
               subst hd0; rw [Nat.pow_one]
         calc clock L = c * (L + 1) ^ defectExp w := rfl
           _ ≤ c * (L + 1) := Nat.mul_le_mul_left c hpow_le
           _ ≤ c * (12 * m ^ 2) := Nat.mul_le_mul_left c hx1
           _ = (6 * m ^ 2) * (2 * c) := by
               rw [Nat.mul_comm c (12 * m ^ 2), show (12 : Nat) = 6 * 2 from rfl,
-                Nat.mul_assoc 6 2 (m ^ 2), Nat.mul_assoc 6 (2 * m ^ 2) c,
-                Nat.mul_assoc 2 (m ^ 2) c, Nat.mul_comm 2 (m ^ 2 * c),
-                Nat.mul_assoc (m ^ 2) c 2, Nat.mul_comm c 2, ← Nat.mul_assoc 6 (m ^ 2) (2 * c)]
+                Nat.mul_right_comm 6 2 (m ^ 2), Nat.mul_assoc]
           _ ≤ (6 * m ^ 2 + 4) * (m / (2 * B)) := Nat.mul_le_mul (by omega) hc2
       · have haLen := (mem_wordsOfLen_iff m a).mp ha
         have hbLen := (mem_wordsOfLen_iff m b).mp hb
@@ -2200,17 +2196,12 @@ theorem sub_three_halves_infinite_local_defects (p : BinaryMachine.Program) (clo
       clock L ≤ (6 * m ^ 2 + 4) * (m / (2 * (Nat.log2 (p.length + 1) + 1)))) :
     ∃ xs : Word, N₀ ≤ xs.length ∧ hasLocalDefectAt p clock xs = true := by
   let M := 4 * N₀ + 10 + 10 * m ^ 2
-  cases hf : (wordsInRange N₀ M).find? (fun xs => hasLocalDefectAt p clock xs) with
-  | some xs =>
-      exact ⟨xs, (wordsInRange_bounds (List.mem_of_find?_eq_some hf)).1, List.find?_some hf⟩
-  | none =>
+  cases find_wordsInRange_or_all_false (hasLocalDefectAt p clock) N₀ M with
+  | inl h =>
+      rcases h with ⟨xs, hge, _, hdef⟩
+      exact ⟨xs, hge, hdef⟩
+  | inr hno =>
       exfalso
-      have hno : ∀ xs : Word, N₀ ≤ xs.length → xs.length ≤ M → hasLocalDefectAt p clock xs = false := by
-        intro xs hge hle
-        have hf' := List.find?_eq_none.mp hf xs (mem_wordsInRange hge hle)
-        cases hres : hasLocalDefectAt p clock xs with
-        | false => rfl
-        | true => exact absurd hres hf'
       let evalFn : BoundedCandidate := fun _ f =>
         let w := encodeFormula f
         BinaryMachine.evaluate p w (clock w.length)
@@ -2261,36 +2252,34 @@ theorem nlogn_clocked_infinite_local_defects (p : BinaryMachine.Program) (c N₀
   have ht10 : 10 ≤ t := le_max_left _ _
   have htN : 4 * N₀ + 11 ≤ t := le_trans (le_max_left _ _) (le_max_right _ _)
   have htB : 12 * c * B + 4 * B + 10 ≤ t := le_trans (le_max_right _ _) (le_max_right _ _)
-  have hsq : t * t ≤ m := sq_le_pow2_cf t (by omega)
+  have hsq : t * t ≤ m := sq_le_pow2_cf t (by clear * - ht10; omega)
   have ht_le_m : t ≤ m := Nat.le_trans (Nat.le_mul_self t) hsq
   have hm100 : 100 ≤ m := Nat.le_trans (Nat.mul_le_mul ht10 ht10) hsq
-  have hm30 : 30 ≤ m := Nat.le_trans (by decide : 30 ≤ 100) hm100
-  have hm_ge_N : 4 * N₀ + 11 ≤ m := Nat.le_trans htN ht_le_m
+  have hm30 : 30 ≤ m := by clear * - hm100; omega
   refine sub_three_halves_infinite_local_defects p (fun L => c * (L + 1) * Nat.log2 (L + 2)) N₀ m hm30 ?_
   intro L hL
-  have hm2_ge : 2 * m ≤ m * m := Nat.mul_le_mul_right m (Nat.le_trans (by decide : 2 ≤ 100) hm100)
-  have hm_sq : 4 * N₀ + 12 ≤ m ^ 2 := by rw [Nat.pow_two]; omega
-  have hL2 : L + 2 ≤ 12 * m ^ 2 := by omega
+  have hm2_ge : 2 * m ≤ m * m := Nat.mul_le_mul_right m (by clear * - hm100; omega)
+  have hm_sq : 4 * N₀ + 12 ≤ m ^ 2 := by rw [Nat.pow_two]; clear * - htN ht_le_m hm2_ge; omega
+  have hL2 : L + 2 ≤ 12 * m ^ 2 := by clear * - hL hm_sq; omega
   have h12lt : 12 * m ^ 2 < 2 ^ (2 * t + 4) := by
     have hm2 : m ^ 2 = 2 ^ (2 * t) := by
-      dsimp only [m]
-      rw [Nat.pow_two, ← Nat.pow_add, show t + t = 2 * t by omega]
-    rw [hm2, Nat.pow_add, show (2 : Nat) ^ 4 = 16 by decide, Nat.mul_comm (2 ^ (2 * t)) 16]
-    exact Nat.mul_lt_mul_of_pos_right (by decide : 12 < 16) (Nat.pow_pos (by decide : 0 < 2))
+      dsimp only [m]; rw [Nat.pow_two, ← Nat.pow_add, Nat.two_mul]
+    rw [hm2, Nat.pow_add, show (2 : Nat) ^ 4 = 16 by rfl, Nat.mul_comm (2 ^ (2 * t)) 16]
+    exact Nat.mul_lt_mul_of_pos_right (by omega) (Nat.pow_pos Nat.zero_lt_two)
   have hlog : Nat.log2 (L + 2) ≤ 3 * t := by
-    have hlt := (Nat.log2_lt (by omega : L + 2 ≠ 0)).mpr (Nat.lt_of_le_of_lt hL2 h12lt)
-    omega
+    have hlt := (Nat.log2_lt (by clear * -; omega : L + 2 ≠ 0)).mpr (Nat.lt_of_le_of_lt hL2 h12lt)
+    clear * - hlt ht10; omega
   have h2c : 2 * c * Nat.log2 (L + 2) ≤ m / (2 * B) := by
     refine (Nat.le_div_iff_mul_le (by dsimp only [B]; omega)).mpr ?_
     have hmul1 : 2 * c * Nat.log2 (L + 2) * (2 * B) ≤ 2 * c * (3 * t) * (2 * B) :=
       Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ hlog)
     have hmul2 : 2 * c * (3 * t) * (2 * B) = (12 * c * B) * t := by
       rw [show (12 : Nat) = 2 * 3 * 2 from rfl]; ac_rfl
-    have hmul3 : (12 * c * B) * t ≤ t * t := Nat.mul_le_mul_right t (by omega)
-    omega
+    have hmul3 : (12 * c * B) * t ≤ t * t := Nat.mul_le_mul_right t (by clear * - htB; omega)
+    clear * - hmul1 hmul2 hmul3 hsq; omega
   calc c * (L + 1) * Nat.log2 (L + 2)
       ≤ c * (12 * m ^ 2) * Nat.log2 (L + 2) :=
-        Nat.mul_le_mul_right _ (Nat.mul_le_mul_left c (by omega))
+        Nat.mul_le_mul_right _ (Nat.mul_le_mul_left c (by clear * - hL2; omega))
     _ = (6 * m ^ 2) * (2 * c * Nat.log2 (L + 2)) := by
         rw [show (12 : Nat) = 2 * 6 from rfl]; ac_rfl
     _ ≤ (6 * m ^ 2 + 4) * (m / (2 * B)) := Nat.mul_le_mul (by omega) h2c
@@ -2314,8 +2303,8 @@ theorem chokepoint3_unconditional_synthesis :
         ¬FFL.FirstOrder.Semiformula.Evalb (M := Nat) ![] PNP.SATCertificate.satExists) ∧
       ((∀ w N₀, ∃ xs, N₀ ≤ xs.length ∧ CodedClockedFamily.run w xs ≠ some (satWord xs)) ↔
         ∀ w N₀, ∃ xs, N₀ ≤ xs.length ∧ hasLocalDefect w xs = true)) :=
-  ⟨fun w hw N₀ => let ⟨xs, h1, h2, h3, _⟩ := const_clocked_infinite_local_defects w hw N₀; ⟨xs, h1, h2, h3⟩,
-   fun w hw N₀ => let ⟨xs, h1, h2, h3, _⟩ := linear_clocked_infinite_local_defects w hw N₀; ⟨xs, h1, h2, h3⟩,
+  ⟨fun w hw N₀ => by obtain ⟨xs, h1, h2, h3, _⟩ := const_clocked_infinite_local_defects w hw N₀; exact ⟨xs, h1, h2, h3⟩,
+   fun w hw N₀ => by obtain ⟨xs, h1, h2, h3, _⟩ := linear_clocked_infinite_local_defects w hw N₀; exact ⟨xs, h1, h2, h3⟩,
    nlogn_clocked_infinite_local_defects,
    not_constant_time_satWord,
    not_linear_time_satWord,

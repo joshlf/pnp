@@ -139,12 +139,12 @@ private theorem varCost_list_le_encodeBody_length {n : Nat} (f : Formula n) :
       have h := list_sum_map_filter_eq_var_le j (fun i => 4 + i.val) xs hnd
       simp only [hasVar_var, encodeBody, List.length_append, List.length_cons, List.length_nil,
         unary_length]
-      omega
+      clear * - h; omega
   | neg g ih =>
       intro xs hnd
       have h := ih xs hnd
       simp only [hasVar_neg, encodeBody, List.length_append, List.length_cons, List.length_nil]
-      omega
+      clear * - h; omega
   | conj g₁ g₂ ih₁ ih₂ =>
       intro xs hnd
       have h₁ := ih₁ xs hnd
@@ -152,7 +152,7 @@ private theorem varCost_list_le_encodeBody_length {n : Nat} (f : Formula n) :
       have hu := list_sum_map_filter_or_le (fun i => hasVar i g₁) (fun i => hasVar i g₂)
         (fun i => 4 + i.val) xs
       simp only [hasVar_conj, encodeBody, List.length_append, List.length_cons, List.length_nil]
-      omega
+      clear * - h₁ h₂ hu; omega
 
 /-- Each distinct variable `i ∈ usedVars f` contributes at least one unary-encoded occurrence of
 bit-length `4 + i.val` to `encodeBody f` (`Classical.choice`-free). -/
@@ -203,7 +203,7 @@ private theorem list_nodup_length_le_of_subset {α : Type} [DecidableEq α] :
       have ih := list_nodup_length_le_of_subset htl_nd (u := u.erase a) fun x hx =>
         list_mem_erase_of_ne' u (fun heq => ha_notin (heq ▸ hx)) (hsub x (List.mem_cons_of_mem a hx))
       have herase := list_length_erase_of_mem' u (hsub a List.mem_cons_self)
-      rw [List.length_cons]; omega
+      rw [List.length_cons, ← herase]; exact Nat.succ_le_succ ih
 
 private theorem list_sum_erase_add :
     ∀ (l : List Nat) (a : Nat), a ∈ l → (l.erase a).sum + a = l.sum
@@ -214,7 +214,7 @@ private theorem list_sum_erase_add :
       else
         have ih := list_sum_erase_add xs a ((List.mem_cons.mp h).resolve_left (Ne.symm hxa))
         simp only [List.erase_cons, beq_false_of_ne hxa, ↓reduceIte, List.sum_cons, Bool.false_eq_true]
-        omega
+        rw [Nat.add_assoc, ih]
 
 private theorem list_nodup_length_mul_pred_le_two_mul_sum :
     ∀ N : Nat, ∀ l : List Nat, l.Nodup → (∀ x ∈ l, x < N) →
@@ -225,13 +225,11 @@ private theorem list_nodup_length_mul_pred_le_two_mul_sum :
       if hN : N ∈ l then
         let l' := l.erase N
         have hnd' : l'.Nodup := hnd.erase N
-        have hlt' : ∀ x ∈ l', x < N := fun x hx => by
-          have hxLt := hlt x (List.mem_of_mem_erase hx)
-          have hne : x ≠ N := fun heq => list_not_mem_erase_of_nodup' hnd (heq ▸ hx)
-          omega
+        have hlt' : ∀ x ∈ l', x < N := fun x hx =>
+          Nat.lt_of_le_of_ne (Nat.le_of_lt_succ (hlt x (List.mem_of_mem_erase hx)))
+            (fun heq => list_not_mem_erase_of_nodup' hnd (heq ▸ hx))
         have ih := list_nodup_length_mul_pred_le_two_mul_sum N l' hnd' hlt'
-        have hlen : l.length = l'.length + 1 := by
-          have := list_length_erase_of_mem' l hN; dsimp only [l']; omega
+        have hlen : l.length = l'.length + 1 := (list_length_erase_of_mem' l hN).symm
         have hleN : l'.length ≤ N := by
           simpa only [List.length_range] using list_nodup_length_le_of_subset hnd'
             (u := List.range N) (fun x hx => List.mem_range.mpr (hlt' x hx))
@@ -239,13 +237,11 @@ private theorem list_nodup_length_mul_pred_le_two_mul_sum :
         have hmul : (l'.length + 1) * l'.length = l'.length * (l'.length - 1) + 2 * l'.length := by
           cases l'.length with
           | zero => rfl
-          | succ c => simp only [Nat.add_sub_cancel, Nat.succ_mul, Nat.mul_succ]; omega
-        rw [hlen, Nat.add_sub_cancel, hmul, ← hsum]; omega
+          | succ c => rw [Nat.add_sub_cancel, Nat.succ_mul, Nat.mul_succ, Nat.add_assoc, ← Nat.two_mul]
+        rw [hlen, Nat.add_sub_cancel, hmul, ← hsum]; clear * - ih hleN; omega
       else
-        exact list_nodup_length_mul_pred_le_two_mul_sum N l hnd fun x hx => by
-          have hxLt := hlt x hx
-          have hne : x ≠ N := fun heq => hN (heq ▸ hx)
-          omega
+        exact list_nodup_length_mul_pred_le_two_mul_sum N l hnd fun x hx =>
+          Nat.lt_of_le_of_ne (Nat.le_of_lt_succ (hlt x hx)) (fun heq => hN (heq ▸ hx))
 
 private theorem list_nodup_map_fin_val {n : Nat} :
     ∀ xs : List (Fin n), xs.Nodup → (xs.map Fin.val).Nodup
@@ -280,15 +276,15 @@ theorem usedVars_card_mul_add_seven_le_two_mul_encodeBody_length {n : Nat} (f : 
   have hmul : xs.length * (xs.length + 7) = 8 * xs.length + xs.length * (xs.length - 1) := by
     cases xs.length with
     | zero => rfl
-    | succ c => simp only [Nat.add_sub_cancel, Nat.mul_add]; omega
+    | succ c => rw [Nat.add_sub_cancel, Nat.add_assoc, Nat.add_comm 1 7, Nat.mul_add, Nat.mul_comm _ 8, Nat.add_comm]
   change xs.length * (xs.length + 7) ≤ 2 * (encodeBody f).length
-  rw [hmul]; omega
+  rw [hmul]; clear * - hpred hcost hbody; omega
 
 /-- Constructive square bit-cost bound for `encodeBody` (`Classical.choice`-free):
 `(usedVars f).card ^ 2 ≤ 2 * |encodeBody f|`. -/
 theorem usedVars_card_sq_le_two_mul_encodeBody_length {n : Nat} (f : Formula n) :
     (usedVars f).card ^ 2 ≤ 2 * (encodeBody f).length :=
-  Nat.le_trans (by rw [Nat.pow_two]; exact Nat.mul_le_mul_left _ (by omega))
+  Nat.le_trans (Nat.pow_two _ ▸ Nat.mul_le_mul_left _ (Nat.le_add_right _ 7))
     (usedVars_card_mul_add_seven_le_two_mul_encodeBody_length f)
 
 /-- Constructive square bit-cost bound for `encodeFormula` (`Classical.choice`-free):
@@ -296,7 +292,7 @@ theorem usedVars_card_sq_le_two_mul_encodeBody_length {n : Nat} (f : Formula n) 
 theorem usedVars_card_sq_le_two_mul_encodeFormula_length {n : Nat} (f : Formula n) :
     (usedVars f).card ^ 2 ≤ 2 * (encodeFormula f).length := by
   have h := usedVars_card_sq_le_two_mul_encodeBody_length f
-  simp only [encodeFormula, List.length_append, unary_length]; omega
+  rw [encodeFormula, List.length_append, unary_length]; omega
 
 /-- Constructive integer floor square root (`Classical.choice`-free). -/
 def floorSqrtDown (n : Nat) : Nat → Nat
@@ -460,7 +456,7 @@ theorem fooling_environments_card_le {n : Nat} (f : Formula n) (envs : List (Ass
     have hlen := list_nodup_length_le_of_subset (nodup_restrict_of_pairwise f envs hdist) hsub
     rwa [List.length_map, wordsOfLen_length] at hlen
   exact ⟨hle1, Nat.le_trans hle1
-    (Nat.pow_le_pow_right (by decide) (usedVars_card_le_floorSqrt_encodeFormula_length f))⟩
+    (Nat.pow_le_pow_right Nat.zero_lt_two (usedVars_card_le_floorSqrt_encodeFormula_length f))⟩
 
 theorem fooling_environments_card_le_sqrt {n : Nat} (f : Formula n) (envs : List (Assignment n))
     (hdist : envs.Pairwise (fun u v => ∃ g, Subformula g f ∧ g.eval u ≠ g.eval v)) :
@@ -468,14 +464,14 @@ theorem fooling_environments_card_le_sqrt {n : Nat} (f : Formula n) (envs : List
   rw [← floorSqrt_eq_nat_sqrt]
   exact (fooling_environments_card_le f envs hdist).2
 
-private theorem pow2_log2_le_self : ∀ n : Nat, 1 ≤ n → 2 ^ Nat.log2 n ≤ n
-  | 0, h => absurd h (by decide)
-  | 1, _ => by decide
-  | n + 2, _ => by
-      rw [Nat.log2_def]
-      simp only [show 2 ≤ n + 2 by omega, ↓reduceIte, Nat.pow_succ, Nat.mul_comm _ 2]
-      have hmul := Nat.mul_le_mul_left 2 (pow2_log2_le_self ((n + 2) / 2) (by omega))
-      omega
+private theorem pow2_log2_le_self (n : Nat) (hn : 1 ≤ n) : 2 ^ Nat.log2 n ≤ n := by
+  induction n using Nat.strongRecOn with
+  | ind n ih =>
+      rw [Nat.log2_def]; split_ifs with h
+      · rw [Nat.pow_succ, Nat.mul_comm _ 2]
+        exact Nat.le_trans (Nat.mul_le_mul_left 2 (ih (n / 2)
+          (Nat.div_lt_self hn Nat.one_lt_two) (Nat.div_pos h Nat.zero_lt_two))) (Nat.mul_div_le n 2)
+      · exact hn
 
 /-- Exact 1-cut crossing-sequence entropy cap (`C2.T`, `Classical.choice`-free): across **any**
 syntactic decomposition `encodeFormula f = left ++ mid ++ right` with spacer width
@@ -491,16 +487,19 @@ theorem one_cut_crossing_entropy_cap_constructive {n : Nat} (f : Formula n) {lef
       mid.length * floorSqrt (2 * (encodeFormula f).length) ≤
         (encodeFormula f).length * floorSqrt (2 * (encodeFormula f).length) := by
   have hW_le : mid.length ≤ (encodeFormula f).length := by
-    rw [hcut]; simp only [List.length_append]; omega
+    rw [hcut, List.length_append, List.length_append]
+    exact Nat.le_trans (Nat.le_add_left _ _) (Nat.le_add_right _ _)
   have hPowQ : 2 ^ (usedVars f).card ≤ (Q + 1) ^ K := by
     calc
       2 ^ (usedVars f).card ≤ 2 ^ (K * Nat.log2 (Q + 1)) :=
-        Nat.pow_le_pow_right (by decide)
+        Nat.pow_le_pow_right Nat.zero_lt_two
           (Nat.le_trans (usedVars_card_le_floorSqrt_encodeFormula_length f) hK)
       _ = (2 ^ Nat.log2 (Q + 1)) ^ K := by rw [Nat.mul_comm K _, Nat.pow_mul]
-      _ ≤ (Q + 1) ^ K := Nat.pow_le_pow_left (pow2_log2_le_self (Q + 1) (by omega)) K
+      _ ≤ (Q + 1) ^ K := Nat.pow_le_pow_left (pow2_log2_le_self (Q + 1) (Nat.succ_pos Q)) K
   have hKeyGe : (Q + 1) ^ K ≤ 2 * mid.length * (Q + 1) ^ K := by
-    simpa only [Nat.one_mul] using Nat.mul_le_mul_right ((Q + 1) ^ K) (by omega : 1 ≤ 2 * mid.length)
+    nth_rw 1 [← Nat.one_mul ((Q + 1) ^ K)]
+    exact Nat.mul_le_mul_right ((Q + 1) ^ K)
+      (Nat.le_trans hW_pos (Nat.le_mul_of_pos_left mid.length Nat.zero_lt_two))
   exact ⟨hW_le, Nat.le_trans hPowQ hKeyGe, Nat.mul_le_mul_right _ hW_le⟩
 
 theorem one_cut_crossing_entropy_cap {n : Nat} (f : Formula n) {left mid right : Word}
@@ -531,7 +530,7 @@ theorem evalOverVarsCount_eq {n : Nat} (xs : List (Fin n)) :
     evalOverVarsCount xs = 2 ^ xs.length := by
   induction xs with
   | nil => rfl
-  | cons _ rest ih => simp only [evalOverVarsCount, List.length_cons, Nat.pow_succ, ih]; omega
+  | cons _ rest ih => rw [evalOverVarsCount, List.length_cons, ih, Nat.pow_succ, Nat.mul_two]
 
 private theorem eval_congr {n : Nat} (f : Formula n) {u v : Assignment n}
     (h : ∀ i, u i = v i) : f.eval u = f.eval v :=
@@ -601,7 +600,7 @@ theorem subexponential_active_var_sat {n : Nat} (f : Formula n) :
       evalOverVarsCount (activeVarsList f) ≤ 2 ^ floorSqrt (2 * (encodeFormula f).length) := by
   rw [evalOverVarsCount_eq, ← usedVars_card_eq]
   exact ⟨satActiveVars_eq_sat f, rfl,
-    Nat.pow_le_pow_right (by decide) (usedVars_card_le_floorSqrt_encodeFormula_length f)⟩
+    Nat.pow_le_pow_right Nat.zero_lt_two (usedVars_card_le_floorSqrt_encodeFormula_length f)⟩
 
 theorem subexponential_active_var_sat_nat_sqrt {n : Nat} (f : Formula n) :
     satActiveVars f = FiniteSearch.sat f ∧
@@ -729,7 +728,7 @@ private theorem emitStateSymPred_len_ge (p : BinaryMachine.Program)
     (emitMapRange stateRowStep ((p, (mode, target)), (m, (fWire, (sym0, (sym1, sym2))))) gs₀ Q).1
     qWires
     (emitMapRange stateRowStep ((p, (mode, target)), (m, (fWire, (sym0, (sym1, sym2))))) gs₀ Q).2 Q
-  omega
+  exact Nat.le_trans hmr (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_of_eq hd.symm))
 
 private theorem stepControlOps_len_ge (p : BinaryMachine.Program)
     (m fWire Q wSym0 wSym1 wSym2 : Nat) (qWires : List Nat) (gs : List BGate) :
@@ -740,25 +739,12 @@ private theorem stepControlOps_len_ge (p : BinaryMachine.Program)
     emitStateSymPred_len_ge p 1 t m fWire wSym0 wSym1 wSym2 qWires Q g
   let rQW := emitMapRange nextQRowStep
     ((p, m), ((fWire, (wSym0, (wSym1, wSym2))), (qWires, Q))) gs Q
-  let rOp1 := sp 1 rQW.1
-  let rOp2 := sp 2 rOp1.1
-  let rOp3 := sp 3 rOp2.1
-  let rOp4 := sp 4 rOp3.1
-  let rOp5 := sp 5 rOp4.1
-  let rMove := emitOr m rOp5.1 rOp1.2 rOp2.2
-  let rStay := emitNot m rMove.1 rMove.2
-  let rWFT := emitOr m rStay.1 rOp4.2 rOp5.2
   have h1 : gs.length ≤ rQW.1.length :=
-    (emitMapRange_len_ge nextQRowStep _
-      (fun gs' q => by
-        dsimp only [nextQRowStep]
-        exact emitStateSymPred_len_ge p 0 q m fWire wSym0 wSym1 wSym2 qWires Q gs') gs Q).1
-  have h6 : gs.length ≤ rOp5.1.length :=
-    Nat.le_trans h1 (Nat.le_trans (hsp 1 _) (Nat.le_trans (hsp 2 _)
-      (Nat.le_trans (hsp 3 _) (Nat.le_trans (hsp 4 _) (hsp 5 _)))))
-  have h10 : rOp5.1.length ≤ (emitOr m rWFT.1 rOp3.2 rWFT.2).1.length :=
-    Nat.le_add_right rOp5.1.length 13
-  exact Nat.le_trans h6 h10
+    (emitMapRange_len_ge nextQRowStep _ (fun gs' q => by
+      dsimp only [nextQRowStep]; exact emitStateSymPred_len_ge p 0 q m fWire wSym0 wSym1 wSym2 qWires Q gs') gs Q).1
+  have h6 := Nat.le_trans h1 (Nat.le_trans (hsp 1 _) (Nat.le_trans (hsp 2 _)
+    (Nat.le_trans (hsp 3 _) (Nat.le_trans (hsp 4 _) (hsp 5 _)))))
+  exact Nat.le_trans h6 (Nat.le_add_right _ 13)
 
 private theorem stepUpdateTape_len_ge (m fWire W wStay wOp1 wOp2 wWr wWFT wOp5 : Nat)
     (posWires isSomeWires bitWires : List Nat) (gs : List BGate) :
@@ -796,7 +782,8 @@ private theorem runStepCircuit_len_ge (p : BinaryMachine.Program) (x : Word) (m 
       have hs := stepCircuit_len_ge p m m Q W (runStepCircuit p m m Q W (initWireState x m T Q W) t)
       change 2 + (t + 1) * (10 * W + 4) ≤
         (stepCircuit p m m Q W (runStepCircuit p m m Q W (initWireState x m T Q W) t)).1.length
-      rw [Nat.add_mul, Nat.one_mul]; omega
+      rw [Nat.add_mul, Nat.one_mul, ← Nat.add_assoc]
+      exact Nat.le_trans (Nat.add_le_add_right ih _) hs
 
 private theorem tableauDAG_len_ge (p : BinaryMachine.Program) (x : Word) (m T : Nat) :
     2 + (T + 1) * (10 * (2 * T + x.length + m + 2) + 4) + 1 ≤ (tableauDAG p x m T).1.length := by
@@ -810,7 +797,7 @@ private theorem tableauDAG_len_ge (p : BinaryMachine.Program) (x : Word) (m T : 
     ((List.range Q).map fun q =>
       if SATCertificate.acceptsState p q then SATCertificate.wireAt rs.2.1 m q else m)
   have hand : ∀ gs u v, (emitAnd m gs u v).1.length = gs.length + 1 := fun _ _ _ => rfl
-  rw [hand, hor, hrh, Nat.add_mul, Nat.one_mul]; omega
+  rw [hand, hor, hrh, Nat.add_mul, Nat.one_mul]; clear * - hrun; omega
 
 /-- Concrete quadratic-in-`T` (and linear-in-`(|x|, m)`) bit-length lower bound on
 `SATCertificate.compileTableauWord`. -/
@@ -820,15 +807,15 @@ theorem compileTableauWord_length_ge (p : Program) (x : Word) (m T : Nat) :
   have hlen_enc : (tableauVarCount p x m T + 1) + 2 ≤
       (encodeFormula (compileTableauFormula p x m T)).length := by
     have hbody := SATCertificate.encodeBody_length_ge_two (compileTableauFormula p x m T)
-    simp only [encodeFormula, List.length_append, unary_length]; omega
+    rw [encodeFormula, List.length_append, unary_length]; omega
   have hdag := tableauDAG_len_ge p x m T
   have hvar : tableauVarCount p x m T = m + (tableauDAG p x m T).1.length + 1 := rfl
   have hprod : 20 * T ^ 2 + 10 * x.length + 10 * m + 24 ≤
       (T + 1) * (10 * (2 * T + x.length + m + 2) + 4) := by
     have h1 : 20 * T ^ 2 = T * (20 * T) := by rw [Nat.pow_two, Nat.mul_left_comm]
     have h2 : T * (20 * T) ≤ T * (10 * (2 * T + x.length + m + 2) + 4) :=
-      Nat.mul_le_mul_left T (by omega)
-    rw [h1, Nat.add_mul, Nat.one_mul]; omega
+      Nat.mul_le_mul_left T (by clear * -; omega)
+    rw [h1, Nat.add_mul, Nat.one_mul]; clear * - h2; omega
   omega
 
 /-! ### `whitebox_tableau_nondeterministic_separation` (`6k` Pullback Law) -/
@@ -850,17 +837,19 @@ theorem whitebox_tableau_nondeterministic_separation
           some (L_V x)) := by
   refine ⟨tableauReduce_correct hV, tableauReduce_length_le p_V m T_V, fun x => ?_⟩
   set S := p_V.length + x.length + m x.length + T_V x.length + 1
-  have hpow1 : 1 ≤ S ^ 6 := Nat.one_le_pow 6 S (by omega)
+  have hpow1 : 1 ≤ S ^ 6 := Nat.one_le_pow 6 S (Nat.succ_pos _)
   have hlen : (tableauReduce p_V m T_V x).length ≤ 91000000 * S ^ 6 :=
     tableauReduce_length_le p_V m T_V x
-  have hplus : (tableauReduce p_V m T_V x).length + 1 ≤ 91000001 * S ^ 6 := by omega
+  have hplus : (tableauReduce p_V m T_V x).length + 1 ≤ 91000001 * S ^ 6 := by
+    rw [show (91000001 : Nat) = 91000000 + 1 from rfl, Nat.add_mul, Nat.one_mul]
+    exact Nat.add_le_add hlen hpow1
   have hpowk : ((tableauReduce p_V m T_V x).length + 1) ^ k ≤ 91000001 ^ k * S ^ (6 * k) := by
-    simpa only [Nat.mul_pow, ← Nat.pow_mul] using Nat.pow_le_pow_left hplus k
+    rw [Nat.pow_mul S 6 k, ← Nat.mul_pow]; exact Nat.pow_le_pow_left hplus k
   have hbudget : c * ((tableauReduce p_V m T_V x).length + 1) ^ k ≤
       c * 91000001 ^ k * S ^ (6 * k) := by
     rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left c hpowk
-  simpa only [tableauReduce_correct hV x] using
-    evaluate_mono hbudget (hsat (tableauReduce p_V m T_V x))
+  have hev := evaluate_mono hbudget (hsat (tableauReduce p_V m T_V x))
+  rwa [tableauReduce_correct hV x] at hev
 
 /-- Polynomial specialization: any degree-`d` `NTIME` language `(m, T_V ≤ O(n^d))` pulls back
 through a `k`-degree `satWord` solver into `O((n + 1) ^ (6 * max d 1 * k))` `BinaryMachine` steps. -/
@@ -875,36 +864,29 @@ theorem whitebox_tableau_nondeterministic_poly_pullback
     let C_out := c * (91000001 * (p_V.length + cw + ct + 2) ^ 6) ^ k
     ∀ x : Word, evaluate p_sat (tableauReduce p_V m T_V x)
       (C_out * (x.length + 1) ^ (6 * D * k)) = some (L_V x) := by
-  dsimp only
-  intro x
-  set D := max d 1
-  set N := x.length + 1
-  have hN1 : 1 ≤ N := by omega
+  dsimp only; intro x
+  set D := max d 1; set N := x.length + 1
+  have hN1 : 1 ≤ N := Nat.succ_pos _
   have h1ND : 1 ≤ N ^ D := Nat.one_le_pow D N hN1
-  have hN_ND : N ≤ N ^ D := by simpa only [Nat.pow_one] using Nat.pow_le_pow_right hN1 (Nat.le_max_right d 1)
+  have hN_ND : N ≤ N ^ D := by
+    nth_rw 1 [← Nat.pow_one N]; exact Nat.pow_le_pow_right hN1 (Nat.le_max_right d 1)
   have hNd_ND : N ^ d ≤ N ^ D := Nat.pow_le_pow_right hN1 (Nat.le_max_left d 1)
-  have hp_le : p_V.length ≤ p_V.length * N ^ D := by
-    simpa only [Nat.mul_one] using Nat.mul_le_mul_left p_V.length h1ND
+  have hp_le : p_V.length ≤ p_V.length * N ^ D := Nat.le_mul_of_pos_right _ h1ND
   have hm_bound := Nat.le_trans (hm_le x.length) (Nat.mul_le_mul_left cw hNd_ND)
   have hT_bound := Nat.le_trans (hT_le x.length) (Nat.mul_le_mul_left ct hNd_ND)
   set B := p_V.length + cw + ct + 2
   have hS_le : p_V.length + x.length + m x.length + T_V x.length + 1 ≤ B * N ^ D := by
     have hB_exp : B * N ^ D = p_V.length * N ^ D + cw * N ^ D + ct * N ^ D + 2 * N ^ D := by
       simp only [B, Nat.add_mul]
-    omega
+    clear * - hB_exp h1ND hN_ND hp_le hm_bound hT_bound; omega
   have hS6k : (p_V.length + x.length + m x.length + T_V x.length + 1) ^ (6 * k) ≤
       B ^ (6 * k) * N ^ (6 * D * k) := by
-    calc
-      _ ≤ (B * N ^ D) ^ (6 * k) := Nat.pow_le_pow_left hS_le (6 * k)
-      _ = B ^ (6 * k) * N ^ (6 * D * k) := by
-        rw [Nat.mul_pow, ← Nat.pow_mul,
-          show D * (6 * k) = 6 * D * k by rw [Nat.mul_comm D, Nat.mul_assoc, Nat.mul_comm k D, ← Nat.mul_assoc]]
+    refine Nat.le_trans (Nat.pow_le_pow_left hS_le (6 * k)) ?_
+    rw [Nat.mul_pow, ← Nat.pow_mul,
+      show D * (6 * k) = 6 * D * k by rw [Nat.mul_comm D, Nat.mul_assoc, Nat.mul_comm k D, ← Nat.mul_assoc]]
   have hbudget : c * 91000001 ^ k * (p_V.length + x.length + m x.length + T_V x.length + 1) ^ (6 * k) ≤
       c * (91000001 * B ^ 6) ^ k * N ^ (6 * D * k) := by
-    have hC_eq : c * (91000001 * B ^ 6) ^ k * N ^ (6 * D * k) =
-        c * 91000001 ^ k * (B ^ (6 * k) * N ^ (6 * D * k)) := by
-      rw [Nat.mul_pow, ← Nat.pow_mul]; ac_rfl
-    rw [hC_eq]
+    rw [Nat.mul_pow, ← Nat.pow_mul, ← Nat.mul_assoc c, Nat.mul_assoc (c * 91000001 ^ k)]
     exact Nat.mul_le_mul_left _ hS6k
   exact evaluate_mono hbudget ((whitebox_tableau_nondeterministic_separation hV hsat).2.2 x)
 
@@ -995,13 +977,12 @@ theorem fixed_k_cannot_pullback_higher_degree (K : Nat) :
   let e := Encodable.encode p
   let x := PNP.FiniteDiagonal.encode (e, c)
   have hxLen : c ≤ x.length := by
-    change c ≤ (PNP.FiniteDiagonal.encode (e, c)).length
-    simp [PNP.FiniteDiagonal.encode]; omega
+    simp only [x, PNP.FiniteDiagonal.encode, List.length_append, List.length_replicate]; omega
   have hdom : c * (x.length + 1) ^ K ≤ (x.length + 1) ^ (K + 1) := by
     rw [Nat.pow_succ, Nat.mul_comm _ (x.length + 1)]
-    exact Nat.mul_le_mul_right _ (by omega)
+    exact Nat.mul_le_mul_right _ (Nat.le_trans hxLen (Nat.le_succ x.length))
   exact diagClocked_defeats_clock (fun n => (n + 1) ^ (K + 1)) e c K c hdom
-    (by simpa [e, x, evalCode] using hp x)
+    (by dsimp only [e, x]; rw [evalCode, decodeProgram_encode]; exact hp x)
 
 /-- Direct link to `PNP.CodedClockedFamily`: for any fixed pullback candidate `(p_pull, C_pull, K)`
 (such as `K = 6 * d * k` from a degree-`d` verifier and degree-`k` `satWord` decider), the `Primrec`
@@ -1067,15 +1048,12 @@ theorem tableau_fixed_point_barrier (T_V c D k : Nat)
   have hPhi : ∀ Φ_len : Nat, T_V ^ D ≤ Φ_len → T_V < c * (Φ_len + 1) ^ k := fun Φ_len hle => by
     have hlt1 : T_V < Φ_len + 1 :=
       Nat.lt_of_le_of_lt (Nat.le_trans (hself T_V D hD) hle) (Nat.lt_succ_self _)
-    have hmul : (Φ_len + 1) ^ k ≤ c * (Φ_len + 1) ^ k := by
-      simpa only [Nat.one_mul] using Nat.mul_le_mul_right ((Φ_len + 1) ^ k) hc
+    have hmul : (Φ_len + 1) ^ k ≤ c * (Φ_len + 1) ^ k := Nat.le_mul_of_pos_left _ hc
     exact Nat.lt_of_lt_of_le hlt1 (Nat.le_trans (hself (Φ_len + 1) k hk) hmul)
   have hN : ∀ N : Nat, N ≤ N ^ D ∧ N ^ D ≤ N ^ (D * k) := fun N => ⟨hself N D hD, by
     cases N with
     | zero => rw [Nat.zero_pow hD, Nat.zero_pow hDk]
-    | succ n =>
-        exact Nat.pow_le_pow_right (Nat.succ_pos n)
-          (by simpa only [Nat.mul_one] using Nat.mul_le_mul_left D hk)⟩
+    | succ n => exact Nat.pow_le_pow_right (Nat.succ_pos n) (Nat.le_mul_of_pos_right D hk)⟩
   exact ⟨hDk, hPhi (T_V ^ D) (Nat.le_refl _), hPhi, hN⟩
 
 /-- Explicit `SATCertificate.compileTableauWord` instantiation of the `D · k ≥ 1` Fixed-Point
@@ -1088,7 +1066,10 @@ theorem compileTableauWord_fixed_point_barrier (p_V : Program) (x : Word) (m T_V
     T_V ^ 2 ≤ (compileTableauWord p_V x m T_V).length ∧
       T_V < c * ((compileTableauWord p_V x m T_V).length + 1) ^ k := by
   have hge := compileTableauWord_length_ge p_V x m T_V
-  have hsq : T_V ^ 2 ≤ (compileTableauWord p_V x m T_V).length := by omega
-  exact ⟨hsq, (tableau_fixed_point_barrier T_V c 2 k hc (by decide) hk).2.2.1 _ hsq⟩
+  have hsq : T_V ^ 2 ≤ (compileTableauWord p_V x m T_V).length :=
+    Nat.le_trans (Nat.le_mul_of_pos_left (T_V ^ 2) (Nat.succ_pos 19))
+      (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_trans (Nat.le_add_right _ _)
+        (Nat.le_trans (Nat.le_add_right _ _) hge)))
+  exact ⟨hsq, (tableau_fixed_point_barrier T_V c 2 k hc (Nat.le_succ 1) hk).2.2.1 _ hsq⟩
 
 end PNP.WhiteBoxTableauDiagonal

@@ -6,15 +6,15 @@ import PNP.ExistentialClockErasure
 import PNP.WitnessBoundedSwitch
 import PNP.OracleTrigger
 
-/-! Oracle family `allClockFamily` with raw-program all-clock defeat (`#70`):
+/-! Oracle family `allClockFamily` with raw-program all-clock defeat:
 Part 1 instantiates `PNP.OracleLimit` over `CircuitClosureOracle.bstar` with a
 3-component coded state `(inserted, (frozen, marked))`, proving `Primrec₂`,
 prefix preservation, reserved finite-table support `≤ p`, and external all-clock
 defeat for every `e < p` (`p ≥ 1`). Part 2 internalizes the stage recurrence in
 `𝗜𝚺₁`/`Peano` via `PR.Blueprint`, proving `Nat` correspondence, prefix agreement,
 `ArithmeticFiniteCollection` reserved-table stabilization (yielding uniform
-linear-time solvability via `#68`), uniform `Peano` all-clock defeat via
-`ArithmeticPowerLaws`, and the standalone `#70` consistency-switched oracle. -/
+linear-time solvability via `ArithmeticCircuitClosure`), uniform `Peano` all-clock defeat via
+`ArithmeticPowerLaws`, and the standalone all-clock consistency-switched oracle. -/
 set_option maxHeartbeats 800000
 set_option linter.unusedSimpArgs false
 set_option linter.unnecessarySimpa false
@@ -350,7 +350,7 @@ theorem circuit_clock_lt_exp_nat {c k m : Nat}
 
 end Domination
 
-/-! ## Section 2: External `OracleLimit` Instantiation on `Nat` (`#70` Criteria 1–3) -/
+/-! ## Section 2: External `OracleLimit` Instantiation on `Nat` (Criteria 1–3) -/
 
 abbrev CodedState := List Word × (List Word × List Nat)
 
@@ -852,7 +852,7 @@ theorem allClockFamily_defeats_program_and_bound {p e : Nat} (hp : 1 ≤ p) (he 
   dsimp only [xs₀] at hc_iff
   cases b₀ <;> simp_all
 
-/-- External raw-program all-clock defeat (`#70` Criterion 2): for every `p ≥ 1` and `e < p`,
+/-- External raw-program all-clock defeat (Criterion 2): for every `p ≥ 1` and `e < p`,
 no polynomial clock `(c, k)` allows raw program `e` to decide `OracleCircuit.Sat (allClockFamily p)`. -/
 theorem allClockFamily_defeats_all_clocks {p e : Nat} (hp : 1 ≤ p) (he : e < p) :
     ¬ ∃ c k : Nat, ∀ x : Word, ∃ b : Bool,
@@ -3055,7 +3055,7 @@ theorem pa_allClockFamily_defeats_all_clocks :
 
 end PeanoStabilizationAndDefeat
 
-/-! ## Section 5: Standalone `#70` Consistency-Switched Oracle Corollary -/
+/-! ## Section 5: Standalone All-Clock Consistency-Switched Oracle Corollary -/
 
 section SwitchedOracleCorollary
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic FFL.FirstOrder.Arithmetic.Bootstrapping

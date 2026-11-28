@@ -162,9 +162,9 @@ theorem useful_and_large_distinguishes_prf_with_zero_false_positives
   unfold DistinguishesPRFWithInvAdvantage prfDistinguishGap
   dsimp only
   simp only [hfz, Nat.zero_mul, Nat.zero_le, ↓reduceIte, Nat.sub_zero]
-  have hmul := Nat.mul_le_mul_left (F.seedCount n) hld
-  rwa [show F.seedCount n * (invDenom n * uniformHits P n) =
-    invDenom n * (uniformHits P n * F.seedCount n) by ac_rfl] at hmul
+  have hmul := Nat.mul_le_mul_right (F.seedCount n) hld
+  rw [Nat.mul_comm (2 ^ 2 ^ n), Nat.mul_assoc] at hmul
+  exact hmul
 
 /-- **Node `D4` Metatheorem (`razborov_rudich_natural_proofs_barrier`, `Classical.choice`-free):**
 If `F` is a `PRFEnsemble` of circuit bit-size `≤ S n` secure against `P`-constructive (`2^n`-polytime
@@ -262,17 +262,8 @@ theorem firstHardTable_useful_yet_anti_large (S : Nat → Nat)
     rw [uniformHits_isFirstHardProp hSn, Nat.mul_one] at h2
     omega
 
-private theorem two_pow_le_nat {a b : Nat} (h : a ≤ b) : 2 ^ a ≤ 2 ^ b := by
-  induction b with
-  | zero =>
-      obtain rfl : a = 0 := by omega
-      exact Nat.le_refl _
-  | succ b ih =>
-      if hle : a ≤ b then
-        rw [Nat.pow_succ]; exact Nat.le_trans (ih hle) (Nat.le_mul_of_pos_right _ (by decide))
-      else
-        obtain rfl : a = b + 1 := by omega
-        exact Nat.le_refl _
+private theorem two_pow_le_nat {a b : Nat} (h : a ≤ b) : 2 ^ a ≤ 2 ^ b :=
+  Nat.pow_le_pow_right (Nat.succ_pos 1) h
 
 private theorem two_pow_lt_nat {a b : Nat} (h : a < b) : 2 ^ a < 2 ^ b := by
   have h1 : 2 ^ (a + 1) ≤ 2 ^ b := two_pow_le_nat h
@@ -374,10 +365,8 @@ private theorem stepReadHead_len_eq (m fWire W : Nat) (gs₀ : List BGate)
     (pos isSome bit : List Nat) :
     (stepReadHead m fWire W gs₀ pos isSome bit).1.length = gs₀.length + 10 * W + 4 := by
   dsimp only [stepReadHead]
-  have d1 := emitDot_len_eq m fWire gs₀ pos isSome W
-  have d2 := emitDot_len_eq m fWire (emitDot m fWire gs₀ pos isSome W).1 pos bit W
   change (emitDot m fWire (emitDot m fWire gs₀ pos isSome W).1 pos bit W).1.length + 1 + 1 + 1 + 1 = _
-  rw [d2, d1]; omega
+  rw [emitDot_len_eq, emitDot_len_eq]; omega
 
 private theorem emitStateSymPred_len_eq (p : Program)
     (mode target m fWire sym0 sym1 sym2 : Nat)
@@ -407,7 +396,7 @@ private theorem stepControlOps_len_eq (p : Program)
   have h1 : rQW.1.length = gs.length + Q * (13 * Q) :=
     (emitMapRange_len_eq nextQRowStep _ (13 * Q)
       (fun gs' i => by dsimp only [nextQRowStep]; exact hp 0 i gs') gs Q).1
-  have hsq : Q * (13 * Q) = 13 * Q ^ 2 := by rw [Nat.pow_two]; ac_rfl
+  have hsq : Q * (13 * Q) = 13 * Q ^ 2 := by rw [Nat.pow_two, Nat.mul_left_comm]
   change rOp5.1.length + 4 + 1 + 4 + 4 = _
   rw [hp 1 5, hp 1 4, hp 1 3, hp 1 2, hp 1 1, h1, hsq]; omega
 
@@ -415,19 +404,10 @@ private theorem stepUpdateTape_len_eq (m fWire W wStay wOp1 wOp2 wWr wWFT wOp5 :
     (posWires isSomeWires bitWires : List Nat) (gs : List BGate) :
     (stepUpdateTape m fWire W wStay wOp1 wOp2 wWr wWFT wOp5
       posWires isSomeWires bitWires gs).1.length = gs.length + 27 * W := by
-  let rPos := emitMapRange posUpdateStep
-    ((m, fWire), ((wStay, (wOp1, wOp2)), (W, posWires))) gs W
-  let rIsSome := emitMapRange cellUpdateStep
-    ((m, fWire), ((wWr, wWFT), (posWires, isSomeWires))) rPos.1 W
-  have hpos := (emitMapRange_len_eq posUpdateStep
-    ((m, fWire), ((wStay, (wOp1, wOp2)), (W, posWires))) 11 (fun _ _ => rfl) gs W).1
-  have his := (emitMapRange_len_eq cellUpdateStep
-    ((m, fWire), ((wWr, wWFT), (posWires, isSomeWires))) 8 (fun _ _ => rfl) rPos.1 W).1
-  have hbit := (emitMapRange_len_eq cellUpdateStep
-    ((m, fWire), ((wWr, wOp5), (posWires, bitWires))) 8 (fun _ _ => rfl) rIsSome.1 W).1
-  change (emitMapRange cellUpdateStep
-    ((m, fWire), ((wWr, wOp5), (posWires, bitWires))) rIsSome.1 W).1.length = _
-  rw [hbit, his, hpos]; omega
+  dsimp only [stepUpdateTape]
+  rw [(emitMapRange_len_eq cellUpdateStep _ 8 (fun _ _ => rfl) _ W).1,
+    (emitMapRange_len_eq cellUpdateStep _ 8 (fun _ _ => rfl) _ W).1,
+    (emitMapRange_len_eq posUpdateStep _ 11 (fun _ _ => rfl) gs W).1]; omega
 
 theorem tableauDAG_length_eq (p : Program) (x : Word) (m T : Nat) :
     let Q := p.length + 1
@@ -438,15 +418,8 @@ theorem tableauDAG_length_eq (p : Program) (x : Word) (m T : Nat) :
   set W := 2 * T + x.length + m + 2
   have hstep : ∀ ws : WireState, (stepCircuit p m m Q W ws).1.length =
       ws.1.length + (13 * Q ^ 2 + 65 * Q + 37 * W + 17) := fun ws => by
-    let rh := stepReadHead m m W ws.1 ws.2.2.1 ws.2.2.2.1 ws.2.2.2.2
-    let rc := stepControlOps p m m Q rh.2.1 rh.2.2.1 rh.2.2.2 ws.2.1 rh.1
-    let rt := stepUpdateTape m m W rc.2.2.1 rc.2.2.2.1 rc.2.2.2.2.1
-      rc.2.2.2.2.2.1 rc.2.2.2.2.2.2.1 rc.2.2.2.2.2.2.2 ws.2.2.1 ws.2.2.2.1 ws.2.2.2.2 rc.1
-    have hr := stepReadHead_len_eq m m W ws.1 ws.2.2.1 ws.2.2.2.1 ws.2.2.2.2
-    have hc := stepControlOps_len_eq p m m Q rh.2.1 rh.2.2.1 rh.2.2.2 ws.2.1 rh.1
-    have hu := stepUpdateTape_len_eq m m W rc.2.2.1 rc.2.2.2.1 rc.2.2.2.2.1
-      rc.2.2.2.2.2.1 rc.2.2.2.2.2.2.1 rc.2.2.2.2.2.2.2 ws.2.2.1 ws.2.2.2.1 ws.2.2.2.2 rc.1
-    change rt.1.length = _; rw [hu, hc, hr]; omega
+    dsimp only [stepCircuit]
+    rw [stepUpdateTape_len_eq, stepControlOps_len_eq, stepReadHead_len_eq]; omega
   have hrun : ∀ t : Nat, (runStepCircuit p m m Q W (initWireState x m T Q W) t).1.length =
       2 + t * (13 * Q ^ 2 + 65 * Q + 37 * W + 17) := by
     intro t; induction t with
@@ -480,21 +453,12 @@ def witnessHeadTruePaddedProg : BinaryMachine.Program := [acceptOnTrueRow, accep
 private theorem action_eq_none_acceptOnTrueRow (K : Nat) (s : Symbol) (t : TapeData) :
     (acceptOnTrueRow[Encodable.encode s]?).bind
       (fun ins => if ins.1 < K then (action ins.2 t).map (ins.1, ·) else none) = none := by
-  cases s with
-  | none =>
-      have h0 : Encodable.encode (none : Symbol) = 0 := rfl
-      rw [h0]; change (if 0 < K then (none : Option TapeData).map (0, ·) else none) = none
-      split_ifs <;> rfl
-  | some b =>
-      cases b with
-      | false =>
-          have h1 : Encodable.encode (some false : Symbol) = 1 := rfl
-          rw [h1]; change (if 0 < K then (none : Option TapeData).map (0, ·) else none) = none
-          split_ifs <;> rfl
-      | true =>
-          have h2 : Encodable.encode (some true : Symbol) = 2 := rfl
-          rw [h2]; change (if 0 < K then (none : Option TapeData).map (0, ·) else none) = none
-          split_ifs <;> rfl
+  rcases s with _ | (_ | _) <;>
+    (first
+      | rw [show Encodable.encode (none : Symbol) = 0 from rfl]
+      | rw [show Encodable.encode (some false : Symbol) = 1 from rfl]
+      | rw [show Encodable.encode (some true : Symbol) = 2 from rfl]) <;>
+    (change (if 0 < K then (none : Option TapeData).map (0, ·) else none) = none; split_ifs <;> rfl)
 
 private theorem boundedRun_acceptOnTrue (prog : BinaryMachine.Program)
     (hstep : ∀ t : TapeData, step prog (0, t) = none) :
@@ -547,12 +511,8 @@ theorem compileTableauWord_non_extensional :
     have hvar : tableauVarCount witnessHeadTrueProg x m T =
         tableauVarCount witnessHeadTruePaddedProg x m T :=
       (Prod.mk.inj (Option.some.inj hparse)).1
-    have h1 := tableauDAG_length_eq witnessHeadTrueProg x m T
-    have h2 := tableauDAG_length_eq witnessHeadTruePaddedProg x m T
-    change (tableauDAG witnessHeadTrueProg x m T).1.length = _ at h1
-    change (tableauDAG witnessHeadTruePaddedProg x m T).1.length = _ at h2
     unfold tableauVarCount at hvar
-    rw [h1, h2] at hvar
+    rw [tableauDAG_length_eq, tableauDAG_length_eq] at hvar
     simp only [witnessHeadTrueProg, witnessHeadTruePaddedProg, List.length_cons,
       List.length_nil, Nat.reduceAdd, Nat.reducePow, Nat.reduceMul] at hvar
     have hmul : T * (182 + 37 * (2 * T + x.length + m + 2) + 17) ≤
@@ -747,25 +707,19 @@ private theorem parseGateT_eq (xs : Word) :
   · rfl
   · cases b0 <;> rfl
   · cases b0 <;> cases b1 <;> rfl
-  · cases b0 <;> cases b1 <;> cases b2
-    · rfl
-    · rfl
-    · simp [List.take, List.drop]; cases OracleCircuit.parseUnary rest <;> rfl
-    · simp [List.take, List.drop]; cases OracleCircuit.parseUnary rest <;> rfl
-    · simp [List.take, List.drop]
-      cases OracleCircuit.parseUnary rest with
+  · cases b0 <;> cases b1 <;> cases b2 <;>
+      first
+      | rfl
+      | simp only [List.take, List.drop, List.cons.injEq, Bool.false_eq_true, Bool.true_eq_false,
+          and_self, and_false, and_true, ↓reduceIte]
+    · cases OracleCircuit.parseUnary rest <;> rfl
+    · cases OracleCircuit.parseUnary rest <;> rfl
+    · cases OracleCircuit.parseUnary rest with
       | none => rfl
-      | some q1 =>
-          dsimp only [Option.bind]
-          cases OracleCircuit.parseUnary q1.2 <;> rfl
-    · simp [List.take, List.drop]
-      cases OracleCircuit.parseUnary rest with
+      | some q1 => dsimp only [Bind.bind, Option.bind]; cases OracleCircuit.parseUnary q1.2 <;> rfl
+    · cases OracleCircuit.parseUnary rest with
       | none => rfl
-      | some q1 =>
-          dsimp only [Option.bind]
-          cases OracleCircuit.parseFields q1.1 q1.2 <;> rfl
-    · rfl
-    · rfl
+      | some q1 => dsimp only [Bind.bind, Option.bind]; cases OracleCircuit.parseFields q1.1 q1.2 <;> rfl
 
 private theorem parseGateT_primrec : Primrec parseGateT := by
   have mkG : Primrec (fun t : (Nat × Nat) × (Nat × List Nat) => (t.1.1, t.1.2, t.2.1, t.2.2)) :=
@@ -778,12 +732,11 @@ private theorem parseGateT_primrec : Primrec parseGateT := by
     Primrec.list_drop.comp (Primrec.const 3) Primrec.id
   have hpu : Primrec (fun xs : Word => OracleCircuit.parseUnary (xs.drop 3)) :=
     parseUnary_primrec.comp hdrop
-  have hb2 := Primrec.option_map hpu
-    ((mkG.comp (((Primrec.const 2).pair (Primrec.fst.comp Primrec.snd)).pair
-      (Primrec.const (0, ([] : List Nat))))).pair (Primrec.snd.comp Primrec.snd)).to₂
-  have hb3 := Primrec.option_map hpu
-    ((mkG.comp (((Primrec.const 3).pair (Primrec.fst.comp Primrec.snd)).pair
-      (Primrec.const (0, ([] : List Nat))))).pair (Primrec.snd.comp Primrec.snd)).to₂
+  have hbU : ∀ tag : Nat, Primrec (fun xs : Word =>
+      (OracleCircuit.parseUnary (xs.drop 3)).map fun q => ((tag, q.1, 0, ([] : List Nat)), q.2)) := fun tag =>
+    Primrec.option_map hpu
+      ((mkG.comp (((Primrec.const tag).pair (Primrec.fst.comp Primrec.snd)).pair
+        (Primrec.const (0, ([] : List Nat))))).pair (Primrec.snd.comp Primrec.snd)).to₂
   have hb4 := Primrec.option_bind hpu
     (Primrec.option_map (parseUnary_primrec.comp (Primrec.snd.comp Primrec.snd))
       ((mkG.comp (((Primrec.const 4).pair (Primrec.fst.comp (Primrec.snd.comp Primrec.fst))).pair
@@ -798,8 +751,8 @@ private theorem parseGateT_primrec : Primrec parseGateT := by
     (Primrec.option_some.comp ((Primrec.const ((0 : Nat), (0 : Nat), (0 : Nat), ([] : List Nat))).pair hdrop))
     (Primrec.ite (Primrec.eq.comp htake (Primrec.const [false, false, true]))
       (Primrec.option_some.comp ((Primrec.const ((1 : Nat), (0 : Nat), (0 : Nat), ([] : List Nat))).pair hdrop))
-    (Primrec.ite (Primrec.eq.comp htake (Primrec.const [false, true, false])) hb2
-    (Primrec.ite (Primrec.eq.comp htake (Primrec.const [false, true, true])) hb3
+    (Primrec.ite (Primrec.eq.comp htake (Primrec.const [false, true, false])) (hbU 2)
+    (Primrec.ite (Primrec.eq.comp htake (Primrec.const [false, true, true])) (hbU 3)
     (Primrec.ite (Primrec.eq.comp htake (Primrec.const [true, false, false])) hb4
     (Primrec.ite (Primrec.eq.comp htake (Primrec.const [true, false, true])) hb5
       (Primrec.const none))))))).of_eq fun _ => rfl
@@ -1127,19 +1080,17 @@ theorem firstHardTable_primrec : Primrec₂ firstHardTable := by
   congr 1
   apply List.filter_congr
   intro T _
-  have hmem : decide (T ∈ coveredTables p.1 p.2) =
-      !decide (((coveredTables p.1 p.2).filter (fun U => decide (U = T))).length = 0) := by
+  let flt := (coveredTables p.1 p.2).filter (fun U => decide (U = T))
+  have hmem : decide (T ∈ coveredTables p.1 p.2) = !decide (flt.length = 0) := by
     by_cases hm : T ∈ coveredTables p.1 p.2
-    · have hne : ((coveredTables p.1 p.2).filter (fun U => decide (U = T))).length ≠ 0 := fun heq => by
-        have hmemf : T ∈ (coveredTables p.1 p.2).filter (fun U => decide (U = T)) :=
-          List.mem_filter.mpr ⟨hm, decide_eq_true rfl⟩
-        rw [List.length_eq_zero_iff.mp heq] at hmemf
-        cases hmemf
+    · have hne : flt.length ≠ 0 := fun heq => by
+        have hmemf : T ∈ flt := List.mem_filter.mpr ⟨hm, decide_eq_true rfl⟩
+        rw [List.length_eq_zero_iff.mp heq] at hmemf; cases hmemf
       simp only [hm, decide_true, hne, decide_false, Bool.not_false]
-    · have heq : (coveredTables p.1 p.2).filter (fun U => decide (U = T)) = [] :=
+    · have heq : flt = [] :=
         List.filter_eq_nil_iff.mpr fun U hU => by simp only [decide_eq_true_eq]; exact fun h => hm (h ▸ hU)
       simp only [hm, decide_false, heq, List.length_nil, decide_true, Bool.not_true]
-  simp only [inCov, hmem]
+  simp only [inCov, flt, hmem]
 
 /-- Bounded Peano contradiction-proof trigger: `true` iff some `d ≤ n` satisfies
 `checkProofPeanoNat d 13 = true` (`checkProofPeanoAST d ⌜⊥⌝`). -/

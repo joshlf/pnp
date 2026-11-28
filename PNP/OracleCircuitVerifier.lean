@@ -10,20 +10,20 @@ import PNP.WordCertificates
 # Oracle Circuit Verifier, `NP^A`-Completeness, and Arithmetic Oracle Certificates
 
 This module establishes:
-1. **Local Gate-Witness Characterization (`#11`):** `LocalValid` characterizes
+1. **Local Gate-Witness Characterization:** `LocalValid` characterizes
    `OracleCircuit.Satisfiable A c` via immutable assignment and gate-value words
    `(z, gvals)` checked locally at each gate `i < c.gates.length`.
-2. **Unconditional `NP^A` Membership (`#72` Part 1/2):** An explicit physical 2-tape
+2. **Unconditional `NP^A` Membership (Part 1/2):** An explicit physical 2-tape
    `OracleTapeMachine.Program` (`satVerifierProg`, code `satVerifierCode`) parses
    `pairWord x w`, checks exact `OracleCircuit.parse` syntax and `LocalValid`
    (invoking opcode `11` on `.oracle` gates) within quadratic steps, proving
    `InNPA A (satBool A)` unconditionally for every oracle `A`.
-3. **`NP^A`-Completeness, Transducer Composition, and Contravariant `#74`:**
+3. **`NP^A`-Completeness, Transducer Composition, and Contravariant Class Non-Uniformity (`O09`):**
    Combines `inNPA_satBool` with `compileOracleVerifier` (`inNPA_imp_polyCircuitReduces`),
    defines explicit `HasOracleTableauTransducer`, and proves both
-   `InPA A (satBool A) ↔ ∀ L, InNPA A L → InPA A L` and class-level `#74` under
+   `InPA A (satBool A) ↔ ∀ L, InNPA A L → InPA A L` and class-level non-uniformity (`O09`) under
    `HasOracleTableauTransducer`.
-4. **Literal Arithmetic Oracle Certificates (`#72` Part 2):** Constructs
+4. **Literal Arithmetic Oracle Certificates (Part 2):** Constructs
    `oracleCircuitSat`, `oracleRelation`, `oracleSpecCert`, `oracleRawPsi`,
    `oracleCorrect`, `oraclePolytime`, `pa_correct_and_polytime_imp_psi`, and
    computable choice-free `PrenexBounded` normal forms `oracleCertPrenex` and
@@ -123,7 +123,7 @@ local macro "eval_sigma" : tactic =>
     LogicalConnective.Prop.neg_eq, LogicalConnective.Prop.arrow_eq,
     Bounding.HierarchySymbol.Defined.iff])
 
-/-! ## Section 1: Local Topological Gate-Witness Characterization (`#11`) -/
+/-! ## Section 1: Local Topological Gate-Witness Characterization -/
 
 /-- Local consistency of a candidate gate-value vector `gvals` with `c.gates` under
 oracle `A` and input assignment `z`, reading only prefixes `gvals.take i`. -/
@@ -294,7 +294,7 @@ theorem localValid_eq_full_of_wellFormed (A : Word → Bool) {c : Circuit}
   dsimp only at hv
   rw [hv]
 
-/-- `#11`: A well-formed oracle circuit is satisfiable under `A` if and only if
+/-- A well-formed oracle circuit is satisfiable under `A` if and only if
 there exist an input assignment `z` and gate-value vector `gvals` passing the
 local topological gate check `LocalValid A c z gvals = true`. -/
 theorem satisfiable_iff_exists_gateWitness (A : Word → Bool) {c : Circuit}
@@ -2329,7 +2329,7 @@ private def satVerifierBlocks : List Program :=
    evalOracleQueryBlk 315 326 328, rewindBlk 326 120, rewindBlk 328 135]
 
 /-- Concrete 330-state 2-tape `OracleTapeMachine` program verifying `(pairWord x w)`
-for `OracleCircuit.Sat A x` via local topological gate evaluation (`#11`). -/
+for `OracleCircuit.Sat A x` via local topological gate evaluation. -/
 def satVerifierProg : Program := satVerifierBlocks.flatten
 
 /-- Numerical `OracleTapeMachine` code for `satVerifierProg`. -/
@@ -3766,7 +3766,7 @@ theorem inNPA_satBool (A : Word → Bool) : InNPA A (satBool A) := by
     obtain ⟨c, z, gvals, hpx, _, hlv⟩ := hb_iff.mp hb_true
     exact ⟨c, hpx, z, gvals, hlv⟩
 
-/-! ## Section 3: `NP^A`-Completeness, Transducer Composition, and Contravariant `#74` -/
+/-! ## Section 3: `NP^A`-Completeness, Transducer Composition, and Contravariant Class Non-Uniformity (`O09`) -/
 
 /-- Unconditional `NP^A`-completeness of `satBool A` under `PolyCircuitReduces`
 for every oracle `A : Word → Bool`. -/
@@ -3832,7 +3832,7 @@ theorem inPA_satBool_iff_collapse (htrans : HasOracleTableauTransducer) (A : Wor
   · intro hcol
     exact hcol (satBool A) (inNPA_satBool A)
 
-/-- Class-level contravariant `#74` (`O09`): under `HasOracleTableauTransducer`, no single
+/-- Class-level contravariant (`O09`): under `HasOracleTableauTransducer`, no single
 oracle machine `e` solves `OracleCircuit.Sat A` across all class-collapsing oracles `A`
 (`NP^A ⊆ P^A`), even when the polynomial clock `(c, k)` depends arbitrarily on `A`. -/
 theorem no_uniform_class_collapsing_solver (htrans : HasOracleTableauTransducer) :
@@ -3844,7 +3844,7 @@ theorem no_uniform_class_collapsing_solver (htrans : HasOracleTableauTransducer)
   refine no_uniform_collapsing_solver ⟨e, fun A hcol => he A ?_⟩
   exact (inPA_satBool_iff_collapse htrans A).mp ((inPA_satBool_iff_collapsingOracle A).mpr hcol)
 
-/-! ## Section 4: Literal Arithmetic Oracle Certificates (`#72` Part 2) -/
+/-! ## Section 4: Literal Arithmetic Oracle Certificates (Part 2) -/
 
 section ArithmeticCertificates
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic Encodable
@@ -5023,7 +5023,7 @@ private theorem projectBitsHFS_nat (gvals : List Bool) (is : List Nat) (idx : Na
 
 end HFSCircuitNatCorrespondence
 
-/-! ### Section 4.3: General First-Order Oracle Circuit-SAT and Certificates (`#72` Part 2) -/
+/-! ### Section 4.3: General First-Order Oracle Circuit-SAT and Certificates (Part 2) -/
 
 section OracleCertificateFormulas
 set_option linter.unusedSimpArgs false
@@ -5050,7 +5050,7 @@ def gateValsConsistentRel (O : ArithmeticSemisentence 1) : ArithmeticSemisentenc
     ∀ idx < k, ∃ g b, !znthDef.val g gs idx ∧ !znthDef.val b vs idx ∧ !(gateStepRel O) b z vs idx g”
 
 /-- First-order arithmetic `OracleCircuit.Sat` formula parameterized by an arbitrary
-oracle formula `O : ArithmeticSemisentence 1`, expressed via `#11` local gate-witnesses. -/
+oracle formula `O: ArithmeticSemisentence 1`, expressed via `LocalValid` local gate-witnesses. -/
 def oracleCircuitSat (O : ArithmeticSemisentence 1) : ArithmeticSemisentence 1 :=
   “x. ∃ pc c vc out gs G z vs,
     !parseCircuitHFSDef.val pc x ∧ pc ≠ 0 ∧ !subDef.val c pc 1 ∧

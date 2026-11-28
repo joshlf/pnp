@@ -18,7 +18,6 @@ Formalizes the `P` vs `PSPACE` (`TQBF`) regime beyond `P` vs `NP`:
 4. `OracleQBF`, primitive-recursive `QBF`-closure oracle `bstarQBF`, linear-time 1-query
    collapse via `OneQueryCandidate.program`, and unconditional unbounded-fuel `O09_PSPACE`. -/
 
-set_option maxHeartbeats 1600000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 
@@ -51,21 +50,17 @@ theorem passesQBFLocalTests_iff_correct (run : BoundedQBFCandidate) :
   refine ⟨fun h qs f => ?_, fun h qs f => ?_⟩
   · induction qs with
     | nil =>
-        have h0 := h [] f; dsimp only [qbfLocalTest] at h0
-        rcases hr : run [] f with _ | b <;> rw [hr] at h0
+        have h0 := h [] f; rcases hr : run [] f with _ | b <;> simp only [qbfLocalTest, hr] at h0
         · cases h0
         · exact congrArg some (eq_of_beq h0)
     | cons q qs ih =>
         have hq := h (q :: qs) f; dsimp only [qbfLocalTest] at hq
         rw [ih (f.restrict false), ih (f.restrict true)] at hq
-        rcases hr : run (q :: qs) f with _ | b <;> rw [hr] at hq
-        · cases hq
-        · cases q <;> exact congrArg some (eq_of_beq hq)
-  · rcases qs with _ | ⟨q, qs⟩
-    · dsimp only [qbfLocalTest]; rw [h [] f]; exact beq_self_eq_true _
-    · dsimp only [qbfLocalTest]
-      rw [h (q :: qs) f, h qs (f.restrict false), h qs (f.restrict true)]
-      cases q <;> exact beq_self_eq_true _
+        rcases hr : run (q :: qs) f with _ | b <;> rw [hr] at hq; · cases hq
+        cases q <;> exact congrArg some (eq_of_beq hq)
+  · rcases qs with _ | ⟨q, qs⟩ <;> simp only [qbfLocalTest, h]
+    · exact beq_self_eq_true _
+    · cases q <;> exact beq_self_eq_true _
 
 /-- Monotone binary encoding of prenex `QBF`: `unary |qs| ++ qs ++ encodeBody f`. -/
 def encodeQBF (qs : List Bool) (f : Formula qs.length) : Word :=
@@ -89,34 +84,26 @@ def decodeQBF (xs : Word) : Option ((qs : List Bool) × Formula qs.length) :=
 
 @[simp] theorem decodeQBF_encodeQBF (qs : List Bool) (f : Formula qs.length) :
     decodeQBF (encodeQBF qs f) = some ⟨qs, f⟩ := by
-  have h1 : parseUnary (encodeQBF qs f) = some (qs.length, qs ++ encodeBody f) := by
-    simp [encodeQBF, List.append_assoc]
+  have h1 : parseUnary (encodeQBF qs f) = some (qs.length, qs ++ encodeBody f) := by simp [encodeQBF, List.append_assoc]
   have h2 : decodeBody qs.length (encodeBody f).length (encodeBody f) = some (f, []) := by
     simpa using decodeBody_encodeBody f [] (Nat.le_refl _)
-  simp only [decodeQBF, h1, Option.bind_some, List.length_append, Nat.le_add_right, ↓reduceIte,
-    List.take_left, List.drop_left]
+  simp only [decodeQBF, h1, Option.bind_some, List.length_append, Nat.le_add_right, ↓reduceIte, List.take_left, List.drop_left]
   simp [decodeQBFBody, h2]
 
 theorem decodeQBF_sound {xs : Word} {qs : List Bool} {f : Formula qs.length}
     (h : decodeQBF xs = some ⟨qs, f⟩) : xs = encodeQBF qs f := by
   unfold decodeQBF at h
   obtain ⟨⟨n, tail⟩, hp, h⟩ := Option.bind_eq_some_iff.mp h
-  dsimp only at h; split at h
-  · next hle =>
-      unfold decodeQBFBody at h
-      obtain ⟨⟨g, rest⟩, hb, h⟩ := Option.bind_eq_some_iff.mp h
-      cases hrest : rest with
-      | cons _ _ => simp [hrest] at h
-      | nil =>
-          simp only [hrest, List.isEmpty_nil, ↓reduceIte, Option.some.injEq] at h; cases h
-          have htake : (tail.take n).length = n := by simp [List.length_take, Nat.min_eq_left hle]
-          have hbody := decodeBody_sound hb
-          rw [hrest, List.append_nil] at hbody
-          calc xs = unary n ++ tail := parseUnary_sound hp
-            _ = unary (tail.take n).length ++ (tail.take n ++ tail.drop n) := by
-              rw [htake, List.take_append_drop]
-            _ = encodeQBF (tail.take n) g := by rw [hbody]; simp [encodeQBF, List.append_assoc]
-  · simp at h
+  split at h; swap; · cases h
+  next hle =>
+    unfold decodeQBFBody at h
+    obtain ⟨⟨g, _ | _⟩, hb, h⟩ := Option.bind_eq_some_iff.mp h; swap; · simp at h
+    simp only [List.isEmpty_nil, ↓reduceIte, Option.some.injEq] at h; cases h
+    have htake : (tail.take n).length = n := by simp [List.length_take, Nat.min_eq_left hle]
+    have hbody := decodeBody_sound hb; rw [List.append_nil] at hbody
+    calc xs = unary n ++ tail := parseUnary_sound hp
+      _ = unary (tail.take n).length ++ (tail.take n ++ tail.drop n) := by rw [htake, List.take_append_drop]
+      _ = encodeQBF (tail.take n) g := by rw [hbody]; simp [encodeQBF, List.append_assoc]
 
 theorem encodeQBF_injective {qs₁ qs₂ : List Bool} {f₁ : Formula qs₁.length} {f₂ : Formula qs₂.length}
     (h : encodeQBF qs₁ f₁ = encodeQBF qs₂ f₂) :
@@ -153,10 +140,10 @@ private theorem evalQBFGen_eq_evalQBF (qs : List Bool) (f : Formula qs.length) :
         refine Fin.cases ?_ (fun j => ?_) i
         · cases b <;> simp [extend, Nat.testBit_zero]
         · simp only [extend, Fin.cases_succ, Fin.val_succ, Nat.testBit_succ]
-          cases b <;> (congr 1; simp; try omega)
-      have h0 := (congrArg (evalQBFGen qs) (funext fun a => by simpa using hsub false a)).symm.trans (ih (f.restrict false))
-      have h1 := (congrArg (evalQBFGen qs) (funext fun a => by simpa using hsub true a)).symm.trans (ih (f.restrict true))
-      cases q <;> simp [evalQBFGen, evalQBF, h0, h1]
+          cases b with
+          | false => simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero, Nat.mul_div_right _ (by decide : 0 < 2)]
+          | true => simp only [↓reduceIte]; rw [Nat.mul_add_div (by decide : 0 < 2) a 1]; rfl
+      cases q <;> simp only [evalQBFGen, evalQBF, ← ih, hsub, Bool.false_eq_true, ↓reduceIte, Nat.add_zero]
 
 /-- One bottom-up truth-table reduction step folding the outermost bit-halves by quantifier `q`. -/
 def qbfLayer (q : Bool) (tbl : List Bool) : List Bool :=
@@ -180,10 +167,10 @@ private theorem foldr_qbfLayer (qs : List Bool) :
       have hlow_lt : low < 2 ^ k := List.mem_range.mp hlow
       have h0 : low < 2 ^ k * 2 := by omega
       have h1 : low + 2 ^ k < 2 ^ k * 2 := by omega
-      have ha (hi : Nat) : low + 2 ^ k + 2 ^ k * (2 * hi) = low + 2 ^ k * (2 * hi + 1) := by
-        rw [Nat.mul_add, Nat.mul_one, Nat.add_assoc, Nat.add_comm (2 ^ k)]
       simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range h0, List.getElem?_range h1,
-        Option.map_some, Option.getD_some, Nat.mul_assoc, ha]; rfl
+        Option.map_some, Option.getD_some, Nat.mul_assoc,
+        show ∀ hi, low + 2 ^ k + 2 ^ k * (2 * hi) = low + 2 ^ k * (2 * hi + 1) from fun hi => by
+          rw [Nat.mul_add, Nat.mul_one, Nat.add_assoc, Nat.add_comm (2 ^ k)]]; rfl
 
 theorem foldr_qbfLayer_evalQBFGen (qs : List Bool) (g : Nat → Bool) :
     (qs.foldr qbfLayer ((List.range (2 ^ qs.length)).map g)).getD 0 false = evalQBFGen qs g := by
@@ -222,11 +209,10 @@ theorem qbfWordFast_eq_qbfWord (xs : Word) : qbfWordFast xs = qbfWord xs := by
     rcases hb : decodeBody qs.length (tail.drop qs.length).length (tail.drop qs.length) with _ | ⟨f, _ | _⟩
     · rfl
     · simp only [Option.bind_some, isEmpty_nil, ↓reduceIte]
-      have htbl : ((range (2 ^ qs.length)).map fun a =>
-          (evalFormulaNat (unary qs.length ++ tail.drop qs.length) a).getD false) =
-          (range (2 ^ qs.length)).map fun a => f.eval (fun i => a.testBit i.val) :=
-        map_congr_left fun a _ => by rw [evalFormulaNat_eq, hdf, hb]; rfl
-      rw [htbl, foldr_qbfLayer_evalQBFGen, evalQBFGen_eq_evalQBF]
+      rw [map_congr_left (fun a _ => by rw [evalFormulaNat_eq, hdf, hb]; rfl :
+          ∀ a ∈ range (2 ^ qs.length), (evalFormulaNat (unary qs.length ++ tail.drop qs.length) a).getD false =
+            f.eval (fun i => a.testBit i.val)),
+        foldr_qbfLayer_evalQBFGen, evalQBFGen_eq_evalQBF]
     · rfl
   · simp only [decodeQBF, hp, Option.bind_some, hle, ↓reduceIte]
 
@@ -296,7 +282,8 @@ private theorem evalFormulaNat_primrec : Primrec₂ evalFormulaNat := by
           · rcases stkv with _ | ⟨_, _⟩ <;> rfl
           · rcases stkv with _ | ⟨_, _ | ⟨_, _⟩⟩ <;> rfl
           · simp only [rpnStep, Bool.not_true, Bool.cond_false, Bool.false_eq_true, Nat.add_eq_zero_iff,
-              OfNat.ofNat_ne_zero, and_false, Nat.reduceEqDiff, ↓reduceIte, show k + 1 + 1 + 1 - 3 = k by omega]
+              OfNat.ofNat_ne_zero, and_false, Nat.reduceEqDiff, ↓reduceIte,
+            show k + 1 + 1 + 1 - 3 = k from (Nat.add_assoc (k + 1) 1 1 ▸ Nat.add_assoc k 1 2 ▸ Nat.add_sub_cancel k 3)]
   have st := htok.comp (fst (α := Word) (β := Nat))
   have rpn := list_foldl (snd.comp (snd.comp (snd.comp st))) (const (true, ([] : List Bool)))
     (hrpnStep.comp ((snd.comp fst).pair snd)).to₂
@@ -370,27 +357,19 @@ theorem refereeDisagreement_catches_liar (run₁ run₂ : BoundedQBFCandidate)
         · cases b10; · cases ht1
           cases b11; · cases ht1
           cases b20 with
-          | false =>
-              have heq : refereeDisagreement run₁ run₂ (false :: qs) f = refereeDisagreement run₁ run₂ qs (f.restrict false) := by
-                simp only [refereeDisagreement, ht, h20]; rfl
-              exact heq.symm ▸ step false h10 h20
-          | true =>
-              cases b21; swap; · cases ht2
-              have heq : refereeDisagreement run₁ run₂ (false :: qs) f = refereeDisagreement run₁ run₂ qs (f.restrict true) := by
-                simp only [refereeDisagreement, ht, h20]; rfl
-              exact heq.symm ▸ step true h11 h21
+          | false => exact (show refereeDisagreement run₁ run₂ (false :: qs) f = refereeDisagreement run₁ run₂ qs (f.restrict false) by
+              simp only [refereeDisagreement, ht, h20]; rfl).symm ▸ step false h10 h20
+          | true => cases b21; swap; · cases ht2
+                    exact (show refereeDisagreement run₁ run₂ (false :: qs) f = refereeDisagreement run₁ run₂ qs (f.restrict true) by
+                      simp only [refereeDisagreement, ht, h20]; rfl).symm ▸ step true h11 h21
         · cases b20; swap; · cases ht2
           cases b21; swap; · cases ht2
           cases b10 with
-          | true =>
-              have heq : refereeDisagreement run₁ run₂ (true :: qs) f = refereeDisagreement run₁ run₂ qs (f.restrict false) := by
-                simp only [refereeDisagreement, ht, h10]; rfl
-              exact heq.symm ▸ step false h10 h20
-          | false =>
-              cases b11; · cases ht1
-              have heq : refereeDisagreement run₁ run₂ (true :: qs) f = refereeDisagreement run₁ run₂ qs (f.restrict true) := by
-                simp only [refereeDisagreement, ht, h10]; rfl
-              exact heq.symm ▸ step true h11 h21
+          | true => exact (show refereeDisagreement run₁ run₂ (true :: qs) f = refereeDisagreement run₁ run₂ qs (f.restrict false) by
+              simp only [refereeDisagreement, ht, h10]; rfl).symm ▸ step false h10 h20
+          | false => cases b11; · cases ht1
+                     exact (show refereeDisagreement run₁ run₂ (true :: qs) f = refereeDisagreement run₁ run₂ qs (f.restrict true) by
+                       simp only [refereeDisagreement, ht, h10]; rfl).symm ▸ step true h11 h21
 
 /-- Pairwise Prover–Skeptic duel between two `QBF` candidates. -/
 def duelQBF (r₁ r₂ : BoundedQBFCandidate) (qs : List Bool) (f : Formula qs.length) :
@@ -413,22 +392,18 @@ theorem duelQBF_preserves_truth (r₁ r₂ : BoundedQBFCandidate)
   rcases h with h1 | h2
   · have hc1 := (passesQBFLocalTests_iff_correct r₁).mp h1 qs f
     unfold duelQBF; rw [hc1]; rcases hr2 : r₂ qs f with _ | b2; · exact hc1
-    cases hev : evalQBF qs f <;> cases b2 <;> dsimp only []
-    · exact hev ▸ hc1
+    cases hev : evalQBF qs f <;> cases b2 <;> dsimp only [] <;> try exact hev ▸ hc1
     · rcases (refereeDisagreement_catches_liar r₂ r₁ qs f hr2 (hev ▸ hc1)).2 with hl2 | hl1
       · rw [hl2]; exact hc1.trans (congrArg some hev)
       · rw [h1] at hl1; cases hl1
     · rw [h1]; exact hc1.trans (congrArg some hev)
-    · exact hev ▸ hc1
   · have hc2 := (passesQBFLocalTests_iff_correct r₂).mp h2 qs f
     unfold duelQBF; rw [hc2]; rcases hr1 : r₁ qs f with _ | b1; · exact hc2
-    cases b1 <;> cases hev : evalQBF qs f <;> dsimp only []
-    · exact hr1
+    cases b1 <;> cases hev : evalQBF qs f <;> dsimp only [] <;> try exact hr1
     · rw [h2]; exact hc2.trans (congrArg some hev)
     · rcases (refereeDisagreement_catches_liar r₁ r₂ qs f hr1 (hev ▸ hc2)).2 with hl1 | hl2
       · rw [hl1]; exact hc2.trans (congrArg some hev)
       · rw [h2] at hl2; cases hl2
-    · exact hr1
 
 /-- Choice-free structurally recursive two-team elimination pitting Prover-team (`some true`)
 against Skeptic-team (`some false`) candidates in at most `|ts| + |fs| - 1` duels. -/
@@ -448,40 +423,37 @@ def elimTeams (qs : List Bool) (f : Formula qs.length)
     (ts fs : List BoundedQBFCandidate) : Option Bool :=
   elimTeamsFuel qs f (ts.length + fs.length) ts fs
 
-/-- Choice-free finite-list `TQBFCandidateCombiner` (`#51` for `PSPACE`). -/
+/-- Choice-free finite-list `TQBFCandidateCombiner` (for `PSPACE`). -/
 def combineQBFCandidates (rs : List BoundedQBFCandidate) : BoundedQBFCandidate := fun qs f =>
   elimTeams qs f
     (rs.filter fun r => match r qs f with | some true => true | _ => false)
     (rs.filter fun r => match r qs f with | some false => true | _ => false)
 
-private theorem elimTeamsFuel_true_of_good (qs : List Bool) (f : Formula qs.length) :
-    ∀ (fuel : Nat) (ts fs : List BoundedQBFCandidate),
-      ts.length + fs.length ≤ fuel →
-      (∃ r ∈ ts, ∀ qs' f', qbfLocalTest r qs' f' = true) →
-      elimTeamsFuel qs f fuel ts fs = some true
-  | _, [], _, _, ⟨_, hm, _⟩ => nomatch hm
-  | 0, _ :: _, _, hle, _ => by simp at hle
-  | _ + 1, _ :: _, [], _, _ => rfl
-  | fuel + 1, r₁ :: ts', r₂ :: fs', hle, hgood => by
+private theorem elimTeamsFuel_true_of_good (qs : List Bool) (f : Formula qs.length)
+    (fuel : Nat) (ts fs : List BoundedQBFCandidate) (hle : ts.length + fs.length ≤ fuel)
+    (hgood : ∃ r ∈ ts, ∀ qs' f', qbfLocalTest r qs' f' = true) : elimTeamsFuel qs f fuel ts fs = some true := by
+  induction fuel generalizing ts fs with
+  | zero => cases ts with | nil => exact absurd hgood fun ⟨_, hm, _⟩ => nomatch hm | cons => simp at hle
+  | succ fuel ih =>
+      rcases ts with _ | ⟨r₁, ts'⟩; · exact absurd hgood fun ⟨_, hm, _⟩ => nomatch hm
+      rcases fs with _ | ⟨r₂, fs'⟩; · rfl
       dsimp only [elimTeamsFuel]
       cases ht : qbfLocalTest r₁ (refereeDisagreement r₁ r₂ qs f).1 (refereeDisagreement r₁ r₂ qs f).2 with
-      | true => exact elimTeamsFuel_true_of_good qs f fuel (r₁ :: ts') fs' (by simp at hle ⊢; omega) hgood
+      | true => exact ih (r₁ :: ts') fs' (by simp only [List.length_cons] at hle ⊢; clear * - hle; omega) hgood
       | false =>
           rcases hgood with ⟨r, _ | ⟨_, hm'⟩, hr⟩
           · rw [hr] at ht; cases ht
-          · exact elimTeamsFuel_true_of_good qs f fuel ts' (r₂ :: fs') (by simp at hle ⊢; omega) ⟨r, hm', hr⟩
+          · exact ih ts' (r₂ :: fs') (by simp only [List.length_cons] at hle ⊢; clear * - hle; omega) ⟨r, hm', hr⟩
 
-private theorem elimTeamsFuel_false_of_good (qs : List Bool) (f : Formula qs.length) :
-    ∀ (fuel : Nat) (ts fs : List BoundedQBFCandidate),
-      ts.length + fs.length ≤ fuel →
-      (∀ r ∈ ts, r qs f = some true) →
-      (∀ r ∈ fs, r qs f = some false) →
-      (∃ r ∈ fs, ∀ qs' f', qbfLocalTest r qs' f' = true) →
-      elimTeamsFuel qs f fuel ts fs = some false
-  | _, _, [], _, _, _, ⟨_, hm, _⟩ => nomatch hm
-  | 0, _, _ :: _, hle, _, _, _ => by simp at hle
-  | _ + 1, [], _ :: _, _, _, _, _ => rfl
-  | fuel + 1, r₁ :: ts', r₂ :: fs', hle, hts, hfs, hgood => by
+private theorem elimTeamsFuel_false_of_good (qs : List Bool) (f : Formula qs.length)
+    (fuel : Nat) (ts fs : List BoundedQBFCandidate) (hle : ts.length + fs.length ≤ fuel)
+    (hts : ∀ r ∈ ts, r qs f = some true) (hfs : ∀ r ∈ fs, r qs f = some false)
+    (hgood : ∃ r ∈ fs, ∀ qs' f', qbfLocalTest r qs' f' = true) : elimTeamsFuel qs f fuel ts fs = some false := by
+  induction fuel generalizing ts fs with
+  | zero => cases fs with | nil => exact absurd hgood fun ⟨_, hm, _⟩ => nomatch hm | cons => simp at hle
+  | succ fuel ih =>
+      rcases fs with _ | ⟨r₂, fs'⟩; · exact absurd hgood fun ⟨_, hm, _⟩ => nomatch hm
+      rcases ts with _ | ⟨r₁, ts'⟩; · rfl
       dsimp only [elimTeamsFuel]
       cases ht : qbfLocalTest r₁ (refereeDisagreement r₁ r₂ qs f).1 (refereeDisagreement r₁ r₂ qs f).2 with
       | true =>
@@ -489,10 +461,10 @@ private theorem elimTeamsFuel_false_of_good (qs : List Bool) (f : Formula qs.len
           · rcases (refereeDisagreement_catches_liar r₁ r₂ qs f (hts r₁ (.head _)) (hfs r₂ (.head _))).2 with h1 | h2
             · rw [h1] at ht; cases ht
             · rw [hr] at h2; cases h2
-          · exact elimTeamsFuel_false_of_good qs f fuel (r₁ :: ts') fs' (by simp at hle ⊢; omega) hts
+          · exact ih (r₁ :: ts') fs' (by simp only [List.length_cons] at hle ⊢; clear * - hle; omega) hts
               (fun x hx => hfs x (.tail _ hx)) ⟨r, hm', hr⟩
       | false =>
-          exact elimTeamsFuel_false_of_good qs f fuel ts' (r₂ :: fs') (by simp at hle ⊢; omega)
+          exact ih ts' (r₂ :: fs') (by simp only [List.length_cons] at hle ⊢; clear * - hle; omega)
             (fun x hx => hts x (.tail _ hx)) hfs hgood
 
 theorem combineQBFCandidates_correct (rs : List BoundedQBFCandidate)
@@ -501,13 +473,11 @@ theorem combineQBFCandidates_correct (rs : List BoundedQBFCandidate)
   intro qs f; rcases hgood with ⟨r, hm, hr⟩
   have hcor := (passesQBFLocalTests_iff_correct r).mp hr qs f
   unfold combineQBFCandidates elimTeams
-  cases hev : evalQBF qs f
-  · refine elimTeamsFuel_false_of_good qs f _ _ _ (Nat.le_refl _)
+  cases hev : evalQBF qs f <;> [exact elimTeamsFuel_false_of_good qs f _ _ _ (Nat.le_refl _)
       (fun x hx => by have hfx := (List.mem_filter.mp hx).2; rcases hrx : x qs f with _ | _ | _ <;> first | rfl | (rw [hrx] at hfx; cases hfx))
       (fun x hx => by have hfx := (List.mem_filter.mp hx).2; rcases hrx : x qs f with _ | _ | _ <;> first | rfl | (rw [hrx] at hfx; cases hfx))
-      ⟨r, List.mem_filter.mpr ⟨hm, by rw [hcor, hev]⟩, hr⟩
-  · exact elimTeamsFuel_true_of_good qs f _ _ _ (Nat.le_refl _)
-      ⟨r, List.mem_filter.mpr ⟨hm, by rw [hcor, hev]⟩, hr⟩
+      ⟨r, List.mem_filter.mpr ⟨hm, by rw [hcor, hev]⟩, hr⟩;
+    exact elimTeamsFuel_true_of_good qs f _ _ _ (Nat.le_refl _) ⟨r, List.mem_filter.mpr ⟨hm, by rw [hcor, hev]⟩, hr⟩]
 
 theorem combineQBFCandidates_passesQBFLocalTests (rs : List BoundedQBFCandidate)
     (hgood : ∃ r ∈ rs, ∀ qs f, qbfLocalTest r qs f = true) :
@@ -560,23 +530,25 @@ theorem restrictPath_eval {n : Nat} (f : Formula n) (a : Assignment n) :
 private theorem extend_eta {n} (a : Assignment (n + 1)) : extend (a 0) (fun i => a i.succ) = a :=
   funext fun i => Fin.cases rfl (fun _ => rfl) i
 
-private theorem evalQBF_all_false : ∀ (qs : List Bool), (∀ q ∈ qs, q = false) →
-    ∀ (f : Formula qs.length), evalQBF qs f = true ↔ ∀ a : Assignment qs.length, f.eval a = true
-  | [], _, _ => ⟨fun h a => (funext fun i => Fin.elim0 i : Fin.elim0 = a) ▸ h, fun h => h Fin.elim0⟩
-  | q :: qs, hq, _ => by
+private theorem evalQBF_all_false (qs : List Bool) (hq : ∀ q ∈ qs, q = false) (f : Formula qs.length) :
+    evalQBF qs f = true ↔ ∀ a : Assignment qs.length, f.eval a = true := by
+  induction qs with
+  | nil => exact ⟨fun h a => (funext fun i => Fin.elim0 i : Fin.elim0 = a) ▸ h, fun h => h Fin.elim0⟩
+  | cons q qs ih =>
       obtain rfl := hq q (.head _)
-      simp only [evalQBF, Bool.and_eq_true, evalQBF_all_false qs fun x hx => hq x (.tail _ hx), Formula.eval_restrict]
+      simp only [evalQBF, Bool.and_eq_true, ih fun x hx => hq x (.tail _ hx), Formula.eval_restrict]
       exact ⟨fun ⟨h0, h1⟩ a => by cases ha : a 0 with
           | false => exact (ha ▸ extend_eta a) ▸ h0 (fun i => a i.succ)
           | true => exact (ha ▸ extend_eta a) ▸ h1 (fun i => a i.succ),
         fun h => ⟨fun a => h (extend false a), fun a => h (extend true a)⟩⟩
 
-private theorem evalQBF_all_true : ∀ (qs : List Bool), (∀ q ∈ qs, q = true) →
-    ∀ (f : Formula qs.length), evalQBF qs f = true ↔ ∃ a : Assignment qs.length, f.eval a = true
-  | [], _, _ => ⟨fun h => ⟨Fin.elim0, h⟩, fun ⟨a, ha⟩ => by rw [show a = Fin.elim0 from funext fun i => Fin.elim0 i] at ha; exact ha⟩
-  | q :: qs, hq, _ => by
+private theorem evalQBF_all_true (qs : List Bool) (hq : ∀ q ∈ qs, q = true) (f : Formula qs.length) :
+    evalQBF qs f = true ↔ ∃ a : Assignment qs.length, f.eval a = true := by
+  induction qs with
+  | nil => exact ⟨fun h => ⟨Fin.elim0, h⟩, fun ⟨a, ha⟩ => by rw [show a = Fin.elim0 from funext fun i => Fin.elim0 i] at ha; exact ha⟩
+  | cons q qs ih =>
       obtain rfl := hq q (.head _)
-      simp only [evalQBF, Bool.or_eq_true, evalQBF_all_true qs fun x hx => hq x (.tail _ hx), Formula.eval_restrict]
+      simp only [evalQBF, Bool.or_eq_true, ih fun x hx => hq x (.tail _ hx), Formula.eval_restrict]
       exact ⟨fun h => h.elim (fun ⟨a, ha⟩ => ⟨extend false a, ha⟩) fun ⟨a, ha⟩ => ⟨extend true a, ha⟩,
         fun ⟨a, ha⟩ => by cases h0 : a 0 with
           | false => exact Or.inl ⟨fun i => a i.succ, (h0 ▸ extend_eta a).symm ▸ ha⟩
@@ -607,19 +579,18 @@ private theorem testBit_assignToNat {n : Nat} (a : Assignment n) (i : Fin n) :
       refine Fin.cases ?_ (fun j => ?_) i
       · simp only [Fin.val_zero, assignToNat, Nat.testBit_zero]; cases a 0 <;> simp [Nat.add_mod]
       · simp only [Fin.val_succ, assignToNat, Nat.testBit_succ]
-        have hdiv : ((if a 0 then 1 else 0) + 2 * assignToNat (fun k => a k.succ)) / 2 =
-            assignToNat (fun k => a k.succ) := by cases a 0 <;> (simp; try omega)
-        rw [hdiv]; exact ih (fun k => a k.succ) j
+        cases h0 : a 0 with
+        | false => simp only [h0, Bool.false_eq_true, ↓reduceIte, Nat.zero_add, Nat.mul_div_right _ (by decide : 0 < 2)]; exact ih _ j
+        | true => simp only [h0, ↓reduceIte]; rw [Nat.add_comm 1, Nat.mul_add_div (by decide : 0 < 2) _ 1]; exact ih _ j
 
-private theorem exists_not_mem_lt : ∀ (m : Nat) (L : List Nat), L.length < m → ∃ k < m, k ∉ L
-  | 0, _, h => by omega
-  | m + 1, L, h => by
-      by_cases hm : m ∈ L
-      · have hpos := List.length_pos_of_mem hm
-        have hlen : (L.erase m).length < m := by rw [List.length_erase_of_mem hm]; omega
-        obtain ⟨k, hk, hkn⟩ := exists_not_mem_lt m (L.erase m) hlen
-        exact ⟨k, by omega, fun hmem => hkn ((List.mem_erase_of_ne (Nat.ne_of_lt hk)).mpr hmem)⟩
-      · exact ⟨m, Nat.lt_succ_self m, hm⟩
+private theorem exists_not_mem_lt (m : Nat) (L : List Nat) (h : L.length < m) : ∃ k < m, k ∉ L := by
+  induction m generalizing L with
+  | zero => exact absurd h (Nat.not_lt_zero _)
+  | succ m ih =>
+      refine if hm : m ∈ L then ?_ else ⟨m, Nat.lt_succ_self m, hm⟩
+      have hpos := List.length_pos_of_mem hm
+      obtain ⟨k, hk, hkn⟩ := ih (L.erase m) (by rw [List.length_erase_of_mem hm]; clear * - h hpos; omega)
+      exact ⟨k, Nat.lt_succ_of_lt hk, fun hmem => hkn ((List.mem_erase_of_ne (Nat.ne_of_lt hk)).mpr hmem)⟩
 
 /-- **Coalition-Spoofing & Universal One-Sided Barrier (`∀` vs. `∃`)**:
 For any universal prefix `qs` and any probe list `Q` of `< 2 ^ qs.length` leaves, there exists a
@@ -640,30 +611,21 @@ theorem universal_one_sided_spoofing_barrier (qs : List Bool) (hq : ∀ q ∈ qs
   obtain ⟨k, hk_lt, hk_not⟩ := exists_not_mem_lt (2 ^ qs.length) (Q.map assignToNat) (by simpa using hQ)
   let s : Assignment qs.length := fun i => k.testBit i.val
   refine ⟨s, ?_, (evalQBF_all_false qs hq _).mpr fun _ => rfl, ?_, fun q _ _ => by cases q <;> rfl, ?_⟩
-  · cases hev : evalQBF qs (avoidSecret s) with
-    | false => rfl
-    | true =>
-        have h1 := (evalQBF_all_false qs hq _).mp hev s
-        have h2 := (avoidSecret_eval s s).mpr fun _ => rfl
-        rw [h2] at h1; cases h1
+  · cases hev : evalQBF qs (avoidSecret s) with | false => rfl | true =>
+      exact absurd ((avoidSecret_eval s s).mpr fun _ => rfl) (by rw [(evalQBF_all_false qs hq _).mp hev s]; exact Bool.false_ne_true.symm)
   · intro a ha
-    have hnot : ¬ ∀ i : Fin qs.length, a i = s i := fun hall => hk_not <| by
-      have hkeq : assignToNat a = k := Nat.eq_of_testBit_eq fun i => by
-        by_cases hi : i < qs.length
-        · exact (testBit_assignToNat a ⟨i, hi⟩).trans (hall ⟨i, hi⟩)
-        · rw [Nat.testBit_lt_two_pow (lt_of_lt_of_le (assignToNat_lt a) (Nat.pow_le_pow_right (by decide) (by omega))),
-            Nat.testBit_lt_two_pow (lt_of_lt_of_le hk_lt (Nat.pow_le_pow_right (by decide) (by omega)))]
-      exact hkeq ▸ List.mem_map.mpr ⟨a, ha, rfl⟩
+    have hnot : ¬ ∀ i : Fin qs.length, a i = s i := fun hall => hk_not <| List.mem_map.mpr ⟨a, ha, Nat.eq_of_testBit_eq fun i => by
+      by_cases hi : i < qs.length
+      · exact (testBit_assignToNat a ⟨i, hi⟩).trans (hall ⟨i, hi⟩)
+      · rw [Nat.testBit_lt_two_pow (lt_of_lt_of_le (assignToNat_lt a) (Nat.pow_le_pow_right (by decide) (by omega))),
+          Nat.testBit_lt_two_pow (lt_of_lt_of_le hk_lt (Nat.pow_le_pow_right (by decide) (by omega)))]⟩
     have hv : (avoidSecret s).eval a = true := by
-      cases h : (avoidSecret s).eval a with
-      | true => rfl | false => exact False.elim (hnot ((avoidSecret_eval s a).mp h))
+      cases h : (avoidSecret s).eval a <;> first | rfl | exact False.elim (hnot ((avoidSecret_eval s a).mp h))
     exact ⟨by simpa [tautFormula, Formula.eval] using hv, by simp [qbfLocalTest, spoofTrue, restrictPath_eval, hv]⟩
   · rintro (_ | m) hm; · omega
-    have hfl : (List.replicate (m + 1) spoofTrue).filter
-        (fun r => match r qs (avoidSecret s) with | some false => true | _ => false) = [] :=
+    have hfl : (List.replicate (m + 1) spoofTrue).filter (fun r => match r qs (avoidSecret s) with | some false => true | _ => false) = [] :=
       List.filter_eq_nil_iff.mpr fun r hr => by rw [(List.mem_replicate.mp hr).2]; exact Bool.false_ne_true
-    have htr : (List.replicate (m + 1) spoofTrue).filter
-        (fun r => match r qs (avoidSecret s) with | some true => true | _ => false) =
+    have htr : (List.replicate (m + 1) spoofTrue).filter (fun r => match r qs (avoidSecret s) with | some true => true | _ => false) =
         spoofTrue :: List.replicate m spoofTrue := by simp [List.replicate_succ, spoofTrue]
     simp only [combineQBFCandidates, hfl, htr, elimTeams, List.length_cons, List.length_nil, Nat.add_zero, elimTeamsFuel]
 
@@ -807,8 +769,8 @@ private theorem splitQBF_unique {x n₁ n₂ f₁ f₂ : V}
     have hij : n₁ + 1 + j = i := add_tsub_cancel_of_le (not_lt.mp hlt)
     have hj : j < lh (norm x) - (2 * n₁ + 1) := lt_tsub_iff_left.mpr <| by
       have h := add_lt_add_right (hij.symm ▸ hi) n₁
-      rw [add_tsub_cancel_of_le (le_trans (by rw [two_mul]; exact le_trans le_self_add (le_add_right le_rfl)) h2n1)] at h
-      simpa [two_mul, add_assoc, add_comm, add_left_comm] using h
+      rwa [add_tsub_cancel_of_le (le_trans (by rw [two_mul]; exact le_trans le_self_add (le_add_right le_rfl)) h2n1),
+        ← add_assoc n₁ (n₁ + 1) j, ← add_assoc n₁ n₁ 1, ← two_mul] at h
     rw [← hij, hs1 j hj, hs2 j hj]
 
 private theorem splitWord_build (nx n L : V) (hwx : Word nx) (h2n : 2 * n + 1 ≤ lh nx)
@@ -831,20 +793,21 @@ private theorem splitWord_build (nx n L : V) (hwx : Word nx) (h2n : 2 * n + 1 �
     intro hm
     have hlt_m : m < L := lt_of_lt_of_le (lt_add_one m) hm
     obtain ⟨s, hw, hlen, hbits⟩ := ih (le_of_lt hlt_m)
-    classical
     let bit := if m < n + 1 then znth nx m else znth nx (m + n)
     have hbit : bit < 2 := by
-      dsimp only [bit]; split_ifs with h1
-      · exact hwx.2 m (lt_of_lt_of_le h1 (le_trans (by rw [two_mul]; exact add_le_add le_self_add le_rfl) h2n))
-      · have hm' : m < lh nx - n := by rwa [hL] at hlt_m
-        exact hwx.2 (m + n) (by simpa [add_comm] using lt_tsub_iff_left.mp hm')
-    refine ⟨s ⁀' bit, hw.append hbit, by simpa [hlen] using hw.1.lh_seqCons bit, fun i hi => ?_⟩
+      dsimp only [bit]
+      by_cases h1 : m < n + 1
+      · simp only [h1, ↓reduceIte]
+        exact hwx.2 m (lt_of_lt_of_le h1 (le_trans (by rw [two_mul]; exact add_le_add le_self_add le_rfl) h2n))
+      · simp only [h1, ↓reduceIte]
+        exact hwx.2 (m + n) (add_comm n m ▸ lt_tsub_iff_left.mp (hL ▸ hlt_m))
+    refine ⟨s ⁀' bit, hw.append hbit, hlen ▸ hw.1.lh_seqCons bit, fun i hi => ?_⟩
     rcases le_iff_lt_or_eq.mp (Arithmetic.lt_succ_iff_le.mp hi) with hilt | rfl
     · rw [znth_append_old hw.1 (hlen ▸ hilt)]; exact hbits i hilt
     · rw [← hlen, znth_append_last hw.1]
       by_cases h1 : lh s < n + 1
-      · exact Or.inl ⟨h1, by have h1' : i < n + 1 := hlen ▸ h1; simp [bit, hlen, h1']⟩
-      · exact Or.inr ⟨not_lt.mp h1, by have h1' : ¬ i < n + 1 := hlen ▸ h1; simp [bit, hlen, h1']⟩
+      · exact Or.inl ⟨h1, by simp only [bit, ← hlen, h1, ↓reduceIte]⟩
+      · exact Or.inr ⟨not_lt.mp h1, by simp only [bit, ← hlen, h1, ↓reduceIte]⟩
 
 private theorem splitQBF_exists {x : V} (hh : HasQBFHeader x) :
     ∃ n formX, SplitQBF x n formX := by
@@ -855,9 +818,9 @@ private theorem splitQBF_exists {x : V} (hh : HasQBFHeader x) :
       lt_tsub_iff_left.mpr (lt_of_lt_of_le (by rw [two_mul, add_assoc]; exact add_lt_add_right hi n) h2n)
     exact (hbits i hi').elim And.right fun ⟨hge, _⟩ => False.elim ((not_lt_of_ge hge) hi)
   · have hj' : n + 1 + j < lh (norm x) - n :=
-      lt_tsub_iff_left.mpr (by simpa [two_mul, add_assoc, add_comm, add_left_comm] using lt_tsub_iff_left.mp hj)
+      lt_tsub_iff_left.mpr (by rw [← add_assoc n (n + 1) j, ← add_assoc n n 1, ← two_mul]; exact lt_tsub_iff_left.mp hj)
     exact (hbits (n + 1 + j) hj').elim (fun ⟨hlt, _⟩ => False.elim ((not_lt_of_ge le_self_add) hlt))
-      fun ⟨_, he⟩ => by simpa [two_mul, add_assoc, add_comm, add_left_comm] using he
+      fun ⟨_, he⟩ => by rwa [add_right_comm (n + 1) j n, add_right_comm n 1 n, ← two_mul] at he
 
 /-- Partial bottom-up `QBF` truth-table sequence `T` of length `r + 1` (with `r = n` giving full `QBFTable`). -/
 def QBFTablePrefix (x n formX r T : V) : Prop :=
@@ -949,14 +912,14 @@ private theorem qbfTable_unique {x n formX T₁ T₂ : V}
                 (Definable.not (Γ := 𝚺) (dMem (Γ := SigmaPiDelta.alt 𝚺) (.var 0) (.var 1)))))))).exs.exs
   case zero =>
     refine fun _ => ⟨znth T₁ 0, znth T₂ 0, rfl, rfl, fun a ha => ?_⟩
-    have hiff := (h1.2.2.1 a (by simpa using ha)).2.trans (h2.2.2.1 a (by simpa using ha)).2.symm
+    have hiff := (h1.2.2.1 a (Arithmetic.sub_zero n ▸ ha)).2.trans (h2.2.2.1 a (Arithmetic.sub_zero n ▸ ha)).2.symm
     exact by_cases (fun h : a ∈ znth T₁ 0 => Or.inl ⟨h, hiff.mp h⟩) fun h => Or.inr ⟨h, mt hiff.mpr h⟩
   case succ k ih =>
     intro hk
     have hklt : k < n := lt_of_lt_of_le (lt_add_one k) hk
     obtain ⟨_, _, rfl, rfl, ihk⟩ := ih (le_of_lt hklt)
     have hexp : Exp.exp (n - (k + 1)) + Exp.exp (n - (k + 1)) = Exp.exp (n - k) := by
-      have hsub : n - (k + 1) + 1 = n - k := by simpa using sub_succ_add_succ hklt 0
+      have hsub : n - (k + 1) + 1 = n - k := by simpa only [_root_.zero_add, _root_.add_zero] using sub_succ_add_succ hklt 0
       rw [← hsub, exp_succ, two_mul]
     have mem_iff {u : V} (hu : u < Exp.exp (n - k)) : u ∈ znth T₁ k ↔ u ∈ znth T₂ k := by
       rcases ihk u hu with ⟨p, q⟩ | ⟨p, q⟩ <;> simp [p, q]
@@ -982,7 +945,8 @@ private theorem qbfTable_exists {x n formX : V} (_hs : SplitQBF x n formX)
     ∃ T, QBFTable x n formX T := by
   obtain ⟨s₀, _, hs₀⟩ := finset_comprehension₁ (Γ := 𝚺) (P := fun a : V => evalFormulaHFS formX a = 2)
     (dEq (DefinableFunction₂.comp (F := evalFormulaHFS) (.const formX) (.var 0)) (.const 2)) (Exp.exp n)
-  suffices ∀ r, r ≤ n → ∃ T, QBFTableP T x ⟪n, formX⟫ r by simpa only [QBFTableP, pi₁_pair, pi₂_pair] using this n le_rfl
+  suffices ∀ r, r ≤ n → ∃ T, QBFTableP T x ⟪n, formX⟫ r by
+    have h := this n le_rfl; dsimp only [QBFTableP] at h; rwa [pi₁_pair, pi₂_pair] at h
   intro r; induction r using ISigma1.sigma1_succ_induction
   · exact (dLe (.var 0) (.const n)).imp (DefinableRel₄.comp qbfTableP_definable (.var 0) (.const x) (.const ⟪n, formX⟫) (.var 1)).exs
   case zero =>
@@ -995,11 +959,12 @@ private theorem qbfTable_exists {x n formX : V} (_hs : SplitQBF x n formX)
   case succ r ih =>
     intro hr
     have hrlt : r < n := lt_of_lt_of_le (lt_add_one r) hr
-    obtain ⟨T, hseq, hlen, h0, hsteps⟩ := by simpa only [QBFTableP, pi₁_pair, pi₂_pair, QBFTablePrefix] using ih (le_of_lt hrlt)
+    have hprev := ih (le_of_lt hrlt); simp only [QBFTableP, pi₁_pair, pi₂_pair, QBFTablePrefix] at hprev
+    obtain ⟨T, hseq, hlen, h0, hsteps⟩ := hprev
     obtain ⟨s', hs'⟩ := qbfStepSet_exists (znth (norm x) (n + 1 + (n - (r + 1)))) (znth T r) (Exp.exp (n - (r + 1)))
     refine ⟨T ⁀' s', ?_⟩
     simp only [QBFTableP, pi₁_pair, pi₂_pair, QBFTablePrefix]
-    refine ⟨hseq.seqCons s', by simpa only [hlen] using hseq.lh_seqCons s',
+    refine ⟨hseq.seqCons s', hlen ▸ hseq.lh_seqCons s',
       fun a ha => by rw [znth_append_old hseq (hlen ▸ lt_of_le_of_lt (Arithmetic.zero_le r) (lt_add_one r))]; exact h0 a ha,
       fun k hk a ha => ?_⟩
     rcases le_iff_lt_or_eq.mp (Arithmetic.lt_succ_iff_le.mp hk) with hkl | rfl
@@ -1049,17 +1014,13 @@ theorem qbfWordPos_eval (x : V) :
     · obtain ⟨rfl, rfl⟩ := splitQBF_unique hs₁ hs₂
       exact hnot ((qbfTable_unique hT₁ hT₂).mp hmem)
   · intro hn
-    by_cases hh : HasQBFHeader x
-    · right
-      obtain ⟨n, formX, hs⟩ := splitQBF_exists hh
-      refine ⟨n, formX, hs, ?_⟩
-      by_cases hbad : ∃ a < Exp.exp n, evalFormulaHFS formX a = 0
-      · exact Or.inl hbad
-      · right
-        push Not at hbad
-        obtain ⟨T, hT⟩ := qbfTable_exists hs hbad
-        exact ⟨T, hT, fun hmem => hn ⟨n, formX, T, hs, hT, hmem⟩⟩
-    · exact Or.inl hh
+    refine by_cases (fun (hh : HasQBFHeader x) => Or.inr ?_) Or.inl
+    obtain ⟨n, formX, hs⟩ := splitQBF_exists hh
+    refine ⟨n, formX, hs, ?_⟩
+    by_cases hbad : ∃ a < Exp.exp n, evalFormulaHFS formX a = 0
+    · exact Or.inl hbad
+    · push Not at hbad; obtain ⟨T, hT⟩ := qbfTable_exists hs hbad
+      exact Or.inr ⟨T, hT, fun hmem => hn ⟨n, formX, T, hs, hT, hmem⟩⟩
 
 @[simp] theorem qbfWordDef_norm (x : V) :
     qbfWordDef.Evalb ![norm x] ↔ qbfWordDef.Evalb ![x] := by
@@ -1106,11 +1067,9 @@ private theorem splitQBF_nat_iff (xs : Word) (n formX : Nat) :
     HFSWordTable.encodeWordNat_eq w ▸ HFSWordTable.znth_encodeWordNat w hi
   have hul : (unary n).length = n + 1 := unary_length n
   have hgetL {a b c : Word} (hab : c = a ++ b) (i : Nat) (hi : i < a.length) :
-      c[i]'(hab ▸ Nat.lt_of_lt_of_le hi (length_append ▸ Nat.le_add_right _ _)) = a[i] := by
-    subst hab; exact getElem_append_left hi
+      c[i]'(hab ▸ Nat.lt_of_lt_of_le hi (length_append ▸ Nat.le_add_right _ _)) = a[i] := by subst hab; exact getElem_append_left hi
   have hgetR {a b c : Word} (hab : c = a ++ b) (i : Nat) (hlo : a.length ≤ i) (hi : i < c.length) :
-      c[i] = b[i - a.length]'(by rw [hab, length_append] at hi; omega) := by
-    subst hab; exact getElem_append_right hlo
+      c[i] = b[i - a.length]'(by rw [hab, length_append] at hi; clear * - hlo hi; omega) := by subst hab; exact getElem_append_right hlo
   constructor
   · rintro ⟨hw, h2n, hones, hzero, hlf, hpref, hsuf⟩
     rw [hnorm] at h2n hones hzero hlf hpref hsuf
@@ -1118,60 +1077,57 @@ private theorem splitQBF_nat_iff (xs : Word) (n formX : Nat) :
     rw [sub_nat_eq] at hlf hsuf
     rw [@two_mul Nat instCommSemiring_foundation.toNonAssocSemiring] at h2n hsuf
     rw [foundation_le_iff_nat_le] at h2n
+    have hn_lt : n < xs.length := by clear * - h2n; omega
     have hpre_ones : xs.take n = replicate n true := by
-      refine ext_getElem (by rw [length_take, length_replicate]; omega) fun i _ hi2 => ?_
-      have hi : i < n := by rw [length_replicate] at hi2; exact hi2
-      have hlt : i < xs.length := by omega
-      have hz := hones i hi; rw [hzn xs i hlt] at hz
-      rw [getElem_take, getElem_replicate]
+      refine ext_getElem (by rw [length_take, length_replicate]; clear * - hn_lt; omega) fun i _ hi2 => ?_
+      have hi : i < n := (length_replicate (a := true) (n := n)) ▸ hi2
+      have hlt : i < xs.length := Nat.lt_trans hi hn_lt
+      have hz := hones i hi; rw [hzn xs i hlt] at hz; rw [getElem_take, getElem_replicate]
       cases hx : xs[i]'hlt with | true => rfl | false => rw [hx] at hz; cases hz
-    have hbit_n : xs[n]'(by omega) = false := by
-      have hlt : n < xs.length := by omega
-      have hz := hzero; rw [hzn xs n hlt] at hz
-      cases hx : xs[n]'hlt with | false => rfl | true => rw [hx] at hz; cases hz
+    have hbit_n : xs[n]'hn_lt = false := by
+      have hz := hzero; rw [hzn xs n hn_lt] at hz
+      cases hx : xs[n]'hn_lt with | false => rfl | true => rw [hx] at hz; cases hz
     have hxs_eq : xs = unary n ++ xs.drop (n + 1) := by
-      conv_lhs => rw [← take_append_drop n xs, hpre_ones, drop_eq_getElem_cons (by omega), hbit_n]
+      conv_lhs => rw [← take_append_drop n xs, hpre_ones, drop_eq_getElem_cons hn_lt, hbit_n]
       simp only [unary, append_assoc, singleton_append]
-    refine ⟨xs.drop (n + 1), by conv_lhs => rw [hxs_eq]; exact parseUnary_append n _,
-      by rw [length_drop]; omega, ?_⟩
+    refine ⟨xs.drop (n + 1), by conv_lhs => rw [hxs_eq]; exact parseUnary_append n _, by rw [length_drop]; clear * - h2n; omega, ?_⟩
     set target := unary n ++ (xs.drop (n + 1)).drop n
-    have htlen : target.length = xs.length - n := by simp only [target, length_append, hul, length_drop]; omega
+    have htlen : target.length = xs.length - n := by simp only [target, length_append, hul, length_drop]; clear * - h2n; omega
     have htw : Word (encodeWord (V := Nat) target) := encodeWord_word target
     apply hw.1.lh_ext htw.1 (hlf.trans (htlen.symm.trans (hlen target).symm))
     intro i a b ha hb
     have hi : i < xs.length - n := hlf ▸ hw.1.lt_lh_of_mem ha
     rw [← hw.1.znth_eq_of_mem ha, ← htw.1.znth_eq_of_mem hb, hzn target i (htlen.symm ▸ hi)]
     by_cases hilt : i < n + 1
-    · rw [hpref i hilt, hzn xs i (by omega), hgetL (a := unary n) (b := (xs.drop (n + 1)).drop n) rfl i (hul ▸ hilt),
-        ← hgetL hxs_eq i (hul ▸ hilt)]
+    · rw [hpref i hilt, hzn xs i (by clear * - hilt h2n; omega),
+        hgetL (a := unary n) (b := (xs.drop (n + 1)).drop n) rfl i (hul.symm ▸ hilt), ← hgetL hxs_eq i (hul.symm ▸ hilt)]
     · let j := i - (n + 1)
-      have hij : n + 1 + j = i := by omega
-      have hsf := hsuf j (by omega); rw [hij] at hsf
-      rw [hsf, hzn xs (n + n + 1 + j) (by omega)]
-      have h1 := hgetR (a := unary n) (b := (xs.drop (n + 1)).drop n) (c := target) rfl i (by rw [hul]; omega) (by rw [htlen]; omega)
+      have hij : n + 1 + j = i := Nat.add_sub_cancel' (Nat.le_of_not_lt hilt)
+      have hsf := hsuf j (by clear * - hi hilt h2n; omega); rw [hij] at hsf
+      rw [hsf, hzn xs (n + n + 1 + j) (by clear * - hi hilt h2n; omega)]
+      have h1 := hgetR (a := unary n) (b := (xs.drop (n + 1)).drop n) (c := target) rfl i (hul ▸ Nat.le_of_not_lt hilt) (htlen ▸ hi)
       simp only [hul, getElem_drop] at h1
-      simp only [h1, show n + 1 + (n + (i - (n + 1))) = n + n + 1 + j by dsimp only [j]; omega]
+      simp only [h1, show n + 1 + (n + (i - (n + 1))) = n + n + 1 + j by clear * - hilt; omega]
   · rintro ⟨tail, hp, hle, rfl⟩
     have hxs := parseUnary_sound hp
     have hlen_xs : xs.length = n + 1 + tail.length := by rw [hxs, length_append, hul]
     set target := unary n ++ tail.drop n
-    have htlen : target.length = xs.length - n := by simp only [target, length_append, hul, length_drop]; omega
-    have hxs' : xs = replicate n true ++ (false :: tail) := by
-      simpa only [unary, append_assoc, singleton_append] using hxs
-    simp only [SplitQBF, hnorm, hlen xs, sub_nat_eq, @two_mul Nat instCommSemiring_foundation.toNonAssocSemiring,
-      foundation_le_iff_nat_le]
-    refine ⟨encodeWord_word target, by omega, fun i hi => ?_, ?_, (hlen target).trans htlen, fun i hi => ?_, fun j hj => ?_⟩
-    · rw [hzn xs i (by omega), hgetL hxs' i (by rw [length_replicate]; exact hi), getElem_replicate]; rfl
-    · rw [hzn xs n (by omega)]
-      have h1 := hgetR hxs' n (by rw [length_replicate]) (by omega)
+    have htlen : target.length = xs.length - n := by simp only [target, length_append, hul, length_drop]; clear * - hlen_xs hle; omega
+    have hxs' : xs = replicate n true ++ (false :: tail) := by rwa [unary, append_assoc, singleton_append] at hxs
+    simp only [SplitQBF, hnorm, hlen xs, sub_nat_eq, @two_mul Nat instCommSemiring_foundation.toNonAssocSemiring, foundation_le_iff_nat_le]
+    have h2n : n + n + 1 ≤ xs.length := by clear * - hlen_xs hle; omega
+    refine ⟨encodeWord_word target, h2n, fun i hi => ?_, ?_, (hlen target).trans htlen, fun i hi => ?_, fun j hj => ?_⟩
+    · rw [hzn xs i (by clear * - hi h2n; omega), hgetL hxs' i (length_replicate ▸ hi), getElem_replicate]; rfl
+    · rw [hzn xs n (by clear * - h2n; omega)]
+      have h1 := hgetR hxs' n (by rw [length_replicate]) (by clear * - h2n; omega)
       simp only [length_replicate, Nat.sub_self, getElem_cons_zero] at h1; rw [h1]; rfl
-    · rw [hzn target i (by omega), hzn xs i (by omega),
-        hgetL (a := unary n) (b := tail.drop n) rfl i (hul ▸ hi), ← hgetL hxs i (hul ▸ hi)]
-    · rw [hzn target (n + 1 + j) (by omega), hzn xs (n + n + 1 + j) (by omega)]
-      have h1 := hgetR (a := unary n) (b := tail.drop n) (c := target) rfl (n + 1 + j) (by rw [hul]; omega) (by rw [htlen]; omega)
-      have h2 := hgetR hxs (n + n + 1 + j) (by rw [hul]; omega) (by omega)
+    · rw [hzn target i (by clear * - hi htlen h2n; omega), hzn xs i (by clear * - hi h2n; omega),
+        hgetL (a := unary n) (b := tail.drop n) rfl i (hul.symm ▸ hi), ← hgetL hxs i (hul.symm ▸ hi)]
+    · rw [hzn target (n + 1 + j) (by clear * - hj htlen h2n; omega), hzn xs (n + n + 1 + j) (by clear * - hj h2n; omega)]
+      have h1 := hgetR (a := unary n) (b := tail.drop n) (c := target) rfl (n + 1 + j) (hul ▸ Nat.le_add_right _ j) (by clear * - hj htlen h2n; omega)
+      have h2 := hgetR hxs (n + n + 1 + j) (by rw [hul]; clear * -; omega) (by clear * - hj h2n; omega)
       simp only [hul, Nat.add_sub_cancel_left, getElem_drop] at h1 h2
-      simp only [h1, h2, show n + n + 1 + j - (n + 1) = n + j by omega]
+      simp only [h1, h2, show n + n + 1 + j - (n + 1) = n + j by clear * -; omega]
 
 @[simp] theorem qbfWordDef_encodeWord (xs : Word) :
     qbfWordDef.Evalb (M := Nat) ![encodeWord xs] ↔ qbfWord xs = true := by
@@ -1259,22 +1215,17 @@ private theorem splitQBF_nat_iff (xs : Word) (n formX : Nat) :
                         unary_length, Nat.add_sub_cancel_left]
                       dsimp only [qs]; exact (List.getElem?_take_of_lt (by omega : m < n)).symm
                     rw [hget]
-                  have ih1 := ih (Nat.le_of_succ_le hk) a (by rw [hsub1, Nat.pow_succ]; omega)
-                  have ih2 := ih (Nat.le_of_succ_le hk) (a + 2 ^ m) (by rw [hsub1, Nat.pow_succ]; omega)
-                  simp only [hsub1] at ih1 ih2
+                  have ih1 := hsub1 ▸ ih (Nat.le_of_succ_le hk) a (by rw [hsub1, Nat.pow_succ]; clear * - ha'; omega)
+                  have ih2 := hsub1 ▸ ih (Nat.le_of_succ_le hk) (a + 2 ^ m) (by rw [hsub1, Nat.pow_succ]; clear * - ha'; omega)
                   rw [exp_nat_eq_two_pow, ih1, ih2, hqbit]
-                  simp only [qbfLayer, hhalf, List.getD_eq_getElem?_getD, List.getElem?_map,
-                    List.getElem?_range ha', Option.map_some, Option.getD_some]
+                  simp only [qbfLayer, hhalf, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range ha', Option.map_some, Option.getD_some]
                   cases qs[m] <;> simp only [prev, ↓reduceIte, Bool.false_eq_true, Nat.one_ne_zero,
                     Nat.zero_ne_one, eq_self_iff_true, true_and, false_and, or_false, false_or, Bool.or_eq_true, Bool.and_eq_true]
             have h0 := htable_eq n le_rfl 0 (by rw [Nat.sub_self]; decide)
             simp only [Nat.sub_self, List.drop_zero] at h0
-            constructor
-            · rintro ⟨n', fX, T, hs, hT, hmem⟩
-              obtain ⟨rfl, rfl⟩ := splitQBF_unique hs hsplit
-              exact h0.mp ((qbfTable_unique hT hT₀).mp hmem)
-            · intro htrue
-              exact ⟨n, encodeWord formW, T₀, hsplit, hT₀, h0.mpr htrue⟩
+            exact ⟨fun ⟨n', fX, T, hs, hT, hmem⟩ => by
+                obtain ⟨rfl, rfl⟩ := splitQBF_unique hs hsplit; exact h0.mp ((qbfTable_unique hT hT₀).mp hmem),
+              fun htrue => ⟨n, encodeWord formW, T₀, hsplit, hT₀, h0.mpr htrue⟩⟩
       · simp only [hle, ↓reduceIte, Bool.false_eq_true, iff_false, not_exists, not_and]
         intro n' fX _ hs _ _
         obtain ⟨tail', hp', hle', _⟩ := (splitQBF_nat_iff xs n' fX).mp hs
@@ -1309,15 +1260,17 @@ theorem qbfBoundedMatrix_supported : Bounded qbfBoundedMatrix :=
 theorem qbfCert_supported : PrenexBounded qbfCert :=
   ConstructivePrenex.collectPi1_prenexBounded qbfCertPi.pi_prop
 
-private theorem open_closure {m : Nat} : ∀ {φ : ArithmeticSemisentence m}, φ.Open → ℬ[<, ℒₒᵣ].Closure φ
-  | .verum, _ => .verum _
-  | .falsum, _ => .falsum _
-  | .rel r _, _ => .rel r _
-  | .nrel r _, _ => .nrel r _
-  | .and _ _, h => let ⟨h1, h2⟩ := Nat.max_eq_zero_iff.mp h; (open_closure h1).and (open_closure h2)
-  | .or _ _, h => let ⟨h1, h2⟩ := Nat.max_eq_zero_iff.mp h; (open_closure h1).or (open_closure h2)
-  | .all _, h => False.elim (Nat.succ_ne_zero _ h)
-  | .exs _, h => False.elim (Nat.succ_ne_zero _ h)
+private theorem open_closure {m : Nat} {φ : ArithmeticSemisentence m} (h : φ.Open) :
+    ℬ[<, ℒₒᵣ].Closure φ := by
+  induction φ with
+  | verum => exact .verum _
+  | falsum => exact .falsum _
+  | rel r _ => exact .rel r _
+  | nrel r _ => exact .nrel r _
+  | and _ _ i1 i2 => obtain ⟨h1, h2⟩ := Nat.max_eq_zero_iff.mp h; exact (i1 h1).and (i2 h2)
+  | or _ _ i1 i2 => obtain ⟨h1, h2⟩ := Nat.max_eq_zero_iff.mp h; exact (i1 h1).or (i2 h2)
+  | all _ _ => exact False.elim (Nat.succ_ne_zero _ h)
+  | exs _ _ => exact False.elim (Nat.succ_ne_zero _ h)
 
 private theorem bounded_closure {m : Nat} {φ : ArithmeticSemisentence m}
     (hb : Bounded φ) : ℬ[<, ℒₒᵣ].Closure φ := by
@@ -1346,9 +1299,7 @@ theorem isigma1_qbfCert_equiv : 𝗜𝚺₁ ⊢ ∀¹ (qbfCertRaw 🡘 qbfCert) 
   have hraw_eval : qbfCertRaw.Evalb ![w] ↔
       ∀ x : M, (qbfWordDef.Evalb ![x] → evaluate (program w) x (clock w x) = 2) ∧
         (¬ qbfWordDef.Evalb ![x] → evaluate (program w) x (clock w x) = 1) := by
-    have h02 : (0 : M) < 2 := by norm_num
-    have h12 : (1 : M) < 2 := by norm_num
-    simp only [qbfCertRaw, certificate_eval, relation_eval, h02, h12, zero_add, one_add_one_eq_two, true_and]
+    simp only [qbfCertRaw, certificate_eval, relation_eval, zero_lt_two, one_lt_two, zero_add, one_add_one_eq_two, true_and]
   rw [hraw_eval, hpi_eval]
   refine forall_congr' fun x => ?_
   by_cases hq : qbfWordDef.Evalb ![x] <;>
@@ -1365,16 +1316,15 @@ theorem qbfCert_nat_iff (w : Nat) :
   rw [← he w]; simp only [qbfCertRaw, certificate_eval]
   constructor
   · intro h xs
-    rcases hq : qbfWord xs with _ | _
-    · exact (relation_run w xs false).mp ((h (encodeWord xs)).2 (by simp [hq]))
-    · exact (relation_run w xs true).mp ((h (encodeWord xs)).1 (by simp [hq]))
+    cases hq : qbfWord xs <;>
+      [exact (relation_run w xs false).mp ((h (encodeWord xs)).2 (by simp [hq]));
+       exact (relation_run w xs true).mp ((h (encodeWord xs)).1 (by simp [hq]))]
   · intro h m
     set xs := HFSWordTable.wordUnrank (HFSWordTable.wordRankHFS (V := Nat) m)
-    have hm : norm (m : Nat) = encodeWord (V := Nat) xs := norm_nat_eq_encodeWord m
-    rw [← qbfWordDef_norm, ← relation_norm w m 1, ← relation_norm w m 0, hm, qbfWordDef_encodeWord]
-    rcases hq : qbfWord xs with _ | _
-    · exact ⟨fun ht => by simp [hq] at ht, fun _ => (relation_run w xs false).mpr (by simpa [hq] using h xs)⟩
-    · exact ⟨fun _ => (relation_run w xs true).mpr (by simpa [hq] using h xs), fun hf => False.elim (hf rfl)⟩
+    rw [← qbfWordDef_norm, ← relation_norm w m 1, ← relation_norm w m 0, norm_nat_eq_encodeWord m, qbfWordDef_encodeWord]
+    cases hq : qbfWord xs <;>
+      [exact ⟨fun ht => by simp [hq] at ht, fun _ => (relation_run w xs false).mpr (hq ▸ h xs)⟩;
+       exact ⟨fun _ => (relation_run w xs true).mpr (hq ▸ h xs), fun hf => False.elim (hf rfl)⟩]
 
 /-- Bellman local-test equivalence for the `PrenexBounded` arithmetic certificate `qbfCert` on `ℕ`. -/
 theorem qbfCert_nat_iff_bellman (w : Nat) :
@@ -1428,8 +1378,8 @@ theorem pa_correct_and_polytime_iff_qbfPsi :
   have hs2 := Theory.Proof.sound hc2 (inferInstance : M↓[ℒₒᵣ] ⊧* Peano)
   evalb_simp [models_iff, qbfPsi, rawCert, Matrix.constant_eq_singleton] at hs1 hs2 ⊢
   intro e
-  have h02 : (0 : M) < 2 := by norm_num
-  have h12 : (1 : M) < 2 := by norm_num
+  have h02 : (0 : M) < 2 := zero_lt_two
+  have h12 : (1 : M) < 2 := one_lt_two
   have hcorr : qbfCorrect.Evalb ![e] ↔ ∀ x : M, (qbfWordDef.Evalb ![x] → ∃ t, evaluate e x t = 2) ∧
       (¬ qbfWordDef.Evalb ![x] → ∃ t, evaluate e x t = 1) := by
     evalb_simp [qbfCorrect, Matrix.constant_eq_singleton, eq_comm]
@@ -1454,16 +1404,12 @@ theorem pa_correct_and_polytime_iff_qbfPsi :
   · rintro ⟨hc', c, k, hp'⟩; refine ⟨c, k, fun x => ⟨fun hq => ?_, fun hnq => ?_⟩⟩
     · obtain ⟨t, ht⟩ := (hc' x).1 hq
       rcases hp' x with h1 | h2
-      · have ha : evaluate e x (c * power (WordNormalization.length x + 1) k) = 0 + 1 := by simpa [zero_add] using h1
-        have hb : evaluate e x t = 1 + 1 := by simpa [one_add_one_eq_two] using ht
-        exact False.elim (zero_ne_one (successful_bits_unique ha hb))
+      · exact False.elim (zero_ne_one (successful_bits_unique (show evaluate e x _ = 0 + 1 by rw [zero_add]; exact h1) (show evaluate e x _ = 1 + 1 by rw [one_add_one_eq_two]; exact ht)))
       · exact h2
     · obtain ⟨t, ht⟩ := (hc' x).2 hnq
       rcases hp' x with h1 | h2
       · exact h1
-      · have ha : evaluate e x t = 0 + 1 := by simpa [zero_add] using ht
-        have hb : evaluate e x (c * power (WordNormalization.length x + 1) k) = 1 + 1 := by simpa [one_add_one_eq_two] using h2
-        exact False.elim (zero_ne_one (successful_bits_unique ha hb))
+      · exact False.elim (zero_ne_one (successful_bits_unique (show evaluate e x _ = 0 + 1 by rw [zero_add]; exact ht) (show evaluate e x _ = 1 + 1 by rw [one_add_one_eq_two]; exact h2)))
   · rintro ⟨c, k, hck⟩
     refine ⟨fun x => ⟨fun hq => ⟨clock (pack e c k) x, (hck x).1 hq⟩,
       fun hnq => ⟨clock (pack e c k) x, (hck x).2 hnq⟩⟩, c, k, fun x => ?_⟩
@@ -1597,11 +1543,11 @@ theorem parseOracleQBF_encodeOracleQBF (Φ : OracleQBF) (hΦ : Φ.WellFormed) :
 theorem parseOracleQBF_sound (xs : Word) (Φ : OracleQBF) (h : parseOracleQBF xs = some Φ) :
     xs = encodeOracleQBF Φ ∧ Φ.WellFormed := by
   unfold parseOracleQBF at h
-  rcases hp : OracleCircuit.parseUnary xs with _ | ⟨n, tail⟩; · rw [hp] at h; cases h
-  simp only [hp] at h; split at h; swap; · cases h
+  rcases hp : OracleCircuit.parseUnary xs with _ | ⟨n, tail⟩ <;> simp only [hp] at h; · cases h
+  split at h; swap; · cases h
   next hle =>
-    rcases hc : parse (tail.drop n) with _ | c; · rw [hc] at h; cases h
-    simp only [hc] at h; split at h; swap; · cases h
+    rcases hc : parse (tail.drop n) with _ | c <;> simp only [hc] at h; · cases h
+    split at h; swap; · cases h
     next hvc =>
       cases Option.some.inj h; obtain ⟨hcd, hwf⟩ := (parse_eq_some_iff _ _).mp hc
       have hlen : (tail.take n).length = n := by rw [List.length_take, Nat.min_eq_left hle]
@@ -1639,27 +1585,27 @@ theorem qbfOracleSatBool_congr_short {A B : Word → Bool} {xs : Word}
       rw [hxs, encodeOracleQBF]; simp; omega
     have hgates : ∀ sources, Gate.oracle sources ∈ Φ.body.gates → sources.length < xs.length :=
       fun s hs => lt_of_lt_of_le (oracle_argument_length_lt (parse_encode Φ.body hwf.1) hs) hbody_le
-    dsimp only [OracleQBF.eval]
-    exact congrArg (evalQBFGen Φ.qs) (funext fun a => by
-      simp only [OracleCircuit.evaluate]
-      rw [evalGates_congr_short _ Φ.body.gates [] hgates hAB])
+    exact congrArg (evalQBFGen Φ.qs) (funext fun a =>
+      congrArg (OracleCircuit.lookup · Φ.body.output) (evalGates_congr_short _ Φ.body.gates [] hgates hAB))
 
 /-! ### `Primrec₂ qbfOracleSatBool` via `.verum`-Tail Validity & Input-Pinning Circuits -/
 
 private theorem unary_getLast? (n : Nat) : (OracleCircuit.unary n).getLast? = some false := by
   simp [OracleCircuit.unary]
 
-private theorem fields_getLast? : ∀ (is : List Nat), is ≠ [] →
-    (OracleCircuit.fields is).getLast? = some false
-  | [], h => False.elim (h rfl)
-  | [a], _ => by simp [OracleCircuit.fields, unary_getLast?]
-  | a :: b :: rest, _ => by
-    have hne : OracleCircuit.fields (b :: rest) ≠ [] := by
-      simp [OracleCircuit.fields, OracleCircuit.unary]
-    have ih := fields_getLast? (b :: rest) (List.cons_ne_nil _ _)
-    change (OracleCircuit.unary a ++ OracleCircuit.fields (b :: rest)).getLast? = some false
-    rw [List.getLast?_append_of_ne_nil _ hne]
-    exact ih
+private theorem fields_getLast? (is : List Nat) (h : is ≠ []) :
+    (OracleCircuit.fields is).getLast? = some false := by
+  induction is with
+  | nil => exact False.elim (h rfl)
+  | cons a rest ih =>
+      cases rest with
+      | nil => simp [OracleCircuit.fields, unary_getLast?]
+      | cons b rest' =>
+          have hne : OracleCircuit.fields (b :: rest') ≠ [] := by
+            simp [OracleCircuit.fields, OracleCircuit.unary]
+          change (OracleCircuit.unary a ++ OracleCircuit.fields (b :: rest')).getLast? = some false
+          rw [List.getLast?_append_of_ne_nil _ hne]
+          exact ih (List.cons_ne_nil _ _)
 
 private theorem encodeGate_ne_nil (g : Gate) : encodeGate g ≠ [] := by
   cases g <;> simp [encodeGate]
@@ -1680,12 +1626,13 @@ private theorem encodeGate_last_true_iff (g : Gate) :
       rw [List.getLast?_append_of_ne_nil _ (by simp [OracleCircuit.fields, OracleCircuit.unary]),
         fields_getLast? _ (List.cons_ne_nil _ _)]; simp
 
-private theorem evalGates_length (A : Word → Bool) (z : Word) :
-    ∀ (gs : List Gate) (vs : Word), (evalGates A z gs vs).length = vs.length + gs.length
-  | [], vs => by simp [evalGates]
-  | g :: gs, vs => by
-    simp only [evalGates, evalGates_length A z gs, List.length_append, List.length_cons, List.length_nil]
-    omega
+private theorem evalGates_length (A : Word → Bool) (z : Word)
+    (gs : List Gate) (vs : Word) : (evalGates A z gs vs).length = vs.length + gs.length := by
+  induction gs generalizing vs with
+  | nil => rfl
+  | cons g gs ih =>
+      simp only [evalGates, ih, List.length_append, List.length_cons, List.length_nil,
+        Nat.add_assoc, Nat.add_comm 1 gs.length]
 
 private theorem lookup_append_left {vs suf : Word} {i : Nat} (hi : i < vs.length) :
     OracleCircuit.lookup (vs ++ suf) i = OracleCircuit.lookup vs i := by
@@ -1724,8 +1671,9 @@ private theorem parse_isSome_iff_verumTest (cxs : Word) :
         let c' : Circuit := ⟨c.varCount, c.gates ++ [.verum], c.gates.length⟩
         have hwf' : c'.WellFormed := ⟨by rw [length_append]; exact Nat.lt_succ_self _, fun i => by
           by_cases hi : i.val < c.gates.length
-          · simpa only [c', getElem_append_left hi] using hwf.2 ⟨i.val, hi⟩
-          · have heq : i.val = c.gates.length := by have := i.isLt; simp only [c', length_append, length_singleton] at this; omega
+          · simp only [c', getElem_append_left hi]; exact hwf.2 ⟨i.val, hi⟩
+          · have heq : i.val = c.gates.length := by
+              have hlt := i.isLt; simp only [c', length_append, length_singleton] at hlt; clear * - hi hlt; omega
             simp only [c', heq, getElem_append_right (Nat.le_refl _), Nat.sub_self, getElem_cons_zero, Gate.valid]⟩
         have henc : verumTestWord c.varCount c.gates.length (encodeGates c.gates) = encode c' := by
           simp only [verumTestWord, encode, c', length_append, length_singleton,
@@ -1738,12 +1686,9 @@ private theorem parse_isSome_iff_verumTest (cxs : Word) :
         rw [OracleCircuit.lookup, ← hlen, getElem?_append_right (Nat.le_refl _), Nat.sub_self]; rfl
   · rintro ⟨vc, ng, out, body, hchk, hsat⟩
     unfold checkCircuitWord at hchk
-    rcases hv : OracleCircuit.parseUnary cxs with _ | ⟨v, t1⟩; · simp only [hv] at hchk; cases hchk
-    simp only [hv] at hchk
-    rcases hn : OracleCircuit.parseUnary t1 with _ | ⟨n, t2⟩; · simp only [hn] at hchk; cases hchk
-    simp only [hn] at hchk
-    rcases ho : OracleCircuit.parseUnary t2 with _ | ⟨o, b⟩; · simp only [ho] at hchk; cases hchk
-    simp only [ho] at hchk
+    rcases hv : OracleCircuit.parseUnary cxs with _ | ⟨v, t1⟩ <;> simp only [hv] at hchk; · cases hchk
+    rcases hn : OracleCircuit.parseUnary t1 with _ | ⟨n, t2⟩ <;> simp only [hn] at hchk; · cases hchk
+    rcases ho : OracleCircuit.parseUnary t2 with _ | ⟨o, b⟩ <;> simp only [ho] at hchk; · cases hchk
     split at hchk
     · next hlt =>
       rcases Option.some.inj hchk with ⟨rfl, rfl, rfl, rfl⟩
@@ -1760,9 +1705,9 @@ private theorem parse_isSome_iff_verumTest (cxs : Word) :
       let gs := c'.gates.dropLast; let gl := c'.gates.getLast hne
       have hg_eq : c'.gates = gs ++ [gl] := (dropLast_append_getLast hne).symm
       have hgs_len : gs.length = ng := by
-        have := congrArg length hg_eq; rw [length_append, length_singleton] at this; omega
+        have hlen := congrArg length hg_eq; rw [length_append, length_singleton, ← hn_eq] at hlen; exact Nat.succ.inj hlen.symm
       have hflat : encodeGates gs ++ encodeGate gl = body ++ encodeGate .verum := by
-        simpa only [hg_eq, encodeGates, flatMap_append, flatMap_cons, flatMap_nil, append_nil] using hbody_eq.symm
+        rw [hg_eq, encodeGates, flatMap_append, flatMap_cons, flatMap_nil, append_nil] at hbody_eq; exact hbody_eq.symm
       have hlast : (encodeGate gl).getLast? = some true := by
         have h := congrArg getLast? hflat
         rw [getLast?_append_of_ne_nil _ (encodeGate_ne_nil gl), getLast?_append_of_ne_nil _ (encodeGate_ne_nil .verum)] at h
@@ -1821,34 +1766,30 @@ private theorem pinCircuitStep_props (A : Word → Bool) (c : Circuit) (hc : c.W
       simp only [pinCircuitStep, range_succ, flatMap_append, flatMap_cons, flatMap_nil,
         append_nil, pinStepGates, ext, gIn, gMatch, gAcc, ng, append_assoc]
     have hlen_succ : (pinCircuitStep c z (k + 1)).gates.length = ng + 3 * (k + 1) := by
-      rw [hgates_eq, length_append, hlen_k]; simp only [ext, length_cons, length_nil]; omega
+      rw [hgates_eq, length_append, hlen_k]; simp only [ext, length_cons, length_nil]; clear * -; omega
     have hwf_succ : (pinCircuitStep c z (k + 1)).WellFormed := by
-      refine ⟨by rw [hlen_succ]; simp only [pinCircuitStep, Nat.succ_ne_zero, ↓reduceIte]; omega, fun i => ?_⟩
+      refine ⟨by rw [hlen_succ]; simp only [pinCircuitStep, Nat.succ_ne_zero, ↓reduceIte]; clear * -; omega, fun i => ?_⟩
       by_cases hi : i.val < (pinCircuitStep c z k).gates.length
-      · have hg : (pinCircuitStep c z (k + 1)).gates[i.val] = (pinCircuitStep c z k).gates[i.val] := by
-          simpa only [hgates_eq] using getElem_append_left (as := (pinCircuitStep c z k).gates) (bs := ext)
-            (h' := by rw [← hgates_eq]; exact i.isLt) hi
-        rw [hg]; exact hwf_k.2 ⟨i.val, hi⟩
+      · rw [show (pinCircuitStep c z (k + 1)).gates[i.val] = (pinCircuitStep c z k).gates[i.val] by simp only [hgates_eq]; exact getElem_append_left hi]
+        exact hwf_k.2 ⟨i.val, hi⟩
       · have hlt : i.val < ng + 3 * (k + 1) := hlen_succ ▸ i.isLt
-        have hstep : (pinCircuitStep c z (k + 1)).gates[i.val] = ext[i.val - (ng + 3 * k)]'(by simp only [ext, length_cons, length_nil]; omega) := by
-          simpa only [hgates_eq, hlen_k] using getElem_append_right (as := (pinCircuitStep c z k).gates)
-            (bs := ext) (h₂ := by rw [← hgates_eq]; exact i.isLt) (Nat.not_lt.mp hi)
-        rw [hstep]
-        rcases show i.val = ng + 3 * k ∨ i.val = ng + 3 * k + 1 ∨ i.val = ng + 3 * k + 2 by omega with h0 | h1 | h2
+        have hlo : ng + 3 * k ≤ i.val := hlen_k ▸ Nat.not_lt.mp hi
+        have hext_lt : i.val - (ng + 3 * k) < ext.length := by simp only [ext, length_cons, length_nil]; clear * - hlt hlo; omega
+        rw [show (pinCircuitStep c z (k + 1)).gates[i.val] = ext[i.val - (ng + 3 * k)]'hext_lt by simpa only [hgates_eq, hlen_k] using getElem_append_right (Nat.not_lt.mp hi)]
+        rcases show i.val = ng + 3 * k ∨ i.val = ng + 3 * k + 1 ∨ i.val = ng + 3 * k + 2 by clear * - hlt hlo; omega with h0 | h1 | h2
         · simp only [h0, Nat.sub_self, ext, getElem_cons_zero, Gate.valid, pinCircuitStep]; exact decide_eq_true hk
-        · simp only [h1, show ng + 3 * k + 1 - (ng + 3 * k) = 1 by omega, ext, getElem_cons_succ, getElem_cons_zero]
-          dsimp only [gMatch]; split <;> simp only [Gate.valid, gIn, Bool.and_eq_true, decide_eq_true_eq] <;> omega
-        · simp only [h2, show ng + 3 * k + 2 - (ng + 3 * k) = 2 by omega, ext, getElem_cons_succ,
-            getElem_cons_zero, Gate.valid, gIn, Bool.and_eq_true, decide_eq_true_eq]
-          refine ⟨?_, by omega⟩
-          dsimp only [gAcc, ng]; cases k with | zero => exact Nat.lt_trans hc.1 (by omega) | succ _ => simp only [Nat.succ_ne_zero, ↓reduceIte]; omega
+        · simp only [h1, Nat.add_sub_cancel_left, ext, getElem_cons_succ, getElem_cons_zero]
+          dsimp only [gMatch]; split <;> simp only [Gate.valid, gIn, Bool.and_eq_true, decide_eq_true_eq]
+          · exact ⟨Nat.lt_succ_self _, Nat.lt_succ_self _⟩
+          · exact Nat.lt_succ_self _
+        · simp only [h2, Nat.add_sub_cancel_left, ext, getElem_cons_succ, getElem_cons_zero, Gate.valid, gIn, Bool.and_eq_true, decide_eq_true_eq]
+          refine ⟨?_, Nat.lt_succ_self _⟩
+          dsimp only [gAcc, ng]; cases k with | zero => exact Nat.lt_trans hc.1 (by clear * -; omega) | succ _ => simp only [Nat.succ_ne_zero, ↓reduceIte]; clear * -; omega
     refine ⟨hlen_succ, hwf_succ, fun w => ?_⟩
     set vs := evalGates A w (pinCircuitStep c z k).gates []
-    have hvs_len : vs.length = ng + 3 * k := by
-      have h := evalGates_length A w (pinCircuitStep c z k).gates []
-      rw [length_nil, Nat.zero_add, hlen_k] at h; exact h
+    have hvs_len : vs.length = ng + 3 * k := by rw [← hlen_k]; exact (evalGates_length A w (pinCircuitStep c z k).gates []).trans (Nat.zero_add _)
     have hacc_lt : gAcc < vs.length := by
-      rw [hvs_len]; dsimp only [gAcc, ng]; cases k with | zero => exact hc.1 | succ _ => simp only [Nat.succ_ne_zero, ↓reduceIte]; omega
+      rw [hvs_len]; dsimp only [gAcc, ng]; cases k with | zero => exact hc.1 | succ _ => simp only [Nat.succ_ne_zero, ↓reduceIte]; clear * -; omega
     have hacc_val : OracleCircuit.lookup vs gAcc = OracleCircuit.evaluate A (pinCircuitStep c z k) w := rfl
     have hev_step : OracleCircuit.evaluate A (pinCircuitStep c z (k + 1)) w =
         (OracleCircuit.evaluate A (pinCircuitStep c z k) w && (OracleCircuit.lookup w k == z.getD k false)) := by
@@ -1866,7 +1807,7 @@ private theorem pinCircuitStep_props (A : Word → Bool) (c : Circuit) (hc : c.W
           rw [← show (vs ++ [v0]).length = gIn + 1 by rw [length_append, hvs_len]; rfl]; exact hlook_last _ _,
           append_assoc, lookup_append_left hacc_lt, hacc_val]
       simp only [evalGates, hg0, hg1, hg2]
-      rw [← show ((vs ++ [v0]) ++ [v1]).length = ng + 3 * (k + 1) - 1 by simp only [length_append, length_singleton, hvs_len]; omega]
+      rw [← show ((vs ++ [v0]) ++ [v1]).length = ng + 3 * (k + 1) - 1 by simp only [length_append, length_singleton, hvs_len]; clear * -; omega]
       exact hlook_last _ _
     rw [hev_step, Bool.and_eq_true, hev_k w, beq_iff_eq]
     exact ⟨fun ⟨⟨hcw, hall⟩, hlast⟩ => ⟨hcw, fun i hi => (Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hi)).elim (hall i) (· ▸ hlast)⟩,
@@ -1907,13 +1848,8 @@ private theorem checkCircuitWord_primrec : Primrec checkCircuitWord := by
   have hstep1 := option_casesOn (α := D1) (BoundedAcceptance.parseUnary_primrec.comp (snd.comp snd)) (const none) hstep2.to₂
   exact (option_casesOn BoundedAcceptance.parseUnary_primrec (const none) hstep1.to₂).of_eq fun xs => by
     unfold checkCircuitWord
-    cases OracleCircuit.parseUnary xs with
-    | none => rfl
-    | some a =>
-      dsimp only
-      cases OracleCircuit.parseUnary a.2 with
-      | none => rfl
-      | some b => dsimp only; cases OracleCircuit.parseUnary b.2 <;> rfl
+    cases OracleCircuit.parseUnary xs <;> [rfl;
+      (dsimp only; cases OracleCircuit.parseUnary _ <;> [rfl; (dsimp only; cases OracleCircuit.parseUnary _ <;> rfl)])]
 
 private theorem verumTestWord_primrec :
     Primrec (fun p : Nat × Nat × Word => verumTestWord p.1 p.2.1 p.2.2) :=
@@ -2002,12 +1938,11 @@ theorem qbfOracleSatBool_primrec₂ {α : Type} [Primcodable α] {A : α → Wor
       | some c =>
         obtain ⟨hcd, hwf⟩ := (parse_eq_some_iff _ _).mp hc
         have hchk_eq : checkCircuitWord (tail.drop n) = some (c.varCount, c.gates.length, c.output, encodeGates c.gates) := by
-          simp only [checkCircuitWord, hcd, encode, List.append_assoc,
-            OracleCircuit.parseUnary_append, Option.bind_some, hwf.1, ↓reduceIte]
+          simp only [checkCircuitWord, hcd, encode, List.append_assoc, OracleCircuit.parseUnary_append, Option.bind_some, hwf.1, ↓reduceIte]
         have hsat_true : satBool (fun _ => false) (verumTestWord c.varCount c.gates.length (encodeGates c.gates)) = true := by
           obtain ⟨_, _, _, _, hchk', hs'⟩ := hvalid.mp (hc ▸ rfl)
           rw [hchk_eq] at hchk'; rcases Option.some.inj hchk' with ⟨rfl, rfl, rfl, rfl⟩; exact hs'
-        rw [hchk_eq]; dsimp only
+        rw [hchk_eq]
         by_cases hvc : n = c.varCount
         · rcases hvc with rfl; simp only [true_and, hsat_true, ↓reduceIte]
           have hlen_qs : (tail.take c.varCount).length = c.varCount := by rw [List.length_take, Nat.min_eq_left hle]
@@ -2069,13 +2004,13 @@ theorem bstarQBFBits_primrec : Primrec bstarQBFBits := by
     | zero => rfl
     | succ n ih => exact congrArg (fun p => if bstarQBFStep n p then hfsInsertNat n p else p) ih
 
-private theorem bstarQBFBits_lt_pow : ∀ r : Nat, bstarQBFBits r < 2 ^ r
-  | 0 => by simp [bstarQBFBits]
-  | r + 1 => by
-    have ih := bstarQBFBits_lt_pow r
-    by_cases hb : bstarQBFStep r (bstarQBFBits r)
-    · simp only [bstarQBFBits, hb, ↓reduceIte, hfsInsertNat, Nat.pow_succ]; split <;> omega
-    · simp only [bstarQBFBits, hb, Bool.false_eq_true, ↓reduceIte, Nat.pow_succ]; omega
+private theorem bstarQBFBits_lt_pow (r : Nat) : bstarQBFBits r < 2 ^ r := by
+  induction r with
+  | zero => exact Nat.zero_lt_one
+  | succ r ih =>
+      by_cases hb : bstarQBFStep r (bstarQBFBits r)
+      · simp only [bstarQBFBits, hb, ↓reduceIte, hfsInsertNat, Nat.pow_succ]; split <;> clear * - ih <;> omega
+      · simp only [bstarQBFBits, hb, Bool.false_eq_true, ↓reduceIte, Nat.pow_succ]; clear * - ih; omega
 
 private theorem bstarQBFBits_testBit_self (r : Nat) :
     (bstarQBFBits (r + 1)).testBit r = bstarQBFStep r (bstarQBFBits r) := by
@@ -2083,13 +2018,15 @@ private theorem bstarQBFBits_testBit_self (r : Nat) :
   simp only [bstarQBFBits]
   cases hb : bstarQBFStep r (bstarQBFBits r) <;> simp [testBit_hfsInsertNat, hfalse]
 
-private theorem bstarQBFBits_testBit_lt {i : Nat} : ∀ {R : Nat}, i < R →
-    (bstarQBFBits R).testBit i = (bstarQBFBits (i + 1)).testBit i
-  | 0, h => (Nat.not_lt_zero _ h).elim
-  | R + 1, h => (Nat.lt_or_eq_of_le (Nat.le_of_lt_succ h)).elim
-      (fun hlt => (by simp only [bstarQBFBits]; split <;> simp [testBit_hfsInsertNat, Nat.ne_of_lt hlt] :
-        (bstarQBFBits (R + 1)).testBit i = (bstarQBFBits R).testBit i).trans (bstarQBFBits_testBit_lt hlt))
-      (fun heq => heq ▸ rfl)
+private theorem bstarQBFBits_testBit_lt {i R : Nat} (h : i < R) :
+    (bstarQBFBits R).testBit i = (bstarQBFBits (i + 1)).testBit i := by
+  induction R with
+  | zero => exact (Nat.not_lt_zero _ h).elim
+  | succ R ih =>
+      rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ h) with hlt | rfl
+      · exact (by simp only [bstarQBFBits]; split <;> simp [testBit_hfsInsertNat, Nat.ne_of_lt hlt] :
+          (bstarQBFBits (R + 1)).testBit i = (bstarQBFBits R).testBit i).trans (ih hlt)
+      · rfl
 
 /-- Primitive-recursive `QBF`-closure oracle `B*_QBF` (`PSPACE^A` collapse baseline). -/
 def bstarQBF (y : Word) : Bool :=
@@ -2137,7 +2074,7 @@ theorem qbfSolver_eval (S : List Word) (hS : ∀ q ∈ S, ∃ z, q = true :: z) 
     intro hm; obtain ⟨z, hz⟩ := hS _ hm; simp [BoundedAcceptance.encode] at hz
   have hans : finiteOracle bstarQBF S (BoundedAcceptance.encode (encodeTableNat S) x 0) =
       qbfOracleSatBool (finiteOracle bstarQBF S) x := by
-    simp [finiteOracle, hnot, bstarQBF_packet]
+    simp only [finiteOracle, bstarQBF_packet, List.contains_eq_mem, decide_eq_false hnot, Bool.or_false]
   simpa only [solverCode, hc, Nat.zero_mul, Nat.add_zero, hans] using hq
 
 /-- Linear-time 1-query collapse of `OracleQBF.Sat` on every reserved finite extension
@@ -2158,14 +2095,13 @@ def QBFCollapsingOracle (A : Word → Bool) : Prop :=
     (b = true ↔ OracleQBF.Sat A x)
 
 theorem finiteOracle_bstarQBF_collapsing (S : List Word) (hS : ∀ q ∈ S, ∃ z, q = true :: z) :
-    QBFCollapsingOracle (finiteOracle bstarQBF S) := by
-  refine ⟨solverCode S, solverCoeff S, 1, fun x => ?_⟩
-  obtain ⟨heval, hiff⟩ := qbfSolver_decides S hS x
-  exact ⟨qbfOracleSatBool (finiteOracle bstarQBF S) x, by simpa using heval, hiff⟩
+    QBFCollapsingOracle (finiteOracle bstarQBF S) :=
+  ⟨solverCode S, solverCoeff S, 1, fun x =>
+    ⟨_, Nat.pow_one _ ▸ (qbfSolver_decides S hS x).1, (qbfSolver_decides S hS x).2⟩⟩
 
 theorem bstarQBF_collapsing : QBFCollapsingOracle bstarQBF := by
-  have h : finiteOracle bstarQBF [] = bstarQBF := by funext q; simp [finiteOracle]
-  simpa only [h] using finiteOracle_bstarQBF_collapsing [] (by simp)
+  exact (show finiteOracle bstarQBF [] = bstarQBF from funext fun q => by simp [finiteOracle]) ▸
+    finiteOracle_bstarQBF_collapsing [] (by simp)
 
 /-- Purely existential `OracleQBF` over `OracleCircuit.testCircuit n` probing `FreshBlock.BlockTrue A n`. -/
 def testOracleQBF (n : Nat) : OracleQBF :=
@@ -2174,39 +2110,39 @@ def testOracleQBF (n : Nat) : OracleQBF :=
 theorem testOracleQBF_wellFormed (n : Nat) : (testOracleQBF n).WellFormed :=
   ⟨testCircuit_wellFormed n, by simp [testOracleQBF, testCircuit]⟩
 
-private theorem evalQBFGen_replicate_true : ∀ (n : Nat) (g : Nat → Bool),
-    evalQBFGen (List.replicate n true) g = true ↔ ∃ a < 2 ^ n, g a = true
-  | 0, g => by simp [evalQBFGen]
-  | n + 1, g => by
-    simp only [List.replicate_succ, evalQBFGen, ↓reduceIte, Bool.or_eq_true,
-      evalQBFGen_replicate_true n]
-    exact ⟨fun h => h.elim (fun ⟨a, ha, hga⟩ => ⟨2 * a, by rw [Nat.pow_succ]; omega, hga⟩)
-        fun ⟨a, ha, hga⟩ => ⟨2 * a + 1, by rw [Nat.pow_succ]; omega, hga⟩,
-      fun ⟨a, ha, hga⟩ => (Nat.even_or_odd a).elim
-        (fun ⟨k, hk⟩ => Or.inl ⟨k, by rw [Nat.pow_succ] at ha; omega, by simpa [hk, two_mul] using hga⟩)
-        fun ⟨k, hk⟩ => Or.inr ⟨k, by rw [Nat.pow_succ] at ha; omega, hk ▸ hga⟩⟩
+private theorem evalQBFGen_replicate_true (n : Nat) (g : Nat → Bool) :
+    evalQBFGen (List.replicate n true) g = true ↔ ∃ a < 2 ^ n, g a = true := by
+  induction n generalizing g with
+  | zero => simp [evalQBFGen]
+  | succ n ih =>
+      simp only [List.replicate_succ, evalQBFGen, ↓reduceIte, Bool.or_eq_true, ih]
+      exact ⟨fun h => h.elim (fun ⟨a, ha, hga⟩ => ⟨2 * a, by rw [Nat.pow_succ]; clear * - ha; omega, hga⟩)
+          fun ⟨a, ha, hga⟩ => ⟨2 * a + 1, by rw [Nat.pow_succ]; clear * - ha; omega, hga⟩,
+        fun ⟨a, ha, hga⟩ => (Nat.even_or_odd a).elim
+          (fun ⟨k, hk⟩ => Or.inl ⟨k, by rw [Nat.pow_succ] at ha; clear * - ha hk; omega, (two_mul k ▸ hk) ▸ hga⟩)
+          fun ⟨k, hk⟩ => Or.inr ⟨k, by rw [Nat.pow_succ] at ha; clear * - ha hk; omega, hk ▸ hga⟩⟩
 
 private def ofBitsQBF : Word → Nat
   | [] => 0
   | b :: bs => (if b then 1 else 0) + 2 * ofBitsQBF bs
 
-private theorem ofBitsQBF_lt_pow : ∀ z : Word, ofBitsQBF z < 2 ^ z.length
-  | [] => by simp [ofBitsQBF]
-  | b :: bs => by
-    have ih := ofBitsQBF_lt_pow bs
-    rw [List.length_cons, Nat.pow_succ]; cases b <;> simp [ofBitsQBF] <;> omega
+private theorem ofBitsQBF_lt_pow (z : Word) : ofBitsQBF z < 2 ^ z.length := by
+  induction z with
+  | nil => exact Nat.zero_lt_one
+  | cons b bs ih => rw [List.length_cons, Nat.pow_succ]; cases b <;> simp only [ofBitsQBF, Bool.false_eq_true, ↓reduceIte] <;> omega
 
-private theorem bits_ofBitsQBF : ∀ z : Word, FreshBlock.bits z.length (ofBitsQBF z) = z
-  | [] => by simp [FreshBlock.bits]
-  | b :: bs => by
-    simp only [FreshBlock.bits, List.length_cons, List.range_succ_eq_map, List.map_cons, List.map_map]
-    congr 1
-    · cases b <;> simp [ofBitsQBF]
-    · refine (List.map_congr_left fun i _ => ?_).trans (bits_ofBitsQBF bs)
-      simp only [Function.comp_apply, ofBitsQBF]
-      cases b <;> simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_add, Nat.testBit_succ]
-      · rw [show 2 * ofBitsQBF bs / 2 = ofBitsQBF bs by omega]
-      · rw [show (1 + 2 * ofBitsQBF bs) / 2 = ofBitsQBF bs by omega]
+private theorem bits_ofBitsQBF (z : Word) : FreshBlock.bits z.length (ofBitsQBF z) = z := by
+  induction z with
+  | nil => rfl
+  | cons b bs ih =>
+      simp only [FreshBlock.bits, List.length_cons, List.range_succ_eq_map, List.map_cons, List.map_map]
+      congr 1
+      · cases b <;> simp [ofBitsQBF]
+      · refine (List.map_congr_left fun i _ => ?_).trans ih
+        simp only [Function.comp_apply, ofBitsQBF]
+        cases b <;> simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_add, Nat.testBit_succ]
+        · rw [Nat.mul_div_right _ (by decide : 0 < 2)]
+        · rw [Nat.add_comm 1, Nat.mul_add_div (by decide : 0 < 2) (ofBitsQBF bs) 1]; rfl
 
 theorem testOracleQBF_sat (A : Word → Bool) (n : Nat) :
     OracleQBF.Sat A (encodeOracleQBF (testOracleQBF n)) ↔ FreshBlock.BlockTrue A n := by
@@ -2221,9 +2157,7 @@ theorem testOracleQBF_sat (A : Word → Bool) (n : Nat) :
 
 theorem testOracleQBF_size_bound (n : Nat) :
     (encodeOracleQBF (testOracleQBF n)).length ≤ 16 * (n + 1) ^ 2 := by
-  simp only [encodeOracleQBF, testOracleQBF, List.length_append, OracleCircuit.unary_length,
-    List.length_replicate, testCircuit_length, add_sq]
-  omega
+  simp only [encodeOracleQBF, testOracleQBF, List.length_append, OracleCircuit.unary_length, List.length_replicate, testCircuit_length, add_sq]; omega
 
 /-- Unconditional `O09_PSPACE`: No single oracle machine `e` decides `OracleQBF.Sat A`
 across all `QBFCollapsingOracle A`, even when polynomial runtime is required *only* on
@@ -2243,20 +2177,19 @@ theorem no_uniform_qbf_collapsing_solver_unbounded_fuel :
   have hspec := FreshBlock.freshLength_spec (fun n => (encodeOracleQBF (testOracleQBF n)).length)
     16 2 c₀ k₀ 0 0 testOracleQBF_size_bound
   obtain ⟨b₀, hb₀_eval, hb₀_iff⟩ := hbase xs₀
-  obtain rfl : b₀ = false := by
-    cases b₀ with | false => rfl | true =>
-      obtain ⟨_, _, hz⟩ := (testOracleQBF_sat bstarQBF n₀).mp (hb₀_iff.mp rfl); simp at hz
+  obtain rfl : b₀ = false := by cases b₀ with | false => rfl | true =>
+    obtain ⟨_, _, hz⟩ := (testOracleQBF_sat bstarQBF n₀).mp (hb₀_iff.mp rfl); simp at hz
   obtain ⟨q, hq_choose⟩ := FreshBlock.choose_exists n₀ t₀ (transcriptCode e bstarQBF xs₀ t₀) hspec.2.2 (transcriptCode_length_le _ _ _ _)
   obtain ⟨hq_cand, _, hq_unasked⟩ := FreshBlock.choose_sound n₀ t₀ _ q hq_choose
   obtain ⟨z, hz_len, hq_eq⟩ := FreshBlock.candidate_in_block n₀ t₀ q hq_cand
-  let A₁ := finiteOracle bstarQBF [q]
-  obtain ⟨t₁, b₁, hb₁_eval, hb₁_iff⟩ := hother A₁
+  obtain ⟨t₁, b₁, hb₁_eval, hb₁_iff⟩ := hother (finiteOracle bstarQBF [q])
     (finiteOracle_bstarQBF_collapsing [q] fun w hw => (List.mem_singleton.mp hw) ▸ ⟨z, hq_eq⟩) xs₀
-  obtain rfl : b₁ = true := hb₁_iff.mpr ((testOracleQBF_sat A₁ n₀).mpr ⟨z, hz_len, by simp [A₁, finiteOracle, ← hq_eq]⟩)
-  have heval_same : evalCode e A₁ xs₀ t₀ = evalCode e bstarQBF xs₀ t₀ := by
+  obtain rfl : b₁ = true := hb₁_iff.mpr ((testOracleQBF_sat (finiteOracle bstarQBF [q]) n₀).mpr
+    ⟨z, hz_len, by simp [finiteOracle, ← hq_eq]⟩)
+  have heval_same : evalCode e (finiteOracle bstarQBF [q]) xs₀ t₀ = evalCode e bstarQBF xs₀ t₀ := by
     rw [evalCode_corresponds, evalCode_corresponds]
-    refine OracleFuel.eval_eq_of_transcript_agreement _ _ _ _ _ fun w hw => by
-      simp [A₁, finiteOracle, show w ≠ q from fun h => hq_unasked (h ▸ (by simpa [transcriptCode_corresponds] using hw))]
+    exact OracleFuel.eval_eq_of_transcript_agreement _ _ _ _ _ fun w hw => by
+      simp [finiteOracle, show w ≠ q from fun h => hq_unasked (h ▸ (by simpa [transcriptCode_corresponds] using hw))]
   exact Bool.noConfusion (evalCode_unique hb₁_eval (heval_same.trans hb₀_eval))
 
 /-- Corollary (`O09_PSPACE` polynomial-clock form): No single oracle machine `e` decides
@@ -2265,10 +2198,9 @@ theorem no_uniform_qbf_collapsing_solver :
     ¬ ∃ e : Nat, ∀ A : Word → Bool, QBFCollapsingOracle A →
       ∃ c k : Nat, ∀ x : Word, ∃ b : Bool,
         evalCode e A x (c * (x.length + 1) ^ k) = some b ∧
-        (b = true ↔ OracleQBF.Sat A x) := by
-  rintro ⟨e, he⟩
-  exact no_uniform_qbf_collapsing_solver_unbounded_fuel ⟨e, he bstarQBF bstarQBF_collapsing,
-    fun A hA x => let ⟨c, k, hck⟩ := he A hA; let ⟨b, hb1, hb2⟩ := hck x; ⟨c * (x.length + 1) ^ k, b, hb1, hb2⟩⟩
+        (b = true ↔ OracleQBF.Sat A x) :=
+  fun ⟨e, he⟩ => no_uniform_qbf_collapsing_solver_unbounded_fuel
+    ⟨e, he bstarQBF bstarQBF_collapsing, fun A hA x => let ⟨_, _, hck⟩ := he A hA; ⟨_, hck x⟩⟩
 
 end OracleQBFClosure
 

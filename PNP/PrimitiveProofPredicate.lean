@@ -6,8 +6,8 @@ import PNP.WordCertificates
 
 /-! Uniform `Peano` equivalence between `ComputablePeanoProof.checkProofBlueprint` and
 `Foundation`'s `(Bootstrapping.proof Peano)`, same-language `Primrec` membership for the
-unchanged original `leastProof` switch (`#56` Target 1), and choice-free constructive
-`𝚷ᴬ₁` certificate normalization with symbolic Gödel codes (`#58` Criterion 1). -/
+unchanged original `leastProof` switch (Target 1), and choice-free constructive
+`𝚷ᴬ₁` certificate normalization with symbolic Gödel codes (Criterion 1). -/
 
 set_option maxHeartbeats 2000000
 set_option linter.unusedSimpArgs false
@@ -62,6 +62,49 @@ instance evalV_definable' (e : PrimrecAST) (Γ : Polarity) (m : Nat) :
     evalV (.prec f g) ⟪a, m + 1⟫ = evalV g ⟪a, ⟪m, evalV (.prec f g) ⟪a, m⟫⟫⟫ :=
   toBlueprint_result_prec_succ_ast f g a m
 
+local instance (priority := high) {V : Type*} [ORingStructure V] : Nonempty V := ⟨0⟩
+
+section FastH
+open Bounding.HierarchySymbol
+private abbrev HPred (Γ : SigmaPiDelta) {k : Nat} (P : (Fin k → V) → Prop) : Prop := (Bounding.HierarchySymbol.mk (ℬ := ℬ[<, ℒₒᵣ]) Γ 1).Definable P
+private abbrev S1Fun {k : Nat} (f : (Fin k → V) → V) : Prop := 𝚺ᴬ₁.DefinableFunction f
+variable {Γ : SigmaPiDelta} {k : Nat} {a b : (Fin k → V) → V} {R S : (Fin k → V) → Prop}
+private theorem fv (i : Fin k) : S1Fun (fun w : Fin k → V => w i) := DefinableFunction.var i
+private theorem fc (c : V) : S1Fun (fun _ : Fin k → V => c) := DefinableFunction.const c
+private theorem f1 (f : V → V) [𝚺ᴬ₁-Function₁[V] f] : S1Fun a → S1Fun (fun v => f (a v)) := DefinableFunction₁.comp
+private theorem f2 (f : V → V → V) [𝚺ᴬ₁-Function₂[V] f] : S1Fun a → S1Fun b → S1Fun (fun v => f (a v) (b v)) := DefinableFunction₂.comp
+private theorem ep (e : PrimrecAST) (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => evalV e ⟪a v, b v⟫) := f1 (evalV e) (f2 pair ha hb)
+private theorem pA : HPred Γ R → HPred Γ S → HPred Γ (fun v => R v ∧ S v) := Definable.and
+private theorem pO : HPred Γ R → HPred Γ S → HPred Γ (fun v => R v ∨ S v) := Definable.or
+private theorem pI : HPred Γ.alt R → HPred Γ S → HPred Γ (fun v => R v → S v) := Definable.imp
+private theorem pNot : HPred Γ.alt R → HPred Γ (fun v => ¬R v) := Definable.not
+private theorem cons_ht {P : (Fin (k + 1) → V) → Prop} (hP : HPred Γ P) : HPred Γ (fun w => P (w 0 :> fun i => w i.succ)) :=
+  (show (fun w : Fin (k + 1) → V => P (w 0 :> fun i => w i.succ)) = P from funext fun w => congrArg P (Matrix.cons_head_tail w)) ▸ hP
+private theorem pAll {P : (Fin (k + 1) → V) → Prop} (hP : HPred 𝚷 P) : HPred 𝚷 (fun v => ∀ x, P (x :> v)) := Definable.all (cons_ht hP)
+private theorem pBall {P : (Fin (k + 1) → V) → Prop} (hb : S1Fun b) (hP : HPred Γ P) : HPred Γ (fun v => ∀ x < b v, P (x :> v)) := Definable.arithmetic_ball_lt hb (cons_ht hP)
+private theorem pBexs {P : (Fin (k + 1) → V) → Prop} (hb : S1Fun b) (hP : HPred Γ P) : HPred Γ (fun v => ∃ x < b v, P (x :> v)) := by
+  have h : HPred Γ.alt.alt (fun v => ¬∀ x < b v, ¬P (x :> v)) := pNot (pBall hb (pNot (by cases Γ <;> exact hP)))
+  have heq : (fun v => ¬∀ x < b v, ¬P (x :> v)) = (fun v => ∃ x < b v, P (x :> v)) := funext fun _ => propext (by push Not; rfl)
+  rw [← heq]; cases Γ <;> exact h
+private theorem pE : S1Fun a → S1Fun b → HPred Γ (fun v => a v = b v) := DefinableRel.comp DefinableRel.eq
+private theorem pL : S1Fun a → S1Fun b → HPred Γ (fun v => a v < b v) := DefinableRel.comp DefinableRel.lt
+private theorem pLe (ha : S1Fun a) (hb : S1Fun b) : HPred Γ (fun v => a v ≤ b v) :=
+  (show (fun v => ¬b v < a v) = (fun v => a v ≤ b v) from funext fun _ => propext not_lt) ▸ pNot (pL hb ha)
+private theorem pN (ha : S1Fun a) (hb : S1Fun b) : HPred Γ (fun v => a v ≠ b v) := pNot (pE ha hb)
+private theorem pM (ha : S1Fun a) (hb : S1Fun b) : HPred Γ (fun v => a v ∈ b v) :=
+  DefinableRel.comp (P := fun x1 x2 => x1 ∈ x2) (Definable.of_zero (mem_definable (V := V))) ha hb
+private theorem pD1 {P : V → Prop} [h : 𝚫ᴬ₁-Predicate[V] P] : S1Fun a → HPred Γ (fun v => P (a v)) := DefinablePred.comp h.of_deltaOne
+private theorem pS1 {P : V → Prop} [𝚺ᴬ₁-Predicate[V] P] : S1Fun a → HPred 𝚺 (fun v => P (a v)) := DefinablePred.comp inferInstance
+private theorem pIff {R S : (Fin 1 → V) → Prop} (h1 : HPred 𝚷 R) (h2 : HPred 𝚺 R) (h3 : HPred 𝚷 S) (h4 : HPred 𝚺 S) : HPred 𝚺 (fun v => R v ↔ S v) :=
+  (show (fun v => (R v → S v) ∧ (S v → R v)) = (fun v => R v ↔ S v) from funext fun _ => propext iff_iff_implies_and_implies.symm) ▸ pA (pI h1 h4) (pI h3 h2)
+private theorem pAst (e : PrimrecAST) (Q : V → Prop) [𝚫ᴬ₁-Predicate[V] Q] :
+    𝚺ᴬ₁-Predicate[V] (fun x => (evalV e x = 1 ∧ Q x) ∨ (evalV e x = 0 ∧ ¬Q x)) :=
+  pO (pA (pE (f1 (evalV e) (fv 0)) (fc 1)) (pD1 (fv 0))) (pA (pE (f1 (evalV e) (fv 0)) (fc 0)) (pNot (pD1 (fv 0))))
+private theorem pBuild (e1 e2 : PrimrecAST) (c : V) :
+    𝚺ᴬ₁-Predicate[V] (fun n => len (evalV e1 ⟪c, n⟫) = n ∧ ∀ i < n, (evalV e1 ⟪c, n⟫).[i] = evalV e2 ⟪c, i⟫) :=
+  pA (pE (f1 len (ep e1 (fc c) (fv 0))) (fv 0)) (pBall (fv 0) (pE (f2 nth (ep e1 (fc c) (fv 1)) (fv 0)) (ep e2 (fc c) (fv 0))))
+end FastH
+
 private theorem add_one_ne_zero (x : V) : x + 1 ≠ 0 := fun h => Nth.zero_ne_add_one x h.symm
 private theorem one_ne_zero_V : (1 : V) ≠ 0 := zero_ne_one.symm
 private theorem pair_zero_zero : (⟪(0 : V), (0 : V)⟫ : V) = 0 := by simp [pair]
@@ -74,26 +117,25 @@ private theorem ite_congr_prop {P Q : Prop} {dP : Decidable P} {dQ : Decidable Q
   | isTrue hp => cases dQ with | isTrue _ => rfl | isFalse hnq => exact absurd (h.mp hp) hnq
   | isFalse hnp => cases dQ with | isTrue hq => exact absurd (h.mpr hq) hnp | isFalse _ => rfl
 
-open Classical in
-private theorem ite_one_zero_ne_zero {P : Prop} {dP : Decidable P} :
-    (@ite V P dP 1 0) ≠ 0 ↔ P := by
-  cases dP with
-  | isTrue h => simp [h, one_ne_zero_V]
-  | isFalse h => simp [h]
-
-open Classical in
-private theorem ite_one_zero_eq_zero {P : Prop} {dP : Decidable P} :
-    (@ite V P dP 1 0) = 0 ↔ ¬ P := by
-  cases dP with
-  | isTrue h => simp [h, one_ne_zero_V]
-  | isFalse h => simp [h]
-
-open Classical in
-private theorem ite_one_zero_eq_one {P : Prop} {dP : Decidable P} :
-    (@ite V P dP 1 0) = 1 ↔ P := by
-  cases dP with
-  | isTrue h => simp [h]
-  | isFalse h => simp [h, zero_ne_one]
+private theorem ite_one_zero_ne_zero {P : Prop} {dP : Decidable P} : (@ite V P dP 1 0) ≠ 0 ↔ P := by cases dP <;> simp [one_ne_zero_V]
+private theorem ite_one_zero_eq_zero {P : Prop} {dP : Decidable P} : (@ite V P dP 1 0) = 0 ↔ ¬ P := by cases dP <;> simp [one_ne_zero_V]
+private theorem ite_one_zero_eq_one {P : Prop} {dP : Decidable P} : (@ite V P dP 1 0) = 1 ↔ P := by cases dP <;> simp [zero_ne_one]
+private theorem ite1 {P : Prop} {dP : Decidable P} (h : P) : (@ite V P dP 1 0) = 1 := ite_congr_prop (Q := True) ⟨fun _ => trivial, fun _ => h⟩ 1 0
+private theorem ite0 {P : Prop} {dP : Decidable P} (h : ¬P) : (@ite V P dP 1 0) = 0 := ite_congr_prop (Q := False) ⟨h, False.elim⟩ 1 0
+private theorem unpair_succ (m : V) {t : V} (h : π₁ m = t) : m + 1 = ⟪t, π₂ m⟫ + 1 := congrArg (· + 1) (by rw [← h, pair_unpair])
+private theorem unpair2_succ (m : V) {t : V} (h : π₁ m = t) : m + 1 = ⟪t, ⟪π₁ (π₂ m), π₂ (π₂ m)⟫⟫ + 1 := by rw [pair_unpair, ← unpair_succ m h]
+private theorem unpair3_succ (m : V) {t : V} (h : π₁ m = t) : m + 1 = ⟪t, ⟪π₁ (π₂ m), ⟪π₁ (π₂ (π₂ m)), π₂ (π₂ (π₂ m))⟫⟫⟫ + 1 := by rw [pair_unpair, ← unpair2_succ m h]
+private theorem concat_spec {e x m : V} {f : V → V} (hl : len e = m) (ih : ∀ i < m, e.[i] = f i) (hx : x = f m) :
+    len (concat e x) = m + 1 ∧ ∀ i < m + 1, (concat e x).[i] = f i :=
+  ⟨by simp [hl], fun i hi => (lt_or_eq_of_le (lt_succ_iff_le.mp hi)).elim (fun h => by rw [concat_nth_lt _ _ (hl ▸ h), ih i h]) fun h => by rw [h, concat_nth_len' _ _ hl, hx]⟩
+private theorem hbin_of {x y : V} {P Q : Prop} [Decidable (x ≠ 0 ∧ y ≠ 0)]
+    (hx : (x = 1 ∧ P) ∨ (x = 0 ∧ ¬P)) (hy : (y = 1 ∧ Q) ∨ (y = 0 ∧ ¬Q)) :
+    ((if x ≠ 0 ∧ y ≠ 0 then (1 : V) else 0) = 1 ∧ (P ∧ Q)) ∨ ((if x ≠ 0 ∧ y ≠ 0 then (1 : V) else 0) = 0 ∧ ¬(P ∧ Q)) := by
+  rcases hx with ⟨h1a, hua⟩ | ⟨h0a, hnua⟩ <;> rcases hy with ⟨h1b, hub⟩ | ⟨h0b, hnub⟩
+  · exact Or.inl ⟨ite1 ⟨h1a ▸ one_ne_zero_V, h1b ▸ one_ne_zero_V⟩, hua, hub⟩
+  · exact Or.inr ⟨ite0 (fun h => h.2 h0b), fun h => hnub h.2⟩
+  · exact Or.inr ⟨ite0 (fun h => h.1 h0a), fun h => hnua h.1⟩
+  · exact Or.inr ⟨ite0 (fun h => h.1 h0a), fun h => hnua h.1⟩
 
 private theorem nat_pair_cast (a b : Nat) : ((Nat.pair a b : Nat) : V) = ⟪(a : V), (b : V)⟫ := by
   simpa [nat_pair_eq] using DefinedFunction.sigmaZero_absolute_func V
@@ -123,7 +165,7 @@ private theorem pair_cast (a b : Nat) : ((⟪a, b⟫ : Nat) : V) = ⟪(a : V), (
 
 private theorem evalV_addAST_pair (a b : V) : evalV addAST ⟪a, b⟫ = a + b := by
   induction b using ISigma1.sigma1_succ_induction with
-  | hP => definability
+  | hP => exact pE (ep addAST (fc a) (fv 0)) (f2 (· + ·) (fc a) (fv 0))
   | zero => rw [addAST.eq_def]; simp
   | succ b ih =>
     rw [addAST.eq_def, evalV_prec_succ, ← addAST.eq_def]
@@ -135,7 +177,7 @@ private theorem evalV_addAST_pair (a b : V) : evalV addAST ⟪a, b⟫ = a + b :=
 
 private theorem evalV_subAST_pair (a b : V) : evalV subAST ⟪a, b⟫ = a - b := by
   induction b using ISigma1.sigma1_succ_induction with
-  | hP => definability
+  | hP => exact pE (ep subAST (fc a) (fv 0)) (f2 (· - ·) (fc a) (fv 0))
   | zero => rw [subAST.eq_def]; simp
   | succ b ih =>
     rw [subAST.eq_def, evalV_prec_succ, ← subAST.eq_def]
@@ -147,7 +189,7 @@ private theorem evalV_subAST_pair (a b : V) : evalV subAST ⟪a, b⟫ = a - b :=
 
 private theorem evalV_mulAST_pair (a b : V) : evalV mulAST ⟪a, b⟫ = a * b := by
   induction b using ISigma1.sigma1_succ_induction with
-  | hP => definability
+  | hP => exact pE (ep mulAST (fc a) (fv 0)) (f2 (· * ·) (fc a) (fv 0))
   | zero => rw [mulAST.eq_def]; simp
   | succ b ih =>
     rw [mulAST.eq_def, evalV_prec_succ, ← mulAST.eq_def]
@@ -161,7 +203,7 @@ private theorem evalV_mulAST_pair (a b : V) : evalV mulAST ⟪a, b⟫ = a * b :=
   rw [pow2AST.eq_def]
   simp only [evalV_comp, evalV_pair, evalV_zero, evalV_idAST]
   induction n using ISigma1.sigma1_succ_induction with
-  | hP => definability
+  | hP => exact pE (ep _ (fc 0) (fv 0)) (f1 Exp.exp (fv 0))
   | zero => simp
   | succ n ih => rw [evalV_prec_succ, ih]; simp [exp_succ, two_mul]
 
@@ -195,50 +237,33 @@ open Classical in
 @[simp] theorem evalV_eqAST (n : V) : evalV eqAST n = if π₁ n = π₂ n then 1 else 0 := by
   rw [eqAST.eq_def]
   simp only [evalV_comp, evalV_andBoolAST, evalV_pair, evalV_leAST, evalV_right, evalV_left,
-    pi₁_pair, pi₂_pair]
-  apply ite_congr_prop _ 1 0
-  by_cases h1 : π₁ n ≤ π₂ n <;> by_cases h2 : π₂ n ≤ π₁ n
-  · exact ⟨fun _ => le_antisymm h1 h2, fun _ => ⟨by simp [h1, one_ne_zero_V], by simp [h2, one_ne_zero_V]⟩⟩
-  · exact ⟨fun h => absurd h.2 (by simp [h2]), fun heq => absurd (le_of_eq heq.symm) h2⟩
-  · exact ⟨fun h => absurd h.1 (by simp [h1]), fun heq => absurd (le_of_eq heq) h1⟩
-  · exact ⟨fun h => absurd h.1 (by simp [h1]), fun heq => absurd (le_of_eq heq) h1⟩
+    pi₁_pair, pi₂_pair, ite_one_zero_ne_zero]
+  exact ite_congr_prop le_antisymm_iff.symm 1 0
 
 @[simp] theorem evalV_maxAST (n : V) : evalV maxAST n = max (π₁ n) (π₂ n) := by
-  rw [maxAST.eq_def]
-  simp only [evalV_iteAST, evalV_ltAST, evalV_right, evalV_left]
+  rw [maxAST.eq_def]; simp only [evalV_iteAST, evalV_ltAST, evalV_right, evalV_left]
   rcases lt_or_ge (π₁ n) (π₂ n) with h | h
-  · have hite : (if (if π₁ n < π₂ n then (1 : V) else 0) = 0 then π₁ n else π₂ n) = π₂ n := by
-      simp [h, one_ne_zero_V]
-    rw [hite, max_eq_right (le_of_lt h)]
-  · have hite : (if (if π₁ n < π₂ n then (1 : V) else 0) = 0 then π₁ n else π₂ n) = π₁ n := by
-      simp [not_lt_of_ge h]
-    rw [hite, max_eq_left h]
+  · simp [h, one_ne_zero_V, max_eq_right (le_of_lt h)]
+  · simp [not_lt_of_ge h, max_eq_left h]
 
 private theorem evalV_divModAST_aux (b a : V) : evalV divModAST ⟪a, b⟫ = ⟪a / b, a % b⟫ := by
   rw [divModAST.eq_def]
   simp only [evalV_comp, evalV_pair, evalV_right, evalV_left, pi₁_pair, pi₂_pair]
   induction a using ISigma1.sigma1_succ_induction with
-  | hP => definability
+  | hP => exact pE (ep _ (fc b) (fv 0)) (f2 pair (f2 (· / ·) (fv 0) (fc b)) (f2 (· % ·) (fv 0) (fc b)))
   | zero => simp [pair_zero_zero]
   | succ a ih =>
     rw [evalV_prec_succ, ih]
-    simp only [evalV_iteAST, evalV_comp, evalV_eqAST, evalV_pair, evalV_succ, evalV_right,
-      evalV_left, evalV_zero, pi₁_pair, pi₂_pair]
+    simp only [evalV_iteAST, evalV_comp, evalV_eqAST, evalV_pair, evalV_succ, evalV_right, evalV_left, evalV_zero, pi₁_pair, pi₂_pair]
     rcases eq_zero_or_pos b with rfl | hb
     · simp [add_one_ne_zero]
-    · have hlt := mod_lt a hb
-      have hdm := div_add_mod a b
+    · have hdm : a + 1 = b * (a / b) + (a % b + 1) := by rw [← add_assoc, div_add_mod a b]
       by_cases heq : a % b + 1 = b
       · simp only [heq, ↓reduceIte, one_ne_zero_V]
-        have ha1 : a + 1 = b * (a / b + 1) := by
-          calc a + 1 = b * (a / b) + (a % b + 1) := by rw [← add_assoc, hdm]
-            _ = b * (a / b + 1) := by rw [heq, mul_add, mul_one]
-        rw [ha1, div_mul_right _ hb, mod_mul_self_right]
+        rw [show a + 1 = b * (a / b + 1) by rw [hdm, heq, mul_add, mul_one], div_mul_right _ hb, mod_mul_self_right]
       · simp only [heq, ↓reduceIte]
-        have hlt' : a % b + 1 < b := lt_of_le_of_ne (succ_le_iff_lt.mpr hlt) heq
-        have ha1 : a + 1 = b * (a / b) + (a % b + 1) := by rw [← add_assoc, hdm]
-        rw [ha1, div_mul_add_self' _ _ hb, div_eq_zero_of_lt b hlt', add_zero,
-          mod_mul_add' _ _ hb, mod_eq_self_of_lt hlt']
+        have hlt' : a % b + 1 < b := lt_of_le_of_ne (succ_le_iff_lt.mpr (mod_lt a hb)) heq
+        rw [hdm, div_mul_add_self' _ _ hb, div_eq_zero_of_lt b hlt', add_zero, mod_mul_add' _ _ hb, mod_eq_self_of_lt hlt']
 
 @[simp] theorem evalV_divAST (n : V) : evalV divAST n = π₁ n / π₂ n := by
   rw [divAST.eq_def]
@@ -297,7 +322,9 @@ open Classical in
       (evalV (boundedAllAST pred) ⟪ctx, b⟫ = 1 ∧ ∀ i < b, evalV pred ⟪ctx, i⟫ ≠ 0) ∨
       (evalV (boundedAllAST pred) ⟪ctx, b⟫ = 0 ∧ ∃ i < b, evalV pred ⟪ctx, i⟫ = 0) := by
     intro b; induction b using ISigma1.sigma1_succ_induction with
-    | hP => definability
+    | hP =>
+      exact pO (pA (pE (ep _ (fc ctx) (fv 0)) (fc 1)) (pBall (fv 0) (pN (ep pred (fc ctx) (fv 0)) (fc 0))))
+        (pA (pE (ep _ (fc ctx) (fv 0)) (fc 0)) (pBexs (fv 0) (pE (ep pred (fc ctx) (fv 0)) (fc 0))))
     | zero => left; rw [boundedAllAST.eq_def]; simp
     | succ m ih =>
       have hstep : evalV (boundedAllAST pred) ⟪ctx, m + 1⟫ =
@@ -313,24 +340,16 @@ open Classical in
           · exact hm
       · right; exact ⟨by simp [h0], i, lt_trans hi (by simp), hp0⟩
   rcases hind bound with ⟨h1, hall⟩ | ⟨h0, i, hi, hp0⟩
-  · rw [h1]; exact (ite_congr_prop (P := True) ⟨fun _ => hall, fun _ => trivial⟩ 1 0)
-  · have hnhall : ¬ ∀ j < bound, evalV pred ⟪ctx, j⟫ ≠ 0 := fun hall => hall i hi hp0
-    rw [h0]; exact (ite_congr_prop (P := False) ⟨False.elim, fun hall => hnhall hall⟩ 1 0)
+  · rw [h1, ite1 hall]
+  · rw [h0, ite0 (fun hall => hall i hi hp0)]
 
 open Classical in
 @[simp] theorem evalV_boundedExsAST (pred : PrimrecAST) (ctx bound : V) :
     evalV (boundedExsAST pred) ⟪ctx, bound⟫ =
       if ∃ i < bound, evalV pred ⟪ctx, i⟫ ≠ 0 then 1 else 0 := by
   rw [boundedExsAST.eq_def]
-  simp only [evalV_comp, evalV_notBoolAST, evalV_boundedAllAST]
-  by_cases hex : ∃ i < bound, evalV pred ⟪ctx, i⟫ ≠ 0
-  · have hnot : ¬ ∀ i < bound, (if evalV pred ⟪ctx, i⟫ = 0 then (1 : V) else 0) ≠ 0 := by
-      intro hall; obtain ⟨i, hi, hp⟩ := hex; exact hall i hi (by simp [hp])
-    simp [hex, hnot]
-  · have hall : ∀ i < bound, (if evalV pred ⟪ctx, i⟫ = 0 then (1 : V) else 0) ≠ 0 := by
-      intro i hi; have h0 : evalV pred ⟪ctx, i⟫ = 0 := by by_contra h; exact hex ⟨i, hi, h⟩
-      simp [h0, one_ne_zero_V]
-    simp [hex, hall, one_ne_zero_V]
+  simp only [evalV_comp, evalV_notBoolAST, evalV_boundedAllAST, ite_one_zero_eq_zero, ite_one_zero_ne_zero]
+  exact ite_congr_prop (by push Not; rfl) 1 0
 
 private theorem evalV_findLtAST_succ (pred : PrimrecAST) (ctx m : V) :
     evalV (findLtAST pred) ⟪ctx, m + 1⟫ =
@@ -347,7 +366,10 @@ private theorem evalV_findLtAST_spec (pred : PrimrecAST) (ctx bound : V) :
       evalV pred ⟪ctx, evalV (findLtAST pred) ⟪ctx, bound⟫⟫ ≠ 0 ∧
       ∀ j < evalV (findLtAST pred) ⟪ctx, bound⟫, evalV pred ⟪ctx, j⟫ = 0) := by
   induction bound using ISigma1.sigma1_succ_induction with
-  | hP => definability
+  | hP =>
+    exact pO (pA (pE (ep _ (fc ctx) (fv 0)) (fv 0)) (pBall (fv 0) (pE (ep pred (fc ctx) (fv 0)) (fc 0))))
+      (pA (pL (ep _ (fc ctx) (fv 0)) (fv 0)) (pA (pN (ep pred (fc ctx) (ep _ (fc ctx) (fv 0))) (fc 0))
+        (pBall (ep _ (fc ctx) (fv 0)) (pE (ep pred (fc ctx) (fv 0)) (fc 0)))))
   | zero => left; rw [findLtAST.eq_def]; simp
   | succ m ih =>
     rw [evalV_findLtAST_succ]
@@ -387,14 +409,14 @@ private theorem evalV_listDropAST_succ (e i : V) :
 private theorem evalV_listDropAST_sndIdx (e i : V) :
     evalV listDropAST ⟪sndIdx e, i⟫ = sndIdx (evalV listDropAST ⟪e, i⟫) := by
   induction i using ISigma1.pi1_succ_induction generalizing e with
-  | hP => definability
+  | hP => exact pAll (pE (ep listDropAST (f1 sndIdx (fv 0)) (fv 1)) (f1 sndIdx (ep listDropAST (fv 0) (fv 1))))
   | zero => rw [listDropAST.eq_def]; simp
   | succ i ih => rw [evalV_listDropAST_succ, evalV_listDropAST_succ, ih]
 
 private theorem fstIdx_evalV_listDropAST (e i : V) :
     fstIdx (evalV listDropAST ⟪e, i⟫) = e.[i] := by
   induction i using ISigma1.pi1_succ_induction generalizing e with
-  | hP => definability
+  | hP => exact pAll (pE (f1 fstIdx (ep listDropAST (fv 0) (fv 1))) (f2 nth (fv 0) (fv 1)))
   | zero => rw [listDropAST.eq_def]; simp [nth_zero]
   | succ i ih => rw [evalV_listDropAST_succ, ← evalV_listDropAST_sndIdx, ih, nth_succ]
 
@@ -406,7 +428,7 @@ private theorem len_sndIdx (v : V) : len (sndIdx v) = len v - 1 := by
 private theorem len_evalV_listDropAST (e i : V) :
     len (evalV listDropAST ⟪e, i⟫) = len e - i := by
   induction i using ISigma1.pi1_succ_induction generalizing e with
-  | hP => definability
+  | hP => exact pAll (pE (f1 len (ep listDropAST (fv 0) (fv 1))) (f2 (· - ·) (f1 len (fv 0)) (fv 1)))
   | zero => rw [listDropAST.eq_def]; simp
   | succ i ih => rw [evalV_listDropAST_succ, len_sndIdx, ih, Arithmetic.sub_sub]
 
@@ -444,7 +466,9 @@ private theorem evalV_listRevAST_spec (e : V) :
   have hrec : ∀ m : V, len (evalV loop ⟪p, m⟫) = m ∧
       ∀ j < m, (evalV loop ⟪p, m⟫).[j] = e.[m - (j + 1)] := by
     intro m; induction m using ISigma1.sigma1_succ_induction with
-    | hP => definability
+    | hP =>
+      exact pA (pE (f1 len (ep loop (fc p) (fv 0))) (fv 0))
+        (pBall (fv 0) (pE (f2 nth (ep loop (fc p) (fv 1)) (fv 0)) (f2 nth (fc e) (f2 (· - ·) (fv 1) (f2 (· + ·) (fv 0) (fc 1))))))
     | zero => dsimp only [loop, p]; simp
     | succ m ih =>
       have hs : evalV loop ⟪p, m + 1⟫ = e.[m] ∷ evalV loop ⟪p, m⟫ := by
@@ -461,25 +485,16 @@ private theorem evalV_listRevAST_spec (e : V) :
 @[simp] theorem evalV_listSnocAST (e x : V) : evalV listSnocAST ⟪e, x⟫ = concat e x := by
   rw [listSnocAST.eq_def]
   simp only [evalV_comp, evalV_listConsAST, evalV_pair, evalV_right, evalV_left, pi₁_pair, pi₂_pair]
-  have hr1 := evalV_listRevAST_spec e
-  let r := x ∷ evalV listRevAST e
-  have hr2 := evalV_listRevAST_spec r
-  have hlr : len r = len e + 1 := by simp [r, hr1.1]
-  apply nth_ext (by rw [hr2.1, hlr, len_concat])
-  intro i hi
-  rw [hr2.1, hlr] at hi
-  rw [hr2.2 i (by rwa [hlr]), hlr]
-  have hsub : len e + 1 - (i + 1) = len e - i := add_sub_add (len e) i 1
-  rw [hsub]
+  have hr1 := evalV_listRevAST_spec e; let r := x ∷ evalV listRevAST e
+  have hr2 := evalV_listRevAST_spec r; have hlr : len r = len e + 1 := by simp [r, hr1.1]
+  apply nth_ext (by rw [hr2.1, hlr, len_concat]); intro i hi; rw [hr2.1, hlr] at hi
+  rw [hr2.2 i (hlr ▸ hi), hlr, add_sub_add (len e) i 1]
   rcases lt_or_eq_of_le (lt_succ_iff_le.mp hi) with hlt | rfl
   · rw [concat_nth_lt e x hlt]
-    have hpos : 0 < len e - i := pos_sub_iff_lt.mpr hlt
-    obtain ⟨k, hk⟩ := zero_or_succ (len e - i) |>.resolve_left (ne_of_gt hpos)
-    have hkl : k < len e := lt_of_lt_of_le (lt_add_one k) (hk ▸ sub_le_self (len e) i)
-    dsimp only [r]; rw [hk, nth_adjoin_succ, hr1.2 k hkl]
-    congr 1
-    have h1 : i + (k + 1) = len e := by rw [← hk, add_tsub_self_of_le (le_of_lt hlt)]
-    exact sub_remove_left (by rw [← h1, add_comm])
+    obtain ⟨k, hk⟩ := (zero_or_succ (len e - i)).resolve_left (ne_of_gt (pos_sub_iff_lt.mpr hlt))
+    rw [show r = x ∷ evalV listRevAST e from rfl, hk, nth_adjoin_succ,
+      hr1.2 k (lt_of_lt_of_le (lt_add_one k) (hk ▸ sub_le_self (len e) i))]
+    exact congrArg (e.[·]) (sub_remove_left (by rw [← hk, add_tsub_self_of_le (le_of_lt hlt)]))
   · simp [r]
 
 @[simp] theorem evalV_listMaxAST (v : V) : evalV listMaxAST v = listMax v := by
@@ -496,7 +511,9 @@ private theorem evalV_listRevAST_spec (e : V) :
   have hrec : ∀ m : V, m ≤ len v →
       evalV loop ⟪p, m⟫ ≤ listMax v ∧ ∀ j < m, rev.[j] ≤ evalV loop ⟪p, m⟫ := by
     intro m; induction m using ISigma1.sigma1_succ_induction with
-    | hP => definability
+    | hP =>
+      exact pI (pLe (fv 0) (fc (len v))) (pA (pLe (ep loop (fc p) (fv 0)) (fc (listMax v)))
+        (pBall (fv 0) (pLe (f2 nth (fc rev) (fv 0)) (ep loop (fc p) (fv 1)))))
     | zero => intro _; dsimp only [loop, p]; simp
     | succ m ih =>
       intro hm
@@ -520,7 +537,7 @@ private theorem evalV_listRevAST_spec (e : V) :
   have heqi : len v - (len v - (i + 1) + 1) = i := by
     apply sub_remove_left
     symm
-    calc i + (len v - (i + 1) + 1) = (i + 1) + (len v - (i + 1)) := by ring
+    calc i + (len v - (i + 1) + 1) = (i + 1) + (len v - (i + 1)) := by rw [← add_assoc, add_right_comm]
       _ = len v := add_tsub_self_of_le hle1
   have hmem := hall (len v - (i + 1)) hj
   rwa [hrev.2 _ hj, heqi] at hmem
@@ -529,16 +546,12 @@ theorem evalV_listBuildAST_spec (elem : PrimrecAST) (ctx n : V) :
     len (evalV (listBuildAST elem) ⟪ctx, n⟫) = n ∧
       ∀ i < n, (evalV (listBuildAST elem) ⟪ctx, n⟫).[i] = evalV elem ⟪ctx, i⟫ := by
   induction n using ISigma1.sigma1_succ_induction with
-  | hP => definability
+  | hP => exact pBuild _ elem ctx
   | zero => rw [listBuildAST.eq_def]; simp
   | succ m ih =>
-    have hs : evalV (listBuildAST elem) ⟪ctx, m + 1⟫ =
-        concat (evalV (listBuildAST elem) ⟪ctx, m⟫) (evalV elem ⟪ctx, m⟫) := by
-      rw [listBuildAST.eq_def, evalV_prec_succ, ← listBuildAST.eq_def]; simp
-    rw [hs]; refine ⟨by simp [ih.1], fun i hi => ?_⟩
-    rcases lt_or_eq_of_le (lt_succ_iff_le.mp hi) with hlt | rfl
-    · rw [concat_nth_lt _ _ (by rwa [ih.1]), ih.2 i hlt]
-    · rw [concat_nth_len' _ _ ih.1]
+    rw [show evalV (listBuildAST elem) ⟪ctx, m + 1⟫ = concat (evalV (listBuildAST elem) ⟪ctx, m⟫) (evalV elem ⟪ctx, m⟫) by
+      rw [listBuildAST.eq_def, evalV_prec_succ, ← listBuildAST.eq_def]; simp]
+    exact concat_spec ih.1 ih.2 rfl
 
 theorem evalV_listMapAST_spec (elem : PrimrecAST) (ctx e : V) :
     len (evalV (listMapAST elem) ⟪ctx, e⟫) = len e ∧
@@ -554,16 +567,12 @@ theorem evalV_strongTableAST_spec (step : PrimrecAST) (ctx n : V) :
     len (evalV (strongTableAST step) ⟪ctx, n⟫) = n ∧
       ∀ j < n, (evalV (strongTableAST step) ⟪ctx, n⟫).[j] = evalV (strongRecAST step) ⟪ctx, j⟫ := by
   induction n using ISigma1.sigma1_succ_induction with
-  | hP => definability
+  | hP => exact pBuild _ _ ctx
   | zero => rw [strongTableAST.eq_def]; simp
   | succ m ih =>
-    have hs : evalV (strongTableAST step) ⟪ctx, m + 1⟫ =
-        concat (evalV (strongTableAST step) ⟪ctx, m⟫) (evalV (strongRecAST step) ⟪ctx, m⟫) := by
-      rw [strongTableAST.eq_def, evalV_prec_succ, ← strongTableAST.eq_def, strongRecAST.eq_def]; simp
-    rw [hs]; refine ⟨by simp [ih.1], fun j hj => ?_⟩
-    rcases lt_or_eq_of_le (lt_succ_iff_le.mp hj) with hlt | rfl
-    · rw [concat_nth_lt _ _ (by rwa [ih.1]), ih.2 j hlt]
-    · rw [concat_nth_len' _ _ ih.1]
+    rw [show evalV (strongTableAST step) ⟪ctx, m + 1⟫ = concat (evalV (strongTableAST step) ⟪ctx, m⟫) (evalV (strongRecAST step) ⟪ctx, m⟫) by
+      rw [strongTableAST.eq_def, evalV_prec_succ, ← strongTableAST.eq_def, strongRecAST.eq_def]; simp]
+    exact concat_spec ih.1 ih.2 rfl
 
 theorem evalV_strongRecAST_eq (step : PrimrecAST) (ctx n : V) :
     evalV (strongRecAST step) ⟪ctx, n⟫ =
@@ -639,14 +648,8 @@ open Classical in
   rw [hfsSubsetAST.eq_def]
   simp only [evalV_comp, evalV_pair, evalV_idAST, evalV_left, evalV_boundedAllAST,
     evalV_orBoolAST, evalV_eqAST, evalV_bitTestAST, evalV_right, evalV_zero, evalV_constAST,
-    pi₁_pair, pi₂_pair, Nat.cast_one]
-  refine ite_congr_prop ⟨fun h x hx => ?_, fun h i _ => ?_⟩ 1 0
-  · have hi := h x (lt_of_mem hx)
-    by_contra hnx
-    simp [hx, hnx, one_ne_zero_V] at hi
-  · by_cases hm : i ∈ s1
-    · simp [hm, h hm, one_ne_zero_V]
-    · simp [hm, one_ne_zero_V]
+    pi₁_pair, pi₂_pair, Nat.cast_one, ite_one_zero_ne_zero, ite_one_zero_eq_zero, ite_one_zero_eq_one]
+  exact ite_congr_prop ⟨fun h x hx => (h x (lt_of_mem hx)).elim (absurd hx) id, fun h i _ => (Classical.em (i ∈ s1)).elim (fun hm => Or.inr (h hm)) Or.inl⟩ 1 0
 
 @[simp] theorem evalV_qqBvarAST (z : V) : evalV qqBvarAST z = ^#z := by rw [qqBvarAST.eq_def]; simp [qqBvar]
 @[simp] theorem evalV_qqFvarAST (x : V) : evalV qqFvarAST x = ^&x := by rw [qqFvarAST.eq_def]; simp [qqFvar]
@@ -667,7 +670,7 @@ open Classical in
 
 @[simp] theorem evalV_qqAllsAST (p k : V) : evalV qqAllsAST ⟪p, k⟫ = qqAlls p k := by
   induction k using ISigma1.sigma1_succ_induction with
-  | hP => definability
+  | hP => exact pE (ep qqAllsAST (fc p) (fv 0)) (f2 qqAlls (fc p) (fv 0))
   | zero => rw [qqAllsAST.eq_def]; simp
   | succ k ih => rw [qqAllsAST.eq_def, evalV_prec_succ, ← qqAllsAST.eq_def]; simp [ih, qqAlls_succ]
 
@@ -691,7 +694,7 @@ open Classical in
   have hfunc : (ℒₒᵣ).IsFunc k f ↔
       (k = 0 ∧ f = 0) ∨ (k = 0 ∧ f = 1) ∨ (k = 2 ∧ f = 0) ∨ (k = 2 ∧ f = 1) := by
     simp [Language.IsFunc, Language.isFunc, Language.LORDefinable.func]
-  rw [hfunc, hf2]; tauto
+  rw [hfunc, hf2, or_and_right, and_or_left, and_or_left, or_assoc]
 
 open Classical in
 @[simp] theorem evalV_isLORRelAST (k r : V) :
@@ -703,7 +706,7 @@ open Classical in
   have hr2 : r < 2 ↔ r = 0 ∨ r = 1 := by rw [lt_two_iff_le_one, le_one_iff_eq_zero_or_one]
   have hrel : (ℒₒᵣ).IsRel k r ↔ (k = 2 ∧ r = 0) ∨ (k = 2 ∧ r = 1) := by
     simp [Language.IsRel, Language.isRel, Language.LORDefinable.rel]
-  rw [hrel, hr2]; tauto
+  rw [hrel, hr2, and_or_left]
 
 open Classical in
 @[simp] theorem evalV_isUTermAST (t : V) :
@@ -711,7 +714,7 @@ open Classical in
   have hind : ∀ x : V,
       (evalV isUTermAST x = 1 ∧ IsUTerm ℒₒᵣ x) ∨ (evalV isUTermAST x = 0 ∧ ¬ IsUTerm ℒₒᵣ x) := by
     intro x; induction x using ISigma1.sigma1_order_induction with
-    | hP => definability
+    | hP => exact pAst isUTermAST (IsUTerm ℒₒᵣ)
     | ind t ih =>
       rw [isUTermAST.eq_def, mkIsUTermAST.eq_def]
       obtain ⟨hist, hlen, hget, hrec⟩ := evalV_strongRec1AST_eq _ t
@@ -730,17 +733,12 @@ open Classical in
           have him : π₁ m = (i.val : V) := by simpa [tag, numeral_eq_natCast] using hi
           rw [evalV_dispatchTagAST_nat _ _ _ i.val (by simp [him])]
           rcases i with ⟨_ | _ | _ | k', hk'⟩
-          · have hm : m + 1 = ^#(π₂ m) := by
-              rw [qqBvar]; exact congrArg (· + 1) (by conv_lhs => rw [← pair_unpair m, him]; simp)
-            left; simp [hm]
-          · have hm : m + 1 = ^&(π₂ m) := by
-              rw [qqFvar]; exact congrArg (· + 1) (by conv_lhs => rw [← pair_unpair m, him]; simp)
-            left; simp [hm]
+          · left; have hm : m + 1 = ^#(π₂ m) := by simpa [qqBvar] using unpair_succ m him
+            simp [hm]
+          · left; have hm : m + 1 = ^&(π₂ m) := by simpa [qqFvar] using unpair_succ m him
+            simp [hm]
           · let kv := π₁ (π₂ m); let fv := π₁ (π₂ (π₂ m)); let vv := π₂ (π₂ (π₂ m))
-            have hm : m + 1 = ^func kv fv vv := by
-              rw [qqFunc]; refine congrArg (· + 1) ?_
-              conv_lhs => rw [← pair_unpair m, ← pair_unpair (π₂ m), ← pair_unpair (π₂ (π₂ m))]
-              simp [him, kv, fv, vv]
+            have hm : m + 1 = ^func kv fv vv := by simpa [qqFunc, kv, fv, vv] using unpair3_succ m him
             simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_andBoolAST,
               evalV_isLORFuncAST, evalV_eqAST, evalV_listLenAST, evalV_boundedAllAST, evalV_listGetD0AST,
               evalV_pair, evalV_left, evalV_right, evalV_predAST, pi₁_pair, pi₂_pair, add_tsub_cancel_right,
@@ -748,23 +746,19 @@ open Classical in
             rw [hm, IsUTerm.func_iff]
             have hiff : ((ℒₒᵣ).IsFunc kv fv ∧ kv = len vv ∧ ∀ j < kv, hist.[vv.[j]] ≠ 0) ↔
                 ((ℒₒᵣ).IsFunc kv fv ∧ IsUTermVec ℒₒᵣ kv vv) := by
-              refine ⟨fun ⟨hkf, hkl, hall⟩ => ⟨hkf, hkl, fun j hj => ?_⟩,
-                fun ⟨hkf, hkl, hall⟩ => ⟨hkf, hkl, fun j hj => ?_⟩⟩
-              · have hlt : vv.[j] < m + 1 := hm ▸ nth_lt_qqFunc_of_lt (hkl ▸ hj)
-                rcases ih vv.[j] hlt with ⟨_, hu⟩ | ⟨h0, _⟩
-                · exact hu
-                · exact absurd (hget' _ hlt ▸ hall j hj) (by simp [h0])
-              · have hlt : vv.[j] < m + 1 := hm ▸ nth_lt_qqFunc_of_lt (hkl ▸ hj)
+              constructor
+              · rintro ⟨hkf, hkl, hall⟩; refine ⟨hkf, hkl, fun j hj => ?_⟩
+                have hlt : vv.[j] < m + 1 := hm ▸ nth_lt_qqFunc_of_lt (hkl ▸ hj)
+                rcases ih vv.[j] hlt with ⟨_, hu⟩ | ⟨h0, _⟩; exact hu
+                exact absurd (hget' _ hlt ▸ hall j hj) (by simp [h0])
+              · rintro ⟨hkf, hkl, hall⟩; refine ⟨hkf, hkl, fun j hj => ?_⟩
+                have hlt : vv.[j] < m + 1 := hm ▸ nth_lt_qqFunc_of_lt (hkl ▸ hj)
                 rcases ih vv.[j] hlt with ⟨h1, _⟩ | ⟨_, hnu⟩
                 · rw [hget' _ hlt, h1]; exact one_ne_zero_V
                 · exact absurd (hall j hj) hnu
             by_cases hc : (ℒₒᵣ).IsFunc kv fv ∧ IsUTermVec ℒₒᵣ kv vv
-            · left; refine ⟨?_, hc⟩
-              exact ite_congr_prop (P := (ℒₒᵣ).IsFunc kv fv ∧ kv = len vv ∧ ∀ j < kv, hist.[vv.[j]] ≠ 0)
-                (Q := True) ⟨fun _ => trivial, fun _ => hiff.mpr hc⟩ 1 0
-            · right; refine ⟨?_, hc⟩
-              exact ite_congr_prop (P := (ℒₒᵣ).IsFunc kv fv ∧ kv = len vv ∧ ∀ j < kv, hist.[vv.[j]] ≠ 0)
-                (Q := False) ⟨fun h => hc (hiff.mp h), False.elim⟩ 1 0
+            · exact Or.inl ⟨ite1 (hiff.mpr hc), hc⟩
+            · exact Or.inr ⟨ite0 (fun h => hc (hiff.mp h)), hc⟩
           · omega
         · rw [evalV_dispatchTagAST_ge _ _ _ (by simpa [tag] using htag)]
           right; refine ⟨rfl, ?_⟩
@@ -774,24 +768,17 @@ open Classical in
              simp only [qqBvar, qqFvar, qqFunc, add_tsub_cancel_right, pi₁_pair] at h1;
              have : (3 : V) ≤ _ := h1 ▸ htag; norm_num at this)
   rcases hind t with ⟨h1, hu⟩ | ⟨h0, hnu⟩
-  · rw [h1]; exact ite_congr_prop (P := True) ⟨fun _ => hu, fun _ => trivial⟩ 1 0
-  · rw [h0]; exact ite_congr_prop (P := False) ⟨False.elim, fun h => hnu h⟩ 1 0
+  · rw [h1, ite1 hu]
+  · rw [h0, ite0 hnu]
 
 open Classical in
 @[simp] theorem evalV_isUTermVecAST (k v : V) :
     evalV isUTermVecAST ⟪k, v⟫ = if IsUTermVec ℒₒᵣ k v then 1 else 0 := by
   rw [isUTermVecAST.eq_def, mkIsUTermVecAST.eq_def]
   simp only [evalV_comp, evalV_andBoolAST, evalV_eqAST, evalV_listLenAST, evalV_boundedAllAST,
-    evalV_isUTermAST, evalV_listGetD0AST, evalV_pair, evalV_left, evalV_right, pi₁_pair, pi₂_pair]
-  by_cases hkl : k = len v
-  · by_cases hall : ∀ i < k, IsUTerm ℒₒᵣ v.[i]
-    · have hall' : ∀ i < k, (if IsUTerm ℒₒᵣ v.[i] then (1 : V) else 0) ≠ 0 :=
-        fun i hi => by simp [hall i hi, one_ne_zero_V]
-      simp [IsUTermVec, hkl, hall, hall', one_ne_zero_V]
-    · have hnhall : ¬ ∀ i < k, (if IsUTerm ℒₒᵣ v.[i] then (1 : V) else 0) ≠ 0 :=
-        fun h => hall fun i hi => by by_contra hnu; exact h i hi (by simp [hnu])
-      simp [IsUTermVec, hkl, hall, hnhall]
-  · simp [IsUTermVec, hkl]
+    evalV_isUTermAST, evalV_listGetD0AST, evalV_pair, evalV_left, evalV_right, pi₁_pair, pi₂_pair,
+    ite_one_zero_ne_zero, IsUTermVec]
+  exact ite_congr_prop Iff.rfl 1 0
 
 theorem evalV_termRecAST (F : V → V → V) (FV : V → V → V → V) (bvarC fvarC funcC : PrimrecAST)
     (ctx : V) (hFdef : 𝚺ᴬ₁-Function₁[V] (F ctx))
@@ -804,7 +791,7 @@ theorem evalV_termRecAST (F : V → V → V) (FV : V → V → V → V) (bvarC f
     (t : V) :
     evalV (termRecAST isUTermAST bvarC fvarC funcC) ⟪ctx, t⟫ = F ctx t := by
   let recAST := termRecAST isUTermAST bvarC fvarC funcC
-  have hP : 𝚺ᴬ₁-Predicate[V] (fun x => evalV recAST ⟪ctx, x⟫ = F ctx x) := by definability
+  have hP : 𝚺ᴬ₁-Predicate[V] (fun x => evalV recAST ⟪ctx, x⟫ = F ctx x) := pE (ep recAST (fc ctx) (fv 0)) (f1 (F ctx) (fv 0))
   induction t using ISigma1.sigma1_order_induction with
   | hP => exact hP
   | ind t ih =>
@@ -815,16 +802,11 @@ theorem evalV_termRecAST (F : V → V → V) (FV : V → V → V → V) (bvarC f
     · simp only [evalV_comp, evalV_isUTermAST, evalV_left, evalV_right, pi₁_pair, pi₂_pair,
         ht, ↓reduceIte, one_ne_zero_V]
       rcases ht.case with ⟨z, rfl⟩ | ⟨x, rfl⟩ | ⟨k, f, v, hkf, hv, rfl⟩
-      · have hq : (^#z : V) - 1 = ⟪0, z⟫ := by simp [qqBvar]
-        rw [evalV_dispatchTagAST_nat _ _ _ 0 (by simp [hq])]
-        simp [hq, hb]
-      · have hq : (^&x : V) - 1 = ⟪1, x⟫ := by simp [qqFvar]
-        rw [evalV_dispatchTagAST_nat _ _ _ 1 (by simp [hq])]
-        simp [hq, hf]
-      · have hq : (^func k f v : V) - 1 = ⟪2, ⟪k, ⟪f, v⟫⟫⟫ := by simp [qqFunc]
-        rw [evalV_dispatchTagAST_nat _ _ _ 2 (by simp [hq])]
+      · rw [evalV_dispatchTagAST_nat _ _ _ 0 (by simp [qqBvar])]; simp [qqBvar, hb]
+      · rw [evalV_dispatchTagAST_nat _ _ _ 1 (by simp [qqFvar])]; simp [qqFvar, hf]
+      · rw [evalV_dispatchTagAST_nat _ _ _ 2 (by simp [qqFunc])]
         simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_pair,
-          evalV_left, evalV_right, evalV_predAST, pi₁_pair, pi₂_pair, hq]
+          evalV_left, evalV_right, evalV_predAST, pi₁_pair, pi₂_pair, qqFunc, add_tsub_cancel_right]
         have hmap_eq : evalV (listMapAST (.comp listGetD0AST (.pair .left .right)))
             ⟪tab, v⟫ = FV ctx k v := by
           have hm := evalV_listMapAST_spec (.comp listGetD0AST (.pair .left .right)) tab v
@@ -886,7 +868,7 @@ theorem evalV_mapUTermVec2AST (F : V → V → V) (FV : V → V → V → V) (fA
 
 @[simp] theorem evalV_termBVAST (t : V) : evalV termBVAST t = termBV ℒₒᵣ t := by
   rw [termBVAST.eq_def]
-  exact evalV_termRec0AST (termBV (V := V) ℒₒᵣ) (termBVVec (V := V) ℒₒᵣ) _ _ _ (by definability)
+  exact evalV_termRec0AST (termBV (V := V) ℒₒᵣ) (termBVVec (V := V) ℒₒᵣ) _ _ _ inferInstance
     (fun _ h => IsUTerm.BV.construction.result_prop_not ℒₒᵣ ![] h)
     (fun _ _ hv => ⟨len_termBVVec hv, fun _ hi => nth_termBVVec hv hi⟩)
     (fun _ => by simp) (fun _ => by simp)
@@ -908,7 +890,7 @@ open Classical in
 
 @[simp] theorem evalV_termShiftAST (t : V) : evalV termShiftAST t = termShift ℒₒᵣ t := by
   rw [termShiftAST.eq_def]
-  exact evalV_termRec0AST (termShift (V := V) ℒₒᵣ) (termShiftVec (V := V) ℒₒᵣ) _ _ _ (by definability)
+  exact evalV_termRec0AST (termShift (V := V) ℒₒᵣ) (termShiftVec (V := V) ℒₒᵣ) _ _ _ inferInstance
     (fun _ h => TermShift.construction.result_prop_not ℒₒᵣ ![] h)
     (fun _ _ hv => ⟨len_termShiftVec hv, fun _ hi => nth_termShiftVec hv hi⟩)
     (fun _ => by simp) (fun _ => by simp)
@@ -922,7 +904,7 @@ open Classical in
 
 @[simp] theorem evalV_termBShiftAST (t : V) : evalV termBShiftAST t = termBShift ℒₒᵣ t := by
   rw [termBShiftAST.eq_def]
-  exact evalV_termRec0AST (termBShift (V := V) ℒₒᵣ) (termBShiftVec (V := V) ℒₒᵣ) _ _ _ (by definability)
+  exact evalV_termRec0AST (termBShift (V := V) ℒₒᵣ) (termBShiftVec (V := V) ℒₒᵣ) _ _ _ inferInstance
     (fun _ h => TermBShift.construction.result_prop_not ℒₒᵣ ![] h)
     (fun _ _ hv => ⟨len_termBShiftVec hv, fun _ hi => nth_termBShiftVec hv hi⟩)
     (fun _ => by simp) (fun _ => by simp)
@@ -940,7 +922,7 @@ open Classical in
 @[simp] theorem evalV_termSubstAST (w t : V) : evalV termSubstAST ⟪w, t⟫ = termSubst ℒₒᵣ w t := by
   rw [termSubstAST.eq_def]
   exact evalV_termRecAST (termSubst (V := V) ℒₒᵣ) (fun w' k' v' => termSubstVec (V := V) ℒₒᵣ k' w' v')
-    _ _ _ w (by definability)
+    _ _ _ w (f2 (termSubst ℒₒᵣ) (fc w) (fv 0))
     (fun _ h => TermSubst.construction.result_prop_not ℒₒᵣ ![w] h)
     (fun _ _ hv => ⟨len_termSubstVec hv, fun _ hi => nth_termSubstVec hv hi⟩)
     (fun _ => by simp) (fun _ => by simp)
@@ -974,7 +956,7 @@ open Classical in
   have hind : ∀ x : V,
       (evalV isUFormulaAST x = 1 ∧ IsUFormula ℒₒᵣ x) ∨ (evalV isUFormulaAST x = 0 ∧ ¬ IsUFormula ℒₒᵣ x) := by
     intro x; induction x using ISigma1.sigma1_order_induction with
-    | hP => definability
+    | hP => exact pAst isUFormulaAST (IsUFormula ℒₒᵣ)
     | ind p ih =>
       rw [isUFormulaAST.eq_def, mkIsUFormulaAST.eq_def]
       obtain ⟨hist, _, hget, hrec⟩ := evalV_strongRec1AST_eq _ p
@@ -987,89 +969,39 @@ open Classical in
         have hrest : π₂ m < m + 1 := lt_succ_iff_le.mpr (pi₂_le_self m)
         have hp1 : π₁ (π₂ m) < m + 1 := lt_of_le_of_lt (pi₁_le_self (π₂ m)) hrest
         have hp2 : π₂ (π₂ m) < m + 1 := lt_of_le_of_lt (pi₂_le_self (π₂ m)) hrest
-        have hleaf (P : Prop) {dP : Decidable P} :
-            (@ite V P dP 1 0 = 1 ∧ P) ∨ (@ite V P dP 1 0 = 0 ∧ ¬ P) := by
-          by_cases hc : P
-          · exact Or.inl ⟨ite_congr_prop (Q := True) ⟨fun _ => trivial, fun _ => hc⟩ 1 0, hc⟩
-          · exact Or.inr ⟨ite_congr_prop (Q := False) ⟨hc, False.elim⟩ 1 0, hc⟩
-        have hbin :
-            ((if evalV isUFormulaAST (π₁ (π₂ m)) ≠ 0 ∧ evalV isUFormulaAST (π₂ (π₂ m)) ≠ 0 then (1 : V) else 0) = 1 ∧
-              (IsUFormula ℒₒᵣ (π₁ (π₂ m)) ∧ IsUFormula ℒₒᵣ (π₂ (π₂ m)))) ∨
-            ((if evalV isUFormulaAST (π₁ (π₂ m)) ≠ 0 ∧ evalV isUFormulaAST (π₂ (π₂ m)) ≠ 0 then (1 : V) else 0) = 0 ∧
-              ¬ (IsUFormula ℒₒᵣ (π₁ (π₂ m)) ∧ IsUFormula ℒₒᵣ (π₂ (π₂ m)))) := by
-          rcases ih _ hp1 with ⟨h1a, hua⟩ | ⟨h0a, hnua⟩ <;>
-            rcases ih _ hp2 with ⟨h1b, hub⟩ | ⟨h0b, hnub⟩
-          · exact Or.inl ⟨ite_congr_prop (Q := True) ⟨fun _ => trivial, fun _ => ⟨h1a ▸ one_ne_zero_V, h1b ▸ one_ne_zero_V⟩⟩ 1 0, hua, hub⟩
-          · exact Or.inr ⟨ite_congr_prop (Q := False) ⟨fun h => h.2 h0b, False.elim⟩ 1 0, fun h => hnub h.2⟩
-          · exact Or.inr ⟨ite_congr_prop (Q := False) ⟨fun h => h.1 h0a, False.elim⟩ 1 0, fun h => hnua h.1⟩
-          · exact Or.inr ⟨ite_congr_prop (Q := False) ⟨fun h => h.1 h0a, False.elim⟩ 1 0, fun h => hnua h.1⟩
+        have hleaf (P : Prop) {dP : Decidable P} : (@ite V P dP 1 0 = 1 ∧ P) ∨ (@ite V P dP 1 0 = 0 ∧ ¬ P) := by
+          by_cases hc : P; exact Or.inl ⟨ite1 hc, hc⟩; exact Or.inr ⟨ite0 hc, hc⟩
         rcases lt_or_ge (π₁ m) (8 : V) with htag | htag
         · obtain ⟨i, hi⟩ := lt_numeral_iff.mp (show π₁ m < ORingStructure.numeral 8 by simpa [numeral_eq_natCast] using htag)
           have him : π₁ m = (i.val : V) := by simpa [numeral_eq_natCast] using hi
           rw [evalV_dispatchTagAST_nat _ _ _ i.val (by simp [him])]
-          rcases i with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _, hk'⟩
-          · have hm : m + 1 = ^rel (π₁ (π₂ m)) (π₁ (π₂ (π₂ m))) (π₂ (π₂ (π₂ m))) := by
-              rw [qqRel]; refine congrArg (fun x : V => x + 1) ?_
-              conv_lhs => rw [← pair_unpair m, ← pair_unpair (π₂ m), ← pair_unpair (π₂ (π₂ m))]
-              simp [him]
-            simp only [List.getElem?_cons_zero, evalV_comp, evalV_andBoolAST_pair, evalV_isLORRelAST,
-              evalV_isUTermVecAST, evalV_pair, evalV_left, evalV_right, evalV_predAST, pi₁_pair, pi₂_pair,
-              add_tsub_cancel_right, ite_one_zero_ne_zero]
-            rw [hm, IsUFormula.rel];             exact hleaf _
-          · have hm : m + 1 = ^nrel (π₁ (π₂ m)) (π₁ (π₂ (π₂ m))) (π₂ (π₂ (π₂ m))) := by
-              rw [qqNRel]; refine congrArg (fun x : V => x + 1) ?_
-              conv_lhs => rw [← pair_unpair m, ← pair_unpair (π₂ m), ← pair_unpair (π₂ (π₂ m))]
-              simp [him]
+          rcases i with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _, hk'⟩ <;>
+            (try omega) <;>
             simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_andBoolAST_pair,
-              evalV_isLORRelAST, evalV_isUTermVecAST, evalV_pair, evalV_left, evalV_right, evalV_predAST,
-              pi₁_pair, pi₂_pair, add_tsub_cancel_right, ite_one_zero_ne_zero]
-            rw [hm, IsUFormula.nrel];             exact hleaf _
-          · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_eqAST_pair,
-              evalV_pair, evalV_left, evalV_right, evalV_predAST, evalV_zero, pi₁_pair, pi₂_pair, add_tsub_cancel_right]
-            by_cases hr0 : π₂ m = 0
-            · have hm : m + 1 = ^⊤ := by rw [qqVerum]; exact congrArg (fun x : V => x + 1) (by (conv_lhs => rw [← pair_unpair m, him, hr0]); simp)
-              exact Or.inl ⟨ite_congr_prop (P := π₂ m = 0) (Q := True) ⟨fun _ => trivial, fun _ => hr0⟩ 1 0, by simp [hm]⟩
-            · refine Or.inr ⟨ite_congr_prop (P := π₂ m = 0) (Q := False) ⟨hr0, False.elim⟩ 1 0, fun hu => hr0 ?_⟩
-              obtain ⟨k, hm, hz⟩ := isUFormula_succ_tag hu
+              evalV_eqAST_pair, evalV_isLORRelAST, evalV_isUTermVecAST, evalV_listGetD0AST, evalV_pair,
+              evalV_left, evalV_right, evalV_predAST, evalV_zero, pi₁_pair, pi₂_pair, add_tsub_cancel_right,
+              ite_one_zero_ne_zero, hget' _ hrest, hget' _ hp1, hget' _ hp2]
+          · rw [show m + 1 = ^rel (π₁ (π₂ m)) (π₁ (π₂ (π₂ m))) (π₂ (π₂ (π₂ m))) by simpa [qqRel] using unpair3_succ m him, IsUFormula.rel]; exact hleaf _
+          · rw [show m + 1 = ^nrel (π₁ (π₂ m)) (π₁ (π₂ (π₂ m))) (π₂ (π₂ (π₂ m))) by simpa [qqNRel] using unpair3_succ m him, IsUFormula.nrel]; exact hleaf _
+          · by_cases hr0 : π₂ m = 0
+            · exact Or.inl ⟨ite1 hr0, by rw [show m + 1 = ^⊤ by simpa [qqVerum, hr0] using unpair_succ m him]; simp⟩
+            · refine Or.inr ⟨ite0 hr0, fun hu => hr0 ?_⟩; obtain ⟨_, hm, hz⟩ := isUFormula_succ_tag hu
               exact hz (Or.inl (by exact_mod_cast hm.symm.trans him))
-          · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_eqAST_pair,
-              evalV_pair, evalV_left, evalV_right, evalV_predAST, evalV_zero, pi₁_pair, pi₂_pair, add_tsub_cancel_right]
-            by_cases hr0 : π₂ m = 0
-            · have hm : m + 1 = ^⊥ := by rw [qqFalsum]; exact congrArg (fun x : V => x + 1) (by (conv_lhs => rw [← pair_unpair m, him, hr0]); simp)
-              exact Or.inl ⟨ite_congr_prop (P := π₂ m = 0) (Q := True) ⟨fun _ => trivial, fun _ => hr0⟩ 1 0, by simp [hm]⟩
-            · refine Or.inr ⟨ite_congr_prop (P := π₂ m = 0) (Q := False) ⟨hr0, False.elim⟩ 1 0, fun hu => hr0 ?_⟩
-              obtain ⟨k, hm, hz⟩ := isUFormula_succ_tag hu
+          · by_cases hr0 : π₂ m = 0
+            · exact Or.inl ⟨ite1 hr0, by rw [show m + 1 = ^⊥ by simpa [qqFalsum, hr0] using unpair_succ m him]; simp⟩
+            · refine Or.inr ⟨ite0 hr0, fun hu => hr0 ?_⟩; obtain ⟨_, hm, hz⟩ := isUFormula_succ_tag hu
               exact hz (Or.inr (by exact_mod_cast hm.symm.trans him))
-          · have hm : m + 1 = (π₁ (π₂ m)) ^⋏ (π₂ (π₂ m)) := by
-              rw [qqAnd]; refine congrArg (fun x : V => x + 1) (by (conv_lhs => rw [← pair_unpair m, ← pair_unpair (π₂ m)]); simp [him])
-            simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_andBoolAST_pair,
-              evalV_listGetD0AST, evalV_pair, evalV_right, evalV_left, evalV_predAST, pi₁_pair, pi₂_pair,
-              add_tsub_cancel_right, hget' _ hp1, hget' _ hp2]
-            rw [hm, IsUFormula.and];             exact hbin
-          · have hm : m + 1 = (π₁ (π₂ m)) ^⋎ (π₂ (π₂ m)) := by
-              rw [qqOr]; refine congrArg (fun x : V => x + 1) (by (conv_lhs => rw [← pair_unpair m, ← pair_unpair (π₂ m)]); simp [him])
-            simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_andBoolAST_pair,
-              evalV_listGetD0AST, evalV_pair, evalV_right, evalV_left, evalV_predAST, pi₁_pair, pi₂_pair,
-              add_tsub_cancel_right, hget' _ hp1, hget' _ hp2]
-            rw [hm, IsUFormula.or];             exact hbin
-          · have hm : m + 1 = ^∀ (π₂ m) := by rw [qqAll]; exact congrArg (fun x : V => x + 1) (by (conv_lhs => rw [← pair_unpair m, him]); simp)
-            simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_listGetD0AST,
-              evalV_pair, evalV_right, evalV_left, evalV_predAST, pi₁_pair, pi₂_pair, add_tsub_cancel_right,
-              hget' _ hrest]
-            rw [hm, IsUFormula.all];             exact ih _ hrest
-          · have hm : m + 1 = ^∃ (π₂ m) := by rw [qqExs]; exact congrArg (fun x : V => x + 1) (by (conv_lhs => rw [← pair_unpair m, him]); simp)
-            simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_listGetD0AST,
-              evalV_pair, evalV_right, evalV_left, evalV_predAST, pi₁_pair, pi₂_pair, add_tsub_cancel_right,
-              hget' _ hrest]
-            rw [hm, IsUFormula.ex];             exact ih _ hrest
-          · omega
+          · rw [show m + 1 = (π₁ (π₂ m)) ^⋏ (π₂ (π₂ m)) by simpa [qqAnd] using unpair2_succ m him, IsUFormula.and]; exact hbin_of (ih _ hp1) (ih _ hp2)
+          · rw [show m + 1 = (π₁ (π₂ m)) ^⋎ (π₂ (π₂ m)) by simpa [qqOr] using unpair2_succ m him, IsUFormula.or]; exact hbin_of (ih _ hp1) (ih _ hp2)
+          · rw [show m + 1 = ^∀ (π₂ m) by simpa [qqAll] using unpair_succ m him, IsUFormula.all]; exact ih _ hrest
+          · rw [show m + 1 = ^∃ (π₂ m) by simpa [qqExs] using unpair_succ m him, IsUFormula.ex]; exact ih _ hrest
         · rw [evalV_dispatchTagAST_ge _ _ _ (by simpa using htag)]
           refine Or.inr ⟨rfl, fun hu => ?_⟩
           obtain ⟨k, hm, _⟩ := isUFormula_succ_tag hu
           exact not_le_of_gt (by exact_mod_cast k.isLt : (k.val : V) < 8) (hm ▸ htag)
   rcases hind p with ⟨h1, hu⟩ | ⟨h0, hnu⟩
-  · rw [h1]; exact ite_congr_prop (P := True) ⟨fun _ => hu, fun _ => trivial⟩ 1 0
-  · rw [h0]; exact ite_congr_prop (P := False) ⟨False.elim, fun h => hnu h⟩ 1 0
+  · rw [h1, ite1 hu]
+  · rw [h0, ite0 hnu]
 theorem evalV_uformulaRec1AST (F : V → V)
     (relC nrelC verV falV andC orC allC exsC : PrimrecAST)
     (hFdef : 𝚺ᴬ₁-Function₁[V] F)
@@ -1084,7 +1016,7 @@ theorem evalV_uformulaRec1AST (F : V → V)
     (p : V) :
     evalV (uformulaRec1AST isUFormulaAST relC nrelC verV falV andC orC allC exsC) p = F p := by
   let recAST := uformulaRec1AST isUFormulaAST relC nrelC verV falV andC orC allC exsC
-  have hP : 𝚺ᴬ₁-Predicate[V] (fun x => evalV recAST x = F x) := by definability
+  have hP : 𝚺ᴬ₁-Predicate[V] (fun x => evalV recAST x = F x) := pE (f1 (evalV recAST) (fv 0)) (f1 F (fv 0))
   induction p using ISigma1.sigma1_order_induction with
   | hP => exact hP
   | ind p ih =>
@@ -1097,39 +1029,21 @@ theorem evalV_uformulaRec1AST (F : V → V)
     · simp only [evalV_comp, evalV_isUFormulaAST, evalV_left, pi₁_pair, hp, ↓reduceIte, one_ne_zero_V]
       rcases hp.case with ⟨k, r, v, hr, hv, rfl⟩ | ⟨k, r, v, hr, hv, rfl⟩ | rfl | rfl |
         ⟨p1, p2, hp1, hp2, rfl⟩ | ⟨p1, p2, hp1, hp2, rfl⟩ | ⟨p1, hp1, rfl⟩ | ⟨p1, hp1, rfl⟩
-      · have hq : (^rel k r v : V) - 1 = ⟪0, ⟪k, ⟪r, v⟫⟫⟫ := by simp [qqRel]
-        rw [evalV_dispatchTagAST_nat _ _ _ 0 (by simp [hq])]; simp [hq, hrel k r v hr hv]
-      · have hq : (^nrel k r v : V) - 1 = ⟪1, ⟪k, ⟪r, v⟫⟫⟫ := by simp [qqNRel]
-        rw [evalV_dispatchTagAST_nat _ _ _ 1 (by simp [hq])]; simp [hq, hnrel k r v hr hv]
-      · have hq : (^⊤ : V) - 1 = ⟪2, 0⟫ := by simp [qqVerum]
-        rw [evalV_dispatchTagAST_nat _ _ _ 2 (by simp [hq])]; simp [hver]
-      · have hq : (^⊥ : V) - 1 = ⟪3, 0⟫ := by simp [qqFalsum]
-        rw [evalV_dispatchTagAST_nat _ _ _ 3 (by simp [hq])]; simp [hfal]
-      · have h1 : p1 < p1 ^⋏ p2 := lt_K!_left p1 p2
-        have h2 : p2 < p1 ^⋏ p2 := lt_K!_right p1 p2
-        have hq : (p1 ^⋏ p2 : V) - 1 = ⟪4, ⟪p1, p2⟫⟫ := by simp [qqAnd]
-        rw [evalV_dispatchTagAST_nat _ _ _ 4 (by simp [hq])]
-        simp [hq, hget' p1 h1, hget' p2 h2, hand p1 p2 hp1 hp2]
-      · have h1 : p1 < p1 ^⋎ p2 := lt_or_left p1 p2
-        have h2 : p2 < p1 ^⋎ p2 := lt_or_right p1 p2
-        have hq : (p1 ^⋎ p2 : V) - 1 = ⟪5, ⟪p1, p2⟫⟫ := by simp [qqOr]
-        rw [evalV_dispatchTagAST_nat _ _ _ 5 (by simp [hq])]
-        simp [hq, hget' p1 h1, hget' p2 h2, hor p1 p2 hp1 hp2]
-      · have h1 : p1 < ^∀ p1 := lt_forall p1
-        have hq : (^∀ p1 : V) - 1 = ⟪6, p1⟫ := by simp [qqAll]
-        rw [evalV_dispatchTagAST_nat _ _ _ 6 (by simp [hq])]
-        simp [hq, hget' p1 h1, hall p1 hp1]
-      · have h1 : p1 < ^∃ p1 := lt_exists p1
-        have hq : (^∃ p1 : V) - 1 = ⟪7, p1⟫ := by simp [qqExs]
-        rw [evalV_dispatchTagAST_nat _ _ _ 7 (by simp [hq])]
-        simp [hq, hget' p1 h1, hexs p1 hp1]
+      · rw [evalV_dispatchTagAST_nat _ _ _ 0 (by simp [qqRel])]; simp [qqRel, hrel k r v hr hv]
+      · rw [evalV_dispatchTagAST_nat _ _ _ 1 (by simp [qqNRel])]; simp [qqNRel, hnrel k r v hr hv]
+      · rw [evalV_dispatchTagAST_nat _ _ _ 2 (by simp [qqVerum])]; simp [hver]
+      · rw [evalV_dispatchTagAST_nat _ _ _ 3 (by simp [qqFalsum])]; simp [hfal]
+      · rw [evalV_dispatchTagAST_nat _ _ _ 4 (by simp [qqAnd])]; simp [qqAnd, hget' p1 (lt_K!_left p1 p2), hget' p2 (lt_K!_right p1 p2), hand p1 p2 hp1 hp2]
+      · rw [evalV_dispatchTagAST_nat _ _ _ 5 (by simp [qqOr])]; simp [qqOr, hget' p1 (lt_or_left p1 p2), hget' p2 (lt_or_right p1 p2), hor p1 p2 hp1 hp2]
+      · rw [evalV_dispatchTagAST_nat _ _ _ 6 (by simp [qqAll])]; simp [qqAll, hget' p1 (lt_forall p1), hall p1 hp1]
+      · rw [evalV_dispatchTagAST_nat _ _ _ 7 (by simp [qqExs])]; simp [qqExs, hget' p1 (lt_exists p1), hexs p1 hp1]
     · simp [hp, hnot p hp]
 
 private theorem sup_eq_max_V (a b : V) : a ⊔ b = max a b := rfl
 
 @[simp] theorem evalV_bvAST (p : V) : evalV bvAST p = bv ℒₒᵣ p := by
   rw [bvAST.eq_def, mkBvAST.eq_def]
-  exact evalV_uformulaRec1AST (bv (V := V) ℒₒᵣ) _ _ _ _ _ _ _ _ (by definability)
+  exact evalV_uformulaRec1AST (bv (V := V) ℒₒᵣ) _ _ _ _ _ _ _ _ inferInstance
     (fun _ h => bv_eq_of_not_isUFormula h)
     (fun _ _ _ hr hv => by simp [bv_rel hr hv])
     (fun _ _ _ hr hv => by simp [bv_nrel hr hv])
@@ -1162,7 +1076,7 @@ open Classical in
 
 @[simp] theorem evalV_negCodeAST (p : V) : evalV negCodeAST p = Bootstrapping.neg ℒₒᵣ p := by
   rw [negCodeAST.eq_def, mkNegCodeAST.eq_def]
-  exact evalV_uformulaRec1AST (Bootstrapping.neg (V := V) ℒₒᵣ) _ _ _ _ _ _ _ _ (by definability)
+  exact evalV_uformulaRec1AST (Bootstrapping.neg (V := V) ℒₒᵣ) _ _ _ _ _ _ _ _ inferInstance
     (fun _ h => neg_not_uformula h)
     (fun _ _ _ hr hv => by simp [hr, hv]) (fun _ _ _ hr hv => by simp [hr, hv])
     (fun _ => by simp) (fun _ => by simp)
@@ -1174,7 +1088,7 @@ open Classical in
 
 @[simp] theorem evalV_shiftCodeAST (p : V) : evalV shiftCodeAST p = Bootstrapping.shift ℒₒᵣ p := by
   rw [shiftCodeAST.eq_def, mkShiftCodeAST.eq_def]
-  exact evalV_uformulaRec1AST (Bootstrapping.shift (V := V) ℒₒᵣ) _ _ _ _ _ _ _ _ (by definability)
+  exact evalV_uformulaRec1AST (Bootstrapping.shift (V := V) ℒₒᵣ) _ _ _ _ _ _ _ _ inferInstance
     (fun _ h => shift_not_uformula h)
     (fun _ _ _ hr hv => by simp [hr, hv]) (fun _ _ _ hr hv => by simp [hr, hv])
     (fun _ => by simp) (fun _ => by simp)
@@ -1191,7 +1105,10 @@ open Classical in
   have hmem : ∀ y m : V, y ∈ evalV (.prec .zero step) ⟪s, m⟫ ↔
       ∃ x < m, x ∈ s ∧ y = Bootstrapping.shift ℒₒᵣ x := by
     intro y m; induction m using ISigma1.sigma1_succ_induction with
-    | hP => definability
+    | hP =>
+      exact pIff (pM (fc y) (ep _ (fc s) (fv 0))) (pM (fc y) (ep _ (fc s) (fv 0)))
+        (pBexs (fv 0) (pA (pM (fv 0) (fc s)) (pE (fc y) (f1 (Bootstrapping.shift ℒₒᵣ) (fv 0)))))
+        (pBexs (fv 0) (pA (pM (fv 0) (fc s)) (pE (fc y) (f1 (Bootstrapping.shift ℒₒᵣ) (fv 0)))))
     | zero => simp
     | succ m ih =>
       rw [evalV_prec_succ]
@@ -1203,20 +1120,14 @@ open Classical in
         by_cases hm : m ∈ s <;> simp [hm, one_ne_zero_V]
       rw [hstep_eval]
       by_cases hm : m ∈ s
-      · simp [hm, ih]
-        exact ⟨fun | Or.inl hy => ⟨m, by simp, hm, hy⟩ | Or.inr ⟨x, hx, hxs, hy⟩ => ⟨x, lt_trans hx (by simp), hxs, hy⟩,
-          fun ⟨x, hx, hxs, hy⟩ => by
-            rcases lt_or_eq_of_le (lt_succ_iff_le.mp hx) with hlt | rfl
-            · exact Or.inr ⟨x, hlt, hxs, hy⟩
-            · exact Or.inl hy⟩
-      · simp [hm, ih]
-        exact ⟨fun ⟨x, hx, hxs, hy⟩ => ⟨x, lt_trans hx (by simp), hxs, hy⟩,
-          fun ⟨x, hx, hxs, hy⟩ => ⟨x, by
-            rcases lt_or_eq_of_le (lt_succ_iff_le.mp hx) with hlt | rfl
-            · exact hlt
-            · exact absurd hxs hm, hxs, hy⟩⟩
+      · simp only [hm, ↓reduceIte, mem_bitInsert_iff, ih]
+        exact ⟨fun h => h.elim (fun hy => ⟨m, lt_add_one m, hm, hy⟩) fun h => h.elim fun x h => ⟨x, lt_trans h.1 (lt_add_one m), h.2⟩,
+          fun h => h.elim fun x h => (lt_or_eq_of_le (lt_succ_iff_le.mp h.1)).elim (fun hlt => Or.inr ⟨x, hlt, h.2⟩) fun hxm => Or.inl (hxm ▸ h.2.2)⟩
+      · simp only [hm, ↓reduceIte, ih]
+        exact ⟨fun h => h.elim fun x h => ⟨x, lt_trans h.1 (lt_add_one m), h.2⟩,
+          fun h => h.elim fun x h => ⟨x, (lt_or_eq_of_le (lt_succ_iff_le.mp h.1)).elim id fun hxm => absurd (hxm ▸ h.2.1) hm, h.2⟩⟩
   apply mem_ext; intro y; rw [hmem y s, mem_setShift_iff]
-  exact ⟨fun ⟨x, _, hxs, hy⟩ => ⟨x, hxs, hy⟩, fun ⟨x, hxs, hy⟩ => ⟨x, lt_of_mem hxs, hxs, hy⟩⟩
+  exact ⟨fun h => h.elim fun x h => ⟨x, h.2⟩, fun h => h.elim fun x h => ⟨x, lt_of_mem h.1, h⟩⟩
 
 private theorem evalV_mkSubstStepAST (w e hSame hNext : V)
     (hsame : ∀ j < e, hSame.[j] = Bootstrapping.subst ℒₒᵣ w j)
@@ -1229,32 +1140,14 @@ private theorem evalV_mkSubstStepAST (w e hSame hNext : V)
       hp, ↓reduceIte, one_ne_zero_V]
     rcases hp.case with ⟨k, r, v, hr, hv, rfl⟩ | ⟨k, r, v, hr, hv, rfl⟩ | rfl | rfl |
       ⟨p1, p2, hp1, hp2, rfl⟩ | ⟨p1, p2, hp1, hp2, rfl⟩ | ⟨p1, hp1, rfl⟩ | ⟨p1, hp1, rfl⟩
-    · have hq : (^rel k r v : V) - 1 = ⟪0, ⟪k, ⟪r, v⟫⟫⟫ := by simp [qqRel]
-      rw [evalV_dispatchTagAST_nat _ _ _ 0 (by simp [hq])]; simp [hq, hr, hv]
-    · have hq : (^nrel k r v : V) - 1 = ⟪1, ⟪k, ⟪r, v⟫⟫⟫ := by simp [qqNRel]
-      rw [evalV_dispatchTagAST_nat _ _ _ 1 (by simp [hq])]; simp [hq, hr, hv]
-    · have hq : (^⊤ : V) - 1 = ⟪2, 0⟫ := by simp [qqVerum]
-      rw [evalV_dispatchTagAST_nat _ _ _ 2 (by simp [hq])]; simp
-    · have hq : (^⊥ : V) - 1 = ⟪3, 0⟫ := by simp [qqFalsum]
-      rw [evalV_dispatchTagAST_nat _ _ _ 3 (by simp [hq])]; simp
-    · have h1 : p1 < p1 ^⋏ p2 := lt_K!_left p1 p2
-      have h2 : p2 < p1 ^⋏ p2 := lt_K!_right p1 p2
-      have hq : (p1 ^⋏ p2 : V) - 1 = ⟪4, ⟪p1, p2⟫⟫ := by simp [qqAnd]
-      rw [evalV_dispatchTagAST_nat _ _ _ 4 (by simp [hq])]
-      simp [hq, hsame p1 h1, hsame p2 h2, hp1, hp2]
-    · have h1 : p1 < p1 ^⋎ p2 := lt_or_left p1 p2
-      have h2 : p2 < p1 ^⋎ p2 := lt_or_right p1 p2
-      have hq : (p1 ^⋎ p2 : V) - 1 = ⟪5, ⟪p1, p2⟫⟫ := by simp [qqOr]
-      rw [evalV_dispatchTagAST_nat _ _ _ 5 (by simp [hq])]
-      simp [hq, hsame p1 h1, hsame p2 h2, hp1, hp2]
-    · have h1 : p1 < ^∀ p1 := lt_forall p1
-      have hq : (^∀ p1 : V) - 1 = ⟪6, p1⟫ := by simp [qqAll]
-      rw [evalV_dispatchTagAST_nat _ _ _ 6 (by simp [hq])]
-      simp [hq, hnext p1 h1, hp1]
-    · have h1 : p1 < ^∃ p1 := lt_exists p1
-      have hq : (^∃ p1 : V) - 1 = ⟪7, p1⟫ := by simp [qqExs]
-      rw [evalV_dispatchTagAST_nat _ _ _ 7 (by simp [hq])]
-      simp [hq, hnext p1 h1, hp1]
+    · rw [evalV_dispatchTagAST_nat _ _ _ 0 (by simp [qqRel])]; simp [hr, hv]; simp [qqRel]
+    · rw [evalV_dispatchTagAST_nat _ _ _ 1 (by simp [qqNRel])]; simp [hr, hv]; simp [qqNRel]
+    · rw [evalV_dispatchTagAST_nat _ _ _ 2 (by simp [qqVerum])]; simp
+    · rw [evalV_dispatchTagAST_nat _ _ _ 3 (by simp [qqFalsum])]; simp
+    · rw [evalV_dispatchTagAST_nat _ _ _ 4 (by simp [qqAnd])]; simp [show (p1 ^⋏ p2 : V) - 1 = ⟪4, ⟪p1, p2⟫⟫ by simp [qqAnd], hsame p1 (lt_K!_left p1 p2), hsame p2 (lt_K!_right p1 p2), hp1, hp2]
+    · rw [evalV_dispatchTagAST_nat _ _ _ 5 (by simp [qqOr])]; simp [show (p1 ^⋎ p2 : V) - 1 = ⟪5, ⟪p1, p2⟫⟫ by simp [qqOr], hsame p1 (lt_or_left p1 p2), hsame p2 (lt_or_right p1 p2), hp1, hp2]
+    · rw [evalV_dispatchTagAST_nat _ _ _ 6 (by simp [qqAll])]; simp [show (^∀ p1 : V) - 1 = ⟪6, p1⟫ by simp [qqAll], hnext p1 (lt_forall p1), hp1]
+    · rw [evalV_dispatchTagAST_nat _ _ _ 7 (by simp [qqExs])]; simp [show (^∃ p1 : V) - 1 = ⟪7, p1⟫ by simp [qqExs], hnext p1 (lt_exists p1), hp1]
   · simp [hp, substs_not_uformula hp]
 
 @[simp] theorem evalV_substCodeAST (w p : V) : evalV substCodeAST ⟪w, p⟫ = Bootstrapping.subst ℒₒᵣ w p := by
@@ -1281,7 +1174,15 @@ private theorem evalV_mkSubstStepAST (w e hSame hNext : V)
           ∀ j < e, ((evalV rowLoop ⟪⟪w, p⟫, e⟫).[k]).[j] =
             Bootstrapping.subst ℒₒᵣ (evalV (qIterAST qVecAST) ⟪w, k⟫) j := by
     intro e; induction e using ISigma1.sigma1_succ_induction with
-    | hP => definability
+    | hP =>
+      let b0 := f2 (· - ·) (fc (p + 2)) (fv (k := 1) 0)
+      let r0 := ep rowLoop (fc ⟪w, p⟫) (fv (k := 1) 0)
+      let r1 := ep rowLoop (fc ⟪w, p⟫) (fv (k := 2) 1)
+      let r2 := ep rowLoop (fc ⟪w, p⟫) (fv (k := 3) 2)
+      exact pI (pLe (fv 0) (fc p)) (pA (pE (f1 len r0) b0)
+        (pBall b0 (pA (pE (f1 len (f2 nth r1 (fv 0))) (fv 1))
+          (pBall (fv 1) (pE (f2 nth (f2 nth r2 (fv 1)) (fv 0))
+            (f2 (Bootstrapping.subst ℒₒᵣ) (ep (qIterAST qVecAST) (fc w) (fv 1)) (fv 0)))))))
     | zero =>
       intro _
       dsimp only [rowLoop, initRow]
@@ -1318,15 +1219,7 @@ private theorem evalV_mkSubstStepAST (w e hSame hNext : V)
         evalV_right, evalV_succ, pi₁_pair, pi₂_pair]
       have hs0 := hspec k hk0
       have hs1 := hspec (k + 1) hk1
-      have hval : evalV step ⟪evalV (qIterAST qVecAST) ⟪w, k⟫,
-          ⟪e, ⟪(evalV rowLoop ⟪⟪w, p⟫, e⟫).[k], (evalV rowLoop ⟪⟪w, p⟫, e⟫).[k + 1]⟫⟫⟫ =
-          Bootstrapping.subst ℒₒᵣ (evalV (qIterAST qVecAST) ⟪w, k⟫) e :=
-        evalV_mkSubstStepAST _ e _ _ hs0.2 (fun j hj => by rw [hs1.2 j hj, hqiter_succ])
-      rw [hval]
-      refine ⟨by simp [hs0.1], fun j hj => ?_⟩
-      rcases lt_or_eq_of_le (lt_succ_iff_le.mp hj) with hlt | rfl
-      · rw [concat_nth_lt _ _ (by rwa [hs0.1]), hs0.2 j hlt]
-      · rw [concat_nth_len' _ _ hs0.1]
+      exact concat_spec hs0.1 hs0.2 (evalV_mkSubstStepAST _ e _ _ hs0.2 fun j hj => by rw [hs1.2 j hj, hqiter_succ])
   obtain ⟨_, hspec⟩ := hrow p (le_refl _)
   have hp2 : p + 2 - p = 2 := add_sub_self'
   have hs0 := hspec 0 (by rw [hp2]; norm_num)
@@ -1365,24 +1258,11 @@ private theorem addIndex_eq : addIndex = 0 := rfl
 @[simp] theorem evalV_indBodyValAST (k : V) : evalV indBodyValAST k = indBodyVal k := by
   rw [indBodyValAST.eq_def, mkIndBodyValAST.eq_def]
   have hc0 : ((substCode (‘0’ : ArithmeticSemiterm Nat 0) : Nat) : V) = ?[(𝟎 : V)] := by
-    have hnat : (substCode (‘0’ : ArithmeticSemiterm Nat 0) : Nat) = (?[(𝟎 : Nat)] : Nat) := by
-      rw [substCode_eq]; simp [Bootstrapping.Arithmetic.zero, qqFuncN_eq_qqFunc]
-    rw [hnat, adjoin_absolute]; simp
+    rw [show (substCode (‘0’ : ArithmeticSemiterm Nat 0) : Nat) = (?[(𝟎 : Nat)] : Nat) by rw [substCode_eq]; simp [Bootstrapping.Arithmetic.zero, qqFuncN_eq_qqFunc], adjoin_absolute]; simp
   have hc1 : ((substCode (‘#0 + 1’ : ArithmeticSemiterm Nat 1) : Nat) : V) = ?[(^#(0 : V)) ^+ (𝟏 : V)] := by
-    have hnat : (substCode (‘#0 + 1’ : ArithmeticSemiterm Nat 1) : Nat) = (?[((^#(0 : Nat) : Nat) ^+ (𝟏 : Nat))] : Nat) := by
-      rw [substCode_eq]; simp [Bootstrapping.Arithmetic.one, qqFuncN_eq_qqFunc]
-    have hcast : (((^#(0 : Nat) : Nat) ^+ (𝟏 : Nat) : Nat) : V) = (^#(0 : V)) ^+ (𝟏 : V) := by
-      have hb0 : ((^#(0 : Nat) : Nat) : V) = ^#(0 : V) := by simp [qqBvar, pair_cast]
-      have ho1 : ((𝟏 : Nat) : V) = (𝟏 : V) := rfl
-      have hadj : ((?[(^#(0 : Nat) : Nat), (𝟏 : Nat)] : Nat) : V) = ?[(^#(0 : V)), (𝟏 : V)] := by
-        rw [adjoin_absolute, adjoin_absolute, hb0, ho1]; simp
-      calc (((^#(0 : Nat) : Nat) ^+ (𝟏 : Nat) : Nat) : V)
-          = ((^func 2 0 ?[(^#(0 : Nat) : Nat), (𝟏 : Nat)] : Nat) : V) := by simp [qqAdd, addIndex_eq]
-        _ = ^func ((2 : Nat) : V) ((0 : Nat) : V) (((?[(^#(0 : Nat) : Nat), (𝟏 : Nat)] : Nat) : V)) :=
-            qqFunc_absolute 2 0 _
-        _ = (^#(0 : V)) ^+ (𝟏 : V) := by
-            rw [hadj]; simp [qqAdd, addIndex_eq]
-    rw [hnat, adjoin_absolute, hcast]; simp
+    rw [show (substCode (‘#0 + 1’ : ArithmeticSemiterm Nat 1) : Nat) = (?[((^#(0 : Nat) : Nat) ^+ (𝟏 : Nat))] : Nat) by rw [substCode_eq]; simp [Bootstrapping.Arithmetic.one, qqFuncN_eq_qqFunc],
+      adjoin_absolute, show (((^#(0 : Nat) : Nat) ^+ (𝟏 : Nat) : Nat) : V) = (^#(0 : V)) ^+ (𝟏 : V) by
+        simp only [qqAdd, addIndex_eq, qqFunc_absolute, adjoin_absolute, show ((^#(0 : Nat) : Nat) : V) = ^#(0 : V) by simp [qqBvar, pair_cast]]; rfl]; simp
   simp [indBodyVal, Bootstrapping.substs1, hc0, hc1]
 
 open Classical in
@@ -1398,19 +1278,18 @@ open Classical in
     rw [matchPatAST.eq_def]
     simp only [evalV_comp, evalV_andBoolAST, evalV_pair, evalV_left, evalV_right,
       pi₁_pair, pi₂_pair, iha, ihb, CodePat.val, nat_pair_cast, ite_one_zero_ne_zero]
-    refine ite_congr_prop ⟨fun ⟨h1, h2⟩ => by rw [← h1, ← h2, pair_unpair],
+    refine ite_congr_prop ⟨fun h => by rw [← h.1, ← h.2, pair_unpair],
       fun h => ⟨by simp [h], by simp [h]⟩⟩ 1 0
   | succPair a b iha ihb =>
     rw [matchPatAST.eq_def]
     rcases zero_or_succ x with rfl | ⟨m, rfl⟩
-    · simp only [evalV_iteAST, evalV_idAST, ↓reduceIte, evalV_zero, CodePat.val,
-        Nat.cast_add, Nat.cast_one]
-      exact (ite_congr_prop (P := False) ⟨False.elim, fun h => add_one_ne_zero _ h.symm⟩ 1 0)
+    · simp only [evalV_iteAST, evalV_idAST, ↓reduceIte, evalV_zero, CodePat.val, Nat.cast_add, Nat.cast_one]
+      exact (ite0 (fun h => add_one_ne_zero _ h.symm)).symm
     · simp only [evalV_iteAST, evalV_idAST, add_one_ne_zero, ↓reduceIte, evalV_comp,
         evalV_andBoolAST, evalV_pair, evalV_left, evalV_right, evalV_predAST, add_tsub_cancel_right,
         pi₁_pair, pi₂_pair, iha, ihb, CodePat.val, Nat.cast_add, Nat.cast_one, nat_pair_cast,
         ite_one_zero_ne_zero]
-      refine ite_congr_prop ⟨fun ⟨h1, h2⟩ => congrArg (· + 1) (by rw [← h1, ← h2, pair_unpair]),
+      refine ite_congr_prop ⟨fun h => congrArg (· + 1) (by rw [← h.1, ← h.2, pair_unpair]),
         fun h => ?_⟩ 1 0
       have hm : m = ⟪(a.val : V), (b.val : V)⟫ := add_right_cancel h
       exact ⟨by simp [hm], by simp [hm]⟩
@@ -1422,9 +1301,8 @@ open Classical in
   | nil => rw [matchAnyPatAST.eq_def]; simp
   | cons hd tl ih =>
     rw [matchAnyPatAST.eq_def]
-    simp only [evalV_comp, evalV_orBoolAST, evalV_pair, evalV_matchPatAST, ih, pi₁_pair, pi₂_pair]
-    by_cases h1 : x = (hd.val : V) <;> by_cases h2 : ∃ P ∈ tl, x = (P.val : V) <;>
-      simp [List.mem_cons, exists_eq_or_imp, h1, h2, one_ne_zero_V]
+    simp only [evalV_comp, evalV_orBoolAST, evalV_pair, evalV_matchPatAST, ih, pi₁_pair, pi₂_pair, ite_one_zero_ne_zero]
+    exact ite_congr_prop (by simp [List.mem_cons, exists_eq_or_imp]) 1 0
 
 private theorem mem_ofList_delta1_V :
     ∀ (l : List ArithmeticSentence) (p : V),
@@ -1457,38 +1335,27 @@ open Classical in
     refine ⟨?_, ?_⟩
     · rintro (⟨P, hP, rfl⟩ | ⟨P, hP, rfl⟩)
       · obtain ⟨σ, hσ, hq⟩ := (eqAxiomPats_iff P.val).mp ⟨P, hP, rfl⟩
-        exact ⟨σ, Finset.mem_toList.mpr (PeanoMinus.finite.mem_toFinset.mpr (PeanoMinus.equal σ hσ)),
-          congrArg Nat.cast hq⟩
+        exact ⟨σ, Finset.mem_toList.mpr (PeanoMinus.finite.mem_toFinset.mpr (PeanoMinus.equal σ hσ)), congrArg Nat.cast hq⟩
       · have hnat : P.val ∈ (𝗣𝗔⁻ : ArithmeticTheory).Δ₁Class (V := Nat) := by
           have hev := evalAST_isPeanoMinusAxiomAST P.val
           rw [isPeanoMinusAxiomAST.eq_def, mkOrPredAST.eq_def, peanoMinusOnlyAST.eq_def] at hev
-          have h1 : evalAST (matchAnyPatAST peanoMinusOnlyPats) P.val = 1 := by
-            rw [evalAST_matchAnyPatAST, decide_eq_true ⟨P, hP, rfl⟩]; rfl
+          have h1 : evalAST (matchAnyPatAST peanoMinusOnlyPats) P.val = 1 := by rw [evalAST_matchAnyPatAST, decide_eq_true ⟨P, hP, rfl⟩]; rfl
           simp only [evalAST_comp, evalAST_orBoolAST, evalAST_pair, h1] at hev
-          cases hd : decide (P.val ∈ (𝗣𝗔⁻ : ArithmeticTheory).Δ₁Class (V := Nat))
-          · rw [hd] at hev; simp at hev
-          · exact of_decide_eq_true hd
-        have hlist : ∃ σ ∈ PeanoMinus.finite.toFinset.toList, P.val = (⌜σ⌝ : Nat) := by
-          simpa using (mem_ofList_delta1_V (V := Nat) _ P.val).mp hnat
-        obtain ⟨σ, hσ, hq⟩ := hlist
-        exact ⟨σ, hσ, congrArg Nat.cast hq⟩
+          by_contra hn; simp [hn] at hev
+        obtain ⟨σ, hσ, hq⟩ := (mem_ofList_delta1_V (V := Nat) _ P.val).mp hnat
+        exact ⟨σ, hσ, congrArg Nat.cast (by simpa using hq)⟩
     · rintro ⟨σ, hσ, rfl⟩
-      have hnat : (⌜σ⌝ : Nat) ∈ (𝗣𝗔⁻ : ArithmeticTheory).Δ₁Class (V := Nat) :=
-        (mem_ofList_delta1_V (V := Nat) _ (⌜σ⌝ : Nat)).mpr ⟨σ, hσ, by simp⟩
       have hev := evalAST_isPeanoMinusAxiomAST (⌜σ⌝ : Nat)
-      rw [decide_eq_true hnat, Bool.toNat_true] at hev
-      rw [isPeanoMinusAxiomAST.eq_def, mkOrPredAST.eq_def, isEqAxiomAST.eq_def, peanoMinusOnlyAST.eq_def] at hev
+      rw [decide_eq_true (show (⌜σ⌝ : Nat) ∈ (𝗣𝗔⁻ : ArithmeticTheory).Δ₁Class (V := Nat) from
+          (mem_ofList_delta1_V (V := Nat) _ (⌜σ⌝ : Nat)).mpr ⟨σ, hσ, by simp⟩), Bool.toNat_true,
+        isPeanoMinusAxiomAST.eq_def, mkOrPredAST.eq_def, isEqAxiomAST.eq_def, peanoMinusOnlyAST.eq_def] at hev
       simp only [evalAST_comp, evalAST_orBoolAST, evalAST_pair, evalAST_matchAnyPatAST, Nat.unpair_pair] at hev
       by_cases h1 : ∃ P ∈ eqAxiomPats, (⌜σ⌝ : Nat) = P.val
       · obtain ⟨P, hP, hq⟩ := h1; exact Or.inl ⟨P, hP, congrArg Nat.cast hq⟩
       · by_cases h2 : ∃ P ∈ peanoMinusOnlyPats, (⌜σ⌝ : Nat) = P.val
         · obtain ⟨P, hP, hq⟩ := h2; exact Or.inr ⟨P, hP, congrArg Nat.cast hq⟩
         · simp [h1, h2] at hev
-  apply ite_congr_prop _ 1 0
-  rw [← hiff]
-  by_cases h1 : ∃ P ∈ eqAxiomPats, p = (P.val : V) <;>
-    by_cases h2 : ∃ P ∈ peanoMinusOnlyPats, p = (P.val : V) <;>
-    simp [h1, h2, one_ne_zero_V]
+  simp only [ite_one_zero_ne_zero]; exact ite_congr_prop hiff 1 0
 
 open Classical in
 @[simp] theorem evalV_isInductionAxiomAST (p : V) :
@@ -1506,10 +1373,7 @@ open Classical in
     evalV isPeanoAxiomAST p = if p ∈ Peano.Δ₁Class (V := V) then 1 else 0 := by
   rw [isPeanoAxiomAST.eq_def, mkOrPredAST.eq_def]
   simp only [evalV_comp, evalV_orBoolAST, evalV_pair, evalV_isPeanoMinusAxiomAST,
-    evalV_isInductionAxiomAST, pi₁_pair, pi₂_pair, Peano.mem_Δ₁Class_iff]
-  by_cases h1 : p ∈ (𝗣𝗔⁻ : ArithmeticTheory).Δ₁Class (V := V) <;>
-    by_cases h2 : InductionR (fun _ => True) p <;>
-    simp [h1, h2, one_ne_zero_V]
+    evalV_isInductionAxiomAST, pi₁_pair, pi₂_pair, ite_one_zero_ne_zero, Peano.mem_Δ₁Class_iff]
 
 /-! ### Part 1c: Internal `𝗜𝚺₁` Soundness & Completeness of `checkDerivationPeanoAST` and `checkProofPeanoAST` -/
 
@@ -1579,6 +1443,19 @@ private theorem evalV_checkDerivationPeanoAST_ge (m : V) (hge : (10 : V) ≤ π�
   simp
 
 open Classical in
+private theorem evalV_and2 (f g : PrimrecAST) (x : V) : evalV (and2AST f g) x = if evalV f x ≠ 0 ∧ evalV g x ≠ 0 then 1 else 0 := by rw [and2AST]; simp
+open Classical in
+private theorem evalV_eq2 (f g : PrimrecAST) (x : V) : evalV (eq2AST f g) x = if evalV f x = evalV g x then 1 else 0 := by rw [eq2AST]; simp
+open Classical in
+private theorem evalV_memS (s x : PrimrecAST) (u : V) : evalV (eq2AST (.comp bitTestAST (.pair s x)) (constAST 1)) u = if evalV x u ∈ evalV s u then 1 else 0 := by
+  rw [evalV_eq2]; simp [ite_one_zero_eq_one]
+open Classical in
+private theorem evalV_derivOf (hist dp seq : PrimrecAST) (u : V) :
+    evalV (and2AST (eq2AST (.comp fstIdxAST dp) seq) (.comp listGetD0AST (.pair hist dp))) u =
+      if fstIdx (evalV dp u) = evalV seq u ∧ (evalV hist u).[evalV dp u] ≠ 0 then 1 else 0 := by
+  rw [evalV_and2, evalV_eq2]; simp [ite_one_zero_ne_zero]
+
+open Classical in
 private theorem evalV_checkDerivationPeanoAST_succ_nat (s t a : V) (k : Nat)
     (ht : t = (k : V)) (hk : k < 10) :
     evalV checkDerivationPeanoAST (⟪s, ⟪t, a⟫⟫ + 1) =
@@ -1595,105 +1472,51 @@ private theorem evalV_checkDerivationPeanoAST_succ_nat (s t a : V) (k : Nat)
   have hget' : ∀ j < ⟪s, ⟪t, a⟫⟫ + 1, hist.[j] = evalV checkDerivationPeanoAST j := fun j hj => by
     rw [hget j hj, ← checkDerivationPeanoAST_eq_strongRec1]
   rw [hrec]; dsimp only [checkDerivStepAST]; rw [evalV_iteAST]
-  simp only [evalV_left, pi₁_pair, add_one_ne_zero, ↓reduceIte, and2AST, eq2AST,
-    evalV_comp, evalV_andBoolAST_pair, evalV_pair, evalV_isFormulaSetAST, evalV_predAST,
-    add_tsub_cancel_right, pi₂_pair, ite_one_zero_ne_zero]
+  simp only [evalV_left, pi₁_pair, add_one_ne_zero, ↓reduceIte]
+  rw [evalV_and2]
+  simp only [evalV_comp, evalV_isFormulaSetAST, evalV_left, evalV_predAST, pi₁_pair, add_tsub_cancel_right, ite_one_zero_ne_zero]
   rw [evalV_dispatchTagAST_nat _ _ _ k (by simp [ht])]
-  rcases k with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | k'
-  · simp only [List.getElem?_cons_zero, evalV_comp, evalV_andBoolAST_pair, evalV_eqAST_pair,
-      evalV_bitTestAST_pair, evalV_negCodeAST, evalV_pair, evalV_left, evalV_right, evalV_predAST,
-      evalV_constAST, pi₁_pair, pi₂_pair, add_tsub_cancel_right, Nat.cast_one,
-      ite_one_zero_ne_zero, ite_one_zero_eq_one, derivStepV]
-  · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_andBoolAST_pair,
-      evalV_eqAST_pair, evalV_bitTestAST_pair, evalV_qqVerumAST, evalV_pair, evalV_left, evalV_right,
-      evalV_predAST, evalV_zero, evalV_constAST, pi₁_pair, pi₂_pair, add_tsub_cancel_right,
-      Nat.cast_one, ite_one_zero_ne_zero, ite_one_zero_eq_one, derivStepV]
-  · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_andBoolAST_pair,
-      evalV_eqAST_pair, evalV_bitTestAST_pair, evalV_qqAndAST, evalV_fstIdxAST, evalV_hfsInsertAST,
-      evalV_listGetD0AST, evalV_pair, evalV_left, evalV_right, evalV_predAST, evalV_constAST,
-      pi₁_pair, pi₂_pair, add_tsub_cancel_right, Nat.cast_one, ite_one_zero_ne_zero, ite_one_zero_eq_one,
-      hget' _ ha221, hget' _ ha222, derivStepV]
-  · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_andBoolAST_pair,
-      evalV_eqAST_pair, evalV_bitTestAST_pair, evalV_qqOrAST, evalV_fstIdxAST, evalV_hfsInsertAST,
-      evalV_listGetD0AST, evalV_pair, evalV_left, evalV_right, evalV_predAST, evalV_constAST,
-      pi₁_pair, pi₂_pair, add_tsub_cancel_right, Nat.cast_one, ite_one_zero_ne_zero, ite_one_zero_eq_one,
-      hget' _ ha22, derivStepV]
-  · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_andBoolAST_pair,
-      evalV_eqAST_pair, evalV_bitTestAST_pair, evalV_qqAllAST, evalV_fstIdxAST, evalV_hfsInsertAST,
-      evalV_freeCodeAST, evalV_setShiftCodeAST, evalV_listGetD0AST, evalV_pair, evalV_left, evalV_right,
-      evalV_predAST, evalV_constAST, pi₁_pair, pi₂_pair, add_tsub_cancel_right, Nat.cast_one,
-      ite_one_zero_ne_zero, ite_one_zero_eq_one, hget' _ ha2, derivStepV]
-  · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_andBoolAST_pair,
-      evalV_eqAST_pair, evalV_bitTestAST_pair, evalV_qqExsAST, evalV_isSemitermAST, evalV_fstIdxAST,
-      evalV_hfsInsertAST, evalV_substs1CodeAST, evalV_listGetD0AST, evalV_pair, evalV_left, evalV_right,
-      evalV_predAST, evalV_zero, evalV_constAST, pi₁_pair, pi₂_pair, add_tsub_cancel_right,
-      Nat.cast_one, ite_one_zero_ne_zero, ite_one_zero_eq_one, hget' _ ha22, derivStepV]
-  · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_andBoolAST_pair,
-      evalV_hfsSubsetAST, evalV_fstIdxAST, evalV_listGetD0AST, evalV_pair, evalV_left, evalV_right,
-      evalV_predAST, pi₁_pair, pi₂_pair, add_tsub_cancel_right, ite_one_zero_ne_zero,
-      hget' _ ha, derivStepV]
-  · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_andBoolAST_pair,
-      evalV_eqAST_pair, evalV_setShiftCodeAST, evalV_fstIdxAST, evalV_listGetD0AST, evalV_pair,
-      evalV_left, evalV_right, evalV_predAST, pi₁_pair, pi₂_pair, add_tsub_cancel_right,
-      ite_one_zero_ne_zero, hget' _ ha, derivStepV]
-  · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_andBoolAST_pair,
-      evalV_eqAST_pair, evalV_fstIdxAST, evalV_hfsInsertAST, evalV_negCodeAST, evalV_listGetD0AST,
-      evalV_pair, evalV_left, evalV_right, evalV_predAST, pi₁_pair, pi₂_pair, add_tsub_cancel_right,
-      ite_one_zero_ne_zero, hget' _ ha21, hget' _ ha22, derivStepV]
-  · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_comp, evalV_andBoolAST_pair,
-      evalV_eqAST_pair, evalV_bitTestAST_pair, evalV_isPeanoAxiomAST, evalV_pair, evalV_left,
-      evalV_right, evalV_predAST, evalV_constAST, pi₁_pair, pi₂_pair, add_tsub_cancel_right,
-      Nat.cast_one, ite_one_zero_ne_zero, ite_one_zero_eq_one, derivStepV]
-  · omega
+  rcases k with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | k' <;>
+    first | omega | (
+      simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, evalV_derivOf, evalV_and2]
+      try simp only [evalV_memS]
+      try simp only [evalV_eq2]
+      simp only [evalV_comp, evalV_negCodeAST, evalV_qqVerumAST, evalV_qqAndAST, evalV_qqOrAST, evalV_qqAllAST,
+        evalV_qqExsAST, evalV_isSemitermAST, evalV_freeCodeAST, evalV_setShiftCodeAST, evalV_substs1CodeAST,
+        evalV_hfsSubsetAST, evalV_isPeanoAxiomAST, evalV_fstIdxAST, evalV_hfsInsertAST, evalV_listGetD0AST,
+        evalV_pair, evalV_left, evalV_right, evalV_predAST, evalV_zero, pi₁_pair, pi₂_pair,
+        add_tsub_cancel_right, ite_one_zero_ne_zero,
+        hget' _ ha, hget' _ ha2, hget' _ ha21, hget' _ ha22, hget' _ ha221, hget' _ ha222, derivStepV])
 
 theorem evalV_checkDerivationPeanoAST_of_derivation {d : V}
     (hd : Bootstrapping.Derivation Peano d) :
     evalV checkDerivationPeanoAST d = 1 := by
+  have ok (s t a : V) (k : Nat) (ht : t = (k : V)) (hk : k < 10)
+      (h : IsFormulaSet ℒₒᵣ s ∧ derivStepV (evalV checkDerivationPeanoAST) s k a) :
+      evalV checkDerivationPeanoAST (⟪s, ⟪t, a⟫⟫ + 1) = 1 := by
+    rw [evalV_checkDerivationPeanoAST_succ_nat s t a k ht hk]; exact ite1 h
   apply Bootstrapping.Derivation.induction1 𝚺
-    (P := fun x : V => evalV checkDerivationPeanoAST x = 1) (by definability) hd
-  · intro s hs p hp hn
-    rw [Bootstrapping.axL, evalV_checkDerivationPeanoAST_succ_nat s 0 p 0 (by simp) (by decide)]
-    exact ite_congr_prop (Q := True) ⟨fun _ => trivial, fun _ => ⟨hs, hp, hn⟩⟩ 1 0
-  · intro s hs hv
-    rw [Bootstrapping.verumIntro, evalV_checkDerivationPeanoAST_succ_nat s 1 0 1 (by simp) (by decide)]
-    exact ite_congr_prop (Q := True) ⟨fun _ => trivial, fun _ => ⟨hs, rfl, hv⟩⟩ 1 0
+    (P := fun x : V => evalV checkDerivationPeanoAST x = 1) (pE (f1 (evalV checkDerivationPeanoAST) (fv 0)) (fc 1)) hd
+  · intro s hs p hp hn; exact ok s 0 p 0 (by simp) (by decide) ⟨hs, hp, hn⟩
+  · intro s hs hv; exact ok s 1 0 1 (by simp) (by decide) ⟨hs, rfl, hv⟩
   · intro s hs p q dp dq hpq hdp hdq ihp ihq
-    rw [Bootstrapping.andIntro, evalV_checkDerivationPeanoAST_succ_nat s 2 ⟪p, ⟪q, ⟪dp, dq⟫⟫⟫ 2 (by norm_num) (by decide)]
-    refine ite_congr_prop (Q := True) ⟨fun _ => trivial, fun _ => ⟨hs, ?_⟩⟩ 1 0
-    simp [derivStepV, hpq, hdp.1, hdq.1, ihp, ihq, one_ne_zero_V]
+    exact ok s 2 _ 2 (by norm_num) (by decide) ⟨hs, by simpa [derivStepV] using ⟨hpq, ⟨hdp.1, ihp ▸ one_ne_zero_V⟩, ⟨hdq.1, ihq ▸ one_ne_zero_V⟩⟩⟩
   · intro s hs p q dpq hpq hdpq ih
-    rw [Bootstrapping.orIntro, evalV_checkDerivationPeanoAST_succ_nat s 3 ⟪p, ⟪q, dpq⟫⟫ 3 (by norm_num) (by decide)]
-    refine ite_congr_prop (Q := True) ⟨fun _ => trivial, fun _ => ⟨hs, ?_⟩⟩ 1 0
-    simp [derivStepV, hpq, hdpq.1, ih, one_ne_zero_V]
+    exact ok s 3 _ 3 (by norm_num) (by decide) ⟨hs, by simpa [derivStepV] using ⟨hpq, hdpq.1, ih ▸ one_ne_zero_V⟩⟩
   · intro s hs p dp hp hdp ih
-    rw [Bootstrapping.allIntro, evalV_checkDerivationPeanoAST_succ_nat s 4 ⟪p, dp⟫ 4 (by norm_num) (by decide)]
-    refine ite_congr_prop (Q := True) ⟨fun _ => trivial, fun _ => ⟨hs, ?_⟩⟩ 1 0
-    simp [derivStepV, hp, hdp.1, ih, one_ne_zero_V]
+    exact ok s 4 _ 4 (by norm_num) (by decide) ⟨hs, by simpa [derivStepV] using ⟨hp, hdp.1, ih ▸ one_ne_zero_V⟩⟩
   · intro s hs p t dp hp ht hdp ih
-    rw [Bootstrapping.exsIntro, evalV_checkDerivationPeanoAST_succ_nat s 5 ⟪p, ⟪t, dp⟫⟫ 5 (by norm_num) (by decide)]
-    refine ite_congr_prop (Q := True) ⟨fun _ => trivial, fun _ => ⟨hs, ?_⟩⟩ 1 0
-    have hst : IsSemiterm ℒₒᵣ 0 t := ht
-    simp [derivStepV, hp, hst, hdp.1, ih, one_ne_zero_V]
-  · intro s hs dp hsub _ ih
-    rw [Bootstrapping.wkRule, evalV_checkDerivationPeanoAST_succ_nat s 6 dp 6 (by norm_num) (by decide)]
-    refine ite_congr_prop (Q := True) ⟨fun _ => trivial, fun _ => ⟨hs, ?_⟩⟩ 1 0
-    simp [derivStepV, hsub, ih, one_ne_zero_V]
-  · intro s hs dp hshift _ ih
-    rw [Bootstrapping.shiftRule, evalV_checkDerivationPeanoAST_succ_nat s 7 dp 7 (by norm_num) (by decide)]
-    refine ite_congr_prop (Q := True) ⟨fun _ => trivial, fun _ => ⟨hs, ?_⟩⟩ 1 0
-    simp [derivStepV, hshift, ih, one_ne_zero_V]
+    exact ok s 5 _ 5 (by norm_num) (by decide) ⟨hs, by simpa [derivStepV] using ⟨hp, ht, hdp.1, ih ▸ one_ne_zero_V⟩⟩
+  · intro s hs dp hsub _ ih; exact ok s 6 dp 6 (by norm_num) (by decide) ⟨hs, hsub, ih ▸ one_ne_zero_V⟩
+  · intro s hs dp hshift _ ih; exact ok s 7 dp 7 (by norm_num) (by decide) ⟨hs, hshift, ih ▸ one_ne_zero_V⟩
   · intro s hs p d₁ d₂ hd₁ hd₂ ih₁ ih₂
-    rw [Bootstrapping.cutRule, evalV_checkDerivationPeanoAST_succ_nat s 8 ⟪p, ⟪d₁, d₂⟫⟫ 8 (by norm_num) (by decide)]
-    refine ite_congr_prop (Q := True) ⟨fun _ => trivial, fun _ => ⟨hs, ?_⟩⟩ 1 0
-    simp [derivStepV, hd₁.1, hd₂.1, ih₁, ih₂, one_ne_zero_V]
-  · intro s hs p hp hax
-    rw [Bootstrapping.axm, evalV_checkDerivationPeanoAST_succ_nat s 9 p 9 (by norm_num) (by decide)]
-    exact ite_congr_prop (Q := True) ⟨fun _ => trivial, fun _ => ⟨hs, hp, hax⟩⟩ 1 0
+    exact ok s 8 _ 8 (by norm_num) (by decide) ⟨hs, by simpa [derivStepV] using ⟨⟨hd₁.1, ih₁ ▸ one_ne_zero_V⟩, ⟨hd₂.1, ih₂ ▸ one_ne_zero_V⟩⟩⟩
+  · intro s hs p hp hax; exact ok s 9 p 9 (by norm_num) (by decide) ⟨hs, hp, hax⟩
 
 theorem evalV_checkDerivationPeanoAST_zero_or_derivation (d : V) :
     evalV checkDerivationPeanoAST d = 0 ∨ Bootstrapping.Derivation Peano d := by
   induction d using ISigma1.sigma1_order_induction with
-  | hP => definability
+  | hP => exact pO (pE (f1 (evalV checkDerivationPeanoAST) (fv 0)) (fc 0)) (pS1 (fv 0))
   | ind d ih =>
     rcases zero_or_succ d with rfl | ⟨m, rfl⟩
     · exact Or.inl evalV_checkDerivationPeanoAST_zero
@@ -1714,75 +1537,51 @@ theorem evalV_checkDerivationPeanoAST_zero_or_derivation (d : V) :
             derivStepV (evalV checkDerivationPeanoAST) (π₁ m) i.val (π₂ (π₂ m))
         · right
           obtain ⟨hfs, hstep⟩ := hc
+          let s := π₁ m; let a := π₂ (π₂ m); let a1 := π₁ a; let a2 := π₂ a
+          let a21 := π₁ a2; let a22 := π₂ a2; let a221 := π₁ a22; let a222 := π₂ a22
+          have hma : m + 1 = ⟪s, ⟪(i.val : V), a⟫⟫ + 1 := by rw [hm_eq, him]
+          have hp1 : ⟪a1, a2⟫ = a := pair_unpair a
+          have hp2 : ⟪a1, ⟪a21, a22⟫⟫ = a := by rw [pair_unpair, hp1]
+          have hp3 : ⟪a1, ⟪a21, ⟪a221, a222⟫⟫⟫ = a := by rw [pair_unpair, hp2]
           rcases i with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | k', hk'⟩
           · obtain ⟨h1, h2⟩ := hstep
-            have heq : m + 1 = Bootstrapping.axL (π₁ m) (π₂ (π₂ m)) := by
-              rw [hm_eq, Bootstrapping.axL, him]; simp
-            rw [heq]; exact Bootstrapping.Derivation.axL hfs h1 h2
+            rw [show m + 1 = axL s a by simpa [axL] using hma]; exact Derivation.axL hfs h1 h2
           · obtain ⟨ha0, hv⟩ := hstep
-            have heq : m + 1 = Bootstrapping.verumIntro (π₁ m) := by
-              rw [hm_eq, Bootstrapping.verumIntro, him, ha0]; simp
-            rw [heq]; exact Bootstrapping.Derivation.verumIntro hfs hv
+            rw [show m + 1 = verumIntro s by simpa [verumIntro, a, ha0] using hma]; exact Derivation.verumIntro hfs hv
           · obtain ⟨hpq, ⟨hf1, hne1⟩, ⟨hf2, hne2⟩⟩ := hstep
-            have heq : m + 1 = Bootstrapping.andIntro (π₁ m) (π₁ (π₂ (π₂ m)))
-                (π₁ (π₂ (π₂ (π₂ m)))) (π₁ (π₂ (π₂ (π₂ (π₂ m))))) (π₂ (π₂ (π₂ (π₂ (π₂ m))))) := by
-              rw [hm_eq, Bootstrapping.andIntro, him]; norm_num
-            rw [heq]
-            exact Bootstrapping.Derivation.andIntro hpq
-              ⟨hf1, (ih _ ha221).resolve_left hne1⟩ ⟨hf2, (ih _ ha222).resolve_left hne2⟩
+            rw [show m + 1 = andIntro s a1 a21 a221 a222 by rw [hma, andIntro, hp3]; norm_num]
+            exact Derivation.andIntro hpq ⟨hf1, (ih _ ha221).resolve_left hne1⟩ ⟨hf2, (ih _ ha222).resolve_left hne2⟩
           · obtain ⟨hpq, hf, hne⟩ := hstep
-            have heq : m + 1 = Bootstrapping.orIntro (π₁ m) (π₁ (π₂ (π₂ m)))
-                (π₁ (π₂ (π₂ (π₂ m)))) (π₂ (π₂ (π₂ (π₂ m)))) := by
-              rw [hm_eq, Bootstrapping.orIntro, him]; norm_num
-            rw [heq]
-            exact Bootstrapping.Derivation.orIntro hpq ⟨hf, (ih _ ha22).resolve_left hne⟩
+            rw [show m + 1 = orIntro s a1 a21 a22 by rw [hma, orIntro, hp2]; norm_num]
+            exact Derivation.orIntro hpq ⟨hf, (ih _ ha22).resolve_left hne⟩
           · obtain ⟨hp, hf, hne⟩ := hstep
-            have heq : m + 1 = Bootstrapping.allIntro (π₁ m) (π₁ (π₂ (π₂ m))) (π₂ (π₂ (π₂ m))) := by
-              rw [hm_eq, Bootstrapping.allIntro, him]; norm_num
-            rw [heq]
-            exact Bootstrapping.Derivation.allIntro hp ⟨hf, (ih _ ha2).resolve_left hne⟩
+            rw [show m + 1 = allIntro s a1 a2 by rw [hma, allIntro, hp1]; norm_num]
+            exact Derivation.allIntro hp ⟨hf, (ih _ ha2).resolve_left hne⟩
           · obtain ⟨hp, ht, hf, hne⟩ := hstep
-            have heq : m + 1 = Bootstrapping.exsIntro (π₁ m) (π₁ (π₂ (π₂ m)))
-                (π₁ (π₂ (π₂ (π₂ m)))) (π₂ (π₂ (π₂ (π₂ m)))) := by
-              rw [hm_eq, Bootstrapping.exsIntro, him]; norm_num
-            rw [heq]
-            exact Bootstrapping.Derivation.exsIntro hp ht ⟨hf, (ih _ ha22).resolve_left hne⟩
+            rw [show m + 1 = exsIntro s a1 a21 a22 by rw [hma, exsIntro, hp2]; norm_num]
+            exact Derivation.exsIntro hp ht ⟨hf, (ih _ ha22).resolve_left hne⟩
           · obtain ⟨hsub, hne⟩ := hstep
-            have heq : m + 1 = Bootstrapping.wkRule (π₁ m) (π₂ (π₂ m)) := by
-              rw [hm_eq, Bootstrapping.wkRule, him]; norm_num
-            rw [heq]
-            exact Bootstrapping.Derivation.wkRule hfs hsub ⟨rfl, (ih _ ha).resolve_left hne⟩
+            rw [show m + 1 = wkRule s a by rw [hma, wkRule]; norm_num]
+            exact Derivation.wkRule hfs hsub ⟨rfl, (ih _ ha).resolve_left hne⟩
           · obtain ⟨hsh, hne⟩ := hstep
-            have heq : m + 1 = Bootstrapping.shiftRule (Bootstrapping.setShift ℒₒᵣ (fstIdx (π₂ (π₂ m)))) (π₂ (π₂ m)) := by
-              rw [hm_eq, Bootstrapping.shiftRule, him, ← hsh]; norm_num
-            rw [heq]
-            exact Bootstrapping.Derivation.shiftRule ⟨rfl, (ih _ ha).resolve_left hne⟩
+            rw [show m + 1 = shiftRule (setShift ℒₒᵣ (fstIdx a)) a by rw [hma, shiftRule, ← hsh]; norm_num [s]]
+            exact Derivation.shiftRule ⟨rfl, (ih _ ha).resolve_left hne⟩
           · obtain ⟨⟨hf1, hne1⟩, ⟨hf2, hne2⟩⟩ := hstep
-            have heq : m + 1 = Bootstrapping.cutRule (π₁ m) (π₁ (π₂ (π₂ m)))
-                (π₁ (π₂ (π₂ (π₂ m)))) (π₂ (π₂ (π₂ (π₂ m)))) := by
-              rw [hm_eq, Bootstrapping.cutRule, him]; norm_num
-            rw [heq]
-            exact Bootstrapping.Derivation.cutRule
-              ⟨hf1, (ih _ ha21).resolve_left hne1⟩ ⟨hf2, (ih _ ha22).resolve_left hne2⟩
+            rw [show m + 1 = cutRule s a1 a21 a22 by rw [hma, cutRule, hp2]; norm_num]
+            exact Derivation.cutRule ⟨hf1, (ih _ ha21).resolve_left hne1⟩ ⟨hf2, (ih _ ha22).resolve_left hne2⟩
           · obtain ⟨hp, hax⟩ := hstep
-            have heq : m + 1 = Bootstrapping.axm (π₁ m) (π₂ (π₂ m)) := by
-              rw [hm_eq, Bootstrapping.axm, him]; norm_num
-            rw [heq]
-            exact Bootstrapping.Derivation.axm hfs hp hax
+            rw [show m + 1 = axm s a by rw [hma, axm]; norm_num]
+            exact Derivation.axm hfs hp hax
           · omega
-        · left
-          rw [hm_eq, evalV_checkDerivationPeanoAST_succ_nat (π₁ m) (π₁ (π₂ m)) (π₂ (π₂ m)) i.val him i.isLt]
-          exact ite_congr_prop (Q := False) ⟨hc, False.elim⟩ 1 0
+        · left; rw [hm_eq, evalV_checkDerivationPeanoAST_succ_nat (π₁ m) (π₁ (π₂ m)) (π₂ (π₂ m)) i.val him i.isLt]; exact ite0 hc
       · exact Or.inl (evalV_checkDerivationPeanoAST_ge m hge)
 
 open Classical in
 @[simp] theorem evalV_checkDerivationPeanoAST (d : V) :
     evalV checkDerivationPeanoAST d = if Bootstrapping.Derivation Peano d then 1 else 0 := by
-  by_cases hd : Bootstrapping.Derivation Peano d
-  · rw [evalV_checkDerivationPeanoAST_of_derivation hd]
-    exact ite_congr_prop (P := True) ⟨fun _ => hd, fun _ => trivial⟩ 1 0
-  · rw [(evalV_checkDerivationPeanoAST_zero_or_derivation d).resolve_right hd]
-    exact ite_congr_prop (P := False) ⟨False.elim, hd⟩ 1 0
+  by_cases hd : Derivation Peano d
+  · rw [evalV_checkDerivationPeanoAST_of_derivation hd, ite1 hd]
+  · rw [(evalV_checkDerivationPeanoAST_zero_or_derivation d).resolve_right hd, ite0 hd]
 
 open Classical in
 @[simp] theorem evalV_checkProofPeanoAST (d φ : V) :
@@ -1790,26 +1589,21 @@ open Classical in
   rw [checkProofPeanoAST.eq_def, mkCheckProofAST.eq_def]
   rcases zero_or_succ d with rfl | ⟨m, rfl⟩
   · simp only [evalV_iteAST, evalV_left, pi₁_pair, ↓reduceIte, evalV_zero]
-    refine ite_congr_prop (P := False) ⟨False.elim, fun h => ?_⟩ 1 0
-    exact one_ne_zero_V ((evalV_checkDerivationPeanoAST_of_derivation h.2).symm.trans
-      evalV_checkDerivationPeanoAST_zero)
-  · simp only [evalV_iteAST, evalV_left, pi₁_pair, add_one_ne_zero, ↓reduceIte, and2AST, eq2AST,
-      evalV_comp, evalV_andBoolAST_pair, evalV_eqAST_pair, evalV_pair, evalV_right, evalV_predAST,
-      evalV_pow2AST, evalV_checkDerivationPeanoAST, pi₂_pair, add_tsub_cancel_right, ite_one_zero_ne_zero]
-    have hfst : fstIdx (m + 1) = π₁ m := by rw [succ_eq_adjoin m, fstIdx_adjoin]
+    exact (ite0 fun h => one_ne_zero_V ((evalV_checkDerivationPeanoAST_of_derivation h.2).symm.trans evalV_checkDerivationPeanoAST_zero)).symm
+  · simp only [evalV_iteAST, evalV_left, pi₁_pair, add_one_ne_zero, ↓reduceIte]
+    simp only [evalV_and2, evalV_eq2]
+    simp only [evalV_comp, evalV_left, evalV_right, evalV_predAST, evalV_pow2AST, evalV_checkDerivationPeanoAST,
+      pi₁_pair, pi₂_pair, add_tsub_cancel_right, ite_one_zero_ne_zero]
     refine ite_congr_prop ?_ 1 0
-    rw [Bootstrapping.Proof, Bootstrapping.DerivationOf, hfst, singleton_def]
+    rw [Proof, DerivationOf, succ_eq_adjoin m, fstIdx_adjoin, singleton_def]
 
 theorem checkProofBlueprint_eval_iff_proof (d φ : V) :
     checkProofBlueprint.resultDef.val.Evalb ![1, ⟪d, φ⟫] ↔ Bootstrapping.Proof Peano d φ := by
   classical
   rw [checkProofBlueprint, evalV_resultDef, evalV_checkProofPeanoAST]
-  by_cases h : Bootstrapping.Proof Peano d φ
-  · exact ⟨fun _ => h, fun _ => (ite_congr_prop (Q := True) ⟨fun _ => trivial, fun _ => h⟩ 1 0).symm⟩
-  · refine ⟨fun h1 => False.elim ?_, fun hp => absurd hp h⟩
-    have h0 : (@ite V (Bootstrapping.Proof Peano d φ) (Classical.propDecidable _) 1 0) = 0 :=
-      ite_congr_prop (Q := False) ⟨h, False.elim⟩ 1 0
-    exact one_ne_zero_V (h1.trans h0)
+  by_cases h : Proof Peano d φ
+  · exact ⟨fun _ => h, fun _ => (ite1 h).symm⟩
+  · exact ⟨fun h1 => False.elim (one_ne_zero_V (h1.trans (ite0 h))), fun hp => absurd hp h⟩
 
 open Classical in
 theorem quote_falsum_eq_thirteen_V : (⌜(⊥ : ArithmeticSentence)⌝ : V) = 13 := by
@@ -1821,7 +1615,7 @@ theorem quote_falsum_eq_thirteen_V : (⌜(⊥ : ArithmeticSentence)⌝ : V) = 13
 
 end ModelEval
 
-/-! ### Part 2: Uniform `Peano` Equivalence, Wave-3 `SlowProgram` Bridges, and Same-Language `Primrec` Switch (`#56` Target 1) -/
+/-! ### Part 2: Uniform `Peano` Equivalence, Wave-3 `SlowProgram` Bridges, and Same-Language `Primrec` Switch (Target 1) -/
 
 /-- Computable `𝚺ᴬ₁` proof formula pairing `d` and `φ` into `checkProofBlueprint.resultDef`. -/
 def checkProofSigma : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
@@ -1927,9 +1721,11 @@ theorem original_boundedSwitched_eval {V : Type*} [ORingStructure V] [V↓[ℒ�
       (PNP.DiagonalReduction.diagonalFamily PNP.ArithmeticEvaluator.relation)).Evalb ![x] ↔
         ∃ p : V, p ≤ lh x ∧ PNP.FiniteObstruction.leastProof.val.Evalb ![p] ∧
           (PNP.DiagonalReduction.diagonalFamily PNP.ArithmeticEvaluator.relation).Evalb ![p, x] := by
-  simp [PNP.LanguageTransport.boundedSwitched, PNP.FiniteObstruction.leastProof,
-    Semiformula.Evalb, Semiformula.eval_substs, Rew.q_subst, Function.comp_def,
-    Matrix.fun_eq_vec_two, Matrix.constant_eq_singleton]
+  rw [PNP.LanguageTransport.boundedSwitched]
+  simp only [Bounding.HierarchySymbol.Semiformula.val_sigma]
+  generalize PNP.FiniteObstruction.leastProof.val = LP
+  generalize PNP.DiagonalReduction.diagonalFamily PNP.ArithmeticEvaluator.relation = DF
+  simp [Semiformula.Evalb, Semiformula.eval_substs, Matrix.comp₁, Matrix.comp₂]
 
 /-- Exact standard-model `Nat` agreement between `boundedSwitchedWord` and the unchanged
 original `LanguageTransport.boundedSwitched (DiagonalReduction.diagonalFamily relation)` formula. -/
@@ -1953,7 +1749,7 @@ theorem primrecPred_original_boundedSwitched :
   apply Bool.eq_iff_iff.mpr
   simpa using boundedSwitchedWord_correspondence xs
 
-/-! ### Part 3: Computable `𝚷ᴬ₁` Normalization & Symbolic Formula Codes (`#58` Criterion 1) -/
+/-! ### Part 3: Computable `𝚷ᴬ₁` Normalization & Symbolic Formula Codes (Criterion 1) -/
 
 /-- Computable `𝚺ᴬ₁` contradiction-proof predicate at code `13 = ⌜⊥⌝`. -/
 def badCodeSigmaComp : 𝚺ᴬ₁.Semisentence 1 := .mkSigma
@@ -1965,28 +1761,21 @@ def badCodePiComp : 𝚷ᴬ₁.Semisentence 1 := .mkPi
 
 @[simp] theorem badCodeSigmaComp_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (p : V) :
     badCodeSigmaComp.val.Evalb ![p] ↔ Bootstrapping.Proof Peano p (⌜(⊥ : ArithmeticSentence)⌝ : V) := by
-  rw [quote_falsum_eq_thirteen_V]
+  rw [quote_falsum_eq_thirteen_V, badCodeSigmaComp, Bounding.HierarchySymbol.Semiformula.val_mkSigma]
+  have hr := checkProofBlueprint_eval_iff_proof (V := V) p 13
   have h13 : ORingStructure.numeral 13 = (13 : V) := by rw [numeral_eq_natCast]; norm_num
-  simp [badCodeSigmaComp, checkProofBlueprint_eval_iff_proof, h13]
+  generalize checkProofBlueprint.resultDef.val = R at hr ⊢
+  simp [Semiformula.Evalb, Semiformula.eval_substs, Matrix.comp₂, h13, hr]
 
 @[simp] theorem badCodePiComp_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (p : V) :
     badCodePiComp.val.Evalb ![p] ↔ Bootstrapping.Proof Peano p (⌜(⊥ : ArithmeticSentence)⌝ : V) := by
   classical
-  rw [quote_falsum_eq_thirteen_V]
-  have hev : badCodePiComp.val.Evalb ![p] ↔
-      ∀ z : V, checkProofBlueprint.resultDef.val.Evalb ![z, ⟪p, (13 : V)⟫] → z = 1 := by
-    have h13 : ORingStructure.numeral 13 = (13 : V) := by rw [numeral_eq_natCast]; norm_num
-    simp [badCodePiComp, Semiformula.Evalb, h13]
-  rw [hev]
-  simp only [checkProofBlueprint, evalV_resultDef]
-  constructor
-  · intro h
-    have h1 := (h _ rfl).symm
-    exact (checkProofBlueprint_eval_iff_proof p 13).mp (by rw [checkProofBlueprint, evalV_resultDef]; exact h1)
-  · intro hp z hz
-    have h1 : (1 : V) = evalV checkProofPeanoAST ⟪p, (13 : V)⟫ := by
-      simpa [checkProofBlueprint] using (checkProofBlueprint_eval_iff_proof p 13).mpr hp
-    exact hz.trans h1.symm
+  rw [quote_falsum_eq_thirteen_V, badCodePiComp, Bounding.HierarchySymbol.Semiformula.val_mkPi]
+  have h13 : ORingStructure.numeral 13 = (13 : V) := by rw [numeral_eq_natCast]; norm_num
+  have hrf : ∀ z : V, checkProofBlueprint.resultDef.val.Evalb ![z, ⟪p, (13 : V)⟫] ↔ z = evalV checkProofPeanoAST ⟪p, (13 : V)⟫ :=
+    fun z => evalV_resultDef checkProofPeanoAST z ⟪p, (13 : V)⟫
+  generalize checkProofBlueprint.resultDef.val = R at hrf ⊢
+  simp [Semiformula.Evalb, Semiformula.eval_substs, Matrix.comp₂, Matrix.comp₃, h13, hrf]
 
 /-- Computable `𝚺ᴬ₁` and `𝚷ᴬ₁` presentations of `PNP.FiniteObstruction.leastProof`. -/
 def leastProofSigmaComp : 𝚺ᴬ₁.Semisentence 1 := .mkSigma
@@ -2016,23 +1805,26 @@ def languageNegativeComp : 𝚺ᴬ₁.Semisentence 1 := .mkSigma
     languagePositiveComp.val.Evalb ![x] ↔
       (PNP.LanguageTransport.boundedSwitched
         (PNP.DiagonalReduction.diagonalFamily PNP.ArithmeticEvaluator.relation)).Evalb ![x] := by
-  rw [← PNP.ArithmeticCertificateNormalForm.languagePositive_eval]
-  simp [languagePositiveComp, PNP.ArithmeticCertificateNormalForm.languagePositive,
-    -PNP.ArithmeticCertificateNormalForm.languagePositive_eval,
-    PNP.FiniteObstruction.leastProof, Semiformula.Evalb,
-    Semiformula.eval_substs, Rew.q_subst, Function.comp_def,
-    Matrix.fun_eq_vec_two, Matrix.constant_eq_singleton]
+  rw [← PNP.ArithmeticCertificateNormalForm.languagePositive_eval,
+    languagePositiveComp, PNP.ArithmeticCertificateNormalForm.languagePositive]
+  simp only [Bounding.HierarchySymbol.Semiformula.val_mkSigma, Bounding.HierarchySymbol.Semiformula.val_sigma]
+  have hl := leastProofSigmaComp_eval (V := V)
+  generalize leastProofSigmaComp.val = LS at hl ⊢; generalize PNP.FiniteObstruction.leastProof.val = LP at hl ⊢
+  generalize PNP.ArithmeticCertificateNormalForm.familyPositive.val = FP
+  simp [Semiformula.Evalb, Semiformula.eval_substs, Matrix.comp₁, Matrix.comp₂, hl]
 
 @[simp] theorem languageNegativeComp_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (x : V) :
     languageNegativeComp.val.Evalb ![x] ↔
       ¬(PNP.LanguageTransport.boundedSwitched
         (PNP.DiagonalReduction.diagonalFamily PNP.ArithmeticEvaluator.relation)).Evalb ![x] := by
-  rw [← PNP.ArithmeticCertificateNormalForm.languageNegative_eval]
-  simp [languageNegativeComp, PNP.ArithmeticCertificateNormalForm.languageNegative,
-    -PNP.ArithmeticCertificateNormalForm.languageNegative_eval,
-    PNP.FiniteObstruction.leastProof, Semiformula.Evalb, imp_iff_not_or,
-    Semiformula.eval_substs, Rew.q_subst, Function.comp_def,
-    Matrix.fun_eq_vec_two, Matrix.constant_eq_singleton]
+  rw [← PNP.ArithmeticCertificateNormalForm.languageNegative_eval,
+    languageNegativeComp, PNP.ArithmeticCertificateNormalForm.languageNegative]
+  simp only [Bounding.HierarchySymbol.Semiformula.val_mkSigma]
+  have hl : ∀ p : V, leastProofPiComp.val.Evalb ![p] ↔ PNP.FiniteObstruction.leastProof.pi.val.Evalb ![p] :=
+    fun p => by simp [PNP.FiniteObstruction.leastProof]
+  generalize leastProofPiComp.val = LP1 at hl ⊢; generalize PNP.FiniteObstruction.leastProof.pi.val = LP at hl ⊢
+  generalize PNP.ArithmeticCertificateNormalForm.familyNegative.val = FN
+  simp [Semiformula.Evalb, Semiformula.eval_substs, Matrix.comp₁, Matrix.comp₂, hl, imp_iff_not_or]
 
 /-- Computable `𝚷ᴬ₁` presentation of `PNP.ArithmeticSquareConsequences.matrix` (`!Lean.isNoncomputable`). -/
 def certificatePiComp : 𝚷ᴬ₁.Semisentence 1 := .mkPi
@@ -2041,12 +1833,13 @@ def certificatePiComp : 𝚷ᴬ₁.Semisentence 1 := .mkPi
 
 theorem pa_matrix_iff_certificatePiComp :
     Peano ⊢ ∀¹ (PNP.ArithmeticSquareConsequences.matrix 🡘 certificatePiComp.val) := by
-  apply complete.{0} Peano _
-  intro M _ _
-  simp [models_iff, certificatePiComp, PNP.ArithmeticSquareConsequences.matrix,
-    PNP.LanguageTransport.certificate, Semiformula.eval_substs,
-    Matrix.constant_eq_singleton, Matrix.fun_eq_vec_three]
-  simp [Semiformula.Evalb, or_iff_not_imp_left, not_not]
+  apply complete.{0} Peano _; intro M _ _
+  rw [models_iff, certificatePiComp, Bounding.HierarchySymbol.Semiformula.val_mkPi,
+    PNP.ArithmeticSquareConsequences.matrix, PNP.LanguageTransport.certificate]
+  have hp := languagePositiveComp_eval (V := M); have hn := languageNegativeComp_eval (V := M)
+  generalize languagePositiveComp.val = LP at hp ⊢; generalize languageNegativeComp.val = LN at hn ⊢
+  generalize PNP.LanguageTransport.boundedSwitched (PNP.DiagonalReduction.diagonalFamily PNP.ArithmeticEvaluator.relation) = BS at hp hn ⊢
+  simp [Semiformula.Evalb, Semiformula.eval_substs, Matrix.comp₁, Matrix.comp₃, hp, hn, or_iff_not_imp_left, not_not]
 
 /-- Closed computable bounded NNF matrix produced constructively without `Classical.choose`. -/
 def normalizedBoundedMatrix : ArithmeticSemisentence 2 :=
@@ -2084,13 +1877,13 @@ theorem pa_matrix_iff_normalizedCertificate :
     Peano ⊢ ∀¹ (PNP.ArithmeticSquareConsequences.matrix 🡘 normalizedCertificate) := by
   have hp : Peano ⊢ ∀¹ (certificatePiComp.val 🡘 normalizedCertificate) :=
     PNP.ConstructivePrenex.collectPi1_provable_one certificatePiComp.pi_prop
-  apply complete.{0} Peano _
-  intro M _ _
-  have h₁ := Theory.Proof.sound pa_matrix_iff_certificatePiComp (inferInstance : M↓[ℒₒᵣ] ⊧* Peano)
+  have hm := pa_matrix_iff_certificatePiComp
+  generalize PNP.ArithmeticSquareConsequences.matrix = M₀ at hm ⊢
+  generalize certificatePiComp.val = C₀ at hm hp; generalize normalizedCertificate = N₀ at hp ⊢
+  apply complete.{0} Peano _; intro M _ _
+  have h₁ := Theory.Proof.sound hm (inferInstance : M↓[ℒₒᵣ] ⊧* Peano)
   have h₂ := Theory.Proof.sound hp (inferInstance : M↓[ℒₒᵣ] ⊧* Peano)
-  simp [models_iff] at h₁ h₂ ⊢
-  intro w
-  exact (h₁ w).trans (h₂ w)
+  simp [models_iff] at h₁ h₂ ⊢; exact fun w => (h₁ w).trans (h₂ w)
 
 /-! ### Faithful `StandardRoot.Heyting` Consequences for `normalizedCertificate` -/
 

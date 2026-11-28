@@ -426,7 +426,7 @@ theorem list_length_le_of_inj_mem {α β : Type} [DecidableEq β]
   have h1 : (A.map g).length ≤ B.length :=
     nodup_subset_length_le (A.map g) B (map_nodup_of_inj g hnd hinj)
       (fun b hb => by obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb; exact hmem a ha)
-  simpa only [List.length_map] using h1
+  rwa [List.length_map] at h1
 
 /-- Exact count of `n`-bit words with odd (`true`) and even (`false`) parity for `n ≥ 1`. -/
 def parityWords (b : Bool) (n : Nat) : List Word :=
@@ -765,7 +765,7 @@ theorem mem_wordsF3OfLen_iff (k : Nat) (v : List F3) : v ∈ wordsF3OfLen k ↔ 
 
 theorem wordsF3OfLen_nodup (k : Nat) : (wordsF3OfLen k).Nodup := by
   induction k with
-  | zero => decide
+  | zero => exact List.nodup_singleton []
   | succ k ih =>
       simp only [wordsF3OfLen, List.nodup_append]
       refine ⟨⟨ih.map (fun _ _ h => (List.cons.inj h).2),
@@ -1011,7 +1011,7 @@ private theorem evalPoly_foldl_shift (p : F3Poly) (x : Word) (init : F3) :
 @[simp] theorem evalPoly_append (p q : F3Poly) (x : Word) :
     evalPoly (p ++ q) x = evalPoly p x + evalPoly q x := by
   induction p with
-  | nil => simp
+  | nil => simp only [List.nil_append, evalPoly_nil, F3.zero_add]
   | cons t ps ih => simp only [List.cons_append, evalPoly_cons, ih, F3.add_assoc]
 
 private theorem polyDeg_foldl_le (p : F3Poly) (init D : Nat)
@@ -1189,7 +1189,7 @@ theorem evalPoly_polyMul {n : Nat} {p q : F3Poly} (hp : polyWf n p) (hq : polyWf
           evalPoly (qs.map (fun u => (t.1 * u.1, maskXor t.2 u.2))) x =
             (t.1 * evalMask t.2 x) * evalPoly qs x := by
         intro qs hqs; induction qs with
-        | nil => simp
+        | nil => simp only [List.map_nil, evalPoly_nil, F3.mul_zero]
         | cons u us ihu =>
             have hu_len : u.2.length = n := hqs u List.mem_cons_self
             simp only [List.map_cons, evalPoly_cons,
@@ -1333,7 +1333,7 @@ theorem evalCoeffs_polyToCoeffs {n D : Nat} {p : F3Poly}
     have hshift : ∀ (l' : List Word) (f : Word → F3) (init : F3),
         l'.foldl (fun a u => a + f u) init = init + l'.foldl (fun a u => a + f u) .zero := by
       intro l' f; induction l' with
-      | nil => intro init; simp
+      | nil => intro init; simp only [List.foldl_nil, F3.add_zero]
       | cons u us ih =>
           intro init; simp only [List.foldl_cons, F3.zero_add]
           rw [ih (init + f u), ih (f u), F3.add_assoc]
@@ -1483,7 +1483,7 @@ theorem interpPoly_eval {n : Nat} (S : List Word) (hS_nd : S.Nodup) (hS_len : �
         evalPoly init x +
           l.foldl (fun acc pr => acc + pr.2 * evalPoly (indicatorPoly n pr.1) x) .zero := by
     intro l; induction l with
-    | nil => intro init; simp
+    | nil => intro init; simp only [List.foldl_nil, F3.add_zero]
     | cons pr l' ih =>
         intro init
         simp only [List.foldl_cons]
@@ -1936,7 +1936,7 @@ private theorem orTrialPoly_eval {n : Nat} (ℓ : Nat) (rs : List F3) (ps : List
       evalPoly (orTrialProdPoly n ps t r) x = .one - orTrialVal t r (ps.map (evalPoly · x)) by
     rw [h ℓ rs, one_sub_one_sub]
   intro t; induction t with
-  | zero => intro r; simp [orTrialProdPoly, evalPoly_polyConst, orTrialVal]; rfl
+  | zero => intro r; simp only [orTrialProdPoly, evalPoly_polyConst, orTrialVal]; rfl
   | succ t ih =>
       intro r
       simp only [orTrialProdPoly, orTrialVal, List.length_map]
@@ -2017,7 +2017,7 @@ private theorem mod3_sum_exact (bs : List Bool) :
   suffices h : ∀ b : List Bool,
       (b.map boolToBitF3).foldl (· + ·) .zero = mod3F3 (b.count true) by
     intro s; dsimp only [s]; rw [h bs]
-    have hlt : bs.count true % 3 < 3 := Nat.mod_lt _ (by decide)
+    have hlt : bs.count true % 3 < 3 := Nat.mod_lt _ (Nat.zero_lt_succ 2)
     dsimp only [mod3F3]
     match hr : bs.count true % 3 with
     | 0 | 1 | 2 => rfl
@@ -2035,7 +2035,7 @@ private theorem mod3_sum_exact (bs : List Bool) :
           simp only [boolToBitF3, Bool.false_eq_true, ↓reduceIte, Nat.add_zero, F3.zero_add]
       | true =>
           simp only [boolToBitF3, ↓reduceIte]
-          have hlt : bs.count true % 3 < 3 := Nat.mod_lt _ (by decide)
+          have hlt : bs.count true % 3 < 3 := Nat.mod_lt _ (Nat.zero_lt_succ 2)
           dsimp only [mod3F3]
           rw [Nat.add_mod]
           cases hr : bs.count true % 3 with
@@ -2066,7 +2066,10 @@ private theorem exactGateVal_zero_err_non_or_and (ℓ : Nat) (g : AC0GateOp) (r 
         | nil => rfl
         | cons s ss ih =>
             simp only [List.filter_cons, List.map_cons, count_true_cons]
-            cases OracleCircuit.lookup prev s <;> simp [ih]
+            have hih := ih (fun _ => ⟨by nofun, by nofun⟩)
+            cases OracleCircuit.lookup prev s
+            · simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero, hih]
+            · simp only [↓reduceIte, List.length_cons, hih]
       rw [hcnt]
       simpa only [List.map_map, Function.comp_def] using
         mod3_sum_exact (srcs.map (OracleCircuit.lookup prev))
@@ -2082,7 +2085,9 @@ theorem filter_wordsF3_split (a b : Nat) (p q : List F3 → Bool) :
   | zero =>
       simp only [Nat.zero_add, wordsF3OfLen, List.filter_cons, List.filter_nil, List.take_zero,
         List.drop_zero]
-      cases hp : p [] <;> simp
+      cases hp : p []
+      · simp only [Bool.false_eq_true, ↓reduceIte, Bool.false_and, List.filter_false, List.length_nil, Nat.zero_mul]
+      · simp only [↓reduceIte, Bool.true_and, List.length_cons, List.length_nil, Nat.zero_add, Nat.one_mul]
   | succ a ih =>
       rw [Nat.succ_add]
       have hbranch : ∀ c : F3,
@@ -2287,12 +2292,12 @@ private theorem buildPolys_deg (n ℓ : Nat) (hℓ : 1 ≤ ℓ) (C : AC0Circuit)
       have htake : C.gates.take (k + 1) = C.gates.take k ++ [C.gates[k]'hk_lt] :=
         list_take_succ C.gates k hk_lt
       by_cases hik : i < k
-      · have hik' : i < (C.gates.take k).length := by rw [List.length_take]; omega
+      · have hik' : i < (C.gates.take k).length := by rw [List.length_take, Nat.min_eq_left (Nat.le_of_lt hk)]; exact hik
         rw [htake, buildPolys_getD_prefix n ℓ (C.gates.take k) _ 0 coins [] i
             (by rw [List.length_nil, Nat.zero_add]; exact hik'),
           ac0Depths_getD_prefix (C.gates.take k) _ i hik']
         exact ih (Nat.le_of_lt hk) i hik
-      · obtain rfl : i = k := by omega
+      · obtain rfl : i = k := Nat.le_antisymm (Nat.le_of_lt_succ hi) (Nat.le_of_not_lt hik)
         let g := C.gates[i]'hk_lt
         let prevPs := buildPolys n ℓ (C.gates.take i) 0 coins []
         let prevDs := ac0Depths (C.gates.take i)
@@ -2326,7 +2331,7 @@ private theorem buildPolys_deg (n ℓ : Nat) (hℓ : 1 ≤ ℓ) (C : AC0Circuit)
             have := (foldl_max_ge (srcs.map (fun u => prevDs.getD u 0)) 0).2 _
               (List.mem_map.mpr ⟨s, hs, rfl⟩)
             rwa [List.foldl_map] at this
-          exact Nat.le_trans (hih_s s hs_lt) (Nat.pow_le_pow_right (by omega) hd_le)
+          exact Nat.le_trans (hih_s s hs_lt) (Nat.pow_le_pow_right (Nat.mul_pos Nat.zero_lt_two hℓ) hd_le)
         cases hg_eq : g with
         | const b =>
             simp only [approxGatePoly, ac0GateDepth, polyDeg_polyConst, Nat.zero_le]
@@ -2358,10 +2363,8 @@ private theorem buildPolys_deg (n ℓ : Nat) (hℓ : 1 ≤ ℓ) (C : AC0Circuit)
             simp only [approxGatePoly, ac0GateDepth]
             have hmul := polyDeg_polyMul_le hS hS
             have h2 : (2 * ℓ) ^ M0 + (2 * ℓ) ^ M0 ≤ (2 * ℓ) ^ (1 + M0) := by
-              rw [Nat.add_comm 1 M0, Nat.pow_succ, Nat.mul_comm _ (2 * ℓ)]
-              have h2l : 2 ≤ 2 * ℓ := by omega
-              have := Nat.mul_le_mul_right ((2 * ℓ) ^ M0) h2l
-              omega
+              rw [← Nat.two_mul, Nat.add_comm 1 M0, Nat.pow_succ, Nat.mul_comm _ (2 * ℓ)]
+              exact Nat.mul_le_mul_right ((2 * ℓ) ^ M0) (Nat.le_mul_of_pos_right 2 hℓ)
             exact Nat.le_trans hmul h2
         | orGate srcs =>
             rw [hg_eq] at hvalid
@@ -2413,13 +2416,13 @@ private theorem buildPolys_eval_of_no_err (n ℓ : Nat) (C : AC0Circuit) (hwf : 
       have herr_k : ∀ j < k, gateLocalErr ℓ C.gates j coins x = false :=
         fun j hj => herr j (Nat.lt_succ_of_lt hj)
       by_cases hik : i < k
-      · have hik' : i < (C.gates.take k).length := by rw [List.length_take]; omega
+      · have hik' : i < (C.gates.take k).length := by rw [List.length_take, Nat.min_eq_left (Nat.le_of_lt hk)]; exact hik
         rw [htake, buildPolys_getD_prefix n ℓ (C.gates.take k) _ 0 coins [] i
             (by rw [List.length_nil, Nat.zero_add]; exact hik'),
           ac0EvalGates_lookup_prefix x (C.gates.take k) _ [] i
             (by rw [List.length_nil, Nat.zero_add]; exact hik')]
         exact ih (Nat.le_of_lt hk) herr_k i hik
-      · obtain rfl : i = k := by omega
+      · obtain rfl : i = k := Nat.le_antisymm (Nat.le_of_lt_succ hi) (Nat.le_of_not_lt hik)
         let g := C.gates[i]'hk_lt
         let prevPs := buildPolys n ℓ (C.gates.take i) 0 coins []
         let prev := ac0EvalGates x (C.gates.take i) []
@@ -2535,6 +2538,16 @@ private theorem buildPolys_eval_of_no_err (n ℓ : Nat) (C : AC0Circuit) (hwf : 
           exact decide_ne_eq_false herr_i
         rw [hgetP, hgetV, happrox_exact, hloc]
 
+private theorem any_ne_zero_of_true (zs : List F3) (h : zs.any (fun z => !(z == .zero)) = true) :
+    ∃ z ∈ zs, z ≠ .zero := by
+  obtain ⟨z, hz_mem, hz_ne⟩ := List.any_eq_true.mp h
+  exact ⟨z, hz_mem, fun h => by rw [h] at hz_ne; cases hz_ne⟩
+
+private theorem all_zero_of_any_false (zs : List F3) (h : zs.any (fun z => !(z == .zero)) = false) :
+    ∀ z ∈ zs, z = .zero := fun z hz => by
+  have hb := list_any_eq_false_forall _ zs h z hz
+  cases z with | zero => rfl | one => cases hb | negOne => cases hb
+
 private theorem gateLocalErr_coin_bound (ℓ : Nat) (C : AC0Circuit) (i : Nat) (hi : i < C.gates.length)
     (x : Word) :
     3 ^ ℓ * ((wordsF3OfLen (totalCoinCount ℓ C.gates)).filter
@@ -2556,7 +2569,7 @@ private theorem gateLocalErr_coin_bound (ℓ : Nat) (C : AC0Circuit) (i : Nat) (
   let b := totalCoinCount ℓ gs₂
   have hK : totalCoinCount ℓ C.gates = a + (c + b) := by
     change totalCoinCount ℓ gs = _
-    conv_lhs => rw [hdecomp, totalCoinCount_append, totalCoinCount_append]
+    rw [hdecomp, totalCoinCount_append, totalCoinCount_append]
     have hg1 : totalCoinCount ℓ [g] = c := by
       simp only [totalCoinCount, List.foldl_cons, List.foldl_nil, Nat.zero_add, c]
     rw [hg1, Nat.add_assoc]
@@ -2598,9 +2611,7 @@ private theorem gateLocalErr_coin_bound (ℓ : Nat) (C : AC0Circuit) (i : Nat) (
         have hzs_len : zs.length = srcs.length := by simp only [zs, List.length_map]
         cases hne_b : zs.any (fun z => !(z == .zero)) with
         | true =>
-            have hne : ∃ z ∈ zs, z ≠ .zero := by
-              obtain ⟨z, hz_mem, hz_ne⟩ := List.any_eq_true.mp hne_b
-              exact ⟨z, hz_mem, fun h => by rw [h] at hz_ne; cases hz_ne⟩
+            have hne := any_ne_zero_of_true zs hne_b
             have heval_true : (AC0GateOp.orGate srcs).eval x prev = true := by
               obtain ⟨z, hz_mem, hz_ne⟩ := hne
               obtain ⟨idx, hidx_mem, hidx_val⟩ := List.mem_map.mp hz_mem
@@ -2619,12 +2630,7 @@ private theorem gateLocalErr_coin_bound (ℓ : Nat) (C : AC0Circuit) (i : Nat) (
             rw [List.filter_congr fun r _ => hcond r, hc, ← hzs_len]
             exact Nat.le_of_eq (filter_orTrialVal_zero_count zs hne ℓ)
         | false =>
-            have hall0 : ∀ z ∈ zs, z = .zero := fun z hz => by
-              have hb := list_any_eq_false_forall _ zs hne_b z hz
-              cases z with
-              | zero => rfl
-              | one => cases hb
-              | negOne => cases hb
+            have hall0 := all_zero_of_any_false zs hne_b
             have heval_false : (AC0GateOp.orGate srcs).eval x prev = false := by
               simp only [AC0GateOp.eval]
               cases hany : srcs.any (OracleCircuit.lookup prev) with
@@ -2647,9 +2653,7 @@ private theorem gateLocalErr_coin_bound (ℓ : Nat) (C : AC0Circuit) (i : Nat) (
         have hzs_len : zs.length = srcs.length := by simp only [zs, List.length_map]
         cases hne_b : zs.any (fun z => !(z == .zero)) with
         | true =>
-            have hne : ∃ z ∈ zs, z ≠ .zero := by
-              obtain ⟨z, hz_mem, hz_ne⟩ := List.any_eq_true.mp hne_b
-              exact ⟨z, hz_mem, fun h => by rw [h] at hz_ne; cases hz_ne⟩
+            have hne := any_ne_zero_of_true zs hne_b
             have heval_false : (AC0GateOp.andGate srcs).eval x prev = false := by
               obtain ⟨z, hz_mem, hz_ne⟩ := hne
               obtain ⟨idx, hidx_mem, hidx_val⟩ := List.mem_map.mp hz_mem
@@ -2674,12 +2678,7 @@ private theorem gateLocalErr_coin_bound (ℓ : Nat) (C : AC0Circuit) (i : Nat) (
             rw [List.filter_congr fun r _ => hcond r, hc, ← hzs_len]
             exact Nat.le_of_eq (filter_orTrialVal_zero_count zs hne ℓ)
         | false =>
-            have hall0 : ∀ z ∈ zs, z = .zero := fun z hz => by
-              have hb := list_any_eq_false_forall _ zs hne_b z hz
-              cases z with
-              | zero => rfl
-              | one => cases hb
-              | negOne => cases hb
+            have hall0 := all_zero_of_any_false zs hne_b
             have heval_true : (AC0GateOp.andGate srcs).eval x prev = true := by
               simp only [AC0GateOp.eval, List.all_eq_true]
               intro idx hidx_mem
@@ -3053,8 +3052,7 @@ theorem choose_mul_succ (n k : Nat) :
           · have hlt1 : n < k + 1 := by omega
             have hlt2 : n < k + 2 := by omega
             have hsub : n + 1 - (k + 1) = 0 := by omega
-            rw [Nat.choose_eq_zero_of_lt hlt1, Nat.choose_eq_zero_of_lt hlt2, hsub]
-            simp
+            rw [Nat.choose_eq_zero_of_lt hlt1, Nat.choose_eq_zero_of_lt hlt2, hsub, Nat.zero_mul, Nat.mul_zero]
 
 theorem choose_le_middle (n k : Nat) : Nat.choose n k ≤ Nat.choose n (n / 2) := by
   have hup : ∀ d j : Nat, j + d = n / 2 → Nat.choose n j ≤ Nat.choose n (n / 2) := by
@@ -3088,7 +3086,7 @@ theorem choose_le_middle (n k : Nat) : Nat.choose n k ≤ Nat.choose n (n / 2) :
 theorem sumChoose_middle_add_le (n D : Nat) :
     sumChoose n (n / 2 + D) ≤ sumChoose n (n / 2) + D * Nat.choose n (n / 2) := by
   induction D with
-  | zero => simp
+  | zero => simp only [Nat.add_zero, Nat.zero_mul, Nat.le_refl]
   | succ D ih =>
       rw [← Nat.add_assoc, sumChoose_succ, Nat.succ_mul]
       have hch := choose_le_middle n (n / 2 + D + 1)
@@ -3121,7 +3119,7 @@ private theorem central_choose_even_mul (m : Nat) :
 private theorem central_choose_even_sq (m : Nat) :
     (2 * m + 1) * (Nat.choose (2 * m) m) ^ 2 ≤ 4 ^ (2 * m) := by
   induction m with
-  | zero => decide
+  | zero => exact Nat.le_refl 1
   | succ m ih =>
       have hsq : ((m + 1) * Nat.choose (2 * m + 2) (m + 1)) ^ 2 =
           4 * (2 * m + 1) ^ 2 * (Nat.choose (2 * m) m) ^ 2 := by
@@ -3289,7 +3287,7 @@ theorem binomial_second_moment_identity (n : Nat) :
   let w : Nat → Nat → Int := fun m k => (2 * (k : Int) - m) * (2 * (k : Int) - m)
   change intSum (List.range (n + 1)) (fun k => w n k * (Nat.choose n k : Int)) = _
   induction n with
-  | zero => decide
+  | zero => rfl
   | succ n ih =>
       rw [intSum_range_zero_add]
       have hpas : intSum (List.range (n + 1)) (fun j => w (n + 1) (j + 1) * (Nat.choose (n + 1) (j + 1) : Int)) =
@@ -3413,18 +3411,12 @@ theorem sumChoose_quarter_le (n : Nat) (hn : 32 ≤ n) :
     sumChoose n (n / 4) ≤ 2 ^ (n - 3) := by
   have htail := sumChoose_second_moment_tail n (n / 4) (by clear * -; omega)
   have hmin : (n + 1) / 2 ≤ n - 2 * (n / 4) := by clear * -; omega
+  have hm16 : 16 ≤ (n + 1) / 2 := by clear * - hn; omega
+  have hn2m : n ≤ 2 * ((n + 1) / 2) := by clear * -; omega
   have h8 : 8 * n ≤ ((n + 1) / 2) ^ 2 := by
-    rcases nat_even_or_odd n with ⟨q, rfl | rfl⟩
-    · have hq : 16 ≤ q := by clear * - hn; omega
-      rw [show (2 * q + 1) / 2 = q from by clear * -; omega, Nat.pow_two]
-      have h1 : 16 * q ≤ q * q := Nat.mul_le_mul_right q hq
-      clear * - h1 hq; omega
-    · have hq : 16 ≤ q := by clear * - hn; omega
-      rw [show (2 * q + 1 + 1) / 2 = q + 1 from by clear * -; omega, Nat.pow_two]
-      have h1 : 16 * q ≤ q * q := Nat.mul_le_mul_right q hq
-      have hsq1 : (q + 1) * (q + 1) = q * q + 2 * q + 1 := by
-        rw [Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.mul_one, Nat.one_mul]; clear * -; omega
-      clear * - h1 hsq1 hq; omega
+    rw [Nat.pow_two]
+    exact Nat.le_trans (Nat.mul_le_mul_left 8 hn2m)
+      (by rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right _ hm16)
   have hsq : 8 * n ≤ (n - 2 * (n / 4)) ^ 2 := by
     have hpow : ((n + 1) / 2) ^ 2 ≤ (n - 2 * (n / 4)) ^ 2 := by
       simp only [Nat.pow_two]; exact Nat.mul_le_mul hmin hmin
@@ -3438,7 +3430,7 @@ theorem sumChoose_quarter_le (n : Nat) (hn : 32 ≤ n) :
   have hle8 : 8 * sumChoose n (n / 4) ≤ 2 ^ n :=
     Nat.le_of_mul_le_mul_left h8direct (Nat.lt_of_lt_of_le (Nat.zero_lt_succ 31) hn)
   have hpow : 2 ^ n = 8 * 2 ^ (n - 3) := by
-    conv_lhs => rw [show n = 3 + (n - 3) from by clear * - hn; omega, Nat.pow_add]
+    rw [congrArg (2 ^ ·) (Nat.add_sub_of_le (Nat.le_trans (Nat.le_add_left 3 29) hn)).symm, Nat.pow_add]
   rw [hpow] at hle8
   exact Nat.le_of_mul_le_mul_left hle8 (Nat.zero_lt_succ 7)
 
@@ -3508,7 +3500,7 @@ theorem parity_ac0_lower_bound (n ℓ : Nat) (hℓ : 1 ≤ ℓ) (C : AC0Circuit)
       _ = 4 * (3 ^ ℓ * disagree.length) := by rw [Nat.mul_left_comm (3 ^ ℓ) 4]
       _ ≤ 4 * (2 ^ n * C.gates.length) := Nat.mul_le_mul_left 4 hP_err
       _ = 2 ^ n * (4 * C.gates.length) := by rw [Nat.mul_left_comm 4 (2 ^ n)]
-  exact Nat.le_of_mul_le_mul_left (by rw [Nat.mul_comm (3 ^ ℓ)] at hmul; exact hmul) (Nat.pow_pos (by decide))
+  exact Nat.le_of_mul_le_mul_left (by rw [Nat.mul_comm (3 ^ ℓ)] at hmul; exact hmul) (Nat.pow_pos Nat.zero_lt_two)
 
 /-- **`G8a` Step 3b — Explicit Subexponential Size vs. Depth Trade-off for `PARITY`:** -/
 theorem parity_ac0_exponential_lower_bound (d ℓ : Nat) (hℓ : 1 ≤ ℓ) :
@@ -3597,61 +3589,50 @@ theorem parity_not_in_AC0 (d A k : Nat) (C : Nat → AC0Circuit)
   let n := 16 * ((2 * ℓ) ^ d + 1) ^ 2
   have hn_bound : n + 2 ≤ (64 * 4 ^ d + 2) * (ℓ + 1) ^ (2 * d) := by
     have hbase : (2 * ℓ) ^ d + 1 ≤ (2 ^ d + 1) * (ℓ + 1) ^ d := by
-      have h1 : (2 * ℓ) ^ d ≤ 2 ^ d * (ℓ + 1) ^ d := by
-        rw [← Nat.mul_pow]
-        exact Nat.pow_le_pow_left (by clear * -; omega) d
+      have h1 : (2 * ℓ) ^ d ≤ 2 ^ d * (ℓ + 1) ^ d :=
+        (Nat.pow_le_pow_left (Nat.mul_le_mul_left 2 (Nat.le_succ ℓ)) d).trans_eq (Nat.mul_pow 2 (ℓ + 1) d)
       have h2 : 1 ≤ (ℓ + 1) ^ d := Nat.pow_pos (Nat.succ_pos ℓ)
       rw [Nat.add_mul, Nat.one_mul]
-      clear * - h1 h2; omega
-    have hsq : ((2 * ℓ) ^ d + 1) ^ 2 ≤ (2 ^ d + 1) ^ 2 * (ℓ + 1) ^ (2 * d) := by
-      have hp := Nat.pow_le_pow_left hbase 2
-      conv_rhs at hp => rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm d 2]
-      exact hp
+      exact Nat.add_le_add h1 h2
+    have hsq : ((2 * ℓ) ^ d + 1) ^ 2 ≤ (2 ^ d + 1) ^ 2 * (ℓ + 1) ^ (2 * d) :=
+      (Nat.pow_le_pow_left hbase 2).trans (by rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm d 2])
     have hlin : 2 ^ d + 1 ≤ 2 ^ (d + 1) := by
-      have hpos : 1 ≤ 2 ^ d := Nat.pow_pos Nat.zero_lt_two
-      rw [Nat.pow_succ]; clear * - hpos; omega
+      rw [Nat.pow_succ, Nat.mul_two]
+      exact Nat.add_le_add_left Nat.one_le_two_pow _
     have hc : (2 ^ d + 1) ^ 2 ≤ 4 * 4 ^ d := by
       have h2 := Nat.pow_le_pow_left hlin 2
       have h4 : (2 ^ (d + 1)) ^ 2 = 4 * 4 ^ d := by
-        rw [← Nat.pow_mul, show (d + 1) * 2 = 2 + 2 * d from by clear * -; omega, Nat.pow_add,
-          Nat.pow_mul, show 2 ^ 2 = 4 from rfl]
+        rw [← Nat.pow_mul, Nat.add_mul, Nat.one_mul, Nat.add_comm (d * 2) 2, Nat.mul_comm d 2,
+          Nat.pow_add, Nat.pow_mul, show 2 ^ 2 = 4 from rfl]
       exact h4 ▸ h2
     have hone : 1 ≤ (ℓ + 1) ^ (2 * d) := Nat.pow_pos (Nat.succ_pos ℓ)
     calc
       n + 2 = 16 * ((2 * ℓ) ^ d + 1) ^ 2 + 2 := rfl
       _ ≤ 16 * ((2 ^ d + 1) ^ 2 * (ℓ + 1) ^ (2 * d)) + 2 :=
             Nat.add_le_add_right (Nat.mul_le_mul_left 16 hsq) 2
-      _ ≤ 16 * ((4 * 4 ^ d) * (ℓ + 1) ^ (2 * d)) + 2 * (ℓ + 1) ^ (2 * d) := by
-            have hmul := Nat.mul_le_mul_right ((ℓ + 1) ^ (2 * d)) hc
-            have hm16 := Nat.mul_le_mul_left 16 hmul
-            clear * - hm16 hone; omega
+      _ ≤ 16 * ((4 * 4 ^ d) * (ℓ + 1) ^ (2 * d)) + 2 * (ℓ + 1) ^ (2 * d) :=
+            Nat.add_le_add (Nat.mul_le_mul_left 16 (Nat.mul_le_mul_right ((ℓ + 1) ^ (2 * d)) hc))
+              (Nat.mul_le_mul_left 2 hone)
       _ = (64 * 4 ^ d + 2) * (ℓ + 1) ^ (2 * d) := by
             rw [← Nat.mul_assoc 16 (4 * 4 ^ d), ← Nat.mul_assoc 16 4,
               show 16 * 4 = 64 from rfl, ← Nat.add_mul]
-  have hpowk : (n + 2) ^ k ≤ (64 * 4 ^ d + 2) ^ k * (ℓ + 1) ^ (2 * d * k) := by
-    calc
-      (n + 2) ^ k ≤ ((64 * 4 ^ d + 2) * (ℓ + 1) ^ (2 * d)) ^ k := Nat.pow_le_pow_left hn_bound k
-      _ = (64 * 4 ^ d + 2) ^ k * (ℓ + 1) ^ (2 * d * k) := by rw [Nat.mul_pow, ← Nat.pow_mul]
+  have hpowk : (n + 2) ^ k ≤ (64 * 4 ^ d + 2) ^ k * (ℓ + 1) ^ (2 * d * k) :=
+    (Nat.pow_le_pow_left hn_bound k).trans (by rw [Nat.mul_pow, ← Nat.pow_mul])
   have hsz_lt : 4 * (C n).gates.length < 3 ^ ℓ := by
     have h4 : 4 * (C n).gates.length ≤ 4 * (A * (n + 2) ^ k) := Nat.mul_le_mul_left 4 (hsize n)
     have hcoeff : 4 * (A * (n + 2) ^ k) ≤ coeff * (ℓ + 1) ^ (2 * d * k) := by
       dsimp only [coeff]
-      calc
-        4 * (A * (n + 2) ^ k) ≤ 4 * (A * ((64 * 4 ^ d + 2) ^ k * (ℓ + 1) ^ (2 * d * k))) :=
-              Nat.mul_le_mul_left 4 (Nat.mul_le_mul_left A hpowk)
-        _ = (4 * A * (64 * 4 ^ d + 2) ^ k) * (ℓ + 1) ^ (2 * d * k) := by
-              rw [← Nat.mul_assoc 4 A, ← Nat.mul_assoc]
-    clear * - h4 hcoeff hlt; omega
+      exact (Nat.mul_le_mul_left 4 (Nat.mul_le_mul_left A hpowk)).trans_eq
+        (by rw [← Nat.mul_assoc 4 A, ← Nat.mul_assoc])
+    exact Nat.lt_of_le_of_lt (Nat.le_trans h4 hcoeff) hlt
   have hdeg : 16 * ((2 * ℓ) ^ (C n).depth + 1) ^ 2 ≤ n + 1 := by
-    have hp : (2 * ℓ) ^ (C n).depth ≤ (2 * ℓ) ^ d := Nat.pow_le_pow_right (by clear * - hℓ; omega) (hdepth n)
+    have hp : (2 * ℓ) ^ (C n).depth ≤ (2 * ℓ) ^ d :=
+      Nat.pow_le_pow_right (Nat.mul_pos Nat.zero_lt_two hℓ) (hdepth n)
     have h1 : (2 * ℓ) ^ (C n).depth + 1 ≤ (2 * ℓ) ^ d + 1 := Nat.add_le_add_right hp 1
     have h2 : ((2 * ℓ) ^ (C n).depth + 1) ^ 2 ≤ ((2 * ℓ) ^ d + 1) ^ 2 := by
       simp only [Nat.pow_two]; exact Nat.mul_le_mul h1 h1
-    calc
-      16 * ((2 * ℓ) ^ (C n).depth + 1) ^ 2 ≤ 16 * ((2 * ℓ) ^ d + 1) ^ 2 := Nat.mul_le_mul_left 16 h2
-      _ ≤ n + 1 := Nat.le_succ n
-  have hlb := parity_ac0_lower_bound n ℓ hℓ (C n) (hwf n) (hvc n) (hcomp n) hdeg
-  clear * - hlb hsz_lt; omega
+    exact (Nat.mul_le_mul_left 16 h2).trans (Nat.le_succ n)
+  exact Nat.not_le_of_gt hsz_lt (parity_ac0_lower_bound n ℓ hℓ (C n) (hwf n) (hvc n) (hcomp n) hdeg)
 
 /-! ## Section 7: Formal Razborov–Rudich Natural-Proofs Audit (`G8b`) -/
 
@@ -3776,7 +3757,7 @@ private theorem any_eq_true_find? {α : Type} (p : α → Bool) :
       · exact ⟨x, List.mem_cons_self .., rfl, hx⟩
 
 private theorem three_pow_le_four_pow (b : Nat) : 3 ^ b ≤ 2 ^ (2 * b) := by
-  have h1 : 3 ^ b ≤ 4 ^ b := Nat.pow_le_pow_left (by decide) b
+  have h1 : 3 ^ b ≤ 4 ^ b := Nat.pow_le_pow_left (Nat.le_succ 3) b
   have h2 : 4 ^ b = 2 ^ (2 * b) := by
     rw [show 4 = 2 ^ 2 from rfl, ← Nat.pow_mul]
   exact h2 ▸ h1
@@ -3793,6 +3774,18 @@ def failsLowDegreeSpanF3 (n D : Nat) (v : List F3) : Bool :=
 /-- Density bound in `F3^(2^n)` (`3 ^ B` out of `3 ^ (2^n)` functions): whenever
 `sumChoose n D ≤ 3 * 2 ^ (n - 2)` and `2 ≤ n` (so `sumChoose n D ≤ 2 ^ n - 1`), at least a
 `2 / 3` fraction of all `3 ^ (2^n)` `F3`-valued truth tables satisfy `failsLowDegreeSpanF3 n D`. -/
+private theorem two_mul_pow_sub_two {n : Nat} (hn : 2 ≤ n) : 2 * 2 ^ (n - 2) = 2 ^ (n - 1) := by
+  rw [show n - 1 = (n - 2) + 1 from by omega, Nat.pow_succ, Nat.mul_comm]
+
+private theorem two_pow_sub_one_ge_two {n : Nat} (hn : 2 ≤ n) : 2 ≤ 2 ^ (n - 1) :=
+  show 2 ^ 1 ≤ 2 ^ (n - 1) from Nat.pow_le_pow_right Nat.zero_lt_two (by omega)
+
+private theorem two_pow_eq_two_mul_sub_one {n : Nat} (hn : 1 ≤ n) : 2 ^ n = 2 * 2 ^ (n - 1) := by
+  rw [congrArg (2 ^ ·) (Nat.sub_add_cancel hn).symm, Nat.pow_succ, Nat.mul_comm]
+
+private theorem two_pow_eq_four_mul_sub_two {n : Nat} (hn : 2 ≤ n) : 2 ^ n = 4 * 2 ^ (n - 2) := by
+  rw [congrArg (2 ^ ·) (Nat.add_sub_of_le hn).symm, Nat.pow_add]
+
 theorem failsLowDegreeSpanF3_density (n D : Nat) (hn : 2 ≤ n)
     (hB : sumChoose n D ≤ 3 * 2 ^ (n - 2)) :
     2 * 3 ^ (2 ^ n) ≤ 3 * ((wordsF3OfLen (2 ^ n)).filter (failsLowDegreeSpanF3 n D)).length := by
@@ -3826,15 +3819,14 @@ theorem failsLowDegreeSpanF3_density (n D : Nat) (hn : 2 ≤ n)
       have he2 : (wordsOfLen n).map (evalCoeffs n D cs₁) = v₂ := beq_iff_eq.mp hp2
       exact he1.symm.trans he2
   have hBle : sumChoose n D ≤ 2 ^ n - 1 := by
-    have hpow : 2 ^ n = 4 * 2 ^ (n - 2) := by
-      conv_lhs => rw [show n = 2 + (n - 2) from by clear * - hn; omega, Nat.pow_add]
+    have hpow := two_pow_eq_four_mul_sub_two hn
     have hpos : 1 ≤ 2 ^ (n - 2) := Nat.pow_pos Nat.zero_lt_two
     clear * - hB hpow hpos; omega
   have hpow_le : 3 ^ sumChoose n D ≤ 3 ^ (2 ^ n - 1) :=
     Nat.pow_le_pow_right (Nat.zero_lt_succ 2) hBle
   have hmul3 : 3 * 3 ^ (2 ^ n - 1) = 3 ^ (2 ^ n) := by
     have hpos : 1 ≤ 2 ^ n := Nat.pow_pos Nat.zero_lt_two
-    conv_rhs => rw [show 2 ^ n = (2 ^ n - 1) + 1 from by clear * - hpos; omega, Nat.pow_succ, Nat.mul_comm]
+    rw [Nat.mul_comm 3, ← Nat.pow_succ, Nat.succ_eq_add_one, Nat.sub_add_cancel hpos]
   rw [wordsF3OfLen_length] at hpart
   have hfalse : 3 * (V.filter (fun v => !p v)).length ≤ 3 ^ (2 ^ n) := by
     calc
@@ -3859,21 +3851,11 @@ private theorem largeDensity_of_fail_bound (P : TruthTableProperty) (n : Nat) (_
     (hfail : ((allTruthTables n).filter (fun T => !P n T)).length ≤ 2 ^ (2 ^ n - 1)) :
     2 ^ (2 ^ n) ≤ 2 * uniformHits P n := by
   have hpart := filter_true_add_false_length (P n) (allTruthTables n)
-  have hpos : 1 ≤ 2 ^ n := Nat.pow_pos (by decide)
-  have hpow2 : 2 ^ (2 ^ n) = 2 * 2 ^ (2 ^ n - 1) := by
-    conv_lhs => rw [show 2 ^ n = (2 ^ n - 1) + 1 from by omega, Nat.pow_succ, Nat.mul_comm]
+  have hpos : 1 ≤ 2 ^ n := Nat.pow_pos Nat.zero_lt_two
+  have hpow2 : 2 ^ (2 ^ n) = 2 * 2 ^ (2 ^ n - 1) := two_pow_eq_two_mul_sub_one hpos
   rw [allTruthTables_length, hpow2] at hpart
   change uniformHits P n + ((allTruthTables n).filter (fun T => !P n T)).length = 2 * 2 ^ (2 ^ n - 1) at hpart
   omega
-
-private theorem two_mul_pow_sub_two {n : Nat} (hn : 2 ≤ n) : 2 * 2 ^ (n - 2) = 2 ^ (n - 1) := by
-  rw [show n - 1 = (n - 2) + 1 from by omega, Nat.pow_succ, Nat.mul_comm]
-
-private theorem two_pow_sub_one_ge_two {n : Nat} (hn : 2 ≤ n) : 2 ≤ 2 ^ (n - 1) :=
-  show 2 ^ 1 ≤ 2 ^ (n - 1) from Nat.pow_le_pow_right Nat.zero_lt_two (by omega)
-
-private theorem two_pow_eq_two_mul_sub_one {n : Nat} (hn : 1 ≤ n) : 2 ^ n = 2 * 2 ^ (n - 1) := by
-  conv_lhs => rw [show n = (n - 1) + 1 from by omega, Nat.pow_succ, Nat.mul_comm]
 
 theorem failsLowDegreeSpan_largeDensity (D : Nat → Nat) (n₀ : Nat) (hn₀ : 2 ≤ n₀)
     (hB : ∀ n, n₀ ≤ n → sumChoose n (D n) ≤ 2 ^ (n - 2)) :
@@ -3930,7 +3912,7 @@ theorem failsLowDegreeSpan_largeDensity (D : Nat → Nat) (n₀ : Nat) (hn₀ : 
 
 theorem failsLowDegreeSpan_quarter_largeDensity :
     LargeDensity (failsLowDegreeSpan (fun n => n / 4) 32) (fun _ => 2) := by
-  apply failsLowDegreeSpan_largeDensity (fun n => n / 4) 32 (by decide)
+  apply failsLowDegreeSpan_largeDensity (fun n => n / 4) 32 (Nat.le_add_left 2 30)
   intro n hn
   have h1 := sumChoose_quarter_le n hn
   have h2 : 2 ^ (n - 3) ≤ 2 ^ (n - 2) := Nat.pow_le_pow_right Nat.zero_lt_two (by clear * - hn; omega)
@@ -3967,7 +3949,7 @@ theorem parity_satisfies_failsLowDegreeSpan (n : Nat) :
           have hall_not : allOnes ∉ monomialsUpTo n (n / 4 + n / 2) := by
             intro hm
             have hc := (mem_monomialsUpTo_iff n (n / 4 + n / 2) allOnes).mp hm
-            have hcnt : allOnes.count true = n := by simp [allOnes]
+            have hcnt : allOnes.count true = n := by dsimp only [allOnes]; clear * -; induction n with | zero => rfl | succ k ih => simp only [List.replicate_succ, count_true_cons, ↓reduceIte, ih]
             omega
           have hle : (monomialsUpTo n (n / 4 + n / 2)).length < (wordsOfLen n).length := by
             have hsub : ∀ x ∈ monomialsUpTo n (n / 4 + n / 2), x ∈ eraseFirst allOnes (wordsOfLen n) := by
@@ -4053,15 +4035,14 @@ theorem failsLowDegreeApprox_largeDensity (D E : Nat → Nat) (n₀ : Nat) (hn�
     have hB_pow : 3 ^ Bn ≤ 2 ^ (2 ^ (n - 2)) := by
       have h2B : 2 * Bn ≤ 2 ^ (n - 2) := by
         have hmul := Nat.mul_le_mul_left 2 (hB n hn)
-        have hpow : 2 * 2 ^ (n - 3) = 2 ^ (n - 2) := by
-          rw [show n - 2 = (n - 3) + 1 from by clear * - h2; omega, Nat.pow_succ, Nat.mul_comm]
+        have hpow : 2 * 2 ^ (n - 3) = 2 ^ (n - 2) :=
+          (two_pow_eq_two_mul_sub_one (by clear * - h2; omega : 1 ≤ n - 2)).symm
         dsimp only [Bn]; clear * - hmul hpow; omega
       exact Nat.le_trans (three_pow_le_four_pow Bn) (Nat.pow_le_pow_right Nat.zero_lt_two h2B)
     have hE_pow : sumChoose (2 ^ n) En ≤ 2 ^ (2 ^ (n - 2)) := by
       have h1 : sumChoose (2 ^ n) En ≤ (2 ^ n + 1) ^ En := sumChoose_le_pow (2 ^ n) En
       have h2n1 : 2 ^ n + 1 ≤ 2 ^ (n + 1) := by
-        have hpos : 1 ≤ 2 ^ n := Nat.pow_pos Nat.zero_lt_two
-        rw [Nat.pow_succ]; clear * - hpos; omega
+        rw [Nat.pow_succ, Nat.mul_two]; exact Nat.add_le_add_left Nat.one_le_two_pow _
       have h2 : (2 ^ n + 1) ^ En ≤ 2 ^ ((n + 1) * En) :=
         Nat.le_trans (Nat.pow_le_pow_left h2n1 En) (by rw [← Nat.pow_mul])
       exact Nat.le_trans h1 (Nat.le_trans h2 (Nat.pow_le_pow_right Nat.zero_lt_two (hE n hn)))
@@ -4069,14 +4050,14 @@ theorem failsLowDegreeApprox_largeDensity (D E : Nat → Nat) (n₀ : Nat) (hn�
       rw [← Nat.pow_add, ← Nat.two_mul]
       have hexp1 := two_mul_pow_sub_two (by clear * - h2; omega : 2 ≤ n)
       have hexp2 : 2 ^ (n - 1) ≤ 2 ^ n - 1 := by
-        have hpow := two_pow_eq_two_mul_sub_one (by clear * - h2; omega : 1 ≤ n)
-        have hge2 := two_pow_sub_one_ge_two (by clear * - h2; omega : 2 ≤ n)
+        have hpow := two_pow_eq_two_mul_sub_one (Nat.le_trans (Nat.le_add_left 1 2) h2)
+        have hge2 := two_pow_sub_one_ge_two (Nat.le_trans (Nat.le_succ 2) h2)
         clear * - hpow hge2; omega
       rw [hexp1]; exact Nat.pow_le_pow_right Nat.zero_lt_two hexp2
     have hfail_bd : ((allTruthTables n).filter (fun T => !p T)).length ≤ 2 ^ (2 ^ n - 1) :=
       Nat.le_trans hsub (Nat.le_trans (Nat.le_of_eq hpool_len)
         (Nat.le_trans (Nat.mul_le_mul hB_pow hE_pow) hhalf_pow))
-    exact largeDensity_of_fail_bound (failsLowDegreeApprox D E n₀) n (by clear * - h2; omega) hfail_bd
+    exact largeDensity_of_fail_bound (failsLowDegreeApprox D E n₀) n (Nat.le_trans (Nat.le_add_left 1 2) h2) hfail_bd
 
 /-- Universal Razborov–Smolensky approximate polynomial-method property (`D n = n / 4`,
 `E n = 2 ^ (n - 2) / (n + 1)`, threshold `n₀ = 32`). -/
@@ -4087,7 +4068,7 @@ def rsApproxProp : TruthTableProperty :=
 At least `1 / 2` of all `2 ^ (2 ^ n)` Boolean functions satisfy `rsApproxProp` at every `n`. -/
 theorem rsApproxProp_largeDensity :
     LargeDensity rsApproxProp (fun _ => 2) := by
-  apply failsLowDegreeApprox_largeDensity _ _ 32 (by decide)
+  apply failsLowDegreeApprox_largeDensity _ _ 32 (Nat.le_add_left 3 29)
   · intro n hn; exact sumChoose_quarter_le n hn
   · intro n _; exact Nat.mul_div_le (2 ^ (n - 2)) (n + 1)
 
@@ -4129,13 +4110,10 @@ private theorem lt_two_pow_floorLog2_succ (n : Nat) : n < 2 ^ (floorLog2 n + 1) 
 
 private theorem four_mul_le_two_pow_add_two (A : Nat) : 4 * A ≤ 2 ^ (A + 2) := by
   induction A with
-  | zero => decide
+  | zero => exact Nat.zero_le _
   | succ A ih =>
-      rw [show A + 1 + 2 = (A + 2) + 1 from by omega, Nat.pow_succ]
-      have h4 : 4 ≤ 2 ^ (A + 2) := by
-        calc
-          4 = 2 ^ 2 := rfl
-          _ ≤ 2 ^ (A + 2) := Nat.pow_le_pow_right (by decide) (by omega)
+      rw [Nat.succ_add, Nat.pow_succ]
+      have h4 : 4 ≤ 2 ^ (A + 2) := Nat.pow_le_pow_right Nat.zero_lt_two (Nat.le_add_left 2 A)
       omega
 
 private theorem rs_param_choice (d A k : Nat) :
@@ -4146,8 +4124,8 @@ private theorem rs_param_choice (d A k : Nat) :
   let K0 := 2 * (k + 1) + 2 * A + 8
   let M0 := max T (max (4 * K0 ^ d + 12) 6)
   refine ⟨2 ^ M0, ?_, ?_⟩
-  · have h5 : 5 ≤ M0 := by dsimp only [M0]; clear * -; omega
-    exact Nat.pow_le_pow_right Nat.zero_lt_two h5
+  · exact Nat.pow_le_pow_right Nat.zero_lt_two
+      (Nat.le_trans (Nat.le_add_left 5 1) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
   · intro n hn
     let m := floorLog2 (n + 2)
     have hm_ge : M0 ≤ m := by
@@ -4156,10 +4134,11 @@ private theorem rs_param_choice (d A k : Nat) :
       have hpow1 : n + 2 < 2 ^ (m + 1) := lt_two_pow_floorLog2_succ (n + 2)
       have hpow2 : 2 ^ (m + 1) ≤ 2 ^ M0 := Nat.pow_le_pow_right Nat.zero_lt_two hm_lt
       clear * - hn hpow1 hpow2; omega
-    have hm_T : T ≤ m := by dsimp only [M0] at hm_ge; clear * - hm_ge; omega
-    have hm_K : 4 * K0 ^ d + 12 ≤ m + 1 := by dsimp only [M0] at hm_ge; clear * - hm_ge; omega
+    have hm_T : T ≤ m := Nat.le_trans (Nat.le_max_left _ _) hm_ge
+    have hm_K : 4 * K0 ^ d + 12 ≤ m + 1 :=
+      Nat.le_trans (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)) (Nat.le_trans hm_ge (Nat.le_succ m))
     let ℓ := (k + 1) * (m + 1) + A + 4
-    refine ⟨ℓ, by clear * -; omega, ?_, ?_⟩
+    refine ⟨ℓ, Nat.le_trans (Nat.le_add_left 1 3) (Nat.le_add_left _ _), ?_, ?_⟩
     · have h2ℓ : 2 * ℓ ≤ K0 * (m + 1) := by
         have hA : 2 * A + 8 ≤ (2 * A + 8) * (m + 1) := Nat.le_mul_of_pos_right _ (Nat.succ_pos m)
         calc
@@ -4239,8 +4218,7 @@ theorem rsApproxProp_usefulAgainstAC0 (d A k : Nat) :
       have hmod : 2 ^ (n - 2) % (n + 1) < n + 1 := Nat.mod_lt _ (Nat.succ_pos n)
       rw [Nat.mul_add, Nat.mul_one]
       omega
-    have hpow2 : 2 ^ n = 4 * 2 ^ (n - 2) := by
-      conv_lhs => rw [show n = 2 + (n - 2) from by omega, Nat.pow_add]
+    have hpow2 : 2 ^ n = 4 * 2 ^ (n - 2) := two_pow_eq_four_mul_sub_two (by clear * - hn32; omega)
     have hcontra : 3 ^ ℓ * 2 ^ (n - 2) < 3 ^ ℓ * 2 ^ (n - 2) := by
       calc
         3 ^ ℓ * 2 ^ (n - 2)
@@ -4343,8 +4321,8 @@ private theorem ac0GateOp_valid_oracleGateToAC0 (vc prev : Nat) (g : OracleCircu
 
 private theorem oracleToAC0_wf {C : OracleCircuit.Circuit} (hwf : C.WellFormed) :
     (oracleToAC0 C).WellFormed := by
-  refine ⟨by simpa only [oracleToAC0, List.length_map] using hwf.1, fun i => ?_⟩
-  have hi_lt : i.val < C.gates.length := by simpa only [oracleToAC0, List.length_map] using i.isLt
+  refine ⟨by simp only [oracleToAC0, List.length_map]; exact hwf.1, fun i => ?_⟩
+  have hi_lt : i.val < C.gates.length := List.length_map oracleGateToAC0 ▸ (i.isLt : i.val < (C.gates.map oracleGateToAC0).length)
   have hi := hwf.2 ⟨i.val, hi_lt⟩
   simp only [oracleToAC0, List.getElem_map]
   exact ac0GateOp_valid_oracleGateToAC0 C.varCount i.val (C.gates[i.val]'hi_lt) hi

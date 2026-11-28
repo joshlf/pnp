@@ -367,7 +367,7 @@ theorem inPolyNP_implies_inPolyMA {L : PNP.OracleCircuit.Word → Bool}
       decide (u.length ≤ c * (x.length + 1) ^ k) && V x u).length
     simp only [List.filter_cons, decide_eq_true huLen, huV, Bool.true_and, ite_true,
       List.filter_nil, List.length_cons, List.length_nil]
-    decide
+    exact Nat.le_succ 2
   · have hVu : V x u = false := by
       cases hb : V x u with
       | false => rfl
@@ -376,7 +376,7 @@ theorem inPolyNP_implies_inPolyMA {L : PNP.OracleCircuit.Word → Bool}
       decide (u.length ≤ c * (x.length + 1) ^ k) && V x u).length ≤ 2 ^ 0
     simp only [List.filter_cons, hVu, Bool.and_false, Bool.false_eq_true, ite_false,
       List.filter_nil, List.length_nil]
-    decide
+    exact Nat.zero_le _
 
 private theorem filter_wordsOfLen_take_prefix (a b : Nat) (Q : PNP.OracleCircuit.Word → Bool) :
     ((PNP.ConstructiveKarpLipton.wordsOfLen (a + b)).filter (fun r => Q (r.take a))).length =
@@ -449,7 +449,7 @@ theorem amSelfCheck_const_lifts_to_MA {L₀ L₁ : PNP.OracleCircuit.Word → Bo
             change 2 * 2 ^ mr ≤ 3 * ((PNP.ConstructiveKarpLipton.wordsOfLen mr).filter fun r =>
                 V (false :: y) u r).length
             rw [List.filter_eq_self.mpr hcongr, PNP.ConstructiveKarpLipton.wordsOfLen_length]
-            exact Nat.mul_le_mul_right _ (by decide)
+            exact Nat.mul_le_mul_right _ (Nat.le_succ 2)
           · have hpred : (decide (u.length ≤ c₀ * (y.length + 1) ^ k₀) && V₀ y u) = false := by
               rcases Nat.lt_or_ge (c₀ * (y.length + 1) ^ k₀) u.length with hgt | hu0
               · rw [decide_eq_false (Nat.not_le_of_gt hgt), Bool.false_and]
@@ -526,7 +526,7 @@ theorem prg_derandomizes_ma_to_np
     let hits_s := ((PNP.ConstructiveKarpLipton.wordsOfLen ms).filter fun s =>
       V x u (G x.length s)).length
     have h4 : 4 * (2 ^ ms * 2 ^ mr) ≤ 6 * hits_r * 2 ^ ms := by
-      have h4a : 4 * 2 ^ mr ≤ 6 * hits_r := by dsimp only [mr, hits_r] at huMA ⊢; omega
+      have h4a : 4 * 2 ^ mr ≤ 6 * hits_r := by dsimp only [mr, hits_r] at huMA ⊢; clear * - huMA; omega
       have h4b := Nat.mul_le_mul_right (2 ^ ms) h4a
       rw [Nat.mul_assoc 4, Nat.mul_comm (2 ^ mr) (2 ^ ms)] at h4b
       exact h4b
@@ -535,10 +535,10 @@ theorem prg_derandomizes_ma_to_np
     have hlt1 := lt_of_le_of_lt h4 hupper
     rw [Nat.mul_assoc 6 hits_s (2 ^ mr)] at hlt1
     have hlt : (3 * 2 ^ ms) * 2 ^ mr < (6 * hits_s) * 2 ^ mr := by
-      rw [Nat.mul_assoc 3, Nat.mul_assoc 6]; omega
+      rw [Nat.mul_assoc 3, Nat.mul_assoc 6]; clear * - hlt1; omega
     have hlt' : 3 * 2 ^ ms < 6 * hits_s :=
       Nat.lt_of_not_le fun hge => Nat.not_lt_of_ge (Nat.mul_le_mul_right (2 ^ mr) hge) hlt
-    exact decide_eq_true (by omega : 2 ^ ms ≤ 2 * hits_s)
+    exact decide_eq_true (by clear * - hlt'; omega : 2 ^ ms ≤ 2 * hits_s)
   · rintro ⟨u, huLen, huNP⟩
     cases hLx : L x with
     | true => rfl
@@ -552,7 +552,7 @@ theorem prg_derandomizes_ma_to_np
         have hle2 : 2 ^ ms ≤ 2 * hits_s := of_decide_eq_true huNP
         have huMA := (hV x).2 hLx u huLen
         have h2 : 6 * hits_r * 2 ^ ms ≤ 2 * (2 ^ ms * 2 ^ mr) := by
-          have h2a : 6 * hits_r ≤ 2 * 2 ^ mr := by dsimp only [mr, hits_r] at huMA ⊢; omega
+          have h2a : 6 * hits_r ≤ 2 * 2 ^ mr := by dsimp only [mr, hits_r] at huMA ⊢; clear * - huMA; omega
           have h2b := Nat.mul_le_mul_right (2 ^ ms) h2a
           rw [Nat.mul_assoc 2, Nat.mul_comm (2 ^ mr) (2 ^ ms)] at h2b
           exact h2b
@@ -561,10 +561,10 @@ theorem prg_derandomizes_ma_to_np
           rw [Nat.mul_assoc 6, Nat.mul_assoc 3]
           dsimp only [ms, mr, hits_r, hits_s] at h2 hlower ⊢
           rw [Nat.mul_assoc 6] at hlower
-          omega
+          clear * - h2 hlower; omega
         have hlt' : 6 * hits_s < 3 * 2 ^ ms :=
           Nat.lt_of_not_le fun hge => Nat.not_lt_of_ge (Nat.mul_le_mul_right (2 ^ mr) hge) hlt
-        omega
+        clear * - hle2 hlt'; omega
 
 /-- **Complete Quantifier & Advice Lower-Bound Ladder:**
 Chains `B2.T` (`Σ₃^p`) → `B4.C` (`Σ₂^p`, choice-free) → `F8` (`S₂^p ⊈ SIZE(n^k)` & `S₂^p / 1`) →
@@ -1076,7 +1076,7 @@ private theorem flatMap_pairs_getElem?_spec :
             else PNP.OracleCircuit.Gate.neg (2 + 2 * (j / 2)))) := by
   intro m
   induction m with
-  | zero => intro j g ps hg; simp [ps] at hg
+  | zero => intro j g ps hg; cases hg
   | succ m ih =>
       intro j g ps hg
       dsimp only [ps] at hg
@@ -1085,27 +1085,23 @@ private theorem flatMap_pairs_getElem?_spec :
       rcases Nat.lt_or_ge j (2 * m) with hlt | hge
       · rw [List.getElem?_append_left (by rw [hlen]; exact hlt)] at hg
         obtain ⟨hjm, hEq⟩ := ih j g hg
-        exact ⟨by omega, hEq⟩
+        exact ⟨Nat.lt_trans hjm (by rw [Nat.mul_succ]; exact Nat.lt_add_of_pos_right Nat.zero_lt_two), hEq⟩
       · rw [List.getElem?_append_right (by rw [hlen]; exact hge), hlen] at hg
         let pair := [PNP.OracleCircuit.Gate.input m, PNP.OracleCircuit.Gate.neg (2 + 2 * m)]
-        have hj2 : j - 2 * m = 0 ∨ j - 2 * m = 1 := by
-          rcases Nat.lt_or_ge (j - 2 * m) 2 with h01 | hge2
-          · omega
-          · have hnone : pair[j - 2 * m]? = none := List.getElem?_eq_none (by dsimp only [pair]; omega)
-            change pair[j - 2 * m]? = some g at hg
-            rw [hnone] at hg; cases hg
-        rcases hj2 with hj0 | hj1
-        · have hj_eq : j = 2 * m := by omega
-          subst hj_eq
-          rw [Nat.sub_self] at hg
-          cases hg
-          exact ⟨by omega, by simp only [show (2 * m) % 2 = 0 by omega, show 2 * m / 2 = m by omega, ite_true]⟩
-        · have hj_eq : j = 2 * m + 1 := by omega
-          subst hj_eq
-          rw [show 2 * m + 1 - 2 * m = 1 by omega] at hg
-          cases hg
-          exact ⟨by omega, by simp only [show ¬ ((2 * m + 1) % 2 = 0) by omega,
-            show (2 * m + 1) / 2 = m by omega, ite_false]⟩
+        rcases Nat.lt_or_ge (j - 2 * m) 2 with h01 | hge2
+        · rcases Nat.eq_zero_or_pos (j - 2 * m) with hj0 | hj_pos
+          · have hj_eq : j = 2 * m := by clear * - hge hj0; omega
+            subst hj_eq; rw [Nat.sub_self] at hg; cases hg
+            refine ⟨by rw [Nat.mul_succ]; exact Nat.lt_add_of_pos_right Nat.zero_lt_two, ?_⟩
+            rw [Nat.mul_mod_right, Nat.mul_div_right _ Nat.zero_lt_two]; rfl
+          · have hj_eq : j = 2 * m + 1 := by clear * - hge h01 hj_pos; omega
+            subst hj_eq; rw [Nat.add_sub_cancel_left] at hg; cases hg
+            refine ⟨by rw [Nat.mul_succ]; exact Nat.add_lt_add_left (Nat.lt_succ_self 1) _, ?_⟩
+            rw [Nat.add_comm (2 * m) 1, Nat.add_mul_mod_self_left,
+              Nat.add_mul_div_left _ _ Nat.zero_lt_two, Nat.zero_add]; rfl
+        · have hnone : pair[j - 2 * m]? = none := List.getElem?_eq_none hge2
+          change pair[j - 2 * m]? = some g at hg
+          rw [hnone] at hg; cases hg
 
 private theorem interpPrefixGates_valid_opt (n i : Nat) (g : PNP.OracleCircuit.Gate) :
     let gs := interpPrefixGates n
@@ -1147,23 +1143,25 @@ private theorem interpBodyGatesAux_valid_opt {n : Nat} :
         cases ig <;> rfl
       rcases Nat.lt_or_ge j 4 with hj4 | hj4
       · rw [List.getElem?_append_left (by rw [hblk_len]; exact hj4)] at hg
-        rcases ig with w | ⟨l, r⟩ | ⟨l, r⟩
-        · have hw := interpWireIdx_lt w hg0
-          dsimp only [interpGateBlock] at hg
-          (rcases (show j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 by omega) with rfl | rfl | rfl | rfl <;>
-            cases hg <;> simp only [PNP.OracleCircuit.Gate.valid, decide_eq_true_eq]) <;> omega
-        · have hlr := Bool.and_eq_true _ _ |>.mp hg0
-          have hl := interpWireIdx_lt l hlr.1
-          have hr := interpWireIdx_lt r hlr.2
-          dsimp only [interpGateBlock] at hg
-          (rcases (show j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 by omega) with rfl | rfl | rfl | rfl <;>
-            cases hg <;> simp only [PNP.OracleCircuit.Gate.valid, decide_eq_true_eq]); omega
-        · have hlr := Bool.and_eq_true _ _ |>.mp hg0
-          have hl := interpWireIdx_lt l hlr.1
-          have hr := interpWireIdx_lt r hlr.2
-          dsimp only [interpGateBlock] at hg
-          (rcases (show j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 by omega) with rfl | rfl | rfl | rfl <;>
-            cases hg <;> simp only [PNP.OracleCircuit.Gate.valid, decide_eq_true_eq]) <;> omega
+        rcases j with _ | _ | _ | _ | _
+        · cases ig with
+          | not w => cases hg; exact decide_eq_true (interpWireIdx_lt w hg0)
+          | and _ _ => cases hg; rfl
+          | or l _ => cases hg; exact decide_eq_true (interpWireIdx_lt l (Bool.and_eq_true _ _ |>.mp hg0).1)
+        · cases ig with
+          | not _ | and _ _ => cases hg; rfl
+          | or _ r => cases hg; exact decide_eq_true (Nat.lt_succ_of_lt (interpWireIdx_lt r (Bool.and_eq_true _ _ |>.mp hg0).2))
+        · cases ig with
+          | not _ | and _ _ => cases hg; rfl
+          | or _ _ => cases hg; exact decide_eq_true ⟨Nat.lt_add_of_pos_right Nat.zero_lt_two, Nat.lt_succ_self _⟩
+        · cases ig with
+          | not _ => cases hg; exact decide_eq_true ⟨by clear * -; omega, by clear * -; omega⟩
+          | and l r =>
+              cases hg; have hlr := Bool.and_eq_true _ _ |>.mp hg0
+              exact decide_eq_true ⟨Nat.lt_of_lt_of_le (interpWireIdx_lt l hlr.1) (Nat.le_add_right _ 3),
+                Nat.lt_of_lt_of_le (interpWireIdx_lt r hlr.2) (Nat.le_add_right _ 3)⟩
+          | or _ _ => cases hg; exact decide_eq_true (Nat.lt_succ_self _)
+        · exact absurd hj4 (Nat.not_lt_of_le (Nat.le_add_left 4 _))
       · rw [List.getElem?_append_right (by rw [hblk_len]; exact hj4), hblk_len] at hg
         rw [show 2 + 2 * n + 4 * off + 4 = 2 + 2 * n + 4 * (off + 1) by omega] at hg
         have hrec := ih (off + 1) (j - 4) g (fun m hm => by
@@ -1242,24 +1240,26 @@ private theorem evalGates_prefix_values {n : Nat}
           vals ++ [z ⟨m, hm⟩, !(z ⟨m, hm⟩)] := by
         dsimp only [PNP.OracleCircuit.evalGates, PNP.OracleCircuit.Gate.eval, PNP.OracleCircuit.lookup]
         rw [List.getElem?_eq_getElem (by rw [List.length_ofFn]; exact hm), List.getElem_ofFn,
-          Option.getD_some, List.getElem?_append_right (by omega), hlen, Nat.sub_self,
+          Option.getD_some, List.getElem?_append_right (Nat.le_of_eq hlen), hlen, Nat.sub_self,
           List.getElem?_cons_zero, Option.getD_some, List.append_assoc, List.singleton_append]
       rw [heval2]
-      refine ⟨by rw [List.length_append, hlen, List.length_cons, List.length_cons, List.length_nil]; omega,
+      refine ⟨by rw [List.length_append, hlen, List.length_cons, List.length_cons, List.length_nil]; clear * -; omega,
         ?_, ?_, ?_⟩
-      · rw [PNP.OracleCircuit.lookup, List.getElem?_append_left (by omega)]; exact ih'.2.1
-      · rw [PNP.OracleCircuit.lookup, List.getElem?_append_left (by omega)]; exact ih'.2.2.1
+      · rw [PNP.OracleCircuit.lookup, List.getElem?_append_left (by clear * - hlen; omega)]
+        exact ih'.2.1
+      · rw [PNP.OracleCircuit.lookup, List.getElem?_append_left (by clear * - hlen; omega)]
+        exact ih'.2.2.1
       · intro v hv
         by_cases hvm : v < m
         · have hv' := ih'.2.2.2 v hvm
-          exact ⟨by rw [PNP.OracleCircuit.lookup, List.getElem?_append_left (by omega)]; exact hv'.1,
-            by rw [PNP.OracleCircuit.lookup, List.getElem?_append_left (by omega)]; exact hv'.2⟩
-        · have hveq : v = m := by omega
+          exact ⟨by rw [PNP.OracleCircuit.lookup, List.getElem?_append_left (by clear * - hlen hvm; omega)]; exact hv'.1,
+            by rw [PNP.OracleCircuit.lookup, List.getElem?_append_left (by clear * - hlen hvm; omega)]; exact hv'.2⟩
+        · have hveq : v = m := by clear * - hv hvm; omega
           subst hveq
           refine ⟨?_, ?_⟩ <;>
-            rw [PNP.OracleCircuit.lookup, List.getElem?_append_right (by omega), hlen]
+            rw [PNP.OracleCircuit.lookup, List.getElem?_append_right (by clear * - hlen; omega), hlen]
           · rw [Nat.sub_self]; rfl
-          · rw [show 2 + 2 * v + 1 - (2 + 2 * v) = 1 by omega]; rfl
+          · rw [Nat.add_sub_cancel_left]; rfl
 
 private theorem lookup_append_left {vals tail : List Bool} {idx : Nat} (h : idx < vals.length) :
     PNP.OracleCircuit.lookup (vals ++ tail) idx = PNP.OracleCircuit.lookup vals idx := by
@@ -1326,7 +1326,7 @@ private theorem evalGates_bodyAux {n : Nat}
             (List.ofFn z) (interpGateBlock n base g) vals =
             vals ++ [b0, b1, b2, g.eval z iv] := by
         have hw_eval := fun w (hw : w.valid iv.length = true) =>
-          interpWire_eval_eq_lookup z iv vals rfl (by omega) h0 h1 hlit hgate w hw
+          interpWire_eval_eq_lookup z iv vals rfl (Nat.le_of_eq hlen.symm) h0 h1 hlit hgate w hw
         have hlkp_add : ∀ (t : List Bool) (k : Nat),
             PNP.OracleCircuit.lookup (vals ++ t) (vals.length + k) =
               PNP.OracleCircuit.lookup t k := fun t k => by
@@ -1392,49 +1392,42 @@ private theorem evalGates_bodyAux {n : Nat}
       set iv' := iv ++ [g.eval z iv]
       have hiv'_len : iv'.length = iv.length + 1 := List.length_append ..
       have hlen' : vals'.length = 2 + 2 * n + 4 * iv'.length := by
-        rw [List.length_append, hlen, hiv'_len]; dsimp only [List.length_cons, List.length_nil]; omega
+        rw [List.length_append, hlen, hiv'_len]; dsimp only [List.length_cons, List.length_nil]
+        clear * -; omega
       have h0' : PNP.OracleCircuit.lookup vals' 0 = false := by
-        rw [← h0]; exact lookup_append_left (by omega)
+        rw [← h0]; exact lookup_append_left (by clear * - hlen; omega)
       have h1' : PNP.OracleCircuit.lookup vals' 1 = true := by
-        rw [← h1]; exact lookup_append_left (by omega)
+        rw [← h1]; exact lookup_append_left (by clear * - hlen; omega)
       have hlit' : ∀ v : Fin n,
           PNP.OracleCircuit.lookup vals' (2 + 2 * v.val) = z v ∧
           PNP.OracleCircuit.lookup vals' (2 + 2 * v.val + 1) = !(z v) := fun v => by
-        have hvv := hlit v; have := v.isLt
-        exact ⟨by rw [← hvv.1]; exact lookup_append_left (by omega),
-          by rw [← hvv.2]; exact lookup_append_left (by omega)⟩
+        have hvv := hlit v; have hv := v.isLt
+        exact ⟨by rw [← hvv.1]; exact lookup_append_left (by clear * - hlen hv; omega),
+          by rw [← hvv.2]; exact lookup_append_left (by clear * - hlen hv; omega)⟩
       have hgate' : ∀ j : Nat, j < iv'.length →
-          PNP.OracleCircuit.lookup vals' (2 + 2 * n + 4 * j + 3) = iv'.getD j false := by
-        intro j hj
+          PNP.OracleCircuit.lookup vals' (2 + 2 * n + 4 * j + 3) = iv'.getD j false := fun j hj => by
         by_cases hjm : j < iv.length
-        · rw [lookup_append_left (by omega), hgate j hjm, List.getD_eq_getElem?_getD,
-            List.getD_eq_getElem?_getD, List.getElem?_append_left hjm]
-        · have hjeq : j = iv.length := by omega
+        · rw [lookup_append_left (by clear * - hlen hjm; omega), hgate j hjm,
+            List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_left hjm]
+        · have hjeq : j = iv.length := by clear * - hj hiv'_len hjm; omega
           subst hjeq
-          rw [PNP.OracleCircuit.lookup, List.getElem?_append_right (by omega), hlen,
-            show 2 + 2 * n + 4 * iv.length + 3 - (2 + 2 * n + 4 * iv.length) = 3 by omega,
-            List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]
+          rw [PNP.OracleCircuit.lookup, List.getElem?_append_right (Nat.le_trans (Nat.le_of_eq hlen) (Nat.le_add_right _ 3)),
+            hlen, Nat.add_sub_cancel_left, List.getD_eq_getElem?_getD,
+            List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]
           rfl
-      have hgs' : ∀ (m : Nat) (hm : m < gs.length), gs[m].valid (iv'.length + m) = true := by
-        intro m hm
+      have hgs' : ∀ (m : Nat) (hm : m < gs.length), gs[m].valid (iv'.length + m) = true := fun m hm => by
         have := hgs (m + 1) (Nat.succ_lt_succ hm)
-        rwa [show iv.length + (m + 1) = iv'.length + m by rw [hiv'_len]; omega] at this
+        rwa [show iv.length + (m + 1) = iv'.length + m by rw [hiv'_len]; clear * -; omega] at this
       have ih_res := ih iv' vals' hgs' hlen' h0' h1' hlit' hgate'
-      have heq_base : 2 + 2 * n + 4 * iv'.length = base + 4 := by rw [hiv'_len]; omega
+      have heq_base : 2 + 2 * n + 4 * iv'.length = base + 4 := by rw [hiv'_len]; dsimp only [base]; clear * -; omega
       dsimp only [interpBodyGatesAux, PNP.BoundedDepthFregeAndInterpolation.evalInterpGates]
       rw [PNP.OracleCircuit.evalGates_append, hblk, List.foldl_cons]
       have ih_len : (PNP.OracleCircuit.evalGates PNP.ConstructiveKarpLipton.emptyOracle
           (List.ofFn z) (interpBodyGatesAux n (base + 4) gs) vals').length =
           2 + 2 * n + 4 * (iv.length + (g :: gs).length) := by
-        have := ih_res.1
-        rw [heq_base, hiv'_len] at this
-        rw [this, List.length_cons]
-        omega
-      refine ⟨ih_len, ?_, ?_, ?_, fun j hj => ?_⟩
-      · rw [← heq_base]; exact ih_res.2.1
-      · rw [← heq_base]; exact ih_res.2.2.1
-      · rw [← heq_base]; exact ih_res.2.2.2.1
-      · rw [← heq_base]; exact ih_res.2.2.2.2 j (by rw [hiv'_len]; rw [List.length_cons] at hj; omega)
+        have hlen_res := ih_res.1; rw [heq_base, hiv'_len] at hlen_res; rw [hlen_res, List.length_cons]; clear * -; omega
+      refine ⟨ih_len, heq_base ▸ ih_res.2.1, heq_base ▸ ih_res.2.2.1, heq_base ▸ ih_res.2.2.2.1,
+        fun j hj => heq_base ▸ ih_res.2.2.2.2 j (by rw [hiv'_len]; rw [List.length_cons] at hj; clear * - hj; omega)⟩
 
 theorem interpToOracleCircuit_eval {n : Nat}
     {D : PNP.BoundedDepthFregeAndInterpolation.InterpCircuit n}
@@ -1485,8 +1478,8 @@ theorem interpToOracleCircuit_eval {n : Nat}
       (PNP.OracleCircuit.evalGates PNP.ConstructiveKarpLipton.emptyOracle (List.ofFn z)
         [PNP.OracleCircuit.Gate.conj (interpWireIdx n D.output) (interpWireIdx n D.output)] vals₁)
       (2 + 2 * n + 4 * D.gates.length) = D.output.eval z iv₁
-  rw [hstep, PNP.OracleCircuit.lookup, List.getElem?_append_right (by omega), hlen₁, Nat.sub_self,
-    List.getElem?_cons_zero, Option.getD_some]
+  rw [hstep, PNP.OracleCircuit.lookup, List.getElem?_append_right (Nat.le_of_eq hlen₁), hlen₁,
+    Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
   exact hout_eval.symm
 
 def isPureOracleGate : PNP.OracleCircuit.Gate → Bool
@@ -1497,22 +1490,16 @@ private theorem encodeGate_pure_length_le {vc pred : Nat}
     {g : PNP.OracleCircuit.Gate} (hp : isPureOracleGate g = true) (hv : g.valid vc pred = true) :
     (PNP.OracleCircuit.encodeGate g).length ≤ 5 + vc + 2 * pred := by
   cases g with
-  | falsum | verum => dsimp only [PNP.OracleCircuit.encodeGate, List.length_cons, List.length_nil]; omega
+  | falsum | verum => dsimp only [PNP.OracleCircuit.encodeGate, List.length_cons, List.length_nil]; clear * -; omega
   | input idx =>
       have hi : idx < vc := of_decide_eq_true hv
-      simp only [PNP.OracleCircuit.encodeGate, List.length_append, List.length_cons,
-        List.length_nil, PNP.OracleCircuit.unary_length]
-      omega
+      simp only [PNP.OracleCircuit.encodeGate, List.length_append, List.length_cons, List.length_nil, PNP.OracleCircuit.unary_length]; clear * - hi; omega
   | neg s =>
       have hs : s < pred := of_decide_eq_true hv
-      simp only [PNP.OracleCircuit.encodeGate, List.length_append, List.length_cons,
-        List.length_nil, PNP.OracleCircuit.unary_length]
-      omega
+      simp only [PNP.OracleCircuit.encodeGate, List.length_append, List.length_cons, List.length_nil, PNP.OracleCircuit.unary_length]; clear * - hs; omega
   | conj l r =>
       have hlr : l < pred ∧ r < pred := of_decide_eq_true hv
-      simp only [PNP.OracleCircuit.encodeGate, List.length_append, List.length_cons,
-        List.length_nil, PNP.OracleCircuit.unary_length]
-      omega
+      simp only [PNP.OracleCircuit.encodeGate, List.length_append, List.length_cons, List.length_nil, PNP.OracleCircuit.unary_length]; clear * - hlr; omega
   | oracle _ => cases hp
 
 private theorem encodeGates_pure_length_le_wf (vc off : Nat)
@@ -1579,11 +1566,13 @@ theorem encode_interpToOracleCircuit_length_le {n : Nat}
   have henc := encodeGates_pure_length_le_wf n 0 (interpToOracleCircuit n D).gates hpure
     (fun i hi => by have := hwf.2 ⟨i, hi⟩; rw [Nat.zero_add]; exact this)
   set M := n + D.size + 1
-  have hM1 : 1 ≤ M := by omega
+  have hM1 : 1 ≤ M := by clear * -; omega
   have hL : (interpToOracleCircuit n D).gates.length ≤ 4 * M := by
-    dsimp only [M, PNP.BoundedDepthFregeAndInterpolation.InterpCircuit.size] at *; omega
+    dsimp only [M, PNP.BoundedDepthFregeAndInterpolation.InterpCircuit.size] at *
+    clear * - hlen; omega
   have h5 : 5 + n + 2 * (0 + (interpToOracleCircuit n D).gates.length) ≤ 13 * M := by
-    dsimp only [M, PNP.BoundedDepthFregeAndInterpolation.InterpCircuit.size] at *; omega
+    dsimp only [M, PNP.BoundedDepthFregeAndInterpolation.InterpCircuit.size] at *
+    clear * - hlen; omega
   have henc' : (PNP.OracleCircuit.encodeGates (interpToOracleCircuit n D).gates).length ≤
       52 * M ^ 2 := by
     calc (PNP.OracleCircuit.encodeGates (interpToOracleCircuit n D).gates).length
@@ -1599,14 +1588,11 @@ theorem encode_interpToOracleCircuit_length_le {n : Nat}
     dsimp only [PNP.OracleCircuit.encode, interpToOracleCircuit]
     simp only [List.length_append, PNP.OracleCircuit.unary_length, Nat.add_assoc]
   rw [hhdr]
-  have hnM : n + 1 ≤ M := by dsimp only [M]; omega
+  have hnM : n + 1 ≤ M := by dsimp only [M]; clear * -; omega
   have hoM : (2 + 2 * n + 4 * D.gates.length) + 1 ≤ 4 * M := by
-    dsimp only [M, PNP.BoundedDepthFregeAndInterpolation.InterpCircuit.size]; omega
-  have hMM : M ≤ M ^ 2 := by
-    calc M = 1 * M := (Nat.one_mul M).symm
-      _ ≤ M * M := Nat.mul_le_mul_right M hM1
-      _ = M ^ 2 := (Nat.pow_two M).symm
-  omega
+    dsimp only [M, PNP.BoundedDepthFregeAndInterpolation.InterpCircuit.size]; clear * -; omega
+  have hMM : M ≤ M ^ 2 := Nat.le_self_pow (Nat.succ_ne_zero 1) M
+  clear * - henc' hL hnM hoM hMM; omega
 
 /-- A commitment pair whose verifiers are explicit **depth-≤-3 `TC⁰` circuits** and whose
 computational hiding resists all polynomial-size **`OracleCircuit.Circuit` distinguishers (`P/poly`)**.
@@ -1705,15 +1691,10 @@ def TC0Depth3CommitmentPair.toCryptoCommitmentPair
         calc (n + D.size + 1) ^ 2
             ≤ ((c + 2) * (n + 1) ^ (k + 1)) ^ 2 := Nat.pow_le_pow_left h1 2
           _ = (c + 2) ^ 2 * (n + 1) ^ (2 * k + 2) := by
-              rw [Nat.mul_pow, ← Nat.pow_mul]
-              have : (k + 1) * 2 = 2 * k + 2 := by omega
-              rw [this]
+              rw [Nat.mul_pow, ← Nat.pow_mul, Nat.add_mul, Nat.one_mul, Nat.mul_comm k 2]
       have hfin : (PNP.OracleCircuit.encode (interpToOracleCircuit n D)).length ≤
-          72 * (c + 2) ^ 2 * (n + 1) ^ (2 * k + 2) := by
-        calc (PNP.OracleCircuit.encode (interpToOracleCircuit n D)).length
-            ≤ 72 * (n + D.size + 1) ^ 2 := hlen
-          _ ≤ 72 * ((c + 2) ^ 2 * (n + 1) ^ (2 * k + 2)) := Nat.mul_le_mul_left 72 hsq
-          _ = 72 * (c + 2) ^ 2 * (n + 1) ^ (2 * k + 2) := (Nat.mul_assoc _ _ _).symm
+          72 * (c + 2) ^ 2 * (n + 1) ^ (2 * k + 2) :=
+        Nat.le_trans hlen (Nat.mul_assoc 72 ((c + 2) ^ 2) _ ▸ Nat.mul_le_mul_left 72 hsq)
       exact Nat.not_le_of_gt hD_oracle hfin
 
 /-- **Bridge 1 (Chokepoint 2B ↔ Chokepoint 3 Unified Dichotomy):**

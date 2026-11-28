@@ -3,36 +3,31 @@ import PNP.BoundedAcceptance
 import PNP.OracleCircuitBounds
 import PNP.OracleTapeMachine
 
-/-! Primitive-recursive circuit-closure baseline oracle `bstar` (`B*`, Issue `#63`),
+/-! Primitive-recursive circuit-closure oracle `bstar` (`B*`),
 constructed via a 1D bitset history indexed by the length-monotone dyadic rank
 `HFSWordTable.wordRank`, together with deterministic fuel persistence for
 `OracleTapeMachine.evalCode` and short-query congruence for `satBool`. -/
 namespace PNP.CircuitClosureOracle
 open PNP.OracleCircuit PNP.OracleTapeMachine PNP.HFSWordTable
-set_option maxHeartbeats 1600000
 
-theorem run_halted (p : Program) (A : Word → Bool) :
-    ∀ (t : Nat) (s : Config) (b : Option Bool), machine p s = .halt b → run p A t s = s
-  | 0, _, _, _ => rfl
-  | _ + 1, _, _, hm => by simp [run, hm]
+theorem run_halted (p : Program) (A : Word → Bool) (t : Nat) (s : Config) (b : Option Bool)
+    (hm : machine p s = .halt b) : run p A t s = s := by
+  cases t with | zero => rfl | succ _ => simp [run, hm]
 
-theorem run_add (p : Program) (A : Word → Bool) :
-    ∀ (t u : Nat) (s : Config), run p A (t + u) s = run p A u (run p A t s)
-  | 0, _, _ => by simp [run]
-  | t + 1, u, s => by
+theorem run_add (p : Program) (A : Word → Bool) (t u : Nat) (s : Config) :
+    run p A (t + u) s = run p A u (run p A t s) := by
+  induction t generalizing s with
+  | zero => simp [run]
+  | succ t ih =>
     cases hm : machine p s with
-    | halt b =>
-      rw [Nat.succ_add, run_halted p A (t + u + 1) s b hm,
-        run_halted p A (t + 1) s b hm, run_halted p A u s b hm]
-    | step d => simpa only [Nat.succ_add, run, hm] using run_add p A t u d
-    | query q next => simpa only [Nat.succ_add, run, hm] using run_add p A t u (next (A q))
+    | halt b => rw [Nat.succ_add, run_halted p A _ s b hm, run_halted p A _ s b hm, run_halted p A u s b hm]
+    | step d => simp only [Nat.succ_add, run, hm]; exact ih d
+    | query q next => simp only [Nat.succ_add, run, hm]; exact ih (next (A q))
 
 theorem evalCode_mono {e : Nat} {A : Word → Bool} {x : Word} {t₁ t₂ : Nat} {b : Bool}
-    (hle : t₁ ≤ t₂) (h₁ : evalCode e A x t₁ = some b) :
-    evalCode e A x t₂ = some b := by
+    (hle : t₁ ≤ t₂) (h₁ : evalCode e A x t₁ = some b) : evalCode e A x t₂ = some b := by
   obtain ⟨u, rfl⟩ := Nat.exists_eq_add_of_le hle
-  unfold evalCode OracleTapeMachine.evaluate OracleFuel.output at h₁ ⊢
-  rw [run_add]
+  unfold evalCode OracleTapeMachine.evaluate OracleFuel.output at h₁ ⊢; rw [run_add]
   cases hm : machine (decodeProgram e) (run (decodeProgram e) A t₁ (initial x)) with
   | halt ob => rw [hm] at h₁; rwa [run_halted _ A u _ ob hm, hm]
   | step _ | query _ _ => rw [hm] at h₁; contradiction
@@ -47,26 +42,25 @@ private def ofBits : Word → Nat
   | [] => 0
   | b :: bs => (if b then 1 else 0) + 2 * ofBits bs
 
-private theorem ofBits_lt_pow : ∀ z : Word, ofBits z < 2 ^ z.length
-  | [] => Nat.zero_lt_one
-  | b :: bs => by
+private theorem ofBits_lt_pow (z : Word) : ofBits z < 2 ^ z.length := by
+  induction z with
+  | nil => exact Nat.zero_lt_one
+  | cons b bs ih =>
     have h2 : 2 * ofBits bs + 1 < 2 ^ bs.length * 2 := by
-      rw [Nat.two_mul, Nat.mul_two, Nat.add_assoc]
-      exact Nat.add_lt_add_of_lt_of_le (ofBits_lt_pow bs) (Nat.succ_le_of_lt (ofBits_lt_pow bs))
-    rw [List.length_cons, Nat.pow_succ, ofBits]
-    cases b
+      rw [Nat.two_mul, Nat.mul_two, Nat.add_assoc]; exact Nat.add_lt_add_of_lt_of_le ih (Nat.succ_le_of_lt ih)
+    rw [List.length_cons, Nat.pow_succ, ofBits]; cases b
     · simpa only [Bool.false_eq_true, ↓reduceIte, Nat.zero_add] using Nat.lt_trans (Nat.lt_succ_self _) h2
     · simpa only [↓reduceIte, Nat.add_comm 1] using h2
 
-private theorem bits_ofBits : ∀ z : Word, FreshBlock.bits z.length (ofBits z) = z
-  | [] => rfl
-  | b :: bs => by
-    simp only [FreshBlock.bits, List.length_cons, List.range_succ_eq_map, List.map_cons, List.map_map]
-    congr 1
+private theorem bits_ofBits (z : Word) : FreshBlock.bits z.length (ofBits z) = z := by
+  induction z with
+  | nil => rfl
+  | cons b bs ih =>
+    simp only [FreshBlock.bits, List.length_cons, List.range_succ_eq_map, List.map_cons, List.map_map]; congr 1
     · cases b <;> simp [ofBits]
-    · refine (List.map_congr_left fun i _ => ?_).trans (bits_ofBits bs)
-      simp only [Function.comp_apply, ofBits]
-      cases b <;> simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_add, Nat.testBit_succ]
+    · refine (List.map_congr_left fun i _ => ?_).trans ih
+      simp only [Function.comp_apply, ofBits, Nat.testBit_succ]
+      cases b <;> simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_add]
       · rw [Nat.mul_div_right _ Nat.zero_lt_two]
       · rw [Nat.add_mul_div_left _ _ Nat.zero_lt_two, Nat.zero_add]
 
@@ -74,12 +68,9 @@ private theorem bits_ofBits : ∀ z : Word, FreshBlock.bits z.length (ofBits z) 
 def satBool (A : Word → Bool) (xs : Word) : Bool :=
   match OracleCircuit.parse xs with
   | none => false
-  | some c =>
-    (List.range (2 ^ c.varCount)).any fun j =>
-      OracleCircuit.evaluate A c (FreshBlock.bits c.varCount j)
+  | some c => (List.range (2 ^ c.varCount)).any fun j => OracleCircuit.evaluate A c (FreshBlock.bits c.varCount j)
 
-theorem satBool_iff_sat (A : Word → Bool) (xs : Word) :
-    satBool A xs = true ↔ OracleCircuit.Sat A xs := by
+theorem satBool_iff_sat (A : Word → Bool) (xs : Word) : satBool A xs = true ↔ OracleCircuit.Sat A xs := by
   unfold satBool OracleCircuit.Sat OracleCircuit.Satisfiable
   cases hp : OracleCircuit.parse xs with
   | none => simp
@@ -88,9 +79,8 @@ theorem satBool_iff_sat (A : Word → Bool) (xs : Word) :
     exact ⟨by rintro ⟨j, _, hev⟩; exact ⟨c, rfl, _, FreshBlock.bits_length _ _, hev⟩,
       by rintro ⟨_, hc, z, hz, hev⟩; cases hc; rw [← hz]; exact ⟨ofBits z, ofBits_lt_pow z, (congrArg (OracleCircuit.evaluate A c) (bits_ofBits z)).trans hev⟩⟩
 
-theorem oracle_argument_length_lt {xs : Word} {c : Circuit}
-    (hp : OracleCircuit.parse xs = some c) {sources : List Nat}
-    (h : Gate.oracle sources ∈ c.gates) : sources.length < xs.length := by
+theorem oracle_argument_length_lt {xs : Word} {c : Circuit} (hp : OracleCircuit.parse xs = some c)
+    {sources : List Nat} (h : Gate.oracle sources ∈ c.gates) : sources.length < xs.length := by
   rw [OracleCircuit.parse_sound xs c hp]
   have hg := OracleCircuit.gate_length_le_encodeGates (.oracle sources) c.gates h
   simp only [encodeGate, List.length_append, unary_length] at hg
@@ -98,30 +88,24 @@ theorem oracle_argument_length_lt {xs : Word} {c : Circuit}
   exact Nat.lt_of_lt_of_le (Nat.lt_succ_self sources.length)
     (Nat.le_trans (Nat.le_add_left _ _) (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_trans hg (Nat.le_add_left _ _))))
 
-theorem evalGates_congr_short {A B : Word → Bool} (z : Word) :
-    ∀ (gs : List Gate) (vs : Word) {L : Nat},
-      (∀ sources, Gate.oracle sources ∈ gs → sources.length < L) →
-      (∀ q : Word, q.length < L → A q = B q) →
-      evalGates A z gs vs = evalGates B z gs vs
-  | [], _, _, _, _ => rfl
-  | g :: gs, vs, _, hgs, hAB => by
+theorem evalGates_congr_short {A B : Word → Bool} (z : Word) (gs : List Gate) (vs : Word) {L : Nat}
+    (hgs : ∀ sources, Gate.oracle sources ∈ gs → sources.length < L)
+    (hAB : ∀ q : Word, q.length < L → A q = B q) : evalGates A z gs vs = evalGates B z gs vs := by
+  induction gs generalizing vs with
+  | nil => rfl
+  | cons g gs ih =>
     have hg : g.eval A z vs = g.eval B z vs := by
       cases g with
-      | oracle sources =>
-        simpa [Gate.eval] using hAB _ (by simpa using hgs sources List.mem_cons_self)
+      | oracle sources => simpa [Gate.eval] using hAB _ (by simpa using hgs sources List.mem_cons_self)
       | _ => rfl
-    simpa only [evalGates, hg] using
-      evalGates_congr_short z gs _ (fun s hs => hgs s (List.mem_cons_of_mem _ hs)) hAB
+    simpa only [evalGates, hg] using ih _ fun s hs => hgs s (List.mem_cons_of_mem _ hs)
 
 theorem satBool_congr_short {A B : Word → Bool} {xs : Word}
-    (hAB : ∀ q : Word, q.length < xs.length → A q = B q) :
-    satBool A xs = satBool B xs := by
-  unfold satBool
-  cases hp : OracleCircuit.parse xs with
+    (hAB : ∀ q : Word, q.length < xs.length → A q = B q) : satBool A xs = satBool B xs := by
+  unfold satBool; cases hp : OracleCircuit.parse xs with
   | none => rfl
   | some c =>
-    dsimp only
-    congr 1; funext j
+    dsimp only; congr 1; funext j
     exact congrArg (fun vs => OracleCircuit.lookup vs c.output)
       (evalGates_congr_short _ c.gates [] (fun _ hs => oracle_argument_length_lt hp hs) hAB)
 
@@ -129,19 +113,13 @@ private abbrev GateT := Nat × (Nat × (Nat × List Nat))
 private abbrev CircuitT := Nat × (List GateT × Nat)
 
 private def ofGate : Gate → GateT
-  | .falsum => (0, 0, 0, [])
-  | .verum => (1, 0, 0, [])
-  | .input i => (2, i, 0, [])
-  | .neg i => (3, i, 0, [])
-  | .conj i j => (4, i, j, [])
-  | .oracle is => (5, 0, 0, is)
+  | .falsum => (0, 0, 0, []) | .verum => (1, 0, 0, []) | .input i => (2, i, 0, [])
+  | .neg i => (3, i, 0, []) | .conj i j => (4, i, j, []) | .oracle is => (5, 0, 0, is)
 
 private def ofCircuit (c : Circuit) : CircuitT := (c.varCount, c.gates.map ofGate, c.output)
 
-private def iterParse {α : Type*} (step : Word → Option (α × Word)) (n : Nat) (xs : Word) :
-    Option (List α × Word) :=
-  ((fun st : Option (List α × Word) =>
-    st.bind fun p => (step p.2).map fun q => (p.1 ++ [q.1], q.2))^[n]) (some ([], xs))
+private def iterParse {α : Type*} (step : Word → Option (α × Word)) (n : Nat) (xs : Word) : Option (List α × Word) :=
+  ((fun st : Option (List α × Word) => st.bind fun p => (step p.2).map fun q => (p.1 ++ [q.1], q.2))^[n]) (some ([], xs))
 
 section PrimrecCCO
 open Primrec
@@ -152,33 +130,23 @@ private theorem iterParse_primrec {α : Type*} [Primcodable α] {step : Word →
     ((option_bind Primrec.id (option_map (hs.comp (snd.comp snd))
       ((list_append.comp (fst.comp (snd.comp fst)) (list_cons.comp (fst.comp snd) (const []))).pair (snd.comp snd)).to₂).to₂).comp snd).to₂
 
-private theorem iterParse_spec {α β : Type*} (step : Word → Option (α × Word))
-    (orig : Word → Option (β × Word)) (f : β → α)
-    (heq : ∀ xs, step xs = (orig xs).map fun p => (f p.1, p.2))
-    (recP : Nat → Word → Option (List β × Word))
-    (h0 : ∀ xs, recP 0 xs = some ([], xs))
-    (hS : ∀ n xs, recP (n + 1) xs = (orig xs).bind fun p =>
-      (recP n p.2).map fun q => (p.1 :: q.1, q.2)) (n : Nat) (xs : Word) :
-    iterParse step n xs = (recP n xs).map fun r => (r.1.map f, r.2) := by
+private theorem iterParse_spec {α β : Type*} (step : Word → Option (α × Word)) (orig : Word → Option (β × Word))
+    (f : β → α) (heq : ∀ xs, step xs = (orig xs).map fun p => (f p.1, p.2))
+    (recP : Nat → Word → Option (List β × Word)) (h0 : ∀ xs, recP 0 xs = some ([], xs))
+    (hS : ∀ n xs, recP (n + 1) xs = (orig xs).bind fun p => (recP n p.2).map fun q => (p.1 :: q.1, q.2))
+    (n : Nat) (xs : Word) : iterParse step n xs = (recP n xs).map fun r => (r.1.map f, r.2) := by
   let F (st : Option (List α × Word)) := st.bind fun p => (step p.2).map fun q => (p.1 ++ [q.1], q.2)
   have hnone : ∀ k, F^[k] none = none := fun k => by
-    induction k with
-    | zero => rfl
-    | succ k ih => simp [Function.iterate_succ_apply, F, ih]
+    induction k with | zero => rfl | succ k ih => simp [Function.iterate_succ_apply, F, ih]
   suffices ∀ k acc ys, F^[k] (some (acc, ys)) = (recP k ys).map fun r => (acc ++ r.1.map f, r.2) by
     simpa [iterParse, F] using this n [] xs
   intro k; induction k with
   | zero => intro acc ys; simp [h0]
   | succ k ih =>
-    intro acc ys
-    rw [Function.iterate_succ_apply, hS]
-    dsimp only [F]
-    rw [Option.bind_some, heq ys]
+    intro acc ys; rw [Function.iterate_succ_apply, hS]; dsimp only [F]; rw [Option.bind_some, heq ys]
     rcases orig ys with _ | ⟨b, tail⟩
     · simpa [F] using hnone k
-    · simp only [Option.map_some, Option.bind_some]
-      rw [ih (acc ++ [f b]) tail]
-      cases recP k tail <;> simp [List.append_assoc]
+    · simp only [Option.map_some, Option.bind_some]; rw [ih (acc ++ [f b]) tail]; cases recP k tail <;> simp [List.append_assoc]
 
 private theorem parseFields_primrec : Primrec₂ parseFields :=
   Primrec₂.of_eq (iterParse_primrec BoundedAcceptance.parseUnary_primrec) fun n xs => by
@@ -198,26 +166,22 @@ private def parseGateT (xs : Word) : Option (GateT × Word) :=
     (parseUnary (xs.drop 3)).bind fun q1 => (parseFields q1.1 q1.2).map fun q2 => ((5, 0, 0, q2.1), q2.2)
   else none
 
-private theorem parseGateT_eq (xs : Word) :
-    parseGateT xs = (parseGate xs).map fun p => (ofGate p.1, p.2) := by
+private theorem parseGateT_eq (xs : Word) : parseGateT xs = (parseGate xs).map fun p => (ofGate p.1, p.2) := by
   rcases xs with _ | ⟨b0, _ | ⟨b1, _ | ⟨b2, rest⟩⟩⟩
   · rfl
   · cases b0 <;> rfl
   · cases b0 <;> cases b1 <;> rfl
-  · simp only [parseGateT, parseGate, List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero]
+  · delta parseGateT parseGate
+    simp only [List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero]
     cases b0 <;> cases b1 <;> cases b2 <;> try rfl
-    · simp only [↓reduceIte, Bool.false_eq_true, Bool.true_eq_false, List.cons.injEq, and_false, false_and, and_self]
-      rcases parseUnary rest with _ | ⟨_, _⟩ <;> rfl
-    · simp only [↓reduceIte, Bool.true_eq_false, List.cons.injEq, and_false, false_and, and_self]
-      rcases parseUnary rest with _ | ⟨_, _⟩ <;> rfl
-    · simp only [↓reduceIte, Bool.false_eq_true, Bool.true_eq_false, List.cons.injEq, and_false, false_and, and_self]
+    · (conv_lhs => whnf); (conv_rhs => arg 2; whnf); rcases parseUnary rest with _ | ⟨_, _⟩ <;> rfl
+    · (conv_lhs => whnf); (conv_rhs => arg 2; whnf); rcases parseUnary rest with _ | ⟨_, _⟩ <;> rfl
+    · (conv_lhs => whnf); (conv_rhs => arg 2; whnf)
       rcases parseUnary rest with _ | ⟨_, r1⟩; · rfl
-      dsimp only [Option.bind_some, Bind.bind, Option.bind]
-      rcases parseUnary r1 with _ | ⟨_, _⟩ <;> rfl
-    · simp only [↓reduceIte, Bool.true_eq_false, List.cons.injEq, and_false, false_and, and_self]
+      dsimp only [Option.bind_some, Bind.bind, Option.bind]; rcases parseUnary r1 with _ | ⟨_, _⟩ <;> rfl
+    · (conv_lhs => whnf); (conv_rhs => arg 2; whnf)
       rcases parseUnary rest with _ | ⟨i, r1⟩; · rfl
-      dsimp only [Option.bind_some, Bind.bind, Option.bind]
-      rcases parseFields i r1 with _ | ⟨_, _⟩ <;> rfl
+      dsimp only [Option.bind_some, Bind.bind, Option.bind]; rcases parseFields i r1 with _ | ⟨_, _⟩ <;> rfl
 
 private theorem parseGateT_primrec : Primrec parseGateT := by
   have mkG : Primrec (fun t : (Nat × Nat) × (Nat × List Nat) => (t.1.1, t.1.2, t.2.1, t.2.2)) :=
@@ -235,36 +199,27 @@ private theorem parseGateT_primrec : Primrec parseGateT := by
     (Primrec.ite (Primrec.eq.comp htake (const [false, true, false])) (hb 2) (Primrec.ite (Primrec.eq.comp htake (const [false, true, true])) (hb 3)
     (Primrec.ite (Primrec.eq.comp htake (const [true, false, false])) hb4 (Primrec.ite (Primrec.eq.comp htake (const [true, false, true])) hb5 (const none))))))
 
-private def parseGatesT (n : Nat) (xs : Word) : Option (List GateT × Word) :=
-  iterParse parseGateT n xs
+private def parseGatesT (n : Nat) (xs : Word) : Option (List GateT × Word) := iterParse parseGateT n xs
 
 private theorem parseGatesT_eq (n : Nat) (xs : Word) :
     parseGatesT n xs = (parseGates n xs).map fun r => (r.1.map ofGate, r.2) :=
   iterParse_spec parseGateT parseGate ofGate parseGateT_eq parseGates (fun _ => rfl)
     (fun _ w => by simp only [parseGates, Option.bind_eq_bind]; cases parseGate w <;> simp [Option.map_eq_bind]) n xs
 
-private theorem parseGatesT_primrec : Primrec₂ parseGatesT :=
-  iterParse_primrec parseGateT_primrec
+private theorem parseGatesT_primrec : Primrec₂ parseGatesT := iterParse_primrec parseGateT_primrec
 
 private def gateValidT (vc pr : Nat) (g : GateT) : Bool :=
-  if g.1 = 0 ∨ g.1 = 1 then true
-  else if g.1 = 2 then decide (g.2.1 < vc)
-  else if g.1 = 3 then decide (g.2.1 < pr)
-  else if g.1 = 4 then decide (g.2.1 < pr ∧ g.2.2.1 < pr)
+  if g.1 = 0 ∨ g.1 = 1 then true else if g.1 = 2 then decide (g.2.1 < vc)
+  else if g.1 = 3 then decide (g.2.1 < pr) else if g.1 = 4 then decide (g.2.1 < pr ∧ g.2.2.1 < pr)
   else decide (∀ k < g.2.2.2.length, g.2.2.2.getD k 0 < pr)
 
-private theorem gateValidT_ofGate (vc pr : Nat) (g : Gate) :
-    gateValidT vc pr (ofGate g) = g.valid vc pr := by
+private theorem gateValidT_ofGate (vc pr : Nat) (g : Gate) : gateValidT vc pr (ofGate g) = g.valid vc pr := by
   cases g with
   | falsum | verum => rfl
   | input _ | neg _ | conj _ _ => dsimp [gateValidT, ofGate, Gate.valid]
   | oracle is =>
-    dsimp [gateValidT, ofGate, Gate.valid]
-    apply Bool.eq_iff_iff.mpr
-    simp only [decide_eq_true_eq, List.all_eq_true]
-    exact ⟨fun h x hx => by
-      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hx
-      simpa [List.getD_eq_getElem?_getD, hk] using h k hk,
+    dsimp [gateValidT, ofGate, Gate.valid]; apply Bool.eq_iff_iff.mpr; simp only [decide_eq_true_eq, List.all_eq_true]
+    exact ⟨fun h x hx => by obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hx; simpa [List.getD_eq_getElem?_getD, hk] using h k hk,
       fun h k hk => by simpa [List.getD_eq_getElem?_getD, hk] using h is[k] (List.getElem_mem hk)⟩
 
 private theorem gateValidT_primrec : Primrec (fun t : Nat × (Nat × GateT) => gateValidT t.1 t.2.1 t.2.2) := by
@@ -273,8 +228,7 @@ private theorem gateValidT_primrec : Primrec (fun t : Nat × (Nat × GateT) => g
   have p_j := fst.comp (snd.comp (snd.comp p_g)); have p_is := snd.comp (snd.comp (snd.comp p_g))
   have p_pr : Primrec (fun t : Nat × (Nat × GateT) => t.2.1) := fst.comp snd
   have hall : Primrec (fun p : Nat × List Nat => decide (∀ k < p.2.length, p.2.getD k 0 < p.1)) :=
-    (PrimrecPred.forall_lt' (list_length.comp snd)
-      (PrimrecRel.mk (nat_lt.comp ((list_getD 0).comp (snd.comp fst) snd) (fst.comp fst)))).decide
+    (PrimrecPred.forall_lt' (list_length.comp snd) (PrimrecRel.mk (nat_lt.comp ((list_getD 0).comp (snd.comp fst) snd) (fst.comp fst)))).decide
   exact (Primrec.ite ((Primrec.eq.comp p_tag (const 0)).or (Primrec.eq.comp p_tag (const 1))) (const true)
     (Primrec.ite (Primrec.eq.comp p_tag (const 2)) (nat_lt.comp p_i fst).decide
     (Primrec.ite (Primrec.eq.comp p_tag (const 3)) (nat_lt.comp p_i p_pr).decide
@@ -282,12 +236,10 @@ private theorem gateValidT_primrec : Primrec (fun t : Nat × (Nat × GateT) => g
       (hall.comp (p_pr.pair p_is)))))).of_eq fun ⟨_, _, _, _, _, _⟩ => by simp only [gateValidT, Bool.decide_and]
 
 private def wellFormedT (c : CircuitT) : Bool :=
-  decide (c.2.2 < c.2.1.length ∧
-    ∀ i < c.2.1.length, gateValidT c.1 i (c.2.1.getD i (0, 0, 0, [])) = true)
+  decide (c.2.2 < c.2.1.length ∧ ∀ i < c.2.1.length, gateValidT c.1 i (c.2.1.getD i (0, 0, 0, [])) = true)
 
 private theorem wellFormedT_ofCircuit (c : Circuit) : wellFormedT (ofCircuit c) = decide c.WellFormed := by
-  unfold wellFormedT ofCircuit Circuit.WellFormed
-  apply decide_eq_decide.mpr; simp only [List.length_map]
+  unfold wellFormedT ofCircuit Circuit.WellFormed; apply decide_eq_decide.mpr; simp only [List.length_map]
   exact ⟨fun ⟨ho, hg⟩ => ⟨ho, fun i => by simpa [List.getD_eq_getElem?_getD, i.isLt, gateValidT_ofGate] using hg i.val i.isLt⟩,
     fun ⟨ho, hg⟩ => ⟨ho, fun i hi => by simpa [List.getD_eq_getElem?_getD, hi, gateValidT_ofGate] using hg ⟨i, hi⟩⟩⟩
 
@@ -299,64 +251,37 @@ private theorem wellFormedT_primrec : Primrec wellFormedT := by
       (PrimrecRel.mk (Primrec.eq.comp (gateValidT_primrec.comp ((fst.comp fst).pair (snd.pair hg))) (const true))))).decide
 
 private def parseCircuitT (xs : Word) : Option CircuitT :=
-  (parseUnary xs).bind fun p1 =>
-  (parseUnary p1.2).bind fun p2 =>
-  (parseUnary p2.2).bind fun p3 =>
+  (parseUnary xs).bind fun p1 => (parseUnary p1.2).bind fun p2 => (parseUnary p2.2).bind fun p3 =>
   (parseGatesT p2.1 p3.2).bind fun p4 =>
   if p4.2 = [] ∧ wellFormedT (p1.1, p4.1, p3.1) = true then some (p1.1, p4.1, p3.1) else none
 
-private theorem parseCircuitT_eq (xs : Word) :
-    parseCircuitT xs = (OracleCircuit.parse xs).map ofCircuit := by
+private theorem parseCircuitT_eq (xs : Word) : parseCircuitT xs = (OracleCircuit.parse xs).map ofCircuit := by
   unfold parseCircuitT OracleCircuit.parse parseRaw
   rcases parseUnary xs with _ | ⟨vc, t1⟩; · rfl
-  simp only [Option.bind_eq_bind, Option.bind_some]
-  rcases parseUnary t1 with _ | ⟨ng, t2⟩; · rfl
-  simp only [Option.bind_some]
-  rcases parseUnary t2 with _ | ⟨out, t3⟩; · rfl
-  simp only [Option.bind_some, parseGatesT_eq]
-  rcases parseGates ng t3 with _ | ⟨gs, rest⟩; · rfl
+  simp only [Option.bind_eq_bind, Option.bind_some]; rcases parseUnary t1 with _ | ⟨ng, t2⟩; · rfl
+  simp only [Option.bind_some]; rcases parseUnary t2 with _ | ⟨out, t3⟩; · rfl
+  simp only [Option.bind_some, parseGatesT_eq]; rcases parseGates ng t3 with _ | ⟨gs, rest⟩; · rfl
   by_cases hr : rest = []
-  · subst hr
-    have hwf := wellFormedT_ofCircuit ⟨vc, gs, out⟩
-    simp only [ofCircuit] at hwf; simp [hwf, ofCircuit]
+  · subst hr; have hwf := wellFormedT_ofCircuit ⟨vc, gs, out⟩; simp only [ofCircuit] at hwf; simp [hwf, ofCircuit]
   · simp [hr]
 
 private theorem parseCircuitT_primrec : Primrec parseCircuitT := by
   have h1 := option_bind BoundedAcceptance.parseUnary_primrec
-    (option_map (BoundedAcceptance.parseUnary_primrec.comp (snd.comp snd))
-      ((fst.comp (snd.comp fst)).pair snd).to₂).to₂
-  have h2 := option_bind h1
-    (option_map (BoundedAcceptance.parseUnary_primrec.comp (snd.comp (snd.comp snd)))
-      ((((fst.comp (snd.comp fst)).pair
-        ((fst.comp (snd.comp (snd.comp fst))).pair (fst.comp snd)))).pair
-        (snd.comp snd)).to₂).to₂
-  have hmk : Primrec (fun r : ((Nat × (Nat × Nat)) × Word) × (List GateT × Word) =>
-      (r.1.1.1, r.2.1, r.1.1.2.2)) :=
-    (fst.comp (fst.comp fst)).pair
-      ((fst.comp snd).pair
-        (snd.comp (snd.comp (fst.comp fst))))
-  exact (option_bind h2
-    (option_bind
-      (parseGatesT_primrec.comp
-        (fst.comp (snd.comp (fst.comp snd)))
-        (snd.comp snd))
-      (Primrec.ite
-        ((Primrec.eq.comp (snd.comp snd) (const [])).and
-          (Primrec.eq.comp (wellFormedT_primrec.comp (hmk.comp ((snd.comp fst).pair snd)))
-            (const true)))
-        (option_some.comp (hmk.comp ((snd.comp fst).pair snd)))
-        (const none)).to₂).to₂).of_eq fun xs => by
-    unfold parseCircuitT
-    rcases parseUnary xs with _ | p1; · rfl
-    simp only [Option.bind_some]
-    rcases parseUnary p1.2 with _ | p2; · rfl
-    simp only [Option.map_some, Option.bind_some]
-    cases parseUnary p2.2 <;> simp
+    (option_map (BoundedAcceptance.parseUnary_primrec.comp (snd.comp snd)) ((fst.comp (snd.comp fst)).pair snd).to₂).to₂
+  have h2 := option_bind h1 (option_map (BoundedAcceptance.parseUnary_primrec.comp (snd.comp (snd.comp snd)))
+    ((((fst.comp (snd.comp fst)).pair ((fst.comp (snd.comp (snd.comp fst))).pair (fst.comp snd)))).pair (snd.comp snd)).to₂).to₂
+  have hmk : Primrec (fun r : ((Nat × (Nat × Nat)) × Word) × (List GateT × Word) => (r.1.1.1, r.2.1, r.1.1.2.2)) :=
+    (fst.comp (fst.comp fst)).pair ((fst.comp snd).pair (snd.comp (snd.comp (fst.comp fst))))
+  exact (option_bind h2 (option_bind (parseGatesT_primrec.comp (fst.comp (snd.comp (fst.comp snd))) (snd.comp snd))
+    (Primrec.ite ((Primrec.eq.comp (snd.comp snd) (const [])).and
+        (Primrec.eq.comp (wellFormedT_primrec.comp (hmk.comp ((snd.comp fst).pair snd))) (const true)))
+      (option_some.comp (hmk.comp ((snd.comp fst).pair snd))) (const none)).to₂).to₂).of_eq fun xs => by
+    unfold parseCircuitT; rcases parseUnary xs with _ | p1; · rfl
+    simp only [Option.bind_some]; rcases parseUnary p1.2 with _ | p2; · rfl
+    simp only [Option.map_some, Option.bind_some]; cases parseUnary p2.2 <;> simp
 
 private def evalGateT (A : Word → Bool) (z vs : Word) (g : GateT) : Bool :=
-  if g.1 = 0 then false
-  else if g.1 = 1 then true
-  else if g.1 = 2 then OracleCircuit.lookup z g.2.1
+  if g.1 = 0 then false else if g.1 = 1 then true else if g.1 = 2 then OracleCircuit.lookup z g.2.1
   else if g.1 = 3 then !(OracleCircuit.lookup vs g.2.1)
   else if g.1 = 4 then OracleCircuit.lookup vs g.2.1 && OracleCircuit.lookup vs g.2.2.1
   else A (g.2.2.2.map (OracleCircuit.lookup vs))
@@ -372,14 +297,12 @@ private theorem evaluateT_ofCircuit (A : Word → Bool) (c : Circuit) (z : Word)
   intro gs; induction gs with
   | nil => intro _; rfl
   | cons g gs ih =>
-    intro vs
-    have hg : evalGateT A z vs (ofGate g) = g.eval A z vs := by cases g <;> rfl
+    intro vs; have hg : evalGateT A z vs (ofGate g) = g.eval A z vs := by cases g <;> rfl
     simp only [List.map_cons, List.foldl_cons, evalGates, hg]; exact ih _
 
 theorem satBool_primrec₂ {α : Type*} [Primcodable α] {A : α → Word → Bool}
     (hA : Primrec₂ A) : Primrec₂ (fun a xs => satBool (A a) xs) := by
-  have hlk : Primrec₂ OracleCircuit.lookup :=
-    option_getD.comp list_getElem? (const false)
+  have hlk : Primrec₂ OracleCircuit.lookup := option_getD.comp list_getElem? (const false)
   have hmap := list_map (α := Word × List Nat) snd (hlk.comp (fst.comp fst) snd).to₂
   have hgate : Primrec (fun t : α × (Word × (Word × GateT)) => evalGateT (A t.1) t.2.1 t.2.2.1 t.2.2.2) := by
     have p_vs : Primrec (fun t : α × (Word × (Word × GateT)) => t.2.2.1) := fst.comp (snd.comp snd)
@@ -391,31 +314,19 @@ theorem satBool_primrec₂ {α : Type*} [Primcodable α] {A : α → Word → Bo
       (Primrec.ite (Primrec.eq.comp p_tag (const 4)) (Primrec.and.comp (hlk.comp p_vs p_i) (hlk.comp p_vs (fst.comp (snd.comp (snd.comp p_g)))))
         (hA.comp fst (hmap.comp (p_vs.pair (snd.comp (snd.comp (snd.comp p_g))))))))))
   have heval : Primrec (fun t : α × (CircuitT × Word) => evaluateT (A t.1) t.2.1 t.2.2) :=
-    hlk.comp
-      (list_foldl (fst.comp (snd.comp (fst.comp snd)))
-        (const ([] : Word))
-        (list_append.comp (fst.comp snd)
-          (list_cons.comp
-            (hgate.comp ((fst.comp fst).pair
-              ((snd.comp (snd.comp fst)).pair snd)))
-            (const []))).to₂)
+    hlk.comp (list_foldl (fst.comp (snd.comp (fst.comp snd))) (const ([] : Word))
+        (list_append.comp (fst.comp snd) (list_cons.comp (hgate.comp ((fst.comp fst).pair ((snd.comp (snd.comp fst)).pair snd))) (const []))).to₂)
       (snd.comp (snd.comp (fst.comp snd)))
   have hany : Primrec (fun q : α × CircuitT => decide (∃ j < 2 ^ q.2.1, evaluateT (A q.1) q.2 (FreshBlock.bits q.2.1 j) = true)) :=
     (PrimrecPred.exists_lt' (ClockedDiagonal.pow_primrec.comp (const 2) (fst.comp snd))
-      (PrimrecRel.mk (Primrec.eq.comp (heval.comp ((fst.comp fst).pair
-        ((snd.comp fst).pair (FreshBlock.bits_primrec.comp (fst.comp (snd.comp fst)) snd)))) (const true)))).decide
-  refine (option_casesOn (parseCircuitT_primrec.comp snd) (const false)
-    (hany.comp ((fst.comp fst).pair snd)).to₂).of_eq fun ⟨a, xs⟩ => ?_
-  dsimp only [satBool]
-  rw [parseCircuitT_eq]
+      (PrimrecRel.mk (Primrec.eq.comp (heval.comp ((fst.comp fst).pair ((snd.comp fst).pair (FreshBlock.bits_primrec.comp (fst.comp (snd.comp fst)) snd)))) (const true)))).decide
+  refine (option_casesOn (parseCircuitT_primrec.comp snd) (const false) (hany.comp ((fst.comp fst).pair snd)).to₂).of_eq fun ⟨a, xs⟩ => ?_
+  dsimp only [satBool]; rw [parseCircuitT_eq]
   cases OracleCircuit.parse xs with
   | none => rfl
   | some c =>
-    dsimp only [Option.map_some, ofCircuit]
-    apply Bool.eq_iff_iff.mpr
-    simp only [decide_eq_true_eq, List.any_eq_true, List.mem_range]
-    exact exists_congr fun j => and_congr_right fun _ => by
-      rw [← evaluateT_ofCircuit (A a) c]; rfl
+    dsimp only [Option.map_some, ofCircuit]; apply Bool.eq_iff_iff.mpr; simp only [decide_eq_true_eq, List.any_eq_true, List.mem_range]
+    exact exists_congr fun j => and_congr_right fun _ => by rw [← evaluateT_ofCircuit (A a) c]; rfl
 
 theorem satBool_primrec {A : Word → Bool} (hA : Primrec A) : Primrec (satBool A) :=
   (satBool_primrec₂ (α := Unit) (hA.comp snd).to₂).comp (const ()) Primrec.id
@@ -428,33 +339,24 @@ def bstarStep (r prev : Nat) : Bool :=
 
 theorem bstarStep_primrec : Primrec₂ bstarStep := by
   have hsat := satBool_primrec₂ (α := Nat × Nat) (A := fun pe q => pe.1.testBit (wordRank q) || tableMemNat pe.2 q)
-    (Primrec.or.comp
-      (FreshBlock.testBit_primrec.comp (fst.comp fst) (wordRank_primrec.comp snd))
-      (tableMemNat_primrec.comp (snd.comp fst) snd))
-  have hbody : Primrec (fun q : (Nat × Nat) × (Nat × (Word × Nat)) =>
-      if q.2.2.2 = 0 then satBool (fun w => q.1.2.testBit (wordRank w) || tableMemNat q.2.1 w) q.2.2.1 else false) :=
-    Primrec.ite (Primrec.eq.comp (snd.comp (snd.comp snd)) (const 0))
-      (hsat.comp ((snd.comp fst).pair (fst.comp snd))
-        (fst.comp (snd.comp snd)))
-      (const false)
-  exact (option_casesOn (BoundedAcceptance.parse_primrec.comp (wordUnrank_primrec.comp fst))
-    (const false) hbody.to₂).of_eq fun ⟨r, prev⟩ => by
-    unfold bstarStep
-    rcases BoundedAcceptance.parse (wordUnrank r) with _ | ⟨e, x, _ | s⟩ <;> simp
+    (Primrec.or.comp (FreshBlock.testBit_primrec.comp (fst.comp fst) (wordRank_primrec.comp snd)) (tableMemNat_primrec.comp (snd.comp fst) snd))
+  have hbody := Primrec.ite (Primrec.eq.comp (snd.comp (snd.comp (snd (α := Nat × Nat) (β := Nat × Word × Nat)))) (const 0))
+    (hsat.comp ((snd.comp fst).pair (fst.comp snd)) (fst.comp (snd.comp snd))) (const false)
+  exact (option_casesOn (BoundedAcceptance.parse_primrec.comp (wordUnrank_primrec.comp fst)) (const false) hbody.to₂).of_eq fun ⟨r, prev⟩ => by
+    unfold bstarStep; rcases BoundedAcceptance.parse (wordUnrank r) with _ | ⟨e, x, _ | s⟩
+    · rfl
+    · simp only [↓reduceIte]
+    · simp only [Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte]
 
 /-- Computable 1D bitset history indexed by `r = wordRank y`. -/
 def bstarBits : Nat → Nat
   | 0 => 0
-  | r + 1 =>
-    let prev := bstarBits r
-    if bstarStep r prev then hfsInsertNat r prev else prev
+  | r + 1 => let prev := bstarBits r; if bstarStep r prev then hfsInsertNat r prev else prev
 
 theorem bstarBits_primrec : Primrec bstarBits := by
-  have hstep : Primrec (fun p : Nat × (Nat × Nat) =>
-      if bstarStep p.2.1 p.2.2 then hfsInsertNat p.2.1 p.2.2 else p.2.2) :=
-    (cond (bstarStep_primrec.comp (fst.comp snd) (snd.comp snd))
-      (hfsInsertNat_primrec.comp (fst.comp snd) (snd.comp snd))
-      (snd.comp snd)).of_eq fun _ => by simp [Bool.cond_eq_ite]
+  have p1 : Primrec (fun p : Nat × (Nat × Nat) => p.2.1) := fst.comp snd
+  have p2 : Primrec (fun p : Nat × (Nat × Nat) => p.2.2) := snd.comp snd
+  have hstep := (cond (bstarStep_primrec.comp p1 p2) (hfsInsertNat_primrec.comp p1 p2) p2).of_eq fun _ => Bool.cond_eq_ite _ _ _
   exact (nat_rec' Primrec.id (const 0) hstep.to₂).of_eq fun n => by
     induction n with
     | zero => rfl
@@ -471,46 +373,39 @@ theorem testBit_hfsInsertNat (r s i : Nat) :
   apply Bool.eq_iff_iff.mpr
   have hmem (u m : Nat) : m.testBit u = true ↔ (u : Nat) ∈ (m : Nat) := by
     rw [FFL.FirstOrder.Arithmetic.Bootstrapping.nat_mem_iff, Nat.testBit_eq_decide_div_mod_eq, decide_eq_true_eq]
-  rw [Bool.or_eq_true, decide_eq_true_eq, hmem, hmem, hfsInsertNat_eq_insert]
-  simp
+  rw [Bool.or_eq_true, decide_eq_true_eq, hmem, hmem, hfsInsertNat_eq_insert]; simp
 
-theorem bstarBits_lt_pow : ∀ r : Nat, bstarBits r < 2 ^ r
-  | 0 => Nat.zero_lt_one
-  | r + 1 => by
-    have ih := bstarBits_lt_pow r
+theorem bstarBits_lt_pow (r : Nat) : bstarBits r < 2 ^ r := by
+  induction r with
+  | zero => exact Nat.zero_lt_one
+  | succ r ih =>
     have h2 := Nat.mul_two (2 ^ r) ▸ Nat.lt_add_right (2 ^ r) ih
-    simp only [bstarBits, Nat.pow_succ]
-    split
+    simp only [bstarBits, Nat.pow_succ]; split
     · rw [hfsInsertNat]; split
       · exact h2
       · exact Nat.mul_two (2 ^ r) ▸ Nat.add_lt_add_right ih (2 ^ r)
     · exact h2
 
-theorem bstarBits_testBit_self (r : Nat) :
-    (bstarBits (r + 1)).testBit r = bstarStep r (bstarBits r) := by
+theorem bstarBits_testBit_self (r : Nat) : (bstarBits (r + 1)).testBit r = bstarStep r (bstarBits r) := by
   have hfalse : (bstarBits r).testBit r = false := Nat.testBit_eq_false_of_lt (bstarBits_lt_pow r)
-  simp only [bstarBits]
-  cases hb : bstarStep r (bstarBits r) <;> simp [testBit_hfsInsertNat, hfalse]
+  simp only [bstarBits]; cases hb : bstarStep r (bstarBits r) <;> simp [testBit_hfsInsertNat, hfalse]
 
-theorem bstarBits_testBit_lt {i : Nat} : ∀ {R : Nat}, i < R →
-    (bstarBits R).testBit i = (bstarBits (i + 1)).testBit i
-  | 0, h => by omega
-  | R + 1, h => by
+theorem bstarBits_testBit_lt {i R : Nat} (h : i < R) :
+    (bstarBits R).testBit i = (bstarBits (i + 1)).testBit i := by
+  induction R with
+  | zero => exact absurd h (Nat.not_lt_zero _)
+  | succ R ih =>
     rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ h) with hlt | rfl
     · have hstep : (bstarBits (R + 1)).testBit i = (bstarBits R).testBit i := by
-        simp only [bstarBits]
-        split <;> simp [testBit_hfsInsertNat, Nat.ne_of_lt hlt]
-      exact hstep.trans (bstarBits_testBit_lt hlt)
+        simp only [bstarBits]; split <;> simp [testBit_hfsInsertNat, Nat.ne_of_lt hlt]
+      exact hstep.trans (ih hlt)
     · rfl
 
 /-- Primitive-recursive circuit-closure oracle `B*`. -/
-def bstar (y : Word) : Bool :=
-  (bstarBits (wordRank y + 1)).testBit (wordRank y)
+def bstar (y : Word) : Bool := (bstarBits (wordRank y + 1)).testBit (wordRank y)
 
 theorem bstar_primrec : Primrec bstar :=
-  FreshBlock.testBit_primrec.comp
-    (bstarBits_primrec.comp (Primrec.succ.comp wordRank_primrec))
-    wordRank_primrec
+  FreshBlock.testBit_primrec.comp (bstarBits_primrec.comp (Primrec.succ.comp wordRank_primrec)) wordRank_primrec
 
 theorem bstar_def_eq (y : Word) :
     bstar y = match BoundedAcceptance.parse y with
@@ -527,20 +422,13 @@ theorem bstar_def_eq (y : Word) :
       rw [bstarBits_testBit_lt hr, bstar]
   · rfl
 
-@[simp] theorem bstar_prefix_one (z : Word) : bstar (true :: z) = false := by
-  rw [bstar_def_eq]; simp
-
-@[simp] theorem bstar_empty : bstar [] = false := by
-  rw [bstar_def_eq]; simp
-
-theorem bstar_malformed {y : Word} (h : BoundedAcceptance.parse y = none) : bstar y = false := by
-  rw [bstar_def_eq, h]
+@[simp] theorem bstar_prefix_one (z : Word) : bstar (true :: z) = false := by rw [bstar_def_eq]; simp
+@[simp] theorem bstar_empty : bstar [] = false := by rw [bstar_def_eq]; simp
+theorem bstar_malformed {y : Word} (h : BoundedAcceptance.parse y = none) : bstar y = false := by rw [bstar_def_eq, h]
 
 @[simp] theorem bstar_packet (S : List Word) (x : Word) :
-    bstar (BoundedAcceptance.encode (encodeTableNat S) x 0) =
-      satBool (OracleTapeMachine.finiteOracle bstar S) x := by
+    bstar (BoundedAcceptance.encode (encodeTableNat S) x 0) = satBool (OracleTapeMachine.finiteOracle bstar S) x := by
   rw [bstar_def_eq, BoundedAcceptance.parse_encode]
-  exact congrArg (fun A => satBool A x) (funext fun q => by
-    simp [OracleTapeMachine.finiteOracle, tableMemNat_encodeTableNat])
+  exact congrArg (fun A => satBool A x) (funext fun q => by simp [OracleTapeMachine.finiteOracle, tableMemNat_encodeTableNat])
 
 end PNP.CircuitClosureOracle

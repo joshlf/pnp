@@ -168,6 +168,7 @@ PNP.EffectiveWitnessSearch
 PNP.EqualityTransport
 PNP.ExistentialClockErasure
 PNP.ExponentialDomination
+PNP.ExtendedFregeTFNPWitnessing
 PNP.ExternalInitializerBlocks
 PNP.ExternalInitializerBounds
 PNP.ExternalInitializerCandidate
@@ -236,6 +237,7 @@ PNP.MovingPacketTableMetadata
 PNP.MovingPacketTerminal
 PNP.MovingPacketWrites
 PNP.NaturalProofsBarrier
+PNP.NearMaxCircuitAndLinearBounds
 PNP.NegativeCertificates
 PNP.NegativeTranslation
 PNP.NumericAnnotatedChecker
@@ -291,7 +293,9 @@ PNP.Pi2AdviceVsSigma2Uniform
 PNP.PigeonholeTreeResolution
 PNP.PrimitiveDiagonal
 PNP.PrimitiveProofPredicate
+PNP.ProbabilisticBoundedArithmeticAPX1
 PNP.PromotionSelectorCandidate
+PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax
 PNP.ReadingTranslation

@@ -9,7 +9,7 @@ import PNP.SATQuestions
 import PNP.ComputableTableCompiler
 
 /-!
-# Verified Universal SAT Witness Search and Conditional Timeout Bounds (`#52`)
+# Verified Universal SAT Witness Search and Conditional Timeout Bounds
 
 This module compiles the finite dovetailed verified-search and self-reduction
 algorithm of `PNP.FiniteSearch` into an explicit physical `BinaryMachine.Program`

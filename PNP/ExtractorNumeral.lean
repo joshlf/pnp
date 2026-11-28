@@ -4,7 +4,7 @@ import PNP.NumericSearchTotalizer
 
 /-! Concrete Tier-1 (`Lean.collectAxioms = #[]`) `PrimrecAST`, `Nat.Partrec.Code`, and
 explicit Gödel numeral reification of `NumericSearchTarget.target` and the total guarded
-witness extractor `NumericSearchTotalizer.extract` (`#58` Part 3). -/
+witness extractor `NumericSearchTotalizer.extract` (Part 3). -/
 
 namespace PNP.ExtractorNumeral
 
@@ -18,6 +18,7 @@ open PNP.NumericValidatorCode (certificateOkAST evalAST_certificateOkAST
 open PNP.ComputablePeanoProof (conditionalCodeAST conditionalCodeNat conditionalCodeNat_eq
   substNumeralAST substNumeralNat checkProofPeanoAST evalAST_checkProofPeanoAST
   checkProofPeanoNat checkProofPeanoNat_iff checkProofPeanoNat_candidate_iff)
+open Nat.Partrec (Code)
 open PNP.AnnotatedHeytingChecker (Certificate)
 
 /-! ### 1. Reified Mode-Specific Search Target (`targetAST`, `targetNat`, `targetCode`) -/
@@ -31,7 +32,7 @@ def targetAST : PrimrecAST :=
 def targetNat : Nat → Nat := evalAST targetAST
 
 /-- Compiled `Nat.Partrec.Code` for `targetAST` (`Lean.collectAxioms = #[]`). -/
-def targetCode : Nat.Partrec.Code := compileAST targetAST
+def targetCode : Code := compileAST targetAST
 
 theorem conditionalCodeNat_eq_conditionalCode (a : Nat) :
     conditionalCodeNat a = PNP.NumericSearchTarget.conditionalCode a :=
@@ -50,14 +51,13 @@ theorem targetNat_eq_ite (q : Nat) :
         else conditionalCodeNat (PNP.NumericCheckerComputability.matrixCodeRaw q)
       else 0 := by
   rw [targetNat, targetAST, evalAST_targetAux, evalAST_certificateOkAST, evalAST_modeRawAST, evalAST_matrixCodeRawAST]
-  cases PNP.NumericCheckerComputability.certificateOk q <;> simp [conditionalCodeNat]
+  cases PNP.NumericCheckerComputability.certificateOk q <;> rfl
 
 @[simp] theorem targetNat_eq_target (q : Nat) :
     targetNat q = PNP.NumericSearchTarget.target q := by
   rw [targetNat_eq_ite, PNP.NumericCheckerComputability.modeRaw_eq,
     PNP.NumericCheckerComputability.matrixCodeRaw_eq, conditionalCodeNat_eq_conditionalCode]
-  unfold PNP.NumericSearchTarget.target
-  cases PNP.NumericCheckerComputability.certificateOk q <;> simp
+  unfold PNP.NumericSearchTarget.target; cases PNP.NumericCheckerComputability.certificateOk q <;> simp only [Bool.cond_eq_ite, decide_eq_true_eq, Bool.false_eq_true, ↓reduceIte]
 
 theorem targetNat_primrec : Primrec targetNat := evalAST_primrec targetAST
 theorem primrec_target : Primrec PNP.NumericSearchTarget.target :=
@@ -77,9 +77,7 @@ theorem targetNat_of_parsed {q : Nat} {c : Certificate}
 theorem targetCode_sound : ImplementsTotal1 targetCode targetNat := compileAST_sound targetAST
 @[simp] theorem targetCode_eval (q : Nat) : targetCode.eval q = Part.some (targetNat q) :=
   targetCode_sound q
-theorem targetCode_eval_target (q : Nat) :
-    targetCode.eval q = Part.some (PNP.NumericSearchTarget.target q) := by
-  rw [targetCode_eval, targetNat_eq_target]
+theorem targetCode_eval_target (q : Nat) : targetCode.eval q = Part.some (PNP.NumericSearchTarget.target q) := (targetCode_eval q).trans (congrArg Part.some (targetNat_eq_target q))
 
 /-! ### 2. Reified PA Witness-Candidate Recognizer and Unbounded Search (`searchCode`) -/
 
@@ -94,7 +92,7 @@ def candidatePredNat (formula index : Nat) : Bool :=
   evalAST candidatePredAST (Nat.pair formula index) == 1
 
 /-- Unbounded `Nat.Partrec.Code` witness search over `candidatePredAST` (`#[]`). -/
-def searchCode : Nat.Partrec.Code := rfindBoolCode (compileAST candidatePredAST)
+def searchCode : Code := rfindBoolCode (compileAST candidatePredAST)
 
 private theorem evalAST_checkProofPeanoAST_toNat (d φ : Nat) :
     evalAST checkProofPeanoAST (Nat.pair d φ) = (checkProofPeanoNat d φ).toNat := by
@@ -104,7 +102,7 @@ private theorem evalAST_checkProofPeanoAST_toNat (d φ : Nat) :
 
 private theorem evalAST_candAux (chk sub : PrimrecAST) (f i : Nat) :
     evalAST (.comp chk (.pair (.comp .right .right) (.comp sub (.pair .left (.comp .left .right))))) (Nat.pair f i) =
-      evalAST chk (Nat.pair i.unpair.2 (evalAST sub (Nat.pair f i.unpair.1))) := by simp
+      evalAST chk (Nat.pair i.unpair.2 (evalAST sub (Nat.pair f i.unpair.1))) := by simp only [evalAST_comp, evalAST_pair, evalAST_left, evalAST_right, Nat.unpair_pair]
 
 @[simp] theorem evalAST_candidatePredAST (formula index : Nat) :
     evalAST candidatePredAST (Nat.pair formula index) =
@@ -128,24 +126,21 @@ private theorem evalAST_candAux (chk sub : PrimrecAST) (f i : Nat) :
 
 theorem searchCode_eval_eq_search (formula : Nat) :
     searchCode.eval formula = PNP.EffectiveWitnessSearch.search formula := by
-  have hp : ∀ a n, (compileAST candidatePredAST).eval (Nat.pair a n) =
-      Part.some (candidatePredNat a n).toNat := fun a n => by
-    rw [compileAST_sound candidatePredAST (Nat.pair a n), evalAST_candidatePredAST_toNat]
+  have hp (a n) : (compileAST candidatePredAST).eval (Nat.pair a n) = Part.some (candidatePredNat a n).toNat := by
+    rw [compileAST_sound, evalAST_candidatePredAST_toNat]
   rw [searchCode, rfindBoolCode_eval_bool hp, PNP.EffectiveWitnessSearch.search]
   congr 1; funext index; congr 1
   exact Bool.eq_iff_iff.mpr ((candidatePredNat_iff formula index).trans (@decide_eq_true_iff _ (Classical.propDecidable _)).symm)
 
-theorem searchCode_implements_search :
-    Implements1 searchCode PNP.EffectiveWitnessSearch.search := searchCode_eval_eq_search
+theorem searchCode_implements_search : Implements1 searchCode PNP.EffectiveWitnessSearch.search := searchCode_eval_eq_search
 
 /-! ### 3. Guarded Total Extractor `Code` and Explicit Gödel Numeral (`extractorCode`, `extractorCodeNumeral`) -/
 
 /-- Concrete Tier-1 (`Lean.collectAxioms = #[]`) `Nat.Partrec.Code` for `NumericSearchTotalizer.extract`. -/
-def extractorCode : Nat.Partrec.Code :=
-  condZeroCode validRawCode (.comp .succ (.comp searchCode targetCode))
+def extractorCode : Code := condZeroCode validRawCode (.comp .succ (.comp searchCode targetCode))
 
 /-- Pure structural Gödel encoder for `Nat.Partrec.Code` (`Lean.collectAxioms = #[]`). -/
-def encodeCodeNat : Nat.Partrec.Code → Nat
+def encodeCodeNat : Code → Nat
   | .zero => 0 | .succ => 1 | .left => 2 | .right => 3
   | .pair cf cg => 2 * (2 * Nat.pair (encodeCodeNat cf) (encodeCodeNat cg)) + 4
   | .comp cf cg => 2 * (2 * Nat.pair (encodeCodeNat cf) (encodeCodeNat cg) + 1) + 4
@@ -159,23 +154,23 @@ def extractorCodeNumeral : Nat := encodeCodeNat extractorCode
 def extractedWitness (v : Nat) : Nat := (v - 1).unpair.1
 def extractedProofCode (v : Nat) : Nat := (v - 1).unpair.2
 
-theorem encodeCodeNat_eq_encodeCode : ∀ c : Nat.Partrec.Code, encodeCodeNat c = c.encodeCode
-  | .zero | .succ | .left | .right => rfl
-  | .pair cf cg => congrArg (fun p => 2 * (2 * p) + 4) (congrArg₂ Nat.pair (encodeCodeNat_eq_encodeCode cf) (encodeCodeNat_eq_encodeCode cg))
-  | .comp cf cg => congrArg (fun p => 2 * (2 * p + 1) + 4) (congrArg₂ Nat.pair (encodeCodeNat_eq_encodeCode cf) (encodeCodeNat_eq_encodeCode cg))
-  | .prec cf cg => congrArg (fun p => (2 * (2 * p) + 1) + 4) (congrArg₂ Nat.pair (encodeCodeNat_eq_encodeCode cf) (encodeCodeNat_eq_encodeCode cg))
-  | .rfind' cf => congrArg (fun p => (2 * (2 * p + 1) + 1) + 4) (encodeCodeNat_eq_encodeCode cf)
+theorem encodeCodeNat_eq_encodeCode : ∀ c : Code, encodeCodeNat c = c.encodeCode :=
+  Code.rec rfl rfl rfl rfl
+    (fun _ _ hf hg => congrArg (fun p => 2 * (2 * p) + 4) (congrArg₂ Nat.pair hf hg))
+    (fun _ _ hf hg => congrArg (fun p => 2 * (2 * p + 1) + 4) (congrArg₂ Nat.pair hf hg))
+    (fun _ _ hf hg => congrArg (fun p => (2 * (2 * p) + 1) + 4) (congrArg₂ Nat.pair hf hg))
+    (fun _ hf => congrArg (fun p => (2 * (2 * p + 1) + 1) + 4) hf)
 
-@[simp] theorem encodeCodeNat_eq_encode (c : Nat.Partrec.Code) :
+@[simp] theorem encodeCodeNat_eq_encode (c : Code) :
     encodeCodeNat c = Encodable.encode c := by
-  rw [Nat.Partrec.Code.encodeCode_eq]; exact encodeCodeNat_eq_encodeCode c
+  rw [Code.encodeCode_eq]; exact encodeCodeNat_eq_encodeCode c
 
-@[simp] theorem ofNatCode_encodeCodeNat (c : Nat.Partrec.Code) :
-    Nat.Partrec.Code.ofNatCode (encodeCodeNat c) = c := by
-  rw [← Nat.Partrec.Code.ofNatCode_eq, encodeCodeNat_eq_encode]; exact Denumerable.ofNat_encode c
+@[simp] theorem ofNatCode_encodeCodeNat (c : Code) :
+    Code.ofNatCode (encodeCodeNat c) = c := by
+  rw [← Code.ofNatCode_eq, encodeCodeNat_eq_encode]; exact Denumerable.ofNat_encode c
 
-@[simp] theorem decode_encodeCodeNat (c : Nat.Partrec.Code) :
-    (Encodable.decode (encodeCodeNat c) : Option Nat.Partrec.Code) = some c := by
+@[simp] theorem decode_encodeCodeNat (c : Code) :
+    (Encodable.decode (encodeCodeNat c) : Option Code) = some c := by
   rw [encodeCodeNat_eq_encode, Encodable.encodek]
 
 theorem extractorCodeNumeral_eq_encodeCode : extractorCodeNumeral = extractorCode.encodeCode :=
@@ -183,44 +178,34 @@ theorem extractorCodeNumeral_eq_encodeCode : extractorCodeNumeral = extractorCod
 theorem extractorCodeNumeral_eq_encode : extractorCodeNumeral = Encodable.encode extractorCode :=
   encodeCodeNat_eq_encode extractorCode
 @[simp] theorem ofNatCode_extractorCodeNumeral :
-    Nat.Partrec.Code.ofNatCode extractorCodeNumeral = extractorCode :=
+    Code.ofNatCode extractorCodeNumeral = extractorCode :=
   ofNatCode_encodeCodeNat extractorCode
 @[simp] theorem decode_extractorCodeNumeral :
-    (Encodable.decode extractorCodeNumeral : Option Nat.Partrec.Code) = some extractorCode :=
+    (Encodable.decode extractorCodeNumeral : Option Code) = some extractorCode :=
   decode_encodeCodeNat extractorCode
 
 private theorem succ_search_target_eval (q : Nat) :
-    (Nat.Partrec.Code.comp .succ (.comp searchCode targetCode)).eval q =
+    (Code.comp .succ (.comp searchCode targetCode)).eval q =
       (PNP.EffectiveWitnessSearch.search (PNP.NumericSearchTarget.target q)).map Nat.succ := by
-  have h1 : (targetCode.eval q).bind (fun x => searchCode.eval x) =
-      PNP.EffectiveWitnessSearch.search (PNP.NumericSearchTarget.target q) := by
-    rw [targetCode_eval_target, Part.bind_some, searchCode_eval_eq_search]
-  change ((targetCode.eval q).bind (fun x => searchCode.eval x)).bind (fun x => Part.some x.succ) = _
-  rw [h1]; apply Part.ext; intro n; simp [_root_.eq_comm]
+  show ((targetCode.eval q).bind (fun x => searchCode.eval x)).bind (fun x => Part.some x.succ) = _
+  rw [targetCode_eval_target, Part.bind_some, searchCode_eval_eq_search, Part.bind_some_eq_map]
 
 theorem extractorCode_eval_eq_guardedSearch (q : Nat) :
     extractorCode.eval q = PNP.NumericAnnotatedChecker.guardedSearch q := by
   rw [extractorCode, condZeroCode_eval validRawCode_eval_valid q, succ_search_target_eval]
   cases hd : PNP.NumericAnnotatedChecker.decodeCertificate q with
-  | none => simp [PNP.NumericAnnotatedChecker.valid, PNP.NumericAnnotatedChecker.guardedSearch, hd]
-  | some c =>
-    rw [PNP.NumericSearchTarget.target_of_parsed hd]
-    simp [PNP.NumericAnnotatedChecker.valid, PNP.NumericAnnotatedChecker.guardedSearch, hd, Bool.cond_eq_ite]
+  | none => simp only [PNP.NumericAnnotatedChecker.valid, PNP.NumericAnnotatedChecker.guardedSearch, hd, Bool.cond_false]
+  | some c => rw [PNP.NumericSearchTarget.target_of_parsed hd]; simp only [PNP.NumericAnnotatedChecker.valid, PNP.NumericAnnotatedChecker.guardedSearch, hd, Bool.cond_eq_ite]
 
 @[simp] theorem extractorCode_eval_eq_extract (q : Nat) :
     extractorCode.eval q = Part.some (PNP.NumericSearchTotalizer.extract q) :=
   (extractorCode_eval_eq_guardedSearch q).trans (PNP.NumericSearchTotalizer.guardedSearch_eq_some_extract q)
 
-theorem extractorCode_implements_extract :
-    ImplementsTotal1 extractorCode PNP.NumericSearchTotalizer.extract := extractorCode_eval_eq_extract
+theorem extractorCode_implements_extract : ImplementsTotal1 extractorCode PNP.NumericSearchTotalizer.extract := extractorCode_eval_eq_extract
 
-theorem extractorCode_dom (q : Nat) : (extractorCode.eval q).Dom := by
-  rw [extractorCode_eval_eq_extract]; trivial
+theorem extractorCode_dom (q : Nat) : (extractorCode.eval q).Dom := (extractorCode_eval_eq_extract q).symm ▸ trivial
 
-@[simp] theorem ofNatCode_extractorCodeNumeral_eval (q : Nat) :
-    (Nat.Partrec.Code.ofNatCode extractorCodeNumeral).eval q =
-      Part.some (PNP.NumericSearchTotalizer.extract q) := by
-  rw [ofNatCode_extractorCodeNumeral, extractorCode_eval_eq_extract]
+@[simp] theorem ofNatCode_extractorCodeNumeral_eval (q : Nat) : (Code.ofNatCode extractorCodeNumeral).eval q = Part.some (PNP.NumericSearchTotalizer.extract q) := (congrArg (Code.eval · q) ofNatCode_extractorCodeNumeral).trans (extractorCode_eval_eq_extract q)
 
 /-! ### 4. End-to-End All-Raw Rejection & `Peano`-Provability Soundness Corollaries -/
 
@@ -228,22 +213,13 @@ theorem extractorCode_dom (q : Nat) : (extractorCode.eval q).Dom := by
     (PNP.NumericValidation.validRaw q && PNP.NumericCheckerComputability.certificateOk q) =
       PNP.NumericAnnotatedChecker.valid q := by
   rw [← PNP.NumericValidation.validRaw_eq]; unfold PNP.NumericValidation.validRaw
-  cases PNP.NumericCheckerComputability.certificateOk q <;> simp
+  cases PNP.NumericCheckerComputability.certificateOk q <;> simp only [Bool.and_false, Bool.and_true, Bool.false_eq_true, ↓reduceIte]
 
-theorem extractorCode_eval_rejected {q : Nat} (h : PNP.NumericValidation.validRaw q = false) :
-    extractorCode.eval q = Part.some 0 := by
-  rw [extractorCode_eval_eq_extract,
-    PNP.NumericSearchTotalizer.extract_rejected q ((PNP.NumericValidation.validRaw_eq q).symm.trans h)]
+theorem extractorCode_eval_rejected {q : Nat} (h : PNP.NumericValidation.validRaw q = false) : extractorCode.eval q = Part.some 0 := (extractorCode_eval_eq_extract q).trans (congrArg Part.some (PNP.NumericSearchTotalizer.extract_rejected q ((PNP.NumericValidation.validRaw_eq q).symm.trans h)))
 
-theorem extractorCode_eval_malformed {q : Nat}
-    (h : PNP.NumericAnnotatedChecker.decodeCertificate q = none) :
-    extractorCode.eval q = Part.some 0 := by
-  rw [extractorCode_eval_eq_extract, PNP.NumericSearchTotalizer.extract_malformed q h]
+theorem extractorCode_eval_malformed {q : Nat} (h : PNP.NumericAnnotatedChecker.decodeCertificate q = none) : extractorCode.eval q = Part.some 0 := (extractorCode_eval_eq_extract q).trans (congrArg Part.some (PNP.NumericSearchTotalizer.extract_malformed q h))
 
-theorem extractorCode_eval_zero_iff (q : Nat) :
-    0 ∈ extractorCode.eval q ↔ PNP.NumericValidation.validRaw q = false := by
-  rw [extractorCode_eval_eq_extract, Part.mem_some_iff, eq_comm,
-    PNP.NumericSearchTotalizer.extract_eq_zero_iff, PNP.NumericValidation.validRaw_eq]
+theorem extractorCode_eval_zero_iff (q : Nat) : 0 ∈ extractorCode.eval q ↔ PNP.NumericValidation.validRaw q = false := by rw [extractorCode_eval_eq_extract, Part.mem_some_iff, eq_comm, PNP.NumericSearchTotalizer.extract_eq_zero_iff, PNP.NumericValidation.validRaw_eq]
 
 theorem extractorCode_accepted_proof {q : Nat} (hvalid : PNP.NumericValidation.validRaw q = true) :
     ∃ c : Certificate, ∃ i : Nat,
@@ -252,9 +228,8 @@ theorem extractorCode_accepted_proof {q : Nat} (hvalid : PNP.NumericValidation.v
       Bootstrapping.Proof Peano i.unpair.2
         ⌜((PNP.AnnotatedHeytingChecker.searchMatrix c)/[(↑i.unpair.1 : ClosedTerm ℒₒᵣ)] : ArithmeticSentence)⌝ ∧
       Peano ⊢ (PNP.AnnotatedHeytingChecker.searchMatrix c)/[(↑i.unpair.1 : ClosedTerm ℒₒᵣ)] := by
-  have hv : PNP.NumericAnnotatedChecker.valid q = true := (PNP.NumericValidation.validRaw_eq q).symm.trans hvalid
-  obtain ⟨c, i, hc, hi, hp⟩ := PNP.NumericSearchTotalizer.extract_accepted_proof q hv
-  exact ⟨c, i, hc, by rw [extractorCode_eval_eq_extract, hi], hp, provable_iff_provable.mp ⟨i.unpair.2, hp⟩⟩
+  obtain ⟨c, i, hc, hi, hp⟩ := PNP.NumericSearchTotalizer.extract_accepted_proof q ((PNP.NumericValidation.validRaw_eq q).symm.trans hvalid)
+  exact ⟨c, i, hc, (extractorCode_eval_eq_extract q).trans (congrArg Part.some hi), hp, provable_iff_provable.mp ⟨i.unpair.2, hp⟩⟩
 
 theorem extractorCode_sound {q v : Nat}
     (hvalid : (PNP.NumericValidation.validRaw q && PNP.NumericCheckerComputability.certificateOk q) = true)
@@ -264,8 +239,7 @@ theorem extractorCode_sound {q v : Nat}
       Bootstrapping.Proof Peano (extractedProofCode v)
         ⌜((PNP.AnnotatedHeytingChecker.searchMatrix c)/[(↑(extractedWitness v) : ClosedTerm ℒₒᵣ)] : ArithmeticSentence)⌝ ∧
       Peano ⊢ (PNP.AnnotatedHeytingChecker.searchMatrix c)/[(↑(extractedWitness v) : ClosedTerm ℒₒᵣ)] := by
-  have hvraw : PNP.NumericValidation.validRaw q = true := (Bool.and_eq_true _ _).mp hvalid |>.1
-  obtain ⟨c, i, hc, hcode, hp, hprov⟩ := extractorCode_accepted_proof hvraw
+  obtain ⟨c, i, hc, hcode, hp, hprov⟩ := extractorCode_accepted_proof ((Bool.and_eq_true _ _).mp hvalid).1
   rw [hcode, Part.mem_some_iff] at heval; subst heval
   exact ⟨c, hc, Nat.succ_pos i, hp, hprov⟩
 
@@ -285,7 +259,7 @@ theorem extractorCode_sound_existential {q v : Nat} {c : Certificate}
     (hdec : PNP.NumericAnnotatedChecker.decodeCertificate q = some c)
     (hmode : c.mode = .existential) (heval : v ∈ extractorCode.eval q) :
     Peano ⊢ c.matrix/[(↑(extractedWitness v) : ClosedTerm ℒₒᵣ)] := by
-  simpa only [PNP.AnnotatedHeytingChecker.searchMatrix, hmode] using (extractorCode_sound_of_parsed hvalid hdec heval).2.2
+  have h := (extractorCode_sound_of_parsed hvalid hdec heval).2.2; rw [PNP.AnnotatedHeytingChecker.searchMatrix, hmode] at h; exact h
 
 theorem extractorCode_sound_stability {q v : Nat} {c : Certificate}
     (hvalid : (PNP.NumericValidation.validRaw q && PNP.NumericCheckerComputability.certificateOk q) = true)
@@ -293,7 +267,7 @@ theorem extractorCode_sound_stability {q v : Nat} {c : Certificate}
     (hmode : c.mode = .stability) (heval : v ∈ extractorCode.eval q) :
     Peano ⊢ ((∃¹ c.matrix) 🡒 c.matrix/[(↑(extractedWitness v) : ClosedTerm ℒₒᵣ)]) :=
   (PNP.EffectiveWitnessSearch.conditional_instance c.matrix (extractedWitness v)).mp
-    (by simpa only [PNP.AnnotatedHeytingChecker.searchMatrix, hmode] using (extractorCode_sound_of_parsed hvalid hdec heval).2.2)
+    (by have h := (extractorCode_sound_of_parsed hvalid hdec heval).2.2; rw [PNP.AnnotatedHeytingChecker.searchMatrix, hmode] at h; exact h)
 
 theorem extractorCode_checks_peano_proof {q v : Nat}
     (hvalid : (PNP.NumericValidation.validRaw q && PNP.NumericCheckerComputability.certificateOk q) = true)
@@ -314,8 +288,7 @@ theorem extractorCode_truthCertificate :
   intro q
   have hv := (validRaw_and_certificateOk q).trans PNP.NumericAnnotatedChecker.truth_code_accepted
   have hmem := (extractorCode_eval_eq_extract q).symm ▸ Part.mem_some (PNP.NumericSearchTotalizer.extract q)
-  have hpos := (extractorCode_sound_of_parsed hv (PNP.NumericAnnotatedChecker.decodeCertificate_code _) hmem).1
-  exact ⟨PNP.NumericSearchTotalizer.extract q, hpos, extractorCode_eval_eq_extract q,
+  exact ⟨PNP.NumericSearchTotalizer.extract q, (extractorCode_sound_of_parsed hv (PNP.NumericAnnotatedChecker.decodeCertificate_code _) hmem).1, extractorCode_eval_eq_extract q,
     extractorCode_sound_existential hv (PNP.NumericAnnotatedChecker.decodeCertificate_code _) rfl hmem⟩
 
 end PNP.ExtractorNumeral

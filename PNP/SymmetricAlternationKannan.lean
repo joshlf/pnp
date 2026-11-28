@@ -242,7 +242,7 @@ private theorem simPairProg_eval (flip : Bool) (p : Program) (ct kt : Nat) (x pf
           (ex (if ans then 1 else 0), td) := by
     intro pr b ex hinst
     unfold simPairBlock at hinst
-    obtain ⟨iUnp, _, iSim⟩ := hinst.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
+    obtain ⟨iUnp, _, iSim⟩ := hinst.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
     have hunp := unpackPairBlock_exec iUnp z 0
     rw [unpackPairProof_pairProof] at hunp
     obtain ⟨_, t1, M1, ht1, e1⟩ := hunp
@@ -260,19 +260,19 @@ private theorem simPairProg_eval (flip : Bool) (p : Program) (ct kt : Nat) (x pf
       dsimp only [Block.seq2]
       exact Nat.add_pos_left (Nat.add_pos_left (simPairBlock_len_pos ct kt e) _) _
     refine runBoolBlock_eval hlen_pos (fun {ex} hi => ?_)
-    obtain ⟨iS, iP1, iP0⟩ := hi.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
+    obtain ⟨iS, iP1, iP0⟩ := hi.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
     obtain ⟨tf, td, htf, hex⟩ := hbody iS
     cases hans : ans
     · simp only [hans, Bool.false_eq_true, ↓reduceIte, exits2_zero] at hex
       rw [entry_of_pos (passJump_len_pos (1 : Fin 2))] at hex
       have ep := passJump_exec iP1 td
       refine ⟨tf + 1, td, Nat.add_le_add_right htf 1, ?_⟩
-      simpa only [out, hans, Bool.not_false, ↓reduceIte] using execComp hex ep
+      simp only [out, hans, Bool.not_false, ↓reduceIte]; exact execComp hex ep
     · simp only [hans, ↓reduceIte, exits2_one] at hex
       rw [entry_of_pos (passJump_len_pos (0 : Fin 2))] at hex
       have ep := passJump_exec iP0 td
       refine ⟨tf + 1, td, Nat.add_le_add_right htf 1, ?_⟩
-      simpa only [out, hans, Bool.not_true, Bool.false_eq_true, ↓reduceIte] using execComp hex ep
+      simp only [out, hans, Bool.not_true, Bool.false_eq_true, ↓reduceIte]; exact execComp hex ep
 
 private theorem prep_pow_bound {tf S_z C_in A K_in K_kw N : Nat}
     (h : S_z ≤ A * N ^ K_kw) (htf : tf ≤ C_in * S_z ^ K_in) :
@@ -300,46 +300,134 @@ private theorem simPairProg_total_bound {ct kt e N K_kw1 C_tail C_t_fin K_tail K
   have h1_Kt : 1 ≤ N ^ K_t_fin := Nat.one_le_pow K_t_fin N hN1
   have hC : 950 * S_p ^ 3 + runNPSimCost ct kt e * S_p ^ (10 * kt + 14) ≤ C_tail * S_p ^ K_tail := by
     rw [hCt_eq, Nat.add_mul]
-    exact Nat.add_le_add (Nat.le_trans (Nat.mul_le_mul_left 950 h3) (Nat.mul_le_mul_right _ (by decide)))
+    exact Nat.add_le_add (Nat.le_trans (Nat.mul_le_mul_left 950 h3) (Nat.mul_le_mul_right _ (by omega)))
       (Nat.mul_le_mul_left _ h10)
   have hCt : C_tail * S_p ^ K_tail ≤ (C_tail * A ^ K_tail) * N ^ K_t_fin := by
     rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left C_tail hpow
   have hfin_eq : C_t_fin * N ^ K_t_fin = (C_tail * A ^ K_tail) * N ^ K_t_fin + 10 * N ^ K_t_fin := by
     rw [hCtf_eq, Nat.add_mul]
   have ht_tail : 1 + ((950 * S_p ^ 3 + runNPSimCost ct kt e * S_p ^ (10 * kt + 14) + 1) + 1) ≤
-      C_t_fin * N ^ K_t_fin := by omega
+      C_t_fin * N ^ K_t_fin := by
+    have hmain := Nat.le_trans hC hCt
+    have h3 : 3 ≤ 10 * N ^ K_t_fin := Nat.le_trans (Nat.le_add_right 3 7) (Nat.mul_le_mul_left 10 h1_Kt)
+    rw [hfin_eq]; have hs := Nat.add_le_add hmain h3; clear * - hs; omega
   have hK1 : N ^ K_t_fin ≤ N ^ K_tot := Nat.pow_le_pow_right hN1 (hKtot_eq ▸ Nat.le_max_left _ _)
   have hK2 : N ^ K_prep ≤ N ^ K_tot := Nat.pow_le_pow_right hN1 (hKtot_eq ▸ Nat.le_max_right _ _)
   have h1_Ktot : 1 ≤ N ^ K_tot := Nat.one_le_pow K_tot N hN1
   have h1 := Nat.le_trans ht_tail (Nat.mul_le_mul_left _ hK1)
   have h2 : C_prep * N ^ K_prep ≤ C_prep * N ^ K_tot := Nat.mul_le_mul_left _ hK2
+  have h10 : 2 ≤ 10 * N ^ K_tot := Nat.le_trans (Nat.le_add_right 2 8) (Nat.mul_le_mul_left 10 h1_Ktot)
   rw [hCtot_eq, Nat.add_mul, Nat.add_mul]
-  clear * - h1 h2 h1_Ktot; omega
+  have hs := Nat.add_le_add (Nat.add_le_add h1 h2) h10; clear * - hs; omega
 
-private theorem mul_sq_add_le {t a b c S B : Nat} (k1 k2 : Nat)
-    (ht : t ≤ a + b * c) (ha : a ≤ k1 * S) (hb : b ≤ S) (hc : c ≤ k2 * S)
-    (hsq : S ≤ S ^ 2) (hk : k1 + k2 ≤ B) : t ≤ B * S ^ 2 := by
-  have hm := Nat.mul_le_mul hb hc
-  rw [mul_left_sq'] at hm
-  have hsum := Nat.le_trans ht (Nat.add_le_add (Nat.le_trans ha (Nat.mul_le_mul_left k1 hsq)) hm)
-  rw [← Nat.add_mul] at hsum
-  exact Nat.le_trans hsum (Nat.mul_le_mul_right _ hk)
+private theorem add_mul_le {a b A B X : Nat} (ha : a ≤ A * X) (hb : b ≤ B * X) :
+    a + b ≤ (A + B) * X := by
+  rw [Nat.add_mul]; exact Nat.add_le_add ha hb
 
-private theorem cube_add_le {t a C x S B : Nat} (k1 k2 k3 : Nat)
-    (ht : t ≤ a + C * x ^ 3 + 1) (ha : a ≤ k1 * S) (hx : x ≤ k2 * S)
-    (hC : C * k2 ^ 3 ≤ k3) (hsq : S ≤ S ^ 2) (hcu : S ^ 2 ≤ S ^ 3)
-    (h1 : 1 ≤ S ^ 3) (hk : k1 + k3 + 1 ≤ B) : t ≤ B * S ^ 3 := by
-  have hp := Nat.pow_le_pow_left hx 3
+private theorem seqL {k : Nat} {B₁ : Block 1} {B₂ : Block (k + 1)} {p : Program}
+    {base : Nat} {exits : Fin (k + 1) → Nat} (h : Installed (B₁.seq B₂) p base exits) :
+    Installed B₁ p base (exits1 (entry B₂ (base + B₁.len) exits)) :=
+  h.seq_left (Or.inl (Nat.succ_pos k))
+
+private theorem fc_nil (zlen : Nat) : fieldsCost [] ≤ 0 * (zlen + 10) := Nat.zero_le _
+
+private theorem fc_cons {w : Word} {ws : List Word} {k zlen : Nat}
+    (hw : w.length ≤ zlen) (hws : fieldsCost ws ≤ k * (zlen + 10)) :
+    fieldsCost (w :: ws) ≤ (k + 1) * (zlen + 10) := by
+  simp only [fieldsCost, Nat.add_mul, Nat.one_mul]; omega
+
+private theorem fc_single (w : Word) : fieldsCost [w] = w.length + 2 := rfl
+
+attribute [local irreducible] fieldsCost
+
+private theorem one_le_add10 (n : Nat) : 1 ≤ n + 10 := Nat.succ_le_succ (Nat.zero_le _)
+private theorem one_le_lin10 (n : Nat) : 1 ≤ 1 * (n + 10) := by rw [Nat.one_mul]; exact one_le_add10 n
+private theorem one_le_cu10 (n : Nat) : 1 ≤ 1 * (n + 10) ^ 3 := by rw [Nat.one_mul]; exact Nat.one_le_pow 3 _ (one_le_add10 n)
+
+private theorem pushField_le {t c k zlen : Nat}
+    (ht : t ≤ 2 * c + 2) (hc : c ≤ k * (zlen + 10)) :
+    t ≤ (2 * k + 1) * (zlen + 10) := by
+  rw [Nat.add_mul, Nat.one_mul, Nat.mul_assoc]
+  exact Nat.le_trans ht (Nat.add_le_add (Nat.mul_le_mul_left 2 hc) (by omega))
+
+private theorem appendConst1_le {t c dlen k kd zlen : Nat}
+    (ht : t ≤ 2 * c + 2 * dlen + 3 * 1 + 5) (hc : c ≤ k * (zlen + 10)) (hd : dlen ≤ kd * (zlen + 10)) :
+    t ≤ (2 * k + 2 * kd + 1) * (zlen + 10) := by
+  have h : 2 * c + 2 * dlen + (3 * 1 + 5) ≤ (2 * k + 2 * kd + 1) * (zlen + 10) := by
+    simp only [Nat.add_mul, Nat.one_mul, Nat.mul_assoc]
+    exact Nat.add_le_add (Nat.add_le_add (Nat.mul_le_mul_left 2 hc) (Nat.mul_le_mul_left 2 hd)) (by omega)
+  rw [Nat.add_assoc] at h
+  exact Nat.le_trans ht h
+
+private theorem mapScan1_le {t c1 c2 slen dlen k1 k2 kd zlen : Nat}
+    (ht : t ≤ 2 * c1 + (slen + 1) * (2 * slen + 2 * c2 + 2 * (dlen + slen * 2) + 3 * 2 + 16))
+    (hc1 : c1 ≤ k1 * (zlen + 10)) (hc2 : c2 ≤ k2 * (zlen + 10))
+    (hs : slen ≤ zlen) (hd : dlen ≤ kd * (zlen + 10)) :
+    t ≤ (2 * k1 + (2 * k2 + 2 * kd + 6)) * (zlen + 10) ^ 2 := by
+  have hS1 : 1 ≤ zlen + 10 := by omega
+  have h1 : 2 * c1 ≤ (2 * k1) * (zlen + 10) ^ 2 := by
+    rw [Nat.mul_assoc]
+    exact Nat.le_trans (Nat.mul_le_mul_left 2 hc1) (Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left k1 (nat_le_sq hS1)))
+  have hin : 2 * slen + 2 * c2 + 2 * (dlen + slen * 2) + 3 * 2 + 16 ≤ (2 * k2 + 2 * kd + 6) * (zlen + 10) := by
+    simp only [Nat.add_mul, Nat.mul_assoc]
+    have h6 : 6 * slen + 22 ≤ 6 * (zlen + 10) := by omega
+    have hm2 := Nat.mul_le_mul_left 2 hc2
+    have hmd := Nat.mul_le_mul_left 2 hd
+    clear * - h6 hm2 hmd; omega
+  have h2 := Nat.mul_le_mul (show slen + 1 ≤ zlen + 10 by omega) hin
+  rw [mul_left_sq'] at h2
+  exact Nat.le_trans ht (add_mul_le h1 h2)
+
+private theorem mapScan1_le0 {t c1 c2 slen k1 k2 zlen : Nat}
+    (ht : t ≤ 2 * c1 + (slen + 1) * (2 * slen + 2 * c2 + 2 * (0 + slen * 2) + 3 * 2 + 16))
+    (hc1 : c1 ≤ k1 * (zlen + 10)) (hc2 : c2 ≤ k2 * (zlen + 10)) (hs : slen ≤ zlen) :
+    t ≤ (2 * k1 + (2 * k2 + 6)) * (zlen + 10) ^ 2 :=
+  mapScan1_le (kd := 0) ht hc1 hc2 hs (Nat.zero_le _)
+
+private theorem dropPrefix_le {t c outlen : Nat} (m zlen : Nat)
+    (ht : t ≤ 40 * (c + outlen + 10) ^ 3) (hsum : c + outlen + 10 ≤ m * (zlen + 10)) :
+    t ≤ (40 * m ^ 3) * (zlen + 10) ^ 3 := by
+  have hm := Nat.mul_le_mul_left 40 (Nat.pow_le_pow_left hsum 3)
+  rw [mul_pow_const'] at hm
+  exact Nat.le_trans ht hm
+
+private theorem across_cube_le {t c C a b k zlen : Nat}
+    (ht : t ≤ 2 * c + C * (a + b + 10) ^ 3 + 1) (hc : c ≤ k * (zlen + 10))
+    (ha : a ≤ zlen) (hb : b ≤ zlen) :
+    t ≤ (2 * k + 8 * C + 1) * (zlen + 10) ^ 3 := by
+  have hS1 : 1 ≤ zlen + 10 := by omega
+  have hcu : zlen + 10 ≤ (zlen + 10) ^ 3 := Nat.le_trans (nat_le_sq hS1) (nat_sq_le_cu hS1)
+  have h1 : 2 * c ≤ (2 * k) * (zlen + 10) ^ 3 := by
+    rw [Nat.mul_assoc]; exact Nat.le_trans (Nat.mul_le_mul_left 2 hc) (Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left k hcu))
+  have h2 : C * (a + b + 10) ^ 3 ≤ (8 * C) * (zlen + 10) ^ 3 := by
+    have hp := Nat.mul_le_mul_left C (Nat.pow_le_pow_left (show a + b + 10 ≤ 2 * (zlen + 10) by omega) 3)
+    rw [mul_pow_const', show C * 2 ^ 3 = 8 * C from Nat.mul_comm C 8] at hp; exact hp
+  exact Nat.le_trans ht (add_mul_le (add_mul_le h1 h2) (by rw [Nat.one_mul]; exact Nat.one_le_pow 3 _ hS1))
+
+private theorem polyUnary_le {t P c slen d D m zlen : Nat}
+    (ht : t ≤ P * (c + (slen + 1) + 10) ^ d) (hsum : c + (slen + 1) + 10 ≤ m * (zlen + 10))
+    (hd : d ≤ D) :
+    t ≤ (P * m ^ d) * (zlen + 10) ^ D := by
+  have hp := Nat.pow_le_pow_left hsum d
   rw [Nat.mul_pow] at hp
-  have hc : C * x ^ 3 ≤ k3 * S ^ 3 := calc
-    C * x ^ 3 ≤ C * (k2 ^ 3 * S ^ 3) := Nat.mul_le_mul_left C hp
-    _ = C * k2 ^ 3 * S ^ 3 := (Nat.mul_assoc _ _ _).symm
-    _ ≤ k3 * S ^ 3 := Nat.mul_le_mul_right _ hC
-  have ha3 := Nat.le_trans ha (Nat.mul_le_mul_left k1 (Nat.le_trans hsq hcu))
-  have hsum : t ≤ (k1 * S ^ 3 + k3 * S ^ 3) + 1 * S ^ 3 :=
-    Nat.le_trans ht (Nat.add_le_add (Nat.add_le_add ha3 hc) ((Nat.one_mul (S ^ 3)).symm ▸ h1))
-  rw [← Nat.add_mul, ← Nat.add_mul] at hsum
-  exact Nat.le_trans hsum (Nat.mul_le_mul_right _ hk)
+  have hp2 := Nat.le_trans hp (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) hd))
+  have hm := Nat.le_trans ht (Nat.mul_le_mul_left P hp2)
+  rwa [← Nat.mul_assoc] at hm
+
+private theorem wipe_le {t c1 c2 k1 k2 zlen : Nat}
+    (ht : t ≤ 2 * c1 + 3 * c2 + 1) (hc1 : c1 ≤ k1 * (zlen + 10)) (hc2 : c2 ≤ k2 * (zlen + 10)) :
+    t ≤ (2 * k1 + 3 * k2 + 1) * (zlen + 10) := by
+  simp only [Nat.add_mul, Nat.one_mul, Nat.mul_assoc]
+  exact Nat.le_trans ht (Nat.add_le_add (Nat.add_le_add (Nat.mul_le_mul_left 2 hc1) (Nat.mul_le_mul_left 3 hc2)) (by omega))
+
+private theorem lin_to_sq {t A zlen : Nat} (h : t ≤ A * (zlen + 10)) : t ≤ A * (zlen + 10) ^ 2 :=
+  Nat.le_trans h (Nat.mul_le_mul_left A (nat_le_sq (by omega)))
+
+private theorem sq_to_cu {t A zlen : Nat} (h : t ≤ A * (zlen + 10) ^ 2) : t ≤ A * (zlen + 10) ^ 3 :=
+  Nat.le_trans h (Nat.mul_le_mul_left A (nat_sq_le_cu (by omega)))
+
+private theorem lin_to_cu {t A zlen : Nat} (h : t ≤ A * (zlen + 10)) : t ≤ A * (zlen + 10) ^ 3 :=
+  sq_to_cu (lin_to_sq h)
 
 /-- `Block 2` turning `[x]` into `[pairProof x []]` (`exit 0`). -/
 private def packEmptyPairBlock : Block 2 :=
@@ -358,55 +446,35 @@ private theorem packEmptyPairBlock_exec {p : Program} {base : Nat} {exits : Fin 
     ∃ tf M', tf ≤ 1200 * (x.length + 10) ^ 3 ∧
       Executes (step p) (base, [], none, encodeFields [x] ++ blanks 0) tf
         (exits 0, [], none, encodeFields [pairProof x []] ++ blanks M') := by
-  set S := x.length + 10
-  have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS1 : 1 ≤ S := Nat.le_trans (by decide) hS10
-  have hS_sq : S ≤ S ^ 2 := nat_le_sq hS1
-  have hS_cu : S ^ 2 ≤ S ^ 3 := nat_sq_le_cu hS1
-  have h1_cu : 1 ≤ S ^ 3 := Nat.one_le_pow 3 S hS1
   unfold packEmptyPairBlock at h
-  have hB := h.seq_left (Or.inl (by decide))
-  have j1 := hB.seq_left (Or.inl (by decide))
-  have j2 := hB.seq_right.seq_left (Or.inl (by decide))
-  have j3 := hB.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j4 := hB.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j5 := hB.seq_right.seq_right.seq_right.seq_right
-  have j6 := h.seq_right
-  obtain ⟨t1, M1, ht1, e1⟩ := pushFieldIrred_exec [x] rfl j1 [] 0
-  obtain ⟨t2, M2, ht2, e2⟩ := mapScanIrred_exec [] [] (fun _ => [true]) x [] rfl rfl j2 [] M1
+  have hB := seqL h; have r1 := hB.seq_right; have r2 := r1.seq_right; have r3 := r2.seq_right
+  obtain ⟨t1, M1, ht1, e1⟩ := pushFieldIrred_exec [x] rfl (seqL hB) [] 0
+  obtain ⟨t2, M2, ht2, e2⟩ := mapScanIrred_exec [] [] (fun _ => [true]) x [] rfl rfl (seqL r1) [] M1
   simp only [List.nil_append, flatMap_const_true_local] at e2
-  obtain ⟨t3, M3, ht3, e3⟩ := appendConstIrred_exec [x] (List.replicate x.length true) [false] rfl j3 [] M2
+  obtain ⟨t3, M3, ht3, e3⟩ := appendConstIrred_exec [x] (List.replicate x.length true) [false] rfl (seqL r2) [] M2
   have hu_x : List.replicate x.length true ++ [false] = SATCertificate.unary x.length := rfl
   rw [hu_x] at e3
-  obtain ⟨t4, M4, ht4, e4⟩ := mapScanIrred_exec [] [] (fun b => [b]) x (SATCertificate.unary x.length) rfl rfl j4 [] M3
+  obtain ⟨t4, M4, ht4, e4⟩ := mapScanIrred_exec [] [] (fun b => [b]) x (SATCertificate.unary x.length) rfl rfl (seqL r3) [] M3
   simp only [List.nil_append, flatMap_singleton_id] at e4
-  have hp_x : SATCertificate.unary x.length ++ x = pairProof x [] := by
-    simp only [pairProof, List.append_nil]
+  have hp_x : SATCertificate.unary x.length ++ x = pairProof x [] := by simp only [pairProof, List.append_nil]
   rw [hp_x] at e4
-  obtain ⟨t5, M5, ht5, e5⟩ := dropPrefixFields_exec 1 [x] rfl (pairProof x []) j5 M4
+  obtain ⟨t5, M5, ht5, e5⟩ := dropPrefixFields_exec 1 [x] rfl (pairProof x []) r3.seq_right M4
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos 0 0 _)] at e1
   rw [exits1_app, entry_seq, entry_of_pos (appendConstIrred_len_pos 1 _)] at e2
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos 0 0 _)] at e3
   rw [exits1_app, entry_of_pos (dropPrefixFields_len_pos 1)] at e4
   rw [exits1_app, entry_of_pos (passJump_len_pos 0)] at e5
-  have e6 := passJump_exec j6 ([], none, encodeFields [pairProof x []] ++ blanks M5)
-  simp only [fieldsCost, List.length_nil, List.length_singleton, List.length_replicate,
-    SATCertificate.unary_length, pairProof_length, max_self] at ht1 ht2 ht3 ht4 ht5
-  have ht2' : t2 ≤ 15 * S ^ 2 :=
-    mul_sq_add_le 2 10 ht2 (by clear * -; dsimp only [S]; omega)
-      (by clear * -; dsimp only [S]; omega) (by clear * -; dsimp only [S]; omega) hS_sq (by decide)
-  have ht4' : t4 ≤ 15 * S ^ 2 :=
-    mul_sq_add_le 2 10 ht4 (by clear * -; dsimp only [S]; omega)
-      (by clear * -; dsimp only [S]; omega) (by clear * -; dsimp only [S]; omega) hS_sq (by decide)
-  have ht5' : t5 ≤ 1080 * S ^ 3 := by
-    have hp := Nat.pow_le_pow_left (show x.length + 2 + 0 + (2 * x.length + 0 + 1) + 10 ≤ 3 * S by clear * -; dsimp only [S]; omega) 3
-    have hm := Nat.mul_le_mul_left 40 hp
-    rw [mul_pow_const'] at hm
-    exact Nat.le_trans ht5 hm
-  have hfin : t1 + (t2 + (t3 + (t4 + (t5 + 1)))) ≤ 1200 * S ^ 3 := by
-    clear * - ht1 ht2' ht3 ht4' ht5' hS10 hS_sq hS_cu h1_cu; omega
-  exact ⟨t1 + (t2 + (t3 + (t4 + (t5 + 1)))), M5, hfin,
-    execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 e6))))⟩
+  have e6 := passJump_exec h.seq_right ([], none, encodeFields [pairProof x []] ++ blanks M5)
+  have hfc1 := fc_cons (Nat.le_refl x.length) (fc_nil x.length)
+  have ht1' := lin_to_cu (pushField_le ht1 hfc1)
+  have ht2' := sq_to_cu (mapScan1_le0 ht2 (fc_nil x.length) (fc_nil x.length) (Nat.le_refl _))
+  have ht3' := lin_to_cu (appendConst1_le ht3 hfc1 (k := 1) (kd := 1) (by clear * -; rw [List.length_replicate]; omega))
+  have ht4' := sq_to_cu (mapScan1_le ht4 (fc_nil x.length) (fc_nil x.length) (Nat.le_refl _) (kd := 1)
+    (by clear * -; rw [SATCertificate.unary_length]; omega))
+  have ht5' := dropPrefix_le 3 x.length ht5 (by clear * -; rw [fc_single, pairProof_length, List.length_nil]; omega)
+  have hfin := Nat.le_trans (add_mul_le ht1' (add_mul_le ht2' (add_mul_le ht3' (add_mul_le ht4' (add_mul_le ht5' (one_le_cu10 x.length))))))
+    (Nat.mul_le_mul_right _ (by omega : 3 + (6 + (5 + (8 + (40 * 3 ^ 3 + 1)))) ≤ 1200))
+  exact ⟨_, M5, hfin, execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 e6))))⟩
 
 /-- `Block 2` turning `[x ++ w]` (`w.length = cw * (x.length + 1) ^ kw`, `1 ≤ cw`) into
 `[pairProof x w]` (`exit 0`). -/
@@ -436,75 +504,52 @@ private theorem packSplitPairBlock_exec {p : Program} {cw : Nat} (hcw : 1 ≤ cw
         (exits 0, [], none, encodeFields [pairProof x w] ++ blanks M') := by
   dsimp only
   set z := x ++ w
-  set S := z.length + 10
-  have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS1 : 1 ≤ S := Nat.le_trans (by decide) hS10
-  have hS_sq : S ≤ S ^ 2 := nat_le_sq hS1
-  have hS_cu : S ^ 2 ≤ S ^ 3 := nat_sq_le_cu hS1
-  have h3_Kp : S ^ 3 ≤ S ^ (2 * kw + 5) := Nat.pow_le_pow_right hS1 (by omega)
-  have h2_Kp : S ^ 2 ≤ S ^ (2 * kw + 5) := Nat.pow_le_pow_right hS1 (by omega)
-  have h1_Kp : 1 ≤ S ^ (2 * kw + 5) := Nat.one_le_pow (2 * kw + 5) S hS1
   have hx_z : x.length ≤ z.length := by simp only [z, List.length_append, Nat.le_add_right]
+  have hw_z : w.length ≤ z.length := by simp only [z, List.length_append, Nat.le_add_left]
   unfold packSplitPairBlock at h
-  obtain ⟨iFind, _, iRest⟩ := h.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
+  obtain ⟨iFind, _, iRest⟩ := h.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
   obtain ⟨t1, M1, ht1, e1⟩ := findSplitInitAndLoop_exec hcw kw iFind x w hw 0
   rw [exits2_one, entry_of_pos (Nat.add_pos_left (pushFieldIrred_len_pos 3) _)] at e1
-  have j1 := iRest.seq_left (Or.inl (by decide))
-  have j2 := iRest.seq_right.seq_left (Or.inl (by decide))
-  have j3 := iRest.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j4 := iRest.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j5 := iRest.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j6 := iRest.seq_right.seq_right.seq_right.seq_right.seq_right
+  have r1 := iRest.seq_right; have r2 := r1.seq_right; have r3 := r2.seq_right; have r4 := r3.seq_right
   set u_z := List.replicate z.length true
   set u_x := List.replicate x.length true
-  obtain ⟨t2, M2, ht2, e2⟩ := pushFieldIrred_exec [z, u_z, u_x] rfl j1 [] M1
-  obtain ⟨t3, M3, ht3, e3⟩ := mapScanIrred_exec [z, u_z] [] (fun _ => [true]) u_x [] rfl rfl j2 [] M2
+  obtain ⟨t2, M2, ht2, e2⟩ := pushFieldIrred_exec [z, u_z, u_x] rfl (seqL iRest) [] M1
+  obtain ⟨t3, M3, ht3, e3⟩ := mapScanIrred_exec [z, u_z] [] (fun _ => [true]) u_x [] rfl rfl (seqL r1) [] M2
   have hu_len : u_x.length = x.length := List.length_replicate
   simp only [List.cons_append, List.nil_append, flatMap_const_true_local, hu_len] at e3
-  obtain ⟨t4, M4, ht4, e4⟩ := appendConstIrred_exec [z, u_z, u_x] u_x [false] rfl j3 [] M3
+  obtain ⟨t4, M4, ht4, e4⟩ := appendConstIrred_exec [z, u_z, u_x] u_x [false] rfl (seqL r2) [] M3
   have hu_x : u_x ++ [false] = SATCertificate.unary x.length := rfl
   rw [hu_x] at e4
-  obtain ⟨t5, M5, ht5, e5⟩ := mapScanIrred_exec [] [u_z, u_x] (fun b => [b]) z (SATCertificate.unary x.length) rfl rfl j4 [] M4
+  obtain ⟨t5, M5, ht5, e5⟩ := mapScanIrred_exec [] [u_z, u_x] (fun b => [b]) z (SATCertificate.unary x.length) rfl rfl (seqL r3) [] M4
   simp only [List.nil_append, flatMap_singleton_id] at e5
-  have hp_xw : SATCertificate.unary x.length ++ z = pairProof x w := by
-    simp only [pairProof, z, List.append_assoc]
+  have hp_xw : SATCertificate.unary x.length ++ z = pairProof x w := by simp only [pairProof, z, List.append_assoc]
   rw [hp_xw] at e5
-  obtain ⟨t6, M6, ht6, e6⟩ := dropPrefixFields_exec 3 [z, u_z, u_x] rfl (pairProof x w) j5 M5
+  obtain ⟨t6, M6, ht6, e6⟩ := dropPrefixFields_exec 3 [z, u_z, u_x] rfl (pairProof x w) (seqL r4) M5
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos 2 0 _)] at e2
   rw [exits1_app, entry_seq, entry_of_pos (appendConstIrred_len_pos 3 _)] at e3
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos 0 2 _)] at e4
   rw [exits1_app, entry_seq, entry_of_pos (dropPrefixFields_len_pos 3)] at e5
   rw [exits1_app, entry_of_pos (passJump_len_pos 0)] at e6
-  have e7 := passJump_exec j6 ([], none, encodeFields [pairProof x w] ++ blanks M6)
-  simp only [fieldsCost, u_z, u_x, List.length_replicate, List.length_nil,
-    List.length_singleton, SATCertificate.unary_length, pairProof_length, max_self] at ht2 ht3 ht4 ht5 ht6
-  have ht3' : t3 ≤ 20 * S ^ 2 :=
-    mul_sq_add_le 4 10 ht3 (by clear * - hx_z; dsimp only [S]; omega)
-      (by clear * - hx_z; dsimp only [S]; omega) (by clear * - hx_z; dsimp only [S]; omega) hS_sq (by decide)
-  have ht5' : t5 ≤ 25 * S ^ 2 :=
-    mul_sq_add_le 6 15 ht5 (by clear * - hx_z; dsimp only [S]; omega)
-      (by clear * -; dsimp only [S]; omega) (by clear * - hx_z; dsimp only [S]; omega) hS_sq (by decide)
-  have ht6' : t6 ≤ 10800 * S ^ 3 := by
-    have hw_z : w.length ≤ z.length := by simp only [z, List.length_append, Nat.le_add_left]
-    have hp := Nat.pow_le_pow_left
-      (show z.length + 2 + (z.length + 2 + (x.length + 2 + 0)) + (2 * x.length + w.length + 1) + 10 ≤ 6 * S by
-        clear * - hx_z hw_z; dsimp only [S]; omega) 3
-    have hm := Nat.mul_le_mul_left 40 hp
-    rw [mul_pow_const'] at hm
-    exact Nat.le_trans ht6 (Nat.le_trans hm (Nat.mul_le_mul_right _ (by decide)))
-  change t1 ≤ (findSplitStepCost cw kw + 50) * S ^ (2 * kw + 5) at ht1
-  rw [Nat.add_mul] at ht1
-  have hlin : t2 + t4 + 1 ≤ 20 * S := by clear * - ht2 ht4 hx_z; dsimp only [S]; omega
-  have h20S : 20 * S ≤ 20 * S ^ 3 := Nat.mul_le_mul_left 20 (Nat.le_trans hS_sq hS_cu)
-  have hrest_le : t2 + (t3 + (t4 + (t5 + (t6 + 1)))) ≤ 14000 * S ^ (2 * kw + 5) := by
-    have hs3 : t2 + (t3 + (t4 + (t5 + (t6 + 1)))) ≤ 14000 * S ^ 3 := by
-      clear * - hlin h20S ht3' ht5' ht6' hS_cu; omega
-    exact Nat.le_trans hs3 (Nat.mul_le_mul_left 14000 h3_Kp)
-  have hsum : t1 + (t2 + (t3 + (t4 + (t5 + (t6 + 1))))) ≤
-      (findSplitStepCost cw kw + 15000) * S ^ (2 * kw + 5) := by
-    rw [Nat.add_mul]
-    clear * - ht1 hrest_le; omega
-  exact ⟨_, M6, hsum, execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 (execComp e6 e7)))))⟩
+  have e7 := passJump_exec r4.seq_right ([], none, encodeFields [pairProof x w] ++ blanks M6)
+  have huz : u_z.length ≤ z.length := List.length_replicate ▸ Nat.le_refl _
+  have hux : u_x.length ≤ z.length := hu_len ▸ hx_z
+  have hfc2 := fc_cons (Nat.le_refl z.length) (fc_cons huz (fc_nil z.length))
+  have hfc2b := fc_cons huz (fc_cons hux (fc_nil z.length))
+  have hfc3 := fc_cons (Nat.le_refl z.length) hfc2b
+  have ht2' := lin_to_cu (pushField_le ht2 hfc3)
+  have ht3' := sq_to_cu (mapScan1_le0 ht3 hfc2 (fc_nil z.length) hux)
+  have ht4' := lin_to_cu (appendConst1_le ht4 hfc3 (kd := 1) (by clear * - hux; omega))
+  have ht5' := sq_to_cu (mapScan1_le ht5 (fc_nil z.length) hfc2b (Nat.le_refl _) (kd := 1)
+    (by clear * - hx_z; rw [SATCertificate.unary_length]; omega))
+  have ht6' := dropPrefix_le 6 z.length ht6 (by
+    have hp : (pairProof x w).length ≤ 2 * (z.length + 10) := by clear * -; simp only [pairProof_length, z, List.length_append]; omega
+    clear * - hfc3 hp; omega)
+  have hrest3 := Nat.le_trans (add_mul_le ht2' (add_mul_le ht3' (add_mul_le ht4' (add_mul_le ht5' (add_mul_le ht6' (one_le_cu10 z.length))))))
+    (Nat.mul_le_mul_right _ (by omega : 7 + (10 + (9 + (12 + (40 * 6 ^ 3 + 1)))) ≤ 14950))
+  have h3_Kp : (z.length + 10) ^ 3 ≤ (z.length + 10) ^ (2 * kw + 5) := Nat.pow_le_pow_right (one_le_add10 z.length) (by clear * -; omega)
+  exact ⟨_, M6, Nat.le_trans (add_mul_le ht1 (Nat.le_trans hrest3 (Nat.mul_le_mul_left 14950 h3_Kp)))
+    (Nat.mul_le_mul_right _ (by clear * -; omega)),
+    execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 (execComp e6 e7)))))⟩
 
 private theorem np_to_total_s2p_helper (flip : Bool) (p_np : Program) (cw kw ct_np kt_np : Nat) :
     ∃ (prog : Program) (C_tot K_tot : Nat),
@@ -535,8 +580,7 @@ private theorem np_to_total_s2p_helper (flip : Bool) (p_np : Program) (cw kw ct_
   set N := x.length + 1
   have hN1 : 1 ≤ N := Nat.succ_pos _
   have h1_Nk : 1 ≤ N ^ K_kw := Nat.one_le_pow K_kw N hN1
-  have hN_Nk : N ≤ N ^ K_kw := by
-    simpa only [Nat.pow_one] using Nat.pow_le_pow_right hN1 (Nat.le_max_right kw 1)
+  have hN_Nk : N ≤ N ^ K_kw := Nat.le_self_pow (Nat.ne_of_gt (Nat.le_trans Nat.one_pos (Nat.le_max_right kw 1))) N
   have hkw_Nk : N ^ kw ≤ N ^ K_kw := Nat.pow_le_pow_right hN1 (Nat.le_max_left kw 1)
   have hS_p : (pairProof x w).length + 10 ≤ (cw + 12) * N ^ K_kw := by
     have hw_le : w.length ≤ cw * N ^ K_kw := hw ▸ Nat.mul_le_mul_left cw hkw_Nk
@@ -562,9 +606,9 @@ private theorem np_to_total_s2p_helper (flip : Bool) (p_np : Program) (cw kw ct_
       have hCp : C_prep = 1200 * 10 ^ 3 := by simp only [C_prep, hcw0, ↓reduceIte]
       have hKp : K_prep = 3 := by simp only [K_prep, hcw0, ↓reduceIte]
       rw [hCp, hKp]
-      simpa only [Nat.one_mul] using prep_pow_bound hx10 htf
+      exact Nat.one_mul 3 ▸ prep_pow_bound hx10 htf
     refine ⟨tf, M', Nat.le_trans (Nat.add_le_add_right (Nat.add_le_add_right htf_b 2) t_tail) hsum_tot, ?_⟩
-    simpa only [List.append_nil] using hex
+    rw [List.append_nil]; exact hex
   · have hcw1 : 1 ≤ cw := Nat.pos_of_ne_zero hcw0
     have hprep_eq : prep = packSplitPairBlock cw kw := by simp only [prep, hcw0, ↓reduceIte]
     have hiP : Installed (packSplitPairBlock cw kw) prog 1 exB := hprep_eq ▸ hiB
@@ -594,9 +638,9 @@ theorem inNP_implies_inBM_S2P {L : Word → Bool} (h : SATCertificate.InNP L) :
   · intro hLx
     obtain ⟨u, hu, hev⟩ := (hp x).mp hLx
     refine ⟨u, hu, fun v hv => ?_⟩
-    have hv0 : v = [] := List.eq_nil_of_length_eq_zero (by simpa only [Nat.zero_mul] using hv)
+    have hv0 : v = [] := List.eq_nil_of_length_eq_zero (Nat.zero_mul _ ▸ hv)
     subst hv0
-    simpa only [List.append_nil, hev, decide_true, Bool.false_eq_true, ↓reduceIte] using heval x u hu
+    have hr := heval x u hu; simp only [hev, decide_true, Bool.false_eq_true, ↓reduceIte] at hr; rw [List.append_nil]; exact hr
   · intro hLx
     refine ⟨[], by simp only [List.length_nil, Nat.zero_mul], fun u hu => ?_⟩
     have hne : BinaryMachine.evaluate p_np (x ++ u) (ct_np * (x.length + 1) ^ kt_np) ≠ some true := by
@@ -604,8 +648,7 @@ theorem inNP_implies_inBM_S2P {L : Word → Bool} (h : SATCertificate.InNP L) :
       have hLx_t := (hp x).mpr ⟨u, hu, htr⟩
       rw [hLx] at hLx_t
       exact Bool.noConfusion hLx_t
-    simpa only [List.append_nil, decide_eq_false hne, Bool.false_eq_true, ↓reduceIte] using
-      heval x u hu
+    have hr := heval x u hu; simp only [decide_eq_false hne, Bool.false_eq_true, ↓reduceIte] at hr; rw [List.append_nil]; exact hr
 
 /-- Every `coNP` language (`!L ∈ InNP`) belongs to physical `InBM_S2P` (constructive block compilation;
 inherits `Classical.choice` only from upstream `BinaryMachine.evaluate` / `OptimalProofSystems`). -/
@@ -623,15 +666,14 @@ theorem coNP_implies_inBM_S2P {L : Word → Bool}
       dsimp only at hnl
       rw [hLx] at hnl
       exact Bool.noConfusion hnl
-    simpa only [List.append_nil, decide_eq_false hne, Bool.not_false, ↓reduceIte] using
-      heval x v hv
+    have hr := heval x v hv; simp only [decide_eq_false hne, Bool.not_false, ↓reduceIte] at hr; rw [List.append_nil]; exact hr
   · intro hLx
-    have hnl : (!L x) = true := by simp [hLx]
+    have hnl : (!L x) = true := by simp only [hLx, Bool.not_false]
     obtain ⟨v, hv, hev⟩ := (hp x).mp hnl
     refine ⟨v, hv, fun u hu => ?_⟩
-    have hu0 : u = [] := List.eq_nil_of_length_eq_zero (by simpa only [Nat.zero_mul] using hu)
+    have hu0 : u = [] := List.eq_nil_of_length_eq_zero (Nat.zero_mul _ ▸ hu)
     subst hu0
-    simpa only [List.append_nil, hev, decide_true, Bool.not_true, ↓reduceIte] using heval x v hv
+    have hr := heval x v hv; simp only [hev, decide_true, Bool.not_true, ↓reduceIte] at hr; rw [List.append_nil]; exact hr
 
 private def split2TargetLen (c₂ k₂ c₁ k₁ m : Nat) : Nat :=
   m + c₂ * (m + 1) ^ k₂ + c₁ * (m + 1) ^ k₁
@@ -664,92 +706,6 @@ private theorem findSplit2Step_len_pos (c₂ k₂ c₁ k₁ : Nat) : 0 < (findSp
 private def findSplit2StepCost (c₂ k₂ c₁ k₁ : Nat) : Nat :=
   (pushPolyUnaryCost c₂ k₂ + pushPolyUnaryCost c₁ k₁ + 500) * 10 ^ (2 * max k₂ k₁ + 4)
 
-private theorem findSplit2Step_bound_aux (c₂ k₂ c₁ k₁ z_len m V U fm t1 t2 t3 t4 t5 t6 t7 tw : Nat)
-    (hfm_eq : U + m + V = fm) (hfm_z : fm ≤ z_len)
-    (ht1 : t1 ≤ pushPolyUnaryCost c₂ k₂ * (z_len + 2 + (z_len + 2 + (m + 2 + 0)) + (m + 1) + 10) ^ (2 * k₂ + 4))
-    (ht2 : t2 ≤ pushPolyUnaryCost c₁ k₁ * (z_len + 2 + (z_len + 2 + (m + 2 + (V + 2 + 0))) + (m + 1) + 10) ^ (2 * k₁ + 4))
-    (ht3 : t3 ≤ 2 * (z_len + 2 + (z_len + 2 + 0)) +
-      (m + 1) * (2 * m + 2 * (V + 2 + 0) + 2 * (U + m * (1 + 1)) + 3 * (1 + 1) + 16))
-    (ht4 : t4 ≤ 2 * (z_len + 2 + (z_len + 2 + (m + 2 + 0))) +
-      (V + 1) * (2 * V + 2 * 0 + 2 * (U + m + V * (1 + 1)) + 3 * (1 + 1) + 16))
-    (ht5 : t5 ≤ 2 * (z_len + 2 + (z_len + 2 + (m + 2 + (V + 2 + (fm + 2 + 0))))) + 2)
-    (ht6 : t6 ≤ 2 * (z_len + 2 + 0) +
-      (z_len + 1) * (2 * z_len + 2 * (m + 2 + (V + 2 + (fm + 2 + 0))) + 2 * (0 + z_len * (1 + 1)) + 3 * (1 + 1) + 16))
-    (ht7 : t7 ≤ 2 * (z_len + 2 + (z_len + 2 + (m + 2 + (V + 2 + 0)))) + (4 * (fm + z_len + 2) ^ 2 + 1) + 1)
-    (htw : tw ≤ 30 * (z_len + 10) ^ 2) :
-    t1 + (t2 + (t3 + (t4 + (t5 + (t6 + t7))))) + tw ≤
-      findSplit2StepCost c₂ k₂ c₁ k₁ * (z_len + 10) ^ (2 * max k₂ k₁ + 4) := by
-  generalize hS_def : z_len + 10 = S
-  generalize hKm_def : 2 * max k₂ k₁ + 4 = K_m
-  have hS10 : 10 ≤ S := by clear * - hS_def; omega
-  have hS1 : 1 ≤ S := Nat.le_trans (by decide) hS10
-  have hS_sq : S ≤ S ^ 2 := nat_le_sq hS1
-  have h10S_sq : 10 * S ≤ S ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul_right S hS10
-  have hS_Km : S ^ 2 ≤ S ^ K_m := Nat.pow_le_pow_right hS1 (by clear * - hKm_def; omega)
-  have hk2_Km : 2 * k₂ + 4 ≤ K_m := by clear * - hKm_def; omega
-  have hk1_Km : 2 * k₁ + 4 ≤ K_m := by clear * - hKm_def; omega
-  have hm_z : m ≤ z_len := by clear * - hfm_eq hfm_z; omega
-  have hV_z : V ≤ z_len := by clear * - hfm_eq hfm_z; omega
-  have hU_z : U ≤ z_len := by clear * - hfm_eq hfm_z; omega
-  have ht1' : t1 ≤ pushPolyUnaryCost c₂ k₂ * (10 * S) ^ K_m := by
-    have h1 : z_len + 2 + (z_len + 2 + (m + 2 + 0)) + (m + 1) + 10 ≤ 10 * S := by clear * - hm_z hS_def; omega
-    have hp := Nat.le_trans (Nat.pow_le_pow_left h1 (2 * k₂ + 4))
-      (Nat.pow_le_pow_right (Nat.mul_pos (by decide) hS1) hk2_Km)
-    exact Nat.le_trans ht1 (Nat.mul_le_mul_left _ hp)
-  clear ht1 hk2_Km
-  have ht2' : t2 ≤ pushPolyUnaryCost c₁ k₁ * (10 * S) ^ K_m := by
-    have h2 : z_len + 2 + (z_len + 2 + (m + 2 + (V + 2 + 0))) + (m + 1) + 10 ≤ 10 * S := by
-      clear * - hm_z hV_z hS_def; omega
-    have hp := Nat.le_trans (Nat.pow_le_pow_left h2 (2 * k₁ + 4))
-      (Nat.pow_le_pow_right (Nat.mul_pos (by decide) hS1) hk1_Km)
-    exact Nat.le_trans ht2 (Nat.mul_le_mul_left _ hp)
-  clear ht2 hk1_Km
-  have h10S : (10 * S) ^ K_m = 10 ^ K_m * S ^ K_m := Nat.mul_pow 10 S K_m
-  rw [h10S, ← Nat.mul_assoc] at ht1' ht2'
-  have ht3' : t3 ≤ 20 * S ^ 2 :=
-    mul_sq_add_le 5 15 ht3 (by clear * - hS_def; omega) (by clear * - hm_z hS_def; omega)
-      (by clear * - hm_z hV_z hU_z hS_def; omega) hS_sq (by decide)
-  have ht4' : t4 ≤ 25 * S ^ 2 :=
-    mul_sq_add_le 6 15 ht4 (by clear * - hm_z hS_def; omega) (by clear * - hV_z hS_def; omega)
-      (by clear * - hm_z hV_z hU_z hS_def; omega) hS_sq (by decide)
-  have ht6' : t6 ≤ 20 * S ^ 2 :=
-    mul_sq_add_le 2 18 ht6 (by clear * - hS_def; omega) (by clear * - hS_def; omega)
-      (by clear * - hm_z hV_z hfm_z hS_def; omega) hS_sq (by decide)
-  have ht7' : t7 ≤ 25 * S ^ 2 := by
-    have hp := Nat.pow_le_pow_left (show fm + z_len + 2 ≤ 2 * S by clear * - hfm_z hS_def; omega) 2
-    rw [Nat.mul_pow] at hp
-    have h1_sq : 1 ≤ S ^ 2 := Nat.one_le_pow 2 S hS1
-    have hpre : 2 * (z_len + 2 + (z_len + 2 + (m + 2 + (V + 2 + 0)))) ≤ 8 * S := by
-      clear * - hm_z hV_z hS_def; omega
-    have hm16 : 4 * (fm + z_len + 2) ^ 2 ≤ 16 * S ^ 2 := by
-      have := Nat.mul_le_mul_left 4 hp; rw [← Nat.mul_assoc] at this; exact this
-    have ha8 : 2 * (z_len + 2 + (z_len + 2 + (m + 2 + (V + 2 + 0)))) ≤ 8 * S ^ 2 :=
-      Nat.le_trans hpre (Nat.mul_le_mul_left 8 hS_sq)
-    clear * - ht7 hm16 ha8 h1_sq; omega
-  have ht5' : t5 ≤ 2 * S ^ 2 := by
-    have h12 : 2 * (z_len + 2 + (z_len + 2 + (m + 2 + (V + 2 + (fm + 2 + 0))))) + 2 ≤ 2 * (10 * S) := by
-      clear * - hm_z hV_z hfm_z hS_def; omega
-    exact Nat.le_trans ht5 (Nat.le_trans h12 (Nat.mul_le_mul_left 2 h10S_sq))
-  rw [hS_def] at htw
-  have h1_10 : 1 ≤ 10 ^ K_m := Nat.one_le_pow K_m 10 (by decide)
-  have hS2_10 : S ^ 2 ≤ 10 ^ K_m * S ^ K_m := by
-    calc S ^ 2 ≤ 1 * S ^ K_m := by rw [Nat.one_mul]; exact hS_Km
-      _ ≤ 10 ^ K_m * S ^ K_m := Nat.mul_le_mul_right _ h1_10
-  have hsum_mid : t3 + t4 + t5 + t6 + t7 + tw ≤ 150 * S ^ 2 := by
-    clear * - ht3' ht4' ht5' ht6' ht7' htw; omega
-  have h150 : 150 * S ^ 2 ≤ 500 * (10 ^ K_m * S ^ K_m) := by
-    calc 150 * S ^ 2 ≤ 150 * (10 ^ K_m * S ^ K_m) := Nat.mul_le_mul_left 150 hS2_10
-      _ ≤ 500 * (10 ^ K_m * S ^ K_m) := Nat.mul_le_mul_right _ (by decide)
-  have h_eq : findSplit2StepCost c₂ k₂ c₁ k₁ * S ^ K_m =
-      pushPolyUnaryCost c₂ k₂ * 10 ^ K_m * S ^ K_m +
-        pushPolyUnaryCost c₁ k₁ * 10 ^ K_m * S ^ K_m + 500 * (10 ^ K_m * S ^ K_m) := by
-    dsimp only [findSplit2StepCost]
-    rw [hKm_def]
-    simp only [Nat.add_mul, Nat.mul_assoc, Nat.mul_left_comm]
-  have h_fin := Nat.add_le_add (Nat.add_le_add ht1' ht2') (Nat.le_trans hsum_mid h150)
-  rw [← h_eq] at h_fin
-  simpa only [Nat.add_assoc] using h_fin
-
 private theorem findSplit2Step_exec {p : Program} (c₂ k₂ c₁ k₁ : Nat)
     {base : Nat} {exits : Fin 3 → Nat}
     (h : Installed (findSplit2Step c₂ k₂ c₁ k₁) p base exits)
@@ -765,47 +721,33 @@ private theorem findSplit2Step_exec {p : Program} (c₂ k₂ c₁ k₁ : Nat)
   dsimp only
   set S := z.length + 10
   set K_m := 2 * max k₂ k₁ + 4
-  have hS10 : 10 ≤ S := by clear * -; dsimp only [S]; omega
-  have hS1 : 1 ≤ S := Nat.le_trans (by decide) hS10
-  have hS_sq : S ≤ S ^ 2 := nat_le_sq hS1
-  set V := c₂ * (m + 1) ^ k₂
-  set U := c₁ * (m + 1) ^ k₁
-  set fm := split2TargetLen c₂ k₂ c₁ k₁ m
+  set V := c₂ * (m + 1) ^ k₂; set U := c₁ * (m + 1) ^ k₁; set fm := split2TargetLen c₂ k₂ c₁ k₁ m
   have hfm_eq : U + m + V = fm := by dsimp only [fm, split2TargetLen, U, V]; omega
   have hm_z : m ≤ z.length := by dsimp only [fm, split2TargetLen] at hfm; omega
   have hV_z : V ≤ z.length := by dsimp only [fm, split2TargetLen, V] at hfm; omega
   have hU_z : U ≤ z.length := by dsimp only [fm, split2TargetLen, U] at hfm; omega
-  set u_z := List.replicate z.length true
-  set u_m := List.replicate m true
-  set u_V := List.replicate V true
-  set u_U := List.replicate U true
-  set u_Um := List.replicate (U + m) true
-  set u_fm := List.replicate fm true
+  set u_z := List.replicate z.length true; set u_m := List.replicate m true
+  set u_V := List.replicate V true; set u_U := List.replicate U true
+  set u_Um := List.replicate (U + m) true; set u_fm := List.replicate fm true
   unfold findSplit2Step at h
-  have j1 := h.seq_left (Or.inl (by decide))
-  have j2 := h.seq_right.seq_left (Or.inl (by decide))
-  have j3 := h.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  obtain ⟨jCmp, jB0, jB1, jB2⟩ := seq3_parts h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right
-    (Or.inl (by decide)) (Or.inl (by decide)) (Or.inl (by decide))
-  obtain ⟨t1, M1, ht1, e1⟩ := pushPolyUnaryBlock_exec c₂ k₂ [z, u_z] [] u_m rfl rfl j1 M
+  have r1 := h.seq_right; have r2 := r1.seq_right; have r3 := r2.seq_right
+  have r4 := r3.seq_right; have r5 := r4.seq_right
+  obtain ⟨jCmp, jB0, jB1, jB2⟩ := seq3_parts r5.seq_right (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
+  obtain ⟨t1, M1, ht1, e1⟩ := pushPolyUnaryBlock_exec c₂ k₂ [z, u_z] [] u_m rfl rfl (seqL h) M
   have hum : u_m.length = m := List.length_replicate
   rw [hum] at ht1 e1
-  obtain ⟨t2, M2, ht2, e2⟩ := pushPolyUnaryBlock_exec c₁ k₁ [z, u_z] [u_V] u_m rfl rfl j2 M1
+  obtain ⟨t2, M2, ht2, e2⟩ := pushPolyUnaryBlock_exec c₁ k₁ [z, u_z] [u_V] u_m rfl rfl (seqL r1) M1
   rw [hum] at ht2 e2
-  obtain ⟨t3, M3, ht3, e3⟩ := mapScanIrred_exec [z, u_z] [u_V] (fun _ => [true]) u_m u_U rfl rfl j3 [] M2
+  obtain ⟨t3, M3, ht3, e3⟩ := mapScanIrred_exec [z, u_z] [u_V] (fun _ => [true]) u_m u_U rfl rfl (seqL r2) [] M2
   have he3_eq : u_U ++ u_m.flatMap (fun _ => [true]) = u_Um := by
     simp only [u_U, u_m, u_Um, flatMap_const_true_local, List.length_replicate, List.replicate_append_replicate]
   rw [he3_eq] at e3
-  obtain ⟨t4, M4, ht4, e4⟩ := mapScanIrred_exec [z, u_z, u_m] [] (fun _ => [true]) u_V u_Um rfl rfl j4 [] M3
+  obtain ⟨t4, M4, ht4, e4⟩ := mapScanIrred_exec [z, u_z, u_m] [] (fun _ => [true]) u_V u_Um rfl rfl (seqL r3) [] M3
   have he4_eq : u_Um ++ u_V.flatMap (fun _ => [true]) = u_fm := by
-    simp only [u_Um, u_V, u_fm, flatMap_const_true_local, List.length_replicate,
-      List.replicate_append_replicate, hfm_eq]
+    simp only [u_Um, u_V, u_fm, flatMap_const_true_local, List.length_replicate, List.replicate_append_replicate, hfm_eq]
   rw [he4_eq] at e4
-  obtain ⟨t5, M5, ht5, e5⟩ := pushFieldIrred_exec [z, u_z, u_m, u_V, u_fm] rfl j5 [] M4
-  obtain ⟨t6, M6, ht6, e6⟩ := mapScanIrred_exec [z] [u_m, u_V, u_fm] (fun _ => [true]) u_z [] rfl rfl j6 [] M5
+  obtain ⟨t5, M5, ht5, e5⟩ := pushFieldIrred_exec [z, u_z, u_m, u_V, u_fm] rfl (seqL r4) [] M4
+  obtain ⟨t6, M6, ht6, e6⟩ := mapScanIrred_exec [z] [u_m, u_V, u_fm] (fun _ => [true]) u_z [] rfl rfl (seqL r5) [] M5
   have huz_len : u_z.length = z.length := List.length_replicate
   simp only [List.nil_append, flatMap_const_true_local, huz_len] at e6
   have hp_s3 : 0 < (seq3 (acrossFields3_irred 4 unaryCompareBlock)
@@ -819,73 +761,98 @@ private theorem findSplit2Step_exec {p : Program} (c₂ k₂ c₁ k₁ : Nat)
   rw [exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos 5)] at e4
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos 1 3 _)] at e5
   rw [exits1_app, entry_of_pos hp_s3] at e6
-  simp only [List.cons_append, List.nil_append] at e1 e2 e3 e4 e5 e6
+  simp only [List.cons_append, List.nil_append] at e1 e2 e3 e4 e5 e6 ht1 ht2
   obtain ⟨t7, ht7, e7⟩ := acrossFields3_irred_exec [z, u_z, u_m, u_V] jCmp
-    (L := []) (R := encodeFields [u_fm, u_z] ++ blanks M6)
-    (R' := encodeFields [u_fm, u_z] ++ blanks M6)
-    (Bnd := 4 * (fm + z.length + 2) ^ 2 + 1)
-    (ei := cmpExit fm z.length)
+    (L := []) (R := encodeFields [u_fm, u_z] ++ blanks M6) (R' := encodeFields [u_fm, u_z] ++ blanks M6)
+    (Bnd := 4 * (fm + z.length + 2) ^ 2 + 1) (ei := cmpExit fm z.length)
     (fun hiC => unaryCompareBlock_exec hiC fm z.length _ (blanks M6))
   rw [encodeFields_app_tail] at e7
-  have he67 := execComp e6 e7
-  have he57 := execComp e5 he67
-  have he47 := execComp e4 he57
-  have he37 := execComp e3 he47
-  have he27 := execComp e2 he37
-  have he17 := execComp e1 he27
-  simp only [fieldsCost, u_z, u_m, u_V, u_U, u_Um, u_fm, List.length_replicate,
-    List.length_nil, List.length_singleton, List.cons_append, List.nil_append,
-    max_self] at ht1 ht2 ht3 ht4 ht5 ht6 ht7
+  have he17 := execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 (execComp e6 e7)))))
+  have hz := Nat.le_refl z.length; have huz : u_z.length ≤ z.length := huz_len ▸ hz
+  have hum_z : u_m.length ≤ z.length := hum ▸ hm_z
+  have huV_z : u_V.length ≤ z.length := List.length_replicate ▸ hV_z
+  have hufm_z : u_fm.length ≤ z.length := List.length_replicate ▸ hfm
+  have hfc1 := fc_cons hz (fc_nil z.length)
+  have hfc2 := fc_cons hz (fc_cons huz (fc_nil z.length))
+  have hfc3 := fc_cons hz (fc_cons huz (fc_cons hum_z (fc_nil z.length)))
+  have hfc4 := fc_cons hz (fc_cons huz (fc_cons hum_z (fc_cons huV_z (fc_nil z.length))))
+  have hfc5 := fc_cons hz (fc_cons huz (fc_cons hum_z (fc_cons huV_z (fc_cons hufm_z (fc_nil z.length)))))
+  have hfc3b := fc_cons hum_z (fc_cons huV_z (fc_cons hufm_z (fc_nil z.length)))
+  have hfc1V := fc_cons huV_z (fc_nil z.length)
+  have hfc_suf := fc_cons huV_z (fc_cons hufm_z (fc_cons huz (fc_nil z.length)))
+  have hS1 : 1 ≤ S := one_le_add10 z.length
+  have hKm2 : 2 * k₂ + 4 ≤ K_m := by clear * -; dsimp only [K_m]; omega
+  have hKm1 : 2 * k₁ + 4 ≤ K_m := by clear * -; dsimp only [K_m]; omega
+  have ht1' : t1 ≤ pushPolyUnaryCost c₂ k₂ * 10 ^ K_m * S ^ K_m := by
+    have h1 := polyUnary_le (m := 10) (D := K_m) ht1
+      (by clear * - hfc3 hm_z; omega : fieldsCost [z, u_z, u_m] + (m + 1) + 10 ≤ 10 * S) hKm2
+    exact Nat.le_trans h1 (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (Nat.succ_pos 9) hKm2)))
+  have ht2' : t2 ≤ pushPolyUnaryCost c₁ k₁ * 10 ^ K_m * S ^ K_m := by
+    have h2 := polyUnary_le (m := 10) (D := K_m) ht2
+      (by clear * - hfc4 hm_z; omega : fieldsCost [z, u_z, u_m, u_V] + (m + 1) + 10 ≤ 10 * S) hKm1
+    exact Nat.le_trans h2 (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (Nat.succ_pos 9) hKm1)))
+  have ht3' := mapScan1_le ht3 hfc2 hfc1V hum_z (kd := 1) (by clear * - hU_z; rw [List.length_replicate]; omega)
+  have ht4' := mapScan1_le ht4 hfc3 (fc_nil z.length) huV_z (kd := 1) (by clear * - hfm_eq hfm; rw [List.length_replicate]; omega)
+  have ht5' := lin_to_sq (pushField_le ht5 hfc5)
+  have ht6' := mapScan1_le0 ht6 hfc1 hfc3b huz
+  have ht7' : t7 ≤ (8 + 16 + 1) * S ^ 2 := by
+    have hp := Nat.mul_le_mul_left 4 (Nat.pow_le_pow_left (show fm + z.length + 2 ≤ 2 * S by clear * - hfm; omega) 2)
+    rw [mul_pow_const'] at hp
+    have h2c : 2 * fieldsCost [z, u_z, u_m, u_V] ≤ 8 * S ^ 2 :=
+      lin_to_sq (Nat.le_trans (Nat.mul_le_mul_left 2 hfc4) (by rw [← Nat.mul_assoc]))
+    have h12 : 1 + 1 ≤ 1 * S ^ 2 := Nat.le_trans (by clear * -; omega : 2 ≤ S) (by rw [Nat.one_mul]; exact nat_le_sq hS1)
+    exact Nat.le_trans ht7 (by
+      have := add_mul_le (add_mul_le h2c hp) h12; clear * - this; omega)
+  have hmid : t3 + (t4 + (t5 + (t6 + t7))) ≤ 100 * S ^ 2 :=
+    Nat.le_trans (add_mul_le ht3' (add_mul_le ht4' (add_mul_le ht5' (add_mul_le ht6' ht7'))))
+      (Nat.mul_le_mul_right _ (by omega))
   have hcost_fin : ∀ tw : Nat, tw ≤ 30 * S ^ 2 →
-      t1 + (t2 + (t3 + (t4 + (t5 + (t6 + t7))))) + tw ≤ findSplit2StepCost c₂ k₂ c₁ k₁ * S ^ K_m :=
-    fun tw htw => findSplit2Step_bound_aux c₂ k₂ c₁ k₁ z.length m V U fm t1 t2 t3 t4 t5 t6 t7 tw
-      hfm_eq hfm ht1 ht2 ht3 ht4 ht5 ht6 ht7 htw
-  have hS_eq : S = z.length + 10 := rfl
-  have hKm_eq : K_m = 2 * max k₂ k₁ + 4 := rfl
-  have hu_z_eq : u_z = List.replicate z.length true := rfl
-  have hu_m_eq : u_m = List.replicate m true := rfl
+      t1 + (t2 + (t3 + (t4 + (t5 + (t6 + t7))))) + tw ≤ findSplit2StepCost c₂ k₂ c₁ k₁ * S ^ K_m := by
+    intro tw htw
+    have h2k : S ^ 2 ≤ 10 ^ K_m * S ^ K_m :=
+      Nat.le_trans (by rw [Nat.one_mul]; exact Nat.pow_le_pow_right hS1 (by clear * -; dsimp only [K_m]; omega))
+        (Nat.mul_le_mul_right _ (Nat.one_le_pow K_m 10 (Nat.succ_pos 9)))
+    have hrest : t3 + (t4 + (t5 + (t6 + t7))) + tw ≤ 500 * 10 ^ K_m * S ^ K_m := by
+      rw [Nat.mul_assoc]
+      exact Nat.le_trans (add_mul_le hmid htw) (Nat.le_trans (Nat.mul_le_mul_left 130 h2k) (Nat.mul_le_mul_right _ (by omega)))
+    have h_eq : findSplit2StepCost c₂ k₂ c₁ k₁ * S ^ K_m =
+        pushPolyUnaryCost c₂ k₂ * 10 ^ K_m * S ^ K_m + pushPolyUnaryCost c₁ k₁ * 10 ^ K_m * S ^ K_m + 500 * 10 ^ K_m * S ^ K_m := by
+      dsimp only [findSplit2StepCost]; rw [show 2 * max k₂ k₁ + 4 = K_m from rfl]; simp only [Nat.add_mul]
+    rw [h_eq]; have hs := Nat.add_le_add (Nat.add_le_add ht1' ht2') hrest; clear * - hs; omega
   unfold cmpExit at he17
   by_cases hlt : fm < z.length
   · simp only [hlt, ↓reduceIte, exits3_zero] at he17 ⊢
     rw [entry_of_pos (Nat.add_pos_left (wipeFieldsIrred_len_pos 3 3) _)] at he17
-    have jW := jB0.seq_left (Or.inl (by decide))
-    have jA := jB0.seq_right.seq_left (Or.inl (by decide))
-    have jP := jB0.seq_right.seq_right
-    obtain ⟨tw1, Mw1, htw1, ew1⟩ := wipeFieldsIrred_exec [z, u_z, u_m] [u_V, u_fm, u_z] rfl rfl jW [] M6
+    have jA := seqL jB0.seq_right; have jP := jB0.seq_right.seq_right
+    obtain ⟨tw1, Mw1, htw1, ew1⟩ := wipeFieldsIrred_exec [z, u_z, u_m] [u_V, u_fm, u_z] rfl rfl (seqL jB0) [] M6
     rw [exits1_app, entry_seq, entry_of_pos (appendConstIrred_len_pos 2 [true])] at ew1
     simp only [List.cons_append, List.nil_append] at ew1
     obtain ⟨tw2, Mw2, htw2, ew2⟩ := appendConstIrred_exec [z, u_z] u_m [true] rfl jA [] Mw1
-    have hum_succ : u_m ++ [true] = List.replicate (m + 1) true := by
-      dsimp only [u_m]; clear * -; induction m with
-      | zero => rfl
-      | succ k ih => exact congrArg (true :: ·) ih
+    have hum_succ : u_m ++ [true] = List.replicate (m + 1) true :=
+      (List.replicate_add (a := true) m 1).symm
     rw [hum_succ, exits1_app, entry_of_pos (passJump_len_pos (2 : Fin 3))] at ew2
     simp only [List.cons_append, List.nil_append] at ew2
     have ew3 := passJump_exec jP ([], none, encodeFields [z, u_z, List.replicate (m + 1) true] ++ blanks Mw2)
-    simp only [fieldsCost, u_z, u_m, u_V, u_fm, List.length_replicate, List.length_singleton] at htw1 htw2
-    have hw23 := execComp ew2 ew3
-    have hw13 := execComp ew1 hw23
-    have hfin := execComp he17 hw13
-    have hbd := hcost_fin (tw1 + (tw2 + 1)) (Nat.le_trans
-      (by clear * - htw1 htw2 hfm hm_z hV_z; dsimp only [S, fm]; omega) (Nat.mul_le_mul_left 30 hS_sq))
-    exact ⟨_, Mw2, hbd, hfin⟩
+    have htw1' := wipe_le htw1 hfc3 hfc_suf
+    have htw2' := appendConst1_le htw2 hfc2 (kd := 1) (by clear * - hum_z; omega)
+    have htw_le : tw1 + (tw2 + 1) ≤ 30 * S ^ 2 :=
+      lin_to_sq (Nat.le_trans (add_mul_le htw1' (add_mul_le htw2' (one_le_lin10 z.length))) (Nat.mul_le_mul_right _ (by omega)))
+    exact ⟨_, Mw2, hcost_fin _ htw_le, execComp he17 (execComp ew1 (execComp ew2 ew3))⟩
   · have keep_run : ∀ {o : Fin 3} {b : Nat} {exK : Fin 3 → Nat},
-        exK o = exits o →
-        Installed ((wipeFieldsIrred 3 3).seq (passJump o)) p b exK →
+        exK o = exits o → Installed ((wipeFieldsIrred 3 3).seq (passJump o)) p b exK →
         ∃ tw M', tw ≤ 30 * S ^ 2 ∧
           Executes (step p) (b, [], none, encodeFields [z, u_z, u_m, u_V, u_fm, u_z] ++ blanks M6) tw
             (exits o, [], none, encodeFields [z, u_z, u_m] ++ blanks M') := by
       intro o b exK hexK jB
       obtain ⟨tw1, Mw1, htw1, ew1⟩ :=
-        wipeFieldsIrred_exec [z, u_z, u_m] [u_V, u_fm, u_z] rfl rfl (jB.seq_left (Or.inl (by decide))) [] M6
+        wipeFieldsIrred_exec [z, u_z, u_m] [u_V, u_fm, u_z] rfl rfl (seqL jB) [] M6
       rw [exits1_app, entry_of_pos (passJump_len_pos o)] at ew1
       simp only [List.cons_append, List.nil_append] at ew1
       have ew2 := passJump_exec jB.seq_right ([], none, encodeFields [z, u_z, u_m] ++ blanks Mw1)
       rw [hexK] at ew2
-      simp only [fieldsCost, u_z, u_m, u_V, u_fm, List.length_replicate] at htw1
-      exact ⟨tw1 + 1, Mw1,
-        Nat.le_trans (by clear * - htw1 hfm hm_z hV_z; dsimp only [S, fm]; omega) (Nat.mul_le_mul_left 30 hS_sq),
-        execComp ew1 ew2⟩
+      have htw_le : tw1 + 1 ≤ 30 * S ^ 2 :=
+        lin_to_sq (Nat.le_trans (add_mul_le (wipe_le htw1 hfc3 hfc_suf) (one_le_lin10 z.length)) (Nat.mul_le_mul_right _ (by omega)))
+      exact ⟨tw1 + 1, Mw1, htw_le, execComp ew1 ew2⟩
     by_cases heq : fm = z.length
     · simp only [heq, Nat.lt_irrefl, ↓reduceIte, exits3_one] at he17 ⊢
       rw [entry_of_pos (Nat.add_pos_left (wipeFieldsIrred_len_pos 3 3) _)] at he17
@@ -914,23 +881,25 @@ private theorem findSplit2Loop_from {p : Program} {c₂ : Nat} (hc₂ : 1 ≤ c�
         Executes (step p)
           (base, [], none, encodeFields [z, List.replicate z.length true, List.replicate m true] ++ blanks M)
           tf (exits 1, [], none,
-            encodeFields [z, List.replicate z.length true, List.replicate m_star true] ++ blanks M')
-  | 0, m, hm, M => by
+            encodeFields [z, List.replicate z.length true, List.replicate m_star true] ++ blanks M') := by
+  have ib := loop2_body (findSplit2Step_len_pos c₂ k₂ c₁ k₁) h
+  intro rem
+  induction rem with
+  | zero =>
+      intro m hm M
       have hmeq : m = m_star := by omega
       subst hmeq
-      have ib := loop2_body (findSplit2Step_len_pos c₂ k₂ c₁ k₁) h
       obtain ⟨tf, M', htf, hexf⟩ := findSplit2Step_exec c₂ k₂ c₁ k₁ ib z m (le_of_eq hstar) M
       simp only [hstar, Nat.lt_irrefl, ↓reduceIte, exits3_one] at hexf
-      simpa only [Nat.zero_add, Nat.one_mul] using ⟨tf, M', htf, hexf⟩
-  | rem + 1, m, hm, M => by
-      have hlt_m : m < m_star := by omega
+      rw [Nat.zero_add, Nat.one_mul]
+      exact ⟨tf, M', htf, hexf⟩
+  | succ rem ih =>
+      intro m hm M
       have hlt_f : split2TargetLen c₂ k₂ c₁ k₁ m < z.length :=
-        hstar ▸ split2TargetLen_strictMono hc₂ k₂ k₁ hlt_m
-      have ib := loop2_body (findSplit2Step_len_pos c₂ k₂ c₁ k₁) h
+        hstar ▸ split2TargetLen_strictMono hc₂ k₂ k₁ (by omega)
       obtain ⟨t1, M1, ht1, hex1⟩ := findSplit2Step_exec c₂ k₂ c₁ k₁ ib z m (le_of_lt hlt_f) M
       simp only [hlt_f, ↓reduceIte, exits3_two] at hex1
-      obtain ⟨t2, M2, ht2, hex2⟩ :=
-        findSplit2Loop_from hc₂ k₂ c₁ k₁ h z m_star hstar rem (m + 1) (by omega) M1
+      obtain ⟨t2, M2, ht2, hex2⟩ := ih (m + 1) (by omega) M1
       refine ⟨t1 + t2, M2, ?_, execComp hex1 hex2⟩
       rw [show rem + 1 + 1 = 1 + (rem + 1) by omega, Nat.add_mul, Nat.one_mul]
       exact Nat.add_le_add ht1 ht2
@@ -971,27 +940,18 @@ private theorem swapExtractBlock_exec {p : Program} {c₂ : Nat} (hc₂ : 1 ≤ 
   set z := x ++ v ++ u
   set S := z.length + 10
   set K_m := 2 * max k₂ k₁ + 4
-  have hS10 : 10 ≤ S := by clear * -; dsimp only [S]; omega
-  have hS1 : 1 ≤ S := Nat.le_trans (by decide) hS10
-  have hS_sq : S ≤ S ^ 2 := nat_le_sq hS1
-  have hS_cu : S ^ 2 ≤ S ^ 3 := nat_sq_le_cu hS1
-  have h3_Kp : S ^ 3 ≤ S ^ (K_m + 1) := Nat.pow_le_pow_right hS1 (by clear * -; dsimp only [K_m]; omega)
   have hx_z : x.length ≤ z.length := by simp only [z, List.length_append]; omega
   have hstar : split2TargetLen c₂ k₂ c₁ k₁ x.length = z.length := by
     dsimp only [split2TargetLen, z]; simp only [List.length_append, hv, hu]
   unfold swapExtractBlock at h
-  obtain ⟨iInit, _, iBody⟩ := h.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-  have i1 := iInit.seq_left (Or.inl (by decide))
-  have i2 := iInit.seq_right.seq_left (Or.inl (by decide))
-  have i3 := iInit.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have i4 := iInit.seq_right.seq_right.seq_right
-  set u_z := List.replicate z.length true
-  set u_x := List.replicate x.length true
-  obtain ⟨ta, Ma, hta, ea⟩ := pushFieldIrred_exec [z] rfl i1 [] 0
-  obtain ⟨tb, Mb, htb, eb⟩ := mapScanIrred_exec [] [] (fun _ => [true]) z [] rfl rfl i2 [] Ma
+  obtain ⟨iInit, _, iBody⟩ := h.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
+  have ir1 := iInit.seq_right; have ir2 := ir1.seq_right
+  set u_z := List.replicate z.length true; set u_x := List.replicate x.length true
+  obtain ⟨ta, Ma, hta, ea⟩ := pushFieldIrred_exec [z] rfl (seqL iInit) [] 0
+  obtain ⟨tb, Mb, htb, eb⟩ := mapScanIrred_exec [] [] (fun _ => [true]) z [] rfl rfl (seqL ir1) [] Ma
   simp only [List.nil_append, flatMap_const_true_local] at eb
-  obtain ⟨tc, Mc, htc, ec⟩ := pushFieldIrred_exec [z, u_z] rfl i3 [] Mb
-  obtain ⟨td, Md, htd, ed⟩ := findSplit2Loop_from hc₂ k₂ c₁ k₁ i4 z x.length hstar x.length 0
+  obtain ⟨tc, Mc, htc, ec⟩ := pushFieldIrred_exec [z, u_z] rfl (seqL ir2) [] Mb
+  obtain ⟨td, Md, htd, ed⟩ := findSplit2Loop_from hc₂ k₂ c₁ k₁ ir2.seq_right z x.length hstar x.length 0
     (Nat.zero_add _) Mc
   simp only [List.replicate_zero] at ed
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos 0 0 _)] at ea
@@ -999,50 +959,38 @@ private theorem swapExtractBlock_exec {p : Program} {c₂ : Nat} (hc₂ : 1 ≤ 
   rw [exits1_app, entry_of_pos (findSplit2Loop_len_pos c₂ k₂ c₁ k₁)] at ec
   rw [exits2_one, entry_of_pos (Nat.add_pos_left (pushFieldIrred_len_pos 3) _)] at ed
   simp only [List.cons_append, List.nil_append] at ea eb ec
-  have j1 := iBody.seq_left (Or.inl (by decide))
-  have j2 := iBody.seq_right.seq_left (Or.inl (by decide))
-  have j3 := iBody.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j4 := iBody.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j5 := iBody.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j6 := iBody.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j7 := iBody.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j8 := iBody.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j9 := iBody.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j10 := iBody.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right
-  obtain ⟨t1, M1, ht1, e1⟩ := pushFieldIrred_exec [z, u_z, u_x] rfl j1 [] Md
-  obtain ⟨t2, M2, ht2, e2⟩ := mapScanIrred_exec [] [u_z, u_x] (fun b => [b]) z [] rfl rfl j2 [] M1
+  have r1 := iBody.seq_right; have r2 := r1.seq_right; have r3 := r2.seq_right; have r4 := r3.seq_right
+  have r5 := r4.seq_right; have r6 := r5.seq_right; have r7 := r6.seq_right; have r8 := r7.seq_right
+  obtain ⟨t1, M1, ht1, e1⟩ := pushFieldIrred_exec [z, u_z, u_x] rfl (seqL iBody) [] Md
+  obtain ⟨t2, M2, ht2, e2⟩ := mapScanIrred_exec [] [u_z, u_x] (fun b => [b]) z [] rfl rfl (seqL r1) [] M1
   simp only [List.nil_append, flatMap_singleton_id] at e2
-  obtain ⟨t3, M3, ht3, e3⟩ := pushFieldIrred_exec [z, u_z, u_x, z] rfl j3 [] M2
-  obtain ⟨t4, R4, ht4, ⟨M4, rfl⟩, e4⟩ := acrossFields1_irred_exec [z, u_z] j4
+  obtain ⟨t3, M3, ht3, e3⟩ := pushFieldIrred_exec [z, u_z, u_x, z] rfl (seqL r2) [] M2
+  obtain ⟨t4, R4, ht4, ⟨M4, rfl⟩, e4⟩ := acrossFields1_irred_exec [z, u_z] (seqL r3)
     (L := []) (R := encodeFields [u_x, z, []] ++ blanks M3)
     (P := fun R4 => ∃ M4, R4 = encodeFields [u_x, z, x] ++ blanks M4)
     (Bnd := 80 * (x.length + z.length + 10) ^ 3)
     (fun hiT => by
       rw [entry_of_pos takeFromAtUnary_len_pos]
       obtain ⟨tt, Mt, htt, hext⟩ := takeFromAtUnary_exec hiT x.length z _ M3
-      have htk : z.take x.length = x := by
-        dsimp only [z]; rw [List.append_assoc, List.take_left]
-      rw [htk] at hext
-      exact ⟨tt, _, htt, ⟨Mt, rfl⟩, hext⟩)
+      have htk : z.take x.length = x := by dsimp only [z]; rw [List.append_assoc, List.take_left]
+      rw [htk] at hext; exact ⟨tt, _, htt, ⟨Mt, rfl⟩, hext⟩)
   rw [encodeFields_app_tail, encodeFields_app_tail] at e4
-  obtain ⟨t5, M5, ht5, e5⟩ := pushFieldIrred_exec [z, u_z, u_x, z, x] rfl j5 [] M4
-  obtain ⟨t6, M6, ht6, e6⟩ := mapScanIrred_exec [z, u_z] [z, x] (fun _ => [true]) u_x [] rfl rfl j6 [] M5
+  obtain ⟨t5, M5, ht5, e5⟩ := pushFieldIrred_exec [z, u_z, u_x, z, x] rfl (seqL r4) [] M4
+  obtain ⟨t6, M6, ht6, e6⟩ := mapScanIrred_exec [z, u_z] [z, x] (fun _ => [true]) u_x [] rfl rfl (seqL r5) [] M5
   have hux_len : u_x.length = x.length := List.length_replicate
   simp only [List.nil_append, flatMap_const_true_local, hux_len] at e6
-  obtain ⟨t7, M7, ht7, e7⟩ := pushFieldIrred_exec [z, u_z, u_x, z, x, u_x] rfl j7 [] M6
-  obtain ⟨t8, M8, ht8, e8⟩ := mapScanIrred_exec [] [u_z, u_x, z, x, u_x] (fun b => [b]) z [] rfl rfl j8 [] M7
+  obtain ⟨t7, M7, ht7, e7⟩ := pushFieldIrred_exec [z, u_z, u_x, z, x, u_x] rfl (seqL r6) [] M6
+  obtain ⟨t8, M8, ht8, e8⟩ := mapScanIrred_exec [] [u_z, u_x, z, x, u_x] (fun b => [b]) z [] rfl rfl (seqL r7) [] M7
   simp only [List.nil_append, flatMap_singleton_id] at e8
-  obtain ⟨t9, R9, ht9, ⟨M9, rfl⟩, e9⟩ := acrossFields1_irred_exec [z, u_z, u_x, z, x] j9
+  obtain ⟨t9, R9, ht9, ⟨M9, rfl⟩, e9⟩ := acrossFields1_irred_exec [z, u_z, u_x, z, x] (seqL r8)
     (L := []) (R := encodeFields [u_x, z] ++ blanks M8)
     (P := fun R9 => ∃ M9, R9 = encodeFields [u_x, v ++ u] ++ blanks M9)
     (Bnd := 60 * (x.length + z.length + 10) ^ 3)
     (fun hiD => by
       rw [entry_of_pos dropSelfAtUnary_len_pos]
       obtain ⟨tdr, Mdr, htdr, hexdr⟩ := dropSelfAtUnary_exec hiD x.length z _ M8
-      have hdr : z.drop x.length = v ++ u := by
-        dsimp only [z]; rw [List.append_assoc, List.drop_left]
-      rw [hdr] at hexdr
-      exact ⟨tdr, _, htdr, ⟨Mdr, rfl⟩, hexdr⟩)
+      have hdr : z.drop x.length = v ++ u := by dsimp only [z]; rw [List.append_assoc, List.drop_left]
+      rw [hdr] at hexdr; exact ⟨tdr, _, htdr, ⟨Mdr, rfl⟩, hexdr⟩)
   rw [encodeFields_app_tail, encodeFields_app_tail] at e9
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos 0 2 _)] at e1
   rw [exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos 4)] at e2
@@ -1053,48 +1001,49 @@ private theorem swapExtractBlock_exec {p : Program} {c₂ : Nat} (hc₂ : 1 ≤ 
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos 0 5 _)] at e7
   rw [exits1_app, entry_seq, entry_of_pos (acrossFields1_irred_len_pos 5 dropSelfAtUnary)] at e8
   rw [exits1_app, entry_of_pos (passJump_len_pos (1 : Fin 2))] at e9
-  have e10 := passJump_exec j10 ([], none, encodeFields [z, u_z, u_x, z, x, u_x, v ++ u] ++ blanks M9)
-  simp only [fieldsCost, u_z, u_x, List.length_replicate, List.length_nil,
-    List.length_singleton, max_self] at hta htb htc ht1 ht2 ht3 ht4 ht5 ht6 ht7 ht8 ht9
+  have e10 := passJump_exec r8.seq_right ([], none, encodeFields [z, u_z, u_x, z, x, u_x, v ++ u] ++ blanks M9)
+  have hz := Nat.le_refl z.length; have huz : u_z.length ≤ z.length := List.length_replicate ▸ hz
+  have hux : u_x.length ≤ z.length := hux_len ▸ hx_z
+  have hfc1 := fc_cons hz (fc_nil z.length)
+  have hfc2 := fc_cons hz (fc_cons huz (fc_nil z.length))
+  have hfc2b := fc_cons huz (fc_cons hux (fc_nil z.length))
+  have hfc3 := fc_cons hz hfc2b
+  have hfc2c := fc_cons hz (fc_cons hx_z (fc_nil z.length))
+  have hfc4 := fc_cons hz (fc_cons huz (fc_cons hux hfc1))
+  have hfc5 := fc_cons hz (fc_cons huz (fc_cons hux hfc2c))
+  have hfc5b := fc_cons huz (fc_cons hux (fc_cons hz (fc_cons hx_z (fc_cons hux (fc_nil z.length)))))
+  have hfc6 := fc_cons hz hfc5b
   have htd' : td ≤ findSplit2StepCost c₂ k₂ c₁ k₁ * S ^ (K_m + 1) := by
-    have hm := Nat.le_trans htd (Nat.mul_le_mul_right _ (show x.length + 1 ≤ S by dsimp only [S]; omega))
+    have hm := Nat.le_trans htd (Nat.mul_le_mul_right _ (show x.length + 1 ≤ S by clear * - hx_z; omega))
     have hr : S * (findSplit2StepCost c₂ k₂ c₁ k₁ * S ^ K_m) = findSplit2StepCost c₂ k₂ c₁ k₁ * S ^ (K_m + 1) := by
       rw [Nat.mul_left_comm, Nat.mul_comm S (S ^ K_m), ← Nat.pow_succ]
     rwa [hr] at hm
-  have htb' : tb ≤ 15 * S ^ 2 :=
-    mul_sq_add_le 2 10 htb (by clear * -; dsimp only [S]; omega)
-      (by clear * -; dsimp only [S]; omega) (by clear * -; dsimp only [S]; omega) hS_sq (by decide)
-  have ht2' : t2 ≤ 20 * S ^ 2 :=
-    mul_sq_add_le 4 15 ht2 (by clear * -; dsimp only [S]; omega)
-      (by clear * -; dsimp only [S]; omega) (by clear * - hx_z; dsimp only [S]; omega) hS_sq (by decide)
-  have hpre : 2 * (z.length + 2 + (z.length + 2 + (x.length + 2 + (z.length + 2 + (x.length + 2 + 0))))) ≤ 10 * S := by
-    clear * - hx_z S; dsimp only [S]; omega
-  have h1_3 : 1 ≤ S ^ 3 := Nat.one_le_pow 3 S hS1
-  have ht4' : t4 ≤ 655 * S ^ 3 :=
-    cube_add_le 6 2 640 ht4 (by clear * - hpre hx_z; dsimp only [S]; omega)
-      (by clear * - hx_z; dsimp only [S]; omega) (by decide) hS_sq hS_cu h1_3 (by decide)
-  have ht6' : t6 ≤ 20 * S ^ 2 :=
-    mul_sq_add_le 10 10 ht6 (by clear * -; dsimp only [S]; omega)
-      (by clear * - hx_z; dsimp only [S]; omega) (by clear * - hx_z; dsimp only [S]; omega) hS_sq (by decide)
-  have ht8' : t8 ≤ 30 * S ^ 2 :=
-    mul_sq_add_le 4 20 ht8 (by clear * - hx_z; dsimp only [S]; omega)
-      (by clear * -; dsimp only [S]; omega) (by clear * - hx_z; dsimp only [S]; omega) hS_sq (by decide)
-  have ht9' : t9 ≤ 500 * S ^ 3 :=
-    cube_add_le 14 2 480 ht9 (by clear * - hx_z; dsimp only [S]; omega)
-      (by clear * - hx_z; dsimp only [S]; omega) (by decide) hS_sq hS_cu h1_3 (by decide)
-  have hlin : ta + tc + t1 + t3 + t5 + t7 ≤ 80 * S := by
-    clear * - hta htc ht1 ht3 ht5 ht7 hx_z; dsimp only [S]; omega
-  have h100 : 80 * S ≤ 100 * S ^ 3 :=
-    Nat.le_trans (Nat.mul_le_mul_left 80 (Nat.le_trans hS_sq hS_cu)) (Nat.mul_le_mul_right _ (by decide))
-  have hs3 : (ta + tb + tc) + (t1 + t2 + t3 + t4 + t5 + t6 + t7 + t8 + t9 + 1) ≤ 1500 * S ^ 3 := by
-    clear * - hlin h100 htb' ht2' ht6' ht8' ht4' ht9' hS_cu h1_3; omega
-  have hrest : (ta + tb + tc) + (t1 + t2 + t3 + t4 + t5 + t6 + t7 + t8 + t9 + 1) ≤ 2000 * S ^ (K_m + 1) :=
-    Nat.le_trans hs3 (Nat.le_trans (Nat.mul_le_mul_left 1500 h3_Kp) (Nat.mul_le_mul_right _ (by decide)))
-  have hsum_all := Nat.add_le_add htd' hrest
-  rw [← Nat.add_mul] at hsum_all
+  have hta' := lin_to_cu (pushField_le hta hfc1)
+  have htb' := sq_to_cu (mapScan1_le0 htb (fc_nil z.length) (fc_nil z.length) hz)
+  have htc' := lin_to_cu (pushField_le htc hfc2)
+  have ht1' := lin_to_cu (pushField_le ht1 hfc3)
+  have ht2' := sq_to_cu (mapScan1_le0 ht2 (fc_nil z.length) hfc2b hz)
+  have ht3' := lin_to_cu (pushField_le ht3 hfc4)
+  have ht4' := across_cube_le ht4 hfc2 hx_z hz
+  have ht5' := lin_to_cu (pushField_le ht5 hfc5)
+  have ht6' := sq_to_cu (mapScan1_le0 ht6 hfc2 hfc2c hux)
+  have ht7' := lin_to_cu (pushField_le ht7 hfc6)
+  have ht8' := sq_to_cu (mapScan1_le0 ht8 (fc_nil z.length) hfc5b hz)
+  have ht9' := across_cube_le ht9 hfc5 hx_z hz
+  have hrest3 := Nat.le_trans
+    (add_mul_le (add_mul_le hta' (add_mul_le htb' htc'))
+      (add_mul_le ht1' (add_mul_le ht2' (add_mul_le ht3' (add_mul_le ht4' (add_mul_le ht5'
+        (add_mul_le ht6' (add_mul_le ht7' (add_mul_le ht8' (add_mul_le ht9' (one_le_cu10 z.length)))))))))))
+    (Nat.mul_le_mul_right _ (by omega : 3 + (6 + 5) + (7 + (10 + (9 + (645 + (11 + (14 + (13 + (16 + (491 + 1))))))))) ≤ 2000))
+  have hrest : ta + (tb + tc) + (t1 + (t2 + (t3 + (t4 + (t5 + (t6 + (t7 + (t8 + (t9 + 1))))))))) ≤ 2000 * S ^ (K_m + 1) :=
+    Nat.le_trans hrest3 (Nat.mul_le_mul_left 2000 (Nat.pow_le_pow_right (one_le_add10 z.length) (by clear * -; dsimp only [K_m]; omega)))
+  have hsum_all := add_mul_le htd' hrest
   have hsum_fin : (ta + (tb + (tc + td))) + (t1 + (t2 + (t3 + (t4 + (t5 + (t6 + (t7 + (t8 + (t9 + 1))))))))) ≤
       (findSplit2StepCost c₂ k₂ c₁ k₁ + 2000) * S ^ (K_m + 1) := by
-    clear * - hsum_all; omega
+    have heq : (ta + (tb + (tc + td))) + (t1 + (t2 + (t3 + (t4 + (t5 + (t6 + (t7 + (t8 + (t9 + 1))))))))) =
+        td + (ta + (tb + tc) + (t1 + (t2 + (t3 + (t4 + (t5 + (t6 + (t7 + (t8 + (t9 + 1)))))))))) := by
+      simp only [Nat.add_assoc]; rw [Nat.add_left_comm tc td, Nat.add_left_comm tb td, Nat.add_left_comm ta td]
+    rwa [heq]
   exact ⟨_, M9, hsum_fin, execComp (execComp ea (execComp eb (execComp ec ed)))
     (execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5
       (execComp e6 (execComp e7 (execComp e8 (execComp e9 e10)))))))))⟩
@@ -1117,83 +1066,6 @@ private theorem swapSplitUBlock_len_pos (c₂ k₂ : Nat) : 0 < (swapSplitUBlock
   dsimp only [swapSplitUBlock, Block.seq]
   exact Nat.add_pos_left (pushPolyUnaryBlock_len_pos c₂ k₂ 4 2) _
 
-private theorem swapSplitUBlock_bound_aux (c₂ k₂ z_len x_len v_len vu_len t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 : Nat)
-    (hx_z : x_len ≤ z_len) (hv_z : v_len ≤ z_len) (hvu_z : vu_len ≤ z_len)
-    (ht1 : t1 ≤ pushPolyUnaryCost c₂ k₂ *
-      (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 + (x_len + 2 + (vu_len + 2 + 0)))))) +
-        (x_len + 1) + 10) ^ (2 * k₂ + 4))
-    (ht2 : t2 ≤ 2 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 +
-      (x_len + 2 + (vu_len + 2 + (v_len + 2 + 0)))))))) + 2)
-    (ht3 : t3 ≤ 2 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 + (x_len + 2 + 0)))))) +
-      (vu_len + 1) * (2 * vu_len + 2 * (v_len + 2 + 0) + 2 * (0 + vu_len * (1 + 1)) + 3 * (1 + 1) + 16))
-    (ht4 : t4 ≤ 2 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 +
-      (x_len + 2 + (vu_len + 2 + (v_len + 2 + (vu_len + 2 + 0))))))))) + 2)
-    (ht5 : t5 ≤ 2 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 + (x_len + 2 + (vu_len + 2 + 0))))))) +
-      (80 * (v_len + vu_len + 10) ^ 3) + 1)
-    (ht6 : t6 ≤ 2 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 +
-      (x_len + 2 + (vu_len + 2 + (v_len + 2 + (vu_len + 2 + (v_len + 2 + 0)))))))))) + 2)
-    (ht7 : t7 ≤ 2 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 +
-      (x_len + 2 + (vu_len + 2 + 0))))))) +
-      (v_len + 1) * (2 * v_len + 2 * (vu_len + 2 + (v_len + 2 + 0)) + 2 * (0 + v_len * (1 + 1)) + 3 * (1 + 1) + 16))
-    (ht8 : t8 ≤ 2 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 +
-      (x_len + 2 + (vu_len + 2 + (v_len + 2 + (vu_len + 2 + (v_len + 2 + (v_len + 2 + 0))))))))))) + 2)
-    (ht9 : t9 ≤ 2 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 + (x_len + 2 + 0)))))) +
-      (vu_len + 1) * (2 * vu_len + 2 * (v_len + 2 + (vu_len + 2 + (v_len + 2 + (v_len + 2 + 0)))) +
-        2 * (0 + vu_len * (1 + 1)) + 3 * (1 + 1) + 16))
-    (ht10 : t10 ≤ 2 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 +
-      (x_len + 2 + (vu_len + 2 + (v_len + 2 + (vu_len + 2 + (v_len + 2 + 0)))))))))) +
-      (60 * (v_len + vu_len + 10) ^ 3) + 1) :
-    t1 + (t2 + (t3 + (t4 + (t5 + (t6 + (t7 + (t8 + (t9 + t10)))))))) ≤
-      (pushPolyUnaryCost c₂ k₂ * 12 ^ (2 * k₂ + 4) + 2000) * (z_len + 10) ^ max 3 (2 * k₂ + 4) := by
-  generalize hS_def : z_len + 10 = S
-  generalize hK2_def : max 3 (2 * k₂ + 4) = K_2
-  have hS10 : 10 ≤ S := by clear * - hS_def; omega
-  have hS1 : 1 ≤ S := Nat.le_trans (by decide) hS10
-  have hS_sq : S ≤ S ^ 2 := nat_le_sq hS1
-  have hS_cu : S ^ 2 ≤ S ^ 3 := nat_sq_le_cu hS1
-  have h1_3 : 1 ≤ S ^ 3 := Nat.one_le_pow 3 S hS1
-  have h3_K2 : S ^ 3 ≤ S ^ K_2 := Nat.pow_le_pow_right hS1 (by clear * - hK2_def; omega)
-  have hpre12 : 2 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 + (x_len + 2 + 0)))))) ≤ 12 * S := by
-    clear * - hx_z hS_def; omega
-  have hpre14 : 2 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 + (x_len + 2 + (vu_len + 2 + 0))))))) ≤ 14 * S := by
-    clear * - hx_z hvu_z hS_def; omega
-  have ht1' : t1 ≤ pushPolyUnaryCost c₂ k₂ * 12 ^ (2 * k₂ + 4) * S ^ K_2 := by
-    have h12 : (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 + (x_len + 2 + (vu_len + 2 + 0))))))) +
-        (x_len + 1) + 10 ≤ 12 * S := by clear * - hx_z hvu_z hS_def; omega
-    have hp1 := Nat.pow_le_pow_left h12 (2 * k₂ + 4)
-    rw [Nat.mul_pow] at hp1
-    have hp2 := Nat.le_trans hp1
-      (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hS1 (by clear * - hK2_def; omega : 2 * k₂ + 4 ≤ K_2)))
-    have hm := Nat.le_trans ht1 (Nat.mul_le_mul_left _ hp2)
-    rwa [← Nat.mul_assoc] at hm
-  have ht3' : t3 ≤ 35 * S ^ 2 :=
-    mul_sq_add_le 12 15 ht3 hpre12 (by clear * - hvu_z hS_def; omega)
-      (by clear * - hv_z hvu_z hS_def; omega) hS_sq (by decide)
-  have ht5' : t5 ≤ 660 * S ^ 3 :=
-    cube_add_le 14 2 640 ht5 hpre14 (by clear * - hv_z hvu_z hS_def; omega) (by decide) hS_sq hS_cu h1_3 (by decide)
-  have ht7' : t7 ≤ 35 * S ^ 2 :=
-    mul_sq_add_le 14 15 ht7 hpre14 (by clear * - hv_z hS_def; omega)
-      (by clear * - hv_z hvu_z hS_def; omega) hS_sq (by decide)
-  have ht9' : t9 ≤ 40 * S ^ 2 :=
-    mul_sq_add_le 12 20 ht9 hpre12 (by clear * - hvu_z hS_def; omega)
-      (by clear * - hv_z hvu_z hS_def; omega) hS_sq (by decide)
-  have ht10' : t10 ≤ 510 * S ^ 3 :=
-    cube_add_le 20 2 480 ht10
-      (by clear * - hx_z hv_z hvu_z hS_def; omega :
-        2 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 +
-          (x_len + 2 + (vu_len + 2 + (v_len + 2 + (vu_len + 2 + (v_len + 2 + 0)))))))))) ≤ 20 * S)
-      (by clear * - hv_z hvu_z hS_def; omega) (by decide) hS_sq hS_cu h1_3 (by decide)
-  have hlin : t2 + t4 + t6 + t8 ≤ 120 * S := by
-    clear * - ht2 ht4 ht6 ht8 hx_z hv_z hvu_z hS_def; omega
-  have h120 : 120 * S ≤ 120 * S ^ 3 := Nat.mul_le_mul_left 120 (Nat.le_trans hS_sq hS_cu)
-  have hrest : t2 + t3 + t4 + t5 + t6 + t7 + t8 + t9 + t10 ≤ 2000 * S ^ K_2 := by
-    have h3 : t2 + t3 + t4 + t5 + t6 + t7 + t8 + t9 + t10 ≤ 2000 * S ^ 3 := by
-      clear * - hlin h120 ht3' ht5' ht7' ht9' ht10' hS_cu; omega
-    exact Nat.le_trans h3 (Nat.mul_le_mul_left 2000 h3_K2)
-  have hfin := Nat.add_le_add ht1' hrest
-  rw [← Nat.add_mul] at hfin
-  clear * - hfin hS_def hK2_def; omega
-
 private theorem swapSplitUBlock_exec {p : Program} (c₂ k₂ : Nat)
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (swapSplitUBlock c₂ k₂) p base exits)
@@ -1208,32 +1080,21 @@ private theorem swapSplitUBlock_exec {p : Program} (c₂ k₂ : Nat)
       Executes (step p) (base, [], none, encodeFields [z, u_z, u_x, z, x, u_x, vu] ++ blanks M) tf
         (exits 0, [], none, encodeFields [z, u_z, u_x, z, x, u_x, vu, u_V, vu, v, u_V, u] ++ blanks M') := by
   dsimp only
-  set z := x ++ v ++ u
+  set z := x ++ v ++ u; set vu := v ++ u
   have hx_z : x.length ≤ z.length := by dsimp only [z]; simp only [List.length_append]; omega
   have hv_z : v.length ≤ z.length := by dsimp only [z]; simp only [List.length_append]; omega
-  set u_z := List.replicate z.length true
-  set u_x := List.replicate x.length true
-  set u_V := List.replicate v.length true
-  set vu := v ++ u
   have hvu_z : vu.length ≤ z.length := by dsimp only [vu, z]; simp only [List.length_append]; omega
+  set u_z := List.replicate z.length true; set u_x := List.replicate x.length true; set u_V := List.replicate v.length true
   unfold swapSplitUBlock at h
-  have j1 := h.seq_left (Or.inl (by decide))
-  have j2 := h.seq_right.seq_left (Or.inl (by decide))
-  have j3 := h.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j8 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j9 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j10 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right
-  obtain ⟨t1, M1, ht1, e1⟩ := pushPolyUnaryBlock_exec c₂ k₂ [z, u_z, u_x, z] [u_x, vu] x rfl rfl j1 M
+  have r1 := h.seq_right; have r2 := r1.seq_right; have r3 := r2.seq_right; have r4 := r3.seq_right
+  have r5 := r4.seq_right; have r6 := r5.seq_right; have r7 := r6.seq_right; have r8 := r7.seq_right
+  obtain ⟨t1, M1, ht1, e1⟩ := pushPolyUnaryBlock_exec c₂ k₂ [z, u_z, u_x, z] [u_x, vu] x rfl rfl (seqL h) M
   rw [← hv] at e1
-  obtain ⟨t2, M2, ht2, e2⟩ := pushFieldIrred_exec [z, u_z, u_x, z, x, u_x, vu, u_V] rfl j2 [] M1
-  obtain ⟨t3, M3, ht3, e3⟩ := mapScanIrred_exec [z, u_z, u_x, z, x, u_x] [u_V] (fun b => [b]) vu [] rfl rfl j3 [] M2
+  obtain ⟨t2, M2, ht2, e2⟩ := pushFieldIrred_exec [z, u_z, u_x, z, x, u_x, vu, u_V] rfl (seqL r1) [] M1
+  obtain ⟨t3, M3, ht3, e3⟩ := mapScanIrred_exec [z, u_z, u_x, z, x, u_x] [u_V] (fun b => [b]) vu [] rfl rfl (seqL r2) [] M2
   simp only [List.nil_append, flatMap_singleton_id] at e3
-  obtain ⟨t4, M4, ht4, e4⟩ := pushFieldIrred_exec [z, u_z, u_x, z, x, u_x, vu, u_V, vu] rfl j4 [] M3
-  obtain ⟨t5, R5, ht5, ⟨M5, rfl⟩, e5⟩ := acrossFields1_irred_exec [z, u_z, u_x, z, x, u_x, vu] j5
+  obtain ⟨t4, M4, ht4, e4⟩ := pushFieldIrred_exec [z, u_z, u_x, z, x, u_x, vu, u_V, vu] rfl (seqL r3) [] M3
+  obtain ⟨t5, R5, ht5, ⟨M5, rfl⟩, e5⟩ := acrossFields1_irred_exec [z, u_z, u_x, z, x, u_x, vu] (seqL r4)
     (L := []) (R := encodeFields [u_V, vu, []] ++ blanks M4)
     (P := fun R5 => ∃ M5, R5 = encodeFields [u_V, vu, v] ++ blanks M5)
     (Bnd := 80 * (v.length + vu.length + 10) ^ 3)
@@ -1241,17 +1102,16 @@ private theorem swapSplitUBlock_exec {p : Program} (c₂ k₂ : Nat)
       rw [entry_of_pos takeFromAtUnary_len_pos]
       obtain ⟨tt, Mt, htt, hext⟩ := takeFromAtUnary_exec hiT v.length vu _ M4
       have htk : vu.take v.length = v := List.take_left
-      rw [htk] at hext
-      exact ⟨tt, _, htt, ⟨Mt, rfl⟩, hext⟩)
+      rw [htk] at hext; exact ⟨tt, _, htt, ⟨Mt, rfl⟩, hext⟩)
   rw [encodeFields_app_tail, encodeFields_app_tail] at e5
-  obtain ⟨t6, M6, ht6, e6⟩ := pushFieldIrred_exec [z, u_z, u_x, z, x, u_x, vu, u_V, vu, v] rfl j6 [] M5
-  obtain ⟨t7, M7, ht7, e7⟩ := mapScanIrred_exec [z, u_z, u_x, z, x, u_x, vu] [vu, v] (fun _ => [true]) u_V [] rfl rfl j7 [] M6
+  obtain ⟨t6, M6, ht6, e6⟩ := pushFieldIrred_exec [z, u_z, u_x, z, x, u_x, vu, u_V, vu, v] rfl (seqL r5) [] M5
+  obtain ⟨t7, M7, ht7, e7⟩ := mapScanIrred_exec [z, u_z, u_x, z, x, u_x, vu] [vu, v] (fun _ => [true]) u_V [] rfl rfl (seqL r6) [] M6
   have huv_len : u_V.length = v.length := List.length_replicate
   simp only [List.nil_append, flatMap_const_true_local, huv_len] at e7
-  obtain ⟨t8, M8, ht8, e8⟩ := pushFieldIrred_exec [z, u_z, u_x, z, x, u_x, vu, u_V, vu, v, u_V] rfl j8 [] M7
-  obtain ⟨t9, M9, ht9, e9⟩ := mapScanIrred_exec [z, u_z, u_x, z, x, u_x] [u_V, vu, v, u_V] (fun b => [b]) vu [] rfl rfl j9 [] M8
+  obtain ⟨t8, M8, ht8, e8⟩ := pushFieldIrred_exec [z, u_z, u_x, z, x, u_x, vu, u_V, vu, v, u_V] rfl (seqL r7) [] M7
+  obtain ⟨t9, M9, ht9, e9⟩ := mapScanIrred_exec [z, u_z, u_x, z, x, u_x] [u_V, vu, v, u_V] (fun b => [b]) vu [] rfl rfl (seqL r8) [] M8
   simp only [List.nil_append, flatMap_singleton_id] at e9
-  obtain ⟨t10, R10, ht10, ⟨M10, rfl⟩, e10⟩ := acrossFields1_irred_exec [z, u_z, u_x, z, x, u_x, vu, u_V, vu, v] j10
+  obtain ⟨t10, R10, ht10, ⟨M10, rfl⟩, e10⟩ := acrossFields1_irred_exec [z, u_z, u_x, z, x, u_x, vu, u_V, vu, v] r8.seq_right
     (L := []) (R := encodeFields [u_V, vu] ++ blanks M9)
     (P := fun R10 => ∃ M10, R10 = encodeFields [u_V, u] ++ blanks M10)
     (Bnd := 60 * (v.length + vu.length + 10) ^ 3)
@@ -1259,8 +1119,7 @@ private theorem swapSplitUBlock_exec {p : Program} (c₂ k₂ : Nat)
       rw [entry_of_pos dropSelfAtUnary_len_pos]
       obtain ⟨tdr, Mdr, htdr, hexdr⟩ := dropSelfAtUnary_exec hiD v.length vu _ M9
       have hdr : vu.drop v.length = u := List.drop_left
-      rw [hdr] at hexdr
-      exact ⟨tdr, _, htdr, ⟨Mdr, rfl⟩, hexdr⟩)
+      rw [hdr] at hexdr; exact ⟨tdr, _, htdr, ⟨Mdr, rfl⟩, hexdr⟩)
   rw [encodeFields_app_tail, encodeFields_app_tail] at e10
   rw [exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos 8)] at e1
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos 6 1 _)] at e2
@@ -1271,22 +1130,38 @@ private theorem swapSplitUBlock_exec {p : Program} (c₂ k₂ : Nat)
   rw [exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos 11)] at e7
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos 6 4 _)] at e8
   rw [exits1_app, entry_of_pos (acrossFields1_irred_len_pos 10 dropSelfAtUnary)] at e9
-  simp only [List.cons_append, List.nil_append] at e1 e3 e7 e9
-  simp only [fieldsCost, u_z, u_x, u_V, List.length_replicate, List.length_nil,
-    List.length_singleton, List.cons_append, List.nil_append,
-    max_self] at ht1 ht2 ht3 ht4 ht5 ht6 ht7 ht8 ht9 ht10
-  have he910 := execComp e9 e10
-  have he810 := execComp e8 he910
-  have he710 := execComp e7 he810
-  have he610 := execComp e6 he710
-  have he510 := execComp e5 he610
-  have he410 := execComp e4 he510
-  have he310 := execComp e3 he410
-  have he210 := execComp e2 he310
-  have he110 := execComp e1 he210
-  have hbd := swapSplitUBlock_bound_aux c₂ k₂ z.length x.length v.length vu.length
-    t1 t2 t3 t4 t5 t6 t7 t8 t9 t10 hx_z hv_z hvu_z ht1 ht2 ht3 ht4 ht5 ht6 ht7 ht8 ht9 ht10
-  exact ⟨_, M10, hbd, he110⟩
+  simp only [List.cons_append, List.nil_append] at e1 e3 e7 e9 ht1
+  have hz := Nat.le_refl z.length; have huz : u_z.length ≤ z.length := List.length_replicate ▸ hz
+  have hux : u_x.length ≤ z.length := List.length_replicate ▸ hx_z; have huV : u_V.length ≤ z.length := huv_len ▸ hv_z
+  have hfc1V := fc_cons huV (fc_nil z.length)
+  have hfc2b := fc_cons hvu_z (fc_cons hv_z (fc_nil z.length))
+  have hfc4b := fc_cons huV (fc_cons hvu_z (fc_cons hv_z hfc1V))
+  have hfc6 := fc_cons hz (fc_cons huz (fc_cons hux (fc_cons hz (fc_cons hx_z (fc_cons hux (fc_nil z.length))))))
+  have hfc7 := fc_cons hz (fc_cons huz (fc_cons hux (fc_cons hz (fc_cons hx_z (fc_cons hux (fc_cons hvu_z (fc_nil z.length)))))))
+  have hfc8 := fc_cons hz (fc_cons huz (fc_cons hux (fc_cons hz (fc_cons hx_z (fc_cons hux (fc_cons hvu_z hfc1V))))))
+  have hfc9 := fc_cons hz (fc_cons huz (fc_cons hux (fc_cons hz (fc_cons hx_z (fc_cons hux (fc_cons hvu_z (fc_cons huV (fc_cons hvu_z (fc_nil z.length)))))))))
+  have hfc10 := fc_cons hz (fc_cons huz (fc_cons hux (fc_cons hz (fc_cons hx_z (fc_cons hux (fc_cons hvu_z (fc_cons huV hfc2b)))))))
+  have hfc11 := fc_cons hz (fc_cons huz (fc_cons hux (fc_cons hz (fc_cons hx_z (fc_cons hux (fc_cons hvu_z hfc4b))))))
+  have ht1' := polyUnary_le (m := 12) (D := max 3 (2 * k₂ + 4)) ht1
+    (by clear * - hfc7 hx_z; omega : fieldsCost [z, u_z, u_x, z, x, u_x, vu] + (x.length + 1) + 10 ≤ 12 * (z.length + 10))
+    (Nat.le_max_right 3 _)
+  have ht2' := lin_to_cu (pushField_le ht2 hfc8)
+  have ht3' := sq_to_cu (mapScan1_le0 ht3 hfc6 hfc1V hvu_z)
+  have ht4' := lin_to_cu (pushField_le ht4 hfc9)
+  have ht5' := across_cube_le ht5 hfc7 hv_z hvu_z
+  have ht6' := lin_to_cu (pushField_le ht6 hfc10)
+  have ht7' := sq_to_cu (mapScan1_le0 ht7 hfc7 hfc2b huV)
+  have ht8' := lin_to_cu (pushField_le ht8 hfc11)
+  have ht9' := sq_to_cu (mapScan1_le0 ht9 hfc6 hfc4b hvu_z)
+  have ht10' := across_cube_le ht10 hfc10 hv_z hvu_z
+  have hrest3 := Nat.le_trans
+    (add_mul_le ht2' (add_mul_le ht3' (add_mul_le ht4' (add_mul_le ht5' (add_mul_le ht6'
+      (add_mul_le ht7' (add_mul_le ht8' (add_mul_le ht9' ht10'))))))))
+    (Nat.mul_le_mul_right _ (by omega : 17 + (20 + (19 + (655 + (21 + (24 + (23 + (26 + 501))))))) ≤ 2000))
+  have hrest := Nat.le_trans hrest3 (Nat.mul_le_mul_left 2000 (Nat.pow_le_pow_right (one_le_add10 z.length) (Nat.le_max_left 3 (2 * k₂ + 4))))
+  exact ⟨_, M10, add_mul_le ht1' hrest,
+    execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5
+      (execComp e6 (execComp e7 (execComp e8 (execComp e9 e10))))))))⟩
 
 attribute [irreducible] swapSplitUBlock
 
@@ -1303,73 +1178,6 @@ private theorem swapBuildPairBlock_len_pos : 0 < swapBuildPairBlock.len := by
   dsimp only [swapBuildPairBlock, Block.seq]
   exact Nat.add_pos_left (pushFieldIrred_len_pos 12) _
 
-private theorem swapBuildPairBlock_bound_aux (z_len x_len v_len u_len vu_len t1 t2 t3 t4 t5 t6 t7 : Nat)
-    (hx_z : x_len ≤ z_len) (hv_z : v_len ≤ z_len) (hu_z : u_len ≤ z_len) (hvu_z : vu_len ≤ z_len)
-    (ht1 : t1 ≤ 2 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 + (x_len + 2 +
-      (vu_len + 2 + (v_len + 2 + (vu_len + 2 + (v_len + 2 + (v_len + 2 + (u_len + 2 + 0)))))))))))) + 2)
-    (ht2 : t2 ≤ 2 * (z_len + 2 + (z_len + 2 + 0)) + (x_len + 1) * (2 * x_len + 2 * (z_len + 2 + (x_len + 2 +
-      (x_len + 2 + (vu_len + 2 + (v_len + 2 + (vu_len + 2 + (v_len + 2 + (v_len + 2 + (u_len + 2 + 0))))))))) +
-      2 * (0 + x_len * (1 + 1)) + 3 * (1 + 1) + 16))
-    (ht3 : t3 ≤ 2 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 + (x_len + 2 +
-      (vu_len + 2 + (v_len + 2 + (vu_len + 2 + (v_len + 2 + (v_len + 2 + (u_len + 2 + 0)))))))))))) +
-      2 * x_len + 3 * 1 + 5)
-    (ht4 : t4 ≤ 2 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + 0)))) +
-      (x_len + 1) * (2 * x_len + 2 * (x_len + 2 + (vu_len + 2 + (v_len + 2 + (vu_len + 2 +
-        (v_len + 2 + (v_len + 2 + (u_len + 2 + 0))))))) +
-        2 * (x_len + 1 + x_len * (1 + 1)) + 3 * (1 + 1) + 16))
-    (ht5 : t5 ≤ 2 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 + (x_len + 2 +
-      (vu_len + 2 + (v_len + 2 + (vu_len + 2 + (v_len + 2 + (v_len + 2 + 0))))))))))) +
-      (u_len + 1) * (2 * u_len + 2 * 0 + 2 * (x_len + 1 + x_len + u_len * (1 + 1)) + 3 * (1 + 1) + 16))
-    (ht6 : t6 ≤ 2 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 + (x_len + 2 +
-      (vu_len + 2 + (v_len + 2 + (vu_len + 2 + 0))))))))) +
-      (v_len + 1) * (2 * v_len + 2 * (v_len + 2 + (u_len + 2 + 0)) +
-        2 * (x_len + 1 + x_len + u_len + v_len * (1 + 1)) + 3 * (1 + 1) + 16))
-    (ht7 : t7 ≤ 40 * (z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 + (x_len + 2 +
-      (vu_len + 2 + (v_len + 2 + (vu_len + 2 + (v_len + 2 + (v_len + 2 + (u_len + 2 + 0))))))))))) +
-      (2 * x_len + (u_len + v_len) + 1) + 10) ^ 3) :
-    t1 + (t2 + (t3 + (t4 + (t5 + (t6 + t7))))) ≤ 200000 * (z_len + 10) ^ 3 := by
-  generalize hS_def : z_len + 10 = S
-  have hS10 : 10 ≤ S := by clear * - hS_def; omega
-  have hS1 : 1 ≤ S := Nat.le_trans (by decide) hS10
-  have hS_sq : S ≤ S ^ 2 := nat_le_sq hS1
-  have hS_cu : S ^ 2 ≤ S ^ 3 := nat_sq_le_cu hS1
-  have hpre12 : z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 + (x_len + 2 +
-      (vu_len + 2 + (v_len + 2 + (vu_len + 2 + (v_len + 2 + (v_len + 2 + (u_len + 2 + 0))))))))))) ≤ 13 * S := by
-    clear * - hx_z hv_z hu_z hvu_z hS_def; omega
-  have ht2' : t2 ≤ 40 * S ^ 2 :=
-    mul_sq_add_le 4 30 ht2 (by clear * - hS_def; omega) (by clear * - hx_z hS_def; omega)
-      (by clear * - hx_z hu_z hv_z hvu_z hS_def; omega) hS_sq (by decide)
-  have ht4' : t4 ≤ 40 * S ^ 2 :=
-    mul_sq_add_le 8 30 ht4 (by clear * - hx_z hS_def; omega) (by clear * - hx_z hS_def; omega)
-      (by clear * - hx_z hu_z hv_z hvu_z hS_def; omega) hS_sq (by decide)
-  have ht5' : t5 ≤ 45 * S ^ 2 :=
-    mul_sq_add_le 22 20 ht5 (by clear * - hx_z hv_z hvu_z hS_def; omega) (by clear * - hu_z hS_def; omega)
-      (by clear * - hx_z hu_z hS_def; omega) hS_sq (by decide)
-  have ht6' : t6 ≤ 40 * S ^ 2 :=
-    mul_sq_add_le 18 20 ht6 (by clear * - hx_z hv_z hvu_z hS_def; omega) (by clear * - hv_z hS_def; omega)
-      (by clear * - hx_z hu_z hv_z hS_def; omega) hS_sq (by decide)
-  have ht7' : t7 ≤ 196520 * S ^ 3 := by
-    have h17 : z_len + 2 + (z_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 +
-        (x_len + 2 + (vu_len + 2 + (v_len + 2 + (vu_len + 2 + (v_len + 2 +
-        (v_len + 2 + (u_len + 2 + 0))))))))))) + (2 * x_len + (u_len + v_len) + 1) + 10 ≤ 17 * S := by
-      clear * - hpre12 hx_z hu_z hv_z hS_def; omega
-    have hm := Nat.mul_le_mul_left 40 (Nat.pow_le_pow_left h17 3)
-    rw [mul_pow_const'] at hm
-    exact Nat.le_trans ht7 hm
-  have ht1' : t1 ≤ 2 * (13 * S) + 2 := Nat.le_trans ht1 (Nat.add_le_add_right (Nat.mul_le_mul_left 2 hpre12) 2)
-  have ht3' : t3 ≤ 2 * (13 * S) + 2 * x_len + 3 * 1 + 5 :=
-    Nat.le_trans ht3 (Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right
-      (Nat.mul_le_mul_left 2 hpre12) _) _) _)
-  have hlin : t1 + t3 ≤ 60 * S := by clear * - ht1' ht3' hx_z hS_def hS10; omega
-  have h60 : 60 * S ≤ 60 * S ^ 3 := Nat.mul_le_mul_left 60 (Nat.le_trans hS_sq hS_cu)
-  have h2456 : t2 + t4 + t5 + t6 ≤ 165 * S ^ 3 :=
-    Nat.le_trans (by clear * - ht2' ht4' ht5' ht6'; omega) (Nat.mul_le_mul_left 165 hS_cu)
-  have hsum3 := Nat.add_le_add (Nat.add_le_add (Nat.le_trans hlin h60) h2456) ht7'
-  have hbound : 60 * S ^ 3 + 165 * S ^ 3 + 196520 * S ^ 3 ≤ 200000 * S ^ 3 := by
-    simp only [← Nat.add_mul]; exact Nat.mul_le_mul_right _ (by decide)
-  have htot := Nat.le_trans hsum3 hbound
-  clear * - htot; omega
-
 private theorem swapBuildPairBlock_exec {p : Program}
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed swapBuildPairBlock p base exits)
@@ -1384,58 +1192,68 @@ private theorem swapBuildPairBlock_exec {p : Program}
       Executes (step p) (base, [], none, encodeFields [z, u_z, u_x, z, x, u_x, vu, u_V, vu, v, u_V, u] ++ blanks M) tf
         (exits 0, [], none, encodeFields [pairProof x (u ++ v)] ++ blanks M') := by
   dsimp only
-  set z := x ++ v ++ u
+  set z := x ++ v ++ u; set vu := v ++ u
   have hx_z : x.length ≤ z.length := by dsimp only [z]; simp only [List.length_append]; omega
   have hv_z : v.length ≤ z.length := by dsimp only [z]; simp only [List.length_append]; omega
   have hu_z : u.length ≤ z.length := by dsimp only [z]; simp only [List.length_append]; omega
-  set u_z := List.replicate z.length true
-  set u_x := List.replicate x.length true
-  set u_V := List.replicate v.length true
-  set vu := v ++ u
   have hvu_z : vu.length ≤ z.length := by dsimp only [vu, z]; simp only [List.length_append]; omega
+  set u_z := List.replicate z.length true; set u_x := List.replicate x.length true; set u_V := List.replicate v.length true
   unfold swapBuildPairBlock at h
-  have j1 := h.seq_left (Or.inl (by decide))
-  have j2 := h.seq_right.seq_left (Or.inl (by decide))
-  have j3 := h.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right
+  have r1 := h.seq_right; have r2 := r1.seq_right; have r3 := r2.seq_right; have r4 := r3.seq_right; have r5 := r4.seq_right
   set pre12 := [z, u_z, u_x, z, x, u_x, vu, u_V, vu, v, u_V, u]
-  obtain ⟨t1, M1, ht1, e1⟩ := pushFieldIrred_exec pre12 rfl j1 [] M
+  obtain ⟨t1, M1, ht1, e1⟩ := pushFieldIrred_exec pre12 rfl (seqL h) [] M
   obtain ⟨t2, M2, ht2, e2⟩ := mapScanIrred_exec [z, u_z] [z, x, u_x, vu, u_V, vu, v, u_V, u]
-    (fun _ => [true]) u_x [] rfl rfl j2 [] M1
+    (fun _ => [true]) u_x [] rfl rfl (seqL r1) [] M1
   have hux_len : u_x.length = x.length := List.length_replicate
   simp only [List.nil_append, flatMap_const_true_local, hux_len] at e2
-  obtain ⟨t3, M3, ht3, e3⟩ := appendConstIrred_exec pre12 u_x [false] rfl j3 [] M2
+  obtain ⟨t3, M3, ht3, e3⟩ := appendConstIrred_exec pre12 u_x [false] rfl (seqL r2) [] M2
   have hun_x : u_x ++ [false] = SATCertificate.unary x.length := rfl
   rw [hun_x] at e3
   obtain ⟨t4, M4, ht4, e4⟩ := mapScanIrred_exec [z, u_z, u_x, z] [u_x, vu, u_V, vu, v, u_V, u]
-    (fun b => [b]) x (SATCertificate.unary x.length) rfl rfl j4 [] M3
+    (fun b => [b]) x (SATCertificate.unary x.length) rfl rfl (seqL r3) [] M3
   simp only [flatMap_singleton_id] at e4
   obtain ⟨t5, M5, ht5, e5⟩ := mapScanIrred_exec [z, u_z, u_x, z, x, u_x, vu, u_V, vu, v, u_V] []
-    (fun b => [b]) u (SATCertificate.unary x.length ++ x) rfl rfl j5 [] M4
+    (fun b => [b]) u (SATCertificate.unary x.length ++ x) rfl rfl (seqL r4) [] M4
   simp only [flatMap_singleton_id] at e5
   obtain ⟨t6, M6, ht6, e6⟩ := mapScanIrred_exec [z, u_z, u_x, z, x, u_x, vu, u_V, vu] [u_V, u]
-    (fun b => [b]) v (SATCertificate.unary x.length ++ x ++ u) rfl rfl j6 [] M5
+    (fun b => [b]) v (SATCertificate.unary x.length ++ x ++ u) rfl rfl (seqL r5) [] M5
   simp only [flatMap_singleton_id] at e6
   have hp_eq : SATCertificate.unary x.length ++ x ++ u ++ v = pairProof x (u ++ v) := by
     simp only [pairProof, List.append_assoc]
   rw [hp_eq] at e6
-  obtain ⟨t7, M7, ht7, e7⟩ := dropPrefixFields_exec 12 pre12 rfl (pairProof x (u ++ v)) j7 M6
+  obtain ⟨t7, M7, ht7, e7⟩ := dropPrefixFields_exec 12 pre12 rfl (pairProof x (u ++ v)) r5.seq_right M6
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos 2 9 _)] at e1
   rw [exits1_app, entry_seq, entry_of_pos (appendConstIrred_len_pos 12 _)] at e2
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos 4 7 _)] at e3
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos 11 0 _)] at e4
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos 9 2 _)] at e5
   rw [exits1_app, entry_of_pos (dropPrefixFields_len_pos 12)] at e6
-  simp only [pre12, fieldsCost, u_z, u_x, u_V, List.length_replicate, List.length_nil,
-    List.length_singleton, SATCertificate.unary_length, pairProof_length, List.length_append,
-    max_self] at ht1 ht2 ht3 ht4 ht5 ht6 ht7
-  have he17 := execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 (execComp e6 e7)))))
-  have hbd := swapBuildPairBlock_bound_aux z.length x.length v.length u.length vu.length
-    t1 t2 t3 t4 t5 t6 t7 hx_z hv_z hu_z hvu_z ht1 ht2 ht3 ht4 ht5 ht6 ht7
-  exact ⟨_, M7, hbd, he17⟩
+  have hz := Nat.le_refl z.length; have huz : u_z.length ≤ z.length := List.length_replicate ▸ hz
+  have hux : u_x.length ≤ z.length := hux_len ▸ hx_z; have huV : u_V.length ≤ z.length := List.length_replicate ▸ hv_z
+  have hfc2 := fc_cons hz (fc_cons huz (fc_nil z.length))
+  have hfc2b := fc_cons huV (fc_cons hu_z (fc_nil z.length))
+  have hfc7b := fc_cons hux (fc_cons hvu_z (fc_cons huV (fc_cons hvu_z (fc_cons hv_z hfc2b))))
+  have hfc9b := fc_cons hz (fc_cons hx_z hfc7b)
+  have hfc4 := fc_cons hz (fc_cons huz (fc_cons hux (fc_cons hz (fc_nil z.length))))
+  have hfc9 := fc_cons hz (fc_cons huz (fc_cons hux (fc_cons hz (fc_cons hx_z (fc_cons hux (fc_cons hvu_z (fc_cons huV (fc_cons hvu_z (fc_nil z.length)))))))))
+  have hfc11 := fc_cons hz (fc_cons huz (fc_cons hux (fc_cons hz (fc_cons hx_z (fc_cons hux (fc_cons hvu_z (fc_cons huV (fc_cons hvu_z (fc_cons hv_z (fc_cons huV (fc_nil z.length)))))))))))
+  have hfc12 : fieldsCost pre12 ≤ 12 * (z.length + 10) := fc_cons hz (fc_cons huz (fc_cons hux hfc9b))
+  have ht1' := lin_to_cu (pushField_le ht1 hfc12)
+  have ht2' := sq_to_cu (mapScan1_le0 ht2 hfc2 hfc9b hux)
+  have ht3' := lin_to_cu (appendConst1_le ht3 hfc12 (kd := 1) (by clear * - hux; omega))
+  have ht4' := sq_to_cu (mapScan1_le ht4 hfc4 hfc7b hx_z (kd := 1) (by clear * - hx_z; rw [SATCertificate.unary_length]; omega))
+  have ht5' := sq_to_cu (mapScan1_le ht5 hfc11 (fc_nil z.length) hu_z (kd := 2)
+    (by clear * - hx_z; simp only [List.length_append, SATCertificate.unary_length]; omega))
+  have ht6' := sq_to_cu (mapScan1_le ht6 hfc9 hfc2b hv_z (kd := 3)
+    (by clear * - hx_z hu_z; simp only [List.length_append, SATCertificate.unary_length]; omega))
+  have ht7' := dropPrefix_le 16 z.length ht7 (by
+    have hp : (pairProof x (u ++ v)).length ≤ 3 * (z.length + 10) := by
+      clear * -; simp only [pairProof_length, z, List.length_append]; omega
+    clear * - hfc12 hp; omega)
+  have hbd := Nat.le_trans
+    (add_mul_le ht1' (add_mul_le ht2' (add_mul_le ht3' (add_mul_le ht4' (add_mul_le ht5' (add_mul_le ht6' ht7'))))))
+    (Nat.mul_le_mul_right _ (by omega : 25 + (28 + (27 + (30 + (32 + (34 + 40 * 16 ^ 3))))) ≤ 200000))
+  exact ⟨_, M7, hbd, execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 (execComp e6 e7)))))⟩
 
 attribute [irreducible] swapBuildPairBlock
 
@@ -1448,7 +1266,6 @@ private theorem swapVUBlock_len_pos (c₂ k₂ c₁ k₁ : Nat) : 0 < (swapVUBlo
   dsimp only [swapVUBlock, Block.seq2]
   exact Nat.add_pos_left (Nat.add_pos_left (swapExtractBlock_len_pos c₂ k₂ c₁ k₁) _) _
 
-set_option maxHeartbeats 400000 in
 private theorem swapVUBlock_exec {p : Program} {c₂ : Nat} (hc₂ : 1 ≤ c₂) (k₂ c₁ k₁ : Nat)
     {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed (swapVUBlock c₂ k₂ c₁ k₁) p base exits)
@@ -1470,25 +1287,21 @@ private theorem swapVUBlock_exec {p : Program} {c₂ : Nat} (hc₂ : 1 ≤ c₂)
   have hK3 : S ^ 3 ≤ S ^ K := Nat.pow_le_pow_right hS1 (Nat.le_max_right _ _)
   have h1_K : 1 ≤ S ^ K := Nat.one_le_pow K S hS1
   unfold swapVUBlock at h
-  obtain ⟨iEx, _, iRest⟩ := h.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-  have iSp := iRest.seq_left (Or.inl (by decide))
-  have iBd := iRest.seq_right.seq_left (Or.inl (by decide))
-  have iPj := iRest.seq_right.seq_right
+  obtain ⟨iEx, _, iRest⟩ := h.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
+  have iR1 := iRest.seq_right
   obtain ⟨t1, M1, ht1, e1⟩ := swapExtractBlock_exec hc₂ k₂ c₁ k₁ iEx x v u hv hu
   rw [exits2_one, entry_seq, entry_of_pos (swapSplitUBlock_len_pos c₂ k₂)] at e1
-  obtain ⟨t2, M2, ht2, e2⟩ := swapSplitUBlock_exec c₂ k₂ iSp x v u hv M1
+  obtain ⟨t2, M2, ht2, e2⟩ := swapSplitUBlock_exec c₂ k₂ (seqL iRest) x v u hv M1
   rw [exits1_app, entry_seq, entry_of_pos swapBuildPairBlock_len_pos] at e2
-  obtain ⟨t3, M3, ht3, e3⟩ := swapBuildPairBlock_exec iBd x v u M2
+  obtain ⟨t3, M3, ht3, e3⟩ := swapBuildPairBlock_exec (seqL iR1) x v u M2
   rw [exits1_app, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e3
-  have e4 := passJump_exec iPj ([], none, encodeFields [pairProof x (u ++ v)] ++ blanks M3)
-  have ht1' : t1 ≤ (findSplit2StepCost c₂ k₂ c₁ k₁ + 2000) * S ^ K :=
-    Nat.le_trans ht1 (Nat.mul_le_mul_left _ hK1)
-  have ht2' : t2 ≤ (pushPolyUnaryCost c₂ k₂ * 12 ^ (2 * k₂ + 4) + 2000) * S ^ K :=
-    Nat.le_trans ht2 (Nat.mul_le_mul_left _ hK2)
-  have ht3' : t3 ≤ 200000 * S ^ K := Nat.le_trans ht3 (Nat.mul_le_mul_left _ hK3)
-  rw [Nat.add_mul] at ht1' ht2' ⊢
-  rw [Nat.add_mul]
-  exact ⟨t1 + (t2 + (t3 + 1)), M3, by clear * - ht1' ht2' ht3' h1_K; omega,
+  have e4 := passJump_exec iR1.seq_right ([], none, encodeFields [pairProof x (u ++ v)] ++ blanks M3)
+  have ht1' := Nat.le_trans ht1 (Nat.mul_le_mul_left _ hK1)
+  have ht2' := Nat.le_trans ht2 (Nat.mul_le_mul_left _ hK2)
+  have ht3' := Nat.le_trans ht3 (Nat.mul_le_mul_left _ hK3)
+  have h1' : 1 ≤ 1 * S ^ K := by rw [Nat.one_mul]; exact h1_K
+  exact ⟨t1 + (t2 + (t3 + 1)), M3,
+    Nat.le_trans (add_mul_le ht1' (add_mul_le ht2' (add_mul_le ht3' h1'))) (Nat.mul_le_mul_right _ (by omega)),
     execComp e1 (execComp e2 (execComp e3 e4))⟩
 
 attribute [irreducible] swapVUBlock
@@ -1513,7 +1326,7 @@ theorem inBM_S2P_implies_inBM_Sigma2P_and_Pi2P {L : Word → Bool} (h : InBM_S2P
         have hv0 : v = [] := List.eq_nil_of_length_eq_zero (by rw [hv, hc2, Nat.zero_mul])
         subst hv0
         obtain ⟨u, hu, hall⟩ := (hp x).1 hLx
-        exact ⟨u, hu, by simpa only [List.append_nil] using hall [] (by simp [hc2])⟩
+        exact ⟨u, hu, by have hr := hall [] (by rw [hc2, Nat.zero_mul]; rfl); simp only [List.append_nil] at hr ⊢; exact hr⟩
       · intro hall
         cases hLx : L x with
         | true => rfl
@@ -1551,8 +1364,8 @@ theorem inBM_S2P_implies_inBM_Sigma2P_and_Pi2P {L : Word → Bool} (h : InBM_S2P
         set N := x.length + 1
         have hN1 : 1 ≤ N := by omega
         have h1_Nk : 1 ≤ N ^ K_kw1 := Nat.one_le_pow K_kw1 N hN1
-        have hN_Nk : N ≤ N ^ K_kw1 := by
-          simpa only [Nat.pow_one] using Nat.pow_le_pow_right hN1 (Nat.le_max_right K_kw 1)
+        have hN_Nk : N ≤ N ^ K_kw1 :=
+          Nat.le_self_pow (Nat.ne_of_gt (Nat.le_trans Nat.one_pos (Nat.le_max_right K_kw 1))) N
         have hk2_Nk : N ^ k₂ ≤ N ^ K_kw1 :=
           Nat.pow_le_pow_right hN1 (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))
         have hk1_Nk : N ^ k₁ ≤ N ^ K_kw1 :=
@@ -1583,7 +1396,7 @@ theorem inBM_S2P_implies_inBM_Sigma2P_and_Pi2P {L : Word → Bool} (h : InBM_S2P
       · intro hLx v hv
         obtain ⟨u, hu, hall⟩ := (hp x).1 hLx
         refine ⟨u, hu, ?_⟩
-        simpa only [hall v hv, decide_true] using hev_swap x v u hv hu
+        have hr := hev_swap x v u hv hu; simp only [hall v hv, decide_true] at hr; exact hr
       · intro hall
         cases hLx : L x with
         | true => rfl
@@ -1757,8 +1570,8 @@ private theorem encode_length_le_of_noOracle (c : Circuit) (hwf : c.WellFormed)
     have hno_i : gateNoOracle c.gates[i] = true := hno _ (List.getElem_mem _)
     have hgt : c.gates[i].valid c.varCount c.gates.length = true := by
       cases hg_eq : c.gates[i] with
-      | falsum | verum => simp [Gate.valid]
-      | input j => simpa [hg_eq, Gate.valid] using hv
+      | falsum | verum => rfl
+      | input j => simp only [hg_eq, Gate.valid] at hv ⊢; exact hv
       | neg j =>
           simp only [hg_eq, Gate.valid, decide_eq_true_eq] at hv ⊢
           exact Nat.lt_trans hv hi
@@ -1787,9 +1600,13 @@ private theorem evalGates_lookup_lt (A : Word → Bool) (z : Word) (gs : List Ga
   | cons g gs ih =>
       have hi' : i < (vs ++ [g.eval A z vs]).length := by
         simp only [List.length_append, List.length_cons, List.length_nil]; omega
-      unfold evalGates
-      rw [ih _ hi']
-      simp only [lookup, List.getElem?_append_left hi]
+      unfold evalGates; rw [ih _ hi']; simp only [lookup, List.getElem?_append_left hi]
+
+private theorem evalGates_lookup_append_left (A : Word → Bool) (z : Word) (gs suf : List Gate)
+    {i : Nat} (hi : i < gs.length) :
+    lookup (evalGates A z (gs ++ suf) []) i = lookup (evalGates A z gs []) i := by
+  rw [evalGates_append]
+  exact evalGates_lookup_lt A z suf (evalGates A z gs []) (by rw [evalGates_length, List.length_nil, Nat.zero_add]; exact hi)
 
 private def GatesWF (n : Nat) (gs : List Gate) : Prop :=
   ∀ i : Fin gs.length, gs[i.val].valid n i.val = true
@@ -1813,7 +1630,7 @@ private theorem gatesWF_append_single {n : Nat} {gs : List Gate} {g : Gate}
     have hget : xs[gs.length] = g := by
       dsimp [xs]
       rw [List.getElem_append_right (Nat.le_refl _)]
-      simp
+      simp only [Nat.sub_self, List.getElem_cons_zero]
     rw [hget]
     exact hg
 
@@ -1840,7 +1657,7 @@ private theorem gatesWF_append_eqStep {n : Nat} {gs : List Gate} {b : Bool} {idx
           · exact decide_eq_true (Nat.lt_succ_self _)
           · exact decide_eq_true ⟨Nat.lt_succ_of_lt h0, Nat.lt_succ_self _⟩
       · simp only [Nat.add_sub_cancel_left]
-        exact decide_eq_true ⟨Nat.lt_trans hacc (Nat.lt_add_of_pos_right (by decide)), Nat.lt_succ_self _⟩
+        exact decide_eq_true ⟨Nat.lt_trans hacc (Nat.lt_add_of_pos_right Nat.two_pos), Nat.lt_succ_self _⟩
   · simp only [List.mem_append, eqStepGates, List.mem_cons, List.mem_nil_iff, or_false] at hg
     rcases hg with hg | rfl | rfl | rfl
     · exact hno g hg
@@ -1896,6 +1713,8 @@ private theorem evalGates_append_eqStep (A : Word → Bool) (z : Word) (b : Bool
   rw [hst2]
   simp only [List.append_assoc, List.cons_append, List.nil_append]
   rfl
+
+attribute [local irreducible] eqStepGates
 
 private theorem list_drop_lt {α : Type _} (l : List α) (i : Nat) (hi : i < l.length) :
     l.drop i = l[i] :: l.drop (i + 1) := by
@@ -1960,8 +1779,7 @@ private theorem wordEqAux_spec (n idx : Nat) (bs : Word) (gs : List Gate) (acc :
         rw [evalGates_append, ← hvs_len]
         exact hstep
       have hv0_next : lookup (evalGates A z (gs ++ eqStepGates b idx acc gs.length) []) 0 = true := by
-        rw [hev1]
-        simpa only [lookup, List.getElem?_append_left hv0_vs] using hv0
+        rw [hev1]; simp only [lookup, List.getElem?_append_left hv0_vs]; exact hv0
       have hacc_next : lookup (evalGates A z (gs ++ eqStepGates b idx acc gs.length) []) (gs.length + 2) =
           (lookup (evalGates A z gs []) acc && decide (lookup z idx = b)) := by
         rw [hev1]
@@ -1998,22 +1816,24 @@ private theorem orGateStep_spec {n : Nat} {gs : List Gate} {a b : Nat}
       ∀ (A : Word → Bool) (z : Word),
         lookup (evalGates A z res.1 []) res.2 =
           (lookup (evalGates A z gs []) a || lookup (evalGates A z gs []) b) := by
-  let g1 := gs ++ [Gate.neg a]
-  let g2 := g1 ++ [.neg b]
-  let g3 := g2 ++ [.conj gs.length (gs.length + 1)]
-  let g4 := g3 ++ [.neg (gs.length + 2)]
-  have h1 : GatesWF n g1 := gatesWF_append_single hwf (by simp only [Gate.valid, ha, decide_true])
-  have h2 : GatesWF n g2 := gatesWF_append_single h1
-    (by simp only [g1, Gate.valid, List.length_append, List.length_cons, List.length_nil, decide_eq_true_eq]; omega)
-  have h3 : GatesWF n g3 := gatesWF_append_single h2
-    (by simp only [g2, g1, Gate.valid, List.length_append, List.length_cons, List.length_nil, decide_eq_true_eq]; omega)
-  have h4 : GatesWF n g4 := gatesWF_append_single h3
-    (by simp only [g3, g2, g1, Gate.valid, List.length_append, List.length_cons, List.length_nil, decide_eq_true_eq]; omega)
-  have heq : (orGateStep gs a b).1 = g4 := by
-    simp only [orGateStep, g4, g3, g2, g1, List.append_assoc, List.cons_append, List.nil_append]
   refine ⟨by simp only [orGateStep, List.length_append, List.length_cons, List.length_nil],
     ⟨[.neg a, .neg b, .conj gs.length (gs.length + 1), .neg (gs.length + 2)], rfl⟩,
-    by simp only [orGateStep, List.length_append, List.length_cons, List.length_nil]; omega, heq ▸ h4, ?_, ?_⟩
+    by simp only [orGateStep, List.length_append, List.length_cons, List.length_nil]; omega, ?_, ?_, ?_⟩
+  · change GatesWF n (gs ++ [.neg a, .neg b, .conj gs.length (gs.length + 1), .neg (gs.length + 2)])
+    intro ⟨i, hi⟩
+    by_cases hlt : i < gs.length
+    · rw [List.getElem_append_left hlt]; exact hwf ⟨i, hlt⟩
+    · have hge : gs.length ≤ i := Nat.le_of_not_lt hlt
+      rw [List.getElem_append_right hge]
+      simp only [List.length_append, List.length_cons, List.length_nil] at hi
+      rcases Nat.lt_or_eq_of_le (Nat.lt_succ_iff.mp hi) with h3 | rfl
+      · rcases Nat.lt_or_eq_of_le (Nat.lt_succ_iff.mp h3) with h2 | rfl
+        · rcases Nat.lt_or_eq_of_le (Nat.lt_succ_iff.mp h2) with h1 | rfl
+          · have heq : i = gs.length := by clear * - hge h1; omega
+            subst heq; simp only [Nat.sub_self]; exact decide_eq_true ha
+          · simp only [Nat.add_sub_cancel_left]; exact decide_eq_true (Nat.lt_succ_of_lt hb)
+        · simp only [Nat.add_sub_cancel_left]; exact decide_eq_true ⟨Nat.lt_add_of_pos_right Nat.two_pos, Nat.lt_succ_self _⟩
+      · simp only [Nat.add_sub_cancel_left]; exact decide_eq_true (Nat.lt_succ_self _)
   · intro g hg
     simp only [orGateStep, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at hg
     rcases hg with hg | rfl | rfl | rfl | rfl <;> first | exact hno g hg | rfl
@@ -2021,7 +1841,7 @@ private theorem orGateStep_spec {n : Nat} {gs : List Gate} {a b : Nat}
     set vs := evalGates A z gs []
     have hvs : vs.length = gs.length := by simp only [vs, evalGates_length, List.length_nil, Nat.zero_add]
     have hnb : Gate.eval A z (vs ++ [!lookup vs a]) (.neg b) = !lookup vs b := by
-      simp only [Gate.eval, lookup, List.getElem?_append_left (by omega : b < vs.length)]
+      simp only [Gate.eval, lookup, List.getElem?_append_left (hvs.symm ▸ hb)]
     have h0 : lookup (vs ++ [!lookup vs a, !lookup vs b]) gs.length = !lookup vs a := by
       rw [← hvs, ← Nat.add_zero vs.length, lookup_append_at]; rfl
     have h1 : lookup (vs ++ [!lookup vs a, !lookup vs b]) (gs.length + 1) = !lookup vs b := by
@@ -2032,27 +1852,21 @@ private theorem orGateStep_spec {n : Nat} {gs : List Gate} {a b : Nat}
     have h2 : lookup (vs ++ [!lookup vs a, !lookup vs b, !lookup vs a && !lookup vs b]) (gs.length + 2) =
         (!lookup vs a && !lookup vs b) := by
       rw [← hvs, lookup_append_at]; rfl
-    have h3 : lookup (vs ++ [!lookup vs a, !lookup vs b, !lookup vs a && !lookup vs b,
-        !(!lookup vs a && !lookup vs b)]) (gs.length + 3) = !(!lookup vs a && !lookup vs b) := by
-      rw [← hvs, lookup_append_at]; rfl
     have hres : evalGates A z (orGateStep gs a b).1 [] =
         vs ++ [!lookup vs a, !lookup vs b, !lookup vs a && !lookup vs b, !(!lookup vs a && !lookup vs b)] := by
-      simp only [orGateStep, evalGates_append]
-      change evalGates A z [.neg a, .neg b, .conj gs.length (gs.length + 1), .neg (gs.length + 2)] vs = _
-      dsimp only [evalGates]
-      change evalGates A z [.neg b, .conj gs.length (gs.length + 1), .neg (gs.length + 2)] (vs ++ [!lookup vs a]) = _
-      dsimp only [evalGates]; rw [hnb]
-      change evalGates A z [.conj gs.length (gs.length + 1), .neg (gs.length + 2)] ((vs ++ [!lookup vs a]) ++ [!lookup vs b]) = _
-      dsimp only [evalGates]; rw [hcj]
-      rw [show (((vs ++ [!lookup vs a]) ++ [!lookup vs b]) ++ [!lookup vs a && !lookup vs b]) =
-        vs ++ [!lookup vs a, !lookup vs b, !lookup vs a && !lookup vs b] by
-          simp only [List.append_assoc, List.cons_append, List.nil_append]]
-      dsimp only [evalGates, Gate.eval]; rw [h2]
+      simp only [orGateStep, evalGates_append, evalGates]
+      rw [show Gate.eval A z vs (.neg a) = !lookup vs a from rfl, hnb, hcj]
+      rw [show ((vs ++ [!lookup vs a]) ++ [!lookup vs b]) ++ [!lookup vs a && !lookup vs b] =
+          vs ++ [!lookup vs a, !lookup vs b, !lookup vs a && !lookup vs b] by
+        simp only [List.append_assoc, List.cons_append, List.nil_append]]
+      dsimp only [Gate.eval]; rw [h2]
       simp only [List.append_assoc, List.cons_append, List.nil_append]
-    rw [hres]
-    change lookup _ (gs.length + 3) = _
-    rw [h3]
-    cases lookup vs a <;> cases lookup vs b <;> rfl
+    rw [hres]; dsimp only [orGateStep]
+    rw [← hvs, lookup_append_at]
+    have h4 : ∀ a b c d : Bool, lookup [a, b, c, d] 3 = d := fun _ _ _ _ => rfl
+    rw [h4, Bool.not_and, Bool.not_not, Bool.not_not]
+
+attribute [local irreducible] wordEqAux orGateStep
 
 private def wordListAux : List Word → List Gate → Nat → List Gate × Nat
   | [], gs, orAcc => (gs, orAcc)
@@ -2112,23 +1926,13 @@ private theorem wordListAux_spec (n : Nat) (targets : List Word) (gs : List Gate
         simp only [List.append_assoc]
       · intro A z hz hv0
         have hv0_1 : lookup (evalGates A z gs1 []) 0 = true := by
-          have hlvs : (evalGates A z gs []).length = gs.length := by
-            simp only [evalGates_length, List.length_nil, Nat.zero_add]
-          rw [hsuf1, evalGates_append, evalGates_lookup_lt _ _ _ _ (by omega)]
-          exact hv0
+          rw [hsuf1, evalGates_lookup_append_left A z gs suf1 h0]; exact hv0
         have hv0_2 : lookup (evalGates A z gs2 []) 0 = true := by
-          have hlvs1 : (evalGates A z gs1 []).length = gs1.length := by
-            simp only [evalGates_length, List.length_nil, Nat.zero_add]
-          rw [hsuf2, evalGates_append, evalGates_lookup_lt _ _ _ _ (by omega)]
-          exact hv0_1
+          rw [hsuf2, evalGates_lookup_append_left A z gs1 suf2 (by omega)]; exact hv0_1
         have hor_pres : lookup (evalGates A z gs1 []) orAcc = lookup (evalGates A z gs []) orAcc := by
-          have hlvs : (evalGates A z gs []).length = gs.length := by
-            simp only [evalGates_length, List.length_nil, Nat.zero_add]
-          rw [hsuf1, evalGates_append]
-          exact evalGates_lookup_lt _ _ _ _ (by omega)
+          rw [hsuf1, evalGates_lookup_append_left A z gs suf1 hor]
         have heq_val : lookup (evalGates A z gs1 []) eqOut = decide (z = w) := by
-          have h := hev1 A z (by omega) hv0
-          simpa only [hv0, Bool.true_and, List.drop_zero] using h
+          have h := hev1 A z (by omega) hv0; rw [hv0, Bool.true_and, List.drop_zero] at h; exact h
         have hnext_val : lookup (evalGates A z gs2 []) nextOr =
             (decide (z = w) || lookup (evalGates A z gs []) orAcc) := by
           rw [hev2 A z, heq_val, hor_pres]
@@ -2140,8 +1944,9 @@ private theorem wordListAux_spec (n : Nat) (targets : List Word) (gs : List Gate
           by_cases hzw : z = w <;> by_cases hzws : z ∈ ws <;>
             simp only [List.mem_cons, hzw, hzws, true_or, or_true, false_or,
               decide_true, decide_false, Bool.true_or, Bool.false_or]
-        rw [hfin, hz_mem]
-        cases decide (z = w) <;> cases decide (z ∈ ws) <;> cases lookup (evalGates A z gs []) orAcc <;> rfl
+        rw [hfin, hz_mem, Bool.or_left_comm, Bool.or_assoc]
+
+attribute [local irreducible] wordListAux
 
 def wordListMatchCircuit (n : Nat) (targets : List Word) : Circuit :=
   let (gs, out) := wordListAux targets [.verum, .falsum] 1
@@ -2165,24 +1970,24 @@ theorem wordListMatchCircuit_wellFormed (n : Nat) (targets : List Word)
     (ht : ∀ w ∈ targets, w.length = n) :
     (wordListMatchCircuit n targets).WellFormed := by
   obtain ⟨_, _, hout, hwf, _, _⟩ :=
-    wordListAux_spec n targets [.verum, .falsum] 1 ht (baseGatesWF n) baseGatesNoOracle (by decide) (by decide)
+    wordListAux_spec n targets [.verum, .falsum] 1 ht (baseGatesWF n) baseGatesNoOracle (Nat.zero_lt_succ 1) (Nat.lt_succ_self 1)
   exact ⟨hout, hwf⟩
 
 theorem wordListMatchCircuit_evalPure (n : Nat) (targets : List Word)
     (ht : ∀ w ∈ targets, w.length = n) {z : Word} (hz : z.length = n) :
     evalPure (wordListMatchCircuit n targets) z = decide (z ∈ targets) := by
   obtain ⟨_, _, _, _, _, hev⟩ :=
-    wordListAux_spec n targets [.verum, .falsum] 1 ht (baseGatesWF n) baseGatesNoOracle (by decide) (by decide)
+    wordListAux_spec n targets [.verum, .falsum] 1 ht (baseGatesWF n) baseGatesNoOracle (Nat.zero_lt_succ 1) (Nat.lt_succ_self 1)
   have h0 : lookup (evalGates emptyOracle z [.verum, .falsum] []) 0 = true := rfl
   have h1 : lookup (evalGates emptyOracle z [.verum, .falsum] []) 1 = false := rfl
-  simpa only [evalPure, evaluate, wordListMatchCircuit, h1, Bool.or_false] using hev emptyOracle z hz h0
+  have hev0 := hev emptyOracle z hz h0; simp only [evalPure, evaluate, wordListMatchCircuit, h1, Bool.or_false] at hev0 ⊢; exact hev0
 
 theorem wordListMatchCircuit_length_le (n : Nat) (targets : List Word)
     (ht : ∀ w ∈ targets, w.length = n) :
     (encode (wordListMatchCircuit n targets)).length ≤
       200 * (targets.length + 1) ^ 2 * (n + 1) ^ 2 := by
   obtain ⟨hlen, _, hout, hwf, hno, _⟩ :=
-    wordListAux_spec n targets [.verum, .falsum] 1 ht (baseGatesWF n) baseGatesNoOracle (by decide) (by decide)
+    wordListAux_spec n targets [.verum, .falsum] 1 ht (baseGatesWF n) baseGatesNoOracle (Nat.zero_lt_succ 1) (Nat.lt_succ_self 1)
   have henc := encode_length_le_of_noOracle (wordListMatchCircuit n targets) ⟨hout, hwf⟩ hno
   set G := (wordListMatchCircuit n targets).gates.length
   set T := targets.length * (n + 1)
@@ -2190,8 +1995,7 @@ theorem wordListMatchCircuit_length_le (n : Nat) (targets : List Word)
   have hP_pos : 1 ≤ P := Nat.mul_pos (Nat.succ_pos targets.length) (Nat.succ_pos n)
   have hP_eq : P = T + (n + 1) := by
     simp only [P, T, Nat.add_mul, Nat.one_mul]
-  have hG : G ≤ 2 + targets.length * (3 * n + 4) := by
-    simpa only [G, wordListMatchCircuit, List.length_cons, List.length_nil] using hlen
+  have hG : G ≤ 2 + targets.length * (3 * n + 4) := hlen
   have hG_tight : G ≤ 2 + 4 * T := by
     have hmul : targets.length * (3 * n + 4) ≤ targets.length * (4 * (n + 1)) :=
       Nat.mul_le_mul_left targets.length (by omega)
@@ -2204,12 +2008,14 @@ theorem wordListMatchCircuit_length_le (n : Nat) (targets : List Word)
   rw [hvar] at henc
   have hbody : 2 * G + n + 5 ≤ 10 * P := by omega
   have hm := Nat.mul_le_mul hG2 hbody
-  have hsq : (4 * P) * (10 * P) = 40 * (P * P) := by
-    simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+  have hsq : (4 * P) * (10 * P) = 40 * (P * P) := by simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
   have hP_le_sq : P ≤ P * P := Nat.le_mul_of_pos_right P hP_pos
   have h200 : (encode (wordListMatchCircuit n targets)).length ≤ 200 * (P * P) := by
     rw [hsq] at hm
-    omega
+    have hhead : (n + 1) + (G + 1) + ((wordListMatchCircuit n targets).output + 1) ≤ 12 * (P * P) := by
+      have : (n + 1) + (G + 1) + ((wordListMatchCircuit n targets).output + 1) ≤ 12 * P := by omega
+      exact Nat.le_trans this (Nat.mul_le_mul_left 12 hP_le_sq)
+    exact Nat.le_trans henc (Nat.le_trans (add_mul_le hhead hm) (Nat.mul_le_mul_right _ (by decide)))
   have hpow2 : P * P = (targets.length + 1) ^ 2 * (n + 1) ^ 2 := by
     simp only [P, Nat.pow_two, Nat.mul_left_comm, Nat.mul_comm]
   rw [hpow2, ← Nat.mul_assoc] at h200
@@ -2265,7 +2071,7 @@ private theorem canonSatTargets_spec {m : Nat} (f : Formula m) :
           simp only [canonSatTargets, hsat, Bool.false_eq_true, ↓reduceIte] at hw
           obtain ⟨hs, hl⟩ := hmem w hw
           exact ⟨hs, Nat.lt_trans hl hlt⟩
-        · simpa only [canonSatTargets, hsat, Bool.false_eq_true, ↓reduceIte] using hfilt
+        · simp only [canonSatTargets, hsat, Bool.false_eq_true, ↓reduceIte]; exact hfilt
 
 private theorem wordAssignment_cons (b : Bool) (w : Word) {n : Nat} :
     (wordAssignment (b :: w) : Assignment (n + 1)) = extend b (wordAssignment w) := by
@@ -2281,16 +2087,16 @@ private theorem sat_succ_restrict_true {n : Nat} {f : Formula (n + 1)}
   obtain ⟨a, ha⟩ := hsat
   cases ha0 : a 0 with
   | false =>
-      have ha_eq : a = extend false (fun i : Fin n => a i.succ) := by
-        funext i; refine Fin.cases ?_ (fun j => rfl) i; simpa [extend] using ha0
+      have ha_eq : a = extend false (fun i : Fin n => a i.succ) :=
+        funext fun i => Fin.cases ha0 (fun _ => rfl) i
       have hsat_f : FiniteSearch.Satisfiable (f.restrict false) :=
         ⟨fun i => a i.succ, by rw [Formula.eval_restrict, ← ha_eq]; exact ha⟩
       rw [← sat_iff_satisfiable] at hsat_f
       rw [hsat_f] at hfalse
       exact Bool.noConfusion hfalse
   | true =>
-      have ha_eq : a = extend true (fun i : Fin n => a i.succ) := by
-        funext i; refine Fin.cases ?_ (fun j => rfl) i; simpa [extend] using ha0
+      have ha_eq : a = extend true (fun i : Fin n => a i.succ) :=
+        funext fun i => Fin.cases ha0 (fun _ => rfl) i
       exact ⟨fun i => a i.succ, by rw [Formula.eval_restrict, ← ha_eq]; exact ha⟩
 
 private theorem circuitSelfReduce_of_targets {m : Nat} (f : Formula m) (targets : List Word)
@@ -2313,17 +2119,17 @@ private theorem circuitSelfReduce_of_targets {m : Nat} (f : Formula m) (targets 
       have hq_lt : q.length < (encodeFormula f).length := encodeFormula_restrict_length_lt f false
       obtain ⟨C, hCq, _, _, hCeval⟩ := hCs q.length hq_lt
       have hquery : queryCircuitTable Cs q = decide (q ∈ targets) := by
-        simp [queryCircuitTable, hCq, hCeval q rfl]
+        simp only [queryCircuitTable, hCq, hCeval q rfl]
       have hunf : circuitSelfReduce Cs f =
           if queryCircuitTable Cs q = true then false :: circuitSelfReduce Cs (f.restrict false)
           else true :: circuitSelfReduce Cs (f.restrict true) := by
         conv_lhs => unfold circuitSelfReduce
       by_cases hf : FiniteSearch.sat (f.restrict false) = true
-      · have hq_mem : q ∈ targets := hsub q (by simp [canonSatTargets, hf, q])
-        have hq_true : queryCircuitTable Cs q = true := by simpa [hquery] using hq_mem
+      · have hq_mem : q ∈ targets := hsub q (by simp only [canonSatTargets, hf, ↓reduceIte, List.mem_cons, q, true_or])
+        have hq_true : queryCircuitTable Cs q = true := hquery ▸ decide_eq_true hq_mem
         simp only [hunf, hq_true, ↓reduceIte, wordAssignment_cons, ← Formula.eval_restrict]
         exact ih (f.restrict false)
-          (fun w hw => hsub w (by simp [canonSatTargets, hf, hw]))
+          (fun w hw => hsub w (by simp only [canonSatTargets, hf, ↓reduceIte, List.mem_cons, hw, or_true]))
           (fun l hl => hCs l (Nat.lt_trans hl hq_lt)) hf
       · have hf_false : FiniteSearch.sat (f.restrict false) = false := Bool.eq_false_iff.mpr hf
         have hq_not : q ∉ targets := by
@@ -2338,7 +2144,7 @@ private theorem circuitSelfReduce_of_targets {m : Nat} (f : Formula m) (targets 
         have hrt_lt : (encodeFormula (f.restrict true)).length < (encodeFormula f).length :=
           encodeFormula_restrict_length_lt f true
         exact ih (f.restrict true)
-          (fun w hw => hsub w (by simp [canonSatTargets, hf_false, hw]))
+          (fun w hw => hsub w (by simp only [canonSatTargets, hf_false, Bool.false_eq_true, ↓reduceIte, hw]))
           (fun l hl => hCs l (Nat.lt_trans hl hrt_lt))
           (sat_succ_restrict_true hsat hf_false)
 
@@ -2413,7 +2219,7 @@ theorem spoofOnePacket_length_le (M : Nat) (f_raw : Word) :
       have : t.length + 1 ≤ 2 := by omega
       exact Nat.pow_le_pow_left this 2
     have hm_le : 200 * (t.length + 1) ^ 2 * (m + 1) ^ 2 ≤ 800 * (m + 1) ^ 4 := by
-      have h24 : (m + 1) ^ 2 ≤ (m + 1) ^ 4 := Nat.pow_le_pow_right (Nat.succ_pos m) (by decide)
+      have h24 : (m + 1) ^ 2 ≤ (m + 1) ^ 4 := Nat.pow_le_pow_right (Nat.succ_pos m) (Nat.le_add_right 2 2)
       calc 200 * (t.length + 1) ^ 2 * (m + 1) ^ 2 ≤ 200 * 4 * (m + 1) ^ 2 :=
             Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 200 ht_sq)
         _ = 800 * (m + 1) ^ 2 := by rw [Nat.mul_assoc]
@@ -2425,7 +2231,7 @@ theorem spoofOnePacket_length_le (M : Nat) (f_raw : Word) :
     exact Nat.le_trans hc hm_le
   have henc := encodeCircuitPacket_length_le hlen hsize
   have h1603 : 1603 * (M + 1) ^ 5 ≤ 1606 * (M + 1) ^ 5 :=
-    Nat.mul_le_mul_right _ (by decide)
+    Nat.mul_le_mul_right _ (Nat.le_add_right 1603 3)
   exact Nat.le_trans henc h1603
 
 theorem spoofOnePacket_agrees (M : Nat) (f_raw : Word) (hf : f_raw.length ≤ M) :
@@ -2472,7 +2278,7 @@ theorem spoofPairPacket_length_le (M : Nat) (f_raw : Word) :
   have hlen : Cs.length = M + 1 := by simp only [Cs, List.length_map, List.length_range]
   have hsize : ∀ m (hm : m < Cs.length), (encode Cs[m]).length ≤ 200 * (M + 1) ^ 4 := by
     intro m hm
-    have hm' : m < M + 1 := by simpa only [hlen] using hm
+    have hm' : m < M + 1 := hlen ▸ hm
     set t := targets.filter fun w => decide (w.length = m)
     have htl : t.length ≤ M := Nat.le_trans (List.length_filter_le _ _) hlen_t
     have hc := wordListMatchCircuit_length_le m t fun w hw => by
@@ -2491,14 +2297,15 @@ theorem spoofPairPacket_length_le (M : Nat) (f_raw : Word) :
     rw [h24] at hmul
     exact Nat.le_trans hc hmul
   have henc := encodeCircuitPacket_length_le (k := 0) hlen fun m hm => by
-    have := hsize m hm; simpa only [Nat.pow_zero, Nat.mul_one] using this
+    rw [Nat.pow_zero, Nat.mul_one]; exact hsize m hm
   have h1_5 : 1 ≤ (M + 1) ^ 4 := Nat.one_le_pow 4 (M + 1) (Nat.succ_pos M)
   have hmul5 : (2 * (200 * (M + 1) ^ 4) + 3) * (M + 1) ^ (0 + 1) ≤ 403 * (M + 1) ^ 5 := by
     have hpow5 : (M + 1) ^ 4 * (M + 1) = (M + 1) ^ 5 := (Nat.pow_succ (M + 1) 4).symm
-    have hadd : 2 * (200 * (M + 1) ^ 4) + 3 ≤ 403 * (M + 1) ^ 4 := by omega
-    have hfin := Nat.mul_le_mul_right (M + 1) hadd
-    rw [Nat.mul_assoc, hpow5] at hfin
-    simpa only [Nat.zero_add, Nat.pow_one] using hfin
+    have hadd : 2 * (200 * (M + 1) ^ 4) + 3 ≤ 403 * (M + 1) ^ 4 := by
+      rw [← Nat.mul_assoc]
+      exact add_mul_le (Nat.le_refl _) (Nat.le_trans (Nat.le_of_eq (Nat.mul_one 3).symm) (Nat.mul_le_mul_left 3 h1_5))
+    rw [Nat.zero_add, Nat.pow_one]
+    have hfin := Nat.mul_le_mul_right (M + 1) hadd; rw [Nat.mul_assoc, hpow5] at hfin; exact hfin
   exact Nat.le_trans henc hmul5
 
 /-- **`F8a = FALSE` (`simultaneous_referee_cannot_adapt_defect`)**:
@@ -2540,11 +2347,11 @@ theorem simultaneous_referee_cannot_adapt_defect (M : Nat) (f_raw z_wit : Word)
           simp only [hf, Bool.not_false, Bool.or_true, Bool.true_or]
       · simp only [hlen, decide_false, Bool.not_false, Bool.true_or]
 
-private def spoofWitnessGA : Formula 1 := .neg (.var ⟨0, by decide⟩)
-private def spoofWitnessGB : Formula 1 := .conj (.neg (.var ⟨0, by decide⟩)) (.neg .falsum)
+private def spoofWitnessGA : Formula 1 := .neg (.var ⟨0, Nat.one_pos⟩)
+private def spoofWitnessGB : Formula 1 := .conj (.neg (.var ⟨0, Nat.one_pos⟩)) (.neg .falsum)
 
-private theorem spoofWitnessGA_len : (encodeFormula spoofWitnessGA).length = 8 := by decide
-private theorem spoofWitnessGB_len : (encodeFormula spoofWitnessGB).length = 14 := by decide
+private theorem spoofWitnessGA_len : (encodeFormula spoofWitnessGA).length = 8 := rfl
+private theorem spoofWitnessGB_len : (encodeFormula spoofWitnessGB).length = 14 := rfl
 
 /-- No `spoofPairPacket M f_raw` is universally certified once `M ≥ 14`: Skeptic can always
 exhibit a concrete short formula (`spoofWitnessGA` or `spoofWitnessGB`) on which it fails. -/
@@ -2561,10 +2368,10 @@ theorem spoofPairPacket_not_certified {M : Nat} (hM : 14 ≤ M) (f_raw : Word) :
       | some p =>
           obtain ⟨_, ψ⟩ := p
           by_cases hc : (encodeFormula ψ).length ≤ M ∧ FiniteSearch.sat ψ = true
-          · simpa only [targets, hd, hc, and_self, ↓reduceIte] using (canonSatTargets_spec ψ).2.2
+          · simp only [targets, hd, hc, and_self, ↓reduceIte]; exact (canonSatTargets_spec ψ).2.2
           · simp only [targets, hd, hc, ↓reduceIte, List.filter_nil, List.length_nil, Nat.zero_le]
-    have hqA_len : (encodeFormula (spoofWitnessGA.restrict false)).length = 5 := by decide
-    have hqB_len : (encodeFormula (spoofWitnessGB.restrict false)).length = 11 := by decide
+    have hqA_len : (encodeFormula (spoofWitnessGA.restrict false)).length = 5 := rfl
+    have hqB_len : (encodeFormula (spoofWitnessGB.restrict false)).length = 11 := rfl
     have hq_dec : ∀ g : Formula 1, (match decodeFormula (encodeFormula (g.restrict false)) with
         | some ⟨0, _⟩ => true | _ => false) = true := by
       intro g; rw [decodeFormula_encodeFormula]; rfl
@@ -2644,14 +2451,12 @@ theorem wordLexLt_trichotomy_of_length_eq : ∀ {u v : Word},
   | [], [], _, hne => False.elim (hne rfl)
   | [], _ :: _, hlen, _ => Nat.noConfusion hlen
   | _ :: _, [], hlen, _ => Nat.noConfusion hlen
-  | false :: u, false :: v, hlen, hne => by
-      have hlen' : u.length = v.length := Nat.succ.inj (by simpa only [List.length_cons] using hlen)
-      exact @wordLexLt_trichotomy_of_length_eq u v hlen' fun h => hne (by rw [h])
+  | false :: u, false :: v, hlen, hne =>
+      @wordLexLt_trichotomy_of_length_eq u v (Nat.succ.inj hlen) fun h => hne (by rw [h])
   | false :: _, true :: _, _, _ => Or.inl rfl
   | true :: _, false :: _, _, _ => Or.inr rfl
-  | true :: u, true :: v, hlen, hne => by
-      have hlen' : u.length = v.length := Nat.succ.inj (by simpa only [List.length_cons] using hlen)
-      exact @wordLexLt_trichotomy_of_length_eq u v hlen' fun h => hne (by rw [h])
+  | true :: u, true :: v, hlen, hne =>
+      @wordLexLt_trichotomy_of_length_eq u v (Nat.succ.inj hlen) fun h => hne (by rw [h])
 
 /-- Symmetric 2-table `firstHardTable` duel referee at circuit-size parameter `S`
 (Cai `2001` / Sengupta / Russell–Sundaram `1998`). Prover proposes `(T_P, pkt_P)`
@@ -2824,7 +2629,7 @@ private theorem packet_complete_of_certified (S : Nat) (pkt₀ : Word)
   unfold checkPacketPair at hpair
   rw [SATCertificate.decodeFormula_encodeFormula] at hpair
   have ha_ev : (synthFormula m S T').eval (wordAssignment z_wit) = true := by
-    simpa [z_wit, wordAssignment_ofFn] using ha
+    dsimp only [z_wit]; rw [wordAssignment_ofFn]; exact ha
   simp only [hf_len, decide_true, Bool.not_true, Bool.false_or, ha_ev] at hpair
   exact hpair
 
@@ -2833,8 +2638,8 @@ private theorem pow_le_kannan_exp (n k r add1 : Nat) :
   refine Nat.pow_le_pow_right (Nat.succ_pos n) (Nat.le_trans ?_ (Nat.le_add_right _ _))
   have h1 : 1 ≤ 6 * (r + 1) := by omega
   have hm := Nat.mul_le_mul_left k h1
-  have ha : k * (6 * (r + 1)) = 6 * k * (r + 1) := by simp only [Nat.mul_left_comm, Nat.mul_comm]
-  simpa only [Nat.mul_one, ha] using hm
+  rw [Nat.mul_one, show k * (6 * (r + 1)) = 6 * k * (r + 1) from by simp only [Nat.mul_left_comm, Nat.mul_comm]] at hm
+  exact hm
 
 private theorem synthMaxLen_plus_one_le (c k n : Nat) :
     let S := c * (n + 1) ^ k
@@ -2872,7 +2677,7 @@ private theorem synthMaxLen_plus_one_le (c k n : Nat) :
       rw [show (13000001 : Nat) = 13000000 + 1 from rfl, Nat.add_mul, Nat.one_mul]
     have h1_3c : 1 ≤ (3 * c + 2) ^ 6 * (n + 1) ^ (6 * k) :=
       Nat.mul_pos (Nat.pow_pos (by omega)) h1_6k
-    omega
+    rw [hexp]; exact Nat.add_le_add hmul h1_3c
   exact ⟨Nat.le_trans h2_b1 h4c3, hM⟩
 
 /-- **Karp–Lipton / Cai–Sengupta Collapse (`kannanHardLang` into `S_2^p`, `[propext, Quot.sound]`)**:
@@ -2926,10 +2731,8 @@ theorem kannanHardLang_inPolyS2P_of_inPPoly_satWord (c k : Nat)
     have hp2 : (2 * c_s + 3) * (M + 1) ^ (k_s + 1) ≤ ((2 * c_s + 3) * A ^ (k_s + 1)) * (n + 1) ^ K_wit := by
       have hm := Nat.mul_le_mul_left (2 * c_s + 3) hMk
       rwa [← Nat.mul_assoc] at hm
-    have hexp : C_wit * (n + 1) ^ K_wit =
-        (4 * c + 3) * (n + 1) ^ K_wit + ((2 * c_s + 3) * A ^ (k_s + 1)) * (n + 1) ^ K_wit := by
-      dsimp only [C_wit]; rw [Nat.add_mul]
-    omega
+    rw [Nat.add_right_comm, show C_wit * (n + 1) ^ K_wit = (4 * c + 3) * (n + 1) ^ K_wit + ((2 * c_s + 3) * A ^ (k_s + 1)) * (n + 1) ^ K_wit from Nat.add_mul ..]
+    exact Nat.add_le_add (Nat.le_trans h2m hp1) (Nat.le_trans hpkt_len hp2)
   have hlang : kannanHardLang c k x = evalTable m T_hard (x.take m) := rfl
   rw [hlang]
   exact ⟨fun ht => ⟨encodePair T_hard pkt₀, hu_len, fun v _ => hspec.1 ht v⟩,
@@ -2977,9 +2780,7 @@ theorem fixedTableDuelLang_not_size (c k N₀ : Nat) :
   have hnot := kannanHardLang_not_size_ae c k (Nat.le_max_right N₀ (2 ^ (c + k + 5)))
   apply hnot
   refine ⟨C, hsz, hwf, hvc, fun z hz => ?_⟩
-  have h1 := hev z hz
-  dsimp only [fixedTableDuelLang, n₀, windowTargetLen] at h1
-  simpa only [kannanHardLang, hz] using h1
+  have h1 := hev z hz; simp only [fixedTableDuelLang, n₀, windowTargetLen, kannanHardLang, hz] at h1 ⊢; exact h1
 
 private theorem fixedTableDuelLang_inPolyS2P_of_slices (S : Nat) (pkt₀ : Word)
     (hCs : ∀ l < synthMaxLen (prefixVarCount S) S,
@@ -3208,16 +3009,9 @@ theorem singleKannanLang_inPolyS2P_Advice1 (c k : Nat) :
   refine ⟨singleKannanAdviceDuelRel c k, singleKannanAdviceBit c k, C_sk, K_sk, C_sk, K_sk, ?_⟩
   intro x
   have hC_pos : 1 ≤ C_sk := by omega
-  have hlen_bnd : x.length ≤ C_sk * (x.length + 1) ^ K_sk := by
-    have h1pow : 1 ≤ (x.length + 1) ^ (6 * k * (k + 1)) :=
-      Nat.one_le_pow _ (x.length + 1) (Nat.succ_pos x.length)
-    have hpow_ge : x.length + 1 ≤ (x.length + 1) ^ K_sk := by
-      have hsucc : (x.length + 1) ^ K_sk = (x.length + 1) ^ (6 * k * (k + 1)) * (x.length + 1) :=
-        Nat.pow_succ _ _
-      have hm := Nat.mul_le_mul_right (x.length + 1) h1pow
-      simpa only [Nat.one_mul, ← hsucc] using hm
-    have hmul := Nat.mul_le_mul hC_pos hpow_ge
-    exact Nat.le_trans (Nat.le_succ _) (by simpa only [Nat.one_mul] using hmul)
+  have hlen_bnd : x.length ≤ C_sk * (x.length + 1) ^ K_sk :=
+    Nat.le_trans (Nat.le_succ _)
+      (Nat.le_trans (Nat.le_self_pow (Nat.succ_ne_zero _) (x.length + 1)) (Nat.le_mul_of_pos_left _ hC_pos))
   cases x with
   | nil =>
       refine ⟨fun h => False.elim (Bool.noConfusion h), fun _ => ⟨[], Nat.zero_le _, fun _ _ => rfl⟩⟩
@@ -3275,10 +3069,9 @@ theorem singleKannanLang_inPolyS2P_Advice1 (c k : Nat) :
                 have hp1 : (4 * c + 3) * (n + 1) ^ k ≤ (4 * c + 3) * (n + 1) ^ K_sk :=
                   Nat.mul_le_mul_left _ hnk
                 have hpkt' : pkt₀.length ≤ singleKannanPktBudget c k n := hpkt_len
-                have hexp : C_sk * (n + 1) ^ K_sk =
-                    (4 * c + 3) * (n + 1) ^ K_sk + 3 * A ^ (k + 1) * (n + 1) ^ K_sk := by
-                  dsimp only [C_sk]; rw [Nat.add_mul, Nat.mul_assoc]
-                omega
+                rw [Nat.add_right_comm, show C_sk * (n + 1) ^ K_sk = (4 * c + 3) * (n + 1) ^ K_sk + 3 * A ^ (k + 1) * (n + 1) ^ K_sk by
+                  dsimp only [C_sk]; rw [Nat.add_mul, Nat.mul_assoc]]
+                exact Nat.add_le_add (Nat.le_trans h2m hp1) (Nat.le_trans hpkt' hBpkt)
               rw [hl_eq]
               change (evalTable m T_hard (y.take m) = true → _) ∧
                 (evalTable m T_hard (y.take m) = false → _)

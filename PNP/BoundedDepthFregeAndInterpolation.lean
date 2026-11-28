@@ -819,6 +819,59 @@ private theorem list_getD_append_eq {α : Type} {xs : List α} {y d : α} :
   simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _),
     Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
 
+private theorem list_getD_append_left {α : Type} {xs ys : List α} {i : Nat} {d : α}
+    (hi : i < xs.length) : (xs ++ ys).getD i d = xs.getD i d := by
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hi]
+
+private theorem list_getD_eq_getElem {α : Type} {xs : List α} {i : Nat} {d : α}
+    (hi : i < xs.length) : xs.getD i d = xs[i] := by
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
+
+private theorem list_getD_mem {α : Type} {xs : List α} {i : Nat} (d : α)
+    (hi : i < xs.length) : xs.getD i d ∈ xs := by
+  rw [list_getD_eq_getElem hi]; exact List.getElem_mem hi
+
+private theorem evalInterpGates_mux {nZ : Nat} (z : Assignment nZ)
+    (gates : List (InterpGate nZ)) (p : Fin nZ) (wL wR : InterpWire nZ)
+    (hwL : wL.valid gates.length = true) (_hwR : wR.valid gates.length = true) :
+    let k := gates.length
+    let g1 := InterpGate.and (.lit p true) wR
+    let g2 := InterpGate.and (.lit p false) wL
+    let g3 : InterpGate nZ := InterpGate.or (.gate k) (.gate (k + 1))
+    (InterpWire.gate (k + 2)).eval z (evalInterpGates z (gates ++ [g1, g2, g3]) []) =
+      if z p then wR.eval z (evalInterpGates z gates [])
+      else wL.eval z (evalInterpGates z gates []) := by
+  intro k g1 g2 g3
+  have hgs3 : gates ++ [g1, g2, g3] = ((gates ++ [g1]) ++ [g2]) ++ [g3] := by
+    simp only [List.append_assoc, List.cons_append, List.nil_append]
+  have hlen1 : (gates ++ [g1]).length = k + 1 := by simp only [List.length_append, List.length_singleton, k]
+  have hlen2 : (gates ++ [g1] ++ [g2]).length = k + 2 := by simp only [List.length_append, List.length_singleton, k]
+  have hg1_v : (InterpWire.gate k).eval z (evalInterpGates z (gates ++ [g1]) []) =
+      ((z p == true) && wR.eval z (evalInterpGates z gates [])) := by
+    dsimp only [InterpWire.eval, k]; rw [evalInterpGates_snoc_getD]; rfl
+  have hg2_v : (InterpWire.gate (k + 1)).eval z (evalInterpGates z ((gates ++ [g1]) ++ [g2]) []) =
+      ((z p == false) && wL.eval z (evalInterpGates z gates [])) := by
+    dsimp only [InterpWire.eval]; rw [← hlen1, evalInterpGates_snoc_getD]
+    dsimp only [g2, InterpGate.eval]; rw [InterpWire.eval_append z gates [g1] hwL]; rfl
+  have hstep0 : (InterpWire.gate (k + 2)).eval z (evalInterpGates z (((gates ++ [g1]) ++ [g2]) ++ [g3]) []) =
+      (evalInterpGates z (((gates ++ [g1]) ++ [g2]) ++ [g3]) []).getD (k + 2) false := rfl
+  rw [hgs3, hstep0, ← hlen2, evalInterpGates_snoc_getD]
+  dsimp only [g3, InterpGate.eval]
+  have h1_ext : (InterpWire.gate k).eval z (evalInterpGates z (gates ++ [g1] ++ [g2]) []) =
+      (InterpWire.gate k).eval z (evalInterpGates z (gates ++ [g1]) []) := by
+    have hgatek_v : (@InterpWire.gate nZ k).valid (gates ++ [g1]).length = true := by
+      simp only [InterpWire.valid, List.length_append, List.length_singleton, k]
+      exact decide_eq_true (Nat.lt_succ_self _)
+    exact InterpWire.eval_append z (gates ++ [g1]) [g2] hgatek_v
+  rw [h1_ext, hg1_v, hg2_v]
+  cases z p with
+  | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte, show (false == true) = false from rfl,
+        show (false == false) = true from rfl, Bool.false_and, Bool.true_and, Bool.false_or]
+  | true =>
+      simp only [↓reduceIte, show (true == true) = true from rfl,
+        show (true == false) = false from rfl, Bool.true_and, Bool.false_and, Bool.or_false]
+
 private theorem interpSteps_inv {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
     (steps : List (DAGResStep (nA + nB + nZ))) :
     ∀ (prev : List (Clause (nA + nB + nZ)))
@@ -848,20 +901,14 @@ private theorem interpSteps_inv {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
   induction steps with
   | nil =>
       intro prev gates wires hlen hwfW hwfG hsound _
-      refine ⟨by simp only [List.length_nil, Nat.mul_zero, Nat.add_zero]; exact Nat.le_refl _,
-        by simp only [List.length_nil, Nat.add_zero]; exact hlen.symm,
-        hwfW, hwfG, fun x y z i hi => ?_⟩
+      refine ⟨Nat.le_add_right _ _, hlen.symm, hwfW, hwfG, fun x y z i hi => ?_⟩
       simp only [List.map_nil, List.append_nil, List.foldl_nil]
-      have hip : i < prev.length := by omega
-      have hget : prev.getD i [] = prev[i] := by
-        simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hip, Option.getD_some]
-      rw [hget]
-      exact hsound x y z i hip
+      have hip : i < prev.length := by clear * - hi; omega
+      rw [list_getD_eq_getElem hip]; exact hsound x y z i hip
   | cons s ss ih =>
       intro prev gates wires hlen hwfW hwfG hsound hval
       simp only [dagStepsValid, Bool.and_eq_true] at hval
       obtain ⟨hs_val, hss_val⟩ := hval
-      -- Prove step preserves invariants for `(gates', wires') := interpStep S (gates, wires) s`
       have hstep_inv :
           let st' := interpStep S (gates, wires) s
           st'.1.length ≤ gates.length + 3 ∧
@@ -874,7 +921,6 @@ private theorem interpSteps_inv {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
               (st'.2.getD i (.const false)).eval z (evalInterpGates z st'.1 []) = true) ∧
             (S.evalB y z = true → clauseEvalYZ ((prev ++ [s.clause]).getD i []) y z = false →
               (st'.2.getD i (.const false)).eval z (evalInterpGates z st'.1 []) = false)) := by
-        -- Helper to lift old wires when `gates' = gates ++ extra`
         have hold : ∀ (extra : List (InterpGate nZ))
             (x : Assignment nA) (y : Assignment nB) (z : Assignment nZ)
             {i : Nat} (hi : i < prev.length),
@@ -883,49 +929,33 @@ private theorem interpSteps_inv {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
             (S.evalB y z = true → clauseEvalYZ prev[i] y z = false →
               (wires.getD i (.const false)).eval z (evalInterpGates z (gates ++ extra) []) = false) := by
           intro extra x y z i hi
-          have hiw : i < wires.length := hlen ▸ hi
-          have hmem : wires.getD i (.const false) ∈ wires := by
-            simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hiw, Option.getD_some]
-            exact List.getElem_mem hiw
-          rw [InterpWire.eval_append z gates extra (hwfW _ hmem)]
+          rw [InterpWire.eval_append z gates extra (hwfW _ (list_getD_mem (.const false) (hlen ▸ hi)))]
           exact hsound x y z i hi
         cases s with
         | axiomClause c =>
             dsimp only [interpStep, DAGResStep.clause]
             have hc_mem : c ∈ S.toCNF := of_decide_eq_true hs_val
-            refine ⟨by omega, by simp only [List.length_append, List.length_singleton, hlen], fun w hw => ?_, hwfG, fun x y z i hi => ?_⟩
+            refine ⟨Nat.le_add_right _ 3, by simp only [List.length_append, List.length_singleton, hlen], fun w hw => ?_, hwfG, fun x y z i hi => ?_⟩
             · rcases List.mem_append.mp hw with h | h
               · exact hwfW w h
-              · obtain rfl := List.mem_singleton.mp h
-                split_ifs <;> rfl
+              · obtain rfl := List.mem_singleton.mp h; split_ifs <;> rfl
             · by_cases hlt : i < prev.length
-              · have hltw : i < wires.length := hlen ▸ hlt
-                simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt,
-                  List.getElem?_append_left hltw, List.getElem?_eq_getElem hlt, Option.getD_some]
-                have := hsound x y z i hlt
-                simpa only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hltw, Option.getD_some] using this
-              · have heq : i = prev.length := by omega
+              · rw [list_getD_append_left hlt, list_getD_append_left (hlen ▸ hlt), list_getD_eq_getElem hlt]
+                exact hsound x y z i hlt
+              · have heq : i = prev.length := by clear * - hi hlt; omega
                 subst heq
-                have heq2 : wires.length = prev.length := hlen.symm
-                simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _),
-                  Nat.sub_self, List.getElem?_cons_zero, Option.getD_some,
-                  List.getElem?_append_right (Nat.le_of_eq heq2), heq2]
+                rw [list_getD_append_eq, hlen, list_getD_append_eq]
                 by_cases hcA : c ∈ S.clausesA
                 · simp only [decide_eq_true hcA, ↓reduceIte, InterpWire.eval]
                   refine ⟨fun hA hcF => ?_, fun _ _ => trivial⟩
-                  exfalso
                   have hsat : clauseEvalXZ c x z = true := by
                     rw [clauseEvalXZ_of_isAClause (S.onlyXZ c hcA)]
                     rw [← S.evalA_eq x (fun _ => false) z] at hA
                     exact (CNF.eval_eq_true_iff S.clausesA _).mp hA c hcA
                   rw [hsat] at hcF; cases hcF
-                · have hcB : c ∈ S.clausesB := by
-                    rcases List.mem_append.mp hc_mem with h | h
-                    · exact False.elim (hcA h)
-                    · exact h
+                · have hcB : c ∈ S.clausesB := (List.mem_append.mp hc_mem).resolve_left hcA
                   simp only [decide_eq_false hcA, Bool.false_eq_true, ↓reduceIte, InterpWire.eval]
                   refine ⟨fun _ _ => trivial, fun hB hcF => ?_⟩
-                  exfalso
                   have hsat : clauseEvalYZ c y z = true := by
                     rw [clauseEvalYZ_of_isBClause (S.onlyYZ c hcB)]
                     rw [← S.evalB_eq (fun _ => false) y z] at hB
@@ -938,29 +968,19 @@ private theorem interpSteps_inv {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
             · rw [hget] at hs_val; cases hs_val
             · rw [hget] at hs_val
               have hidx_lt : idx < prev.length := (List.getElem?_eq_some_iff.mp hget).1
-              have hidx_w : idx < wires.length := hlen ▸ hidx_lt
               have hc₀_eq : prev[idx] = c₀ := (List.getElem?_eq_some_iff.mp hget).2
-              have hsub : ∀ lt ∈ c₀, lt ∈ c := fun lt hlt =>
-                of_decide_eq_true (List.all_eq_true.mp hs_val lt hlt)
-              have hw_mem : wires.getD idx (.const false) ∈ wires := by
-                simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hidx_w, Option.getD_some]
-                exact List.getElem_mem hidx_w
-              refine ⟨by omega, by simp only [List.length_append, List.length_singleton, hlen], fun w hw => ?_, hwfG, fun x y z i hi => ?_⟩
+              have hsub : ∀ lt ∈ c₀, lt ∈ c := fun lt hlt => of_decide_eq_true (List.all_eq_true.mp hs_val lt hlt)
+              have hw_mem : wires.getD idx (.const false) ∈ wires := list_getD_mem (.const false) (hlen ▸ hidx_lt)
+              refine ⟨Nat.le_add_right _ 3, by simp only [List.length_append, List.length_singleton, hlen], fun w hw => ?_, hwfG, fun x y z i hi => ?_⟩
               · rcases List.mem_append.mp hw with h | h
                 · exact hwfW w h
                 · obtain rfl := List.mem_singleton.mp h; exact hwfW _ hw_mem
               · by_cases hlt : i < prev.length
-                · have hltw : i < wires.length := hlen ▸ hlt
-                  simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt,
-                    List.getElem?_append_left hltw, List.getElem?_eq_getElem hlt, Option.getD_some]
-                  have := hsound x y z i hlt
-                  simpa only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hltw, Option.getD_some] using this
-                · have heq : i = prev.length := by omega
+                · rw [list_getD_append_left hlt, list_getD_append_left (hlen ▸ hlt), list_getD_eq_getElem hlt]
+                  exact hsound x y z i hlt
+                · have heq : i = prev.length := by clear * - hi hlt; omega
                   subst heq
-                  have heq2 : wires.length = prev.length := hlen.symm
-                  simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _),
-                    Nat.sub_self, List.getElem?_cons_zero, Option.getD_some,
-                    List.getElem?_append_right (Nat.le_of_eq heq2), heq2]
+                  rw [list_getD_append_eq, hlen, list_getD_append_eq]
                   have hprev_idx := hsound x y z idx hidx_lt
                   rw [hc₀_eq] at hprev_idx
                   exact ⟨fun hA hcF => hprev_idx.1 hA (clauseEvalXZ_mono hsub x z hcF),
@@ -979,290 +999,187 @@ private theorem interpSteps_inv {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
                 have hiR_lt : iR < prev.length := (List.getElem?_eq_some_iff.mp hR).1
                 have hcL_eq : prev[iL] = cL := (List.getElem?_eq_some_iff.mp hL).2
                 have hcR_eq : prev[iR] = cR := (List.getElem?_eq_some_iff.mp hR).2
-                have hiL_w : iL < wires.length := hlen ▸ hiL_lt
-                have hiR_w : iR < wires.length := hlen ▸ hiR_lt
-                have hwL_mem : wires.getD iL (.const false) ∈ wires := by
-                  simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hiL_w, Option.getD_some]
-                  exact List.getElem_mem hiL_w
-                have hwR_mem : wires.getD iR (.const false) ∈ wires := by
-                  simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hiR_w, Option.getD_some]
-                  exact List.getElem_mem hiR_w
-                have hwL_v := hwfW _ hwL_mem
-                have hwR_v := hwfW _ hwR_mem
+                have hwL_v := hwfW _ (list_getD_mem (.const false) (hlen ▸ hiL_lt))
+                have hwR_v := hwfW _ (list_getD_mem (.const false) (hlen ▸ hiR_lt))
                 by_cases hA_v : v.val < nA
                 · simp only [hA_v, ↓reduceDIte]
-                  refine ⟨by simp only [List.length_append, List.length_singleton]; omega,
+                  refine ⟨by simp only [List.length_append, List.length_singleton]; clear * -; omega,
                     by simp only [List.length_append, List.length_singleton, hlen], fun w hw => ?_,
                     append1_gates_valid hwfG (by dsimp only [InterpGate.valid]; simp only [Bool.and_eq_true]; exact ⟨hwL_v, hwR_v⟩),
                     fun x y z i hi => ?_⟩
                   · rcases List.mem_append.mp hw with h | h
-                    · exact InterpWire.valid_mono (by simp only [List.length_append, List.length_singleton]; omega) (hwfW w h)
+                    · rw [List.length_append, List.length_singleton]
+                      exact InterpWire.valid_mono (Nat.le_add_right _ 1) (hwfW w h)
                     · obtain rfl := List.mem_singleton.mp h
                       simp only [InterpWire.valid, List.length_append, List.length_singleton]
                       exact decide_eq_true (Nat.lt_succ_self _)
                   · by_cases hlt : i < prev.length
-                    · have hltw : i < wires.length := hlen ▸ hlt
-                      have hw_get : (wires ++ [InterpWire.gate gates.length]).getD i (.const false) =
-                          wires.getD i (.const false) := by
-                        simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hltw]
-                      have hp_get : (prev ++ [c]).getD i [] = prev[i] := by
-                        simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt,
-                          List.getElem?_eq_getElem hlt, Option.getD_some]
-                      rw [hw_get, hp_get]
+                    · rw [list_getD_append_left hlt, list_getD_append_left (hlen ▸ hlt), list_getD_eq_getElem hlt]
                       exact hold [InterpGate.or (wires.getD iL (.const false)) (wires.getD iR (.const false))] x y z hlt
-                    · have heq : i = prev.length := by omega
-                      subst heq
-                      have heq2 : wires.length = prev.length := hlen.symm
-                      rw [← heq2, list_getD_append_eq, heq2, list_getD_append_eq]
+                    · have heq : i = prev.length := by clear * - hi hlt; omega
+                      subst heq; rw [list_getD_append_eq, hlen, list_getD_append_eq]
                       have hgate : (InterpWire.gate gates.length).eval z
                           (evalInterpGates z (gates ++ [InterpGate.or (wires.getD iL (.const false)) (wires.getD iR (.const false))]) []) =
                           ((wires.getD iL (.const false)).eval z (evalInterpGates z gates []) ||
                           (wires.getD iR (.const false)).eval z (evalInterpGates z gates [])) := by
-                        dsimp only [InterpWire.eval]
-                        rw [evalInterpGates_snoc_getD]
-                        rfl
+                        dsimp only [InterpWire.eval]; rw [evalInterpGates_snoc_getD]; rfl
                       rw [hgate]
-                      have hsL := hsound x y z iL hiL_lt
-                      have hsR := hsound x y z iR hiR_lt
+                      have hsL := hsound x y z iL hiL_lt; have hsR := hsound x y z iR hiR_lt
                       rw [hcL_eq] at hsL; rw [hcR_eq] at hsR
-                      have hny : isVarY nA nB nZ v = false := by
-                        dsimp only [isVarY]
-                        rw [decide_eq_false (by omega), Bool.false_and]
+                      have hny : isVarY nA nB nZ v = false := by dsimp only [isVarY]; rw [decide_eq_false (by clear * - hA_v; omega), Bool.false_and]
                       have hnx : isVarX nA nB nZ v = true := decide_eq_true hA_v
                       refine ⟨fun hA hcF => ?_, fun hB hcF => ?_⟩
                       · cases hxv : x ⟨v.val, hA_v⟩ with
                         | false =>
-                            have hdead : (!isVarY nA nB nZ v &&
-                                (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign x (fun _ => false) z)) = false := by
+                            have hdead : (!isVarY nA nB nZ v && (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign x (fun _ => false) z)) = false := by
                               simp only [hny, Bool.not_false, Bool.true_and, Lit.eval, splitAssign, hA_v, ↓reduceDIte, hxv]; rfl
                             rw [hsL.1 hA (lit_not_evalXZ_false true hsubL x z hcF hdead), Bool.true_or]
                         | true =>
-                            have hdead : (!isVarY nA nB nZ v &&
-                                (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign x (fun _ => false) z)) = false := by
+                            have hdead : (!isVarY nA nB nZ v && (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign x (fun _ => false) z)) = false := by
                               simp only [hny, Bool.not_false, Bool.true_and, Lit.eval, splitAssign, hA_v, ↓reduceDIte, hxv]; rfl
                             rw [hsR.1 hA (lit_not_evalXZ_false false hsubR x z hcF hdead), Bool.or_true]
-                      · have hdeadL : (!isVarX nA nB nZ v &&
-                            (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
+                      · have hdeadL : (!isVarX nA nB nZ v && (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
                           simp only [hnx, Bool.not_true, Bool.false_and]
-                        have hdeadR : (!isVarX nA nB nZ v &&
-                            (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
+                        have hdeadR : (!isVarX nA nB nZ v && (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
                           simp only [hnx, Bool.not_true, Bool.false_and]
-                        rw [hsL.2 hB (lit_not_evalYZ_false true hsubL y z hcF hdeadL),
-                            hsR.2 hB (lit_not_evalYZ_false false hsubR y z hcF hdeadR)]
-                        rfl
+                        rw [hsL.2 hB (lit_not_evalYZ_false true hsubL y z hcF hdeadL), hsR.2 hB (lit_not_evalYZ_false false hsubR y z hcF hdeadR)]; rfl
                 · by_cases hB_v : v.val < nA + nB
                   · simp only [hA_v, hB_v, ↓reduceDIte]
-                    refine ⟨by simp only [List.length_append, List.length_singleton]; omega,
+                    refine ⟨by simp only [List.length_append, List.length_singleton]; clear * -; omega,
                       by simp only [List.length_append, List.length_singleton, hlen], fun w hw => ?_,
                       append1_gates_valid hwfG (by dsimp only [InterpGate.valid]; simp only [Bool.and_eq_true]; exact ⟨hwL_v, hwR_v⟩),
                       fun x y z i hi => ?_⟩
                     · rcases List.mem_append.mp hw with h | h
-                      · exact InterpWire.valid_mono (by simp only [List.length_append, List.length_singleton]; omega) (hwfW w h)
+                      · rw [List.length_append, List.length_singleton]
+                        exact InterpWire.valid_mono (Nat.le_add_right _ 1) (hwfW w h)
                       · obtain rfl := List.mem_singleton.mp h
                         simp only [InterpWire.valid, List.length_append, List.length_singleton]
                         exact decide_eq_true (Nat.lt_succ_self _)
                     · by_cases hlt : i < prev.length
-                      · have hltw : i < wires.length := hlen ▸ hlt
-                        have hw_get : (wires ++ [InterpWire.gate gates.length]).getD i (.const false) =
-                            wires.getD i (.const false) := by
-                          simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hltw]
-                        have hp_get : (prev ++ [c]).getD i [] = prev[i] := by
-                          simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt,
-                            List.getElem?_eq_getElem hlt, Option.getD_some]
-                        rw [hw_get, hp_get]
+                      · rw [list_getD_append_left hlt, list_getD_append_left (hlen ▸ hlt), list_getD_eq_getElem hlt]
                         exact hold [InterpGate.and (wires.getD iL (.const false)) (wires.getD iR (.const false))] x y z hlt
-                      · have heq : i = prev.length := by omega
-                        subst heq
-                        have heq2 : wires.length = prev.length := hlen.symm
-                        rw [← heq2, list_getD_append_eq, heq2, list_getD_append_eq]
+                      · have heq : i = prev.length := by clear * - hi hlt; omega
+                        subst heq; rw [list_getD_append_eq, hlen, list_getD_append_eq]
                         have hgate : (InterpWire.gate gates.length).eval z
                             (evalInterpGates z (gates ++ [InterpGate.and (wires.getD iL (.const false)) (wires.getD iR (.const false))]) []) =
                             ((wires.getD iL (.const false)).eval z (evalInterpGates z gates []) &&
                             (wires.getD iR (.const false)).eval z (evalInterpGates z gates [])) := by
-                          dsimp only [InterpWire.eval]
-                          rw [evalInterpGates_snoc_getD]
-                          rfl
+                          dsimp only [InterpWire.eval]; rw [evalInterpGates_snoc_getD]; rfl
                         rw [hgate]
-                        have hsL := hsound x y z iL hiL_lt
-                        have hsR := hsound x y z iR hiR_lt
+                        have hsL := hsound x y z iL hiL_lt; have hsR := hsound x y z iR hiR_lt
                         rw [hcL_eq] at hsL; rw [hcR_eq] at hsR
                         have hny : isVarY nA nB nZ v = true := by
-                          dsimp only [isVarY]
-                          rw [decide_eq_true (by omega), decide_eq_true hB_v, Bool.and_self]
+                          dsimp only [isVarY]; rw [decide_eq_true (by clear * - hA_v; omega), decide_eq_true hB_v, Bool.and_self]
                         refine ⟨fun hA hcF => ?_, fun hB hcF => ?_⟩
-                        · have hdeadL : (!isVarY nA nB nZ v &&
-                              (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign x (fun _ => false) z)) = false := by
+                        · have hdeadL : (!isVarY nA nB nZ v && (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign x (fun _ => false) z)) = false := by
                             simp only [hny, Bool.not_true, Bool.false_and]
-                          have hdeadR : (!isVarY nA nB nZ v &&
-                              (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign x (fun _ => false) z)) = false := by
+                          have hdeadR : (!isVarY nA nB nZ v && (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign x (fun _ => false) z)) = false := by
                             simp only [hny, Bool.not_true, Bool.false_and]
-                          rw [hsL.1 hA (lit_not_evalXZ_false true hsubL x z hcF hdeadL),
-                              hsR.1 hA (lit_not_evalXZ_false false hsubR x z hcF hdeadR)]
-                          rfl
-                        · cases hyv : y ⟨v.val - nA, by omega⟩ with
+                          rw [hsL.1 hA (lit_not_evalXZ_false true hsubL x z hcF hdeadL), hsR.1 hA (lit_not_evalXZ_false false hsubR x z hcF hdeadR)]; rfl
+                        · cases hyv : y ⟨v.val - nA, by clear * - hA_v hB_v; omega⟩ with
                           | false =>
-                              have hdead : (!isVarX nA nB nZ v &&
-                                  (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
-                                simp only [isVarX, hA_v, decide_false, Bool.not_false, Bool.true_and,
-                                  Lit.eval, splitAssign, hB_v, ↓reduceDIte, hyv]; rfl
+                              have hdead : (!isVarX nA nB nZ v && (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
+                                simp only [isVarX, hA_v, decide_false, Bool.not_false, Bool.true_and, Lit.eval, splitAssign, hB_v, ↓reduceDIte, hyv]; rfl
                               rw [hsL.2 hB (lit_not_evalYZ_false true hsubL y z hcF hdead), Bool.false_and]
                           | true =>
-                              have hdead : (!isVarX nA nB nZ v &&
-                                  (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
-                                simp only [isVarX, hA_v, decide_false, Bool.not_false, Bool.true_and,
-                                  Lit.eval, splitAssign, hB_v, ↓reduceDIte, hyv]; rfl
+                              have hdead : (!isVarX nA nB nZ v && (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
+                                simp only [isVarX, hA_v, decide_false, Bool.not_false, Bool.true_and, Lit.eval, splitAssign, hB_v, ↓reduceDIte, hyv]; rfl
                               rw [hsR.2 hB (lit_not_evalYZ_false false hsubR y z hcF hdead), Bool.and_false]
                   · simp only [hA_v, hB_v, ↓reduceDIte]
-                    let p : Fin nZ := ⟨v.val - (nA + nB), by omega⟩
+                    let p : Fin nZ := ⟨v.val - (nA + nB), by clear * - hB_v; omega⟩
                     let k := gates.length
                     let g1 := InterpGate.and (.lit p true) (wires.getD iR (.const false))
                     let g2 := InterpGate.and (.lit p false) (wires.getD iL (.const false))
                     let g3 : InterpGate nZ := InterpGate.or (.gate k) (.gate (k + 1))
                     let gs3 := gates ++ [g1, g2, g3]
-                    have hval_extra : ∀ (i : Nat) (hi : i < gs3.length),
-                        gs3[i].valid i = true :=
+                    have hval_extra : ∀ (i : Nat) (hi : i < gs3.length), gs3[i].valid i = true :=
                       append3_gates_valid hwfG
                         (by dsimp only [g1, InterpGate.valid, InterpWire.valid]; simp only [Bool.true_and]; exact hwR_v)
                         (by dsimp only [g2, InterpGate.valid, InterpWire.valid]; simp only [Bool.true_and]; exact InterpWire.valid_mono (Nat.le_succ _) hwL_v)
                         (by simp only [g3, InterpGate.valid, InterpWire.valid, k, Bool.and_eq_true]; exact ⟨decide_eq_true (by omega), decide_eq_true (by omega)⟩)
-                    refine ⟨by simp only [gs3, List.length_append, List.length_cons, List.length_nil]; omega,
+                    refine ⟨by simp only [gs3, List.length_append, List.length_cons, List.length_nil]; clear * -; omega,
                       by simp only [List.length_append, List.length_singleton, hlen], fun w hw => ?_, hval_extra, fun x y z i hi => ?_⟩
                     · rcases List.mem_append.mp hw with h | h
-                      · exact InterpWire.valid_mono (by simp only [gs3, List.length_append, List.length_cons, List.length_nil]; omega) (hwfW w h)
+                      · exact InterpWire.valid_mono (by simp only [gs3, List.length_append, List.length_cons, List.length_nil]; clear * -; omega) (hwfW w h)
                       · obtain rfl := List.mem_singleton.mp h
                         simp only [InterpWire.valid, gs3, List.length_append, List.length_cons, List.length_nil, k]
-                        exact decide_eq_true (by omega)
+                        exact decide_eq_true (by clear * -; omega)
                     · by_cases hlt : i < prev.length
-                      · have hltw : i < wires.length := hlen ▸ hlt
-                        have hw_get : (wires ++ [InterpWire.gate (k + 2)]).getD i (.const false) =
-                            wires.getD i (.const false) := by
-                          simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hltw]
-                        have hp_get : (prev ++ [c]).getD i [] = prev[i] := by
-                          simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt,
-                            List.getElem?_eq_getElem hlt, Option.getD_some]
-                        rw [hw_get, hp_get]
+                      · rw [list_getD_append_left hlt, list_getD_append_left (hlen ▸ hlt), list_getD_eq_getElem hlt]
                         exact hold [g1, g2, g3] x y z hlt
-                      · have heq : i = prev.length := by omega
-                        subst heq
-                        have heq2 : wires.length = prev.length := hlen.symm
-                        rw [← heq2, list_getD_append_eq, heq2, list_getD_append_eq]
-                        have hmux : (InterpWire.gate (k + 2)).eval z (evalInterpGates z (gates ++ [g1, g2, g3]) []) =
-                            if z p then (wires.getD iR (.const false)).eval z (evalInterpGates z gates [])
-                            else (wires.getD iL (.const false)).eval z (evalInterpGates z gates []) := by
-                          have hgs3 : gates ++ [g1, g2, g3] = ((gates ++ [g1]) ++ [g2]) ++ [g3] := by
-                            simp only [List.append_assoc, List.cons_append, List.nil_append]
-                          have hlen2 : (gates ++ [g1] ++ [g2]).length = k + 2 := by
-                            simp only [List.length_append, List.length_singleton, k]
-                          have hg1_v : (InterpWire.gate k).eval z (evalInterpGates z (gates ++ [g1]) []) =
-                              ((z p == true) && (wires.getD iR (.const false)).eval z (evalInterpGates z gates [])) := by
-                            dsimp only [InterpWire.eval, k]
-                            rw [evalInterpGates_snoc_getD]
-                            rfl
-                          have hg2_v : (InterpWire.gate (k + 1)).eval z (evalInterpGates z ((gates ++ [g1]) ++ [g2]) []) =
-                              ((z p == false) && (wires.getD iL (.const false)).eval z (evalInterpGates z gates [])) := by
-                            have hlen1 : (gates ++ [g1]).length = k + 1 := by
-                              simp only [List.length_append, List.length_singleton, k]
-                            dsimp only [InterpWire.eval]
-                            rw [← hlen1, evalInterpGates_snoc_getD]
-                            dsimp only [g2, InterpGate.eval]
-                            rw [InterpWire.eval_append z gates [g1] hwL_v]
-                            rfl
-                          have hstep0 : (InterpWire.gate (k + 2)).eval z (evalInterpGates z (((gates ++ [g1]) ++ [g2]) ++ [g3]) []) =
-                              (evalInterpGates z (((gates ++ [g1]) ++ [g2]) ++ [g3]) []).getD (k + 2) false := rfl
-                          rw [hgs3, hstep0, ← hlen2, evalInterpGates_snoc_getD]
-                          dsimp only [g3, InterpGate.eval]
-                          have h1_ext : (InterpWire.gate k).eval z (evalInterpGates z (gates ++ [g1] ++ [g2]) []) =
-                              (InterpWire.gate k).eval z (evalInterpGates z (gates ++ [g1]) []) := by
-                            have hgatek_v : (@InterpWire.gate nZ k).valid (gates ++ [g1]).length = true := by
-                              simp only [InterpWire.valid, List.length_append, List.length_singleton, k]
-                              exact decide_eq_true (Nat.lt_succ_self _)
-                            exact InterpWire.eval_append z (gates ++ [g1]) [g2] hgatek_v
-                          rw [h1_ext, hg1_v, hg2_v]
-                          cases z p <;> simp only [↓reduceIte, Bool.false_eq_true, Bool.true_and,
-                            Bool.false_and, Bool.or_false, Bool.false_or,
-                            show (true == true) = true from rfl,
-                            show (true == false) = false from rfl,
-                            show (false == true) = false from rfl,
-                            show (false == false) = true from rfl]
-                        rw [hmux]
-                        have hsL := hsound x y z iL hiL_lt
-                        have hsR := hsound x y z iR hiR_lt
+                      · have heq : i = prev.length := by clear * - hi hlt; omega
+                        subst heq; rw [list_getD_append_eq, hlen, list_getD_append_eq]
+                        rw [evalInterpGates_mux z gates p _ _ hwL_v hwR_v]
+                        have hsL := hsound x y z iL hiL_lt; have hsR := hsound x y z iR hiR_lt
                         rw [hcL_eq] at hsL; rw [hcR_eq] at hsR
-                        have hny : isVarY nA nB nZ v = false := by
-                          dsimp only [isVarY]; rw [decide_eq_false hB_v, Bool.and_false]
+                        have hny : isVarY nA nB nZ v = false := by dsimp only [isVarY]; rw [decide_eq_false hB_v, Bool.and_false]
                         have hnx : isVarX nA nB nZ v = false := decide_eq_false hA_v
-                        have hv_eq : splitVarZ nA nB nZ p = v :=
-                          Fin.ext (by dsimp only [splitVarZ, p]; omega)
+                        have hv_eq : splitVarZ nA nB nZ p = v := Fin.ext (by dsimp only [splitVarZ, p]; clear * - hB_v; omega)
                         refine ⟨fun hA hcF => ?_, fun hB hcF => ?_⟩
                         · cases hzp : z p with
                           | true =>
                               simp only [hzp, ↓reduceIte]
-                              have hdead : (!isVarY nA nB nZ v &&
-                                  (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign x (fun _ => false) z)) = false := by
-                                rw [← hv_eq]
-                                simp only [Lit.eval, splitAssign_varZ, hzp]
-                                cases (!isVarY nA nB nZ (splitVarZ nA nB nZ p)) <;> rfl
+                              have hdead : (!isVarY nA nB nZ v && (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign x (fun _ => false) z)) = false := by
+                                rw [← hv_eq]; simp only [Lit.eval, splitAssign_varZ, hzp]; cases (!isVarY nA nB nZ (splitVarZ nA nB nZ p)) <;> rfl
                               exact hsR.1 hA (lit_not_evalXZ_false false hsubR x z hcF hdead)
                           | false =>
                               simp only [hzp, Bool.false_eq_true, ↓reduceIte]
-                              have hdead : (!isVarY nA nB nZ v &&
-                                  (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign x (fun _ => false) z)) = false := by
-                                rw [← hv_eq]
-                                simp only [Lit.eval, splitAssign_varZ, hzp]
-                                cases (!isVarY nA nB nZ (splitVarZ nA nB nZ p)) <;> rfl
+                              have hdead : (!isVarY nA nB nZ v && (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign x (fun _ => false) z)) = false := by
+                                rw [← hv_eq]; simp only [Lit.eval, splitAssign_varZ, hzp]; cases (!isVarY nA nB nZ (splitVarZ nA nB nZ p)) <;> rfl
                               exact hsL.1 hA (lit_not_evalXZ_false true hsubL x z hcF hdead)
                         · cases hzp : z p with
                           | true =>
                               simp only [hzp, ↓reduceIte]
-                              have hdead : (!isVarX nA nB nZ v &&
-                                  (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
-                                rw [← hv_eq]
-                                simp only [Lit.eval, splitAssign_varZ, hzp]
-                                cases (!isVarX nA nB nZ (splitVarZ nA nB nZ p)) <;> rfl
+                              have hdead : (!isVarX nA nB nZ v && (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
+                                rw [← hv_eq]; simp only [Lit.eval, splitAssign_varZ, hzp]; cases (!isVarX nA nB nZ (splitVarZ nA nB nZ p)) <;> rfl
                               exact hsR.2 hB (lit_not_evalYZ_false false hsubR y z hcF hdead)
                           | false =>
                               simp only [hzp, Bool.false_eq_true, ↓reduceIte]
-                              have hdead : (!isVarX nA nB nZ v &&
-                                  (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
-                                rw [← hv_eq]
-                                simp only [Lit.eval, splitAssign_varZ, hzp]
-                                cases (!isVarX nA nB nZ (splitVarZ nA nB nZ p)) <;> rfl
+                              have hdead : (!isVarX nA nB nZ v && (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
+                                rw [← hv_eq]; simp only [Lit.eval, splitAssign_varZ, hzp]; cases (!isVarX nA nB nZ (splitVarZ nA nB nZ p)) <;> rfl
                               exact hsL.2 hB (lit_not_evalYZ_false true hsubL y z hcF hdead)
       obtain ⟨hsz, hwl, hwfW', hwfG', hsound'⟩ := hstep_inv
       let prev1 := prev ++ [s.clause]
-      have hsound'_idx : ∀ (x : Assignment nA) (y : Assignment nB) (z : Assignment nZ)
-          (i : Nat) (hi : i < prev1.length),
+      have hsound'_idx : ∀ (x : Assignment nA) (y : Assignment nB) (z : Assignment nZ) (i : Nat) (hi : i < prev1.length),
           (S.evalA x z = true → clauseEvalXZ (prev1[i]) x z = false →
-            ((interpStep S (gates, wires) s).2.getD i (.const false)).eval z
-              (evalInterpGates z (interpStep S (gates, wires) s).1 []) = true) ∧
+            ((interpStep S (gates, wires) s).2.getD i (.const false)).eval z (evalInterpGates z (interpStep S (gates, wires) s).1 []) = true) ∧
           (S.evalB y z = true → clauseEvalYZ (prev1[i]) y z = false →
-            ((interpStep S (gates, wires) s).2.getD i (.const false)).eval z
-              (evalInterpGates z (interpStep S (gates, wires) s).1 []) = false) := by
+            ((interpStep S (gates, wires) s).2.getD i (.const false)).eval z (evalInterpGates z (interpStep S (gates, wires) s).1 []) = false) := by
         intro x y z i hi
-        have hget : prev1.getD i [] = prev1[i] := by
-          simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
-        have hi_len : i < prev.length + 1 := by
-          simp only [prev1, List.length_append, List.length_singleton] at hi; exact hi
-        have hs := hsound' x y z i hi_len
-        dsimp only [prev1] at hget ⊢
-        rwa [hget] at hs
-      have hrec := ih prev1 (interpStep S (gates, wires) s).1
-        (interpStep S (gates, wires) s).2
-        (by simp only [prev1, List.length_append, List.length_singleton, hwl])
-        hwfW' hwfG' hsound'_idx hss_val
+        have hlen1 : prev1.length = prev.length + 1 := by simp only [prev1, List.length_append, List.length_singleton]
+        have hs := hsound' x y z i (hlen1 ▸ hi)
+        rwa [list_getD_eq_getElem hi] at hs
+      have hrec := ih prev1 (interpStep S (gates, wires) s).1 (interpStep S (gates, wires) s).2
+        (by simp only [prev1, List.length_append, List.length_singleton, hwl]) hwfW' hwfG' hsound'_idx hss_val
       obtain ⟨r_sz, r_wl, r_wfW, r_wfG, r_sound⟩ := hrec
       dsimp only [List.foldl_cons]
       have hfold_eq : ss.foldl (interpStep S) (interpStep S (gates, wires) s) =
           ss.foldl (interpStep S) ((interpStep S (gates, wires) s).1, (interpStep S (gates, wires) s).2) := rfl
       rw [hfold_eq]
-      dsimp only [prev1] at r_wl
-      rw [List.length_append, List.length_singleton] at r_wl
-      refine ⟨by simp only [List.length_cons]; omega, by simp only [List.length_cons]; omega,
-        r_wfW, r_wfG, fun x y z i hi => ?_⟩
+      dsimp only [prev1] at r_wl; rw [List.length_append, List.length_singleton] at r_wl
+      refine ⟨by simp only [List.length_cons]; clear * - hsz r_sz; omega,
+        by simp only [List.length_cons]; clear * - r_wl; omega, r_wfW, r_wfG, fun x y z i hi => ?_⟩
       have hi' : i < (prev ++ [s.clause]).length + ss.length := by
-        simp only [List.length_append, List.length_singleton, List.length_cons] at hi ⊢; omega
-      have hrs := r_sound x y z i hi'
-      simpa only [prev1, List.map_cons, List.append_assoc, List.singleton_append] using hrs
+        simp only [List.length_append, List.length_singleton, List.length_cons] at hi ⊢; clear * - hi; omega
+      simpa only [prev1, List.map_cons, List.append_assoc, List.singleton_append] using r_sound x y z i hi'
+
+private theorem evalMonoGates_comb {nZ : Nat} (z : Assignment nZ)
+    (gates : List (MonoGate nZ)) (p : Fin nZ) (wL wR : MonoWire nZ)
+    (hwR : wR.valid gates.length = true) :
+    let k := gates.length
+    let g1 := MonoGate.or (.var p) wL
+    let g2 := MonoGate.and (.gate k) wR
+    (MonoWire.gate (k + 1)).eval z (evalMonoGates z (gates ++ [g1, g2]) []) =
+      ((z p || wL.eval z (evalMonoGates z gates [])) && wR.eval z (evalMonoGates z gates [])) := by
+  intro k g1 g2
+  have hgs2 : gates ++ [g1, g2] = (gates ++ [g1]) ++ [g2] := by
+    simp only [List.append_assoc, List.cons_append, List.nil_append]
+  have hlen1 : (gates ++ [g1]).length = k + 1 := by simp only [List.length_append, List.length_singleton, k]
+  have hg1_v : (MonoWire.gate k).eval z (evalMonoGates z (gates ++ [g1]) []) =
+      (z p || wL.eval z (evalMonoGates z gates [])) := by
+    dsimp only [MonoWire.eval, k]; rw [evalMonoGates_snoc_getD]; rfl
+  dsimp only [MonoWire.eval]; rw [hgs2, ← hlen1, evalMonoGates_snoc_getD]
+  dsimp only [g2, MonoGate.eval]; rw [MonoWire.eval_append z gates [g1] hwR, hg1_v]; rfl
 
 private theorem monoSteps_inv {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
     (hposA : S.zPosOnlyInA)
@@ -1294,15 +1211,10 @@ private theorem monoSteps_inv {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
   induction steps with
   | nil =>
       intro prev gates wires hlen hwfW hwfG hsound _
-      refine ⟨by simp only [List.length_nil, Nat.mul_zero, Nat.add_zero]; exact Nat.le_refl _,
-        by simp only [List.length_nil, Nat.add_zero]; exact hlen.symm,
-        hwfW, hwfG, fun x y z i hi => ?_⟩
+      refine ⟨Nat.le_add_right _ _, hlen.symm, hwfW, hwfG, fun x y z i hi => ?_⟩
       simp only [List.map_nil, List.append_nil, List.foldl_nil]
-      have hip : i < prev.length := by omega
-      have hget : prev.getD i [] = prev[i] := by
-        simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hip, Option.getD_some]
-      rw [hget]
-      exact hsound x y z i hip
+      have hip : i < prev.length := by clear * - hi; omega
+      rw [list_getD_eq_getElem hip]; exact hsound x y z i hip
   | cons s ss ih =>
       intro prev gates wires hlen hwfW hwfG hsound hval
       simp only [dagStepsValid, Bool.and_eq_true] at hval
@@ -1327,48 +1239,33 @@ private theorem monoSteps_inv {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
             (S.evalB y z = true → clauseEvalYZ prev[i] y z = false →
               (wires.getD i (.const false)).eval z (evalMonoGates z (gates ++ extra) []) = false) := by
           intro extra x y z i hi
-          have hiw : i < wires.length := hlen ▸ hi
-          have hmem : wires.getD i (.const false) ∈ wires := by
-            simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hiw, Option.getD_some]
-            exact List.getElem_mem hiw
-          rw [MonoWire.eval_append z gates extra (hwfW _ hmem)]
+          rw [MonoWire.eval_append z gates extra (hwfW _ (list_getD_mem (.const false) (hlen ▸ hi)))]
           exact hsound x y z i hi
         cases s with
         | axiomClause c =>
             dsimp only [monoStep, DAGResStep.clause]
             have hc_mem : c ∈ S.toCNF := of_decide_eq_true hs_val
-            refine ⟨by omega, by simp only [List.length_append, List.length_singleton, hlen], fun w hw => ?_, hwfG, fun x y z i hi => ?_⟩
+            refine ⟨Nat.le_add_right _ 2, by simp only [List.length_append, List.length_singleton, hlen], fun w hw => ?_, hwfG, fun x y z i hi => ?_⟩
             · rcases List.mem_append.mp hw with h | h
               · exact hwfW w h
               · obtain rfl := List.mem_singleton.mp h; split_ifs <;> rfl
             · by_cases hlt : i < prev.length
-              · have hltw : i < wires.length := hlen ▸ hlt
-                simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt,
-                  List.getElem?_append_left hltw, List.getElem?_eq_getElem hlt, Option.getD_some]
-                have := hsound x y z i hlt
-                simpa only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hltw, Option.getD_some] using this
-              · have heq : i = prev.length := by omega
+              · rw [list_getD_append_left hlt, list_getD_append_left (hlen ▸ hlt), list_getD_eq_getElem hlt]
+                exact hsound x y z i hlt
+              · have heq : i = prev.length := by clear * - hi hlt; omega
                 subst heq
-                have heq2 : wires.length = prev.length := hlen.symm
-                simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _),
-                  Nat.sub_self, List.getElem?_cons_zero, Option.getD_some,
-                  List.getElem?_append_right (Nat.le_of_eq heq2), heq2]
+                rw [list_getD_append_eq, hlen, list_getD_append_eq]
                 by_cases hcA : c ∈ S.clausesA
                 · simp only [decide_eq_true hcA, ↓reduceIte, MonoWire.eval]
                   refine ⟨fun hA hcF => ?_, fun _ _ => trivial⟩
-                  exfalso
                   have hsat : clauseEvalXPosZ c x z = true := by
                     rw [clauseEvalXPosZ_of_isAClause_posZ (S.onlyXZ c hcA) (hposA c hcA)]
                     rw [← S.evalA_eq x (fun _ => false) z] at hA
                     exact (CNF.eval_eq_true_iff S.clausesA _).mp hA c hcA
                   rw [hsat] at hcF; cases hcF
-                · have hcB : c ∈ S.clausesB := by
-                    rcases List.mem_append.mp hc_mem with h | h
-                    · exact False.elim (hcA h)
-                    · exact h
+                · have hcB : c ∈ S.clausesB := (List.mem_append.mp hc_mem).resolve_left hcA
                   simp only [decide_eq_false hcA, Bool.false_eq_true, ↓reduceIte, MonoWire.eval]
                   refine ⟨fun _ _ => trivial, fun hB hcF => ?_⟩
-                  exfalso
                   have hsat : clauseEvalYZ c y z = true := by
                     rw [clauseEvalYZ_of_isBClause (S.onlyYZ c hcB)]
                     rw [← S.evalB_eq (fun _ => false) y z] at hB
@@ -1381,29 +1278,19 @@ private theorem monoSteps_inv {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
             · rw [hget] at hs_val; cases hs_val
             · rw [hget] at hs_val
               have hidx_lt : idx < prev.length := (List.getElem?_eq_some_iff.mp hget).1
-              have hidx_w : idx < wires.length := hlen ▸ hidx_lt
               have hc₀_eq : prev[idx] = c₀ := (List.getElem?_eq_some_iff.mp hget).2
-              have hsub : ∀ lt ∈ c₀, lt ∈ c := fun lt hlt =>
-                of_decide_eq_true (List.all_eq_true.mp hs_val lt hlt)
-              have hw_mem : wires.getD idx (.const false) ∈ wires := by
-                simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hidx_w, Option.getD_some]
-                exact List.getElem_mem hidx_w
-              refine ⟨by omega, by simp only [List.length_append, List.length_singleton, hlen], fun w hw => ?_, hwfG, fun x y z i hi => ?_⟩
+              have hsub : ∀ lt ∈ c₀, lt ∈ c := fun lt hlt => of_decide_eq_true (List.all_eq_true.mp hs_val lt hlt)
+              have hw_mem : wires.getD idx (.const false) ∈ wires := list_getD_mem (.const false) (hlen ▸ hidx_lt)
+              refine ⟨Nat.le_add_right _ 2, by simp only [List.length_append, List.length_singleton, hlen], fun w hw => ?_, hwfG, fun x y z i hi => ?_⟩
               · rcases List.mem_append.mp hw with h | h
                 · exact hwfW w h
                 · obtain rfl := List.mem_singleton.mp h; exact hwfW _ hw_mem
               · by_cases hlt : i < prev.length
-                · have hltw : i < wires.length := hlen ▸ hlt
-                  simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt,
-                    List.getElem?_append_left hltw, List.getElem?_eq_getElem hlt, Option.getD_some]
-                  have := hsound x y z i hlt
-                  simpa only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hltw, Option.getD_some] using this
-                · have heq : i = prev.length := by omega
+                · rw [list_getD_append_left hlt, list_getD_append_left (hlen ▸ hlt), list_getD_eq_getElem hlt]
+                  exact hsound x y z i hlt
+                · have heq : i = prev.length := by clear * - hi hlt; omega
                   subst heq
-                  have heq2 : wires.length = prev.length := hlen.symm
-                  simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _),
-                    Nat.sub_self, List.getElem?_cons_zero, Option.getD_some,
-                    List.getElem?_append_right (Nat.le_of_eq heq2), heq2]
+                  rw [list_getD_append_eq, hlen, list_getD_append_eq]
                   have hprev_idx := hsound x y z idx hidx_lt
                   rw [hc₀_eq] at hprev_idx
                   exact ⟨fun hA hcF => hprev_idx.1 hA (clauseEvalXPosZ_mono hsub x z hcF),
@@ -1422,51 +1309,32 @@ private theorem monoSteps_inv {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
                 have hiR_lt : iR < prev.length := (List.getElem?_eq_some_iff.mp hR).1
                 have hcL_eq : prev[iL] = cL := (List.getElem?_eq_some_iff.mp hL).2
                 have hcR_eq : prev[iR] = cR := (List.getElem?_eq_some_iff.mp hR).2
-                have hiL_w : iL < wires.length := hlen ▸ hiL_lt
-                have hiR_w : iR < wires.length := hlen ▸ hiR_lt
-                have hwL_mem : wires.getD iL (.const false) ∈ wires := by
-                  simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hiL_w, Option.getD_some]
-                  exact List.getElem_mem hiL_w
-                have hwR_mem : wires.getD iR (.const false) ∈ wires := by
-                  simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hiR_w, Option.getD_some]
-                  exact List.getElem_mem hiR_w
-                have hwL_v := hwfW _ hwL_mem
-                have hwR_v := hwfW _ hwR_mem
+                have hwL_v := hwfW _ (list_getD_mem (.const false) (hlen ▸ hiL_lt))
+                have hwR_v := hwfW _ (list_getD_mem (.const false) (hlen ▸ hiR_lt))
                 by_cases hA_v : v.val < nA
                 · simp only [hA_v, ↓reduceDIte]
-                  refine ⟨by simp only [List.length_append, List.length_singleton]; omega,
+                  refine ⟨by simp only [List.length_append, List.length_singleton]; clear * -; omega,
                     by simp only [List.length_append, List.length_singleton, hlen], fun w hw => ?_,
                     append1_mono_gates_valid hwfG (by dsimp only [MonoGate.valid]; simp only [Bool.and_eq_true]; exact ⟨hwL_v, hwR_v⟩),
                     fun x y z i hi => ?_⟩
                   · rcases List.mem_append.mp hw with h | h
-                    · exact MonoWire.valid_mono (by simp only [List.length_append, List.length_singleton]; omega) (hwfW w h)
+                    · rw [List.length_append, List.length_singleton]
+                      exact MonoWire.valid_mono (Nat.le_add_right _ 1) (hwfW w h)
                     · obtain rfl := List.mem_singleton.mp h
                       simp only [MonoWire.valid, List.length_append, List.length_singleton]
                       exact decide_eq_true (Nat.lt_succ_self _)
                   · by_cases hlt : i < prev.length
-                    · have hltw : i < wires.length := hlen ▸ hlt
-                      have hw_get : (wires ++ [MonoWire.gate gates.length]).getD i (.const false) =
-                          wires.getD i (.const false) := by
-                        simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hltw]
-                      have hp_get : (prev ++ [c]).getD i [] = prev[i] := by
-                        simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt,
-                          List.getElem?_eq_getElem hlt, Option.getD_some]
-                      rw [hw_get, hp_get]
+                    · rw [list_getD_append_left hlt, list_getD_append_left (hlen ▸ hlt), list_getD_eq_getElem hlt]
                       exact hold [MonoGate.or (wires.getD iL (.const false)) (wires.getD iR (.const false))] x y z hlt
-                    · have heq : i = prev.length := by omega
-                      subst heq
-                      have heq2 : wires.length = prev.length := hlen.symm
-                      rw [← heq2, list_getD_append_eq, heq2, list_getD_append_eq]
+                    · have heq : i = prev.length := by clear * - hi hlt; omega
+                      subst heq; rw [list_getD_append_eq, hlen, list_getD_append_eq]
                       have hgate : (MonoWire.gate gates.length).eval z
                           (evalMonoGates z (gates ++ [MonoGate.or (wires.getD iL (.const false)) (wires.getD iR (.const false))]) []) =
                           ((wires.getD iL (.const false)).eval z (evalMonoGates z gates []) ||
                           (wires.getD iR (.const false)).eval z (evalMonoGates z gates [])) := by
-                        dsimp only [MonoWire.eval]
-                        rw [evalMonoGates_snoc_getD]
-                        rfl
+                        dsimp only [MonoWire.eval]; rw [evalMonoGates_snoc_getD]; rfl
                       rw [hgate]
-                      have hsL := hsound x y z iL hiL_lt
-                      have hsR := hsound x y z iR hiR_lt
+                      have hsL := hsound x y z iL hiL_lt; have hsR := hsound x y z iR hiR_lt
                       rw [hcL_eq] at hsL; rw [hcR_eq] at hsR
                       have hnx : isVarX nA nB nZ v = true := decide_eq_true hA_v
                       refine ⟨fun hA hcF => ?_, fun hB hcF => ?_⟩
@@ -1483,53 +1351,38 @@ private theorem monoSteps_inv {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
                               simp only [Lit.eval, splitAssign, hA_v, ↓reduceDIte, hxv]
                               cases (isVarX nA nB nZ v || (isVarZ nA nB nZ v && false)) <;> rfl
                             rw [hsR.1 hA (lit_not_evalXPosZ_false false hsubR x z hcF hdead), Bool.or_true]
-                      · have hdeadL : (!isVarX nA nB nZ v &&
-                            (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
+                      · have hdeadL : (!isVarX nA nB nZ v && (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
                           simp only [hnx, Bool.not_true, Bool.false_and]
-                        have hdeadR : (!isVarX nA nB nZ v &&
-                            (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
+                        have hdeadR : (!isVarX nA nB nZ v && (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
                           simp only [hnx, Bool.not_true, Bool.false_and]
-                        rw [hsL.2 hB (lit_not_evalYZ_false true hsubL y z hcF hdeadL),
-                            hsR.2 hB (lit_not_evalYZ_false false hsubR y z hcF hdeadR)]
-                        rfl
+                        rw [hsL.2 hB (lit_not_evalYZ_false true hsubL y z hcF hdeadL), hsR.2 hB (lit_not_evalYZ_false false hsubR y z hcF hdeadR)]; rfl
                 · by_cases hB_v : v.val < nA + nB
                   · simp only [hA_v, hB_v, ↓reduceDIte]
-                    refine ⟨by simp only [List.length_append, List.length_singleton]; omega,
+                    refine ⟨by simp only [List.length_append, List.length_singleton]; clear * -; omega,
                       by simp only [List.length_append, List.length_singleton, hlen], fun w hw => ?_,
                       append1_mono_gates_valid hwfG (by dsimp only [MonoGate.valid]; simp only [Bool.and_eq_true]; exact ⟨hwL_v, hwR_v⟩),
                       fun x y z i hi => ?_⟩
                     · rcases List.mem_append.mp hw with h | h
-                      · exact MonoWire.valid_mono (by simp only [List.length_append, List.length_singleton]; omega) (hwfW w h)
+                      · rw [List.length_append, List.length_singleton]
+                        exact MonoWire.valid_mono (Nat.le_add_right _ 1) (hwfW w h)
                       · obtain rfl := List.mem_singleton.mp h
                         simp only [MonoWire.valid, List.length_append, List.length_singleton]
                         exact decide_eq_true (Nat.lt_succ_self _)
                     · by_cases hlt : i < prev.length
-                      · have hltw : i < wires.length := hlen ▸ hlt
-                        have hw_get : (wires ++ [MonoWire.gate gates.length]).getD i (.const false) =
-                            wires.getD i (.const false) := by
-                          simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hltw]
-                        have hp_get : (prev ++ [c]).getD i [] = prev[i] := by
-                          simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt,
-                            List.getElem?_eq_getElem hlt, Option.getD_some]
-                        rw [hw_get, hp_get]
+                      · rw [list_getD_append_left hlt, list_getD_append_left (hlen ▸ hlt), list_getD_eq_getElem hlt]
                         exact hold [MonoGate.and (wires.getD iL (.const false)) (wires.getD iR (.const false))] x y z hlt
-                      · have heq : i = prev.length := by omega
-                        subst heq
-                        have heq2 : wires.length = prev.length := hlen.symm
-                        rw [← heq2, list_getD_append_eq, heq2, list_getD_append_eq]
+                      · have heq : i = prev.length := by clear * - hi hlt; omega
+                        subst heq; rw [list_getD_append_eq, hlen, list_getD_append_eq]
                         have hgate : (MonoWire.gate gates.length).eval z
                             (evalMonoGates z (gates ++ [MonoGate.and (wires.getD iL (.const false)) (wires.getD iR (.const false))]) []) =
                             ((wires.getD iL (.const false)).eval z (evalMonoGates z gates []) &&
                             (wires.getD iR (.const false)).eval z (evalMonoGates z gates [])) := by
-                          dsimp only [MonoWire.eval]
-                          rw [evalMonoGates_snoc_getD]
-                          rfl
+                          dsimp only [MonoWire.eval]; rw [evalMonoGates_snoc_getD]; rfl
                         rw [hgate]
-                        have hsL := hsound x y z iL hiL_lt
-                        have hsR := hsound x y z iR hiR_lt
+                        have hsL := hsound x y z iL hiL_lt; have hsR := hsound x y z iR hiR_lt
                         rw [hcL_eq] at hsL; rw [hcR_eq] at hsR
                         have hnx : isVarX nA nB nZ v = false := decide_eq_false hA_v
-                        have hnz : isVarZ nA nB nZ v = false := decide_eq_false (by omega)
+                        have hnz : isVarZ nA nB nZ v = false := decide_eq_false (by clear * - hB_v; omega)
                         refine ⟨fun hA hcF => ?_, fun hB hcF => ?_⟩
                         · have hdeadL : ((isVarX nA nB nZ v || (isVarZ nA nB nZ v && true)) &&
                               (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign x (fun _ => false) z)) = false := by
@@ -1537,159 +1390,90 @@ private theorem monoSteps_inv {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
                           have hdeadR : ((isVarX nA nB nZ v || (isVarZ nA nB nZ v && false)) &&
                               (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign x (fun _ => false) z)) = false := by
                             simp only [hnx, hnz, Bool.false_or, Bool.and_false, Bool.false_and]
-                          rw [hsL.1 hA (lit_not_evalXPosZ_false true hsubL x z hcF hdeadL),
-                              hsR.1 hA (lit_not_evalXPosZ_false false hsubR x z hcF hdeadR)]
-                          rfl
-                        · cases hyv : y ⟨v.val - nA, by omega⟩ with
+                          rw [hsL.1 hA (lit_not_evalXPosZ_false true hsubL x z hcF hdeadL), hsR.1 hA (lit_not_evalXPosZ_false false hsubR x z hcF hdeadR)]; rfl
+                        · cases hyv : y ⟨v.val - nA, by clear * - hA_v hB_v; omega⟩ with
                           | false =>
-                              have hdead : (!isVarX nA nB nZ v &&
-                                  (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
-                                simp only [isVarX, hA_v, decide_false, Bool.not_false, Bool.true_and,
-                                  Lit.eval, splitAssign, hB_v, ↓reduceDIte, hyv]; rfl
+                              have hdead : (!isVarX nA nB nZ v && (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
+                                simp only [isVarX, hA_v, decide_false, Bool.not_false, Bool.true_and, Lit.eval, splitAssign, hB_v, ↓reduceDIte, hyv]; rfl
                               rw [hsL.2 hB (lit_not_evalYZ_false true hsubL y z hcF hdead), Bool.false_and]
                           | true =>
-                              have hdead : (!isVarX nA nB nZ v &&
-                                  (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
-                                simp only [isVarX, hA_v, decide_false, Bool.not_false, Bool.true_and,
-                                  Lit.eval, splitAssign, hB_v, ↓reduceDIte, hyv]; rfl
+                              have hdead : (!isVarX nA nB nZ v && (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
+                                simp only [isVarX, hA_v, decide_false, Bool.not_false, Bool.true_and, Lit.eval, splitAssign, hB_v, ↓reduceDIte, hyv]; rfl
                               rw [hsR.2 hB (lit_not_evalYZ_false false hsubR y z hcF hdead), Bool.and_false]
                   · simp only [hA_v, hB_v, ↓reduceDIte]
-                    let p : Fin nZ := ⟨v.val - (nA + nB), by omega⟩
+                    let p : Fin nZ := ⟨v.val - (nA + nB), by clear * - hB_v; omega⟩
                     let k := gates.length
                     let g1 := MonoGate.or (.var p) (wires.getD iL (.const false))
                     let g2 := MonoGate.and (.gate k) (wires.getD iR (.const false))
                     have hg1_v : g1.valid gates.length = true := by
-                      dsimp only [g1, MonoGate.valid]
-                      simp only [Bool.and_eq_true]
-                      exact ⟨rfl, hwL_v⟩
+                      dsimp only [g1, MonoGate.valid]; simp only [Bool.and_eq_true]; exact ⟨rfl, hwL_v⟩
                     have hg2_v : g2.valid (gates.length + 1) = true := by
-                      dsimp only [g2, MonoGate.valid, k]
-                      simp only [Bool.and_eq_true]
+                      dsimp only [g2, MonoGate.valid, k]; simp only [Bool.and_eq_true]
                       exact ⟨decide_eq_true (Nat.lt_succ_self _), MonoWire.valid_mono (Nat.le_succ _) hwR_v⟩
-                    have hval_extra := append2_mono_gates_valid hwfG hg1_v hg2_v
-                    refine ⟨by simp only [List.length_append, List.length_cons, List.length_nil]; omega,
-                      by simp only [List.length_append, List.length_singleton, hlen], fun w hw => ?_, hval_extra, fun x y z i hi => ?_⟩
+                    refine ⟨by simp only [List.length_append, List.length_cons, List.length_nil]; clear * -; omega,
+                      by simp only [List.length_append, List.length_singleton, hlen], fun w hw => ?_,
+                      append2_mono_gates_valid hwfG hg1_v hg2_v, fun x y z i hi => ?_⟩
                     · rcases List.mem_append.mp hw with h | h
-                      · exact MonoWire.valid_mono (by simp only [List.length_append, List.length_cons, List.length_nil]; omega) (hwfW w h)
+                      · exact MonoWire.valid_mono (by simp only [List.length_append, List.length_cons, List.length_nil]; clear * -; omega) (hwfW w h)
                       · obtain rfl := List.mem_singleton.mp h
                         simp only [MonoWire.valid, List.length_append, List.length_cons, List.length_nil, k]
-                        exact decide_eq_true (by omega)
+                        exact decide_eq_true (by clear * -; omega)
                     · by_cases hlt : i < prev.length
-                      · have hltw : i < wires.length := hlen ▸ hlt
-                        have hw_get : (wires ++ [MonoWire.gate (k + 1)]).getD i (.const false) =
-                            wires.getD i (.const false) := by
-                          simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hltw]
-                        have hp_get : (prev ++ [c]).getD i [] = prev[i] := by
-                          simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt,
-                            List.getElem?_eq_getElem hlt, Option.getD_some]
-                        rw [hw_get, hp_get]
+                      · rw [list_getD_append_left hlt, list_getD_append_left (hlen ▸ hlt), list_getD_eq_getElem hlt]
                         exact hold [g1, g2] x y z hlt
-                      · have heq : i = prev.length := by omega
-                        subst heq
-                        have heq2 : wires.length = prev.length := hlen.symm
-                        rw [← heq2, list_getD_append_eq, heq2, list_getD_append_eq]
-                        have hcomb : (MonoWire.gate (k + 1)).eval z (evalMonoGates z (gates ++ [g1, g2]) []) =
-                            ((z p || (wires.getD iL (.const false)).eval z (evalMonoGates z gates [])) &&
-                            (wires.getD iR (.const false)).eval z (evalMonoGates z gates [])) := by
-                          have hgs2 : gates ++ [g1, g2] = (gates ++ [g1]) ++ [g2] := by
-                            simp only [List.append_assoc, List.cons_append, List.nil_append]
-                          have hlen1 : (gates ++ [g1]).length = k + 1 := by
-                            simp only [List.length_append, List.length_singleton, k]
-                          have hg1_v : (MonoWire.gate k).eval z (evalMonoGates z (gates ++ [g1]) []) =
-                              (z p || (wires.getD iL (.const false)).eval z (evalMonoGates z gates [])) := by
-                            dsimp only [MonoWire.eval, k]
-                            rw [evalMonoGates_snoc_getD]
-                            rfl
-                          dsimp only [MonoWire.eval]
-                          rw [hgs2, ← hlen1, evalMonoGates_snoc_getD]
-                          dsimp only [g2, MonoGate.eval]
-                          rw [MonoWire.eval_append z gates [g1] hwR_v]
-                          rw [hg1_v]
-                          rfl
-                        rw [hcomb]
-                        have hsL := hsound x y z iL hiL_lt
-                        have hsR := hsound x y z iR hiR_lt
+                      · have heq : i = prev.length := by clear * - hi hlt; omega
+                        subst heq; rw [list_getD_append_eq, hlen, list_getD_append_eq]
+                        rw [evalMonoGates_comb z gates p _ _ hwR_v]
+                        have hsL := hsound x y z iL hiL_lt; have hsR := hsound x y z iR hiR_lt
                         rw [hcL_eq] at hsL; rw [hcR_eq] at hsR
                         have hnx : isVarX nA nB nZ v = false := decide_eq_false hA_v
-                        have hnz : isVarZ nA nB nZ v = true := decide_eq_true (by omega)
-                        have hv_eq : splitVarZ nA nB nZ p = v :=
-                          Fin.ext (by dsimp only [splitVarZ, p]; omega)
+                        have hv_eq : splitVarZ nA nB nZ p = v := Fin.ext (by dsimp only [splitVarZ, p]; clear * - hB_v; omega)
                         refine ⟨fun hA hcF => ?_, fun hB hcF => ?_⟩
-                        · -- Notice `¬z_p` is IGNORED in `clauseEvalXPosZ`, so `cR` has `clauseEvalXPosZ cR x z = false` ALWAYS!
-                          have hdeadR : ((isVarX nA nB nZ v || (isVarZ nA nB nZ v && false)) &&
+                        · have hdeadR : ((isVarX nA nB nZ v || (isVarZ nA nB nZ v && false)) &&
                               (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign x (fun _ => false) z)) = false := by
                             simp only [hnx, Bool.false_or, Bool.and_false, Bool.false_and]
-                          have hR_true := hsR.1 hA (lit_not_evalXPosZ_false false hsubR x z hcF hdeadR)
-                          rw [hR_true, Bool.and_true]
+                          rw [hsR.1 hA (lit_not_evalXPosZ_false false hsubR x z hcF hdeadR), Bool.and_true]
                           cases hzp : z p with
                           | true => rfl
                           | false =>
                               have hdeadL : ((isVarX nA nB nZ v || (isVarZ nA nB nZ v && true)) &&
                                   (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign x (fun _ => false) z)) = false := by
-                                rw [← hv_eq]
-                                simp only [Lit.eval, splitAssign_varZ, hzp]
+                                rw [← hv_eq]; simp only [Lit.eval, splitAssign_varZ, hzp]
                                 cases (isVarX nA nB nZ (splitVarZ nA nB nZ p) || (isVarZ nA nB nZ (splitVarZ nA nB nZ p) && true)) <;> rfl
                               rw [hsL.1 hA (lit_not_evalXPosZ_false true hsubL x z hcF hdeadL), Bool.or_true]
                         · cases hzp : z p with
                           | true =>
-                              have hdeadR : (!isVarX nA nB nZ v &&
-                                  (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
-                                rw [← hv_eq]
-                                simp only [Lit.eval, splitAssign_varZ, hzp]
-                                cases (!isVarX nA nB nZ (splitVarZ nA nB nZ p)) <;> rfl
+                              have hdeadR : (!isVarX nA nB nZ v && (⟨v, false⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
+                                rw [← hv_eq]; simp only [Lit.eval, splitAssign_varZ, hzp]; cases (!isVarX nA nB nZ (splitVarZ nA nB nZ p)) <;> rfl
                               rw [hsR.2 hB (lit_not_evalYZ_false false hsubR y z hcF hdeadR), Bool.and_false]
                           | false =>
-                              have hdeadL : (!isVarX nA nB nZ v &&
-                                  (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
-                                rw [← hv_eq]
-                                simp only [Lit.eval, splitAssign_varZ, hzp]
-                                cases (!isVarX nA nB nZ (splitVarZ nA nB nZ p)) <;> rfl
-                              rw [hsL.2 hB (lit_not_evalYZ_false true hsubL y z hcF hdeadL),
-                                Bool.false_or, Bool.false_and]
+                              have hdeadL : (!isVarX nA nB nZ v && (⟨v, true⟩ : Lit (nA + nB + nZ)).eval (splitAssign (fun _ => false) y z)) = false := by
+                                rw [← hv_eq]; simp only [Lit.eval, splitAssign_varZ, hzp]; cases (!isVarX nA nB nZ (splitVarZ nA nB nZ p)) <;> rfl
+                              rw [hsL.2 hB (lit_not_evalYZ_false true hsubL y z hcF hdeadL), Bool.false_or, Bool.false_and]
       obtain ⟨hsz, hwl, hwfW', hwfG', hsound'⟩ := hstep_inv
-      have hsound'_idx : ∀ (x : Assignment nA) (y : Assignment nB) (z : Assignment nZ)
-          (i : Nat) (hi : i < (prev ++ [s.clause]).length),
-          (S.evalA x z = true → clauseEvalXPosZ ((prev ++ [s.clause]).getD i []) x z = false →
-            ((monoStep S (gates, wires) s).2.getD i (.const false)).eval z
-              (evalMonoGates z (monoStep S (gates, wires) s).1 []) = true) ∧
-          (S.evalB y z = true → clauseEvalYZ ((prev ++ [s.clause]).getD i []) y z = false →
-            ((monoStep S (gates, wires) s).2.getD i (.const false)).eval z
-              (evalMonoGates z (monoStep S (gates, wires) s).1 []) = false) := by
-        intro x y z i hi
-        have hi_len : i < prev.length + 1 := by
-          simp only [List.length_append, List.length_singleton] at hi; exact hi
-        exact hsound' x y z i hi_len
       let prev1 := prev ++ [s.clause]
-      have hsound'_idx' : ∀ (x : Assignment nA) (y : Assignment nB) (z : Assignment nZ)
-          (i : Nat) (hi : i < prev1.length),
+      have hsound'_idx : ∀ (x : Assignment nA) (y : Assignment nB) (z : Assignment nZ) (i : Nat) (hi : i < prev1.length),
           (S.evalA x z = true → clauseEvalXPosZ (prev1[i]) x z = false →
-            ((monoStep S (gates, wires) s).2.getD i (.const false)).eval z
-              (evalMonoGates z (monoStep S (gates, wires) s).1 []) = true) ∧
+            ((monoStep S (gates, wires) s).2.getD i (.const false)).eval z (evalMonoGates z (monoStep S (gates, wires) s).1 []) = true) ∧
           (S.evalB y z = true → clauseEvalYZ (prev1[i]) y z = false →
-            ((monoStep S (gates, wires) s).2.getD i (.const false)).eval z
-              (evalMonoGates z (monoStep S (gates, wires) s).1 []) = false) := by
+            ((monoStep S (gates, wires) s).2.getD i (.const false)).eval z (evalMonoGates z (monoStep S (gates, wires) s).1 []) = false) := by
         intro x y z i hi
-        have hget : prev1.getD i [] = prev1[i] := by
-          simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
-        have hs := hsound'_idx x y z i hi
-        rwa [hget] at hs
-      have hrec := ih prev1 (monoStep S (gates, wires) s).1
-        (monoStep S (gates, wires) s).2
-        (by simp only [prev1, List.length_append, List.length_singleton, hwl])
-        hwfW' hwfG' hsound'_idx' hss_val
+        have hlen1 : prev1.length = prev.length + 1 := by simp only [prev1, List.length_append, List.length_singleton]
+        have hs := hsound' x y z i (hlen1 ▸ hi)
+        rwa [list_getD_eq_getElem hi] at hs
+      have hrec := ih prev1 (monoStep S (gates, wires) s).1 (monoStep S (gates, wires) s).2
+        (by simp only [prev1, List.length_append, List.length_singleton, hwl]) hwfW' hwfG' hsound'_idx hss_val
       obtain ⟨r_sz, r_wl, r_wfW, r_wfG, r_sound⟩ := hrec
       dsimp only [List.foldl_cons]
       have hfold_eq : ss.foldl (monoStep S) (monoStep S (gates, wires) s) =
           ss.foldl (monoStep S) ((monoStep S (gates, wires) s).1, (monoStep S (gates, wires) s).2) := rfl
       rw [hfold_eq]
-      dsimp only [prev1] at r_wl
-      rw [List.length_append, List.length_singleton] at r_wl
-      refine ⟨by simp only [List.length_cons]; omega, by simp only [List.length_cons]; omega,
-        r_wfW, r_wfG, fun x y z i hi => ?_⟩
+      dsimp only [prev1] at r_wl; rw [List.length_append, List.length_singleton] at r_wl
+      refine ⟨by simp only [List.length_cons]; clear * - hsz r_sz; omega,
+        by simp only [List.length_cons]; clear * - r_wl; omega, r_wfW, r_wfG, fun x y z i hi => ?_⟩
       have hi' : i < (prev ++ [s.clause]).length + ss.length := by
-        simp only [List.length_append, List.length_singleton, List.length_cons] at hi ⊢; omega
-      have hrs := r_sound x y z i hi'
-      simpa only [prev1, List.map_cons, List.append_assoc, List.singleton_append] using hrs
+        simp only [List.length_append, List.length_singleton, List.length_cons] at hi ⊢; clear * - hi; omega
+      simpa only [prev1, List.map_cons, List.append_assoc, List.singleton_append] using r_sound x y z i hi'
 
 /-- **`H10a` Theorem 1 (Constructive Feasible Interpolation for General DAG Resolution, `[propext, Quot.sound]`):**
 From any `π : DAGResProof S.toCNF`, `extractDAGResInterpolant S π` produces a well-formed Boolean
@@ -2296,6 +2080,17 @@ private theorem CPTrace.push_getD {n : Nat} {cnf : CNF n} (tr : CPTrace cnf) (s 
     rw [cpRun_length, List.length_nil, Nat.zero_add]
   rw [← hlen, list_getD_append_eq]
 
+private theorem CPTrace.push_len {n : Nat} {cnf : CNF n} (tr : CPTrace cnf) (s : CPStep n)
+    (hs : s.isValid cnf (cpRun [] tr.steps) = true) :
+    (tr.push s hs).steps.length = tr.steps.length + 1 := by
+  simp only [CPTrace.push, List.length_append, List.length_singleton]
+
+private theorem cpValid_add {n : Nat} {cnf : CNF n} (tr : CPTrace cnf) {i j : Nat}
+    (hi : i < tr.steps.length) (hj : j < tr.steps.length) :
+    (CPStep.add i j).isValid cnf (cpRun [] tr.steps) = true := by
+  dsimp only [CPStep.isValid]
+  rw [cpRun_length, List.length_nil, Nat.zero_add, decide_eq_true hi, decide_eq_true hj]; rfl
+
 private structure CPOut {n : Nat} (cnf : CNF n) (base : CPTrace cnf)
     (P : CPLineq n → Prop) (budget : Nat) where
   trace : CPTrace cnf
@@ -2330,14 +2125,14 @@ private theorem phpVar_beq_eq_decode (n : Nat) (v : Fin ((n + 1) * n))
     else
       exact Or.inl (decide_eq_false hj)
 
-private def phpAddPairwiseLoop (n : Nat) (m : Nat) (hm : m + 1 < n + 1) (j : Fin n)
+private theorem phpAddPairwiseLoop (n : Nat) (m : Nat) (hm : m + 1 < n + 1) (j : Fin n)
     (k : Nat) (hk : k ≤ m + 1) (base : CPTrace (phpCNF n)) (accIdx : Nat)
     (hacc_lt : accIdx < base.steps.length)
     (hacc_coeffs : ∀ v : Fin ((n + 1) * n),
       ((cpRun [] base.steps).getD accIdx (.zero _)).coeffs v =
         if (decodePhpVar n v).2 == j && (decodePhpVar n v).1.val ≤ m then -(m : Int) else 0)
     (hacc_rhs : ((cpRun [] base.steps).getD accIdx (.zero _)).rhs = -(m : Int)) :
-    CPOut (phpCNF n) base
+    Nonempty (CPOut (phpCNF n) base
       (fun l =>
         (∀ v : Fin ((n + 1) * n), l.coeffs v =
           if (decodePhpVar n v).2 == j then
@@ -2347,14 +2142,12 @@ private def phpAddPairwiseLoop (n : Nat) (m : Nat) (hm : m + 1 < n + 1) (j : Fin
             else 0
           else 0) ∧
         l.rhs = -((m : Int) + (k : Int)))
-      (2 * k) :=
-  match k with
-  | 0 =>
-      { trace := base
-        idx := accIdx
-        idx_lt := hacc_lt
-        ext := CPExtends.refl base
-        len_le := Nat.le_refl _
+      (2 * k)) := by
+  induction k with
+  | zero =>
+      refine ⟨{
+        trace := base, idx := accIdx, idx_lt := hacc_lt, ext := CPExtends.refl base,
+        len_le := Nat.le_refl _,
         spec := by
           refine ⟨fun v => ?_, by rw [Int.ofNat_zero, Int.add_zero]; exact hacc_rhs⟩
           rw [hacc_coeffs v]
@@ -2369,10 +2162,9 @@ private def phpAddPairwiseLoop (n : Nat) (m : Nat) (hm : m + 1 < n + 1) (j : Fin
                 simp only [hj, hrm, hr1, Bool.true_and, ↓reduceIte, Bool.false_eq_true,
                   Int.ofNat_zero, Int.neg_zero]
           else
-            simp only [hj, Bool.false_and, Bool.false_eq_true, ↓reduceIte] }
-  | k' + 1 =>
-      let prev := phpAddPairwiseLoop n m hm j k' (Nat.le_of_succ_le hk) base accIdx hacc_lt
-        hacc_coeffs hacc_rhs
+            simp only [hj, Bool.false_and, Bool.false_eq_true, ↓reduceIte] }⟩
+  | succ k' ih =>
+      obtain ⟨prev⟩ := ih (Nat.le_of_succ_le hk)
       let i₁ : Fin (n + 1) := ⟨k', by clear * - hk hm; omega⟩
       let i₂ : Fin (n + 1) := ⟨m + 1, hm⟩
       let c := phpInjectivityClause n i₁ i₂ j
@@ -2380,36 +2172,23 @@ private def phpAddPairwiseLoop (n : Nat) (m : Nat) (hm : m + 1 < n + 1) (j : Fin
         decide_eq_true (phpInjectivityClause_mem_phpCNF (n := n) (by clear * - hk; exact hk) j)
       let tr₁ := prev.trace.push (CPStep.axiomClause c) hc_val
       let cIdx := prev.trace.steps.length
-      have hcIdx_lt : cIdx < (cpRun [] tr₁.steps).length := by
-        rw [cpRun_length, List.length_nil, Nat.zero_add]
-        simp only [tr₁, CPTrace.push, List.length_append, List.length_singleton, cIdx]
-        exact Nat.lt_succ_self _
-      have hacc_lt₁ : prev.idx < (cpRun [] tr₁.steps).length := by
-        rw [cpRun_length, List.length_nil, Nat.zero_add]
-        simp only [tr₁, CPTrace.push, List.length_append, List.length_singleton]
-        exact Nat.lt_succ_of_lt prev.idx_lt
-      have hadd_val : (CPStep.add prev.idx cIdx).isValid (phpCNF n) (cpRun [] tr₁.steps) = true := by
-        dsimp only [CPStep.isValid]
-        rw [cpRun_length, List.length_nil, Nat.zero_add] at hacc_lt₁ hcIdx_lt ⊢
-        rw [decide_eq_true hacc_lt₁, decide_eq_true hcIdx_lt]
-        rfl
+      have hcIdx_lt : cIdx < tr₁.steps.length := by
+        rw [prev.trace.push_len]; exact Nat.lt_succ_self _
+      have hacc_lt₁ : prev.idx < tr₁.steps.length := by
+        rw [prev.trace.push_len]; exact Nat.lt_succ_of_lt prev.idx_lt
+      have hadd_val : (CPStep.add prev.idx cIdx).isValid (phpCNF n) (cpRun [] tr₁.steps) = true :=
+        cpValid_add tr₁ hacc_lt₁ hcIdx_lt
       let tr₂ := tr₁.push (CPStep.add prev.idx cIdx) hadd_val
-      let idx₂ := tr₁.steps.length
-      have hExt12 : CPExtends prev.trace tr₂ :=
-        CPExtends.trans (prev.trace.push_extends _ _) (tr₁.push_extends _ _)
       have htr₂_len : tr₂.steps.length = prev.trace.steps.length + 2 := by
-        simp only [tr₂, tr₁, CPTrace.push, List.length_append, List.length_singleton]
-      { trace := tr₂
-        idx := idx₂
-        idx_lt := by
-          simp only [tr₂, CPTrace.push, List.length_append, List.length_singleton, idx₂]
-          exact Nat.lt_succ_self _
-        ext := CPExtends.trans prev.ext hExt12
-        len_le := by rw [htr₂_len]; have hp := prev.len_le; clear * - hp; omega
+        rw [tr₁.push_len, prev.trace.push_len]
+      refine ⟨{
+        trace := tr₂, idx := tr₁.steps.length,
+        idx_lt := by rw [tr₁.push_len]; exact Nat.lt_succ_self _,
+        ext := CPExtends.trans prev.ext (CPExtends.trans (prev.trace.push_extends _ _) (tr₁.push_extends _ _)),
+        len_le := by rw [htr₂_len]; have hp := prev.len_le; clear * - hp; omega,
         spec := by
-          have hget₂ := tr₁.push_getD (CPStep.add prev.idx cIdx) hadd_val
           dsimp only [tr₂]
-          rw [hget₂]
+          rw [tr₁.push_getD (CPStep.add prev.idx cIdx) hadd_val]
           have hacc_eq : (cpRun [] tr₁.steps).getD prev.idx (.zero _) =
               (cpRun [] prev.trace.steps).getD prev.idx (.zero _) :=
             (prev.trace.push_extends _ _).2 prev.idx prev.idx_lt
@@ -2454,30 +2233,26 @@ private def phpAddPairwiseLoop (n : Nat) (m : Nat) (hm : m + 1 < n + 1) (j : Fin
               simp only [hj, Bool.false_and, ↓reduceIte, Bool.false_eq_true, Int.add_zero, Int.zero_add]
           · dsimp only [CPLineq.add]
             rw [prev.spec.2, phpInjectivityClause_lineq_rhs]
-            clear * -; omega }
+            clear * -; omega }⟩
 
-private def phpHoleStep (n : Nat) (j : Fin n) (m : Nat) (hm : m < n + 1)
+private theorem phpHoleStep (n : Nat) (j : Fin n) (m : Nat) (hm : m < n + 1)
     (base : CPTrace (phpCNF n)) :
-    CPOut (phpCNF n) base
+    Nonempty (CPOut (phpCNF n) base
       (fun l =>
         (∀ v : Fin ((n + 1) * n), l.coeffs v =
           if (decodePhpVar n v).2 == j && (decodePhpVar n v).1.val ≤ m then -1 else 0) ∧
         l.rhs = -1)
-      (1 + m * (2 * n + 2)) :=
-  match m with
-  | 0 =>
+      (1 + m * (2 * n + 2))) := by
+  induction m with
+  | zero =>
       let v₀ := phpVar n ⟨0, Nat.zero_lt_succ n⟩ j
       have hax : (CPStep.axiomUpper v₀).isValid (phpCNF n) (cpRun [] base.steps) = true := rfl
       let tr₁ := base.push (CPStep.axiomUpper v₀) hax
-      { trace := tr₁
-        idx := base.steps.length
-        idx_lt := by
-          simp only [tr₁, CPTrace.push, List.length_append, List.length_singleton]
-          exact Nat.lt_succ_self _
-        ext := base.push_extends _ _
-        len_le := by
-          simp only [tr₁, CPTrace.push, List.length_append, List.length_singleton,
-            Nat.zero_mul, Nat.add_zero, Nat.le_refl]
+      refine ⟨{
+        trace := tr₁, idx := base.steps.length,
+        idx_lt := by rw [base.push_len]; exact Nat.lt_succ_self _,
+        ext := base.push_extends _ _,
+        len_le := by rw [base.push_len, Nat.zero_mul, Nat.add_zero],
         spec := by
           dsimp only [tr₁]
           rw [base.push_getD _ hax]
@@ -2503,19 +2278,18 @@ private def phpHoleStep (n : Nat) (j : Fin n) (m : Nat) (hm : m < n + 1)
                 rw [hjb, decide_eq_false hrow]; rfl
             else
               have hjb : ((decodePhpVar n v).2 == j) = false := decide_eq_false hj
-              rw [hjb]; rfl }
-  | m' + 1 =>
-      let prev := phpHoleStep n j m' (Nat.lt_of_succ_lt hm) base
+              rw [hjb]; rfl }⟩
+  | succ m' ih =>
+      obtain ⟨prev⟩ := ih (Nat.lt_of_succ_lt hm)
       have hidx_len : prev.idx < (cpRun [] prev.trace.steps).length := by
         rw [cpRun_length, List.length_nil, Nat.zero_add]; exact prev.idx_lt
-      let scStep := CPStep.scale m' prev.idx
+      let scStep : CPStep ((n + 1) * n) := CPStep.scale m' prev.idx
       have hsc_val : scStep.isValid (phpCNF n) (cpRun [] prev.trace.steps) = true :=
         decide_eq_true hidx_len
       let tr₁ := prev.trace.push scStep hsc_val
       let scIdx := prev.trace.steps.length
       have hsc_lt : scIdx < tr₁.steps.length := by
-        simp only [tr₁, CPTrace.push, List.length_append, List.length_singleton, scIdx]
-        exact Nat.lt_succ_self _
+        rw [prev.trace.push_len]; exact Nat.lt_succ_self _
       have hsc_coeffs : ∀ v : Fin ((n + 1) * n),
           ((cpRun [] tr₁.steps).getD scIdx (.zero _)).coeffs v =
             if (decodePhpVar n v).2 == j && (decodePhpVar n v).1.val ≤ m' then -(m' : Int) else 0 := by
@@ -2531,7 +2305,7 @@ private def phpHoleStep (n : Nat) (j : Fin n) (m : Nat) (hm : m < n + 1)
         rw [prev.trace.push_getD scStep hsc_val]
         dsimp only [scStep, CPStep.ineq, CPLineq.scale]
         rw [prev.spec.2]; exact Int.mul_neg_one _
-      let loop := phpAddPairwiseLoop n m' hm j (m' + 1) (Nat.le_refl _) tr₁ scIdx hsc_lt
+      obtain ⟨loop⟩ := phpAddPairwiseLoop n m' hm j (m' + 1) (Nat.le_refl _) tr₁ scIdx hsc_lt
         hsc_coeffs hsc_rhs
       have hloop_len : loop.idx < (cpRun [] loop.trace.steps).length := by
         rw [cpRun_length, List.length_nil, Nat.zero_add]; exact loop.idx_lt
@@ -2557,29 +2331,27 @@ private def phpHoleStep (n : Nat) (j : Fin n) (m : Nat) (hm : m < n + 1)
               simp only [hm1, ↓reduceIte, Bool.false_eq_true, Int.zero_emod]
         else
           simp only [hj, ↓reduceIte, Bool.false_eq_true, Int.zero_emod]
-      let divStep := CPStep.div (m' + 1) loop.idx
+      let divStep : CPStep ((n + 1) * n) := CPStep.div (m' + 1) loop.idx
       have hdiv_val : divStep.isValid (phpCNF n) (cpRun [] loop.trace.steps) = true := by
         dsimp only [divStep, CPStep.isValid]
         rw [decide_eq_true hloop_len, decide_eq_true (Nat.succ_pos m'), hdiv_all]
         rfl
       let tr₂ := loop.trace.push divStep hdiv_val
-      { trace := tr₂
-        idx := loop.trace.steps.length
-        idx_lt := by
-          simp only [tr₂, CPTrace.push, List.length_append, List.length_singleton]
-          exact Nat.lt_succ_self _
+      refine ⟨{
+        trace := tr₂, idx := loop.trace.steps.length,
+        idx_lt := by rw [loop.trace.push_len]; exact Nat.lt_succ_self _,
         ext := CPExtends.trans prev.ext (CPExtends.trans (prev.trace.push_extends _ _)
-          (CPExtends.trans loop.ext (loop.trace.push_extends _ _)))
+          (CPExtends.trans loop.ext (loop.trace.push_extends _ _))),
         len_le := by
-          have h1 : tr₁.steps.length = prev.trace.steps.length + 1 := by
-            simp only [tr₁, CPTrace.push, List.length_append, List.length_singleton]
-          have h2 : tr₂.steps.length = loop.trace.steps.length + 1 := by
-            simp only [tr₂, CPTrace.push, List.length_append, List.length_singleton]
+          have h1 : tr₁.steps.length = prev.trace.steps.length + 1 :=
+            prev.trace.push_len scStep hsc_val
+          have h2 : tr₂.steps.length = loop.trace.steps.length + 1 := loop.trace.push_len divStep hdiv_val
           have hmul_le : m' * (2 * n + 2) + (2 * n + 2) = (m' + 1) * (2 * n + 2) := by
             rw [Nat.add_mul, Nat.one_mul]
           have hpl := prev.len_le
           have hll := loop.len_le
-          clear * - hm h1 h2 hmul_le hpl hll; omega
+          rw [h2, ← hmul_le]
+          clear * - hm h1 hpl hll; omega,
         spec := by
           rw [loop.trace.push_getD divStep hdiv_val]
           dsimp only [divStep, CPStep.ineq, CPLineq.div]
@@ -2615,54 +2387,46 @@ private def phpHoleStep (n : Nat) (j : Fin n) (m : Nat) (hm : m < n + 1)
             have hrhs : -((m' : Int) + ((m' + 1 : Nat) : Int)) = -(2 * (m' : Int) + 1) := by
               clear * -; omega
             rw [hrhs]
-            exact ceilDiv_neg_two_mul_add_one m' }
+            exact ceilDiv_neg_two_mul_add_one m' }⟩
 
-private def phpAllHoles (n : Nat) (hn : 1 ≤ n) (k : Nat) (hk : k ≤ n) (base : CPTrace (phpCNF n))
+private theorem phpAllHoles (n : Nat) (_hn : 1 ≤ n) (k : Nat) (hk : k ≤ n) (base : CPTrace (phpCNF n))
     (zeroIdx : Nat) (hzero_lt : zeroIdx < base.steps.length)
     (hzero_c : ∀ v, ((cpRun [] base.steps).getD zeroIdx (.zero _)).coeffs v = 0)
     (hzero_r : ((cpRun [] base.steps).getD zeroIdx (.zero _)).rhs = 0) :
-    CPOut (phpCNF n) base
+    Nonempty (CPOut (phpCNF n) base
       (fun l =>
         (∀ v : Fin ((n + 1) * n), l.coeffs v = if (decodePhpVar n v).2.val < k then -1 else 0) ∧
         l.rhs = -(k : Int))
-      (k * (2 + n * (2 * n + 2))) :=
-  match k with
-  | 0 =>
-      { trace := base
-        idx := zeroIdx
-        idx_lt := hzero_lt
-        ext := CPExtends.refl base
-        len_le := by simp only [Nat.zero_mul, Nat.mul_zero, Nat.add_zero, Nat.le_refl]
+      (k * (2 + n * (2 * n + 2)))) := by
+  induction k with
+  | zero =>
+      refine ⟨{
+        trace := base, idx := zeroIdx, idx_lt := hzero_lt, ext := CPExtends.refl base,
+        len_le := by simp only [Nat.zero_mul, Nat.add_zero, Nat.le_refl],
         spec := ⟨fun v => by simp only [Nat.not_lt_zero, ↓reduceIte]; exact hzero_c v,
-          by rw [Int.ofNat_zero, Int.neg_zero]; exact hzero_r⟩ }
-  | k' + 1 =>
-      let prev := phpAllHoles n hn k' (Nat.le_of_succ_le hk) base zeroIdx hzero_lt hzero_c hzero_r
+          by rw [Int.ofNat_zero, Int.neg_zero]; exact hzero_r⟩ }⟩
+  | succ k' ih =>
+      obtain ⟨prev⟩ := ih (Nat.le_of_succ_le hk)
       let j : Fin n := ⟨k', hk⟩
-      let hole := phpHoleStep n j n (Nat.lt_succ_self n) prev.trace
-      have hprev_len : prev.idx < (cpRun [] hole.trace.steps).length := by
-        rw [cpRun_length, List.length_nil, Nat.zero_add]
-        exact Nat.lt_of_lt_of_le prev.idx_lt hole.ext.1
-      have hhole_len : hole.idx < (cpRun [] hole.trace.steps).length := by
-        rw [cpRun_length, List.length_nil, Nat.zero_add]; exact hole.idx_lt
-      have hadd_val : (CPStep.add prev.idx hole.idx).isValid (phpCNF n) (cpRun [] hole.trace.steps) = true := by
-        dsimp only [CPStep.isValid]
-        rw [decide_eq_true hprev_len, decide_eq_true hhole_len]; rfl
+      obtain ⟨hole⟩ := phpHoleStep n j n (Nat.lt_succ_self n) prev.trace
+      have hadd_val : (CPStep.add prev.idx hole.idx).isValid (phpCNF n) (cpRun [] hole.trace.steps) = true :=
+        cpValid_add hole.trace (Nat.lt_of_lt_of_le prev.idx_lt hole.ext.1) hole.idx_lt
       let tr₁ := hole.trace.push (CPStep.add prev.idx hole.idx) hadd_val
-      { trace := tr₁
-        idx := hole.trace.steps.length
-        idx_lt := by
-          simp only [tr₁, CPTrace.push, List.length_append, List.length_singleton]
-          exact Nat.lt_succ_self _
-        ext := CPExtends.trans prev.ext (CPExtends.trans hole.ext (hole.trace.push_extends _ _))
+      refine ⟨{
+        trace := tr₁, idx := hole.trace.steps.length,
+        idx_lt := by rw [hole.trace.push_len]; exact Nat.lt_succ_self _,
+        ext := CPExtends.trans prev.ext (CPExtends.trans hole.ext (hole.trace.push_extends _ _)),
         len_le := by
-          have h1 : tr₁.steps.length = hole.trace.steps.length + 1 := by
-            simp only [tr₁, CPTrace.push, List.length_append, List.length_singleton]
+          have h1 : tr₁.steps.length = hole.trace.steps.length + 1 :=
+            hole.trace.push_len (CPStep.add prev.idx hole.idx) hadd_val
           have hmul : k' * (2 + n * (2 * n + 2)) + (2 + n * (2 * n + 2)) =
-              (k' + 1) * (2 + n * (2 * n + 2)) := by
-            rw [Nat.add_mul, Nat.one_mul]
+              (k' + 1) * (2 + n * (2 * n + 2)) := by rw [Nat.add_mul, Nat.one_mul]
           have hp := prev.len_le
           have hh := hole.len_le
-          clear * - h1 hmul hp hh; omega
+          have hhh : tr₁.steps.length ≤ prev.trace.steps.length + (2 + n * (2 * n + 2)) := by
+            clear * - h1 hh; omega
+          rw [← hmul]
+          clear * - hp hhh; omega,
         spec := by
           rw [hole.trace.push_getD _ hadd_val]
           dsimp only [CPStep.ineq, CPLineq.add]
@@ -2687,57 +2451,48 @@ private def phpAllHoles (n : Nat) (hn : 1 ≤ n) (k : Nat) (hk : k ≤ n) (base 
               have hvne : (decodePhpVar n v).2.val ≠ k' := fun h => heq (Fin.ext h)
               have hnot1 : ¬((decodePhpVar n v).2.val < k' + 1) := by clear * - hlt hvne; omega
               simp only [hlt, hne, hnot1, ↓reduceIte, Bool.false_eq_true, Int.add_zero]
-          · rw [prev.spec.2, hole.spec.2]; clear * -; omega }
+          · rw [prev.spec.2, hole.spec.2]; clear * -; omega }⟩
 
-private def phpAllPigeons (n : Nat) (k : Nat) (hk : k ≤ n + 1) (base : CPTrace (phpCNF n))
+private theorem phpAllPigeons (n : Nat) (k : Nat) (hk : k ≤ n + 1) (base : CPTrace (phpCNF n))
     (zeroIdx : Nat) (hzero_lt : zeroIdx < base.steps.length)
     (hzero_c : ∀ v, ((cpRun [] base.steps).getD zeroIdx (.zero _)).coeffs v = 0)
     (hzero_r : ((cpRun [] base.steps).getD zeroIdx (.zero _)).rhs = 0) :
-    CPOut (phpCNF n) base
+    Nonempty (CPOut (phpCNF n) base
       (fun l =>
         (∀ v : Fin ((n + 1) * n), l.coeffs v = if (decodePhpVar n v).1.val < k then 1 else 0) ∧
         l.rhs = (k : Int))
-      (2 * k) :=
-  match k with
-  | 0 =>
-      { trace := base
-        idx := zeroIdx
-        idx_lt := hzero_lt
-        ext := CPExtends.refl base
-        len_le := by simp only [Nat.zero_mul, Nat.mul_zero, Nat.add_zero, Nat.le_refl]
+      (2 * k)) := by
+  induction k with
+  | zero =>
+      refine ⟨{
+        trace := base, idx := zeroIdx, idx_lt := hzero_lt, ext := CPExtends.refl base,
+        len_le := by simp only [Nat.mul_zero, Nat.add_zero, Nat.le_refl],
         spec := ⟨fun v => by simp only [Nat.not_lt_zero, ↓reduceIte]; exact hzero_c v,
-          by rw [Int.ofNat_zero]; exact hzero_r⟩ }
-  | k' + 1 =>
-      let prev := phpAllPigeons n k' (Nat.le_of_succ_le hk) base zeroIdx hzero_lt hzero_c hzero_r
+          by rw [Int.ofNat_zero]; exact hzero_r⟩ }⟩
+  | succ k' ih =>
+      obtain ⟨prev⟩ := ih (Nat.le_of_succ_le hk)
       let i : Fin (n + 1) := ⟨k', hk⟩
       let c := phpTotalityClause n i
       have hc_val : (CPStep.axiomClause c).isValid (phpCNF n) (cpRun [] prev.trace.steps) = true :=
         decide_eq_true (phpTotalityClause_mem_phpCNF n i)
       let tr₁ := prev.trace.push (CPStep.axiomClause c) hc_val
       let cIdx := prev.trace.steps.length
-      have hprev_len : prev.idx < (cpRun [] tr₁.steps).length := by
-        rw [cpRun_length, List.length_nil, Nat.zero_add]
-        simp only [tr₁, CPTrace.push, List.length_append, List.length_singleton]
-        exact Nat.lt_succ_of_lt prev.idx_lt
-      have hc_len : cIdx < (cpRun [] tr₁.steps).length := by
-        rw [cpRun_length, List.length_nil, Nat.zero_add]
-        simp only [tr₁, CPTrace.push, List.length_append, List.length_singleton, cIdx]
-        exact Nat.lt_succ_self _
-      have hadd_val : (CPStep.add prev.idx cIdx).isValid (phpCNF n) (cpRun [] tr₁.steps) = true := by
-        dsimp only [CPStep.isValid]
-        rw [decide_eq_true hprev_len, decide_eq_true hc_len]; rfl
+      have hprev_len : prev.idx < tr₁.steps.length := by
+        rw [prev.trace.push_len]; exact Nat.lt_succ_of_lt prev.idx_lt
+      have hc_len : cIdx < tr₁.steps.length := by
+        rw [prev.trace.push_len]; exact Nat.lt_succ_self _
+      have hadd_val : (CPStep.add prev.idx cIdx).isValid (phpCNF n) (cpRun [] tr₁.steps) = true :=
+        cpValid_add tr₁ hprev_len hc_len
       let tr₂ := tr₁.push (CPStep.add prev.idx cIdx) hadd_val
-      { trace := tr₂
-        idx := tr₁.steps.length
-        idx_lt := by
-          simp only [tr₂, CPTrace.push, List.length_append, List.length_singleton]
-          exact Nat.lt_succ_self _
-        ext := CPExtends.trans prev.ext (CPExtends.trans (prev.trace.push_extends _ _) (tr₁.push_extends _ _))
+      refine ⟨{
+        trace := tr₂, idx := tr₁.steps.length,
+        idx_lt := by rw [tr₁.push_len]; exact Nat.lt_succ_self _,
+        ext := CPExtends.trans prev.ext (CPExtends.trans (prev.trace.push_extends _ _) (tr₁.push_extends _ _)),
         len_le := by
           have hlen2 : tr₂.steps.length = prev.trace.steps.length + 2 := by
-            simp only [tr₂, tr₁, CPTrace.push, List.length_append, List.length_singleton]
+            rw [tr₁.push_len, prev.trace.push_len]
           have hp := prev.len_le
-          clear * - hlen2 hp; omega
+          clear * - hlen2 hp; omega,
         spec := by
           rw [tr₁.push_getD _ hadd_val]
           dsimp only [CPStep.ineq, CPLineq.add]
@@ -2762,7 +2517,7 @@ private def phpAllPigeons (n : Nat) (k : Nat) (hk : k ≤ n + 1) (base : CPTrace
               have hvne : (decodePhpVar n v).1.val ≠ k' := fun h => heq (Fin.ext h)
               have hnot1 : ¬((decodePhpVar n v).1.val < k' + 1) := by clear * - hlt hvne; omega
               simp only [hlt, hne, hnot1, ↓reduceIte, Bool.false_eq_true, Int.add_zero]
-          · rw [prev.spec.2, phpTotalityClause_lineq_rhs]; clear * -; omega }
+          · rw [prev.spec.2, phpTotalityClause_lineq_rhs]; clear * -; omega }⟩
 
 /-- **`H10b` Theorem 2 (Explicit Polynomial `O(n^3)` Cutting Planes `PHP` Refutation, `[propext, Quot.sound]`):**
 For every `n : Nat`, `phpCNF n` has an explicit Cutting Planes refutation of length `≤ 3 * (n + 1) ^ 3`. -/
@@ -2801,26 +2556,20 @@ theorem php_cuttingPlanes_poly_refutation (n : Nat) :
         rw [hzero_step]; exact Int.zero_mul _
       have hzero_r : ((cpRun [] tr₂.steps).getD 1 (.zero _)).rhs = 0 := by
         rw [hzero_step]; exact Int.zero_mul _
-      let holesOut := phpAllHoles n hn n (Nat.le_refl n) tr₂ 1 hzero_lt hzero_c hzero_r
+      obtain ⟨holesOut⟩ := phpAllHoles n hn n (Nat.le_refl n) tr₂ 1 hzero_lt hzero_c hzero_r
       have hzero_lt' : 1 < holesOut.trace.steps.length :=
         Nat.lt_of_lt_of_le hzero_lt holesOut.ext.1
       have hzero_c' : ∀ v, ((cpRun [] holesOut.trace.steps).getD 1 (.zero _)).coeffs v = 0 := fun v => by
         rw [holesOut.ext.2 1 hzero_lt, hzero_c v]
       have hzero_r' : ((cpRun [] holesOut.trace.steps).getD 1 (.zero _)).rhs = 0 := by
         rw [holesOut.ext.2 1 hzero_lt, hzero_r]
-      let pigOut := phpAllPigeons n (n + 1) (Nat.le_refl _) holesOut.trace 1 hzero_lt' hzero_c' hzero_r'
-      have hh_len : holesOut.idx < (cpRun [] pigOut.trace.steps).length := by
-        rw [cpRun_length, List.length_nil, Nat.zero_add]
-        exact Nat.lt_of_lt_of_le holesOut.idx_lt pigOut.ext.1
-      have hp_len : pigOut.idx < (cpRun [] pigOut.trace.steps).length := by
-        rw [cpRun_length, List.length_nil, Nat.zero_add]; exact pigOut.idx_lt
-      have hfin_val : (CPStep.add holesOut.idx pigOut.idx).isValid (phpCNF n) (cpRun [] pigOut.trace.steps) = true := by
-        dsimp only [CPStep.isValid]
-        rw [decide_eq_true hh_len, decide_eq_true hp_len]; rfl
+      obtain ⟨pigOut⟩ := phpAllPigeons n (n + 1) (Nat.le_refl _) holesOut.trace 1 hzero_lt' hzero_c' hzero_r'
+      have hfin_val : (CPStep.add holesOut.idx pigOut.idx).isValid (phpCNF n) (cpRun [] pigOut.trace.steps) = true :=
+        cpValid_add pigOut.trace (Nat.lt_of_lt_of_le holesOut.idx_lt pigOut.ext.1) pigOut.idx_lt
       let trFinal := pigOut.trace.push (CPStep.add holesOut.idx pigOut.idx) hfin_val
       have hcontra : ((cpRun [] trFinal.steps).getD (trFinal.steps.length - 1) (.zero _)).isContradiction = true := by
         have hlen_sub : trFinal.steps.length - 1 = pigOut.trace.steps.length := by
-          simp only [trFinal, CPTrace.push, List.length_append, List.length_singleton, Nat.add_sub_cancel]
+          rw [pigOut.trace.push_len, Nat.add_sub_cancel]
         rw [hlen_sub, pigOut.trace.push_getD _ hfin_val]
         dsimp only [CPStep.ineq, CPLineq.add]
         rw [pigOut.ext.2 holesOut.idx holesOut.idx_lt]
@@ -3719,86 +3468,97 @@ private theorem wireToTermB_agree {nA nB nZ : Nat}
     rw [ha_eq]
     cases neg <;> cases acc.getD k false <;> rfl
 
+private theorem circuitHalf_eval_iff {nX nZ N : Nat}
+    (C : InterpCircuit (nX + nZ)) (hWF : C.WellFormed) (z : Assignment nZ)
+    (splitX : Fin (nX + C.gates.length) → Fin N)
+    (makeA : Assignment (nX + C.gates.length) → Assignment N)
+    (hsplit : ∀ x i, makeA x (splitX i) = x i)
+    (wire : InterpWire (nX + nZ) → Bool → TseitinTerm N)
+    (out : Nat → Option (Fin N))
+    (hout_def : ∀ k (hk : k < C.gates.length),
+      out k = some (splitX ⟨nX + k, by clear * - hk; omega⟩))
+    (hagree : ∀ x x₀, (∀ i : Fin nX, x ⟨i.val, by clear * -; omega⟩ = x₀ i) →
+      ∀ idx acc, idx ≤ C.gates.length → acc.length = idx →
+        (∀ k < idx, ∃ v, out k = some v ∧ makeA x v = acc.getD k false) →
+        ∀ w neg, w.valid idx = true →
+          (wire w neg).eval (makeA x) =
+            if neg then !(w.eval (concatAssign x₀ z) acc) else w.eval (concatAssign x₀ z) acc) :
+    (∃ x : Assignment (nX + C.gates.length),
+      ((tseitinGatesAux wire out 0 C.gates) ++ termsToClauses [wire C.output false]).eval (makeA x) = true) ↔
+    (∃ x₀ : Assignment nX, C.eval (concatAssign x₀ z) = true) := by
+  constructor
+  · rintro ⟨x, hx⟩
+    let x₀ : Assignment nX := fun i => x ⟨i.val, by clear * -; omega⟩
+    refine ⟨x₀, ?_⟩
+    rw [cnf_eval_append, Bool.and_eq_true] at hx
+    have hvals := tseitinGatesAux_sound wire out C.gates.length (concatAssign x₀ z) (makeA x)
+      (fun idx acc hidx hlen hpre => hagree x x₀ (fun _ => rfl) idx acc hidx hlen hpre)
+      C.gates 0 [] (Nat.le_of_eq (Nat.zero_add _)) rfl
+      (fun _ h => False.elim (Nat.not_lt_zero _ h))
+      (fun k _ hk => by
+        have hk' : k < C.gates.length := Nat.zero_add C.gates.length ▸ hk
+        exact ⟨splitX ⟨nX + k, by clear * - hk'; omega⟩, hout_def k hk'⟩)
+      (fun j hj => (Nat.zero_add _).symm ▸ hWF.2 j hj)
+      hx.1
+    have hout := hx.2
+    rw [termsToClauses_eval] at hout
+    simp only [List.any_cons, List.any_nil, Bool.or_false] at hout
+    have hagree₀ := hagree x x₀ (fun _ => rfl) C.gates.length
+      (evalInterpGates (concatAssign x₀ z) C.gates []) (Nat.le_refl _)
+      (by rw [evalInterpGates_length, List.length_nil, Nat.zero_add])
+      (fun k hk => hvals k (by clear * - hk; omega))
+      C.output false hWF.1
+    dsimp only [InterpCircuit.eval]
+    change (wire C.output false).eval (makeA x) = true at hout
+    change (wire C.output false).eval (makeA x) =
+      C.output.eval (concatAssign x₀ z) (evalInterpGates (concatAssign x₀ z) C.gates []) at hagree₀
+    rw [← hagree₀]; exact hout
+  · rintro ⟨x₀, hx₀⟩
+    let gateVals := evalInterpGates (concatAssign x₀ z) C.gates []
+    let x : Assignment (nX + C.gates.length) := fun i =>
+      if h : i.val < nX then x₀ ⟨i.val, h⟩ else gateVals.getD (i.val - nX) false
+    have hx₀_eq : ∀ i : Fin nX, x ⟨i.val, by clear * -; omega⟩ = x₀ i := fun i => by
+      dsimp only [x]; simp only [i.isLt, ↓reduceDIte]
+    have hpre_all : ∀ k < C.gates.length, ∃ v, out k = some v ∧ makeA x v = gateVals.getD k false := by
+      intro k hk
+      refine ⟨splitX ⟨nX + k, by clear * - hk; omega⟩, hout_def k hk, ?_⟩
+      rw [hsplit]; dsimp only [x]
+      have hnot : ¬ (nX + k < nX) := Nat.not_lt.mpr (Nat.le_add_right nX k)
+      simp only [hnot, ↓reduceDIte, Nat.add_sub_cancel_left]
+    have htseitin : (tseitinGatesAux wire out 0 C.gates).eval (makeA x) = true :=
+      tseitinGatesAux_complete wire out C.gates.length (concatAssign x₀ z) (makeA x)
+        (fun idx acc hidx hlen hpre => hagree x x₀ hx₀_eq idx acc hidx hlen hpre)
+        C.gates 0 [] (Nat.le_of_eq (Nat.zero_add _)) rfl
+        (fun _ h => False.elim (Nat.not_lt_zero _ h))
+        (fun j hj => (Nat.zero_add _).symm ▸ hWF.2 j hj)
+        (fun k hk => hpre_all k (Nat.lt_of_lt_of_eq hk (Nat.zero_add _)))
+    have hagree₀ := hagree x x₀ hx₀_eq C.gates.length gateVals (Nat.le_refl _)
+      (by simp only [gateVals, evalInterpGates_length, List.length_nil, Nat.zero_add])
+      hpre_all C.output false hWF.1
+    have hout : (termsToClauses [wire C.output false]).eval (makeA x) = true := by
+      rw [termsToClauses_eval]
+      simp only [List.any_cons, List.any_nil, Bool.or_false, hagree₀, Bool.false_eq_true, ↓reduceIte]
+      exact hx₀
+    refine ⟨x, ?_⟩
+    rw [cnf_eval_append, Bool.and_eq_true]; exact ⟨htseitin, hout⟩
+
 theorem circuitPairToSplitCNF_evalA_iff {nA nB nZ : Nat}
     (C_A : InterpCircuit (nA + nZ)) (C_B : InterpCircuit (nB + nZ))
     (hWFA : C_A.WellFormed) (z : Assignment nZ) :
     (∃ x : Assignment (nA + C_A.gates.length),
       (circuitPairToSplitCNF C_A C_B).evalA x z = true) ↔
     (∃ x₀ : Assignment nA, C_A.eval (concatAssign x₀ z) = true) := by
-  let mA := C_A.gates.length
-  let mB := C_B.gates.length
-  let outA : Nat → Option (Fin ((nA + mA) + (nB + mB) + nZ)) := fun idx =>
-    if _h : idx < mA then some (splitVarX (nA + mA) (nB + mB) nZ ⟨nA + idx, by omega⟩)
-    else none
-  let wireA := wireToTermA (nA := nA) (nB := nB) (nZ := nZ) (mA := mA) (mB := mB)
-  constructor
-  · rintro ⟨x, hx⟩
-    let x₀ : Assignment nA := fun i => x ⟨i.val, by omega⟩
-    refine ⟨x₀, ?_⟩
-    let a := splitAssign x (fun _ : Fin (nB + mB) => false) z
-    dsimp only [SplitCNF.evalA, circuitPairToSplitCNF] at hx
-    rw [cnf_eval_append, Bool.and_eq_true] at hx
-    have hvals := tseitinGatesAux_sound wireA outA mA (concatAssign x₀ z) a
-      (fun idx acc hidx hlen hpre =>
-        wireToTermA_agree C_A mB x x₀ z (fun _ => rfl) idx acc hidx hlen hpre)
-      C_A.gates 0 [] (Nat.le_of_eq (Nat.zero_add _)) rfl
-      (fun _ h => False.elim (Nat.not_lt_zero _ h))
-      (fun k _ hk => by
-        have hk' : k < mA := Nat.zero_add mA ▸ hk
-        refine ⟨splitVarX (nA + mA) (nB + mB) nZ ⟨nA + k, by clear * - hk'; omega⟩, ?_⟩
-        dsimp only [outA]; simp only [hk', ↓reduceDIte])
-      (fun j hj => (Nat.zero_add _).symm ▸ hWFA.2 j hj)
-      hx.1
-    have hout := hx.2
-    rw [termsToClauses_eval] at hout
-    simp only [List.any_cons, List.any_nil, Bool.or_false] at hout
-    have hagree := wireToTermA_agree C_A mB x x₀ z (fun _ => rfl) mA
-      (evalInterpGates (concatAssign x₀ z) C_A.gates []) (Nat.le_refl _)
-      (by rw [evalInterpGates_length, List.length_nil, Nat.zero_add])
-      (fun k hk => hvals k (by clear * - hk; omega))
-      C_A.output false hWFA.1
-    dsimp only [InterpCircuit.eval]
-    change (wireA C_A.output false).eval a = true at hout
-    change (wireA C_A.output false).eval a =
-      C_A.output.eval (concatAssign x₀ z) (evalInterpGates (concatAssign x₀ z) C_A.gates []) at hagree
-    rw [← hagree]
-    exact hout
-  · rintro ⟨x₀, hx₀⟩
-    let gateVals := evalInterpGates (concatAssign x₀ z) C_A.gates []
-    let x : Assignment (nA + mA) := fun i =>
-      if h : i.val < nA then x₀ ⟨i.val, h⟩ else gateVals.getD (i.val - nA) false
-    have hx₀_eq : ∀ i : Fin nA, x ⟨i.val, by clear * -; omega⟩ = x₀ i := fun i => by
-      dsimp only [x]; simp only [i.isLt, ↓reduceDIte]
-    let a := splitAssign x (fun _ : Fin (nB + mB) => false) z
-    have hpre_all : ∀ k < mA, ∃ v, outA k = some v ∧ a v = gateVals.getD k false := by
-      intro k hk
-      refine ⟨splitVarX (nA + mA) (nB + mB) nZ ⟨nA + k, by clear * - hk; omega⟩, ?_, ?_⟩
-      · dsimp only [outA]; simp only [hk, ↓reduceDIte]
-      · dsimp only [a]
-        rw [splitAssign_varX]
-        dsimp only [x]
-        have hnot : ¬ (nA + k < nA) := Nat.not_lt.mpr (Nat.le_add_right nA k)
-        simp only [hnot, ↓reduceDIte, Nat.add_sub_cancel_left]
-    have htseitin : (tseitinGatesAux wireA outA 0 C_A.gates).eval a = true :=
-      tseitinGatesAux_complete wireA outA mA (concatAssign x₀ z) a
-        (fun idx acc hidx hlen hpre =>
-          wireToTermA_agree C_A mB x x₀ z hx₀_eq idx acc hidx hlen hpre)
-        C_A.gates 0 [] (Nat.le_of_eq (Nat.zero_add _)) rfl
-        (fun _ h => False.elim (Nat.not_lt_zero _ h))
-        (fun j hj => (Nat.zero_add _).symm ▸ hWFA.2 j hj)
-        (fun k hk => hpre_all k (Nat.lt_of_lt_of_eq hk (Nat.zero_add _)))
-    have hagree := wireToTermA_agree C_A mB x x₀ z hx₀_eq mA gateVals (Nat.le_refl _)
-      (by simp only [gateVals, evalInterpGates_length, List.length_nil, Nat.zero_add]; rfl)
-      hpre_all C_A.output false hWFA.1
-    have hout : (termsToClauses [wireA C_A.output false]).eval a = true := by
-      rw [termsToClauses_eval]
-      simp only [List.any_cons, List.any_nil, Bool.or_false]
-      rw [hagree]
-      exact hx₀
-    refine ⟨x, ?_⟩
-    dsimp only [SplitCNF.evalA, circuitPairToSplitCNF]
-    rw [cnf_eval_append, Bool.and_eq_true]
-    exact ⟨htseitin, hout⟩
+  dsimp only [SplitCNF.evalA, circuitPairToSplitCNF]
+  exact circuitHalf_eval_iff C_A hWFA z
+    (splitVarX (nA + C_A.gates.length) (nB + C_B.gates.length) nZ)
+    (fun x => splitAssign x (fun _ : Fin (nB + C_B.gates.length) => false) z)
+    (fun x i => splitAssign_varX x (fun _ => false) z i)
+    (wireToTermA (nA := nA) (nB := nB) (nZ := nZ) (mA := C_A.gates.length) (mB := C_B.gates.length))
+    (fun idx => if _h : idx < C_A.gates.length then
+      some (splitVarX (nA + C_A.gates.length) (nB + C_B.gates.length) nZ ⟨nA + idx, by omega⟩) else none)
+    (fun k hk => by simp only [hk, ↓reduceDIte])
+    (fun x x₀ hx₀ idx acc hidx hlen hpre w neg hw =>
+      wireToTermA_agree C_A C_B.gates.length x x₀ z hx₀ idx acc hidx hlen hpre w neg hw)
 
 theorem circuitPairToSplitCNF_evalB_iff {nA nB nZ : Nat}
     (C_A : InterpCircuit (nA + nZ)) (C_B : InterpCircuit (nB + nZ))
@@ -3806,80 +3566,17 @@ theorem circuitPairToSplitCNF_evalB_iff {nA nB nZ : Nat}
     (∃ y : Assignment (nB + C_B.gates.length),
       (circuitPairToSplitCNF C_A C_B).evalB y z = true) ↔
     (∃ y₀ : Assignment nB, C_B.eval (concatAssign y₀ z) = true) := by
-  let mA := C_A.gates.length
-  let mB := C_B.gates.length
-  let outB : Nat → Option (Fin ((nA + mA) + (nB + mB) + nZ)) := fun idx =>
-    if _h : idx < mB then some (splitVarY (nA + mA) (nB + mB) nZ ⟨nB + idx, by omega⟩)
-    else none
-  let wireB := wireToTermB (nA := nA) (nB := nB) (nZ := nZ) (mA := mA) (mB := mB)
-  constructor
-  · rintro ⟨y, hy⟩
-    let y₀ : Assignment nB := fun j => y ⟨j.val, by omega⟩
-    refine ⟨y₀, ?_⟩
-    let a := splitAssign (fun _ : Fin (nA + mA) => false) y z
-    dsimp only [SplitCNF.evalB, circuitPairToSplitCNF] at hy
-    rw [cnf_eval_append, Bool.and_eq_true] at hy
-    have hvals := tseitinGatesAux_sound wireB outB mB (concatAssign y₀ z) a
-      (fun idx acc hidx hlen hpre =>
-        wireToTermB_agree mA C_B y y₀ z (fun _ => rfl) idx acc hidx hlen hpre)
-      C_B.gates 0 [] (Nat.le_of_eq (Nat.zero_add _)) rfl
-      (fun _ h => False.elim (Nat.not_lt_zero _ h))
-      (fun k _ hk => by
-        have hk' : k < mB := Nat.zero_add mB ▸ hk
-        refine ⟨splitVarY (nA + mA) (nB + mB) nZ ⟨nB + k, by clear * - hk'; omega⟩, ?_⟩
-        dsimp only [outB]; simp only [hk', ↓reduceDIte])
-      (fun j hj => (Nat.zero_add _).symm ▸ hWFB.2 j hj)
-      hy.1
-    have hout := hy.2
-    rw [termsToClauses_eval] at hout
-    simp only [List.any_cons, List.any_nil, Bool.or_false] at hout
-    have hagree := wireToTermB_agree mA C_B y y₀ z (fun _ => rfl) mB
-      (evalInterpGates (concatAssign y₀ z) C_B.gates []) (Nat.le_refl _)
-      (by rw [evalInterpGates_length, List.length_nil, Nat.zero_add])
-      (fun k hk => hvals k (by clear * - hk; omega))
-      C_B.output false hWFB.1
-    dsimp only [InterpCircuit.eval]
-    change (wireB C_B.output false).eval a = true at hout
-    change (wireB C_B.output false).eval a =
-      C_B.output.eval (concatAssign y₀ z) (evalInterpGates (concatAssign y₀ z) C_B.gates []) at hagree
-    rw [← hagree]
-    exact hout
-  · rintro ⟨y₀, hy₀⟩
-    let gateVals := evalInterpGates (concatAssign y₀ z) C_B.gates []
-    let y : Assignment (nB + mB) := fun j =>
-      if h : j.val < nB then y₀ ⟨j.val, h⟩ else gateVals.getD (j.val - nB) false
-    have hy₀_eq : ∀ j : Fin nB, y ⟨j.val, by clear * -; omega⟩ = y₀ j := fun j => by
-      dsimp only [y]; simp only [j.isLt, ↓reduceDIte]
-    let a := splitAssign (fun _ : Fin (nA + mA) => false) y z
-    have hpre_all : ∀ k < mB, ∃ v, outB k = some v ∧ a v = gateVals.getD k false := by
-      intro k hk
-      refine ⟨splitVarY (nA + mA) (nB + mB) nZ ⟨nB + k, by clear * - hk; omega⟩, ?_, ?_⟩
-      · dsimp only [outB]; simp only [hk, ↓reduceDIte]
-      · dsimp only [a]
-        rw [splitAssign_varY]
-        dsimp only [y]
-        have hnot : ¬ (nB + k < nB) := Nat.not_lt.mpr (Nat.le_add_right nB k)
-        simp only [hnot, ↓reduceDIte, Nat.add_sub_cancel_left]
-    have htseitin : (tseitinGatesAux wireB outB 0 C_B.gates).eval a = true :=
-      tseitinGatesAux_complete wireB outB mB (concatAssign y₀ z) a
-        (fun idx acc hidx hlen hpre =>
-          wireToTermB_agree mA C_B y y₀ z hy₀_eq idx acc hidx hlen hpre)
-        C_B.gates 0 [] (Nat.le_of_eq (Nat.zero_add _)) rfl
-        (fun _ h => False.elim (Nat.not_lt_zero _ h))
-        (fun j hj => (Nat.zero_add _).symm ▸ hWFB.2 j hj)
-        (fun k hk => hpre_all k (Nat.lt_of_lt_of_eq hk (Nat.zero_add _)))
-    have hagree := wireToTermB_agree mA C_B y y₀ z hy₀_eq mB gateVals (Nat.le_refl _)
-      (by simp only [gateVals, evalInterpGates_length, List.length_nil, Nat.zero_add]; rfl)
-      hpre_all C_B.output false hWFB.1
-    have hout : (termsToClauses [wireB C_B.output false]).eval a = true := by
-      rw [termsToClauses_eval]
-      simp only [List.any_cons, List.any_nil, Bool.or_false]
-      rw [hagree]
-      exact hy₀
-    refine ⟨y, ?_⟩
-    dsimp only [SplitCNF.evalB, circuitPairToSplitCNF]
-    rw [cnf_eval_append, Bool.and_eq_true]
-    exact ⟨htseitin, hout⟩
+  dsimp only [SplitCNF.evalB, circuitPairToSplitCNF]
+  exact circuitHalf_eval_iff C_B hWFB z
+    (splitVarY (nA + C_A.gates.length) (nB + C_B.gates.length) nZ)
+    (fun y => splitAssign (fun _ : Fin (nA + C_A.gates.length) => false) y z)
+    (fun y j => splitAssign_varY (fun _ => false) y z j)
+    (wireToTermB (nA := nA) (nB := nB) (nZ := nZ) (mA := C_A.gates.length) (mB := C_B.gates.length))
+    (fun idx => if _h : idx < C_B.gates.length then
+      some (splitVarY (nA + C_A.gates.length) (nB + C_B.gates.length) nZ ⟨nB + idx, by omega⟩) else none)
+    (fun k hk => by simp only [hk, ↓reduceDIte])
+    (fun y y₀ hy₀ idx acc hidx hlen hpre w neg hw =>
+      wireToTermB_agree C_A.gates.length C_B y y₀ z hy₀ idx acc hidx hlen hpre w neg hw)
 
 private theorem splitAssign_extract {nA nB nZ : Nat} (a : Assignment (nA + nB + nZ)) :
     splitAssign (fun i => a (splitVarX nA nB nZ i))

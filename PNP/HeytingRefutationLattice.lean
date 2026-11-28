@@ -48,7 +48,6 @@ Scope note: Standard open complexity conjectures (`P ≠ NP`, `NP ≠ coNP`, `TF
 remain completely open; no unresolved separation is claimed or assumed.
 -/
 
-set_option maxHeartbeats 1600000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 set_option linter.constructorNameAsVariable false
@@ -82,7 +81,7 @@ def unpairWord (z : Word) : Option (Word × Word) :=
 private theorem pairWord_isEmpty_false (x y : Word) : (pairWord x y).isEmpty = false := by
   have hpos : 0 < (pairWord x y).length := by rw [pairWord_length]; omega
   cases hp : pairWord x y with
-  | nil => rw [hp] at hpos; simp at hpos
+  | nil => rw [hp] at hpos; cases hpos
   | cons _ _ => rfl
 
 @[simp] theorem unpairWord_pairWord (x y : Word) :
@@ -105,15 +104,15 @@ def sndWord (z : Word) : Word :=
   ((unpairWord z).getD ([], [])).2
 
 @[simp] theorem fstWord_pairWord (x y : Word) : fstWord (pairWord x y) = x := by
-  simp [fstWord]
+  simp only [fstWord, unpairWord_pairWord, Option.getD_some]
 
 @[simp] theorem sndWord_pairWord (x y : Word) : sndWord (pairWord x y) = y := by
-  simp [sndWord]
+  simp only [sndWord, unpairWord_pairWord, Option.getD_some]
 
 theorem fstWord_length_le (z : Word) : (fstWord z).length ≤ z.length := by
   unfold fstWord unpairWord
   rcases hp : SATCertificate.parseUnary z with _ | ⟨n, rest⟩
-  · simp
+  · simp only [Option.getD_none, List.length_nil, Nat.zero_le]
   · have hz := SATCertificate.parseUnary_sound hp
     dsimp only
     split_ifs with hle
@@ -121,12 +120,12 @@ theorem fstWord_length_le (z : Word) : (fstWord z).length ≤ z.length := by
       have hrl : rest.length ≤ z.length := by
         rw [hz, List.length_append, SATCertificate.unary_length]; omega
       omega
-    · simp
+    · simp only [Option.getD_none, List.length_nil, Nat.zero_le]
 
 theorem sndWord_length_le (z : Word) : (sndWord z).length ≤ z.length := by
   unfold sndWord unpairWord
   rcases hp : SATCertificate.parseUnary z with _ | ⟨n, rest⟩
-  · simp
+  · simp only [Option.getD_none, List.length_nil, Nat.zero_le]
   · have hz := SATCertificate.parseUnary_sound hp
     dsimp only
     split_ifs with hle
@@ -134,7 +133,7 @@ theorem sndWord_length_le (z : Word) : (sndWord z).length ≤ z.length := by
       have hrl : rest.length ≤ z.length := by
         rw [hz, List.length_append, SATCertificate.unary_length]; omega
       omega
-    · simp
+    · simp only [Option.getD_none, List.length_nil, Nat.zero_le]
 
 /-- Tagged disjoint-sum encoding into `Word`. -/
 def tagLeft (x : Word) : Word := false :: x
@@ -152,13 +151,13 @@ theorem bitsToNat_natToBits (n : Nat) : bitsToNat (natToBits n) = n := by
   induction n using Nat.strongRecOn with
   | ind n ih =>
       cases n with
-      | zero => simp [natToBits, bitsToNat]
+      | zero => simp only [natToBits]; rfl
       | succ m =>
           have ih' := ih ((m + 1) / 2) (by omega)
           rw [natToBits, bitsToNat, ih']
           by_cases hm : (m + 1) % 2 = 1
-          · simp [hm]; omega
-          · simp [hm]; omega
+          · simp only [hm, decide_true, ↓reduceIte]; omega
+          · simp only [hm, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_zero]; omega
 
 /-- Explicit step-counted functional `Word → Word` language with lexical bindings,
 bounded bit iteration, universal bounded self-simulation, and step-counted `BinaryMachine`
@@ -279,203 +278,116 @@ def decodeExpr (xs : Word) : Option WordExpr :=
   | some (e, []) => some e
   | _ => none
 
-private theorem encodeExpr_length_pos : ∀ e : WordExpr, 1 ≤ (encodeExpr e).length := by
-  intro e; cases e <;> simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] <;> omega
+private theorem encodeExpr_length_pos (e : WordExpr) : 1 ≤ (encodeExpr e).length := by
+  cases e <;> simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] <;> omega
 
-theorem decodeExprAux_encodeExpr (e : WordExpr) :
-    ∀ {fuel : Nat} (rest : Word), (encodeExpr e).length ≤ fuel →
-      decodeExprAux fuel (encodeExpr e ++ rest) = some (e, rest) := by
-  induction e with
-  | var idx =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ _ => simp [encodeExpr, decodeExprAux, List.append_assoc]
-  | const w =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ _ =>
-          simp [encodeExpr, decodeExprAux, List.append_assoc, bind, Option.bind]
-  | consBit b e ih =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ fuel =>
-          have h1 : (encodeExpr e).length ≤ fuel := by
-            simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] at hf
-            clear * - hf; omega
-          simp only [encodeExpr, decodeExprAux, List.cons_append, List.nil_append, ih rest h1,
-            Option.map_some]
-  | headBit e ih =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ fuel =>
-          have h1 : (encodeExpr e).length ≤ fuel := by
-            simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] at hf
-            clear * - hf; omega
-          simp only [encodeExpr, decodeExprAux, List.cons_append, List.nil_append, ih rest h1,
-            Option.map_some]
-  | tailW e ih =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ fuel =>
-          have h1 : (encodeExpr e).length ≤ fuel := by
-            simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] at hf
-            clear * - hf; omega
-          simp only [encodeExpr, decodeExprAux, List.cons_append, List.nil_append, ih rest h1,
-            Option.map_some]
-  | isNil e ih =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ fuel =>
-          have h1 : (encodeExpr e).length ≤ fuel := by
-            simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] at hf
-            clear * - hf; omega
-          simp only [encodeExpr, decodeExprAux, List.cons_append, List.nil_append, ih rest h1,
-            Option.map_some]
-  | eqWord e₁ e₂ ih₁ ih₂ =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ fuel =>
-          simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] at hf
-          have h1 : (encodeExpr e₁).length ≤ fuel := by clear * - hf; omega
-          have h2 : (encodeExpr e₂).length ≤ fuel := by clear * - hf; omega
-          simp only [encodeExpr, decodeExprAux, List.cons_append, List.nil_append, List.append_assoc]
-          rw [ih₁ (encodeExpr e₂ ++ rest) h1]; dsimp only [bind, Option.bind]
-          rw [ih₂ rest h2]; rfl
-  | ite c t f ihc iht ihf =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ fuel =>
-          simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] at hf
-          have hc : (encodeExpr c).length ≤ fuel := by clear * - hf; omega
-          have ht : (encodeExpr t).length ≤ fuel := by clear * - hf; omega
-          have hf' : (encodeExpr f).length ≤ fuel := by clear * - hf; omega
-          simp only [encodeExpr, decodeExprAux, List.cons_append, List.nil_append, List.append_assoc]
-          rw [ihc (encodeExpr t ++ (encodeExpr f ++ rest)) hc]; dsimp only [bind, Option.bind]
-          rw [iht (encodeExpr f ++ rest) ht]; dsimp only [bind, Option.bind]
-          rw [ihf rest hf']; rfl
-  | letE v body ihv ihb =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ fuel =>
-          simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] at hf
-          have h1 : (encodeExpr v).length ≤ fuel := by clear * - hf; omega
-          have h2 : (encodeExpr body).length ≤ fuel := by clear * - hf; omega
-          simp only [encodeExpr, decodeExprAux, List.cons_append, List.nil_append, List.append_assoc]
-          rw [ihv (encodeExpr body ++ rest) h1]; dsimp only [bind, Option.bind]
-          rw [ihb rest h2]; rfl
-  | appendE e₁ e₂ ih₁ ih₂ =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ fuel =>
-          simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] at hf
-          have h1 : (encodeExpr e₁).length ≤ fuel := by clear * - hf; omega
-          have h2 : (encodeExpr e₂).length ≤ fuel := by clear * - hf; omega
-          simp only [encodeExpr, decodeExprAux, List.cons_append, List.nil_append, List.append_assoc]
-          rw [ih₁ (encodeExpr e₂ ++ rest) h1]; dsimp only [bind, Option.bind]
-          rw [ih₂ rest h2]; rfl
-  | pairE e₁ e₂ ih₁ ih₂ =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ fuel =>
-          simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] at hf
-          have h1 : (encodeExpr e₁).length ≤ fuel := by clear * - hf; omega
-          have h2 : (encodeExpr e₂).length ≤ fuel := by clear * - hf; omega
-          simp only [encodeExpr, decodeExprAux, List.cons_append, List.nil_append, List.append_assoc]
-          rw [ih₁ (encodeExpr e₂ ++ rest) h1]; dsimp only [bind, Option.bind]
-          rw [ih₂ rest h2]; rfl
-  | fstE e ih =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ fuel =>
-          have h1 : (encodeExpr e).length ≤ fuel := by
-            simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] at hf
-            clear * - hf; omega
-          simp only [encodeExpr, decodeExprAux, List.cons_append, List.nil_append, ih rest h1,
-            Option.map_some]
-  | sndE e ih =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ fuel =>
-          have h1 : (encodeExpr e).length ≤ fuel := by
-            simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] at hf
-            clear * - hf; omega
-          simp only [encodeExpr, decodeExprAux, List.cons_append, List.nil_append, ih rest h1,
-            Option.map_some]
-  | binLenE e ih =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ fuel =>
-          have h1 : (encodeExpr e).length ≤ fuel := by
-            simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] at hf
-            clear * - hf; omega
-          simp only [encodeExpr, decodeExprAux, List.cons_append, List.nil_append, ih rest h1,
-            Option.map_some]
-  | loopBits xs init step ihx ihi ihs =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ fuel =>
-          simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] at hf
-          have hx : (encodeExpr xs).length ≤ fuel := by clear * - hf; omega
-          have hi : (encodeExpr init).length ≤ fuel := by clear * - hf; omega
-          have hs : (encodeExpr step).length ≤ fuel := by clear * - hf; omega
-          simp only [encodeExpr, decodeExprAux, List.cons_append, List.nil_append, List.append_assoc]
-          rw [ihx (encodeExpr init ++ (encodeExpr step ++ rest)) hx]; dsimp only [bind, Option.bind]
-          rw [ihi (encodeExpr step ++ rest) hi]; dsimp only [bind, Option.bind]
-          rw [ihs rest hs]; rfl
-  | callBounded c a b ihc iha ihb =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ fuel =>
-          simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] at hf
-          have hc : (encodeExpr c).length ≤ fuel := by clear * - hf; omega
-          have ha : (encodeExpr a).length ≤ fuel := by clear * - hf; omega
-          have hb : (encodeExpr b).length ≤ fuel := by clear * - hf; omega
-          simp only [encodeExpr, decodeExprAux, List.cons_append, List.nil_append, List.append_assoc]
-          rw [ihc (encodeExpr a ++ (encodeExpr b ++ rest)) hc]; dsimp only [bind, Option.bind]
-          rw [iha (encodeExpr b ++ rest) ha]; dsimp only [bind, Option.bind]
-          rw [ihb rest hb]; rfl
-  | simBinary p a b ihp iha ihb =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ fuel =>
-          simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] at hf
-          have hp : (encodeExpr p).length ≤ fuel := by clear * - hf; omega
-          have ha : (encodeExpr a).length ≤ fuel := by clear * - hf; omega
-          have hb : (encodeExpr b).length ≤ fuel := by clear * - hf; omega
-          simp only [encodeExpr, decodeExprAux, List.cons_append, List.nil_append, List.append_assoc]
-          rw [ihp (encodeExpr a ++ (encodeExpr b ++ rest)) hp]; dsimp only [bind, Option.bind]
-          rw [iha (encodeExpr b ++ rest) ha]; dsimp only [bind, Option.bind]
-          rw [ihb rest hb]; rfl
-  | simZeroRAM p a b ihp iha ihb =>
-      intro fuel rest hf
-      cases fuel with
-      | zero => exact absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos _))
-      | succ fuel =>
-          simp only [encodeExpr, List.length_append, List.length_cons, List.length_nil] at hf
-          have hp : (encodeExpr p).length ≤ fuel := by clear * - hf; omega
-          have ha : (encodeExpr a).length ≤ fuel := by clear * - hf; omega
-          have hb : (encodeExpr b).length ≤ fuel := by clear * - hf; omega
-          simp only [encodeExpr, decodeExprAux, List.cons_append, List.nil_append, List.append_assoc]
-          rw [ihp (encodeExpr a ++ (encodeExpr b ++ rest)) hp]; dsimp only [bind, Option.bind]
-          rw [iha (encodeExpr b ++ rest) ha]; dsimp only [bind, Option.bind]
-          rw [ihb rest hb]; rfl
+private theorem le_of_pref_1 {k a f : Nat} (hk : 1 ≤ k) (h : k + a ≤ f + 1) : a ≤ f := by omega
+private theorem le_of_pref4_2 {a b f : Nat} (h : 4 + a + b ≤ f + 1) : a ≤ f ∧ b ≤ f := by omega
+private theorem le_of_pref_3 {k a b c f : Nat} (hk : 1 ≤ k) (h : k + a + b + c ≤ f + 1) :
+    a ≤ f ∧ b ≤ f ∧ c ≤ f := by omega
+
+private theorem decode_bin_step {fuel : Nat} {e₁ e₂ : WordExpr} {rest : Word}
+    (h1 : decodeExprAux fuel (encodeExpr e₁ ++ (encodeExpr e₂ ++ rest)) = some (e₁, encodeExpr e₂ ++ rest))
+    (h2 : decodeExprAux fuel (encodeExpr e₂ ++ rest) = some (e₂, rest))
+    (C : WordExpr → WordExpr → WordExpr) :
+    (do let p₁ ← decodeExprAux fuel (encodeExpr e₁ ++ encodeExpr e₂ ++ rest)
+        let p₂ ← decodeExprAux fuel p₁.2
+        pure (C p₁.1 p₂.1, p₂.2)) = some (C e₁ e₂, rest) := by
+  rw [List.append_assoc, h1]; dsimp only [bind, Option.bind]; rw [h2]; rfl
+
+private theorem decode_tern_step {fuel : Nat} {e₁ e₂ e₃ : WordExpr} {rest : Word}
+    (h1 : decodeExprAux fuel (encodeExpr e₁ ++ (encodeExpr e₂ ++ (encodeExpr e₃ ++ rest))) =
+      some (e₁, encodeExpr e₂ ++ (encodeExpr e₃ ++ rest)))
+    (h2 : decodeExprAux fuel (encodeExpr e₂ ++ (encodeExpr e₃ ++ rest)) = some (e₂, encodeExpr e₃ ++ rest))
+    (h3 : decodeExprAux fuel (encodeExpr e₃ ++ rest) = some (e₃, rest))
+    (C : WordExpr → WordExpr → WordExpr → WordExpr) :
+    (do let p₁ ← decodeExprAux fuel (encodeExpr e₁ ++ encodeExpr e₂ ++ encodeExpr e₃ ++ rest)
+        let p₂ ← decodeExprAux fuel p₁.2
+        let p₃ ← decodeExprAux fuel p₂.2
+        pure (C p₁.1 p₂.1 p₃.1, p₃.2)) = some (C e₁ e₂ e₃, rest) := by
+  rw [List.append_assoc, List.append_assoc, h1]; dsimp only [bind, Option.bind]
+  rw [h2]; dsimp only [bind, Option.bind]; rw [h3]; rfl
+
+private theorem decodeExprAux_encodeExpr_aux :
+    ∀ (e : WordExpr) (fuel : Nat) (rest : Word), (encodeExpr e).length ≤ fuel →
+      decodeExprAux fuel (encodeExpr e ++ rest) = some (e, rest)
+  | e, 0, _, hf => absurd hf (Nat.not_le_of_gt (encodeExpr_length_pos e))
+  | .var idx, _ + 1, _, _ => by
+      dsimp only [encodeExpr, List.cons_append, List.nil_append, decodeExprAux]
+      rw [SATCertificate.parseUnary_append]; rfl
+  | .const w, _ + 1, rest, _ => by
+      dsimp only [encodeExpr, List.cons_append, List.nil_append, decodeExprAux]
+      rw [List.append_assoc, SATCertificate.parseUnary_append]; dsimp only [bind, Option.bind, pure]
+      rw [List.length_append]; simp only [Nat.le_add_right, ↓reduceIte, List.take_left, List.drop_left]
+  | .consBit b e, fuel + 1, rest, hf => by
+      rw [encodeExpr, List.length_append] at hf
+      dsimp only [encodeExpr, List.cons_append, List.nil_append, decodeExprAux]
+      rw [decodeExprAux_encodeExpr_aux e fuel rest (le_of_pref_1 (Nat.succ_pos 4) hf)]; rfl
+  | .headBit e, fuel + 1, rest, hf => by
+      rw [encodeExpr, List.length_append] at hf
+      dsimp only [encodeExpr, List.cons_append, List.nil_append, decodeExprAux]
+      rw [decodeExprAux_encodeExpr_aux e fuel rest (le_of_pref_1 (Nat.succ_pos 3) hf)]; rfl
+  | .tailW e, fuel + 1, rest, hf => by
+      rw [encodeExpr, List.length_append] at hf
+      dsimp only [encodeExpr, List.cons_append, List.nil_append, decodeExprAux]
+      rw [decodeExprAux_encodeExpr_aux e fuel rest (le_of_pref_1 (Nat.succ_pos 3) hf)]; rfl
+  | .isNil e, fuel + 1, rest, hf => by
+      rw [encodeExpr, List.length_append] at hf
+      dsimp only [encodeExpr, List.cons_append, List.nil_append, decodeExprAux]
+      rw [decodeExprAux_encodeExpr_aux e fuel rest (le_of_pref_1 (Nat.succ_pos 3) hf)]; rfl
+  | .fstE e, fuel + 1, rest, hf => by
+      rw [encodeExpr, List.length_append] at hf
+      dsimp only [encodeExpr, List.cons_append, List.nil_append, decodeExprAux]
+      rw [decodeExprAux_encodeExpr_aux e fuel rest (le_of_pref_1 (Nat.succ_pos 3) hf)]; rfl
+  | .sndE e, fuel + 1, rest, hf => by
+      rw [encodeExpr, List.length_append] at hf
+      dsimp only [encodeExpr, List.cons_append, List.nil_append, decodeExprAux]
+      rw [decodeExprAux_encodeExpr_aux e fuel rest (le_of_pref_1 (Nat.succ_pos 3) hf)]; rfl
+  | .binLenE e, fuel + 1, rest, hf => by
+      rw [encodeExpr, List.length_append] at hf
+      dsimp only [encodeExpr, List.cons_append, List.nil_append, decodeExprAux]
+      rw [decodeExprAux_encodeExpr_aux e fuel rest (le_of_pref_1 (Nat.succ_pos 3) hf)]; rfl
+  | .eqWord e₁ e₂, fuel + 1, rest, hf => by
+      rw [encodeExpr, List.length_append, List.length_append] at hf
+      obtain ⟨h1, h2⟩ := le_of_pref4_2 hf
+      exact decode_bin_step (decodeExprAux_encodeExpr_aux e₁ fuel _ h1) (decodeExprAux_encodeExpr_aux e₂ fuel rest h2) .eqWord
+  | .letE e₁ e₂, fuel + 1, rest, hf => by
+      rw [encodeExpr, List.length_append, List.length_append] at hf
+      obtain ⟨h1, h2⟩ := le_of_pref4_2 hf
+      exact decode_bin_step (decodeExprAux_encodeExpr_aux e₁ fuel _ h1) (decodeExprAux_encodeExpr_aux e₂ fuel rest h2) .letE
+  | .appendE e₁ e₂, fuel + 1, rest, hf => by
+      rw [encodeExpr, List.length_append, List.length_append] at hf
+      obtain ⟨h1, h2⟩ := le_of_pref4_2 hf
+      exact decode_bin_step (decodeExprAux_encodeExpr_aux e₁ fuel _ h1) (decodeExprAux_encodeExpr_aux e₂ fuel rest h2) .appendE
+  | .pairE e₁ e₂, fuel + 1, rest, hf => by
+      rw [encodeExpr, List.length_append, List.length_append] at hf
+      obtain ⟨h1, h2⟩ := le_of_pref4_2 hf
+      exact decode_bin_step (decodeExprAux_encodeExpr_aux e₁ fuel _ h1) (decodeExprAux_encodeExpr_aux e₂ fuel rest h2) .pairE
+  | .ite e₁ e₂ e₃, fuel + 1, rest, hf => by
+      rw [encodeExpr, List.length_append, List.length_append, List.length_append] at hf
+      obtain ⟨h1, h2, h3⟩ := le_of_pref_3 (Nat.succ_pos 3) hf
+      exact decode_tern_step (decodeExprAux_encodeExpr_aux e₁ fuel _ h1) (decodeExprAux_encodeExpr_aux e₂ fuel _ h2) (decodeExprAux_encodeExpr_aux e₃ fuel rest h3) .ite
+  | .loopBits e₁ e₂ e₃, fuel + 1, rest, hf => by
+      rw [encodeExpr, List.length_append, List.length_append, List.length_append] at hf
+      obtain ⟨h1, h2, h3⟩ := le_of_pref_3 (Nat.succ_pos 3) hf
+      exact decode_tern_step (decodeExprAux_encodeExpr_aux e₁ fuel _ h1) (decodeExprAux_encodeExpr_aux e₂ fuel _ h2) (decodeExprAux_encodeExpr_aux e₃ fuel rest h3) .loopBits
+  | .callBounded e₁ e₂ e₃, fuel + 1, rest, hf => by
+      rw [encodeExpr, List.length_append, List.length_append, List.length_append] at hf
+      obtain ⟨h1, h2, h3⟩ := le_of_pref_3 (Nat.succ_pos 4) hf
+      exact decode_tern_step (decodeExprAux_encodeExpr_aux e₁ fuel _ h1) (decodeExprAux_encodeExpr_aux e₂ fuel _ h2) (decodeExprAux_encodeExpr_aux e₃ fuel rest h3) .callBounded
+  | .simBinary e₁ e₂ e₃, fuel + 1, rest, hf => by
+      rw [encodeExpr, List.length_append, List.length_append, List.length_append] at hf
+      obtain ⟨h1, h2, h3⟩ := le_of_pref_3 (Nat.succ_pos 5) hf
+      exact decode_tern_step (decodeExprAux_encodeExpr_aux e₁ fuel _ h1) (decodeExprAux_encodeExpr_aux e₂ fuel _ h2) (decodeExprAux_encodeExpr_aux e₃ fuel rest h3) .simBinary
+  | .simZeroRAM e₁ e₂ e₃, fuel + 1, rest, hf => by
+      rw [encodeExpr, List.length_append, List.length_append, List.length_append] at hf
+      obtain ⟨h1, h2, h3⟩ := le_of_pref_3 (Nat.succ_pos 5) hf
+      exact decode_tern_step (decodeExprAux_encodeExpr_aux e₁ fuel _ h1) (decodeExprAux_encodeExpr_aux e₂ fuel _ h2) (decodeExprAux_encodeExpr_aux e₃ fuel rest h3) .simZeroRAM
+
+theorem decodeExprAux_encodeExpr
+    (e : WordExpr) {fuel : Nat} (rest : Word) (hf : (encodeExpr e).length ≤ fuel) :
+    decodeExprAux fuel (encodeExpr e ++ rest) = some (e, rest) :=
+  decodeExprAux_encodeExpr_aux e fuel rest hf
 
 @[simp] theorem decodeExpr_encodeExpr (e : WordExpr) : decodeExpr (encodeExpr e) = some e := by
   unfold decodeExpr
@@ -673,259 +585,226 @@ def evalLoop (fuel : Nat) (env : List Word) (xs acc : Word) (step : WordExpr) : 
       | exact Or.inl (Nat.lt_succ_of_le (Nat.min_le_right _ _))
 end
 
+private theorem evalExpr_rem_un1 {op : Word → Word} (ev : Nat → Option (Word × Nat)) {fuel' r : Nat} {v : Word}
+    (h : (match ev fuel' with | none => none | some (v₁, r₁) => match r₁ with | 0 => none | r₁' + 1 => some (op v₁, r₁')) = some (v, r))
+    (ho : ∀ v₁ r₁, ev fuel' = some (v₁, r₁) → r₁ ≤ fuel' ∧ v₁.length ≤ fuel' - r₁)
+    (hop : ∀ w, (op w).length ≤ w.length + 1) :
+    r ≤ fuel' + 1 ∧ v.length ≤ fuel' + 1 - r := by
+  rcases he : ev fuel' with _ | ⟨v₁, _ | r₁'⟩ <;> rw [he] at h
+  · cases h
+  · cases h
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h
+    rcases h with ⟨rfl, rfl⟩
+    have ih := ho v₁ (r₁' + 1) he
+    have hlen := hop v₁
+    omega
+
+private theorem evalExpr_rem_un_cost {op : Word → Word} {cost : Word → Nat}
+    (ev : Nat → Option (Word × Nat)) {fuel' r : Nat} {v : Word}
+    (h : (match ev fuel' with | none => none | some (v₁, r₁) => if cost v₁ < r₁ then some (op v₁, r₁ - (cost v₁ + 1)) else none) = some (v, r))
+    (ho : ∀ v₁ r₁, ev fuel' = some (v₁, r₁) → r₁ ≤ fuel' ∧ v₁.length ≤ fuel' - r₁)
+    (hop : ∀ w, (op w).length ≤ cost w + 1) :
+    r ≤ fuel' + 1 ∧ v.length ≤ fuel' + 1 - r := by
+  rcases he : ev fuel' with _ | ⟨v₁, r₁⟩ <;> rw [he] at h
+  · cases h
+  · dsimp only at h; split_ifs at h with hlt
+    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    rcases h with ⟨rfl, rfl⟩
+    have ih := ho v₁ r₁ he
+    have hlen := hop v₁
+    omega
+
+private theorem evalExpr_rem_bin_cost {op : Word → Word → Word} {cost : Word → Word → Nat}
+    {fuel' r : Nat} {env : List Word} {e₁ e₂ : WordExpr} {v : Word}
+    (ho₁ : ∀ v₁ r₁, evalExpr fuel' env e₁ = some (v₁, r₁) → r₁ ≤ fuel' ∧ v₁.length ≤ fuel' - r₁)
+    (ho₂ : ∀ r₁ ≤ fuel', ∀ v₂ r₂, evalExpr r₁ env e₂ = some (v₂, r₂) → r₂ ≤ r₁ ∧ v₂.length ≤ r₁ - r₂)
+    (hop : ∀ v₁ v₂, (op v₁ v₂).length ≤ cost v₁ v₂ + 1)
+    (h : (match evalExpr fuel' env e₁ with
+      | none => none
+      | some (v₁, r₁) => match evalExpr (min r₁ fuel') env e₂ with
+        | none => none
+        | some (v₂, r₂) => if cost v₁ v₂ < r₂ then some (op v₁ v₂, r₂ - (cost v₁ v₂ + 1)) else none) = some (v, r)) :
+    r ≤ fuel' + 1 ∧ v.length ≤ fuel' + 1 - r := by
+  rcases he₁ : evalExpr fuel' env e₁ with _ | ⟨v₁, r₁⟩ <;> rw [he₁] at h
+  · cases h
+  · have ih₁ := ho₁ v₁ r₁ he₁
+    dsimp only at h; rw [Nat.min_eq_left ih₁.1] at h
+    rcases he₂ : evalExpr r₁ env e₂ with _ | ⟨v₂, r₂⟩ <;> rw [he₂] at h
+    · cases h
+    · have ih₂ := ho₂ r₁ ih₁.1 v₂ r₂ he₂
+      dsimp only at h; split_ifs at h with hlt
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      rcases h with ⟨rfl, rfl⟩
+      have hlen := hop v₁ v₂
+      omega
+
+private theorem evalExpr_rem_tern_cost {op : Word → Word → Word → Word} {cost : Word → Word → Word → Nat}
+    {fuel' r : Nat} {env : List Word} {e₁ e₂ e₃ : WordExpr} {v : Word}
+    (ho₁ : ∀ v₁ r₁, evalExpr fuel' env e₁ = some (v₁, r₁) → r₁ ≤ fuel' ∧ v₁.length ≤ fuel' - r₁)
+    (ho₂ : ∀ r₁ ≤ fuel', ∀ v₂ r₂, evalExpr r₁ env e₂ = some (v₂, r₂) → r₂ ≤ r₁ ∧ v₂.length ≤ r₁ - r₂)
+    (ho₃ : ∀ r₂ ≤ fuel', ∀ v₃ r₃, evalExpr r₂ env e₃ = some (v₃, r₃) → r₃ ≤ r₂ ∧ v₃.length ≤ r₂ - r₃)
+    (hop : ∀ v₁ v₂ v₃, (op v₁ v₂ v₃).length ≤ cost v₁ v₂ v₃ + 1)
+    (h : (match evalExpr fuel' env e₁ with
+      | none => none
+      | some (v₁, r₁) => match evalExpr (min r₁ fuel') env e₂ with
+        | none => none
+        | some (v₂, r₂) => match evalExpr (min r₂ fuel') env e₃ with
+          | none => none
+          | some (v₃, r₃) => if cost v₁ v₂ v₃ < r₃ then some (op v₁ v₂ v₃, r₃ - (cost v₁ v₂ v₃ + 1)) else none) = some (v, r)) :
+    r ≤ fuel' + 1 ∧ v.length ≤ fuel' + 1 - r := by
+  rcases he₁ : evalExpr fuel' env e₁ with _ | ⟨v₁, r₁⟩ <;> rw [he₁] at h
+  · cases h
+  · have ih₁ := ho₁ v₁ r₁ he₁
+    dsimp only at h; rw [Nat.min_eq_left ih₁.1] at h
+    rcases he₂ : evalExpr r₁ env e₂ with _ | ⟨v₂, r₂⟩ <;> rw [he₂] at h
+    · cases h
+    · have ih₂ := ho₂ r₁ ih₁.1 v₂ r₂ he₂
+      have hr₂ : r₂ ≤ fuel' := Nat.le_trans ih₂.1 ih₁.1
+      dsimp only at h; rw [Nat.min_eq_left hr₂] at h
+      rcases he₃ : evalExpr r₂ env e₃ with _ | ⟨v₃, r₃⟩ <;> rw [he₃] at h
+      · cases h
+      · have ih₃ := ho₃ r₂ hr₂ v₃ r₃ he₃
+        dsimp only at h; split_ifs at h with hlt
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨rfl, rfl⟩
+        have hlen := hop v₁ v₂ v₃
+        omega
+
+private theorem nat_lt_two_pow : ∀ n : Nat, n < 2 ^ n
+  | 0 => Nat.one_pos
+  | n + 1 => by have := nat_lt_two_pow n; rw [Nat.pow_succ]; omega
+
+private theorem nat_log2_le_self : ∀ n : Nat, Nat.log2 n ≤ n
+  | 0 => Nat.zero_le 0
+  | n + 1 => Nat.le_of_lt ((Nat.log2_lt (Nat.succ_ne_zero n)).mpr (nat_lt_two_pow (n + 1)))
+
 mutual
 theorem evalExpr_rem_and_len :
     ∀ (fuel : Nat) (env : List Word) (e : WordExpr) (v : Word) (r : Nat),
       evalExpr fuel env e = some (v, r) → r ≤ fuel ∧ v.length ≤ fuel - r
-  | 0, _, _, _, _, h => by simp [evalExpr] at h
+  | 0, _, _, _, _, h => by simp only [evalExpr, reduceCtorEq] at h
   | fuel' + 1, env, e, v, r, h => by
       cases e with
-      | var idx =>
-          simp only [evalExpr] at h
-          split_ifs at h with hle
-          injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp; omega
-      | const w =>
-          simp only [evalExpr] at h
-          split_ifs at h with hle
+      | var idx | const _ =>
+          simp only [evalExpr] at h; split_ifs at h with hle
           injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp; omega
       | consBit b e =>
           simp only [evalExpr] at h
-          rcases he : evalExpr fuel' env e with _ | ⟨v₁, r₁⟩
-          · simp [he] at h
-          · rw [he] at h; rcases r₁ with _ | r₁'
-            · simp at h
-            · simp only at h; injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-              have ih := evalExpr_rem_and_len fuel' env e v₁ (r₁' + 1) he
-              simp only [List.length_cons]; omega
+          exact evalExpr_rem_un1 (evalExpr · env e) h (evalExpr_rem_and_len fuel' env e)
+            (fun _ => Nat.le_refl _)
       | headBit e =>
           simp only [evalExpr] at h
-          rcases he : evalExpr fuel' env e with _ | ⟨v₁, r₁⟩
-          · simp [he] at h
-          · rw [he] at h; rcases r₁ with _ | r₁'
-            · simp at h
-            · simp only at h; injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-              have ih := evalExpr_rem_and_len fuel' env e v₁ (r₁' + 1) he
-              cases v₁ <;> simp <;> omega
+          exact evalExpr_rem_un1 (evalExpr · env e) h (evalExpr_rem_and_len fuel' env e)
+            (fun w => by cases w <;> simp only [List.length_nil, List.length_cons] <;> omega)
       | tailW e =>
           simp only [evalExpr] at h
-          rcases he : evalExpr fuel' env e with _ | ⟨v₁, r₁⟩
-          · simp [he] at h
-          · rw [he] at h; rcases r₁ with _ | r₁'
-            · simp at h
-            · simp only at h; injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-              have ih := evalExpr_rem_and_len fuel' env e v₁ (r₁' + 1) he
-              have htl : v₁.tail.length ≤ v₁.length := by cases v₁ <;> simp
-              omega
+          exact evalExpr_rem_un1 (evalExpr · env e) h (evalExpr_rem_and_len fuel' env e)
+            (fun w => by cases w <;> simp only [List.tail_nil, List.tail_cons, List.length_nil, List.length_cons] <;> omega)
       | isNil e =>
           simp only [evalExpr] at h
-          rcases he : evalExpr fuel' env e with _ | ⟨v₁, r₁⟩
-          · simp [he] at h
-          · rw [he] at h; rcases r₁ with _ | r₁'
-            · simp at h
-            · simp only at h; injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-              have ih := evalExpr_rem_and_len fuel' env e v₁ (r₁' + 1) he
-              simp only [List.length_cons, List.length_nil]; omega
+          exact evalExpr_rem_un1 (evalExpr · env e) h (evalExpr_rem_and_len fuel' env e)
+            (fun _ => by simp only [List.length_singleton]; omega)
       | eqWord e₁ e₂ =>
           simp only [evalExpr] at h
-          rcases he₁ : evalExpr fuel' env e₁ with _ | ⟨v₁, r₁⟩
-          · simp [he₁] at h
-          · have ih₁ := evalExpr_rem_and_len fuel' env e₁ v₁ r₁ he₁
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left ih₁.1
-            rw [he₁] at h; dsimp only at h; rw [hm₁] at h
-            rcases he₂ : evalExpr r₁ env e₂ with _ | ⟨v₂, r₂⟩
-            · simp [he₂] at h
-            · have ih₂ := evalExpr_rem_and_len r₁ env e₂ v₂ r₂ he₂
-              rw [he₂] at h; dsimp only at h
-              split_ifs at h with hlt
-              injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-              simp only [List.length_cons, List.length_nil]; omega
+          exact evalExpr_rem_bin_cost (evalExpr_rem_and_len fuel' env e₁)
+            (fun r₁ _ => evalExpr_rem_and_len r₁ env e₂)
+            (fun _ _ => by simp only [List.length_singleton]; omega) h
       | ite c t f =>
           simp only [evalExpr] at h
           rcases hc : evalExpr fuel' env c with _ | ⟨vc, r₁⟩
-          · simp [hc] at h
+          · simp only [hc, reduceCtorEq] at h
           · have ihc := evalExpr_rem_and_len fuel' env c vc r₁ hc
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left ihc.1
-            rw [hc] at h; dsimp only at h; rw [hm₁] at h
+            rw [hc] at h; dsimp only at h; rw [Nat.min_eq_left ihc.1] at h
             split_ifs at h
             · have iht := evalExpr_rem_and_len r₁ env t v r h; omega
             · have ihf := evalExpr_rem_and_len r₁ env f v r h; omega
       | letE e₁ e₂ =>
           simp only [evalExpr] at h
           rcases he₁ : evalExpr fuel' env e₁ with _ | ⟨v₁, r₁⟩
-          · simp [he₁] at h
-          · have ih₁ := evalExpr_rem_and_len fuel' env e₁ v₁ r₁ he₁
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left ih₁.1
-            rw [he₁] at h; dsimp only at h; rw [hm₁] at h
-            have ih₂ := evalExpr_rem_and_len r₁ (v₁ :: env) e₂ v r h
-            omega
-      | appendE e₁ e₂ =>
-          simp only [evalExpr] at h
-          rcases he₁ : evalExpr fuel' env e₁ with _ | ⟨v₁, r₁⟩
-          · simp [he₁] at h
-          · have ih₁ := evalExpr_rem_and_len fuel' env e₁ v₁ r₁ he₁
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left ih₁.1
-            rw [he₁] at h; dsimp only at h; rw [hm₁] at h
-            rcases he₂ : evalExpr r₁ env e₂ with _ | ⟨v₂, r₂⟩
-            · simp [he₂] at h
-            · have ih₂ := evalExpr_rem_and_len r₁ env e₂ v₂ r₂ he₂
-              rw [he₂] at h; dsimp only at h
-              split_ifs at h with hlt
-              injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-              simp only [List.length_append]; omega
-      | pairE e₁ e₂ =>
-          simp only [evalExpr] at h
-          rcases he₁ : evalExpr fuel' env e₁ with _ | ⟨v₁, r₁⟩
           · simp only [he₁, reduceCtorEq] at h
           · have ih₁ := evalExpr_rem_and_len fuel' env e₁ v₁ r₁ he₁
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left ih₁.1
-            rw [he₁] at h; dsimp only at h; rw [hm₁] at h
-            rcases he₂ : evalExpr r₁ env e₂ with _ | ⟨v₂, r₂⟩
-            · simp only [he₂, reduceCtorEq] at h
-            · have ih₂ := evalExpr_rem_and_len r₁ env e₂ v₂ r₂ he₂
-              rw [he₂] at h; dsimp only at h
-              split_ifs at h with hlt
-              injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-              rw [pairWord_length]; omega
+            rw [he₁] at h; dsimp only at h; rw [Nat.min_eq_left ih₁.1] at h
+            have ih₂ := evalExpr_rem_and_len r₁ (v₁ :: env) e₂ v r h; omega
+      | appendE e₁ e₂ =>
+          simp only [evalExpr] at h
+          exact evalExpr_rem_bin_cost (evalExpr_rem_and_len fuel' env e₁)
+            (fun r₁ _ => evalExpr_rem_and_len r₁ env e₂)
+            (fun v₁ v₂ => by simp only [List.length_append]; omega) h
+      | pairE e₁ e₂ =>
+          simp only [evalExpr] at h
+          exact evalExpr_rem_bin_cost (evalExpr_rem_and_len fuel' env e₁)
+            (fun r₁ _ => evalExpr_rem_and_len r₁ env e₂)
+            (fun v₁ v₂ => pairWord_length v₁ v₂ ▸ Nat.le_refl _) h
       | fstE e =>
           simp only [evalExpr] at h
-          rcases he : evalExpr fuel' env e with _ | ⟨v₁, r₁⟩
-          · simp only [he, reduceCtorEq] at h
-          · have ih := evalExpr_rem_and_len fuel' env e v₁ r₁ he
-            rw [he] at h; dsimp only at h
-            split_ifs at h with hlt
-            injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-            have hle := fstWord_length_le v₁; omega
+          exact evalExpr_rem_un_cost (evalExpr · env e) h (evalExpr_rem_and_len fuel' env e)
+            (fun w => Nat.le_trans (fstWord_length_le w) (Nat.le_succ _))
       | sndE e =>
           simp only [evalExpr] at h
-          rcases he : evalExpr fuel' env e with _ | ⟨v₁, r₁⟩
-          · simp only [he, reduceCtorEq] at h
-          · have ih := evalExpr_rem_and_len fuel' env e v₁ r₁ he
-            rw [he] at h; dsimp only at h
-            split_ifs at h with hlt
-            injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-            have hle := sndWord_length_le v₁; omega
+          exact evalExpr_rem_un_cost (evalExpr · env e) h (evalExpr_rem_and_len fuel' env e)
+            (fun w => Nat.le_trans (sndWord_length_le w) (Nat.le_succ _))
       | binLenE e =>
           simp only [evalExpr] at h
-          rcases he : evalExpr fuel' env e with _ | ⟨v₁, r₁⟩
-          · simp only [he, reduceCtorEq] at h
-          · have ih := evalExpr_rem_and_len fuel' env e v₁ r₁ he
-            rw [he] at h; dsimp only at h
-            split_ifs at h with hlt
-            injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-            have hlog : (natToBits v₁.length).length ≤ Nat.log2 v₁.length + 1 :=
-              natToBits_length_le v₁.length
-            have hlog_le : Nat.log2 v₁.length ≤ v₁.length := by
-              cases hvn : v₁.length with
-              | zero => simp
-              | succ m =>
-                  have hlt2 : Nat.log2 (m + 1) < m + 1 :=
-                    Nat.log2_lt (by omega) |>.mpr (by
-                      clear hlog hlt ih he hp
-                      induction m + 1 with
-                      | zero => omega
-                      | succ k ihk =>
-                          rcases k with _ | k'
-                          · decide
-                          · have := @ihk; rw [Nat.pow_succ]; omega)
-                  omega
-            omega
+          refine evalExpr_rem_un_cost (evalExpr · env e) h (evalExpr_rem_and_len fuel' env e) (fun v₁ => ?_)
+          have hlog := natToBits_length_le v₁.length
+          have hlog_le := nat_log2_le_self v₁.length
+          omega
       | loopBits xs init step =>
           simp only [evalExpr] at h
           rcases hxs : evalExpr fuel' env xs with _ | ⟨vxs, r₁⟩
           · simp only [hxs, reduceCtorEq] at h
           · have ihx := evalExpr_rem_and_len fuel' env xs vxs r₁ hxs
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left ihx.1
-            rw [hxs] at h; dsimp only at h; rw [hm₁] at h
+            rw [hxs] at h; dsimp only at h; rw [Nat.min_eq_left ihx.1] at h
             rcases hi : evalExpr r₁ env init with _ | ⟨vacc, r₂⟩
             · simp only [hi, reduceCtorEq] at h
             · have ihi := evalExpr_rem_and_len r₁ env init vacc r₂ hi
-              have hm₂ : min r₂ fuel' = r₂ := Nat.min_eq_left (Nat.le_trans ihi.1 ihx.1)
-              rw [hi] at h; dsimp only at h; rw [hm₂] at h
-              have ihl := evalLoop_rem_and_len r₂ env vxs vacc step v r h
-              omega
+              rw [hi] at h; dsimp only at h; rw [Nat.min_eq_left (Nat.le_trans ihi.1 ihx.1)] at h
+              have ihl := evalLoop_rem_and_len r₂ env vxs vacc step v r h; omega
       | callBounded codeE argE budgetE =>
           simp only [evalExpr] at h
           rcases hc : evalExpr fuel' env codeE with _ | ⟨code, r₁⟩
           · simp only [hc, reduceCtorEq] at h
           · have ihc := evalExpr_rem_and_len fuel' env codeE code r₁ hc
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left ihc.1
-            rw [hc] at h; dsimp only at h; rw [hm₁] at h
+            rw [hc] at h; dsimp only at h; rw [Nat.min_eq_left ihc.1] at h
             rcases ha : evalExpr r₁ env argE with _ | ⟨arg, r₂⟩
             · simp only [ha, reduceCtorEq] at h
             · have iha := evalExpr_rem_and_len r₁ env argE arg r₂ ha
-              have hm₂ : min r₂ fuel' = r₂ := Nat.min_eq_left (Nat.le_trans iha.1 ihc.1)
-              rw [ha] at h; dsimp only at h; rw [hm₂] at h
+              rw [ha] at h; dsimp only at h; rw [Nat.min_eq_left (Nat.le_trans iha.1 ihc.1)] at h
               rcases hb : evalExpr r₂ env budgetE with _ | ⟨bud, r₃⟩
               · simp only [hb, reduceCtorEq] at h
               · have ihb := evalExpr_rem_and_len r₂ env budgetE bud r₃ hb
-                have hm₃ : min r₃ fuel' = r₃ :=
-                  Nat.min_eq_left (Nat.le_trans ihb.1 (Nat.le_trans iha.1 ihc.1))
-                rw [hb] at h; dsimp only at h; rw [hm₃] at h
+                have hr₃_le : r₃ ≤ fuel' := Nat.le_trans ihb.1 (Nat.le_trans iha.1 ihc.1)
+                rw [hb] at h; dsimp only at h; rw [Nat.min_eq_left hr₃_le] at h
                 split_ifs at h with hlt
                 injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-                have hsub :
-                    (match decodeExpr code with
-                      | none => []
-                      | some prog =>
-                          match evalExpr bud.length [arg] prog with
-                          | none => []
-                          | some (out, _) => out).length ≤ bud.length := by
+                have hsub : (match decodeExpr code with
+                    | none => []
+                    | some prog => match evalExpr bud.length [arg] prog with | none => [] | some (out, _) => out).length ≤ bud.length := by
                   cases decodeExpr code with
-                  | none => simp
+                  | none => exact Nat.zero_le _
                   | some prog =>
                       rcases hs : evalExpr bud.length [arg] prog with _ | ⟨out, r_out⟩
                       · simp only [hs, List.length_nil, Nat.zero_le]
-                      · have ihs := evalExpr_rem_and_len bud.length [arg] prog out r_out hs
-                        simp only [hs]; omega
-                have hr₃_le : r₃ ≤ fuel' := Nat.le_trans ihb.1 (Nat.le_trans iha.1 ihc.1)
-                have hrem_le : r₃ - (bud.length + code.length + 1) ≤ fuel' + 1 := by omega
-                have hlen_le : bud.length ≤ fuel' + 1 - (r₃ - (bud.length + code.length + 1)) := by omega
-                exact ⟨hrem_le, Nat.le_trans hsub hlen_le⟩
+                      · have ihs := evalExpr_rem_and_len bud.length [arg] prog out r_out hs; simp only [hs]; omega
+                exact ⟨by omega, Nat.le_trans hsub (by omega)⟩
       | simBinary progE argE budgetE =>
           simp only [evalExpr] at h
-          rcases hp : evalExpr fuel' env progE with _ | ⟨pw, r₁⟩
-          · simp only [hp, reduceCtorEq] at h
-          · have ihp := evalExpr_rem_and_len fuel' env progE pw r₁ hp
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left ihp.1
-            rw [hp] at h; dsimp only at h; rw [hm₁] at h
-            rcases ha : evalExpr r₁ env argE with _ | ⟨arg, r₂⟩
-            · simp only [ha, reduceCtorEq] at h
-            · have iha := evalExpr_rem_and_len r₁ env argE arg r₂ ha
-              have hm₂ : min r₂ fuel' = r₂ := Nat.min_eq_left (Nat.le_trans iha.1 ihp.1)
-              rw [ha] at h; dsimp only at h; rw [hm₂] at h
-              rcases hb : evalExpr r₂ env budgetE with _ | ⟨bud, r₃⟩
-              · simp only [hb, reduceCtorEq] at h
-              · have ihb := evalExpr_rem_and_len r₂ env budgetE bud r₃ hb
-                rw [hb] at h; dsimp only at h
-                split_ifs at h with hlt
-                injection h with hpr; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hpr
-                have hlen : (match BinaryMachine.evaluate (BinaryMachine.decodeProgram (bitsToNat pw)) arg bud.length with
-                    | none => []
-                    | some outb => [outb]).length ≤ 1 := by
-                  cases BinaryMachine.evaluate (BinaryMachine.decodeProgram (bitsToNat pw)) arg bud.length <;> simp
-                have hr₃_le : r₃ ≤ fuel' := Nat.le_trans ihb.1 (Nat.le_trans iha.1 ihp.1)
-                have hrem_le : r₃ - (bud.length + pw.length + arg.length + 1) ≤ fuel' + 1 := by omega
-                have hlen_le : 1 ≤ fuel' + 1 - (r₃ - (bud.length + pw.length + arg.length + 1)) := by omega
-                exact ⟨hrem_le, Nat.le_trans hlen hlen_le⟩
+          refine evalExpr_rem_tern_cost (evalExpr_rem_and_len fuel' env progE)
+            (fun r₁ _ => evalExpr_rem_and_len r₁ env argE)
+            (fun r₂ _ => evalExpr_rem_and_len r₂ env budgetE) (fun pw arg bud => ?_) h
+          have hlen : (match BinaryMachine.evaluate (BinaryMachine.decodeProgram (bitsToNat pw)) arg bud.length with
+              | none => []
+              | some outb => [outb]).length ≤ 1 := by
+            cases BinaryMachine.evaluate (BinaryMachine.decodeProgram (bitsToNat pw)) arg bud.length <;>
+              simp only [List.length_nil, List.length_singleton, Nat.zero_le, Nat.le_refl]
+          exact le_trans hlen (by omega)
       | simZeroRAM progE argE budgetE =>
           simp only [evalExpr] at h
-          rcases hp : evalExpr fuel' env progE with _ | ⟨pw, r₁⟩
-          · simp only [hp, reduceCtorEq] at h
-          · have ihp := evalExpr_rem_and_len fuel' env progE pw r₁ hp
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left ihp.1
-            rw [hp] at h; dsimp only at h; rw [hm₁] at h
-            rcases ha : evalExpr r₁ env argE with _ | ⟨arg, r₂⟩
-            · simp only [ha, reduceCtorEq] at h
-            · have iha := evalExpr_rem_and_len r₁ env argE arg r₂ ha
-              have hm₂ : min r₂ fuel' = r₂ := Nat.min_eq_left (Nat.le_trans iha.1 ihp.1)
-              rw [ha] at h; dsimp only at h; rw [hm₂] at h
-              rcases hb : evalExpr r₂ env budgetE with _ | ⟨bud, r₃⟩
-              · simp only [hb, reduceCtorEq] at h
-              · have ihb := evalExpr_rem_and_len r₂ env budgetE bud r₃ hb
-                rw [hb] at h; dsimp only at h
-                split_ifs at h with hlt
-                injection h with hpr; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hpr
-                omega
+          refine evalExpr_rem_tern_cost (evalExpr_rem_and_len fuel' env progE)
+            (fun r₁ _ => evalExpr_rem_and_len r₁ env argE)
+            (fun r₂ _ => evalExpr_rem_and_len r₂ env budgetE) (fun pw arg bud => ?_) h
+          have : 1 = 1 := rfl
+          omega
   termination_by fuel _ _ _ _ => (fuel, 1)
   decreasing_by
     all_goals
@@ -940,11 +819,11 @@ theorem evalLoop_rem_and_len :
   | fuel, _, [], acc, _, v, r, h => by
       simp only [evalLoop, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h; omega
-  | 0, _, _ :: _, _, _, _, _, h => by simp [evalLoop] at h
+  | 0, _, _ :: _, _, _, _, _, h => by simp only [evalLoop, reduceCtorEq] at h
   | fuel' + 1, env, b :: bs, acc, step, v, r, h => by
       simp only [evalLoop] at h
       rcases hs : evalExpr fuel' ([b] :: acc :: env) step with _ | ⟨acc', r₁⟩
-      · simp [hs] at h
+      · simp only [hs, reduceCtorEq] at h
       · have ihs := evalExpr_rem_and_len fuel' ([b] :: acc :: env) step acc' r₁ hs
         have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left ihs.1
         rw [hs] at h; dsimp only at h; rw [hm₁] at h
@@ -963,264 +842,249 @@ theorem evalExpr_rem_le {fuel : Nat} {env : List Word} {e : WordExpr} {v : Word}
     (h : evalExpr fuel env e = some (v, r)) : r ≤ fuel :=
   (evalExpr_rem_and_len fuel env e v r h).1
 
+private theorem evalExpr_const_of {fuel : Nat} {env : List Word} {w : Word}
+    (hle : w.length + 1 ≤ fuel) :
+    evalExpr fuel env (.const w) = some (w, fuel - 1 - w.length) := by
+  rcases fuel with _ | f'
+  · cases hle
+  · have hle' : w.length ≤ f' := Nat.le_of_succ_le_succ hle
+    simp only [evalExpr, hle', ↓reduceIte]; rfl
+
+private theorem evalExpr_var_of {fuel : Nat} {env : List Word} {i : Nat} {v : Word}
+    (hv : env[i]?.getD [] = v) (hle : v.length + 1 ≤ fuel) :
+    evalExpr fuel env (.var i) = some (v, fuel - 1 - v.length) := by
+  rcases fuel with _ | f'
+  · cases hle
+  · have hle' : v.length ≤ f' := Nat.le_of_succ_le_succ hle
+    simp only [evalExpr, hv, hle', ↓reduceIte]; rfl
+
+private theorem evalExpr_fstE_of {fuel : Nat} {env : List Word} {e : WordExpr} {v : Word} {r : Nat}
+    (hf : 1 ≤ fuel) (he : evalExpr (fuel - 1) env e = some (v, r)) (hlt : v.length < r) :
+    evalExpr fuel env (.fstE e) = some (fstWord v, r - (v.length + 1)) := by
+  rcases fuel with _ | f'
+  · cases hf
+  · rw [Nat.add_sub_cancel] at he; simp only [evalExpr, he, hlt, ↓reduceIte]
+
+private theorem evalExpr_sndE_of {fuel : Nat} {env : List Word} {e : WordExpr} {v : Word} {r : Nat}
+    (hf : 1 ≤ fuel) (he : evalExpr (fuel - 1) env e = some (v, r)) (hlt : v.length < r) :
+    evalExpr fuel env (.sndE e) = some (sndWord v, r - (v.length + 1)) := by
+  rcases fuel with _ | f'
+  · cases hf
+  · rw [Nat.add_sub_cancel] at he; simp only [evalExpr, he, hlt, ↓reduceIte]
+
+private theorem evalExpr_pairE_of {fuel : Nat} {env : List Word} {e₁ e₂ : WordExpr}
+    {v₁ v₂ : Word} {r₁ r₂ : Nat} (hf : 1 ≤ fuel)
+    (h₁ : evalExpr (fuel - 1) env e₁ = some (v₁, r₁))
+    (h₂ : evalExpr r₁ env e₂ = some (v₂, r₂)) (hlt : 2 * v₁.length + v₂.length < r₂) :
+    evalExpr fuel env (.pairE e₁ e₂) = some (pairWord v₁ v₂, r₂ - (2 * v₁.length + v₂.length + 1)) := by
+  rcases fuel with _ | f'
+  · cases hf
+  · rw [Nat.add_sub_cancel] at h₁
+    simp only [evalExpr, h₁, Nat.min_eq_left (evalExpr_rem_le h₁), h₂, hlt, ↓reduceIte]
+
+private theorem evalExpr_letE_of {fuel : Nat} {env : List Word} {e₁ e₂ : WordExpr}
+    {v₁ : Word} {r₁ : Nat} (hf : 1 ≤ fuel)
+    (h₁ : evalExpr (fuel - 1) env e₁ = some (v₁, r₁)) :
+    evalExpr fuel env (.letE e₁ e₂) = evalExpr r₁ (v₁ :: env) e₂ := by
+  rcases fuel with _ | f'
+  · cases hf
+  · rw [Nat.add_sub_cancel] at h₁
+    simp only [evalExpr, h₁, Nat.min_eq_left (evalExpr_rem_le h₁)]
+
+private theorem evalExpr_ite_of {fuel : Nat} {env : List Word} {c t f : WordExpr}
+    {vc : Word} {r₁ : Nat} (hf : 1 ≤ fuel)
+    (hc : evalExpr (fuel - 1) env c = some (vc, r₁)) :
+    evalExpr fuel env (.ite c t f) =
+      if vc.head? == some true then evalExpr r₁ env t else evalExpr r₁ env f := by
+  rcases fuel with _ | f'
+  · cases hf
+  · rw [Nat.add_sub_cancel] at hc
+    simp only [evalExpr, hc, Nat.min_eq_left (evalExpr_rem_le hc)]
+
 theorem evalExpr_length_le {fuel : Nat} {env : List Word} {e : WordExpr} {v : Word} {r : Nat}
     (h : evalExpr fuel env e = some (v, r)) : v.length ≤ fuel - r :=
   (evalExpr_rem_and_len fuel env e v r h).2
+
+private theorem evalExpr_add_un1 {op : Word → Word} (ev : Nat → Option (Word × Nat)) {fuel' r k : Nat} {v : Word}
+    (h : (match ev fuel' with | none => none | some (v₁, r₁) => match r₁ with | 0 => none | r₁' + 1 => some (op v₁, r₁')) = some (v, r))
+    (ho : ∀ v₁ r₁, ev fuel' = some (v₁, r₁) → ev (fuel' + k) = some (v₁, r₁ + k)) :
+    (match ev (fuel' + k) with | none => none | some (v₁, r₁) => match r₁ with | 0 => none | r₁' + 1 => some (op v₁, r₁')) = some (v, r + k) := by
+  rcases he : ev fuel' with _ | ⟨v₁, _ | r₁'⟩ <;> rw [he] at h
+  · cases h
+  · cases h
+  · rw [ho v₁ (r₁' + 1) he]
+    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    rcases h with ⟨rfl, rfl⟩
+    rw [show r₁' + 1 + k = (r₁' + k) + 1 by omega]
+
+private theorem evalExpr_add_un_cost {op : Word → Word} {cost : Word → Nat}
+    (ev : Nat → Option (Word × Nat)) {fuel' r k : Nat} {v : Word}
+    (h : (match ev fuel' with | none => none | some (v₁, r₁) => if cost v₁ < r₁ then some (op v₁, r₁ - (cost v₁ + 1)) else none) = some (v, r))
+    (ho : ∀ v₁ r₁, ev fuel' = some (v₁, r₁) → ev (fuel' + k) = some (v₁, r₁ + k)) :
+    (match ev (fuel' + k) with | none => none | some (v₁, r₁) => if cost v₁ < r₁ then some (op v₁, r₁ - (cost v₁ + 1)) else none) = some (v, r + k) := by
+  rcases he : ev fuel' with _ | ⟨v₁, r₁⟩ <;> rw [he] at h
+  · cases h
+  · dsimp only at h; split_ifs at h with hlt
+    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    rcases h with ⟨rfl, rfl⟩
+    rw [ho v₁ r₁ he]; dsimp only
+    have hlt' : cost v₁ < r₁ + k := by omega
+    simp only [hlt', ↓reduceIte, Option.some.injEq, Prod.mk.injEq, true_and]; omega
+
+private theorem evalExpr_add_bin_cost {op : Word → Word → Word} {cost : Word → Word → Nat}
+    {fuel' r k : Nat} {env : List Word} {e₁ e₂ : WordExpr} {v : Word}
+    (ho₁ : ∀ v₁ r₁, evalExpr fuel' env e₁ = some (v₁, r₁) → evalExpr (fuel' + k) env e₁ = some (v₁, r₁ + k))
+    (ho₂ : ∀ r₁ ≤ fuel', ∀ v₂ r₂, evalExpr r₁ env e₂ = some (v₂, r₂) → evalExpr (r₁ + k) env e₂ = some (v₂, r₂ + k))
+    (h : (match evalExpr fuel' env e₁ with
+      | none => none
+      | some (v₁, r₁) => match evalExpr (min r₁ fuel') env e₂ with
+        | none => none
+        | some (v₂, r₂) => if cost v₁ v₂ < r₂ then some (op v₁ v₂, r₂ - (cost v₁ v₂ + 1)) else none) = some (v, r)) :
+    (match evalExpr (fuel' + k) env e₁ with
+      | none => none
+      | some (v₁, r₁) => match evalExpr (min r₁ (fuel' + k)) env e₂ with
+        | none => none
+        | some (v₂, r₂) => if cost v₁ v₂ < r₂ then some (op v₁ v₂, r₂ - (cost v₁ v₂ + 1)) else none) = some (v, r + k) := by
+  rcases he₁ : evalExpr fuel' env e₁ with _ | ⟨v₁, r₁⟩ <;> rw [he₁] at h
+  · cases h
+  · have hr₁ := evalExpr_rem_le he₁
+    dsimp only at h; rw [Nat.min_eq_left hr₁] at h
+    rw [ho₁ v₁ r₁ he₁]; dsimp only; rw [Nat.min_eq_left (by omega : r₁ + k ≤ fuel' + k)]
+    rcases he₂ : evalExpr r₁ env e₂ with _ | ⟨v₂, r₂⟩ <;> rw [he₂] at h
+    · cases h
+    · rw [ho₂ r₁ hr₁ v₂ r₂ he₂]; dsimp only at h ⊢
+      split_ifs at h with hlt
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      rcases h with ⟨rfl, rfl⟩
+      have hlt' : cost v₁ v₂ < r₂ + k := by omega
+      simp only [hlt', ↓reduceIte, Option.some.injEq, Prod.mk.injEq, true_and]; omega
+
+private theorem evalExpr_add_tern_cost {op : Word → Word → Word → Word} {cost : Word → Word → Word → Nat}
+    {fuel' r k : Nat} {env : List Word} {e₁ e₂ e₃ : WordExpr} {v : Word}
+    (ho₁ : ∀ v₁ r₁, evalExpr fuel' env e₁ = some (v₁, r₁) → evalExpr (fuel' + k) env e₁ = some (v₁, r₁ + k))
+    (ho₂ : ∀ r₁ ≤ fuel', ∀ v₂ r₂, evalExpr r₁ env e₂ = some (v₂, r₂) → evalExpr (r₁ + k) env e₂ = some (v₂, r₂ + k))
+    (ho₃ : ∀ r₂ ≤ fuel', ∀ v₃ r₃, evalExpr r₂ env e₃ = some (v₃, r₃) → evalExpr (r₂ + k) env e₃ = some (v₃, r₃ + k))
+    (h : (match evalExpr fuel' env e₁ with
+      | none => none
+      | some (v₁, r₁) => match evalExpr (min r₁ fuel') env e₂ with
+        | none => none
+        | some (v₂, r₂) => match evalExpr (min r₂ fuel') env e₃ with
+          | none => none
+          | some (v₃, r₃) => if cost v₁ v₂ v₃ < r₃ then some (op v₁ v₂ v₃, r₃ - (cost v₁ v₂ v₃ + 1)) else none) = some (v, r)) :
+    (match evalExpr (fuel' + k) env e₁ with
+      | none => none
+      | some (v₁, r₁) => match evalExpr (min r₁ (fuel' + k)) env e₂ with
+        | none => none
+        | some (v₂, r₂) => match evalExpr (min r₂ (fuel' + k)) env e₃ with
+          | none => none
+          | some (v₃, r₃) => if cost v₁ v₂ v₃ < r₃ then some (op v₁ v₂ v₃, r₃ - (cost v₁ v₂ v₃ + 1)) else none) = some (v, r + k) := by
+  rcases he₁ : evalExpr fuel' env e₁ with _ | ⟨v₁, r₁⟩ <;> rw [he₁] at h
+  · cases h
+  · have hr₁ := evalExpr_rem_le he₁
+    dsimp only at h; rw [Nat.min_eq_left hr₁] at h
+    rw [ho₁ v₁ r₁ he₁]; dsimp only; rw [Nat.min_eq_left (by omega : r₁ + k ≤ fuel' + k)]
+    rcases he₂ : evalExpr r₁ env e₂ with _ | ⟨v₂, r₂⟩ <;> rw [he₂] at h
+    · cases h
+    · have hr₂ := Nat.le_trans (evalExpr_rem_le he₂) hr₁
+      dsimp only at h; rw [Nat.min_eq_left hr₂] at h
+      rw [ho₂ r₁ hr₁ v₂ r₂ he₂]; dsimp only; rw [Nat.min_eq_left (by omega : r₂ + k ≤ fuel' + k)]
+      rcases he₃ : evalExpr r₂ env e₃ with _ | ⟨v₃, r₃⟩ <;> rw [he₃] at h
+      · cases h
+      · rw [ho₃ r₂ hr₂ v₃ r₃ he₃]; dsimp only at h ⊢
+        split_ifs at h with hlt
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨rfl, rfl⟩
+        have hlt' : cost v₁ v₂ v₃ < r₃ + k := by omega
+        simp only [hlt', ↓reduceIte, Option.some.injEq, Prod.mk.injEq, true_and]; omega
 
 mutual
 theorem evalExpr_add_fuel :
     ∀ (fuel : Nat) (env : List Word) (e : WordExpr) (v : Word) (r k : Nat),
       evalExpr fuel env e = some (v, r) → evalExpr (fuel + k) env e = some (v, r + k)
-  | 0, _, _, _, _, _, h => by simp [evalExpr] at h
+  | 0, _, _, _, _, _, h => by simp only [evalExpr, reduceCtorEq] at h
   | fuel' + 1, env, e, v, r, k, h => by
       rw [show (fuel' + 1) + k = (fuel' + k) + 1 by omega]
       cases e with
-      | var idx =>
-          simp only [evalExpr] at h ⊢
-          split_ifs at h with hle
+      | var _ | const _ =>
+          simp only [evalExpr] at h ⊢; split_ifs at h with hle
           injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-          have hle' : (env[idx]?.getD []).length ≤ fuel' + k := by omega
-          simp only [hle', ↓reduceIte, Option.some.injEq, Prod.mk.injEq, true_and]; omega
-      | const w =>
+          split_ifs
+          · simp only [Option.some.injEq, Prod.mk.injEq, true_and]; omega
+          · omega
+      | consBit _ e | headBit e | tailW e | isNil e =>
           simp only [evalExpr] at h ⊢
-          split_ifs at h with hle
-          injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-          have hle' : w.length ≤ fuel' + k := by omega
-          simp only [hle', ↓reduceIte, Option.some.injEq, Prod.mk.injEq, true_and]; omega
-      | consBit b e =>
+          exact evalExpr_add_un1 (evalExpr · env e) h (fun v₁ r₁ => evalExpr_add_fuel fuel' env e v₁ r₁ k)
+      | eqWord e₁ e₂ | appendE e₁ e₂ | pairE e₁ e₂ =>
           simp only [evalExpr] at h ⊢
-          rcases he : evalExpr fuel' env e with _ | ⟨v₁, r₁⟩
-          · simp [he] at h
-          · rw [evalExpr_add_fuel fuel' env e v₁ r₁ k he]
-            rw [he] at h; rcases r₁ with _ | r₁'
-            · simp at h
-            · simp only at h ⊢; injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-              rw [show r₁' + 1 + k = (r₁' + k) + 1 by omega]
-      | headBit e =>
-          simp only [evalExpr] at h ⊢
-          rcases he : evalExpr fuel' env e with _ | ⟨v₁, r₁⟩
-          · simp [he] at h
-          · rw [evalExpr_add_fuel fuel' env e v₁ r₁ k he]
-            rw [he] at h; rcases r₁ with _ | r₁'
-            · simp at h
-            · simp only at h ⊢; injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-              rw [show r₁' + 1 + k = (r₁' + k) + 1 by omega]
-      | tailW e =>
-          simp only [evalExpr] at h ⊢
-          rcases he : evalExpr fuel' env e with _ | ⟨v₁, r₁⟩
-          · simp [he] at h
-          · rw [evalExpr_add_fuel fuel' env e v₁ r₁ k he]
-            rw [he] at h; rcases r₁ with _ | r₁'
-            · simp at h
-            · simp only at h ⊢; injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-              rw [show r₁' + 1 + k = (r₁' + k) + 1 by omega]
-      | isNil e =>
-          simp only [evalExpr] at h ⊢
-          rcases he : evalExpr fuel' env e with _ | ⟨v₁, r₁⟩
-          · simp [he] at h
-          · rw [evalExpr_add_fuel fuel' env e v₁ r₁ k he]
-            rw [he] at h; rcases r₁ with _ | r₁'
-            · simp at h
-            · simp only at h ⊢; injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-              rw [show r₁' + 1 + k = (r₁' + k) + 1 by omega]
-      | eqWord e₁ e₂ =>
-          simp only [evalExpr] at h ⊢
-          rcases he₁ : evalExpr fuel' env e₁ with _ | ⟨v₁, r₁⟩
-          · simp [he₁] at h
-          · have hr₁ := evalExpr_rem_le he₁
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left hr₁
-            have hm₁' : min (r₁ + k) (fuel' + k) = r₁ + k := Nat.min_eq_left (by omega)
-            rw [he₁] at h; dsimp only at h; rw [hm₁] at h
-            rw [evalExpr_add_fuel fuel' env e₁ v₁ r₁ k he₁]; dsimp only; rw [hm₁']
-            rcases he₂ : evalExpr r₁ env e₂ with _ | ⟨v₂, r₂⟩
-            · simp [he₂] at h
-            · rw [evalExpr_add_fuel r₁ env e₂ v₂ r₂ k he₂]
-              rw [he₂] at h; dsimp only at h ⊢
-              split_ifs at h with hlt
-              injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-              have hlt' : min v₁.length v₂.length < r₂ + k := by omega
-              simp only [hlt', ↓reduceIte, Option.some.injEq, Prod.mk.injEq, true_and]; omega
+          exact evalExpr_add_bin_cost (fun v₁ r₁ => evalExpr_add_fuel fuel' env e₁ v₁ r₁ k)
+            (fun r₁ _ v₂ r₂ => evalExpr_add_fuel r₁ env e₂ v₂ r₂ k) h
       | ite c t f =>
           simp only [evalExpr] at h ⊢
           rcases hc : evalExpr fuel' env c with _ | ⟨vc, r₁⟩
-          · simp [hc] at h
+          · simp only [hc, reduceCtorEq] at h
           · have hr₁ := evalExpr_rem_le hc
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left hr₁
-            have hm₁' : min (r₁ + k) (fuel' + k) = r₁ + k := Nat.min_eq_left (by omega)
-            rw [hc] at h; dsimp only at h; rw [hm₁] at h
-            rw [evalExpr_add_fuel fuel' env c vc r₁ k hc]; dsimp only; rw [hm₁']
+            rw [hc] at h; dsimp only at h; rw [Nat.min_eq_left hr₁] at h
+            rw [evalExpr_add_fuel fuel' env c vc r₁ k hc]; dsimp only
+            rw [Nat.min_eq_left (by omega : r₁ + k ≤ fuel' + k)]
             split_ifs at h with hcond
-            · simp only [hcond, ↓reduceIte]
-              exact evalExpr_add_fuel r₁ env t v r k h
-            · simp only [hcond, ↓reduceIte]
-              exact evalExpr_add_fuel r₁ env f v r k h
+            · simp only [hcond, ↓reduceIte]; exact evalExpr_add_fuel r₁ env t v r k h
+            · simp only [hcond, ↓reduceIte]; exact evalExpr_add_fuel r₁ env f v r k h
       | letE e₁ e₂ =>
           simp only [evalExpr] at h ⊢
           rcases he₁ : evalExpr fuel' env e₁ with _ | ⟨v₁, r₁⟩
           · simp only [he₁, reduceCtorEq] at h
           · have hr₁ := evalExpr_rem_le he₁
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left hr₁
-            have hm₁' : min (r₁ + k) (fuel' + k) = r₁ + k := Nat.min_eq_left (by omega)
-            rw [he₁] at h; dsimp only at h; rw [hm₁] at h
-            rw [evalExpr_add_fuel fuel' env e₁ v₁ r₁ k he₁]; dsimp only; rw [hm₁']
+            rw [he₁] at h; dsimp only at h; rw [Nat.min_eq_left hr₁] at h
+            rw [evalExpr_add_fuel fuel' env e₁ v₁ r₁ k he₁]; dsimp only
+            rw [Nat.min_eq_left (by omega : r₁ + k ≤ fuel' + k)]
             exact evalExpr_add_fuel r₁ (v₁ :: env) e₂ v r k h
-      | appendE e₁ e₂ =>
+      | fstE e | sndE e | binLenE e =>
           simp only [evalExpr] at h ⊢
-          rcases he₁ : evalExpr fuel' env e₁ with _ | ⟨v₁, r₁⟩
-          · simp only [he₁, reduceCtorEq] at h
-          · have hr₁ := evalExpr_rem_le he₁
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left hr₁
-            have hm₁' : min (r₁ + k) (fuel' + k) = r₁ + k := Nat.min_eq_left (by omega)
-            rw [he₁] at h; dsimp only at h; rw [hm₁] at h
-            rw [evalExpr_add_fuel fuel' env e₁ v₁ r₁ k he₁]; dsimp only; rw [hm₁']
-            rcases he₂ : evalExpr r₁ env e₂ with _ | ⟨v₂, r₂⟩
-            · simp only [he₂, reduceCtorEq] at h
-            · rw [evalExpr_add_fuel r₁ env e₂ v₂ r₂ k he₂]
-              rw [he₂] at h; dsimp only at h ⊢
-              split_ifs at h with hlt
-              injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-              have hlt' : v₁.length + v₂.length < r₂ + k := by omega
-              simp only [hlt', ↓reduceIte, Option.some.injEq, Prod.mk.injEq, true_and]; omega
-      | pairE e₁ e₂ =>
-          simp only [evalExpr] at h ⊢
-          rcases he₁ : evalExpr fuel' env e₁ with _ | ⟨v₁, r₁⟩
-          · simp only [he₁, reduceCtorEq] at h
-          · have hr₁ := evalExpr_rem_le he₁
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left hr₁
-            have hm₁' : min (r₁ + k) (fuel' + k) = r₁ + k := Nat.min_eq_left (by omega)
-            rw [he₁] at h; dsimp only at h; rw [hm₁] at h
-            rw [evalExpr_add_fuel fuel' env e₁ v₁ r₁ k he₁]; dsimp only; rw [hm₁']
-            rcases he₂ : evalExpr r₁ env e₂ with _ | ⟨v₂, r₂⟩
-            · simp only [he₂, reduceCtorEq] at h
-            · rw [evalExpr_add_fuel r₁ env e₂ v₂ r₂ k he₂]
-              rw [he₂] at h; dsimp only at h ⊢
-              split_ifs at h with hlt
-              injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-              have hlt' : 2 * v₁.length + v₂.length < r₂ + k := by omega
-              simp only [hlt', ↓reduceIte, Option.some.injEq, Prod.mk.injEq, true_and]; omega
-      | fstE e =>
-          simp only [evalExpr] at h ⊢
-          rcases he : evalExpr fuel' env e with _ | ⟨v₁, r₁⟩
-          · simp only [he, reduceCtorEq] at h
-          · rw [evalExpr_add_fuel fuel' env e v₁ r₁ k he]
-            rw [he] at h; dsimp only at h ⊢
-            split_ifs at h with hlt
-            injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-            have hlt' : v₁.length < r₁ + k := by omega
-            simp only [hlt', ↓reduceIte, Option.some.injEq, Prod.mk.injEq, true_and]; omega
-      | sndE e =>
-          simp only [evalExpr] at h ⊢
-          rcases he : evalExpr fuel' env e with _ | ⟨v₁, r₁⟩
-          · simp only [he, reduceCtorEq] at h
-          · rw [evalExpr_add_fuel fuel' env e v₁ r₁ k he]
-            rw [he] at h; dsimp only at h ⊢
-            split_ifs at h with hlt
-            injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-            have hlt' : v₁.length < r₁ + k := by omega
-            simp only [hlt', ↓reduceIte, Option.some.injEq, Prod.mk.injEq, true_and]; omega
-      | binLenE e =>
-          simp only [evalExpr] at h ⊢
-          rcases he : evalExpr fuel' env e with _ | ⟨v₁, r₁⟩
-          · simp only [he, reduceCtorEq] at h
-          · rw [evalExpr_add_fuel fuel' env e v₁ r₁ k he]
-            rw [he] at h; dsimp only at h ⊢
-            split_ifs at h with hlt
-            injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
-            have hlt' : 2 * v₁.length < r₁ + k := by omega
-            simp only [hlt', ↓reduceIte, Option.some.injEq, Prod.mk.injEq, true_and]; omega
+          exact evalExpr_add_un_cost (evalExpr · env e) h (fun v₁ r₁ => evalExpr_add_fuel fuel' env e v₁ r₁ k)
       | loopBits xs init step =>
           simp only [evalExpr] at h ⊢
           rcases hxs : evalExpr fuel' env xs with _ | ⟨vxs, r₁⟩
           · simp only [hxs, reduceCtorEq] at h
           · have hr₁ := evalExpr_rem_le hxs
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left hr₁
-            have hm₁' : min (r₁ + k) (fuel' + k) = r₁ + k := Nat.min_eq_left (by omega)
-            rw [hxs] at h; dsimp only at h; rw [hm₁] at h
-            rw [evalExpr_add_fuel fuel' env xs vxs r₁ k hxs]; dsimp only; rw [hm₁']
+            rw [hxs] at h; dsimp only at h; rw [Nat.min_eq_left hr₁] at h
+            rw [evalExpr_add_fuel fuel' env xs vxs r₁ k hxs]; dsimp only
+            rw [Nat.min_eq_left (by omega : r₁ + k ≤ fuel' + k)]
             rcases hi : evalExpr r₁ env init with _ | ⟨vacc, r₂⟩
             · simp only [hi, reduceCtorEq] at h
-            · have hr₂ := evalExpr_rem_le hi
-              have hm₂ : min r₂ fuel' = r₂ := Nat.min_eq_left (Nat.le_trans hr₂ hr₁)
-              have hm₂' : min (r₂ + k) (fuel' + k) = r₂ + k := Nat.min_eq_left (by omega)
-              rw [hi] at h; dsimp only at h; rw [hm₂] at h
-              rw [evalExpr_add_fuel r₁ env init vacc r₂ k hi]; dsimp only; rw [hm₂']
+            · have hr₂ := Nat.le_trans (evalExpr_rem_le hi) hr₁
+              rw [hi] at h; dsimp only at h; rw [Nat.min_eq_left hr₂] at h
+              rw [evalExpr_add_fuel r₁ env init vacc r₂ k hi]; dsimp only
+              rw [Nat.min_eq_left (by omega : r₂ + k ≤ fuel' + k)]
               exact evalLoop_add_fuel r₂ env vxs vacc step v r k h
       | callBounded codeE argE budgetE =>
           simp only [evalExpr] at h ⊢
           rcases hc : evalExpr fuel' env codeE with _ | ⟨code, r₁⟩
           · simp only [hc, reduceCtorEq] at h
           · have hr₁ := evalExpr_rem_le hc
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left hr₁
-            have hm₁' : min (r₁ + k) (fuel' + k) = r₁ + k := Nat.min_eq_left (by omega)
-            rw [hc] at h; dsimp only at h; rw [hm₁] at h
-            rw [evalExpr_add_fuel fuel' env codeE code r₁ k hc]; dsimp only; rw [hm₁']
+            rw [hc] at h; dsimp only at h; rw [Nat.min_eq_left hr₁] at h
+            rw [evalExpr_add_fuel fuel' env codeE code r₁ k hc]; dsimp only
+            rw [Nat.min_eq_left (by omega : r₁ + k ≤ fuel' + k)]
             rcases ha : evalExpr r₁ env argE with _ | ⟨arg, r₂⟩
             · simp only [ha, reduceCtorEq] at h
-            · have hr₂ := evalExpr_rem_le ha
-              have hm₂ : min r₂ fuel' = r₂ := Nat.min_eq_left (Nat.le_trans hr₂ hr₁)
-              have hm₂' : min (r₂ + k) (fuel' + k) = r₂ + k := Nat.min_eq_left (by omega)
-              rw [ha] at h; dsimp only at h; rw [hm₂] at h
-              rw [evalExpr_add_fuel r₁ env argE arg r₂ k ha]; dsimp only; rw [hm₂']
+            · have hr₂ := Nat.le_trans (evalExpr_rem_le ha) hr₁
+              rw [ha] at h; dsimp only at h; rw [Nat.min_eq_left hr₂] at h
+              rw [evalExpr_add_fuel r₁ env argE arg r₂ k ha]; dsimp only
+              rw [Nat.min_eq_left (by omega : r₂ + k ≤ fuel' + k)]
               rcases hb : evalExpr r₂ env budgetE with _ | ⟨bud, r₃⟩
               · simp only [hb, reduceCtorEq] at h
-              · have hr₃ := evalExpr_rem_le hb
-                have hm₃ : min r₃ fuel' = r₃ :=
-                  Nat.min_eq_left (Nat.le_trans hr₃ (Nat.le_trans hr₂ hr₁))
-                have hm₃' : min (r₃ + k) (fuel' + k) = r₃ + k := Nat.min_eq_left (by omega)
-                rw [hb] at h; dsimp only at h; rw [hm₃] at h
-                rw [evalExpr_add_fuel r₂ env budgetE bud r₃ k hb]; dsimp only; rw [hm₃']
+              · have hr₃ := Nat.le_trans (evalExpr_rem_le hb) hr₂
+                rw [hb] at h; dsimp only at h; rw [Nat.min_eq_left hr₃] at h
+                rw [evalExpr_add_fuel r₂ env budgetE bud r₃ k hb]; dsimp only
+                rw [Nat.min_eq_left (by omega : r₃ + k ≤ fuel' + k)]
                 split_ifs at h with hlt
                 injection h with hp; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
                 have hlt' : bud.length + code.length < r₃ + k := by omega
                 simp only [hlt', ↓reduceIte, Option.some.injEq, Prod.mk.injEq, true_and]; omega
-      | simBinary progE argE budgetE =>
+      | simBinary c a b | simZeroRAM c a b =>
           simp only [evalExpr] at h ⊢
-          rcases hp : evalExpr fuel' env progE with _ | ⟨pw, r₁⟩
-          · simp only [hp, reduceCtorEq] at h
-          · have hr₁ := evalExpr_rem_le hp
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left hr₁
-            have hm₁' : min (r₁ + k) (fuel' + k) = r₁ + k := Nat.min_eq_left (by omega)
-            rw [hp] at h; dsimp only at h; rw [hm₁] at h
-            rw [evalExpr_add_fuel fuel' env progE pw r₁ k hp]; dsimp only; rw [hm₁']
-            rcases ha : evalExpr r₁ env argE with _ | ⟨arg, r₂⟩
-            · simp only [ha, reduceCtorEq] at h
-            · have hr₂ := evalExpr_rem_le ha
-              have hm₂ : min r₂ fuel' = r₂ := Nat.min_eq_left (Nat.le_trans hr₂ hr₁)
-              have hm₂' : min (r₂ + k) (fuel' + k) = r₂ + k := Nat.min_eq_left (by omega)
-              rw [ha] at h; dsimp only at h; rw [hm₂] at h
-              rw [evalExpr_add_fuel r₁ env argE arg r₂ k ha]; dsimp only; rw [hm₂']
-              rcases hb : evalExpr r₂ env budgetE with _ | ⟨bud, r₃⟩
-              · simp only [hb, reduceCtorEq] at h
-              · rw [evalExpr_add_fuel r₂ env budgetE bud r₃ k hb]
-                rw [hb] at h; dsimp only at h ⊢
-                split_ifs at h with hlt
-                injection h with hpr; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hpr
-                have hlt' : bud.length + pw.length + arg.length < r₃ + k := by omega
-                simp only [hlt', ↓reduceIte, Option.some.injEq, Prod.mk.injEq, true_and]; omega
-      | simZeroRAM progE argE budgetE =>
-          simp only [evalExpr] at h ⊢
-          rcases hp : evalExpr fuel' env progE with _ | ⟨pw, r₁⟩
-          · simp only [hp, reduceCtorEq] at h
-          · have hr₁ := evalExpr_rem_le hp
-            have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left hr₁
-            have hm₁' : min (r₁ + k) (fuel' + k) = r₁ + k := Nat.min_eq_left (by omega)
-            rw [hp] at h; dsimp only at h; rw [hm₁] at h
-            rw [evalExpr_add_fuel fuel' env progE pw r₁ k hp]; dsimp only; rw [hm₁']
-            rcases ha : evalExpr r₁ env argE with _ | ⟨arg, r₂⟩
-            · simp only [ha, reduceCtorEq] at h
-            · have hr₂ := evalExpr_rem_le ha
-              have hm₂ : min r₂ fuel' = r₂ := Nat.min_eq_left (Nat.le_trans hr₂ hr₁)
-              have hm₂' : min (r₂ + k) (fuel' + k) = r₂ + k := Nat.min_eq_left (by omega)
-              rw [ha] at h; dsimp only at h; rw [hm₂] at h
-              rw [evalExpr_add_fuel r₁ env argE arg r₂ k ha]; dsimp only; rw [hm₂']
-              rcases hb : evalExpr r₂ env budgetE with _ | ⟨bud, r₃⟩
-              · simp only [hb, reduceCtorEq] at h
-              · rw [evalExpr_add_fuel r₂ env budgetE bud r₃ k hb]
-                rw [hb] at h; dsimp only at h ⊢
-                split_ifs at h with hlt
-                injection h with hpr; obtain ⟨rfl, rfl⟩ := Prod.mk.inj hpr
-                have hlt' := Nat.lt_of_lt_of_le hlt (Nat.le_add_right r₃ k)
-                simp only [hlt', ↓reduceIte, Option.some.injEq, Prod.mk.injEq, true_and]; omega
+          exact evalExpr_add_tern_cost (fun v₁ r₁ => evalExpr_add_fuel fuel' env c v₁ r₁ k)
+            (fun r₁ _ v₂ r₂ => evalExpr_add_fuel r₁ env a v₂ r₂ k)
+            (fun r₂ _ v₃ r₃ => evalExpr_add_fuel r₂ env b v₃ r₃ k) h
   termination_by fuel _ _ _ _ _ => (fuel, 1)
   decreasing_by
     all_goals
@@ -1235,12 +1099,12 @@ theorem evalLoop_add_fuel :
   | fuel, _, [], acc, _, v, r, k, h => by
       simp only [evalLoop, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h; simp only [evalLoop]
-  | 0, _, _ :: _, _, _, _, _, _, h => by simp [evalLoop] at h
+  | 0, _, _ :: _, _, _, _, _, _, h => by simp only [evalLoop, reduceCtorEq] at h
   | fuel' + 1, env, b :: bs, acc, step, v, r, k, h => by
       rw [show (fuel' + 1) + k = (fuel' + k) + 1 by omega]
       simp only [evalLoop] at h ⊢
       rcases hs : evalExpr fuel' ([b] :: acc :: env) step with _ | ⟨acc', r₁⟩
-      · simp [hs] at h
+      · simp only [hs, reduceCtorEq] at h
       · have hr₁ := evalExpr_rem_le hs
         have hm₁ : min r₁ fuel' = r₁ := Nat.min_eq_left hr₁
         have hm₁' : min (r₁ + k) (fuel' + k) = r₁ + k := Nat.min_eq_left (by omega)
@@ -1260,7 +1124,7 @@ theorem evalExpr_mono {f₁ f₂ : Nat} {env : List Word} {e : WordExpr} {v : Wo
     (hle : f₁ ≤ f₂) (h : evalExpr f₁ env e = some (v, r)) :
     evalExpr f₂ env e = some (v, r + (f₂ - f₁)) := by
   have hadd := evalExpr_add_fuel f₁ env e v r (f₂ - f₁) h
-  simpa [Nat.add_sub_of_le hle] using hadd
+  rwa [Nat.add_sub_of_le hle] at hadd
 
 theorem evalExpr_eq_of_le {f₁ f₂ : Nat} {env : List Word} {e : WordExpr} {v₁ v₂ : Word} {r₁ r₂ : Nat}
     (h₁ : evalExpr f₁ env e = some (v₁, r₁)) (h₂ : evalExpr f₂ env e = some (v₂, r₂)) :
@@ -1295,31 +1159,21 @@ theorem evalExpr_take_congr :
   | fuel' + 1, depth, env₁, env₂, e, hc, htake => by
       cases e with
       | var idx =>
-          have hid : idx < depth := by simpa [IsClosed] using hc
+          have hid : idx < depth := decide_eq_true_eq.mp hc
           have heq : env₁[idx]? = env₂[idx]? := by
             have htk := congrArg (fun (l : List Word) => l[idx]?) htake
             rwa [List.getElem?_take_of_lt hid, List.getElem?_take_of_lt hid] at htk
-          simp [evalExpr, heq]
+          simp only [evalExpr, heq]
       | const _ => simp only [evalExpr]
-      | consBit b e =>
+      | consBit _ e | headBit e | tailW e | isNil e | fstE e | sndE e | binLenE e =>
           simp only [IsClosed] at hc
           simp only [evalExpr, evalExpr_take_congr fuel' depth env₁ env₂ e hc htake]
-      | headBit e =>
-          simp only [IsClosed] at hc
-          simp only [evalExpr, evalExpr_take_congr fuel' depth env₁ env₂ e hc htake]
-      | tailW e =>
-          simp only [IsClosed] at hc
-          simp only [evalExpr, evalExpr_take_congr fuel' depth env₁ env₂ e hc htake]
-      | isNil e =>
-          simp only [IsClosed] at hc
-          simp only [evalExpr, evalExpr_take_congr fuel' depth env₁ env₂ e hc htake]
-      | eqWord e₁ e₂ =>
+      | eqWord e₁ e₂ | appendE e₁ e₂ | pairE e₁ e₂ =>
           simp only [IsClosed, Bool.and_eq_true] at hc
           simp only [evalExpr, evalExpr_take_congr fuel' depth env₁ env₂ e₁ hc.1 htake]
           cases evalExpr fuel' env₂ e₁ with
           | none => rfl
-          | some p =>
-              simp only [evalExpr_take_congr (min p.2 fuel') depth env₁ env₂ e₂ hc.2 htake]
+          | some p => simp only [evalExpr_take_congr (min p.2 fuel') depth env₁ env₂ e₂ hc.2 htake]
       | ite c t f =>
           simp only [IsClosed, Bool.and_eq_true] at hc
           simp only [evalExpr, evalExpr_take_congr fuel' depth env₁ env₂ c hc.1.1 htake]
@@ -1337,30 +1191,7 @@ theorem evalExpr_take_congr :
           | none => rfl
           | some p =>
               exact evalExpr_take_congr (min p.2 fuel') (depth + 1) (p.1 :: env₁) (p.1 :: env₂)
-                body hc.2 (by simp [List.take_succ_cons, htake])
-      | appendE e₁ e₂ =>
-          simp only [IsClosed, Bool.and_eq_true] at hc
-          simp only [evalExpr, evalExpr_take_congr fuel' depth env₁ env₂ e₁ hc.1 htake]
-          cases evalExpr fuel' env₂ e₁ with
-          | none => rfl
-          | some p =>
-              simp only [evalExpr_take_congr (min p.2 fuel') depth env₁ env₂ e₂ hc.2 htake]
-      | pairE e₁ e₂ =>
-          simp only [IsClosed, Bool.and_eq_true] at hc
-          simp only [evalExpr, evalExpr_take_congr fuel' depth env₁ env₂ e₁ hc.1 htake]
-          cases evalExpr fuel' env₂ e₁ with
-          | none => rfl
-          | some p =>
-              simp only [evalExpr_take_congr (min p.2 fuel') depth env₁ env₂ e₂ hc.2 htake]
-      | fstE e =>
-          simp only [IsClosed] at hc
-          simp only [evalExpr, evalExpr_take_congr fuel' depth env₁ env₂ e hc htake]
-      | sndE e =>
-          simp only [IsClosed] at hc
-          simp only [evalExpr, evalExpr_take_congr fuel' depth env₁ env₂ e hc htake]
-      | binLenE e =>
-          simp only [IsClosed] at hc
-          simp only [evalExpr, evalExpr_take_congr fuel' depth env₁ env₂ e hc htake]
+                body hc.2 (by simp only [List.take_succ_cons, htake])
       | loopBits xs init step =>
           simp only [IsClosed, Bool.and_eq_true] at hc
           simp only [evalExpr, evalExpr_take_congr fuel' depth env₁ env₂ xs hc.1.1 htake]
@@ -1372,32 +1203,10 @@ theorem evalExpr_take_congr :
               | none => rfl
               | some p₂ =>
                   exact evalLoop_take_congr (min p₂.2 fuel') depth env₁ env₂ p₁.1 p₂.1 step hc.2 htake
-      | callBounded c a b =>
+      | callBounded c a b | simBinary c a b | simZeroRAM c a b =>
           simp only [IsClosed, Bool.and_eq_true] at hc
           simp only [evalExpr, evalExpr_take_congr fuel' depth env₁ env₂ c hc.1.1 htake]
           cases evalExpr fuel' env₂ c with
-          | none => rfl
-          | some p₁ =>
-              simp only [evalExpr_take_congr (min p₁.2 fuel') depth env₁ env₂ a hc.1.2 htake]
-              cases evalExpr (min p₁.2 fuel') env₂ a with
-              | none => rfl
-              | some p₂ =>
-                  simp only [evalExpr_take_congr (min p₂.2 fuel') depth env₁ env₂ b hc.2 htake]
-      | simBinary p a b =>
-          simp only [IsClosed, Bool.and_eq_true] at hc
-          simp only [evalExpr, evalExpr_take_congr fuel' depth env₁ env₂ p hc.1.1 htake]
-          cases evalExpr fuel' env₂ p with
-          | none => rfl
-          | some p₁ =>
-              simp only [evalExpr_take_congr (min p₁.2 fuel') depth env₁ env₂ a hc.1.2 htake]
-              cases evalExpr (min p₁.2 fuel') env₂ a with
-              | none => rfl
-              | some p₂ =>
-                  simp only [evalExpr_take_congr (min p₂.2 fuel') depth env₁ env₂ b hc.2 htake]
-      | simZeroRAM p a b =>
-          simp only [IsClosed, Bool.and_eq_true] at hc
-          simp only [evalExpr, evalExpr_take_congr fuel' depth env₁ env₂ p hc.1.1 htake]
-          cases evalExpr fuel' env₂ p with
           | none => rfl
           | some p₁ =>
               simp only [evalExpr_take_congr (min p₁.2 fuel') depth env₁ env₂ a hc.1.2 htake]
@@ -1989,40 +1798,35 @@ theorem evalLoop_outerMul_base (xs p x : Word) (hp : sndWord p = xs) :
         have h3 : xs.length * (acc.length + xs.length + 4) ≤
             xs.length * (acc.length + 2 * p.length + xs.length + 20) := by
           apply Nat.mul_le_mul_left; omega
-        omega
+        clear * - h1 h2 h3; omega
       let F' := F_tot - 1
-      have hF' : F_tot = F' + 1 := by
-        have hpos : 1 ≤ F_step := by omega
-        omega
+      have hF' : F_tot = F' + 1 := by clear * - hFtot hFstep; omega
       have hsnd : evalExpr (F' - 1) ([b] :: acc :: [p, x]) (.sndE (.var 2)) =
           some (xs, F' - 4 - 2 * p.length) := by
-        have hp_le : p.length ≤ F' - 3 := by omega
-        have hp_lt : p.length < F' - 3 - p.length := by omega
-        rw [show F' - 1 = (F' - 2) + 1 by omega, show F' - 2 = (F' - 3) + 1 by omega]
-        simp only [evalExpr, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.getD_some,
-          hp_le, ↓reduceIte, hp_lt, hp, Option.some.injEq, Prod.mk.injEq, true_and]
-        omega
-      have hmin1 : min (F' - 4 - 2 * p.length) (F' - 1) = F' - 4 - 2 * p.length := by omega
+        have hv := evalExpr_var_of (env := [b] :: acc :: [p, x]) (i := 2) (v := p) rfl
+          (fuel := F' - 2) (by clear * - hFtot hFstep hF'; omega)
+        have hs := evalExpr_sndE_of (fuel := F' - 1) (by clear * - hFtot hFstep hF'; omega) hv (by clear * - hFtot hFstep hF'; omega)
+        rwa [hp, show F' - 2 - 1 - p.length - (p.length + 1) = F' - 4 - 2 * p.length by clear * -; omega] at hs
+      have hmin1 : min (F' - 4 - 2 * p.length) (F' - 1) = F' - 4 - 2 * p.length := by clear * -; omega
       have hacc_var : evalExpr (F' - 4 - 2 * p.length) ([b] :: acc :: [p, x]) (.var 1) =
           some (acc, F' - 5 - 2 * p.length - acc.length) := by
-        have ha_le : acc.length ≤ F' - 5 - 2 * p.length := by omega
-        rw [show F' - 4 - 2 * p.length = (F' - 5 - 2 * p.length) + 1 by omega]
-        simp only [evalExpr, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.getD_some,
-          ha_le, ↓reduceIte]
+        have hv := evalExpr_var_of (env := [b] :: acc :: [p, x]) (i := 1) (v := acc) rfl
+          (fuel := F' - 4 - 2 * p.length) (by clear * - hFtot hFstep hF'; omega)
+        rwa [show F' - 4 - 2 * p.length - 1 - acc.length = F' - 5 - 2 * p.length - acc.length by clear * -; omega] at hv
       have hmin2 : min (F' - 5 - 2 * p.length - acc.length) (F' - 1) =
-          F' - 5 - 2 * p.length - acc.length := by omega
+          F' - 5 - 2 * p.length - acc.length := by clear * -; omega
       obtain ⟨r_in, hin, hr_in⟩ := evalLoop_consBit_true (xs := xs) (acc := acc)
         (env := [b] :: acc :: [p, x]) (margin := F_rec)
-        (fuel := F' - 5 - 2 * p.length - acc.length) (by omega)
+        (fuel := F' - 5 - 2 * p.length - acc.length) (by clear * - hFtot hFstep hF'; omega)
       have hstep : evalExpr F' ([b] :: acc :: [p, x])
           (.loopBits (.sndE (.var 2)) (.var 1) (.consBit true (.var 1))) =
           some (List.replicate xs.length true ++ acc, r_in) := by
-        rw [show F' = (F' - 1) + 1 by omega]
+        rw [show F' = (F' - 1) + 1 by clear * - hFtot hFstep hF'; omega]
         simp only [evalExpr, hsnd, hmin1, hacc_var, hmin2]
         exact hin
       have hmin_out : min r_in F' = r_in := by
         have := evalLoop_rem_and_len _ _ _ _ _ _ _ hin
-        omega
+        clear * - this; omega
       have hrec' := evalLoop_mono (env := [p, x]) (xs := bs)
         (acc := List.replicate xs.length true ++ acc)
         (step := .loopBits (.sndE (.var 2)) (.var 1) (.consBit true (.var 1))) hr_in hrec
@@ -2051,75 +1855,61 @@ theorem polyTimeFn_unaryLenMul {f g : Word → Word} (hf : PolyTimeFn f) (hg : P
   · simp only [IsClosed, Bool.and_eq_true, innerLoop, bodyExpr]
     exact ⟨wp.closed, by decide⟩
   · let n := x.length + 1
-    have hn : 1 ≤ n := by omega
+    have hn : 1 ≤ n := Nat.succ_pos _
     let p := pairWord (f x) (g x)
     let Bp := wp.coeff * n ^ wp.deg
     have hp_len : p.length ≤ Bp := wp.len_le x
-    have hfx_len : (f x).length ≤ Bp := le_trans (by simp [p, pairWord_length]; omega) hp_len
-    have hgx_len : (g x).length ≤ Bp := le_trans (by simp [p, pairWord_length]; omega) hp_len
+    have hfx_len : (f x).length ≤ Bp := le_trans (by dsimp only [p]; rw [pairWord_length]; clear * -; omega) hp_len
+    have hgx_len : (g x).length ≤ Bp := le_trans (by dsimp only [p]; rw [pairWord_length]; clear * -; omega) hp_len
     let S := 0 + (f x).length * (g x).length + 2 * p.length + (g x).length + 20
     let M_loop := (f x).length * ((g x).length + 1) * S
-    have hS_le : S ≤ (Bp + 1) * (Bp + 1) + 20 * (Bp + 1) := by
-      have h1 : (f x).length * (g x).length ≤ Bp * Bp := Nat.mul_le_mul hfx_len hgx_len
-      have h2 : Bp * Bp ≤ (Bp + 1) * (Bp + 1) := Nat.mul_le_mul (by omega) (by omega)
-      dsimp only [S]; omega
     have hS_le2 : S ≤ 21 * (Bp + 1) * (Bp + 1) := by
+      have h1 : (f x).length * (g x).length ≤ (Bp + 1) * (Bp + 1) :=
+        Nat.mul_le_mul (Nat.le_succ_of_le hfx_len) (Nat.le_succ_of_le hgx_len)
       have h21 : 21 * (Bp + 1) * (Bp + 1) = (Bp + 1) * (Bp + 1) + 20 * (Bp + 1) * (Bp + 1) := by
-        rw [show (21 : Nat) = 1 + 20 by decide, Nat.add_mul, Nat.one_mul, Nat.add_mul]
-      have h1 : 20 * (Bp + 1) ≤ 20 * (Bp + 1) * (Bp + 1) := by
-        rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 20 (Nat.le_mul_of_pos_right _ (by omega))
-      omega
+        rw [show (21 : Nat) = 1 + 20 from rfl, Nat.add_mul, Nat.one_mul, Nat.add_mul]
+      have h20 : 20 * (Bp + 1) ≤ 20 * (Bp + 1) * (Bp + 1) := by
+        rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 20 (Nat.le_mul_of_pos_right _ (Nat.succ_pos _))
+      dsimp only [S]; clear * - h1 h21 h20 hp_len hgx_len; omega
     have hM_le : M_loop ≤ 21 * (Bp + 1) ^ 4 := by
       have h4 : (Bp + 1) ^ 4 = ((Bp + 1) * (Bp + 1)) * ((Bp + 1) * (Bp + 1)) := by
-        rw [show (4 : Nat) = 2 + 2 by decide, Nat.pow_add, Nat.pow_two]
+        rw [show (4 : Nat) = 2 + 2 from rfl, Nat.pow_add, Nat.pow_two]
       have h1 : (f x).length * ((g x).length + 1) ≤ (Bp + 1) * (Bp + 1) :=
-        Nat.mul_le_mul (by omega) (by omega)
+        Nat.mul_le_mul (Nat.le_succ_of_le hfx_len) (Nat.succ_le_succ hgx_len)
       calc M_loop = ((f x).length * ((g x).length + 1)) * S := rfl
         _ ≤ ((Bp + 1) * (Bp + 1)) * (21 * (Bp + 1) * (Bp + 1)) := Nat.mul_le_mul h1 hS_le2
         _ = 21 * (((Bp + 1) * (Bp + 1)) * ((Bp + 1) * (Bp + 1))) := by
             rw [Nat.mul_comm ((Bp + 1) * (Bp + 1)), Nat.mul_assoc 21, Nat.mul_assoc]
         _ = 21 * (Bp + 1) ^ 4 := by rw [← h4]
     have hM_poly : 21 * (Bp + 1) ^ 4 ≤ 21 * (wp.coeff + 1) ^ 4 * n ^ D :=
-      poly_comp_bound wp.coeff wp.deg 21 4 n hn |>.trans (by
-        apply Nat.mul_le_mul_left
-        exact Nat.pow_le_pow_right hn (by omega))
+      (poly_comp_bound wp.coeff wp.deg 21 4 n hn).trans
+        (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hn (Nat.mul_comm wp.deg 4).le))
     have hBp_poly : Bp ≤ wp.coeff * n ^ D :=
-      Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hn (by omega))
+      Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hn (by dsimp only [D]; clear * -; omega))
     have htot : Bp + (2 * Bp + 10 + M_loop) + 5 ≤ C * n ^ D := by
       have h1 : 1 ≤ n ^ D := nat_pow_pos hn D
-      have hc_eq : C * n ^ D = (wp.coeff + 25 * (wp.coeff + 1) ^ 4 + 20) * n ^ D := rfl
-      have hpow_pos : 1 ≤ (wp.coeff + 1) ^ 4 := nat_pow_pos (by omega) 4
-      have hwc : wp.coeff ≤ (wp.coeff + 1) ^ 4 := by
-        calc wp.coeff ≤ wp.coeff + 1 := by omega
-          _ = (wp.coeff + 1) ^ 1 := (Nat.pow_one _).symm
-          _ ≤ (wp.coeff + 1) ^ 4 := Nat.pow_le_pow_right (by omega) (by decide)
-      have hcoeff : 3 * wp.coeff + 21 * (wp.coeff + 1) ^ 4 + 15 ≤ wp.coeff + 25 * (wp.coeff + 1) ^ 4 + 20 := by
-        omega
-      have hlin : (3 * wp.coeff + 21 * (wp.coeff + 1) ^ 4 + 15) * n ^ D ≤
-          (wp.coeff + 25 * (wp.coeff + 1) ^ 4 + 20) * n ^ D :=
-        Nat.mul_le_mul_right _ hcoeff
-      rw [hc_eq]
+      have hwc : wp.coeff ≤ (wp.coeff + 1) ^ 4 :=
+        (Nat.le_succ wp.coeff).trans <| (Nat.pow_one _).symm.le.trans
+          (Nat.pow_le_pow_right (Nat.succ_pos _) (Nat.le_add_left 1 3))
+      have hlin : (3 * wp.coeff + 21 * (wp.coeff + 1) ^ 4 + 15) * n ^ D ≤ C * n ^ D :=
+        Nat.mul_le_mul_right _ (by dsimp only [C]; clear * - hwc; omega)
       simp only [Nat.add_mul, Nat.mul_assoc] at hlin hM_poly ⊢
-      omega
-    have hpos : 0 < C * n ^ D := Nat.mul_pos (by clear * -; omega) (nat_pow_pos hn D)
+      clear * - h1 hlin hM_poly hM_le hBp_poly; omega
+    have hpos : 0 < C * n ^ D := Nat.mul_pos (by dsimp only [C]; clear * -; omega) (nat_pow_pos hn D)
     obtain ⟨r₁, hr₁, _, hm₁⟩ := polyWitness_eval_margin wp x (by clear * - htot; omega : Bp + (2 * Bp + 10 + M_loop + 4) ≤ C * n ^ D - 1)
     let R₁ := min r₁ (C * n ^ D - 1)
     have hR₁_pos : 2 * Bp + 10 + M_loop + 4 ≤ R₁ := hm₁
     have hfstp : fstWord p = f x := fstWord_pairWord (f x) (g x)
     have h2p : 2 * p.length + 10 ≤ R₁ := by clear * - hR₁_pos hp_len; omega
     have hfst : evalExpr (R₁ - 1) [p, x] (.fstE (.var 0)) = some (f x, R₁ - 4 - 2 * p.length) := by
-      have hp1 : p.length ≤ R₁ - 3 := by clear * - h2p; omega
-      have hp2 : p.length < R₁ - 3 - p.length := by clear * - h2p; omega
-      rw [show R₁ - 1 = (R₁ - 2) + 1 by clear * - h2p; omega,
-        show R₁ - 2 = (R₁ - 3) + 1 by clear * - h2p; omega]
-      simp only [evalExpr, List.getElem?_cons_zero, Option.getD_some, hp1, ↓reduceIte, hp2,
-        hfstp, Option.some.injEq, Prod.mk.injEq, true_and]
-      clear * - h2p; omega
+      have hv := evalExpr_var_of (env := [p, x]) (i := 0) (v := p) rfl (fuel := R₁ - 2) (by clear * - h2p; omega)
+      have hf' := evalExpr_fstE_of (fuel := R₁ - 1) (by clear * - h2p; omega) hv (by clear * - h2p; omega)
+      rwa [hfstp, show R₁ - 2 - 1 - p.length - (p.length + 1) = R₁ - 4 - 2 * p.length by clear * -; omega] at hf'
     have hmin_fst : min (R₁ - 4 - 2 * p.length) (R₁ - 1) = R₁ - 4 - 2 * p.length := by clear * - h2p; omega
     have hconst : evalExpr (R₁ - 4 - 2 * p.length) [p, x] (.const []) =
         some ([], R₁ - 5 - 2 * p.length) := by
-      rw [show R₁ - 4 - 2 * p.length = (R₁ - 5 - 2 * p.length) + 1 by clear * - h2p; omega]
-      simp only [evalExpr, List.length_nil, Nat.zero_le, ↓reduceIte, Nat.sub_zero]
+      have hc := evalExpr_const_of (env := [p, x]) (w := []) (fuel := R₁ - 4 - 2 * p.length) (by rw [List.length_nil]; clear * - h2p; omega)
+      rwa [List.length_nil, Nat.sub_zero, show R₁ - 4 - 2 * p.length - 1 = R₁ - 5 - 2 * p.length by clear * -; omega] at hc
     have hmin_c : min (R₁ - 5 - 2 * p.length) (R₁ - 1) = R₁ - 5 - 2 * p.length := by clear * - h2p; omega
     obtain ⟨r_b, hr_b⟩ := evalLoop_outerMul_base (g x) p x (sndWord_pairWord (f x) (g x)) (f x) []
     have hr_b' := evalLoop_mono (env := [p, x]) (xs := f x) (acc := []) (step := innerLoop)
@@ -2660,7 +2450,7 @@ theorem searchMeet_distrib_left (R₁ R₂ A : SearchProblem) :
       by_cases hp : isPairWord (fstWord z) = true
       · simp only [gOut, hp, ↓reduceIte]
         cases fstWord (fstWord z) <;> simp
-      · simp [gOut, hp]
+      · simp only [gOut, hp, Bool.false_eq_true, ↓reduceIte]
     simpa only [heq] using w.spec z
   · intro u w hw
     cases hu : unpairWord u with
@@ -2668,39 +2458,27 @@ theorem searchMeet_distrib_left (R₁ R₂ A : SearchProblem) :
         have hnp : isPairWord u = false := by
           cases hb : isPairWord u with
           | false => rfl
-          | true =>
-              obtain ⟨x, y, hxy⟩ := isPairWord_iff.mp hb
-              rw [hu] at hxy; cases hxy
-        simp [searchMeet, hu, gOut, hnp]
+          | true => obtain ⟨x, y, hxy⟩ := isPairWord_iff.mp hb; rw [hu] at hxy; cases hxy
+        simp only [searchMeet, hu, gOut, hnp, Bool.false_eq_true, ↓reduceIte]
     | some p =>
         obtain ⟨u₁, a⟩ := p
         have hp : isPairWord u = true := isPairWord_iff.mpr ⟨u₁, a, hu⟩
-        have hfu : fstWord u = u₁ := by simp [fstWord, hu]
-        have hsu : sndWord u = a := by simp [sndWord, hu]
+        have hfu : fstWord u = u₁ := by simp only [fstWord, hu, Option.getD_some]
+        have hsu : sndWord u = a := by simp only [sndWord, hu, Option.getD_some]
         cases u₁ with
         | nil =>
             simp only [searchMeet, hu, gOut, hp, hfu, List.isEmpty_nil, ↓reduceIte]
             exact Or.inl ⟨[], rfl, rfl⟩
         | cons b xs =>
-            cases b
+            cases b <;>
             · simp only [fOut, hp, hfu, hsu, List.isEmpty_cons, Bool.not_false, Bool.and_self,
                 ↓reduceIte, List.head?_cons, Option.some_beq_some,
-                show (false == true) = false by rfl,
-                Bool.false_eq_true, List.tail_cons] at hw
-              dsimp only [tagLeft, tagRight] at hw
-              simp only [searchJoin, searchMeet, unpairWord_pairWord] at hw
+                show (false == true) = false from rfl, show (true == true) = true from rfl,
+                Bool.false_eq_true, List.tail_cons, tagLeft, tagRight, searchJoin, searchMeet,
+                unpairWord_pairWord] at hw
               simp only [searchMeet, hu, gOut, hp, hfu, List.isEmpty_cons, Bool.false_eq_true,
-                ↓reduceIte]
-              simpa [searchJoin] using hw
-            · simp only [fOut, hp, hfu, hsu, List.isEmpty_cons, Bool.not_false, Bool.and_self,
-                ↓reduceIte, List.head?_cons, Option.some_beq_some,
-                show (true == true) = true by rfl,
-                List.tail_cons] at hw
-              dsimp only [tagLeft, tagRight] at hw
-              simp only [searchJoin, searchMeet, unpairWord_pairWord] at hw
-              simp only [searchMeet, hu, gOut, hp, hfu, List.isEmpty_cons, Bool.false_eq_true,
-                ↓reduceIte]
-              simpa [searchJoin] using hw
+                ↓reduceIte, searchJoin]
+              exact hw
 
 /-- Degree-`d` Ben-David–Ebtehaj refutation arrow `Refute_d(S → T)`:
 on a well-formed candidate reduction `M = encodeImplCand pf pg c`, a valid witness is
@@ -2743,7 +2521,38 @@ theorem encodeExpr_pgSpec (x : Word) (pgProg : WordExpr) :
         ([true, false, true, true, false, false, false, false, false,
           true, true, false, false, false, false, false, false, false,
           false, true, false, false] ++ encodeExpr pgProg) := by
-  simp [pgSpecExpr, encodeExpr, SATCertificate.unary, List.append_assoc]
+  simp only [pgSpecExpr, encodeExpr, SATCertificate.unary, List.append_assoc,
+    List.replicate_zero, List.nil_append, List.cons_append]
+
+private theorem poly_spec_fuel_bound {w : Word → Word} (ww : PolyWitness w)
+    (nx nz d C₀ k_arg c_margin c_base uLen : Nat)
+    (hd : ww.deg ≤ d) (hd1 : 1 ≤ d)
+    (hC₀ : k_arg + c_margin + ww.coeff * c_base ^ ww.deg ≤ C₀)
+    (hu : uLen + 1 ≤ c_base * nx * nz) (hnx : 1 ≤ nx) (hnz : 1 ≤ nz) :
+    k_arg * (nx * nz) + ww.coeff * (uLen + 1) ^ ww.deg + c_margin ≤ (C₀ * nx ^ d + 1) * nz ^ d := by
+  have hnxd : 1 ≤ nx ^ d := nat_pow_pos hnx d
+  have hnzd : 1 ≤ nz ^ d := nat_pow_pos hnz d
+  have h1 : nx ≤ nx ^ d := Nat.le_self_pow (Nat.ne_of_gt hd1) nx
+  have h2 : nz ≤ nz ^ d := Nat.le_self_pow (Nat.ne_of_gt hd1) nz
+  have hk : k_arg * (nx * nz) ≤ k_arg * (nx ^ d * nz ^ d) := Nat.mul_le_mul_left k_arg (Nat.mul_le_mul h1 h2)
+  have hwf_b : ww.coeff * (uLen + 1) ^ ww.deg ≤ ww.coeff * c_base ^ ww.deg * (nx ^ d * nz ^ d) := by
+    have hp1 : (uLen + 1) ^ ww.deg ≤ (c_base * nx * nz) ^ ww.deg := Nat.pow_le_pow_left hu ww.deg
+    have hp2 : (c_base * nx * nz) ^ ww.deg = c_base ^ ww.deg * nx ^ ww.deg * nz ^ ww.deg := by rw [Nat.mul_pow, Nat.mul_pow]
+    calc ww.coeff * (uLen + 1) ^ ww.deg
+        ≤ ww.coeff * (c_base ^ ww.deg * nx ^ ww.deg * nz ^ ww.deg) := Nat.mul_le_mul_left _ (hp2 ▸ hp1)
+      _ = (ww.coeff * c_base ^ ww.deg) * (nx ^ ww.deg * nz ^ ww.deg) := by
+          rw [Nat.mul_assoc (c_base ^ ww.deg), ← Nat.mul_assoc ww.coeff]
+      _ ≤ (ww.coeff * c_base ^ ww.deg) * (nx ^ d * nz ^ d) :=
+          Nat.mul_le_mul_left _ (Nat.mul_le_mul (Nat.pow_le_pow_right hnx hd) (Nat.pow_le_pow_right hnz hd))
+  have hm_le : c_margin ≤ c_margin * (nx ^ d * nz ^ d) :=
+    Nat.le_mul_of_pos_right c_margin (Nat.mul_pos hnxd hnzd)
+  have hC_ge : (k_arg + c_margin + ww.coeff * c_base ^ ww.deg) * (nx ^ d * nz ^ d) ≤ (C₀ * nx ^ d + 1) * nz ^ d :=
+    Nat.le_trans (Nat.mul_le_mul_right _ hC₀)
+      (by rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right _ (Nat.le_succ _))
+  have hsum_d : k_arg * (nx ^ d * nz ^ d) + ww.coeff * c_base ^ ww.deg * (nx ^ d * nz ^ d) + c_margin * (nx ^ d * nz ^ d) =
+      (k_arg + c_margin + ww.coeff * c_base ^ ww.deg) * (nx ^ d * nz ^ d) := by
+    simp only [Nat.add_mul]; clear * -; omega
+  clear * - hk hwf_b hm_le hC_ge hsum_d; omega
 
 theorem evalExpr_pfSpec {f : Word → Word} (wf : PolyWitness f) (x y : Word)
     (d C₀ : Nat) (hd : wf.deg ≤ d) (hd1 : 1 ≤ d)
@@ -2752,80 +2561,33 @@ theorem evalExpr_pfSpec {f : Word → Word} (wf : PolyWitness f) (x y : Word)
       f (pairWord x y) := by
   let nx := x.length + 1
   let ny := y.length + 1
-  have hnx : 1 ≤ nx := by omega
-  have hny : 1 ≤ ny := by omega
+  have hnx : 1 ≤ nx := by clear * -; omega
+  have hny : 1 ≤ ny := by clear * -; omega
   let F := (C₀ * nx ^ d + 1) * ny ^ d
-  have hnxd : 1 ≤ nx ^ d := nat_pow_pos hnx d
-  have hnyd : 1 ≤ ny ^ d := nat_pow_pos hny d
   have hpair_b : 2 * x.length + y.length + 2 ≤ 3 * nx * ny := poly_pair_bound x.length y.length
-  have hwf_b : wf.coeff * ((pairWord x y).length + 1) ^ wf.deg ≤
-      wf.coeff * 3 ^ wf.deg * nx ^ d * ny ^ d := by
-    rw [pairWord_length]
-    have hp1 : (2 * x.length + y.length + 2) ^ wf.deg ≤ (3 * nx * ny) ^ wf.deg :=
-      Nat.pow_le_pow_left hpair_b wf.deg
-    have hp2 : (3 * nx * ny) ^ wf.deg = 3 ^ wf.deg * nx ^ wf.deg * ny ^ wf.deg := by
-      rw [Nat.mul_pow, Nat.mul_pow]
-    have hp3 : nx ^ wf.deg ≤ nx ^ d := Nat.pow_le_pow_right hnx hd
-    have hp4 : ny ^ wf.deg ≤ ny ^ d := Nat.pow_le_pow_right hny hd
-    calc wf.coeff * (2 * x.length + y.length + 2) ^ wf.deg
-        ≤ wf.coeff * (3 ^ wf.deg * nx ^ wf.deg * ny ^ wf.deg) :=
-            Nat.mul_le_mul_left _ (hp2 ▸ hp1)
-      _ = (wf.coeff * 3 ^ wf.deg) * nx ^ wf.deg * ny ^ wf.deg := by ac_rfl
-      _ ≤ (wf.coeff * 3 ^ wf.deg) * nx ^ d * ny ^ d := by
-            apply Nat.mul_le_mul (Nat.mul_le_mul_left _ hp3) hp4
-  have harg_b : 3 * x.length + 2 * y.length + 8 ≤ 8 * nx * ny := by
+  have harg_b : 3 * x.length + 2 * y.length + 8 ≤ 8 * (nx * ny) := by
     have hmul : nx * ny = x.length * y.length + x.length + y.length + 1 := by
-      simp only [nx, ny]; rw [Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.one_mul, Nat.mul_one]; omega
-    rw [Nat.mul_assoc, hmul]; omega
-  have h8 : 8 * nx * ny ≤ 8 * nx ^ d * ny ^ d := by
-    have h1 : nx ≤ nx ^ d := by
-      calc nx = nx ^ 1 := (Nat.pow_one _).symm
-        _ ≤ nx ^ d := Nat.pow_le_pow_right hnx hd1
-    have h2 : ny ≤ ny ^ d := by
-      calc ny = ny ^ 1 := (Nat.pow_one _).symm
-        _ ≤ ny ^ d := Nat.pow_le_pow_right hny hd1
-    rw [Nat.mul_assoc, Nat.mul_assoc]
-    exact Nat.mul_le_mul_left 8 (Nat.mul_le_mul h1 h2)
-  have hF_ge : (3 * x.length + 2 * y.length + 8) + wf.coeff * ((pairWord x y).length + 1) ^ wf.deg + 2 ≤ F := by
-    have h2 : 2 ≤ 2 * (nx ^ d * ny ^ d) := by
-      have : 1 ≤ nx ^ d * ny ^ d := Nat.mul_pos (nat_pow_pos hnx d) (nat_pow_pos hny d)
-      omega
-    have hC_ge : (10 + wf.coeff * 3 ^ wf.deg) * (nx ^ d * ny ^ d) ≤ F := by
-      calc (10 + wf.coeff * 3 ^ wf.deg) * (nx ^ d * ny ^ d)
-          ≤ C₀ * (nx ^ d * ny ^ d) := Nat.mul_le_mul_right _ hC₀
-        _ = (C₀ * nx ^ d) * ny ^ d := by ac_rfl
-        _ ≤ (C₀ * nx ^ d + 1) * ny ^ d := Nat.mul_le_mul_right _ (by omega)
-    have hsum_d : 8 * nx ^ d * ny ^ d + wf.coeff * 3 ^ wf.deg * nx ^ d * ny ^ d + 2 * (nx ^ d * ny ^ d) =
-        (10 + wf.coeff * 3 ^ wf.deg) * (nx ^ d * ny ^ d) := by
-      simp only [Nat.add_mul, Nat.mul_assoc]; omega
-    omega
-  clear hwf_b harg_b h8 hnx hny hnxd hnyd hpair_b
+      simp only [nx, ny]; rw [Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.one_mul, Nat.mul_one]; clear * -; omega
+    clear * - hmul; omega
+  have htot := poly_spec_fuel_bound wf nx ny d C₀ 8 2 3 (pairWord x y).length hd hd1 hC₀
+    (by rw [pairWord_length]; exact hpair_b) hnx hny
+  have hF_ge : (3 * x.length + 2 * y.length + 8) + wf.coeff * ((pairWord x y).length + 1) ^ wf.deg + 2 ≤ F :=
+    Nat.le_trans (by clear * - harg_b; omega) htot
+  clear harg_b htot hnx hny hpair_b
   let F' := F - 1
-  have hFpos : 1 ≤ F := by omega
+  have hFpos : 1 ≤ F := by clear * - hF_ge; omega
   have hpair_eval : evalExpr F' [y] (.pairE (.const x) (.var 0)) =
       some (pairWord x y, F' - (3 * x.length + 2 * y.length + 4)) := by
-    have hconst : evalExpr (F' - 1) [y] (.const x) = some (x, F' - 2 - x.length) := by
-      rw [show F' - 1 = (F' - 2) + 1 by omega]
-      simp only [evalExpr, show x.length ≤ F' - 2 by omega, ↓reduceIte]
-    have hmin1 : min (F' - 2 - x.length) (F' - 1) = F' - 2 - x.length := by omega
-    have hvar : evalExpr (F' - 2 - x.length) [y] (.var 0) =
-        some (y, F' - 3 - x.length - y.length) := by
-      rw [show F' - 2 - x.length = (F' - 3 - x.length) + 1 by omega]
-      simp only [evalExpr, List.getElem?_cons_zero, Option.getD_some,
-        show y.length ≤ F' - 3 - x.length by omega, ↓reduceIte]
-    have hlt : 2 * x.length + y.length < F' - 3 - x.length - y.length := by omega
-    rw [show F' = (F' - 1) + 1 by omega]
-    simp only [evalExpr, hconst, hmin1, hvar, hlt, ↓reduceIte,
-      Option.some.injEq, Prod.mk.injEq, true_and]
-    omega
-  have hmin_p : min (F' - (3 * x.length + 2 * y.length + 4)) F' =
-      F' - (3 * x.length + 2 * y.length + 4) := by omega
+    have hconst := evalExpr_const_of (env := [y]) (w := x) (fuel := F' - 1) (by clear * - hF_ge hFpos; omega)
+    have hvar := evalExpr_var_of (env := [y]) (i := 0) (v := y) rfl (fuel := F' - 1 - 1 - x.length) (by clear * - hF_ge hFpos; omega)
+    have hp := evalExpr_pairE_of (by clear * - hF_ge hFpos; omega) hconst hvar (by clear * - hF_ge hFpos; omega)
+    have hsub : F' - 1 - 1 - x.length - 1 - y.length - (2 * x.length + y.length + 1) =
+        F' - (3 * x.length + 2 * y.length + 4) := by clear * -; omega
+    rwa [hsub] at hp
   obtain ⟨r_wf, h_wf, _, _⟩ := polyWitness_eval_margin wf (pairWord x y)
-    (margin := 0) (fuel := F' - (3 * x.length + 2 * y.length + 4)) (by omega)
+    (margin := 0) (fuel := F' - (3 * x.length + 2 * y.length + 4)) (by clear * - hF_ge hFpos; omega)
   have h_let : evalExpr F [y] (pfSpecExpr x wf.prog) = some (f (pairWord x y), r_wf) := by
-    rw [show F = F' + 1 by omega]
-    simp only [pfSpecExpr, evalExpr, hpair_eval, hmin_p]
-    rw [evalExpr_closed1 _ wf.prog wf.closed (pairWord x y) [y]]
+    rw [pfSpecExpr, evalExpr_letE_of hFpos hpair_eval, evalExpr_closed1 _ wf.prog wf.closed (pairWord x y) [y]]
     exact h_wf
   simp only [evalCodeBounded, decodeExpr_encodeExpr]
   change (match evalExpr F [y] (pfSpecExpr x wf.prog) with | none => [] | some (out, _) => out) = _
@@ -2838,137 +2600,69 @@ theorem evalExpr_pgSpec {g_pair : Word → Word} (wg : PolyWitness g_pair) (x z 
       (g_pair (pairWord (pairWord x (fstWord z)) (sndWord z))).tail := by
   let nx := x.length + 1
   let nz := z.length + 1
-  have hnx : 1 ≤ nx := by omega
-  have hnz : 1 ≤ nz := by omega
+  have hnx : 1 ≤ nx := Nat.succ_pos _
+  have hnz : 1 ≤ nz := Nat.succ_pos _
   let F := (C₀ * nx ^ d + 1) * nz ^ d
-  have hnxd : 1 ≤ nx ^ d := nat_pow_pos hnx d
-  have hnzd : 1 ≤ nz ^ d := nat_pow_pos hnz d
   let u := pairWord (pairWord x (fstWord z)) (sndWord z)
   have hfst_le : (fstWord z).length ≤ z.length := fstWord_length_le z
   have hsnd_le : (sndWord z).length ≤ z.length := sndWord_length_le z
   have hu_len : u.length + 1 ≤ 5 * nx * nz := by
     have hu_raw : u.length + 1 = 4 * x.length + 2 * (fstWord z).length + (sndWord z).length + 4 := by
-      simp [u, pairWord_length]; omega
+      dsimp only [u]; rw [pairWord_length, pairWord_length]; clear * -; omega
     have hmul : nx * nz = x.length * z.length + x.length + z.length + 1 := by
-      simp only [nx, nz]; rw [Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.one_mul, Nat.mul_one]; omega
-    rw [Nat.mul_assoc, hmul]; omega
-  have hwg_b : wg.coeff * (u.length + 1) ^ wg.deg ≤ wg.coeff * 5 ^ wg.deg * nx ^ d * nz ^ d := by
-    have hp1 : (u.length + 1) ^ wg.deg ≤ (5 * nx * nz) ^ wg.deg :=
-      Nat.pow_le_pow_left hu_len wg.deg
-    have hp2 : (5 * nx * nz) ^ wg.deg = 5 ^ wg.deg * nx ^ wg.deg * nz ^ wg.deg := by
-      rw [Nat.mul_pow, Nat.mul_pow]
-    have hp3 : nx ^ wg.deg ≤ nx ^ d := Nat.pow_le_pow_right hnx hd
-    have hp4 : nz ^ wg.deg ≤ nz ^ d := Nat.pow_le_pow_right hnz hd
-    calc wg.coeff * (u.length + 1) ^ wg.deg
-        ≤ wg.coeff * (5 ^ wg.deg * nx ^ wg.deg * nz ^ wg.deg) :=
-            Nat.mul_le_mul_left _ (hp2 ▸ hp1)
-      _ = (wg.coeff * 5 ^ wg.deg) * nx ^ wg.deg * nz ^ wg.deg := by ac_rfl
-      _ ≤ (wg.coeff * 5 ^ wg.deg) * nx ^ d * nz ^ d := by
-            apply Nat.mul_le_mul (Nat.mul_le_mul_left _ hp3) hp4
-  have h25 : 25 * nx * nz ≤ 25 * nx ^ d * nz ^ d := by
-    have h1 : nx ≤ nx ^ d := by
-      calc nx = nx ^ 1 := (Nat.pow_one _).symm
-        _ ≤ nx ^ d := Nat.pow_le_pow_right hnx hd1
-    have h2 : nz ≤ nz ^ d := by
-      calc nz = nz ^ 1 := (Nat.pow_one _).symm
-        _ ≤ nz ^ d := Nat.pow_le_pow_right hnz hd1
-    rw [Nat.mul_assoc, Nat.mul_assoc]
-    exact Nat.mul_le_mul_left 25 (Nat.mul_le_mul h1 h2)
-  have harg_b : 8 * x.length + 8 * z.length + 25 ≤ 25 * nx * nz := by
+      simp only [nx, nz]; rw [Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.one_mul, Nat.mul_one]; clear * -; omega
+    rw [Nat.mul_assoc, hmul]; clear * - hu_raw hfst_le hsnd_le; omega
+  have harg_b : 8 * x.length + 8 * z.length + 25 ≤ 25 * (nx * nz) := by
     have hmul : nx * nz = x.length * z.length + x.length + z.length + 1 := by
-      simp only [nx, nz]; rw [Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.one_mul, Nat.mul_one]; omega
-    rw [Nat.mul_assoc, hmul]; omega
-  have hF_ge : (8 * x.length + 8 * z.length + 25) + wg.coeff * (u.length + 1) ^ wg.deg + 5 ≤ F := by
-    have h5 : 5 ≤ 5 * (nx ^ d * nz ^ d) := by
-      have : 1 ≤ nx ^ d * nz ^ d := Nat.mul_pos (nat_pow_pos hnx d) (nat_pow_pos hnz d)
-      omega
-    have hC_ge : (30 + wg.coeff * 5 ^ wg.deg) * (nx ^ d * nz ^ d) ≤ F := by
-      calc (30 + wg.coeff * 5 ^ wg.deg) * (nx ^ d * nz ^ d)
-          ≤ C₀ * (nx ^ d * nz ^ d) := Nat.mul_le_mul_right _ hC₀
-        _ = (C₀ * nx ^ d) * nz ^ d := by ac_rfl
-        _ ≤ (C₀ * nx ^ d + 1) * nz ^ d := Nat.mul_le_mul_right _ (by omega)
-    have hsum_d : 25 * nx ^ d * nz ^ d + wg.coeff * 5 ^ wg.deg * nx ^ d * nz ^ d + 5 * (nx ^ d * nz ^ d) =
-        (30 + wg.coeff * 5 ^ wg.deg) * (nx ^ d * nz ^ d) := by
-      simp only [Nat.add_mul, Nat.mul_assoc]; omega
-    omega
-  clear hwg_b h25 harg_b hnx hnz hnxd hnzd
+      simp only [nx, nz]; rw [Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.one_mul, Nat.mul_one]; clear * -; omega
+    clear * - hmul; omega
+  have htot := poly_spec_fuel_bound wg nx nz d C₀ 25 5 5 u.length hd hd1 hC₀ hu_len hnx hnz
+  have hF_ge : (8 * x.length + 8 * z.length + 25) + wg.coeff * (u.length + 1) ^ wg.deg + 5 ≤ F :=
+    Nat.le_trans (by clear * - harg_b; omega) htot
+  clear harg_b htot hnx hnz
   let F' := F - 1
-  have hFpos : 1 ≤ F := by omega
+  have hFpos : 1 ≤ F := by clear * - hF_ge; omega
   have hmargin : 8 * x.length + 8 * z.length + 25 ≤ F' - (wg.coeff * (u.length + 1) ^ wg.deg + 4) := by
-    omega
+    clear * - hF_ge hFpos; omega
   let M_tail := wg.coeff * (u.length + 1) ^ wg.deg + 3
-  have h_const : evalExpr (F' - 2) [z] (.const x) = some (x, F' - 3 - x.length) := by
-    rw [show F' - 2 = (F' - 3) + 1 by omega]
-    simp only [evalExpr, show x.length ≤ F' - 3 by omega, ↓reduceIte]
-  have hmin_c : min (F' - 3 - x.length) (F' - 2) = F' - 3 - x.length := by omega
-  have h_fstz : evalExpr (F' - 3 - x.length) [z] (.fstE (.var 0)) =
+  have h_const := evalExpr_const_of (env := [z]) (w := x) (fuel := F' - 2) (by clear * - hmargin; omega)
+  have h_fstz : evalExpr (F' - 2 - 1 - x.length) [z] (.fstE (.var 0)) =
       some (fstWord z, F' - 6 - x.length - 2 * z.length) := by
-    rw [show F' - 3 - x.length = (F' - 4 - x.length) + 1 by omega,
-      show F' - 4 - x.length = (F' - 5 - x.length) + 1 by omega]
-    simp only [evalExpr, List.getElem?_cons_zero, Option.getD_some,
-      show z.length ≤ F' - 5 - x.length by omega, ↓reduceIte,
-      show z.length < F' - 5 - x.length - z.length by omega,
-      Option.some.injEq, Prod.mk.injEq, true_and]
-    omega
+    have hv := evalExpr_var_of (env := [z]) (i := 0) (v := z) rfl (fuel := F' - 2 - 1 - x.length - 1) (by clear * - hmargin; omega)
+    have hf := evalExpr_fstE_of (by clear * - hmargin; omega) hv (by clear * - hmargin; omega)
+    rwa [show F' - 2 - 1 - x.length - 1 - 1 - z.length - (z.length + 1) = F' - 6 - x.length - 2 * z.length by
+      clear * -; omega] at hf
   let rem1 := F' - 6 - x.length - 2 * z.length
   have h_pair1 : evalExpr (F' - 1) [z] (.pairE (.const x) (.fstE (.var 0))) =
-      some (pairWord x (fstWord z), rem1 - (2 * x.length + (fstWord z).length + 1)) := by
-    have hlt1 : 2 * x.length + (fstWord z).length < rem1 := by
-      dsimp only [rem1]
-      clear h_const hmin_c h_fstz hF_ge
-      omega
-    dsimp only [rem1] at hlt1 ⊢
-    rw [show F' - 1 = (F' - 2) + 1 by omega]
-    simp only [evalExpr, h_const, hmin_c, h_fstz, hlt1, ↓reduceIte]
+      some (pairWord x (fstWord z), rem1 - (2 * x.length + (fstWord z).length + 1)) :=
+    evalExpr_pairE_of (by clear * - hmargin; omega) h_const h_fstz
+      (by dsimp only [rem1]; clear * - hmargin hfst_le; omega)
   let rem2 := rem1 - (2 * x.length + (fstWord z).length + 1)
-  have hmin_p1 : min rem2 (F' - 1) = rem2 := by
-    dsimp only [rem2, rem1]; omega
-  have h_sndz : evalExpr rem2 [z] (.sndE (.var 0)) =
-      some (sndWord z, rem2 - (2 * z.length + 3)) := by
-    have h1 : z.length ≤ rem2 - 2 := by dsimp only [rem2, rem1]; omega
-    have h2 : z.length < rem2 - 2 - z.length := by dsimp only [rem2, rem1]; omega
-    rw [show rem2 = (rem2 - 1) + 1 by dsimp only [rem2, rem1]; omega,
-      show rem2 - 1 = (rem2 - 2) + 1 by dsimp only [rem2, rem1]; omega]
-    simp only [evalExpr, List.getElem?_cons_zero, Option.getD_some,
-      h1, ↓reduceIte, h2, Option.some.injEq, Prod.mk.injEq, true_and]
-    omega
+  have h_sndz : evalExpr rem2 [z] (.sndE (.var 0)) = some (sndWord z, rem2 - (2 * z.length + 3)) := by
+    have hv := evalExpr_var_of (env := [z]) (i := 0) (v := z) rfl (fuel := rem2 - 1)
+      (by dsimp only [rem2, rem1]; clear * - hmargin hfst_le; omega)
+    have hs := evalExpr_sndE_of (by dsimp only [rem2, rem1]; clear * - hmargin hfst_le; omega) hv
+      (by dsimp only [rem2, rem1]; clear * - hmargin hfst_le; omega)
+    rwa [show rem2 - 1 - 1 - z.length - (z.length + 1) = rem2 - (2 * z.length + 3) by clear * -; omega] at hs
   let rem3 := rem2 - (2 * z.length + 3)
   have h_pair2 : evalExpr F' [z] (.pairE (.pairE (.const x) (.fstE (.var 0))) (.sndE (.var 0))) =
-      some (u, rem3 - (2 * (pairWord x (fstWord z)).length + (sndWord z).length + 1)) := by
-    have hplen : (pairWord x (fstWord z)).length = 2 * x.length + (fstWord z).length + 1 :=
-      pairWord_length _ _
-    have hlt2 : 2 * (pairWord x (fstWord z)).length + (sndWord z).length < rem3 := by
-      dsimp only [rem3, rem2, rem1]; rw [hplen]; clear hF_ge h_const hmin_c h_fstz h_pair1 hmin_p1 h_sndz; omega
-    dsimp only [u, rem3, rem2, rem1] at hlt2 ⊢
-    conv_lhs => rw [show F' = (F' - 1) + 1 by omega]
-    simp only [evalExpr, h_pair1]
-    dsimp only [rem2, rem1] at hmin_p1 h_sndz ⊢
-    simp only [hmin_p1, h_sndz, hlt2, ↓reduceIte]
+      some (u, rem3 - (2 * (pairWord x (fstWord z)).length + (sndWord z).length + 1)) :=
+    evalExpr_pairE_of (by clear * - hmargin; omega) h_pair1 h_sndz
+      (by dsimp only [rem3, rem2, rem1]; rw [pairWord_length]; clear * - hmargin hfst_le hsnd_le; omega)
   let rem4 := rem3 - (2 * (pairWord x (fstWord z)).length + (sndWord z).length + 1)
   have hrem4_ge : M_tail ≤ rem4 := by
-    have hplen : (pairWord x (fstWord z)).length = 2 * x.length + (fstWord z).length + 1 :=
-      pairWord_length _ _
-    dsimp only [M_tail, rem4, rem3, rem2, rem1]
-    rw [hplen]
-    clear hF_ge hC₀ hu_len h_const hmin_c h_fstz h_pair1 hmin_p1 h_sndz h_pair2
-    omega
-  have hmin_p2 : min rem4 F' = rem4 := by omega
+    have hplen : (pairWord x (fstWord z)).length = 2 * x.length + (fstWord z).length + 1 := pairWord_length _ _
+    dsimp only [M_tail, rem4, rem3, rem2, rem1]; rw [hplen]; clear * - hmargin hfst_le hsnd_le; omega
   obtain ⟨r_wg, h_wg, hr_wg, _⟩ := polyWitness_eval_margin wg u (margin := 1)
-    (fuel := rem4 - 1) (by dsimp only [M_tail] at hrem4_ge; omega)
-  have h_tail : evalExpr rem4 (u :: [z]) (.tailW wg.prog) =
-      some ((g_pair u).tail, r_wg - 1) := by
-    rw [show rem4 = (rem4 - 1) + 1 by omega]
-    simp only [evalExpr]
-    rw [evalExpr_closed1 _ wg.prog wg.closed u [z], h_wg]
-    rcases hr_eq : r_wg with _ | r'
-    · omega
-    · rfl
+    (fuel := rem4 - 1) (by dsimp only [M_tail] at hrem4_ge; clear * - hrem4_ge; omega)
+  have h_tail : evalExpr rem4 (u :: [z]) (.tailW wg.prog) = some ((g_pair u).tail, r_wg - 1) := by
+    rw [show rem4 = (rem4 - 1) + 1 by dsimp only [M_tail] at hrem4_ge; clear * - hrem4_ge; omega]
+    simp only [evalExpr, evalExpr_closed1 _ wg.prog wg.closed u [z], h_wg]
+    cases r_wg with
+    | zero => clear * - hr_wg; omega
+    | succ r' => rfl
   have h_let : evalExpr F [z] (pgSpecExpr x wg.prog) = some ((g_pair u).tail, r_wg - 1) := by
-    rw [show F = F' + 1 by omega]
-    simp only [pgSpecExpr, evalExpr, h_pair2]
-    change evalExpr (min rem4 F') (u :: [z]) (.tailW wg.prog) = _
-    rw [hmin_p2]
-    exact h_tail
+    rw [pgSpecExpr, evalExpr_letE_of hFpos h_pair2]; exact h_tail
   simp only [evalCodeBounded, decodeExpr_encodeExpr]
   change (match evalExpr F [z] (pgSpecExpr x wg.prog) with | none => [] | some (out, _) => out) = _
   rw [h_let]
@@ -3018,7 +2712,7 @@ theorem verifiable_searchMeet_le_iff_exists_searchImplDeg
       rw [hwf_M] at hz
       simp only [fR, encodeImplCand, fstWord_pairWord, sndWord_pairWord, List.length_replicate] at hz
       cases hzu : unpairWord z with
-      | none => simp [hzu] at hz
+      | none => rw [hzu] at hz; cases hz
       | some p =>
           obtain ⟨y, w⟩ := p
           simp only [hzu] at hz
@@ -3026,21 +2720,17 @@ theorem verifiable_searchMeet_le_iff_exists_searchImplDeg
           have hd_f : wf.deg ≤ d := le_trans (le_max_left _ _) (le_max_right _ _)
           have hd_g : wg.deg ≤ d := le_trans (le_max_right _ _) (le_max_right _ _)
           have hd1 : 1 ≤ d := le_max_left _ _
-          have hC₀_f : 10 + wf.coeff * 3 ^ wf.deg ≤ C₀ := by omega
-          have hC₀_g : 30 + wg.coeff * 5 ^ wg.deg ≤ C₀ := by omega
-          have hf_eq := evalExpr_pfSpec wf x y d C₀ hd_f hd1 hC₀_f
-          have hg_eq := evalExpr_pgSpec wg x z d C₀ hd_g hd1 hC₀_g
-          have hz_fst : fstWord z = y := by simp [fstWord, hzu]
-          have hz_snd : sndWord z = w := by simp [sndWord, hzu]
+          have hf_eq := evalExpr_pfSpec wf x y d C₀ hd_f hd1 (by dsimp only [C₀]; omega)
+          have hg_eq := evalExpr_pgSpec wg x z d C₀ hd_g hd1 (by dsimp only [C₀]; omega)
+          have hz_fst : fstWord z = y := by simp only [fstWord, hzu, Option.getD_some]
+          have hz_snd : sndWord z = w := by simp only [sndWord, hzu, Option.getD_some]
           rw [hf_eq] at hT
           rw [hg_eq, hz_fst, hz_snd] at hnS
           have hmeet := hred (pairWord x y) w hT
           simp only [searchMeet, unpairWord_pairWord] at hmeet
           rcases hmeet with ⟨r, hgr, hr⟩ | ⟨s, hgs, hs⟩
-          · simp [gR, hz_fst, hz_snd, hgr, tagLeft, hr]
-          · exfalso
-            apply hnS
-            simpa [hgs, tagRight] using hs
+          · simp only [gR, hz_fst, hz_snd, hgr, tagLeft, List.tail_cons]; exact hr
+          · exact absurd (by simpa only [hgs, tagRight, List.tail_cons, fstWord_pairWord, sndWord_pairWord] using hs) hnS
   · rintro ⟨d, f, g, hf, hg, hred⟩
     let fMeet : Word → Word := fun u =>
       let x := fstWord u
@@ -3075,7 +2765,7 @@ theorem verifiable_searchMeet_le_iff_exists_searchImplDeg
           if isPairWord u then [isWellFormedImplCand (f (fstWord u))] else [false]) :=
         polyTimeFn_iteBool polyTimeFn_isPairWord hwf_x (polyTimeFn_const [false])
       have heq_cond : PolyTimeFn (fun u => [isPairWord u && isWellFormedImplCand (f (fstWord u))]) :=
-        hcond.of_eq fun u => by cases isPairWord u <;> simp
+        hcond.of_eq fun u => by cases isPairWord u <;> rfl
       exact polyTimeFn_iteBool heq_cond heval (polyTimeFn_const [])
     · have hu : PolyTimeFn (fun q => fstWord q) := polyTimeFn_fst
       have hw : PolyTimeFn (fun q => sndWord q) := polyTimeFn_snd
@@ -3115,41 +2805,29 @@ theorem verifiable_searchMeet_le_iff_exists_searchImplDeg
           have hnp : isPairWord u = false := by
             cases hb : isPairWord u with
             | false => rfl
-            | true =>
-                obtain ⟨x, y, hxy⟩ := isPairWord_iff.mp hb
-                rw [hu] at hxy; cases hxy
-          simp [searchMeet, hu, gMeet, hnp]
+            | true => obtain ⟨x, y, hxy⟩ := isPairWord_iff.mp hb; rw [hu] at hxy; cases hxy
+          simp only [searchMeet, hu, gMeet, hnp, Bool.false_eq_true, ↓reduceIte]
       | some p =>
           obtain ⟨x, y⟩ := p
           have hp : isPairWord u = true := isPairWord_iff.mpr ⟨x, y, hu⟩
-          have hfu : fstWord u = x := by simp [fstWord, hu]
-          have hsu : sndWord u = y := by simp [sndWord, hu]
+          have hfu : fstWord u = x := by simp only [fstWord, hu, Option.getD_some]
+          have hsu : sndWord u = y := by simp only [sndWord, hu, Option.getD_some]
           by_cases hwfM : isWellFormedImplCand (f x) = true
           · let s := evalCodeBounded (sndWord (f x)).length d (sndWord (fstWord (f x))) (pairWord y w)
+            have hg_base : gMeet u w = if S.verify y s then tagRight s else tagLeft (g x (pairWord y w)) := by
+              simp only [gMeet, hp, hfu, hsu, hwfM, ↓reduceIte]; rfl
             by_cases hvs : S.verify y s = true
-            · have hs_eq : gMeet u w = tagRight s := by
-                simp only [gMeet, hp, hfu, hsu, hwfM, ↓reduceIte]
-                change (if S.verify y s = true then tagRight s else tagLeft (g x (pairWord y w))) = _
-                simp only [hvs, ↓reduceIte]
-              simp only [searchMeet, hu, hs_eq]
+            · simp only [searchMeet, hu, hg_base, hvs, ↓reduceIte]
               exact Or.inr ⟨s, rfl, (S.verify_spec y s).mpr hvs⟩
-            · have hs_eq : gMeet u w = tagLeft (g x (pairWord y w)) := by
-                simp only [gMeet, hp, hfu, hsu, hwfM, ↓reduceIte]
-                change (if S.verify y s = true then tagRight s else tagLeft (g x (pairWord y w))) = _
-                simp only [hvs, Bool.false_eq_true, ↓reduceIte]
-              simp only [searchMeet, hu, hs_eq]
+            · simp only [searchMeet, hu, hg_base, hvs, Bool.false_eq_true, ↓reduceIte]
               have hnS : ¬ S.rel y s := fun hrel => hvs ((S.verify_spec y s).mp hrel)
               have hfT : T.rel (evalCodeBounded (sndWord (f x)).length d (fstWord (fstWord (f x))) y) w := by
-                simpa [fMeet, hp, hwfM, hfu, hsu] using hT
-              have himpl : (searchImplDeg d S.toSearchProblem T).rel (f x) (pairWord y w) := by
-                simp only [searchImplDeg, hwfM, ↓reduceIte, unpairWord_pairWord]
-                exact ⟨hfT, hnS⟩
-              exact Or.inl ⟨g x (pairWord y w), rfl, hred x (pairWord y w) himpl⟩
+                simpa only [fMeet, hp, hwfM, Bool.and_self, ↓reduceIte, hfu, hsu] using hT
+              exact Or.inl ⟨g x (pairWord y w), rfl, hred x (pairWord y w) (by
+                simp only [searchImplDeg, hwfM, ↓reduceIte, unpairWord_pairWord]; exact ⟨hfT, hnS⟩)⟩
           · have hwfF : isWellFormedImplCand (f x) = false := Bool.eq_false_iff.mpr hwfM
             simp only [searchMeet, hu, gMeet, hp, hfu, hwfF, Bool.false_eq_true, ↓reduceIte]
-            have himpl : (searchImplDeg d S.toSearchProblem T).rel (f x) [] := by
-              simp [searchImplDeg, hwfF]
-            exact Or.inl ⟨g x [], rfl, hred x [] himpl⟩
+            exact Or.inl ⟨g x [], rfl, hred x [] (by simp only [searchImplDeg, hwfF, Bool.false_eq_true, ↓reduceIte])⟩
 
 /-- **Intuitionistic Non-Contradiction (`x ∧ ¬x = ⊥` → `S ⊓ Refute_d(S) ∈ FP`):**
 given any `x` and candidate degree-`d` solver `M` for a verifiable problem `S`,
@@ -3389,66 +3067,49 @@ private theorem evalLoop_foldl_bounded
       have hlen_acc : acc.length ≤ B := (hB b acc hP).1
       have hP_next : P (stepFn b acc u) := (hB b acc hP).2
       have hfuel_ge : S + 1 ≤ fuel := by
-        calc S + 1 = 1 * (S + 1) := (Nat.one_mul _).symm
-          _ ≤ (bs.length + 1) * (S + 1) := Nat.mul_le_mul_right _ (by omega)
-          _ ≤ fuel := by simpa [List.length_cons] using hfuel
+        rw [List.length_cons, Nat.add_mul, Nat.one_mul] at hfuel
+        clear * - hfuel; omega
       let fuel' := fuel - 1
-      have hfuel_succ : fuel = fuel' + 1 := by omega
+      have hfuel_succ : fuel = fuel' + 1 := by clear * - hfuel_ge; omega
       let p1 := pairWord acc u
       let p2 := pairWord [b] p1
       have hp1_len : p1.length = 2 * acc.length + u.length + 1 := pairWord_length acc u
       have hp2_len : p2.length = 2 * acc.length + u.length + 4 := by
-        simp only [p2, p1, pairWord_length, List.length_singleton]; omega
-      have h_acc : evalExpr (fuel' - 5) ([b] :: acc :: [u]) (.var 1) =
-          some (acc, fuel' - 6 - acc.length) := by
-        have hlt_a : acc.length ≤ fuel' - 6 := by dsimp only [fuel', S] at *; omega
-        rw [show fuel' - 5 = (fuel' - 6) + 1 by dsimp only [fuel', S] at *; omega]
-        simp only [evalExpr, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.getD_some,
-          hlt_a, ↓reduceIte]
-      have h_u : evalExpr (fuel' - 6 - acc.length) ([b] :: acc :: [u]) (.var 2) =
-          some (u, fuel' - 7 - acc.length - u.length) := by
-        have hlt_u : u.length ≤ fuel' - 7 - acc.length := by dsimp only [fuel', S] at *; omega
-        rw [show fuel' - 6 - acc.length = (fuel' - 7 - acc.length) + 1 by dsimp only [fuel', S] at *; omega]
-        simp only [evalExpr, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.getD_some,
-          hlt_u, ↓reduceIte]
+        simp only [p2, p1, pairWord_length, List.length_singleton]; clear * -; omega
+      have h_acc := evalExpr_var_of (env := [b] :: acc :: [u]) (i := 1) (v := acc) rfl (fuel := fuel' - 5)
+        (by dsimp only [fuel', S] at hfuel_ge ⊢; clear * - hfuel_ge hlen_acc; omega)
+      have h_u := evalExpr_var_of (env := [b] :: acc :: [u]) (i := 2) (v := u) rfl (fuel := fuel' - 5 - 1 - acc.length)
+        (by dsimp only [fuel', S] at hfuel_ge ⊢; clear * - hfuel_ge hlen_acc; omega)
       have hp1_eval : evalExpr (fuel' - 4) ([b] :: acc :: [u]) (.pairE (.var 1) (.var 2)) =
           some (p1, fuel' - 8 - 3 * acc.length - 2 * u.length) := by
-        have hlt1 : 2 * acc.length + u.length < fuel' - 7 - acc.length - u.length := by
-          dsimp only [fuel', S] at *; omega
-        have hmin1 : min (fuel' - 6 - acc.length) (fuel' - 5) = fuel' - 6 - acc.length := by omega
-        conv_lhs => rw [show fuel' - 4 = (fuel' - 5) + 1 by dsimp only [fuel', S] at *; omega]
-        simp only [evalExpr, h_acc, hmin1, h_u, hlt1, ↓reduceIte]
-        refine congrArg (fun r => some (p1, r)) (by omega)
-      have h_b : evalExpr (fuel' - 2) ([b] :: acc :: [u]) (.var 0) =
-          some ([b], fuel' - 4) := by
-        have hlt_b : 1 ≤ fuel' - 3 := by dsimp only [fuel', S] at *; omega
-        rw [show fuel' - 2 = (fuel' - 3) + 1 by dsimp only [fuel', S] at *; omega]
-        simp only [evalExpr, List.getElem?_cons_zero, Option.getD_some,
-          List.length_singleton, hlt_b, ↓reduceIte]
-        exact congrArg (fun r => some ([b], r)) (by omega)
+        have hp := evalExpr_pairE_of (fuel := fuel' - 4) (by dsimp only [fuel', S] at hfuel_ge ⊢; clear * - hfuel_ge; omega)
+          h_acc h_u (by dsimp only [fuel', S] at hfuel_ge ⊢; clear * - hfuel_ge hlen_acc; omega)
+        rwa [show fuel' - 5 - 1 - acc.length - 1 - u.length - (2 * acc.length + u.length + 1) =
+          fuel' - 8 - 3 * acc.length - 2 * u.length by clear * -; omega] at hp
+      have h_b : evalExpr (fuel' - 2) ([b] :: acc :: [u]) (.var 0) = some ([b], fuel' - 4) := by
+        have hb := evalExpr_var_of (env := [b] :: acc :: [u]) (i := 0) (v := [b]) rfl (fuel := fuel' - 2)
+          (by rw [List.length_singleton]; dsimp only [fuel', S] at hfuel_ge ⊢; clear * - hfuel_ge; omega)
+        rwa [show fuel' - 2 - 1 - ([b] : Word).length = fuel' - 4 by rw [List.length_singleton]; clear * -; omega] at hb
       have hp2_eval : evalExpr (fuel' - 1) ([b] :: acc :: [u])
           (.pairE (.var 0) (.pairE (.var 1) (.var 2))) =
           some (p2, fuel' - 12 - 5 * acc.length - 3 * u.length) := by
-        have hmin0 : min (fuel' - 4) (fuel' - 2) = fuel' - 4 := by omega
-        have hlt2 : 2 * ([b] : Word).length + p1.length < fuel' - 8 - 3 * acc.length - 2 * u.length := by
-          simp only [List.length_singleton, hp1_len]; dsimp only [fuel', S] at *; omega
-        conv_lhs => rw [show fuel' - 1 = (fuel' - 2) + 1 by dsimp only [fuel', S] at *; omega]
-        simp only [evalExpr, h_b, hmin0, hp1_eval, hlt2, ↓reduceIte]
-        refine congrArg (fun r => some (p2, r)) ?_
-        simp only [List.length_singleton, hp1_len]; omega
+        have hp := evalExpr_pairE_of (fuel := fuel' - 1) (by dsimp only [fuel', S] at hfuel_ge ⊢; clear * - hfuel_ge; omega)
+          h_b hp1_eval (by simp only [List.length_singleton, hp1_len]; dsimp only [fuel', S] at hfuel_ge ⊢; clear * - hfuel_ge hlen_acc; omega)
+        rwa [show fuel' - 8 - 3 * acc.length - 2 * u.length - (2 * ([b] : Word).length + p1.length + 1) =
+          fuel' - 12 - 5 * acc.length - 3 * u.length by simp only [List.length_singleton, hp1_len]; clear * -; omega] at hp
       let rem1 := fuel' - 12 - 5 * acc.length - 3 * u.length
       have hmin_r1 : min rem1 (fuel' - 1) = rem1 := by
-        dsimp only [rem1]; omega
+        dsimp only [rem1]; clear * -; omega
       let margin := bs.length * (S + 1)
       have hpow_p2 : (p2.length + 1) ^ wStep.deg ≤ (2 * B + u.length + 5) ^ wStep.deg :=
-        Nat.pow_le_pow_left (by omega) _
+        Nat.pow_le_pow_left (by clear * - hp2_len hlen_acc; omega) _
       have hcoeff_p2 : wStep.coeff * (p2.length + 1) ^ wStep.deg ≤
           wStep.coeff * (2 * B + u.length + 5) ^ wStep.deg :=
         Nat.mul_le_mul_left _ hpow_p2
       have hrem1_margin : wStep.coeff * (p2.length + 1) ^ wStep.deg + margin ≤ rem1 := by
-        have hsub : bs.length * (S + 1) + (S + 1) ≤ fuel := by
-          simpa [List.length_cons, Nat.succ_mul] using hfuel
+        rw [List.length_cons, Nat.add_mul, Nat.one_mul] at hfuel
         dsimp only [rem1, margin, fuel', S] at *
+        clear * - hfuel hlen_acc hcoeff_p2
         omega
       obtain ⟨r₀, hr₀, hr₀_margin, _⟩ := polyWitness_eval_margin wStep p2 hrem1_margin
       have hstep_eq : stepFn ((fstWord p2).headD false) (fstWord (sndWord p2)) (sndWord (sndWord p2)) =
@@ -3458,15 +3119,15 @@ private theorem evalLoop_foldl_bounded
       have hbody_eval : evalExpr fuel' ([b] :: acc :: [u])
           (.letE (.pairE (.var 0) (.pairE (.var 1) (.var 2))) wStep.prog) =
           some (stepFn b acc u, r₀) := by
-        conv_lhs => rw [show fuel' = (fuel' - 1) + 1 by dsimp only [fuel', S] at *; omega]
+        conv_lhs => rw [show fuel' = (fuel' - 1) + 1 by
+          dsimp only [fuel', S] at hfuel_ge ⊢; clear * - hfuel_ge; omega]
         simp only [evalExpr, hp2_eval]
         change evalExpr (min rem1 (fuel' - 1)) (p2 :: [b] :: acc :: [u]) wStep.prog = _
         rw [hmin_r1, evalExpr_closed1 _ wStep.prog wStep.closed p2 _, hr₀]
       have hmin_fin : bs.length * (S + 1) ≤ min r₀ fuel' := by
         have hmf : bs.length * (S + 1) ≤ fuel' := by
-          have hsub : bs.length * (S + 1) + (S + 1) ≤ fuel := by
-            simpa [List.length_cons, Nat.succ_mul] using hfuel
-          dsimp only [fuel']; omega
+          rw [List.length_cons, Nat.add_mul, Nat.one_mul] at hfuel
+          dsimp only [fuel', S] at hfuel ⊢; clear * - hfuel; omega
         exact le_min hr₀_margin hmf
       obtain ⟨rfin, hrfin⟩ := ih (stepFn b acc u) (min r₀ fuel') hP_next hmin_fin
       refine ⟨rfin, ?_⟩
@@ -3740,65 +3401,56 @@ theorem polyTimeFn_listSearch {ok : Word → Word → Bool} {ans : Word → Word
     refine polyTimeFn_loopBits_bounded polyTimeFn_snd (polyTimeFn_pair polyTimeFn_snd (polyTimeFn_const []))
       hstep_pt Inv cB kB ?_ ?_
     · intro u
-      exact ⟨isPairWord_pairWord _ _, by simp, Or.inl (by simp)⟩
+      exact ⟨isPairWord_pairWord _ _, fstWord_pairWord _ _ ▸ Nat.le_refl _, Or.inl (sndWord_pairWord _ _)⟩
     · intro u b acc ⟨hp, hrem_le, hres⟩
       constructor
       · have hp_eq : pairWord (fstWord acc) (sndWord acc) = acc := by
-          simpa [isPairWord, beq_iff_eq] using hp
+          simpa only [isPairWord, beq_iff_eq] using hp
         have hlen_acc : acc.length = 2 * (fstWord acc).length + (sndWord acc).length + 1 := by
           conv_lhs => rw [← hp_eq]
           exact pairWord_length _ _
         have hlen_res : (sndWord acc).length ≤ wans.coeff * 3 ^ wans.deg * (u.length + 1) ^ wans.deg + 1 := by
           rcases hres with hnil | ⟨hd, hhd_le, htag⟩
-          · simp [hnil]
-          · have hx_le : (fstWord u).length ≤ u.length := fstWord_length_le u
-            have hsu_le : (sndWord u).length ≤ u.length := sndWord_length_le u
+          · rw [hnil, List.length_nil]; exact Nat.zero_le _
+          · have hx_le := fstWord_length_le u
             have hwlen := wans.len_le (pairWord (fstWord u) hd)
             simp only [fstWord_pairWord, sndWord_pairWord] at hwlen
             have hpair_le : (pairWord (fstWord u) hd).length + 1 ≤ 3 * (u.length + 1) := by
-              rw [pairWord_length]; omega
+              rw [pairWord_length]; clear * - hx_le hhd_le; have := sndWord_length_le u; omega
             have hpow1 : ((pairWord (fstWord u) hd).length + 1) ^ wans.deg ≤
-                3 ^ wans.deg * (u.length + 1) ^ wans.deg := by
-              calc ((pairWord (fstWord u) hd).length + 1) ^ wans.deg
-                  ≤ (3 * (u.length + 1)) ^ wans.deg := Nat.pow_le_pow_left hpair_le _
-                _ = 3 ^ wans.deg * (u.length + 1) ^ wans.deg := Nat.mul_pow _ _ _
+                3 ^ wans.deg * (u.length + 1) ^ wans.deg :=
+              (Nat.pow_le_pow_left hpair_le _).trans_eq (Nat.mul_pow _ _ _)
             have hans_le : (ans (fstWord u) hd).length ≤ wans.coeff * 3 ^ wans.deg * (u.length + 1) ^ wans.deg :=
-              le_trans hwlen (by simpa [Nat.mul_assoc] using Nat.mul_le_mul_left wans.coeff hpow1)
-            rw [htag]
-            simp only [tagRight, List.length_cons]
-            omega
-        have hu1 : 1 ≤ u.length + 1 := by omega
+              hwlen.trans (by rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left wans.coeff hpow1)
+            rw [htag, tagRight, List.length_cons]; clear * - hans_le; omega
+        have hu1 : 1 ≤ u.length + 1 := Nat.succ_pos _
         have hn_kB : (u.length + 1) ^ wans.deg ≤ (u.length + 1) ^ kB :=
           Nat.pow_le_pow_right hu1 (le_max_left _ _)
-        have hu_kB : (sndWord u).length ≤ (u.length + 1) ^ kB := by
-          have h1 : (sndWord u).length ≤ u.length + 1 := le_trans (sndWord_length_le u) (Nat.le_succ _)
-          exact le_trans h1 (by simpa [Nat.pow_one] using Nat.pow_le_pow_right hu1 (le_max_right wans.deg 1))
+        have hu_kB : (sndWord u).length ≤ (u.length + 1) ^ kB :=
+          ((sndWord_length_le u).trans (Nat.le_succ _)).trans
+            ((Nat.pow_one _).symm.le.trans (Nat.pow_le_pow_right hu1 (le_max_right wans.deg 1)))
         have h1_kB : 1 ≤ (u.length + 1) ^ kB := nat_pow_pos hu1 kB
-        calc acc.length = 2 * (fstWord acc).length + (sndWord acc).length + 1 := hlen_acc
-          _ ≤ 2 * (u.length + 1) ^ kB + (wans.coeff * 3 ^ wans.deg * (u.length + 1) ^ kB + 1) + 1 := by
-              have h1 := Nat.mul_le_mul_left 2 (le_trans hrem_le hu_kB)
-              have h2 := Nat.mul_le_mul_left (wans.coeff * 3 ^ wans.deg) hn_kB
-              omega
-          _ ≤ cB * (u.length + 1) ^ kB := by
-              simp only [cB, Nat.add_mul]
-              omega
+        have h1 := Nat.mul_le_mul_left 2 (hrem_le.trans hu_kB)
+        have h2 := Nat.mul_le_mul_left (wans.coeff * 3 ^ wans.deg) hn_kB
+        have htot : 2 * (fstWord acc).length + (sndWord acc).length + 1 ≤
+            (2 + wans.coeff * 3 ^ wans.deg + 2) * (u.length + 1) ^ kB := by
+          simp only [Nat.add_mul]; clear * - h1 h2 hlen_res h1_kB; omega
+        exact hlen_acc ▸ htot
       · dsimp only [listSearchStep]
         by_cases hempty : (sndWord acc).isEmpty = true
         · simp only [hempty, ↓reduceIte]
           by_cases hrem : (fstWord acc).isEmpty = true
           · simp only [hrem, ↓reduceIte]; exact ⟨hp, hrem_le, hres⟩
           · simp only [hrem, Bool.false_eq_true, ↓reduceIte]
-            have htl_le : (sndWord (fstWord acc)).length ≤ (sndWord u).length :=
-              le_trans (sndWord_length_le _) hrem_le
-            have hhd_le : (fstWord (fstWord acc)).length ≤ (sndWord u).length :=
-              le_trans (fstWord_length_le _) hrem_le
+            have htl_le := (sndWord_length_le _).trans hrem_le
+            have hhd_le := (fstWord_length_le _).trans hrem_le
             by_cases hokb : ok (fstWord u) (fstWord (fstWord acc)) = true
             · simp only [hokb, ↓reduceIte]
-              exact ⟨isPairWord_pairWord _ _, by simpa [fstWord_pairWord] using htl_le,
-                Or.inr ⟨fstWord (fstWord acc), hhd_le, by simp [sndWord_pairWord]⟩⟩
+              exact ⟨isPairWord_pairWord _ _, fstWord_pairWord _ _ ▸ htl_le,
+                Or.inr ⟨fstWord (fstWord acc), hhd_le, sndWord_pairWord _ _⟩⟩
             · simp only [hokb, Bool.false_eq_true, ↓reduceIte]
-              exact ⟨isPairWord_pairWord _ _, by simpa [fstWord_pairWord] using htl_le,
-                Or.inl (by simp [sndWord_pairWord])⟩
+              exact ⟨isPairWord_pairWord _ _, fstWord_pairWord _ _ ▸ htl_le,
+                Or.inl (sndWord_pairWord _ _)⟩
         · simp only [hempty, Bool.false_eq_true, ↓reduceIte]
           exact ⟨hp, hrem_le, hres⟩
   have hcomp := polyTimeFn_comp (polyTimeFn_snd_of hfold) (polyTimeFn_pair polyTimeFn_snd polyTimeFn_fst)
@@ -3937,10 +3589,10 @@ private theorem matrix_halving_rec {α γ : Type} (ok : α → γ → Bool) :
       intro xs cs hsum
       by_cases hxs : xs = []
       · left
-        exact ⟨[], fun _ h => by simp at h, by simp [hxs], fun x hx => by subst hxs; simp at hx⟩
+        exact ⟨[], fun _ h => absurd h List.not_mem_nil, by simp only [hxs, ↓reduceIte, List.length_nil, Nat.zero_le], fun x hx => by subst hxs; cases hx⟩
       · by_cases hcs : cs = []
         · right
-          exact ⟨[], fun _ h => by simp at h, by simp [hcs], fun c hc => by subst hcs; simp at hc⟩
+          exact ⟨[], fun _ h => absurd h List.not_mem_nil, by simp only [hcs, ↓reduceIte, List.length_nil, Nat.zero_le], fun c hc => by subst hcs; cases hc⟩
         · have hxs_pos : 1 ≤ xs.length := List.length_pos_iff.mpr hxs
           have hcs_pos : 1 ≤ cs.length := List.length_pos_iff.mpr hcs
           by_cases hcov : ∃ c ∈ cs, xs.length ≤ 2 * xs.countP (fun x => ok x c)
@@ -3969,7 +3621,7 @@ private theorem matrix_halving_rec {α γ : Type} (ok : α → γ → Bool) :
                   omega
               · by_cases hokx : ok x c₀ = true
                 · exact ⟨c₀, List.mem_cons_self .., hokx⟩
-                · have hmem' : x ∈ xs' := List.mem_filter.mpr ⟨hx, by simp [hokx]⟩
+                · have hmem' : x ∈ xs' := List.mem_filter.mpr ⟨hx, by rw [Bool.eq_false_of_not_eq_true hokx]; rfl⟩
                   obtain ⟨c, hc, hokc⟩ := hcs'_cov x hmem'
                   exact ⟨c, List.mem_cons_of_mem _ hc, hokc⟩
             · right
@@ -4109,12 +3761,12 @@ private theorem exists_finite_advice_list (S : SearchProblem) (M : Word → Word
   intro m
   induction m with
   | zero =>
-      exact ⟨[], rfl, fun _ h => by simp at h, fun _ h => by simp at h, fun _ hl => by omega⟩
+      exact ⟨[], rfl, fun _ h => False.elim (List.not_mem_nil h), fun _ h => False.elim (List.not_mem_nil h), fun _ hl => by omega⟩
   | succ m ih =>
       obtain ⟨entries, hlen, hbound, hok, hcov⟩ := ih
       obtain ⟨a, ha_len, ha_sol⟩ := hall m
       let entry := pairWord (List.replicate m false) a
-      refine ⟨entry :: entries, by simp [hlen], fun e he => ?_, fun e he y hy => ?_, fun l hl => ?_⟩
+      refine ⟨entry :: entries, by simp only [List.length_cons, hlen], fun e he => ?_, fun e he y hy => ?_, fun l hl => ?_⟩
       · rcases List.mem_cons.mp he with rfl | he'
         · have hm_pow : (m + 1) ^ k ≤ (m + 1 + 1) ^ k := Nat.pow_le_pow_left (by omega) k
           have : c * (m + 1) ^ k ≤ c * (m + 1 + 1) ^ k := Nat.mul_le_mul_left c hm_pow
@@ -4132,7 +3784,7 @@ private theorem exists_finite_advice_list (S : SearchProblem) (M : Word → Word
           exact ⟨e, List.mem_cons_of_mem _ he, hfst⟩
         · have rfl_lm : l = m := by omega
           subst rfl_lm
-          exact ⟨entry, List.mem_cons_self .., by simp [entry]⟩
+          exact ⟨entry, List.mem_cons_self .., by simp only [entry, fstWord_pairWord, List.length_replicate]⟩
 
 theorem inFPPoly_closed_downward {R S : SearchProblem}
     (hRS : PolyReduces R S) (hS : InFPPoly S) : InFPPoly R := by
@@ -4153,14 +3805,9 @@ theorem inFPPoly_closed_downward {R S : SearchProblem}
         SATCertificate.unary (f (fstWord u)).length) =
         ((fstWord (sndWord u)).length == (f (fstWord u)).length) := by
       by_cases h : (fstWord (sndWord u)).length = (f (fstWord u)).length
-      · simp [h]
-      · simp [h, show SATCertificate.unary (fstWord (sndWord u)).length ≠
-            SATCertificate.unary (f (fstWord u)).length by
-          intro he
-          have := congrArg List.length he
-          simp at this
-          exact h this]
-    simpa [okLen] using hb
+      · rw [h, beq_self_eq_true, beq_self_eq_true]
+      · rw [beq_false_of_ne h, beq_false_of_ne (fun he => h (Nat.succ.inj (by simpa only [SATCertificate.unary_length] using congrArg List.length he)))]
+    simpa only [okLen] using congrArg (fun b => [b]) hb
   have hans_pt : PolyTimeFn2 ansEntry := by
     have hf_fst : PolyTimeFn (fun u => f (fstWord u)) := polyTimeFn_comp hf' polyTimeFn_fst
     have hM_arg : PolyTimeFn (fun u => M (sndWord (sndWord u)) (f (fstWord u))) :=
@@ -4366,8 +4013,8 @@ theorem constructive_search_or_refute_window_dichotomy
     · have hM_mem : M ∈ cs := (ConstructiveKarpLipton.mem_wordsOfLen_iff n M).mpr hM
       obtain ⟨z, hz_mem, hz_bad⟩ := hzs_ref M hM_mem
       have hok_z : univOkRefuter S d M z = true := by
-        simp [univOkRefuter, univOkSolver] at hz_bad ⊢
-        exact hz_bad
+        simp only [univOkRefuter, univOkSolver] at hz_bad ⊢
+        rw [hz_bad]; rfl
       obtain ⟨z', hfind, _, hz'_ok⟩ := find?_exists_of_exists (univOkRefuter S d M) zs ⟨z, hz_mem, hok_z⟩
       have href_eq : univRefuter S d (encodeWordList zs) M = pairWord z' [] := by
         simp only [univRefuter, hwf, ↓reduceIte, listSearchRaw_spec, hfind, univAnsRefuter]
@@ -4382,9 +4029,9 @@ theorem constructive_search_or_refute_window_dichotomy
       cases hz'_ok
     · have hwf_f : isWellFormedImplCand M = false := Bool.eq_false_iff.mpr hwf
       have href_eq : univRefuter S d (encodeWordList zs) M = [] := by
-        simp [univRefuter, hwf_f]
+        simp only [univRefuter, hwf_f, Bool.false_eq_true, ↓reduceIte]
       rw [href_eq]
-      simp [searchNegDeg, searchImplDeg, hwf_f]
+      simp only [searchNegDeg, searchImplDeg, hwf_f, Bool.false_eq_true, ↓reduceIte, topSearch]
 
 /-- **Ben-David–Ebtehaj `(FP/poly)_{io}` Dichotomy (`search_or_refute_in_fp_poly_io`):**
 For every verifiable search problem `S` and degree `d`, EITHER `S ∈ (FP/poly)_{io}` OR
@@ -4420,7 +4067,7 @@ def dropBits (kW w : Word) : Word :=
   kW.foldl (fun a _ => a.tail) w
 
 theorem dropBits_eq : ∀ (kW w : Word), dropBits kW w = w.drop kW.length
-  | [], w => by simp [dropBits]
+  | [], w => rfl
   | _ :: ks, w => by
       simp only [dropBits, List.foldl_cons, List.length_cons]
       have h := dropBits_eq ks w.tail
@@ -4433,8 +4080,8 @@ theorem polyTimeFn_dropBits : PolyTimeFn2 dropBits := by
   have hfold := polyTimeFn_loopBits_bounded polyTimeFn_fst polyTimeFn_snd
     (hstep.of_eq fun _ => rfl) (fun u acc => acc.length ≤ (sndWord u).length) 1 1
     (fun _ => le_rfl)
-    (fun u _ acc hle => ⟨le_trans hle (by simp [Nat.pow_one]; exact le_trans (sndWord_length_le u) (Nat.le_succ _)), by
-      have : acc.tail.length ≤ acc.length := by cases acc <;> simp
+    (fun u _ acc hle => ⟨le_trans hle (by rw [Nat.pow_one, Nat.one_mul]; exact le_trans (sndWord_length_le u) (Nat.le_succ _)), by
+      have : acc.tail.length ≤ acc.length := by cases acc <;> simp only [List.tail_nil, List.tail_cons, List.length_nil, List.length_cons, Nat.le_refl, Nat.le_succ]
       exact le_trans this hle⟩)
   exact hfold.of_eq fun u => rfl
 
@@ -4504,7 +4151,7 @@ private theorem polyTimeFn_tokStepCore :
   have hb : PolyTimeFn (fun p => [((fstWord p).headD false)]) :=
     (polyTimeFn_iteBool (polyTimeFn_isNil_of polyTimeFn_fst)
       (polyTimeFn_const [false]) (polyTimeFn_headBit_of polyTimeFn_fst)).of_eq fun p => by
-      cases fstWord p <;> simp
+      cases fstWord p <;> rfl
   have hst : PolyTimeFn (fun p => sndWord (fstWord (sndWord p))) :=
     polyTimeFn_snd_of (polyTimeFn_fst_of polyTimeFn_snd)
   have hph := polyTimeFn_fst_of hst
@@ -4575,47 +4222,57 @@ private theorem tokOuterStep_inv (x : Word) (b : Bool) (acc : Word) (hinv : TokI
       exact ⟨stepRem, ph, nW, remW, curW, revW, rfl, hph, hnW, hremW, hrevW⟩
     · have htail_len : stepRem.tail.length + 1 = stepRem.length := by
         cases stepRem with
-        | nil => simp at hemp
-        | cons _ _ => simp
+        | nil => exact absurd rfl hemp
+        | cons _ _ => rfl
       simp only [hemp, Bool.false_eq_true, ↓reduceIte, tokStepCore, packTokSt,
         fstWord_pairWord, sndWord_pairWord]
+      have hnil : ([] : Word).length = 0 := rfl
+      have h1len (b₀ : Bool) : ([b₀] : Word).length = 1 := rfl
+      have hnil_inv : ∀ (ph' nW' : Word), ph'.length ≤ 2 → nW'.length + stepRem.tail.length ≤ x.length →
+          TokInv x (pairWord stepRem.tail (packTokSt ph' nW' [] [] [])) := fun ph' nW' hp hn =>
+        ⟨stepRem.tail, ph', nW', [], [], [], rfl, hp, hn, Nat.zero_le _, by rw [hnil]; clear * - hn; omega⟩
+      have hrev_inv : ∀ (ph' nW' revW' : Word), ph'.length ≤ 2 → nW'.length + stepRem.tail.length ≤ x.length →
+          revW'.length ≤ revW.length + 5 →
+          TokInv x (pairWord stepRem.tail (packTokSt ph' nW' [] [] revW')) := fun ph' nW' revW' hp hn hr =>
+        ⟨stepRem.tail, ph', nW', [], [], revW', rfl, hp, hn, Nat.zero_le _, by rw [hnil]; clear * - htail_len hrevW hr; omega⟩
       by_cases hp0 : (ph == []) = true
       · simp only [hp0, ↓reduceIte]
         cases b with
-        | false => exact ⟨stepRem.tail, [false], nW, [], [], [], rfl, by simp, by omega, by simp, by simp only [List.length_nil]; omega⟩
-        | true => exact ⟨stepRem.tail, [], true :: nW, [], [], [], rfl, by simp, by simp only [List.length_cons]; omega, by simp, by simp only [List.length_nil]; omega⟩
+        | false => exact hnil_inv [false] nW (Nat.le_succ 1) (by clear * - htail_len hnW; omega)
+        | true => exact hnil_inv [] (true :: nW) (Nat.zero_le 2) (by rw [List.length_cons]; clear * - htail_len hnW; omega)
       · simp only [hp0, Bool.false_eq_true, ↓reduceIte]
         by_cases hp1 : (ph == [false]) = true
         · simp only [hp1, ↓reduceIte]
           cases b with
-          | false => exact ⟨stepRem.tail, [true], nW, [], [], revW, rfl, by simp, by omega, by simp, by simp only [List.length_nil]; omega⟩
-          | true => exact ⟨stepRem.tail, [false, false], nW, [], [], revW, rfl, by simp, by omega, by simp, by simp only [List.length_nil]; omega⟩
+          | false => exact hrev_inv [true] nW revW (Nat.le_succ 1) (by clear * - htail_len hnW; omega) (Nat.le_add_right _ 5)
+          | true => exact hrev_inv [false, false] nW revW (Nat.le_refl 2) (by clear * - htail_len hnW; omega) (Nat.le_add_right _ 5)
         · simp only [hp1, Bool.false_eq_true, ↓reduceIte]
           by_cases hp2 : (ph == [true]) = true
           · simp only [hp2, ↓reduceIte]
             cases b with
             | false =>
-                exact ⟨stepRem.tail, [false], nW, [], [], pairWord [] revW, rfl, by simp,
-                  by omega, by simp, by rw [pairWord_length]; simp only [List.length_nil]; omega⟩
+                exact hrev_inv [false] nW (pairWord [] revW) (Nat.le_succ 1) (by clear * - htail_len hnW; omega)
+                  (by rw [pairWord_length, hnil]; clear * -; omega)
             | true =>
-                exact ⟨stepRem.tail, [false], nW, [], [], pairWord [false] revW, rfl, by simp,
-                  by omega, by simp, by rw [pairWord_length]; simp only [List.length_cons, List.length_nil]; omega⟩
+                exact hrev_inv [false] nW (pairWord [false] revW) (Nat.le_succ 1) (by clear * - htail_len hnW; omega)
+                  (by rw [pairWord_length, h1len]; clear * -; omega)
           · simp only [hp2, Bool.false_eq_true, ↓reduceIte]
             by_cases hp3 : (ph == [false, false]) = true
             · simp only [hp3, ↓reduceIte]
               cases b with
               | false =>
-                  exact ⟨stepRem.tail, [false], nW, [], [], pairWord [true] revW, rfl, by simp,
-                    by omega, by simp, by rw [pairWord_length]; simp only [List.length_cons, List.length_nil]; omega⟩
+                  exact hrev_inv [false] nW (pairWord [true] revW) (Nat.le_succ 1) (by clear * - htail_len hnW; omega)
+                    (by rw [pairWord_length, h1len]; clear * -; omega)
               | true =>
-                  exact ⟨stepRem.tail, [false, true], nW, [], [], revW, rfl, by simp,
-                    by omega, by simp, by simp only [List.length_nil]; omega⟩
+                  exact hrev_inv [false, true] nW revW (Nat.le_refl 2) (by clear * - htail_len hnW; omega) (Nat.le_add_right _ 5)
             · simp only [hp3, Bool.false_eq_true, ↓reduceIte]
               by_cases hp4 : (ph == [false, true]) = true
               · simp only [hp4, ↓reduceIte]
                 cases b with
-                | false => exact ⟨stepRem.tail, [true, true], [], [], [], [], rfl, by simp, by simp only [List.length_nil]; omega, by simp, by simp only [List.length_nil]; omega⟩
-                | true => exact ⟨stepRem.tail, [true, false], nW, nW, [], revW, rfl, by simp, by omega, by omega, by simp only [List.length_nil]; omega⟩
+                | false => exact hnil_inv [true, true] [] (Nat.le_refl 2) (by rw [hnil]; clear * - htail_len hnW; omega)
+                | true =>
+                    exact ⟨stepRem.tail, [true, false], nW, nW, [], revW, rfl, Nat.le_refl 2,
+                      by clear * - htail_len hnW; omega, by clear * - hnW; omega, by rw [hnil]; clear * - htail_len hrevW; omega⟩
               · simp only [hp4, Bool.false_eq_true, ↓reduceIte]
                 by_cases hp5 : (ph == [true, false]) = true
                 · simp only [hp5, ↓reduceIte]
@@ -4623,16 +4280,19 @@ private theorem tokOuterStep_inv (x : Word) (b : Bool) (acc : Word) (hinv : TokI
                   | false =>
                       by_cases hrem_e : remW.isEmpty = true
                       · simp only [hrem_e, ↓reduceIte]
-                        exact ⟨stepRem.tail, [true, true], [], [], [], [], rfl, by simp, by simp only [List.length_nil]; omega, by simp, by simp only [List.length_nil]; omega⟩
+                        exact hnil_inv [true, true] [] (Nat.le_refl 2) (by rw [hnil]; clear * - htail_len hnW; omega)
                       · simp only [hrem_e, Bool.false_eq_true, ↓reduceIte]
                         exact ⟨stepRem.tail, [false], nW, [], [], pairWord (true :: true :: curW) revW,
-                          rfl, by simp, by omega, by simp, by rw [pairWord_length]; simp only [List.length_cons, List.length_nil]; omega⟩
+                          rfl, Nat.le_succ 1, by clear * - htail_len hnW; omega, Nat.zero_le _,
+                          by rw [pairWord_length, hnil]; simp only [List.length_cons]; clear * - htail_len hrevW; omega⟩
                   | true =>
-                      have hrt_le : remW.tail.length ≤ remW.length := by cases remW <;> simp
+                      have hrt_le : remW.tail.length ≤ remW.length := by
+                        cases remW <;> simp only [List.tail_nil, List.tail_cons, List.length_nil, List.length_cons, Nat.le_refl, Nat.le_succ]
                       exact ⟨stepRem.tail, [true, false], nW, remW.tail, true :: curW, revW, rfl,
-                        by simp, by omega, by omega, by simp only [List.length_cons]; omega⟩
+                        Nat.le_refl 2, by clear * - htail_len hnW; omega, Nat.le_trans hrt_le hremW,
+                        by rw [List.length_cons]; clear * - htail_len hrevW; omega⟩
                 · simp only [hp5, Bool.false_eq_true, ↓reduceIte]
-                  exact ⟨stepRem.tail, [true, true], [], [], [], [], rfl, by simp, by simp only [List.length_nil]; omega, by simp, by simp only [List.length_nil]; omega⟩
+                  exact hnil_inv [true, true] [] (Nat.le_refl 2) (by rw [hnil]; clear * - htail_len hnW; omega)
 
 theorem polyTimeFn_tokenizeWState : PolyTimeFn tokenizeWState := by
   have hacc := polyTimeFn_fst_of polyTimeFn_snd
@@ -4643,7 +4303,7 @@ theorem polyTimeFn_tokenizeWState : PolyTimeFn tokenizeWState := by
   have hfold := polyTimeFn_loopBits_bounded polyTimeFn_id
     (polyTimeFn_pair polyTimeFn_id (polyTimeFn_const (packTokSt [] [] [] [] [])))
     houter TokInv 200 1
-    (fun x => ⟨x, [], [], [], [], [], rfl, by simp, by simp, by simp, by simp⟩)
+    (fun x => ⟨x, [], [], [], [], [], rfl, by decide, by simp only [List.length_nil, Nat.zero_add, Nat.le_refl], Nat.zero_le _, by simp only [List.length_nil, Nat.mul_zero, Nat.add_zero, Nat.le_refl]⟩)
     tokOuterStep_inv
   exact (polyTimeFn_snd_of hfold).of_eq fun _ => rfl
 
@@ -4660,78 +4320,97 @@ private theorem tokOuterStep_foldl_matches (x : Word) :
       TokStateMatches st wSt →
       TokStateMatches (xs.foldl SATCertificate.tokStep st)
         (sndWord (xs.foldl (fun acc b => tokOuterStep b acc x) (pairWord stepRem wSt)))
-  | [], _, st, wSt, _, hm => by simpa [sndWord_pairWord] using hm
+  | [], _, st, wSt, _, hm => by simpa only [List.foldl_nil, sndWord_pairWord] using hm
   | b :: xs, stepRem, st, wSt, hlen, hm => by
       have hne : stepRem.isEmpty = false := by
         cases stepRem with
-        | nil => simp at hlen
+        | nil => cases hlen
         | cons _ _ => rfl
       have hlen' : xs.length ≤ stepRem.tail.length := by
         cases stepRem with
-        | nil => simp at hlen
-        | cons _ _ => simp at hlen ⊢; omega
+        | nil => cases hlen
+        | cons _ _ => simp only [List.tail_cons, List.length_cons] at hlen ⊢; omega
       have hm' : TokStateMatches (SATCertificate.tokStep st b) (tokStepCore b wSt) := by
+        have mkTok : ∀ (ph : Nat) {n : Nat} {rev : List Nat}, (ph == 5) = false →
+            TokStateMatches (ph, n, 0, rev)
+              (packTokSt (phCode ph) (List.replicate n true) [] [] (encodeRevTokens rev)) := by
+          intro ph n rev h5
+          exact ⟨ph, n, 0, rev, rfl, by simp only [h5, Bool.false_eq_true, ↓reduceIte]⟩
         rcases hm with ⟨ph, n, cur, rev, rfl, rfl⟩
+        have mkTokRev (r₀ : Nat) : TokStateMatches (1, n, 0, r₀ :: rev)
+            (packTokSt [false] (List.replicate n true) [] []
+              (pairWord (tokCode r₀) (encodeRevTokens rev))) := by
+          simpa only [phCode, packTokSt, Bool.false_eq_true, ↓reduceIte,
+            encodeRevTokens, encodeWordList, List.map_cons, tokCode, List.map_nil] using
+            mkTok 1 (n := n) (rev := r₀ :: rev) rfl
         simp only [tokStepCore, packTokSt, fstWord_pairWord, sndWord_pairWord]
         match ph with
         | 0 =>
-            simp only [phCode, beq_self_eq_true, ↓reduceIte, SATCertificate.tokStep]
+            simp only [phCode, beq_self_eq_true, beq_iff_eq, reduceCtorEq, List.cons.injEq,
+              and_false, and_true, and_self, Bool.false_eq_true, ↓reduceIte, SATCertificate.tokStep]
             cases b with
-            | false => exact ⟨1, n, 0, [], rfl, by simp [packTokSt, phCode, encodeRevTokens, encodeWordList]⟩
-            | true => exact ⟨0, n + 1, 0, [], rfl, by simp [packTokSt, phCode, List.replicate_succ, encodeRevTokens, encodeWordList]⟩
+            | false => exact mkTok 1 rfl
+            | true => exact List.replicate_succ ▸ mkTok 0 rfl
         | 1 =>
-            simp only [phCode, beq_self_eq_true, ↓reduceIte, SATCertificate.tokStep]
+            simp only [phCode, beq_self_eq_true, beq_iff_eq, reduceCtorEq, List.cons.injEq,
+              and_false, and_true, and_self, Bool.false_eq_true, ↓reduceIte, SATCertificate.tokStep]
             cases b with
-            | false => exact ⟨2, n, 0, rev, rfl, by simp [packTokSt, phCode]⟩
-            | true => exact ⟨3, n, 0, rev, rfl, by simp [packTokSt, phCode]⟩
+            | false => exact mkTok 2 rfl
+            | true => exact mkTok 3 rfl
         | 2 =>
-            simp only [phCode, beq_self_eq_true, ↓reduceIte, SATCertificate.tokStep]
+            simp only [phCode, beq_self_eq_true, beq_iff_eq, reduceCtorEq, List.cons.injEq,
+              and_false, and_true, and_self, Bool.false_eq_true, ↓reduceIte, SATCertificate.tokStep]
             cases b with
-            | false => exact ⟨1, n, 0, 0 :: rev, rfl, by simp [packTokSt, phCode, encodeRevTokens, encodeWordList, tokCode]⟩
-            | true => exact ⟨1, n, 0, 1 :: rev, rfl, by simp [packTokSt, phCode, encodeRevTokens, encodeWordList, tokCode]⟩
+            | false => exact mkTokRev 0
+            | true => exact mkTokRev 1
         | 3 =>
-            simp only [phCode, beq_self_eq_true, ↓reduceIte, SATCertificate.tokStep]
+            simp only [phCode, beq_self_eq_true, beq_iff_eq, reduceCtorEq, List.cons.injEq,
+              and_false, and_true, and_self, Bool.false_eq_true, ↓reduceIte, SATCertificate.tokStep]
             cases b with
-            | false => exact ⟨1, n, 0, 2 :: rev, rfl, by simp [packTokSt, phCode, encodeRevTokens, encodeWordList, tokCode]⟩
-            | true => exact ⟨4, n, 0, rev, rfl, by simp [packTokSt, phCode]⟩
+            | false => exact mkTokRev 2
+            | true => exact mkTok 4 rfl
         | 4 =>
-            simp only [phCode, beq_self_eq_true, ↓reduceIte, SATCertificate.tokStep]
+            simp only [phCode, beq_self_eq_true, beq_iff_eq, reduceCtorEq, List.cons.injEq,
+              and_false, and_true, and_self, Bool.false_eq_true, ↓reduceIte, SATCertificate.tokStep]
             cases b with
-            | false => exact ⟨6, 0, 0, [], rfl, by simp [packTokSt, phCode, encodeRevTokens, encodeWordList]⟩
-            | true => exact ⟨5, n, 0, rev, rfl, by simp [packTokSt, phCode]⟩
+            | false => exact mkTok 6 rfl
+            | true => exact ⟨5, n, 0, rev, rfl, by
+                simp only [packTokSt, phCode, show ((5 : Nat) == 5) = true from rfl, ↓reduceIte, Nat.sub_zero, List.replicate_zero]⟩
         | 5 =>
-            simp only [phCode, beq_self_eq_true, ↓reduceIte, SATCertificate.tokStep]
+            simp only [phCode, beq_self_eq_true, beq_iff_eq, reduceCtorEq, List.cons.injEq,
+              and_false, and_true, and_self, Bool.false_eq_true, ↓reduceIte, SATCertificate.tokStep]
             cases b with
             | false =>
                 by_cases hlt : cur < n
                 · have hne_r : (List.replicate (n - cur) true).isEmpty = false := by
                     rw [show n - cur = (n - cur - 1) + 1 by omega]; rfl
-                  exact ⟨1, n, 0, (cur + 3) :: rev, by simp [hlt], by
-                    simp [packTokSt, hlt, hne_r, phCode, encodeRevTokens, encodeWordList, tokCode]⟩
+                  simp only [hlt, ↓reduceIte, hne_r, Bool.false_eq_true]
+                  exact mkTokRev (cur + 3)
                 · have he_r : (List.replicate (n - cur) true).isEmpty = true := by
                     rw [show n - cur = 0 by omega]; rfl
-                  exact ⟨6, 0, 0, [], by simp [hlt], by
-                    simp [packTokSt, hlt, he_r, phCode, encodeRevTokens, encodeWordList]⟩
+                  simp only [hlt, ↓reduceIte, he_r]
+                  exact mkTok 6 rfl
             | true =>
                 have htail : (List.replicate (n - cur) true).tail = List.replicate (n - (cur + 1)) true := by
                   cases h : n - cur with
-                  | zero => simp [show n - (cur + 1) = 0 by omega]
-                  | succ m => simp [List.replicate_succ, show n - (cur + 1) = m by omega]
+                  | zero => rw [show n - (cur + 1) = 0 by omega]; rfl
+                  | succ m => rw [List.replicate_succ, List.tail_cons, show n - (cur + 1) = m by omega]
                 exact ⟨5, n, cur + 1, rev, rfl, by
-                  simp [packTokSt, phCode, List.replicate_succ, htail]⟩
+                  simp only [packTokSt, phCode, htail, show ((5 : Nat) == 5) = true from rfl, ↓reduceIte, List.replicate_succ]⟩
         | _ + 6 =>
             simp only [phCode, beq_iff_eq, reduceCtorEq, List.cons.injEq, and_false, and_self,
               Bool.false_eq_true, ↓reduceIte, SATCertificate.tokStep]
-            exact ⟨6, 0, 0, [], rfl, rfl⟩
+            exact mkTok 6 rfl
       have hstep : tokOuterStep b (pairWord stepRem wSt) x = pairWord stepRem.tail (tokStepCore b wSt) := by
-        simp [tokOuterStep, hne]
-      simpa only [List.foldl_cons, hstep] using
-        tokOuterStep_foldl_matches x xs stepRem.tail (SATCertificate.tokStep st b) (tokStepCore b wSt) hlen' hm'
+        simp only [tokOuterStep, fstWord_pairWord, sndWord_pairWord, hne, Bool.false_eq_true, ↓reduceIte]
+      rw [List.foldl_cons, List.foldl_cons, hstep]
+      exact tokOuterStep_foldl_matches x xs stepRem.tail (SATCertificate.tokStep st b) (tokStepCore b wSt) hlen' hm'
 
 theorem tokenizeWState_matches (x : Word) :
     TokStateMatches (SATCertificate.tokenize x) (tokenizeWState x) :=
   tokOuterStep_foldl_matches x x x (0, (0, (0, []))) (packTokSt [] [] [] [] []) (le_refl _)
-    ⟨0, 0, 0, [], rfl, by simp [phCode, encodeRevTokens, encodeWordList]⟩
+    ⟨0, 0, 0, [], rfl, by simp only [packTokSt, phCode, encodeRevTokens, encodeWordList, List.map_nil,
+      List.replicate_zero, show ((0 : Nat) == 5) = false from rfl, Bool.false_eq_true, ↓reduceIte]⟩
 
 def rpnStepCore (w : Word) (tok stk ok : Word) : Word :=
   if ok.isEmpty then pairWord [] []
@@ -4878,47 +4557,45 @@ private theorem rpnOuterStep_inv (u : Word) (b : Bool) (acc : Word) (hinv : RpnI
     · simp only [hdone, Bool.false_eq_true, ↓reduceIte]
       have hst_len : stepRem.tail.length + 1 = stepRem.length := by
         cases stepRem with
-        | nil => simp at hdone
-        | cons _ _ => simp
+        | nil => exact absurd rfl hdone
+        | cons _ _ => rfl
       have hrr_le : (sndWord remRev).length ≤ u.length := le_trans (sndWord_length_le _) hremRev
+      have hnil : ([] : Word).length = 0 := rfl
+      have h1len : ([true] : Word).length = 1 := rfl
+      have mkRpn : ∀ (ok' stk' : Word), ok'.length ≤ 1 → stk'.length ≤ stk.length + 1 →
+          RpnInv u (pairWord stepRem.tail (pairWord ok' (pairWord stk' (sndWord remRev)))) :=
+        fun ok' stk' ho hs =>
+          ⟨stepRem.tail, ok', stk', sndWord remRev, rfl, ho, by clear * - hst_len hstk hs; omega, hrr_le⟩
+      have mkNil := mkRpn [] [] (Nat.zero_le 1) (Nat.zero_le _)
+      have mkPush (b₀ : Bool) (stk' : Word) (hs : stk'.length ≤ stk.length) :=
+        mkRpn [true] (b₀ :: stk') (Nat.le_refl 1) (by rw [List.length_cons]; exact Nat.succ_le_succ hs)
       simp only [rpnStepCore]
       by_cases hok_e : ok.isEmpty = true
-      · simp only [hok_e, ↓reduceIte, fstWord_pairWord, sndWord_pairWord]
-        exact ⟨stepRem.tail, [], [], sndWord remRev, rfl, by simp, by simp only [List.length_nil]; omega, hrr_le⟩
+      · simp only [hok_e, ↓reduceIte, fstWord_pairWord, sndWord_pairWord]; exact mkNil
       · simp only [hok_e, Bool.false_eq_true, ↓reduceIte]
         by_cases ht0 : (fstWord remRev == []) = true
         · simp only [ht0, ↓reduceIte, fstWord_pairWord, sndWord_pairWord]
-          exact ⟨stepRem.tail, [true], false :: stk, sndWord remRev, rfl, by simp, by simp only [List.length_cons]; omega, hrr_le⟩
+          exact mkPush false stk (Nat.le_refl _)
         · simp only [ht0, Bool.false_eq_true, ↓reduceIte]
           by_cases ht1 : (fstWord remRev == [false]) = true
           · simp only [ht1, ↓reduceIte]
             by_cases hstke : stk.isEmpty = true
-            · simp only [hstke, ↓reduceIte, fstWord_pairWord, sndWord_pairWord]
-              exact ⟨stepRem.tail, [], [], sndWord remRev, rfl, by simp, by simp only [List.length_nil]; omega, hrr_le⟩
+            · simp only [hstke, ↓reduceIte, fstWord_pairWord, sndWord_pairWord]; exact mkNil
             · simp only [hstke, Bool.false_eq_true, ↓reduceIte, fstWord_pairWord, sndWord_pairWord]
-              have htl : stk.tail.length ≤ stk.length := by cases stk <;> simp
-              exact ⟨stepRem.tail, [true], (!stk.headD false) :: stk.tail, sndWord remRev, rfl,
-                by simp, by simp only [List.length_cons]; omega, hrr_le⟩
+              exact mkPush (!stk.headD false) stk.tail (by cases stk <;> simp only [List.tail_nil, List.tail_cons, Nat.le_refl, List.length_cons, Nat.le_succ])
           · simp only [ht1, Bool.false_eq_true, ↓reduceIte]
             by_cases ht2 : (fstWord remRev == [true]) = true
             · simp only [ht2, ↓reduceIte]
               by_cases hstke2 : (stk.isEmpty || stk.tail.isEmpty) = true
-              · simp only [hstke2, ↓reduceIte, fstWord_pairWord, sndWord_pairWord]
-                exact ⟨stepRem.tail, [], [], sndWord remRev, rfl, by simp, by simp only [List.length_nil]; omega, hrr_le⟩
+              · simp only [hstke2, ↓reduceIte, fstWord_pairWord, sndWord_pairWord]; exact mkNil
               · simp only [hstke2, Bool.false_eq_true, ↓reduceIte, fstWord_pairWord, sndWord_pairWord]
                 have htl2 : stk.tail.tail.length ≤ stk.length := by
                   cases stk with
-                  | nil => simp
-                  | cons _ tl =>
-                      cases tl with
-                      | nil => simp
-                      | cons _ _ => simp; omega
-                exact ⟨stepRem.tail, [true], (stk.headD false && stk.tail.headD false) :: stk.tail.tail,
-                  sndWord remRev, rfl, by simp, by simp only [List.length_cons]; omega, hrr_le⟩
+                  | nil => exact Nat.zero_le _
+                  | cons _ tl => cases tl with | nil => exact Nat.zero_le _ | cons _ _ => exact Nat.le_add_right _ 2
+                exact mkPush (stk.headD false && stk.tail.headD false) stk.tail.tail htl2
             · simp only [ht2, Bool.false_eq_true, ↓reduceIte, fstWord_pairWord, sndWord_pairWord]
-              exact ⟨stepRem.tail, [true],
-                ((dropBits (fstWord remRev).tail.tail (sndWord u)).headD false) :: stk,
-                sndWord remRev, rfl, by simp, by simp only [List.length_cons]; omega, hrr_le⟩
+              exact mkPush ((dropBits (fstWord remRev).tail.tail (sndWord u)).headD false) stk (Nat.le_refl _)
 
 theorem polyTimeFn_rpnFold : PolyTimeFn2 rpnFold := by
   have hacc := polyTimeFn_fst_of polyTimeFn_snd
@@ -5032,15 +4709,15 @@ private theorem rpnOuterStep_foldl_matches (w revW : Word) :
       | cons b bs =>
           have hne_sr : stepRem.isEmpty = false := by
             cases stepRem with
-            | nil => simp at hlen_sr
+            | nil => cases hlen_sr
             | cons _ _ => rfl
           have hdef_rr : encodeRevTokens (tok :: ts) = pairWord (tokCode tok) (encodeRevTokens ts) := rfl
           have hne_rr : (encodeRevTokens (tok :: ts)).isEmpty = false := by
             rw [hdef_rr]; exact pairWord_isEmpty_false _ _
           have hlen_sr' : ts.length ≤ stepRem.tail.length := by
             cases stepRem with
-            | nil => simp at hlen_sr
-            | cons _ _ => simp at hlen_sr ⊢; omega
+            | nil => cases hlen_sr
+            | cons _ _ => simp only [List.tail_cons, List.length_cons] at hlen_sr ⊢; omega
           have hlen_xs' : (encodeRevTokens ts).length ≤ bs.length := by
             have hlen_eq : (encodeRevTokens (tok :: ts)).length =
                 2 * (tokCode tok).length + (encodeRevTokens ts).length + 1 := by
@@ -5067,12 +4744,12 @@ private theorem rpnOuterStep_foldl_matches (w revW : Word) :
                     | cons b1 tl => cases tl <;> simp [rpnStepCore, SATCertificate.rpnStep, tokCode]
                 | k + 3 =>
                     obtain ⟨h0, h1, h2⟩ := tokCode_ne k
-                    simp only [rpnStepCore, List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte,
+                    simp only [rpnStepCore, List.isEmpty_cons, List.isEmpty_nil, Bool.false_eq_true, ↓reduceIte,
                       h0, h1, h2, fstWord_pairWord, sndWord_pairWord]
                     have hdrop : (dropBits (tokCode (k + 3)).tail.tail w).headD false = (bitsToNat w).testBit k := by
-                      simp [tokCode, dropBits_eq, testBit_bitsToNat]
+                      simp only [tokCode, List.tail_cons, List.length_replicate, dropBits_eq, testBit_bitsToNat]
                     rw [hdrop]
-                    simp [SATCertificate.rpnStep]
+                    simp only [SATCertificate.rpnStep, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
           rw [List.foldl_cons, hstep]
           dsimp only
           rw [List.foldl_cons]
@@ -5082,7 +4759,7 @@ private theorem rpnOuterStep_foldl_matches (w revW : Word) :
 private theorem tokStep_replicate_true :
     ∀ (k m : Nat),
       (List.replicate k true).foldl SATCertificate.tokStep (0, m, 0, []) = (0, m + k, 0, [])
-  | 0, m => by simp
+  | 0, _ => rfl
   | k + 1, m => by
       simp only [List.replicate_succ, List.foldl_cons, SATCertificate.tokStep, ↓reduceIte]
       rw [tokStep_replicate_true k (m + 1)]
@@ -5093,24 +4770,29 @@ private theorem tokStep_step_inv (b : Bool) (ph n cur : Nat) (rev : List Nat)
     (hlo : 1 ≤ ph) (hhi : ph ≤ 5) :
     let nst := SATCertificate.tokStep (ph, n, cur, rev) b
     (1 ≤ nst.1 ∧ nst.1 ≤ 5 ∧ nst.2.1 = n) ∨ nst.1 = 6 := by
-  dsimp only
-  unfold SATCertificate.tokStep
   match ph with
-  | 1 => cases b <;> simp
-  | 2 => cases b <;> simp
-  | 3 => cases b <;> simp
-  | 4 => cases b <;> simp
-  | 5 =>
-      by_cases hlt : cur < n
-      · cases b <;> simp [hlt]
-      · cases b <;> simp [hlt]
   | 0 => omega
+  | 1 => cases b <;> simp only [SATCertificate.tokStep, Bool.false_eq_true, ↓reduceIte] <;> exact Or.inl ⟨by omega, by omega, trivial⟩
+  | 2 => cases b <;> simp only [SATCertificate.tokStep, Bool.false_eq_true, ↓reduceIte] <;> exact Or.inl ⟨by omega, by omega, trivial⟩
+  | 3 => cases b <;> simp only [SATCertificate.tokStep, Bool.false_eq_true, ↓reduceIte] <;> exact Or.inl ⟨by omega, by omega, trivial⟩
+  | 4 =>
+      cases b with
+      | false => simp only [SATCertificate.tokStep, Bool.false_eq_true, ↓reduceIte]; exact Or.inr trivial
+      | true => simp only [SATCertificate.tokStep, ↓reduceIte]; exact Or.inl ⟨by omega, by omega, trivial⟩
+  | 5 =>
+      cases b with
+      | false =>
+          simp only [SATCertificate.tokStep, Bool.false_eq_true, ↓reduceIte]
+          by_cases hlt : cur < n
+          · simp only [hlt, ↓reduceIte]; exact Or.inl ⟨by omega, by omega, trivial⟩
+          · simp only [hlt, ↓reduceIte]; exact Or.inr trivial
+      | true => simp only [SATCertificate.tokStep, ↓reduceIte]; exact Or.inl ⟨by omega, by omega, trivial⟩
   | _ + 6 => omega
 
 private theorem tokStep_6_stuck :
     ∀ (ys : Word) (n0 cur0 : Nat) (rev0 : List Nat),
       (ys.foldl SATCertificate.tokStep (6, n0, cur0, rev0)).1 ≠ 1
-  | [], _, _, _ => by simp
+  | [], _, _, _ => by simp only [List.foldl_nil]; decide
   | b' :: bs', n0, cur0, rev0 => by
       simp only [List.foldl_cons, SATCertificate.tokStep]
       cases b' <;> exact tokStep_6_stuck bs' 0 0 []
@@ -5149,30 +4831,28 @@ theorem evalRpnW_iff (x w : Word) :
           f.eval (fun i => w[i.val]?.getD false) = true := by
   obtain ⟨ph, n, cur, rev, htok_eq, hwSt⟩ := tokenizeWState_matches x
   have hph_eq : fstWord (tokenizeWState x) = phCode ph := by
-    simp [hwSt, packTokSt]
+    simp only [hwSt, packTokSt, fstWord_pairWord]
   have hnW_eq : fstWord (sndWord (tokenizeWState x)) = List.replicate n true := by
-    simp [hwSt, packTokSt]
+    simp only [hwSt, packTokSt, fstWord_pairWord, sndWord_pairWord]
   have hrevW_eq : sndWord (sndWord (sndWord (sndWord (tokenizeWState x)))) = encodeRevTokens rev := by
-    simp [hwSt, packTokSt]
+    simp only [hwSt, packTokSt, sndWord_pairWord]
   have hph_iff : (phCode ph == [false]) = true ↔ ph = 1 := by
     match ph with
-    | 1 => simp [phCode]
-    | 0 | 2 | 3 | 4 | 5 | _ + 6 => simp [phCode]
+    | 1 => exact ⟨fun _ => rfl, fun _ => rfl⟩
+    | 0 | 2 | 3 | 4 | 5 => simp only [phCode]; exact ⟨fun h => Bool.noConfusion h, fun h => by cases h⟩
+    | _ + 6 => simp only [phCode]; exact ⟨fun h => Bool.noConfusion h, fun h => by cases h⟩
   have hlen_iff : (SATCertificate.unary w.length == List.replicate n true ++ [false]) = true ↔ w.length = n := by
     rw [beq_iff_eq]
-    constructor
-    · intro h
-      have hl := congrArg List.length h
-      simp [SATCertificate.unary] at hl
-      exact hl
-    · intro h; simp [SATCertificate.unary, h]
+    refine ⟨fun h => ?_, fun h => by subst h; rfl⟩
+    have hl := congrArg List.length h
+    simp only [SATCertificate.unary, List.length_append, List.length_replicate, List.length_singleton] at hl
+    exact Nat.succ.inj hl
   have hrev_len : rev.length ≤ (encodeRevTokens rev).length := by
-    have := length_le_encodeWordList (rev.map tokCode)
-    simpa [encodeRevTokens] using this
+    simpa only [encodeRevTokens, List.length_map] using length_le_encodeWordList (rev.map tokCode)
   have hrpn_eq : rpnFold (encodeRevTokens rev) w =
       let fin := rev.foldl (SATCertificate.rpnStep (bitsToNat w)) (true, [])
-      pairWord (if fin.1 then [true] else []) (pairWord fin.2 []) := by
-    exact rpnOuterStep_foldl_matches w (encodeRevTokens rev) rev (encodeRevTokens rev)
+      pairWord (if fin.1 then [true] else []) (pairWord fin.2 []) :=
+    rpnOuterStep_foldl_matches w (encodeRevTokens rev) rev (encodeRevTokens rev)
       (encodeRevTokens rev) (true, []) hrev_len (le_refl _)
   have heval_iff : evalRpnW x w = true ↔
       (SATCertificate.tokenize x).1 = 1 ∧ w.length = (SATCertificate.tokenize x).2.1 ∧
@@ -5184,67 +4864,56 @@ theorem evalRpnW_iff (x w : Word) :
       by_cases hl : SATCertificate.unary w.length = List.replicate n true ++ [false]
       · have hlt : w.length = n := hlen_iff.mp (beq_iff_eq.mpr hl)
         have hcond : ((phCode ph == [false]) && (SATCertificate.unary w.length == List.replicate n true ++ [false])) = true := by
-          simp [hp, hl]
+          simp only [hp, hl, beq_self_eq_true, Bool.and_self]
         rw [hcond]
         simp only [↓reduceIte, htok_eq, hpt, hlt, true_and, SATCertificate.evalFormulaNat]
         rcases hr : rev.foldl (SATCertificate.rpnStep (bitsToNat w)) (true, []) with ⟨ok, stk⟩
         cases ok with
-        | false => simp
+        | false => simp only [Bool.false_eq_true, ↓reduceIte, fstWord_pairWord, List.isEmpty_nil, Bool.not_true, Bool.false_and, Bool.false_eq_true, reduceCtorEq]
         | true =>
             simp only [↓reduceIte, fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons,
               Bool.not_false, Bool.true_and, beq_iff_eq]
-            constructor
-            · intro hstk
-              rw [hstk]
-            · intro hopt
-              cases stk with
-              | nil => simp at hopt
-              | cons b tl =>
-                  cases tl with
-                  | nil =>
-                      simp only [Option.some.injEq] at hopt
-                      subst hopt; rfl
-                  | cons _ _ => simp at hopt
+            refine ⟨fun hstk => by rw [hstk], fun hopt => ?_⟩
+            cases stk with
+            | nil => cases hopt
+            | cons b tl =>
+                cases tl with
+                | nil => injection hopt with hb; subst hb; rfl
+                | cons _ _ => cases hopt
       · have hne_l : (SATCertificate.unary w.length == List.replicate n true ++ [false]) = false :=
-          Bool.eq_false_iff.mpr (fun h => hl (beq_iff_eq.mp h))
+          Bool.eq_false_iff.mpr fun h => hl (beq_iff_eq.mp h)
         have hne_w : w.length ≠ n := fun h => hl (beq_iff_eq.mp (hlen_iff.mpr h))
-        simp [hp, hne_l, htok_eq, hne_w]
+        simp only [hp, beq_self_eq_true, hne_l, Bool.and_false, Bool.false_eq_true, ↓reduceIte,
+          htok_eq, hne_w, false_and, and_false]
     · have hne_p : (phCode ph == [false]) = false :=
-        Bool.eq_false_iff.mpr (fun h => hp (beq_iff_eq.mp h))
+        Bool.eq_false_iff.mpr fun h => hp (beq_iff_eq.mp h)
       have hne_1 : ph ≠ 1 := fun h => hp (beq_iff_eq.mp (hph_iff.mpr h))
-      simp [hne_p, htok_eq, hne_1]
+      simp only [hne_p, Bool.false_and, Bool.false_eq_true, ↓reduceIte, htok_eq, hne_1, false_and]
   rw [heval_iff, SATCertificate.evalFormulaNat_eq]
+  have hassign_fn : ∀ (n' : Nat), (fun i : Fin n' => (bitsToNat w).testBit i.val) = (fun i : Fin n' => w[i.val]?.getD false) :=
+    fun _ => funext fun i => by rw [testBit_bitsToNat, drop_headD_eq_getD]
   constructor
   · rintro ⟨ht1, hlen, hsat⟩
     rcases hd : SATCertificate.decodeFormula x with _ | ⟨n', f⟩
-    · simp [hd] at hsat
+    · simp only [hd, reduceCtorEq] at hsat
     · simp only [hd, Option.some.injEq] at hsat
       have hx : x = SATCertificate.encodeFormula f := SATCertificate.decodeFormula_sound hd
       have ht2 : (SATCertificate.tokenize x).2.1 = n' := by
-        rw [hx]
-        exact tokenize_encodeFormula_snd_eq f (hx ▸ ht1)
-      have hlen' : w.length = n' := hlen.trans ht2
-      refine ⟨n', f, rfl, hlen', ?_⟩
-      have hassign : (fun i : Fin n' => w[i.val]?.getD false) = (fun i : Fin n' => (bitsToNat w).testBit i.val) := by
-        funext i
-        rw [testBit_bitsToNat, drop_headD_eq_getD]
-      rwa [hassign]
+        rw [hx]; exact tokenize_encodeFormula_snd_eq f (hx ▸ ht1)
+      refine ⟨n', f, rfl, hlen.trans ht2, ?_⟩
+      rwa [← hassign_fn n']
   · rintro ⟨n', f, hd, hlen, hev⟩
     have hx := SATCertificate.decodeFormula_sound hd
-    have hassign : (fun i : Fin n' => (bitsToNat w).testBit i.val) = (fun i : Fin n' => w[i.val]?.getD false) := by
-      funext i
-      rw [testBit_bitsToNat, drop_headD_eq_getD]
     have hevNat : SATCertificate.evalFormulaNat x (bitsToNat w) = some true := by
-      rw [SATCertificate.evalFormulaNat_eq, hd]
-      simp [hassign, hev]
+      rw [SATCertificate.evalFormulaNat_eq, hd]; simp only [hassign_fn n', hev]
     have htok1 : (SATCertificate.tokenize x).1 = 1 := by
       dsimp only [SATCertificate.evalFormulaNat] at hevNat
       by_cases h1 : (SATCertificate.tokenize x).1 = 1
       · exact h1
-      · simp [h1] at hevNat
+      · simp only [h1, ↓reduceIte, reduceCtorEq] at hevNat
     have htok2 : (SATCertificate.tokenize x).2.1 = n' := by
       rw [hx]; exact tokenize_encodeFormula_snd_eq f (hx ▸ htok1)
-    exact ⟨htok1, htok2 ▸ hlen, by simpa [SATCertificate.evalFormulaNat_eq, hd, hassign] using hev⟩
+    exact ⟨htok1, htok2 ▸ hlen, by simpa only [SATCertificate.evalFormulaNat_eq, hd, hassign_fn n', Option.some.injEq] using hev⟩
 
 /-- Pure `FNP` SAT witness search problem (`satSearchProblem : VerifiableSearchProblem`). -/
 def satSearchProblem : VerifiableSearchProblem where
@@ -5440,20 +5109,18 @@ theorem bitsToNat_append_bit (w : Word) (b : Bool) :
   | nil => simp [bitsToNat]
   | cons a as ih =>
       simp only [List.cons_append, bitsToNat, List.length_cons, ih, Nat.pow_succ]
-      cases a <;> cases b <;> simp <;> omega
+      cases a <;> cases b <;> simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero] <;> omega
 
 theorem bitsToNat_tail_eq (w : Word) :
     bitsToNat w = (if w.headD false then 1 else 0) + 2 * bitsToNat w.tail := by
-  cases w with
-  | nil => simp [bitsToNat]
-  | cons b bs => simp [bitsToNat]
+  cases w <;> rfl
 
 theorem bitsToNat_eq_mod_add_div (w : Word) :
     ∀ k : Nat, bitsToNat (w.take k) + 2 ^ k * bitsToNat (w.drop k) = bitsToNat w
-  | 0 => by simp [bitsToNat]
+  | 0 => by simp only [List.take_zero, List.drop_zero, bitsToNat, Nat.pow_zero, Nat.one_mul, Nat.zero_add]
   | k + 1 => by
       cases w with
-      | nil => simp [bitsToNat]
+      | nil => simp only [List.take_nil, List.drop_nil, bitsToNat, Nat.mul_zero, Nat.add_zero]
       | cons b bs =>
           simp only [List.take_succ_cons, List.drop_succ_cons, bitsToNat, Nat.pow_succ]
           have h := bitsToNat_eq_mod_add_div bs k
@@ -5465,8 +5132,8 @@ theorem bitsToNat_take_succ :
     ∀ (w : Word) (k : Nat),
       bitsToNat (w.take (k + 1)) =
         bitsToNat (w.take k) + 2 ^ k * (if (w.drop k).headD false then 1 else 0)
-  | [], _ => by simp [bitsToNat]
-  | _ :: _, 0 => by simp [bitsToNat]
+  | [], _ => by simp only [List.take_nil, List.drop_nil, List.headD_nil, bitsToNat, Bool.false_eq_true, ↓reduceIte, Nat.mul_zero, Nat.add_zero]
+  | _ :: _, 0 => by simp only [List.take_succ_cons, List.take_zero, List.drop_zero, List.headD_cons, bitsToNat, Nat.pow_zero, Nat.one_mul, Nat.zero_add, Nat.mul_zero, Nat.add_zero]
   | b :: bs, k + 1 => by
       have ih := bitsToNat_take_succ bs k
       simp only [List.take_succ_cons, List.drop_succ_cons, bitsToNat, Nat.pow_succ, ih]
@@ -5480,14 +5147,14 @@ theorem natToBits_eq_singleton_true_iff (n : Nat) : natToBits n = [true] ↔ n =
   · intro h
     have := congrArg bitsToNat h
     rw [bitsToNat_natToBits] at this
-    simpa [bitsToNat] using this
-  · intro h; subst h; simp [natToBits]
+    simpa only [bitsToNat, Nat.mul_zero, Nat.add_zero, ↓reduceIte] using this
+  · intro h; subst h; rw [natToBits]; simp only [Nat.zero_add, decide_true]; rw [show 1 / 2 = 0 from rfl, natToBits]
 
 theorem polyTimeFn_headBool_of {f : Word → Word} (hf : PolyTimeFn f) :
     PolyTimeFn (fun x => [(f x).headD false]) :=
   (polyTimeFn_iteBool (polyTimeFn_isNil_of hf) (polyTimeFn_const [false])
     (polyTimeFn_headBit_of hf)).of_eq fun x => by
-    cases f x <;> simp
+    cases f x <;> rfl
 
 theorem polyTimeFn_bool3 {p1 p2 p3 : Word → Bool}
     (h1 : PolyTimeFn (fun x => [p1 x]))
@@ -5562,9 +5229,10 @@ theorem polyTimeFn_reverse : PolyTimeFn (fun w => w.reverse) := by
         | cons r rs =>
             rw [List.foldl_cons]
             have hstep1 : revStep b (pairWord (r :: rs) rev) u = pairWord rs (b :: rev) := by
-              simp [revStep]
-            rw [hstep1, ih rs (b :: rev) (by simpa using hlen)]
-            simp [List.reverse_cons, List.append_assoc]
+              simp only [revStep, fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons,
+                Bool.false_eq_true, ↓reduceIte, List.tail_cons]
+            rw [hstep1, ih rs (b :: rev) (Nat.succ.inj hlen)]
+            simp only [List.reverse_cons, List.append_assoc, List.singleton_append]
   exact (polyTimeFn_snd_of hloop).of_eq fun u => by
     rw [hspec u u u [] rfl, sndWord_pairWord, List.append_nil]
 
@@ -5590,14 +5258,14 @@ theorem polyTimeFn_maskFalse : PolyTimeFn (fun w => List.replicate w.length fals
     (polyTimeFn_pair polyTimeFn_id (polyTimeFn_const [])) hstep
     (fun u acc => ∃ rem out, acc = pairWord rem out ∧ rem.length + out.length ≤ u.length)
     3 1
-    (fun u => ⟨u, [], rfl, by simp⟩)
+    (fun u => ⟨u, [], rfl, Nat.le_refl _⟩)
     (fun u b acc ⟨rem, out, heq, hlen⟩ => by
       subst heq
       refine ⟨?_, ?_⟩
       · simp only [pairWord_length, Nat.pow_one]; omega
       · simp only [maskFalseStep, fstWord_pairWord, sndWord_pairWord]
         cases hrem : rem with
-        | nil => exact ⟨[], out, rfl, by simpa [hrem] using hlen⟩
+        | nil => exact ⟨[], out, rfl, by simpa only [hrem] using hlen⟩
         | cons _ xs => exact ⟨xs, false :: out, rfl, by simp only [hrem, List.length_cons] at hlen ⊢; omega⟩)
   have hspec : ∀ (u bs rem out : Word), rem.length = bs.length →
       bs.foldl (fun a b => maskFalseStep b a u) (pairWord rem out) =
@@ -5607,19 +5275,20 @@ theorem polyTimeFn_maskFalse : PolyTimeFn (fun w => List.replicate w.length fals
     | nil =>
         intro rem out hlen
         cases rem with
-        | nil => simp
-        | cons _ _ => simp at hlen
+        | nil => rfl
+        | cons _ _ => cases hlen
     | cons _ bs ih =>
         intro rem out hlen
         cases rem with
-        | nil => simp at hlen
+        | nil => cases hlen
         | cons hd rs =>
             rw [List.foldl_cons]
             have hstep1 : maskFalseStep false (pairWord (hd :: rs) out) u = pairWord rs (false :: out) := by
-              simp [maskFalseStep]
+              simp only [maskFalseStep, fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons,
+                Bool.false_eq_true, ↓reduceIte, List.tail_cons]
             have hstep_b : ∀ bit, maskFalseStep bit (pairWord (hd :: rs) out) u =
                 maskFalseStep false (pairWord (hd :: rs) out) u := fun _ => rfl
-            rw [hstep_b, hstep1, ih rs (false :: out) (by simpa using hlen)]
+            rw [hstep_b, hstep1, ih rs (false :: out) (Nat.succ.inj hlen)]
             rw [List.length_cons, List.replicate_succ', List.append_assoc, List.singleton_append]
   exact (polyTimeFn_snd_of hloop).of_eq fun u => by
     rw [hspec u u u [] rfl, sndWord_pairWord, List.append_nil]
@@ -5638,28 +5307,28 @@ theorem polyTimeFn_lenLe :
     (fun u => fstWord_length_le u)
     (fun u _ acc hlen => ⟨by simp only [Nat.one_mul, Nat.pow_one]; omega, by
       cases acc with
-      | nil => simp
-      | cons _ _ => simp at hlen ⊢; omega⟩)
+      | nil => exact Nat.zero_le _
+      | cons _ _ => simp only [List.tail_cons, List.length_cons] at hlen ⊢; omega⟩)
   have hfold : ∀ (bs a : Word), bs.foldl (fun acc _ => acc.tail) a = a.drop bs.length := by
     intro bs
     induction bs with
-    | nil => intro a; simp
+    | nil => intro a; rfl
     | cons _ bs ih =>
         intro a
         rw [List.foldl_cons, ih]
         cases a with
-        | nil => simp
-        | cons _ as => simp
+        | nil => simp only [List.drop_nil, List.tail_nil]
+        | cons _ _ => simp only [List.length_cons, List.drop_succ_cons, List.tail_cons]
   exact (polyTimeFn_isNil_of hloop).of_eq fun u => by
     rw [hfold (sndWord u) (fstWord u)]
     by_cases hle : (fstWord u).length ≤ (sndWord u).length
     · have hnil : (fstWord u).drop (sndWord u).length = [] := List.drop_eq_nil_of_le hle
-      simp [hle, hnil]
+      simp only [hle, hnil, List.isEmpty_nil, decide_true]
     · have hne : (fstWord u).drop (sndWord u).length ≠ [] := by
         intro hn; exact hle (List.drop_eq_nil_iff.mp hn)
       cases hd : (fstWord u).drop (sndWord u).length with
       | nil => exact absurd hd hne
-      | cons _ _ => simp [hle]
+      | cons _ _ => simp only [hle, List.isEmpty_cons, decide_false]
 
 private def packAddSt (xr yr c rev : Word) : Word :=
   pairWord (pairWord xr yr) (pairWord c rev)
@@ -5738,9 +5407,11 @@ theorem polyTimeFn_addW : PolyTimeFn (fun u => addW (fstWord u) (sndWord u)) := 
       (polyTimeFn_pair hnextC hnewRev)
     exact (polyTimeFn_iteBool hdone hacc hpack).of_eq fun p => by
       by_cases hd : ((xrF p).isEmpty && (yrF p).isEmpty && (cF p).isEmpty) = true
-      · simp [addBitStep, accF, xrF, yrF, cF, hd]
+      · simp only [addBitStep, accF, xrF, yrF, cF, hd, ↓reduceIte]
       · simp only [addBitStep, accF, xrF, yrF, cF, hd, Bool.false_eq_true, ↓reduceIte, packAddSt]
         cases (xrF p).headD false <;> cases (yrF p).headD false <;> cases (cF p).headD false <;> rfl
+  have bool_len1 : ∀ c : Bool, (if c then [true] else []).length ≤ 1 := by
+    intro c; cases c <;> [exact Nat.zero_le 1; exact Nat.le_refl 1]
   have addBitStep_inv : ∀ (u : Word) (b : Bool) (xr yr c rev : Word),
       2 * (xr.length + yr.length) + c.length + rev.length ≤ 4 * u.length →
       c.length ≤ 1 →
@@ -5754,34 +5425,26 @@ theorem polyTimeFn_addW : PolyTimeFn (fun u => addW (fstWord u) (sndWord u)) := 
     · simp only [hdone, ↓reduceIte]
       exact ⟨xr, yr, c, rev, rfl, hlen, hc1⟩
     · simp only [hdone, Bool.false_eq_true, ↓reduceIte]
-      refine ⟨xr.tail, yr.tail, _, _ :: rev, rfl, ?_, ?_⟩
-      · have hnc1 : (if (xr.headD false && yr.headD false) ||
-            (c.headD false && (xr.headD false || yr.headD false)) then [true] else []).length ≤ 1 := by
-          split_ifs <;> simp
-        have hdec :
-            2 * (xr.tail.length + yr.tail.length) +
-              (if (xr.headD false && yr.headD false) ||
-                  (c.headD false && (xr.headD false || yr.headD false)) then [true] else []).length + 1 ≤
-              2 * (xr.length + yr.length) + c.length := by
-          cases xr with
-          | nil =>
-              cases yr with
-              | nil =>
-                  cases c with
-                  | nil => simp at hdone
-                  | cons _ _ => simp
-              | cons b bs =>
-                  have htail : (b :: bs).tail.length + 1 = (b :: bs).length := by simp
-                  simp only [List.length_nil, List.tail_nil, List.tail_cons, List.length_cons] at hlen htail ⊢
-                  omega
-          | cons a as =>
-              have htail : (a :: as).tail.length + 1 = (a :: as).length := by simp
-              have hyt : yr.tail.length ≤ yr.length := by cases yr <;> simp
-              simp only [List.tail_cons, List.length_cons] at hlen htail ⊢
-              omega
-        simp only [List.length_cons]
-        omega
-      · split_ifs <;> simp
+      let c' := if (xr.headD false && yr.headD false) || (c.headD false && (xr.headD false || yr.headD false)) then [true] else []
+      have hnc1 : c'.length ≤ 1 := bool_len1 _
+      refine ⟨xr.tail, yr.tail, c', _ :: rev, rfl, ?_, hnc1⟩
+      have hdec : 2 * (xr.tail.length + yr.tail.length) + c'.length + 1 ≤ 2 * (xr.length + yr.length) + c.length := by
+        cases xr with
+        | nil =>
+            cases yr with
+            | nil =>
+                cases c with
+                | nil => exact absurd rfl hdone
+                | cons _ _ =>
+                    simp only [c', List.length_nil, List.tail_nil, List.length_cons, List.headD_nil,
+                      List.headD_cons, Bool.false_and, Bool.and_false, Bool.false_or, Bool.or_false,
+                      Bool.false_eq_true, ↓reduceIte, Nat.add_zero] at hlen ⊢; omega
+            | cons _ _ => simp only [List.length_nil, List.tail_nil, List.tail_cons, List.length_cons] at hlen ⊢; omega
+        | cons _ _ =>
+            have hyt : yr.tail.length ≤ yr.length := by
+              cases yr <;> simp only [List.tail_nil, List.tail_cons, List.length_nil, List.length_cons, Nat.le_refl, Nat.le_succ]
+            simp only [List.tail_cons, List.length_cons] at hlen ⊢; omega
+      rw [List.length_cons]; clear * - hlen hdec; omega
   have hloop := polyTimeFn_loopBits_bounded hxs hinit hstep
     (fun u acc => ∃ xr yr c rev, acc = packAddSt xr yr c rev ∧
       2 * (xr.length + yr.length) + c.length + rev.length ≤ 4 * u.length ∧ c.length ≤ 1)
@@ -5789,7 +5452,7 @@ theorem polyTimeFn_addW : PolyTimeFn (fun u => addW (fstWord u) (sndWord u)) := 
     (fun u => ⟨fstWord u, sndWord u, [], [], rfl, by
       have h1 := fstWord_length_le u
       have h2 := sndWord_length_le u
-      simp; omega, by simp⟩)
+      rw [List.length_nil]; clear * - h1 h2; omega, Nat.zero_le 1⟩)
     (fun u b acc ⟨xr, yr, c, rev, heq, hlen, hc1⟩ => by
       subst heq
       refine ⟨by simp only [packAddSt, pairWord_length, Nat.pow_one]; omega,
@@ -5818,8 +5481,9 @@ private theorem addBitStep_foldl_spec (x y u : Word) :
         bitsToNat rev.reverse +
             2 ^ rev.length * (bitsToNat xr + bitsToNat yr + (if c.headD false then 1 else 0)) =
           bitsToNat x + bitsToNat y
-  | 0 => ⟨x, y, [], [], rfl, rfl, rfl, by simp, by simp,
-      fun h => by omega, by simp [bitsToNat]⟩
+  | 0 => ⟨x, y, [], [], rfl, rfl, rfl, Nat.zero_le _, Nat.zero_le _,
+      fun h => by omega, by simp only [List.reverse_nil, bitsToNat, List.length_nil, Nat.pow_zero,
+        Nat.one_mul, List.headD_nil, Bool.false_eq_true, ↓reduceIte, Nat.add_zero, Nat.zero_add]⟩
   | t + 1 => by
       obtain ⟨xr, yr, c, rev, hfold, hxr, hyr, hc1, hrev, hdoneT, hval⟩ :=
         addBitStep_foldl_spec x y u t
@@ -5840,45 +5504,29 @@ private theorem addBitStep_foldl_spec (x y u : Word) :
         let bc := c.headD false
         let sumBit := xor bx (xor by_ bc)
         let nextC := if (bx && by_) || (bc && (bx || by_)) then [true] else []
-        refine ⟨xr.tail, yr.tail, nextC, sumBit :: rev, rfl, ?_, ?_, ?_, by simp; omega, fun hbig => ?_, ?_⟩
+        refine ⟨xr.tail, yr.tail, nextC, sumBit :: rev, rfl, ?_, ?_, ?_, by rw [List.length_cons]; clear * - hrev; omega, fun hbig => ?_, ?_⟩
         · rw [hxr, List.drop_add_one_eq_tail_drop]
         · rw [hyr, List.drop_add_one_eq_tail_drop]
-        · simp only [nextC]; split_ifs <;> simp
-        · have hxlen : x.length ≤ t := by omega
-          have hylen : y.length ≤ t := by omega
-          have hxr0 : xr = [] := hxr ▸ List.drop_eq_nil_of_le hxlen
-          have hyr0 : yr = [] := hyr ▸ List.drop_eq_nil_of_le hylen
+        · dsimp only [nextC]; cases (bx && by_) || (bc && (bx || by_)) <;> [exact Nat.zero_le 1; exact Nat.le_refl 1]
+        · have hxr0 : xr = [] := hxr ▸ List.drop_eq_nil_of_le (by clear * - hbig; omega)
+          have hyr0 : yr = [] := hyr ▸ List.drop_eq_nil_of_le (by clear * - hbig; omega)
           have hc_nil : nextC = [] := by
             simp only [nextC, bx, by_, hxr0, hyr0, List.headD_nil, Bool.and_false, Bool.or_self,
-              Bool.false_or, ite_eq_right_iff]
-            intro h; cases h
-          exact ⟨by simp [hxr0], by simp [hyr0], hc_nil⟩
-        · have hbit_arith : (if sumBit then 1 else 0) + 2 * (if nextC.headD false then 1 else 0) =
-              (if bx then 1 else 0) + (if by_ then 1 else 0) + (if bc then 1 else 0) :=
-            fullAdder_arith bx by_ bc
+              Bool.false_or, Bool.false_eq_true, ↓reduceIte]
+          exact ⟨by rw [hxr0]; rfl, by rw [hyr0]; rfl, hc_nil⟩
+        · have hbit_arith := fullAdder_arith bx by_ bc
           have hx_eq := bitsToNat_tail_eq xr
           have hy_eq := bitsToNat_tail_eq yr
           have hrev_eq : bitsToNat (sumBit :: rev).reverse =
               bitsToNat rev.reverse + 2 ^ rev.length * (if sumBit then 1 else 0) := by
             rw [List.reverse_cons, bitsToNat_append_bit, List.length_reverse]
-          have hpow : 2 ^ (sumBit :: rev).length = 2 ^ rev.length * 2 := by
-            rw [List.length_cons, Nat.pow_succ]
-          rw [hrev_eq, hpow]
+          rw [hrev_eq, List.length_cons, Nat.pow_succ]
           have hcomb : bitsToNat rev.reverse + 2 ^ rev.length * (if sumBit then 1 else 0) +
               2 ^ rev.length * 2 * (bitsToNat xr.tail + bitsToNat yr.tail + (if nextC.headD false then 1 else 0)) =
               bitsToNat rev.reverse + 2 ^ rev.length * (bitsToNat xr + bitsToNat yr + (if bc then 1 else 0)) := by
-            have hd : 2 ^ rev.length * (if sumBit then 1 else 0) +
-                2 ^ rev.length * 2 * (bitsToNat xr.tail + bitsToNat yr.tail + (if nextC.headD false then 1 else 0)) =
-                2 ^ rev.length * ((if sumBit then 1 else 0) + 2 * (bitsToNat xr.tail + bitsToNat yr.tail +
-                  (if nextC.headD false then 1 else 0))) := by
-              rw [Nat.mul_assoc (2 ^ rev.length) 2, ← Nat.mul_add]
-            rw [Nat.add_assoc, hd]
-            congr 1
-            congr 1
-            rw [hx_eq, hy_eq]
-            dsimp only [bx, by_, bc] at hbit_arith ⊢
-            omega
-          simpa only [bc] using hcomb.trans hval
+            rw [Nat.add_assoc, Nat.mul_assoc (2 ^ rev.length) 2, ← Nat.mul_add]
+            congr 2; rw [hx_eq, hy_eq]; dsimp only [bx, by_, bc, sumBit, nextC] at hbit_arith ⊢; omega
+          exact hcomb.trans hval
 
 theorem bitsToNat_addW (x y : Word) : bitsToNat (addW x y) = bitsToNat x + bitsToNat y := by
   obtain ⟨xr, yr, c, rev, hfold, _, _, _, _, hdone, hval⟩ :=
@@ -5886,19 +5534,20 @@ theorem bitsToNat_addW (x y : Word) : bitsToNat (addW x y) = bitsToNat x + bitsT
   have hdone' := hdone (by omega)
   have hlen_xs : (x ++ List.replicate y.length false ++ [false]).length =
       (List.replicate (x.length + y.length + 1) false).length := by
-    simp; omega
+    simp only [List.length_append, List.length_replicate, List.length_singleton]
   simp only [addW]
   rw [addBitStep_foldl_congr _ _ (pairWord x y) (pairWord x y) _ hlen_xs, hfold]
   simp only [packAddSt, sndWord_pairWord]
   rcases hdone' with ⟨rfl, rfl, rfl⟩
-  simpa [bitsToNat] using hval
+  simp only [bitsToNat, List.headD_nil, Bool.false_eq_true, ↓reduceIte, Nat.add_zero, Nat.mul_zero] at hval
+  exact hval
 
 theorem addW_length_le (x y : Word) : (addW x y).length ≤ x.length + y.length + 1 := by
   obtain ⟨xr, yr, c, rev, hfold, _, _, _, hrev, _, _⟩ :=
     addBitStep_foldl_spec x y (pairWord x y) (x.length + y.length + 1)
   have hlen_xs : (x ++ List.replicate y.length false ++ [false]).length =
       (List.replicate (x.length + y.length + 1) false).length := by
-    simp; omega
+    simp only [List.length_append, List.length_replicate, List.length_singleton]
   simp only [addW]
   rw [addBitStep_foldl_congr _ _ (pairWord x y) (pairWord x y) _ hlen_xs, hfold]
   simp only [packAddSt, sndWord_pairWord, List.length_reverse]
@@ -5941,20 +5590,21 @@ theorem polyTimeFn_ltW : PolyTimeFn (fun u => [ltW (fstWord u) (sndWord u)]) := 
     have heq : PolyTimeFn (fun p =>
         [(fstWord (fstWord (accF p))).headD false == (sndWord (fstWord (accF p))).headD false]) :=
       polyTimeFn_eq hbx hby |>.of_eq fun p => by
-        simp [beq_iff_eq]
+        cases (fstWord (fstWord (accF p))).headD false <;>
+          cases (sndWord (fstWord (accF p))).headD false <;> rfl
     have hcmp_diff := polyTimeFn_iteBool hby (polyTimeFn_const [true]) (polyTimeFn_const [false])
     have hcmp' := polyTimeFn_iteBool heq hcmp hcmp_diff
     have hnext := polyTimeFn_pair (polyTimeFn_pair (polyTimeFn_tailW_of hxr) (polyTimeFn_tailW_of hyr)) hcmp'
     exact (polyTimeFn_iteBool hdone hacc hnext).of_eq fun p => by
       by_cases hd : (fstWord (fstWord (accF p))).isEmpty && (sndWord (fstWord (accF p))).isEmpty
-      · simp [ltBitStep, accF, hd]
+      · simp only [ltBitStep, accF, hd, ↓reduceIte]
       · simp only [ltBitStep, accF, hd, Bool.false_eq_true, ↓reduceIte]
   have hloop := polyTimeFn_loopBits_bounded hxs hinit hstep
     (fun u acc => ∃ xr yr cmp, acc = pairWord (pairWord xr yr) cmp ∧
       xr.length + yr.length ≤ 2 * u.length ∧ cmp.length ≤ 1)
     12 1
     (fun u => ⟨fstWord u, sndWord u, [], rfl, by
-      have := fstWord_length_le u; have := sndWord_length_le u; omega, by simp⟩)
+      have := fstWord_length_le u; have := sndWord_length_le u; omega, Nat.zero_le _⟩)
     (fun u _ acc ⟨xr, yr, cmp, heq, hlen, hc1⟩ => by
       subst heq
       refine ⟨?_, ?_⟩
@@ -5967,13 +5617,13 @@ theorem polyTimeFn_ltW : PolyTimeFn (fun u => [ltW (fstWord u) (sndWord u)]) := 
           · cases xr with
             | nil =>
                 cases yr with
-                | nil => simp at hdone
-                | cons _ _ => simp at hlen ⊢; omega
+                | nil => exact absurd rfl hdone
+                | cons _ _ => simp only [List.tail_nil, List.tail_cons, List.length_nil, List.length_cons] at hlen ⊢; omega
             | cons _ _ =>
                 cases yr with
-                | nil => simp at hlen ⊢; omega
-                | cons _ _ => simp at hlen ⊢; omega
-          · split_ifs <;> simp [hc1])
+                | nil => simp only [List.tail_nil, List.tail_cons, List.length_nil, List.length_cons] at hlen ⊢; omega
+                | cons _ _ => simp only [List.tail_cons, List.length_cons] at hlen ⊢; omega
+          · split_ifs <;> first | exact hc1 | decide)
   have hcongr : ∀ (xs₁ xs₂ : Word) (a b : Word), xs₁.length = xs₂.length →
       xs₁.foldl (fun acc bit => ltBitStep bit acc a) = xs₂.foldl (fun acc bit => ltBitStep bit acc b) := by
     intro xs₁
@@ -5984,11 +5634,11 @@ theorem polyTimeFn_ltW : PolyTimeFn (fun u => [ltW (fstWord u) (sndWord u)]) := 
     | cons _ t1 ih =>
         intro xs₂ a b hl
         cases xs₂ with
-        | nil => simp at hl
+        | nil => cases hl
         | cons _ t2 =>
             funext st
             simp only [List.foldl_cons]
-            exact congrFun (ih t2 a b (by simpa using hl)) (ltBitStep false st b)
+            exact congrFun (ih t2 a b (Nat.succ.inj hl)) (ltBitStep false st b)
   exact (polyTimeFn_eq (polyTimeFn_snd_of hloop) (polyTimeFn_const [true])).of_eq fun u => by
     simp only [ltW]
     rw [congrFun (hcongr
@@ -6008,7 +5658,8 @@ private theorem ltBitStep_cmp_iff (bx by_ : Bool) (cmp : Word) (a b B : Nat)
     (nextCmp = [false] ↔ b + B * (if by_ then 1 else 0) < a + B * (if bx then 1 else 0)) := by
   dsimp only
   cases bx <;> cases by_
-  · simp [hlt, heq, hgt]
+  · simp only [beq_self_eq_true, ↓reduceIte, Bool.false_eq_true, Nat.mul_zero, Nat.add_zero,
+      hlt, heq, hgt, and_self]
   · simp only [Bool.false_eq_true, ↓reduceIte, Nat.mul_zero, Nat.add_zero,
       Nat.mul_one, List.cons.injEq, and_true, reduceCtorEq]
     constructor
@@ -6134,7 +5785,7 @@ theorem polyTimeFn_mulW : PolyTimeFn (fun u => mulW (fstWord u) (sndWord u)) := 
       hnextSum
     exact (polyTimeFn_iteBool (polyTimeFn_isNil_of hrem) hacc hnext).of_eq fun p => by
       by_cases hd : (fstWord (fstWord (accF p))).isEmpty = true
-      · simp [mulBitStep, accF, hd]
+      · simp only [mulBitStep, accF, hd, ↓reduceIte]
       · simp only [mulBitStep, accF, hd, Bool.false_eq_true, ↓reduceIte]
   have hloop := polyTimeFn_loopBits_bounded polyTimeFn_fst hinit hstep
     (fun u acc => ∃ remX shiftedY sum, acc = pairWord (pairWord remX shiftedY) sum ∧
@@ -6142,57 +5793,46 @@ theorem polyTimeFn_mulW : PolyTimeFn (fun u => mulW (fstWord u) (sndWord u)) := 
       shiftedY.length + remX.length ≤ (fstWord u).length + (sndWord u).length ∧
       sum.length ≤ ((fstWord u).length - remX.length) * ((fstWord u).length + (sndWord u).length + 1))
     40 2
-    (fun u => ⟨fstWord u, sndWord u, [], rfl, le_rfl, by omega, by simp⟩)
+    (fun u => ⟨fstWord u, sndWord u, [], rfl, le_rfl, by rw [Nat.add_comm], Nat.zero_le _⟩)
     (fun u b acc ⟨remX, shiftedY, sum, heq, hrx, hsh, hsum⟩ => by
       subst heq
       have hfu := fstWord_length_le u
       have hsu := sndWord_length_le u
       refine ⟨?_, ?_⟩
       · have h1 : remX.length ≤ u.length := le_trans hrx hfu
-        have h2 : shiftedY.length ≤ 2 * u.length := by omega
-        have h3 : sum.length ≤ 2 * (u.length + 1) * (2 * u.length + 1) := by
+        have h2 : shiftedY.length ≤ 2 * u.length := by clear * - hsh hfu hsu; omega
+        have h3' : sum.length ≤ 4 * (u.length + 1) ^ 2 := by
+          have hsub : (fstWord u).length - remX.length ≤ u.length := by clear * - hfu; omega
+          have hadd : (fstWord u).length + (sndWord u).length + 1 ≤ 2 * (u.length + 1) := by clear * - hfu hsu; omega
           calc sum.length ≤ ((fstWord u).length - remX.length) * ((fstWord u).length + (sndWord u).length + 1) := hsum
-            _ ≤ u.length * (2 * u.length + 1) := Nat.mul_le_mul (by omega) (by omega)
-            _ ≤ 2 * (u.length + 1) * (2 * u.length + 1) := Nat.mul_le_mul_right _ (by omega)
+            _ ≤ (2 * (u.length + 1)) * (2 * (u.length + 1)) := Nat.mul_le_mul (by clear * - hsub; omega) hadd
+            _ = 4 * (u.length + 1) ^ 2 := by
+                  rw [Nat.pow_two, Nat.mul_assoc 2 (u.length + 1), Nat.mul_left_comm (u.length + 1) 2, ← Nat.mul_assoc 2 2]
         have hp_len : (pairWord (pairWord remX shiftedY) sum).length =
             4 * remX.length + 2 * shiftedY.length + sum.length + 3 := by
           simp only [pairWord_length]; clear * -; omega
-        have h3' : sum.length ≤ 4 * (u.length + 1) ^ 2 := by
-          calc sum.length ≤ 2 * (u.length + 1) * (2 * u.length + 1) := h3
-            _ ≤ 2 * (u.length + 1) * (2 * (u.length + 1)) := Nat.mul_le_mul_left _ (by clear * -; omega)
-            _ = 4 * (u.length + 1) ^ 2 := by
-                  rw [Nat.pow_two, Nat.mul_assoc 2 (u.length + 1) (2 * (u.length + 1)),
-                    Nat.mul_left_comm (u.length + 1) 2 (u.length + 1), ← Nat.mul_assoc 2 2]
         have hsq_pos : 1 ≤ (u.length + 1) ^ 2 := Nat.one_le_pow 2 _ (Nat.succ_pos _)
         have hu_sq : u.length ≤ (u.length + 1) ^ 2 :=
-          le_trans (Nat.le_succ _) (Nat.le_self_pow (by decide) _)
-        clear * - hp_len h1 h2 h3' hsq_pos hu_sq
-        omega
+          le_trans (Nat.le_succ _) (Nat.le_self_pow (Nat.succ_ne_zero 1) _)
+        clear * - hp_len h1 h2 h3' hsq_pos hu_sq; omega
       · simp only [mulBitStep, fstWord_pairWord, sndWord_pairWord]
         cases hrem : remX with
         | nil => exact ⟨[], shiftedY, sum, rfl, hrem ▸ hrx, hrem ▸ hsh, hrem ▸ hsum⟩
         | cons _ rx =>
-            refine ⟨rx, false :: shiftedY, _, rfl, by simp only [hrem, List.length_cons] at hrx; omega,
-              by simp only [hrem, List.length_cons] at hsh ⊢; omega, ?_⟩
+            refine ⟨rx, false :: shiftedY, _, rfl, by simp only [hrem, List.length_cons] at hrx; clear * - hrx; omega,
+              by simp only [hrem, List.length_cons] at hsh ⊢; clear * - hsh; omega, ?_⟩
             have hrem_pos : (fstWord u).length - rx.length = ((fstWord u).length - (rx.length + 1)) + 1 := by
-              simp only [hrem, List.length_cons] at hrx; omega
+              simp only [hrem, List.length_cons] at hrx; clear * - hrx; omega
+            rw [hrem, List.length_cons] at hsum
             cases b
             · simp only [Bool.false_eq_true, ↓reduceIte]
-              have hmono : (fstWord u).length - (rx.length + 1) ≤ (fstWord u).length - rx.length := by omega
-              exact le_trans (by simpa [hrem] using hsum) (Nat.mul_le_mul_right _ hmono)
+              exact le_trans hsum (Nat.mul_le_mul_right _ (by clear * -; omega))
             · simp only [↓reduceIte]
               have had := addW_length_le sum shiftedY
-              have hsum' : sum.length ≤ ((fstWord u).length - (rx.length + 1)) * ((fstWord u).length + (sndWord u).length + 1) := by
-                simpa [hrem] using hsum
               have hsh' : shiftedY.length ≤ (fstWord u).length + (sndWord u).length := by
-                simp only [hrem, List.length_cons] at hsh; omega
-              calc (addW sum shiftedY).length ≤ sum.length + shiftedY.length + 1 := had
-                _ ≤ ((fstWord u).length - (rx.length + 1)) * ((fstWord u).length + (sndWord u).length + 1) +
-                      ((fstWord u).length + (sndWord u).length + 1) := by omega
-                _ = (((fstWord u).length - (rx.length + 1)) + 1) * ((fstWord u).length + (sndWord u).length + 1) := by
-                      rw [Nat.add_mul, Nat.one_mul]
-                _ = ((fstWord u).length - rx.length) * ((fstWord u).length + (sndWord u).length + 1) := by
-                      rw [← hrem_pos])
+                simp only [hrem, List.length_cons] at hsh; clear * - hsh; omega
+              rw [hrem_pos, Nat.add_mul, Nat.one_mul]
+              clear * - had hsum hsh'; omega)
   have hcongr : ∀ (xs a b st : Word),
       xs.foldl (fun acc bit => mulBitStep bit acc a) st =
         xs.foldl (fun acc bit => mulBitStep bit acc b) st := by
@@ -6216,21 +5856,22 @@ theorem bitsToNat_mulW (x y : Word) : bitsToNat (mulW x y) = bitsToNat x * bitsT
     induction xs with
     | nil =>
         intro remX shiftedY sum _
-        simp [bitsToNat]
+        simp only [List.foldl_nil, sndWord_pairWord, bitsToNat, Nat.zero_mul, Nat.add_zero]
     | cons b bs ih =>
         intro remX shiftedY sum hlen
         cases remX with
-        | nil => simp at hlen
+        | nil => cases hlen
         | cons hd rx =>
             rw [List.foldl_cons]
             have hstep1 : mulBitStep b (pairWord (pairWord (hd :: rx) shiftedY) sum) (pairWord x y) =
                 pairWord (pairWord rx (false :: shiftedY)) (if b then addW sum shiftedY else sum) := by
-              simp [mulBitStep]
-            rw [hstep1, ih rx (false :: shiftedY) _ (by simpa using hlen)]
-            have hsh : bitsToNat (false :: shiftedY) = 2 * bitsToNat shiftedY := by simp [bitsToNat]
+              simp only [mulBitStep, fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons,
+                Bool.false_eq_true, ↓reduceIte, List.tail_cons]
+            rw [hstep1, ih rx (false :: shiftedY) _ (by simpa only [List.length_cons, Nat.succ.injEq] using hlen)]
+            have hsh : bitsToNat (false :: shiftedY) = 2 * bitsToNat shiftedY := by simp only [bitsToNat, Bool.false_eq_true, ↓reduceIte, Nat.zero_add]
             have hsum_val : bitsToNat (if b = true then addW sum shiftedY else sum) =
                 bitsToNat sum + (if b then bitsToNat shiftedY else 0) := by
-              cases b <;> simp [bitsToNat_addW]
+              cases b <;> simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero, bitsToNat_addW]
             rw [hsh, hsum_val, bitsToNat]
             cases b
             · simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_add]
@@ -6242,7 +5883,7 @@ theorem bitsToNat_mulW (x y : Word) : bitsToNat (mulW x y) = bitsToNat x * bitsT
                   bitsToNat shiftedY + bitsToNat bs * (2 * bitsToNat shiftedY) := by
                 rw [Nat.add_mul, Nat.one_mul, Nat.mul_assoc, Nat.mul_left_comm 2]
               omega
-  simpa [mulW, bitsToNat] using hspec x x y [] rfl
+  simpa only [mulW, fstWord_pairWord, sndWord_pairWord, bitsToNat, Nat.zero_add] using hspec x x y [] rfl
 
 def pairNatW (x y : Word) : Word :=
   if ltW x y then addW (mulW y y) x else addW (addW (mulW x x) x) y
@@ -6251,14 +5892,14 @@ theorem polyTimeFn_pairNatW : PolyTimeFn (fun u => pairNatW (fstWord u) (sndWord
   have hlt : PolyTimeFn (fun u => [ltW (fstWord u) (sndWord u)]) := polyTimeFn_ltW
   have hyy := polyTimeFn_comp polyTimeFn_mulW (polyTimeFn_pair polyTimeFn_snd polyTimeFn_snd)
   have hyy_eq : PolyTimeFn (fun u => mulW (sndWord u) (sndWord u)) :=
-    hyy.of_eq fun u => by simp [fstWord_pairWord, sndWord_pairWord]
+    hyy.of_eq fun u => by simp only [fstWord_pairWord, sndWord_pairWord]
   have hlt_br := polyTimeFn_comp polyTimeFn_addW (polyTimeFn_pair hyy_eq polyTimeFn_fst)
   have hxx := polyTimeFn_comp polyTimeFn_mulW (polyTimeFn_pair polyTimeFn_fst polyTimeFn_fst)
   have hxx_eq : PolyTimeFn (fun u => mulW (fstWord u) (fstWord u)) :=
-    hxx.of_eq fun u => by simp [fstWord_pairWord, sndWord_pairWord]
+    hxx.of_eq fun u => by simp only [fstWord_pairWord, sndWord_pairWord]
   have hxx_x := polyTimeFn_comp polyTimeFn_addW (polyTimeFn_pair hxx_eq polyTimeFn_fst)
   have hxx_x_eq : PolyTimeFn (fun u => addW (mulW (fstWord u) (fstWord u)) (fstWord u)) :=
-    hxx_x.of_eq fun u => by simp [fstWord_pairWord, sndWord_pairWord]
+    hxx_x.of_eq fun u => by simp only [fstWord_pairWord, sndWord_pairWord]
   have hge_br := polyTimeFn_comp polyTimeFn_addW (polyTimeFn_pair hxx_x_eq polyTimeFn_snd)
   exact (polyTimeFn_iteBool hlt hlt_br hge_br).of_eq fun u => by
     simp only [pairNatW, fstWord_pairWord, sndWord_pairWord]
@@ -6268,9 +5909,10 @@ theorem bitsToNat_pairNatW (x y : Word) :
   simp only [pairNatW, Nat.pair]
   by_cases h : ltW x y = true
   · have hlt := (ltW_iff x y).mp h
-    simp [h, hlt, bitsToNat_addW, bitsToNat_mulW]
+    simp only [h, hlt, ↓reduceIte, bitsToNat_addW, bitsToNat_mulW]
   · have hn : ¬ bitsToNat x < bitsToNat y := fun hlt => h ((ltW_iff x y).mpr hlt)
-    simp [h, hn, bitsToNat_addW, bitsToNat_mulW]
+    rw [Bool.eq_false_iff.mpr h]
+    simp only [hn, Bool.false_eq_true, ↓reduceIte, bitsToNat_addW, bitsToNat_mulW]
 
 def shiftInstr (d : Nat) : TFNPUniversalQ4.Instr → TFNPUniversalQ4.Instr
   | (5, a, b, c) => (5, a, b + d, c)
@@ -6299,19 +5941,19 @@ private theorem stepRAMOpt_wrapPair_tail (p : TFNPUniversalQ4.Prog) (pc : Nat)
   unfold TFNPUniversalQ4.stepRAMOpt
   let wp := wrapPairProg p
   have hget : wp[pc + 1]? = (p[pc]?).map (shiftInstr 1) := by
-    simp [wp, wrapPairProg, shiftProg]
+    simp only [wp, wrapPairProg, shiftProg, List.getElem?_cons_succ, List.getElem?_map]
   dsimp only [wp] at hget
   rw [hget]
   cases hp : p[pc]? with
-  | none => simp
+  | none => rfl
   | some ins =>
       rcases ins with ⟨op, a, b, c⟩
       match op with
       | 0 => exact ⟨_, rfl, memReadNat_cons_congr hm a b⟩
-      | 1 => exact ⟨_, rfl, by simp [hm b, hm c]; exact memReadNat_cons_congr hm a _⟩
-      | 2 => exact ⟨_, rfl, by simp [hm b, hm c]; exact memReadNat_cons_congr hm a _⟩
-      | 3 => exact ⟨_, rfl, by simp [hm b, hm _]; exact memReadNat_cons_congr hm a _⟩
-      | 4 => exact ⟨_, rfl, by simp [hm a, hm b]; exact memReadNat_cons_congr hm _ _⟩
+      | 1 => exact ⟨_, rfl, by simp only [shiftInstr, Option.map_some, hm b, hm c]; exact memReadNat_cons_congr hm a _⟩
+      | 2 => exact ⟨_, rfl, by simp only [shiftInstr, Option.map_some, hm b, hm c]; exact memReadNat_cons_congr hm a _⟩
+      | 3 => exact ⟨_, rfl, by simp only [shiftInstr, Option.map_some, hm b, hm _]; exact memReadNat_cons_congr hm a _⟩
+      | 4 => exact ⟨_, rfl, by simp only [shiftInstr, Option.map_some, hm a, hm b]; exact memReadNat_cons_congr hm _ _⟩
       | 5 =>
           simp only [shiftInstr, Option.map_some, hm a]
           split_ifs <;> exact ⟨_, rfl, hm⟩
@@ -6320,15 +5962,16 @@ private theorem stepRAMOpt_wrapPair_tail (p : TFNPUniversalQ4.Prog) (pc : Nat)
           simp only [hm c]
           exact memReadNat_cons_congr (memReadNat_cons_congr hm a _) b _
       | 7 => exact ⟨_, rfl, memReadNat_cons_congr hm a 0⟩
-      | op + 8 => simp [shiftInstr]
+      | op + 8 => simp only [shiftInstr, Option.map_some]
 
 theorem evalRAM2Nat_wrapPair (p : TFNPUniversalQ4.Prog) (x y fuel : Nat) :
     TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) (wrapPairProg p) (Nat.pair x y) 0 (fuel + 1) =
       TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) p x y fuel := by
   have hstep0 : TFNPUniversalQ4.stepRAMOpt (fun _ _ => 0) (wrapPairProg p) (0, [(1, 0), (0, Nat.pair x y)]) =
       some (1, (1, y) :: (0, x) :: [(1, 0), (0, Nat.pair x y)]) := by
-    simp [wrapPairProg, TFNPUniversalQ4.stepRAMOpt,
-      TFNPUniversalQ4.mkUnpair, TFNPUniversalQ4.memReadNat, Nat.unpair_pair]
+    simp only [wrapPairProg, TFNPUniversalQ4.stepRAMOpt, List.getElem?_cons_zero,
+      TFNPUniversalQ4.mkUnpair, TFNPUniversalQ4.memReadNat, Nat.unpair_pair,
+      show (1 : Nat) = 0 ↔ False by decide, ↓reduceIte]
   have hm0 : ∀ r, TFNPUniversalQ4.memReadNat ((1, y) :: (0, x) :: [(1, 0), (0, Nat.pair x y)]) r =
       TFNPUniversalQ4.memReadNat [(1, y), (0, x)] r := by
     intro r
@@ -6349,7 +5992,8 @@ theorem evalRAM2Nat_wrapPair (p : TFNPUniversalQ4.Prog) (x y fuel : Nat) :
         cases hst2 : TFNPUniversalQ4.stepRAMOpt (fun _ _ => 0) p (pc, m₂) with
         | none =>
             rw [hst2] at hs
-            simp [hs, hm]
+            simp only [hs]
+            exact ⟨trivial, hm⟩
         | some cfg2 =>
             rcases cfg2 with ⟨pc', m₂'⟩
             rw [hst2] at hs
@@ -6377,7 +6021,7 @@ theorem evalRAM2Nat_wrapPair (p : TFNPUniversalQ4.Prog) (x y fuel : Nat) :
       rw [hh2] at hst_fin
       rw [← hr1_eq, hst_fin]
       dsimp only [Option.isNone]
-      simp [hm_fin 0]
+      simp only [hm_fin 0, ↓reduceIte]
   | some cfg2 =>
       rcases cfg2 with ⟨pc', m₂'⟩
       have hh2 : TFNPUniversalQ4.stepRAMOpt (fun _ _ => 0) p
@@ -6387,8 +6031,7 @@ theorem evalRAM2Nat_wrapPair (p : TFNPUniversalQ4.Prog) (x y fuel : Nat) :
       rw [hh2] at hst_fin
       rcases hst_fin with ⟨m₁', hst1, _⟩
       rw [← hr1_eq, hst1]
-      dsimp only [Option.isNone]
-      simp
+      rfl
 
 private theorem unpair_le (n : Nat) : n.unpair.1 ≤ n ∧ n.unpair.2 ≤ n :=
   ⟨Nat.unpair_left_le n, Nat.unpair_right_le n⟩
@@ -6607,33 +6250,26 @@ theorem polyTimeFn_simZeroRAM {fp fa fb : Word → Word}
     have hres_len : res.length ≤ Bp + Ba + Bb + 1 := by
       dsimp only [res]
       cases hev : TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) prog (bitsToNat (fa x)) 0 (fb x).length with
-      | none => simp
+      | none => exact Nat.zero_le _
       | some m =>
           have hm_bd := evalRAM2Nat_zero_bound prog (bitsToNat (fp x)) (bitsToNat (fa x)) 0
             (fb x).length hprog_const hev
-          have hax : bitsToNat (fa x) < 2 ^ Ba :=
-            lt_of_lt_of_le (bitsToNat_lt_two_pow (fa x)) (Nat.pow_le_pow_right (by omega) hal)
-          have hpx : bitsToNat (fp x) < 2 ^ Bp :=
-            lt_of_lt_of_le (bitsToNat_lt_two_pow (fp x)) (Nat.pow_le_pow_right (by omega) hpl)
-          have hmax_le : max (bitsToNat (fa x)) (max 0 (bitsToNat (fp x))) + 1 ≤ 2 ^ (Ba + Bp) := by
-            have h1pow : 1 ≤ 2 ^ Bp := Nat.one_le_pow _ _ (by omega)
-            have h2pow : 1 ≤ 2 ^ Ba := Nat.one_le_pow _ _ (by omega)
-            have htotpow : 1 ≤ 2 ^ (Ba + Bp) := Nat.one_le_pow _ _ (by omega)
-            have ha'' : 2 ^ Ba ≤ 2 ^ (Ba + Bp) := by
-              rw [Nat.pow_add]; exact Nat.le_mul_of_pos_right _ h1pow
-            have hp'' : 2 ^ Bp ≤ 2 ^ (Ba + Bp) := by
-              rw [Nat.pow_add]; exact Nat.le_mul_of_pos_left _ h2pow
-            have hmax1 : max (bitsToNat (fa x)) (max 0 (bitsToNat (fp x))) ≤ 2 ^ (Ba + Bp) - 1 :=
-              max_le (by clear * - hax ha''; omega) (max_le (by clear * -; omega) (by clear * - hpx hp''; omega))
-            clear * - hmax1 htotpow; omega
-          have hpow_b : 2 ^ (fb x).length ≤ 2 ^ Bb := Nat.pow_le_pow_right (by omega) hbl
+          have h2 : 1 ≤ 2 := Nat.succ_pos 1
+          have hax := lt_of_lt_of_le (bitsToNat_lt_two_pow (fa x)) (Nat.pow_le_pow_right h2 hal)
+          have hpx := lt_of_lt_of_le (bitsToNat_lt_two_pow (fp x)) (Nat.pow_le_pow_right h2 hpl)
+          have h1pow : 1 ≤ 2 ^ Bp := Nat.one_le_pow _ _ h2
+          have h2pow : 1 ≤ 2 ^ Ba := Nat.one_le_pow _ _ h2
+          have htotpow : 1 ≤ 2 ^ (Ba + Bp) := Nat.one_le_pow _ _ h2
+          have hmax_le : max (bitsToNat (fa x)) (max 0 (bitsToNat (fp x))) + 1 ≤ 2 ^ (Ba + Bp) :=
+            Nat.succ_le_of_lt (max_lt
+              (lt_of_lt_of_le hax (by rw [Nat.pow_add]; exact Nat.le_mul_of_pos_right _ h1pow))
+              (max_lt htotpow (lt_of_lt_of_le hpx (by rw [Nat.pow_add]; exact Nat.le_mul_of_pos_left _ h2pow))))
           have hm_pow : m ≤ 2 ^ (Ba + Bp + Bb) := by
             calc m ≤ (max (bitsToNat (fa x)) (max 0 (bitsToNat (fp x))) + 1) * 2 ^ (fb x).length := hm_bd
-              _ ≤ 2 ^ (Ba + Bp) * 2 ^ Bb := Nat.mul_le_mul hmax_le hpow_b
+              _ ≤ 2 ^ (Ba + Bp) * 2 ^ Bb := Nat.mul_le_mul hmax_le (Nat.pow_le_pow_right h2 hbl)
               _ = 2 ^ (Ba + Bp + Bb) := (Nat.pow_add _ _ _).symm
           have hnat := natToBits_length_le_of_le_pow (Ba + Bp + Bb) m hm_pow
-          dsimp only
-          clear * - hnat; omega
+          dsimp only; clear * - hnat; omega
     have hlt : res.length + (fb x).length + (fp x).length + (fa x).length < r₃ := by
       clear * - hres_len hbl hpl hal hr₃m; omega
     refine ⟨r₃ - (res.length + (fb x).length + (fp x).length + (fa x).length + 1), ?_⟩
@@ -6662,6 +6298,49 @@ private theorem polyTimeFn_budgetZero (c k : Nat) :
       simp only [List.length_replicate]; omega
     simpa only [hlen] using hpb
 
+private theorem polyTimeFn_zeroRAMCheck (p : TFNPUniversalQ4.Prog) (cV kV cW kW : Nat)
+    {inputWord : Word → Word} {inputNat : Word → Nat}
+    (harg : PolyTimeFn (fun z => pairNatW (inputWord (fstWord z)) (sndWord z)))
+    (hbit : ∀ w, bitsToNat (inputWord w) = inputNat w) :
+    PolyTimeFn (fun z =>
+      [decide ((sndWord z).length ≤ cW * ((fstWord z).length + 1) ^ kW) &&
+        (TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) p (inputNat (fstWord z)) (bitsToNat (sndWord z))
+          (cV * ((fstWord z).length + 1) ^ kV) == some 1)]) := by
+  have hlen_ok : PolyTimeFn (fun z => [decide ((sndWord z).length ≤ cW * ((fstWord z).length + 1) ^ kW)]) :=
+    (polyTimeFn_comp polyTimeFn_lenLe (polyTimeFn_pair polyTimeFn_snd (polyTimeFn_budgetZero cW kW))).of_eq fun z => by
+      simp only [fstWord_pairWord, sndWord_pairWord, List.length_replicate]
+  have hsim := polyTimeFn_simZeroRAM
+    (polyTimeFn_const (natToBits (Encodable.encode (wrapPairProg p))))
+    harg (polyTimeFn_budgetPlusOne cV kV)
+  have hsim_eq : PolyTimeFn (fun z =>
+      match TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) p
+          (inputNat (fstWord z)) (bitsToNat (sndWord z))
+          (cV * ((fstWord z).length + 1) ^ kV) with
+      | none => []
+      | some n => natToBits n) :=
+    hsim.of_eq fun z => by
+      simp only [bitsToNat_natToBits, Encodable.encodek, Option.getD_some,
+        bitsToNat_pairNatW, hbit, List.length_replicate, evalRAM2Nat_wrapPair]
+  have hram_ok : PolyTimeFn (fun z =>
+      [TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) p
+        (inputNat (fstWord z)) (bitsToNat (sndWord z))
+        (cV * ((fstWord z).length + 1) ^ kV) == some 1]) := by
+    refine (polyTimeFn_eq hsim_eq (polyTimeFn_const [true])).of_eq fun z => ?_
+    cases hev : TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) p
+        (inputNat (fstWord z)) (bitsToNat (sndWord z))
+        (cV * ((fstWord z).length + 1) ^ kV) with
+    | none => rfl
+    | some m =>
+        dsimp only
+        by_cases hm : m = 1
+        · subst hm; have hn1 : natToBits 1 = [true] := (natToBits_eq_singleton_true_iff 1).mpr rfl
+          rw [hn1, beq_self_eq_true, beq_self_eq_true]
+        · have hne : natToBits m ≠ [true] := fun h => hm ((natToBits_eq_singleton_true_iff m).mp h)
+          rw [beq_false_of_ne hne, beq_false_of_ne (fun h => hm (Option.some.inj h))]
+  exact (polyTimeFn_iteBool hlen_ok hram_ok (polyTimeFn_const [false])).of_eq fun z => by
+    cases hd : decide ((sndWord z).length ≤ cW * ((fstWord z).length + 1) ^ kW) <;>
+      simp only [hd, Bool.true_and, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+
 /-- Any clocked zero-oracle `TFNPUniversalQ4.Prog` verifier (`cV, kV`) with polynomial witness bound
 (`cW, kW`) on binary input `x` produces a genuine `VerifiableSearchProblem` (zero custom axioms). -/
 def tfnpZeroSearchProblem (p : TFNPUniversalQ4.Prog) (cV kV cW kW : Nat) :
@@ -6674,41 +6353,9 @@ def tfnpZeroSearchProblem (p : TFNPUniversalQ4.Prog) (cV kV cW kW : Nat) :
     decide (y.length ≤ cW * (x.length + 1) ^ kW) &&
       (TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) p (bitsToNat x) (bitsToNat y)
         (cV * (x.length + 1) ^ kV) == some 1)
-  verify_poly := by
-    have hlen_ok : PolyTimeFn (fun z => [decide ((sndWord z).length ≤ cW * ((fstWord z).length + 1) ^ kW)]) := by
-      have hc := polyTimeFn_comp polyTimeFn_lenLe (polyTimeFn_pair polyTimeFn_snd (polyTimeFn_budgetZero cW kW))
-      exact hc.of_eq fun z => by
-        simp only [fstWord_pairWord, sndWord_pairWord, List.length_replicate]
-    have hsim := polyTimeFn_simZeroRAM
-      (polyTimeFn_const (natToBits (Encodable.encode (wrapPairProg p))))
-      polyTimeFn_pairNatW
-      (polyTimeFn_budgetPlusOne cV kV)
-    have hsim_eq : PolyTimeFn (fun z =>
-        match TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) p
-            (bitsToNat (fstWord z)) (bitsToNat (sndWord z))
-            (cV * ((fstWord z).length + 1) ^ kV) with
-        | none => []
-        | some n => natToBits n) := by
-      refine hsim.of_eq fun z => ?_
-      simp only [bitsToNat_natToBits, Encodable.encodek, Option.getD_some,
-        bitsToNat_pairNatW, List.length_replicate, evalRAM2Nat_wrapPair]
-    have hram_ok : PolyTimeFn (fun z =>
-        [TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) p
-          (bitsToNat (fstWord z)) (bitsToNat (sndWord z))
-          (cV * ((fstWord z).length + 1) ^ kV) == some 1]) := by
-      refine (polyTimeFn_eq hsim_eq (polyTimeFn_const [true])).of_eq fun z => ?_
-      cases hev : TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) p
-          (bitsToNat (fstWord z)) (bitsToNat (sndWord z))
-          (cV * ((fstWord z).length + 1) ^ kV) with
-      | none => simp
-      | some m =>
-          by_cases hm : m = 1
-          · subst hm; simp [show natToBits 1 = [true] by simp [natToBits]]
-          · have hne : natToBits m ≠ [true] := fun h => hm ((natToBits_eq_singleton_true_iff m).mp h)
-            simp [hne, hm]
-    exact (polyTimeFn_iteBool hlen_ok hram_ok (polyTimeFn_const [false])).of_eq fun z => by
-      cases hd : decide ((sndWord z).length ≤ cW * ((fstWord z).length + 1) ^ kW) <;> simp [hd]
-  verify_spec x y := by simp
+  verify_poly := polyTimeFn_zeroRAMCheck p cV kV cW kW
+    (inputWord := id) (inputNat := bitsToNat) polyTimeFn_pairNatW (fun _ => rfl)
+  verify_spec x y := by simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, iff_self]
   polyBound := ⟨cW, kW, fun _ _ hw => hw.1⟩
 
 /-- Unary security-parameter (`n = x.length`) variant of `tfnpZeroSearchProblem`, matching `TFNPUniversalQ4`
@@ -6723,45 +6370,13 @@ def tfnpZeroUnarySearchProblem (p : TFNPUniversalQ4.Prog) (cV kV cW kW : Nat) :
     decide (y.length ≤ cW * (x.length + 1) ^ kW) &&
       (TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) p x.length (bitsToNat y)
         (cV * (x.length + 1) ^ kV) == some 1)
-  verify_poly := by
-    have hlen_ok : PolyTimeFn (fun z => [decide ((sndWord z).length ≤ cW * ((fstWord z).length + 1) ^ kW)]) := by
-      have hc := polyTimeFn_comp polyTimeFn_lenLe (polyTimeFn_pair polyTimeFn_snd (polyTimeFn_budgetZero cW kW))
-      exact hc.of_eq fun z => by
-        simp only [fstWord_pairWord, sndWord_pairWord, List.length_replicate]
-    have harg : PolyTimeFn (fun z => pairNatW (natToBits (fstWord z).length) (sndWord z)) :=
-      (polyTimeFn_comp polyTimeFn_pairNatW
-        (polyTimeFn_pair (polyTimeFn_binLen_of polyTimeFn_fst) polyTimeFn_snd)).of_eq fun z => by
-        simp only [fstWord_pairWord, sndWord_pairWord]
-    have hsim := polyTimeFn_simZeroRAM
-      (polyTimeFn_const (natToBits (Encodable.encode (wrapPairProg p))))
-      harg
-      (polyTimeFn_budgetPlusOne cV kV)
-    have hsim_eq : PolyTimeFn (fun z =>
-        match TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) p
-            (fstWord z).length (bitsToNat (sndWord z))
-            (cV * ((fstWord z).length + 1) ^ kV) with
-        | none => []
-        | some n => natToBits n) := by
-      refine hsim.of_eq fun z => ?_
-      simp only [bitsToNat_natToBits, Encodable.encodek, Option.getD_some,
-        bitsToNat_pairNatW, List.length_replicate, evalRAM2Nat_wrapPair]
-    have hram_ok : PolyTimeFn (fun z =>
-        [TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) p
-          (fstWord z).length (bitsToNat (sndWord z))
-          (cV * ((fstWord z).length + 1) ^ kV) == some 1]) := by
-      refine (polyTimeFn_eq hsim_eq (polyTimeFn_const [true])).of_eq fun z => ?_
-      cases hev : TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) p
-          (fstWord z).length (bitsToNat (sndWord z))
-          (cV * ((fstWord z).length + 1) ^ kV) with
-      | none => simp
-      | some m =>
-          by_cases hm : m = 1
-          · subst hm; simp [show natToBits 1 = [true] by simp [natToBits]]
-          · have hne : natToBits m ≠ [true] := fun h => hm ((natToBits_eq_singleton_true_iff m).mp h)
-            simp [hne, hm]
-    exact (polyTimeFn_iteBool hlen_ok hram_ok (polyTimeFn_const [false])).of_eq fun z => by
-      cases hd : decide ((sndWord z).length ≤ cW * ((fstWord z).length + 1) ^ kW) <;> simp [hd]
-  verify_spec x y := by simp
+  verify_poly := polyTimeFn_zeroRAMCheck p cV kV cW kW
+    (inputWord := fun w => natToBits w.length) (inputNat := List.length)
+    ((polyTimeFn_comp polyTimeFn_pairNatW
+      (polyTimeFn_pair (polyTimeFn_binLen_of polyTimeFn_fst) polyTimeFn_snd)).of_eq fun z => by
+      simp only [fstWord_pairWord, sndWord_pairWord])
+    (fun w => bitsToNat_natToBits w.length)
+  verify_spec x y := by simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, iff_self]
   polyBound := ⟨cW, kW, fun _ _ hw => hw.1⟩
 
 /-- Unrelativized zero-oracle `PPP` (`TFNPUniversalQ4.vProgPPP`, clock `25 * (|x| + 1)`) as a concrete
@@ -7249,7 +6864,7 @@ def superExp : Nat → Nat
   | n + 1 => (superExp n) ^ (n + 4) + 20
 
 theorem superExp_ge_four : ∀ n : Nat, 4 ≤ superExp n
-  | 0 => by simp [superExp]
+  | 0 => Nat.le_refl 4
   | n + 1 => by
       have ih := superExp_ge_four n
       have hp : 1 ≤ (superExp n) ^ (n + 4) := Nat.one_le_pow _ _ (by omega)
@@ -7257,7 +6872,7 @@ theorem superExp_ge_four : ∀ n : Nat, 4 ≤ superExp n
       omega
 
 theorem superExp_add_le : ∀ n : Nat, n + 4 ≤ superExp n
-  | 0 => by simp [superExp]
+  | 0 => Nat.le_refl 4
   | n + 1 => by
       have ih := superExp_add_le n
       have h4 : 4 ≤ superExp n := superExp_ge_four n
@@ -7294,7 +6909,7 @@ private theorem dropLast_append_true : ∀ (w : Word), (w ++ [true]).dropLast = 
   | [] => rfl
   | b :: bs => by
       have ih := dropLast_append_true bs
-      have hne : bs ++ [true] ≠ [] := by simp
+      have hne : bs ++ [true] ≠ [] := List.append_ne_nil_of_right_ne_nil bs (List.cons_ne_nil true [])
       rw [List.cons_append, List.dropLast_cons_of_ne_nil hne, ih]
 
 theorem natToBits_bitsToNat_append_true :
@@ -7439,13 +7054,13 @@ theorem diagAnsBelow_eq_of_lt :
   | K + 1, y, hy => by
       simp only [diagAnsBelow]
       by_cases heq : y == List.replicate (superExp K) false
-      · have hyK : y = List.replicate (superExp K) false := by simpa using heq
+      · have hyK : y = List.replicate (superExp K) false := beq_iff_eq.mp heq
         simp only [heq, ↓reduceIte, hyK, beq_self_eq_true]
       · simp only [heq, Bool.false_eq_true, ↓reduceIte]
-        have hne : y ≠ List.replicate (superExp K) false := by simpa using heq
+        have hne : y ≠ List.replicate (superExp K) false := fun h => heq (beq_iff_eq.mpr h)
         by_cases hltK : y.length < superExp K
         · exact diagAnsBelow_eq_of_lt hltK
-        · have hgeK : superExp K ≤ y.length := by omega
+        · have hgeK : superExp K ≤ y.length := Nat.le_of_not_lt hltK
           have hbelow : ∀ j ≤ K, diagAnsBelow j y = false := by
             intro j hj
             induction j with
@@ -7455,12 +7070,10 @@ theorem diagAnsBelow_eq_of_lt :
                 have hltm : superExp m < superExp K := superExp_strictMono (by omega)
                 have hnem : y ≠ List.replicate (superExp m) false := fun hm => by
                   have hl := congrArg List.length hm
-                  simp only [List.length_replicate] at hl
-                  omega
-                have hbeqm : (y == List.replicate (superExp m) false) = false := beq_false_of_ne hnem
-                simp only [hbeqm, Bool.false_eq_true, ↓reduceIte]
+                  rw [List.length_replicate] at hl; omega
+                simp only [beq_false_of_ne hnem, Bool.false_eq_true, ↓reduceIte]
                 exact ihm (by omega)
-          rw [hbelow K (le_rfl)]
+          rw [hbelow K le_rfl]
           symm
           simp only [diagAns]
           cases hidx : diagIdx? y.length with
@@ -7469,46 +7082,27 @@ theorem diagAnsBelow_eq_of_lt :
               have hm := diagIdx?_eq_some_iff hidx
               by_cases hmk : m = K
               · subst hmk
-                have hb : (y == List.replicate (superExp m) false) = false := beq_false_of_ne hne
-                simp [hb]
-              · have hne_lt : ¬ (m < K) := fun h => by
-                  have := superExp_strictMono h
-                  omega
-                have hne_gt : ¬ (K + 1 ≤ m) := fun h => by
-                  have := superExp_strictMono.monotone h
-                  omega
+                simp only [beq_false_of_ne hne, Bool.false_eq_true, ↓reduceIte]
+              · have h1 : ¬ m < K := fun h => absurd (superExp_strictMono h) (by omega)
+                have h2 : ¬ K + 1 ≤ m := fun h => absurd (superExp_strictMono.monotone h) (by omega)
                 omega
 
 private theorem evalExpr_eqWord_var0_const {y target : Word} {env : List Word} {fuel : Nat}
     (h0 : env[0]? = some y) (hf : 2 * y.length + target.length + 5 ≤ fuel) :
     ∃ r, evalExpr fuel env (.eqWord (.var 0) (.const target)) = some ([y == target], r) ∧
       fuel - (2 * y.length + target.length + 5) ≤ r := by
-  cases fuel with
-  | zero => omega
-  | succ f' =>
-      have hf' : 2 * y.length + target.length + 4 ≤ f' := by omega
-      have hvar : evalExpr f' env (.var 0) = some (y, f' - 1 - y.length) := by
-        cases f' with
-        | zero => omega
-        | succ f1 =>
-            have hle : y.length ≤ f1 := by omega
-            simp [evalExpr, h0, hle]
-      have hconst : evalExpr (min (f' - 1 - y.length) f') env (.const target) =
-          some (target, f' - 1 - y.length - 1 - target.length) := by
-        have hmin : min (f' - 1 - y.length) f' = f' - 1 - y.length := min_eq_left (by omega)
-        rw [hmin]
-        cases hc : f' - 1 - y.length with
-        | zero => omega
-        | succ f2 =>
-            have hle2 : target.length ≤ f2 := by omega
-            simp [evalExpr, hle2]
-      have hlt : min y.length target.length < f' - 1 - y.length - 1 - target.length := by
-        have hmy : min y.length target.length ≤ y.length := min_le_left _ _
-        omega
-      refine ⟨f' - 1 - y.length - 1 - target.length - (min y.length target.length + 1), ?_, ?_⟩
-      · simp only [evalExpr, hvar, hconst, hlt, ↓reduceIte]
-      · have hmy : min y.length target.length ≤ y.length := min_le_left _ _
-        omega
+  have hvar := evalExpr_var_of (env := env) (i := 0) (v := y) (by simp only [h0, Option.getD_some])
+    (fuel := fuel - 1) (by clear * - hf; omega)
+  have hconst := evalExpr_const_of (env := env) (w := target)
+    (fuel := fuel - 1 - 1 - y.length) (by clear * - hf; omega)
+  have hlt : min y.length target.length < fuel - 1 - 1 - y.length - 1 - target.length := by
+    have := min_le_left y.length target.length; clear * - hf this; omega
+  rcases fuel with _ | f'
+  · cases hf
+  · refine ⟨f' - 1 - y.length - 1 - target.length - (min y.length target.length + 1), ?_, ?_⟩
+    · simp only [Nat.add_sub_cancel] at hvar hconst hlt
+      simp only [evalExpr, hvar, Nat.min_eq_left (evalExpr_rem_le hvar), hconst, hlt, ↓reduceIte]
+    · have := min_le_left y.length target.length; clear * - hf this; omega
 
 private theorem evalExpr_diagLookupBody :
     ∀ (K B : Nat) (y : Word) (env : List Word) (fuel : Nat),
@@ -7518,45 +7112,43 @@ private theorem evalExpr_diagLookupBody :
       ∃ rem, evalExpr fuel env (diagLookupBody K) = some ([diagAnsBelow K y], rem) ∧
         fuel - (K + 1) * (2 * y.length + B + 10) ≤ rem
   | 0, B, y, env, fuel, _, _, hfuel => by
-      cases fuel with
-      | zero => simp only [Nat.zero_add, Nat.one_mul] at hfuel; omega
-      | succ f' =>
-          have hne0 : 1 ≤ f' := by simp only [Nat.zero_add, Nat.one_mul] at hfuel; omega
-          refine ⟨f' - 1, ?_, by simp only [Nat.zero_add, Nat.one_mul]; omega⟩
-          simp only [diagLookupBody, diagAnsBelow, evalExpr, List.length_singleton, hne0, ↓reduceIte]
+      have hf2 : ([false] : Word).length + 1 ≤ fuel := by
+        rw [List.length_singleton]; simp only [Nat.zero_add, Nat.one_mul] at hfuel; clear * - hfuel; omega
+      refine ⟨fuel - 2, ?_, by simp only [Nat.zero_add, Nat.one_mul]; clear * -; omega⟩
+      have hc := evalExpr_const_of (env := env) (w := [false]) hf2
+      rwa [List.length_singleton, show fuel - 1 - 1 = fuel - 2 by clear * -; omega] at hc
   | j + 1, B, y, env, fuel, hB, h0, hfuel => by
       have hmul_pos : 1 ≤ (j + 1 + 1) * (2 * y.length + B + 10) :=
         Nat.mul_pos (Nat.succ_pos _) (by clear * -; omega)
-      cases fuel with
-      | zero => clear * - hfuel hmul_pos; omega
-      | succ f' =>
-          have hjB : superExp j ≤ B := hB j (Nat.lt_succ_self j)
-          have hmul : (j + 1 + 1) * (2 * y.length + B + 10) =
-              (j + 1) * (2 * y.length + B + 10) + (2 * y.length + B + 10) := by
-            rw [Nat.add_mul, Nat.one_mul]
-          have hfeq : 2 * y.length + (List.replicate (superExp j) false).length + 5 ≤ f' := by
-            rw [List.length_replicate]; clear * - hfuel hmul hjB; omega
-          obtain ⟨rc, hrc, hrc_bd⟩ := evalExpr_eqWord_var0_const h0 hfeq
-          have hrc_min : min rc f' = rc := min_eq_left (evalExpr_rem_le hrc)
-          simp only [diagLookupBody, diagAnsBelow, evalExpr, hrc, List.head?_cons, beq_self_eq_true]
-          rw [hrc_min]
-          rw [List.length_replicate] at hrc_bd
-          have hstep : 2 * y.length + B + 10 ≤ (j + 1 + 1) * (2 * y.length + B + 10) :=
-            Nat.le_mul_of_pos_left _ (Nat.succ_pos _)
-          by_cases heq : y == List.replicate (superExp j) false
-          · simp only [heq, Option.some.injEq, ↓reduceIte]
-            cases rc with
-            | zero => clear * - hrc_bd hfuel hstep hjB; omega
-            | succ rc' =>
-                have hrc0 : 1 ≤ rc' := by clear * - hrc_bd hfuel hstep hjB; omega
-                refine ⟨rc' - 1, ?_, by clear * - hrc_bd hfuel hmul hjB; omega⟩
-                simp only [evalExpr, List.length_singleton, hrc0, beq_self_eq_true, ↓reduceIte]
-          · simp only [heq, Bool.false_eq_true, ↓reduceIte, Option.some.injEq, reduceCtorEq]
-            have hf_ih : (j + 1) * (2 * y.length + B + 10) ≤ rc := by
-              clear * - hrc_bd hfuel hmul hjB; omega
-            obtain ⟨rem, hrem, hrem_bd⟩ :=
-              evalExpr_diagLookupBody j B y env rc (fun i hi => hB i (by omega)) h0 hf_ih
-            refine ⟨rem, hrem, by clear * - hrc_bd hfuel hmul hjB hrem_bd; omega⟩
+      have hjB : superExp j ≤ B := hB j (Nat.lt_succ_self j)
+      have hmul : (j + 1 + 1) * (2 * y.length + B + 10) =
+          (j + 1) * (2 * y.length + B + 10) + (2 * y.length + B + 10) := by
+        rw [Nat.add_mul, Nat.one_mul]
+      have hfeq : 2 * y.length + (List.replicate (superExp j) false).length + 5 ≤ fuel - 1 := by
+        rw [List.length_replicate]; clear * - hfuel hmul hjB; omega
+      obtain ⟨rc, hrc, hrc_bd⟩ := evalExpr_eqWord_var0_const h0 hfeq
+      rw [List.length_replicate] at hrc_bd
+      have hstep : 2 * y.length + B + 10 ≤ (j + 1 + 1) * (2 * y.length + B + 10) :=
+        Nat.le_mul_of_pos_left _ (Nat.succ_pos _)
+      have hite := evalExpr_ite_of
+        (t := .const [diagAns (List.replicate (superExp j) false)]) (f := diagLookupBody j)
+        (by clear * - hfuel hmul_pos; omega) hrc
+      rw [diagLookupBody, hite, diagAnsBelow]
+      dsimp only [List.head?_cons, beq_self_eq_true]
+      by_cases heq : y == List.replicate (superExp j) false
+      · simp only [heq, ↓reduceIte]
+        have hrc_pos : ([diagAns (List.replicate (superExp j) false)] : Word).length + 1 ≤ rc := by
+          rw [List.length_singleton]; clear * - hrc_bd hfuel hstep hjB; omega
+        refine ⟨rc - 2, ?_, by clear * - hrc_bd hfuel hmul hjB; omega⟩
+        have hc := evalExpr_const_of (env := env) (w := [diagAns (List.replicate (superExp j) false)]) hrc_pos
+        rw [List.length_singleton, show rc - 1 - 1 = rc - 2 by clear * -; omega] at hc
+        simpa only [beq_self_eq_true, ↓reduceIte] using hc
+      · simp only [heq, Bool.false_eq_true, ↓reduceIte]
+        have hf_ih : (j + 1) * (2 * y.length + B + 10) ≤ rc := by
+          clear * - hrc_bd hfuel hmul hjB; omega
+        obtain ⟨rem, hrem, hrem_bd⟩ :=
+          evalExpr_diagLookupBody j B y env rc (fun i hi => hB i (by omega)) h0 hf_ih
+        refine ⟨rem, hrem, by clear * - hrc_bd hfuel hmul hjB hrem_bd; omega⟩
 
 theorem evalCodeBounded_diagLookupProg (K₀ c d : Nat) (y w : Word)
     (hd : 1 ≤ d)
@@ -7606,38 +7198,19 @@ theorem evalCodeBounded_diagLookupProg (K₀ c d : Nat) (y w : Word)
       have hp : 1 ≤ (K₀ + 2) * (2 * z.length + superExp K₀ + 10) :=
         Nat.mul_pos (Nat.succ_pos _) (by clear * -; omega)
       clear * - hf_tot hp; omega
-    cases hfuel : (c + 1) * (z.length + 1) ^ d with
-    | zero => clear * - hfuel hf_pos; omega
-    | succ f' =>
-        have hfst : evalExpr f' [z] (.fstE (.var 0)) = some (y, f' - (2 * z.length + 3)) := by
-          cases f' with
-          | zero => clear * - hfuel hf_pos; omega
-          | succ f1 =>
-              have hvar : evalExpr f1 [z] (.var 0) = some (z, f1 - 1 - z.length) := by
-                cases f1 with
-                | zero => clear * - hfuel hf_pos; omega
-                | succ f2 =>
-                    have hle : z.length ≤ f2 := by clear * - hfuel hf_pos; omega
-                    simp only [evalExpr, List.getElem?_cons_zero, Option.getD_some, hle, ↓reduceIte]
-                    rfl
-              have hltz : z.length < f1 - 1 - z.length := by clear * - hfuel hf_pos; omega
-              simp only [evalExpr, hvar, hltz, ↓reduceIte]
-              have hfst_w : fstWord z = y := fstWord_pairWord y w
-              have hrem_eq : f1 - 1 - z.length - (z.length + 1) = (f1 + 1) - (2 * z.length + 3) := by
-                clear * - hfuel hf_pos; omega
-              rw [hfst_w, hrem_eq]
-        have hmin : min (f' - (2 * z.length + 3)) f' = f' - (2 * z.length + 3) :=
-          min_eq_left (by omega)
-        have hf_body : (K₀ + 2) * (2 * y.length + superExp K₀ + 10) ≤ f' - (2 * z.length + 3) := by
-          have hmul_yz : (K₀ + 2) * (2 * y.length + superExp K₀ + 10) ≤
-              (K₀ + 2) * (2 * z.length + superExp K₀ + 10) :=
-            Nat.mul_le_mul_left _ (by omega)
-          omega
-        obtain ⟨rem, hrem, _⟩ := evalExpr_diagLookupBody (K₀ + 1) (superExp K₀) y [y, z]
-          (f' - (2 * z.length + 3))
-          (fun j hj => superExp_strictMono.monotone (by omega)) rfl hf_body
-        refine ⟨rem, ?_⟩
-        simp only [diagLookupProg, evalExpr, hfst, hmin, hrem]
+    let F := (c + 1) * (z.length + 1) ^ d
+    have hvar := evalExpr_var_of (env := [z]) (i := 0) (v := z) rfl (fuel := F - 2) (by clear * - hf_pos; omega)
+    have hfst : evalExpr (F - 1) [z] (.fstE (.var 0)) = some (y, F - 1 - (2 * z.length + 3)) := by
+      have hf' := evalExpr_fstE_of (fuel := F - 1) (by clear * - hf_pos; omega) hvar (by clear * - hf_pos; omega)
+      rwa [fstWord_pairWord, show F - 2 - 1 - z.length - (z.length + 1) = F - 1 - (2 * z.length + 3) by clear * -; omega] at hf'
+    have hf_body : (K₀ + 2) * (2 * y.length + superExp K₀ + 10) ≤ F - 1 - (2 * z.length + 3) := by
+      have hmul_yz : (K₀ + 2) * (2 * y.length + superExp K₀ + 10) ≤
+          (K₀ + 2) * (2 * z.length + superExp K₀ + 10) :=
+        Nat.mul_le_mul_left _ (by clear * - hyz; omega)
+      clear * - hf_tot hmul_yz; omega
+    obtain ⟨rem, hrem, _⟩ := evalExpr_diagLookupBody (K₀ + 1) (superExp K₀) y [y, z]
+      (F - 1 - (2 * z.length + 3)) (fun j hj => superExp_strictMono.monotone (by omega)) rfl hf_body
+    exact ⟨rem, by rw [diagLookupProg, evalExpr_letE_of (by clear * - hf_pos; omega) hfst]; exact hrem⟩
   rcases hlet with ⟨r₁, hr₁⟩
   dsimp only [evalCodeBounded]
   rw [decodeExpr_encodeExpr]
@@ -7669,12 +7242,11 @@ theorem encodeExpr_diagLookupBody_len :
       omega
 
 private theorem nat_add_one_le_four_pow : ∀ n : Nat, n + 1 ≤ 4 ^ n
-  | 0 => by simp
+  | 0 => Nat.le_refl 1
   | n + 1 => by
       have ih := nat_add_one_le_four_pow n
-      have h4 : 1 ≤ 4 ^ n := Nat.one_le_pow _ _ (by omega)
-      rw [Nat.pow_succ]
-      omega
+      have h4 : 1 ≤ 4 ^ n := Nat.one_le_pow _ _ (Nat.succ_pos 3)
+      rw [Nat.pow_succ]; omega
 
 theorem poly_bound_lt_superExp_succ (C D : Nat) :
     let K₀ := C + 6 * D + 2
@@ -7694,29 +7266,25 @@ theorem poly_bound_lt_superExp_succ (C D : Nat) :
       SATCertificate.unary_length]
     omega
   have hM_len : M.length + 1 ≤ 125 * (superExp K₀) ^ 2 := by
-    have hc0 : (encodeExpr (.const [])).length = 5 := by simp [encodeExpr, SATCertificate.unary_length]
+    have hc0 : (encodeExpr (.const [])).length = 5 := by
+      simp only [encodeExpr, SATCertificate.unary_length, List.length_append, List.length_cons, List.length_nil]
     have hpw : M.length = 2 * (2 * 5 + (encodeExpr prog).length + 1) + c + 1 := by
       simp only [M, encodeImplCand, pairWord_length, hc0, List.length_replicate]
     have he1 : 2 * ((K₀ + 2) * (2 * superExp K₀ + 40)) = 4 * (K₀ + 2) * (superExp K₀ + 20) := by
       rw [← Nat.mul_assoc, Nat.mul_comm 2 (K₀ + 2), Nat.mul_assoc,
-        show 2 * (2 * superExp K₀ + 40) = 4 * (superExp K₀ + 20) from by omega,
+        show 2 * (2 * superExp K₀ + 40) = 4 * (superExp K₀ + 20) by omega,
         ← Nat.mul_assoc, Nat.mul_comm (K₀ + 2) 4]
-    have he2 : c ≤ 4 * (K₀ + 2) * (superExp K₀ + 20) := by
-      dsimp only [c]
-      exact Nat.mul_le_mul_left _ (by omega)
-    have he3 : 50 ≤ 2 * (K₀ + 2) * (superExp K₀ + 20) := by
-      calc 50 ≤ 2 * 2 * 24 := by omega
-        _ ≤ 2 * (K₀ + 2) * (superExp K₀ + 20) :=
-            Nat.mul_le_mul (Nat.mul_le_mul_left 2 (by omega)) (by omega)
+    have he2 : c ≤ 4 * (K₀ + 2) * (superExp K₀ + 20) := Nat.mul_le_mul_left _ (by omega)
+    have he3 : 50 ≤ 2 * (K₀ + 2) * (superExp K₀ + 20) :=
+      (by omega : 50 ≤ 2 * 2 * 24).trans (Nat.mul_le_mul (Nat.mul_le_mul_left 2 (by omega)) (by omega))
     have h1 : M.length + 1 ≤ 10 * (K₀ + 2) * (superExp K₀ + 20) := by
       have h10 : 10 * (K₀ + 2) * (superExp K₀ + 20) =
           4 * (K₀ + 2) * (superExp K₀ + 20) + 4 * (K₀ + 2) * (superExp K₀ + 20) +
             2 * (K₀ + 2) * (superExp K₀ + 20) := by
         rw [← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul]
       omega
-    have h2 : superExp K₀ + 20 ≤ 6 * superExp K₀ := by omega
     calc M.length + 1 ≤ 10 * (K₀ + 2) * (superExp K₀ + 20) := h1
-      _ ≤ 10 * superExp K₀ * (6 * superExp K₀) := Nat.mul_le_mul (Nat.mul_le_mul_left 10 hK_le) h2
+      _ ≤ 10 * superExp K₀ * (6 * superExp K₀) := Nat.mul_le_mul (Nat.mul_le_mul_left 10 hK_le) (by omega)
       _ = 60 * (superExp K₀) ^ 2 := by
           rw [Nat.pow_two, Nat.mul_assoc, Nat.mul_left_comm (superExp K₀) 6, ← Nat.mul_assoc]
       _ ≤ 125 * (superExp K₀) ^ 2 := Nat.mul_le_mul_right _ (by omega)
@@ -7763,7 +7331,7 @@ private theorem unpairWord_sound {z x y : Word} (h : unpairWord z = some (x, y))
     z = pairWord x y := by
   dsimp only [unpairWord] at h
   cases hpu : SATCertificate.parseUnary z with
-  | none => simp [hpu] at h
+  | none => rw [hpu] at h; cases h
   | some p =>
       rcases p with ⟨n, rest⟩
       simp only [hpu] at h
@@ -7772,7 +7340,7 @@ private theorem unpairWord_sound {z x y : Word} (h : unpairWord z = some (x, y))
         rcases h with ⟨rfl, rfl⟩
         have hps := SATCertificate.parseUnary_sound hpu
         rw [pairWord, List.length_take_of_le hle, List.append_assoc, List.take_append_drop, ← hps]
-      · simp [hle] at h
+      · simp only [hle, Bool.false_eq_true, ↓reduceIte, reduceCtorEq] at h
 
 /-- **`diagSearch_negDeg_not_inFP` (`I12c`):**
 for EVERY `d ≥ 1`, the degree-`d` refutation `Refute_d(diagSearch)` is unconditionally outside `FP`.

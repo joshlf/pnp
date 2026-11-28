@@ -5,12 +5,11 @@ import PNP.OracleCircuitFresh
 
 /-! Standard-model linear-time circuit-SAT collapse for every reserved finite
 extension of `CircuitClosureOracle.bstar` via the verified physical one-query
-machine (`#64`), instantiation of `OracleFiniteSchedule.uniform_finite_family`,
+machine, instantiation of `OracleFiniteSchedule.uniform_finite_family`,
 and unconditional `O09` all-clock solver non-uniformity across collapsing
-oracles on `OracleCircuit.Sat` (`#74`). -/
+oracles on `OracleCircuit.Sat`. -/
 namespace PNP.CircuitClosureCollapse
 open PNP.OracleCircuit PNP.OracleTapeMachine PNP.HFSWordTable PNP.CircuitClosureOracle
-set_option maxHeartbeats 1600000
 
 /-- Numerical program code of the 1-query solver for `finiteOracle bstar S`. -/
 def solverCode (S : List Word) : Nat := OracleOneQueryReduction.code (encodeTableNat S) 0 0
@@ -31,7 +30,7 @@ private def fixedRows0 : Program :=
   [mkRow fun w _ => if w = none then (3, 3, 9) else (1, 1, 10),
    jumpRow 2 7, jumpRow 0 2, jumpRow 4 7, jumpRow 5 1,
    mkRow fun w _ => if w = none then (6, 6, 2) else (5, 5, 1),
-   mkRow fun w _ => match w with | none => (9, 9, 1) | some z => (7, 7, if z then 10 else 9),
+   mkRow fun w _ => if w = none then (9, 9, 1) else (7, 7, if w = some true then 10 else 9),
    jumpRow 8 7, jumpRow 6 2,
    mkRow fun w _ => if w = none then (10, 10, 2) else (9, 9, 1),
    mkRow fun w _ => if w = none then (11, 11, 9) else (10, 10, 2),
@@ -47,7 +46,7 @@ private def explicitProgram (e : Nat) : Program :=
 
 open Primrec in
 private theorem jumpRow_primrec : Primrec₂ jumpRow :=
-  (list_map (const (List.range 9)) ((fst.comp fst).pair ((fst.comp fst).pair (snd.comp fst))).to₂).of_eq fun ⟨_, _⟩ => rfl
+  (list_map (const (List.range 9)) ((fst.comp fst).pair ((fst.comp fst).pair (snd.comp fst))).to₂).of_eq fun _ => rfl
 
 open Primrec in
 private theorem explicitProgram_primrec : Primrec explicitProgram := by
@@ -60,7 +59,7 @@ private theorem explicitProgram_primrec : Primrec explicitProgram := by
   exact list_append.comp (list_flatMap (list_range.comp (succ.comp succ)) hpair.to₂)
     ((list_map (const fixedRows0) hrow.to₂).comp (nat_add.comp (nat_mul.comp (const 2) Primrec.id) (const 4)))
 
-private theorem lt2 {i n} (h : i < n) : 2 * i + 1 < 2 * n := by omega
+private theorem lt2 {i n} (h : i < n) : 2 * i + 1 < 2 * n := Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (Nat.mul_le_mul_left 2 h)
 
 section ProgramEq
 open OneQueryCandidate (Node address node jump emit)
@@ -70,17 +69,18 @@ private theorem address_eq_of_name_getElem? {ns : List Node} (hn : (ns.map Node.
     (hk : GetElem?.getElem? (ns.map Node.name) k = some s) : address ns s = k := by
   let nm := ns.map Node.name; change nm[k]? = some s at hk
   obtain ⟨z, hz, rfl⟩ := Option.map_eq_some_iff.mp ((List.getElem?_map (f := Node.name)).symm.trans hk)
-  have ha : nm[address ns z.name]? = some z.name := by
-    dsimp only [nm]; rw [List.getElem?_map, address_get ns hn z (List.mem_of_getElem? hz)]; rfl
+  have ha : nm[address ns z.name]? = some z.name := by dsimp only [nm]; rw [List.getElem?_map, address_get ns hn z (List.mem_of_getElem? hz)]; rfl
   exact (List.Nodup.getElem_inj_iff hn).mp <| Option.some.inj <| by
     rw [← List.getElem?_eq_getElem (List.getElem?_eq_some_iff.mp ha).1, ← List.getElem?_eq_getElem (List.getElem?_eq_some_iff.mp hk).1, ha, hk]
 
-private theorem pairs_front_length : ∀ n : Nat, (pairs .front (List.range n)).length = 2 * n
-  | 0 => rfl
-  | n + 1 => by
-    have ih := pairs_front_length n
-    have hprod : (List.range (n + 1)).product [false, true] = (List.range n).product [false, true] ++ [(n, false), (n, true)] := by simp [List.product, List.range_succ]
-    simp only [pairs] at ih; simp only [pairs, hprod, List.map_append, List.length_append, ih]; exact (Nat.mul_succ 2 n).symm
+private theorem pairs_front_step (n : Nat) :
+    (List.range (n + 1)).product [false, true] = (List.range n).product [false, true] ++ [(n, false), (n, true)] := by
+  simp [List.product, List.range_succ]
+
+private theorem pairs_front_length (n : Nat) : (pairs .front (List.range n)).length = 2 * n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp only [pairs, pairs_front_step, List.map_append, List.length_append] at ih ⊢; rw [ih]; exact (Nat.mul_succ 2 n).symm
 
 private theorem pairs_front_getElem (n i : Nat) (hi : i < n) :
     GetElem?.getElem? (pairs .front (List.range n)) (2 * i) = some ("prefix" ++ toString i) ∧
@@ -88,9 +88,8 @@ private theorem pairs_front_getElem (n i : Nat) (hi : i < n) :
   induction n with
   | zero => exact absurd hi (Nat.not_lt_zero _)
   | succ n ih =>
-    have hprod : (List.range (n + 1)).product [false, true] = (List.range n).product [false, true] ++ [(n, false), (n, true)] := by simp [List.product, List.range_succ]
     have hml := pairs_front_length n; simp only [pairs] at hml
-    simp only [pairs, hprod, List.map_append]
+    simp only [pairs, pairs_front_step, List.map_append]
     rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hi) with hlt | rfl
     · obtain ⟨h0, h1⟩ := ih hlt; simp only [pairs] at h0 h1
       rw [List.getElem?_append_left (hml.symm ▸ Nat.lt_of_succ_lt (lt2 hlt)), List.getElem?_append_left (hml.symm ▸ lt2 hlt)]; exact ⟨h0, h1⟩
@@ -98,9 +97,8 @@ private theorem pairs_front_getElem (n i : Nat) (hi : i < n) :
       simp [OneQueryNames.indexed, OneQueryNames.stem]
 
 private def suffixNames : List String :=
-  ["count", "countQR", "countWR", "countEndR", "restore1", "restore1Scan",
-   "copy", "copyQR", "copyWR", "restore2Scan", "exp",
-   "expEndR", "queryBack", "queryBackScan", "ask", "false", "true", "halt"]
+  ["count", "countQR", "countWR", "countEndR", "restore1", "restore1Scan", "copy", "copyQR", "copyWR",
+   "restore2Scan", "exp", "expEndR", "queryBack", "queryBackScan", "ask", "false", "true", "halt"]
 
 private def compileNode (a : String → Nat) (s : Node) : List Instruction :=
   mkRow fun w q => let r := s.instruction w q; (a r.1, a r.2.1, r.2.2)
@@ -117,12 +115,9 @@ private theorem cn_jump {a : String → Nat} {b n t k o} (h : a t = b + k) :
 private theorem program_eq_explicitProgram (e : Nat) : OneQueryCandidate.program e 0 0 = explicitProgram e := by
   unfold OneQueryCandidate.program explicitProgram; dsimp only
   set ns := OneQueryCandidate.nodes e 0 0 with hns_def
-  let pf := pairs .front (List.range (e + 2))
-  have hnodup := names_nodup e 0 0
+  let pf := pairs .front (List.range (e + 2)); have hnodup := names_nodup e 0 0
   have hnames : ns.map Node.name = pf ++ suffixNames := by
-    rw [hns_def, names_eq]
-    have hsuf : coreNames ++ pairs .beta (List.range 0) ++ expNames 0 ++ tailNames = suffixNames := by decide
-    simpa [pf, List.append_assoc] using hsuf
+    rw [hns_def, names_eq]; simpa [pf, List.append_assoc] using (by decide : coreNames ++ pairs .beta (List.range 0) ++ expNames 0 ++ tailNames = suffixNames)
   have hplen : pf.length = 2 * e + 4 := (pairs_front_length (e + 2)).trans (Nat.mul_add 2 e 2)
   have haddr_suf (s : String) (hs : s ∈ suffixNames := by decide) : address ns s = (2 * e + 4) + suffixNames.idxOf s := by
     apply address_eq_of_name_getElem? hnodup
@@ -133,8 +128,7 @@ private theorem program_eq_explicitProgram (e : Nat) : OneQueryCandidate.program
       address ns (if i + 1 = e + 2 then "count" else "prefix" ++ toString (i + 1)) = 2 * i + 2 := by
     refine ⟨address_eq_of_name_getElem? hnodup (by rw [hnames]; exact (List.getElem?_append_left (by rw [pairs_front_length]; exact lt2 hi)).trans (pairs_front_getElem (e + 2) i hi).2), ?_⟩
     by_cases hlast : i + 1 = e + 2
-    · simp only [hlast, ↓reduceIte]; have hc := haddr_suf "count"
-      change address ns "count" = (2 * e + 4) + 0 at hc
+    · simp only [hlast, ↓reduceIte]; have hc := haddr_suf "count"; change address ns "count" = (2 * e + 4) + 0 at hc
       rw [hc, Nat.add_zero, ← Nat.mul_add 2 e 2, ← hlast, Nat.mul_add]
     · simp only [hlast, ↓reduceIte]; apply address_eq_of_name_getElem? hnodup; rw [hnames]
       have hlt1 := Nat.lt_of_le_of_ne hi hlast
@@ -142,23 +136,18 @@ private theorem program_eq_explicitProgram (e : Nat) : OneQueryCandidate.program
         (Nat.mul_add 2 i 1 ▸ (pairs_front_getElem (e + 2) (i + 1) hlt1).1)
   let xs : Word := [false] ++ List.replicate e true ++ [false]
   have hxs_get (i : Nat) (hi : i < e + 2) : (xs[i]?.getD false) = decide (0 < i ∧ i ≤ e) := by
-    cases i with
-    | zero => rfl
-    | succ k =>
+    cases i with | zero => rfl | succ k =>
       simp only [xs, List.cons_append, List.nil_append, List.getElem?_cons_succ]
       by_cases hk : k < e
       · rw [List.getElem?_append_left (by simp [hk]), List.getElem?_replicate]; simp [hk, Nat.succ_le_of_lt hk]
       · have hke : k = e := Nat.le_antisymm (Nat.le_of_lt_succ (Nat.lt_of_succ_lt_succ hi)) (Nat.le_of_not_lt hk)
         subst hke; rw [List.getElem?_append_right (by simp)]; simp
-  change ns.map (compileNode (address ns)) = _
-  conv_lhs => arg 2; rw [hns_def]
+  change ns.map (compileNode (address ns)) = _; conv_lhs => arg 2; rw [hns_def]
   have hempty : emit "beta" (List.replicate 0 true) "exp" = [] := rfl
   simp only [OneQueryCandidate.nodes, hempty, ↓reduceIte, List.append_nil, List.append_assoc, List.map_append]
-  congr 1
-  · unfold emit
-    have hxs_len : ([false] ++ (List.replicate e true ++ [false])).length = e + 2 := by simp
-    rw [hxs_len, List.map_flatMap]
-    apply List.flatMap_congr fun i hi => ?_
+  refine congrArg₂ List.append ?_ ?_
+  · unfold emit; have hxs_len : ([false] ++ (List.replicate e true ++ [false])).length = e + 2 := by simp
+    rw [hxs_len, List.map_flatMap]; apply List.flatMap_congr fun i hi => ?_
     have hi' := List.mem_range.mp hi; obtain ⟨ha1, ha2⟩ := haddr_pre i hi'; have hxg := hxs_get i hi'
     simp only [xs, List.append_assoc] at hxg
     simp only [List.map_cons, List.map_nil, compileNode, jump, node, ha1, ha2, hxg, decide_eq_true_eq]; rfl
@@ -168,7 +157,7 @@ private theorem program_eq_explicitProgram (e : Nat) : OneQueryCandidate.program
     exact ⟨cn_node fun w _ => by split_ifs <;> simp only [haddr_suf "countEndR", haddr_suf "countQR"] <;> rfl,
       cn_jump (haddr_suf "countWR"), cn_jump (haddr_suf "count"), cn_jump (haddr_suf "restore1"), cn_jump a5,
       cn_node fun w _ => by split_ifs <;> simp only [a6, a5] <;> rfl,
-      cn_node fun w _ => by cases w <;> simp only [a9, haddr_suf "copyQR"] <;> rfl,
+      cn_node fun w _ => by cases w with | none => simp only [a9]; rfl | some z => cases z <;> simp only [haddr_suf "copyQR"] <;> rfl,
       cn_jump (haddr_suf "copyWR"), cn_jump a6,
       cn_node fun w _ => by split_ifs <;> simp only [a10, a9] <;> rfl,
       cn_node fun w _ => by split_ifs <;> simp only [haddr_suf "expEndR", a10] <;> rfl,
@@ -180,9 +169,7 @@ end ProgramEq
 
 theorem oneQueryCode_zero_primrec : Primrec (fun e : Nat => OracleOneQueryReduction.code e 0 0) :=
   (Primrec.encode.comp explicitProgram_primrec).of_eq fun e => by simp [OracleOneQueryReduction.code, program_eq_explicitProgram]
-
 theorem solverCode_primrec : Primrec solverCode := oneQueryCode_zero_primrec.comp encodeTableNat_primrec
-
 private theorem coeff_eq (S : List Word) : OracleOneQueryReduction.coefficient (encodeTableNat S) 0 0 = solverCoeff S := by
   simp [OracleOneQueryReduction.coefficient, solverCoeff]
 
@@ -203,7 +190,7 @@ theorem solver_decides_sat (S : List Word) (hS : ∀ q ∈ S, ∃ z, q = true ::
     (satBool (finiteOracle bstar S) x = true ↔ Sat (finiteOracle bstar S) x) := ⟨solver_eval S hS x, satBool_iff_sat _ _⟩
 
 open OracleFiniteSchedule in
-/-- `#64`: `bstar` instantiates `OracleFiniteSchedule.uniform_finite_family`. -/
+/-- `bstar` instantiates `OracleFiniteSchedule.uniform_finite_family`. -/
 theorem bstar_uniform_finite_family :
     Primrec₂ (family bstar) ∧ (∀ p : Nat, (state bstar p p).1.length ≤ p) ∧
     (∀ (p : Nat) (q : Word), q.length < p → family bstar p q = bstar q) ∧
@@ -222,24 +209,24 @@ def CollapsingOracle (A : Word → Bool) : Prop :=
 
 theorem finiteOracle_bstar_collapsing (S : List Word) (hS : ∀ q ∈ S, ∃ z, q = true :: z) :
     CollapsingOracle (finiteOracle bstar S) :=
-  ⟨solverCode S, solverCoeff S, 1, fun x => let ⟨h1, h2⟩ := solver_decides_sat S hS x; ⟨satBool (finiteOracle bstar S) x, by simpa using h1, h2⟩⟩
+  ⟨solverCode S, solverCoeff S, 1, fun x => ⟨satBool (finiteOracle bstar S) x, by simpa using solver_eval S hS x, satBool_iff_sat _ _⟩⟩
 
 theorem bstar_collapsing : CollapsingOracle bstar := by
   have h : finiteOracle bstar [] = bstar := by funext q; simp [finiteOracle]
-  simpa only [h] using finiteOracle_bstar_collapsing [] (by simp)
+  simpa only [h] using finiteOracle_bstar_collapsing [] fun _ h => absurd h List.not_mem_nil
 
 theorem bstar_family_collapsing (p : Nat) : CollapsingOracle (OracleFiniteSchedule.family bstar p) :=
   finiteOracle_bstar_collapsing _ fun q hq => ((OracleFiniteSchedule.state_structural bstar p p).2.1 q hq).1
 
 open OracleCircuitFresh in
-/-- `#74` (`O09` on `OracleCircuit.Sat`): No single oracle machine `e` solves
+/-- `O09` on `OracleCircuit.Sat`: No single oracle machine `e` solves
 `OracleCircuit.Sat A` across all collapsing oracles `A`, even when the polynomial
 clock parameters `(c, k)` are allowed to depend arbitrarily on `A`. -/
 theorem no_uniform_collapsing_solver :
     ¬ ∃ e : Nat, ∀ A : Word → Bool, CollapsingOracle A →
       ∃ c k : Nat, ∀ x : Word, ∃ b : Bool, evalCode e A x (c * (x.length + 1) ^ k) = some b ∧ (b = true ↔ Sat A x) := by
   rintro ⟨e, he⟩; let A₀ := finiteOracle bstar []
-  obtain ⟨c₀, k₀, hc₀⟩ := he A₀ (finiteOracle_bstar_collapsing [] (by simp))
+  obtain ⟨c₀, k₀, hc₀⟩ := he A₀ (finiteOracle_bstar_collapsing [] fun _ h => absurd h List.not_mem_nil)
   let n₀ := freshLength c₀ k₀ 0 0; let t₀ := fuel c₀ k₀ n₀; let xs₀ := input n₀
   obtain ⟨b₀, hb₀_eval, hb₀_iff⟩ := hc₀ xs₀
   cases b₀
@@ -247,7 +234,7 @@ theorem no_uniform_collapsing_solver :
     obtain ⟨hq_cand, _, hq_un⟩ := FreshBlock.choose_sound n₀ t₀ _ q hq_c
     obtain ⟨z, hz_len, hq_eq⟩ := FreshBlock.candidate_in_block n₀ t₀ q hq_cand
     let A₁ := finiteOracle bstar [q]
-    obtain ⟨c₁, k₁, hc₁⟩ := he A₁ (finiteOracle_bstar_collapsing [q] fun w hw => by simp at hw; subst w; exact ⟨z, hq_eq⟩)
+    obtain ⟨c₁, k₁, hc₁⟩ := he A₁ (finiteOracle_bstar_collapsing [q] fun _ hw => (List.mem_singleton.mp hw).symm ▸ ⟨z, hq_eq⟩)
     obtain ⟨b₁, hb₁_eval, hb₁_iff⟩ := hc₁ xs₀
     have := hb₁_iff.mpr <| (testCircuit_sat A₁ n₀).mpr ⟨z, hz_len, by simp [A₁, finiteOracle, ← hq_eq]⟩; subst this
     have hs : evalCode e A₁ xs₀ t₀ = evalCode e A₀ xs₀ t₀ := by

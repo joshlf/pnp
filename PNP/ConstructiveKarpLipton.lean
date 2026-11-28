@@ -82,8 +82,7 @@ def dagToCircuit (n : Nat) (gs : List SATCertificate.BGate) (out : Nat) :
 private theorem bGateToGate_eval (z vals : Word) (g : SATCertificate.BGate) :
     (bGateToGate g).eval emptyOracle z vals = SATCertificate.evalGate vals g := by
   rcases g with ⟨op, _, _⟩
-  match op with
-  | 0 | 1 | 2 | _ + 3 => rfl
+  rcases op with _ | _ | _ | _ <;> rfl
 
 private theorem evalGates_dagReverse (z : Word) :
     ∀ gs : List SATCertificate.BGate,
@@ -109,9 +108,7 @@ private theorem wfGate_bGateToGate_valid {n bound : Nat} {g : SATCertificate.BGa
     (hg : SATCertificate.wfGate bound g) :
     (bGateToGate g).valid n bound = true := by
   rcases g with ⟨op, _, _⟩
-  match op with
-  | 0 | 1 => rfl
-  | 2 | _ + 3 => exact decide_eq_true hg
+  rcases op with _ | _ | _ | _ <;> first | rfl | exact decide_eq_true hg
 
 private theorem wfDAG_reverse_valid (n : Nat) :
     ∀ (gs : List SATCertificate.BGate), SATCertificate.wfDAG n gs →
@@ -162,19 +159,17 @@ private theorem encodeGates_length_le_of_pure_valid {n : Nat} (C : OracleCircuit
         simp only [Gate.valid, decide_eq_true_eq] at hval
         simp only [OracleCircuit.encodeGate, List.length_append, List.length_cons,
           List.length_nil, OracleCircuit.unary_length]
-        omega
+        clear * - hval hi; omega
     | oracle us => exact absurd hg (hno us)
   have henc_gs : (OracleCircuit.encodeGates C.gates).length ≤ C.gates.length * (5 * (N + 1)) :=
     length_flatMap_le OracleCircuit.encodeGate (5 * (N + 1)) C.gates hgate_bound
   have hgs_sq : C.gates.length * (5 * (N + 1)) ≤ 5 * (N + 1) ^ 2 := by
-    calc
-      C.gates.length * (5 * (N + 1)) ≤ (N + 1) * (5 * (N + 1)) :=
-        Nat.mul_le_mul_right _ (by omega)
-      _ = 5 * (N + 1) ^ 2 := by rw [Nat.pow_two, Nat.mul_left_comm]
-  have h1_sq : N + 1 ≤ (N + 1) ^ 2 := Nat.le_self_pow (by decide) (N + 1)
+    simpa only [Nat.pow_two, Nat.mul_left_comm] using
+      Nat.mul_le_mul_right (5 * (N + 1)) (Nat.le_succ_of_le (Nat.le_add_left C.gates.length n))
+  have h1_sq : N + 1 ≤ (N + 1) ^ 2 := Nat.le_self_pow (by omega : 2 ≠ 0) (N + 1)
   have hout := hwf.1
   simp only [OracleCircuit.encode, List.length_append, OracleCircuit.unary_length, hvc]
-  omega
+  clear * - henc_gs hgs_sq h1_sq hout; omega
 
 /-- Constructive uniform-to-nonuniform inclusion: every `BinaryMachine` polynomial-time
 language `SATCertificate.InP L` belongs to `InPPoly L`. -/
@@ -189,12 +184,12 @@ theorem inP_implies_inPPoly {L : Word → Bool} (h : SATCertificate.InP L) : InP
   obtain ⟨hwf_dag, hout_dag, hlen_dag, hev_dag⟩ := SATCertificate.tableauDAG_spec p [] n T
   have hwfC : C.WellFormed := dagToCircuit_wellFormed hwf_dag hout_dag
   have hpureC : ∀ g ∈ C.gates, ∀ us, g ≠ OracleCircuit.Gate.oracle us := by
-    intro g hg us
+    intro g hg us h
     simp only [C, dagToCircuit, List.mem_append, List.mem_map, List.mem_range,
       List.mem_reverse] at hg
     rcases hg with ⟨_, _, rfl⟩ | ⟨⟨op, _, _⟩, _, rfl⟩
-    · nofun
-    · match op with | 0 | 1 | 2 | _ + 3 => nofun
+    · cases h
+    · rcases op with _ | _ | _ | _ <;> cases h
   have henc_le : (OracleCircuit.encode C).length ≤ 8 * (n + (n + dag.1.length) + 1) ^ 2 := by
     simpa only [C, dagToCircuit, List.length_append, List.length_map, List.length_range,
       List.length_reverse] using encodeGates_length_le_of_pure_valid C hwfC rfl hpureC
@@ -203,21 +198,21 @@ theorem inP_implies_inPPoly {L : Word → Bool} (h : SATCertificate.InP L) : InP
   have h1_pow : 1 ≤ M ^ K := Nat.one_le_pow K M hM1
   have hM_pow : M ≤ M ^ K := by
     simpa only [Nat.pow_one] using Nat.pow_le_pow_right hM1 (by omega : 1 ≤ K)
-  have hk_pow : M ^ k ≤ M ^ K := Nat.pow_le_pow_right hM1 (by omega : k ≤ K)
-  have hT_le : T ≤ c * M ^ K := Nat.mul_le_mul_left c hk_pow
+  have hT_le : T ≤ c * M ^ K := Nat.mul_le_mul_left c (Nat.pow_le_pow_right hM1 (by omega : k ≤ K))
   have hp_le : p.length ≤ p.length * M ^ K := by
     simpa only [Nat.mul_one] using Nat.mul_le_mul_left p.length h1_pow
+  have hB_exp : B * M ^ K = p.length * M ^ K + c * M ^ K + 2 * M ^ K := by
+    simp only [B, Nat.add_mul]
   have hS : p.length + ([] : Word).length + n + T + 1 ≤ B * M ^ K := by
-    have hB_exp : B * M ^ K = p.length * M ^ K + c * M ^ K + 2 * M ^ K := by
-      simp only [B, Nat.add_mul]
     simp only [List.length_nil]
-    omega
-  have hS_S3 : B * M ^ K ≤ (B * M ^ K) ^ 3 := Nat.le_self_pow (by decide) _
+    clear * - hB_exp hp_le hT_le hM_pow h1_pow; omega
   have hdag_le : dag.1.length ≤ 1320 * (B * M ^ K) ^ 3 :=
     Nat.le_trans hlen_dag (Nat.mul_le_mul_left 1320 (Nat.pow_le_pow_left hS 3))
   have hN_le : n + (n + dag.1.length) + 1 ≤ 1323 * (B * M ^ K) ^ 3 := by
-    have hn_le : n + 1 ≤ (B * M ^ K) ^ 3 := Nat.le_trans (by omega : n + 1 ≤ B * M ^ K) hS_S3
-    omega
+    have hn_le : n + 1 ≤ (B * M ^ K) ^ 3 :=
+      Nat.le_trans (by clear * - hB_exp hM_pow h1_pow; omega)
+        (Nat.le_self_pow (by omega : 3 ≠ 0) (B * M ^ K))
+    clear * - hdag_le hn_le; omega
   have hsq : 8 * (n + (n + dag.1.length) + 1) ^ 2 ≤ 8 * (1323 * B ^ 3) ^ 2 * M ^ (6 * K) := by
     calc
       8 * (n + (n + dag.1.length) + 1) ^ 2 ≤ 8 * (1323 * (B * M ^ K) ^ 3) ^ 2 :=
@@ -227,11 +222,8 @@ theorem inP_implies_inPPoly {L : Word → Bool} (h : SATCertificate.InP L) : InP
           Nat.mul_pow (1323 * B ^ 3) _ 2, ← Nat.pow_mul M (K * 3) 2, ← Nat.mul_assoc 8,
           show K * 3 * 2 = 6 * K by omega]
   refine ⟨C, Nat.le_trans henc_le hsq, hwfC, rfl, fun z hz => ?_⟩
-  apply Bool.eq_iff_iff.mpr
-  rw [evalPure_dagToCircuit n dag.1 dag.2 z hz, hev_dag z hz, List.nil_append]
-  dsimp only [T]
-  rw [← hz, hp z]
-  simp only [Option.some.injEq]
+  rw [Bool.eq_iff_iff, evalPure_dagToCircuit n dag.1 dag.2 z hz, hev_dag z hz, List.nil_append]
+  dsimp only [T]; rw [← hz, hp z]; simp only [Option.some.injEq]
 
 /-! ## Section 2: Subnode `B1a` — Constructive Shannon Lower Bound & `diagonalHardLang ∉ InPPoly` -/
 
@@ -261,11 +253,8 @@ theorem mem_wordsOfLen_iff (k : Nat) (w : Word) : w ∈ wordsOfLen k ↔ w.lengt
       | cons b tl =>
           simp only [wordsOfLen, List.mem_append, List.mem_map, List.cons.injEq,
             List.length_cons, Nat.add_right_cancel_iff]
-          cases b
-          · simp only [Bool.true_eq_false, false_and, and_false, exists_false, or_false,
-              true_and, exists_eq_right, ih]
-          · simp only [Bool.false_eq_true, false_and, and_false, exists_false, false_or,
-              true_and, exists_eq_right, ih]
+          cases b <;> simp only [Bool.true_eq_false, Bool.false_eq_true, false_and, and_false,
+            exists_false, or_false, false_or, true_and, exists_eq_right, ih]
 
 theorem wordsOfLen_nodup (k : Nat) : (wordsOfLen k).Nodup := by
   induction k with
@@ -504,8 +493,10 @@ theorem shannon_hard_slice {n S : Nat} (hS : S + 1 ≤ 2 ^ n)
   exact hT_not_mem ((mem_coveredTables_iff n S _).mpr ⟨C, hlen, hwf, hvc, htable_eq⟩)
 
 theorem shannon_hard_slice_exists {n S : Nat} (hS : S + 1 ≤ 2 ^ n) :
-    ∃ L : Word → Bool, ¬HasCircuitOfBitSize L n S :=
-  ⟨hardSliceLang S, fun ⟨C, hlen, hcomp⟩ => shannon_hard_slice hS C hlen hcomp⟩
+    ∃ L : Word → Bool, ¬HasCircuitOfBitSize L n S := by
+  refine ⟨hardSliceLang S, ?_⟩
+  rintro ⟨C, hlen, hcomp⟩
+  exact shannon_hard_slice hS C hlen hcomp
 
 /-- Total computable diagonal language setting `S(n) = 2 ^ n - 1` at every input length `n`. -/
 def diagonalHardLang (z : Word) : Bool :=
@@ -515,26 +506,26 @@ def diagonalHardLang (z : Word) : Bool :=
 theorem diagonalHardLang_hard_at_every_length (n : Nat) (C : OracleCircuit.Circuit)
     (hlen : (OracleCircuit.encode C).length < 2 ^ n) :
     ¬ComputesSlice C diagonalHardLang n := by
-  intro ⟨hwf, hvc, heval⟩
+  rintro ⟨hwf, hvc, heval⟩
   have hpos : 1 ≤ 2 ^ n := Nat.one_le_two_pow
   refine shannon_hard_slice (S := 2 ^ n - 1) (by omega) C (by omega) ⟨hwf, hvc, fun z hz => ?_⟩
   simpa only [diagonalHardLang, hz] using heval z hz
 
 private theorem add_one_le_two_pow : ∀ m : Nat, m + 1 ≤ 2 ^ m
-  | 0 => by decide
+  | 0 => Nat.le_refl 1
   | m + 1 => by
       have h1 : 1 ≤ 2 ^ m := Nat.one_le_two_pow
       have ih := add_one_le_two_pow m
       rw [Nat.pow_succ 2 m]; omega
 
 private theorem sq_add_four_le_two_pow : ∀ d : Nat, (d + 4) * (d + 4) ≤ 2 ^ (d + 4)
-  | 0 => by decide
+  | 0 => Nat.le_refl 16
   | d + 1 => by
       have ih := sq_add_four_le_two_pow d
-      have h3 : 3 * (d + 4) ≤ (d + 4) * (d + 4) := Nat.mul_le_mul_right (d + 4) (by omega)
+      have h3 : 3 * (d + 4) ≤ (d + 4) * (d + 4) := Nat.mul_le_mul_right _ (by omega)
       have hstep : (d + 1 + 4) * (d + 1 + 4) = (d + 4) * (d + 4) + 2 * (d + 4) + 1 := by
-        simp only [Nat.add_mul, Nat.mul_add]; omega
-      rw [Nat.pow_succ 2 (d + 4)]; omega
+        rw [Nat.add_right_comm d 1 4, Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one]; omega
+      rw [Nat.pow_succ]; omega
 
 /-- Explicit `Classical.choice`-free exponential domination witness: for `n = 2 ^ (c + k + 5)`,
 `c * (n + 1) ^ k < 2 ^ n`. -/
@@ -546,8 +537,8 @@ theorem polyDomWitness_spec (c k : Nat) :
   have hsq : m * m ≤ 2 ^ m := sq_add_four_le_two_pow (c + k + 1)
   have hkm : (k + 2) * m ≤ m * m := Nat.mul_le_mul_right m (by omega)
   rw [Nat.add_mul] at hkm
-  have hexp_eq : (m + 1) * k = k * m + k := by rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm m k]
-  have hlt : c + (m + 1) * k < 2 ^ m := by omega
+  have hlt : c + (m + 1) * k < 2 ^ m := by
+    rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm m k]; omega
   have hc_pow : c ≤ 2 ^ c := Nat.le_trans (Nat.le_succ c) (add_one_le_two_pow c)
   have hn1 : 2 ^ m + 1 ≤ 2 ^ (m + 1) := by
     have := @Nat.one_le_two_pow m; rw [Nat.pow_succ 2 m]; omega
@@ -560,15 +551,16 @@ theorem polyDomWitness_spec (c k : Nat) :
 
 theorem not_hasCircuitOfBitSize_diagonalHardLang (c k : Nat) :
     ¬HasCircuitOfBitSize diagonalHardLang (polyDomWitness c k)
-      (c * (polyDomWitness c k + 1) ^ k) :=
-  fun ⟨C, hlen, hcomp⟩ =>
-    diagonalHardLang_hard_at_every_length (polyDomWitness c k) C
-      (Nat.lt_of_le_of_lt hlen (polyDomWitness_spec c k)) hcomp
+      (c * (polyDomWitness c k + 1) ^ k) := by
+  rintro ⟨C, hlen, hcomp⟩
+  exact diagonalHardLang_hard_at_every_length (polyDomWitness c k) C
+    (Nat.lt_of_le_of_lt hlen (polyDomWitness_spec c k)) hcomp
 
 /-- **Subnode `B1a` (`diagonalHardLang_not_inPPoly`):** Unconditional, `Classical.choice`-free
 separation `¬InPPoly diagonalHardLang`. -/
-theorem diagonalHardLang_not_inPPoly : ¬InPPoly diagonalHardLang :=
-  fun ⟨c, k, hpoly⟩ => not_hasCircuitOfBitSize_diagonalHardLang c k (hpoly (polyDomWitness c k))
+theorem diagonalHardLang_not_inPPoly : ¬InPPoly diagonalHardLang := by
+  rintro ⟨c, k, hpoly⟩
+  exact not_hasCircuitOfBitSize_diagonalHardLang c k (hpoly (polyDomWitness c k))
 
 theorem exists_not_inPPoly : ∃ L : Word → Bool, ¬InPPoly L :=
   ⟨diagonalHardLang, diagonalHardLang_not_inPPoly⟩
@@ -691,10 +683,10 @@ theorem eval_restrictMany {k m : Nat} (φ : FiniteSearch.Formula (k + m))
   | nil =>
       cases k with
       | zero => exact eval_eq_rec (Nat.zero_add m) φ v
-      | succ _ => simp only [List.length_nil, Nat.zero_ne_add_one] at hu
+      | succ _ => cases hu
   | cons b u ih =>
       cases k with
-      | zero => simp only [List.length_cons, Nat.add_one_ne_zero] at hu
+      | zero => cases hu
       | succ k =>
           dsimp only [restrictMany, List.cons_append]
           rw [ih, FiniteSearch.Formula.eval_restrict, ← wordAssignment_cons, eval_eq_rec]
@@ -707,10 +699,10 @@ theorem encodeFormula_restrictMany_length_le {k m : Nat} (φ : FiniteSearch.Form
   | nil =>
       cases k with
       | zero => dsimp only [restrictMany]; rw [encodeFormula_eq_rec]
-      | succ _ => simp only [List.length_nil, Nat.zero_ne_add_one] at hu
+      | succ _ => cases hu
   | cons b u ih =>
       cases k with
-      | zero => simp only [List.length_cons, Nat.add_one_ne_zero] at hu
+      | zero => cases hu
       | succ k =>
           refine Nat.le_trans (ih _ _) (Nat.le_of_lt ?_)
           have hlt := encodeFormula_restrict_lt_free (Nat.succ_add k m ▸ φ) b
@@ -982,12 +974,11 @@ theorem encodeCircuitPacket_length_le {Cs : List OracleCircuit.Circuit} {M c k :
     simpa only [Nat.mul_one] using Nat.mul_le_mul_left (M + 1) (Nat.one_le_pow k (M + 1) (by omega))
   have hrhs : (2 * c + 3) * (M + 1) ^ (k + 1) =
       (M + 1) * (2 * B) + 3 * ((M + 1) * (M + 1) ^ k) := by
-    rw [Nat.pow_succ, Nat.mul_comm ((M + 1) ^ k) (M + 1)]
-    dsimp only [B]
-    simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+    rw [Nat.pow_succ, Nat.mul_comm ((M + 1) ^ k) (M + 1), Nat.add_mul,
+      Nat.mul_left_comm (2 * c), Nat.mul_assoc 2 c]
   simp only [encodeCircuitPacket, List.length_append, OracleCircuit.unary_length, hlen] at hf ⊢
   rw [Nat.mul_add, Nat.mul_one] at hf
-  omega
+  clear * - hf hM1_le hrhs; omega
 
 /-- Single-`Word` polynomial-length witness packet form of `constructive_karp_lipton_pi2_to_sigma2`,
 ready for $\Sigma_2^p$ `BinaryMachine` witness quantification in Nodes `B2.T` and `B3`. -/

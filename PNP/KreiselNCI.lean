@@ -7,7 +7,7 @@ import PNP.Challenge
 import PNP.CounterexampleSearch
 
 /-! Computable Kreisel no-counterexample interpretation (`N01`) of `Peano` `𝚺ᴬ₂`
-derivations (`#53`), backed by explicit choice-free `Nat.Partrec.Code` interactive
+derivations, backed by explicit choice-free `Nat.Partrec.Code` interactive
 oracle controllers, plus ordinary-SAT instantiation and metatheoretic bridges to
 `Challenge`, `CounterexampleSearch`, `FiniteCover`, `FiniteObstruction`, and
 `SATQuestions` (`N01–N03`). -/
@@ -98,13 +98,16 @@ def runFuel (c : OracleController) (g : Nat → Nat) (fuel : Nat) : Part (Nat ×
 
 theorem runFrom_eq_runFromPart (c : OracleController) (g : Nat → Nat) :
     ∀ (fuel : Nat) (tr : Transcript),
-      c.runFrom g fuel tr = c.runFromPart (fun q => Part.some (g q)) fuel tr
-  | 0, _ => rfl
-  | fuel + 1, tr => by
+      c.runFrom g fuel tr = c.runFromPart (fun q => Part.some (g q)) fuel tr := by
+  intro fuel
+  induction fuel with
+  | zero => intro _; rfl
+  | succ fuel ih =>
+    intro tr
     dsimp only [runFrom, runFromPart]
     refine congrArg (Part.bind _) (funext fun tagVal => ?_)
     by_cases h0 : tagVal.unpair.1 = 0
-    · simp [h0, runFrom_eq_runFromPart c g fuel]
+    · simp [h0, ih]
     · simp [h0]
 
 theorem runFuel_eq_runFuelPart (c : OracleController) (g : Nat → Nat) (fuel : Nat) :
@@ -275,9 +278,7 @@ theorem runPart_family_partrec {α : Type*} [Primcodable α] (c : OracleControll
       else if tagVal.unpair.1 = 1 then Part.some (Sum.inl (tagVal.unpair.2.unpair.1, tagVal.unpair.2.unpair.2) : (Nat × Nat) ⊕ (α × Nat))
       else Part.none) :=
     ((ofOption cls).bind (Partrec.nat_casesOn_right snd brHalt brQuery).to₂).to₂.of_eq fun ⟨_, tv⟩ => by
-      by_cases h0 : tv.unpair.1 = 0
-      · simp [h0]
-      · by_cases h1 : tv.unpair.1 = 1 <;> simp [h0, h1]
+      by_cases h0 : tv.unpair.1 = 0 <;> [simp [h0]; (by_cases h1 : tv.unpair.1 = 1 <;> simp [h0, h1])]
   exact ((Partrec.fix (heval.bind hdisp)).comp (Computable.id.pair (const 0))).of_eq fun a => Part.ext fun out =>
     (mem_fix_iff_exists_runFromPart c G a [] out).trans (c.mem_runPart_iff (G a) out).symm
 
@@ -315,8 +316,7 @@ theorem candidateCheck_subst (R : ArithmeticSemisentence 2) (w x : Nat) :
   ext i
   · refine Fin.cases ?_ (fun j => ?_) i
     · rfl
-    · have hj : j = 0 := Fin.eq_zero j; subst hj
-      simp only [Rew.comp_app, Rew.q_bvar_succ]
+    · rw [Fin.eq_zero j]; simp only [Rew.comp_app, Rew.q_bvar_succ]
       change (Rew.subst ![(↑x : ClosedTerm ℒₒᵣ)] |>.comp Rew.bShift) (↑w : ClosedTerm ℒₒᵣ) = _
       simp
   · exact Empty.elim i
@@ -327,11 +327,8 @@ theorem candidateCheck_subst_eval_nat (R : ArithmeticSemisentence 2) (w x : Nat)
   rw [candidateCheck_subst]
   have hsub : (Semiterm.val (M := Nat) ![] Empty.elim ∘
       ⇑(Rew.subst ![(↑x : ClosedTerm ℒₒᵣ), (↑w : ClosedTerm ℒₒᵣ)]) ∘ Semiterm.bvar) = ![x, w] := by
-    funext i; refine Fin.cases ?_ (fun j => ?_) i
-    · simp [Function.comp_def]
-    · have hj : j = 0 := Fin.eq_zero j; subst hj
-      simp [Function.comp_def]
-  simp only [Semiformula.Evalb, Rewriting.subst, Semiformula.eval_rew, hsub, Empty.eq_elim]
+    funext i; refine Fin.cases (by simp [Function.comp_def]) (fun j => by rw [Fin.eq_zero j]; simp [Function.comp_def]) i
+  rw [Semiformula.Evalb, Rewriting.subst, Semiformula.eval_rew, hsub]; simp only [Empty.eq_elim]
 
 /-- Parameterized 2-numeral substitution AST (`O(1)` kernel unfolding). -/
 def mkSubst2NumeralAST (subC numC : PrimrecAST) : PrimrecAST :=
@@ -389,12 +386,12 @@ theorem subst2NumeralNat_quote (R : ArithmeticSemisentence 2) (w x : Nat) :
     ext i
     · refine Fin.cases ?_ (fun j => ?_) i
       · simp [Rew.comp_app]
-      · have hj : j = 0 := Fin.eq_zero j; subst hj; simp [Rew.comp_app]
+      · rw [Fin.eq_zero j]; simp [Rew.comp_app]
     · exact Empty.elim i
   rw [Sentence.quote_def R, Sentence.quote_def (R/[(↑x : ClosedTerm ℒₒᵣ), (↑w : ClosedTerm ℒₒᵣ)]), hemb]
   simp only [Semiformula.quote_def, Rewriting.subst, Semiformula.typed_quote_substs,
     Bootstrapping.Semiformula.val_substs]
-  congr 1
+  refine congrArg (Bootstrapping.subst ℒₒᵣ · _) ?_
   simp [SemitermVec.val_succ, SemitermVec.val_nil, Matrix.vecHead, Matrix.vecTail]
 
 theorem subst2NumeralNat_quoteSemiformulaNat (R : ArithmeticSemisentence 2) (w x : Nat) :
@@ -513,12 +510,7 @@ private theorem hitPred_prefixTranscript_iff (codeR : Nat) (g : Nat → Nat) {k 
         (subst2NumeralNat codeR idx.unpair.1 (g idx.unpair.1)) := by
   have hw : idx.unpair.1 < k := Nat.lt_of_le_of_lt (Nat.unpair_left_le idx) hidx
   rw [evalAST_nciHitPredAST, getD_encode_prefixTranscript g hw]
-  by_cases hp : Bootstrapping.Proof (V := Nat) Peano idx.unpair.2
-      (subst2NumeralNat codeR idx.unpair.1 (g idx.unpair.1))
-  · rw [decide_eq_true hp]
-    exact ⟨fun _ => hp, fun _ => Nat.one_ne_zero⟩
-  · rw [decide_eq_false hp]
-    exact ⟨fun h => absurd rfl h, fun h => absurd h hp⟩
+  simp only [ne_eq, Bool.toNat_eq_zero, decide_eq_false_iff_not, not_not]
 
 private theorem evalAST_nciStepAST_query {codeR : Nat} {g : Nat → Nat} {k : Nat}
     (hno : ∀ idx < k, ¬ Bootstrapping.Proof (V := Nat) Peano idx.unpair.2
@@ -626,7 +618,7 @@ theorem kreisel_nci_sigma2 (R : ArithmeticSemisentence 2)
   have hsigma₀ : ℬ[<, ℒₒᵣ].Hierarchy 𝚺 1 ((candidateCheck R w₀)/[(↑(g w₀) : ClosedTerm ℒₒᵣ)]) := by
     rw [candidateCheck_subst]; simp [hR]
   have hprov₀ : Peano ⊢ (candidateCheck R w₀)/[(↑(g w₀) : ClosedTerm ℒₒᵣ)] :=
-    sigma_one_completeness hsigma₀ (by simpa [models_iff, Semiformula.Evalb] using htrue₀)
+    sigma_one_completeness hsigma₀ (models_iff.mpr htrue₀)
   obtain ⟨d₀, hd₀⟩ := provable_iff_provable.mpr hprov₀
   rw [← subst2NumeralNat_quoteSemiformulaNat R w₀ (g w₀)] at hd₀
   obtain ⟨w, d, hfuel, _, hd, _⟩ :=
@@ -636,9 +628,8 @@ theorem kreisel_nci_sigma2 (R : ArithmeticSemisentence 2)
   rw [subst2NumeralNat_quoteSemiformulaNat R w (g w)] at hd
   have hprov : Peano ⊢ (candidateCheck R w)/[(↑(g w) : ClosedTerm ℒₒᵣ)] :=
     provable_iff_provable.mp ⟨d, hd⟩
-  have htrue : ((candidateCheck R w)/[(↑(g w) : ClosedTerm ℒₒᵣ)]).Evalb (M := Nat) ![] := by
-    simpa [models_iff, Semiformula.Evalb] using
-      Theory.Proof.sound hprov (inferInstance : Nat↓[ℒₒᵣ] ⊧* Peano)
+  have htrue : ((candidateCheck R w)/[(↑(g w) : ClosedTerm ℒₒᵣ)]).Evalb (M := Nat) ![] :=
+    models_iff.mp (Theory.Proof.sound hprov (inferInstance : Nat↓[ℒₒᵣ] ⊧* Peano))
   exact ⟨Nat.pair w₀ d₀ + 2, w, d, hfuel, hrun, hd, hprov, htrue⟩
 
 /-- `Bounded` (`𝚺ᴬ₀`) matrices are a special case of `kreisel_nci_sigma2`. -/
@@ -656,8 +647,7 @@ private theorem closure_of_open :
   | hor _ _ ih₁ ih₂ =>
     simp only [Semiformula.open_or] at hqf
     exact .or (ih₁ hqf.1) (ih₂ hqf.2)
-  | hall => simp at hqf
-  | hexs => simp at hqf
+  | hall | hexs => simp at hqf
 
 private theorem closure_of_bounded {n : Nat} {φ : ArithmeticSemisentence n}
     (h : PNP.BoundedTranslation.Bounded φ) : ℬ[<, ℒₒᵣ].Closure φ := by
@@ -760,7 +750,7 @@ theorem satCandidateCheck_forall_nat_iff (w : Nat) :
       ((SATQuestions.satCandidateCheck w)/[(↑x : ClosedTerm ℒₒᵣ)]).Evalb (M := Nat) ![]) ↔
       SATCertificate.satCert.Evalb (M := Nat) ![w] := by
     simp only [← candidateCheck_satBoundedMatrix, candidateCheck_subst_eval_nat]
-    simp [SATCertificate.satCert, Semiformula.Evalb]
+    simp only [SATCertificate.satCert, Semiformula.Evalb, Semiformula.eval_all]
   exact hall.trans (SATCertificate.satCert_nat_iff w)
 
 /-! #### `N02`: Challenged Success vs. Global Correctness & Partiality of Refuters -/
@@ -776,6 +766,16 @@ def challengeStepAST : PrimrecAST :=
 def challengeOracleController : OracleController :=
   ⟨compileAST challengeStepAST⟩
 
+private theorem OracleController.runFuel_two {c : OracleController} {g : Nat → Nat} {q w : Nat}
+    (h0 : c.stepCode.eval (encodeTranscript []) = Part.some (Nat.pair 0 q))
+    (h1 : c.stepCode.eval (encodeTranscript [(q, g q)]) = Part.some (Nat.pair 1 (Nat.pair w 0))) :
+    (w, 0) ∈ c.runFuel g 2 ∧ (w, 0) ∈ c.run g := by
+  have hf : (w, 0) ∈ c.runFuel g 2 := by
+    dsimp only [OracleController.runFuel, OracleController.runFrom]
+    rw [h0, Part.bind_some]; simp only [Nat.unpair_pair, ↓reduceIte, List.nil_append]
+    rw [h1, Part.bind_some]; simp
+  exact ⟨hf, (OracleController.mem_run_iff _ _ _).mpr ⟨2, hf⟩⟩
+
 theorem challengeOracleController_run (g : Nat → Nat) :
     (PNP.Challenge.controller g, 0) ∈ challengeOracleController.runFuel g 2 ∧
       (PNP.Challenge.controller g, 0) ∈ challengeOracleController.run g := by
@@ -788,13 +788,7 @@ theorem challengeOracleController_run (g : Nat → Nat) :
     rw [challengeOracleController, compileAST_sound]
     by_cases hg : g 1 = 0 <;> simp [challengeStepAST, encodeTranscript, listCode,
       Nat.natToList, PNP.Challenge.controller, hg]
-  have hf : (PNP.Challenge.controller g, 0) ∈ challengeOracleController.runFuel g 2 := by
-    dsimp only [OracleController.runFuel, OracleController.runFrom]
-    rw [h0, Part.bind_some]
-    simp only [Nat.unpair_pair, ↓reduceIte, List.nil_append]
-    rw [h1, Part.bind_some]
-    simp
-  exact ⟨hf, (OracleController.mem_run_iff _ _ _).mpr ⟨2, hf⟩⟩
+  exact OracleController.runFuel_two h0 h1
 
 /-- **`N02` (Non-globality of challenged success)**: Even in the coded `OracleController`
 semantics, defeating every total challenger does not make the selected witness globally valid. -/
@@ -856,9 +850,7 @@ theorem sat_total_computable_refuter_of_not_inP
     exact hnot (SATCertificate.inP_satWord_iff_satExists.mpr <| by
       rw [SATCertificate.satExists_nat_iff]
       refine ⟨w.unpair.1, w.unpair.2.unpair.1, w.unpair.2.unpair.2, fun xs => ?_⟩
-      have hi : PNP.CodedClockedFamily.index w.unpair.1 w.unpair.2.unpair.1 w.unpair.2.unpair.2 = w := by
-        simp [PNP.CodedClockedFamily.index]
-      rw [← PNP.CodedClockedFamily.run_index, hi]
+      rw [← PNP.CodedClockedFamily.run_index, PNP.CodedClockedFamily.index, Nat.pair_unpair, Nat.pair_unpair]
       exact hall xs)
   exact ⟨PNP.CounterexampleSearch.leastFailure satRunBoolCheck hfail,
     PNP.CounterexampleSearch.leastFailure_computable satRunBoolCheck
@@ -962,26 +954,15 @@ theorem obstructionOracleController_run (g : Nat → Nat) :
   have h1 : obstructionOracleController.stepCode.eval (encodeTranscript [(0, g 0)]) =
       Part.some (Nat.pair 1 (Nat.pair (PNP.FiniteObstruction.controller g) 0)) := by
     rw [obstructionOracleController_eval, obstructionStepAST, evalAST_mkObstructionStepAST_one]
+    rw [evalAST_checkProofPeanoAST]
     by_cases hb : PNP.FiniteObstruction.badCode (g 0)
-    · have hnz : evalAST checkProofPeanoAST (Nat.pair (g 0) 13) ≠ 0 := by
-        rw [evalAST_checkProofPeanoAST, decide_eq_true ((checkProofPeanoNat_iff _ _).mp ((checkProofPeanoNat_thirteen_iff (g 0)).mpr hb))]
-        exact Nat.one_ne_zero
-      simp only [hnz, ↓reduceIte]
+    · rw [decide_eq_true ((checkProofPeanoNat_iff _ _).mp ((checkProofPeanoNat_thirteen_iff (g 0)).mpr hb))]
       simp [PNP.FiniteObstruction.controller, PNP.FiniteObstruction.controllerOutput, hb]
-    · have hz : evalAST checkProofPeanoAST (Nat.pair (g 0) 13) = 0 := by
-        rw [evalAST_checkProofPeanoAST]
-        have hnb : ¬ Bootstrapping.Proof (V := Nat) Peano (g 0) 13 := by
-          rwa [← checkProofPeanoNat_iff, checkProofPeanoNat_thirteen_iff]
-        rw [decide_eq_false hnb]; rfl
-      simp only [hz, ↓reduceIte]
+    · have hnb : ¬ Bootstrapping.Proof (V := Nat) Peano (g 0) 13 := by
+        rwa [← checkProofPeanoNat_iff, checkProofPeanoNat_thirteen_iff]
+      rw [decide_eq_false hnb]
       simp [PNP.FiniteObstruction.controller, PNP.FiniteObstruction.controllerOutput, hb]
-  have hf : (PNP.FiniteObstruction.controller g, 0) ∈ obstructionOracleController.runFuel g 2 := by
-    dsimp only [OracleController.runFuel, OracleController.runFrom]
-    rw [h0, Part.bind_some]
-    simp only [Nat.unpair_pair, ↓reduceIte, List.nil_append]
-    rw [h1, Part.bind_some]
-    simp
-  exact ⟨hf, (OracleController.mem_run_iff _ _ _).mpr ⟨2, hf⟩⟩
+  exact OracleController.runFuel_two h0 h1
 
 /-- **`N03` (Obstruction to inferring `Peano` range bounds from semantic `Nat` bounds)**:
 `obstructionOracleController` is an explicit choice-free `Nat.Partrec.Code` controller

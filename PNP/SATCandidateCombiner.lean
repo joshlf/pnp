@@ -11,9 +11,9 @@ import PNP.ArithmeticRunLaws
 import PNP.ArithmeticPowerLaws
 
 /-! Uniform `Primrec` finite SAT candidate combiner (`I.7`), uniform `Peano`
-branch implications, and `FiniteCover` composition (`#51`).
+branch implications, and `FiniteCover` composition.
 
-Given any finite list `ws : List Nat` of candidate program-and-clock codes
+Given any finite list `ws: List Nat` of candidate program-and-clock codes
 `w_i = CodedClockedFamily.index e_i c_i k_i` (`= ⟪e_i, ⟪c_i, k_i⟫⟫`),
 `combineCandidates ws` constructs a single explicit program-and-clock code
 `wComb = CodedClockedFamily.index (combineCode ws) (combineCoeff ws) (combineExp ws)`
@@ -29,7 +29,7 @@ whose compiled `BinaryMachine.Program` (`combineProgram ws`):
 3. Halts returning `false` if no candidate produces a verified `0`-variable true
    formula.
 
-Soundness & Scope Note (`PNP/AGENTS.md`, Issue `#51` "Separate research obligation"):
+Soundness & Scope Note (`PNP/AGENTS.md` scope boundary):
 - For every member `w ∈ ws`, `Peano ⊢ satCert/[↑w] 🡒 satCert/[↑(combineCandidates ws)]`
   is proved unconditionally (`pa_combineCandidates_branch`).
 - Composing with `FiniteCover.pa_finite_candidate_conclusion` (and object-level
@@ -697,7 +697,7 @@ def candCoeff (w : Nat) : Nat :=
 def combineCoeff (ws : List Nat) : Nat :=
   65536 + (ws.map candCoeff).sum
 
-/-- Total computable (`Primrec`) finite SAT candidate combiner (`I.7`, `#51`),
+/-- Total computable (`Primrec`) finite SAT candidate combiner (`I.7`),
 packed identically to `SATCertificate.satCert` (`CodedClockedFamily.index e c k = ⟪e, ⟪c, k⟫⟫`). -/
 def combineCandidates (ws : List Nat) : Nat :=
   PNP.CodedClockedFamily.index (combineCode ws) (combineCoeff ws) (combineExp ws)
@@ -12678,14 +12678,14 @@ end PeanoExecution
 
 /-! ## Section 4: `Peano` Branch Certificates, `FiniteCover` & `SATQuestions` Bridges, and `Nat` Corollaries
 
-Scope Note (`PNP/AGENTS.md`, Issue `#51` "Separate research obligation"):
-- `combineCandidates : List Nat → Nat` (`Primrec`, proved in `combineCandidates_primrec`) maps any
-  finite list `ws : List Nat` of packed candidate codes `w = ⟪e, ⟪c, k⟫⟫` to a single explicit
+Scope Note (`PNP/AGENTS.md` scope boundary):
+- `combineCandidates: List Nat → Nat` (`Primrec`, proved in `combineCandidates_primrec`) maps any
+  finite list `ws: List Nat` of packed candidate codes `w = ⟪e, ⟪c, k⟫⟫` to a single explicit
   program-and-clock code `CodedClockedFamily.index (combineCode ws) (combineCoeff ws) (combineExp ws)`.
-- For every `ws : List Nat` and `w ∈ ws`, `Peano` proves the object-level branch implication
+- For every `ws: List Nat` and `w ∈ ws`, `Peano` proves the object-level branch implication
   `satCert/[↑w] 🡒 satCert/[↑(combineCandidates ws)]` (`pa_combineCandidates_branch`).
 - Composing with `FiniteCover.pa_finite_candidate_conclusion` (and object-level finite disjunction
-  elimination) yields a named `Peano`-verified SAT certificate `Peano ⊢ satCert/[↑(combineCandidates ...)]`
+  elimination) yields a named `Peano`-verified SAT certificate `Peano ⊢ satCert/[↑(combineCandidates...)]`
   and `StandardRoot.Heyting ⊢ ∃¹ intuitionisticReading satCert` from any single `Peano`-proved finite
   disjunction, `satCandidateCover`, or `satCandidateRectangle`.
 - Obtaining a `Peano`-proved finite cover/rectangle from bare `Peano ⊢ satExists` is **not** claimed
@@ -12738,7 +12738,7 @@ private theorem pa_cert_imp_of_model {w wComb : Nat}
   simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton, numeral_eq_natCast]
     using hm V
 
-/-- Uniform `Peano` branch implication (`I.7`, `#51`) on `satCert`: if `w ∈ ws`, then inside `Peano`
+/-- Uniform `Peano` branch implication (`I.7`) on `satCert`: if `w ∈ ws`, then inside `Peano`
 `satCert/[↑w]` implies `satCert/[↑(combineCandidates ws)]`. -/
 theorem pa_combineCandidates_branch {ws : List Nat} {w : Nat} (hw : w ∈ ws) :
     Peano ⊢ (satCert/[(↑w : ClosedTerm ℒₒᵣ)] 🡒
@@ -12783,8 +12783,8 @@ theorem pa_combineCandidates_of_disj_imp (ws : List Nat) :
     (satCert/[(↑(combineCandidates ws) : ClosedTerm ℒₒᵣ)])
     fun hw => pa_combineCandidates_branch hw
 
-/-- From a single `Peano` proof of the finite disjunction `(ws.map fun (w : Nat) => satCert/[↑w]).disj`,
-`combineCandidates ws` is a `Peano`-proved SAT certificate (`#51`). -/
+/-- From a single `Peano` proof of the finite disjunction `(ws.map fun (w: Nat) => satCert/[↑w]).disj`,
+`combineCandidates ws` is a `Peano`-proved SAT certificate. -/
 theorem pa_cert_of_disj_cover (ws : List Nat)
     (hdisj : Peano ⊢ (ws.map fun (w : Nat) => satCert/[(↑w : ClosedTerm ℒₒᵣ)]).disj) :
     Peano ⊢ satCert/[(↑(combineCandidates ws) : ClosedTerm ℒₒᵣ)] :=
@@ -12826,7 +12826,7 @@ theorem pa_cert_of_rectangle_cover {n : Nat} (candidates : Fin n → Nat)
     hrect
     (pa_combineCandidates_index_branch candidates)
 
-/-- Indexed `Fin n` cover theorem (`#51`): from a `Peano` proof of
+/-- Indexed `Fin n` cover theorem: from a `Peano` proof of
 `FiniteCover.cover (fun i => satCandidateCheck (candidates i))` (`= satCandidateCover candidates`),
 `combineCandidates (List.ofFn candidates)` is a `Peano`-proved SAT certificate via
 `FiniteCover.pa_rectangle_iff_cover` and `FiniteCover.pa_finite_candidate_conclusion`. -/
@@ -12859,7 +12859,7 @@ theorem pa_satExists_of_cover {n : Nat} (candidates : Fin n → Nat)
     Peano ⊢ satExists :=
   pa_satExists_of_cert (pa_combine_of_cover candidates hcover)
 
-/-! ### 4.3 Conditional Bridges to `OrdinaryQ1` & `OrdinaryQ2` (Issue `#51` Scope Boundary)
+/-! ### 4.3 Conditional Bridges to `OrdinaryQ1` & `OrdinaryQ2` (Scope Boundary)
 
 Discharging the finite candidate combiner unconditionally reduces the finite-cover route to
 `OrdinaryQ1` / `OrdinaryQ2` to the **pure `N03` cover-extraction obligation** alone:
@@ -12880,7 +12880,7 @@ theorem ordinaryQ1_of_pa_rectangle_extraction
       hrect, pa_combineCandidates_index_branch candidates⟩
 
 /-- Conditional bridge to `OrdinaryQ1` from `Peano`-proved `satCandidateCover` extraction
-(Issue `#51` "Separate research obligation"): obtaining a `Peano`-proved finite cover from
+(separate research obligation): obtaining a `Peano`-proved finite cover from
 bare `Peano ⊢ satExists` remains the open `N03` / `OrdinaryQ1` extraction question. -/
 theorem ordinaryQ1_of_pa_cover_extraction
     (hextract : (Peano ⊢ satExists) →

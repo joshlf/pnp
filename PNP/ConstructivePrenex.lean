@@ -2,20 +2,18 @@ import PNP.BoundedTranslation
 import Foundation.FirstOrder.Arithmetic.ISigma1.Prenex
 import Foundation.FirstOrder.Arithmetic.Bootstrapping.Syntax.Formula.Coding
 /-! Constructive `𝚺ᴬ₁` / `𝚷ᴬ₁` witness-collection normalizer and choice-free
-recursive Gödel quoter (`#58` Part 1). Computational `def`s avoid `Classical.choice`. -/
+recursive Gödel quoter (Part 1). Computational `def`s avoid `Classical.choice`. -/
 namespace PNP.ConstructivePrenex
-open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic PNP.BoundedTranslation
+open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic FFL.FirstOrder.Semiformula FFL.LogicalConnective PNP.BoundedTranslation
 open scoped FFL.FirstOrder FFL.FirstOrder.Arithmetic FFL.FirstOrder.Bounding
 
 private def unBShiftTerm? {n : Nat} : Semiterm ℒₒᵣ Empty (n + 1) → Option (Semiterm ℒₒᵣ Empty n)
   | .bvar ⟨0, _⟩ => none | .bvar ⟨i + 1, h⟩ => some #⟨i, Nat.lt_of_succ_lt_succ h⟩
   | .fvar x => Empty.elim x
-  | .func f v =>
-    let w := fun i => unBShiftTerm? (v i)
-    match f, w with
-    | .zero, _ => some (.func .zero ![]) | .one, _ => some (.func .one ![])
-    | .add, w => (w 0).bind fun t₀ => (w 1).map fun t₁ => .func .add ![t₀, t₁]
-    | .mul, w => (w 0).bind fun t₀ => (w 1).map fun t₁ => .func .mul ![t₀, t₁]
+  | .func f v => match f with
+    | .zero => some (.func .zero ![]) | .one => some (.func .one ![])
+    | .add => (unBShiftTerm? (v 0)).bind fun t₀ => (unBShiftTerm? (v 1)).map fun t₁ => .func .add ![t₀, t₁]
+    | .mul => (unBShiftTerm? (v 0)).bind fun t₀ => (unBShiftTerm? (v 1)).map fun t₁ => .func .mul ![t₀, t₁]
 
 private theorem unBShiftTerm?_bShift {n : Nat} (t : Semiterm ℒₒᵣ Empty n) : unBShiftTerm? (Rew.bShift t) = some t := by
   induction t with
@@ -35,23 +33,23 @@ def collectSigma1 : {n : Nat} → Semiformula ℒₒᵣ Empty n → Semiformula 
   | _, .rel r v => .rel r fun i => Rew.bShift (v i) | _, .nrel r v => .nrel r fun i => Rew.bShift (v i)
   | _, .and φ ψ => collectSigma1 φ ⋏ collectSigma1 ψ | _, .or φ ψ => collectSigma1 φ ⋎ collectSigma1 ψ
   | _, .exs φ => (swap01 ▹ collectSigma1 φ).bexsLT #0
-  | _, .all (.or (.nrel .lt v) ψ) =>
-    match v 0, unBShiftTerm? (v 1) with
-    | .bvar z, some t => if z.val == 0 then (swap01 ▹ collectSigma1 ψ).ballLT (Rew.bShift t) else ⊥
-    | _, _ => ⊥
-  | _, .all _ => ⊥
+  | _, .all φ => match φ with
+    | .or (.nrel .lt v) ψ => match v 0 with
+      | .bvar ⟨0, _⟩ => match unBShiftTerm? (v 1) with
+        | some t => (swap01 ▹ collectSigma1 ψ).ballLT (Rew.bShift t)
+        | none => ⊥
+      | _ => ⊥
+    | _ => ⊥
 
 /-- Constructive `𝚷ᴬ₁` witness-collection matrix via De Morgan duality. -/
 def collectPi1 {n : Nat} (φ : Semiformula ℒₒᵣ Empty n) : Semiformula ℒₒᵣ Empty (n + 1) :=
   ∼(collectSigma1 (∼φ))
 
-open Semiformula in
 private theorem collectSigma1_ballLT {n : Nat} (t : Semiterm ℒₒᵣ Empty n) (ψ : Semiformula ℒₒᵣ Empty (n + 1)) :
     collectSigma1 (ψ.ballLT t) = (swap01 ▹ collectSigma1 ψ).ballLT (Rew.bShift t) := by
   have h : ψ.ballLT t = .all (.or (.nrel .lt ![#0, Rew.bShift t]) ψ) := by simp only [ballLT, ball_eq, imp_eq, Operator.lt_def]; rfl
-  rw [h]; (conv_lhs => whnf); simp only [Matrix.cons_val_zero, Matrix.cons_val_one, unBShiftTerm?_bShift]; rfl
+  rw [h]; (conv_lhs => whnf); simp only [Matrix.cons_val_zero, Matrix.cons_val_one, unBShiftTerm?_bShift]
 
-open Semiformula in
 private theorem eval_swap01 {V : Type*} [ORingStructure V] {n : Nat} (θ : Semiformula ℒₒᵣ Empty (n + 2)) (x w : V) (e : Fin n → V) :
     (swap01 ▹ θ).Eval (x :> w :> e) Empty.elim ↔ θ.Eval (w :> x :> e) Empty.elim := by
   rw [eval_rew]; refine iff_of_eq (congrArg₂ (Eval · · θ) ?_ (funext fun x => x.elim))
@@ -64,16 +62,15 @@ private theorem collectSigma1_closed {n : Nat} {φ : Semiformula ℒₒᵣ Empty
     (fun _ _ _ _ _ => .and) (fun _ _ _ _ _ => .or)
     (fun R hR _ t ψ _ ih => by rcases hR with rfl; change ℬ[<, ℒₒᵣ].Closure (collectSigma1 (ψ.ballLT t)); rw [collectSigma1_ballLT]; exact .ball rfl (Rew.bShift_positive _) (ih.rew _))
     (fun _ _ _ ih => .bexs rfl (Rew.bShift_positive #0) (ih.rew swap01))
-    (fun R hR _ _ => by rcases hR with rfl; rw [Semiformula.Operator.lt_def]; exact .rel _ _) n φ hφ
+    (fun R hR _ _ => by rcases hR with rfl; rw [Operator.lt_def]; exact .rel _ _) n φ hφ
 
 private theorem bounded_of_closure {m : Nat} {A : Semiformula ℒₒᵣ Empty m} (h : ℬ[<, ℒₒᵣ].Closure A) : Bounded A := by
   induction h with
-  | verum | falsum | rel | nrel => exact .matrix (by simp)
+  | verum | falsum | rel | nrel => exact .matrix (by simp only [open_top, open_bot, open_rel, open_nrel])
   | and _ _ ih₁ ih₂ => exact .and ih₁ ih₂ | or _ _ ih₁ ih₂ => exact .or ih₁ ih₂
   | ball hR ht _ ih => rcases hR with rfl; obtain ⟨_, rfl⟩ := Rew.positive_iff.mp ht; exact .ball ih
   | bexs hR ht _ ih => rcases hR with rfl; obtain ⟨_, rfl⟩ := Rew.positive_iff.mp ht; exact .bex ih
 
-open Semiformula LogicalConnective in
 private theorem collectSigma1_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {n : Nat}
     {φ : Semiformula ℒₒᵣ Empty n} (hφ : ℬ[<, ℒₒᵣ].Hierarchy 𝚺 1 φ) :
     (∀ (e : Fin n → V) {w w' : V}, w ≤ w' → (collectSigma1 φ).Eval (w :> e) Empty.elim → (collectSigma1 φ).Eval (w' :> e) Empty.elim) ∧
@@ -84,16 +81,16 @@ private theorem collectSigma1_eval {V : Type*} [ORingStructure V] [V↓[ℒₒ�
     (∀ e {w w' : V}, w ≤ w' → (collectSigma1 ψ).Eval (w :> e) Empty.elim → (collectSigma1 ψ).Eval (w' :> e) Empty.elim) ∧
     (∀ e, ψ.Eval e Empty.elim ↔ ∃ w : V, (collectSigma1 ψ).Eval (w :> e) Empty.elim)
   have atom {m} {ψ : Semiformula ℒₒᵣ Empty m} (heq : collectSigma1 ψ = Rew.bShift ▹ ψ) : P m ψ :=
-    ⟨fun _ {_ _} _ h => by simpa [heq, eval_bShift] using h, fun _ => by simp [heq, eval_bShift]⟩
+    ⟨fun _ {_ _} _ h => by rwa [heq, eval_bShift] at h ⊢, fun _ => by simp only [heq, eval_bShift, exists_const]⟩
   refine Bounding.Hierarchy.sigma₁_induction (ℬ := ℬ[<, ℒₒᵣ]) (P := P)
     (fun _ => atom rfl) (fun _ => atom rfl) (fun _ _ _ _ => atom rfl) (fun _ _ _ _ => atom rfl)
     (fun _ φ ψ _ _ ih₁ ih₂ => ⟨fun e {_ _} hle h => ⟨ih₁.1 e hle h.1, ih₂.1 e hle h.2⟩, fun e => by
-      simp only [show collectSigma1 (φ ⋏ ψ) = collectSigma1 φ ⋏ collectSigma1 ψ from rfl, HomClass.map_and, Prop.and_eq, ih₁.2 e, ih₂.2 e]
+      dsimp only [collectSigma1]; simp only [HomClass.map_and, Prop.and_eq, ih₁.2 e, ih₂.2 e]
       constructor
       · rintro ⟨⟨w₁, h₁⟩, ⟨w₂, h₂⟩⟩; exact ⟨max w₁ w₂, ih₁.1 e (le_max_left _ _) h₁, ih₂.1 e (le_max_right _ _) h₂⟩
       · rintro ⟨w, h₁, h₂⟩; exact ⟨⟨w, h₁⟩, ⟨w, h₂⟩⟩⟩)
     (fun _ φ ψ _ _ ih₁ ih₂ => ⟨fun e {_ _} hle h => h.imp (ih₁.1 e hle) (ih₂.1 e hle), fun e => by
-      simp only [show collectSigma1 (φ ⋎ ψ) = collectSigma1 φ ⋎ collectSigma1 ψ from rfl, HomClass.map_or, Prop.or_eq, ih₁.2 e, ih₂.2 e, exists_or]⟩)
+      rw [HomClass.map_or, Prop.or_eq, ih₁.2 e, ih₂.2 e]; exact exists_or.symm⟩)
     (fun R hR _ t ψ hψ ih => ?_) (fun _ ψ _ ih => ?_)
     (fun R hR _ _ => by rcases hR with rfl; rw [Operator.lt_def]; exact atom rfl) n φ hφ
   · rcases hR with rfl; change P _ (ψ.ballLT t); dsimp only [P]
@@ -104,7 +101,7 @@ private theorem collectSigma1_eval {V : Type*} [ORingStructure V] [V↓[ℒₒ�
       (t.val e Empty.elim) fun x hx => (ih.2 (x :> e)).mp (h x hx)
     exact ⟨b, fun x hx => (hb x hx).elim fun y hy => ih.1 (x :> e) (le_of_lt hy.1) hy.2⟩
   · dsimp only [P]
-    simp only [show collectSigma1 (∃¹ ψ) = (swap01 ▹ collectSigma1 ψ).bexsLT #0 from rfl, eval_ex, eval_bexsLT, eval_swap01, Semiterm.val_bvar, Matrix.cons_val_zero]
+    dsimp only [collectSigma1]; simp only [eval_ex, eval_bexsLT, eval_swap01, Semiterm.val_bvar, Matrix.cons_val_zero]
     constructor
     · rintro e _ _ hle ⟨x, hx, hψ⟩; exact ⟨x, lt_of_lt_of_le hx hle, ih.1 (x :> e) hle hψ⟩
     · intro e; constructor
@@ -116,14 +113,15 @@ section Collect
 variable {n : Nat} {φ : Semiformula ℒₒᵣ Empty n}
 theorem collectSigma1_bounded (hφ : ℬ[<, ℒₒᵣ].Hierarchy 𝚺 1 φ) : Bounded (collectSigma1 φ) := bounded_of_closure (collectSigma1_closed hφ)
 theorem collectSigma1_provable_iSigma1 (hφ : ℬ[<, ℒₒᵣ].Hierarchy 𝚺 1 φ) : 𝗜𝚺₁ ⊢ ∀¹* (φ 🡘 ∃¹ (collectSigma1 φ)) :=
-  provable_iff_of_models_iff.{0} fun _ _ _ e => by simpa [Semiformula.Evalb, Semiformula.eval_ex] using (collectSigma1_eval hφ).2 e
+  provable_iff_of_models_iff.{0} fun _ _ _ e => by rw [Evalb, eval_ex]; exact (collectSigma1_eval hφ).2 e
 theorem collectSigma1_provable (hφ : ℬ[<, ℒₒᵣ].Hierarchy 𝚺 1 φ) : Peano ⊢ ∀¹* (φ 🡘 ∃¹ (collectSigma1 φ)) :=
   Entailment.WeakerThan.pbl (collectSigma1_provable_iSigma1 hφ)
 theorem collectPi1_bounded (hφ : ℬ[<, ℒₒᵣ].Hierarchy 𝚷 1 φ) : Bounded (collectPi1 φ) := (collectSigma1_bounded hφ.neg).neg
 theorem collectPi1_prenexBounded (hφ : ℬ[<, ℒₒᵣ].Hierarchy 𝚷 1 φ) : PrenexBounded (∀¹ (collectPi1 φ)) := .universal (.matrix (collectPi1_bounded hφ))
 theorem collectPi1_provable_iSigma1 (hφ : ℬ[<, ℒₒᵣ].Hierarchy 𝚷 1 φ) : 𝗜𝚺₁ ⊢ ∀¹* (φ 🡘 ∀¹ (collectPi1 φ)) :=
   provable_iff_of_models_iff.{0} fun _ _ _ e => by
-    simpa [Semiformula.Evalb, collectPi1, not_forall] using not_iff_not.mpr ((collectSigma1_eval hφ.neg).2 e)
+    rw [Evalb, collectPi1, eval_all]
+    simpa only [HomClass.map_neg, Prop.neg_eq, not_exists, not_not] using not_iff_not.mpr ((collectSigma1_eval hφ.neg).2 e)
 theorem collectPi1_provable (hφ : ℬ[<, ℒₒᵣ].Hierarchy 𝚷 1 φ) : Peano ⊢ ∀¹* (φ 🡘 ∀¹ (collectPi1 φ)) :=
   Entailment.WeakerThan.pbl (collectPi1_provable_iSigma1 hφ)
 end Collect
@@ -136,19 +134,18 @@ private def atomNat (tag rk a b : Nat) : Nat := Nat.pair tag (Nat.pair 2 (Nat.pa
 /-- Direct choice-free recursive Gödel encoder for closed `ℒₒᵣ` semiterms. -/
 def quoteSemitermNat {n : Nat} : Semiterm ℒₒᵣ Empty n → Nat
   | .bvar z => Nat.pair 0 z.val + 1 | .fvar x => Empty.elim x
-  | .func f v =>
-    let w := fun i => quoteSemitermNat (v i)
-    match f, w with
-    | .zero, _ => Nat.pair 2 (Nat.pair 0 (Nat.pair 0 0)) + 1 | .one, _ => Nat.pair 2 (Nat.pair 0 (Nat.pair 1 0)) + 1
-    | .add, w => Nat.pair 2 (Nat.pair 2 (Nat.pair 0 (vec2Nat (w 0) (w 1)))) + 1
-    | .mul, w => Nat.pair 2 (Nat.pair 2 (Nat.pair 1 (vec2Nat (w 0) (w 1)))) + 1
+  | .func f v => match f with
+    | .zero => Nat.pair 2 (Nat.pair 0 (Nat.pair 0 0)) + 1 | .one => Nat.pair 2 (Nat.pair 0 (Nat.pair 1 0)) + 1
+    | .add => Nat.pair 2 (Nat.pair 2 (Nat.pair 0 (vec2Nat (quoteSemitermNat (v 0)) (quoteSemitermNat (v 1))))) + 1
+    | .mul => Nat.pair 2 (Nat.pair 2 (Nat.pair 1 (vec2Nat (quoteSemitermNat (v 0)) (quoteSemitermNat (v 1))))) + 1
+
+private def relAtom {n : Nat} (tag : Nat) : {k : Nat} → Language.ORing.Rel k → (Fin k → Semiterm ℒₒᵣ Empty n) → Nat
+  | _, .eq, v => atomNat tag 0 (quoteSemitermNat (v 0)) (quoteSemitermNat (v 1))
+  | _, .lt, v => atomNat tag 1 (quoteSemitermNat (v 0)) (quoteSemitermNat (v 1))
 
 /-- Direct choice-free recursive Gödel encoder for closed `ℒₒᵣ` semiformulas. -/
 def quoteSemiformulaNat : {n : Nat} → Semiformula ℒₒᵣ Empty n → Nat
-  | _, .rel .eq v => atomNat 0 0 (quoteSemitermNat (v 0)) (quoteSemitermNat (v 1))
-  | _, .rel .lt v => atomNat 0 1 (quoteSemitermNat (v 0)) (quoteSemitermNat (v 1))
-  | _, .nrel .eq v => atomNat 1 0 (quoteSemitermNat (v 0)) (quoteSemitermNat (v 1))
-  | _, .nrel .lt v => atomNat 1 1 (quoteSemitermNat (v 0)) (quoteSemitermNat (v 1))
+  | _, .rel r v => relAtom 0 r v | _, .nrel r v => relAtom 1 r v
   | _, .verum => Nat.pair 2 0 + 1 | _, .falsum => Nat.pair 3 0 + 1
   | _, .and φ ψ => Nat.pair 4 (Nat.pair (quoteSemiformulaNat φ) (quoteSemiformulaNat ψ)) + 1
   | _, .or φ ψ => Nat.pair 5 (Nat.pair (quoteSemiformulaNat φ) (quoteSemiformulaNat ψ)) + 1
@@ -159,7 +156,6 @@ theorem quoteSemitermNat_eq_encode {n : Nat} (t : Semiterm ℒₒᵣ Empty n) : 
   induction t with
   | bvar _ => rfl | fvar x => exact x.elim
   | func f _ ih => cases f with | zero | one => rfl | add | mul => simp only [Semiterm.encode_eq_toNat, Semiterm.toNat, vecToNat_two]; simp only [← Semiterm.encode_eq_toNat, ← ih]; rfl
-open Semiformula in
 theorem quoteSemiformulaNat_eq_encode {n : Nat} (σ : Semiformula ℒₒᵣ Empty n) : quoteSemiformulaNat σ = Encodable.encode σ := by
   induction σ using rec' with
   | hverum | hfalsum => rfl

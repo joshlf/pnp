@@ -76,7 +76,8 @@ private theorem emitOrList_len' (m fWire : Nat) (gs₀ : List BGate) (ws : List 
   | nil => exact (Nat.add_zero _).symm
   | cons u tl ih =>
       have hor : (emitOr m gs f u).1.length = gs.length + 4 := rfl
-      simp only [List.foldl_cons, List.length_cons, ih, hor]; omega
+      rw [List.foldl_cons, List.length_cons, ih, hor, Nat.mul_add, Nat.mul_one, Nat.add_assoc,
+        Nat.add_comm 4 (4 * tl.length)]
 
 private theorem emitDot_len' (m fWire : Nat) (gs₀ : List BGate) (xs ys : List Nat) (K : Nat) :
     (emitDot m fWire gs₀ xs ys K).1.length = gs₀.length + 5 * K := by
@@ -86,7 +87,9 @@ private theorem emitDot_len' (m fWire : Nat) (gs₀ : List BGate) (xs ys : List 
     (emitMapRange dotAndStep ((m, fWire), (xs, ys)) gs₀ K).1
     (emitMapRange dotAndStep ((m, fWire), (xs, ys)) gs₀ K).2
   dsimp only [emitDot]
-  rw [hor, hmr₂, hmr₁]; omega
+  rw [hor, hmr₂, hmr₁, Nat.mul_one, Nat.add_assoc]
+  nth_rw 1 [← Nat.one_mul K]
+  rw [← Nat.add_mul]
 
 private theorem stepReadHead_len' (m fWire W : Nat) (gs₀ : List BGate)
     (pos isSome bit : List Nat) :
@@ -95,7 +98,7 @@ private theorem stepReadHead_len' (m fWire W : Nat) (gs₀ : List BGate)
   have d1 := emitDot_len' m fWire gs₀ pos isSome W
   have d2 := emitDot_len' m fWire (emitDot m fWire gs₀ pos isSome W).1 pos bit W
   change (emitDot m fWire (emitDot m fWire gs₀ pos isSome W).1 pos bit W).1.length + 1 + 1 + 1 + 1 = _
-  rw [d2, d1]; omega
+  rw [d2, d1]; clear * -; omega
 
 private theorem emitStateSymPred_len_eq (p : Program)
     (mode target m fWire sym0 sym1 sym2 : Nat)
@@ -105,7 +108,7 @@ private theorem emitStateSymPred_len_eq (p : Program)
   dsimp only [emitStateSymPred]
   obtain ⟨hmr₁, _⟩ := emitMapRange_len_eq stateRowStep
     ((p, (mode, target)), (m, (fWire, (sym0, (sym1, sym2))))) 8 (fun _ _ => rfl) gs₀ Q
-  rw [emitDot_len', hmr₁]; omega
+  rw [emitDot_len', hmr₁]; clear * -; omega
 
 private theorem stepControlOps_len_eq (p : Program)
     (m fWire Q wSym0 wSym1 wSym2 : Nat) (qWires : List Nat) (gs : List BGate) :
@@ -117,17 +120,12 @@ private theorem stepControlOps_len_eq (p : Program)
     fun mode target g => emitStateSymPred_len_eq p mode target m fWire wSym0 wSym1 wSym2 qWires Q g
   let rQW := emitMapRange nextQRowStep
     ((p, m), ((fWire, (wSym0, (wSym1, wSym2))), (qWires, Q))) gs Q
-  let rOp1 := pred 1 1 rQW.1
-  let rOp2 := pred 1 2 rOp1.1
-  let rOp3 := pred 1 3 rOp2.1
-  let rOp4 := pred 1 4 rOp3.1
-  let rOp5 := pred 1 5 rOp4.1
   have h1 : rQW.1.length = gs.length + Q * (13 * Q) :=
     (emitMapRange_len_eq nextQRowStep _ (13 * Q)
       (fun gs' i => by dsimp only [nextQRowStep]; exact hp 0 i gs') gs Q).1
-  have hsq : Q * (13 * Q) = 13 * Q ^ 2 := by rw [Nat.pow_two]; ac_rfl
-  change rOp5.1.length + 4 + 1 + 4 + 4 = _
-  rw [hp 1 5, hp 1 4, hp 1 3, hp 1 2, hp 1 1, h1, hsq]; omega
+  have hsq : Q * (13 * Q) = 13 * Q ^ 2 := by rw [Nat.pow_two, Nat.mul_left_comm]
+  change (pred 1 5 (pred 1 4 (pred 1 3 (pred 1 2 (pred 1 1 rQW.1).1).1).1).1).1.length + 4 + 1 + 4 + 4 = _
+  rw [hp 1 5, hp 1 4, hp 1 3, hp 1 2, hp 1 1, h1, hsq]; clear * -; omega
 
 private theorem stepUpdateTape_len_eq (m fWire W wStay wOp1 wOp2 wWr wWFT wOp5 : Nat)
     (posWires isSomeWires bitWires : List Nat) (gs : List BGate) :
@@ -145,43 +143,42 @@ private theorem stepUpdateTape_len_eq (m fWire W wStay wOp1 wOp2 wWr wWFT wOp5 :
     ((m, fWire), ((wWr, wOp5), (posWires, bitWires))) 8 (fun _ _ => rfl) rIsSome.1 W).1
   change (emitMapRange cellUpdateStep
     ((m, fWire), ((wWr, wOp5), (posWires, bitWires))) rIsSome.1 W).1.length = _
-  rw [hbit, his, hpos]; omega
+  rw [hbit, his, hpos]; clear * -; omega
+
+private theorem dag_step_arith (a q2 q w : Nat) :
+    a + 10 * w + 4 + 13 * q2 + 65 * q + 13 + 27 * w = a + (13 * q2 + 65 * q + 37 * w + 17) := by
+  omega
 
 private theorem tableauDAG_length_eq_local (p : Program) (x : Word) (m T : Nat) :
     let Q := p.length + 1
     let W := 2 * T + x.length + m + 2
     (tableauDAG p x m T).1.length =
       2 + T * (13 * Q ^ 2 + 65 * Q + 37 * W + 17) + (10 * W + 4) + 4 * Q + 1 := by
-  set Q := p.length + 1
-  set W := 2 * T + x.length + m + 2
+  set Q := p.length + 1; set W := 2 * T + x.length + m + 2
   have hstep : ∀ ws : WireState, (stepCircuit p m m Q W ws).1.length =
       ws.1.length + (13 * Q ^ 2 + 65 * Q + 37 * W + 17) := fun ws => by
-    let rh := stepReadHead m m W ws.1 ws.2.2.1 ws.2.2.2.1 ws.2.2.2.2
-    let rc := stepControlOps p m m Q rh.2.1 rh.2.2.1 rh.2.2.2 ws.2.1 rh.1
-    let rt := stepUpdateTape m m W rc.2.2.1 rc.2.2.2.1 rc.2.2.2.2.1
-      rc.2.2.2.2.2.1 rc.2.2.2.2.2.2.1 rc.2.2.2.2.2.2.2 ws.2.2.1 ws.2.2.2.1 ws.2.2.2.2 rc.1
-    have hr := stepReadHead_len' m m W ws.1 ws.2.2.1 ws.2.2.2.1 ws.2.2.2.2
-    have hc := stepControlOps_len_eq p m m Q rh.2.1 rh.2.2.1 rh.2.2.2 ws.2.1 rh.1
-    have hu := stepUpdateTape_len_eq m m W rc.2.2.1 rc.2.2.2.1 rc.2.2.2.2.1
-      rc.2.2.2.2.2.1 rc.2.2.2.2.2.2.1 rc.2.2.2.2.2.2.2 ws.2.2.1 ws.2.2.2.1 ws.2.2.2.2 rc.1
-    change rt.1.length = _; rw [hu, hc, hr]; omega
+    dsimp only [stepCircuit]; rw [stepUpdateTape_len_eq, stepControlOps_len_eq, stepReadHead_len']
+    exact dag_step_arith _ _ _ _
   have hrun : ∀ t : Nat, (runStepCircuit p m m Q W (initWireState x m T Q W) t).1.length =
       2 + t * (13 * Q ^ 2 + 65 * Q + 37 * W + 17) := by
     intro t; induction t with
-    | zero => simp only [Nat.zero_mul, Nat.add_zero]; rfl
+    | zero => rw [Nat.zero_mul, Nat.add_zero]; rfl
     | succ t ih =>
         change (stepCircuit p m m Q W (runStepCircuit p m m Q W (initWireState x m T Q W) t)).1.length = _
-        rw [hstep, ih, Nat.add_mul, Nat.one_mul]; omega
+        rw [hstep, ih, Nat.add_assoc 2, ← Nat.succ_mul]
   dsimp only [tableauDAG]
   set wsT := runStepCircuit p m m Q W (initWireState x m T Q W) T
   let rh := stepReadHead m m W wsT.1 wsT.2.2.1 wsT.2.2.2.1 wsT.2.2.2.2
-  let accWires := (List.range Q).map fun q =>
-    if acceptsState p q then wireAt wsT.2.1 m q else m
+  let accWires := (List.range Q).map fun q => if acceptsState p q then wireAt wsT.2.1 m q else m
   have hrh := stepReadHead_len' m m W wsT.1 wsT.2.2.1 wsT.2.2.2.1 wsT.2.2.2.2
   have hor := emitOrList_len' m m rh.1 accWires
-  have hmap : accWires.length = Q := by simp only [accWires, List.length_map, List.length_range]
+  have hmap : accWires.length = Q := by rw [List.length_map, List.length_range]
   change (emitOrList m m rh.1 accWires).1.length + 1 = _
-  rw [hor, hmap, hrh, hrun T]; omega
+  rw [hor, hmap, hrh, hrun T, Nat.add_assoc _ (10 * W) 4]
+
+private theorem dag_quad_combine (t b w q : Nat) (hb : 10 * w + 7 ≤ b) :
+    2 + t * b + (10 * w + 4) + 4 * q + 1 ≤ (t + 1) * b + (4 * q + 3) := by
+  rw [Nat.add_mul, Nat.one_mul]; omega
 
 /-- Exact quadratic gate-count upper bound for `SATCertificate.tableauDAG`:
 splitting `Q^2` from `W = O(T + |x| + m)` sharpens `SATCertificate`'s cubic `O((Q + W)^3)` gate bound
@@ -190,38 +187,42 @@ theorem tableauDAG_length_le_quadratic (p : Program) (x : Word) (m T : Nat) :
     (tableauDAG p x m T).1.length ≤
       176 * (p.length + 1) ^ 2 * (T + 1) * (T + x.length + m + 2) := by
   rw [tableauDAG_length_eq_local]
-  set Q := p.length + 1
-  set W := 2 * T + x.length + m + 2
-  set M := T + x.length + m + 2
+  set Q := p.length + 1; set W := 2 * T + x.length + m + 2; set M := T + x.length + m + 2
   have hQ_Q2 : Q ≤ Q ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_self Q
-  have h1_Q2 : 1 ≤ Q ^ 2 := by omega
-  have hM1 : 1 ≤ M := by omega
+  have h1_Q2 : 1 ≤ Q ^ 2 := Nat.one_le_pow 2 Q (Nat.succ_pos _)
+  have hM1 : 1 ≤ M := Nat.le_add_left 1 _
   let B := 13 * Q ^ 2 + 65 * Q + 37 * W + 17
+  have h1 : 13 * Q ^ 2 + 65 * Q + 17 ≤ 95 * Q ^ 2 := by
+    rw [show 95 * Q ^ 2 = 13 * Q ^ 2 + 65 * Q ^ 2 + 17 * Q ^ 2 by rw [← Nat.add_mul, ← Nat.add_mul]]
+    exact Nat.add_le_add (Nat.add_le_add_left (Nat.mul_le_mul_left 65 hQ_Q2) _) (Nat.mul_le_mul_left 17 h1_Q2)
+  have hWM : W ≤ 2 * M := by
+    dsimp only [W, M]; rw [Nat.add_assoc (2 * T), Nat.add_assoc (2 * T), Nat.add_assoc T, Nat.add_assoc T, Nat.mul_add]
+    exact Nat.add_le_add_left (by rw [Nat.two_mul]; exact Nat.le_add_left _ _) _
   have hB : B ≤ 169 * (Q ^ 2 * M) := by
-    have h1 : 13 * Q ^ 2 + 65 * Q + 17 ≤ 95 * Q ^ 2 := by omega
-    have h2 : 95 * Q ^ 2 ≤ 95 * (Q ^ 2 * M) :=
-      Nat.mul_le_mul_left 95 (Nat.le_mul_of_pos_right _ hM1)
-    have h3 : 37 * W ≤ 74 * (Q ^ 2 * M) := by
-      have hw : 37 * W ≤ 74 * M := by omega
-      exact Nat.le_trans hw (Nat.mul_le_mul_left 74 (Nat.le_mul_of_pos_left M h1_Q2))
-    dsimp only [B]; omega
+    have h2 := Nat.mul_le_mul_left 95 (Nat.le_mul_of_pos_right (Q ^ 2) hM1)
+    have h3 : 37 * W ≤ 74 * (Q ^ 2 * M) :=
+      Nat.le_trans (by rw [show (74 : Nat) = 37 * 2 from rfl, Nat.mul_assoc]; exact Nat.mul_le_mul_left 37 hWM)
+        (Nat.mul_le_mul_left 74 (Nat.le_mul_of_pos_left M h1_Q2))
+    dsimp only [B]
+    rw [Nat.add_right_comm (13 * Q ^ 2 + 65 * Q) (37 * W) 17,
+      show 169 * (Q ^ 2 * M) = 95 * (Q ^ 2 * M) + 74 * (Q ^ 2 * M) by rw [← Nat.add_mul]]
+    exact Nat.add_le_add (Nat.le_trans h1 h2) h3
   have hTB : (T + 1) * B ≤ 169 * Q ^ 2 * (T + 1) * M := by
     have h := Nat.mul_le_mul_left (T + 1) hB
-    have heq : (T + 1) * (169 * (Q ^ 2 * M)) = 169 * Q ^ 2 * (T + 1) * M := by ac_rfl
-    rwa [heq] at h
+    rwa [Nat.mul_left_comm (T + 1) 169, Nat.mul_left_comm (T + 1) (Q ^ 2), ← Nat.mul_assoc, ← Nat.mul_assoc] at h
   have htail : 4 * Q + 3 ≤ 7 * Q ^ 2 * (T + 1) * M := by
-    have h1 : 4 * Q + 3 ≤ 7 * Q ^ 2 := by omega
-    have h2 : 7 * Q ^ 2 ≤ 7 * Q ^ 2 * ((T + 1) * M) :=
-      Nat.le_mul_of_pos_right _ (Nat.mul_pos (Nat.succ_pos T) hM1)
-    rw [← Nat.mul_assoc] at h2
-    exact Nat.le_trans h1 h2
-  have hadd : 2 + T * B + (10 * W + 4) + 4 * Q + 1 ≤ (T + 1) * B + (4 * Q + 3) := by
-    dsimp only [B]; rw [Nat.add_mul, Nat.one_mul]; omega
-  have hsum2 : 169 * Q ^ 2 * (T + 1) * M + 7 * Q ^ 2 * (T + 1) * M =
-      176 * Q ^ 2 * (T + 1) * M := by
-    rw [← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul]
-  dsimp only [B] at hTB hadd
-  omega
+    have hq : 4 * Q + 3 ≤ 7 * Q ^ 2 := by
+      rw [show 7 * Q ^ 2 = 4 * Q ^ 2 + 3 * Q ^ 2 by rw [← Nat.add_mul]]
+      exact Nat.add_le_add (Nat.mul_le_mul_left 4 hQ_Q2) (Nat.mul_le_mul_left 3 h1_Q2)
+    exact Nat.le_trans hq (by
+      rw [Nat.mul_assoc (7 * Q ^ 2)]; exact Nat.le_mul_of_pos_right _ (Nat.mul_pos (Nat.succ_pos T) hM1))
+  have hB_ge : 10 * W + 7 ≤ B :=
+    Nat.add_le_add (Nat.le_trans (Nat.mul_le_mul_right W (Nat.le_add_left 10 27))
+      (Nat.le_add_left (37 * W) _)) (Nat.le_add_left 7 10)
+  calc 2 + T * B + (10 * W + 4) + 4 * Q + 1
+      ≤ (T + 1) * B + (4 * Q + 3) := dag_quad_combine T B W Q hB_ge
+    _ ≤ 169 * Q ^ 2 * (T + 1) * M + 7 * Q ^ 2 * (T + 1) * M := Nat.add_le_add hTB htail
+    _ = 176 * Q ^ 2 * (T + 1) * M := by rw [← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul]
 
 /-- Tight quartic upper bound on `SATCertificate.compileTableauWord` (`C4`):
 sharpening `compileTableauWord_length_le`'s `O(T^6)` to `O_p((T + 1)^2 * (T + |x| + m + 2)^2) ≤ O_p(T^4)`
@@ -237,15 +238,13 @@ theorem quartic_tseitin_tableau (p : Program) (x : Word) (m T : Nat) :
   set M := T + x.length + m + 2
   have hpos : 1 ≤ Q ^ 2 * (T + 1) := Nat.mul_pos (Nat.pow_pos (Nat.succ_pos _)) (Nat.succ_pos T)
   have hm1 : m + 1 ≤ Q ^ 2 * (T + 1) * M :=
-    Nat.le_trans (by omega : m + 1 ≤ M) (Nat.le_mul_of_pos_left M hpos)
+    Nat.le_trans (by clear * - M; omega : m + 1 ≤ M) (Nat.le_mul_of_pos_left M hpos)
   have hsum : m + (tableauDAG p x m T).1.length + 1 ≤ 177 * Q ^ 2 * (T + 1) * M := by
-    have hdag : (tableauDAG p x m T).1.length ≤ 176 * Q ^ 2 * (T + 1) * M :=
-      tableauDAG_length_le_quadratic p x m T
-    have h177 : Q ^ 2 * (T + 1) * M + 176 * Q ^ 2 * (T + 1) * M = 177 * Q ^ 2 * (T + 1) * M := by
-      have := (Nat.add_mul 1 176 (Q ^ 2 * (T + 1) * M)).symm
-      rw [Nat.one_mul] at this
-      simpa only [Nat.mul_assoc] using this
-    omega
+    have hdag := tableauDAG_length_le_quadratic p x m T
+    rw [Nat.mul_assoc 176, Nat.mul_assoc 176] at hdag
+    rw [Nat.mul_assoc 177, Nat.mul_assoc 177,
+      show (177 : Nat) = 1 + 176 from rfl, Nat.add_mul, Nat.one_mul, Nat.add_right_comm]
+    exact Nat.add_le_add hm1 hdag
   let d := tableauDAG p x m T
   have henc : (compileTableauWord p x m T).length ≤ 52 * (m + d.1.length + 1) ^ 2 :=
     encodeDAGWord_length_le m d.1 d.2
@@ -253,16 +252,14 @@ theorem quartic_tseitin_tableau (p : Program) (x : Word) (m T : Nat) :
     have hq4 : (Q ^ 2) ^ 2 = Q ^ 4 := (Nat.pow_mul Q 2 2).symm
     rw [Nat.mul_pow, Nat.mul_pow, Nat.mul_pow, hq4, ← Nat.mul_assoc, ← Nat.mul_assoc,
       ← Nat.mul_assoc, show 52 * 177 ^ 2 = 1629108 from rfl]
-    exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by decide)))
+    exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _
+      (Nat.le_add_right 1629108 892)))
   have hbound1 : (compileTableauWord p x m T).length ≤ 1630000 * Q ^ 4 * (T + 1) ^ 2 * M ^ 2 :=
     Nat.le_trans henc (Nat.le_trans (Nat.mul_le_mul_left 52 (Nat.pow_le_pow_left hsum 2)) hpow1)
   have hbound2 : (compileTableauWord p x m T).length ≤ 1630000 * Q ^ 4 * M ^ 4 := by
-    have hT_sq : (T + 1) ^ 2 ≤ M ^ 2 := Nat.pow_le_pow_left (by omega) 2
-    calc
-      (compileTableauWord p x m T).length ≤ 1630000 * Q ^ 4 * (T + 1) ^ 2 * M ^ 2 := hbound1
-      _ ≤ 1630000 * Q ^ 4 * M ^ 2 * M ^ 2 :=
-          Nat.mul_le_mul_right (M ^ 2) (Nat.mul_le_mul_left (1630000 * Q ^ 4) hT_sq)
-      _ = 1630000 * Q ^ 4 * M ^ 4 := by rw [Nat.mul_assoc, ← Nat.pow_add]
+    have h1 := Nat.le_trans hbound1 (Nat.mul_le_mul_right (M ^ 2)
+      (Nat.mul_le_mul_left (1630000 * Q ^ 4) (Nat.pow_le_pow_left (show T + 1 ≤ M by clear * - M; omega) 2)))
+    rwa [Nat.mul_assoc (1630000 * Q ^ 4), ← Nat.pow_add] at h1
   exact ⟨hbound1, hbound2, satWord_compileTableauWord_iff p x m T⟩
 
 /-- Sharpened `4k` tableau pullback theorem (`C4`): under `DecidesInTime p_sat satWord (c * (n+1)^k)`,
@@ -281,12 +278,14 @@ theorem quartic_tableau_pullback_separation
   set Q := p_V.length + 1
   set M := T_V x.length + x.length + m x.length + 2
   have hQM1 : 1 ≤ Q ^ 4 * M ^ 4 :=
-    Nat.mul_pos (Nat.pow_pos (Nat.succ_pos _)) (Nat.pow_pos (by omega))
+    Nat.mul_pos (Nat.pow_pos (Nat.succ_pos _)) (Nat.pow_pos (Nat.succ_pos _))
   have hq : (tableauReduce p_V m T_V x).length ≤ 1630000 * (Q ^ 4 * M ^ 4) := by
     rw [← Nat.mul_assoc]
     exact (quartic_tseitin_tableau p_V x (m x.length) (T_V x.length)).2.1
   have hplus : (tableauReduce p_V m T_V x).length + 1 ≤ (1630001 * Q ^ 4) * M ^ 4 := by
-    rw [Nat.mul_assoc]; omega
+    rw [Nat.mul_assoc 1630001, show (1630001 : Nat) = 1630000 + 1 from rfl,
+      Nat.add_mul, Nat.one_mul]
+    exact Nat.add_le_add hq hQM1
   have hpowk : ((tableauReduce p_V m T_V x).length + 1) ^ k ≤
       (1630001 * Q ^ 4) ^ k * M ^ (4 * k) := by
     rw [Nat.pow_mul M 4 k, ← Nat.mul_pow]
@@ -366,10 +365,10 @@ to `usedVars (compileDAG m gs out)` (`Classical.choice`-free). -/
 theorem gs_length_le_usedVars_card_compileDAG (m : Nat) (gs : List BGate) (out : Nat) :
     gs.length ≤ (usedVars (compileDAG m gs out)).card := by
   let wires : List (Fin (m + gs.length + 1)) :=
-    (List.finRange gs.length).map fun j => ⟨m + j.val, by omega⟩
+    (List.finRange gs.length).map fun j => ⟨m + j.val, Nat.lt_succ_of_lt (Nat.add_lt_add_left j.isLt m)⟩
   have hnd : wires.Nodup :=
     List.Nodup.map
-      (fun a b heq => Fin.ext (by have hval : m + a.val = m + b.val := congrArg Fin.val heq; omega))
+      (fun a b heq => Fin.ext (Nat.add_left_cancel (congrArg Fin.val heq)))
       (List.nodup_finRange gs.length)
   have hsub : ∀ v ∈ wires, v ∈ activeVarsList (compileDAG m gs out) := by
     intro v hv
@@ -378,7 +377,7 @@ theorem gs_length_le_usedVars_card_compileDAG (m : Nat) (gs : List BGate) (out :
     simp only [compileDAG, hasVar_conj, Bool.or_eq_true]
     exact Or.inl (Or.inl (hasVar_compileDAGConstraints gs j.val j.isLt (Nat.le_refl _)))
   have hle := nodup_length_le_of_subset wires (activeVarsList (compileDAG m gs out)) hnd hsub
-  simpa only [wires, List.length_map, List.length_finRange, usedVars_card_eq] using hle
+  rwa [List.length_map, List.length_finRange, ← usedVars_card_eq] at hle
 
 /-- Matching general syntactic lower bound (`C4`, `Classical.choice`-free): any `Formula n`
 using at least `c_g * T ^ 2` active Tseitin variables MUST encode into at least
@@ -401,15 +400,20 @@ theorem compileTableauWord_quartic_lower_bound (p : Program) (x : Word) (m T : N
     rw [tableauDAG_length_eq_local]
     set Q := p.length + 1
     set W := 2 * T + x.length + m + 2
-    have h1 : 20 * T ^ 2 = T * (20 * T) := by rw [Nat.pow_two]; ac_rfl
+    have hTW : 2 * T ≤ W := by
+      dsimp only [W]; rw [Nat.add_assoc (2 * T), Nat.add_assoc (2 * T)]; exact Nat.le_add_right _ _
+    have h20 : 20 * T ≤ 37 * W := Nat.le_trans (Nat.mul_le_mul_right T (Nat.le_add_right 20 54))
+      (by change 74 * T ≤ _; rw [show (74 : Nat) = 37 * 2 from rfl, Nat.mul_assoc]; exact Nat.mul_le_mul_left 37 hTW)
     have h2 : T * (20 * T) ≤ T * (13 * Q ^ 2 + 65 * Q + 37 * W + 17) :=
-      Nat.mul_le_mul_left T (by omega)
-    omega
+      Nat.mul_le_mul_left T (Nat.le_trans h20 (Nat.le_trans (Nat.le_add_left _ _) (Nat.le_add_right _ 17)))
+    rw [Nat.pow_two, Nat.mul_left_comm 20 T T]
+    exact Nat.le_trans h2 (Nat.le_add_right _ _ |> Nat.le_trans (Nat.le_add_right _ _)
+      |> Nat.le_trans (Nat.le_add_right _ _) |> Nat.le_trans (Nat.le_add_left _ _))
   have hact : 20 * T ^ 2 ≤ (usedVars (compileTableauFormula p x m T)).card :=
     Nat.le_trans hgs (gs_length_le_usedVars_card_compileDAG m (tableauDAG p x m T).1 (tableauDAG p x m T).2)
   have hbar := (unary_tableau_quartic_barrier (compileTableauFormula p x m T) 20 T hact).2
-  rw [← compileTableauWord_eq] at hbar
-  exact ⟨hact, by omega⟩
+  rw [← compileTableauWord_eq, show (20 : Nat) ^ 2 = 2 * 200 from rfl, Nat.mul_assoc] at hbar
+  exact ⟨hact, Nat.le_of_mul_le_mul_left hbar Nat.zero_lt_two⟩
 
 /-! ## Section 2 (Node `C5`): Space-Bounded `BinaryMachine` Configurations & Midpoint Alternation -/
 
@@ -459,11 +463,12 @@ theorem encSymList_length (xs : List Symbol) :
   unfold encSymList
   rw [List.length_append]
   suffices h : (xs.flatMap encSym).length = 2 * xs.length by
-    simp only [h, List.length_cons, List.length_nil]
+    rw [h]; rfl
   induction xs with
   | nil => rfl
   | cons _ _ ih =>
-      simp only [List.flatMap_cons, List.length_append, encSym_length, ih, List.length_cons]; omega
+      rw [List.flatMap_cons, List.length_append, encSym_length, ih, List.length_cons,
+        Nat.mul_add, Nat.mul_one, Nat.add_comm 2]
 
 private theorem decSymListAux_encSymList_append (xs : List Symbol) :
     ∀ {fuel : Nat} (rest : Word), xs.length + 1 ≤ fuel →
@@ -472,14 +477,14 @@ private theorem decSymListAux_encSymList_append (xs : List Symbol) :
   | nil =>
       intro fuel _ hf
       cases fuel with
-      | zero => omega
+      | zero => exact False.elim (Nat.not_lt_zero 0 hf)
       | succ _ => rfl
   | cons s tl ih =>
       intro fuel rest hf
       cases fuel with
-      | zero => omega
+      | zero => exact False.elim (Nat.not_lt_zero _ hf)
       | succ fuel =>
-          have htl : tl.length + 1 ≤ fuel := by simp only [List.length_cons] at hf; omega
+          have htl : tl.length + 1 ≤ fuel := Nat.le_of_succ_le_succ hf
           have hcons : encSymList (s :: tl) ++ rest = encSym s ++ (encSymList tl ++ rest) := by
             simp only [encSymList, List.flatMap_cons, List.append_assoc]
           rw [hcons]
@@ -501,24 +506,25 @@ def decodeSpaceConfig (xs : Word) : Option (Config × Word) := do
 theorem encodeSpaceConfig_length_eq (pLen S : Nat) (c : Config) :
     (encodeSpaceConfig pLen S c).length = c.1 + 2 * (c.2.1.length + 1 + c.2.2.2.length) + 5 := by
   unfold encodeSpaceConfig
-  simp only [List.length_append, unary_length, encSymList_length, encSym_length]; omega
+  simp only [List.length_append, unary_length, encSymList_length, encSym_length]; clear * -; omega
 
 theorem encodeSpaceConfig_length_le {pLen S : Nat} {c : Config}
     (hq : c.1 ≤ pLen) (hs : SpaceBounded S c) :
     (encodeSpaceConfig pLen S c).length ≤ pLen + 2 * S + 5 := by
   rw [encodeSpaceConfig_length_eq]; unfold SpaceBounded at hs; omega
 
+private theorem len_le_encSymList_app (xs : List Symbol) (r : Word) :
+    xs.length + 1 ≤ (encSymList xs ++ r).length + 1 := by
+  rw [List.length_append, encSymList_length]
+  exact Nat.succ_le_succ (Nat.le_trans (Nat.le_trans (by rw [Nat.two_mul]; exact Nat.le_add_left _ _)
+    (Nat.le_add_right _ 2)) (Nat.le_add_right _ _))
+
 theorem decodeSpaceConfig_encodeSpaceConfig_append (pLen S : Nat) (c : Config) (rest : Word) :
     decodeSpaceConfig (encodeSpaceConfig pLen S c ++ rest) = some (c, rest) := by
   unfold decodeSpaceConfig encodeSpaceConfig
   rw [List.append_assoc, List.append_assoc, List.append_assoc, parseUnary_append]
-  have h1 : c.2.1.length + 1 ≤
-      (encSymList c.2.1 ++ (encSym c.2.2.1 ++ (encSymList c.2.2.2 ++ rest))).length + 1 := by
-    simp only [List.length_append, encSymList_length]; omega
-  have h2 : c.2.2.2.length + 1 ≤ (encSymList c.2.2.2 ++ rest).length + 1 := by
-    simp only [List.length_append, encSymList_length]; omega
-  simp only [Bind.bind, Option.bind, decSymListAux_encSymList_append c.2.1 _ h1,
-    decSym_encSym_append, decSymListAux_encSymList_append c.2.2.2 rest h2]
+  simp only [Bind.bind, Option.bind, decSymListAux_encSymList_append c.2.1 _ (len_le_encSymList_app _ _),
+    decSym_encSym_append, decSymListAux_encSymList_append c.2.2.2 rest (len_le_encSymList_app _ _)]
   rfl
 
 theorem encodeSpaceConfig_injective (pLen S : Nat) :
@@ -649,23 +655,25 @@ private theorem split_waypoints_gen (S : Nat) (F : Nat → Config → Option Con
               · exact hsc
             · intro j
               if hjb : j.val < b then
-                have hj1 : j.val < b + 1 := by omega
-                have hj2 : j.val + 1 < b + 1 := by omega
+                have hj1 : j.val < b + 1 := Nat.lt_succ_of_lt hjb
+                have hj2 : j.val + 1 < b + 1 := Nat.succ_lt_succ hjb
                 simp only [cs', Fin.val_castSucc, Fin.val_succ, hj1, hj2, ↓reduceDIte]
                 exact hseg ⟨j.val, hjb⟩
               else
-                have hj_eq : j.val = b := by omega
-                have hj1 : j.val < b + 1 := by omega
-                have hj2 : ¬(j.val + 1 < b + 1) := by omega
+                have hj_eq : j.val = b := Nat.le_antisymm (Nat.lt_succ_iff.mp j.isLt) (Nat.not_lt.mp hjb)
+                have hj1 : j.val < b + 1 := Nat.lt_succ_of_le (Nat.le_of_eq hj_eq)
+                have hj2 : ¬(j.val + 1 < b + 1) := Nat.not_lt.mpr (Nat.succ_le_succ (Nat.le_of_eq hj_eq.symm))
                 simp only [cs', Fin.val_castSucc, Fin.val_succ, hj1, hj2, ↓reduceDIte]
                 have hfin : (⟨j.val, hj1⟩ : Fin (b + 1)) = ⟨b, Nat.lt_succ_self b⟩ := Fin.ext hj_eq
                 rwa [hfin, hcb]
       · rintro ⟨cs, hc0, hcb, hsb, hseg⟩
-        have hprefix : F (b * L) c₀ = some (cs ⟨b, by omega⟩) :=
-          (ih (cs ⟨b, by omega⟩)).mpr ⟨fun j => cs ⟨j.val, by omega⟩, hc0, rfl,
-            fun j => hsb ⟨j.val, by omega⟩, fun j => hseg ⟨j.val, by omega⟩⟩
+        have hprefix : F (b * L) c₀ = some (cs ⟨b, Nat.lt_succ_of_lt (Nat.lt_succ_self b)⟩) :=
+          (ih _).mpr ⟨fun j => cs j.castSucc, hc0, rfl,
+            fun j => hsb j.castSucc, fun j => hseg j.castSucc⟩
         rw [hprefix, Option.bind_some]
-        simpa only [Fin.castSucc_mk, Fin.succ_mk, hcb] using hseg ⟨b, Nat.lt_succ_self b⟩
+        have heq := hseg ⟨b, Nat.lt_succ_self b⟩
+        rw [Fin.castSucc_mk, Fin.succ_mk, hcb] at heq
+        exact heq
 
 /-- Exact $b$-way trajectory splitting (`C5`): a `(b * L)`-step space-`S` run from `c₀` to `c_b`
 exists if and only if there exists a waypoint vector `cs : Fin (b + 1) → Config` connecting `c₀` to `c_b`
@@ -746,7 +754,7 @@ theorem stepPadSpace_of_executes_halt (p : Program) (S : Nat) :
     | succ _ ihk =>
         simp only [stepPadSpace, hsc1, ↓reduceIte, stepPad, hhalt, Option.getD_none]
         exact ihk
-  rw [show T = t + (T - t) by omega, stepPadSpace_add, hsame t c₀ hns, Option.bind_some]
+  rw [← Nat.add_sub_of_le ht, stepPadSpace_add, hsame t c₀ hns, Option.bind_some]
   exact hrem (T - t)
 
 theorem stepPadSpace_implies_executes_le (p : Program) (S : Nat) :
@@ -809,59 +817,54 @@ theorem space_compressed_sigma2_tableau_size (p : Program) (x : Word) (S T : Nat
   have hq_pos : 1 ≤ T / S := (Nat.le_div_iff_mul_le hS).mpr (by rw [Nat.one_mul]; exact hST)
   have hb_pos : 1 ≤ b := Nat.le_sqrt.mpr (by rw [Nat.one_mul]; exact hq_pos)
   have hT_bl : T ≤ b * L := by
-    have hmod := Nat.div_add_mod (T + b - 1) b
-    have hlt : (T + b - 1) % b < b := Nat.mod_lt _ hb_pos
-    change b * L + (T + b - 1) % b = T + b - 1 at hmod
-    omega
+    have hle : b * L + (T + b - 1) % b ≤ b * L + (b - 1) :=
+      Nat.add_le_add_left (Nat.le_pred_of_lt (Nat.mod_lt _ hb_pos)) (b * L)
+    rw [Nat.div_add_mod (T + b - 1) b, Nat.add_sub_assoc hb_pos T] at hle
+    exact Nat.le_of_add_le_add_right hle
   have hbS_le : b * S ≤ Nat.sqrt (T * S) := by
     apply Nat.le_sqrt.mpr
     have hmul : b * b * S ≤ T :=
       Nat.le_trans (Nat.mul_le_mul_right S (Nat.sqrt_le (T / S))) (Nat.div_mul_le_self T S)
-    rw [show (b * S) * (b * S) = (b * b * S) * S by ac_rfl]
+    rw [← Nat.mul_assoc, Nat.mul_right_comm b S b, Nat.mul_assoc (b * b) S S, ← Nat.mul_assoc (b * b) S]
     exact Nat.mul_le_mul_right S hmul
   have hL_le : L ≤ 5 * Nat.sqrt (T * S) + 1 := by
-    have hlt_sq : T / S < (b + 1) * (b + 1) := Nat.lt_succ_sqrt (T / S)
-    have hb1_le : b + 1 ≤ 2 * b := by omega
+    have hb1_le : b + 1 ≤ 2 * b := Nat.two_mul b ▸ Nat.add_le_add_left hb_pos b
     have hsq_4b2 : (b + 1) * (b + 1) ≤ 4 * (b * b) := by
       calc (b + 1) * (b + 1) ≤ (2 * b) * (2 * b) := Nat.mul_le_mul hb1_le hb1_le
-      _ = 4 * (b * b) := by ac_rfl
-    have hq_lt : T / S + 1 ≤ 4 * (b * b) := by omega
-    have hT_le : T < S * (T / S + 1) := by
-      have hdiv := Nat.div_add_mod T S
-      have hmod := Nat.mod_lt T hS
-      rw [Nat.mul_add, Nat.mul_one]; omega
+      _ = 4 * (b * b) := by rw [Nat.mul_assoc 2, Nat.mul_left_comm b 2 b, ← Nat.mul_assoc 2]
+    have hT_ltS : T < S * (T / S + 1) := by
+      have h := Nat.add_lt_add_left (Nat.mod_lt T hS) (S * (T / S))
+      rw [Nat.div_add_mod T S] at h; rwa [Nat.mul_add, Nat.mul_one]
     have hT_5bS : T ≤ 5 * (b * S) * b := by
-      have h1 : S * (T / S + 1) ≤ S * (4 * (b * b)) := Nat.mul_le_mul_left S hq_lt
-      have h2 : S * (4 * (b * b)) = 4 * ((b * S) * b) := by ac_rfl
-      have h3 : 4 * ((b * S) * b) ≤ 5 * (b * S) * b := by
-        rw [Nat.mul_assoc 5]; exact Nat.mul_le_mul_right _ (by decide)
-      omega
-    have hdiv_L : T / b ≤ 5 * (b * S) := (Nat.div_le_iff_le_mul hb_pos).mpr (by omega)
+      have h1 : T < S * (4 * (b * b)) :=
+        Nat.lt_of_lt_of_le hT_ltS (Nat.mul_le_mul_left S (Nat.le_trans (Nat.lt_succ_sqrt (T / S)) hsq_4b2))
+      rw [Nat.mul_left_comm S 4, ← Nat.mul_assoc S b b, Nat.mul_comm S b] at h1
+      have h2 := Nat.mul_le_mul_right ((b * S) * b) (Nat.le_succ 4)
+      rw [← Nat.mul_assoc 5] at h2; exact Nat.le_trans (Nat.le_of_lt h1) h2
+    have hdiv_L : T / b ≤ 5 * (b * S) := by
+      apply Nat.div_le_of_le_mul; rwa [Nat.mul_comm b]
     have hL_div : L ≤ T / b + 1 := by
-      have hmt : T % b < b := Nat.mod_lt T hb_pos
-      have hdm := Nat.div_add_mod T b
-      have hle : T + b - 1 ≤ b * (T / b + 1) + (b - 1) := by
-        rw [Nat.mul_add, Nat.mul_one]; omega
+      have hT_ltb : T < b * (T / b + 1) := by
+        have h := Nat.add_lt_add_left (Nat.mod_lt T hb_pos) (b * (T / b))
+        rw [Nat.div_add_mod T b] at h; rwa [Nat.mul_add, Nat.mul_one]
+      have hle := Nat.add_le_add_right (Nat.le_of_lt hT_ltb) (b - 1)
+      rw [← Nat.add_sub_assoc hb_pos T] at hle
       have h1 : L ≤ (b * (T / b + 1) + (b - 1)) / b := Nat.div_le_div_right hle
       rwa [Nat.add_comm (b * _), Nat.add_mul_div_left _ _ hb_pos,
-        Nat.div_eq_of_lt (by omega), Nat.zero_add] at h1
-    have h5sq : 5 * (b * S) ≤ 5 * Nat.sqrt (T * S) := Nat.mul_le_mul_left 5 hbS_le
-    omega
+        Nat.div_eq_of_lt (Nat.sub_lt hb_pos Nat.zero_lt_one), Nat.zero_add] at h1
+    exact Nat.le_trans hL_div (Nat.add_le_add_right (Nat.le_trans hdiv_L (Nat.mul_le_mul_left 5 hbS_le)) 1)
   refine ⟨hb_pos, hT_bl, hbS_le, hL_le, ?_⟩
   rw [steps_pad_split_waypoints p S b L (initial x) c_halt]
   constructor
   · rintro ⟨cs, h0, hb, hsb, hseg⟩
     refine ⟨cs, encodeWaypoints p.length S (List.ofFn cs), rfl, ?_, ?_, h0, hb, hsb, hseg⟩
-    · simpa only [List.length_ofFn, List.append_nil] using
-        decodeWaypoints_encodeWaypoints_append p.length S (List.ofFn cs) []
+    · have hdec := decodeWaypoints_encodeWaypoints_append p.length S (List.ofFn cs) []
+      rwa [List.length_ofFn, List.append_nil] at hdec
     · intro hq
-      calc
-        (encodeWaypoints p.length S (List.ofFn cs)).length
-            ≤ (List.ofFn cs).length * (p.length + 2 * S + 5) :=
-              encodeWaypoints_length_le
-                (fun _ hc => by obtain ⟨j, rfl⟩ := List.mem_ofFn.mp hc; exact hq j)
-                (fun _ hc => by obtain ⟨j, rfl⟩ := List.mem_ofFn.mp hc; exact hsb j)
-        _ = (b + 1) * (p.length + 2 * S + 5) := by rw [List.length_ofFn]
+      have hlen := encodeWaypoints_length_le
+        (fun _ hc => let ⟨j, hj⟩ := List.mem_ofFn.mp hc; hj ▸ hq j)
+        (fun _ hc => let ⟨j, hj⟩ := List.mem_ofFn.mp hc; hj ▸ hsb j) (pLen := p.length) (S := S)
+      rwa [List.length_ofFn] at hlen
   · rintro ⟨cs, _, _, _, _, h0, hb, hsb, hseg⟩
     exact ⟨cs, h0, hb, hsb, hseg⟩
 
@@ -894,13 +897,15 @@ private theorem one_round_collapse {Lang : Type} (sys : TimeSpaceSystem Lang)
   have hD0 : 0 ≤ sys.D := le_trans zero_le_one sys.hD
   have h1 : sys.NTIME 1 ⊆ sys.DTIME_SPACE (sys.D * c) (sys.D * ε) := fun _ hL => by
     have hL1 := hsat (mul_nonneg hD0 zero_le_one) (sys.tableau_reduction zero_le_one hL)
-    simpa only [mul_one, mul_comm c sys.D, mul_comm ε sys.D] using hL1
+    rw [mul_one] at hL1
+    rwa [mul_comm sys.D c, mul_comm sys.D ε]
   have h2 := sys.midpoint_compression (mul_nonneg hD0 hc) (mul_nonneg hD0 hε)
   have hu : 0 ≤ (sys.D * c + sys.D * ε) / 2 :=
-    div_nonneg (add_nonneg (mul_nonneg hD0 hc) (mul_nonneg hD0 hε)) (by decide)
+    div_nonneg (add_nonneg (mul_nonneg hD0 hc) (mul_nonneg hD0 hε)) zero_le_two
   have h3 := sys.np_coNP_collapse hc hε hu fun ha => hsat ha
   have hEq : sys.D * c * ((sys.D * c + sys.D * ε) / 2) = sys.D ^ 2 * c * (c + ε) / 2 := by
-    rw [← mul_add, mul_div_assoc', pow_two]; ac_rfl
+    rw [← mul_add, ← mul_div_assoc, ← mul_assoc (sys.D * c) sys.D (c + ε),
+      mul_right_comm sys.D c sys.D, ← pow_two]
   intro _ hL
   exact hEq ▸ h3 (h2 (h1 hL))
 
@@ -911,11 +916,10 @@ theorem one_round_indirect_diag_contradiction {Lang : Type} (sys : TimeSpaceSyst
     (hsat : SATInDTIMESpace sys c ε)
     (hexp : sys.D ^ 2 * c * (c + ε) < 2) : False := by
   have hD0 : 0 ≤ sys.D := le_trans zero_le_one sys.hD
-  have hnonneg : 0 ≤ sys.D ^ 2 * c * (c + ε) / 2 :=
-    div_nonneg (mul_nonneg (mul_nonneg (pow_nonneg hD0 2) hc) (add_nonneg hc hε)) (by decide)
-  have hlt : sys.D ^ 2 * c * (c + ε) / 2 < 1 :=
-    (div_lt_iff₀ (by decide : (0 : ℚ) < 2)).mpr (by simpa only [one_mul] using hexp)
-  exact sys.hierarchy hnonneg hlt (one_round_collapse sys hc hε hsat)
+  exact sys.hierarchy
+    (div_nonneg (mul_nonneg (mul_nonneg (pow_nonneg hD0 2) hc) (add_nonneg hc hε)) zero_le_two)
+    ((div_lt_iff₀ zero_lt_two).mpr (by rw [one_mul]; exact hexp))
+    (one_round_collapse sys hc hε hsat)
 
 /-- Two-round indirect diagonalization (`C6`): whenever `D^3 * c^2 * (c + ε) < 2`
 (idealized `c * (c^2 + c * ε) < 2`, e.g., `c^3 < 2` at `D = 1, ε = 0`), collapsing both rounds back
@@ -927,7 +931,7 @@ theorem two_round_indirect_diag_contradiction {Lang : Type} (sys : TimeSpaceSyst
   have hD0 : 0 ≤ sys.D := le_trans zero_le_one sys.hD
   let v := sys.D ^ 2 * c * (c + ε) / 2
   have hv0 : 0 ≤ v :=
-    div_nonneg (mul_nonneg (mul_nonneg (pow_nonneg hD0 2) hc) (add_nonneg hc hε)) (by decide)
+    div_nonneg (mul_nonneg (mul_nonneg (pow_nonneg hD0 2) hc) (add_nonneg hc hε)) zero_le_two
   have h3 := one_round_collapse sys hc hε hsat
   have h4 : sys.NTIME v ⊆ sys.DTIME_SPACE (c * (sys.D * v)) (ε * (sys.D * v)) :=
     fun _ hL => hsat (mul_nonneg hD0 hv0) (sys.tableau_reduction hv0 hL)
@@ -935,13 +939,13 @@ theorem two_round_indirect_diag_contradiction {Lang : Type} (sys : TimeSpaceSyst
     (mul_nonneg hc (mul_nonneg hD0 hv0)) (mul_nonneg hε (mul_nonneg hD0 hv0))
   have hEq : c * (sys.D * v) = sys.D ^ 3 * c ^ 2 * (c + ε) / 2 := by
     dsimp only [v]
-    rw [mul_div_assoc', mul_div_assoc', pow_succ sys.D 2, pow_two c]; ac_rfl
-  have hnonneg : 0 ≤ sys.D ^ 3 * c ^ 2 * (c + ε) / 2 :=
-    div_nonneg (mul_nonneg (mul_nonneg (pow_nonneg hD0 3) (pow_nonneg hc 2)) (add_nonneg hc hε))
-      (by decide)
-  have hlt : sys.D ^ 3 * c ^ 2 * (c + ε) / 2 < 1 :=
-    (div_lt_iff₀ (by decide : (0 : ℚ) < 2)).mpr (by simpa only [one_mul] using hexp)
-  exact sys.hierarchy hnonneg hlt fun _ hL => hEq ▸ h5 (h4 (h3 hL))
+    rw [mul_div_assoc', mul_div_assoc', ← mul_assoc sys.D (sys.D ^ 2 * c) (c + ε),
+      ← mul_assoc sys.D (sys.D ^ 2) c, ← pow_succ' sys.D 2,
+      ← mul_assoc c (sys.D ^ 3 * c) (c + ε), mul_left_comm c (sys.D ^ 3) c, ← pow_two c]
+  exact sys.hierarchy
+    (div_nonneg (mul_nonneg (mul_nonneg (pow_nonneg hD0 3) (pow_nonneg hc 2)) (add_nonneg hc hε)) zero_le_two)
+    ((div_lt_iff₀ zero_lt_two).mpr (by rw [one_mul]; exact hexp))
+    fun _ hL => hEq ▸ h5 (h4 (h3 hL))
 
 theorem two_round_c_cubed_lt_two {Lang : Type} (sys : TimeSpaceSystem Lang)
     (hD1 : sys.D = 1) {c : ℚ} (hc : 0 ≤ c)
@@ -977,39 +981,27 @@ theorem indirect_diag_ceiling_barrier (D c ε a₀ : ℚ)
       ¬ (D ^ 2 * c * (c + ε) < 2) ∧
       ¬ (D ^ 3 * c ^ 2 * (c + ε) < 2) ∧
       ¬ (c ^ 2 < c + 1) := by
-  have hc0 : 0 ≤ c := le_trans (by decide : (0 : ℚ) ≤ 2) hc
+  have hc0 : 0 ≤ c := le_trans zero_le_two hc
+  have h1c : 1 ≤ c := le_trans one_le_two hc
   have hD2 : 1 ≤ D ^ 2 := one_le_pow₀ hD
   have hD3 : 1 ≤ D ^ 3 := one_le_pow₀ hD
-  have hc2 : 4 ≤ c ^ 2 := by
-    rw [pow_two]; exact le_trans (by norm_num : (4 : ℚ) ≤ 2 * 2) (mul_le_mul hc hc (by decide) hc0)
-  have hce : 2 ≤ c + ε := le_add_of_le_of_nonneg hc hε
-  have hcc : 4 ≤ c * (c + ε) :=
-    le_trans (by norm_num : (4 : ℚ) ≤ 2 * 2) (mul_le_mul hc hce (by decide) hc0)
-  have h1_num : 4 ≤ D ^ 2 * c * (c + ε) := by
+  have hce : 1 ≤ c + ε := le_trans h1c (le_add_of_nonneg_right hε)
+  have hcc : 2 ≤ c * (c + ε) := le_trans hc (le_mul_of_one_le_right hc0 hce)
+  have h1_num : 2 ≤ D ^ 2 * c * (c + ε) := by
     rw [mul_assoc]
-    exact le_mul_of_one_le_left (le_trans (by decide : (0 : ℚ) ≤ 4) hcc) hD2 |> le_trans hcc
-  have h2_num : 8 ≤ D ^ 3 * c ^ 2 * (c + ε) := by
-    rw [mul_assoc]
-    have h8 : 8 ≤ c ^ 2 * (c + ε) :=
-      le_trans (by norm_num : (8 : ℚ) ≤ 4 * 2) (mul_le_mul hc2 hce (by decide) (le_trans (by decide) hc2))
-    exact le_trans h8 (le_mul_of_one_le_left (le_trans (by decide : (0 : ℚ) ≤ 8) h8) hD3)
-  have h1 : 1 ≤ D ^ 2 * c * (c + ε) / 2 :=
-    (le_div_iff₀ (by decide : (0 : ℚ) < 2)).mpr (le_trans (by norm_num : (1 : ℚ) * 2 ≤ 4) h1_num)
-  have h2 : 1 ≤ D ^ 3 * c ^ 2 * (c + ε) / 2 :=
-    (le_div_iff₀ (by decide : (0 : ℚ) < 2)).mpr (le_trans (by norm_num : (1 : ℚ) * 2 ≤ 8) h2_num)
+    exact le_trans hcc (le_mul_of_one_le_left (le_trans zero_le_two hcc) hD2)
+  have h2_num : 2 ≤ D ^ 3 * c ^ 2 * (c + ε) := by
+    rw [pow_two, ← mul_assoc (D ^ 3), mul_assoc (D ^ 3 * c)]
+    exact le_trans hcc (le_mul_of_one_le_left (le_trans zero_le_two hcc)
+      (one_le_mul_of_one_le_of_one_le hD3 h1c))
+  have h1 : 1 ≤ D ^ 2 * c * (c + ε) / 2 := (le_div_iff₀ zero_lt_two).mpr (by rw [one_mul]; exact h1_num)
+  have h2 : 1 ≤ D ^ 3 * c ^ 2 * (c + ε) / 2 := (le_div_iff₀ zero_lt_two).mpr (by rw [one_mul]; exact h2_num)
   have hr1 : ∀ r : Nat, a₀ ≤ iterOneRoundExp D c ε a₀ r := fun r => by
-    induction r with
-    | zero => exact le_refl _
-    | succ r ih => exact le_trans ih (le_mul_of_one_le_left (le_trans (le_of_lt ha) ih) h1)
+    induction r with | zero => exact le_refl _ | succ r ih => exact le_trans ih (le_mul_of_one_le_left (le_trans (le_of_lt ha) ih) h1)
   have hr2 : ∀ r : Nat, a₀ ≤ iterTwoRoundExp D c ε a₀ r := fun r => by
-    induction r with
-    | zero => exact le_refl _
-    | succ r ih => exact le_trans ih (le_mul_of_one_le_left (le_trans (le_of_lt ha) ih) h2)
+    induction r with | zero => exact le_refl _ | succ r ih => exact le_trans ih (le_mul_of_one_le_left (le_trans (le_of_lt ha) ih) h2)
   have h2c : c + c ≤ c ^ 2 := by rw [pow_two, ← two_mul]; exact mul_le_mul_of_nonneg_right hc hc0
-  exact ⟨hr1, hr2,
-    not_lt_of_ge (le_trans (by decide : (2 : ℚ) ≤ 4) h1_num),
-    not_lt_of_ge (le_trans (by decide : (2 : ℚ) ≤ 8) h2_num),
-    not_lt_of_ge (le_trans (add_le_add_right (le_trans (by decide : (1 : ℚ) ≤ 2) hc) c) h2c)⟩
+  exact ⟨hr1, hr2, not_lt_of_ge h1_num, not_lt_of_ge h2_num, not_lt_of_ge (le_trans (add_le_add_right h1c c) h2c)⟩
 
 /-- Explicit `TimeSpaceSystem ℚ` barrier model certifying that ALL axioms of `TimeSpaceSystem`
 are simultaneously satisfied together with `SAT ∈ DTIME_SPACE(n^2, O(1))` (`c = 2, ε = 0, D = 1`),
@@ -1025,13 +1017,13 @@ def barrierModel : TimeSpaceSystem ℚ where
   dtime_space_in_ntime := fun _ _ _ h => h
   tableau_reduction := fun {a} ha x hx => by
     show x ≤ 2 * (1 * a); rw [one_mul]
-    exact le_trans hx (le_mul_of_one_le_left ha (by decide))
+    exact le_trans hx (le_mul_of_one_le_left ha one_le_two)
   midpoint_compression := fun {t s} _ hs x hx => by
     show x ≤ 2 * ((t + s) / 2)
-    rw [mul_div_cancel₀ _ (by decide : (2 : ℚ) ≠ 0)]
+    rw [mul_div_cancel₀ _ two_ne_zero]
     exact le_add_of_le_of_nonneg hx hs
   np_coNP_collapse := fun {c _ u} _ _ hu hsat x hx => by
-    have h2_dt : (2 : ℚ) ≤ c * 1 := hsat zero_le_one (by norm_num : (2 : ℚ) ≤ 2 * 1)
+    have h2_dt : (2 : ℚ) ≤ c * 1 := hsat zero_le_one (le_of_eq (mul_one (2 : ℚ)).symm)
     rw [mul_one] at h2_dt
     show x ≤ 1 * c * u; rw [one_mul]
     exact le_trans hx (mul_le_mul_of_nonneg_right h2_dt hu)

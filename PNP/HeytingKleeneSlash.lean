@@ -260,19 +260,16 @@ def envRew (σ : Nat → Nat) : Rew ℒₒᵣ Nat 0 Empty 0 :=
   · cases i using Fin.cases with | zero => simp [Rew.comp_app] | succ j => exact j.elim0
   · simp [Rew.comp_app]
 
-private theorem heyting_of_closed_list :
-    ∀ (axs : List (Sentenceᵢ ℒₒᵣ)) (B : Sentenceᵢ ℒₒᵣ),
-      ((axs : Multiset (Sentenceᵢ ℒₒᵣ)).map Rewriting.emb ⊢ᴸᴶ¹ (B : Propositionᵢ ℒₒᵣ)) →
-      (∀ A ∈ axs, Heyting ⊢ A) → Heyting ⊢ B
-  | [], B, d, _ => ⟨⟨0, by simp, d.cast (by simp)⟩⟩
-  | A :: axs, B, d, h => by
-      have di : (axs : Multiset (Sentenceᵢ ℒₒᵣ)).map Rewriting.emb ⊢ᴸᴶ¹
-          ((A 🡒 B : Sentenceᵢ ℒₒᵣ) : Propositionᵢ ℒₒᵣ) :=
+private theorem heyting_of_closed_list (axs : List (Sentenceᵢ ℒₒᵣ)) (B : Sentenceᵢ ℒₒᵣ)
+    (d : ((axs : Multiset (Sentenceᵢ ℒₒᵣ)).map Rewriting.emb ⊢ᴸᴶ¹ (B : Propositionᵢ ℒₒᵣ)))
+    (h : ∀ A ∈ axs, Heyting ⊢ A) : Heyting ⊢ B := by
+  induction axs generalizing B with
+  | nil => exact ⟨⟨0, by simp, d.cast (by simp)⟩⟩
+  | cons A axs ih =>
+      have di : (axs : Multiset (Sentenceᵢ ℒₒᵣ)).map Rewriting.emb ⊢ᴸᴶ¹ ((A 🡒 B : Sentenceᵢ ℒₒᵣ) : Propositionᵢ ℒₒᵣ) :=
         LJ.Derivation.positiveImply (φ := (A : Propositionᵢ ℒₒᵣ)) (ψ := (B : Propositionᵢ ℒₒᵣ))
           (d.cast (by simp only [Multiset.map_coe, List.map_cons]; rw [add_comm]; rfl))
-      exact heyting_mp
-        (heyting_of_closed_list axs (A 🡒 B) di fun C hC => h C (List.mem_cons_of_mem _ hC))
-        (h A List.mem_cons_self)
+      exact heyting_mp (ih (A 🡒 B) di fun C hC => h C (List.mem_cons_of_mem _ hC)) (h A List.mem_cons_self)
 
 private theorem heyting_of_closed_multiset (M : Multiset (Sentenceᵢ ℒₒᵣ)) (B : Sentenceᵢ ℒₒᵣ)
     (d : M.map Rewriting.emb ⊢ᴸᴶ¹ (B : Propositionᵢ ℒₒᵣ)) (hM : ∀ A ∈ M, Heyting ⊢ A) :
@@ -318,51 +315,49 @@ private theorem glue_shift_map {Γ σ n} (hΓ : GlueCtx σ Γ) : GlueCtx (n :>�
   fun _ hA => (Multiset.mem_map.mp hA).elim fun B hB => hB.2 ▸ (envRew_shift σ n B).symm ▸ hΓ B hB.1
 
 /-- Fundamental soundness of `LJ` with respect to `Glue`. -/
-theorem lj_slash_sound {Γ : LJ.Sequent ℒₒᵣ} {Ξ : LJ.Head ℒₒᵣ} :
-    (d : Γ ⊢ᴸᴶ¹ Ξ) → (σ : Nat → Nat) → (∀ C ∈ Γ, Glue (envRew σ ▹ C)) → GlueHead σ Ξ
-  | .identity _ _, _, hΓ => hΓ _ (by simp)
-  | .cut dA d, σ, hΓ => let h := Multiset.forall_mem_add.mp hΓ; lj_slash_sound d σ (add_atom_mem h.2 (lj_slash_sound dA σ h.1))
-  | .contraction d, σ, hΓ => lj_slash_sound d σ (by rw [← add_assoc]; exact add_atom_mem hΓ (mem_add_atom hΓ).2)
-  | .weakening d, σ, hΓ => lj_slash_sound d σ fun C hC => hΓ C (Multiset.mem_add.mpr (Or.inl hC))
-  | .weakeningRight d, σ, hΓ => (lj_slash_sound d σ hΓ).elim
-  | .verum, σ, hΓ => ⟨hd_glue .verum hΓ, by simp [Semiformulaᵢ.verum_def]⟩
-  | .falsum, _, hΓ => (slash_falsum.mp (hΓ ⊥ (by simp)).2).elim
-  | .positiveImply d, σ, hΓ =>
-      ⟨hd_glue (.positiveImply d) hΓ, by simpa only [map_imply, slash_imp, glueHead_some] using fun hA => lj_slash_sound d σ (add_atom_mem hΓ hA)⟩
-  | .negativeImply (φ := φ) (ψ := ψ) dA dB, σ, hΓ => by
+theorem lj_slash_sound {Γ : LJ.Sequent ℒₒᵣ} {Ξ : LJ.Head ℒₒᵣ}
+    (d : Γ ⊢ᴸᴶ¹ Ξ) (σ : Nat → Nat) (hΓ : ∀ C ∈ Γ, Glue (envRew σ ▹ C)) : GlueHead σ Ξ := by
+  induction d generalizing σ with
+  | identity => exact hΓ _ (by simp)
+  | cut dA _ ihA ih => exact ih σ (add_atom_mem (Multiset.forall_mem_add.mp hΓ).2 (ihA σ (Multiset.forall_mem_add.mp hΓ).1))
+  | contraction _ ih => exact ih σ (by rw [← add_assoc]; exact add_atom_mem hΓ (mem_add_atom hΓ).2)
+  | weakening _ ih => exact ih σ fun C hC => hΓ C (Multiset.mem_add.mpr (Or.inl hC))
+  | weakeningRight _ ih => exact (ih σ hΓ).elim
+  | verum => exact ⟨hd_glue .verum hΓ, by simp [Semiformulaᵢ.verum_def]⟩
+  | falsum => exact (slash_falsum.mp (hΓ ⊥ (by simp)).2).elim
+  | positiveImply d ih =>
+      exact ⟨hd_glue (.positiveImply d) hΓ, by simpa only [map_imply, slash_imp, glueHead_some] using fun hA => ih σ (add_atom_mem hΓ hA)⟩
+  | negativeImply _ _ ihA ihB =>
       have h := mem_add_atom hΓ; have h12 := Multiset.forall_mem_add.mp h.1
-      have hi' : Glue (envRew σ ▹ φ) → Glue (envRew σ ▹ ψ) := by simpa only [map_imply, slash_imp] using h.2.2
-      exact lj_slash_sound dB σ (add_atom_mem h12.2 (hi' (lj_slash_sound dA σ h12.1)))
-  | .positiveAnd dA dB, σ, hΓ =>
-      ⟨hd_glue (.positiveAnd dA dB) hΓ, by simpa only [map_and, slash_and, glueHead_some] using And.intro (lj_slash_sound dA σ hΓ) (lj_slash_sound dB σ hΓ)⟩
-  | .negativeAnd d, σ, hΓ => by
-      have h := mem_add_atom hΓ; have hab := (by simpa only [map_and, slash_and] using h.2.2 : _ ∧ _)
-      exact lj_slash_sound d σ (by rw [← add_assoc]; exact add_atom_mem (add_atom_mem h.1 hab.1) hab.2)
-  | .positiveOrLeft d, σ, hΓ =>
-      ⟨hd_glue (.positiveOrLeft d) hΓ, by simpa only [map_or, slash_or, glueHead_some] using Or.inl (lj_slash_sound d σ hΓ)⟩
-  | .positiveOrRight d, σ, hΓ =>
-      ⟨hd_glue (.positiveOrRight d) hΓ, by simpa only [map_or, slash_or, glueHead_some] using Or.inr (lj_slash_sound d σ hΓ)⟩
-  | .negativeOr dA dB, σ, hΓ => by
-      have h := mem_add_atom hΓ
-      exact (by simpa only [map_or, slash_or] using h.2.2 : _ ∨ _).elim
-        (fun hA => lj_slash_sound dA σ (add_atom_mem h.1 hA)) (fun hB => lj_slash_sound dB σ (add_atom_mem h.1 hB))
-  | .positiveForall d, σ, hΓ => by
-      refine ⟨hd_glue (.positiveForall d) hΓ, ?_⟩
-      simp only [Rewriting.app_all, slash_all]; intro n
-      simpa only [glueHead_some, envRew_free] using lj_slash_sound d (n :>ₙ σ) (glue_shift_map hΓ)
-  | .negativeForall (φ := A) (t := t) d, σ, hΓ => by
-      have h := mem_add_atom hΓ
-      have hall' : ∀ n : Nat, Glue (((envRew σ).q ▹ A)/[(↑n : ClosedTerm ℒₒᵣ)]) := by simpa only [Rewriting.app_all, slash_all] using h.2.2
-      exact lj_slash_sound d σ (add_atom_mem h.1 (by rw [envRew_subst]; exact (glue_subst_closedEval _ _).mpr (hall' _)))
-  | .positiveExists (φ := A) (t := t) d, σ, hΓ => by
-      refine ⟨hd_glue (.positiveExists d) hΓ, ?_⟩
-      simp only [Rewriting.app_exs, slash_exs]
-      exact ⟨closedEval (envRew σ t), (glue_subst_closedEval _ _).mp (by simpa only [glueHead_some, envRew_subst] using lj_slash_sound d σ hΓ)⟩
-  | .negativeExists (φ := A) (Ξ := Ξ) d, σ, hΓ => by
-      have h := mem_add_atom hΓ
-      exact (by simpa only [Rewriting.app_exs, slash_exs] using h.2.2 : ∃ _, _).elim fun n hn => by
-        have hd := lj_slash_sound d (n :>ₙ σ) (add_atom_mem (glue_shift_map h.1) ((envRew_free σ n A).symm ▸ hn))
-        cases Ξ with | none => exact hd | some B => simpa only [LJ.Head.shift, Option.map_some, glueHead_some, envRew_shift] using hd
+      have hi' := h.2.2; simp only [map_imply, slash_imp] at hi'
+      exact ihB σ (add_atom_mem h12.2 (hi' (ihA σ h12.1)))
+  | positiveAnd dA dB ihA ihB =>
+      exact ⟨hd_glue (.positiveAnd dA dB) hΓ, by simpa only [map_and, slash_and, glueHead_some] using And.intro (ihA σ hΓ) (ihB σ hΓ)⟩
+  | negativeAnd _ ih =>
+      have h := mem_add_atom hΓ; have hab := h.2.2; simp only [map_and, slash_and] at hab
+      exact ih σ (by rw [← add_assoc]; exact add_atom_mem (add_atom_mem h.1 hab.1) hab.2)
+  | positiveOrLeft d ih =>
+      exact ⟨hd_glue (.positiveOrLeft d) hΓ, by simpa only [map_or, slash_or, glueHead_some] using Or.inl (ih σ hΓ)⟩
+  | positiveOrRight d ih =>
+      exact ⟨hd_glue (.positiveOrRight d) hΓ, by simpa only [map_or, slash_or, glueHead_some] using Or.inr (ih σ hΓ)⟩
+  | negativeOr _ _ ihA ihB =>
+      have h := mem_add_atom hΓ; have ho := h.2.2; simp only [map_or, slash_or] at ho
+      exact ho.elim (fun hA => ihA σ (add_atom_mem h.1 hA)) (fun hB => ihB σ (add_atom_mem h.1 hB))
+  | positiveForall d ih =>
+      refine ⟨hd_glue (.positiveForall d) hΓ, ?_⟩; simp only [Rewriting.app_all, slash_all]; intro n
+      simpa only [glueHead_some, envRew_free] using ih (n :>ₙ σ) (glue_shift_map hΓ)
+  | negativeForall _ ih =>
+      have h := mem_add_atom hΓ; have hall' := h.2.2; simp only [Rewriting.app_all, slash_all] at hall'
+      exact ih σ (add_atom_mem h.1 (by rw [envRew_subst]; exact (glue_subst_closedEval _ _).mpr (hall' _)))
+  | positiveExists d ih =>
+      refine ⟨hd_glue (.positiveExists d) hΓ, ?_⟩; simp only [Rewriting.app_exs, slash_exs]
+      exact ⟨closedEval (envRew σ _), (glue_subst_closedEval _ _).mp (by simpa only [glueHead_some, envRew_subst] using ih σ hΓ)⟩
+  | negativeExists d ih =>
+      rename_i Ξ A
+      have h := mem_add_atom hΓ; have he := h.2.2; simp only [Rewriting.app_exs, slash_exs] at he
+      rcases he with ⟨n, hn⟩
+      have hd := ih (n :>ₙ σ) (add_atom_mem (glue_shift_map h.1) ((envRew_free σ n A).symm ▸ hn))
+      cases Ξ with | none => exact hd | some B => simpa only [LJ.Head.shift, Option.map_some, glueHead_some, envRew_shift] using hd
 
 /-! ## 4. Slash Validity of Base and Parameterized Induction Axioms -/
 
@@ -454,15 +449,14 @@ theorem glue_peanoMinus {A : ArithmeticSentence} (hA : A ∈ PeanoMinus) :
     (by rwa [subst_numSub_zero])
   rwa [subst_numSub_zero] at hg
 
-theorem glue_allClosure :
-    ∀ {k : Nat} (B : Semisentenceᵢ ℒₒᵣ k),
-      (Heyting ⊢ ∀¹* B) → (∀ bv : Fin k → Nat, Slash (B ⇜ numSub bv)) → Glue (∀¹* B)
-  | 0, B, hp, hB => ⟨hp, by have hs := hB ![]; rwa [subst_numSub_zero] at hs⟩
-  | k + 1, B, hp, hB => by
+theorem glue_allClosure {k : Nat} (B : Semisentenceᵢ ℒₒᵣ k)
+    (hp : Heyting ⊢ ∀¹* B) (hB : ∀ bv : Fin k → Nat, Slash (B ⇜ numSub bv)) : Glue (∀¹* B) := by
+  induction k with
+  | zero => exact ⟨hp, by have hs := hB ![]; rwa [subst_numSub_zero] at hs⟩
+  | succ k ih =>
       have hp' : Heyting ⊢ ∀¹* (∀¹ B) := by rwa [← allClosure_succ]
-      rw [allClosure_succ]; apply glue_allClosure (∀¹ B) hp'
-      intro bv; simp only [Rewriting.app_all, slash_all]; intro m
-      rw [subst_q_closed, numSub_cons]
+      rw [allClosure_succ]; refine ih (∀¹ B) hp' fun bv => ?_
+      simp only [Rewriting.app_all, slash_all]; intro m; rw [subst_q_closed, numSub_cons]
       exact ⟨heyting_specializeClosure hp (numSub (m :> bv)), hB (m :> bv)⟩
 
 theorem slash_boundedSuccInd {k : Nat} (A : Semisentenceᵢ ℒₒᵣ (k + 1)) (bv : Fin k → Nat) :
@@ -563,7 +557,7 @@ private lemma emb_univCloseᵢ (P : Propositionᵢ ℒₒᵣ) :
     (univCloseᵢ P : Propositionᵢ ℒₒᵣ) = ∀¹* (Rew.fixitr 0 (classicalReading P).fvSup ▹ P) := by
   let k := (classicalReading P).fvSup
   change Rewriting.emb (∀¹* (closePropRew k ▹ P)) = ∀¹* (Rew.fixitr 0 k ▹ P)
-  rw [Rewriting.emb_allClosure]; congr 1; unfold Rewriting.emb; rw [← TransitiveRewriting.comp_app]
+  rw [Rewriting.emb_allClosure]; refine congrArg (∀¹* ·) ?_; unfold Rewriting.emb; rw [← TransitiveRewriting.comp_app]
   apply PNP.OpenInduction.rew_eq_on_support
   · intro i; exact i.elim0
   · intro x hx
@@ -611,7 +605,7 @@ theorem heyting_axiom_provable_in_openHeyting {A : Sentenceᵢ ℒₒᵣ} (hA : 
       change ∀¹* (Rew.cast (Nat.zero_add n) ▹ (Rew.fixitr 0 n ▹
         ((Rewriting.emb (boundedSuccInd D) : Semipropositionᵢ ℒₒᵣ n) ⇜ ts))) =
         Rewriting.emb (∀¹* boundedSuccInd D)
-      rw [Rewriting.emb_allClosure]; congr 1; unfold Rewriting.emb Rewriting.subst
+      rw [Rewriting.emb_allClosure]; refine congrArg (∀¹* ·) ?_; unfold Rewriting.emb Rewriting.subst
       rw [← TransitiveRewriting.comp_app, ← TransitiveRewriting.comp_app,
         ← TransitiveRewriting.comp_app]
       exact Rewriting.smul_ext' (by ext i; simp [ts, Rew.comp_app, Rew.fixitr_fvar]; exact Empty.elim i)

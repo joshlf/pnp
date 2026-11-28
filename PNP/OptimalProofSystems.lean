@@ -33,7 +33,6 @@ Scope note (`PNP/AGENTS.md`): Ordinary `P = NP`, `NP = coNP`, and `IsOptimalProo
 remain open mathematical problems; none is claimed unconditionally here.
 -/
 
-set_option maxHeartbeats 1600000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 
@@ -115,6 +114,17 @@ private theorem mul_left_cube (c s : Nat) : s * (c * s ^ 2) = c * s ^ 3 := by
 private theorem mul_pow_const (c a s d : Nat) : c * (a * s) ^ d = (c * a ^ d) * s ^ d := by
   rw [Nat.mul_pow, Nat.mul_assoc]
 
+private theorem lin_mul_sq_bound {t a b1 b2 S : Nat} (c0 c1 c2 : Nat)
+    (hS : S ≤ S ^ 2) (ht : t ≤ a + b1 * b2)
+    (ha : a ≤ c0 * S) (hb1 : b1 ≤ c1 * S) (hb2 : b2 ≤ c2 * S) :
+    t ≤ (c0 + c1 * c2) * S ^ 2 := by
+  have h1 : b1 * b2 ≤ (c1 * c2) * S ^ 2 := by
+    calc b1 * b2 ≤ (c1 * S) * (c2 * S) := Nat.mul_le_mul hb1 hb2
+      _ = (c1 * c2) * S ^ 2 := by rw [Nat.mul_assoc, mul_left_sq, ← Nat.mul_assoc]
+  have h0 : a ≤ c0 * S ^ 2 := Nat.le_trans ha (Nat.mul_le_mul_left c0 hS)
+  rw [Nat.add_mul]
+  clear * - ht h0 h1; omega
+
 /-- Self-delimiting binary word pairing `(x, π) ↦ 1^{|x|} 0 ++ x ++ π` for two-argument
 `BinaryMachine` proof verifiers. -/
 def pairProof (x π : Word) : Word :=
@@ -174,12 +184,14 @@ def invertProgram (p : Program) : Program :=
 
 @[simp] theorem invertProgram_length (p : Program) :
     (invertProgram p).length = p.length + 2 := by
-  simp [invertProgram]
+  simp only [invertProgram, List.length_append, List.length_map, List.length_range,
+    List.length_cons, List.length_nil]
 
 private theorem lookup_invertProgram_lt (p : Program) {q : Nat} (hq : q < p.length) (a : Symbol) :
     lookup (invertProgram p) q a = some (invertIns p q a) := by
   unfold lookup invertProgram
-  rw [List.getElem?_append_left (by simp; exact hq), List.getElem?_map, List.getElem?_range hq]
+  rw [List.getElem?_append_left (by simp only [List.length_map, List.length_range]; exact hq),
+    List.getElem?_map, List.getElem?_range hq]
   cases a with
   | none => rfl
   | some b => cases b <;> rfl
@@ -187,13 +199,13 @@ private theorem lookup_invertProgram_lt (p : Program) {q : Nat} (hq : q < p.leng
 private theorem lookup_invertProgram_dead (p : Program) (a : Symbol) :
     lookup (invertProgram p) p.length a = some (p.length, 6) := by
   unfold lookup invertProgram
-  rw [List.getElem?_append_right (by simp)]
+  rw [List.getElem?_append_right (by simp only [List.length_map, List.length_range, Nat.le_refl])]
   simp
 
 private theorem lookup_invertProgram_halt (p : Program) (a : Symbol) :
     lookup (invertProgram p) (p.length + 1) a = some (p.length + 1, 0) := by
   unfold lookup invertProgram
-  rw [List.getElem?_append_right (by simp)]
+  rw [List.getElem?_append_right (by simp only [List.length_map, List.length_range]; omega)]
   simp
 
 private theorem step_invertProgram_dead (p : Program) (td : TapeData) :
@@ -831,8 +843,23 @@ theorem dropPrefixFields_len_pos : ∀ m, 0 < (dropPrefixFields m).len
 
 private theorem fieldsCost_nonneg_len (ws : List Word) : ws.length ≤ fieldsCost ws := by
   induction ws with
-  | nil => simp [fieldsCost]
-  | cons w ws ih => simp [fieldsCost]; omega
+  | nil => simp only [fieldsCost, List.length_nil, Nat.le_refl]
+  | cons w ws ih => simp only [fieldsCost, List.length_cons]; omega
+
+private theorem ef_app (a b : List Word) (M : Nat) :
+    encodeFields a ++ (encodeFields b ++ blanks M) = encodeFields (a ++ b) ++ blanks M := by
+  rw [← List.append_assoc, ← encodeFields_append]
+
+private theorem fc_app (a b : List Word) : fieldsCost (a ++ b) = fieldsCost a + fieldsCost b := by
+  induction a with
+  | nil => simp only [List.nil_append, fieldsCost, Nat.zero_add]
+  | cons _ _ ih => simp only [List.cons_append, fieldsCost, ih, Nat.add_assoc]
+
+private theorem fc_replicate (m : Nat) (w : Word) :
+    fieldsCost (List.replicate m w) = m * (w.length + 2) := by
+  induction m with
+  | zero => simp only [List.replicate_zero, fieldsCost, Nat.zero_mul]
+  | succ m ih => simp only [List.replicate_succ, fieldsCost, ih, Nat.succ_mul]; omega
 
 theorem dropPrefixFields_exec {p : Program} :
     ∀ (m : Nat) (ws : List Word) (_hws : ws.length = m) (y : Word)
@@ -861,14 +888,11 @@ theorem dropPrefixFields_exec {p : Program} :
       have hpre_len : pre.length = m := by simp [pre, hws]
       have hfc_split : fieldsCost ws = fieldsCost pre + (u.length + 2) := by
         conv_lhs => rw [hsplit]
-        clear *-
-        induction pre with
-        | nil => simp [fieldsCost]
-        | cons a as ih => simp [fieldsCost, ih]; omega
+        rw [fc_app]; simp only [fieldsCost, Nat.add_assoc]
       set S := fieldsCost ws + y.length + 10
       have hS10 : 10 ≤ S := by dsimp only [S]; omega
       unfold dropPrefixFields at h
-      have i1 := h.seq_left (Or.inl (by decide))
+      have i1 := h.seq_left (Or.inl Nat.zero_lt_one)
       have i2 := h.seq_right
       have hi1' : Installed (acrossFields1_irred pre.length dropFirstField) p _ _ := hpre_len.symm ▸ i1
       obtain ⟨t1, R1, ht1, ⟨M1, rfl⟩, e1⟩ := acrossFields1_irred_exec pre hi1'
@@ -1317,45 +1341,49 @@ private theorem pushPolyUnary_succ_bound
       exact (Nat.one_mul (S ^ 2)).symm.trans_le (Nat.mul_le_mul h1_CK2 hS2_Ki)
     omega
   have ht4_Z : t4 ≤ 60 * Z := by
-    have hd_CK : d ≤ CK := by omega
+    clear * - ht4 hN_def hS_def hCK_def hS1 hCK1 hS2_Ki hZ_def h1_Z
+    have hS_sq : S ≤ S ^ 2 := nat_le_sq hS1
+    have hd_CK : d ≤ CK := by clear * - hCK_def; omega
     have h_in : 4 * fc_pre + 4 * d * (N + 2) + (N + 3) * (6 * N + 28) ≤ 50 * (CK * S ^ 2) := by
-      have hS_sq : S ≤ S ^ 2 := nat_le_sq hS1
       have p1 : 4 * d * (N + 2) ≤ 12 * (CK * S) := by
         calc 4 * d * (N + 2) = d * (4 * N + 8) := by rw [Nat.mul_comm 4 d, Nat.mul_assoc, Nat.mul_add]
-          _ ≤ CK * (12 * S) := Nat.mul_le_mul hd_CK (by omega)
+          _ ≤ CK * (12 * S) := Nat.mul_le_mul hd_CK (by clear * - hS_def hN_def; omega)
           _ = 12 * (CK * S) := Nat.mul_left_comm CK 12 S
       have p2 : (N + 3) * (6 * N + 28) ≤ 20 * (1 * S ^ 2) := by
-        have := Nat.mul_le_mul (show N + 3 ≤ 2 * S by omega) (show 6 * N + 28 ≤ 10 * S by omega)
+        have h12 := Nat.mul_le_mul (show N + 3 ≤ 2 * S by clear * - hS_def hN_def; omega)
+          (show 6 * N + 28 ≤ 10 * S by clear * - hS_def hN_def; omega)
         have hr : (2 * S) * (10 * S) = 20 * (1 * S ^ 2) := by
           rw [Nat.mul_assoc, mul_left_sq, ← Nat.mul_assoc, Nat.one_mul]
-        omega
+        clear * - h12 hr; omega
       have p3 : CK * S ≤ CK * S ^ 2 := Nat.mul_le_mul_left CK hS_sq
       have p4 : 1 * S ^ 2 ≤ CK * S ^ 2 := Nat.mul_le_mul_right _ hCK1
       have p5 : 4 * fc_pre ≤ 4 * (CK * S ^ 2) := by
-        calc 4 * fc_pre ≤ 4 * (1 * S) := by omega
+        calc 4 * fc_pre ≤ 4 * (1 * S) := by clear * - hS_def; omega
           _ ≤ 4 * (CK * S ^ 2) := Nat.mul_le_mul_left 4 (Nat.mul_le_mul hCK1 hS_sq)
-      omega
+      clear * - p1 p2 p3 p4 p5; omega
     have hm := Nat.mul_le_mul hd_CK h_in
     rw [Nat.mul_left_comm, ← Nat.mul_assoc CK CK, ← Nat.pow_two] at hm
     have hZ : CK ^ 2 * S ^ 2 ≤ Z := by rw [← hZ_def]; exact Nat.mul_le_mul_left _ hS2_Ki
     have hm' := Nat.le_trans hm (Nat.mul_le_mul_left 50 hZ)
-    omega
+    clear * - ht4 hm' h1_Z; omega
   have ht5_Z : t5 ≤ 20 * Z := by
-    have : (d + 1) * (N + 2) ≤ 3 * (CK * S) := by
-      calc (d + 1) * (N + 2) ≤ CK * (3 * S) := Nat.mul_le_mul (by omega) (by omega)
+    clear * - ht5 hN_def hS_def hCK_def hS_Z h1_Z hCK1 hCK_sq hS1_Ki hZ_def
+    have hm1 : (d + 1) * (N + 2) ≤ 3 * (CK * S) := by
+      calc (d + 1) * (N + 2) ≤ CK * (3 * S) :=
+            Nat.mul_le_mul (by clear * - hCK_def; omega) (by clear * - hS_def hN_def; omega)
         _ = 3 * (CK * S) := Nat.mul_left_comm CK 3 S
-    have : 1 * S ≤ CK * S := Nat.mul_le_mul_right S hCK1
     have hZ5 : CK * S ≤ Z := by rw [← hZ_def]; exact Nat.mul_le_mul hCK_sq hS1_Ki
-    omega
+    clear * - ht5 hS_def hS_Z h1_Z hm1 hZ5; omega
   have ht6_Z : t6 ≤ 50 * (2 ^ (d + 1) * Z) := by
+    clear * - ht6 hN_def hS_def hCK_def hKi_def hS1 hN_S hCK1 h1_pow2 hS_pow hSd1_Ki hS_Z h1_Z hCK_sq hZ_def h1_CK2
     have hN1_pow : (N + 1) ^ (d + 1) ≤ 2 ^ (d + 1) * S ^ (d + 1) := by
-      have : N + 1 ≤ 2 * S := by omega
-      calc (N + 1) ^ (d + 1) ≤ (2 * S) ^ (d + 1) := Nat.pow_le_pow_left this (d + 1)
+      have h2S : N + 1 ≤ 2 * S := by clear * - hS_def hN_def; omega
+      calc (N + 1) ^ (d + 1) ≤ (2 * S) ^ (d + 1) := Nat.pow_le_pow_left h2S (d + 1)
         _ = 2 ^ (d + 1) * S ^ (d + 1) := Nat.mul_pow 2 S (d + 1)
     have hin6 : 2 * 0 + (2 * (0 + N ^ (d + 1) * c) + 3 * c + 4) + (d + 1) * (4 * N + 12) ≤
         25 * (CK * S ^ (d + 1)) := by
       have h1 : 2 * (N ^ (d + 1) * c) + 3 * c + 4 ≤ 9 * (CK * S ^ (d + 1)) := by
-        have hc1 : c ≤ CK := by omega
+        have hc1 : c ≤ CK := by clear * - hCK_def; omega
         have h1S : 1 ≤ S ^ (d + 1) := Nat.one_le_pow (d + 1) S hS1
         have p1 : N ^ (d + 1) * c ≤ CK * S ^ (d + 1) := by
           calc N ^ (d + 1) * c = c * N ^ (d + 1) := Nat.mul_comm _ _
@@ -1364,29 +1392,31 @@ private theorem pushPolyUnary_succ_bound
           calc c = c * 1 := (Nat.mul_one c).symm
             _ ≤ CK * S ^ (d + 1) := Nat.mul_le_mul hc1 h1S
         have p3 : 1 ≤ CK * S ^ (d + 1) := Nat.mul_le_mul hCK1 h1S
-        omega
+        clear * - p1 p2 p3; omega
       have h2 : (d + 1) * (4 * N + 12) ≤ 16 * (CK * S ^ (d + 1)) := by
         have hS_d1 : S ≤ S ^ (d + 1) := nat_le_pow_pos hS1 (Nat.succ_pos d)
-        calc (d + 1) * (4 * N + 12) ≤ CK * (16 * S) := Nat.mul_le_mul (by omega) (by omega)
+        calc (d + 1) * (4 * N + 12) ≤ CK * (16 * S) :=
+              Nat.mul_le_mul (by clear * - hCK_def; omega) (by clear * - hS_def hN_def; omega)
           _ ≤ CK * (16 * S ^ (d + 1)) := Nat.mul_le_mul_left CK (Nat.mul_le_mul_left 16 hS_d1)
           _ = 16 * (CK * S ^ (d + 1)) := Nat.mul_left_comm CK 16 (S ^ (d + 1))
-      omega
+      clear * - h1 h2; omega
     have hm6 := Nat.mul_le_mul hN1_pow hin6
     have hr6 : (2 ^ (d + 1) * S ^ (d + 1)) * (25 * (CK * S ^ (d + 1))) =
         25 * (2 ^ (d + 1) * (CK * S ^ (2 * (d + 1)))) := by
-      rw [show 2 * (d + 1) = (d + 1) + (d + 1) by omega, Nat.pow_add S (d + 1) (d + 1),
+      rw [show 2 * (d + 1) = (d + 1) + (d + 1) by clear * -; omega, Nat.pow_add S (d + 1) (d + 1),
         Nat.mul_left_comm _ 25, Nat.mul_assoc (2 ^ (d + 1)), Nat.mul_left_comm (S ^ (d + 1)) CK]
     rw [hr6] at hm6
     have hsubZ : CK * S ^ (2 * (d + 1)) ≤ Z := by
-      rw [← hZ_def]; exact Nat.mul_le_mul hCK_sq (hS_pow (2 * (d + 1)) (by omega))
+      rw [← hZ_def]; exact Nat.mul_le_mul hCK_sq (hS_pow (2 * (d + 1)) (by clear * - hKi_def; omega))
     have hm6' := Nat.le_trans hm6 (Nat.mul_le_mul_left 25 (Nat.mul_le_mul_left _ hsubZ))
     have hpre6 : 2 * fc_pre + 2 ≤ 4 * (2 ^ (d + 1) * Z) := by
-      have : S ≤ 2 ^ (d + 1) * Z :=
+      have hSZ : S ≤ 2 ^ (d + 1) * Z :=
         (Nat.one_mul S).symm.trans_le (Nat.mul_le_mul h1_pow2 hS_Z)
-      have : 1 ≤ 2 ^ (d + 1) * Z := Nat.mul_le_mul h1_pow2 h1_Z
-      omega
-    omega
+      have h1Z : 1 ≤ 2 ^ (d + 1) * Z := Nat.mul_le_mul h1_pow2 h1_Z
+      clear * - hS_def hSZ h1Z; omega
+    clear * - ht6 hm6' hpre6; omega
   have ht7_Z : t7 ≤ 200 * Z := by
+    clear * - ht7 hN_def hS_def hCK_def hKi_def hS1 hCK1 hSd1_Ki hS_pow hCK_sq hZ_def h1_Z
     have hS_d1 : S ≤ S ^ (d + 1) := nat_le_pow_pos hS1 (Nat.succ_pos d)
     have hS_d2 : S ≤ S ^ (d + 2) := nat_le_pow_pos hS1 (Nat.succ_pos (d + 1))
     have hd_cap : 2 * fc_pre + 2 * (d + 1) * (N + 2) +
@@ -1394,32 +1424,34 @@ private theorem pushPolyUnary_succ_bound
       have p1 : 2 * fc_pre + 2 * (d + 1) * (N + 2) + 1 ≤ 30 * (CK * S ^ (d + 2)) := by
         have q1 : 2 * (d + 1) * (N + 2) ≤ 6 * (CK * S) := by
           calc 2 * (d + 1) * (N + 2) = (d + 1) * (2 * N + 4) := by rw [Nat.mul_comm 2 (d + 1), Nat.mul_assoc, Nat.mul_add]
-            _ ≤ CK * (6 * S) := Nat.mul_le_mul (by omega) (by omega)
+            _ ≤ CK * (6 * S) := Nat.mul_le_mul (by clear * - hCK_def; omega) (by clear * - hS_def hN_def; omega)
             _ = 6 * (CK * S) := Nat.mul_left_comm CK 6 S
         have q2 : 2 * fc_pre + 1 ≤ 4 * (CK * S) := by
-          calc 2 * fc_pre + 1 ≤ 4 * (1 * S) := by omega
+          calc 2 * fc_pre + 1 ≤ 4 * (1 * S) := by clear * - hS_def; omega
             _ ≤ 4 * (CK * S) := Nat.mul_le_mul_left 4 (Nat.mul_le_mul_right S hCK1)
-        calc 2 * fc_pre + 2 * (d + 1) * (N + 2) + 1 ≤ 30 * (CK * S) := by omega
+        calc 2 * fc_pre + 2 * (d + 1) * (N + 2) + 1 ≤ 30 * (CK * S) := by clear * - q1 q2; omega
           _ ≤ 30 * (CK * S ^ (d + 2)) := Nat.mul_le_mul_left 30 (Nat.mul_le_mul_left CK hS_d2)
       have p2 : (N + 2) * (8 * N + 6 * (c * N ^ (d + 1)) + 24) ≤ 120 * (CK * S ^ (d + 2)) := by
         have hb_in : 8 * N + 6 * (c * N ^ (d + 1)) + 24 ≤ 40 * (CK * S ^ (d + 1)) := by
-          have hcb : c * N ^ (d + 1) ≤ CK * S ^ (d + 1) := Nat.mul_le_mul (by omega) hSd1_Ki
+          have hcb : c * N ^ (d + 1) ≤ CK * S ^ (d + 1) :=
+            Nat.mul_le_mul (by clear * - hCK_def; omega) hSd1_Ki
           have h8N : 8 * N + 24 ≤ 32 * (CK * S ^ (d + 1)) := by
-            calc 8 * N + 24 ≤ 32 * (1 * S) := by omega
+            calc 8 * N + 24 ≤ 32 * (1 * S) := by clear * - hS_def hN_def; omega
               _ ≤ 32 * (CK * S ^ (d + 1)) := Nat.mul_le_mul_left 32 (Nat.mul_le_mul hCK1 hS_d1)
-          omega
+          clear * - hcb h8N; omega
         calc (N + 2) * (8 * N + 6 * (c * N ^ (d + 1)) + 24)
-            ≤ (3 * S) * (40 * (CK * S ^ (d + 1))) := Nat.mul_le_mul (by omega) hb_in
+            ≤ (3 * S) * (40 * (CK * S ^ (d + 1))) :=
+              Nat.mul_le_mul (by clear * - hS_def hN_def; omega) hb_in
           _ = 120 * (CK * S ^ (d + 2)) := by
-              rw [show d + 2 = (d + 1) + 1 by omega, Nat.pow_succ S (d + 1), Nat.mul_assoc 3,
+              rw [show d + 2 = (d + 1) + 1 by clear * -; omega, Nat.pow_succ S (d + 1), Nat.mul_assoc 3,
                 Nat.mul_left_comm S 40, Nat.mul_left_comm S CK, ← Nat.mul_assoc 3 40, Nat.mul_comm S]
-      omega
-    have hm7 := Nat.mul_le_mul (show d + 1 ≤ CK by omega) hd_cap
+      clear * - p1 p2; omega
+    have hm7 := Nat.mul_le_mul (show d + 1 ≤ CK by clear * - hCK_def; omega) hd_cap
     rw [Nat.mul_left_comm CK 150, ← Nat.mul_assoc CK CK, ← Nat.pow_two] at hm7
     have hZ7 : CK ^ 2 * S ^ (d + 2) ≤ Z := by
-      rw [← hZ_def]; exact Nat.mul_le_mul_left _ (hS_pow (d + 2) (by omega))
+      rw [← hZ_def]; exact Nat.mul_le_mul_left _ (hS_pow (d + 2) (by clear * - hKi_def; omega))
     have hm7' := Nat.le_trans hm7 (Nat.mul_le_mul_left 150 hZ7)
-    omega
+    clear * - ht7 hm7' h1_Z; omega
   have hZ_2Z : Z ≤ 2 ^ (d + 1) * Z := by
     calc Z = 1 * Z := (Nat.one_mul Z).symm
       _ ≤ 2 ^ (d + 1) * Z := Nat.mul_le_mul_right Z h1_pow2
@@ -1530,13 +1562,7 @@ theorem pushPolyUnaryBlock_exec {p : Program} (c k : Nat)
         | cons a as ih => simp [fieldsCost, ih]; omega
       have hfc_rep : fieldsCost (pre ++ List.replicate (d + 1) u_N) =
           fieldsCost pre + (d + 1) * (N + 2) := by
-        have hrp : ∀ m_r, fieldsCost (List.replicate m_r u_N) = m_r * (N + 2) := by
-          intro m_r; induction m_r with
-          | zero => simp [fieldsCost]
-          | succ m_r ih => simp [List.replicate_succ, fieldsCost, u_N, ih, Nat.succ_mul]; omega
-        have hfa : ∀ a b : List Word, fieldsCost (a ++ b) = fieldsCost a + fieldsCost b := by
-          intro a b; induction a with | nil => simp [fieldsCost] | cons x xs ih => simp [fieldsCost, ih]; omega
-        rw [hfa, hrp]
+        rw [fc_app, fc_replicate]; simp only [u_N, List.length_replicate]
       simp only [List.length_nil, List.length_singleton, max_self, u_N, w_lim,
         List.length_replicate, fieldsCost, hfc_rep] at ht2 ht3 ht4 ht5 ht6 ht7
       exact ⟨_, M7, pushPolyUnary_succ_bound c d src.length (fieldsCost pre)
@@ -1785,9 +1811,9 @@ theorem unpackPairBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
   have hS_cu : S ^ 2 ≤ S ^ 3 := Nat.pow_le_pow_right (by omega) (by decide)
   have h1S3 : 1 ≤ S ^ 3 := Nat.one_le_pow 3 S (by omega)
   unfold unpackPairBlock at h
-  obtain ⟨iHdr, iP0a, iRest1⟩ := h.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-  obtain ⟨iTail, iP0b, iRest2⟩ := iRest1.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-  obtain ⟨iChk, iP0c, iSlice⟩ := iRest2.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
+  obtain ⟨iHdr, iP0a, iRest1⟩ := h.seq2_parts (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
+  obtain ⟨iTail, iP0b, iRest2⟩ := iRest1.seq2_parts (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
+  obtain ⟨iChk, iP0c, iSlice⟩ := iRest2.seq2_parts (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
   have hhdr := headerBlock_exec iHdr z M
   rcases hp : parseUnary z with _ | ⟨n, q⟩
   · simp only [hp] at hhdr
@@ -1830,8 +1856,8 @@ theorem unpackPairBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
         rw [hz_eq, ← hq_split]; simp [pairProof, unary, hx_len]
       simp only [hle, ↓reduceIte, exits2_one] at e3
       rw [entry_of_pos (Nat.add_pos_left (pushFieldIrred_len_pos 3) _)] at e3
-      have jS1 := iSlice.seq_left (Or.inl (by decide))
-      have jS2 := iSlice.seq_right.seq_left (Or.inl (by decide))
+      have jS1 := iSlice.seq_left (Or.inl Nat.zero_lt_two)
+      have jS2 := iSlice.seq_right.seq_left (Or.inl Nat.zero_lt_two)
       have jS3 := iSlice.seq_right.seq_right
       obtain ⟨t4, M4, ht4, e4⟩ := pushFieldIrred_exec [z, List.replicate n true, q] rfl jS1 [] M3
       rw [exits1_app, entry_seq, entry_of_pos (acrossFields1_irred_len_pos 1 takeFromAtUnary)] at e4
@@ -1845,11 +1871,9 @@ theorem unpackPairBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
           obtain ⟨ttk, M5, httk, hextk⟩ := takeFromAtUnary_exec hiTk n q _ M4
           exact ⟨ttk, _, httk, ⟨M5, rfl⟩, hextk⟩)
       have he5_in : encodeFields [z] ++ (encodeFields [List.replicate n true, q, []] ++ blanks M4) =
-          encodeFields [z, List.replicate n true, q, []] ++ blanks M4 := by
-        rw [← List.append_assoc, ← encodeFields_append]; rfl
+          encodeFields [z, List.replicate n true, q, []] ++ blanks M4 := ef_app _ _ _
       have he5_out : encodeFields [z] ++ (encodeFields [List.replicate n true, q, x] ++ blanks M5) =
-          encodeFields [z, List.replicate n true, q, x] ++ blanks M5 := by
-        rw [← List.append_assoc, ← encodeFields_append]; rfl
+          encodeFields [z, List.replicate n true, q, x] ++ blanks M5 := ef_app _ _ _
       rw [he5_in, he5_out, exits1_app, entry_of_pos (passJump_len_pos 1)] at e5
       have e6 := passJump_exec jS3 ([], none, encodeFields [z, List.replicate n true, q, x] ++ blanks M5)
       have ht4_b : t4 ≤ 10 * S ^ 2 := by
@@ -2199,17 +2223,17 @@ theorem checkNPWitnessLenBlock_exec {p : Program} (cw kw : Nat)
       calc S ^ K_e = 1 * S ^ K_e := (Nat.one_mul _).symm
         _ ≤ (cw + 2) ^ 2 * S ^ K_e := Nat.mul_le_mul h1_cw2 le_rfl
     exact Nat.le_trans hm (Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hZ_up))
+  have hS_k1 : S ≤ S ^ (kw + 1) := by
+    calc S = S ^ 1 := (Nat.pow_one S).symm
+      _ ≤ S ^ (kw + 1) := Nat.pow_le_pow_right hS1 (by omega)
+  have h1_cS : S ≤ (cw + 2) * S ^ (kw + 1) := by
+    calc S = 1 * S := (Nat.one_mul S).symm
+      _ ≤ (cw + 2) * S ^ (kw + 1) := Nat.mul_le_mul (by omega) hS_k1
   have ht4_Z : t4 ≤ 20 * Z := by
     simp only [fieldsCost, u_x, u_q, u_W, List.length_replicate,
       List.length_singleton, max_self] at ht4
     have hW_in : 2 * x.length + 2 * (q.length + 2 + (x.length + 2 + (q.length + 2 + 0))) +
         2 * (W + x.length * (1 + 1)) + 3 * (1 + 1) + 16 ≤ 16 * ((cw + 2) * S ^ (kw + 1)) := by
-      have hS_k1 : S ≤ S ^ (kw + 1) := by
-        calc S = S ^ 1 := (Nat.pow_one S).symm
-          _ ≤ S ^ (kw + 1) := Nat.pow_le_pow_right hS1 (by omega)
-      have h1_cS : S ≤ (cw + 2) * S ^ (kw + 1) := by
-        calc S = 1 * S := (Nat.one_mul S).symm
-          _ ≤ (cw + 2) * S ^ (kw + 1) := Nat.mul_le_mul (by omega) hS_k1
       omega
     have hm := Nat.mul_le_mul (show x.length + 1 ≤ S by omega) hW_in
     have hr : S * (16 * ((cw + 2) * S ^ (kw + 1))) = 16 * ((cw + 2) * S ^ (kw + 2)) := by
@@ -2224,12 +2248,6 @@ theorem checkNPWitnessLenBlock_exec {p : Program} (cw kw : Nat)
   have ht5_Z : t5 ≤ 50 * Z := by
     simp only [fieldsCost, u_x, List.length_replicate] at ht5
     have hsum : q.length + (W + x.length) + 2 ≤ 3 * ((cw + 2) * S ^ (kw + 1)) := by
-      have hS_k1 : S ≤ S ^ (kw + 1) := by
-        calc S = S ^ 1 := (Nat.pow_one S).symm
-          _ ≤ S ^ (kw + 1) := Nat.pow_le_pow_right hS1 (by omega)
-      have : S ≤ (cw + 2) * S ^ (kw + 1) := by
-        calc S = 1 * S := (Nat.one_mul S).symm
-          _ ≤ (cw + 2) * S ^ (kw + 1) := Nat.mul_le_mul (by omega) hS_k1
       omega
     have hp := Nat.pow_le_pow_left hsum 2
     have hr : (3 * ((cw + 2) * S ^ (kw + 1))) ^ 2 = 9 * ((cw + 2) ^ 2 * S ^ (2 * kw + 2)) := by
@@ -2267,9 +2285,6 @@ theorem checkNPWitnessLenBlock_exec {p : Program} (cw kw : Nat)
       have ep := passJump_exec jW1.seq_right ([], none, encodeFields [z, u_x, q, x] ++ blanks Mw)
       have htw_Z : tw + 1 ≤ 15 * (8 ^ K_e * Z) := by
         simp only [fieldsCost, u_x, u_q, u_Wx, List.length_replicate] at htw
-        have hS_k1 : S ≤ S ^ (kw + 1) := by
-          calc S = S ^ 1 := (Nat.pow_one S).symm
-            _ ≤ S ^ (kw + 1) := Nat.pow_le_pow_right hS1 (by omega)
         have hZ_w : (cw + 2) * S ^ (kw + 1) ≤ Z :=
           Nat.mul_le_mul (by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_right _ (by omega))
             (hS_pow (kw + 1) (by dsimp only [K_e]; omega))
@@ -2459,16 +2474,16 @@ theorem runNPSimBlock_exec {p : Program} (ct kt e : Nat)
         tf (exits (if ans then 1 else 0), [], none, RF) := by
   dsimp only
   unfold runNPSimBlock at h
-  have j1 := h.seq_left (Or.inl (by decide))
-  have j2 := h.seq_right.seq_left (Or.inl (by decide))
-  have j3 := h.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j8 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j9 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j10 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
+  have j1 := h.seq_left (Or.inl Nat.zero_lt_two)
+  have j2 := h.seq_right.seq_left (Or.inl Nat.zero_lt_two)
+  have j3 := h.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_two)
+  have j4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_two)
+  have j5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_two)
+  have j6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_two)
+  have j7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_two)
+  have j8 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_two)
+  have j9 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_two)
+  have j10 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_two)
   have j11 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right
   set u_x := List.replicate x.length true
   set t_sim := ct * (x.length + 1) ^ kt
@@ -3114,28 +3129,16 @@ private theorem sliceXW_bound_aux (z_len x_len w_len t1 t2 t3 t4 t5 t6 t7 t8 t9 
   rw [Nat.mul_pow] at hp3
   have hlin : t1 + t4 + t6 + t8 + t10 ≤ 80 * S := by
     clear * - ht1 ht4 ht6 ht8 ht10 hx_z hw_z hS_def; omega
-  have h2_b : t2 ≤ 15 * S ^ 2 := by
-    clear * - ht2 hx_z hS_def hS_sq
-    have hm := Nat.mul_le_mul (show z_len + 1 ≤ S by omega)
-      (show 2 * z_len + 2 * (z_len + 2 + (x_len + 2 + 0)) + 2 * (0 + z_len * (1 + 1)) + 3 * (1 + 1) + 16 ≤ 15 * S by omega)
-    rw [mul_left_sq] at hm; omega
-  have h5_b : t5 ≤ 20 * S ^ 2 := by
-    clear * - ht5 hx_z hw_z hS_def hS_sq
-    have hm := Nat.mul_le_mul (show x_len + 1 ≤ S by omega)
-      (show 2 * x_len + 2 * (w_len + 2 + 0) + 2 * (0 + x_len * (1 + 1)) + 3 * (1 + 1) + 16 ≤ 14 * S by omega)
-    rw [mul_left_sq] at hm; omega
-  have h7_b : t7 ≤ 20 * S ^ 2 := by
-    clear * - ht7 hx_z hw_z hS_def hS_sq
-    have hm := Nat.mul_le_mul (show z_len + 1 ≤ S by omega)
-      (show 2 * z_len + 2 * (z_len + 2 + (x_len + 2 + (w_len + 2 + (x_len + 2 + 0)))) +
-          2 * (0 + z_len * (1 + 1)) + 3 * (1 + 1) + 16 ≤ 20 * S by omega)
-    rw [mul_left_sq] at hm; omega
-  have h11_b : t11 ≤ 25 * S ^ 2 := by
-    clear * - ht11 hx_z hw_z hS_def hS_sq
-    have hm := Nat.mul_le_mul (show w_len + 1 ≤ S by omega)
-      (show 2 * w_len + 2 * (x_len + 2 + (z_len + 2 + (x_len + 2 + 0))) +
-          2 * (0 + w_len * (1 + 1)) + 3 * (1 + 1) + 16 ≤ 18 * S by omega)
-    rw [mul_left_sq] at hm; omega
+  have h2_b : t2 ≤ 15 * S ^ 2 :=
+    lin_mul_sq_bound 0 1 15 hS_sq ht2 (by omega) (by clear * - hS_def; omega) (by clear * - hx_z hS_def; omega)
+  have h5_b : t5 ≤ 20 * S ^ 2 :=
+    lin_mul_sq_bound 4 1 16 hS_sq ht5 (by clear * - hS_def; omega) (by clear * - hx_z hS_def; omega)
+      (by clear * - hx_z hw_z hS_def; omega)
+  have h7_b : t7 ≤ 20 * S ^ 2 :=
+    lin_mul_sq_bound 0 1 20 hS_sq ht7 (by omega) (by clear * - hS_def; omega) (by clear * - hx_z hw_z hS_def; omega)
+  have h11_b : t11 ≤ 25 * S ^ 2 :=
+    lin_mul_sq_bound 6 1 19 hS_sq ht11 (by clear * - hx_z hS_def; omega) (by clear * - hw_z hS_def; omega)
+      (by clear * - hx_z hw_z hS_def; omega)
   have h3_b : t3 ≤ 490 * S ^ 3 := by clear * - ht3 hp3 hx_z hS_def hS_3 h1_3; omega
   have h9_b : t9 ≤ 650 * S ^ 3 := by clear * - ht9 hp3 hx_z hw_z hS_def hS_3 h1_3; omega
   clear * - hlin h2_b h5_b h7_b h11_b h3_b h9_b hS_3 hS2_3; omega
@@ -3153,16 +3156,16 @@ theorem sliceXWBlock_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
             w, List.replicate x.length true, z, x, w] ++ blanks M') := by
   dsimp only
   unfold sliceXWBlock at h
-  have j1 := h.seq_left (Or.inl (by decide))
-  have j2 := h.seq_right.seq_left (Or.inl (by decide))
-  have j3 := h.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j8 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j9 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j10 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
+  have j1 := h.seq_left (Or.inl Nat.zero_lt_one)
+  have j2 := h.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j3 := h.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j8 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j9 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j10 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
   have j11 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right
   set z := x ++ w
   set u_z := List.replicate z.length true
@@ -3301,24 +3304,15 @@ private theorem buildPairAfterParse_bound_aux
   rw [Nat.mul_pow] at hp8
   have hlin : t1 + t3 + t5 ≤ 100 * S := by
     clear * - ht1 ht3 ht5 hx_z hw_z hL_z hr_z hpf_z hS_def; omega
-  have h4_b : t4 ≤ 40 * S ^ 2 := by
-    clear * - ht4 hx_z hw_z hL_z hr_z hpf_z hS_def hS_sq
-    have hm := Nat.mul_le_mul (show x_len + 1 ≤ S by omega)
-      (show 2 * x_len + 2 * (w_len + 2 + (x_len + 2 + (z_len + 2 + (x_len + 2 +
-          (w_len + 2 + (L_pf + 2 + (rest_len + 2 + (pf_len + 2 + 0)))))))) +
-          2 * (0 + x_len * (1 + 1)) + 3 * (1 + 1) + 16 ≤ 30 * S by omega)
-    rw [mul_left_sq] at hm; omega
-  have h6_b : t6 ≤ 40 * S ^ 2 := by
-    clear * - ht6 hx_z hw_z hL_z hr_z hpf_z hS_def hS_sq
-    have hm := Nat.mul_le_mul (show x_len + 1 ≤ S by omega)
-      (show 2 * x_len + 2 * (w_len + 2 + (L_pf + 2 + (rest_len + 2 + (pf_len + 2 + 0)))) +
-          2 * ((x_len + 1) + x_len * (1 + 1)) + 3 * (1 + 1) + 16 ≤ 25 * S by omega)
-    rw [mul_left_sq] at hm; omega
-  have h7_b : t7 ≤ 40 * S ^ 2 := by
-    clear * - ht7 hx_z hw_z hL_z hr_z hpf_z hS_def hS_sq
-    have hm := Nat.mul_le_mul (show pf_len + 1 ≤ S by omega)
-      (show 2 * pf_len + 2 * 0 + 2 * ((2 * x_len + 1) + pf_len * (1 + 1)) + 3 * (1 + 1) + 16 ≤ 15 * S by omega)
-    rw [mul_left_sq] at hm; omega
+  have h4_b : t4 ≤ 40 * S ^ 2 :=
+    lin_mul_sq_bound 10 1 30 hS_sq ht4 (by clear * - hS_def; omega) (by clear * - hx_z hS_def; omega)
+      (by clear * - hx_z hw_z hL_z hr_z hpf_z hS_def; omega)
+  have h6_b : t6 ≤ 40 * S ^ 2 :=
+    lin_mul_sq_bound 15 1 25 hS_sq ht6 (by clear * - hx_z hw_z hS_def; omega) (by clear * - hx_z hS_def; omega)
+      (by clear * - hx_z hw_z hL_z hr_z hpf_z hS_def; omega)
+  have h7_b : t7 ≤ 40 * S ^ 2 :=
+    lin_mul_sq_bound 25 1 15 hS_sq ht7 (by clear * - hx_z hw_z hL_z hr_z hS_def; omega) (by clear * - hpf_z hS_def; omega)
+      (by clear * - hx_z hpf_z hS_def; omega)
   have h2_b : t2 ≤ 700 * S ^ 3 := by
     clear * - ht2 hp2 hx_z hw_z hL_z hr_z hS_def hS_3 h1_3; omega
   have h8_b : t8 ≤ 135000 * S ^ 3 := by
@@ -3342,13 +3336,13 @@ theorem buildPairAfterParseBlock_exec {p : Program} {base : Nat} {exits : Fin 1 
         tf (exits 0, [], none, encodeFields [pairProof x pf] ++ blanks M') := by
   dsimp only
   unfold buildPairAfterParseBlock at h
-  have j1 := h.seq_left (Or.inl (by decide))
-  have j2 := h.seq_right.seq_left (Or.inl (by decide))
-  have j3 := h.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
+  have j1 := h.seq_left (Or.inl Nat.zero_lt_one)
+  have j2 := h.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j3 := h.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
   have j8 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right
   set z := x ++ w
   set u_z := List.replicate z.length true
@@ -3368,11 +3362,9 @@ theorem buildPairAfterParseBlock_exec {p : Program} {base : Nat} {exits : Fin 1 
       obtain ⟨ttk, M2, httk, hextk⟩ := takeFromAtUnary_exec hiTk L_pf rest _ M1
       exact ⟨ttk, _, httk, ⟨M2, rfl⟩, hextk⟩)
   have he2_in : encodeFields pre8 ++ (encodeFields [u_L, rest, []] ++ blanks M1) =
-      encodeFields (pre10 ++ [[]]) ++ blanks M1 := by
-    rw [← List.append_assoc, ← encodeFields_append]; rfl
+      encodeFields (pre10 ++ [[]]) ++ blanks M1 := ef_app _ _ _
   have he2_out : encodeFields pre8 ++ (encodeFields [u_L, rest, pf] ++ blanks M2) =
-      encodeFields pre11 ++ blanks M2 := by
-    rw [← List.append_assoc, ← encodeFields_append]; rfl
+      encodeFields pre11 ++ blanks M2 := ef_app _ _ _
   rw [he2_in, he2_out] at e2
   obtain ⟨t3, M3, ht3, e3⟩ := pushFieldIrred_exec pre11 rfl j3 [] M2
   obtain ⟨t4, M4, ht4, e4⟩ :=
@@ -3572,8 +3564,8 @@ theorem npPreprocessBlock_exec {p : Program} {cw : Nat} (hcw : 1 ≤ cw) (kw : N
   unfold npPreprocessBlock at h
   obtain ⟨iFind, _, iAfterFind⟩ := h.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
   have iSl := iAfterFind.seq_left (Or.inl (by decide))
-  obtain ⟨iHdr, iRej1, iAfterHdr⟩ := iAfterFind.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-  obtain ⟨iTail, _, iBuild⟩ := iAfterHdr.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
+  obtain ⟨iHdr, iRej1, iAfterHdr⟩ := iAfterFind.seq_right.seq2_parts (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
+  obtain ⟨iTail, _, iBuild⟩ := iAfterHdr.seq2_parts (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
   obtain ⟨t1, M1, ht1, e1⟩ := findSplitInitAndLoop_exec hcw kw iFind x w hw 0
   change t1 ≤ (findSplitStepCost cw kw + 50) * S ^ K_p at ht1
   rw [exits2_one, entry_of_pos (Nat.add_pos_left sliceXWBlock_len_pos _)] at e1
@@ -3582,12 +3574,16 @@ theorem npPreprocessBlock_exec {p : Program} {cw : Nat} (hcw : 1 ≤ cw) (kw : N
   rw [exits1_app, entry_of_pos (by simp [acrossFields2_irred_len_pos])] at e2
   set pre7 : List Word := [z, List.replicate z.length true, List.replicate x.length true,
     w, List.replicate x.length true, z, x]
+  have hw_z : w.length ≤ z.length := by dsimp only [z]; simp only [List.length_append, Nat.le_add_left]
   have hpre7_fc : fieldsCost pre7 ≤ 9 * S := by
     simp only [pre7, fieldsCost, List.length_replicate]
-    have : x.length ≤ z.length := by dsimp only [z]; simp
-    have : w.length ≤ z.length := by dsimp only [z]; simp
+    have : x.length ≤ z.length := by dsimp only [z]; simp only [List.length_append, Nat.le_add_right]
     dsimp only [S]; omega
-  have hw_z : w.length ≤ z.length := by dsimp only [z]; simp
+  have hS_3 : S ≤ S ^ 3 := by
+    calc S = S ^ 1 := (Nat.pow_one S).symm
+      _ ≤ S ^ 3 := Nat.pow_le_pow_right hS1 (by decide)
+  have hS2_3 : S ^ 2 ≤ S ^ 3 := Nat.pow_le_pow_right hS1 (by decide)
+  have h1_3 : 1 ≤ S ^ 3 := Nat.one_le_pow 3 S hS1
   rcases hp : parseUnary w with _ | ⟨L_pf, rest⟩
   · obtain ⟨t3, R3, ht3, ⟨M3, rfl⟩, e3⟩ := acrossFields2_irred_exec pre7 iHdr
       (L := []) (R := encodeFields [w] ++ blanks M2)
@@ -3601,16 +3597,10 @@ theorem npPreprocessBlock_exec {p : Program} {cw : Nat} (hcw : 1 ≤ cw) (kw : N
         exact ⟨th, _, hth, ⟨M3, rfl⟩, hexh⟩)
     have he3_in : encodeFields pre7 ++ (encodeFields [w] ++ blanks M2) =
         encodeFields [z, List.replicate z.length true, List.replicate x.length true,
-          w, List.replicate x.length true, z, x, w] ++ blanks M2 := by
-      rw [← List.append_assoc, ← encodeFields_append]; rfl
+          w, List.replicate x.length true, z, x, w] ++ blanks M2 := ef_app _ _ _
     rw [he3_in, exits2_zero, entry_of_pos (passJump_len_pos 1)] at e3
     have ht3_b : t3 ≤ 200 * S ^ 3 := by
       have hp2 := Nat.pow_le_pow_left (show w.length + 10 ≤ S by dsimp only [S]; omega) 2
-      have hS_3 : S ≤ S ^ 3 := by
-        calc S = S ^ 1 := (Nat.pow_one S).symm
-          _ ≤ S ^ 3 := Nat.pow_le_pow_right hS1 (by decide)
-      have hS2_3 : S ^ 2 ≤ S ^ 3 := Nat.pow_le_pow_right hS1 (by decide)
-      have h1_3 : 1 ≤ S ^ 3 := Nat.one_le_pow 3 S hS1
       omega
     have ht_all : (t1 + (t2 + (t3 + 1))) + 3 ≤ npPreprocessCost cw kw * (z.length + 1) ^ K_p := by
       have h1 : (t1 + (t2 + (t3 + 1))) + 3 ≤ (findSplitStepCost cw kw + 150000) * S ^ K_p := by
@@ -3634,8 +3624,7 @@ theorem npPreprocessBlock_exec {p : Program} {cw : Nat} (hcw : 1 ≤ cw) (kw : N
         exact ⟨th, _, hth, ⟨M3, rfl⟩, hexh⟩)
     have he3_in : encodeFields pre7 ++ (encodeFields [w] ++ blanks M2) =
         encodeFields [z, List.replicate z.length true, List.replicate x.length true,
-          w, List.replicate x.length true, z, x, w] ++ blanks M2 := by
-      rw [← List.append_assoc, ← encodeFields_append]; rfl
+          w, List.replicate x.length true, z, x, w] ++ blanks M2 := ef_app _ _ _
     rw [he3_in, exits2_one, entry_of_pos (by simp [acrossFields2_irred_len_pos])] at e3
     obtain ⟨t4, R4, ht4, ⟨M4, rfl⟩, e4⟩ := acrossFields2_irred_exec pre7 iTail
       (L := []) (R := encodeFields [w, List.replicate L_pf true] ++ blanks M3)
@@ -3650,24 +3639,18 @@ theorem npPreprocessBlock_exec {p : Program} {cw : Nat} (hcw : 1 ≤ cw) (kw : N
         exact ⟨ttl, _, httl, ⟨M4, rfl⟩, hextl⟩)
     have he4_out : encodeFields pre7 ++ (encodeFields [w, List.replicate L_pf true, rest] ++ blanks M4) =
         encodeFields [z, List.replicate z.length true, List.replicate x.length true,
-          w, List.replicate x.length true, z, x, w, List.replicate L_pf true, rest] ++ blanks M4 := by
-      rw [← List.append_assoc, ← encodeFields_append]; rfl
+          w, List.replicate x.length true, z, x, w, List.replicate L_pf true, rest] ++ blanks M4 := ef_app _ _ _
     rw [he4_out, exits2_one, entry_of_pos (Nat.add_pos_left buildPairAfterParseBlock_len_pos _)] at e4
     obtain ⟨t5, M5, ht5, e5⟩ :=
-      buildPairAfterParseBlock_exec (iBuild.seq_left (Or.inl (by decide))) x w rest L_pf hw_eq M4
+      buildPairAfterParseBlock_exec (iBuild.seq_left (Or.inl Nat.zero_lt_two)) x w rest L_pf hw_eq M4
     change t5 ≤ 140000 * S ^ 3 at ht5
     rw [exits1_app, entry_of_pos (passJump_len_pos 0)] at e5
     have e6 := passJump_exec iBuild.seq_right ([], none, encodeFields [pairProof x (rest.take L_pf)] ++ blanks M5)
     have ht34_b : t3 + t4 ≤ 500 * S ^ 3 := by
-      have hL_w : L_pf ≤ w.length := by rw [hw_eq]; simp
+      have hL_w : L_pf ≤ w.length := by rw [hw_eq]; simp only [List.length_append, List.length_replicate, List.length_cons]; omega
       have hp3 := Nat.pow_le_pow_left (show w.length + 10 ≤ S by dsimp only [S]; omega) 2
       have hp4 := Nat.pow_le_pow_left (show w.length + (L_pf + 2 + 0) + 10 ≤ 2 * S by dsimp only [S]; omega) 2
       rw [Nat.mul_pow] at hp4
-      have hS_3 : S ≤ S ^ 3 := by
-        calc S = S ^ 1 := (Nat.pow_one S).symm
-          _ ≤ S ^ 3 := Nat.pow_le_pow_right hS1 (by decide)
-      have hS2_3 : S ^ 2 ≤ S ^ 3 := Nat.pow_le_pow_right hS1 (by decide)
-      have h1_3 : 1 ≤ S ^ 3 := Nat.one_le_pow 3 S hS1
       omega
     have ht_all : (t1 + (t2 + (t3 + (t4 + (t5 + 1))))) + 3 ≤
         npPreprocessCost cw kw * (z.length + 1) ^ K_p := by
@@ -4349,34 +4332,25 @@ private theorem satNPBlock_bound_aux {z_len x_len w_len n t1 t2 t3 t4 t5 t6 t7 t
   have h1_7 : 1 ≤ S ^ 7 := Nat.one_le_pow 7 S hS1
   have hlin : t3 + t6 + t8 + t10 + t12 ≤ 200 * S := by
     clear * - hx_z hw_z hn_x hS_def ht3 ht6 ht8 ht10 ht12 hS1; omega
-  have h4_b : t4 ≤ 35 * S ^ 2 := by
-    clear * - ht4 hx_z hw_z hS_def hS1 hS_sq
-    have hm := Nat.mul_le_mul (show x_len + 1 ≤ S by omega)
-      (show 2 * x_len + 2 * (w_len + 2 + 0) + 2 * (0 + x_len * (1 + 1)) + 3 * (1 + 1) + 16 ≤ 15 * S by omega)
-    rw [mul_left_sq] at hm; omega
+  have h4_b : t4 ≤ 35 * S ^ 2 :=
+    lin_mul_sq_bound 20 1 15 hS_sq ht4 (by clear * - hx_z hw_z hS_def; omega)
+      (by clear * - hx_z hS_def; omega) (by clear * - hx_z hw_z hS_def; omega)
   have h5_b : t5 ≤ 80 * S ^ 2 := by
     clear * - ht5 hx_z hw_z hS_def hS_sq
     have hp := Nat.pow_le_pow_left (show x_len + 10 ≤ S by omega) 2; omega
-  have h7_b : t7 ≤ 40 * S ^ 2 := by
-    clear * - ht7 hx_z hw_z hn_x hS_def hS_sq
-    have hm := Nat.mul_le_mul (show w_len + 1 ≤ S by omega)
-      (show 2 * w_len + 2 * (x_len + 2 + (n + 2 + 0)) + 2 * (0 + w_len * (1 + 1)) + 3 * (1 + 1) + 16 ≤ 20 * S by omega)
-    rw [mul_left_sq] at hm; omega
+  have h7_b : t7 ≤ 40 * S ^ 2 :=
+    lin_mul_sq_bound 20 1 20 hS_sq ht7 (by clear * - hx_z hw_z hS_def; omega)
+      (by clear * - hw_z hS_def; omega) (by clear * - hx_z hw_z hn_x hS_def; omega)
   have h9_b : t9 ≤ 700 * S ^ 3 := by
     clear * - ht9 hx_z hw_z hn_x hS_def hS_sq hS2_3
     have hp := Nat.pow_le_pow_left (show n + w_len + 10 ≤ 2 * S by omega) 3
     rw [Nat.mul_pow] at hp; omega
-  have h11_b : t11 ≤ 50 * S ^ 2 := by
-    clear * - ht11 hx_z hw_z hn_x hS_def hS_sq
-    have hm := Nat.mul_le_mul (show x_len + 1 ≤ S by omega)
-      (show 2 * x_len + 2 * (w_len + 2 + (x_len + 2 + (n + 2 + (w_len + 2 + (n + 2 + 0))))) +
-          2 * (0 + x_len * (1 + 1)) + 3 * (1 + 1) + 16 ≤ 30 * S by omega)
-    rw [mul_left_sq] at hm; omega
-  have h13_b : t13 ≤ 50 * S ^ 2 := by
-    clear * - ht13 hx_z hw_z hn_x hS_def hS_sq
-    have hm := Nat.mul_le_mul (show n + 1 ≤ S by omega)
-      (show 2 * n + 2 * (x_len + 2 + 0) + 2 * (0 + n * (1 + 1)) + 3 * (1 + 1) + 16 ≤ 15 * S by omega)
-    rw [mul_left_sq] at hm; omega
+  have h11_b : t11 ≤ 50 * S ^ 2 :=
+    lin_mul_sq_bound 20 1 30 hS_sq ht11 (by clear * - hx_z hw_z hS_def; omega)
+      (by clear * - hx_z hS_def; omega) (by clear * - hx_z hw_z hn_x hS_def; omega)
+  have h13_b : t13 ≤ 50 * S ^ 2 :=
+    lin_mul_sq_bound 35 1 15 hS_sq ht13 (by clear * - hx_z hw_z hn_x hS_def; omega)
+      (by clear * - hx_z hn_x hS_def; omega) (by clear * - hx_z hn_x hS_def; omega)
   have h14_b : t14 ≤ 4100 * S ^ 3 := by
     clear * - ht14 hx_z hw_z hn_x hS_def hS_sq hS2_3
     have hp := Nat.pow_le_pow_left (show x_len + 0 + n + 10 ≤ 2 * S by omega) 3
@@ -4385,8 +4359,14 @@ private theorem satNPBlock_bound_aux {z_len x_len w_len n t1 t2 t3 t4 t5 t6 t7 t
       (findSplitStepCost 1 1 + 30000) * S ^ 7 := by
     rw [show 2 * 1 + 5 = 7 by decide, Nat.add_mul] at ht1
     rw [Nat.add_mul]
-    have := Nat.mul_le_mul_left 29950 hS3_7
-    clear * - hlin h4_b h5_b h7_b h9_b h11_b h13_b h14_b ht1 ht2 hS_sq hS2_3 hS3_7 h1_7 this; omega
+    have hlin' := Nat.le_trans hlin (Nat.mul_le_mul_left 200 (Nat.le_trans hS_sq hS2_3))
+    have hsq3 : 255 * S ^ 2 ≤ 255 * S ^ 3 := Nat.mul_le_mul_left 255 hS2_3
+    have hsum3 : t2 + t3 + t4 + t5 + t6 + t7 + t8 + t9 + t10 + t11 + t12 + t13 + t14 + 3 ≤ 7000 * S ^ 3 := by
+      clear * - hlin' h4_b h5_b h7_b h9_b h11_b h13_b h14_b ht2 hsq3 h1_7 hS3_7 hS1
+      have h1_3 : 1 ≤ S ^ 3 := Nat.one_le_pow 3 S hS1
+      omega
+    have h_rem := Nat.le_trans hsum3 (Nat.mul_le_mul_left 7000 hS3_7)
+    clear * - ht1 h_rem; omega
   have hp7 := Nat.pow_le_pow_left (show S ≤ 10 * (z_len + 1) by clear * - hS_def; omega) 7
   rw [Nat.mul_pow] at hp7
   have hm := Nat.mul_le_mul_left (findSplitStepCost 1 1 + 30000) hp7
@@ -4523,11 +4503,9 @@ theorem satNPBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
         obtain ⟨_, th, M5, hth, hexh⟩ := hh
         exact ⟨th, _, hth, ⟨M5, rfl⟩, hexh⟩)
     have he5_in : encodeFields pre8 ++ (encodeFields [xs] ++ blanks M4) =
-        encodeFields (pre8 ++ [xs]) ++ blanks M4 := by
-      rw [← List.append_assoc, ← encodeFields_append]
+        encodeFields (pre8 ++ [xs]) ++ blanks M4 := ef_app _ _ _
     have he5_out : encodeFields pre8 ++ (encodeFields [xs, u_n] ++ blanks M5) =
-        encodeFields (pre8 ++ [xs, u_n]) ++ blanks M5 := by
-      rw [← List.append_assoc, ← encodeFields_append]
+        encodeFields (pre8 ++ [xs, u_n]) ++ blanks M5 := ef_app _ _ _
     rw [he5_in, he5_out, exits2_one, entry_seq, entry_of_pos (pushFieldIrred_len_pos 10)] at e5
     obtain ⟨t6, M6, ht6, e6⟩ := pushFieldIrred_exec (pre8 ++ [xs, u_n]) rfl iP10 [] M5
     rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos 7 2 _)] at e6
@@ -4555,11 +4533,9 @@ theorem satNPBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
         obtain ⟨ttk, M9, httk, hextk⟩ := takeFromAtUnary_exec hiTk n w _ M8
         exact ⟨ttk, _, httk, ⟨M9, rfl⟩, hextk⟩)
     have he9_in : encodeFields (pre8 ++ [xs]) ++ (encodeFields [u_n, w, []] ++ blanks M8) =
-        encodeFields (pre8 ++ [xs, u_n, w, []]) ++ blanks M8 := by
-      rw [← List.append_assoc, ← encodeFields_append]; rfl
+        encodeFields (pre8 ++ [xs, u_n, w, []]) ++ blanks M8 := ef_app _ _ _
     have he9_out : encodeFields (pre8 ++ [xs]) ++ (encodeFields [u_n, w, a_word] ++ blanks M9) =
-        encodeFields (pre8 ++ [xs, u_n, w, a_word]) ++ blanks M9 := by
-      rw [← List.append_assoc, ← encodeFields_append]; rfl
+        encodeFields (pre8 ++ [xs, u_n, w, a_word]) ++ blanks M9 := ef_app _ _ _
     rw [he9_in, he9_out, exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos 12)] at e9
     obtain ⟨t10, M10, ht10, e10⟩ := pushFieldIrred_exec (pre8 ++ [xs, u_n, w, a_word]) rfl iP12 [] M9
     rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos 6 5 _)] at e10
@@ -4605,8 +4581,7 @@ theorem satNPBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
         simp only [hxs_aw, fieldsCost, List.nil_append] at htv hexv
         exact ⟨tv, _, htv, ⟨Mv, rfl⟩, hexv⟩)
     have he14_in : encodeFields (pre8 ++ [xs, u_n, w, a_word]) ++ (encodeFields [xs, a_word] ++ blanks M13) =
-        encodeFields (pre8 ++ [xs, u_n, w, a_word, xs, a_word]) ++ blanks M13 := by
-      rw [← List.append_assoc, ← encodeFields_append]; rfl
+        encodeFields (pre8 ++ [xs, u_n, w, a_word, xs, a_word]) ++ blanks M13 := ef_app _ _ _
     rw [he14_in] at e14
     dsimp only [pre8, u_n] at ht3 ht4 ht5 ht6 ht7 ht8 ht9 ht10 ht11 ht12 ht13 ht14
     simp only [fieldsCost, ha_len, List.append_assoc, List.cons_append, List.nil_append,
@@ -4862,16 +4837,16 @@ theorem reduceBuildPairAfterParse_exec {f : Word → Word} {B : Block 1} {c_f k_
         tf (exits 0, [], none, encodeFields [pairProof (f x) pf] ++ blanks M') := by
   dsimp only
   unfold reduceBuildPairAfterParse at h
-  have j1 := h.seq_left (Or.inl (by decide))
-  have j2 := h.seq_right.seq_left (Or.inl (by decide))
-  have j3 := h.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j8 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j9 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j10 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
+  have j1 := h.seq_left (Or.inl Nat.zero_lt_one)
+  have j2 := h.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j3 := h.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j8 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j9 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j10 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
   have j11 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right
   set z := x ++ w
   set u_z := List.replicate z.length true
@@ -4892,11 +4867,9 @@ theorem reduceBuildPairAfterParse_exec {f : Word → Word} {B : Block 1} {c_f k_
       obtain ⟨ttk, M2, httk, hextk⟩ := takeFromAtUnary_exec hiTk L_pf rest _ M1
       exact ⟨ttk, _, httk, ⟨M2, rfl⟩, hextk⟩)
   have he2_in : encodeFields pre8 ++ (encodeFields [u_L, rest, []] ++ blanks M1) =
-      encodeFields (pre10 ++ [[]]) ++ blanks M1 := by
-    rw [← List.append_assoc, ← encodeFields_append]; rfl
+      encodeFields (pre10 ++ [[]]) ++ blanks M1 := ef_app _ _ _
   have he2_out : encodeFields pre8 ++ (encodeFields [u_L, rest, pf] ++ blanks M2) =
-      encodeFields pre11 ++ blanks M2 := by
-    rw [← List.append_assoc, ← encodeFields_append]; rfl
+      encodeFields pre11 ++ blanks M2 := ef_app _ _ _
   rw [he2_in, he2_out] at e2
   obtain ⟨t3, M3, ht3, e3⟩ := pushFieldIrred_exec pre11 rfl j3 [] M2
   obtain ⟨t4, M4, ht4, e4⟩ :=
@@ -4914,11 +4887,9 @@ theorem reduceBuildPairAfterParse_exec {f : Word → Word} {B : Block 1} {c_f k_
       obtain ⟨tb, Mb, htb, hexb⟩ := hB (leftStack pre11 []) M4 hiB x
       exact ⟨tb, _, htb, ⟨Mb, rfl⟩, hexb⟩)
   have he5_in : encodeFields pre11 ++ (encodeFields [x] ++ blanks M4) =
-      encodeFields (pre11 ++ [x]) ++ blanks M4 := by
-    rw [← List.append_assoc, ← encodeFields_append]
+      encodeFields (pre11 ++ [x]) ++ blanks M4 := ef_app _ _ _
   have he5_out : encodeFields pre11 ++ (encodeFields [f x] ++ blanks M5) =
-      encodeFields pre12 ++ blanks M5 := by
-    rw [← List.append_assoc, ← encodeFields_append]; rfl
+      encodeFields pre12 ++ blanks M5 := ef_app _ _ _
   rw [he5_in, he5_out] at e5
   obtain ⟨t6, M6, ht6, e6⟩ := pushFieldIrred_exec pre12 rfl j6 [] M5
   obtain ⟨t7, M7, ht7, e7⟩ :=
@@ -5141,8 +5112,7 @@ theorem reducePreprocessBlock_exec {f : Word → Word} {B : Block 1} {c_f k_f : 
         exact ⟨th, _, hth, ⟨M3, rfl⟩, hexh⟩)
     have he3_in : encodeFields pre7 ++ (encodeFields [w] ++ blanks M2) =
         encodeFields [z, List.replicate z.length true, List.replicate x.length true,
-          w, List.replicate x.length true, z, x, w] ++ blanks M2 := by
-      rw [← List.append_assoc, ← encodeFields_append]; rfl
+          w, List.replicate x.length true, z, x, w] ++ blanks M2 := ef_app _ _ _
     rw [he3_in, exits2_one, entry_of_pos (by simp [acrossFields2_irred_len_pos])] at e3
     obtain ⟨t4, R4, ht4, ⟨M4, rfl⟩, e4⟩ := acrossFields2_irred_exec pre7 iTail
       (L := []) (R := encodeFields [w, List.replicate L_pf true] ++ blanks M3)
@@ -5157,11 +5127,10 @@ theorem reducePreprocessBlock_exec {f : Word → Word} {B : Block 1} {c_f k_f : 
         exact ⟨ttl, _, httl, ⟨M4, rfl⟩, hextl⟩)
     have he4_out : encodeFields pre7 ++ (encodeFields [w, List.replicate L_pf true, rest] ++ blanks M4) =
         encodeFields [z, List.replicate z.length true, List.replicate x.length true,
-          w, List.replicate x.length true, z, x, w, List.replicate L_pf true, rest] ++ blanks M4 := by
-      rw [← List.append_assoc, ← encodeFields_append]; rfl
+          w, List.replicate x.length true, z, x, w, List.replicate L_pf true, rest] ++ blanks M4 := ef_app _ _ _
     rw [he4_out, exits2_one, entry_of_pos (Nat.add_pos_left (reduceBuildPairAfterParse_len_pos B) _)] at e4
     obtain ⟨t5, M5, ht5, e5⟩ :=
-      reduceBuildPairAfterParse_exec hBpos hB (iBuild.seq_left (Or.inl (by decide))) x w rest L_pf hw_eq M4
+      reduceBuildPairAfterParse_exec hBpos hB (iBuild.seq_left (Or.inl Nat.zero_lt_two)) x w rest L_pf hw_eq M4
     change t5 ≤ (c_f + 350000) * S_f ^ K_b at ht5
     rw [exits1_app, entry_of_pos (passJump_len_pos 0)] at e5
     have e6 := passJump_exec iBuild.seq_right
@@ -5192,14 +5161,10 @@ theorem reducePreprocessBlock_exec {f : Word → Word} {B : Block 1} {c_f k_f : 
     have hsum_K : (t1 + t2 + t3 + t4 + 4) + t5 ≤
         (findSplitStepCost cw kw + c_f + 400000) * (c_f + 2) ^ K_b * S ^ K_r := by
       have hadd := Nat.add_le_add h1234_b ht5_b
-      have hcoeff : findSplitStepCost cw kw + 2050 + (c_f + 350000) ≤
-          findSplitStepCost cw kw + c_f + 400000 := by omega
-      have hrw : (findSplitStepCost cw kw + 2050) * (c_f + 2) ^ K_b * S ^ K_r +
-            (c_f + 350000) * (c_f + 2) ^ K_b * S ^ K_r =
-          (findSplitStepCost cw kw + 2050 + (c_f + 350000)) * (c_f + 2) ^ K_b * S ^ K_r := by
-        rw [← Nat.add_mul, ← Nat.add_mul]
-      rw [hrw] at hadd
-      exact Nat.le_trans hadd (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ hcoeff))
+      rw [← Nat.add_mul, ← Nat.add_mul] at hadd
+      exact Nat.le_trans hadd (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _
+        (show findSplitStepCost cw kw + 2050 + (c_f + 350000) ≤
+          findSplitStepCost cw kw + c_f + 400000 by omega)))
     have ht_all : (t1 + (t2 + (t3 + (t4 + (t5 + 1))))) + 3 ≤
         reducePreprocessCost cw kw c_f k_f * (z.length + 1) ^ K_r := by
       have hsub : (t1 + (t2 + (t3 + (t4 + (t5 + 1))))) + 3 = (t1 + t2 + t3 + t4 + 4) + t5 := by omega
@@ -5909,43 +5874,25 @@ private theorem ttSetupBuild_bound_aux {z_len x_len pf_len n
   have h1_3 : 1 ≤ S ^ 3 := Nat.one_le_pow 3 S hS1
   have hlin : t1 + t3 + t6 + t7 + t8 + t10 + t12 ≤ 400 * S := by
     clear * - hx_z hpf_z hn_x hS_def ht1 ht3 ht6 ht7 ht8 ht10 ht12 hS1; omega
-  have ht2_b : t2 ≤ 50 * S ^ 2 := by
-    clear * - ht2 hx_z hpf_z hn_x hS_def hS_sq
-    have hm := Nat.mul_le_mul (show x_len + 1 ≤ S by omega)
-      (show 2 * x_len + 2 * (x_len + pf_len + 2 + (x_len + 2 + (x_len + 2 + (n + 2 + 0)))) +
-          2 * (0 + x_len * (1 + 1)) + 3 * (1 + 1) + 16 ≤ 30 * S by omega)
-    rw [mul_left_sq] at hm; omega
-  have ht4_b : t4 ≤ 120 * S ^ 2 := by
-    clear * - ht4 hx_z hpf_z hn_x hS_def hS_sq
-    have hm := Nat.mul_le_mul (show x_len + pf_len + 1 ≤ 2 * S by omega)
-      (show 2 * (x_len + pf_len) + 2 * (x_len + 2 + (x_len + 2 + (n + 2 + (x_len + 2 + 0)))) +
-          2 * (0 + (x_len + pf_len) * (1 + 1)) + 3 * (1 + 1) + 16 ≤ 40 * S by omega)
-    rw [Nat.mul_assoc, mul_left_sq, ← Nat.mul_assoc] at hm; omega
+  have ht2_b : t2 ≤ 50 * S ^ 2 :=
+    lin_mul_sq_bound 20 1 30 hS_sq ht2 (by clear * - hS_def; omega) (by clear * - hx_z hS_def; omega) (by clear * - hx_z hpf_z hn_x hS_def; omega)
+  have ht4_b : t4 ≤ 120 * S ^ 2 :=
+    lin_mul_sq_bound 40 2 40 hS_sq ht4 (by clear * - hx_z hS_def; omega) (by clear * - hx_z hpf_z hS_def; omega) (by clear * - hx_z hpf_z hn_x hS_def; omega)
   have ht5_b : t5 ≤ 1700 * S ^ 3 := by
     clear * - ht5 hx_z hpf_z hn_x hS_def hS_sq hS2_3
     have hp := Nat.pow_le_pow_left (show x_len + (x_len + pf_len) + 10 ≤ 3 * S by omega) 3
     have hmul := Nat.le_trans (Nat.mul_le_mul_left 60 hp)
       (show 60 * (3 * S) ^ 3 = 1620 * S ^ 3 from mul_pow_const 60 3 S 3).le
     omega
-  have ht9_b : t9 ≤ 50 * S ^ 2 := by
-    clear * - ht9 hx_z hpf_z hn_x hS_def hS_sq
-    have hm := Nat.mul_le_mul (show x_len + 1 ≤ S by omega)
-      (show 2 * x_len + 2 * (x_len + 2 + (n + 2 + (x_len + 2 + (pf_len + 2 + (1 + 2 + 0))))) +
-          2 * (0 + x_len * (1 + 1)) + 3 * (1 + 1) + 16 ≤ 30 * S by omega)
-    rw [mul_left_sq] at hm; omega
-  have ht11_b : t11 ≤ 50 * S ^ 2 := by
-    clear * - ht11 hx_z hpf_z hn_x hS_def hS_sq
-    have hm := Nat.mul_le_mul (show pf_len + 1 ≤ S by omega)
-      (show 2 * pf_len + 2 * (1 + 2 + (x_len + 2 + 0)) + 2 * (0 + pf_len * (1 + 1)) +
-          3 * (1 + 1) + 16 ≤ 30 * S by omega)
-    rw [mul_left_sq] at hm; omega
-  have ht13_b : t13 ≤ 50 * S ^ 2 := by
-    clear * - ht13 hx_z hpf_z hn_x hS_def hS_sq
-    have hm := Nat.mul_le_mul (show n + 1 ≤ S by omega)
-      (show 2 * n + 2 * (x_len + 2 + (pf_len + 2 + (1 + 2 + (x_len + 2 + (pf_len + 2 + 0))))) +
-          2 * (0 + n * (1 + 1)) + 3 * (1 + 1) + 16 ≤ 30 * S by omega)
-    rw [mul_left_sq] at hm; omega
-  clear * - hlin ht2_b ht4_b ht5_b ht9_b ht11_b ht13_b hS_sq hS2_3; omega
+  have ht9_b : t9 ≤ 50 * S ^ 2 :=
+    lin_mul_sq_bound 20 1 30 hS_sq ht9 (by clear * - hx_z hpf_z hS_def; omega) (by clear * - hx_z hS_def; omega) (by clear * - hx_z hpf_z hn_x hS_def; omega)
+  have ht11_b : t11 ≤ 50 * S ^ 2 :=
+    lin_mul_sq_bound 20 1 30 hS_sq ht11 (by clear * - hx_z hpf_z hn_x hS_def; omega) (by clear * - hpf_z hS_def; omega) (by clear * - hx_z hpf_z hn_x hS_def; omega)
+  have ht13_b : t13 ≤ 50 * S ^ 2 :=
+    lin_mul_sq_bound 20 1 30 hS_sq ht13 (by clear * - hx_z hpf_z hn_x hS_def; omega) (by clear * - hx_z hn_x hS_def; omega) (by clear * - hx_z hpf_z hn_x hS_def; omega)
+  have hlin' := Nat.le_trans hlin (Nat.mul_le_mul_left 400 (Nat.le_trans hS_sq hS2_3))
+  have hsq3 : 320 * S ^ 2 ≤ 320 * S ^ 3 := Nat.mul_le_mul_left 320 hS2_3
+  clear * - hlin' ht2_b ht4_b ht5_b ht9_b ht11_b ht13_b hsq3; omega
 
 theorem ttSetupBuild_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed ttSetupBuild p base exits)
@@ -5960,18 +5907,18 @@ theorem ttSetupBuild_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
         (exits 0, [], none, encodeFields (pre8 ++ [[true], x, List.replicate pf.length true, u_n]) ++ blanks M') := by
   dsimp only
   unfold ttSetupBuild at h
-  have j1 := h.seq_left (Or.inl (by decide))
-  have j2 := h.seq_right.seq_left (Or.inl (by decide))
-  have j3 := h.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j8 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j9 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j10 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j11 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have j12 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
+  have j1 := h.seq_left (Or.inl Nat.zero_lt_one)
+  have j2 := h.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j3 := h.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j8 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j9 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j10 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j11 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have j12 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
   have j13 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right
   set u_x := List.replicate x.length true
   set u_n := List.replicate n true
@@ -5999,7 +5946,7 @@ theorem ttSetupBuild_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
       obtain ⟨td, Md, htd, hexd⟩ := dropSelfAtUnary_exec hiD x.length (x ++ pf) (leftStack pre6 []) M4
       rw [List.drop_left] at hexd
       exact ⟨td, _, htd, ⟨Md, rfl⟩, hexd⟩)
-  rw [← List.append_assoc, ← encodeFields_append, ← List.append_assoc, ← encodeFields_append] at e5
+  rw [ef_app, ef_app] at e5
   obtain ⟨t6, M6, ht6, e6⟩ := pushFieldIrred_exec pre8 rfl j6 [] M5
   obtain ⟨t7, M7, ht7, e7⟩ := appendConstIrred_exec pre8 [] [true] rfl j7 [] M6
   simp only [List.nil_append] at e7
@@ -6143,7 +6090,7 @@ theorem ttSetupBlock_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
           obtain ⟨th, M4, hth, hexh⟩ := hh
           exact ⟨th, _, hth, ⟨M4, rfl⟩, hexh⟩)
       have he4_in : encodeFields pre4 ++ (encodeFields [x] ++ blanks M3) =
-          encodeFields (pre4 ++ [x]) ++ blanks M3 := by rw [← List.append_assoc, ← encodeFields_append]
+          encodeFields (pre4 ++ [x]) ++ blanks M3 := ef_app _ _ _
       rw [he4_in, exits2_zero, entry_of_pos (passJump_len_pos 1)] at e4
       have htot : t1 + (t2 + (t3 + (t4 + 1))) ≤ 4000 * (z.length + 10) ^ 3 := by
         dsimp only [pre4, u_x] at ht2 ht3 ht4
@@ -6189,10 +6136,9 @@ theorem ttSetupBlock_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
           obtain ⟨_, th, M4, hth, hexh⟩ := hh
           exact ⟨th, _, hth, ⟨M4, rfl⟩, hexh⟩)
       have he4_in : encodeFields pre4 ++ (encodeFields [x] ++ blanks M3) =
-          encodeFields (pre4 ++ [x]) ++ blanks M3 := by rw [← List.append_assoc, ← encodeFields_append]
+          encodeFields (pre4 ++ [x]) ++ blanks M3 := ef_app _ _ _
       have he4_out : encodeFields pre4 ++ (encodeFields [x, u_n] ++ blanks M4) =
-          encodeFields (pre4 ++ [x, u_n]) ++ blanks M4 := by
-        rw [← List.append_assoc, ← encodeFields_append]
+          encodeFields (pre4 ++ [x, u_n]) ++ blanks M4 := ef_app _ _ _
       rw [he4_in, he4_out, exits2_one, entry_seq, entry_of_pos ttSetupBuild_len_pos] at e4
       obtain ⟨t5, M5, ht5, e5⟩ := ttSetupBuild_exec iBuild z x pf n hx_z hpf_z hn_x M4
       rw [exits1_app, entry_of_pos (passJump_len_pos 2)] at e5
@@ -6229,15 +6175,6 @@ private theorem ttLoop_step_bound {S t1 t2 t3 t4 : Nat} (hS1 : 1 ≤ S) (hS_sq :
   have h1_3 : 1 ≤ S ^ 3 := Nat.one_le_pow 3 S hS1
   rw [Nat.mul_pow] at h1
   omega
-
-private theorem ef_app (a b : List Word) (M : Nat) :
-    encodeFields a ++ (encodeFields b ++ blanks M) = encodeFields (a ++ b) ++ blanks M := by
-  rw [← List.append_assoc, ← encodeFields_append]
-
-private theorem fc_app (a b : List Word) : fieldsCost (a ++ b) = fieldsCost a + fieldsCost b := by
-  induction a with
-  | nil => simp [fieldsCost]
-  | cons _ _ ih => simp [fieldsCost, ih, Nat.add_assoc]
 
 private theorem ttLoop_fc8 {z x pf : Word} {n : Nat}
     (hx : x.length ≤ z.length) (hpf : pf.length ≤ z.length) (hn : n ≤ x.length) :
@@ -6282,7 +6219,7 @@ private theorem ttLoop_har {x body : Word} {n ar : Nat} {f : Formula ar}
   rw [hx_u, hf_u] at hpu
   exact (Prod.mk.inj (Option.some.inj hpu)).1.symm
 
-private theorem ttLoop_exec_core {p : Program} {base : Nat} {exits : Fin 1 → Nat}
+private theorem ttLoop_step {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (Block.loop ttLoopBody) p base exits)
     (z x pf body a_cur pf_tally : Word) (n : Nat)
     (hz_eq : z = pairProof x pf)
@@ -6292,8 +6229,8 @@ private theorem ttLoop_exec_core {p : Program} {base : Nat} {exits : Fin 1 → N
     (k_cnt : Nat) (hcnt : pf_tally.countP id = k_cnt) (M : Nat) :
     let pre8 : List Word := [z, List.replicate x.length true, x ++ pf, x, x, List.replicate n true,
       List.replicate x.length true, pf]
-    ∃ b_out pf_out a_out M' t,
-      t ≤ (k_cnt + 1) * (15000 * (z.length + 10) ^ 3) ∧
+    (∃ b_out pf_out a_out M' t,
+      t ≤ 15000 * (z.length + 10) ^ 3 ∧
       Executes (step p)
         (base, [], none, encodeFields (pre8 ++ [[true], x, pf_tally, a_cur]) ++ blanks M)
         t (exits 0, [], none, encodeFields (pre8 ++ [[b_out], x, pf_out, a_out]) ++ blanks M') ∧
@@ -6306,7 +6243,21 @@ private theorem ttLoop_exec_core {p : Program} {base : Nat} {exits : Fin 1 → N
         | none => b_out = true
         | some ⟨_, f⟩ =>
             (∀ v ≤ PNP.BinaryCounter.value a_cur, f.eval (fun i => v.testBit i.val) = false) →
-            PNP.BinaryCounter.value a_cur ≤ k_cnt → b_out = true) := by
+            PNP.BinaryCounter.value a_cur ≤ k_cnt → b_out = true)) ∨
+    (∃ k' a_next pf_next M1 t_step,
+      k_cnt = k' + 1 ∧
+      a_next.length = n ∧
+      pf_next.length = pf.length ∧
+      pf_next.countP id = k' ∧
+      t_step ≤ 15000 * (z.length + 10) ^ 3 ∧
+      Executes (step p)
+        (base, [], none, encodeFields (pre8 ++ [[true], x, pf_tally, a_cur]) ++ blanks M)
+        t_step (base, [], none, encodeFields (pre8 ++ [[true], x, pf_next, a_next]) ++ blanks M1) ∧
+      (∀ v : Nat, v = PNP.BinaryCounter.value a_cur →
+        match decodeFormula x with
+        | none => True
+        | some ⟨_, f⟩ => f.eval (fun i => v.testBit i.val) = false) ∧
+      PNP.BinaryCounter.value a_next + 1 = PNP.BinaryCounter.value a_cur) := by
   intro pre8
   have hl := h.loop ttLoopBody_len_pos
   unfold ttLoopBody at hl
@@ -6340,14 +6291,14 @@ private theorem ttLoop_exec_core {p : Program} {base : Nat} {exits : Fin 1 → N
     simp only [fieldsCost, hpf_len, ha_len] at ht1
     exact ttLoop_t1_b hpre8 ht1 (by omega)
   rcases hdec : decodeFormula x with _ | ⟨ar, f⟩
-  · simp only [outOpt, hdec, Bool.false_eq_true, ↓reduceIte, optBoolExit, exits3_zero] at e1
+  · left
+    simp only [outOpt, hdec, Bool.false_eq_true, ↓reduceIte, optBoolExit, exits3_zero] at e1
     rw [entry_of_pos (passJump_len_pos 0)] at e1
     have e2 := passJump_exec iV0 ([], none, encodeFields (pre8 ++ [[true], x, pf_tally, a_cur]) ++ blanks M1)
     rw [exits2_zero] at e2
     have hstep := ttLoop_step_bound hS1 hS_sq hS2_3 ht1_b (by omega : 0 ≤ 35 * S + 4 * S + 4)
       (by omega : 0 ≤ 30 * S + 2 * S + 6) (by omega : 0 ≤ 30 * S + 4)
-    refine ⟨true, pf_tally, a_cur, M1, t1 + 1,
-      Nat.le_trans (by simpa only [S] using hstep) (Nat.le_mul_of_pos_left _ (Nat.succ_pos k_cnt)),
+    refine ⟨true, pf_tally, a_cur, M1, t1 + 1, by simpa only [S] using hstep,
       execComp e1 e2, fun _ => by simp only [hdec], by simp only [hdec]⟩
   · have har : ar = n := ttLoop_har hx_eq hdec
     subst har
@@ -6355,7 +6306,8 @@ private theorem ttLoop_exec_core {p : Program} {base : Nat} {exits : Fin 1 → N
     · simp only [outOpt, hdec, hevf, Bool.false_eq_true, ↓reduceIte, optBoolExit, exits3_one] at e1
       rw [entry_of_pos (by dsimp only [Block.seq2]; exact Nat.add_pos_left (Nat.add_pos_left (acrossFields2_irred_len_pos _ _) _) _)] at e1
       by_cases hval : PNP.BinaryCounter.value a_cur = 0
-      · obtain ⟨t2, R2, ht2, ⟨rfl⟩, e2⟩ := acrossFields2_irred_exec (pre8 ++ [[true], x, pf_tally]) iDec
+      · left
+        obtain ⟨t2, R2, ht2, ⟨rfl⟩, e2⟩ := acrossFields2_irred_exec (pre8 ++ [[true], x, pf_tally]) iDec
           (L := []) (R := encodeFields [a_cur] ++ blanks M1)
           (P := fun R2 => R2 = encodeFields [a_cur] ++ blanks M1)
           (Bnd := 4 * a_cur.length + 4) (ei := 0)
@@ -6371,8 +6323,7 @@ private theorem ttLoop_exec_core {p : Program} {base : Nat} {exits : Fin 1 → N
         have ht2_b := ttLoop_t2_b hpre8 ht2 hpf_len (by omega) (by omega) (by omega)
         have hstep := ttLoop_step_bound hS1 hS_sq hS2_3 ht1_b ht2_b
           (by omega : 0 ≤ 30 * S + 2 * S + 6) (by omega : 0 ≤ 30 * S + 4)
-        refine ⟨true, pf_tally, a_cur, M1, t1 + (t2 + 1),
-          Nat.le_trans (by simpa only [S] using hstep) (Nat.le_mul_of_pos_left _ (Nat.succ_pos k_cnt)),
+        refine ⟨true, pf_tally, a_cur, M1, t1 + (t2 + 1), by simpa only [S] using hstep,
           execComp e1 (execComp e2 e3), fun _ => by
             dsimp only
             refine ⟨rfl, by omega, fun v hv => by
@@ -6397,6 +6348,7 @@ private theorem ttLoop_exec_core {p : Program} {base : Nat} {exits : Fin 1 → N
         rw [exits2_one, entry_of_pos (by dsimp only [Block.seq2]; exact Nat.add_pos_left (Nat.add_pos_left (acrossFields2_irred_len_pos _ _) _) _)] at e2
         cases k_cnt with
         | zero =>
+            left
             obtain ⟨t3, R3, ht3, ⟨rfl⟩, e3⟩ :=
               acrossFields2_irred_exec (pre8 ++ [[true], x]) iUdec
                 (L := []) (R := encodeFields [pf_tally, a_next] ++ blanks M1)
@@ -6430,10 +6382,11 @@ private theorem ttLoop_exec_core {p : Program} {base : Nat} {exits : Fin 1 → N
             have ht4_b := ttLoop_t4_b hpre8 ht4
             have hstep := ttLoop_step_bound hS1 hS_sq hS2_3 ht1_b ht2_b ht3_b ht4_b
             refine ⟨false, pf_tally, a_next, M1, t1 + (t2 + (t3 + (t4 + 1))),
-              (by simpa only [S, Nat.zero_add, Nat.one_mul] using hstep),
+              (by simpa only [S, Nat.zero_add] using hstep),
               execComp e1 (execComp e2 (execComp e3 (execComp e4 e5))),
               (fun hbf => False.elim (Bool.false_ne_true hbf)), (by simp only [hdec]; intro _ hle; omega)⟩
-        | succ k_cnt =>
+        | succ k' =>
+            right
             have hcnt_pos : 0 < pf_tally.countP id := by omega
             obtain ⟨t3, R3, ht3, ⟨pf_next, hpf_nlen, hpf_ncnt, rfl⟩, e3⟩ :=
               acrossFields2_irred_exec (pre8 ++ [[true], x]) iUdec
@@ -6453,33 +6406,15 @@ private theorem ttLoop_exec_core {p : Program} {base : Nat} {exits : Fin 1 → N
             rw [exits2_one, entry_of_pos (passJump_len_pos 1)] at e3
             have e4 := passJump_exec iU1 ([], none, encodeFields (pre8 ++ [[true], x, pf_next, a_next]) ++ blanks M1)
             rw [exits2_one] at e4
-            have hent_self : base = entry (Block.loop ttLoopBody) base exits := by
-              symm; exact entry_of_pos (by dsimp only [Block.loop]; exact ttLoopBody_len_pos) base exits
-            have hk_next : pf_next.countP id = k_cnt := by omega
-            obtain ⟨b_out, pf_out, a_out, M_fin, t_rem, ht_rem, e_rem, hsound_rem, hcomp_rem⟩ :=
-              ttLoop_exec_core h z x pf body a_next pf_next ar hz_eq hx_eq
-                (ha_nlen.trans ha_len) (hpf_nlen.trans hpf_len) k_cnt hk_next M1
             have ht2_b := ttLoop_t2_b hpre8 ht2 hpf_len (by omega) (by omega) (by omega)
             have ht3_b := ttLoop_t3_b hpre8 ht3 hpf_len (by omega) (by omega)
             have hstep := ttLoop_step_bound hS1 hS_sq hS2_3 ht1_b ht2_b ht3_b (by omega : 0 ≤ 30 * S + 4)
-            have htot : (t1 + (t2 + (t3 + 1))) + t_rem ≤ (k_cnt + 1 + 1) * (15000 * S ^ 3) := by
-              clear * - hstep ht_rem
-              dsimp only [S] at hstep ⊢
-              simp only [Nat.add_mul, Nat.one_mul] at ht_rem ⊢; omega
-            refine ⟨b_out, pf_out, a_out, M_fin, (t1 + (t2 + (t3 + 1))) + t_rem, htot,
-              execComp (execComp e1 (execComp e2 (execComp e3 e4))) e_rem,
-              fun hb => by
-                have hsr := hsound_rem hb
-                rw [hdec] at hsr; dsimp only at hsr ⊢
-                obtain ⟨_, hk_rec, hrec⟩ := hsr
-                refine ⟨rfl, by omega, fun v hv => ?_⟩
-                by_cases hveq : v = PNP.BinaryCounter.value a_cur
-                · rw [hveq]; exact hevf
-                · exact hrec v (by omega),
-              fun hall hle => by
-                simp only [hdec] at hcomp_rem
-                exact hcomp_rem (fun v hv => hall v (by omega)) (by omega)⟩
-    · simp only [outOpt, hdec, hevf, ↓reduceIte, optBoolExit, exits3_two] at e1
+            refine ⟨k', a_next, pf_next, M1, t1 + (t2 + (t3 + 1)), rfl, ha_nlen.trans ha_len,
+              hpf_nlen.trans hpf_len, by omega, by simpa only [S, Nat.zero_add] using hstep,
+              execComp e1 (execComp e2 (execComp e3 e4)),
+              fun v hv => by subst hv; simp only [hdec]; exact hevf, ha_nval⟩
+    · left
+      simp only [outOpt, hdec, hevf, ↓reduceIte, optBoolExit, exits3_two] at e1
       rw [entry_seq, entry_of_pos (acrossFields1_irred_len_pos 8 setFlagFalseBlock)] at e1
       obtain ⟨t4, R4, ht4, ⟨rfl⟩, e2⟩ :=
         acrossFields1_irred_exec pre8 (iV2.seq_left (Or.inl (by decide)))
@@ -6500,10 +6435,73 @@ private theorem ttLoop_exec_core {p : Program} {base : Nat} {exits : Fin 1 → N
       have hstep := ttLoop_step_bound hS1 hS_sq hS2_3 ht1_b
         (by omega : 0 ≤ 35 * S + 4 * S + 4) (by omega : 0 ≤ 30 * S + 2 * S + 6) ht4_b
       simp only [Nat.zero_add] at hstep
-      refine ⟨false, pf_tally, a_cur, M1, t1 + (t4 + 1),
-        Nat.le_trans (by simpa only [S] using hstep) (Nat.le_mul_of_pos_left _ (Nat.succ_pos k_cnt)),
+      refine ⟨false, pf_tally, a_cur, M1, t1 + (t4 + 1), by simpa only [S] using hstep,
         execComp e1 (execComp e2 e3), (fun hbf => False.elim (Bool.false_ne_true hbf)),
         (by simp only [hdec]; intro hall _; have := hall (PNP.BinaryCounter.value a_cur) le_rfl; rw [hevf] at this; cases this)⟩
+
+private theorem ttLoop_exec_core {p : Program} {base : Nat} {exits : Fin 1 → Nat}
+    (h : Installed (Block.loop ttLoopBody) p base exits)
+    (z x pf body a_cur pf_tally : Word) (n : Nat)
+    (hz_eq : z = pairProof x pf)
+    (hx_eq : x = List.replicate n true ++ false :: body)
+    (ha_len : a_cur.length = n)
+    (hpf_len : pf_tally.length = pf.length)
+    (k_cnt : Nat) (hcnt : pf_tally.countP id = k_cnt) (M : Nat) :
+    let pre8 : List Word := [z, List.replicate x.length true, x ++ pf, x, x, List.replicate n true,
+      List.replicate x.length true, pf]
+    ∃ b_out pf_out a_out M' t,
+      t ≤ (k_cnt + 1) * (15000 * (z.length + 10) ^ 3) ∧
+      Executes (step p)
+        (base, [], none, encodeFields (pre8 ++ [[true], x, pf_tally, a_cur]) ++ blanks M)
+        t (exits 0, [], none, encodeFields (pre8 ++ [[b_out], x, pf_out, a_out]) ++ blanks M') ∧
+      (b_out = true → match decodeFormula x with
+        | none => True
+        | some ⟨ar, f⟩ => ∃ _ : ar = n,
+            PNP.BinaryCounter.value a_cur ≤ k_cnt ∧
+            ∀ v ≤ PNP.BinaryCounter.value a_cur, f.eval (fun i => v.testBit i.val) = false) ∧
+      (match decodeFormula x with
+        | none => b_out = true
+        | some ⟨_, f⟩ =>
+            (∀ v ≤ PNP.BinaryCounter.value a_cur, f.eval (fun i => v.testBit i.val) = false) →
+            PNP.BinaryCounter.value a_cur ≤ k_cnt → b_out = true) := by
+  induction k_cnt generalizing a_cur pf_tally M with
+  | zero =>
+      rcases ttLoop_step h z x pf body a_cur pf_tally n hz_eq hx_eq ha_len hpf_len 0 hcnt M with
+        ⟨b_out, pf_out, a_out, M', t, ht, hex, hs, hc⟩ | ⟨k', _, _, _, _, hk, _⟩
+      · exact ⟨b_out, pf_out, a_out, M', t, by simpa only [Nat.zero_add, Nat.one_mul] using ht, hex, hs, hc⟩
+      · cases hk
+  | succ k' ih =>
+      rcases ttLoop_step h z x pf body a_cur pf_tally n hz_eq hx_eq ha_len hpf_len (k' + 1) hcnt M with
+        ⟨b_out, pf_out, a_out, M', t, ht, hex, hs, hc⟩ |
+        ⟨k1, a_next, pf_next, M1, t_step, hk, ha_n, hpf_n, hk_n, ht_s, hex_s, hev_s, hdec_v⟩
+      · refine ⟨b_out, pf_out, a_out, M', t, Nat.le_trans ht (Nat.le_mul_of_pos_left _ (Nat.succ_pos _)),
+          hex, hs, hc⟩
+      · injection hk with hk_eq; subst hk_eq
+        obtain ⟨b_out, pf_out, a_out, M_fin, t_rem, ht_rem, e_rem, hsound_rem, hcomp_rem⟩ :=
+          ih a_next pf_next ha_n hpf_n hk_n M1
+        refine ⟨b_out, pf_out, a_out, M_fin, t_step + t_rem, ?_, execComp hex_s e_rem, fun hb => ?_, ?_⟩
+        · rw [Nat.add_mul, Nat.one_mul, Nat.add_comm _ (15000 * _)]
+          exact Nat.add_le_add ht_s ht_rem
+        · have hsr := hsound_rem hb
+          cases hdec : decodeFormula x with
+          | none => trivial
+          | some p_f =>
+              rcases p_f with ⟨ar, f⟩
+              rw [hdec] at hsr
+              obtain ⟨rfl, hk_rec, hrec⟩ := hsr
+              refine ⟨rfl, by omega, fun v hv => ?_⟩
+              by_cases hveq : v = PNP.BinaryCounter.value a_cur
+              · have := hev_s v hveq; rwa [hdec] at this
+              · exact hrec v (by omega)
+        · cases hdec : decodeFormula x with
+          | none =>
+              have := hcomp_rem; rwa [hdec] at this
+          | some p_f =>
+              rcases p_f with ⟨ar, f⟩
+              intro hall hle
+              have := hcomp_rem
+              rw [hdec] at this
+              exact this (fun v hv => hall v (by omega)) (by omega)
 
 theorem ttLoop_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (Block.loop ttLoopBody) p base exits)
@@ -6562,8 +6560,8 @@ theorem truthTableBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
       Executes (step p) (base, [], none, encodeFields [z] ++ blanks 0) tf
         (exits (if ttAccepts z then 1 else 0), [], none, RF) := by
   unfold truthTableBlock at h
-  obtain ⟨iSetup, iR0, iA1, iAfter⟩ := seq3_parts h (Or.inl (by decide)) (Or.inl (by decide)) (Or.inl (by decide))
-  have iLoop := iAfter.seq_left (Or.inl (by decide))
+  obtain ⟨iSetup, iR0, iA1, iAfter⟩ := seq3_parts h (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
+  have iLoop := iAfter.seq_left (Or.inl Nat.zero_lt_two)
   have iTest := iAfter.seq_right
   set S := z.length + 10
   have hS1 : 1 ≤ S := by dsimp only [S]; omega
@@ -6575,18 +6573,15 @@ theorem truthTableBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
   have hS_scale : S ^ 4 ≤ 10 ^ 4 * (z.length + 1) ^ 4 := by
     have hp := Nat.pow_le_pow_left (show S ≤ 10 * (z.length + 1) by dsimp only [S]; omega) 4
     rwa [Nat.mul_pow] at hp
+  have hS_scale_cost : ∀ t, t + 2 ≤ 30000 * S ^ 4 → t + 2 ≤ truthTableCost * (z.length + 1) ^ 4 :=
+    fun _ h1 => Nat.le_trans h1 (by dsimp only [truthTableCost]; rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 30000 hS_scale)
   have hs := ttSetupBlock_exec iSetup z 0
   rcases hup : unpackPairProof z with _ | ⟨x, pf⟩
   · simp only [hup] at hs
     obtain ⟨t_s, RF, ht_s, e_s⟩ := hs
     rw [exits3_zero, entry_of_pos (passJump_len_pos 0)] at e_s
     have ht_s_b : t_s ≤ 4000 * S ^ 3 := ht_s
-    have hcost : (t_s + 1) + 2 ≤ truthTableCost * (z.length + 1) ^ 4 := by
-      have h1 : (t_s + 1) + 2 ≤ 30000 * S ^ 4 := by
-        have := Nat.mul_le_mul_left 4000 hS_cu
-        omega
-      have h2 := Nat.mul_le_mul_left 30000 hS_scale
-      dsimp only [truthTableCost]; rw [Nat.mul_assoc]; exact Nat.le_trans h1 h2
+    have hcost := hS_scale_cost (t_s + 1) (by have := Nat.mul_le_mul_left 4000 hS_cu; omega)
     have htt : ttAccepts z = false := by simp only [ttAccepts, hup]
     rw [htt]
     exact ⟨t_s + 1, RF, hcost, execComp e_s (passJump_exec iR0 _)⟩
@@ -6596,12 +6591,7 @@ theorem truthTableBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
       obtain ⟨t_s, RF, ht_s, e_s⟩ := hs
       rw [exits3_one, entry_of_pos (passJump_len_pos 1)] at e_s
       have ht_s_b : t_s ≤ 4000 * S ^ 3 := ht_s
-      have hcost : (t_s + 1) + 2 ≤ truthTableCost * (z.length + 1) ^ 4 := by
-        have h1 : (t_s + 1) + 2 ≤ 30000 * S ^ 4 := by
-          have := Nat.mul_le_mul_left 4000 hS_cu
-          omega
-        have h2 := Nat.mul_le_mul_left 30000 hS_scale
-        dsimp only [truthTableCost]; rw [Nat.mul_assoc]; exact Nat.le_trans h1 h2
+      have hcost := hS_scale_cost (t_s + 1) (by have := Nat.mul_le_mul_left 4000 hS_cu; omega)
       have hdec := decodeFormula_eq_none_of_parseUnary_none hp
       have htt : ttAccepts z = true := by simp only [ttAccepts, hup, hdec]
       rw [htt]
@@ -6626,8 +6616,7 @@ theorem truthTableBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
             testFlagTrueBlock_exec hiT b_out (leftStack pre8 [])
               (none :: (encodeFields [x, pf_out, a_out] ++ blanks M_l)))
       have he_tin : encodeFields pre8 ++ (encodeFields [[b_out], x, pf_out, a_out] ++ blanks M_l) =
-          encodeFields (pre8 ++ [[b_out], x, pf_out, a_out]) ++ blanks M_l := by
-        rw [← List.append_assoc, ← encodeFields_append]
+          encodeFields (pre8 ++ [[b_out], x, pf_out, a_out]) ++ blanks M_l := ef_app _ _ _
       rw [he_tin] at e_t
       have hpf_z : pf.length ≤ z.length := by rw [hz_eq, pairProof_length]; omega
       have hx_z : x.length ≤ z.length := by rw [hz_eq, pairProof_length]; omega
@@ -6643,13 +6632,9 @@ theorem truthTableBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
         simp only [fieldsCost, List.length_append, List.length_replicate,
           List.length_nil, List.length_singleton, max_self] at ht_t
         dsimp only [S] at *; omega
-      have hcost : (t_s + (t_l + t_t)) + 2 ≤ truthTableCost * (z.length + 1) ^ 4 := by
+      have hcost := hS_scale_cost (t_s + (t_l + t_t)) (by
         have ht_s_b : t_s ≤ 4000 * S ^ 3 := ht_s
-        have h1 : (t_s + (t_l + t_t)) + 2 ≤ 30000 * S ^ 4 := by
-          have := Nat.mul_le_mul_left 4000 hS_cu
-          omega
-        have h2 := Nat.mul_le_mul_left 30000 hS_scale
-        dsimp only [truthTableCost]; rw [Nat.mul_assoc]; exact Nat.le_trans h1 h2
+        have := Nat.mul_le_mul_left 4000 hS_cu; omega)
       have hb_eq : b_out = ttAccepts z := by
         cases hb : b_out
         · cases htt : ttAccepts z
@@ -6757,7 +6742,7 @@ theorem classical_coNP_Q4_model_nonconstructive : CoNP_Q4_Model := by
 
 /-! ## `D1c`: Uncertified Nondeterministic Combiner Spoofing Barrier
 
-Contrast with `SATCandidateCombiner` (`#51`) and `SelfReduciblePSPACE`:
+Contrast with `SATCandidateCombiner` and `SelfReduciblePSPACE`:
 * In `SATCandidateCombiner` (`NP` / search for `SAT`), a combiner can accept a
   candidate solver's witness `a` on formula `f` and check `f.eval a = true` in
   polynomial time per input, guaranteeing soundness even when unsound or
@@ -6877,10 +6862,10 @@ def alwaysTrueVerifier : UncertifiedCandidateVerifier :=
 theorem tautology_coSatWord_false :
     coSatWord (encodeFormula (Formula.neg Formula.falsum : Formula 0)) = false := by
   have hsat : FiniteSearch.Satisfiable (Formula.neg Formula.falsum : Formula 0) :=
-    ⟨fun i => i.elim0, by simp [Formula.eval]⟩
+    ⟨fun i => i.elim0, by simp only [Formula.eval, Bool.not_false]⟩
   have hsw := (SATCertificate.satWord_encodeFormula_iff
     (Formula.neg Formula.falsum : Formula 0)).mpr hsat
-  simp [coSatWord, hsw]
+  simp only [coSatWord, hsw, Bool.not_true]
 
 theorem alwaysTrueVerifier_not_isSound : ¬alwaysTrueVerifier.IsSound := by
   intro hs
@@ -7349,12 +7334,10 @@ theorem certified_enumerator_simulates_coded (V : UncertifiedCandidateVerifier)
   have hev : evaluate V.prog (pairProof x pf) (V.c * ((pairProof x pf).length + 1) ^ V.k) =
       some true := (V.accepts_eq_true_iff x pf).mp hacc
   have hrun : PNP.CodedClockedFamily.run e (pairProof x pf) = some true := by
-    dsimp only [e]
-    rw [PNP.CodedClockedFamily.run_index, evalCode_encode]
-    exact hev
-  refine ⟨unary d ++ (unary e ++ pf), ?_, ?_⟩
-  · rw [certifiedUniversalAccepts_unary_append, hchk, hrun]; rfl
-  · simp only [List.length_append, unary_length]; omega
+    dsimp only [e]; rw [PNP.CodedClockedFamily.run_index, evalCode_encode]; exact hev
+  refine ⟨unary d ++ (unary e ++ pf),
+    by rw [certifiedUniversalAccepts_unary_append, hchk, hrun]; rfl,
+    by simp only [List.length_append, unary_length]; omega⟩
 
 /-- General `D1d` certified optimality theorem: for ANY `vPred : ArithmeticSemisentence 2`
 certified by `PeanoSoundCert vPred` and any `V : UncertifiedCandidateVerifier` linked to
@@ -7381,8 +7364,7 @@ theorem certified_enumerator_optimal_for_certified
     have hs2 := Theory.Proof.sound hlink (inferInstance : M↓[ℒₒᵣ] ⊧* Peano)
     rw [models_soundnessSentence_iff] at hs1 ⊢
     simp [models_iff, candidateAcceptsAt, numeral_eq_natCast] at hs2 ⊢
-    intro x pf hacc
-    exact hs1 x pf (hs2 x pf hacc)
+    exact fun x pf hacc => hs1 x pf (hs2 x pf hacc)
   exact certified_enumerator_simulates_coded V hcert_at
 
 /-- Explicit computable consistency-switched `UNSAT` proof relation: accepts `(x, pf)` iff EITHER
@@ -7412,9 +7394,7 @@ theorem switchedUnsatProof_sound [Entailment.Consistent Peano] (x pf : Word)
     simpa only [coSatWord, Bool.not_eq_true'] using hl.1
   · exfalso
     rw [PNP.ComputablePeanoProof.checkProofPeanoNat_thirteen_iff] at hr
-    have hbot : Peano ⊢ ⊥ :=
-      provable_iff_provable.mp ⟨pf.length, hr⟩
-    exact Entailment.Consistent.not_bot hbot
+    exact Entailment.Consistent.not_bot (provable_iff_provable.mp ⟨pf.length, hr⟩)
 
 /-- `switchedUnsatProof` is unconditionally complete in `Nat` (witnessed by `pf = []`). -/
 theorem switchedUnsatProof_complete (x : Word) (hx : coSatWord x = true) :
@@ -7491,9 +7471,8 @@ theorem consistency_switched_verifier_unprovable_soundness [Entailment.Consisten
       PNP.WordNormalization.repeat_word 0 0 d PNP.WordNormalization.word_zero (by norm_num)
     have hpf_len : lh pfM = d := by
       dsimp only [pfM]
-      rw [PNP.ArithmeticCoding.repeat_length 0 0 d PNP.ArithmeticCoding.sequence_zero]
-      have hz : lh (0 : M) = 0 := by simp [emptyset_def, lh_empty]
-      rw [hz, zero_add]
+      rw [PNP.ArithmeticCoding.repeat_length 0 0 d PNP.ArithmeticCoding.sequence_zero,
+        show lh (0 : M) = 0 from by simp [emptyset_def, lh_empty], zero_add]
     have hchk : PNP.PrimitiveProofPredicate.checkProofSigma.val.Evalb (M := M) ![d, 13] := by
       rw [PNP.PrimitiveProofPredicate.checkProofSigma_eval,
         ← PNP.PrimitiveProofPredicate.quote_falsum_eq_thirteen_V]

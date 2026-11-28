@@ -3,7 +3,7 @@ import PNP.NumericValidation
 
 /-! Tier-1 (`Lean.collectAxioms = #[]`) `PrimrecAST` and `Nat.Partrec.Code` reification
 of `NumericValidation.validRaw`, `NumericCheckerComputability.certificateOk`, `modeRaw`,
-and canonicalized `matrixCodeRaw` (`parsedMatrixCode`) for Issue `#58` Part 2. -/
+and canonicalized `matrixCodeRaw` (`parsedMatrixCode`) for the primitive-recursive validator code. -/
 
 namespace PNP.NumericValidatorCode
 

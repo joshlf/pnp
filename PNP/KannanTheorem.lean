@@ -129,43 +129,30 @@ theorem inBM_Sigma3P_collapse_of_inPPoly_satWord {L : Word → Bool}
   let m₃ := c₃ * N ^ k₃
   let T := ct * N ^ kt
   let M := C_tab * N ^ K_tab
-  have hN1 : 1 ≤ N := by omega
+  have hN1 : 1 ≤ N := Nat.succ_pos _
   have htab_le : ∀ (u v : Word), u.length = m₁ → v.length = m₂ →
       (SATCertificate.encodeFormula (SATCertificate.compileTableauFormula p (x ++ u ++ v) m₃ T)).length ≤ M := by
     intro u v hu hv
     rw [← SATCertificate.compileTableauWord_eq]
-    have hlen := SATCertificate.compileTableauWord_length_le p (x ++ u ++ v) m₃ T
     have h1_d : 1 ≤ N ^ deg := Nat.one_le_pow deg N hN1
-    have hN_d : N ≤ N ^ deg := by simpa only [Nat.pow_one] using Nat.pow_le_pow_right hN1 (by omega : 1 ≤ deg)
-    have hk1 : m₁ ≤ c₁ * N ^ deg := Nat.mul_le_mul_left c₁ (Nat.pow_le_pow_right hN1 (by omega))
-    have hk2 : m₂ ≤ c₂ * N ^ deg := Nat.mul_le_mul_left c₂ (Nat.pow_le_pow_right hN1 (by omega))
-    have hk3 : m₃ ≤ c₃ * N ^ deg := Nat.mul_le_mul_left c₃ (Nat.pow_le_pow_right hN1 (by omega))
-    have hkt : T ≤ ct * N ^ deg := Nat.mul_le_mul_left ct (Nat.pow_le_pow_right hN1 (by omega))
-    have hp_d : p.length ≤ p.length * N ^ deg := by simpa only [Nat.mul_one] using Nat.mul_le_mul_left p.length h1_d
+    have hN_d : N ≤ N ^ deg := by simpa only [Nat.pow_one] using Nat.pow_le_pow_right hN1 (Nat.le_add_left 1 _ : 1 ≤ deg)
+    have hk1 : m₁ ≤ c₁ * N ^ deg := Nat.mul_le_mul_left c₁ (Nat.pow_le_pow_right hN1 (show k₁ ≤ deg by dsimp only [deg]; clear * -; omega))
+    have hk2 : m₂ ≤ c₂ * N ^ deg := Nat.mul_le_mul_left c₂ (Nat.pow_le_pow_right hN1 (show k₂ ≤ deg by dsimp only [deg]; clear * -; omega))
+    have hk3 : m₃ ≤ c₃ * N ^ deg := Nat.mul_le_mul_left c₃ (Nat.pow_le_pow_right hN1 (show k₃ ≤ deg by dsimp only [deg]; clear * -; omega))
+    have hkt : T ≤ ct * N ^ deg := Nat.mul_le_mul_left ct (Nat.pow_le_pow_right hN1 (show kt ≤ deg by dsimp only [deg]; clear * -; omega))
+    have hp_d : p.length ≤ p.length * N ^ deg := Nat.le_mul_of_pos_right _ h1_d
     have hS : p.length + (x ++ u ++ v).length + m₃ + T + 1 ≤ baseB * N ^ deg := by
-      have hB_exp : baseB * N ^ deg =
-          p.length * N ^ deg + N ^ deg + c₁ * N ^ deg + c₂ * N ^ deg + c₃ * N ^ deg + ct * N ^ deg + 2 * N ^ deg := by
-        dsimp only [baseB]
-        simp only [Nat.add_mul, Nat.one_mul]
-      simp only [List.length_append, hu, hv]
-      omega
+      dsimp only [baseB]; simp only [List.length_append, hu, hv, Nat.add_mul, Nat.one_mul]
+      clear * - h1_d hN_d hk1 hk2 hk3 hkt hp_d; omega
     have h6 : (p.length + (x ++ u ++ v).length + m₃ + T + 1) ^ 6 ≤ baseB ^ 6 * N ^ K_tab := by
-      calc
-        (p.length + (x ++ u ++ v).length + m₃ + T + 1) ^ 6 ≤ (baseB * N ^ deg) ^ 6 :=
-          Nat.pow_le_pow_left hS 6
-        _ = baseB ^ 6 * N ^ K_tab := by
-          rw [Nat.mul_pow, ← Nat.pow_mul]
-          have he : deg * 6 = K_tab := by dsimp only [K_tab]; omega
-          rw [he]
-    have hm := Nat.mul_le_mul_left 91000000 h6
-    rw [← Nat.mul_assoc] at hm
-    exact Nat.le_trans hlen hm
+      have hp := Nat.pow_le_pow_left hS 6
+      rwa [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm deg 6] at hp
+    exact Nat.le_trans (SATCertificate.compileTableauWord_length_le p (x ++ u ++ v) m₃ T)
+      (by have hm := Nat.mul_le_mul_left 91000000 h6; rwa [← Nat.mul_assoc] at hm)
   have hpkt_bound : (2 * cs + 3) * (M + 1) ^ (ks + 1) ≤ c_pkt * N ^ k_pkt := by
-    have h1_Kt : 1 ≤ N ^ K_tab := Nat.one_le_pow K_tab N hN1
     have hM1 : M + 1 ≤ (C_tab + 1) * N ^ K_tab := by
-      have hexp : (C_tab + 1) * N ^ K_tab = M + N ^ K_tab := by
-        dsimp only [M]; simp only [Nat.add_mul, Nat.one_mul]
-      omega
+      have h1_Kt := Nat.one_le_pow K_tab N hN1
+      dsimp only [M]; rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_le_add_left h1_Kt _
     calc
       (2 * cs + 3) * (M + 1) ^ (ks + 1) ≤ (2 * cs + 3) * ((C_tab + 1) * N ^ K_tab) ^ (ks + 1) :=
         Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hM1 _)
@@ -188,8 +175,8 @@ theorem inBM_Sigma3P_collapse_of_inPPoly_satWord {L : Word → Bool}
       exact hall v hv
     have hψ_le : (SATCertificate.encodeFormula ψ).length ≤ M := htab_le u v hu hv
     refine circuitSelfReduce_complete Cs ψ (fun l hl => ?_) hsat_ψ
-    have hl_lt : l < Cs.length := by omega
-    exact ⟨Cs[l], List.getElem?_eq_getElem hl_lt, (hCs l hl_lt).2⟩
+    have hl_lt : l < Cs.length := hCs_len.symm ▸ Nat.lt_succ_of_lt (Nat.lt_of_lt_of_le hl hψ_le)
+    exact ⟨Cs[l]'hl_lt, List.getElem?_eq_getElem hl_lt, (hCs l hl_lt).2⟩
   · rintro ⟨u, pkt, hu, _, hall⟩
     refine ⟨u, hu, fun v hv => ?_⟩
     let ψ := SATCertificate.compileTableauFormula p (x ++ u ++ v) m₃ T
@@ -452,69 +439,44 @@ theorem witnessToCircuit_circuitToWitness {m S : Nat} {C : OracleCircuit.Circuit
     intro j hj
     have hjS : j < S := Nat.lt_of_lt_of_le hj hG_le_S
     have hsplit_range : List.range S = List.range j ++ j :: ((List.range (S - 1 - j)).map (j + 1 + ·)) := by
-      have hlen_eq : (List.range S).length =
-          (List.range j ++ j :: ((List.range (S - 1 - j)).map (j + 1 + ·))).length := by
-        simp only [List.length_range, List.length_append, List.length_cons, List.length_map]
-        omega
-      refine List.ext_getElem hlen_eq fun i hi1 hi2 => ?_
-      simp only [List.getElem_range]
-      refine if hij : i < j then ?_ else ?_
-      · rw [List.getElem_append_left (by simp only [List.length_range]; exact hij)]
-        simp only [List.getElem_range]
-      · rw [List.getElem_append_right (by simp only [List.length_range]; omega)]
-        simp only [List.length_range]
-        refine if hieq : i = j then ?_ else ?_
-        · subst hieq; simp only [Nat.sub_self, List.getElem_cons_zero]
-        · have hk_pos : 0 < i - j := by omega
-          obtain ⟨r, hr⟩ : ∃ r, i - j = r + 1 := ⟨i - j - 1, by omega⟩
-          simp only [hr, List.getElem_cons_succ, List.getElem_map, List.getElem_range]
-          omega
+      conv_lhs => rw [show S = (j + 1) + (S - 1 - j) by clear * - hjS; omega]
+      rw [List.range_add, List.range_succ, List.append_assoc, List.singleton_append]
     let preJ := encodeIdx S (C.gates.length - 1) ++ encodeIdx S C.output ++
       (List.range j).flatMap fun r => encodeGateSlot S ((C.gates[r]?).getD .falsum)
     let sufJ := ((List.range (S - 1 - j)).map (j + 1 + ·)).flatMap fun r =>
       encodeGateSlot S ((C.gates[r]?).getD .falsum)
     have hpreJ_len : preJ.length = gateSlotOff S j := by
-      simp only [preJ, gateSlotOff, List.length_append, encodeIdx_length,
-        flatMap_encodeGateSlot_length S C.gates j]
-      omega
-    have hw_eq : w = preJ ++ encodeGateSlot S C.gates[j] ++ sufJ := by
+      simp only [preJ, gateSlotOff, List.length_append, encodeIdx_length, flatMap_encodeGateSlot_length S C.gates j]
+      clear * -; omega
+    have hw_eq : w = preJ ++ encodeGateSlot S (C.gates[j]'hj) ++ sufJ := by
       dsimp only [w, circuitToWitness]
-      rw [hsplit_range, List.flatMap_append, List.flatMap_cons, List.getElem?_eq_getElem hj,
-        Option.getD_some]
+      rw [hsplit_range, List.flatMap_append, List.flatMap_cons, List.getElem?_eq_getElem hj, Option.getD_some]
       simp only [preJ, sufJ, List.append_assoc]
     have hval := hwf.2 ⟨j, hj⟩
-    have hno := hpure C.gates[j] (List.getElem_mem hj)
+    have hno := hpure (C.gates[j]'hj) (List.getElem_mem hj)
     dsimp only [decodeGateSlot]
     rw [hw_eq, ← hpreJ_len]
-    cases hg : C.gates[j] with
+    cases hg : C.gates[j]'hj with
     | falsum =>
         dsimp only [encodeGateSlot]
-        have hop := pickIdx_encodeIdx preJ (encodeIdx S 0 ++ encodeIdx S 0 ++ sufJ) (Nat.zero_lt_succ 4)
-        simp only [List.append_assoc] at hop ⊢
-        rw [hop]; rfl
+        have hop := pickIdx_encodeIdx preJ (encodeIdx S 0 ++ encodeIdx S 0 ++ sufJ) (by decide : 0 < 5)
+        simp only [List.append_assoc] at hop ⊢; rw [hop]; rfl
     | verum =>
         dsimp only [encodeGateSlot]
-        have hop := pickIdx_encodeIdx preJ (encodeIdx S 0 ++ encodeIdx S 0 ++ sufJ) (Nat.succ_lt_succ (Nat.zero_lt_succ 3))
-        simp only [List.append_assoc] at hop ⊢
-        rw [hop]; rfl
+        have hop := pickIdx_encodeIdx preJ (encodeIdx S 0 ++ encodeIdx S 0 ++ sufJ) (by decide : 1 < 5)
+        simp only [List.append_assoc] at hop ⊢; rw [hop]; rfl
     | input u =>
-        rw [hg, hvc] at hval
-        simp only [Gate.valid, decide_eq_true_eq] at hval
-        have huS : u < S := Nat.lt_of_lt_of_le hval hm_le_S
+        rw [hg, hvc] at hval; simp only [Gate.valid, decide_eq_true_eq] at hval
         dsimp only [encodeGateSlot]
-        have hop := pickIdx_encodeIdx preJ (encodeIdx S u ++ encodeIdx S 0 ++ sufJ) (by omega : 2 < 5)
-        have hu := pickIdx_encodeIdx (preJ ++ encodeIdx 5 2) (encodeIdx S 0 ++ sufJ) huS
-        simp only [List.length_append, encodeIdx_length, List.append_assoc] at hop hu ⊢
-        rw [hop, hu]; rfl
+        have hop := pickIdx_encodeIdx preJ (encodeIdx S u ++ encodeIdx S 0 ++ sufJ) (by decide : 2 < 5)
+        have hu := pickIdx_encodeIdx (preJ ++ encodeIdx 5 2) (encodeIdx S 0 ++ sufJ) (Nat.lt_of_lt_of_le hval hm_le_S)
+        simp only [List.length_append, encodeIdx_length, List.append_assoc] at hop hu ⊢; rw [hop, hu]; rfl
     | neg u =>
-        rw [hg] at hval
-        simp only [Gate.valid, decide_eq_true_eq] at hval
-        have huS : u < S := Nat.lt_trans hval hjS
+        rw [hg] at hval; simp only [Gate.valid, decide_eq_true_eq] at hval
         dsimp only [encodeGateSlot]
-        have hop := pickIdx_encodeIdx preJ (encodeIdx S u ++ encodeIdx S 0 ++ sufJ) (by omega : 3 < 5)
-        have hu := pickIdx_encodeIdx (preJ ++ encodeIdx 5 3) (encodeIdx S 0 ++ sufJ) huS
-        simp only [List.length_append, encodeIdx_length, List.append_assoc] at hop hu ⊢
-        rw [hop, hu]; rfl
+        have hop := pickIdx_encodeIdx preJ (encodeIdx S u ++ encodeIdx S 0 ++ sufJ) (by decide : 3 < 5)
+        have hu := pickIdx_encodeIdx (preJ ++ encodeIdx 5 3) (encodeIdx S 0 ++ sufJ) (Nat.lt_trans hval hjS)
+        simp only [List.length_append, encodeIdx_length, List.append_assoc] at hop hu ⊢; rw [hop, hu]; rfl
     | conj u v =>
         rw [hg] at hval
         simp only [Gate.valid, decide_eq_true_eq] at hval
@@ -598,11 +560,16 @@ private theorem extendsDAG_refl {W : Nat} {gs : List SATCertificate.BGate}
     (h : SATCertificate.wfDAG W gs) : SATCertificate.ExtendsDAG W gs gs :=
   ⟨h, Nat.le_refl _, fun _ _ _ _ => rfl⟩
 
+private theorem lt_of_ext {W : Nat} {gs₁ gs₂ : List SATCertificate.BGate}
+    (e : SATCertificate.ExtendsDAG W gs₁ gs₂) {u : Nat} (hu : u < W + gs₁.length) :
+    u < W + gs₂.length :=
+  Nat.lt_of_lt_of_le hu (Nat.add_le_add_left e.len_le W)
+
 private theorem extendsDAG_trans {W : Nat} {gs₁ gs₂ gs₃ : List SATCertificate.BGate}
     (h₁ : SATCertificate.ExtendsDAG W gs₁ gs₂) (h₂ : SATCertificate.ExtendsDAG W gs₂ gs₃) :
     SATCertificate.ExtendsDAG W gs₁ gs₃ :=
   ⟨h₂.wf, Nat.le_trans h₁.len_le h₂.len_le, fun w hw u hu =>
-    (h₂.preserves w hw u (by have := h₁.len_le; omega)).trans (h₁.preserves w hw u hu)⟩
+    (h₂.preserves w hw u (lt_of_ext h₁ hu)).trans (h₁.preserves w hw u hu)⟩
 
 private theorem emitGate_spec_free {W : Nat} {gs : List SATCertificate.BGate}
     {g : SATCertificate.BGate} (hwf : SATCertificate.wfDAG W gs)
@@ -766,12 +733,11 @@ private theorem compileWExpr_spec {W : Nat} {gs : List SATCertificate.BGate} (e 
       obtain ⟨ha, hb⟩ := he
       obtain ⟨e1, ho1, hl1, hv1⟩ := iha hwf ha
       have hb1 : b.wf (W + (compileWExpr W gs a).1.length) :=
-        wexpr_wf_mono (by have := e1.len_le; omega) b hb
+        wexpr_wf_mono (Nat.add_le_add_left e1.len_le W) b hb
       obtain ⟨e2, ho2, hl2, hv2⟩ := ihb e1.wf hb1
-      obtain ⟨e3, ho3, hl3, hv3⟩ := emitAnd_spec_free (u := (compileWExpr W gs a).2)
-        e2.wf (by have := e2.len_le; omega) ho2
+      obtain ⟨e3, ho3, hl3, hv3⟩ := emitAnd_spec_free (u := (compileWExpr W gs a).2) e2.wf (lt_of_ext e2 ho1) ho2
       refine ⟨extendsDAG_trans e1 (extendsDAG_trans e2 e3), ho3, ?_, fun w hw => ?_⟩
-      · dsimp only [compileWExpr, WExpr.cost]; rw [hl3, hl2, hl1]; omega
+      · dsimp only [compileWExpr, WExpr.cost]; rw [hl3, hl2, hl1, Nat.add_assoc, Nat.add_assoc, ← Nat.add_assoc a.cost]
       · dsimp only [compileWExpr, WExpr.eval]
         rw [hv3 w hw, e2.preserves w hw _ ho1, hv1 w hw, hv2 w hw,
           wexpr_eval_congr (fun u hu => e1.preserves w hw u hu) b hb]
@@ -779,10 +745,9 @@ private theorem compileWExpr_spec {W : Nat} {gs : List SATCertificate.BGate} (e 
       obtain ⟨ha, hb⟩ := he
       obtain ⟨e1, ho1, hl1, hv1⟩ := iha hwf ha
       have hb1 : b.wf (W + (compileWExpr W gs a).1.length) :=
-        wexpr_wf_mono (by have := e1.len_le; omega) b hb
+        wexpr_wf_mono (Nat.add_le_add_left e1.len_le W) b hb
       obtain ⟨e2, ho2, hl2, hv2⟩ := ihb e1.wf hb1
-      obtain ⟨e3, ho3, hl3, hv3⟩ := emitOr_spec_free (u := (compileWExpr W gs a).2)
-        e2.wf (by have := e2.len_le; omega) ho2
+      obtain ⟨e3, ho3, hl3, hv3⟩ := emitOr_spec_free (u := (compileWExpr W gs a).2) e2.wf (lt_of_ext e2 ho1) ho2
       refine ⟨extendsDAG_trans e1 (extendsDAG_trans e2 e3), ho3, ?_, fun w hw => ?_⟩
       · dsimp only [compileWExpr, WExpr.cost]; rw [hl3, hl2, hl1]; omega
       · dsimp only [compileWExpr, WExpr.eval]
@@ -846,8 +811,10 @@ private theorem compileWExprList_spec {W C : Nat} {gs : List SATCertificate.BGat
             have hj : j < tl.length := Nat.lt_of_succ_lt_succ hi
             simp only [compileWExprList, List.getElem_cons_succ]
             exact (hv2 w hw j hj).trans
-              (wexpr_eval_congr (fun u hu => e1.preserves w hw u hu) tl[j]
-                (hes tl[j] (List.mem_cons_of_mem _ (List.getElem_mem hj))))
+              (wexpr_eval_congr (fun u hu => e1.preserves w hw u hu) (tl[j]'hj)
+                (hes (tl[j]'hj) (List.mem_cons_of_mem _ (List.getElem_mem hj))))
+
+attribute [local irreducible] compileWExpr compileWExprList
 
 private def wOrList : List WExpr → WExpr
   | [] => .const false
@@ -1035,68 +1002,43 @@ private theorem encodeFormula_compileDAG_length_le_free (W : Nat)
     (SATCertificate.encodeFormula (SATCertificate.compileDAG W gs out)).length ≤
       52 * (W + gs.length + 1) ^ 2 := by
   set N := W + gs.length
-  have hvar : ∀ u : Nat, (SATCertificate.encodeBody (SATCertificate.wireVar N u)).length ≤ N + 4 := by
-    intro u
-    have hm : min u N ≤ N := Nat.min_le_right u N
+  have hvar : ∀ u : Nat, (SATCertificate.encodeBody (SATCertificate.wireVar N u)).length ≤ N + 4 := fun u => by
+    have hm := Nat.min_le_right u N
     simp only [SATCertificate.wireVar, SATCertificate.encodeBody, List.length_append,
       List.length_cons, List.length_nil, SATCertificate.unary_length]
-    omega
+    clear * - hm; omega
   have hiff : ∀ (a b : FiniteSearch.Formula (N + 1)),
       (SATCertificate.encodeBody (SATCertificate.formulaIff a b)).length =
-        2 * (SATCertificate.encodeBody a).length +
-          2 * (SATCertificate.encodeBody b).length + 16 := by
-    intro a b
+        2 * (SATCertificate.encodeBody a).length + 2 * (SATCertificate.encodeBody b).length + 16 := fun a b => by
     simp only [SATCertificate.formulaIff, SATCertificate.encodeBody, List.length_append,
-      List.length_cons, List.length_nil]
-    omega
+      List.length_cons, List.length_nil]; clear * -; omega
   have hrhs : ∀ g : SATCertificate.BGate,
       (SATCertificate.encodeBody (SATCertificate.gateRhs N g)).length ≤ 2 * N + 10 := by
-    rintro ⟨op, u, v⟩
-    have hu := hvar u; have hv := hvar v
-    match op with
-    | 0 | 1 =>
-        simp only [SATCertificate.gateRhs, SATCertificate.encodeBody, List.length_append,
-          List.length_cons, List.length_nil]
-        omega
-    | 2 =>
-        simp only [SATCertificate.gateRhs, SATCertificate.encodeBody, List.length_append,
-          List.length_cons, List.length_nil]
-        omega
-    | _ + 3 =>
-        simp only [SATCertificate.gateRhs, SATCertificate.encodeBody, List.length_append,
-          List.length_cons, List.length_nil]
-        omega
+    rintro ⟨op, u, v⟩; have hu := hvar u; have hv := hvar v
+    rcases op with _ | _ | _ | _ <;>
+      (simp only [SATCertificate.gateRhs, SATCertificate.encodeBody, List.length_append,
+        List.length_cons, List.length_nil]; clear * - hu hv; omega)
   have hcons : ∀ l : List SATCertificate.BGate,
       (SATCertificate.encodeBody (SATCertificate.compileDAGConstraints N W l)).length ≤
-        4 + l.length * (6 * N + 46) := by
-    intro l
+        4 + l.length * (6 * N + 46) := fun l => by
     induction l with
     | nil =>
         simp only [SATCertificate.compileDAGConstraints, SATCertificate.encodeBody,
-          List.length_append, List.length_cons, List.length_nil, Nat.zero_mul]
-        omega
+          List.length_append, List.length_cons, List.length_nil, Nat.zero_mul]; exact Nat.le_refl _
     | cons g tl ih =>
-        have h1 := hvar (W + tl.length)
-        have h2 := hrhs g
+        have h1 := hvar (W + tl.length); have h2 := hrhs g
         simp only [SATCertificate.compileDAGConstraints, SATCertificate.gateConstraint,
-          SATCertificate.encodeBody, List.length_append, List.length_cons, List.length_nil,
-          hiff]
-        have hmul_step : (tl.length + 1) * (6 * N + 46) = tl.length * (6 * N + 46) + (6 * N + 46) :=
-          Nat.succ_mul tl.length (6 * N + 46)
-        rw [hmul_step]
-        omega
-  have hc := hcons gs
-  have hvN := hvar N
-  have hvOut := hvar out
-  have hgs : gs.length ≤ N := by omega
-  have hmul : gs.length * (6 * N + 46) ≤ N * (6 * N + 46) := Nat.mul_le_mul_right _ hgs
-  have hsq : 52 * (N + 1) ^ 2 = 52 * (N * N + 2 * N + 1) := by
-    rw [Nat.pow_two]
-    have : (N + 1) * (N + 1) = N * N + 2 * N + 1 := by
-      rw [Nat.add_mul, Nat.mul_add, Nat.mul_add]; omega
-    rw [this]
-  have hdistr : N * (6 * N + 46) = 6 * (N * N) + 46 * N := by
-    rw [Nat.mul_add, Nat.mul_left_comm 6 N N, Nat.mul_comm N 46]
+          SATCertificate.encodeBody, List.length_append, List.length_cons, List.length_nil, hiff]
+        rw [Nat.succ_mul tl.length (6 * N + 46)]
+        generalize tl.length * (6 * N + 46) = P at ih ⊢; clear * - ih h1 h2; omega
+  have hc := hcons gs; have hvN := hvar N; have hvOut := hvar out
+  have hmul : gs.length * (6 * N + 46) ≤ 6 * (N * N) + 46 * N :=
+    Nat.le_trans (Nat.mul_le_mul_right (6 * N + 46) (Nat.le_add_left gs.length W : gs.length ≤ N))
+      (Nat.le_of_eq (by rw [Nat.mul_add, Nat.mul_left_comm N 6 N, Nat.mul_comm N 46]))
+  have hsq : 52 * (N + 1) ^ 2 = 52 * (N * N + 2 * N + 1) :=
+    congrArg (52 * ·) (by
+      rw [Nat.pow_two, Nat.add_mul N 1 (N + 1), Nat.mul_add N N 1, Nat.one_mul, Nat.mul_one,
+        ← Nat.add_assoc, Nat.add_assoc (N * N), ← Nat.two_mul])
   change (SATCertificate.encodeFormula
     (.conj (.conj (SATCertificate.compileDAGConstraints N W gs)
       (SATCertificate.formulaIff (SATCertificate.wireVar N N) (SATCertificate.wireVar N out)))
@@ -1104,9 +1046,8 @@ private theorem encodeFormula_compileDAG_length_le_free (W : Nat)
   simp only [SATCertificate.encodeFormula,
     SATCertificate.encodeBody, List.length_append, List.length_cons, List.length_nil,
     SATCertificate.unary_length, hiff]
-  rw [hsq]
-  rw [hdistr] at hmul
-  omega
+  rw [hsq]; generalize N * N = N2 at hmul ⊢
+  clear * - hc hvN hvOut hmul; omega
 
 /-! #### One-Hot Index Selectors & Exact `0..S` Arithmetic Wires -/
 
@@ -1126,89 +1067,55 @@ private theorem oneHotPickExprs_spec {W K off : Nat} (gs : List SATCertificate.B
       ∀ (w : Word), w.length = W → ∀ (r : Nat) (hr : r < K),
         (es[r]'(by simp only [es, oneHotPickExprs, List.length_map, List.length_range]; exact hr)).eval
           (SATCertificate.evalDAG w gs) = decide (pickIdx K w off = r) := by
-  have hlen : (oneHotPickExprs K off).length = K := by
-    simp only [oneHotPickExprs, List.length_map, List.length_range]
-  refine ⟨hlen, ?_, ?_, ?_⟩
+  have hzero_spec := wAndList_spec ((List.range K).map fun i => .not (.wire (off + i))) (W + gs.length) 1
+    (fun d hd => by
+      simp only [List.mem_map, List.mem_range] at hd
+      obtain ⟨i, hi, rfl⟩ := hd; dsimp only [WExpr.wf]; clear * - hoff hi; omega)
+    (fun d hd => by simp only [List.mem_map, List.mem_range] at hd; obtain ⟨_, _, rfl⟩ := hd; rfl)
+  have hpos_spec : ∀ r < K,
+      let ls := WExpr.wire (off + r) :: (List.range r).map fun i => .not (.wire (off + i))
+      (wAndList ls).wf (W + gs.length) ∧ (wAndList ls).cost ≤ ls.length * 2 + 1 ∧
+        ∀ vals : Word, (wAndList ls).eval vals = ls.all (·.eval vals) := fun r hr =>
+    wAndList_spec _ (W + gs.length) 1
+      (fun d hd => by
+        simp only [List.mem_cons, List.mem_map, List.mem_range] at hd
+        rcases hd with rfl | ⟨i, hi, rfl⟩
+        · dsimp only [WExpr.wf]; clear * - hoff hr; omega
+        · dsimp only [WExpr.wf]; clear * - hoff hr hi; omega)
+      (fun d hd => by
+        simp only [List.mem_cons, List.mem_map, List.mem_range] at hd
+        rcases hd with rfl | ⟨_, _, rfl⟩
+        · exact Nat.zero_le 1
+        · rfl)
+  refine ⟨by simp only [oneHotPickExprs, List.length_map, List.length_range], ?_, ?_, ?_⟩
+  · intro e he
+    simp only [oneHotPickExprs, List.mem_map, List.mem_range] at he
+    obtain ⟨r, hr, rfl⟩ := he
+    refine if hr0 : r = 0 then ?_ else ?_
+    · simp only [hr0, ↓reduceIte]; exact ⟨by dsimp only [WExpr.wf]; clear * - hK hoff; omega, hzero_spec.1⟩
+    · simp only [hr0, ↓reduceIte]; exact (hpos_spec r hr).1
   · intro e he
     simp only [oneHotPickExprs, List.mem_map, List.mem_range] at he
     obtain ⟨r, hr, rfl⟩ := he
     refine if hr0 : r = 0 then ?_ else ?_
     · simp only [hr0, ↓reduceIte]
-      have hall := (wAndList_spec ((List.range K).map fun i => .not (.wire (off + i))) (W + gs.length) 1
-        (fun d hd => by
-          simp only [List.mem_map, List.mem_range] at hd
-          obtain ⟨i, hi, rfl⟩ := hd; dsimp only [WExpr.wf]; omega)
-        (fun d hd => by
-          simp only [List.mem_map, List.mem_range] at hd
-          obtain ⟨_, _, rfl⟩ := hd; rfl)).1
-      exact ⟨by dsimp only [WExpr.wf]; omega, hall⟩
+      have hc := hzero_spec.2.1; simp only [List.length_map, List.length_range] at hc
+      dsimp only [WExpr.cost]; clear * - hc; omega
     · simp only [hr0, ↓reduceIte]
-      exact (wAndList_spec (.wire (off + r) :: (List.range r).map fun i => .not (.wire (off + i)))
-        (W + gs.length) 1
-        (fun d hd => by
-          simp only [List.mem_cons, List.mem_map, List.mem_range] at hd
-          rcases hd with rfl | ⟨i, hi, rfl⟩
-          · dsimp only [WExpr.wf]; omega
-          · dsimp only [WExpr.wf]; omega)
-        (fun d hd => by
-          simp only [List.mem_cons, List.mem_map, List.mem_range] at hd
-          rcases hd with rfl | ⟨_, _, rfl⟩
-          · dsimp only [WExpr.cost]; omega
-          · rfl)).1
-  · intro e he
-    simp only [oneHotPickExprs, List.mem_map, List.mem_range] at he
-    obtain ⟨r, hr, rfl⟩ := he
-    refine if hr0 : r = 0 then ?_ else ?_
-    · simp only [hr0, ↓reduceIte]
-      have hc := (wAndList_spec ((List.range K).map fun i => .not (.wire (off + i))) (W + gs.length) 1
-        (fun d hd => by
-          simp only [List.mem_map, List.mem_range] at hd
-          obtain ⟨i, hi, rfl⟩ := hd; dsimp only [WExpr.wf]; omega)
-        (fun d hd => by
-          simp only [List.mem_map, List.mem_range] at hd
-          obtain ⟨_, _, rfl⟩ := hd; rfl)).2.1
-      simp only [List.length_map, List.length_range] at hc
-      dsimp only [WExpr.cost]; omega
-    · simp only [hr0, ↓reduceIte]
-      have hc := (wAndList_spec (.wire (off + r) :: (List.range r).map fun i => .not (.wire (off + i)))
-        (W + gs.length) 1
-        (fun d hd => by
-          simp only [List.mem_cons, List.mem_map, List.mem_range] at hd
-          rcases hd with rfl | ⟨i, hi, rfl⟩ <;> (dsimp only [WExpr.wf]; omega))
-        (fun d hd => by
-          simp only [List.mem_cons, List.mem_map, List.mem_range] at hd
-          rcases hd with rfl | ⟨_, _, rfl⟩
-          · dsimp only [WExpr.cost]; omega
-          · rfl)).2.1
-      simp only [List.length_cons, List.length_map, List.length_range] at hc
-      omega
+      have hc := (hpos_spec r hr).2.1; simp only [List.length_cons, List.length_map, List.length_range] at hc
+      clear * - hc hr; omega
   · intro w hw r hr
-    have hbit : ∀ i < K,
-        SATCertificate.wireVal (SATCertificate.evalDAG w gs) (off + i) =
-          OracleCircuit.lookup w (off + i) := by
-      intro i hi
-      have hlt : off + i < w.length := by omega
-      rw [SATCertificate.evalDAG_prefix w gs hlt]
-      rfl
+    have hbit : ∀ i < K, SATCertificate.wireVal (SATCertificate.evalDAG w gs) (off + i) =
+        OracleCircuit.lookup w (off + i) := fun i hi =>
+      SATCertificate.evalDAG_prefix w gs (by clear * - hw hoff hi; omega)
     simp only [oneHotPickExprs, List.getElem_map, List.getElem_range]
     cases hfind : (List.range K).find? (fun i => OracleCircuit.lookup w (off + i)) with
     | none =>
-        have hnone : ∀ i < K, OracleCircuit.lookup w (off + i) = false := by
-          intro i hi
-          exact Bool.eq_false_iff.mpr (List.find?_eq_none.mp hfind i (List.mem_range.mpr hi))
-        have hp : pickIdx K w off = 0 := by simp only [pickIdx, hfind, Option.getD_none]
-        rw [hp]
+        have hnone : ∀ i < K, OracleCircuit.lookup w (off + i) = false := fun i hi =>
+          Bool.eq_false_iff.mpr (List.find?_eq_none.mp hfind i (List.mem_range.mpr hi))
+        rw [show pickIdx K w off = 0 by simp only [pickIdx, hfind, Option.getD_none]]
         refine if hr0 : r = 0 then ?_ else ?_
-        · subst hr0
-          simp only [↓reduceIte, WExpr.eval, decide_true]
-          have hev := (wAndList_spec ((List.range K).map fun i => .not (.wire (off + i))) (W + gs.length) 1
-            (fun d hd => by
-              simp only [List.mem_map, List.mem_range] at hd
-              obtain ⟨i, hi, rfl⟩ := hd; dsimp only [WExpr.wf]; omega)
-            (fun d hd => by
-              simp only [List.mem_map, List.mem_range] at hd
-              obtain ⟨_, _, rfl⟩ := hd; rfl)).2.2 (SATCertificate.evalDAG w gs)
-          rw [hev]
+        · subst hr0; simp only [↓reduceIte, WExpr.eval, decide_true, hzero_spec.2.2]
           have hall_true : (((List.range K).map fun i => WExpr.not (.wire (off + i))).all
               (·.eval (SATCertificate.evalDAG w gs))) = true := by
             rw [List.all_map, List.all_eq_true]
@@ -1216,52 +1123,25 @@ private theorem oneHotPickExprs_spec {W K off : Nat} (gs : List SATCertificate.B
             simp only [Function.comp_def, WExpr.eval, hbit i (List.mem_range.mp hi),
               hnone i (List.mem_range.mp hi), Bool.not_false]
           rw [hall_true, Bool.or_true]
-        · simp only [hr0, ↓reduceIte, decide_eq_false (Ne.symm hr0)]
-          have hev := (wAndList_spec (.wire (off + r) :: (List.range r).map fun i => .not (.wire (off + i)))
-            (W + gs.length) 1
-            (fun d hd => by
-              simp only [List.mem_cons, List.mem_map, List.mem_range] at hd
-              rcases hd with rfl | ⟨i, hi, rfl⟩ <;> (dsimp only [WExpr.wf]; omega))
-            (fun d hd => by
-              simp only [List.mem_cons, List.mem_map, List.mem_range] at hd
-              rcases hd with rfl | ⟨_, _, rfl⟩
-              · dsimp only [WExpr.cost]; omega
-              · rfl)).2.2 (SATCertificate.evalDAG w gs)
-          rw [hev]
-          simp only [List.all_cons, WExpr.eval, hbit r hr, hnone r hr, Bool.false_and]
+        · simp only [hr0, ↓reduceIte, decide_eq_false (Ne.symm hr0), (hpos_spec r hr).2.2,
+            List.all_cons, WExpr.eval, hbit r hr, hnone r hr, Bool.false_and]
     | some idx =>
         obtain ⟨_, i, hi_r, hget, hbefore⟩ := List.find?_eq_some_iff_getElem.mp hfind
-        simp only [List.getElem_range] at hget
-        cases hget
+        simp only [List.getElem_range] at hget; cases hget
         have hiK : idx < K := by simp only [List.length_range] at hi_r; exact hi_r
         have htrue_idx : OracleCircuit.lookup w (off + idx) = true := by
-          have := List.find?_some hfind
-          exact this
-        have hfalse_lt : ∀ j < idx, OracleCircuit.lookup w (off + j) = false := by
-          intro j hj
-          have hb := hbefore j hj
-          simp only [List.getElem_range, Bool.not_eq_true'] at hb
-          exact hb
-        have hp : pickIdx K w off = idx := by simp only [pickIdx, hfind, Option.getD_some]
-        rw [hp]
+          have := List.find?_some hfind; exact this
+        have hfalse_lt : ∀ j < idx, OracleCircuit.lookup w (off + j) = false := fun j hj => by
+          have hb := hbefore j hj; simp only [List.getElem_range, Bool.not_eq_true'] at hb; exact hb
+        rw [show pickIdx K w off = idx by simp only [pickIdx, hfind, Option.getD_some]]
         refine if hr0 : r = 0 then ?_ else ?_
         · subst hr0
-          have hbit0 : SATCertificate.wireVal (SATCertificate.evalDAG w gs) off =
-              OracleCircuit.lookup w off := by
+          have hbit0 : SATCertificate.wireVal (SATCertificate.evalDAG w gs) off = OracleCircuit.lookup w off := by
             simpa only [Nat.add_zero] using hbit 0 hK
-          simp only [↓reduceIte, WExpr.eval, hbit0]
-          have hev := (wAndList_spec ((List.range K).map fun i => .not (.wire (off + i))) (W + gs.length) 1
-            (fun d hd => by
-              simp only [List.mem_map, List.mem_range] at hd
-              obtain ⟨i, hi, rfl⟩ := hd; dsimp only [WExpr.wf]; omega)
-            (fun d hd => by
-              simp only [List.mem_map, List.mem_range] at hd
-              obtain ⟨_, _, rfl⟩ := hd; rfl)).2.2 (SATCertificate.evalDAG w gs)
-          rw [hev]
+          simp only [↓reduceIte, WExpr.eval, hbit0, hzero_spec.2.2]
           have hall_false : (((List.range K).map fun i => WExpr.not (.wire (off + i))).all
               (·.eval (SATCertificate.evalDAG w gs))) = false := by
-            rw [List.all_map, Bool.eq_false_iff]
-            intro hall_t
+            rw [List.all_map, Bool.eq_false_iff]; intro hall_t
             have hidx_t := List.all_eq_true.mp hall_t idx (List.mem_range.mpr hiK)
             simp only [Function.comp_def, WExpr.eval, hbit idx hiK, htrue_idx] at hidx_t
             exact Bool.noConfusion hidx_t
@@ -1269,37 +1149,18 @@ private theorem oneHotPickExprs_spec {W K off : Nat} (gs : List SATCertificate.B
           refine if hidx0 : idx = 0 then ?_ else ?_
           · subst hidx0; simp only [Nat.add_zero] at htrue_idx; simp only [htrue_idx, decide_true]
           · have hf0 := hfalse_lt 0 (Nat.pos_of_ne_zero hidx0)
-            simp only [Nat.add_zero] at hf0
-            simp only [hf0, decide_eq_false hidx0]
-        · simp only [hr0, ↓reduceIte]
-          have hev := (wAndList_spec (.wire (off + r) :: (List.range r).map fun i => .not (.wire (off + i)))
-            (W + gs.length) 1
-            (fun d hd => by
-              simp only [List.mem_cons, List.mem_map, List.mem_range] at hd
-              rcases hd with rfl | ⟨i, hi, rfl⟩ <;> (dsimp only [WExpr.wf]; omega))
-            (fun d hd => by
-              simp only [List.mem_cons, List.mem_map, List.mem_range] at hd
-              rcases hd with rfl | ⟨_, _, rfl⟩
-              · dsimp only [WExpr.cost]; omega
-              · rfl)).2.2 (SATCertificate.evalDAG w gs)
-          rw [hev]
-          simp only [List.all_cons, WExpr.eval, hbit r hr]
+            simp only [Nat.add_zero] at hf0; simp only [hf0, decide_eq_false hidx0]
+        · simp only [hr0, ↓reduceIte, (hpos_spec r hr).2.2, List.all_cons, WExpr.eval, hbit r hr]
           refine if heq : idx = r then ?_ else ?_
-          · subst heq
-            simp only [htrue_idx, Bool.true_and, decide_true]
-            rw [List.all_map, List.all_eq_true]
-            intro j hj
+          · subst heq; simp only [htrue_idx, Bool.true_and, decide_true]
+            rw [List.all_map, List.all_eq_true]; intro j hj
             have hjr := List.mem_range.mp hj
-            simp only [Function.comp_def, WExpr.eval, hbit j (Nat.lt_trans hjr hr),
-              hfalse_lt j hjr, Bool.not_false]
+            simp only [Function.comp_def, WExpr.eval, hbit j (Nat.lt_trans hjr hr), hfalse_lt j hjr, Bool.not_false]
           · simp only [decide_eq_false heq]
             refine if hlt : r < idx then ?_ else ?_
             · simp only [hfalse_lt r hlt, Bool.false_and]
-            · have hij : idx < r := by omega
-              rw [Bool.and_eq_false_iff]; right
-              rw [List.all_map, Bool.eq_false_iff]
-              intro hall_t
-              have hidx_t := List.all_eq_true.mp hall_t idx (List.mem_range.mpr hij)
+            · rw [Bool.and_eq_false_iff]; right; rw [List.all_map, Bool.eq_false_iff]; intro hall_t
+              have hidx_t := List.all_eq_true.mp hall_t idx (List.mem_range.mpr (by clear * - heq hlt; omega))
               simp only [Function.comp_def, WExpr.eval, hbit idx hiK, htrue_idx] at hidx_t
               exact Bool.noConfusion hidx_t
 
@@ -1335,6 +1196,8 @@ private theorem emitOneHotPick_spec {W K off : Nat} {gs : List SATCertificate.BG
   have hi_r : i < (compileWExprList W gs (oneHotPickExprs K off)).2.length := by omega
   rw [List.getElem?_eq_getElem hi_r, Option.getD_some]
   exact (hv_r w hw i hi_e).trans (hev_e w hw i hi)
+
+attribute [local irreducible] oneHotPickExprs
 
 private def oneHotSelect (sel : List Nat) (f : Nat → WExpr) : WExpr :=
   wOrList ((List.range sel.length).map fun r => .and (.wire ((sel[r]?).getD 0)) (f r))
@@ -1393,6 +1256,8 @@ private theorem oneHotSelect_const_spec {B K idx : Nat} {sel : List Nat} (p : Na
       ∀ vals : Word, OneHotWires K vals sel idx →
         (oneHotSelect sel (fun r => .const (p r))).eval vals = p idx :=
   oneHotSelect_spec hlen hidx hsel (fun _ _ => trivial) (fun _ _ => Nat.le_refl 1)
+
+attribute [local irreducible] oneHotSelect
 
 private def ExactNatWires (S : Nat) (vals : Word) (ws : List Nat) (n : Nat) : Prop :=
   ws.length = S + 1 ∧
@@ -1657,6 +1522,8 @@ private theorem emitExactCondZero_spec {W S condWire : Nat} {gs : List SATCertif
   exact (hv_r w hw t ht_e).trans
     ((exactCondZeroExprs_spec hcond hlen hmem).2.2.2 (SATCertificate.evalDAG w gs) hex t ht)
 
+attribute [local irreducible] exactMapExprs exactAddExprs exactCondZeroExprs exactLeSExpr
+
 private def partialGatesLen (S : Nat) (w : Word) (G : Nat) : Nat → Nat
   | 0 => 0
   | j + 1 =>
@@ -1883,19 +1750,15 @@ private theorem gateSlotEvalExpr_spec {B S Q j k : Nat} {z : Word}
     dsimp only [prevLookupExpr]
     refine if huj : u < j then ?_ else ?_
     · simp only [huj, ↓reduceIte]
-      have hur : u < valRows.length := by omega
-      obtain ⟨hr_len, hr_mem⟩ := hrows_wf valRows[u] (List.getElem_mem hur)
-      have hkr : k < valRows[u].length := by omega
+      have hur : u < valRows.length := hrows_len.symm ▸ huj
+      obtain ⟨hr_len, hr_mem⟩ := hrows_wf (valRows[u]'hur) (List.getElem_mem hur)
+      have hkr : k < (valRows[u]'hur).length := hr_len.symm ▸ hk
       dsimp only [rowCell]
       rw [List.getElem?_eq_getElem hur, Option.getD_some, List.getElem?_eq_getElem hkr, Option.getD_some]
       exact hr_mem _ (List.getElem_mem hkr)
     · simp only [huj, ↓reduceIte]; trivial
-  have hprev_cost : ∀ u < S, (prevLookupExpr j k valRows u).cost ≤ 1 := by
-    intro u _
-    dsimp only [prevLookupExpr]
-    refine if huj : u < j then ?_ else ?_
-    · simp only [huj, ↓reduceIte, WExpr.cost]; omega
-    · simp only [huj, ↓reduceIte, WExpr.cost]; omega
+  have hprev_cost : ∀ u < S, (prevLookupExpr j k valRows u).cost ≤ 1 := fun u _ => by
+    dsimp only [prevLookupExpr]; refine if h : u < j then ?_ else ?_ <;> (simp only [h, ↓reduceIte, WExpr.cost]; decide)
   have hu_inp := oneHotSelect_const_spec (OracleCircuit.lookup z) hu_len hS hu_mem
   have hu_pr := oneHotSelect_spec (f := prevLookupExpr j k valRows)
     hu_len hS hu_mem hprev_wf hprev_cost
@@ -1917,28 +1780,25 @@ private theorem gateSlotEvalExpr_spec {B S Q j k : Nat} {z : Word}
     · exact hu_inp.1
     · exact hu_pr.1
     · exact ⟨hu_pr.1, hv_pr.1⟩
-  have hbr_cost : ∀ op < 5, (br op).cost ≤ 12 * S + 3 := by
-    intro op _
+  have hbr_cost : ∀ op < 5, (br op).cost ≤ 12 * S + 3 := fun op _ => by
     have c1 := hu_inp.2.1; have c2 := hu_pr.2.1; have c3 := hv_pr.2.1
+    rw [Nat.mul_comm S 6] at c1 c2 c3
     rcases op with _ | _ | _ | _ | _
-    · change 1 ≤ 12 * S + 3; omega
-    · change 1 ≤ 12 * S + 3; omega
-    · exact Nat.le_trans c1 (by omega)
-    · change (oneHotSelect uSel (prevLookupExpr j k valRows)).cost + 1 ≤ 12 * S + 3
-      omega
-    · change (oneHotSelect uSel (prevLookupExpr j k valRows)).cost +
-        (oneHotSelect vSel (prevLookupExpr j k valRows)).cost + 1 ≤ 12 * S + 3
-      omega
+    · exact Nat.le_trans (by decide : 1 ≤ 3) (Nat.le_add_left 3 (12 * S))
+    · exact Nat.le_trans (by decide : 1 ≤ 3) (Nat.le_add_left 3 (12 * S))
+    · exact Nat.le_trans c1 (by clear * -; omega)
+    · change (oneHotSelect uSel _).cost + 1 ≤ 12 * S + 3; clear * - c2; omega
+    · change (oneHotSelect uSel _).cost + (oneHotSelect vSel _).cost + 1 ≤ 12 * S + 3; clear * - c2 c3; omega
   have hop_all := oneHotSelect_spec (f := br) hop_len (Nat.zero_lt_succ 4) hop_mem hbr_wf hbr_cost
   refine ⟨hop_all.1, ?_, fun vals w prev hprev_len hprev_val hop_one hu_one hv_one => ?_⟩
   · change (oneHotSelect opSel br).cost ≤ 60 * S + 41
-    have := hop_all.2.1; omega
+    have h := hop_all.2.1; clear * - h; omega
   · have hprev_eval : ∀ u : Nat, (prevLookupExpr j k valRows u).eval vals = OracleCircuit.lookup prev u := by
       intro u
       dsimp only [prevLookupExpr]
       refine if huj : u < j then ?_ else ?_
       · simp only [huj, ↓reduceIte, WExpr.eval, hprev_val u huj]
-      · have hge : prev.length ≤ u := by omega
+      · have hge : prev.length ≤ u := hprev_len.symm ▸ Nat.le_of_not_lt huj
         simp only [huj, ↓reduceIte, WExpr.eval, OracleCircuit.lookup,
           List.getElem?_eq_none hge, Option.getD_none]
     let off := gateSlotOff S j
@@ -2018,100 +1878,68 @@ private theorem emitGateLen_spec {W S j : Nat} {gs : List SATCertificate.BGate}
         rw [List.getElem?_eq_getElem hlt, Option.getD_some]
         exact hv_mem _ (List.getElem_mem hlt)
       · simp only [h5, ↓reduceIte]; trivial
-    have hdiff_cost : ∀ u < S, (conjLenDiffExpr vSel t u).cost ≤ 1 := by
-      intro u _
-      dsimp only [conjLenDiffExpr]
-      refine if h5 : 5 + u ≤ t then ?_ else ?_
-      · simp only [h5, ↓reduceIte, WExpr.cost]; omega
-      · simp only [h5, ↓reduceIte, WExpr.cost]; omega
+    have hdiff_cost : ∀ u < S, (conjLenDiffExpr vSel t u).cost ≤ 1 := fun u _ => by
+      dsimp only [conjLenDiffExpr]; refine if h : 5 + u ≤ t then ?_ else ?_ <;> (simp only [h, ↓reduceIte, WExpr.cost]; decide)
     have hu4 := oneHotSelect_const_spec (fun u => decide (4 + u = t)) hu_len hS hu_mem
-    have huc := oneHotSelect_spec (f := conjLenDiffExpr vSel t)
-      hu_len hS hu_mem hdiff_wf hdiff_cost
+    have huc := oneHotSelect_spec (f := conjLenDiffExpr vSel t) hu_len hS hu_mem hdiff_wf hdiff_cost
     let br : Nat → WExpr := fun op =>
       match op with
       | 0 | 1 => .const (decide (3 = t))
       | 2 | 3 => oneHotSelect uSel fun u => .const (decide (4 + u = t))
       | _ => oneHotSelect uSel (conjLenDiffExpr vSel t)
-    have hbr_wf : ∀ op < 5, (br op).wf B := by
-      intro op _
+    have hbr_wf : ∀ op < 5, (br op).wf B := fun op _ => by
       rcases op with _ | _ | _ | _ | _
       · trivial
       · trivial
       · exact hu4.1
       · exact hu4.1
       · exact huc.1
-    have hbr_cost : ∀ op < 5, (br op).cost ≤ 6 * S + 1 := by
-      intro op _
+    have hbr_cost : ∀ op < 5, (br op).cost ≤ 6 * S + 1 := fun op _ => by
       have c1 := hu4.2.1; have c2 := huc.2.1
       rcases op with _ | _ | _ | _ | _
-      · change 1 ≤ 6 * S + 1; omega
-      · change 1 ≤ 6 * S + 1; omega
-      · change (oneHotSelect uSel _).cost ≤ 6 * S + 1; omega
-      · change (oneHotSelect uSel _).cost ≤ 6 * S + 1; omega
-      · change (oneHotSelect uSel _).cost ≤ 6 * S + 1; omega
+      · exact Nat.le_add_left 1 (6 * S)
+      · exact Nat.le_add_left 1 (6 * S)
+      · change (oneHotSelect uSel _).cost ≤ _; rw [Nat.mul_comm S 6] at c1; exact c1
+      · change (oneHotSelect uSel _).cost ≤ _; rw [Nat.mul_comm S 6] at c1; exact c1
+      · change (oneHotSelect uSel _).cost ≤ _; rw [Nat.mul_comm S 6] at c2; exact c2
     have hop_all := oneHotSelect_spec (f := br) hop_len (Nat.zero_lt_succ 4) hop_mem hbr_wf hbr_cost
     refine ⟨hop_all.1, ?_, fun vals w hop_one hu_one hv_one => ?_⟩
     · change (oneHotSelect opSel br).cost ≤ 30 * S + 31
-      have := hop_all.2.1; omega
-    · have hop_lt : pickIdx 5 w (gateSlotOff S j) < 5 := pickIdx_lt (Nat.zero_lt_succ 4) w (gateSlotOff S j)
-      have hu_lt : pickIdx S w (gateSlotOff S j + 5) < S := pickIdx_lt hS w (gateSlotOff S j + 5)
-      have hv_lt : pickIdx S w (gateSlotOff S j + 5 + S) < S := pickIdx_lt hS w (gateSlotOff S j + 5 + S)
+      have h := hop_all.2.1; clear * - h; omega
+    · set u := pickIdx S w (gateSlotOff S j + 5)
+      set v := pickIdx S w (gateSlotOff S j + 5 + S)
+      have hop_lt : pickIdx 5 w (gateSlotOff S j) < 5 := pickIdx_lt (Nat.zero_lt_succ 4) w (gateSlotOff S j)
+      have hu_lt : u < S := pickIdx_lt hS w (gateSlotOff S j + 5)
+      have hv_lt : v < S := pickIdx_lt hS w (gateSlotOff S j + 5 + S)
       change (oneHotSelect opSel br).eval vals = _
       rw [(oneHotSelect_spec (f := br) hop_len hop_lt hop_mem hbr_wf hbr_cost).2.2 vals hop_one]
       dsimp only [decodeGateSlot]
-      have hcases : ∀ op < 5,
-          (br op).eval vals =
-            decide ((OracleCircuit.encodeGate
-              (match op with
-               | 0 => .falsum
-               | 1 => .verum
-               | 2 => .input (pickIdx S w (gateSlotOff S j + 5))
-               | 3 => .neg (pickIdx S w (gateSlotOff S j + 5))
-               | _ => .conj (pickIdx S w (gateSlotOff S j + 5))
-                            (pickIdx S w (gateSlotOff S j + 5 + S)))).length = t) := by
-        intro op hop5
+      have hcases : ∀ op < 5, (br op).eval vals =
+          decide ((OracleCircuit.encodeGate (match op with | 0 => .falsum | 1 => .verum | 2 => .input u | 3 => .neg u | _ => .conj u v)).length = t) := fun op hop5 => by
         rcases op with _ | _ | _ | _ | _ | _
         · rfl
         · rfl
-        · change (oneHotSelect uSel fun u => .const (decide (4 + u = t))).eval vals =
-            decide ((OracleCircuit.encodeGate (.input (pickIdx S w (gateSlotOff S j + 5)))).length = t)
-          have hlen_in : (OracleCircuit.encodeGate (.input (pickIdx S w (gateSlotOff S j + 5)))).length =
-              4 + pickIdx S w (gateSlotOff S j + 5) := by
-            simp only [OracleCircuit.encodeGate, List.length_append, List.length_cons,
-              List.length_nil, OracleCircuit.unary_length]; omega
-          rw [hlen_in]
-          exact (oneHotSelect_const_spec (fun u => decide (4 + u = t)) hu_len hu_lt hu_mem).2.2 vals hu_one
-        · change (oneHotSelect uSel fun u => .const (decide (4 + u = t))).eval vals =
-            decide ((OracleCircuit.encodeGate (.neg (pickIdx S w (gateSlotOff S j + 5)))).length = t)
-          have hlen_neg : (OracleCircuit.encodeGate (.neg (pickIdx S w (gateSlotOff S j + 5)))).length =
-              4 + pickIdx S w (gateSlotOff S j + 5) := by
-            simp only [OracleCircuit.encodeGate, List.length_append, List.length_cons,
-              List.length_nil, OracleCircuit.unary_length]; omega
-          rw [hlen_neg]
-          exact (oneHotSelect_const_spec (fun u => decide (4 + u = t)) hu_len hu_lt hu_mem).2.2 vals hu_one
-        · change (oneHotSelect uSel (conjLenDiffExpr vSel t)).eval vals =
-            decide ((OracleCircuit.encodeGate
-              (.conj (pickIdx S w (gateSlotOff S j + 5)) (pickIdx S w (gateSlotOff S j + 5 + S)))).length = t)
-          have hlen_cj : (OracleCircuit.encodeGate
-              (.conj (pickIdx S w (gateSlotOff S j + 5)) (pickIdx S w (gateSlotOff S j + 5 + S)))).length =
-              5 + pickIdx S w (gateSlotOff S j + 5) + pickIdx S w (gateSlotOff S j + 5 + S) := by
-            simp only [OracleCircuit.encodeGate, List.length_append, List.length_cons,
-              List.length_nil, OracleCircuit.unary_length]; omega
-          rw [hlen_cj, (oneHotSelect_spec (f := conjLenDiffExpr vSel t)
-            hu_len hu_lt hu_mem hdiff_wf hdiff_cost).2.2 vals hu_one]
+        · change (oneHotSelect uSel fun r => .const (decide (4 + r = t))).eval vals = decide ((OracleCircuit.encodeGate (.input u)).length = t)
+          rw [show (OracleCircuit.encodeGate (.input u)).length = 4 + u by
+            simp only [OracleCircuit.encodeGate, List.length_append, List.length_cons, List.length_nil, OracleCircuit.unary_length]; clear * -; omega]
+          exact (oneHotSelect_const_spec (fun r => decide (4 + r = t)) hu_len hu_lt hu_mem).2.2 vals hu_one
+        · change (oneHotSelect uSel fun r => .const (decide (4 + r = t))).eval vals = decide ((OracleCircuit.encodeGate (.neg u)).length = t)
+          rw [show (OracleCircuit.encodeGate (.neg u)).length = 4 + u by
+            simp only [OracleCircuit.encodeGate, List.length_append, List.length_cons, List.length_nil, OracleCircuit.unary_length]; clear * -; omega]
+          exact (oneHotSelect_const_spec (fun r => decide (4 + r = t)) hu_len hu_lt hu_mem).2.2 vals hu_one
+        · change (oneHotSelect uSel (conjLenDiffExpr vSel t)).eval vals = decide ((OracleCircuit.encodeGate (.conj u v)).length = t)
+          rw [show (OracleCircuit.encodeGate (.conj u v)).length = 5 + u + v by
+            simp only [OracleCircuit.encodeGate, List.length_append, List.length_cons, List.length_nil, OracleCircuit.unary_length]; clear * -; omega]
+          rw [(oneHotSelect_spec (f := conjLenDiffExpr vSel t) hu_len hu_lt hu_mem hdiff_wf hdiff_cost).2.2 vals hu_one]
           dsimp only [conjLenDiffExpr]
-          set u := pickIdx S w (gateSlotOff S j + 5)
-          set v := pickIdx S w (gateSlotOff S j + 5 + S)
           refine if h5 : 5 + u ≤ t then ?_ else ?_
           · simp only [h5, ↓reduceIte, WExpr.eval]
-            have hd_lt : t - 5 - u < S := by omega
-            rw [hv_one.2 (t - 5 - u) hd_lt]
+            rw [hv_one.2 (t - 5 - u) (by clear * - ht h5; omega)]
             refine if heq : v = t - 5 - u then ?_ else ?_
-            · rw [decide_eq_true heq, decide_eq_true (by omega : 5 + u + v = t)]
-            · rw [decide_eq_false heq, decide_eq_false (by omega : ¬(5 + u + v = t))]
-          · simp only [h5, ↓reduceIte, WExpr.eval]
-            exact (decide_eq_false (by omega)).symm
-        · omega
+            · rw [decide_eq_true heq, decide_eq_true (by clear * - h5 heq; omega)]
+            · rw [decide_eq_false heq, decide_eq_false (by clear * - h5 heq; omega)]
+          · simp only [h5, ↓reduceIte, WExpr.eval]; exact (decide_eq_false (by clear * - h5; omega)).symm
+        · clear * - hop5; omega
       exact hcases _ hop_lt
   have hes_wf : ∀ e ∈ gateLenExprs S opSel uSel vSel, e.wf B := by
     intro e he
@@ -2248,19 +2076,17 @@ private theorem synthSlotPhase1_spec {m S j : Nat} {gSel : List Nat}
   set rV := compileWExprList W rU.1 (oneHotPickExprs S (off + 5 + S))
   have hextV : SATCertificate.ExtendsDAG W gs rV.1 :=
     extendsDAG_trans eOp (extendsDAG_trans eU eV)
-  have hgSel_memV : ∀ u ∈ gSel, u < W + rV.1.length := fun u hu => by
-    have := hgSel_mem u hu; have := hextV.len_le; omega
+  have hgSel_memV : ∀ u ∈ gSel, u < W + rV.1.length := fun u hu => lt_of_ext hextV (hgSel_mem u hu)
   have hact_spec := oneHotSelect_spec (B := W + rV.1.length)
     (f := fun gp => .const (decide (j < gp + 1))) hgSel_len hS hgSel_memV
     (fun _ _ => trivial) (fun _ _ => Nat.le_refl 1)
   obtain ⟨eAct, hAct_lt, hAct_cnt, hAct_ev⟩ := compileWExpr_spec _ eV.wf hact_spec.1
   set rAct := compileWExpr W rV.1 (oneHotSelect gSel fun gp => .const (decide (j < gp + 1)))
-  have hop_memA : ∀ x ∈ rOp.2, x < W + rAct.1.length := fun x hx => by
-    have := hOp_mem x hx; have := eU.len_le; have := eV.len_le; have := eAct.len_le; omega
-  have hu_memA : ∀ x ∈ rU.2, x < W + rAct.1.length := fun x hx => by
-    have := hU_mem x hx; have := eV.len_le; have := eAct.len_le; omega
-  have hv_memA : ∀ x ∈ rV.2, x < W + rAct.1.length := fun x hx => by
-    have := hV_mem x hx; have := eAct.len_le; omega
+  have hext_VA : SATCertificate.ExtendsDAG W rU.1 rAct.1 := extendsDAG_trans eV eAct
+  have hext_UA : SATCertificate.ExtendsDAG W rOp.1 rAct.1 := extendsDAG_trans eU hext_VA
+  have hop_memA : ∀ x ∈ rOp.2, x < W + rAct.1.length := fun x hx => lt_of_ext hext_UA (hOp_mem x hx)
+  have hu_memA : ∀ x ∈ rU.2, x < W + rAct.1.length := fun x hx => lt_of_ext hext_VA (hU_mem x hx)
+  have hv_memA : ∀ x ∈ rV.2, x < W + rAct.1.length := fun x hx => lt_of_ext eAct (hV_mem x hx)
   have hgv_spec := gateSlotValidExpr_spec (B := W + rAct.1.length) (m := m) (j := j)
     hS hOp_len hU_len hV_len hop_memA hu_memA hv_memA
   let valExpr : WExpr := .or (.not (.wire rAct.2)) (gateSlotValidExpr m j rOp.2 rU.2 rV.2)
@@ -2269,16 +2095,21 @@ private theorem synthSlotPhase1_spec {m S j : Nat} {gSel : List Nat}
   set rVal := compileWExpr W rAct.1 valExpr
   have hext_all : SATCertificate.ExtendsDAG W gs rVal.1 :=
     extendsDAG_trans hextV (extendsDAG_trans eAct eVal)
-  refine ⟨hext_all, by have := eVal.len_le; omega, hVal_lt, hOp_len, hU_len, hV_len,
-    fun x hx => by have := hop_memA x hx; have := eVal.len_le; omega,
-    fun x hx => by have := hu_memA x hx; have := eVal.len_le; omega,
-    fun x hx => by have := hv_memA x hx; have := eVal.len_le; omega,
+  refine ⟨hext_all, lt_of_ext eVal hAct_lt, hVal_lt, hOp_len, hU_len, hV_len,
+    fun x hx => lt_of_ext eVal (hop_memA x hx),
+    fun x hx => lt_of_ext eVal (hu_memA x hx),
+    fun x hx => lt_of_ext eVal (hv_memA x hx),
     ?_, fun w hw hg_one => ?_⟩
   · have hc1 := hact_spec.2.1
     have hc2 : valExpr.cost ≤ 60 * S + 46 := by
-      have := hgv_spec.2.1; dsimp only [valExpr, WExpr.cost]; omega
-    set Sterm := S * (2 * S + 7)
-    omega
+      have h := hgv_spec.2.1; dsimp only [valExpr, WExpr.cost]; clear * - h; omega
+    have hV_c : rV.1.length ≤ gs.length + 5 * (2 * 5 + 7) + S * (2 * S + 7) + S * (2 * S + 7) :=
+      Nat.le_trans hV_cnt (Nat.add_le_add_right (Nat.le_trans hU_cnt (Nat.add_le_add_right hOp_cnt _)) _)
+    have hVal_c : rVal.1.length ≤ gs.length + 5 * (2 * 5 + 7) + S * (2 * S + 7) + S * (2 * S + 7) + (S * (1 + 5) + 1) + (60 * S + 46) := by
+      rw [hVal_cnt, hAct_cnt]
+      exact Nat.add_le_add (Nat.add_le_add hV_c hc1) hc2
+    refine Nat.le_trans hVal_c ?_
+    generalize gs.length = g0; generalize S * (2 * S + 7) = Sterm; clear * -; omega
   · have gp_lt : pickIdx S w 0 < S := pickIdx_lt hS w 0
     have hg_V := oneHotWires_mono hextV hw hgSel_mem hg_one
     have hact_val : SATCertificate.wireVal (SATCertificate.evalDAG w rAct.1) rAct.2 =
@@ -2299,6 +2130,8 @@ private theorem synthSlotPhase1_spec {m S j : Nat} {gSel : List Nat}
       oneHotWires_mono eVal hw hu_memA hu_A,
       oneHotWires_mono eVal hw hv_memA hv_A⟩
 
+attribute [local irreducible] synthSlotPhase1
+
 private theorem synthSlotStep_spec {m S j : Nat} {ws : List Word} {gSel : List Nat}
     {gs₀ : List SATCertificate.BGate}
     {prev : List SATCertificate.BGate × List Nat × List Nat × List (List Nat)}
@@ -2311,8 +2144,7 @@ private theorem synthSlotStep_spec {m S j : Nat} {ws : List Word} {gSel : List N
     SlotLoopInv m S (synthWitnessLen S) (j + 1) ws gs₀
       (synthSlotStep m S (synthWitnessLen S) j ws gSel prev.1 prev.2.1 prev.2.2.1 prev.2.2.2) := by
   set W := synthWitnessLen S
-  have hgSel_prev : ∀ u ∈ gSel, u < W + prev.1.length := fun u hu => by
-    have := hgSel_mem u hu; have := inv.ext.len_le; omega
+  have hgSel_prev : ∀ u ∈ gSel, u < W + prev.1.length := fun u hu => lt_of_ext inv.ext (hgSel_mem u hu)
   obtain ⟨e1, hAct_lt, hVal_lt, hOp_len, hU_len, hV_len, hOp_mem, hU_mem, hV_mem, hCnt1, hEv1⟩ :=
     synthSlotPhase1_spec (m := m) (j := j) hS hjS inv.ext.wf hgSel_len hgSel_prev
   set p1 := synthSlotPhase1 m S W j gSel prev.1
@@ -2325,14 +2157,13 @@ private theorem synthSlotStep_spec {m S j : Nat} {ws : List Word} {gSel : List N
   obtain ⟨eGL, hGL_len, hGL_mem, hGL_cnt, hGL_ev⟩ :=
     emitGateLen_spec (j := j) e1.wf hS hOp_len hU_len hV_len hOp_mem hU_mem hV_mem
   set rGLen := compileWExprList W gs1 (gateLenExprs S opSel uSel vSel)
-  have hAct_lt_GL : actWire < W + rGLen.1.length := by have := eGL.len_le; omega
+  have hAct_lt_GL : actWire < W + rGLen.1.length := lt_of_ext eGL hAct_lt
   obtain ⟨eAL, hAL_len, hAL_mem, hAL_cnt, hAL_ev⟩ :=
     emitExactCondZero_spec (S := S) eGL.wf hAct_lt_GL hGL_len hGL_mem
   set rActLen := compileWExprList W rGLen.1 (exactCondZeroExprs S actWire rGLen.2)
   have hext_prev_AL : SATCertificate.ExtendsDAG W prev.1 rActLen.1 :=
     extendsDAG_trans e1 (extendsDAG_trans eGL eAL)
-  have hlen_memAL : ∀ x ∈ prev.2.2.1, x < W + rActLen.1.length := fun x hx => by
-    have := inv.len_mem x hx; have := hext_prev_AL.len_le; omega
+  have hlen_memAL : ∀ x ∈ prev.2.2.1, x < W + rActLen.1.length := fun x hx => lt_of_ext hext_prev_AL (inv.len_mem x hx)
   obtain ⟨eNL, hNL_len, hNL_mem, hNL_cnt, hNL_ev⟩ :=
     emitExactAdd_spec eAL.wf inv.len_len hAL_len hlen_memAL hAL_mem
   set rNextLen := compileWExprList W rActLen.1 (exactAddExprs S prev.2.2.1 rActLen.2)
@@ -2340,16 +2171,12 @@ private theorem synthSlotStep_spec {m S j : Nat} {ws : List Word} {gSel : List N
     extendsDAG_trans eGL (extendsDAG_trans eAL eNL)
   have hext_prev_NL : SATCertificate.ExtendsDAG W prev.1 rNextLen.1 :=
     extendsDAG_trans e1 hext_1_NL
-  have hop_memNL : ∀ x ∈ opSel, x < W + rNextLen.1.length := fun x hx => by
-    have := hOp_mem x hx; have := hext_1_NL.len_le; omega
-  have hu_memNL : ∀ x ∈ uSel, x < W + rNextLen.1.length := fun x hx => by
-    have := hU_mem x hx; have := hext_1_NL.len_le; omega
-  have hv_memNL : ∀ x ∈ vSel, x < W + rNextLen.1.length := fun x hx => by
-    have := hV_mem x hx; have := hext_1_NL.len_le; omega
-  have hrows_wfNL : ∀ row ∈ prev.2.2.2, row.length = ws.length ∧ ∀ x ∈ row, x < W + rNextLen.1.length := by
-    intro row hrow
-    obtain ⟨hrl, hrm⟩ := inv.rows_wf row hrow
-    exact ⟨hrl, fun x hx => by have := hrm x hx; have := hext_prev_NL.len_le; omega⟩
+  have hop_memNL : ∀ x ∈ opSel, x < W + rNextLen.1.length := fun x hx => lt_of_ext hext_1_NL (hOp_mem x hx)
+  have hu_memNL : ∀ x ∈ uSel, x < W + rNextLen.1.length := fun x hx => lt_of_ext hext_1_NL (hU_mem x hx)
+  have hv_memNL : ∀ x ∈ vSel, x < W + rNextLen.1.length := fun x hx => lt_of_ext hext_1_NL (hV_mem x hx)
+  have hrows_wfNL : ∀ row ∈ prev.2.2.2, row.length = ws.length ∧ ∀ x ∈ row, x < W + rNextLen.1.length := fun row hrow =>
+    let ⟨hrl, hrm⟩ := inv.rows_wf row hrow
+    ⟨hrl, fun x hx => lt_of_ext hext_prev_NL (hrm x hx)⟩
   let rowExprs := (List.range ws.length).map fun r =>
     gateSlotEvalExpr j r ((ws[r]?).getD []) opSel uSel vSel prev.2.2.2
   have hrow_wf : ∀ e ∈ rowExprs, e.wf (W + rNextLen.1.length) := by
@@ -2375,51 +2202,46 @@ private theorem synthSlotStep_spec {m S j : Nat} {ws : List Word} {gSel : List N
   refine ⟨extendsDAG_trans inv.ext hext_step,
     by dsimp only; simp only [List.length_append, List.length_cons, List.length_nil, inv.val_len],
     ?_, hNL_len,
-    fun u hu => by dsimp only; have := hNL_mem u hu; have := eRow.len_le; omega,
+    fun u hu => lt_of_ext eRow (hNL_mem u hu),
     by dsimp only; simp only [List.length_append, List.length_cons, List.length_nil, inv.rows_len],
     ?_, ?_, ?_⟩
   · intro u hu
-    dsimp only at hu ⊢
-    simp only [List.mem_append, List.mem_singleton] at hu
+    dsimp only at hu ⊢; simp only [List.mem_append, List.mem_singleton] at hu
     rcases hu with hprev | rfl
-    · have := inv.val_mem u hprev; have := hext_step.len_le; omega
-    · have := hext_1_NL.len_le; have := eRow.len_le; omega
+    · exact lt_of_ext hext_step (inv.val_mem u hprev)
+    · exact lt_of_ext (extendsDAG_trans hext_1_NL eRow) hVal_lt
   · intro row hrow
-    dsimp only at hrow ⊢
-    simp only [List.mem_append, List.mem_singleton] at hrow
+    dsimp only at hrow ⊢; simp only [List.mem_append, List.mem_singleton] at hrow
     rcases hrow with hprev | rfl
     · obtain ⟨hrl, hrm⟩ := inv.rows_wf row hprev
-      exact ⟨hrl, fun x hx => by have := hrm x hx; have := hext_step.len_le; omega⟩
+      exact ⟨hrl, fun x hx => lt_of_ext hext_step (hrm x hx)⟩
     · exact ⟨hRow_len, hRow_mem⟩
   · dsimp only
-    have h1_bound : gs1.length ≤ prev.1.length + 132 + 66 * S + 2 * (S * (2 * S + 7)) := hCnt1
     have hS_sq1 : 2 * (S * (2 * S + 7)) ≤ 4 * ((S + 1) * (S + 1)) + 14 * (S + 1) := by
-      have hsub : S * (2 * S + 7) ≤ 2 * ((S + 1) * (S + 1)) + 7 * (S + 1) := by
-        rw [Nat.mul_add, Nat.mul_left_comm S 2 S]
-        have h1 : S * S ≤ (S + 1) * (S + 1) := Nat.mul_le_mul (Nat.le_succ S) (Nat.le_succ S)
-        omega
-      omega
+      rw [Nat.mul_add, Nat.mul_left_comm S 2 S, Nat.mul_add, ← Nat.mul_assoc 2 2, Nat.mul_comm S 7, ← Nat.mul_assoc 2 7]
+      exact Nat.add_le_add (Nat.mul_le_mul_left 4 (Nat.mul_le_mul (Nat.le_succ S) (Nat.le_succ S)))
+        (Nat.mul_le_mul_left 14 (Nat.le_succ S))
     have hGL_b : (S + 1) * (30 * S + 31) ≤ 30 * ((S + 1) * (S + 1)) + 31 * (S + 1) := by
-      rw [Nat.mul_add, Nat.mul_left_comm (S + 1) 30 S]
-      have h1 : (S + 1) * S ≤ (S + 1) * (S + 1) :=
-        Nat.mul_le_mul_left (S + 1) (Nat.le_succ S)
-      omega
+      rw [Nat.mul_add, Nat.mul_left_comm (S + 1) 30 S, Nat.mul_comm (S + 1) 31]
+      exact Nat.add_le_add_right (Nat.mul_le_mul_left 30 (Nat.mul_le_mul_left (S + 1) (Nat.le_succ S))) _
     have hNL_b : (S + 1) * (5 * (S + 1) + 1) = 5 * ((S + 1) * (S + 1)) + (S + 1) := by
       rw [Nat.mul_add, Nat.mul_one, Nat.mul_left_comm (S + 1) 5 (S + 1)]
     have hstep_le : rRow.1.length ≤ prev.1.length + stepGateBudget S ws.length := by
-      dsimp only [stepGateBudget]
       rw [hNL_b] at hNL_cnt
-      have hGL_c : rGLen.1.length ≤ gs1.length + (30 * ((S + 1) * (S + 1)) + 31 * (S + 1)) :=
-        Nat.le_trans hGL_cnt (Nat.add_le_add_left hGL_b _)
-      have h1_c : gs1.length ≤ prev.1.length + 132 + 66 * S +
-          (4 * ((S + 1) * (S + 1)) + 14 * (S + 1)) :=
-        Nat.le_trans h1_bound (Nat.add_le_add_left hS_sq1 _)
-      set S2 := (S + 1) * (S + 1)
-      set Qt := ws.length * (60 * S + 41)
-      omega
-    have hprev_le := inv.gates_le
-    rw [Nat.succ_mul]
-    omega
+      have hchain : rRow.1.length ≤
+          ((((prev.1.length + 132 + 66 * S + (4 * ((S + 1) * (S + 1)) + 14 * (S + 1))) +
+            (30 * ((S + 1) * (S + 1)) + 31 * (S + 1))) + (S + 1) * 5) +
+            (5 * ((S + 1) * (S + 1)) + (S + 1))) + ws.length * (60 * S + 41) :=
+        Nat.le_trans hRow_cnt (Nat.add_le_add_right
+          (Nat.le_trans hNL_cnt (Nat.add_le_add_right
+            (Nat.le_trans hAL_cnt (Nat.add_le_add_right
+              (Nat.le_trans hGL_cnt (Nat.add_le_add (Nat.le_trans hCnt1 (Nat.add_le_add_left hS_sq1 _)) hGL_b)) _)) _)) _)
+      refine Nat.le_trans hchain ?_
+      dsimp only [stepGateBudget]
+      generalize prev.1.length = p0; generalize (S + 1) * (S + 1) = S2; generalize ws.length * (60 * S + 41) = Qt
+      clear * -; omega
+    rw [Nat.succ_mul, ← Nat.add_assoc]
+    exact Nat.le_trans hstep_le (Nat.add_le_add_right inv.gates_le _)
   · intro w hw
     dsimp only
     obtain ⟨hprev_val, hprev_len, hprev_rows⟩ := inv.eval_ok w hw
@@ -2469,24 +2291,22 @@ private theorem synthSlotStep_spec {m S j : Nat} {ws : List Word} {gSel : List N
       refine if hij : i < j then ?_ else ?_
       · have hip : i < prev.2.2.2.length := by rw [inv.rows_len]; exact hij
         rw [List.getElem?_append_left hip]
-        obtain ⟨hr_len, hr_mem⟩ := inv.rows_wf prev.2.2.2[i] (List.getElem_mem hip)
-        have hkr : r < prev.2.2.2[i].length := by omega
+        obtain ⟨hr_len, hr_mem⟩ := inv.rows_wf (prev.2.2.2[i]'hip) (List.getElem_mem hip)
+        have hkr : r < (prev.2.2.2[i]'hip).length := hr_len.symm ▸ hr
         have hcell_lt : rowCell prev.2.2.2 i r < W + prev.1.length := by
           dsimp only [rowCell]
-          rw [List.getElem?_eq_getElem hip, Option.getD_some,
-            List.getElem?_eq_getElem hkr, Option.getD_some]
+          rw [List.getElem?_eq_getElem hip, Option.getD_some, List.getElem?_eq_getElem hkr, Option.getD_some]
           exact hr_mem _ (List.getElem_mem hkr)
         have h1 := (hext_step.preserves w hw _ hcell_lt).trans (hprev_rows i hij r hr)
         have h2 : OracleCircuit.lookup (prevEv ++ [(decodeGateSlot S w j).eval emptyOracle z prevEv]) i =
             OracleCircuit.lookup prevEv i := by
-          simp only [OracleCircuit.lookup, List.getElem?_append_left (by omega : i < prevEv.length)]
+          simp only [OracleCircuit.lookup, List.getElem?_append_left (hprevEv_len.symm ▸ hij)]
         exact h1.trans h2.symm
-      · have heq : i = j := by omega
+      · have heq : i = j := by clear * - hi hij; omega
         subst heq
-        have hge : prev.2.2.2.length ≤ i := by rw [inv.rows_len]
-        have hrr : r < rRow.2.length := by omega
-        have hre : r < rowExprs.length := by
-          simp only [rowExprs, List.length_map, List.length_range]; exact hr
+        have hge : prev.2.2.2.length ≤ i := Nat.le_of_eq inv.rows_len
+        have hrr : r < rRow.2.length := hRow_len.symm ▸ hr
+        have hre : r < rowExprs.length := by simp only [rowExprs, List.length_map, List.length_range]; exact hr
         simp only [List.getElem?_append_right hge, inv.rows_len, Nat.sub_self,
           List.getElem?_cons_zero, Option.getD_some, List.getElem?_eq_getElem hrr]
         have hop_NL := oneHotWires_mono hext_1_NL hw hOp_mem hop_1
@@ -2494,11 +2314,10 @@ private theorem synthSlotStep_spec {m S j : Nat} {ws : List Word} {gSel : List N
         have hv_NL := oneHotWires_mono hext_1_NL hw hV_mem hv_1
         have hprev_NL : ∀ a < i,
             SATCertificate.wireVal (SATCertificate.evalDAG w rNextLen.1) (rowCell prev.2.2.2 a r) =
-              OracleCircuit.lookup prevEv a := by
-          intro a ha
-          have hap : a < prev.2.2.2.length := by rw [inv.rows_len]; exact ha
-          obtain ⟨hr_len, hr_mem⟩ := inv.rows_wf prev.2.2.2[a] (List.getElem_mem hap)
-          have hkr : r < prev.2.2.2[a].length := by omega
+              OracleCircuit.lookup prevEv a := fun a ha => by
+          have hap : a < prev.2.2.2.length := inv.rows_len.symm ▸ ha
+          obtain ⟨hr_len, hr_mem⟩ := inv.rows_wf (prev.2.2.2[a]'hap) (List.getElem_mem hap)
+          have hkr : r < (prev.2.2.2[a]'hap).length := hr_len.symm ▸ hr
           have hcell_lt : rowCell prev.2.2.2 a r < W + prev.1.length := by
             dsimp only [rowCell]
             rw [List.getElem?_eq_getElem hap, Option.getD_some,
@@ -2518,6 +2337,8 @@ private theorem synthSlotStep_spec {m S j : Nat} {ws : List Word} {gSel : List N
             List.getElem?_append_right (by omega : prevEv.length ≤ i),
             hprevEv_len, Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
         exact hev_cell.trans (hgs_spec.trans hlk_end.symm)
+
+attribute [local irreducible] synthSlotStep
 
 private theorem synthSlotLoop_spec (m S : Nat) (ws : List Word) (gSel : List Nat)
     (gs₀ : List SATCertificate.BGate) (len₀ : List Nat)
@@ -2543,7 +2364,9 @@ private theorem synthSlotLoop_spec (m S : Nat) (ws : List Word) (gSel : List Nat
         fun w hw => ⟨fun _ hi => by omega, ?_, fun _ hi => by omega⟩⟩
       simpa only [partialGatesLen, Nat.add_zero] using hlen₀_eval w hw
   | succ j ih =>
-      exact synthSlotStep_spec hS (by omega) hgSel_len hgSel_mem hgSel_eval (ih (by omega))
+      exact synthSlotStep_spec hS (by clear * - hk; omega) hgSel_len hgSel_mem hgSel_eval (ih (by clear * - hk; omega))
+
+attribute [local irreducible] synthSlotLoop
 
 private def synthInit (m S W : Nat) :
     List SATCertificate.BGate × List Nat × List Nat × List Nat :=
@@ -2642,18 +2465,15 @@ private theorem synthInit_spec {m S : Nat} (hS : 0 < S) :
   obtain ⟨eO, hO_len, hO_mem, hO_cnt, hO_ev⟩ :=
     emitOneHotPick_spec eG.wf hS (off := S) (by omega)
   set rO := compileWExprList W rG.1 (oneHotPickExprs S S)
-  have hG_memO : ∀ u ∈ rG.2, u < W + rO.1.length := fun u hu => by
-    have := hG_mem u hu; have := eO.len_le; omega
+  have hG_memO : ∀ u ∈ rG.2, u < W + rO.1.length := fun u hu => lt_of_ext eO (hG_mem u hu)
   obtain ⟨eH1, hH1_len, hH1_mem, hH1_cnt, hH1_ev⟩ :=
     emitExactMap_spec (S := S) (fun gp => (m + 1) + (gp + 1 + 1)) eO.wf hS hG_len hG_memO
   set rH1 := compileWExprList W rO.1 (exactMapExprs S rG.2 fun gp => (m + 1) + (gp + 1 + 1))
-  have hO_memH1 : ∀ u ∈ rO.2, u < W + rH1.1.length := fun u hu => by
-    have := hO_mem u hu; have := eH1.len_le; omega
+  have hO_memH1 : ∀ u ∈ rO.2, u < W + rH1.1.length := fun u hu => lt_of_ext eH1 (hO_mem u hu)
   obtain ⟨eH2, hH2_len, hH2_mem, hH2_cnt, hH2_ev⟩ :=
     emitExactMap_spec (S := S) (fun o => o + 1) eH1.wf hS hO_len hO_memH1
   set rH2 := compileWExprList W rH1.1 (exactMapExprs S rO.2 fun o => o + 1)
-  have hH1_memH2 : ∀ u ∈ rH1.2, u < W + rH2.1.length := fun u hu => by
-    have := hH1_mem u hu; have := eH2.len_le; omega
+  have hH1_memH2 : ∀ u ∈ rH1.2, u < W + rH2.1.length := fun u hu => lt_of_ext eH2 (hH1_mem u hu)
   obtain ⟨eL0, hL0_len, hL0_mem, hL0_cnt, hL0_ev⟩ :=
     emitExactAdd_spec eH2.wf hH1_len hH2_len hH1_memH2 hH2_mem
   set rL0 := compileWExprList W rH2.1 (exactAddExprs S rH1.2 rH2.2)
@@ -2662,29 +2482,30 @@ private theorem synthInit_spec {m S : Nat} (hS : 0 < S) :
   have hext_G_L0 : SATCertificate.ExtendsDAG W rG.1 rL0.1 :=
     extendsDAG_trans eO hext_O_L0
   refine ⟨eL0.wf, hG_len, hO_len, hL0_len,
-    fun u hu => by have := hG_mem u hu; have := hext_G_L0.len_le; omega,
-    fun u hu => by have := hO_mem u hu; have := hext_O_L0.len_le; omega,
+    fun u hu => lt_of_ext hext_G_L0 (hG_mem u hu),
+    fun u hu => lt_of_ext hext_O_L0 (hO_mem u hu),
     hL0_mem, ?_, fun w hw => ?_⟩
   · have hb1 : S * (2 * S + 7) ≤ 2 * ((S + 1) * (S + 1)) + 7 * (S + 1) := by
-      rw [Nat.mul_add, Nat.mul_left_comm S 2 S]
-      have h1 : S * S ≤ (S + 1) * (S + 1) := Nat.mul_le_mul (Nat.le_succ S) (Nat.le_succ S)
-      omega
+      rw [Nat.mul_add, Nat.mul_left_comm S 2 S, Nat.mul_comm S 7]
+      exact Nat.add_le_add (Nat.mul_le_mul_left 2 (Nat.mul_le_mul (Nat.le_succ S) (Nat.le_succ S)))
+        (Nat.mul_le_mul_left 7 (Nat.le_succ S))
     have hb2 : (S + 1) * (S * 6 + 1) ≤ 6 * ((S + 1) * (S + 1)) + (S + 1) := by
-      rw [Nat.mul_add, Nat.mul_one, ← Nat.mul_assoc, Nat.mul_comm (S + 1) S,
-        Nat.mul_comm (S * (S + 1)) 6]
-      have h1 : S * (S + 1) ≤ (S + 1) * (S + 1) :=
-        Nat.mul_le_mul_right (S + 1) (Nat.le_succ S)
-      omega
+      rw [Nat.mul_add, Nat.mul_one, Nat.mul_comm S 6, Nat.mul_left_comm (S + 1) 6 S]
+      exact Nat.add_le_add_right (Nat.mul_le_mul_left 6 (Nat.mul_le_mul_left (S + 1) (Nat.le_succ S))) _
     have hb3 : (S + 1) * (5 * (S + 1) + 1) = 5 * ((S + 1) * (S + 1)) + (S + 1) := by
       rw [Nat.mul_add, Nat.mul_one, Nat.mul_left_comm (S + 1) 5 (S + 1)]
-    rw [List.length_nil] at hG_cnt
-    have hG_c := Nat.le_trans hG_cnt (Nat.add_le_add_left hb1 _)
-    have hO_c := Nat.le_trans hO_cnt (Nat.add_le_add_left hb1 _)
-    have hH1_c := Nat.le_trans hH1_cnt (Nat.add_le_add_left hb2 _)
-    have hH2_c := Nat.le_trans hH2_cnt (Nat.add_le_add_left hb2 _)
+    rw [List.length_nil, Nat.zero_add] at hG_cnt
     rw [hb3] at hL0_cnt
-    set S2 := (S + 1) * (S + 1)
-    omega
+    have hchain : rL0.1.length ≤
+        ((((2 * ((S + 1) * (S + 1)) + 7 * (S + 1)) + (2 * ((S + 1) * (S + 1)) + 7 * (S + 1))) +
+          (6 * ((S + 1) * (S + 1)) + (S + 1))) + (6 * ((S + 1) * (S + 1)) + (S + 1))) +
+          (5 * ((S + 1) * (S + 1)) + (S + 1)) :=
+      Nat.le_trans hL0_cnt (Nat.add_le_add_right
+        (Nat.le_trans hH2_cnt (Nat.add_le_add
+          (Nat.le_trans hH1_cnt (Nat.add_le_add
+            (Nat.le_trans hO_cnt (Nat.add_le_add (Nat.le_trans hG_cnt hb1) hb1)) hb2)) hb2)) _)
+    refine Nat.le_trans hchain ?_
+    generalize (S + 1) * (S + 1) = S2; generalize S + 1 = S1; clear * -; omega
   · have gp_lt : pickIdx S w 0 < S := pickIdx_lt hS w 0
     have o_lt : pickIdx S w S < S := pickIdx_lt hS w S
     have hg_O := oneHotWires_mono eO hw hG_mem (hG_ev w hw)
@@ -2696,6 +2517,8 @@ private theorem synthInit_spec {m S : Nat} (hS : 0 < S) :
     exact ⟨oneHotWires_mono hext_G_L0 hw hG_mem (hG_ev w hw),
       oneHotWires_mono hext_O_L0 hw hO_mem (hO_ev w hw),
       hex0⟩
+
+attribute [local irreducible] synthInit
 
 private theorem finalCheckExpr_spec {B m S : Nat} {T : Word} {ws : List Word}
     {gSel outSel valWires lenWires : List Nat} {valRows : List (List Nat)}
@@ -2730,7 +2553,7 @@ private theorem finalCheckExpr_spec {B m S : Nat} {T : Word} {ws : List Word}
     intro gp _
     have h := oneHotSelect_spec (f := fun o => .const (decide (o < gp + 1)))
       ho_len hS ho_mem (fun _ _ => trivial) (fun _ _ => Nat.le_refl 1)
-    exact ⟨h.1, by have := h.2.1; omega⟩
+    exact ⟨h.1, Nat.mul_comm S 6 ▸ h.2.1⟩
   have houtLt_spec := oneHotSelect_spec
     (f := fun gp => oneHotSelect outSel fun o => .const (decide (o < gp + 1)))
     hg_len hS hg_mem (fun gp hgp => (houtLt_in gp hgp).1) (fun gp hgp => (houtLt_in gp hgp).2)
@@ -2749,9 +2572,9 @@ private theorem finalCheckExpr_spec {B m S : Nat} {T : Word} {ws : List Word}
     intro r hr
     have hcell_wf : ∀ o < S, (WExpr.wire (rowCell valRows o r)).wf B := by
       intro o ho
-      have hor : o < valRows.length := by omega
-      obtain ⟨hrl, hrm⟩ := hr_wf valRows[o] (List.getElem_mem hor)
-      have hrr : r < valRows[o].length := by omega
+      have hor : o < valRows.length := hr_len.symm ▸ ho
+      obtain ⟨hrl, hrm⟩ := hr_wf (valRows[o]'hor) (List.getElem_mem hor)
+      have hrr : r < (valRows[o]'hor).length := hrl.symm ▸ hr
       dsimp only [WExpr.wf, rowCell]
       rw [List.getElem?_eq_getElem hor, Option.getD_some, List.getElem?_eq_getElem hrr, Option.getD_some]
       exact hrm _ (List.getElem_mem hrr)
@@ -2761,16 +2584,18 @@ private theorem finalCheckExpr_spec {B m S : Nat} {T : Word} {ws : List Word}
     · dsimp only [tabItem]
       cases OracleCircuit.lookup T r <;> simp only [Bool.false_eq_true, ↓reduceIte, WExpr.wf, hev_s.1]
     · dsimp only [tabItem]
-      have hc := hev_s.2.1
-      cases OracleCircuit.lookup T r <;> (simp only [Bool.false_eq_true, ↓reduceIte, WExpr.cost]; omega)
+      have hc : (oneHotSelect outSel fun o => WExpr.wire (rowCell valRows o r)).cost ≤ 5 * S + 1 :=
+        Nat.mul_comm S 5 ▸ hev_s.2.1
+      cases OracleCircuit.lookup T r
+      · simp only [Bool.false_eq_true, ↓reduceIte, WExpr.cost]; exact Nat.add_le_add_right hc 1
+      · simp only [↓reduceIte]; exact Nat.le_trans hc (Nat.le_succ _)
     · dsimp only [tabItem]
       have hev_v := (oneHotSelect_spec (f := fun o => .wire (rowCell valRows o r))
         ho_len hout_lt ho_mem hcell_wf (fun _ _ => Nat.le_refl 0)).2.2 vals ho_one
       dsimp only [WExpr.eval] at hev_v
-      cases hlk : OracleCircuit.lookup T r <;>
-        simp only [Bool.false_eq_true, ↓reduceIte, WExpr.eval]
-      · rw [hev_v]; cases SATCertificate.wireVal vals (rowCell valRows outIdx r) <;> rfl
-      · rw [hev_v]; cases SATCertificate.wireVal vals (rowCell valRows outIdx r) <;> rfl
+      cases OracleCircuit.lookup T r <;>
+        (simp only [Bool.false_eq_true, ↓reduceIte, WExpr.eval, hev_v]
+         cases SATCertificate.wireVal vals (rowCell valRows outIdx r) <;> rfl)
   let tabList := (List.range ws.length).map tabItem
   have htab_spec := wAndList_spec tabList B (5 * S + 2)
     (fun d hd => by
@@ -2788,22 +2613,16 @@ private theorem finalCheckExpr_spec {B m S : Nat} {T : Word} {ws : List Word}
     simp only [List.length_map, hv_len] at c2
     simp only [tabList, List.length_map, List.length_range] at c4
     have hS_sq : S * (6 * S + 1 + 5) ≤ 6 * ((S + 1) * (S + 1)) := by
-      have : S * (6 * S + 6) = 6 * (S * (S + 1)) := by
-        rw [show 6 * S + 6 = 6 * (S + 1) by omega, Nat.mul_left_comm S 6 (S + 1)]
-      have hle : S * (S + 1) ≤ (S + 1) * (S + 1) := Nat.mul_le_mul_right (S + 1) (Nat.le_succ S)
-      change S * (6 * S + 6) ≤ 6 * ((S + 1) * (S + 1))
-      rw [this]
-      exact Nat.mul_le_mul_left 6 hle
-    have hc1' : (oneHotSelect gSel fun gp =>
-        oneHotSelect outSel fun o => .const (decide (o < gp + 1))).cost ≤
-        6 * ((S + 1) * (S + 1)) + 1 :=
-      Nat.le_trans c1 (Nat.add_le_add_right hS_sq 1)
-    have hc4' : (wAndList tabList).cost ≤ ws.length * (5 * S + 3) + 1 := c4
-    dsimp only [tabList, tabItem] at hc4'
+      change S * (6 * S + 6) ≤ _
+      rw [← Nat.mul_succ 6 S, Nat.mul_left_comm S 6 (S + 1)]
+      exact Nat.mul_le_mul_left 6 (Nat.mul_le_mul_right (S + 1) (Nat.le_succ S))
+    have hc1' := Nat.le_trans c1 (Nat.add_le_add_right hS_sq 1)
+    change (wAndList ((List.range ws.length).map tabItem)).cost ≤ ws.length * (5 * S + 3) + 1 at c4
     dsimp only [finalCheckExpr, WExpr.cost]
-    set S2 := (S + 1) * (S + 1)
-    set Qt := ws.length * (5 * S + 3)
-    omega
+    change _ + _ + 1 + (_ + (wAndList ((List.range ws.length).map tabItem)).cost + 1) + 1 ≤ _
+    generalize (S + 1) * (S + 1) = S2 at hc1' ⊢
+    generalize ws.length * (5 * S + 3) = Qt at c4 ⊢
+    clear * - hc1' c2 c3 c4; omega
   · dsimp only [finalCheckExpr, WExpr.eval]
     let gp := pickIdx S w 0
     let G := gp + 1
@@ -2811,7 +2630,7 @@ private theorem finalCheckExpr_spec {B m S : Nat} {T : Word} {ws : List Word}
     let C := witnessToCircuit m S w
     have hgp_lt : gp < S := pickIdx_lt hS w 0
     have hout_lt : outIdx < S := pickIdx_lt hS w S
-    have hG_le : G ≤ S := by omega
+    have hG_le : G ≤ S := Nat.succ_le_of_lt hgp_lt
     have houtLt_val : (oneHotSelect gSel fun gp' =>
         oneHotSelect outSel fun o => .const (decide (o < gp' + 1))).eval vals = decide (outIdx < G) := by
       rw [(oneHotSelect_spec
@@ -2821,7 +2640,7 @@ private theorem finalCheckExpr_spec {B m S : Nat} {T : Word} {ws : List Word}
       exact (oneHotSelect_spec (f := fun o => .const (decide (o < G)))
         ho_len hout_lt ho_mem (fun _ _ => trivial) (fun _ _ => Nat.le_refl 1)).2.2 vals ho_one
     have hallVal_val : (wAndList (valWires.map .wire)).eval vals =
-        decide (∀ i : Fin C.gates.length, (C.gates[i.val]).valid C.varCount i.val = true) := by
+        decide (∀ i : Fin C.gates.length, (C.gates[i.val]'i.isLt).valid C.varCount i.val = true) := by
       rw [hallVal_spec.2.2 vals, List.all_map]
       have hC_len : C.gates.length = G := by
         simp only [C, G, gp, witnessToCircuit, List.length_map, List.length_range]
@@ -2829,10 +2648,10 @@ private theorem finalCheckExpr_spec {B m S : Nat} {T : Word} {ws : List Word}
       rw [List.all_eq_true, decide_eq_true_eq]
       constructor
       · intro hall ⟨i, hi⟩
-        have hiG : i < G := by rw [← hC_len]; exact hi
+        have hiG : i < G := hC_len ▸ hi
         have hiS : i < S := Nat.lt_of_lt_of_le hiG hG_le
-        have hiv : i < valWires.length := by omega
-        have hwv := hall valWires[i] (List.getElem_mem hiv)
+        have hiv : i < valWires.length := hv_len.symm ▸ hiS
+        have hwv := hall (valWires[i]'hiv) (List.getElem_mem hiv)
         simp only [Function.comp_def, WExpr.eval] at hwv
         have hvi := hval_ev i hiS
         rw [List.getElem?_eq_getElem hiv, Option.getD_some] at hvi
@@ -2840,7 +2659,7 @@ private theorem finalCheckExpr_spec {B m S : Nat} {T : Word} {ws : List Word}
         simpa only [C, G, gp, witnessToCircuit, List.getElem_map, List.getElem_range] using hwv
       · intro hfin u hu
         obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hu
-        have hiS : i < S := by omega
+        have hiS : i < S := hv_len ▸ hi
         have hvi := hval_ev i hiS
         rw [List.getElem?_eq_getElem hi, Option.getD_some] at hvi
         simp only [Function.comp_def, WExpr.eval, hvi]
@@ -2866,13 +2685,13 @@ private theorem finalCheckExpr_spec {B m S : Nat} {T : Word} {ws : List Word}
       (decide C.WellFormed && decide ((OracleCircuit.encode C).length ≤ S) &&
         decide (circuitTable m C = T))
     have hwf_iff : C.WellFormed ↔
-        (outIdx < G ∧ ∀ i : Fin C.gates.length, (C.gates[i.val]).valid C.varCount i.val = true) := by
+        (outIdx < G ∧ ∀ i : Fin C.gates.length, (C.gates[i.val]'i.isLt).valid C.varCount i.val = true) := by
       simp only [OracleCircuit.Circuit.WellFormed, C, G, gp, outIdx, witnessToCircuit,
         List.length_map, List.length_range]
     refine if hltG : outIdx < G then ?_ else ?_
     · have hnot_wf : decide C.WellFormed =
           (decide (outIdx < G) &&
-            decide (∀ i : Fin C.gates.length, (C.gates[i.val]).valid C.varCount i.val = true)) :=
+            decide (∀ i : Fin C.gates.length, (C.gates[i.val]'i.isLt).valid C.varCount i.val = true)) :=
         Bool.eq_iff_iff.mpr (by simp only [Bool.and_eq_true, decide_eq_true_eq, hwf_iff])
       rw [← hnot_wf]
       have htab_val : (wAndList tabList).eval vals = decide (circuitTable m C = T) := by
@@ -2890,36 +2709,38 @@ private theorem finalCheckExpr_spec {B m S : Nat} {T : Word} {ws : List Word}
           rw [hrow_ev outIdx hout_lt r hr_ws,
             evalGates_lookup_stable_of_le S w ((ws[r]?).getD []) hG_le hltG] at ht_r
           rw [List.getElem?_eq_getElem hr_ws, Option.getD_some] at ht_r
-          have hT_get : OracleCircuit.lookup T r = T[r] := by
+          have hT_get : OracleCircuit.lookup T r = T[r]'hr2 := by
             simp only [OracleCircuit.lookup, List.getElem?_eq_getElem hr2, Option.getD_some]
           let ct := circuitTable m C
           have hct_get : ct[r]'hr1 = evalPure C (ws[r]'hr_ws) := by
             cases hws; simp only [ct, circuitTable, List.getElem_map]
           rw [hT_get] at ht_r
-          change ct[r]'hr1 = T[r]
+          change ct[r]'hr1 = T[r]'hr2
           rw [hct_get]
           simpa only [evalPure, OracleCircuit.evaluate, C, G, gp, outIdx, witnessToCircuit] using ht_r
         · intro hct r hr_mem
           have hr_ws : r < ws.length := List.mem_range.mp hr_mem
-          have hr_T : r < T.length := by omega
+          have hr_T : r < T.length := hT.symm ▸ hws_len ▸ hr_ws
           let ct := circuitTable m C
-          have hr_ct : r < ct.length := by simp only [ct, circuitTable_length]; omega
+          have hr_ct : r < ct.length := by rw [show ct.length = 2 ^ m from circuitTable_length m C]; exact hws_len ▸ hr_ws
           simp only [Function.comp_def]
           rw [(htabItem r hr_ws).2.2 vals outIdx hout_lt ho_one, beq_iff_eq,
             hrow_ev outIdx hout_lt r hr_ws,
-            evalGates_lookup_stable_of_le S w ((ws[r]?).getD []) hG_le hltG]
-          rw [List.getElem?_eq_getElem hr_ws, Option.getD_some]
-          have hT_get : OracleCircuit.lookup T r = T[r] := by
+            evalGates_lookup_stable_of_le S w ((ws[r]?).getD []) hG_le hltG,
+            List.getElem?_eq_getElem hr_ws, Option.getD_some]
+          have hT_get : OracleCircuit.lookup T r = T[r]'hr_T := by
             simp only [OracleCircuit.lookup, List.getElem?_eq_getElem hr_T, Option.getD_some]
           have hct_get : ct[r]'hr_ct = evalPure C (ws[r]'hr_ws) := by
             cases hws; simp only [ct, circuitTable, List.getElem_map]
-          have hct_r : ct[r]'hr_ct = T[r] := by simp only [ct, hct]
+          have hct_r : ct[r]'hr_ct = T[r]'hr_T := by simp only [ct, hct]
           rw [hT_get, ← hct_r, hct_get]
           rfl
       rw [htab_val, ← Bool.and_assoc]
     · have hwf_false : decide C.WellFormed = false :=
         decide_eq_false (fun hwf => hltG (hwf_iff.mp hwf).1)
       simp only [decide_eq_false hltG, hwf_false, Bool.false_and]
+
+attribute [local irreducible] finalCheckExpr
 
 private theorem synthBody_spec {m S : Nat} {T : Word}
     (hm3 : m + 3 ≤ S) (hT : T.length = 2 ^ m) :
@@ -2942,10 +2763,8 @@ private theorem synthBody_spec {m S : Nat} {T : Word}
     hg_len hg_mem (fun w hw => (hi_ev w hw).1)
     hl0_len hl0_mem (fun w hw => (hi_ev w hw).2.2) S (Nat.le_refl S)
   set loop := synthSlotLoop m S W ws init.2.1 init.1 init.2.2.2 S
-  have hg_memL : ∀ u ∈ init.2.1, u < W + loop.1.length := fun u hu => by
-    have := hg_mem u hu; have := invS.ext.len_le; omega
-  have ho_memL : ∀ u ∈ init.2.2.1, u < W + loop.1.length := fun u hu => by
-    have := ho_mem u hu; have := invS.ext.len_le; omega
+  have hg_memL : ∀ u ∈ init.2.1, u < W + loop.1.length := fun u hu => lt_of_ext invS.ext (hg_mem u hu)
+  have ho_memL : ∀ u ∈ init.2.2.1, u < W + loop.1.length := fun u hu => lt_of_ext invS.ext (ho_mem u hu)
   have hfin := finalCheckExpr_spec (B := W + loop.1.length) (m := m) (S := S) (T := T)
     hS rfl hT hg_len ho_len invS.val_len invS.len_len invS.rows_len
     hg_memL ho_memL invS.val_mem invS.len_mem invS.rows_wf
@@ -2960,89 +2779,57 @@ private theorem synthBody_spec {m S : Nat} {T : Word}
     have h1_X2 : 1 ≤ X * X := Nat.le_trans hX1 (Nat.le_mul_of_pos_right X hX1)
     have hX_X2 : X ≤ X * X := Nat.le_mul_of_pos_right X hX1
     have hX2_le_X3 : X * X ≤ X ^ 3 := by
-      have h1 : X * X * 1 ≤ X * X * X := Nat.mul_le_mul_left (X * X) hX1
-      rw [Nat.pow_succ, Nat.pow_two]; omega
+      rw [Nat.pow_succ, Nat.pow_two]; exact Nat.le_mul_of_pos_right (X * X) hX1
     have h1_le_X3 : 1 ≤ X ^ 3 := Nat.one_le_pow 3 X hX1
-    have hS_le_X : S ≤ X := by dsimp only [X]; omega
-    have hS1_le_X : S + 1 ≤ X := by dsimp only [X]; omega
+    have hS_le_X : S ≤ X := Nat.le_trans (Nat.le_add_right S (2 ^ m)) (Nat.le_succ _)
+    have hS1_le_X : S + 1 ≤ X := Nat.add_le_add_right (Nat.le_add_right S (2 ^ m)) 1
+    have h2m_le_X : 2 ^ m ≤ X := Nat.le_trans (Nat.le_add_left (2 ^ m) S) (Nat.le_succ _)
     have hS_X2 : S ≤ X * X := Nat.le_trans hS_le_X hX_X2
     have hS1_X2 : S + 1 ≤ X * X := Nat.le_trans hS1_le_X hX_X2
-    have hSS_X2 : S * S ≤ X * X := Nat.mul_le_mul hS_le_X hS_le_X
     have hS1_sq : (S + 1) * (S + 1) ≤ X * X := Nat.mul_le_mul hS1_le_X hS1_le_X
     have hinit_le : init.1.length ≤ 38 * X ^ 3 := by
-      have hc : init.1.length ≤ 21 * (X * X) + 17 * (X * X) :=
-        Nat.le_trans hi_cnt (Nat.add_le_add (Nat.mul_le_mul_left 21 hS1_sq) (Nat.mul_le_mul_left 17 hS1_X2))
-      have hsum : 21 * (X * X) + 17 * (X * X) = 38 * (X * X) := by rw [← Nat.add_mul]
-      rw [hsum] at hc
+      have hc := Nat.le_trans hi_cnt (Nat.add_le_add (Nat.mul_le_mul_left 21 hS1_sq) (Nat.mul_le_mul_left 17 hS1_X2))
+      rw [← Nat.add_mul] at hc
       exact Nat.le_trans hc (Nat.mul_le_mul_left 38 hX2_le_X3)
     have hbud_le : stepGateBudget S ws.length ≤ 370 * (X * X) := by
-      dsimp only [stepGateBudget]
-      rw [hws_len]
+      dsimp only [stepGateBudget]; rw [hws_len]
       have hQ : 2 ^ m * (60 * S + 41) ≤ 60 * (X * X) := by
-        have hq1 : 2 ^ m ≤ X := by dsimp only [X]; omega
-        have hq2 : 60 * S + 41 ≤ 60 * X := by dsimp only [X]; omega
-        calc
-          2 ^ m * (60 * S + 41) ≤ X * (60 * X) := Nat.mul_le_mul hq1 hq2
-          _ = 60 * (X * X) := by rw [Nat.mul_left_comm X 60 X]
-      have hb1 : 150 ≤ 150 * (X * X) := by simpa only [Nat.mul_one] using Nat.mul_le_mul_left 150 h1_X2
-      have hb2 : 120 * (S + 1) ≤ 120 * (X * X) := Nat.mul_le_mul_left 120 hS1_X2
-      have hb3 : 40 * ((S + 1) * (S + 1)) ≤ 40 * (X * X) := Nat.mul_le_mul_left 40 hS1_sq
-      calc
-        150 + 120 * (S + 1) + 40 * ((S + 1) * (S + 1)) + 2 ^ m * (60 * S + 41) ≤
-            150 * (X * X) + 120 * (X * X) + 40 * (X * X) + 60 * (X * X) :=
-          Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hb1 hb2) hb3) hQ
-        _ = 370 * (X * X) := by simp only [← Nat.add_mul]
+        have hq2 : 60 * S + 41 ≤ 60 * X :=
+          Nat.le_trans (Nat.add_le_add_left (by decide : 41 ≤ 60) _) (Nat.mul_succ 60 S ▸ Nat.mul_le_mul_left 60 hS1_le_X)
+        exact Nat.mul_left_comm X 60 X ▸ Nat.mul_le_mul h2m_le_X hq2
+      have h := Nat.add_le_add (Nat.add_le_add (Nat.add_le_add
+        (Nat.le_mul_of_pos_right 150 h1_X2) (Nat.mul_le_mul_left 120 hS1_X2))
+        (Nat.mul_le_mul_left 40 hS1_sq)) hQ
+      simpa only [← Nat.add_mul] using h
     have hloop_add : S * stepGateBudget S ws.length ≤ 370 * X ^ 3 := by
-      calc
-        S * stepGateBudget S ws.length ≤ X * (370 * (X * X)) :=
-          Nat.mul_le_mul hS_le_X hbud_le
-        _ = 370 * X ^ 3 := by
-          rw [Nat.mul_left_comm X 370 (X * X), Nat.pow_succ, Nat.pow_two, Nat.mul_comm X (X * X)]
-    have hfin_c : (finalCheckExpr T ws init.2.1 init.2.2.1 loop.2.1 loop.2.2.1 loop.2.2.2).cost ≤
-        34 * X ^ 3 := by
-      have hc := hfin.2.1
-      rw [hws_len] at hc
+      have h := Nat.mul_le_mul hS_le_X hbud_le
+      rwa [Nat.mul_left_comm X 370 (X * X), Nat.mul_comm X (X * X), ← Nat.pow_two, ← Nat.pow_succ] at h
+    have hfin_c : (finalCheckExpr T ws init.2.1 init.2.2.1 loop.2.1 loop.2.2.1 loop.2.2.2).cost ≤ 34 * X ^ 3 := by
+      have hc := hfin.2.1; rw [hws_len] at hc
       have hQ : 2 ^ m * (5 * S + 3) ≤ 5 * (X * X) := by
-        calc
-          2 ^ m * (5 * S + 3) ≤ X * (5 * X) :=
-            Nat.mul_le_mul (by dsimp only [X]; omega) (by dsimp only [X]; omega)
-          _ = 5 * (X * X) := by rw [Nat.mul_left_comm X 5 X]
-      have hf1 : 6 * ((S + 1) * (S + 1)) ≤ 6 * (X * X) := Nat.mul_le_mul_left 6 hS1_sq
-      have hf2 : 11 * (S + 1) ≤ 11 * (X * X) := Nat.mul_le_mul_left 11 hS1_X2
-      have hf3 : 12 ≤ 12 * (X * X) := by simpa only [Nat.mul_one] using Nat.mul_le_mul_left 12 h1_X2
+        have hq2 : 5 * S + 3 ≤ 5 * X :=
+          Nat.le_trans (Nat.add_le_add_left (by decide : 3 ≤ 5) _) (Nat.mul_succ 5 S ▸ Nat.mul_le_mul_left 5 hS1_le_X)
+        exact Nat.mul_left_comm X 5 X ▸ Nat.mul_le_mul h2m_le_X hq2
       have hc2 : (finalCheckExpr T ws init.2.1 init.2.2.1 loop.2.1 loop.2.2.1 loop.2.2.2).cost ≤ 34 * (X * X) := by
-        calc
-          (finalCheckExpr T ws init.2.1 init.2.2.1 loop.2.1 loop.2.2.1 loop.2.2.2).cost ≤
-              6 * ((S + 1) * (S + 1)) + 11 * (S + 1) + 12 + 2 ^ m * (5 * S + 3) := hc
-          _ ≤ 6 * (X * X) + 11 * (X * X) + 12 * (X * X) + 5 * (X * X) :=
-            Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hf1 hf2) hf3) hQ
-          _ = 34 * (X * X) := by simp only [← Nat.add_mul]
+        have h := Nat.le_trans hc (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add
+          (Nat.mul_le_mul_left 6 hS1_sq) (Nat.mul_le_mul_left 11 hS1_X2))
+          (Nat.le_mul_of_pos_right 12 h1_X2)) hQ)
+        simpa only [← Nat.add_mul] using h
       exact Nat.le_trans hc2 (Nat.mul_le_mul_left 34 hX2_le_X3)
-    have hloop_le : loop.1.length ≤ 408 * X ^ 3 := by
-      have hgl : loop.1.length ≤ init.1.length + S * stepGateBudget S ws.length := invS.gates_le
-      omega
-    have hrfin_eq : rFin.1.length =
-        loop.1.length + (finalCheckExpr T ws init.2.1 init.2.2.1 loop.2.1 loop.2.2.1 loop.2.2.2).cost :=
-      hFin_cnt
+    have hloop_le : loop.1.length ≤ 408 * X ^ 3 :=
+      Nat.le_trans invS.gates_le (by have h := Nat.add_le_add hinit_le hloop_add; rwa [← Nat.add_mul] at h)
     have hW_7 : W ≤ 7 * X ^ 3 := by
       have hW7_2 : W ≤ 7 * (X * X) := by
-        have hW_eq : W = 2 * (S * S) + 7 * S := by
-          dsimp only [W, synthWitnessLen]
-          rw [Nat.mul_add, Nat.mul_left_comm S 2 S]; omega
-        have h27 : 2 * (S * S) + 7 * S ≤ 2 * (X * X) + 5 * (X * X) := by
-          have h7S : 7 * S ≤ 5 * (X * X) := by
-            have hS2 : S + 2 ≤ X := by dsimp only [X]; have := @Nat.one_le_two_pow m; omega
-            have hsq : S * S + 4 * S + 4 ≤ X * X := by
-              calc
-                S * S + 4 * S + 4 = (S + 2) * (S + 2) := by
-                  rw [Nat.add_mul, Nat.mul_add, Nat.mul_add]; omega
-                _ ≤ X * X := Nat.mul_le_mul hS2 hS2
-            omega
-          exact Nat.add_le_add (Nat.mul_le_mul_left 2 hSS_X2) h7S
-        have hsum : 2 * (X * X) + 5 * (X * X) = 7 * (X * X) := by rw [← Nat.add_mul]
-        rw [hW_eq]; rw [hsum] at h27; exact h27
+        have h5 : 5 + 2 * S ≤ 5 * X :=
+          Nat.le_trans (Nat.add_le_add_left (Nat.mul_le_mul_right S (by decide : 2 ≤ 5)) 5)
+            (Nat.add_comm (5 * S) 5 ▸ Nat.mul_succ 5 S ▸ Nat.mul_le_mul_left 5 hS1_le_X)
+        have h1 : S * (5 + 2 * S) ≤ 5 * (X * X) := Nat.mul_left_comm X 5 X ▸ Nat.mul_le_mul hS_le_X h5
+        have h := Nat.add_le_add (Nat.add_le_add hS_X2 hS_X2) h1
+        rw [← Nat.two_mul S, ← Nat.two_mul (X * X), ← Nat.add_mul] at h; exact h
       exact Nat.le_trans hW7_2 (Nat.mul_le_mul_left 7 hX2_le_X3)
-    omega
+    rw [hFin_cnt]
+    have htot := Nat.add_le_add (Nat.add_le_add hW_7 (Nat.add_le_add hloop_le hfin_c)) h1_le_X3
+    refine Nat.le_trans htot ?_; generalize X ^ 3 = X3; clear * -; omega
   · rw [hFin_ev w hw]
     obtain ⟨hi_g, hi_o, _⟩ := hi_ev w hw
     obtain ⟨hl_val, hl_len, hl_rows⟩ := invS.eval_ok w hw
@@ -3050,6 +2837,8 @@ private theorem synthBody_spec {m S : Nat} {T : Word}
       (oneHotWires_mono invS.ext hw hg_mem hi_g)
       (oneHotWires_mono invS.ext hw ho_mem hi_o)
       hl_val hl_len hl_rows
+
+attribute [local irreducible] synthBody
 
 private theorem synthDAG_wf_and_out (m S : Nat) (T : Word) :
     let d := synthDAG m S T
@@ -3314,10 +3103,8 @@ theorem prefixVarCount_poly_le_of_ge (c k : Nat) {n : Nat} (hn : 2 ^ (c + k + 5)
     prefixVarCount (c * (n + 1) ^ k) ≤ n :=
   (prefixVarCount_spec (c * (n + 1) ^ k)).2.2 n (polyDom_all_ge c k hn)
 
-attribute [irreducible] oneHotPickExprs oneHotSelect exactMapExprs exactAddExprs
-  exactCondZeroExprs exactLeSExpr synthSlotPhase1 synthSlotPhase2 synthSlotStep synthSlotLoop
-  synthInit finalCheckExpr synthBody synthDAG synthFormula
-  decodeGateSlot witnessToCircuit rowCell findExp
+attribute [irreducible] synthDAG synthFormula decodeGateSlot witnessToCircuit findExp
+attribute [local irreducible] synthSlotPhase2 rowCell
 
 /-- **Node `B2.T` Hard Language (`kannanHardLang`):** On input `x` of length `n`, sets
 `S := c * (n + 1) ^ k`, `m := prefixVarCount S`, and evaluates the lexicographically first
@@ -3744,50 +3531,36 @@ theorem kannanHardLang_in_polySigma2_of_inPPoly_satWord (c k : Nat)
   set S := c * N ^ k with hS_def
   set m := prefixVarCount S with hm_def
   set M := synthMaxLen m S with hM_def
-  have hN1 : 1 ≤ N := by omega
+  have hN1 : 1 ≤ N := Nat.succ_pos _
   have h1_Nk : 1 ≤ N ^ k := Nat.one_le_pow k N hN1
   have h2m_le : 2 ^ m ≤ 2 * S + 1 := (prefixVarCount_spec S).2.1
   have hv1_bound : S + 1 ≤ (2 * c + 2) * N ^ k := by
-    have : (2 * c + 2) * N ^ k = 2 * S + 2 * N ^ k := by
-      rw [hS_def]; simp only [Nat.add_mul, Nat.mul_assoc]
-    omega
+    rw [Nat.add_mul, Nat.mul_assoc, ← hS_def]
+    exact Nat.add_le_add (Nat.le_mul_of_pos_left S (by decide : 0 < 2)) (Nat.le_trans (by decide : 1 ≤ 2) (Nat.le_mul_of_pos_right 2 h1_Nk))
   have hv2_bound : 2 ^ m + 1 ≤ (2 * c + 2) * N ^ k := by
-    have : (2 * c + 2) * N ^ k = 2 * S + 2 * N ^ k := by
-      rw [hS_def]; simp only [Nat.add_mul, Nat.mul_assoc]
-    omega
+    rw [Nat.add_mul, Nat.mul_assoc, ← hS_def]
+    exact Nat.le_trans (Nat.add_le_add_right h2m_le 1)
+      (Nat.add_assoc (2 * S) 1 1 ▸ Nat.add_le_add_left (Nat.le_mul_of_pos_right 2 h1_Nk) _)
   constructor
   · rintro ⟨hm_le, T, pkt, hT_len, hpkt_len, hev, huncov, hmin⟩
     have hM_le : M ≤ C_M * N ^ (6 * k) := synthMaxLen_poly_le c k N hN1
-    have h1_N6k : 1 ≤ N ^ (6 * k) := Nat.one_le_pow (6 * k) N hN1
     have hM1_le : M + 1 ≤ (C_M + 1) * N ^ (6 * k) := by
-      have : (C_M + 1) * N ^ (6 * k) = C_M * N ^ (6 * k) + N ^ (6 * k) := by
-        simp only [Nat.add_mul, Nat.one_mul]
-      omega
+      rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_le_add hM_le (Nat.one_le_pow (6 * k) N hN1)
     have hpkt_poly : (2 * cs + 3) * (M + 1) ^ (ks + 1) ≤
         ((2 * cs + 3) * (C_M + 1) ^ (ks + 1)) * N ^ k₁ := by
-      calc
-        (2 * cs + 3) * (M + 1) ^ (ks + 1) ≤
-            (2 * cs + 3) * ((C_M + 1) * N ^ (6 * k)) ^ (ks + 1) :=
-          Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hM1_le _)
-        _ = ((2 * cs + 3) * (C_M + 1) ^ (ks + 1)) * N ^ (6 * k * (ks + 1)) := by
-          rw [Nat.mul_pow, ← Nat.pow_mul, ← Nat.mul_assoc]
-        _ ≤ ((2 * cs + 3) * (C_M + 1) ^ (ks + 1)) * N ^ k₁ :=
-          Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hN1 (by dsimp only [k₁]; omega))
+      have h1 := Nat.mul_le_mul_left (2 * cs + 3) (Nat.pow_le_pow_left hM1_le (ks + 1))
+      rw [Nat.mul_pow, ← Nat.pow_mul, ← Nat.mul_assoc] at h1
+      exact Nat.le_trans h1 (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hN1 (Nat.le_add_right _ k)))
     have hT2_poly : 2 * 2 ^ m + 1 ≤ (4 * c + 3) * N ^ k₁ := by
       have hsub : 2 * 2 ^ m + 1 ≤ (4 * c + 3) * N ^ k := by
-        have : (4 * c + 3) * N ^ k = 4 * S + 3 * N ^ k := by
-          rw [hS_def]; simp only [Nat.add_mul, Nat.mul_assoc]
-        omega
-      exact Nat.le_trans hsub
-        (Nat.mul_le_mul_left (4 * c + 3) (Nat.pow_le_pow_right hN1 (by dsimp only [k₁]; omega)))
+        rw [Nat.add_mul, Nat.mul_assoc, ← hS_def]
+        refine Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left 2 h2m_le) 1) ?_
+        rw [Nat.mul_add, ← Nat.mul_assoc, Nat.mul_one, Nat.add_assoc]
+        exact Nat.add_le_add_left (Nat.le_mul_of_pos_right 3 h1_Nk) _
+      exact Nat.le_trans hsub (Nat.mul_le_mul_left (4 * c + 3) (Nat.pow_le_pow_right hN1 (Nat.le_add_left k _)))
     have hu_len : (encodePair T pkt).length ≤ c₁ * N ^ k₁ := by
-      rw [encodePair_length, hT_len]
-      have hsum : c₁ * N ^ k₁ =
-          (4 * c + 3) * N ^ k₁ + ((2 * cs + 3) * (C_M + 1) ^ (ks + 1)) * N ^ k₁ := by
-        dsimp only [c₁]; rw [Nat.add_mul]
-      rw [hsum]
-      exact Nat.le_trans (by omega : 2 * 2 ^ m + pkt.length + 1 ≤ (2 * 2 ^ m + 1) + _)
-        (Nat.add_le_add hT2_poly (Nat.le_trans hpkt_len hpkt_poly))
+      rw [encodePair_length, hT_len, Nat.add_right_comm]; dsimp only [c₁]; rw [Nat.add_mul]
+      exact Nat.add_le_add hT2_poly (Nat.le_trans hpkt_len hpkt_poly)
     refine ⟨encodePair T pkt, hu_len, fun v _ => ?_⟩
     dsimp only [kannanCollapsedSigma2Rel]
     rw [← hN_def, ← hS_def, ← hm_def, decodePair_encodePair]
@@ -3823,8 +3596,8 @@ theorem kannanHardLang_in_polySigma2_of_inPPoly_satWord (c k : Nat)
         obtain ⟨⟨⟨hm_le, hT_len⟩, hev⟩, _⟩ := hnil
         have huncov : ∀ xs : Word, xs.length ≤ S → computesTableBool m xs T = false := by
           intro xs hxs
-          have hv : (false :: xs).length ≤ (2 * c + 2) * N ^ k := by
-            simp only [List.length_cons]; omega
+          have hv : (false :: xs).length ≤ (2 * c + 2) * N ^ k :=
+            Nat.le_trans (Nat.succ_le_succ hxs) hv1_bound
           have hf := hall (false :: xs) hv
           dsimp only [kannanCollapsedSigma2Rel] at hf
           rw [← hN_def, ← hS_def, ← hm_def, hdec] at hf
@@ -3835,7 +3608,7 @@ theorem kannanHardLang_in_polySigma2_of_inPPoly_satWord (c k : Nat)
             ∃ xs' : Word, xs'.length ≤ S ∧ computesTableBool m xs' T' = true := by
           intro T' hT' hlex
           have hv : (true :: T').length ≤ (2 * c + 2) * N ^ k := by
-            simp only [List.length_cons, hT']; omega
+            simpa only [List.length_cons, hT'] using hv2_bound
           have ht := hall (true :: T') hv
           dsimp only [kannanCollapsedSigma2Rel] at ht
           rw [← hN_def, ← hS_def, ← hm_def, hdec] at ht
@@ -3856,8 +3629,8 @@ theorem kannanHardLang_in_polySigma2_of_inPPoly_satWord (c k : Nat)
         have hsat := (FiniteSearch.sat_iff_satisfiable _).mpr ((satisfiable_synthFormula_iff m S T').mpr hcov)
         have hlen_f := encodeFormula_synthFormula_length_le m S T'
         refine circuitSelfReduce_complete Cs (synthFormula m S T') (fun l hl => ?_) hsat
-        have hl_lt : l < Cs.length := by omega
-        exact ⟨Cs[l], List.getElem?_eq_getElem hl_lt, (hCs l hl_lt).2⟩
+        have hl_lt : l < Cs.length := hCs_len.symm ▸ Nat.lt_succ_of_lt (Nat.lt_of_lt_of_le hl hlen_f)
+        exact ⟨Cs[l]'hl_lt, List.getElem?_eq_getElem hl_lt, (hCs l hl_lt).2⟩
 
 /-! #### Finite-Slice DNF Circuit Synthesis (`truthTableCircuit`, `Classical.choice`-Free) -/
 
@@ -3966,14 +3739,15 @@ attribute [irreducible] mintermExpr dnfExpr truthTableCircuit
 def patchBound (L : Word → Bool) (N₀ : Nat) : Nat :=
   ((List.range N₀).map fun r => (OracleCircuit.encode (truthTableCircuit L r)).length).foldr max 0
 
-private theorem le_foldr_max_of_mem {x : Nat} :
-    ∀ {ns : List Nat}, x ∈ ns → x ≤ ns.foldr max 0
-  | [], h => False.elim (List.not_mem_nil h)
-  | a :: tl, h => by
+private theorem le_foldr_max_of_mem {x : Nat} {ns : List Nat} (h : x ∈ ns) :
+    x ≤ ns.foldr max 0 := by
+  induction ns with
+  | nil => exact False.elim (List.not_mem_nil h)
+  | cons a tl ih =>
       simp only [List.foldr_cons]
       rcases List.mem_cons.mp h with rfl | htl
       · exact Nat.le_max_left x _
-      · exact Nat.le_trans (le_foldr_max_of_mem htl) (Nat.le_max_right a _)
+      · exact Nat.le_trans (ih htl) (Nat.le_max_right a _)
 
 theorem encode_truthTableCircuit_le_patchBound (L : Word → Bool) {N₀ r : Nat} (hr : r < N₀) :
     (OracleCircuit.encode (truthTableCircuit L r)).length ≤ patchBound L N₀ := by
@@ -4349,18 +4123,16 @@ theorem singleKannanLang_in_polySigma2 (c k : Nat) :
                 have hz_len : z.length = v := by simp only [z, List.length_map, List.length_range]
                 have hz_eq : wordAssignment z = σ := by
                   funext ⟨i, hi⟩
-                  have hi_z : i < z.length := by omega
+                  have hi_z : i < z.length := hz_len.symm ▸ hi
                   simp only [wordAssignment, OracleCircuit.lookup, List.getElem?_eq_getElem hi_z,
                     Option.getD_some, z, List.getElem_map, List.getElem_range, hi, ↓reduceDIte]
                 have hN_pow : (false :: y).length + 1 ≤ ((false :: y).length + 1) ^ k₁ := by
-                  have hp := Nat.pow_le_pow_right (by omega : 1 ≤ (false :: y).length + 1) (by omega : 1 ≤ k₁)
+                  have hp := Nat.pow_le_pow_right (Nat.succ_pos (false :: y).length) (Nat.le_add_left 1 _ : 1 ≤ k₁)
                   rwa [Nat.pow_one] at hp
-                have hc1_pos : 1 ≤ c₁ := by dsimp only [c₁]; omega
-                have hz_bound : z.length ≤ c₁ * ((false :: y).length + 1) ^ k₁ := by
-                  calc
-                    z.length ≤ (false :: y).length + 1 := by simp only [List.length_cons]; omega
-                    _ ≤ 1 * ((false :: y).length + 1) ^ k₁ := by rw [Nat.one_mul]; exact hN_pow
-                    _ ≤ c₁ * ((false :: y).length + 1) ^ k₁ := Nat.mul_le_mul_right _ hc1_pos
+                have hc1_pos : 1 ≤ c₁ := Nat.le_trans (Nat.le_add_left 1 _) (Nat.le_add_right _ _)
+                have hz_bound : z.length ≤ c₁ * ((false :: y).length + 1) ^ k₁ :=
+                  Nat.le_trans (hz_len ▸ Nat.le_trans (Nat.le_of_lt hv_lt) (Nat.le_add_right y.length 2))
+                    (Nat.le_trans hN_pow (Nat.le_mul_of_pos_left _ hc1_pos))
                 refine ⟨z, hz_bound, fun w _ => ?_⟩
                 simp only [singleKannanSigma2Rel, satWordSigma2Rel, hd, hz_eq, hσ]
           · rintro ⟨z, _, hall⟩
@@ -4383,80 +4155,65 @@ theorem singleKannanLang_in_polySigma2 (c k : Nat) :
           set m := prefixVarCount S with hm_def
           set M := synthMaxLen m S with hM_def
           set B_pkt := singleKannanPktBudget c k n with hB_def
-          have hN1 : 1 ≤ N := by omega
+          have hN1 : 1 ≤ N := Nat.succ_pos _
           have h1_Nk : 1 ≤ N ^ k := Nat.one_le_pow k N hN1
           have h2m_le : 2 ^ m ≤ 2 * S + 1 := (prefixVarCount_spec S).2.1
           have hM_le : M ≤ C_M * N ^ (6 * k) := synthMaxLen_poly_le c k N hN1
           constructor
           · rintro ⟨hm_le, T, pkt, hT_len, hpkt_len, hev, hcert, huncov, hmin⟩
-            have h1_N6k : 1 ≤ N ^ (6 * k) := Nat.one_le_pow (6 * k) N hN1
             have hM1_le : M + 1 ≤ (C_M + 1) * N ^ (6 * k) := by
-              have : (C_M + 1) * N ^ (6 * k) = C_M * N ^ (6 * k) + N ^ (6 * k) := by
-                simp only [Nat.add_mul, Nat.one_mul]
-              omega
-            have hn3_le : n + 3 ≤ 3 * N := by omega
+              rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_le_add hM_le (Nat.one_le_pow (6 * k) N hN1)
+            have hn3_le : n + 3 ≤ 3 * N :=
+              hN_def.symm ▸ Nat.mul_succ 3 n ▸ Nat.add_le_add_right (Nat.le_mul_of_pos_left n (by decide : 0 < 3)) 3
             have hB_poly : B_pkt ≤ (3 * (C_M + 1) ^ (k + 1)) * N ^ k₁ := by
-              rw [hB_def]
-              dsimp only [singleKannanPktBudget]
+              rw [hB_def]; dsimp only [singleKannanPktBudget]
               rw [← hN_def, ← hS_def, ← hm_def, ← hM_def]
-              calc
-                (n + 3) * (M + 1) ^ (k + 1) ≤ (3 * N) * ((C_M + 1) * N ^ (6 * k)) ^ (k + 1) :=
-                  Nat.mul_le_mul hn3_le (Nat.pow_le_pow_left hM1_le (k + 1))
-                _ = (3 * (C_M + 1) ^ (k + 1)) * (N * N ^ (6 * k * (k + 1))) := by
-                  rw [Nat.mul_pow, ← Nat.pow_mul]
-                  simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
-                _ = (3 * (C_M + 1) ^ (k + 1)) * N ^ (6 * k * (k + 1) + 1) := by
-                  rw [Nat.pow_succ N (6 * k * (k + 1)), Nat.mul_comm (N ^ _) N]
-                _ ≤ (3 * (C_M + 1) ^ (k + 1)) * N ^ k₁ :=
-                  Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hN1 (by omega))
+              have h1 := Nat.mul_le_mul hn3_le (Nat.pow_le_pow_left hM1_le (k + 1))
+              rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_assoc 3 N, Nat.mul_left_comm N,
+                ← Nat.mul_assoc 3, Nat.mul_comm N (N ^ _), ← Nat.pow_succ] at h1
+              exact Nat.le_trans h1 (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right hN1 (Nat.add_le_add_right (Nat.le_add_right _ k) 1)))
             have hT2_poly : 2 * 2 ^ m + 1 ≤ (4 * c + 4) * N ^ k₁ := by
               have hsub : 2 * 2 ^ m + 1 ≤ (4 * c + 4) * N ^ k := by
-                have : (4 * c + 4) * N ^ k = 4 * S + 4 * N ^ k := by
-                  rw [hS_def]; simp only [Nat.add_mul, Nat.mul_assoc]
-                omega
+                rw [Nat.add_mul, Nat.mul_assoc, ← hS_def]
+                refine Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left 2 h2m_le) 1) ?_
+                rw [Nat.mul_add, ← Nat.mul_assoc, Nat.mul_one, Nat.add_assoc]
+                exact Nat.add_le_add_left (Nat.le_trans (by decide : 3 ≤ 4) (Nat.le_mul_of_pos_right 4 h1_Nk)) _
               exact Nat.le_trans hsub
-                (Nat.mul_le_mul_left (4 * c + 4) (Nat.pow_le_pow_right hN1 (by omega)))
+                (Nat.mul_le_mul_left (4 * c + 4) (Nat.pow_le_pow_right hN1 (Nat.le_trans (Nat.le_add_left k _) (Nat.le_succ _))))
             have hu_len : (encodePair T pkt).length ≤ c₁ * ((true :: y).length + 1) ^ k₁ := by
-              rw [hn_eq, ← hN_def, encodePair_length, hT_len]
-              have hsum : c₁ * N ^ k₁ =
-                  (4 * c + 4) * N ^ k₁ + (3 * (C_M + 1) ^ (k + 1)) * N ^ k₁ := by
-                dsimp only [c₁]; rw [Nat.add_mul]
-              rw [hsum]
-              exact Nat.le_trans (by omega : 2 * 2 ^ m + pkt.length + 1 ≤ (2 * 2 ^ m + 1) + _)
-                (Nat.add_le_add hT2_poly (Nat.le_trans hpkt_len hB_poly))
+              rw [hn_eq, ← hN_def, encodePair_length, hT_len, Nat.add_right_comm]; dsimp only [c₁]; rw [Nat.add_mul]
+              exact Nat.add_le_add hT2_poly (Nat.le_trans hpkt_len hB_poly)
             refine ⟨encodePair T pkt, hu_len, fun v _ => ?_⟩
             dsimp only [singleKannanSigma2Rel]
             rw [← hn_def, ← hN_def, ← hS_def, ← hm_def, ← hM_def, ← hB_def, decodePair_encodePair]
             simp only [hm_le, hT_len, hpkt_len, hev, decide_true, Bool.true_and]
-            match v with
-            | [] => rfl
-            | false :: [] => rfl
-            | false :: false :: xs =>
-                dsimp only
+            rcases v with _ | ⟨_ | _, rest⟩
+            · rfl
+            · rcases rest with _ | ⟨_ | _, xs⟩
+              · rfl
+              · dsimp only
                 refine if hxs : xs.length ≤ S then ?_ else ?_
                 · simp only [decide_eq_true hxs, huncov xs hxs, Bool.not_false, Bool.or_true]
                 · simp only [decide_eq_false hxs, Bool.not_false, Bool.true_or]
-            | false :: true :: T' =>
-                dsimp only
-                refine if hlt : T'.length = 2 ^ m ∧ wordLexLt T' T = true then ?_ else ?_
-                · simp only [hmin T' hlt.1 hlt.2, Bool.or_true]
-                · have hcf : (decide (T'.length = 2 ^ m) && wordLexLt T' T) = false :=
+              · dsimp only
+                refine if hlt : xs.length = 2 ^ m ∧ wordLexLt xs T = true then ?_ else ?_
+                · simp only [hmin xs hlt.1 hlt.2, Bool.or_true]
+                · have hcf : (decide (xs.length = 2 ^ m) && wordLexLt xs T) = false :=
                     Bool.eq_false_iff.mpr fun ht => by
                       simp only [Bool.and_eq_true, decide_eq_true_eq] at ht; exact hlt ht
                   simp only [hcf, Bool.not_false, Bool.true_or]
-            | true :: rest =>
-                dsimp only
-                cases hdp : decodePair rest with
-                | none => rfl
-                | some fz =>
-                    rcases fz with ⟨f_raw, z_wit⟩
-                    dsimp only
-                    refine if hfz : f_raw.length ≤ M ∧ z_wit.length ≤ M then ?_ else ?_
-                    · simp only [hcert f_raw z_wit hfz.1 hfz.2, Bool.or_true]
-                    · have hcf : (decide (f_raw.length ≤ M) && decide (z_wit.length ≤ M)) = false :=
-                        Bool.eq_false_iff.mpr fun ht => by
-                          simp only [Bool.and_eq_true, decide_eq_true_eq] at ht; exact hfz ht
-                      simp only [hcf, Bool.not_false, Bool.true_or]
+            · dsimp only
+              cases hdp : decodePair rest with
+              | none => rfl
+              | some fz =>
+                  rcases fz with ⟨f_raw, z_wit⟩
+                  dsimp only
+                  refine if hfz : f_raw.length ≤ M ∧ z_wit.length ≤ M then ?_ else ?_
+                  · simp only [hcert f_raw z_wit hfz.1 hfz.2, Bool.or_true]
+                  · have hcf : (decide (f_raw.length ≤ M) && decide (z_wit.length ≤ M)) = false :=
+                      Bool.eq_false_iff.mpr fun ht => by
+                        simp only [Bool.and_eq_true, decide_eq_true_eq] at ht; exact hfz ht
+                    simp only [hcf, Bool.not_false, Bool.true_or]
           · rintro ⟨u, _, hall⟩
             have hnil := hall [] (Nat.zero_le _)
             dsimp only [singleKannanSigma2Rel] at hnil
@@ -4480,18 +4237,22 @@ theorem singleKannanLang_in_polySigma2 (c k : Nat) :
                 refine ⟨hm_le, T, pkt, hT_len, hpkt_len, hev,
                   fun f_raw z_wit hf hz => ?_, fun xs hxs => ?_, fun T' hT' hlex => ?_⟩
                 · have hv_len : (true :: encodePair f_raw z_wit).length ≤ c₂ * ((true :: y).length + 1) ^ k₂ := by
-                    rw [hn_eq, ← hN_def, List.length_cons, encodePair_length]
-                    omega
+                    rw [hn_eq, ← hN_def, List.length_cons, encodePair_length, hc2_exp, Nat.add_assoc _ 1 1]
+                    have hf2 := Nat.add_le_add (Nat.mul_le_mul_left 2 (Nat.le_trans hf hM_k2)) (Nat.le_trans hz hM_k2)
+                    rw [← Nat.succ_mul 2] at hf2
+                    exact Nat.add_le_add (Nat.le_trans hf2 (Nat.le_add_right _ _))
+                      (Nat.le_trans (by decide : 2 ≤ 5) (Nat.le_mul_of_pos_right 5 h1_k2))
                   have ht := hall (true :: encodePair f_raw z_wit) hv_len
                   dsimp only [singleKannanSigma2Rel] at ht
-                  rw [← hn_def, ← hN_def, ← hS_def, ← hm_def, ← hM_def, ← hB_def,
-                    hdec, decodePair_encodePair] at ht
+                  rw [← hn_def, ← hN_def, ← hS_def, ← hm_def, ← hM_def, ← hB_def, hdec, decodePair_encodePair] at ht
                   simp only [hm_le, hT_len, hpkt_len, hev, hf, hz, decide_true, Bool.and_self,
                     Bool.not_true, Bool.false_or, Bool.true_and] at ht
                   exact ht
                 · have hv_len : (false :: false :: xs).length ≤ c₂ * ((true :: y).length + 1) ^ k₂ := by
-                    rw [hn_eq, ← hN_def, List.length_cons, List.length_cons]
-                    omega
+                    rw [hn_eq, ← hN_def, List.length_cons, List.length_cons, hc2_exp, Nat.add_assoc]
+                    exact Nat.add_le_add (Nat.le_trans (Nat.le_trans hxs hS_k2)
+                        (Nat.le_trans (Nat.le_mul_of_pos_left _ (by decide : 0 < 2)) (Nat.le_add_left _ _)))
+                      (Nat.le_trans (by decide : 2 ≤ 5) (Nat.le_mul_of_pos_right 5 h1_k2))
                   have hf := hall (false :: false :: xs) hv_len
                   dsimp only [singleKannanSigma2Rel] at hf
                   rw [← hn_def, ← hN_def, ← hS_def, ← hm_def, ← hB_def, hdec] at hf
@@ -4499,8 +4260,11 @@ theorem singleKannanLang_in_polySigma2 (c k : Nat) :
                     decide_true, Bool.not_true, Bool.false_or, Bool.true_and, Bool.not_eq_true'] at hf
                   exact hf
                 · have hv_len : (false :: true :: T').length ≤ c₂ * ((true :: y).length + 1) ^ k₂ := by
-                    rw [hn_eq, ← hN_def, List.length_cons, List.length_cons, hT']
-                    omega
+                    rw [hn_eq, ← hN_def, List.length_cons, List.length_cons, hT', hc2_exp, Nat.add_assoc]
+                    refine Nat.le_trans (Nat.add_le_add_right h2m_le 2) ?_
+                    rw [Nat.add_assoc]
+                    exact Nat.add_le_add (Nat.le_trans (Nat.mul_le_mul_left 2 hS_k2) (Nat.le_add_left _ _))
+                      (Nat.le_trans (by decide : 3 ≤ 5) (Nat.le_mul_of_pos_right 5 h1_k2))
                   have ht := hall (false :: true :: T') hv_len
                   dsimp only [singleKannanSigma2Rel] at ht
                   rw [← hn_def, ← hN_def, ← hS_def, ← hm_def, ← hB_def, hdec] at ht
@@ -4683,10 +4447,10 @@ theorem singleKannan_window_refutation (c k N₀ : Nat) :
   have hn_le_W : n_hi ≤ W_top := Nat.le_max_right _ _
   have hM1_le_W : M_hi + 1 ≤ W_top := Nat.le_max_left _ _
   let d := n_hi - 1
-  have hd_ge : 2 ^ (c2 + k + 5) ≤ d := by omega
+  have hd_ge : 2 ^ (c2 + k + 5) ≤ d := by dsimp only [d]; clear * - hn_ge_exp; omega
   have h1_d : 1 ≤ d := Nat.le_trans Nat.one_le_two_pow hd_ge
-  have hn_eq : n_hi = d + 1 := by omega
-  have hn1_le : n_hi + 1 ≤ 2 * (d + 1) := by omega
+  have hn_eq : n_hi = d + 1 := by dsimp only [d] at h1_d ⊢; clear * - h1_d; omega
+  have hn1_le : n_hi + 1 ≤ 2 * (d + 1) := by clear * - hn_eq; omega
   have hS_lt_2d : S_hi < 2 ^ d := by
     have hdom := polyDom_all_ge c2 k hd_ge
     have hpow : (n_hi + 1) ^ k ≤ 2 ^ k * (d + 1) ^ k := by
@@ -4713,7 +4477,8 @@ theorem singleKannan_window_refutation (c k N₀ : Nat) :
       calc
         (OracleCircuit.encode (truthTableCircuit SATCertificate.satWord r)).length ≤ P₀ * 1 := by omega
         _ ≤ c_eff * (r + 1) ^ k := Nat.mul_le_mul (Nat.le_add_left P₀ c2) h1_rk
-    · obtain ⟨C, hC_len, hC_wf, hC_vc, hC_ev⟩ := hall (r + 1) (by omega) (by omega)
+    · obtain ⟨C, hC_len, hC_wf, hC_vc, hC_ev⟩ :=
+        hall (r + 1) (by clear * - hr_lt; omega) (Nat.le_trans (Nat.succ_le_succ hr) hM1_le_W)
       let D := hardwireFirstBit false C
       have hr2_le : r + 2 ≤ 2 * (r + 1) := by omega
       have hD_len : (OracleCircuit.encode D).length ≤ c_eff * (r + 1) ^ k := by
@@ -4728,7 +4493,7 @@ theorem singleKannan_window_refutation (c k N₀ : Nat) :
         by simp only [D, hardwireFirstBit, hC_vc, Nat.add_sub_cancel], fun y hy => ?_⟩
       rw [evalPure_hardwireFirstBit false C y]
       exact hC_ev (false :: y) (by simp only [List.length_cons, hy])
-  obtain ⟨Cs, hCs_len, hCs⟩ := finite_choice_list (M_hi + 1) fun r hr => hSat_up_to r (by omega)
+  obtain ⟨Cs, hCs_len, hCs⟩ := finite_choice_list (M_hi + 1) fun r hr => hSat_up_to r (Nat.le_of_lt_succ hr)
   let pkt₀ := encodeCircuitPacket Cs
   have hpkt_len : pkt₀.length ≤ singleKannanPktBudget c k n_hi := by
     have hraw := encodeCircuitPacket_length_le hCs_len (fun r hr => (hCs r hr).1)
@@ -4750,8 +4515,8 @@ theorem singleKannan_window_refutation (c k N₀ : Nat) :
   have hz_m : z.length = m_hi := hz
   let y := z ++ List.replicate (d - m_hi) false
   have hy_len : y.length = d := by
-    simp only [y, List.length_append, List.length_replicate, hz_m]; omega
-  have hy_n : y.length + 1 = n_hi := by omega
+    simp only [y, List.length_append, List.length_replicate, hz_m]; exact Nat.add_sub_of_le hm_le_d
+  have hy_n : y.length + 1 = n_hi := hy_len.symm ▸ hn_eq.symm
   have hy_take : y.take m_hi = z := by
     dsimp only [y]
     rw [← hz_m, List.take_append_of_le_length (Nat.le_refl _), List.take_length]

@@ -4,18 +4,18 @@ import PNP.RegisterMachineBlock
 /-!
 # Physical 2-Tape Oracle Tableau Transducer and Unconditional Class Separation
 
-This module discharges `HasOracleTableauTransducer` (`#72` Part 3) unconditionally by
+This module discharges `HasOracleTableauTransducer` (Part 3) unconditionally by
 constructing a physical 2-tape `OracleTapeMachine` transducer that transforms any input
-`x : Word` into `OracleCircuit.encode (compileOracleVerifier e_V c_V k_V c_w k_w x)` on
+`x: Word` into `OracleCircuit.encode (compileOracleVerifier e_V c_V k_V c_w k_w x)` on
 Tape 1 with a blank Tape 2 within polynomial steps (maintaining scalar unary registers
 bounded by `poly(|x|)` on Tape 2 while streaming encoded circuit bits onto Tape 1),
 and then executes relocated `decodeProgram e_sat`.
 
 Consequently, this module establishes unconditionally:
-1. `hasOracleTableauTransducer : HasOracleTableauTransducer`
+1. `hasOracleTableauTransducer: HasOracleTableauTransducer`
 2. `inPA_satBool_iff`, `inPA_oracleCircuitSat_iff`, and `collapsingOracle_iff`
    (`InPA A (satBool A) ↔ ∀ L, InNPA A L → InPA A L`)
-3. `no_uniform_class_collapsing_solver_unconditional` (class-level contravariant `#74` / `O09`)
+3. `no_uniform_class_collapsing_solver_unconditional` (class-level contravariant non-uniformity (`O09`))
 -/
 
 namespace PNP.OraclePhysicalTransducer
@@ -11582,7 +11582,7 @@ private theorem transTotal_plus_sat_poly (e_V c_V k_V c_w k_w c_sat k_sat C_y K_
   have hSat := pbound_mul (pbound_const c_sat) (pbound_pow k_sat (pbound_add hY (pbound_const 1)))
   exact pbound_add hTrans hSat
 
-/-! ## Section 4: Unconditional `HasOracleTableauTransducer` and Class-Level `#74` (`O09`) -/
+/-! ## Section 4: Unconditional `HasOracleTableauTransducer` and Class-Level (`O09`) -/
 
 private theorem hasOracleTableauTransducer_of_block (e_V c_V k_V c_w k_w e_sat c_sat k_sat : Nat)
     (B_tr : OBlock 1)
@@ -11626,7 +11626,7 @@ private theorem hasOracleTableauTransducer_of_block (e_V c_V k_V c_w k_w e_sat c
     (Nat.mul_le_mul_left c_sat (Nat.pow_le_pow_left (Nat.add_le_add_right (hy_bnd x) 1) k_sat)))
     (hpoly x.length)) heval_sum
 
-/-- Unconditional physical 2-tape `OracleTapeMachine` tableau transducer (`#72` Part 3). -/
+/-- Unconditional physical 2-tape `OracleTapeMachine` tableau transducer (Part 3). -/
 theorem hasOracleTableauTransducer : HasOracleTableauTransducer :=
   hasOracleTableauTransducer_of_pointwise fun e_V c_V k_V c_w k_w e_sat c_sat k_sat =>
     hasOracleTableauTransducer_of_block e_V c_V k_V c_w k_w e_sat c_sat k_sat
@@ -11651,7 +11651,7 @@ theorem collapsingOracle_iff (A : Word → Bool) :
     CollapsingOracle A ↔ ∀ L : Word → Bool, InNPA A L → InPA A L :=
   inPA_oracleCircuitSat_iff A
 
-/-- Unconditional class-level contravariant `#74` (`O09`): no single oracle machine `e`
+/-- Unconditional class-level contravariant non-uniformity (`O09`): no single oracle machine `e`
 solves `OracleCircuit.Sat A` across all class-collapsing oracles `A` (`NP^A ⊆ P^A`),
 even when the polynomial clock `(c, k)` depends arbitrarily on `A`. -/
 theorem no_uniform_class_collapsing_solver_unconditional :

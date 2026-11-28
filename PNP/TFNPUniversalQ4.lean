@@ -47,14 +47,103 @@ namespace FastORingSimp
 scoped instance (priority := 10000) instAddCommMonoidORing {α : Type*} [ORingStructure α] [α↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] : AddCommMonoid α := inferInstance
 scoped instance (priority := 10000) instCharZeroORing {α : Type*} [ORingStructure α] [α↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] : CharZero α := inferInstance
 end FastORingSimp
+namespace FastORingProp
+scoped instance (priority := 10000) instISigma1OfPeano {α : Type*} [ORingStructure α] [α↓[ℒₒᵣ] ⊧* Peano] : α↓[ℒₒᵣ] ⊧* 𝗜𝚺₁ := FastORing.instISigma1OfPeano
+scoped instance (priority := 10000) instPAminusOfISigma1 {α : Type*} [ORingStructure α] [α↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] : α↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻ := FastORing.instPAminusOfISigma1
+scoped instance (priority := 10000) instPAminusOfPeano {α : Type*} [ORingStructure α] [α↓[ℒₒᵣ] ⊧* Peano] : α↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻ := FastORing.instPAminusOfPeano
+scoped instance (priority := 10000) instCharZeroORing {α : Type*} [ORingStructure α] [α↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] : CharZero α := FastORingSimp.instCharZeroORing
+end FastORingProp
+local macro "fast_pa" v:term : tactic => `(tactic| (
+  have : ($v)↓[ℒₒᵣ] ⊧* 𝗜𝚺₁ := FastORing.instISigma1OfPeano;
+  have : ($v)↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻ := FastORing.instPAminusOfPeano;
+  have : CharZero $v := FastORingSimp.instCharZeroORing))
+local macro "fast_is1" v:term : tactic => `(tactic| (
+  have : ($v)↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻ := FastORing.instPAminusOfISigma1;
+  have : CharZero $v := FastORingSimp.instCharZeroORing))
+private theorem op_num_val {α : Type*} [ORingStructure α] (n : Nat) (v : Fin 0 → α) :
+    (Semiterm.Operator.numeral ℒₒᵣ n).val v = ORingStructure.numeral n := by
+  rw [show v = ![] from funext fun i => Fin.elim0 i]; simp
+private theorem op_add_val {α : Type*} [ORingStructure α] (v : Fin 2 → α) :
+    (Semiterm.Operator.Add.add (L := ℒₒᵣ)).val v = v 0 + v 1 := by
+  rw [Matrix.fun_eq_vec_two v]; simp
+private theorem op_mul_val {α : Type*} [ORingStructure α] (v : Fin 2 → α) :
+    (Semiterm.Operator.Mul.mul (L := ℒₒᵣ)).val v = v 0 * v 1 := by
+  rw [Matrix.fun_eq_vec_two v]; simp
+private theorem fin_succ_3 {n : Nat} : (Fin.succ (3 : Fin (n + 4))) = 4 := rfl
+private theorem fin_succ_4 {n : Nat} : (Fin.succ (4 : Fin (n + 5))) = 5 := rfl
+private theorem cons_app_10 {α : Type*} {n : Nat} (a : α) (v : Fin (n + 10) → α) : Matrix.vecCons a v 10 = v 9 := rfl
+private theorem cons_app_11 {α : Type*} {n : Nat} (a : α) (v : Fin (n + 11) → α) : Matrix.vecCons a v 11 = v 10 := rfl
+private theorem cons_app_12 {α : Type*} {n : Nat} (a : α) (v : Fin (n + 12) → α) : Matrix.vecCons a v 12 = v 11 := rfl
+private theorem cons_app_13 {α : Type*} {n : Nat} (a : α) (v : Fin (n + 13) → α) : Matrix.vecCons a v 13 = v 12 := rfl
+private theorem cons_app_14 {α : Type*} {n : Nat} (a : α) (v : Fin (n + 14) → α) : Matrix.vecCons a v 14 = v 13 := rfl
+private theorem cons_app_15 {α : Type*} {n : Nat} (a : α) (v : Fin (n + 15) → α) : Matrix.vecCons a v 15 = v 14 := rfl
+private theorem cons_app_16 {α : Type*} {n : Nat} (a : α) (v : Fin (n + 16) → α) : Matrix.vecCons a v 16 = v 15 := rfl
+private theorem cons_app_17 {α : Type*} {n : Nat} (a : α) (v : Fin (n + 17) → α) : Matrix.vecCons a v 17 = v 16 := rfl
+private theorem cons_app_18 {α : Type*} {n : Nat} (a : α) (v : Fin (n + 18) → α) : Matrix.vecCons a v 18 = v 17 := rfl
+private theorem cons_app_19 {α : Type*} {n : Nat} (a : α) (v : Fin (n + 19) → α) : Matrix.vecCons a v 19 = v 18 := rfl
+private theorem cons_app_20 {α : Type*} {n : Nat} (a : α) (v : Fin (n + 20) → α) : Matrix.vecCons a v 20 = v 19 := rfl
+local syntax "evalb_simp" " [" Lean.Parser.Tactic.simpLemma,* "]" (Lean.Parser.Tactic.location)? : tactic
+local macro_rules
+  | `(tactic| evalb_simp [$ts,*] $[$loc]?) => `(tactic| simp only [
+      $ts,*, Semiformula.Evalb, Function.comp_apply, Nat.succ_eq_add_one, Nat.reduceAdd, Fin.isValue, Fin.Fin1.eq_one,
+      Fin.succ_zero_eq_one, Fin.succ_one_eq_two, Fin.succ_two_eq_three, fin_succ_3, fin_succ_4,
+      Bounding.HierarchySymbol.Semiformula.val_mkSigma, Bounding.HierarchySymbol.Semiformula.val_mkPi,
+      Bounding.HierarchySymbol.Semiformula.val_sigma, Bounding.HierarchySymbol.Defined.iff,
+      Semiformula.eval_ex, Semiformula.eval_all, Semiformula.eval_ballLT, Semiformula.eval_bexsLT,
+      Semiformula.eval_ballLE, Semiformula.eval_bexsLE, eval_bexsLTSucc', eval_ballLTSucc',
+      Semiformula.eval_substs, Semiformula.eval_operator, Semiformula.eval_rel, Rewriting.subst1_bvar0_eq,
+      LogicalConnective.HomClass.map_and, LogicalConnective.HomClass.map_or, LogicalConnective.HomClass.map_neg,
+      LogicalConnective.HomClass.map_imply, LogicalConnective.HomClass.map_iff,
+      LogicalConnective.Prop.and_eq, LogicalConnective.Prop.or_eq, LogicalConnective.Prop.neg_eq,
+      LogicalConnective.Prop.arrow_eq, LogicalConnective.Prop.iff_eq,
+      Semiterm.val_bvar, Semiterm.val_operator, op_num_val, op_add_val, op_mul_val,
+      Matrix.comp₀, Matrix.comp₁, Matrix.comp₂, Matrix.comp₃, Matrix.comp₄,
+      Matrix.cons_val_fin_one, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_app_two,
+      Matrix.cons_app_three, Matrix.cons_app_four, Matrix.cons_app_five, Matrix.cons_app_six,
+      Matrix.cons_app_seven, Matrix.cons_app_eight, Language.TermRec.Construction.cons_app_9,
+      cons_app_10, cons_app_11, cons_app_12, cons_app_13, cons_app_14, cons_app_15,
+      cons_app_16, cons_app_17, cons_app_18, cons_app_19, cons_app_20,
+      Tarski.Structure.Mul.mul, Tarski.Structure.LE.le,
+      Tarski.Structure.eq_iff_eq, Tarski.Structure.lt_iff_lt, Tarski.Structure.mem_iff_mem,
+      ORingStructure.zero_eq_zero, ORingStructure.one_eq_one, numeral_two_eq_two, numeral_three_eq_three,
+      numeral_eq_natCast, Nat.cast_ofNat, Nat.cast_zero, Nat.cast_one, pi₁_pair, pi₂_pair,
+      ↓existsAndEq, exists_and_left, exists_eq_left, exists_eq_right, exists_eq_right_right,
+      exists_eq_left', exists_eq_right', forall_eq, forall_eq', true_and, and_true, ne_eq] $[$loc]?)
+private theorem vec3_eq {α : Type*} (v : Fin 3 → α) : ![v 0, v 1, v 2] = v :=
+  funext fun j => j.cases rfl fun j => j.cases rfl fun j => j.cases rfl fun j => Fin.elim0 j
+private theorem vec5_eq {α : Type*} (v : Fin 5 → α) : ![v 0, v 1, v 2, v 3, v 4] = v :=
+  funext fun j => j.cases rfl fun j => j.cases rfl fun j => j.cases rfl fun j => j.cases rfl fun j => j.cases rfl fun j => Fin.elim0 j
+private theorem vec6_eq {α : Type*} (v : Fin 6 → α) : ![v 0, v 1, v 2, v 3, v 4, v 5] = v :=
+  funext fun j => j.cases rfl fun j => j.cases rfl fun j => j.cases rfl fun j => j.cases rfl fun j => j.cases rfl fun j => j.cases rfl fun j => Fin.elim0 j
+private theorem add_succ_swap {α : Type*} [CommSemiring α] (a b : α) : a + (b + 1) = (a + 1) + b := by
+  rw [← add_assoc, add_right_comm]
+private theorem add_one_mul_step {α : Type*} [CommSemiring α] (n D : α) :
+    n * (D + 2) + (1 + D + 1) = (n + 1) * (D + 2) := by
+  rw [add_mul, one_mul, add_comm 1 D, add_assoc, one_add_one_eq_two]
+section
+open scoped FastORingProp
 private theorem stepRAMV_seq_aux {α : Type*} [ORingStructure α] [α↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {c : Prop} [Decidable c] {a x y : α} (hx : Seq x) (hy : Seq (π₂ y)) : Seq (π₂ (if c then ⟪a, x⟫ else y)) := by by_cases hc : c <;> simp [hc, hx, hy]
 private theorem seq_ite {α : Type*} [ORingStructure α] [α↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {c : Prop} [Decidable c] {x y : α} (hx : Seq x) (hy : Seq y) : Seq (if c then x else y) := by by_cases hc : c <;> simp [hc, hx, hy]
+private theorem subDef_spec {α : Type*} [ORingStructure α] [α↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (a b : α) :
+    (b ≤ a → a = b + (a - b)) ∧ (a < b → a - b = 0) := by
+  have hsub : subDef.val.Evalb ![a - b, a, b] := by simp
+  evalb_simp [subDef] at hsub; exact hsub
 private theorem one_add_sub_one {α : Type*} [ORingStructure α] [α↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {x : α} (h : (1 : α) ≤ x) : x = (x - 1) + 1 := by
-  have hsub : subDef.val.Evalb ![x - 1, x, 1] := by simp
-  simp [subDef] at hsub; rw [add_comm]; exact hsub.1 h
+  rw [add_comm]; exact (subDef_spec x 1).1 h
 private theorem power_four {α : Type*} [ORingStructure α] [α↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (a : α) : power a 4 = a * a * a * a := by
   have h4 : (4 : α) = (((0 + 1) + 1) + 1) + 1 := by norm_num
   rw [h4, power_succ, power_succ, power_succ, power_succ, power_zero, one_mul]
+private theorem gt_ne {α : Type*} [ORingStructure α] [α↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {a b c : α} (h1 : a < b) (h2 : b ≤ c) : c ≠ a :=
+  ne_of_gt (lt_of_lt_of_le h1 h2)
+private theorem lt_ne {α : Type*} [ORingStructure α] [α↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {a b c : α} (h1 : a < b) (h2 : b < c) : a ≠ c :=
+  ne_of_lt (lt_trans h1 h2)
+private theorem mul_le_mul_v {α : Type*} [ORingStructure α] [α↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {a b c d : α} (h1 : a ≤ b) (h2 : c ≤ d) : a * c ≤ b * d :=
+  _root_.mul_le_mul h1 h2 (Arithmetic.zero_le _) (Arithmetic.zero_le _)
+private theorem add_le_l {α : Type*} [ORingStructure α] [α↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {a b c : α} (h : b ≤ c) : a + b ≤ a + c :=
+  add_le_add_right h a
+private theorem add_le_r {α : Type*} [ORingStructure α] [α↓[ℒₒᵣ] ⊧* 𝗣𝗔⁻] {a b c : α} (h : a ≤ b) : a + c ≤ b + c :=
+  add_le_add_left h c
+end
 
 /-! ## Section 1: Concrete `OracleRAM` Operational Semantics & `𝗜𝚺₁` Arithmetization -/
 
@@ -144,13 +233,16 @@ private def memExDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
     ((∀ i < n, ∃ e, !znthDef e m i ∧ ¬!pi₁Def a e) ∧ v = 0)”
 
 section
-open scoped FastORing
-private theorem memRead_exists_unique (m a : V) :
-    ∃! v : V, memReadDef.val.Evalb ![v, m, a] := by
-  have hev : ∀ v : V, memReadDef.val.Evalb ![v, m, a] ↔
+open scoped FastORingProp
+private theorem memReadDef_eval_iff (v m a : V) :
+    memReadDef.val.Evalb ![v, m, a] ↔
       (∃ i < lh m, π₁ (znth m i) = a ∧ π₂ (znth m i) = v ∧
         ∀ j < lh m, i < j → π₁ (znth m j) ≠ a) ∨
-      ((∀ i < lh m, π₁ (znth m i) ≠ a) ∧ v = 0) := fun v => by simp [memReadDef, eq_comm]
+      ((∀ i < lh m, π₁ (znth m i) ≠ a) ∧ v = 0) := by
+  evalb_simp [memReadDef, eq_comm]
+private theorem memRead_exists_unique (m a : V) :
+    ∃! v : V, memReadDef.val.Evalb ![v, m, a] := by
+  have hev := fun v => memReadDef_eval_iff v m a
   have huniq : ∀ v₁ v₂ : V, memReadDef.val.Evalb ![v₁, m, a] → memReadDef.val.Evalb ![v₂, m, a] → v₁ = v₂ := by
     intro v₁ v₂ h1 h2; rw [hev] at h1 h2
     rcases h1 with ⟨i₁, hi₁, hk₁, hv₁, hmax₁⟩ | ⟨hno₁, rfl⟩
@@ -170,7 +262,7 @@ private theorem memRead_exists_unique (m a : V) :
     refine sigma1_ind_param memExDef ![m, a]
       (fun k => ∃ v : V, (∃ i < k, π₁ (znth m i) = a ∧ π₂ (znth m i) = v ∧
         ∀ j < k, i < j → π₁ (znth m j) ≠ a) ∨ ((∀ i < k, π₁ (znth m i) ≠ a) ∧ v = 0))
-      (fun k => by simp [memExDef, eq_comm]) ?_ ?_ n
+      (fun k => by evalb_simp [memExDef, eq_comm]) ?_ ?_ n
     · exact ⟨0, Or.inr ⟨fun i hi => absurd hi (not_lt_of_ge (Arithmetic.zero_le i)), rfl⟩⟩
     · intro k ih
       by_cases hn : π₁ (znth m k) = a
@@ -200,13 +292,19 @@ noncomputable def memRead (m a : V) : V := Classical.choose (memRead_exists_uniq
 
 instance memRead_defined : 𝚺ᴬ₁-Function₂[V] memRead via memReadDef := .mk fun v => by
   rw [Matrix.fun_eq_vec_three v]; exact memReadDef_eval _ _ _
+private theorem reg_eq {m : V} {n : Nat} [Nat.AtLeastTwo n] {v : V} (h : memRead m (OfNat.ofNat n) = v) :
+    memRead m (n : V) = v := by
+  have : ((OfNat.ofNat n : Nat) : V) = OfNat.ofNat n := Nat.cast_ofNat; exact this.symm ▸ h
+private theorem reg_ne {m : V} {n : Nat} [Nat.AtLeastTwo n] {v : V} (h : memRead m (OfNat.ofNat n) ≠ v) :
+    memRead m (n : V) ≠ v := by
+  have : ((OfNat.ofNat n : Nat) : V) = OfNat.ofNat n := Nat.cast_ofNat; exact this.symm ▸ h
 
 theorem memRead_eq_iff (m a v : V) :
     memRead m a = v ↔
       (∃ i < lh m, π₁ (znth m i) = a ∧ π₂ (znth m i) = v ∧
         ∀ j < lh m, i < j → π₁ (znth m j) ≠ a) ∨
       ((∀ i < lh m, π₁ (znth m i) ≠ a) ∧ v = 0) := by
-  rw [eq_comm, ← memReadDef_eval]; simp [memReadDef, eq_comm]
+  rw [eq_comm, ← memReadDef_eval]; exact memReadDef_eval_iff v m a
 
 @[simp] theorem memRead_zero (a : V) : memRead (0 : V) a = 0 := by
   rw [memRead_eq_iff]; right
@@ -300,6 +398,41 @@ noncomputable def execOpV (O : V → V → V) (pc m ins : V) : V :=
   else if op = 7 then ⟪pc + 1, memWrite m a (O (memRead m b) (memRead m c))⟫
   else ⟪pc, m⟫
 
+section
+open scoped FastORingProp
+private theorem execOpV_0 (O : V → V → V) (pc m a b c : V) :
+    execOpV O pc m ⟪0, ⟪a, ⟪b, c⟫⟫⟫ = ⟪pc + 1, memWrite m a b⟫ := by
+  unfold execOpV; simp only [pi₁_pair, pi₂_pair, ↓reduceIte]
+private theorem execOpV_1 (O : V → V → V) (pc m a b c : V) :
+    execOpV O pc m ⟪1, ⟪a, ⟪b, c⟫⟫⟫ = ⟪pc + 1, memWrite m a (memRead m b + memRead m c)⟫ := by
+  unfold execOpV; simp only [pi₁_pair, pi₂_pair, _root_.one_ne_zero, ↓reduceIte]
+private theorem execOpV_2 (O : V → V → V) (pc m a b c : V) :
+    execOpV O pc m ⟪2, ⟪a, ⟪b, c⟫⟫⟫ = ⟪pc + 1, memWrite m a (memRead m b - memRead m c)⟫ := by
+  unfold execOpV; simp only [pi₁_pair, pi₂_pair, show (2 : V) ≠ 0 by norm_num, show (2 : V) ≠ 1 by norm_num, ↓reduceIte]
+private theorem execOpV_3 (O : V → V → V) (pc m a b c : V) :
+    execOpV O pc m ⟪3, ⟪a, ⟪b, c⟫⟫⟫ = ⟪pc + 1, memWrite m a (memRead m (memRead m b))⟫ := by
+  unfold execOpV; simp only [pi₁_pair, pi₂_pair, show (3 : V) ≠ 0 by norm_num, show (3 : V) ≠ 1 by norm_num, show (3 : V) ≠ 2 by norm_num, ↓reduceIte]
+private theorem execOpV_4 (O : V → V → V) (pc m a b c : V) :
+    execOpV O pc m ⟪4, ⟪a, ⟪b, c⟫⟫⟫ = ⟪pc + 1, memWrite m (memRead m a) (memRead m b)⟫ := by
+  unfold execOpV; simp only [pi₁_pair, pi₂_pair, show (4 : V) ≠ 0 by norm_num, show (4 : V) ≠ 1 by norm_num, show (4 : V) ≠ 2 by norm_num, show (4 : V) ≠ 3 by norm_num, ↓reduceIte]
+private theorem execOpV_5 (O : V → V → V) (pc m a b c : V) :
+    execOpV O pc m ⟪5, ⟪a, ⟪b, c⟫⟫⟫ = ⟪if memRead m a = 0 then b else pc + 1, m⟫ := by
+  unfold execOpV; simp only [pi₁_pair, pi₂_pair, show (5 : V) ≠ 0 by norm_num, show (5 : V) ≠ 1 by norm_num, show (5 : V) ≠ 2 by norm_num, show (5 : V) ≠ 3 by norm_num, show (5 : V) ≠ 4 by norm_num, ↓reduceIte]
+private theorem execOpV_6 (O : V → V → V) (pc m a b c : V) :
+    execOpV O pc m ⟪6, ⟪a, ⟪b, c⟫⟫⟫ = ⟪pc + 1, memWrite (memWrite m a (π₁ (memRead m c))) b (π₂ (memRead m c))⟫ := by
+  unfold execOpV; simp only [pi₁_pair, pi₂_pair, show (6 : V) ≠ 0 by norm_num, show (6 : V) ≠ 1 by norm_num, show (6 : V) ≠ 2 by norm_num, show (6 : V) ≠ 3 by norm_num, show (6 : V) ≠ 4 by norm_num, show (6 : V) ≠ 5 by norm_num, ↓reduceIte]
+private theorem execOpV_7 (O : V → V → V) (pc m a b c : V) :
+    execOpV O pc m ⟪7, ⟪a, ⟪b, c⟫⟫⟫ = ⟪pc + 1, memWrite m a (O (memRead m b) (memRead m c))⟫ := by
+  unfold execOpV; simp only [pi₁_pair, pi₂_pair, show (7 : V) ≠ 0 by norm_num, show (7 : V) ≠ 1 by norm_num, show (7 : V) ≠ 2 by norm_num, show (7 : V) ≠ 3 by norm_num, show (7 : V) ≠ 4 by norm_num, show (7 : V) ≠ 5 by norm_num, show (7 : V) ≠ 6 by norm_num, ↓reduceIte]
+private theorem execOpV_ge8 (O : V → V → V) (pc m ins : V) (h8 : (8 : V) ≤ π₁ ins) :
+    execOpV O pc m ins = ⟪pc, m⟫ := by
+  have hne : ∀ {k : V}, k < 8 → π₁ ins ≠ k := fun hk => gt_ne hk h8
+  unfold execOpV
+  simp only [hne (by norm_num : (0 : V) < 8), hne (by norm_num : (1 : V) < 8), hne (by norm_num : (2 : V) < 8),
+    hne (by norm_num : (3 : V) < 8), hne (by norm_num : (4 : V) < 8), hne (by norm_num : (5 : V) < 8),
+    hne (by norm_num : (6 : V) < 8), hne (by norm_num : (7 : V) < 8), ↓reduceIte]
+end
+
 private def execOpArithDef : 𝚺ᴬ₁.Semisentence 10 := .mkSigma
   “u pc m op a b c va vb vc.
     (op = 0 ∧ ∃ m', !memWriteDef m' m a b ∧ !pairDef u (pc + 1) m') ∨
@@ -329,23 +462,29 @@ def stepRAMDef (ODef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisentence 3 :=
   “u e cfg. ∃ pc m l, !pi₁Def pc cfg ∧ !pi₂Def m cfg ∧ !lenDef l e ∧
     ((l ≤ pc ∧ u = cfg) ∨ (pc < l ∧ ∃ ins, !nthDef ins e pc ∧ !(execOpDef ODef) u pc m ins))”
 
+section
+open scoped FastORingProp
 private theorem execOpArithDef_eval (u pc m op a b c va vb vc : V) :
     execOpArithDef.val.Evalb ![u, pc, m, op, a, b, c, va, vb, vc] ↔
       (op = 0 ∧ u = ⟪pc + 1, memWrite m a b⟫) ∨ (op = 1 ∧ u = ⟪pc + 1, memWrite m a (vb + vc)⟫) ∨
       (op = 2 ∧ u = ⟪pc + 1, memWrite m a (vb - vc)⟫) ∨ (op = 3 ∧ u = ⟪pc + 1, memWrite m a (memRead m vb)⟫) := by
-  simp [execOpArithDef]
+  evalb_simp [execOpArithDef]
 
-section
-open scoped FastORing
 private theorem execOpCtrlDef_eval (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (u pc m op a b c va vb vc : V) :
     (execOpCtrlDef ODef).val.Evalb ![u, pc, m, op, a, b, c, va, vb, vc] ↔
       (op = 4 ∧ u = ⟪pc + 1, memWrite m va vb⟫) ∨ (op = 5 ∧ u = ⟪if va = 0 then b else pc + 1, m⟫) ∨
       (op = 6 ∧ u = ⟪pc + 1, memWrite (memWrite m a (π₁ vc)) b (π₂ vc)⟫) ∨
       (op = 7 ∧ u = ⟪pc + 1, memWrite m a (O vb vc)⟫) ∨ (8 ≤ op ∧ u = ⟪pc, m⟫) := by
-  by_cases hv : va = 0 <;> simp [execOpCtrlDef, hO.iff, hv, numeral_eq_natCast]
-
-end
+  have hev : (execOpCtrlDef ODef).val.Evalb ![u, pc, m, op, a, b, c, va, vb, vc] ↔
+      (op = 4 ∧ u = ⟪pc + 1, memWrite m va vb⟫) ∨
+      (op = 5 ∧ ((va = 0 ∧ u = ⟪b, m⟫) ∨ (va ≠ 0 ∧ u = ⟪pc + 1, m⟫))) ∨
+      (op = 6 ∧ u = ⟪pc + 1, memWrite (memWrite m a (π₁ vc)) b (π₂ vc)⟫) ∨
+      (op = 7 ∧ u = ⟪pc + 1, memWrite m a (O vb vc)⟫) ∨ (8 ≤ op ∧ u = ⟪pc, m⟫) := by
+    evalb_simp [execOpCtrlDef, hO.iff]
+  rw [hev]; by_cases hv : va = 0
+  · simp only [hv, ↓reduceIte, ne_eq, not_true_eq_false, false_and, or_false, true_and]
+  · simp only [hv, ↓reduceIte, ne_eq, not_false_eq_true, false_and, false_or, true_and]
 
 private theorem ge_eight_of_ne (op : V) (h0 : op ≠ 0) (h1 : op ≠ 1) (h2 : op ≠ 2) (h3 : op ≠ 3)
     (h4 : op ≠ 4) (h5 : op ≠ 5) (h6 : op ≠ 6) (h7 : op ≠ 7) : (8 : V) ≤ op := by
@@ -354,10 +493,12 @@ private theorem ge_eight_of_ne (op : V) (h0 : op ≠ 0) (h1 : op ≠ 1) (h2 : op
     simpa [numeral_eq_natCast] using lt_of_not_ge hn)
   rcases (show v = 0 ∨ v = 1 ∨ v = 2 ∨ v = 3 ∨ v = 4 ∨ v = 5 ∨ v = 6 ∨ v = 7 by omega) with
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [numeral_eq_natCast] at hi <;> contradiction
+end
 
 theorem execOpDef_eval (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (u pc m ins : V) :
     (execOpDef ODef).val.Evalb ![u, pc, m, ins] ↔ u = execOpV O pc m ins := by
+  fast_is1 V
   let op := π₁ ins; let a := π₁ (π₂ ins); let b := π₁ (π₂ (π₂ ins)); let c := π₂ (π₂ (π₂ ins))
   have hv : (Semiterm.val (L := ℒₒᵣ) (M := V)
       ![memRead m c, memRead m b, memRead m a, c, b, π₂ (π₂ ins), a, π₂ ins, op, u, pc, m, ins]
@@ -368,7 +509,7 @@ theorem execOpDef_eval (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
   have h1 : (execOpDef ODef).val.Evalb ![u, pc, m, ins] ↔
       execOpArithDef.val.Evalb ![u, pc, m, op, a, b, c, memRead m a, memRead m b, memRead m c] ∨
       (execOpCtrlDef ODef).val.Evalb ![u, pc, m, op, a, b, c, memRead m a, memRead m b, memRead m c] := by
-    simp [execOpDef, Semiformula.Evalb, op, a, b, c, hv]
+    evalb_simp [execOpDef, op, a, b, c, hv]
   rw [h1, execOpArithDef_eval, execOpCtrlDef_eval ODef O]; unfold execOpV; dsimp only [op, a, b, c]
   generalize π₁ ins = k
   by_cases h0 : k = 0; · subst h0; simp
@@ -384,10 +525,11 @@ theorem execOpDef_eval (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
 theorem stepRAMDef_eval (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (u e cfg : V) :
     (stepRAMDef ODef).val.Evalb ![u, e, cfg] ↔ u = stepRAMV O e cfg := by
+  fast_is1 V
   have h1 : (stepRAMDef ODef).val.Evalb ![u, e, cfg] ↔
       (len e ≤ π₁ cfg ∧ u = cfg) ∨
       (π₁ cfg < len e ∧ (execOpDef ODef).val.Evalb ![u, π₁ cfg, π₂ cfg, nth e (π₁ cfg)]) := by
-    simp [stepRAMDef, Semiformula.Evalb]
+    evalb_simp [stepRAMDef]
   rw [h1, execOpDef_eval ODef O]; unfold stepRAMV
   by_cases hpc : len e ≤ π₁ cfg
   · simp [hpc, not_lt_of_ge hpc]
@@ -438,18 +580,7 @@ theorem stepRAMV_of_halted (O : V → V → V) {e cfg : V} (h : haltedV e cfg) :
   · simp [hle]
   · by_cases hle : len e ≤ π₁ cfg
     · simp [hle]
-    · simp only [hle, ↓reduceIte, execOpV]
-      have hne : ∀ k : Nat, k < 8 → π₁ (nth e (π₁ cfg)) ≠ (k : V) := fun k hk he => by
-        rw [he] at h8
-        exact absurd (Nat.cast_le.mp (show ((8 : Nat) : V) ≤ (k : V) by simpa using h8)) (by omega)
-      simp [show π₁ (nth e (π₁ cfg)) ≠ 0 by simpa using hne 0 (by decide),
-        show π₁ (nth e (π₁ cfg)) ≠ 1 by simpa using hne 1 (by decide),
-        show π₁ (nth e (π₁ cfg)) ≠ 2 by simpa using hne 2 (by decide),
-        show π₁ (nth e (π₁ cfg)) ≠ 3 by simpa using hne 3 (by decide),
-        show π₁ (nth e (π₁ cfg)) ≠ 4 by simpa using hne 4 (by decide),
-        show π₁ (nth e (π₁ cfg)) ≠ 5 by simpa using hne 5 (by decide),
-        show π₁ (nth e (π₁ cfg)) ≠ 6 by simpa using hne 6 (by decide),
-        show π₁ (nth e (π₁ cfg)) ≠ 7 by simpa using hne 7 (by decide)]
+    · simp only [hle, ↓reduceIte, execOpV_ge8 O _ _ _ h8, pair_unpair]
 
 theorem stepRAMV_seq (O : V → V → V) (e cfg : V) (hs : Seq (π₂ cfg)) :
     Seq (π₂ (stepRAMV O e cfg)) := by
@@ -468,6 +599,8 @@ private def runFixedPredOf (R : 𝚺ᴬ₁.Semisentence 4) : 𝚺ᴬ₁.Semisent
 private def runSeqPredOf (R : 𝚺ᴬ₁.Semisentence 4) : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “t e cfg. ∃ c m, !R c t e cfg ∧ !pi₂Def m c ∧ :Seq m”
 
+section
+open scoped FastORingProp
 private theorem run_laws_of_def (R : 𝚺ᴬ₁.Semisentence 4) (f : V → V → V → V) (step : V → V → V)
     (hR : ∀ v : Fin 4 → V, R.val.Eval v Empty.elim ↔ v 0 = f (v 2) (v 3) (v 1))
     (h0 : ∀ e c : V, f e c 0 = c) (hs : ∀ e c t : V, f e c (t + 1) = step e (f e c t))
@@ -477,12 +610,13 @@ private theorem run_laws_of_def (R : 𝚺ᴬ₁.Semisentence 4) (f : V → V →
     (∀ e cfg t : V, Seq (π₂ cfg) → Seq (π₂ (f e cfg t))) := by
   refine ⟨fun e cfg m n => ?_, fun e cfg d hfix => ?_, fun e cfg t hseq => ?_⟩
   · refine sigma1_ind_param (runAddPredOf R) ![e, cfg, m] (fun k => f e cfg (m + k) = f e (f e cfg m) k)
-      (fun k => by simp [runAddPredOf, Semiformula.Evalb, hR]) (by simp [h0]) (fun k ih => by rw [← add_assoc, hs, hs, ih]) n
+      (fun k => by evalb_simp [runAddPredOf, hR]) (by simp [h0]) (fun k ih => by rw [← add_assoc, hs, hs, ih]) n
   · refine sigma1_ind_param (runFixedPredOf R) ![e, cfg] (fun k => f e cfg k = cfg)
-      (fun k => by simp [runFixedPredOf, Semiformula.Evalb, hR, eq_comm]) (h0 e cfg) (fun k ih => by rw [hs, ih, hfix]) d
+      (fun k => by evalb_simp [runFixedPredOf, hR, eq_comm]) (h0 e cfg) (fun k ih => by rw [hs, ih, hfix]) d
   · refine sigma1_ind_param (runSeqPredOf R) ![e, cfg] (fun k => Seq (π₂ (f e cfg k)))
-      (fun k => by simp [runSeqPredOf, Semiformula.Evalb, hR]) (by simpa [h0] using hseq)
+      (fun k => by evalb_simp [runSeqPredOf, hR]) (by simpa [h0] using hseq)
       (fun k ih => by rw [hs]; exact hseqStep e _ ih) t
+end
 
 theorem runRAMV_add (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (e cfg m n : V) :
@@ -519,12 +653,15 @@ private def evalRAM2DefOf (R : 𝚺ᴬ₁.Semisentence 4) : 𝚺ᴬ₁.Semisente
     ((!haltedDef e cf ∧ ∃ m v, !pi₂Def m cf ∧ !memReadDef v m 0 ∧ z = v + 1) ∨
      (!notHaltedDef e cf ∧ z = 0))”
 
+section
+open scoped FastORingProp
 private theorem evalRAM2DefOf_eval (R : 𝚺ᴬ₁.Semisentence 4) (f : V → V → V → V)
     (hR : ∀ v : Fin 4 → V, R.val.Eval v Empty.elim ↔ v 0 = f (v 2) (v 3) (v 1)) (z e x y t : V) :
     (evalRAM2DefOf R).val.Evalb ![z, e, x, y, t] ↔
       let cf := f e ⟪0, initMem x y⟫ t
       (haltedV e cf ∧ z = memRead (π₂ cf) 0 + 1) ∨ (¬haltedV e cf ∧ z = 0) := by
-  simp [evalRAM2DefOf, Semiformula.Evalb, hR]
+  evalb_simp [evalRAM2DefOf, hR, haltedDef_eval, notHaltedDef_eval]
+end
 
 def evalRAM2Def (ODef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisentence 5 := evalRAM2DefOf (runRAMDef ODef)
 
@@ -539,9 +676,7 @@ theorem evalRAM2Def_eval_vec (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V →
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (v : Fin 5 → V) :
     (evalRAM2Def ODef).val.Eval v Empty.elim ↔ v 0 = evalRAM2V ODef O (v 1) (v 2) (v 3) (v 4) := by
   have h := evalRAM2Def_eval ODef O (v 0) (v 1) (v 2) (v 3) (v 4)
-  have hv : ![v 0, v 1, v 2, v 3, v 4] = v := funext fun j => by
-    match j with | 0 => rfl | 1 => rfl | 2 => rfl | 3 => rfl | 4 => rfl
-  rwa [hv] at h
+  rwa [vec5_eq v] at h
 
 theorem evalRAM2V_mono (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] {e x y t₁ t₂ z : V}
@@ -579,10 +714,8 @@ theorem encodeInstr_natCast (ins : Instr) :
 theorem le_natCast_iff_nat (a b : Nat) : ((a : V) ≤ (b : V)) ↔ Nat.le a b := Nat.cast_le
 
 theorem sub_natCast_eq_nat (a b : Nat) : ((a : V) - (b : V)) = ((a - b : Nat) : V) := by
-  have hsub : subDef.val.Evalb ![(a : V) - (b : V), (a : V), (b : V)] := by simp
-  simp [subDef] at hsub
   by_cases h : b ≤ a
-  · have hadd : (a : V) = (b : V) + ((a : V) - (b : V)) := hsub.1 h
+  · have hadd : (a : V) = (b : V) + ((a : V) - (b : V)) := (subDef_spec (a : V) (b : V)).1 (Nat.cast_le.mpr h)
     have hnat : (a : V) = (b : V) + ((a - b : Nat) : V) := by exact_mod_cast (Nat.add_sub_of_le h).symm
     exact add_left_cancel (hadd.symm.trans hnat)
   · have hz : (a : V) - (b : V) = 0 := by simp [show a ≤ b by omega]
@@ -634,22 +767,21 @@ theorem evalRAM2V_nat_correspondence (ODef : 𝚺ᴬ₁.Semisentence 3) (O : Nat
         · exact Nat.not_le_of_gt hpc h1
         · exact Nat.not_le_of_gt hop h2
       match op with
-      | 0 => exact ⟨hnotH (by decide), _, by simp [hstepEq, execOpV], memEqNat_write hm a b⟩
-      | 1 => exact ⟨hnotH (by decide), _, by simp [hstepEq, execOpV, hm.2], memEqNat_write hm a _⟩
+      | 0 => exact ⟨hnotH (by decide), _, by rw [hstepEq, execOpV_0], memEqNat_write hm a b⟩
+      | 1 => exact ⟨hnotH (by decide), _, by rw [hstepEq, execOpV_1, hm.2, hm.2], memEqNat_write hm a _⟩
       | 2 =>
         exact ⟨hnotH (by decide), _, by
-          rw [hstepEq]; simp only [execOpV, pi₁_pair, pi₂_pair, hm.2, show (2 : Nat) ≠ 0 by decide,
-            show (2 : Nat) ≠ 1 by decide, ↓reduceIte]
-          apply congrArg (pair (pc + 1)); apply congrArg (memWrite (V := Nat) mV a)
-          simpa using sub_natCast_eq_nat (V := Nat) (memRead (V := Nat) mV b) (memRead (V := Nat) mV c),
+          rw [hstepEq]; simp only [execOpV, pi₁_pair, pi₂_pair, hm.2, Nat.reduceEqDiff, ↓reduceIte]
+          exact congrArg (pair (pc + 1)) (congrArg (memWrite (V := Nat) mV a)
+            (by simpa using sub_natCast_eq_nat (V := Nat) (memRead (V := Nat) mV b) (memRead (V := Nat) mV c))),
           memEqNat_write hm a _⟩
-      | 3 => exact ⟨hnotH (by decide), _, by simp [hstepEq, execOpV, hm.2], memEqNat_write hm a _⟩
-      | 4 => exact ⟨hnotH (by decide), _, by simp [hstepEq, execOpV, hm.2], memEqNat_write hm _ _⟩
-      | 5 => exact ⟨hnotH (by decide), _, by simp [hstepEq, execOpV, hm.2], hm⟩
+      | 3 => exact ⟨hnotH (by decide), _, by rw [hstepEq]; simp only [execOpV, pi₁_pair, pi₂_pair, hm.2, Nat.reduceEqDiff, ↓reduceIte], memEqNat_write hm a _⟩
+      | 4 => exact ⟨hnotH (by decide), _, by rw [hstepEq]; simp only [execOpV, pi₁_pair, pi₂_pair, hm.2, Nat.reduceEqDiff, ↓reduceIte], memEqNat_write hm _ _⟩
+      | 5 => exact ⟨hnotH (by decide), _, by rw [hstepEq]; simp only [execOpV, pi₁_pair, pi₂_pair, hm.2, Nat.reduceEqDiff, ↓reduceIte], hm⟩
       | 6 =>
-        exact ⟨hnotH (by decide), _, by simp [hstepEq, execOpV, hm.2, pi_one_nat, pi_two_nat],
+        exact ⟨hnotH (by decide), _, by rw [hstepEq]; simp only [execOpV, pi₁_pair, pi₂_pair, hm.2, pi_one_nat, pi_two_nat, Nat.reduceEqDiff, ↓reduceIte],
           memEqNat_write (memEqNat_write hm a _) b _⟩
-      | 7 => exact ⟨hnotH (by decide), _, by simp [hstepEq, execOpV, hm.2], memEqNat_write hm a _⟩
+      | 7 => exact ⟨hnotH (by decide), _, by rw [hstepEq]; simp only [execOpV, pi₁_pair, pi₂_pair, hm.2, Nat.reduceEqDiff, ↓reduceIte], memEqNat_write hm a _⟩
       | op + 8 =>
         unfold haltedV; rw [pi₁_pair, hnth, pi₁_pair]; right
         rw [le_foundation_iff_nat]; exact Nat.le_add_left 8 op
@@ -806,7 +938,7 @@ theorem exists_least_pa (PDef : ArithmeticSemisentence 2) (param : V) (P : V →
   have hall : ∀ b : V, (∃ n ≤ b, P n ∧ ∀ m < n, ¬P m) ∨ (∀ m ≤ b, ¬P m) := fun b => by
     refine pa_ind_param (leastPredPA PDef) ![param]
       (fun k => (∃ n ≤ k, P n ∧ ∀ m < n, ¬P m) ∨ (∀ m ≤ k, ¬P m))
-      (fun k => by simp [leastPredPA, Semiformula.Evalb, hP]) ?_ ?_ b
+      (fun k => by fast_pa V; evalb_simp [leastPredPA, hP]) ?_ ?_ b
     · by_cases h0 : P 0
       · exact Or.inl ⟨0, le_refl 0, h0, fun m hm => absurd hm (not_lt_of_ge (Arithmetic.zero_le m))⟩
       · exact Or.inr fun m hm => by
@@ -829,10 +961,7 @@ theorem cons_decomp_ne_zero {e : V} (he : e ≠ 0) :
     e = (π₁ (e - 1) ∷ π₂ (e - 1)) ∧ len e = len (π₂ (e - 1)) + 1 ∧
     nth e 0 = π₁ (e - 1) ∧ ∀ k : V, nth e (k + 1) = nth (π₂ (e - 1)) k := by
   have hpos : (1 : V) ≤ e := pos_iff_one_le.mp (pos_iff_ne_zero.mpr he)
-  have hsub : e = (e - 1) + 1 := by
-    have hs : subDef.val.Evalb ![e - 1, e, 1] := by simp
-    simp [subDef] at hs
-    rw [add_comm]; exact hs.1 hpos
+  have hsub : e = (e - 1) + 1 := one_add_sub_one hpos
   have hadj : e = (π₁ (e - 1) ∷ π₂ (e - 1)) := by
     rw [adjoin_def]; simpa using hsub
   refine ⟨hadj, ?_, ?_, ?_⟩
@@ -868,7 +997,7 @@ theorem len_le_self (e : V) : len e ≤ e := by
             exact (add_le_add_iff_right 1).mp this
           have hlt := ih (π₂ (x - 1)) (htail_le.trans hxk)
           rw [hlen]; conv_rhs => rw [hxsub]
-          exact add_le_add (hlt.trans htail_le) (le_refl 1)) n
+          exact add_le_r (hlt.trans htail_le)) n
   exact hall e e (le_refl e)
 
 /-- Memory predicates for `Peano` induction. -/
@@ -878,7 +1007,7 @@ def cleanAboveDef : ArithmeticSemisentence 2 :=
   “L m. ∀ a, L ≤ a → !memReadDef 0 m a”
 
 @[simp] theorem cleanAboveDef_eval (L m : V) : cleanAboveDef.Evalb ![L, m] ↔ CleanAbove L m := by
-  simp [cleanAboveDef, CleanAbove, eq_comm]
+  fast_pa V; evalb_simp [cleanAboveDef, CleanAbove, eq_comm]
 
 def MemEqOff (lo hi m₁ m₂ : V) : Prop := ∀ a : V, a < lo ∨ hi ≤ a → memRead m₁ a = memRead m₂ a
 
@@ -887,7 +1016,7 @@ def memEqOffDef : ArithmeticSemisentence 4 :=
 
 @[simp] theorem memEqOffDef_eval (lo hi m₁ m₂ : V) :
     memEqOffDef.Evalb ![lo, hi, m₁, m₂] ↔ MemEqOff lo hi m₁ m₂ := by
-  simp [memEqOffDef, MemEqOff]
+  fast_pa V; evalb_simp [memEqOffDef, MemEqOff]
 
 /-- Installed block code predicate and non-halting execution relation `RunsB`. -/
 def InstalledAt (e : V) (base : Nat) (B : Prog) : Prop :=
@@ -981,16 +1110,14 @@ private theorem runsBDefOf_eval (R : 𝚺ᴬ₁.Semisentence 4) (f : V → V →
     (e pc₁ pc₂ m₁ m₂ t : V) :
     (runsBDefOf R).Evalb ![e, pc₁, pc₂, m₁, m₂, t] ↔
       f e ⟪pc₁, m₁⟫ t = ⟪pc₂, m₂⟫ ∧ ∀ u < t, ¬haltedV e (f e ⟪pc₁, m₁⟫ u) := by
-  simp [runsBDefOf, Semiformula.Evalb, hR, eq_comm]
+  fast_pa V; evalb_simp [runsBDefOf, hR, notHaltedDef_eval, eq_comm]
 
 private theorem runsBDefOf_eval_vec (R : 𝚺ᴬ₁.Semisentence 4) (f : V → V → V → V)
     (hR : ∀ v : Fin 4 → V, R.val.Eval v Empty.elim ↔ v 0 = f (v 2) (v 3) (v 1)) (v : Fin 6 → V) :
     (runsBDefOf R).Eval v Empty.elim ↔
       f (v 0) ⟪v 1, v 3⟫ (v 5) = ⟪v 2, v 4⟫ ∧ ∀ u < v 5, ¬haltedV (v 0) (f (v 0) ⟪v 1, v 3⟫ u) := by
   have h := runsBDefOf_eval R f hR (v 0) (v 1) (v 2) (v 3) (v 4) (v 5)
-  have hv : ![v 0, v 1, v 2, v 3, v 4, v 5] = v := funext fun j => by
-    match j with | 0 => rfl | 1 => rfl | 2 => rfl | 3 => rfl | 4 => rfl | 5 => rfl
-  rwa [hv] at h
+  rwa [vec6_eq v] at h
 
 theorem RunsB.refl (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V) [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     (e pc m : V) : RunsB ODef O e pc pc m m 0 :=
@@ -1042,8 +1169,10 @@ theorem RunsB.ifZero_true {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V}
     RunsB ODef O e (base : V) ((base + (ifZero cond T F).length : Nat) : V) m m' (1 + t) := by
   have h0 := RunsB.instr (ODef := ODef) (O := O) hInst 0 (by simp [ifZero]) (by simp [ifZero, mkJz]) m
   have h0' : RunsB ODef O e (base : V) ((base + F.length + 2 : Nat) : V) m m 1 := by
+    fast_pa V
     have heq : ((F.length + 2 + base : Nat) : V) = ((base + F.length + 2 : Nat) : V) := by congr 1; omega
-    simpa [ifZero, mkJz, shiftInstr, pair_natCast, execOpV, hc, heq] using h0
+    simpa only [ifZero, List.cons_append, List.getElem_cons_zero, mkJz, shiftInstr, encodeInstr_natCast,
+      Nat.add_zero, Nat.cast_ofNat, execOpV_5, hc, ↓reduceIte, pi₁_pair, pi₂_pair, heq] using h0
   exact h0'.trans hT
 
 theorem RunsB.ifZero_false {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
@@ -1052,33 +1181,36 @@ theorem RunsB.ifZero_false {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V
     (hz : memRead m' (rZero : V) = 0)
     (hF : RunsB ODef O e ((base + 1 : Nat) : V) ((base + 1 + F.length : Nat) : V) m m' t) :
     RunsB ODef O e (base : V) ((base + (ifZero cond T F).length : Nat) : V) m m' (1 + t + 1) := by
+  fast_pa V
   let P := ifZero cond T F
   have h0 := RunsB.instr (ODef := ODef) (O := O) hInst 0 (by simp [ifZero]) (by simp [ifZero, mkJz]) m
   have h0' : RunsB ODef O e (base : V) ((base + 1 : Nat) : V) m m 1 := by
-    simpa [ifZero, mkJz, shiftInstr, pair_natCast, execOpV, hc] using h0
+    simpa only [ifZero, List.cons_append, List.getElem_cons_zero, mkJz, shiftInstr, encodeInstr_natCast,
+      Nat.add_zero, Nat.cast_ofNat, Nat.cast_add, Nat.cast_one, execOpV_5, hc, ↓reduceIte, pi₁_pair, pi₂_pair] using h0
   have hjIdx : F.length + 1 < P.length := by simp [P, ifZero]
-  have hjGet : P[F.length + 1] = mkJmp (F.length + 2 + T.length) := by
-    simp [P, ifZero]
+  have hjGet : P[F.length + 1] = mkJmp (F.length + 2 + T.length) := by simp [P, ifZero]
   have hj := RunsB.instr (ODef := ODef) (O := O) (B := P) hInst (F.length + 1) hjIdx
     (by rw [hjGet]; simp [mkJmp, mkJz]) m'
   have hj' : RunsB ODef O e ((base + 1 + F.length : Nat) : V) ((base + P.length : Nat) : V) m' m' 1 := by
     rw [hjGet] at hj
-    have heq1 : ((base + (F.length + 1) : Nat) : V) = ((base + 1 + F.length : Nat) : V) := by
-      congr 1; omega
+    have heq1 : ((base + (F.length + 1) : Nat) : V) = ((base + 1 + F.length : Nat) : V) := by congr 1; omega
     have heq2 : ((F.length + 2 + T.length + base : Nat) : V) = ((base + P.length : Nat) : V) := by
       congr 1; simp [P, ifZero]; omega
-    have hz' : memRead m' (15 : V) = 0 := by simpa [rZero] using hz
-    simpa [mkJmp, mkJz, shiftInstr, pair_natCast, execOpV, hz', heq1, heq2] using hj
+    have hz' : memRead m' (15 : V) = 0 := by simpa only [rZero, Nat.cast_ofNat] using hz
+    simpa only [mkJmp, mkJz, shiftInstr, encodeInstr_natCast, rZero, Nat.cast_ofNat, execOpV_5, hz',
+      ↓reduceIte, pi₁_pair, pi₂_pair, heq1, heq2] using hj
   exact (h0'.trans hF).trans hj'
 
 theorem RunsB.whileNZ_stop {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {e m : V} {base cond : Nat} {Body : Prog}
     (hInst : InstalledAt e base (whileNZ cond Body)) (hc : memRead m (cond : V) = 0) :
     RunsB ODef O e (base : V) ((base + (whileNZ cond Body).length : Nat) : V) m m 1 := by
+  fast_pa V
   have h0 := RunsB.instr (ODef := ODef) (O := O) hInst 0 (by simp [whileNZ]) (by simp [whileNZ, mkJz]) m
   have heq : ((Body.length + 2 + base : Nat) : V) = ((base + (whileNZ cond Body).length : Nat) : V) := by
     congr 1; simp [whileNZ]; omega
-  simpa [whileNZ, mkJz, shiftInstr, pair_natCast, execOpV, hc, heq] using h0
+  simpa only [whileNZ, List.cons_append, List.getElem_cons_zero, mkJz, shiftInstr, encodeInstr_natCast,
+    Nat.add_zero, Nat.cast_ofNat, execOpV_5, hc, ↓reduceIte, pi₁_pair, pi₂_pair, heq] using h0
 
 theorem RunsB.whileNZ_iter {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {e m m' t : V} {base cond : Nat} {Body : Prog}
@@ -1086,21 +1218,22 @@ theorem RunsB.whileNZ_iter {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V
     (hz : memRead m' (rZero : V) = 0)
     (hB : RunsB ODef O e ((base + 1 : Nat) : V) ((base + 1 + Body.length : Nat) : V) m m' t) :
     RunsB ODef O e (base : V) (base : V) m m' (1 + t + 1) := by
+  fast_pa V
   let P := whileNZ cond Body
   have h0 := RunsB.instr (ODef := ODef) (O := O) hInst 0 (by simp [whileNZ]) (by simp [whileNZ, mkJz]) m
   have h0' : RunsB ODef O e (base : V) ((base + 1 : Nat) : V) m m 1 := by
-    simpa [whileNZ, mkJz, shiftInstr, pair_natCast, execOpV, hc] using h0
+    simpa only [whileNZ, List.cons_append, List.getElem_cons_zero, mkJz, shiftInstr, encodeInstr_natCast,
+      Nat.add_zero, Nat.cast_ofNat, Nat.cast_add, Nat.cast_one, execOpV_5, hc, ↓reduceIte, pi₁_pair, pi₂_pair] using h0
   have hjIdx : Body.length + 1 < P.length := by simp [P, whileNZ]
-  have hjGet : P[Body.length + 1] = mkJmp 0 := by
-    simp [P, whileNZ]
+  have hjGet : P[Body.length + 1] = mkJmp 0 := by simp [P, whileNZ]
   have hj := RunsB.instr (ODef := ODef) (O := O) (B := P) hInst (Body.length + 1) hjIdx
     (by rw [hjGet]; simp [mkJmp, mkJz]) m'
   have hj' : RunsB ODef O e ((base + 1 + Body.length : Nat) : V) (base : V) m' m' 1 := by
     rw [hjGet] at hj
-    have heq1 : ((base + (Body.length + 1) : Nat) : V) = ((base + 1 + Body.length : Nat) : V) := by
-      congr 1; omega
-    have hz' : memRead m' (15 : V) = 0 := by simpa [rZero] using hz
-    simpa [mkJmp, mkJz, shiftInstr, pair_natCast, execOpV, hz', heq1] using hj
+    have heq1 : ((base + (Body.length + 1) : Nat) : V) = ((base + 1 + Body.length : Nat) : V) := by congr 1; omega
+    have hz' : memRead m' (15 : V) = 0 := by simpa only [rZero, Nat.cast_ofNat] using hz
+    simpa only [mkJmp, mkJz, shiftInstr, encodeInstr_natCast, rZero, Nat.zero_add, Nat.cast_ofNat, execOpV_5, hz',
+      ↓reduceIte, pi₁_pair, pi₂_pair, heq1] using hj
   exact (h0'.trans hB).trans hj'
 
 /-- Generic `Peano` multi-iteration `whileNZ` theorem (abstracted over `R` and `InvDef`). -/
@@ -1109,6 +1242,8 @@ private def whileLoopPredOf (R : 𝚺ᴬ₁.Semisentence 4) (I : ArithmeticSemis
   “n N e base m0 D p. N < n ∨ (∃ t ≤ n * (D + 2), n ≤ t ∧ ∃ m',
     !(runsBDefOf R) e base base m0 m' t ∧ !I n m' p)”
 
+section
+open scoped FastORingProp
 private theorem whileLoop_ind_of_def (R : 𝚺ᴬ₁.Semisentence 4) (I : ArithmeticSemisentence 3)
     (f : V → V → V → V) (Inv : V → V → Prop) (N e base m0 D p : V)
     (hR : ∀ v : Fin 4 → V, R.val.Eval v Empty.elim ↔ v 0 = f (v 2) (v 3) (v 1))
@@ -1126,8 +1261,7 @@ private theorem whileLoop_ind_of_def (R : 𝚺ᴬ₁.Semisentence 4) (I : Arithm
     refine pa_ind_param (whileLoopPredOf R I) ![N, e, base, m0, D, p]
       (fun k => N < k ∨ ∃ t ≤ k * (D + 2), k ≤ t ∧ ∃ m',
         (f e ⟪base, m0⟫ t = ⟪base, m'⟫ ∧ ∀ u < t, ¬haltedV e (f e ⟪base, m0⟫ u)) ∧ Inv k m')
-      (fun k => by
-        simp [whileLoopPredOf, Semiformula.Evalb, hRB, hI]) ?_ ?_ n
+      (fun k => by evalb_simp [whileLoopPredOf, hRB, hI]) ?_ ?_ n
     · exact Or.inr ⟨0, by simp, le_refl 0, m0, ⟨h0.1, fun u hu => absurd hu (not_lt_of_ge (Arithmetic.zero_le u))⟩, h0.2⟩
     · intro k ih
       by_cases hkn : k < N
@@ -1138,6 +1272,7 @@ private theorem whileLoop_ind_of_def (R : 𝚺ᴬ₁.Semisentence 4) (I : Arithm
   rcases hall N with hgt | hok
   · exact False.elim (_root_.lt_irrefl N hgt)
   · exact hok
+end
 
 theorem whileNZ_iterate {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {e : V} {base cond : Nat} {Body : Prog} (hInst : InstalledAt e base (whileNZ cond Body))
@@ -1150,20 +1285,19 @@ theorem whileNZ_iterate {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [
         RunsB ODef O e ((base + 1 : Nat) : V) ((base + 1 + Body.length : Nat) : V) m m' dt ∧
         Inv (i + 1) m') :
     ∃ t m', t ≤ N * (D + 2) ∧ N ≤ t ∧ RunsB ODef O e (base : V) (base : V) m0 m' t ∧ Inv N m' := by
+  fast_pa V
   obtain ⟨t, ht, hnt, m', hrun, hinv⟩ :=
     whileLoop_ind_of_def (runRAMDef ODef) InvDef (runRAMV ODef O) Inv N e (base : V) m0 D param
       (runRAMDef_eval_vec ODef O) hInv ⟨runRAMV_zero ODef O e _, h0⟩
       (fun n m t hlt ht hnt hrun hinv => by
         obtain ⟨hc, dt, m', hdt, hz, hB, hinv'⟩ := hstep n m hlt hinv
-        have hiter := RunsB.whileNZ_iter hInst hc hz hB
-        have htr := RunsB.trans hrun hiter
-        refine ⟨t + (1 + dt + 1), ?_, ?_, m', htr, hinv'⟩
-        · calc t + (1 + dt + 1) ≤ n * (D + 2) + (D + 2) :=
-              add_le_add ht (by rw [show 1 + dt + 1 = dt + 2 by ring]; exact add_le_add hdt (le_refl 2))
-            _ = (n + 1) * (D + 2) := by ring
-        · calc n + 1 ≤ t + 1 := add_le_add hnt (le_refl 1)
-            _ ≤ t + (1 + dt + 1) := by
-              rw [show t + (1 + dt + 1) = (t + 1) + (dt + 1) by ring]; exact le_self_add)
+        refine ⟨t + (1 + dt + 1), ?_, ?_, m', RunsB.trans hrun (RunsB.whileNZ_iter hInst hc hz hB), hinv'⟩
+        · calc t + (1 + dt + 1) ≤ n * (D + 2) + (1 + D + 1) :=
+              add_le_add ht (add_le_r (add_le_l hdt))
+            _ = (n + 1) * (D + 2) := add_one_mul_step n D
+        · calc n + 1 ≤ t + 1 := add_le_r hnt
+            _ ≤ (t + 1) + (dt + 1) := le_self_add
+            _ = t + (1 + dt + 1) := by rw [add_assoc t 1, ← add_assoc 1 dt 1])
   exact ⟨t, m', ht, hnt, hrun, hinv⟩
 
 /-! ### Straight-Line Block Execution (`RunsB.straight`) & Universal Step Simulator `simSubProg` -/
@@ -1238,6 +1372,7 @@ private theorem execInstrLine_oracle (O : V → V → V) (d a b : Nat) (m : V) :
 theorem RunsB.straight {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {e : V} {base : Nat} (L : Prog) (hInst : InstalledAt e base L) (hs : isStraight L = true) (m : V) :
     RunsB ODef O e (base : V) ((base + L.length : Nat) : V) m (execLine O L m) (L.length : V) := by
+  fast_pa V
   induction L generalizing base m with
   | nil => simpa using RunsB.refl ODef O e (base : V) m
   | cons ins rest ih =>
@@ -1252,10 +1387,16 @@ theorem RunsB.straight {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [h
       have h0' : RunsB ODef O e (base : V)
           (π₁ (execOpV O (base : V) m ⟪(op : V), ⟪(a : V), ⟪(b : V), (c : V)⟫⟫⟫))
           m (π₂ (execOpV O (base : V) m ⟪(op : V), ⟪(a : V), ⟪(b : V), (c : V)⟫⟫⟫)) 1 := by
-        simpa [hshift, pair_natCast] using h0
+        simpa only [Nat.add_zero, List.getElem_cons_zero, hshift, encodeInstr_natCast] using h0
       have hopCases : op = 0 ∨ op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 6 ∨ op = 7 := by omega
-      rcases hopCases with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-        simpa [execOpV, execInstrLine] using h0'
+      rcases hopCases with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      · simpa only [Nat.cast_zero, execOpV_0, pi₁_pair, pi₂_pair, Nat.cast_add, Nat.cast_one, execInstrLine, ↓reduceIte] using h0'
+      · simpa only [Nat.cast_one, execOpV_1, pi₁_pair, pi₂_pair, Nat.cast_add, execInstrLine, Nat.reduceEqDiff, ↓reduceIte] using h0'
+      · simpa only [Nat.cast_ofNat, execOpV_2, pi₁_pair, pi₂_pair, Nat.cast_add, Nat.cast_one, execInstrLine, Nat.reduceEqDiff, ↓reduceIte] using h0'
+      · simpa only [Nat.cast_ofNat, execOpV_3, pi₁_pair, pi₂_pair, Nat.cast_add, Nat.cast_one, execInstrLine, Nat.reduceEqDiff, ↓reduceIte] using h0'
+      · simpa only [Nat.cast_ofNat, execOpV_4, pi₁_pair, pi₂_pair, Nat.cast_add, Nat.cast_one, execInstrLine, Nat.reduceEqDiff, ↓reduceIte] using h0'
+      · simpa only [Nat.cast_ofNat, execOpV_6, pi₁_pair, pi₂_pair, Nat.cast_add, Nat.cast_one, execInstrLine, Nat.reduceEqDiff, ↓reduceIte] using h0'
+      · simpa only [Nat.cast_ofNat, execOpV_7, pi₁_pair, pi₂_pair, Nat.cast_add, Nat.cast_one, execInstrLine, Nat.reduceEqDiff, ↓reduceIte] using h0'
     have hRestInst : InstalledAt e (base + 1) rest := by
       refine ⟨by simpa [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using hInst.1, fun i hi => ?_⟩
       have h1 := hInst.2 (i + 1) (by simp; omega)
@@ -1322,7 +1463,7 @@ def fetchSub : Prog :=
   seqB [mkMov sCur rArgE, mkMov sIdx sPC] (whileNZ sIdx fetchBody)
 
 section
-open scoped FastORing
+open scoped FastORingProp
 private def fetchInvDef : ArithmeticSemisentence 3 :=
   “k m p. :Seq m ∧ ∃ p1 e pc m0 cur idx lcur le,
     !pi₁Def e p ∧ !pi₂Def p1 p ∧ !pi₁Def pc p1 ∧ !pi₂Def m0 p1 ∧
@@ -1365,7 +1506,7 @@ private theorem fetchSub_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
     (∀ j : V, nth (memRead mk 20) j = nth e (k + j)) ∧
     (∀ a : V, a ≠ 20 → a ≠ 21 → a ≠ 22 → memRead mk a = memRead m a)
   have hInvDef : ∀ k mk : V, Inv k mk ↔ fetchInvDef.Evalb ![k, mk, ⟪e, ⟪pc, m⟫⟫] := fun k mk => by
-    simp [fetchInvDef, Inv, numeral_eq_natCast]
+    evalb_simp [fetchInvDef, Inv]
   have hInv0 : Inv 0 m1 :=
     ⟨hm1, by rw [hm1_20, add_zero], by rw [hm1_21, add_zero], fun j => by rw [hm1_20, zero_add],
       fun a ha20 ha21 _ => hm1_ne a ha20 ha21⟩
@@ -1425,42 +1566,34 @@ private theorem fetchSub_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
         memRead_write_ne hq1 _ h22.symm, memRead_write_ne hmkSeq _ h20.symm]
     have hmk'Z : memRead mk' (rZero : V) = 0 := by
       simp only [rZero, Nat.cast_ofNat]; rw [hmk'_ne 15 (by norm_num) (by norm_num) (by norm_num), hmkZ]
-    have hBodyRun := RunsB.ifZero_false hBodyInst (by simpa [sCur] using hcurNZ) hmk'Z hFRun
+    have hBodyRun := RunsB.ifZero_false hBodyInst (reg_ne hcurNZ) hmk'Z hFRun
     obtain ⟨_, hlenCur, _, hnthCur⟩ := cons_decomp_ne_zero hcurNZ
     have hidxPos : (1 : V) ≤ memRead mk 21 := pos_iff_one_le.mp (pos_iff_ne_zero.mpr hidxNZ)
     have hidxSub : memRead mk 21 = (memRead mk 21 - 1) + 1 := one_add_sub_one hidxPos
-    refine ⟨by simpa [sIdx] using hidxNZ, 1 + (F.length : V) + 1, mk', by norm_num [F], hmk'Z, hBodyRun, ?_⟩
+    refine ⟨reg_ne hidxNZ, 1 + (F.length : V) + 1, mk', by norm_num [F], hmk'Z, hBodyRun, ?_⟩
     refine ⟨hmk'Seq, ?_, ?_, fun j => ?_, fun a ha20 ha21 ha22 => (hmk'_ne a ha20 ha21 ha22).trans (hpres a ha20 ha21 ha22)⟩
-    · rw [hmk'_20]
-      calc len (π₂ (memRead mk 20 - 1)) + (i + 1)
-          = (len (π₂ (memRead mk 20 - 1)) + 1) + i := by ring
-        _ = len (memRead mk 20) + i := by rw [← hlenCur]
-        _ = len e := hlenEq
-    · rw [hmk'_21]
-      calc (memRead mk 21 - 1) + (i + 1)
-          = ((memRead mk 21 - 1) + 1) + i := by ring
-        _ = memRead mk 21 + i := by rw [← hidxSub]
-        _ = pc := hidxEq
-    · rw [hmk'_20, ← hnthCur j, hnthEq (j + 1)]; congr 1; ring
+    · rw [hmk'_20, add_succ_swap, ← hlenCur]; exact hlenEq
+    · rw [hmk'_21, add_succ_swap, ← hidxSub]; exact hidxEq
+    · rw [hmk'_20, ← hnthCur j, hnthEq (j + 1), add_succ_swap]
   obtain ⟨tLoop, m2, htLoop, _, hLoopRun, hInvN⟩ :=
     whileNZ_iterate hLoopInst fetchInvDef ⟪e, ⟪pc, m⟫⟫ Inv hInvDef N 5 m1 hInv0 hIterStep
   obtain ⟨hm2Seq, hlen2, hidx2, hnth2, hpres2⟩ := hInvN
   have hN_le_e : N ≤ e := hNle.trans (len_le_self e)
   by_cases hidx2z : memRead m2 21 = 0
-  · have hStop := RunsB.whileNZ_stop (ODef := ODef) (O := O) hLoopInst (by simpa [sIdx] using hidx2z)
+  · have hStop := RunsB.whileNZ_stop (ODef := ODef) (O := O) hLoopInst (by simpa only [sIdx, Nat.cast_ofNat] using hidx2z)
     have hTot := RunsB.comp hInitRun (hLoopRun.trans hStop)
     refine ⟨(2 : V) + (tLoop + 1), m2, ?_, hm2Seq, by simpa [fetchSub] using hTot,
-      fun a ha20 ha21 ha22 => hpres2 a (by simpa [sCur] using ha20) (by simpa [sIdx] using ha21) (by simpa [sIns] using ha22),
+      fun a ha20 ha21 ha22 => hpres2 a (by simpa only [sCur, Nat.cast_ofNat] using ha20) (by simpa only [sIdx, Nat.cast_ofNat] using ha21) (by simpa only [sIns, Nat.cast_ofNat] using ha22),
       ?_, ?_⟩
-    · calc (2 : V) + (tLoop + 1) ≤ 2 + (N * (5 + 2) + 1) := add_le_add (le_refl 2) (add_le_add htLoop (le_refl 1))
-        _ = 7 * N + 3 := by ring
+    · calc (2 : V) + (tLoop + 1) ≤ 2 + (N * (5 + 2) + 1) := add_le_l (add_le_r htLoop)
+        _ = 7 * N + 3 := by rw [show (5 : V) + 2 = 7 by norm_num, mul_comm N 7, add_left_comm]; norm_num
         _ ≤ 7 * e + 8 := add_le_add (Arithmetic.mul_le_mul_left hN_le_e) (by norm_num)
     · intro hlt
       have hNpcEq : N = pc := by simpa [hidx2z] using hidx2
       have hcurNZ : memRead m2 20 ≠ 0 := by
         intro hz0; rw [hz0, hNpcEq] at hlen2; simp at hlen2; exact ne_of_lt hlt hlen2
       obtain ⟨_, _, hnth0, _⟩ := cons_decomp_ne_zero hcurNZ
-      exact ⟨by simpa [sCur] using hcurNZ, by simpa [sCur] using (by rw [← hnth0, hnth2 0, hNpcEq, add_zero] : π₁ (memRead m2 20 - 1) = nth e pc)⟩
+      exact ⟨reg_ne hcurNZ, by simpa only [sCur, Nat.cast_ofNat] using (by rw [← hnth0, hnth2 0, hNpcEq, add_zero] : π₁ (memRead m2 20 - 1) = nth e pc)⟩
     · intro hle
       have hNpcEq : N = pc := by simpa [hidx2z] using hidx2
       rw [hNpcEq] at hlen2
@@ -1494,10 +1627,10 @@ private theorem fetchSub_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
         ((base + 2 + 1 + fetchBody.length : Nat) : V) m2 m3 1 := by
       have heq : ((base + 2 + 1 + 3 + 2 + 1 : Nat) : V) = ((base + 2 + 1 + fetchBody.length : Nat) : V) := by congr 1
       simpa [heq] using hTRun
-    have hBody1 := RunsB.ifZero_true hBodyInst (by simpa [sCur] using hcurZero) hTRun'
+    have hBody1 := RunsB.ifZero_true hBodyInst (reg_eq hcurZero) hTRun'
     have hm3Z : memRead m3 (rZero : V) = 0 := by
       simp only [rZero, Nat.cast_ofNat]; rw [hm3_ne 15 (by norm_num), hpres2 15 (by norm_num) (by norm_num) (by norm_num)]; simpa [rZero] using hz
-    have hExtra := RunsB.whileNZ_iter hLoopInst (by simpa [sIdx] using hidx2z) hm3Z hBody1
+    have hExtra := RunsB.whileNZ_iter hLoopInst (by simpa only [sIdx, Nat.cast_ofNat] using hidx2z) hm3Z hBody1
     have hStop := RunsB.whileNZ_stop (ODef := ODef) (O := O) (m := m3) hLoopInst (by simp only [sIdx, Nat.cast_ofNat, hm3_21])
     have hTot := RunsB.comp hInitRun ((hLoopRun.trans hExtra).trans hStop)
     have hlt_pc : len e < pc := by
@@ -1508,16 +1641,16 @@ private theorem fetchSub_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
         _ = pc := hidx2
     refine ⟨(2 : V) + (tLoop + (1 + (1 + 1) + 1) + 1), m3, ?_, hm3Seq, by simpa [fetchSub] using hTot,
       fun a ha20 ha21 ha22 => by
-        have ha20' : a ≠ 20 := by simpa [sCur] using ha20
-        have ha21' : a ≠ 21 := by simpa [sIdx] using ha21
-        have ha22' : a ≠ 22 := by simpa [sIns] using ha22
+        have ha20' : a ≠ 20 := by simpa only [sCur, Nat.cast_ofNat] using ha20
+        have ha21' : a ≠ 21 := by simpa only [sIdx, Nat.cast_ofNat] using ha21
+        have ha22' : a ≠ 22 := by simpa only [sIns, Nat.cast_ofNat] using ha22
         rw [hm3_ne a ha21', hpres2 a ha20' ha21' ha22'],
       fun hlt => absurd hlt (not_lt_of_ge (le_of_lt hlt_pc)),
       fun _ => by simp only [sCur, Nat.cast_ofNat]; rw [hm3_ne 20 (by norm_num), hcurZero]⟩
     calc (2 : V) + (tLoop + (1 + (1 + 1) + 1) + 1)
         ≤ 2 + (N * (5 + 2) + (1 + (1 + 1) + 1) + 1) :=
-          add_le_add (le_refl 2) (add_le_add (add_le_add htLoop (le_refl _)) (le_refl 1))
-      _ = 7 * N + 7 := by ring
+          add_le_l (add_le_r (add_le_r htLoop))
+      _ = 7 * N + 7 := by rw [show (5 : V) + 2 = 7 by norm_num, mul_comm N 7, add_assoc (7 * N), add_left_comm]; norm_num
       _ ≤ 7 * e + 8 := add_le_add (Arithmetic.mul_le_mul_left hN_le_e) (by norm_num)
 
 end
@@ -1537,13 +1670,30 @@ private def dirtyLoggedDef : ArithmeticSemisentence 3 :=
   “d b mh. (∀ a, 32 + d ≤ a → a < b → !memReadDef 0 mh a) ∧
     (∀ a, b ≤ a → ¬!memReadDef 0 mh a → ∃ i < d, ∃ k, !memReadDef k mh (32 + i) ∧ b + k = a)”
 
+section
+open scoped FastORingProp
 @[simp] private theorem simMemEqDef_eval (b mh ms : V) :
     simMemEqDef.Evalb ![b, mh, ms] ↔ SimMemEq b mh ms := by
-  simp [simMemEqDef, SimMemEq]
+  evalb_simp [simMemEqDef, SimMemEq]
 
 @[simp] private theorem dirtyLoggedDef_eval (d b mh : V) :
     dirtyLoggedDef.Evalb ![d, b, mh] ↔ DirtyLogged d b mh := by
-  simp [dirtyLoggedDef, DirtyLogged, numeral_eq_natCast, eq_comm]
+  evalb_simp [dirtyLoggedDef, DirtyLogged, eq_comm]
+private theorem dirtyLogged_of_pres32 {b d m m' : V} (hb32 : 32 ≤ b)
+    (hpres : ∀ a : V, 32 ≤ a → memRead m' a = memRead m a) (hDirty : DirtyLogged d b m) :
+    DirtyLogged d b m' :=
+  ⟨fun a hlo hhi => by rw [hpres a (le_trans le_self_add hlo)]; exact hDirty.1 a hlo hhi,
+   fun a hge hnz => by
+     rw [hpres a (hb32.trans hge)] at hnz
+     obtain ⟨i, hi, heq⟩ := hDirty.2 a hge hnz
+     exact ⟨i, hi, by rw [hpres (32 + i) le_self_add]; exact heq⟩⟩
+private theorem simMem_dirty_of_pres32 {b d m m' mSim : V} (hb32 : 32 ≤ b)
+    (hpres : ∀ a : V, 32 ≤ a → memRead m' a = memRead m a)
+    (hSim : SimMemEq b m mSim) (hDirty : DirtyLogged d b m) :
+    SimMemEq b m' mSim ∧ DirtyLogged d b m' :=
+  ⟨fun a => by rw [hpres _ (hb32.trans le_self_add)]; exact hSim a,
+   dirtyLogged_of_pres32 hb32 hpres hDirty⟩
+end
 
 theorem cleanAbove_of_dirtyLogged_zero {b mh : V} (h : DirtyLogged 0 b mh) :
     CleanAbove 32 mh := fun a ha => by
@@ -1558,6 +1708,8 @@ def simWriteProg (addrReg valReg : Nat) : Prog :=
    mkConst sAddr 32, mkAdd sAddr sAddr sDirtyCnt, mkStore sAddr addrReg,
    mkAdd sDirtyCnt sDirtyCnt rOne]
 
+section
+open scoped FastORingProp
 private theorem simWrite_isStraight (a v : Nat) : isStraight (simWriteProg a v) = true := by
   simp [simWriteProg, isStraight, mkAdd, mkStore, mkConst]
 
@@ -1578,10 +1730,10 @@ private theorem simWrite_execLine {O : V → V → V} {m : V} (hm : Seq m)
   intro m' b d dst val
   have h16_lt : (32 : V) ≤ b := le_trans le_self_add (le_of_lt hb)
   have hbd_ne : ∀ r : V, r < 32 → b + dst ≠ r := fun r hr =>
-    ne_of_gt (lt_of_lt_of_le hr (h16_lt.trans le_self_add))
+    gt_ne hr (h16_lt.trans le_self_add)
   have h32d_ne : ∀ r : V, r < 32 → 32 + d ≠ r := fun r hr =>
-    ne_of_gt (lt_of_lt_of_le hr le_self_add)
-  have hbd_ne_32d : b + dst ≠ 32 + d := ne_of_gt (lt_of_lt_of_le hb le_self_add)
+    gt_ne hr le_self_add
+  have hbd_ne_32d : b + dst ≠ 32 + d := gt_ne hb le_self_add
   have h30_ne_a : (30 : V) ≠ (addrReg : V) := fun heq => ha30 (Nat.cast_inj.mp heq.symm)
   have h30_ne_v : (30 : V) ≠ (valReg : V) := fun heq => hv30 (Nat.cast_inj.mp heq.symm)
   have ha_lt32 : (addrReg : V) < 32 := Nat.cast_lt.mpr ha32
@@ -1613,24 +1765,13 @@ private theorem simWrite_execLine {O : V → V → V} {m : V} (hm : Seq m)
       memRead_write_ne hm _ (by norm_num), h1]
   set m6 := memWrite m5 17 (d + 1)
   have hEq : m' = m6 := by
-    dsimp only [m', simWriteProg, execLine, execInstrLine, mkAdd, mkStore, mkConst,
-      sAddr, sBase, sDirtyCnt, rOne, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte]
-    change execLine O [mkStore 30 valReg, mkConst 30 32, mkAdd 30 30 17, mkStore 30 addrReg, mkAdd 17 17 14] m1 = m6
-    dsimp only [execLine, execInstrLine, mkStore, mkConst, mkAdd, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte, hm1_30, hm1_v]
-    change execLine O [mkConst 30 32, mkAdd 30 30 17, mkStore 30 addrReg, mkAdd 17 17 14] m2 = m6
-    dsimp only [execLine, execInstrLine, mkStore, mkConst, mkAdd, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte]
-    change execLine O [mkAdd 30 30 17, mkStore 30 addrReg, mkAdd 17 17 14] m3 = m6
-    dsimp only [execLine, execInstrLine, mkStore, mkConst, mkAdd, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte, hm3_30, hm3_17]
-    change execLine O [mkStore 30 addrReg, mkAdd 17 17 14] m4 = m6
-    dsimp only [execLine, execInstrLine, mkStore, mkAdd, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte, hm4_30, hm4_a]
-    change execLine O [mkAdd 17 17 14] m5 = m6
-    dsimp only [execLine, execInstrLine, mkAdd, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte, hm5_17, hm5_14]; rfl
+    dsimp only [m', simWriteProg, sAddr, sBase, sDirtyCnt, rOne]
+    rw [execLine_cons, execInstrLine_add]; simp only [Nat.cast_ofNat]; change execLine O _ m1 = m6
+    rw [execLine_cons, execInstrLine_store]; simp only [Nat.cast_ofNat, hm1_30, hm1_v]; change execLine O _ m2 = m6
+    rw [execLine_cons, execInstrLine_const]; simp only [Nat.cast_ofNat]; change execLine O _ m3 = m6
+    rw [execLine_cons, execInstrLine_add]; simp only [Nat.cast_ofNat, hm3_30, hm3_17]; change execLine O _ m4 = m6
+    rw [execLine_cons, execInstrLine_store]; simp only [Nat.cast_ofNat, hm4_30, hm4_a]; change execLine O _ m5 = m6
+    rw [execLine_cons, execInstrLine_add, execLine_nil]; simp only [Nat.cast_ofNat, hm5_17, hm5_14]; rfl
   refine ⟨hEq ▸ seq_memWrite hm5 _ _, fun a => ?_⟩
   rw [hEq]
   by_cases ha1 : a = 17
@@ -1658,9 +1799,9 @@ private theorem simWrite_updates {m m' mSim : V} (hmSim : Seq mSim)
   have h16_lt : (32 : V) ≤ b := le_trans le_self_add (le_of_lt hb)
   constructor
   · intro a
-    have hba17 : b + a ≠ 17 := ne_of_gt (lt_of_lt_of_le (by norm_num : (17 : V) < 32) (h16_lt.trans le_self_add))
-    have hba30 : b + a ≠ 30 := ne_of_gt (lt_of_lt_of_le (by norm_num : (30 : V) < 32) (h16_lt.trans le_self_add))
-    have hba32d : b + a ≠ 32 + d := ne_of_gt (lt_of_lt_of_le hb le_self_add)
+    have hba17 : b + a ≠ 17 := gt_ne (by norm_num) (h16_lt.trans le_self_add)
+    have hba30 : b + a ≠ 30 := gt_ne (by norm_num) (h16_lt.trans le_self_add)
+    have hba32d : b + a ≠ 32 + d := gt_ne hb le_self_add
     rw [hRead (b + a), memRead_memWrite hmSim]
     simp only [hba17, hba30, hba32d, ↓reduceIte]
     by_cases hda : dst = a
@@ -1669,31 +1810,32 @@ private theorem simWrite_updates {m m' mSim : V} (hmSim : Seq mSim)
       simp [hda, hne, hSim a]
   · constructor
     · intro a hlo hhi
-      have ha17 : a ≠ 17 := ne_of_gt (lt_of_lt_of_le (by norm_num : (17 : V) < 32) (le_trans le_self_add hlo))
-      have ha30 : a ≠ 30 := ne_of_gt (lt_of_lt_of_le (by norm_num : (30 : V) < 32) (le_trans le_self_add hlo))
-      have ha32d : a ≠ 32 + d := ne_of_gt (lt_of_lt_of_le (by rw [← add_assoc]; exact lt_add_one _) hlo)
+      have ha17 : a ≠ 17 := gt_ne (by norm_num) (le_trans le_self_add hlo)
+      have ha30 : a ≠ 30 := gt_ne (by norm_num) (le_trans le_self_add hlo)
+      have ha32d : a ≠ 32 + d := gt_ne (by rw [← add_assoc]; exact lt_add_one _) hlo
       have habd : a ≠ b + dst := ne_of_lt (lt_of_lt_of_le hhi le_self_add)
       rw [hRead a]; simp only [ha17, ha30, ha32d, habd, ↓reduceIte]
-      exact hDirty.1 a (le_trans (add_le_add (le_refl 32) le_self_add) hlo) hhi
+      exact hDirty.1 a (le_trans (add_le_l le_self_add) hlo) hhi
     · intro a hge hnz
-      have ha17 : a ≠ 17 := ne_of_gt (lt_of_lt_of_le (by norm_num : (17 : V) < 32) (h16_lt.trans hge))
-      have ha30 : a ≠ 30 := ne_of_gt (lt_of_lt_of_le (by norm_num : (30 : V) < 32) (h16_lt.trans hge))
-      have ha32d : a ≠ 32 + d := ne_of_gt (lt_of_lt_of_le hb hge)
+      have ha17 : a ≠ 17 := gt_ne (by norm_num) (h16_lt.trans hge)
+      have ha30 : a ≠ 30 := gt_ne (by norm_num) (h16_lt.trans hge)
+      have ha32d : a ≠ 32 + d := gt_ne hb hge
       by_cases habd : a = b + dst
       · refine ⟨d, lt_add_one d, ?_⟩
         rw [hRead (32 + d)]
-        have h32d17 : 32 + d ≠ 17 := ne_of_gt (lt_of_lt_of_le (by norm_num : (17 : V) < 32) le_self_add)
-        have h32d30 : 32 + d ≠ 30 := ne_of_gt (lt_of_lt_of_le (by norm_num : (30 : V) < 32) le_self_add)
+        have h32d17 : 32 + d ≠ 17 := gt_ne (by norm_num) le_self_add
+        have h32d30 : 32 + d ≠ 30 := gt_ne (by norm_num) le_self_add
         simp [h32d17, h32d30, habd]
       · rw [hRead a] at hnz; simp only [ha17, ha30, ha32d, habd, ↓reduceIte] at hnz
         obtain ⟨i, hi, heq⟩ := hDirty.2 a hge hnz
         refine ⟨i, lt_trans hi (lt_add_one d), ?_⟩
-        have h32i17 : 32 + i ≠ 17 := ne_of_gt (lt_of_lt_of_le (by norm_num : (17 : V) < 32) le_self_add)
-        have h32i30 : 32 + i ≠ 30 := ne_of_gt (lt_of_lt_of_le (by norm_num : (30 : V) < 32) le_self_add)
+        have h32i17 : 32 + i ≠ 17 := gt_ne (by norm_num) le_self_add
+        have h32i30 : 32 + i ≠ 30 := gt_ne (by norm_num) le_self_add
         have h32id_lt : 32 + i < 32 + d := by rw [add_comm 32 i, add_comm 32 d]; exact add_lt_add_left hi 32
         have h32id : 32 + i ≠ 32 + d := ne_of_lt h32id_lt
         have h32ibd : 32 + i ≠ b + dst := ne_of_lt (lt_of_lt_of_le (lt_trans h32id_lt hb) le_self_add)
         rw [hRead (32 + i)]; simp [h32i17, h32i30, h32id, h32ibd, heq]
+end
 
 def simOp0 : Prog := simWriteProg sA sB ++ [mkAdd sPC sPC rOne]
 def simOp1 : Prog := [mkAdd sTmp sVB sVC] ++ simWriteProg sA sTmp ++ [mkAdd sPC sPC rOne]
@@ -1713,7 +1855,7 @@ def simDispatchProg : Prog :=
   opChain [simOp0, simOp1, simOp2, simOp3, simOp4, simOp5, simOp6, simOp7]
 
 section
-open scoped FastORing
+open scoped FastORingProp
 private theorem subOp1_exec {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {host m : V} {base : Nat} (hInst : InstalledAt host base [mkSub sOp sOp rOne])
     (hm : Seq m) (h1 : memRead m 14 = 1) :
@@ -1785,12 +1927,12 @@ private theorem opChain_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
         have h23NZ : memRead m (sOp : V) ≠ 0 := by
           simp only [sOp, Nat.cast_ofNat]; rw [h23]; push_cast
           exact ne_of_gt (lt_of_le_of_lt (Arithmetic.zero_le _) (lt_add_one _))
-        have hTot := RunsB.ifZero_false hInst h23NZ (by simpa [rZero] using hm'Z) hFRun
+        have hTot := RunsB.ifZero_false hInst h23NZ (reg_eq hm'Z) hFRun
         refine ⟨1 + (1 + tR) + 1, ?_, hTot⟩
         have h3 : ((3 * (k + 1) + 1 : Nat) : V) = ((3 * k + 1 : Nat) : V) + 3 := by
-          push_cast; ring
-        calc (1 : V) + (1 + tR) + 1 = tR + 3 := by ring
-          _ ≤ (t + ((3 * k + 1 : Nat) : V)) + 3 := add_le_add htR (le_refl 3)
+          exact_mod_cast (by omega : 3 * (k + 1) + 1 = (3 * k + 1) + 3)
+        calc (1 : V) + (1 + tR) + 1 = tR + 3 := by rw [add_left_comm 1 1, ← add_assoc, add_comm (1 + 1), add_assoc]; norm_num
+          _ ≤ (t + ((3 * k + 1 : Nat) : V)) + 3 := add_le_r htR
           _ = t + ((3 * (k + 1) + 1 : Nat) : V) := by rw [h3, add_assoc]
 
 /-- Helper: `simWriteProg addrReg valReg ++ [mkAdd sPC sPC rOne]` updates `SimMemEq`, `DirtyLogged`, and `sPC`. -/
@@ -1830,19 +1972,10 @@ private theorem simWriteIncPC_execLine {O : V → V → V} {m mSim : V} (hm : Se
   generalize hm'Def : m' = mFin at hEq ⊢
   clear hm'Def hApp
   subst hEq
+  obtain ⟨hSimF, hDirtyF⟩ := simMem_dirty_of_pres32 h16_lt
+    (fun a ha => memRead_write_ne hmw _ (gt_ne h18_lt32 ha).symm) hSimW hDirtyW
   refine ⟨seq_memWrite hmw _ _, memRead_write_eq hmw _ _,
-    by rw [memRead_write_ne hmw _ (by norm_num), hmwRead]; simp [d], ?_, ?_, fun a ha => ?_⟩
-  · intro a
-    rw [memRead_write_ne hmw _ (ne_of_lt (lt_of_lt_of_le h18_lt32 (h16_lt.trans le_self_add)))]
-    exact hSimW a
-  · refine ⟨fun a hlo hhi => ?_, fun a hge hnz => ?_⟩
-    · rw [memRead_write_ne hmw _ (ne_of_lt (lt_of_lt_of_le h18_lt32 (le_trans le_self_add hlo)))]
-      exact hDirtyW.1 a hlo hhi
-    · have ha18 : (18 : V) ≠ a := ne_of_lt (lt_of_lt_of_le h18_lt32 (h16_lt.trans hge))
-      rw [memRead_write_ne hmw _ ha18] at hnz
-      obtain ⟨i, hi, heq⟩ := hDirtyW.2 a hge hnz
-      refine ⟨i, hi, ?_⟩
-      rw [memRead_write_ne hmw _ (ne_of_lt (lt_of_lt_of_le h18_lt32 le_self_add))]; exact heq
+    by rw [memRead_write_ne hmw _ (by norm_num), hmwRead]; simp [d], hSimF, hDirtyF, fun a ha => ?_⟩
   · have ha_lt32 : a < 32 := by
       rcases ha with hlt | rfl
       · exact lt_trans hlt (by norm_num)
@@ -1857,7 +1990,7 @@ private theorem simWriteIncPC_execLine {O : V → V → V} {m mSim : V} (hm : Se
       · norm_num
     have ha30 : a ≠ 30 := by
       rcases ha with hlt | rfl
-      · exact ne_of_lt (lt_trans hlt (by norm_num))
+      · exact lt_ne hlt (by norm_num)
       · norm_num
     rw [memRead_write_ne hmw _ ha18, hmwRead]
     simp [b, d, dst, ha17, ha30, h32d_gt32 a ha_lt32, hbd_gt32 a ha_lt32]
@@ -1884,13 +2017,18 @@ private theorem simDispatch_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → 
       (∀ a : V, a < 17 ∨ a = 19 → memRead m' a = memRead m a) := by
   intro b d pc cf'
   have hblt1 : 32 + d < b := lt_of_lt_of_le (lt_add_one _) (by
-    calc 32 + d + 1 ≤ 32 + d + 2 := add_le_add (le_refl _) (by norm_num)
+    calc 32 + d + 1 ≤ 32 + d + 2 := add_le_l (by norm_num)
       _ ≤ b := hb)
   have h16_lt : (32 : V) ≤ b := le_trans le_self_add (le_of_lt hblt1)
-  have hgt32 : ∀ {r x : V}, r < 32 → 32 ≤ x → x ≠ r := fun hr hx => ne_of_gt (lt_of_lt_of_le hr hx)
   obtain ⟨⟨opN, hopN⟩, hopEq⟩ := lt_numeral_iff.mp (show π₁ ins < ORingStructure.numeral 8 by
-    simpa [numeral_eq_natCast] using hop)
-  have hopVal : π₁ ins = (opN : V) := by simpa [numeral_eq_natCast] using hopEq
+    simpa only [numeral_eq_natCast, Nat.cast_ofNat] using hop)
+  have hopVal : π₁ ins = (opN : V) := by simpa only [numeral_eq_natCast] using hopEq
+  let Goal : Prop := ∃ t m' d', t ≤ 40 ∧ d' ≤ d + 2 ∧ Seq m' ∧
+    RunsB ODef O host (base : V) ((base + simDispatchProg.length : Nat) : V) m m' t ∧
+    memRead m' 18 = π₁ cf' ∧ memRead m' 17 = d' ∧ SimMemEq b m' (π₂ cf') ∧ DirtyLogged d' b m' ∧
+    (∀ a : V, a < 17 ∨ a = 19 → memRead m' a = memRead m a)
+  have hcfEq : cf' = execOpV O pc mSim ⟪(opN : V), ⟪π₁ (π₂ ins), ⟪π₁ (π₂ (π₂ ins)), π₂ (π₂ (π₂ ins))⟫⟫⟫ :=
+    congrArg (execOpV O pc mSim) (by rw [← hopVal, pair_unpair, pair_unpair, pair_unpair])
   let Ps : List Prog := [simOp0, simOp1, simOp2, simOp3, simOp4, simOp5, simOp6, simOp7]
   obtain ⟨pBase, mp, hpInst, hmpSeq, hmpPres, hlift⟩ :=
     opChain_execV (ODef := ODef) (O := O) Ps base opN hopN m hInst hm h1 (hRegOp.trans hopVal)
@@ -1904,96 +2042,63 @@ private theorem simDispatch_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → 
   have hmp27 : memRead mp 27 = memRead mSim (π₁ (π₂ ins)) := by rw [hmpPres 27 (by norm_num)]; exact hRegVA
   have hmp28 : memRead mp 28 = memRead mSim (π₁ (π₂ (π₂ ins))) := by rw [hmpPres 28 (by norm_num)]; exact hRegVB
   have hmp29 : memRead mp 29 = memRead mSim (π₂ (π₂ (π₂ ins))) := by rw [hmpPres 29 (by norm_num)]; exact hRegVC
-  have hmpSim : SimMemEq b mp mSim := fun a => by
-    rw [hmpPres (b + a) (hgt32 (by norm_num) (h16_lt.trans le_self_add))]; exact hSim a
-  have hmpDirty : DirtyLogged d b mp :=
-    ⟨fun a hlo hhi => by rw [hmpPres a (hgt32 (by norm_num) (le_trans le_self_add hlo))]; exact hDirty.1 a hlo hhi,
-     fun a hge hnz => by
-       rw [hmpPres a (hgt32 (by norm_num) (h16_lt.trans hge))] at hnz
-       obtain ⟨i, hi, heq⟩ := hDirty.2 a hge hnz
-       exact ⟨i, hi, by rw [hmpPres (32 + i) (hgt32 (by norm_num) le_self_add)]; exact heq⟩⟩
+  obtain ⟨hmpSim, hmpDirty⟩ := simMem_dirty_of_pres32 h16_lt (fun a ha => hmpPres a (gt_ne (by norm_num) ha)) hSim hDirty
   have hmpBasePres : ∀ a : V, a < 17 ∨ a = 19 → memRead mp a = memRead m a := fun a ha =>
-    hmpPres a (by rcases ha with hlt | rfl; exact ne_of_lt (lt_trans hlt (by norm_num)); norm_num)
+    hmpPres a (by rcases ha with hlt | rfl; exact lt_ne hlt (by norm_num); norm_num)
   have hFinish : ∀ {tB : V} {m' d' : V}, tB ≤ 18 → d' ≤ d + 2 → Seq m' →
       RunsB ODef O host (pBase : V) ((pBase + Ps[opN].length : Nat) : V) mp m' tB →
-      memRead m' 18 = π₁ cf' → memRead m' 17 = d' →
-      SimMemEq b m' (π₂ cf') → DirtyLogged d' b m' →
-      (∀ a : V, a < 17 ∨ a = 19 → memRead m' a = memRead m a) →
-      ∃ t m' d', t ≤ 40 ∧ d' ≤ d + 2 ∧ Seq m' ∧
-        RunsB ODef O host (base : V) ((base + simDispatchProg.length : Nat) : V) m m' t ∧
-        memRead m' 18 = π₁ cf' ∧ memRead m' 17 = d' ∧
-        SimMemEq b m' (π₂ cf') ∧ DirtyLogged d' b m' ∧
-        (∀ a : V, a < 17 ∨ a = 19 → memRead m' a = memRead m a) := by
+      memRead m' 18 = π₁ cf' → memRead m' 17 = d' → SimMemEq b m' (π₂ cf') → DirtyLogged d' b m' →
+      (∀ a : V, a < 17 ∨ a = 19 → memRead m' a = memRead m a) → Goal := by
     intro tB m' d' htB hd' hm'Seq hrun hm'18 hm'17 hm'Sim hm'Dirty hm'Pres
-    have hm'Z : memRead m' 15 = 0 := by rw [hm'Pres 15 (Or.inl (by norm_num))]; exact hz
-    obtain ⟨tTot, htTot, hTotRun⟩ := hlift tB m' hm'Z hrun
+    obtain ⟨tTot, htTot, hTotRun⟩ := hlift tB m' (by rw [hm'Pres 15 (Or.inl (by norm_num))]; exact hz) hrun
     refine ⟨tTot, m', d', ?_, hd', hm'Seq, hTotRun, hm'18, hm'17, hm'Sim, hm'Dirty, hm'Pres⟩
-    have h3k : ((3 * opN + 1 : Nat) : V) ≤ ((22 : Nat) : V) := Nat.cast_le.mpr (by omega)
+    have h3k : ((3 * opN + 1 : Nat) : V) ≤ 22 := by
+      simpa only [Nat.cast_ofNat] using (Nat.cast_le (α := V)).mpr (by omega : 3 * opN + 1 ≤ 22)
     calc tTot ≤ tB + ((3 * opN + 1 : Nat) : V) := htTot
-      _ ≤ 18 + 22 := add_le_add htB (by simpa using h3k)
+      _ ≤ 18 + 22 := add_le_add htB h3k
       _ = 40 := by norm_num
   have hPrefWrite : ∀ (pre : Prog) (val : V), pre.length ≤ 2 → isStraight pre = true →
       memRead (execLine O pre mp) 31 = val →
       (∀ a : V, a ≠ 30 → a ≠ 31 → memRead (execLine O pre mp) a = memRead mp a) →
       Ps[opN] = pre ++ simWriteProg sA sTmp ++ [mkAdd sPC sPC rOne] →
-      π₁ cf' = pc + 1 → π₂ cf' = memWrite mSim (π₁ (π₂ ins)) val →
-      ∃ t m' d', t ≤ 40 ∧ d' ≤ d + 2 ∧ Seq m' ∧
-        RunsB ODef O host (base : V) ((base + simDispatchProg.length : Nat) : V) m m' t ∧
-        memRead m' 18 = π₁ cf' ∧ memRead m' 17 = d' ∧
-        SimMemEq b m' (π₂ cf') ∧ DirtyLogged d' b m' ∧
-        (∀ a : V, a < 17 ∨ a = 19 → memRead m' a = memRead m a) := by
+      π₁ cf' = pc + 1 → π₂ cf' = memWrite mSim (π₁ (π₂ ins)) val → Goal := by
     intro pre val hpreLen hpreStr h31 hne hPsEq hcf1 hcf2
     have hStr : isStraight (pre ++ simWriteProg sA sTmp ++ [mkAdd sPC sPC rOne]) = true := by
       have happ : ∀ A B : Prog, isStraight A = true → isStraight B = true → isStraight (A ++ B) = true := by
         intro A B hA hB; induction A with
         | nil => exact hB
-        | cons hd tl ihA =>
-          rcases hd with ⟨o, _⟩; simp [isStraight] at hA ⊢; exact ⟨hA.1, ihA hA.2⟩
+        | cons hd tl ihA => rcases hd with ⟨o, _⟩; simp only [isStraight, List.cons_append, Bool.and_eq_true] at hA ⊢; exact ⟨hA.1, ihA hA.2⟩
       exact happ _ _ (happ _ _ hpreStr (simWrite_isStraight _ _)) (by decide)
     have hrun := RunsB.straight (ODef := ODef) (O := O) _ (hPsEq ▸ hpInst) hStr mp
     set mp1 := execLine O pre mp
     have hmp1Seq : Seq mp1 := seq_execLine O pre hmpSeq
     have hmp1_lt25 : ∀ {a : V}, a < 25 → memRead mp1 a = memRead mp a := fun ha =>
-      hne _ (ne_of_lt (lt_trans ha (by norm_num : (25 : V) < 30))) (ne_of_lt (lt_trans ha (by norm_num : (25 : V) < 31)))
+      hne _ (lt_ne ha (by norm_num)) (lt_ne ha (by norm_num))
     have hmp1_14 : memRead mp1 14 = 1 := (hmp1_lt25 (by norm_num)).trans hmp14
     have hmp1_16 : memRead mp1 16 = b := (hmp1_lt25 (by norm_num)).trans hmp16
     have hmp1_17 : memRead mp1 17 = d := (hmp1_lt25 (by norm_num)).trans hmp17
     have hmp1_18 : memRead mp1 18 = pc := (hmp1_lt25 (by norm_num)).trans hmp18
     have hmp1_24 : memRead mp1 24 = π₁ (π₂ ins) := (hmp1_lt25 (by norm_num)).trans hmp24
-    have hmp1Sim : SimMemEq b mp1 mSim := fun a => by
-      rw [hne _ (hgt32 (by norm_num) (h16_lt.trans le_self_add)) (hgt32 (by norm_num) (h16_lt.trans le_self_add))]; exact hmpSim a
-    have hmp1Dirty : DirtyLogged d b mp1 :=
-      ⟨fun a hlo hhi => by
-         rw [hne _ (hgt32 (by norm_num) (le_trans le_self_add hlo)) (hgt32 (by norm_num) (le_trans le_self_add hlo))]; exact hmpDirty.1 a hlo hhi,
-       fun a hge hnz => by
-         rw [hne a (hgt32 (by norm_num) (h16_lt.trans hge)) (hgt32 (by norm_num) (h16_lt.trans hge))] at hnz
-         obtain ⟨i, hi, heq⟩ := hmpDirty.2 a hge hnz
-         exact ⟨i, hi, by rw [hne _ (hgt32 (by norm_num) le_self_add) (hgt32 (by norm_num) le_self_add)]; exact heq⟩⟩
+    obtain ⟨hmp1Sim, hmp1Dirty⟩ := simMem_dirty_of_pres32 h16_lt
+      (fun a ha => hne a (gt_ne (by norm_num) ha) (gt_ne (by norm_num) ha)) hmpSim hmpDirty
     obtain ⟨hm'Seq, hm'18, hm'17, hm'Sim, hm'Dirty, hm'Pres⟩ :=
       simWriteIncPC_execLine (O := O) hmp1Seq hmSim (addrReg := sA) (valReg := sTmp)
         (by decide) (by decide) (by decide) (by decide) hmp1_14 (by rw [hmp1_16, hmp1_17]; exact hblt1)
         (by rw [hmp1_16]; exact hmp1Sim) (by rw [hmp1_16, hmp1_17]; exact hmp1Dirty)
     have hEqL : execLine O (pre ++ simWriteProg sA sTmp ++ [mkAdd sPC sPC rOne]) mp =
-        execLine O (simWriteProg sA sTmp ++ [mkAdd sPC sPC rOne]) mp1 := by
-      rw [List.append_assoc, execLine_append]
+        execLine O (simWriteProg sA sTmp ++ [mkAdd sPC sPC rOne]) mp1 := by rw [List.append_assoc, execLine_append]
     rw [hEqL] at hrun
     have hlen : ((pre ++ simWriteProg sA sTmp ++ [mkAdd sPC sPC rOne]).length : V) ≤ 18 :=
-      Nat.cast_le.mpr (by simp [simWriteProg]; omega)
-    refine hFinish hlen (add_le_add (le_refl d) (by norm_num : (1 : V) ≤ 2)) hm'Seq
-      (by simpa only [hPsEq] using hrun) (by rw [hm'18, hmp1_18, hcf1])
-      (by rw [hm'17, hmp1_17])
-      (by rw [hcf2]; simpa [sA, sTmp, hmp1_16, hmp1_24, h31] using hm'Sim)
-      (by simpa [hmp1_16, hmp1_17] using hm'Dirty) fun a ha => ?_
+      Nat.cast_le.mpr (by simp only [List.length_append, simWriteProg, List.length_cons, List.length_nil]; omega)
+    refine hFinish hlen (add_le_l (by norm_num : (1 : V) ≤ 2)) hm'Seq
+      (by simpa only [hPsEq] using hrun) (by rw [hm'18, hmp1_18, hcf1]) (by rw [hm'17, hmp1_17])
+      (by rw [hcf2]; simpa only [sA, sTmp, Nat.cast_ofNat, hmp1_16, hmp1_24, h31] using hm'Sim)
+      (by simpa only [hmp1_16, hmp1_17] using hm'Dirty) fun a ha => ?_
     rw [hm'Pres a ha, hmp1_lt25 (by rcases ha with hlt | rfl; exact lt_trans hlt (by norm_num); norm_num), hmpBasePres a ha]
   have hSingle31 : ∀ (instr : Instr) (val : V), isStraight [instr] = true →
       execLine O [instr] mp = memWrite mp 31 val →
       Ps[opN] = [instr] ++ simWriteProg sA sTmp ++ [mkAdd sPC sPC rOne] →
-      π₁ cf' = pc + 1 → π₂ cf' = memWrite mSim (π₁ (π₂ ins)) val →
-      ∃ t m' d', t ≤ 40 ∧ d' ≤ d + 2 ∧ Seq m' ∧
-        RunsB ODef O host (base : V) ((base + simDispatchProg.length : Nat) : V) m m' t ∧
-        memRead m' 18 = π₁ cf' ∧ memRead m' 17 = d' ∧
-        SimMemEq b m' (π₂ cf') ∧ DirtyLogged d' b m' ∧
-        (∀ a : V, a < 17 ∨ a = 19 → memRead m' a = memRead m a) :=
+      π₁ cf' = pc + 1 → π₂ cf' = memWrite mSim (π₁ (π₂ ins)) val → Goal :=
     fun instr val hstr heq hPs h1 h2 => hPrefWrite [instr] val (by simp) hstr
       (by rw [heq, memRead_write_eq hmpSeq]) (fun a _ ha31 => by rw [heq, memRead_write_ne hmpSeq _ (Ne.symm ha31)]) hPs h1 h2
   -- Dispatch the 8 concrete cases `opN = 0..7`!
@@ -2005,24 +2110,30 @@ private theorem simDispatch_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → 
       simWriteIncPC_execLine (O := O) hmpSeq hmSim (addrReg := sA) (valReg := sB)
         (by decide) (by decide) (by decide) (by decide) hmp14 (by rw [hmp16, hmp17]; exact hblt1)
         (by rw [hmp16]; exact hmpSim) (by rw [hmp16, hmp17]; exact hmpDirty)
-    exact hFinish (by norm_num [simOp0, simWriteProg]) (add_le_add (le_refl d) (by norm_num : (1 : V) ≤ 2)) hm'Seq hrun
-      (by simp [cf', execOpV, hopVal, hm'18, hmp18, pc]) (by rw [hm'17, hmp17])
-      (by simpa [cf', execOpV, hopVal, sA, sB, hmp16, hmp24, hmp25] using hm'Sim)
+    have hcf : cf' = ⟪pc + 1, memWrite mSim (π₁ (π₂ ins)) (π₁ (π₂ (π₂ ins)))⟫ := by
+      rw [hcfEq, Nat.cast_zero, execOpV_0]
+    exact hFinish (Nat.cast_le.mpr (by decide)) (add_le_l (by norm_num : (1 : V) ≤ 2)) hm'Seq hrun
+      (by rw [hm'18, hmp18, hcf, pi₁_pair]) (by rw [hm'17, hmp17])
+      (by rw [hcf, pi₂_pair]; simpa only [sA, sB, Nat.cast_ofNat, hmp16, hmp24, hmp25] using hm'Sim)
       (by simpa [hmp16, hmp17] using hm'Dirty) (fun a ha => (hm'Pres a ha).trans (hmpBasePres a ha))
   · -- op = 1 (`simOp1`)
     refine hSingle31 (mkAdd sTmp sVB sVC) (memRead mSim (π₁ (π₂ (π₂ ins))) + memRead mSim (π₂ (π₂ (π₂ ins)))) (by decide) (by
       dsimp only [execLine, execInstrLine, mkAdd, sTmp, sVB, sVC, Nat.cast_ofNat]
-      simp only [Nat.reduceEqDiff, ↓reduceIte, hmp28, hmp29]) rfl (by simp [cf', execOpV, hopVal, pc]) (by simp [cf', execOpV, hopVal])
+      simp only [Nat.reduceEqDiff, ↓reduceIte, hmp28, hmp29]) rfl
+      (by rw [hcfEq, Nat.cast_one, execOpV_1, pi₁_pair])
+      (by rw [hcfEq, Nat.cast_one, execOpV_1, pi₂_pair])
   · -- op = 2 (`simOp2`)
     refine hSingle31 (mkSub sTmp sVB sVC) (memRead mSim (π₁ (π₂ (π₂ ins))) - memRead mSim (π₂ (π₂ (π₂ ins)))) (by decide) (by
       dsimp only [execLine, execInstrLine, mkSub, sTmp, sVB, sVC, Nat.cast_ofNat]
-      simp only [Nat.reduceEqDiff, ↓reduceIte, hmp28, hmp29]) rfl (by simp [cf', execOpV, hopVal, pc]) (by simp [cf', execOpV, hopVal])
+      simp only [Nat.reduceEqDiff, ↓reduceIte, hmp28, hmp29]) rfl
+      (by rw [hcfEq, Nat.cast_ofNat, execOpV_2, pi₁_pair])
+      (by rw [hcfEq, Nat.cast_ofNat, execOpV_2, pi₂_pair])
   · -- op = 3 (`simOp3`)
     set mq := memWrite mp 30 (b + memRead mSim (π₁ (π₂ (π₂ ins))))
     have hmq : Seq mq := seq_memWrite hmpSeq _ _
     have hmq30 : memRead mq 30 = b + memRead mSim (π₁ (π₂ (π₂ ins))) := memRead_write_eq hmpSeq _ _
     have hmqVal : memRead mq (b + memRead mSim (π₁ (π₂ (π₂ ins)))) = memRead mSim (memRead mSim (π₁ (π₂ (π₂ ins)))) := by
-      rw [memRead_write_ne hmpSeq _ (hgt32 (by norm_num) (h16_lt.trans le_self_add)).symm]; exact hmpSim _
+      rw [memRead_write_ne hmpSeq _ (gt_ne (by norm_num) (h16_lt.trans le_self_add)).symm]; exact hmpSim _
     have heq : execLine O [mkAdd sAddr sBase sVB, mkLoad sTmp sAddr] mp =
         memWrite mq 31 (memRead mSim (memRead mSim (π₁ (π₂ (π₂ ins))))) := by
       dsimp only [execLine, execInstrLine, mkAdd, mkLoad, sAddr, sBase, sVB, sTmp, Nat.cast_ofNat]
@@ -2032,40 +2143,31 @@ private theorem simDispatch_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → 
     exact hPrefWrite [mkAdd sAddr sBase sVB, mkLoad sTmp sAddr] _ (by decide) (by decide)
       (by rw [heq, memRead_write_eq hmq])
       (fun a ha30 ha31 => by rw [heq, memRead_write_ne hmq _ (Ne.symm ha31), memRead_write_ne hmpSeq _ (Ne.symm ha30)])
-      rfl (by simp [cf', execOpV, hopVal, pc]) (by simp [cf', execOpV, hopVal])
+      rfl (by rw [hcfEq, Nat.cast_ofNat, execOpV_3, pi₁_pair])
+      (by rw [hcfEq, Nat.cast_ofNat, execOpV_3, pi₂_pair])
   · -- op = 4 (`simOp4`)
     have hrun := RunsB.straight (ODef := ODef) (O := O) simOp4 hpInst (by decide) mp
     obtain ⟨hm'Seq, hm'18, hm'17, hm'Sim, hm'Dirty, hm'Pres⟩ :=
       simWriteIncPC_execLine (O := O) hmpSeq hmSim (addrReg := sVA) (valReg := sVB)
         (by decide) (by decide) (by decide) (by decide) hmp14 (by rw [hmp16, hmp17]; exact hblt1)
         (by rw [hmp16]; exact hmpSim) (by rw [hmp16, hmp17]; exact hmpDirty)
-    exact hFinish (by norm_num [simOp4, simWriteProg]) (add_le_add (le_refl d) (by norm_num : (1 : V) ≤ 2)) hm'Seq hrun
-      (by simp [cf', execOpV, hopVal, hm'18, hmp18, pc]) (by rw [hm'17, hmp17])
-      (by simpa [cf', execOpV, hopVal, sVA, sVB, hmp16, hmp27, hmp28] using hm'Sim)
+    have hcf : cf' = ⟪pc + 1, memWrite mSim (memRead mSim (π₁ (π₂ ins))) (memRead mSim (π₁ (π₂ (π₂ ins))))⟫ := by
+      rw [hcfEq, Nat.cast_ofNat, execOpV_4]
+    exact hFinish (Nat.cast_le.mpr (by decide)) (add_le_l (by norm_num : (1 : V) ≤ 2)) hm'Seq hrun
+      (by rw [hm'18, hmp18, hcf, pi₁_pair]) (by rw [hm'17, hmp17])
+      (by rw [hcf, pi₂_pair]; simpa only [sVA, sVB, Nat.cast_ofNat, hmp16, hmp27, hmp28] using hm'Sim)
       (by simpa [hmp16, hmp17] using hm'Dirty) (fun a ha => (hm'Pres a ha).trans (hmpBasePres a ha))
   · -- op = 5 (`simOp5`: `ifZero sVA [mkMov sPC sB] [mkAdd sPC sPC rOne]`)
     have hWrite18 : ∀ {tB : V} (newPC : V),
         RunsB ODef O host (pBase : V) ((pBase + simOp5.length : Nat) : V) mp (memWrite mp 18 newPC) tB →
-        tB ≤ 18 → π₁ cf' = newPC → π₂ cf' = mSim →
-        ∃ t m' d', t ≤ 40 ∧ d' ≤ d + 2 ∧ Seq m' ∧
-          RunsB ODef O host (base : V) ((base + simDispatchProg.length : Nat) : V) m m' t ∧
-          memRead m' 18 = π₁ cf' ∧ memRead m' 17 = d' ∧
-          SimMemEq b m' (π₂ cf') ∧ DirtyLogged d' b m' ∧
-          (∀ a : V, a < 17 ∨ a = 19 → memRead m' a = memRead m a) := by
+        tB ≤ 18 → π₁ cf' = newPC → π₂ cf' = mSim → Goal := by
       intro tB newPC hrun18 htB hpc' hmem'
       set m' := memWrite mp 18 newPC
       have hm'ne : ∀ r : V, r ≠ 18 → memRead m' r = memRead mp r := fun r hr => memRead_write_ne hmpSeq _ (Ne.symm hr)
-      refine hFinish (by simpa [Ps, simOp5] using htB) le_self_add (seq_memWrite hmpSeq _ _) hrun18 (by rw [memRead_write_eq hmpSeq, hpc'])
-        (by rw [hm'ne 17 (by norm_num), hmp17])
-        (fun a => by rw [hm'ne (b + a) (hgt32 (by norm_num) (h16_lt.trans le_self_add)), hmem']; exact hmpSim a)
-        ⟨fun a hlo hhi => by rw [hm'ne a (hgt32 (by norm_num) (le_trans le_self_add hlo))]; exact hmpDirty.1 a hlo hhi,
-         fun a hge hnz => by
-           rw [hm'ne a (hgt32 (by norm_num) (h16_lt.trans hge))] at hnz
-           obtain ⟨i, hi, heq⟩ := hmpDirty.2 a hge hnz
-           exact ⟨i, hi, by rw [hm'ne (32 + i) (hgt32 (by norm_num) le_self_add)]; exact heq⟩⟩
-        fun a ha => by
-          rw [hm'ne a (by rcases ha with hlt | rfl; exact ne_of_lt (lt_trans hlt (by norm_num)); norm_num)]
-          exact hmpBasePres a ha
+      obtain ⟨hm'Sim, hm'Dirty⟩ := simMem_dirty_of_pres32 h16_lt (fun a ha => hm'ne a (gt_ne (by norm_num) ha)) hmpSim hmpDirty
+      refine hFinish htB le_self_add (seq_memWrite hmpSeq _ _) hrun18 (by rw [memRead_write_eq hmpSeq, hpc'])
+        (by rw [hm'ne 17 (by norm_num), hmp17]) (hmem'.symm ▸ hm'Sim) hm'Dirty fun a ha => by
+          rw [hm'ne a (by rcases ha with hlt | rfl; exact lt_ne hlt (by norm_num); norm_num)]; exact hmpBasePres a ha
     by_cases hva : memRead mSim (π₁ (π₂ ins)) = 0
     · have hrun := RunsB.straight (ODef := ODef) (O := O) [mkMov sPC sB] (installedAt_ifZero_T hpInst) (by decide) mp
       have hm'Eq : execLine O [mkMov sPC sB] mp = memWrite mp 18 (π₁ (π₂ (π₂ ins))) := by
@@ -2075,8 +2177,10 @@ private theorem simDispatch_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → 
       have hrun' : RunsB ODef O host ((pBase + 1 + 2 : Nat) : V) ((pBase + simOp5.length : Nat) : V) mp (memWrite mp 18 (π₁ (π₂ (π₂ ins)))) 1 := by
         have heq : pBase + 1 + 2 + 1 = pBase + simOp5.length := rfl
         simpa only [List.length_singleton, Nat.cast_one, heq] using hrun
-      exact hWrite18 (π₁ (π₂ (π₂ ins))) (RunsB.ifZero_true (m := mp) hpInst (by simp [sVA, hmp27, hva]) hrun') (by norm_num)
-        (by simp [cf', execOpV, hopVal, hva]) (by simp [cf', execOpV, hopVal, hva])
+      have hcf : cf' = ⟪π₁ (π₂ (π₂ ins)), mSim⟫ := by
+        rw [hcfEq, Nat.cast_ofNat, execOpV_5]; simp only [hva, ↓reduceIte]
+      exact hWrite18 (π₁ (π₂ (π₂ ins))) (RunsB.ifZero_true (m := mp) hpInst (by simp only [sVA, Nat.cast_ofNat, hmp27, hva]) hrun') (by norm_num)
+        (by rw [hcf, pi₁_pair]) (by rw [hcf, pi₂_pair])
     · have hrun := RunsB.straight (ODef := ODef) (O := O) [mkAdd sPC sPC rOne] (installedAt_ifZero_F hpInst) (by decide) mp
       have hm'Eq : execLine O [mkAdd sPC sPC rOne] mp = memWrite mp 18 (pc + 1) := by
         dsimp only [execLine, execInstrLine, mkAdd, sPC, rOne, Nat.cast_ofNat]
@@ -2084,9 +2188,11 @@ private theorem simDispatch_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → 
       rw [hm'Eq] at hrun
       have hm'Z : memRead (memWrite mp 18 (pc + 1)) (rZero : V) = 0 := by
         simp only [rZero, Nat.cast_ofNat]; rw [memRead_write_ne hmpSeq _ (by norm_num), hmp15]
-      exact hWrite18 (pc + 1) (RunsB.ifZero_false (m := mp) hpInst (by simp [sVA, hmp27, hva]) hm'Z
+      have hcf : cf' = ⟪pc + 1, mSim⟫ := by
+        rw [hcfEq, Nat.cast_ofNat, execOpV_5]; simp only [hva, ↓reduceIte]
+      exact hWrite18 (pc + 1) (RunsB.ifZero_false (m := mp) hpInst (by simp only [sVA, Nat.cast_ofNat, hmp27]; exact hva) hm'Z
         (by simpa only [List.length_singleton, Nat.cast_one] using hrun)) (by norm_num)
-        (by simp [cf', execOpV, hopVal, hva, pc]) (by simp [cf', execOpV, hopVal, hva])
+        (by rw [hcf, pi₁_pair]) (by rw [hcf, pi₂_pair])
   · -- op = 6 (`simOp6`: unpair + 2 `simWriteProg` + incPC)
     have hrun := RunsB.straight (ODef := ODef) (O := O) simOp6 hpInst (by decide) mp
     have hApp6 : execLine O simOp6 mp =
@@ -2108,20 +2214,8 @@ private theorem simDispatch_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → 
       rw [hmuEq, memRead_write_ne (seq_memWrite hmpSeq _ _) _ (by norm_num), memRead_write_eq hmpSeq]
     have hmu28 : memRead mu 28 = π₂ (memRead mSim (π₂ (π₂ (π₂ ins)))) := by
       rw [hmuEq, memRead_write_eq (seq_memWrite hmpSeq _ _)]
-    have hmuSim : SimMemEq b mu mSim := fun a => by
-      rw [hmuRead (b + a) (ne_of_gt (lt_of_lt_of_le (by norm_num : (27 : V) < 32) (h16_lt.trans le_self_add)))
-        (ne_of_gt (lt_of_lt_of_le (by norm_num : (28 : V) < 32) (h16_lt.trans le_self_add)))]; exact hmpSim a
-    have hmuDirty : DirtyLogged d b mu :=
-      ⟨fun a hlo hhi => by
-         rw [hmuRead a (ne_of_gt (lt_of_lt_of_le (by norm_num : (27 : V) < 32) (le_trans le_self_add hlo)))
-           (ne_of_gt (lt_of_lt_of_le (by norm_num : (28 : V) < 32) (le_trans le_self_add hlo)))]; exact hmpDirty.1 a hlo hhi,
-       fun a hge hnz => by
-         rw [hmuRead a (ne_of_gt (lt_of_lt_of_le (by norm_num : (27 : V) < 32) (h16_lt.trans hge)))
-           (ne_of_gt (lt_of_lt_of_le (by norm_num : (28 : V) < 32) (h16_lt.trans hge)))] at hnz
-         obtain ⟨i, hi, heq⟩ := hmpDirty.2 a hge hnz
-         exact ⟨i, hi, by
-           rw [hmuRead (32 + i) (ne_of_gt (lt_of_lt_of_le (by norm_num : (27 : V) < 32) le_self_add))
-             (ne_of_gt (lt_of_lt_of_le (by norm_num : (28 : V) < 32) le_self_add))]; exact heq⟩⟩
+    obtain ⟨hmuSim, hmuDirty⟩ := simMem_dirty_of_pres32 h16_lt
+      (fun a ha => hmuRead a (gt_ne (by norm_num) ha) (gt_ne (by norm_num) ha)) hmpSim hmpDirty
     obtain ⟨hmw1Seq, hmw1Read⟩ := simWrite_execLine (O := O) hmuSeq (addrReg := sA) (valReg := sVA)
       (by decide) (by decide) (by decide) (by decide)
       (by rw [hmuRead 14 (by norm_num) (by norm_num)]; exact hmp14)
@@ -2139,8 +2233,7 @@ private theorem simDispatch_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → 
       have hne2 : r ≠ b + memRead mu 24 := ne_of_lt (lt_of_lt_of_le hr (h16_lt.trans le_self_add))
       simp [h17, h30, hne1, hne2]
     have hblt2 : 32 + (d + 1) < b := lt_of_lt_of_le (by rw [← add_assoc]; exact lt_add_one _) (by
-      calc 32 + d + 1 + 1 = 32 + d + 2 := by ring
-        _ ≤ b := hb)
+      rwa [add_assoc (32 + d), one_add_one_eq_two])
     obtain ⟨hm'Seq, hm'18, hm'17, hm'Sim, hm'Dirty, hm'Pres⟩ :=
       simWriteIncPC_execLine (O := O) hmw1Seq (seq_memWrite hmSim _ _) (addrReg := sB) (valReg := sVB)
         (by decide) (by decide) (by decide) (by decide)
@@ -2155,22 +2248,27 @@ private theorem simDispatch_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → 
     have hmw1_18 : memRead mw1 18 = pc := by rw [hmw1_ne 18 (by norm_num) (by norm_num) (by norm_num), hmuRead 18 (by norm_num) (by norm_num), hmp18]
     have hmw1_25 : memRead mw1 25 = π₁ (π₂ (π₂ ins)) := by rw [hmw1_ne 25 (by norm_num) (by norm_num) (by norm_num), hmu25]
     have hmw1_28 : memRead mw1 28 = π₂ (memRead mSim (π₂ (π₂ (π₂ ins)))) := by rw [hmw1_ne 28 (by norm_num) (by norm_num) (by norm_num), hmu28]
-    refine hFinish (d' := d + 1 + 1) (by norm_num [simOp6, simWriteProg])
-      (by rw [add_assoc]; exact add_le_add (le_refl d) (by norm_num))
-      hm'Seq hrun (by rw [hm'18, hmw1_18]; simp [cf', execOpV, hopVal, pc])
+    have hcf : cf' = ⟪pc + 1, memWrite (memWrite mSim (π₁ (π₂ ins)) (π₁ (memRead mSim (π₂ (π₂ (π₂ ins))))))
+        (π₁ (π₂ (π₂ ins))) (π₂ (memRead mSim (π₂ (π₂ (π₂ ins)))))⟫ := by
+      rw [hcfEq, Nat.cast_ofNat, execOpV_6]
+    refine hFinish (d' := d + 1 + 1) (Nat.cast_le.mpr (by decide))
+      (by rw [add_assoc, one_add_one_eq_two])
+      hm'Seq hrun (by rw [hm'18, hmw1_18, hcf, pi₁_pair])
       (by rw [hm'17, hmw1_17])
-      (by simpa [cf', execOpV, hopVal, sB, sVB, hmw1_16, hmw1_25, hmw1_28] using hm'Sim)
+      (by rw [hcf, pi₂_pair]; simpa only [sB, sVB, Nat.cast_ofNat, hmw1_16, hmw1_25, hmw1_28] using hm'Sim)
       (by simpa [hmw1_16, hmw1_17] using hm'Dirty) fun a ha => ?_
     have ha32 : a < 32 := by rcases ha with hlt | rfl; exact lt_trans hlt (by norm_num); norm_num
     have ha17 : a ≠ 17 := by rcases ha with hlt | rfl; exact ne_of_lt hlt; norm_num
-    have ha30 : a ≠ 30 := by rcases ha with hlt | rfl; exact ne_of_lt (lt_trans hlt (by norm_num)); norm_num
-    have ha27 : a ≠ 27 := by rcases ha with hlt | rfl; exact ne_of_lt (lt_trans hlt (by norm_num)); norm_num
-    have ha28 : a ≠ 28 := by rcases ha with hlt | rfl; exact ne_of_lt (lt_trans hlt (by norm_num)); norm_num
+    have ha30 : a ≠ 30 := by rcases ha with hlt | rfl; exact lt_ne hlt (by norm_num); norm_num
+    have ha27 : a ≠ 27 := by rcases ha with hlt | rfl; exact lt_ne hlt (by norm_num); norm_num
+    have ha28 : a ≠ 28 := by rcases ha with hlt | rfl; exact lt_ne hlt (by norm_num); norm_num
     rw [hm'Pres a ha, hmw1_ne a ha32 ha17 ha30, hmuRead a ha27 ha28, hmpBasePres a ha]
   · -- op = 7 (`simOp7`)
     refine hSingle31 (mkOracle sTmp sVB sVC) (O (memRead mSim (π₁ (π₂ (π₂ ins)))) (memRead mSim (π₂ (π₂ (π₂ ins))))) (by decide) (by
       dsimp only [execLine, execInstrLine, mkOracle, sTmp, sVB, sVC, Nat.cast_ofNat]
-      simp only [Nat.reduceEqDiff, ↓reduceIte, hmp28, hmp29]) rfl (by simp [cf', execOpV, hopVal, pc]) (by simp [cf', execOpV, hopVal])
+      simp only [Nat.reduceEqDiff, ↓reduceIte, hmp28, hmp29]) rfl
+      (by rw [hcfEq, Nat.cast_ofNat, execOpV_7, pi₁_pair])
+      (by rw [hcfEq, Nat.cast_ofNat, execOpV_7, pi₂_pair])
 
 attribute [irreducible] simDispatchProg
 
@@ -2221,8 +2319,7 @@ def simSubProg : Prog :=
   seqB postCheckProg (whileNZ sDirtyCnt cleanupBody)))
 
 private theorem sub_seven_eq_zero_iff (op : V) : op - 7 = 0 ↔ op < 8 := by
-  have hsub : subDef.val.Evalb ![op - 7, op, 7] := by simp
-  simp [subDef] at hsub
+  have hsub := subDef_spec op 7
   constructor
   · intro hz
     rcases lt_or_ge op 7 with hlt | hge
@@ -2265,28 +2362,14 @@ private theorem simDecode_execLine {O : V → V → V} {m ins : V} (hm : Seq m)
       memRead_write_eq hm2]
   set m7 := memWrite m6 31 (π₁ ins - 7)
   have hEq : m' = m7 := by
-    dsimp only [m', simDecodeInstr, execLine, execInstrLine, mkSub, mkUnpair, mkConst,
-      sTmp, sCur, rOne, sIns, sOp, sA, sB, sC, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte, h1]
-    change execLine O [mkUnpair 22 31 31, mkUnpair 23 31 22, mkUnpair 24 31 31,
-      mkUnpair 25 26 31, mkConst 31 7, mkSub 31 23 31] m1 = m7
-    dsimp only [execLine, execInstrLine, mkUnpair, mkConst, mkSub, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte, hm1_31, hcur]
-    change execLine O [mkUnpair 23 31 22, mkUnpair 24 31 31, mkUnpair 25 26 31, mkConst 31 7, mkSub 31 23 31] m2 = m7
-    dsimp only [execLine, execInstrLine, mkUnpair, mkConst, mkSub, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte, hm2_22]
-    change execLine O [mkUnpair 24 31 31, mkUnpair 25 26 31, mkConst 31 7, mkSub 31 23 31] m3 = m7
-    dsimp only [execLine, execInstrLine, mkUnpair, mkConst, mkSub, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte, hm3_31]
-    change execLine O [mkUnpair 25 26 31, mkConst 31 7, mkSub 31 23 31] m4 = m7
-    dsimp only [execLine, execInstrLine, mkUnpair, mkConst, mkSub, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte, hm4_31]
-    change execLine O [mkConst 31 7, mkSub 31 23 31] m5 = m7
-    dsimp only [execLine, execInstrLine, mkConst, mkSub, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte]
-    change execLine O [mkSub 31 23 31] m6 = m7
-    dsimp only [execLine, execInstrLine, mkSub, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte, hm6_23, hm6_31]; rfl
+    dsimp only [m']; rw [simDecodeInstr,
+      execLine_cons, execInstrLine_sub, Nat.cast_ofNat, Nat.cast_ofNat, Nat.cast_ofNat, h1,
+      execLine_cons, execInstrLine_unpair, Nat.cast_ofNat, Nat.cast_ofNat, hm1_31, hcur,
+      execLine_cons, execInstrLine_unpair, Nat.cast_ofNat, Nat.cast_ofNat, Nat.cast_ofNat, hm2_22,
+      execLine_cons, execInstrLine_unpair, Nat.cast_ofNat, Nat.cast_ofNat, hm3_31,
+      execLine_cons, execInstrLine_unpair, Nat.cast_ofNat, Nat.cast_ofNat, Nat.cast_ofNat, hm4_31,
+      execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_ofNat,
+      execLine_cons, execInstrLine_sub, Nat.cast_ofNat, Nat.cast_ofNat, hm6_23, hm6_31, execLine_nil]
   generalize hm'Def : m' = mFin at hEq ⊢; clear hm'Def; subst hEq
   refine ⟨seq_memWrite hm6 _ _, ?_, ?_, ?_, ?_, ?_, memRead_write_eq hm6 _ _, fun a ha => ?_⟩
   · rw [memRead_write_ne hm6 _ (by norm_num), memRead_write_ne hm5 _ (by norm_num),
@@ -2303,7 +2386,7 @@ private theorem simDecode_execLine {O : V → V → V} {m ins : V} (hm : Seq m)
       memRead_write_eq (seq_memWrite hm4 _ _)]
   · have hne : ∀ k : V, 22 ≤ k → k ≤ 26 → k ≠ a := fun k hk1 hk2 => by
       rcases ha with hlt | ⟨hge, _⟩
-      · exact ne_of_gt (lt_of_lt_of_le hlt hk1)
+      · exact gt_ne hlt hk1
       · exact ne_of_lt (lt_of_le_of_lt hk2 (lt_of_lt_of_le (by norm_num : (26 : V) < 27) hge))
     have h31 : (31 : V) ≠ a := by
       rcases ha with hlt | ⟨_, hne31⟩
@@ -2355,24 +2438,13 @@ private theorem simPreRead_execLine {O : V → V → V} {m mSim : V} (hm : Seq m
       memRead_write_ne hm _ (hgt 30 (by norm_num) _)]; exact hSim _
   set m6 := memWrite m5 29 (memRead mSim (memRead m 26))
   have hEq : m' = m6 := by
-    dsimp only [m', simPreRead, execLine, execInstrLine, mkAdd, mkLoad,
-      sAddr, sBase, sA, sVA, sB, sVB, sC, sVC, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte]
-    change execLine O [mkLoad 27 30, mkAdd 30 16 25, mkLoad 28 30, mkAdd 30 16 26, mkLoad 29 30] m1 = m6
-    dsimp only [execLine, execInstrLine, mkAdd, mkLoad, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte, hm1_30, hm1_v]
-    change execLine O [mkAdd 30 16 25, mkLoad 28 30, mkAdd 30 16 26, mkLoad 29 30] m2 = m6
-    dsimp only [execLine, execInstrLine, mkAdd, mkLoad, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte, hm2_16, hm2_25]
-    change execLine O [mkLoad 28 30, mkAdd 30 16 26, mkLoad 29 30] m3 = m6
-    dsimp only [execLine, execInstrLine, mkAdd, mkLoad, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte, hm3_30, hm3_v]
-    change execLine O [mkAdd 30 16 26, mkLoad 29 30] m4 = m6
-    dsimp only [execLine, execInstrLine, mkAdd, mkLoad, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte, hm4_16, hm4_26]
-    change execLine O [mkLoad 29 30] m5 = m6
-    dsimp only [execLine, execInstrLine, mkLoad, Nat.cast_ofNat]
-    simp only [Nat.reduceEqDiff, ↓reduceIte, hm5_30, hm5_v]; rfl
+    dsimp only [m']; rw [simPreRead,
+      execLine_cons, execInstrLine_add, Nat.cast_ofNat, Nat.cast_ofNat, Nat.cast_ofNat,
+      execLine_cons, execInstrLine_load, Nat.cast_ofNat, Nat.cast_ofNat, hm1_30, hm1_v,
+      execLine_cons, execInstrLine_add, Nat.cast_ofNat, Nat.cast_ofNat, Nat.cast_ofNat, hm2_16, hm2_25,
+      execLine_cons, execInstrLine_load, Nat.cast_ofNat, Nat.cast_ofNat, hm3_30, hm3_v,
+      execLine_cons, execInstrLine_add, Nat.cast_ofNat, Nat.cast_ofNat, Nat.cast_ofNat, hm4_16, hm4_26,
+      execLine_cons, execInstrLine_load, Nat.cast_ofNat, Nat.cast_ofNat, hm5_30, hm5_v, execLine_nil]
   generalize hm'Def : m' = mFin at hEq ⊢; clear hm'Def; subst hEq
   refine ⟨seq_memWrite hm5 _ _, ?_, ?_, memRead_write_eq hm5 _ _, fun a ha => ?_⟩
   · rw [memRead_write_ne hm5 _ (by norm_num), memRead_write_ne hm4 _ (by norm_num),
@@ -2380,7 +2452,7 @@ private theorem simPreRead_execLine {O : V → V → V} {m mSim : V} (hm : Seq m
   · rw [memRead_write_ne hm5 _ (by norm_num), memRead_write_ne hm4 _ (by norm_num), memRead_write_eq hm3]
   · have hne : ∀ k : V, 27 ≤ k → k ≤ 30 → k ≠ a := fun k hk1 hk2 => by
       rcases ha with hlt | hge
-      · exact ne_of_gt (lt_of_lt_of_le hlt hk1)
+      · exact gt_ne hlt hk1
       · exact ne_of_lt (lt_of_le_of_lt hk2 (lt_of_lt_of_le (by norm_num : (30 : V) < 31) hge))
     rw [memRead_write_ne hm5 _ (hne 29 (by norm_num) (by norm_num)),
       memRead_write_ne hm4 _ (hne 30 (by norm_num) (by norm_num)),
@@ -2397,15 +2469,9 @@ private theorem simStep_mkRem0 {O : V → V → V} {mx mSim : V} {b d pc : V} (h
   have hEx : execLine O [mkConst sRem 0] mx = memWrite mx 19 0 := by
     dsimp only [execLine, execInstrLine, mkConst, sRem, Nat.cast_ofNat]; rfl
   have hm'Pres : ∀ a : V, a ≠ 19 → memRead (memWrite mx 19 0) a = memRead mx a := fun a ha => memRead_write_ne hm _ (Ne.symm ha)
-  have h19 : ∀ {r : V}, 32 ≤ r → r ≠ 19 := fun {r} hr => ne_of_gt (lt_of_lt_of_le (by norm_num : (19 : V) < 32) hr)
-  refine ⟨memWrite mx 19 0, hEx, seq_memWrite hm _ _, hm'Pres, by rw [hm'Pres 18 (by norm_num), h18],
-    fun a => by rw [hm'Pres (b + a) (h19 (hb32.trans le_self_add))]; exact hSim a,
-    by rw [hm'Pres 17 (by norm_num), h17],
-    ⟨fun a hlo hhi => by rw [hm'Pres a (h19 (le_trans le_self_add hlo))]; exact hDirty.1 a hlo hhi,
-     fun a hge hnz => by
-       rw [hm'Pres a (h19 (hb32.trans hge))] at hnz
-       obtain ⟨i, hi, heq⟩ := hDirty.2 a hge hnz
-       exact ⟨i, hi, by rw [hm'Pres (32 + i) (h19 le_self_add)]; exact heq⟩⟩, memRead_write_eq hm _ _⟩
+  obtain ⟨hm'Sim, hm'Dirty⟩ := simMem_dirty_of_pres32 hb32 (fun a ha => hm'Pres a (gt_ne (by norm_num) ha)) hSim hDirty
+  exact ⟨memWrite mx 19 0, hEx, seq_memWrite hm _ _, hm'Pres, by rw [hm'Pres 18 (by norm_num), h18],
+    hm'Sim, by rw [hm'Pres 17 (by norm_num), h17], hm'Dirty, memRead_write_eq hm _ _⟩
 
 private theorem simStep_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {host m mSim : V} {base : Nat} (hInst : InstalledAt host base simStepProg)
@@ -2430,38 +2496,24 @@ private theorem simStep_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
   have hFetchInst := installedAt_seqB_left hInst
   have hIfCurInst := installedAt_seqB_right hInst
   obtain ⟨tF, m1, htF, hm1Seq, hFetchRun, hm1Pres, hm1Lt, hm1Ge⟩ :=
-    fetchSub_execV (ODef := ODef) (O := O) hFetchInst hm (by simpa [rZero] using hz) (by simpa [rOne] using h1)
+    fetchSub_execV (ODef := ODef) (O := O) hFetchInst hm (reg_eq hz) (reg_eq h1)
   have hm1Pres' : ∀ a : V, a ≠ 20 → a ≠ 21 → a ≠ 22 → memRead m1 a = memRead m a := fun a h20 h21 h22 =>
-    hm1Pres a (by simpa [sCur] using h20) (by simpa [sIdx] using h21) (by simpa [sIns] using h22)
-  have hm1_14 : memRead m1 14 = 1 := by rw [hm1Pres' 14 (by norm_num) (by norm_num) (by norm_num)]; exact h1
-  have hm1_15 : memRead m1 15 = 0 := by rw [hm1Pres' 15 (by norm_num) (by norm_num) (by norm_num)]; exact hz
-  have hm1_16 : memRead m1 16 = b := hm1Pres' 16 (by norm_num) (by norm_num) (by norm_num)
-  have hm1_17 : memRead m1 17 = d := hm1Pres' 17 (by norm_num) (by norm_num) (by norm_num)
-  have hm1_18 : memRead m1 18 = pc := hm1Pres' 18 (by norm_num) (by norm_num) (by norm_num)
-  have hm1_19 : memRead m1 19 = rem := hm1Pres' 19 (by norm_num) (by norm_num) (by norm_num)
-  have hm1Sim : SimMemEq b m1 mSim := fun a => by
-    rw [hm1Pres' (b + a) (ne_of_gt (lt_of_lt_of_le (by norm_num : (20 : V) < 32) (hb32.trans le_self_add)))
-      (ne_of_gt (lt_of_lt_of_le (by norm_num : (21 : V) < 32) (hb32.trans le_self_add)))
-      (ne_of_gt (lt_of_lt_of_le (by norm_num : (22 : V) < 32) (hb32.trans le_self_add)))]; exact hSim a
-  have hm1Dirty : DirtyLogged d b m1 :=
-    ⟨fun a hlo hhi => by
-       rw [hm1Pres' a (ne_of_gt (lt_of_lt_of_le (by norm_num : (20 : V) < 32) (le_trans le_self_add hlo)))
-         (ne_of_gt (lt_of_lt_of_le (by norm_num : (21 : V) < 32) (le_trans le_self_add hlo)))
-         (ne_of_gt (lt_of_lt_of_le (by norm_num : (22 : V) < 32) (le_trans le_self_add hlo)))]; exact hDirty.1 a hlo hhi,
-     fun a hge hnz => by
-       rw [hm1Pres' a (ne_of_gt (lt_of_lt_of_le (by norm_num : (20 : V) < 32) (hb32.trans hge)))
-         (ne_of_gt (lt_of_lt_of_le (by norm_num : (21 : V) < 32) (hb32.trans hge)))
-         (ne_of_gt (lt_of_lt_of_le (by norm_num : (22 : V) < 32) (hb32.trans hge)))] at hnz
-       obtain ⟨i, hi, heq⟩ := hDirty.2 a hge hnz
-       exact ⟨i, hi, by
-         rw [hm1Pres' (32 + i) (ne_of_gt (lt_of_lt_of_le (by norm_num : (20 : V) < 32) le_self_add))
-           (ne_of_gt (lt_of_lt_of_le (by norm_num : (21 : V) < 32) le_self_add))
-           (ne_of_gt (lt_of_lt_of_le (by norm_num : (22 : V) < 32) le_self_add))]; exact heq⟩⟩
+    hm1Pres a (by simpa only [sCur, Nat.cast_ofNat] using h20) (by simpa only [sIdx, Nat.cast_ofNat] using h21) (by simpa only [sIns, Nat.cast_ofNat] using h22)
+  have hm1Lt20 : ∀ {a : V}, a < 20 → memRead m1 a = memRead m a := fun ha =>
+    hm1Pres' _ (ne_of_lt ha) (lt_ne ha (by norm_num)) (lt_ne ha (by norm_num))
+  have hm1_14 : memRead m1 14 = 1 := (hm1Lt20 (by norm_num)).trans h1
+  have hm1_15 : memRead m1 15 = 0 := (hm1Lt20 (by norm_num)).trans hz
+  have hm1_16 : memRead m1 16 = b := hm1Lt20 (by norm_num)
+  have hm1_17 : memRead m1 17 = d := hm1Lt20 (by norm_num)
+  have hm1_18 : memRead m1 18 = pc := hm1Lt20 (by norm_num)
+  have hm1_19 : memRead m1 19 = rem := hm1Lt20 (by norm_num)
+  obtain ⟨hm1Sim, hm1Dirty⟩ := simMem_dirty_of_pres32 hb32
+    (fun a ha => hm1Pres' a (gt_ne (by norm_num) ha) (gt_ne (by norm_num) ha) (gt_ne (by norm_num) ha)) hSim hDirty
   by_cases hpc : pc < len e
   · -- `pc < len e`: `sCur ≠ 0`, run `simDecodeAndRun`
     obtain ⟨hcurNZ, hcurIns⟩ := hm1Lt hpc
-    have hcurNZ' : memRead m1 20 ≠ 0 := by simpa [sCur] using hcurNZ
-    have hcurIns' : π₁ (memRead m1 20 - 1) = nth e pc := by simpa [sCur] using hcurIns
+    have hcurNZ' : memRead m1 20 ≠ 0 := by simpa only [sCur, Nat.cast_ofNat] using hcurNZ
+    have hcurIns' : π₁ (memRead m1 20 - 1) = nth e pc := by simpa only [sCur, Nat.cast_ofNat] using hcurIns
     set ins := nth e pc
     have hDecAndRunInst := installedAt_ifZero_F hIfCurInst
     have hDecInst := installedAt_seqB_left hDecAndRunInst
@@ -2477,20 +2529,8 @@ private theorem simStep_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
     have hm2_17 : memRead m2 17 = d := by rw [hm2Pres 17 (Or.inl (by norm_num))]; exact hm1_17
     have hm2_18 : memRead m2 18 = pc := by rw [hm2Pres 18 (Or.inl (by norm_num))]; exact hm1_18
     have hm2_19 : memRead m2 19 = rem := by rw [hm2Pres 19 (Or.inl (by norm_num))]; exact hm1_19
-    have hm2Sim : SimMemEq b m2 mSim := fun a => by
-      rw [hm2Pres (b + a) (Or.inr ⟨hb32.trans le_self_add |>.trans' (by norm_num),
-        ne_of_gt (lt_of_lt_of_le (by norm_num : (31 : V) < 32) (hb32.trans le_self_add))⟩)]; exact hm1Sim a
-    have hm2Dirty : DirtyLogged d b m2 :=
-      ⟨fun a hlo hhi => by
-         rw [hm2Pres a (Or.inr ⟨le_trans (by norm_num) (le_trans le_self_add hlo),
-           ne_of_gt (lt_of_lt_of_le (by norm_num : (31 : V) < 32) (le_trans le_self_add hlo))⟩)]; exact hm1Dirty.1 a hlo hhi,
-       fun a hge hnz => by
-         rw [hm2Pres a (Or.inr ⟨le_trans (by norm_num) (hb32.trans hge),
-           ne_of_gt (lt_of_lt_of_le (by norm_num : (31 : V) < 32) (hb32.trans hge))⟩)] at hnz
-         obtain ⟨i, hi, heq⟩ := hm1Dirty.2 a hge hnz
-         exact ⟨i, hi, by
-           rw [hm2Pres (32 + i) (Or.inr ⟨le_trans (by norm_num) le_self_add,
-             ne_of_gt (lt_of_lt_of_le (by norm_num : (31 : V) < 32) le_self_add)⟩)]; exact heq⟩⟩
+    obtain ⟨hm2Sim, hm2Dirty⟩ := simMem_dirty_of_pres32 hb32
+      (fun a ha => hm2Pres a (Or.inr ⟨le_trans (by norm_num) ha, gt_ne (by norm_num) ha⟩)) hm1Sim hm1Dirty
     by_cases hop : π₁ ins < 8
     · -- Non-halted! `sTmp = 0`, run `simPreRead ; simDispatchProg ; [mkSub sRem sRem rOne]`
       have hTmpZ : memRead m2 (sTmp : V) = 0 := by
@@ -2511,14 +2551,8 @@ private theorem simStep_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
       have hm3_17 : memRead m3 17 = d := by rw [hm3Pres 17 (Or.inl (by norm_num))]; exact hm2_17
       have hm3_18 : memRead m3 18 = pc := by rw [hm3Pres 18 (Or.inl (by norm_num))]; exact hm2_18
       have hm3_19 : memRead m3 19 = rem := by rw [hm3Pres 19 (Or.inl (by norm_num))]; exact hm2_19
-      have hm3Sim : SimMemEq b m3 mSim := fun a => by
-        rw [hm3Pres (b + a) (Or.inr (le_trans (by norm_num) (hb32.trans le_self_add)))]; exact hm2Sim a
-      have hm3Dirty : DirtyLogged d b m3 :=
-        ⟨fun a hlo hhi => by rw [hm3Pres a (Or.inr (le_trans (by norm_num) (le_trans le_self_add hlo)))]; exact hm2Dirty.1 a hlo hhi,
-         fun a hge hnz => by
-           rw [hm3Pres a (Or.inr (le_trans (by norm_num) (hb32.trans hge)))] at hnz
-           obtain ⟨i, hi, heq⟩ := hm2Dirty.2 a hge hnz
-           exact ⟨i, hi, by rw [hm3Pres (32 + i) (Or.inr (le_trans (by norm_num) le_self_add))]; exact heq⟩⟩
+      obtain ⟨hm3Sim, hm3Dirty⟩ := simMem_dirty_of_pres32 hb32
+        (fun a ha => hm3Pres a (Or.inr (le_trans (by norm_num) ha))) hm2Sim hm2Dirty
       obtain ⟨tD, m4, d', htD, hd', hm4Seq, hDispRun, hm4_18, hm4_17, hm4Sim, hm4Dirty, hm4Pres⟩ :=
         simDispatch_execV (ODef := ODef) (O := O) (ins := ins) hDispInst hm3Seq hmSim hm3_15 hm3_14
           (by rw [hm3_16, hm3_17]; exact hb) (by rw [hm3_16]; exact hm3Sim) (by rw [hm3_16, hm3_17]; exact hm3Dirty)
@@ -2567,30 +2601,24 @@ private theorem simStep_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
         m5, d', ?_, by simpa [hm3_17] using hd', hm5Seq,
         by simpa only [simStepProg, seqB_length, Nat.add_assoc] using hTotRun,
         fun a ha => by
-          rw [hm5Pres a (ne_of_lt (lt_trans ha (by norm_num))), hm4Pres a (Or.inl ha),
+          rw [hm5Pres a (lt_ne ha (by norm_num)), hm4Pres a (Or.inl ha),
             hm3Pres a (Or.inl (lt_trans ha (by norm_num))), hm2Pres a (Or.inl (lt_trans ha (by norm_num))),
-            hm1Pres' a (ne_of_lt (lt_trans ha (by norm_num))) (ne_of_lt (lt_trans ha (by norm_num)))
-              (ne_of_lt (lt_trans ha (by norm_num)))],
+            hm1Pres' a (lt_ne ha (by norm_num)) (lt_ne ha (by norm_num))
+              (lt_ne ha (by norm_num))],
         fun _ => ?_, fun hh => absurd hh hNotHalted⟩
       · calc tF + (1 + ((simDecodeInstr.length : V) + (1 + ((simPreRead.length : V) + (tD + 1)))) + 1)
             ≤ (7 * e + 8) + (1 + (7 + (1 + (6 + (40 + 1)))) + 1) := by
               have hlen7 : (simDecodeInstr.length : V) = 7 := by norm_num [simDecodeInstr]
               have hlen6 : (simPreRead.length : V) = 6 := by norm_num [simPreRead]
               rw [hlen7, hlen6]
-              exact add_le_add htF (add_le_add (add_le_add (le_refl 1) (add_le_add (le_refl 7)
-                (add_le_add (le_refl 1) (add_le_add (le_refl 6) (add_le_add htD (le_refl 1)))))) (le_refl 1))
-          _ = 7 * e + 65 := by ring
-          _ ≤ 7 * e + 70 := add_le_add (le_refl _) (by norm_num)
+              exact add_le_add htF (add_le_r (add_le_l (add_le_add (le_refl 7)
+                (add_le_l (add_le_l (add_le_r htD))))))
+          _ = 7 * e + 65 := by simp only [add_assoc]; norm_num
+          _ ≤ 7 * e + 70 := add_le_l (by norm_num)
       · rw [hStepEq]
-        refine ⟨by rw [hm5Pres 18 (by norm_num), hm4_18, hm3_18],
-          fun a => by rw [hm5Pres (b + a) (ne_of_gt (lt_of_lt_of_le (by norm_num : (19 : V) < 32) (hb32.trans le_self_add)))]; exact hm4Sim' a,
-          by rw [hm5Pres 17 (by norm_num), hm4_17],
-          ⟨fun a hlo hhi => by rw [hm5Pres a (ne_of_gt (lt_of_lt_of_le (by norm_num : (19 : V) < 32) (le_trans le_self_add hlo)))]; exact hm4Dirty'.1 a hlo hhi,
-           fun a hge hnz => by
-             rw [hm5Pres a (ne_of_gt (lt_of_lt_of_le (by norm_num : (19 : V) < 32) (hb32.trans hge)))] at hnz
-             obtain ⟨i, hi, heq⟩ := hm4Dirty'.2 a hge hnz
-             exact ⟨i, hi, by rw [hm5Pres (32 + i) (ne_of_gt (lt_of_lt_of_le (by norm_num : (19 : V) < 32) le_self_add))]; exact heq⟩⟩,
-          by rw [hm5Eq, memRead_write_eq hm4Seq]⟩
+        obtain ⟨hm5Sim, hm5Dirty⟩ := simMem_dirty_of_pres32 hb32 (fun a ha => hm5Pres a (gt_ne (by norm_num) ha)) hm4Sim' hm4Dirty'
+        exact ⟨by rw [hm5Pres 18 (by norm_num), hm4_18, hm3_18], hm5Sim, by rw [hm5Pres 17 (by norm_num), hm4_17],
+          hm5Dirty, by rw [hm5Eq, memRead_write_eq hm4Seq]⟩
     · -- Halted via `8 ≤ π₁ ins`! `sTmp ≠ 0`, run `[mkConst sRem 0]`
       have hTmpNZ : memRead m2 (sTmp : V) ≠ 0 := by
         simp only [sTmp, Nat.cast_ofNat]; rw [hm2_31]; intro hz0; exact hop ((sub_seven_eq_zero_iff _).mp hz0)
@@ -2611,9 +2639,9 @@ private theorem simStep_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
         fun hnh => absurd hHalted hnh, fun _ => hm3State⟩
       · have hlen7 : (simDecodeInstr.length : V) = 7 := by norm_num [simDecodeInstr]
         rw [hlen7]
-        calc tF + (1 + (7 + (1 + 1 + 1)) + 1) ≤ (7 * e + 8) + (1 + (7 + (1 + 1 + 1)) + 1) := add_le_add htF (le_refl _)
-          _ = 7 * e + 20 := by ring
-          _ ≤ 7 * e + 70 := add_le_add (le_refl _) (by norm_num)
+        calc tF + (1 + (7 + (1 + 1 + 1)) + 1) ≤ (7 * e + 8) + (1 + (7 + (1 + 1 + 1)) + 1) := add_le_r htF
+          _ = 7 * e + 20 := by simp only [add_assoc]; norm_num
+          _ ≤ 7 * e + 70 := add_le_l (by norm_num)
   · -- Halted via `len e ≤ pc`! `sCur = 0`, run `[mkConst sRem 0]`
     have hpcLe : len e ≤ pc := le_of_not_gt hpc
     have hcurZ : memRead m1 (sCur : V) = 0 := hm1Ge hpcLe
@@ -2637,9 +2665,9 @@ private theorem simStep_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
         have h20 := lt_trans h19 (by norm_num : (19 : V) < 20); have h21 := lt_trans h20 (by norm_num : (20 : V) < 21); have h22 := lt_trans h21 (by norm_num : (21 : V) < 22)
         rw [hm2Pres a (ne_of_lt h19), hm1Pres' a (ne_of_lt h20) (ne_of_lt h21) (ne_of_lt h22)],
       fun hnh => absurd hHalted hnh, fun _ => hm2State⟩
-    · calc tF + (1 + 1) ≤ (7 * e + 8) + (1 + 1) := add_le_add htF (le_refl _)
-        _ = 7 * e + 10 := by ring
-        _ ≤ 7 * e + 70 := add_le_add (le_refl _) (by norm_num)
+    · calc tF + (1 + 1) ≤ (7 * e + 8) + (1 + 1) := add_le_r htF
+        _ = 7 * e + 10 := by simp only [add_assoc]; norm_num
+        _ ≤ 7 * e + 70 := add_le_l (by norm_num)
 
 attribute [irreducible] simStepProg
 
@@ -2677,16 +2705,12 @@ private theorem postCheck_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V 
       (by simp only [rZero, Nat.cast_ofNat]; rw [hm1Pres 15 (by norm_num)]; exact hz)
       (by simp only [rOne, Nat.cast_ofNat]; rw [hm1Pres 14 (by norm_num)]; exact h1)
   have hm2Pres' : ∀ a : V, a ≠ 20 → a ≠ 21 → a ≠ 22 → memRead m2 a = memRead m1 a := fun a h20 h21 h22 =>
-    hm2Pres a (by simpa [sCur] using h20) (by simpa [sIdx] using h21) (by simpa [sIns] using h22)
+    hm2Pres a (by simpa only [sCur, Nat.cast_ofNat] using h20) (by simpa only [sIdx, Nat.cast_ofNat] using h21) (by simpa only [sIns, Nat.cast_ofNat] using h22)
   have hm2_e : memRead m1 (rArgE : V) = e := by simp only [rArgE, Nat.cast_ofNat]; exact hm1Pres 8 (by norm_num)
   have hm2_pc : memRead m1 (sPC : V) = pc := by simp only [sPC, Nat.cast_ofNat]; exact hm1Pres 18 (by norm_num)
   rw [hm2_e] at htF
-  have hDirtyOf : ∀ {mx : V}, (∀ a : V, 32 ≤ a → memRead mx a = memRead m a) → DirtyLogged d b mx := fun {mx} hge32 =>
-    ⟨fun a hlo hhi => by rw [hge32 a (le_trans le_self_add hlo)]; exact hDirty.1 a hlo hhi,
-     fun a hge hnz => by
-       rw [hge32 a (hb32.trans hge)] at hnz
-       obtain ⟨i, hi, heq⟩ := hDirty.2 a hge hnz
-       exact ⟨i, hi, by rw [hge32 (32 + i) le_self_add]; exact heq⟩⟩
+  have hDirtyOf : ∀ {mx : V}, (∀ a : V, 32 ≤ a → memRead mx a = memRead m a) → DirtyLogged d b mx :=
+    fun hge32 => dirtyLogged_of_pres32 hb32 hge32 hDirty
   have hOutPres : ∀ {mf mx : V}, (∀ a, a ≠ 12 → memRead mf a = memRead mx a) →
       (∀ a, a < 20 ∨ 32 ≤ a → memRead mx a = memRead m1 a) →
       (∀ a, a < 12 ∨ (14 ≤ a ∧ a ≤ 17) → memRead mf a = memRead m a) ∧ DirtyLogged d b mf ∧ memRead mf 13 = memRead mSim 0 := by
@@ -2694,11 +2718,11 @@ private theorem postCheck_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V 
     have h12lt : (12 : V) < 32 := by norm_num
     have h13lt : (13 : V) < 32 := by norm_num
     refine ⟨fun a ha => ?_, hDirtyOf fun a hge => ?_, ?_⟩
-    · have ha12 : a ≠ 12 := by rcases ha with hlt | ⟨h14, _⟩; exact ne_of_lt hlt; exact ne_of_gt (lt_of_lt_of_le (by norm_num) h14)
-      have ha13 : a ≠ 13 := by rcases ha with hlt | ⟨h14, _⟩; exact ne_of_lt (lt_trans hlt (by norm_num)); exact ne_of_gt (lt_of_lt_of_le (by norm_num) h14)
+    · have ha12 : a ≠ 12 := by rcases ha with hlt | ⟨h14, _⟩; exact ne_of_lt hlt; exact gt_ne (by norm_num) h14
+      have ha13 : a ≠ 13 := by rcases ha with hlt | ⟨h14, _⟩; exact lt_ne hlt (by norm_num); exact gt_ne (by norm_num) h14
       have ha20 : a < 20 := by rcases ha with hlt | ⟨_, h17⟩; exact lt_trans hlt (by norm_num); exact lt_of_le_of_lt h17 (by norm_num)
       rw [hmf a ha12, hmx a (Or.inl ha20), hm1Pres a ha13]
-    · rw [hmf a (ne_of_gt (lt_of_lt_of_le h12lt hge)), hmx a (Or.inr hge), hm1Pres a (ne_of_gt (lt_of_lt_of_le h13lt hge))]
+    · rw [hmf a (gt_ne h12lt hge), hmx a (Or.inr hge), hm1Pres a (gt_ne h13lt hge)]
     · rw [hmf 13 (by norm_num), hmx 13 (Or.inl (by norm_num)), hm1_13]
   by_cases hpc : pc < len e
   · obtain ⟨hcurNZ, hcurIns⟩ := hm2Lt (by rw [hm2_e, hm2_pc]; exact hpc)
@@ -2718,11 +2742,11 @@ private theorem postCheck_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V 
     have hm3PresAll : ∀ a : V, a < 20 ∨ 32 ≤ a → memRead m3 a = memRead m1 a := fun a ha => by
       rcases ha with hlt | hge
       · rw [hm3Pres a (Or.inl (lt_trans hlt (by norm_num))),
-          hm2Pres' a (ne_of_lt hlt) (ne_of_lt (lt_trans hlt (by norm_num))) (ne_of_lt (lt_trans hlt (by norm_num)))]
-      · rw [hm3Pres a (Or.inr ⟨le_trans (by norm_num) hge, ne_of_gt (lt_of_lt_of_le (by norm_num : (31 : V) < 32) hge)⟩),
-          hm2Pres' a (ne_of_gt (lt_of_lt_of_le (by norm_num : (20 : V) < 32) hge))
-            (ne_of_gt (lt_of_lt_of_le (by norm_num : (21 : V) < 32) hge))
-            (ne_of_gt (lt_of_lt_of_le (by norm_num : (22 : V) < 32) hge))]
+          hm2Pres' a (ne_of_lt hlt) (lt_ne hlt (by norm_num)) (lt_ne hlt (by norm_num))]
+      · rw [hm3Pres a (Or.inr ⟨le_trans (by norm_num) hge, gt_ne (by norm_num) hge⟩),
+          hm2Pres' a (gt_ne (by norm_num) hge)
+            (gt_ne (by norm_num) hge)
+            (gt_ne (by norm_num) hge)]
     by_cases hop : π₁ ins < 8
     · have hTmpZ : memRead m3 (sTmp : V) = 0 := by
         simp only [sTmp, Nat.cast_ofNat]; rw [hm3_31, sub_seven_eq_zero_iff]; exact hop
@@ -2757,9 +2781,9 @@ private theorem postCheck_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V 
       have hlen7 : (simDecodeInstr.length : V) = 7 := by norm_num [simDecodeInstr]
       rw [hlen7]
       calc (1 : V) + (tF + (1 + (7 + (1 + 1)) + 1)) ≤ 1 + ((7 * e + 8) + (1 + (7 + (1 + 1)) + 1)) :=
-            add_le_add (le_refl 1) (add_le_add htF (le_refl _))
-        _ = 7 * e + 20 := by ring
-        _ ≤ 7 * e + 25 := add_le_add (le_refl _) (by norm_num)
+            add_le_l (add_le_r htF)
+        _ = 7 * e + 20 := by rw [add_assoc (7 * e), add_left_comm 1 (7 * e)]; simp only [add_assoc]; norm_num
+        _ ≤ 7 * e + 25 := add_le_l (by norm_num)
     · have hTmpNZ : memRead m3 (sTmp : V) ≠ 0 := by
         simp only [sTmp, Nat.cast_ofNat]; rw [hm3_31]; intro hz0; exact hop ((sub_seven_eq_zero_iff _).mp hz0)
       have hFInst := installedAt_ifZero_F hIfTmpInst
@@ -2787,9 +2811,9 @@ private theorem postCheck_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V 
       have hlen7 : (simDecodeInstr.length : V) = 7 := by norm_num [simDecodeInstr]
       rw [hlen7]
       calc (1 : V) + (tF + (1 + (7 + (1 + 1 + 1)) + 1)) ≤ 1 + ((7 * e + 8) + (1 + (7 + (1 + 1 + 1)) + 1)) :=
-            add_le_add (le_refl 1) (add_le_add htF (le_refl _))
-        _ = 7 * e + 21 := by ring
-        _ ≤ 7 * e + 25 := add_le_add (le_refl _) (by norm_num)
+            add_le_l (add_le_r htF)
+        _ = 7 * e + 21 := by rw [add_assoc (7 * e), add_left_comm 1 (7 * e)]; simp only [add_assoc]; norm_num
+        _ ≤ 7 * e + 25 := add_le_l (by norm_num)
   · have hpcLe : len e ≤ pc := le_of_not_gt hpc
     have hcurZ : memRead m2 (sCur : V) = 0 := hm2Ge (by rw [hm2_e, hm2_pc]; exact hpcLe)
     have hTInst := installedAt_ifZero_T hIfCurInst
@@ -2817,16 +2841,16 @@ private theorem postCheck_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V 
     have hH : haltedV e ⟪pc, mSim⟫ := Or.inl (by simpa using hpcLe)
     have hm2PresAll : ∀ a, a < 20 ∨ 32 ≤ a → memRead m2 a = memRead m1 a := fun a ha => by
       rcases ha with h | h
-      · exact hm2Pres' a (ne_of_lt h) (ne_of_lt (lt_trans h (by norm_num))) (ne_of_lt (lt_trans h (by norm_num)))
-      · exact hm2Pres' a (ne_of_gt (lt_of_lt_of_le (by norm_num : (20 : V) < 32) h))
-          (ne_of_gt (lt_of_lt_of_le (by norm_num : (21 : V) < 32) h)) (ne_of_gt (lt_of_lt_of_le (by norm_num : (22 : V) < 32) h))
+      · exact hm2Pres' a (ne_of_lt h) (lt_ne h (by norm_num)) (lt_ne h (by norm_num))
+      · exact hm2Pres' a (gt_ne (by norm_num) h)
+          (gt_ne (by norm_num) h) (gt_ne (by norm_num) h)
     obtain ⟨hP, hD, h13⟩ := hOutPres hm3Pres hm2PresAll
     refine ⟨1 + (tF + (1 + 1)), m3, ?_, hm3Seq,
       by simpa only [postCheckProg, seqB_length, List.length_singleton, Nat.add_assoc] using hTot, hP, hD, h13,
       fun _ => by rw [hm3Eq, memRead_write_eq hm2Seq], fun hnh => absurd hH hnh⟩
-    calc (1 : V) + (tF + (1 + 1)) ≤ 1 + ((7 * e + 8) + (1 + 1)) := add_le_add (le_refl 1) (add_le_add htF (le_refl _))
-      _ = 7 * e + 11 := by ring
-      _ ≤ 7 * e + 25 := add_le_add (le_refl _) (by norm_num)
+    calc (1 : V) + (tF + (1 + 1)) ≤ 1 + ((7 * e + 8) + (1 + 1)) := add_le_l (add_le_r htF)
+      _ = 7 * e + 11 := by rw [add_assoc (7 * e), add_left_comm 1 (7 * e)]; norm_num
+      _ ≤ 7 * e + 25 := add_le_l (by norm_num)
 
 attribute [irreducible] postCheckProg
 
@@ -2850,7 +2874,7 @@ private theorem cleanup_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
     Seq mk ∧ memRead mk 17 + k = d ∧ DirtyLogged (memRead mk 17) b mk ∧
     ∀ a : V, a < 17 → memRead mk a = memRead m a
   have hInvDef : ∀ k mk : V, Inv k mk ↔ cleanupInvDef.Evalb ![k, mk, ⟪b, ⟪d, m⟫⟫] := fun k mk => by
-    simp [cleanupInvDef, Inv, numeral_eq_natCast]
+    evalb_simp [cleanupInvDef, Inv, dirtyLoggedDef_eval]
   have hBodyInst := installedAt_whileNZ_body hInst
   have hStep : ∀ i mk : V, i < d → Inv i mk →
       memRead mk (sDirtyCnt : V) ≠ 0 ∧
@@ -2865,9 +2889,9 @@ private theorem cleanup_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
       exact one_add_sub_one hdkPos
     have hdk_le : dk ≤ d := by rw [← hdk]; exact le_self_add
     have hdk1_lt : 32 + (dk - 1) < b := lt_of_lt_of_le (lt_add_one (32 + (dk - 1))) (by
-      calc 32 + (dk - 1) + 1 = 32 + ((dk - 1) + 1) := by ring
+      calc 32 + (dk - 1) + 1 = 32 + ((dk - 1) + 1) := add_assoc _ _ _
         _ = 32 + dk := by rw [← hdkSub]
-        _ ≤ 32 + d := add_le_add (le_refl 32) hdk_le
+        _ ≤ 32 + d := add_le_l hdk_le
         _ ≤ b := hb)
     have hb32 : (32 : V) ≤ b := le_trans le_self_add (le_of_lt hdk1_lt)
     have hmk14 : memRead mk 14 = 1 := by rw [hmkPres 14 (by norm_num)]; exact h1
@@ -2882,9 +2906,9 @@ private theorem cleanup_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
     set m5 := memWrite m4 (32 + (dk - 1)) 0; have hm5 : Seq m5 := seq_memWrite hm4 _ _
     set m6 := memWrite m5 30 (b + dst); have hm6 : Seq m6 := seq_memWrite hm5 _ _
     set m7 := memWrite m6 (b + dst) 0
-    have h32_ne : ∀ r : V, r < 32 → 32 + (dk - 1) ≠ r := fun r hr => ne_of_gt (lt_of_lt_of_le hr le_self_add)
-    have hbd_ne : ∀ r : V, r < 32 → b + dst ≠ r := fun r hr => ne_of_gt (lt_of_lt_of_le hr (hb32.trans le_self_add))
-    have hbd_ne_32 : b + dst ≠ 32 + (dk - 1) := ne_of_gt (lt_of_lt_of_le hdk1_lt le_self_add)
+    have h32_ne : ∀ r : V, r < 32 → 32 + (dk - 1) ≠ r := fun r hr => gt_ne hr le_self_add
+    have hbd_ne : ∀ r : V, r < 32 → b + dst ≠ r := fun r hr => gt_ne hr (hb32.trans le_self_add)
+    have hbd_ne_32 : b + dst ≠ 32 + (dk - 1) := gt_ne hdk1_lt le_self_add
     have hm2_30 : memRead m2 30 = 32 := memRead_write_eq hm1 _ _
     have hm2_17 : memRead m2 17 = dk - 1 := by rw [memRead_write_ne hm1 _ (by norm_num), memRead_write_eq hmkSeq]
     have hm3_30 : memRead m3 30 = 32 + (dk - 1) := memRead_write_eq hm2 _ _
@@ -2914,7 +2938,7 @@ private theorem cleanup_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
       rw [execLine_cons, execInstrLine_add]; simp only [Nat.cast_ofNat, hm5_16, hm5_31]; change execLine O _ m6 = m7
       rw [execLine_cons, execInstrLine_store, execLine_nil]; simp only [Nat.cast_ofNat, hm6_30, hm6_15]; rfl
     rw [hEq] at hRun
-    have hgt32 : ∀ {r x : V}, r < 32 → 32 ≤ x → x ≠ r := fun hr hx => ne_of_gt (lt_of_lt_of_le hr hx)
+    have hgt32 : ∀ {r x : V}, r < 32 → 32 ≤ x → x ≠ r := fun hr hx => gt_ne hr hx
     have h17 : memRead m7 17 = dk - 1 := by
       rw [memRead_write_ne hm6 _ (hbd_ne 17 (by norm_num)), memRead_write_ne hm5 _ (by norm_num),
         memRead_write_ne hm4 _ (h32_ne 17 (by norm_num)), memRead_write_ne hm3 _ (by norm_num),
@@ -2929,14 +2953,14 @@ private theorem cleanup_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
     have hmk'Pres : ∀ a : V, a < 17 → memRead m7 a = memRead mk a := fun a ha => by
       have ha32 : a < 32 := lt_trans ha (by norm_num)
       exact hm7_ne a (hbd_ne a ha32).symm (h32_ne a ha32).symm
-        (ne_of_lt (lt_trans ha (by norm_num : (17 : V) < 30)))
-        (ne_of_lt (lt_trans ha (by norm_num : (17 : V) < 31))) (ne_of_lt ha)
-    refine ⟨by simpa [sDirtyCnt] using hdkNZ, (cleanupBody.length : V), m7,
+        (lt_ne ha (by norm_num))
+        (lt_ne ha (by norm_num)) (ne_of_lt ha)
+    refine ⟨reg_ne hdkNZ, (cleanupBody.length : V), m7,
       by norm_num [cleanupBody],
       by simp only [rZero, Nat.cast_ofNat]; rw [hmk'Pres 15 (by norm_num), hmk15],
       hRun, seq_memWrite hm6 _ _, ?_, ?_, fun a ha => (hmk'Pres a ha).trans (hmkPres a ha)⟩
     · rw [h17]
-      calc (dk - 1) + (i + 1) = ((dk - 1) + 1) + i := by ring
+      calc (dk - 1) + (i + 1) = ((dk - 1) + 1) + i := add_succ_swap _ _
         _ = dk + i := by rw [← hdkSub]
         _ = d := hdk
     · rw [h17]; constructor
@@ -2948,13 +2972,13 @@ private theorem cleanup_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
         · have hgt : 32 + dk ≤ a := by
             have hlt : 32 + (dk - 1) < a := lt_of_le_of_ne hlo (Ne.symm haeq)
             calc 32 + dk = 32 + ((dk - 1) + 1) := by rw [← hdkSub]
-              _ = (32 + (dk - 1)) + 1 := by ring
+              _ = (32 + (dk - 1)) + 1 := (add_assoc _ _ _).symm
               _ ≤ a := lt_iff_succ_le.mp hlt
           rw [hm7_ne a habd haeq (hgt32 (by norm_num) ha32) (hgt32 (by norm_num) ha32) (hgt32 (by norm_num) ha32)]
           exact hmkDirty.1 a hgt hhi
       · intro a hge hnz
         have ha32 : 32 ≤ a := hb32.trans hge
-        have ha32dk : a ≠ 32 + (dk - 1) := ne_of_gt (lt_of_lt_of_le hdk1_lt hge)
+        have ha32dk : a ≠ 32 + (dk - 1) := gt_ne hdk1_lt hge
         have habd : a ≠ b + dst := by intro heq; rw [heq, memRead_write_eq hm6] at hnz; exact hnz rfl
         rw [hm7_ne a habd ha32dk (hgt32 (by norm_num) ha32) (hgt32 (by norm_num) ha32) (hgt32 (by norm_num) ha32)] at hnz
         obtain ⟨j, hj, heq⟩ := hmkDirty.2 a hge hnz
@@ -2969,11 +2993,11 @@ private theorem cleanup_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
     whileNZ_iterate hInst cleanupInvDef ⟪b, ⟪d, m⟫⟫ Inv hInvDef d 7 m
       ⟨hm, by simp [d], hDirty, fun _ _ => rfl⟩ hStep
   have hmF17z : memRead mF 17 = 0 := (add_left_inj d).mp (by simpa using hmFd)
-  have hStop := RunsB.whileNZ_stop (ODef := ODef) (O := O) (m := mF) hInst (by simpa [sDirtyCnt] using hmF17z)
+  have hStop := RunsB.whileNZ_stop (ODef := ODef) (O := O) (m := mF) hInst (reg_eq hmF17z)
   refine ⟨tL + 1, mF, ?_, hmFSeq, cleanAbove_of_dirtyLogged_zero (hmF17z ▸ hmFDirty),
     hLRun.trans hStop, hmFPres⟩
-  calc tL + 1 ≤ d * (7 + 2) + 1 := add_le_add htL (le_refl 1)
-    _ = 9 * d + 1 := by ring
+  calc tL + 1 ≤ d * (7 + 2) + 1 := add_le_r htL
+    _ = 9 * d + 1 := by rw [show (7 : V) + 2 = 9 by norm_num, mul_comm]
 
 private theorem simInit_isStraight : isStraight simInitProg = true := by
   simp [simInitProg, simInitPreA, simWriteProg, isStraight, mkConst, mkAdd, mkMov, mkStore]
@@ -3015,29 +3039,16 @@ private theorem simInitPreA_execLine {O : V → V → V} {m : V} (hm : Seq m) :
   obtain ⟨p8, hp8Eq, hp8Seq, hp8_19, hp8Pres⟩ := memWrite_step hp7Seq 19 s
   obtain ⟨p9, hp9Eq, hp9Seq, hp9_31, hp9Pres⟩ := memWrite_step hp8Seq 31 0
   have hPreEq : execLine O simInitPreA m = p9 := by
-    have s1 : execInstrLine O (mkConst rZero 0) m = p1 := by
-      dsimp only [execInstrLine, mkConst, rZero, Nat.cast_ofNat]; simp only [↓reduceIte, Nat.cast_zero]; exact hp1Eq
-    have s2 : execInstrLine O (mkConst rOne 1) p1 = p2 := by
-      dsimp only [execInstrLine, mkConst, rOne, Nat.cast_ofNat]; simp only [↓reduceIte, Nat.cast_one]; exact hp2Eq
-    have s3 : execInstrLine O (mkConst sBase 36) p2 = p3 := by
-      dsimp only [execInstrLine, mkConst, sBase, Nat.cast_ofNat]; simp only [↓reduceIte]; exact hp3Eq
-    have s4 : execInstrLine O (mkAdd sBase sBase rArgS) p3 = p4 := by
-      dsimp only [execInstrLine, mkAdd, sBase, rArgS, Nat.cast_ofNat]
-      simp only [Nat.reduceEqDiff, ↓reduceIte, hp3_16, hp3_11]; exact hp4Eq
-    have s5 : execInstrLine O (mkAdd sBase sBase rArgS) p4 = p5 := by
-      dsimp only [execInstrLine, mkAdd, sBase, rArgS, Nat.cast_ofNat]
-      simp only [Nat.reduceEqDiff, ↓reduceIte, hp4_16, hp4_11]; exact hp5Eq
-    have s6 : execInstrLine O (mkConst sDirtyCnt 0) p5 = p6 := by
-      dsimp only [execInstrLine, mkConst, sDirtyCnt, Nat.cast_ofNat]; simp only [↓reduceIte, Nat.cast_zero]; exact hp6Eq
-    have s7 : execInstrLine O (mkConst sPC 0) p6 = p7 := by
-      dsimp only [execInstrLine, mkConst, sPC, Nat.cast_ofNat]; simp only [↓reduceIte, Nat.cast_zero]; exact hp7Eq
-    have s8 : execInstrLine O (mkMov sRem rArgS) p7 = p8 := by
-      dsimp only [execInstrLine, mkMov, mkAdd, sRem, rArgS, rZero, Nat.cast_ofNat]
-      simp only [Nat.reduceEqDiff, ↓reduceIte, hp7_11, hp7_15, add_zero]; exact hp8Eq
-    have s9 : execInstrLine O (mkConst sTmp 0) p8 = p9 := by
-      dsimp only [execInstrLine, mkConst, sTmp, Nat.cast_ofNat]; simp only [↓reduceIte, Nat.cast_zero]; exact hp9Eq
-    rw [simInitPreA, execLine_cons, s1, execLine_cons, s2, execLine_cons, s3, execLine_cons, s4,
-      execLine_cons, s5, execLine_cons, s6, execLine_cons, s7, execLine_cons, s8, execLine_cons, s9, execLine_nil]
+    rw [simInitPreA,
+      execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_zero, hp1Eq,
+      execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_one, hp2Eq,
+      execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_ofNat, hp3Eq,
+      execLine_cons, execInstrLine_add, Nat.cast_ofNat, Nat.cast_ofNat, hp3_16, hp3_11, hp4Eq,
+      execLine_cons, execInstrLine_add, Nat.cast_ofNat, Nat.cast_ofNat, hp4_16, hp4_11, hp5Eq,
+      execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_zero, hp6Eq,
+      execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_zero, hp7Eq,
+      execLine_cons, execInstrLine_mov O sRem rArgS hp7_15, Nat.cast_ofNat, Nat.cast_ofNat, hp7_11, hp8Eq,
+      execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_zero, hp9Eq, execLine_nil]
   refine ⟨p9, hPreEq, hp9Seq, fun a ha => ?_, ?_, ?_, ?_, ?_, ?_, ?_, hp9_31⟩
   · have hne : ∀ k : V, 14 ≤ k → k ≤ 31 → a ≠ k := fun k hk1 hk2 => by
       rcases ha with hlt | hge
@@ -3080,17 +3091,10 @@ private theorem simInit_execLine {O : V → V → V} {m : V} (hm : Seq m) (hclea
   have hmADirty : DirtyLogged 0 b mA :=
     ⟨fun a hlo _ => by rw [hmAPres a (Or.inr (le_trans le_self_add hlo))]; exact hclean a (le_trans le_self_add hlo),
      fun a hge hnz => absurd (by rw [hmAPres a (Or.inr (hb32.trans hge))]; exact hclean a (hb32.trans hge)) hnz⟩
-  have hBSpec : ∃ mB, execLine O (simWriteProg sTmp rArg0) mA = mB ∧ Seq mB ∧
-      ∀ a : V, memRead mB a =
-        if a = 17 then memRead mA 17 + 1
-        else if a = 30 then 32 + memRead mA 17
-        else if a = 32 + memRead mA 17 then memRead mA (sTmp : V)
-        else if a = memRead mA 16 + memRead mA (sTmp : V) then memRead mA (rArg0 : V)
-        else memRead mA a :=
-    ⟨execLine O (simWriteProg sTmp rArg0) mA, rfl,
-      simWrite_execLine (O := O) hmASeq (addrReg := sTmp) (valReg := rArg0)
-        (by decide) (by decide) (by decide) (by decide) hmA14 (by rw [hmA16, hmA17]; exact hb32lt0)⟩
-  obtain ⟨mB, hmBEq, hmBSeq, hmBRead⟩ := hBSpec
+  set mB := execLine O (simWriteProg sTmp rArg0) mA
+  have hmBEq : execLine O (simWriteProg sTmp rArg0) mA = mB := rfl
+  obtain ⟨hmBSeq, hmBRead⟩ := simWrite_execLine (O := O) hmASeq (addrReg := sTmp) (valReg := rArg0)
+    (by decide) (by decide) (by decide) (by decide) hmA14 (by rw [hmA16, hmA17]; exact hb32lt0)
   have hmA9 : memRead mA 9 = a0 := hmAPres 9 (Or.inl (by norm_num))
   have hmA10 : memRead mA 10 = a1 := hmAPres 10 (Or.inl (by norm_num))
   obtain ⟨hmBSim, hmBDirty⟩ := simWrite_updates (dst := 0) (val := a0) sequence_zero hb32lt0 hmASim hmADirty
@@ -3102,34 +3106,17 @@ private theorem simInit_execLine {O : V → V → V} {m : V} (hm : Seq m) (hclea
     simp only [add_zero, h17, h30, ne_of_lt hr, hne, ↓reduceIte]
   obtain ⟨mC, hmCW, hmCSeq, hmC31, hmC_ne⟩ := memWrite_step hmBSeq 31 1
   have hmCEq : execLine O [mkConst sTmp 1] mB = mC := by
-    rw [execLine_cons, execLine_nil]
-    dsimp only [execInstrLine, mkConst, sTmp, Nat.cast_ofNat]
-    simp only [↓reduceIte, Nat.cast_one]; exact hmCW
+    rw [execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_one, hmCW, execLine_nil]
   have hmC14 : memRead mC 14 = 1 := by rw [hmC_ne 14 (by norm_num), hmB_ne 14 (by norm_num) (by norm_num) (by norm_num), hmA14]
   have hmC16 : memRead mC 16 = b := by rw [hmC_ne 16 (by norm_num), hmB_ne 16 (by norm_num) (by norm_num) (by norm_num), hmA16]
   have hmC17 : memRead mC 17 = 1 := by rw [hmC_ne 17 (by norm_num), hmBRead]; simp [hmA17]
   have hmC10 : memRead mC 10 = a1 := by rw [hmC_ne 10 (by norm_num), hmB_ne 10 (by norm_num) (by norm_num) (by norm_num), hmA10]
-  have hmCSim : SimMemEq b mC (memWrite 0 0 a0) := fun a => by
-    rw [hmC_ne (b + a) (ne_of_gt (lt_of_lt_of_le (by norm_num : (31 : V) < 32) (hb32.trans le_self_add)))]; exact hmBSim a
-  have hmCDirty : DirtyLogged 1 b mC :=
-    ⟨fun a hlo hhi => by
-       rw [hmC_ne a (ne_of_gt (lt_of_lt_of_le (by norm_num : (31 : V) < 32) (le_trans le_self_add hlo)))]
-       exact hmBDirty.1 a (by simpa using hlo) hhi,
-     fun a hge hnz => by
-       rw [hmC_ne a (ne_of_gt (lt_of_lt_of_le (by norm_num : (31 : V) < 32) (hb32.trans hge)))] at hnz
-       obtain ⟨i, hi, heq⟩ := hmBDirty.2 a hge hnz
-       exact ⟨i, by simpa using hi, by rw [hmC_ne (32 + i) (ne_of_gt (lt_of_lt_of_le (by norm_num : (31 : V) < 32) le_self_add))]; exact heq⟩⟩
-  have hDSpec : ∃ mD, execLine O (simWriteProg sTmp rArg1) mC = mD ∧ Seq mD ∧
-      ∀ a : V, memRead mD a =
-        if a = 17 then memRead mC 17 + 1
-        else if a = 30 then 32 + memRead mC 17
-        else if a = 32 + memRead mC 17 then memRead mC (sTmp : V)
-        else if a = memRead mC 16 + memRead mC (sTmp : V) then memRead mC (rArg1 : V)
-        else memRead mC a :=
-    ⟨execLine O (simWriteProg sTmp rArg1) mC, rfl,
-      simWrite_execLine (O := O) hmCSeq (addrReg := sTmp) (valReg := rArg1)
-        (by decide) (by decide) (by decide) (by decide) hmC14 (by rw [hmC16, hmC17]; exact hb32lt1)⟩
-  obtain ⟨mD, hmDEq, hmDSeq, hmDRead⟩ := hDSpec
+  obtain ⟨hmCSim, hmCDirty⟩ := simMem_dirty_of_pres32 hb32 (fun a ha => hmC_ne a (gt_ne (by norm_num) ha))
+    hmBSim (by simpa only [zero_add] using hmBDirty)
+  set mD := execLine O (simWriteProg sTmp rArg1) mC
+  have hmDEq : execLine O (simWriteProg sTmp rArg1) mC = mD := rfl
+  obtain ⟨hmDSeq, hmDRead⟩ := simWrite_execLine (O := O) hmCSeq (addrReg := sTmp) (valReg := rArg1)
+    (by decide) (by decide) (by decide) (by decide) hmC14 (by rw [hmC16, hmC17]; exact hb32lt1)
   obtain ⟨hmDSim, hmDDirty⟩ := simWrite_updates (seq_memWrite sequence_zero 0 a0) hb32lt1 hmCSim hmCDirty
     (by simpa [hmC16, hmC17, sTmp, rArg1, hmC31, hmC10] using hmDRead)
   have hmD_ne : ∀ r : V, r < 32 → r ≠ 17 → r ≠ 30 → memRead mD r = memRead mC r := fun r hr h17 h30 => by
@@ -3159,7 +3146,7 @@ private def haltedAtDefOf (R : 𝚺ᴬ₁.Semisentence 4) : ArithmeticSemisenten
 private theorem haltedAtDefOf_eval (R : 𝚺ᴬ₁.Semisentence 4) (f : V → V → V → V)
     (hR : ∀ v : Fin 4 → V, R.val.Eval v Empty.elim ↔ v 0 = f (v 2) (v 3) (v 1)) (k e c0 : V) :
     (haltedAtDefOf R).Evalb ![k, ⟪e, c0⟫] ↔ haltedV e (f e c0 k) := by
-  simp [haltedAtDefOf, Semiformula.Evalb, hR]
+  evalb_simp [haltedAtDefOf, hR, haltedDef_eval]
 
 private def simLoopInvDefOf (R : 𝚺ᴬ₁.Semisentence 4) : ArithmeticSemisentence 3 :=
   “k m p. :Seq m ∧ ∃ p1 p2 e c0 s m0 cf pc ms d rem,
@@ -3180,13 +3167,7 @@ private theorem simLoopInvDefOf_eval (R : 𝚺ᴬ₁.Semisentence 4) (f : V → 
       memRead m 17 ≤ 2 + 2 * k ∧ memRead m 19 + k = s ∧
       SimMemEq (36 + s + s) m (π₂ cf) ∧ DirtyLogged (memRead m 17) (36 + s + s) m ∧
       ∀ a : V, a < 12 → memRead m a = memRead m0 a := by
-  simp [simLoopInvDefOf, Semiformula.Evalb, hR, numeral_eq_natCast]
-  intro _
-  constructor
-  · rintro ⟨h16, h18, h14, h15, h17, h19, hSim, hDirty, hPres⟩
-    exact ⟨h16.symm, h18.symm, h14.symm, h15.symm, h17, h19, hSim, hDirty, hPres⟩
-  · rintro ⟨h16, h18, h14, h15, h17, h19, hSim, hDirty, hPres⟩
-    exact ⟨h16.symm, h18.symm, h14.symm, h15.symm, h17, h19, hSim, hDirty, hPres⟩
+  evalb_simp [simLoopInvDefOf, hR, simMemEqDef_eval, dirtyLoggedDef_eval, eq_comm]
 
 end
 
@@ -3202,7 +3183,7 @@ theorem simSub_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO 
       memRead m' 14 = 1 ∧ memRead m' 15 = 0 ∧
       ((evalRAM2V ODef O e a0 a1 s = 0 ∧ memRead m' 12 = 0) ∨
        (∃ out, evalRAM2V ODef O e a0 a1 s = out + 1 ∧ memRead m' 12 = 1 ∧ memRead m' 13 = out)) := by
-  intro e a0 a1 s
+  intro e a0 a1 s; fast_pa V
   let b := 36 + s + s; let c0 := ⟪(0 : V), initMem a0 a1⟫
   have hb32 : (32 : V) ≤ b := le_trans (by norm_num : (32 : V) ≤ 36) (le_trans le_self_add le_self_add)
   have hInitInst := installedAt_seqB_left hInst
@@ -3253,9 +3234,9 @@ theorem simSub_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO 
             have hmk8 : memRead mk 8 = e := hmkPres 8 (by norm_num)
             have hdb : 32 + memRead mk 17 + 2 ≤ memRead mk 16 := by
               rw [hmk16]
-              calc 32 + memRead mk 17 + 2 ≤ 32 + (2 + 2 * i) + 2 := add_le_add (add_le_add (le_refl 32) hmk17) (le_refl 2)
-                _ = 36 + i + i := by ring
-                _ ≤ 36 + s + s := add_le_add (add_le_add (le_refl 36) (le_of_lt his)) (le_of_lt his)
+              calc 32 + memRead mk 17 + 2 ≤ 32 + (2 + 2 * i) + 2 := add_le_r (add_le_l hmk17)
+                _ = 36 + i + i := by rw [two_mul, ← add_assoc 32 2, add_assoc (32 + 2), add_comm (i + i) 2, ← add_assoc (32 + 2), show (32 : V) + 2 + 2 = 36 by norm_num, ← add_assoc]
+                _ ≤ 36 + s + s := add_le_add (add_le_l (le_of_lt his)) (le_of_lt his)
             have hmSimSeq : Seq (π₂ (runRAMV ODef O e c0 i)) :=
               runRAMV_seq ODef O e c0 i (by simp [c0, seq_initMem])
             obtain ⟨dt, mk', d', hdt, hd', hmk'Seq, hBRun, hmk'Pres, hGo, _⟩ :=
@@ -3268,7 +3249,7 @@ theorem simSub_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO 
                 runRAMV ODef O e c0 (i + 1) := by
               rw [hmk8, hmk18, runRAMV_succ]; simp
             rw [hstepEq] at h18' hSim'
-            refine ⟨by simpa [sRem] using hremNZ, dt, mk', by simpa [hmk8] using hdt,
+            refine ⟨reg_ne hremNZ, dt, mk', by simpa [hmk8] using hdt,
               by simp only [rZero, Nat.cast_ofNat]; rw [hmk'Pres 15 (by norm_num), hmk15], hBRun,
               hmk'Seq, by rw [hmk'Pres 16 (by norm_num), hmk16], h18',
               by rw [hmk'Pres 14 (by norm_num), hmk14], by rw [hmk'Pres 15 (by norm_num), hmk15],
@@ -3276,13 +3257,10 @@ theorem simSub_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO 
               fun a ha => (hmk'Pres a (lt_trans ha (by norm_num))).trans (hmkPres a ha)⟩
             · rw [h17']
               calc d' ≤ memRead mk 17 + 2 := hd'
-                _ ≤ (2 + 2 * i) + 2 := add_le_add hmk17 (le_refl 2)
-                _ = 2 + 2 * (i + 1) := by ring
-            · rw [h19']
-              calc (memRead mk 19 - 1) + (i + 1) = ((memRead mk 19 - 1) + 1) + i := by ring
-                _ = memRead mk 19 + i := by rw [← hremSub]
-                _ = s := hmk19)
-      exact ⟨tN, mN, by simpa [show (7 * e + 70) + 2 = 7 * e + 72 by ring] using htN, hrunN, hinvN⟩
+                _ ≤ (2 + 2 * i) + 2 := add_le_r hmk17
+                _ = 2 + 2 * (i + 1) := by rw [mul_add, mul_one, add_assoc]
+            · rw [h19', add_succ_swap, ← hremSub]; exact hmk19)
+      exact ⟨tN, mN, by simpa only [add_assoc (7 * e), show (70 : V) + 2 = 72 by norm_num] using htN, hrunN, hinvN⟩
     by_cases hexH : ∃ k < s, haltedV e (runRAMV ODef O e c0 k)
     · obtain ⟨k1, hk1s, hk1H⟩ := hexH
       have hexLe : ∃ k ≤ s, haltedV e (runRAMV ODef O e c0 k) := ⟨k1, le_of_lt hk1s, hk1H⟩
@@ -3302,9 +3280,9 @@ theorem simSub_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO 
       have hm0_8 : memRead m0 8 = e := hm0Pres 8 (by norm_num)
       have hdb : 32 + memRead m0 17 + 2 ≤ memRead m0 16 := by
         rw [hm0_16]
-        calc 32 + memRead m0 17 + 2 ≤ 32 + (2 + 2 * k0) + 2 := add_le_add (add_le_add (le_refl 32) hm0_17) (le_refl 2)
-          _ = 36 + k0 + k0 := by ring
-          _ ≤ 36 + s + s := add_le_add (add_le_add (le_refl 36) (le_of_lt hk0s)) (le_of_lt hk0s)
+        calc 32 + memRead m0 17 + 2 ≤ 32 + (2 + 2 * k0) + 2 := add_le_r (add_le_l hm0_17)
+          _ = 36 + k0 + k0 := by rw [two_mul, ← add_assoc 32 2, add_assoc (32 + 2), add_comm (k0 + k0) 2, ← add_assoc (32 + 2), show (32 : V) + 2 + 2 = 36 by norm_num, ← add_assoc]
+          _ ≤ 36 + s + s := add_le_add (add_le_l (le_of_lt hk0s)) (le_of_lt hk0s)
       have hmSimSeq : Seq (π₂ (runRAMV ODef O e c0 k0)) := runRAMV_seq ODef O e c0 k0 (by simp [c0, seq_initMem])
       obtain ⟨dt, m2, _, hdt, _, hm2Seq, hBRun, hm2Pres, _, hHalt⟩ :=
         simStep_execV (ODef := ODef) (O := O) hBodyInst hm0Seq hmSimSeq hm0_15 hm0_14 hdb
@@ -3317,27 +3295,27 @@ theorem simSub_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO 
         rw [hEqS, runRAMV_add, runRAMV_fixed ODef O hk0H remD]
       have hm2Z : memRead m2 (rZero : V) = 0 := by
         simp only [rZero, Nat.cast_ofNat]; rw [hm2Pres 15 (by norm_num), hm0_15]
-      have hIter := RunsB.whileNZ_iter hLoopInst (by simpa [sRem] using hremNZ) hm2Z hBRun
-      have hStop := RunsB.whileNZ_stop (ODef := ODef) (O := O) (m := m2) hLoopInst (by simpa [sRem] using h19')
+      have hIter := RunsB.whileNZ_iter hLoopInst (reg_ne hremNZ) hm2Z hBRun
+      have hStop := RunsB.whileNZ_stop (ODef := ODef) (O := O) (m := m2) hLoopInst (reg_eq h19')
       have hk01 : k0 + 1 ≤ s := lt_iff_succ_le.mp hk0s
       refine ⟨t0 + (1 + dt + 1) + 1, m2, ?_, hm2Seq, (hrun0.trans hIter).trans hStop,
         by rw [hm2Pres 14 (by norm_num), hm0_14], by rw [hm2Pres 15 (by norm_num), hm0_15],
         by rw [hm2Pres 16 (by norm_num), hm0_16],
-        by rw [h17']; exact hm0_17.trans (add_le_add (le_refl 2) (Arithmetic.mul_le_mul_left (le_of_lt hk0s))),
+        by rw [h17']; exact hm0_17.trans (add_le_l (Arithmetic.mul_le_mul_left (le_of_lt hk0s))),
         by rw [hFixed, h18', hm0_18], by rw [hFixed]; simpa [hm0_16] using hSim',
         by rw [h17']; simpa [hm0_16] using hDirty',
         fun a ha => (hm2Pres a (lt_trans ha (by norm_num))).trans (hm0Pres a ha)⟩
       calc t0 + (1 + dt + 1) + 1
           ≤ k0 * (7 * e + 72) + (1 + (7 * e + 70) + 1) + 1 :=
-            add_le_add (add_le_add ht0 (add_le_add (add_le_add (le_refl 1) (by simpa [hm0_8] using hdt)) (le_refl 1))) (le_refl 1)
-        _ = (k0 + 1) * (7 * e + 72) + 1 := by ring
-        _ ≤ s * (7 * e + 72) + 1 := add_le_add (Arithmetic.mul_le_mul_right hk01) (le_refl 1)
+            add_le_r (add_le_add ht0 (add_le_r (add_le_l (by simpa [hm0_8] using hdt))))
+        _ = (k0 + 1) * (7 * e + 72) + 1 := by rw [show (7 * e + 72 : V) = (7 * e + 70) + 2 by rw [add_assoc]; norm_num, add_one_mul_step]
+        _ ≤ s * (7 * e + 72) + 1 := add_le_r (Arithmetic.mul_le_mul_right hk01)
     · push Not at hexH
       obtain ⟨tL, m2, htL, hrunL, hm2Seq, hm2_16, hm2_18, hm2_14, hm2_15, hm2_17, hm2_19, hm2Sim, hm2Dirty, hm2Pres⟩ :=
         hStepOf s (le_refl s) hexH
       have hremZ : memRead m2 19 = 0 := (add_left_inj s).mp (by simpa using hm2_19)
-      have hStop := RunsB.whileNZ_stop (ODef := ODef) (O := O) (m := m2) hLoopInst (by simpa [sRem] using hremZ)
-      exact ⟨tL + 1, m2, add_le_add htL (le_refl 1), hm2Seq, hrunL.trans hStop,
+      have hStop := RunsB.whileNZ_stop (ODef := ODef) (O := O) (m := m2) hLoopInst (reg_eq hremZ)
+      exact ⟨tL + 1, m2, add_le_r htL, hm2Seq, hrunL.trans hStop,
         hm2_14, hm2_15, hm2_16, hm2_17, hm2_18, hm2Sim, hm2Dirty, hm2Pres⟩
   obtain ⟨tL, m2, htL, hm2Seq, hLoopRun, hm2_14, hm2_15, hm2_16, hm2_17, hm2_18, hm2Sim, hm2Dirty, hm2Pres⟩ := hLoopFinish
   obtain ⟨tP, m3, htP, hm3Seq, hPostRun, hm3Pres, hm3Dirty, hm3_13, hm3H, hm3NH⟩ :=
@@ -3349,9 +3327,10 @@ theorem simSub_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO 
   have hm3_17 : memRead m3 17 = memRead m2 17 := hm3Pres 17 (Or.inr ⟨by norm_num, le_refl _⟩)
   have hm3_db : 32 + memRead m3 17 ≤ memRead m3 16 := by
     rw [hm3_16, hm3_17]
-    calc 32 + memRead m2 17 ≤ 32 + (2 + 2 * s) := add_le_add (le_refl 32) hm2_17
+    calc 32 + memRead m2 17 ≤ 32 + (2 + 2 * s) := add_le_l hm2_17
       _ ≤ 36 + s + s := by
-        have : 32 + (2 + 2 * s) + 2 = 36 + s + s := by ring
+        have : 32 + (2 + 2 * s) + 2 = 36 + s + s := by
+          rw [two_mul, ← add_assoc 32 2, add_assoc (32 + 2), add_comm (s + s) 2, ← add_assoc (32 + 2), show (32 : V) + 2 + 2 = 36 by norm_num, ← add_assoc]
         rw [← this]; exact le_self_add
   obtain ⟨tC, m4, htC, hm4Seq, hm4Clean, hCleanRun, hm4Pres⟩ :=
     cleanup_execV (ODef := ODef) (O := O) hCleanInst hm3Seq hm3_15 hm3_14 hm3_db
@@ -3366,15 +3345,34 @@ theorem simSub_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO 
     have htC' : tC ≤ 18 * s + 19 := by
       calc tC ≤ 9 * memRead m3 17 + 1 := htC
         _ = 9 * memRead m2 17 + 1 := by rw [hm3_17]
-        _ ≤ 9 * (2 + 2 * s) + 1 := add_le_add (Arithmetic.mul_le_mul_left hm2_17) (le_refl 1)
-        _ = 18 * s + 19 := by ring
+        _ ≤ 9 * (2 + 2 * s) + 1 := add_le_r (Arithmetic.mul_le_mul_left hm2_17)
+        _ = 18 * s + 19 := by rw [mul_add, ← mul_assoc, add_comm (9 * 2), add_assoc]; norm_num
     rw [hlenI]
+    have h90le : 7 * (e * s) + 7 * e + 90 * s + 67 ≤ 100 * ((e + s + 1) * (e + s + 1)) := by
+      have h100 : 7 * (e * s) + 7 * e + 90 * s + 67 ≤ 100 * (e * s + e + s + 1) := by
+        rw [mul_add, mul_add, mul_add]
+        exact add_le_add (add_le_add (add_le_add (Arithmetic.mul_le_mul_right (by norm_num))
+          (Arithmetic.mul_le_mul_right (by norm_num))) (Arithmetic.mul_le_mul_right (by norm_num))) (by norm_num)
+      refine h100.trans (Arithmetic.mul_le_mul_left ?_)
+      calc e * s + e + s + 1 = (e + 1) * (s + 1) := by rw [add_mul, mul_add, mul_one, one_mul, add_assoc]
+        _ ≤ (e + s + 1) * (e + s + 1) := mul_le_mul_v (by rw [add_right_comm]; exact le_self_add) (by rw [add_assoc e s 1]; exact le_add_self)
+    have hSumEq : (22 : V) + ((s * (7 * e + 72) + 1) + ((7 * e + 25) + (18 * s + 19))) =
+        7 * (e * s) + 7 * e + 90 * s + 67 := by
+      have hA : s * (7 * e + 72) = 7 * (e * s) + 72 * s := by
+        rw [mul_add, ← mul_assoc s 7 e, mul_comm s 7, mul_assoc 7 s e, mul_comm s e, mul_comm s 72]
+      have hB : (7 * e + 25) + (18 * s + 19) = 7 * e + (18 * s + 44) := by
+        rw [add_assoc (7 * e), add_left_comm 25 (18 * s)]; norm_num
+      have hC : (72 * s + 1) + (7 * e + (18 * s + 44)) = 7 * e + (90 * s + 45) := by
+        rw [add_left_comm (72 * s + 1) (7 * e), add_assoc (72 * s) 1, add_left_comm 1 (18 * s),
+          ← add_assoc (72 * s) (18 * s), ← add_mul, show (72 : V) + 18 = 90 by norm_num]; norm_num
+      rw [hA, hB, add_assoc (7 * (e * s)), add_assoc (7 * (e * s)), hC, add_left_comm 22 (7 * (e * s)),
+        add_left_comm 22 (7 * e), add_left_comm 22 (90 * s), ← add_assoc (7 * (e * s)),
+        ← add_assoc (7 * (e * s) + 7 * e)]; norm_num
     calc (22 : V) + (tL + (tP + tC))
         ≤ 22 + ((s * (7 * e + 72) + 1) + ((7 * e + 25) + (18 * s + 19))) :=
-          add_le_add (le_refl 22) (add_le_add htL (add_le_add (by simpa [hm2_8] using htP) htC'))
-      _ = 7 * e * s + 7 * e + 90 * s + 67 := by ring
-      _ ≤ 7 * e * s + 7 * e + 90 * s + 67 + (100 * e * e + 193 * e * s + 100 * s * s + 193 * e + 110 * s + 33) := le_self_add
-      _ = 100 * (e + s + 1) * (e + s + 1) := by ring
+          add_le_l (add_le_add htL (add_le_add (by simpa [hm2_8] using htP) htC'))
+      _ = 7 * (e * s) + 7 * e + 90 * s + 67 := hSumEq
+      _ ≤ 100 * (e + s + 1) * (e + s + 1) := by rw [mul_assoc 100]; exact h90le
   · classical
     unfold evalRAM2V
     by_cases hh : haltedV e (runRAMV ODef O e c0 s)
@@ -3422,10 +3420,9 @@ section UniversalTFNP
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* Peano]
 
 section
-open scoped FastORing
+open scoped FastORingProp
 private theorem sub_eq_zero_iff (a b : V) : a - b = 0 ↔ a ≤ b := by
-  have hsub : subDef.val.Evalb ![a - b, a, b] := by simp
-  simp [subDef] at hsub
+  have hsub := subDef_spec a b
   constructor
   · intro hz
     rcases le_or_gt a b with hle | hgt
@@ -3439,7 +3436,7 @@ private theorem eq_one_iff_sub_add_sub_zero (a : V) : (a - 1) + (1 - a) = 0 ↔ 
     have h1 : a - 1 = 0 := by
       rcases zero_or_succ (a - 1) with h0 | ⟨k, hk⟩
       · exact h0
-      · rw [hk] at h; rw [show (k + 1) + (1 - a) = (k + (1 - a)) + 1 by ring] at h; exact absurd h (by simp)
+      · rw [hk, add_right_comm] at h; exact absurd h (by simp)
     have h2 : 1 - a = 0 := by rwa [h1, zero_add] at h
     exact le_antisymm ((sub_eq_zero_iff a 1).mp h1) ((sub_eq_zero_iff 1 a).mp h2)
   · rintro rfl; simp
@@ -3479,10 +3476,10 @@ private theorem verifyAndMark_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V �
   obtain ⟨m1, hm1EqW, hm1Seq, hm1_11, hm1Pres⟩ := memWrite_step hp3Seq 11 s
   have hPreEq : execLine O preL m = m1 := by
     rw [show preL = [mkConst rArgE vCode, mkMov rArg0 rX, mkMov rArg1 rY, mkMov rArgS rS] from rfl,
-      execLine_cons, execInstrLine_const, show (rArgE : V) = 8 by norm_num, hp1Eq,
-      execLine_cons, execInstrLine_mov O rArg0 rX hp1_15, show (rArg0 : V) = 9 by norm_num, show (rX : V) = 0 by norm_num, hp1_0, hp2Eq,
-      execLine_cons, execInstrLine_mov O rArg1 rY hp2_15, show (rArg1 : V) = 10 by norm_num, show (rY : V) = 1 by norm_num, hp2_1, hp3Eq,
-      execLine_cons, execInstrLine_mov O rArgS rS hp3_15, show (rArgS : V) = 11 by norm_num, show (rS : V) = 2 by norm_num, hp3_2, hm1EqW,
+      execLine_cons, execInstrLine_const, Nat.cast_ofNat, hp1Eq,
+      execLine_cons, execInstrLine_mov O rArg0 rX hp1_15, Nat.cast_ofNat, Nat.cast_zero, hp1_0, hp2Eq,
+      execLine_cons, execInstrLine_mov O rArg1 rY hp2_15, Nat.cast_ofNat, Nat.cast_one, hp2_1, hp3Eq,
+      execLine_cons, execInstrLine_mov O rArgS rS hp3_15, Nat.cast_ofNat, Nat.cast_ofNat, hp3_2, hm1EqW,
       execLine_nil]
   rw [hPreEq] at hPreRun
   have hm1_8 : memRead m1 8 = (vCode : V) := by rw [hm1Pres 8 (by norm_num), hp3Pres 8 (by norm_num), hp2Pres 8 (by norm_num), hp1_8]
@@ -3504,7 +3501,7 @@ private theorem verifyAndMark_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V �
     (hm2Pres a (lt_trans ha (by norm_num))).trans (hm1PresLo a (Or.inl ha))
   rcases hm2Eval with ⟨he0, h12z⟩ | ⟨out, heOut, h12_1, h13Out⟩
   · -- Not halted (`evalRAM2V = 0`, `rResH = 0`): skip `ifNZ rResH`
-    have hIfRun := RunsB.ifNZ_false (ODef := ODef) (O := O) hIfHInst (by simpa [rResH] using h12z)
+    have hIfRun := RunsB.ifNZ_false (ODef := ODef) (O := O) hIfHInst (reg_eq h12z)
     have hTot := RunsB.comp hPreRun (RunsB.comp hSimRun hIfRun)
     refine ⟨(preL.length : V) + (tS + 1), m2, ?_, hm2Seq, hm2Clean,
       by simpa only [verifyAndMark, preL, seqB_length, Nat.add_assoc] using hTot,
@@ -3514,9 +3511,9 @@ private theorem verifyAndMark_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V �
     have hlen4 : (preL.length : V) = 4 := by norm_num [preL]
     rw [hlen4]
     calc (4 : V) + (tS + 1) ≤ 4 + (100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 1) :=
-          add_le_add (le_refl 4) (add_le_add htS (le_refl 1))
-      _ = 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 5 := by ring
-      _ ≤ 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 20 := add_le_add (le_refl _) (by norm_num)
+          add_le_l (add_le_r htS)
+      _ = 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 5 := by rw [add_left_comm 4, add_assoc]; norm_num
+      _ ≤ 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 20 := add_le_l (by norm_num)
   · -- Halted with `out` (`rResH = 1`, `rResO = out`): enter `ifNZ rResH`
     have hBodyInst := installedAt_ifZero_F hIfHInst
     have hCmpInst := installedAt_seqB_left hBodyInst
@@ -3531,18 +3528,18 @@ private theorem verifyAndMark_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V �
     obtain ⟨m3, hm3EqW, hm3Seq, hm3_5, hm3Pres⟩ := memWrite_step hq2Seq 5 ((out - 1) + (1 - out))
     have hCmpEq : execLine O cmpL m2 = m3 := by
       rw [show cmpL = [mkSub rTmp0 rResO rOne, mkSub rTmp1 rOne rResO, mkAdd rTmp0 rTmp0 rTmp1] from rfl,
-        execLine_cons, execInstrLine_sub, show (rTmp0 : V) = 5 by norm_num, show (rResO : V) = 13 by norm_num,
-        show (rOne : V) = 14 by norm_num, h13Out, hm2_14, hq1Eq,
-        execLine_cons, execInstrLine_sub, show (rTmp1 : V) = 6 by norm_num, show (rOne : V) = 14 by norm_num,
-        show (rResO : V) = 13 by norm_num, hq1_14, hq1_13, hq2Eq,
-        execLine_cons, execInstrLine_add, show (rTmp0 : V) = 5 by norm_num, show (rTmp1 : V) = 6 by norm_num,
+        execLine_cons, execInstrLine_sub, Nat.cast_ofNat, Nat.cast_ofNat,
+        Nat.cast_ofNat, h13Out, hm2_14, hq1Eq,
+        execLine_cons, execInstrLine_sub, Nat.cast_ofNat, Nat.cast_ofNat,
+        Nat.cast_ofNat, hq1_14, hq1_13, hq2Eq,
+        execLine_cons, execInstrLine_add, Nat.cast_ofNat, Nat.cast_ofNat,
         hq2_5, hq2_6, hm3EqW, execLine_nil]
     rw [hCmpEq] at hCmpRun
     have hm3PresNe : ∀ a : V, a ≠ 5 → a ≠ 6 → memRead m3 a = memRead m2 a := fun a h5 h6 => by
       rw [hm3Pres a h5, hq2Pres a h6, hq1Pres a h5]
     have hm3Clean : CleanAbove 32 m3 := fun a ha => by
-      rw [hm3PresNe a (ne_of_gt (lt_of_lt_of_le (by norm_num : (5 : V) < 32) ha))
-        (ne_of_gt (lt_of_lt_of_le (by norm_num : (6 : V) < 32) ha))]; exact hm2Clean a ha
+      rw [hm3PresNe a (gt_ne (by norm_num) ha)
+        (gt_ne (by norm_num) ha)]; exact hm2Clean a ha
     have hm3_14 : memRead m3 14 = 1 := by rw [hm3PresNe 14 (by norm_num) (by norm_num)]; exact hm2_14
     have hm3_15 : memRead m3 15 = 0 := by rw [hm3PresNe 15 (by norm_num) (by norm_num)]; exact hm2_15
     by_cases hout1 : out = 1
@@ -3554,8 +3551,8 @@ private theorem verifyAndMark_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V �
       obtain ⟨r1, hr1Eq, hr1Seq, hr1_7, hr1Pres⟩ := memWrite_step hm3Seq 7 0
       obtain ⟨m4, hm4EqW, hm4Seq, hm4_4, hm4Pres⟩ := memWrite_step hr1Seq 4 0
       have hMarkEq : execLine O [mkConst rFound 0, mkConst rRemE 0] m3 = m4 := by
-        rw [execLine_cons, execInstrLine_const, show (rFound : V) = 7 by norm_num, Nat.cast_zero, hr1Eq,
-          execLine_cons, execInstrLine_const, show (rRemE : V) = 4 by norm_num, Nat.cast_zero, hm4EqW, execLine_nil]
+        rw [execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_zero, hr1Eq,
+          execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_zero, hm4EqW, execLine_nil]
       rw [hMarkEq] at hMarkRun
       have hm4PresNe : ∀ a : V, a ≠ 7 → a ≠ 4 → memRead m4 a = memRead m3 a := fun a h7 h4 => by
         rw [hm4Pres a h4, hr1Pres a h7]
@@ -3578,8 +3575,8 @@ private theorem verifyAndMark_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V �
       have hTot := RunsB.comp hPreRun (RunsB.comp hSimRun hIfHRun)
       refine ⟨(preL.length : V) + (tS + (1 + ((cmpL.length : V) + (1 + 2)) + 1)), m4, ?_, hm4Seq,
         fun a ha => by
-          rw [hm4PresNe a (ne_of_gt (lt_of_lt_of_le (by norm_num : (7 : V) < 32) ha))
-            (ne_of_gt (lt_of_lt_of_le (by norm_num : (4 : V) < 32) ha))]; exact hm3Clean a ha,
+          rw [hm4PresNe a (gt_ne (by norm_num) ha)
+            (gt_ne (by norm_num) ha)]; exact hm3Clean a ha,
         by simpa only [verifyAndMark, preL, cmpL, seqB_length, Nat.add_assoc] using hTot,
         by rw [hm4PresNe 0 (by norm_num) (by norm_num), hm3PresNe 0 (by norm_num) (by norm_num)]; exact hm2Lo 0 (by norm_num),
         by rw [hm4PresNe 1 (by norm_num) (by norm_num), hm3PresNe 1 (by norm_num) (by norm_num)]; exact hm2Lo 1 (by norm_num),
@@ -3593,9 +3590,9 @@ private theorem verifyAndMark_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V �
       have hl3 : (cmpL.length : V) = 3 := by norm_num [cmpL]
       rw [hl4, hl3]
       calc (4 : V) + (tS + (1 + (3 + (1 + 2)) + 1)) ≤ 4 + (100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + (1 + (3 + (1 + 2)) + 1)) :=
-            add_le_add (le_refl 4) (add_le_add htS (le_refl _))
-        _ = 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 12 := by ring
-        _ ≤ 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 20 := add_le_add (le_refl _) (by norm_num)
+            add_le_l (add_le_r htS)
+        _ = 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 12 := by rw [add_left_comm 4]; simp only [add_assoc]; norm_num
+        _ ≤ 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 20 := add_le_l (by norm_num)
     · -- `out ≠ 1`, so `evalRAM2V ≠ 2`, `rTmp0 ≠ 0`, enter ELSE `[]`
       have hTmpNZ : memRead m3 (rTmp0 : V) ≠ 0 := by
         simp only [rTmp0, Nat.cast_ofNat]; rw [hm3_5]; intro hz0; exact hout1 ((eq_one_iff_sub_add_sub_zero out).mp hz0)
@@ -3603,9 +3600,9 @@ private theorem verifyAndMark_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V �
           ((base + preL.length + simSubProg.length + 1 + cmpL.length + 1 : Nat) : V)
           ((base + preL.length + simSubProg.length + 1 + cmpL.length + 1 + ([] : Prog).length : Nat) : V) m3 m3 0 := by
         simpa using RunsB.refl ODef O host ((base + preL.length + simSubProg.length + 1 + cmpL.length + 1 : Nat) : V) m3
-      have hIf0Run := RunsB.ifZero_false (m := m3) hIf0Inst hTmpNZ (by simpa [rZero] using hm3_15) hElseRun
+      have hIf0Run := RunsB.ifZero_false (m := m3) hIf0Inst hTmpNZ (reg_eq hm3_15) hElseRun
       have hBodyRun := RunsB.comp hCmpRun hIf0Run
-      have hIfHRun := RunsB.ifNZ_true hIfHInst (by simp [rResH, h12_1]) (by simpa [rZero] using hm3_15) hBodyRun
+      have hIfHRun := RunsB.ifNZ_true hIfHInst (by simp [rResH, h12_1]) (reg_eq hm3_15) hBodyRun
       have hTot := RunsB.comp hPreRun (RunsB.comp hSimRun hIfHRun)
       refine ⟨(preL.length : V) + (tS + (1 + ((cmpL.length : V) + (1 + 0 + 1)) + 1)), m3, ?_, hm3Seq, hm3Clean,
         by simpa only [verifyAndMark, preL, cmpL, seqB_length, Nat.add_assoc] using hTot,
@@ -3623,9 +3620,9 @@ private theorem verifyAndMark_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V �
       have hl3 : (cmpL.length : V) = 3 := by norm_num [cmpL]
       rw [hl4, hl3]
       calc (4 : V) + (tS + (1 + (3 + (1 + 0 + 1)) + 1)) ≤ 4 + (100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + (1 + (3 + (1 + 0 + 1)) + 1)) :=
-            add_le_add (le_refl 4) (add_le_add htS (le_refl _))
-        _ = 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 11 := by ring
-        _ ≤ 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 20 := add_le_add (le_refl _) (by norm_num)
+            add_le_l (add_le_r htS)
+        _ = 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 11 := by rw [add_left_comm 4]; simp only [add_assoc]; norm_num
+        _ ≤ 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 20 := add_le_l (by norm_num)
 
 attribute [irreducible] verifyAndMark
 
@@ -3641,7 +3638,7 @@ private theorem innerFoundDefOf_eval (E2 : 𝚺ᴬ₁.Semisentence 5) (g : V →
     (hE2 : ∀ v : Fin 5 → V, E2.val.Eval v Empty.elim ↔ v 0 = g (v 1) (v 2) (v 3) (v 4))
     (e vCode x s : V) :
     (innerFoundDefOf E2).Evalb ![e, ⟪vCode, ⟪x, s⟫⟫] ↔ ∃ y : V, g e x 0 s = y + 1 ∧ g vCode x y s = 2 := by
-  simp [innerFoundDefOf, Semiformula.Evalb, hE2]
+  evalb_simp [innerFoundDefOf, hE2]
   exact exists_congr fun y => ⟨fun ⟨h1, h2⟩ => ⟨h1.symm, h2.symm⟩, fun ⟨h1, h2⟩ => ⟨h1.symm, h2.symm⟩⟩
 
 private theorem uInnerBody_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
@@ -3675,10 +3672,10 @@ private theorem uInnerBody_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V
   obtain ⟨m1, hm1EqW, hm1Seq, hm1_11, hm1Pres⟩ := memWrite_step hp3Seq 11 s
   have hPreEq : execLine O preL m = m1 := by
     rw [show preL = [mkMov rArgE rE, mkMov rArg0 rX, mkConst rArg1 0, mkMov rArgS rS] from rfl,
-      execLine_cons, execInstrLine_mov O rArgE rE hz, show (rArgE : V) = 8 by norm_num, show (rE : V) = 3 by norm_num, hp1Eq,
-      execLine_cons, execInstrLine_mov O rArg0 rX hp1_15, show (rArg0 : V) = 9 by norm_num, show (rX : V) = 0 by norm_num, hp1_0, hp2Eq,
-      execLine_cons, execInstrLine_const, show (rArg1 : V) = 10 by norm_num, Nat.cast_zero, hp3Eq,
-      execLine_cons, execInstrLine_mov O rArgS rS hp3_15, show (rArgS : V) = 11 by norm_num, show (rS : V) = 2 by norm_num, hp3_2, hm1EqW,
+      execLine_cons, execInstrLine_mov O rArgE rE hz, Nat.cast_ofNat, Nat.cast_ofNat, hp1Eq,
+      execLine_cons, execInstrLine_mov O rArg0 rX hp1_15, Nat.cast_ofNat, Nat.cast_zero, hp1_0, hp2Eq,
+      execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_zero, hp3Eq,
+      execLine_cons, execInstrLine_mov O rArgS rS hp3_15, Nat.cast_ofNat, Nat.cast_ofNat, hp3_2, hm1EqW,
       execLine_nil]
   rw [hPreEq] at hPreRun
   have hm1PresLo : ∀ a : V, a < 8 ∨ 32 ≤ a → memRead m1 a = memRead m a := fun a ha => by
@@ -3710,7 +3707,7 @@ private theorem uInnerBody_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V
     · refine ⟨1, m2, by
           calc (1 : V) ≤ 24 := by norm_num
             _ ≤ 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 24 := le_add_self,
-        hm2Seq, hm2Clean, RunsB.ifNZ_false hIfInst (by simpa [rResH] using h12z),
+        hm2Seq, hm2Clean, RunsB.ifNZ_false hIfInst (reg_eq h12z),
         hm2Lo 0 (by norm_num), hm2Lo 2 (by norm_num), hm2Lo 3 (by norm_num), hm2_14, hm2_15,
         fun ⟨y', hy', _⟩ => by rw [he0] at hy'; exact absurd hy'.symm (by simp),
         fun _ => ⟨by rw [hm2Lo 7 (by norm_num)]; exact hF, hm2Lo 4 (by norm_num)⟩⟩
@@ -3721,10 +3718,10 @@ private theorem uInnerBody_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V
       obtain ⟨m2a, hm2aEqW, hm2aSeq, hm2a_1, hm2aPres⟩ := memWrite_step hm2Seq 1 y
       have hMovEq : execLine O [mkMov rY rResO] m2 = m2a := by
         rw [execLine_cons, execInstrLine_mov O rY rResO hm2_15,
-          show (rY : V) = 1 by norm_num, show (rResO : V) = 13 by norm_num, h13Y, hm2aEqW, execLine_nil]
+          Nat.cast_one, Nat.cast_ofNat, h13Y, hm2aEqW, execLine_nil]
       rw [hMovEq] at hMovRun
       have hm2aClean : CleanAbove 32 m2a := fun a ha => by
-        rw [hm2aPres a (ne_of_gt (lt_of_lt_of_le (by norm_num : (1 : V) < 32) ha))]; exact hm2Clean a ha
+        rw [hm2aPres a (gt_ne (by norm_num) ha)]; exact hm2Clean a ha
       have hm2a_0 : memRead m2a 0 = x := by rw [hm2aPres 0 (by norm_num)]; exact hm2Lo 0 (by norm_num)
       have hm2a_2 : memRead m2a 2 = s := by rw [hm2aPres 2 (by norm_num)]; exact hm2Lo 2 (by norm_num)
       have hm2a_3 : memRead m2a 3 = e := by rw [hm2aPres 3 (by norm_num)]; exact hm2Lo 3 (by norm_num)
@@ -3737,12 +3734,12 @@ private theorem uInnerBody_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V
       rw [hm2a_2] at htV hm3_2; rw [hm2a_0] at hm3_0; rw [hm2a_1] at hm3_1; rw [hm2a_3] at hm3_3
       rw [hm2a_0, hm2a_1, hm2a_2] at hm3Yes; rw [hm2a_0, hm2a_1, hm2a_2, hm2a_4, hm2a_7] at hm3No
       have hBRun := RunsB.comp (by simpa only [List.length_singleton, Nat.cast_one] using hMovRun) hVerRun
-      have hIfRun := RunsB.ifNZ_true hIfInst (by simp [rResH, h12_1]) (by simpa [rZero] using hm3_15) hBRun
+      have hIfRun := RunsB.ifNZ_true hIfInst (by simp [rResH, h12_1]) (reg_eq hm3_15) hBRun
       refine ⟨1 + (1 + tV) + 1, m3, ?_, hm3Seq, hm3Clean, hIfRun, hm3_0, hm3_2, hm3_3, hm3_14, hm3_15, ?_, ?_⟩
       · calc (1 : V) + (1 + tV) + 1 ≤ 1 + (1 + (100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 20)) + 1 :=
-              add_le_add (add_le_add (le_refl 1) (add_le_add (le_refl 1) htV)) (le_refl 1)
-          _ = 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 23 := by ring
-          _ ≤ 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 24 := add_le_add (le_refl _) (by norm_num)
+              add_le_r (add_le_l (add_le_l htV))
+          _ = 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 23 := by rw [add_left_comm 1 _ 20, add_left_comm 1 (100 * _ * _), add_assoc (100 * _ * _)]; norm_num
+          _ ≤ 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 24 := add_le_l (by norm_num)
       · intro ⟨y', hy', hv'⟩
         have hyEq : y' = y := (add_left_inj 1).mp (hy'.symm.trans heY)
         subst hyEq
@@ -3761,8 +3758,8 @@ private theorem uInnerBody_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V
   obtain ⟨m4, hm4EqW, hm4Seq, hm4_4, hm4Pres⟩ := memWrite_step hr1Seq 4 (memRead m3 4 - 1)
   have hIncEq : execLine O incL m3 = m4 := by
     rw [show incL = [mkAdd rE rE rOne, mkSub rRemE rRemE rOne] from rfl,
-      execLine_cons, execInstrLine_add, show (rE : V) = 3 by norm_num, show (rOne : V) = 14 by norm_num, hm3_3, hm3_14, hr1Eq,
-      execLine_cons, execInstrLine_sub, show (rRemE : V) = 4 by norm_num, show (rOne : V) = 14 by norm_num, hr1_4, hr1_14, hm4EqW,
+      execLine_cons, execInstrLine_add, Nat.cast_ofNat, Nat.cast_ofNat, hm3_3, hm3_14, hr1Eq,
+      execLine_cons, execInstrLine_sub, Nat.cast_ofNat, Nat.cast_ofNat, hr1_4, hr1_14, hm4EqW,
       execLine_nil]
   rw [hIncEq] at hIncRun
   have hm4PresNe : ∀ a : V, a ≠ 3 → a ≠ 4 → memRead m4 a = memRead m3 a := fun a h3 h4 => by
@@ -3770,8 +3767,8 @@ private theorem uInnerBody_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V
   have hTot := RunsB.comp hPreRun (RunsB.comp hSimRun (RunsB.comp hIfRun hIncRun))
   refine ⟨(preL.length : V) + (t1 + (tI + (incL.length : V))), m4, ?_, hm4Seq,
     fun a ha => by
-      rw [hm4PresNe a (ne_of_gt (lt_of_lt_of_le (by norm_num : (3 : V) < 32) ha))
-        (ne_of_gt (lt_of_lt_of_le (by norm_num : (4 : V) < 32) ha))]; exact hm3Clean a ha,
+      rw [hm4PresNe a (gt_ne (by norm_num) ha)
+        (gt_ne (by norm_num) ha)]; exact hm3Clean a ha,
     by simpa only [uInnerBody, preL, incL, seqB_length, Nat.add_assoc] using hTot,
     by rw [hm4PresNe 0 (by norm_num) (by norm_num)]; exact hm3_0,
     by rw [hm4PresNe 2 (by norm_num) (by norm_num)]; exact hm3_2,
@@ -3788,29 +3785,27 @@ private theorem uInnerBody_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V
   have hl4 : (preL.length : V) = 4 := by norm_num [preL]
   have hl2 : (incL.length : V) = 2 := by norm_num [incL]
   rw [hl4, hl2]
-  have hW : ((vCode : V) + s + 1) ≤ ((vCode : V) + s + 2) := add_le_add (le_refl _) (by norm_num)
-  have hES : e + s + 1 ≤ 2 * ((vCode : V) + s + 2) := calc
-    e + s + 1 ≤ s + s + 1 := add_le_add (add_le_add hes (le_refl s)) (le_refl 1)
-    _ ≤ s + s + 1 + (2 * (vCode : V) + 3) := le_self_add
-    _ = 2 * ((vCode : V) + s + 2) := by ring
-  have h2 : (2 : V) ≤ (vCode : V) + s + 2 := le_add_self
-  have h100a : 100 * (e + s + 1) * (e + s + 1) ≤ 400 * ((vCode : V) + s + 2) * ((vCode : V) + s + 2) := calc
+  set W := (vCode : V) + s + 2
+  have hW : ((vCode : V) + s + 1) ≤ W := add_le_l (by norm_num)
+  have hES : e + s + 1 ≤ 2 * W := by
+    have hs1 : s + 1 ≤ W := le_trans (add_le_r le_add_self) hW
+    have hsW : s ≤ W := le_trans le_self_add hs1
+    rw [two_mul, add_assoc e s 1]; exact add_le_add (hes.trans hsW) hs1
+  have h2 : (2 : V) ≤ W := le_add_self
+  have h100a : 100 * (e + s + 1) * (e + s + 1) ≤ 400 * (W * W) := calc
     100 * (e + s + 1) * (e + s + 1) = 100 * ((e + s + 1) * (e + s + 1)) := mul_assoc _ _ _
-    _ ≤ 100 * ((2 * ((vCode : V) + s + 2)) * (2 * ((vCode : V) + s + 2))) :=
-        Arithmetic.mul_le_mul_left (_root_.mul_le_mul hES hES (Arithmetic.zero_le _) (Arithmetic.zero_le _))
-    _ = 400 * ((vCode : V) + s + 2) * ((vCode : V) + s + 2) := by ring
-  have h100b : 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) ≤ 100 * ((vCode : V) + s + 2) * ((vCode : V) + s + 2) := by
-    rw [mul_assoc 100, mul_assoc 100]
-    exact Arithmetic.mul_le_mul_left (_root_.mul_le_mul hW hW (Arithmetic.zero_le _) (Arithmetic.zero_le _))
-  have h30 : (30 : V) ≤ 20 * ((vCode : V) + s + 2) * ((vCode : V) + s + 2) := by
-    rw [mul_assoc 20]
-    exact le_trans (by norm_num) (Arithmetic.mul_le_mul_left (_root_.mul_le_mul h2 h2 (Arithmetic.zero_le _) (Arithmetic.zero_le _)))
+    _ ≤ 100 * ((2 * W) * (2 * W)) := Arithmetic.mul_le_mul_left (mul_le_mul_v hES hES)
+    _ = 400 * (W * W) := by rw [mul_mul_mul_comm, ← mul_assoc 100]; norm_num
+  have h100b : 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) ≤ 100 * (W * W) := by
+    rw [mul_assoc 100]; exact Arithmetic.mul_le_mul_left (mul_le_mul_v hW hW)
+  have h30 : (30 : V) ≤ 20 * (W * W) :=
+    le_trans (by norm_num) (Arithmetic.mul_le_mul_left (mul_le_mul_v h2 h2))
   calc (4 : V) + (t1 + (tI + 2))
       ≤ 100 * (e + s + 1) * (e + s + 1) + 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 30 := by
-        refine (add_le_add (le_refl 4) (add_le_add ht1 (add_le_add htI (le_refl 2)))).trans_eq ?_; ring
-    _ ≤ 400 * ((vCode : V) + s + 2) * ((vCode : V) + s + 2) + 100 * ((vCode : V) + s + 2) * ((vCode : V) + s + 2) + 20 * ((vCode : V) + s + 2) * ((vCode : V) + s + 2) :=
-        add_le_add (add_le_add h100a h100b) h30
-    _ = 520 * ((vCode : V) + s + 2) * ((vCode : V) + s + 2) := by ring
+        refine (add_le_l (add_le_add ht1 (add_le_r htI))).trans_eq ?_
+        rw [add_left_comm 4, add_assoc (100 * _ * _), add_left_comm 4, ← add_assoc (100 * _ * _)]; norm_num
+    _ ≤ 400 * (W * W) + 100 * (W * W) + 20 * (W * W) := add_le_add (add_le_add h100a h100b) h30
+    _ = 520 * W * W := by rw [← add_mul, ← add_mul, mul_assoc 520]; norm_num
 
 attribute [irreducible] uInnerBody
 
@@ -3828,7 +3823,7 @@ private theorem stageFoundDefOf_eval (E2 : 𝚺ᴬ₁.Semisentence 5) (g : V →
     (s vCode x : V) :
     (stageFoundDefOf E2).Evalb ![s, ⟪vCode, x⟫] ↔
       (∃ e ≤ s, ∃ y : V, g e x 0 s = y + 1 ∧ g vCode x y s = 2) ∨ g vCode x (π₁ s) s = 2 := by
-  simp [stageFoundDefOf, Semiformula.Evalb, hE2]
+  evalb_simp [stageFoundDefOf, hE2]
   refine or_congr (exists_congr fun e => and_congr_right fun _ => exists_congr fun y =>
     ⟨fun ⟨h1, h2⟩ => ⟨h1.symm, h2.symm⟩, fun ⟨h1, h2⟩ => ⟨h1.symm, h2.symm⟩⟩) ⟨Eq.symm, Eq.symm⟩
 
@@ -3844,34 +3839,31 @@ private theorem uStageBody_bound (vCode : Nat) {s tL tF : V}
     (htL : tL ≤ (s + 1) * (520 * ((vCode : V) + s + 2) * ((vCode : V) + s + 2) + 2) + 1)
     (htF : tF ≤ 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 25) :
     (2 : V) + (tL + (tF + 1)) ≤ stageBound (vCode : V) s := by
-  set W := (vCode : V) + s + 2
+  set W := (vCode : V) + s + 2; set Q := (s + 2) * (W * W)
   have hW2 : (2 : V) ≤ W := le_add_self
-  have hW1 : (vCode : V) + s + 1 ≤ W := add_le_add (le_refl _) (by norm_num)
-  have hS1 : s + 1 ≤ s + 2 := add_le_add (le_refl s) (by norm_num)
+  have hW1 : (vCode : V) + s + 1 ≤ W := add_le_l (by norm_num)
+  have hS1 : s + 1 ≤ s + 2 := add_le_l (by norm_num)
   have hS2 : (2 : V) ≤ s + 2 := le_add_self
-  have hWsq : (4 : V) ≤ W * W := le_trans (by norm_num) (_root_.mul_le_mul hW2 hW2 (Arithmetic.zero_le _) (Arithmetic.zero_le _))
-  have hSWsq : (8 : V) ≤ (s + 2) * (W * W) := le_trans (by norm_num) (_root_.mul_le_mul hS2 hWsq (Arithmetic.zero_le _) (Arithmetic.zero_le _))
-  have h100 : 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) ≤ 100 * (s + 2) * W * W := by
-    calc 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) = 100 * (1 * (((vCode : V) + s + 1) * ((vCode : V) + s + 1))) := by ring
-      _ ≤ 100 * ((s + 2) * (W * W)) := Arithmetic.mul_le_mul_left (_root_.mul_le_mul (le_trans (by norm_num) hS2) (_root_.mul_le_mul hW1 hW1 (Arithmetic.zero_le _) (Arithmetic.zero_le _)) (Arithmetic.zero_le _) (Arithmetic.zero_le _))
-      _ = 100 * (s + 2) * W * W := by ring
-  have h2s : 2 * (s + 1) ≤ 2 * (s + 2) * W * W := by
-    calc 2 * (s + 1) = 2 * ((s + 1) * 1) := by ring
-      _ ≤ 2 * ((s + 2) * (W * W)) := Arithmetic.mul_le_mul_left (_root_.mul_le_mul hS1 (le_trans (by norm_num) hWsq) (Arithmetic.zero_le _) (Arithmetic.zero_le _))
-      _ = 2 * (s + 2) * W * W := by ring
-  have h29 : (29 : V) ≤ 28 * (s + 2) * W * W := by
-    calc (29 : V) ≤ 28 * 8 := by norm_num
-      _ ≤ 28 * ((s + 2) * (W * W)) := Arithmetic.mul_le_mul_left hSWsq
-      _ = 28 * (s + 2) * W * W := by ring
-  have h520 : (s + 1) * (520 * W * W) ≤ 520 * (s + 2) * W * W := by
-    calc (s + 1) * (520 * W * W) = (s + 1) * (520 * (W * W)) := by ring
-      _ ≤ (s + 2) * (520 * (W * W)) := Arithmetic.mul_le_mul_right hS1
-      _ = 520 * (s + 2) * W * W := by ring
+  have hWsq : (4 : V) ≤ W * W := le_trans (by norm_num) (mul_le_mul_v hW2 hW2)
+  have hSWsq : (8 : V) ≤ Q := le_trans (by norm_num) (mul_le_mul_v hS2 hWsq)
+  have h100 : 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) ≤ 100 * Q := by
+    rw [mul_assoc 100, ← one_mul (((vCode : V) + s + 1) * _)]
+    exact Arithmetic.mul_le_mul_left (mul_le_mul_v (le_trans (by norm_num) hS2) (mul_le_mul_v hW1 hW1))
+  have h2s : (s + 1) * 2 ≤ 2 * Q := by
+    rw [mul_comm _ 2, ← mul_one (s + 1)]
+    exact Arithmetic.mul_le_mul_left (mul_le_mul_v hS1 (le_trans (by norm_num) hWsq))
+  have h29 : (29 : V) ≤ 28 * Q := le_trans (by norm_num : (29 : V) ≤ 28 * 8) (Arithmetic.mul_le_mul_left hSWsq)
+  have h520 : (s + 1) * (520 * W * W) ≤ 520 * Q := by
+    rw [mul_assoc 520, mul_left_comm (s + 1) 520]; exact Arithmetic.mul_le_mul_left (Arithmetic.mul_le_mul_right hS1)
   calc (2 : V) + (tL + (tF + 1))
-      ≤ (s + 1) * (520 * W * W) + 2 * (s + 1) + 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 29 := by
-        refine (add_le_add (le_refl 2) (add_le_add htL (add_le_add htF (le_refl 1)))).trans_eq ?_; ring
-    _ ≤ 520 * (s + 2) * W * W + 2 * (s + 2) * W * W + 100 * (s + 2) * W * W + 28 * (s + 2) * W * W := add_le_add (add_le_add (add_le_add h520 h2s) h100) h29
-    _ = stageBound (vCode : V) s := by simp [stageBound, W]; ring
+      ≤ (s + 1) * (520 * W * W) + (s + 1) * 2 + 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 29 := by
+        refine (add_le_l (add_le_add htL (add_le_r htF))).trans_eq ?_
+        rw [mul_add (s + 1), add_left_comm 2, add_assoc ((s + 1) * _ + _), add_left_comm 2,
+          add_assoc (100 * _ * _) 25, add_left_comm 1 (100 * _ * _), ← add_assoc ((s + 1) * _ + _)]; norm_num
+    _ ≤ 520 * Q + 2 * Q + 100 * Q + 28 * Q := add_le_add (add_le_add (add_le_add h520 h2s) h100) h29
+    _ = stageBound (vCode : V) s := by
+        rw [← add_mul, ← add_mul, ← add_mul, show (520 : V) + 2 + 100 + 28 = 650 by norm_num,
+          stageBound, mul_assoc 650, mul_assoc 650, mul_assoc (s + 2)]
 
 private theorem uStageBody_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {host : V} {base vCode : Nat} (hInst : InstalledAt host base (uStageBody vCode))
@@ -3899,26 +3891,20 @@ private theorem uStageBody_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V
   obtain ⟨m1, hm1EqW, hm1Seq, hm1_4, hm1Pres⟩ := memWrite_step hp1Seq 4 (s + 1)
   have hPreEq : execLine O preL m = m1 := by
     rw [show preL = [mkConst rE 0, mkAdd rRemE rS rOne] from rfl,
-      execLine_cons, execInstrLine_const, show (rE : V) = 3 by norm_num, Nat.cast_zero, hp1Eq,
-      execLine_cons, execInstrLine_add, show (rRemE : V) = 4 by norm_num, show (rS : V) = 2 by norm_num,
-      show (rOne : V) = 14 by norm_num, hp1_2, hp1_14, hm1EqW, execLine_nil]
+      execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_zero, hp1Eq,
+      execLine_cons, execInstrLine_add, Nat.cast_ofNat, Nat.cast_ofNat,
+      Nat.cast_ofNat, hp1_2, hp1_14, hm1EqW, execLine_nil]
   rw [hPreEq] at hPreRun
   have hm1PresNe : ∀ a : V, a ≠ 3 → a ≠ 4 → memRead m1 a = memRead m a := fun a h3 h4 => by
     rw [hm1Pres a h4, hp1Pres a h3]
   have hm1Clean : CleanAbove 32 m1 := fun a ha => by
-    rw [hm1PresNe a (ne_of_gt (lt_of_lt_of_le (by norm_num : (3 : V) < 32) ha))
-      (ne_of_gt (lt_of_lt_of_le (by norm_num : (4 : V) < 32) ha))]; exact hclean a ha
+    rw [hm1PresNe a (gt_ne (by norm_num) ha)
+      (gt_ne (by norm_num) ha)]; exact hclean a ha
   let Inv : V → V → Prop := fun k mk =>
     Seq mk ∧ CleanAbove 32 mk ∧ memRead mk 0 = x ∧ memRead mk 2 = s ∧ memRead mk 3 = k ∧
     memRead mk 4 + k = s + 1 ∧ memRead mk 7 = 1 ∧ memRead mk 14 = 1 ∧ memRead mk 15 = 0
   have hInvDef : ∀ k mk : V, Inv k mk ↔ uInnerInvDef.Evalb ![k, mk, ⟪x, s⟫] := fun k mk => by
-    simp [uInnerInvDef, Inv, numeral_eq_natCast]
-    intro _ _
-    constructor
-    · rintro ⟨h0, h2, h3, h4, h7, h14, h15⟩
-      exact ⟨h0.symm, h2.symm, h3.symm, h4, h7.symm, h14.symm, h15.symm⟩
-    · rintro ⟨h0, h2, h3, h4, h7, h14, h15⟩
-      exact ⟨h0.symm, h2.symm, h3.symm, h4, h7.symm, h14.symm, h15.symm⟩
+    evalb_simp [uInnerInvDef, Inv, cleanAboveDef_eval, eq_comm]
   have hInv0 : Inv 0 m1 := ⟨hm1Seq, hm1Clean,
     hm1PresNe 0 (by norm_num) (by norm_num), hm1PresNe 2 (by norm_num) (by norm_num),
     by rw [hm1Pres 3 (by norm_num)]; exact hp1_3, by rw [hm1_4, add_zero],
@@ -3944,10 +3930,10 @@ private theorem uStageBody_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V
             uInnerBody_execV (ODef := ODef) (O := O) hBodyInst hmkSeq hmkCl hmk14 hmk15 hmk7 (by rw [hmk3, hmk2]; exact hiLe)
           rw [hmk2] at hdt hmk'2; rw [hmk0] at hmk'0; rw [hmk3] at hmk'3; rw [hmk0, hmk2, hmk3] at hBNo
           obtain ⟨hmk'7, hmk'4⟩ := hBNo (hNo i hi)
-          refine ⟨by simpa [rRemE] using hremNZ, dt, mk', hdt, by simpa [rZero] using hmk'15, hBRun,
+          refine ⟨reg_ne hremNZ, dt, mk', hdt, by simpa [rZero] using hmk'15, hBRun,
             hmk'Seq, hmk'Cl, hmk'0, hmk'2, hmk'3, ?_, hmk'7, hmk'14, hmk'15⟩
           rw [hmk'4]
-          calc (memRead mk 4 - 1) + (i + 1) = ((memRead mk 4 - 1) + 1) + i := by ring
+          calc (memRead mk 4 - 1) + (i + 1) = ((memRead mk 4 - 1) + 1) + i := add_succ_swap _ _
             _ = memRead mk 4 + i := by rw [← hremSub]
             _ = s + 1 := hmk4)
     exact ⟨tN, mN, htN, hrunN, hinvN⟩
@@ -3972,21 +3958,21 @@ private theorem uStageBody_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V
         uInnerBody_execV (ODef := ODef) (O := O) hBodyInst hm0Seq hm0Cl hm0_14 hm0_15 hm0_7 (by rw [hm0_3, hm0_2]; exact he0s)
       rw [hm0_2] at hdt hm2_2; rw [hm0_0] at hm2_0; rw [hm0_0, hm0_2, hm0_3] at hBYes
       obtain ⟨hm2_7, hm2_4, hm2V⟩ := hBYes he0F
-      have hIter := RunsB.whileNZ_iter hLoopInst (by simpa [rRemE] using hremNZ) (by simpa [rZero] using hm2_15) hBRun
-      have hStop := RunsB.whileNZ_stop (ODef := ODef) (O := O) (m := m2) hLoopInst (by simpa [rRemE] using hm2_4)
+      have hIter := RunsB.whileNZ_iter hLoopInst (reg_ne hremNZ) (reg_eq hm2_15) hBRun
+      have hStop := RunsB.whileNZ_stop (ODef := ODef) (O := O) (m := m2) hLoopInst (reg_eq hm2_4)
       refine ⟨t0 + (1 + dt + 1) + 1, m2, ?_, hm2Seq, hm2Cl, (hrun0.trans hIter).trans hStop,
         hm2_0, hm2_2, hm2_14, hm2_15, fun _ => ⟨hm2_7, hm2V⟩, fun hno => absurd hexE hno⟩
       calc t0 + (1 + dt + 1) + 1 ≤ e0 * (D + 2) + (1 + D + 1) + 1 :=
-            add_le_add (add_le_add ht0 (add_le_add (add_le_add (le_refl 1) hdt) (le_refl 1))) (le_refl 1)
-        _ = (e0 + 1) * (D + 2) + 1 := by ring
-        _ ≤ (s + 1) * (D + 2) + 1 := add_le_add (Arithmetic.mul_le_mul_right (add_le_add he0s (le_refl 1))) (le_refl 1)
+            add_le_r (add_le_add ht0 (add_le_r (add_le_l hdt)))
+        _ = (e0 + 1) * (D + 2) + 1 := by rw [add_one_mul_step]
+        _ ≤ (s + 1) * (D + 2) + 1 := add_le_r (Arithmetic.mul_le_mul_right (add_le_r he0s))
     · have hnoLt : ∀ i < s + 1, ¬InnerFound ODef O (vCode : V) x s i := fun i hi hf =>
         hexE ⟨i, Arithmetic.lt_succ_iff_le.mp hi, hf⟩
       obtain ⟨tL, m2, htL, hrunL, hm2Seq, hm2Cl, hm2_0, hm2_2, _, hm2_4, hm2_7, hm2_14, hm2_15⟩ :=
         hRunInner (s + 1) (le_refl _) hnoLt
       have hremZ : memRead m2 4 = 0 := (add_left_inj (s + 1)).mp (by simpa using hm2_4)
-      have hStop := RunsB.whileNZ_stop (ODef := ODef) (O := O) (m := m2) hLoopInst (by simpa [rRemE] using hremZ)
-      exact ⟨tL + 1, m2, add_le_add htL (le_refl 1), hm2Seq, hm2Cl, hrunL.trans hStop,
+      have hStop := RunsB.whileNZ_stop (ODef := ODef) (O := O) (m := m2) hLoopInst (reg_eq hremZ)
+      exact ⟨tL + 1, m2, add_le_r htL, hm2Seq, hm2Cl, hrunL.trans hStop,
         hm2_0, hm2_2, hm2_14, hm2_15, fun h => absurd h hexE, fun _ => hm2_7⟩
   obtain ⟨tL, m2, htL, hm2Seq, hm2Cl, hLoopRun, hm2_0, hm2_2, hm2_14, hm2_15, hm2Yes, hm2No⟩ := hAfterLoop
   -- Step 3: fallback `ifNZ rFound (seqB [mkUnpair rY rTmp0 rS] (verifyAndMark vCode))`
@@ -4004,7 +3990,7 @@ private theorem uStageBody_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V
       refine ⟨1, m2, by
           calc (1 : V) ≤ 25 := by norm_num
             _ ≤ 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 25 := le_add_self,
-        hm2Seq, hm2Cl, RunsB.ifNZ_false hFallInst (by simpa [rFound] using hm2_7),
+        hm2Seq, hm2Cl, RunsB.ifNZ_false hFallInst (reg_eq hm2_7),
         hm2_0, hm2_2, hm2_14, hm2_15, fun _ => ⟨hm2_7, hm2V⟩, fun hnot => absurd (Or.inl hexE) hnot⟩
     · have hm2_7 : memRead m2 7 = 1 := hm2No hexE
       have hFBInst := installedAt_ifZero_F hFallInst
@@ -4014,8 +4000,8 @@ private theorem uStageBody_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V
       obtain ⟨u1, hu1Eq, hu1Seq, hu1_1, hu1Pres⟩ := memWrite_step hm2Seq 1 (π₁ s)
       obtain ⟨m2a, hm2aEqW, hm2aSeq, _, hm2aPres⟩ := memWrite_step hu1Seq 5 (π₂ s)
       have hUnpEq : execLine O [mkUnpair rY rTmp0 rS] m2 = m2a := by
-        rw [execLine_cons, execInstrLine_unpair, show (rY : V) = 1 by norm_num,
-          show (rTmp0 : V) = 5 by norm_num, show (rS : V) = 2 by norm_num, hm2_2, hu1Eq, hm2aEqW, execLine_nil]
+        rw [execLine_cons, execInstrLine_unpair, Nat.cast_one,
+          Nat.cast_ofNat, Nat.cast_ofNat, hm2_2, hu1Eq, hm2aEqW, execLine_nil]
       rw [hUnpEq] at hUnpRun
       have hm2aPresNe : ∀ a : V, a ≠ 1 → a ≠ 5 → memRead m2a a = memRead m2 a := fun a h1' h5 => by
         rw [hm2aPres a h5, hu1Pres a h1']
@@ -4026,14 +4012,14 @@ private theorem uStageBody_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V
       have hm2a_14 : memRead m2a 14 = 1 := by rw [hm2aPresNe 14 (by norm_num) (by norm_num)]; exact hm2_14
       have hm2a_15 : memRead m2a 15 = 0 := by rw [hm2aPresNe 15 (by norm_num) (by norm_num)]; exact hm2_15
       have hm2aClean : CleanAbove 32 m2a := fun a ha => by
-        rw [hm2aPresNe a (ne_of_gt (lt_of_lt_of_le (by norm_num : (1 : V) < 32) ha))
-          (ne_of_gt (lt_of_lt_of_le (by norm_num : (5 : V) < 32) ha))]; exact hm2Cl a ha
+        rw [hm2aPresNe a (gt_ne (by norm_num) ha)
+          (gt_ne (by norm_num) ha)]; exact hm2Cl a ha
       obtain ⟨tV, m3, htV, hm3Seq, hm3Cl, hVerRun, hm3_0, hm3_1, hm3_2, _, hm3_14, hm3_15, hm3Yes, hm3No⟩ :=
         verifyAndMark_execV (ODef := ODef) (O := O) hVerInst hm2aSeq hm2aClean hm2a_14 hm2a_15
       rw [hm2a_2] at htV hm3_2; rw [hm2a_0] at hm3_0; rw [hm2a_1] at hm3_1
       rw [hm2a_0, hm2a_1, hm2a_2] at hm3Yes; rw [hm2a_0, hm2a_1, hm2a_2, hm2a_7] at hm3No
       have hFBRun := RunsB.comp (by simpa only [List.length_singleton, Nat.cast_one] using hUnpRun) hVerRun
-      have hFRun := RunsB.ifNZ_true hFallInst (by simp [rFound, hm2_7]) (by simpa [rZero] using hm3_15) hFBRun
+      have hFRun := RunsB.ifNZ_true hFallInst (by simp [rFound, hm2_7]) (reg_eq hm3_15) hFBRun
       refine ⟨1 + (1 + tV) + 1, m3, ?_, hm3Seq, hm3Cl, hFRun, hm3_0, hm3_2, hm3_14, hm3_15,
         fun hsf => by
           rcases hsf with h1' | h2'
@@ -4041,20 +4027,20 @@ private theorem uStageBody_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V
           · exact ⟨(hm3Yes h2').1, by rw [hm3_1]; exact h2'⟩,
         fun hnsf => (hm3No fun h2' => hnsf (Or.inr h2')).1⟩
       calc (1 : V) + (1 + tV) + 1 ≤ 1 + (1 + (100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 20)) + 1 :=
-            add_le_add (add_le_add (le_refl 1) (add_le_add (le_refl 1) htV)) (le_refl 1)
-        _ = 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 23 := by ring
-        _ ≤ 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 25 := add_le_add (le_refl _) (by norm_num)
+            add_le_r (add_le_l (add_le_l htV))
+        _ = 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 23 := by rw [add_left_comm 1 _ 20, add_left_comm 1 (100 * _ * _), add_assoc (100 * _ * _)]; norm_num
+        _ ≤ 100 * ((vCode : V) + s + 1) * ((vCode : V) + s + 1) + 25 := add_le_l (by norm_num)
   obtain ⟨tF, m3, htF, hm3Seq, hm3Cl, hFallRun, hm3_0, hm3_2, hm3_14, hm3_15, hm3Yes, hm3No⟩ := hAfterFall
   -- Step 4: `[mkAdd rS rS rOne]`
   have hIncRun := RunsB.straight (ODef := ODef) (O := O) [mkAdd rS rS rOne] hIncInst (by decide) m3
   obtain ⟨m4, hm4EqW, hm4Seq, hm4_2, hm4Pres⟩ := memWrite_step hm3Seq 2 (s + 1)
   have hIncEq : execLine O [mkAdd rS rS rOne] m3 = m4 := by
-    rw [execLine_cons, execInstrLine_add, show (rS : V) = 2 by norm_num, show (rOne : V) = 14 by norm_num,
+    rw [execLine_cons, execInstrLine_add, Nat.cast_ofNat, Nat.cast_ofNat,
       hm3_2, hm3_14, hm4EqW, execLine_nil]
   rw [hIncEq] at hIncRun
   have hTot := RunsB.comp hPreRun (RunsB.comp hLoopRun (RunsB.comp hFallRun hIncRun))
   refine ⟨(preL.length : V) + (tL + (tF + 1)), m4, ?_, hm4Seq,
-    fun a ha => by rw [hm4Pres a (ne_of_gt (lt_of_lt_of_le (by norm_num : (2 : V) < 32) ha))]; exact hm3Cl a ha,
+    fun a ha => by rw [hm4Pres a (gt_ne (by norm_num) ha)]; exact hm3Cl a ha,
     by simpa only [uStageBody, preL, List.length_singleton, Nat.cast_one, seqB_length, Nat.add_assoc] using hTot,
     by rw [hm4Pres 0 (by norm_num)]; exact hm3_0, hm4_2,
     by rw [hm4Pres 14 (by norm_num)]; exact hm3_14,
@@ -4074,14 +4060,10 @@ private def uOuterInvDef : ArithmeticSemisentence 3 :=
 
 private theorem stageBound_mono (vCode : V) {a b : V} (h : a ≤ b) : stageBound vCode a ≤ stageBound vCode b := by
   unfold stageBound
-  have h1 : a + 2 ≤ b + 2 := add_le_add h (le_refl 2)
-  have h2 : vCode + a + 2 ≤ vCode + b + 2 := add_le_add (add_le_add (le_refl vCode) h) (le_refl 2)
-  calc 650 * (a + 2) * (vCode + a + 2) * (vCode + a + 2)
-      = 650 * ((a + 2) * ((vCode + a + 2) * (vCode + a + 2))) := by ring
-    _ ≤ 650 * ((b + 2) * ((vCode + b + 2) * (vCode + b + 2))) :=
-        Arithmetic.mul_le_mul_left (_root_.mul_le_mul h1
-          (_root_.mul_le_mul h2 h2 (Arithmetic.zero_le _) (Arithmetic.zero_le _)) (Arithmetic.zero_le _) (Arithmetic.zero_le _))
-    _ = 650 * (b + 2) * (vCode + b + 2) * (vCode + b + 2) := by ring
+  have h1 : a + 2 ≤ b + 2 := add_le_r h
+  have h2 : vCode + a + 2 ≤ vCode + b + 2 := add_le_r (add_le_l h)
+  simp only [mul_assoc]
+  exact Arithmetic.mul_le_mul_left (mul_le_mul_v h1 (mul_le_mul_v h2 h2))
 
 private theorem uTFNP_prefix_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     (vCode : Nat) (x N : V) (hNo : ∀ i < N, ¬StageFound ODef O (vCode : V) x i) :
@@ -4103,27 +4085,23 @@ private theorem uTFNP_prefix_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V →
   obtain ⟨m1, hm1EqW, hm1Seq, hm1_7, hm1Pres⟩ := memWrite_step hp3Seq 7 1
   have hPreEq : execLine O preL (initMem x 0) = m1 := by
     rw [show preL = [mkConst rZero 0, mkConst rOne 1, mkConst rS 0, mkConst rFound 1] from rfl,
-      execLine_cons, execInstrLine_const, show (rZero : V) = 15 by norm_num, Nat.cast_zero, hp1Eq,
-      execLine_cons, execInstrLine_const, show (rOne : V) = 14 by norm_num, Nat.cast_one, hp2Eq,
-      execLine_cons, execInstrLine_const, show (rS : V) = 2 by norm_num, Nat.cast_zero, hp3Eq,
-      execLine_cons, execInstrLine_const, show (rFound : V) = 7 by norm_num, Nat.cast_one, hm1EqW, execLine_nil]
+      execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_zero, hp1Eq,
+      execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_one, hp2Eq,
+      execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_zero, hp3Eq,
+      execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_one, hm1EqW, execLine_nil]
   rw [hPreEq] at hPreRun
   have hm1PresNe : ∀ a : V, a ≠ 15 → a ≠ 14 → a ≠ 2 → a ≠ 7 → memRead m1 a = memRead (initMem x 0) a := fun a h15 h14 h2 h7 => by
     rw [hm1Pres a h7, hp3Pres a h2, hp2Pres a h14, hp1Pres a h15]
   have hm1Clean : CleanAbove 32 m1 := fun a ha => by
-    rw [hm1PresNe a (ne_of_gt (lt_of_lt_of_le (by norm_num : (15 : V) < 32) ha))
-      (ne_of_gt (lt_of_lt_of_le (by norm_num : (14 : V) < 32) ha))
-      (ne_of_gt (lt_of_lt_of_le (by norm_num : (2 : V) < 32) ha))
-      (ne_of_gt (lt_of_lt_of_le (by norm_num : (7 : V) < 32) ha))]; exact cleanAbove_initMem x 0 a ha
+    rw [hm1PresNe a (gt_ne (by norm_num) ha)
+      (gt_ne (by norm_num) ha)
+      (gt_ne (by norm_num) ha)
+      (gt_ne (by norm_num) ha)]; exact cleanAbove_initMem x 0 a ha
   let Inv : V → V → Prop := fun k mk =>
     Seq mk ∧ CleanAbove 32 mk ∧ memRead mk 0 = x ∧ memRead mk 2 = k ∧
     memRead mk 7 = 1 ∧ memRead mk 14 = 1 ∧ memRead mk 15 = 0
   have hInvDef : ∀ k mk : V, Inv k mk ↔ uOuterInvDef.Evalb ![k, mk, x] := fun k mk => by
-    simp [uOuterInvDef, Inv, numeral_eq_natCast]
-    intro _ _
-    constructor
-    · rintro ⟨h0, h2, h7, h14, h15⟩; exact ⟨h0.symm, h2.symm, h7.symm, h14.symm, h15.symm⟩
-    · rintro ⟨h0, h2, h7, h14, h15⟩; exact ⟨h0.symm, h2.symm, h7.symm, h14.symm, h15.symm⟩
+    evalb_simp [uOuterInvDef, Inv, cleanAboveDef_eval, eq_comm]
   have hInv0 : Inv 0 m1 := ⟨hm1Seq, hm1Clean,
     by rw [hm1PresNe 0 (by norm_num) (by norm_num) (by norm_num) (by norm_num)]; exact hm0_0,
     by rw [hm1Pres 2 (by norm_num)]; exact hp3_2, hm1_7,
@@ -4143,7 +4121,7 @@ private theorem uTFNP_prefix_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V →
     simpa only [Nat.cast_zero, Nat.zero_add, hl4] using hPreRun
   have hLoopRun' : RunsB ODef O (uTFNPCode vCode : V) (4 : V) (4 : V) m1 mN tL := by
     simpa only [preL, Nat.zero_add, hl4] using hLoopRun
-  exact ⟨4 + tL, mN, add_le_add (le_refl 4) htL, add_le_add (le_refl 4) hNle, hmNSeq, hmNCl,
+  exact ⟨4 + tL, mN, add_le_l htL, add_le_l hNle, hmNSeq, hmNCl,
     hPreRun'.trans hLoopRun', hmN0, hmN2, hmN7, hmN14, hmN15⟩
 
 end
@@ -4156,6 +4134,7 @@ theorem uTFNP_halts_at_least_stageV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V �
     ∃ t ≤ 660 * power ((vCode : V) + s₀ + 2) 4, ∃ y : V,
       evalRAM2V ODef O (uTFNPCode vCode : V) x 0 t = y + 1 ∧
       evalRAM2V ODef O (vCode : V) x y s₀ = 2 := by
+  fast_pa V
   have hInst : InstalledAt (uTFNPCode vCode : V) 0 (uTFNPProg vCode) := installedAt_self (uTFNPProg vCode)
   have hR1 := installedAt_seqB_right hInst
   have hLoopInst := installedAt_seqB_left hR1
@@ -4167,8 +4146,8 @@ theorem uTFNP_halts_at_least_stageV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V �
     uStageBody_execV (ODef := ODef) (O := O) hBodyInst hm0Seq hm0Cl hm0_14 hm0_15 hm0_7
   rw [hm0_2] at hdt; rw [hm0_0, hm0_2] at hBYes
   obtain ⟨hm1_7, hm1V⟩ := hBYes hF
-  have hIter := RunsB.whileNZ_iter hLoopInst (by simp [rFound, hm0_7]) (by simpa [rZero] using hm1_15) hBRun
-  have hStop := RunsB.whileNZ_stop (ODef := ODef) (O := O) (m := m1) hLoopInst (by simpa [rFound] using hm1_7)
+  have hIter := RunsB.whileNZ_iter hLoopInst (by simp [rFound, hm0_7]) (reg_eq hm1_15) hBRun
+  have hStop := RunsB.whileNZ_stop (ODef := ODef) (O := O) (m := m1) hLoopInst (reg_eq hm1_7)
   have hMovInst : InstalledAt (uTFNPCode vCode : V) (4 + (whileNZ rFound (uStageBody vCode)).length) [mkMov rX rY] := by
     refine ⟨?_, fun i hi => ?_⟩
     · have ht1 := hTailInst.1
@@ -4185,8 +4164,8 @@ theorem uTFNP_halts_at_least_stageV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V �
   have hMovRun := RunsB.straight (ODef := ODef) (O := O) [mkMov rX rY] hMovInst (by decide) m1
   obtain ⟨m2, hm2EqW, _, hm2_0, _⟩ := memWrite_step hm1Seq 0 (memRead m1 1)
   have hMovEq : execLine O [mkMov rX rY] m1 = m2 := by
-    rw [execLine_cons, execInstrLine_mov O rX rY hm1_15, show (rX : V) = 0 by norm_num,
-      show (rY : V) = 1 by norm_num, hm2EqW, execLine_nil]
+    rw [execLine_cons, execInstrLine_mov O rX rY hm1_15, Nat.cast_zero,
+      Nat.cast_one, hm2EqW, execLine_nil]
   rw [hMovEq] at hMovRun
   have hIter' : RunsB ODef O (uTFNPCode vCode : V) (4 : V) (4 : V) m0 m1 (1 + dt + 1) := by
     simpa [Nat.zero_add] using hIter
@@ -4217,31 +4196,37 @@ theorem uTFNP_halts_at_least_stageV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V �
   set W := (vCode : V) + s₀ + 2
   have hW2 : (2 : V) ≤ W := le_add_self
   have hS2W : s₀ + 2 ≤ W := by rw [show W = (vCode : V) + (s₀ + 2) from add_assoc _ _ _]; exact le_add_self
-  have hS1W : s₀ + 1 ≤ W := le_trans (add_le_add (le_refl s₀) (by norm_num)) hS2W
+  have hS1W : s₀ + 1 ≤ W := le_trans (add_le_l (by norm_num)) hS2W
   have hSB : stageBound (vCode : V) s₀ ≤ 650 * (W * W * W) := by
     unfold stageBound
     simpa only [mul_assoc] using Arithmetic.mul_le_mul_left (Arithmetic.mul_le_mul_right hS2W : (s₀ + 2) * (W * W) ≤ W * (W * W))
   have hW3 : (8 : V) ≤ W * W * W := by
-    have h4 : (4 : V) ≤ W * W := by simpa [show (2 : V) * 2 = 4 by norm_num] using _root_.mul_le_mul hW2 hW2 (Arithmetic.zero_le _) (Arithmetic.zero_le _)
+    have h4 : (4 : V) ≤ W * W := by simpa [show (2 : V) * 2 = 4 by norm_num] using mul_le_mul_v hW2 hW2
     calc (8 : V) = 4 * 2 := by norm_num
-      _ ≤ (W * W) * W := _root_.mul_le_mul h4 hW2 (Arithmetic.zero_le _) (Arithmetic.zero_le _)
+      _ ≤ (W * W) * W := mul_le_mul_v h4 hW2
   have hW4 : (16 : V) ≤ W * W * W * W :=
-    le_trans (by norm_num : (16 : V) ≤ 8 * 2) (_root_.mul_le_mul hW3 hW2 (Arithmetic.zero_le _) (Arithmetic.zero_le _))
+    le_trans (by norm_num : (16 : V) ≤ 8 * 2) (mul_le_mul_v hW3 hW2)
   rw [power_four W]
   calc T ≤ (4 + s₀ * (stageBound (vCode : V) s₀ + 2)) + (1 + stageBound (vCode : V) s₀ + 1) + 1 + 1 :=
-        add_le_add (add_le_add (add_le_add ht0 (add_le_add (add_le_add (le_refl 1) hdt) (le_refl 1))) (le_refl 1)) (le_refl 1)
-    _ = (s₀ + 1) * (stageBound (vCode : V) s₀ + 2) + 6 := by ring
+        add_le_r (add_le_r (add_le_add ht0 (add_le_r (add_le_l hdt))))
+    _ = (s₀ + 1) * (stageBound (vCode : V) s₀ + 2) + 6 := by
+        rw [add_assoc 4, add_one_mul_step, add_comm 4, add_assoc, add_assoc]; norm_num
     _ ≤ W * (650 * (W * W * W) + 2) + 6 :=
-        add_le_add (_root_.mul_le_mul hS1W (add_le_add hSB (le_refl 2)) (Arithmetic.zero_le _) (Arithmetic.zero_le _)) (le_refl 6)
+        add_le_r (mul_le_mul_v hS1W (add_le_r hSB))
     _ ≤ W * (650 * (W * W * W) + W * W * W) + 9 * (W * W * W * W) :=
-        add_le_add (Arithmetic.mul_le_mul_left (add_le_add (le_refl _) (le_trans (by norm_num) hW3)))
+        add_le_add (Arithmetic.mul_le_mul_left (add_le_l (le_trans (by norm_num) hW3)))
           (le_trans (by norm_num : (6 : V) ≤ 9 * 16) (Arithmetic.mul_le_mul_left hW4))
-    _ = 660 * (W * W * W * W) := by ring
+    _ = 660 * (W * W * W * W) := by
+        have h1 : W * (650 * (W * W * W) + W * W * W) + 9 * (W * W * W * W) =
+            650 * (W * W * W * W) + 1 * (W * W * W * W) + 9 * (W * W * W * W) := by
+          rw [mul_add, mul_left_comm W 650, mul_comm W (W * W * W), one_mul]
+        rw [h1, ← add_mul, ← add_mul]; norm_num
 
 /-- Soundness of `uTFNPCode vCode`: any halting output `y` was accepted by `vCode` at some stage `s ≤ t`. -/
 theorem uTFNP_soundV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     (vCode : Nat) {x t y : V} (h : evalRAM2V ODef O (uTFNPCode vCode : V) x 0 t = y + 1) :
     ∃ s ≤ t, evalRAM2V ODef O (vCode : V) x y s = 2 := by
+  fast_pa V
   have hHaltT : haltedV (uTFNPCode vCode : V) (runRAMV ODef O (uTFNPCode vCode : V) ⟪0, initMem x 0⟫ t) := by
     unfold evalRAM2V at h
     by_contra hnh; simp [hnh] at h
@@ -4251,7 +4236,7 @@ theorem uTFNP_soundV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO 
     obtain ⟨tN, _, _, htNlb, _, _, hRunN, _, _, _, _, _⟩ :=
       uTFNP_prefix_execV (ODef := ODef) (O := O) vCode x t (fun i hi => hno i (le_of_lt hi))
     have htLt : t < tN := lt_of_lt_of_le (by
-      calc t = 0 + t := by ring
+      calc t = 0 + t := (zero_add t).symm
         _ < 4 + t := add_lt_add_left (by norm_num : (0 : V) < 4) t) htNlb
     exact hRunN.2 t htLt hHaltT
   obtain ⟨s₀, hs₀t, hF, hMin⟩ := exists_least_pa (stageFoundDefOf (evalRAM2Def ODef)) ⟪(vCode : V), x⟫
@@ -4312,7 +4297,7 @@ theorem uTFNP_halts_of_solverV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V �
     ⟨s1, le_refl s1, hs1F⟩
   obtain ⟨t, ht, y, hEval, hVer⟩ := uTFNP_halts_at_least_stageV vCode x s₀ hF hMin
   have hmono : power ((vCode : V) + s₀ + 2) 4 ≤ power ((vCode : V) + s1 + 2) 4 :=
-    power_base_mono (add_le_add (add_le_add (le_refl _) hs₀le) (le_refl 2)) 4
+    power_base_mono (add_le_r (add_le_l hs₀le)) 4
   exact ⟨t, ht.trans (Arithmetic.mul_le_mul_left hmono), y, s₀, hEval, hVer⟩
 
 end UniversalTFNP
@@ -4364,7 +4349,7 @@ def tfnpSearchTotalOf (E2 : 𝚺ᴬ₁.Semisentence 5) (vCode cV kV : Nat) : Ari
   “∀ x, ∃ y q, !powerDef.val q ↑kV (x + 1) ∧ !E2.val 2 ↑vCode x y (↑cV * q)”
 
 section AbstractEval
-open scoped FastORing
+open scoped FastORingProp
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
 private theorem tfnpCertPiOf_eval (E2 : 𝚺ᴬ₁.Semisentence 5) (g : V → V → V → V → V)
@@ -4378,7 +4363,7 @@ private theorem tfnpCertPiOf_eval (E2 : 𝚺ᴬ₁.Semisentence 5) (g : V → V 
       ∀ x e c k p q r1 : V, e = program w → c = coefficient w → k = exponent w →
         p = power (x + 1) k → q = power (x + 1) (kV : V) → r1 = g e x 0 (c * p) →
         r1 ≠ 0 ∧ ∀ y r2 : V, r1 = y + 1 → r2 = g (vCode : V) x y ((cV : V) * q) → r2 = 2 := by
-    simp [tfnpCertPiOf, Semiformula.Evalb, hE2, numeral_eq_natCast]
+    evalb_simp [tfnpCertPiOf, hE2]
   rw [hev]
   constructor
   · intro h x
@@ -4398,7 +4383,7 @@ private theorem tfnpRunsWithinPiOf_eval (E2 : 𝚺ᴬ₁.Semisentence 5) (g : V 
     (tfnpRunsWithinPiOf E2).val.Evalb ![k, c, e] ↔ ∀ x : V, g e x 0 (c * power (x + 1) k) ≠ 0 := by
   have hev : (tfnpRunsWithinPiOf E2).val.Evalb ![k, c, e] ↔
       ∀ x p : V, p = power (x + 1) k → (0 : V) ≠ g e x 0 (c * p) := by
-    simp [tfnpRunsWithinPiOf, Semiformula.Evalb, hE2]
+    evalb_simp [tfnpRunsWithinPiOf, hE2]
   rw [hev]
   exact ⟨fun h x h0 => h x _ rfl h0.symm, fun h x _ hp h0 => h x (by rw [← hp]; exact h0.symm)⟩
 
@@ -4411,7 +4396,7 @@ private theorem tfnpPsiPiOf_eval (E2 : 𝚺ᴬ₁.Semisentence 5) (g : V → V �
   have hev : (tfnpPsiPiOf E2 vCode cV kV).val.Evalb ![k, c, e] ↔
       ∀ x p q r1 : V, p = power (x + 1) k → q = power (x + 1) (kV : V) → r1 = g e x 0 (c * p) →
         r1 ≠ 0 ∧ ∀ y r2 : V, r1 = y + 1 → r2 = g (vCode : V) x y ((cV : V) * q) → r2 = 2 := by
-    simp [tfnpPsiPiOf, Semiformula.Evalb, hE2, numeral_eq_natCast]
+    evalb_simp [tfnpPsiPiOf, hE2]
   rw [hev]
   constructor
   · intro h x
@@ -4436,7 +4421,7 @@ private theorem tfnpCorrectOf_eval (E2 : 𝚺ᴬ₁.Semisentence 5) (g : V → V
       ∀ x : V,
         (∃ t y q : V, y + 1 = g e x 0 t ∧ q = power (x + 1) (kV : V) ∧ (2 : V) = g (vCode : V) x y ((cV : V) * q)) ∧
         ∀ t y q r2 : V, y + 1 = g e x 0 t → q = power (x + 1) (kV : V) → r2 = g (vCode : V) x y ((cV : V) * q) → r2 = 2 := by
-    simp [tfnpCorrectOf, Semiformula.Evalb, hE2, numeral_eq_natCast]
+    evalb_simp [tfnpCorrectOf, hE2]
   rw [hev]
   refine forall_congr' fun x => and_congr ?_ ?_
   · constructor
@@ -4453,7 +4438,7 @@ private theorem tfnpVerifierClockedOf_eval (E2 : 𝚺ᴬ₁.Semisentence 5) (g :
       ∀ x y : V, g (vCode : V) x y ((cV : V) * power (x + 1) (kV : V)) ≠ 0 := by
   have hev : (tfnpVerifierClockedOf E2 vCode cV kV).Evalb (M := V) ![] ↔
       ∀ x y q : V, q = power (x + 1) (kV : V) → (0 : V) ≠ g (vCode : V) x y ((cV : V) * q) := by
-    simp [tfnpVerifierClockedOf, Semiformula.Evalb, hE2, numeral_eq_natCast]
+    evalb_simp [tfnpVerifierClockedOf, hE2]
   rw [hev]
   exact ⟨fun h x y h0 => h x y _ rfl h0.symm, fun h x y _ hq h0 => h x y (by rw [← hq]; exact h0.symm)⟩
 
@@ -4464,7 +4449,7 @@ private theorem tfnpSearchTotalOf_eval (E2 : 𝚺ᴬ₁.Semisentence 5) (g : V �
       ∀ x : V, ∃ y : V, g (vCode : V) x y ((cV : V) * power (x + 1) (kV : V)) = 2 := by
   have hev : (tfnpSearchTotalOf E2 vCode cV kV).Evalb (M := V) ![] ↔
       ∀ x : V, ∃ y q : V, q = power (x + 1) (kV : V) ∧ (2 : V) = g (vCode : V) x y ((cV : V) * q) := by
-    simp [tfnpSearchTotalOf, Semiformula.Evalb, hE2, numeral_eq_natCast]
+    evalb_simp [tfnpSearchTotalOf, hE2]
   rw [hev]
   refine forall_congr' fun x => ?_
   exact ⟨fun ⟨y, _, hq, hv⟩ => ⟨y, by rw [← hq, hv]⟩, fun ⟨y, hv⟩ => ⟨y, _, rfl, hv.symm⟩⟩
@@ -4606,6 +4591,8 @@ private theorem verifier_output_eq_of_clocked {V : Type*} [ORingStructure V] [V�
     · have h1 := evalRAM2V_mono ODef O hle hr
       rw [hAcc] at h1; rw [hr, h1]
 
+section
+open scoped FastORingProp
 private theorem levin_clock_bound {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* Peano]
     (vCode cV kV : Nat) (e₀ c₀ k₀ x : V) :
     660 * power ((vCode : V) + (e₀ + c₀ * power (x + 1) k₀ + (cV : V) * power (x + 1) (kV : V)) + 2) 4 ≤
@@ -4620,15 +4607,16 @@ private theorem levin_clock_bound {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ
     have hconst : ((vCode : V) + e₀ + 2) * 1 ≤ ((vCode : V) + e₀ + 2) * power (x + 1) kM :=
       Arithmetic.mul_le_mul_left hp1
     calc (vCode : V) + (e₀ + c₀ * power (x + 1) k₀ + (cV : V) * power (x + 1) (kV : V)) + 2
-        = ((vCode : V) + e₀ + 2) * 1 + c₀ * power (x + 1) k₀ + (cV : V) * power (x + 1) (kV : V) := by ring
+        = ((vCode : V) + e₀ + 2) * 1 + c₀ * power (x + 1) k₀ + (cV : V) * power (x + 1) (kV : V) := by rw [mul_one]; ac_rfl
       _ ≤ ((vCode : V) + e₀ + 2) * power (x + 1) kM + c₀ * power (x + 1) kM + (cV : V) * power (x + 1) kM :=
           add_le_add (add_le_add hconst (Arithmetic.mul_le_mul_left hp0)) (Arithmetic.mul_le_mul_left hpV)
-      _ = A * power (x + 1) kM := by simp only [A]; ring
+      _ = A * power (x + 1) kM := by rw [← add_mul, ← add_mul]; congr 1; dsimp only [A]; ac_rfl
   have hpow := power_base_mono hbase 4
   rw [mul_power, ← power_mul] at hpow
   calc 660 * power ((vCode : V) + (e₀ + c₀ * power (x + 1) k₀ + (cV : V) * power (x + 1) (kV : V)) + 2) 4
       ≤ 660 * (power A 4 * power (x + 1) (kM * 4)) := Arithmetic.mul_le_mul_left hpow
-    _ = (660 * power A 4) * power (x + 1) (kM * 4) := by ring
+    _ = (660 * power A 4) * power (x + 1) (kM * 4) := (mul_assoc _ _ _).symm
+end
 
 /-- Unconditional `Peano` correctness of the Levin universal solver `uTFNPCode vCode` for any
 syntactic `TFNP` specification `(ODef, vCode, cV, kV)` (unrelativized or relativized!). -/
@@ -4841,9 +4829,11 @@ theorem tfnp_q1_iff_uTFNP_clock_extraction (ODef : 𝚺ᴬ₁.Semisentence 3)
     intro x
     obtain ⟨y₀, he₀, hv₀⟩ := hwM x
     obtain ⟨t, ht, y, _, hEval, _⟩ := uTFNP_halts_of_solverV (ODef := ODef) (O := O) vCode he₀ hv₀
+    fast_pa M
     have hCeq : (C : M) = 660 * power ((vCode : M) + (e₀ : M) + (c₀ : M) + (cV : M) + 2) 4 := by
-      rw [power_four]; simp only [C, Nat.pow_succ, Nat.pow_zero]; push_cast; ring
-    have hKeq : (K : M) = ((k₀ : M) + (kV : M)) * 4 := by simp only [K]; push_cast; ring
+      rw [power_four]; simp only [C, Nat.pow_succ, Nat.pow_zero, one_mul, Nat.cast_mul, Nat.cast_add, Nat.cast_ofNat]
+    have hKeq : (K : M) = ((k₀ : M) + (kV : M)) * 4 := by
+      simp only [K, Nat.cast_mul, Nat.cast_add, Nat.cast_ofNat]
     rw [hCeq, hKeq]
     have hmono := evalRAM2V_mono ODef O (ht.trans (levin_clock_bound vCode cV kV (e₀ : M) (c₀ : M) (k₀ : M) x)) hEval
     rw [hmono]; simp
@@ -4902,7 +4892,7 @@ section SwitchedPPPPeano
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* Peano]
 
 section
-open scoped FastORing
+open scoped FastORingProp
 private theorem vPPPPre_execLine {O : V → V → V} (n y : V) :
     ∃ m1, execLine O vPPPPre (initMem n y) = m1 ∧ Seq m1 ∧
       memRead m1 0 = n ∧ memRead m1 1 = y ∧ memRead m1 4 = 1 ∧
@@ -4927,7 +4917,7 @@ private theorem vPPPPre_execLine {O : V → V → V} (n y : V) :
     by rw [hm1Pres 4 (by norm_num), hp3_4], hm1_5,
     by rw [hm1Pres 6 (by norm_num), hp3Pres 6 (by norm_num), hp2_6],
     by rw [hm1Pres 15 (by norm_num), hp3_15]⟩
-  rw [vPPPPre, execLine_cons, execInstrLine_const, show (rZero : V) = 15 by norm_num, Nat.cast_zero, hp1Eq,
+  rw [vPPPPre, execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_zero, hp1Eq,
     execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_one, hp2Eq,
     execLine_cons, execInstrLine_const, Nat.cast_ofNat, Nat.cast_one, hp3Eq,
     execLine_cons, execInstrLine_mov O 5 0 hp3_15, Nat.cast_ofNat, Nat.cast_zero, hp3_0, hm1Eq, execLine_nil]
@@ -4982,19 +4972,18 @@ private theorem vPPPCheck_execLine {O : V → V → V} {m : V} (hm : Seq m) {n y
       hq6Pres 15 (by norm_num), hq5Pres 15 (by norm_num), hq4Pres 15 (by norm_num),
       hq3Pres 15 (by norm_num), hq2_15]
   refine ⟨q12, ?_, hq12Seq, hq12_15, ?_⟩
-  · have s1 : execInstrLine O (mkUnpair 2 3 1) m = q2 := by rw [execInstrLine_unpair, Nat.cast_one, h1, Nat.cast_ofNat, hq1Eq, Nat.cast_ofNat, hq2Eq]
-    have s2 : execInstrLine O (mkAdd 7 2 6) q2 = q3 := by rw [execInstrLine_add, Nat.cast_ofNat, Nat.cast_ofNat, Nat.cast_ofNat, hq2_2, hq2_6, hq3Eq]
-    have s3 : execInstrLine O (mkSub 9 7 3) q3 = q4 := by rw [execInstrLine_sub, Nat.cast_ofNat, Nat.cast_ofNat, Nat.cast_ofNat, hq3_7, hq3_3, hq4Eq]
-    have s4 : execInstrLine O (mkSub 7 3 4) q4 = q5 := by rw [execInstrLine_sub, Nat.cast_ofNat, Nat.cast_ofNat, Nat.cast_ofNat, hq4_3, hq4_4, hq5Eq]
-    have s5 : execInstrLine O (mkAdd 9 9 7) q5 = q6 := by rw [execInstrLine_add, Nat.cast_ofNat, Nat.cast_ofNat, hq5_9, hq5_7, hq6Eq]
-    have s6 : execInstrLine O (mkOracle 7 0 2) q6 = q7 := by rw [execInstrLine_oracle, Nat.cast_ofNat, Nat.cast_zero, Nat.cast_ofNat, hq6_0, hq6_2, hq7Eq]
-    have s7 : execInstrLine O (mkOracle 8 0 3) q7 = q8 := by rw [execInstrLine_oracle, Nat.cast_ofNat, Nat.cast_zero, Nat.cast_ofNat, hq7_0, hq7_3, hq8Eq]
-    have s8 : execInstrLine O (mkSub 5 7 8) q8 = q9 := by rw [execInstrLine_sub, Nat.cast_ofNat, Nat.cast_ofNat, Nat.cast_ofNat, hq8_7, hq8_8, hq9Eq]
-    have s9 : execInstrLine O (mkAdd 9 9 5) q9 = q10 := by rw [execInstrLine_add, Nat.cast_ofNat, Nat.cast_ofNat, hq9_9, hq9_5, hq10Eq]
-    have s10 : execInstrLine O (mkSub 5 8 7) q10 = q11 := by rw [execInstrLine_sub, Nat.cast_ofNat, Nat.cast_ofNat, Nat.cast_ofNat, hq10_8, hq10_7, hq11Eq]
-    have s11 : execInstrLine O (mkAdd 9 9 5) q11 = q12 := by rw [execInstrLine_add, Nat.cast_ofNat, Nat.cast_ofNat, hq11_9, hq11_5, hq12Eq]
-    rw [vPPPCheck, execLine_cons, s1, execLine_cons, s2, execLine_cons, s3, execLine_cons, s4, execLine_cons, s5,
-      execLine_cons, s6, execLine_cons, s7, execLine_cons, s8, execLine_cons, s9, execLine_cons, s10, execLine_cons, s11, execLine_nil]
+  · rw [vPPPCheck,
+      execLine_cons, execInstrLine_unpair, Nat.cast_one, h1, Nat.cast_ofNat, hq1Eq, Nat.cast_ofNat, hq2Eq,
+      execLine_cons, execInstrLine_add, Nat.cast_ofNat, Nat.cast_ofNat, Nat.cast_ofNat, hq2_2, hq2_6, hq3Eq,
+      execLine_cons, execInstrLine_sub, Nat.cast_ofNat, Nat.cast_ofNat, Nat.cast_ofNat, hq3_7, hq3_3, hq4Eq,
+      execLine_cons, execInstrLine_sub, Nat.cast_ofNat, Nat.cast_ofNat, Nat.cast_ofNat, hq4_3, hq4_4, hq5Eq,
+      execLine_cons, execInstrLine_add, Nat.cast_ofNat, Nat.cast_ofNat, hq5_9, hq5_7, hq6Eq,
+      execLine_cons, execInstrLine_oracle, Nat.cast_ofNat, Nat.cast_zero, Nat.cast_ofNat, hq6_0, hq6_2, hq7Eq,
+      execLine_cons, execInstrLine_oracle, Nat.cast_ofNat, Nat.cast_zero, Nat.cast_ofNat, hq7_0, hq7_3, hq8Eq,
+      execLine_cons, execInstrLine_sub, Nat.cast_ofNat, Nat.cast_ofNat, Nat.cast_ofNat, hq8_7, hq8_8, hq9Eq,
+      execLine_cons, execInstrLine_add, Nat.cast_ofNat, Nat.cast_ofNat, hq9_9, hq9_5, hq10Eq,
+      execLine_cons, execInstrLine_sub, Nat.cast_ofNat, Nat.cast_ofNat, Nat.cast_ofNat, hq10_8, hq10_7, hq11Eq,
+      execLine_cons, execInstrLine_add, Nat.cast_ofNat, Nat.cast_ofNat, hq11_9, hq11_5, hq12Eq, execLine_nil]
   · rw [hq12_9]
     simp only [add_eq_zero, sub_eq_zero_iff, ← lt_iff_succ_le]
     exact ⟨fun ⟨⟨⟨huv, hvP⟩, hle1⟩, hle2⟩ => ⟨huv, hvP, le_antisymm hle1 hle2⟩,
@@ -5009,6 +4998,7 @@ theorem vProgPPP_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [h
     evalRAM2V ODef O (vCodePPP : V) n y ((25 : V) * power (n + 1) 1) ≠ 0 ∧
     (evalRAM2V ODef O (vCodePPP : V) n y ((25 : V) * power (n + 1) 1) = 2 ↔
       π₁ y < π₂ y ∧ π₂ y ≤ power 2 n ∧ O n (π₁ y) = O n (π₂ y)) := by
+  fast_pa V
   have hInst : InstalledAt (vCodePPP : V) 0 vProgPPP := installedAt_self vProgPPP
   have hPreInst := installedAt_seqB_left hInst
   have hR1 := installedAt_seqB_right hInst
@@ -5025,11 +5015,7 @@ theorem vProgPPP_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [h
     Seq mk ∧ memRead mk 0 = n ∧ memRead mk 1 = y ∧ memRead mk 4 = power 2 k ∧
     memRead mk 5 + k = n ∧ memRead mk 6 = 1 ∧ memRead mk 15 = 0
   have hInvDef : ∀ k mk : V, Inv k mk ↔ vPPPDblInvDef.Evalb ![k, mk, ⟪n, y⟫] := fun k mk => by
-    simp [vPPPDblInvDef, Inv, numeral_eq_natCast]
-    intro _
-    constructor
-    · rintro ⟨h0, h1, h4, h5, h6, h15⟩; exact ⟨h0.symm, h1.symm, h4.symm, h5, h6.symm, h15.symm⟩
-    · rintro ⟨h0, h1, h4, h5, h6, h15⟩; exact ⟨h0.symm, h1.symm, h4.symm, h5, h6.symm, h15.symm⟩
+    evalb_simp [vPPPDblInvDef, Inv, eq_comm]
   have hInv0 : Inv 0 m1 := ⟨hm1Seq, hm1_0, hm1_1, by simpa using hm1_4, by rw [hm1_5, add_zero], hm1_6, hm1_15⟩
   have hBodyInst := installedAt_whileNZ_body hLoopInst
   obtain ⟨tL, m2, htL, _, hLRun0, hm2Seq, hm2_0, hm2_1, hm2_4, hm2_5, hm2_6, hm2_15⟩ :=
@@ -5054,10 +5040,8 @@ theorem vProgPPP_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [h
           by simpa [rZero] using hmk'15, hBRun, hmk'Seq,
           by rw [hmk'Pres 0 (by norm_num), hq1Pres 0 (by norm_num), hmk0],
           by rw [hmk'Pres 1 (by norm_num), hq1Pres 1 (by norm_num), hmk1],
-          by rw [hmk'Pres 4 (by norm_num), hq1_4, power_succ]; ring,
-          by rw [hmk'5]; calc (memRead mk 5 - 1) + (i + 1) = ((memRead mk 5 - 1) + 1) + i := by ring
-            _ = memRead mk 5 + i := by rw [← h5sub]
-            _ = n := hmk5,
+          by rw [hmk'Pres 4 (by norm_num), hq1_4, power_succ, mul_two],
+          by rw [hmk'5, add_succ_swap, ← h5sub]; exact hmk5,
           by rw [hmk'Pres 6 (by norm_num), hq1_6], hmk'15⟩)
   have hm2_5z : memRead m2 5 = 0 := (add_left_inj n).mp (by simpa using hm2_5)
   have hLRun := hLRun0.trans (RunsB.whileNZ_stop (ODef := ODef) (O := O) (m := m2) hLoopInst (by simpa using hm2_5z))
@@ -5129,10 +5113,10 @@ theorem vProgPPP_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [h
     rw [hp1]; dsimp only [tTot]; rw [hlen1, hlen2]
     calc (4 : V) + ((tL + 1) + (11 + tI))
         ≤ 4 + (((n * (2 + 2)) + 1) + (11 + 3)) :=
-          add_le_add (le_refl 4) (add_le_add (add_le_add htL (le_refl 1)) (add_le_add (le_refl 11) htI))
-      _ = 4 * n + 19 := by ring
-      _ ≤ 4 * n + 19 + (21 * n + 6) := le_self_add
-      _ = 25 * (n + 1) := by ring
+          add_le_l (add_le_add (add_le_r htL) (add_le_l htI))
+      _ = 4 * n + 19 := by rw [show (2 : V) + 2 = 4 by norm_num, mul_comm n 4, add_left_comm 4]; simp only [add_assoc]; norm_num
+      _ ≤ 25 * n + 25 := add_le_add (Arithmetic.mul_le_mul_right (by norm_num)) (by norm_num)
+      _ = 25 * (n + 1) := by rw [mul_add, mul_one]
   have hevTot : evalRAM2V ODef O (vCodePPP : V) n y tTot = memRead m4 0 + 1 := by
     classical
     unfold evalRAM2V; simp [tTot, hRunAt, hHaltAt]
@@ -5177,10 +5161,9 @@ private theorem cntLtDef_eval_vec (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → 
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (v : Fin 4 → V) :
     (cntLtDef ODef).val.Eval v Empty.elim ↔ v 0 = cntLtV ODef O (v 1) (v 2) (v 3) := by
   have h := (cntLtConstruction ODef O).result_defined_iff ![v 0, v 1, v 2, v 3]
-  have hv : ![v 0, v 1, v 2, v 3] = v := funext fun j => by
-    match j with | 0 => rfl | 1 => rfl | 2 => rfl | 3 => rfl
-  have hv2 : (fun x : Fin 2 => v x.succ.succ) = ![v 2, v 3] := funext fun j => by
-    match j with | 0 => rfl | 1 => rfl
+  have hv : ![v 0, v 1, v 2, v 3] = v := (Matrix.fun_eq_vec_four v).symm
+  have hv2 : (fun x : Fin 2 => v x.succ.succ) = ![v 2, v 3] :=
+    funext fun j => j.cases rfl fun j => j.cases rfl fun j => Fin.elim0 j
   rw [hv] at h; simpa [cntLtDef, cntLtV, Semiformula.Evalb, hv2] using h
 
 @[simp] private theorem cntLtV_zero (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
@@ -5210,12 +5193,12 @@ private def cntLeKFormula (C : 𝚺ᴬ₁.Semisentence 4) : ArithmeticSemisenten
 theorem pigeonhole_pa {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {n m : V} (hBnd : ∀ u ≤ m, O n u < m) :
     ∃ u v : V, u < v ∧ v ≤ m ∧ O n u = O n v := by
-  classical
+  fast_pa V; classical
   have hC := cntLtDef_eval_vec ODef O
   have hAllLt : ∀ b : V, (∀ u < b, O n u < m) → cntLtV ODef O b n m = b := fun b => by
     refine pa_ind_param (cntAllLtFormula ODef (cntLtDef ODef)) ![n, m]
       (fun b => (∀ u < b, O n u < m) → cntLtV ODef O b n m = b)
-      (fun b => by simp [cntAllLtFormula, Semiformula.Evalb, hO.iff, hC, eq_comm]) ?_ ?_ b
+      (fun b => by evalb_simp [cntAllLtFormula, hO.iff, hC, eq_comm]) ?_ ?_ b
     · intro _; exact cntLtV_zero ODef O n m
     · intro b ih hlt
       have hblt : O n b < m := hlt b (lt_add_one b)
@@ -5224,7 +5207,7 @@ theorem pigeonhole_pa {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO
   have hKZero : ∀ b : V, cntLtV ODef O b n 0 = 0 := fun b => by
     refine pa_ind_param (cntKZeroFormula (cntLtDef ODef)) ![n]
       (fun b => cntLtV ODef O b n 0 = 0)
-      (fun b => by simp [cntKZeroFormula, Semiformula.Evalb, hC, eq_comm])
+      (fun b => by evalb_simp [cntKZeroFormula, hC, eq_comm])
       (cntLtV_zero ODef O n 0)
       (fun b ih => by
         have hnz : ¬(O n b < 0) := not_lt_of_ge (Arithmetic.zero_le _)
@@ -5236,7 +5219,7 @@ theorem pigeonhole_pa {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO
       (fun b => (∀ u < b, ∀ w < b, O n u = O n w → u = w) →
         cntLtV ODef O b n (k + 1) ≤ cntLtV ODef O b n k + 1 ∧
         ((∀ u < b, O n u ≠ k) → cntLtV ODef O b n (k + 1) = cntLtV ODef O b n k))
-      (fun b => by simp [cntKSuccFormula, Semiformula.Evalb, hO.iff, hC, eq_comm])
+      (fun b => by evalb_simp [cntKSuccFormula, hO.iff, hC, eq_comm])
       (fun _ => ⟨by simp, fun _ => by simp⟩) (fun b ih hInj => by
         have hInjB : ∀ u < b, ∀ w < b, O n u = O n w → u = w := fun u hu w hw =>
           hInj u (lt_trans hu (lt_add_one b)) w (lt_trans hw (lt_add_one b))
@@ -5254,7 +5237,7 @@ theorem pigeonhole_pa {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO
           by_cases hlt : O n b < k
           · have hlt1 : O n b < k + 1 := hiff.mpr hlt
             simp only [cntLtV_succ, hlt1, hlt, ↓reduceIte]
-            exact ⟨add_le_add ihLe (le_refl 1), fun hne => by
+            exact ⟨add_le_r ihLe, fun hne => by
               rw [ihEq fun u hu => hne u (lt_trans hu (lt_add_one b))]⟩
           · have hnlt1 : ¬(O n b < k + 1) := mt hiff.mp hlt
             simp only [cntLtV_succ, hnlt1, hlt, ↓reduceIte]
@@ -5268,9 +5251,9 @@ theorem pigeonhole_pa {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO
   have hLeK : ∀ k : V, cntLtV ODef O (m + 1) n k ≤ k := fun k => by
     refine pa_ind_param (cntLeKFormula (cntLtDef ODef)) ![m + 1, n]
       (fun k => cntLtV ODef O (m + 1) n k ≤ k)
-      (fun k => by simp [cntLeKFormula, Semiformula.Evalb, hC])
+      (fun k => by evalb_simp [cntLeKFormula, hC])
       (by simp [hKZero])
-      (fun k ih => ((hKSucc (m + 1) k hInj).1).trans (add_le_add ih (le_refl 1))) k
+      (fun k ih => ((hKSucc (m + 1) k hInj).1).trans (add_le_r ih)) k
   have hEqM : cntLtV ODef O (m + 1) n m = m + 1 :=
     hAllLt (m + 1) fun u hu => hBnd u (Arithmetic.lt_succ_iff_le.mp hu)
   have hBad : m + 1 ≤ m := hEqM ▸ hLeK m
@@ -5380,12 +5363,15 @@ section SwitchedOracleISigma1
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
 section
-open scoped FastORing
+open scoped FastORingProp
+private theorem lookup1Def_eval_iff (r L u : V) :
+    lookup1Def.val.Evalb ![r, L, u] ↔
+      (∃ i < lh L, znth L i = u ∧ (∀ j < i, znth L j ≠ u) ∧ r = i + 1) ∨
+      ((∀ i < lh L, znth L i ≠ u) ∧ r = 0) := by
+  evalb_simp [lookup1Def, eq_comm]
 private theorem lookup1_exists_unique (L u : V) :
     ∃! r : V, lookup1Def.val.Evalb ![r, L, u] := by
-  have hev : ∀ r : V, lookup1Def.val.Evalb ![r, L, u] ↔
-      (∃ i < lh L, znth L i = u ∧ (∀ j < i, znth L j ≠ u) ∧ r = i + 1) ∨
-      ((∀ i < lh L, znth L i ≠ u) ∧ r = 0) := fun r => by simp [lookup1Def, eq_comm]
+  have hev := fun r => lookup1Def_eval_iff r L u
   have huniq : ∀ r₁ r₂ : V, lookup1Def.val.Evalb ![r₁, L, u] → lookup1Def.val.Evalb ![r₂, L, u] → r₁ = r₂ := by
     intro r₁ r₂ h1 h2; rw [hev] at h1 h2
     rcases h1 with ⟨i₁, hi₁, hu₁, hmin₁, rfl⟩ | ⟨hno₁, rfl⟩
@@ -5404,7 +5390,7 @@ private theorem lookup1_exists_unique (L u : V) :
     refine sigma1_ind_param lookup1ExDef ![L, u]
       (fun k => ∃ r : V, (∃ i < k, znth L i = u ∧ (∀ j < i, znth L j ≠ u) ∧ r = i + 1) ∨
         ((∀ i < k, znth L i ≠ u) ∧ r = 0))
-      (fun k => by simp [lookup1ExDef, eq_comm]) ?_ ?_ n
+      (fun k => by evalb_simp [lookup1ExDef, eq_comm]) ?_ ?_ n
     · exact ⟨0, Or.inr ⟨fun i hi => absurd hi (not_lt_of_ge (Arithmetic.zero_le i)), rfl⟩⟩
     · intro k ih
       rcases ih with ⟨r, ⟨i, hi, hui, hmin, rfl⟩ | ⟨hno, rfl⟩⟩
@@ -5434,7 +5420,7 @@ theorem lookup1V_eq_iff (L u r : V) :
     lookup1V L u = r ↔
       (∃ i < lh L, znth L i = u ∧ (∀ j < i, znth L j ≠ u) ∧ r = i + 1) ∨
       ((∀ i < lh L, znth L i ≠ u) ∧ r = 0) := by
-  rw [eq_comm, ← lookup1Def_eval]; simp [lookup1Def, eq_comm]
+  rw [eq_comm, ← lookup1Def_eval]; exact lookup1Def_eval_iff r L u
 
 attribute [irreducible] lookup1Def
 
@@ -5503,7 +5489,7 @@ noncomputable def insertKeyV (L u : V) : V := by
   classical
   have h1 : insertKeyDef.val.Evalb ![r, L, u] ↔
       (lookup1V L u = 0 ∧ r = L ⁀' u) ∨ (lookup1V L u ≠ 0 ∧ r = L) := by
-    simp [insertKeyDef, eq_comm]
+    fast_is1 V; evalb_simp [insertKeyDef, eq_comm]
   rw [h1]; unfold insertKeyV
   by_cases hz : lookup1V L u = 0 <;> simp [hz]
 
@@ -5563,8 +5549,7 @@ noncomputable def lazyStepV (e n st : V) : V := by
         ⟪stepRAMV (fun _ _ => 0) e cf, L⟫
 
 section
-open scoped FastORing
-open scoped FastORingSimp
+open scoped FastORingProp
 private theorem lazyStepDefOf_eval (Step0Def InsDef LkpDef : 𝚺ᴬ₁.Semisentence 3)
     (hStep0 : 𝚺ᴬ₁-Function₂[V] (stepRAMV (fun _ _ => 0)) via Step0Def)
     (hIns : 𝚺ᴬ₁-Function₂[V] insertKeyV via InsDef)
@@ -5583,7 +5568,7 @@ private theorem lazyStepDefOf_eval (Step0Def InsDef LkpDef : 𝚺ᴬ₁.Semisent
                    insertKeyV (π₂ st) (memRead (π₂ (π₁ st)) (π₂ (π₂ (π₂ (nth e (π₁ (π₁ st)))))))⟫) ∨
             (memRead (π₂ (π₁ st)) (π₁ (π₂ (π₂ (nth e (π₁ (π₁ st)))))) ≠ n ∧
              u = ⟪⟪π₁ (π₁ st) + 1, memWrite (π₂ (π₁ st)) (π₁ (π₂ (nth e (π₁ (π₁ st))))) 0⟫, π₂ st⟫))))) := by
-    simp [lazyStepDefOf, hStep0.iff, hIns.iff, hLkp.iff, numeral_eq_natCast]
+    evalb_simp [lazyStepDefOf, hStep0.iff, hIns.iff, hLkp.iff]
   rw [h1]; unfold lazyStepV; dsimp only
   by_cases hpc : len e ≤ π₁ (π₁ st)
   · simp [hpc, not_lt_of_ge hpc]
@@ -5626,25 +5611,23 @@ theorem lazyStepV_agrees_with_oracle {O : V → V → V} {e n cf L LFinal : V}
   by_cases hpc : len e ≤ π₁ cf
   · simp [hpc]
   · simp only [hpc, ↓reduceIte] at hPre ⊢
+    fast_is1 V
     by_cases hop : π₁ (nth e (π₁ cf)) = 7
     · simp only [hop, ↓reduceIte] at hPre ⊢
-      have h7ne : (7 : V) ≠ 0 ∧ (7 : V) ≠ 1 ∧ (7 : V) ≠ 2 ∧ (7 : V) ≠ 3 ∧ (7 : V) ≠ 4 ∧ (7 : V) ≠ 5 ∧ (7 : V) ≠ 6 := by
-        refine ⟨by norm_num, by norm_num, by norm_num, by norm_num, by norm_num, by norm_num, by norm_num⟩
+      have hins7 : nth e (π₁ cf) = ⟪7, ⟪π₁ (π₂ (nth e (π₁ cf))), ⟪π₁ (π₂ (π₂ (nth e (π₁ cf)))), π₂ (π₂ (π₂ (nth e (π₁ cf))))⟫⟫⟫ := by
+        rw [← hop, pair_unpair, pair_unpair, pair_unpair]
       by_cases hvb : memRead (π₂ cf) (π₁ (π₂ (π₂ (nth e (π₁ cf))))) = n
       · simp only [hvb, ↓reduceIte, pi₁_pair, pi₂_pair] at hPre ⊢
         let vc := memRead (π₂ cf) (π₂ (π₂ (π₂ (nth e (π₁ cf)))))
         have hNZ : lookup1V (insertKeyV L vc) vc ≠ 0 := (insertKeyV_props hND vc).2.2.2
         have hMono : lookup1V LFinal vc = lookup1V (insertKeyV L vc) vc :=
           lookup1V_mono_prefix hPre hNZ
-        unfold execOpV; dsimp only; rw [hop]
-        have hOeq : O (memRead (π₂ cf) (π₁ (π₂ (π₂ (nth e (π₁ cf)))))) vc = lookup1V (insertKeyV L vc) vc := by
-          simp [hO, hvb, hMono]
-        simp [h7ne, hOeq, vc]
+        conv_rhs => rw [hins7, execOpV_7]
+        rw [hO]; simp only [hvb, ↓reduceIte]
+        exact congrArg (pair _) (congrArg (memWrite _ _) hMono.symm)
       · simp only [hvb, ↓reduceIte, pi₁_pair]
-        unfold execOpV; dsimp only; rw [hop]
-        have hOeq : O (memRead (π₂ cf) (π₁ (π₂ (π₂ (nth e (π₁ cf))))))
-            (memRead (π₂ cf) (π₂ (π₂ (π₂ (nth e (π₁ cf)))))) = 0 := by simp [hO, hvb]
-        simp [h7ne, hOeq]
+        conv_rhs => rw [hins7, execOpV_7]
+        rw [hO]; simp only [hvb, ↓reduceIte]
     · simp only [hop, ↓reduceIte, pi₁_pair]
       unfold execOpV; dsimp only
       simp [hop]
@@ -5664,16 +5647,14 @@ noncomputable def lazyRunV (e n st0 t : V) : V :=
 
 @[simp] theorem lazyRunDef_eval (u t e n st0 : V) :
     lazyRunDef.val.Evalb ![u, t, e, n, st0] ↔ u = lazyRunV e n st0 t := by
-  have hv3 : (fun x : Fin 3 => (![u, t, e, n, st0] : Fin 5 → V) x.succ.succ) = ![e, n, st0] := funext fun j => by
-    match j with | 0 => rfl | 1 => rfl | 2 => rfl
+  have hv3 : (fun x : Fin 3 => (![u, t, e, n, st0] : Fin 5 → V) x.succ.succ) = ![e, n, st0] :=
+    (vec3_eq _).symm
   simpa [lazyRunDef, lazyRunV, hv3] using lazyRunConstruction.result_defined_iff ![u, t, e, n, st0]
 
 theorem lazyRunDef_eval_vec (v : Fin 5 → V) :
     lazyRunDef.val.Eval v Empty.elim ↔ v 0 = lazyRunV (v 2) (v 3) (v 4) (v 1) := by
   have h := lazyRunDef_eval (v 0) (v 1) (v 2) (v 3) (v 4)
-  have hv : ![v 0, v 1, v 2, v 3, v 4] = v := funext fun j => by
-    match j with | 0 => rfl | 1 => rfl | 2 => rfl | 3 => rfl | 4 => rfl
-  rwa [hv] at h
+  rwa [vec5_eq v] at h
 
 instance lazyRun_defined : 𝚺ᴬ₁-Function₄[V] (fun t e n st0 => lazyRunV e n st0 t) via lazyRunDef :=
   .mk lazyRunDef_eval_vec
@@ -5699,8 +5680,7 @@ noncomputable def defeatOneV (w n L : V) : V := by
   else L1
 
 section
-open scoped FastORing
-open scoped FastORingSimp
+open scoped FastORingProp
 private theorem defeatOneDefOf_eval (RunDef : 𝚺ᴬ₁.Semisentence 5) (InsDef : 𝚺ᴬ₁.Semisentence 3)
     (hRun : 𝚺ᴬ₁-Function₄[V] (fun t e n st0 => lazyRunV e n st0 t) via RunDef)
     (hIns : 𝚺ᴬ₁-Function₂[V] insertKeyV via InsDef) (r w n L : V) :
@@ -5713,7 +5693,7 @@ private theorem defeatOneDefOf_eval (RunDef : 𝚺ᴬ₁.Semisentence 5) (InsDef
       (haltedV e (π₁ st) ∧
         r = insertKeyV (insertKeyV (π₂ st) (π₁ (memRead (π₂ (π₁ st)) 0))) (π₂ (memRead (π₂ (π₁ st)) 0))) ∨
       (¬haltedV e (π₁ st) ∧ r = π₂ st) := by
-    simp [defeatOneDefOf, hRun.iff, hIns.iff, e, c, k, T, st]
+    evalb_simp [defeatOneDefOf, hRun.iff, hIns.iff, haltedDef_eval, notHaltedDef_eval, e, c, k, T, st]
   rw [h1]; unfold defeatOneV; dsimp only [program, coefficient, exponent]
   by_cases hh : haltedV e (π₁ st) <;> simp [hh, e, c, k, T, st]
 
@@ -5742,8 +5722,7 @@ noncomputable def advTableV (n d : V) : V := advTableConstruction.result ![n] d
 
 @[simp] theorem advTableDef_eval (L d n : V) :
     advTableDef.val.Evalb ![L, d, n] ↔ L = advTableV n d := by
-  have hv1 : (fun _ : Fin 1 => n) = ![n] := funext fun j => by
-    match j with | 0 => rfl
+  have hv1 : (fun _ : Fin 1 => n) = ![n] := funext fun j => j.cases rfl fun j => Fin.elim0 j
   simpa [advTableDef, advTableV, hv1] using advTableConstruction.result_defined_iff ![L, d, n]
 
 instance advTable_defined : 𝚺ᴬ₁-Function₂[V] (fun d n => advTableV n d) via advTableDef := .mk fun v => by
@@ -5778,6 +5757,8 @@ private theorem leastProof_unique_V {d₁ d₂ : V}
   · rfl
   · exact False.elim (h1.2 d₂ hgt h2.1)
 
+section
+open scoped FastORingProp
 private theorem switchedOracleDefOf_eval (LPS : 𝚺ᴬ₁.Semisentence 1) (LPP : 𝚷ᴬ₁.Semisentence 1)
     (TrDef : 𝚺ᴬ₁.Semisentence 2) (AdvDef LkpDef : 𝚺ᴬ₁.Semisentence 3)
     (hS : ∀ d : V, LPS.val.Eval ![d] Empty.elim ↔ PNP.FiniteObstruction.leastProof.val.Evalb ![d])
@@ -5789,7 +5770,8 @@ private theorem switchedOracleDefOf_eval (LPS : 𝚺ᴬ₁.Semisentence 1) (LPP 
       (∃ d ≤ n, PNP.FiniteObstruction.leastProof.val.Evalb ![d] ∧ n = triggerN d ∧
         r = lookup1V (advTableV n d) u) ∨
       ((∀ d ≤ n, ¬PNP.FiniteObstruction.leastProof.val.Evalb ![d] ∨ triggerN d ≠ n) ∧ r = 0) := by
-  simp [switchedOracleDefOf, hS, hP, hTr.iff, hAdv.iff, hLkp.iff]
+  evalb_simp [switchedOracleDefOf, hS, hP, hTr.iff, hAdv.iff, hLkp.iff]
+end
 
 private theorem switchedOracleDef_eval_iff (r n u : V) :
     switchedOracleDef.val.Evalb ![r, n, u] ↔
@@ -5868,15 +5850,17 @@ variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* Peano]
 private def noDupSeqDef : ArithmeticSemisentence 1 :=
   “L. :Seq L ∧ ∃ l, !lhDef l L ∧ ∀ i < l, ∀ j < l, ∀ a, !znthDef a L i → !znthDef a L j → i = j”
 
+section
+open scoped FastORingProp
 private theorem noDupSeqDef_eval (L : V) : noDupSeqDef.Evalb ![L] ↔ NoDupSeq L := by
-  simp [noDupSeqDef, NoDupSeq]
+  evalb_simp [noDupSeqDef, NoDupSeq]
 
 private def prefixSeqDef : ArithmeticSemisentence 2 :=
   “L1 L2. :Seq L1 ∧ :Seq L2 ∧ ∃ l1 l2, !lhDef l1 L1 ∧ !lhDef l2 L2 ∧ l1 ≤ l2 ∧
     ∀ i < l1, ∃ a, !znthDef a L1 i ∧ !znthDef a L2 i”
 
 private theorem prefixSeqDef_eval (L₁ L₂ : V) : prefixSeqDef.Evalb ![L₁, L₂] ↔ PrefixSeq L₁ L₂ := by
-  simp [prefixSeqDef, PrefixSeq]
+  evalb_simp [prefixSeqDef, PrefixSeq]
 
 private def lazyRunAddDef : ArithmeticSemisentence 5 :=
   “t2 t1 e n st0. ∃ s1 s2, !lazyRunDef.val s1 t1 e n st0 ∧
@@ -5886,7 +5870,7 @@ private theorem lazyRunV_add (e n st0 t₁ t₂ : V) :
     lazyRunV e n st0 (t₁ + t₂) = lazyRunV e n (lazyRunV e n st0 t₁) t₂ := by
   refine pa_ind_param lazyRunAddDef ![t₁, e, n, st0]
     (fun k => lazyRunV e n st0 (t₁ + k) = lazyRunV e n (lazyRunV e n st0 t₁) k)
-    (fun k => by simp [lazyRunAddDef, Semiformula.Evalb])
+    (fun k => by evalb_simp [lazyRunAddDef])
     (by simp) (fun k ih => by rw [← add_assoc, lazyRunV_succ, lazyRunV_succ, ih]) t₂
 
 private def lazyRunPropsDef : ArithmeticSemisentence 4 :=
@@ -5899,7 +5883,7 @@ private theorem lazyRunV_props (e n st0 t : V) (hND : NoDupSeq (π₂ st0)) :
   refine (pa_ind_param lazyRunPropsDef ![e, n, st0]
     (fun k => NoDupSeq (π₂ st0) → NoDupSeq (π₂ (lazyRunV e n st0 k)) ∧
       PrefixSeq (π₂ st0) (π₂ (lazyRunV e n st0 k)) ∧ lh (π₂ (lazyRunV e n st0 k)) ≤ lh (π₂ st0) + k)
-    (fun k => by simp [lazyRunPropsDef, Semiformula.Evalb, noDupSeqDef_eval, prefixSeqDef_eval])
+    (fun k => by evalb_simp [lazyRunPropsDef, noDupSeqDef_eval, prefixSeqDef_eval])
     (fun h => by rw [lazyRunV_zero]; exact ⟨h, prefixSeq_refl h.1, by simp⟩)
     (fun k ih h => by
       obtain ⟨hNDk, hPrek, hLhk⟩ := ih h
@@ -5907,7 +5891,7 @@ private theorem lazyRunV_props (e n st0 t : V) (hND : NoDupSeq (π₂ st0)) :
       simp only [pair_unpair] at hst
       rw [lazyRunV_succ]
       exact ⟨hst.1, prefixSeq_trans hPrek hst.2.1,
-        hst.2.2.trans (by rw [← add_assoc]; exact add_le_add hLhk (le_refl 1))⟩) t) hND
+        hst.2.2.trans (by rw [← add_assoc]; exact add_le_r hLhk)⟩) t) hND
 
 private def lazyAgreeDefOf (R : 𝚺ᴬ₁.Semisentence 4) : ArithmeticSemisentence 6 :=
   “k t e n c0 L0. k ≤ t → ∃ st0 st cf r, !pairDef st0 c0 L0 ∧ !lazyRunDef.val st k e n st0 ∧
@@ -5921,7 +5905,7 @@ private theorem lazyRunV_agrees_with_oracle {ODef : 𝚺ᴬ₁.Semisentence 3} {
   have hall : ∀ k : V, k ≤ t → π₁ (lazyRunV e n ⟪c0, L0⟫ k) = runRAMV ODef O e c0 k := fun k => by
     refine pa_ind_param (lazyAgreeDefOf (runRAMDef ODef)) ![t, e, n, c0, L0]
       (fun k => k ≤ t → π₁ (lazyRunV e n ⟪c0, L0⟫ k) = runRAMV ODef O e c0 k)
-      (fun k => by simp [lazyAgreeDefOf, Semiformula.Evalb, runRAMDef_eval_vec ODef O])
+      (fun k => by evalb_simp [lazyAgreeDefOf, runRAMDef_eval_vec ODef O])
       (fun _ => by rw [lazyRunV_zero, runRAMV_zero]; simp) (fun k ih hk1 => by
         have hk : k ≤ t := le_trans le_self_add hk1
         have hEqK := ih hk
@@ -5957,9 +5941,9 @@ private theorem defeatOneV_props {w n L : V} (hND : NoDupSeq L) :
     refine ⟨hND3, prefixSeq_trans hPre1 (prefixSeq_trans hPre2 hPre3), ?_⟩
     calc lh (insertKeyV (insertKeyV (π₂ st) (π₁ y)) (π₂ y))
         ≤ lh (insertKeyV (π₂ st) (π₁ y)) + 1 := hLh3
-      _ ≤ (lh (π₂ st) + 1) + 1 := add_le_add hLh2 (le_refl 1)
-      _ ≤ ((lh L + T) + 1) + 1 := add_le_add (add_le_add hLh1 (le_refl 1)) (le_refl 1)
-      _ = lh L + T + 2 := by ring
+      _ ≤ (lh (π₂ st) + 1) + 1 := add_le_r hLh2
+      _ ≤ ((lh L + T) + 1) + 1 := add_le_r (add_le_r hLh1)
+      _ = lh L + T + 2 := by rw [add_assoc (lh L + T), one_add_one_eq_two]
   · simp only [hh, ↓reduceIte, e, T, st]
     exact ⟨hND1, hPre1, hLh1.trans le_self_add⟩
 
@@ -5973,7 +5957,7 @@ private theorem advTableV_props (n d : V) :
   refine pa_ind_param advPropsDef ![n]
     (fun k => NoDupSeq (advTableV n k) ∧ lh (advTableV n k) ≤ k * (k * power (n + 1) k + 2) ∧
       ∀ w ≤ k, PrefixSeq (advTableV n w) (advTableV n k))
-    (fun k => by simp [advPropsDef, Semiformula.Evalb, noDupSeqDef_eval, prefixSeqDef_eval])
+    (fun k => by evalb_simp [advPropsDef, noDupSeqDef_eval, prefixSeqDef_eval])
     ⟨by simpa using noDupSeq_zero, by simp, fun w hw => by
       have hw0 : w = 0 := le_antisymm hw (Arithmetic.zero_le w)
       subst hw0; exact prefixSeq_refl (by simpa using sequence_zero)⟩
@@ -5988,21 +5972,23 @@ private theorem advTableV_props (n d : V) :
       have hpow_mono : power (n + 1) k ≤ power (n + 1) (k + 1) :=
         power_exp_mono (le_add_self : (1 : V) ≤ n + 1) le_self_add
       have hTle : coefficient k * power (n + 1) (exponent k) ≤ k * power (n + 1) k :=
-        _root_.mul_le_mul hck hpow_le (Arithmetic.zero_le _) (Arithmetic.zero_le _)
+        mul_le_mul_v hck hpow_le
       refine ⟨hND1, ?_, fun w hw => ?_⟩
       · calc lh (defeatOneV k n (advTableV n k))
             ≤ lh (advTableV n k) + coefficient k * power (n + 1) (exponent k) + 2 := hLh1
           _ ≤ k * (k * power (n + 1) k + 2) + k * power (n + 1) k + 2 :=
-              add_le_add (add_le_add hLhk hTle) (le_refl 2)
-          _ = (k + 1) * (k * power (n + 1) k + 2) := by ring
+              add_le_r (add_le_add hLhk hTle)
+          _ = (k + 1) * (k * power (n + 1) k + 2) := by rw [add_mul, one_mul, add_assoc]
           _ ≤ (k + 1) * ((k + 1) * power (n + 1) (k + 1) + 2) :=
               Arithmetic.mul_le_mul_left (add_le_add
-                (_root_.mul_le_mul le_self_add hpow_mono (Arithmetic.zero_le _) (Arithmetic.zero_le _)) (le_refl 2))
+                (mul_le_mul_v le_self_add hpow_mono) (le_refl 2))
       · rcases lt_or_eq_of_le hw with hlt | rfl
         · exact prefixSeq_trans (hPrek w (Arithmetic.lt_succ_iff_le.mp hlt)) hPre1
         · rw [advTableV_succ]; exact prefixSeq_refl hND1.1) d
+end
 
 theorem switchedOracleV_lt_pow2 (n u : V) : switchedOracleV n u < power 2 n := by
+  fast_pa V
   have hdef : switchedOracleDef.val.Evalb ![switchedOracleV n u, n, u] :=
     (switchedOracleDef_eval _ n u).mpr rfl
   rw [switchedOracleDef_eval_iff] at hdef
@@ -6013,13 +5999,14 @@ theorem switchedOracleV_lt_pow2 (n u : V) : switchedOracleV n u < power 2 n := b
     have h1pow : (1 : V) ≤ power (triggerN d + 1) d := one_le_power le_add_self d
     have hmul : d * (d * power (triggerN d + 1) d + 2) ≤ ((d + 2) * (d + 2) + 4) * power (triggerN d + 1) d := by
       calc d * (d * power (triggerN d + 1) d + 2)
-          = d * d * power (triggerN d + 1) d + (2 * d) * 1 := by ring
+          = d * d * power (triggerN d + 1) d + (2 * d) * 1 := by rw [mul_add, mul_assoc, mul_comm d 2, mul_one]
         _ ≤ d * d * power (triggerN d + 1) d + (2 * d) * power (triggerN d + 1) d :=
-            add_le_add (le_refl _) (Arithmetic.mul_le_mul_left h1pow)
+            add_le_l (Arithmetic.mul_le_mul_left h1pow)
         _ ≤ ((d + 2) * (d + 2) + 4) * power (triggerN d + 1) d := by
             rw [← add_mul]; refine Arithmetic.mul_le_mul_right ?_
-            calc d * d + 2 * d ≤ d * d + 2 * d + (2 * d + 8) := le_self_add
-              _ = (d + 2) * (d + 2) + 4 := by ring
+            rw [mul_add, add_mul, add_mul, mul_comm d 2]
+            calc d * d + 2 * d ≤ d * d + 2 * d + (2 * d + (2 * 2 + 4)) := le_self_add
+              _ = d * d + 2 * d + (2 * d + 2 * 2) + 4 := by simp only [add_assoc]
     exact lt_of_le_of_lt ((lookup1V_le_lh _ _).trans (hlh.trans hmul)) hdom
   · rw [h0]; exact power_pos (by norm_num) n
 
@@ -6030,7 +6017,7 @@ theorem switchedOracleV_defeats_lt {d₀ w : V} (hd₀ : PNP.FiniteObstruction.l
         (coefficient w * power (N + 1) (exponent w)) = y + 1 ∧
       evalRAM2V switchedOracleDef switchedOracleV (vCodePPP : V) N y ((25 : V) * power (N + 1) 1) = 2 := by
   classical
-  intro N ⟨y, heval, hver⟩
+  intro N ⟨y, heval, hver⟩; fast_pa V
   obtain ⟨huv, _, hOeq⟩ := (vProgPPP_execV (ODef := switchedOracleDef) (O := switchedOracleV) N y).2.mp hver
   let LFinal := advTableV N d₀
   have hOspec : ∀ n' u : V, switchedOracleV n' u = if n' = N then lookup1V LFinal u else 0 :=
@@ -6070,7 +6057,7 @@ theorem switchedOracleV_defeats_lt {d₀ w : V} (hd₀ : PNP.FiniteObstruction.l
 
 theorem const01_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     (x : V) : evalRAM2V ODef O (const01Code : V) x 0 ((2 : V) * power (x + 1) 0) = ⟪0, 1⟫ + 1 := by
-  classical
+  fast_pa V; classical
   have hlen : len (const01Code : V) = 2 := by
     simpa [const01Code, const01Prog] using len_encodeProg_natCast (V := V) const01Prog
   have hnth0 : nth (const01Code : V) 0 = ⟪(0 : V), ⟪0, ⟪⟪0, 1⟫, 0⟫⟫⟫ := by
@@ -6081,8 +6068,7 @@ theorem const01_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO
     simpa [const01Code, const01Prog, encodeInstr_natCast, mkHalt, pair_natCast] using h1
   have hstep1 : runRAMV ODef O (const01Code : V) ⟪0, initMem x 0⟫ 1 = ⟪1, memWrite (initMem x 0) 0 ⟪0, 1⟫⟫ := by
     rw [show (1 : V) = 0 + 1 by simp, runRAMV_succ, runRAMV_zero]
-    unfold stepRAMV; simp only [pi₁_pair, pi₂_pair, hlen, show ¬((2 : V) ≤ 0) by norm_num, ↓reduceIte, hnth0]
-    unfold execOpV; simp
+    unfold stepRAMV; simp only [pi₁_pair, pi₂_pair, hlen, show ¬((2 : V) ≤ 0) by norm_num, ↓reduceIte, hnth0, execOpV_0, zero_add]
   have hHalt1 : haltedV (const01Code : V) ⟪1, memWrite (initMem x 0) 0 ⟪0, 1⟫⟫ := by
     right; simp [hnth1]
   have hstep2 : runRAMV ODef O (const01Code : V) ⟪0, initMem x 0⟫ 2 = ⟪1, memWrite (initMem x 0) 0 ⟪0, 1⟫⟫ := by
@@ -6104,6 +6090,8 @@ noncomputable def patchCode (N yStar : V) : V :=
   ⟪0, ⟪0, ⟪yStar, 0⟫⟫⟫ ∷
   ⟪8, ⟪0, ⟪0, 0⟫⟫⟫ ∷ 0
 
+section
+open scoped FastORingProp
 private theorem patchCode_len (N yStar : V) : len (patchCode N yStar) = 9 := by
   unfold patchCode
   simp only [len_adjoin]
@@ -6120,30 +6108,22 @@ private theorem patchCode_nth (N yStar : V) :
     nth (patchCode N yStar) 6 = ⟪8, ⟪0, ⟪0, 0⟫⟫⟫ ∧
     nth (patchCode N yStar) 7 = ⟪0, ⟪0, ⟪yStar, 0⟫⟫⟫ ∧
     nth (patchCode N yStar) 8 = ⟪8, ⟪0, ⟪0, 0⟫⟫⟫ := by
-  have hn1 : (1 : V) = 0 + 1 := by norm_num
-  have hn2 : (2 : V) = 1 + 1 := by norm_num
-  have hn3 : (3 : V) = 2 + 1 := by norm_num
-  have hn4 : (4 : V) = 3 + 1 := by norm_num
-  have hn5 : (5 : V) = 4 + 1 := by norm_num
-  have hn6 : (6 : V) = 5 + 1 := by norm_num
-  have hn7 : (7 : V) = 6 + 1 := by norm_num
-  have hn8 : (8 : V) = 7 + 1 := by norm_num
-  unfold patchCode
-  refine ⟨by rw [nth_adjoin_zero],
-    by rw [hn1, nth_adjoin_succ, nth_adjoin_zero],
-    by rw [hn2, nth_adjoin_succ, hn1, nth_adjoin_succ, nth_adjoin_zero],
-    by rw [hn3, nth_adjoin_succ, hn2, nth_adjoin_succ, hn1, nth_adjoin_succ, nth_adjoin_zero],
-    by rw [hn4, nth_adjoin_succ, hn3, nth_adjoin_succ, hn2, nth_adjoin_succ, hn1, nth_adjoin_succ, nth_adjoin_zero],
-    by rw [hn5, nth_adjoin_succ, hn4, nth_adjoin_succ, hn3, nth_adjoin_succ, hn2, nth_adjoin_succ, hn1, nth_adjoin_succ, nth_adjoin_zero],
-    by rw [hn6, nth_adjoin_succ, hn5, nth_adjoin_succ, hn4, nth_adjoin_succ, hn3, nth_adjoin_succ, hn2, nth_adjoin_succ, hn1, nth_adjoin_succ, nth_adjoin_zero],
-    by rw [hn7, nth_adjoin_succ, hn6, nth_adjoin_succ, hn5, nth_adjoin_succ, hn4, nth_adjoin_succ, hn3, nth_adjoin_succ, hn2, nth_adjoin_succ, hn1, nth_adjoin_succ, nth_adjoin_zero],
-    by rw [hn8, nth_adjoin_succ, hn7, nth_adjoin_succ, hn6, nth_adjoin_succ, hn5, nth_adjoin_succ, hn4, nth_adjoin_succ, hn3, nth_adjoin_succ, hn2, nth_adjoin_succ, hn1, nth_adjoin_succ, nth_adjoin_zero]⟩
+  have s1 {a t : V} : nth (adjoin a t) 1 = nth t 0 := by rw [← zero_add (1 : V), nth_adjoin_succ]
+  have s2 {a t : V} : nth (adjoin a t) 2 = nth t 1 := by rw [← one_add_one_eq_two, nth_adjoin_succ]
+  have s3 {a t : V} : nth (adjoin a t) 3 = nth t 2 := by rw [show (3 : V) = 2 + 1 by norm_num, nth_adjoin_succ]
+  have s4 {a t : V} : nth (adjoin a t) 4 = nth t 3 := by rw [show (4 : V) = 3 + 1 by norm_num, nth_adjoin_succ]
+  have s5 {a t : V} : nth (adjoin a t) 5 = nth t 4 := by rw [show (5 : V) = 4 + 1 by norm_num, nth_adjoin_succ]
+  have s6 {a t : V} : nth (adjoin a t) 6 = nth t 5 := by rw [show (6 : V) = 5 + 1 by norm_num, nth_adjoin_succ]
+  have s7 {a t : V} : nth (adjoin a t) 7 = nth t 6 := by rw [show (7 : V) = 6 + 1 by norm_num, nth_adjoin_succ]
+  have s8 {a t : V} : nth (adjoin a t) 8 = nth t 7 := by rw [show (8 : V) = 7 + 1 by norm_num, nth_adjoin_succ]
+  simp only [patchCode, s8, s7, s6, s5, s4, s3, s2, s1, nth_adjoin_zero, and_self]
+end
 
 theorem patchCode_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     (N yStar x : V) :
     evalRAM2V ODef O (patchCode N yStar) x 0 ((8 : V) * power (x + 1) 0) =
       (by classical exact if x = N then yStar else ⟪0, 1⟫) + 1 := by
-  classical
+  fast_pa V; classical
   let e := patchCode N yStar
   have hlen : len e = 9 := patchCode_len N yStar
   obtain ⟨hn0, hn1, hn2, hn3, hn4, hn5, hn6, hn7, hn8⟩ :
@@ -6167,41 +6147,36 @@ theorem patchCode_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [
       runRAMV ODef O e ⟪0, initMem x 0⟫ (t + 1) = execOpV O pc m (nth e pc) := by
     rw [runRAMV_succ, hr]; unfold stepRAMV; simp only [pi₁_pair, pi₂_pair, hlen, hlt, ↓reduceIte]
   have hr1 : runRAMV ODef O e ⟪0, initMem x 0⟫ 1 = ⟪1, m1⟫ := by
-    rw [show (1 : V) = 0 + 1 by simp, step (runRAMV_zero ODef O e _) (by norm_num), hn0]; simp [execOpV, hm1Eq]
+    rw [show (1 : V) = 0 + 1 by simp, step (runRAMV_zero ODef O e _) (by norm_num), hn0, execOpV_0, zero_add, hm1Eq]
   have hr2 : runRAMV ODef O e ⟪0, initMem x 0⟫ 2 = ⟪2, m2⟫ := by
-    rw [← one_add_one_eq_two, step hr1 (by norm_num), hn1]; simp [execOpV, hm1_0, hm1_2, hm2Eq, one_add_one_eq_two]
+    rw [← one_add_one_eq_two, step hr1 (by norm_num), hn1, execOpV_2, one_add_one_eq_two, hm1_0, hm1_2, hm2Eq]
   have hr3 : runRAMV ODef O e ⟪0, initMem x 0⟫ 3 = ⟪3, m3⟫ := by
-    rw [show (3 : V) = 2 + 1 by norm_num, step hr2 (by norm_num), hn2]
-    simp [execOpV, hm2_2, hm2_0, hm3Eq, show (2 : V) + 1 = 3 by norm_num]
+    rw [show (3 : V) = 2 + 1 by norm_num, step hr2 (by norm_num), hn2, execOpV_2, show (2 : V) + 1 = 3 by norm_num, hm2_2, hm2_0, hm3Eq]
   have hr4 : runRAMV ODef O e ⟪0, initMem x 0⟫ 4 = ⟪4, m4⟫ := by
-    rw [show (4 : V) = 3 + 1 by norm_num, step hr3 (by norm_num), hn3]
-    simp [execOpV, hm3_3, hm3_4, hm4Eq, show (3 : V) + 1 = 4 by norm_num]
+    rw [show (4 : V) = 3 + 1 by norm_num, step hr3 (by norm_num), hn3, execOpV_1, show (3 : V) + 1 = 4 by norm_num, hm3_3, hm3_4, hm4Eq]
   have hdiff : (x - N) + (N - x) = 0 ↔ x = N := by
     simp only [add_eq_zero, sub_eq_zero_iff]
     exact ⟨fun ⟨h1, h2⟩ => le_antisymm h1 h2, fun heq => ⟨le_of_eq heq, le_of_eq heq.symm⟩⟩
-  have h6le : (6 : V) ≤ (8 : V) * power (x + 1) 0 := by simp; norm_num
+  have h6le : (6 : V) ≤ (8 : V) * power (x + 1) 0 := by rw [power_zero, mul_one]; norm_num
   by_cases hxN : x = N
   · have hm4_3z : memRead m4 3 = 0 := by rw [hm4_3, hdiff]; exact hxN
     have hr5 : runRAMV ODef O e ⟪0, initMem x 0⟫ 5 = ⟪7, m4⟫ := by
-      rw [show (5 : V) = 4 + 1 by norm_num, step hr4 (by norm_num), hn4]; simp [execOpV, hm4_3z]
+      rw [show (5 : V) = 4 + 1 by norm_num, step hr4 (by norm_num), hn4, execOpV_5]; simp only [hm4_3z, ↓reduceIte]
     obtain ⟨m5, hm5Eq, _, hm5_0, _⟩ := memWrite_step hm4Seq 0 yStar
     have hr6 : runRAMV ODef O e ⟪0, initMem x 0⟫ 6 = ⟪8, m5⟫ := by
-      rw [show (6 : V) = 5 + 1 by norm_num, step hr5 (by norm_num), hn7]
-      simp [execOpV, hm5Eq, show (7 : V) + 1 = 8 by norm_num]
+      rw [show (6 : V) = 5 + 1 by norm_num, step hr5 (by norm_num), hn7, execOpV_0, show (7 : V) + 1 = 8 by norm_num, hm5Eq]
     have hev6 : evalRAM2V ODef O e x 0 6 = yStar + 1 := by
-      unfold evalRAM2V; rw [hr6]; simp [show haltedV e ⟪8, m5⟫ from Or.inr (by simp [hn8]), hm5_0]
-    simpa [hxN, e] using evalRAM2V_mono ODef O h6le hev6
+      unfold evalRAM2V; rw [hr6]; simp only [show haltedV e ⟪8, m5⟫ from Or.inr (by simp [hn8]), ↓reduceIte, pi₂_pair, hm5_0]
+    simpa only [hxN, ↓reduceIte] using evalRAM2V_mono ODef O h6le hev6
   · have hm4_3nz : memRead m4 3 ≠ 0 := by rw [hm4_3]; exact mt hdiff.mp hxN
     have hr5 : runRAMV ODef O e ⟪0, initMem x 0⟫ 5 = ⟪5, m4⟫ := by
-      rw [show (5 : V) = 4 + 1 by norm_num, step hr4 (by norm_num), hn4]
-      simp [execOpV, hm4_3nz, show (4 : V) + 1 = 5 by norm_num]
+      rw [show (5 : V) = 4 + 1 by norm_num, step hr4 (by norm_num), hn4, execOpV_5, show (4 : V) + 1 = 5 by norm_num]; simp only [hm4_3nz, ↓reduceIte]
     obtain ⟨m5, hm5Eq, _, hm5_0, _⟩ := memWrite_step hm4Seq 0 ⟪0, 1⟫
     have hr6 : runRAMV ODef O e ⟪0, initMem x 0⟫ 6 = ⟪6, m5⟫ := by
-      rw [show (6 : V) = 5 + 1 by norm_num, step hr5 (by norm_num), hn5]
-      simp [execOpV, hm5Eq, show (5 : V) + 1 = 6 by norm_num]
+      rw [show (6 : V) = 5 + 1 by norm_num, step hr5 (by norm_num), hn5, execOpV_0, show (5 : V) + 1 = 6 by norm_num, hm5Eq]
     have hev6 : evalRAM2V ODef O e x 0 6 = ⟪0, 1⟫ + 1 := by
-      unfold evalRAM2V; rw [hr6]; simp [show haltedV e ⟪6, m5⟫ from Or.inr (by simp [hn6]), hm5_0]
-    simpa [hxN, e] using evalRAM2V_mono ODef O h6le hev6
+      unfold evalRAM2V; rw [hr6]; simp only [show haltedV e ⟪6, m5⟫ from Or.inr (by simp [hn6]), ↓reduceIte, pi₂_pair, hm5_0]
+    simpa only [hxN, ↓reduceIte] using evalRAM2V_mono ODef O h6le hev6
 
 end SwitchedOraclePeano
 
@@ -6298,15 +6273,15 @@ theorem switched_tfnpCert_forces_cutoff (w : Nat) :
   intro hw
   have hwM := (tfnpCert_evalV (ODef := switchedOracleDef) (O := switchedOracleV (V := M)) vCodePPP 25 1 (w : M)).mp
     ((models_subst1_eval _ w).mp hw)
-  have hgoal : ∀ d₀ : M, PNP.FiniteObstruction.leastProof.val.Evalb ![d₀] → d₀ ≤ ORingStructure.numeral w := by
+  fast_pa M
+  have hgoal : ∀ d₀ : M, PNP.FiniteObstruction.leastProof.val.Evalb ![d₀] → d₀ ≤ (w : M) := by
     intro d₀ hd₀
-    rw [numeral_eq_natCast]
     by_contra hgt
     have hlt : (w : M) < d₀ := lt_of_not_ge hgt
     obtain ⟨y, heval, hver⟩ := hwM (triggerN d₀)
     have h25 : ((25 : Nat) : M) * power (triggerN d₀ + 1) ((1 : Nat) : M) = (25 : M) * power (triggerN d₀ + 1) 1 := by simp
     exact switchedOracleV_defeats_lt hd₀ hlt ⟨y, heval, h25 ▸ hver⟩
-  simpa [models_iff, firstProofAtMost, PNP.FiniteObstruction.leastProof, Semiformula.Evalb] using hgoal
+  rw [models_iff]; evalb_simp [firstProofAtMost]; exact hgoal
 
 theorem switched_no_pa_cert [Entailment.Consistent Peano] (w : Nat) :
     Peano ⊬ (tfnpCert switchedOracleDef vCodePPP 25 1)/[(↑w : ClosedTerm ℒₒᵣ)] :=
