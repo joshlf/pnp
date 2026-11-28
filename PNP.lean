@@ -309,6 +309,8 @@ import PNP.OracleTapePrimitive
 import PNP.OracleTrigger
 import PNP.PV1BoundedArithmetic
 import PNP.ParallelKtAndWeakProofBarrier
+import PNP.ParisWilkieAC0FregeCore
+import PNP.ParisWilkieAC0FregeIndependence
 import PNP.PatternLanguage
 import PNP.Pi2AdviceVsSigma2Uniform
 import PNP.PigeonholeTreeResolution
@@ -350,6 +352,13 @@ import PNP.TranslationErasure
 import PNP.TreeEvalCatalyticSpace
 import PNP.UltimateKarpLiptonOM
 import PNP.UnextractableInvariants
+import PNP.UniformEPrMANearMaxBounds
+import PNP.UniformEPrMANearMaxCheck
+import PNP.UniformEPrMANearMaxCore
+import PNP.UniformEPrMANearMaxKannan
+import PNP.UniformEPrMANearMaxShamir
+import PNP.UniformEPrMANearMaxSynth
+import PNP.UniformEPrMANearMaxVM
 import PNP.UniformOMCollapse
 import PNP.UniformOMCollapseCore
 import PNP.UniformOMLattice

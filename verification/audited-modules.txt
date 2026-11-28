@@ -310,6 +310,8 @@ PNP.OracleTapePrimitive
 PNP.OracleTrigger
 PNP.PV1BoundedArithmetic
 PNP.ParallelKtAndWeakProofBarrier
+PNP.ParisWilkieAC0FregeCore
+PNP.ParisWilkieAC0FregeIndependence
 PNP.PatternLanguage
 PNP.Pi2AdviceVsSigma2Uniform
 PNP.PigeonholeTreeResolution
@@ -351,6 +353,13 @@ PNP.TranslationErasure
 PNP.TreeEvalCatalyticSpace
 PNP.UltimateKarpLiptonOM
 PNP.UnextractableInvariants
+PNP.UniformEPrMANearMaxBounds
+PNP.UniformEPrMANearMaxCheck
+PNP.UniformEPrMANearMaxCore
+PNP.UniformEPrMANearMaxKannan
+PNP.UniformEPrMANearMaxShamir
+PNP.UniformEPrMANearMaxSynth
+PNP.UniformEPrMANearMaxVM
 PNP.UniformOMCollapse
 PNP.UniformOMCollapseCore
 PNP.UniformOMLattice
