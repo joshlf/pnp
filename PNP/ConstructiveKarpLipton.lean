@@ -2,25 +2,32 @@ import PNP.OracleCircuitBounds
 import PNP.SATCertificate
 
 /-!
-# Constructive Non-Uniform Circuits, Shannon Hard Slices, and Witness-Circuit Karp–Lipton (`B1`)
+# Constructive Non-Uniform Circuits, Shannon Hard Slices, and Witness-Circuit Karp–Lipton (`PNP.ConstructiveKarpLipton`)
 
-Level-1 Possibility Tree Node `B1` (`Trunk B`):
-1. **Pure Boolean Circuits (`PureCircuit` / `InPPoly`):** Grounded directly on
-   `PNP.OracleCircuit` instantiated at `emptyOracle := fun _ => false`, together
-   with the constructive simulation `inP_implies_inPPoly` (`SATCertificate.InP L → InPPoly L`)
-   via `SATCertificate.tableauDAG`.
-2. **Subnode `B1a` — Constructive Choice-Free Shannon Lower Bounds:** Explicit
-   enumeration `wordsOfLen` / `wordsUpTo` and lexicographically-first uncovered
-   truth tables `firstHardTable`, proving `shannon_hard_slice`, every-length
-   exponential hardness of the computable language `diagonalHardLang`, and
-   `diagonalHardLang_not_inPPoly` (`¬InPPoly diagonalHardLang`) without `Classical.choice`.
-3. **Subnode `B1b` — Constructive Self-Reducible Witness-Circuit Karp–Lipton Collapse:**
-   Defines prefix substitution `restrictMany`, 2-alternation evaluation `evalPi2`,
-   and downward witness extraction `circuitSelfReduce`, proving unconditional
-   soundness against arbitrary/adversarial circuit lists `Cs` and the exact
-   $\Pi_2 \leftrightarrow \Sigma_2$ collapse `constructive_karp_lipton_pi2_to_sigma2`
-   (plus single-word packet encoding `constructive_karp_lipton_word_packet` for
-   Level-2 `Sigma3CircuitLowerBound` and Level-3 `KannanTheorem`) without `Classical.choice`.
+This module develops a choice-free constructive foundation for non-uniform
+Boolean circuits, counting lower bounds, and Karp–Lipton collapse:
+
+1. **Pure Boolean Circuits (`InPPoly`) and `InP → InPPoly`**: Grounds pure
+   circuits directly on `PNP.OracleCircuit` at `emptyOracle := fun _ => false`,
+   compiles reverse-topological `SATCertificate.BGate` DAGs into circuits
+   (`dagToCircuit`), and proves `inP_implies_inPPoly` via `SATCertificate.tableauDAG`.
+2. **Choice-Free Shannon Counting Lower Bounds**: Enumerates all `k`-bit words
+   (`wordsOfLen`) and bitstrings of length `≤ S` (`wordsUpTo`), constructs the
+   lexicographically first uncovered `2^n`-bit truth table (`firstHardTable`),
+   proves the finite slice lower bound `shannon_hard_slice`, and exhibits the
+   computable language `diagonalHardLang` satisfying `¬InPPoly diagonalHardLang`
+   and `¬InP diagonalHardLang` without `Classical.choice`.
+3. **Constructive Self-Reducible Witness-Circuit Karp–Lipton Collapse**:
+   Defines prefix substitution `restrictMany`, executable $\Pi_2$-QBF evaluation
+   `evalPi2`, and downward self-reduction `circuitSelfReduce`, proving
+   unconditional soundness for arbitrary/adversarial circuit lists `Cs`,
+   completeness when `Cs` decides `satWord`, and the exact $\Pi_2 \leftrightarrow \Sigma_2$
+   collapse (`constructive_karp_lipton_pi2_to_sigma2`,
+   `inPPoly_satWord_imp_pi2_iff_sigma2`).
+4. **Self-Delimiting Single-Word Circuit Packet Codec**: Encodes a polynomial-sized
+   list of circuits into a single witness `Word` (`encodeCircuitPacket`,
+   `packetCircuits`), yielding `constructive_karp_lipton_word_packet` for
+   downstream $\Sigma_2^p$ / polynomial-hierarchy applications.
 -/
 
 namespace PNP.ConstructiveKarpLipton
@@ -29,6 +36,7 @@ open PNP.OracleCircuit
 open PNP.FiniteSearch
 open PNP.SATCertificate
 
+/-- Binary word type `List Bool`, aliased from `PNP.OracleCircuit.Word`. -/
 abbrev Word := PNP.OracleCircuit.Word
 
 private theorem length_flatMap_le {α β : Type} (f : α → List β) (K : Nat) :
@@ -62,6 +70,7 @@ def InPPoly (L : Word → Bool) : Prop :=
   ∃ c k : Nat, ∀ n : Nat, ∃ C : OracleCircuit.Circuit,
     (OracleCircuit.encode C).length ≤ c * (n + 1) ^ k ∧ ComputesSlice C L n
 
+/-- Definitional equivalence between `InPPoly L` and a uniform polynomial bound `c * (n + 1)^k` on `HasCircuitOfBitSize L n`. -/
 theorem inPPoly_iff_hasCircuitOfBitSize (L : Word → Bool) :
     InPPoly L ↔ ∃ c k : Nat, ∀ n : Nat, HasCircuitOfBitSize L n (c * (n + 1) ^ k) :=
   Iff.rfl
@@ -94,6 +103,7 @@ private theorem evalGates_dagReverse (z : Word) :
         OracleCircuit.evalGates_append, evalGates_dagReverse z gs,
         OracleCircuit.evalGates, bGateToGate_eval, SATCertificate.evalDAG]
 
+/-- Evaluating `dagToCircuit n gs out` on an `n`-bit input `z` returns `wireVal (evalDAG z gs) out`. -/
 theorem evalPure_dagToCircuit (n : Nat) (gs : List SATCertificate.BGate) (out : Nat)
     (z : Word) (hz : z.length = n) :
     evalPure (dagToCircuit n gs out) z =
@@ -126,6 +136,7 @@ private theorem wfDAG_reverse_valid (n : Nat) :
           List.getElem_singleton]
         exact wfGate_bGateToGate_valid hwf_g
 
+/-- `dagToCircuit n gs out` is `WellFormed` whenever `wfDAG n gs` and `out < n + gs.length`. -/
 theorem dagToCircuit_wellFormed {n : Nat} {gs : List SATCertificate.BGate} {out : Nat}
     (hwf : SATCertificate.wfDAG n gs) (hout : out < n + gs.length) :
     (dagToCircuit n gs out).WellFormed := by
@@ -225,18 +236,20 @@ theorem inP_implies_inPPoly {L : Word → Bool} (h : SATCertificate.InP L) : InP
   rw [Bool.eq_iff_iff, evalPure_dagToCircuit n dag.1 dag.2 z hz, hev_dag z hz, List.nil_append]
   dsimp only [T]; rw [← hz, hp z]; simp only [Option.some.injEq]
 
-/-! ## Section 2: Subnode `B1a` — Constructive Shannon Lower Bound & `diagonalHardLang ∉ InPPoly` -/
+/-! ## Section 2: Constructive Shannon Lower Bound & `diagonalHardLang ∉ InPPoly` -/
 
 /-- Explicit lexicographic enumeration of all `2 ^ k` bitstrings of exact length `k`. -/
 def wordsOfLen : Nat → List Word
   | 0 => [[]]
   | k + 1 => (wordsOfLen k).map (false :: ·) ++ (wordsOfLen k).map (true :: ·)
 
+/-- `wordsOfLen k` has exact length `2 ^ k`. -/
 @[simp] theorem wordsOfLen_length (k : Nat) : (wordsOfLen k).length = 2 ^ k := by
   induction k with
   | zero => rfl
   | succ k ih => simp only [wordsOfLen, List.length_append, List.length_map, ih, Nat.pow_succ]; omega
 
+/-- Membership in `wordsOfLen k` characterizes exact word length `w.length = k`. -/
 theorem mem_wordsOfLen_iff (k : Nat) (w : Word) : w ∈ wordsOfLen k ↔ w.length = k := by
   induction k generalizing w with
   | zero =>
@@ -256,6 +269,7 @@ theorem mem_wordsOfLen_iff (k : Nat) (w : Word) : w ∈ wordsOfLen k ↔ w.lengt
           cases b <;> simp only [Bool.true_eq_false, Bool.false_eq_true, false_and, and_false,
             exists_false, or_false, false_or, true_and, exists_eq_right, ih]
 
+/-- `wordsOfLen k` contains no duplicate words. -/
 theorem wordsOfLen_nodup (k : Nat) : (wordsOfLen k).Nodup := by
   induction k with
   | zero => decide
@@ -274,6 +288,7 @@ def wordsUpTo : Nat → List Word
   | 0 => [[]]
   | S + 1 => wordsUpTo S ++ wordsOfLen (S + 1)
 
+/-- Membership in `wordsUpTo S` characterizes word length `w.length ≤ S`. -/
 theorem mem_wordsUpTo_iff (S : Nat) (w : Word) : w ∈ wordsUpTo S ↔ w.length ≤ S := by
   induction S with
   | zero =>
@@ -287,6 +302,7 @@ theorem mem_wordsUpTo_iff (S : Nat) (w : Word) : w ∈ wordsUpTo S ↔ w.length 
       exact ⟨by rintro (h | h) <;> omega,
         fun h => if heq : w.length = S + 1 then Or.inr heq else Or.inl (by omega)⟩
 
+/-- `(wordsUpTo S).length + 1 = 2 ^ (S + 1)`. -/
 theorem wordsUpTo_length_succ (S : Nat) : (wordsUpTo S).length + 1 = 2 ^ (S + 1) := by
   induction S with
   | zero => rfl
@@ -294,6 +310,7 @@ theorem wordsUpTo_length_succ (S : Nat) : (wordsUpTo S).length + 1 = 2 ^ (S + 1)
       simp only [wordsUpTo, List.length_append, wordsOfLen_length, Nat.pow_succ]
       omega
 
+/-- Strict upper bound `(wordsUpTo S).length < 2 ^ (S + 1)`. -/
 theorem wordsUpTo_length_lt (S : Nat) : (wordsUpTo S).length < 2 ^ (S + 1) := by
   have := wordsUpTo_length_succ S
   omega
@@ -315,6 +332,7 @@ def evalTable (n : Nat) (T : Word) (z : Word) : Bool :=
 def circuitTable (n : Nat) (C : OracleCircuit.Circuit) : Word :=
   (wordsOfLen n).map (evalPure C)
 
+/-- `circuitTable n C` always has length `2 ^ n`. -/
 @[simp] theorem circuitTable_length (n : Nat) (C : OracleCircuit.Circuit) :
     (circuitTable n C).length = 2 ^ n := by
   simp only [circuitTable, List.length_map, wordsOfLen_length]
@@ -331,6 +349,7 @@ private theorem wordPos_getElem_of_nodup :
       simp only [List.getElem_cons_succ, wordPos, hne, ↓reduceIte,
         wordPos_getElem_of_nodup tl htl_nodup j hj]
 
+/-- Mapping `evalTable n T` across `wordsOfLen n` recovers any `2 ^ n`-bit truth table `T`. -/
 theorem map_evalTable_eq_of_length {n : Nat} {T : Word} (hT : T.length = 2 ^ n) :
     (wordsOfLen n).map (evalTable n T) = T := by
   let ws := wordsOfLen n
@@ -351,9 +370,11 @@ def coveredTables (n S : Nat) : List Word :=
     | some C => if C.varCount = n then some (circuitTable n C) else none
     | none => none
 
+/-- At most `(wordsUpTo S).length < 2 ^ (S + 1)` distinct truth tables are covered by circuits of bit-length `≤ S`. -/
 theorem coveredTables_length_lt (n S : Nat) : (coveredTables n S).length < 2 ^ (S + 1) :=
   Nat.lt_of_le_of_lt (List.length_filterMap_le _ _) (wordsUpTo_length_lt S)
 
+/-- `T ∈ coveredTables n S` iff `T` is the `n`-variable truth table of some well-formed circuit of encoded bit-length `≤ S`. -/
 theorem mem_coveredTables_iff (n S : Nat) (T : Word) :
     T ∈ coveredTables n S ↔
       ∃ C : OracleCircuit.Circuit,
@@ -450,8 +471,8 @@ private theorem two_pow_lt_two_pow {a b : Nat} (h : a < b) : 2 ^ a < 2 ^ b := by
   rw [Nat.pow_succ 2 a] at h1
   omega
 
-/-- Exact existence and lexicographic-minimality specification of `firstHardTable n S`
-whenever `S + 1 ≤ 2 ^ n` (directly powering Level-2 `Sigma3CircuitLowerBound`). -/
+/-- Existence of the `find?` witness for `firstHardTable n S` whenever
+`S + 1 ≤ 2 ^ n`. -/
 theorem firstHardTable_find?_eq_some {n S : Nat} (hS : S + 1 ≤ 2 ^ n) :
     (wordsOfLen (2 ^ n)).find? (fun T => !decide (T ∈ coveredTables n S)) =
       some (firstHardTable n S) := by
@@ -464,6 +485,7 @@ theorem firstHardTable_find?_eq_some {n S : Nat} (hS : S + 1 ≤ 2 ^ n) :
   unfold firstHardTable
   rw [hT]; rfl
 
+/-- Exact length, uncoveredness, and lexicographic minimality of `firstHardTable n S` whenever `S + 1 ≤ 2 ^ n`. -/
 theorem firstHardTable_spec {n S : Nat} (hS : S + 1 ≤ 2 ^ n) :
     (firstHardTable n S).length = 2 ^ n ∧
     firstHardTable n S ∉ coveredTables n S ∧
@@ -478,9 +500,9 @@ theorem firstHardTable_spec {n S : Nat} (hS : S + 1 ≤ 2 ^ n) :
   have h := hpre T' hT'
   simp only [decide_eq_false hm, Bool.not_false, Bool.not_true, Bool.false_eq_true] at h
 
-/-- **Subnode `B1a` (`shannon_hard_slice`):** Unconditional, `Classical.choice`-free
-non-uniform circuit lower bound: whenever `S + 1 ≤ 2 ^ n`, **no** circuit `C` of
-encoded bit-length `≤ S` computes `hardSliceLang S` on `{0,1}^n`. -/
+/-- **Constructive Shannon Slice Lower Bound (`Classical.choice`-free):**
+Whenever `S + 1 ≤ 2 ^ n`, no circuit `C` of encoded bit-length `≤ S` computes
+`hardSliceLang S` on `{0,1}^n`. -/
 theorem shannon_hard_slice {n S : Nat} (hS : S + 1 ≤ 2 ^ n)
     (C : OracleCircuit.Circuit) (hlen : (OracleCircuit.encode C).length ≤ S) :
     ¬ComputesSlice C (hardSliceLang S) n := by
@@ -492,6 +514,7 @@ theorem shannon_hard_slice {n S : Nat} (hS : S + 1 ≤ 2 ^ n)
       simpa only [hardSliceLang, hzl] using heval z hzl).trans (map_evalTable_eq_of_length hT_len)
   exact hT_not_mem ((mem_coveredTables_iff n S _).mpr ⟨C, hlen, hwf, hvc, htable_eq⟩)
 
+/-- Existential packaging of `shannon_hard_slice`: whenever `S + 1 ≤ 2 ^ n`, some language lacks circuits of bit-length `≤ S` on `{0,1}^n`. -/
 theorem shannon_hard_slice_exists {n S : Nat} (hS : S + 1 ≤ 2 ^ n) :
     ∃ L : Word → Bool, ¬HasCircuitOfBitSize L n S := by
   refine ⟨hardSliceLang S, ?_⟩
@@ -531,6 +554,7 @@ private theorem sq_add_four_le_two_pow : ∀ d : Nat, (d + 4) * (d + 4) ≤ 2 ^ 
 `c * (n + 1) ^ k < 2 ^ n`. -/
 def polyDomWitness (c k : Nat) : Nat := 2 ^ (c + k + 5)
 
+/-- `polyDomWitness c k` strictly exceeds `c * (polyDomWitness c k + 1) ^ k` under base-2 exponentiation. -/
 theorem polyDomWitness_spec (c k : Nat) :
     c * (polyDomWitness c k + 1) ^ k < 2 ^ polyDomWitness c k := by
   set m := c + k + 5
@@ -549,6 +573,7 @@ theorem polyDomWitness_spec (c k : Nat) :
     _ = 2 ^ (c + (m + 1) * k) := by rw [← Nat.pow_mul, ← Nat.pow_add]
     _ < 2 ^ (2 ^ m) := two_pow_lt_two_pow hlt
 
+/-- At length `polyDomWitness c k`, `diagonalHardLang` has no circuit of bit-length `≤ c * (n + 1) ^ k`. -/
 theorem not_hasCircuitOfBitSize_diagonalHardLang (c k : Nat) :
     ¬HasCircuitOfBitSize diagonalHardLang (polyDomWitness c k)
       (c * (polyDomWitness c k + 1) ^ k) := by
@@ -556,24 +581,27 @@ theorem not_hasCircuitOfBitSize_diagonalHardLang (c k : Nat) :
   exact diagonalHardLang_hard_at_every_length (polyDomWitness c k) C
     (Nat.lt_of_le_of_lt hlen (polyDomWitness_spec c k)) hcomp
 
-/-- **Subnode `B1a` (`diagonalHardLang_not_inPPoly`):** Unconditional, `Classical.choice`-free
-separation `¬InPPoly diagonalHardLang`. -/
+/-- **Unconditional Choice-Free Separation from `P/poly`:**
+`diagonalHardLang` does not belong to `InPPoly`. -/
 theorem diagonalHardLang_not_inPPoly : ¬InPPoly diagonalHardLang := by
   rintro ⟨c, k, hpoly⟩
   exact not_hasCircuitOfBitSize_diagonalHardLang c k (hpoly (polyDomWitness c k))
 
+/-- Existence of a language outside `InPPoly` (witnessed by `diagonalHardLang`). -/
 theorem exists_not_inPPoly : ∃ L : Word → Bool, ¬InPPoly L :=
   ⟨diagonalHardLang, diagonalHardLang_not_inPPoly⟩
 
+/-- `diagonalHardLang` does not belong to `SATCertificate.InP` (via `inP_implies_inPPoly`). -/
 theorem diagonalHardLang_not_inP : ¬SATCertificate.InP diagonalHardLang :=
   fun h => diagonalHardLang_not_inPPoly (inP_implies_inPPoly h)
 
-/-! ## Section 3: Subnode `B1b` — Constructive Witness-Circuit Karp–Lipton Collapse -/
+/-! ## Section 3: Constructive Witness-Circuit Karp–Lipton Collapse -/
 
 /-- Interpret a bitstring `w` as an `m`-variable assignment via `OracleCircuit.lookup`. -/
 abbrev wordAssignment {m : Nat} (w : Word) : FiniteSearch.Assignment m :=
   fun i => OracleCircuit.lookup w i
 
+/-- Prepending a bit `b` to `w` corresponds to `FiniteSearch.extend b` on `wordAssignment`. -/
 @[simp] theorem wordAssignment_cons {m : Nat} (b : Bool) (w : Word) :
     wordAssignment (m := m + 1) (b :: w) = FiniteSearch.extend b (wordAssignment w) :=
   funext (Fin.cases rfl fun _ => rfl)
@@ -675,6 +703,7 @@ def restrictMany : {k m : Nat} → FiniteSearch.Formula (k + m) →
   | k + 1, m, φ, b :: u, hu =>
       restrictMany ((Nat.succ_add k m ▸ φ).restrict b) u (Nat.succ.inj hu)
 
+/-- Evaluating `restrictMany φ u hu` on `wordAssignment v` equals evaluating `φ` on `wordAssignment (u ++ v)`. -/
 theorem eval_restrictMany {k m : Nat} (φ : FiniteSearch.Formula (k + m))
     (u : Word) (hu : u.length = k) (v : Word) :
     (restrictMany φ u hu).eval (wordAssignment v) =
@@ -691,6 +720,7 @@ theorem eval_restrictMany {k m : Nat} (φ : FiniteSearch.Formula (k + m))
           dsimp only [restrictMany, List.cons_append]
           rw [ih, FiniteSearch.Formula.eval_restrict, ← wordAssignment_cons, eval_eq_rec]
 
+/-- Repeated variable restriction never increases the bit-length of `encodeFormula φ`. -/
 theorem encodeFormula_restrictMany_length_le {k m : Nat} (φ : FiniteSearch.Formula (k + m))
     (u : Word) (hu : u.length = k) :
     (SATCertificate.encodeFormula (restrictMany φ u hu)).length ≤
@@ -713,6 +743,7 @@ def evalPi2 (n₁ n₂ : Nat) (φ : FiniteSearch.Formula (n₁ + n₂)) : Bool :
   (wordsOfLen n₁).attach.all fun ⟨u, hu⟩ =>
     FiniteSearch.sat (restrictMany φ u ((mem_wordsOfLen_iff n₁ u).mp hu))
 
+/-- `evalPi2 n₁ n₂ φ = true` iff every `n₁`-bit prefix restriction `restrictMany φ u hu` is satisfiable. -/
 theorem evalPi2_eq_true_iff (n₁ n₂ : Nat) (φ : FiniteSearch.Formula (n₁ + n₂)) :
     evalPi2 n₁ n₂ φ = true ↔
       ∀ (u : Word) (hu : u.length = n₁), FiniteSearch.sat (restrictMany φ u hu) = true := by
@@ -720,6 +751,7 @@ theorem evalPi2_eq_true_iff (n₁ n₂ : Nat) (φ : FiniteSearch.Formula (n₁ +
   exact ⟨fun h u hu => h u ((mem_wordsOfLen_iff n₁ u).mpr hu),
     fun h u hu => h u ((mem_wordsOfLen_iff n₁ u).mp hu)⟩
 
+/-- `evalPi2 n₁ n₂ φ = true` iff `∀ u ∈ {0,1}^{n₁}, ∃ v ∈ {0,1}^{n₂}, φ(u ++ v) = true`. -/
 theorem evalPi2_iff_forall_exists_word (n₁ n₂ : Nat) (φ : FiniteSearch.Formula (n₁ + n₂)) :
     evalPi2 n₁ n₂ φ = true ↔
       ∀ u : Word, u.length = n₁ →
@@ -756,6 +788,7 @@ def circuitSelfReduce (Cs : List OracleCircuit.Circuit) :
       else
         true :: circuitSelfReduce Cs (f.restrict true)
 
+/-- `circuitSelfReduce Cs f` always outputs an `m`-bit candidate assignment. -/
 @[simp] theorem circuitSelfReduce_length (Cs : List OracleCircuit.Circuit)
     {m : Nat} (f : FiniteSearch.Formula m) :
     (circuitSelfReduce Cs f).length = m := by
@@ -766,9 +799,10 @@ def circuitSelfReduce (Cs : List OracleCircuit.Circuit) :
         simp only [circuitSelfReduce, hq, Bool.false_eq_true, ↓reduceIte, List.length_cons,
           ih (f.restrict false), ih (f.restrict true)]
 
-/-- **Unconditional Soundness (`B1b`):** For *any* circuit list `Cs` (even buggy,
-malformed, or adversarial), if `circuitSelfReduce Cs` produces a satisfying assignment
-on every `u`-restriction of `φ`, then `evalPi2 n₁ n₂ φ = true`. -/
+/-- **Unconditional Soundness of `circuitSelfReduce`:** For *any* circuit
+list `Cs` (even buggy, malformed, or adversarial), if `circuitSelfReduce Cs`
+produces a satisfying assignment on every `u`-restriction of `φ`, then
+`evalPi2 n₁ n₂ φ = true`. -/
 theorem circuitSelfReduce_sound_pi2 (Cs : List OracleCircuit.Circuit)
     (n₁ n₂ : Nat) (φ : FiniteSearch.Formula (n₁ + n₂))
     (h : ∀ (u : Word) (hu : u.length = n₁),
@@ -844,10 +878,9 @@ private theorem selfReduce_all_restrictMany {n₁ n₂ : Nat} (φ : FiniteSearch
   have hl_lt : l < Cs.length := by omega
   exact ⟨Cs[l], List.getElem?_eq_getElem hl_lt, hslice l hl_lt⟩
 
-/-- **Subnode `B1b` (`constructive_karp_lipton_pi2_to_sigma2`):** Constructive,
-`Classical.choice`-free self-reducible witness-circuit Karp–Lipton collapse from
-$\Pi_2$ (`∀ u ∃ v`) to $\Sigma_2$ (`∃ Cs ∀ u`) whenever `satWord` has polynomial-size
-circuits up to `M = (encodeFormula φ).length`. -/
+/-- **Constructive Self-Reducible Karp–Lipton Collapse (`Classical.choice`-free):**
+Collapses $\Pi_2$ (`∀ u ∃ v`) to $\Sigma_2$ (`∃ Cs ∀ u`) whenever `satWord` has
+circuits of encoded bit-length `≤ c * (m + 1)^k` for all lengths `m ≤ (encodeFormula φ).length`. -/
 theorem constructive_karp_lipton_pi2_to_sigma2
     {n₁ n₂ c k : Nat} (φ : FiniteSearch.Formula (n₁ + n₂))
     (hSat : ∀ m ≤ (SATCertificate.encodeFormula φ).length,
@@ -885,7 +918,7 @@ theorem inPPoly_satWord_imp_pi2_iff_sigma2 (hPPoly : InPPoly SATCertificate.satW
   rcases hPPoly with ⟨c, k, hSat⟩
   exact ⟨c, k, fun _ _ φ => constructive_karp_lipton_pi2_to_sigma2 φ fun m _ => hSat m⟩
 
-/-! ## Section 4: Self-Delimiting Single-`Word` Circuit Packet Codec (Level-2/3 Handoff) -/
+/-! ## Section 4: Self-Delimiting Single-`Word` Circuit Packet Codec -/
 
 /-- Prefix-delimiting binary encoding of a list of circuits into one witness `Word`. -/
 def encodeCircuitPacket (Cs : List OracleCircuit.Circuit) : Word :=
@@ -943,6 +976,7 @@ private theorem mapM_parse_encode :
         OracleCircuit.parse_encode C (hwf C (List.mem_cons_self ..)),
         mapM_parse_encode tl fun D hD => hwf D (List.mem_cons_of_mem _ hD)]
 
+/-- `packetCircuits` exactly recovers any list of well-formed circuits encoded by `encodeCircuitPacket`. -/
 @[simp] theorem packetCircuits_encodeCircuitPacket {Cs : List OracleCircuit.Circuit}
     (hwf : ∀ C ∈ Cs, C.WellFormed) :
     packetCircuits (encodeCircuitPacket Cs) = Cs := by
@@ -952,6 +986,7 @@ private theorem mapM_parse_encode :
   simp only [Bind.bind, Option.bind, OracleCircuit.parseUnary_append, hp, ↓reduceIte,
     mapM_parse_encode Cs hwf, Option.getD_some]
 
+/-- Polynomial bit-length upper bound `(2 * c + 3) * (M + 1) ^ (k + 1)` on `encodeCircuitPacket Cs`. -/
 theorem encodeCircuitPacket_length_le {Cs : List OracleCircuit.Circuit} {M c k : Nat}
     (hlen : Cs.length = M + 1)
     (hsize : ∀ (m : Nat) (hm : m < Cs.length),
@@ -980,8 +1015,9 @@ theorem encodeCircuitPacket_length_le {Cs : List OracleCircuit.Circuit} {M c k :
   rw [Nat.mul_add, Nat.mul_one] at hf
   clear * - hf hM1_le hrhs; omega
 
-/-- Single-`Word` polynomial-length witness packet form of `constructive_karp_lipton_pi2_to_sigma2`,
-ready for $\Sigma_2^p$ `BinaryMachine` witness quantification in Nodes `B2.T` and `B3`. -/
+/-- Single-`Word` polynomial-length witness packet form of
+`constructive_karp_lipton_pi2_to_sigma2`, packaging the circuit list `Cs` into
+one bounded bitstring witness `pkt`. -/
 theorem constructive_karp_lipton_word_packet
     {n₁ n₂ c k : Nat} (φ : FiniteSearch.Formula (n₁ + n₂))
     (hSat : ∀ m ≤ (SATCertificate.encodeFormula φ).length,

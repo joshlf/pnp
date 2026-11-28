@@ -1,19 +1,39 @@
 import PNP.FramedCallTableFacts
 
-/-! Counted primitive paths for the literal paired-cell compiler. The destination
-marker may be blank or false; a caller anchor is deliberately excluded. -/
+/-!
+# Primitive Compiled-Step Lemmas for Framed Calls (`PNP.BinaryFramedCallSteps`)
+
+This module verifies the four primitive transition gadgets produced by the
+paired-cell compiler `FramedCallCandidate.compile p fr tr`:
+
+- **Writes (`writes`)**: source opcodes `3`, `4`, `5` execute in `1` step,
+  modifying only the data cell while leaving markers and exterior frames intact.
+- **Left moves (`move_left`)**: source opcode `1` executes in `3` steps via
+  `helper p next 0..1`, stepping onto the preceding marker (`m ≠ some true`),
+  marking it `some false`, and stepping left onto the destination data cell `d`.
+- **Right moves (`move_right`)**: source opcode `2` executes in `5` steps via
+  `helper p next 2, 3, 0, 1`, crossing the current marker and destination data
+  cell, marking the destination marker `some false` (`m' ≠ some true`), and
+  stepping back onto `d`.
+- **Terminal transitions (`compile_terminal`, `terminal`)**: any halting source
+  configuration (`step p c = none`) moves right onto the current marker in `1`
+  step, entering `cleanup p (decide (haltOutput p c = some true))`.
+-/
 namespace PNP.BinaryFramedCallSteps
 open PNP.BinaryMachine PNP.ClockedSearch PNP.FramedCallCandidate
 open PNP.FramedCallTableFacts
 set_option maxHeartbeats 3000000
 
-/-- Generic installed instruction, counting one ordinary move or write. -/
+/-- Generic single-step execution from an explicit in-bounds `lookup` result
+and succeeding `action`. -/
 theorem step_of_lookup (p : Program) (q next op : Nat) (t t' : TapeData)
     (hl : lookup p q t.2.1=some (next,op)) (hn : next<p.length)
     (ha : action op t=some t') : step p (q,t)=some (next,t') := by
   simp only [step,hl,Option.bind_some,hn,↓reduceIte,ha,Option.map_some]
 
-/-- Active instructions are checked against the old source-program length. -/
+/-- Compilation of an active source instruction (`next < p.length`, `1 ≤ op ≤ 5`):
+left moves route to `helper p next 0`, right moves to `helper p next 2`, and
+writes directly to `source next`. -/
 theorem compile_active (p : Program) (q next op : Nat) (a : Symbol)
     (hl : lookup p q a=some (next,op)) (hn : next<p.length) (hop : 1≤op ∧ op≤5) :
     compileInstruction p q a=
@@ -21,13 +41,16 @@ theorem compile_active (p : Program) (q next op : Nat) (a : Symbol)
       else if op=2 then (helper p next 2,2) else (source next,op) := by
   simp only [compileInstruction,hl,show op≠0 by omega,↓reduceIte,hn,hop.1,hop.2,and_self]
 
-/-- An explicit halt's stored successor is irrelevant, including out-of-range successors. -/
+/-- Compilation of an explicit halt instruction (`op = 0`): enters the
+corresponding `cleanup` branch regardless of the stored successor `next`. -/
 theorem compile_halt (p : Program) (q next : Nat) (a : Symbol)
     (hl : lookup p q a=some (next,0)) :
     compileInstruction p q a=(cleanup p (decide (a=some true)),2) := by
   simp only [compileInstruction,hl,↓reduceIte]
 
-/-- Every terminal source case follows the original Boolean-observation convention. -/
+/-- Compilation of any terminal source configuration (`step p c = none`):
+routes to `cleanup p (decide (haltOutput p c = some true))` with a rightward
+move (`2`) onto the current marker. -/
 theorem compile_terminal (p : Program) (c : Config) (hs : step p c=none) :
     compileInstruction p c.1 c.2.2.1=
       (cleanup p (decide (haltOutput p c=some true)),2) := by
@@ -45,7 +68,8 @@ theorem compile_terminal (p : Program) (c : Config) (hs : step p c=none) :
         | some t => simp [step,hl,hq,he] at hs
       simp [compileInstruction,hl,hz,hn,haltOutput]
 
-/-- The terminal entry is one physical move right onto the current marker. -/
+/-- Single compiled transition from any halting source state `q < p.length`:
+moves right onto the current marker cell in the appropriate `cleanup` branch. -/
 theorem terminal (p : Program) (fr tr : Row) (q : Nat) (t : TapeData)
     (hq : q<p.length) (hs : step p (q,t)=none) :
     step (compile p fr tr) (source q,t)=
@@ -57,6 +81,8 @@ theorem terminal (p : Program) (fr tr : Row) (q : Nat) (t : TapeData)
       (decide (haltOutput p (q,t)=some true)) 0 (by decide)
   · rfl
 
+/-- Helper substate `0` writes `some false` (`4`) on any non-anchor marker
+(`a ≠ some true`) and transitions to `helper p q 1`. -/
 theorem helper_zero_lookup (p : Program) (fr tr : Row) (q : Nat) (a : Symbol)
     (hq : q<p.length) (ha : a≠some true) :
     lookup (compile p fr tr) (helper p q 0) a=some (helper p q 1,4) := by
@@ -67,6 +93,8 @@ theorem helper_zero_lookup (p : Program) (fr tr : Row) (q : Nat) (a : Symbol)
     | false => rfl
     | true => exact (ha rfl).elim
 
+/-- Helper substate `1` steps left (`1`) from the freshly written marker onto
+its data cell in state `source q`. -/
 theorem helper_one_lookup (p : Program) (fr tr : Row) (q : Nat) (a : Symbol)
     (hq : q<p.length) :
     lookup (compile p fr tr) (helper p q 1) a=some (source q,1) := by
@@ -75,6 +103,8 @@ theorem helper_one_lookup (p : Program) (fr tr : Row) (q : Nat) (a : Symbol)
   | none => rfl
   | some b => cases b <;> rfl
 
+/-- Helper substate `2` steps right (`2`) off the current marker onto the next
+data cell in `helper p q 3`. -/
 theorem helper_two_lookup (p : Program) (fr tr : Row) (q : Nat) (a : Symbol)
     (hq : q<p.length) :
     lookup (compile p fr tr) (helper p q 2) a=some (helper p q 3,2) := by
@@ -83,6 +113,8 @@ theorem helper_two_lookup (p : Program) (fr tr : Row) (q : Nat) (a : Symbol)
   | none => rfl
   | some b => cases b <;> rfl
 
+/-- Helper substate `3` steps right (`2`) off the destination data cell onto
+its marker in `helper p q 0`. -/
 theorem helper_three_lookup (p : Program) (fr tr : Row) (q : Nat) (a : Symbol)
     (hq : q<p.length) :
     lookup (compile p fr tr) (helper p q 3) a=some (helper p q 0,2) := by
@@ -91,7 +123,8 @@ theorem helper_three_lookup (p : Program) (fr tr : Row) (q : Nat) (a : Symbol)
   | none => rfl
   | some b => cases b <;> rfl
 
-/-- A source write is one physical write; no marker or exterior cell changes. -/
+/-- Compiled execution of a source write (`3 ≤ op ≤ 5`): takes `1` step,
+updating only the data cell. -/
 theorem writes (p : Program) (fr tr : Row) (q next op : Nat) (t t' : TapeData)
     (hq : q<p.length) (hl : lookup p q t.2.1=some (next,op)) (hn : next<p.length)
     (hop : 3≤op ∧ op≤5) (ha : action op t=some t') :
@@ -102,8 +135,9 @@ theorem writes (p : Program) (fr tr : Row) (q next op : Nat) (t t' : TapeData)
   · exact source_lt p fr tr next hn
   · exact ha
 
-/-- A left source move marks the destination and crosses exactly two physical
-cells in three actual transitions. Both exterior frames are arbitrary. -/
+/-- Compiled execution of a source left move (`op = 1`): marks destination
+marker `m ≠ some true` as `some false` and lands on destination data cell `d`
+in exact cost `3`. -/
 theorem move_left (p : Program) (fr tr : Row) (q next : Nat)
     (L R : List Symbol) (a d m : Symbol) (hq : q<p.length)
     (hl : lookup p q a=some (next,1)) (hn : next<p.length) (hm : m≠some true) :
@@ -126,8 +160,9 @@ theorem move_left (p : Program) (fr tr : Row) (q next : Nat)
       (source_lt p fr tr next hn) rfl
   exact Executes.next h1 (Executes.next h2 (Executes.next h3 (Executes.refl _)))
 
-/-- A right source move crosses the current marker and destination, marks the
-destination, and returns to its data cell in five actual transitions. -/
+/-- Compiled execution of a source right move (`op = 2`): crosses the current
+marker `m` and destination data cell `d`, marks destination marker
+`m' ≠ some true` as `some false`, and returns to `d` in exact cost `5`. -/
 theorem move_right (p : Program) (fr tr : Row) (q next : Nat)
     (L R : List Symbol) (a m d m' : Symbol) (hq : q<p.length)
     (hl : lookup p q a=some (next,2)) (hn : next<p.length) (hm : m'≠some true) :

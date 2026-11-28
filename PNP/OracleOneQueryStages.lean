@@ -2,16 +2,39 @@ import PNP.OracleOneQueryRows
 import PNP.OracleOneQueryLoops
 import PNP.OracleOneQueryFinish
 
+/-!
+# Phase-by-Phase Execution Lemmas for the One-Query Reduction (`PNP.OracleOneQueryStages`)
+
+This module instantiates the generic scan, loop, and query-finish building
+blocks (`OracleOneQueryScans`, `OracleOneQueryLoops`, `OracleOneQueryFinish`)
+with the concrete transition rows of `OneQueryCandidate.program e a b` from
+`OracleOneQueryRows`. Each theorem gives the exact step count and tape layout
+transition for one stage of constructing the bounded-acceptance query packet
+and issuing the single oracle query:
+
+1. `count_bits` / `count_end`: emit `unary |xs|` onto the query tape.
+2. `restore_first`: rewind the work tape back to the start of `xs`.
+3. `copy_bits` / `restore_second`: copy `xs` verbatim onto the query tape and
+   rewind the work tape again.
+4. `exp_end`: terminate the unary affine fuel field `a * |xs| + b`.
+5. `query_restore` / `query_finish`: rewind the query tape to bit `0`, issue
+   the single oracle query `packet`, write `A packet` to the work tape, and halt.
+-/
+
 namespace PNP.OracleOneQueryStages
 open PNP.OneQueryCandidate PNP.OneQueryTableFacts PNP.OracleOneQueryRows
 open PNP.OracleTapeMachine PNP.ClockedSearch
 open PNP.OracleOneQueryCore PNP.OracleOneQueryLoops PNP.OracleOneQueryScans
 open PNP.BinaryMachine (Word)
 
+/-- Convenience wrapper for `static_range`: every fixed state name other than
+`"expWR"` is unconditionally in bounds in `program e a b` for all `a`. -/
  theorem reg (e a b : Nat) (n : String) (hn : n∈PNP.OneQueryNames.fixed)
     (hne : n≠"expWR") : addr e a b n<(program e a b).length :=
   static_range e a b n hn (fun h => False.elim (hne h))
 
+/-- Stage `"count"`: scans `xs` on the work tape and writes `xs.length` unary
+`true` bits onto the query tape in `3 * xs.length` quiet steps. -/
  theorem count_bits (e a b : Nat) (xs : Word) (L R V : List Symbol) :
     Quiet (program e a b) (wc (addr e a b "count") L (xs.map some++R) (V,none,[])) (3*xs.length)
       (wc (addr e a b "count") ((xs.map some).reverse++L) R
@@ -26,6 +49,9 @@ open PNP.BinaryMachine (Word)
     (reg e a b "countWR" (by decide) (by decide))
   simpa using h
 
+/-- Terminates the `"count"` stage upon reading blank on the work tape: writes
+the terminating `false` bit of `unary |xs|` and transitions to `"restore1"` in
+`2` quiet steps. -/
  theorem count_end (e a b : Nat) (L R V : List Symbol) :
     Quiet (program e a b) (addr e a b "count",(L,none,R),(V,none,[])) 2
       (addr e a b "restore1",(L,none,R),(some false::V,none,[])) :=
@@ -34,6 +60,8 @@ open PNP.BinaryMachine (Word)
     (reg e a b "countEndR" (by decide) (by decide))
     (reg e a b "restore1" (by decide) (by decide))
 
+/-- Stage `"restore1"`: rewinds the work tape across `xs` back to its first bit
+and enters `"copy"` in `xs.length + 2` quiet steps. -/
  theorem restore_first (e a b : Nat) (xs : Word) (L R : List Symbol) (Q : Tape)
     (hb : L.head?.getD none=none) :
     Quiet (program e a b) (addr e a b "restore1",((xs.map some).reverse++L,none,R),Q)
@@ -45,6 +73,8 @@ open PNP.BinaryMachine (Word)
     (reg e a b "restore1Scan" (by decide) (by decide))
     (reg e a b "copy" (by decide) (by decide))
 
+/-- Stage `"copy"`: copies each bit of `xs` verbatim from the work tape onto
+the query tape in `3 * xs.length` quiet steps. -/
  theorem copy_bits (e a b : Nat) (xs : Word) (L R V : List Symbol) :
     Quiet (program e a b) (wc (addr e a b "copy") L (xs.map some++R) (V,none,[])) (3*xs.length)
       (wc (addr e a b "copy") ((xs.map some).reverse++L) R
@@ -59,6 +89,8 @@ open PNP.BinaryMachine (Word)
     (reg e a b "copyWR" (by decide) (by decide))
   simpa using h
 
+/-- Bounds check for the target state after `"restore2Scan"` (`"exp"` when
+`b = 0`, or `"beta0"` when `b > 0`). -/
  theorem beta_target_range (e a b : Nat) :
     addr e a b (if b=0 then "exp" else "beta0")<(program e a b).length := by
   by_cases hb : b=0
@@ -73,6 +105,9 @@ open PNP.BinaryMachine (Word)
     change addr e a b "beta0"<(program e a b).length at hr
     simpa only [hb,↓reduceIte] using hr
 
+/-- Stage `"restore2"`: starting from the blank cell at the end of `"copy"`,
+rewinds the work tape across `xs` and enters `"exp"` (if `b = 0`) or `"beta0"`
+(if `b > 0`) in `xs.length + 2` quiet steps. -/
  theorem restore_second (e a b : Nat) (xs : Word) (L R : List Symbol) (Q : Tape)
     (hb : L.head?.getD none=none) :
     Quiet (program e a b) (addr e a b "copy",((xs.map some).reverse++L,none,R),Q)
@@ -84,6 +119,8 @@ open PNP.BinaryMachine (Word)
     (by intro l r; simpa using lookup_restore2 e a b (l,none,r) Q)
     (reg e a b "restore2Scan" (by decide) (by decide)) (beta_target_range e a b)
 
+/-- Terminates the `"exp"` stage on blank: writes the closing `false` bit of
+the unary fuel field and transitions to `"queryBack"` in `2` quiet steps. -/
  theorem exp_end (e a b : Nat) (L R V : List Symbol) :
     Quiet (program e a b) (addr e a b "exp",(L,none,R),(V,none,[])) 2
       (addr e a b "queryBack",(L,none,R),(some false::V,none,[])) :=
@@ -92,6 +129,9 @@ open PNP.BinaryMachine (Word)
     (reg e a b "expEndR" (by decide) (by decide))
     (reg e a b "queryBack" (by decide) (by decide))
 
+/-- Stage `"queryBack"`: rewinds the query tape across the entire constructed
+`packet` and enters `"ask"` positioned at bit `0` in `packet.length + 2` quiet
+steps. -/
  theorem query_restore (e a b : Nat) (packet : Word) (W : Tape) :
     Quiet (program e a b) (addr e a b "queryBack",W,((packet.map some).reverse,none,[]))
       (packet.length+2) (qc (addr e a b "ask") W [none] (packet.map some++[none])) :=
@@ -102,6 +142,10 @@ open PNP.BinaryMachine (Word)
     (reg e a b "queryBackScan" (by decide) (by decide))
     (reg e a b "ask" (by decide) (by decide))
 
+/-- Final 2-step query and halt phase: from `"ask"` with `packet` positioned
+at the query-tape head, queries `A packet`, writes the Boolean answer onto the
+work-tape head, halts with `.halt (some (A packet))`, and produces exact query
+transcript `[packet]`. -/
  theorem query_finish (e a b : Nat) (A : Word→Bool) (packet : Word) (L R : List Symbol) :
     let Q : Tape := ([none],(packet.map some++[none]).head?.getD none,(packet.map some++[none]).tail)
     let c := (addr e a b "halt",(L,some (A packet),R),Q)

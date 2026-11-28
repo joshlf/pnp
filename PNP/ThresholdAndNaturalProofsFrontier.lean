@@ -1,27 +1,38 @@
 import PNP.AC0ParityLowerBound
 
 /-!
-# `TC^0` Threshold Circuits (`G9a`), Exponential `IP_2` Depth-2 Lower Bound (`G9b`), & Discrepancy Natural-Proofs Frontier (`G9c`)
+# `TC^0` Threshold Circuits, Exponential `IP_2` Depth-2 Lower Bound, & Discrepancy Natural-Proofs Frontier (`PNP.ThresholdAndNaturalProofsFrontier`)
 
-Phase-2 Possibility Tree Node `G9` (Trunk G, Chokepoint 2B), 100% `Classical.choice`-free (`[propext, Quot.sound]`):
-1. **`G9a` — Formal `TC^0` Circuits & Strict Separation `PARITY ∈ TC^0 \ AC^0[3]`:**
-   - Unbounded-fan-in `LTFGate n`, majority (`MAJ`), and bounded-depth `TC0Circuit`.
-   - Explicit depth-2, `≤ 2 * n + 3`-gate, unit-weight `parityTC0Circuit n` computing `parityWord`
-     (`parity_in_TC0_depth2`, `parity_in_TC0`), combined with `AC0ParityLowerBound.parity_not_in_AC0`
-     to yield `parity_separates_TC0_from_AC0_3`.
-2. **`G9b` — Exponential Depth-2 `TC^0` (`MAJ ∘ LTF`) Lower Bound for `IP_2` (Pure `Int`):**
-   - `ip2` (`2n`-bit inner product mod 2) and signed Hadamard matrix `hadamardEntry`.
-   - `ip2_row_orthogonality`, pure-`Int` Cauchy–Schwarz + `lindsey_lemma_ip2`.
-   - `ltf_ip2_correlation_bound` via `2 * W + 1` combinatorial-rectangle prefix slicing.
-   - `maj_discriminator_lemma` and `ip2_depth2_tc0_exp_lower_bound` (`2 ^ n ≤ (s + 1)^2 * (2 * W + 1)^2`,
-     hence `(s + 1) * (2 * W + 1) ≥ 2 ^ (n / 2)`), plus `ip2_in_TC0_depth3` (`≤ 4 * n + 3` gates, depth `3`).
-3. **`G9c = BARRIER` — Discrepancy Naturalization & Depth-3 `TC^0` Frontier:**
-   - `highDiscrepancyProp` checking combinatorial rectangle discrepancy across `(m / 2, m - m / 2)`.
-   - Exact second-moment identity `rectCorr_second_moment` and pure-`Nat` Hoeffding union bound
-     proving `LargeDensity highDiscrepancyProp (fun _ => 2)`.
-   - `highDiscrepancyProp_useful_against_depth2_tc0`, `ip2_satisfies_highDiscrepancyProp`
-     (separating depth-3 `TC^0` from depth-2 `TC^0` and breaking `highDiscrepancyProp` at depth `3`),
-     and `discrepancy_naturalizes_against_prf` via `NaturalProofsBarrier.razborov_rudich_natural_proofs_barrier`.
+This module develops a choice-free (`[propext, Quot.sound]`) formalization of
+bounded-depth threshold circuits (`TC^0`), an exponential lower bound for
+inner-product mod 2 (`IP_2`) against depth-2 `MAJ ∘ LTF` circuits, and the
+Razborov–Rudich natural-proofs barrier for discrepancy:
+
+1. **Formal `TC^0` Circuits & Strict Separation `PARITY ∈ TC^0 \ AC^0[3]`**:
+   - Defines unbounded-fan-in `LTFGate n`, majority (`MAJ`), and bounded-depth
+     threshold circuits `TC0Circuit` (`InTC0`, `InAC03`).
+   - Constructs an explicit depth-2, `≤ 2 * n + 3`-gate, unit-weight circuit
+     `parityTC0Circuit n` computing `parityWord` (`parity_in_TC0_depth2`,
+     `parity_in_TC0`), and combines it with `AC0ParityLowerBound.parity_not_in_AC0`
+     to obtain `parity_separates_TC0_from_AC0_3`.
+2. **Exponential Depth-2 `TC^0` (`MAJ ∘ LTF`) Lower Bound for `IP_2` (Pure `Int`)**:
+   - Defines `ip2` (`2n`-bit inner product mod 2) and signed Walsh–Hadamard
+     entries `hadamardEntry`.
+   - Proves row orthogonality (`ip2_row_orthogonality`), pure-`Int`
+     Cauchy–Schwarz, Lindsey's lemma (`lindsey_lemma_ip2`), single-threshold
+     correlation bounds (`ltf_ip2_correlation_bound`) via `2 * W + 1` prefix
+     slicing, the discriminator lemma (`maj_discriminator_lemma`), and the
+     exponential lower bound `ip2_depth2_tc0_exp_lower_bound`
+     (`2 ^ (n / 2) ≤ (s + 1) * (2 * W + 1)`), contrasted with an explicit
+     depth-`≤ 3`, linear-size, unit-weight `TC^0` circuit (`ip2_in_TC0_depth3`).
+3. **Discrepancy Naturalization & Depth-3 `TC^0` Frontier**:
+   - Defines `highDiscrepancyProp` checking combinatorial-rectangle correlation
+     across `(m / 2, m - m / 2)`, proves the exact second-moment identity
+     `rectCorr_second_moment`, and derives `LargeDensity highDiscrepancyProp (fun _ => 2)`.
+   - Proves usefulness against depth-2 `MAJ ∘ LTF` and small `OracleCircuit`s,
+     shows `IP_2` passes `highDiscrepancyProp` (hence depth-3 `TC^0` breaks
+     discrepancy), and connects to `NaturalProofsBarrier.razborov_rudich_natural_proofs_barrier`
+     in `discrepancy_razborov_rudich_barrier` and `discrepancy_naturalizes_against_prf`.
 -/
 
 namespace PNP.ThresholdAndNaturalProofsFrontier
@@ -29,6 +40,7 @@ namespace PNP.ThresholdAndNaturalProofsFrontier
 open PNP.BinaryMachine PNP.OracleCircuit PNP.SATCertificate
 open PNP.ConstructiveKarpLipton PNP.NaturalProofsBarrier PNP.AC0ParityLowerBound
 
+/-- Binary word type `List Bool`, aliased from `PNP.OracleCircuit.Word`. -/
 abbrev Word := PNP.OracleCircuit.Word
 
 /-! ## Section 1: Pure `Int` / `Nat` Summation, Cauchy–Schwarz, & Splitting Helpers -/
@@ -43,34 +55,49 @@ private theorem intSum_shift {α : Type} (l : List α) (f : α → Int) (init : 
   induction l generalizing init with | nil => exact (Int.add_zero init).symm | cons a l ih =>
     simp only [intSum, List.foldl_cons, Int.zero_add] at ih ⊢; rw [ih (init + f a), ih (f a), Int.add_assoc]
 
+/-- `intSum` over the empty list is `0`. -/
 @[simp] theorem intSum_nil {α : Type} (f : α → Int) : intSum [] f = 0 := rfl
+/-- `intSum` splits off the head element `a` of `a :: l`. -/
 @[simp] theorem intSum_cons {α : Type} (a : α) (l : List α) (f : α → Int) : intSum (a :: l) f = f a + intSum l f := by
   simp only [intSum, List.foldl_cons, Int.zero_add]; exact intSum_shift l f (f a)
+/-- `intSum` distributes over list concatenation `l₁ ++ l₂`. -/
 theorem intSum_append {α : Type} (l₁ l₂ : List α) (f : α → Int) : intSum (l₁ ++ l₂) f = intSum l₁ f + intSum l₂ f := by
   induction l₁ with | nil => simp only [List.nil_append, intSum_nil, Int.zero_add] | cons _ _ ih => simp only [List.cons_append, intSum_cons, ih, Int.add_assoc]
+/-- `intSum` over a mapped list `l.map g` equals summing `f ∘ g` over `l`. -/
 theorem intSum_map {α β : Type} (l : List α) (g : α → β) (f : β → Int) : intSum (l.map g) f = intSum l (fun a => f (g a)) := by
   induction l with | nil => rfl | cons _ _ ih => simp only [List.map_cons, intSum_cons, ih]
+/-- Extensionality for `intSum`: functions agreeing on every element of `l` have equal sums. -/
 theorem intSum_congr {α : Type} {l : List α} {f g : α → Int} (h : ∀ a ∈ l, f a = g a) : intSum l f = intSum l g := by
   induction l with | nil => rfl | cons a _ ih => simp only [intSum_cons, h a List.mem_cons_self, ih fun b hb => h b (List.mem_cons_of_mem a hb)]
+/-- Additivity of `intSum` in the summand. -/
 theorem intSum_add {α : Type} (l : List α) (f g : α → Int) : intSum l (fun a => f a + g a) = intSum l f + intSum l g := by
   induction l with | nil => rfl | cons _ _ ih => simp only [intSum_cons, ih, Int.add_left_comm, Int.add_assoc]
+/-- Subtraction law for `intSum`. -/
 theorem intSum_sub {α : Type} (l : List α) (f g : α → Int) : intSum l (fun a => f a - g a) = intSum l f - intSum l g := by
   induction l with | nil => rfl | cons _ _ ih => simp only [intSum_cons, ih]; omega
+/-- Negation pulls out of `intSum`. -/
 theorem intSum_neg {α : Type} (l : List α) (f : α → Int) : intSum l (fun a => -f a) = -intSum l f := by
   induction l with | nil => rfl | cons _ _ ih => simp only [intSum_cons, ih, Int.neg_add]
+/-- Left scalar multiplication pulls out of `intSum`. -/
 theorem intSum_mul_left {α : Type} (l : List α) (c : Int) (f : α → Int) : c * intSum l f = intSum l (fun a => c * f a) := by
   induction l with | nil => simp only [intSum_nil, Int.mul_zero] | cons _ _ ih => simp only [intSum_cons, Int.mul_add, ih]
+/-- Right scalar multiplication pulls out of `intSum`. -/
 theorem intSum_mul_right {α : Type} (l : List α) (c : Int) (f : α → Int) : intSum l f * c = intSum l (fun a => f a * c) := by
   rw [Int.mul_comm, intSum_mul_left]; exact intSum_congr fun a _ => Int.mul_comm c (f a)
+/-- Summing a constant `c` over `l` yields `l.length * c`. -/
 theorem intSum_const {α : Type} (l : List α) (c : Int) : intSum l (fun _ => c) = (l.length : Int) * c := by
   induction l with | nil => simp only [intSum_nil, List.length_nil, Int.natCast_zero, Int.zero_mul] | cons _ _ ih => simp only [intSum_cons, List.length_cons, Int.natCast_add, Int.natCast_one, ih, Int.add_mul, Int.one_mul, Int.add_comm]
+/-- Fubini/commutation law exchanging two nested finite `intSum`s. -/
 theorem intSum_comm {α β : Type} (l₁ : List α) (l₂ : List β) (f : α → β → Int) :
     intSum l₁ (fun a => intSum l₂ (f a)) = intSum l₂ (fun b => intSum l₁ (fun a => f a b)) := by
   induction l₁ with | nil => simp only [intSum_nil, intSum_const, Int.mul_zero] | cons _ _ ih => simp only [intSum_cons, ih, intSum_add]
+/-- Pointwise monotonicity of `intSum`. -/
 theorem intSum_le_intSum {α : Type} {l : List α} {f g : α → Int} (h : ∀ a ∈ l, f a ≤ g a) : intSum l f ≤ intSum l g := by
   induction l with | nil => exact Int.le_refl 0 | cons a _ ih => simp only [intSum_cons]; exact Int.add_le_add (h a List.mem_cons_self) (ih fun b hb => h b (List.mem_cons_of_mem a hb))
+/-- Non-negativity of `intSum` for non-negative summands. -/
 theorem intSum_nonneg {α : Type} {l : List α} {f : α → Int} (h : ∀ a ∈ l, 0 ≤ f a) : 0 ≤ intSum l f :=
   (Int.mul_zero (l.length : Int) ▸ intSum_const l 0) ▸ intSum_le_intSum h
+/-- Splits off the final term `f n` from `intSum (List.range (n + 1)) f`. -/
 theorem intSum_range_succ (n : Nat) (f : Nat → Int) : intSum (List.range (n + 1)) f = intSum (List.range n) f + f n := by
   unfold intSum; rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
@@ -79,23 +106,33 @@ private theorem natSum_shift {α : Type} (l : List α) (f : α → Nat) (init : 
   induction l generalizing init with | nil => exact (Nat.add_zero init).symm | cons a l ih =>
     simp only [natSum, List.foldl_cons, Nat.zero_add] at ih ⊢; rw [ih (init + f a), ih (f a), Nat.add_assoc]
 
+/-- `natSum` over the empty list is `0`. -/
 @[simp] theorem natSum_nil {α : Type} (f : α → Nat) : natSum [] f = 0 := rfl
+/-- `natSum` splits off the head element `a` of `a :: l`. -/
 @[simp] theorem natSum_cons {α : Type} (a : α) (l : List α) (f : α → Nat) : natSum (a :: l) f = f a + natSum l f := by
   simp only [natSum, List.foldl_cons, Nat.zero_add]; exact natSum_shift l f (f a)
+/-- `natSum` distributes over list concatenation `l₁ ++ l₂`. -/
 theorem natSum_append {α : Type} (l₁ l₂ : List α) (f : α → Nat) : natSum (l₁ ++ l₂) f = natSum l₁ f + natSum l₂ f := by
   induction l₁ with | nil => simp only [List.nil_append, natSum_nil, Nat.zero_add] | cons _ _ ih => simp only [List.cons_append, natSum_cons, ih, Nat.add_assoc]
+/-- Pointwise monotonicity of `natSum`. -/
 theorem natSum_le_natSum {α : Type} {l : List α} {f g : α → Nat} (h : ∀ a ∈ l, f a ≤ g a) : natSum l f ≤ natSum l g := by
   induction l with | nil => exact Nat.le_refl 0 | cons a _ ih => simp only [natSum_cons]; exact Nat.add_le_add (h a List.mem_cons_self) (ih fun b hb => h b (List.mem_cons_of_mem a hb))
+/-- Summing a constant `c : Nat` over `l` yields `l.length * c`. -/
 theorem natSum_const {α : Type} (l : List α) (c : Nat) : natSum l (fun _ => c) = l.length * c := by
   induction l with | nil => simp only [natSum_nil, List.length_nil, Nat.zero_mul] | cons _ _ ih => simp only [natSum_cons, List.length_cons, Nat.add_mul, Nat.one_mul, ih, Nat.add_comm]
+/-- Left scalar multiplication pulls out of `natSum`. -/
 theorem natSum_mul_left {α : Type} (l : List α) (c : Nat) (f : α → Nat) : c * natSum l f = natSum l (fun a => c * f a) := by
   induction l with | nil => simp only [natSum_nil, Nat.mul_zero] | cons _ _ ih => simp only [natSum_cons, Nat.mul_add, ih]
+/-- Additivity of `natSum` in the summand. -/
 theorem natSum_add {α : Type} (l : List α) (f g : α → Nat) : natSum l (fun a => f a + g a) = natSum l f + natSum l g := by
   induction l with | nil => rfl | cons _ _ ih => simp only [natSum_cons, ih, Nat.add_left_comm, Nat.add_assoc]
+/-- Extensionality for `natSum`. -/
 theorem natSum_congr {α : Type} {l : List α} {f g : α → Nat} (h : ∀ a ∈ l, f a = g a) : natSum l f = natSum l g := by
   induction l with | nil => rfl | cons a _ ih => simp only [natSum_cons, h a List.mem_cons_self, ih fun b hb => h b (List.mem_cons_of_mem a hb)]
+/-- `natSum` over a mapped list `l.map g` equals summing `f ∘ g` over `l`. -/
 theorem natSum_map {α β : Type} (l : List α) (g : α → β) (f : β → Nat) : natSum (l.map g) f = natSum l (fun a => f (g a)) := by
   induction l with | nil => rfl | cons _ _ ih => simp only [List.map_cons, natSum_cons, ih]
+/-- Casting `natSum` to `Int` agrees with `intSum` of the cast summand. -/
 theorem intSum_natCast {α : Type} (l : List α) (f : α → Nat) : intSum l (fun a => (f a : Int)) = (natSum l f : Int) := by
   induction l with | nil => rfl | cons _ _ ih => simp only [intSum_cons, natSum_cons, Int.natCast_add, ih]
 
@@ -130,11 +167,13 @@ theorem intSum_cauchy_schwarz {α : Type} (l : List α) (u v : α → Int) :
       simp only [intSum_cons]; change (u a * v a + D) * (u a * v a + D) ≤ (u a * u a + U) * (v a * v a + V)
       rw [hLHS, hRHS]; dsimp only [U, V, D] at hQ ⊢; omega
 
+/-- Monotonicity inverse for squaring on `Nat`: `a ^ 2 ≤ b ^ 2 → a ≤ b`. -/
 theorem nat_sq_le_iff {a b : Nat} (h : a ^ 2 ≤ b ^ 2) : a ≤ b := Decidable.byContradiction fun hlt => by
   have hba := Nat.lt_of_not_ge hlt
   have hsq : b ^ 2 < a ^ 2 := by simp only [Nat.pow_two]; exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left b (Nat.le_of_lt hba)) (Nat.mul_lt_mul_of_pos_right hba (Nat.zero_lt_of_lt hba))
   omega
 
+/-- Splits an `intSum` over `wordsOfLen (a + b)` into nested sums over `wordsOfLen a` and `wordsOfLen b`. -/
 theorem intSum_wordsOfLen_add (a b : Nat) (f : Word → Int) :
     intSum (wordsOfLen (a + b)) f = intSum (wordsOfLen a) (fun x => intSum (wordsOfLen b) (fun y => f (x ++ y))) := by
   induction a generalizing f with
@@ -144,6 +183,7 @@ theorem intSum_wordsOfLen_add (a b : Nat) (f : Word → Int) :
         intSum_append, intSum_map, intSum_map, intSum_append, intSum_map, intSum_map,
         ih (fun w => f (false :: w)), ih (fun w => f (true :: w))]; simp only [List.cons_append]
 
+/-- Kronecker-delta collapsing for `intSum` over a duplicate-free list `l` containing `a`. -/
 theorem intSum_ite_eq_of_nodup_mem {α : Type} [DecidableEq α] {l : List α}
     (hnd : l.Nodup) {a : α} (ha : a ∈ l) (f : α → Int) : intSum l (fun x => if a = x then f x else 0) = f a := by
   induction l with | nil => cases ha | cons x xs ih =>
@@ -156,12 +196,15 @@ theorem intSum_ite_eq_of_nodup_mem {α : Type} [DecidableEq α] {l : List α}
 
 private theorem finRange_map_eq_range (m : Nat) : (List.finRange m).map Fin.val = List.range m := by
   apply List.ext_getElem (by simp only [List.length_map, List.length_finRange, List.length_range]); intro _ _ _; simp only [List.getElem_map, List.getElem_finRange, List.getElem_range, Fin.val_cast]
+/-- Reindexes an `intSum` over `List.finRange m` as an `intSum` over `List.range m`. -/
 theorem finRange_intSum_eq_range (m : Nat) (f : Fin m → Int) :
     intSum (List.finRange m) f = intSum (List.range m) (fun k => if h : k < m then f ⟨k, h⟩ else 0) := by
   rw [← finRange_map_eq_range m, intSum_map]; exact intSum_congr fun i _ => by simp only [i.isLt, ↓reduceDIte, Fin.eta]
+/-- Reindexes a `natSum` over `List.finRange m` as a `natSum` over `List.range m`. -/
 theorem finRange_natSum_eq_range (m : Nat) (f : Fin m → Nat) :
     natSum (List.finRange m) f = natSum (List.range m) (fun k => if h : k < m then f ⟨k, h⟩ else 0) := by
   rw [← finRange_map_eq_range m, natSum_map]; exact natSum_congr fun i _ => by simp only [i.isLt, ↓reduceDIte, Fin.eta]
+/-- Splits an `intSum` over `List.finRange (a + b)` into prefix `a` and suffix `b` sums. -/
 theorem finRange_add_intSum (a b : Nat) (f : Fin (a + b) → Int) :
     intSum (List.finRange (a + b)) f = intSum (List.finRange a) (fun i => f ⟨i.val, by omega⟩) + intSum (List.finRange b) (fun j => f ⟨a + j.val, by omega⟩) := by
   rw [finRange_intSum_eq_range (a + b), finRange_intSum_eq_range a, finRange_intSum_eq_range b, List.range_add, intSum_append, intSum_map]; congr 1
@@ -181,16 +224,20 @@ private theorem drop_append_left_eq {α : Type} {x y : List α} {n : Nat} (h : x
   rw [← h, List.drop_append_of_le_length (Nat.le_refl _), List.drop_length, List.nil_append]
 
 
-/-! ## Section 2: `G9a` — Formal `TC^0` Circuits & Strict Separation `PARITY ∈ TC^0 \ AC^0[3]` -/
+/-! ## Section 2: Formal `TC^0` Circuits & Strict Separation `PARITY ∈ TC^0 \ AC^0[3]` -/
 
 /-- Unbounded-fan-in linear threshold gate over `n` Boolean inputs: evaluates to `true` iff
 `∑_{i < n} weights i * (if x i then 1 else 0) ≥ threshold`. -/
 structure LTFGate (n : Nat) where
   weights : Fin n → Int
   threshold : Int
+/-- Linear weighted sum `∑_{i < n} (if x i then g.weights i else 0)` of an `LTFGate`. -/
 def LTFGate.weightedSum {n : Nat} (g : LTFGate n) (x : Fin n → Bool) : Int := intSum (List.finRange n) (fun i => if x i then g.weights i else 0)
+/-- Boolean output of `LTFGate`: `true` iff `g.threshold ≤ g.weightedSum x`. -/
 def LTFGate.eval {n : Nat} (g : LTFGate n) (x : Fin n → Bool) : Bool := decide (g.threshold ≤ g.weightedSum x)
+/-- Evaluates `LTFGate` on a binary word `w` via `wordAssignment`. -/
 def LTFGate.evalWord {n : Nat} (g : LTFGate n) (w : Word) : Bool := g.eval (wordAssignment (m := n) w)
+/-- Total `L¹` weight sum `∑_{i < n} |g.weights i|` of an `LTFGate`. -/
 def LTFGate.weightSum {n : Nat} (g : LTFGate n) : Nat := natSum (List.finRange n) (fun i => (g.weights i).natAbs)
 
 /-- Unbounded-fan-in `TC^0` gate operations (`const`, `input`, `neg`, `maj`, `ltf`). -/
@@ -205,23 +252,33 @@ structure TC0Circuit where
   output : Nat
   deriving DecidableEq, Repr
 
+/-- Weighted sum of previous wire outputs `prev` along `(srcs, weights)` for a `TC0GateOp.ltf` gate. -/
 def ltfWireSum (prev : List Bool) (srcs : List Nat) (weights : List Int) : Int :=
   intSum (srcs.zip weights) (fun pr => if OracleCircuit.lookup prev pr.1 then pr.2 else 0)
+/-- Single-gate evaluation semantics of `TC0GateOp` given input `x` and prior wire values `prev`. -/
 def TC0GateOp.eval (x : Word) (prev : List Bool) : TC0GateOp → Bool
   | .const b => b | .input idx => OracleCircuit.lookup x idx | .neg s => !(OracleCircuit.lookup prev s)
   | .maj srcs => decide (srcs.length + 1 ≤ 2 * (srcs.filter (OracleCircuit.lookup prev)).length)
   | .ltf srcs weights threshold => decide (threshold ≤ ltfWireSum prev srcs weights)
+/-- Evaluates a topologically ordered list of `TC0GateOp` gates sequentially. -/
 def tc0EvalGates (x : Word) (gs : List TC0GateOp) (prev : List Bool) : List Bool := gs.foldl (fun acc g => acc ++ [g.eval x acc]) prev
+/-- Evaluates a `TC0Circuit` on input word `x` by reading wire `C.output`. -/
 def TC0Circuit.eval (C : TC0Circuit) (x : Word) : Bool := OracleCircuit.lookup (tc0EvalGates x C.gates []) C.output
+/-- Local wire-index validity of a `TC0GateOp` with `vc` inputs and `prev` preceding gates. -/
 def TC0GateOp.valid (vc prev : Nat) : TC0GateOp → Bool
   | .const _ => true | .input idx => decide (idx < vc) | .neg s => decide (s < prev)
   | .maj srcs => srcs.all (fun s => decide (s < prev)) | .ltf srcs weights _ => decide (srcs.length = weights.length) && srcs.all (fun s => decide (s < prev))
+/-- Well-formedness of a `TC0Circuit`: valid output index and every gate references only earlier wires. -/
 def TC0Circuit.WellFormed (C : TC0Circuit) : Prop :=
   C.output < C.gates.length ∧ ∀ i : Fin C.gates.length, (C.gates[i.val]).valid C.varCount i.val = true
+/-- Threshold-layer depth of a `TC0GateOp` given prior wire depths `ds` (`const`/`input` = `0`, `neg` preserves depth, `maj`/`ltf` add `1`). -/
 def tc0GateDepth (ds : List Nat) : TC0GateOp → Nat
   | .const _ | .input _ => 0 | .neg s => ds.getD s 0 | .maj srcs | .ltf srcs _ _ => 1 + srcs.foldl (fun acc s => max acc (ds.getD s 0)) 0
+/-- Computes the per-wire threshold depth list for `gs`. -/
 def tc0Depths (gs : List TC0GateOp) : List Nat := gs.foldl (fun ds g => ds ++ [tc0GateDepth ds g]) []
+/-- Maximum threshold depth of a `TC0Circuit`. -/
 def TC0Circuit.depth (C : TC0Circuit) : Nat := (tc0Depths C.gates).foldl max 0
+/-- Maximum absolute weight occurring in any `.ltf` gate of a `TC0Circuit`. -/
 def TC0Circuit.maxAbsWeight (C : TC0Circuit) : Nat :=
   C.gates.foldl (fun acc g => match g with | .ltf _ ws _ => max acc (ws.foldl (fun m w => max m w.natAbs) 0) | _ => acc) 0
 
@@ -294,6 +351,7 @@ private theorem parityBottomGates_mem_spec (n : Nat) :
   intro g hg; rw [parityBottomGates_eq_shifted] at hg; obtain ⟨srcs, ws, th, heq, hl, hs, hw⟩ := shiftedParityBottomGates_mem_spec 0 n g hg
   exact ⟨srcs, ws, th, heq, hl, (fun s h => by have := (hs s h).2; omega), hw⟩
 
+/-- `parityTC0Circuit n` is well-formed for every `n`. -/
 theorem parityTC0Circuit_wellFormed (n : Nat) : (parityTC0Circuit n).WellFormed := by
   refine ⟨by simp only [parityTC0Circuit, List.length_append, List.length_map, List.length_range, List.length_singleton]; omega, fun ⟨i, hi⟩ => ?_⟩
   unfold parityTC0Circuit at hi ⊢
@@ -362,6 +420,7 @@ private theorem tc0Depth_append_maj_le (pre : List TC0GateOp) (srcs : List Nat) 
     omega
   exact Nat.max_le.mpr ⟨Nat.le_trans h1 (Nat.le_succ D), h2⟩
 
+/-- `parityTC0Circuit n` has exact threshold depth `2`. -/
 theorem parityTC0Circuit_depth (n : Nat) : (parityTC0Circuit n).depth = 2 := by
   let inputs := (List.range n).map TC0GateOp.input; let bottom := parityBottomGates n; let top := TC0GateOp.maj ((List.range bottom.length).map (fun j => n + j))
   have hds_pre : tc0Depths (inputs ++ bottom) = List.replicate n 0 ++ List.replicate bottom.length 1 :=
@@ -380,6 +439,7 @@ theorem parityTC0Circuit_depth (n : Nat) : (parityTC0Circuit n).depth = 2 := by
   have ho_rep : (List.replicate bottom.length 1).foldl max 0 = 1 := foldl_max_fun_eq_one _ (fun x => x) 0 (Nat.zero_le 1) (fun _ hx => List.eq_of_mem_replicate hx) hne_rep
   rw [tc0Depths_append, List.foldl_cons, List.foldl_nil, List.foldl_append, List.foldl_cons, List.foldl_nil, htop_depth, hds_pre, List.foldl_append, hz_rep, ho_rep]; rfl
 
+/-- `parityTC0Circuit n` has at most `2 * n + 3` gates. -/
 theorem parityTC0Circuit_size_le (n : Nat) : (parityTC0Circuit n).gates.length ≤ 2 * n + 3 := by
   simp only [parityTC0Circuit, List.length_append, List.length_map, List.length_range, List.length_singleton, parityBottomGates_length]; omega
 
@@ -391,6 +451,7 @@ private theorem tc0MaxAbsWeight_le_one (C : TC0Circuit) (hgs : ∀ g ∈ C.gates
   | cons g _ ih => intro init hi hg; simp only [List.foldl_cons]; apply ih _ _ (fun g' hg' => hg g' (List.mem_cons_of_mem g hg'))
                    cases g with | const _ | input _ | neg _ | maj _ => exact hi | ltf srcs ws th => exact Nat.max_le.mpr ⟨hi, foldl_max_fun_le ws Int.natAbs 0 1 (Nat.zero_le 1) (hg _ List.mem_cons_self srcs ws th rfl)⟩
 
+/-- Every `.ltf` weight in `parityTC0Circuit n` has magnitude at most `1`. -/
 theorem parityTC0Circuit_maxAbsWeight_le (n : Nat) : (parityTC0Circuit n).maxAbsWeight ≤ 1 := by
   apply tc0MaxAbsWeight_le_one; intro g hg srcs ws th hltf w hw; simp only [parityTC0Circuit, List.mem_append, List.mem_singleton] at hg
   rcases hg with (hm | hg) | h
@@ -496,9 +557,10 @@ private theorem parityWord_iff_count_odd (x : Word) : parityWord x = decide (x.c
         | zero => rfl
         | succ k => have hm := Nat.mod_lt (xs.count true) Nat.zero_lt_two; rw [hmod] at hm; obtain rfl : k = 0 := (by clear * - hm; omega); rfl
 
-/-- **`G9a` Theorem 1 (`parity_in_TC0_depth2`, `[propext, Quot.sound]`):**
-`parityTC0Circuit n` is a well-formed depth-2 `MAJ ∘ LTF` (`TC^0`) circuit of size `≤ 2 * n + 3`
-with unit weights (`|w| ≤ 1`) computing `parityWord` on all `n`-bit inputs. -/
+/-- **Depth-2 Unit-Weight `TC^0` Circuit for `PARITY` (`[propext, Quot.sound]`):**
+`parityTC0Circuit n` is a well-formed depth-2 `MAJ ∘ LTF` (`TC^0`) circuit of
+size `≤ 2 * n + 3` with unit weights (`|w| ≤ 1`) computing `parityWord` on all
+`n`-bit inputs. -/
 theorem parity_in_TC0_depth2 (n : Nat) :
     (parityTC0Circuit n).WellFormed ∧ (parityTC0Circuit n).varCount = n ∧ (parityTC0Circuit n).depth = 2 ∧
     (parityTC0Circuit n).gates.length ≤ 2 * n + 3 ∧ (parityTC0Circuit n).maxAbsWeight ≤ 1 ∧
@@ -527,9 +589,10 @@ theorem parity_in_TC0 : InTC0 parityWord :=
 theorem parity_not_in_AC0_3 : ¬ InAC0_3 parityWord := fun ⟨d, A, k, C, hwf, hvc, hd, hsz, hcomp⟩ =>
   AC0ParityLowerBound.parity_not_in_AC0 d A k C hwf hvc hd hsz hcomp
 
-/-- **`G9a` Headline Strict Separation (`parity_separates_TC0_from_AC0_3`, `[propext, Quot.sound]`):**
-`PARITY` is computable by explicit depth-2 linear-size unit-weight `TC^0` circuits (`parityTC0Circuit`)
-while admitting no constant-depth polynomial-size `AC^0[3]` circuit family. -/
+/-- **Strict Separation `PARITY ∈ TC^0 \ AC^0[3]` (`[propext, Quot.sound]`):**
+`PARITY` is computable by explicit depth-2 linear-size unit-weight `TC^0`
+circuits (`parityTC0Circuit`) while admitting no constant-depth polynomial-size
+`AC^0[3]` circuit family. -/
 theorem parity_separates_TC0_from_AC0_3 :
     InTC0 parityWord ∧ ¬ InAC0_3 parityWord ∧
       (∀ n, (parityTC0Circuit n).WellFormed ∧ (parityTC0Circuit n).depth = 2 ∧
@@ -537,7 +600,7 @@ theorem parity_separates_TC0_from_AC0_3 :
         ∀ x ∈ wordsOfLen n, (parityTC0Circuit n).eval x = parityWord x) :=
   ⟨parity_in_TC0, parity_not_in_AC0_3, fun n => let h := parity_in_TC0_depth2 n; ⟨h.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, fun x hx => h.2.2.2.2.2 x ((mem_wordsOfLen_iff n x).mp hx)⟩⟩
 
-/-! ## Section 3: `G9b` — Exponential Depth-2 `TC^0` Lower Bound for `IP_2` -/
+/-! ## Section 3: Exponential Depth-2 `TC^0` Lower Bound for `IP_2` -/
 
 private theorem int_neg_natAbs_le (w : Int) : -(w.natAbs : Int) ≤ w ∧ w ≤ (w.natAbs : Int) := by
   cases w with | ofNat k => exact ⟨Int.le_trans (Int.neg_nonpos_of_nonneg (Int.natCast_nonneg k)) (Int.natCast_nonneg k), Int.le_refl _⟩ | negSucc k => change -(((k + 1 : Nat) : Int)) ≤ -((k + 1 : Nat) : Int) ∧ -((k + 1 : Nat) : Int) ≤ ((k + 1 : Nat) : Int); exact ⟨Int.le_refl _, by omega⟩
@@ -558,6 +621,7 @@ def ip2Word (z : Word) : Bool := ip2 (z.take (z.length / 2)) (z.drop (z.length /
 /-- Signed Walsh–Hadamard matrix entry `H(x, y) = (-1)^{IP_2(x, y)}`. -/
 def hadamardEntry (x y : Word) : Int := if ip2 x y then -1 else 1
 
+/-- `ip2Word (x ++ y)` equals `ip2 x y` whenever `x` and `y` both have length `n`. -/
 theorem ip2Word_append_eq {n : Nat} {x y : Word} (hx : x.length = n) (hy : y.length = n) : ip2Word (x ++ y) = ip2 x y := by
   have hlen : (x ++ y).length / 2 = n := by rw [List.length_append, hx, hy]; omega
   unfold ip2Word; rw [hlen, take_append_left_eq hx, drop_append_left_eq hx]
@@ -590,11 +654,13 @@ theorem ip2_row_orthogonality (n : Nat) {x₁ x₂ : Word} (hx₁ : x₁.length 
         · simp only [↓reduceIte, hxy, show (a :: xs) ≠ (a :: ys) from fun h => hxy (List.cons.inj h).2, Int.mul_zero, Int.add_zero]
       · simp only [hab, ↓reduceIte, show (a :: xs) ≠ (b :: ys) from fun h => hab (List.cons.inj h).1, Int.neg_one_mul, Int.add_neg_eq_sub, Int.sub_self]
 
+/-- Row sum of the Walsh–Hadamard matrix: `2 ^ n` on the all-`false` row and `0` on all other rows. -/
 theorem hadamard_row_sum (n : Nat) {x : Word} (hx : x.length = n) :
     intSum (wordsOfLen n) (fun y => hadamardEntry x y) = if List.replicate n false = x then ((2 ^ n : Nat) : Int) else 0 := by
   have h := ip2_row_orthogonality n (x₁ := List.replicate n false) (x₂ := x) List.length_replicate hx
   rwa [intSum_congr fun y _ => by rw [hadamard_replicate_false, Int.one_mul]] at h
 
+/-- Total sum of all entries of the `2^n × 2^n` Walsh–Hadamard matrix equals `2 ^ n`. -/
 theorem hadamard_total_sum (n : Nat) : intSum (wordsOfLen n) (fun x => intSum (wordsOfLen n) (fun y => hadamardEntry x y)) = ((2 ^ n : Nat) : Int) := by
   rw [intSum_congr fun x hx => hadamard_row_sum n ((mem_wordsOfLen_iff n x).mp hx)]
   exact intSum_ite_eq_of_nodup_mem (wordsOfLen_nodup n) ((mem_wordsOfLen_iff n _).mpr List.length_replicate) (fun _ => ((2 ^ n : Nat) : Int))
@@ -626,6 +692,7 @@ theorem lindsey_lemma_ip2 (n : Nat) (A B : Word → Int) :
       intSum (wordsOfLen n) (fun x => A x * A x) * intSum (wordsOfLen n) (fun y => B y * B y) * ((2 ^ n : Nat) : Int) := by ac_rfl
   exact Int.le_trans (intSum_cauchy_schwarz (wordsOfLen n) B u) (hcomm ▸ int_mul_le_mul_nonneg_left hBnn (le_of_eq hu2))
 
+/-- Boolean indicator specialization of Lindsey's lemma: squared rectangle correlation is at most `2 ^ (3 * n)`. -/
 theorem lindsey_lemma_ip2_bool (n : Nat) (A B : Word → Bool) :
     let S := intSum (wordsOfLen n) (fun x => intSum (wordsOfLen n) (fun y => (if A x && B y then hadamardEntry x y else 0)))
     S * S ≤ ((2 ^ (3 * n) : Nat) : Int) := by
@@ -735,6 +802,7 @@ theorem ltf_ip2_correlation_sq_bound (n : Nat) (g : LTFGate (2 * n)) :
   rw [intSum_congr fun k _ => Int.one_mul (sliceCorr k), ← hsplit, intSum_const, List.length_range, Int.one_mul, Int.mul_one] at hcs
   exact Int.le_trans hcs (int_mul_le_mul_nonneg_left (Int.natCast_nonneg (2 * W + 1)) hsum_slices)
 
+/-- Squared correlation of any `LTFGate (2 * n)` with `IP_2` is at most `(2 * g.weightSum + 1)^2 * 2^(3 * n)`. -/
 theorem ltf_ip2_correlation_bound (n : Nat) (g : LTFGate (2 * n)) :
     ip2Corr n g * ip2Corr n g ≤ ((2 * g.weightSum + 1 : Nat) : Int) * ((2 * g.weightSum + 1 : Nat) : Int) * ((2 ^ (3 * n) : Nat) : Int) := by
   have hW : ((2 * g.weightSum + 1 : Nat) : Int) ≤ ((2 * g.weightSum + 1 : Nat) : Int) * ((2 * g.weightSum + 1 : Nat) : Int) :=
@@ -743,8 +811,10 @@ theorem ltf_ip2_correlation_bound (n : Nat) (g : LTFGate (2 * n)) :
 
 /-- Explicit depth-2 `MAJ ∘ LTF` circuit: top strict majority over `gs : List (LTFGate m)`. -/
 structure Depth2MAJLTFCircuit (m : Nat) where gates : List (LTFGate m)
+/-- Evaluates a depth-2 `MAJ ∘ LTF` circuit by taking strict majority over its bottom `LTFGate` list. -/
 def Depth2MAJLTFCircuit.eval {m : Nat} (C : Depth2MAJLTFCircuit m) (w : Word) : Bool :=
   decide (C.gates.length + 1 ≤ 2 * (C.gates.filter (fun g => g.eval (wordAssignment (m := m) w))).length)
+/-- Maximum `L¹` weight sum across all bottom `LTFGate`s of a `Depth2MAJLTFCircuit`. -/
 def Depth2MAJLTFCircuit.maxWeight {m : Nat} (C : Depth2MAJLTFCircuit m) : Nat := C.gates.foldl (fun acc g => max acc g.weightSum) 0
 
 private theorem intSum_ltfSigned_eq (n : Nat) (gs : List (LTFGate (2 * n))) (x y : Word) :
@@ -793,6 +863,7 @@ theorem maj_correlation_sum_ge (n : Nat) (C : Depth2MAJLTFCircuit (2 * n)) (hcom
   · exact h
   · have h2nn : (0 : Int) ≤ ((2 ^ n : Nat) : Int) := Int.natCast_nonneg _; omega
 
+/-- Hajnal–Maass–Pudlák–Szegedy–Turán discriminator lemma for `Depth2MAJLTFCircuit` computing `IP_2`. -/
 theorem maj_discriminator_lemma (n : Nat) (hn : 1 ≤ n) (C : Depth2MAJLTFCircuit (2 * n)) (hcomp : ∀ x ∈ wordsOfLen n, ∀ y ∈ wordsOfLen n, C.eval (x ++ y) = ip2 x y) :
     (2 ^ n < C.gates.length + 1) ∨ (1 ≤ C.gates.length ∧ ∃ g ∈ C.gates, ((2 ^ (2 * n) : Nat) : Int) ≤ ((C.gates.length + 1 : Nat) : Int) * ip2Corr n g) := by
   by_cases hbig : 2 ^ n < C.gates.length + 1
@@ -815,9 +886,10 @@ theorem maj_discriminator_lemma (n : Nat) (hn : 1 ≤ n) (C : Depth2MAJLTFCircui
       rw [Int.natCast_add, Int.natCast_one, Int.add_mul, Int.one_mul], Int.mul_sub, Int.mul_one] at hcomb
     have : (1 : Int) ≤ (C.gates.length : Int) := Int.ofNat_le.mpr hne; omega
 
-/-- **`G9b` Headline Unconditional Theorem (`ip2_depth2_tc0_exp_lower_bound`, `[propext, Quot.sound]`):**
-Every depth-2 `MAJ ∘ LTF` circuit of `s` gates and max weight sum `≤ W` computing `IP_2` satisfies
-`2^n ≤ (s + 1)^2 * (2 * W + 1)^2` and `2^(n / 2) ≤ (s + 1) * (2 * W + 1)`. -/
+/-- **Exponential Depth-2 `TC^0` Lower Bound for `IP_2` (`[propext, Quot.sound]`):**
+Every depth-2 `MAJ ∘ LTF` circuit of `s` gates and max weight sum `≤ W`
+computing `IP_2` satisfies `2^n ≤ (s + 1)^2 * (2 * W + 1)^2` and
+`2^(n / 2) ≤ (s + 1) * (2 * W + 1)`. -/
 theorem ip2_depth2_tc0_exp_lower_bound (n W : Nat) (C : Depth2MAJLTFCircuit (2 * n))
     (hW : ∀ g ∈ C.gates, g.weightSum ≤ W) (hcomp : ∀ x ∈ wordsOfLen n, ∀ y ∈ wordsOfLen n, C.eval (x ++ y) = ip2 x y) :
     2 ^ n ≤ (C.gates.length + 1) ^ 2 * (2 * W + 1) ^ 2 ∧ 2 ^ (n / 2) ≤ (C.gates.length + 1) * (2 * W + 1) := by
@@ -961,13 +1033,14 @@ theorem ip2_in_TC0_depth3 (m : Nat) :
   rw [shiftedParityBottom_filter z z andVals m n hz handVals_len, shiftedParityBottomGates_length] at hev
   rw [hev, ip2Word_eq_parityWord_and hz, parityWord_iff_count_odd]; dsimp only [andVals, n]; rw [decide_maj_parity_eq]
 
+/-- `ip2Word` belongs to `InTC0` (witnessed by `ip2TC0Depth3Circuit` of depth `≤ 3` and unit weights). -/
 theorem ip2Word_in_TC0 : InTC0 ip2Word :=
   ⟨3, 2, 1, ip2TC0Depth3Circuit, ip2TC0Depth3Circuit_wellFormed, fun _ => rfl, ip2TC0Depth3Circuit_depth_le,
     fun m => by have := ip2TC0Depth3Circuit_size_le m; rw [Nat.pow_one]; omega,
     fun m => by have := ip2TC0Depth3Circuit_maxAbsWeight_le m; rw [Nat.pow_one]; omega,
     fun m z hz => (ip2_in_TC0_depth3 m).2.2.2.2.2 z ((mem_wordsOfLen_iff m z).mp hz)⟩
 
-/-! ## Section 4: `G9c = BARRIER` — Discrepancy Naturalizes & Depth-3 `TC^0` Frontier -/
+/-! ## Section 4: Discrepancy Naturalization & Depth-3 `TC^0` Frontier -/
 
 private theorem int_natAbs_le_of_bounds {x : Int} {K : Nat} (h1 : -(K : Int) ≤ x) (h2 : x ≤ (K : Int)) : x.natAbs ≤ K := by
   cases x with | ofNat _ => exact Int.ofNat_le.mp h2 | negSucc k => have h' : Int.negSucc k = -((k + 1 : Nat) : Int) := rfl; change k + 1 ≤ K; rw [h'] at h1; exact Int.ofNat_le.mp (by omega)
@@ -990,10 +1063,13 @@ private theorem evalTable_map_of_mem {k : Nat} (f : Word → Bool) {z : Word} (h
   have hget := congrArg (fun l => l[i]?) (map_evalTable_eq_of_length (n := k) (T := (wordsOfLen k).map f) (by simp only [List.length_map, wordsOfLen_length]))
   simp only [List.getElem?_eq_getElem hi1, List.getElem?_eq_getElem hi2, List.getElem_map] at hget; exact Option.some.inj hget
 
-/-- Discrepancy parameters on `m`-bit truth tables (`m₁ = m / 2`, `m₂ = m - m / 2`). -/
+/-- Base discrepancy scaling parameter `2 ^ (m / 4 + 4)` on `m`-bit truth tables. -/
 def rectR (m : Nat) : Nat := 2 ^ (m / 4 + 4)
+/-- Quadratic discrepancy parameter `2 ^ (2 * (m / 4))`. -/
 def rectQ (m : Nat) : Nat := 2 ^ (2 * (m / 4))
+/-- Union-bound factor `rectQ m + 2^(m / 2) + 2^(m - m / 2) + 3` controlling the number of combinatorial rectangles. -/
 def rectV (m : Nat) : Nat := rectQ m + 2 ^ (m / 2) + 2 ^ (m - m / 2) + 3
+/-- Exact discrepancy correlation threshold `rectV m * rectR m` used by `highDiscrepancyProp`. -/
 def rectThresh (m : Nat) : Nat := rectV m * rectR m
 
 /-- Signed correlation `∑_{x ∈ A, y ∈ B} (-1)^{T(x ++ y)}` of truth table `T` on rectangle `(A, B)`. -/
@@ -1006,6 +1082,7 @@ def highDiscrepancyProp : TruthTableProperty := fun m T =>
   (allTruthTables m₁).all fun maskA => (allTruthTables m₂).all fun maskB =>
     decide ((rectCorr m₁ m₂ T (evalTable m₁ maskA) (evalTable m₂ maskB)).natAbs < rectThresh m)
 
+/-- `highDiscrepancyProp m T = true` iff every combinatorial rectangle `(A, B)` has `|rectCorr| < rectThresh m`. -/
 theorem highDiscrepancyProp_iff_forall {m : Nat} {T : Word} :
     highDiscrepancyProp m T = true ↔ ∀ A B : Word → Bool, (rectCorr (m / 2) (m - m / 2) T A B).natAbs < rectThresh m := by
   let m₁ := m / 2; let m₂ := m - m₁; constructor
@@ -1035,6 +1112,7 @@ private theorem intSum_ite_one_eq_count (xs : List Word) (p : Word → Bool) :
   | nil => rfl
   | cons z _ ih => simp only [List.map_cons, intSum_cons, ih, count_true_cons]; cases p z <;> simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero, Int.zero_add, Int.natCast_add, Int.natCast_one]; omega
 
+/-- Rewrites `rectCorr m₁ m₂ T A B` as the flat masked sum `maskedSum (rectMask m₁ m₂ A B) T`. -/
 theorem rectCorr_eq_maskedSum (m₁ m₂ : Nat) (T : Word) (hT : T.length = 2 ^ (m₁ + m₂)) (A B : Word → Bool) :
     rectCorr m₁ m₂ T A B = maskedSum (rectMask m₁ m₂ A B) T := by
   have h1 : rectCorr m₁ m₂ T A B = intSum (wordsOfLen (m₁ + m₂)) (fun z => if A (z.take m₁) && B (z.drop m₁) then (if evalTable (m₁ + m₂) T z then -1 else 1) else 0) := by
@@ -1276,8 +1354,9 @@ private theorem filter_all_eq_false_mem {α : Type} (l : List α) (f : α → Bo
     · exact ⟨a, List.mem_cons_self, ha⟩
     · obtain ⟨x, hx, hfx⟩ := ih hl; exact ⟨x, List.mem_cons_of_mem a hx, hfx⟩
 
-/-- **`G9c` Large Density Theorem (`highDiscrepancyProp_largeDensity`, `[propext, Quot.sound]`):**
-At least half (`invDenom = 2`) of all `2^(2^m)` truth tables satisfy `highDiscrepancyProp` for every `m`. -/
+/-- **Large Density of `highDiscrepancyProp` (`[propext, Quot.sound]`):**
+At least half (`invDenom = 2`) of all `2^(2^m)` truth tables satisfy
+`highDiscrepancyProp` for every `m`. -/
 theorem highDiscrepancyProp_largeDensity : LargeDensity highDiscrepancyProp (fun _ => 2) := by
   intro m; let m₁ := m / 2; let m₂ := m - m₁; let failList := (allTruthTables m).filter (fun T => !(highDiscrepancyProp m T))
   have hcov : ∀ T ∈ allTruthTables m, (!highDiscrepancyProp m T) = true → ∃ maskA ∈ allTruthTables m₁, ∃ maskB ∈ allTruthTables m₂,
@@ -1319,6 +1398,7 @@ theorem highDiscrepancyProp_largeDensity : LargeDensity highDiscrepancyProp (fun
 
 /-- Truth table of `IP_2` on `2 * n` variables. -/
 def ip2Table (n : Nat) : Word := (wordsOfLen (2 * n)).map ip2Word
+/-- `ip2Table n` has exact bit-length `2 ^ (2 * n)`. -/
 theorem ip2Table_length (n : Nat) : (ip2Table n).length = 2 ^ (2 * n) := by simp only [ip2Table, List.length_map, wordsOfLen_length]
 
 /-- **`IP_2` Passes `highDiscrepancyProp` at Every `n` (`[propext, Quot.sound]`):**
@@ -1354,9 +1434,10 @@ theorem highDiscrepancyProp_fails_at_depth3_TC0 (n : Nat) :
     fun z hz => Eq.trans (h3.2.2.2.2.2 z ((mem_wordsOfLen_iff _ _).mp hz)) (evalTable_map_of_mem ip2Word hz).symm,
     ip2_satisfies_highDiscrepancyProp n⟩
 
-/-- **`G9c` Usefulness Against `MAJ ∘ LTF` (`highDiscrepancyProp_useful_against_depth2_tc0`):**
-Every truth table `T` accepted by `highDiscrepancyProp` on `2 * n` bits cannot be computed by any
-depth-2 `MAJ ∘ LTF` circuit of `s` gates and weight `≤ W` unless `2^(2n) ≤ (1 + s * (4*W + 3)) * rectThresh (2*n)`. -/
+/-- **Usefulness of `highDiscrepancyProp` Against `MAJ ∘ LTF`:**
+Every truth table `T` accepted by `highDiscrepancyProp` on `2 * n` bits cannot
+be computed by any depth-2 `MAJ ∘ LTF` circuit of `s` gates and weight `≤ W`
+unless `2^(2n) ≤ (1 + s * (4*W + 3)) * rectThresh (2*n)`. -/
 theorem highDiscrepancyProp_useful_against_depth2_tc0 (n W : Nat) (T : Word)
     (_hT : T.length = 2 ^ (2 * n)) (hP : highDiscrepancyProp (2 * n) T = true)
     (C : Depth2MAJLTFCircuit (2 * n)) (hW : ∀ g ∈ C.gates, g.weightSum ≤ W)
@@ -1429,8 +1510,9 @@ private theorem rectThresh_double_lt (m : Nat) (hm : 36 ≤ m) : 2 * rectThresh 
     _ = 2 ^ (m / 2 + m / 4 + 8) := by rw [← Nat.pow_add, show 2 * _ = 2 ^ 1 * _ from rfl, ← Nat.pow_add]; congr 1; clear * -; omega
   exact Nat.lt_of_le_of_lt hm_lt (two_pow_lt_two_pow (by clear * - hm; omega))
 
-/-- **`G9c` Usefulness Against `OracleCircuit` Bit-Size (`highDiscrepancyProp_usefulAgainstBitSize`, `[propext, Quot.sound]`):**
-`highDiscrepancyProp` rejects all well-formed circuits of encoded bit-size `≤ m + m / 4`. -/
+/-- **Usefulness Against `OracleCircuit` Bit-Size (`[propext, Quot.sound]`):**
+`highDiscrepancyProp` rejects all well-formed circuits of encoded bit-size
+`≤ m + m / 4`. -/
 theorem highDiscrepancyProp_usefulAgainstBitSize : UsefulAgainstBitSize highDiscrepancyProp (fun m => m + m / 4) := by
   refine ⟨36, fun m hm C _ hvc henc => ?_⟩; dsimp only at henc
   have henc_gates : (OracleCircuit.encodeGates C.gates).length ≤ m / 4 := by
@@ -1476,11 +1558,12 @@ structure TC0PRFEnsemble (d A k : Nat) where
   size_le : ∀ (n : Nat) (s : Fin (seedCount n)), (fn n s).gates.length ≤ A * (n + 2) ^ k
   maxAbsWeight_le : ∀ (n : Nat) (s : Fin (seedCount n)), (fn n s).maxAbsWeight ≤ A * (n + 2) ^ k
 
-/-- **`G9c` Constructive Razborov–Rudich Barrier (`discrepancy_razborov_rudich_barrier`, `[propext, Quot.sound]`):**
-Pure `[propext, Quot.sound]` core of `G9c`: `highDiscrepancyProp` is `LargeDensity` (`invDenom = 2`),
-useful against `m + m / 4` circuits and depth-2 `MAJ ∘ LTF`, broken at depth-3 `TC^0` (`ip2TC0Depth3Circuit`),
-and distinguishes any `PRFEnsemble` with zero false positives, barring any PRF-secure `IsEasy` class,
-contrasted with the anti-large diagonal witness `firstHardTable_useful_yet_anti_large`. -/
+/-- **Constructive Razborov–Rudich Barrier for Discrepancy (`[propext, Quot.sound]`):**
+`highDiscrepancyProp` is `LargeDensity` (`invDenom = 2`), useful against
+`m + m / 4` circuits and depth-2 `MAJ ∘ LTF`, broken at depth-3 `TC^0`
+(`ip2TC0Depth3Circuit`), and distinguishes any `PRFEnsemble` with zero false
+positives, barring any PRF-secure `IsEasy` class, contrasted with the anti-large
+diagonal witness `firstHardTable_useful_yet_anti_large`. -/
 theorem discrepancy_razborov_rudich_barrier (S : Nat → Nat)
     (hS : ∃ n₀ : Nat, ∀ n ≥ n₀, S n + 1 ≤ 2 ^ n) :
     LargeDensity highDiscrepancyProp (fun _ => 2) ∧ UsefulAgainstBitSize highDiscrepancyProp (fun m => m + m / 4) ∧
@@ -1503,9 +1586,10 @@ theorem discrepancy_razborov_rudich_barrier (S : Nat → Nat)
     fun F IsEasy hSec hUse hEasy => razborov_rudich_barrier F IsEasy hSec highDiscrepancyProp ⟨hEasy, highDiscrepancyProp_largeDensity, hUse⟩,
     firstHardTable_useful_yet_anti_large S hS⟩
 
-/-- **`G9c` Headline Natural-Proofs Synthesis (`discrepancy_naturalizes_against_prf`):**
-Wires `discrepancy_razborov_rudich_barrier` directly into `NaturalProofsBarrier.razborov_rudich_natural_proofs_barrier`
-and `compileTableauWord_non_extensional` (`NaturalProofsBarrier`). -/
+/-- **Natural-Proofs Synthesis for Discrepancy:**
+Wires `discrepancy_razborov_rudich_barrier` directly into
+`NaturalProofsBarrier.razborov_rudich_natural_proofs_barrier` and
+`compileTableauWord_non_extensional`. -/
 theorem discrepancy_naturalizes_against_prf (S : Nat → Nat)
     (hS : ∃ n₀ : Nat, ∀ n ≥ n₀, S n + 1 ≤ 2 ^ n) :
     LargeDensity highDiscrepancyProp (fun _ => 2) ∧ UsefulAgainstBitSize highDiscrepancyProp (fun m => m + m / 4) ∧

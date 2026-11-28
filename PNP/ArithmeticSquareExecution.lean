@@ -3,9 +3,28 @@ import PNP.ArithmeticSquareResidual
 import PNP.ArithmeticRunLaws
 import PNP.ArithmeticApplication
 
-/-! Uniform execution of the represented square table at arbitrary model
-parameters. The induction follows the remaining cons-coded input; the left tape
-is universally quantified and never inspected by this program. -/
+/-!
+# Uniform PA Execution Correctness for Square Programs (`PNP.ArithmeticSquareExecution`)
+
+This module proves inside Peano Arithmetic that the compiled square program
+`compile p v` (from `ArithmeticSquareRows`) decides
+`ComprehensionReduction.vectorLanguage p v` in exact linear time `length x + 1`,
+uniformly across arbitrary (including nonstandard) model parameters `p`,
+activity vectors `v`, and raw input codes `x`:
+
+- `executes` proves the residual-language execution invariant by a single PA
+  induction on the remaining cons-coded input length `n`
+  (`two_parameter_induction`), universally quantifying the unused left tape `l`.
+- `evaluate_square`, `pa_square_execution`, and `pa_uniformTables` discharge
+  the `ComprehensionReduction.uniformTables ArithmeticEvaluator.relation`
+  hypothesis in PA with the unchanged `(e, 1, 1)` linear clock packing.
+- `ordinary_switch` closes the concrete consistency-switch separation for the
+  packed-candidate language with PA consistency as its sole metatheoretic
+  hypothesis.
+
+**Scope boundary:** No runtime-minimality claim and no validity precondition on
+the unused left tape are asserted or required.
+-/
 namespace PNP.ArithmeticSquareExecution
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open scoped FFL.FirstOrder.Arithmetic FFL.FirstOrder.Bounding
@@ -13,15 +32,27 @@ open PNP.ArithmeticExecution PNP.ArithmeticRunLaws PNP.ArithmeticInput
 open PNP.ArithmeticSquareRows PNP.ArithmeticSquareResidual PNP.ArithmeticTapeWords
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- Packs a machine configuration positioned at the front of remaining input
+vector `s`, with control label `q` and left tape `l`. -/
 noncomputable def cfg (q l s : V) : V := state q l (fstIdx s) (sndIdx s)
+
+/-- `𝚺ᴬ₁` graph formula defining `z = cfg q l s`. -/
 def cfgDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “z q l s. ∃ h, !fstIdxDef h s ∧ ∃ r, !sndIdxDef r s ∧ !stateDef z q l h r”
 instance cfg_defined : 𝚺ᴬ₁-Function₃[V] cfg via cfgDef := .mk fun _ => by simp [cfgDef,cfg]
 instance cfg_definable : 𝚺ᴬ₁-Function₃[V] cfg := cfg_defined.to_definable
 
+/-- On empty remaining input `0`, `cfg q l 0` has blank head `0` and empty
+right tape `0`. -/
 @[simp] theorem cfg_nil (q l : V) : cfg q l 0=state q l 0 0 := by simp [cfg,fstIdx,sndIdx,pi₁_zero,pi₂_zero]
+
+/-- On non-empty remaining input `b ∷ s`, `cfg q l (b ∷ s)` has head `b` and
+right tape `s`. -/
 @[simp] theorem cfg_cons (q l b s : V) : cfg q l (b∷s)=state q l b s := by simp [cfg]
 
+/-- Reading one input bit `b < 2` (tape symbol `b + 1`): one step of
+`compile p v` moves right onto `s`, pushes `b + 1` onto `l`, and updates
+control label `q` to `advance p q b`. -/
 theorem next_cons (p v q l s b : V) (hq : q<count p) (hb : b<2) :
     next (compile p v) (cfg q l ((b+1)∷s)) =
       cfg (advance p q b) ((b+1)∷l) s := by
@@ -30,6 +61,8 @@ theorem next_cons (p v q l s b : V) (hq : q<count p) (hb : b<2) :
   · simp [cfg, next, instruction_false p v q hq, ha, action]
   · simp [cfg, next, instruction_true p v q hq, ha, action, one_add_one_eq_two]
 
+/-- At the trailing blank (`s = 0`): one step of `compile p v` writes `2`
+(`true`) if `output p v q = 1` else `1` (`false`) and enters halt row `count p`. -/
 theorem next_nil (p v q l : V) (hq : q<count p) :
     next (compile p v) (cfg q l 0) =
       state (count p) l (if output p v q=1 then 2 else 1) 0 := by
@@ -39,21 +72,30 @@ theorem next_nil (p v q l : V) (hq : q<count p) :
   · simp [cfg, fstIdx, sndIdx, pi₁_zero, pi₂_zero, next,
       instruction_blank p v q hq, h, action]
 
+/-- Observing the halt state `count p` with Boolean head symbol `b ∈ {1, 2}`
+returns `b`. -/
 theorem observe_halt (p v l b r : V) (hb : b=1 ∨ b=2) :
     observe (compile p v) (state (count p) l b r)=b := by
   have hb3 : b<3 := by rcases hb with rfl | rfl <;> norm_num
   simp [observe, instruction_halt p v b hb3, hb, sndIdx, pi₂_zero]
 
+/-- Inductive execution invariant at remaining input length `n`: from any active
+state `q < count p`, any left tape `l`, and any length-`n` binary tape suffix
+`s`, running `compile p v` for `n + 1` steps observes `2` if `Residual p v q s`
+and `1` otherwise. -/
 def Executes (p v n : V) : Prop := ∀ q l s, q<count p → BinarySymbols s n →
   (Residual p v q s → observe (compile p v) (run (compile p v) (cfg q l s) (n+1))=2) ∧
   (¬Residual p v q s → observe (compile p v) (run (compile p v) (cfg q l s) (n+1))=1)
 
+/-- Arithmetic formula expressing `Executes p v n` with induction variable `n`
+in slot 0. -/
 def executionDef : ArithmeticSemisentence 3 :=
   “n p v. ∀ q l s, (∃ c, !countDef c p ∧ q<c) → !binarySymbolsDef s n →
     ∃ e c z, !compileDef e p v ∧ !cfgDef c q l s ∧ !runOrderedDef z e c (n+1) ∧
       ((!residualDef p v q s → !observeDef 2 e z) ∧
        (¬!residualDef p v q s → !observeDef 1 e z))”
 
+/-- Semantic evaluation of `executionDef` in any `IΣ₁` model. -/
 @[simp] theorem executionDef_eval (n p v : V) :
     executionDef.Evalb ![n,p,v] ↔ Executes p v n := by
   simp [executionDef,Executes,Semiformula.eval_substs,Matrix.fun_eq_vec_three,
@@ -73,8 +115,9 @@ private theorem two_parameter_induction [V↓[ℒₒᵣ] ⊧* Peano]
   intro n
   simp [φ,Semiformula.eval_rew,Matrix.fun_eq_vec_three,Empty.eq_elim]
 
-/-- A single internal induction on the remaining input length, with both
-compiler parameters fixed and all left tapes quantified in its matrix. -/
+/-- Main model-level execution theorem in PA: `Executes p v n` holds for all
+parameters `p, v` and all (possibly nonstandard) lengths `n`, proved by a
+single PA induction on `n` with `q, l, s` universally quantified. -/
 theorem executes [V↓[ℒₒᵣ] ⊧* Peano] (p v n : V) : Executes p v n := by
   apply (executionDef_eval n p v).mp
   apply two_parameter_induction executionDef p v _ _ n
@@ -102,9 +145,9 @@ theorem executes [V↓[ℒₒᵣ] ⊧* Peano] (p v n : V) : Executes p v n := by
     exact ⟨fun h => hi.1 ((residual_cons p v q t b hq hb).mp h),
       fun h => hi.2 (fun h' => h ((residual_cons p v q t b hq hb).mpr h'))⟩
 
-/-- Successful output at the supplied linear budget, for every model input.
-No minimal-runtime claim and no validity condition on the unused left tape
-are required. -/
+/-- Specializes `executes` to `init x`: `compile p v` decides
+`ComprehensionReduction.vectorLanguage p v` in linear budget `length x + 1` on
+every raw input `x`, with no minimal-runtime or left-tape validity claim. -/
 theorem evaluate_square [V↓[ℒₒᵣ] ⊧* Peano] (p v x : V) :
     (PNP.ComprehensionReduction.vectorLanguage.Evalb ![p,v,x] →
       PNP.ArithmeticEvaluator.evaluate (compile p v) x (PNP.WordNormalization.length x+1)=2) ∧
@@ -114,15 +157,15 @@ theorem evaluate_square [V↓[ℒₒᵣ] ⊧* Peano] (p v x : V) :
     (by simp [count]) (input_binarySymbols x)
   simpa only [residual_initial,PNP.ArithmeticEvaluator.evaluate,PNP.ArithmeticEvaluator.init,cfg] using h
 
-/-- The actual represented program code exists uniquely in PA. -/
+/-- PA proves that `compileDef` is total and single-valued on all `(p, v)`. -/
 theorem pa_compile_total_functional : Peano ⊢
     (“∀ p v, ∃ e, !compileDef e p v ∧ ∀ f, !compileDef f p v → f=e” : ArithmeticSentence) := by
   apply complete.{0} Peano _
   intro M _ _
   simp [models_iff,Semiformula.eval_substs,Matrix.fun_eq_vec_three]
 
-/-- The compiler-specific execution theorem, with every function represented
-by its established graph and the actual normalized-input length. -/
+/-- PA execution theorem for `compileDef`: every compiled square program
+decides `ComprehensionReduction.vectorLanguage p v` at budget `length x + 1`. -/
 theorem pa_square_execution : Peano ⊢
     (“∀ p v x e, !compileDef e p v → ∃ n, !PNP.WordNormalization.lengthDef n x ∧
       ((!PNP.ComprehensionReduction.vectorLanguage p v x →
@@ -134,8 +177,8 @@ theorem pa_square_execution : Peano ⊢
   simpa [models_iff,Semiformula.eval_substs,Matrix.fun_eq_vec_three,
     Matrix.fun_eq_vec_four,eq_comm] using (evaluate_square (V := M))
 
-/-- The previously open concrete table-solver premise, now proved as an
-actual PA theorem with the unchanged program/coefficient/exponent packing. -/
+/-- Discharges `ComprehensionReduction.uniformTables ArithmeticEvaluator.relation`
+as an unconditional PA theorem using `compile p v` with linear clock `(1, 1)`. -/
 theorem pa_uniformTables : Peano ⊢
     PNP.ComprehensionReduction.uniformTables PNP.ArithmeticEvaluator.relation := by
   apply complete.{0} Peano _
@@ -149,8 +192,9 @@ theorem pa_uniformTables : Peano ⊢
   have h := evaluate_square p v x
   simpa [one_add_one_eq_two] using h
 
-/-- The concrete ordinary-language consistency switch has no remaining
-uniform-table hypothesis. Its metatheoretic hypothesis is consistency of PA. -/
+/-- Closed classical separation for the concrete packed-candidate consistency
+switch: all compiler and table-solver premises are discharged, leaving PA
+consistency as the sole metatheoretic hypothesis. -/
 theorem ordinary_switch [Entailment.Consistent Peano] :
     (Peano ⊢ ∃¹ PNP.LanguageTransport.certificate PNP.ArithmeticEvaluator.relation
       (PNP.LanguageTransport.boundedSwitched

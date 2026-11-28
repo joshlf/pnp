@@ -3,13 +3,23 @@ import PNP.IndexedBoolReaderConfinementCapture
 import PNP.IndexedBoolReaderRestoreConfinement
 import PNP.IndexedBoolReader
 
-/-! The literal reader's complete trace remains between the original anchor
-and the single cell it probes after min(index,word-length) shifts. -/
+/-!
+# End-to-End Trace Confinement for the Indexed Boolean Reader
+
+Combines forward, capture, and restoration confinement into a single theorem
+(`intended_read_confined`, `every_prefix`) showing that the entire physical
+execution of `PNP.IndexedBoolReaderCandidate` on index `i` and word `xs` stays
+strictly inside `[L.length, L.length + i + 3 + min i xs.length]` and preserves
+the exact represented tape `span` at every intermediate step.
+-/
 namespace PNP.IndexedBoolReaderConfinement
 open PNP.BinaryMachine PNP.ClockedSearch PNP.IndexedBoolReaderCandidate
 open PNP.IndexedBoolReaderCore PNP.IndexedBoolReaderLayout
 open PNP.IndexedBoolReaderConfinementCore
 
+/-- Confined word-exhausted capture from `checkpoint j (m + 1)` when the suffix
+is empty (`[]`): seeks to the gap and probes the right delimiter within
+`[L.length, L.length + j + m + u.length + 4]`. -/
  theorem word_ended (ar fr tr : Row) (j m : Nat) (u : Word) (L R : List Symbol) :
     Confined (programWithExits ar fr tr) L.length (L.length+j+m+u.length+4)
       (checkpoint j (m+1) u [] L R) (j+m+u.length+4)
@@ -21,6 +31,9 @@ open PNP.IndexedBoolReaderConfinementCore
   rw [he] at hc
   convert hs.trans hc using 1
 
+/-- Unified confined capture from checkpoint `k = min i xs.length`: handles both
+`i ≤ xs.length` (index exhausted) and `xs.length < i` (word exhausted) in
+`i + k + 3` steps within `[L.length, L.length + i + k + 3]`. -/
  theorem capture_at (ar fr tr : Row) (i : Nat) (xs : Word) (L R : List Symbol) :
     let k := min i xs.length
     Confined (programWithExits ar fr tr) L.length (L.length+i+k+3)
@@ -40,8 +53,9 @@ open PNP.IndexedBoolReaderConfinementCore
     rw [hc,hb] at h
     simpa only [Nat.min_eq_right hlen,List.take_length,List.drop_length,hnone] using h
 
-/-- Every intermediate configuration is certified; exact span preservation
-also rules out hidden extension beyond either end of the finite tape zipper. -/
+/-- End-to-end `Confined` trace certificate for `programWithExits ar fr tr` from
+`initial i xs L R` to `final i xs L R` in `cost i xs.length` steps, certifying
+both head confinement and exact span preservation. -/
 theorem intended_read_confined (ar fr tr : Row) (i : Nat) (xs : Word) (L R : List Symbol) :
     Confined (programWithExits ar fr tr) L.length (L.length+i+3+min i xs.length)
       (IndexedBoolReaderCandidate.initial i xs L R) (cost i xs.length)
@@ -64,7 +78,9 @@ theorem intended_read_confined (ar fr tr : Row) (i : Nat) (xs : Word) (L R : Lis
     dsimp only [k]
     ring
 
-/-- Directly quantified over all actual finite prefixes of the reader trace. -/
+/-- Explicit prefix quantification: every configuration `c` reached at any step
+`t ≤ cost i xs.length` keeps `c.2.1.length` inside
+`[L.length, L.length + i + 3 + min i xs.length]`. -/
 theorem every_prefix (ar fr tr : Row) (i : Nat) (xs : Word) (L R : List Symbol)
     (t : Nat) (c : Config) (ht : t≤cost i xs.length)
     (hc : Executes (step (programWithExits ar fr tr))

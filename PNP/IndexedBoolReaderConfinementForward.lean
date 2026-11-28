@@ -1,7 +1,14 @@
 import PNP.IndexedBoolReaderConfinementCore
 import PNP.IndexedBoolReaderForward
 
-/-! Tight confinement of every forward-reader transition. -/
+/-!
+# Forward-Phase Confinement for the Indexed Boolean Reader
+
+Upgrades every forward-phase transition lemma from `PNP.IndexedBoolReaderForward`
+to a `Confined` trace certificate, proving that advancing the movable gap across
+the first `k` bits of `x` never moves the head outside
+`[L.length, L.length + I + k + 3]` and preserves the exact finite-zipper `span`.
+-/
 namespace PNP.IndexedBoolReaderConfinementForward
 open PNP.BinaryMachine PNP.ClockedSearch PNP.IndexedBoolReaderCandidate
 open PNP.IndexedBoolReaderLayout PNP.IndexedBoolReaderCore
@@ -15,6 +22,7 @@ local macro "coordinates" : tactic => `(tactic|
    all_goals try simp_all
    all_goals omega))
 
+/-- Confined read-only rightward scan in forward state `q < 16`. -/
  theorem scan_r (ar fr tr : Row) (q : Nat) (xs L R : List Symbol)
     (hq : q<16) (hr : ∀ a∈xs,lookup forwardRows q a=some (q,2))
     {lo hi : Nat} (hlo : lo≤L.length) (hhi : L.length+xs.length≤hi) (hR : R≠[]) :
@@ -23,6 +31,7 @@ local macro "coordinates" : tactic => `(tactic|
   scan_right _ _ _ _ _ (by rw [program_length]; omega)
     (by intro a ha; rw [lookup_forward ar fr tr q a hq]; exact hr a ha) hlo hhi hR
 
+/-- Confined read-only leftward scan in forward state `q < 16`. -/
  theorem scan_l (ar fr tr : Row) (q : Nat) (xs L R : List Symbol)
     (hq : q<16) (hr : ∀ a∈xs,lookup forwardRows q a=some (q,1))
     {lo hi : Nat} (hlo : lo≤L.length-1) (hhi : xs.length+L.length-1≤hi) (hL : L≠[]) :
@@ -30,6 +39,8 @@ local macro "coordinates" : tactic => `(tactic|
       (reverseCursor q L (xs.reverse++R)) :=
   scan_left _ _ _ _ _ (by rw [program_length]; omega)
     (by intro a ha; rw [lookup_forward ar fr tr q a hq]; exact hr a ha) hlo hhi hL
+/-- Confined version of `IndexedBoolReaderForward.seek_one`: scans from
+`checkpoint j (m + 1)` to `gap 3` inside `[L.length, L.length + j + m + u.length + 3]`. -/
 theorem seek_one (ar fr tr : Row) (j m : Nat) (u v : Word) (L R : List Symbol) :
     Confined (programWithExits ar fr tr) L.length (L.length+j+m+u.length+3) (checkpoint j (m+1) u v L R)
       (j+m+u.length+2) (gap 3 j (m+1) u v L R) := by
@@ -67,6 +78,8 @@ theorem seek_one (ar fr tr : Row) (j m : Nat) (u v : Word) (L R : List Symbol) :
   · simp only [gap,cursor,List.head?_cons,Option.getD_some,List.tail_cons,F,List.append_assoc]
 
 
+/-- Confined version of `IndexedBoolReaderForward.shift_bit`: swaps bit `b`
+left across the gap in `5` steps within `[L.length, L.length + j + m + u.length + 3]`. -/
 theorem shift_bit (ar fr tr : Row) (j m : Nat) (u v : Word) (b : Bool) (L R : List Symbol) :
     Confined (programWithExits ar fr tr) L.length (L.length+j+m+u.length+3) (gap 3 j m u (b::v) L R) 5
       (gap 9 j m (u++[b]) v L R) := by
@@ -95,6 +108,9 @@ theorem shift_bit (ar fr tr : Row) (j m : Nat) (u v : Word) (b : Bool) (L R : Li
   simpa only [gap,List.map_cons,List.cons_append,F,V] using h
 
 
+/-- Confined version of `IndexedBoolReaderForward.commit`: returns from `gap 9`,
+commits one index marker, and reaches `checkpoint (j + 1) m` within
+`[L.length, L.length + j + m + u.length + 3]`. -/
 theorem commit (ar fr tr : Row) (j m : Nat) (u v : Word) (L R : List Symbol) :
     Confined (programWithExits ar fr tr) L.length (L.length+j+m+u.length+3) (gap 9 j (m+1) u v L R)
       (j+m+u.length+7) (checkpoint (j+1) m u v L R) := by
@@ -153,7 +169,8 @@ theorem commit (ar fr tr : Row) (j m : Nat) (u v : Word) (L R : List Symbol) :
   · simp only [checkpoint,cursor,U,V,zeros_succ,List.cons_append,List.append_assoc]
 
 
-/-- One shifted Boolean never visits beyond that Boolean's old position. -/
+/-- One shifted Boolean never moves the head past that Boolean's old position,
+staying inside `[L.length, L.length + 2 * j + m + 4]`. -/
 theorem one (ar fr tr : Row) (j m : Nat) (u v : Word) (b : Bool) (L R : List Symbol)
     (hu : u.length=j) :
     Confined (programWithExits ar fr tr) L.length (L.length+2*j+m+4)
@@ -166,7 +183,8 @@ theorem one (ar fr tr : Row) (j m : Nat) (u v : Word) (b : Bool) (L R : List Sym
   simp only [List.length_append,List.length_singleton,hu]
   omega
 
-/-- The first charged right move remains within the prepared segment. -/
+/-- The single charged entry step remains inside `[L.length, L.length + I + 3]`
+with constant span. -/
 theorem enters (ar fr tr : Row) (I : Nat) (x : Word) (L R : List Symbol) :
     Confined (programWithExits ar fr tr) L.length (L.length+I+3)
       (IndexedBoolReaderCandidate.initial I x L R) 1 (checkpoint 0 I [] x L R) := by
@@ -183,6 +201,8 @@ theorem enters (ar fr tr : Row) (I : Nat) (x : Word) (L R : List Symbol) :
   simpa only [IndexedBoolReaderCandidate.initial,checkpoint,cursor,zeros_zero,List.nil_append,
     List.map_nil] using hh
 
+/-- Confined `k`-iteration forward loop: stays inside
+`[L.length, L.length + I + k + 3]` across all `2 * I * k + k * k + 12 * k` steps. -/
  theorem checkpoints (ar fr tr : Row) (I k : Nat) (x : Word) (L R : List Symbol)
     (hI : k≤I) (hx : k≤x.length) :
     Confined (programWithExits ar fr tr) L.length (L.length+I+k+3)
@@ -209,7 +229,8 @@ theorem enters (ar fr tr : Row) (I : Nat) (x : Word) (L R : List Symbol) :
     simp only [Nat.mul_add,Nat.add_mul,Nat.mul_one,Nat.one_mul]
     omega
 
-/-- Every forward intermediate lies below the final capture probe's position. -/
+/-- Confined complete forward phase from `initial I x L R` to checkpoint `k`,
+staying within `[L.length, L.length + I + k + 3]`. -/
 theorem arrives (ar fr tr : Row) (I k : Nat) (x : Word) (L R : List Symbol)
     (hI : k≤I) (hx : k≤x.length) :
     Confined (programWithExits ar fr tr) L.length (L.length+I+k+3)

@@ -1,6 +1,16 @@
 import PNP.ExternalInitializerBlocks
 
-/-! Counted continuation jumps after existing library calls in the initializer. -/
+/-!
+# Installed Library-Call Continuation Lemmas (`PNP.BinaryExternalCalls`)
+
+This module proves that any library subroutine block `call name p port out`
+installed in `ExternalInitializerCandidate.blocks` (where `p[port]? = some []`
+is an empty return port) executes inside `program` for `t + 1` steps: `t` steps
+for the transported library trace plus `1` charged blank-preserving write step
+for the installed continuation jump to `addr out` (`call_run`, `call_run_auto`),
+with target range discharged automatically from static block metadata
+(`call_target_range`).
+-/
 namespace PNP.BinaryExternalCalls
 open PNP.BinaryMachine PNP.ClockedSearch PNP.ExternalInitializerCandidate
 open PNP.SelectedDispatchCandidate (block render)
@@ -9,7 +19,9 @@ open PNP.BinaryFinitePortAssembly (EmptyPorts)
 open PNP.BinarySubroutineComposition (shiftConfig relocate)
 open PNP.BinaryCounter (executes_trans)
 
-/-- Executing the installed continuation costs one additional physical write. -/
+/-- Runs an installed library call `call name p port out` inside `program`:
+transports a `t`-step trace of `p` ending at empty port `port` with blank head,
+then executes the 1-step blank-preserving jump to `addr out`. -/
 theorem call_run (name : String) (p : Program) (port : Nat) (out : String)
     (hb : call name p port out∈blocks) (hp : p[port]?=some [])
     (ht : addr out<program.length) {c : Config} {t : Nat} {l r : List Symbol}
@@ -31,7 +43,8 @@ theorem call_run (name : String) (p : Program) (port : Nat) (out : String)
     rfl
   exact executes_trans hr (Executes.next hj (Executes.refl _))
 
-/-- Every installed call continuation is range checked by the finite metadata. -/
+/-- Discharges `addr out < program.length` for any installed `call` block from
+`ExternalInitializerTableMetadata.references_valid`. -/
 theorem call_target_range (name : String) (p : Program) (port : Nat) (out : String)
     (hb : call name p port out∈blocks) : addr out<program.length := by
   obtain ⟨b,hm,he,hq⟩ := PNP.ExternalInitializerTableMetadata.references_valid _ hb
@@ -40,6 +53,8 @@ theorem call_target_range (name : String) (p : Program) (port : Nat) (out : Stri
   have h := named_range b hm 0 hq
   simpa only [ref,Nat.add_zero,he] using h
 
+/-- Convenience wrapper around `call_run` that discharges `addr out <
+program.length` automatically via `call_target_range`. -/
 theorem call_run_auto (name : String) (p : Program) (port : Nat) (out : String)
     (hb : call name p port out∈blocks) (hp : p[port]?=some [])
     {c : Config} {t : Nat} {l r : List Symbol}

@@ -1,33 +1,67 @@
 import Foundation.FirstOrder.Syntax.Classical.PrimrecCoding
 import Foundation.FirstOrder.Syntax.Intuitionistic.Formula
 
-/-! Explicit arithmetic intuitionistic syntax codes. Lists use `0` for nil and
-`pair head tail + 1` for cons; a formula node is `pair tag fields + 1`.
-Tags are falsum=0, relation=1, conjunction=2, disjunction=3, implication=4,
-universal=5, existential=6. Relations carry `[symbol,left,right]`, symbol 0/1
-for equality/less-than. Terms reuse Foundation's actual scoped term decoder.
-This module is syntax infrastructure, not a numerical derivation validator. -/
+/-!
+# Primitive Recursive Coding of Intuitionistic Arithmetic Formulas
+
+This module defines a Gödel numbering (`toNat`) and total scoped decoder
+(`ofNat`) for intuitionistic first-order arithmetic formulas
+`Semiformulaᵢ ℒₒᵣ ξ n`, together with `Encodable` and `Primcodable` instances
+and a primitive recursive well-formedness predicate (`wellformed`).
+
+## Encoding Layout
+
+- Lists of natural numbers are encoded by `listCode`: `[] ↦ 0` and
+  `x :: xs ↦ Nat.pair x (listCode xs) + 1`, matching `Nat.natToList`.
+- Formula nodes are encoded by `node tag fields = Nat.pair tag (listCode fields) + 1`
+  with tags:
+  - `0`: `⊥` (`[]`)
+  - `1`: atomic relation (`[sym, lhs, rhs]`, where `sym = 0` for `=` and `1` for `<`)
+  - `2`: conjunction `[A, B]`
+  - `3`: disjunction `[A, B]`
+  - `4`: implication `[A, B]`
+  - `5`: universal quantification `[A]` (increments de Bruijn bound `n` to `n + 1`)
+  - `6`: existential quantification `[A]` (increments de Bruijn bound `n` to `n + 1`)
+- Terms reuse Foundation's scoped `Semiterm ℒₒᵣ ξ n` encoding and decoder.
+
+## Scope
+
+This module provides syntax coding and primitive recursive parsing/constructors
+only; formula rewriting, axioms, and derivation validation live in downstream
+`Numeric*` modules.
+-/
 namespace PNP.NumericIntuitionisticSyntax
 open FFL FFL.FirstOrder Encodable
 open scoped FFL.FirstOrder
 
 variable {ξ : Type*} [Encodable ξ]
 
+/-- Encodes a list of natural numbers via Cantor pairing: `[] ↦ 0` and
+`x :: xs ↦ Nat.pair x (listCode xs) + 1`, left-inverse to `Nat.natToList`. -/
 def listCode : List Nat → Nat
   | [] => 0
   | x :: xs => Nat.pair x (listCode xs) + 1
 
+/-- Decoding a `listCode`-encoded list with `Nat.natToList` recovers the
+original list exactly. -/
 @[simp] theorem natToList_listCode (l : List Nat) : Nat.natToList (listCode l) = l := by
   induction l with
   | nil => simp [listCode, Nat.natToList]
   | cons x xs ih => simp [listCode, Nat.natToList, ih]
 
+/-- Encodes a tagged AST node as `Nat.pair tag (listCode fields) + 1`, reserving
+`0` for decode failure / empty codes. -/
 def node (tag : Nat) (fields : List Nat) : Nat := Nat.pair tag (listCode fields) + 1
 
+/-- Extracts the decoded field list from an already-decremented node code `d`
+(i.e. `e - 1` for a nonzero node code `e`). -/
 def fields (d : Nat) : List Nat := Nat.natToList d.unpair.2
 
+/-- Returns the `i`-th field of decremented node code `d`, defaulting to `0` if
+`i` is out of bounds. -/
 def arg (d i : Nat) : Nat := (fields d).getD i 0
 
+/-- Every element of `Nat.natToList e` is strictly smaller than `e`. -/
 theorem mem_natToList_lt (e a : Nat) (h : a ∈ Nat.natToList e) : a < e := by
   induction e using Nat.strong_induction_on with
   | h e ih =>
@@ -40,6 +74,8 @@ theorem mem_natToList_lt (e a : Nat) (h : a ∈ Nat.natToList e) : a < e := by
       · exact lt_trans (ih e.unpair.2 (Nat.lt_succ_of_le (Nat.unpair_right_le e)) h)
           (Nat.lt_succ_of_le (Nat.unpair_right_le e))
 
+/-- Every field `arg d i` of a decremented node code `d` is bounded by `d`,
+making `arg d i < d + 1` available as a structural termination measure. -/
 theorem arg_le (d i : Nat) : arg d i ≤ d := by
   unfold arg fields
   cases h : getElem? (Nat.natToList d.unpair.2) i with
@@ -49,8 +85,8 @@ theorem arg_le (d i : Nat) : arg d i ≤ d := by
     simp only [List.getD, h, Option.getD_some]
     exact le_trans (Nat.le_of_lt ha) (Nat.unpair_right_le d)
 
-/-- Encoder of all arithmetic intuitionistic formulas, with arbitrary free
-variable encoding and the actual de Bruijn bound in the type. -/
+/-- Gödel encoder for intuitionistic arithmetic formulas `Semiformulaᵢ ℒₒᵣ ξ n`
+at de Bruijn scope bound `n`, with arbitrary encodable free-variable type `ξ`. -/
 def toNat : {n : Nat} → Semiformulaᵢ ℒₒᵣ ξ n → Nat
   | _, .falsum => node 0 []
   | _, .rel .eq v => node 1 [0, encode (v 0), encode (v 1)]
@@ -61,7 +97,9 @@ def toNat : {n : Nat} → Semiformulaᵢ ℒₒᵣ ξ n → Nat
   | _, .all A => node 5 [toNat A]
   | _, .exs A => node 6 [toNat A]
 
-/-- Malformed tags, wrong field counts, and ill-scoped terms are rejected. -/
+/-- Scope-checked decoder inverse to `toNat`. Rejects `0`, unknown tags, wrong
+field arities, unknown relation symbols, and ill-scoped subterms or
+subformulas. -/
 def ofNat : (n : Nat) → Nat → Option (Semiformulaᵢ ℒₒᵣ ξ n)
   | _, 0 => none
   | n, d + 1 =>
@@ -102,6 +140,7 @@ def ofNat : (n : Nat) → Nat → Option (Semiformulaᵢ ℒₒᵣ ξ n)
       else none
     | _ => none
 
+/-- Round-trip soundness: decoding `toNat A` at scope `n` recovers `some A`. -/
 @[simp] theorem ofNat_toNat {n : Nat} (A : Semiformulaᵢ ℒₒᵣ ξ n) :
     ofNat n (toNat A) = some A := by
   induction A with
@@ -115,13 +154,17 @@ def ofNat : (n : Nat) → Nat → Option (Semiformulaᵢ ℒₒᵣ ξ n)
   | all A ih => simp [toNat, node, ofNat, fields, arg, ih]
   | exs A ih => simp [toNat, node, ofNat, fields, arg, ih]
 
+/-- `Encodable` instance on `Semiformulaᵢ ℒₒᵣ ξ n` backed by `toNat` and
+`ofNat n`. -/
 instance encodable {n : Nat} : Encodable (Semiformulaᵢ ℒₒᵣ ξ n) where
   encode := toNat
   decode := ofNat n
   encodek := ofNat_toNat
 
+/-- Simplification lemma identifying `Encodable.encode` with `toNat`. -/
 @[simp] theorem encode_eq_toNat {n : Nat} (A : Semiformulaᵢ ℒₒᵣ ξ n) : encode A = toNat A := rfl
 
+/-- `listCode` is primitive recursive. -/
 @[primrec] theorem primrec_listCode : Primrec listCode := by
   have h : Primrec fun l : List Nat =>
       l.foldr (fun x y => Nat.pair x y + 1) 0 :=
@@ -135,14 +178,17 @@ instance encodable {n : Nat} : Encodable (Semiformulaᵢ ℒₒᵣ ξ n) where
   | nil => rfl
   | cons x xs ih => simp [listCode, ih]
 
+/-- `node` is primitive recursive in both tag and field list. -/
 @[primrec] theorem primrec_node : Primrec₂ node := by
   unfold node
   primrec
 
+/-- `fields` is primitive recursive. -/
 @[primrec] theorem primrec_fields : Primrec fields := by
   unfold fields
   primrec
 
+/-- `arg` is primitive recursive in both node code and field index. -/
 @[primrec] theorem primrec_arg : Primrec₂ arg := by
   unfold arg
   primrec
@@ -150,17 +196,22 @@ instance encodable {n : Nat} : Encodable (Semiformulaᵢ ℒₒᵣ ξ n) where
 variable {ζ : Type*} [Primcodable ζ]
 
 
-/-- Decoder results at the numerical level: failure is 0, success is the
-canonical parsed formula code plus 1. This differs from Boolean machine tags. -/
+/-- Encoded result of parsing `e` as a formula at scope `n`: `0` encodes `none`
+(parse failure), and `encode A + 1` encodes `some A` (canonical formula code). -/
 def normalized (n e : Nat) : Nat := encode (ofNat (ξ := ζ) n e)
 
+/-- Encoded result of decoding `e` as a `Semiterm ℒₒᵣ ζ n`: `0` on failure and
+`encode t + 1` on success. -/
 def termEntry (n e : Nat) : Nat := encode (decode e : Option (Semiterm ℒₒᵣ ζ n))
 
+/-- `termEntry` is jointly primitive recursive in scope bound `n` and term code
+`e`, via Foundation's `Semiterm.encode_ofNat_primrec`. -/
 @[primrec] theorem primrec_termEntry : Primrec₂ (termEntry (ζ := ζ)) :=
   Semiterm.encode_ofNat_primrec
 
-/-- Dependencies of the formula decoder; every requested formula code is
-strictly smaller, including under a binder where the bound changes. -/
+/-- Lists the `(scope, subcode)` recursive subproblems needed by `ofNat` on
+`b = (n, e)`. Quantifier nodes (tags `5` and `6`) increment the scope bound to
+`n + 1`. -/
 def subArgs (b : Nat × Nat) : List (Nat × Nat) :=
   if b.2 = 0 then [] else
     let d := b.2 - 1
@@ -169,6 +220,8 @@ def subArgs (b : Nat × Nat) : List (Nat × Nat) :=
     else if d.unpair.1 = 5 ∨ d.unpair.1 = 6 then [(b.1 + 1, arg d 0)]
     else []
 
+/-- Every recursive subproblem `(n', e') ∈ subArgs (n, e)` has strictly smaller
+formula code `e' < e`, justifying well-founded omega-recursion. -/
 theorem subArgs_ord (b : Nat × Nat) : ∀ c ∈ subArgs b, c.2 < b.2 := by
   rcases b with ⟨n, e⟩
   cases e with
@@ -188,8 +241,9 @@ theorem subArgs_ord (b : Nat × Nat) : ∀ c ∈ subArgs b, c.2 < b.2 := by
         exact Nat.lt_succ_of_le (arg_le d 0)
       · simp
 
-/-- Arithmetic one-step reconstruction, consuming normalized child entries.
-It checks exactly the same tags, lengths, and scoped terms as `ofNat`. -/
+/-- Single-step arithmetic reconstruction for decremented node code `d`, given
+the list `vs` of already-normalized child entries. Enforces the exact tag,
+arity, relation-symbol, and term-decoding checks of `ofNat`. -/
 def stepBody (n d : Nat) (vs : List Nat) : Nat :=
   if d.unpair.1 = 0 then
     if (fields d).length = 0 then node 0 [] + 1 else 0
@@ -209,9 +263,13 @@ def stepBody (n d : Nat) (vs : List Nat) : Nat :=
     else 0
   else 0
 
+/-- Wrapper around `stepBody` that maps `e = 0` to `0` and `e = d + 1` to
+`stepBody n d vs`. -/
 def step (n e : Nat) (vs : List Nat) : Nat :=
   if e = 0 then 0 else stepBody (ζ := ζ) n (e - 1) vs
 
+/-- Applying `step n e` to the normalized results of `subArgs (n, e)` computes
+`normalized n e`. -/
 theorem step_correct (n e : Nat) :
     step (ζ := ζ) n e
       ((subArgs (n,e)).map (fun b => normalized (ζ := ζ) b.1 b.2)) =
@@ -266,16 +324,19 @@ theorem step_correct (n e : Nat) :
       · simp [step, stepBody, ht, hl, normalized, ofNat]
     | k+7 => simp [step, stepBody, ht, normalized, ofNat]
 
+/-- `subArgs` is primitive recursive. -/
 @[primrec] theorem primrec_subArgs : Primrec subArgs := by
   unfold subArgs
   primrec
 
+/-- `step` is primitive recursive in `(n, e)` and the list of child results. -/
 @[primrec] theorem primrec_step :
     Primrec fun q : (Nat × Nat) × List Nat => step (ζ := ζ) q.1.1 q.1.2 q.2 := by
   unfold step stepBody
   primrec
 
-/-- Joint primitive recursiveness in the input code and de Bruijn scope bound. -/
+/-- `normalized` is jointly primitive recursive in both the de Bruijn scope
+bound `n` and the candidate formula code `e`. -/
 theorem primrec_normalized : Primrec₂ (normalized (ζ := ζ)) :=
   Primrec.nat_omega_rec' (fun b : Nat × Nat => normalized (ζ := ζ) b.1 b.2)
     (m := fun b => b.2) (l := subArgs)
@@ -283,26 +344,33 @@ theorem primrec_normalized : Primrec₂ (normalized (ζ := ζ)) :=
     Primrec.snd primrec_subArgs (Primrec.option_some.comp primrec_step)
     subArgs_ord (fun b => congrArg some (step_correct b.1 b.2))
 
+/-- `Primcodable` instance on `Semiformulaᵢ ℒₒᵣ ζ n`, obtained by fixing `n` in
+`primrec_normalized`. -/
 instance primcodable {n : Nat} : Primcodable (Semiformulaᵢ ℒₒᵣ ζ n) where
   toEncodable := encodable
   prim := Primrec.nat_iff.mp <| (primrec_normalized (ζ := ζ)).comp (Primrec.const n) Primrec.id
 
-/-- Total numerical scope checker, including free-variable decoding. -/
+/-- Total Boolean predicate deciding whether `e` decodes to a well-formed
+`Semiformulaᵢ ℒₒᵣ ζ n` (including free-variable and term-scope checks). -/
 def wellformed (n e : Nat) : Bool := decide (normalized (ζ := ζ) n e ≠ 0)
 
+/-- `wellformed n e = true` holds if and only if `ofNat n e` succeeds. -/
 theorem wellformed_iff (n e : Nat) : wellformed (ζ := ζ) n e = true ↔
     ∃ A : Semiformulaᵢ ℒₒᵣ ζ n, ofNat n e = some A := by
   unfold wellformed normalized
   cases h : ofNat (ξ := ζ) n e <;> simp
 
+/-- `wellformed` is jointly primitive recursive in scope bound `n` and code `e`. -/
 theorem primrec_wellformed : Primrec₂ (wellformed (ζ := ζ)) := by
   unfold wellformed
   exact ((Primrec.eq.comp (primrec_normalized (ζ := ζ)) (Primrec.const 0)).not).decide
 
-/-- Typed parsing is primitive recursive for each fixed scope. The joint
-numerical theorem above is stronger, as binder depth is also an input. -/
+/-- Typed formula decoding `ofNat n` is primitive recursive for every fixed
+de Bruijn scope `n`. -/
 theorem primrec_ofNat (n : Nat) : Primrec (ofNat (ξ := ζ) n) := Primrec.decode
 
+/-- Conjunction (`Semiformulaᵢ.and`) is primitive recursive at every fixed
+scope `n`. -/
 @[primrec] theorem primrec_and {n : Nat} :
     Primrec₂ (Semiformulaᵢ.and : Semiformulaᵢ ℒₒᵣ ζ n → _ → _) := by
   apply Primrec₂.encode_iff.mp
@@ -310,6 +378,8 @@ theorem primrec_ofNat (n : Nat) : Primrec (ofNat (ξ := ζ) n) := Primrec.decode
     node 2 [encode p.1, encode p.2]
   primrec
 
+/-- Disjunction (`Semiformulaᵢ.or`) is primitive recursive at every fixed
+scope `n`. -/
 @[primrec] theorem primrec_or {n : Nat} :
     Primrec₂ (Semiformulaᵢ.or : Semiformulaᵢ ℒₒᵣ ζ n → _ → _) := by
   apply Primrec₂.encode_iff.mp
@@ -317,6 +387,8 @@ theorem primrec_ofNat (n : Nat) : Primrec (ofNat (ξ := ζ) n) := Primrec.decode
     node 3 [encode p.1, encode p.2]
   primrec
 
+/-- Implication (`Semiformulaᵢ.imp`) is primitive recursive at every fixed
+scope `n`. -/
 @[primrec] theorem primrec_imp {n : Nat} :
     Primrec₂ (Semiformulaᵢ.imp : Semiformulaᵢ ℒₒᵣ ζ n → _ → _) := by
   apply Primrec₂.encode_iff.mp
@@ -324,12 +396,16 @@ theorem primrec_ofNat (n : Nat) : Primrec (ofNat (ξ := ζ) n) := Primrec.decode
     node 4 [encode p.1, encode p.2]
   primrec
 
+/-- Universal quantification (`Semiformulaᵢ.all`) is primitive recursive at
+every fixed scope `n`. -/
 @[primrec] theorem primrec_all {n : Nat} :
     Primrec (Semiformulaᵢ.all : Semiformulaᵢ ℒₒᵣ ζ (n+1) → _) := by
   apply Primrec.encode_iff.mp
   change Primrec fun A : Semiformulaᵢ ℒₒᵣ ζ (n+1) => node 5 [encode A]
   primrec
 
+/-- Existential quantification (`Semiformulaᵢ.exs`) is primitive recursive at
+every fixed scope `n`. -/
 @[primrec] theorem primrec_exs {n : Nat} :
     Primrec (Semiformulaᵢ.exs : Semiformulaᵢ ℒₒᵣ ζ (n+1) → _) := by
   apply Primrec.encode_iff.mp

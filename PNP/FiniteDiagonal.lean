@@ -13,21 +13,26 @@ not an additional assumption. The finite support list itself is classical.
 namespace PNP.FiniteDiagonal
 open PNP.OracleTrigger
 
+/-- Family of clocked run outcomes indexed by program `e` and input length `n` (`none` denotes timeout). -/
 abbrev Runs := Nat → Nat → Option Bool
 
+/-- Checks whether program `e` halts within its clock at length `n ≥ p`. -/
 def fastTest (run : Runs) (p e n : Nat) : Bool :=
   decide (p ≤ n) && (run e n).isSome
 
+/-- Bounded-search diagonal predicate on channel pairs `(e, n)`: accepts iff `e < p` and `n` is the first halting length `≥ p` where `run e n = some false`. -/
 def member (run : Runs) (p : Nat) (input : Nat × Nat) : Bool :=
   decide (input.1 < p) &&
     match firstTrigger (fastTest run p input.1) input.2 with
     | none => false
     | some m => decide (m = input.2) && decide (run input.1 input.2 = some false)
 
+/-- `fastTest run p e n = true` iff `p ≤ n` and `run e n` halts (`isSome`). -/
 @[simp] theorem fastTest_true (run : Runs) (p e n : Nat) :
     fastTest run p e n = true ↔ p ≤ n ∧ (run e n).isSome = true := by
   simp [fastTest]
 
+/-- Exact characterization of `member run p (e, n)`: `e < p`, `p ≤ n`, `run e n = some false`, and `run e m = none` for all `p ≤ m < n`. -/
 theorem member_spec (run : Runs) (p e n : Nat) :
     member run p (e,n) = true ↔ e < p ∧ p ≤ n ∧ run e n = some false ∧
       ∀ m, p ≤ m → m < n → run e m = none := by
@@ -58,6 +63,7 @@ theorem member_spec (run : Runs) (p e n : Nat) :
         simp [hmnone] at hspec
       simp [he, hmn', hr]
 
+/-- Each program channel `e` contributes at most one accepted length `n` to `member run p`. -/
 theorem at_most_one_per_channel (run : Runs) (p e n m : Nat)
     (hn : member run p (e,n) = true) (hm : member run p (e,m) = true) : n = m := by
   obtain ⟨_, hpn, hrn, hbn⟩ := (member_spec run p e n).mp hn
@@ -69,6 +75,7 @@ theorem at_most_one_per_channel (run : Runs) (p e n m : Nat)
   · have := hbn m hpm hgt
     simp_all
 
+/-- No pair `(e, n)` with `n < p` is accepted by `member run p`. -/
 theorem prefix_empty (run : Runs) (p e n : Nat) (hn : n < p) :
     member run p (e,n) = false := by
   cases h : member run p (e,n) with
@@ -81,6 +88,7 @@ noncomputable def selected (run : Runs) (p e : Nat) : Option Nat := by
   classical
   exact if h : ∃ n, member run p (e,n) = true then some (Nat.find h) else none
 
+/-- The classically chosen witness `selected run p e` equals `some n` iff `member run p (e, n) = true`. -/
 theorem selected_spec (run : Runs) (p e n : Nat) :
     selected run p e = some n ↔ member run p (e,n) = true := by
   classical
@@ -98,9 +106,11 @@ theorem selected_spec (run : Runs) (p e n : Nat) :
     simp only [reduceCtorEq, false_iff]
     exact fun hn => h ⟨n, hn⟩
 
+/-- Classical finite support list enumerating every accepted pair `(e, n)` of `member run p` across channels `e < p`. -/
 noncomputable def support (run : Runs) (p : Nat) : List (Nat × Nat) :=
   (List.range p).filterMap (fun e => (selected run p e).map (e, ·))
 
+/-- `(e, n)` belongs to `support run p` iff `member run p (e, n) = true`. -/
 theorem support_spec (run : Runs) (p e n : Nat) :
     (e,n) ∈ support run p ↔ member run p (e,n) = true := by
   classical
@@ -117,10 +127,12 @@ theorem support_spec (run : Runs) (p e n : Nat) :
     have he := ((member_spec run p e n).mp hn).1
     exact ⟨e, List.mem_range.mpr he, by simp [(selected_spec run p e n).mpr hn]⟩
 
+/-- Because each channel `e < p` has at most one witness, `(support run p).length ≤ p`. -/
 theorem support_length_le (run : Runs) (p : Nat) :
     (support run p).length ≤ p := by
   exact (List.length_filterMap_le _ _).trans (by simp)
 
+/-- There exists a finite length cutoff `N` beyond which `member run p (e, n) = false` for all `e` and `n ≥ N`. -/
 theorem finite_cutoff (run : Runs) (p : Nat) :
     ∃ N, ∀ e n, N ≤ n → member run p (e,n) = false := by
   classical
@@ -171,11 +183,13 @@ theorem defeats_fast_channel (run : Runs) (p e : Nat) (he : e < p)
 def encode (input : Nat × Nat) : List Bool :=
   List.replicate input.1 true ++ List.replicate (input.2 + 1) false
 
+/-- Decodes a unary-channel-and-length word (`1^e 0 0^n`) back into `(e, n)`, returning `none` on malformed words. -/
 def decode : List Bool → Option (Nat × Nat)
   | [] => none
   | true :: xs => (decode xs).map (fun x => (x.1 + 1, x.2))
   | false :: xs => if xs.all (! ·) then some (0, xs.length) else none
 
+/-- `decode` is a left inverse to `encode`. -/
 @[simp] theorem decode_encode (e n : Nat) : decode (encode (e,n)) = some (e,n) := by
   induction e with
   | zero => simp [encode, decode, List.replicate_succ]
@@ -184,6 +198,7 @@ def decode : List Bool → Option (Nat × Nat)
       simpa only [encode, List.replicate_succ, List.cons_append, decode,
         Option.map_some] using hh
 
+/-- Any bitstring whose entries are all `false` equals `List.replicate xs.length false`. -/
 theorem all_false_replicate (xs : List Bool) (h : xs.all (! ·) = true) :
     xs = List.replicate xs.length false := by
   induction xs with
@@ -195,6 +210,7 @@ theorem all_false_replicate (xs : List Bool) (h : xs.all (! ·) = true) :
         congrArg (List.cons false) (ih h)
     · simp at h
 
+/-- `encode` is a right inverse to `decode` on valid encoded words. -/
 theorem encode_decode (xs : List Bool) (e n : Nat) (h : decode xs = some (e,n)) :
     encode (e,n) = xs := by
   induction xs generalizing e n with
@@ -219,15 +235,18 @@ theorem encode_decode (xs : List Bool) (e n : Nat) (h : decode xs = some (e,n)) 
         have hx := ih q.1 q.2 hd
         simpa [encode, List.replicate_succ] using congrArg (List.cons true) hx
 
+/-- Bitstring language lifting `member run p` through `decode` (rejecting malformed words). -/
 def language (run : Runs) (p : Nat) (xs : List Bool) : Bool :=
   match decode xs with
   | none => false
   | some q => member run p q
 
+/-- On encoded channel pairs `encode (e, n)`, `language run p` agrees with `member run p (e, n)`. -/
 @[simp] theorem language_encode (run : Runs) (p e n : Nat) :
     language run p (encode (e,n)) = member run p (e,n) := by
   simp [language]
 
+/-- Every bitstring shorter than `p` is rejected by `language run p`. -/
 theorem language_prefix_empty (run : Runs) (p : Nat) (xs : List Bool)
     (hshort : xs.length < p) : language run p xs = false := by
   unfold language
@@ -238,6 +257,7 @@ theorem language_prefix_empty (run : Runs) (p : Nat) (xs : List Bool)
     have hlen : q.1 + (q.2 + 1) < p := by simpa [← hx, encode] using hshort
     exact prefix_empty run p q.1 q.2 (by omega)
 
+/-- `language run p xs = true` iff `xs` appears in the encoded finite support `(support run p).map encode`. -/
 theorem language_support (run : Runs) (p : Nat) (xs : List Bool) :
     language run p xs = true ↔ xs ∈ (support run p).map encode := by
   constructor

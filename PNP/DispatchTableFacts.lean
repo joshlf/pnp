@@ -1,31 +1,40 @@
 import PNP.BinaryFinitePortAssembly
 import Mathlib.Tactic.FinCases
 
-/-! Kernel-checked finite construction facts for the literal named dispatcher.
-Names resolve only while constructing this constant finite table. These facts
-do not give bridge blocks the empty-port hypothesis of library-call transport. -/
+/-!
+Kernel-checked finite construction facts for the named dispatcher assembly.
+
+Block names resolve solely while laying out this constant 88-block, 2610-row
+table. These structural facts establish exact block counts, row offsets, name
+uniqueness, and exit addresses; they do not supply the empty-port hypothesis
+needed for library-call transport on bridge blocks.
+-/
 namespace PNP.DispatchTableFacts
 open PNP.BinaryMachine PNP.SelectedDispatchCandidate PNP.BinaryFinitePortAssembly
 set_option maxHeartbeats 8000000
 set_option maxRecDepth 100000
 
+/-- The dispatcher assembly consists of exactly 88 named blocks for any exit rows. -/
 @[simp] theorem block_count (exits : Fin 8 → Row) : (blocks exits).length=88 := by rfl
 
+/-- The sum of all source block lengths in `blocks exits` is exactly 2610 rows. -/
 @[simp] theorem source_rows (exits : Fin 8 → Row) : offset (blocks exits)=2610 := by
   simp [offset,blocks,cleanupPath,List.range_succ,call,block,cross,crossTwo,toSymbol,
     copyAcross,PNP.PromotionSelectorCandidate.headPromotion,PNP.PromotionSelectorCandidate.unpairBlock,
     PNP.BinaryUnaryClear.First.programWithExit,PNP.BinaryUnaryClear.Second.programWithExit]
 
+/-- The rendered dispatcher program has exactly 2610 rows, matching `source_rows`. -/
 @[simp] theorem program_length (exits : Fin 8 → Row) : (programWithExits exits).length=2610 := by
   change ((blocks exits).flatMap (render (blocks exits))).length=_
   rw [rendered_length,source_rows]
 
-/-- All construction-time block names are distinct. -/
+/-- All 88 construction-time block names in `blocks exits` are pairwise distinct. -/
 theorem names_nodup (exits : Fin 8 → Row) : ((blocks exits).map Block.name).Nodup := by
   change ((blocks (fun _ => [])).map Block.name).Nodup
   decide
 
-/-- Compact checked construction-time names and source lengths. -/
+/-- Compact checked table of `(blockName, rowCount)` pairs for all 88 blocks in
+the dispatcher, used to compute block addresses without unfolding block bodies. -/
 def layout : List (String × Nat) :=
   [("enter",1),
    ("copyInitial",13),
@@ -116,6 +125,8 @@ def layout : List (String × Nat) :=
    ("act4",1),
    ("act5",1)]
 
+/-- Every `blocks exits` assembly has the exact `(name, body.length)` profile
+recorded in `layout`, independent of `exits`. -/
 theorem layout_eq (exits : Fin 8 → Row) :
     (blocks exits).map (fun b => (b.name,b.body.length))=layout := by
   simp [layout,blocks,cleanupPath,List.range_succ,call,block,cross,crossTwo,toSymbol,
@@ -125,6 +136,8 @@ theorem layout_eq (exits : Fin 8 → Row) :
   repeat' apply And.intro
   all_goals decide
 
+/-- Express `address bs name` purely in terms of the `(name, body.length)` list,
+so address proofs can rewrite by `layout_eq` without expanding block bodies. -/
 theorem address_layout (bs : List Block) (name : String) :
     address bs name=
       ((((bs.map fun b => (b.name,b.body.length)).takeWhile fun b => b.1 != name).map Prod.snd).sum) := by
@@ -135,7 +148,7 @@ theorem address_layout (bs : List Block) (name : String) :
     · simp [address,h]
     · simpa [address,h] using congrArg (b.body.length+·) ih
 
-/-- The eight public exit rows occupy the last eight labels. -/
+/-- The eight public exit rows occupy the last eight row indices `2602 .. 2609`. -/
 theorem exit_addresses (exits : Fin 8 → Row) (i : Fin 8) :
     address (blocks exits) (exitName i.val)=2602+i.val := by
   rw [address_layout,layout_eq]

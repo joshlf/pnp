@@ -4,10 +4,15 @@ import PNP.ArithmeticCertificateNormalForm
 import PNP.ArithmeticFaithfulStability
 import PNP.WordCertificates
 
-/-! Uniform `Peano` equivalence between `ComputablePeanoProof.checkProofBlueprint` and
-`Foundation`'s `(Bootstrapping.proof Peano)`, same-language `Primrec` membership for the
-unchanged original `leastProof` switch (Target 1), and choice-free constructive
-`𝚷ᴬ₁` certificate normalization with symbolic Gödel codes (Criterion 1). -/
+/-!
+# Internalized Primitive-Recursive Proof Predicate in `𝗜𝚺₁` and `Peano`
+
+Establishes uniform `Peano` equivalence between the computable `PrimrecAST` proof checker
+`ComputablePeanoProof.checkProofBlueprint` and `Foundation`'s `(Bootstrapping.proof Peano)`,
+proves primitive-recursive membership for the unchanged `leastProof`-switched diagonal language,
+and constructs a choice-free `𝚷ᴬ₁` / `PrenexBounded` certificate normalization with symbolic
+Gödel codes and faithful `Heyting` consequences.
+-/
 
 set_option maxHeartbeats 2000000
 set_option linter.unusedSimpArgs false
@@ -21,12 +26,13 @@ open FFL.FirstOrder.Arithmetic.Bootstrapping
 open FFL.FirstOrder.Arithmetic.Bootstrapping.Arithmetic
 open scoped FFL.FirstOrder FFL.FirstOrder.Arithmetic FFL.FirstOrder.Bounding
 
-/-! ### Part 1: Internal `𝗜𝚺₁` Model Evaluation of `PrimrecAST` Combinators and Syntax -/
+/-! ### Section 1: Internal `𝗜𝚺₁` Model Evaluation of `PrimrecAST` Combinators and Syntax -/
 
 section ModelEval
 
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- Internal evaluation of a `PrimrecAST` `e` at argument `u` inside an arbitrary `𝗜𝚺₁` model `V`. -/
 noncomputable def evalV (e : PrimrecAST) (u : V) : V :=
   (toBlueprint_construction e V).result ![] u
 
@@ -44,20 +50,29 @@ instance evalV_definable' (e : PrimrecAST) (Γ : Polarity) (m : Nat) :
     Γᴬ_[m + 1]-Function₁[V] (evalV e) :=
   (evalV_definable_delta e).of_deltaOne
 
+/-- The blueprint defining formula `(toBlueprint e).resultDef` holds on `![z, u]` iff `z = evalV e u`. -/
 @[simp] theorem evalV_resultDef (e : PrimrecAST) (z u : V) :
     (toBlueprint e).resultDef.val.Evalb ![z, u] ↔ z = evalV e u :=
   toBlueprint_resultDef_eval e z u
 
+/-- Internal evaluation of `.zero` in `V` returns `0`. -/
 @[simp] theorem evalV_zero (u : V) : evalV .zero u = 0 := toBlueprint_result_zero_ast u
+/-- Internal evaluation of `.succ` in `V` returns `u + 1`. -/
 @[simp] theorem evalV_succ (u : V) : evalV .succ u = u + 1 := toBlueprint_result_succ_ast u
+/-- Internal evaluation of `.left` in `V` extracts the first pair projection `π₁ u`. -/
 @[simp] theorem evalV_left (u : V) : evalV .left u = π₁ u := toBlueprint_result_left_ast u
+/-- Internal evaluation of `.right` in `V` extracts the second pair projection `π₂ u`. -/
 @[simp] theorem evalV_right (u : V) : evalV .right u = π₂ u := toBlueprint_result_right_ast u
+/-- Internal evaluation of `.pair a b` in `V` returns `⟪evalV a u, evalV b u⟫`. -/
 @[simp] theorem evalV_pair (a b : PrimrecAST) (u : V) :
     evalV (.pair a b) u = ⟪evalV a u, evalV b u⟫ := toBlueprint_result_pair_ast a b u
+/-- Internal evaluation of `.comp a b` in `V` equals `evalV a (evalV b u)`. -/
 @[simp] theorem evalV_comp (a b : PrimrecAST) (u : V) :
     evalV (.comp a b) u = evalV a (evalV b u) := toBlueprint_result_comp_ast a b u
+/-- Base case (`m = 0`) for internal evaluation of primitive recursion `.prec f g` in `V`. -/
 @[simp] theorem evalV_prec_zero (f g : PrimrecAST) (a : V) :
     evalV (.prec f g) ⟪a, 0⟫ = evalV f a := toBlueprint_result_prec_zero_ast f g a
+/-- Successor step (`m + 1`) for internal evaluation of primitive recursion `.prec f g` in `V`. -/
 @[simp] theorem evalV_prec_succ (f g : PrimrecAST) (a m : V) :
     evalV (.prec f g) ⟪a, m + 1⟫ = evalV g ⟪a, ⟪m, evalV (.prec f g) ⟪a, m⟫⟫⟫ :=
   toBlueprint_result_prec_succ_ast f g a m
@@ -144,14 +159,17 @@ private theorem nat_pair_cast (a b : Nat) : ((Nat.pair a b : Nat) : V) = ⟪(a :
 private theorem pair_cast (a b : Nat) : ((⟪a, b⟫ : Nat) : V) = ⟪(a : V), (b : V)⟫ := by
   rw [nat_pair_eq, nat_pair_cast]
 
+/-- Internal evaluation of `idAST` in `V` is the identity function. -/
 @[simp] theorem evalV_idAST (n : V) : evalV idAST n = n := by
   rw [idAST.eq_def]; simp
 
+/-- Internal evaluation of `constAST k` in `V` returns the numeral `(k : V)`. -/
 @[simp] theorem evalV_constAST (k : Nat) (n : V) : evalV (constAST k) n = (k : V) := by
   induction k with
   | zero => rw [constAST.eq_def]; simp
   | succ k ih => rw [constAST.eq_def]; simp [ih]
 
+/-- Internal evaluation of `iteAST c t f` in `V` branches on whether `evalV c n = 0`. -/
 @[simp] theorem evalV_iteAST (c t f : PrimrecAST) (n : V) :
     evalV (iteAST c t f) n = if evalV c n = 0 then evalV f n else evalV t n := by
   rw [iteAST.eq_def]
@@ -159,6 +177,7 @@ private theorem pair_cast (a b : Nat) : ((⟪a, b⟫ : Nat) : V) = ⟪(a : V), (
   · simp [h0]
   · simp [hm, add_one_ne_zero]
 
+/-- Internal evaluation of `predAST` in `V` computes truncated predecessor `n - 1`. -/
 @[simp] theorem evalV_predAST (n : V) : evalV predAST n = n - 1 := by
   rw [predAST.eq_def]
   rcases zero_or_succ n with rfl | ⟨m, rfl⟩ <;> simp
@@ -171,6 +190,7 @@ private theorem evalV_addAST_pair (a b : V) : evalV addAST ⟪a, b⟫ = a + b :=
     rw [addAST.eq_def, evalV_prec_succ, ← addAST.eq_def]
     simp [ih, add_assoc]
 
+/-- Internal evaluation of `addAST` in `V` adds the two pair projections `π₁ n + π₂ n`. -/
 @[simp] theorem evalV_addAST (n : V) : evalV addAST n = π₁ n + π₂ n := by
   conv_lhs => rw [← pair_unpair n]
   exact evalV_addAST_pair (π₁ n) (π₂ n)
@@ -183,6 +203,7 @@ private theorem evalV_subAST_pair (a b : V) : evalV subAST ⟪a, b⟫ = a - b :=
     rw [subAST.eq_def, evalV_prec_succ, ← subAST.eq_def]
     simp [ih, Arithmetic.sub_sub]
 
+/-- Internal evaluation of `subAST` in `V` computes truncated subtraction `π₁ n - π₂ n`. -/
 @[simp] theorem evalV_subAST (n : V) : evalV subAST n = π₁ n - π₂ n := by
   conv_lhs => rw [← pair_unpair n]
   exact evalV_subAST_pair (π₁ n) (π₂ n)
@@ -195,10 +216,12 @@ private theorem evalV_mulAST_pair (a b : V) : evalV mulAST ⟪a, b⟫ = a * b :=
     rw [mulAST.eq_def, evalV_prec_succ, ← mulAST.eq_def]
     simp [ih, mul_add, mul_one]
 
+/-- Internal evaluation of `mulAST` in `V` multiplies the two pair projections `π₁ n * π₂ n`. -/
 @[simp] theorem evalV_mulAST (n : V) : evalV mulAST n = π₁ n * π₂ n := by
   conv_lhs => rw [← pair_unpair n]
   exact evalV_mulAST_pair (π₁ n) (π₂ n)
 
+/-- Internal evaluation of `pow2AST` in `V` computes `Exp.exp n` (`2 ^ n`). -/
 @[simp] theorem evalV_pow2AST (n : V) : evalV pow2AST n = Exp.exp n := by
   rw [pow2AST.eq_def]
   simp only [evalV_comp, evalV_pair, evalV_zero, evalV_idAST]
@@ -207,39 +230,47 @@ private theorem evalV_mulAST_pair (a b : V) : evalV mulAST ⟪a, b⟫ = a * b :=
   | zero => simp
   | succ n ih => rw [evalV_prec_succ, ih]; simp [exp_succ, two_mul]
 
+/-- Internal evaluation of `notBoolAST` in `V` negates `0`/`≠ 0` flags into `1`/`0`. -/
 @[simp] theorem evalV_notBoolAST (n : V) : evalV notBoolAST n = if n = 0 then 1 else 0 := by
   rw [notBoolAST.eq_def]; simp
 
+/-- Internal evaluation of `toBoolAST` in `V` normalizes `0`/`≠ 0` values to `0`/`1`. -/
 @[simp] theorem evalV_toBoolAST (n : V) : evalV toBoolAST n = if n = 0 then 0 else 1 := by
   rw [toBoolAST.eq_def]; by_cases h : n = 0 <;> simp [h]
 
 open Classical in
+/-- Internal evaluation of `andBoolAST` in `V` computes Boolean conjunction of `π₁ n ≠ 0` and `π₂ n ≠ 0`. -/
 @[simp] theorem evalV_andBoolAST (n : V) :
     evalV andBoolAST n = if π₁ n ≠ 0 ∧ π₂ n ≠ 0 then 1 else 0 := by
   rw [andBoolAST.eq_def]
   by_cases h1 : π₁ n = 0 <;> by_cases h2 : π₂ n = 0 <;> simp [h1, h2]
 
 open Classical in
+/-- Internal evaluation of `orBoolAST` in `V` computes Boolean disjunction of `π₁ n ≠ 0` and `π₂ n ≠ 0`. -/
 @[simp] theorem evalV_orBoolAST (n : V) :
     evalV orBoolAST n = if π₁ n ≠ 0 ∨ π₂ n ≠ 0 then 1 else 0 := by
   rw [orBoolAST.eq_def]
   by_cases h1 : π₁ n = 0 <;> by_cases h2 : π₂ n = 0 <;> simp [h1, h2]
 
 open Classical in
+/-- Internal evaluation of `leAST` in `V` decides `π₁ n ≤ π₂ n` as `1`/`0`. -/
 @[simp] theorem evalV_leAST (n : V) : evalV leAST n = if π₁ n ≤ π₂ n then 1 else 0 := by
   rw [leAST.eq_def]; simp [sub_eq_zero_iff_le]
 
 open Classical in
+/-- Internal evaluation of `ltAST` in `V` decides `π₁ n < π₂ n` as `1`/`0`. -/
 @[simp] theorem evalV_ltAST (n : V) : evalV ltAST n = if π₁ n < π₂ n then 1 else 0 := by
   rw [ltAST.eq_def]; simp [succ_le_iff_lt]
 
 open Classical in
+/-- Internal evaluation of `eqAST` in `V` decides `π₁ n = π₂ n` as `1`/`0`. -/
 @[simp] theorem evalV_eqAST (n : V) : evalV eqAST n = if π₁ n = π₂ n then 1 else 0 := by
   rw [eqAST.eq_def]
   simp only [evalV_comp, evalV_andBoolAST, evalV_pair, evalV_leAST, evalV_right, evalV_left,
     pi₁_pair, pi₂_pair, ite_one_zero_ne_zero]
   exact ite_congr_prop le_antisymm_iff.symm 1 0
 
+/-- Internal evaluation of `maxAST` in `V` computes `max (π₁ n) (π₂ n)`. -/
 @[simp] theorem evalV_maxAST (n : V) : evalV maxAST n = max (π₁ n) (π₂ n) := by
   rw [maxAST.eq_def]; simp only [evalV_iteAST, evalV_ltAST, evalV_right, evalV_left]
   rcases lt_or_ge (π₁ n) (π₂ n) with h | h
@@ -265,17 +296,20 @@ private theorem evalV_divModAST_aux (b a : V) : evalV divModAST ⟪a, b⟫ = ⟪
         have hlt' : a % b + 1 < b := lt_of_le_of_ne (succ_le_iff_lt.mpr (mod_lt a hb)) heq
         rw [hdm, div_mul_add_self' _ _ hb, div_eq_zero_of_lt b hlt', add_zero, mod_mul_add' _ _ hb, mod_eq_self_of_lt hlt']
 
+/-- Internal evaluation of `divAST` in `V` computes integer division `π₁ n / π₂ n`. -/
 @[simp] theorem evalV_divAST (n : V) : evalV divAST n = π₁ n / π₂ n := by
   rw [divAST.eq_def]
   conv_lhs => rw [← pair_unpair n]
   simpa using congrArg pi₁ (evalV_divModAST_aux (π₂ n) (π₁ n))
 
+/-- Internal evaluation of `modAST` in `V` computes integer remainder `π₁ n % π₂ n`. -/
 @[simp] theorem evalV_modAST (n : V) : evalV modAST n = π₁ n % π₂ n := by
   rw [modAST.eq_def]
   conv_lhs => rw [← pair_unpair n]
   simpa using congrArg pi₂ (evalV_divModAST_aux (π₂ n) (π₁ n))
 
 open Classical in
+/-- Internal evaluation of `bitTestAST` in `V` decides bit membership `π₂ n ∈ π₁ n` as `1`/`0`. -/
 @[simp] theorem evalV_bitTestAST (n : V) : evalV bitTestAST n = if π₂ n ∈ π₁ n then 1 else 0 := by
   rw [bitTestAST.eq_def]
   simp only [evalV_comp, evalV_modAST, evalV_pair, evalV_divAST, evalV_left, evalV_pow2AST,
@@ -285,36 +319,43 @@ open Classical in
   · simp [hm, not_lenbit_iff_rem.mp hm]
 
 open Classical in
+/-- Pair-applied form of `evalV_andBoolAST`. -/
 @[simp] theorem evalV_andBoolAST_pair (a b : V) :
     evalV andBoolAST ⟪a, b⟫ = if a ≠ 0 ∧ b ≠ 0 then 1 else 0 :=
   (evalV_andBoolAST ⟪a, b⟫).trans (ite_congr_prop (by simp) 1 0)
 
 open Classical in
+/-- Pair-applied form of `evalV_orBoolAST`. -/
 @[simp] theorem evalV_orBoolAST_pair (a b : V) :
     evalV orBoolAST ⟪a, b⟫ = if a ≠ 0 ∨ b ≠ 0 then 1 else 0 :=
   (evalV_orBoolAST ⟪a, b⟫).trans (ite_congr_prop (by simp) 1 0)
 
 open Classical in
+/-- Pair-applied form of `evalV_leAST`. -/
 @[simp] theorem evalV_leAST_pair (a b : V) :
     evalV leAST ⟪a, b⟫ = if a ≤ b then 1 else 0 :=
   (evalV_leAST ⟪a, b⟫).trans (ite_congr_prop (by simp) 1 0)
 
 open Classical in
+/-- Pair-applied form of `evalV_ltAST`. -/
 @[simp] theorem evalV_ltAST_pair (a b : V) :
     evalV ltAST ⟪a, b⟫ = if a < b then 1 else 0 :=
   (evalV_ltAST ⟪a, b⟫).trans (ite_congr_prop (by simp) 1 0)
 
 open Classical in
+/-- Pair-applied form of `evalV_eqAST`. -/
 @[simp] theorem evalV_eqAST_pair (a b : V) :
     evalV eqAST ⟪a, b⟫ = if a = b then 1 else 0 :=
   (evalV_eqAST ⟪a, b⟫).trans (ite_congr_prop (by simp) 1 0)
 
 open Classical in
+/-- Pair-applied form of `evalV_bitTestAST`. -/
 @[simp] theorem evalV_bitTestAST_pair (a b : V) :
     evalV bitTestAST ⟪a, b⟫ = if b ∈ a then 1 else 0 :=
   (evalV_bitTestAST ⟪a, b⟫).trans (ite_congr_prop (by simp) 1 0)
 
 open Classical in
+/-- Internal evaluation of `boundedAllAST pred` in `V` decides `∀ i < bound, evalV pred ⟪ctx, i⟫ ≠ 0`. -/
 @[simp] theorem evalV_boundedAllAST (pred : PrimrecAST) (ctx bound : V) :
     evalV (boundedAllAST pred) ⟪ctx, bound⟫ =
       if ∀ i < bound, evalV pred ⟪ctx, i⟫ ≠ 0 then 1 else 0 := by
@@ -344,6 +385,7 @@ open Classical in
   · rw [h0, ite0 (fun hall => hall i hi hp0)]
 
 open Classical in
+/-- Internal evaluation of `boundedExsAST pred` in `V` decides `∃ i < bound, evalV pred ⟪ctx, i⟫ ≠ 0`. -/
 @[simp] theorem evalV_boundedExsAST (pred : PrimrecAST) (ctx bound : V) :
     evalV (boundedExsAST pred) ⟪ctx, bound⟫ =
       if ∃ i < bound, evalV pred ⟪ctx, i⟫ ≠ 0 then 1 else 0 := by
@@ -383,9 +425,11 @@ private theorem evalV_findLtAST_spec (pred : PrimrecAST) (ctx bound : V) :
       · right; simp only [hpm, ↓reduceIte]; exact ⟨by simp, hpm, hall⟩
     · right; simp only [hlt, ↓reduceIte]; exact ⟨lt_trans hlt (by simp), hp, hmin⟩
 
+/-- Internal evaluation of `listConsAST` in `V` matches sequence adjunction `hd ∷ tl`. -/
 @[simp] theorem evalV_listConsAST (hd tl : V) : evalV listConsAST ⟪hd, tl⟫ = hd ∷ tl := by
   rw [listConsAST.eq_def]; simp [adjoin_def]
 
+/-- Internal evaluation of `listHeadAST` in `V` matches `fstIdx e`. -/
 @[simp] theorem evalV_listHeadAST (e : V) : evalV listHeadAST e = fstIdx e := by
   rw [listHeadAST.eq_def]
   rcases zero_or_succ e with rfl | ⟨m, rfl⟩
@@ -394,6 +438,7 @@ private theorem evalV_findLtAST_spec (pred : PrimrecAST) (ctx bound : V) :
       evalV_predAST, add_tsub_cancel_right]
     rw [succ_eq_adjoin m, fstIdx_adjoin]
 
+/-- Internal evaluation of `listTailAST` in `V` matches `sndIdx e`. -/
 @[simp] theorem evalV_listTailAST (e : V) : evalV listTailAST e = sndIdx e := by
   rw [listTailAST.eq_def]
   rcases zero_or_succ e with rfl | ⟨m, rfl⟩
@@ -432,9 +477,11 @@ private theorem len_evalV_listDropAST (e i : V) :
   | zero => rw [listDropAST.eq_def]; simp
   | succ i ih => rw [evalV_listDropAST_succ, len_sndIdx, ih, Arithmetic.sub_sub]
 
+/-- Internal evaluation of `listGetD0AST` in `V` matches sequence indexing `e.[i]`. -/
 @[simp] theorem evalV_listGetD0AST (e i : V) : evalV listGetD0AST ⟪e, i⟫ = e.[i] := by
   rw [listGetD0AST.eq_def]; simp [fstIdx_evalV_listDropAST]
 
+/-- Internal evaluation of `listLenAST` in `V` matches sequence length `len e`. -/
 @[simp] theorem evalV_listLenAST (e : V) : evalV listLenAST e = len e := by
   rw [listLenAST.eq_def]
   simp only [evalV_comp, evalV_pair, evalV_idAST, evalV_succ]
@@ -482,6 +529,7 @@ private theorem evalV_listRevAST_spec (e : V) :
         congr 1; simpa [add_assoc, one_add_one_eq_two] using (add_sub_add m (j + 1) 1).symm
   exact hrec (len e)
 
+/-- Internal evaluation of `listSnocAST` in `V` matches sequence snoc `concat e x`. -/
 @[simp] theorem evalV_listSnocAST (e x : V) : evalV listSnocAST ⟪e, x⟫ = concat e x := by
   rw [listSnocAST.eq_def]
   simp only [evalV_comp, evalV_listConsAST, evalV_pair, evalV_right, evalV_left, pi₁_pair, pi₂_pair]
@@ -497,6 +545,7 @@ private theorem evalV_listRevAST_spec (e : V) :
     exact congrArg (e.[·]) (sub_remove_left (by rw [← hk, add_tsub_self_of_le (le_of_lt hlt)]))
   · simp [r]
 
+/-- Internal evaluation of `listMaxAST` in `V` matches `listMax v`. -/
 @[simp] theorem evalV_listMaxAST (v : V) : evalV listMaxAST v = listMax v := by
   rw [listMaxAST.eq_def, listFoldrAST.eq_def, listFoldlAST.eq_def]
   simp only [evalV_comp, evalV_pair, evalV_zero, evalV_idAST, evalV_left, evalV_right,
@@ -542,6 +591,7 @@ private theorem evalV_listRevAST_spec (e : V) :
   have hmem := hall (len v - (i + 1)) hj
   rwa [hrev.2 _ hj, heqi] at hmem
 
+/-- Specification of `listBuildAST elem` in `V`: length `n` and `i`-th entry `evalV elem ⟪ctx, i⟫`. -/
 theorem evalV_listBuildAST_spec (elem : PrimrecAST) (ctx n : V) :
     len (evalV (listBuildAST elem) ⟪ctx, n⟫) = n ∧
       ∀ i < n, (evalV (listBuildAST elem) ⟪ctx, n⟫).[i] = evalV elem ⟪ctx, i⟫ := by
@@ -553,6 +603,7 @@ theorem evalV_listBuildAST_spec (elem : PrimrecAST) (ctx n : V) :
       rw [listBuildAST.eq_def, evalV_prec_succ, ← listBuildAST.eq_def]; simp]
     exact concat_spec ih.1 ih.2 rfl
 
+/-- Specification of `listMapAST elem` in `V`: preserves `len e` and maps `elem` pointwise over `e.[i]`. -/
 theorem evalV_listMapAST_spec (elem : PrimrecAST) (ctx e : V) :
     len (evalV (listMapAST elem) ⟪ctx, e⟫) = len e ∧
       ∀ i < len e, (evalV (listMapAST elem) ⟪ctx, e⟫).[i] = evalV elem ⟪ctx, e.[i]⟫ := by
@@ -563,6 +614,7 @@ theorem evalV_listMapAST_spec (elem : PrimrecAST) (ctx e : V) :
     ⟪ctx, e⟫ (len e)
   exact ⟨hb.1, fun i hi => by simpa using hb.2 i hi⟩
 
+/-- Specification of `strongTableAST step` in `V`: length-`n` table storing `evalV (strongRecAST step) ⟪ctx, j⟫` for `j < n`. -/
 theorem evalV_strongTableAST_spec (step : PrimrecAST) (ctx n : V) :
     len (evalV (strongTableAST step) ⟪ctx, n⟫) = n ∧
       ∀ j < n, (evalV (strongTableAST step) ⟪ctx, n⟫).[j] = evalV (strongRecAST step) ⟪ctx, j⟫ := by
@@ -574,12 +626,14 @@ theorem evalV_strongTableAST_spec (step : PrimrecAST) (ctx n : V) :
       rw [strongTableAST.eq_def, evalV_prec_succ, ← strongTableAST.eq_def, strongRecAST.eq_def]; simp]
     exact concat_spec ih.1 ih.2 rfl
 
+/-- Direct unfolding equation for `strongRecAST step` in `V` using `strongTableAST`. -/
 theorem evalV_strongRecAST_eq (step : PrimrecAST) (ctx n : V) :
     evalV (strongRecAST step) ⟪ctx, n⟫ =
       evalV step ⟪ctx, ⟪n, evalV (strongTableAST step) ⟪ctx, n⟫⟫⟫ := by
   conv_lhs => rw [strongRecAST.eq_def]
   simp
 
+/-- Existential table form of the `strongRecAST` unfolding equation in `V`. -/
 theorem evalV_strongRecAST_eq' (step : PrimrecAST) (ctx n : V) :
     ∃ tab : V, len tab = n ∧
       (∀ j < n, tab.[j] = evalV (strongRecAST step) ⟪ctx, j⟫) ∧
@@ -587,6 +641,7 @@ theorem evalV_strongRecAST_eq' (step : PrimrecAST) (ctx n : V) :
   ⟨_, (evalV_strongTableAST_spec step ctx n).1, (evalV_strongTableAST_spec step ctx n).2,
     evalV_strongRecAST_eq step ctx n⟩
 
+/-- Existential history-table unfolding equation for unary `strongRec1AST step` in `V`. -/
 theorem evalV_strongRec1AST_eq (step : PrimrecAST) (n : V) :
     ∃ hist : V, len hist = n ∧
       (∀ j < n, hist.[j] = evalV (strongRec1AST step) j) ∧
@@ -600,8 +655,9 @@ theorem evalV_strongRec1AST_eq (step : PrimrecAST) (n : V) :
     simp only [evalV_comp, evalV_pair, evalV_zero, evalV_idAST]
     rw [evalV_strongRecAST_eq]; simp
 
-/-! ### Part 1b: Syntax Recognizers, Transformations, and `checkProofPeanoAST` in `V` -/
+/-! ### Section 2: Syntax Recognizers, Transformations, and `checkProofPeanoAST` in `V` -/
 
+/-- Internal evaluation of `dispatchTagAST` when `evalV tag n` equals a concrete standard numeral `(k : V)`. -/
 theorem evalV_dispatchTagAST_nat (bs : List PrimrecAST) (tag : PrimrecAST) (n : V)
     (k : Nat) (hk : evalV tag n = (k : V)) :
     evalV (dispatchTagAST tag bs) n = match bs[k]? with | some b => evalV b n | none => 0 := by
@@ -617,6 +673,7 @@ theorem evalV_dispatchTagAST_nat (bs : List PrimrecAST) (tag : PrimrecAST) (n : 
       simp only [hne, ↓reduceIte, List.getElem?_cons_succ]
       exact ih (.comp predAST tag) m (by simp [hk])
 
+/-- Internal evaluation of `dispatchTagAST` returns `0` whenever `evalV tag n ≥ bs.length`. -/
 theorem evalV_dispatchTagAST_ge (bs : List PrimrecAST) (tag : PrimrecAST) (n : V)
     (hge : (bs.length : V) ≤ evalV tag n) :
     evalV (dispatchTagAST tag bs) n = 0 := by
@@ -631,11 +688,14 @@ theorem evalV_dispatchTagAST_ge (bs : List PrimrecAST) (tag : PrimrecAST) (n : V
     simp only [evalV_comp, evalV_predAST]
     exact le_tsub_of_add_le_right (by simpa [Nat.cast_add] using hge)
 
+/-- Internal evaluation of `fstIdxAST` in `V` matches `fstIdx e`. -/
 @[simp] theorem evalV_fstIdxAST (e : V) : evalV fstIdxAST e = fstIdx e := by
   rw [fstIdxAST.eq_def]; simp
+/-- Internal evaluation of `sndIdxAST` in `V` matches `sndIdx e`. -/
 @[simp] theorem evalV_sndIdxAST (e : V) : evalV sndIdxAST e = sndIdx e := by
   rw [sndIdxAST.eq_def]; simp
 
+/-- Internal evaluation of `hfsInsertAST` in `V` matches HFS insertion `insert x s`. -/
 @[simp] theorem evalV_hfsInsertAST (x s : V) : evalV hfsInsertAST ⟪x, s⟫ = insert x s := by
   rw [hfsInsertAST.eq_def]
   simp only [evalV_iteAST, evalV_comp, evalV_eqAST, evalV_bitTestAST, evalV_pair, evalV_right,
@@ -643,6 +703,7 @@ theorem evalV_dispatchTagAST_ge (bs : List PrimrecAST) (tag : PrimrecAST) (n : V
   by_cases hm : x ∈ s <;> simp [hm, insert_eq, bitInsert, one_ne_zero_V]
 
 open Classical in
+/-- Internal evaluation of `hfsSubsetAST` in `V` decides HFS inclusion `s1 ⊆ s2`. -/
 @[simp] theorem evalV_hfsSubsetAST (s1 s2 : V) :
     evalV hfsSubsetAST ⟪s1, s2⟫ = if s1 ⊆ s2 then 1 else 0 := by
   rw [hfsSubsetAST.eq_def]
@@ -651,29 +712,42 @@ open Classical in
     pi₁_pair, pi₂_pair, Nat.cast_one, ite_one_zero_ne_zero, ite_one_zero_eq_zero, ite_one_zero_eq_one]
   exact ite_congr_prop ⟨fun h x hx => (h x (lt_of_mem hx)).elim (absurd hx) id, fun h i _ => (Classical.em (i ∈ s1)).elim (fun hm => Or.inr (h hm)) Or.inl⟩ 1 0
 
+/-- Internal evaluation of `qqBvarAST` in `V` matches `^#z`. -/
 @[simp] theorem evalV_qqBvarAST (z : V) : evalV qqBvarAST z = ^#z := by rw [qqBvarAST.eq_def]; simp [qqBvar]
+/-- Internal evaluation of `qqFvarAST` in `V` matches `^&x`. -/
 @[simp] theorem evalV_qqFvarAST (x : V) : evalV qqFvarAST x = ^&x := by rw [qqFvarAST.eq_def]; simp [qqFvar]
+/-- Internal evaluation of `qqFuncAST` in `V` matches `^func k f v`. -/
 @[simp] theorem evalV_qqFuncAST (k f v : V) : evalV qqFuncAST ⟪k, ⟪f, v⟫⟫ = ^func k f v := by
   rw [qqFuncAST.eq_def]; simp [qqFunc]
+/-- Internal evaluation of `qqRelAST` in `V` matches `^rel k r v`. -/
 @[simp] theorem evalV_qqRelAST (k r v : V) : evalV qqRelAST ⟪k, ⟪r, v⟫⟫ = ^rel k r v := by
   rw [qqRelAST.eq_def]; simp [qqRel]
+/-- Internal evaluation of `qqNRelAST` in `V` matches `^nrel k r v`. -/
 @[simp] theorem evalV_qqNRelAST (k r v : V) : evalV qqNRelAST ⟪k, ⟪r, v⟫⟫ = ^nrel k r v := by
   rw [qqNRelAST.eq_def]; simp [qqNRel]
+/-- Internal evaluation of `qqVerumAST` in `V` matches `^⊤`. -/
 @[simp] theorem evalV_qqVerumAST (n : V) : evalV qqVerumAST n = ^⊤ := by
   rw [qqVerumAST.eq_def]; simp [qqVerum, nat_pair_cast]
+/-- Internal evaluation of `qqFalsumAST` in `V` matches `^⊥`. -/
 @[simp] theorem evalV_qqFalsumAST (n : V) : evalV qqFalsumAST n = ^⊥ := by
   rw [qqFalsumAST.eq_def]; simp [qqFalsum, nat_pair_cast]
+/-- Internal evaluation of `qqAndAST` in `V` matches `p ^⋏ q`. -/
 @[simp] theorem evalV_qqAndAST (p q : V) : evalV qqAndAST ⟪p, q⟫ = p ^⋏ q := by rw [qqAndAST.eq_def]; simp [qqAnd]
+/-- Internal evaluation of `qqOrAST` in `V` matches `p ^⋎ q`. -/
 @[simp] theorem evalV_qqOrAST (p q : V) : evalV qqOrAST ⟪p, q⟫ = p ^⋎ q := by rw [qqOrAST.eq_def]; simp [qqOr]
+/-- Internal evaluation of `qqAllAST` in `V` matches `^∀ p`. -/
 @[simp] theorem evalV_qqAllAST (p : V) : evalV qqAllAST p = ^∀ p := by rw [qqAllAST.eq_def]; simp [qqAll]
+/-- Internal evaluation of `qqExsAST` in `V` matches `^∃ p`. -/
 @[simp] theorem evalV_qqExsAST (p : V) : evalV qqExsAST p = ^∃ p := by rw [qqExsAST.eq_def]; simp [qqExs]
 
+/-- Internal evaluation of `qqAllsAST` in `V` matches `qqAlls p k`. -/
 @[simp] theorem evalV_qqAllsAST (p k : V) : evalV qqAllsAST ⟪p, k⟫ = qqAlls p k := by
   induction k using ISigma1.sigma1_succ_induction with
   | hP => exact pE (ep qqAllsAST (fc p) (fv 0)) (f2 qqAlls (fc p) (fv 0))
   | zero => rw [qqAllsAST.eq_def]; simp
   | succ k ih => rw [qqAllsAST.eq_def, evalV_prec_succ, ← qqAllsAST.eq_def]; simp [ih, qqAlls_succ]
 
+/-- Internal evaluation of `fvarVecAST` in `V` matches `fvarVec m`. -/
 @[simp] theorem evalV_fvarVecAST (m : V) : evalV fvarVecAST m = fvarVec m := by
   rw [fvarVecAST.eq_def]
   simp only [evalV_comp, evalV_pair, evalV_zero, evalV_idAST]
@@ -683,6 +757,7 @@ open Classical in
   rw [hb.2 i hi, nth_fvarVec m i hi]; simp
 
 open Classical in
+/-- Internal evaluation of `isLORFuncAST` in `V` decides `(ℒₒᵣ).IsFunc k f`. -/
 @[simp] theorem evalV_isLORFuncAST (k f : V) :
     evalV isLORFuncAST ⟪k, f⟫ = if (ℒₒᵣ).IsFunc k f then 1 else 0 := by
   rw [isLORFuncAST.eq_def]
@@ -697,6 +772,7 @@ open Classical in
   rw [hfunc, hf2, or_and_right, and_or_left, and_or_left, or_assoc]
 
 open Classical in
+/-- Internal evaluation of `isLORRelAST` in `V` decides `(ℒₒᵣ).IsRel k r`. -/
 @[simp] theorem evalV_isLORRelAST (k r : V) :
     evalV isLORRelAST ⟪k, r⟫ = if (ℒₒᵣ).IsRel k r then 1 else 0 := by
   rw [isLORRelAST.eq_def]
@@ -709,6 +785,7 @@ open Classical in
   rw [hrel, hr2, and_or_left]
 
 open Classical in
+/-- Internal evaluation of `isUTermAST` in `V` decides `IsUTerm ℒₒᵣ t`. -/
 @[simp] theorem evalV_isUTermAST (t : V) :
     evalV isUTermAST t = if IsUTerm ℒₒᵣ t then 1 else 0 := by
   have hind : ∀ x : V,
@@ -772,6 +849,7 @@ open Classical in
   · rw [h0, ite0 hnu]
 
 open Classical in
+/-- Internal evaluation of `isUTermVecAST` in `V` decides `IsUTermVec ℒₒᵣ k v`. -/
 @[simp] theorem evalV_isUTermVecAST (k v : V) :
     evalV isUTermVecAST ⟪k, v⟫ = if IsUTermVec ℒₒᵣ k v then 1 else 0 := by
   rw [isUTermVecAST.eq_def, mkIsUTermVecAST.eq_def]
@@ -780,6 +858,7 @@ open Classical in
     ite_one_zero_ne_zero, IsUTermVec]
   exact ite_congr_prop Iff.rfl 1 0
 
+/-- General soundness theorem for context-carrying `termRecAST` inside any `𝗜𝚺₁` model `V`. -/
 theorem evalV_termRecAST (F : V → V → V) (FV : V → V → V → V) (bvarC fvarC funcC : PrimrecAST)
     (ctx : V) (hFdef : 𝚺ᴬ₁-Function₁[V] (F ctx))
     (hnot : ∀ t : V, ¬ IsUTerm ℒₒᵣ t → F ctx t = 0)
@@ -822,6 +901,7 @@ theorem evalV_termRecAST (F : V → V → V) (FV : V → V → V → V) (bvarC f
         exact hfn k f v hkf hv
     · simp [ht, hnot t ht]
 
+/-- General soundness theorem for parameterless `termRec0AST` inside any `𝗜𝚺₁` model `V`. -/
 theorem evalV_termRec0AST (F : V → V) (FV : V → V → V) (bvarC fvarC funcC : PrimrecAST)
     (hFdef : 𝚺ᴬ₁-Function₁[V] F)
     (hnot : ∀ t : V, ¬ IsUTerm ℒₒᵣ t → F t = 0)
@@ -835,6 +915,7 @@ theorem evalV_termRec0AST (F : V → V) (FV : V → V → V) (bvarC fvarC funcC 
   rw [termRec0AST.eq_def]; simp only [evalV_comp, evalV_pair, evalV_zero, evalV_idAST]
   exact evalV_termRecAST (fun _ => F) (fun _ => FV) bvarC fvarC funcC 0 hFdef hnot hvec hb hf hfn t
 
+/-- General soundness theorem for unary `mapUTermVec1AST` inside any `𝗜𝚺₁` model `V`. -/
 theorem evalV_mapUTermVec1AST (F : V → V) (FV : V → V → V) (fAST : PrimrecAST)
     (hf : ∀ t : V, evalV fAST t = F t)
     (hnot : ∀ k v : V, ¬ IsUTermVec ℒₒᵣ k v → FV k v = 0)
@@ -850,6 +931,7 @@ theorem evalV_mapUTermVec1AST (F : V → V) (FV : V → V → V) (fAST : Primrec
     intro i hi; rw [hm.2 i (hv.lh ▸ hi)]; simp [hf, hn i hi]
   · simp [hv, hnot k v hv]
 
+/-- General soundness theorem for context-taking `mapUTermVec2AST` inside any `𝗜𝚺₁` model `V`. -/
 theorem evalV_mapUTermVec2AST (F : V → V → V) (FV : V → V → V → V) (fAST : PrimrecAST)
     (hf : ∀ w t : V, evalV fAST ⟪w, t⟫ = F w t)
     (hnot : ∀ k w v : V, ¬ IsUTermVec ℒₒᵣ k v → FV k w v = 0)
@@ -866,6 +948,7 @@ theorem evalV_mapUTermVec2AST (F : V → V → V) (FV : V → V → V → V) (fA
     intro i hi; rw [hm.2 i (hv.lh ▸ hi), hf, hn i hi]
   · simp [hv, hnot k w v hv]
 
+/-- Internal evaluation of `termBVAST` in `V` matches `termBV ℒₒᵣ t`. -/
 @[simp] theorem evalV_termBVAST (t : V) : evalV termBVAST t = termBV ℒₒᵣ t := by
   rw [termBVAST.eq_def]
   exact evalV_termRec0AST (termBV (V := V) ℒₒᵣ) (termBVVec (V := V) ℒₒᵣ) _ _ _ inferInstance
@@ -874,6 +957,7 @@ theorem evalV_mapUTermVec2AST (F : V → V → V) (FV : V → V → V → V) (fA
     (fun _ => by simp) (fun _ => by simp)
     (fun _ _ _ hkf hv => by simp [termBV_func hkf hv]) t
 
+/-- Internal evaluation of `termBVVecAST` in `V` matches `termBVVec ℒₒᵣ k v`. -/
 @[simp] theorem evalV_termBVVecAST (k v : V) : evalV termBVVecAST ⟪k, v⟫ = termBVVec ℒₒᵣ k v := by
   rw [termBVVecAST.eq_def]
   exact evalV_mapUTermVec1AST _ _ termBVAST evalV_termBVAST
@@ -881,6 +965,7 @@ theorem evalV_mapUTermVec2AST (F : V → V → V) (FV : V → V → V → V) (fA
     (fun _ _ hv => ⟨len_termBVVec hv, fun _ hi => nth_termBVVec hv hi⟩) k v
 
 open Classical in
+/-- Internal evaluation of `isSemitermAST` in `V` decides `IsSemiterm ℒₒᵣ n t`. -/
 @[simp] theorem evalV_isSemitermAST (n t : V) :
     evalV isSemitermAST ⟪n, t⟫ = if IsSemiterm ℒₒᵣ n t then 1 else 0 := by
   rw [isSemitermAST.eq_def, mkIsSemitermAST.eq_def]
@@ -888,6 +973,7 @@ open Classical in
     evalV_pair, evalV_right, evalV_left, pi₁_pair, pi₂_pair, IsSemiterm.def]
   by_cases hu : IsUTerm ℒₒᵣ t <;> by_cases hle : termBV ℒₒᵣ t ≤ n <;> simp [hu, hle, one_ne_zero_V]
 
+/-- Internal evaluation of `termShiftAST` in `V` matches `termShift ℒₒᵣ t`. -/
 @[simp] theorem evalV_termShiftAST (t : V) : evalV termShiftAST t = termShift ℒₒᵣ t := by
   rw [termShiftAST.eq_def]
   exact evalV_termRec0AST (termShift (V := V) ℒₒᵣ) (termShiftVec (V := V) ℒₒᵣ) _ _ _ inferInstance
@@ -896,12 +982,14 @@ open Classical in
     (fun _ => by simp) (fun _ => by simp)
     (fun _ _ _ hkf hv => by simp [termShift_func hkf hv]) t
 
+/-- Internal evaluation of `termShiftVecAST` in `V` matches `termShiftVec ℒₒᵣ k v`. -/
 @[simp] theorem evalV_termShiftVecAST (k v : V) : evalV termShiftVecAST ⟪k, v⟫ = termShiftVec ℒₒᵣ k v := by
   rw [termShiftVecAST.eq_def]
   exact evalV_mapUTermVec1AST _ _ termShiftAST evalV_termShiftAST
     (fun _ _ h => TermShift.construction.resultVec_of_not ℒₒᵣ ![] h)
     (fun _ _ hv => ⟨len_termShiftVec hv, fun _ hi => nth_termShiftVec hv hi⟩) k v
 
+/-- Internal evaluation of `termBShiftAST` in `V` matches `termBShift ℒₒᵣ t`. -/
 @[simp] theorem evalV_termBShiftAST (t : V) : evalV termBShiftAST t = termBShift ℒₒᵣ t := by
   rw [termBShiftAST.eq_def]
   exact evalV_termRec0AST (termBShift (V := V) ℒₒᵣ) (termBShiftVec (V := V) ℒₒᵣ) _ _ _ inferInstance
@@ -910,15 +998,18 @@ open Classical in
     (fun _ => by simp) (fun _ => by simp)
     (fun _ _ _ hkf hv => by simp [termBShift_func hkf hv]) t
 
+/-- Internal evaluation of `termBShiftVecAST` in `V` matches `termBShiftVec ℒₒᵣ k v`. -/
 @[simp] theorem evalV_termBShiftVecAST (k v : V) : evalV termBShiftVecAST ⟪k, v⟫ = termBShiftVec ℒₒᵣ k v := by
   rw [termBShiftVecAST.eq_def]
   exact evalV_mapUTermVec1AST _ _ termBShiftAST evalV_termBShiftAST
     (fun _ _ h => TermBShift.construction.resultVec_of_not ℒₒᵣ ![] h)
     (fun _ _ hv => ⟨len_termBShiftVec hv, fun _ hi => nth_termBShiftVec hv hi⟩) k v
 
+/-- Internal evaluation of `qVecAST` in `V` matches `qVec ℒₒᵣ w`. -/
 @[simp] theorem evalV_qVecAST (w : V) : evalV qVecAST w = qVec ℒₒᵣ w := by
   rw [qVecAST.eq_def, mkQVecAST.eq_def]; simp [qVec]
 
+/-- Internal evaluation of `termSubstAST` in `V` matches `termSubst ℒₒᵣ w t`. -/
 @[simp] theorem evalV_termSubstAST (w t : V) : evalV termSubstAST ⟪w, t⟫ = termSubst ℒₒᵣ w t := by
   rw [termSubstAST.eq_def]
   exact evalV_termRecAST (termSubst (V := V) ℒₒᵣ) (fun w' k' v' => termSubstVec (V := V) ℒₒᵣ k' w' v')
@@ -928,6 +1019,7 @@ open Classical in
     (fun _ => by simp) (fun _ => by simp)
     (fun _ _ _ hkf hv => by simp [termSubst_func hkf hv]) t
 
+/-- Internal evaluation of `termSubstVecAST` in `V` matches `termSubstVec ℒₒᵣ k w v`. -/
 @[simp] theorem evalV_termSubstVecAST (k w v : V) :
     evalV termSubstVecAST ⟪k, ⟪w, v⟫⟫ = termSubstVec ℒₒᵣ k w v := by
   rw [termSubstVecAST.eq_def]
@@ -951,6 +1043,7 @@ private theorem isUFormula_succ_tag {m : V} (hu : IsUFormula ℒₒᵣ (m + 1)) 
   · exact ⟨7, by simpa [qqExs] using congrArg pi₁ (add_right_cancel h), by rintro (h | h) <;> cases h⟩
 
 open Classical in
+/-- Internal evaluation of `isUFormulaAST` in `V` decides `IsUFormula ℒₒᵣ p`. -/
 @[simp] theorem evalV_isUFormulaAST (p : V) :
     evalV isUFormulaAST p = if IsUFormula ℒₒᵣ p then 1 else 0 := by
   have hind : ∀ x : V,
@@ -1002,6 +1095,7 @@ open Classical in
   rcases hind p with ⟨h1, hu⟩ | ⟨h0, hnu⟩
   · rw [h1, ite1 hu]
   · rw [h0, ite0 hnu]
+/-- General soundness theorem for unary `uformulaRec1AST` inside any `𝗜𝚺₁` model `V`. -/
 theorem evalV_uformulaRec1AST (F : V → V)
     (relC nrelC verV falV andC orC allC exsC : PrimrecAST)
     (hFdef : 𝚺ᴬ₁-Function₁[V] F)
@@ -1041,6 +1135,7 @@ theorem evalV_uformulaRec1AST (F : V → V)
 
 private theorem sup_eq_max_V (a b : V) : a ⊔ b = max a b := rfl
 
+/-- Internal evaluation of `bvAST` in `V` matches `bv ℒₒᵣ p`. -/
 @[simp] theorem evalV_bvAST (p : V) : evalV bvAST p = bv ℒₒᵣ p := by
   rw [bvAST.eq_def, mkBvAST.eq_def]
   exact evalV_uformulaRec1AST (bv (V := V) ℒₒᵣ) _ _ _ _ _ _ _ _ inferInstance
@@ -1054,6 +1149,7 @@ private theorem sup_eq_max_V (a b : V) : a ⊔ b = max a b := rfl
     (fun _ hp1 => by simp [bv_ex hp1]) p
 
 open Classical in
+/-- Internal evaluation of `isSemiformulaAST` in `V` decides `IsSemiformula ℒₒᵣ n p`. -/
 @[simp] theorem evalV_isSemiformulaAST (n p : V) :
     evalV isSemiformulaAST ⟪n, p⟫ = if IsSemiformula ℒₒᵣ n p then 1 else 0 := by
   rw [isSemiformulaAST.eq_def, mkIsSemiformulaAST.eq_def]
@@ -1062,6 +1158,7 @@ open Classical in
   by_cases hu : IsUFormula ℒₒᵣ p <;> by_cases hle : bv ℒₒᵣ p ≤ n <;> simp [hu, hle, one_ne_zero_V]
 
 open Classical in
+/-- Internal evaluation of `isFormulaSetAST` in `V` decides `IsFormulaSet ℒₒᵣ s`. -/
 @[simp] theorem evalV_isFormulaSetAST (s : V) :
     evalV isFormulaSetAST s = if IsFormulaSet ℒₒᵣ s then 1 else 0 := by
   rw [isFormulaSetAST.eq_def, mkIsFormulaSetAST.eq_def]
@@ -1074,6 +1171,7 @@ open Classical in
     · exact Or.inr (h p hm)
     · exact Or.inl hm
 
+/-- Internal evaluation of `negCodeAST` in `V` matches `Bootstrapping.neg ℒₒᵣ p`. -/
 @[simp] theorem evalV_negCodeAST (p : V) : evalV negCodeAST p = Bootstrapping.neg ℒₒᵣ p := by
   rw [negCodeAST.eq_def, mkNegCodeAST.eq_def]
   exact evalV_uformulaRec1AST (Bootstrapping.neg (V := V) ℒₒᵣ) _ _ _ _ _ _ _ _ inferInstance
@@ -1083,9 +1181,11 @@ open Classical in
     (fun _ _ hp1 hp2 => by simp [hp1, hp2]) (fun _ _ hp1 hp2 => by simp [hp1, hp2])
     (fun _ hp1 => by simp [hp1]) (fun _ hp1 => by simp [hp1]) p
 
+/-- Internal evaluation of `impCodeAST` in `V` matches `Bootstrapping.imp ℒₒᵣ p q`. -/
 @[simp] theorem evalV_impCodeAST (p q : V) : evalV impCodeAST ⟪p, q⟫ = Bootstrapping.imp ℒₒᵣ p q := by
   rw [impCodeAST.eq_def, mkImpCodeAST.eq_def]; simp [Bootstrapping.imp]
 
+/-- Internal evaluation of `shiftCodeAST` in `V` matches `Bootstrapping.shift ℒₒᵣ p`. -/
 @[simp] theorem evalV_shiftCodeAST (p : V) : evalV shiftCodeAST p = Bootstrapping.shift ℒₒᵣ p := by
   rw [shiftCodeAST.eq_def, mkShiftCodeAST.eq_def]
   exact evalV_uformulaRec1AST (Bootstrapping.shift (V := V) ℒₒᵣ) _ _ _ _ _ _ _ _ inferInstance
@@ -1096,6 +1196,7 @@ open Classical in
     (fun _ hp1 => by simp [hp1]) (fun _ hp1 => by simp [hp1]) p
 
 open Classical in
+/-- Internal evaluation of `setShiftCodeAST` in `V` matches `Bootstrapping.setShift ℒₒᵣ s`. -/
 @[simp] theorem evalV_setShiftCodeAST (s : V) :
     evalV setShiftCodeAST s = Bootstrapping.setShift ℒₒᵣ s := by
   rw [setShiftCodeAST.eq_def, mkSetShiftCodeAST.eq_def]
@@ -1150,6 +1251,7 @@ private theorem evalV_mkSubstStepAST (w e hSame hNext : V)
     · rw [evalV_dispatchTagAST_nat _ _ _ 7 (by simp [qqExs])]; simp [show (^∃ p1 : V) - 1 = ⟪7, p1⟫ by simp [qqExs], hnext p1 (lt_exists p1), hp1]
   · simp [hp, substs_not_uformula hp]
 
+/-- Internal evaluation of `substCodeAST` in `V` matches `Bootstrapping.subst ℒₒᵣ w p`. -/
 @[simp] theorem evalV_substCodeAST (w p : V) : evalV substCodeAST ⟪w, p⟫ = Bootstrapping.subst ℒₒᵣ w p := by
   rw [substCodeAST.eq_def, mkSubstCodeAST.eq_def, strongRecBinderAST.eq_def]
   let step := mkSubstStepAST isUFormulaAST termSubstVecAST
@@ -1232,10 +1334,12 @@ private theorem evalV_mkSubstStepAST (w e hSame hNext : V)
     (fun j hj => by simpa [hqiter_zero] using hs0.2 j hj)
     (fun j hj => by simpa [hq1] using hs1.2 j hj)
 
+/-- Internal evaluation of `substs1CodeAST` in `V` matches `Bootstrapping.substs1 ℒₒᵣ t p`. -/
 @[simp] theorem evalV_substs1CodeAST (t p : V) :
     evalV substs1CodeAST ⟪t, p⟫ = Bootstrapping.substs1 ℒₒᵣ t p := by
   rw [substs1CodeAST.eq_def, mkSubsts1CodeAST.eq_def]; simp [Bootstrapping.substs1]
 
+/-- Internal evaluation of `freeCodeAST` in `V` matches `Bootstrapping.free ℒₒᵣ p`. -/
 @[simp] theorem evalV_freeCodeAST (p : V) : evalV freeCodeAST p = Bootstrapping.free ℒₒᵣ p := by
   rw [freeCodeAST.eq_def, mkFreeCodeAST.eq_def]; simp [Bootstrapping.free]
 
@@ -1243,18 +1347,22 @@ private theorem zeroIndex_eq : zeroIndex = 0 := rfl
 private theorem oneIndex_eq : oneIndex = 1 := rfl
 private theorem addIndex_eq : addIndex = 0 := rfl
 
+/-- Internal evaluation of `qqZeroAST` in `V` matches `𝟎`. -/
 @[simp] theorem evalV_qqZeroAST (n : V) : evalV qqZeroAST n = (𝟎 : V) := by
   rw [qqZeroAST.eq_def]
   simp [Bootstrapping.Arithmetic.zero, qqFunc_absolute, qqFuncN_eq_qqFunc, zeroIndex_eq]
 
+/-- Internal evaluation of `qqOneAST` in `V` matches `𝟏`. -/
 @[simp] theorem evalV_qqOneAST (n : V) : evalV qqOneAST n = (𝟏 : V) := by
   rw [qqOneAST.eq_def]
   simp [Bootstrapping.Arithmetic.one, qqFunc_absolute, qqFuncN_eq_qqFunc, oneIndex_eq]
 
+/-- Internal evaluation of `qqAddAST` in `V` matches `x ^+ y`. -/
 @[simp] theorem evalV_qqAddAST (x y : V) : evalV qqAddAST ⟪x, y⟫ = x ^+ y := by
   rw [qqAddAST.eq_def]
   simp [qqAdd, addIndex_eq]
 
+/-- Internal evaluation of `indBodyValAST` in `V` matches `indBodyVal k`. -/
 @[simp] theorem evalV_indBodyValAST (k : V) : evalV indBodyValAST k = indBodyVal k := by
   rw [indBodyValAST.eq_def, mkIndBodyValAST.eq_def]
   have hc0 : ((substCode (‘0’ : ArithmeticSemiterm Nat 0) : Nat) : V) = ?[(𝟎 : V)] := by
@@ -1266,6 +1374,7 @@ private theorem addIndex_eq : addIndex = 0 := rfl
   simp [indBodyVal, Bootstrapping.substs1, hc0, hc1]
 
 open Classical in
+/-- Internal evaluation of `matchPatAST P` in `V` decides `x = (P.val : V)`. -/
 @[simp] theorem evalV_matchPatAST (P : CodePat) (x : V) :
     evalV (matchPatAST P) x = if x = (P.val : V) then 1 else 0 := by
   induction P generalizing x with
@@ -1295,6 +1404,7 @@ open Classical in
       exact ⟨by simp [hm], by simp [hm]⟩
 
 open Classical in
+/-- Internal evaluation of `matchAnyPatAST ps` in `V` decides `∃ P ∈ ps, x = (P.val : V)`. -/
 @[simp] theorem evalV_matchAnyPatAST (ps : List CodePat) (x : V) :
     evalV (matchAnyPatAST ps) x = if ∃ P ∈ ps, x = (P.val : V) then 1 else 0 := by
   induction ps with
@@ -1321,6 +1431,7 @@ private theorem mem_ofList_delta1_V :
     rw [hs, htl]; simp [List.mem_cons, exists_eq_or_imp]
 
 open Classical in
+/-- Internal evaluation of `isPeanoMinusAxiomAST` in `V` decides membership in `(𝗣𝗔⁻).Δ₁Class`. -/
 @[simp] theorem evalV_isPeanoMinusAxiomAST (p : V) :
     evalV isPeanoMinusAxiomAST p = if p ∈ (𝗣𝗔⁻ : ArithmeticTheory).Δ₁Class (V := V) then 1 else 0 := by
   rw [isPeanoMinusAxiomAST.eq_def, mkOrPredAST.eq_def, isEqAxiomAST.eq_def, peanoMinusOnlyAST.eq_def]
@@ -1358,6 +1469,7 @@ open Classical in
   simp only [ite_one_zero_ne_zero]; exact ite_congr_prop hiff 1 0
 
 open Classical in
+/-- Internal evaluation of `isInductionAxiomAST` in `V` decides `InductionR (fun _ => True) p`. -/
 @[simp] theorem evalV_isInductionAxiomAST (p : V) :
     evalV isInductionAxiomAST p = if InductionR (fun _ => True) p then 1 else 0 := by
   rw [isInductionAxiomAST.eq_def, mkIsInductionAxiomAST.eq_def]
@@ -1369,13 +1481,14 @@ open Classical in
   simp [InductionR, lt_succ_iff_le]
 
 open Classical in
+/-- Internal evaluation of `isPeanoAxiomAST` in `V` decides membership in `Peano.Δ₁Class`. -/
 @[simp] theorem evalV_isPeanoAxiomAST (p : V) :
     evalV isPeanoAxiomAST p = if p ∈ Peano.Δ₁Class (V := V) then 1 else 0 := by
   rw [isPeanoAxiomAST.eq_def, mkOrPredAST.eq_def]
   simp only [evalV_comp, evalV_orBoolAST, evalV_pair, evalV_isPeanoMinusAxiomAST,
     evalV_isInductionAxiomAST, pi₁_pair, pi₂_pair, ite_one_zero_ne_zero, Peano.mem_Δ₁Class_iff]
 
-/-! ### Part 1c: Internal `𝗜𝚺₁` Soundness & Completeness of `checkDerivationPeanoAST` and `checkProofPeanoAST` -/
+/-! ### Section 3: Internal `𝗜𝚺₁` Soundness & Completeness of `checkDerivationPeanoAST` and `checkProofPeanoAST` -/
 
 private def derivStepV (F : V → V) (s : V) : Nat → V → Prop
   | 0, a => a ∈ s ∧ Bootstrapping.neg ℒₒᵣ a ∈ s
@@ -1488,6 +1601,7 @@ private theorem evalV_checkDerivationPeanoAST_succ_nat (s t a : V) (k : Nat)
         add_tsub_cancel_right, ite_one_zero_ne_zero,
         hget' _ ha, hget' _ ha2, hget' _ ha21, hget' _ ha22, hget' _ ha221, hget' _ ha222, derivStepV])
 
+/-- Completeness in `V`: every valid coded `Peano` derivation is accepted (`= 1`) by `checkDerivationPeanoAST`. -/
 theorem evalV_checkDerivationPeanoAST_of_derivation {d : V}
     (hd : Bootstrapping.Derivation Peano d) :
     evalV checkDerivationPeanoAST d = 1 := by
@@ -1513,6 +1627,7 @@ theorem evalV_checkDerivationPeanoAST_of_derivation {d : V}
     exact ok s 8 _ 8 (by norm_num) (by decide) ⟨hs, by simpa [derivStepV] using ⟨⟨hd₁.1, ih₁ ▸ one_ne_zero_V⟩, ⟨hd₂.1, ih₂ ▸ one_ne_zero_V⟩⟩⟩
   · intro s hs p hp hax; exact ok s 9 p 9 (by norm_num) (by decide) ⟨hs, hp, hax⟩
 
+/-- Soundness in `V`: if `checkDerivationPeanoAST d ≠ 0`, then `Bootstrapping.Derivation Peano d` holds. -/
 theorem evalV_checkDerivationPeanoAST_zero_or_derivation (d : V) :
     evalV checkDerivationPeanoAST d = 0 ∨ Bootstrapping.Derivation Peano d := by
   induction d using ISigma1.sigma1_order_induction with
@@ -1577,6 +1692,7 @@ theorem evalV_checkDerivationPeanoAST_zero_or_derivation (d : V) :
       · exact Or.inl (evalV_checkDerivationPeanoAST_ge m hge)
 
 open Classical in
+/-- Internal evaluation of `checkDerivationPeanoAST` in `V` decides `Bootstrapping.Derivation Peano d`. -/
 @[simp] theorem evalV_checkDerivationPeanoAST (d : V) :
     evalV checkDerivationPeanoAST d = if Bootstrapping.Derivation Peano d then 1 else 0 := by
   by_cases hd : Derivation Peano d
@@ -1584,6 +1700,7 @@ open Classical in
   · rw [(evalV_checkDerivationPeanoAST_zero_or_derivation d).resolve_right hd, ite0 hd]
 
 open Classical in
+/-- Internal evaluation of `checkProofPeanoAST` in `V` decides `Bootstrapping.Proof Peano d φ`. -/
 @[simp] theorem evalV_checkProofPeanoAST (d φ : V) :
     evalV checkProofPeanoAST ⟪d, φ⟫ = if Bootstrapping.Proof Peano d φ then 1 else 0 := by
   rw [checkProofPeanoAST.eq_def, mkCheckProofAST.eq_def]
@@ -1597,6 +1714,7 @@ open Classical in
     refine ite_congr_prop ?_ 1 0
     rw [Proof, DerivationOf, succ_eq_adjoin m, fstIdx_adjoin, singleton_def]
 
+/-- Blueprint evaluation equivalence in `V`: `checkProofBlueprint.resultDef` holds on `![1, ⟪d, φ⟫]` iff `Bootstrapping.Proof Peano d φ`. -/
 theorem checkProofBlueprint_eval_iff_proof (d φ : V) :
     checkProofBlueprint.resultDef.val.Evalb ![1, ⟪d, φ⟫] ↔ Bootstrapping.Proof Peano d φ := by
   classical
@@ -1606,6 +1724,7 @@ theorem checkProofBlueprint_eval_iff_proof (d φ : V) :
   · exact ⟨fun h1 => False.elim (one_ne_zero_V (h1.trans (ite0 h))), fun hp => absurd hp h⟩
 
 open Classical in
+/-- In every `𝗜𝚺₁` model `V`, the Gödel code of falsum `⌜⊥⌝` equals the numeral `13`. -/
 theorem quote_falsum_eq_thirteen_V : (⌜(⊥ : ArithmeticSentence)⌝ : V) = 13 := by
   rw [Sentence.quote_falsum]
   simp only [qqFalsum, pair]
@@ -1615,12 +1734,13 @@ theorem quote_falsum_eq_thirteen_V : (⌜(⊥ : ArithmeticSentence)⌝ : V) = 13
 
 end ModelEval
 
-/-! ### Part 2: Uniform `Peano` Equivalence, Wave-3 `SlowProgram` Bridges, and Same-Language `Primrec` Switch (Target 1) -/
+/-! ### Section 4: Uniform `Peano` Equivalence, `SlowProgram` Bridges, and Same-Language `Primrec` Switch -/
 
 /-- Computable `𝚺ᴬ₁` proof formula pairing `d` and `φ` into `checkProofBlueprint.resultDef`. -/
 def checkProofSigma : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “d φ. ∃ p, !pairDef p d φ ∧ !checkProofBlueprint.resultDef.val 1 p”
 
+/-- Semantic evaluation of `checkProofSigma` in any `𝗜𝚺₁` model `V` matches `Bootstrapping.Proof Peano d φ`. -/
 @[simp] theorem checkProofSigma_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (d φ : V) :
     checkProofSigma.val.Evalb ![d, φ] ↔ Bootstrapping.Proof Peano d φ := by
   simp [checkProofSigma, checkProofBlueprint_eval_iff_proof]
@@ -1634,6 +1754,7 @@ theorem pa_checkProofBlueprint_iff_proof :
   intro M _ _
   simp [models_iff, checkProofBlueprint_eval_iff_proof]
 
+/-- `Peano` provably equates `checkProofSigma` with `Foundation`'s `(Bootstrapping.proof 𝗣𝗔).sigma`. -/
 theorem pa_checkProofSigma_iff_proof :
     Peano ⊢ ∀¹ ∀¹ (checkProofSigma.val 🡘 (Bootstrapping.proof 𝗣𝗔).sigma.val) := by
   apply complete.{0} Peano _
@@ -1647,14 +1768,14 @@ theorem checkProofBlueprint_iff_proof_model (M : Type*) [ORingStructure M] [M↓
       (Bootstrapping.proof 𝗣𝗔).sigma.val.Evalb (M := M) ![d, φ] := by
   rw [checkProofBlueprint_eval_iff_proof]; simp
 
-/-- Semantic equivalence at falsum code `13` over arbitrary `Peano` models `M` (for Wave-3 `SlowProgram`). -/
+/-- Semantic equivalence at falsum code `13` over arbitrary `Peano` models `M` (used by `SlowProgram`). -/
 theorem checkProofBlueprint_thirteen_iff_proof (M : Type*) [ORingStructure M] [M↓[ℒₒᵣ] ⊧* Peano]
     (d : M) :
     checkProofBlueprint.resultDef.val.Evalb (M := M) ![1, ⟪d, (13 : M)⟫] ↔
       (Bootstrapping.proof 𝗣𝗔).sigma.val.Evalb (M := M) ![d, (13 : M)] :=
   checkProofBlueprint_iff_proof_model M d 13
 
-/-- Existential contradiction-proof bridge over arbitrary `Peano` models `M` (for Wave-3 `SlowProgram`). -/
+/-- Existential contradiction-proof bridge over arbitrary `Peano` models `M` (used by `SlowProgram`). -/
 theorem exists_checkProofBlueprint_thirteen_iff_someProof (M : Type*) [ORingStructure M]
     [M↓[ℒₒᵣ] ⊧* Peano] :
     (∃ d : M, checkProofBlueprint.resultDef.val.Evalb (M := M) ![1, ⟪d, (13 : M)⟫]) ↔
@@ -1671,6 +1792,7 @@ theorem checkProofPeanoAST_result_ne_zero_iff_proof (M : Type*) [ORingStructure 
   have h13 : ((13 : Nat) : M) = (13 : M) := by norm_num
   rw [h13, ← quote_falsum_eq_thirteen_V, evalV_checkProofPeanoAST, ite_one_zero_ne_zero]
 
+/-- Nonzero `checkProofPeanoAST` blueprint result at falsum code `13` is equivalent to `FiniteObstruction.someProof` in any `Peano` model `M`. -/
 theorem exists_checkProofPeanoAST_result_ne_zero_iff_someProof (M : Type*) [ORingStructure M]
     [M↓[ℒₒᵣ] ⊧* Peano] :
     (∃ d : M, (toBlueprint_construction checkProofPeanoAST M).result ![] ⟪d, ((13 : Nat) : M)⟫ ≠ 0) ↔
@@ -1682,11 +1804,13 @@ theorem exists_checkProofPeanoAST_result_ne_zero_iff_someProof (M : Type*) [ORin
 def leastProofBool (p : Nat) : Bool :=
   checkProofPeanoNat p 13 && !(List.range p).any (fun q => checkProofPeanoNat q 13)
 
+/-- `leastProofBool p = true` holds on `Nat` iff `p` satisfies `FiniteObstruction.leastProof`. -/
 @[simp] theorem leastProofBool_iff (p : Nat) :
     leastProofBool p = true ↔ PNP.FiniteObstruction.leastProof.val.Evalb (M := Nat) ![p] := by
   simp [leastProofBool, PNP.FiniteObstruction.leastProof_eval, checkProofPeanoNat_iff,
     quote_falsum_eq_thirteen, Bool.not_eq_true, Bool.eq_false_iff]
 
+/-- Primitive-recursiveness of the Boolean decider `leastProofBool`. -/
 theorem leastProofBool_primrec : Primrec leastProofBool := by
   classical
   have hex : PrimrecPred (fun p : Nat => ∃ q < p, PNP.FiniteObstruction.badCode q) :=
@@ -1701,6 +1825,7 @@ def boundedSwitchedWord (xs : PNP.ClockedDiagonal.Word) : Bool :=
   (List.range (xs.length + 1)).any fun p =>
     leastProofBool p && PNP.ClockedDiagonal.language PNP.CodedClockedFamily.run p xs
 
+/-- Primitive-recursiveness of the word decider `boundedSwitchedWord`. -/
 theorem boundedSwitchedWord_primrec : Primrec boundedSwitchedWord := by
   classical
   have hr : PrimrecRel (fun (xs : List Bool) (p : Nat) =>
@@ -1716,6 +1841,7 @@ theorem boundedSwitchedWord_primrec : Primrec boundedSwitchedWord := by
     apply Bool.eq_iff_iff.mpr
     simp [boundedSwitchedWord]
 
+/-- Semantic evaluation of the original `boundedSwitched` diagonal language in any `𝗜𝚺₁` model `V`. -/
 theorem original_boundedSwitched_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (x : V) :
     (PNP.LanguageTransport.boundedSwitched
       (PNP.DiagonalReduction.diagonalFamily PNP.ArithmeticEvaluator.relation)).Evalb ![x] ↔
@@ -1739,6 +1865,7 @@ theorem boundedSwitchedWord_correspondence (xs : PNP.ClockedDiagonal.Word) :
     ← leastProofBool_iff, PNP.ArithmeticApplication.family_external,
     Nat.lt_succ_iff, Arithmetic.le_def, Nat.le_iff_lt_or_eq, or_comm]
 
+/-- `PrimrecPred` witness showing that the unchanged original `boundedSwitched` diagonal language is primitive recursive. -/
 theorem primrecPred_original_boundedSwitched :
     PrimrecPred (fun xs : PNP.ClockedDiagonal.Word =>
       (PNP.LanguageTransport.boundedSwitched
@@ -1749,7 +1876,7 @@ theorem primrecPred_original_boundedSwitched :
   apply Bool.eq_iff_iff.mpr
   simpa using boundedSwitchedWord_correspondence xs
 
-/-! ### Part 3: Computable `𝚷ᴬ₁` Normalization & Symbolic Formula Codes (Criterion 1) -/
+/-! ### Section 5: Computable `𝚷ᴬ₁` Normalization & Symbolic Formula Codes -/
 
 /-- Computable `𝚺ᴬ₁` contradiction-proof predicate at code `13 = ⌜⊥⌝`. -/
 def badCodeSigmaComp : 𝚺ᴬ₁.Semisentence 1 := .mkSigma
@@ -1759,6 +1886,7 @@ def badCodeSigmaComp : 𝚺ᴬ₁.Semisentence 1 := .mkSigma
 def badCodePiComp : 𝚷ᴬ₁.Semisentence 1 := .mkPi
   “p. ∀ u, !pairDef u p 13 → ∀ z, !checkProofBlueprint.resultDef.val z u → z = 1”
 
+/-- Semantic evaluation of `badCodeSigmaComp` in `V` matches `Bootstrapping.Proof Peano p ⌜⊥⌝`. -/
 @[simp] theorem badCodeSigmaComp_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (p : V) :
     badCodeSigmaComp.val.Evalb ![p] ↔ Bootstrapping.Proof Peano p (⌜(⊥ : ArithmeticSentence)⌝ : V) := by
   rw [quote_falsum_eq_thirteen_V, badCodeSigmaComp, Bounding.HierarchySymbol.Semiformula.val_mkSigma]
@@ -1767,6 +1895,7 @@ def badCodePiComp : 𝚷ᴬ₁.Semisentence 1 := .mkPi
   generalize checkProofBlueprint.resultDef.val = R at hr ⊢
   simp [Semiformula.Evalb, Semiformula.eval_substs, Matrix.comp₂, h13, hr]
 
+/-- Semantic evaluation of `badCodePiComp` in `V` matches `Bootstrapping.Proof Peano p ⌜⊥⌝`. -/
 @[simp] theorem badCodePiComp_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (p : V) :
     badCodePiComp.val.Evalb ![p] ↔ Bootstrapping.Proof Peano p (⌜(⊥ : ArithmeticSentence)⌝ : V) := by
   classical
@@ -1781,13 +1910,16 @@ def badCodePiComp : 𝚷ᴬ₁.Semisentence 1 := .mkPi
 def leastProofSigmaComp : 𝚺ᴬ₁.Semisentence 1 := .mkSigma
   “p. !badCodeSigmaComp.val p ∧ ∀ q < p, ¬!badCodePiComp.val q”
 
+/-- Computable `𝚷ᴬ₁` presentation of `PNP.FiniteObstruction.leastProof`. -/
 def leastProofPiComp : 𝚷ᴬ₁.Semisentence 1 := .mkPi
   “p. !badCodePiComp.val p ∧ ∀ q < p, ¬!badCodeSigmaComp.val q”
 
+/-- Semantic equivalence between `leastProofSigmaComp` and `FiniteObstruction.leastProof` in any `𝗜𝚺₁` model `V`. -/
 @[simp] theorem leastProofSigmaComp_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (p : V) :
     leastProofSigmaComp.val.Evalb ![p] ↔ PNP.FiniteObstruction.leastProof.val.Evalb ![p] := by
   simp [leastProofSigmaComp, PNP.FiniteObstruction.leastProof_eval]
 
+/-- Semantic equivalence between `leastProofPiComp` and `FiniteObstruction.leastProof` in any `𝗜𝚺₁` model `V`. -/
 @[simp] theorem leastProofPiComp_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (p : V) :
     leastProofPiComp.val.Evalb ![p] ↔ PNP.FiniteObstruction.leastProof.val.Evalb ![p] := by
   simp [leastProofPiComp, PNP.FiniteObstruction.leastProof_eval]
@@ -1797,10 +1929,12 @@ def languagePositiveComp : 𝚺ᴬ₁.Semisentence 1 := .mkSigma
   “x. ∃ n, !lhDef.val n x ∧ ∃ p <⁺ n,
     !leastProofSigmaComp.val p ∧ !PNP.ArithmeticCertificateNormalForm.familyPositive.val p x”
 
+/-- Computable `𝚺ᴬ₁` presentation of the complement of the unchanged `boundedSwitched` diagonal language. -/
 def languageNegativeComp : 𝚺ᴬ₁.Semisentence 1 := .mkSigma
   “x. ∃ n, !lhDef.val n x ∧ ∀ p <⁺ n,
     (¬!leastProofPiComp.val p ∨ !PNP.ArithmeticCertificateNormalForm.familyNegative.val p x)”
 
+/-- Semantic evaluation of `languagePositiveComp` in `V` matches the original `boundedSwitched` diagonal language. -/
 @[simp] theorem languagePositiveComp_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (x : V) :
     languagePositiveComp.val.Evalb ![x] ↔
       (PNP.LanguageTransport.boundedSwitched
@@ -1813,6 +1947,7 @@ def languageNegativeComp : 𝚺ᴬ₁.Semisentence 1 := .mkSigma
   generalize PNP.ArithmeticCertificateNormalForm.familyPositive.val = FP
   simp [Semiformula.Evalb, Semiformula.eval_substs, Matrix.comp₁, Matrix.comp₂, hl]
 
+/-- Semantic evaluation of `languageNegativeComp` in `V` matches the negation of the original `boundedSwitched` diagonal language. -/
 @[simp] theorem languageNegativeComp_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (x : V) :
     languageNegativeComp.val.Evalb ![x] ↔
       ¬(PNP.LanguageTransport.boundedSwitched
@@ -1831,6 +1966,7 @@ def certificatePiComp : 𝚷ᴬ₁.Semisentence 1 := .mkPi
   “w. ∀ x, (¬!languagePositiveComp.val x ∨ ¬!PNP.ArithmeticCertificateNormalForm.failureDef.val w x 1) ∧
     (¬!languageNegativeComp.val x ∨ ¬!PNP.ArithmeticCertificateNormalForm.failureDef.val w x 0)”
 
+/-- `Peano` proves pointwise equivalence between `ArithmeticSquareConsequences.matrix` and `certificatePiComp`. -/
 theorem pa_matrix_iff_certificatePiComp :
     Peano ⊢ ∀¹ (PNP.ArithmeticSquareConsequences.matrix 🡘 certificatePiComp.val) := by
   apply complete.{0} Peano _; intro M _ _
@@ -1857,22 +1993,27 @@ def normalizedCertificate : ArithmeticSemisentence 1 :=
 def normalizedCertificateCode : Nat :=
   PNP.ConstructivePrenex.quoteSemiformulaNat normalizedCertificate
 
+/-- Syntactic `Bounded` proof for `normalizedBoundedMatrix`. -/
 theorem normalizedBoundedMatrix_bounded :
     PNP.BoundedTranslation.Bounded normalizedBoundedMatrix :=
   PNP.ConstructivePrenex.collectPi1_bounded certificatePiComp.pi_prop
 
+/-- `normalizedBoundedMatrixCode` equals the Gödel quote `⌜normalizedBoundedMatrix⌝`. -/
 theorem normalizedBoundedMatrixCode_eq_quote :
     normalizedBoundedMatrixCode = (⌜normalizedBoundedMatrix⌝ : Nat) :=
   PNP.ConstructivePrenex.quoteSemiformulaNat_eq_quote normalizedBoundedMatrix
 
+/-- Syntactic `PrenexBounded` (`Π₁`) proof for `normalizedCertificate`. -/
 theorem normalizedCertificate_prenexBounded :
     PNP.BoundedTranslation.PrenexBounded normalizedCertificate :=
   .universal (.matrix normalizedBoundedMatrix_bounded)
 
+/-- `normalizedCertificateCode` equals the Gödel quote `⌜normalizedCertificate⌝`. -/
 theorem normalizedCertificateCode_eq_quote :
     normalizedCertificateCode = (⌜normalizedCertificate⌝ : Nat) :=
   PNP.ConstructivePrenex.quoteSemiformulaNat_eq_quote normalizedCertificate
 
+/-- `Peano` proves pointwise equivalence between `ArithmeticSquareConsequences.matrix` and `normalizedCertificate`. -/
 theorem pa_matrix_iff_normalizedCertificate :
     Peano ⊢ ∀¹ (PNP.ArithmeticSquareConsequences.matrix 🡘 normalizedCertificate) := by
   have hp : Peano ⊢ ∀¹ (certificatePiComp.val 🡘 normalizedCertificate) :=
@@ -1891,6 +2032,7 @@ section FaithfulConsequences
 
 open PNP.BoundedTranslation PNP.StandardRoot PNP.LJPropositional PNP.TranslationErasure
 
+/-- `Peano` proves equivalence of the existential claims `∃¹ matrix ↔ ∃¹ normalizedCertificate`. -/
 theorem pa_existential_iff_normalizedCertificate :
     Peano ⊢ (∃¹ PNP.ArithmeticSquareConsequences.matrix) 🡘 ∃¹ normalizedCertificate := by
   apply complete.{0} Peano _
@@ -1899,6 +2041,7 @@ theorem pa_existential_iff_normalizedCertificate :
   simp [models_iff] at he ⊢
   exact exists_congr he
 
+/-- `Peano` proves equivalence of every numeral instance `matrix/[↑w] ↔ normalizedCertificate/[↑w]`. -/
 theorem pa_instance_iff_normalizedCertificate (w : Nat) :
     Peano ⊢ PNP.ArithmeticSquareConsequences.matrix/[(↑w : ClosedTerm ℒₒᵣ)] 🡘
       normalizedCertificate/[(↑w : ClosedTerm ℒₒᵣ)] := by
@@ -1909,6 +2052,7 @@ theorem pa_instance_iff_normalizedCertificate (w : Nat) :
   simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton] using
     he (ORingStructure.numeral w)
 
+/-- Assuming `Peano` is consistent, `Peano` proves `∃¹ normalizedCertificate` while proving no numeral instance `normalizedCertificate/[↑w]`. -/
 theorem normalized_classical_result [Entailment.Consistent Peano] :
     (Peano ⊢ ∃¹ normalizedCertificate) ∧
       ∀ w : Nat, Peano ⊬ normalizedCertificate/[(↑w : ClosedTerm ℒₒᵣ)] := by
@@ -1918,14 +2062,17 @@ theorem normalized_classical_result [Entailment.Consistent Peano] :
   exact PNP.ArithmeticSquareConsequences.classical_result.2 w
     ((Entailment.iff_of_E (pa_instance_iff_normalizedCertificate w)).mpr h)
 
+/-- `Heyting` proves universal double-negation erasure `normalizedCertificateᴺ ↔ intuitionisticReading normalizedCertificate`. -/
 theorem heyting_normalizedCertificate_erasure :
     Heyting ⊢ ∀¹ (normalizedCertificateᴺ 🡘 intuitionisticReading normalizedCertificate) :=
   heyting_universal_erasure normalizedCertificate normalizedCertificate_prenexBounded
 
+/-- `Heyting` proves existential double-negation erasure for `normalizedCertificate`. -/
 theorem heyting_normalizedExistential_erasure :
     Heyting ⊢ (∃¹ normalizedCertificateᴺ) 🡘 ∃¹ intuitionisticReading normalizedCertificate :=
   PNP.BoundedTranslation.heyting_existential_erasure normalizedCertificate normalizedCertificate_prenexBounded
 
+/-- Assuming `Peano` is consistent, `Heyting` proves the double-negated existential `∼∼∃¹ intuitionisticReading normalizedCertificate`. -/
 theorem normalized_faithful_double_negation [Entailment.Consistent Peano] :
     Heyting ⊢ ∼∼(∃¹ intuitionisticReading normalizedCertificate) := by
   have hn := (PNP.NegativeCertificates.pa_existential_iff_heyting_double_negation normalizedCertificate).mp
@@ -1941,23 +2088,27 @@ theorem normalized_faithful_double_negation [Entailment.Consistent Peano] :
   simpa only [LogicalConnective.HomClass.map_neg] using
     Entailment.mdp (Entailment.CNNNN_of_C (Entailment.C_of_E_mp he)) hn'
 
+/-- Assuming `Peano` is consistent, `Heyting` does not prove the bare existential `∃¹ intuitionisticReading normalizedCertificate`. -/
 theorem normalized_faithful_existential_unprovable [Entailment.Consistent Peano] :
     Heyting ⊬ ∃¹ intuitionisticReading normalizedCertificate := by
   intro h
   obtain ⟨w, hw⟩ := (existential_iff_pa_certificate normalizedCertificate normalizedCertificate_prenexBounded).mp h
   exact normalized_classical_result.2 w hw
 
+/-- Assuming `Peano` is consistent, `Heyting` does not prove Markov/stability (`∼∼∃ → ∃`) for `intuitionisticReading normalizedCertificate`. -/
 theorem normalized_faithful_stability_unprovable [Entailment.Consistent Peano] :
     Heyting ⊬ (∼∼(∃¹ intuitionisticReading normalizedCertificate) 🡒
       ∃¹ intuitionisticReading normalizedCertificate) :=
   PNP.ObjectLogic.not_stable normalized_faithful_double_negation normalized_faithful_existential_unprovable
 
+/-- `Heyting` stability for `intuitionisticReading normalizedCertificate` is equivalent to a conditional `Peano` certificate `∃ w, Peano ⊢ (∃¹ φ) → φ/[↑w]`. -/
 theorem normalized_stability_iff_conditional_certificate :
     (Heyting ⊢ (∼∼(∃¹ intuitionisticReading normalizedCertificate) 🡒
       ∃¹ intuitionisticReading normalizedCertificate)) ↔
       ∃ w : Nat, Peano ⊢ ((∃¹ normalizedCertificate) 🡒 normalizedCertificate/[(↑w : ClosedTerm ℒₒᵣ)]) :=
   stability_iff_conditional_pa_certificate normalizedCertificate normalizedCertificate_prenexBounded
 
+/-- Bundled faithful `Heyting` consequences for `normalizedCertificate` under `Consistent Peano`: double-negated existence is provable, bare existence and stability are unprovable. -/
 theorem normalized_faithful_consequences [Entailment.Consistent Peano] :
     (Heyting ⊢ ∼∼(∃¹ intuitionisticReading normalizedCertificate)) ∧
     (Heyting ⊬ ∃¹ intuitionisticReading normalizedCertificate) ∧

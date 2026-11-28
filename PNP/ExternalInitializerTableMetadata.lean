@@ -1,6 +1,10 @@
 import PNP.ExternalInitializerTableFacts
 
-/-! Finite reference checks and compact address data for the literal simulator. -/
+/-!
+Finite patch-index, target-reference, and positive-length checks together with
+compact `(blockName, rowCount)` layout data for the 372-block external
+initializer assembly (`ExternalInitializerCandidate.blocks`).
+-/
 namespace PNP.ExternalInitializerTableMetadata
 open PNP.BinaryMachine
 open PNP.SelectedDispatchCandidate (Block Ref address render)
@@ -8,6 +12,9 @@ open PNP.ExternalInitializerCandidate
 set_option maxHeartbeats 8000000
 set_option maxRecDepth 100000
 
+/-- Compact table of `(blockName, body.length)` pairs for all 372 blocks of
+`ExternalInitializerCandidate.blocks`, enabling fast reference and address
+checks without unfolding full block bodies. -/
 def layout : List (String × Nat) :=
  [("enter",1),
 ("prefixR",1),
@@ -382,13 +389,19 @@ def layout : List (String × Nat) :=
 ("rejectHalt",1),
 ("bad",1)]
 
+/-- `ExternalInitializerCandidate.blocks` matches the `(name, body.length)`
+profile recorded in `layout`. -/
 theorem layout_eq : blocks.map (fun b => (b.name,b.body.length))=layout := by rfl
 
+/-- Every patch entry `c` in every block `b ∈ blocks` targets a local row index
+`c.1` strictly below `b.body.length`. -/
 theorem patch_indices_valid : ∀ b∈blocks,∀ c∈b.patches,c.1<b.body.length := by
   have h : blocks.all (fun b => b.patches.all (fun c => decide (c.1<b.body.length)))=true := by decide
   intro b hb c hc
   exact of_decide_eq_true (List.all_eq_true.mp (List.all_eq_true.mp h b hb) c hc)
 
+/-- Every symbolic jump reference `r` in every block patch of `blocks` names an
+existing target block in `blocks` with an in-range local row index `r.2.1`. -/
 theorem references_valid : ∀ b∈blocks,∀ c∈b.patches,∀ r∈c.2,
     ∃ target∈blocks,target.name=r.1 ∧ r.2.1<target.body.length := by
   have h : blocks.all (fun b => b.patches.all (fun c => c.2.all (fun r =>
@@ -402,6 +415,7 @@ theorem references_valid : ∀ b∈blocks,∀ c∈b.patches,∀ r∈c.2,
   simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at he
   exact ⟨target,hm,he⟩
 
+/-- Every block in `ExternalInitializerCandidate.blocks` has at least one row. -/
 theorem body_positive : ∀ b∈blocks,0<b.body.length := by
   have h : layout.all (fun t => decide (0<t.2))=true := by decide
   intro b hb

@@ -2,10 +2,10 @@ import PNP.KannanTheorem
 import PNP.OptimalProofSystems
 
 /-!
-# Symmetric Alternation (`S_2^p`), Simultaneity Spoofing, and Constructive `S_2^p` Kannan (`F8`)
+# Symmetric Alternation (`S_2^p`), Simultaneity Spoofing, and Constructive `S_2^p` Kannan Lower Bounds
 
-Phase-2 Possibility Tree Node `F8` (Chokepoint 2A: pushing constructive Kannan strictly
-below $\Sigma_2^p$ down to symmetric alternation `S_2^p` = Russell–Sundaram 1998 / Cai 2001):
+Pushes constructive Kannan-style fixed-polynomial circuit lower bounds strictly below $\Sigma_2^p$
+down to symmetric alternation `S_2^p` (Russell–Sundaram 1998 / Cai 2001):
 
 1. **Section 1 — Symmetric Alternation Class `S_2^p` (`InBM_S2P` & `InPolyS2P`):**
    - Formalizes both physical `BinaryMachine` symmetric alternation (`InBM_S2P`) and
@@ -17,12 +17,12 @@ below $\Sigma_2^p$ down to symmetric alternation `S_2^p` = Russell–Sundaram 19
      `coNP_implies_inBM_S2P`, `inBM_S2P_implies_inBM_Sigma2P_and_Pi2P`,
      `inBM_S2P_implies_inPolyS2P`, `inNP_implies_inPolyS2P`, and `coNP_implies_inPolyS2P`
      (inheriting `Classical.choice` only from upstream `BinaryMachine.evaluate` / `OptimalProofSystems`).
-2. **Section 2 (`F8a = FALSE`) — Simultaneity Spoofing of Naive Unanchored Referees:**
+2. **Section 2 — Simultaneity Spoofing of Naive Unanchored Referees:**
    - Proves `simultaneous_referee_cannot_adapt_defect` and `spoofPairPacket_not_certified`:
      any single formula `f_raw` chosen by Skeptic without seeing Prover's packet is spoofed
-     by an explicit 1-table/trace polynomial-size packet `spoofPairPacket`, showing why
-     `B4.C`'s adaptive `∀ f` check (`checkPacketCertifiedBool`) cannot be naively copied into `S_2^p`.
-3. **Section 3 (`F8b`) — Unconditional `S_2^p` Circuit Lower Bound & Constructive Analysis:**
+     by an explicit 1-table/trace polynomial-size packet `spoofPairPacket`, showing why an
+     adaptive `∀ f` check (`checkPacketCertifiedBool`) cannot be naively copied into `S_2^p`.
+3. **Section 3 — Unconditional `S_2^p` Circuit Lower Bound & Constructive Analysis:**
    - Proves **100% `Classical.choice`-free** (`[propext]` / `[propext, Quot.sound]`):
      `wordLexLt_trichotomy_of_length_eq`, `tableDuelRel_spec_of_complete`,
      `kannanHardLang_inPolyS2P_of_inPPoly_satWord`, `s2p_kannan_ae_if_satWord_poly`,
@@ -34,7 +34,7 @@ below $\Sigma_2^p$ down to symmetric alternation `S_2^p` = Russell–Sundaram 19
        `satWindowCounterexample?` into an explicit `satWord` slice failure or `fixedTableDuelLang`
        `S_2^p` duel failure);
      - `constructive_single_s2p_advice1_kannan_theorem` (`singleKannanLang c k ∈ InPolyS2P_Advice1`
-       with 1 computable bit of slice advice `singleKannanAdviceBit`, isolating `Node F9`'s threshold).
+       with 1 computable bit of slice advice `singleKannanAdviceBit`).
 -/
 
 namespace PNP.SymmetricAlternationKannan
@@ -44,6 +44,7 @@ open PNP.FiniteSearch
 open PNP.ConstructiveKarpLipton
 open PNP.KannanTheorem
 
+/-- Binary input word type, aliasing `PNP.OracleCircuit.Word`. -/
 abbrev Word := PNP.OracleCircuit.Word
 
 /-! ## Section 1: Symmetric Alternation Class `S_2^p` (`InBM_S2P` & `InPolyS2P`) -/
@@ -1412,10 +1413,12 @@ theorem inBM_S2P_implies_inBM_Sigma2P_and_Pi2P {L : Word → Bool} (h : InBM_S2P
 
 end BinaryMachineInclusions
 
+/-- Inclusion `NP ⊆ InPolyS2P` via physical `BinaryMachine` simulation. -/
 theorem inNP_implies_inPolyS2P {L : Word → Bool} (h : SATCertificate.InNP L) :
     InPolyS2P L :=
   inBM_S2P_implies_inPolyS2P (inNP_implies_inBM_S2P h)
 
+/-- Inclusion `coNP ⊆ InPolyS2P` via physical `BinaryMachine` simulation. -/
 theorem coNP_implies_inPolyS2P {L : Word → Bool} (h : SATCertificate.InNP (fun x => !L x)) :
     InPolyS2P L :=
   inBM_S2P_implies_inPolyS2P (coNP_implies_inBM_S2P h)
@@ -1478,6 +1481,7 @@ def satDirectRel (y u _v : Word) : Bool :=
   | none => false
   | some ⟨_, f⟩ => f.eval (ConstructiveKarpLipton.wordAssignment u)
 
+/-- Soundness and completeness of `satDirectRel` as a polynomial-witness `S_2^p` referee for `satWord`. -/
 theorem satDirectRel_spec (y : Word) :
     (SATCertificate.satWord y = true →
       ∃ u : Word, u.length ≤ y.length ∧ ∀ v : Word, satDirectRel y u v = true) ∧
@@ -1516,6 +1520,7 @@ theorem satDirectRel_spec (y : Word) :
             rw [hsat] at h
             exact Bool.noConfusion h
 
+/-- Choice-free membership `SATCertificate.satWord ∈ InPolyS2P`. -/
 theorem satWord_inPolyS2P : InPolyS2P SATCertificate.satWord := by
   refine ⟨satDirectRel, 1, 1, 1, 0, fun y => ⟨?_, ?_⟩⟩
   · intro h
@@ -1525,7 +1530,7 @@ theorem satWord_inPolyS2P : InPolyS2P SATCertificate.satWord := by
     obtain ⟨v, hv, hall⟩ := (satDirectRel_spec y).2 h
     exact ⟨v, by rw [Nat.pow_zero, Nat.mul_one]; exact Nat.le_trans hv (Nat.zero_le 1), fun u _ => hall u⟩
 
-/-! ## Section 2 (`F8a = FALSE`): Simultaneity Spoofing of Naive Unanchored Referees -/
+/-! ## Section 2: Simultaneity Spoofing of Naive Unanchored Referees -/
 
 section SimultaneitySpoofing
 
@@ -1948,6 +1953,7 @@ private theorem wordListAux_spec (n : Nat) (targets : List Word) (gs : List Gate
 
 attribute [local irreducible] wordListAux
 
+/-- Construct an `n`-input `OracleCircuit.Circuit` that evaluates to `true` exactly on words in `targets`. -/
 def wordListMatchCircuit (n : Nat) (targets : List Word) : Circuit :=
   let (gs, out) := wordListAux targets [.verum, .falsum] 1
   ⟨n, gs, out⟩
@@ -1966,6 +1972,7 @@ private theorem baseGatesNoOracle : GatesNoOracle [.verum, .falsum] := by
   simp only [List.mem_cons, List.mem_nil_iff, or_false] at hg
   rcases hg with rfl | rfl <;> rfl
 
+/-- `wordListMatchCircuit n targets` is well-formed whenever every target has length `n`. -/
 theorem wordListMatchCircuit_wellFormed (n : Nat) (targets : List Word)
     (ht : ∀ w ∈ targets, w.length = n) :
     (wordListMatchCircuit n targets).WellFormed := by
@@ -1973,6 +1980,7 @@ theorem wordListMatchCircuit_wellFormed (n : Nat) (targets : List Word)
     wordListAux_spec n targets [.verum, .falsum] 1 ht (baseGatesWF n) baseGatesNoOracle (Nat.zero_lt_succ 1) (Nat.lt_succ_self 1)
   exact ⟨hout, hwf⟩
 
+/-- Pure evaluation of `wordListMatchCircuit n targets` on a length-`n` word `z` equals `decide (z ∈ targets)`. -/
 theorem wordListMatchCircuit_evalPure (n : Nat) (targets : List Word)
     (ht : ∀ w ∈ targets, w.length = n) {z : Word} (hz : z.length = n) :
     evalPure (wordListMatchCircuit n targets) z = decide (z ∈ targets) := by
@@ -1982,6 +1990,7 @@ theorem wordListMatchCircuit_evalPure (n : Nat) (targets : List Word)
   have h1 : lookup (evalGates emptyOracle z [.verum, .falsum] []) 1 = false := rfl
   have hev0 := hev emptyOracle z hz h0; simp only [evalPure, evaluate, wordListMatchCircuit, h1, Bool.or_false] at hev0 ⊢; exact hev0
 
+/-- Explicit polynomial upper bound `200 * (|targets| + 1)^2 * (n + 1)^2` on the encoded bit-length of `wordListMatchCircuit`. -/
 theorem wordListMatchCircuit_length_le (n : Nat) (targets : List Word)
     (ht : ∀ w ∈ targets, w.length = n) :
     (encode (wordListMatchCircuit n targets)).length ≤
@@ -2196,6 +2205,7 @@ private theorem packetCircuits_spoof_slice (M : Nat) (targets : List Word) (l : 
     simp only [List.mem_filter, decide_eq_true_eq] at hw; exact hw.2) hz]
   simp only [List.mem_filter, hz, decide_true, and_true]
 
+/-- Polynomial bit-length upper bound `1606 * (M + 1)^5` on `spoofOnePacket M f_raw`. -/
 theorem spoofOnePacket_length_le (M : Nat) (f_raw : Word) :
     (spoofOnePacket M f_raw).length ≤ 1606 * (M + 1) ^ 5 := by
   set Cs := (List.range (M + 1)).map fun l =>
@@ -2234,6 +2244,7 @@ theorem spoofOnePacket_length_le (M : Nat) (f_raw : Word) :
     Nat.mul_le_mul_right _ (Nat.le_add_right 1603 3)
   exact Nat.le_trans henc h1603
 
+/-- `spoofOnePacket M f_raw` evaluates to the exact `satWord` truth value on `f_raw` when `|f_raw| ≤ M`. -/
 theorem spoofOnePacket_agrees (M : Nat) (f_raw : Word) (hf : f_raw.length ≤ M) :
     queryCircuitTable (packetCircuits (spoofOnePacket M f_raw)) f_raw = satWord f_raw := by
   set Cs := (List.range (M + 1)).map fun l =>
@@ -2257,6 +2268,7 @@ theorem spoofOnePacket_agrees (M : Nat) (f_raw : Word) (hf : f_raw.length ≤ M)
     simp only [Bool.false_eq_true, and_true, and_false, ↓reduceIte, List.mem_singleton,
       List.not_mem_nil, decide_true, decide_false]
 
+/-- Polynomial bit-length upper bound `403 * (M + 1)^5` on `spoofPairPacket M f_raw`. -/
 theorem spoofPairPacket_length_le (M : Nat) (f_raw : Word) :
     (spoofPairPacket M f_raw).length ≤ 403 * (M + 1) ^ 5 := by
   set targets := match decodeFormula f_raw with
@@ -2308,7 +2320,7 @@ theorem spoofPairPacket_length_le (M : Nat) (f_raw : Word) :
     have hfin := Nat.mul_le_mul_right (M + 1) hadd; rw [Nat.mul_assoc, hpow5] at hfin; exact hfin
   exact Nat.le_trans henc hmul5
 
-/-- **`F8a = FALSE` (`simultaneous_referee_cannot_adapt_defect`)**:
+/-- **Simultaneity Spoofing (`simultaneous_referee_cannot_adapt_defect`)**:
 In any simultaneous game where Skeptic chooses a single formula `(f_raw, z_wit)` (`≤ M`)
 without seeing Prover's packet, Prover has a polynomial-size packet `spoofPairPacket M f_raw`
 (`≤ 403 * (M + 1) ^ 5`) that defeats `(f_raw, z_wit)` under `checkPacketPair`. -/
@@ -2438,7 +2450,7 @@ theorem spoofPairPacket_not_certified {M : Nat} (hM : 14 ≤ M) (f_raw : Word) :
 
 end SimultaneitySpoofing
 
-/-! ## Section 3 (`F8b`): Unconditional `S_2^p` Circuit Lower Bound (Cai / Sengupta) + Constructive Analysis -/
+/-! ## Section 3: Unconditional `S_2^p` Circuit Lower Bound (Cai / Sengupta) + Constructive Analysis -/
 
 section S2PKannanLowerBound
 
@@ -2763,7 +2775,7 @@ theorem s2p_kannan_circuit_lower_bound (c k : Nat) :
           ⟨n, (Classical.not_imp.mp hn).1, (Classical.not_imp.mp hn).2⟩
       exact hne
 
-/-! ### Constructive Analysis of `patchBound` & Exact 1-Bit Advice Frontier (`Node F9`) -/
+/-! ### Constructive Analysis of `patchBound` & Exact 1-Bit Advice Frontier -/
 
 /-- Target hard input length `max N₀ (2^(c+k+5))` for constructive window diagonalization. -/
 def windowTargetLen (c k N₀ : Nat) : Nat := max N₀ (2 ^ (c + k + 5))
@@ -2773,6 +2785,7 @@ def fixedTableDuelLang (S : Nat) (x : Word) : Bool :=
   let m := prefixVarCount S
   evalTable m (firstHardTable m S) (x.take m)
 
+/-- At slice `n₀ = windowTargetLen c k N₀`, `fixedTableDuelLang S₀` has no circuit of bit-size `≤ S₀ = c * (n₀ + 1)^k`. -/
 theorem fixedTableDuelLang_not_size (c k N₀ : Nat) :
     let n₀ := windowTargetLen c k N₀
     ¬HasCircuitOfBitSize (fixedTableDuelLang (c * (n₀ + 1) ^ k)) n₀ (c * (n₀ + 1) ^ k) := by
@@ -2936,12 +2949,13 @@ def InPolyS2P_Advice1 (L : Word → Bool) : Prop :=
 def hasCertifiedPacketBool (M B_pkt : Nat) : Bool :=
   (wordsUpTo B_pkt).any (checkPacketCertifiedBool M)
 
+/-- `hasCertifiedPacketBool M B_pkt = true` holds iff some packet of length `≤ B_pkt` passes `checkPacketCertifiedBool M`. -/
 theorem hasCertifiedPacketBool_eq_true_iff (M B_pkt : Nat) :
     hasCertifiedPacketBool M B_pkt = true ↔
       ∃ pkt : Word, pkt.length ≤ B_pkt ∧ checkPacketCertifiedBool M pkt = true := by
   simp only [hasCertifiedPacketBool, List.any_eq_true, mem_wordsUpTo_iff]
 
-/-- Exact computable 1-bit advice (`Node F9` transition bit) for `singleKannanLang c k` at
+/-- Exact computable 1-bit advice transition bit for `singleKannanLang c k` at
 input length `n`: `true` iff `n ≥ 1`, `prefixVarCount S ≤ n - 1`, and a `checkPacketCertifiedBool`
 packet exists within `singleKannanPktBudget c k n`. -/
 def singleKannanAdviceBit (c k : Nat) : Nat → Bool
@@ -2961,7 +2975,7 @@ def singleKannanAdviceDuelRel (c k : Nat) (a : Bool) (x u v : Word) : Bool :=
       if a then tableDuelRel (c * (y.length + 1 + 1) ^ k) y u v
       else false
 
-/-- Exact characterization of the `Node F9` 1-bit advice threshold (`[propext, Quot.sound]`):
+/-- Exact characterization of the 1-bit advice threshold (`[propext, Quot.sound]`):
 when `singleKannanAdviceBit` is `false`, `singleKannanLang c k (true :: y) = false`; when `true`,
 it agrees exactly with `evalTable m (firstHardTable m S) (y.take m)` via an explicit certified packet. -/
 theorem singleKannanAdviceBit_threshold_spec (c k : Nat) (y : Word) :
@@ -3082,8 +3096,8 @@ theorem singleKannanLang_inPolyS2P_Advice1 (c k : Nat) :
 
 /-- **Constructive Single-Language `S_2^p / 1` Kannan Lower Bound (zero `LEM`)**:
 combines `singleKannanLang_inPolyS2P_Advice1` with `KannanTheorem.constructive_single_kannan_io_theorem`,
-showing that `Node F8` brings the constructive i.o. lower bound down to `S_2^p` modulo the single
-computable advice bit `singleKannanAdviceBit` (isolating `Node F9`'s exact 1-bit frontier). -/
+showing that the constructive infinitely-often circuit lower bound descends to `S_2^p` modulo the
+single computable advice bit `singleKannanAdviceBit`. -/
 theorem constructive_single_s2p_advice1_kannan_theorem (c k : Nat) :
     InPolyS2P_Advice1 (singleKannanLang c k) ∧
       ∀ N₀ : Nat,

@@ -2,37 +2,38 @@ import PNP.ThresholdAndNaturalProofsFrontier
 import PNP.WilliamsACC0Bridge
 
 /-!
-# Depth-3 `TC^0` Algebraic PRF Frontier vs. Constructive Non-Natural Evasion (`G10`)
+# Depth-3 `TC^0` Algebraic PRF Frontier vs. Constructive Non-Natural Evasion
 
-Phase-2 Possibility Tree Node `G10` (Trunk G, Chokepoint 2B):
-1. **`G10a` — Keyed Algebraic Depth-3 `TC^0` Family Separating Depth-3 from Depth-2 `TC^0`:**
-   - Defines `keyedDepth3TC0Family k z` (keyed affine inner product `IP_2(x ⊕ k_x, y ⊕ k_y)`) and
-     explicit depth-`≤ 3`, linear-size (`≤ 2 * m + 2`), unit-weight (`maxAbsWeight ≤ 1`)
+This module develops the depth-3 threshold-circuit (`TC^0`) frontier across three parts:
+
+1. **Keyed Algebraic Depth-3 `TC^0` Family Separating Depth-3 from Depth-2 `TC^0`:**
+   - Defines `keyedDepth3TC0Family k z` (keyed affine inner product `IP_2(x ⊕ k_x, y ⊕ k_y)`)
+     and explicit depth-`≤ 3`, linear-size (`≤ 2 * m + 2`), unit-weight (`maxAbsWeight ≤ 1`)
      `TC0Circuit`s `keyedDepth3Circuit m k`.
    - Proves exactness (`keyedDepth3Circuit_spec`), injectivity across all `2 ^ (2 * n)` keys
      (`keyedDepth3TC0Family_key_inj`), recovery of `IP_2` at the zero/identity key
      (`keyedDepth3TC0Family_recovers_ip2`), and exponential depth-2 `MAJ ∘ LTF` lower bounds
-     for **every** key `k` (`keyedDepth3Family_beats_depth2_tc0`), yielding the strict separation
+     for every key `k` (`keyedDepth3Family_beats_depth2_tc0`), yielding the strict separation
      `InDepth3TC0 (keyedDepth3TC0Family []) ∧ ¬ InDepth2PolyWeightTC0 (keyedDepth3TC0Family [])`
-     (`depth3_tc0_separates_from_depth2_polyweight_tc0`), 100% `[propext, Quot.sound]`.
-2. **`G10b` — Sharp Depth-3 `TC^0` Razborov–Rudich Natural-Proofs Barrier:**
+     (`depth3_tc0_separates_from_depth2_polyweight_tc0`), completely `Classical.choice`-free.
+2. **Sharp Depth-3 `TC^0` Razborov–Rudich Natural-Proofs Barrier:**
    - Compiles arbitrary wire-bounded `TC0Circuit`s into pure `OracleCircuit.Circuit`s
-     (`tc0ToOracleCircuit`) with polynomial encoded bit-size (`inTC0_wires_implies_inPPoly`),
+     (`tc0ToOracleCircuit`) with polynomial encoded bit-size (`inTC0Wires_implies_inPPoly`),
      wiring `TC0Depth3PRF` directly into `NaturalProofsBarrier.PRFEnsemble`.
    - Proves `no_natural_proof_against_depth3_tc0_under_prf` (plus the choice-free
      `IsEasy` / `NonUniformPRFSecure` barrier `no_natural_proof_against_depth3_tc0_choice_free`),
-     showing that under `TC0Depth3PRF`, NO `ConstructiveProperty` + `LargeDensity` property can
-     prove lower bounds against depth-3 `TC^0` (nor against `TC^0`, `NC^1`, or `P/poly`).
-3. **`G10c` — Two Constructive Non-Natural Evasions of `G10b` (100% `[propext, Quot.sound]`):**
-   - *Evasion 1 (Anti-Large Hard Slice):* Defines `firstHardDepth3TC0Prop` via self-delimiting
+     showing that under `TC0Depth3PRF`, no `ConstructiveProperty` + `LargeDensity` property
+     can prove lower bounds against depth-3 `TC^0` (nor against `TC^0`, `NC^1`, or `P/poly`).
+3. **Two Constructive Non-Natural Evasions (`Classical.choice`-free):**
+   - *Anti-Large Hard Slice:* Defines `firstHardDepth3TC0Prop` via self-delimiting
      `encodeTC0` / `parseTC0` over `wordsUpTo S`, proving
      `firstHardDepth3TC0Prop_useful_against_depth3_tc0` and `firstHardDepth3TC0Prop_anti_large`
      (`uniformHits = 1`, violating `LargeDensity` for every `invDenom < 2 ^ (2 ^ m)`).
-   - *Evasion 2 (Syntactic / Non-Extensional Evasion):* Formalizes `ExtensionalCircuitProperty`
+   - *Syntactic / Non-Extensional Evasion:* Formalizes `ExtensionalCircuitProperty`
      (factoring constructively through `TruthTableProperty` via `truthTableTC0Circuit`) vs.
      `SyntacticCircuitProperty`, proving `syntactic_property_violates_extensionality` across
-     `TC0Circuit`, `SymPlusCircuit` (`Trunk E`), and `OracleCircuit.Circuit` (`Trunks A/F`).
-   - Bundles `G10a`–`G10c` in `g10_chokepoint2b_depth3_tc0_barrier_and_evasion`.
+     `TC0Circuit`, `SymPlusCircuit`, and `OracleCircuit.Circuit`.
+   - Bundles all three parts in `g10_chokepoint2b_depth3_tc0_barrier_and_evasion`.
 -/
 
 namespace PNP.Depth3TC0AndPRFFrontier
@@ -42,6 +43,7 @@ open PNP.ConstructiveKarpLipton PNP.NaturalProofsBarrier
 open PNP.AC0ParityLowerBound PNP.ThresholdAndNaturalProofsFrontier
 open PNP.WilliamsACC0Bridge
 
+/-- Alias for binary words (`List Bool`) used throughout the `TC^0` and PRF definitions. -/
 abbrev Word := PNP.OracleCircuit.Word
 
 /-! ## Section 1: Pure `Nat`/`Int` & `TC0Circuit` Infrastructure Helpers -/
@@ -60,6 +62,7 @@ def tc0WireCount (C : TC0Circuit) : Nat :=
 def tc0Table (n : Nat) (C : TC0Circuit) : Word :=
   (wordsOfLen n).map C.eval
 
+/-- The `n`-variable truth table `tc0Table n C` has length `2 ^ n`. -/
 @[simp] theorem tc0Table_length (n : Nat) (C : TC0Circuit) :
     (tc0Table n C).length = 2 ^ n := by
   simp only [tc0Table, List.length_map, wordsOfLen_length]
@@ -101,6 +104,7 @@ private theorem wireCount_shift (gs : List TC0GateOp) (init : Nat) :
       rw [ih (init + 1 + tc0GateFanIn g), ih (1 + tc0GateFanIn g)]
       omega
 
+/-- Every gate contributes at least `1` to `tc0WireCount`, so `C.gates.length ≤ tc0WireCount C`. -/
 theorem gates_length_le_wireCount (C : TC0Circuit) : C.gates.length ≤ tc0WireCount C := by
   unfold tc0WireCount
   rcases C with ⟨vc, gs, out⟩
@@ -111,6 +115,7 @@ theorem gates_length_le_wireCount (C : TC0Circuit) : C.gates.length ≤ tc0WireC
       simp only [List.foldl_cons, Nat.zero_add, wireCount_shift gs (1 + tc0GateFanIn g), List.length_cons]
       omega
 
+/-- The fan-in of any gate `g` in `C.gates` is bounded above by the total wire count `tc0WireCount C`. -/
 theorem fanIn_le_wireCount {C : TC0Circuit} {g : TC0GateOp} (hg : g ∈ C.gates) :
     tc0GateFanIn g ≤ tc0WireCount C := by
   unfold tc0WireCount
@@ -381,6 +386,7 @@ def InDepth2PolyWeightTC0 (L : Word → Bool) : Prop :=
     (∀ n : Nat, (C n).gates.length ≤ A * (n + 2) ^ k) ∧
     (∀ n : Nat, ∀ x ∈ wordsOfLen n, ∀ y ∈ wordsOfLen n, (C n).eval (x ++ y) = L (x ++ y))
 
+/-- Every language in `InDepth3TC0` lies in constant-depth `InTC0` (with depth parameter `d = 3`). -/
 theorem inDepth3TC0_implies_inTC0 {L : Word → Bool} (h : InDepth3TC0 L) : InTC0 L :=
   let ⟨A, k, C, hwf, hvc, hd, hsz, _, hw, hev⟩ := h
   ⟨3, A, k, C, hwf, hvc, hd, hsz, hw, hev⟩
@@ -465,6 +471,7 @@ private theorem keyedPairGate_spec (n : Nat) (k : Word) (i : Nat) :
       rcases hw with rfl | rfl <;> decide),
       (fun a b => by cases a <;> cases b <;> rfl)⟩
 
+/-- For every input width `m` and key `k`, the explicit depth-3 circuit `keyedDepth3Circuit m k` is well-formed. -/
 theorem keyedDepth3Circuit_wellFormed (m : Nat) (k : Word) :
     (keyedDepth3Circuit m k).WellFormed := by
   let n := m / 2
@@ -516,6 +523,7 @@ theorem keyedDepth3Circuit_wellFormed (m : Nat) (k : Word) :
           List.mem_map, List.mem_range, decide_eq_true_eq]
         rintro _ ⟨_, _, rfl⟩; omega
 
+/-- The circuit `keyedDepth3Circuit m k` has threshold depth at most `3`. -/
 theorem keyedDepth3Circuit_depth_le (m : Nat) (k : Word) :
     (keyedDepth3Circuit m k).depth ≤ 3 := by
   let n := m / 2
@@ -552,6 +560,7 @@ theorem keyedDepth3Circuit_depth_le (m : Nat) (k : Word) :
     · exact Nat.le_trans (hpre_ds x hm) (by decide)
     · exact hrest_le x hm
 
+/-- The circuit `keyedDepth3Circuit m k` has at most `2 * m + 2` gates. -/
 theorem keyedDepth3Circuit_size_le (m : Nat) (k : Word) :
     (keyedDepth3Circuit m k).gates.length ≤ 2 * m + 2 := by
   simp only [keyedDepth3Circuit, List.length_append, List.length_map, List.length_range,
@@ -570,6 +579,7 @@ private theorem foldl_wireCount_le_bound (gs : List TC0GateOp) (B : Nat)
       have hgs := ih fun g' hg' => hB g' (List.mem_cons_of_mem g hg')
       omega
 
+/-- The total wire count of `keyedDepth3Circuit m k` is at most `(m + 2) ^ 2`. -/
 theorem keyedDepth3Circuit_wireCount_le (m : Nat) (k : Word) :
     tc0WireCount (keyedDepth3Circuit m k) ≤ (m + 2) ^ 2 := by
   unfold tc0WireCount
@@ -644,6 +654,7 @@ theorem keyedDepth3Circuit_wireCount_le (m : Nat) (k : Word) :
   generalize m * m / 4 = q4 at hhalf hq
   clear * - h1 h2 h3 h4 hmul hhalf hdiv2 hq hdiv22; omega
 
+/-- Every linear-threshold weight in `keyedDepth3Circuit m k` has absolute value at most `1`. -/
 theorem keyedDepth3Circuit_maxAbsWeight_le (m : Nat) (k : Word) :
     (keyedDepth3Circuit m k).maxAbsWeight ≤ 1 := by
   apply tc0MaxAbsWeight_le_one
@@ -931,12 +942,14 @@ def flipLTFGate {m : Nat} (mask : Fin m → Bool) (g : LTFGate m) : LTFGate m wh
   weights := fun i => if mask i then -g.weights i else g.weights i
   threshold := g.threshold - intSum (List.finRange m) (fun i => if mask i then g.weights i else 0)
 
+/-- Absorbing an input XOR mask into `g` via `flipLTFGate` preserves the total `L¹` weight sum `weightSum`. -/
 theorem flipLTFGate_weightSum {m : Nat} (mask : Fin m → Bool) (g : LTFGate m) :
     (flipLTFGate mask g).weightSum = g.weightSum := by
   unfold LTFGate.weightSum flipLTFGate
   apply natSum_congr; intro i _
   cases h : mask i <;> simp only [h, Bool.false_eq_true, ↓reduceIte, Int.natAbs_neg]
 
+/-- Evaluating `flipLTFGate mask g` on `x` equals evaluating `g` on the masked input `x ⊕ mask`. -/
 theorem flipLTFGate_eval {m : Nat} (mask : Fin m → Bool) (g : LTFGate m) (x : Fin m → Bool) :
     (flipLTFGate mask g).eval x = g.eval (fun i => xor (x i) (mask i)) := by
   unfold LTFGate.eval LTFGate.weightedSum flipLTFGate
@@ -966,6 +979,7 @@ private theorem filter_length_map_eq {α : Type} (l : List α) (f : α → α) (
       cases q a <;> simp only [Bool.false_eq_true, ↓reduceIte, List.length_cons,
         ih fun b hb => hpq b (List.mem_cons_of_mem a hb)]
 
+/-- Evaluating `flipDepth2Circuit mask C` on word `w` equals evaluating `C` on `w` XORed coordinatewise with `mask`. -/
 theorem flipDepth2Circuit_eval {m : Nat} (mask : Fin m → Bool) (C : Depth2MAJLTFCircuit m)
     (w : Word) :
     (flipDepth2Circuit mask C).eval w =
@@ -1286,6 +1300,7 @@ def posBitWidth (n : Nat) : Nat :=
   if _h : n = 0 then 0 else posBitWidth (n / 2) + 1
 decreasing_by omega
 
+/-- Every natural number `n` is strictly less than `2 ^ posBitWidth n`. -/
 theorem lt_two_pow_posBitWidth (n : Nat) : n < 2 ^ posBitWidth n := by
   induction n using Nat.strong_induction_on with
   | h n ih =>
@@ -1297,6 +1312,7 @@ theorem lt_two_pow_posBitWidth (n : Nat) : n < 2 ^ posBitWidth n := by
         rw [Nat.pow_succ, Nat.mul_two]
         omega
 
+/-- Minimality of `posBitWidth`: whenever `n < 2 ^ b`, we have `posBitWidth n ≤ b`. -/
 theorem posBitWidth_le_of_lt_two_pow : ∀ {n b : Nat}, n < 2 ^ b → posBitWidth n ≤ b
   | n, 0, h => by
       have hn : n = 0 := by omega
@@ -1312,6 +1328,7 @@ theorem posBitWidth_le_of_lt_two_pow : ∀ {n b : Nat}, n < 2 ^ b → posBitWidt
           omega
         exact Nat.succ_le_succ (posBitWidth_le_of_lt_two_pow hdiv)
 
+/-- Binary bit-width `posBitWidth` is monotone in its argument. -/
 theorem posBitWidth_mono : ∀ {a b : Nat}, a ≤ b → posBitWidth a ≤ posBitWidth b
   | a, b, h => by
       induction b using Nat.strong_induction_on generalizing a with
@@ -1328,6 +1345,7 @@ theorem posBitWidth_mono : ∀ {a b : Nat}, a ≤ b → posBitWidth a ≤ posBit
             rw [hb_eq]
             exact Nat.succ_le_succ (ih (b / 2) (by omega) (a / 2) (by omega))
 
+/-- For every `n : Nat`, `posBitWidth n ≤ n`. -/
 theorem posBitWidth_le_self (n : Nat) : posBitWidth n ≤ n :=
   posBitWidth_le_of_lt_two_pow (lt_two_pow_self n)
 
@@ -2911,6 +2929,7 @@ def tc0CompiledBitBound (n M W : Nat) : Nat :=
   let G := tc0CompiledGateBound M W
   n + 1 + 2 * (G + 1) + G * (n + 2 * G + 5)
 
+/-- The compiled Boolean gate-count bound `tc0CompiledGateBound` is monotone in both wire count and weight bound. -/
 theorem tc0CompiledGateBound_mono {M₁ M₂ W₁ W₂ : Nat} (hM : M₁ ≤ M₂) (hW : W₁ ≤ W₂) :
     tc0CompiledGateBound M₁ W₁ ≤ tc0CompiledGateBound M₂ W₂ := by
   unfold tc0CompiledGateBound
@@ -2920,6 +2939,7 @@ theorem tc0CompiledGateBound_mono {M₁ M₂ W₁ W₂ : Nat} (hM : M₁ ≤ M�
     omega
   exact Nat.add_le_add_left (Nat.mul_le_mul hM (Nat.add_le_add_right (Nat.mul_le_mul_left 22 hB) 1)) 2
 
+/-- The compiled `OracleCircuit` bit-size bound `tc0CompiledBitBound` is monotone in input width, wire count, and weight bound. -/
 theorem tc0CompiledBitBound_mono {n₁ n₂ M₁ M₂ W₁ W₂ : Nat}
     (hn : n₁ ≤ n₂) (hM : M₁ ≤ M₂) (hW : W₁ ≤ W₂) :
     tc0CompiledBitBound n₁ M₁ W₁ ≤ tc0CompiledBitBound n₂ M₂ W₂ := by
@@ -2930,6 +2950,7 @@ theorem tc0CompiledBitBound_mono {n₁ n₂ M₁ M₂ W₁ W₂ : Nat}
     n₂ + 2 * tc0CompiledGateBound M₂ W₂ + 5)
   omega
 
+/-- Compilation correctness for `tc0ToOracleCircuit`: preserves well-formedness, `varCount`, and semantics on all inputs, with encoded bit-length bounded by `tc0CompiledBitBound`. -/
 theorem tc0ToOracleCircuit_spec (C : TC0Circuit) (hC : C.WellFormed) :
     (tc0ToOracleCircuit C).WellFormed ∧
     (tc0ToOracleCircuit C).varCount = C.varCount ∧
@@ -2979,6 +3000,7 @@ theorem tc0ToOracleCircuit_spec (C : TC0Circuit) (hC : C.WellFormed) :
   have hinit_t : OracleCircuit.lookup (OracleCircuit.evalGates emptyOracle x initGs []) 1 = true := rfl
   exact hagree x hinit_f hinit_t C.output hC.1
 
+/-- The `n`-variable truth table of the compiled Boolean circuit `tc0ToOracleCircuit C` equals `tc0Table n C`. -/
 theorem tc0ToOracleCircuit_circuitTable (n : Nat) (C : TC0Circuit) (hC : C.WellFormed) :
     circuitTable n (tc0ToOracleCircuit C) = tc0Table n C := by
   unfold circuitTable tc0Table
@@ -3010,6 +3032,7 @@ private theorem encodeTC0_poly_combine (n M A A2 A3 Q : Nat)
     Nat.add_mul, Nat.add_mul, Nat.add_mul, Nat.mul_assoc 18 A Q, Nat.mul_assoc 2 A2 Q]
   omega
 
+/-- Upper-bounds `tc0CompiledBitBound` at polynomial wire/weight parameter `A * (n + 2) ^ k` by the closed-form polynomial `tc0CompiledPolyBound A k n`. -/
 theorem tc0CompiledBitBound_le_poly (A k n : Nat) :
     tc0CompiledBitBound n (A * (n + 2) ^ k) (A * (n + 2) ^ k) ≤ tc0CompiledPolyBound A k n := by
   let M := A * (n + 2) ^ k
@@ -3080,6 +3103,7 @@ def InTC0Wires (L : Word → Bool) : Prop :=
     (∀ n, (C n).maxAbsWeight ≤ A * (n + 2) ^ k) ∧
     (∀ n, ∀ x ∈ wordsOfLen n, (C n).eval x = L x)
 
+/-- Every language computable by polynomial-wire, polynomial-weight `TC^0` circuits (`InTC0Wires`) belongs to `InPPoly`. -/
 theorem inTC0Wires_implies_inPPoly {L : Word → Bool} (h : InTC0Wires L) : InPPoly L := by
   obtain ⟨_, A, k, C, hwf, hvc, _, _, hwire, hwt, hev⟩ := h
   let cB := 2 * A + 2 * k + 4
@@ -3107,6 +3131,7 @@ theorem inTC0Wires_implies_inPPoly {L : Word → Bool} (h : InTC0Wires L) : InPP
     rw [hev' z]
     exact hev n z ((mem_wordsOfLen_iff n z).mpr hz)
 
+/-- Every language in `InDepth3TC0` belongs to `InPPoly`. -/
 theorem inDepth3TC0_implies_inPPoly {L : Word → Bool} (h : InDepth3TC0 L) : InPPoly L :=
   let ⟨A, k, C, hwf, hvc, hd, hsz, hwire, hw, hev⟩ := h
   inTC0Wires_implies_inPPoly ⟨3, A, k, C, hwf, hvc, hd, hsz, hwire, hw, hev⟩
@@ -3126,12 +3151,14 @@ def UsefulAgainstTC0 (P : TruthTableProperty) (d A k : Nat) : Prop :=
 def UsefulAgainstDepth3TC0 (P : TruthTableProperty) (A k : Nat) : Prop :=
   UsefulAgainstTC0 P 3 A k
 
+/-- Usefulness against depth-`d₂` `TC^0` implies usefulness against any smaller depth `d₁ ≤ d₂`. -/
 theorem usefulAgainstTC0_anti_mono_depth {P : TruthTableProperty} {d₁ d₂ A k : Nat}
     (hd : d₁ ≤ d₂) (h : UsefulAgainstTC0 P d₂ A k) : UsefulAgainstTC0 P d₁ A k :=
   let ⟨n₀, hn₀⟩ := h
   ⟨n₀, fun n hn C hwf hvc hdc hsz hwire hwt =>
     hn₀ n hn C hwf hvc (Nat.le_trans hdc hd) hsz hwire hwt⟩
 
+/-- Any property useful against general Boolean circuits of bit-size `S n ≥ tc0CompiledPolyBound A k n` is useful against depth-3 `TC^0` at `(A, k)`. -/
 theorem usefulAgainstBitSize_implies_usefulAgainstDepth3TC0 {P : TruthTableProperty}
     {S : Nat → Nat} {A k : Nat}
     (hS : ∀ n : Nat, tc0CompiledPolyBound A k n ≤ S n)
@@ -3160,6 +3187,7 @@ def tc0PRFToPRFEnsemble {A k : Nat} (F : TC0PRFEnsemble 3 A k)
     have hm := tc0CompiledBitBound_mono (Nat.le_of_eq (F.varCount_eq n s)) (hWire n s) (F.maxAbsWeight_le n s)
     exact Nat.le_trans hs (Nat.le_trans hm (tc0CompiledBitBound_le_poly A k n))
 
+/-- A property useful against depth-3 `TC^0` hits zero outputs (`prfHits = 0`) of any compiled depth-3 `TC^0` PRF ensemble from its usefulness threshold onward. -/
 theorem tc0PRFToPRFEnsemble_prfHits_eq_zero {A k : Nat} (F : TC0PRFEnsemble 3 A k)
     (hWire : ∀ (n : Nat) (s : Fin (F.seedCount n)), tc0WireCount (F.fn n s) ≤ A * (n + 2) ^ k)
     {P : TruthTableProperty} (hUse : UsefulAgainstDepth3TC0 P A k) :
@@ -3191,6 +3219,7 @@ theorem tc0PRFToPRFEnsemble_prfHits_eq_zero {A k : Nat} (F : TC0PRFEnsemble 3 A 
   rw [hnil]
   rfl
 
+/-- Any truth-table property that is both useful against depth-3 `TC^0` and large distinguishes every depth-3 `TC^0` PRF ensemble with inverse advantage `invDenom`. -/
 theorem usefulDepth3_and_large_distinguishes_prf {A k : Nat} (F : TC0PRFEnsemble 3 A k)
     (hWire : ∀ (n : Nat) (s : Fin (F.seedCount n)), tc0WireCount (F.fn n s) ≤ A * (n + 2) ^ k)
     {P : TruthTableProperty} {invDenom : Nat → Nat}
@@ -3341,6 +3370,7 @@ def keyedDepth3TC0PRFEnsemble : TC0PRFEnsemble 3 6 2 where
     have hp : 1 ≤ (n + 2) ^ 2 := Nat.one_le_pow 2 (n + 2) (by omega)
     omega
 
+/-- Every circuit in `keyedDepth3TC0PRFEnsemble` has wire count at most `6 * (n + 2) ^ 2`. -/
 theorem keyedDepth3TC0PRFEnsemble_wireCount_le (n : Nat) (s : Fin (keyedDepth3TC0PRFEnsemble.seedCount n)) :
     tc0WireCount (keyedDepth3TC0PRFEnsemble.fn n s) ≤ 6 * (n + 2) ^ 2 := by
   have h := keyedDepth3Circuit_wireCount_le n (keyedSeedWord n s)
@@ -3608,6 +3638,7 @@ def parseTC0 (xs : Word) : Option TC0Circuit := do
   let (out, rest) ← OracleCircuit.parseUnary t3
   if rest.isEmpty then some ⟨vc, gs, out⟩ else none
 
+/-- Round-trip law: `parseTC0` recovers every `TC0Circuit` verbatim from its self-delimiting bit encoding `encodeTC0`. -/
 theorem parseTC0_encodeTC0 (C : TC0Circuit) : parseTC0 (encodeTC0 C) = some C := by
   have heq : encodeTC0 C = OracleCircuit.unary C.varCount ++
       (OracleCircuit.unary C.gates.length ++ (encodeTC0Gates C.gates ++ (OracleCircuit.unary C.output ++ []))) := by
@@ -3646,6 +3677,7 @@ attribute [local irreducible] parseInt parseIntList encodeTC0Gate parseTC0Gate
 def tc0IsWellFormed (C : TC0Circuit) : Bool :=
   decide (C.output < C.gates.length) && tc0GatesValidFrom C.varCount 0 C.gates
 
+/-- The computable Boolean checker `tc0IsWellFormed` decides `TC0Circuit.WellFormed`. -/
 theorem tc0IsWellFormed_iff (C : TC0Circuit) : tc0IsWellFormed C = true ↔ C.WellFormed := by
   simp only [tc0IsWellFormed, Bool.and_eq_true, decide_eq_true_eq, tc0GatesValidFrom_iff,
     Nat.zero_add, TC0Circuit.WellFormed]
@@ -3783,6 +3815,7 @@ private theorem tc0EvalGates_clamp_eq (x : Word) (M W : Nat)
       simp only [List.map_cons, tc0EvalGates, List.foldl_cons, hg_eval]
       exact ih (prev ++ [g.eval x prev]) fun srcs ws th hm => hgs srcs ws th (List.mem_cons_of_mem g hm)
 
+/-- Clamping oversized LTF thresholds via `clampTC0` preserves exact circuit evaluation on every input `x`. -/
 theorem clampTC0_eval {C : TC0Circuit} (hC : C.WellFormed) (x : Word) :
     (clampTC0 C).eval x = C.eval x := by
   simp only [TC0Circuit.eval, clampTC0]
@@ -3799,6 +3832,7 @@ theorem clampTC0_eval {C : TC0Circuit} (hC : C.WellFormed) (x : Word) :
     maxAbsWeight_mem_le C.gates 0 srcs ws th hm
   exact ⟨hsw, hfan, hwt⟩
 
+/-- Clamping oversized LTF thresholds via `clampTC0` preserves the full `C.varCount`-variable truth table. -/
 theorem clampTC0_table {C : TC0Circuit} (hC : C.WellFormed) :
     tc0Table C.varCount (clampTC0 C) = tc0Table C.varCount C := by
   simp only [tc0Table]
@@ -3808,6 +3842,7 @@ theorem clampTC0_table {C : TC0Circuit} (hC : C.WellFormed) :
 def depth3CodePolyBound (A k n : Nat) : Nat :=
   (A ^ 3 + 2 * A ^ 2 + 18 * A + 5) * (n + 2) ^ (3 * k + 1)
 
+/-- Any well-formed `n`-variable `TC0Circuit` with size, wire count, and `maxAbsWeight` bounded by `A * (n + 2) ^ k` has clamped encoding length at most `depth3CodePolyBound A k n`. -/
 theorem encodeTC0_clampTC0_poly_le {A k n : Nat} (C : TC0Circuit)
     (hC : C.WellFormed) (hvc : C.varCount = n)
     (hsz : C.gates.length ≤ A * (n + 2) ^ k)
@@ -3943,6 +3978,7 @@ def firstHardDepth3TC0Table (n S : Nat) : Word :=
 def firstHardDepth3TC0Prop (S : Nat → Nat) : TruthTableProperty :=
   fun n T => T == firstHardDepth3TC0Table n (S n)
 
+/-- Specification of `firstHardDepth3TC0Table n S`: it is a length-`2 ^ n` truth table not computed by any well-formed depth-`≤ 3` `TC0Circuit` whose clamped encoding has length `≤ S`. -/
 theorem firstHardDepth3TC0Table_spec {n S : Nat} (hn : S + 1 ≤ 2 ^ n) :
     (firstHardDepth3TC0Table n S).length = 2 ^ n ∧
     firstHardDepth3TC0Table n S ∈ allTruthTables n ∧
@@ -4006,6 +4042,7 @@ private theorem filter_beq_eq_singleton_of_nodup_mem {α : Type} [BEq α] [Lawfu
         simp only [List.filter_cons, beq_false_of_ne hne, Bool.false_eq_true, ↓reduceIte,
           ih hxs_nd hm]
 
+/-- Because `firstHardDepth3TC0Prop S` accepts only the single canonical hard table at length `n`, its `uniformHits` count is exactly `1`. -/
 theorem uniformHits_firstHardDepth3TC0Prop {S : Nat → Nat} {n : Nat} (hn : S n + 1 ≤ 2 ^ n) :
     uniformHits (firstHardDepth3TC0Prop S) n = 1 := by
   unfold uniformHits firstHardDepth3TC0Prop
@@ -4053,6 +4090,7 @@ private theorem mul_lt_two_pow_of_ge_g10c (d : Nat) :
         Nat.pow_succ, Nat.mul_two]
       omega
 
+/-- `firstHardDepth3TC0Prop S` violates `LargeDensity` even against quasipolynomial inverse-density bounds `2 ^ (n ^ d)`. -/
 theorem firstHardDepth3TC0Prop_anti_large_quasipoly (S : Nat → Nat)
     (hS : ∃ n₀ : Nat, ∀ n ≥ n₀, S n + 1 ≤ 2 ^ n) (d : Nat) :
     ¬ LargeDensity (firstHardDepth3TC0Prop S) (fun n => 2 ^ (n ^ d)) := by
@@ -4072,6 +4110,7 @@ theorem firstHardDepth3TC0Prop_anti_large_quasipoly (S : Nat → Nat)
 def subexpDepth3Size (n : Nat) : Nat :=
   if n = 0 then 0 else 2 ^ (n / 2)
 
+/-- The subexponential encoding-size threshold `subexpDepth3Size n` satisfies `subexpDepth3Size n + 1 ≤ 2 ^ n` for every `n`. -/
 theorem subexpDepth3Size_add_one_le : ∀ n : Nat, subexpDepth3Size n + 1 ≤ 2 ^ n
   | 0 => by decide
   | n + 1 => by
@@ -4121,6 +4160,7 @@ private theorem word_beq_self : ∀ w : Word, (w == w) = true
   | [] => rfl
   | b :: bs => by change (b == b && bs == bs) = true; cases b <;> exact word_beq_self bs
 
+/-- Whenever `S n` eventually lies in `[depth3CodePolyBound A k n, 2 ^ n - 1]`, `firstHardDepth3TC0Prop S` is both non-empty and useful against depth-3 `TC^0` at `(A, k)`. -/
 theorem firstHardDepth3TC0Prop_useful_of_dominates (S : Nat → Nat) (A k : Nat)
     (hS : ∃ n₀ : Nat, ∀ n ≥ n₀, S n + 1 ≤ 2 ^ n ∧ depth3CodePolyBound A k n ≤ S n) :
     UsefulAgainstDepth3TC0 (firstHardDepth3TC0Prop S) A k ∧
@@ -4215,18 +4255,21 @@ def SyntacticSymPlusProperty (P : ∀ n : Nat, WilliamsACC0Bridge.SymPlusCircuit
   ∃ (n : Nat) (C₁ C₂ : WilliamsACC0Bridge.SymPlusCircuit n),
     (∀ x : Word, x.length = n → C₁.evalWord x = C₂.evalWord x) ∧ P n C₁ ∧ ¬ P n C₂
 
+/-- No `SyntacticTC0Property` (one distinguishing two semantically equivalent `TC0Circuit`s) can be extensional. -/
 theorem syntacticTC0_not_extensional {P : Nat → TC0Circuit → Prop}
     (hSyn : SyntacticTC0Property P) : ¬ ExtensionalTC0Property P := by
   intro hExt
   obtain ⟨n, C₁, C₂, hw1, hw2, hv1, hv2, htab, h1, h2⟩ := hSyn
   exact h2 ((hExt n C₁ C₂ hw1 hw2 hv1 hv2 htab).mp h1)
 
+/-- No `SyntacticCircuitProperty` (one distinguishing two semantically equivalent Boolean circuits) can be extensional. -/
 theorem syntacticCircuit_not_extensional {P : Nat → OracleCircuit.Circuit → Prop}
     (hSyn : SyntacticCircuitProperty P) : ¬ ExtensionalCircuitProperty P := by
   intro hExt
   obtain ⟨n, C₁, C₂, hw1, hw2, hv1, hv2, htab, h1, h2⟩ := hSyn
   exact h2 ((hExt n C₁ C₂ hw1 hw2 hv1 hv2 htab).mp h1)
 
+/-- No `SyntacticSymPlusProperty` (one distinguishing two semantically equivalent `SymPlusCircuit`s) can be extensional. -/
 theorem syntacticSymPlus_not_extensional
     {P : ∀ n : Nat, WilliamsACC0Bridge.SymPlusCircuit n → Prop}
     (hSyn : SyntacticSymPlusProperty P) : ¬ ExtensionalSymPlusProperty P := by
@@ -4256,12 +4299,14 @@ def truthTableTC0Circuit (m : Nat) (T : Word) : TC0Circuit :=
         (List.replicate bot.length (1 : Int)) 1]
       output := m + bot.length }
 
+/-- The canonical depth-3 DNF `TC0Circuit` synthesized for truth table `T` has `varCount = m`. -/
 theorem truthTableTC0Circuit_varCount (m : Nat) (T : Word) :
     (truthTableTC0Circuit m T).varCount = m := by
   unfold truthTableTC0Circuit
   dsimp only
   split_ifs <;> rfl
 
+/-- The canonical depth-3 `TC0Circuit` `truthTableTC0Circuit m T` is always well-formed. -/
 theorem truthTableTC0Circuit_wellFormed (m : Nat) (T : Word) :
     (truthTableTC0Circuit m T).WellFormed := by
   unfold truthTableTC0Circuit
@@ -4408,6 +4453,7 @@ private theorem tc0Depths_length_eq : ∀ gs : List TC0GateOp, (tc0Depths gs).le
       rw [tc0Depths_append_eq]
       simp only [List.foldl_cons, List.foldl_nil, List.length_append, List.length_singleton, ihy]
 
+/-- The canonical truth-table circuit `truthTableTC0Circuit m T` has threshold depth at most `3`. -/
 theorem truthTableTC0Circuit_depth_le (m : Nat) (T : Word) :
     (truthTableTC0Circuit m T).depth ≤ 3 := by
   unfold truthTableTC0Circuit TC0Circuit.depth
@@ -4595,6 +4641,7 @@ private theorem map_decide_mem_accepted_eq (ws : List Word) (T : Word)
               have hne : x ≠ w := fun h => hw_not (h ▸ hx)
               exact Bool.eq_iff_iff.mpr (by rw [decide_eq_true_eq, decide_eq_true_eq, List.mem_cons, or_iff_right hne])
 
+/-- For every length-`2 ^ m` truth table `T`, `truthTableTC0Circuit m T` computes `T` exactly. -/
 theorem truthTableTC0Circuit_table {m : Nat} {T : Word} (hT : T.length = 2 ^ m) :
     tc0Table m (truthTableTC0Circuit m T) = T := by
   have heval : ∀ x ∈ wordsOfLen m,
@@ -5004,9 +5051,9 @@ theorem syntactic_property_violates_extensionality :
   let h := syntactic_circuit_properties_violate_extensionality
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2, compileTableauWord_non_extensional⟩
 
-/-! ## Section 5 (`G10` Chokepoint 2B Bundle): `g10_chokepoint2b_depth3_tc0_barrier_and_evasion` -/
+/-! ## Section 5: Combined Depth-3 `TC^0` Barrier & Non-Natural Evasion Bundle -/
 
-/-- **Master Level-10 Theorem (`G10`, Chokepoint 2B — Depth-3 `TC^0` Barrier & Non-Natural Evasions):**
+/-- **Combined Depth-3 `TC^0` Barrier & Non-Natural Evasions (`g10_chokepoint2b_depth3_tc0_barrier_and_evasion`):**
 Unifies `G10a` (keyed depth-3 `TC^0` family beating every bounded-weight depth-2 `TC^0` circuit
 exponentially), `G10b` (sharp Razborov–Rudich natural-proofs barrier firing precisely at depth-3
 `TC^0`), and `G10c` (two constructive `[propext, Quot.sound]` evasions: canonical anti-large hard

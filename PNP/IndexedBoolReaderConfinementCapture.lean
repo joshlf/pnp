@@ -1,8 +1,15 @@
 import PNP.IndexedBoolReaderCapture
 import PNP.IndexedBoolReaderConfinementCore
 
-/-! Both optional-value capture paths consult at most the cell immediately
-right of the moving gap. Every physical step keeps the same explicit span. -/
+/-!
+# Capture-Phase Confinement for the Indexed Boolean Reader
+
+Certifies `Confined` head-position and constant-span bounds for both
+optional-value capture paths of `PNP.IndexedBoolReaderCandidate`: when the
+unary index reaches zero (`index_ended`) and when the input word ends before
+the index is exhausted (`word_ended_at_gap`). Every step inspects at most the
+single cell immediately to the right of the movable blank gap.
+-/
 namespace PNP.IndexedBoolReaderConfinementCapture
 open PNP.BinaryMachine PNP.ClockedSearch PNP.IndexedBoolReaderCandidate
 open PNP.IndexedBoolReaderCore PNP.IndexedBoolReaderLayout
@@ -17,6 +24,9 @@ local macro "coordinates" : tactic => `(tactic|
 
 variable (ar fr tr : Row)
 
+/-- Confined two-step probe from `gap 14`: steps right to inspect `v.head?`
+(blank, `false`, or `true`) and steps back to the gap in the matching
+restoration block `base v.head?` within `[L.length, L.length + j + m + u.length + 3]`. -/
  theorem read_value (j m : Nat) (u v : Word) (L R : List Symbol) :
     Confined (programWithExits ar fr tr) L.length (L.length+j+m+u.length+3)
       (gap 14 j m u v L R) 2 (gap (base v.head?) j m u v L R) := by
@@ -40,6 +50,9 @@ variable (ar fr tr : Row)
     (by dsimp [l]; coordinates) (by dsimp [l]; coordinates) (by coordinates)
   exact s₁.trans s₂
 
+/-- Confined index-exhausted capture: when `m = 0`, scans across `zeros j` and
+`u`, probes `v.head?`, and enters `base v.head?` in `j + u.length + 3` steps
+inside `[L.length, L.length + j + u.length + 3]`. -/
  theorem index_ended (j : Nat) (u v : Word) (L R : List Symbol) :
     Confined (programWithExits ar fr tr) L.length (L.length+j+u.length+3)
       (checkpoint j 0 u v L R) (j+u.length+3) (gap (base v.head?) j 0 u v L R) := by
@@ -73,6 +86,9 @@ variable (ar fr tr : Row)
     List.append_nil,cursor,List.head?_cons,List.tail_cons,Option.getD_some,List.length_map,
     r,l,Nat.add_zero,show j+(1+(u.length+2))=j+u.length+3 by omega] using h
 
+/-- Confined word-exhausted capture at `gap 3`: probes the right delimiter blank
+when `v = []` and steps back into the absence-restoration block `base none` in
+`2` steps within `[L.length, L.length + j + m + u.length + 3]`. -/
  theorem word_ended_at_gap (j m : Nat) (u : Word) (L R : List Symbol) :
     Confined (programWithExits ar fr tr) L.length (L.length+j+m+u.length+3)
       (gap 3 j m u [] L R) 2 (gap (base none) j m u [] L R) := by

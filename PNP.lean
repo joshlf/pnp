@@ -37,6 +37,7 @@ import PNP.ArithmeticSquareRows
 import PNP.ArithmeticTapeValidity
 import PNP.ArithmeticTapeWords
 import PNP.ArithmeticTranslation
+import PNP.AvoidAndIntuitionisticBounds
 import PNP.BinaryAssignmentEnumeration
 import PNP.BinaryBlock
 import PNP.BinaryBooleanize
@@ -124,6 +125,7 @@ import PNP.BinaryUnionBounds
 import PNP.BinaryUnionDecider
 import PNP.BinaryUnionRelocation
 import PNP.BinaryUnpairDriver
+import PNP.BitLengthTFNPBridge
 import PNP.BoundedAcceptance
 import PNP.BoundedDecidability
 import PNP.BoundedDepthFregeAndInterpolation
@@ -146,6 +148,7 @@ import PNP.CodedTableMachine
 import PNP.ComprehensionReduction
 import PNP.ComputablePeanoProof
 import PNP.ComputableTableCompiler
+import PNP.ConcreteBoundedArithSNARG
 import PNP.ConsistencySwitch
 import PNP.ConstructiveKarpLipton
 import PNP.ConstructivePrenex
@@ -166,6 +169,7 @@ import PNP.EasyWitnessWilliamsBridge
 import PNP.EffectiveWitnessSearch
 import PNP.EqualityTransport
 import PNP.ExistentialClockErasure
+import PNP.ExplicitDisperserLinearBounds
 import PNP.ExponentialDomination
 import PNP.ExtendedFregeTFNPWitnessing
 import PNP.ExternalInitializerBlocks
@@ -286,6 +290,7 @@ import PNP.OracleRawProgramLimit
 import PNP.OracleTapeMachine
 import PNP.OracleTapePrimitive
 import PNP.OracleTrigger
+import PNP.PV1BoundedArithmetic
 import PNP.ParallelKtAndWeakProofBarrier
 import PNP.PatternLanguage
 import PNP.Pi2AdviceVsSigma2Uniform
@@ -334,3 +339,57 @@ import PNP.WitnessBoundedTrigger
 import PNP.Witnesses
 import PNP.WordCertificates
 import PNP.WordNormalization
+
+/-!
+# `PNP` — Root Library Index
+
+This root module re-exports every proof module in the `PNP` Lean 4 library
+(excluding the auto-generated axiom-audit driver `PNP.AxiomAudit` and its
+meta-level helper `PNP.AuditSupport`). Importing `PNP` therefore ensures that
+`lake build` type-checks the entire library under strict compilation settings
+(`warningAsError = true` in `lakefile.toml`).
+
+## Major Subsystems
+
+1. **Formal First-Order Arithmetic (`PA` / `HA`) & Constructive Proof Theory:**
+   Explicit Heyting Arithmetic (`StandardRoot`, `HeytingKleeneSlash`),
+   Gödel–Gentzen negative translation and bounded erasure (`BoundedErasure`,
+   `BoundedTranslation`, `ExistentialClockErasure`), computable proof-code
+   validators and witness extractors (`ComputablePeanoProof`, `ReifiedPartrec`,
+   `NumericValidatorCode`, `ExtractorNumeral`, `NumericHeytingTranslation`,
+   `KreiselNCI`), and bounded-arithmetic independence (`ProbabilisticBoundedArithmeticAPX1`,
+   `HeytingRefutationLattice`).
+2. **Concrete Step-Counted Turing Machines & Verified Compilers:**
+   One-tape three-symbol Turing machines (`BinaryMachine`), composable
+   relocatable blocks (`BinaryBlock`, `RegisterMachineBlock`, `MinskyPartrec`),
+   universal bounded-acceptance simulation and restoring framed calls
+   (`MovingPacketSimulator`, `BinaryExternalDecider`, `BinaryFramedCall`,
+   `IndexedBoolReader`), and compiled SAT combiners/searchers
+   (`SATCertificate`, `SATQuestions`, `SATCandidateCombiner`,
+   `SATUniversalSearch`, `SlowProgram`, `SATPerturbation`).
+3. **Relativized Oracles & Same-Oracle `Q1–Q4` Separations:**
+   Charged two-tape oracle machines (`OracleTapeMachine`), validating oracle
+   circuits (`OracleCircuit`, `OracleCircuitVerifier`, `OracleComplexityClasses`,
+   `OraclePhysicalTransducer`), the recursive circuit-closure oracle `B*`
+   (`CircuitClosureOracle`, `CircuitClosureCollapse`, `ArithmeticCircuitClosure`),
+   and the uniform same-oracle counterexample separating `PA ⊢ P^A = NP^A` from
+   relativized `Q1–Q4` and `PA ⊢ A = B*` (`OracleCounterexample`).
+4. **Circuit Lower Bounds, Proof Complexity & Complexity-Theoretic Barriers:**
+   Constructive Karp–Lipton and Kannan hierarchy bounds (`ConstructiveKarpLipton`,
+   `KannanTheorem`, `SymmetricAlternationKannan`, `ObliviousSymmetricKannan`,
+   `SanthanamMA1LowerBound`, `UltimateKarpLiptonOM`), `AC⁰`/`ACC⁰`/`TC⁰` and
+   Williams polynomial-method bridges (`AC0ParityLowerBound`,
+   `WilliamsPolynomialMethod`, `WilliamsACC0Bridge`, `WilliamsTC0AndNonUniformBarrier`,
+   `NearMaxCircuitAndLinearBounds`, `RangeAvoidanceAndNktAsymmetry`),
+   resolution/Frege/extended-Frege proof complexity (`PigeonholeTreeResolution`,
+   `DAGResolutionWidthSize`, `BoundedDepthFregeAndInterpolation`,
+   `OptimalProofSystems`, `ExtendedFregeTFNPWitnessing`,
+   `ParallelKtAndWeakProofBarrier`), and unified barrier syntheses
+   (`NaturalProofsBarrier`, `GrandBarrierSynthesis`, `ChokepointFrontierSynthesis`).
+
+**Trust boundary.** Ordinary `P vs NP` and ordinary-SAT `Q1–Q4` remain open
+mathematical problems; `SATQuestions` formalizes them neutrally together with
+conditional equivalences. Every module imported here is verified by
+`scripts/check.sh` to depend only on Lean's standard axioms
+`{propext, Classical.choice, Quot.sound}` with zero `sorry`s.
+-/

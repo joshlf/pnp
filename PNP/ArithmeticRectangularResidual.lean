@@ -2,7 +2,25 @@ import PNP.ArithmeticTapeWords
 import PNP.ArithmeticRectangularArithmetic
 import PNP.ComprehensionReduction
 
-/-! Definable remaining-input languages for the rectangular-table control states. -/
+/-!
+# Residual Languages for Rectangular Automaton States (`PNP.ArithmeticRectangularResidual`)
+
+This module defines the `IΣ₁`-definable residual (remaining-input) language
+`Residual p v q s` for each control state `q` of the rectangular DFA and proves
+its exact Brzozowski-derivative equations uniformly inside any `IΣ₁` model `V`
+(without external word induction or standard-model transfer):
+
+- `TableData d v` specifies a well-formed activity bit vector and bounded
+  length vector of length `channels d` with entries `≤ height d`.
+- `VectorLanguage d v x` is the union of `testWord i (znth (lengths v) i)` over
+  active channels `i < channels d` whose length entry is `≤ height d` (explicit
+  clipping makes compiler correctness unconditional even on malformed data).
+- `residual_initial` identifies `Residual p v 0 (input x)` with
+  `vectorLanguage p v x` on all raw inputs `x`.
+- `residual_nil` and `residual_cons` prove the end-of-input (`output`) and
+  single-symbol derivative (`advance`) contracts, exported to PA via
+  `pa_residual_contract` and `pa_residual_initial`.
+-/
 namespace PNP.ArithmeticRectangularResidual
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open scoped FFL.FirstOrder.Arithmetic FFL.FirstOrder.Bounding
@@ -11,33 +29,50 @@ open PNP.ArithmeticTapeWords PNP.ArithmeticRectangularRows
 
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
-/-- A table has one activity bit and one bounded length per channel. -/
+/-- Well-formedness predicate for a rectangular table payload `v = ⟪a, n⟫`
+against dimensions `d = ⟪p, H⟫`: `a` is a binary HFS word of length `p`, `n` is
+an HFS sequence of length `p`, and every entry `znth n i` (`i < p`) is at most
+`H`. -/
 def TableData (d v : V) : Prop :=
   Word (activity v) ∧ lh (activity v)=channels d ∧ Seq (lengths v) ∧
   lh (lengths v)=channels d ∧ ∀ i<channels d, znth (lengths v) i≤height d
 
+/-- Arithmetic formula defining `TableData d v`. -/
 def tableDataDef : ArithmeticSemisentence 2 :=
   “d v. ∃ p H a n, !channelsDef p d ∧ !heightDef H d ∧
     !channelsDef a v ∧ !heightDef n v ∧ !wordDef a ∧ !lhDef p a ∧
     :Seq n ∧ !lhDef p n ∧ ∀ i<p, ∃ k, k≤H ∧ !znthDef k n i”
+
+/-- Semantic evaluation of `tableDataDef` in any `IΣ₁` model. -/
 @[simp] theorem tableDataDef_eval (d v : V) :
     tableDataDef.Evalb ![d,v] ↔ TableData d v := by
   simp [tableDataDef,TableData,Semiformula.eval_substs,eq_comm]
 
-/-- The bound is explicit even for malformed data, making compiler correctness
-unconditional. Under TableData every selected entry satisfies it automatically. -/
+/-- Model-level language recognized by rectangular table `(d, v)`: the set of
+`testWord i (znth (lengths v) i)` for active channels `i < channels d` with
+`znth (lengths v) i ≤ height d`. The explicit height bound keeps compiler
+correctness unconditional even on malformed `v` (and is automatic under
+`TableData`). -/
 def VectorLanguage (d v x : V) : Prop := ∃ i<channels d,
   znth (activity v) i=1 ∧ znth (lengths v) i≤height d ∧
     x=testWord i (znth (lengths v) i)
 
+/-- Arithmetic formula defining `VectorLanguage d v x`. -/
 def vectorLanguage : ArithmeticSemisentence 3 :=
   “d v x. ∃ p H a n, !channelsDef p d ∧ !heightDef H d ∧
     !channelsDef a v ∧ !heightDef n v ∧ ∃ i<p, !znthDef 1 a i ∧
       ∃ k, k≤H ∧ !znthDef k n i ∧ !testWordDef x i k”
+
+/-- Semantic evaluation of `vectorLanguage` in any `IΣ₁` model. -/
 @[simp] theorem vectorLanguage_eval (d v x : V) :
     vectorLanguage.Evalb ![d,v,x] ↔ VectorLanguage d v x := by
   simp [vectorLanguage,VectorLanguage,Semiformula.eval_substs,eq_comm]
 
+/-- Remaining cons-coded tape suffix `s` accepted from control state `q`:
+from a prefix state `q < channels p`, `s` must be `2^r 1^(n_{q+r} + 1)` for an
+active bounded channel `q + r < channels p`; from `zeroState p i j`, `s` must
+be `1^(n_i - j)` with `j ≤ n_i ≤ height p` and channel `i` active; from `sink p`
+or above, no suffix is accepted. -/
 def Residual (p v q s : V) : Prop :=
   (q<channels p ∧ ∃ r, q+r<channels p ∧ znth (activity v) (q+r)=1 ∧
     znth (lengths v) (q+r)≤height p ∧
@@ -47,6 +82,7 @@ def Residual (p v q s : V) : Prop :=
     znth (lengths v) ((q-channels p)/(height p+1))≤height p ∧
     s=repeatCons 1 (znth (lengths v) ((q-channels p)/(height p+1))-(q-channels p)%(height p+1)) 0)
 
+/-- `𝚺ᴬ₁` formula defining `Residual d v q s`. -/
 def residualDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “d v q s. ∃ p H a n S, !channelsDef p d ∧ !heightDef H d ∧
     !channelsDef a v ∧ !heightDef n v ∧ !sinkDef S d ∧
@@ -61,11 +97,14 @@ instance residual_defined : 𝚺ᴬ₁-Relation₄[V] Residual via residualDef :
   simp [residualDef,Residual,eq_comm]
 instance residual_definable : 𝚺ᴬ₁-Relation₄[V] Residual := residual_defined.to_definable
 
+/-- Unfolding `Residual` at a prefix state `q < channels p`. -/
 @[simp] theorem residual_prefix (p v q s : V) (hq : q<channels p) : Residual p v q s ↔
     ∃ r, q+r<channels p ∧ znth (activity v) (q+r)=1 ∧
       znth (lengths v) (q+r)≤height p ∧
       s=repeatCons 2 r (repeatCons 1 (znth (lengths v) (q+r)+1) 0) := by
   simp [Residual,hq,not_le.mpr hq]
+
+/-- Unfolding `Residual` at a zero-run state `zeroState p i j`. -/
 @[simp] theorem residual_zero (p v i j s : V) (hi : i<channels p) (hj : j≤height p) :
     Residual p v (zeroState p i j) s ↔ znth (activity v) i=1 ∧
       j≤znth (lengths v) i ∧ znth (lengths v) i≤height p ∧
@@ -73,6 +112,8 @@ instance residual_definable : 𝚺ᴬ₁-Relation₄[V] Residual := residual_def
   have hp : channels p≤zeroState p i j := by simp [zeroState,add_assoc]
   simp [Residual,not_lt.mpr hp,hp,zeroState_lt p i j hi hj,
     zeroState_div p i j hj,zeroState_mod p i j hj]
+
+/-- The sink state accepts no remaining suffix. -/
 @[simp] theorem residual_sink (p v s : V) : ¬Residual p v (sink p) s := by
   simp [Residual,not_lt.mpr (p_le_sink p)]
 
@@ -101,12 +142,16 @@ private theorem cons_one_repeat (p j s : V) (hj : j<p) :
 private theorem cons_two_repeat (n s : V) : (2 : V) ∷ s ≠ repeatCons 1 n 0 := by
   rcases zero_or_succ n with rfl | ⟨n,rfl⟩ <;> simp
 
+/-- Derivative at a prefix state `q < channels p` on input bit `0` (tape symbol
+`1`): transitions to `zeroState p q 0`. -/
 theorem residual_prefix_one (p v q s : V) (hq : q<channels p) :
     Residual p v q (1 ∷ s) ↔ Residual p v (zeroState p q 0) s := by
   rw [residual_prefix p v q _ hq, residual_zero p v q 0 s hq (by simp)]
   simp only [cons_one_pattern]
   simp [hq]
 
+/-- Derivative at a prefix state `q < channels p` on input bit `1` (tape symbol
+`2`): matches `advance p q 1` (either `q + 1` or `sink p`). -/
 theorem residual_prefix_two (p v q s : V) (hq : q<channels p) :
     Residual p v q (2 ∷ s) ↔ Residual p v (advance p q 1) s := by
   rw [advance_prefix p q 1 hq]
@@ -135,6 +180,8 @@ theorem residual_prefix_two (p v q s : V) (hq : q<channels p) :
     apply hnext
     exact lt_of_le_of_lt (by simp) hr
 
+/-- Derivative at a zero-run state `zeroState p i j` on input bit `0` (tape
+symbol `1`): matches `advance p (zeroState p i j) 0`. -/
 theorem residual_zero_one (p v i j s : V) (hi : i<channels p) (hj : j≤height p) :
     Residual p v (zeroState p i j) (1 ∷ s) ↔
       Residual p v (advance p (zeroState p i j) 0) s := by
@@ -156,14 +203,17 @@ theorem residual_zero_one (p v i j s : V) (hi : i<channels p) (hj : j≤height p
     have hnj : znth (lengths v) i≤j := le_trans hnh (not_lt.mp hnext)
     simp [tsub_eq_zero_iff_le.mpr hnj] at hs
 
+/-- Derivative at a zero-run state `zeroState p i j` on input bit `1` (tape
+symbol `2`): rejects on both sides since no `1` may appear inside the trailing
+`0`-run. -/
 theorem residual_zero_two (p v i j s : V) (hi : i<channels p) (hj : j≤height p) :
     Residual p v (zeroState p i j) (2 ∷ s) ↔
       Residual p v (advance p (zeroState p i j) 1) s := by
   rw [advance_zero p i j 1 hi hj]
   simp [residual_zero p v i j _ hi hj, cons_two_repeat]
 
-/-- At the initial label the remaining language is exactly the represented
-vector language on all raw inputs, including malformed input codes. -/
+/-- At the initial state `0`, `Residual p v 0 (input x)` agrees with
+`vectorLanguage p v x` on every raw input code `x` (including malformed codes). -/
 theorem residual_initial (p v x : V) : Residual p v 0 (input x) ↔
     vectorLanguage.Evalb ![p,v,x] := by
   by_cases hp : 0<channels p
@@ -172,10 +222,12 @@ theorem residual_initial (p v x : V) : Residual p v 0 (input x) ↔
   · have hp0 : channels p=0 := le_antisymm (le_of_not_gt hp) (by simp)
     simp [Residual,sink,vectorLanguage_eval,VectorLanguage,hp0]
 
+/-- Semantic evaluation of `residualDef` in any `IΣ₁` model. -/
 @[simp] theorem residualDef_eval (p v q s : V) :
     residualDef.val.Evalb ![p,v,q,s] ↔ Residual p v q s := by simp
 
-/-- At blank input the remaining language agrees with the output bit. -/
+/-- Base case (empty remaining suffix `0`): `Residual p v q 0` holds iff
+`output p v q = 1` for every in-range state `q < count p`. -/
 theorem residual_nil (p v q : V) (hq : q<count p) :
     Residual p v q 0 ↔ output p v q=1 := by
   rcases state_cases p q hq with hp | ⟨i,hi,j,hj,rfl⟩ | rfl
@@ -198,8 +250,9 @@ theorem residual_nil (p v q : V) (hq : q<count p) :
       exact ⟨ha,le_refl _,hj,le_refl _⟩
   · simp
 
-/-- Consuming one binary tape symbol computes exactly the language derivative.
-No external word induction or standard-model transfer is used. -/
+/-- Single-symbol Brzozowski derivative for `Residual`: consuming binary tape
+symbol `b + 1` (`b < 2`) from any state `q < count p` advances control to
+`advance p q b`, proved uniformly in `IΣ₁` without external word induction. -/
 theorem residual_cons (p v q s b : V) (hq : q<count p) (hb : b<2) :
     Residual p v q ((b+1) ∷ s) ↔ Residual p v (advance p q b) s := by
   rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb) with rfl | rfl
@@ -215,7 +268,8 @@ theorem residual_cons (p v q s b : V) (hq : q<count p) (hb : b<2) :
     · exact residual_zero_two p v i j s hi hj
     · simp
 
-/-- The derivative equations are also exported as a literal PA theorem. -/
+/-- PA internalization of both `residual_nil` and `residual_cons` uniformly
+over all model parameters and states `q < count p`. -/
 theorem pa_residual_contract : Peano ⊢ (“∀ p v q Q,
     !countDef.val Q p → q<Q →
     ((!residualDef.val p v q 0 ↔ !outputDef.val 1 p v q) ∧
@@ -234,8 +288,8 @@ theorem pa_residual_contract : Peano ⊢ (“∀ p v q Q,
   rintro b s z d hb rfl rfl
   exact residual_cons p v q s b hq hb
 
-/-- PA identifies the initial residual predicate with the actual arithmetic
-vector language, on every raw input code. -/
+/-- PA internalization of `residual_initial`: at state `0`, `residualDef` on
+`input x` is equivalent to `vectorLanguage p v x` for every raw input `x`. -/
 theorem pa_residual_initial : Peano ⊢ (“∀ p v x s,
     !inputDef.val s x →
     (!residualDef.val p v 0 s ↔ !vectorLanguage p v x)” : ArithmeticSentence) := by

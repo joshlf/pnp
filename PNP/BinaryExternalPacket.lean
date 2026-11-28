@@ -1,8 +1,27 @@
 import PNP.BinaryExternalCalls
 import PNP.BinaryMovingPacketFuelCore
 
-/-! Physical conversion of the allocated unary reservoir and unary exponent
-into the exact dispatcher packet and binary exponential fuel. -/
+/-!
+# Moving-Packet Assembly and Fuel Initialization (`PNP.BinaryExternalPacket`)
+
+This module verifies the packet-assembly phase of
+`ExternalInitializerCandidate.program` from `"packetMark"` to `"packet.done"`,
+converting the allocated unary program `1^e`, unary reservoir `1^(4e+7)`, and
+unary exponent `1^s` (plus two trailing blanks) into the exact moving-simulator
+payload `MovingPacketCandidate.payload e 0 (4 * e + 2) (fuel s)`:
+
+1. `build_data` (`mark_reserve`, `erase_reserve`) temporarily marks the packet
+   delimiter as `false`, converts the nonempty reservoir `1^(h+1)` into `h`
+   blank scratch cells followed by the internal `false` fence, and positions
+   the head at `"fuel.termStart"`.
+2. `fuel_terminator` and `fuel_initialize` append a `false` terminator to `1^s`
+   and invoke `BinaryFuelInitialization.programWithExit` to construct the
+   little-endian binary fuel word `fuel s = 0^s ++ [1]` representing `2^s`.
+3. `finish_packet` writes the final `false` packet fence, returns across the
+   fuel and data fields, and restores the leading temporary `false` marker back
+   to blank `none` at `"packet.done"` (`constructs_general`, `constructs`,
+   `actual_moves`).
+-/
 namespace PNP.BinaryExternalPacket
 open PNP.BinaryMachine PNP.ClockedSearch PNP.ExternalInitializerCandidate
 open PNP.SelectedDispatchCandidate (Block)
@@ -13,8 +32,13 @@ open PNP.BinaryCounter (executes_trans)
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 10000
 
+/-- Unary run of `n` `some true` symbols. -/
 abbrev ones (n : Nat) : List Symbol := List.replicate n (some true)
+
+/-- Unary run of `n` `some false` symbols (reservoir markers). -/
 abbrev zeros (n : Nat) : List Symbol := List.replicate n (some false)
+
+/-- Run of `n` blank (`none`) symbols. -/
 abbrev blanks (n : Nat) : List Symbol := List.replicate n none
 
 private theorem mem_at (i : Nat) (b : Block) (hi : packetBlocks[i]?=some b) : b∈blocks :=
@@ -35,7 +59,8 @@ private theorem erase_mem : row "reserve.erase" (ref "reserve.toFence" 2) (ref "
   mem_at 6 _ rfl
 private theorem eraseL_mem : go "reserve.eraseL" "reserve.erase" 1∈blocks := mem_at 7 _ rfl
 
-/-- Each reservoir cell is physically marked by one write and one move. -/
+/-- Overwrites `n` reservoir `true` cells with `false` markers (write + move
+right per cell) in `2n` steps. -/
 theorem mark_reserve (n : Nat) (L R : List Symbol) :
     Executes (step program) (cursor (addr "reserve.mark") L (ones n++none::R)) (2*n)
       (addr "reserve.mark",zeros n++L,none,R) := by
@@ -55,8 +80,9 @@ theorem mark_reserve (n : Nat) (L R : List Symbol) :
     rw [he] at h
     convert h using 1
 
-/-- The marked prefix is physically erased, while the final false fence is
-retained to the right by the caller. -/
+/-- Erases `n` marked `false` reservoir cells to blanks (`none`) while moving
+left in `2n` steps; the final `false` cell kept to the right serves as the
+internal packet fence. -/
 theorem erase_reserve (n : Nat) (L R : List Symbol) :
     Executes (step program)
       (reverseCursor (addr "reserve.erase") (zeros n++none::L) R) (2*n)
@@ -77,8 +103,9 @@ theorem erase_reserve (n : Nat) (L R : List Symbol) :
     rw [he] at h
     convert h using 1
 
-/-- Convert a nonempty unary reservoir to blanks followed by its final fence.
-The first dispatcher delimiter is temporarily false throughout this phase. -/
+/-- Converts a nonempty unary reservoir `1^(h+1)` into `h` blank scratch cells
+followed by the internal `false` fence, temporarily marking the packet's left
+delimiter as `false`, and reaches `"fuel.termStart"` in `e + 5h + 9` steps. -/
 theorem build_data (e h : Nat) (L R : List Symbol) :
     Executes (step program)
       (addr "packetMark",L,none,ones e++none::(ones (h+1)++none::R))
@@ -133,7 +160,8 @@ theorem build_data (e h : Nat) (L R : List Symbol) :
   convert hh using 1
   omega
 
-/-- Install the unary exponent's false terminator and return to its anchor. -/
+/-- Appends a `false` terminator after the unary exponent `1^s` (consuming one
+blank) and returns to `"fuel.init"` in `2s + 4` steps. -/
 theorem fuel_terminator (s : Nat) (L R : List Symbol) :
     Executes (step program) (addr "fuel.termStart",L,none,ones s++none::none::R)
       (2*s+4)
@@ -176,7 +204,9 @@ theorem fuel_terminator (s : Nat) (L R : List Symbol) :
   convert h using 1
   omega
 
-/-- Invoke the preexisting fuel program, including its installed port jump. -/
+/-- Invokes the installed `BinaryFuelInitialization` subroutine to rewrite
+`1^s ++ [0]` into little-endian `fuel s = 0^s ++ [1]` (`2^s`) and exit to
+`"fuel.append"` in `3s + 5` steps (including its port jump). -/
 theorem fuel_initialize (s : Nat) (L R : List Symbol) :
     Executes (step program)
       (PNP.BinaryFuelInitialization.field (addr "fuel.init") L (List.replicate s true++[false]) R)
@@ -189,8 +219,10 @@ theorem fuel_initialize (s : Nat) (L R : List Symbol) :
   simpa only [PNP.BinarySubroutineComposition.shiftConfig,PNP.BinaryFuelInitialization.field,
     PNP.BinaryFuelInitialization.enter,PNP.BinaryFuelInitialization.done,Nat.add_zero,Nat.add_assoc,fuel] using h
 
-/-- Append the last false fence, then cross the finished fuel and dispatcher
-prefix back to its first delimiter, restoring that temporary false marker. -/
+/-- Writes the trailing `false` packet fence (consuming one blank), scans left
+across the fuel word and valid data region `D` (containing only `none` and
+`some true`), and restores the temporary leading `false` marker back to `none`
+at `"packet.done"` in `D.length + 2s + 10` steps. -/
 theorem finish_packet (D : List Symbol) (hD : ∀ a∈D,a=none ∨ a=some true)
     (s : Nat) (L R : List Symbol) :
     Executes (step program)
@@ -258,8 +290,9 @@ theorem finish_packet (D : List Symbol) (hD : ∀ a∈D,a=none ∨ a=some true)
   convert h using 1
   omega
 
-/-- Complete physical packet construction from a copied program, a nonempty
-reservoir, and the unary exponent. Exactly two further blank cells are consumed. -/
+/-- General packet-construction theorem for arbitrary program code `e`,
+nonempty reservoir `h + 1`, and exponent `s`, consuming two extra blanks in
+exact cost `2e + 6h + 7s + 29`. -/
 theorem constructs_general (e h s : Nat) (L R : List Symbol) :
     Executes (step program)
       (addr "packetMark",L,none,ones e++none::(ones (h+1)++none::(ones s++none::none::none::R)))
@@ -287,8 +320,10 @@ theorem constructs_general (e h s : Nat) (L R : List Symbol) :
   convert htrace using 1
   omega
 
-/-- The allocated reservoir 4e+7 produces exactly the moving simulator's
-packet for q=0, capacity4e+2, and little-endian fuel2^s. -/
+/-- Specializes `constructs_general` to reservoir `4e + 7` (`h = 4e + 6`),
+producing the exact moving-simulator payload for program `e`, initial state
+`q = 0`, capacity `4e + 2`, and little-endian fuel `2^s` in `26e + 7s + 65`
+steps. -/
 theorem constructs (e s : Nat) (L R : List Symbol) :
     Executes (step program)
       (addr "packetMark",L,none,ones e++none::(ones (4*e+7)++none::(ones s++none::none::none::R)))
@@ -301,6 +336,7 @@ theorem constructs (e s : Nat) (L R : List Symbol) :
   · simp [PNP.MovingPacketCandidate.payload,PNP.SelectedDispatchCandidate.store,
       ones,blanks,List.append_assoc,←List.replicate_succ]
 
+/-- Lifts `constructs` to physical transitions of Mathlib's `Turing.TM0.step`. -/
 theorem actual_moves (e s : Nat) (L R : List Symbol) :
     Executes (Turing.TM0.step (machine program))
       (toConfig (addr "packetMark",L,none,ones e++none::(ones (4*e+7)++none::(ones s++none::none::none::R))))

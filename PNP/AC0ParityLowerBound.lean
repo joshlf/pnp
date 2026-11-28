@@ -1,27 +1,48 @@
 import PNP.NaturalProofsBarrier
 
 /-!
-# Unconditional `PARITY ∉ AC^0` / `AC^0[3]` Lower Bounds (`G8a`) & Razborov–Rudich Naturalization (`G8b`)
+# Unconditional `PARITY ∉ AC⁰` / `AC⁰[3]` Lower Bounds and Razborov–Rudich Naturalization (`PNP.AC0ParityLowerBound`)
 
-Phase-2 Possibility Tree Node `G8` (Trunk G, Chokepoint 2B), 100% `Classical.choice`-free (`[propext, Quot.sound]`):
-1. **`G8a` (`parityWord` Complexity & Unconditional Depth-2 + Arbitrary-Depth `AC^0` / `AC^0[3]` Lower Bounds):**
-   - `parityWord_inP` and `parityWord_inNP` via an explicit 3-state `BinaryMachine.Program`.
-   - Exact Depth-2 lower bounds `parity_dnf_requires_exp_terms` and `parity_cnf_requires_exp_clauses` (`≥ 2 ^ (n - 1)`).
-   - Unbounded fan-in `AC0Circuit` (`const`, `input`, `neg`, `andGate`, `orGate`, `mod3`) and the
-     Razborov–Smolensky `F3` polynomial method:
-     - Concrete 3-element field `F3` (`zero`, `one`, `negOne`) and multilinear `{+1, -1}` polynomials.
-     - `smolensky_dimension_bound`: any multilinear degree-`D` `F3`-polynomial agreeing with `PARITY`
-       on `S ⊆ {0,1}^n` satisfies `|S| ≤ (monomialsUpTo n (D + n / 2)).length`.
-     - `ac0_coin_counting_approx`: deterministic coin-counting gate approximation proving existence
-       of a degree-`(2 * ℓ) ^ d` `F3`-polynomial with `3 ^ ℓ * disagreements ≤ 2 ^ n * M`.
-     - `parity_ac0_exponential_lower_bound` and `parity_not_in_AC0`.
-2. **`G8b` (Formal Razborov–Rudich Natural-Proofs Audit):**
-   - Truth-table discriminators `failsLowDegreeSpan` and `failsLowDegreeApprox` as
+This module proves unconditional circuit lower bounds against `parityWord` and audits the
+Razborov–Smolensky polynomial method against the Razborov–Rudich natural-proofs barrier,
+entirely without `Classical.choice` (depending only on `[propext, Quot.sound]`):
+
+1. **Upper bounds (`parityWord ∈ P ∩ NP`)**: Exhibits an explicit 3-state
+   `BinaryMachine.Program` (`parityProg`) deciding `parityWord x` in `x.length + 1` steps,
+   yielding `parityWord_inP` and `parityWord_inNP`.
+2. **Exact depth-2 lower bounds**: Proves `parity_dnf_requires_exp_terms` and
+   `parity_cnf_requires_exp_clauses` (`≥ 2 ^ (n - 1)` terms/clauses for every `n ≥ 1`).
+3. **Unconditional `PARITY ∉ AC⁰[3]` / `AC⁰` via Razborov–Smolensky over `F₃`**:
+   - Defines the concrete 3-element prime field `F3`, multilinear `{+1, -1}` polynomials
+     (`F3Poly`), and exact binomial counting (`sumChoose`, `monomialsUpTo`).
+   - Proves Smolensky's dimension lemma (`smolensky_dimension_bound`): any multilinear
+     degree-`D` `F3`-polynomial agreeing with `parityWord` on a duplicate-free list
+     `S ⊆ {0,1}^n` satisfies `S.length ≤ (monomialsUpTo n (D + n / 2)).length`.
+   - Models unbounded fan-in circuits `AC0Circuit` with `const`, `input`, `neg`, `andGate`,
+     `orGate`, and `mod3` gates, and proves deterministic coin-counting polynomial
+     approximation (`ac0_coin_counting_approx`): degree `≤ (2 * ℓ) ^ C.depth` with
+     `3 ^ ℓ * disagreements ≤ 2 ^ n * C.gates.length`.
+   - Combines both with elementary central-binomial and second-moment bounds to prove
+     `parity_ac0_lower_bound`, `parity_ac0_exponential_lower_bound`, and `parity_not_in_AC0`.
+4. **Razborov–Rudich naturalization audit**:
+   - Formalizes exact (`failsLowDegreeSpan`) and approximate (`failsLowDegreeApprox`,
+     `rsApproxProp`) low-degree `F3`-polynomial discriminators as
      `NaturalProofsBarrier.TruthTableProperty` instances.
-   - Proofs of `UsefulAgainstAC0` and `LargeDensity` (`invDenom = 2`), instantiating
-     `NaturalProofsBarrier.useful_and_large_distinguishes_prf_with_zero_false_positives` and
-     `NaturalProofsBarrier.razborov_rudich_barrier`, and contrasting with
-     `NaturalProofsBarrier.firstHardTable_useful_yet_anti_large` (`uniformHits = 1`).
+   - Proves `LargeDensity` (`invDenom = 2`) for both and `UsefulAgainstAC0` for
+     `rsApproxProp`, yielding direct `AC⁰` PRF distinguishing (`ac0_prf_distinguished`),
+     the general polynomial-method natural-proofs barrier
+     (`razborov_rudich_polynomial_method_barrier`), and a side-by-side comparison with
+     anti-large diagonal properties (`isFirstHardProp`) and non-extensional tableau
+     compilation (`compileTableauWord`).
+
+## Modeling Boundaries
+
+- `AC0Circuit` counts gate-list length (`C.gates.length`) as circuit size and treats
+  `const`, `input`, and `neg` as adding depth `0`, while `andGate`, `orGate`, and `mod3`
+  each add depth `1`.
+- The Razborov–Rudich barrier statements are conditional on a `PRFSecure` circuit ensemble
+  for the target size bound `S` (and apply unconditionally to `AC0PRFEnsemble`, which is
+  distinguished outright with advantage `≥ 1 / 2`).
 -/
 
 namespace PNP.AC0ParityLowerBound
@@ -29,6 +50,7 @@ namespace PNP.AC0ParityLowerBound
 open PNP.BinaryMachine PNP.OracleCircuit PNP.SATCertificate
 open PNP.ConstructiveKarpLipton PNP.NaturalProofsBarrier
 
+/-- Binary input word represented as a list of Booleans. -/
 abbrev Word := PNP.OracleCircuit.Word
 
 /-! ## Section 1: `parityWord`, `InP parityWord`, and `InNP parityWord` -/
@@ -45,13 +67,16 @@ private theorem foldl_xor_eq (init : Bool) (xs : Word) :
       simp only [parityWord, List.foldl_cons, Bool.false_xor] at ih ⊢
       rw [ih (xor init b), ih b, Bool.xor_assoc]
 
+/-- The empty word has even (`false`) parity. -/
 @[simp] theorem parityWord_nil : parityWord [] = false := rfl
 
+/-- Prepending a bit `b` XORs `b` with the parity of the tail `xs`. -/
 theorem parityWord_cons (b : Bool) (xs : Word) :
     parityWord (b :: xs) = xor b (parityWord xs) := by
   simp only [parityWord, List.foldl_cons, Bool.false_xor]
   exact foldl_xor_eq b xs
 
+/-- `parityWord` is a homomorphism from list concatenation to Boolean `xor`. -/
 theorem parityWord_append (xs ys : Word) :
     parityWord (xs ++ ys) = xor (parityWord xs) (parityWord ys) := by
   induction xs with
@@ -59,6 +84,7 @@ theorem parityWord_append (xs ys : Word) :
   | cons b xs ih =>
       rw [List.cons_append, parityWord_cons, parityWord_cons, ih, Bool.xor_assoc]
 
+/-- Flipping any single bit at index `i < xs.length` negates `parityWord xs`. -/
 theorem parityWord_set_not {xs : Word} {i : Nat} (hi : i < xs.length) :
     parityWord (xs.set i (!xs[i])) = !parityWord xs := by
   induction xs generalizing i with
@@ -151,8 +177,7 @@ private theorem parityProg_run (st : Bool) (l : List Symbol) (xs : Word) :
           simp only [List.map_cons, List.head?_cons, Option.getD_some, List.tail_cons]
           rw [hrun, hl', parityWord_cons, Bool.xor_assoc]
 
-/-- **`parityWord ∈ P`** (`[propext, Quot.sound]`): `parityProg` decides `parityWord x` in
-`1 * (x.length + 1) ^ 1` steps. -/
+-- Evaluates `parityProg` from the initial configuration in `1 * (x.length + 1) ^ 1` steps.
 private theorem parityProg_eval_nil (x : Word) :
     BinaryMachine.evaluate parityProg x (1 * (x.length + 1) ^ 1) =
       some (parityWord x) := by
@@ -162,10 +187,11 @@ private theorem parityProg_eval_nil (x : Word) :
   simp only [Bool.false_eq_true, ↓reduceIte, Bool.false_xor] at hl'
   rw [hl', parityProg_haltOutput]
 
+/-- `parityWord` belongs to `SATCertificate.InP`, decided by `parityProg` in `1 * (x.length + 1) ^ 1` steps. -/
 theorem parityWord_inP : SATCertificate.InP parityWord :=
   ⟨parityProg, 1, 1, parityProg_eval_nil⟩
 
-/-- **`parityWord ∈ NP`** (`[propext, Quot.sound]`): immediate from `parityProg` with empty witness. -/
+/-- `parityWord` belongs to `SATCertificate.InNP`, witnessed by `parityProg` with empty witness (`cw = 0`). -/
 theorem parityWord_inNP : SATCertificate.InNP parityWord := by
   refine ⟨parityProg, 0, 0, 1, 1, fun x => ?_⟩
   constructor
@@ -179,7 +205,7 @@ theorem parityWord_inNP : SATCertificate.InNP parityWord := by
     rw [List.append_nil, parityProg_eval_nil] at hev
     exact Option.some.inj hev
 
-/-! ## Section 2: `G8a` Exact Depth-2 (`DNF` & `CNF`) Exponential Lower Bounds -/
+/-! ## Section 2: Exact Depth-2 (`DNF` & `CNF`) Exponential Lower Bounds -/
 
 /-- A propositional literal over `n` Boolean variables. -/
 structure Literal (n : Nat) where
@@ -187,25 +213,35 @@ structure Literal (n : Nat) where
   pos : Bool
   deriving DecidableEq, Repr
 
+/-- Evaluates literal `l` under assignment `x : Fin n → Bool` (`x l.var` if positive, `!x l.var` if negated). -/
 def Literal.eval {n : Nat} (x : Fin n → Bool) (l : Literal n) : Bool :=
   if l.pos then x l.var else !x l.var
 
+/-- Conjunctive term represented as a list of literals over `n` variables. -/
 abbrev Term (n : Nat) := List (Literal n)
+/-- Evaluates a conjunctive `Term` as the conjunction (`List.all`) of its literals. -/
 def Term.eval {n : Nat} (x : Fin n → Bool) (t : Term n) : Bool := t.all (Literal.eval x)
 
+/-- Disjunctive normal form formula represented as a list of conjunctive `Term`s. -/
 abbrev DNF (n : Nat) := List (Term n)
+/-- Evaluates a `DNF` as the disjunction (`List.any`) of its terms. -/
 def DNF.eval {n : Nat} (x : Fin n → Bool) (f : DNF n) : Bool := f.any (Term.eval x)
 
+/-- Disjunctive clause represented as a list of literals over `n` variables. -/
 abbrev Clause (n : Nat) := List (Literal n)
+/-- Evaluates a disjunctive `Clause` as the disjunction (`List.any`) of its literals. -/
 def Clause.eval {n : Nat} (x : Fin n → Bool) (c : Clause n) : Bool := c.any (Literal.eval x)
 
+/-- Conjunctive normal form formula represented as a list of disjunctive `Clause`s. -/
 abbrev CNF (n : Nat) := List (Clause n)
+/-- Evaluates a `CNF` as the conjunction (`List.all`) of its clauses. -/
 def CNF.eval {n : Nat} (x : Fin n → Bool) (f : CNF n) : Bool := f.all (Clause.eval x)
 
 /-- Parity on `Fin n → Bool`. -/
 def parityVec {n : Nat} (x : Fin n → Bool) : Bool :=
   parityWord (List.ofFn x)
 
+/-- For any `n`-bit word `w`, `parityVec (wordAssignment w)` agrees with `parityWord w`. -/
 theorem parityVec_wordAssignment {n : Nat} {w : Word} (hw : w.length = n) :
     parityVec (wordAssignment (m := n) w) = parityWord w := by
   unfold parityVec
@@ -428,7 +464,7 @@ theorem list_length_le_of_inj_mem {α β : Type} [DecidableEq β]
       (fun b hb => by obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb; exact hmem a ha)
   rwa [List.length_map] at h1
 
-/-- Exact count of `n`-bit words with odd (`true`) and even (`false`) parity for `n ≥ 1`. -/
+/-- List of all `n`-bit words whose `parityWord` value equals `b`. -/
 def parityWords (b : Bool) (n : Nat) : List Word :=
   (wordsOfLen n).filter (fun w => parityWord w == b)
 
@@ -457,6 +493,7 @@ private theorem filter_true_add_false_length {α : Type} (p : α → Bool) :
       cases hx : p x <;> simp only [List.filter_cons, hx, Bool.not_true, Bool.not_false,
         Bool.false_eq_true, ↓reduceIte, List.length_cons] <;> omega
 
+/-- For every `n ≥ 1` and `b : Bool`, exactly `2 ^ (n - 1)` words of length `n` have parity `b`. -/
 theorem parityWords_length {n : Nat} (hn : 1 ≤ n) (b : Bool) :
     (parityWords b n).length = 2 ^ (n - 1) := by
   obtain ⟨m, rfl⟩ : ∃ m : Nat, n = m + 1 := ⟨n - 1, (Nat.sub_add_cancel hn).symm⟩
@@ -485,8 +522,7 @@ private theorem list_eq_of_wordAssignment_eq {n : Nat} {w₁ w₂ : Word}
     List.getElem?_eq_getElem hi2, Option.getD_some] at h'
   exact h'
 
-/-- **`G8a` Depth-2 DNF Lower Bound (`[propext, Quot.sound]`):**
-Every `DNF` on `n ≥ 1` variables computing `parityWord` requires at least `2 ^ (n - 1)` terms. -/
+/-- Depth-2 DNF lower bound: every `DNF` on `n ≥ 1` variables computing `parityWord` requires at least `2 ^ (n - 1)` terms. -/
 theorem parity_dnf_requires_exp_terms {n : Nat} (hn : 1 ≤ n) (f : DNF n)
     (hf : ∀ w : Word, w.length = n → f.eval (wordAssignment (m := n) w) = parityWord w) :
     2 ^ (n - 1) ≤ f.length := by
@@ -540,8 +576,7 @@ theorem parity_dnf_requires_exp_terms {n : Nat} (hn : 1 ≤ n) (f : DNF n)
   have hle := list_length_le_of_inj_mem pickTerm hnd hmem hinj
   rwa [parityWords_length hn true] at hle
 
-/-- **`G8a` Depth-2 CNF Lower Bound (`[propext, Quot.sound]`):**
-Every `CNF` on `n ≥ 1` variables computing `parityWord` requires at least `2 ^ (n - 1)` clauses. -/
+/-- Depth-2 CNF lower bound: every `CNF` on `n ≥ 1` variables computing `parityWord` requires at least `2 ^ (n - 1)` clauses. -/
 theorem parity_cnf_requires_exp_clauses {n : Nat} (hn : 1 ≤ n) (f : CNF n)
     (hf : ∀ w : Word, w.length = n → f.eval (wordAssignment (m := n) w) = parityWord w) :
     2 ^ (n - 1) ≤ f.length := by
@@ -612,6 +647,7 @@ inductive F3 where
 
 namespace F3
 
+/-- Addition in the prime field `F3`. -/
 def add : F3 → F3 → F3
   | .zero, b => b
   | a, .zero => a
@@ -620,13 +656,16 @@ def add : F3 → F3 → F3
   | .negOne, .one => .zero
   | .negOne, .negOne => .one
 
+/-- Additive negation in `F3`. -/
 def neg : F3 → F3
   | .zero => .zero
   | .one => .negOne
   | .negOne => .one
 
+/-- Subtraction in `F3` (`add a (neg b)`). -/
 def sub (a b : F3) : F3 := add a (neg b)
 
+/-- Multiplication in the prime field `F3`. -/
 def mul : F3 → F3 → F3
   | .zero, _ => .zero
   | _, .zero => .zero
@@ -639,40 +678,63 @@ instance : Neg F3 := ⟨neg⟩
 instance : Sub F3 := ⟨sub⟩
 instance : Mul F3 := ⟨mul⟩
 
+/-- Commutativity of addition in `F3`. -/
 theorem add_comm (a b : F3) : a + b = b + a := by cases a <;> cases b <;> rfl
+/-- Associativity of addition in `F3`. -/
 theorem add_assoc (a b c : F3) : (a + b) + c = a + (b + c) := by
   cases a <;> cases b <;> cases c <;> rfl
+/-- Left additive identity in `F3`. -/
 @[simp] theorem zero_add (a : F3) : F3.zero + a = a := by cases a <;> rfl
+/-- Right additive identity in `F3`. -/
 @[simp] theorem add_zero (a : F3) : a + F3.zero = a := by cases a <;> rfl
+/-- Right additive inverse law in `F3`. -/
 @[simp] theorem add_neg_self (a : F3) : a + (-a) = F3.zero := by cases a <;> rfl
+/-- Definitional characterization `a - b = a + (-b)` in `F3`. -/
 theorem sub_eq_add_neg (a b : F3) : a - b = a + (-b) := rfl
+/-- Commutativity of multiplication in `F3`. -/
 theorem mul_comm (a b : F3) : a * b = b * a := by cases a <;> cases b <;> rfl
+/-- Associativity of multiplication in `F3`. -/
 theorem mul_assoc (a b c : F3) : (a * b) * c = a * (b * c) := by
   cases a <;> cases b <;> cases c <;> rfl
+/-- Left-commutativity `a * (b * c) = b * (a * c)` in `F3`. -/
 theorem mul_left_comm (a b c : F3) : a * (b * c) = b * (a * c) := by
   cases a <;> cases b <;> cases c <;> rfl
+/-- Left multiplicative identity in `F3`. -/
 @[simp] theorem one_mul (a : F3) : F3.one * a = a := by cases a <;> rfl
+/-- Right multiplicative identity in `F3`. -/
 @[simp] theorem mul_one (a : F3) : a * F3.one = a := by cases a <;> rfl
+/-- Left multiplicative absorption of `F3.zero`. -/
 @[simp] theorem zero_mul (a : F3) : F3.zero * a = F3.zero := by cases a <;> rfl
+/-- Right multiplicative absorption of `F3.zero`. -/
 @[simp] theorem mul_zero (a : F3) : a * F3.zero = F3.zero := by cases a <;> rfl
+/-- Left distributivity of multiplication over addition in `F3`. -/
 theorem left_distrib (a b c : F3) : a * (b + c) = a * b + a * c := by
   cases a <;> cases b <;> cases c <;> rfl
+/-- Right distributivity of multiplication over addition in `F3`. -/
 theorem right_distrib (a b c : F3) : (a + b) * c = a * c + b * c := by
   cases a <;> cases b <;> cases c <;> rfl
+/-- Left multiplication by `F3.negOne` equals negation. -/
 @[simp] theorem neg_one_mul (a : F3) : F3.negOne * a = -a := by cases a <;> rfl
+/-- Right multiplication by `F3.negOne` equals negation. -/
 @[simp] theorem mul_neg_one (a : F3) : a * F3.negOne = -a := by cases a <;> rfl
+/-- Left sign pull-out `(-a) * b = -(a * b)` in `F3`. -/
 theorem neg_mul (a b : F3) : (-a) * b = -(a * b) := by cases a <;> cases b <;> rfl
+/-- Right sign pull-out `a * (-b) = -(a * b)` in `F3`. -/
 theorem mul_neg (a b : F3) : a * (-b) = -(a * b) := by cases a <;> cases b <;> rfl
+/-- Subtracting an `F3` element from itself yields `F3.zero`. -/
 @[simp] theorem sub_self (a : F3) : a - a = F3.zero := by cases a <;> rfl
 
+/-- Equivalence `a = c - b ↔ b + a = c` in `F3`. -/
 theorem eq_sub_iff_add_eq (a b c : F3) : a = c - b ↔ b + a = c := by
   cases a <;> cases b <;> cases c <;> constructor <;> intro h <;> first | rfl | cases h
 
+/-- Fermat's little theorem in `F3`: every nonzero element squares to `F3.one`. -/
 theorem mul_self_eq_one_of_ne_zero {a : F3} (ha : a ≠ .zero) : a * a = .one := by
   cases a with
   | zero => exact absurd rfl ha
   | one | negOne => rfl
 
+/-- In `F3`, `1 - a^2 = 0` iff `a ≠ 0` (the basis of the `MOD3` / Razborov–Smolensky squaring trick). -/
 theorem one_sub_sq_eq_zero_iff (a : F3) : F3.one - a * a = .zero ↔ a ≠ .zero := by
   cases a
   · constructor
@@ -685,6 +747,7 @@ theorem one_sub_sq_eq_zero_iff (a : F3) : F3.one - a * a = .zero ↔ a ≠ .zero
     · intro _ h; cases h
     · intro _; rfl
 
+/-- For nonzero `z : F3`, the affine map `a ↦ a * z + b` is a bijection on `F3`. -/
 theorem add_left_eq_iff (z : F3) (hne : z ≠ .zero) (b target : F3) :
     ∃! a : F3, a * z + b = target := by
   have h1 : (target - b) * z * z + b = target := by
@@ -708,21 +771,27 @@ def boolToSignF3 : Bool → F3
   | false => .one
   | true => .negOne
 
+/-- `boolToBitF3` is injective. -/
 theorem boolToBitF3_inj {a b : Bool} (h : boolToBitF3 a = boolToBitF3 b) : a = b := by
   cases a <;> cases b <;> first | rfl | cases h
 
+/-- `boolToSignF3` is injective. -/
 theorem boolToSignF3_inj {a b : Bool} (h : boolToSignF3 a = boolToSignF3 b) : a = b := by
   cases a <;> cases b <;> first | rfl | cases h
 
+/-- In `F3`, the `{+1, -1}` encoding satisfies `boolToSignF3 b = 1 + boolToBitF3 b` (since `1 + 1 = -1` mod `3`). -/
 theorem boolToSignF3_eq_one_add_bit (b : Bool) : boolToSignF3 b = .one + boolToBitF3 b := by
   cases b <;> rfl
 
+/-- Inverse affine conversion `boolToBitF3 b = boolToSignF3 b - 1` in `F3`. -/
 theorem boolToBitF3_eq_sign_sub_one (b : Bool) : boolToBitF3 b = boolToSignF3 b - .one := by
   cases b <;> rfl
 
+/-- Every `{+1, -1}` sign bit squares to `F3.one`. -/
 @[simp] theorem boolToSignF3_sq (b : Bool) : boolToSignF3 b * boolToSignF3 b = .one := by
   cases b <;> rfl
 
+/-- `boolToSignF3` maps Boolean `xor` to multiplication in `F3`. -/
 theorem boolToSignF3_xor (a b : Bool) :
     boolToSignF3 (xor a b) = boolToSignF3 a * boolToSignF3 b := by
   cases a <;> cases b <;> rfl
@@ -735,6 +804,7 @@ def wordsF3OfLen : Nat → List (List F3)
       (wordsF3OfLen k).map (.one :: ·) ++
       (wordsF3OfLen k).map (.negOne :: ·)
 
+/-- `wordsF3OfLen k` contains exactly `3 ^ k` vectors. -/
 @[simp] theorem wordsF3OfLen_length (k : Nat) : (wordsF3OfLen k).length = 3 ^ k := by
   induction k with
   | zero => rfl
@@ -742,6 +812,7 @@ def wordsF3OfLen : Nat → List (List F3)
       simp only [wordsF3OfLen, List.length_append, List.length_map, ih, Nat.pow_succ]
       omega
 
+/-- Membership characterization: `v ∈ wordsF3OfLen k` iff `v.length = k`. -/
 theorem mem_wordsF3OfLen_iff (k : Nat) (v : List F3) : v ∈ wordsF3OfLen k ↔ v.length = k := by
   induction k generalizing v with
   | zero =>
@@ -763,6 +834,7 @@ theorem mem_wordsF3OfLen_iff (k : Nat) (v : List F3) : v ∈ wordsF3OfLen k ↔ 
           | one => simp only [ih, reduceCtorEq, false_and, and_false, exists_false, false_or, or_false, true_and, exists_eq_right]
           | negOne => simp only [ih, reduceCtorEq, false_and, and_false, exists_false, false_or, true_and, exists_eq_right]
 
+/-- `wordsF3OfLen k` has no duplicate entries. -/
 theorem wordsF3OfLen_nodup (k : Nat) : (wordsF3OfLen k).Nodup := by
   induction k with
   | zero => exact List.nodup_singleton []
@@ -779,6 +851,7 @@ theorem wordsF3OfLen_nodup (k : Nat) : (wordsF3OfLen k).Nodup := by
         obtain ⟨_, _, rfl⟩ := hv
         rcases hu with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;> cases heq
 
+/-- Strict monotonicity of `3 ^ ·`: `3 ^ a ≤ 3 ^ b ↔ a ≤ b`. -/
 theorem three_pow_le_three_pow_iff {a b : Nat} : 3 ^ a ≤ 3 ^ b ↔ a ≤ b := by
   constructor
   · intro h
@@ -803,9 +876,11 @@ private theorem sumChoose_succ (n D : Nat) :
 def monomialsUpTo (n D : Nat) : List Word :=
   (wordsOfLen n).filter (fun m => decide (m.count true ≤ D))
 
+/-- `monomialsUpTo n D` has no duplicate masks. -/
 theorem monomialsUpTo_nodup (n D : Nat) : (monomialsUpTo n D).Nodup :=
   (wordsOfLen_nodup n).filter _
 
+/-- Membership in `monomialsUpTo n D`: length `n` and Hamming weight (`count true`) at most `D`. -/
 theorem mem_monomialsUpTo_iff (n D : Nat) (m : Word) :
     m ∈ monomialsUpTo n D ↔ m.length = n ∧ m.count true ≤ D := by
   simp only [monomialsUpTo, List.mem_filter, mem_wordsOfLen_iff, decide_eq_true_eq]
@@ -849,6 +924,7 @@ private theorem exactWeightCount_eq_choose (n k : Nat) :
             List.filter_congr fun w _ => by simp only [Nat.add_right_cancel_iff]
           rw [he, ih k, Nat.choose_succ_succ, Nat.add_comm (Nat.choose n (k + 1))]
 
+/-- The number of multilinear monomials on `n` variables of degree `≤ D` equals `sumChoose n D`. -/
 theorem monomialsUpTo_length (n D : Nat) :
     (monomialsUpTo n D).length = sumChoose n D := by
   induction D with
@@ -892,6 +968,7 @@ def evalMask : Word → Word → F3
   | _, [] => .one
   | b :: ms, a :: xs => (if b then boolToSignF3 a else .one) * evalMask ms xs
 
+/-- The all-`false` monomial mask evaluates identically to `F3.one`. -/
 theorem evalMask_replicate_false (n : Nat) (x : Word) :
     evalMask (List.replicate n false) x = .one := by
   induction n generalizing x with
@@ -902,6 +979,7 @@ theorem evalMask_replicate_false (n : Nat) (x : Word) :
       | cons a xs => simp only [List.replicate_succ, evalMask, Bool.false_eq_true, ↓reduceIte,
           F3.one_mul, ih xs]
 
+/-- The full degree-`n` monomial mask evaluates to `boolToSignF3 (parityWord x)` on `n`-bit words `x`. -/
 theorem evalMask_replicate_true {n : Nat} {x : Word} (hx : x.length = n) :
     evalMask (List.replicate n true) x = boolToSignF3 (parityWord x) := by
   induction n generalizing x with
@@ -916,12 +994,15 @@ theorem evalMask_replicate_true {n : Nat} {x : Word} (hx : x.length = n) :
           simp only [List.replicate_succ, evalMask, ↓reduceIte, ih hx, parityWord_cons,
             boolToSignF3_xor]
 
+/-- Bitwise XOR of two monomial masks, corresponding to multilinear monomial multiplication under `y_i^2 = 1`. -/
 def maskXor : Word → Word → Word := List.zipWith xor
 
+/-- `maskXor` preserves length `n` when both masks have length `n`. -/
 theorem maskXor_length {n : Nat} {m₁ m₂ : Word} (h1 : m₁.length = n) (h2 : m₂.length = n) :
     (maskXor m₁ m₂).length = n := by
   simp only [maskXor, List.length_zipWith, h1, h2, Nat.min_self]
 
+/-- Subadditivity of degree under `maskXor`: `(maskXor m₁ m₂).count true ≤ m₁.count true + m₂.count true`. -/
 theorem maskXor_count_le (m₁ m₂ : Word) :
     (maskXor m₁ m₂).count true ≤ m₁.count true + m₂.count true := by
   induction m₁ generalizing m₂ with
@@ -936,6 +1017,7 @@ theorem maskXor_count_le (m₁ m₂ : Word) :
             Bool.true_bne, Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
             Nat.add_zero] at this ⊢ <;> omega
 
+/-- Multiplicativity of `evalMask` on `{+1, -1}` inputs: `evalMask (maskXor m₁ m₂) x = evalMask m₁ x * evalMask m₂ x`. -/
 theorem evalMask_maskXor {n : Nat} {m₁ m₂ x : Word}
     (h1 : m₁.length = n) (h2 : m₂.length = n) (hx : x.length = n) :
     evalMask (maskXor m₁ m₂) x = evalMask m₁ x * evalMask m₂ x := by
@@ -958,6 +1040,7 @@ theorem evalMask_maskXor {n : Nat} {m₁ m₂ x : Word}
         cases b1 <;> cases b2 <;> cases a <;> rfl
       rw [hbit, F3.mul_assoc, F3.mul_assoc, F3.mul_left_comm (evalMask t1 xs)]
 
+/-- Complementary mask identity: XORing the all-`true` mask with `m.map not` recovers `m`. -/
 theorem maskXor_replicate_true_not {n : Nat} {m : Word} (hm : m.length = n) :
     maskXor (List.replicate n true) (m.map not) = m := by
   induction n generalizing m with
@@ -971,6 +1054,7 @@ theorem maskXor_replicate_true_not {n : Nat} {m : Word} (hm : m.length = n) :
             Bool.true_xor, Bool.not_not]
           exact congrArg (b :: ·) (ih hm)
 
+/-- Bitwise negation complements Hamming weight: `(m.map not).count true = m.length - m.count true`. -/
 theorem count_true_map_not (m : Word) :
     (m.map not).count true = m.length - m.count true := by
   induction m with
@@ -984,12 +1068,15 @@ theorem count_true_map_not (m : Word) :
 /-- Sparse multilinear `F3`-polynomial as a list of `(coeff, monomialMask)` terms. -/
 abbrev F3Poly := List (F3 × Word)
 
+/-- Evaluates a sparse `F3Poly` on binary word `x` by summing `coeff * evalMask mask x` in `F3`. -/
 def evalPoly (p : F3Poly) (x : Word) : F3 :=
   p.foldl (fun acc t => acc + t.1 * evalMask t.2 x) .zero
 
+/-- Syntactic degree of a sparse `F3Poly`: maximum Hamming weight (`count true`) among its term masks (`0` if empty). -/
 def polyDeg (p : F3Poly) : Nat :=
   p.foldl (fun acc t => max acc (t.2.count true)) 0
 
+/-- Well-formedness of an `n`-variable `F3Poly`: every term mask has length `n`. -/
 def polyWf (n : Nat) (p : F3Poly) : Prop :=
   ∀ t ∈ p, t.2.length = n
 
@@ -1001,13 +1088,16 @@ private theorem evalPoly_foldl_shift (p : F3Poly) (x : Word) (init : F3) :
       simp only [evalPoly, List.foldl_cons, F3.zero_add] at ih ⊢
       rw [ih (init + t.1 * evalMask t.2 x), ih (t.1 * evalMask t.2 x), F3.add_assoc]
 
+/-- The empty polynomial evaluates to `F3.zero`. -/
 @[simp] theorem evalPoly_nil (x : Word) : evalPoly [] x = .zero := rfl
 
+/-- Evaluation of `t :: p` adds `t.1 * evalMask t.2 x` to `evalPoly p x`. -/
 @[simp] theorem evalPoly_cons (t : F3 × Word) (p : F3Poly) (x : Word) :
     evalPoly (t :: p) x = t.1 * evalMask t.2 x + evalPoly p x := by
   simp only [evalPoly, List.foldl_cons, F3.zero_add]
   exact evalPoly_foldl_shift p x (t.1 * evalMask t.2 x)
 
+/-- Evaluation distributes additively over list concatenation `p ++ q`. -/
 @[simp] theorem evalPoly_append (p q : F3Poly) (x : Word) :
     evalPoly (p ++ q) x = evalPoly p x + evalPoly q x := by
   induction p with
@@ -1025,6 +1115,7 @@ private theorem polyDeg_foldl_le (p : F3Poly) (init D : Nat)
         (Nat.max_le.mpr ⟨hinit, hp t List.mem_cons_self⟩)
         (fun u hu => hp u (List.mem_cons_of_mem t hu))
 
+/-- `polyDeg p ≤ D` iff every term `(c, m) ∈ p` has mask weight `m.count true ≤ D`. -/
 theorem polyDeg_le_iff {p : F3Poly} {D : Nat} :
     polyDeg p ≤ D ↔ ∀ t ∈ p, t.2.count true ≤ D := by
   constructor
@@ -1044,29 +1135,38 @@ theorem polyDeg_le_iff {p : F3Poly} {D : Nat} :
     exact Nat.le_trans ((hge p 0).2 t ht) h
   · exact polyDeg_foldl_le p 0 D (Nat.zero_le D)
 
+/-- Constant `n`-variable `F3Poly` with value `c`. -/
 def polyConst (n : Nat) (c : F3) : F3Poly := [(c, List.replicate n false)]
 
+/-- Degree-1 `n`-variable `F3Poly` representing sign coordinate `y_i = boolToSignF3 x[i]` (empty if `i ≥ n`). -/
 def polySignVar (n i : Nat) : F3Poly :=
   if i < n then [(F3.one, (List.replicate n false).set i true)] else []
 
+/-- Sum of two sparse `F3Poly`s by list concatenation. -/
 def polyAdd (p q : F3Poly) : F3Poly := p ++ q
 
+/-- Scalar multiplication of a sparse `F3Poly` by `c : F3`. -/
 def polyScale (c : F3) (p : F3Poly) : F3Poly := p.map (fun t => (c * t.1, t.2))
 
+/-- Difference `p - q` of two sparse `F3Poly`s (`polyAdd p (polyScale .negOne q)`). -/
 def polySub (p q : F3Poly) : F3Poly := polyAdd p (polyScale .negOne q)
 
+/-- Multilinear product of two `F3Poly`s using `maskXor` to reduce `y_i^2 = 1`. -/
 def polyMul (p q : F3Poly) : F3Poly :=
   p.flatMap (fun t1 => q.map (fun t2 => (t1.1 * t2.1, maskXor t1.2 t2.2)))
 
+/-- `polyConst n c` evaluates identically to `c`. -/
 theorem evalPoly_polyConst (n : Nat) (c : F3) (x : Word) :
     evalPoly (polyConst n c) x = c := by
   simp only [polyConst, evalPoly_cons, evalPoly_nil, evalMask_replicate_false, F3.mul_one, F3.add_zero]
 
+/-- `polyConst n c` is well-formed on `n` variables. -/
 theorem polyWf_polyConst (n : Nat) (c : F3) : polyWf n (polyConst n c) := by
   intro t ht
   simp only [polyConst, List.mem_singleton] at ht
   rw [ht]; exact List.length_replicate
 
+/-- `polyConst n c` has degree `0`. -/
 theorem polyDeg_polyConst (n : Nat) (c : F3) : polyDeg (polyConst n c) = 0 := by
   apply Nat.le_zero.mp
   apply polyDeg_le_iff.mpr
@@ -1078,6 +1178,7 @@ theorem polyDeg_polyConst (n : Nat) (c : F3) : polyDeg (polyConst n c) = 0 := by
 private theorem polyDeg_polyConst_le (n : Nat) (c : F3) (D : Nat) : polyDeg (polyConst n c) ≤ D :=
   polyDeg_polyConst n c ▸ Nat.zero_le D
 
+/-- For `i < n` and `x.length = n`, `polySignVar n i` evaluates to `boolToSignF3 x[i]`. -/
 theorem evalPoly_polySignVar {n i : Nat} (hi : i < n) {x : Word} (hx : x.length = n) :
     evalPoly (polySignVar n i) x = boolToSignF3 (x[i]'(by omega)) := by
   have hmask : ∀ (k idx : Nat) (w : Word) (hidx : idx < k) (hw : w.length = k),
@@ -1101,6 +1202,7 @@ theorem evalPoly_polySignVar {n i : Nat} (hi : i < n) {x : Word} (hx : x.length 
   simp only [polySignVar, hi, ↓reduceIte, evalPoly_cons, evalPoly_nil, F3.add_zero, F3.one_mul]
   exact hmask n i x hi hx
 
+/-- `polySignVar n i` is well-formed on `n` variables. -/
 theorem polyWf_polySignVar (n i : Nat) : polyWf n (polySignVar n i) := by
   intro t ht
   by_cases hi : i < n
@@ -1108,6 +1210,7 @@ theorem polyWf_polySignVar (n i : Nat) : polyWf n (polySignVar n i) := by
     rw [ht]; simp only [List.length_set, List.length_replicate]
   · simp only [polySignVar, hi, ↓reduceIte, List.not_mem_nil] at ht
 
+/-- `polySignVar n i` has degree at most `1`. -/
 theorem polyDeg_polySignVar (n i : Nat) : polyDeg (polySignVar n i) ≤ 1 := by
   apply polyDeg_le_iff.mpr
   intro t ht
@@ -1130,19 +1233,23 @@ theorem polyDeg_polySignVar (n i : Nat) : polyDeg (polySignVar n i) ≤ 1 := by
     exact hset n i
   · simp only [polySignVar, hi, ↓reduceIte, List.not_mem_nil] at ht
 
+/-- `evalPoly` is additive under `polyAdd`. -/
 @[simp] theorem evalPoly_polyAdd (p q : F3Poly) (x : Word) :
     evalPoly (polyAdd p q) x = evalPoly p x + evalPoly q x :=
   evalPoly_append p q x
 
+/-- `polyAdd` preserves `polyWf n`. -/
 theorem polyWf_polyAdd {n : Nat} {p q : F3Poly} (hp : polyWf n p) (hq : polyWf n q) :
     polyWf n (polyAdd p q) := fun t ht =>
   (List.mem_append.mp ht).elim (hp t) (hq t)
 
+/-- `polyAdd` preserves any common degree upper bound `D`. -/
 theorem polyDeg_polyAdd_le {p q : F3Poly} {D : Nat} (hp : polyDeg p ≤ D) (hq : polyDeg q ≤ D) :
     polyDeg (polyAdd p q) ≤ D :=
   polyDeg_le_iff.mpr fun t ht =>
     (List.mem_append.mp ht).elim (polyDeg_le_iff.mp hp t) (polyDeg_le_iff.mp hq t)
 
+/-- `evalPoly` commutes with scalar multiplication `polyScale c`. -/
 @[simp] theorem evalPoly_polyScale (c : F3) (p : F3Poly) (x : Word) :
     evalPoly (polyScale c p) x = c * evalPoly p x := by
   induction p with
@@ -1151,12 +1258,14 @@ theorem polyDeg_polyAdd_le {p q : F3Poly} {D : Nat} (hp : polyDeg p ≤ D) (hq :
       change evalPoly ((c * t.1, t.2) :: polyScale c ps) x = c * evalPoly (t :: ps) x
       rw [evalPoly_cons, evalPoly_cons, ih, F3.mul_assoc, F3.left_distrib]
 
+/-- `polyScale` preserves `polyWf n`. -/
 theorem polyWf_polyScale {n : Nat} (c : F3) {p : F3Poly} (hp : polyWf n p) :
     polyWf n (polyScale c p) := by
   intro t ht
   obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
   exact hp u hu
 
+/-- `polyScale` preserves any degree upper bound `D`. -/
 theorem polyDeg_polyScale_le (c : F3) {p : F3Poly} {D : Nat} (hp : polyDeg p ≤ D) :
     polyDeg (polyScale c p) ≤ D := by
   apply polyDeg_le_iff.mpr
@@ -1164,19 +1273,23 @@ theorem polyDeg_polyScale_le (c : F3) {p : F3Poly} {D : Nat} (hp : polyDeg p ≤
   obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
   exact polyDeg_le_iff.mp hp u hu
 
+/-- `evalPoly` distributes over `polySub`. -/
 @[simp] theorem evalPoly_polySub (p q : F3Poly) (x : Word) :
     evalPoly (polySub p q) x = evalPoly p x - evalPoly q x := by
   simp only [polySub, evalPoly_polyAdd, evalPoly_polyScale, F3.sub_eq_add_neg]
   cases evalPoly q x <;> rfl
 
+/-- `polySub` preserves `polyWf n`. -/
 theorem polyWf_polySub {n : Nat} {p q : F3Poly} (hp : polyWf n p) (hq : polyWf n q) :
     polyWf n (polySub p q) :=
   polyWf_polyAdd hp (polyWf_polyScale .negOne hq)
 
+/-- `polySub` preserves any common degree upper bound `D`. -/
 theorem polyDeg_polySub_le {p q : F3Poly} {D : Nat} (hp : polyDeg p ≤ D) (hq : polyDeg q ≤ D) :
     polyDeg (polySub p q) ≤ D :=
   polyDeg_polyAdd_le hp (polyDeg_polyScale_le .negOne hq)
 
+/-- On `n`-bit inputs `x`, `evalPoly (polyMul p q) x = evalPoly p x * evalPoly q x` for well-formed `p, q`. -/
 theorem evalPoly_polyMul {n : Nat} {p q : F3Poly} (hp : polyWf n p) (hq : polyWf n q)
     {x : Word} (hx : x.length = n) :
     evalPoly (polyMul p q) x = evalPoly p x * evalPoly q x := by
@@ -1202,6 +1315,7 @@ theorem evalPoly_polyMul {n : Nat} {p q : F3Poly} (hp : polyWf n p) (hq : polyWf
         evalPoly (polyMul ps q) x = _
       rw [hsingle q hq, ih hps, F3.right_distrib]
 
+/-- `polyMul` preserves `polyWf n`. -/
 theorem polyWf_polyMul {n : Nat} {p q : F3Poly} (hp : polyWf n p) (hq : polyWf n q) :
     polyWf n (polyMul p q) := by
   intro t ht
@@ -1209,6 +1323,7 @@ theorem polyWf_polyMul {n : Nat} {p q : F3Poly} (hp : polyWf n p) (hq : polyWf n
   obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hrest
   exact maskXor_length (hp u hu) (hq v hv)
 
+/-- Degree of `polyMul p q` is at most the sum of the degree bounds of `p` and `q`. -/
 theorem polyDeg_polyMul_le {p q : F3Poly} {D₁ D₂ : Nat}
     (hp : polyDeg p ≤ D₁) (hq : polyDeg q ≤ D₂) :
     polyDeg (polyMul p q) ≤ D₁ + D₂ := by
@@ -1224,10 +1339,12 @@ def polyToCoeffs (n D : Nat) (p : F3Poly) : List F3 :=
   (monomialsUpTo n D).map fun m =>
     (p.filter (fun t => t.2 == m)).foldl (fun acc t => acc + t.1) .zero
 
+/-- `polyToCoeffs n D p` has length `(monomialsUpTo n D).length`. -/
 theorem polyToCoeffs_length (n D : Nat) (p : F3Poly) :
     (polyToCoeffs n D p).length = (monomialsUpTo n D).length :=
   List.length_map _
 
+/-- Evaluates a dense coefficient vector `cs` indexed by `monomialsUpTo n D` at binary word `x`. -/
 def evalCoeffs (n D : Nat) (cs : List F3) (x : Word) : F3 :=
   ((monomialsUpTo n D).zip cs).foldl (fun acc pr => acc + pr.2 * evalMask pr.1 x) .zero
 
@@ -1307,6 +1424,7 @@ private theorem foldl_sum_monomials_comm (ms : List Word) (p : F3Poly) (x : Word
       exact (foldl_add_shift (fun m' => if t.2 == m' then t.1 * evalMask m' x else .zero) ms
         (if t.2 == m then t.1 * evalMask m x else .zero)).symm
 
+/-- Dense evaluation of `polyToCoeffs n D p` agrees with `evalPoly p x` whenever `polyWf n p` and `polyDeg p ≤ D`. -/
 theorem evalCoeffs_polyToCoeffs {n D : Nat} {p : F3Poly}
     (hwf : polyWf n p) (hdeg : polyDeg p ≤ D) (x : Word) :
     evalCoeffs n D (polyToCoeffs n D p) x = evalPoly p x := by
@@ -1416,9 +1534,11 @@ private theorem indicatorFactors_eval {n : Nat} (a x : Word) (hx : x.length = n)
 def indicatorPoly (n : Nat) (a : Word) : F3Poly :=
   indicatorFactors n a n
 
+/-- `indicatorPoly n a` is well-formed on `n` variables. -/
 theorem indicatorPoly_wf (n : Nat) (a : Word) : polyWf n (indicatorPoly n a) :=
   indicatorFactors_wf n a n
 
+/-- For `n`-bit words `a` and `x`, `indicatorPoly n a` evaluates to `F3.one` iff `x = a`, and `F3.zero` otherwise. -/
 theorem indicatorPoly_eval {n : Nat} {a x : Word} (ha : a.length = n) (hx : x.length = n) :
     evalPoly (indicatorPoly n a) x = if x = a then .one else .zero := by
   rw [indicatorPoly, indicatorFactors_eval a x hx n (Nat.le_refl n)]
@@ -1446,6 +1566,7 @@ theorem indicatorPoly_eval {n : Nat} {a x : Word} (ha : a.length = n) (hx : x.le
 def interpPoly (n : Nat) (S : List Word) (vals : List F3) : F3Poly :=
   (S.zip vals).foldl (fun acc pr => polyAdd acc (polyScale pr.2 (indicatorPoly n pr.1))) []
 
+/-- `interpPoly n S vals` is well-formed on `n` variables. -/
 theorem interpPoly_wf (n : Nat) (S : List Word) (vals : List F3) :
     polyWf n (interpPoly n S vals) := by
   unfold interpPoly
@@ -1474,6 +1595,7 @@ private theorem indicator_sum_rest_zero {n : Nat} (a : Word) (ha : a.length = n)
         (fun h => ha_not (List.mem_cons_of_mem u h))
         (fun v hv => hlen v (List.mem_cons_of_mem u hv))
 
+/-- For a duplicate-free list `S` of `n`-bit words and matching `vals`, `interpPoly n S vals` evaluates to `vals[j]` at `S[j]`. -/
 theorem interpPoly_eval {n : Nat} (S : List Word) (hS_nd : S.Nodup) (hS_len : ∀ a ∈ S, a.length = n)
     (vals : List F3) (hvals : vals.length = S.length) (j : Nat) (hj : j < S.length) :
     evalPoly (interpPoly n S vals) (S[j]'hj) = vals[j]'(by omega) := by
@@ -1540,6 +1662,7 @@ def smolenskyReduce (n : Nat) (P : F3Poly) : F3Poly → F3Poly
         else polyScale c (polyMul P [(F3.one, m.map not)])
       polyAdd head (smolenskyReduce n P rest)
 
+/-- `smolenskyReduce n P` preserves `polyWf n` when `polyWf n P`. -/
 theorem smolenskyReduce_wf {n : Nat} {P : F3Poly} (hP : polyWf n P) :
     ∀ p, polyWf n p → polyWf n (smolenskyReduce n P p)
   | [], _ => fun _ ht => by cases ht
@@ -1554,6 +1677,7 @@ theorem smolenskyReduce_wf {n : Nat} {P : F3Poly} (hP : polyWf n P) :
         apply polyWf_polyMul hP
         intro t ht; rcases List.mem_singleton.mp ht with rfl; exact (List.length_map ..).trans hm
 
+/-- If `polyWf n P` and `polyDeg P ≤ D`, then `smolenskyReduce n P p` has degree at most `D + n / 2` for every well-formed `p`. -/
 theorem smolenskyReduce_deg {n D : Nat} {P : F3Poly} (hP_wf : polyWf n P) (hP_deg : polyDeg P ≤ D) :
     ∀ p, polyWf n p → polyDeg (smolenskyReduce n P p) ≤ D + n / 2
   | [], _ => Nat.zero_le _
@@ -1572,6 +1696,7 @@ theorem smolenskyReduce_deg {n D : Nat} {P : F3Poly} (hP_wf : polyWf n P) (hP_de
         rw [count_true_map_not, hm]
         omega
 
+/-- At any `n`-bit point `x` where `P` agrees with `boolToSignF3 (parityWord x)`, `smolenskyReduce n P p` evaluates identically to `p`. -/
 theorem smolenskyReduce_eval {n : Nat} {P : F3Poly} (hP_wf : polyWf n P)
     {x : Word} (hx : x.length = n) (hAgree : evalPoly P x = boolToSignF3 (parityWord x)) :
     ∀ p, polyWf n p → evalPoly (smolenskyReduce n P p) x = evalPoly p x
@@ -1591,9 +1716,9 @@ theorem smolenskyReduce_eval {n : Nat} {P : F3Poly} (hP_wf : polyWf n P)
         rw [← evalMask_replicate_true hx, ← evalMask_maskXor (List.length_replicate ..) hm_not hx,
           maskXor_replicate_true_not hm]
 
-/-- **`G8a` Step 1 — Smolensky's Dimension Lemma (`[propext, Quot.sound]`):**
-Any degree-`D` multilinear `F3`-polynomial `P` agreeing with `parityWord` on a `Nodup` list `S ⊆ {0,1}^n`
-forces `S.length ≤ (monomialsUpTo n (D + n / 2)).length = sumChoose n (D + n / 2)`. -/
+/-- Smolensky's dimension lemma: any degree-`D` multilinear `F3`-polynomial `P` agreeing with
+`parityWord` on a duplicate-free list `S ⊆ {0,1}^n` satisfies
+`S.length ≤ (monomialsUpTo n (D + n / 2)).length` (`= sumChoose n (D + n / 2)`). -/
 theorem smolensky_dimension_bound {n D : Nat} (P : F3Poly)
     (hP_wf : polyWf n P) (hP_deg : polyDeg P ≤ D)
     (S : List Word) (hS_nd : S.Nodup) (hS_len : ∀ x ∈ S, x.length = n)
@@ -1633,7 +1758,7 @@ theorem smolensky_dimension_bound {n D : Nat} (P : F3Poly)
   rw [wordsF3OfLen_length, wordsF3OfLen_length] at hle
   exact three_pow_le_three_pow_iff.mp hle
 
-/-! ## Section 5: `AC0Circuit` (`AND`/`OR`/`NOT`/`MOD3`) & Deterministic Coin-Counting (`G8a` Step 2) -/
+/-! ## Section 5: `AC0Circuit` (`AND`/`OR`/`NOT`/`MOD3`) & Deterministic Coin-Counting Approximation -/
 
 /-- Unbounded fan-in `AC^0[3]` gate operations. -/
 inductive AC0GateOp where
@@ -1652,6 +1777,7 @@ structure AC0Circuit where
   output : Nat
   deriving DecidableEq, Repr
 
+/-- Evaluates a single `AC0GateOp` on input word `x` and previously computed gate values `prev` (`mod3` outputs `true` iff the count of `true` inputs is not divisible by `3`). -/
 def AC0GateOp.eval (x : Word) (prev : List Bool) : AC0GateOp → Bool
   | .const b => b
   | .input idx => OracleCircuit.lookup x idx
@@ -1660,31 +1786,38 @@ def AC0GateOp.eval (x : Word) (prev : List Bool) : AC0GateOp → Bool
   | .orGate srcs => srcs.any (OracleCircuit.lookup prev)
   | .mod3 srcs => decide ((srcs.filter (OracleCircuit.lookup prev)).length % 3 ≠ 0)
 
+/-- Sequentially evaluates a list of `AC0GateOp`s, appending each gate output to accumulator `prev`. -/
 def ac0EvalGates (x : Word) (gs : List AC0GateOp) (prev : List Bool) : List Bool :=
   gs.foldl (fun acc g => acc ++ [g.eval x acc]) prev
 
+/-- Evaluates an `AC0Circuit` on word `x` by looking up wire `C.output` in `ac0EvalGates x C.gates []`. -/
 def AC0Circuit.eval (C : AC0Circuit) (x : Word) : Bool :=
   OracleCircuit.lookup (ac0EvalGates x C.gates []) C.output
 
+/-- Acyclicity and bounds check for a gate at position `prev` in a circuit with `vc` input variables. -/
 def AC0GateOp.valid (vc prev : Nat) : AC0GateOp → Bool
   | .const _ => true
   | .input idx => decide (idx < vc)
   | .neg s => decide (s < prev)
   | .andGate srcs | .orGate srcs | .mod3 srcs => srcs.all (fun s => decide (s < prev))
 
+/-- Well-formedness of an `AC0Circuit`: `output < gates.length` and every gate `i` only references inputs `< varCount` and prior gates `< i`. -/
 def AC0Circuit.WellFormed (C : AC0Circuit) : Prop :=
   C.output < C.gates.length ∧
   ∀ i : Fin C.gates.length, (C.gates[i.val]).valid C.varCount i.val = true
 
+/-- Depth of a gate given prior gate depths `ds`: `const`/`input` have depth `0`, `neg` preserves its input's depth, and `andGate`/`orGate`/`mod3` add `1` to the max input depth. -/
 def ac0GateDepth (ds : List Nat) : AC0GateOp → Nat
   | .const _ | .input _ => 0
   | .neg s => ds.getD s 0
   | .andGate srcs | .orGate srcs | .mod3 srcs =>
       1 + srcs.foldl (fun acc s => max acc (ds.getD s 0)) 0
 
+/-- Computes the list of depths of all gates in `gs` in topological order. -/
 def ac0Depths (gs : List AC0GateOp) : List Nat :=
   gs.foldl (fun ds g => ds ++ [ac0GateDepth ds g]) []
 
+/-- Overall depth of an `AC0Circuit`, defined as the maximum gate depth in `ac0Depths C.gates`. -/
 def AC0Circuit.depth (C : AC0Circuit) : Nat :=
   (ac0Depths C.gates).foldl max 0
 
@@ -1771,10 +1904,12 @@ private theorem foldl_max_ge (l : List Nat) (init : Nat) :
       · exact Nat.le_trans (Nat.le_max_right _ _) h1
       · exact h2 x hx'
 
+/-- Number of `F3` random coins consumed by a gate at accuracy parameter `ℓ`: `ℓ * srcs.length` for `andGate`/`orGate`, and `0` for exact gates (`const`, `input`, `neg`, `mod3`). -/
 def gateCoinCount (ℓ : Nat) : AC0GateOp → Nat
   | .andGate srcs | .orGate srcs => ℓ * srcs.length
   | _ => 0
 
+/-- Total number of `F3` coins consumed across all gates in `gs` at accuracy parameter `ℓ`. -/
 def totalCoinCount (ℓ : Nat) (gs : List AC0GateOp) : Nat :=
   gs.foldl (fun acc g => acc + gateCoinCount ℓ g) 0
 
@@ -1792,11 +1927,13 @@ private theorem totalCoinCount_append (ℓ : Nat) (gs₁ gs₂ : List AC0GateOp)
   rw [List.foldl_append]
   exact totalCoinCount_shift ℓ gs₂ _
 
+/-- Inner product of two `List F3` vectors in `F3`. -/
 def dotF3 : List F3 → List F3 → F3
   | [], _ => .zero
   | _, [] => .zero
   | r :: rs, z :: zs => r * z + dotF3 rs zs
 
+/-- Linear combination `∑ r_i · p_i` of `F3Poly`s with `F3` weights `rs`. -/
 def dotPoly (n : Nat) (rs : List F3) (ps : List F3Poly) : F3Poly :=
   (rs.zip ps).foldl (fun acc pr => polyAdd acc (polyScale pr.1 pr.2)) (polyConst n .zero)
 
@@ -1848,6 +1985,7 @@ private theorem dotPoly_eval (n : Nat) (rs : List F3) (ps : List F3Poly) (x : Wo
           rw [ih ps' (polyAdd init (polyScale r p)), evalPoly_polyAdd, evalPoly_polyScale,
             F3.add_assoc]
 
+/-- Value of the `t`-trial Razborov–Smolensky randomized `OR` estimator in `F3`: `1 - ∏_{j < t} (1 - ⟨r_j, z⟩^2)`, equal to `0` if all `z_i = 0` and `0` with probability `3^(-t)` otherwise. -/
 def orTrialVal : Nat → List F3 → List F3 → F3
   | 0, _, _ => .zero
   | t + 1, rs, zs =>
@@ -1887,6 +2025,7 @@ private theorem orTrialVal_all_zero (t : Nat) (rs zs : List F3)
       simp only [orTrialVal, hdot, ih (rs.drop zs.length)]
       rfl
 
+/-- Product polynomial `∏_{j < t} (1 - ⟨r_j, ps⟩^2)` used to build `orTrialPoly`. -/
 def orTrialProdPoly (n : Nat) (ps : List F3Poly) : Nat → List F3 → F3Poly
   | 0, _ => polyConst n .one
   | t + 1, rs =>
@@ -1894,6 +2033,7 @@ def orTrialProdPoly (n : Nat) (ps : List F3Poly) : Nat → List F3 → F3Poly
       let fac := polySub (polyConst n .one) (polyMul L L)
       polyMul fac (orTrialProdPoly n ps t (rs.drop ps.length))
 
+/-- Degree-`≤ 2 * ℓ * D` multilinear `F3Poly` implementing the `ℓ`-trial Razborov–Smolensky `OR` approximator on polynomials `ps` with coin vector `rs`. -/
 def orTrialPoly (n ℓ : Nat) (rs : List F3) (ps : List F3Poly) : F3Poly :=
   polySub (polyConst n .one) (orTrialProdPoly n ps ℓ rs)
 
@@ -1946,6 +2086,7 @@ private theorem orTrialPoly_eval {n : Nat} (ℓ : Nat) (rs : List F3) (ps : List
       rw [evalPoly_polySub, evalPoly_polyConst, evalPoly_polyMul hL_wf hL_wf hx,
         dotPoly_eval, ih (r.drop ps.length), one_sub_one_sub]
 
+/-- Constructs the `{0, 1}`-valued approximating `F3Poly` for a single `AC0GateOp` from prior gate polynomials `ps` and coin slice `r` (`const`, `input`, `neg`, and `mod3` are exact; `orGate`/`andGate` use `orTrialPoly`). -/
 def approxGatePoly (n ℓ : Nat) (g : AC0GateOp) (r : List F3) (ps : List F3Poly) : F3Poly :=
   match g with
   | .const b => polyConst n (boolToBitF3 b)
@@ -1992,6 +2133,7 @@ private theorem approxGatePoly_wf {n ℓ : Nat} (g : AC0GateOp) (r : List F3) (p
             obtain ⟨idx, _, rfl⟩ := List.mem_map.mp hp
             exact polyWf_polySub (polyWf_polyConst n .one) (hget idx)) ℓ r))
 
+/-- Idealized value of `approxGatePoly` when all prior gate polynomials agree with the true Boolean gate values `prev`; used to isolate local per-gate error. -/
 def exactGateVal (ℓ : Nat) (g : AC0GateOp) (r : List F3) (x : Word) (prev : List Bool) : F3 :=
   match g with
   | .const b => boolToBitF3 b
@@ -2078,6 +2220,7 @@ private theorem exactGateVal_zero_err_non_or_and (ℓ : Nat) (g : AC0GateOp) (r 
 
 /-! ### Coin-Space Splitting & Single-Gate Counting Lemmas -/
 
+/-- Product counting lemma on `F3^(a + b)`: a conjunction of predicates on the length-`a` prefix and length-`b` suffix filters to the product of the individual counts. -/
 theorem filter_wordsF3_split (a b : Nat) (p q : List F3 → Bool) :
     ((wordsF3OfLen (a + b)).filter (fun w => p (w.take a) && q (w.drop a))).length =
       ((wordsF3OfLen a).filter p).length * ((wordsF3OfLen b).filter q).length := by
@@ -2781,11 +2924,10 @@ private theorem exists_le_of_natSum_le {α : Type} (f : α → Nat) (B : Nat) :
             obtain ⟨z, hz_mem, hz_le⟩ := exists_le_of_natSum_le f B (y :: ys) hxs_ne hrest
             exact ⟨z, List.mem_cons_of_mem x hz_mem, hz_le⟩
 
-/-- **`G8a` Step 2 — Deterministic Coin-Counting Gate Approximation (`[propext, Quot.sound]`):**
-For any well-formed `AC0Circuit` on `n` variables and accuracy parameter `ℓ ≥ 1`, there exists an
-explicit multilinear `F3Poly` `P` of degree `≤ (2 * ℓ) ^ C.depth` agreeing with
-`boolToSignF3 (C.eval x)` on all but at most `(2 ^ n * C.gates.length) / 3 ^ ℓ` inputs
-(expressed exactly in `Nat` without division). -/
+/-- Deterministic coin-counting gate approximation: for any well-formed `AC0Circuit` on `n`
+variables and accuracy parameter `ℓ ≥ 1`, there exists a multilinear `F3Poly` `P` of degree
+`≤ (2 * ℓ) ^ C.depth` whose disagreements with `boolToSignF3 (C.eval x)` on `{0,1}^n` satisfy
+`3 ^ ℓ * disagreements ≤ 2 ^ n * C.gates.length`. -/
 theorem ac0_coin_counting_approx (n ℓ : Nat) (hℓ : 1 ≤ ℓ) (C : AC0Circuit)
     (hwf : C.WellFormed) (hvc : C.varCount = n) :
     ∃ P : F3Poly, polyWf n P ∧ polyDeg P ≤ (2 * ℓ) ^ C.depth ∧
@@ -2923,8 +3065,9 @@ theorem ac0_coin_counting_approx (n ℓ : Nat) (hℓ : 1 ≤ ℓ) (C : AC0Circui
       exact (foldl_max_ge (ac0Depths C.gates) 0).2 _ (List.getElem_mem _)
     exact Nat.le_trans hd_main (Nat.pow_le_pow_right (by omega) hd_le)
 
-/-! ## Section 6: Elementary Binomial Bounds & Unconditional `PARITY ∉ AC^0` / `AC^0[3]` Lower Bound (`G8a` Step 3) -/
+/-! ## Section 6: Elementary Binomial Bounds & Unconditional `PARITY ∉ AC⁰` / `AC⁰[3]` Lower Bound -/
 
+/-- Full binomial sum identity: `sumChoose n n = 2 ^ n`. -/
 theorem sumChoose_self (n : Nat) : sumChoose n n = 2 ^ n := by
   rw [← monomialsUpTo_length]
   have hfilt : monomialsUpTo n n = wordsOfLen n := by
@@ -2953,6 +3096,7 @@ private theorem map_not_inj {u v : Word} (h : u.map not = v.map not) : u = v := 
   have h1 := congrArg (List.map not) h
   rwa [map_not_map_not_eq, map_not_map_not_eq] at h1
 
+/-- Symmetry of binomial coefficients `Nat.choose n k = Nat.choose n (n - k)` for `k ≤ n`. -/
 theorem choose_symm {n k : Nat} (hk : k ≤ n) : Nat.choose n k = Nat.choose n (n - k) := by
   rw [← exactWeightCount_eq_choose n k, ← exactWeightCount_eq_choose n (n - k)]
   have hle : ∀ (a b : Nat), a + b = n →
@@ -2991,6 +3135,7 @@ private theorem filter_compl_le_sumChoose (n : Nat) :
     exact ⟨by rw [List.length_map, hu.1], by omega⟩
   · intro u _ v _ h; exact map_not_inj h
 
+/-- Half-cube binomial bound: `2 * sumChoose n (n / 2) ≤ 2 ^ n + Nat.choose n (n / 2)`. -/
 theorem sumChoose_two_mul_middle_le (n : Nat) :
     2 * sumChoose n (n / 2) ≤ 2 ^ n + Nat.choose n (n / 2) := by
   have hcov := filter_two_cover (wordsOfLen n)
@@ -3022,6 +3167,7 @@ private theorem choose_one_right (n : Nat) : Nat.choose n 1 = n := by
   | zero => rfl
   | succ n ih => rw [Nat.choose_succ_succ, Nat.choose_zero_right, ih, Nat.add_comm]
 
+/-- Absorption identity `(k + 1) * Nat.choose n (k + 1) = (n - k) * Nat.choose n k`. -/
 theorem choose_mul_succ (n k : Nat) :
     (k + 1) * Nat.choose n (k + 1) = (n - k) * Nat.choose n k := by
   induction n generalizing k with
@@ -3054,6 +3200,7 @@ theorem choose_mul_succ (n k : Nat) :
             have hsub : n + 1 - (k + 1) = 0 := by omega
             rw [Nat.choose_eq_zero_of_lt hlt1, Nat.choose_eq_zero_of_lt hlt2, hsub, Nat.zero_mul, Nat.mul_zero]
 
+/-- Every binomial coefficient `Nat.choose n k` is bounded above by the central coefficient `Nat.choose n (n / 2)`. -/
 theorem choose_le_middle (n k : Nat) : Nat.choose n k ≤ Nat.choose n (n / 2) := by
   have hup : ∀ d j : Nat, j + d = n / 2 → Nat.choose n j ≤ Nat.choose n (n / 2) := by
     intro d
@@ -3083,6 +3230,7 @@ theorem choose_le_middle (n k : Nat) : Nat.choose n k ≤ Nat.choose n (n / 2) :
   · have := hdown (k - n / 2)
     rwa [show n / 2 + (k - n / 2) = k from by omega] at this
 
+/-- Bounds `sumChoose n (n / 2 + D)` by `sumChoose n (n / 2) + D * Nat.choose n (n / 2)`. -/
 theorem sumChoose_middle_add_le (n D : Nat) :
     sumChoose n (n / 2 + D) ≤ sumChoose n (n / 2) + D * Nat.choose n (n / 2) := by
   induction D with
@@ -3151,6 +3299,7 @@ private theorem central_choose_even_sq (m : Nat) :
       rw [← hLHS, hRHS] at hle1
       exact Nat.le_of_mul_le_mul_left hle1 hpos
 
+/-- Elementary central binomial bound `(n + 1) * (Nat.choose n (n / 2)) ^ 2 ≤ 4 ^ n`. -/
 theorem central_choose_sq_bound (n : Nat) :
     (n + 1) * (Nat.choose n (n / 2)) ^ 2 ≤ 4 ^ n := by
   rcases nat_even_or_odd n with ⟨m, rfl | rfl⟩
@@ -3183,6 +3332,7 @@ private theorem nat_sq_le_iff {a b : Nat} (h : a ^ 2 ≤ b ^ 2) : a ≤ b := by
       _ < a * a := Nat.mul_lt_mul_of_pos_right hba (Nat.zero_lt_of_lt hba)
   clear * - h hsq; omega
 
+/-- Whenever `16 * (D + 1) ^ 2 ≤ n + 1`, the monomial count satisfies `4 * sumChoose n (D + n / 2) ≤ 3 * 2 ^ n`. -/
 theorem four_mul_sumChoose_le (n D : Nat) (hD : 16 * (D + 1) ^ 2 ≤ n + 1) :
     4 * sumChoose n (D + n / 2) ≤ 3 * 2 ^ n := by
   have h1 := sumChoose_middle_add_le n D
@@ -3352,6 +3502,7 @@ private theorem nat_abs_diff_sq_as_int (a b : Nat) :
   · have hlt : b ≤ a := by omega
     simp only [h, ↓reduceIte, Nat.pow_two, Int.natCast_mul, Int.ofNat_sub hlt]
 
+/-- Chebyshev / second-moment tail bound: for `2 * D ≤ n`, `(n - 2 * D) ^ 2 * sumChoose n D ≤ n * 2 ^ n`. -/
 theorem sumChoose_second_moment_tail (n D : Nat) (hD : 2 * D ≤ n) :
     (n - 2 * D) ^ 2 * sumChoose n D ≤ n * 2 ^ n := by
   let diffSq : Nat → Nat := fun k => (if 2 * k ≤ n then n - 2 * k else 2 * k - n) ^ 2
@@ -3407,6 +3558,7 @@ theorem sumChoose_second_moment_tail (n D : Nat) (hD : 2 * D ≤ n) :
   change (n - 2 * D) ^ 2 * sumChoose n D ≤ _ at hbound
   exact Nat.le_trans hbound (Nat.le_of_eq hnat)
 
+/-- For all `n ≥ 32`, `sumChoose n (n / 4) ≤ 2 ^ (n - 3)`. -/
 theorem sumChoose_quarter_le (n : Nat) (hn : 32 ≤ n) :
     sumChoose n (n / 4) ≤ 2 ^ (n - 3) := by
   have htail := sumChoose_second_moment_tail n (n / 4) (by clear * -; omega)
@@ -3434,6 +3586,7 @@ theorem sumChoose_quarter_le (n : Nat) (hn : 32 ≤ n) :
   rw [hpow] at hle8
   exact Nat.le_of_mul_le_mul_left hle8 (Nat.zero_lt_succ 7)
 
+/-- Elementary polynomial upper bound `sumChoose N e ≤ (N + 1) ^ e`. -/
 theorem sumChoose_le_pow (N e : Nat) :
     sumChoose N e ≤ (N + 1) ^ e := by
   have hchoose_pow : ∀ k : Nat, Nat.choose N k ≤ N ^ k := by
@@ -3467,9 +3620,9 @@ theorem sumChoose_le_pow (N e : Nat) :
       rw [Nat.mul_add, Nat.mul_one, Nat.mul_comm ((N + 1) ^ e) N]
       omega
 
-/-- **`G8a` Step 3a — Exact Polynomial-Degree / Size Lower Bound for `AC0Circuit` Computing `PARITY`:**
-For any well-formed `n`-variable `AC0Circuit` `C` computing `parityWord` and any accuracy `ℓ ≥ 1`
-with `16 * ((2 * ℓ) ^ C.depth + 1) ^ 2 ≤ n + 1`, we unconditionally have `3 ^ ℓ ≤ 4 * C.gates.length`. -/
+/-- Finite-size Razborov–Smolensky lower bound: for any well-formed `n`-variable `AC0Circuit`
+computing `parityWord` and any `ℓ ≥ 1` with `16 * ((2 * ℓ) ^ C.depth + 1) ^ 2 ≤ n + 1`, we have
+`3 ^ ℓ ≤ 4 * C.gates.length`. -/
 theorem parity_ac0_lower_bound (n ℓ : Nat) (hℓ : 1 ≤ ℓ) (C : AC0Circuit)
     (hwf : C.WellFormed) (hvc : C.varCount = n)
     (hcomp : ∀ x ∈ wordsOfLen n, C.eval x = parityWord x)
@@ -3502,7 +3655,9 @@ theorem parity_ac0_lower_bound (n ℓ : Nat) (hℓ : 1 ≤ ℓ) (C : AC0Circuit)
       _ = 2 ^ n * (4 * C.gates.length) := by rw [Nat.mul_left_comm 4 (2 ^ n)]
   exact Nat.le_of_mul_le_mul_left (by rw [Nat.mul_comm (3 ^ ℓ)] at hmul; exact hmul) (Nat.pow_pos Nat.zero_lt_two)
 
-/-- **`G8a` Step 3b — Explicit Subexponential Size vs. Depth Trade-off for `PARITY`:** -/
+/-- Explicit size-vs-depth trade-off for `PARITY`: for every depth `d` and `ℓ ≥ 1`, there exists
+`n` (`= 16 * ((2 * ℓ) ^ d + 1) ^ 2`) at which no well-formed `AC0Circuit` of depth `≤ d` and
+size `< 3 ^ ℓ / 4` computes `parityWord` on all `n`-bit words. -/
 theorem parity_ac0_exponential_lower_bound (d ℓ : Nat) (hℓ : 1 ≤ ℓ) :
     ∃ n : Nat, ∀ C : AC0Circuit, C.WellFormed → C.varCount = n → C.depth ≤ d →
       4 * C.gates.length < 3 ^ ℓ → ¬ (∀ x ∈ wordsOfLen n, C.eval x = parityWord x) := by
@@ -3574,9 +3729,9 @@ private theorem three_pow_gt_poly (A k : Nat) :
   have h4 : 2 ^ ℓ ≤ 3 ^ ℓ := Nat.pow_le_pow_left (Nat.le_succ 2) ℓ
   clear * - h2 h3 h4; omega
 
-/-- **`G8a` Step 3c — Unconditional `PARITY ∉ AC^0[3]` / `AC^0` Theorem (`[propext, Quot.sound]`):**
-No constant-depth polynomial-size (for arbitrary constants `d, A, k`) family of `AC0Circuit`s
-(with unbounded-fan-in `AND`, `OR`, `NOT`, and `MOD3` gates) computes `parityWord` on all input lengths. -/
+/-- Unconditional `PARITY ∉ AC⁰[3]` (and hence `PARITY ∉ AC⁰`): no family of well-formed
+`AC0Circuit`s of constant depth `≤ d` and polynomial gate count `≤ A * (n + 2) ^ k` computes
+`parityWord` on all input lengths `n`. -/
 theorem parity_not_in_AC0 (d A k : Nat) (C : Nat → AC0Circuit)
     (hwf : ∀ n, (C n).WellFormed)
     (hvc : ∀ n, (C n).varCount = n)
@@ -3634,7 +3789,7 @@ theorem parity_not_in_AC0 (d A k : Nat) (C : Nat → AC0Circuit)
     exact (Nat.mul_le_mul_left 16 h2).trans (Nat.le_succ n)
   exact Nat.not_le_of_gt hsz_lt (parity_ac0_lower_bound n ℓ hℓ (C n) (hwf n) (hvc n) (hcomp n) hdeg)
 
-/-! ## Section 7: Formal Razborov–Rudich Natural-Proofs Audit (`G8b`) -/
+/-! ## Section 7: Formal Razborov–Rudich Natural-Proofs Audit -/
 
 private theorem list_map_eq_forall_mem {α β : Type} {f g : α → β} :
     ∀ {xs : List α}, xs.map f = xs.map g → ∀ x ∈ xs, f x = g x
@@ -3649,10 +3804,12 @@ private theorem list_map_eq_forall_mem {α β : Type} {f g : α → β} :
 def ac0Table (n : Nat) (C : AC0Circuit) : Word :=
   (wordsOfLen n).map C.eval
 
+/-- `ac0Table n C` has length `2 ^ n`. -/
 theorem ac0Table_length (n : Nat) (C : AC0Circuit) :
     (ac0Table n C).length = 2 ^ n := by
   rw [ac0Table, List.length_map, wordsOfLen_length]
 
+/-- Looking up `x ∈ wordsOfLen n` in `ac0Table n C` returns `C.eval x`. -/
 theorem evalTable_ac0Table {n : Nat} {C : AC0Circuit} {x : Word} (hx : x ∈ wordsOfLen n) :
     evalTable n (ac0Table n C) x = C.eval x := by
   have hmap := map_evalTable_eq_of_length (n := n) (T := ac0Table n C) (ac0Table_length n C)
@@ -3662,14 +3819,17 @@ theorem evalTable_ac0Table {n : Nat} {C : AC0Circuit} {x : Word} (hx : x ∈ wor
 def parityTable (n : Nat) : Word :=
   (wordsOfLen n).map parityWord
 
+/-- `parityTable n` has length `2 ^ n`. -/
 theorem parityTable_length (n : Nat) : (parityTable n).length = 2 ^ n := by
   rw [parityTable, List.length_map, wordsOfLen_length]
 
+/-- Looking up `x ∈ wordsOfLen n` in `parityTable n` returns `parityWord x`. -/
 theorem evalTable_parityTable {n : Nat} {x : Word} (hx : x ∈ wordsOfLen n) :
     evalTable n (parityTable n) x = parityWord x := by
   have hmap := map_evalTable_eq_of_length (n := n) (T := parityTable n) (parityTable_length n)
   exact list_map_eq_forall_mem hmap x hx
 
+/-- Extensionality for `2 ^ n`-bit truth tables: agreement of `evalTable n` on all `x ∈ wordsOfLen n` implies equality. -/
 theorem allTruthTables_eq_of_evalTable {n : Nat} {T₁ T₂ : Word}
     (h1 : T₁.length = 2 ^ n) (h2 : T₂.length = 2 ^ n)
     (heq : ∀ x ∈ wordsOfLen n, evalTable n T₁ x = evalTable n T₂ x) : T₁ = T₂ := by
@@ -3681,6 +3841,7 @@ def f3SignToBool : F3 → Bool
   | .negOne => true
   | _ => false
 
+/-- `f3SignToBool` is a left inverse to `boolToSignF3`. -/
 @[simp] theorem f3SignToBool_boolToSignF3 (b : Bool) :
     f3SignToBool (boolToSignF3 b) = b := by
   cases b <;> rfl
@@ -3771,9 +3932,7 @@ def failsLowDegreeSpanF3 (n D : Nat) (v : List F3) : Bool :=
     !(wordsF3OfLen (sumChoose n D)).any (fun cs =>
       (wordsOfLen n).map (evalCoeffs n D cs) == v)
 
-/-- Density bound in `F3^(2^n)` (`3 ^ B` out of `3 ^ (2^n)` functions): whenever
-`sumChoose n D ≤ 3 * 2 ^ (n - 2)` and `2 ≤ n` (so `sumChoose n D ≤ 2 ^ n - 1`), at least a
-`2 / 3` fraction of all `3 ^ (2^n)` `F3`-valued truth tables satisfy `failsLowDegreeSpanF3 n D`. -/
+-- Elementary power-of-two arithmetic helpers used for density bounds.
 private theorem two_mul_pow_sub_two {n : Nat} (hn : 2 ≤ n) : 2 * 2 ^ (n - 2) = 2 ^ (n - 1) := by
   rw [show n - 1 = (n - 2) + 1 from by omega, Nat.pow_succ, Nat.mul_comm]
 
@@ -3786,6 +3945,7 @@ private theorem two_pow_eq_two_mul_sub_one {n : Nat} (hn : 1 ≤ n) : 2 ^ n = 2 
 private theorem two_pow_eq_four_mul_sub_two {n : Nat} (hn : 2 ≤ n) : 2 ^ n = 4 * 2 ^ (n - 2) := by
   rw [congrArg (2 ^ ·) (Nat.add_sub_of_le hn).symm, Nat.pow_add]
 
+/-- Density bound in `F3^(2^n)`: whenever `2 ≤ n` and `sumChoose n D ≤ 3 * 2 ^ (n - 2)`, at least a `2 / 3` fraction of all `3 ^ (2^n)` `F3`-valued truth tables satisfy `failsLowDegreeSpanF3 n D`. -/
 theorem failsLowDegreeSpanF3_density (n D : Nat) (hn : 2 ≤ n)
     (hB : sumChoose n D ≤ 3 * 2 ^ (n - 2)) :
     2 * 3 ^ (2 ^ n) ≤ 3 * ((wordsF3OfLen (2 ^ n)).filter (failsLowDegreeSpanF3 n D)).length := by
@@ -3857,6 +4017,7 @@ private theorem largeDensity_of_fail_bound (P : TruthTableProperty) (n : Nat) (_
   change uniformHits P n + ((allTruthTables n).filter (fun T => !P n T)).length = 2 * 2 ^ (2 ^ n - 1) at hpart
   omega
 
+/-- Whenever `2 ≤ n₀` and `sumChoose n (D n) ≤ 2 ^ (n - 2)` for all `n ≥ n₀`, `failsLowDegreeSpan D n₀` has `LargeDensity` with inverse density `2`. -/
 theorem failsLowDegreeSpan_largeDensity (D : Nat → Nat) (n₀ : Nat) (hn₀ : 2 ≤ n₀)
     (hB : ∀ n, n₀ ≤ n → sumChoose n (D n) ≤ 2 ^ (n - 2)) :
     LargeDensity (failsLowDegreeSpan D n₀) (fun _ => 2) := by
@@ -3910,6 +4071,7 @@ theorem failsLowDegreeSpan_largeDensity (D : Nat → Nat) (n₀ : Nat) (hn₀ : 
       Nat.le_trans hsub (Nat.le_trans (three_pow_le_four_pow _) (Nat.pow_le_pow_right Nat.zero_lt_two hexp))
     exact largeDensity_of_fail_bound (failsLowDegreeSpan D n₀) n (by clear * - h2; omega) hfail_bd
 
+/-- Concrete largeness instance: `failsLowDegreeSpan (fun n => n / 4) 32` satisfies `LargeDensity ... (fun _ => 2)`. -/
 theorem failsLowDegreeSpan_quarter_largeDensity :
     LargeDensity (failsLowDegreeSpan (fun n => n / 4) 32) (fun _ => 2) := by
   apply failsLowDegreeSpan_largeDensity (fun n => n / 4) 32 (Nat.le_add_left 2 30)
@@ -3979,6 +4141,7 @@ def failsLowDegreeApprox (D E : Nat → Nat) (n₀ : Nat) : TruthTableProperty :
 private def approxWitnessPair (n D : Nat) (cs : List F3) (T : Word) : List F3 × Word :=
   (cs, (wordsOfLen n).map (fun x => decide (f3SignToBool (evalCoeffs n D cs x) ≠ evalTable n T x)))
 
+/-- Whenever `3 ≤ n₀`, `sumChoose n (D n) ≤ 2 ^ (n - 3)`, and `(n + 1) * E n ≤ 2 ^ (n - 2)` for all `n ≥ n₀`, `failsLowDegreeApprox D E n₀` satisfies `LargeDensity ... (fun _ => 2)`. -/
 theorem failsLowDegreeApprox_largeDensity (D E : Nat → Nat) (n₀ : Nat) (hn₀ : 3 ≤ n₀)
     (hB : ∀ n, n₀ ≤ n → sumChoose n (D n) ≤ 2 ^ (n - 3))
     (hE : ∀ n, n₀ ≤ n → (n + 1) * E n ≤ 2 ^ (n - 2)) :
@@ -4064,8 +4227,7 @@ theorem failsLowDegreeApprox_largeDensity (D E : Nat → Nat) (n₀ : Nat) (hn�
 def rsApproxProp : TruthTableProperty :=
   failsLowDegreeApprox (fun n => n / 4) (fun n => 2 ^ (n - 2) / (n + 1)) 32
 
-/-- **`G8b` Largeness (`LargeDensity rsApproxProp (fun _ => 2)`):**
-At least `1 / 2` of all `2 ^ (2 ^ n)` Boolean functions satisfy `rsApproxProp` at every `n`. -/
+/-- Largeness of `rsApproxProp`: at least `1 / 2` of all `2 ^ (2 ^ n)` Boolean truth tables satisfy `rsApproxProp` at every `n`. -/
 theorem rsApproxProp_largeDensity :
     LargeDensity rsApproxProp (fun _ => 2) := by
   apply failsLowDegreeApprox_largeDensity _ _ 32 (Nat.le_add_left 3 29)
@@ -4180,6 +4342,7 @@ private theorem rs_param_choice (d A k : Nat) :
         _ ≤ 2 ^ ℓ := Nat.pow_le_pow_right Nat.zero_lt_two (by dsimp only [ℓ]; clear * -; omega)
         _ ≤ 3 ^ ℓ := Nat.pow_le_pow_left (Nat.le_succ 2) ℓ
 
+/-- For every constant depth `d` and polynomial size bound `A * (n + 2) ^ k`, `rsApproxProp` is `UsefulAgainstAC0`. -/
 theorem rsApproxProp_usefulAgainstAC0 (d A k : Nat) :
     UsefulAgainstAC0 rsApproxProp d (fun n => A * (n + 2) ^ k) := by
   obtain ⟨n₀, hn0_32, hparam⟩ := rs_param_choice d A k
@@ -4261,9 +4424,9 @@ def ac0PrfHits {d : Nat} {M : Nat → Nat} (F : AC0PRFEnsemble d M)
     (P : TruthTableProperty) (n : Nat) : Nat :=
   ((List.finRange (F.seedCount n)).filter (fun s => P n (ac0Table n (F.slice n s)))).length
 
-/-- **`G8b` Direct `AC^0` PRF Distinguisher (`[propext, Quot.sound]`):**
-`rsApproxProp` distinguishes ANY polynomial-size constant-depth `AC^0` ensemble `F` from a random
-function with `0` hits on `F` (`n ≥ n₀`) and `≥ 1 / 2` density (`distinguishing advantage ≥ 1 / 2`). -/
+/-- Direct `AC⁰` PRF distinguisher: for every depth `d` and polynomial size bound `A * (n + 2) ^ k`,
+`rsApproxProp` distinguishes any `AC0PRFEnsemble d (fun n => A * (n + 2) ^ k)` from a uniform
+random function with `0` hits on the ensemble (`n ≥ n₀`) and distinguishing advantage `≥ 1 / 2`. -/
 theorem ac0_prf_distinguished (d A k : Nat) (F : AC0PRFEnsemble d (fun n => A * (n + 2) ^ k)) :
     ∃ n₀ : Nat, ∀ n ≥ n₀,
       ac0PrfHits F rsApproxProp n = 0 ∧
@@ -4347,11 +4510,13 @@ private theorem ac0EvalGates_oracleToAC0 (x : Word) :
       rw [hgate]
       exact ac0EvalGates_oracleToAC0 x gs _
 
+/-- Semantic preservation of `oracleToAC0`: `(oracleToAC0 C).eval x = evalPure C x` on every word `x`. -/
 theorem oracleToAC0_eval (C : OracleCircuit.Circuit) (x : Word) :
     (oracleToAC0 C).eval x = evalPure C x := by
   simp only [AC0Circuit.eval, oracleToAC0, evalPure, OracleCircuit.evaluate,
     ac0EvalGates_oracleToAC0]
 
+/-- Truth-table preservation of `oracleToAC0`: `ac0Table n (oracleToAC0 C) = circuitTable n C`. -/
 theorem ac0Table_oracleToAC0 (n : Nat) (C : OracleCircuit.Circuit) :
     ac0Table n (oracleToAC0 C) = circuitTable n C := by
   unfold ac0Table circuitTable
@@ -4450,8 +4615,8 @@ theorem rsApproxProp_usefulAgainstBitSize_const (c : Nat) :
     (by dsimp only [oracleToAC0]; rw [List.length_map, Nat.pow_zero, Nat.mul_one]; exact hg_le)
   rwa [ac0Table_oracleToAC0] at hres
 
-/-- **`G8b` Choice-Free Direct Instantiation of
-`NaturalProofsBarrier.useful_and_large_distinguishes_prf_with_zero_false_positives` (`[propext, Quot.sound]`):** -/
+/-- For every constant bit-size bound `c`, `rsApproxProp` distinguishes any `PRFEnsemble (fun _ => c)`
+with zero false positives (`prfHits = 0`) and inverse advantage `2` for all sufficiently large `n`. -/
 theorem rsApproxProp_distinguishes_shallow_prf (c : Nat) (F : PRFEnsemble (fun _ => c)) :
     ∃ n₀ : Nat, ∀ n ≥ n₀,
       prfHits F rsApproxProp n = 0 ∧
@@ -4460,8 +4625,9 @@ theorem rsApproxProp_distinguishes_shallow_prf (c : Nat) (F : PRFEnsemble (fun _
   useful_and_large_distinguishes_prf_with_zero_false_positives F
     (rsApproxProp_usefulAgainstBitSize_const c) rsApproxProp_largeDensity
 
-/-- **`G8b` Direct Instantiation of `NaturalProofsBarrier.useful_and_large_distinguishes_prf_with_zero_false_positives`
-and `razborov_rudich_natural_proofs_barrier` on Constant-Size Ensembles:** -/
+/-- Combines `rsApproxProp_distinguishes_shallow_prf` with `razborov_rudich_natural_proofs_barrier`
+for constant-size ensembles `F`: `rsApproxProp` distinguishes `F` with advantage `≥ 1 / 2`, so
+`PRFSecure F (fun _ => 2)` rules out `ConstructiveProperty rsApproxProp`. -/
 theorem rsApproxProp_shallow_prf_barrier (c : Nat) (F : PRFEnsemble (fun _ => c)) :
     (∃ n₀ : Nat, ∀ n ≥ n₀,
       prfHits F rsApproxProp n = 0 ∧
@@ -4474,17 +4640,11 @@ theorem rsApproxProp_shallow_prf_barrier (c : Nat) (F : PRFEnsemble (fun _ => c)
   exact razborov_rudich_natural_proofs_barrier F hSec rsApproxProp
     ⟨hCons, rsApproxProp_largeDensity, hUse⟩
 
-/-- **`G8b` Main Naturalization Barrier (`razborov_rudich_polynomial_method_barrier`, `1997` §3.2):**
-Combining `rsApproxProp_largeDensity`, `rsApproxProp_usefulAgainstAC0`, and
-`NaturalProofsBarrier.razborov_rudich_natural_proofs_barrier` / `razborov_rudich_barrier`:
-1. `rsApproxProp` and `failsLowDegreeSpan` ARE unconditionally `LargeDensity ... (fun _ => 2)`, and
-   `rsApproxProp` IS unconditionally `UsefulAgainstAC0` for every depth `d` and polynomial size
-   `A * (n + 2) ^ k`.
-2. Any truth-table discriminator `P` extending polynomial-method usefulness (`UsefulAgainstBitSize P S`)
-   while remaining `LargeDensity P (fun _ => 2)` distinguishes every `S`-bit `PRFEnsemble F` with
-   zero false positives and advantage `≥ 1 / 2`, and therefore hits the Razborov–Rudich wall against
-   any `PRFSecure` class (such as `TC^0` or `P/poly`): `P` cannot be `ConstructiveProperty P` (nor
-   in any `PRF`-breaking class `IsEasy`). -/
+/-- Razborov–Rudich natural-proofs barrier for the polynomial method: packages largeness of
+`rsApproxProp` and `failsLowDegreeSpan`, `AC⁰`-usefulness of `rsApproxProp`, and the consequence
+that against any `PRFSecure` ensemble `F` of bit-size `S`, no `LargeDensity` (inverse density `2`)
+property `P` useful against bit-size `S` can be constructive (`ConstructiveProperty P`) or lie in
+any `PRF`-non-distinguishing class `IsEasy`. -/
 theorem razborov_rudich_polynomial_method_barrier {S : Nat → Nat}
     (F : PRFEnsemble S) (hSec : PRFSecure F (fun _ => 2)) :
     LargeDensity rsApproxProp (fun _ => 2) ∧
@@ -4505,13 +4665,13 @@ theorem razborov_rudich_polynomial_method_barrier {S : Nat → Nat}
   · intro IsEasy hEasy P hLarge hUse hIs
     exact razborov_rudich_barrier F IsEasy hEasy P ⟨hIs, hLarge, hUse⟩
 
-/-- **`G8b` Formal Contrast (`D4` Naturalization vs. `D5` Trunk B Anti-Largeness & Non-Extensionality):**
-Side-by-side certification that:
-- Trunk G's Razborov–Smolensky polynomial method (`rsApproxProp`) **naturalizes** (`LargeDensity` with
-  `invDenom = 2`, hence barred by `razborov_rudich_natural_proofs_barrier` against any `PRFSecure` class);
-- Trunk B's diagonal hard truth table `isFirstHardProp S` is `UsefulAgainstBitSize` yet **anti-large**
-  (`uniformHits = 1` vs `≥ 2 ^ (2 ^ n - 1)` for `rsApproxProp`), evading `LargeDensity` (`D5a`);
-- Trunks A & C's `compileTableauWord` reduction is strictly **non-extensional** (`D5b`). -/
+/-- Side-by-side comparison of three lower-bound paradigms against the Razborov–Rudich barrier:
+1. The Razborov–Smolensky approximate polynomial property `rsApproxProp` is large (`invDenom = 2`),
+   so extending its usefulness to any `PRFSecure` bit-size bound `S` precludes constructivity.
+2. The diagonal hard truth-table property `isFirstHardProp S` is useful against bit-size `S` yet
+   anti-large (`uniformHits = 1`), evading `LargeDensity`.
+3. Cook-Levin tableau compilation `compileTableauWord` is strictly non-extensional (two
+   extensionally identical accepting programs compile to distinct SAT words). -/
 theorem naturalization_vs_trunkB_evasion (S : Nat → Nat)
     (hS : ∃ n₀ : Nat, ∀ n ≥ n₀, S n + 1 ≤ 2 ^ n) :
     LargeDensity rsApproxProp (fun _ => 2) ∧

@@ -1,8 +1,24 @@
 import PNP.BinaryExternalRotationLeft
 import PNP.BinaryExternalHelpers
 
-/-! The original length field controls exactly one packet rotation per input bit.
-The remaining prefix is parameterized in reverse order for structural induction. -/
+/-!
+# Input-Bit-Controlled Packet Rotation Loop (`PNP.BinaryExternalPlacementLoop`)
+
+This module verifies the placement rotation loop inside
+`ExternalInitializerCandidate.program`, which uses the parser's unary input
+length field (`0^n`) as a bit-by-bit progress counter (`1^j 0^(|xs|)`) to
+rotate the assembled moving packet `K = packet D fuel` leftward across each bit
+of the input word, one bit per iteration:
+
+- `forward` marks one `0` in the length field as `1` and advances rightward to
+  the rightmost unrotated input bit (`beforeMove`).
+- `iteration` invokes `BinaryExternalRotationLeft.packet_move_left` to rotate
+  the packet left past that single input bit, then returns across the remaining
+  prefix and length counter (`returning`).
+- `rotates` completes the structural recursion over the reversed unprocessed
+  prefix `xs`, accounting for every physical scan and rotation step without
+  assuming an abstract block-move primitive.
+-/
 namespace PNP.BinaryExternalPlacementLoop
 open PNP.BinaryMachine PNP.ClockedSearch
 open PNP.ExternalInitializerCandidate PNP.ExternalInitializerBlocks
@@ -17,16 +33,24 @@ set_option maxRecDepth 10000
 private theorem member (i : Nat) (b : Block) (h : placementBlocks[i]?=some b) : b∈blocks :=
   placement_mem b (List.mem_of_getElem? h)
 
+/-- Loop-entry configuration at `"rotate.scan"`: `j` input bits have already
+been rotated behind packet `K` (marked as `1^j` in the length field), and `xs`
+(stored in reverse order for structural recursion) are the remaining bits to
+the left of `K`. -/
 def waiting (j : Nat) (xs : Word) (K L R : List Symbol) : Config :=
   cursor (addr "rotate.scan") (none::L)
     (List.replicate j (some true)++List.replicate xs.length (some false)++
       none::(xs.reverse.map some++K++R))
 
+/-- Configuration at `"L.enter"` immediately before invoking a left packet
+rotation past the rightmost unprocessed input bit `b`. -/
 def beforeMove (j : Nat) (xs : Word) (b : Bool) (K L R : List Symbol) : Config :=
   (addr "L.enter",xs.map some++none::(List.replicate xs.length (some false)++
     List.replicate (j+1) (some true)++none::L),some b,K++R)
 
-/-- Mark one length bit and reach the final unprocessed input bit. -/
+/-- Marks the next `false` entry of the length counter as `true` and scans
+rightward to the last unprocessed input bit `b`, taking `j + 2 * xs.length + 5`
+steps. -/
 theorem forward (j : Nat) (xs : Word) (b : Bool) (D : List Symbol) (fuel : Word)
     (L R : List Symbol) :
     Executes (step program) (waiting j (b::xs) (packet D fuel) L R)
@@ -64,7 +88,9 @@ theorem forward (j : Nat) (xs : Word) (b : Bool) (D : List Symbol) (fuel : Word)
     List.reverse_cons,List.reverse_append,List.map_reverse,List.append_assoc,
     List.replicate_succ,Nat.mul_add,two_mul,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] using h
 
-/-- Return left across the remaining prefix and the unchanged-width counter. -/
+/-- Scans leftward from `"rotate.back"` across the remaining prefix `xs` and
+the length counter back to `"rotate.scan"`, taking `j + 2 * xs.length + 3`
+steps. -/
 theorem returning (j : Nat) (xs : Word) (b : Bool) (K L R : List Symbol) :
     Executes (step program)
       (reverseCursor (addr "rotate.back")
@@ -88,7 +114,9 @@ theorem returning (j : Nat) (xs : Word) (b : Bool) (K L R : List Symbol) :
     List.reverse_append,List.reverse_replicate,List.map_reverse,List.append_assoc,
     Nat.mul_add,two_mul,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] using h
 
-/-- One actual iteration rotates only the protected packet across one bit. -/
+/-- One full loop iteration: rotates the protected packet `packet D fuel` left
+past one input bit `b` and returns to `"rotate.scan"`, costing
+`2j + 4 * xs.length + 5 * (packet D fuel).length + 9` steps. -/
 theorem iteration (j : Nat) (xs : Word) (b : Bool) (D : List Symbol) (fuel : Word)
     (L R : List Symbol) (hD : ∀a∈D,a=none ∨ a=some true) :
     Executes (step program) (waiting j (b::xs) (packet D fuel) L R)
@@ -103,8 +131,9 @@ theorem iteration (j : Nat) (xs : Word) (b : Bool) (D : List Symbol) (fuel : Wor
   convert h using 1
   omega
 
-/-- Structural recursion on the reversed unprocessed prefix accounts for every
-scan and rotation without assuming a high-level moving-block operation. -/
+/-- Completes all `xs.length` packet rotations by structural induction on `xs`,
+moving `xs.reverse` behind `packet D fuel` at exact quadratic-plus-linear
+physical cost. -/
 theorem rotates (j : Nat) (xs : Word) (D : List Symbol) (fuel : Word) (L R : List Symbol)
     (hD : ∀a∈D,a=none ∨ a=some true) :
     Executes (step program) (waiting j xs (packet D fuel) L R)

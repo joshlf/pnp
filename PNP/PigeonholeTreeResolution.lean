@@ -4,12 +4,12 @@ import PNP.BinaryCrossingLowerBound
 import PNP.GrandBarrierSynthesis
 
 /-!
-# Exponential `PHP` Tree-Resolution / DPLL Lower Bound & Bellman `hasLocalDefect` Lower Bounds (`H8`)
+# Exponential `PHP` Tree-Resolution / DPLL Lower Bound & Bellman `hasLocalDefect` Lower Bounds
 
-Formalizes Phase-2 Possibility Tree Node `H8` (`PNP.PigeonholeTreeResolution`), attacking
-Chokepoint 3 on both the `D1` (`OptimalProofSystems`) and `A1`/`A4` (`UniformSATRefuter`) fronts:
+Establishes two complementary unconditional lower-bound developments in propositional proof
+complexity and uniform `SAT` refutation:
 
-1. **`H8a` (`100%` `Classical.choice`-free `[propext, Quot.sound]`):**
+1. **Exponential `PHP(n + 1, n)` Tree-Resolution / DPLL Lower Bound (`[propext, Quot.sound]`):**
    - CNF clauses (`Lit`, `Clause`, `CNF`), compilation `CNF.toFormula : CNF n → Formula n`, and
      constructive decoder/word lemmas (`decodeBody_encodeBody_cf`, `decodeFormula_encodeFormula_cf`,
      `unSatWord_encodeFormula_cf`).
@@ -23,7 +23,7 @@ Chokepoint 3 on both the `D1` (`OptimalProofSystems`) and `A1`/`A4` (`UniformSAT
      its instantiation to `PHP(n + 1, n)` (`php_dpll_exp_lower_bound`, `php_tree_resolution_exp_lower_bound`,
      giving `≥ 2 ^ n` and `≥ 2 ^ (n / 2)` leaves unconditionally).
 
-2. **`H8b` — Unconditional Infinite Bellman `hasLocalDefect` Lower Bounds:**
+2. **Unconditional Infinite Bellman `hasLocalDefect` Lower Bounds:**
    - Combines `BinaryCrossingLowerBound` (`crossing_diagonal_refutation`, `not_constant_time_satWord`,
      `not_linear_time_satWord`, `not_nlogn_time_satWord`, `satWord_three_halves_lower_bound`) with
      `GrandBarrierSynthesis.tautFormulaAt` and `UniformSATRefuter.{hasLocalDefect, defectCandidates,
@@ -44,6 +44,7 @@ namespace PNP.PigeonholeTreeResolution
 open PNP.FiniteSearch PNP.LocalCorrectness PNP.SATCertificate
 open PNP.OptimalProofSystems PNP.UniformSATRefuter PNP.BinaryCrossingLowerBound
 
+/-- Binary input word type `List Bool`. -/
 abbrev Word := List Bool
 
 /-! ## Section 1: CNF Formulas, Semantics, and Compilation to `FiniteSearch.Formula` -/
@@ -58,29 +59,38 @@ structure Lit (n : Nat) where
 def Lit.eval {n : Nat} (l : Lit n) (a : Assignment n) : Bool :=
   a l.var == l.sign
 
+/-- Propositional clause represented as a list (disjunction) of literals over `n` variables. -/
 abbrev Clause (n : Nat) := List (Lit n)
 
+/-- Evaluate a clause under assignment `a` (true iff at least one literal evaluates to `true`). -/
 def Clause.eval {n : Nat} (c : Clause n) (a : Assignment n) : Bool :=
   c.any (fun l => l.eval a)
 
+/-- Conjunctive normal form formula represented as a list (conjunction) of clauses over `n` variables. -/
 abbrev CNF (n : Nat) := List (Clause n)
 
+/-- Evaluate a CNF formula under assignment `a` (true iff every clause evaluates to `true`). -/
 def CNF.eval {n : Nat} (cnf : CNF n) (a : Assignment n) : Bool :=
   cnf.all (fun c => c.eval a)
 
+/-- Unsatisfiability of a CNF formula: `cnf.eval a = false` for every assignment `a`. -/
 def CNF.Unsatisfiable {n : Nat} (cnf : CNF n) : Prop :=
   ∀ a : Assignment n, cnf.eval a = false
 
+/-- The empty clause evaluates to `false` under every assignment. -/
 @[simp] theorem Clause.eval_nil {n : Nat} (a : Assignment n) :
     Clause.eval ([] : Clause n) a = false := rfl
 
+/-- Evaluating a cons clause `l :: c` is the Boolean OR of `l.eval a` and `c.eval a`. -/
 @[simp] theorem Clause.eval_cons {n : Nat} (l : Lit n) (c : Clause n) (a : Assignment n) :
     Clause.eval (l :: c) a = (l.eval a || Clause.eval c a) := rfl
 
+/-- A clause evaluates to `true` iff some member literal evaluates to `true`. -/
 theorem Clause.eval_eq_true_iff {n : Nat} (c : Clause n) (a : Assignment n) :
     Clause.eval c a = true ↔ ∃ l ∈ c, l.eval a = true := by
   simp only [Clause.eval, List.any_eq_true]
 
+/-- A CNF evaluates to `true` iff every member clause evaluates to `true`. -/
 theorem CNF.eval_eq_true_iff {n : Nat} (cnf : CNF n) (a : Assignment n) :
     CNF.eval cnf a = true ↔ ∀ c ∈ cnf, Clause.eval c a = true := by
   simp only [CNF.eval, List.all_eq_true]
@@ -89,26 +99,31 @@ theorem CNF.eval_eq_true_iff {n : Nat} (cnf : CNF n) (a : Assignment n) :
 def orFormula {n : Nat} (f g : Formula n) : Formula n :=
   .neg (.conj (.neg f) (.neg g))
 
+/-- `orFormula f g` evaluates to `f.eval a || g.eval a`. -/
 @[simp] theorem eval_orFormula {n : Nat} (f g : Formula n) (a : Assignment n) :
     (orFormula f g).eval a = (f.eval a || g.eval a) := by
   simp only [orFormula, Formula.eval]
   cases f.eval a <;> cases g.eval a <;> rfl
 
+/-- Compile a literal to a `FiniteSearch.Formula n`. -/
 def Lit.toFormula {n : Nat} (l : Lit n) : Formula n :=
   match l.sign with
   | true => .var l.var
   | false => .neg (.var l.var)
 
+/-- Compiling a literal preserves evaluation under every assignment. -/
 @[simp] theorem Lit.eval_toFormula {n : Nat} (l : Lit n) (a : Assignment n) :
     l.toFormula.eval a = l.eval a := by
   rcases l with ⟨v, (_ | _)⟩ <;> cases h : a v <;>
     dsimp only [Lit.toFormula, Lit.eval, Formula.eval] <;>
     simp only [h] <;> rfl
 
+/-- Compile a clause to a `FiniteSearch.Formula n` (empty clause compiles to `.falsum`). -/
 def Clause.toFormula {n : Nat} : Clause n → Formula n
   | [] => .falsum
   | l :: ls => orFormula l.toFormula (Clause.toFormula ls)
 
+/-- Compiling a clause preserves evaluation under every assignment. -/
 @[simp] theorem Clause.eval_toFormula {n : Nat} (c : Clause n) (a : Assignment n) :
     (Clause.toFormula c).eval a = Clause.eval c a := by
   induction c with
@@ -118,10 +133,12 @@ def Clause.toFormula {n : Nat} : Clause n → Formula n
       rw [eval_orFormula, Lit.eval_toFormula, List.any_cons, ih]
       rfl
 
+/-- Compile a CNF formula to a `FiniteSearch.Formula n` (empty CNF compiles to `¬⊥`). -/
 def CNF.toFormula {n : Nat} : CNF n → Formula n
   | [] => .neg .falsum
   | c :: cs => .conj (Clause.toFormula c) (CNF.toFormula cs)
 
+/-- Compiling a CNF preserves evaluation under every assignment. -/
 @[simp] theorem CNF.eval_toFormula {n : Nat} (cnf : CNF n) (a : Assignment n) :
     (CNF.toFormula cnf).eval a = CNF.eval cnf a := by
   induction cnf with
@@ -189,6 +206,7 @@ theorem decodeBody_encodeBody_cf {n : Nat} (f : Formula n) :
           rw [ih₂ fuel rest h2]
           rfl
 
+/-- Choice-free round-trip decoder correctness for `SATCertificate.decodeFormula ∘ encodeFormula`. -/
 theorem decodeFormula_encodeFormula_cf {n : Nat} (f : Formula n) :
     decodeFormula (encodeFormula f) = some ⟨n, f⟩ := by
   dsimp only [decodeFormula, encodeFormula]
@@ -200,17 +218,20 @@ theorem decodeFormula_encodeFormula_cf {n : Nat} (f : Formula n) :
   dsimp only [Bind.bind, Option.bind, List.isEmpty]
   rfl
 
+/-- Choice-free identity `satWord (encodeFormula f) = sat f`. -/
 theorem satWord_encodeFormula_cf {n : Nat} (f : Formula n) :
     satWord (encodeFormula f) = sat f := by
   dsimp only [satWord]
   rw [decodeFormula_encodeFormula_cf f]
 
+/-- Choice-free identity `unSatWord (encodeFormula f) = !sat f`. -/
 theorem unSatWord_encodeFormula_cf {n : Nat} (f : Formula n) :
     OptimalProofSystems.unSatWord (encodeFormula f) = !sat f := by
   dsimp only [OptimalProofSystems.unSatWord]
   rw [decodeFormula_encodeFormula_cf f, satWord_encodeFormula_cf f]
   rfl
 
+/-- A CNF is unsatisfiable iff `FiniteSearch.sat (CNF.toFormula cnf) = false`. -/
 theorem CNF.unsat_iff_sat_false {n : Nat} (cnf : CNF n) :
     CNF.Unsatisfiable cnf ↔ FiniteSearch.sat (CNF.toFormula cnf) = false := by
   constructor
@@ -230,13 +251,14 @@ theorem CNF.unsat_iff_sat_false {n : Nat} (cnf : CNF n) :
             ⟨a, by rw [CNF.eval_toFormula]; exact hev⟩
         exact absurd (hsatT.symm.trans hsat) (by decide)
 
+/-- A CNF is unsatisfiable iff `unSatWord` accepts the encoded `CNF.toFormula cnf`. -/
 theorem CNF.unsat_iff_unSatWord {n : Nat} (cnf : CNF n) :
     CNF.Unsatisfiable cnf ↔
       OptimalProofSystems.unSatWord (SATCertificate.encodeFormula (CNF.toFormula cnf)) = true := by
   rw [unSatWord_encodeFormula_cf, CNF.unsat_iff_sat_false cnf]
   cases FiniteSearch.sat (CNF.toFormula cnf) <;> decide
 
-/-! ## Section 2: Propositional Pigeonhole Principle `phpCNF` & `phpFormula` (`H8a` Part 1) -/
+/-! ## Section 2: Propositional Pigeonhole Principle `phpCNF` & `phpFormula` -/
 
 /-- Variable index `x_{i, j}` for pigeon `i : Fin (n + 1)` and hole `j : Fin n`. -/
 def phpVar (n : Nat) (i : Fin (n + 1)) (j : Fin n) : Fin ((n + 1) * n) :=
@@ -247,6 +269,7 @@ def phpVar (n : Nat) (i : Fin (n + 1)) (j : Fin n) : Fin ((n + 1) * n) :=
     rw [Nat.succ_mul]
     omega⟩
 
+/-- Injectivity of the `(pigeon, hole) ↦ i * n + j` variable indexing `phpVar`. -/
 theorem phpVar_inj {n : Nat} {i₁ i₂ : Fin (n + 1)} {j₁ j₂ : Fin n}
     (h : phpVar n i₁ j₁ = phpVar n i₂ j₂) : i₁ = i₂ ∧ j₁ = j₂ := by
   have hv : i₁.val * n + j₁.val = i₂.val * n + j₂.val := congrArg Fin.val h
@@ -289,6 +312,7 @@ def decodePhpVar (n : Nat) (v : Fin ((n + 1) * n)) : Fin (n + 1) × Fin n :=
       (⟨k / (m + 1), div_lt_of_lt_mul_cf (by rw [Nat.mul_comm]; exact hk) (Nat.succ_pos m)⟩,
        ⟨k % (m + 1), Nat.mod_lt k (Nat.succ_pos m)⟩)
 
+/-- `phpVar n` composed with `decodePhpVar n` is the identity on `Fin ((n + 1) * n)`. -/
 @[simp] theorem phpVar_decodePhpVar (n : Nat) (v : Fin ((n + 1) * n)) :
     phpVar n (decodePhpVar n v).1 (decodePhpVar n v).2 = v := by
   cases n with
@@ -315,13 +339,16 @@ def phpCNF (n : Nat) : CNF ((n + 1) * n) :=
       ((List.finRange (n + 1)).filter (fun i₂ => decide (i₁.val < i₂.val))).flatMap (fun i₂ =>
         (List.finRange n).map (fun j => phpInjectivityClause n i₁ i₂ j)))
 
+/-- `FiniteSearch.Formula` compilation of `phpCNF n`. -/
 def phpFormula (n : Nat) : Formula ((n + 1) * n) :=
   CNF.toFormula (phpCNF n)
 
+/-- Every pigeon totality clause `phpTotalityClause n i` belongs to `phpCNF n`. -/
 theorem phpTotalityClause_mem_phpCNF (n : Nat) (i : Fin (n + 1)) :
     phpTotalityClause n i ∈ phpCNF n :=
   List.mem_append_left _ (List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩)
 
+/-- Every hole injectivity clause `phpInjectivityClause n i₁ i₂ j` (`i₁ < i₂`) belongs to `phpCNF n`. -/
 theorem phpInjectivityClause_mem_phpCNF {n : Nat} {i₁ i₂ : Fin (n + 1)}
     (hlt : i₁.val < i₂.val) (j : Fin n) :
     phpInjectivityClause n i₁ i₂ j ∈ phpCNF n := by
@@ -447,40 +474,51 @@ theorem phpCNF_unsat (n : Nat) : CNF.Unsatisfiable (phpCNF n) := by
       simp only [List.length_map, List.length_finRange] at hle
       omega
 
+/-- `unSatWord` accepts `encodeFormula (phpFormula n)` for every `n`. -/
 theorem phpFormula_unsat (n : Nat) :
     OptimalProofSystems.unSatWord (SATCertificate.encodeFormula (phpFormula n)) = true :=
   (CNF.unsat_iff_unSatWord (phpCNF n)).mp (phpCNF_unsat n)
 
 /-! ## Section 3: Tree-Like Resolution, DPLL Refutation Trees, Equivalence, & `Primrec` Checker -/
 
+/-- Partial Boolean assignment over `n` variables (`none` = unassigned). -/
 abbrev PartialAssign (n : Nat) := Fin n → Option Bool
 
+/-- Everywhere-unassigned partial assignment over `n` variables. -/
 def emptyAssign (n : Nat) : PartialAssign n := fun _ => none
 
+/-- Point update setting variable `v` to `some b` in partial assignment `ρ`. -/
 def assignSet {n : Nat} (ρ : PartialAssign n) (v : Fin n) (b : Bool) : PartialAssign n :=
   fun u => if u = v then some b else ρ u
 
+/-- Reading variable `v` after `assignSet ρ v b` returns `some b`. -/
 @[simp] theorem assignSet_self {n : Nat} (ρ : PartialAssign n) (v : Fin n) (b : Bool) :
     assignSet ρ v b v = some b := by
   simp only [assignSet, ↓reduceIte]
 
+/-- Reading `u ≠ v` after `assignSet ρ v b` returns `ρ u`. -/
 @[simp] theorem assignSet_ne {n : Nat} (ρ : PartialAssign n) {u v : Fin n} (hne : u ≠ v) (b : Bool) :
     assignSet ρ v b u = ρ u := by
   simp only [assignSet, hne, ↓reduceIte]
 
+/-- Test whether partial assignment `ρ` falsifies literal `l`. -/
 def Lit.falsifiedBy {n : Nat} (ρ : PartialAssign n) (l : Lit n) : Bool :=
   ρ l.var == some (!l.sign)
 
+/-- Test whether partial assignment `ρ` falsifies every literal in clause `c`. -/
 def Clause.falsifiedBy {n : Nat} (ρ : PartialAssign n) (c : Clause n) : Bool :=
   c.all (fun l => l.falsifiedBy ρ)
 
+/-- Test whether `cnf` contains at least one clause falsified by partial assignment `ρ`. -/
 def CNF.hasFalsifiedClause {n : Nat} (ρ : PartialAssign n) (cnf : CNF n) : Bool :=
   cnf.any (fun c => c.falsifiedBy ρ)
 
+/-- A clause is falsified by `ρ` iff every literal `l ∈ c` has `ρ l.var = some (!l.sign)`. -/
 theorem Clause.falsifiedBy_iff {n : Nat} (ρ : PartialAssign n) (c : Clause n) :
     c.falsifiedBy ρ = true ↔ ∀ l ∈ c, ρ l.var = some (!l.sign) := by
   simp only [Clause.falsifiedBy, Lit.falsifiedBy, List.all_eq_true, beq_iff_eq]
 
+/-- Only the empty clause `[]` is falsified by `emptyAssign n`. -/
 theorem Clause.falsifiedBy_emptyAssign_iff {n : Nat} (c : Clause n) :
     c.falsifiedBy (emptyAssign n) = true ↔ c = [] := by
   cases c with
@@ -489,6 +527,7 @@ theorem Clause.falsifiedBy_emptyAssign_iff {n : Nat} (c : Clause n) :
       simp only [Clause.falsifiedBy, Lit.falsifiedBy, List.all_cons, Bool.and_eq_true, emptyAssign]
       exact ⟨(fun h => by cases h.1), (fun h => by cases h)⟩
 
+/-- Monotonicity of clause falsification under extension of partial assignments. -/
 theorem Clause.falsifiedBy_of_sub {n : Nat} {ρ₁ ρ₂ : PartialAssign n} {c : Clause n}
     (hsub : ∀ v b, ρ₁ v = some b → ρ₂ v = some b)
     (h : c.falsifiedBy ρ₁ = true) : c.falsifiedBy ρ₂ = true :=
@@ -501,23 +540,28 @@ inductive TreeResTree (n : Nat) where
   | resolve (v : Fin n) (c : Clause n) (left right : TreeResTree n)
   deriving DecidableEq, Repr
 
+/-- Clause derived at the root of a `TreeResTree`. -/
 def TreeResTree.rootClause {n : Nat} : TreeResTree n → Clause n
   | .leaf c => c
   | .resolve _ c _ _ => c
 
+/-- Number of axiom leaves in a `TreeResTree`. -/
 def TreeResTree.leaves {n : Nat} : TreeResTree n → Nat
   | .leaf _ => 1
   | .resolve _ _ l r => l.leaves + r.leaves
 
+/-- Total number of nodes (leaves and resolution steps) in a `TreeResTree`. -/
 def TreeResTree.size {n : Nat} : TreeResTree n → Nat
   | .leaf _ => 1
   | .resolve _ _ l r => 1 + l.size + r.size
 
+/-- Every `TreeResTree` has at least `1` leaf. -/
 theorem TreeResTree.one_le_leaves {n : Nat} (t : TreeResTree n) : 1 ≤ t.leaves := by
   induction t with
   | leaf _ => exact Nat.le_refl 1
   | resolve _ _ l _ ihL _ => simp only [TreeResTree.leaves]; omega
 
+/-- Leaf count of a `TreeResTree` is at most its total node count `size`. -/
 theorem TreeResTree.leaves_le_size {n : Nat} (t : TreeResTree n) : t.leaves ≤ t.size := by
   induction t with
   | leaf _ => exact Nat.le_refl 1
@@ -532,6 +576,7 @@ def TreeResTree.isValid {n : Nat} (cnf : CNF n) : TreeResTree n → Bool
       l.rootClause.all (fun lt => decide (lt = ⟨v, true⟩) || decide (lt ∈ c)) &&
       r.rootClause.all (fun lt => decide (lt = ⟨v, false⟩) || decide (lt ∈ c))
 
+/-- Evaluation soundness of `TreeResTree`: any assignment satisfying `cnf` satisfies `t.rootClause`. -/
 theorem treeRes_sound_eval {n : Nat} {cnf : CNF n} {t : TreeResTree n}
     (hv : t.isValid cnf = true) (a : Assignment n) (ha : CNF.eval cnf a = true) :
     Clause.eval t.rootClause a = true := by
@@ -555,6 +600,7 @@ theorem treeRes_sound_eval {n : Nat} {cnf : CNF n} {t : TreeResTree n}
           · simp only [heq, Lit.eval, hav] at hev; cases hev
           · exact (Clause.eval_eq_true_iff _ a).mpr ⟨lt, hinc, hev⟩
 
+/-- Refutation soundness of `TreeResTree`: deriving `[]` from `cnf` certifies `CNF.Unsatisfiable cnf`. -/
 theorem treeRes_sound {n : Nat} {cnf : CNF n} {t : TreeResTree n}
     (hv : t.isValid cnf = true) (hnil : t.rootClause = []) : CNF.Unsatisfiable cnf := by
   intro a
@@ -565,6 +611,7 @@ theorem treeRes_sound {n : Nat} {cnf : CNF n} {t : TreeResTree n}
       rw [hnil] at hev
       cases hev
 
+/-- Word-level soundness of `TreeResTree`: deriving `[]` certifies `unSatWord (encodeFormula (CNF.toFormula cnf)) = true`. -/
 theorem treeRes_sound_unSatWord {n : Nat} {cnf : CNF n} {t : TreeResTree n}
     (hv : t.isValid cnf = true) (hnil : t.rootClause = []) :
     OptimalProofSystems.unSatWord (SATCertificate.encodeFormula (CNF.toFormula cnf)) = true :=
@@ -576,29 +623,35 @@ inductive DPLLTree (n : Nat) where
   | branch (v : Fin n) (onFalse onTrue : DPLLTree n)
   deriving DecidableEq, Repr
 
+/-- Number of falsified-clause leaves in a `DPLLTree`. -/
 def DPLLTree.leaves {n : Nat} : DPLLTree n → Nat
   | .falsified _ => 1
   | .branch _ l r => l.leaves + r.leaves
 
+/-- Total number of nodes (leaves and decision branches) in a `DPLLTree`. -/
 def DPLLTree.size {n : Nat} : DPLLTree n → Nat
   | .falsified _ => 1
   | .branch _ l r => 1 + l.size + r.size
 
+/-- Every `DPLLTree` has at least `1` leaf. -/
 theorem DPLLTree.one_le_leaves {n : Nat} (t : DPLLTree n) : 1 ≤ t.leaves := by
   induction t with
   | falsified _ => exact Nat.le_refl 1
   | branch _ l _ _ _ => simp only [DPLLTree.leaves]; omega
 
+/-- Leaf count of a `DPLLTree` is at most its total node count `size`. -/
 theorem DPLLTree.leaves_le_size {n : Nat} (t : DPLLTree n) : t.leaves ≤ t.size := by
   induction t with
   | falsified _ => exact Nat.le_refl 1
   | branch _ _ _ ihL ihR => simp only [DPLLTree.leaves, DPLLTree.size]; omega
 
+/-- Validity checker for a `DPLLTree` refuting `cnf` under partial assignment `ρ`. -/
 def DPLLTree.isValid {n : Nat} (cnf : CNF n) (ρ : PartialAssign n) : DPLLTree n → Bool
   | .falsified c => decide (c ∈ cnf) && Clause.falsifiedBy ρ c
   | .branch v l r =>
       (ρ v).isNone && l.isValid cnf (assignSet ρ v false) && r.isValid cnf (assignSet ρ v true)
 
+/-- Soundness of a valid `DPLLTree` under `ρ`: every total extension `a` of `ρ` falsifies `cnf`. -/
 theorem dpll_sound_partial {n : Nat} {cnf : CNF n} {ρ : PartialAssign n} {t : DPLLTree n}
     (hv : t.isValid cnf ρ = true) (a : Assignment n)
     (hagree : ∀ v b, ρ v = some b → a v = b) : CNF.eval cnf a = false := by
@@ -632,6 +685,7 @@ theorem dpll_sound_partial {n : Nat} {cnf : CNF n} {ρ : PartialAssign n} {t : D
       · exact ihL hlv (hset hav)
       · exact ihR hrv (hset hav)
 
+/-- Refutation soundness of `DPLLTree` from `emptyAssign n`: certifies `CNF.Unsatisfiable cnf`. -/
 theorem dpll_sound {n : Nat} {cnf : CNF n} {t : DPLLTree n}
     (hv : t.isValid cnf (emptyAssign n) = true) : CNF.Unsatisfiable cnf :=
   fun a => dpll_sound_partial hv a (fun _ _ h => by cases h)
@@ -646,6 +700,7 @@ def treeResToDPLL {n : Nat} : TreeResTree n → PartialAssign n → DPLLTree n
       | none => .branch v (treeResToDPLL l (assignSet ρ v false))
                           (treeResToDPLL r (assignSet ρ v true))
 
+/-- `treeResToDPLL` never increases the leaf count. -/
 theorem treeResToDPLL_leaves_le {n : Nat} (t : TreeResTree n) (ρ : PartialAssign n) :
     (treeResToDPLL t ρ).leaves ≤ t.leaves := by
   induction t generalizing ρ with
@@ -661,6 +716,7 @@ theorem treeResToDPLL_leaves_le {n : Nat} (t : TreeResTree n) (ρ : PartialAssig
           · exact Nat.le_trans (ihL ρ) (Nat.le_add_right _ _)
           · exact Nat.le_trans (ihR ρ) (Nat.le_add_left _ _)
 
+/-- `treeResToDPLL` maps any valid `TreeResTree` whose root is falsified by `ρ` to a valid `DPLLTree` under `ρ`. -/
 theorem treeResToDPLL_valid {n : Nat} {cnf : CNF n} (t : TreeResTree n) (ρ : PartialAssign n)
     (hv : t.isValid cnf = true) (hf : Clause.falsifiedBy ρ t.rootClause = true) :
     (treeResToDPLL t ρ).isValid cnf ρ = true := by
@@ -721,6 +777,7 @@ def dpllToTreeRes {n : Nat} : DPLLTree n → PartialAssign n → TreeResTree n
                  t₁.rootClause.filter (fun lt => decide (lt ≠ ⟨v, false⟩))
         .resolve v c t₀ t₁
 
+/-- `dpllToTreeRes` never increases the leaf count. -/
 theorem dpllToTreeRes_leaves_le {n : Nat} (d : DPLLTree n) (ρ : PartialAssign n) :
     (dpllToTreeRes d ρ).leaves ≤ d.leaves := by
   induction d generalizing ρ with
@@ -733,6 +790,7 @@ theorem dpllToTreeRes_leaves_le {n : Nat} (d : DPLLTree n) (ρ : PartialAssign n
       · simp only [TreeResTree.leaves]
         exact Nat.add_le_add (ihL _) (ihR _)
 
+/-- `dpllToTreeRes` maps any valid `DPLLTree` under `ρ` to a valid `TreeResTree` whose root clause is falsified by `ρ`. -/
 theorem dpllToTreeRes_valid {n : Nat} {cnf : CNF n} (d : DPLLTree n) (ρ : PartialAssign n)
     (hv : d.isValid cnf ρ = true) :
     (dpllToTreeRes d ρ).isValid cnf = true ∧
@@ -793,6 +851,7 @@ theorem dpllToTreeRes_valid {n : Nat} {cnf : CNF n} (d : DPLLTree n) (ρ : Parti
       · simp only [decide_eq_false h0, Bool.not_false, ↓reduceIte]
         exact ⟨hv₀, hdrop (b := false) hf₀ h0⟩
 
+/-- Translating a valid `DPLLTree` from `emptyAssign n` via `dpllToTreeRes` derives the empty clause `[]`. -/
 theorem dpllToTreeRes_root_nil {n : Nat} {cnf : CNF n} {d : DPLLTree n}
     (hv : d.isValid cnf (emptyAssign n) = true) :
     (dpllToTreeRes d (emptyAssign n)).rootClause = [] :=
@@ -809,16 +868,18 @@ structure DPLLRefutation {n : Nat} (cnf : CNF n) where
   tree : DPLLTree n
   valid : tree.isValid cnf (emptyAssign n) = true
 
+/-- Convert a bundled `TreeResProof cnf` into a `DPLLRefutation cnf`. -/
 def TreeResProof.toDPLL {n : Nat} {cnf : CNF n} (p : TreeResProof cnf) : DPLLRefutation cnf where
   tree := treeResToDPLL p.tree (emptyAssign n)
   valid := treeResToDPLL_valid p.tree (emptyAssign n) p.valid (by rw [p.root_nil]; rfl)
 
+/-- Convert a bundled `DPLLRefutation cnf` into a `TreeResProof cnf`. -/
 def DPLLRefutation.toTreeRes {n : Nat} {cnf : CNF n} (d : DPLLRefutation cnf) : TreeResProof cnf where
   tree := dpllToTreeRes d.tree (emptyAssign n)
   valid := (dpllToTreeRes_valid d.tree (emptyAssign n) d.valid).1
   root_nil := dpllToTreeRes_root_nil d.valid
 
-/-- **Tree-Resolution / DPLL Leaf-Preserving Equivalence (`H8a`):**
+/-- **Tree-Resolution / DPLL Leaf-Preserving Equivalence:**
 Every `TreeResProof cnf` of size `S` induces a `DPLLRefutation cnf` with `≤ S` leaves (in fact
 `≤ p.tree.leaves`), and conversely every `DPLLRefutation cnf` of `L` leaves induces a
 `TreeResProof cnf` with `≤ L` leaves. -/
@@ -833,15 +894,20 @@ theorem treeRes_dpll_equivalence {n : Nat} (cnf : CNF n) :
 
 /-! ### `Primrec` RPN Tree-Resolution Refutation Checker -/
 
+/-- Unbounded-index raw literal `(var, sign)` for RPN proof serialization. -/
 abbrev RawLit := Nat × Bool
+/-- Raw clause represented as a list of `RawLit`. -/
 abbrev RawClause := List RawLit
+/-- Raw CNF formula represented as a list of `RawClause`. -/
 abbrev RawCNF := List RawClause
 /-- RPN step: `(false, _, c)` pushes axiom clause `c`; `(true, v, c)` resolves top two clauses on `v`. -/
 abbrev RawResStep := Bool × Nat × RawClause
 
+/-- Check that every literal of `c₁` either equals `ex` or appears in `c₂`. -/
 def rawClauseSubExcept (c₁ c₂ : RawClause) (ex : RawLit) : Bool :=
   c₁.all (fun l => decide (l = ex) || decide (l ∈ c₂))
 
+/-- Execute one RPN Tree-Resolution verification step on the stack state `(stack, ok)`. -/
 def evalResRPNStep (n : Nat) (cnf : RawCNF) (st : List RawClause × Bool) (step : RawResStep) :
     List RawClause × Bool :=
   if !st.2 then ([], false)
@@ -863,38 +929,48 @@ def evalResRPNStep (n : Nat) (cnf : RawCNF) (st : List RawClause × Bool) (step 
       | _ => ([], false)
     else ([], false)
 
+/-- Check whether an RPN step sequence derives the empty clause `[]` from `cnf`. -/
 def checkResRPN (n : Nat) (cnf : RawCNF) (steps : List RawResStep) : Bool :=
   let res := steps.foldl (evalResRPNStep n cnf) ([], true)
   res.2 && decide (res.1 = [[]])
 
+/-- Encode a `RawLit` to the exact `SATCertificate.encodeBody` bit sequence of its literal formula. -/
 def encodeRawLit (l : RawLit) : Word :=
   if l.2 then [true, true, true] ++ unary l.1
   else [false, true, true, true, true] ++ unary l.1
 
+/-- Encode a `RawClause` to the exact `SATCertificate.encodeBody` bit sequence of its clause formula. -/
 def encodeRawClause : RawClause → Word
   | [] => [false, false]
   | l :: ls => [false, true, true, false, false, true] ++ encodeRawLit l ++ [false, true] ++ encodeRawClause ls
 
+/-- Encode a `RawCNF` body to the exact `SATCertificate.encodeBody` bit sequence of its CNF formula. -/
 def encodeRawCNFBody : RawCNF → Word
   | [] => [false, true, false, false]
   | c :: cs => [true, false] ++ encodeRawClause c ++ encodeRawCNFBody cs
 
+/-- Encode `(n, cnf)` to the exact `SATCertificate.encodeFormula` bit sequence of `CNF.toFormula`. -/
 def encodeRawCNF (n : Nat) (cnf : RawCNF) : Word :=
   unary n ++ encodeRawCNFBody cnf
 
+/-- Convert a `RawLit` with `l.1 < n` into `Option (Lit n)`. -/
 def rawLitToLit (n : Nat) (l : RawLit) : Option (Lit n) :=
   if h : l.1 < n then some ⟨⟨l.1, h⟩, l.2⟩ else none
 
+/-- Convert a `RawClause` to a typed `Clause n` by filtering in-bounds literals. -/
 def rawClauseToClause (n : Nat) (c : RawClause) : Clause n :=
   c.filterMap (rawLitToLit n)
 
+/-- Convert a `RawCNF` to a typed `CNF n`. -/
 def rawCNFToCNF (n : Nat) (cnf : RawCNF) : CNF n :=
   cnf.map (rawClauseToClause n)
 
+/-- `encodeRawLit l` agrees with `encodeBody` of the compiled typed literal when `l.1 < n`. -/
 theorem encodeRawLit_eq {n : Nat} (l : RawLit) (h : l.1 < n) :
     encodeRawLit l = encodeBody (⟨⟨l.1, h⟩, l.2⟩ : Lit n).toFormula := by
   cases hb : l.2 <;> simp only [encodeRawLit, Lit.toFormula, encodeBody, hb] <;> rfl
 
+/-- `encodeRawClause c` agrees with `encodeBody` of `(rawClauseToClause n c).toFormula`. -/
 theorem encodeRawClause_eq {n : Nat} (c : RawClause)
     (hc : c.all (fun l => decide (l.1 < n)) = true) :
     encodeRawClause c = encodeBody (rawClauseToClause n c).toFormula := by
@@ -909,6 +985,7 @@ theorem encodeRawClause_eq {n : Nat} (c : RawClause)
         encodeRawClause, encodeRawLit_eq l hl, hls, List.append_assoc]
       rfl
 
+/-- `encodeRawCNF n cnf` agrees with `encodeFormula` of `(rawCNFToCNF n cnf).toFormula`. -/
 theorem encodeRawCNF_eq {n : Nat} (cnf : RawCNF)
     (hcnf : cnf.all (fun c => c.all (fun l => decide (l.1 < n))) = true) :
     encodeRawCNF n cnf = encodeFormula (rawCNFToCNF n cnf).toFormula := by
@@ -924,15 +1001,19 @@ theorem encodeRawCNF_eq {n : Nat} (cnf : RawCNF)
       simp only [encodeRawCNFBody, rawCNFToCNF, List.map_cons, CNF.toFormula, encodeBody,
         encodeRawClause_eq c hcs.1, ih hcs.2, List.append_assoc]
 
+/-- Evaluate a `RawLit` under an unbounded Boolean assignment `a : Nat → Bool`. -/
 def rawLitEval (l : RawLit) (a : Nat → Bool) : Bool :=
   a l.1 == l.2
 
+/-- Evaluate a `RawClause` under `a : Nat → Bool`. -/
 def rawClauseEval (c : RawClause) (a : Nat → Bool) : Bool :=
   c.any (fun l => rawLitEval l a)
 
+/-- Evaluate a `RawCNF` under `a : Nat → Bool`. -/
 def rawCNFEval (cnf : RawCNF) (a : Nat → Bool) : Bool :=
   cnf.all (fun c => rawClauseEval c a)
 
+/-- Raw clause evaluation matches typed `Clause.eval` when all variable indices are `< n`. -/
 theorem rawClauseEval_eq {n : Nat} (c : RawClause) (a : Assignment n)
     (hc : c.all (fun l => decide (l.1 < n)) = true) :
     rawClauseEval c (fun k => if hk : k < n then a ⟨k, hk⟩ else false) =
@@ -947,6 +1028,7 @@ theorem rawClauseEval_eq {n : Nat} (c : RawClause) (a : Assignment n)
         List.filterMap_cons, rawLitToLit, Clause.eval_cons, Lit.eval]
       exact congrArg (a ⟨l.1, hlt⟩ == l.2 || ·) (ih hc.2)
 
+/-- Raw CNF evaluation matches typed `CNF.eval` when all variable indices are `< n`. -/
 theorem rawCNFEval_eq {n : Nat} (cnf : RawCNF) (a : Assignment n)
     (hcnf : cnf.all (fun c => c.all (fun l => decide (l.1 < n))) = true) :
     rawCNFEval cnf (fun k => if hk : k < n then a ⟨k, hk⟩ else false) =
@@ -959,6 +1041,7 @@ theorem rawCNFEval_eq {n : Nat} (cnf : RawCNF) (a : Assignment n)
       rw [rawClauseEval_eq c a hcnf.1]
       exact congrArg (Clause.eval (rawClauseToClause n c) a && ·) (ih hcnf.2)
 
+/-- Soundness invariant for one RPN step: every clause pushed to the stack remains satisfied by any model `a` of `cnf`. -/
 theorem evalResRPNStep_sound (n : Nat) (cnf : RawCNF) (a : Nat → Bool)
     (ha : rawCNFEval cnf a = true)
     (st : List RawClause × Bool) (step : RawResStep)
@@ -1011,11 +1094,13 @@ theorem evalResRPNStep_sound (n : Nat) (cnf : RawCNF) (a : Nat → Bool)
                         · exact List.any_eq_true.mpr ⟨l, hinc, hlev⟩
                   · exact hinv hst2 c (by rw [hst1]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hrest))
 
+/-- Unserialized RPN Tree-Resolution checker verifying variable bounds, formula match `encodeRawCNF n cnf = x`, and `checkResRPN`. -/
 def checkTreeResRaw (x : Word) (n : Nat) (cnf : RawCNF) (steps : List RawResStep) : Bool :=
   cnf.all (fun c => c.all (fun l => decide (l.1 < n))) &&
     decide (encodeRawCNF n cnf = x) &&
     checkResRPN n cnf steps
 
+/-- Soundness of `checkTreeResRaw`: acceptance guarantees `unSatWord x = true`. -/
 theorem checkTreeResRaw_sound {x : Word} {n : Nat} {cnf : RawCNF} {steps : List RawResStep}
     (h : checkTreeResRaw x n cnf steps = true) :
     OptimalProofSystems.unSatWord x = true := by
@@ -1043,29 +1128,38 @@ theorem checkTreeResRaw_sound {x : Word} {n : Nat} {cnf : RawCNF} {steps : List 
       have hnil := hfold steps ([], true) (fun _ _ hc => by cases hc) hok [] (by rw [hstack]; exact List.mem_cons_self)
       cases hnil
 
+/-- Fold step splitting a unary-delimited bitstream into a list of `Nat` tokens. -/
 def unaryTokStep (st : Nat × List Nat) (b : Bool) : Nat × List Nat :=
   if b then (st.1 + 1, st.2) else (0, st.1 :: st.2)
 
+/-- Decode a bitstream of concatenated unary-encoded naturals back into `List Nat`. -/
 def decodeUnaryTokens (xs : Word) : List Nat :=
   (xs.foldl unaryTokStep (0, [])).2.reverse
 
+/-- Encode a `RawLit` as a token `≥ 2` (reserving `0` and `1` as delimiters). -/
 def encLitTok (l : RawLit) : Nat :=
   (2 * l.1 + if l.2 then 1 else 0) + 2
 
+/-- Encode a `RawClause` as a list of literal tokens. -/
 def encClauseToks (c : RawClause) : List Nat := c.map encLitTok
 
+/-- Encode a `RawCNF` as `1`-delimited clauses terminated by `0`. -/
 def encCNFToks (cnf : RawCNF) : List Nat :=
   cnf.flatMap (fun c => encClauseToks c ++ [1]) ++ [0]
 
+/-- Encode one `RawResStep` into delimited tokens (`0` for axiom push, `1, v` for resolution on `v`). -/
 def encStepToks : RawResStep → List Nat
   | (false, _, c) => encClauseToks c ++ [0]
   | (true, v, c) => encClauseToks c ++ [1, v]
 
+/-- Serialize `(n, cnf, steps)` into a single binary proof word via unary token encoding. -/
 def encodeProofWord (n : Nat) (cnf : RawCNF) (steps : List RawResStep) : Word :=
   (n :: encCNFToks cnf ++ steps.flatMap encStepToks).flatMap unary
 
+/-- State tuple for the single-pass token decoder `proofDecStep`. -/
 abbrev ProofDecSt := Nat × (Nat × (RawClause × (RawCNF × List RawResStep)))
 
+/-- Single-token transition of the RPN proof-word state-machine decoder. -/
 def proofDecStep (st : ProofDecSt) (t : Nat) : ProofDecSt :=
   let n := st.2.1
   let cur := st.2.2.1
@@ -1085,14 +1179,17 @@ def proofDecStep (st : ProofDecSt) (t : Nat) : ProofDecSt :=
       | k + 2 => (2, n, (k / 2, decide (k % 2 = 1)) :: cur, cnfR, stR)
   | _ => (2, n, [], cnfR, (true, t, cur.reverse) :: stR)
 
+/-- Decode a binary proof word into `((n, cnf), steps)`. -/
 def decodeProofWord (xs : Word) : (Nat × RawCNF) × List RawResStep :=
   let st := (decodeUnaryTokens xs).foldl proofDecStep (0, 0, [], [], [])
   ((st.2.1, st.2.2.2.1.reverse), st.2.2.2.2.reverse)
 
+/-- Concrete binary-word Tree-Resolution proof checker `checkTreeResProof x pf`. -/
 def checkTreeResProof (x pf : Word) : Bool :=
   let ((n, cnf), steps) := decodeProofWord pf
   checkTreeResRaw x n cnf steps
 
+/-- Soundness of `checkTreeResProof`: acceptance certifies `OptimalProofSystems.unSatWord x = true`. -/
 theorem checkTreeResProof_sound {x pf : Word} (h : checkTreeResProof x pf = true) :
     OptimalProofSystems.unSatWord x = true :=
   checkTreeResRaw_sound h
@@ -1123,6 +1220,7 @@ private theorem foldl_unaryTokStep_flatMap (ts acc : List Nat) (rest : Word) :
       rw [h1, ih (t :: acc), List.append_assoc]
       rfl
 
+/-- `decodeUnaryTokens` is a left inverse to `List.flatMap unary`. -/
 theorem decodeUnaryTokens_flatMap_unary (ts : List Nat) :
     decodeUnaryTokens (ts.flatMap unary) = ts := by
   dsimp only [decodeUnaryTokens]
@@ -1156,6 +1254,7 @@ private theorem foldl_proofDecStep_clause (c : RawClause) (ph n : Nat)
          rw [hdiv, hmod]
          exact ih (l :: cur))
 
+/-- `decodeProofWord` is a left inverse to `encodeProofWord` on normalized axiom steps (`s.2.1 = 0`). -/
 theorem decodeProofWord_encodeProofWord (n : Nat) (cnf : RawCNF) (steps : List RawResStep)
     (hsteps : ∀ s ∈ steps, s.1 = false → s.2.1 = 0) :
     decodeProofWord (encodeProofWord n cnf steps) = ((n, cnf), steps) := by
@@ -1221,14 +1320,19 @@ theorem decodeProofWord_encodeProofWord (n : Nat) (cnf : RawCNF) (steps : List R
             rfl
   rw [hst steps [] hsteps, List.append_nil, List.reverse_reverse, List.reverse_reverse]
 
+/-- Forget the `Fin n` proof on a typed literal, yielding a `RawLit`. -/
 def litToRaw {n : Nat} (l : Lit n) : RawLit := (l.var.val, l.sign)
+/-- Convert a typed `Clause n` to a `RawClause`. -/
 def clauseToRaw {n : Nat} (c : Clause n) : RawClause := c.map litToRaw
+/-- Convert a typed `CNF n` to a `RawCNF`. -/
 def cnfToRaw {n : Nat} (cnf : CNF n) : RawCNF := cnf.map clauseToRaw
 
+/-- Post-order traversal compiling a `TreeResTree` into a list of `RawResStep` instructions. -/
 def treeResToRPN {n : Nat} : TreeResTree n → List RawResStep
   | .leaf c => [(false, 0, clauseToRaw c)]
   | .resolve v c l r => treeResToRPN l ++ treeResToRPN r ++ [(true, v.val, clauseToRaw c)]
 
+/-- The RPN step list produced by `treeResToRPN t` has length equal to `t.size`. -/
 theorem treeResToRPN_length {n : Nat} (t : TreeResTree n) :
     (treeResToRPN t).length = t.size := by
   induction t with
@@ -1309,7 +1413,7 @@ private theorem treeResToRPN_foldl {n : Nat} (cnf : CNF n) (t : TreeResTree n)
         hsL, hsR]
       rfl
 
-/-- **Completeness of the RPN Tree-Resolution Verifier (`H8a`):**
+/-- **Completeness of the RPN Tree-Resolution Verifier:**
 Every valid `TreeResProof cnf` compiles to a concrete proof word accepted by `checkTreeResProof`
 with step count equal to `p.tree.size`. -/
 theorem checkTreeResProof_complete {n : Nat} {cnf : CNF n} (p : TreeResProof cnf) :
@@ -1453,6 +1557,7 @@ private theorem primrec_list_mem {α β : Type} [Primcodable α] [Primcodable β
           have hne : f x ≠ y := fun h => by subst h; simp only [decide_true] at hdec; cases hdec
           cases b <;> simp only [Bool.false_or, Bool.true_or, hne, false_or]
 
+/-- Binary primitive-recursiveness of the concrete Tree-Resolution verifier `checkTreeResProof`. -/
 theorem checkTreeResProof_primrec : Primrec₂ checkTreeResProof := by
   have h_and : ∀ {α : Type} [Primcodable α] {p q : α → Bool},
       Primrec p → Primrec q → Primrec (fun x => p x && q x) := fun {α _ p q} hp hq =>
@@ -1656,12 +1761,15 @@ structure PHPState (n : Nat) where
   assign : PartialAssign ((n + 1) * n)
   splits : List (Fin (n + 1) × Fin n)
 
+/-- Predicate asserting that pigeon `i` is matched to some hole `j` in partial assignment `ρ`. -/
 def pigeonMatched {n : Nat} (ρ : PartialAssign ((n + 1) * n)) (i : Fin (n + 1)) : Prop :=
   ∃ j : Fin n, ρ (phpVar n i j) = some true
 
+/-- Predicate asserting that hole `j` is occupied by some pigeon `i` in partial assignment `ρ`. -/
 def holeUsed {n : Nat} (ρ : PartialAssign ((n + 1) * n)) (j : Fin n) : Prop :=
   ∃ i : Fin (n + 1), ρ (phpVar n i j) = some true
 
+/-- Invariant for the `PHP(n + 1, n)` Delayer state: partial bijection consistency plus split-list coverage of all assigned variables. -/
 def phpInv {n : Nat} (s : PHPState n) : Prop :=
   (∀ i j₁ j₂, s.assign (phpVar n i j₁) = some true →
     s.assign (phpVar n i j₂) = some true → j₁ = j₂) ∧
@@ -1671,6 +1779,7 @@ def phpInv {n : Nat} (s : PHPState n) : Prop :=
   (∀ i j, s.assign (phpVar n i j) = some false →
     (i, j) ∈ s.splits ∨ pigeonMatched s.assign i ∨ holeUsed s.assign j)
 
+/-- As long as `s.splits.length < n`, a valid `PHPState` falsifies no clause of `phpCNF n`. -/
 theorem phpInv_no_falsified (n : Nat) (s : PHPState n) (hs : phpInv s)
     (hlt : s.splits.length < n) :
     (phpCNF n).hasFalsifiedClause s.assign = false := by
@@ -1707,6 +1816,7 @@ theorem phpInv_no_falsified (n : Nat) (s : PHPState n) (hs : phpInv s)
         subst heq
         omega
 
+/-- Concrete Pudlák–Impagliazzo `DelayerStrategy` for `phpCNF n` with potential `n - s.splits.length`. -/
 def phpDelayer (n : Nat) : DelayerStrategy (phpCNF n) where
   State := PHPState n
   assignOf := PHPState.assign
@@ -1826,7 +1936,7 @@ def phpDelayer (n : Nat) : DelayerStrategy (phpCNF n) where
             refine ⟨s₀, s₁, hs₀, hs₁, rfl, rfl, ?_, ?_⟩ <;>
               · simp only [s₀, s₁, List.length_cons]; omega
 
-/-- **Exponential DPLL Lower Bound for `PHP(n + 1, n)` (`H8a`):**
+/-- **Exponential DPLL Lower Bound for `PHP(n + 1, n)`:**
 Every valid DPLL refutation tree of `phpCNF n` has at least `2 ^ n` (hence `2 ^ (n / 2)`) leaves. -/
 theorem php_dpll_exp_lower_bound (n : Nat) (d : DPLLTree ((n + 1) * n))
     (hd : d.isValid (phpCNF n) (emptyAssign ((n + 1) * n)) = true) :
@@ -1841,7 +1951,7 @@ theorem php_dpll_exp_lower_bound (n : Nat) (d : DPLLTree ((n + 1) * n))
   simp only [phpDelayer, s₀, List.length_nil, Nat.sub_zero] at hge
   exact ⟨hge, Nat.le_trans (Nat.pow_le_pow_right Nat.zero_lt_two (Nat.div_le_self n 2)) hge⟩
 
-/-- **Exponential Tree-Resolution Lower Bound for `PHP(n + 1, n)` (`H8a`):**
+/-- **Exponential Tree-Resolution Lower Bound for `PHP(n + 1, n)`:**
 Every valid Tree-Like Resolution refutation of `phpCNF n` has `≥ 2 ^ n` (and `≥ 2 ^ (n / 2)`)
 leaves and size `≥ 2 ^ n`. -/
 theorem php_tree_resolution_exp_lower_bound (n : Nat) (t : TreeResTree ((n + 1) * n))
@@ -1856,13 +1966,14 @@ theorem php_tree_resolution_exp_lower_bound (n : Nat) (t : TreeResTree ((n + 1) 
   have h2 := Nat.le_trans h2half hle
   exact ⟨h1, h2, Nat.le_trans h1 t.leaves_le_size⟩
 
-/-! ## Section 5: Unconditional Infinite Bellman `hasLocalDefect` Lower Bounds (`H8b`) -/
+/-! ## Section 5: Unconditional Infinite Bellman `hasLocalDefect` Lower Bounds -/
 
 /-- Tautology-padded echo formula uniting `GrandBarrierSynthesis.tautFormulaAt` with
 `BinaryCrossingLowerBound.echoFormula`. -/
 def paddedEchoFormula (N₀ m : Nat) (a b : Word) : Formula m :=
   .conj (PNP.GrandBarrierSynthesis.tautFormulaAt N₀ m) (echoFormula m (m ^ 2) a b)
 
+/-- Left segment of the encoded `paddedEchoFormula N₀ m a b` (including `tautBody N₀` length padding). -/
 def paddedEchoLeftWord (N₀ m : Nat) (a : Word) : Word :=
   unary m ++ [true, false] ++ PNP.GrandBarrierSynthesis.tautBody N₀ ++
     [true, false, true, false] ++ encodeBody (assignBlock m a)
@@ -1908,6 +2019,7 @@ private theorem sat_tautFormulaAt_eq (N₀ m : Nat) :
       simp only [sat, tautFormulaAt_restrict_eq]
       rw [ih]; rfl
 
+/-- Exact concatenation decomposition of `encodeFormula (paddedEchoFormula N₀ m a b)` into left, spacer, and right words. -/
 theorem encodeFormula_paddedEcho (N₀ m : Nat) (a b : Word) :
     encodeFormula (paddedEchoFormula N₀ m a b) =
       paddedEchoLeftWord N₀ m a ++ echoSpacerWord (m ^ 2) ++ echoRightWord m b := by
@@ -1920,11 +2032,13 @@ theorem encodeFormula_paddedEcho (N₀ m : Nat) (a b : Word) :
     encodeBody_tautFormulaAt_eq, hsp, echoRightWord, List.append_assoc]
   rfl
 
+/-- Exact bit-length of `paddedEchoLeftWord N₀ m a`, independent of `a`. -/
 theorem paddedEchoLeftWord_length (N₀ m : Nat) (a : Word) :
     (paddedEchoLeftWord N₀ m a).length = m + 1 + 2 + (4 * N₀ + 4) + 4 + assignBlockLen m := by
   simp only [paddedEchoLeftWord, List.length_append, unary_length, List.length_cons,
     List.length_nil, tautBody_length_eq, encodeBody_assignBlock_length]
 
+/-- Explicit upper bound `4 * N₀ + 10 + 10 * m ^ 2` on the encoded length of `paddedEchoFormula N₀ m a b` for `m ≥ 30`. -/
 theorem paddedEcho_length_le (N₀ m : Nat) (hm : 30 ≤ m) (a b : Word) :
     (encodeFormula (paddedEchoFormula N₀ m a b)).length ≤ 4 * N₀ + 10 + 10 * m ^ 2 := by
   rw [encodeFormula_paddedEcho, List.length_append, List.length_append,
@@ -1935,6 +2049,7 @@ theorem paddedEcho_length_le (N₀ m : Nat) (hm : 30 ≤ m) (a b : Word) :
   have h26 : 26 * m ≤ m ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul_right m (by omega)
   omega
 
+/-- On length-`m` blocks `a, b`, `paddedEchoFormula N₀ m a b` is satisfiable iff `a = b`. -/
 theorem sat_paddedEcho {N₀ m : Nat} {a b : Word} (ha : a.length = m) (hb : b.length = m) :
     sat (paddedEchoFormula N₀ m a b) = decide (a = b) := by
   apply Bool.eq_iff_iff.mpr
@@ -2031,12 +2146,14 @@ theorem localDefectFree_taut_correct_bounded {w N₀ M : Nat}
 def wordsInRange (N₀ M : Nat) : List Word :=
   (List.range (M + 1 - N₀)).flatMap (fun d => wordsOfLen (N₀ + d))
 
+/-- Every word with length in `[N₀, M]` belongs to `wordsInRange N₀ M`. -/
 theorem mem_wordsInRange {N₀ M : Nat} {xs : Word}
     (hge : N₀ ≤ xs.length) (hle : xs.length ≤ M) : xs ∈ wordsInRange N₀ M := by
   refine List.mem_flatMap.mpr ⟨xs.length - N₀, List.mem_range.mpr (by omega), ?_⟩
   rw [mem_wordsOfLen_iff]
   omega
 
+/-- Every word in `wordsInRange N₀ M` has length between `N₀` and `M`. -/
 theorem wordsInRange_bounds {N₀ M : Nat} {xs : Word} (h : xs ∈ wordsInRange N₀ M) :
     N₀ ≤ xs.length ∧ xs.length ≤ M := by
   obtain ⟨d, hd, hmem⟩ := List.mem_flatMap.mp h
@@ -2058,12 +2175,8 @@ private theorem find_wordsInRange_or_all_false (P : Word → Bool) (N₀ M : Nat
       | false => rfl
       | true => exact absurd hres hf'
 
-/-- **Unconditional `H8b` Main Theorem (`linear_and_const_clocked_infinite_local_defects`):**
-For EVERY candidate `w : Nat` with clock exponent `k ≤ 1` (`k = 0` constant-time or `k = 1`
-linear-time `BinaryMachine`) and EVERY length threshold `N₀ : Nat`, we construct (`[propext, Quot.sound]`)
-an explicit word `xs` with `N₀ ≤ xs.length` where `w` suffers a local 3-query Bellman defect
-(`hasLocalDefect w xs = true`), and BOTH the 3-query `defectCandidates xs` and the uniform
-`gstRefuterCandidates w xs.length` catch `w`! -/
+/-- Crossing-sequence contradiction: no 1-tape `BinaryMachine.Program` `p` running within the
+crossing fuel budget can decide `paddedEchoFormula N₀ m a b` on all length-`m` word pairs `(a, b)`. -/
 private theorem paddedEcho_diagonal_absurd (p : BinaryMachine.Program)
     (clock : Nat → Nat) (N₀ m : Nat) (hm30 : 30 ≤ m)
     (hclock : ∀ L : Nat, L ≤ 4 * N₀ + 10 + 10 * m ^ 2 →
@@ -2091,11 +2204,11 @@ private theorem paddedEcho_diagonal_absurd (p : BinaryMachine.Program)
   have hmono := OptimalProofSystems.evaluate_mono_fuel hfuel (hcorrect a ha b hb)
   rwa [encodeFormula_paddedEcho] at hmono
 
-/-- **Unconditional `H8b` Main Theorem (`linear_and_const_clocked_infinite_local_defects`):**
-For EVERY candidate `w : Nat` with clock exponent `k ≤ 1` (`k = 0` constant-time or `k = 1`
-linear-time `BinaryMachine`) and EVERY length threshold `N₀ : Nat`, there exists an explicit
+/-- **Unconditional Infinite Local-Defect Theorem (`linear_and_const_clocked_infinite_local_defects`):**
+For every candidate `w : Nat` with clock exponent `k ≤ 1` (`k = 0` constant-time or `k = 1`
+linear-time `BinaryMachine`) and every length threshold `N₀ : Nat`, there exists an explicit
 word `xs` with `N₀ ≤ xs.length` where `w` suffers a local `≤ 3`-query Bellman defect
-(`hasLocalDefect w xs = true`), and BOTH `(defectCandidates xs)` (`≤ 3` queries) and
+(`hasLocalDefect w xs = true`), and both `defectCandidates xs` (`≤ 3` queries) and
 `gstRefuterCandidates w xs.length` catch `w`. -/
 theorem linear_and_const_clocked_infinite_local_defects (w : Nat) (hk : defectExp w ≤ 1)
     (N₀ : Nat) :
@@ -2156,6 +2269,7 @@ theorem linear_and_const_clocked_infinite_local_defects (w : Nat) (hk : defectEx
         simpa only [CodedClockedFamily.run, ClockedDiagonal.withClocks, ClockedDiagonal.suppliedClock,
           p, c, defectProg, defectCoeff, defectExp, BinaryMachine.evalCode] using hrun
 
+/-- Specialization of `linear_and_const_clocked_infinite_local_defects` to constant-time (`defectExp w = 0`) candidates. -/
 theorem const_clocked_infinite_local_defects (w : Nat) (hk : defectExp w = 0) (N₀ : Nat) :
     ∃ xs : Word, N₀ ≤ xs.length ∧ hasLocalDefect w xs = true ∧
       (defectCandidates xs).length ≤ 3 ∧
@@ -2166,6 +2280,7 @@ theorem const_clocked_infinite_local_defects (w : Nat) (hk : defectExp w = 0) (N
         CodedClockedFamily.run w y ≠ some (satWord y)) :=
   linear_and_const_clocked_infinite_local_defects w (by omega) N₀
 
+/-- Specialization of `linear_and_const_clocked_infinite_local_defects` to linear-time (`defectExp w = 1`) candidates. -/
 theorem linear_clocked_infinite_local_defects (w : Nat) (hk : defectExp w = 1) (N₀ : Nat) :
     ∃ xs : Word, N₀ ≤ xs.length ∧ hasLocalDefect w xs = true ∧
       (defectCandidates xs).length ≤ 3 ∧
@@ -2240,7 +2355,7 @@ private theorem sq_le_pow2_cf (k : Nat) (hk : 4 ≤ k) : k * k ≤ 2 ^ k := by
         rw [Nat.add_mul, Nat.mul_add, Nat.mul_one, Nat.one_mul, Nat.pow_succ]
         omega
 
-/-- **Unconditional `O(N log N)` Bellman `hasLocalDefect` Lower Bound (`H8b`):**
+/-- **Unconditional `O(N log N)` Bellman `hasLocalDefect` Lower Bound:**
 Every `O(N log N)`-clocked 1-tape `BinaryMachine` SAT candidate `p` has infinitely many local
 3-query Bellman OR-consistency defects (`hasLocalDefectAt p clock xs = true`). -/
 theorem nlogn_clocked_infinite_local_defects (p : BinaryMachine.Program) (c N₀ : Nat) :
@@ -2284,7 +2399,7 @@ theorem nlogn_clocked_infinite_local_defects (p : BinaryMachine.Program) (c N₀
         rw [show (12 : Nat) = 2 * 6 from rfl]; ac_rfl
     _ ≤ (6 * m ^ 2 + 4) * (m / (2 * B)) := Nat.mul_le_mul (by omega) h2c
 
-/-- **Chokepoint 3 Combined Unconditional Synthesis (`H8b`):**
+/-- **Combined Unconditional Local-Defect and Crossing-Sequence Synthesis:**
 Unites infinite `≤ 3`-query Bellman `hasLocalDefect` counterexamples (`k = 0`, `k = 1`, `O(N log N)`),
 direct crossing-sequence refutations of `O(1)` / `O(N)` / `O(N log N)` / `o(N^{3/2})` 1-tape SAT
 deciders, and `GrandBarrierSynthesis.seven_way_not_inP_satWord_equivalence`. -/

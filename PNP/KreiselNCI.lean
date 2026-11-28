@@ -6,11 +6,47 @@ import PNP.NegativeCertificates
 import PNP.Challenge
 import PNP.CounterexampleSearch
 
-/-! Computable Kreisel no-counterexample interpretation (`N01`) of `Peano` `𝚺ᴬ₂`
-derivations, backed by explicit choice-free `Nat.Partrec.Code` interactive
-oracle controllers, plus ordinary-SAT instantiation and metatheoretic bridges to
-`Challenge`, `CounterexampleSearch`, `FiniteCover`, `FiniteObstruction`, and
-`SATQuestions` (`N01–N03`). -/
+/-!
+# Computable Kreisel No-Counterexample Interpretation for `Peano` `𝚺ᴬ₂` Theorems
+
+This module constructs an explicit, choice-free interactive oracle controller
+(`nciController`, compiled via `ReifiedPartrec.compileAST` to `Nat.Partrec.Code`)
+realizing Kreisel's no-counterexample interpretation (NCI) for `Peano` `𝚺ᴬ₂`
+theorems, together with its instantiation on ordinary SAT and metatheoretic
+boundaries:
+
+1. **Interactive oracle-controller model (§1):** Defines `OracleController`
+   backed by a `Nat.Partrec.Code` operating over `listCode`-encoded dialogue
+   transcripts (`Transcript`), both fueled (`runFuel` / `runFuelPart`) and
+   unbounded (`run` / `runPart` via `PFun.fix`), and proves monotonicity,
+   uniqueness, and uniform `Partrec`/`Computable` simulation against computable
+   challenger families.
+2. **Choice-free `nciController` and Kreisel's `𝚺ᴬ₂` NCI (§2):** Builds a
+   pure `PrimrecAST` 2-numeral substitution routine (`subst2NumeralAST`) and
+   dialogue step function (`nciStepAST`) that queries a challenger `g` at
+   `0, 1, ...` until it discovers the least pair `⟪w, d⟫` where `d` is a `Peano`
+   proof of `R/[↑(g w), ↑w]`. Proves termination with an explicit round bound
+   (`nciOracleOfCode_terminates_of_proof`), full `𝚺ᴬ₂` / `Bounded` / `𝚷ᴬ₁` NCI
+   (`kreisel_nci_sigma2`, `kreisel_nci_bounded`, `kreisel_nci_pi1`), and total
+   computable witness extraction against `Computable₂` challenger families
+   (`kreisel_nci_computable_extractor`).
+3. **Ordinary SAT instantiation and metatheoretic limits (§3):**
+   - Applies NCI directly to `Peano ⊢ SATCertificate.satExists` (`sat_kreisel_nci`).
+   - Contrasts challenged success with global correctness
+     (`challengeOracleController_not_global`), shows `InP satWord` excludes any
+     total refuter (`sat_no_total_refuter_of_inP`), and shows `¬InP satWord`
+     yields a total computable refuter (`sat_total_computable_refuter_of_not_inP`).
+   - Distinguishes semantic finite-range bounds (`nci_semantic_rectangle_of_finite_range`)
+     from object-level `Peano` rectangle proofs (`ordinaryQ1_of_pa_certified_nci_rectangle`),
+     and proves that a choice-free coded controller (`obstructionOracleController`)
+     can have a true semantic range bound `≤ K` for all `K` without `Peano`
+     certifying `rangeBound K` (`obstructionOracleController_range_true_but_pa_uncertifiable`).
+
+**Scope boundary.** The termination proof of `kreisel_nci_sigma2` uses classical
+soundness of `Peano` in `Nat` and `𝚺ᴬ₁`-completeness to bound the search, while
+the controller AST itself (`nciStepAST`, `nciControllerOfCode`) is completely
+choice-free.
+-/
 
 namespace PNP.KreiselNCI
 
@@ -22,22 +58,29 @@ open scoped FFL.FirstOrder FFL.FirstOrder.Arithmetic FFL.FirstOrder.Bounding
 
 /-! ### 1. `Nat.Partrec.Code`-Based Interactive Oracle-Controller Model -/
 
+/-- Query-answer dialogue transcript `[(q₀, a₀), ...]` between an
+`OracleController` and a challenger. -/
 abbrev Transcript := List (Nat × Nat)
 
 /-- Encode a query-answer dialogue transcript `[(q₀, a₀), ...]` via `listCode`. -/
 def encodeTranscript (tr : Transcript) : Nat :=
   listCode (tr.map fun p => Nat.pair p.1 p.2)
 
+/-- The empty transcript encodes to `0`. -/
 @[simp] theorem encodeTranscript_nil : encodeTranscript [] = 0 := rfl
 
+/-- Decoding `encodeTranscript tr` via `Nat.natToList` recovers the list of
+paired `(q, a)` entries. -/
 @[simp] theorem natToList_encodeTranscript (tr : Transcript) :
     Nat.natToList (encodeTranscript tr) = tr.map fun p => Nat.pair p.1 p.2 :=
   natToList_listCode _
 
+/-- The decoded list length of `encodeTranscript tr` equals `tr.length`. -/
 @[simp] theorem length_natToList_encodeTranscript (tr : Transcript) :
     (Nat.natToList (encodeTranscript tr)).length = tr.length := by
   simp
 
+/-- `listCode` is primitive recursive. -/
 theorem listCode_primrec : Primrec listCode := by
   have h : Primrec (fun l : List Nat => l.reverse.foldl (fun acc x => Nat.pair x acc + 1) 0) :=
     Primrec.list_foldl Primrec.list_reverse (Primrec.const 0)
@@ -49,6 +92,7 @@ theorem listCode_primrec : Primrec listCode := by
     | nil => rfl
     | cons _ _ ih => simp [listCode, ← ih]
 
+/-- `encodeTranscript` is primitive recursive. -/
 theorem encodeTranscript_primrec : Primrec encodeTranscript :=
   listCode_primrec.comp <| Primrec.list_map Primrec.id
     (Primrec₂.natPair.comp (Primrec.fst.comp Primrec.snd) (Primrec.snd.comp Primrec.snd)).to₂
@@ -90,12 +134,16 @@ def runFrom (c : OracleController) (g : Nat → Nat) : Nat → Transcript → Pa
       else
         Part.none
 
+/-- Fueled execution starting from the empty transcript against a partial challenger `g`. -/
 def runFuelPart (c : OracleController) (g : Nat →. Nat) (fuel : Nat) : Part (Nat × Nat) :=
   c.runFromPart g fuel []
 
+/-- Fueled execution starting from the empty transcript against a total challenger `g`. -/
 def runFuel (c : OracleController) (g : Nat → Nat) (fuel : Nat) : Part (Nat × Nat) :=
   c.runFrom g fuel []
 
+/-- `runFrom` against a total challenger `g` coincides with `runFromPart` on
+`fun q => Part.some (g q)`. -/
 theorem runFrom_eq_runFromPart (c : OracleController) (g : Nat → Nat) :
     ∀ (fuel : Nat) (tr : Transcript),
       c.runFrom g fuel tr = c.runFromPart (fun q => Part.some (g q)) fuel tr := by
@@ -110,10 +158,14 @@ theorem runFrom_eq_runFromPart (c : OracleController) (g : Nat → Nat) :
     · simp [h0, ih]
     · simp [h0]
 
+/-- `runFuel` against a total challenger `g` coincides with `runFuelPart` on
+`fun q => Part.some (g q)`. -/
 theorem runFuel_eq_runFuelPart (c : OracleController) (g : Nat → Nat) (fuel : Nat) :
     c.runFuel g fuel = c.runFuelPart (fun q => Part.some (g q)) fuel :=
   c.runFrom_eq_runFromPart g fuel []
 
+/-- Fuel monotonicity for `runFromPart`: halting with `out` within fuel `f₁`
+implies halting with the same `out` at any fuel `f₂ ≥ f₁`. -/
 theorem runFromPart_mono {c : OracleController} {g : Nat →. Nat} {f₁ f₂ : Nat}
     (hle : f₁ ≤ f₂) :
     ∀ {tr : Transcript} {out : Nat × Nat},
@@ -134,23 +186,27 @@ theorem runFromPart_mono {c : OracleController} {g : Nat →. Nat} {f₁ f₂ : 
         exact ⟨ans, hans, ih (Nat.le_of_succ_le_succ hle) hout⟩
       · simpa [h0] using hrest
 
+/-- Fuel monotonicity for `runFuelPart`. -/
 theorem runFuelPart_mono {c : OracleController} {g : Nat →. Nat} {f₁ f₂ : Nat}
     (hle : f₁ ≤ f₂) {out : Nat × Nat} (h : out ∈ c.runFuelPart g f₁) :
     out ∈ c.runFuelPart g f₂ :=
   runFromPart_mono hle h
 
+/-- Fuel monotonicity for `runFuel`. -/
 theorem runFuel_mono {c : OracleController} {g : Nat → Nat} {f₁ f₂ : Nat}
     (hle : f₁ ≤ f₂) {out : Nat × Nat} (h : out ∈ c.runFuel g f₁) :
     out ∈ c.runFuel g f₂ := by
   rw [runFuel_eq_runFuelPart] at h ⊢
   exact runFuelPart_mono hle h
 
+/-- Output uniqueness for `runFromPart` across arbitrary fuel bounds `f₁`, `f₂`. -/
 theorem runFromPart_unique {c : OracleController} {g : Nat →. Nat} {f₁ f₂ : Nat}
     {tr : Transcript} {o₁ o₂ : Nat × Nat}
     (h₁ : o₁ ∈ c.runFromPart g f₁ tr) (h₂ : o₂ ∈ c.runFromPart g f₂ tr) : o₁ = o₂ :=
   Part.mem_unique (runFromPart_mono (Nat.le_max_left f₁ f₂) h₁)
     (runFromPart_mono (Nat.le_max_right f₁ f₂) h₂)
 
+/-- Output uniqueness for `runFuel` across arbitrary fuel bounds `f₁`, `f₂`. -/
 theorem runFuel_unique {c : OracleController} {g : Nat → Nat} {f₁ f₂ : Nat}
     {o₁ o₂ : Nat × Nat} (h₁ : o₁ ∈ c.runFuel g f₁) (h₂ : o₂ ∈ c.runFuel g f₂) : o₁ = o₂ := by
   rw [runFuel_eq_runFuelPart] at h₁ h₂
@@ -160,10 +216,12 @@ theorem runFuel_unique {c : OracleController} {g : Nat → Nat} {f₁ f₂ : Nat
 def snocTranscriptCode (trCode q ans : Nat) : Nat :=
   evalAST listSnocAST (Nat.pair trCode (Nat.pair q ans))
 
+/-- `snocTranscriptCode` agrees with `encodeTranscript (tr ++ [(q, ans)])`. -/
 @[simp] theorem snocTranscriptCode_encode (tr : Transcript) (q ans : Nat) :
     snocTranscriptCode (encodeTranscript tr) q ans = encodeTranscript (tr ++ [(q, ans)]) := by
   simp [snocTranscriptCode, encodeTranscript]
 
+/-- `snocTranscriptCode` is primitive recursive in `(trCode, q, ans)`. -/
 theorem snocTranscriptCode_primrec :
     Primrec (fun p : Nat × (Nat × Nat) => snocTranscriptCode p.1 p.2.1 p.2.2) :=
   (evalAST_primrec listSnocAST).comp
@@ -183,9 +241,11 @@ def stepFix {α : Type*} (c : OracleController) (G : α → Nat →. Nat)
     else
       Part.none
 
+/-- Unbounded interactive execution of `c` against a partial challenger `g`. -/
 def runPart (c : OracleController) (g : Nat →. Nat) : Part (Nat × Nat) :=
   PFun.fix (stepFix c fun (_ : Unit) => g) ((), 0)
 
+/-- Unbounded interactive execution of `c` against a total challenger `g`. -/
 def run (c : OracleController) (g : Nat → Nat) : Part (Nat × Nat) :=
   c.runPart fun q => Part.some (g q)
 
@@ -238,14 +298,18 @@ private theorem mem_fix_iff_exists_runFromPart {α : Type*} (c : OracleControlle
           exact Or.inl (Part.mem_bind_iff.mpr ⟨tagVal, htag, by simp [h1, hbr]⟩)
         · simp [h1] at hbr
 
+/-- Unbounded partial execution `runPart` halts with `out` iff some finite fuel
+succeeds in `runFuelPart`. -/
 theorem mem_runPart_iff (c : OracleController) (g : Nat →. Nat) (out : Nat × Nat) :
     out ∈ c.runPart g ↔ ∃ fuel, out ∈ c.runFuelPart g fuel :=
   mem_fix_iff_exists_runFromPart c (fun (_ : Unit) => g) () [] out
 
+/-- Unbounded execution `run` halts with `out` iff some finite fuel succeeds in `runFuel`. -/
 theorem mem_run_iff (c : OracleController) (g : Nat → Nat) (out : Nat × Nat) :
     out ∈ c.run g ↔ ∃ fuel, out ∈ c.runFuel g fuel := by
   simpa [run, runFuel_eq_runFuelPart] using c.mem_runPart_iff (fun q => Part.some (g q)) out
 
+/-- Uniqueness of the output of `c.run g`. -/
 theorem run_unique {c : OracleController} {g : Nat → Nat} {o₁ o₂ : Nat × Nat}
     (h₁ : o₁ ∈ c.run g) (h₂ : o₂ ∈ c.run g) : o₁ = o₂ :=
   Part.mem_unique h₁ h₂
@@ -282,11 +346,15 @@ theorem runPart_family_partrec {α : Type*} [Primcodable α] (c : OracleControll
   exact ((Partrec.fix (heval.bind hdisp)).comp (Computable.id.pair (const 0))).of_eq fun a => Part.ext fun out =>
     (mem_fix_iff_exists_runFromPart c G a [] out).trans (c.mem_runPart_iff (G a) out).symm
 
+/-- Uniform `Partrec` simulation of `c.run` against any `Computable₂` total
+challenger family `g`. -/
 theorem run_family_partrec {α : Type*} [Primcodable α] (c : OracleController)
     {g : α → Nat → Nat} (hg : Computable₂ g) :
     Partrec (fun a : α => c.run (g a)) :=
   c.runPart_family_partrec hg.partrec₂
 
+/-- Total `Computable` simulation of `c.run` against a `Computable₂` challenger
+family `g` whenever termination `hdom` holds for every parameter `a`. -/
 theorem run_family_computable {α : Type*} [Primcodable α] (c : OracleController)
     {g : α → Nat → Nat} (hg : Computable₂ g) (hdom : ∀ a, (c.run (g a)).Dom) :
     Computable (fun a : α => (c.run (g a)).get (hdom a)) :=
@@ -302,6 +370,7 @@ noncomputable def candidateCheck (R : ArithmeticSemisentence 2) (w : Nat) :
     ArithmeticSemisentence 1 :=
   (Rew.subst ![(↑w : ClosedTerm ℒₒᵣ)]).q ▹ R
 
+/-- Quantifying over `candidateCheck R w` is definitionally `(∀¹ R)/[↑w]`. -/
 @[simp] theorem forall_candidateCheck (R : ArithmeticSemisentence 2) (w : Nat) :
     (∀¹ (candidateCheck R w)) = (∀¹ R)/[(↑w : ClosedTerm ℒₒᵣ)] := rfl
 
@@ -321,6 +390,7 @@ theorem candidateCheck_subst (R : ArithmeticSemisentence 2) (w x : Nat) :
       simp
   · exact Empty.elim i
 
+/-- Standard-model evaluation of `(candidateCheck R w)/[↑x]` equals `R.Evalb ![x, w]`. -/
 theorem candidateCheck_subst_eval_nat (R : ArithmeticSemisentence 2) (w x : Nat) :
     ((candidateCheck R w)/[(↑x : ClosedTerm ℒₒᵣ)]).Evalb (M := Nat) ![] ↔
       R.Evalb (M := Nat) ![x, w] := by
@@ -340,6 +410,7 @@ def mkSubst2NumeralAST (subC numC : PrimrecAST) : PrimrecAST :=
   let vecXW := PrimrecAST.comp listConsAST (.pair numX (.comp listConsAST (.pair numW .zero)))
   .comp subC (.pair vecXW codeR)
 
+/-- Specification of `mkSubst2NumeralAST` given semantics for `subC` and `numC`. -/
 theorem evalAST_mkSubst2NumeralAST (subC numC : PrimrecAST)
     (hsub : ∀ v p, evalAST subC (Nat.pair v p) = (Bootstrapping.subst ℒₒᵣ v p : Nat))
     (hnum : ∀ z, evalAST numC z = (Bootstrapping.Arithmetic.numeral z : Nat))
@@ -354,15 +425,18 @@ theorem evalAST_mkSubst2NumeralAST (subC numC : PrimrecAST)
 to the Gödel code of `R/[↑x, ↑w]` (`= (candidateCheck R w)/[↑x]`). -/
 def subst2NumeralAST : PrimrecAST := mkSubst2NumeralAST substCodeAST numeralCodeAST
 
+/-- Computable Gödel-code substitution `subst2NumeralNat codeR w x` backing `subst2NumeralAST`. -/
 def subst2NumeralNat (codeR w x : Nat) : Nat :=
   evalAST subst2NumeralAST (Nat.pair codeR (Nat.pair w x))
 
+/-- `subst2NumeralNat` is primitive recursive in `(codeR, w, x)`. -/
 theorem subst2NumeralNat_primrec :
     Primrec (fun p : Nat × (Nat × Nat) => subst2NumeralNat p.1 p.2.1 p.2.2) :=
   (evalAST_primrec subst2NumeralAST).comp
     (Primrec₂.natPair.comp Primrec.fst
       (Primrec₂.natPair.comp (Primrec.fst.comp Primrec.snd) (Primrec.snd.comp Primrec.snd)))
 
+/-- Evaluates `subst2NumeralNat` in terms of `Bootstrapping.subst`. -/
 @[simp] theorem subst2NumeralNat_eq (codeR w x : Nat) :
     subst2NumeralNat codeR w x =
       Bootstrapping.subst ℒₒᵣ
@@ -373,6 +447,7 @@ theorem subst2NumeralNat_primrec :
 
 attribute [irreducible] mkSubst2NumeralAST subst2NumeralAST
 
+/-- `subst2NumeralNat ⌜R⌝ w x` equals the Gödel quote of `(candidateCheck R w)/[↑x]`. -/
 theorem subst2NumeralNat_quote (R : ArithmeticSemisentence 2) (w x : Nat) :
     subst2NumeralNat (⌜R⌝ : Nat) w x =
       (⌜((candidateCheck R w)/[(↑x : ClosedTerm ℒₒᵣ)] : ArithmeticSentence)⌝ : Nat) := by
@@ -394,11 +469,15 @@ theorem subst2NumeralNat_quote (R : ArithmeticSemisentence 2) (w x : Nat) :
   refine congrArg (Bootstrapping.subst ℒₒᵣ · _) ?_
   simp [SemitermVec.val_succ, SemitermVec.val_nil, Matrix.vecHead, Matrix.vecTail]
 
+/-- Same as `subst2NumeralNat_quote`, using the computable quoting function
+`quoteSemiformulaNat R`. -/
 theorem subst2NumeralNat_quoteSemiformulaNat (R : ArithmeticSemisentence 2) (w x : Nat) :
     subst2NumeralNat (quoteSemiformulaNat R) w x =
       (⌜((candidateCheck R w)/[(↑x : ClosedTerm ℒₒᵣ)] : ArithmeticSentence)⌝ : Nat) := by
   rw [quoteSemiformulaNat_eq_quote, subst2NumeralNat_quote]
 
+/-- Parameterized recognizer AST testing whether `idx = ⟪w, d⟫` provides a
+proof `d` of `R/[↑(tr[w].2), ↑w]` given `proofChk`, `sub2`, and `codeR`. -/
 def mkNciHitPredAST (proofChk sub2 : PrimrecAST) (codeR : Nat) : PrimrecAST :=
   let trC := PrimrecAST.left
   let idx := PrimrecAST.right
@@ -425,6 +504,9 @@ proof code `d` of `R/[↑(tr[w].2), ↑w]` against transcript `trCode`. -/
 def nciHitPredAST (codeR : Nat) : PrimrecAST :=
   mkNciHitPredAST checkProofPeanoAST subst2NumeralAST codeR
 
+/-- Parameterized single-round NCI step AST: given transcript length `k`,
+searches `idx < k` for a hit of `hitPred`; halts with `Nat.pair 1 bestIdx` on
+the least hit, and otherwise queries the challenger at `k` (`Nat.pair 0 k`). -/
 def mkNciStepAST (hitPred : PrimrecAST) : PrimrecAST :=
   let k := listLenAST
   let ctxBound := PrimrecAST.pair idAST k
@@ -471,10 +553,13 @@ def nciOracleOfCode (codeR : Nat) : OracleController :=
 def nciController (R : ArithmeticSemisentence 2) : OracleController :=
   ⟨nciControllerCode R⟩
 
+/-- Operational semantics of `nciControllerOfCode`: always evaluates to
+`Part.some (evalAST (nciStepAST codeR) trCode)`. -/
 theorem nciControllerOfCode_eval (codeR trCode : Nat) :
     (nciControllerOfCode codeR).eval trCode = Part.some (evalAST (nciStepAST codeR) trCode) :=
   compileAST_sound (nciStepAST codeR) trCode
 
+/-- Every single dialogue round of `nciControllerOfCode` terminates. -/
 theorem nciControllerOfCode_total (codeR trCode : Nat) :
     ((nciControllerOfCode codeR).eval trCode).Dom := by
   rw [nciControllerOfCode_eval]; trivial
@@ -492,8 +577,10 @@ private theorem evalAST_nciHitPredAST (codeR trCode idx : Nat) :
 def prefixTranscript (g : Nat → Nat) (k : Nat) : Transcript :=
   (List.range k).map fun q => (q, g q)
 
+/-- The 0-query prefix transcript is empty. -/
 @[simp] theorem prefixTranscript_zero (g : Nat → Nat) : prefixTranscript g 0 = [] := rfl
 
+/-- Appending query `k` extends `prefixTranscript g k` to `prefixTranscript g (k + 1)`. -/
 theorem prefixTranscript_succ (g : Nat → Nat) (k : Nat) :
     prefixTranscript g (k + 1) = prefixTranscript g k ++ [(k, g k)] := by
   simp [prefixTranscript, List.range_succ]
@@ -593,7 +680,7 @@ theorem nciOracleOfCode_terminates_of_proof (codeR : Nat) (g : Nat → Nat) {w�
   exact ⟨k₀.unpair.1, k₀.unpair.2, OracleController.runFuel_mono (Nat.add_le_add_right hk₀_le 2) hfuel_k₀,
     by rwa [Nat.pair_unpair], hk₀_spec, fun idx hlt => hk₀_min idx (by rwa [Nat.pair_unpair] at hlt)⟩
 
-/-- **Kreisel's `𝚺ᴬ₂` No-Counterexample Interpretation (`N01`)**:
+/-- **Kreisel's `𝚺ᴬ₂` No-Counterexample Interpretation**:
 From `Peano ⊢ ∃¹ (∀¹ R)` for any `𝚺ᴬ₁` relation `R : ArithmeticSemisentence 2`,
 the choice-free `Nat.Partrec.Code` controller `nciController R` terminates against
 **every** total challenger `g : Nat → Nat` and returns `(w, d)` where `d` is an
@@ -658,10 +745,12 @@ private theorem closure_of_bounded {n : Nat} {φ : ArithmeticSemisentence n}
   | ball _ ih => exact .ball rfl (Rew.bShift_positive _) ih
   | bex _ ih => exact .bexs rfl (Rew.bShift_positive _) ih
 
+/-- Every `Bounded` (`Δ₀`) arithmetic semisentence belongs to `𝚺ᴬ₁`. -/
 theorem hierarchy_sigma1_of_bounded {n : Nat} {φ : ArithmeticSemisentence n}
     (h : PNP.BoundedTranslation.Bounded φ) : ℬ[<, ℒₒᵣ].Hierarchy 𝚺 1 φ :=
   .bounded _ _ _ (closure_of_bounded h)
 
+/-- Specialization of `kreisel_nci_sigma2` to any `Bounded` (`Δ₀`) matrix `R`. -/
 theorem kreisel_nci_bounded (R : ArithmeticSemisentence 2)
     (hR : PNP.BoundedTranslation.Bounded R) (hpa : Peano ⊢ ∃¹ (∀¹ R)) (g : Nat → Nat) :
     ∃ fuel w d : Nat,
@@ -717,16 +806,19 @@ theorem kreisel_nci_computable_extractor {α : Type*} [Primcodable α]
   rw [congrArg Prod.fst heq, congrArg Prod.snd heq]
   exact hd
 
-/-! ### 3. Ordinary SAT Instantiation & Bridges (`N01, N02, N03`) -/
+/-! ### 3. Ordinary SAT Instantiation & Metatheoretic Boundaries -/
 
+/-- `candidateCheck SATCertificate.satBoundedMatrix w` is definitionally
+`SATQuestions.satCandidateCheck w`. -/
 @[simp] theorem candidateCheck_satBoundedMatrix (w : Nat) :
     candidateCheck SATCertificate.satBoundedMatrix w = SATQuestions.satCandidateCheck w := rfl
 
+/-- `SATCertificate.satBoundedMatrix` lies in `𝚺ᴬ₁`. -/
 theorem satBoundedMatrix_sigma1 :
     ℬ[<, ℒₒᵣ].Hierarchy 𝚺 1 SATCertificate.satBoundedMatrix :=
   hierarchy_sigma1_of_bounded SATCertificate.satBoundedMatrix_supported
 
-/-- **`N01` for Ordinary SAT**: If `Peano ⊢ satExists`, then `nciController satBoundedMatrix`
+/-- **Kreisel NCI for Ordinary SAT**: If `Peano ⊢ satExists`, then `nciController satBoundedMatrix`
 halts against every total challenger `g : Nat → Nat` and produces a candidate `w` together
 with an explicit `Bootstrapping.Proof Peano` code `d` proving `(satCandidateCheck w)/[↑(g w)]`. -/
 theorem sat_kreisel_nci (hpa : Peano ⊢ SATCertificate.satExists) (g : Nat → Nat) :
@@ -753,7 +845,7 @@ theorem satCandidateCheck_forall_nat_iff (w : Nat) :
     simp only [SATCertificate.satCert, Semiformula.Evalb, Semiformula.eval_all]
   exact hall.trans (SATCertificate.satCert_nat_iff w)
 
-/-! #### `N02`: Challenged Success vs. Global Correctness & Partiality of Refuters -/
+/-! #### Challenged Success vs. Global Correctness & Partiality of Refuters -/
 
 /-- Choice-free `PrimrecAST` implementing `PNP.Challenge.controller` (`#[]` axioms). -/
 def challengeStepAST : PrimrecAST :=
@@ -763,6 +855,7 @@ def challengeStepAST : PrimrecAST :=
       (constAST (Nat.pair 1 (Nat.pair 0 0))))
     (constAST (Nat.pair 0 1))
 
+/-- Coded `OracleController` realizing `PNP.Challenge.controller`. -/
 def challengeOracleController : OracleController :=
   ⟨compileAST challengeStepAST⟩
 
@@ -776,6 +869,7 @@ private theorem OracleController.runFuel_two {c : OracleController} {g : Nat →
     rw [h1, Part.bind_some]; simp
   exact ⟨hf, (OracleController.mem_run_iff _ _ _).mpr ⟨2, hf⟩⟩
 
+/-- `challengeOracleController` halts in 2 rounds with `(PNP.Challenge.controller g, 0)`. -/
 theorem challengeOracleController_run (g : Nat → Nat) :
     (PNP.Challenge.controller g, 0) ∈ challengeOracleController.runFuel g 2 ∧
       (PNP.Challenge.controller g, 0) ∈ challengeOracleController.run g := by
@@ -790,7 +884,7 @@ theorem challengeOracleController_run (g : Nat → Nat) :
       Nat.natToList, PNP.Challenge.controller, hg]
   exact OracleController.runFuel_two h0 h1
 
-/-- **`N02` (Non-globality of challenged success)**: Even in the coded `OracleController`
+/-- **Non-globality of challenged success**: Even in the coded `OracleController`
 semantics, defeating every total challenger does not make the selected witness globally valid. -/
 theorem challengeOracleController_not_global :
     (∀ g : Nat → Nat, ∃ w d, (w, d) ∈ challengeOracleController.run g ∧
@@ -802,7 +896,7 @@ theorem challengeOracleController_not_global :
   obtain ⟨g, hpass, hfail⟩ := PNP.Challenge.challenged_success_is_not_global
   exact ⟨g, PNP.Challenge.controller g, 0, (challengeOracleController_run g).2, hpass, hfail⟩
 
-/-- **`N02` (Exclusion of total SAT counterexample challengers under `InP satWord`)**:
+/-- **Exclusion of total SAT counterexample challengers under `InP satWord`**:
 When `satWord ∈ P` (in particular when `Peano ⊢ satExists`), no total challenger
 `g : Nat → Nat` can refute every SAT candidate `w`; the least-counterexample challenger
 is necessarily partial on globally valid solvers. -/
@@ -816,6 +910,7 @@ theorem sat_no_total_refuter_of_inP (hinP : SATCertificate.InP SATCertificate.sa
     exact (satCandidateCheck_forall_nat_iff _).mpr fun xs => by simp [hp xs]
   exact PNP.Challenge.certificate_excludes_total_refuter _ hex
 
+/-- Corollary of `sat_no_total_refuter_of_inP` when `Peano ⊢ SATCertificate.satExists`. -/
 theorem sat_no_total_refuter_of_pa_satExists (hpa : Peano ⊢ SATCertificate.satExists) :
     ¬ ∃ g : Nat → Nat, ∀ w : Nat,
       ¬ ((SATQuestions.satCandidateCheck w)/[(↑(g w) : ClosedTerm ℒₒᵣ)]).Evalb (M := Nat) ![] :=
@@ -826,6 +921,7 @@ def satRunBoolCheck (w n : Nat) : Bool :=
   let xs : SATCertificate.Word := (Encodable.decode n).getD []
   PNP.CodedClockedFamily.run w xs == some (SATCertificate.satWord xs)
 
+/-- `satRunBoolCheck` is primitive recursive in `(w, n)`. -/
 theorem satRunBoolCheck_primrec : Primrec₂ satRunBoolCheck := by
   have xs : Primrec (fun p : Nat × Nat => (Encodable.decode (α := SATCertificate.Word) p.2).getD []) :=
     Primrec.option_getD.comp (Primrec.decode.comp Primrec.snd) (Primrec.const [])
@@ -833,7 +929,7 @@ theorem satRunBoolCheck_primrec : Primrec₂ satRunBoolCheck := by
     (Primrec.option_some.comp (SATCertificate.satWord_primrec.comp xs))).decide).of_eq
     fun ⟨w, n⟩ => Bool.eq_iff_iff.mpr (by simp [satRunBoolCheck, beq_iff_eq])
 
-/-- **`N02` Converse (`CounterexampleSearch` bridge)**: Conversely, if `¬ InP satWord`,
+/-- **Converse (`CounterexampleSearch` bridge)**: Conversely, if `¬ InP satWord`,
 every candidate fails and a total `Computable` least-counterexample challenger exists. -/
 theorem sat_total_computable_refuter_of_not_inP
     (hnot : ¬ SATCertificate.InP SATCertificate.satWord) :
@@ -857,9 +953,9 @@ theorem sat_total_computable_refuter_of_not_inP
       satRunBoolCheck_primrec.to_comp hfail,
     PNP.CounterexampleSearch.leastFailure_spec satRunBoolCheck hfail⟩
 
-/-! #### `N03`: Semantic Range Bounds vs. Object-Level `Peano` Rectangle/Cover Proofs -/
+/-! #### Semantic Range Bounds vs. Object-Level `Peano` Rectangle/Cover Proofs -/
 
-/-- **`N03` (Semantic finite-range consequence)**: A semantic finite range bound on
+/-- **Semantic finite-range consequence**: A semantic finite range bound on
 `nciController R` yields standard-model truth of `FiniteCover.rectangle`, but not by
 itself an object-level `Peano` proof of that rectangle. -/
 theorem nci_semantic_rectangle_of_finite_range {n : Nat}
@@ -889,6 +985,9 @@ theorem nci_semantic_rectangle_of_finite_range {n : Nat}
   refine ⟨i, ?_⟩
   simpa [candidateCheck_subst_eval_nat, Semiformula.Evalb, candidateCheck] using hi
 
+/-- Specialization of `nci_semantic_rectangle_of_finite_range` to ordinary SAT:
+a semantic finite candidate range for `nciController satBoundedMatrix` implies
+standard-model truth of `SATQuestions.satCandidateRectangle candidates`. -/
 theorem sat_semantic_rectangle_of_finite_nci_range {n : Nat}
     (hpa : Peano ⊢ SATCertificate.satExists)
     (candidates : Fin n → Nat) (hinj : Function.Injective candidates)
@@ -898,7 +997,7 @@ theorem sat_semantic_rectangle_of_finite_nci_range {n : Nat}
   nci_semantic_rectangle_of_finite_range SATCertificate.satBoundedMatrix satBoundedMatrix_sigma1
     hpa candidates hinj hrange
 
-/-- **`N03` (Object-level `Peano` rectangle + branch combiners suffice for `OrdinaryQ1`)**:
+/-- **Object-level `Peano` rectangle + branch combiners suffice for `OrdinaryQ1`**:
 When a finite candidate list comes with an actual `Peano` rectangle proof
 `Peano ⊢ satCandidateRectangle candidates` (equivalently `Peano ⊢ satCandidateCover candidates`)
 and `Peano` branch implications to a combined solver `wComb`, `OrdinaryQ1` follows. -/
@@ -935,9 +1034,11 @@ private theorem evalAST_mkObstructionStepAST_one (proofChk : PrimrecAST) (m : Na
 (`13 = ⌜(⊥ : ArithmeticSentence)⌝`). -/
 def obstructionStepAST : PrimrecAST := mkObstructionStepAST checkProofPeanoAST
 
+/-- Coded `OracleController` realizing `FiniteObstruction.controller`. -/
 def obstructionOracleController : OracleController :=
   ⟨compileAST obstructionStepAST⟩
 
+/-- Single-step evaluation law for `obstructionOracleController`. -/
 theorem obstructionOracleController_eval (trCode : Nat) :
     obstructionOracleController.stepCode.eval trCode = Part.some (evalAST obstructionStepAST trCode) :=
   compileAST_sound obstructionStepAST trCode
@@ -945,6 +1046,7 @@ theorem obstructionOracleController_eval (trCode : Nat) :
 attribute [irreducible] mkObstructionStepAST obstructionStepAST
 
 open Classical in
+/-- `obstructionOracleController` halts in 2 rounds with `(PNP.FiniteObstruction.controller g, 0)`. -/
 theorem obstructionOracleController_run (g : Nat → Nat) :
     (PNP.FiniteObstruction.controller g, 0) ∈ obstructionOracleController.runFuel g 2 ∧
       (PNP.FiniteObstruction.controller g, 0) ∈ obstructionOracleController.run g := by
@@ -964,7 +1066,7 @@ theorem obstructionOracleController_run (g : Nat → Nat) :
       simp [PNP.FiniteObstruction.controller, PNP.FiniteObstruction.controllerOutput, hb]
   exact OracleController.runFuel_two h0 h1
 
-/-- **`N03` (Obstruction to inferring `Peano` range bounds from semantic `Nat` bounds)**:
+/-- **Obstruction to inferring `Peano` range bounds from semantic `Nat` bounds**:
 `obstructionOracleController` is an explicit choice-free `Nat.Partrec.Code` controller
 that defeats every total challenger on `FiniteObstruction.challengeMatrix` and, under
 `[Entailment.Consistent Peano]`, outputs `0` on every challenger (`∀ g, w ≤ K`), yet

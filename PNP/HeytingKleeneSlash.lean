@@ -3,16 +3,35 @@ import PNP.EqualityTransport
 import PNP.OpenInduction
 
 /-!
-# Kleene/Aczel Slash and Full Numerical Existence for Explicit Heyting Arithmetic
+# Kleene/Aczel Slash and Numerical Existence for Heyting Arithmetic (`PNP.HeytingKleeneSlash`)
 
-Defines Kleene/Aczel slash (`Slash`) and glued realizability (`Glue`) over
-`Sentenceᵢ ℒₒᵣ` for `StandardRoot.Heyting`, proves soundness across `LJ` and
-all `Heyting` axioms (including equality congruence and closed parameterized
-induction), and establishes:
-- Full numerical existence (`I.2`): `Heyting ⊢ ∃¹ A → ∃ n : Nat, Heyting ⊢ A/[↑n]`
-- Disjunction property: `Heyting ⊢ (A ⋎ B) → (Heyting ⊢ A) ∨ (Heyting ⊢ B)`
-- Explicit presentation equivalence and proof translations between
-  `StandardRoot.Heyting`, `OpenInduction.H`, and `OpenHeyting`.
+This module implements the Kleene/Aczel slash (`Slash`) and glued realizability
+(`Glue A := (Heyting ⊢ A) ∧ Slash A`) over closed intuitionistic arithmetic
+sentences `Sentenceᵢ ℒₒᵣ` for `StandardRoot.Heyting`, proves soundness across
+all `LJ` sequent rules and every axiom of `Heyting` (including `PeanoMinus` and
+closed parameterized induction `boundedSuccInd`), and establishes:
+
+1. **Consistency (`heyting_unprovable_falsum`)**: `Heyting ⊬ ⊥`, proved directly
+   from `Slash`-soundness without appeal to classical models.
+2. **Full numerical existence property (`heyting_numerical_existence`)**: Every
+   existential theorem `Heyting ⊢ ∃¹ A` yields a standard numeral `n : Nat`
+   with an explicit `Heyting` derivation `Heyting ⊢ A/[↑n]`.
+3. **Disjunction property (`heyting_disjunction_property`)**: Every disjunctive
+   theorem `Heyting ⊢ A ⋎ B` satisfies `(Heyting ⊢ A) ∨ (Heyting ⊢ B)`.
+4. **Presentation equivalence (`openTheory_provable_iff`, `openHeyting_provable_iff`)**:
+   Shows that `StandardRoot.Heyting` (with closed `boundedSuccInd`),
+   `OpenInduction.H` (the open-theory lift of `Heyting`), and `OpenHeyting`
+   (the sentence-level presentation closing open-parameter induction instances
+   `succIndI φ`) prove the exact same closed sentences, transferring numerical
+   existence and the disjunction property to `OpenHeyting`.
+
+## Modeling Note
+
+`heyting_numerical_existence` and `heyting_disjunction_property` operate on the
+intuitionistic arithmetic object theory `StandardRoot.Heyting` (and `OpenHeyting`).
+The proof-object translations `openHeytingToHeyting` and `heytingToOpenHeyting`
+use `Classical.choice` to pick derivations witnessing axiom provability and are
+therefore marked `noncomputable`.
 -/
 
 namespace PNP.HeytingKleeneSlash
@@ -27,7 +46,11 @@ private abbrev HOpen : OpenTheory ℒₒᵣ := ⟨Heyting⟩
 
 /-! ## 1. Kleene/Aczel Slash and Glued Realizability -/
 
-/-- Kleene/Aczel slash over closed intuitionistic arithmetic sentences. -/
+/-- Kleene/Aczel slash predicate over closed intuitionistic arithmetic sentences
+`Sentenceᵢ ℒₒᵣ`, defined by well-founded recursion on formula complexity. Each
+compound clause glues `Heyting` provability onto the recursive `Slash` condition
+so that implication and universal/existential witnesses carry explicit
+provability certificates. -/
 def Slash : Sentenceᵢ ℒₒᵣ → Prop
   | .falsum => False
   | .rel r ts => Truth (V := Nat) ![] Empty.elim (.rel r ts)
@@ -46,18 +69,25 @@ decreasing_by
 /-- Glued realizability combines `Heyting` provability with `Slash`. -/
 def Glue (A : Sentenceᵢ ℒₒᵣ) : Prop := (Heyting ⊢ A) ∧ Slash A
 
+/-- Unfolding lemma for `Slash ⊥`. -/
 @[simp] theorem slash_falsum : Slash (⊥ : Sentenceᵢ ℒₒᵣ) ↔ False := by conv_lhs => unfold Slash
+/-- Unfolding lemma for `Slash` on closed atomic relations (standard-model truth in `Nat`). -/
 @[simp] theorem slash_rel {k : Nat} (r : (ℒₒᵣ).Rel k) (ts : Fin k → ClosedTerm ℒₒᵣ) :
     Slash (.rel r ts) ↔ Truth (V := Nat) ![] Empty.elim (.rel r ts) := by conv_lhs => unfold Slash
+/-- Unfolding lemma for `Slash (A ⋏ B)` in terms of `Glue`. -/
 @[simp] theorem slash_and (A B : Sentenceᵢ ℒₒᵣ) : Slash (A ⋏ B) ↔ Glue A ∧ Glue B := by
   (conv_lhs => unfold Slash); rfl
+/-- Unfolding lemma for `Slash (A ⋎ B)` in terms of `Glue`. -/
 @[simp] theorem slash_or (A B : Sentenceᵢ ℒₒᵣ) : Slash (A ⋎ B) ↔ Glue A ∨ Glue B := by
   (conv_lhs => unfold Slash); rfl
+/-- Unfolding lemma for `Slash (A 🡒 B)` in terms of `Glue`. -/
 @[simp] theorem slash_imp (A B : Sentenceᵢ ℒₒᵣ) : Slash (A 🡒 B) ↔ (Glue A → Glue B) := by
   (conv_lhs => unfold Slash); rfl
+/-- Unfolding lemma for `Slash (∀¹ A)` in terms of `Glue` at every standard numeral `↑n`. -/
 @[simp] theorem slash_all (A : Semisentenceᵢ ℒₒᵣ 1) :
     Slash (∀¹ A) ↔ ∀ n : Nat, Glue (A/[(↑n : ClosedTerm ℒₒᵣ)]) := by
   (conv_lhs => unfold Slash); rfl
+/-- Unfolding lemma for `Slash (∃¹ A)` in terms of `Glue` at a witnessing standard numeral `↑n`. -/
 @[simp] theorem slash_exs (A : Semisentenceᵢ ℒₒᵣ 1) :
     Slash (∃¹ A) ↔ ∃ n : Nat, Glue (A/[(↑n : ClosedTerm ℒₒᵣ)]) := by
   (conv_lhs => unfold Slash); rfl
@@ -103,11 +133,13 @@ private theorem heyting_specializeClosure {k : Nat} {A : Semisentenceᵢ ℒₒ�
 /-- Standard natural-number value of a closed `ℒₒᵣ` term. -/
 def closedEval (t : ClosedTerm ℒₒᵣ) : Nat := Semiterm.val (M := Nat) ![] Empty.elim t
 
+/-- Evaluating a canonical numeral `↑n` in `Nat` returns `n`. -/
 @[simp] theorem closedEval_numeral (n : Nat) : closedEval (↑n : ClosedTerm ℒₒᵣ) = n := by
   simp [closedEval, Tarski.Structure.numeral_eq_numeral]
 
 /-- Every true quantifier-free classical arithmetic sentence is provable in `Heyting`
-under its faithful intuitionistic reading. -/
+under its faithful intuitionistic reading (proved by transferring `Nat`-truth
+to all `Peano` models via `natCastEmbedding` and applying `TranslationErasure`). -/
 theorem heyting_of_open_eval {A : ArithmeticSentence} (hA : A.Open)
     (ht : A.Eval (M := Nat) ![] Empty.elim) : Heyting ⊢ intuitionisticReading A := by
   apply (PNP.TranslationErasure.reading_provable_iff_pa A (.matrix hA)).mpr
@@ -116,10 +148,12 @@ theorem heyting_of_open_eval {A : ArithmeticSentence} (hA : A.Open)
   have hemb := Semiformula.eval_hom_iff_of_open (natCastEmbedding V) hA (e₁ := ![]) (ε₁ := Empty.elim)
   simpa [models_iff, Matrix.empty_eq, Empty.eq_elim] using hemb.mp ht
 
+/-- Every closed atomic relation true in `Nat` is provable in `Heyting`. -/
 theorem heyting_of_atom_truth {k : Nat} {r : (ℒₒᵣ).Rel k} {ts : Fin k → ClosedTerm ℒₒᵣ}
     (ht : Truth (V := Nat) ![] Empty.elim (.rel r ts)) : Heyting ⊢ .rel r ts :=
   heyting_of_open_eval (A := Semiformula.rel r ts) (by simp) ht
 
+/-- Two closed terms with equal standard values are provably equal in `Heyting`. -/
 theorem heyting_eq_of_closedEval_eq {s t : ClosedTerm ℒₒᵣ}
     (h : closedEval s = closedEval t) : Heyting ⊢ eqI s t :=
   heyting_of_atom_truth (show closedEval s = closedEval t from h)
@@ -128,7 +162,8 @@ theorem heyting_eq_of_closedEval_eq {s t : ClosedTerm ℒₒᵣ}
 theorem closedTerm_eq_numeral (t : ClosedTerm ℒₒᵣ) : Heyting ⊢ eqI t (↑(closedEval t)) :=
   heyting_eq_of_closedEval_eq (by simp)
 
-/-- Sentence-level equality substitution in `Heyting` (from `EqualityTransport.substitute_eq`). -/
+/-- Sentence-level equality substitution in `Heyting` (lifted from
+`EqualityTransport.substitute_eq`). -/
 theorem heyting_substitute_eq (A : Semisentenceᵢ ℒₒᵣ 1) (s t : ClosedTerm ℒₒᵣ) :
     Heyting ⊢ eqI s t 🡒 (A/[s] 🡘 A/[t]) := by
   have hs := EqualityTransport.substitute_eq (Rewriting.emb A) (Rew.emb s) (Rew.emb t)
@@ -146,6 +181,8 @@ private lemma emb_substs_eq {k : Nat} (B : Semisentenceᵢ ℒₒᵣ k) (u : Fin
   unfold Rewriting.emb Rewriting.subst; rw [← TransitiveRewriting.comp_app]
   exact Rewriting.smul_ext' (by ext x; simp [Rew.comp_app]; exact Empty.elim x)
 
+/-- Simultaneous closed-term congruence in `Heyting`: if two closed-term tuples
+`u, v` agree pointwise under `closedEval`, then `Heyting ⊢ (B ⇜ u) ↔ (B ⇜ v)`. -/
 theorem heyting_substs_equiv {k : Nat} (B : Semisentenceᵢ ℒₒᵣ k)
     (u v : Fin k → ClosedTerm ℒₒᵣ) (huv : ∀ i, closedEval (u i) = closedEval (v i)) :
     Heyting ⊢ (B ⇜ u) 🡘 (B ⇜ v) := by
@@ -164,6 +201,8 @@ theorem heyting_substs_equiv {k : Nat} (B : Semisentenceᵢ ℒₒᵣ k)
   exact OpenTheory.toTheory (T := PNP.TranslationErasure.H)
     (by simpa only [map_iff] using hiff)
 
+/-- Provability-level congruence for closed-term tuples with identical standard
+values under `closedEval`. -/
 theorem heyting_substs_iff {k : Nat} (B : Semisentenceᵢ ℒₒᵣ k)
     (u v : Fin k → ClosedTerm ℒₒᵣ) (huv : ∀ i, closedEval (u i) = closedEval (v i)) :
     (Heyting ⊢ (B ⇜ u)) ↔ (Heyting ⊢ (B ⇜ v)) := by
@@ -179,6 +218,8 @@ private lemma subst_q_closed {k : Nat} (B : Semisentenceᵢ ℒₒᵣ (k + 1))
   unfold Rewriting.subst; rw [← TransitiveRewriting.comp_app]
   exact Rewriting.smul_ext' (by ext x; (cases x using Fin.cases <;> simp [Rew.comp_app]); exact Empty.elim x)
 
+/-- `Slash` is invariant under replacing closed term arguments by other closed
+terms with the same `closedEval` value. -/
 theorem slash_substs_congr {k : Nat} (B : Semisentenceᵢ ℒₒᵣ k) :
     ∀ (u v : Fin k → ClosedTerm ℒₒᵣ),
       (∀ i, closedEval (u i) = closedEval (v i)) → (Slash (B ⇜ u) ↔ Slash (B ⇜ v)) := by
@@ -216,6 +257,8 @@ theorem slash_substs_congr {k : Nat} (B : Semisentenceᵢ ℒₒᵣ k) :
           closedEval (((↑n : ClosedTerm ℒₒᵣ) :> v) i) := Fin.cases rfl huv
       exact and_congr (heyting_substs_iff B₁ _ _ huv') (ih _ _ huv')
 
+/-- `Glue` is invariant under replacing closed term arguments by other closed
+terms with the same `closedEval` value. -/
 theorem glue_substs_congr {k : Nat} (B : Semisentenceᵢ ℒₒᵣ k)
     (u v : Fin k → ClosedTerm ℒₒᵣ) (huv : ∀ i, closedEval (u i) = closedEval (v i)) :
     Glue (B ⇜ u) ↔ Glue (B ⇜ v) :=
@@ -233,16 +276,22 @@ theorem glue_subst_closedEval (A : Semisentenceᵢ ℒₒᵣ 1) (t : ClosedTerm 
 def envRew (σ : Nat → Nat) : Rew ℒₒᵣ Nat 0 Empty 0 :=
   Rew.rewrite fun x => (↑(σ x) : ClosedTerm ℒₒᵣ)
 
+/-- `envRew σ` acts as the identity on already-closed sentences embedded into
+open propositions. -/
 @[simp] theorem envRew_emb (σ : Nat → Nat) (A : Sentenceᵢ ℒₒᵣ) :
     envRew σ ▹ (A : Propositionᵢ ℒₒᵣ) = A := by
   change envRew σ ▹ Rewriting.emb A = A
   rw [Rewriting.rew_emb_eq_emb]; unfold Rewriting.emb; simp
 
+/-- Applying `envRew (x :>ₙ σ)` after `Rewriting.shift` discards the newly
+prepended head numeral `x` and recovers `envRew σ`. -/
 @[simp] theorem envRew_shift (σ : Nat → Nat) (x : Nat) (B : Propositionᵢ ℒₒᵣ) :
     envRew (x :>ₙ σ) ▹ Rewriting.shift B = envRew σ ▹ B := by
   unfold Rewriting.shift; rw [← TransitiveRewriting.comp_app]
   exact Rewriting.smul_ext' (by ext i; exact i.elim0; simp [envRew, Rew.comp_app])
 
+/-- Closing `Rewriting.free A` under `x :>ₙ σ` substitutes `↑x` for the freed
+bound variable `#0` and closes remaining free variables by `σ`. -/
 @[simp] theorem envRew_free (σ : Nat → Nat) (x : Nat) (A : Semipropositionᵢ ℒₒᵣ 1) :
     envRew (x :>ₙ σ) ▹ Rewriting.free A = ((envRew σ).q ▹ A)/[(↑x : ClosedTerm ℒₒᵣ)] := by
   unfold Rewriting.free Rewriting.subst
@@ -252,6 +301,7 @@ def envRew (σ : Nat → Nat) : Rew ℒₒᵣ Nat 0 Empty 0 :=
   · cases i using Fin.cases with | zero => simp [envRew, Rew.comp_app] | succ j => exact j.elim0
   · simp [envRew, Rew.comp_app]
 
+/-- `envRew σ` distributes over single-variable substitution `A/[t]`. -/
 @[simp] theorem envRew_subst (σ : Nat → Nat) (A : Semipropositionᵢ ℒₒᵣ 1) (t : SyntacticTerm ℒₒᵣ) :
     envRew σ ▹ (A/[t]) = ((envRew σ).q ▹ A)/[envRew σ t] := by
   unfold Rewriting.subst; rw [← TransitiveRewriting.comp_app, ← TransitiveRewriting.comp_app]
@@ -291,12 +341,15 @@ theorem heyting_of_derivation {Γ : LJ.Sequent ℒₒᵣ} {B : Propositionᵢ �
   exact heyting_of_closed_multiset _ _ dr fun A hA => by
     obtain ⟨C, hC, rfl⟩ := Multiset.mem_map.mp hA; exact hΓ C hC
 
-/-- Glued realizability lifted to optional `LJ` succedent heads. -/
+/-- Glued realizability lifted to optional `LJ` succedent heads (`none` denotes
+the empty succedent, interpreted as `False`). -/
 def GlueHead (σ : Nat → Nat) : LJ.Head ℒₒᵣ → Prop
   | none => False
   | some A => Glue (envRew σ ▹ A)
 
+/-- Empty `LJ` succedent `none` has `GlueHead` value `False`. -/
 @[simp] theorem glueHead_none (σ : Nat → Nat) : GlueHead σ none ↔ False := Iff.rfl
+/-- Singleton `LJ` succedent `some A` has `GlueHead` value `Glue (envRew σ ▹ A)`. -/
 @[simp] theorem glueHead_some (σ : Nat → Nat) (A : Propositionᵢ ℒₒᵣ) :
     GlueHead σ (some A) ↔ Glue (envRew σ ▹ A) := Iff.rfl
 
@@ -314,7 +367,9 @@ private theorem hd_glue {Γ B σ} (d : Γ ⊢ᴸᴶ¹ some B) (hΓ : GlueCtx σ 
 private theorem glue_shift_map {Γ σ n} (hΓ : GlueCtx σ Γ) : GlueCtx (n :>ₙ σ) (Γ.map Rewriting.shift) :=
   fun _ hA => (Multiset.mem_map.mp hA).elim fun B hB => hB.2 ▸ (envRew_shift σ n B).symm ▸ hΓ B hB.1
 
-/-- Fundamental soundness of `LJ` with respect to `Glue`. -/
+/-- Fundamental soundness theorem for intuitionistic sequent calculus `LJ` with
+respect to glued realizability `Glue`: under any numeral environment `σ`, if
+every antecedent formula satisfies `Glue`, then the succedent satisfies `GlueHead`. -/
 theorem lj_slash_sound {Γ : LJ.Sequent ℒₒᵣ} {Ξ : LJ.Head ℒₒᵣ}
     (d : Γ ⊢ᴸᴶ¹ Ξ) (σ : Nat → Nat) (hΓ : ∀ C ∈ Γ, Glue (envRew σ ▹ C)) : GlueHead σ Ξ := by
   induction d generalizing σ with
@@ -348,6 +403,7 @@ theorem lj_slash_sound {Γ : LJ.Sequent ℒₒᵣ} {Ξ : LJ.Head ℒₒᵣ}
       simpa only [glueHead_some, envRew_free] using ih (n :>ₙ σ) (glue_shift_map hΓ)
   | negativeForall _ ih =>
       have h := mem_add_atom hΓ; have hall' := h.2.2; simp only [Rewriting.app_all, slash_all] at hall'
+      -- Instantiate the universal hypothesis at the standard numeral `closedEval (envRew σ t)` and transport back via `glue_subst_closedEval`.
       exact ih σ (add_atom_mem h.1 (by rw [envRew_subst]; exact (glue_subst_closedEval _ _).mpr (hall' _)))
   | positiveExists d ih =>
       refine ⟨hd_glue (.positiveExists d) hΓ, ?_⟩; simp only [Rewriting.app_exs, slash_exs]
@@ -372,6 +428,9 @@ private lemma numSub_cons {k : Nat} (m : Nat) (bv : Fin k → Nat) :
     ((↑m : ClosedTerm ℒₒᵣ) :> numSub bv) = numSub (m :> bv) :=
   funext fun i => by cases i using Fin.cases <;> rfl
 
+/-- Every true `existentialMatrix` classical arithmetic formula (atoms, negated
+atoms, `⊤`, `⊥`, `∧`, `∨`, `∃`) satisfies `Glue` under its faithful
+intuitionistic reading at standard numerals `numSub bv`. -/
 theorem glue_existentialMatrix {k : Nat} (A : ArithmeticSemisentence k)
     (bv : Fin k → Nat) (hA : existentialMatrix A = true)
     (ht : A.Eval (M := Nat) bv Empty.elim) :
@@ -419,6 +478,9 @@ theorem glue_existentialMatrix {k : Nat} (A : ArithmeticSemisentence k)
         simp only [intuitionisticReading, Rewriting.app_exs]
         exact ⟨heyting_exists_intro (↑m) gm.1, (slash_exs _).mpr ⟨m, gm⟩⟩
 
+/-- Lifting `glue_existentialMatrix` across outer universal quantifiers: any
+true, `Heyting`-provable `universalExistential` formula (the shape of all
+`PeanoMinus` axioms) satisfies `Glue`. -/
 theorem glue_universalExistential {k : Nat} (A : ArithmeticSemisentence k)
     (bv : Fin k → Nat) (hA : universalExistential A = true)
     (ht : A.Eval (M := Nat) bv Empty.elim)
@@ -440,6 +502,8 @@ private lemma subst_numSub_zero (B : Sentenceᵢ ℒₒᵣ) : B ⇜ numSub ![] =
     ext x; exact x.elim0; exact Empty.elim x
   rw [hid, ReflectiveRewriting.id_app]
 
+/-- Every `PeanoMinus` axiom satisfies `Glue` under its faithful intuitionistic
+reading. -/
 theorem glue_peanoMinus {A : ArithmeticSentence} (hA : A ∈ PeanoMinus) :
     Glue (intuitionisticReading A) := by
   have hp : Heyting ⊢ intuitionisticReading A := theory_by_axiom (Or.inl ⟨A, hA, rfl⟩)
@@ -449,6 +513,8 @@ theorem glue_peanoMinus {A : ArithmeticSentence} (hA : A ∈ PeanoMinus) :
     (by rwa [subst_numSub_zero])
   rwa [subst_numSub_zero] at hg
 
+/-- Universal-closure introduction for `Glue`: a `Heyting`-provable `∀¹* B`
+whose every numeral specialization satisfies `Slash` satisfies `Glue`. -/
 theorem glue_allClosure {k : Nat} (B : Semisentenceᵢ ℒₒᵣ k)
     (hp : Heyting ⊢ ∀¹* B) (hB : ∀ bv : Fin k → Nat, Slash (B ⇜ numSub bv)) : Glue (∀¹* B) := by
   induction k with
@@ -459,6 +525,9 @@ theorem glue_allClosure {k : Nat} (B : Semisentenceᵢ ℒₒᵣ k)
       simp only [Rewriting.app_all, slash_all]; intro m; rw [subst_q_closed, numSub_cons]
       exact ⟨heyting_specializeClosure hp (numSub (m :> bv)), hB (m :> bv)⟩
 
+/-- Every numeral specialization of the parameterized successor induction axiom
+`boundedSuccInd A` satisfies `Slash`, proved by meta-level induction on `m : Nat`
+using closed-term congruence `glue_substs_congr` to align `↑m + 1` with `↑(m + 1)`. -/
 theorem slash_boundedSuccInd {k : Nat} (A : Semisentenceᵢ ℒₒᵣ (k + 1)) (bv : Fin k → Nat) :
     Slash ((boundedSuccInd A) ⇜ numSub bv) := by
   have hp : Heyting ⊢ (boundedSuccInd A) ⇜ numSub bv :=
@@ -489,13 +558,15 @@ theorem slash_boundedSuccInd {k : Nat} (A : Semisentenceᵢ ℒₒᵣ (k + 1)) (
         cases j using Fin.cases <;> simp [u_m, atSuccessor, closedEval]).mp (hnext_eq ▸ hsm' ih)
       simpa only [A₁, subst_q_closed, numSub_cons] using hg
 
+/-- Every axiom of `StandardRoot.Heyting` (`PeanoMinus` or `∀¹* boundedSuccInd B`)
+satisfies `Glue`. -/
 theorem glue_heyting_axiom {A : Sentenceᵢ ℒₒᵣ} (hA : A ∈ Heyting) : Glue A := by
   rcases hA with ⟨B, hB, rfl⟩ | ⟨k, B, rfl⟩
   · exact glue_peanoMinus hB
   · exact glue_allClosure (boundedSuccInd B) (theory_by_axiom (Or.inr ⟨k, B, rfl⟩))
       (slash_boundedSuccInd B)
 
-/-! ## 5. Main Theorems: Numerical Existence (`I.2`), Disjunction, & Presentation Comparison -/
+/-! ## 5. Main Theorems: Numerical Existence, Disjunction, & Presentation Comparison -/
 
 /-- Every theorem of `StandardRoot.Heyting` satisfies `Glue`. -/
 theorem heyting_glue {A : Sentenceᵢ ℒₒᵣ} (h : Heyting ⊢ A) : Glue A := by
@@ -513,7 +584,7 @@ theorem heyting_slash_sound {A : Sentenceᵢ ℒₒᵣ} (h : Heyting ⊢ A) : Sl
 theorem heyting_unprovable_falsum : Heyting ⊬ ⊥ :=
   fun h => slash_falsum.mp (heyting_slash_sound h)
 
-/-- Full numerical existence property (`I.2`) for `StandardRoot.Heyting`:
+/-- Full numerical existence property for `StandardRoot.Heyting`:
 every existential theorem `Heyting ⊢ ∃¹ A` admits a standard numeral `n : Nat`
 with an actual `Heyting` proof `Heyting ⊢ A/[↑n]`. -/
 theorem heyting_numerical_existence (A : Semisentenceᵢ ℒₒᵣ 1) (h : Heyting ⊢ ∃¹ A) :
@@ -533,6 +604,8 @@ theorem openTheory_provable_iff (A : Sentenceᵢ ℒₒᵣ) :
     (PNP.OpenInduction.H ⊢ (A : Propositionᵢ ℒₒᵣ)) ↔ (Heyting ⊢ A) :=
   ⟨OpenTheory.toTheory (T := PNP.OpenInduction.H), OpenTheory.ofTheory (T := PNP.OpenInduction.H)⟩
 
+/-- Full numerical existence property transferred to closed sentences in
+`OpenInduction.H`. -/
 theorem openTheory_numerical_existence (A : Semisentenceᵢ ℒₒᵣ 1)
     (h : PNP.OpenInduction.H ⊢ ((∃¹ A : Sentenceᵢ ℒₒᵣ) : Propositionᵢ ℒₒᵣ)) :
     ∃ n : Nat, PNP.OpenInduction.H ⊢ ((A/[(↑n : ClosedTerm ℒₒᵣ)] : Sentenceᵢ ℒₒᵣ) : Propositionᵢ ℒₒᵣ) :=
@@ -567,6 +640,7 @@ private lemma emb_univCloseᵢ (P : Propositionᵢ ℒₒᵣ) :
 private lemma allClosure_cast {m₁ m₂ : Nat} (h : m₁ = m₂) (E : Semipropositionᵢ ℒₒᵣ m₁) :
     ∀¹* (Rew.cast h ▹ E) = ∀¹* E := by subst h; simp
 
+/-- Every axiom of `OpenHeyting` is provable in `StandardRoot.Heyting`. -/
 theorem openHeyting_axiom_provable {A : Sentenceᵢ ℒₒᵣ} (hA : A ∈ OpenHeyting) : Heyting ⊢ A := by
   rcases hA with ⟨B, hB, rfl⟩ | ⟨φ, rfl⟩
   · exact theory_by_axiom (Or.inl ⟨B, hB, rfl⟩)
@@ -575,11 +649,13 @@ theorem openHeyting_axiom_provable {A : Sentenceᵢ ℒₒᵣ} (hA : A ∈ OpenH
     rw [← emb_univCloseᵢ] at hcl
     exact OpenTheory.toTheory (T := PNP.OpenInduction.H) hcl
 
+/-- Every axiom of `StandardRoot.Heyting` is provable in `OpenHeyting`. -/
 theorem heyting_axiom_provable_in_openHeyting {A : Sentenceᵢ ℒₒᵣ} (hA : A ∈ Heyting) :
     OpenHeyting ⊢ A := by
   let OH : OpenTheory ℒₒᵣ := ⟨OpenHeyting⟩
   rcases hA with ⟨B, hB, rfl⟩ | ⟨n, D, rfl⟩
   · exact theory_by_axiom (Or.inl ⟨B, hB, rfl⟩)
+  -- Replace the `n` bound parameters of `D` with fresh free variables `&0, ..., &(n-1)` to match `OpenHeyting`'s open-parameter induction, then re-close them.
   · let ts : Fin n → SyntacticTerm ℒₒᵣ := fun i => &i.val
     let φ : Semipropositionᵢ ℒₒᵣ 1 :=
       (Rewriting.emb D : Semipropositionᵢ ℒₒᵣ (n + 1)) ⇜ (#0 :> Rew.bShift ∘ ts)
@@ -612,13 +688,15 @@ theorem heyting_axiom_provable_in_openHeyting {A : Sentenceᵢ ℒₒᵣ} (hA : 
     rw [hD] at hcl
     exact OpenTheory.toTheory (T := OH) hcl
 
-/-- Explicit proof-object translation from `OpenHeyting` into `StandardRoot.Heyting`. -/
+/-- Proof-object translation from `OpenHeyting` into `StandardRoot.Heyting`
+(uses `Classical.choice` to select axiom derivations). -/
 noncomputable def openHeytingToHeyting {A : Sentenceᵢ ℒₒᵣ}
     (d : OpenHeyting.Proof A) : Heyting.Proof A :=
   PNP.ReadingTranslation.replaceTheory
     (fun _ h => Classical.choice (openHeyting_axiom_provable h)) d
 
-/-- Explicit proof-object translation from `StandardRoot.Heyting` into `OpenHeyting`. -/
+/-- Proof-object translation from `StandardRoot.Heyting` into `OpenHeyting`
+(uses `Classical.choice` to select axiom derivations). -/
 noncomputable def heytingToOpenHeyting {A : Sentenceᵢ ℒₒᵣ}
     (d : Heyting.Proof A) : OpenHeyting.Proof A :=
   PNP.ReadingTranslation.replaceTheory

@@ -2,13 +2,24 @@ import PNP.BinaryExternalMalformedPaths
 import PNP.ExternalParserCases
 import PNP.ExternalParserBounds
 
-/-! All malformed ordinary inputs physically halt with false within the stated
-quadratic initialization budget. The case split is exhaustive for the real codec. -/
+/-!
+# Exhaustive Malformed-Input Rejection Within Quadratic Budget (`PNP.BinaryExternalMalformed`)
+
+This module combines the exhaustive case decomposition of
+`ExternalParserCases.malformed_cases`, the per-path rejecting traces of
+`BinaryExternalMalformedPaths`, and the algebraic bounds of
+`ExternalParserBounds` to prove (`malformed`) that every ordinary input `y` for
+which `BoundedAcceptance.parse y = none` halts in `ExternalInitializerCandidate.program`
+at state `addr "rejectHalt"` with `some false` under the head within at most
+`256 * (y.length + 1)^2` steps.
+-/
 namespace PNP.BinaryExternalMalformed
 open PNP.BinaryMachine PNP.ClockedSearch PNP.ExternalInitializerCandidate
 open PNP.ExternalInitializerBlocks PNP.BinaryExternalRejection PNP.BinaryExternalMalformedPaths
 open PNP.OracleCircuit (unary)
 
+/-- Packages a `Rejected (initial y) t` witness together with a step bound
+`t ≤ 256 * (y.length + 1)^2` into the existential halting statement. -/
  theorem bounded_of (y : Word) (t : Nat) (h : Rejected (initial y) t)
     (ht : t≤256*(y.length+1)^2) :
     ∃ t c, t≤256*(y.length+1)^2 ∧ Executes (step program) (initial y) t c ∧
@@ -16,6 +27,9 @@ open PNP.OracleCircuit (unary)
   obtain ⟨c,hc,hq,hh,hs⟩ := h
   exact ⟨t,c,ht,hc,hq,hh,hs⟩
 
+/-- Exhaustive malformed-input theorem: every word `y` with
+`BoundedAcceptance.parse y = none` halts explicitly with `some false` at
+`addr "rejectHalt"` within `256 * (y.length + 1)^2` steps. -/
  theorem malformed (y : Word) (hy : PNP.BoundedAcceptance.parse y=none) :
     ∃ t c, t≤256*(y.length+1)^2 ∧ Executes (step program) (initial y) t c ∧
       c.1=addr "rejectHalt" ∧ c.2.2.1=some false ∧ step program c=none := by

@@ -6,43 +6,48 @@ import PNP.OracleCircuitVerifier
 import PNP.SATCertificate
 
 /-!
-# Easy-Witness Dichotomy (`B4.E`), Williams's `CAPP`/Circuit-SAT Bridge (`B5`), and the `n + G` Active-Variable Frontier (`B6`)
+# Easy-Witness Dichotomy, Williams's `CAPP`/Circuit-SAT Bridge, and the `n + G` Active-Variable Frontier (`PNP.EasyWitnessWilliamsBridge`)
 
-Trunk B Levels 4E, 5, and 6:
-1. **Node `B4.E` — Impagliazzo–Kabanets–Wigderson Easy-Witness Dichotomy:**
+This module connects constructive non-uniform circuit lower bounds with
+Impagliazzo–Kabanets–Wigderson easy-witness compression, Williams's
+algorithms-to-lower-bounds framework, and active-variable Tseitin SAT search:
+
+1. **Impagliazzo–Kabanets–Wigderson Easy-Witness Dichotomy**:
    - Defines `SuccinctTableVerifier`, `AcceptsTable`, and `HasEasyWitnesses V S`.
-   - Proves constructively (`Classical.choice`-free):
-     - `easy_witness_succinct_collapse`: under `HasEasyWitnesses V S`, exponential (`2 ^ n`-bit)
-       witness search `∃ W, AcceptsTable V x W = true` collapses identically to bounded succinct
-       circuit search `∃ xs ∈ wordsUpTo (S x.length)` checking local queries `∀ q ∈ wordsOfLen x.length`.
-     - `not_hasEasyWitnesses_iff` + `ikw_easy_witness_dichotomy`: either explicit witness truth tables
-       resist every circuit of bit-size `≤ S(|x|)` or exponential witness search collapses to succinct circuits.
-     - `hard_table_verifier_forces_no_easy_witness`: explicit `hardTableVerifier S` unconditionally refutes
-       `HasEasyWitnesses (hardTableVerifier S) S` whenever `∃ n, S n + 1 ≤ 2 ^ n` (`[propext, Quot.sound]`).
-2. **Node `B5` — Williams's Algorithms-to-Lower-Bounds Bridge (`CAPP` & Faster-Than-`2^n` `CircuitSAT`):**
-   - Defines `acceptanceCount`, `IsCircuitTautology`, `IsCircuitSatisfiable`, `CAPPAlgorithm`, and
-     `FasterThanBruteForceSAT`.
-   - Proves constructively (`[propext, Quot.sound]`):
-     - `capp_decides_gap_circuitSAT` (`0` vs `≥ 5/6 · 2^n`) and `halfOnes_large_density` (`invDenom = 2`).
-     - `capp_breaks_sparse_prf_vs_dense` + `capp_refutes_sparse_prf_natural_proofs` (linking CAPP to `NaturalProofsBarrier`).
-   - Packages `AlgorithmicLowerBoundHypothesis` and `WilliamsComplexitySystem`:
-     - `williams_faster_sat_implies_circuit_lower_bound`: combines `HasEasyWitnesses`, defect-circuit `UNSAT`
-       verification (`defectCircuit`), and faster-than-`2^n` deterministic compression against
-       `WhiteBoxTableauDiagonal.diagClocked_defeats_clock` to derive `False`.
-     - `williams_nexp_ntime_hierarchy_bridge`: proves `HasEasyWitnesses + FasterThanBruteForceSAT`
-       compresses succinct `NEXP` verifiers into `∃ C ∈ wordsUpTo (S n), UNSAT(defectCircuit x C)`,
-       deriving `False` against `NTIME` hierarchy separation.
-3. **Node `B6` — Connecting `C2.T`'s `2^√(2N)` Solver & Isolating the Exact `n + G` Tseitin Frontier:**
-   - Constructs `inputTaggedFormula n gs out` (preserving satisfiability of `compileDAG n gs out`
-     while referencing all `n` input wires and all `G = gs.length` Tseitin wire variables).
-   - Proves unconditionally (`[propext, Quot.sound]`):
-     - `n + gs.length ≤ (usedVars (inputTaggedFormula n gs out)).card`
-     - `satActiveVars` (`WhiteBoxTableauDiagonal.subexponential_active_var_sat`) solves
-       `inputTaggedFormula n gs out` in `≤ 2 ^ floorSqrt (2 * |encodeFormula|)` steps, yet **never**
-       beats `2 ^ n` (`2 ^ n ≤ evalOverVarsCount (activeVarsList _)`, strictly `<` whenever `1 ≤ gs.length`)!
-     - `active_var_vs_input_arity_frontier`: `evalOverVarsCount (activeVarsList f) < 2 ^ n ↔ (usedVars f).card < n`,
-       isolating auxiliary Tseitin gate-variable elimination (`G → 0` with sub-`n` compression) as the exact
-       threshold required to trigger `B5` unconditionally.
+   - Proves constructively (without `Classical.choice`):
+     - `easy_witness_succinct_collapse`: under `HasEasyWitnesses V S`,
+       exponential (`2^n`-bit) witness search `∃ W, AcceptsTable V x W = true`
+       collapses to bounded succinct circuit search `∃ xs ∈ wordsUpTo (S |x|)`
+       satisfying all local queries `∀ q ∈ wordsOfLen |x|`.
+     - `not_hasEasyWitnesses_iff` and `ikw_easy_witness_dichotomy`: either an
+       explicit input has an accepted truth table resisting all circuits of
+       bit-size `≤ S(|x|)`, or exponential witness search collapses to succinct
+       circuits.
+     - `hard_table_verifier_forces_no_easy_witness`: the explicit verifier
+       `hardTableVerifier S` unconditionally refutes `HasEasyWitnesses`
+       whenever `∃ n, S n + 1 ≤ 2^n`.
+2. **Williams's Algorithms-to-Lower-Bounds Bridge (`CAPP` & Faster-Than-`2^n` `CircuitSAT`)**:
+   - Defines `acceptanceCount`, `IsCircuitTautology`, `IsCircuitSatisfiable`,
+     `CAPPAlgorithm`, and `FasterThanBruteForceSAT`.
+   - Proves `capp_decides_gap_circuitSAT` (`0` vs. `≥ (5/6)·2^n`),
+     `halfOnes_large_density` (`invDenom = 2`), and
+     `capp_breaks_sparse_prf_vs_dense` (linking `CAPP` to `NaturalProofsBarrier`).
+   - Packages `AlgorithmicLowerBoundHypothesis` and `WilliamsComplexitySystem`,
+     proving `williams_faster_sat_implies_circuit_lower_bound` (contradiction
+     against `WhiteBoxTableauDiagonal.diagClocked_defeats_clock`) and
+     `williams_nexp_ntime_hierarchy_bridge` (conditional contradiction against
+     an abstract `NTIME` hierarchy inside any `WilliamsComplexitySystem`).
+3. **Subexponential Active-Variable SAT vs. the `n + G` Tseitin Frontier**:
+   - Constructs `inputTaggedFormula n gs out` (preserving satisfiability of
+     `compileDAG n gs out` while keeping all `n` input wires and `G = gs.length`
+     Tseitin gate variables active).
+   - Proves `input_plus_gates_le_usedVars_card`,
+     `tseitin_activeVars_never_beats_brute_force` (showing `satActiveVars` runs
+     in `≤ 2^floorSqrt(2*|encodeFormula|)` steps yet always evaluates at least
+     `2^(n + G) ≥ 2^n` assignments), and `active_var_vs_input_arity_frontier`
+     (`evalOverVarsCount (activeVarsList f) < 2^n ↔ (usedVars f).card < n`),
+     isolating Tseitin auxiliary-variable elimination as the exact threshold
+     separating active-variable enumeration from Williams's `< 2^n` regime.
 -/
 
 namespace PNP.EasyWitnessWilliamsBridge
@@ -51,9 +56,10 @@ open PNP.OracleCircuit PNP.BinaryMachine PNP.FiniteSearch PNP.SATCertificate
 open PNP.ConstructiveKarpLipton PNP.WhiteBoxTableauDiagonal PNP.SATTimeSpaceTradeoff
 open PNP.NaturalProofsBarrier
 
+/-- Binary word type `List Bool`, aliased from `PNP.OracleCircuit.Word`. -/
 abbrev Word := PNP.OracleCircuit.Word
 
-/-! ## Section 1 (Node `B4.E`): Impagliazzo–Kabanets–Wigderson Easy-Witness Dichotomy -/
+/-! ## Section 1: Impagliazzo–Kabanets–Wigderson Easy-Witness Dichotomy -/
 
 private theorem wordPos_eq_length_of_not_mem :
     ∀ (ws : List Word) (z : Word), z ∉ ws → wordPos ws z = ws.length
@@ -125,6 +131,7 @@ def HasEasyWitnesses (V : SuccinctTableVerifier) (S : Nat → Nat) : Prop :=
       C.WellFormed ∧ C.varCount = x.length ∧ (OracleCircuit.encode C).length ≤ S x.length ∧
       AcceptsTable V x (circuitTable x.length C) = true
 
+/-- `AcceptsTable V x (circuitTable x.length C) = true` iff `V.check x q (evalPure C) = true` for every query `q ∈ wordsOfLen x.length`. -/
 theorem acceptsTable_circuitTable_iff (V : SuccinctTableVerifier) (x : Word)
     {C : OracleCircuit.Circuit} :
     AcceptsTable V x (circuitTable x.length C) = true ↔
@@ -147,10 +154,11 @@ theorem acceptsTable_circuitTable_iff (V : SuccinctTableVerifier) (x : Word)
       (fun u hu => lookup_circuitTable_wordIndex x.length C hu)
     exact hloc.trans (h q hq)
 
-/-- **Node `B4.E` Core Collapse (`easy_witness_succinct_collapse`, `Classical.choice`-free):**
-Under `HasEasyWitnesses V S`, existence of an exponential `2 ^ |x|`-bit witness table `W`
-collapses identically to bounded search over `xs ∈ wordsUpTo (S x.length)` parsing to a
-`C` whose `evalPure C` satisfies all local queries `∀ q ∈ wordsOfLen x.length`. -/
+/-- **Easy-Witness Succinct Collapse (`Classical.choice`-free):**
+Under `HasEasyWitnesses V S`, existence of an exponential `2 ^ |x|`-bit witness
+table `W` collapses identically to bounded search over `xs ∈ wordsUpTo (S x.length)`
+parsing to a `C` whose `evalPure C` satisfies all local queries
+`∀ q ∈ wordsOfLen x.length`. -/
 theorem easy_witness_succinct_collapse (V : SuccinctTableVerifier) (S : Nat → Nat)
     (hEasy : HasEasyWitnesses V S) (x : Word) :
     (∃ W : Word, AcceptsTable V x W = true) ↔
@@ -167,6 +175,7 @@ theorem easy_witness_succinct_collapse (V : SuccinctTableVerifier) (S : Nat → 
     refine ⟨circuitTable x.length C, ?_⟩
     exact (acceptsTable_circuitTable_iff V x).mpr hall
 
+/-- Definitional unfolding of `¬HasEasyWitnesses V S`. -/
 theorem not_hasEasyWitnesses_iff (V : SuccinctTableVerifier) (S : Nat → Nat) :
     ¬HasEasyWitnesses V S ↔
       ¬(∀ x : Word, (∃ W : Word, AcceptsTable V x W = true) →
@@ -220,9 +229,9 @@ def hardTableVerifier (S : Nat → Nat) : SuccinctTableVerifier where
     intro u hu
     exact hfg u ((mem_wordsOfLen_iff x.length u).mp hu)
 
-/-- **Node `B4.E` Hard-Table Refutation (`hard_table_verifier_forces_no_easy_witness`,
-`Classical.choice`-free):** whenever `S n + 1 ≤ 2 ^ n` holds at some slice `n`, `hardTableVerifier S`
-unconditionally has a valid `2 ^ n`-bit witness (`firstHardTable n (S n)`) yet violates
+/-- **Hard-Table Refutation (`Classical.choice`-free):** whenever
+`S n + 1 ≤ 2 ^ n` holds at some slice `n`, `hardTableVerifier S` unconditionally
+has a valid `2 ^ n`-bit witness (`firstHardTable n (S n)`) yet violates
 `HasEasyWitnesses (hardTableVerifier S) S`. -/
 theorem hard_table_verifier_forces_no_easy_witness (S : Nat → Nat)
     (hS : ∃ n : Nat, S n + 1 ≤ 2 ^ n) :
@@ -256,21 +265,24 @@ theorem hard_table_verifier_forces_no_easy_witness (S : Nat → Nat)
   have heq : circuitTable n C = firstHardTable n (S n) := eq_of_beq hcheck
   exact hspec.2.1 ((mem_coveredTables_iff n (S n) _).mpr ⟨C, hlen, hwf, hvc, heq⟩)
 
-/-! ## Section 2 (Node `B5`): Williams's CAPP & Faster-Than-`2^n` `CircuitSAT` Bridge -/
+/-! ## Section 2: Williams's CAPP & Faster-Than-`2^n` `CircuitSAT` Bridge -/
 
 /-- Exact number of accepting `n`-bit assignments of `C`. -/
 def acceptanceCount (n : Nat) (C : OracleCircuit.Circuit) : Nat :=
   ((wordsOfLen n).filter (evalPure C)).length
 
+/-- The number of accepting `n`-bit inputs of `C` is at most `2 ^ n`. -/
 theorem acceptanceCount_le (n : Nat) (C : OracleCircuit.Circuit) :
     acceptanceCount n C ≤ 2 ^ n := by
   unfold acceptanceCount
   rw [← wordsOfLen_length n]
   exact List.length_filter_le _ _
 
+/-- Proposition that `C` accepts all `2 ^ n` binary inputs of length `n`. -/
 def IsCircuitTautology (n : Nat) (C : OracleCircuit.Circuit) : Prop :=
   acceptanceCount n C = 2 ^ n
 
+/-- Proposition that `C` accepts at least one `n`-bit binary input. -/
 def IsCircuitSatisfiable (n : Nat) (C : OracleCircuit.Circuit) : Prop :=
   1 ≤ acceptanceCount n C
 
@@ -291,6 +303,7 @@ private theorem filter_length_eq_length_iff {α : Type} (p : α → Bool) :
           exact ⟨fun heq => False.elim (Nat.ne_of_lt (Nat.lt_succ_of_le hle) heq),
             fun h => False.elim (Bool.false_ne_true (hx ▸ h x List.mem_cons_self))⟩
 
+/-- `IsCircuitTautology n C` holds iff `evalPure C z = true` for every `n`-bit word `z`. -/
 theorem isCircuitTautology_iff_forall (n : Nat) (C : OracleCircuit.Circuit) :
     IsCircuitTautology n C ↔ ∀ z : Word, z.length = n → evalPure C z = true := by
   unfold IsCircuitTautology acceptanceCount
@@ -298,6 +311,7 @@ theorem isCircuitTautology_iff_forall (n : Nat) (C : OracleCircuit.Circuit) :
   exact ⟨fun h z hz => h z ((mem_wordsOfLen_iff n z).mpr hz),
     fun h z hz => h z ((mem_wordsOfLen_iff n z).mp hz)⟩
 
+/-- `IsCircuitSatisfiable n C` holds iff there exists an `n`-bit word `z` with `evalPure C z = true`. -/
 theorem isCircuitSatisfiable_iff_exists (n : Nat) (C : OracleCircuit.Circuit) :
     IsCircuitSatisfiable n C ↔ ∃ z : Word, z.length = n ∧ evalPure C z = true := by
   unfold IsCircuitSatisfiable acceptanceCount
@@ -315,6 +329,7 @@ theorem isCircuitSatisfiable_iff_exists (n : Nat) (C : OracleCircuit.Circuit) :
       List.mem_filter.mpr ⟨(mem_wordsOfLen_iff n z).mpr hz, hev⟩
     exact List.length_pos_of_mem hmem
 
+/-- `¬IsCircuitSatisfiable n C` holds iff `evalPure C z = false` for every `n`-bit word `z`. -/
 theorem not_isCircuitSatisfiable_iff_forall_false (n : Nat) (C : OracleCircuit.Circuit) :
     ¬IsCircuitSatisfiable n C ↔ ∀ z : Word, z.length = n → evalPure C z = false := by
   rw [isCircuitSatisfiable_iff_exists]
@@ -478,10 +493,12 @@ private theorem count_true_map {α : Type} (p : α → Bool) :
         simp only [List.map_cons, List.filter_cons, hx, Bool.false_eq_true, ↓reduceIte,
           List.count_cons_of_ne Bool.false_ne_true, List.count_cons_self, List.length_cons, ih]
 
+/-- The count of `true` entries in `circuitTable n C` equals `acceptanceCount n C`. -/
 theorem count_true_circuitTable (n : Nat) (C : OracleCircuit.Circuit) :
     (circuitTable n C).count true = acceptanceCount n C :=
   count_true_map (evalPure C) (wordsOfLen n)
 
+/-- Any `LargeDensity` property `P` that rejects every seed of a PRF ensemble `F` eventually distinguishes `F` from uniform with inverse advantage `invDenom`. -/
 theorem zero_prfHits_and_large_distinguishes
     {S invDenom : Nat → Nat} (F : PRFEnsemble S) {P : TruthTableProperty}
     (hZero : ∃ n₀ : Nat, ∀ n ≥ n₀, ∀ s : Fin (F.seedCount n), P n (circuitTable n (F.fn n s)) = false)
@@ -600,9 +617,10 @@ structure FasterThanBruteForceSAT (D_bound T_fast : Nat → Nat) where
     (¬IsCircuitSatisfiable n D ↔
       ∃ π : Word, π.length ≤ certLen n ∧ verifyUNSAT n π D = true)
 
-/-- Concrete `Classical.choice`-free witness-compression bridge combining `B4.E` (`HasEasyWitnesses`)
-with `DefectCircuitSpec` and `FasterThanBruteForceSAT`: exponential `2 ^ |x|`-bit table acceptance
-collapses identically to bounded `(C, π)` existence with `|encode C| ≤ S |x|` and `|π| ≤ T_fast |x|`. -/
+/-- Concrete `Classical.choice`-free witness-compression bridge combining
+`HasEasyWitnesses` with `DefectCircuitSpec` and `FasterThanBruteForceSAT`:
+exponential `2 ^ |x|`-bit table acceptance collapses identically to bounded
+`(C, π)` existence with `|encode C| ≤ S |x|` and `|π| ≤ T_fast |x|`. -/
 theorem easy_witness_defect_unsat_collapse (V : SuccinctTableVerifier)
     {S D_bound T_fast : Nat → Nat} (hEasy : HasEasyWitnesses V S)
     (ds : DefectCircuitSpec V D_bound) (sat : FasterThanBruteForceSAT D_bound T_fast) (x : Word) :
@@ -652,10 +670,10 @@ structure AlgorithmicLowerBoundHypothesis (B S D_bound T_fast : Nat → Nat) whe
     let x := PNP.FiniteDiagonal.encode (Encodable.encode p_sim, pad)
     T_sim x.length ≤ B x.length
 
-/-- **Node `B5a` (`williams_faster_sat_implies_circuit_lower_bound`):**
-No `AlgorithmicLowerBoundHypothesis` can exist: combining `HasEasyWitnesses`, `DefectCircuitSpec`,
-`FasterThanBruteForceSAT`, and faster-than-`B` compression unconditionally contradicts
-`WhiteBoxTableauDiagonal.diagClocked_defeats_clock`! -/
+/-- **Diagonalization Contradiction from Easy Witnesses and Fast Compression:**
+No `AlgorithmicLowerBoundHypothesis` can exist: combining `HasEasyWitnesses`,
+`DefectCircuitSpec`, `FasterThanBruteForceSAT`, and faster-than-`B` deterministic
+simulation contradicts `WhiteBoxTableauDiagonal.diagClocked_defeats_clock`. -/
 theorem williams_faster_sat_implies_circuit_lower_bound
     {B S D_bound T_fast : Nat → Nat}
     (H : AlgorithmicLowerBoundHypothesis B S D_bound T_fast) : False := by
@@ -705,13 +723,12 @@ structure WilliamsComplexitySystem where
   ntime_hierarchy : ∀ (t : Nat → Nat), (∃ n₀ : Nat, ∀ n ≥ n₀, t n * (n + 1) < 2 ^ n) →
     ∃ L : Word → Bool, InNTIME (fun n => 2 ^ n) L ∧ ¬InNTIME t L
 
-/-- **Node `B5b` (`williams_nexp_ntime_hierarchy_bridge`):**
-Inside any `WilliamsComplexitySystem`, if:
-1. Every `NTIME(2^n)` succinct verifier satisfies `HasEasyWitnesses V S` and admits `D_bound`-sized
-   defect circuits `DefectCircuitSpec V D_bound`, and
-2. `FasterThanBruteForceSAT D_bound T_fast` holds with superpolynomial speedup over `2^n`
-   (`(S n + T_fast n + D_bound n + n + 1) * (n + 1)^2 < 2^n` eventually, e.g. `T_fast n = 2^n / (n + 1)^3`),
-then **`False`** follows inside `sys` (establishing conditional `NEXP` witness lower bounds from nontrivial `CircuitSAT` relative to any instantiation of `WilliamsComplexitySystem`)! -/
+/-- **Conditional `NEXP` Lower-Bound Bridge Inside Any `WilliamsComplexitySystem`:**
+If every `NTIME(2^n)` succinct verifier satisfies `HasEasyWitnesses V S` and
+admits `D_bound`-sized defect circuits, and `FasterThanBruteForceSAT D_bound T_fast`
+holds with superpolynomial speedup over `2^n`
+(`(S n + T_fast n + D_bound n + n + 1) * (n + 1)^2 < 2^n` eventually), then
+`False` follows against `sys.ntime_hierarchy`. -/
 theorem williams_nexp_ntime_hierarchy_bridge (sys : WilliamsComplexitySystem)
     {S D_bound T_fast : Nat → Nat}
     (hEasyAll : ∀ V : SuccinctTableVerifier, HasEasyWitnesses V S)
@@ -738,7 +755,7 @@ theorem williams_nexp_ntime_hierarchy_bridge (sys : WilliamsComplexitySystem)
     exact Nat.mul_le_mul_left _ (by omega)
   exact hL_not_small (sys.ntime_mono_eventually hdom hc_ntime)
 
-/-! ## Section 3 (Node `B6`): `satActiveVars` (`2^√(2N)`) vs. the Exact `n + G` Tseitin Frontier -/
+/-! ## Section 3: `satActiveVars` (`2^√(2N)`) vs. the Exact `n + G` Tseitin Frontier -/
 
 private def tautVar {N : Nat} (i : Fin N) : Formula N :=
   .neg (.conj (.var i) (.neg (.var i)))
@@ -756,6 +773,7 @@ def inputVarGuards (N : Nat) : Nat → Formula N
   | 0 => .neg .falsum
   | k + 1 => if hk : k < N then .conj (inputVarGuards N k) (tautVar ⟨k, hk⟩) else inputVarGuards N k
 
+/-- `inputVarGuards N k` evaluates to `true` under every assignment. -/
 theorem eval_inputVarGuards (N : Nat) :
     ∀ (k : Nat) (env : Assignment N), (inputVarGuards N k).eval env = true
   | 0, _ => rfl
@@ -765,6 +783,7 @@ theorem eval_inputVarGuards (N : Nat) :
       · simp only [Formula.eval, eval_inputVarGuards N k env, eval_tautVar, Bool.and_self]
       · exact eval_inputVarGuards N k env
 
+/-- Every variable index `j < k` (with `j < N`) syntactically occurs in `inputVarGuards N k`. -/
 theorem hasVar_inputVarGuards (N : Nat) :
     ∀ (k j : Nat) (_hj : j < k) (hjN : j < N),
       hasVar ⟨j, hjN⟩ (inputVarGuards N k) = true
@@ -785,6 +804,7 @@ input variables and all `gs.length` gate wire variables are explicit active vari
 def inputTaggedFormula (n : Nat) (gs : List BGate) (out : Nat) : Formula (n + gs.length + 1) :=
   .conj (inputVarGuards (n + gs.length + 1) n) (compileDAG n gs out)
 
+/-- Conjoining `inputVarGuards` preserves satisfiability of `compileDAG n gs out`. -/
 theorem satisfiable_inputTaggedFormula_iff (n : Nat) (gs : List BGate) (out : Nat) :
     FiniteSearch.Satisfiable (inputTaggedFormula n gs out) ↔
       FiniteSearch.Satisfiable (compileDAG n gs out) := by
@@ -858,12 +878,13 @@ private theorem two_pow_lt_nat' {a b : Nat} (h : a < b) : 2 ^ a < 2 ^ b := by
   rw [Nat.pow_succ, Nat.mul_two] at h1
   exact Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right Nat.one_le_two_pow) h1
 
-/-- **Node `B6a` (`tseitin_activeVars_never_beats_brute_force`, `Classical.choice`-free):**
-Although `WhiteBoxTableauDiagonal.satActiveVars` decides any Tseitin formula `inputTaggedFormula n gs out`
-in `≤ 2 ^ floorSqrt (2 * |encodeFormula|)` evaluations (strictly subexponential in total formula bit-length!),
-preserving `G = gs.length` auxiliary Tseitin variables forces `evalOverVarsCount` to be at least
-`2 ^ (n + G) ≥ 2 ^ n` (and strictly `> 2 ^ n` whenever `G ≥ 1`), so `satActiveVars` alone **never**
-attains the `< 2 ^ n` runtime threshold needed by Node `B5` (`FasterThanBruteForceSAT`). -/
+/-- **Tseitin Active-Variable Barrier (`Classical.choice`-free):**
+Although `WhiteBoxTableauDiagonal.satActiveVars` decides any Tseitin formula
+`inputTaggedFormula n gs out` in `≤ 2 ^ floorSqrt (2 * |encodeFormula|)`
+evaluations (subexponential in total formula bit-length), retaining `G = gs.length`
+auxiliary Tseitin variables forces `evalOverVarsCount` to be at least
+`2 ^ (n + G) ≥ 2 ^ n` (strictly `> 2 ^ n` whenever `G ≥ 1`), so `satActiveVars`
+alone never attains the `< 2 ^ n` threshold required by `FasterThanBruteForceSAT`. -/
 theorem tseitin_activeVars_never_beats_brute_force (n : Nat) (gs : List BGate) (out : Nat) :
     let f := inputTaggedFormula n gs out
     satActiveVars f = FiniteSearch.sat f ∧
@@ -883,12 +904,11 @@ theorem tseitin_activeVars_never_beats_brute_force (n : Nat) (gs : List BGate) (
   · rw [hsub.2.1]
     exact two_pow_lt_nat' (Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right hgs) hvars)
 
-/-- **Node `B6` Capstone (`active_var_vs_input_arity_frontier`, `Classical.choice`-free):**
-Exact necessary and sufficient characterization of when `satActiveVars` beats `2 ^ n` brute force:
-`evalOverVarsCount (activeVarsList f) < 2 ^ n ↔ (usedVars f).card < n`.
-Thus **eliminating Tseitin auxiliary gate variables (`G → 0`) while compressing below `n` effective
-variables** is the exact algorithmic gap separating `C2.T`'s `2^√(2N)` SAT solver from firing `B5`
-against general polynomial-size `OracleCircuit`s. -/
+/-- **Active-Variable vs. Input-Arity Frontier (`Classical.choice`-free):**
+Necessary and sufficient characterization of when `satActiveVars` beats `2 ^ n`
+brute force: `evalOverVarsCount (activeVarsList f) < 2 ^ n ↔ (usedVars f).card < n`.
+Eliminating Tseitin auxiliary gate variables (`G → 0`) while compressing below
+`n` active variables is therefore the exact threshold needed to cross below `2^n`. -/
 theorem active_var_vs_input_arity_frontier {M : Nat} (f : Formula M) (n : Nat) :
     (evalOverVarsCount (activeVarsList f) < 2 ^ n ↔ (usedVars f).card < n) ∧
     (∀ div : Nat, 1 ≤ div →

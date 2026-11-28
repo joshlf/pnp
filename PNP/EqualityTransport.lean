@@ -1,7 +1,15 @@
 import PNP.TranslationErasure
 
-/-! Equality substitution in actual intuitionistic arithmetic. Formula
-transport is structural, including implication and both quantifiers. -/
+/-!
+Equality congruence and capture-avoiding formula transport inside intuitionistic
+arithmetic `H`.
+
+Function and relation congruences (`func_congr`, `rel_congr`) are derived from
+universal quantifier-free schemas transferred from PA, and `formula_transport`
+lifts them structurally across all intuitionistic connectives (including
+implication in both directions) and both quantifiers to obtain `substitute_eq`
+with no decidability premise.
+-/
 set_option maxHeartbeats 2000000
 
 namespace PNP.EqualityTransport
@@ -9,12 +17,17 @@ open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open scoped FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open PNP.StandardRoot PNP.LJPropositional PNP.TranslationErasure
 
+/-- Object-language equality atomic formula `s = t` in intuitionistic arithmetic
+(`Semiformulaᵢ ℒₒᵣ ξ n`). -/
 abbrev eqI {ξ : Type*} {n : Nat} (s t : Semiterm ℒₒᵣ ξ n) : Semiformulaᵢ ℒₒᵣ ξ n :=
   .rel Language.ORing.Rel.eq ![s,t]
 
+/-- Reflexivity of object-language equality `t = t` inside `H`. -/
 theorem eq_refl (t : SyntacticTerm ℒₒᵣ) : H ⊢ eqI t t := by
   exact equality_refl t
 
+/-- Closing all `n` bound variables with universal quantifiers preserves the
+`UniversalQF` syntactic fragment. -/
 lemma universalQF_allClosure {ξ : Type*} {n : Nat}
     {A : Semiformula ℒₒᵣ ξ n} (hA : UniversalQF A) : UniversalQF (∀¹* A) := by
   induction n with
@@ -22,8 +35,8 @@ lemma universalQF_allClosure {ξ : Type*} {n : Nat}
   | succ n ih =>
       simpa only [allClosure_succ] using ih (UniversalQF.universal hA)
 
-/-- A convenience rule transferring an actually proved quantifier-free PA
-schema and then specializing its universally bound parameters. -/
+/-- Transfer a PA-provable universal closure of a quantifier-free arithmetic
+formula (`hA : A.Open`) into `H` and specialize its `n` bound variables to `ts`. -/
 theorem qfSchema {n : Nat} (A : ArithmeticSemisentence n) (hA : A.Open)
     (h : Peano ⊢ ∀¹* A) (ts : Fin n → SyntacticTerm ℒₒᵣ) :
     H ⊢ intuitionisticReading ((Rewriting.emb A : ArithmeticSemiproposition n) ⇜ ts) := by
@@ -44,8 +57,8 @@ private theorem nnf2Equiv (P Q R S : Propositionᵢ ℒₒᵣ) :
   apply OpenTheory.ofPure
   int_prover 2048
 
-/-- Binary function congruence, proved from a concrete universal arithmetic
-schema rather than a meta-level replacement of term syntax. -/
+/-- Binary function congruence (`add`, `mul`), proved from a concrete universal
+quantifier-free arithmetic schema rather than meta-level syntactic replacement. -/
 theorem func_congr (f : Language.ORing.Func 2) (s t u v : SyntacticTerm ℒₒᵣ) :
     H ⊢ eqI s u 🡒 eqI t v 🡒
       eqI (.func f ![s,t]) (.func f ![u,v]) := by
@@ -64,7 +77,8 @@ theorem func_congr (f : Language.ORing.Func 2) (s t u v : SyntacticTerm ℒₒ�
     Matrix.fun_eq_vec_two] at hi
   exact Entailment.mdp (nnf2 _ _ _) hi
 
-/-- Binary relation congruence gives both intuitionistic implications. -/
+/-- Binary relation congruence (`eq`, `lt`) producing a two-way intuitionistic
+equivalence inside `H`. -/
 theorem rel_congr (r : Language.ORing.Rel 2) (s t u v : SyntacticTerm ℒₒᵣ) :
     H ⊢ eqI s u 🡒 eqI t v 🡒
       (Semiformulaᵢ.rel r ![s,t] 🡘 Semiformulaᵢ.rel r ![u,v]) := by
@@ -94,7 +108,9 @@ private theorem under2 {P A B R : Propositionᵢ ℒₒᵣ}
 private theorem weakenProof {P A : Propositionᵢ ℒₒᵣ} (h : H ⊢ A) : H ⊢ P 🡒 A :=
   Entailment.mdp Entailment.implyK h
 
-/-- Simultaneous term transport under object-language equality hypotheses. -/
+/-- Simultaneous term transport under an object-language antecedent `P`: if `P`
+proves pointwise equality of substitutions `σ` and `τ` on all bound and free
+variables, then `P` proves `σ t = τ t`. -/
 theorem term_transport {ξ : Type*} {n : Nat} (t : Semiterm ℒₒᵣ ξ n)
     (σ τ : Rew ℒₒᵣ ξ n Nat 0) (P : Propositionᵢ ℒₒᵣ)
     (hb : ∀ i, H ⊢ P 🡒 eqI (σ #i) (τ #i))
@@ -171,10 +187,10 @@ private theorem lifted_free {ξ : Type*} {n : Nat}
       eqI ((Rew.free.comp σ.q) &i) ((Rew.free.comp τ.q) &i) := by
   simpa [Rew.comp_app, eqI, Semiformulaᵢ.rew_rel, Matrix.fun_eq_vec_two] using OpenTheory.shift (hf i)
 
-/-- Structural equality transport for arbitrary intuitionistic formulas.
-The equality assumptions and equivalence are formulas inside actual H.
-In particular, implication is handled in both directions and quantifiers
-use lifted substitutions and the shifted object-language antecedent. -/
+/-- Structural equality transport for arbitrary intuitionistic formulas inside `H`.
+The equality assumptions and resulting equivalence are object-language formulas;
+implication is transported in both directions, and quantifiers use lifted
+substitutions under the shifted antecedent `Rewriting.shift P`. -/
 theorem formula_transport {ξ : Type*} {n : Nat} (A : Semiformulaᵢ ℒₒᵣ ξ n) :
     ∀ (σ τ : Rew ℒₒᵣ ξ n Nat 0) (P : Propositionᵢ ℒₒᵣ),
       (∀ i, H ⊢ P 🡒 eqI (σ #i) (τ #i)) →
@@ -228,8 +244,9 @@ theorem formula_transport {ξ : Type*} {n : Nat} (A : Semiformulaᵢ ℒₒᵣ �
       have hba := OpenTheory.existsImpUnder (Entailment.mdp (iffRight _ _ _) hi)
       exact Entailment.mdp (Entailment.mdp (iffJoin _ _ _) hab) hba
 
-/-- Capture-avoiding equality substitution with arbitrary remaining parameters
-and arbitrary intuitionistic connectives/quantifiers. No decidability premise. -/
+/-- Capture-avoiding equality substitution `s = t → (A/[s] ↔ A/[t])` in `H`,
+for arbitrary remaining free parameters and arbitrary intuitionistic connectives
+and quantifiers, with no decidability premise. -/
 theorem substitute_eq (A : Semipropositionᵢ ℒₒᵣ 1) (s t : SyntacticTerm ℒₒᵣ) :
     H ⊢ eqI s t 🡒 (A/[s] 🡘 A/[t]) := by
   apply formula_transport A (Rew.subst ![s]) (Rew.subst ![t]) (eqI s t)

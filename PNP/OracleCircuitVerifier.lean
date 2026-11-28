@@ -9,25 +9,29 @@ import PNP.WordCertificates
 /-!
 # Oracle Circuit Verifier, `NP^A`-Completeness, and Arithmetic Oracle Certificates
 
-This module establishes:
-1. **Local Gate-Witness Characterization:** `LocalValid` characterizes
-   `OracleCircuit.Satisfiable A c` via immutable assignment and gate-value words
-   `(z, gvals)` checked locally at each gate `i < c.gates.length`.
-2. **Unconditional `NP^A` Membership (Part 1/2):** An explicit physical 2-tape
+This module develops the relativized circuit-satisfiability verifier, its `NP^A`-completeness
+interface, and its first-order arithmetic certificates:
+
+1. **Local Gate-Witness Characterization (Section 1):** `LocalValid` characterizes
+   `OracleCircuit.Satisfiable A c` via an input assignment `z` and gate-value vector `gvals`
+   checked locally at every gate index `i < c.gates.length`.
+2. **Unconditional `NP^A` Membership (Section 2):** An explicit 330-state, 2-tape
    `OracleTapeMachine.Program` (`satVerifierProg`, code `satVerifierCode`) parses
-   `pairWord x w`, checks exact `OracleCircuit.parse` syntax and `LocalValid`
-   (invoking opcode `11` on `.oracle` gates) within quadratic steps, proving
+   `pairWord x w`, validates `OracleCircuit.parse` syntax and `LocalValid` (invoking opcode `11`
+   on `.oracle` gates) within cubic steps (`1500 * (|pairWord x w| + 1) ^ 3`), establishing
    `InNPA A (satBool A)` unconditionally for every oracle `A`.
-3. **`NP^A`-Completeness, Transducer Composition, and Contravariant Class Non-Uniformity (`O09`):**
+3. **`NP^A`-Completeness, Transducer Composition, and Class-Level Non-Uniformity (Section 3):**
    Combines `inNPA_satBool` with `compileOracleVerifier` (`inNPA_imp_polyCircuitReduces`),
-   defines explicit `HasOracleTableauTransducer`, and proves both
-   `InPA A (satBool A) ↔ ∀ L, InNPA A L → InPA A L` and class-level non-uniformity (`O09`) under
-   `HasOracleTableauTransducer`.
-4. **Literal Arithmetic Oracle Certificates (Part 2):** Constructs
-   `oracleCircuitSat`, `oracleRelation`, `oracleSpecCert`, `oracleRawPsi`,
-   `oracleCorrect`, `oraclePolytime`, `pa_correct_and_polytime_imp_psi`, and
-   computable choice-free `PrenexBounded` normal forms `oracleCertPrenex` and
-   `oraclePsi` with `Peano` equivalences and `StandardRoot.Heyting` consequences.
+   formulates the explicit transducer composition property `HasOracleTableauTransducer`, and
+   proves both `InPA A (satBool A) ↔ ∀ L, InNPA A L → InPA A L` and that no single oracle
+   machine decides `OracleCircuit.Sat A` across all class-collapsing oracles `A` even when
+   the polynomial clock `(c, k)` varies arbitrarily with `A`.
+4. **First-Order Arithmetic Oracle Certificates (Section 4):** Constructs `oracleCircuitSat`,
+   `oracleRelation`, `oracleSpecCert`, `oracleRawPsi`, `oracleCorrect`, and `oraclePolytime`,
+   proves their `Peano` adequacy and standard-`Nat` semantics, builds computable choice-free
+   `PrenexBounded` normal forms `oracleCertPrenex` and `oraclePsi` under a `𝚫ᴬ₁` oracle
+   presentation, and derives their `StandardRoot.Heyting` and `ExistentialClockErasure`
+   consequences.
 -/
 
 namespace PNP.OracleCircuitVerifier
@@ -156,6 +160,9 @@ def LocalValidFull (A : Word → Bool) (c : Circuit) (z gvals : Word) : Bool :=
       | some g => OracleCircuit.lookup gvals i == g.eval A z gvals
       | none => false
 
+/-- Evaluating a valid gate at topological index `i` on the prefix `gvals.take i`
+agrees with evaluating it on the full gate-value word `gvals`, because validity guarantees
+every referenced gate index is strictly below `i`. -/
 theorem gate_eval_take_eq (A : Word → Bool) {vc i : Nat} {g : Gate} (z gvals : Word)
     (hval : g.valid vc i = true) :
     g.eval A z (gvals.take i) = g.eval A z gvals := by
@@ -250,6 +257,9 @@ private theorem evalGates_prefix_step (A : Word → Bool) (z : Word) :
             have heq_idx : acc.length + (j + 1) = acc'.length + j := by simp [acc']; omega
             simpa [evalGates, res, heq_idx] using hstep
 
+/-- A gate-value word `gvals` satisfies the local topological equations
+`GateConsistent A c z gvals` if and only if it equals the recursive evaluation
+`evalGates A z c.gates []`. -/
 theorem gateConsistent_iff_eq_evalGates (A : Word → Bool) (c : Circuit) (z gvals : Word) :
     GateConsistent A c z gvals = true ↔ gvals = evalGates A z c.gates [] := by
   unfold GateConsistent
@@ -268,6 +278,9 @@ theorem gateConsistent_iff_eq_evalGates (A : Word → Bool) (c : Circuit) (z gva
       (by simpa using hlen) (by simp)).mpr rfl i hi
     simpa [List.getElem?_eq_getElem hi] using hall
 
+/-- `LocalValid A c z gvals` holds if and only if `z` has length `c.varCount`,
+`gvals` equals `evalGates A z c.gates []`, and the circuit's designated output wire evaluates
+to `true`. -/
 theorem localValid_iff (A : Word → Bool) (c : Circuit) (z gvals : Word) :
     LocalValid A c z gvals = true ↔
       z.length = c.varCount ∧
@@ -279,6 +292,8 @@ theorem localValid_iff (A : Word → Bool) (c : Circuit) (z gvals : Word) :
   simp only [Bool.and_eq_true, beq_iff_eq] at hgc ⊢
   tauto
 
+/-- On every well-formed circuit `c`, the prefix-reading local check `LocalValid`
+agrees with the full-array check `LocalValidFull`. -/
 theorem localValid_eq_full_of_wellFormed (A : Word → Bool) {c : Circuit}
     (hwf : c.WellFormed) (z gvals : Word) :
     LocalValid A c z gvals = LocalValidFull A c z gvals := by
@@ -308,6 +323,9 @@ theorem satisfiable_iff_exists_gateWitness (A : Word → Bool) {c : Circuit}
     obtain ⟨hz, rfl, hout⟩ := (localValid_iff A c z gvals).mp hlv
     exact ⟨z, hz, hout⟩
 
+/-- An encoded word `xs` belongs to `OracleCircuit.Sat A` if and only if `xs` parses
+to some circuit `c` admitting an input assignment `z` and gate-value vector `gvals` with
+`LocalValid A c z gvals = true`. -/
 theorem sat_iff_exists_gateWitness (A : Word → Bool) (xs : Word) :
     OracleCircuit.Sat A xs ↔
       ∃ c : Circuit, OracleCircuit.parse xs = some c ∧
@@ -2344,6 +2362,8 @@ private def blockLens : List Nat :=
 private theorem satVerifierBlocks_map_len : satVerifierBlocks.map List.length = blockLens := by
   simp [satVerifierBlocks, blockLens]
 
+/-- The flattened 2-tape oracle-circuit verifier `satVerifierProg` has exactly `330`
+states. -/
 @[simp] theorem satVerifierProg_length : satVerifierProg.length = 330 := by
   rw [satVerifierProg, List.length_flatten, satVerifierBlocks_map_len]; rfl
 
@@ -3408,6 +3428,10 @@ private theorem extractZ_eq_some_iff {vc : Nat} {w₁ z gvals : Word} :
   · rintro ⟨rfl, rfl⟩
     simp
 
+/-- End-to-end correctness and cubic step bound for `satVerifierProg`: on every oracle
+`A` and input pair `(x, w)`, `satVerifierProg` halts within
+`1500 * ((pairWord x w).length + 1) ^ 3` steps and accepts if and only if
+`ValidWitnessPair A x w` holds. -/
 theorem satVerifierProg_decides (A : Word → Bool) (x w : Word) :
     ∃ b : Bool,
       OracleTapeMachine.evaluate satVerifierProg A (pairWord x w)
@@ -3766,7 +3790,7 @@ theorem inNPA_satBool (A : Word → Bool) : InNPA A (satBool A) := by
     obtain ⟨c, z, gvals, hpx, _, hlv⟩ := hb_iff.mp hb_true
     exact ⟨c, hpx, z, gvals, hlv⟩
 
-/-! ## Section 3: `NP^A`-Completeness, Transducer Composition, and Contravariant Class Non-Uniformity (`O09`) -/
+/-! ## Section 3: `NP^A`-Completeness, Transducer Composition, and Class-Level Non-Uniformity -/
 
 /-- Unconditional `NP^A`-completeness of `satBool A` under `PolyCircuitReduces`
 for every oracle `A : Word → Bool`. -/
@@ -3784,10 +3808,10 @@ theorem inPA_satBool_iff_collapsingOracle (A : Word → Bool) :
   cases b <;> cases satBool A x <;> decide
 
 /-- Physical 2-tape `OracleTapeMachine` transducer composition property (discharged
-unconditionally in Wave 3 `PNP.OraclePhysicalTransducer`): any polynomial-time
+unconditionally in `PNP.OraclePhysicalTransducer`): any polynomial-time
 `OracleCircuit.Sat A` solver `(e_sat, c_sat, k_sat)` composes with
 `compileOracleVerifier e_V c_V k_V c_w k_w` into a physical `OracleTapeMachine`
-`(e_L, c_L, k_L)` deciding the verifier language on any oracle `A`. -/
+`(e_L, c_L, k_L)` deciding the verifier's language relative to any oracle `A`. -/
 def HasOracleTableauTransducer : Prop :=
   ∀ e_V c_V k_V c_w k_w e_sat c_sat k_sat : Nat,
     ∃ e_L c_L k_L : Nat,
@@ -3801,8 +3825,8 @@ def HasOracleTableauTransducer : Prop :=
             w.length ≤ c_w * (x.length + 1) ^ k_w ∧
             evalCode e_V A (pairWord x w) (c_V * ((pairWord x w).length + 1) ^ k_V) = some true)
 
-/-- Pointwise simulation constructor for `HasOracleTableauTransducer` (for Wave 3
-`PNP.OraclePhysicalTransducer`). -/
+/-- Pointwise simulation constructor for `HasOracleTableauTransducer`, reducing the
+class-level composition property to pointwise agreement on compiled verifier circuits. -/
 theorem hasOracleTableauTransducer_of_pointwise
     (h : ∀ e_V c_V k_V c_w k_w e_sat c_sat k_sat : Nat,
       ∃ e_L c_L k_L : Nat, ∀ (A : Word → Bool) (x : Word) (b : Bool),
@@ -3832,9 +3856,9 @@ theorem inPA_satBool_iff_collapse (htrans : HasOracleTableauTransducer) (A : Wor
   · intro hcol
     exact hcol (satBool A) (inNPA_satBool A)
 
-/-- Class-level contravariant (`O09`): under `HasOracleTableauTransducer`, no single
-oracle machine `e` solves `OracleCircuit.Sat A` across all class-collapsing oracles `A`
-(`NP^A ⊆ P^A`), even when the polynomial clock `(c, k)` depends arbitrarily on `A`. -/
+/-- Class-level non-uniformity: under `HasOracleTableauTransducer`, no single oracle
+machine `e` decides `OracleCircuit.Sat A` across all class-collapsing oracles `A`
+(`∀ L, InNPA A L → InPA A L`), even if the polynomial clock `(c, k)` depends arbitrarily on `A`. -/
 theorem no_uniform_class_collapsing_solver (htrans : HasOracleTableauTransducer) :
     ¬ ∃ e : Nat, ∀ A : Word → Bool, (∀ L : Word → Bool, InNPA A L → InPA A L) →
       ∃ c k : Nat, ∀ x : Word, ∃ b : Bool,
@@ -3844,7 +3868,7 @@ theorem no_uniform_class_collapsing_solver (htrans : HasOracleTableauTransducer)
   refine no_uniform_collapsing_solver ⟨e, fun A hcol => he A ?_⟩
   exact (inPA_satBool_iff_collapse htrans A).mp ((inPA_satBool_iff_collapsingOracle A).mpr hcol)
 
-/-! ## Section 4: Literal Arithmetic Oracle Certificates (Part 2) -/
+/-! ## Section 4: First-Order Arithmetic Oracle Certificates -/
 
 section ArithmeticCertificates
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic Encodable
@@ -3891,6 +3915,8 @@ private abbrev pNS1 [h : Nat↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] : Nat↓[ℒₒᵣ]
 private abbrev pNP [h : Nat↓[ℒₒᵣ] ⊧* Peano] : Nat↓[ℒₒᵣ] ⊧* Peano := h
 
 
+/-- Whenever a configuration is already halted (`observeOracle e cfg ≠ 0`), its
+transition branch mode `oracleBranchMode e cfg` is `0` (no-op). -/
 theorem oracleBranchMode_of_observe_ne_zero {e cfg : V} (h : observeOracle e cfg ≠ 0) :
     oracleBranchMode e cfg = 0 := by
   have hobs : lookupOracle e (program cfg) (coefficient (coefficient cfg)) (coefficient (exponent cfg)) ≠ 0 ∧
@@ -3902,6 +3928,8 @@ theorem oracleBranchMode_of_observe_ne_zero {e cfg : V} (h : observeOracle e cfg
   unfold oracleBranchMode; dsimp only
   simp [hobs.2]
 
+/-- Single-step transitions leave halted configurations fixed: if
+`observeOracle e cfg ≠ 0`, then `stepCfgProp O e cfg = cfg`. -/
 theorem stepCfgProp_of_observe_ne_zero {O : ArithmeticSemisentence 1} {e cfg : V}
     (h : observeOracle e cfg ≠ 0) : stepCfgProp O e cfg = cfg := by
   classical
@@ -3910,6 +3938,8 @@ theorem stepCfgProp_of_observe_ne_zero {O : ArithmeticSemisentence 1} {e cfg : V
   have hm1 : oracleBranchMode e cfg ≠ 1 := by rw [hm]; exact zero_ne_one
   simp [stepCfgProp, stepCfgByAnswer, hm2, hm1]
 
+/-- Two valid oracle execution traces for the same `(O, e, x)` of lengths `s ≤ t`
+agree at every time step `u ≤ s` (by `𝚷₁`-induction in `𝗜𝚺₁`). -/
 theorem isOracleTrace_prefix_eq {O : ArithmeticSemisentence 1} {e x s t tr₁ tr₂ : V}
     (hst : s ≤ t) (h₁ : IsOracleTrace O e x s tr₁) (h₂ : IsOracleTrace O e x t tr₂) :
     ∀ u, u ≤ s → znth tr₁ u = znth tr₂ u := by
@@ -3925,6 +3955,9 @@ theorem isOracleTrace_prefix_eq {O : ArithmeticSemisentence 1} {e x s t tr₁ tr
     have hut : u < t := lt_of_lt_of_le hus hst
     rw [h₁.2.2.2 u hus, h₂.2.2.2 u hut, ih (le_of_lt hus)]
 
+/-- Halting outputs persist along longer traces: if a trace of length `s` has halted
+(`observeOracle e (znth tr₁ s) ≠ 0`), any trace of length `t ≥ s` for the same `(O, e, x)`
+exhibits the identical halting observation at step `t`. -/
 theorem isOracleTrace_persistence {O : ArithmeticSemisentence 1} {e x s t tr₁ tr₂ : V}
     (hst : s ≤ t) (h₁ : IsOracleTrace O e x s tr₁) (h₂ : IsOracleTrace O e x t tr₂)
     (hobs : observeOracle e (znth tr₁ s) ≠ 0) :
@@ -3946,6 +3979,8 @@ theorem isOracleTrace_persistence {O : ArithmeticSemisentence 1} {e x s t tr₁ 
     have hsu : s + u < s + d := by simpa [add_comm] using add_lt_add_left hud s
     rw [← add_assoc, h₂.2.2.2 (s + u) hsu, ih (le_of_lt hud), stepCfgProp_of_observe_ne_zero hobs]
 
+/-- Halting outputs of an oracle machine on `(O, e, x)` are unique across step bounds:
+if traces at times `s` and `t` observe `a + 1` and `b + 1` respectively, then `a = b`. -/
 theorem isOracleTrace_output_unique {O : ArithmeticSemisentence 1} {e x s t tr₁ tr₂ a b : V}
     (h₁ : IsOracleTrace O e x s tr₁) (h₂ : IsOracleTrace O e x t tr₂)
     (ha : observeOracle e (znth tr₁ s) = a + 1) (hb : observeOracle e (znth tr₂ t) = b + 1) :
@@ -3960,6 +3995,8 @@ theorem isOracleTrace_output_unique {O : ArithmeticSemisentence 1} {e x s t tr�
 
 end HaltPersistence
 
+/-- `Peano` proves that once `oracleRunTrace O` observes a halted Boolean code
+(`1 ≤ z < 3`) at step `s`, it observes the same code `z` at every later step `t ≥ s`. -/
 theorem pa_oracleRunTrace_persistence (O : ArithmeticSemisentence 1) :
     Peano ⊢ (“∀ e x s t z, s ≤ t → !(oracleRunTrace O) z e x s → 1 ≤ z → z < 3 →
       !(oracleRunTrace O) z e x t” : ArithmeticSentence) := by
@@ -3973,6 +4010,8 @@ theorem pa_oracleRunTrace_persistence (O : ArithmeticSemisentence 1) :
   have hne : observeOracle e (znth tr₁ s) ≠ 0 := ne_of_gt (lt_of_lt_of_le Arithmetic.zero_lt_one hz1)
   exact ⟨hz3, tr₂, htr₂, (isOracleTrace_persistence hst htr₁ htr₂ hne).symm⟩
 
+/-- `Peano` proves that `oracleRunTrace O` cannot halt with two distinct Boolean
+outputs `a, b < 2` at any two step budgets `s` and `t` on the same `(e, x)`. -/
 theorem pa_oracleRunTrace_output_unique (O : ArithmeticSemisentence 1) :
     Peano ⊢ (“∀ e x s t a b, !(oracleRunTrace O) (a + 1) e x s →
       !(oracleRunTrace O) (b + 1) e x t → a < 2 → b < 2 → a = b” : ArithmeticSentence) := by
@@ -3995,6 +4034,8 @@ section HFSCircuitParser
 set_option linter.unusedSimpArgs false
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- Primitive-recursive `𝚺ᴬ₁` blueprint scanning a unary natural number (`1^v 0`) in
+an HFS binary word `y` starting at offset `p0`, carrying state `(status, (count, pos))`. -/
 def parseUnaryBlueprint : PR.Blueprint 2 where
   zero := .mkSigma “z y p0. ∃ r0, !pairDef r0 0 p0 ∧ !pairDef z 0 r0”
   succ := .mkSigma “u z i y p0. ∃ st r cnt pos l b rDone rFail rNext,
@@ -4006,12 +4047,16 @@ def parseUnaryBlueprint : PR.Blueprint 2 where
      (st = 0 ∧ pos < l ∧ b = 0 ∧ !pairDef u 1 rDone) ∨
      (st = 0 ∧ pos < l ∧ b ≠ 0 ∧ !pairDef u 0 rNext))”
 
+/-- Single-step transition of the HFS unary scanner: once `status ≠ 0` the state is
+frozen; reaching `lh y` sets status `2` (fail), seeing `0` sets status `1` (done) and advances
+past the delimiter, and seeing a nonzero bit increments both `count` and `pos`. -/
 noncomputable def parseUnaryStep (y z : V) : V :=
   if π₁ z ≠ 0 then z
   else if ¬π₂ (π₂ z) < lh y then ⟪2, ⟪0, π₂ (π₂ z)⟫⟫
   else if znth y (π₂ (π₂ z)) = 0 then ⟪1, ⟪π₁ (π₂ z), π₂ (π₂ z) + 1⟫⟫
   else ⟪0, ⟪π₁ (π₂ z) + 1, π₂ (π₂ z) + 1⟫⟫
 
+/-- Semantic `PR.Construction` realizing `parseUnaryBlueprint` in any model `V ⊧ 𝗜𝚺₁`. -/
 noncomputable def parseUnaryConstruction : PR.Construction V parseUnaryBlueprint where
   zero := fun v => ⟪0, ⟪0, v 1⟫⟫
   succ := fun v _ z => parseUnaryStep (v 0) z
@@ -4021,21 +4066,28 @@ noncomputable def parseUnaryConstruction : PR.Construction V parseUnaryBlueprint
     unfold parseUnaryBlueprint parseUnaryStep; eval_sigma
     exact ⟨by unfold_ex_bwd; exact ite4_u.mp (by assumption), by intro hr; intro_ex_eqs; exact ite4_u.mpr hr⟩
 
+/-- `t`-step iteration of the HFS unary scanner on word `y` starting at offset `p0`. -/
 noncomputable def parseUnaryIter (y p0 t : V) : V := parseUnaryConstruction.result ![y, p0] t
+/-- `𝚺ᴬ₁` defining formula for `parseUnaryIter`. -/
 def parseUnaryIterDef : 𝚺ᴬ₁.Semisentence 4 := parseUnaryBlueprint.resultDef
 
+/-- Semantic characterization of `parseUnaryIterDef` in any model `V ⊧ 𝗜𝚺₁`. -/
 @[simp] theorem parseUnaryIterDef_eval (z t y p0 : V) :
     parseUnaryIterDef.val.Evalb ![z, t, y, p0] ↔ z = parseUnaryIter y p0 t := by
   simp [parseUnaryIterDef, parseUnaryIter, parseUnaryConstruction.result_defined_iff, Matrix.fun_eq_vec_two]
 
+/-- Total HFS unary parser on word `y` at offset `p0`: runs `parseUnaryIter` for
+`lh y` steps and returns `⟪val, nextPos⟫ + 1` on success (`status = 1`), or `0` on failure. -/
 noncomputable def parseUnaryHFS (y p0 : V) : V :=
   let r := parseUnaryIter y p0 (lh y)
   if π₁ r = 1 then π₂ r + 1 else 0
 
+/-- `𝚺ᴬ₁` defining formula for `parseUnaryHFS`. -/
 def parseUnaryHFSDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “u y p0. ∃ l r st pay, !lhDef l y ∧ !parseUnaryIterDef r l y p0 ∧ !pi₁Def st r ∧ !pi₂Def pay r ∧
     ((st = 1 ∧ u = pay + 1) ∨ (st ≠ 1 ∧ u = 0))”
 
+/-- Semantic characterization of `parseUnaryHFSDef` in any model `V ⊧ 𝗜𝚺₁`. -/
 @[simp] theorem parseUnaryHFSDef_eval (u y p0 : V) :
     parseUnaryHFSDef.val.Evalb ![u, y, p0] ↔ u = parseUnaryHFS y p0 := by
   unfold parseUnaryHFSDef parseUnaryHFS; eval_sigma; simp only [parseUnaryIterDef_eval]
@@ -4045,6 +4097,8 @@ instance parseUnaryHFS_defined : 𝚺ᴬ₁-Function₂[V] parseUnaryHFS via par
   .mk fun v => by rw [Matrix.fun_eq_vec_three v]; exact parseUnaryHFSDef_eval _ _ _
 instance parseUnaryHFS_definable : 𝚺ᴬ₁-Function₂[V] parseUnaryHFS := parseUnaryHFS_defined.to_definable
 
+/-- Primitive-recursive `𝚺ᴬ₁` blueprint parsing `m` consecutive unary-encoded natural
+fields from word `y` starting at `p0`, accumulating an HFS sequence of parsed values. -/
 def parseFieldsBlueprint : PR.Blueprint 2 where
   zero := .mkSigma “z y p0. ∃ r0, !pairDef r0 0 p0 ∧ z = r0 + 1”
   succ := .mkSigma “u z i y p0. ∃ zm us pos ur urm v npos us' r',
@@ -4053,12 +4107,15 @@ def parseFieldsBlueprint : PR.Blueprint 2 where
     !seqConsDef us' us v ∧ !pairDef r' us' npos ∧
     ((z = 0 ∧ u = 0) ∨ (z ≠ 0 ∧ ur = 0 ∧ u = 0) ∨ (z ≠ 0 ∧ ur ≠ 0 ∧ u = r' + 1))”
 
+/-- Single-step transition of `parseFieldsHFS`: propagates `0` on failure and
+otherwise parses one unary field at the current offset and appends it to the accumulator. -/
 noncomputable def parseFieldsStep (y z : V) : V :=
   if z = 0 then 0
   else
     let ur := parseUnaryHFS y (π₂ (z - 1))
     if ur = 0 then 0 else ⟪π₁ (z - 1) ⁀' π₁ (ur - 1), π₂ (ur - 1)⟫ + 1
 
+/-- Semantic `PR.Construction` realizing `parseFieldsBlueprint` in any model `V ⊧ 𝗜𝚺₁`. -/
 noncomputable def parseFieldsConstruction : PR.Construction V parseFieldsBlueprint where
   zero := fun v => ⟪0, v 1⟫ + 1
   succ := fun v _ z => parseFieldsStep (v 0) z
@@ -4068,55 +4125,74 @@ noncomputable def parseFieldsConstruction : PR.Construction V parseFieldsBluepri
     unfold parseFieldsBlueprint parseFieldsStep; eval_sigma
     exact ⟨by unfold_ex_bwd; exact ite3_branch.mp (by assumption), by intro hr; intro_ex_eqs; exact ite3_branch.mpr hr⟩
 
+/-- Total HFS parser for `m` consecutive unary fields in `y` starting at `p0`,
+returning `⟪fieldsSeq, nextPos⟫ + 1` on success or `0` on failure. -/
 noncomputable def parseFieldsHFS (y p0 m : V) : V := parseFieldsConstruction.result ![y, p0] m
+/-- `𝚺ᴬ₁` defining formula for `parseFieldsHFS`. -/
 def parseFieldsHFSDef : 𝚺ᴬ₁.Semisentence 4 := parseFieldsBlueprint.resultDef
 
+/-- Semantic characterization of `parseFieldsHFSDef` in any model `V ⊧ 𝗜𝚺₁`. -/
 @[simp] theorem parseFieldsHFSDef_eval (z m y p0 : V) :
     parseFieldsHFSDef.val.Evalb ![z, m, y, p0] ↔ z = parseFieldsHFS y p0 m := by
   simp [parseFieldsHFSDef, parseFieldsHFS, parseFieldsConstruction.result_defined_iff, Matrix.fun_eq_vec_two]
 
+/-- Predicate asserting that the first `m` entries of HFS sequence `us` are all
+strictly less than `k`. -/
 def AllLt (us m k : V) : Prop := ∀ idx < m, znth us idx < k
 
+/-- Bounded (`𝚺ᴬ₀`) defining formula for `AllLt`. -/
 def allLtDef : 𝚺ᴬ₀.Semisentence 3 := .mkSigma
   “us m k. ∀ idx < m, ∃ v < k, !znthDef v us idx”
 
+/-- Semantic characterization of `allLtDef` in any model `V ⊧ 𝗜𝚺₁`. -/
 @[simp] theorem allLtDef_eval (us m k : V) :
     allLtDef.val.Evalb ![us, m, k] ↔ AllLt us m k := by
   simp [allLtDef, AllLt]
 
+/-- Reads a 3-bit gate opcode tag at offset `pos` of `y` as
+`4*b0 + 2*b1 + b2 + 1`, returning `0` when fewer than 3 bits remain. -/
 noncomputable def gateTagHFS (y pos : V) : V :=
   if pos + 3 ≤ lh y then
     4 * znth y pos + 2 * znth y (pos + 1) + znth y (pos + 2) + 1
   else 0
 
+/-- `𝚺ᴬ₁` defining formula for `gateTagHFS`. -/
 def gateTagHFSDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “tg y pos. ∃ l b0 b1 b2, !lhDef l y ∧ !znthDef b0 y pos ∧ !znthDef b1 y (pos + 1) ∧ !znthDef b2 y (pos + 2) ∧
     ((pos + 3 ≤ l ∧ tg = 4 * b0 + 2 * b1 + b2 + 1) ∨ (¬pos + 3 ≤ l ∧ tg = 0))”
 
+/-- Semantic characterization of `gateTagHFSDef` in any model `V ⊧ 𝗜𝚺₁`. -/
 @[simp] theorem gateTagHFSDef_eval (tg y pos : V) :
     gateTagHFSDef.val.Evalb ![tg, y, pos] ↔ tg = gateTagHFS y pos := by
   unfold gateTagHFSDef gateTagHFS; eval_sigma
   exact ⟨by unfold_ex_bwd; exact ite_iff.mp (by assumption), by intro hr; intro_ex_eqs; exact ite_iff.mpr hr⟩
 
+/-- Finishes parsing a single-argument gate (`.input` or `.neg`) with tag `tag` and
+index bound `lim` from unary-parse result `u`, returning `⟪⟪tag, idx⟫, nextPos⟫ + 1` or `0`. -/
 noncomputable def parseUnaryGateHFS (tag lim u : V) : V :=
   if u ≠ 0 ∧ π₁ (u - 1) < lim then ⟪⟪tag, π₁ (u - 1)⟫, π₂ (u - 1)⟫ + 1 else 0
 
+/-- `𝚺ᴬ₁` defining formula for `parseUnaryGateHFS`. -/
 def parseUnaryGateHFSDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “r tag lim u. ∃ um v np g rp, !subDef um u 1 ∧ !pi₁Def v um ∧ !pi₂Def np um ∧
     !pairDef g tag v ∧ !pairDef rp g np ∧
     ((u ≠ 0 ∧ v < lim ∧ r = rp + 1) ∨ (¬(u ≠ 0 ∧ v < lim) ∧ r = 0))”
 
+/-- Semantic characterization of `parseUnaryGateHFSDef` in any model `V ⊧ 𝗜𝚺₁`. -/
 @[simp] theorem parseUnaryGateHFSDef_eval (r tag lim u : V) :
     parseUnaryGateHFSDef.val.Evalb ![r, tag, lim, u] ↔ r = parseUnaryGateHFS tag lim u := by
   unfold parseUnaryGateHFSDef parseUnaryGateHFS; eval_sigma
   exact ⟨by unfold_ex_bwd; exact ite2_iff.mp (by assumption), by intro hr; intro_ex_eqs; exact ite2_iff.mpr hr⟩
 
+/-- Finishes parsing a conjunction gate (tag `4`) at topological index `k` given the
+first parsed operand `u1`, parsing the second operand and checking both indices are `< k`. -/
 noncomputable def parseConjGateHFS (y k u1 : V) : V :=
   let u2 := parseUnaryHFS y (π₂ (u1 - 1))
   if u1 ≠ 0 ∧ u2 ≠ 0 ∧ π₁ (u1 - 1) < k ∧ π₁ (u2 - 1) < k then
     ⟪⟪4, ⟪π₁ (u1 - 1), π₁ (u2 - 1)⟫⟫, π₂ (u2 - 1)⟫ + 1
   else 0
 
+/-- `𝚺ᴬ₁` defining formula for `parseConjGateHFS`. -/
 def parseConjGateHFSDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “r y k u1. ∃ u1m i p1 u2 u2m j p2 ij g rp,
     !subDef u1m u1 1 ∧ !pi₁Def i u1m ∧ !pi₂Def p1 u1m ∧
@@ -4125,18 +4201,22 @@ def parseConjGateHFSDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
     ((u1 ≠ 0 ∧ u2 ≠ 0 ∧ i < k ∧ j < k ∧ r = rp + 1) ∨
      (¬(u1 ≠ 0 ∧ u2 ≠ 0 ∧ i < k ∧ j < k) ∧ r = 0))”
 
+/-- Semantic characterization of `parseConjGateHFSDef` in any model `V ⊧ 𝗜𝚺₁`. -/
 @[simp] theorem parseConjGateHFSDef_eval (r y k u1 : V) :
     parseConjGateHFSDef.val.Evalb ![r, y, k, u1] ↔ r = parseConjGateHFS y k u1 := by
   unfold parseConjGateHFSDef parseConjGateHFS; eval_sigma
   exact ⟨by unfold_ex_bwd; exact ite4_iff.mp (by assumption), by intro hr; intro_ex_eqs; exact ite4_iff.mpr hr⟩
 
 open scoped Classical in
+/-- Finishes parsing an oracle gate (tag `5`) at topological index `k` given the
+parsed arity `um`, parsing that many wire indices and checking `AllLt` against `k`. -/
 noncomputable def parseOracleGateHFS (y k um : V) : V :=
   let uf := parseFieldsHFS y (π₂ (um - 1)) (π₁ (um - 1))
   if um ≠ 0 ∧ uf ≠ 0 ∧ AllLt (π₁ (uf - 1)) (π₁ (um - 1)) k then
     ⟪⟪5, π₁ (uf - 1)⟫, π₂ (uf - 1)⟫ + 1
   else 0
 
+/-- `𝚺ᴬ₁` defining formula for `parseOracleGateHFS`. -/
 def parseOracleGateHFSDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “r y k um. ∃ um1 m p1 uf ufm us p2 g rp,
     !subDef um1 um 1 ∧ !pi₁Def m um1 ∧ !pi₂Def p1 um1 ∧
@@ -4145,12 +4225,16 @@ def parseOracleGateHFSDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
     ((um ≠ 0 ∧ uf ≠ 0 ∧ !allLtDef us m k ∧ r = rp + 1) ∨
      (¬(um ≠ 0 ∧ uf ≠ 0 ∧ !allLtDef us m k) ∧ r = 0))”
 
+/-- Semantic characterization of `parseOracleGateHFSDef` in any model `V ⊧ 𝗜𝚺₁`. -/
 @[simp] theorem parseOracleGateHFSDef_eval (r y k um : V) :
     parseOracleGateHFSDef.val.Evalb ![r, y, k, um] ↔ r = parseOracleGateHFS y k um := by
   classical
   unfold parseOracleGateHFSDef parseOracleGateHFS; eval_sigma; simp only [parseFieldsHFSDef_eval, allLtDef_eval]
   exact ⟨by unfold_ex_bwd; exact ite3_iff.mp (by assumption), by intro hr; intro_ex_eqs; exact ite3_iff.mpr hr⟩
 
+/-- Parses one well-formed gate at offset `pos` of `y` with variable count `vc` and
+current topological index `k`, dispatching on the 3-bit opcode `gateTagHFS y pos` (`1..6` for
+`falsum`, `verum`, `input`, `neg`, `conj`, `oracle`). -/
 noncomputable def parseGateHFS (y vc k pos : V) : V :=
   let tg := gateTagHFS y pos
   let u := parseUnaryHFS y (pos + 3)
@@ -4162,6 +4246,7 @@ noncomputable def parseGateHFS (y vc k pos : V) : V :=
   else if tg = 6 then parseOracleGateHFS y k u
   else 0
 
+/-- `𝚺ᴬ₁` defining formula for `parseGateHFS`. -/
 def parseGateHFSDef : 𝚺ᴬ₁.Semisentence 5 := .mkSigma
   “r y vc k pos. ∃ tg u g0 g1 rp0 rp1 r3 r4 r5 r6,
     !gateTagHFSDef tg y pos ∧ !parseUnaryHFSDef u y (pos + 3) ∧
@@ -4176,6 +4261,7 @@ def parseGateHFSDef : 𝚺ᴬ₁.Semisentence 5 := .mkSigma
      (tg = 6 ∧ r = r6) ∨
      (¬(tg = 1 ∨ tg = 2 ∨ tg = 3 ∨ tg = 4 ∨ tg = 5 ∨ tg = 6) ∧ r = 0))”
 
+/-- Semantic characterization of `parseGateHFSDef` in any model `V ⊧ 𝗜𝚺₁`. -/
 @[simp] theorem parseGateHFSDef_eval (r y vc k pos : V) :
     parseGateHFSDef.val.Evalb ![r, y, vc, k, pos] ↔ r = parseGateHFS y vc k pos := by
   unfold parseGateHFSDef parseGateHFS; eval_sigma
@@ -4187,6 +4273,8 @@ instance parseGateHFS_defined :
     𝚺ᴬ₁.DefinedFunction (fun v : Fin 4 → V => parseGateHFS (v 0) (v 1) (v 2) (v 3)) parseGateHFSDef :=
   .mk fun v => by rw [fun_eq_vec_five v]; exact parseGateHFSDef_eval _ _ _ _ _
 
+/-- Primitive-recursive `𝚺ᴬ₁` blueprint parsing `G` consecutive gates from `y` with
+variable count `vc` starting at `p0`, enforcing topological wire bounds at each index `i`. -/
 def parseGatesBlueprint : PR.Blueprint 3 where
   zero := .mkSigma “z y vc p0. ∃ r0, !pairDef r0 0 p0 ∧ z = r0 + 1”
   succ := .mkSigma “u z i y vc p0. ∃ zm gs pos gr grm g npos gs' r',
@@ -4195,12 +4283,15 @@ def parseGatesBlueprint : PR.Blueprint 3 where
     !seqConsDef gs' gs g ∧ !pairDef r' gs' npos ∧
     ((z = 0 ∧ u = 0) ∨ (z ≠ 0 ∧ gr = 0 ∧ u = 0) ∨ (z ≠ 0 ∧ gr ≠ 0 ∧ u = r' + 1))”
 
+/-- Single-step transition of `parseGatesHFS` at gate index `i`: parses the `i`-th
+gate from the current offset and appends it to the gate sequence, or propagates `0` on failure. -/
 noncomputable def parseGatesStep (y vc i z : V) : V :=
   if z = 0 then 0
   else
     let gr := parseGateHFS y vc i (π₂ (z - 1))
     if gr = 0 then 0 else ⟪π₁ (z - 1) ⁀' π₁ (gr - 1), π₂ (gr - 1)⟫ + 1
 
+/-- Semantic `PR.Construction` realizing `parseGatesBlueprint` in any model `V ⊧ 𝗜𝚺₁`. -/
 noncomputable def parseGatesConstruction : PR.Construction V parseGatesBlueprint where
   zero := fun v => ⟪0, v 2⟫ + 1
   succ := fun v i z => parseGatesStep (v 0) (v 1) i z
@@ -4210,9 +4301,13 @@ noncomputable def parseGatesConstruction : PR.Construction V parseGatesBlueprint
     unfold parseGatesBlueprint parseGatesStep; eval_sigma
     exact ⟨by unfold_ex_bwd; exact ite3_branch.mp (by assumption), by intro hr; intro_ex_eqs; exact ite3_branch.mpr hr⟩
 
+/-- Total HFS parser for a sequence of `G` gates in `y` with variable count `vc`
+starting at `p0`, returning `⟪gatesSeq, nextPos⟫ + 1` on success or `0` on failure. -/
 noncomputable def parseGatesHFS (y vc p0 G : V) : V := parseGatesConstruction.result ![y, vc, p0] G
+/-- `𝚺ᴬ₁` defining formula for `parseGatesHFS`. -/
 def parseGatesHFSDef : 𝚺ᴬ₁.Semisentence 5 := parseGatesBlueprint.resultDef
 
+/-- Semantic characterization of `parseGatesHFSDef` in any model `V ⊧ 𝗜𝚺₁`. -/
 @[simp] theorem parseGatesHFSDef_eval (z G y vc p0 : V) :
     parseGatesHFSDef.val.Evalb ![z, G, y, vc, p0] ↔ z = parseGatesHFS y vc p0 G := by
   simp [parseGatesHFSDef, parseGatesHFS, parseGatesConstruction.result_defined_iff, Matrix.fun_eq_vec_three]
@@ -4221,6 +4316,9 @@ instance parseGatesHFS_defined :
     𝚺ᴬ₁.DefinedFunction (fun v : Fin 4 → V => parseGatesHFS (v 1) (v 2) (v 3) (v 0)) parseGatesHFSDef :=
   .mk fun v => by rw [fun_eq_vec_five v]; exact parseGatesHFSDef_eval _ _ _ _ _
 
+/-- Total HFS oracle-circuit parser on normalized word `y = WordNormalization.norm x`:
+parses `(vc, G, out)` and `G` well-formed gates consuming all of `y` with `out < G`, returning
+`pack vc out gs + 1` on success or `0` on syntax failure. -/
 noncomputable def parseCircuitHFS (x : V) : V :=
   let y := WordNormalization.norm x
   let r1 := parseUnaryHFS y 0
@@ -4235,6 +4333,7 @@ noncomputable def parseCircuitHFS (x : V) : V :=
     pack vc out gs + 1
   else 0
 
+/-- `𝚺ᴬ₁` defining formula for `parseCircuitHFS`. -/
 def parseCircuitHFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “p x. ∃ y l r1 r1m vc p1 r2 r2m G p2 r3 r3m out p3 r4 r4m gs p4 lgs pk,
     !WordNormalization.normDef y x ∧ !lhDef l y ∧
@@ -4246,6 +4345,7 @@ def parseCircuitHFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
     ((r1 ≠ 0 ∧ r2 ≠ 0 ∧ r3 ≠ 0 ∧ r4 ≠ 0 ∧ p4 = l ∧ out < G ∧ lgs = G ∧ p = pk + 1) ∨
      (¬(r1 ≠ 0 ∧ r2 ≠ 0 ∧ r3 ≠ 0 ∧ r4 ≠ 0 ∧ p4 = l ∧ out < G ∧ lgs = G) ∧ p = 0))”
 
+/-- Semantic characterization of `parseCircuitHFSDef` in any model `V ⊧ 𝗜𝚺₁`. -/
 @[simp] theorem parseCircuitHFSDef_eval (p x : V) :
     parseCircuitHFSDef.val.Evalb ![p, x] ↔ p = parseCircuitHFS x := by
   unfold parseCircuitHFSDef parseCircuitHFS; eval_sigma
@@ -4255,10 +4355,13 @@ instance parseCircuitHFS_defined : 𝚺ᴬ₁-Function₁[V] parseCircuitHFS via
   .mk fun v => by rw [Matrix.fun_eq_vec_two v]; exact parseCircuitHFSDef_eval _ _
 instance parseCircuitHFS_definable : 𝚺ᴬ₁-Function₁[V] parseCircuitHFS := parseCircuitHFS_defined.to_definable
 
+/-- `parseCircuitHFS` is invariant under `WordNormalization.norm`. -/
 @[simp] theorem parseCircuitHFS_norm (x : V) :
     parseCircuitHFS (WordNormalization.norm x) = parseCircuitHFS x := by
   simp [parseCircuitHFS]
 
+/-- Whenever `parseCircuitHFS x` succeeds (`p ≠ 0`), the decoded output wire index
+`coefficient (p - 1)` is strictly less than the gate count `lh (exponent (p - 1))`. -/
 theorem parseCircuitHFS_out_lt {x p : V} (hp : p = parseCircuitHFS x) (hne : p ≠ 0) :
     coefficient (p - 1) < lh (exponent (p - 1)) := by
   subst hp; unfold parseCircuitHFS at hne ⊢; dsimp only at hne ⊢
@@ -4267,15 +4370,20 @@ theorem parseCircuitHFS_out_lt {x p : V} (hp : p = parseCircuitHFS x) (hne : p �
     exact hc.2.2.2.2.2.1
   · exact (hne rfl).elim
 
+/-- Primitive-recursive `𝚺ᴬ₁` blueprint projecting the oracle-query bit word from
+gate-value vector `vs` along wire-index list `us`, clamping out-of-range wires (`≥ idx`) to `0`. -/
 def projectBitsBlueprint : PR.Blueprint 3 where
   zero := .mkSigma “z vs us idx. z = 0”
   succ := .mkSigma “u z i vs us idx. ∃ w b u1 u0,
     !znthDef w us i ∧ !znthDef b vs w ∧ !seqConsDef u1 z 1 ∧ !seqConsDef u0 z 0 ∧
     ((w < idx ∧ b = 1 ∧ u = u1) ∨ (¬(w < idx ∧ b = 1) ∧ u = u0))”
 
+/-- Single-step transition of `projectBitsHFS`: appends `1` if `znth us i < idx` and
+`znth vs (znth us i) = 1`, and appends `0` otherwise. -/
 noncomputable def projectBitsStep (vs us idx i z : V) : V :=
   z ⁀' (if znth us i < idx ∧ znth vs (znth us i) = 1 then 1 else 0)
 
+/-- Semantic `PR.Construction` realizing `projectBitsBlueprint` in any model `V ⊧ 𝗜𝚺₁`. -/
 noncomputable def projectBitsConstruction : PR.Construction V projectBitsBlueprint where
   zero := fun _ => 0
   succ := fun v i z => projectBitsStep (v 0) (v 1) (v 2) i z
@@ -4284,10 +4392,13 @@ noncomputable def projectBitsConstruction : PR.Construction V projectBitsBluepri
     unfold projectBitsBlueprint projectBitsStep; eval_sigma; rw [apply_ite (v 1 ⁀' ·)]
     exact ⟨by unfold_ex_fwd; exact ite2_iff.mp (by assumption), by intro hr; intro_ex_eqs; exact ite2_iff.mpr hr⟩
 
+/-- `t`-step prefix of the HFS wire-projection sequence for `(vs, us, idx)`. -/
 noncomputable def projectBitsIter (vs us idx t : V) : V :=
   projectBitsConstruction.result ![vs, us, idx] t
+/-- `𝚺ᴬ₁` defining formula for `projectBitsIter`. -/
 def projectBitsIterDef : 𝚺ᴬ₁.Semisentence 5 := projectBitsBlueprint.resultDef
 
+/-- Semantic characterization of `projectBitsIterDef` in any model `V ⊧ 𝗜𝚺₁`. -/
 @[simp] theorem projectBitsIterDef_eval (z t vs us idx : V) :
     projectBitsIterDef.val.Evalb ![z, t, vs, us, idx] ↔ z = projectBitsIter vs us idx t := by
   simp [projectBitsIterDef, projectBitsIter, projectBitsConstruction.result_defined_iff, Matrix.fun_eq_vec_three]
@@ -4297,15 +4408,21 @@ instance projectBitsIter_step_definable (vs us idx : V) :
   (projectBitsConstruction.result_defined.to_definable.retractiont
     ![#0, #1, &vs, &us, &idx]).of_iff fun _ => by simp [projectBitsIter, Matrix.fun_eq_vec_three]
 
+/-- Projects the HFS binary query word of length `lh us` by looking up each wire
+index in `us` (below `idx`) inside the gate-value sequence `vs`. -/
 noncomputable def projectBitsHFS (vs us idx : V) : V := projectBitsIter vs us idx (lh us)
 
+/-- `𝚺ᴬ₁` defining formula for `projectBitsHFS`. -/
 def projectBitsHFSDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “q vs us idx. ∃ m, !lhDef m us ∧ !projectBitsIterDef q m vs us idx”
 
+/-- Semantic characterization of `projectBitsHFSDef` in any model `V ⊧ 𝗜𝚺₁`. -/
 @[simp] theorem projectBitsHFSDef_eval (q vs us idx : V) :
     projectBitsHFSDef.val.Evalb ![q, vs, us, idx] ↔ q = projectBitsHFS vs us idx := by
   simp [projectBitsHFSDef, projectBitsHFS, fun_eq_vec_five]
 
+/-- `projectBitsHFS vs us idx` always produces a valid HFS binary word
+(`WordNormalization.Word`). -/
 theorem projectBitsHFS_word (vs us idx : V) : WordNormalization.Word (projectBitsHFS vs us idx) := by
   suffices ∀ t, WordNormalization.Word (projectBitsIter vs us idx t) from this (lh us)
   intro t; induction t using ISigma1.sigma1_succ_induction
@@ -4316,6 +4433,8 @@ theorem projectBitsHFS_word (vs us idx : V) : WordNormalization.Word (projectBit
       simp [projectBitsIter, projectBitsConstruction], projectBitsStep]
     split_ifs <;> [exact ih.append one_lt_two; exact ih.append Arithmetic.two_pos]
 
+/-- Appending an entry past `idx ≤ lh vs` to a sequence `vs` leaves
+`projectBitsHFS vs us idx` unchanged. -/
 theorem projectBitsHFS_append_eq {vs a us idx : V} (hseq : Seq vs) (hidx : idx ≤ lh vs) :
     projectBitsHFS (vs ⁀' a) us idx = projectBitsHFS vs us idx := by
   suffices ∀ t, projectBitsIter (vs ⁀' a) us idx t = projectBitsIter vs us idx t from this (lh us)
@@ -4335,6 +4454,8 @@ theorem projectBitsHFS_append_eq {vs a us idx : V} (hseq : Seq vs) (hidx : idx �
     · rw [znth_append_old hseq (lt_of_lt_of_le hw hidx)]
     · simp [hw]
 
+/-- `projectBitsHFS vs us idx` depends on `vs` only through indices strictly below
+`idx`. -/
 theorem projectBitsHFS_congr_lt {vs₁ vs₂ us idx : V}
     (h : ∀ u < idx, znth vs₁ u = znth vs₂ u) :
     projectBitsHFS vs₁ us idx = projectBitsHFS vs₂ us idx := by
@@ -4429,6 +4550,9 @@ private theorem parseUnaryHFS_of_valid {y p0 v : V}
     rw [hd, parseUnaryIter_done (by rw [hv1, pi₁_pair]; exact Arithmetic.one_ne_zero), hv1]
   simp [parseUnaryHFS, hfin]
 
+/-- Exact characterization of successful unary parsing in `𝗜𝚺₁`:
+`parseUnaryHFS y p0 = ⟪v, np⟫ + 1` holds iff `p0 + v < lh y`, the `v` entries starting at `p0`
+are nonzero, entry `p0 + v` is `0`, and `np = p0 + v + 1`. -/
 theorem parseUnaryHFS_eq_some_iff (y p0 v np : V) :
     parseUnaryHFS y p0 = ⟪v, np⟫ + 1 ↔
       p0 + v < lh y ∧ (∀ i < v, znth y (p0 + i) ≠ 0) ∧ znth y (p0 + v) = 0 ∧ np = p0 + v + 1 := by
@@ -5023,7 +5147,7 @@ private theorem projectBitsHFS_nat (gvals : List Bool) (is : List Nat) (idx : Na
 
 end HFSCircuitNatCorrespondence
 
-/-! ### Section 4.3: General First-Order Oracle Circuit-SAT and Certificates (Part 2) -/
+/-! ### Section 4.3: General First-Order Oracle Circuit-SAT and Certificates -/
 
 section OracleCertificateFormulas
 set_option linter.unusedSimpArgs false
@@ -5092,6 +5216,9 @@ section OracleCertificateModel
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
 open scoped Classical in
+/-- Semantic single-gate evaluator in a model `V ⊧ 𝗜𝚺₁` for an HFS gate `g = ⟪tg, arg⟫`
+at topological index `idx` under input assignment `z`, gate-value prefix `vs`, and first-order
+oracle formula `O`. -/
 noncomputable def evalGatePropV (O : ArithmeticSemisentence 1) (z vs idx g : V) : V :=
   let tg := π₁ g; let arg := π₂ g
   if tg = 0 then 0
@@ -5102,6 +5229,7 @@ noncomputable def evalGatePropV (O : ArithmeticSemisentence 1) (z vs idx g : V) 
     (if π₁ arg < idx ∧ π₂ arg < idx ∧ znth vs (π₁ arg) = 1 ∧ znth vs (π₂ arg) = 1 then 1 else 0)
   else (if O.Evalb ![projectBitsHFS vs arg idx] then 1 else 0)
 
+/-- `evalGatePropV` always evaluates to a bit (`< 2`). -/
 theorem evalGatePropV_lt_two (O : ArithmeticSemisentence 1) (z vs idx g : V) :
     evalGatePropV O z vs idx g < 2 := by
   classical
@@ -5110,6 +5238,8 @@ theorem evalGatePropV_lt_two (O : ArithmeticSemisentence 1) (z vs idx g : V) :
   unfold evalGatePropV; dsimp only
   repeat first | exact h02 | exact h12 | apply ite_lt_two
 
+/-- `evalGatePropV O z vs idx g` depends on `vs` only through wire indices strictly
+below `idx`. -/
 theorem evalGatePropV_congr_lt {O : ArithmeticSemisentence 1} {z vs₁ vs₂ idx g : V}
     (h : ∀ u < idx, znth vs₁ u = znth vs₂ u) :
     evalGatePropV O z vs₁ idx g = evalGatePropV O z vs₂ idx g := by
@@ -5135,6 +5265,8 @@ theorem evalGatePropV_congr_lt {O : ArithmeticSemisentence 1} {z vs₁ vs₂ idx
   · rw [projectBitsHFS_congr_lt h]
     simp [h0, h1, h2, h3, h4]
 
+/-- Appending a new gate value to a sequence `vs` with `idx ≤ lh vs` does not affect
+`evalGatePropV` at index `idx`. -/
 theorem evalGatePropV_append_eq {O : ArithmeticSemisentence 1} {z vs a idx g : V}
     (hseq : Seq vs) (hidx : idx ≤ lh vs) :
     evalGatePropV O z (vs ⁀' a) idx g = evalGatePropV O z vs idx g :=
@@ -5185,22 +5317,30 @@ private theorem gateStep_body_iff {O : ArithmeticSemisentence 1} {Ppos Pneg : V 
     · rintro ⟨_, rfl, hb⟩; rw [← hq.1, ← hq.2] at hb; exact ite_iff.mp hb
     · intro hr; exact ⟨_, rfl, by rw [← hq.1, ← hq.2]; exact ite_iff.mpr hr⟩
 
+/-- Semantic characterization of `gateStepRel O` in any model `V ⊧ 𝗜𝚺₁`: it holds
+on `(b, z, vs, idx, g)` iff `b = evalGatePropV O z vs idx g`. -/
 @[simp] theorem gateStepRel_eval (O : ArithmeticSemisentence 1) (b z vs idx g : V) :
     (gateStepRel O).Evalb ![b, z, vs, idx, g] ↔ b = evalGatePropV O z vs idx g := by
   unfold gateStepRel; eval_sigma
   simp only [projectBitsHFSDef_eval, Matrix.constant_eq_singleton]
   exact gateStep_body_iff (fun _ _ => ⟨Iff.rfl, Iff.rfl⟩) (fun _ => Iff.rfl)
 
+/-- Semantic gate-value consistency predicate in `V`: `vs` is an HFS binary word of
+length `k` whose `idx`-th bit equals `evalGatePropV O z vs idx (znth gs idx)` for every
+`idx < k`. -/
 def GateValsConsistent (O : ArithmeticSemisentence 1) (gs z k vs : V) : Prop :=
   WordNormalization.Word vs ∧ lh vs = k ∧
     ∀ idx < k, znth vs idx = evalGatePropV O z vs idx (znth gs idx)
 
+/-- Semantic characterization of `gateValsConsistentRel O` in any model `V ⊧ 𝗜𝚺₁`. -/
 @[simp] theorem gateValsConsistentRel_eval (O : ArithmeticSemisentence 1) (k gs z vs : V) :
     (gateValsConsistentRel O).Evalb ![k, gs, z, vs] ↔ GateValsConsistent O gs z k vs := by
   simp only [gateValsConsistentRel, GateValsConsistent, Semiformula.Evalb]
   simp [Semiformula.eval_substs, Matrix.constant_eq_singleton, Matrix.fun_eq_vec_two,
     Matrix.fun_eq_vec_three, fun_eq_vec_five, eq_comm]
 
+/-- Uniqueness of consistent gate-value vectors in `𝗜𝚺₁`: two words satisfying
+`GateValsConsistent O gs z k` are equal. -/
 theorem gateValsConsistent_unique {O : ArithmeticSemisentence 1} {gs z k vs₁ vs₂ : V}
     (h₁ : GateValsConsistent O gs z k vs₁) (h₂ : GateValsConsistent O gs z k vs₂) :
     vs₁ = vs₂ := by
@@ -5220,6 +5360,9 @@ theorem gateValsConsistent_unique {O : ArithmeticSemisentence 1} {gs z k vs₁ v
   have hz := hall k (le_refl k) i (h₁.2.1 ▸ h₁.1.1.lt_lh_of_mem ha)
   rwa [h₁.1.1.znth_eq_of_mem ha, h₂.1.1.znth_eq_of_mem hb] at hz
 
+/-- Existence of a consistent gate-value vector of length `k` for any `(O, gs, z)` in
+every model of `Peano` (proved by full induction over `k` because `O` has arbitrary quantifier
+complexity). -/
 theorem gateValsConsistent_exists [V↓[ℒₒᵣ] ⊧* Peano]
     (O : ArithmeticSemisentence 1) (gs z k : V) :
     ∃ vs, GateValsConsistent O gs z k vs := by
@@ -5268,6 +5411,9 @@ private theorem oracleCircuitSat_body_iff {O : ArithmeticSemisentence 1} {x : V}
     exact ⟨_, _, _, _, _, _, z, vs, rfl, by rw [hc]; simp, rfl, rfl, rfl, rfl, rfl, hz,
       by rw [hc, add_sub_self, hlz], by simpa [hc] using hgvc, by simpa [hc] using h1.symm⟩
 
+/-- Semantic unfolding of `oracleCircuitSat O` in any model `V ⊧ 𝗜𝚺₁`: `x` parses via
+`parseCircuitHFS` to `c + 1` admitting a variable assignment `z` of length `program c` and a
+consistent gate-value word `vs` with `znth vs (coefficient c) = 1`. -/
 @[simp] theorem oracleCircuitSat_eval (O : ArithmeticSemisentence 1) (x : V) :
     (oracleCircuitSat O).Evalb ![x] ↔
       ∃ c, parseCircuitHFS x = c + 1 ∧
@@ -5278,33 +5424,43 @@ private theorem oracleCircuitSat_body_iff {O : ArithmeticSemisentence 1} {x : V}
   simp only [parseCircuitHFSDef_eval, gateValsConsistentRel_eval]
   exact oracleCircuitSat_body_iff
 
+/-- `oracleCircuitSat O` is invariant under `WordNormalization.norm`. -/
 @[simp] theorem oracleCircuitSat_norm (O : ArithmeticSemisentence 1) (x : V) :
     (oracleCircuitSat O).Evalb ![WordNormalization.norm x] ↔ (oracleCircuitSat O).Evalb ![x] := by
   simp [oracleCircuitSat_eval]
 
+/-- The initial oracle-machine configuration `initOracle x` is invariant under
+`WordNormalization.norm`. -/
 @[simp] theorem initOracle_norm (x : V) : initOracle (WordNormalization.norm x) = initOracle x := by
   simp [initOracle]
 
+/-- `IsOracleTrace O e x t tr` is invariant under normalizing `x`. -/
 @[simp] theorem isOracleTrace_norm (O : ArithmeticSemisentence 1) (e x t tr : V) :
     IsOracleTrace O e (WordNormalization.norm x) t tr ↔ IsOracleTrace O e x t tr := by
   simp [IsOracleTrace]
 
+/-- `oracleRunTrace O` is invariant under normalizing the input word `x`. -/
 @[simp] theorem oracleRunTrace_norm (O : ArithmeticSemisentence 1) (z e x t : V) :
     (oracleRunTrace O).Evalb ![z, e, WordNormalization.norm x, t] ↔
       (oracleRunTrace O).Evalb ![z, e, x, t] := by
   simp [oracleRunTrace_eval]
 
+/-- Semantic unfolding of `oracleRelation O` in any model `V ⊧ 𝗜𝚺₁`: `b < 2` and
+`oracleRunTrace O` outputs `b + 1` for `program w` on `x` at fuel `clock w x`. -/
 @[simp] theorem oracleRelation_eval (O : ArithmeticSemisentence 1) (w x b : V) :
     (oracleRelation O).Evalb ![w, x, b] ↔
       b < 2 ∧ (oracleRunTrace O).Evalb ![b + 1, program w, x, clock w x] := by
   simp [oracleRelation, Semiformula.eval_substs, Matrix.fun_eq_vec_two, Matrix.fun_eq_vec_three,
     Matrix.fun_eq_vec_four, -oracleRunTrace_eval]
 
+/-- `oracleRelation O` is invariant under normalizing the input word `x`. -/
 @[simp] theorem oracleRelation_norm (O : ArithmeticSemisentence 1) (w x b : V) :
     (oracleRelation O).Evalb ![w, WordNormalization.norm x, b] ↔
       (oracleRelation O).Evalb ![w, x, b] := by
   simp [oracleRelation_eval, -oracleRunTrace_eval]
 
+/-- Semantic mutual exclusivity of `oracleRelation O`: no packed candidate `w` and
+input `x` can satisfy both output `0` and output `1`. -/
 theorem oracleRelation_exclusive (O : ArithmeticSemisentence 1) (w x : V) :
     ¬((oracleRelation O).Evalb ![w, x, 0] ∧ (oracleRelation O).Evalb ![w, x, 1]) := by
   rintro ⟨h0, h1⟩
@@ -5319,12 +5475,16 @@ theorem oracleRelation_exclusive (O : ArithmeticSemisentence 1) (w x : V) :
 
 end OracleCertificateModel
 
+/-- `Peano` proves that `oracleCircuitSat O` is invariant under
+`WordNormalization.norm`. -/
 theorem pa_oracleCircuitSat_normalization (O : ArithmeticSemisentence 1) :
     Peano ⊢ normalizationInvariant (oracleCircuitSat O) := by
   apply complete.{0} Peano _; intro M _ _
   simp [models_iff, normalizationInvariant, Semiformula.eval_substs, Rew.q_subst,
     Function.comp_def, Matrix.constant_eq_singleton]
 
+/-- `Peano` proves that `oracleSpecCert O` is equivalent to the word-guarded
+certificate `guardedCertificate (oracleRelation O) (oracleCircuitSat O)`. -/
 theorem pa_oracleSpecCert_guarded (O : ArithmeticSemisentence 1) :
     Peano ⊢ ∀¹ (oracleSpecCert O 🡘 guardedCertificate (oracleRelation O) (oracleCircuitSat O)) := by
   have hg := pa_guarded_certificate (oracleRelation O) (oracleCircuitSat O)
@@ -5335,6 +5495,8 @@ theorem pa_oracleSpecCert_guarded (O : ArithmeticSemisentence 1) :
     -oracleCircuitSat_eval, -oracleRelation_eval, -oracleRunTrace_eval] at hgs ⊢
   intro w; simpa [oracleRelation_norm, -oracleCircuitSat_eval, -oracleRelation_eval] using hgs w
 
+/-- `Peano` proves that `oracleSpecCert O` is equivalent to its dyadic-rank
+presentation `dyadicOracleSpecCert O`. -/
 theorem pa_oracleSpecCert_dyadic (O : ArithmeticSemisentence 1) :
     Peano ⊢ ∀¹ (oracleSpecCert O 🡘 dyadicOracleSpecCert O) := by
   apply complete.{0} Peano _; intro M _ _
@@ -5351,6 +5513,7 @@ theorem pa_oracleSpecCert_dyadic (O : ArithmeticSemisentence 1) :
     have hxr : wordUnrankHFS (wordRankHFS x) = x := by simp [norm_of_word hx]
     simpa [hxr, -oracleCircuitSat_eval, -oracleRelation_eval] using h (wordRankHFS x)
 
+/-- `Peano` proves `PNP.DiagonalReduction.exclusive (oracleRelation O)`. -/
 theorem pa_oracleRelation_exclusive (O : ArithmeticSemisentence 1) :
     Peano ⊢ PNP.DiagonalReduction.exclusive (oracleRelation O) := by
   apply complete.{0} Peano _; intro M _ _
@@ -5403,11 +5566,15 @@ private theorem model_oracleSpecCert_transport {M : Type} [ORingStructure M] [M�
     (oracleSpecCert O₁).Evalb ![w] ↔ (oracleSpecCert O₂).Evalb ![w] := by
   simp only [oracleSpecCert, certificate_eval, model_oracleCircuitSat_transport hag, model_oracleRelation_transport hag]
 
+/-- Extensional transport in `Peano`: if two oracle formulas `O₁` and `O₂` agree on
+all HFS binary words, then `oracleCircuitSat O₁` and `oracleCircuitSat O₂` agree everywhere. -/
 theorem pa_oracleCircuitSat_transport (O₁ O₂ : ArithmeticSemisentence 1) :
     Peano ⊢ (“(∀ q, !PNP.WordNormalization.wordDef.val q → (!O₁ q ↔ !O₂ q)) →
       ∀ x, (!(oracleCircuitSat O₁) x ↔ !(oracleCircuitSat O₂) x)” : ArithmeticSentence) :=
   pa_agree_all1 fun _ _ _ hag => model_oracleCircuitSat_transport hag
 
+/-- Extensional transport in `Peano`: if `O₁` and `O₂` agree on all HFS binary words,
+then `oracleRelation O₁` and `oracleRelation O₂` agree on all `(w, x, b)`. -/
 theorem pa_oracleRelation_transport (O₁ O₂ : ArithmeticSemisentence 1) :
     Peano ⊢ (“(∀ q, !PNP.WordNormalization.wordDef.val q → (!O₁ q ↔ !O₂ q)) →
       ∀ w x b, (!(oracleRelation O₁) w x b ↔ !(oracleRelation O₂) w x b)” : ArithmeticSentence) := by
@@ -5420,11 +5587,15 @@ theorem pa_oracleRelation_transport (O₁ O₂ : ArithmeticSemisentence 1) :
     simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton, Matrix.fun_eq_vec_three] using h
   exact aux _ _ fun hag => model_oracleRelation_transport hag
 
+/-- Extensional transport in `Peano`: if `O₁` and `O₂` agree on all HFS binary words,
+then `oracleSpecCert O₁` and `oracleSpecCert O₂` agree on all packed candidates `w`. -/
 theorem pa_oracleSpecCert_transport (O₁ O₂ : ArithmeticSemisentence 1) :
     Peano ⊢ (“(∀ q, !PNP.WordNormalization.wordDef.val q → (!O₁ q ↔ !O₂ q)) →
       ∀ w, (!(oracleSpecCert O₁) w ↔ !(oracleSpecCert O₂) w)” : ArithmeticSentence) :=
   pa_agree_all1 fun _ _ _ hag => model_oracleSpecCert_transport hag
 
+/-- Extensional transport in `Peano`: if `O₁` and `O₂` agree on all HFS binary words,
+then `oracleRawPsi O₁` and `oracleRawPsi O₂` agree on all program codes `e`. -/
 theorem pa_oracleRawPsi_transport (O₁ O₂ : ArithmeticSemisentence 1) :
     Peano ⊢ (“(∀ q, !PNP.WordNormalization.wordDef.val q → (!O₁ q ↔ !O₂ q)) →
       ∀ e, (!(oracleRawPsi O₁) e ↔ !(oracleRawPsi O₂) e)” : ArithmeticSentence) :=
@@ -5494,6 +5665,8 @@ theorem pa_correct_and_polytime_iff_rawPsi (O : ArithmeticSemisentence 1) :
     · exact Or.inr ((hcert x).1 hs)
     · exact Or.inl ((hcert x).2 hs)
 
+/-- Forward implication of `pa_correct_and_polytime_iff_rawPsi`: in `Peano`,
+unconditional correctness and polynomial-time halting of program `e` imply `oracleRawPsi O e`. -/
 theorem pa_correct_and_polytime_imp_rawPsi (O : ArithmeticSemisentence 1) :
     Peano ⊢ ∀¹ ((oracleCorrect O ⋏ oraclePolytime O) 🡒 oracleRawPsi O) := by
   apply complete.{0} Peano _; intro M _ _
@@ -5551,6 +5724,10 @@ private theorem stepCfgProp_encode_nat (O : ArithmeticSemisentence 1) (A : Word 
             cases OracleTapeMachine.ordinary op s.2 <;> simp [OracleTapeMachine.run]
           · simp [hv]
 
+/-- Standard-`Nat` soundness of `oracleRunTrace O`: when `O` defines oracle `A` on
+encoded words, `(oracleRunTrace O).Evalb ![z, e, encodeWordNat xs, t]` holds iff `z` encodes
+`OracleTapeMachine.evalCode e A xs t` (`0` for `none`, `1` for `some false`, `2` for
+`some true`). -/
 theorem oracleRunTrace_nat_eq (O : ArithmeticSemisentence 1) (A : Word → Bool)
     (hA : ∀ q : Word, O.Evalb (M := Nat) ![encodeWordNat q] ↔ A q = true)
     (z e : Nat) (xs : Word) (t : Nat) :
@@ -5651,6 +5828,8 @@ private theorem bool_beq_of_ite_nat {b₁ b₂ : Bool}
     (h : (if b₁ then (1 : Nat) else 0) = if b₂ then 1 else 0) : (b₁ == b₂) = true := by
   cases b₁ <;> cases b₂ <;> first | rfl | cases h
 
+/-- Standard-`Nat` soundness of `oracleCircuitSat O`: when `O` defines oracle `A`,
+`oracleCircuitSat O` holds on `encodeWordNat xs` iff `OracleCircuit.Sat A xs`. -/
 theorem oracleCircuitSat_encodeWordNat_iff (O : ArithmeticSemisentence 1) (A : Word → Bool)
     (hA : ∀ q : Word, O.Evalb (M := Nat) ![encodeWordNat q] ↔ A q = true) (xs : Word) :
     (oracleCircuitSat O).Evalb (M := Nat) ![encodeWordNat xs] ↔ OracleCircuit.Sat A xs := by
@@ -5731,6 +5910,8 @@ theorem oracleCircuitSat_encodeWordNat_iff (O : ArithmeticSemisentence 1) (A : W
           simp only [OracleCircuit.lookup, List.getElem?_eq_getElem hout_lt, Option.getD_some] at hout_true
           simp [hout_true]
 
+/-- Boolean form of `oracleCircuitSat_encodeWordNat_iff`: on `encodeWordNat xs`,
+`oracleCircuitSat O` holds iff `satBool A xs = true`. -/
 theorem oracleCircuitSat_encodeWordNat_iff_satBool (O : ArithmeticSemisentence 1) (A : Word → Bool)
     (hA : ∀ q : Word, O.Evalb (M := Nat) ![encodeWordNat q] ↔ A q = true) (xs : Word) :
     (oracleCircuitSat O).Evalb (M := Nat) ![encodeWordNat xs] ↔ satBool A xs = true :=
@@ -5740,6 +5921,9 @@ private theorem norm_nat_eq_encodeWordNat (m : Nat) :
     WordNormalization.norm (m : Nat) = encodeWordNat (wordUnrank (wordRankHFS (V := Nat) m)) :=
   (wordUnrankHFS_wordRankHFS (V := Nat) m).symm.trans (wordUnrankHFS_nat _)
 
+/-- Standard-`Nat` semantics of `oracleSpecCert O`: packed candidate `w` satisfies
+`oracleSpecCert O` in `Nat` iff `program w` decides `satBool A` on every word `xs` within
+`coefficient w * (xs.length + 1) ^ exponent w` steps. -/
 theorem oracleSpecCert_nat_iff (O : ArithmeticSemisentence 1) (A : Word → Bool)
     (hA : ∀ q : Word, O.Evalb (M := Nat) ![encodeWordNat q] ↔ A q = true) (w : Nat) :
     (oracleSpecCert O).Evalb (M := Nat) ![w] ↔
@@ -5781,6 +5965,7 @@ theorem oracleSpecCert_nat_iff (O : ArithmeticSemisentence 1) (A : Word → Bool
       rw [oracleRelation_eval, hclk, oracleRunTrace_nat_eq O A hA, hxs, hs]
       exact ⟨by decide, rfl⟩
 
+/-- Unpacked form of `oracleSpecCert_nat_iff` for `CodedClockedFamily.index e c k`. -/
 theorem oracleSpecCert_index_nat_iff (O : ArithmeticSemisentence 1) (A : Word → Bool)
     (hA : ∀ q : Word, O.Evalb (M := Nat) ![encodeWordNat q] ↔ A q = true) (e c k : Nat) :
     (oracleSpecCert O).Evalb (M := Nat) ![PNP.CodedClockedFamily.index e c k] ↔
@@ -5789,6 +5974,8 @@ theorem oracleSpecCert_index_nat_iff (O : ArithmeticSemisentence 1) (A : Word �
     simpa [PNP.CodedClockedFamily.index] using (pack_nat e c k).symm
   rw [oracleSpecCert_nat_iff O A hA, hpack, program_pack, coefficient_pack, exponent_pack]
 
+/-- The existential sentence `∃¹ (oracleSpecCert O)` is true in `Nat` if and only if
+`InPA A (satBool A)` holds (when `O` defines `A`). -/
 theorem oracleSpecExists_nat_iff_inPA (O : ArithmeticSemisentence 1) (A : Word → Bool)
     (hA : ∀ q : Word, O.Evalb (M := Nat) ![encodeWordNat q] ↔ A q = true) :
     (∃¹ (oracleSpecCert O)).Evalb (M := Nat) ![] ↔ InPA A (satBool A) := by
@@ -5805,6 +5992,9 @@ theorem oracleSpecExists_nat_iff_inPA (O : ArithmeticSemisentence 1) (A : Word �
     exact ⟨PNP.CodedClockedFamily.index e c k,
       (oracleSpecCert_index_nat_iff O A hA e c k).mpr h⟩
 
+/-- Standard-`Nat` semantics of `oracleRawPsi O`: program code `e` satisfies
+`oracleRawPsi O` in `Nat` iff there exist polynomial clock parameters `(c, k)` under which `e`
+decides `satBool A` on every word. -/
 theorem oracleRawPsi_nat_iff (O : ArithmeticSemisentence 1) (A : Word → Bool)
     (hA : ∀ q : Word, O.Evalb (M := Nat) ![encodeWordNat q] ↔ A q = true) (e : Nat) :
     (oracleRawPsi O).Evalb (M := Nat) ![e] ↔
@@ -5954,22 +6144,27 @@ private theorem closure_of_bounded {n : Nat} {A : ArithmeticSemisentence n}
   | @ball m B t _ ih => exact .ball rfl (Rew.bShift_positive t) ih
   | @bex m B t _ ih => exact .bexs rfl (Rew.bShift_positive t) ih
 
+/-- `oracleCertBoundedMatrix Opos Oneg` satisfies the syntactic `Bounded` predicate. -/
 theorem oracleCertBoundedMatrix_bounded (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     Bounded (oracleCertBoundedMatrix Opos Oneg) :=
   collectPi1_bounded (oracleCertPi Opos Oneg).pi_prop
 
+/-- `oracleCertPrenex Opos Oneg` is in `PrenexBounded` normal form. -/
 theorem oracleCertPrenex_supported (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     PrenexBounded (oracleCertPrenex Opos Oneg) :=
   collectPi1_prenexBounded (oracleCertPi Opos Oneg).pi_prop
 
+/-- `oracleCertPrenex Opos Oneg` lies in the bounded-quantifier `𝚷₁` hierarchy. -/
 theorem oracleCertPrenex_pi1 (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     ℬ[<, ℒₒᵣ].Hierarchy 𝚷 1 (oracleCertPrenex Opos Oneg) :=
   .all (.bounded _ _ _ (closure_of_bounded (oracleCertBoundedMatrix_bounded Opos Oneg)))
 
+/-- `oraclePsiBoundedMatrix Opos Oneg` satisfies the syntactic `Bounded` predicate. -/
 theorem oraclePsiBoundedMatrix_bounded (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     Bounded (oraclePsiBoundedMatrix Opos Oneg) :=
   collectPi1_bounded (oraclePsiPi Opos Oneg).pi_prop
 
+/-- `oraclePsiMatrix Opos Oneg` is in `PrenexBounded` normal form. -/
 theorem oraclePsiMatrix_supported (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     PrenexBounded (oraclePsiMatrix Opos Oneg) :=
   collectPi1_prenexBounded (oraclePsiPi Opos Oneg).pi_prop
@@ -5977,6 +6172,7 @@ theorem oraclePsiMatrix_supported (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
 section OracleDelta1Model
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- Semantic unfolding of `OracleDelta1Hypothesis O Opos Oneg` in any model `V ⊧ 𝗜𝚺₁`. -/
 theorem oracleDelta1Hypothesis_eval (O : ArithmeticSemisentence 1)
     (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     (OracleDelta1Hypothesis O Opos Oneg).Evalb (M := V) ![] ↔
@@ -5985,6 +6181,8 @@ theorem oracleDelta1Hypothesis_eval (O : ArithmeticSemisentence 1)
   simp [OracleDelta1Hypothesis, Semiformula.Evalb, Semiformula.eval_substs,
     Matrix.constant_eq_singleton]
 
+/-- Under a `𝚫ᴬ₁` presentation `(Opos, Oneg)` of `O` on binary words,
+`gateStepDelta1 Opos Oneg` defines `b = evalGatePropV O z vs idx g` in any model `V ⊧ 𝗜𝚺₁`. -/
 theorem gateStepDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hag : ∀ q : V, WordNormalization.Word q →
       ((O.Evalb ![q] ↔ Opos.val.Evalb ![q]) ∧ (¬O.Evalb ![q] ↔ Oneg.val.Evalb ![q])))
@@ -5995,6 +6193,8 @@ theorem gateStepDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ�
   simp only [projectBitsHFSDef_eval, Matrix.constant_eq_singleton]
   exact gateStep_body_iff hag (fun _ => not_lt)
 
+/-- Under `(Opos, Oneg)` presenting `O`, `gateValsConsistentDelta1 Opos Oneg` is
+semantically equivalent to `GateValsConsistent O` in any model `V ⊧ 𝗜𝚺₁`. -/
 theorem gateValsConsistentDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hag : ∀ q : V, WordNormalization.Word q →
       ((O.Evalb ![q] ↔ Opos.val.Evalb ![q]) ∧ (¬O.Evalb ![q] ↔ Oneg.val.Evalb ![q])))
@@ -6005,6 +6205,8 @@ theorem gateValsConsistentDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg 
   simp [Semiformula.eval_substs, Matrix.constant_eq_singleton, Matrix.fun_eq_vec_two,
     Matrix.fun_eq_vec_three, fun_eq_vec_five, gateStepDelta1_eval hag, eq_comm]
 
+/-- Under `(Opos, Oneg)` presenting `O`, the positive `𝚺ᴬ₁` formula
+`oracleCircuitSatPos Opos Oneg` is equivalent to `oracleCircuitSat O` in any model `V ⊧ 𝗜𝚺₁`. -/
 theorem oracleCircuitSatPos_eval {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hag : ∀ q : V, WordNormalization.Word q →
       ((O.Evalb ![q] ↔ Opos.val.Evalb ![q]) ∧ (¬O.Evalb ![q] ↔ Oneg.val.Evalb ![q])))
@@ -6014,6 +6216,9 @@ theorem oracleCircuitSatPos_eval {O : ArithmeticSemisentence 1} {Opos Oneg : �
   simp only [parseCircuitHFSDef_eval, gateValsConsistentDelta1_eval hag]
   exact oracleCircuitSat_body_iff
 
+/-- Under `(Opos, Oneg)` presenting `O`, the positive `𝚺ᴬ₁` formula
+`oracleCircuitSatNeg Opos Oneg` is equivalent to `¬oracleCircuitSat O` in every model of
+`Peano` (using `gateValsConsistent_exists` and dyadic enumeration of assignments). -/
 theorem oracleCircuitSatNeg_eval [V↓[ℒₒᵣ] ⊧* Peano]
     {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hag : ∀ q : V, WordNormalization.Word q →
@@ -6073,6 +6278,8 @@ theorem oracleCircuitSatNeg_eval [V↓[ℒₒᵣ] ⊧* Peano]
         exact ⟨vs, hgvc, fun h1 => hnsat ⟨c, rfl, wordUnrankHFS r, wordUnrankHFS_word r, hl, vs, hgvc, h1⟩⟩
       · exact Or.inl hl
 
+/-- Under `(Opos, Oneg)` presenting `O`, `stepRelDelta1 Opos Oneg` defines the
+single-step transition `cfg' = stepCfgProp O e cfg` in any model `V ⊧ 𝗜𝚺₁`. -/
 theorem stepRelDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hag : ∀ q : V, WordNormalization.Word q →
       ((O.Evalb ![q] ↔ Opos.val.Evalb ![q]) ∧ (¬O.Evalb ![q] ↔ Oneg.val.Evalb ![q])))
@@ -6089,6 +6296,8 @@ theorem stepRelDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ�
   · by_cases ho : O.Evalb ![cfgQueryWord cfg] <;> simp [hm, ho, ← hq.1, ← hq.2]
   · simp [hm, stepCfgByAnswer_nonquery hm (b := 0), stepCfgByAnswer_nonquery hm]
 
+/-- Under `(Opos, Oneg)` presenting `O`, `oracleTraceAtDelta1 Opos Oneg` is
+equivalent to `IsOracleTrace O` in any model `V ⊧ 𝗜𝚺₁`. -/
 theorem oracleTraceAtDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hag : ∀ q : V, WordNormalization.Word q →
       ((O.Evalb ![q] ↔ Opos.val.Evalb ![q]) ∧ (¬O.Evalb ![q] ↔ Oneg.val.Evalb ![q])))
@@ -6097,6 +6306,8 @@ theorem oracleTraceAtDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg : �
   simp [oracleTraceAtDelta1, IsOracleTrace, Semiformula.eval_substs, Matrix.fun_eq_vec_two,
     Matrix.fun_eq_vec_three, Matrix.fun_eq_vec_four, stepRelDelta1_eval hag, eq_comm]
 
+/-- Under `(Opos, Oneg)` presenting `O`, `oracleRunTraceDelta1 Opos Oneg` is
+equivalent to `oracleRunTrace O` in any model `V ⊧ 𝗜𝚺₁`. -/
 theorem oracleRunTraceDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hag : ∀ q : V, WordNormalization.Word q →
       ((O.Evalb ![q] ↔ Opos.val.Evalb ![q]) ∧ (¬O.Evalb ![q] ↔ Oneg.val.Evalb ![q])))
@@ -6107,6 +6318,8 @@ theorem oracleRunTraceDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg : �
   simp [oracleRunTraceDelta1, Semiformula.eval_substs, Matrix.fun_eq_vec_two,
     Matrix.fun_eq_vec_three, Matrix.fun_eq_vec_four, oracleTraceAtDelta1_eval hag]
 
+/-- Under `(Opos, Oneg)` presenting `O`, `oracleEvalRunDelta1 Opos Oneg` defines the
+clocked evaluation outcome of `program w` on `x` at fuel `clock w x`. -/
 theorem oracleEvalRunDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hag : ∀ q : V, WordNormalization.Word q →
       ((O.Evalb ![q] ↔ Opos.val.Evalb ![q]) ∧ (¬O.Evalb ![q] ↔ Oneg.val.Evalb ![q])))
@@ -6117,6 +6330,8 @@ theorem oracleEvalRunDelta1_eval {O : ArithmeticSemisentence 1} {Opos Oneg : �
     Matrix.fun_eq_vec_three, Matrix.fun_eq_vec_four, oracleRunTraceDelta1_eval hag,
     -oracleRunTrace_eval]
 
+/-- Under `(Opos, Oneg)` presenting `O`, the `𝚷ᴬ₁` certificate
+`oracleCertPi Opos Oneg` is equivalent to `oracleSpecCert O` in every model of `Peano`. -/
 theorem oracleCertPi_eval [V↓[ℒₒᵣ] ⊧* Peano]
     {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hag : ∀ q : V, WordNormalization.Word q →
@@ -6155,10 +6370,14 @@ theorem oracleCertPi_eval [V↓[ℒₒᵣ] ⊧* Peano]
 
 end OracleDelta1Model
 
+/-- `𝗜𝚺₁` proves that `oracleCertPi Opos Oneg` is equivalent to its computable
+choice-free `PrenexBounded` normal form `oracleCertPrenex Opos Oneg`. -/
 theorem isigma1_oracleCertPrenex_of_pi (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     𝗜𝚺₁ ⊢ ∀¹ ((oracleCertPi Opos Oneg).val 🡘 oracleCertPrenex Opos Oneg) :=
   collectPi1_provable_iSigma1 (oracleCertPi Opos Oneg).pi_prop
 
+/-- `𝗜𝚺₁` proves that `oraclePsiPi Opos Oneg` is equivalent to its computable
+choice-free `PrenexBounded` normal form `oraclePsiMatrix Opos Oneg`. -/
 theorem isigma1_oraclePsiMatrix_of_pi (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     𝗜𝚺₁ ⊢ ∀¹* ((oraclePsiPi Opos Oneg).val 🡘 oraclePsiMatrix Opos Oneg) :=
   collectPi1_provable_iSigma1 (oraclePsiPi Opos Oneg).pi_prop
@@ -6178,6 +6397,9 @@ private theorem pa_inst_of_all_iff {A B : ArithmeticSemisentence 1}
   simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton] using
     he (ORingStructure.numeral n)
 
+/-- In `Peano`, `OracleDelta1Hypothesis O Opos Oneg` implies that
+`oracleCircuitSatPos` and `oracleCircuitSatNeg` give a `𝚫ᴬ₁` presentation of
+`oracleCircuitSat O`. -/
 theorem pa_oracleCircuitSat_delta1_imp (O : ArithmeticSemisentence 1)
     (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     Peano ⊢ OracleDelta1Hypothesis O Opos Oneg 🡒
@@ -6192,12 +6414,16 @@ theorem pa_oracleCircuitSat_delta1_imp (O : ArithmeticSemisentence 1)
   have hag := (oracleDelta1Hypothesis_eval (V := M) O Opos Oneg).mp hΔ
   exact ⟨(oracleCircuitSatPos_eval hag x).symm, (oracleCircuitSatNeg_eval hag x).symm⟩
 
+/-- Detached version of `pa_oracleCircuitSat_delta1_imp` given a `Peano` proof of
+`OracleDelta1Hypothesis O Opos Oneg`. -/
 theorem pa_oracleCircuitSat_delta1 {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hΔ : Peano ⊢ OracleDelta1Hypothesis O Opos Oneg) :
     Peano ⊢ ∀¹ ((oracleCircuitSat O 🡘 (oracleCircuitSatPos Opos Oneg).val) ⋏
         (∼(oracleCircuitSat O) 🡘 (oracleCircuitSatNeg Opos Oneg).val)) :=
   Entailment.mdp (pa_oracleCircuitSat_delta1_imp O Opos Oneg) hΔ
 
+/-- In `Peano`, `OracleDelta1Hypothesis O Opos Oneg` implies universal equivalence
+between `oracleSpecCert O` and `oracleCertPrenex Opos Oneg`. -/
 theorem pa_oracleCertPrenex_equiv_imp (O : ArithmeticSemisentence 1)
     (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     Peano ⊢ OracleDelta1Hypothesis O Opos Oneg 🡒
@@ -6212,22 +6438,30 @@ theorem pa_oracleCertPrenex_equiv_imp (O : ArithmeticSemisentence 1)
     simpa [models_iff, Semiformula.Evalb] using this
   exact fun hΔ w => (oracleCertPi_eval ((oracleDelta1Hypothesis_eval (V := M) O Opos Oneg).mp hΔ) w).symm.trans (hn w)
 
+/-- Detached universal equivalence in `Peano` between `oracleSpecCert O` and
+`oracleCertPrenex Opos Oneg`. -/
 theorem pa_oracleCertPrenex_equiv {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hΔ : Peano ⊢ OracleDelta1Hypothesis O Opos Oneg) :
     Peano ⊢ ∀¹ (oracleSpecCert O 🡘 oracleCertPrenex Opos Oneg) :=
   Entailment.mdp (pa_oracleCertPrenex_equiv_imp O Opos Oneg) hΔ
 
+/-- Under `Peano ⊢ OracleDelta1Hypothesis O Opos Oneg`, `Peano` proves equivalence of
+`∃¹ (oracleSpecCert O)` and `oracleExistsPrenex Opos Oneg`. -/
 theorem pa_oracleExistsPrenex_equiv {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hΔ : Peano ⊢ OracleDelta1Hypothesis O Opos Oneg) :
     Peano ⊢ (∃¹ (oracleSpecCert O)) 🡘 oracleExistsPrenex Opos Oneg :=
   pa_exists_of_all_iff (pa_oracleCertPrenex_equiv hΔ)
 
+/-- Pointwise instance equivalence in `Peano` between `(oracleSpecCert O)/[↑w]` and
+`(oracleCertPrenex Opos Oneg)/[↑w]` for every standard numeral `w : Nat`. -/
 theorem pa_oracleCertPrenex_instance_equiv {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hΔ : Peano ⊢ OracleDelta1Hypothesis O Opos Oneg) (w : Nat) :
     Peano ⊢ (oracleSpecCert O)/[(↑w : ClosedTerm ℒₒᵣ)] 🡘
       (oracleCertPrenex Opos Oneg)/[(↑w : ClosedTerm ℒₒᵣ)] :=
   pa_inst_of_all_iff (pa_oracleCertPrenex_equiv hΔ) w
 
+/-- In `Peano`, `OracleDelta1Hypothesis O Opos Oneg` implies universal equivalence
+between `oracleRawPsi O` and `oraclePsi Opos Oneg`. -/
 theorem pa_oraclePsi_equiv_imp (O : ArithmeticSemisentence 1)
     (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     Peano ⊢ OracleDelta1Hypothesis O Opos Oneg 🡒
@@ -6254,22 +6488,31 @@ theorem pa_oraclePsi_equiv_imp (O : ArithmeticSemisentence 1)
   simp [oraclePsiPi, Semiformula.Evalb, Semiformula.eval_substs, Matrix.constant_eq_singleton,
     Matrix.fun_eq_vec_four, or_iff_not_imp_left]
 
+/-- Detached universal equivalence in `Peano` between `oracleRawPsi O` and
+`oraclePsi Opos Oneg`. -/
 theorem pa_oraclePsi_equiv {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hΔ : Peano ⊢ OracleDelta1Hypothesis O Opos Oneg) :
     Peano ⊢ ∀¹ (oracleRawPsi O 🡘 oraclePsi Opos Oneg) :=
   Entailment.mdp (pa_oraclePsi_equiv_imp O Opos Oneg) hΔ
 
+/-- Under `Peano ⊢ OracleDelta1Hypothesis O Opos Oneg`, `Peano` proves equivalence of
+`∃¹ (oracleRawPsi O)` and `∃¹ (oraclePsi Opos Oneg)`. -/
 theorem pa_oraclePsi_exists_equiv {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hΔ : Peano ⊢ OracleDelta1Hypothesis O Opos Oneg) :
     Peano ⊢ (∃¹ (oracleRawPsi O)) 🡘 (∃¹ (oraclePsi Opos Oneg)) :=
   pa_exists_of_all_iff (pa_oraclePsi_equiv hΔ)
 
+/-- Pointwise instance equivalence in `Peano` between `(oracleRawPsi O)/[↑e]` and
+`(oraclePsi Opos Oneg)/[↑e]` for every standard program code `e : Nat`. -/
 theorem pa_oraclePsi_instance_equiv {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hΔ : Peano ⊢ OracleDelta1Hypothesis O Opos Oneg) (e : Nat) :
     Peano ⊢ (oracleRawPsi O)/[(↑e : ClosedTerm ℒₒᵣ)] 🡘
       (oraclePsi Opos Oneg)/[(↑e : ClosedTerm ℒₒᵣ)] :=
   pa_inst_of_all_iff (pa_oraclePsi_equiv hΔ) e
 
+/-- Under `Peano ⊢ OracleDelta1Hypothesis O Opos Oneg`, `Peano` proves that the
+packed existential sentence `oracleExistsPrenex Opos Oneg` is equivalent to the visible-clock
+existential `∃¹ (oraclePsi Opos Oneg)`. -/
 theorem pa_oracleExistsPrenex_iff_exists_psi {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hΔ : Peano ⊢ OracleDelta1Hypothesis O Opos Oneg) :
     Peano ⊢ oracleExistsPrenex Opos Oneg 🡘 (∃¹ (oraclePsi Opos Oneg)) := by
@@ -6284,6 +6527,8 @@ theorem pa_oracleExistsPrenex_iff_exists_psi {O : ArithmeticSemisentence 1} {Opo
     simp [oracleRawPsi, Semiformula.eval_substs, Matrix.fun_eq_vec_four] at hr
     obtain ⟨c, k, hck⟩ := hr; exact ⟨pack e c k, hck⟩
 
+/-- Under `Peano ⊢ OracleDelta1Hypothesis O Opos Oneg`, `Peano` proves that
+`oracleCorrect O ⋏ oraclePolytime O` is universally equivalent to `oraclePsi Opos Oneg`. -/
 theorem pa_correct_and_polytime_iff_psi {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hΔ : Peano ⊢ OracleDelta1Hypothesis O Opos Oneg) :
     Peano ⊢ ∀¹ ((oracleCorrect O ⋏ oraclePolytime O) 🡘 oraclePsi Opos Oneg) := by
@@ -6292,6 +6537,7 @@ theorem pa_correct_and_polytime_iff_psi {O : ArithmeticSemisentence 1} {Opos One
   have h2 := Theory.Proof.sound (pa_oraclePsi_equiv hΔ) (pM M)
   simp [models_iff] at h1 h2 ⊢; exact fun e => (h1 e).trans (h2 e)
 
+/-- Forward implication of `pa_correct_and_polytime_iff_psi` in `Peano`. -/
 theorem pa_correct_and_polytime_imp_psi {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hΔ : Peano ⊢ OracleDelta1Hypothesis O Opos Oneg) :
     Peano ⊢ ∀¹ ((oracleCorrect O ⋏ oraclePolytime O) 🡒 oraclePsi Opos Oneg) := by
@@ -6299,6 +6545,8 @@ theorem pa_correct_and_polytime_imp_psi {O : ArithmeticSemisentence 1} {Opos One
   have h := Theory.Proof.sound (pa_correct_and_polytime_iff_psi hΔ) (pM M)
   simp [models_iff] at h ⊢; exact fun e hc hp => (h e).mp ⟨hc, hp⟩
 
+/-- Pointwise instance of `pa_correct_and_polytime_iff_psi` at any standard program
+code `U : Nat`. -/
 theorem pa_correct_and_polytime_instance_iff_psi {O : ArithmeticSemisentence 1} {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hΔ : Peano ⊢ OracleDelta1Hypothesis O Opos Oneg) (U : Nat) :
     Peano ⊢ (((oracleCorrect O)/[(↑U : ClosedTerm ℒₒᵣ)] ⋏
@@ -6306,9 +6554,9 @@ theorem pa_correct_and_polytime_instance_iff_psi {O : ArithmeticSemisentence 1} 
       (oraclePsi Opos Oneg)/[(↑U : ClosedTerm ℒₒᵣ)]) :=
   pa_inst_of_all_iff (pa_correct_and_polytime_iff_psi hΔ) U
 
-/-- Relativized `Q4` same-`U` adequacy bridge: if `Peano` proves `E`, proves
-`(oracleCorrect O)/[↑U]`, and proves `E 🡒 (oraclePolytime O)/[↑U]` for the **same**
-standard program `U : Nat`, then `Peano ⊢ (oraclePsi Opos Oneg)/[↑U]`. -/
+/-- Same-program adequacy bridge: if `Peano` proves `E`, proves `(oracleCorrect O)/[↑U]`,
+and proves `E 🡒 (oraclePolytime O)/[↑U]` for the same standard program `U : Nat`, then
+`Peano ⊢ (oraclePsi Opos Oneg)/[↑U]` under a `Peano`-provable `𝚫ᴬ₁` oracle presentation. -/
 theorem pa_q4_imp_psi_instance {O : ArithmeticSemisentence 1}
     {Opos Oneg : 𝚺ᴬ₁.Semisentence 1} {E : ArithmeticSentence} {U : Nat}
     (hΔ : Peano ⊢ OracleDelta1Hypothesis O Opos Oneg) (hE : Peano ⊢ E)
@@ -6318,9 +6566,10 @@ theorem pa_q4_imp_psi_instance {O : ArithmeticSemisentence 1}
   have heq := pa_correct_and_polytime_instance_iff_psi hΔ U
   cl_prover [hE, hcorr, hpoly, heq]
 
-/-- Relativized `Q4` obstruction: if `Peano ⊢ E` and no standard program `e : Nat`
-satisfies `Peano ⊢ (oraclePsi Opos Oneg)/[↑e]`, then no single standard program `U : Nat`
-simultaneously satisfies `Peano ⊢ (oracleCorrect O)/[↑U]` and `Peano ⊢ E 🡒 (oraclePolytime O)/[↑U]`. -/
+/-- Same-program polynomial-time proof obstruction: if `Peano ⊢ E` and no standard
+program `e : Nat` satisfies `Peano ⊢ (oraclePsi Opos Oneg)/[↑e]`, then no single standard
+program `U : Nat` can simultaneously satisfy `Peano ⊢ (oracleCorrect O)/[↑U]` and
+`Peano ⊢ E 🡒 (oraclePolytime O)/[↑U]`. -/
 theorem not_same_program_q4_of_no_named_psi {O : ArithmeticSemisentence 1}
     {Opos Oneg : 𝚺ᴬ₁.Semisentence 1} {E : ArithmeticSentence}
     (hΔ : Peano ⊢ OracleDelta1Hypothesis O Opos Oneg) (hE : Peano ⊢ E)
@@ -6334,6 +6583,8 @@ private instance pack_sigma1_defined' {V : Type*} [ORingStructure V] [V↓[ℒ�
     𝚺ᴬ₁-Function₃[V] pack via packSigma1Def' :=
   .mk fun v => by rw [Matrix.fun_eq_vec_four v]; simp [packSigma1Def']
 
+/-- If `Peano` proves the packed prenex certificate at `CodedClockedFamily.index U c k`,
+then `Peano` proves `(oraclePsi Opos Oneg)/[↑U]` for the underlying program `U`. -/
 theorem pa_oraclePsi_of_pa_oracleCertPrenex_index {O : ArithmeticSemisentence 1}
     {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hΔ : Peano ⊢ OracleDelta1Hypothesis O Opos Oneg) (U c k : Nat)
@@ -6359,6 +6610,9 @@ theorem pa_oraclePsi_of_pa_oracleCertPrenex_index {O : ArithmeticSemisentence 1}
   simpa [models_iff, Semiformula.eval_substs, Semiformula.Evalb,
     Matrix.constant_eq_singleton, numeral_eq_natCast] using (hpsiE (U : M)).mp hrawU
 
+/-- Contrapositive of `pa_oraclePsi_of_pa_oracleCertPrenex_index`: if `Peano` proves
+`(oraclePsi Opos Oneg)/[↑e]` for no standard program `e`, then it proves
+`(oracleCertPrenex Opos Oneg)/[↑w]` for no packed numeral `w`. -/
 theorem no_named_oracleCertPrenex_of_no_named_psi {O : ArithmeticSemisentence 1}
     {Opos Oneg : 𝚺ᴬ₁.Semisentence 1}
     (hΔ : Peano ⊢ OracleDelta1Hypothesis O Opos Oneg)
@@ -6368,6 +6622,8 @@ theorem no_named_oracleCertPrenex_of_no_named_psi {O : ArithmeticSemisentence 1}
     w.unpair.1 w.unpair.2.unpair.1 w.unpair.2.unpair.2
     (by simpa [PNP.CodedClockedFamily.index] using hw))
 
+/-- Standard-`Nat` semantics of `oracleCertPrenex Opos Oneg` when `O` defines `A` and
+`OracleDelta1Hypothesis O Opos Oneg` holds in `Nat`. -/
 theorem oracleCertPrenex_nat_iff {O : ArithmeticSemisentence 1}
     {Opos Oneg : 𝚺ᴬ₁.Semisentence 1} {A : Word → Bool}
     (hA : ∀ q : Word, O.Evalb (M := Nat) ![encodeWordNat q] ↔ A q = true)
@@ -6383,6 +6639,7 @@ theorem oracleCertPrenex_nat_iff {O : ArithmeticSemisentence 1}
     ((oracleCertPi_eval ((oracleDelta1Hypothesis_eval (V := Nat) O Opos Oneg).mp hΔ_nat) w).trans
       (oracleSpecCert_nat_iff O A hA w))
 
+/-- Unpacked form of `oracleCertPrenex_nat_iff` at `CodedClockedFamily.index e c k`. -/
 theorem oracleCertPrenex_index_nat_iff {O : ArithmeticSemisentence 1}
     {Opos Oneg : 𝚺ᴬ₁.Semisentence 1} {A : Word → Bool}
     (hA : ∀ q : Word, O.Evalb (M := Nat) ![encodeWordNat q] ↔ A q = true)
@@ -6392,6 +6649,9 @@ theorem oracleCertPrenex_index_nat_iff {O : ArithmeticSemisentence 1}
   rw [oracleCertPrenex_nat_iff hA hΔ_nat, ← oracleSpecCert_nat_iff O A hA,
     oracleSpecCert_index_nat_iff O A hA]
 
+/-- Standard-`Nat` equivalence between `oracleExistsPrenex Opos Oneg` and
+`InPA A (satBool A)` when `O` defines `A` and `(Opos, Oneg)` is a `𝚫ᴬ₁` presentation of `O` in
+`Nat`. -/
 theorem oracleExistsPrenex_nat_iff_inPA {O : ArithmeticSemisentence 1}
     {Opos Oneg : 𝚺ᴬ₁.Semisentence 1} {A : Word → Bool}
     (hA : ∀ q : Word, O.Evalb (M := Nat) ![encodeWordNat q] ↔ A q = true)
@@ -6408,6 +6668,8 @@ theorem oracleExistsPrenex_nat_iff_inPA {O : ArithmeticSemisentence 1}
     simp only [oracleExistsPrenex, Semiformula.Evalb, Semiformula.eval_ex, heqw]).trans
     (oracleSpecExists_nat_iff_inPA O A hA)
 
+/-- Standard-`Nat` semantics of `oraclePsi Opos Oneg`: program `e` satisfies it in
+`Nat` iff there exist polynomial clock parameters `(c, k)` under which `e` decides `satBool A`. -/
 theorem oraclePsi_nat_iff {O : ArithmeticSemisentence 1}
     {Opos Oneg : 𝚺ᴬ₁.Semisentence 1} {A : Word → Bool}
     (hA : ∀ q : Word, O.Evalb (M := Nat) ![encodeWordNat q] ↔ A q = true)
@@ -6428,34 +6690,50 @@ section OracleHeytingConsequences
 open PNP.StandardRoot PNP.LJPropositional PNP.TranslationErasure PNP.ReadingTranslation
 open PNP.NegativeTranslation PNP.NegativeCertificates PNP.ObjectLogic
 
+/-- In `Heyting`, the negative translation `(oracleCertPrenex Opos Oneg)ᴺ` is
+universally equivalent to its direct `intuitionisticReading`. -/
 theorem heyting_oracleCertPrenex_universal_erasure (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     Heyting ⊢ ∀¹ ((oracleCertPrenex Opos Oneg)ᴺ 🡘 intuitionisticReading (oracleCertPrenex Opos Oneg)) :=
   heyting_universal_erasure (oracleCertPrenex Opos Oneg) (oracleCertPrenex_supported Opos Oneg)
 
+/-- In `Heyting`, `∃¹ (oracleCertPrenex Opos Oneg)ᴺ` is equivalent to
+`∃¹ intuitionisticReading (oracleCertPrenex Opos Oneg)`. -/
 theorem heyting_oracleCertPrenex_existential_erasure (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     Heyting ⊢ (∃¹ (oracleCertPrenex Opos Oneg)ᴺ) 🡘 (∃¹ intuitionisticReading (oracleCertPrenex Opos Oneg)) :=
   heyting_existential_erasure (oracleCertPrenex Opos Oneg) (oracleCertPrenex_supported Opos Oneg)
 
+/-- In `Heyting`, the negative translation and direct `intuitionisticReading` of
+`(oracleCertPrenex Opos Oneg)/[↑w]` are equivalent for every standard numeral `w : Nat`. -/
 theorem heyting_oracleCertPrenex_instance_erasure (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) (w : Nat) :
     Heyting ⊢ ((oracleCertPrenex Opos Oneg)/[(↑w : ClosedTerm ℒₒᵣ)])ᴺ 🡘
       intuitionisticReading ((oracleCertPrenex Opos Oneg)/[(↑w : ClosedTerm ℒₒᵣ)]) :=
   heyting_sentence_erasure _ ((oracleCertPrenex_supported Opos Oneg).rew _)
 
+/-- For every standard numeral `w : Nat`, `Heyting` proves the `intuitionisticReading`
+of `(oracleCertPrenex Opos Oneg)/[↑w]` iff `Peano` proves `(oracleCertPrenex Opos Oneg)/[↑w]`. -/
 theorem heyting_oracleCertPrenex_instance_iff_pa (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) (w : Nat) :
     (Heyting ⊢ intuitionisticReading ((oracleCertPrenex Opos Oneg)/[(↑w : ClosedTerm ℒₒᵣ)])) ↔
       (Peano ⊢ (oracleCertPrenex Opos Oneg)/[(↑w : ClosedTerm ℒₒᵣ)]) :=
   reading_provable_iff_pa _ ((oracleCertPrenex_supported Opos Oneg).rew _)
 
+/-- Witness extraction for the negative-translated existential: `Heyting` proves
+`∃¹ (oracleCertPrenex Opos Oneg)ᴺ` iff `Peano` proves `(oracleCertPrenex Opos Oneg)/[↑w]` for
+some standard numeral `w : Nat`. -/
 theorem oracleCertPrenex_negative_existential_iff_pa_certificate (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     (Heyting ⊢ ∃¹ (oracleCertPrenex Opos Oneg)ᴺ) ↔
       ∃ w : Nat, Peano ⊢ (oracleCertPrenex Opos Oneg)/[(↑w : ClosedTerm ℒₒᵣ)] :=
   PNP.NegativeCertificates.negative_existential_iff_pa_certificate (oracleCertPrenex Opos Oneg)
 
+/-- Witness extraction for the direct intuitionistic reading: `Heyting` proves
+`∃¹ intuitionisticReading (oracleCertPrenex Opos Oneg)` iff `Peano` proves
+`(oracleCertPrenex Opos Oneg)/[↑w]` for some standard numeral `w : Nat`. -/
 theorem oracleCertPrenex_existential_iff_pa_certificate (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     (Heyting ⊢ ∃¹ intuitionisticReading (oracleCertPrenex Opos Oneg)) ↔
       ∃ w : Nat, Peano ⊢ (oracleCertPrenex Opos Oneg)/[(↑w : ClosedTerm ℒₒᵣ)] :=
   existential_iff_pa_certificate (oracleCertPrenex Opos Oneg) (oracleCertPrenex_supported Opos Oneg)
 
+/-- `Peano` proves `oracleExistsPrenex Opos Oneg` iff `Heyting` proves
+`∼∼(∃¹ (oracleCertPrenex Opos Oneg)ᴺ)`. -/
 theorem pa_oracleExistsPrenex_iff_negative_doubleNeg (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     (Peano ⊢ oracleExistsPrenex Opos Oneg) ↔
       (Heyting ⊢ ∼∼(∃¹ (oracleCertPrenex Opos Oneg)ᴺ)) :=
@@ -6468,6 +6746,8 @@ private theorem heyting_dn_of_imp {P Q : Sentenceᵢ ℒₒᵣ}
   simpa only [LogicalConnective.HomClass.map_neg] using Entailment.mdp (Entailment.CNNNN_of_C hc)
     (by simpa only [LogicalConnective.HomClass.map_neg] using OpenTheory.ofTheory (T := H) h)
 
+/-- `Peano` proves `oracleExistsPrenex Opos Oneg` iff `Heyting` proves
+`∼∼(∃¹ intuitionisticReading (oracleCertPrenex Opos Oneg))`. -/
 theorem pa_oracleExistsPrenex_iff_heyting_doubleNeg (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     (Peano ⊢ oracleExistsPrenex Opos Oneg) ↔
       (Heyting ⊢ ∼∼(∃¹ intuitionisticReading (oracleCertPrenex Opos Oneg))) := by
@@ -6478,12 +6758,18 @@ theorem pa_oracleExistsPrenex_iff_heyting_doubleNeg (Opos Oneg : 𝚺ᴬ₁.Semi
   exact (pa_oracleExistsPrenex_iff_negative_doubleNeg Opos Oneg).trans
     ⟨heyting_dn_of_imp (Entailment.C_of_E_mp he), heyting_dn_of_imp (Entailment.C_of_E_mpr he)⟩
 
+/-- Double-negation stability of `∃¹ (oracleCertPrenex Opos Oneg)ᴺ` in `Heyting` holds
+iff there is a single standard numeral `w : Nat` that `Peano` proves works conditionally on
+`oracleExistsPrenex Opos Oneg`. -/
 theorem oracleCertPrenex_r01_negative_stability_iff_conditional_pa (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     (Heyting ⊢ (∼∼(∃¹ (oracleCertPrenex Opos Oneg)ᴺ) 🡒 ∃¹ (oracleCertPrenex Opos Oneg)ᴺ)) ↔
       ∃ w : Nat, Peano ⊢ (oracleExistsPrenex Opos Oneg 🡒
         (oracleCertPrenex Opos Oneg)/[(↑w : ClosedTerm ℒₒᵣ)]) :=
   PNP.NegativeCertificates.stability_iff_conditional_pa_certificate (oracleCertPrenex Opos Oneg)
 
+/-- Double-negation stability of `∃¹ intuitionisticReading (oracleCertPrenex Opos Oneg)`
+in `Heyting` holds iff some standard numeral `w : Nat` is provably a witness in `Peano`
+conditionally on `oracleExistsPrenex Opos Oneg`. -/
 theorem oracleCertPrenex_r01_stability_iff_conditional_pa (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     (Heyting ⊢ (∼∼(∃¹ intuitionisticReading (oracleCertPrenex Opos Oneg)) 🡒
         ∃¹ intuitionisticReading (oracleCertPrenex Opos Oneg))) ↔
@@ -6492,6 +6778,9 @@ theorem oracleCertPrenex_r01_stability_iff_conditional_pa (Opos Oneg : 𝚺ᴬ�
   stability_iff_conditional_pa_certificate
     (oracleCertPrenex Opos Oneg) (oracleCertPrenex_supported Opos Oneg)
 
+/-- When `oracleExistsPrenex Opos Oneg` is false in `Nat`, double-negation stability
+of `∃¹ (oracleCertPrenex Opos Oneg)ᴺ` in `Heyting` is equivalent to `Peano` refuting
+`oracleExistsPrenex Opos Oneg`. -/
 theorem oracleCertPrenex_r02_negative_stability_iff_pa_refutation (Opos Oneg : 𝚺ᴬ₁.Semisentence 1)
     (hfalse : ¬(oracleExistsPrenex Opos Oneg).Eval (M := Nat) ![] Empty.elim) :
     (Heyting ⊢ (∼∼(∃¹ (oracleCertPrenex Opos Oneg)ᴺ) 🡒 ∃¹ (oracleCertPrenex Opos Oneg)ᴺ)) ↔
@@ -6499,6 +6788,9 @@ theorem oracleCertPrenex_r02_negative_stability_iff_pa_refutation (Opos Oneg : �
   PNP.NegativeCertificates.false_pi_one_stability_iff_pa_refutation
     (oracleCertPrenex Opos Oneg) (oracleCertPrenex_pi1 Opos Oneg) hfalse
 
+/-- When `oracleExistsPrenex Opos Oneg` is false in `Nat`, double-negation stability
+of `∃¹ intuitionisticReading (oracleCertPrenex Opos Oneg)` in `Heyting` is equivalent to
+`Peano` refuting `oracleExistsPrenex Opos Oneg`. -/
 theorem oracleCertPrenex_r02_stability_iff_pa_refutation (Opos Oneg : 𝚺ᴬ₁.Semisentence 1)
     (hfalse : ¬(oracleExistsPrenex Opos Oneg).Eval (M := Nat) ![] Empty.elim) :
     (Heyting ⊢ (∼∼(∃¹ intuitionisticReading (oracleCertPrenex Opos Oneg)) 🡒
@@ -6508,6 +6800,9 @@ theorem oracleCertPrenex_r02_stability_iff_pa_refutation (Opos Oneg : 𝚺ᴬ₁
     (oracleCertPrenex_supported Opos Oneg)).symm.trans
     (oracleCertPrenex_r02_negative_stability_iff_pa_refutation Opos Oneg hfalse)
 
+/-- Given `Peano ⊢ oracleExistsPrenex Opos Oneg`, double-negation stability of
+`∃¹ intuitionisticReading (oracleCertPrenex Opos Oneg)` in `Heyting` is equivalent to `Peano`
+proving `(oracleCertPrenex Opos Oneg)/[↑w]` for some standard numeral `w : Nat`. -/
 theorem oracleCertPrenex_r03_stability_iff_certificate (Opos Oneg : 𝚺ᴬ₁.Semisentence 1)
     (hpa : Peano ⊢ oracleExistsPrenex Opos Oneg) :
     (Heyting ⊢ (∼∼(∃¹ intuitionisticReading (oracleCertPrenex Opos Oneg)) 🡒
@@ -6518,6 +6813,10 @@ theorem oracleCertPrenex_r03_stability_iff_certificate (Opos Oneg : 𝚺ᴬ₁.S
     (PNP.NegativeCertificates.negative_existential_stability_iff_certificate
       (oracleCertPrenex Opos Oneg) hpa)
 
+/-- Unprovability bundle for the direct intuitionistic reading of `oracleCertPrenex`:
+if `Peano` proves `oracleExistsPrenex Opos Oneg` without proving any named instance `w : Nat`,
+then `Heyting` proves its double negation but proves neither the existential nor its
+double-negation stability. -/
 theorem oracleCertPrenex_faithful_consequences (Opos Oneg : 𝚺ᴬ₁.Semisentence 1)
     (h_exists : Peano ⊢ oracleExistsPrenex Opos Oneg)
     (h_no_named : ∀ w : Nat, Peano ⊬ (oracleCertPrenex Opos Oneg)/[(↑w : ClosedTerm ℒₒᵣ)]) :
@@ -6531,6 +6830,9 @@ theorem oracleCertPrenex_faithful_consequences (Opos Oneg : 𝚺ᴬ₁.Semisente
     h_no_named w hw
   ⟨hnn, hnot, not_stable hnn hnot⟩
 
+/-- Unprovability bundle for the negative-translated existential
+`∃¹ (oracleCertPrenex Opos Oneg)ᴺ` under the same `Peano` hypotheses as
+`oracleCertPrenex_faithful_consequences`. -/
 theorem oracleCertPrenex_negative_consequences (Opos Oneg : 𝚺ᴬ₁.Semisentence 1)
     (h_exists : Peano ⊢ oracleExistsPrenex Opos Oneg)
     (h_no_named : ∀ w : Nat, Peano ⊬ (oracleCertPrenex Opos Oneg)/[(↑w : ClosedTerm ℒₒᵣ)]) :
@@ -6543,22 +6845,30 @@ theorem oracleCertPrenex_negative_consequences (Opos Oneg : 𝚺ᴬ₁.Semisente
     h_no_named w hw
   ⟨hnn, hnot, not_stable hnn hnot⟩
 
-/-- Visible-`∃ c k` (`oraclePsi`) erasure and witness characterizations via `ExistentialClockErasure`. -/
+/-- In `Heyting`, the negative translation of `∃¹ (oraclePsi Opos Oneg)` is equivalent
+to the double-negated intuitionistic reading of `∃¹ (oraclePsi Opos Oneg)`. -/
 theorem heyting_oraclePsi_doubleNeg_erasure (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     Heyting ⊢ (∃¹ (oraclePsi Opos Oneg))ᴺ 🡘 ∼∼(∃¹ (intuitionisticReading (oraclePsi Opos Oneg))) :=
   heyting_rawCert_doubleNeg_erasure (oraclePsiMatrix Opos Oneg) (oraclePsiMatrix_supported Opos Oneg)
 
+/-- Pointwise double-negation erasure in `Heyting` for `(oraclePsi Opos Oneg)/[↑e]` at
+every standard program code `e : Nat`. -/
 theorem heyting_oraclePsi_instance_doubleNeg_erasure (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) (e : Nat) :
     Heyting ⊢ ((oraclePsi Opos Oneg)/[(↑e : ClosedTerm ℒₒᵣ)])ᴺ 🡘
       ∼∼(intuitionisticReading ((oraclePsi Opos Oneg)/[(↑e : ClosedTerm ℒₒᵣ)])) :=
   heyting_rawCert_instance_doubleNeg_erasure
     (oraclePsiMatrix Opos Oneg) (oraclePsiMatrix_supported Opos Oneg) e
 
+/-- `Peano` proves `∃¹ (oraclePsi Opos Oneg)` iff `Heyting` proves
+`∼∼(∃¹ intuitionisticReading (oraclePsi Opos Oneg))`. -/
 theorem pa_iff_heyting_doubleNeg_oraclePsi (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     (Peano ⊢ ∃¹ (oraclePsi Opos Oneg)) ↔
       (Heyting ⊢ ∼∼(∃¹ (intuitionisticReading (oraclePsi Opos Oneg)))) :=
   pa_iff_heyting_doubleNeg_rawCert (oraclePsiMatrix Opos Oneg) (oraclePsiMatrix_supported Opos Oneg)
 
+/-- For every standard program code `e : Nat`, `Peano` proves
+`(oraclePsi Opos Oneg)/[↑e]` iff `Heyting` proves
+`∼∼(intuitionisticReading ((oraclePsi Opos Oneg)/[↑e]))`. -/
 theorem pa_oraclePsi_instance_iff_heyting_doubleNeg (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) (e : Nat) :
     (Peano ⊢ (oraclePsi Opos Oneg)/[(↑e : ClosedTerm ℒₒᵣ)]) ↔
       (Heyting ⊢ ∼∼(intuitionisticReading ((oraclePsi Opos Oneg)/[(↑e : ClosedTerm ℒₒᵣ)]))) := by
@@ -6574,11 +6884,17 @@ theorem pa_oraclePsi_instance_iff_heyting_doubleNeg (Opos Oneg : 𝚺ᴬ₁.Semi
       (PNP.HAClassicalEmbedding.heyting_to_pa (OpenTheory.toTheory (T := H)
         (hiff.mpr (OpenTheory.ofTheory (T := H) hha))))⟩
 
+/-- Witness extraction for `oraclePsi`: a `Heyting` proof of
+`∃¹ intuitionisticReading (oraclePsi Opos Oneg)` yields a standard program code `e : Nat` with
+`Peano ⊢ (oraclePsi Opos Oneg)/[↑e]`. -/
 theorem heyting_oraclePsi_has_pa_certificate (Opos Oneg : 𝚺ᴬ₁.Semisentence 1)
     (h : Heyting ⊢ ∃¹ (intuitionisticReading (oraclePsi Opos Oneg))) :
     ∃ e : Nat, Peano ⊢ (oraclePsi Opos Oneg)/[(↑e : ClosedTerm ℒₒᵣ)] :=
   heyting_rawCert_has_pa_certificate (oraclePsiMatrix Opos Oneg) h
 
+/-- Full `(e, c, k)` witness characterization: `Heyting` proves
+`∃¹ intuitionisticReading (oraclePsi Opos Oneg)` iff there exist standard `e, c, k : Nat` such
+that `Peano` proves `oraclePsiMatrix Opos Oneg` at `(k, c, e)`. -/
 theorem heyting_oraclePsi_exists_iff_pa_instance (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) :
     (Heyting ⊢ ∃¹ (intuitionisticReading (oraclePsi Opos Oneg))) ↔
       ∃ e c k : Nat, Peano ⊢
@@ -6587,6 +6903,9 @@ theorem heyting_oraclePsi_exists_iff_pa_instance (Opos Oneg : 𝚺ᴬ₁.Semisen
   heyting_rawCert_exists_iff_pa_instance
     (oraclePsiMatrix Opos Oneg) (oraclePsiMatrix_supported Opos Oneg)
 
+/-- If `Heyting` proves double-negation stability of
+`∃¹ intuitionisticReading (oraclePsi Opos Oneg)`, then there exists a standard program `e : Nat`
+whose `oraclePsi` instance is provable in `Peano` conditionally on `∃¹ (oraclePsi Opos Oneg)`. -/
 theorem heyting_oraclePsi_stability_conditional_certificate (Opos Oneg : 𝚺ᴬ₁.Semisentence 1)
     (hs : Heyting ⊢ (∼∼(∃¹ (intuitionisticReading (oraclePsi Opos Oneg))) 🡒
         ∃¹ (intuitionisticReading (oraclePsi Opos Oneg)))) :
@@ -6594,6 +6913,10 @@ theorem heyting_oraclePsi_stability_conditional_certificate (Opos Oneg : 𝚺ᴬ
       (oraclePsi Opos Oneg)/[(↑e : ClosedTerm ℒₒᵣ)]) :=
   heyting_rawCert_stability_conditional_certificate (oraclePsiMatrix Opos Oneg) hs
 
+/-- Unprovability bundle for the direct intuitionistic reading of `oraclePsi`: if
+`Peano` proves `∃¹ (oraclePsi Opos Oneg)` without proving `(oraclePsi Opos Oneg)/[↑e]` for any
+standard program `e : Nat`, then `Heyting` proves its double negation but proves neither the
+existential nor its double-negation stability. -/
 theorem oraclePsi_faithful_consequences (Opos Oneg : 𝚺ᴬ₁.Semisentence 1)
     (h_exists : Peano ⊢ ∃¹ (oraclePsi Opos Oneg))
     (h_no_named : ∀ e : Nat, Peano ⊬ (oraclePsi Opos Oneg)/[(↑e : ClosedTerm ℒₒᵣ)]) :
@@ -6604,6 +6927,9 @@ theorem oraclePsi_faithful_consequences (Opos Oneg : 𝚺ᴬ₁.Semisentence 1)
   rawCert_faithful_consequences
     (oraclePsiMatrix Opos Oneg) (oraclePsiMatrix_supported Opos Oneg) h_exists h_no_named
 
+/-- Unprovability bundle for the negative-translated existential
+`∃¹ (oraclePsi Opos Oneg)ᴺ` under the same `Peano` hypotheses as
+`oraclePsi_faithful_consequences`. -/
 theorem oraclePsi_negative_consequences (Opos Oneg : 𝚺ᴬ₁.Semisentence 1)
     (h_exists : Peano ⊢ ∃¹ (oraclePsi Opos Oneg))
     (h_no_named : ∀ e : Nat, Peano ⊬ (oraclePsi Opos Oneg)/[(↑e : ClosedTerm ℒₒᵣ)]) :

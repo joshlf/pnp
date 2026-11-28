@@ -13,53 +13,59 @@ import PNP.BoundedDepthFregeAndInterpolation
 import PNP.GrandBarrierSynthesis
 
 /-!
-# Phase-2 Cross-Chokepoint Synthesis (`CAPSTONE-2`)
+# Cross-Chokepoint Circuit, Quantifier, and Proof-Complexity Synthesis
 
-Synthesizes all 12 Phase-2 modules (`E8`–`H10`) alongside `GrandBarrierSynthesis` (`L7`) into three
-structured layers:
+This module synthesizes twelve specialized lower-bound and barrier modules
+(covering the Williams polynomial method / `ACC⁰` / `TC⁰`, symmetric and
+oblivious alternation / `MA/1`, `AC⁰` parity and depth-3 `TC⁰` natural-proofs
+frontiers, and Resolution / bounded-depth Frege / feasible interpolation)
+alongside `GrandBarrierSynthesis` into three structured layers:
 
-1. **Section 1 — Strictly `[propext, Quot.sound]` Phase-2 Unconditional Separation Core
+1. **Section 1 — Strictly `[propext, Quot.sound]` Unconditional Separation Core
    (`phase2_choice_free_unconditional_separations`):**
-   Unites every `Classical.choice`-free unconditional theorem across Chokepoint 1 (`E8`–`E10`),
-   Chokepoint 2B (`G8`–`G10`), and Chokepoint 3 (`H8`–`H10`).
-
-2. **Section 2 — Complete Quantifier & Advice Lower-Bound Ladder
-   (`phase2_quantifier_and_advice_ladder`, `satWord_inPPoly_karp_lipton_to_o2p_and_ma1_core`,
+   Unites every `Classical.choice`-free unconditional theorem across the
+   polynomial-method/`ACC⁰`/`TC⁰`, threshold/natural-proofs, and
+   proof-complexity fronts.
+2. **Section 2 — Quantifier & Advice Lower-Bound Ladder
+   (`phase2_quantifier_and_advice_ladder`,
+   `satWord_inPPoly_karp_lipton_to_o2p_and_ma1_core`,
    `satWord_inPPoly_descent_through_o2p_and_ma1`):**
-   Chains the descent from `B2.T` (`Σ₃^p`) → `B4.C` (choice-free `Σ₂^p`) → `F8`
-   (`S₂^p ⊈ SIZE(n^k)` & `S₂^p / 1`) → `F9` (`O₂^p` Karp–Lipton collapse & zero-`LEM` finite-window
-   dichotomy `[propext, Quot.sound]`, plus `O₂^p ⊆ P/poly` ceiling) → `F10` (Santhanam
-   `MA/1 ⊄ SIZE(n^k)`, `MA/0` regime-spoofing obstruction, `PRG → NP/1 ⊄ SIZE(n^k)` plus
-   choice-free `prg_derandomizes_ma_to_np`, and `advice_elimination_iff_regime_decidable`), together
-   with the exact chain of conditional implications starting from `InPPoly SATCertificate.satWord`.
-
-3. **Section 3 — Genuine Cross-Chokepoint Couplings & Phase-1+Phase-2 Master Panorama
-   (`phase2_cross_chokepoint_couplings`, `phase1_phase2_choice_free_constructive_core`,
+   Chains the complexity descent from uniform `Σ₃^p` and choice-free `Σ₂^p`
+   through `S₂^p` and `S₂^p / 1`, oblivious `O₂^p` Karp–Lipton collapse and its
+   zero-LEM finite-window dichotomy (`[propext, Quot.sound]`, plus the
+   `O₂^p ⊆ P/poly` ceiling), down to Santhanam's `MA/1 ⊄ SIZE(n^k)` lower bound,
+   the `MA/0` regime-spoofing obstruction, PRG-based `NP/1` lower bounds and
+   choice-free `MA`-to-`NP` derandomization, and advice elimination iff regime
+   decidability — together with the chain of conditional implications from
+   `InPPoly SATCertificate.satWord`.
+3. **Section 3 — Cross-Chokepoint Couplings & Master Panorama
+   (`phase2_cross_chokepoint_couplings`,
+   `phase1_phase2_choice_free_constructive_core`,
    `phase1_phase2_grand_chokepoint_panorama`):**
-   - **Bridge 1 (`chokepoint2b_chokepoint3_interpolation_prf_dichotomy`):** Compiles
-     `OracleCircuit.Circuit` ↔ `InterpCircuit` (`oracleToInterpCircuit`, `tc0ToInterpCircuit`,
-     `interpToOracleCircuit`) and lifts `TC0Depth3CommitmentPair` into `CryptoCommitmentPair`,
-     uniting `TC0Depth3PRF` (`G10b`), `firstHardDepth3TC0Prop_evades_g10b` (`G10c`),
-     `dagRes_feasible_interpolation` (`H10a`), and
-     `prf_or_hard_disjoint_pair_blocks_feasible_interpolation` (`H10c`) into a unified separation
+   - **Interpolation–PRF Dichotomy (`chokepoint2b_chokepoint3_interpolation_prf_dichotomy`):**
+     Compiles `OracleCircuit.Circuit` ↔ `InterpCircuit` (`oracleToInterpCircuit`,
+     `tc0ToInterpCircuit`, `interpToOracleCircuit`) and lifts
+     `TC0Depth3CommitmentPair` into `CryptoCommitmentPair`, uniting depth-3
+     `TC⁰` PRFs, anti-large evasion, `DAGRes` feasible interpolation, and
+     cryptographic obstructions to feasible interpolation into a separation
      between `DAGRes` and `TC⁰`-Frege / `Frege` under `TC⁰` cryptography.
-   - **Bridge 2 (`symPlus_batch_speedup_blocked_io` &
-     `chokepoint1_chokepoint2b_acc0_to_depth3_dual_wall`):** Proves formally (`[propext, Quot.sound]`)
-     that the `tc0_batch_eval_state_space_barrier` (`E10c`) falsifies the subexponential speedup
-     hypothesis required by `FasterThanBruteForceCAPP` (`E10b`) and
-     `williams_symPlus_implies_nexp_lower_bound` (`E9`), pinpointing the exact
-     `ACC⁰ → Depth-2 TC⁰ → Depth-3 TC⁰` boundary where both Williams's `fastZetaNat` and
-     Razborov–Rudich natural proofs hit simultaneous walls.
-   - **Bridge 3 (`phase1_phase2_choice_free_constructive_core` &
-     `phase1_phase2_grand_chokepoint_panorama`):** Composes Phase-1 barriers and escape
-     routes (`GrandBarrierSynthesis`) with all Phase-2 separations, quantifier ladders, and
-     cross-chokepoint couplings, framing the open Phase-3 frontier:
-     * **`I12`:** Heyting refuters and constructive bounded-arithmetic proof-mining;
-     * **`J12`:** Ultimate Karp–Lipton collapse into oblivious/symmetric classes (`OM`);
-     * **`K12`:** Parallel Krajiček-style switching (`KPᵗ`) and semantic unprovability for
-       `AC⁰[2]`-Frege / Extended Frege (`EF`).
-   *(Note: This module does NOT claim unrelativized `P ≠ NP`, `NP ⊄ P/poly`, `NEXP ⊄ TC⁰`, or
-   unconditional `Frege` lower bounds are resolved.)*
+   - **Dual `ACC⁰` → Depth-3 `TC⁰` Wall (`symPlus_batch_speedup_blocked_io`,
+     `chokepoint1_chokepoint2b_acc0_to_depth3_dual_wall`):**
+     Proves constructively (`[propext, Quot.sound]`) that the `TC⁰` batch-evaluation
+     state-space barrier falsifies the subexponential speedup hypothesis needed
+     by `FasterThanBruteForceCAPP` and `williams_symPlus_implies_nexp_lower_bound`,
+     pinpointing the `ACC⁰ → Depth-2 TC⁰ → Depth-3 TC⁰` boundary where both
+     Williams's `fastZetaNat` algorithm and Razborov–Rudich natural proofs hit
+     simultaneous walls.
+   - **Master Panorama (`phase1_phase2_choice_free_constructive_core`,
+     `phase1_phase2_grand_chokepoint_panorama`):**
+     Composes `GrandBarrierSynthesis` with all separations, quantifier ladders,
+     and cross-chokepoint couplings in this module.
+
+**Scope boundary.** This module does NOT claim resolutions of unrelativized
+`P ≠ NP`, `NP ⊄ P/poly`, `NEXP ⊄ TC⁰`, or unconditional `Frege` lower bounds;
+all results are either unconditional separations in the stated restricted models
+or explicitly conditional equivalences and barrier theorems.
 -/
 
 namespace PNP.ChokepointFrontierSynthesis
@@ -901,6 +907,8 @@ def oracleToInterpCircuit (n : Nat) (C : PNP.OracleCircuit.Circuit) :
     PNP.BoundedDepthFregeAndInterpolation.InterpCircuit n :=
   ⟨C.gates.map (oracleGateToInterpGate n), .gate C.output⟩
 
+/-- Translating a valid `OracleCircuit.Gate` (with `vc = n`) produces a valid
+`InterpGate n` referencing only wires `< pred`. -/
 theorem oracleGateToInterpGate_valid (n vc pred : Nat) (g : PNP.OracleCircuit.Gate)
     (hvc : vc = n) (hv : g.valid vc pred = true) :
     (oracleGateToInterpGate n g).valid pred = true := by
@@ -917,6 +925,8 @@ theorem oracleGateToInterpGate_valid (n vc pred : Nat) (g : PNP.OracleCircuit.Ga
       have hlr : l < pred ∧ r < pred := of_decide_eq_true hv
       exact Bool.and_eq_true _ _ |>.mpr ⟨decide_eq_true hlr.1, decide_eq_true hlr.2⟩
 
+/-- `oracleToInterpCircuit n C` is well-formed whenever `C` is well-formed with
+`C.varCount = n`. -/
 theorem oracleToInterpCircuit_wellFormed {n : Nat} {C : PNP.OracleCircuit.Circuit}
     (hwf : C.WellFormed) (hvc : C.varCount = n) :
     (oracleToInterpCircuit n C).WellFormed := by
@@ -967,6 +977,8 @@ private theorem evalInterpGates_map_oracle {n : Nat}
       rw [oracleGateToInterpGate_eval]
       exact ih _
 
+/-- Semantic preservation of `oracleToInterpCircuit`: on every assignment `z`,
+the compiled `InterpCircuit n` agrees with pure (empty-oracle) evaluation of `C`. -/
 theorem oracleToInterpCircuit_eval {n : Nat} (C : PNP.OracleCircuit.Circuit)
     (z : PNP.FiniteSearch.Assignment n) :
     (oracleToInterpCircuit n C).eval z = PNP.ConstructiveKarpLipton.evalPure C (List.ofFn z) := by
@@ -980,6 +992,8 @@ def tc0ToInterpCircuit (C : PNP.ThresholdAndNaturalProofsFrontier.TC0Circuit) :
     PNP.BoundedDepthFregeAndInterpolation.InterpCircuit C.varCount :=
   oracleToInterpCircuit C.varCount (PNP.Depth3TC0AndPRFFrontier.tc0ToOracleCircuit C)
 
+/-- Well-formedness and semantic preservation of `tc0ToInterpCircuit` on every
+well-formed `TC0Circuit`. -/
 theorem tc0ToInterpCircuit_spec (C : PNP.ThresholdAndNaturalProofsFrontier.TC0Circuit)
     (hC : C.WellFormed) :
     (tc0ToInterpCircuit C).WellFormed ∧
@@ -1014,6 +1028,8 @@ def interpPrefixGates (n : Nat) : List PNP.OracleCircuit.Gate :=
   [.falsum, .verum] ++
     (List.range n).flatMap fun v => [.input v, .neg (2 + 2 * v)]
 
+/-- Recursively emit consecutive 4-gate `OracleCircuit.Gate` blocks for each
+gate in an `InterpCircuit n`, advancing the base wire index by `4` per gate. -/
 def interpBodyGatesAux (n base : Nat) :
     List (PNP.BoundedDepthFregeAndInterpolation.InterpGate n) → List PNP.OracleCircuit.Gate
   | [] => []
@@ -1169,6 +1185,8 @@ private theorem interpBodyGatesAux_valid_opt {n : Nat} :
             rwa [show off + (m + 1) = off + 1 + m by omega] at this) hg
         rwa [show 2 + 2 * n + 4 * (off + 1) + (j - 4) = 2 + 2 * n + 4 * off + j by omega] at hrec
 
+/-- `interpToOracleCircuit n D` is well-formed whenever `D` is a well-formed
+`InterpCircuit n`. -/
 theorem interpToOracleCircuit_wellFormed {n : Nat}
     {D : PNP.BoundedDepthFregeAndInterpolation.InterpCircuit n}
     (hD : D.WellFormed) :
@@ -1429,6 +1447,8 @@ private theorem evalGates_bodyAux {n : Nat}
       refine ⟨ih_len, heq_base ▸ ih_res.2.1, heq_base ▸ ih_res.2.2.1, heq_base ▸ ih_res.2.2.2.1,
         fun j hj => heq_base ▸ ih_res.2.2.2.2 j (by rw [hiv'_len]; rw [List.length_cons] at hj; clear * - hj; omega)⟩
 
+/-- Semantic preservation of `interpToOracleCircuit`: pure evaluation of
+`interpToOracleCircuit n D` on `List.ofFn z` equals `D.eval z`. -/
 theorem interpToOracleCircuit_eval {n : Nat}
     {D : PNP.BoundedDepthFregeAndInterpolation.InterpCircuit n}
     (hD : D.WellFormed)
@@ -1482,6 +1502,8 @@ theorem interpToOracleCircuit_eval {n : Nat}
     Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
   exact hout_eval.symm
 
+/-- Boolean predicate identifying non-oracle (`pure`) gates in an
+`OracleCircuit.Gate`. -/
 def isPureOracleGate : PNP.OracleCircuit.Gate → Bool
   | .oracle _ => false
   | _ => true
@@ -1546,6 +1568,8 @@ private theorem interpBodyGatesAux_pure {n : Nat} :
           rcases hg with rfl | rfl | rfl | rfl <;> rfl
       · exact ih (base + 4) g hg
 
+/-- Quadratic encoded bit-size bound for `interpToOracleCircuit n D`: at most
+`72 * (n + D.size + 1) ^ 2` bits whenever `D` is well-formed. -/
 theorem encode_interpToOracleCircuit_length_le {n : Nat}
     {D : PNP.BoundedDepthFregeAndInterpolation.InterpCircuit n}
     (hD : D.WellFormed) :

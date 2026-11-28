@@ -3,16 +3,34 @@ import PNP.BinaryUnaryRecord
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Linarith
 
-/-! Physical promotion of a head or tail from the supplied three-field record.
-The candidate rows are used unchanged. A shared counted gap-compaction proof
-accounts for all writes, moves, delimiter erasure and return travel. -/
+/-!
+# Physical head and tail promotion for three-field unary records
+
+This module proves exact transition-count and tape-transformation theorems for
+the `tailPromotion` and `headPromotion` finite-control tables supplied in
+`PNP.PromotionSelectorCandidate`, without modifying those tables.
+
+Given an anchored three-field unary layout `B 1^n B 1^h B 1^t B r`:
+- `tail_promotes` compacts `1^t` to the front, yielding `B 1^t B B B B^(n+h) r`
+  in `tailCost n h t` steps.
+- `head_promotes` erases `1^t` and compacts `1^h` to the front, yielding
+  `B 1^h B B B B^(n+t) r` in `headCost n h t` steps.
+
+Both proofs share a generic eight-state gap-compaction engine (`gapRows`,
+`GapControl`, `gap_compacts`) that shuttles unary `1`s leftward across a
+marked `0`-gap (`some false`), erases the gap markers back to blanks, and
+returns the head to the original anchor without touching exterior frames `l`
+and `r`.
+-/
 namespace PNP.BinaryUnaryPromotion
 open PNP.BinaryMachine PNP.ClockedSearch PNP.BinaryUnaryRecord
 open PNP.BinaryCounter (executes_trans)
 open PNP.PromotionSelectorCandidate (Row tailPromotion headPromotion tailCost headCost haltRow)
 set_option maxHeartbeats 8000000
 
-/-- A cursor whose supplied list runs leftwards from its current cell. -/
+/-- A cursor whose supplied `front` list runs leftwards starting at the current
+cell: the head reads `front.head?` (defaulting to `none`), `front.tail` lies to
+the left, and `r` lies to the right. -/
 def reverseCursor (q : Nat) (front r : List Symbol) : Config :=
   (q,front.tail,front.head?.getD none,r)
 
@@ -32,6 +50,11 @@ private theorem left_replicate (p : Program) (q : Nat) (a : Symbol) (n : Nat)
       simp [List.replicate_succ',List.append_assoc]
     simpa [he] using h
 
+/-- Reusable eight-state gap-compaction subroutine relocated to base state `q`
+(occupying states `q .. q + 7` and exiting to `q + 8`):
+- `q .. q + 4`: shuttle each remaining `1` leftward across a marked `0`-gap.
+- `q + 5 .. q + 7`: erase the marked `0`-gap to blanks and return left across
+  the compacted `1`s to the anchor blank in state `q + 8`. -/
 def gapRows (q : Nat) : Program :=
   [[(q+5,1),(q,2),(q+1,4)],
    [(q+2,1),(q+2,1),(q+2,1)],
@@ -42,8 +65,12 @@ def gapRows (q : Nat) : Program :=
    [(q+5,1),(q+5,1),(q+5,1)],
    [(q+8,3),(0,0),(q+7,1)]]
 
+/-- Embedding predicate certifying that program `p` contains `gapRows q`
+verbatim at states `q .. q + 7` and has a valid exit state `q + 8 < p.length`. -/
 structure GapControl (p : Program) (q : Nat) : Prop where
+  -- Ensures exit state `q + 8` (and hence every internal target `≤ q + 8`) is in bounds.
   range : q+8<p.length
+  -- Every transition entry in states `q .. q + 7` matches `gapRows q`.
   rows : ∀ j<8, ∀ a, lookup p (q+j) a=lookup (gapRows q) j a
 
 private theorem gap_step {p : Program} {q : Nat} (h : GapControl p q) (j : Nat)
@@ -54,14 +81,23 @@ private theorem gap_step {p : Program} {q : Nat} (h : GapControl p q) (j : Nat)
   have hi : ins.1<p.length := lt_of_le_of_lt hn h.range
   simp only [step,h.rows j hj t.2.1,hl,Option.bind_some,hi,↓reduceIte,ha,Option.map_some]
 
+/-- Loop invariant configuration of the gap compactor at state `q`: `i` promoted
+`1`s already sit immediately right of the anchor blank `none :: l`, followed by
+a marked gap of `g` `some false` cells, with the head positioned at the start
+of the remaining `k` source `1`s (`1^k B r`). -/
 def gapLoop (q g i k : Nat) (l r : List Symbol) : Config :=
   cursor q (List.replicate g (some false)++List.replicate i (some true)++none::l)
     (List.replicate k (some true)++none::r)
 
+/-- Terminal configuration of the gap compactor at exit state `q + 8`: the head
+is back on the leading anchor blank `none` with `i` compacted `1`s followed by
+`g + 1` blanks and the preserved right frame `r`. -/
 def gapFinal (q g i : Nat) (l r : List Symbol) : Config :=
   (q+8,l,none,List.replicate i (some true)++List.replicate (g+1) none++r)
 
-/-- Move one source one across a fixed nonempty marked gap. -/
+/-- Move one source `1` leftward across a fixed nonempty marked gap of width `g`
+(`hg : 0 < g` guarantees the gap has a leftmost `some false` cell to overwrite),
+updating `gapLoop q g i (k + 1)` to `gapLoop q g (i + 1) k` in `2*g + 5` steps. -/
 theorem gap_shuttle {p : Program} {q : Nat} (hc : GapControl p q)
     (g i k : Nat) (l r : List Symbol) (hg : 0<g) :
     Executes (step p) (gapLoop q g i (k+1) l r) (2*g+5)
@@ -148,6 +184,9 @@ private theorem return_output {p : Program} {q : Nat} (hc : GapControl p q)
       simp [List.replicate_succ',List.append_assoc]
     simpa [he] using h
 
+/-- Termination phase of gap compaction once no source `1`s remain (`k = 0`):
+erases all `g` gap markers back to blanks, returns across the `i` promoted `1`s
+to the leading anchor blank, and enters state `q + 8` in `2*g + i + 2` steps. -/
 theorem gap_finish {p : Program} {q : Nat} (hc : GapControl p q)
     (g i : Nat) (l r : List Symbol) :
     Executes (step p) (gapLoop q g i 0 l r) (2*g+i+2) (gapFinal q g i l r) := by
@@ -165,7 +204,10 @@ theorem gap_finish {p : Program} {q : Nat} (hc : GapControl p q)
   convert h using 1
   simp [gapFinal,List.append_assoc]
 
-/-- Full gap compaction, with exact physical cost and a restored anchor. -/
+/-- Full gap compaction across a nonempty marked gap (`0 < g`), moving all `k`
+remaining source `1`s left to extend the `i` already-compacted `1`s, erasing
+the gap, and returning to the anchor in exactly `k*(2*g + 6) + 2*g + i + 2`
+transitions. -/
 theorem gap_compacts {p : Program} {q : Nat} (hc : GapControl p q)
     (k i g : Nat) (l r : List Symbol) (hg : 0<g) :
     Executes (step p) (gapLoop q g i k l r) (k*(2*g+6)+2*g+i+2)
@@ -216,13 +258,21 @@ private theorem mark_ones (p : Program) (q qa n : Nat) (l r : List Symbol)
     rw [he] at h
     convert h using 1
 
+/-- Initial three-field unary configuration at entry state `0`: anchor blank
+`none` with left frame `l` and right tape `1^n B 1^h B 1^t B r`. -/
 def initial (n h t : Nat) (l r : List Symbol) : Config :=
   (0,l,none,List.replicate n (some true)++none::
     (List.replicate h (some true)++none::(List.replicate t (some true)++none::r)))
 
+/-- Final configuration of `tailPromotion` at caller-owned exit state `15`:
+anchor blank `none` with `1^t B B B B^(n+h) r` on the right, preserving both
+exterior frames `l` and `r`. -/
 def tailFinal (n h t : Nat) (l r : List Symbol) : Config :=
   (15,l,none,List.replicate t (some true)++none::none::none::(List.replicate (n+h) none++r))
 
+/-- Final configuration of `headPromotion` at caller-owned exit state `18`:
+anchor blank `none` with `1^h B B B B^(n+t) r` on the right, preserving both
+exterior frames `l` and `r`. -/
 def headFinal (n h t : Nat) (l r : List Symbol) : Config :=
   (18,l,none,List.replicate h (some true)++none::none::none::(List.replicate (n+t) none++r))
 
@@ -267,7 +317,10 @@ private theorem tail_prepares (exitRow : Row) (n h t : Nat) (l r : List Symbol) 
   · omega
   · simp [gapLoop,suffix]
 
-/-- Exact physical tail promotion, preserving arbitrary exterior tape frames. -/
+/-- Exact physical tail promotion: marks the `n` source ones, `h` head ones,
+and both intervening separators into an `(n + h + 2)`-cell gap, then compacts
+`1^t` across that gap in exactly `tailCost n h t` transitions while preserving
+arbitrary exterior tape frames `l` and `r`. -/
 theorem tail_promotes (exitRow : Row) (n h t : Nat) (l r : List Symbol) :
     Executes (step (tailPromotion exitRow)) (initial n h t l r) (tailCost n h t)
       (tailFinal n h t l r) := by
@@ -355,8 +408,10 @@ private theorem head_prepares (exitRow : Row) (n h t : Nat) (l r : List Symbol) 
   · omega
   · simp [gapLoop,gapLeft,l1,List.replicate_succ]
 
-/-- Exact physical head promotion. The tail is erased first; compaction then
-reclaims the old source without allocating or disturbing exterior cells. -/
+/-- Exact physical head promotion: marks `1^n` and its trailing separator into
+an `(n + 1)`-cell gap, erases the tail `1^t` to blanks, and compacts `1^h`
+across the gap in `headCost n h t` steps without allocating or disturbing
+exterior cells `l` and `r`. -/
 theorem head_promotes (exitRow : Row) (n h t : Nat) (l r : List Symbol) :
     Executes (step (headPromotion exitRow)) (initial n h t l r) (headCost n h t)
       (headFinal n h t l r) := by
@@ -372,16 +427,19 @@ theorem head_promotes (exitRow : Row) (n h t : Nat) (l r : List Symbol) :
       simp [List.replicate_succ]
     simp only [headFinal,gapFinal,Nat.zero_add,Nat.reduceAdd,List.append_assoc,hz]
 
-/-- Both supplied promotion tables satisfy the same coarse quadratic bound. -/
+/-- Coarse quadratic upper bound `tailCost n h t ≤ 12*(n + h + t + 2)^2`
+without assuming any relationship among `n`, `h`, and `t`. -/
 theorem tail_bound (n h t : Nat) : tailCost n h t≤12*(n+h+t+2)^2 := by
   unfold tailCost
   nlinarith [Nat.zero_le (n*n),Nat.zero_le (h*h),Nat.zero_le (t*t),Nat.zero_le (n*h),Nat.zero_le (n*t),Nat.zero_le (h*t)]
 
+/-- Matching coarse quadratic upper bound `headCost n h t ≤ 12*(n + h + t + 2)^2`. -/
 theorem head_bound (n h t : Nat) : headCost n h t≤12*(n+h+t+2)^2 := by
   unfold headCost
   nlinarith [Nat.zero_le (n*n),Nat.zero_le (h*h),Nat.zero_le (t*t),Nat.zero_le (n*h),Nat.zero_le (n*t),Nat.zero_le (h*t)]
 
-/-- The unpairing invariant yields the sharper bound used by the selector. -/
+/-- Sharper quadratic bound `tailCost n h t ≤ 12*(n + 2)^2` under the unpairing
+coordinate-sum invariant `h + t ≤ n`. -/
 theorem tail_bound_of_sum (n h t : Nat) (hs : h+t≤n) : tailCost n h t≤12*(n+2)^2 := by
   have hh : h≤n := by omega
   have ht : t≤n := by omega
@@ -390,6 +448,8 @@ theorem tail_bound_of_sum (n h t : Nat) (hs : h+t≤n) : tailCost n h t≤12*(n+
   unfold tailCost
   nlinarith [Nat.zero_le (n*n)]
 
+/-- Sharper quadratic bound `headCost n h t ≤ 12*(n + 2)^2` under the unpairing
+coordinate-sum invariant `h + t ≤ n`. -/
 theorem head_bound_of_sum (n h t : Nat) (hs : h+t≤n) : headCost n h t≤12*(n+2)^2 := by
   have hh : h≤n := by omega
   have ht : t≤n := by omega
@@ -397,27 +457,35 @@ theorem head_bound_of_sum (n h t : Nat) (hs : h+t≤n) : headCost n h t≤12*(n+
   unfold headCost
   nlinarith [Nat.zero_le (n*n)]
 
+/-- The standalone halting `tailPromotion haltRow` halts at `tailFinal n h t l r`. -/
 @[simp] theorem tail_halts (n h t : Nat) (l r : List Symbol) :
     step (tailPromotion haltRow) (tailFinal n h t l r)=none := rfl
 
+/-- The standalone halting `headPromotion haltRow` halts at `headFinal n h t l r`. -/
 @[simp] theorem head_halts (n h t : Nat) (l r : List Symbol) :
     step (headPromotion haltRow) (headFinal n h t l r)=none := rfl
 
+/-- Bounded evaluation of `tailPromotion haltRow` with fuel `≥ tailCost n h t`
+terminates at `tailFinal n h t l r` with exact step count `tailCost n h t`. -/
 theorem tail_runtime (n h t fuel : Nat) (l r : List Symbol) (hf : tailCost n h t≤fuel) :
     boundedRun (tailPromotion haltRow) fuel (initial n h t l r)=(tailFinal n h t l r,tailCost n h t) := by
   rw [boundedRun_eq]
   exact run_of_executes_to_halt _ (tail_promotes haltRow n h t l r) (tail_halts n h t l r) fuel hf
 
+/-- Bounded evaluation of `headPromotion haltRow` with fuel `≥ headCost n h t`
+terminates at `headFinal n h t l r` with exact step count `headCost n h t`. -/
 theorem head_runtime (n h t fuel : Nat) (l r : List Symbol) (hf : headCost n h t≤fuel) :
     boundedRun (headPromotion haltRow) fuel (initial n h t l r)=(headFinal n h t l r,headCost n h t) := by
   rw [boundedRun_eq]
   exact run_of_executes_to_halt _ (head_promotes haltRow n h t l r) (head_halts n h t l r) fuel hf
 
+/-- Exact `Turing.TM0` transition count for `tailPromotion exitRow`. -/
 theorem tail_actual_moves (exitRow : Row) (n h t : Nat) (l r : List Symbol) :
     Executes (Turing.TM0.step (machine (tailPromotion exitRow))) (toConfig (initial n h t l r))
       (tailCost n h t) (toConfig (tailFinal n h t l r)) :=
   executes_toTM0 _ (tail_promotes exitRow n h t l r)
 
+/-- Exact `Turing.TM0` transition count for `headPromotion exitRow`. -/
 theorem head_actual_moves (exitRow : Row) (n h t : Nat) (l r : List Symbol) :
     Executes (Turing.TM0.step (machine (headPromotion exitRow))) (toConfig (initial n h t l r))
       (headCost n h t) (toConfig (headFinal n h t l r)) :=

@@ -13,6 +13,7 @@ open Turing PNP.ClockedSearch
 
 variable {Q : Type} (M : DFA Bool Q) (accept : Q → Bool)
 
+/-- `TM0` state space: `.inl q` while scanning input in DFA state `q`, and `.inr b` upon halting with output `b`. -/
 abbrev Label (Q : Type) := Sum Q Bool
 
 instance labelsInhabited : Inhabited (Label Q) := ⟨.inr false⟩
@@ -23,23 +24,28 @@ def machine : TM0.Machine (Option Bool) (Label Q)
   | .inl q, none => some (.inr (accept q), .write (some (accept q)))
   | .inr _, _ => none
 
+/-- Active reading configuration of `machine M accept` in DFA state `q` with reversed prefix `left` and remaining `input`. -/
 def reading (q : Q) (left : List (Option Bool)) (input : List Bool) :
     TM0.Cfg (Option Bool) (Label Q) :=
   ⟨.inl q, Tape.mk₂ left (input.map some)⟩
 
+/-- Halting configuration of `machine M accept` with output bit `some b` written under the tape head. -/
 def finished (b : Bool) (left : List (Option Bool)) :
     TM0.Cfg (Option Bool) (Label Q) :=
   ⟨.inr b, (Tape.mk₂ left []).write (some b)⟩
 
+/-- Single-step transition while scanning input bit `b`: advances DFA state to `M.step q b` and shifts head right. -/
 lemma step_read (q : Q) (left : List (Option Bool)) (b : Bool) (input : List Bool) :
     TM0.step (machine M accept) (reading q left (b :: input)) =
       some (reading (M.step q b) (some b :: left) input) := by
   rfl
 
+/-- On the blank terminator after reading all input, the machine writes `accept q` and enters halting state `.inr (accept q)`. -/
 lemma step_finish (q : Q) (left : List (Option Bool)) :
     TM0.step (machine M accept) (reading q left []) = some (finished (accept q) left) := by
   rfl
 
+/-- The `finished b left` configuration has no outgoing `TM0.step` transition (halted). -/
 lemma finished_halts (b : Bool) (left : List (Option Bool)) :
     TM0.step (machine M accept) (finished b left) = none := by rfl
 

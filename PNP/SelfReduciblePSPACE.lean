@@ -14,9 +14,11 @@ Formalizes the `P` vs `PSPACE` (`TQBF`) regime beyond `P` vs `NP`:
    and the `∀`-branch coalition-spoofing / one-sided witness barrier.
 3. `𝗜𝚺₁`-internalized `qbfWordDef`, choice-free `PrenexBounded` (`Π₁⁰`) `PA`/`HA`
    certificates (`qbfCert`, `qbfPsi`), neutral open `OrdinaryPSPACE_Q1`–`OrdinaryPSPACE_Q4`
-   (unrelativized `P` vs `PSPACE` remains open), and `Heyting`/`OpenHeyting` `R01`–`R03` bridges.
+   (unrelativized `P` vs `PSPACE` remains open), and `Heyting`/`OpenHeyting` stability
+   and witness-extraction equivalences.
 4. `OracleQBF`, primitive-recursive `QBF`-closure oracle `bstarQBF`, linear-time 1-query
-   collapse via `OneQueryCandidate.program`, and unconditional unbounded-fuel `O09_PSPACE`. -/
+   collapse via `OneQueryCandidate.program`, and an unconditional uniform-oracle refutation
+   across all `QBF`-collapsing oracles even with unbounded per-input fuel off `bstarQBF`. -/
 
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
@@ -45,6 +47,7 @@ def qbfLocalTest (run : BoundedQBFCandidate) : (qs : List Bool) → Formula qs.l
       | some b, some b₀, some b₁ => b == (if q then (b₀ || b₁) else (b₀ && b₁))
       | _, _, _ => false
 
+/-- Passing `qbfLocalTest` on all quantified formulas is equivalent to computing `some (evalQBF qs f)` everywhere. -/
 theorem passesQBFLocalTests_iff_correct (run : BoundedQBFCandidate) :
     (∀ qs f, qbfLocalTest run qs f = true) ↔ (∀ qs f, run qs f = some (evalQBF qs f)) := by
   refine ⟨fun h qs f => ?_, fun h qs f => ?_⟩
@@ -82,6 +85,7 @@ def decodeQBF (xs : Word) : Option ((qs : List Bool) × Formula qs.length) :=
   (parseUnary xs).bind fun p =>
     if p.1 ≤ p.2.length then decodeQBFBody (p.2.take p.1) (p.2.drop p.1) else none
 
+/-- `decodeQBF` is a left inverse to `encodeQBF`. -/
 @[simp] theorem decodeQBF_encodeQBF (qs : List Bool) (f : Formula qs.length) :
     decodeQBF (encodeQBF qs f) = some ⟨qs, f⟩ := by
   have h1 : parseUnary (encodeQBF qs f) = some (qs.length, qs ++ encodeBody f) := by simp [encodeQBF, List.append_assoc]
@@ -90,6 +94,7 @@ def decodeQBF (xs : Word) : Option ((qs : List Bool) × Formula qs.length) :=
   simp only [decodeQBF, h1, Option.bind_some, List.length_append, Nat.le_add_right, ↓reduceIte, List.take_left, List.drop_left]
   simp [decodeQBFBody, h2]
 
+/-- Whenever `decodeQBF xs = some ⟨qs, f⟩`, `xs` equals the canonical encoding `encodeQBF qs f`. -/
 theorem decodeQBF_sound {xs : Word} {qs : List Bool} {f : Formula qs.length}
     (h : decodeQBF xs = some ⟨qs, f⟩) : xs = encodeQBF qs f := by
   unfold decodeQBF at h
@@ -105,6 +110,7 @@ theorem decodeQBF_sound {xs : Word} {qs : List Bool} {f : Formula qs.length}
       _ = unary (tail.take n).length ++ (tail.take n ++ tail.drop n) := by rw [htake, List.take_append_drop]
       _ = encodeQBF (tail.take n) g := by rw [hbody]; simp [encodeQBF, List.append_assoc]
 
+/-- Injectivity of `encodeQBF` on dependent pairs `⟨qs, f⟩`. -/
 theorem encodeQBF_injective {qs₁ qs₂ : List Bool} {f₁ : Formula qs₁.length} {f₂ : Formula qs₂.length}
     (h : encodeQBF qs₁ f₁ = encodeQBF qs₂ f₂) :
     (⟨qs₁, f₁⟩ : (qs : List Bool) × Formula qs.length) = ⟨qs₂, f₂⟩ := by
@@ -114,9 +120,11 @@ theorem encodeQBF_injective {qs₁ qs₂ : List Bool} {f₁ : Formula qs₁.leng
 def qbfWord (xs : Word) : Bool :=
   match decodeQBF xs with | none => false | some ⟨qs, f⟩ => evalQBF qs f
 
+/-- `qbfWord` evaluated on `encodeQBF qs f` equals `evalQBF qs f`. -/
 @[simp] theorem qbfWord_encode_eq_evalQBF (qs : List Bool) (f : Formula qs.length) :
     qbfWord (encodeQBF qs f) = evalQBF qs f := by simp [qbfWord]
 
+/-- Malformed words rejected by `decodeQBF` evaluate to `false` under `qbfWord`. -/
 theorem qbfWord_malformed {xs : Word} (h : decodeQBF xs = none) : qbfWord xs = false := by
   simp [qbfWord, h]
 
@@ -172,6 +180,7 @@ private theorem foldr_qbfLayer (qs : List Bool) :
         show ∀ hi, low + 2 ^ k + 2 ^ k * (2 * hi) = low + 2 ^ k * (2 * hi + 1) from fun hi => by
           rw [Nat.mul_add, Nat.mul_one, Nat.add_assoc, Nat.add_comm (2 ^ k)]]; rfl
 
+/-- Bottom-up `qbfLayer` folding over `2 ^ qs.length` truth-table entries equals `evalQBFGen qs g`. -/
 theorem foldr_qbfLayer_evalQBFGen (qs : List Bool) (g : Nat → Bool) :
     (qs.foldr qbfLayer ((List.range (2 ^ qs.length)).map g)).getD 0 false = evalQBFGen qs g := by
   have h := foldr_qbfLayer qs 0 g
@@ -193,6 +202,7 @@ def qbfWordFast (xs : Word) : Bool :=
       else false
 
 open List in
+/-- Fast bottom-up evaluator `qbfWordFast` agrees pointwise with `qbfWord`. -/
 theorem qbfWordFast_eq_qbfWord (xs : Word) : qbfWordFast xs = qbfWord xs := by
   unfold qbfWordFast qbfWord
   rcases hp : parseUnary xs with _ | ⟨n, tail⟩; · simp only [decodeQBF, hp, Option.bind_none]
@@ -296,6 +306,7 @@ private theorem evalFormulaNat_primrec : Primrec₂ evalFormulaNat := by
   · rfl
 
 open Primrec in
+/-- Primitive-recursiveness of the total binary-word `TQBF` language `qbfWord`. -/
 theorem qbfWord_primrec : Primrec qbfWord := by
   have hp : Primrec parseUnary := BoundedAcceptance.parseUnary_primrec.of_eq fun xs => (satParseUnary_eq xs).symm
   have hu : Primrec unary := OracleCircuit.unary_primrec.of_eq fun _ => rfl
@@ -332,6 +343,7 @@ def refereeDisagreement (run₁ run₂ : BoundedQBFCandidate) :
         | some false => refereeDisagreement run₁ run₂ qs (f.restrict false)
         | _ => refereeDisagreement run₁ run₂ qs (f.restrict true)
 
+/-- Whenever `run₁` and `run₂` disagree (`some true` vs `some false`), `refereeDisagreement` locates a failing `qbfLocalTest` within `|qs|` steps. -/
 theorem refereeDisagreement_catches_liar (run₁ run₂ : BoundedQBFCandidate)
     (qs : List Bool) (f : Formula qs.length)
     (h1 : run₁ qs f = some true) (h2 : run₂ qs f = some false) :
@@ -385,6 +397,7 @@ def duelQBF (r₁ r₂ : BoundedQBFCandidate) (qs : List Bool) (f : Formula qs.l
       match qbfLocalTest r₂ out.1 out.2 with | true => r₂ | false => r₁
   | some _, some _ => r₁
 
+/-- If either `r₁` or `r₂` passes `qbfLocalTest` everywhere, their pairwise duel `duelQBF r₁ r₂` returns `some (evalQBF qs f)`. -/
 theorem duelQBF_preserves_truth (r₁ r₂ : BoundedQBFCandidate)
     (qs : List Bool) (f : Formula qs.length)
     (h : (∀ qs' f', qbfLocalTest r₁ qs' f' = true) ∨ (∀ qs' f', qbfLocalTest r₂ qs' f' = true)) :
@@ -419,6 +432,7 @@ def elimTeamsFuel (qs : List Bool) (f : Formula qs.length) :
       | true => elimTeamsFuel qs f fuel (r₁ :: ts) fs
       | false => elimTeamsFuel qs f fuel ts (r₂ :: fs)
 
+/-- Full-fuel two-team elimination pitting Prover-team `ts` against Skeptic-team `fs`. -/
 def elimTeams (qs : List Bool) (f : Formula qs.length)
     (ts fs : List BoundedQBFCandidate) : Option Bool :=
   elimTeamsFuel qs f (ts.length + fs.length) ts fs
@@ -467,6 +481,7 @@ private theorem elimTeamsFuel_false_of_good (qs : List Bool) (f : Formula qs.len
           exact ih ts' (r₂ :: fs') (by simp only [List.length_cons] at hle ⊢; clear * - hle; omega)
             (fun x hx => hts x (.tail _ hx)) hfs hgood
 
+/-- Soundness of `combineQBFCandidates`: if any candidate in `rs` passes `qbfLocalTest` everywhere, the combined solver computes `some (evalQBF qs f)`. -/
 theorem combineQBFCandidates_correct (rs : List BoundedQBFCandidate)
     (hgood : ∃ r ∈ rs, ∀ qs f, qbfLocalTest r qs f = true) :
     ∀ qs f, combineQBFCandidates rs qs f = some (evalQBF qs f) := by
@@ -479,6 +494,7 @@ theorem combineQBFCandidates_correct (rs : List BoundedQBFCandidate)
       ⟨r, List.mem_filter.mpr ⟨hm, by rw [hcor, hev]⟩, hr⟩;
     exact elimTeamsFuel_true_of_good qs f _ _ _ (Nat.le_refl _) ⟨r, List.mem_filter.mpr ⟨hm, by rw [hcor, hev]⟩, hr⟩]
 
+/-- If any candidate in `rs` passes `qbfLocalTest` everywhere, `combineQBFCandidates rs` also passes `qbfLocalTest` everywhere. -/
 theorem combineQBFCandidates_passesQBFLocalTests (rs : List BoundedQBFCandidate)
     (hgood : ∃ r ∈ rs, ∀ qs f, qbfLocalTest r qs f = true) :
     ∀ qs f, qbfLocalTest (combineQBFCandidates rs) qs f = true :=
@@ -504,8 +520,10 @@ def avoidSecret : {n : Nat} → Assignment n → Formula n
       .neg (.conj (.neg (if s 0 then .neg (.var 0) else .var 0))
         (.neg (liftFormula (avoidSecret (fun i => s i.succ)))))
 
+/-- Constant-`true` formula `¬⊥` on `n` variables. -/
 def tautFormula (n : Nat) : Formula n := .neg .falsum
 
+/-- `avoidSecret s` evaluates to `false` on assignment `a` iff `a` matches `s` at every coordinate. -/
 theorem avoidSecret_eval {n : Nat} (s a : Assignment n) :
     (avoidSecret s).eval a = false ↔ ∀ i : Fin n, a i = s i := by
   induction n with
@@ -517,10 +535,12 @@ theorem avoidSecret_eval {n : Nat} (s a : Assignment n) :
       exact ⟨fun ⟨h0, ht⟩ i => Fin.cases (by cases hs : s 0 <;> cases ha : a 0 <;> simp [Formula.eval, hs, ha] at h0 ⊢) ht i,
         fun hall => ⟨by have h0 := hall 0; cases hs : s 0 <;> simp [Formula.eval, hs, h0], fun i => hall i.succ⟩⟩
 
+/-- Sequentially restrict all `n` variables of `f` along assignment `a`, producing a closed `Formula 0`. -/
 def restrictPath : {n : Nat} → Formula n → Assignment n → Formula 0
   | 0, f, _ => f
   | _ + 1, f, a => restrictPath (f.restrict (a 0)) (fun i => a i.succ)
 
+/-- Evaluating the fully restricted `restrictPath f a` equals `f.eval a`. -/
 theorem restrictPath_eval {n : Nat} (f : Formula n) (a : Assignment n) :
     (restrictPath f a).eval Fin.elim0 = f.eval a := by
   induction n with
@@ -631,7 +651,7 @@ theorem universal_one_sided_spoofing_barrier (qs : List Bool) (hq : ∀ q ∈ qs
 
 /-! ## Section 3: `PrenexBounded` (`Π₁⁰`) `PA`/`HA` Certificates for `QBF` (`PSPACE_Q1`–`PSPACE_Q4`)
 
-Scope note (`PNP/AGENTS.md`): Unrelativized `P` vs `PSPACE` and `OrdinaryPSPACE_Q1`–`OrdinaryPSPACE_Q4`
+Scope note: Unrelativized `P` vs `PSPACE` and `OrdinaryPSPACE_Q1`–`OrdinaryPSPACE_Q4`
 remain genuinely open mathematical problems; none is assumed or settled unconditionally here. -/
 
 section ArithmeticQBF
@@ -650,6 +670,7 @@ open ConstructivePrenex HeytingKleeneSlash
 def candidateQBFRun (w : Nat) : BoundedQBFCandidate :=
   fun qs f => CodedClockedFamily.run w (encodeQBF qs f)
 
+/-- `CorrectWithinClock` for `qbfWord` is equivalent to passing `qbfLocalTest` on all encoded QBFs plus returning `some false` on malformed words. -/
 theorem correctWithinClock_qbfWord_iff_bellman (w : Nat) :
     ClockedDiagonal.CorrectWithinClock CodedClockedFamily.run qbfWord w ↔
       (∀ qs f, qbfLocalTest (candidateQBFRun w) qs f = true) ∧
@@ -715,6 +736,7 @@ def SplitQBF (x n formX : V) : Prop :=
   (∀ i < n + 1, znth formX i = znth (norm x) i) ∧
   (∀ j < lh (norm x) - (2 * n + 1), znth formX (n + 1 + j) = znth (norm x) (2 * n + 1 + j))
 
+/-- Bounded `𝚺ᴬ₀` formula defining `SplitQBF x n formX`. -/
 def splitQBFDef : 𝚺ᴬ₀.Semisentence 3 := .mkSigma
   “x n formX. !wordDef formX ∧
     ∃ nx <⁺ x, !normDef nx x ∧
@@ -726,6 +748,7 @@ def splitQBFDef : 𝚺ᴬ₀.Semisentence 3 := .mkSigma
     (∃ r <⁺ l, !subDef r l (2 * n + 1) ∧
       ∀ j < r, ∃ b < 2, !znthDef b formX (n + 1 + j) ∧ !znthDef b nx (2 * n + 1 + j))”
 
+/-- Semantic evaluation of `splitQBFDef` in any `𝗜𝚺₁` model `V` matches `SplitQBF x n formX`. -/
 @[simp] theorem splitQBFDef_eval (x n formX : V) :
     splitQBFDef.val.Evalb ![x, n, formX] ↔ SplitQBF x n formX := by
   evalb_simp [splitQBFDef, SplitQBF, tsub_le_iff_right, le_add_iff_nonneg_right, zero_le, lh_bound]
@@ -743,13 +766,16 @@ instance splitQBF_defined : 𝚺ᴬ₀-Relation₃[V] SplitQBF via splitQBFDef :
   .mk fun v => by rw [Matrix.fun_eq_vec_three v]; exact splitQBFDef_eval _ _ _
 instance splitQBF_definable : 𝚺ᴬ₀-Relation₃[V] SplitQBF := splitQBF_defined.to_definable
 
+/-- Predicate asserting that normalized HFS word `x` starts with a valid unary quantifier-count header and at least `n` quantifier bits. -/
 def HasQBFHeader (x : V) : Prop :=
   ∃ n ≤ lh (norm x), 2 * n + 1 ≤ lh (norm x) ∧ (∀ i < n, znth (norm x) i = 1) ∧ znth (norm x) n = 0
 
+/-- Bounded `𝚺ᴬ₀` formula defining `HasQBFHeader x`. -/
 def hasQBFHeaderDef : 𝚺ᴬ₀.Semisentence 1 := .mkSigma
   “x. ∃ nx <⁺ x, !normDef nx x ∧ ∃ l <⁺ 2 * nx, !lhDef l nx ∧
     ∃ n <⁺ l, 2 * n + 1 ≤ l ∧ (∀ i < n, !znthDef 1 nx i) ∧ !znthDef 0 nx n”
 
+/-- Semantic evaluation of `hasQBFHeaderDef` in `V` matches `HasQBFHeader x`. -/
 @[simp] theorem hasQBFHeaderDef_eval (x : V) :
     hasQBFHeaderDef.val.Evalb ![x] ↔ HasQBFHeader x := by
   evalb_simp [hasQBFHeaderDef, HasQBFHeader, norm_le x, lh_bound, eq_comm]
@@ -831,6 +857,7 @@ def QBFTablePrefix (x n formX r T : V) : Prop :=
       ((znth (norm x) (n + 1 + (n - (k + 1))) = 1 ∧ (a ∈ znth T k ∨ (a + Exp.exp (n - (k + 1))) ∈ znth T k)) ∨
        (znth (norm x) (n + 1 + (n - (k + 1))) = 0 ∧ (a ∈ znth T k ∧ (a + Exp.exp (n - (k + 1))) ∈ znth T k)))
 
+/-- `𝚺ᴬ₁` formula defining the partial bottom-up `QBFTablePrefix x n formX r T`. -/
 def qbfTablePrefixDef : 𝚺ᴬ₁.Semisentence 5 := .mkSigma
   “T x n formX r. :Seq T ∧ !lhDef (r + 1) T ∧
     (∃ p0 s0, !expDef p0 n ∧ !znthDef s0 T 0 ∧
@@ -843,6 +870,7 @@ def qbfTablePrefixDef : 𝚺ᴬ₁.Semisentence 5 := .mkSigma
          (a ∉ sk1 ∧ ((qBit = 1 ∧ a ∉ sk ∧ (a + h) ∉ sk) ∨ (qBit = 0 ∧ (a ∉ sk ∨ (a + h) ∉ sk)) ∨
            (qBit ≠ 1 ∧ qBit ≠ 0))))”
 
+/-- Semantic evaluation of `qbfTablePrefixDef` in `V` matches `QBFTablePrefix x n formX r T`. -/
 @[simp] theorem qbfTablePrefixDef_eval (T x n formX r : V) :
     qbfTablePrefixDef.val.Evalb ![T, x, n, formX, r] ↔ QBFTablePrefix x n formX r T := by
   have hlt3 (a : V) : evalFormulaHFS formX a < 3 := by
@@ -866,11 +894,14 @@ def qbfTablePrefixDef : 𝚺ᴬ₁.Semisentence 5 := .mkSigma
   · exact forall_congr' fun k => imp_congr_right fun _ => forall_congr' fun a => imp_congr_right fun _ => by
       simpa only [eq_comm, ne_eq] using hiff1 a (znth T k) (znth T (k + 1)) (Exp.exp (n - (k + 1))) (znth (norm x) (n + 1 + (n - (k + 1))))
 
+/-- Packed-pair wrapper `QBFTableP T x nf r` unpacking `nf = ⟪n, formX⟫` for `QBFTablePrefix`. -/
 def QBFTableP (T x nf r : V) : Prop := QBFTablePrefix x (π₁ nf) (π₂ nf) r T
 
+/-- `𝚺ᴬ₁` formula defining `QBFTableP T x nf r`. -/
 def qbfTablePDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “T x nf r. ∃ n formX, !pi₁Def n nf ∧ !pi₂Def formX nf ∧ !qbfTablePrefixDef T x n formX r”
 
+/-- Semantic evaluation of `qbfTablePDef` in `V` matches `QBFTableP T x nf r`. -/
 @[simp] theorem qbfTablePDef_eval (T x nf r : V) :
     qbfTablePDef.val.Evalb ![T, x, nf, r] ↔ QBFTableP T x nf r := by
   have hv : (Semiterm.val (L := ℒₒᵣ) (M := V) ![π₂ nf, π₁ nf, T, x, nf, r] Empty.elim ∘ ![#2, #3, #1, #0, #5]) =
@@ -882,11 +913,14 @@ instance qbfTableP_defined : 𝚺ᴬ₁-Relation₄[V] QBFTableP via qbfTablePDe
   .mk fun v => by rw [Matrix.fun_eq_vec_four v]; exact qbfTablePDef_eval _ _ _ _
 instance qbfTableP_definable : 𝚺ᴬ₁-Relation₄[V] QBFTableP := qbfTableP_defined.to_definable
 
+/-- Full bottom-up QBF truth-table sequence (`r = n`) for `x, n, formX`. -/
 abbrev QBFTable (x n formX T : V) : Prop := QBFTablePrefix x n formX n T
 
+/-- `𝚺ᴬ₁` formula defining full `QBFTable x n formX T`. -/
 def qbfTableDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “T x n formX. ∃ r, r = n ∧ !qbfTablePrefixDef T x n formX r”
 
+/-- Semantic evaluation of `qbfTableDef` in `V` matches `QBFTable x n formX T`. -/
 @[simp] theorem qbfTableDef_eval (T x n formX : V) :
     qbfTableDef.val.Evalb ![T, x, n, formX] ↔ QBFTable x n formX T := by
   have hv : (Semiterm.val (L := ℒₒᵣ) (M := V) ![n, T, x, n, formX] Empty.elim ∘ ![#1, #2, #3, #4, #0]) =
@@ -975,27 +1009,33 @@ private theorem qbfTable_exists {x n formX : V} (_hs : SplitQBF x n formX)
 
 end ModelQBF
 
+/-- Positive `𝚺ᴬ₁` arithmetic definition of `qbfWord` (exists valid split and QBF table with `0 ∈ T_n`). -/
 def qbfWordPos : 𝚺ᴬ₁.Semisentence 1 := .mkSigma
   “x. ∃ n formX T t_top, !splitQBFDef x n formX ∧ !qbfTableDef T x n formX ∧
     !znthDef t_top T n ∧ 0 ∈ t_top”
 
+/-- Negative `𝚺ᴬ₁` arithmetic definition of `¬qbfWord` (missing header, malformed body, or `0 ∉ T_n`). -/
 def qbfWordNeg : 𝚺ᴬ₁.Semisentence 1 := .mkSigma
   “x. ¬!hasQBFHeaderDef x ∨
     ∃ n formX, !splitQBFDef x n formX ∧
       ((∃ p a, !expDef p n ∧ a < p ∧ !evalFormulaDef 0 formX a) ∨
        (∃ T t_top, !qbfTableDef T x n formX ∧ !znthDef t_top T n ∧ 0 ∉ t_top))”
 
+/-- Canonical arithmetic semisentence `qbfWordDef` defining `qbfWord` inside arithmetic. -/
 def qbfWordDef : ArithmeticSemisentence 1 := qbfWordPos.val
 
+/-- Equivalent `𝚷ᴬ₁` presentation `qbfWordPi := ¬qbfWordNeg` of `qbfWordDef`. -/
 def qbfWordPi : 𝚷ᴬ₁.Semisentence 1 := .mkPi “x. ¬!qbfWordNeg.val x”
 
 section ModelQBFProps
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- Semantic evaluation of `qbfWordPos` in any `𝗜𝚺₁` model `V`. -/
 theorem qbfWordPos_eval (x : V) :
     qbfWordPos.val.Evalb ![x] ↔ ∃ n formX T, SplitQBF x n formX ∧ QBFTable x n formX T ∧ 0 ∈ znth T n := by
   evalb_simp [qbfWordPos, qbfTableDef_eval]
 
+/-- In any `𝗜𝚺₁` model `V`, `qbfWordNeg` holds iff `qbfWordPos` fails. -/
 @[simp] theorem qbfWordNeg_eval (x : V) :
     qbfWordNeg.val.Evalb ![x] ↔ ¬ qbfWordPos.val.Evalb ![x] := by
   rw [qbfWordPos_eval]
@@ -1022,6 +1062,7 @@ theorem qbfWordPos_eval (x : V) :
     · push Not at hbad; obtain ⟨T, hT⟩ := qbfTable_exists hs hbad
       exact Or.inr ⟨T, hT, fun hmem => hn ⟨n, formX, T, hs, hT, hmem⟩⟩
 
+/-- `qbfWordDef` is invariant under HFS word normalization `norm x`. -/
 @[simp] theorem qbfWordDef_norm (x : V) :
     qbfWordDef.Evalb ![norm x] ↔ qbfWordDef.Evalb ![x] := by
   have hs (n formX : V) : SplitQBF (norm x) n formX ↔ SplitQBF x n formX := by
@@ -1032,6 +1073,7 @@ theorem qbfWordPos_eval (x : V) :
 
 end ModelQBFProps
 
+/-- `𝗜𝚺₁` proves that `qbfWordDef` is `Δ₁` (equivalent to both `qbfWordPos` and `qbfWordPi`). -/
 theorem isigma1_qbfWord_delta1 : 𝗜𝚺₁ ⊢ ∀¹
     ((qbfWordDef 🡘 qbfWordPos.val) ⋏ (qbfWordDef 🡘 qbfWordPi.val)) := by
   apply complete.{0} 𝗜𝚺₁ _; intro M _ _
@@ -1129,6 +1171,7 @@ private theorem splitQBF_nat_iff (xs : Word) (n formX : Nat) :
       simp only [hul, Nat.add_sub_cancel_left, getElem_drop] at h1 h2
       simp only [h1, h2, show n + n + 1 + j - (n + 1) = n + j by clear * -; omega]
 
+/-- On standard `ℕ`, `qbfWordDef` evaluated at `encodeWord xs` matches `qbfWord xs = true`. -/
 @[simp] theorem qbfWordDef_encodeWord (xs : Word) :
     qbfWordDef.Evalb (M := Nat) ![encodeWord xs] ↔ qbfWord xs = true := by
   rw [← qbfWordFast_eq_qbfWord, qbfWordDef, qbfWordPos_eval]
@@ -1231,6 +1274,7 @@ private theorem splitQBF_nat_iff (xs : Word) (n formX : Nat) :
         obtain ⟨tail', hp', hle', _⟩ := (splitQBF_nat_iff xs n' fX).mp hs
         rw [hp] at hp'; cases hp'; exact hle hle'
 
+/-- On arbitrary `m : Nat`, `qbfWordDef` matches `qbfWord` on the unranked normalized word of `m`. -/
 theorem qbfWordDef_nat (m : Nat) :
     qbfWordDef.Evalb (M := Nat) ![m] ↔
       qbfWord (HFSWordTable.wordUnrank (HFSWordTable.wordRankHFS (V := Nat) m)) = true := by
@@ -1238,9 +1282,11 @@ theorem qbfWordDef_nat (m : Nat) :
 
 /-! ### Choice-Free `PrenexBounded` (`Π₁⁰`) QBF Certificate, `qbfPsi`, and `OrdinaryPSPACE_Q1`–`Q4` -/
 
+/-- Unnormalized `LanguageTransport.certificate` for `qbfWordDef`. -/
 def qbfCertRaw : ArithmeticSemisentence 1 :=
   LanguageTransport.certificate relation qbfWordDef
 
+/-- Explicit `𝚷ᴬ₁` certificate formula asserting that clocked candidate `w` agrees with `qbfWord` on every input `x`. -/
 def qbfCertPi : 𝚷ᴬ₁.Semisentence 1 := .mkPi
   “w. ∀ x z, ¬!satEvalRunDef.val z w x ∨
     ((z = 2 ∧ ¬!qbfWordNeg.val x) ∨ (z = 1 ∧ ¬!qbfWordPos.val x))”
@@ -1252,11 +1298,14 @@ def qbfBoundedMatrix : ArithmeticSemisentence 2 :=
 /-- Choice-free literal `PrenexBounded` (`Π₁⁰`) `QBF` solver certificate for `w = ⟪e, ⟪c, k⟫⟫`. -/
 def qbfCert : ArithmeticSemisentence 1 := ∀¹ qbfBoundedMatrix
 
+/-- Existential arithmetic sentence `∃¹ qbfCert` expressing `qbfWord ∈ P` (`P = PSPACE`). -/
 def qbfExists : ArithmeticSentence := ∃¹ qbfCert
 
+/-- Syntactic `Bounded` proof for `qbfBoundedMatrix`. -/
 theorem qbfBoundedMatrix_supported : Bounded qbfBoundedMatrix :=
   ConstructivePrenex.collectPi1_bounded qbfCertPi.pi_prop
 
+/-- Syntactic `PrenexBounded` (`Π₁`) proof for `qbfCert`. -/
 theorem qbfCert_supported : PrenexBounded qbfCert :=
   ConstructivePrenex.collectPi1_prenexBounded qbfCertPi.pi_prop
 
@@ -1281,9 +1330,11 @@ private theorem bounded_closure {m : Nat} {φ : ArithmeticSemisentence m}
   | ball _ i => exact .ball rfl (Rew.bShift_positive _) i
   | bex _ i => exact .bexs rfl (Rew.bShift_positive _) i
 
+/-- Arithmetic hierarchy classification: `qbfCert` is syntactically `Π₁`. -/
 theorem qbfCert_pi1 : ℬ[<, ℒₒᵣ].Hierarchy 𝚷 1 qbfCert :=
   .all (.bounded _ _ _ (bounded_closure qbfBoundedMatrix_supported))
 
+/-- `𝗜𝚺₁` proves pointwise equivalence between `qbfCertRaw` and the normalized `qbfCert`. -/
 theorem isigma1_qbfCert_equiv : 𝗜𝚺₁ ⊢ ∀¹ (qbfCertRaw 🡘 qbfCert) := by
   have hpi : 𝗜𝚺₁ ⊢ ∀¹ (qbfCertPi.val 🡘 qbfCert) :=
     ConstructivePrenex.collectPi1_provable_iSigma1 qbfCertPi.pi_prop
@@ -1305,9 +1356,11 @@ theorem isigma1_qbfCert_equiv : 𝗜𝚺₁ ⊢ ∀¹ (qbfCertRaw 🡘 qbfCert) 
   by_cases hq : qbfWordDef.Evalb ![x] <;>
     simp only [hq, true_implies, false_implies, not_true_eq_false, not_false_eq_true, true_and, and_true, and_false, or_false, false_or]
 
+/-- `Peano` proves pointwise equivalence between `qbfCertRaw` and `qbfCert`. -/
 theorem pa_qbfCert_equiv : Peano ⊢ ∀¹ (qbfCertRaw 🡘 qbfCert) :=
   Entailment.WeakerThan.pbl isigma1_qbfCert_equiv
 
+/-- On standard `ℕ`, `qbfCert` holds at `w` iff `CodedClockedFamily.run w` decides `qbfWord` on all binary words. -/
 theorem qbfCert_nat_iff (w : Nat) :
     qbfCert.Evalb (M := Nat) ![w] ↔
       ∀ xs : Word, CodedClockedFamily.run w xs = some (qbfWord xs) := by
@@ -1333,6 +1386,7 @@ theorem qbfCert_nat_iff_bellman (w : Nat) :
         ∀ xs : Word, decodeQBF xs = none → CodedClockedFamily.run w xs = some false :=
   (qbfCert_nat_iff w).trans (correctWithinClock_qbfWord_iff_bellman w)
 
+/-- Standard-model equivalence: `SATCertificate.InP qbfWord` holds iff `qbfExists` is true in `ℕ`. -/
 theorem inP_qbfWord_iff_qbfExists :
     SATCertificate.InP qbfWord ↔ qbfExists.Evalb (M := Nat) ![] := by
   have hex : qbfExists.Evalb (M := Nat) ![] ↔ ∃ w : Nat, qbfCert.Evalb (M := Nat) ![w] := by
@@ -1347,26 +1401,34 @@ theorem inP_qbfWord_iff_qbfExists :
           ClockedDiagonal.suppliedClock, BinaryMachine.evalCode, CodedClockedFamily.enumerate] at h
         exact h⟩⟩
 
+/-- Arithmetic formula asserting that machine code `e` eventually halts with the correct `qbfWordDef` answer on every `x`. -/
 def qbfCorrect : ArithmeticSemisentence 1 :=
   “e. ∀ x, (!qbfWordDef x → ∃ t, !evaluateDef.val 2 e x t) ∧
     (¬!qbfWordDef x → ∃ t, !evaluateDef.val 1 e x t)”
 
+/-- Arithmetic formula asserting that machine code `e` admits some polynomial clock `(c, k)` halting on every `x`. -/
 def qbfPolytime : ArithmeticSemisentence 1 :=
   “e. ∃ c k w, !packDef.val w e c k ∧ ∀ x, (!relation w x 0 ∨ !relation w x 1)”
 
+/-- Unnormalized arithmetic formula asserting `e` packs with some polynomial clock `(c, k)` into a valid `qbfCertRaw` code `w`. -/
 def qbfRawCert : ArithmeticSemisentence 1 :=
   “e. ∃ c k w, !packDef.val w e c k ∧ !qbfCertRaw w”
 
+/-- Explicit `𝚷ᴬ₁` matrix expressing that every packing `w` of `(e, c, k)` satisfies `qbfCertPi`. -/
 def qbfPsiPi : 𝚷ᴬ₁.Semisentence 3 := .mkPi
   “k c e. ∀ w, ¬!packDef.val w e c k ∨ !qbfCertPi.val w”
 
+/-- Choice-free `PrenexBounded` (`Π₁`) matrix obtained by `ConstructivePrenex.collectPi1` on `qbfPsiPi`. -/
 def qbfPsiMatrix : ArithmeticSemisentence 3 := ∀¹ (ConstructivePrenex.collectPi1 qbfPsiPi.val)
 
+/-- Existential clock wrapper `rawCert qbfPsiMatrix` asserting machine `e` solves `qbfWord` in some polynomial time. -/
 def qbfPsi : ArithmeticSemisentence 1 := rawCert qbfPsiMatrix
 
+/-- Syntactic `PrenexBounded` proof for `qbfPsiMatrix`. -/
 theorem qbfPsiMatrix_supported : PrenexBounded qbfPsiMatrix :=
   ConstructivePrenex.collectPi1_prenexBounded qbfPsiPi.pi_prop
 
+/-- `Peano` proves pointwise equivalence between `qbfCorrect ∧ qbfPolytime` and `qbfPsi`. -/
 theorem pa_correct_and_polytime_iff_qbfPsi :
     Peano ⊢ ∀¹ ((qbfCorrect ⋏ qbfPolytime) 🡘 qbfPsi) := by
   have hp : Peano ⊢ ∀¹* (qbfPsiPi.val 🡘 qbfPsiMatrix) := ConstructivePrenex.collectPi1_provable qbfPsiPi.pi_prop
@@ -1419,72 +1481,85 @@ theorem pa_correct_and_polytime_iff_qbfPsi :
 
 attribute [irreducible] qbfBoundedMatrix qbfPsiMatrix
 
-/-! ### Neutral Open Propositions `OrdinaryPSPACE_Q1`–`Q4` & `Heyting`/`OpenHeyting` `R01`–`R03` -/
+/-! ### Neutral Open Propositions `OrdinaryPSPACE_Q1`–`Q4` & `Heyting`/`OpenHeyting` Stability Equivalences -/
 
+/-- Open question Q1 for `PSPACE`: if `Peano ⊢ qbfExists`, does `StandardRoot.Heyting` prove `∃¹ intuitionisticReading qbfCert`? -/
 def OrdinaryPSPACE_Q1 : Prop :=
   (Peano ⊢ qbfExists) → (StandardRoot.Heyting ⊢ ∃¹ intuitionisticReading qbfCert)
 
+/-- Open question Q2 for `PSPACE`: does `StandardRoot.Heyting` prove double-negation stability (`∼∼∃ → ∃`) for `qbfCert`? -/
 def OrdinaryPSPACE_Q2 : Prop :=
   StandardRoot.Heyting ⊢ (∼∼(∃¹ intuitionisticReading qbfCert) 🡒 ∃¹ intuitionisticReading qbfCert)
 
+/-- Open question Q3 for `PSPACE`: if `qbfExists` is true in `ℕ`, does some concrete `w` satisfy `Peano ⊢ qbfCert/[↑w]`? -/
 def OrdinaryPSPACE_Q3 : Prop :=
   qbfExists.Evalb (M := Nat) ![] → ∃ w : Nat, Peano ⊢ qbfCert/[(↑w : ClosedTerm ℒₒᵣ)]
 
+/-- Open question Q4 for `PSPACE`: does there exist a concrete machine `U` provably correct in `Peano` and provably polytime conditional on `qbfExists`? -/
 def OrdinaryPSPACE_Q4 : Prop :=
   ∃ U : Nat, (Peano ⊢ qbfCorrect/[(↑U : ClosedTerm ℒₒᵣ)]) ∧
     (Peano ⊢ (qbfExists 🡒 qbfPolytime/[(↑U : ClosedTerm ℒₒᵣ)]))
 
+/-- `StandardRoot.Heyting` proves `∃¹ intuitionisticReading qbfCert` iff `Peano` proves `qbfCert/[↑w]` for some concrete `w`. -/
 theorem qbf_existential_iff_pa_certificate :
     (StandardRoot.Heyting ⊢ ∃¹ intuitionisticReading qbfCert) ↔
       ∃ w : Nat, Peano ⊢ qbfCert/[(↑w : ClosedTerm ℒₒᵣ)] :=
   existential_iff_pa_certificate qbfCert qbfCert_supported
 
+/-- `OpenHeyting` proves `∃¹ intuitionisticReading qbfCert` iff `Peano` proves `qbfCert/[↑w]` for some concrete `w`. -/
 theorem qbf_openHeyting_existential_iff_pa_certificate :
     (OpenHeyting ⊢ ∃¹ intuitionisticReading qbfCert) ↔
       ∃ w : Nat, Peano ⊢ qbfCert/[(↑w : ClosedTerm ℒₒᵣ)] :=
   (openHeyting_provable_iff _).trans qbf_existential_iff_pa_certificate
 
+/-- Equivalence of `OrdinaryPSPACE_Q1` with its `OpenHeyting` formulation. -/
 theorem ordinaryPSPACE_Q1_iff_openHeyting :
     OrdinaryPSPACE_Q1 ↔ ((Peano ⊢ qbfExists) → (OpenHeyting ⊢ ∃¹ intuitionisticReading qbfCert)) :=
   imp_congr_right fun _ => (openHeyting_provable_iff _).symm
 
+/-- Equivalence of `OrdinaryPSPACE_Q1` with extracting a named `Peano`-certified solver whenever `Peano ⊢ qbfExists`. -/
 theorem ordinaryPSPACE_Q1_iff_pa_cert :
     OrdinaryPSPACE_Q1 ↔ ((Peano ⊢ qbfExists) → ∃ w : Nat, Peano ⊢ qbfCert/[(↑w : ClosedTerm ℒₒᵣ)]) :=
   imp_congr_right fun _ => qbf_existential_iff_pa_certificate
 
-/-- `R01` for `PSPACE`: `Heyting` / `OpenHeyting` stability iff conditional `Peano` certificate. -/
+/-- Stability equivalence for `PSPACE`: `Heyting` / `OpenHeyting` stability holds iff a conditional `Peano` certificate exists. -/
 theorem ordinaryPSPACE_Q2_iff_openHeyting :
     OrdinaryPSPACE_Q2 ↔
       (OpenHeyting ⊢ (∼∼(∃¹ intuitionisticReading qbfCert) 🡒 ∃¹ intuitionisticReading qbfCert)) :=
   (openHeyting_provable_iff _).symm
 
+/-- Equivalence of `OrdinaryPSPACE_Q2` with existence of a conditional `Peano` certificate `Peano ⊢ qbfExists → qbfCert/[↑w]`. -/
 theorem ordinaryPSPACE_Q2_iff_conditional_pa_cert :
     OrdinaryPSPACE_Q2 ↔ ∃ w : Nat, Peano ⊢ (qbfExists 🡒 qbfCert/[(↑w : ClosedTerm ℒₒᵣ)]) :=
   stability_iff_conditional_pa_certificate qbfCert qbfCert_supported
 
-/-- `R02` for `PSPACE`: under standard-model falsity (`P ≠ PSPACE`), stability iff `Peano ⊢ ∼qbfExists`. -/
+/-- Standard-model falsity branch for `PSPACE`: assuming `¬qbfExists` holds in `ℕ` (`P ≠ PSPACE`), stability holds iff `Peano ⊢ ∼qbfExists`. -/
 theorem ordinaryPSPACE_Q2_of_false_iff_pa_refutes (hfalse : ¬ qbfExists.Evalb (M := Nat) ![]) :
     OrdinaryPSPACE_Q2 ↔ (Peano ⊢ ∼qbfExists) :=
   (stability_provability_erasure qbfCert qbfCert_supported).symm.trans
     (PNP.NegativeCertificates.false_pi_one_stability_iff_pa_refutation qbfCert qbfCert_pi1 hfalse)
 
-/-- `R03` for `PSPACE`: under `Peano ⊢ qbfExists`, stability iff named `Peano` certificate iff `OpenHeyting` witness. -/
+/-- Classical-provability branch for `PSPACE`: under `Peano ⊢ qbfExists`, stability holds iff a named `Peano` certificate exists iff `OpenHeyting` proves an explicit witness. -/
 theorem ordinaryPSPACE_Q2_of_pa_exists_iff_pa_cert (hpa : Peano ⊢ qbfExists) :
     OrdinaryPSPACE_Q2 ↔ ∃ w : Nat, Peano ⊢ qbfCert/[(↑w : ClosedTerm ℒₒᵣ)] :=
   (stability_provability_erasure qbfCert qbfCert_supported).symm.trans
     (PNP.NegativeCertificates.negative_existential_stability_iff_certificate qbfCert hpa)
 
+/-- Logical implication `OrdinaryPSPACE_Q2 → OrdinaryPSPACE_Q1`. -/
 theorem ordinaryPSPACE_Q2_imp_Q1 : OrdinaryPSPACE_Q2 → OrdinaryPSPACE_Q1 :=
   fun h2 hpa => qbf_existential_iff_pa_certificate.mpr ((ordinaryPSPACE_Q2_of_pa_exists_iff_pa_cert hpa).mp h2)
 
+/-- Reformulation of `OrdinaryPSPACE_Q3` directly in terms of `SATCertificate.InP qbfWord`. -/
 theorem ordinaryPSPACE_Q3_iff_inP_cert :
     OrdinaryPSPACE_Q3 ↔ (SATCertificate.InP qbfWord → ∃ w : Nat, Peano ⊢ qbfCert/[(↑w : ClosedTerm ℒₒᵣ)]) :=
   imp_congr_left inP_qbfWord_iff_qbfExists.symm
 
+/-- Logical implication `OrdinaryPSPACE_Q3 → OrdinaryPSPACE_Q1`. -/
 theorem ordinaryPSPACE_Q3_imp_Q1 : OrdinaryPSPACE_Q3 → OrdinaryPSPACE_Q1 := fun h3 hpa =>
   qbf_existential_iff_pa_certificate.mpr (h3 (by
     simpa [models_iff, Semiformula.Evalb] using Theory.Proof.sound hpa (inferInstance : Nat↓[ℒₒᵣ] ⊧* Peano)))
 
+/-- Equivalence of `OrdinaryPSPACE_Q4` with conditional `Peano` provability of `qbfPsi/[↑U]`. -/
 theorem ordinaryPSPACE_Q4_iff_conditional_qbfPsi :
     OrdinaryPSPACE_Q4 ↔ ∃ U : Nat, (Peano ⊢ qbfCorrect/[(↑U : ClosedTerm ℒₒᵣ)]) ∧
       (Peano ⊢ (qbfExists 🡒 qbfPsi/[(↑U : ClosedTerm ℒₒᵣ)])) := by
@@ -1500,7 +1575,7 @@ theorem ordinaryPSPACE_Q4_iff_conditional_qbfPsi :
 
 end ArithmeticQBF
 
-/-! ## Section 4: Primitive-Recursive `QBF`-Closure Oracle `bstarQBF`, 1-Query Collapse & `O09_PSPACE` -/
+/-! ## Section 4: Primitive-Recursive `QBF`-Closure Oracle `bstarQBF`, 1-Query Collapse & Uniform-Oracle Refutation -/
 
 section OracleQBFClosure
 
@@ -1535,11 +1610,13 @@ def parseOracleQBF (xs : Word) : Option OracleQBF :=
       | some c => if n = c.varCount then some ⟨tail.take n, c⟩ else none
     else none
 
+/-- `parseOracleQBF` is a left inverse to `encodeOracleQBF` on well-formed `OracleQBF` instances. -/
 theorem parseOracleQBF_encodeOracleQBF (Φ : OracleQBF) (hΦ : Φ.WellFormed) :
     parseOracleQBF (encodeOracleQBF Φ) = some Φ := by
   simp [parseOracleQBF, encodeOracleQBF, List.append_assoc,
     parse_encode Φ.body hΦ.1, hΦ.2]
 
+/-- Soundness of `parseOracleQBF`: returning `some Φ` guarantees `xs = encodeOracleQBF Φ` and `Φ.WellFormed`. -/
 theorem parseOracleQBF_sound (xs : Word) (Φ : OracleQBF) (h : parseOracleQBF xs = some Φ) :
     xs = encodeOracleQBF Φ ∧ Φ.WellFormed := by
   unfold parseOracleQBF at h
@@ -1568,11 +1645,13 @@ def qbfOracleSatBool (A : Word → Bool) (xs : Word) : Bool :=
   | none => false
   | some Φ => Φ.eval A
 
+/-- `qbfOracleSatBool A xs = true` holds iff `OracleQBF.Sat A xs`. -/
 theorem qbfOracleSatBool_iff_sat (A : Word → Bool) (xs : Word) :
     qbfOracleSatBool A xs = true ↔ OracleQBF.Sat A xs := by
   unfold qbfOracleSatBool OracleQBF.Sat
   cases parseOracleQBF xs <;> simp
 
+/-- Query-length locality: `qbfOracleSatBool A xs` depends only on oracle values `A q` at strict shorter lengths `|q| < |xs|`. -/
 theorem qbfOracleSatBool_congr_short {A B : Word → Bool} {xs : Word}
     (hAB : ∀ q : Word, q.length < xs.length → A q = B q) :
     qbfOracleSatBool A xs = qbfOracleSatBool B xs := by
@@ -1901,6 +1980,7 @@ private theorem pinWord_primrec :
 attribute [local irreducible] satBool pinWord verumTestWord
 
 open Primrec in
+/-- Binary primitive-recursiveness of `qbfOracleSatBool (A a) xs` for any `Primrec₂` oracle family `A`. -/
 theorem qbfOracleSatBool_primrec₂ {α : Type} [Primcodable α] {A : α → Word → Bool}
     (hA : Primrec₂ A) : Primrec₂ (fun a xs => qbfOracleSatBool (A a) xs) := by
   let MDom := (α × Word) × (Nat × Word); let QDom := MDom × (Nat × Nat × Nat × Word)
@@ -1955,6 +2035,7 @@ theorem qbfOracleSatBool_primrec₂ {α : Type} [Primcodable α] {A : α → Wor
         · simp only [Ne.symm hvc, hvc, false_and, ↓reduceIte]
     · simp only [hle, ↓reduceIte]
 
+/-- Unary primitive-recursiveness of `qbfOracleSatBool A` for any `Primrec` oracle `A`. -/
 theorem qbfOracleSatBool_primrec {A : Word → Bool} (hA : Primrec A) :
     Primrec (qbfOracleSatBool A) :=
   (qbfOracleSatBool_primrec₂ (α := Unit) (hA.comp Primrec.snd).to₂).comp (Primrec.const ()) Primrec.id
@@ -1970,6 +2051,7 @@ def bstarQBFStep (r prev : Nat) : Bool :=
 attribute [local irreducible] qbfOracleSatBool
 
 open Primrec in
+/-- Primitive-recursiveness of the single-step `bstarQBFStep` acceptance predicate. -/
 theorem bstarQBFStep_primrec : Primrec₂ bstarQBFStep := by
   let Dom := (Nat × Nat) × (Nat × (Word × Nat)); let _ : Primcodable Dom := inferInstance
   have hsat := qbfOracleSatBool_primrec₂ (α := Nat × Nat)
@@ -1993,6 +2075,7 @@ def bstarQBFBits : Nat → Nat
     let prev := bstarQBFBits r
     if bstarQBFStep r prev then hfsInsertNat r prev else prev
 
+/-- Primitive-recursiveness of the cumulative bitset history `bstarQBFBits`. -/
 theorem bstarQBFBits_primrec : Primrec bstarQBFBits := by
   have hstep : Primrec (fun p : Nat × (Nat × Nat) =>
       if bstarQBFStep p.2.1 p.2.2 then hfsInsertNat p.2.1 p.2.2 else p.2.2) :=
@@ -2032,11 +2115,13 @@ private theorem bstarQBFBits_testBit_lt {i R : Nat} (h : i < R) :
 def bstarQBF (y : Word) : Bool :=
   (bstarQBFBits (wordRank y + 1)).testBit (wordRank y)
 
+/-- Primitive-recursiveness of the `QBF`-closure oracle `bstarQBF`. -/
 theorem bstarQBF_primrec : Primrec bstarQBF :=
   FreshBlock.testBit_primrec.comp
     (bstarQBFBits_primrec.comp (Primrec.succ.comp wordRank_primrec))
     wordRank_primrec
 
+/-- Fixed-point defining equation of `bstarQBF` on `BoundedAcceptance.parse y`. -/
 theorem bstarQBF_def_eq (y : Word) :
     bstarQBF y = match BoundedAcceptance.parse y with
       | some (e, x, 0) => qbfOracleSatBool (fun q => bstarQBF q || tableMemNat e q) x
@@ -2051,9 +2136,11 @@ theorem bstarQBF_def_eq (y : Word) :
       rw [bstarQBFBits_testBit_lt hr, bstarQBF]
   · rfl
 
+/-- `bstarQBF` rejects every reserved word starting with `true` (`1`-prefixed words are free for finite extensions). -/
 @[simp] theorem bstarQBF_prefix_one (z : Word) : bstarQBF (true :: z) = false := by
   rw [bstarQBF_def_eq]; simp
 
+/-- On packet `BoundedAcceptance.encode (encodeTableNat S) x 0`, `bstarQBF` directly answers `qbfOracleSatBool (finiteOracle bstarQBF S) x`. -/
 @[simp] theorem bstarQBF_packet (S : List Word) (x : Word) :
     bstarQBF (BoundedAcceptance.encode (encodeTableNat S) x 0) =
       qbfOracleSatBool (finiteOracle bstarQBF S) x := by
@@ -2061,8 +2148,9 @@ theorem bstarQBF_def_eq (y : Word) :
   exact congrArg (fun A => qbfOracleSatBool A x) (funext fun q => by
     simp [finiteOracle, tableMemNat_encodeTableNat])
 
-/-! ### Linear-Time 1-Query `PSPACE^A` Collapse & Unconditional `O09_PSPACE` -/
+/-! ### Linear-Time 1-Query `PSPACE^A` Collapse & Uniform-Oracle Refutation -/
 
+/-- Exact evaluation of `solverCode S` on `finiteOracle bstarQBF S` within linear time `solverCoeff S * (|x| + 1)`. -/
 theorem qbfSolver_eval (S : List Word) (hS : ∀ q ∈ S, ∃ z, q = true :: z) (x : Word) :
     evalCode (solverCode S) (finiteOracle bstarQBF S) x (solverCoeff S * (x.length + 1)) =
       some (qbfOracleSatBool (finiteOracle bstarQBF S) x) := by
@@ -2094,11 +2182,13 @@ def QBFCollapsingOracle (A : Word → Bool) : Prop :=
     evalCode e A x (c * (x.length + 1) ^ k) = some b ∧
     (b = true ↔ OracleQBF.Sat A x)
 
+/-- Every `true`-prefixed finite extension `finiteOracle bstarQBF S` is a `QBFCollapsingOracle`. -/
 theorem finiteOracle_bstarQBF_collapsing (S : List Word) (hS : ∀ q ∈ S, ∃ z, q = true :: z) :
     QBFCollapsingOracle (finiteOracle bstarQBF S) :=
   ⟨solverCode S, solverCoeff S, 1, fun x =>
     ⟨_, Nat.pow_one _ ▸ (qbfSolver_decides S hS x).1, (qbfSolver_decides S hS x).2⟩⟩
 
+/-- The base closure oracle `bstarQBF` itself is a `QBFCollapsingOracle`. -/
 theorem bstarQBF_collapsing : QBFCollapsingOracle bstarQBF := by
   exact (show finiteOracle bstarQBF [] = bstarQBF from funext fun q => by simp [finiteOracle]) ▸
     finiteOracle_bstarQBF_collapsing [] (by simp)
@@ -2107,6 +2197,7 @@ theorem bstarQBF_collapsing : QBFCollapsingOracle bstarQBF := by
 def testOracleQBF (n : Nat) : OracleQBF :=
   ⟨List.replicate n true, testCircuit n⟩
 
+/-- `testOracleQBF n` is a well-formed `OracleQBF`. -/
 theorem testOracleQBF_wellFormed (n : Nat) : (testOracleQBF n).WellFormed :=
   ⟨testCircuit_wellFormed n, by simp [testOracleQBF, testCircuit]⟩
 
@@ -2144,6 +2235,7 @@ private theorem bits_ofBitsQBF (z : Word) : FreshBlock.bits z.length (ofBitsQBF 
         · rw [Nat.mul_div_right _ (by decide : 0 < 2)]
         · rw [Nat.add_comm 1, Nat.mul_add_div (by decide : 0 < 2) (ofBitsQBF bs) 1]; rfl
 
+/-- `testOracleQBF n` is satisfied over oracle `A` iff `FreshBlock.BlockTrue A n` holds. -/
 theorem testOracleQBF_sat (A : Word → Bool) (n : Nat) :
     OracleQBF.Sat A (encodeOracleQBF (testOracleQBF n)) ↔ FreshBlock.BlockTrue A n := by
   unfold OracleQBF.Sat
@@ -2155,13 +2247,14 @@ theorem testOracleQBF_sat (A : Word → Bool) (n : Nat) :
     fun ⟨z, hz, hAz⟩ => ⟨ofBitsQBF z, hz ▸ ofBitsQBF_lt_pow z,
       by rw [testCircuit_evaluate A n _ (FreshBlock.bits_length n _), ← hz, bits_ofBitsQBF z]; exact hAz⟩⟩
 
+/-- Quadratic bit-length upper bound `|encodeOracleQBF (testOracleQBF n)| ≤ 16 * (n + 1) ^ 2`. -/
 theorem testOracleQBF_size_bound (n : Nat) :
     (encodeOracleQBF (testOracleQBF n)).length ≤ 16 * (n + 1) ^ 2 := by
   simp only [encodeOracleQBF, testOracleQBF, List.length_append, OracleCircuit.unary_length, List.length_replicate, testCircuit_length, add_sq]; omega
 
-/-- Unconditional `O09_PSPACE`: No single oracle machine `e` decides `OracleQBF.Sat A`
-across all `QBFCollapsingOracle A`, even when polynomial runtime is required *only* on
-`bstarQBF` and arbitrary unbounded per-input fuel `t` is allowed on every other
+/-- Unconditional uniform-oracle refutation for `TQBF^A`: no single oracle machine `e` decides
+`OracleQBF.Sat A` across all `QBFCollapsingOracle A`, even when polynomial runtime is required
+*only* on `bstarQBF` and arbitrary unbounded per-input fuel `t` is allowed on every other
 `QBFCollapsingOracle A`. -/
 theorem no_uniform_qbf_collapsing_solver_unbounded_fuel :
     ¬ ∃ e : Nat,
@@ -2192,8 +2285,8 @@ theorem no_uniform_qbf_collapsing_solver_unbounded_fuel :
       simp [finiteOracle, show w ≠ q from fun h => hq_unasked (h ▸ (by simpa [transcriptCode_corresponds] using hw))]
   exact Bool.noConfusion (evalCode_unique hb₁_eval (heval_same.trans hb₀_eval))
 
-/-- Corollary (`O09_PSPACE` polynomial-clock form): No single oracle machine `e` decides
-`OracleQBF.Sat A` in oracle-dependent polynomial time across all `QBFCollapsingOracle A`. -/
+/-- Polynomial-clock corollary: no single oracle machine `e` decides `OracleQBF.Sat A` in
+oracle-dependent polynomial time across all `QBFCollapsingOracle A`. -/
 theorem no_uniform_qbf_collapsing_solver :
     ¬ ∃ e : Nat, ∀ A : Word → Bool, QBFCollapsingOracle A →
       ∃ c k : Nat, ∀ x : Word, ∃ b : Bool,

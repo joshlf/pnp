@@ -3,8 +3,23 @@ import PNP.MovingPacketBlocks
 import PNP.MovingPacketLayout
 import PNP.MovingPacketReferences
 
-/-! The supplied moving-packet machine's five fuel excursions, with exact
-physical costs, fixed-width decrement, and literal exterior-frame preservation. -/
+/-!
+# Moving-Packet Fuel Excursions
+
+Verifies the five installed fuel-excursion branches (`"F1"` through `"F5"`)
+inside `PNP.MovingPacketCandidate.program`. Each branch travels from the active
+simulated cell across a valid data prefix `D` to the embedded binary fuel
+counter, decrements the fixed-width fuel word (or restores an all-zero field and
+routes to `"fail"`), and returns to the original cell while preserving the data
+prefix and exterior tape frames.
+
+## Scope and modeling boundaries
+- Every runtime formula counts literal physical transitions in
+  `MovingPacketCandidate.program`, including outbound travel, binary counter
+  borrowing or zero-restoration, exit-port steps, and return travel.
+- Both `BinaryMachine.step` and Mathlib's `Turing.TM0.step` contracts are
+  provided (`call_spec`, `positive_actual_moves`, `zero_actual_moves`).
+-/
 namespace PNP.BinaryMovingPacketFuel
 open PNP.BinaryMachine PNP.ClockedSearch PNP.MovingPacketCandidate
 open PNP.SelectedDispatchCandidate (Block block render address)
@@ -38,7 +53,9 @@ private theorem counter_mem (name pos zero : String)
     (hgroup : ∀ b∈fuelBlocks name pos zero,b∈blocks) : counterBlock name∈blocks :=
   mem_at name pos zero hgroup 4 _ rfl
 
-/-- The literal initial four-row adapter reaches the counter field. -/
+/-- The literal four-row outbound adapter of any installed `fuelBlocks` group
+travels from `name.enter` across a `DataValid` prefix `xs` to `name.counter` in
+`xs.length + 4` steps. -/
 theorem visit_global (name pos zero : String)
     (hgroup : ∀ b∈fuelBlocks name pos zero,b∈blocks)
     (xs : List Symbol) (bits : Word) (l : List Symbol) (s : Symbol) (r : List Symbol)
@@ -67,7 +84,9 @@ theorem visit_global (name pos zero : String)
   · simpa only [counterBlock,block,Nat.add_zero] using
       named_range _ (counter_mem name pos zero hgroup) 0 (by change 0<8; decide)
 
-/-- Either patched counter exit executes its actual backwards return rows. -/
+/-- Either patched counter exit (`yes = true` for positive, `yes = false` for
+zero) executes its literal return rows back to `pos` or `zero` in `xs.length + 4`
+steps. -/
 theorem return_global (name pos zero : String)
     (hgroup : ∀ b∈fuelBlocks name pos zero,b∈blocks) (yes : Bool)
     (htarget : addr (if yes then pos else zero)<program.length)
@@ -112,8 +131,9 @@ theorem return_global (name pos zero : String)
   · exact jump_range _ _ _ hf
   · exact htarget
 
-/-- Positive borrowing excursion, with all travel and the installed port step
-included in the stated count. -/
+/-- Complete positive-fuel borrowing excursion for an installed `fuelBlocks`
+group, counting outbound travel, binary borrow (`3 * j + 4`), exit port, and
+return travel in `2 * (xs.length + 1) + 6 + (3 * j + 4)` steps. -/
 theorem positive_global (name pos zero : String)
     (hgroup : ∀ b∈fuelBlocks name pos zero,b∈blocks) (htarget : addr pos<program.length)
     (xs : List Symbol) (j : Nat) (u : Word) (l : List Symbol) (s : Symbol) (r : List Symbol)
@@ -133,7 +153,9 @@ theorem positive_global (name pos zero : String)
   convert h using 1
   omega
 
-/-- Zero excursion restores every binary bit, even at width zero. -/
+/-- Complete zero-fuel excursion for an installed `fuelBlocks` group: restores
+every binary bit (including width `n = 0`) and returns to `zero` in
+`2 * (xs.length + 1) + 6 + (4 * n + 3)` steps. -/
 theorem zero_global (name pos zero : String)
     (hgroup : ∀ b∈fuelBlocks name pos zero,b∈blocks) (htarget : addr zero<program.length)
     (xs : List Symbol) (n : Nat) (l : List Symbol) (s : Symbol) (r : List Symbol)
@@ -153,13 +175,15 @@ theorem zero_global (name pos zero : String)
   convert h using 1
   omega
 
-/-- The scan helper representation is exactly the shared protected packet. -/
+/-- The scan helper's `front` configuration matches the shared protected packet
+layout `MovingPacketLayout.packet D fuel ++ r`. -/
 theorem front_eq (q : Nat) (D : List Symbol) (fuel : Word)
     (l : List Symbol) (s : Symbol) (r : List Symbol) :
     front q D fuel l s r=(q,l,s,PNP.MovingPacketLayout.packet D fuel++r) := by
   simp [front,PNP.BinaryMovingPacketFuelCore.packet,PNP.MovingPacketLayout.packet,List.append_assoc]
 
-/-- Each installed positive-fuel path returns to its selected target action. -/
+/-- Each of the five installed branches `1 ≤ k ≤ 5` decrements positive fuel
+and returns to `actionEntry k` in `2 * (D.length + 1) + 6 + (3 * j + 4)` steps. -/
 theorem positive (k : Nat) (hk : 1≤k ∧ k≤5) (D : List Symbol)
     (hD : PNP.MovingPacketLayout.DataValid D) (j : Nat) (u : Word)
     (l : List Symbol) (s : Symbol) (r : List Symbol) :
@@ -172,8 +196,8 @@ theorem positive (k : Nat) (hk : 1≤k ∧ k≤5) (D : List Symbol)
   simpa only [front_eq] using positive_global ("F"++toString k) (actionEntry k) "fail"
     (fuel_mem k hk) (PNP.MovingPacketReferences.action_range k hk) D j u l s r hD
 
-/-- Every installed zero-fuel path restores the field and returns failure,
-without executing any target action. Width zero is included. -/
+/-- Every installed zero-fuel path (`1 ≤ k ≤ 5`) restores the fuel field and
+routes to `"fail"` without executing any target action, including at width zero. -/
 theorem zero (k : Nat) (hk : 1≤k ∧ k≤5) (D : List Symbol)
     (hD : PNP.MovingPacketLayout.DataValid D) (n : Nat)
     (l : List Symbol) (s : Symbol) (r : List Symbol) :
@@ -185,7 +209,9 @@ theorem zero (k : Nat) (hk : 1≤k ∧ k≤5) (D : List Symbol)
   simpa only [front_eq] using zero_global ("F"++toString k) (actionEntry k) "fail"
     (fuel_mem k hk) fail_range D n l s r hD
 
-/-- Value-based zero statement with the original fixed-width field unchanged. -/
+/-- Value-based zero-fuel theorem: whenever `value fuel = 0`, branch `k`
+preserves the fixed-width `fuel` word and reaches `"fail"` in
+`2 * (D.length + 1) + 6 + (4 * fuel.length + 3)` steps. -/
 theorem zero_of_value (k : Nat) (hk : 1≤k ∧ k≤5) (D : List Symbol)
     (hD : PNP.MovingPacketLayout.DataValid D) (fuel : Word)
     (hz : PNP.BinaryCounter.value fuel=0) (l : List Symbol) (s : Symbol) (r : List Symbol) :
@@ -196,8 +222,9 @@ theorem zero_of_value (k : Nat) (hk : 1≤k ∧ k≤5) (D : List Symbol)
   have he := (PNP.BinaryCounter.value_eq_zero_iff fuel).mp hz
   simpa only [←he] using zero k hk D hD fuel.length l s r
 
-/-- Positive-value interface: exact physical execution, unchanged width, and
-one-unit decrease, with the existing counter's linear width bound. -/
+/-- Positive-value interface: establishes exact physical execution to
+`actionEntry k`, unchanged fuel width, unit value decrement, and the linear
+width bound `t ≤ 2 * (D.length + 1) + 6 + (4 * fuel.length + 3)`. -/
 theorem positive_of_value (k : Nat) (hk : 1≤k ∧ k≤5) (D : List Symbol)
     (hD : PNP.MovingPacketLayout.DataValid D) (fuel : Word)
     (hp : 0<PNP.BinaryCounter.value fuel) (l : List Symbol) (s : Symbol) (r : List Symbol) :
@@ -214,8 +241,9 @@ theorem positive_of_value (k : Nat) (hk : 1≤k ∧ k≤5) (D : List Symbol)
   have h := PNP.BinaryCounter.positive_count_le j u
   omega
 
-/-- Complete call contract for all five installed branches and arbitrary fuel.
-The result keeps the original target cell, data prefix, and exterior frames. -/
+/-- Unified call contract for all five installed fuel branches (`1 ≤ k ≤ 5`) and
+arbitrary fuel words, preserving the target cell, data prefix, and exterior
+frames. -/
 theorem call_spec (k : Nat) (hk : 1≤k ∧ k≤5) (D : List Symbol)
     (hD : PNP.MovingPacketLayout.DataValid D) (fuel : Word)
     (l : List Symbol) (s : Symbol) (r : List Symbol) :
@@ -234,7 +262,8 @@ theorem call_spec (k : Nat) (hk : 1≤k ∧ k≤5) (D : List Symbol)
     refine ⟨out,t,?_,ht,hw,Or.inr ⟨by omega,hv⟩⟩
     simpa only [hz,↓reduceIte] using he
 
-/-- Exact fuel traces also count ordinary three-symbol TM0 transitions. -/
+/-- Positive-fuel excursions execute in the same exact step count under
+Mathlib's ordinary three-symbol `Turing.TM0` semantics. -/
 theorem positive_actual_moves (k : Nat) (hk : 1≤k ∧ k≤5) (D : List Symbol)
     (hD : PNP.MovingPacketLayout.DataValid D) (j : Nat) (u : Word)
     (l : List Symbol) (s : Symbol) (r : List Symbol) :
@@ -246,6 +275,8 @@ theorem positive_actual_moves (k : Nat) (hk : 1≤k ∧ k≤5) (D : List Symbol)
         PNP.MovingPacketLayout.packet D (List.replicate j true++false::u)++r)) :=
   executes_toTM0 program (positive k hk D hD j u l s r)
 
+/-- Zero-fuel excursions execute in the same exact step count under Mathlib's
+ordinary three-symbol `Turing.TM0` semantics. -/
 theorem zero_actual_moves (k : Nat) (hk : 1≤k ∧ k≤5) (D : List Symbol)
     (hD : PNP.MovingPacketLayout.DataValid D) (n : Nat)
     (l : List Symbol) (s : Symbol) (r : List Symbol) :

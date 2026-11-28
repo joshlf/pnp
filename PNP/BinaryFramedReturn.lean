@@ -1,8 +1,21 @@
 import PNP.BinaryFramedCleanup
 import PNP.BinaryFramedCallSteps
 
-/-! Complete scratch clearing for every finite visited interval represented by
-the paired-cell invariant. Only existing blank exterior cells are traversed. -/
+/-!
+# Full Scratch Clearing and Anchor Return (`PNP.BinaryFramedReturn`)
+
+This module composes the cleanup primitives of `BinaryFramedCleanup`
+(`search_left`, `sweep`, `anchor_return`) to clear the entire contiguous marked
+visited interval of any embedded configuration `embed c lg rg old L R` (with at
+least one right guard pair `0 < rg`):
+
+- `from_edge` starts at the unmarked cell immediately left of the nonempty
+  visited interval `xs`, sweeps every marked pair to blank, and returns across
+  all blank pairs to write `some b` at the caller anchor (`exit p b`) in
+  `8 * xs.length + 2 * lg + 6` steps.
+- `cleans` prepends `search_left` from the current source marker, clearing the
+  full visited interval in exact cost `2 * c.2.1.length + 8 * width c + 2 * lg + 8`.
+-/
 namespace PNP.BinaryFramedReturn
 open PNP.BinaryMachine PNP.ClockedSearch PNP.FramedCallCandidate PNP.FramedCallLayout
 open PNP.BinaryFramedCleanup
@@ -10,19 +23,26 @@ open PNP.BinaryMovingPacketFuelCore (reverseCursor)
 open PNP.BinaryCounter (executes_trans)
 set_option maxHeartbeats 2000000
 
+/-- The leading symbol of `exterior lg old L` is never `some false` (it is
+`some true` when `lg = 0` and `none` when `lg > 0`), stopping `search_left`. -/
  theorem exterior_head (lg : Nat) (old : Symbol) (L : List Symbol) :
     (exterior lg old L).head?.getD none≠some false := by
   cases lg with
   | zero => simp [exterior,blanks]
   | succ lg => simp only [exterior,blanks_two,List.cons_append,List.head?_cons,Option.getD_some]; decide
 
+/-- `exterior lg old L` is nonempty, so splitting into `head?.getD none :: tail`
+recovers it verbatim. -/
  theorem exterior_cons (lg : Nat) (old : Symbol) (L : List Symbol) :
     (exterior lg old L).head?.getD none::(exterior lg old L).tail=exterior lg old L := by
   cases lg with
   | zero => rfl
   | succ lg => simp only [exterior,blanks_two,List.cons_append,List.head?_cons,Option.getD_some,List.tail_cons]
 
-/-- Begin at the first unmarked marker to the left of a nonempty source interval. -/
+/-- Sweeps a nonempty marked interval `xs` (`hne : xs ≠ []`) starting from the
+unmarked cell immediately to its left, using one right guard pair (`0 < rg`) to
+detect the right boundary, then returns across all `xs.length + lg` blank pairs
+to write `some b` at the caller anchor in `8 * xs.length + 2 * lg + 6` steps. -/
 theorem from_edge (p : Program) (fr tr : Row) (b : Bool) (xs : List Symbol)
     (lg rg : Nat) (old : Symbol) (L R : List Symbol) (hne : xs≠[]) (hrg : 0<rg) :
     Executes (step (compile p fr tr))
@@ -82,7 +102,10 @@ theorem from_edge (p : Program) (fr tr : Row) (b : Bool) (xs : List Symbol)
       · rw [hout]
         simp only [Nat.mul_add,blanks_add,List.append_assoc]
 
-/-- The complete cleanup from the current source marker. -/
+/-- Complete cleanup from the current source marker of `embed c lg rg old L R`:
+searches left to the edge of the visited interval, erases all `width c` pairs,
+and returns to `exit p b` with `some b` written at the anchor in exact cost
+`2 * c.2.1.length + 8 * width c + 2 * lg + 8`. -/
 theorem cleans (p : Program) (fr tr : Row) (b : Bool) (c : Config)
     (lg rg : Nat) (old : Symbol) (L R : List Symbol) (hrg : 0<rg) :
     Executes (step (compile p fr tr))

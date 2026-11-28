@@ -3,27 +3,26 @@ import PNP.Depth3TC0AndPRFFrontier
 import PNP.BoundedDepthFregeAndInterpolation
 
 /-!
-# Phase-3 Level-12 Node `K12`: Parallel Kolmogorov Complexity $KP_{\mathcal{C}}$, Semantic Pseudo-Reductions, and Bounded-Arithmetic Proof-Lower-Bound Barriers
+# Parallel Kolmogorov Complexity $KP_{\mathcal{C}}$, Semantic Pseudo-Reductions, and Bounded-Arithmetic Proof-Lower-Bound Barriers
 
-This module formalizes **Phase-3 Node `K12`** (`K12a`–`K12c`), uniting three major 2026 lines of
-research across **Chokepoint 2B** (Natural Proofs & Meta-Complexity) and **Chokepoint 3**
-(Semantic Proof Complexity & Bounded-Arithmetic Barriers):
+Formalizes and connects three interacting results in meta-complexity, semantic proof complexity,
+and bounded-arithmetic proof-lower-bound barriers:
 
-1. **`K12a` (`KP_C` ↔ Natural Proofs & Constant-Depth PRFs — Carmosino–Juvekar `ECCC TR26-176`):**
+1. **Parallel Kolmogorov Complexity $KP_{\mathcal{C}}$ ↔ Natural Proofs & Constant-Depth PRFs (Carmosino–Juvekar `ECCC TR26-176`):**
    - Defines circuit-class parallel Kolmogorov complexity `HasSmallKP C s y` (`∃ c ∈ C` of size `≤ s`
-     whose truth table equals `y`), instantiated concretely on `AC^0[3]` (`G8`), depth-2 `TC^0` (`G9`),
-     depth-3 `TC^0` (`G10`), and general `OracleCircuit` (`D4`/`A5`).
+     whose truth table equals `y`), instantiated concretely on `AC^0[3]`, depth-2 `TC^0`, depth-3
+     `TC^0`, and general `OracleCircuit`.
    - Proves the **Counting / Random-Table Incompressibility Theorem**
      (`kp_high_complexity_large_density`): whenever at most `2 ^ (2 ^ n - 1)` truth tables have
      small `KP` in class `C`, `¬HasSmallKP C s y` has `LargeDensity` (`≥ 1 / 2` of all `2 ^ (2 ^ n)`
      truth tables, `invDenom = 2`).
    - Proves the exact **Natural-Property ↔ One-Sided Gap-`KP` Approximator Equivalence**
      (`natural_property_iff_kp_gap_approximator`).
-   - Proves **`depth3_tc0_prf_implies_kp_average_case_hard`**, wiring directly into `G10b`'s
-     `TC0Depth3PRF`, alongside `parity_not_in_kp_ac0` (`G8`), `ip2_not_in_kp_depth2_tc0` (`G9`),
-     and `A5`–`A6`'s `TimeBoundedCompressible` meta-complexity link.
+   - Proves **`depth3_tc0_prf_implies_kp_average_case_hard`**, wiring directly into
+     `TC0Depth3PRF`, alongside `parity_not_in_kp_ac0`, `ip2_not_in_kp_depth2_tc0`, and the
+     `TimeBoundedCompressible` meta-complexity link.
 
-2. **`K12b` (Semantic Proof Systems & Pseudo-Reduction Operators — Alekseev et al. `ECCC TR26-316` & `TR26-319`):**
+2. **Semantic Proof Systems & Pseudo-Reduction Operators (Alekseev et al. `ECCC TR26-316` & `TR26-319`):**
    - Formalizes `SemanticLineLanguage`, `SemanticDerivation`, and `SemanticRefutation` (subsuming
      `DAGResProof`, `ParityExtendedResProof`, and `FregeProof`).
    - Formalizes `PseudoReductionOp` (size/step-capacity local-consistency closure operator) and
@@ -31,21 +30,20 @@ research across **Chokepoint 2B** (Natural Proofs & Meta-Complexity) and **Choke
      **Master Semantic Lower-Bound Metatheorems** (`pseudo_reduction_forces_semantic_size_lower_bound`
      and `measure_pseudo_reduction_forces_lower_bound`).
    - Instantiates concrete lower bounds for `weakPhpCNF m n` (`WeakPigeon`, `weakPhpCNF_unsat` and
-     derived-width `> n / 3` + `H8` `2 ^ n` tree-like lower bound) and `gridTseitinCNF m`
-     (`m / 16` semantic width → `2 ^ (m ^ 2 / 4096)` `DAGRes` size lower bound) vs. linear/poly
+     derived-width `> n / 3` + `2 ^ n` tree-like lower bound) and `gridTseitinCNF m`
+     (`m / 16` semantic width → `2 ^ (m ^ 2 / 4096)` `DAGRes` size lower bound) vs. polynomial
      `ParityExtendedRes` (`Res(⊕)`) refutations (`≤ 2 * m ^ 4 + 1`).
 
-3. **`K12c` (`BARRIER`: Bounded-Arithmetic Unprovability of `Frege`/`EF` Lower Bounds → SNARGs — Hsieh–Jain–Li–Mathialagan `ePrint 2026/1180` × `D6` × `D1d` × `H10c`):**
-   - Formalizes `FormalTheory`, `TautologyGenerator`, `TheoryCannotCertifyHardTautologies`, and
-     `SuccinctRefutationArgument`.
+3. **Bounded-Arithmetic Unprovability of `Frege`/`EF` Lower Bounds → SNARGs (Hsieh–Jain–Li–Mathialagan `ePrint 2026/1180`):**
+   - Formalizes `BoundedArithmeticTheory`, `TautologyGenerator`, `TheoryCannotCertifyHardTautologies`,
+     and `SuccinctRefutationArgument`.
    - Proves `unprovability_of_ef_bounds_yields_sound_succinct_argument`,
      `breaking_succinct_arguments_yields_provable_ef_bounds`, and their iff synthesis, plus concrete
-     `Peano` unprovability links (`D1d` `consistency_switched_verifier_unprovable_soundness` & `D6`
-     `pa_cannot_prove_no_contradiction_trigger`) and `H10c` `DisjointNPVerifierPair` / `fregeSystem`
-     bridges.
+     `Peano` unprovability links (`consistency_switched_verifier_unprovable_soundness` and
+     `pa_cannot_prove_no_contradiction_trigger`) and `DisjointNPVerifierPair` / `fregeSystem` bridges.
 
-All theorems in `K12a`, `K12b`, and the pure core of `K12c` (including the main synthesis theorem
-`k12_parallel_kt_and_weak_proof_barrier_synthesis`) use **only `[propext, Quot.sound]`** (`0`
+All theorems in Sections 1–2 and the pure core of Section 3 (including the main synthesis theorem
+`k12_parallel_kt_and_weak_proof_barrier_synthesis`) use only `[propext, Quot.sound]` (`0`
 `Classical.choice`), with `Classical.choice` strictly isolated to upstream `Peano` arithmetic bridges.
 -/
 
@@ -61,9 +59,9 @@ section K12a
 
 open PNP.AC0ParityLowerBound
 
-/-! ## Section 1 (`K12a`): Parallel Kolmogorov Complexity $KP_{\mathcal{C}}$ ↔ Natural Proofs & Constant-Depth PRFs -/
+/-! ## Section 1: Parallel Kolmogorov Complexity $KP_{\mathcal{C}}$ ↔ Natural Proofs & Constant-Depth PRFs -/
 
-/-- Canonical truth-table word type (`List Bool`), unified across `K12a`–`K12c`. -/
+/-- Canonical truth-table word type (`List Bool`), unified across all sections of this module. -/
 abbrev TTWord := List Bool
 
 /-- Abstract parallel circuit class for circuit-bounded Kolmogorov complexity $KP_{\mathcal{C}}$
@@ -125,6 +123,7 @@ private theorem two_pow_injective {a b : Nat} (h : 2 ^ a = 2 ^ b) : a = b := by
   · have hlt2 : 2 ^ b < 2 ^ a := two_pow_lt_two_pow hgt
     omega
 
+/-- When `y.length = 2 ^ n`, `HasSmallKP C s y` is equivalent to the fixed-slice predicate `HasSmallKPAt C n s y`. -/
 theorem hasSmallKP_iff_hasSmallKPAt (C : ParallelCircuitClass) (n s : Nat) (y : TTWord)
     (hy : y.length = 2 ^ n) :
     HasSmallKP C s y ↔ HasSmallKPAt C n s y := by
@@ -136,6 +135,7 @@ theorem hasSmallKP_iff_hasSmallKPAt (C : ParallelCircuitClass) (n s : Nat) (y : 
   · rintro ⟨c, hwf, hvc, hsz, htab⟩
     exact ⟨n, hy, c, hwf, hvc, hsz, htab⟩
 
+/-- Monotonicity of `HasSmallKP` in the circuit size bound `s`. -/
 theorem hasSmallKP_mono {C : ParallelCircuitClass} {s₁ s₂ : Nat} {y : TTWord}
     (hs : s₁ ≤ s₂) (h : HasSmallKP C s₁ y) : HasSmallKP C s₂ y := by
   rcases h with ⟨n, hy, c, hwf, hvc, hsz, htab⟩
@@ -161,7 +161,7 @@ def BoundedSmallTableCount (C : ParallelCircuitClass) (n s bound : Nat) : Prop :
   ∃ tables : List TTWord, tables.length ≤ bound ∧
     ∀ y : TTWord, HasSmallKPAt C n s y → y ∈ tables
 
-/-- **`K12a` Usefulness against `ParallelCircuitClass`:** from threshold `n₀`, `P` returns `false` on
+/-- **Usefulness against `ParallelCircuitClass`:** from threshold `n₀`, `P` returns `false` on
 every `n`-variable circuit truth table of size `≤ s n`. -/
 def UsefulAgainstKPClass (P : TruthTableProperty) (C : ParallelCircuitClass)
     (s : Nat → Nat) : Prop :=
@@ -178,7 +178,7 @@ def OneSidedKPGapApproximator (C : ParallelCircuitClass) (s invDenom : Nat → N
     HasSmallKP C (s n) y → D n y = false) ∧
   LargeDensity D invDenom
 
-/-- **`K12a` Exact Equivalence (`natural_property_iff_kp_gap_approximator`, `[propext, Quot.sound]`):**
+/-- **Exact Equivalence (`natural_property_iff_kp_gap_approximator`, `[propext, Quot.sound]`):**
 `P` is a (`LargeDensity`, `UsefulAgainstKPClass`) natural property for `(C, s)` if and only if
 `P` is a one-sided average-case gap-`KP` approximator separating `HasSmallKP C (s n)` (`P = false`)
 from a `≥ 1 / invDenom` fraction of all `2 ^ n`-bit truth tables (`P = true`). -/
@@ -278,6 +278,7 @@ accepts `y` iff `y ∉ enum n`. -/
 def kpHardFromCover (enum : Nat → List TTWord) : TruthTableProperty :=
   fun n y => !(enum n).contains y
 
+/-- `kpHardFromCover enum n` rejects (`false`) every truth table `y` listed in `enum n`. -/
 theorem kpHardFromCover_rejects_cover (enum : Nat → List TTWord)
     {n : Nat} {y : TTWord} (hy : y ∈ enum n) :
     kpHardFromCover enum n y = false := by
@@ -301,11 +302,11 @@ private theorem kpHardFromCover_largeDensity (enum : Nat → List TTWord)
   have hpow_eq := two_pow_eq_two_mul_half n
   omega
 
-/-- **`K12a` Counting / Random-Table Incompressibility (`kp_high_complexity_large_density`,
+/-- **Counting / Random-Table Incompressibility (`kp_high_complexity_large_density`,
 `[propext, Quot.sound]`):**
 Whenever a computable finite cover `enum n` of `HasSmallKPAt C n (s n)` has at most
 `2 ^ (2 ^ n - 1)` truth tables at slice `n`, the `KP`-hard property
-`kpHardFromCover enum` rejects all `HasSmallKP C (s n)` truth tables AND has `LargeDensity`
+`kpHardFromCover enum` rejects all `HasSmallKP C (s n)` truth tables and has `LargeDensity`
 (`≥ 1 / 2` of all `2 ^ (2 ^ n)` truth tables, `invDenom = 2`). -/
 theorem kp_high_complexity_large_density
     (C : ParallelCircuitClass) (s : Nat → Nat) (enum : Nat → List TTWord)
@@ -324,6 +325,7 @@ for **all `n`**, while preserving usefulness above any threshold `n₀` where th
 def guardedCover (enum : Nat → List TTWord) (n : Nat) : List TTWord :=
   if (enum n).length ≤ 2 ^ (2 ^ n - 1) then enum n else []
 
+/-- Asymptotic counting theorem: if a cover `enum n` stays `≤ 2 ^ (2 ^ n - 1)` from `n₀` onward, the guarded `kpHardFromCover` property has `LargeDensity` everywhere and is useful from `n₀`. -/
 theorem kp_high_complexity_large_density_asymptotic
     (C : ParallelCircuitClass) (s : Nat → Nat) (enum : Nat → List TTWord)
     (hcover : ∀ n y, HasSmallKPAt C n (s n) y → y ∈ enum n)
@@ -348,6 +350,7 @@ def allWordsUpTo : Nat → List TTWord
   | 0 => [[]]
   | s + 1 => [] :: (allWordsUpTo s).map (false :: ·) ++ (allWordsUpTo s).map (true :: ·)
 
+/-- Number of binary words of length `≤ s` is strictly less than `2 ^ (s + 1)`. -/
 theorem allWordsUpTo_length_lt : ∀ s : Nat, (allWordsUpTo s).length < 2 ^ (s + 1) := by
   intro s
   induction s with
@@ -358,6 +361,7 @@ theorem allWordsUpTo_length_lt : ∀ s : Nat, (allWordsUpTo s).length < 2 ^ (s +
       rw [Nat.pow_succ]
       omega
 
+/-- Completeness of `allWordsUpTo s`: every binary word of length `≤ s` belongs to it. -/
 theorem mem_allWordsUpTo_of_length_le :
     ∀ {s : Nat} {w : TTWord}, w.length ≤ s → w ∈ allWordsUpTo s := by
   intro s
@@ -427,6 +431,7 @@ private def readOnesPF : Nat → TTWord → Option (Nat × TTWord)
         if binNat val == bits then some (val, rest.drop k) else none
   | k, true :: rest => readOnesPF (k + 1) rest
 
+/-- Prefix-free decoder inverse to `encodeNatPF`. -/
 def parseNatPF (xs : TTWord) : Option (Nat × TTWord) :=
   readOnesPF 0 xs
 
@@ -442,6 +447,7 @@ private theorem beq_self_ttword : ∀ xs : TTWord, (xs == xs) = true
   | false :: xs => beq_self_ttword xs
   | true :: xs => beq_self_ttword xs
 
+/-- Round-trip decoding identity `parseNatPF (encodeNatPF n ++ rest) = some (n, rest)`. -/
 theorem parseNatPF_encodeNatPF (n : Nat) (rest : TTWord) :
     parseNatPF (encodeNatPF n ++ rest) = some (n, rest) := by
   unfold parseNatPF encodeNatPF
@@ -464,6 +470,7 @@ private def encodeListBodyPF {α : Type} (enc : α → TTWord) : List α → TTW
   | [] => []
   | a :: l => enc a ++ encodeListBodyPF enc l
 
+/-- Prefix-free list encoding prepending `encodeNatPF l.length` to element encodings. -/
 def encodeListPF {α : Type} (enc : α → TTWord) (l : List α) : TTWord :=
   encodeNatPF l.length ++ encodeListBodyPF enc l
 
@@ -478,6 +485,7 @@ private def parseListCountPF {α : Type} (p : TTWord → Option (α × TTWord)) 
           | none => none
           | some (l, xs2) => some (a :: l, xs2)
 
+/-- Prefix-free list decoder inverse to `encodeListPF`. -/
 def parseListPF {α : Type} (p : TTWord → Option (α × TTWord)) (xs : TTWord) :
     Option (List α × TTWord) :=
   match parseNatPF xs with
@@ -499,6 +507,7 @@ private theorem parseListCountPF_encodeListBodyPF {α : Type} (enc : α → TTWo
       dsimp only
       rw [ih rest]
 
+/-- Round-trip decoding identity for `parseListPF` on `encodeListPF`. -/
 theorem parseListPF_encodeListPF {α : Type} (enc : α → TTWord)
     (p : TTWord → Option (α × TTWord))
     (hp : ∀ a rest, p (enc a ++ rest) = some (a, rest))
@@ -517,6 +526,7 @@ def encodeAC0Gate : AC0GateOp → TTWord
   | .orGate srcs => [true, false, false] ++ encodeListPF encodeNatPF srcs
   | .mod3 srcs => [true, false, true] ++ encodeListPF encodeNatPF srcs
 
+/-- Prefix-free decoder for `AC0GateOp` inverse to `encodeAC0Gate`. -/
 def parseAC0Gate : TTWord → Option (AC0GateOp × TTWord)
   | false :: false :: false :: b :: rest => some (.const b, rest)
   | false :: false :: true :: rest =>
@@ -541,6 +551,7 @@ def parseAC0Gate : TTWord → Option (AC0GateOp × TTWord)
       | some (srcs, rest1) => some (.mod3 srcs, rest1)
   | _ => none
 
+/-- Round-trip decoding identity for `parseAC0Gate` on `encodeAC0Gate`. -/
 theorem parseAC0Gate_encodeAC0Gate (g : AC0GateOp) (rest : TTWord) :
     parseAC0Gate (encodeAC0Gate g ++ rest) = some (g, rest) := by
   cases g with
@@ -555,6 +566,7 @@ theorem parseAC0Gate_encodeAC0Gate (g : AC0GateOp) (rest : TTWord) :
 def encodeAC0 (C : AC0Circuit) : TTWord :=
   encodeNatPF C.varCount ++ encodeListPF encodeAC0Gate C.gates ++ encodeNatPF C.output
 
+/-- Prefix-free decoder for `AC0Circuit` inverse to `encodeAC0`. -/
 def parseAC0 (xs : TTWord) : Option AC0Circuit :=
   match parseNatPF xs with
   | none => none
@@ -566,6 +578,7 @@ def parseAC0 (xs : TTWord) : Option AC0Circuit :=
           | none => none
           | some (out, xs3) => if xs3.isEmpty then some ⟨vc, gs, out⟩ else none
 
+/-- Round-trip decoding identity `parseAC0 (encodeAC0 C) = some C`. -/
 theorem parseAC0_encodeAC0 (C : AC0Circuit) : parseAC0 (encodeAC0 C) = some C := by
   unfold parseAC0 encodeAC0
   rw [List.append_assoc, parseNatPF_encodeNatPF]
@@ -580,12 +593,13 @@ def ac0WellFormedB (C : AC0Circuit) : Bool :=
   decide (C.output < C.gates.length) &&
   (List.finRange C.gates.length).all (fun i => (C.gates[i.val]).valid C.varCount i.val)
 
+/-- Boolean checker `ac0WellFormedB C` agrees with `C.WellFormed`. -/
 theorem ac0WellFormedB_eq_true_iff (C : AC0Circuit) :
     ac0WellFormedB C = true ↔ C.WellFormed := by
   simp only [ac0WellFormedB, AC0Circuit.WellFormed, Bool.and_eq_true, decide_eq_true_eq,
     List.all_eq_true, List.mem_finRange, true_implies]
 
-/-- Depth-`≤ d` `AC^0[3]` circuit class (`G8`) measured by self-delimiting description length. -/
+/-- Depth-`≤ d` `AC^0[3]` circuit class measured by self-delimiting description length. -/
 def ac0_3Class (d : Nat) : ParallelCircuitClass where
   Circuit := AC0Circuit
   varCount := AC0Circuit.varCount
@@ -615,11 +629,13 @@ private theorem filterMap_length_le {α β : Type} (f : α → Option β) (l : L
       | none => simp only [List.length_cons]; omega
       | some b => simp only [List.length_cons]; omega
 
+/-- Strict cardinality bound `(ac0SmallTables d n s).length < 2 ^ (s + 1)`. -/
 theorem ac0SmallTables_length_lt (d n s : Nat) :
     (ac0SmallTables d n s).length < 2 ^ (s + 1) := by
   unfold ac0SmallTables
   exact Nat.lt_of_le_of_lt (filterMap_length_le _ (allWordsUpTo s)) (allWordsUpTo_length_lt s)
 
+/-- Coverage lemma: every truth table with `HasSmallKPAt (ac0_3Class d) n s y` lies in `ac0SmallTables d n s`. -/
 theorem ac0SmallTables_covers (d n s : Nat) (y : TTWord)
     (h : HasSmallKPAt (ac0_3Class d) n s y) :
     y ∈ ac0SmallTables d n s := by
@@ -638,7 +654,7 @@ theorem ac0SmallTables_covers (d n s : Nat) (y : TTWord)
   rw [ite_eq_left_iff.mpr (fun hneg => absurd hcond hneg)]
   exact congrArg some htab
 
-/-- Explicit `AC^0[3]` high-`KP` property (`Carmosino–Juvekar TR26-176` on `G8`). -/
+/-- Explicit `AC^0[3]` high-`KP` property (Carmosino–Juvekar `TR26-176`). -/
 theorem kp_high_complexity_ac0_3 (d : Nat) (s : Nat → Nat)
     (hs : ∃ n₀ : Nat, ∀ n ≥ n₀, s n + 2 ≤ 2 ^ n) :
     LargeDensity (kpHardFromCover (guardedCover (fun n => ac0SmallTables d n (s n)))) (fun _ => 2) ∧
@@ -655,6 +671,7 @@ theorem kp_high_complexity_ac0_3 (d : Nat) (s : Nat → Nat)
       two_pow_le_two_pow (by have := hn₀ n hn; omega)
     omega
 
+/-- Gate count of an `AC0Circuit` is bounded above by its prefix-free encoding length `(encodeAC0 C).length`. -/
 theorem ac0_gates_length_le_encodeAC0 (C : AC0Circuit) :
     C.gates.length ≤ (encodeAC0 C).length := by
   have henc_pos : ∀ g : AC0GateOp, 1 ≤ (encodeAC0Gate g).length := by
@@ -673,10 +690,11 @@ theorem ac0_gates_length_le_encodeAC0 (C : AC0Circuit) :
   have hb := hbody C.gates
   omega
 
-/-- Truth table of the `n`-variable parity function (`G8`). -/
+/-- Truth table of the `n`-variable parity function. -/
 def parityTable (n : Nat) : TTWord :=
   (ConstructiveKarpLipton.wordsOfLen n).map parityWord
 
+/-- Length of `parityTable n` is `2 ^ n`. -/
 theorem parityTable_length (n : Nat) : (parityTable n).length = 2 ^ n := by
   simp [parityTable, ConstructiveKarpLipton.wordsOfLen_length]
 
@@ -689,8 +707,8 @@ private theorem list_eq_of_map_eq {α β : Type} :
       · exact h.1
       · exact list_eq_of_map_eq h.2 _ hx'
 
-/-- **`G8` × `K12a` Bridge (`parity_not_in_kp_ac0`):** no polynomial-size depth-`d` `AC^0[3]`
-circuit family achieves `HasSmallKPAt (ac0_3Class d) n (A * (n + 2) ^ k) (parityTable n)`
+/-- **`AC^0[3]` Parity Lower Bound in `KP` Form (`parity_not_in_kp_ac0`):** no polynomial-size
+depth-`d` `AC^0[3]` circuit family achieves `HasSmallKPAt (ac0_3Class d) n (A * (n + 2) ^ k) (parityTable n)`
 for all `n`. -/
 theorem parity_not_in_kp_ac0 (d A k : Nat) :
     ∀ C : Nat → AC0Circuit,
@@ -705,9 +723,9 @@ theorem parity_not_in_kp_ac0 (d A k : Nat) :
   intro n x hx
   exact list_eq_of_map_eq (heq n) x hx
 
-/-! ### Depth-2 `TC^0` (`G9`) and Depth-3 `TC^0` (`G10`) `KP` Instantiations + `TC0Depth3PRF` Hardness -/
+/-! ### Depth-2 `TC^0` and Depth-3 `TC^0` `KP` Instantiations + `TC0Depth3PRF` Hardness -/
 
-/-- Depth-`≤ d` `TC^0` circuit class (`d = 2` for `G9`, `d = 3` for `G10`), measured by
+/-- Depth-`≤ d` `TC^0` circuit class (in particular `d = 2` and `d = 3`), measured by
 canonical clamped description length `(encodeTC0 (clampTC0 C)).length`. -/
 def tc0Class (d : Nat) : ParallelCircuitClass where
   Circuit := TC0Circuit
@@ -718,9 +736,12 @@ def tc0Class (d : Nat) : ParallelCircuitClass where
   table := tc0Table
   table_length := tc0Table_length
 
+/-- Parallel circuit class of depth-`≤ 2` `TC^0` circuits. -/
 abbrev depth2TC0Class : ParallelCircuitClass := tc0Class 2
+/-- Parallel circuit class of depth-`≤ 3` `TC^0` circuits. -/
 abbrev depth3TC0Class : ParallelCircuitClass := tc0Class 3
 
+/-- Monotone inclusion `HasSmallKP depth2TC0Class s y → HasSmallKP depth3TC0Class s y`. -/
 theorem depth2TC0_embeds_depth3TC0 {s : Nat} {y : TTWord} :
     HasSmallKP depth2TC0Class s y → HasSmallKP depth3TC0Class s y :=
   @hasSmallKP_of_embedding depth2TC0Class depth3TC0Class (fun C => C)
@@ -738,11 +759,13 @@ def tc0SmallTables (n s : Nat) : List TTWord :=
         else none
     | none => none
 
+/-- Strict cardinality bound `(tc0SmallTables n s).length < 2 ^ (s + 1)`. -/
 theorem tc0SmallTables_length_lt (n s : Nat) :
     (tc0SmallTables n s).length < 2 ^ (s + 1) := by
   unfold tc0SmallTables
   exact Nat.lt_of_le_of_lt (filterMap_length_le _ (allWordsUpTo s)) (allWordsUpTo_length_lt s)
 
+/-- Coverage lemma: every truth table with `HasSmallKPAt (tc0Class d) n s y` lies in `tc0SmallTables n s`. -/
 theorem tc0SmallTables_covers (d n s : Nat) (y : TTWord)
     (h : HasSmallKPAt (tc0Class d) n s y) :
     y ∈ tc0SmallTables n s := by
@@ -761,7 +784,7 @@ theorem tc0SmallTables_covers (d n s : Nat) (y : TTWord)
     simpa only [clampTC0, hvc'] using ht.trans (by rw [hvc']; exact htab)
   rw [ite_eq_left_iff.mpr (fun hneg => absurd (by simpa only [decide_eq_true_eq] using hvc_c) hneg), htab_c]
 
-/-- Counting theorem for depth-2 `TC^0` (`G9`) and depth-3 `TC^0` (`G10`). -/
+/-- Counting theorem for depth-2 `TC^0` and depth-3 `TC^0`. -/
 theorem kp_high_complexity_tc0 (d : Nat) (s : Nat → Nat)
     (hs : ∃ n₀ : Nat, ∀ n ≥ n₀, s n + 2 ≤ 2 ^ n) :
     LargeDensity (kpHardFromCover (guardedCover (fun n => tc0SmallTables n (s n)))) (fun _ => 2) ∧
@@ -778,8 +801,8 @@ theorem kp_high_complexity_tc0 (d : Nat) (s : Nat → Nat)
       two_pow_le_two_pow (by have := hn₀ n hn; omega)
     omega
 
-/-- **`G9` × `K12a` Bridge (`ip2_not_in_kp_depth2_tc0`):** any depth-2 `MAJ ∘ LTF` circuit
-computing `ip2` on `2 * n` bits requires `(gates.length + 1) * (2 * W + 1) ≥ 2 ^ (n / 2)`. -/
+/-- **Depth-2 `TC^0` Inner-Product Lower Bound (`ip2_not_in_kp_depth2_tc0`):** any depth-2 `MAJ ∘ LTF`
+circuit computing `ip2` on `2 * n` bits requires `(gates.length + 1) * (2 * W + 1) ≥ 2 ^ (n / 2)`. -/
 theorem ip2_not_in_kp_depth2_tc0 (n W : Nat) (C : Depth2MAJLTFCircuit (2 * n))
     (hW : ∀ g ∈ C.gates, g.weightSum ≤ W)
     (hcomp : ∀ x ∈ ConstructiveKarpLipton.wordsOfLen n,
@@ -787,7 +810,7 @@ theorem ip2_not_in_kp_depth2_tc0 (n W : Nat) (C : Depth2MAJLTFCircuit (2 * n))
     2 ^ (n / 2) ≤ (C.gates.length + 1) * (2 * W + 1) :=
   (ip2_depth2_tc0_exp_lower_bound n W C hW hcomp).2
 
-/-- Connecting `UsefulAgainstKPClass` at `depth3CodePolyBound A k` directly to `G10`'s
+/-- Connecting `UsefulAgainstKPClass` at `depth3CodePolyBound A k` directly to
 `UsefulAgainstDepth3TC0 P A k`. -/
 theorem usefulAgainstKP_depth3_implies_usefulAgainstDepth3TC0
     (P : TruthTableProperty) (A k : Nat)
@@ -799,12 +822,12 @@ theorem usefulAgainstKP_depth3_implies_usefulAgainstDepth3TC0
     encodeTC0_clampTC0_poly_le C hwf hvc hgates hwire hwt
   exact hn₀ n hn C ⟨hwf, hd⟩ hvc hpoly
 
-/-- **`K12a` Choice-Free PRF Hardness for Gap-`KP` (`depth3_tc0_prf_implies_kp_average_case_hard_choice_free`,
+/-- **Choice-Free PRF Hardness for Gap-`KP` (`depth3_tc0_prf_implies_kp_average_case_hard_choice_free`,
 100% `[propext, Quot.sound]`):**
-Wiring directly into `G10b`'s choice-free `no_natural_proof_against_depth3_tc0_choice_free`, any
-depth-3 `TC^0` PRF ensemble `F` secure against non-uniform `OracleCircuit` distinguishers
-(`CircuitPRFSecure`) blocks EVERY `CircuitConstructiveProperty` from being a one-sided average-case
-`OneSidedKPGapApproximator` for `depth3TC0Class` at polynomial bound `depth3CodePolyBound A k`. -/
+Wiring directly into `no_natural_proof_against_depth3_tc0_choice_free`, any depth-3 `TC^0` PRF
+ensemble `F` secure against non-uniform `OracleCircuit` distinguishers (`CircuitPRFSecure`) blocks
+every `CircuitConstructiveProperty` from being a one-sided average-case `OneSidedKPGapApproximator`
+for `depth3TC0Class` at polynomial bound `depth3CodePolyBound A k`. -/
 theorem depth3_tc0_prf_implies_kp_average_case_hard_choice_free {A k : Nat} {invDenom : Nat → Nat}
     (F : TC0PRFEnsemble 3 A k)
     (hWire : ∀ (n : Nat) (s : Fin (F.seedCount n)), tc0WireCount (F.fn n s) ≤ A * (n + 2) ^ k)
@@ -843,8 +866,8 @@ theorem depth3_tc0_prf_implies_kp_average_case_hard_choice_free {A k : Nat} {inv
     rw [hu, hf]
   rwa [← hgap]
 
-/-- **`K12a` PRF Hardness for Gap-`KP` (`depth3_tc0_prf_implies_kp_average_case_hard`):**
-Wiring directly into `G10b`'s `TC0Depth3PRF`, any depth-3 `TC^0` PRF ensemble blocks EVERY
+/-- **PRF Hardness for Gap-`KP` (`depth3_tc0_prf_implies_kp_average_case_hard`):**
+Wiring directly into `TC0Depth3PRF`, any depth-3 `TC^0` PRF ensemble blocks every
 `ConstructiveProperty` (and non-uniform `CircuitConstructiveProperty`) from being a
 one-sided average-case `OneSidedKPGapApproximator` for `depth3TC0Class` at polynomial bound
 `depth3CodePolyBound A k` (first conjunct inherits `Classical.choice` from `TC0Depth3PRF`/`BinaryMachine`). -/
@@ -863,7 +886,7 @@ theorem depth3_tc0_prf_implies_kp_average_case_hard {A k : Nat} {invDenom : Nat 
   exact (no_natural_proof_against_depth3_tc0_under_prf F P).1
     ⟨hCons, hnat.1, usefulAgainstKP_depth3_implies_usefulAgainstDepth3TC0 P A k hnat.2⟩
 
-/-- General `OracleCircuit` class (`D4`/`A5`–`A6`) measured by bit-encoded length
+/-- General `OracleCircuit` class measured by bit-encoded length
 `(OracleCircuit.encode C).length`. -/
 def oracleCircuitClass : ParallelCircuitClass where
   Circuit := OracleCircuit.Circuit
@@ -874,13 +897,14 @@ def oracleCircuitClass : ParallelCircuitClass where
   table := ConstructiveKarpLipton.circuitTable
   table_length := ConstructiveKarpLipton.circuitTable_length
 
+/-- Definitional equivalence between `UsefulAgainstKPClass P oracleCircuitClass S` and `UsefulAgainstBitSize P S`. -/
 theorem usefulAgainstKP_oracle_iff_usefulAgainstBitSize
     (P : TruthTableProperty) (S : Nat → Nat) :
     UsefulAgainstKPClass P oracleCircuitClass S ↔ UsefulAgainstBitSize P S := by
   rfl
 
-/-- **`A5`–`A6` Meta-Complexity Link (`time_bounded_compressible_implies_hasSmallKP`):** any truth
-table generated bit-by-bit in time `t_step` by a `BinaryMachine` program `(p, d)`
+/-- **Time-Bounded Compressibility Meta-Complexity Link (`time_bounded_compressible_implies_hasSmallKP`):**
+any truth table generated bit-by-bit in time `t_step` by a `BinaryMachine` program `(p, d)`
 (`TableBitGenerates`) has polynomial `HasSmallKP oracleCircuitClass` complexity
 `(8 * (1323 * (p.length + d.length + n + t_step + 2) ^ 3) ^ 2)` (inherits `Classical.choice`
 from `WindowCollapseAndMetaComplexity.bounded_time_generator_induces_small_circuit`). -/
@@ -909,7 +933,7 @@ open PNP.PigeonholeTreeResolution
 open PNP.DAGResolutionWidthSize
 open PNP.BoundedDepthFregeAndInterpolation
 
-/-! ## Section 2 (`K12b`): Semantic Proof Systems, Pseudo-Reduction Operators (`TR26-316`), & `WeakPigeon` / `Res(⊕)` Separation -/
+/-! ## Section 2: Semantic Proof Systems, Pseudo-Reduction Operators (`TR26-316`), & `WeakPigeon` / `Res(⊕)` Separation -/
 
 /-- Abstract line language for a semantic proof system over `n` Boolean variables (`TR26-316`). -/
 structure SemanticLineLanguage (n : Nat) where
@@ -928,18 +952,21 @@ inductive SemanticStep {n : Nat} (L : SemanticLineLanguage n) (cnf : CNF n) wher
   | tautology (line : L.Line) (hsound : ∀ a : Assignment n, L.eval line a = true)
   | infer (deps : List Nat) (line : L.Line)
 
+/-- Extract the derived semantic line produced by a `SemanticStep`. -/
 def SemanticStep.line {n : Nat} {L : SemanticLineLanguage n} {cnf : CNF n} :
     SemanticStep L cnf → L.Line
   | .axiomGroup _ _ l _ => l
   | .tautology l _ => l
   | .infer _ l => l
 
+/-- Number of CNF axiom clauses cited by a `SemanticStep` (`0` for tautologies and inferences). -/
 def SemanticStep.axiomFanIn {n : Nat} {L : SemanticLineLanguage n} {cnf : CNF n} :
     SemanticStep L cnf → Nat
   | .axiomGroup cs _ _ _ => cs.length
   | .tautology _ _ => 0
   | .infer _ _ => 0
 
+/-- Number of premise indices cited by a `SemanticStep` (`0` for axioms and tautologies). -/
 def SemanticStep.arity {n : Nat} {L : SemanticLineLanguage n} {cnf : CNF n} :
     SemanticStep L cnf → Nat
   | .axiomGroup _ _ _ _ => 0
@@ -956,11 +983,13 @@ def SemanticStep.Valid {n : Nat} {L : SemanticLineLanguage n} {cnf : CNF n}
       ∀ a : Assignment n, (∀ d ∈ deps.filterMap (fun i => prev[i]?), L.eval d a = true) →
         L.eval line a = true
 
+/-- Recursive validity predicate checking a sequence of `SemanticStep`s against accumulated derived lines `prev`. -/
 def semanticStepsValid {n : Nat} {L : SemanticLineLanguage n} {cnf : CNF n} :
     List L.Line → List (SemanticStep L cnf) → Prop
   | _, [] => True
   | prev, s :: rest => s.Valid prev ∧ semanticStepsValid (prev ++ [s.line]) rest
 
+/-- Extract the list of derived lines from a list of `SemanticStep`s. -/
 def semanticLines {n : Nat} {L : SemanticLineLanguage n} {cnf : CNF n}
     (steps : List (SemanticStep L cnf)) : List L.Line :=
   steps.map SemanticStep.line
@@ -970,18 +999,22 @@ structure SemanticDerivation {n : Nat} (L : SemanticLineLanguage n) (cnf : CNF n
   steps : List (SemanticStep L cnf)
   valid : semanticStepsValid [] steps
 
+/-- Proof size (number of steps) of a `SemanticDerivation`. -/
 def SemanticDerivation.size {n : Nat} {L : SemanticLineLanguage n} {cnf : CNF n}
     (π : SemanticDerivation L cnf) : Nat :=
   π.steps.length
 
+/-- Maximum line measure (`L.measure`) attained across all steps of a `SemanticDerivation`. -/
 def SemanticDerivation.maxMeasure {n : Nat} {L : SemanticLineLanguage n} {cnf : CNF n}
     (π : SemanticDerivation L cnf) : Nat :=
   π.steps.foldl (fun acc s => max acc (L.measure s.line)) 0
 
+/-- Maximum axiom fan-in attained across all steps of a `SemanticDerivation`. -/
 def SemanticDerivation.maxAxiomFanIn {n : Nat} {L : SemanticLineLanguage n} {cnf : CNF n}
     (π : SemanticDerivation L cnf) : Nat :=
   π.steps.foldl (fun acc s => max acc s.axiomFanIn) 0
 
+/-- Maximum inference arity attained across all steps of a `SemanticDerivation`. -/
 def SemanticDerivation.maxInferArity {n : Nat} {L : SemanticLineLanguage n} {cnf : CNF n}
     (π : SemanticDerivation L cnf) : Nat :=
   π.steps.foldl (fun acc s => max acc s.arity) 0
@@ -1006,16 +1039,19 @@ private theorem foldl_max_le {α : Type} (f : α → Nat) :
         · exact ih.1 x hx'
       · exact Nat.le_trans (Nat.le_max_left _ _) ih.2
 
+/-- Every step's line measure is bounded by `π.maxMeasure`. -/
 theorem SemanticDerivation.measure_le_maxMeasure {n : Nat} {L : SemanticLineLanguage n}
     {cnf : CNF n} (π : SemanticDerivation L cnf) {s : SemanticStep L cnf}
     (hs : s ∈ π.steps) : L.measure s.line ≤ π.maxMeasure :=
   (foldl_max_le (fun s => L.measure s.line) π.steps 0).1 s hs
 
+/-- Every step's axiom fan-in is bounded by `π.maxAxiomFanIn`. -/
 theorem SemanticDerivation.axiomFanIn_le_maxAxiomFanIn {n : Nat} {L : SemanticLineLanguage n}
     {cnf : CNF n} (π : SemanticDerivation L cnf) {s : SemanticStep L cnf}
     (hs : s ∈ π.steps) : s.axiomFanIn ≤ π.maxAxiomFanIn :=
   (foldl_max_le SemanticStep.axiomFanIn π.steps 0).1 s hs
 
+/-- Every step's inference arity is bounded by `π.maxInferArity`. -/
 theorem SemanticDerivation.arity_le_maxInferArity {n : Nat} {L : SemanticLineLanguage n}
     {cnf : CNF n} (π : SemanticDerivation L cnf) {s : SemanticStep L cnf}
     (hs : s ∈ π.steps) : s.arity ≤ π.maxInferArity :=
@@ -1245,10 +1281,12 @@ def dagResToSemantic {n : Nat} {cnf : CNF n} (π : DAGResProof cnf) :
       rw [hl, π.last_nil]
       rfl }
 
+/-- `dagResToSemantic` preserves proof size exactly. -/
 theorem dagResToSemantic_size {n : Nat} {cnf : CNF n} (π : DAGResProof cnf) :
     (dagResToSemantic π).size = π.size :=
   (dagResStepsToSemantic cnf [] π.steps π.valid).2.1
 
+/-- `dagResToSemantic` bounds `maxMeasure ≤ π.width`, `maxAxiomFanIn ≤ 1`, and `maxInferArity ≤ 2`. -/
 theorem dagResToSemantic_bounds {n : Nat} {cnf : CNF n} (π : DAGResProof cnf) :
     (dagResToSemantic π).maxMeasure ≤ π.width ∧
     (dagResToSemantic π).maxAxiomFanIn ≤ 1 ∧
@@ -1424,6 +1462,7 @@ def parityExtToSemantic {n : Nat} {cnf : CNF n} (π : ParityExtendedResProof cnf
       rw [hl, π.last_nil]
       rfl }
 
+/-- `parityExtToSemantic` preserves proof size exactly. -/
 theorem parityExtToSemantic_size {n : Nat} {cnf : CNF n} (π : ParityExtendedResProof cnf) :
     (parityExtToSemantic π).size = π.size :=
   (parityExtStepsToSemantic cnf [] π.steps π.valid).2.1
@@ -1489,9 +1528,9 @@ private theorem pseudoReduction_prefix_invariant {n : Nat} {cnf : CNF n}
           (fun s' hs' => hfan s' (List.mem_cons_of_mem st hs')) hrest_valid hprev₁
       exact ⟨sEnd, hEndCap, fun l hl => hEndAcc l (List.append_assoc prev [st.line] (semanticLines rest) ▸ hl)⟩
 
-/-- **`K12b` Master Semantic Size Lower-Bound Metatheorem
+/-- **Master Semantic Size Lower-Bound Metatheorem
 (`pseudo_reduction_forces_semantic_size_lower_bound`, `[propext, Quot.sound]`):**
-If `cnf` admits a `PseudoReductionOp` over `Lines` of capacity `cap`, then EVERY semantic
+If `cnf` admits a `PseudoReductionOp` over `Lines` of capacity `cap`, then every semantic
 refutation `π` of `cnf` in `Lines` (with single-clause axioms `maxAxiomFanIn ≤ 1`) has size
 strictly greater than `cap`. -/
 theorem pseudo_reduction_forces_semantic_size_lower_bound {n : Nat} {cnf : CNF n}
@@ -1565,7 +1604,7 @@ private theorem measurePseudoReduction_prefix_invariant {n : Nat} {cnf : CNF n}
         (fun s hs => hbounds s (List.mem_cons_of_mem st hs)) hrest_valid (step_append_prop hprev hst_cost)
       exact fun l hl => ih l (List.append_assoc prev [st.line] (semanticLines rest) ▸ hl)
 
-/-- **`K12b` Master Line-Measure / Width Lower-Bound Metatheorem
+/-- **Master Line-Measure / Width Lower-Bound Metatheorem
 (`measure_pseudo_reduction_forces_lower_bound`, `[propext, Quot.sound]`):**
 Every `SemanticRefutation` of `cnf` in `Lines` (with `maxAxiomFanIn ≤ 1` and `maxInferArity ≤ maxArity`)
 against a `MeasurePseudoReductionOp` of capacity `cap` must have `cap < π.maxMeasure`. -/
@@ -1591,6 +1630,7 @@ theorem measure_pseudo_reduction_forces_lower_bound {n : Nat} {cnf : CNF n}
         exact List.mem_map_of_mem (List.getLast_mem π.nonempty)
       exact R.bot_heavy (R.lo_to_hi Lines.bot (hlo Lines.bot hbot))
 
+/-- Corollary for `DAGResProof`: any `MeasurePseudoReductionOp` of capacity `cap` forces `cap < π.width`. -/
 theorem measure_pseudo_reduction_forces_dagRes_width {n : Nat} {cnf : CNF n} {cap : Nat}
     (R : MeasurePseudoReductionOp cnf (clauseLineLang n) cap 2)
     (π : DAGResProof cnf) : cap < π.width := by
@@ -1732,9 +1772,11 @@ def weakPhpVar (m n : Nat) (i : Fin m) (j : Fin n) : Fin (m * n) :=
       _ = (i.val + 1) * n := by rw [Nat.succ_mul]
       _ ≤ m * n := Nat.mul_le_mul_right n hi⟩
 
+/-- Totality clause for pigeon `i : Fin m` in `WeakPigeon(m, n)`: `⋁_{j < n} x_{i, j}`. -/
 def weakPhpTotalityClause (m n : Nat) (i : Fin m) : Clause (m * n) :=
   (List.finRange n).map (fun j => ⟨weakPhpVar m n i j, true⟩)
 
+/-- Injectivity clause for pigeons `i₁, i₂ : Fin m` and hole `j : Fin n` in `WeakPigeon(m, n)`. -/
 def weakPhpInjectivityClause (m n : Nat) (i₁ i₂ : Fin m) (j : Fin n) : Clause (m * n) :=
   [⟨weakPhpVar m n i₁ j, false⟩, ⟨weakPhpVar m n i₂ j, false⟩]
 
@@ -1745,6 +1787,7 @@ def weakPhpCNF (m n : Nat) : CNF (m * n) :=
       ((List.finRange m).filter (fun i₂ => decide (i₁.val < i₂.val))).flatMap (fun i₂ =>
         (List.finRange n).map (fun j => weakPhpInjectivityClause m n i₁ i₂ j)))
 
+/-- Injectivity of `weakPhpVar m n` on `(pigeon, hole)` pairs. -/
 theorem weakPhpVar_inj {m n : Nat} {i₁ i₂ : Fin m} {j₁ j₂ : Fin n}
     (h : weakPhpVar m n i₁ j₁ = weakPhpVar m n i₂ j₂) : i₁ = i₂ ∧ j₁ = j₂ := by
   have heq : i₁.val * n + j₁.val = i₂.val * n + j₂.val := congrArg Fin.val h
@@ -1761,7 +1804,7 @@ theorem weakPhpVar_inj {m n : Nat} {i₁ i₂ : Fin m} {j₁ j₂ : Fin n}
     rw [hdiv] at heq; omega
   exact ⟨Fin.ext hdiv, Fin.ext hjv⟩
 
-/-- Constructive unsatisfiability of **`WeakPigeon(m, n)`** (`n + 1 ≤ m`) via reduction to `H8` `phpCNF_unsat`. -/
+/-- Constructive unsatisfiability of **`WeakPigeon(m, n)`** (`n + 1 ≤ m`) via reduction to `phpCNF_unsat`. -/
 theorem weakPhpCNF_unsat (m n : Nat) (hm : n + 1 ≤ m) :
     (weakPhpCNF m n).Unsatisfiable := by
   intro a
@@ -2168,6 +2211,7 @@ def weakPhpSizePseudoReduction (m n : Nat) (Lines : SemanticLineLanguage (m * n)
   extend_axiom := weakPhpSize_extend_axiom m n Lines
   extend_infer := weakPhpSize_extend_infer m n Lines
 
+/-- Concrete size lower bound: every single-axiom `SemanticRefutation` of `weakPhpCNF m n` in any line language has size `> n`. -/
 theorem weakPhp_semantic_size_lower_bound (m n : Nat) (Lines : SemanticLineLanguage (m * n))
     (π : SemanticRefutation Lines (weakPhpCNF m n)) (hfan : π.maxAxiomFanIn ≤ 1) :
     n < π.size :=
@@ -2529,22 +2573,23 @@ def weakPhpWidthPseudoReduction (m n : Nat) (hn3 : 3 ≤ n) (_hm : n + 1 ≤ m) 
   bot_heavy := weakPhpWidth_bot_heavy m n
   small_line_gap := weakPhpWidth_small_line_gap m n hn3
 
+/-- Concrete clause-width lower bound: every single-axiom binary-inference semantic clause refutation of `weakPhpCNF m n` (`3 ≤ n`, `n + 1 ≤ m`) has `maxMeasure > n / 3`. -/
 theorem weakPhp_semantic_clause_width_lower_bound (m n : Nat) (hn3 : 3 ≤ n) (hm : n + 1 ≤ m)
     (π : SemanticRefutation (clauseLineLang (m * n)) (weakPhpCNF m n))
     (hfan : π.maxAxiomFanIn ≤ 1) (har : π.maxInferArity ≤ 2) :
     n / 3 < π.maxMeasure :=
   measure_pseudo_reduction_forces_lower_bound (weakPhpWidthPseudoReduction m n hn3 hm) π hfan har
 
-/-- **`K12b` Concrete `WeakPigeon` / `H8` / `H9c` Exponential-vs-Linear Separation
+/-- **Concrete `WeakPigeon` and `gridTseitin` Exponential-vs-Polynomial Semantic Separation
 (`k12b_semantic_pseudo_reduction_and_separation`, `[propext, Quot.sound]`):**
-1. **`WeakPigeon(m, n)` (`n + 1 ≤ m`, `3 ≤ n`)** is unsatisfiable, admits size-`n` `PseudoReductionOp`
-   for EVERY single-axiom `SemanticRefutation` (`n < π.size`) AND width-`n / 3`
-   `MeasurePseudoReductionOp` (`n / 3 < π.maxMeasure`) on clauses, while `phpCNF n` (`H8`) requires
+1. **`WeakPigeon(m, n)` (`n + 1 ≤ m`, `3 ≤ n`)** is unsatisfiable, admits a size-`n` `PseudoReductionOp`
+   for every single-axiom `SemanticRefutation` (`n < π.size`) and a width-`n / 3`
+   `MeasurePseudoReductionOp` (`n / 3 < π.maxMeasure`) on clauses, while `phpCNF n` requires
    `2 ^ n ≤ t.leaves ≤ t.size` in `TreeResTree`.
-2. **`gridTseitinCNF m` (`m ≥ 2`, `H9b` vs `H9c`)** embeds every `DAGResProof` into
+2. **`gridTseitinCNF m` (`m ≥ 2`)** embeds every `DAGResProof` into
    `SemanticRefutation (clauseLineLang _)` forcing semantic width `≥ m ^ 3 / 9` and exponential size
    `≥ 2 ^ (m ^ 2 / 4096)`, whereas `ParityExtendedResProof` (`Res(⊕)`) embeds into
-   `SemanticRefutation (proofLineLang _)` with polynomial size `≤ 2 * m ^ 4 + 1`! -/
+   `SemanticRefutation (proofLineLang _)` with polynomial size `≤ 2 * m ^ 4 + 1`. -/
 theorem k12b_semantic_pseudo_reduction_and_separation :
     (∀ m n : Nat, n + 1 ≤ m → (weakPhpCNF m n).Unsatisfiable) ∧
     (∀ (m n : Nat) (Lines : SemanticLineLanguage (m * n))
@@ -2583,27 +2628,27 @@ open PNP.PigeonholeTreeResolution
 open PNP.DAGResolutionWidthSize
 open PNP.BoundedDepthFregeAndInterpolation
 
-/-! ## Section 3 (`K12c = BARRIER`): Bounded-Arithmetic Unprovability of `Frege`/`EF` Lower Bounds → SNARGs (`ePrint 2026/1180` × `D6` × `D1d` × `H10c`) -/
+/-! ## Section 3: Bounded-Arithmetic Unprovability of `Frege`/`EF` Lower Bounds → SNARGs (`ePrint 2026/1180`) -/
 
 /-- Abstract tautology generator outputting unsatisfiable formulas `inst n` (`unSatWord = true`). -/
 structure TautologyGenerator where
   inst : Nat → TTWord
   inst_unsat : ∀ n : Nat, unSatWord (inst n) = true
 
-/-- Canonical generator from any `DisjointNPVerifierPair` (`H10c`). -/
+/-- Canonical tautology generator from any `DisjointNPVerifierPair`. -/
 def disjointPairTautologyGen (P : DisjointNPVerifierPair) : TautologyGenerator where
   inst := fun n => encodeFormula (P.splitCNF n).toCNF.toFormula
   inst_unsat := fun n =>
     (CNF.unsat_iff_unSatWord (P.splitCNF n).toCNF).mp (P.splitCNF_unsat n)
 
-/-- Canonical generator from `WeakPigeon(m + n + 1, n)` (`K12b`). -/
+/-- Canonical tautology generator from `WeakPigeon(m + n + 1, n)`. -/
 def weakPhpTautologyGen (offset : Nat) : TautologyGenerator where
   inst := fun n => encodeFormula (weakPhpCNF (offset + n + 1) n).toFormula
   inst_unsat := fun n =>
     (CNF.unsat_iff_unSatWord (weakPhpCNF (offset + n + 1) n)).mp
       (weakPhpCNF_unsat (offset + n + 1) n (by omega))
 
-/-- Canonical generator from `gridTseitinCNF (m + 2)` (`H9`). -/
+/-- Canonical tautology generator from `gridTseitinCNF (m + 2)`. -/
 def gridTseitinTautologyGen : TautologyGenerator where
   inst := fun m => encodeFormula (gridTseitinCNF (m + 2) (by omega)).toFormula
   inst_unsat := fun m => (gridTseitin_unsat (m + 2) (by omega)).2
@@ -2630,8 +2675,8 @@ structure BoundedArithmeticTheory where
   Consistent : Prop
   unsatClaim : TTWord → Sent
   noShortProofClaim : RefutationVerifier → TTWord → Nat → Sent
-  /-- Soundness-transfer closure: if `x = y` is a concrete equality, proving `noShortProof` for `x`
-  transfers to `y`. -/
+  -- Soundness-transfer closure: if `x = y` is a concrete equality, proving `noShortProof` for `x`
+  -- transfers to `y`.
   eq_transfer : ∀ (S : RefutationVerifier) {x y : TTWord} {b : Nat},
     x = y → Provable (noShortProofClaim S x b) → Provable (noShortProofClaim S y b)
 
@@ -2729,6 +2774,7 @@ def ShortSProofsReduction (T : BoundedArithmeticTheory) (S : RefutationVerifier)
     BoundedProofLang S B x ∨ ∃ k : Nat, x = G.inst k) ∧
   (∀ x : TTWord, BoundedProofLang S B x → ¬ T.Provable (T.noShortProofClaim S x (B x.length)))
 
+/-- Whenever `T` respects `S` (cannot falsely prove `noShortProof` for formulas in `BoundedProofLang S B`), `generatorSuccinctArg S B G` satisfies `ShortSProofsReduction`. -/
 theorem generatorSuccinctArg_has_reduction (T : BoundedArithmeticTheory) (S : RefutationVerifier)
     (B : Nat → Nat) (G : TautologyGenerator)
     (hSoundT : ∀ x : TTWord, BoundedProofLang S B x →
@@ -2740,11 +2786,11 @@ theorem generatorSuccinctArg_has_reduction (T : BoundedArithmeticTheory) (S : Re
   · exact Or.inr (parseNatPF_match_eq hl)
   · simp only [Bool.and_eq_true, decide_eq_true_eq] at hr; exact Or.inl ⟨π, hr.1, hr.2⟩
 
-/-- **`K12c` Forward Theorem (`unprovability_of_ef_bounds_yields_sound_succinct_argument`,
+/-- **Forward Barrier Theorem (`unprovability_of_ef_bounds_yields_sound_succinct_argument`,
 100% `[propext, Quot.sound]`):**
 If `S` (such as `Frege` / `Extended Frege`) reduces `V`'s soundness outside `G` (`ShortSProofsReduction`)
 yet theory `T` cannot certify `S`-lower bounds against `G` (`TheoryCannotCertifyHardTautologies`),
-then `V` is computationally sound against ALL `T`-provable adversaries! -/
+then `V` is computationally sound against all `T`-provable adversaries. -/
 theorem unprovability_of_ef_bounds_yields_sound_succinct_argument
     (T : BoundedArithmeticTheory) (S : RefutationVerifier) (B : Nat → Nat)
     (G : TautologyGenerator) (V : SuccinctRefutationArgument)
@@ -2759,7 +2805,7 @@ theorem unprovability_of_ef_bounds_yields_sound_succinct_argument
     · have htr := T.eq_transfer S hEq A.t_proves_no_short_proof
       simpa [hEq] using htr
 
-/-- **`K12c` Converse Theorem (`breaking_succinct_arguments_yields_provable_ef_bounds`,
+/-- **Converse Barrier Theorem (`breaking_succinct_arguments_yields_provable_ef_bounds`,
 100% `[propext, Quot.sound]`):**
 Breaking `generatorSuccinctArg S B G` against `T`-provable adversaries directly yields a
 `T`-provable `S`-lower bound refuting `TheoryCannotCertifyHardTautologies T S G B`. -/
@@ -2818,9 +2864,9 @@ theorem succinct_argument_iff_unprovable_ef_bounds
         t_proves_no_short_proof := hnolb }
     exact hSound.false adv
 
-/-- **`H10c` × `K12c` Interpolation & Hard Disjoint-Pair SNARG Bridge (`[propext, Quot.sound]`):**
+/-- **Interpolation & Hard Disjoint-Pair SNARG Bridge (`[propext, Quot.sound]`):**
 combines `prf_or_hard_disjoint_pair_blocks_feasible_interpolation` (`Frege` / `CryptoCommitmentPair` /
-`SuperPolyDisjointPairHard`) with the `disjointPairTautologyGen` succinct argument iff! -/
+`SuperPolyDisjointPairHard`) with the `disjointPairTautologyGen` succinct argument equivalence. -/
 theorem k12c_h10c_interpolation_and_snarg_barrier :
     (∀ (S : CNFProofSystem) (C : CryptoCommitmentPair) (cRef kRef : Nat),
       (∀ n : Nat, ∃ π : S.Proof (C.toDisjointPair.splitCNF n).toCNF,
@@ -2845,19 +2891,19 @@ theorem k12c_h10c_interpolation_and_snarg_barrier :
 
 end K12c
 
-/-! ### Concrete `Peano` Bridges (`D1d` × `D6`, using upstream `Peano` `Classical.choice`) -/
+/-! ### Concrete `Peano` Unprovability Bridges (using upstream `Peano` `Classical.choice`) -/
 
 section PeanoEFBarrier
 
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open PNP.OptimalProofSystems
 
-/-- **`D1d` × `D6` Concrete `Peano` Unprovability Bridge:**
+/-- **Concrete `Peano` Unprovability Bridge:**
 Under `Entailment.Consistent Peano`, `switchedUnsatProof` is genuinely sound and complete on
 `coSatWord` (`switchedUnsatProof_sound`, `switchedUnsatProof_complete`) and `switchedHardTable` is
-genuinely incompressible (`switchedHardTable_genuinely_hard_in_nat`), yet `Peano` CANNOT certify
-`switchedSoundnessSentence` (`D1d` `consistency_switched_verifier_unprovable_soundness`) nor rule
-out `switchedNonCollapsePiSentence` (`D6` `pa_cannot_prove_no_contradiction_trigger`). -/
+genuinely incompressible (`switchedHardTable_genuinely_hard_in_nat`), yet `Peano` cannot certify
+`switchedSoundnessSentence` (`consistency_switched_verifier_unprovable_soundness`) nor rule
+out `switchedNonCollapsePiSentence` (`pa_cannot_prove_no_contradiction_trigger`). -/
 theorem k12c_peano_d1d_d6_concrete_unprovability [Entailment.Consistent Peano] :
     (∀ x pf : TTWord, switchedUnsatProof x pf = true → coSatWord x = true) ∧
     (∀ x : TTWord, coSatWord x = true → ∃ pf : TTWord, switchedUnsatProof x pf = true) ∧
@@ -2878,23 +2924,23 @@ theorem k12c_peano_d1d_d6_concrete_unprovability [Entailment.Consistent Peano] :
 
 end PeanoEFBarrier
 
-/-! ## Section 4: Unified `K12` Synthesis (`[propext, Quot.sound]` + `Peano` Variant) -/
+/-! ## Section 4: Unified Synthesis (`[propext, Quot.sound]` + `Peano` Variant) -/
 
-/-- **Headline Phase-3 Node `K12` Synthesis (`k12_parallel_kt_and_weak_proof_barrier_synthesis`,
+/-- **Unified Synthesis (`k12_parallel_kt_and_weak_proof_barrier_synthesis`,
 100% `[propext, Quot.sound]`):**
 Unites:
-- **`K12a` (`TR26-176`):** `HasSmallKP` counting / `LargeDensity` (`kp_high_complexity_large_density`),
+- **Parallel Kolmogorov complexity (`TR26-176`):** `HasSmallKP` counting / `LargeDensity` (`kp_high_complexity_large_density`),
   exact equivalence (`natural_property_iff_kp_gap_approximator`), `AC^0[3]`/`TC^0_2`/`TC^0_3` gap-`KP`
   impossibility under `TC0PRFEnsemble` (`depth3_tc0_prf_implies_kp_average_case_hard_choice_free`),
-  `parity` (`G8`) & `ip2` (`G9`) `KP` lower bounds;
-- **`K12b` (`TR26-316` & `TR26-319`):** semantic proof soundness (`semanticRefutation_unsat`),
+  and `parity` / `ip2` `KP` lower bounds;
+- **Semantic proof complexity (`TR26-316` & `TR26-319`):** semantic proof soundness (`semanticRefutation_unsat`),
   master size & measure/width lower bounds (`pseudo_reduction_forces_semantic_size_lower_bound`,
-  `measure_pseudo_reduction_forces_lower_bound`), and concrete `WeakPigeon` / `H8` / `gridTseitin` vs
-  `ParityExtendedRes` (`Res(⊕)`) exponential-vs-linear separation (`k12b_semantic_pseudo_reduction_and_separation`);
-- **`K12c` (`ePrint 2026/1180` × `H10c`):** bounded-arithmetic unprovability of `Frege`/`EF` lower bounds
+  `measure_pseudo_reduction_forces_lower_bound`), and concrete `WeakPigeon` / `phpCNF` / `gridTseitin` vs
+  `ParityExtendedRes` (`Res(⊕)`) exponential-vs-polynomial separation (`k12b_semantic_pseudo_reduction_and_separation`);
+- **Bounded-arithmetic barrier (`ePrint 2026/1180`):** unprovability of `Frege`/`EF` lower bounds
   iff succinct refutation argument soundness (`unprovability_of_ef_bounds_yields_sound_succinct_argument`,
   `breaking_succinct_arguments_yields_provable_ef_bounds`, `succinct_argument_iff_unprovable_ef_bounds`),
-  paired with `H10c` `DisjointNPVerifierPair` / `CryptoCommitmentPair` interpolation failure (`k12c_h10c_interpolation_and_snarg_barrier`). -/
+  paired with `DisjointNPVerifierPair` / `CryptoCommitmentPair` interpolation failure (`k12c_h10c_interpolation_and_snarg_barrier`). -/
 theorem k12_parallel_kt_and_weak_proof_barrier_synthesis :
     -- `K12a`: Natural Property ↔ Gap-`KP`, Counting, & Choice-Free Depth-3 `TC^0` PRF Hardness
     ((∀ (P : TruthTableProperty) (C : ParallelCircuitClass) (s invDenom : Nat → Nat),
@@ -2974,8 +3020,8 @@ theorem k12_parallel_kt_and_weak_proof_barrier_synthesis :
       k12c_h10c_interpolation_and_snarg_barrier.1,
       k12c_h10c_interpolation_and_snarg_barrier.2.1⟩⟩
 
-/-- Extended `K12` Synthesis including upstream `BinaryMachine`-backed `TC0Depth3PRF`,
-`TableBitGenerates`, `CookReckhowSystem`, and concrete `Peano` (`D1d` × `D6`) unprovability
+/-- Extended synthesis including upstream `BinaryMachine`-backed `TC0Depth3PRF`,
+`TableBitGenerates`, `CookReckhowSystem`, and concrete `Peano` unprovability
 (inheriting `Classical.choice` from upstream `NaturalProofsBarrier` / `OptimalProofSystems` / `Peano`). -/
 theorem k12_full_literature_synthesis_with_peano
     [FFL.Entailment.Consistent FFL.FirstOrder.Arithmetic.Peano] :

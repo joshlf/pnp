@@ -39,6 +39,7 @@ import PNP.ArithmeticTapeValidity
 import PNP.ArithmeticTapeWords
 import PNP.ArithmeticTranslation
 import PNP.AuditSupport
+import PNP.AvoidAndIntuitionisticBounds
 import PNP.BinaryAssignmentEnumeration
 import PNP.BinaryBlock
 import PNP.BinaryBooleanize
@@ -126,6 +127,7 @@ import PNP.BinaryUnionBounds
 import PNP.BinaryUnionDecider
 import PNP.BinaryUnionRelocation
 import PNP.BinaryUnpairDriver
+import PNP.BitLengthTFNPBridge
 import PNP.BoundedAcceptance
 import PNP.BoundedDecidability
 import PNP.BoundedDepthFregeAndInterpolation
@@ -148,6 +150,7 @@ import PNP.CodedTableMachine
 import PNP.ComprehensionReduction
 import PNP.ComputablePeanoProof
 import PNP.ComputableTableCompiler
+import PNP.ConcreteBoundedArithSNARG
 import PNP.ConsistencySwitch
 import PNP.ConstructiveKarpLipton
 import PNP.ConstructivePrenex
@@ -168,6 +171,7 @@ import PNP.EasyWitnessWilliamsBridge
 import PNP.EffectiveWitnessSearch
 import PNP.EqualityTransport
 import PNP.ExistentialClockErasure
+import PNP.ExplicitDisperserLinearBounds
 import PNP.ExponentialDomination
 import PNP.ExtendedFregeTFNPWitnessing
 import PNP.ExternalInitializerBlocks
@@ -288,6 +292,7 @@ import PNP.OracleRawProgramLimit
 import PNP.OracleTapeMachine
 import PNP.OracleTapePrimitive
 import PNP.OracleTrigger
+import PNP.PV1BoundedArithmetic
 import PNP.ParallelKtAndWeakProofBarrier
 import PNP.PatternLanguage
 import PNP.Pi2AdviceVsSigma2Uniform

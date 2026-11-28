@@ -4,58 +4,71 @@ import PNP.WitnessBoundedSwitch
 import PNP.PrimitiveProofPredicate
 
 /-!
-# Natural Proofs Barrier (`D4`), Trunks A/B/C Evasion (`D5`), and `Peano`-Unprovable Circuit Lower Bounds (`D6`)
+# Natural Proofs Barrier, Evasion Witnesses, and `Peano`-Unprovable Circuit Lower Bounds
 
-Trunk D Levels 4, 5, and 6:
-1. **Node `D4` — Formal Razborov–Rudich Natural-Proofs Metatheorem:**
-   - Grounded on `PNP.ConstructiveKarpLipton` (`wordsOfLen (2 ^ n)`, `circuitTable`, `OracleCircuit.Circuit`).
-   - Defines `TruthTableProperty`, `UsefulAgainstBitSize`, `LargeDensity`, `ConstructiveProperty`
-     (`P`-constructivity in truth-table length `N = 2 ^ n` on `BinaryMachine`), and explicit
-     `PRFEnsemble` distinguishing advantage (`DistinguishesPRFWithInvAdvantage` over `Nat`).
-   - Proves constructively (`Classical.choice`-free):
-     - `useful_and_large_distinguishes_prf_with_zero_false_positives`
-     - `razborov_rudich_natural_proofs_barrier`
-2. **Node `D5` — Formal Certification That Trunks A, B & C Evade Razborov–Rudich:**
-   - Proves constructively (`Classical.choice`-free):
-     - `firstHardTable_useful_yet_anti_large` & `firstHardTable_anti_large_against_quasipoly`
-       (Trunk B's `isFirstHardProp S` is useful against bit-size `S n`, has exact filter count `1`,
-       and violates `LargeDensity` against every `invDenom n = 2 ^ (n ^ d)`).
-     - `compileTableauWord_non_extensional`
-       (Trunks A & C's `SATCertificate.compileTableauWord` produces distinct formulas for
-       semantically identical `BinaryMachine.Program`s `witnessHeadTrueProg` and
-       `witnessHeadTruePaddedProg`, evading truth-table extensionality).
-3. **Node `D6` — Proof-Theoretic `Peano`-Unprovability of True Circuit Lower Bounds:**
-   - Constructs `switchedHardTable (n S : Nat) : List Bool` branching on whether any `d ≤ n`
-     satisfies `checkProofPeanoNat d 13 = true` (`checkProofPeanoAST d ⌜⊥⌝`), returning
-     `List.replicate (2 ^ n) false` (computed by `constFalseCircuit n` of bit-size `n + 7`)
-     on trigger and `ConstructiveKarpLipton.firstHardTable n S` otherwise.
-   - Proves `switchedHardTable_primrec : Primrec₂ switchedHardTable`,
-     `switchedHardTable_genuinely_hard_in_nat` (under `[Entailment.Consistent Peano]`, genuine
-     circuit lower bound for all `n, S` with `S + 1 ≤ 2 ^ n`), `switchedHardTable_collapses_iff`
-     (exact `HasCircuitOfBitSize ↔ switchedCollapseTrigger` equivalence for `S = 2 ^ n - 1, n ≥ 4`),
-     and `pa_cannot_prove_no_contradiction_trigger` (via `PNP.Incompleteness` / Gödel II, `Peano`
-     cannot prove either uniform non-collapse guard `switchedGuardASTSentence`,
-     `switchedGuardBlueprintSentence`, or `switchedNonCollapsePiSentence`).
+This module formalizes three closely connected circuit-complexity barrier
+results over `OracleCircuit.Circuit` and `BinaryMachine`:
+
+1. **Constructive Razborov–Rudich Natural-Proofs Metatheorem:**
+   Defines `TruthTableProperty`, `UsefulAgainstBitSize`, `LargeDensity`,
+   `ConstructiveProperty` (polynomial time in truth-table length `N = 2 ^ n` on
+   `BinaryMachine`), and non-uniform `PRFEnsemble` distinguishing advantage
+   (`DistinguishesPRFWithInvAdvantage`, phrased over `Nat` without rationals or
+   `Classical.choice`). Proves constructively (`Classical.choice`-free) that any
+   useful, large, constructive property distinguishes every `S`-sized PRF
+   ensemble (`useful_and_large_distinguishes_prf_with_zero_false_positives`,
+   `razborov_rudich_natural_proofs_barrier`).
+2. **Concrete Evasion of Natural Proofs:**
+   Proves constructively (`Classical.choice`-free) that:
+   - The lexicographically first hard truth-table predicate `isFirstHardProp S`
+     is useful against bit-size `S n`, yet accepts exactly `1` truth table per
+     slice and therefore violates `LargeDensity` against every quasipolynomial
+     threshold `2 ^ (n ^ d)` (`firstHardTable_useful_yet_anti_large`,
+     `firstHardTable_anti_large_against_quasipoly`).
+   - Tableau compilation `SATCertificate.compileTableauWord` is non-extensional:
+     it produces distinct formulas for two semantically identical
+     `BinaryMachine.Program`s (`witnessHeadTrueProg` and
+     `witnessHeadTruePaddedProg`), evading truth-table extensionality
+     (`compileTableauWord_non_extensional`).
+3. **Proof-Theoretic `Peano`-Unprovability of True Circuit Lower Bounds:**
+   Defines the primitive-recursive consistency-switched truth-table generator
+   `switchedHardTable n S`, which outputs the trivial all-`false` table
+   (computable by `constFalseCircuit n` of bit-size `n + 7`) if any `d ≤ n`
+   verifies a `Peano` proof of `⊥`, and `firstHardTable n S` otherwise. Under
+   `Consistent Peano`, `switchedHardTable` is genuinely hard at every slice
+   (`switchedHardTable_genuinely_hard_in_nat`), collapses for `n ≥ 4` iff the
+   trigger fires (`switchedHardTable_collapses_iff`), and by Gödel's Second
+   Incompleteness Theorem `Peano` cannot uniformly prove any of the three
+   internalized non-collapse guards (`pa_cannot_prove_no_contradiction_trigger`).
+
+**Scope boundary.** The Razborov–Rudich metatheorem assumes a concrete
+`PRFEnsemble` and `PRFSecure` hypothesis rather than constructing cryptographic
+PRFs unconditionally; the unprovability theorem concerns the consistency-switched
+family `switchedHardTable` rather than a natural problem such as `SAT`.
 -/
 
 namespace PNP.NaturalProofsBarrier
 
 open PNP.BinaryMachine PNP.OracleCircuit PNP.SATCertificate PNP.ConstructiveKarpLipton
 
+/-- Binary string over `{false, true}`. -/
 abbrev Word := PNP.OracleCircuit.Word
 
-/-! ## Section 1 (Node `D4`): Constructive Razborov–Rudich Natural-Proofs Metatheorem -/
+/-! ## Section 1: Constructive Razborov–Rudich Natural-Proofs Metatheorem -/
 
 /-- Exact finite enumeration of all `2 ^ (2 ^ n)` Boolean truth tables on `{0,1}^n`. -/
 def allTruthTables (n : Nat) : List Word :=
   ConstructiveKarpLipton.wordsOfLen (2 ^ n)
 
+/-- There are exactly `2 ^ (2 ^ n)` Boolean truth tables on `n` variables. -/
 theorem allTruthTables_length (n : Nat) : (allTruthTables n).length = 2 ^ (2 ^ n) :=
   wordsOfLen_length (2 ^ n)
 
+/-- `allTruthTables n` contains no duplicate truth tables. -/
 theorem allTruthTables_nodup (n : Nat) : (allTruthTables n).Nodup :=
   wordsOfLen_nodup (2 ^ n)
 
+/-- A word `T` appears in `allTruthTables n` iff its length is `2 ^ n`. -/
 theorem mem_allTruthTables_iff (n : Nat) (T : Word) :
     T ∈ allTruthTables n ↔ T.length = 2 ^ n :=
   mem_wordsOfLen_iff (2 ^ n) T
@@ -133,6 +146,8 @@ private theorem list_filter_eq_nil_of_forall_false {α : Type} (p : α → Bool)
       simp only [List.filter_cons, h0, Bool.false_eq_true, ↓reduceIte,
         list_filter_eq_nil_of_forall_false p xs (fun y hy => hx y (List.mem_cons_of_mem x hy))]
 
+/-- Zero false positives on a PRF ensemble: any property useful against
+bit-size `S` accepts `0` seeds of `F` on every slice `n ≥ n₀`. -/
 theorem prfHits_eq_zero_of_useful {S : Nat → Nat} (F : PRFEnsemble S)
     {P : TruthTableProperty} (hUse : UsefulAgainstBitSize P S) :
     ∃ n₀ : Nat, ∀ n ≥ n₀, prfHits F P n = 0 := by
@@ -409,6 +424,10 @@ private theorem stepUpdateTape_len_eq (m fWire W wStay wOp1 wOp2 wWr wWFT wOp5 :
     (emitMapRange_len_eq cellUpdateStep _ 8 (fun _ _ => rfl) _ W).1,
     (emitMapRange_len_eq posUpdateStep _ 11 (fun _ _ => rfl) gs W).1]; omega
 
+/-- Exact gate count of `SATCertificate.tableauDAG p x m T` as a function of
+`Q = p.length + 1` and tape window width `W = 2 * T + x.length + m + 2`, used
+to prove that two semantically identical programs of different state counts
+compile to distinct SAT formulas. -/
 theorem tableauDAG_length_eq (p : Program) (x : Word) (m T : Nat) :
     let Q := p.length + 1
     let W := 2 * T + x.length + m + 2
@@ -1097,6 +1116,8 @@ theorem firstHardTable_primrec : Primrec₂ firstHardTable := by
 def switchedCollapseTrigger (n : Nat) : Bool :=
   (List.range (n + 1)).any fun d => PNP.ComputablePeanoProof.checkProofPeanoNat d 13
 
+/-- `switchedCollapseTrigger n = true` iff some `d ≤ n` is a valid `Peano`
+proof code of `⌜⊥⌝`. -/
 theorem switchedCollapseTrigger_iff (n : Nat) :
     switchedCollapseTrigger n = true ↔
       ∃ d ≤ n, FFL.FirstOrder.Arithmetic.Bootstrapping.Proof
@@ -1108,6 +1129,7 @@ theorem switchedCollapseTrigger_iff (n : Nat) :
     PNP.ComputablePeanoProof.checkProofPeanoNat_thirteen_iff,
     PNP.FiniteObstruction.badCode, PNP.ComputablePeanoProof.quote_falsum_eq_thirteen]
 
+/-- `switchedCollapseTrigger` is primitive recursive. -/
 theorem switchedCollapseTrigger_primrec : Primrec switchedCollapseTrigger := by
   classical
   have hrel : PrimrecRel (fun _n d : Nat =>
@@ -1128,6 +1150,7 @@ def switchedHardTable (n S : Nat) : Word :=
   if switchedCollapseTrigger n then List.replicate (2 ^ n) false
   else ConstructiveKarpLipton.firstHardTable n S
 
+/-- `switchedHardTable` is primitive recursive in `(n, S)`. -/
 theorem switchedHardTable_primrec : Primrec₂ switchedHardTable :=
   (Primrec.cond (switchedCollapseTrigger_primrec.comp Primrec.fst)
     (list_replicate_primrec (twoPow_primrec.comp Primrec.fst) (Primrec.const false))
@@ -1138,11 +1161,13 @@ theorem switchedHardTable_primrec : Primrec₂ switchedHardTable :=
 def constFalseCircuit (n : Nat) : OracleCircuit.Circuit :=
   ⟨n, [.falsum], 0⟩
 
+/-- `constFalseCircuit n` is well-formed for every `n`. -/
 theorem constFalseCircuit_wellFormed (n : Nat) : (constFalseCircuit n).WellFormed := by
   refine ⟨by simp only [constFalseCircuit, List.length_singleton, Nat.zero_lt_one], fun i => ?_⟩
   have hi : i.val = 0 := Nat.lt_one_iff.mp i.isLt
   simp only [constFalseCircuit, List.getElem_cons_zero, hi]; rfl
 
+/-- The encoded bit-size of `constFalseCircuit n` is exactly `n + 7`. -/
 theorem constFalseCircuit_encode_length (n : Nat) :
     (OracleCircuit.encode (constFalseCircuit n)).length = n + 7 := by
   simp only [constFalseCircuit, OracleCircuit.encode, OracleCircuit.encodeGates,
@@ -1156,6 +1181,7 @@ private theorem lookup_replicate_false : ∀ (m k : Nat),
   | _ + 1, 0 => rfl
   | m + 1, k + 1 => lookup_replicate_false m k
 
+/-- `constFalseCircuit n` computes the all-`false` truth table on `{0,1}^n`. -/
 theorem constFalseCircuit_computesSlice (n : Nat) :
     ComputesSlice (constFalseCircuit n) (evalTable n (List.replicate (2 ^ n) false)) n := by
   refine ⟨constFalseCircuit_wellFormed n, rfl, fun z hz => ?_⟩
@@ -1252,6 +1278,8 @@ noncomputable def switchedGuardBlueprintSentence : ArithmeticSentence :=
 noncomputable def switchedNonCollapsePiSentence : ArithmeticSentence :=
   “∀ n, ¬∃ d ≤ n, !(proof Peano).pi d !!(⌜(⊥ : ArithmeticSentence)⌝)”
 
+/-- `Peano` proves that `switchedGuardASTSentence` is equivalent to
+`Peano.consistent.val`. -/
 theorem pa_switchedGuardAST_iff_consistent :
     Peano ⊢ switchedGuardASTSentence 🡘 Peano.consistent.val := by
   apply complete.{0} Peano _; intro V _ _
@@ -1259,6 +1287,8 @@ theorem pa_switchedGuardAST_iff_consistent :
     Theory.Consistent, Provable]
   exact ⟨fun h d hd => h d d (le_refl d) hd, fun h _ d _ hd => h d hd⟩
 
+/-- `Peano` proves that `switchedGuardBlueprintSentence` is equivalent to
+`Peano.consistent.val`. -/
 theorem pa_switchedGuardBlueprint_iff_consistent :
     Peano ⊢ switchedGuardBlueprintSentence 🡘 Peano.consistent.val := by
   apply complete.{0} Peano _; intro V _ _
@@ -1271,6 +1301,8 @@ theorem pa_switchedGuardBlueprint_iff_consistent :
       h d d (le_refl d) ((PNP.PrimitiveProofPredicate.checkProofBlueprint_eval_iff_proof d 13).mpr (hq ▸ hd)),
     fun h _ d _ hbp => h d (hq ▸ (PNP.PrimitiveProofPredicate.checkProofBlueprint_eval_iff_proof d 13).mp hbp)⟩
 
+/-- `Peano` proves that `switchedNonCollapsePiSentence` is equivalent to
+`Peano.consistent.val`. -/
 theorem pa_switchedNonCollapse_iff_consistent :
     Peano ⊢ switchedNonCollapsePiSentence 🡘 Peano.consistent.val := by
   apply complete.{0} Peano _; intro V _ _

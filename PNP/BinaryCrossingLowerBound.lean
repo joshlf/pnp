@@ -3,7 +3,8 @@ import PNP.SATCertificate
 /-!
 # Physical 1-Tape Crossing-Sequence Lower Bounds on `PNP.BinaryMachine`
 
-Level-1 Possibility Tree Node `C1`:
+Establishes unconditional time lower bounds for the 1-tape Turing machine model
+`PNP.BinaryMachine` using prefix locality and Hennie–Rabin–Scott crossing sequences:
 1. Prefix-locality of `BinaryMachine` (`evaluate_eq_of_take_eq`) and unconditional
    refutation of `k = 0` constant-time `satWord` (`not_constant_time_satWord`).
 2. Physical 2-mode crossing-sequence decomposition and Hennie–Rabin–Scott
@@ -27,6 +28,7 @@ open PNP.SATCertificate (unary unary_length parseUnary parseUnary_append
   encodeBody encodeFormula decodeBody decodeFormula satWord satWord_encodeFormula
   satWord_encodeFormula_iff InP)
 
+/-- Binary input word type `List Bool`. -/
 abbrev Word := List Bool
 
 private theorem evaluate_mono_local {p : Program} {x : Word} {t₁ t₂ : Nat} {b : Bool}
@@ -58,6 +60,7 @@ private theorem list_headD_eq_of_take_succ_eq {α : Type} {l₁ l₂ : List α} 
           simp only [List.take_succ_cons, List.cons.injEq] at h
           exact ⟨h.1 ▸ rfl, h.2⟩
 
+/-- One tape action preserves agreement on the left tape, head cell, and first `k` cells strictly to the right. -/
 theorem action_agreeRight {op k : Nat} {t₁ t₂ : TapeData}
     (hl : t₁.1 = t₂.1) (hc : t₁.2.1 = t₂.2.1)
     (hr : t₁.2.2.take (k + 1) = t₂.2.2.take (k + 1)) :
@@ -85,6 +88,7 @@ theorem action_agreeRight {op k : Nat} {t₁ t₂ : TapeData}
   | 5 => exact Or.inr ⟨write (some true) t₁, write (some true) t₂, rfl, rfl, hl, rfl, hrk⟩
   | 0 | _ + 6 => exact Or.inl ⟨rfl, rfl⟩
 
+/-- One machine step preserves right-agreement while decrementing the lookahead horizon from `k + 1` to `k`. -/
 theorem step_agreeRight (p : Program) {k : Nat} {c₁ c₂ : Config}
     (h : ConfigAgreeRight (k + 1) c₁ c₂) :
     (step p c₁ = none ∧ step p c₂ = none) ∨
@@ -106,6 +110,7 @@ theorem step_agreeRight (p : Program) {k : Nat} {c₁ c₂ : Config}
       else
         exact Or.inl ⟨by simp only [hlt, ↓reduceIte], by simp only [hlt, ↓reduceIte]⟩
 
+/-- Running `p` for `fuel` steps from `fuel`-right-agreeing configurations preserves agreement at the head. -/
 theorem boundedRun_agreeRight_zero (p : Program) :
     ∀ (fuel : Nat) {c₁ c₂ : Config},
       ConfigAgreeRight fuel c₁ c₂ →
@@ -121,6 +126,7 @@ theorem boundedRun_agreeRight_zero (p : Program) :
       · simp only [hn₁, hn₂]; exact ⟨h.1, h.2.1, h.2.2.1, rfl⟩
       · simp only [hs₁, hs₂]; exact boundedRun_agreeRight_zero p n hc'
 
+/-- Initial configurations for inputs agreeing on their first `T + 1` bits satisfy `ConfigAgreeRight T`. -/
 theorem initial_agreeRight {x₁ x₂ : Word} {T : Nat}
     (h : x₁.take (T + 1) = x₂.take (T + 1)) :
     ConfigAgreeRight T (initial x₁) (initial x₂) := by
@@ -143,6 +149,7 @@ def iterNeg : Nat → Formula 0 → Formula 0
   | 0, g => g
   | k + 1, g => .neg (iterNeg k g)
 
+/-- Evaluating `iterNeg k g` flips the truth value of `g` according to the parity of `k`. -/
 @[simp] theorem eval_iterNeg (k : Nat) (g : Formula 0) (env : Assignment 0) :
     (iterNeg k g).eval env = ((k % 2 == 1) != g.eval env) := by
   induction k with
@@ -153,6 +160,7 @@ def iterNeg : Nat → Formula 0 → Formula 0
       rw [hmod]
       rcases Nat.mod_two_eq_zero_or_one k with hk | hk <;> rw [hk] <;> cases g.eval env <;> rfl
 
+/-- Encoding `iterNeg k g` prepends `k` copies of the negation opcode `[false, true]` to `encodeBody g`. -/
 theorem encodeBody_iterNeg (k : Nat) (g : Formula 0) :
     encodeBody (iterNeg k g) = (List.replicate k [false, true]).flatten ++ encodeBody g := by
   induction k with
@@ -217,6 +225,7 @@ inductive LeftStepOut where
   | stay (lv' : LeftLocal)
   | cross (q' : Nat) (leftPrefix' : List Symbol)
 
+/-- Execute one local transition on the left side of the cut, classifying halt, stay, or rightward crossing. -/
 def stepLeftLocal (p : Program) (lv : LeftLocal) : LeftStepOut :=
   match lookup p lv.1 lv.2.2.1 with
   | none => .halt
@@ -243,6 +252,7 @@ inductive RightStepOut where
   | stay (rv' : RightLocal)
   | cross (q' : Nat) (rightSuffix' : List Symbol)
 
+/-- Execute one local transition on the right side of the cut, classifying halt, stay, or leftward crossing. -/
 def stepRightLocal (p : Program) (rv : RightLocal) : RightStepOut :=
   match lookup p rv.1 rv.2.2.1 with
   | none => .halt
@@ -263,6 +273,7 @@ def stepRightLocal (p : Program) (rv : RightLocal) : RightStepOut :=
         else .halt
       else .halt
 
+/-- Soundness of `stepLeftLocal` against full `BinaryMachine.step` for any right-of-cut suffix `rs`. -/
 theorem stepLeftLocal_spec (p : Program) (lv : LeftLocal) (rs : List Symbol) :
     match stepLeftLocal p lv with
     | .halt => step p (embedLeft lv rs) = none
@@ -289,6 +300,7 @@ theorem stepLeftLocal_spec (p : Program) (lv : LeftLocal) (rs : List Symbol) :
       else
         simp only [hlt, ↓reduceIte]
 
+/-- Soundness of `stepRightLocal` against full `BinaryMachine.step` for any non-empty left-of-cut prefix `lp`. -/
 theorem stepRightLocal_spec (p : Program) {lp : List Symbol} (hlp : lp ≠ []) (rv : RightLocal) :
     match stepRightLocal p rv with
     | .halt => step p (embedRight lp rv) = none
@@ -325,6 +337,7 @@ inductive LeftPhaseResult where
   | halted (lvFinal : LeftLocal) (steps : Nat)
   | outOfFuel
 
+/-- Run `p` locally on the left side of the cut for up to `fuel` steps until halting or crossing rightward. -/
 def runLeftPhase (p : Program) (fuel : Nat) (lv : LeftLocal) : LeftPhaseResult :=
   match stepLeftLocal p lv with
   | .halt => .halted lv 0
@@ -341,11 +354,13 @@ def runLeftPhase (p : Program) (fuel : Nat) (lv : LeftLocal) : LeftPhaseResult :
           | .halted lvF t => .halted lvF (t + 1)
           | .outOfFuel => .outOfFuel
 
+/-- Result of running right-of-cut transitions until halting, crossing leftward, or exhausting step budget `fuel`. -/
 inductive RightPhaseResult where
   | crossed (q' : Nat) (rightSuffix' : List Symbol) (steps : Nat)
   | halted (rvFinal : RightLocal) (steps : Nat)
   | outOfFuel
 
+/-- Run `p` locally on the right side of the cut for up to `fuel` steps until halting or crossing leftward. -/
 def runRightPhase (p : Program) (fuel : Nat) (rv : RightLocal) : RightPhaseResult :=
   match stepRightLocal p rv with
   | .halt => .halted rv 0
@@ -370,6 +385,7 @@ private theorem not_haltsIn_zero_of_step_some {C : Type} {f : PNP.ClockedSearch.
   cases he
   rw [hs] at hnone; cases hnone
 
+/-- Every `crossed` or `halted` result of `runLeftPhase` corresponds to an exact `Executes` run of `step p` independent of `rs`. -/
 theorem runLeftPhase_sound (p : Program) :
     ∀ (fuel : Nat) (lv : LeftLocal) (rs : List Symbol),
       match runLeftPhase p fuel lv with
@@ -411,6 +427,7 @@ theorem runLeftPhase_sound (p : Program) :
                 rw [hspec] at hs1
                 exact hsub _ (Nat.le_of_succ_le_succ ht) ⟨cf, Option.some.inj hs1 ▸ he1, hcf⟩
 
+/-- Every `crossed` or `halted` result of `runRightPhase` corresponds to an exact `Executes` run of `step p` independent of non-empty `lp`. -/
 theorem runRightPhase_sound (p : Program) :
     ∀ (fuel : Nat) {lp : List Symbol}, lp ≠ [] → ∀ (rv : RightLocal),
       match runRightPhase p fuel rv with
@@ -452,6 +469,7 @@ theorem runRightPhase_sound (p : Program) :
                 rw [hspec] at hs1
                 exact hsub _ (Nat.le_of_succ_le_succ ht) ⟨cf, Option.some.inj hs1 ▸ he1, hcf⟩
 
+/-- Transitivity of `ClockedSearch.Executes`: composing `t₁`-step and `t₂`-step derivations yields a `(t₁ + t₂)`-step derivation. -/
 theorem executes_trans {C : Type} {f : PNP.ClockedSearch.Step C} {a b c : C} {t₁ t₂ : Nat}
     (h₁ : PNP.ClockedSearch.Executes f a t₁ b) (h₂ : PNP.ClockedSearch.Executes f b t₂ c) :
     PNP.ClockedSearch.Executes f a (t₁ + t₂) c := by
@@ -474,9 +492,11 @@ theorem executes_drop_prefix {C : Type} {stepFn : PNP.ClockedSearch.Step C}
           rw [hs] at hs'
           exact ih (Option.some.inj hs' ▸ hrest)
 
+/-- Halting output of a left-of-cut configuration is independent of the tape suffix to the right of the cut. -/
 theorem haltOutput_embedLeft (p : Program) (lv : LeftLocal) (rs₁ rs₂ : List Symbol) :
     haltOutput p (embedLeft lv rs₁) = haltOutput p (embedLeft lv rs₂) := rfl
 
+/-- Halting output of a right-of-cut configuration is independent of the tape prefix to the left of the cut. -/
 theorem haltOutput_embedRight (p : Program) (lp₁ lp₂ : List Symbol) (rv : RightLocal) :
     haltOutput p (embedRight lp₁ rv) = haltOutput p (embedRight lp₂ rv) := rfl
 
@@ -484,6 +504,7 @@ theorem haltOutput_embedRight (p : Program) (lp₁ lp₂ : List Symbol) (rv : Ri
 def initialLeftLocal (u : Word) : LeftLocal :=
   (0, [], (u.map some).head?.getD none, (u.map some).tail)
 
+/-- For non-empty `u`, `initial (u ++ v)` decomposes into `initialLeftLocal u` embedded with `v.map some`. -/
 theorem initial_append_eq_embedLeft {u v : Word} (hu : u ≠ []) :
     initial (u ++ v) = embedLeft (initialLeftLocal u) (v.map some) := by
   cases u with
@@ -550,6 +571,7 @@ private theorem steps_le_halt {C : Type} {f : PNP.ClockedSearch.Step C} {a b c :
   | refl => omega
   | next hs' _ => rw [hc] at hs'; cases hs'
 
+/-- Completeness of `runSplitFromLeft`: any halting run within `fuel < rounds` steps produces a `CrossingSummary` and final configuration. -/
 theorem runSplitFromLeft_complete (p : Program) :
     ∀ (rounds fuel : Nat) (lv : LeftLocal) (rs : List Symbol),
       fuel < rounds →
@@ -760,6 +782,7 @@ def traceBoundaries (p : Program) : Nat → Int → Config → List (Int × Nat)
                   traceBoundaries p fuel pos (ins.1, t')
           else []
 
+/-- A `fuel`-step boundary trace records at most `fuel` crossing events. -/
 theorem traceBoundaries_length_le (p : Program) :
     ∀ (fuel : Nat) (pos : Int) (c : Config),
       (traceBoundaries p fuel pos c).length ≤ fuel
@@ -951,6 +974,7 @@ private theorem traceBoundaries_embedRight_eq_filter_phase (p : Program) :
           · rw [hEq, ih']
           · rw [hEq, ih']
 
+/-- The crossing states recorded by `runSplitFromLeft` match the states emitted at boundary `B` in `traceBoundaries`. -/
 theorem runSplitFromLeft_states_eq_traceBoundaries (p : Program) :
     ∀ (rounds fuel B : Nat) (pos : Int) (lv : LeftLocal) (rs : List Symbol)
       (sum : CrossingSummary) (cfg : Config),
@@ -987,6 +1011,7 @@ theorem runSplitFromLeft_states_eq_traceBoundaries (p : Program) :
           (by simp only [List.length_nil, Int.ofNat_zero, Int.add_zero, Int.sub_add_cancel]) hRec
         simp only [hLf, hRf, List.map_cons, ih']
 
+/-- Any halting `evaluate p (u ++ v) fuel = some b` with `u ≠ []` admits a matching `runSplitFromLeft` crossing summary at cut `u.length`. -/
 theorem initial_split_summary (p : Program) (u v : Word) (hu : u ≠ []) (fuel : Nat) {b : Bool}
     (heval : evaluate p (u ++ v) fuel = some b) :
     ∃ sum cfg,
@@ -1120,11 +1145,13 @@ def wordsOfLen : Nat → List Word
   | 0 => [[]]
   | m + 1 => (wordsOfLen m).map (false :: ·) ++ (wordsOfLen m).map (true :: ·)
 
+/-- Number of binary words of length `m` in `wordsOfLen m` is `2 ^ m`. -/
 theorem wordsOfLen_length (m : Nat) : (wordsOfLen m).length = 2 ^ m := by
   induction m with
   | zero => rfl
   | succ m ih => simp only [wordsOfLen, List.length_append, List.length_map, ih, Nat.pow_succ, Nat.mul_two]
 
+/-- Membership in `wordsOfLen m` characterizes binary words of length `m`. -/
 theorem mem_wordsOfLen_iff (m : Nat) (w : Word) : w ∈ wordsOfLen m ↔ w.length = m := by
   induction m generalizing w with
   | zero =>
@@ -1147,6 +1174,7 @@ theorem mem_wordsOfLen_iff (m : Nat) (w : Word) : w ∈ wordsOfLen m ↔ w.lengt
           · simp only [Bool.false_eq_true, false_and, and_false, exists_false, false_or,
               true_and, exists_eq_right, ih]
 
+/-- The enumeration `wordsOfLen m` has no duplicate words. -/
 theorem wordsOfLen_nodup (m : Nat) : (wordsOfLen m).Nodup := by
   induction m with
   | zero => decide
@@ -1163,6 +1191,7 @@ def boundedLists (Q : Nat) : Nat → List (List Nat)
   | 0 => [[]]
   | K + 1 => [] :: ((List.range Q).flatMap fun q => (boundedLists Q K).map (q :: ·))
 
+/-- Upper bound `(Q + 1) ^ K` on the number of lists of length `≤ K` with entries `< Q`. -/
 theorem boundedLists_length_le (Q K : Nat) : (boundedLists Q K).length ≤ (Q + 1) ^ K := by
   induction K with
   | zero => simp only [boundedLists, List.length_singleton, Nat.pow_zero, Nat.le_refl]
@@ -1178,6 +1207,7 @@ theorem boundedLists_length_le (Q K : Nat) : (boundedLists Q K).length ≤ (Q + 
       rw [Nat.pow_succ, Nat.mul_add, Nat.mul_one, Nat.mul_comm ((Q + 1) ^ K) Q]
       omega
 
+/-- Completeness of `boundedLists Q K`: every list of length `≤ K` with entries `< Q` appears in it. -/
 theorem mem_boundedLists {Q K : Nat} :
     ∀ {cs : List Nat}, cs.length ≤ K → (∀ q ∈ cs, q < Q) → cs ∈ boundedLists Q K := by
   induction K with
@@ -1202,6 +1232,7 @@ def allCrossingKeys (W Q K : Nat) : List (Nat × Bool × List Nat) :=
     ([false, true] : List Bool).flatMap fun b =>
       (boundedLists Q K).map fun cs => (k, b, cs)
 
+/-- Upper bound `2 * W * (Q + 1) ^ K` on the number of crossing keys in `allCrossingKeys W Q K`. -/
 theorem allCrossingKeys_length_le (W Q K : Nat) :
     (allCrossingKeys W Q K).length ≤ 2 * W * (Q + 1) ^ K := by
   unfold allCrossingKeys
@@ -1214,6 +1245,7 @@ theorem allCrossingKeys_length_le (W Q K : Nat) :
   rw [hsum, ← Nat.mul_assoc, Nat.mul_comm W 2]
   exact Nat.mul_le_mul_left _ (boundedLists_length_le Q K)
 
+/-- Completeness of `allCrossingKeys W Q K` for every valid crossing triple `(k, b, cs)`. -/
 theorem mem_allCrossingKeys {W Q K k : Nat} {b : Bool} {cs : List Nat}
     (hk : k < W) (hlen : cs.length ≤ K) (hq : ∀ q ∈ cs, q < Q) :
     (k, b, cs) ∈ allCrossingKeys W Q K := by
@@ -1507,6 +1539,7 @@ def blockEqWord (xs : Word) : Bool :=
   | some (m, rest) =>
       decide (2 * m ≤ rest.length) && decide (rest.take m = rest.drop (rest.length - m))
 
+/-- On structured block-equality inputs `unary m ++ a ++ 0^L ++ b`, `blockEqWord` returns `decide (a = b)`. -/
 theorem blockEqWord_echo {m L : Nat} {a b : Word} (ha : a.length = m) (hb : b.length = m) :
     blockEqWord (unary m ++ a ++ List.replicate L false ++ b) = decide (a = b) := by
   have hparse : parseUnary (unary m ++ a ++ List.replicate L false ++ b) =
@@ -1584,10 +1617,12 @@ theorem not_linear_time_blockEqWord :
 def litFormula {m : Nat} (i : Fin m) (bit : Bool) : Formula m :=
   if bit then .conj (.neg .falsum) (.var i) else .neg (.neg (.neg (.var i)))
 
+/-- `litFormula i bit` evaluates to `true` iff `env i == bit`. -/
 @[simp] theorem eval_litFormula {m : Nat} (i : Fin m) (bit : Bool) (env : Assignment m) :
     (litFormula i bit).eval env = (env i == bit) := by
   cases bit <;> simp only [litFormula, ↓reduceIte, Bool.false_eq_true, Formula.eval] <;> cases env i <;> rfl
 
+/-- Encoded bit-length of `litFormula i bit` is `10 + i.val`, independent of `bit`. -/
 theorem encodeBody_litFormula_length {m : Nat} (i : Fin m) (bit : Bool) :
     (encodeBody (litFormula i bit)).length = 10 + i.val := by
   cases bit <;>
@@ -1598,6 +1633,7 @@ theorem encodeBody_litFormula_length {m : Nat} (i : Fin m) (bit : Bool) :
 def assignBlock (m : Nat) (a : Word) : Formula m :=
   (List.finRange m).foldr (fun i acc => .conj (litFormula i (a[i.val]?.getD false)) acc) (.neg .falsum)
 
+/-- `assignBlock m a` evaluates to `true` iff `env` agrees with every bit of `a` across `Fin m`. -/
 theorem eval_assignBlock_iff (m : Nat) (a : Word) (env : Assignment m) :
     (assignBlock m a).eval env = true ↔ ∀ i : Fin m, env i = a[i.val]?.getD false := by
   unfold assignBlock
@@ -1618,6 +1654,7 @@ theorem eval_assignBlock_iff (m : Nat) (a : Word) (env : Assignment m) :
 def assignBlockLen (m : Nat) : Nat :=
   (encodeBody ((List.finRange m).foldr (fun i acc => .conj (litFormula i false) acc) (.neg .falsum))).length
 
+/-- Encoded bit-length of `assignBlock m a` equals `assignBlockLen m`, independent of `a`. -/
 theorem encodeBody_assignBlock_length (m : Nat) (a : Word) :
     (encodeBody (assignBlock m a)).length = assignBlockLen m := by
   unfold assignBlockLen assignBlock
@@ -1632,6 +1669,7 @@ theorem encodeBody_assignBlock_length (m : Nat) (a : Word) :
       simp only [List.foldr_cons, encodeBody, List.length_append, List.length_cons, List.length_nil,
         encodeBody_litFormula_length, ih]
 
+/-- Quadratic upper bound `assignBlockLen m ≤ m * (m + 12) + 4`. -/
 theorem assignBlockLen_le (m : Nat) : assignBlockLen m ≤ m * (m + 12) + 4 := by
   unfold assignBlockLen
   suffices h : ∀ (is : List (Fin m)),
@@ -1652,12 +1690,14 @@ def spacerFormula {m : Nat} : Nat → Formula m
   | 0 => .neg .falsum
   | L + 1 => .conj (.neg .falsum) (spacerFormula L)
 
+/-- `spacerFormula L` is a tautology under every variable assignment. -/
 @[simp] theorem eval_spacerFormula {m : Nat} (L : Nat) (env : Assignment m) :
     (spacerFormula L).eval env = true := by
   induction L with
   | zero => rfl
   | succ _ ih => simp only [spacerFormula, Formula.eval, ih, Bool.not_false, Bool.true_and]
 
+/-- Encoded bit-length of `spacerFormula L` is `6 * L + 4`. -/
 theorem encodeBody_spacerFormula_length {m : Nat} (L : Nat) :
     (encodeBody (spacerFormula (m := m) L)).length = 6 * L + 4 := by
   induction L with
@@ -1670,12 +1710,15 @@ theorem encodeBody_spacerFormula_length {m : Nat} (L : Nat) :
 def echoFormula (m L : Nat) (a b : Word) : Formula m :=
   .conj (.conj (assignBlock m a) (spacerFormula L)) (assignBlock m b)
 
+/-- Left segment of the encoded echo formula: unary variable count, conjunction header, and `assignBlock m a`. -/
 def echoLeftWord (m : Nat) (a : Word) : Word :=
   unary m ++ [true, false, true, false] ++ encodeBody (assignBlock m a)
 
+/-- Middle spacer segment of the encoded echo formula (`spacerFormula L` encoded as bits). -/
 def echoSpacerWord (L : Nat) : Word :=
   encodeBody (spacerFormula (m := 0) L)
 
+/-- Right segment of the encoded echo formula: `assignBlock m b` encoded as bits. -/
 def echoRightWord (m : Nat) (b : Word) : Word :=
   encodeBody (assignBlock m b)
 
@@ -1685,23 +1728,28 @@ private theorem encodeBody_spacerFormula_eq {m : Nat} (L : Nat) :
   | zero => rfl
   | succ _ ih => simp only [spacerFormula, encodeBody, ih]
 
+/-- Exact concatenation decomposition of `encodeFormula (echoFormula m L a b)` into left, spacer, and right words. -/
 theorem encodeFormula_echoFormula (m L : Nat) (a b : Word) :
     encodeFormula (echoFormula m L a b) = echoLeftWord m a ++ echoSpacerWord L ++ echoRightWord m b := by
   simp only [encodeFormula, echoFormula, encodeBody, echoLeftWord, echoSpacerWord, echoRightWord,
     encodeBody_spacerFormula_eq, List.append_assoc]
   rfl
 
+/-- Exact bit-length of `echoLeftWord m a`, independent of `a`. -/
 theorem echoLeftWord_length (m : Nat) (a : Word) :
     (echoLeftWord m a).length = m + 5 + assignBlockLen m := by
   simp only [echoLeftWord, List.length_append, unary_length, List.length_cons, List.length_nil,
     encodeBody_assignBlock_length]
 
+/-- Exact bit-length of `echoSpacerWord L`. -/
 theorem echoSpacerWord_length (L : Nat) : (echoSpacerWord L).length = 6 * L + 4 :=
   encodeBody_spacerFormula_length (m := 0) L
 
+/-- Exact bit-length of `echoRightWord m b`, independent of `b`. -/
 theorem echoRightWord_length (m : Nat) (b : Word) : (echoRightWord m b).length = assignBlockLen m :=
   encodeBody_assignBlock_length m b
 
+/-- Explicit quadratic-plus-linear upper bound on the encoded bit-length of `echoFormula m L a b`. -/
 theorem echoFormula_length_le (m L : Nat) (a b : Word) :
     (encodeFormula (echoFormula m L a b)).length ≤ 2 * m ^ 2 + 25 * m + 17 + 6 * L := by
   rw [encodeFormula_echoFormula, List.length_append, List.length_append,
@@ -1711,6 +1759,7 @@ theorem echoFormula_length_le (m L : Nat) (a b : Word) :
     rw [Nat.mul_add, Nat.pow_two, Nat.mul_comm m 12]
   omega
 
+/-- On length-`m` blocks `a, b`, `satWord` accepts `encodeFormula (echoFormula m L a b)` iff `a = b`. -/
 theorem satWord_echoFormula_eq {m L : Nat} {a b : Word} (ha : a.length = m) (hb : b.length = m) :
     satWord (encodeFormula (echoFormula m L a b)) = decide (a = b) := by
   apply Bool.eq_iff_iff.mpr
@@ -1817,7 +1866,7 @@ theorem not_nlogn_time_satWord :
   exact hxNe (evaluate_mono_local hFuelLe (hp x))
 
 /-- Unconditional refutation of linear-time (`k = 1`) decidability of `satWord` on
-`PNP.BinaryMachine` (Theorem `C1.4`). -/
+`PNP.BinaryMachine`. -/
 theorem not_linear_time_satWord :
     ¬∃ (p : Program) (c : Nat),
       ∀ x : Word, evaluate p x (c * (x.length + 1) ^ 1) = some (satWord x) := by

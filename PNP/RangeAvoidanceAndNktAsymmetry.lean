@@ -4,19 +4,21 @@ import PNP.ParallelKtAndWeakProofBarrier
 import PNP.AC0ParityLowerBound
 
 /-!
-# Phase 3 Level 13 (`L13`): Range Avoidance, `nKt` Asymmetry, and Top-Down `AC^0`
+# Range Avoidance (`AVOID`), Nondeterministic Levin Complexity `nKt` Asymmetry, and Top-Down `AC^0`
 
-Unifies Chokepoints 1, 2B, and 3 across three self-contained parts:
-- `L13a`: Explicit Range Avoidance (`AVOID`), constructive pigeonhole totality
-  (`avoid_always_has_solution`), Korten (2021) universal truth-table stretching
-  generators (`avoid_solver_implies_explicit_hard_truth_table`), and the Li–Tell
-  (`ECCC TR26-233` Rev #1) Time–Space–Alternation Plasticity bridge
+Formalizes three self-contained developments in explicit circuit lower bounds, meta-complexity,
+and constant-depth circuit complexity strictly within `[propext, Quot.sound]`:
+- **Section 1 (Range Avoidance & Time–Space–Alternation Plasticity):** Explicit Range Avoidance
+  (`AVOID`), constructive pigeonhole totality (`avoid_always_has_solution`), Korten (2021) universal
+  truth-table stretching generators (`avoid_solver_implies_explicit_hard_truth_table`), and the
+  Li–Tell (`ECCC TR26-233` Rev #1) Time–Space–Alternation Plasticity bridge
   (`plasticity_time_to_space_alternation_tradeoff`, `avoid_hardness_vs_time_space_plasticity`).
-- `L13b`: Nondeterministic Levin complexity `nKt` and Symmetry-of-Information asymmetry
-  (Goldberg–Hu–Lu–Lyu–Oliveira `ECCC TR26-290`), extending `WindowCollapseAndMetaComplexity`
-  (`A5`–`A6`) and wiring to `ParallelKtAndWeakProofBarrier` (`K12a`).
-- `L13c`: Pure top-down `AC^0` Parity lower bounds (`ECCC TR26-221` / `HJP95` / `PPZ99`)
-  without Razborov–Smolensky `F_3` polynomials, contrast with `G8`, and unified synthesis.
+- **Section 2 (Nondeterministic Levin Complexity `nKt` & Symmetry-of-Information Asymmetry):**
+  Concrete `DetProg`-based `Kt` and `nKt` (Goldberg–Hu–Lu–Lyu–Oliveira `ECCC TR26-290`),
+  extending `WindowCollapseAndMetaComplexity` and wiring to `ParallelKtAndWeakProofBarrier`.
+- **Section 3 (Pure Top-Down `AC^0` Parity Lower Bounds):** Korten's top-down `AC^0` Parity lower
+  bounds (`ECCC TR26-221` / `HJP95` / `PPZ99`) via Pajor's lemma and `M`-limit mirror sets without
+  Razborov–Smolensky `F_3` polynomials, contrasted with `AC0ParityLowerBound`, plus unified synthesis.
 -/
 
 namespace PNP.RangeAvoidanceAndNktAsymmetry
@@ -24,11 +26,12 @@ namespace PNP.RangeAvoidanceAndNktAsymmetry
 open PNP
 
 /-!
-## Part 1 (`L13a`): Range Avoidance (`AVOID`), Korten Truth-Table Reduction, and Li–Tell Plasticity
+## Section 1: Range Avoidance (`AVOID`), Korten Truth-Table Reduction, and Li–Tell Plasticity
 -/
 
 section L13a
 
+/-- Binary input word type, aliasing `PNP.OracleCircuit.Word`. -/
 abbrev Word := PNP.OracleCircuit.Word
 
 /-- Pure (oracle-free) gate predicate on `PNP.OracleCircuit.Gate`. -/
@@ -65,6 +68,7 @@ def evalPureAt (gs : List PNP.OracleCircuit.Gate) (x : Word) (o : Nat) : Bool :=
 def evalMulti (G : MultiOutputCircuit) (x : Word) : Word :=
   G.outputs.map (evalPureAt G.gates x)
 
+/-- `evalMulti G x` has length `G.outputs.length`. -/
 @[simp] theorem evalMulti_length (G : MultiOutputCircuit) (x : Word) :
     (evalMulti G x).length = G.outputs.length := by
   simp [evalMulti]
@@ -82,6 +86,7 @@ def IsAvoidSolution (G : MultiOutputCircuit) (y : Word) : Prop :=
 def mappedRange (G : MultiOutputCircuit) : List Word :=
   (PNP.ConstructiveKarpLipton.wordsOfLen G.inLen).map (evalMulti G)
 
+/-- `mappedRange G` has length `2 ^ G.inLen`. -/
 @[simp] theorem mappedRange_length (G : MultiOutputCircuit) :
     (mappedRange G).length = 2 ^ G.inLen := by
   simp [mappedRange, PNP.ConstructiveKarpLipton.wordsOfLen_length]
@@ -152,6 +157,7 @@ private theorem nat_two_pow_lt_two_pow {a b : Nat} (h : a < b) : 2 ^ a < 2 ^ b :
   rw [Nat.pow_succ] at hle
   omega
 
+/-- For every stretching `MultiOutputCircuit`, `avoidSearch G` returns `some y` satisfying `IsAvoidSolution G y`. -/
 theorem avoidSearch_some_of_stretching (G : MultiOutputCircuit)
     (hStretch : IsStretchingGenerator G) :
     ∃ y : Word, avoidSearch G = some y ∧ IsAvoidSolution G y := by
@@ -206,6 +212,7 @@ theorem avoid_always_has_solution (G : MultiOutputCircuit)
 /-- Minimum bit width sufficient to encode integers `≤ n` (`n < 2 ^ bitWidth n`). -/
 def bitWidth (n : Nat) : Nat := Nat.log 2 n + 1
 
+/-- Every `i ≤ n` satisfies `i < 2 ^ bitWidth n`. -/
 theorem lt_two_pow_bitWidth (n i : Nat) (hi : i ≤ n) : i < 2 ^ bitWidth n := by
   unfold bitWidth
   exact Nat.lt_of_le_of_lt hi (Nat.lt_pow_succ_log_self (by decide : 1 < 2) n)
@@ -220,15 +227,18 @@ def genInLen (k s : Nat) : Nat := s * wGate k s + bitWidth (max k s)
 def encodeNatBits (w x : Nat) : Word :=
   (List.range w).map (fun b => Nat.testBit x b)
 
+/-- `encodeNatBits w x` has length `w`. -/
 @[simp] theorem encodeNatBits_length (w x : Nat) :
     (encodeNatBits w x).length = w := by
   simp [encodeNatBits]
 
+/-- Bit `b < w` of `encodeNatBits w x` equals `Nat.testBit x b`. -/
 theorem encodeNatBits_lookup (w x b : Nat) (hb : b < w) :
     PNP.OracleCircuit.lookup (encodeNatBits w x) b = Nat.testBit x b := by
   unfold PNP.OracleCircuit.lookup encodeNatBits
   simp [hb]
 
+/-- Two naturals `< 2 ^ w` are equal iff they agree on `Nat.testBit` at all bit positions `< w`. -/
 theorem testBit_eq_iff_lt_pow {w a b : Nat} (ha : a < 2 ^ w) (hb : b < 2 ^ w) :
     (∀ i < w, Nat.testBit a i = Nat.testBit b i) ↔ a = b := by
   constructor
@@ -249,15 +259,18 @@ theorem testBit_eq_iff_lt_pow {w a b : Nat} (ha : a < 2 ^ w) (hb : b < 2 ^ w) :
 def bitsMatch (w off val : Nat) (x : Word) : Bool :=
   (List.range w).all (fun b => PNP.OracleCircuit.lookup x (off + b) == Nat.testBit val b)
 
+/-- `bitsMatch 0` vacuously returns `true`. -/
 @[simp] theorem bitsMatch_zero (off val : Nat) (x : Word) :
     bitsMatch 0 off val x = true := rfl
 
+/-- Inductive step decomposing `bitsMatch (w + 1)` into `bitsMatch w` and the `w`-th bit comparison. -/
 theorem bitsMatch_succ (w off val : Nat) (x : Word) :
     bitsMatch (w + 1) off val x =
       (bitsMatch w off val x && (PNP.OracleCircuit.lookup x (off + w) == Nat.testBit val w)) := by
   unfold bitsMatch
   rw [List.range_succ, List.all_append, List.all_cons, List.all_nil, Bool.and_true]
 
+/-- `bitsMatch w off val x = true` iff input slice `[off .. off + w)` matches `Nat.testBit val`. -/
 theorem bitsMatch_eq_true_iff (w off val : Nat) (x : Word) :
     bitsMatch w off val x = true ↔ ∀ b < w, PNP.OracleCircuit.lookup x (off + b) = Nat.testBit val b := by
   unfold bitsMatch
@@ -268,6 +281,7 @@ theorem bitsMatch_eq_true_iff (w off val : Nat) (x : Word) :
   · intro h b hb
     exact beq_iff_eq.mpr (h b (List.mem_range.mp hb))
 
+/-- When `x[off .. off + w)` encodes `a < 2 ^ w` and `b < 2 ^ w`, `bitsMatch w off b x = decide (a = b)`. -/
 theorem bitsMatch_eq_decide {w off a b : Nat} {x : Word}
     (ha : a < 2 ^ w) (hb : b < 2 ^ w)
     (hx : ∀ i < w, PNP.OracleCircuit.lookup x (off + i) = Nat.testBit a i) :
@@ -380,30 +394,36 @@ private theorem lookup_evalGates_take_eq {gs : List PNP.OracleCircuit.Gate} {x :
 def Extends (gs gs' : List PNP.OracleCircuit.Gate) : Prop :=
   ∃ rest, gs' = gs ++ rest
 
+/-- Reflexivity of gate-list prefix extension `Extends`. -/
 theorem Extends.refl (gs : List PNP.OracleCircuit.Gate) : Extends gs gs :=
   ⟨[], by simp⟩
 
+/-- Transitivity of gate-list prefix extension `Extends`. -/
 theorem Extends.trans {gs₁ gs₂ gs₃ : List PNP.OracleCircuit.Gate}
     (h₁ : Extends gs₁ gs₂) (h₂ : Extends gs₂ gs₃) : Extends gs₁ gs₃ := by
   rcases h₁ with ⟨r₁, rfl⟩
   rcases h₂ with ⟨r₂, rfl⟩
   exact ⟨r₁ ++ r₂, List.append_assoc _ _ _⟩
 
+/-- Prefix extension never shrinks gate-list length. -/
 theorem Extends.length_le {gs gs' : List PNP.OracleCircuit.Gate}
     (h : Extends gs gs') : gs.length ≤ gs'.length := by
   rcases h with ⟨r, rfl⟩
   rw [List.length_append]
   exact Nat.le_add_right _ _
 
+/-- Prefix extension preserves `evalPureAt` at all pre-existing gate indices `i < gs.length`. -/
 theorem evalPureAt_extends {gs gs' : List PNP.OracleCircuit.Gate}
     (h : Extends gs gs') (x : Word) {i : Nat} (hi : i < gs.length) :
     evalPureAt gs' x i = evalPureAt gs x i := by
   rcases h with ⟨r, rfl⟩
   exact evalGates_append_eq_of_lt PNP.ConstructiveKarpLipton.emptyOracle x gs r hi
 
+/-- Acyclicity well-formedness invariant for a gate list relative to `inLen` inputs. -/
 def GatesWF (inLen : Nat) (gs : List PNP.OracleCircuit.Gate) : Prop :=
   ∀ i (hi : i < gs.length), PNP.OracleCircuit.Gate.valid inLen i gs[i] = true
 
+/-- Purity invariant asserting every gate in `gs` satisfies `isPureGate`. -/
 def GatesPure (gs : List PNP.OracleCircuit.Gate) : Prop :=
   ∀ g ∈ gs, isPureGate g = true
 
@@ -412,16 +432,19 @@ def emitGate (g : PNP.OracleCircuit.Gate) (gs : List PNP.OracleCircuit.Gate) :
     Nat × List PNP.OracleCircuit.Gate :=
   (gs.length, gs ++ [g])
 
+/-- `emitGate g gs` extends `gs`. -/
 theorem emitGate_extends (g : PNP.OracleCircuit.Gate) (gs : List PNP.OracleCircuit.Gate) :
     Extends gs (emitGate g gs).2 :=
   ⟨[g], rfl⟩
 
+/-- The gate index returned by `emitGate g gs` is in range of the extended gate list. -/
 theorem emitGate_idx_lt (g : PNP.OracleCircuit.Gate) (gs : List PNP.OracleCircuit.Gate) :
     (emitGate g gs).1 < (emitGate g gs).2.length := by
   dsimp only [emitGate]
   rw [List.length_append, List.length_singleton]
   exact Nat.lt_succ_self _
 
+/-- Appending a valid gate preserves `GatesWF`. -/
 theorem emitGate_wf {inLen : Nat} {g : PNP.OracleCircuit.Gate} {gs : List PNP.OracleCircuit.Gate}
     (hgs : GatesWF inLen gs) (hg : PNP.OracleCircuit.Gate.valid inLen gs.length g = true) :
     GatesWF inLen (emitGate g gs).2 := by
@@ -440,6 +463,7 @@ theorem emitGate_wf {inLen : Nat} {g : PNP.OracleCircuit.Gate} {gs : List PNP.Or
     rw [hget]
     exact hg
 
+/-- Appending a pure gate preserves `GatesPure`. -/
 theorem emitGate_pure {g : PNP.OracleCircuit.Gate} {gs : List PNP.OracleCircuit.Gate}
     (hgs : GatesPure gs) (hg : isPureGate g = true) :
     GatesPure (emitGate g gs).2 := by
@@ -449,27 +473,33 @@ theorem emitGate_pure {g : PNP.OracleCircuit.Gate} {gs : List PNP.OracleCircuit.
   · exact hgs u hu
   · exact hg
 
+/-- Evaluating the emitted gate index equals `g.eval` on the prior gate evaluations. -/
 theorem emitGate_eval (g : PNP.OracleCircuit.Gate) (gs : List PNP.OracleCircuit.Gate) (x : Word) :
     evalPureAt (emitGate g gs).2 x (emitGate g gs).1 =
       g.eval PNP.ConstructiveKarpLipton.emptyOracle x
         (PNP.OracleCircuit.evalGates PNP.ConstructiveKarpLipton.emptyOracle x gs []) :=
   evalGates_snoc_at PNP.ConstructiveKarpLipton.emptyOracle x gs g
 
+/-- Emit a constant Boolean gate (`.verum` or `.falsum`). -/
 def emitBool (b : Bool) : List PNP.OracleCircuit.Gate → Nat × List PNP.OracleCircuit.Gate :=
   emitGate (if b then .verum else .falsum)
 
+/-- Emit a unary negation gate `.neg a`. -/
 def emitNot (a : Nat) : List PNP.OracleCircuit.Gate → Nat × List PNP.OracleCircuit.Gate :=
   emitGate (.neg a)
 
+/-- Emit a binary conjunction gate `.conj a b`. -/
 def emitAnd (a b : Nat) : List PNP.OracleCircuit.Gate → Nat × List PNP.OracleCircuit.Gate :=
   emitGate (.conj a b)
 
+/-- Emit a binary disjunction gate `¬(¬a ∧ ¬b)` using `emitNot` and `emitAnd`. -/
 def emitOr (a b : Nat) (gs : List PNP.OracleCircuit.Gate) : Nat × List PNP.OracleCircuit.Gate :=
   let r1 := emitNot a gs
   let r2 := emitNot b r1.2
   let r3 := emitAnd r1.1 r2.1 r2.2
   emitNot r3.1 r3.2
 
+/-- Combined extension, well-formedness, purity, and evaluation specification for `emitBool`. -/
 theorem emitBool_spec (inLen : Nat) (b : Bool) (gs : List PNP.OracleCircuit.Gate)
     (hgs : GatesWF inLen gs) (hp : GatesPure gs) (x : Word) :
     Extends gs (emitBool b gs).2 ∧ (emitBool b gs).1 < (emitBool b gs).2.length ∧
@@ -480,6 +510,7 @@ theorem emitBool_spec (inLen : Nat) (b : Bool) (gs : List PNP.OracleCircuit.Gate
   rw [emitBool, emitGate_eval]
   cases b <;> rfl
 
+/-- Combined extension, well-formedness, purity, and evaluation specification for `emitNot`. -/
 theorem emitNot_spec {inLen a : Nat} {gs : List PNP.OracleCircuit.Gate}
     (ha : a < gs.length) (hgs : GatesWF inLen gs) (hp : GatesPure gs) (x : Word) :
     Extends gs (emitNot a gs).2 ∧ (emitNot a gs).1 < (emitNot a gs).2.length ∧
@@ -492,6 +523,7 @@ theorem emitNot_spec {inLen a : Nat} {gs : List PNP.OracleCircuit.Gate}
   rw [emitNot, emitGate_eval]
   rfl
 
+/-- Combined extension, well-formedness, purity, and evaluation specification for `emitAnd`. -/
 theorem emitAnd_spec {inLen a b : Nat} {gs : List PNP.OracleCircuit.Gate}
     (ha : a < gs.length) (hb : b < gs.length)
     (hgs : GatesWF inLen gs) (hp : GatesPure gs) (x : Word) :
@@ -506,6 +538,7 @@ theorem emitAnd_spec {inLen a b : Nat} {gs : List PNP.OracleCircuit.Gate}
   rw [emitAnd, emitGate_eval]
   rfl
 
+/-- Combined extension, well-formedness, purity, and evaluation specification for `emitOr`. -/
 theorem emitOr_spec {inLen a b : Nat} {gs : List PNP.OracleCircuit.Gate}
     (ha : a < gs.length) (hb : b < gs.length)
     (hgs : GatesWF inLen gs) (hp : GatesPure gs) (x : Word) :
@@ -532,6 +565,7 @@ def emitBitLit (bitPos : Nat) (expected : Bool) (gs : List PNP.OracleCircuit.Gat
   let r1 := emitGate (.input bitPos) gs
   if expected then r1 else emitNot r1.1 r1.2
 
+/-- Combined extension, well-formedness, purity, and evaluation specification for `emitBitLit`. -/
 theorem emitBitLit_spec {inLen bitPos : Nat} (hpos : bitPos < inLen)
     (expected : Bool) {gs : List PNP.OracleCircuit.Gate}
     (hgs : GatesWF inLen gs) (hp : GatesPure gs) (x : Word) :
@@ -570,6 +604,7 @@ def emitEqConst (off val : Nat) : Nat → List PNP.OracleCircuit.Gate →
       let r2 := emitBitLit (off + w) (Nat.testBit val w) r1.2
       emitAnd r1.1 r2.1 r2.2
 
+/-- Combined extension, well-formedness, purity, and evaluation specification for `emitEqConst`. -/
 theorem emitEqConst_spec {inLen off val w : Nat} (hbound : off + w ≤ inLen)
     {gs : List PNP.OracleCircuit.Gate} (hgs : GatesWF inLen gs) (hp : GatesPure gs) (x : Word) :
     Extends gs (emitEqConst off val w gs).2 ∧
@@ -603,6 +638,7 @@ def emitOrList : List Nat → List PNP.OracleCircuit.Gate → Nat × List PNP.Or
       let r1 := emitOrList rest gs
       emitOr a r1.1 r1.2
 
+/-- Combined extension, well-formedness, purity, and evaluation specification for `emitOrList`. -/
 theorem emitOrList_spec {inLen : Nat} {idxs : List Nat} {gs : List PNP.OracleCircuit.Gate}
     (hidxs : ∀ i ∈ idxs, i < gs.length)
     (hgs : GatesWF inLen gs) (hp : GatesPure gs) (x : Word) :
@@ -778,6 +814,7 @@ def universalTTGen (k s : Nat) : MultiOutputCircuit :=
   let built := emitAllWords k s (PNP.ConstructiveKarpLipton.wordsOfLen k) []
   ⟨genInLen k s, built.2, built.1⟩
 
+/-- Input length of `universalTTGen k s` equals `genInLen k s`. -/
 @[simp] theorem universalTTGen_inLen (k s : Nat) :
     (universalTTGen k s).inLen = genInLen k s := rfl
 
@@ -790,6 +827,7 @@ private theorem emitAllWords_length (k s : Nat) (ws : List Word)
       simp only [emitAllWords, List.length_cons]
       rw [ih]
 
+/-- Output length of `universalTTGen k s` equals `2 ^ k`. -/
 @[simp] theorem universalTTGen_outputs_length (k s : Nat) :
     (universalTTGen k s).outputs.length = 2 ^ k := by
   unfold universalTTGen
@@ -806,6 +844,7 @@ def encodeGateRecord (k s : Nat) (g : PNP.OracleCircuit.Gate) : Word :=
   | .conj a b => encodeNatBits 3 4 ++ encodeNatBits bw a ++ encodeNatBits bw b
   | .oracle _ => encodeNatBits 3 0 ++ encodeNatBits bw 0 ++ encodeNatBits bw 0
 
+/-- Encoded gate record `encodeGateRecord k s g` has fixed length `wGate k s`. -/
 @[simp] theorem encodeGateRecord_length (k s : Nat) (g : PNP.OracleCircuit.Gate) :
     (encodeGateRecord k s g).length = wGate k s := by
   have hlen : ∀ (bw t x y : Nat),
@@ -827,6 +866,7 @@ private theorem flatMap_encodeGateRecord_length (k s m : Nat)
       rw [List.range_succ, List.flatMap_append, List.flatMap_singleton, List.length_append,
         ih, encodeGateRecord_length, Nat.succ_mul]
 
+/-- Encoded circuit word `encodeCircuitWord k s C` has fixed length `genInLen k s`. -/
 @[simp] theorem encodeCircuitWord_length (k s : Nat) (C : PNP.OracleCircuit.Circuit) :
     (encodeCircuitWord k s C).length = genInLen k s := by
   unfold encodeCircuitWord genInLen
@@ -1409,6 +1449,7 @@ private theorem emitAllWords_spec (k s : Nat) (ws : List Word)
           s1.2.2.2.2 C hCp hCwf hCvar hCslen,
           sRest.2.2.2.2 C hCp hCwf hCvar hCslen]
 
+/-- `universalTTGen k s` is well-formed for all `k, s`. -/
 theorem universalTTGen_wellFormed (k s : Nat) :
     (universalTTGen k s).WellFormed := by
   have h0_wf : GatesWF (genInLen k s) [] := fun i hi => absurd hi (Nat.not_lt_zero _)
@@ -1416,6 +1457,7 @@ theorem universalTTGen_wellFormed (k s : Nat) :
   have sp := emitAllWords_spec k s (PNP.ConstructiveKarpLipton.wordsOfLen k) h0_wf h0_pure
   exact ⟨sp.2.2.1, sp.2.1⟩
 
+/-- `universalTTGen k s` is pure (oracle-free) for all `k, s`. -/
 theorem universalTTGen_isPure (k s : Nat) :
     (universalTTGen k s).IsPure := by
   have h0_wf : GatesWF (genInLen k s) [] := fun i hi => absurd hi (Nat.not_lt_zero _)
@@ -1603,7 +1645,7 @@ theorem avoid_hardness_vs_time_space_plasticity (k s : Nat)
         ⟨w, (PNP.ConstructiveKarpLipton.mem_wordsOfLen_iff (genInLen k s) w).mpr hw, heq⟩
     exact ⟨hAvoidY, (avoid_solver_implies_explicit_hard_truth_table k s y hAvoidY).2.2⟩
 
-/-- **Model-Sensitivity Guard (`PNP/AGENTS.md` + `C6`)**:
+/-- **Model-Sensitivity Guard:**
 `SATTimeSpaceTradeoff.barrierModel` collapses `SAT` to `DTIME[2] ∩ SPACE[0]`, establishing
 that unconditional `DTIME[t] ⊆ DSPACE[√t]` or time–space lower bounds cannot hold over arbitrary
 `TimeSpaceSystem`s without concrete block/waypoint hypotheses. -/
@@ -1614,7 +1656,7 @@ theorem plasticity_model_sensitivity_guard :
 end L13a
 
 /-!
-## Part 2 (`L13b`): Nondeterministic Levin Complexity `nKt` and Symmetry-of-Information Asymmetry
+## Section 2: Nondeterministic Levin Complexity `nKt` and Symmetry-of-Information Asymmetry
 -/
 
 section L13b
@@ -1624,6 +1666,7 @@ def encodeNatPFBits : Nat → Nat → Word
   | 0, _ => []
   | w + 1, n => decide (n % 2 = 1) :: encodeNatPFBits w (n / 2)
 
+/-- `encodeNatPFBits w n` has length `w`. -/
 @[simp] theorem encodeNatPFBits_length (w n : Nat) :
     (encodeNatPFBits w n).length = w := by
   induction w generalizing n with
@@ -1635,6 +1678,7 @@ def decodeNatBits : Word → Nat
   | [] => 0
   | b :: bs => (if b then 1 else 0) + 2 * decodeNatBits bs
 
+/-- `decodeNatBits (encodeNatPFBits w n) = n % 2 ^ w`. -/
 theorem decodeNatBits_encodeNatPFBits (w n : Nat) :
     decodeNatBits (encodeNatPFBits w n) = n % 2 ^ w := by
   induction w generalizing n with
@@ -1661,6 +1705,7 @@ theorem decodeNatBits_encodeNatPFBits (w n : Nat) :
 def encodeLenPF (n : Nat) : Word :=
   PNP.OracleCircuit.unary (bitWidth n) ++ encodeNatPFBits (bitWidth n) n
 
+/-- Bit length of `encodeLenPF n` is `2 * bitWidth n + 1`. -/
 @[simp] theorem encodeLenPF_length (n : Nat) :
     (encodeLenPF n).length = 2 * bitWidth n + 1 := by
   simp [encodeLenPF, PNP.OracleCircuit.unary_length, encodeNatPFBits_length]
@@ -1674,6 +1719,7 @@ def parseLenPF (xs : Word) : Option (Nat × Word) := do
   else
     none
 
+/-- Prefix-free round-trip identity `parseLenPF (encodeLenPF n ++ rest) = some (n, rest)`. -/
 @[simp] theorem parseLenPF_append (n : Nat) (rest : Word) :
     parseLenPF (encodeLenPF n ++ rest) = some (n, rest) := by
   unfold parseLenPF encodeLenPF
@@ -1695,6 +1741,7 @@ def parseLenPF (xs : Word) : Option (Nat × Word) := do
 def pairWord (x y : Word) : Word :=
   encodeLenPF x.length ++ x ++ y
 
+/-- Exact bit length of self-delimiting pair `pairWord x y`. -/
 @[simp] theorem pairWord_length (x y : Word) :
     (pairWord x y).length = x.length + y.length + 2 * bitWidth x.length + 1 := by
   simp [pairWord, encodeLenPF_length]
@@ -1708,6 +1755,7 @@ def parsePairWord (xs : Word) : Option (Word × Word) := do
   else
     none
 
+/-- Round-trip identity `parsePairWord (pairWord x y) = some (x, y)`. -/
 @[simp] theorem parsePairWord_pairWord (x y : Word) :
     parsePairWord (pairWord x y) = some (x, y) := by
   unfold parsePairWord pairWord
@@ -1720,6 +1768,7 @@ def parsePairWord (xs : Word) : Option (Word × Word) := do
   have hdrop : (x ++ y).drop x.length = y := List.drop_left' rfl
   simp only [hle, ↓reduceIte, htake, hdrop]
 
+/-- Injectivity of self-delimiting binary pairing `pairWord`. -/
 theorem pairWord_inj {x₁ y₁ x₂ y₂ : Word} (h : pairWord x₁ y₁ = pairWord x₂ y₂) :
     x₁ = x₂ ∧ y₁ = y₂ := by
   have hp := congrArg parsePairWord h
@@ -1729,6 +1778,7 @@ theorem pairWord_inj {x₁ y₁ x₂ y₂ : Word} (h : pairWord x₁ y₁ = pair
 /-- Encode a list of natural numbers using `encodeLenPF`. -/
 def encodeLenListPF (xs : List Nat) : Word := xs.flatMap encodeLenPF
 
+/-- Prefix-free parser decoding `n` natural numbers encoded via `encodeLenListPF`. -/
 def parseLenListPF : Nat → Word → Option (List Nat × Word)
   | 0, xs => some ([], xs)
   | n + 1, xs => do
@@ -1736,6 +1786,7 @@ def parseLenListPF : Nat → Word → Option (List Nat × Word)
       let (vs, rest) ← parseLenListPF n tail
       pure (v :: vs, rest)
 
+/-- Prefix-free round-trip identity for `parseLenListPF` on `encodeLenListPF`. -/
 @[simp] theorem parseLenListPF_append (xs : List Nat) (rest : Word) :
     parseLenListPF xs.length (encodeLenListPF xs ++ rest) = some (xs, rest) := by
   induction xs with
@@ -1759,6 +1810,7 @@ def encodeGatePF : PNP.OracleCircuit.Gate → Word
   | .conj i j => [true, false, false] ++ encodeLenPF i ++ encodeLenPF j
   | .oracle is => [true, false, true] ++ encodeLenPF is.length ++ encodeLenListPF is
 
+/-- Prefix-free parser for `OracleCircuit.Gate` inverse to `encodeGatePF`. -/
 def parseGatePF : Word → Option (PNP.OracleCircuit.Gate × Word)
   | false :: false :: false :: xs => some (.falsum, xs)
   | false :: false :: true :: xs => some (.verum, xs)
@@ -1774,6 +1826,7 @@ def parseGatePF : Word → Option (PNP.OracleCircuit.Gate × Word)
       pure (.oracle is, rest)
   | _ => none
 
+/-- Prefix-free round-trip identity for `parseGatePF` on `encodeGatePF`. -/
 @[simp] theorem parseGatePF_append (g : PNP.OracleCircuit.Gate) (rest : Word) :
     parseGatePF (encodeGatePF g ++ rest) = some (g, rest) := by
   cases g <;>
@@ -1781,8 +1834,10 @@ def parseGatePF : Word → Option (PNP.OracleCircuit.Gate × Word)
     unfold parseGatePF <;>
     simp only [Option.map, bind, Option.bind, parseLenPF_append, parseLenListPF_append, Option.pure_def]
 
+/-- Concatenate prefix-free encodings of all gates in `gs`. -/
 def encodeGatesPF (gs : List PNP.OracleCircuit.Gate) : Word := gs.flatMap encodeGatePF
 
+/-- Prefix-free parser decoding `n` gates encoded via `encodeGatesPF`. -/
 def parseGatesPF : Nat → Word → Option (List PNP.OracleCircuit.Gate × Word)
   | 0, xs => some ([], xs)
   | n + 1, xs => do
@@ -1790,6 +1845,7 @@ def parseGatesPF : Nat → Word → Option (List PNP.OracleCircuit.Gate × Word)
       let (gs, rest) ← parseGatesPF n tail
       pure (g :: gs, rest)
 
+/-- Prefix-free round-trip identity for `parseGatesPF` on `encodeGatesPF`. -/
 @[simp] theorem parseGatesPF_append (gs : List PNP.OracleCircuit.Gate) (rest : Word) :
     parseGatesPF gs.length (encodeGatesPF gs ++ rest) = some (gs, rest) := by
   induction gs with
@@ -1809,6 +1865,7 @@ def encodeMultiPF (G : MultiOutputCircuit) : Word :=
   encodeLenPF G.inLen ++ encodeLenPF G.gates.length ++ encodeLenPF G.outputs.length ++
     encodeGatesPF G.gates ++ encodeLenListPF G.outputs
 
+/-- Prefix-free parser for `MultiOutputCircuit` inverse to `encodeMultiPF`. -/
 def parseMultiPF (xs : Word) : Option (MultiOutputCircuit × Word) := do
   let (inLen, tail) ← parseLenPF xs
   let (numGates, tail) ← parseLenPF tail
@@ -1817,6 +1874,7 @@ def parseMultiPF (xs : Word) : Option (MultiOutputCircuit × Word) := do
   let (outputs, rest) ← parseLenListPF numOuts tail
   pure (⟨inLen, gates, outputs⟩, rest)
 
+/-- Prefix-free round-trip identity for `parseMultiPF` on `encodeMultiPF`. -/
 @[simp] theorem parseMultiPF_append (G : MultiOutputCircuit) (rest : Word) :
     parseMultiPF (encodeMultiPF G ++ rest) = some (G, rest) := by
   unfold parseMultiPF encodeMultiPF
@@ -1865,6 +1923,7 @@ def encodeDetProg : DetProg → Word
   | .wrapTrue p => [true, true, true, false] ++ encodeDetProg p
   | .unwrapTrue p => [true, true, true, true] ++ encodeDetProg p
 
+/-- Every `DetProg` encoding has length at least `4` (its 4-bit opcode header). -/
 theorem encodeDetProg_length_ge_four (p : DetProg) : 4 ≤ (encodeDetProg p).length := by
   have h4 : ∀ (a b c d : Bool) (t : Word), 4 ≤ (a :: b :: c :: d :: t).length := fun _ _ _ _ _ => Nat.le_add_left 4 _
   cases p <;> simp only [encodeDetProg, List.cons_append, List.nil_append, List.append_assoc] <;> apply h4
@@ -1917,6 +1976,7 @@ def parseDetProgAux : Nat → Word → Option (DetProg × Word)
       some (.unwrapTrue p, rest)
   | _ + 1, _ => none
 
+/-- Prefix-free round-trip soundness of `parseDetProgAux` given sufficient fuel. -/
 theorem parseDetProgAux_append (p : DetProg) :
     ∀ (fuel : Nat) (rest : Word), (encodeDetProg p ++ rest).length ≤ fuel →
       parseDetProgAux fuel (encodeDetProg p ++ rest) = some (p, rest) := by
@@ -2254,6 +2314,7 @@ private theorem detRun_unwrapTrue (p : DetProg) (aux wit : Word) :
       let (t, r) := detRun p aux wit
       match r with | some (true :: rest) => (t + 1, some rest) | _ => (t + 1, none) := rfl
 
+/-- Exact step count and output of `detRun (.multiCircuit G)` for well-formed pure `G` on inputs of length `G.inLen`. -/
 @[simp] theorem detRun_multiCircuit_of_wf_pure (G : MultiOutputCircuit)
     (hwf : G.WellFormed) (hpure : G.IsPure) (aux wit : Word) (hlen : aux.length = G.inLen) :
     detRun (.multiCircuit G) aux wit =
@@ -2262,6 +2323,7 @@ private theorem detRun_unwrapTrue (p : DetProg) (aux wit : Word) :
   rw [detRun_multiCircuit]; dsimp only
   simp only [hlen, ↓reduceIte, hg, ho, Bool.and_self]
 
+/-- Every `detRun` execution charges at least `1` step. -/
 theorem detRun_steps_pos (p : DetProg) (aux wit : Word) : 1 ≤ (detRun p aux wit).1 := by
   cases p with
   | constWord _ | echoAux | echoWit | guardExp _ _ | withEmptyWit _ | wrapTrue _ =>
@@ -2404,6 +2466,7 @@ def detEval (p : DetProg) (aux wit : Word) (t : Nat) : Option Word :=
   let r := detRun p aux wit
   if r.1 ≤ t then r.2 else none
 
+/-- `detEval p aux wit t = some out` iff `detRun p aux wit` succeeds with `out` in `≤ t` steps. -/
 theorem detEval_eq_some_iff {p : DetProg} {aux wit out : Word} {t : Nat} :
     detEval p aux wit t = some out ↔
       (detRun p aux wit).1 ≤ t ∧ (detRun p aux wit).2 = some out := by
@@ -2411,6 +2474,7 @@ theorem detEval_eq_some_iff {p : DetProg} {aux wit out : Word} {t : Nat} :
   dsimp only
   split <;> simp_all
 
+/-- Monotonicity of clocked evaluation `detEval` in step budget `t`. -/
 theorem detEval_mono {p : DetProg} {aux wit out : Word} {t₁ t₂ : Nat}
     (hle : t₁ ≤ t₂) (h : detEval p aux wit t₁ = some out) : detEval p aux wit t₂ = some out := by
   rw [detEval_eq_some_iff] at h ⊢
@@ -2515,11 +2579,13 @@ def HasSmallNKtAt (aux x : Word) (B : Nat) : Prop :=
 /-- Unconditional nondeterministic Levin complexity `nKt(x) ≤ B`. -/
 def HasSmallNKt (x : Word) (B : Nat) : Prop := HasSmallNKtAt [] x B
 
+/-- Monotonicity of deterministic Levin complexity `HasSmallKtAt` in budget `B`. -/
 theorem hasSmallKtAt_mono {aux x : Word} {B₁ B₂ : Nat} (hle : B₁ ≤ B₂)
     (h : HasSmallKtAt aux x B₁) : HasSmallKtAt aux x B₂ := by
   rcases h with ⟨p, k, hcost, heval⟩
   exact ⟨p, k, Nat.le_trans hcost hle, heval⟩
 
+/-- Monotonicity of nondeterministic Levin complexity `HasSmallNKtAt` in budget `B`. -/
 theorem hasSmallNKtAt_mono {aux x : Word} {B₁ B₂ : Nat} (hle : B₁ ≤ B₂)
     (h : HasSmallNKtAt aux x B₁) : HasSmallNKtAt aux x B₂ := by
   rcases h with ⟨v, k, hcost, hw, huniq⟩
@@ -2966,6 +3032,7 @@ def genPreservedOverhead (G : MultiOutputCircuit) (M : Nat) : Nat :=
   let Bpair := M + genInvBudget G + 2 * bitWidth M + 2 * bitWidth (genInvBudget G) + 42
   genInvBudget G + 2 * bitWidth M + 2 * bitWidth (genInvBudget G) + 2 * bitWidth Bpair + 66
 
+/-- Monotonicity of `genPreservedOverhead G` in its size argument. -/
 theorem genPreservedOverhead_mono (G : MultiOutputCircuit) {a b : Nat} (h : a ≤ b) :
     genPreservedOverhead G a ≤ genPreservedOverhead G b := by
   unfold genPreservedOverhead
@@ -3065,7 +3132,7 @@ theorem nkt_soi_implies_witness_compression {x w : Word} {B_joint B_x Δ : Nat}
     exact hx (hasSmallNKtAt_mono (by omega) hAx)
   exact hasSmallNKtAt_mono (by omega) hAw
 
-/-- **Unified `A6` + `K12a` + `L13b` Meta-Complexity & PRF Barrier Synthesis:**
+/-- **Unified Meta-Complexity & PRF Barrier Synthesis:**
 combines:
 1. `WindowCollapseAndMetaComplexity.meta_complexity_np_conp_polarity_barrier` (`NP`→`SAT` vs `coNP` polarity),
 2. `ParallelKtAndWeakProofBarrier.depth3_tc0_prf_implies_kp_average_case_hard_choice_free` (depth-3 `TC^0` PRF defeats every circuit-constructive `OneSidedKPGapApproximator`),
@@ -3097,7 +3164,7 @@ theorem a6_k12a_l13b_unified_meta_complexity_bridge
 end L13b
 
 /-!
-## Part 3 (`L13c`): Pure Top-Down `AC^0` Parity Lower Bounds (`ECCC TR26-221`) & Unified Synthesis
+## Section 3: Pure Top-Down `AC^0` Parity Lower Bounds (`ECCC TR26-221`) & Unified Synthesis
 -/
 
 section L13c
@@ -3129,6 +3196,7 @@ private theorem word_beq_self (x : Word) : (x == x) = true := by
   | nil => rfl
   | cons b xs ih => cases b <;> exact ih
 
+/-- Reflexivity of coordinate-mask agreement `agreeOn`. -/
 theorem agreeOn_refl (x P : Word) : agreeOn x x P = true := by
   induction x generalizing P with
   | nil => rfl
@@ -3137,6 +3205,7 @@ theorem agreeOn_refl (x P : Word) : agreeOn x x P = true := by
       | nil => rfl
       | cons p ps => cases p <;> cases a <;> exact ih ps
 
+/-- Reflexivity of outside-mask agreement `agreeOutside`. -/
 theorem agreeOutside_refl (x P : Word) : agreeOutside x x P = true := by
   induction x generalizing P with
   | nil => rfl
@@ -3145,6 +3214,7 @@ theorem agreeOutside_refl (x P : Word) : agreeOutside x x P = true := by
       | nil => rfl
       | cons p ps => cases p <;> cases a <;> exact ih ps
 
+/-- Symmetry of outside-mask agreement `agreeOutside`. -/
 theorem agreeOutside_symm (x y P : Word) : agreeOutside x y P = agreeOutside y x P := by
   induction x generalizing y P with
   | nil => cases y <;> cases P <;> rfl
@@ -3158,6 +3228,7 @@ theorem agreeOutside_symm (x y P : Word) : agreeOutside x y P = agreeOutside y x
               simp only [agreeOutside, ih ys ps]
               cases a <;> cases b <;> rfl
 
+/-- Antitonicity of `agreeOn` in the mask: agreement on `Q` implies agreement on any submask `P ⊆ Q`. -/
 theorem agreeOn_mono {x y P Q : Word} (hsub : subMask P Q = true)
     (hagree : agreeOn x y Q = true) : agreeOn x y P = true := by
   induction P generalizing Q x y with
@@ -3187,6 +3258,7 @@ theorem agreeOn_mono {x y P Q : Word} (hsub : subMask P Q = true)
 def shattersBool (n : Nat) (X : List Word) (P : Word) : Bool :=
   (PNP.ConstructiveKarpLipton.wordsOfLen n).all (fun y => X.any (fun x => agreeOn x y P))
 
+/-- Downward closure of shattering: if `X` shatters `Q` and `P ⊆ Q`, then `X` shatters `P`. -/
 theorem shattersBool_downward_closed {n : Nat} {X : List Word} {P Q : Word}
     (hsub : subMask P Q = true) (hQ : shattersBool n X Q = true) :
     shattersBool n X P = true := by
@@ -3443,6 +3515,7 @@ private theorem weightedCount_mono {w0 w1 m : Nat} {A B : Word → Bool}
         (Nat.mul_le_mul_left w0 (ih (fun x hx => hAB (false :: x) (congrArg Nat.succ hx))))
         (Nat.mul_le_mul_left w1 (ih (fun x hx => hAB (true :: x) (congrArg Nat.succ hx))))
 
+/-- Uniform `(1, 1)` weighted count equals the cardinality of `(wordsOfLen m).filter A`. -/
 theorem weightedCount_one_one (m : Nat) (A : Word → Bool) :
     weightedCount 1 1 m A = ((PNP.ConstructiveKarpLipton.wordsOfLen m).filter A).length := by
   induction m generalizing A with
@@ -3463,6 +3536,7 @@ theorem weightedCount_one_one (m : Nat) (A : Word → Bool) :
             cases A (b :: x) <;> simp [ihx]
       rw [hmap false, hmap true, ih (fun x => A (false :: x)), ih (fun x => A (true :: x))]
 
+/-- Total `(w0, w1)` weight over all `m`-bit masks equals `(w0 + w1) ^ m`. -/
 theorem weightedCount_all_true (w0 w1 m : Nat) :
     weightedCount w0 w1 m (fun _ => true) = (w0 + w1) ^ m := by
   induction m with
@@ -3544,6 +3618,7 @@ def wordsBase (M : Nat) : Nat → List (List Nat)
   | 0 => [[]]
   | n + 1 => (List.range M).flatMap (fun c => (wordsBase M n).map (c :: ·))
 
+/-- Cardinality of `wordsBase M n` equals `M ^ n`. -/
 theorem wordsBase_length (M n : Nat) : (wordsBase M n).length = M ^ n := by
   induction n with
   | zero => rfl
@@ -3562,6 +3637,7 @@ theorem wordsBase_length (M n : Nat) : (wordsBase M n).length = M ^ n := by
         exact this M
       rw [hconst, Nat.pow_succ']
 
+/-- Membership in `wordsBase M n` characterizes length-`n` lists of naturals `< M`. -/
 theorem mem_wordsBase_iff (M n : Nat) (f : List Nat) :
     f ∈ wordsBase M n ↔ f.length = n ∧ ∀ x ∈ f, x < M := by
   induction n generalizing f with
@@ -3621,6 +3697,7 @@ private theorem list_length_filter_add_not {α : Type} (xs : List α) (P : α �
       simp only [List.filter_cons]
       cases P x <;> simp <;> omega
 
+/-- Exact identity relating `(M - 1, 1)` weighted count to filtering `wordsBase M n` via `maskOfSample`. -/
 theorem weightedCount_eq_wordsBase_count (M n : Nat) (hM : 1 ≤ M) (A : Word → Bool) :
     weightedCount (M - 1) 1 n A =
       ((wordsBase M n).filter (fun f => A (maskOfSample f))).length := by
@@ -4129,6 +4206,7 @@ def countTrue : Word → Nat
   | true :: xs => countTrue xs + 1
   | false :: xs => countTrue xs
 
+/-- Number of `true` bits in `S` is at most `S.length`. -/
 theorem countTrue_le_length (S : Word) : countTrue S ≤ S.length := by
   induction S with
   | nil => exact Nat.le_refl 0
@@ -4147,6 +4225,7 @@ def restrictOn : Word → Word → Word
   | _, [] => []
   | b :: xs, s :: ss => if s then b :: restrictOn xs ss else restrictOn xs ss
 
+/-- Length of `projOutside x S` equals `S.length - countTrue S`. -/
 theorem projOutside_length {x S : Word} (hx : x.length = S.length) :
     (projOutside x S).length = S.length - countTrue S := by
   induction x generalizing S with
@@ -4168,6 +4247,7 @@ theorem projOutside_length {x S : Word} (hx : x.length = S.length) :
           · simp only [projOutside, ↓reduceIte, countTrue, List.length_cons, ih']
             omega
 
+/-- Length of `restrictOn x S` equals `countTrue S`. -/
 theorem restrictOn_length {x S : Word} (hx : x.length = S.length) :
     (restrictOn x S).length = countTrue S := by
   induction x generalizing S with
@@ -4183,6 +4263,7 @@ theorem restrictOn_length {x S : Word} (hx : x.length = S.length) :
           cases s <;> simp only [restrictOn, Bool.false_eq_true, ↓reduceIte, countTrue,
             List.length_cons, ih hlen]
 
+/-- `agreeOutside x y S = true` iff `x` and `y` have identical projections outside `S`. -/
 theorem agreeOutside_iff_projOutside_eq {x y S : Word}
     (hx : x.length = S.length) (hy : y.length = S.length) :
     agreeOutside x y S = true ↔ projOutside x S = projOutside y S := by
@@ -4209,6 +4290,7 @@ theorem agreeOutside_iff_projOutside_eq {x y S : Word}
               · simp only [agreeOutside, Bool.true_or, Bool.true_and, projOutside, ↓reduceIte,
                   ih hx' hy']
 
+/-- Monotonicity of `agreeOutside` in the mask: agreement outside `P` implies agreement outside any supermask `Q ⊇ P`. -/
 theorem agreeOutside_subMask {x y P Q : Word} (hsub : subMask P Q = true)
     (hag : agreeOutside x y P = true) : agreeOutside x y Q = true := by
   induction P generalizing Q x y with
@@ -4235,6 +4317,7 @@ theorem agreeOutside_subMask {x y P Q : Word} (hsub : subMask P Q = true)
                     · exact Or.inl rfl
                   · exact Or.inr heq
 
+/-- Two equal-length words agreeing both outside `S` (`projOutside`) and inside `S` (`restrictOn`) are equal. -/
 theorem restrictOn_inj_of_projOutside_eq {x y S : Word}
     (hx : x.length = S.length) (hy : y.length = S.length)
     (hp : projOutside x S = projOutside y S) (hr : restrictOn x S = restrictOn y S) :
@@ -4264,6 +4347,7 @@ theorem restrictOn_inj_of_projOutside_eq {x y S : Word}
                 simp only [restrictOn, ↓reduceIte, List.cons.injEq] at hr
                 exact congrArg₂ (· :: ·) hr.1 (ih hx' hy' hp hr.2)
 
+/-- Number of words in `{0,1}^n` lying in the subcube `[y]_P` equals `2 ^ countTrue P`. -/
 theorem wordsOfLen_count_agreeOutside {y P : Word} (hy : y.length = P.length) :
     ((PNP.ConstructiveKarpLipton.wordsOfLen P.length).filter (agreeOutside y · P)).length =
       2 ^ countTrue P := by
@@ -4320,6 +4404,7 @@ theorem wordsOfLen_count_agreeOutside {y P : Word} (hy : y.length = P.length) :
             rw [hfalse, htrue, ih', countTrue, Nat.pow_succ]
             omega
 
+/-- Exact combinatorial sum `∑_{f ∈ [M]^n} 2^{|maskOfSample f|} = (M + 1)^n`. -/
 theorem sum_wordsBase_two_pow_countTrue (M n : Nat) (hM : 1 ≤ M) :
     ((wordsBase M n).map (fun f => 2 ^ countTrue (maskOfSample f))).sum = (M + 1) ^ n := by
   induction n with
@@ -4806,6 +4891,7 @@ def IsMLimit (n M : Nat) (Y : List Word) (x : Word) : Prop :=
 def guideWord (Y : List Word) (x P : Word) : Word :=
   (Y.find? (agreeOutside x · P)).getD x
 
+/-- `guideWord Y x P` always lies in the subcube `[x]_P`. -/
 theorem guideWord_agreeOutside (Y : List Word) (x P : Word) :
     agreeOutside x (guideWord Y x P) P = true := by
   unfold guideWord
@@ -4815,6 +4901,7 @@ theorem guideWord_agreeOutside (Y : List Word) (x P : Word) :
       have hy := List.find?_some h
       exact hy
 
+/-- Whenever `Y` intersects `[x]_P`, `guideWord Y x P` belongs to `Y`. -/
 theorem guideWord_mem_of_any {Y : List Word} {x P : Word}
     (h : Y.any (agreeOutside x · P) = true) : guideWord Y x P ∈ Y := by
   unfold guideWord
@@ -4827,6 +4914,7 @@ theorem guideWord_mem_of_any {Y : List Word} {x P : Word}
   | some y =>
       exact List.mem_of_find?_eq_some hf
 
+/-- `guideWord Y x P` preserves word length `n`. -/
 theorem guideWord_length {n : Nat} {Y : List Word} {x P : Word}
     (hY : ∀ y ∈ Y, y.length = n) (hx : x.length = n) : (guideWord Y x P).length = n := by
   unfold guideWord
@@ -4844,6 +4932,7 @@ def maskDiff : Word → Word → Word
   | a :: as, b :: bs => (a && !b) :: maskDiff as bs
   | _, _ => []
 
+/-- Length of pointwise mask union `maskUnion P Q` equals `P.length`. -/
 theorem maskUnion_length {P Q : Word} (hP : P.length = Q.length) :
     (maskUnion P Q).length = P.length := by
   induction P generalizing Q with
@@ -4854,6 +4943,7 @@ theorem maskUnion_length {P Q : Word} (hP : P.length = Q.length) :
       | cons b qs =>
           simp only [maskUnion, List.length_cons, ih (Nat.succ.inj hP)]
 
+/-- Length of pointwise mask difference `maskDiff P Q` equals `P.length`. -/
 theorem maskDiff_length {P Q : Word} (hP : P.length = Q.length) :
     (maskDiff P Q).length = P.length := by
   induction P generalizing Q with
@@ -4907,6 +4997,7 @@ private theorem agreeOutside_of_bucket_agreeOn_aux :
                           restrictOn, ↓reduceIte, agreeOutside, agreeOn, Bool.not_false] at hxzS hxyP hzyR ⊢
                         exact ih qs xs ys zs hx' hy' hz' hPQ' hxzS hxyP hzyR
 
+/-- Subcube transfer lemma: if `y ∈ [x]_P` and the `P`-bucket of `x` in `X` shatters `P \ Q`, then some `x' ∈ X` lies in `[y]_Q`. -/
 theorem agreeOutside_of_bucket_shatters {n : Nat} {X : List Word} {x y P Q : Word}
     (hX_len : ∀ z ∈ X, z.length = n) (hx : x.length = n) (hy : y.length = n)
     (hP : P.length = n) (hQ : Q.length = n)
@@ -5684,7 +5775,7 @@ theorem mirror_set_lemma (n k M_q : Nat) (hk : 1 ≤ k) (hMq : 2 ≤ M_q)
 
 /-! ### Pure `AC^0` (`IsPureAC0`) Semantics & Top-Down Depth-2 / Depth-`d` Parity Lower Bounds (`ECCC TR26-221`) -/
 
-/-- Pure `AC^0` gate predicate: excludes `.mod3` modular gates (`G8` parity/mod3 basis). -/
+/-- Pure `AC^0` gate predicate: excludes `.mod3` modular gates from the `AC0Circuit` basis. -/
 def AC0GateOp.isPure : PNP.AC0ParityLowerBound.AC0GateOp → Bool
   | .mod3 _ => false
   | _ => true
@@ -5706,6 +5797,7 @@ private theorem lookup_eq_getD (xs : List Bool) (i : Nat) :
     PNP.OracleCircuit.lookup xs i = xs.getD i false := by
   simp [PNP.OracleCircuit.lookup, List.getD_eq_getElem?_getD]
 
+/-- `AC0Circuit.eval C x` agrees with `evalAtIdx C x C.output`. -/
 theorem ac0Circuit_eval_eq_evalAtIdx (C : PNP.AC0ParityLowerBound.AC0Circuit) (x : Word) :
     C.eval x = evalAtIdx C x C.output := by
   exact lookup_eq_getD (PNP.AC0ParityLowerBound.ac0EvalGates x C.gates []) C.output
@@ -5845,6 +5937,7 @@ private theorem ac0GateDepth_congr {vc i : Nat}
       simp only [PNP.AC0ParityLowerBound.AC0GateOp.valid, List.all_eq_true, decide_eq_true_eq] at hv
       simp only [PNP.AC0ParityLowerBound.ac0GateDepth, hfold srcs hv 0]
 
+/-- For well-formed `C` and `i < C.gates.length`, `evalAtIdx C x i` equals evaluating gate `C.gates[i]`. -/
 theorem evalAtIdx_eq_gate_eval {C : PNP.AC0ParityLowerBound.AC0Circuit}
     (hwf : C.WellFormed) (x : Word) (i : Nat) (hi : i < C.gates.length) :
     evalAtIdx C x i = PNP.AC0ParityLowerBound.AC0GateOp.eval x
@@ -5860,6 +5953,7 @@ theorem evalAtIdx_eq_gate_eval {C : PNP.AC0ParityLowerBound.AC0Circuit}
   rw [List.getD_eq_getElem?_getD, heq]
   rfl
 
+/-- For well-formed `C` and `i < C.gates.length`, `gateDepthAt C i` equals `ac0GateDepth` of `C.gates[i]`. -/
 theorem gateDepthAt_eq_gate_depth {C : PNP.AC0ParityLowerBound.AC0Circuit}
     (hwf : C.WellFormed) (i : Nat) (hi : i < C.gates.length) :
     gateDepthAt C i = PNP.AC0ParityLowerBound.ac0GateDepth
@@ -5889,6 +5983,7 @@ private theorem foldl_max_ge (xs : List Nat) (init : Nat) :
           simp only [List.length_cons] at hi
           exact hl i' (Nat.lt_of_succ_lt_succ hi)
 
+/-- Every gate's depth `gateDepthAt C i` is at most `C.depth`. -/
 theorem gateDepthAt_le_depth (C : PNP.AC0ParityLowerBound.AC0Circuit)
     (i : Nat) (hi : i < C.gates.length) : gateDepthAt C i ≤ C.depth := by
   have hlen : (PNP.AC0ParityLowerBound.ac0Depths C.gates).length = C.gates.length := by
@@ -5909,17 +6004,20 @@ private theorem foldl_max_elem_le (srcs : List Nat) (f : Nat → Nat) (init : Na
       · exact Nat.le_trans (Nat.le_max_right init (f s)) h0
       · exact hl s hsl
 
+/-- Constant gate `.const b` evaluates to `b` under `evalAtIdx`. -/
 theorem evalAtIdx_const {C : PNP.AC0ParityLowerBound.AC0Circuit} (hwf : C.WellFormed)
     {i : Nat} (hi : i < C.gates.length) {b : Bool} (hg : C.gates[i] = .const b) (x : Word) :
     evalAtIdx C x i = b := by
   rw [evalAtIdx_eq_gate_eval hwf x i hi, hg]; rfl
 
+/-- Input gate `.input j` evaluates to `x.getD j false` under `evalAtIdx`. -/
 theorem evalAtIdx_input {C : PNP.AC0ParityLowerBound.AC0Circuit} (hwf : C.WellFormed)
     {i : Nat} (hi : i < C.gates.length) {j : Nat} (hg : C.gates[i] = .input j) (x : Word) :
     evalAtIdx C x i = x.getD j false := by
   rw [evalAtIdx_eq_gate_eval hwf x i hi, hg]
   exact lookup_eq_getD x j
 
+/-- Negation gate `.neg s` negates `evalAtIdx C x s` while preserving gate depth. -/
 theorem evalAtIdx_neg {C : PNP.AC0ParityLowerBound.AC0Circuit} (hwf : C.WellFormed)
     {i : Nat} (hi : i < C.gates.length) {s : Nat} (hg : C.gates[i] = .neg s) (x : Word) :
     evalAtIdx C x i = !(evalAtIdx C x s) ∧ s < i ∧ gateDepthAt C s = gateDepthAt C i := by
@@ -5932,6 +6030,7 @@ theorem evalAtIdx_neg {C : PNP.AC0ParityLowerBound.AC0Circuit} (hwf : C.WellForm
   · rw [gateDepthAt_eq_gate_depth hwf i hi, hg]
     rfl
 
+/-- Unbounded fan-in `.andGate srcs` evaluates to `srcs.all (evalAtIdx C x)` with strictly smaller child depths. -/
 theorem evalAtIdx_andGate {C : PNP.AC0ParityLowerBound.AC0Circuit} (hwf : C.WellFormed)
     {i : Nat} (hi : i < C.gates.length) {srcs : List Nat} (hg : C.gates[i] = .andGate srcs)
     (x : Word) :
@@ -5953,6 +6052,7 @@ theorem evalAtIdx_andGate {C : PNP.AC0ParityLowerBound.AC0Circuit} (hwf : C.Well
     change gateDepthAt C s ≤ _ at hm
     omega
 
+/-- Unbounded fan-in `.orGate srcs` evaluates to `srcs.any (evalAtIdx C x)` with strictly smaller child depths. -/
 theorem evalAtIdx_orGate {C : PNP.AC0ParityLowerBound.AC0Circuit} (hwf : C.WellFormed)
     {i : Nat} (hi : i < C.gates.length) {srcs : List Nat} (hg : C.gates[i] = .orGate srcs)
     (x : Word) :
@@ -5980,11 +6080,13 @@ def flipBit : Word → Nat → Word
   | b :: xs, 0 => (!b) :: xs
   | b :: xs, j + 1 => b :: flipBit xs j
 
+/-- Flipping bit `j` preserves word length. -/
 theorem flipBit_length (x : Word) (j : Nat) : (flipBit x j).length = x.length := by
   induction x generalizing j with
   | nil => cases j <;> rfl
   | cons b xs ih => cases j <;> simp [flipBit, ih]
 
+/-- Flipping any in-bounds bit `j < x.length` negates `parityWord x`. -/
 theorem parityWord_flipBit {x : Word} {j : Nat} (hj : j < x.length) :
     PNP.AC0ParityLowerBound.parityWord (flipBit x j) =
       !(PNP.AC0ParityLowerBound.parityWord x) := by
@@ -6003,6 +6105,7 @@ theorem parityWord_flipBit {x : Word} {j : Nat} (hj : j < x.length) :
           simp only [flipBit, PNP.AC0ParityLowerBound.parityWord_cons, ih hj']
           cases b <;> cases PNP.AC0ParityLowerBound.parityWord xs <;> rfl
 
+/-- Reading bit `j` of `flipBit x j` returns the negated bit `!(x.getD j false)`. -/
 theorem flipBit_getD_self {x : Word} {j : Nat} (hj : j < x.length) :
     (flipBit x j).getD j false = !(x.getD j false) := by
   induction x generalizing j with
@@ -6017,6 +6120,7 @@ theorem flipBit_getD_self {x : Word} {j : Nat} (hj : j < x.length) :
           have hj' : j' < xs.length := Nat.lt_of_succ_lt_succ hj
           simpa only [flipBit, List.getD_cons_succ] using ih hj'
 
+/-- Flipping bit `j` leaves all other coordinates `i ≠ j` unchanged. -/
 theorem flipBit_getD_ne {x : Word} {i j : Nat} (hne : i ≠ j) :
     (flipBit x j).getD i false = x.getD i false := by
   induction x generalizing i j with
@@ -6064,6 +6168,7 @@ private theorem ne_neg_of_fst_eq {C : PNP.AC0ParityLowerBound.AC0Circuit} {tgt :
 private theorem xor_not_flip (a b : Bool) : (!xor a b) = xor a (!b) := by
   cases a <;> cases b <;> rfl
 
+/-- Soundness of `stripNeg`: returns a non-`.neg` gate index of identical depth whose evaluation XOR `negPolarity` matches `evalAtIdx C x idx`. -/
 theorem stripNeg_spec (C : PNP.AC0ParityLowerBound.AC0Circuit) (hwf : C.WellFormed) :
     ∀ (fuel idx : Nat), idx < fuel → idx < C.gates.length →
       let res := stripNeg C fuel idx
@@ -6873,6 +6978,7 @@ private theorem wordsBase_nodup (M n : Nat) : (wordsBase M n).Nodup := by
         rcases List.mem_map.mp hu₂ with ⟨g₂, _, rfl⟩
         exact hne (List.cons.inj heq).1) (list_nodup_range M)
 
+/-- For `2 ≤ M` and `2 * M ≤ n`, every length-`n` word of parity `b` is an `M`-limit of `parityWords (!b) n`. -/
 theorem parityWords_isMLimit (n M : Nat) (hM2 : 2 ≤ M) (hMn : 2 * M ≤ n)
     (b : Bool) (x : Word) (hx : x.length = n) (hx_par : PNP.AC0ParityLowerBound.parityWord x = b) :
     IsMLimit n M (PNP.AC0ParityLowerBound.parityWords (!b) n) x := by
@@ -6941,6 +7047,7 @@ def kortenProdD (ℓ : Nat) : Nat → Nat
   | 0 => 1
   | r + 1 => kortenProdD ℓ r * kortenD ℓ r
 
+/-- Lower bound `10 ≤ kortenK ℓ r` for every round `r`. -/
 theorem kortenK_ge_ten (ℓ r : Nat) : 10 ≤ kortenK ℓ r := by
   induction r with
   | zero => dsimp only [kortenK]; omega
@@ -6952,6 +7059,7 @@ theorem kortenK_ge_ten (ℓ r : Nat) : 10 ≤ kortenK ℓ r := by
           _ ≤ (kortenK ℓ r + 10) ^ 2 := Nat.pow_le_pow_left h20 2
       omega
 
+/-- Monotonicity `kortenK ℓ r ≤ kortenK ℓ (r + 1)` across rounds. -/
 theorem kortenK_mono_step (ℓ r : Nat) : kortenK ℓ r ≤ kortenK ℓ (r + 1) := by
   simp only [kortenK]
   have h1 : kortenK ℓ r + 10 ≤ (kortenK ℓ r + 10) ^ 2 := by
@@ -6961,11 +7069,13 @@ theorem kortenK_mono_step (ℓ r : Nat) : kortenK ℓ r ≤ kortenK ℓ (r + 1) 
       _ = (kortenK ℓ r + 10) ^ 2 := (Nat.pow_two _).symm
   omega
 
+/-- Every round threshold satisfies `kortenK ℓ 0 ≤ kortenK ℓ r`. -/
 theorem kortenK_ge_zero (ℓ r : Nat) : kortenK ℓ 0 ≤ kortenK ℓ r := by
   induction r with
   | zero => exact Nat.le_refl _
   | succ r ih => exact Nat.le_trans ih (kortenK_mono_step ℓ r)
 
+/-- Every suffix product `kortenSuffixProdD ℓ r rem` is positive (`≥ 1`). -/
 theorem kortenSuffixProdD_pos (ℓ r rem : Nat) : 1 ≤ kortenSuffixProdD ℓ r rem := by
   induction rem generalizing r with
   | zero => exact Nat.le_refl 1
@@ -6973,6 +7083,7 @@ theorem kortenSuffixProdD_pos (ℓ r rem : Nat) : 1 ≤ kortenSuffixProdD ℓ r 
       simp only [kortenSuffixProdD, kortenD]
       exact Nat.mul_pos (by omega) (ih (r + 1))
 
+/-- At `r = 0`, `kortenSuffixProdD ℓ 0 d` equals `kortenProdD ℓ d`. -/
 theorem kortenSuffixProdD_zero_eq (ℓ d : Nat) : kortenSuffixProdD ℓ 0 d = kortenProdD ℓ d := by
   have hgen : ∀ r, kortenProdD ℓ r * kortenSuffixProdD ℓ r d = kortenProdD ℓ (r + d) := by
     induction d with
@@ -6987,6 +7098,7 @@ theorem kortenSuffixProdD_zero_eq (ℓ d : Nat) : kortenSuffixProdD ℓ 0 d = ko
   rw [Nat.one_mul, Nat.zero_add] at h0
   exact h0
 
+/-- Doubly-exponential upper bound `522 * (kortenK ℓ r + 10) ≤ (2048 * (ℓ + 10)) ^ (2 ^ r)`. -/
 theorem kortenK_bound (ℓ r : Nat) :
     522 * (kortenK ℓ r + 10) ≤ (2048 * (ℓ + 10)) ^ (2 ^ r) := by
   let B := 2048 * (ℓ + 10)
@@ -7014,6 +7126,7 @@ theorem kortenK_bound (ℓ r : Nat) :
         _ ≤ (B ^ (2 ^ r)) ^ 2 := Nat.pow_le_pow_left ih 2
         _ = B ^ (2 ^ (r + 1)) := by rw [← Nat.pow_mul, Nat.pow_succ]
 
+/-- Upper bound `8 * kortenProdD ℓ d ≤ (2048 * (ℓ + 10)) ^ (2 ^ d)` controlling the depth-`d` threshold `n`. -/
 theorem eight_mul_kortenProdD_le (ℓ d : Nat) :
     8 * kortenProdD ℓ d ≤ (2048 * (ℓ + 10)) ^ (2 ^ d) := by
   let B := 2048 * (ℓ + 10)
@@ -7050,6 +7163,7 @@ def SymmetricLimitInv (n k M : Nat) (X Y : List Word) : Prop :=
   2 ^ n ≤ 2 ^ k * X.length ∧ 2 ^ n ≤ 2 ^ k * Y.length ∧
   ((∀ x ∈ X, IsMLimit n M Y x) ∨ (∀ y ∈ Y, IsMLimit n M X y))
 
+/-- Symmetry of `SymmetricLimitInv` upon swapping `X` and `Y`. -/
 theorem SymmetricLimitInv.symm {n k M : Nat} {X Y : List Word}
     (h : SymmetricLimitInv n k M X Y) : SymmetricLimitInv n k M Y X :=
   ⟨h.2.1, h.1, h.2.2.2.1, h.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.2.symm⟩
@@ -7532,13 +7646,13 @@ theorem korten_parity_not_in_AC0 (d A k : Nat)
     (C n) (hwf n) (hpure n) (hvc n) (hdep n) (Nat.le_trans (hsize n) (Nat.le_trans hpoly hbound_2l))
     (hall n)
 
-/-- **Structural Contrast Between Korten (`TR26-221`) Pure Top-Down `AC^0` and `G8` Razborov–Smolensky (`AC^0[⊕_3]`):**
+/-- **Structural Contrast Between Korten (`TR26-221`) Pure Top-Down `AC^0` and Razborov–Smolensky (`AC^0[⊕_3]`):**
 1. **Strict gate separation (`PureAC0 ⊊ AC^0[⊕_3]`):** `.mod3` is well-formed in `AC0ParityLowerBound.AC0Circuit`
    yet rejected by `IsPureAC0`.
 2. **Korten pure top-down lower bounds (`[propext, Quot.sound]`):** depth-2 `2 ^ (n - 1)` gate bound,
    arbitrary constant-depth `d` exponential bound, and `PARITY ∉ PureAC0` proved via top-down sensitive-input
    isolation, Pajor's lemma, and symmetric `M`-limit mirror sets (zero `𝔽₃` polynomials or random restrictions).
-3. **`G8` Razborov–Smolensky dual (`AC0ParityLowerBound`):** exponential and super-polynomial `PARITY` lower bounds
+3. **Razborov–Smolensky dual (`AC0ParityLowerBound`):** exponential and super-polynomial `PARITY` lower bounds
    over full `AC0Circuit` (including `.mod3`), paired with the `LargeDensity (≥ 1/2)` and `UsefulAgainstAC0`
    natural-proofs discriminator `rsApproxProp`. -/
 theorem korten_vs_g8_structural_contrast :
@@ -7582,24 +7696,24 @@ theorem korten_vs_g8_structural_contrast :
 
 end L13c
 
-/-! ## Unified Level-13 Synthesis (`L13a + L13b + L13c`) -/
+/-! ## Unified Synthesis -/
 
-/-- **Unified Phase-3 Level-13 Synthesis (`AVOID`, Li–Tell Time–Space–Alternation Plasticity,
+/-- **Unified Synthesis (`AVOID`, Li–Tell Time–Space–Alternation Plasticity,
 `nKt` Symmetry-of-Information Asymmetry, and Korten Pure Top-Down `AC^0` Lower Bounds):**
-unifies Chokepoints 1, 2B, and 3 over concrete circuits, clocked programs, and `BinaryMachine`s:
-1. **`L13a` (`TR26-233` Rev #1):** Choice-free `AVOID` totality (`avoid_always_has_solution`),
+unifies the three main developments over concrete circuits, clocked programs, and `BinaryMachine`s:
+1. **Range Avoidance & Plasticity (`TR26-233` Rev #1):** Choice-free `AVOID` totality (`avoid_always_has_solution`),
    `AVOID → explicit hard truth tables` (`avoid_solver_implies_explicit_hard_truth_table`),
    exact concrete time–space–alternation plasticity (`plasticity_time_to_space_alternation_tradeoff`),
    the `AVOID` hardness vs. plasticity/compression dichotomy (`avoid_hardness_vs_time_space_plasticity`),
    and the `barrierModel` model-sensitivity guard (`plasticity_model_sensitivity_guard`).
-2. **`L13b` (`TR26-290` + `A5–A6` + `K12a`):** Deterministic `Kt` pair subadditivity
+2. **Nondeterministic Levin Complexity (`TR26-290`):** Deterministic `Kt` pair subadditivity
    (`kt_pair_subadditive_upper_bound`), nondeterministic `nKt ≤ Kt` (`nKt_le_Kt`),
    unconditional `nKt` incompressibility (`nkt_counting_incompressibility`),
    exponential `nKt` vs. `Kt` Symmetry-of-Information asymmetry on injective generators
-   (`nkt_symmetry_of_information_asymmetry`), and the unified `A6 + K12a + L13b` depth-3 `TC^0` PRF barrier
+   (`nkt_symmetry_of_information_asymmetry`), and the unified meta-complexity & depth-3 `TC^0` PRF barrier
    (`a6_k12a_l13b_unified_meta_complexity_bridge`).
-3. **`L13c` (`TR26-221` + `G8`):** Korten's choice-free pure top-down `AC^0` lower bounds for `PARITY`
-   (depth-2 and arbitrary constant depth `d`) contrasted with `G8`'s Razborov–Smolensky `AC^0[⊕_3]` bounds
+3. **Pure Top-Down `AC^0` (`TR26-221`):** Korten's choice-free pure top-down `AC^0` lower bounds for `PARITY`
+   (depth-2 and arbitrary constant depth `d`) contrasted with Razborov–Smolensky `AC^0[⊕_3]` bounds
    (`korten_vs_g8_structural_contrast`). -/
 theorem l13_range_avoidance_nkt_plasticity_synthesis :
     (∀ (G : MultiOutputCircuit), IsStretchingGenerator G → ∃ y, IsAvoidSolution G y) ∧

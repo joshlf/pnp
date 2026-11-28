@@ -8,36 +8,42 @@ import PNP.BoundedTranslation
 import PNP.ExistentialClockErasure
 
 /-!
-# Arithmetic `coNP` Certificates (`Node D2`) & `KPT` Bounded Extraction vs. `KreiselNCI` (`Node D3`)
+# Arithmetic `coNP` Certificates and Bounded-Round `KPT` Extraction vs. Unbounded `KreiselNCI` (`PNP.CoNPQuestionsAndKPT`)
 
-Trunk D Levels 2 and 3:
-1. **Node `D2` (`PrenexBounded` Π₁ `coNP` Certificate & `OrdinaryCoNP_Q1`–`Q4`):**
-   - Formalizes `coSatCert` for polynomially-bounded `BinaryMachine` `UNSAT` proof systems
-     `w = (e, cw, kw, ct, kt)`: using `ArithmeticCircuitClosure.bitsHFS`, `concatWord`, and
-     `Exp.exp (cw * (length x + 1)^kw)`, bounded witness search `hasWit` up to `Exp.exp` is
-     `𝚺ᴬ₁`-functional in `𝗜𝚺₁`, so **both** Soundness and Polynomial Completeness normalize
-     choice-freely via `PNP.ConstructivePrenex.collectPi1` into a literal `PrenexBounded` (Π₁⁰)
-     arithmetic certificate `coSatCert : ArithmeticSemisentence 1` (`coSatExists := ∃¹ coSatCert`).
-   - Proves standard-model adequacy `coSatExists_nat_iff : coSatExists.Evalb (M := Nat) ![] ↔
-     SATCertificate.InNP (fun x => !SATCertificate.satWord x)` (keeping `NP = coNP` completely
-     open and neutral per `PNP/AGENTS.md`).
-   - Instantiates `AbstractBehavioralSwitch.SpecQ1`–`SpecQ4` (`OrdinaryCoNP_Q1`–`Q4`), deriving
-     `R01`–`R03` stability/provability bridges across `Peano`, `OpenHeyting`, `Heyting`, negative
-     translation, and Kleene-slash realizability (`Heyting ⊢ ∃¹ intuitionisticReading coSatCert ↔
-     ∃ w : Nat, Peano ⊢ coSatCert/[↑w]`), plus `inP_satWord_implies_coSatExists` via 1-state
-     output-flipping `flipProgram`.
-2. **Node `D3` (Krajíček–Pudlák–Takeuti `KPT` 1991 Bounded Extraction vs. Unbounded `KreiselNCI`):**
-   - Formalizes the adaptive `K`-round Student–Teacher interactive game (`kptStudent`, `0` axioms
-     on algorithm and soundness) extracting a winning witness `(i*, tr)` with `tr.length < K` from
-     any `∃ i : Fin K, ∀ y : β, R x i y = true` against any adaptive Teacher `T`, plus the
-     `≤ K`-element Herbrand candidate cover `kpt_finite_cover_of_bounded_choice` and explicit
-     `0`-choice `PrimrecAST` `OracleController` (`boundedKPTController` -> `FiniteCover.rectangle`).
-   - Proves `kpt_finite_bound_essential` / `kpt_unbounded_defeats_any_fixed_round_bound`: for
-     every fixed round budget `B` and every deterministic adaptive `B`-round Student `S`, an
-     explicit decidable relation satisfying `∃ w < B + 1, ∀ y, R w y = true` defeats `S` across all
-     `B` rounds, directly explaining why `KPT` requires an *a-priori* `w < K` bound while
-     unbounded `Peano ⊢ ∃ w ∀ y` (`satExists` / `coSatExists`) triggers the `KreiselNCI`
-     (`N02`–`N03`) unbounded-horizon obstruction.
+This module develops a choice-free `PrenexBounded` Π₁ arithmetic formalization
+of `NP = coNP` (`UNSAT ∈ NP`) alongside Krajíček–Pudlák–Takeuti (1991)
+bounded-round Student–Teacher extraction and its contrast with unbounded search:
+
+1. **`PrenexBounded` Π₁ `coNP` Certificate & Neutral Questions (`OrdinaryCoNP_Q1`–`Q4`)**:
+   - Formalizes `coSatCert` for polynomially-bounded `BinaryMachine` `UNSAT`
+     proof-system verifiers `w = (e, cw, kw, ct, kt)`: using
+     `ArithmeticCircuitClosure.bitsHFS`, `concatWord`, and
+     `Exp.exp (cw * (length x + 1)^kw)`, bounded witness search `hasWit` is
+     `𝚺ᴬ₁`-functional in `𝗜𝚺₁`, so both Soundness and Polynomial Completeness
+     normalize choice-freely via `ConstructivePrenex.collectPi1` into a literal
+     `PrenexBounded` (Π₁⁰) certificate `coSatCert` (`coSatExists := ∃¹ coSatCert`).
+   - Proves standard-model adequacy
+     `coSatExists_nat_iff : coSatExists.Evalb (M := Nat) ![] ↔ SATCertificate.InNP (fun x => !SATCertificate.satWord x)`.
+     `NP = coNP` remains an open mathematical problem and is neither assumed nor
+     claimed unconditionally here.
+   - Instantiates `AbstractBehavioralSwitch.SpecQ1`–`SpecQ4` (`OrdinaryCoNP_Q1`–`Q4`),
+     deriving stability/provability bridges across `Peano`, `OpenHeyting`,
+     `Heyting`, negative translation, and Kleene-slash realizability, plus
+     `inP_satWord_implies_coSatExists` via the 1-state output-flipping wrapper
+     `flipProgram`.
+2. **Krajíček–Pudlák–Takeuti (`KPT`, 1991) Bounded Extraction vs. Unbounded `KreiselNCI`**:
+   - Formalizes the adaptive `K`-round Student–Teacher game (`kptStudent`,
+     axiom-free on algorithm and soundness) extracting a winning witness
+     `(i*, tr)` with `tr.length < K` from `∃ i : Fin K, ∀ y : β, R x i y = true`
+     against any adaptive Teacher `T`, together with the `≤ K`-element Herbrand
+     cover `kpt_finite_cover_of_bounded_choice` and a choice-free `PrimrecAST`
+     `OracleController` (`boundedKPTController` -> `FiniteCover.rectangle`).
+   - Proves `kpt_unbounded_defeats_any_fixed_round_bound`: for every fixed
+     round budget `B` and every deterministic adaptive `B`-round Student `S`,
+     an explicit decidable relation satisfying `∃ w < B + 1, ∀ y, R w y = true`
+     defeats `S` across all `B` rounds, isolating why `KPT` requires an
+     *a-priori* `w < K` bound whereas unbounded `Peano ⊢ ∃ w ∀ y` triggers the
+     `KreiselNCI` unbounded-horizon obstruction.
 -/
 
 namespace PNP.CoNPQuestionsAndKPT
@@ -51,7 +57,7 @@ open PNP.ArithmeticCoding PNP.WordNormalization PNP.HFSWordTable
 open PNP.ArithmeticEvaluator PNP.ArithmeticCircuitClosure
 open PNP.ReifiedPartrec PNP.ComputablePeanoProof
 
-/-! ## Section 1 (Node `D2` Part 1): Arithmetic Bounded Witness Search & Choice-Free `PrenexBounded` `coSatCert` -/
+/-! ## Section 1: Arithmetic Bounded Witness Search & Choice-Free `PrenexBounded` `coSatCert` -/
 
 section CandidatePacking
 
@@ -61,50 +67,70 @@ variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 noncomputable def coPack (e cw kw ct kt : V) : V :=
   ⟪e, ⟪cw, ⟪kw, ⟪ct, kt⟫⟫⟫⟫
 
+/-- Packs the 4 polynomial-bound parameters `(cw, kw, ct, kt)` into a single Cantor tuple. -/
 noncomputable def coPackParams (cw kw ct kt : V) : V :=
   ⟪cw, ⟪kw, ⟪ct, kt⟫⟫⟫
 
+/-- Extracts the verifier program code `e` from packed `coNP` certificate `w`. -/
 noncomputable def coProg (w : V) : V := π₁ w
+/-- Extracts the witness-length coefficient `cw` from packed `coNP` certificate `w`. -/
 noncomputable def coWitCoeff (w : V) : V := π₁ (π₂ w)
+/-- Extracts the witness-length exponent `kw` from packed `coNP` certificate `w`. -/
 noncomputable def coWitExp (w : V) : V := π₁ (π₂ (π₂ w))
+/-- Extracts the verifier-time coefficient `ct` from packed `coNP` certificate `w`. -/
 noncomputable def coTimeCoeff (w : V) : V := π₁ (π₂ (π₂ (π₂ w)))
+/-- Extracts the verifier-time exponent `kt` from packed `coNP` certificate `w`. -/
 noncomputable def coTimeExp (w : V) : V := π₂ (π₂ (π₂ (π₂ w)))
 
+/-- Projection law `coProg (coPack e cw kw ct kt) = e`. -/
 @[simp] theorem coProg_coPack (e cw kw ct kt : V) : coProg (coPack e cw kw ct kt) = e := by
   simp [coProg, coPack]
+/-- Projection law `coWitCoeff (coPack e cw kw ct kt) = cw`. -/
 @[simp] theorem coWitCoeff_coPack (e cw kw ct kt : V) :
     coWitCoeff (coPack e cw kw ct kt) = cw := by simp [coWitCoeff, coPack]
+/-- Projection law `coWitExp (coPack e cw kw ct kt) = kw`. -/
 @[simp] theorem coWitExp_coPack (e cw kw ct kt : V) :
     coWitExp (coPack e cw kw ct kt) = kw := by simp [coWitExp, coPack]
+/-- Projection law `coTimeCoeff (coPack e cw kw ct kt) = ct`. -/
 @[simp] theorem coTimeCoeff_coPack (e cw kw ct kt : V) :
     coTimeCoeff (coPack e cw kw ct kt) = ct := by simp [coTimeCoeff, coPack]
+/-- Projection law `coTimeExp (coPack e cw kw ct kt) = kt`. -/
 @[simp] theorem coTimeExp_coPack (e cw kw ct kt : V) :
     coTimeExp (coPack e cw kw ct kt) = kt := by simp [coTimeExp, coPack]
 
+/-- Eta law reconstructing `w` from its five projections via `coPack`. -/
 @[simp] theorem coPack_projections (w : V) :
     coPack (coProg w) (coWitCoeff w) (coWitExp w) (coTimeCoeff w) (coTimeExp w) = w := by
   simp [coPack, coProg, coWitCoeff, coWitExp, coTimeCoeff, coTimeExp]
 
+/-- `𝚺ᴬ₀` graph formula for `coProg`. -/
 def coProgDef : 𝚺ᴬ₀.Semisentence 2 := pi₁Def
+/-- `𝚺ᴬ₀` graph formula for `coWitCoeff`. -/
 def coWitCoeffDef : 𝚺ᴬ₀.Semisentence 2 := .mkSigma
   “c w. ∃ q <⁺ w, !pi₂Def q w ∧ !pi₁Def c q”
+/-- `𝚺ᴬ₀` graph formula for `coWitExp`. -/
 def coWitExpDef : 𝚺ᴬ₀.Semisentence 2 := .mkSigma
   “k w. ∃ q₁ <⁺ w, ∃ q₂ <⁺ q₁, !pi₂Def q₁ w ∧ !pi₂Def q₂ q₁ ∧ !pi₁Def k q₂”
+/-- `𝚺ᴬ₀` graph formula for `coTimeCoeff`. -/
 def coTimeCoeffDef : 𝚺ᴬ₀.Semisentence 2 := .mkSigma
   “c w. ∃ q₁ <⁺ w, ∃ q₂ <⁺ q₁, ∃ q₃ <⁺ q₂,
     !pi₂Def q₁ w ∧ !pi₂Def q₂ q₁ ∧ !pi₂Def q₃ q₂ ∧ !pi₁Def c q₃”
+/-- `𝚺ᴬ₀` graph formula for `coTimeExp`. -/
 def coTimeExpDef : 𝚺ᴬ₀.Semisentence 2 := .mkSigma
   “k w. ∃ q₁ <⁺ w, ∃ q₂ <⁺ q₁, ∃ q₃ <⁺ q₂,
     !pi₂Def q₁ w ∧ !pi₂Def q₂ q₁ ∧ !pi₂Def q₃ q₂ ∧ !pi₂Def k q₃”
+/-- `𝚺ᴬ₀` 6-ary graph formula for `coPack`. -/
 def coPackDef : 𝚺ᴬ₀.Semisentence 6 := .mkSigma
   “w e cw kw ct kt. ∃ q₁ <⁺ w, ∃ q₂ <⁺ q₁, ∃ q₃ <⁺ q₂,
     !pairDef q₃ ct kt ∧ !pairDef q₂ kw q₃ ∧ !pairDef q₁ cw q₂ ∧ !pairDef w e q₁”
 
+/-- Semantic characterization of `coProgDef`. -/
 @[simp] theorem coProgDef_eval (e w : V) : coProgDef.val.Evalb ![e, w] ↔ e = coProg w := by
   simp only [Nat.succ_eq_add_one, Nat.reduceAdd, coProgDef, Bounding.HierarchySymbol.Defined.iff,
     Fin.isValue, Matrix.cons_val_zero, Fin.Fin1.eq_one, Fin.succ_zero_eq_one, Matrix.cons_val_one,
     Matrix.cons_val_fin_one, coProg]
 
+/-- Semantic characterization of `coWitCoeffDef`. -/
 @[simp] theorem coWitCoeffDef_eval (c w : V) :
     coWitCoeffDef.val.Evalb ![c, w] ↔ c = coWitCoeff w := by
   simp only [Nat.succ_eq_add_one, Nat.reduceAdd, coWitCoeffDef, Fin.isValue,
@@ -114,6 +140,7 @@ def coPackDef : 𝚺ᴬ₀.Semisentence 6 := .mkSigma
     Bounding.HierarchySymbol.Defined.iff, Fin.succ_zero_eq_one, LogicalConnective.Prop.and_eq,
     ↓existsAndEq, pi₂_le_self, true_and, coWitCoeff]
 
+/-- Semantic characterization of `coWitExpDef`. -/
 @[simp] theorem coWitExpDef_eval (k w : V) :
     coWitExpDef.val.Evalb ![k, w] ↔ k = coWitExp w := by
   simp only [Nat.succ_eq_add_one, Nat.reduceAdd, coWitExpDef, Fin.isValue,
@@ -123,6 +150,7 @@ def coPackDef : 𝚺ᴬ₀.Semisentence 6 := .mkSigma
     Matrix.cons_app_two, Bounding.HierarchySymbol.Defined.iff, Fin.succ_zero_eq_one,
     LogicalConnective.Prop.and_eq, ↓existsAndEq, pi₂_le_self, true_and, coWitExp]
 
+/-- Semantic characterization of `coTimeCoeffDef`. -/
 @[simp] theorem coTimeCoeffDef_eval (c w : V) :
     coTimeCoeffDef.val.Evalb ![c, w] ↔ c = coTimeCoeff w := by
   simp only [Nat.succ_eq_add_one, Nat.reduceAdd, coTimeCoeffDef, Fin.isValue,
@@ -133,6 +161,7 @@ def coPackDef : 𝚺ᴬ₀.Semisentence 6 := .mkSigma
     Fin.succ_zero_eq_one, LogicalConnective.Prop.and_eq, ↓existsAndEq, pi₂_le_self, true_and,
     coTimeCoeff]
 
+/-- Semantic characterization of `coTimeExpDef`. -/
 @[simp] theorem coTimeExpDef_eval (k w : V) :
     coTimeExpDef.val.Evalb ![k, w] ↔ k = coTimeExp w := by
   simp only [Nat.succ_eq_add_one, Nat.reduceAdd, coTimeExpDef, Fin.isValue,
@@ -143,6 +172,7 @@ def coPackDef : 𝚺ᴬ₀.Semisentence 6 := .mkSigma
     Fin.succ_zero_eq_one, LogicalConnective.Prop.and_eq, ↓existsAndEq, pi₂_le_self, true_and,
     coTimeExp]
 
+/-- Semantic characterization of `coPackDef`. -/
 @[simp] theorem coPackDef_eval (w e cw kw ct kt : V) :
     coPackDef.val.Evalb ![w, e, cw, kw, ct, kt] ↔ w = coPack e cw kw ct kt := by
   simp only [Nat.succ_eq_add_one, Nat.reduceAdd, coPackDef, Fin.isValue,
@@ -173,24 +203,30 @@ instance coWitExp_definable : 𝚺ᴬ₀-Function₁[V] coWitExp := coWitExp_def
 instance coTimeCoeff_definable : 𝚺ᴬ₀-Function₁[V] coTimeCoeff := coTimeCoeff_defined.to_definable
 instance coTimeExp_definable : 𝚺ᴬ₀-Function₁[V] coTimeExp := coTimeExp_defined.to_definable
 
+/-- Polynomial witness-length bound `cw * (length x + 1) ^ kw` decoded from `w`. -/
 noncomputable def coWitLen (w x : V) : V :=
   coWitCoeff w * power (WordNormalization.length x + 1) (coWitExp w)
 
+/-- Polynomial verifier-runtime bound `ct * (length x + 1) ^ kt` decoded from `w`. -/
 noncomputable def coTimeBudget (w x : V) : V :=
   coTimeCoeff w * power (WordNormalization.length x + 1) (coTimeExp w)
 
+/-- `𝚺ᴬ₁` graph formula for `coWitLen`. -/
 def coWitLenDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “bw w x. ∃ c k l p, !coWitCoeffDef.val c w ∧ !coWitExpDef.val k w ∧
     !WordNormalization.lengthDef.val l x ∧ !powerDef.val p k (l + 1) ∧ bw = c * p”
 
+/-- `𝚺ᴬ₁` graph formula for `coTimeBudget`. -/
 def coTimeBudgetDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “bt w x. ∃ c k l p, !coTimeCoeffDef.val c w ∧ !coTimeExpDef.val k w ∧
     !WordNormalization.lengthDef.val l x ∧ !powerDef.val p k (l + 1) ∧ bt = c * p”
 
+/-- Semantic characterization of `coWitLenDef`. -/
 @[simp] theorem coWitLenDef_eval (bw w x : V) :
     coWitLenDef.val.Evalb ![bw, w, x] ↔ bw = coWitLen w x := by
   simp [coWitLenDef, coWitLen]
 
+/-- Semantic characterization of `coTimeBudgetDef`. -/
 @[simp] theorem coTimeBudgetDef_eval (bt w x : V) :
     coTimeBudgetDef.val.Evalb ![bt, w, x] ↔ bt = coTimeBudget w x := by
   simp [coTimeBudgetDef, coTimeBudget]
@@ -203,9 +239,11 @@ instance coTimeBudget_defined : 𝚺ᴬ₁-Function₂[V] coTimeBudget via coTim
 instance coWitLen_definable : 𝚺ᴬ₁-Function₂[V] coWitLen := coWitLen_defined.to_definable
 instance coTimeBudget_definable : 𝚺ᴬ₁-Function₂[V] coTimeBudget := coTimeBudget_defined.to_definable
 
+/-- `coWitLen w` is invariant under word normalization `norm x`. -/
 @[simp] theorem coWitLen_norm (w x : V) : coWitLen w (norm x) = coWitLen w x := by
   simp [coWitLen, WordNormalization.length]
 
+/-- `coTimeBudget w` is invariant under word normalization `norm x`. -/
 @[simp] theorem coTimeBudget_norm (w x : V) :
     coTimeBudget w (norm x) = coTimeBudget w x := by
   simp [coTimeBudget, WordNormalization.length]
@@ -223,11 +261,13 @@ def witSearchBlueprint : PR.Blueprint 2 where
       !evaluateDef.val ev e c bt ∧ ((ev = 2 ∧ u = 1) ∨ (ev ≠ 2 ∧ u = 0)))”
 
 open scoped Classical in
+/-- Single primitive-recursion step for `witSearch`: latches at `1` once witness index `j` is accepted by `coProg w`. -/
 noncomputable def witStep (w x j z : V) : V :=
   if z = 1 then 1
   else if evaluate (coProg w) (concatWord x (bitsHFS (coWitLen w x) j)) (coTimeBudget w x) = 2
     then 1 else 0
 
+/-- `PR.Construction` realizing `witSearchBlueprint` in any `𝗜𝚺₁` model `V`. -/
 noncomputable def witSearchConstruction : PR.Construction V witSearchBlueprint where
   zero := fun _ => 0
   succ := fun p j z => witStep (p 0) (p 1) j z
@@ -251,15 +291,18 @@ noncomputable def witSearchConstruction : PR.Construction V witSearchBlueprint w
           (coTimeBudget (v 3) (v 4)) = 2 <;>
         simp [hz, hev]
 
+/-- Bounded witness-search indicator over `j < m` returning `1` iff some `j < m` is accepted. -/
 noncomputable def witSearch (w x m : V) : V :=
   witSearchConstruction.result ![w, x] m
 
+/-- `𝚺ᴬ₁` graph formula for `fun m w x => witSearch w x m`. -/
 def witSearchDef : 𝚺ᴬ₁.Semisentence 4 := witSearchBlueprint.resultDef
 
 instance witSearch_defined :
     𝚺ᴬ₁-Function₃[V] (fun m w x => witSearch w x m) via witSearchDef :=
   .mk fun _ => by simp [witSearchDef, witSearchConstruction.result_defined_iff]; rfl
 
+/-- Argument-reordered `𝚺ᴬ₁` graph formula for `witSearch` (`(out, w, x, m)`). -/
 def witSearchOrderedDef : 𝚺ᴬ₁.Semisentence 4 :=
   witSearchDef.rew (Rew.subst ![#0, #3, #1, #2])
 
@@ -270,9 +313,11 @@ instance witSearch_ordered_defined :
 instance witSearch_ordered_definable :
     𝚺ᴬ₁-Function₃[V] witSearch := witSearch_ordered_defined.to_definable
 
+/-- Base case `witSearch w x 0 = 0`. -/
 @[simp] theorem witSearch_zero (w x : V) : witSearch w x 0 = 0 := by
   simp [witSearch, witSearchConstruction]
 
+/-- Step law `witSearch w x (m + 1) = witStep w x m (witSearch w x m)`. -/
 @[simp] theorem witSearch_succ (w x m : V) :
     witSearch w x (m + 1) = witStep w x m (witSearch w x m) := by
   simp [witSearch, witSearchConstruction]
@@ -300,6 +345,7 @@ private theorem witSearch_spec (w x m : V) :
         · exact hev
     · exact Or.inr ⟨by simp only [hm1, ↓reduceIte], j, lt_trans hj (lt_add_one m), hev⟩
 
+/-- `witSearch w x m` takes only Boolean values `0` or `1`. -/
 theorem witSearch_binary (w x m : V) :
     witSearch w x m = 0 ∨ witSearch w x m = 1 :=
   (witSearch_spec w x m).imp And.left And.left
@@ -310,6 +356,7 @@ section HasWitAndCert
 
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- `witSearch w x m = 1` iff some `j < m` produces an accepting witness for `coProg w` on `x`. -/
 theorem witSearch_eq_one_iff (w x m : V) :
     witSearch w x m = 1 ↔
       ∃ j < m,
@@ -319,6 +366,7 @@ theorem witSearch_eq_one_iff (w x m : V) :
       fun ⟨j, hj, hev⟩ => False.elim (hall j hj hev)⟩
   · exact ⟨fun _ => hex, fun _ => h1⟩
 
+/-- `witSearch w x m = 0` iff no `j < m` produces an accepting witness for `coProg w` on `x`. -/
 theorem witSearch_eq_zero_iff (w x m : V) :
     witSearch w x m = 0 ↔
       ∀ j < m,
@@ -333,9 +381,11 @@ some witness `bitsHFS (coWitLen w x) j` (`j < Exp.exp (coWitLen w x)`) within `c
 noncomputable def hasWit (w x : V) : V :=
   witSearch w x (Exp.exp (coWitLen w x))
 
+/-- `𝚺ᴬ₁` graph formula for `hasWit`. -/
 def hasWitDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “z w x. ∃ bw bx, !coWitLenDef.val bw w x ∧ !expDef bx bw ∧ !witSearchOrderedDef.val z w x bx”
 
+/-- Semantic characterization of `hasWitDef` as `z = hasWit w x`. -/
 @[simp] theorem hasWitDef_eval (z w x : V) :
     hasWitDef.val.Evalb ![z, w, x] ↔ z = hasWit w x := by
   simp only [Nat.succ_eq_add_one, Nat.reduceAdd, hasWitDef, Fin.isValue,
@@ -351,24 +401,29 @@ instance hasWit_defined : 𝚺ᴬ₁-Function₂[V] hasWit via hasWitDef :=
   .mk fun v => by rw [Matrix.fun_eq_vec_three v]; exact hasWitDef_eval _ _ _
 instance hasWit_definable : 𝚺ᴬ₁-Function₂[V] hasWit := hasWit_defined.to_definable
 
+/-- `hasWit w x` takes only values `0` or `1`. -/
 theorem hasWit_binary (w x : V) : hasWit w x = 0 ∨ hasWit w x = 1 :=
   witSearch_binary _ _ _
 
+/-- `hasWit w x = 1` iff some `j < Exp.exp (coWitLen w x)` is accepted by `coProg w` within `coTimeBudget w x`. -/
 theorem hasWit_eq_one_iff (w x : V) :
     hasWit w x = 1 ↔
       ∃ j < Exp.exp (coWitLen w x),
         evaluate (coProg w) (concatWord x (bitsHFS (coWitLen w x) j)) (coTimeBudget w x) = 2 :=
   witSearch_eq_one_iff _ _ _
 
+/-- `hasWit w x = 0` iff no `j < Exp.exp (coWitLen w x)` is accepted by `coProg w` within `coTimeBudget w x`. -/
 theorem hasWit_eq_zero_iff (w x : V) :
     hasWit w x = 0 ↔
       ∀ j < Exp.exp (coWitLen w x),
         evaluate (coProg w) (concatWord x (bitsHFS (coWitLen w x) j)) (coTimeBudget w x) ≠ 2 :=
   witSearch_eq_zero_iff _ _ _
 
+/-- `concatWord` ignores non-word noise on its left operand (`concatWord (norm u) v = concatWord u v`). -/
 theorem concatWord_norm_left (u v : V) : concatWord (norm u) v = concatWord u v := by
   simp [concatWord]
 
+/-- `hasWit w` is invariant under word normalization `norm x`. -/
 theorem hasWit_norm (w x : V) : hasWit w (norm x) = hasWit w x := by
   rcases hasWit_binary w x with h0 | h1
   · rw [h0]
@@ -403,29 +458,35 @@ polynomially-bounded Cook–Reckhow proof system"). -/
 def coSatExists : ArithmeticSentence :=
   ∃¹ coSatCert
 
+/-- `coSatBoundedMatrix` is syntactically `Bounded`. -/
 theorem coSatBoundedMatrix_supported : Bounded coSatBoundedMatrix :=
   collectPi1_bounded coSatPi.pi_prop
 
-/-- **Node `D2` Key Discovery:** `coSatCert` is strictly `PrenexBounded` (`Π₁⁰`) in `𝗜𝚺₁`,
-choice-free via `ConstructivePrenex.collectPi1`. -/
+/-- `coSatCert` is syntactically `PrenexBounded` (`Π₁⁰`) in `𝗜𝚺₁`,
+constructed choice-freely via `ConstructivePrenex.collectPi1`. -/
 theorem coSatCert_supported : PrenexBounded coSatCert :=
   collectPi1_prenexBounded coSatPi.pi_prop
 
+/-- `coSatCert` lies in `Foundation`'s `𝚷ᴬ₁` hierarchy. -/
 theorem coSatCert_pi1 : ℬ[<, ℒₒᵣ].Hierarchy 𝚷 1 coSatCert :=
   prenexBounded_is_pi1 coSatCert_supported
 
+/-- `𝗜𝚺₁` proves `∀ w, coSatPi w ↔ coSatCert w`. -/
 theorem isigma1_coSatCert_equiv : 𝗜𝚺₁ ⊢ ∀¹ (coSatPi.val 🡘 coSatCert) :=
   collectPi1_provable_iSigma1 coSatPi.pi_prop
 
+/-- `Peano` proves `∀ w, coSatPi w ↔ coSatCert w`. -/
 theorem pa_coSatCert_equiv : Peano ⊢ ∀¹ (coSatPi.val 🡘 coSatCert) :=
   Entailment.WeakerThan.pbl isigma1_coSatCert_equiv
 
+/-- `Peano` proves `(∃¹ coSatPi) ↔ coSatExists`. -/
 theorem pa_coSatExists_equiv : Peano ⊢ (∃¹ coSatPi.val) 🡘 coSatExists := by
   apply complete.{0} Peano _; intro M _ _
   have he := Theory.Proof.sound pa_coSatCert_equiv (inferInstance : M↓[ℒₒᵣ] ⊧* Peano)
   simp [models_iff, coSatExists] at he ⊢
   exact exists_congr he
 
+/-- Semantic characterization of `coSatPi` in any `𝗜𝚺₁` model `M`. -/
 theorem coSatPi_eval_iff {M : Type*} [ORingStructure M] [M↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (w : M) :
     coSatPi.val.Evalb ![w] ↔
       ∀ x : M, (¬SATCertificate.satWordDef.Evalb ![x] ↔
@@ -452,6 +513,7 @@ theorem coSatPi_eval_iff {M : Type*} [ORingStructure M] [M↓[ℒₒᵣ] ⊧* �
       exact zero_ne_one (h0.symm.trans (hiff.mp hns))
     · exact Or.inl ⟨h1, hiff.mpr h1⟩
 
+/-- Semantic characterization of `coSatCert` in any `𝗜𝚺₁` model `M`. -/
 theorem coSatCert_eval_iff {M : Type*} [ORingStructure M] [M↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (w : M) :
     coSatCert.Evalb ![w] ↔
       ∀ x : M, (¬SATCertificate.satWordDef.Evalb ![x] ↔
@@ -466,6 +528,7 @@ theorem coSatCert_eval_iff {M : Type*} [ORingStructure M] [M↓[ℒₒᵣ] ⊧* 
 def coIndex (e cw kw ct kt : Nat) : Nat :=
   Nat.pair e (Nat.pair cw (Nat.pair kw (Nat.pair ct kt)))
 
+/-- On `Nat`, `coPack` agrees identically with `coIndex`. -/
 theorem coPack_nat (e cw kw ct kt : Nat) : coPack e cw kw ct kt = coIndex e cw kw ct kt := by
   simp only [coPack, coIndex, nat_pair_eq]
 
@@ -531,6 +594,7 @@ private theorem nat_witSearch_eval_iff (e n t : Nat) (xs : BinaryMachine.Word) :
     rw [hbits, concatWord_encodeWord_nat, ← encode_coProg_decode e]
     exact (evaluate_encodeWord_eq_two_iff _ (xs ++ ws) _).mpr hev
 
+/-- Standard-model (`Nat`) characterization of `coSatCert` as an exact `BinaryMachine` `UNSAT` verifier with polynomial witness length and runtime. -/
 theorem coSatCert_nat_iff (w : Nat) :
     coSatCert.Evalb (M := Nat) ![w] ↔
       ∀ xs : BinaryMachine.Word,
@@ -576,8 +640,8 @@ theorem coSatCert_nat_iff (w : Nat) :
     simp_rw [hcat_norm]
     exact (nat_witSearch_eval_iff (coProg w) _ _ xs).symm
 
-/-- **Node `D2` Standard-Model Correspondence:** `coSatExists` holds in `Nat` iff
-`!satWord ∈ NP` (`NP = coNP`, kept 100% open and unassumed). -/
+/-- **Standard-Model Correspondence for `coSatExists`:** `coSatExists` holds
+in `Nat` iff `!satWord ∈ NP` (`NP = coNP`, kept open and unassumed). -/
 theorem coSatExists_nat_iff :
     coSatExists.Evalb (M := Nat) ![] ↔
       SATCertificate.InNP (fun x => !SATCertificate.satWord x) := by
@@ -595,7 +659,7 @@ theorem coSatExists_nat_iff :
       coTimeCoeff_coPack, coTimeExp_coPack, BinaryMachine.decodeProgram_encode]
     exact hp xs
 
-/-! ## Section 2 (Node `D2` Part 2): Neutral `OrdinaryCoNP_Q1`–`Q4`, `R01`–`R03`, Kleene Slash & `InP → coNP` -/
+/-! ## Section 2: Neutral `OrdinaryCoNP_Q1`–`Q4`, Stability Bridges, Kleene Slash & `InP → coNP` -/
 
 /-- Unbounded Cook–Reckhow `UNSAT` verifier correctness (soundness & completeness at some
 witness length and some budget, independent of polynomial bounds). -/
@@ -613,6 +677,7 @@ def coSatPoly : ArithmeticSemisentence 1 :=
 
 attribute [irreducible] coSatPi coSatBoundedMatrix coSatCert
 
+/-- Existential-bounds wrapper asserting there exist `(cw, kw, ct, kt)` making `coPack e cw kw ct kt` satisfy `coSatCert`. -/
 def coSatPackWitness : ArithmeticSemisentence 1 :=
   “e. ∃ cw kw ct kt w, !coPackDef.val w e cw kw ct kt ∧ !coSatCert w”
 
@@ -644,15 +709,19 @@ def coSatPsiPi : 𝚷ᴬ₁.Semisentence 3 := .mkPi
     ¬!pairDef.val p₃ cw p₂ ∨ ¬!pairDef.val w e p₃ ∨
     !coSatPi.val w”
 
+/-- `PrenexBounded` 3-ary matrix `∀¹ (collectPi1 coSatPsiPi)` for `coSatPsi`. -/
 def coSatPsiMatrix : ArithmeticSemisentence 3 :=
   ∀¹ (collectPi1 coSatPsiPi.val)
 
+/-- Existential-clock `rawCert coSatPsiMatrix` asserting program `e` admits polynomial witness and runtime bounds for `UNSAT`. -/
 def coSatPsi : ArithmeticSemisentence 1 :=
   rawCert coSatPsiMatrix
 
+/-- `coSatPsiMatrix` satisfies `PrenexBounded`. -/
 theorem coSatPsiMatrix_supported : PrenexBounded coSatPsiMatrix :=
   collectPi1_prenexBounded coSatPsiPi.pi_prop
 
+/-- `𝗜𝚺₁` proves `∀ e, coSatPackWitness e ↔ coSatPsi e`. -/
 theorem isigma1_coSatPsi_equiv :
     𝗜𝚺₁ ⊢ ∀¹ (coSatPackWitness 🡘 coSatPsi) := by
   have hp : 𝗜𝚺₁ ⊢ ∀¹* (coSatPsiPi.val 🡘 coSatPsiMatrix) :=
@@ -699,10 +768,12 @@ theorem isigma1_coSatPsi_equiv :
 
 attribute [irreducible] coSatPsiMatrix
 
+/-- `Peano` proves `∀ e, coSatPackWitness e ↔ coSatPsi e`. -/
 theorem pa_coSatPsi_equiv :
     Peano ⊢ ∀¹ (coSatPackWitness 🡘 coSatPsi) :=
   Entailment.WeakerThan.pbl isigma1_coSatPsi_equiv
 
+/-- `Peano` proves `coSatExists ↔ ∃¹ coSatPsi`. -/
 theorem pa_coSatExists_iff_exists_coSatPsi :
     Peano ⊢ coSatExists 🡘 (∃¹ coSatPsi) := by
   apply complete.{0} Peano _; intro M _ _
@@ -719,6 +790,7 @@ theorem pa_coSatExists_iff_exists_coSatPsi :
     obtain ⟨cw, kw, ct, kt, hw⟩ := (hp e).mpr he
     exact ⟨coPack e cw kw ct kt, hw⟩
 
+/-- `Peano` proves `∀ e, (coSatCorrect e ∧ coSatPoly e) → coSatPsi e`. -/
 theorem pa_correct_and_poly_imp_coSatPsi :
     Peano ⊢ ∀¹ ((coSatCorrect ⋏ coSatPoly) 🡒 coSatPsi) := by
   apply complete.{0} Peano _; intro M _ _
@@ -757,62 +829,76 @@ theorem pa_correct_and_poly_imp_coSatPsi :
       coTimeBudget (coPack e cw kw ct kt) x, ?_⟩
     rw [coProg_coPack] at hev; exact hev.symm
 
-/-- Neutral formalizations of `OrdinaryCoNP_Q1`–`Q4` instantiating `AbstractBehavioralSwitch`. -/
+/-- Question Q1 for `coNP`: `Peano ⊢ coSatExists` implies `Heyting ⊢ ∃¹ intuitionisticReading coSatCert`. -/
 def OrdinaryCoNP_Q1 : Prop := SpecQ1 coSatCert
+/-- Negative-translation variant of `OrdinaryCoNP_Q1`. -/
 def OrdinaryCoNP_Q1Neg : Prop := (Peano ⊢ coSatExists) → (Heyting ⊢ ∃¹ coSatCertᴺ)
+/-- Question Q2 for `coNP`: double-negation stability of `∃¹ intuitionisticReading coSatCert` in `Heyting`. -/
 def OrdinaryCoNP_Q2 : Prop := SpecQ2 coSatCert
+/-- Negative-translation variant of `OrdinaryCoNP_Q2`. -/
 def OrdinaryCoNP_Q2Neg : Prop := Heyting ⊢ (∼∼(∃¹ coSatCertᴺ) 🡒 ∃¹ coSatCertᴺ)
+/-- Question Q3 for `coNP`: standard-model truth of `coSatExists` implies a standard `Peano`-provable certificate `w`. -/
 def OrdinaryCoNP_Q3 : Prop := SpecQ3 coSatCert
+/-- Question Q4 for `coNP`: existence of a single standard verifier `U` with `Peano ⊢ coSatCorrect/[↑U]` and `Peano ⊢ coSatExists → coSatPsi/[↑U]`. -/
 def OrdinaryCoNP_Q4 : Prop := SpecQ4 coSatCert coSatCorrect coSatPsi
 
+/-- Equivalence of `OrdinaryCoNP_Q1` formulated over `Heyting` vs. `OpenHeyting`. -/
 theorem ordinaryCoNP_Q1_iff_openHeyting :
     OrdinaryCoNP_Q1 ↔
       ((Peano ⊢ coSatExists) → (OpenHeyting ⊢ ∃¹ intuitionisticReading coSatCert)) :=
   specQ1_iff_openHeyting coSatCert
 
+/-- `OrdinaryCoNP_Q1` is equivalent to its negative-translation form `OrdinaryCoNP_Q1Neg`. -/
 theorem ordinaryCoNP_Q1_iff_neg : OrdinaryCoNP_Q1 ↔ OrdinaryCoNP_Q1Neg :=
   imp_congr_right fun _ => (existential_provability_erasure coSatCert coSatCert_supported).symm
 
+/-- `OrdinaryCoNP_Q1` holds iff `Peano ⊢ coSatExists` implies extraction of a standard PA-provable `coSatCert` code. -/
 theorem ordinaryCoNP_Q1_iff_pa_cert :
     OrdinaryCoNP_Q1 ↔ ((Peano ⊢ coSatExists) → ∃ w : Nat, Peano ⊢ coSatCert/[↑w]) :=
   specQ1_iff_pa_cert coSatCert coSatCert_supported
 
+/-- `OrdinaryCoNP_Q2` is equivalent to its negative-translation form `OrdinaryCoNP_Q2Neg`. -/
 theorem ordinaryCoNP_Q2_iff_neg : OrdinaryCoNP_Q2 ↔ OrdinaryCoNP_Q2Neg :=
   (stability_provability_erasure coSatCert coSatCert_supported).symm
 
-/-- `R01` for `coSatCert`: Markov stability iff a single conditional `Peano` certificate. -/
+/-- Stability characterization for `coSatCert`: double-negation stability in `Heyting` iff a single conditional `Peano` certificate. -/
 theorem ordinaryCoNP_Q2_iff_conditional_pa_cert :
     OrdinaryCoNP_Q2 ↔ ∃ w : Nat, Peano ⊢ (coSatExists 🡒 coSatCert/[↑w]) :=
   specQ2_iff_conditional_pa_cert coSatCert coSatCert_supported
 
-/-- `R02` for `coSatCert`: under standard-model falsity (`NP ≠ coNP`), Markov stability iff
-`Peano ⊢ ∼coSatExists`. -/
+/-- Under standard-model falsity (`NP ≠ coNP`), `OrdinaryCoNP_Q2` is
+equivalent to `Peano ⊢ ∼coSatExists`. -/
 theorem ordinaryCoNP_Q2_of_false_iff_pa_refutes
     (hfalse : ¬coSatExists.Evalb (M := Nat) ![]) :
     OrdinaryCoNP_Q2 ↔ (Peano ⊢ ∼coSatExists) :=
   specQ2_of_false_iff_pa_refutes coSatCert coSatCert_supported hfalse
 
+/-- Under `¬InNP (!satWord)`, `OrdinaryCoNP_Q2` is equivalent to `Peano ⊢ ∼coSatExists`. -/
 theorem ordinaryCoNP_Q2_of_not_inNP_coSat_iff_pa_refutes
     (hfalse : ¬SATCertificate.InNP (fun x => !SATCertificate.satWord x)) :
     OrdinaryCoNP_Q2 ↔ (Peano ⊢ ∼coSatExists) :=
   ordinaryCoNP_Q2_of_false_iff_pa_refutes fun h => hfalse (coSatExists_nat_iff.mp h)
 
-/-- `R03` for `coSatCert`: under `Peano ⊢ coSatExists`, Markov stability iff a standard `Peano`
-proof-system certificate `Peano ⊢ coSatCert/[↑w]`. -/
+/-- Under `Peano ⊢ coSatExists`, `OrdinaryCoNP_Q2` is equivalent to a
+standard `Peano`-provable proof-system certificate `Peano ⊢ coSatCert/[↑w]`. -/
 theorem ordinaryCoNP_Q2_of_pa_exists_iff_pa_cert (hpa : Peano ⊢ coSatExists) :
     OrdinaryCoNP_Q2 ↔ ∃ w : Nat, Peano ⊢ coSatCert/[↑w] :=
   specQ2_of_pa_exists_iff_pa_cert coSatCert coSatCert_supported hpa
 
+/-- `OrdinaryCoNP_Q2` implies `OrdinaryCoNP_Q1`. -/
 theorem ordinaryCoNP_Q2_imp_Q1 : OrdinaryCoNP_Q2 → OrdinaryCoNP_Q1 :=
   specQ2_imp_specQ1 coSatCert coSatCert_supported
 
+/-- `OrdinaryCoNP_Q3` unconditionally implies `OrdinaryCoNP_Q1`. -/
 theorem ordinaryCoNP_Q3_imp_Q1 : OrdinaryCoNP_Q3 → OrdinaryCoNP_Q1 :=
   specQ3_imp_specQ1 coSatCert coSatCert_supported
 
+/-- When `coSatExists` is true in `Nat`, `OrdinaryCoNP_Q3` implies `OrdinaryCoNP_Q2`. -/
 theorem ordinaryCoNP_Q3_of_true_imp_Q2 (htrue : coSatExists.Evalb (M := Nat) ![])
     (h3 : OrdinaryCoNP_Q3) : OrdinaryCoNP_Q2 :=
   specQ3_of_true_imp_specQ2 coSatCert coSatCert_supported htrue h3
 
+/-- Restates `OrdinaryCoNP_Q3` in terms of `SATCertificate.InNP (!satWord)`. -/
 theorem ordinaryCoNP_Q3_iff_inNP_pa_cert :
     OrdinaryCoNP_Q3 ↔
       (SATCertificate.InNP (fun x => !SATCertificate.satWord x) →
@@ -826,6 +912,7 @@ theorem heyting_coSatCert_existential_iff_pa_cert :
     (Heyting ⊢ ∃¹ intuitionisticReading coSatCert) ↔ ∃ w : Nat, Peano ⊢ coSatCert/[↑w] :=
   existential_iff_pa_certificate coSatCert coSatCert_supported
 
+/-- Kleene-slash witness extraction: `Heyting ⊢ ∃¹ intuitionisticReading coSatCert` yields `Slash` and a standard numeral `w` satisfying `Glue`. -/
 theorem heyting_coSatCert_kleene_slash
     (h : Heyting ⊢ ∃¹ intuitionisticReading coSatCert) :
     Slash (∃¹ intuitionisticReading coSatCert) ∧
@@ -834,6 +921,7 @@ theorem heyting_coSatCert_kleene_slash
   refine ⟨hsl, ?_⟩
   simpa [slash_exs] using hsl
 
+/-- For every standard verifier code `U`, `Peano ⊢ coSatPsi/[↑U]` iff `Heyting ⊢ ∼∼(intuitionisticReading (coSatPsi/[↑U]))`. -/
 theorem pa_coSatPsi_instance_iff_heyting_doubleNeg (U : Nat) :
     (Peano ⊢ coSatPsi/[(↑U : ClosedTerm ℒₒᵣ)]) ↔
       (Heyting ⊢ ∼∼(intuitionisticReading (coSatPsi/[(↑U : ClosedTerm ℒₒᵣ)]))) := by
@@ -859,6 +947,7 @@ theorem pa_coSatPsi_instance_iff_heyting_doubleNeg (U : Nat) :
     exact (PNP.NegativeCertificates.pa_negative_provable_iff _).mp
       (PNP.HAClassicalEmbedding.heyting_to_pa hn)
 
+/-- `Peano ⊢ coSatExists` iff `Heyting ⊢ ∼∼(∃¹ intuitionisticReading coSatCert)`. -/
 theorem pa_iff_heyting_doubleNeg_coSatExists :
     (Peano ⊢ coSatExists) ↔ (Heyting ⊢ ∼∼(∃¹ intuitionisticReading coSatCert)) := by
   have h1 := PNP.NegativeCertificates.pa_existential_iff_heyting_double_negation coSatCert
@@ -889,6 +978,7 @@ def flipInstruction (len symIdx : Nat) (ins : BinaryMachine.Instruction) :
     else (len + 1, 9)
   else if ins.1 < len then ins else (len + 1, 9)
 
+/-- Output-inverting `BinaryMachine.Program` wrapper that flips halting Boolean outputs (`false ↔ true`) in at most one extra step. -/
 def flipProgram (p : BinaryMachine.Program) : BinaryMachine.Program :=
   if p = [] then []
   else p.map (fun row => row.mapIdx (flipInstruction p.length)) ++ [[(0, 0), (0, 0), (0, 0)]]
@@ -1008,6 +1098,7 @@ private theorem evaluate_flipProgram_of_evaluate {p : BinaryMachine.Program}
   exact (BinaryMachine.evaluate_spec (flipProgram p) xs (fuel + 1) (!b)).mpr
     ⟨t + 1, by omega, fin', hex_full, hout'⟩
 
+/-- `InP satWord` implies `InNP (!satWord)` via `flipProgram` (with 0-bit witnesses). -/
 theorem inP_satWord_implies_inNP_coSatWord (hP : SATCertificate.InP SATCertificate.satWord) :
     SATCertificate.InNP (fun x => !SATCertificate.satWord x) := by
   rcases hP with ⟨p, c, k, hp⟩
@@ -1046,21 +1137,24 @@ theorem inP_satWord_implies_inNP_coSatWord (hP : SATCertificate.InP SATCertifica
         rw [htrue] at hfalseB
         cases hfalseB
 
-/-- **Node `D2` (`InP satWord → coSatExists`):** any deterministic polynomial-time solver for
-`satWord` yields a `0`-bit-witness `coSatCert` verifier (`Nat` and from `Peano ⊢ satExists`). -/
+/-- **`InP satWord → coSatExists`:** any deterministic polynomial-time solver
+for `satWord` yields a `0`-bit-witness `coSatCert` verifier in `Nat`. -/
 theorem inP_satWord_implies_coSatExists (hP : SATCertificate.InP SATCertificate.satWord) :
     coSatExists.Evalb (M := Nat) ![] :=
   coSatExists_nat_iff.mpr (inP_satWord_implies_inNP_coSatWord hP)
 
+/-- `Peano ⊢ satExists` implies standard-model truth of `coSatExists`. -/
 theorem pa_satExists_implies_coSatExists_nat (hpa : Peano ⊢ SATCertificate.satExists) :
     coSatExists.Evalb (M := Nat) ![] :=
   inP_satWord_implies_coSatExists (SATQuestions.pa_satExists_imp_inP_satWord hpa)
 
+/-- Combining `OrdinaryCoNP_Q3` with `InP satWord` yields a standard `Peano`-provable `coSatCert` witness. -/
 theorem ordinaryCoNP_Q3_of_inP_satWord_imp_pa_coCert
     (hq3 : OrdinaryCoNP_Q3) (hP : SATCertificate.InP SATCertificate.satWord) :
     ∃ w : Nat, Peano ⊢ coSatCert/[↑w] :=
   hq3 (inP_satWord_implies_coSatExists hP)
 
+/-- Combining `OrdinaryCoNP_Q4` with `Peano ⊢ coSatExists` yields a named standard verifier `U` with `Peano ⊢ coSatCorrect/[↑U]` and `Peano ⊢ coSatPsi/[↑U]`. -/
 theorem ordinaryQ4_like_coNP_bridge
     (hq4 : OrdinaryCoNP_Q4) (hpa : Peano ⊢ coSatExists) :
     ∃ U : Nat, (Peano ⊢ coSatCorrect/[(↑U : ClosedTerm ℒₒᵣ)]) ∧
@@ -1087,7 +1181,7 @@ theorem ordinaryQ_sat_to_ordinaryCoNP
   have hq2 : OrdinaryCoNP_Q2 := ordinaryCoNP_Q3_of_true_imp_Q2 hnat hq3co
   exact ⟨⟨w, hw⟩, hha, ordinaryCoNP_Q2_imp_Q1 hq2, hq2⟩
 
-/-! ## Section 3 (Node `D3`): Krajíček–Pudlák–Takeuti (`KPT`, 1991) Bounded-Round Student–Teacher Extraction vs. Unbounded `KreiselNCI` -/
+/-! ## Section 3: Krajíček–Pudlák–Takeuti (`KPT`, 1991) Bounded-Round Extraction vs. Unbounded `KreiselNCI` -/
 
 section KPTBoundedExtraction
 
@@ -1133,10 +1227,12 @@ def kptVisitedRec {α β : Type*} {K : Nat} (R : α → Fin K → β → Bool) (
       if R x i y then [i]
       else i :: kptVisitedRec R x T rem (by omega) (tr ++ [(i, y)])
 
+/-- List of candidates `i : Fin K` queried during the greedy `KPT` run against adaptive Teacher `T`. -/
 def kptRunCandidates {α β : Type*} {K : Nat} (R : α → Fin K → β → Bool) (x : α)
     (T : KPTTeacher K β) : List (Fin K) :=
   kptVisitedRec R x T K (Nat.le_refl K) []
 
+/-- Length invariant: `kptVisitedRec` with budget `rem` visits at most `rem` candidates. -/
 theorem kptVisitedRec_length_le {α β : Type*} {K : Nat} (R : α → Fin K → β → Bool) (x : α)
     (T : KPTTeacher K β) :
     ∀ (rem : Nat) (hrem : rem ≤ K) (tr : KPTTranscript K β),
@@ -1148,6 +1244,7 @@ theorem kptVisitedRec_length_le {α β : Type*} {K : Nat} (R : α → Fin K → 
       · exact Nat.succ_le_succ (Nat.zero_le rem)
       · exact Nat.succ_le_succ (kptVisitedRec_length_le R x T rem _ _)
 
+/-- `kptRunCandidates` visits at most `K` candidates. -/
 theorem kptRunCandidates_length_le {α β : Type*} {K : Nat} (R : α → Fin K → β → Bool) (x : α)
     (T : KPTTeacher K β) : (kptRunCandidates R x T).length ≤ K :=
   kptVisitedRec_length_le R x T K (Nat.le_refl K) []
@@ -1198,10 +1295,10 @@ private theorem kptStudentRec_complete {α β : Type*} {K : Nat} (R : α → Fin
             (by rw [List.length_append, List.length_singleton, htr]; omega)
         exact ⟨i, trOut, hres, List.mem_cons_of_mem _ hmem, hlen, hok⟩
 
-/-- **Node `D3` Constructive `KPT` Extraction Theorem (`kpt_bounded_student_teacher_extraction`):**
-Whenever `∃ i : Fin K, ∀ y : β, R x i y = true` holds, the greedy `K`-round Student `kptStudent`
-succeeds against **every** adaptive Teacher `T : KPTTeacher K β` within `< K` queries, and
-`kptStudent` soundness holds with zero axioms (`#[]`). -/
+/-- **Constructive `KPT` Bounded-Round Extraction (`kpt_bounded_student_teacher_extraction`):**
+Whenever `∃ i : Fin K, ∀ y : β, R x i y = true` holds, the greedy `K`-round
+Student `kptStudent` succeeds against every adaptive Teacher `T : KPTTeacher K β`
+within `< K` queries, with axiom-free soundness. -/
 theorem kpt_bounded_student_teacher_extraction {α β : Type*} {K : Nat}
     (R : α → Fin K → β → Bool) (x : α)
     (hex : ∃ i : Fin K, ∀ y : β, R x i y = true) (T : KPTTeacher K β) :
@@ -1213,6 +1310,7 @@ theorem kpt_bounded_student_teacher_extraction {α β : Type*} {K : Nat}
   obtain ⟨i₀, hi₀⟩ := hex
   exact kptStudentRec_complete R x T i₀ hi₀ K (Nat.le_refl K) ((Nat.sub_self K).symm ▸ Nat.zero_le _) [] (Nat.sub_self K).symm
 
+/-- Axiom-free soundness of `kptStudent`: any returned `(i, tr)` has `tr.length < K` and satisfies `R x i (T tr i) = true`. -/
 theorem kptStudent_sound {α β : Type*} {K : Nat} (R : α → Fin K → β → Bool) (x : α)
     (T : KPTTeacher K β) {i : Fin K} {tr : KPTTranscript K β}
     (h : kptStudent R x T = some (i, tr)) :
@@ -1237,7 +1335,7 @@ theorem kpt_finite_cover_of_bounded_choice {α β : Type*} {K : Nat}
   · obtain ⟨i, hi⟩ := hex
     exact ⟨i, List.mem_finRange i, hi (g i)⟩
 
-/-! ### Constructive `KreiselNCI.OracleController` for Bounded `K`-Round Search (`PrimrecAST`, `#[]`) -/
+/-! ### Constructive `KreiselNCI.OracleController` for Bounded `K`-Round Search (`PrimrecAST`) -/
 
 /-- Check transcript `[(q, ans), ...]` for the earliest `(q, ans)` where `rChkAST (q, ans) ≠ 0`,
 returning `q + 1` (or `0` if none yet); otherwise query `tr.length` if `< K`, or halt at `0`. -/
@@ -1256,9 +1354,11 @@ def mkKPTStepAST (K : Nat) (rChkAST : PrimrecAST) : PrimrecAST :=
       (.pair .zero listLenAST)
       (constAST (Nat.pair 1 (Nat.pair 0 0))))
 
+/-- Explicit `KreiselNCI.OracleController` compiled from `mkKPTStepAST K rChkAST`. -/
 def boundedKPTController (K : Nat) (rChkAST : PrimrecAST) : KreiselNCI.OracleController :=
   ⟨compileAST (mkKPTStepAST K rChkAST)⟩
 
+/-- Evaluation law for `boundedKPTController`: total on all transcript codes via `compileAST_sound`. -/
 theorem boundedKPTController_eval (K : Nat) (rChkAST : PrimrecAST) (trCode : Nat) :
     (boundedKPTController K rChkAST).stepCode.eval trCode =
       Part.some (evalAST (mkKPTStepAST K rChkAST) trCode) :=
@@ -1408,7 +1508,7 @@ theorem boundedKPTController_rectangle (K : Nat) (rChkAST : PrimrecAST) (hK : 0 
     (fun _ _ h => Fin.ext h) F (fun w y => evalAST rChkAST (Nat.pair w y) ≠ 0)
     (fun g => ⟨⟨F g, hF_lt g⟩, rfl⟩) hF_ok
 
-/-! ### Sharp Contrast with Unbounded `KreiselNCI` (`kpt_finite_bound_essential`, `N02`–`N03`) -/
+/-! ### Sharp Contrast with Unbounded `KreiselNCI` (`kpt_finite_bound_essential`) -/
 
 /-- General deterministic adaptive Student strategy allowed up to `B` rounds against an arbitrary
 Boolean acceptance oracle `R : Nat → Nat → Bool` and counterexample Teacher `T`. -/
@@ -1435,6 +1535,7 @@ def collectBlindProbes (S : InteractiveStudent) (T : KreiselNCI.Transcript → N
       let y := T tr w
       w :: collectBlindProbes S T rem (tr ++ [(w, y)])
 
+/-- `collectBlindProbes` with budget `rem` probes at most `rem` candidate indices. -/
 theorem collectBlindProbes_length_le (S : InteractiveStudent)
     (T : KreiselNCI.Transcript → Nat → Nat) :
     ∀ rem _tr, (collectBlindProbes S T rem _tr).length ≤ rem
@@ -1477,11 +1578,12 @@ private theorem runInteractiveStudent_none_of_not_mem (S : InteractiveStudent)
       simp only [runInteractiveStudent, hf, Bool.false_eq_true, ↓reduceIte]
       exact runInteractiveStudent_none_of_not_mem S T w₀ rem _ hnotin.2
 
-/-- **Node `D3` Bound-Essentiality Theorem (`kpt_unbounded_defeats_any_fixed_round_bound`):**
-Without an *a-priori* bound `K` known before choosing `(R, T)`, **every** fixed round budget `B`
-and **every** adaptive `B`-round Student `S` is defeated by an explicit decidable relation `R`
-satisfying `∃ w < B + 1, ∀ y, R w y = true` (hence `∃ w : Nat, ∀ y : Nat, R w y = true`), proving
-why `KPT`'s fixed-arity finite cover requires `w < K` up front. -/
+/-- **Bound-Essentiality Theorem (`kpt_unbounded_defeats_any_fixed_round_bound`):**
+Without an *a-priori* bound `K` fixed before choosing `(R, T)`, every fixed round
+budget `B` and every adaptive `B`-round Student `S` is defeated by an explicit
+decidable relation `R` satisfying `∃ w < B + 1, ∀ y, R w y = true` (hence
+`∃ w : Nat, ∀ y : Nat, R w y = true`), explaining why `KPT`'s fixed-arity finite
+cover requires `w < K` up front. -/
 theorem kpt_unbounded_defeats_any_fixed_round_bound (S : InteractiveStudent) (B : Nat) :
     ∃ (R : Nat → Nat → Bool) (T : KreiselNCI.Transcript → Nat → Nat),
       (∃ w < B + 1, ∀ y : Nat, R w y = true) ∧
@@ -1495,11 +1597,11 @@ theorem kpt_unbounded_defeats_any_fixed_round_bound (S : InteractiveStudent) (B 
   · exact ⟨w₀, hw₀_lt, fun _ => decide_eq_true rfl⟩
   · exact ⟨w₀, fun _ => decide_eq_true rfl⟩
 
-/-- **`KPT` Bounded-vs-Unbounded Contrast & `KreiselNCI` (`N02`–`N03`) Bridge:**
-Combines (1) constructive `≤ K`-round `KPT` witnessing whenever `w < K` is fixed ahead of time,
-(2) `kpt_unbounded_defeats_any_fixed_round_bound` for arbitrary `B`, (3) `KreiselNCI`'s
-computable global refuter for `satCert` under `¬InP satWord` (`N02`), and (4) `KreiselNCI`'s
-`Peano`-uncertifiable semantic controller range bound (`N03`). -/
+/-- **`KPT` Bounded-vs-Unbounded Contrast & `KreiselNCI` Bridge:**
+Combines (1) constructive `≤ K`-round `KPT` witnessing whenever `w < K` is fixed
+ahead of time, (2) `kpt_unbounded_defeats_any_fixed_round_bound` for arbitrary `B`,
+(3) `KreiselNCI`'s computable global refuter for `satCert` under `¬InP satWord`,
+and (4) `KreiselNCI`'s `Peano`-uncertifiable semantic controller range bound. -/
 theorem kpt_finite_bound_essential [Entailment.Consistent Peano] (K : Nat) :
     -- (1) A priori bound `K` gives uniform `≤ K`-round extraction over ALL `(R, x, T)`:
     (∀ (R : Unit → Fin K → Nat → Bool),
@@ -1549,7 +1651,7 @@ theorem coSat_finite_cover_implies_inNP_coSatWord {K : Nat} (candidates : Fin K 
   obtain ⟨i, hi⟩ := (FiniteCover.rectangle_iff R).mp hcover
   exact coSatExists_nat_iff.mp ⟨candidates i, (coSatCert_nat_iff (candidates i)).mpr hi⟩
 
-/-- `N02`-style counterexample converse for `coSatCert`: if `¬ InNP (!satWord)` (`NP ≠ coNP`),
+/-- Counterexample converse for `coSatCert`: if `¬InNP (!satWord)` (`NP ≠ coNP`),
 every candidate proof-system index `w : Nat` has a concrete counterexample word `xs : Word`. -/
 theorem coSat_counterexample_refuter_of_not_coNP
     (hnot : ¬SATCertificate.InNP (fun x => !SATCertificate.satWord x)) :

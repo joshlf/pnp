@@ -3,12 +3,33 @@ import PNP.Incompleteness
 import PNP.HAClassicalEmbedding
 
 /-!
-# Witness rules from standard-root arithmetic models
+# Witness Extraction Rules from Standard-Root Kripke Models (`PNP.Witnesses`)
 
-The model existence and witness arguments below use actual PA completeness and
-actual LJ soundness. The generic rules expose `RootValid T` as an axiom-validity
-obligation. The concrete Heyting rules below discharge it using the full
-base-axiom and closed-induction proofs in StandardRoot.
+This module derives standard numeral witness rules for intuitionistic arithmetic
+theories `T : Theoryᵢ ℒₒᵣ` using two-level Kripke models (`PNP.StandardRoot`)
+whose root is the standard natural numbers `Nat` and whose terminal leaves are
+a countable family of classical models of `Peano` obtained via completeness
+(`exists_countermodel`).
+
+Main results:
+- **Generic witness rules (parameterized by `RootValid T`):**
+  - `standard_witness`: if `T ⊢ ∃¹ A`, then there exists a standard numeral
+    `n : Nat` such that `Peano ⊢ classicalReading (numeralInstance A n)`.
+  - `negative_premise_witness`: if `T ⊢ ∼∼H 🡒 ∃¹ A`, then there exists a
+    standard numeral `n : Nat` such that
+    `Peano ⊢ classicalReading H 🡒 classicalReading (numeralInstance A n)`.
+- **Concrete `Heyting` rules:** `heyting_root_valid` discharges `RootValid
+  Heyting` via `StandardRoot.forces_heyting`, yielding
+  `heyting_standard_witness` and `heyting_negative_premise_witness`.
+- **Incompleteness separation:** `heyting_counterexample_unprovable` and
+  `pa_existence_without_heyting_existence` combine `heyting_standard_witness`
+  with `Incompleteness.no_provable_instance` to show that under
+  `Consistent Peano`, `Peano` proves `Incompleteness.existential` whereas
+  `Heyting` does not prove its faithful intuitionistic reading.
+
+**Scope boundary:** These witness rules extract *classical* `Peano`
+provability of a standard numeral instance (not intuitionistic provability in
+`Heyting`, and not a computable witness-extraction algorithm).
 -/
 
 namespace PNP.Witnesses
@@ -16,14 +37,19 @@ open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open scoped FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open PNP.StandardRoot
 
+/-- Bundled classical model of `Peano` in universe `Type 0`. -/
 structure PAModel where
+  -- Underlying carrier set of the model.
   Domain : Type
+  -- Ordered-ring arithmetic structure on `Domain`.
   ring : ORingStructure Domain
+  -- Satisfaction of all axioms of `Peano` in `Domain`.
   models : letI := ring; Domain↓[ℒₒᵣ] ⊧* Peano
 
 attribute [instance] PAModel.ring PAModel.models
 
-/-- Classical completeness supplies a genuine arithmetic countermodel. -/
+/-- By completeness of first-order logic, any sentence `A` unprovable in
+`Peano` has a concrete countermodel `M : PAModel` with `¬(M.Domain↓[ℒₒᵣ] ⊧ A)`. -/
 theorem exists_countermodel (A : ArithmeticSentence) (h : Peano ⊬ A) :
     ∃ M : PAModel, ¬M.Domain↓[ℒₒᵣ] ⊧ A := by
   classical
@@ -34,18 +60,25 @@ theorem exists_countermodel (A : ArithmeticSentence) (h : Peano ⊬ A) :
   have ht := not_exists.mp hn (PAModel.mk V s hV)
   exact Classical.not_not.mp ht
 
+/-- Extracts the indexed family of carrier types `(M n).Domain` from a sequence
+of `PAModel`s. -/
 abbrev familyTypes (M : Nat → PAModel) : Nat → Type := fun n => (M n).Domain
 
-/-- Concrete root validity of every axiom, for every countable PA leaf family.
-This obligation can be proved by examining the chosen arithmetic axiom scheme. -/
+/-- Root-validity condition for an intuitionistic arithmetic theory `T`: every
+axiom `A ∈ T` is forced at the standard root `Nat` for every countable family
+`M : Nat → PAModel` of terminal classical PA leaves. -/
 def RootValid (T : Theoryᵢ ℒₒᵣ) : Prop :=
   ∀ M : Nat → PAModel, ∀ A ∈ T,
     Forces (arithmeticLeaves (familyTypes M)) (arithmeticEmbeddings (familyTypes M))
       ![] Empty.elim A
 
+/-- Substitutes the standard numeral `↑n` into a one-variable intuitionistic
+arithmetic semisentence `A`. -/
 def numeralInstance (A : Semisentenceᵢ ℒₒᵣ 1) (n : Nat) : Sentenceᵢ ℒₒᵣ :=
   A/[(↑n : ClosedTerm ℒₒᵣ)]
 
+/-- Leaf forcing of `A` at standard numeral `n` on leaf `i` agrees with
+classical satisfaction of `classicalReading (numeralInstance A n)` in `M i`. -/
 lemma leaf_instance (M : Nat → PAModel) (A : Semisentenceᵢ ℒₒᵣ 1) (n i : Nat) :
     leaf (arithmeticLeaves (familyTypes M)) (arithmeticEmbeddings (familyTypes M))
       i ![n] Empty.elim A ↔
@@ -57,8 +90,10 @@ lemma leaf_instance (M : Nat → PAModel) (A : Semisentenceᵢ ℒₒᵣ 1) (n i
     natCastEmbedding]
   rfl
 
-/-- The weaker witness consequence needed by the thread, derived from a family
-of actual PA countermodels rather than from a postulated existence property. -/
+/-- Classical witness extraction for any root-valid intuitionistic theory `T`:
+if `T ⊢ ∃¹ A`, then some standard numeral `n : Nat` satisfies
+`Peano ⊢ classicalReading (numeralInstance A n)`. Proved by assembling PA
+countermodels for all numerals into one standard-root Kripke model. -/
 theorem standard_witness {T : Theoryᵢ ℒₒᵣ} (hT : RootValid T)
     (A : Semisentenceᵢ ℒₒᵣ 1) (h : T ⊢ ∃¹ A) :
     ∃ n, Peano ⊢ classicalReading (numeralInstance A n) := by
@@ -75,14 +110,18 @@ theorem standard_witness {T : Theoryᵢ ℒₒᵣ} (hT : RootValid T)
   intro n hl
   exact hM n ((leaf_instance M A n n).mp hl)
 
+/-- Leaf forcing of a closed intuitionistic sentence `H` on leaf `i` agrees
+with classical satisfaction of `classicalReading H` in `M i`. -/
 lemma leaf_sentence (M : Nat → PAModel) (H : Sentenceᵢ ℒₒᵣ) (i : Nat) :
     leaf (arithmeticLeaves (familyTypes M)) (arithmeticEmbeddings (familyTypes M))
       i ![] Empty.elim H ↔ (M i).Domain↓[ℒₒᵣ] ⊧ classicalReading H := by
   simp [leaf, models_iff, arithmeticLeaves, familyTypes, Matrix.empty_eq, Empty.eq_elim]
 
-/-- A double-negated premise admits a single standard conditional PA witness.
-The premise H is arbitrary; terminal classical leaves make its double negation
-available at the root. -/
+/-- Conditional witness extraction under a double-negated premise: if `T` is
+root-valid and `T ⊢ ∼∼H 🡒 ∃¹ A`, then some standard numeral `n : Nat`
+satisfies `Peano ⊢ classicalReading H 🡒 classicalReading (numeralInstance A n)`.
+Terminal classical leaves make `∼∼H` forced at the root whenever every leaf
+satisfies `classicalReading H`. -/
 theorem negative_premise_witness {T : Theoryᵢ ℒₒᵣ} (hT : RootValid T)
     (H : Sentenceᵢ ℒₒᵣ) (A : Semisentenceᵢ ℒₒᵣ 1)
     (h : T ⊢ (∼∼H 🡒 ∃¹ A)) :
@@ -110,24 +149,31 @@ theorem negative_premise_witness {T : Theoryᵢ ℒₒᵣ} (hT : RootValid T)
   intro n hl
   exact (hparts n).2 ((leaf_instance M A n n).mp hl)
 
-/-- Every root-validity obligation is discharged for the explicit full
-intuitionistic arithmetic presentation in StandardRoot. -/
+/-- Discharges `RootValid` for the full Heyting arithmetic presentation
+`StandardRoot.Heyting`. -/
 theorem heyting_root_valid : RootValid Heyting := by
   intro M A hA
   exact forces_heyting (familyTypes M) hA
 
+/-- Specialization of `standard_witness` to `Heyting`: if `Heyting ⊢ ∃¹ A`,
+then `Peano` proves `classicalReading (numeralInstance A n)` for some standard
+`n : Nat`. -/
 theorem heyting_standard_witness (A : Semisentenceᵢ ℒₒᵣ 1)
     (h : Heyting ⊢ ∃¹ A) :
     ∃ n, Peano ⊢ classicalReading (numeralInstance A n) :=
   standard_witness heyting_root_valid A h
 
+/-- Specialization of `negative_premise_witness` to `Heyting`: if
+`Heyting ⊢ ∼∼H 🡒 ∃¹ A`, then `Peano` proves
+`classicalReading H 🡒 classicalReading (numeralInstance A n)` for some
+standard `n : Nat`. -/
 theorem heyting_negative_premise_witness (H : Sentenceᵢ ℒₒᵣ)
     (A : Semisentenceᵢ ℒₒᵣ 1) (h : Heyting ⊢ (∼∼H 🡒 ∃¹ A)) :
     ∃ n, Peano ⊢ (classicalReading H 🡒 classicalReading (numeralInstance A n)) :=
   negative_premise_witness heyting_root_valid H A h
 
-/-- The faithful arithmetic reading and numeral substitution commute at the
-level of actual PA provability. -/
+/-- Provability compatibility in `Peano` between numeral substitution before
+and after `classicalReading ∘ intuitionisticReading`. -/
 theorem reading_instance_provable_iff (A : ArithmeticSemisentence 1) (n : Nat) :
     (Peano ⊢ classicalReading (numeralInstance (intuitionisticReading A) n)) ↔
       (Peano ⊢ A/[(↑n : ClosedTerm ℒₒᵣ)]) := by
@@ -140,8 +186,10 @@ theorem reading_instance_provable_iff (A : ArithmeticSemisentence 1) (n : Nat) :
       Function.comp_def, Matrix.empty_eq, Matrix.constant_eq_singleton, Truth] using ht
   exact Entailment.iff_of_E he
 
-/-- I.6's missing intuitionistic half, now for a concrete full arithmetic
-axiom presentation and obtained through proved root-model soundness. -/
+/-- Assuming `Peano` is consistent, `Heyting` cannot prove the faithful
+intuitionistic existential `∃¹ intuitionisticReading Incompleteness.counterexample.val`,
+since `heyting_standard_witness` would yield a provable numeral instance in
+`Peano`, contradicting `Incompleteness.no_provable_instance`. -/
 theorem heyting_counterexample_unprovable [Entailment.Consistent Peano] :
     Heyting ⊬ ∃¹ intuitionisticReading Incompleteness.counterexample.val := by
   intro h
@@ -150,8 +198,9 @@ theorem heyting_counterexample_unprovable [Entailment.Consistent Peano] :
   exact Incompleteness.no_provable_instance n
     ((reading_instance_provable_iff Incompleteness.counterexample.val n).mp hn)
 
-/-- The PA existential theorem and the unprovability of its faithful
-intuitionistic reading hold together, under the stated consistency assumption. -/
+/-- Combined classical-versus-intuitionistic existence separation under
+`Consistent Peano`: `Peano` proves `Incompleteness.existential`, while
+`Heyting` does not prove `intuitionisticReading Incompleteness.existential`. -/
 theorem pa_existence_without_heyting_existence [Entailment.Consistent Peano] :
     (Peano ⊢ Incompleteness.existential) ∧
     (Heyting ⊬ intuitionisticReading Incompleteness.existential) := by

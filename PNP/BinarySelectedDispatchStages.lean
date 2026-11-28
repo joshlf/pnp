@@ -2,8 +2,28 @@ import PNP.BinarySelectedDispatchBlocks
 import PNP.DispatchResources
 import PNP.DispatchClassifierPorts
 
-/-! Counted stages of the literal selected dispatcher. The saved program,
-original symbol, and exterior frames remain physical parts of every invariant. -/
+/-!
+Counted multi-block stages of the literal selected dispatcher
+(`PNP.SelectedDispatchCandidate.programWithExits`).
+
+This module composes the low-level block lemmas from `BinarySelectedDispatchBlocks`
+and `BinarySelectedDispatchLayout` into four end-to-end physical stages of one
+simulated `BinaryMachine` instruction lookup:
+1. `outer`: copy the saved program code `e` into the working region and select
+   row `q` (`select e q`), branching to `"readSymbol"` or `"clearFail"`.
+2. `inner`: step back to the inspected tape symbol `s`, reset the index from `q`
+   to `Encodable.encode s`, and select the cell entry `select r a`, branching to
+   `"toInstruction"` or `"clearFail"`.
+3. `cleanup`: unpair the raw instruction code `j` into `(d, o)`, classify
+   `min o 6`, and run two promotions so successor state `d` becomes the new
+   index before branching to `cleanupTarget (min o 6)`.
+4. `active`: for active opcodes `1 ≤ k ≤ 5`, copy `e` across `d` and verify that
+   successor row `d` exists (`select e d ≠ 0`), branching to `"clearResult" ++ k`
+   or `"clearFail"`.
+
+The saved program `1^e`, inspected symbol `s`, and exterior frames `l`, `R`
+remain explicit physical parts of every invariant.
+-/
 namespace PNP.BinarySelectedDispatchStages
 open PNP.BinaryMachine PNP.ClockedSearch PNP.SelectedDispatchCandidate
 open PNP.BinarySelectedDispatchLayout PNP.BinarySelectedDispatchBlocks
@@ -12,6 +32,8 @@ open PNP.BinaryCounter (executes_trans)
 set_option maxHeartbeats 10000000
 set_option maxRecDepth 100000
 
+-- Discharges `addr exits name < (programWithExits exits).length` using the
+-- precomputed table-length and block-layout equalities in `DispatchTableFacts`.
 macro "dispatch_bound" : tactic => `(tactic|
   (simp only [PNP.DispatchTableFacts.program_length]
    unfold addr
@@ -20,7 +42,10 @@ macro "dispatch_bound" : tactic => `(tactic|
 
 variable (exits : Fin 8 → Row)
 
-/-- Initial copy and outer optional selection, including all four transfers. -/
+/-- Stage 1 (`outer`): steps off target symbol `s`, copies the saved program `e`
+into the working code slot, crosses to the working packet, and selects state row
+`q` (`select e q`) in `PNP.DispatchCost.outer e q` steps (requiring `2*e ≤ C`).
+Routes to `"clearFail"` if row `q` is absent and `"readSymbol"` otherwise. -/
 theorem outer (e q C : Nat) (s : Symbol) (l R : List Symbol) (hC : 2*e≤C) :
     Executes (step (programWithExits exits)) (initial e q C s l R)
       (PNP.DispatchCost.outer e q)
@@ -64,7 +89,10 @@ private theorem choose_render (bs : List Block) (s : Symbol) :
   | none => rfl
   | some b => cases b <;> rfl
 
-/-- Return to the saved symbol, reset the index, and select its instruction. -/
+/-- Stage 2 (`inner`): returns leftward to the inspected symbol `s`, branches on
+`a = Encodable.encode s` to reset the index from `q` to `a`, and selects cell `a`
+from row code `r` (`select r a`). Requires `3*e + 2 ≤ C` and `r < e` so the
+reset and inner selector fit within footprint `C + q`. -/
 theorem inner (e q C r : Nat) (s : Symbol) (l R : List Symbol)
     (hC : 3*e+2≤C) (hr : r<e) :
     let a := Encodable.encode s
@@ -126,10 +154,14 @@ theorem inner (e q C r : Nat) (s : Symbol) (l R : List Symbol)
     dsimp only [work,saved,atSaved,shiftConfig,Nat.add_zero,a]
   omega
 
-/-- Classification selects the physical cleanup path, not a metalevel action. -/
+/-- Target block name after opcode classification (`k = min o 6`): `"clearHalt"`
+for halt (`0`), `"clearFail"` for invalid opcodes (`≥ 6`), and `"toSaved" ++ k`
+for active move/write opcodes (`1..5`). -/
 def cleanupTarget (k : Nat) : String :=
   if k=0 then "clearHalt" else if k=6 then "clearFail" else "toSaved"++toString k
 
+/-- Starting index in `blocks exits` of the cleanup-block sequence corresponding
+to classified opcode `k = min o 6`. -/
 def cleanupIndex (k : Nat) : Nat :=
   if k=0 then 17 else if k=6 then 71 else 21+10*(k-1)
 
@@ -165,7 +197,10 @@ private theorem classifies (I j d o M : Nat) (l R : List Symbol) :
   exact executes_trans hc (Executes.next hj (Executes.refl _))
 
 
-/-- Raw split, bounded opcode classifier, and both physical promotions. -/
+/-- Stage 3 (`cleanup`): unpairs raw instruction `j` into `(d, o)`, classifies
+`min o 6`, promotes `d` over `(j, o)` (`promotes_raw`), and promotes `d` over
+old index `I` (`promotes_index`) so the working packet holds `(d, 0)` at
+`cleanupTarget (min o 6)`. Requires `I ≤ M` and `2*j + 1 ≤ M - I`. -/
 theorem cleanup (I j M : Nat) (l R : List Symbol) (hI : I≤M) (hC : 2*j+1≤M-I) :
     let d := (Nat.unpair j).1
     let o := (Nat.unpair j).2
@@ -220,7 +255,11 @@ theorem cleanup (I j M : Nat) (l R : List Symbol) (hI : I≤M) (hC : 2*j+1≤M-I
     (executes_trans h₅ (executes_trans h₆ (executes_trans h₇ h₈))))))
   convert h using 1 <;> first | omega | rfl
 
-/-- Successor validity is decided by outer row presence, even for empty rows. -/
+/-- Stage 4 (`active`): for an active move/write opcode `1 ≤ k ≤ 5`, copies the
+saved program `e` across successor index `d` and runs outer selection `select e d`
+to check whether state `d` exists in `e` (even if its row is empty). Routes to
+`"clearResult" ++ k` on presence and `"clearFail"` on absence (requiring `d ≤ M`
+and `2*e ≤ M - d`). -/
 theorem active (k e d M : Nat) (s : Symbol) (l R : List Symbol)
     (hk : 1≤k ∧ k≤5) (hd : d≤M) (hC : 2*e≤M-d) :
     Executes (step (programWithExits exits))

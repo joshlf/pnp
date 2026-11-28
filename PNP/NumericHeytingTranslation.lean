@@ -6,21 +6,30 @@ import PNP.BoundedTranslation
 import PNP.NumericSearchTotalizer
 
 /-!
-# Goal-Generalized Numerical Heyting Validation and Direct Proof-Code Translations
+# Goal-Generalized Numerical Heyting Validation and Proof-Code Translations (`PNP.NumericHeytingTranslation`)
 
-1. **Goal-generalized numerical `Heyting` validator (`validHeytingProof`):**
-   Checks whether raw code `q: Nat` (`[axiomList, nodeList, resultIndex]`) is a valid
-   annotated `LJ` derivation from `StandardRoot.Heyting` axioms proving target sentence
-   code `goalCode: Nat`, using multiplicity-based `NumericCheckerComputability.contextEq`
-   (zero `Multiset.toList`) and `NumericValidation.run`. Proves `Primrec₂ validHeytingProof`,
-   all-raw soundness, and choice-free 44-case annotation completeness (`encodeHeytingProof`).
-2. **Numerical syntax & proof-code wrappers (`Primrec`) and `ProofCoding` instantiation:**
-   Primitive-recursive numeral substitution, universal closure, negative/faithful/classical
-   formula translations, proof-code combinators, choice-free `replaceTheoryComp`, and
-   `ProofCoding` (`Primrec₂ checkProofPeanoNat`, `Primrec₂ validHeytingProof`, `Primrec₂ substNumeralNat`).
-3. **Validated `Partrec` proof-code converters (`I.8` & `I.3`):**
-   `i08Convert`, `paToHeytingNegMap`, `paToHeytingCertMap`, and `paToHeytingMap` with explicit
-   malformed-input rejection and verified termination/soundness on valid proof codes.
+This module builds a primitive-recursive proof checker for `StandardRoot.Heyting`
+over arbitrary target sentence codes and constructs validated partial-recursive
+proof-code translators between `Peano` and `StandardRoot.Heyting`:
+
+1. **Goal-generalized numerical `Heyting` validator (`validHeytingProof`)**:
+   Checks whether a raw certificate code `q : Nat` (`[axiomList, nodeList, resultIndex]`)
+   is a valid annotated `LJ` derivation from `StandardRoot.Heyting` axioms
+   proving target sentence code `goalCode : Nat`, using multiplicity-based
+   `NumericCheckerComputability.contextEq` (avoiding `Multiset.toList`) and
+   `NumericValidation.run`. Proves `Primrec₂ validHeytingProof`, all-raw
+   soundness, and choice-free 44-case annotation completeness (`encodeHeytingProof`).
+2. **Numerical syntax and proof-code wrappers (`Primrec`) & `ProofCoding`**:
+   Implements primitive-recursive numeral substitution, universal closure,
+   negative/faithful/classical formula translations, existential-introduction
+   proof-code wrapping, choice-free `replaceTheoryComp`, and instantiates
+   `ProofCoding` with `checkProofPeanoNat`, `validHeytingProof`, and
+   `substNumeralNat`.
+3. **Validated `Partrec` proof-code converters**:
+   Constructs `i08Convert`, `paToHeytingNegMap`, `paToHeytingMap`,
+   `paToHeytingCertMap`, and `heytingToPaMap` with explicit malformed-input
+   rejection (`Part.none`) and verified termination and soundness on valid
+   proof codes.
 -/
 
 namespace PNP.NumericHeytingTranslation
@@ -61,15 +70,19 @@ structure HeytingCertificate where
 
 namespace HeytingCertificate
 
+/-- Multiset of `StandardRoot.Heyting` axiom sentences referenced by `c.axioms`. -/
 def context (c : HeytingCertificate) : Multiset (Sentenceᵢ ℒₒᵣ) :=
   ↑(c.axioms.map AxiomTag.formula)
 
+/-- Target `LJ` judgment `(c.context, some E)` checked for certificate `c` and sentence `E`. -/
 def goal (c : HeytingCertificate) (E : Sentenceᵢ ℒₒᵣ) : Judgment ℒₒᵣ :=
   ((c.context).map Rewriting.emb, some (Rewriting.emb E))
 
+/-- Decidable `AnnotatedLJChecker` validation of certificate `c` against target sentence `E`. -/
 def valid (c : HeytingCertificate) (E : Sentenceᵢ ℒₒᵣ) : Bool :=
   AnnotatedLJChecker.valid c.nodes c.resultIndex (c.goal E)
 
+/-- Soundness of `HeytingCertificate.valid`: acceptance implies `StandardRoot.Heyting ⊢ E`. -/
 theorem sound (c : HeytingCertificate) (E : Sentenceᵢ ℒₒᵣ) (hv : c.valid E = true) :
     Heyting ⊢ E := by
   obtain ⟨d⟩ := AnnotatedLJChecker.valid_sound c.nodes c.resultIndex (c.goal E) hv
@@ -115,6 +128,7 @@ def heytingCertificateOk (q : Nat) : Bool :=
     allOk axiomOk (Nat.natToList (l.getD 0 0)) = true ∧
     allOk nodeOk (Nat.natToList (l.getD 1 0)) = true)
 
+/-- `heytingCertificateOk` is primitive recursive. -/
 @[primrec] theorem heytingCertificateOk_primrec : Primrec heytingCertificateOk :=
   ((Primrec.eq.comp (list_length.comp nat_natToList) (Primrec.const 3)).and
     ((Primrec.eq.comp ((primrec_allOk primrec_axiomOk).comp
@@ -122,6 +136,7 @@ def heytingCertificateOk (q : Nat) : Bool :=
      (Primrec.eq.comp ((primrec_allOk primrec_nodeOk).comp
         (nat_natToList.comp (pr_getD Primrec.id 1))) (Primrec.const true)))).decide
 
+/-- `heytingCertificateOk q` agrees exactly with `(decodeHeytingCertificate q).isSome`. -/
 theorem heytingCertificateOk_eq (q : Nat) :
     heytingCertificateOk q = (decodeHeytingCertificate q).isSome := by
   unfold heytingCertificateOk decodeHeytingCertificate
@@ -142,6 +157,7 @@ theorem heytingCertificateOk_eq (q : Nat) :
   · simp only [List.length_cons, Nat.add_eq_right, Nat.reduceEqDiff, Nat.add_eq_zero_iff,
       and_false, false_and, decide_false, Option.isSome_none]
 
+/-- Field decomposition lemma for any `q` decoded by `decodeHeytingCertificate`. -/
 theorem decoded_heyting_fields {q : Nat} {c : HeytingCertificate}
     (hc : decodeHeytingCertificate q = some c) :
     ∃ ax ns, Nat.natToList q = [ax, ns, c.resultIndex] ∧
@@ -162,6 +178,7 @@ def heytingGoalRaw (goalCode q : Nat) : RawJudgment :=
   (axiomCodes (Nat.natToList ((Nat.natToList q).getD 0 0)),
     some (normalized (ζ := Empty) 0 goalCode - 1))
 
+/-- `heytingGoalRaw` is primitive recursive in `(goalCode, q)`. -/
 @[primrec] theorem heytingGoalRaw_primrec : Primrec₂ heytingGoalRaw :=
   (axiomCodes_primrec.comp (nat_natToList.comp (pr_getD snd 0))).pair
     (option_some.comp (nat_sub.comp ((primrec_normalized (ζ := Empty)).comp (Primrec.const 0) fst) (Primrec.const 1)))
@@ -176,6 +193,7 @@ def validHeytingProof (goalCode q : Nat) : Bool :=
       optionEq ks[l.getD 2 0]? (some (heytingGoalRaw goalCode q))).getD false
   else false
 
+/-- `validHeytingProof` is primitive recursive in `(goalCode, q)`. -/
 @[primrec] theorem validHeytingProof_primrec : Primrec₂ validHeytingProof :=
   Primrec.ite
     (Primrec.eq.comp (Primrec.and.comp (primrec_sentenceOk.comp (Primrec.const 0) fst)
@@ -187,6 +205,7 @@ def validHeytingProof (goalCode q : Nat) : Bool :=
       (Primrec.const false))
     (Primrec.const false)
 
+/-- Representation agreement between raw goal judgment `heytingGoalRaw goalCode q` and typed `c.goal E`. -/
 theorem heytingGoalRaw_rep {goalCode q : Nat} {E : Sentenceᵢ ℒₒᵣ} {c : HeytingCertificate}
     (hE : ofNat (ξ := Empty) 0 goalCode = some E)
     (hc : decodeHeytingCertificate q = some c) :
@@ -231,11 +250,13 @@ theorem validHeytingProof_eq (goalCode q : Nat) :
         rw [Option.map_some, hg, ← List.getElem?_map, hr, List.getElem?_map]
         exact ⟨fun h => Option.map_injective typedRep_injective h, congrArg (Option.map typedRep)⟩
 
+/-- `validHeytingProof` rejects any malformed target sentence code with `false`. -/
 @[simp] theorem validHeytingProof_malformed_goal {goalCode q : Nat}
     (h : ofNat (ξ := Empty) 0 goalCode = none) :
     validHeytingProof goalCode q = false := by
   rw [validHeytingProof_eq, h]
 
+/-- `validHeytingProof` rejects any malformed certificate code with `false`. -/
 @[simp] theorem validHeytingProof_malformed_cert {goalCode q : Nat}
     (h : decodeHeytingCertificate q = none) :
     validHeytingProof goalCode q = false := by
@@ -253,17 +274,20 @@ theorem validHeytingProof_sound_raw {goalCode q : Nat}
     cases hc : decodeHeytingCertificate q <;> simp only [hE, hc, reduceCtorEq] at hv
   rename_i E c; exact ⟨E, c, rfl, rfl, hv, c.sound E hv⟩
 
+/-- Soundness of `validHeytingProof` when `goalCode` decodes to `some E`. -/
 theorem validHeytingProof_sound_of_decode {goalCode q : Nat} {E : Sentenceᵢ ℒₒᵣ}
     (hE : ofNat (ξ := Empty) 0 goalCode = some E)
     (hv : validHeytingProof goalCode q = true) : Heyting ⊢ E := by
   obtain ⟨_, _, hE', _, _, hp⟩ := validHeytingProof_sound_raw hv
   cases hE.symm.trans hE'; exact hp
 
+/-- Soundness of `validHeytingProof` at canonical code `NumericIntuitionisticSyntax.toNat E`. -/
 theorem validHeytingProof_sound {E : Sentenceᵢ ℒₒᵣ} {q : Nat}
     (hv : validHeytingProof (NumericIntuitionisticSyntax.toNat E) q = true) :
     Heyting ⊢ E :=
   validHeytingProof_sound_of_decode (ofNat_toNat E) hv
 
+/-- Certificate code `0` is always rejected by `validHeytingProof`. -/
 @[simp] theorem validHeytingProof_zero_rejected (goalCode : Nat) :
     validHeytingProof goalCode 0 = false :=
   validHeytingProof_malformed_cert (by simp [decodeHeytingCertificate, Nat.natToList])
@@ -274,18 +298,22 @@ theorem validHeytingProof_sound {E : Sentenceᵢ ℒₒᵣ} {q : Nat}
 def listContextCode (Γ : List (Propositionᵢ ℒₒᵣ)) : Nat :=
   listCode (Γ.map NumericIntuitionisticSyntax.toNat)
 
+/-- `decodeContext` recovers the multiset of `Γ` from `listContextCode Γ`. -/
 @[simp] theorem decodeContext_listContextCode (Γ : List (Propositionᵢ ℒₒᵣ)) :
     decodeContext (listContextCode Γ) = some (Γ : LJ.Sequent ℒₒᵣ) := by
   simp [decodeContext, listContextCode,
     parseList_map _ _ ofNat_toNat]
 
+/-- Choice-free judgment encoder pairing `listContextCode Γ` and `headCode Ξ`. -/
 def listJudgmentCode (Γ : List (Propositionᵢ ℒₒᵣ)) (Ξ : LJ.Head ℒₒᵣ) : Nat :=
   listCode [listContextCode Γ, headCode Ξ]
 
+/-- `decodeJudgment` recovers `(↑Γ, Ξ)` from `listJudgmentCode Γ Ξ`. -/
 @[simp] theorem decodeJudgment_listJudgmentCode (Γ : List (Propositionᵢ ℒₒᵣ)) (Ξ : LJ.Head ℒₒᵣ) :
     decodeJudgment (listJudgmentCode Γ Ξ) = some ((Γ : LJ.Sequent ℒₒᵣ), Ξ) := by
   simp [decodeJudgment, listJudgmentCode]
 
+/-- Raw node-code builder encoding a claim judgment, rule tag, rule fields, and premise indices. -/
 def rawNodeCode (claimCtx : List (Propositionᵢ ℒₒᵣ)) (claimHead : LJ.Head ℒₒᵣ)
     (tag : Nat) (flds refs : List Nat) : Nat :=
   listCode
@@ -517,6 +545,7 @@ local macro "er0" r:term:max : tactic => `(tactic| (refine emitRaw0_spec $r ?_ ?
 local macro "er1" r:term:max h:term:max : tactic => `(tactic| (refine emitRaw1_spec $r $h ?_ ?_ ?_; er_fin))
 local macro "er2" r:term:max h1:term:max h2:term:max : tactic => `(tactic| (refine emitRaw2_spec $r $h1 $h2 ?_ ?_ ?_; er_fin))
 
+/-- Soundness and well-formedness specification for the 18-rule choice-free annotator `annotateFrom`. -/
 theorem annotateFrom_spec {Γ : LJ.Sequent ℒₒᵣ} {Ξ : LJ.Head ℒₒᵣ}
     (d : Γ ⊢ᴸᴶ¹ Ξ) (acc : List Nat) :
     AnnotateRawSpec acc (annotateFrom acc d) (Γ, Ξ) := by
@@ -598,6 +627,7 @@ def findHeytingAxiomTag (E : Sentenceᵢ ℒₒᵣ) : Option AxiomTag :=
       else none
     | none => none
 
+/-- Soundness of `findHeytingAxiomTag`: any returned `AxiomTag` denotes the target sentence `E`. -/
 theorem findHeytingAxiomTag_sound {E : Sentenceᵢ ℒₒᵣ} {tag : AxiomTag}
     (h : findHeytingAxiomTag E = some tag) : tag.formula = E := by
   unfold findHeytingAxiomTag at h
@@ -629,6 +659,7 @@ private theorem exists_baseTag_of_peanoMinus {B : ArithmeticSentence} :
   | .mulLtMul => bt 21 rfl | .distr => bt 22 rfl | .ltIrrefl => bt 23 rfl
   | .ltTrans => bt 24 rfl | .ltTri => bt 25 rfl
 
+/-- Completeness of `findHeytingAxiomTag` across all `PeanoMinus` base axioms and parameterized induction axioms of `StandardRoot.Heyting`. -/
 theorem findHeytingAxiomTag_complete {E : Sentenceᵢ ℒₒᵣ} (hE : E ∈ Heyting) :
     ∃ tag : AxiomTag, findHeytingAxiomTag E = some tag ∧ tag.formula = E := by
   cases hf : findHeytingAxiomTag E with
@@ -656,6 +687,7 @@ theorem findHeytingAxiomTag_complete {E : Sentenceᵢ ℒₒᵣ} (hE : E ∈ Hey
 def unembedSentence? (P : Propositionᵢ ℒₒᵣ) : Option (Sentenceᵢ ℒₒᵣ) :=
   ofNat (ξ := Empty) 0 (NumericIntuitionisticSyntax.toNat P)
 
+/-- `unembedSentence?` inverts `Rewriting.emb` on closed intuitionistic sentences. -/
 @[simp] theorem unembedSentence?_emb (A : Sentenceᵢ ℒₒᵣ) :
     unembedSentence? (Rewriting.emb A) = some A := by
   have he : NumericIntuitionisticSyntax.toNat (Rewriting.emb A : Propositionᵢ ℒₒᵣ) =
@@ -712,6 +744,7 @@ def encodeHeytingProof {E : Sentenceᵢ ℒₒᵣ} (d : Heyting.Proof E) : Nat :
      listCode s.1,
      s.2]
 
+/-- Every `StandardRoot.Heyting.Proof E` encodes via `encodeHeytingProof` to a code accepted by `validHeytingProof`. -/
 theorem validHeytingProof_encodeHeytingProof {E : Sentenceᵢ ℒₒᵣ}
     (d : Heyting.Proof E) :
     validHeytingProof (NumericIntuitionisticSyntax.toNat E) (encodeHeytingProof d) = true := by
@@ -754,9 +787,11 @@ theorem heyting_provable_iff_validHeytingProof (E : Sentenceᵢ ℒₒᵣ) :
 def numeralTermCode (n : Nat) : Nat :=
   evalAST numeralCodeAST n
 
+/-- `numeralTermCode` is primitive recursive. -/
 @[primrec] theorem numeralTermCode_primrec : Primrec numeralTermCode :=
   evalAST_primrec numeralCodeAST
 
+/-- `numeralTermCode n` equals `Encodable.encode (↑n : SyntacticTerm ℒₒᵣ)`. -/
 theorem numeralTermCode_eq_encode (n : Nat) :
     numeralTermCode n = encode ((↑n : SyntacticTerm ℒₒᵣ)) := by
   rw [numeralTermCode, evalAST_numeralCodeAST,
@@ -769,6 +804,7 @@ def substNumeralHeytingNat (a n : Nat) : Nat :=
   let z := normalized (ζ := Empty) 1 a
   if z = 0 then 0 else substCode [numeralTermCode n] (z - 1)
 
+/-- `substNumeralHeytingNat` is primitive recursive in `(a, n)`. -/
 @[primrec] theorem substNumeralHeytingNat_primrec : Primrec₂ substNumeralHeytingNat := by
   have hz : Primrec fun p : Nat × Nat => normalized (ζ := Empty) 1 p.1 :=
     (primrec_normalized (ζ := Empty)).comp (Primrec.const 1) fst
@@ -776,10 +812,12 @@ def substNumeralHeytingNat (a n : Nat) : Nat :=
     (substCode_primrec.comp (pr_sing (numeralTermCode_primrec.comp snd))
       (nat_sub.comp hz (Primrec.const 1)))
 
+/-- `substNumeralHeytingNat` returns `0` on malformed 1-variable formula codes. -/
 @[simp] theorem substNumeralHeytingNat_malformed {a n : Nat}
     (ha : ofNat (ξ := Empty) 1 a = none) : substNumeralHeytingNat a n = 0 := by
   simp [substNumeralHeytingNat, normalized, ha]
 
+/-- On any code decoding to `some A`, `substNumeralHeytingNat a n` returns `toNat (A/[↑n])`. -/
 theorem substNumeralHeytingNat_of_decode {a n : Nat} {A : Semisentenceᵢ ℒₒᵣ 1}
     (ha : ofNat (ξ := Empty) 1 a = some A) :
     substNumeralHeytingNat a n = NumericIntuitionisticSyntax.toNat (A/[(↑n : ClosedTerm ℒₒᵣ)]) := by
@@ -794,6 +832,7 @@ theorem substNumeralHeytingNat_of_decode {a n : Nat} {A : Semisentenceᵢ ℒₒ
   rw [hrw, formula_encode_emb, formula_encode_emb] at hs
   simpa [List.ofFn_succ, List.ofFn_zero] using hs
 
+/-- `substNumeralHeytingNat (toNat A) n = toNat (A/[↑n])`. -/
 @[simp] theorem substNumeralHeytingNat_toNat (A : Semisentenceᵢ ℒₒᵣ 1) (n : Nat) :
     substNumeralHeytingNat (NumericIntuitionisticSyntax.toNat A) n =
       NumericIntuitionisticSyntax.toNat (A/[(↑n : ClosedTerm ℒₒᵣ)]) :=
@@ -804,12 +843,14 @@ def closeHeytingNat (k a : Nat) : Nat :=
   let z := normalized (ζ := Empty) k a
   if z = 0 then 0 else closeCode k (z - 1)
 
+/-- `closeHeytingNat` is primitive recursive in `(k, a)`. -/
 @[primrec] theorem closeHeytingNat_primrec : Primrec₂ closeHeytingNat := by
   have hz : Primrec₂ (normalized (ζ := Empty)) :=
     primrec_normalized (ζ := Empty)
   exact Primrec.ite (Primrec.eq.comp hz (Primrec.const 0)) (Primrec.const 0)
     (closeCode_primrec.comp fst (nat_sub.comp hz (Primrec.const 1)))
 
+/-- `closeHeytingNat k (toNat A) = toNat (∀¹* A)` on `k`-variable intuitionistic semisentences. -/
 @[simp] theorem closeHeytingNat_toNat {k : Nat} (A : Semisentenceᵢ ℒₒᵣ k) :
     closeHeytingNat k (NumericIntuitionisticSyntax.toNat A) =
       NumericIntuitionisticSyntax.toNat (∀¹* A) := by
@@ -820,11 +861,13 @@ def closePeanoNat (k φ : Nat) : Nat :=
   let z := classicalEntry (ζ := Empty) k φ
   if z = 0 then 0 else evalAST qqAllsAST (Nat.pair (z - 1) k)
 
+/-- `closePeanoNat` is primitive recursive in `(k, a)`. -/
 @[primrec] theorem closePeanoNat_primrec : Primrec₂ closePeanoNat := by
   have hz := primrec_classicalEntry (ζ := Empty)
   exact Primrec.ite (Primrec.eq.comp hz (Primrec.const 0)) (Primrec.const 0)
     ((evalAST_primrec qqAllsAST).comp (Primrec₂.natPair.comp (nat_sub.comp hz (Primrec.const 1)) fst))
 
+/-- `closePeanoNat k (encode A) = encode (∀¹* A)` on `k`-variable classical arithmetic semisentences. -/
 theorem closePeanoNat_encode {k : Nat} (A : ArithmeticSemisentence k) :
     closePeanoNat k (encode A) = encode (∀¹* A) := by
   have hshift (p r : Nat) : (qqAlls (^∀ p) r : Nat) = ^∀ (qqAlls p r : Nat) := by
@@ -846,10 +889,12 @@ theorem closePeanoNat_encode {k : Nat} (A : ArithmeticSemisentence k) :
 def negTranslateNat (φ : Nat) : Nat :=
   translateParsed (ζ := Empty) true 0 φ
 
+/-- `negTranslateNat` is primitive recursive. -/
 @[primrec] theorem negTranslateNat_primrec : Primrec negTranslateNat :=
   (primrec_translateParsed (ζ := Empty)).comp
     ((Primrec.const true).pair ((Primrec.const 0).pair Primrec.id))
 
+/-- Exact characterization of `negTranslateNat φ` via `Option.map Semiformula.doubleNegation`. -/
 theorem negTranslateNat_eq (φ : Nat) :
     negTranslateNat φ =
       encode ((decode φ : Option ArithmeticSentence).map
@@ -864,10 +909,12 @@ theorem negTranslateNat_eq (φ : Nat) :
 def faithfulReadNat (φ : Nat) : Nat :=
   translateParsed (ζ := Empty) false 0 φ
 
+/-- `faithfulReadNat` is primitive recursive. -/
 @[primrec] theorem faithfulReadNat_primrec : Primrec faithfulReadNat :=
   (primrec_translateParsed (ζ := Empty)).comp
     ((Primrec.const false).pair ((Primrec.const 0).pair Primrec.id))
 
+/-- Exact characterization of `faithfulReadNat φ` via `Option.map intuitionisticReading`. -/
 theorem faithfulReadNat_eq (φ : Nat) :
     faithfulReadNat φ =
       encode ((decode φ : Option ArithmeticSentence).map intuitionisticReading) := by
@@ -920,6 +967,7 @@ private def classicalReadStep (T : List Nat) : Nat :=
     else if d.unpair.1 = 6 then Nat.pair 7 a0 + 1
     else 0
 
+/-- `classicalReadCode` is primitive recursive. -/
 @[primrec] theorem classicalReadCode_primrec : Primrec classicalReadCode := by
   have hd : Primrec fun T : List Nat => T.length - 1 := nat_sub.comp list_length (Primrec.const 1)
   have ht (k : Nat) := Primrec.eq.comp (fst.comp (unpair.comp hd)) (Primrec.const k)
@@ -963,6 +1011,7 @@ private theorem cr_node (t : Nat) (l : List Nat) :
   conv_lhs => unfold node classicalReadCode
   simp only [Nat.unpair_pair, arg, fields, natToList_listCode]
 
+/-- `classicalReadCode (toNat E)` equals `encode (classicalReading E)` on all intuitionistic semisentences. -/
 theorem classicalReadCode_toNat {n : Nat} (E : Semisentenceᵢ ℒₒᵣ n) :
     classicalReadCode (NumericIntuitionisticSyntax.toNat E) = encode (classicalReading E) := by
   induction E using Semiformulaᵢ.rec' with
@@ -1004,12 +1053,14 @@ def classicalReadNat (ψ : Nat) : Nat :=
   let z := normalized (ζ := Empty) 0 ψ
   if z = 0 then 0 else classicalReadCode (z - 1) + 1
 
+/-- `classicalReadNat` is primitive recursive. -/
 @[primrec] theorem classicalReadNat_primrec : Primrec classicalReadNat := by
   have hz : Primrec fun ψ : Nat => normalized (ζ := Empty) 0 ψ :=
     (primrec_normalized (ζ := Empty)).comp (Primrec.const 0) Primrec.id
   exact Primrec.ite (Primrec.eq.comp hz (Primrec.const 0)) (Primrec.const 0)
     (Primrec.succ.comp (classicalReadCode_primrec.comp (nat_sub.comp hz (Primrec.const 1))))
 
+/-- Exact characterization of `classicalReadNat ψ` via `Option.map classicalReading`. -/
 theorem classicalReadNat_eq (ψ : Nat) :
     classicalReadNat ψ =
       encode ((ofNat (ξ := Empty) 0 ψ).map classicalReading) := by
@@ -1036,6 +1087,7 @@ def existsIntroHeytingNat (a w q : Nat) : Nat :=
       [ax, listCode (ns ++ [newNode]), ns.length]
   else 0
 
+/-- `existsIntroHeytingNat` is primitive recursive in `(a, w, q)`. -/
 theorem existsIntroHeytingNat_primrec :
     Primrec fun p : Nat × Nat × Nat => existsIntroHeytingNat p.1 p.2.1 p.2.2 := by
   have hp1 : Primrec fun p : Nat × Nat × Nat => p.1 := fst
@@ -1055,6 +1107,7 @@ theorem existsIntroHeytingNat_primrec :
     (primrec_listCode.comp (list_append.comp hns (pr_sing hnew))) (pr_sing (list_length.comp hns)))))
     (Primrec.const 0)
 
+/-- Soundness of `existsIntroHeytingNat`: turns a valid `Heyting` proof code of `A/[↑w]` into a valid `Heyting` proof code of `∃¹ A`. -/
 theorem existsIntroHeytingNat_sound {A : Semisentenceᵢ ℒₒᵣ 1} {w q : Nat}
     (hv : validHeytingProof (NumericIntuitionisticSyntax.toNat (A/[(↑w : ClosedTerm ℒₒᵣ)])) q = true) :
     validHeytingProof (NumericIntuitionisticSyntax.toNat (∃¹ A))
@@ -1117,10 +1170,14 @@ theorem existsIntroHeytingNat_sound {A : Semisentenceᵢ ℒₒᵣ 1} {w q : Nat
 
 /-- Primitive-recursive checker & numeral-substitution exports unlocking `ProofCoding`. -/
 theorem primrec₂_checkProofPeanoNat : Primrec₂ checkProofPeanoNat := checkProofPeanoNat_primrec
+/-- Export alias certifying `Primrec₂ validHeytingProof` for `ProofCoding`. -/
 theorem primrec₂_validHeytingProof : Primrec₂ validHeytingProof := validHeytingProof_primrec
+/-- Export alias certifying `Primrec₂ substNumeralNat` for `ProofCoding`. -/
 theorem primrec₂_substNumeralNat : Primrec₂ substNumeralNat := substNumeralNat_primrec
+/-- Export alias certifying `Primrec₂ substNumeralHeytingNat` for `ProofCoding`. -/
 theorem primrec₂_substNumeralHeytingNat : Primrec₂ substNumeralHeytingNat := substNumeralHeytingNat_primrec
 
+/-- Concrete `ProofCoding` instance bundling `checkProofPeanoNat`, `validHeytingProof`, and `substNumeralNat`. -/
 def actualProofCoding : ProofCoding where
   checkPA := checkProofPeanoNat
   checkHA := validHeytingProof
@@ -1136,30 +1193,35 @@ def actualProofCoding : ProofCoding where
   substPA_quote := substNumeralNat_quote
   substHA_toNat := substNumeralHeytingNat_toNat
 
-/-! ## 4. Validated `Partrec` Proof-Code Translations (`I.8`, `I.3`, Negative & Classical) -/
+/-! ## 4. Validated `Partrec` Proof-Code Translations (PA ↔ HA) -/
 
-/-- `I.8` PA-to-HA proof transformation by enumeration:
-validates `checkProofPeanoNat d goalPA = true` (returning `Part.none` if invalid) and
-searches via `Nat.rfind` for `q` satisfying `validHeytingProof goalHA q = true`. -/
+/-- Validated PA-to-HA proof converter by bounded-check + enumeration:
+validates `checkProofPeanoNat d goalPA = true` (returning `Part.none` if
+invalid) and searches via `Nat.rfind` for `q` satisfying
+`validHeytingProof goalHA q = true`. -/
 def i08Convert (goalPA goalHA : Nat) : Nat →. Nat := fun d =>
   cond (checkProofPeanoNat d goalPA)
     (Nat.rfind fun q => Part.some (validHeytingProof goalHA q))
     Part.none
 
+/-- Uncurried `i08Convert` is partial recursive in `(goalPA, goalHA, d)`. -/
 theorem i08Convert_partrec_uncurried :
     Partrec fun p : Nat × Nat × Nat => i08Convert p.1 p.2.1 p.2.2 :=
   Partrec.cond (checkProofPeanoNat_primrec.comp (snd.comp snd) fst).to_comp
     (Partrec.rfind (validHeytingProof_primrec.comp (fst.comp (snd.comp fst)) snd).to_comp) Partrec.none
 
+/-- Curried `i08Convert goalPA goalHA` is partial recursive in `d`. -/
 theorem i08Convert_partrec (goalPA goalHA : Nat) : Partrec (i08Convert goalPA goalHA) :=
   Partrec.cond (checkProofPeanoNat_primrec.comp Primrec.id (Primrec.const goalPA)).to_comp
     (Partrec.rfind (validHeytingProof_primrec.comp (Primrec.const goalHA) snd).to_comp) Partrec.none
 
+/-- `i08Convert` rejects invalid PA proof codes with `Part.none`. -/
 @[simp] theorem i08Convert_rejected {goalPA goalHA d : Nat}
     (h : checkProofPeanoNat d goalPA = false) :
     i08Convert goalPA goalHA d = Part.none := by
   simp [i08Convert, h]
 
+/-- Any output `q ∈ i08Convert goalPA goalHA d` witnesses both `Proof Peano d goalPA` and `validHeytingProof goalHA q = true`. -/
 theorem i08Convert_sound_raw {goalPA goalHA d q : Nat}
     (hq : q ∈ i08Convert goalPA goalHA d) :
     Proof Peano d goalPA ∧ validHeytingProof goalHA q = true := by
@@ -1170,9 +1232,10 @@ theorem i08Convert_sound_raw {goalPA goalHA d q : Nat}
     rw [hc, Bool.cond_true] at hq
     exact ⟨(checkProofPeanoNat_iff d goalPA).mp hc, by simpa using Nat.rfind_spec hq⟩
 
-/-- Conditional `I.8` correctness: assuming `(Peano ⊢ E) → (StandardRoot.Heyting ⊢ Eᵢ)`,
-`i08Convert (⌜E⌝ : Nat) (toNat Eᵢ)` halts on every valid PA proof code `d` of `E` and
-outputs a verified Heyting proof code of `Eᵢ`. -/
+/-- Conditional correctness of `i08Convert`: assuming
+`(Peano ⊢ E) → (StandardRoot.Heyting ⊢ Eᵢ)`, `i08Convert (⌜E⌝ : Nat) (toNat Eᵢ)`
+halts on every valid PA proof code `d` of `E` and outputs a verified `Heyting`
+proof code of `Eᵢ`. -/
 theorem i08Convert_spec {E : ArithmeticSentence} {Eᵢ : Sentenceᵢ ℒₒᵣ}
     (hbridge : (Peano ⊢ E) → (Heyting ⊢ Eᵢ))
     {d : Nat} (hd : checkProofPeanoNat d (⌜E⌝ : Nat) = true) :
@@ -1188,10 +1251,12 @@ theorem i08Convert_spec {E : ArithmeticSentence} {Eᵢ : Sentenceᵢ ℒₒᵣ}
 def validPeanoSentenceProof (d φ : Nat) : Bool :=
   checkProofPeanoNat d φ && decide (classicalEntry (ζ := Empty) 0 φ = φ + 1)
 
+/-- `validPeanoSentenceProof` is primitive recursive in `(d, φ)`. -/
 @[primrec] theorem validPeanoSentenceProof_primrec : Primrec₂ validPeanoSentenceProof :=
   Primrec.and.comp checkProofPeanoNat_primrec
     ((Primrec.eq.comp ((primrec_classicalEntry (ζ := Empty)).comp (Primrec.const 0) snd) (Primrec.succ.comp snd)).decide)
 
+/-- `validPeanoSentenceProof d φ = true` iff `φ = ⌜A⌝` for an `ArithmeticSentence A` proved by `d` in `Peano`. -/
 theorem validPeanoSentenceProof_iff (d φ : Nat) :
     validPeanoSentenceProof d φ = true ↔
       ∃ A : ArithmeticSentence, φ = (⌜A⌝ : Nat) ∧ Proof Peano d (⌜A⌝ : Nat) := by
@@ -1248,14 +1313,17 @@ private theorem paSearch_sound {tr : Nat → Nat} {F : ArithmeticSentence → Se
       simpa using Nat.rfind_spec hq
     exact ⟨A, hφ, hp, hrf, validHeytingProof_sound hrf⟩
 
+/-- `paToHeytingNegMap` is partial recursive. -/
 theorem paToHeytingNegMap_partrec : Partrec paToHeytingNegMap :=
   paSearch_partrec negTranslateNat_primrec
 
+/-- `paToHeytingNegMap` rejects invalid `(d, φ)` pairs with `Part.none`. -/
 @[simp] theorem paToHeytingNegMap_rejected {p : Nat}
     (h : validPeanoSentenceProof p.unpair.1 p.unpair.2 = false) :
     paToHeytingNegMap p = Part.none := by
   simp [paToHeytingNegMap, h]
 
+/-- Exact domain of `paToHeytingNegMap`: halts iff `φ = ⌜A⌝` and `Proof Peano d ⌜A⌝`. -/
 theorem paToHeytingNegMap_dom_iff (d φ : Nat) :
     (paToHeytingNegMap (Nat.pair d φ)).Dom ↔
       ∃ A : ArithmeticSentence, φ = (⌜A⌝ : Nat) ∧ Proof Peano d (⌜A⌝ : Nat) := by
@@ -1272,6 +1340,7 @@ theorem paToHeytingNegMap_dom_iff (d φ : Nat) :
     simp only [paToHeytingNegMap, Nat.unpair_pair, hv, Bool.cond_true, ht, Nat.rfind_dom]
     exact ⟨q₀, ⟨trivial, hq₀⟩, fun _ _ => trivial⟩
 
+/-- Soundness of `paToHeytingNegMap`: every output `q` is a validated `Heyting` proof code of `Aᴺ`. -/
 theorem paToHeytingNegMap_sound {p q : Nat} (hq : q ∈ paToHeytingNegMap p) :
     ∃ A : ArithmeticSentence,
       p.unpair.2 = (⌜A⌝ : Nat) ∧
@@ -1280,9 +1349,10 @@ theorem paToHeytingNegMap_sound {p q : Nat} (hq : q ∈ paToHeytingNegMap p) :
       Heyting ⊢ Aᴺ :=
   paSearch_sound (fun A => by simp [Sentence.quote_eq_encode_nat, negTranslateNat_eq]) hq
 
-/-- `I.3` PA-to-HA faithful-reading converter on raw `p = Nat.pair d φ`:
-rejects invalid PA sentence proofs with `Part.none`, and enumerates `validHeytingProof`
-for `intuitionisticReading A`. Halts on every `PrenexBounded` PA theorem. -/
+/-- Validated `Partrec` PA-to-HA faithful-reading converter on raw
+`p = Nat.pair d φ`: rejects invalid PA sentence proofs with `Part.none`, and
+enumerates `validHeytingProof` for `intuitionisticReading A`. Guaranteed to
+halt on every `PrenexBounded` PA theorem. -/
 def paToHeytingMap : Nat →. Nat := fun p =>
   let d := p.unpair.1
   let φ := p.unpair.2
@@ -1290,14 +1360,17 @@ def paToHeytingMap : Nat →. Nat := fun p =>
     (Nat.rfind fun q => Part.some (validHeytingProof (faithfulReadNat φ - 1) q))
     Part.none
 
+/-- `paToHeytingMap` is partial recursive. -/
 theorem paToHeytingMap_partrec : Partrec paToHeytingMap :=
   paSearch_partrec faithfulReadNat_primrec
 
+/-- `paToHeytingMap` rejects invalid `(d, φ)` pairs with `Part.none`. -/
 @[simp] theorem paToHeytingMap_rejected {p : Nat}
     (h : validPeanoSentenceProof p.unpair.1 p.unpair.2 = false) :
     paToHeytingMap p = Part.none := by
   simp [paToHeytingMap, h]
 
+/-- Soundness of `paToHeytingMap`: every output `q` is a validated `Heyting` proof code of `intuitionisticReading A`. -/
 theorem paToHeytingMap_sound_raw {p q : Nat} (hq : q ∈ paToHeytingMap p) :
     ∃ A : ArithmeticSentence,
       p.unpair.2 = (⌜A⌝ : Nat) ∧
@@ -1306,6 +1379,7 @@ theorem paToHeytingMap_sound_raw {p q : Nat} (hq : q ∈ paToHeytingMap p) :
       Heyting ⊢ intuitionisticReading A :=
   paSearch_sound (fun A => by simp [Sentence.quote_eq_encode_nat, faithfulReadNat_eq]) hq
 
+/-- Termination and soundness of `paToHeytingMap` on every `PrenexBounded` PA theorem `A`. -/
 theorem paToHeytingMap_prenexBounded {A : ArithmeticSentence}
     (hA : BoundedTranslation.PrenexBounded A) {d : Nat}
     (hd : Proof Peano d (⌜A⌝ : Nat)) :
@@ -1325,19 +1399,21 @@ theorem paToHeytingMap_prenexBounded {A : ArithmeticSentence}
   have : A' = A := encode_injective (by rw [← Sentence.quote_eq_encode_nat, ← Sentence.quote_eq_encode_nat, hA'.symm])
   subst this; exact ⟨hvq, hpq⟩
 
-/-- `I.3` effective certificate conversion (`paToHeytingCertMap`) on `Nat.pair cCode (Nat.pair w d)`:
-validates canonical matrix code `cCode = ⌜C⌝` and `checkProofPeanoNat d (substNumeralNat cCode w)`,
-producing a validated `Heyting` proof code `q` of `intuitionisticReading (C/[↑w])`. -/
+/-- Primitive-recursive input validator for `paToHeytingCertMap`: checks
+that `cCode` is a canonical 1-variable classical matrix code and that
+`index.unpair.2` proves `substNumeralNat cCode index.unpair.1` in `Peano`. -/
 def validPeanoCertInput (cCode index : Nat) : Bool :=
   decide (classicalEntry (ζ := Empty) 1 cCode = cCode + 1) &&
     checkProofPeanoNat index.unpair.2 (substNumeralNat cCode index.unpair.1)
 
+/-- `validPeanoCertInput` is primitive recursive in `(cCode, index)`. -/
 @[primrec] theorem validPeanoCertInput_primrec : Primrec₂ validPeanoCertInput :=
   Primrec.and.comp
     ((Primrec.eq.comp ((primrec_classicalEntry (ζ := Empty)).comp (Primrec.const 1) fst) (Primrec.succ.comp fst)).decide)
     (checkProofPeanoNat_primrec.comp (snd.comp (unpair.comp snd))
       (substNumeralNat_primrec.comp fst (fst.comp (unpair.comp snd))))
 
+/-- Validated `Partrec` certificate converter on `Nat.pair cCode (Nat.pair w d)`: rejects invalid inputs with `Part.none`, and on valid PA proof codes of `C/[↑w]` searches for a validated `Heyting` proof code of `intuitionisticReading (C/[↑w])`. -/
 def paToHeytingCertMap : Nat →. Nat := fun p =>
   let cCode := p.unpair.1
   let index := p.unpair.2
@@ -1345,17 +1421,20 @@ def paToHeytingCertMap : Nat →. Nat := fun p =>
     (paToHeytingMap (Nat.pair index.unpair.2 (substNumeralNat cCode index.unpair.1)))
     Part.none
 
+/-- `paToHeytingCertMap` is partial recursive. -/
 theorem paToHeytingCertMap_partrec : Partrec paToHeytingCertMap :=
   Partrec.cond (validPeanoCertInput_primrec.comp (fst.comp unpair) (snd.comp unpair)).to_comp
     (paToHeytingMap_partrec.comp (Primrec₂.natPair.comp (snd.comp (unpair.comp (snd.comp unpair)))
       (substNumeralNat_primrec.comp (fst.comp unpair) (fst.comp (unpair.comp (snd.comp unpair))))).to_comp)
     Partrec.none
 
+/-- `paToHeytingCertMap` rejects invalid `(cCode, index)` inputs with `Part.none`. -/
 @[simp] theorem paToHeytingCertMap_rejected {p : Nat}
     (h : validPeanoCertInput p.unpair.1 p.unpair.2 = false) :
     paToHeytingCertMap p = Part.none := by
   simp [paToHeytingCertMap, h]
 
+/-- Termination and soundness of `paToHeytingCertMap` on every `PrenexBounded` 1-variable matrix `C`. -/
 theorem paToHeytingCertMap_prenexBounded {C : ArithmeticSemisentence 1}
     (hC : BoundedTranslation.PrenexBounded C) {w d : Nat}
     (hd : Proof Peano d ⌜(C/[(↑w : ClosedTerm ℒₒᵣ)] : ArithmeticSentence)⌝) :
@@ -1382,17 +1461,20 @@ def heytingToPaMap : Nat →. Nat := fun p =>
     (Nat.rfind fun d => Part.some (checkProofPeanoNat d (classicalReadNat goalHA - 1)))
     Part.none
 
+/-- `heytingToPaMap` is partial recursive. -/
 theorem heytingToPaMap_partrec : Partrec heytingToPaMap :=
   Partrec.cond (validHeytingProof_primrec.comp (fst.comp unpair) (snd.comp unpair)).to_comp
     (Partrec.rfind (checkProofPeanoNat_primrec.comp snd
       (nat_sub.comp (classicalReadNat_primrec.comp (fst.comp (unpair.comp fst))) (Primrec.const 1))).to_comp)
     Partrec.none
 
+/-- `heytingToPaMap` rejects invalid `(goalHA, q)` pairs with `Part.none`. -/
 @[simp] theorem heytingToPaMap_rejected {p : Nat}
     (h : validHeytingProof p.unpair.1 p.unpair.2 = false) :
     heytingToPaMap p = Part.none := by
   simp [heytingToPaMap, h]
 
+/-- Exact domain of `heytingToPaMap`: halts iff `validHeytingProof goalHA q = true`. -/
 theorem heytingToPaMap_dom_iff (goalHA q : Nat) :
     (heytingToPaMap (Nat.pair goalHA q)).Dom ↔ validHeytingProof goalHA q = true := by
   refine ⟨fun hdom => ?_, fun hv => ?_⟩
@@ -1406,6 +1488,7 @@ theorem heytingToPaMap_dom_iff (goalHA q : Nat) :
     simp only [heytingToPaMap, Nat.unpair_pair, hv, Bool.cond_true, hcr, Nat.rfind_dom]
     exact ⟨d₀, ⟨trivial, (checkProofPeanoNat_iff _ _).mpr hd₀⟩, fun _ _ => trivial⟩
 
+/-- Soundness of `heytingToPaMap`: every output `d` proves `classicalReading E` in `Peano`. -/
 theorem heytingToPaMap_sound {p d : Nat} (hd : d ∈ heytingToPaMap p) :
     ∃ E : Sentenceᵢ ℒₒᵣ,
       ofNat (ξ := Empty) 0 p.unpair.1 = some E ∧

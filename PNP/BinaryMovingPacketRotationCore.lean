@@ -1,21 +1,37 @@
 import PNP.BinaryMovingPacketFuelCore
 
-/-! Four physical transitions copy a cell one position and advance to the next
-source cell. Segment induction records the single temporary duplicate explicitly;
-it is removed by the supplied packet routine, not by trimming tape blanks. -/
+/-!
+# Moving-Packet Cell-Copy Rotation Core
+
+Proves the four-step single-cell copy gadgets (`copy_left`, `copy_right`) and
+their segment-level inductions (`copies_left`, `copies_right`) used to shift a
+moving packet by one cell in either direction on a three-symbol `TM0` tape.
+
+## Scope and modeling boundaries
+- Each single-cell copy executes exactly 4 physical `TM0` transitions (move into
+  the adjacent slot, write the copied symbol, step back, and advance to the next
+  source cell), handling default blank extension at either tape edge.
+- Segment induction retains one explicit temporary duplicate cell `g` at the
+  trailing gap; removing or overwriting that cell is left to the surrounding
+  packet routine rather than hidden by tape-blank trimming.
+-/
 namespace PNP.BinaryMovingPacketRotationCore
 open PNP.BinaryMachine PNP.ClockedSearch
 open PNP.BinaryUnaryRecord (cursor)
 open PNP.BinaryMovingPacketFuelCore (reverseCursor step_instruction)
 open PNP.BinaryCounter (executes_trans)
 
+/-- Executing write opcode `Encodable.encode s + 3` writes symbol `s` onto the
+current tape cell of `t`. -/
 @[simp] theorem write_action (s : Symbol) (t : TapeData) :
     action (Encodable.encode s+3) t=some (write s t) := by
   cases s with
   | none => rfl
   | some b => cases b <;> rfl
 
-/-- Copy left and advance right, including blank extension at either edge. -/
+/-- Copies the current symbol `s` one cell to the left and advances right to the
+next source cell in 4 physical steps, including default blank extension at
+either tape edge. -/
 theorem copy_left (p : Program) (q w back advance next : Nat) (L R : List Symbol) (s : Symbol)
     (h₁ : lookup p q s=some (w,1))
     (h₂ : ∀ a,lookup p w a=some (back,Encodable.encode s+3))
@@ -32,7 +48,9 @@ theorem copy_left (p : Program) (q w back advance next : Nat) (L R : List Symbol
     (s::s::L.tail,R.head?.getD none,R.tail) h₄ hn rfl
   exact Executes.next a (Executes.next b (Executes.next c (Executes.next d (Executes.refl _))))
 
-/-- Copy right and advance left, including blank extension at either edge. -/
+/-- Copies the current symbol `s` one cell to the right and advances left to the
+next source cell in 4 physical steps, including default blank extension at
+either tape edge. -/
 theorem copy_right (p : Program) (q w back advance next : Nat) (L R : List Symbol) (s : Symbol)
     (h₁ : lookup p q s=some (w,2))
     (h₂ : ∀ a,lookup p w a=some (back,Encodable.encode s+3))
@@ -49,7 +67,9 @@ theorem copy_right (p : Program) (q w back advance next : Nat) (L R : List Symbo
     (L.tail,L.head?.getD none,s::s::R.tail) h₄ hn rfl
   exact Executes.next a (Executes.next b (Executes.next c (Executes.next d (Executes.refl _))))
 
-/-- Repeated left copies retain one explicit temporary duplicate at the gap. -/
+/-- Repeated left copies over a segment `xs` take `4 * xs.length` steps, stop on
+`stop`, and leave one explicit temporary duplicate `g` immediately to the left
+of `stop`. -/
 theorem copies_left (p : Program) (q : Nat) (xs : List Symbol)
     (L R : List Symbol) (gap stop : Symbol)
     (hcopy : ∀ a∈xs, ∀ l r : List Symbol, ∀ g : Symbol,
@@ -65,8 +85,9 @@ theorem copies_left (p : Program) (q : Nat) (xs : List Symbol)
     have h := executes_trans h₁ h₂
     simpa [cursor,List.reverse_cons,List.append_assoc,Nat.mul_add,Nat.add_comm] using h
 
-/-- Repeated right copies visit a reversed source list and preserve its exact
-finite suffix, even when the eventual simulated neighbor is a default blank. -/
+/-- Repeated right copies over a reversed source segment `xs` take `4 * xs.length`
+steps, stop on `stop`, and preserve its exact finite suffix `g :: (xs.reverse ++ R)`
+even when the eventual simulated neighbor is a default blank. -/
 theorem copies_right (p : Program) (q : Nat) (xs : List Symbol)
     (L R : List Symbol) (gap stop : Symbol)
     (hcopy : ∀ a∈xs, ∀ l r : List Symbol, ∀ g : Symbol,

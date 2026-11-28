@@ -12,15 +12,19 @@ open scoped FFL.FirstOrder.Arithmetic FFL.FirstOrder.Bounding
 
 namespace PNP.Incompleteness
 
+/-- `𝚷ᴬ₁` predicate asserting `x = 0 → Con(PA)` and `x = p + 1 → Proof_PA(p, ⊥)`. -/
 noncomputable def counterexample : 𝚷ᴬ₁.Semisentence 1 := .mkPi
   “x. (x = 0 → !Peano.consistent) ∧
     ∀ p, x = p + 1 → !(proof Peano).pi p !!(⌜(⊥ : ArithmeticSentence)⌝)”
 
+/-- Specialization `counterexample/[n]` of the `𝚷ᴬ₁` witness formula at standard numeral `n`. -/
 noncomputable def instanceAt (n : ℕ) : ArithmeticSentence :=
   counterexample.val/[n]
 
+/-- The `𝚺ᴬ₂` existential sentence `∃ x, counterexample(x)` provable in `Peano` by classical dichotomy on `Con(PA)` yet having no `Peano`-provable numeral instance. -/
 noncomputable def existential : ArithmeticSentence := ∃¹ counterexample.val
 
+/-- Semantic evaluation of `counterexample` in any `𝗜𝚺₁` model `V`. -/
 lemma counterexample_eval {V : Type*} [ORingStructure V]
     [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (x : V) :
     counterexample.val.Evalb ![x] ↔
@@ -28,9 +32,11 @@ lemma counterexample_eval {V : Type*} [ORingStructure V]
       ∀ p : V, x = p + 1 → Proof Peano p (⌜(⊥ : ArithmeticSentence)⌝ : V) := by
   simp [counterexample]
 
+/-- Syntactic complexity witness: `counterexample.val` belongs to `𝚷ᴬ₁`. -/
 lemma counterexample_pi_one :
     ℬ[<, ℒₒᵣ].Hierarchy 𝚷 1 counterexample.val := by simp
 
+/-- Syntactic complexity witness: `existential` belongs to `𝚺ᴬ₂`. -/
 lemma existential_sigma_two :
     ℬ[<, ℒₒᵣ].Hierarchy 𝚺 2 existential := by
   simpa [existential] using counterexample_pi_one.strict_mono 𝚺 (by decide : 1 < 2)
@@ -69,6 +75,7 @@ theorem zero_implies_consistency : Peano ⊢ instanceAt 0 🡒 Peano.consistent.
 noncomputable def badProof (n : ℕ) : ArithmeticSentence :=
   (proof Peano).pi.val/[n, ⌜(⊥ : ArithmeticSentence)⌝]
 
+/-- The negation `∼badProof n` of a numeralwise `Peano` inconsistency claim is `𝚺ᴬ₁`. -/
 lemma badProof_sigma_neg (n : ℕ) : ℬ[<, ℒₒᵣ].Hierarchy 𝚺 1 (∼badProof n) := by
   simp [badProof]
 
@@ -81,6 +88,7 @@ theorem finite_proof_refutation [Entailment.Consistent Peano] (n : ℕ) :
     fun hn => hc ⟨n, hn⟩
   simpa [badProof, models_iff] using hn
 
+/-- Semantic evaluation of `instanceAt n` in any `𝗜𝚺₁` model `V`. -/
 lemma instanceAt_eval {V : Type*} [ORingStructure V]
     [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (n : ℕ) :
     (instanceAt n).Evalb (M := V) ![] ↔
@@ -104,6 +112,7 @@ lemma successor_instance_meaning (n : ℕ) :
   rw [instanceAt_eval]
   simp
 
+/-- `Peano` proves that every positive instance `instanceAt (n + 1)` implies `badProof n` (`Proof_PA(n, ⊥)`). -/
 lemma successor_implies_badProof (n : ℕ) :
     Peano ⊢ instanceAt (n + 1) 🡒 badProof n := by
   apply complete.{0} Peano _

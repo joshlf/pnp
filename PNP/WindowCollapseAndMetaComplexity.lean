@@ -8,28 +8,42 @@ import PNP.CoNPQuestionsAndKPT
 import PNP.BinarySubroutineComposition
 
 /-!
-# Window Collapse, Finite-Patch Defect, Levin `Kt` Complexity, and Meta-Complexity Polarity (`A2.T`–`A6`)
+# Window Collapse, Finite-Patch Defect, Levin `Kt` Complexity, and Meta-Complexity Polarity (`PNP.WindowCollapseAndMetaComplexity`)
 
-Formalizes the remaining levels (`2`–`6`) of **Trunk A** of the Possibility Tree:
+This module develops four connected results on SAT refuters, local-consistency
+window collapse, finite-prefix patching, and time-bounded Kolmogorov complexity:
 
-1. **Section 1 — Node `A2.T` (`everywhere_large_refuter_obstruction`):**
-   - Defines `SliceCorrectFor`, `IoSliceCorrectFor`, `SliceCorrect`, `IoSliceCorrect`,
-     `EverywhereLargeLengthRefuterFor`, and `EverywhereLargeLengthRefuter`.
-   - Proves `ioSliceCorrect_defeats_singleLengthRefuter`: any algorithm solving infinitely many
-     whole input lengths defeats every everywhere-large single-length refuter.
-   - Constructs the explicit 2-state `alwaysFalseProg`, proving it succeeds on `List.replicate m false`
-     at every length `m` (defeating any refuter emitting UNSAT/malformed instances infinitely often)
-     and proves `lacunary_easy_slice_obstruction` unconditionally for lacunary-easy masks.
-2. **Section 2 — Nodes `A3.F` & `A4` (Prefix/Window Bellman Collapse & Finite-Patch Defect):**
-   - Proves constructive `passesLocalTests_up_to_length_imp_correct_up_to`,
-     `window_patched_self_reduction_collapse` (base advice on `[0, m₀]` + `localTest` on `(m₀, M]`
-     forces correctness on `[0, M]`), and `window_unpatched_boundary_obstruction` (unpatched `localTest`
-     on `(m₀, ∞)` permits arbitrarily long errors propagated from boundary defects `≤ m₀`).
-   - Constructs the explicit finite-prefix `BinaryMachine` patcher `patchProgram m₀ pMain`, proving
-     `eventually_correct_implies_inP_satWord`, `eventually_correct_implies_inPPoly_satWord`,
-     `not_inP_satWord_imp_unbounded_errors`, and `not_inP_satWord_imp_unbounded_local_defects`.
-3. **Section 3 — Node `A5` (Levin `Kt` Complexity & Logarithmic Counterexample Dichotomy).**
-4. **Section 4 — Node `A6` (Circuit/Tableau `K^{poly}` Compression & `NP` vs `coNP` Polarity Barrier).**
+1. **Obstruction to Everywhere-Large Single-Length Refuters (`everywhere_large_refuter_obstruction`)**:
+   - Defines `SliceCorrectFor`, `IoSliceCorrectFor`, `EverywhereLargeLengthRefuterFor`,
+     and their `satWord` specializations.
+   - Proves `ioSliceCorrectFor_defeats_singleLengthRefuter`: any candidate
+     solving infinitely many whole input lengths defeats every everywhere-large
+     single-length refuter.
+   - Constructs the 2-state `alwaysFalseProg` (defeating any refuter that emits
+     UNSAT or malformed instances infinitely often) and proves
+     `lacunary_easy_slice_obstruction` unconditionally on lacunary masks.
+2. **Prefix/Window Bellman Collapse & Finite-Prefix `BinaryMachine` Patching**:
+   - Proves choice-free `passesLocalTests_up_to_length_imp_correct_up_to`,
+     `window_patched_self_reduction_collapse` (base advice on `[0, m₀]` plus
+     `localTest` on `(m₀, M]` forces correctness on `[0, M]`), and
+     `window_unpatched_boundary_obstruction` (without patching `[0, m₀]`,
+     boundary defects propagate into arbitrarily long errors).
+   - Builds the explicit finite-prefix trie patcher `patchProgram m₀ pMain`,
+     proving `eventually_correct_implies_inP_satWord`,
+     `eventually_correct_implies_inPPoly_satWord`,
+     `not_inP_satWord_imp_unbounded_errors`, and
+     `not_inP_satWord_imp_unbounded_local_defects`.
+3. **Levin `Kt` Complexity & Logarithmic Counterexample Compression**:
+   - Defines `BitGeneratesAux`, `BitGenerates`, `levinKtCost`, and `KtBound`.
+   - Proves the linear upper bound `trivial_table_Kt_linear` (via an explicit
+     13-state `tableLookupProg`) and the logarithmic compression bound
+     `poly_time_generator_has_logarithmic_Kt` for polynomial-time counterexample
+     generators.
+4. **Circuit/Tableau `K^{poly}` Compression & `NP` vs. `coNP` Polarity Barrier**:
+   - Compiles time-bounded truth-table generators into small pure circuits
+     (`bounded_time_generator_induces_small_circuit`) via `SATCertificate.tableauDAG`.
+   - Proves `firstHardTable_time_bounded_incompressible` and contrasts `InNP`
+     compressibility against `coNP` incompressibility (`coSatExists`).
 -/
 
 namespace PNP.WindowCollapseAndMetaComplexity
@@ -37,9 +51,10 @@ namespace PNP.WindowCollapseAndMetaComplexity
 open PNP.FiniteSearch (Formula)
 open PNP.ClockedSearch (Executes)
 
+/-- Binary word type `List Bool`. -/
 abbrev Word := List Bool
 
-/-! ## Section 1 (Node `A2.T`): Refuting Naive Everywhere-Large Single-Length Refuters -/
+/-! ## Section 1: Refuting Naive Everywhere-Large Single-Length Refuters -/
 
 /-- Clocked candidate `w` decides `L` on all inputs of exact length `m`. -/
 def SliceCorrectFor (L : Word → Bool) (w m : Nat) : Prop :=
@@ -93,6 +108,7 @@ theorem ioSliceCorrect_defeats_singleLengthRefuter (w : Nat) :
         x.length = m ∧ PNP.CodedClockedFamily.run w x ≠ some (SATCertificate.satWord x) :=
   ioSliceCorrectFor_defeats_singleLengthRefuter SATCertificate.satWord w
 
+/-- If any candidate is `IoSliceCorrectFor L`, no everywhere-large single-length refuter for `L` can exist. -/
 theorem ioSliceCorrectFor_not_everywhereLargeRefuter (L : Word → Bool) {w : Nat}
     (hio : IoSliceCorrectFor L w) : ¬∃ g : Nat → Nat → Word, EverywhereLargeLengthRefuterFor L g := by
   rintro ⟨g, hg⟩
@@ -108,6 +124,7 @@ def alwaysFalseProg : BinaryMachine.Program :=
 def alwaysFalseIdx : Nat :=
   PNP.CodedClockedFamily.index (Encodable.encode alwaysFalseProg) 1 0
 
+/-- `alwaysFalseProg` halts with `some false` on every input word `x` for any `fuel ≥ 1`. -/
 theorem evaluate_alwaysFalseProg (x : Word) (fuel : Nat) (hf : 1 ≤ fuel) :
     BinaryMachine.evaluate alwaysFalseProg x fuel = some false := by
   refine (BinaryMachine.evaluate_spec alwaysFalseProg x fuel false).mpr ?_
@@ -118,12 +135,14 @@ theorem evaluate_alwaysFalseProg (x : Word) (fuel : Nat) (hf : 1 ≤ fuel) :
     | nil => rfl
     | cons b tl => cases b <;> rfl
 
+/-- `CodedClockedFamily.run alwaysFalseIdx x` always returns `some false`. -/
 @[simp] theorem run_alwaysFalseIdx (x : Word) :
     PNP.CodedClockedFamily.run alwaysFalseIdx x = some false := by
   simp only [alwaysFalseIdx, PNP.CodedClockedFamily.run_index, BinaryMachine.evalCode_encode,
     Nat.pow_zero, Nat.mul_one]
   exact evaluate_alwaysFalseProg x 1 (Nat.le_refl 1)
 
+/-- `alwaysFalseIdx` agrees with `satWord` on `List.replicate m false` for every length `m`. -/
 theorem alwaysFalse_agrees_replicate_false (m : Nat) :
     PNP.CodedClockedFamily.run alwaysFalseIdx (List.replicate m false) =
       some (SATCertificate.satWord (List.replicate m false)) := by
@@ -142,6 +161,7 @@ theorem alwaysFalse_defeats_unsat_or_malformed_refuter (g : Nat → Word)
 def lacunaryMask (L : Word → Bool) (x : Word) : Bool :=
   if x.length % 2 = 0 then false else L x
 
+/-- `alwaysFalseIdx` decides `lacunaryMask L` on every even input length, witnessing `IoSliceCorrectFor (lacunaryMask L)`. -/
 theorem alwaysFalse_ioSliceCorrect_lacunary (L : Word → Bool) :
     IoSliceCorrectFor (lacunaryMask L) alwaysFalseIdx := by
   intro m₀
@@ -154,7 +174,7 @@ theorem lacunary_easy_slice_obstruction (L : Word → Bool) :
     ¬∃ g : Nat → Nat → Word, EverywhereLargeLengthRefuterFor (lacunaryMask L) g :=
   ioSliceCorrectFor_not_everywhereLargeRefuter (lacunaryMask L) (alwaysFalse_ioSliceCorrect_lacunary L)
 
-/-- Combined `A2.T` bundle (`everywhere_large_refuter_obstruction`). -/
+/-- Combined bundle of single-length refuter obstructions (`everywhere_large_refuter_obstruction`). -/
 theorem everywhere_large_refuter_obstruction (L : Word → Bool) :
     (∀ w, IoSliceCorrect w ↔
       ¬∃ m₀, ∀ m ≥ m₀, ∃ x : Word,
@@ -165,7 +185,7 @@ theorem everywhere_large_refuter_obstruction (L : Word → Bool) :
   ⟨ioSliceCorrect_defeats_singleLengthRefuter, alwaysFalse_agrees_replicate_false,
     lacunary_easy_slice_obstruction L⟩
 
-/-! ## Section 2 (Nodes `A3.F` & `A4`): Window Bellman Collapse & Finite-Patch Defect -/
+/-! ## Section 2: Window Bellman Collapse & Finite-Patch Defect -/
 
 /-- `Classical.choice`-free prefix Bellman collapse: passing `localTest` on all formulas of
 encoded length `≤ M` forces exact correctness on all formulas of encoded length `≤ M`. -/
@@ -227,9 +247,10 @@ private theorem localTest_eq_true_of_exact_up_to (base run : PNP.LocalCorrectnes
           by simp only [patchedWindowEval, hle₀, ↓reduceIte, hbase m (f.restrict false) hle₀],
           by simp only [patchedWindowEval, hle₁, ↓reduceIte, hbase m (f.restrict true) hle₁], hcur⟩
 
-/-- **Node `A4` Positive Collapse (`window_patched_self_reduction_collapse`, choice-free):**
-Exact base advice on `[0, m₀]` together with passing `localTest` on `(m₀, M]` forces exact
-correctness on `[0, M]` for `patchedWindowEval` (and on `(m₀, M]` for `run`). -/
+/-- **Window Patched Self-Reduction Collapse (`Classical.choice`-free):**
+Exact base advice on `[0, m₀]` together with passing `localTest` on `(m₀, M]`
+forces exact correctness on `[0, M]` for `patchedWindowEval` (and on `(m₀, M]`
+for `run`). -/
 theorem window_patched_self_reduction_collapse (m₀ M : Nat)
     (base run : PNP.LocalCorrectness.BoundedCandidate)
     (hbase : ∀ n (f : Formula n), (SATCertificate.encodeFormula f).length ≤ m₀ →
@@ -265,9 +286,11 @@ def adversarialEval (m₀ : Nat) : {n : Nat} → Formula n → Bool
       if (SATCertificate.encodeFormula f).length ≤ m₀ then !PNP.FiniteSearch.sat f
       else adversarialEval m₀ (f.restrict false) || adversarialEval m₀ (f.restrict true)
 
+/-- `BoundedCandidate` wrapper around `adversarialEval m₀`. -/
 def adversarialRun (m₀ : Nat) : PNP.LocalCorrectness.BoundedCandidate :=
   fun _ f => some (adversarialEval m₀ f)
 
+/-- `SATCertificate.encodeFormula (.falsum : Formula n)` has exact bit-length `n + 3`. -/
 theorem encodeFormula_falsum_length (n : Nat) :
     (SATCertificate.encodeFormula (.falsum : Formula n)).length = n + 3 := by
   simp only [SATCertificate.encodeFormula, SATCertificate.encodeBody, List.length_append,
@@ -277,6 +300,7 @@ private theorem sat_falsum : ∀ k : Nat, PNP.FiniteSearch.sat (.falsum : Formul
   | 0 => rfl
   | k + 1 => by simp only [PNP.FiniteSearch.sat, PNP.FiniteSearch.Formula.restrict, sat_falsum k]; rfl
 
+/-- For `m₀ ≥ 3`, `adversarialEval m₀` evaluates `.falsum : Formula k` to `true` for every arity `k`. -/
 theorem adversarialEval_falsum_eq_true {m₀ : Nat} (hm₀ : 3 ≤ m₀) :
     ∀ k : Nat, adversarialEval m₀ (.falsum : Formula k) = true := by
   intro k
@@ -290,9 +314,10 @@ theorem adversarialEval_falsum_eq_true {m₀ : Nat} (hm₀ : 3 ≤ m₀) :
       · simp only [adversarialEval, hle, ↓reduceIte, sat_falsum]; rfl
       · simp only [adversarialEval, hle, ↓reduceIte, PNP.FiniteSearch.Formula.restrict, ih]; rfl
 
-/-- **Node `A4` Negative Obstruction (`window_unpatched_boundary_obstruction`, choice-free):**
-Without patching the base `[0, m₀]` (`m₀ ≥ 3`), `adversarialRun m₀` passes `localTest` on **every**
-formula of length `> m₀`, yet errs on arbitrarily long formulas `> M` for every `M`. -/
+/-- **Unpatched Boundary Obstruction (`Classical.choice`-free):**
+Without patching the base `[0, m₀]` (`m₀ ≥ 3`), `adversarialRun m₀` passes
+`localTest` on every formula of length `> m₀`, yet errs on arbitrarily long
+formulas `> M` for every `M`. -/
 theorem window_unpatched_boundary_obstruction (m₀ : Nat) :
     (∀ n (f : Formula n), m₀ < (SATCertificate.encodeFormula f).length →
       PNP.LocalCorrectness.localTest (adversarialRun m₀) f = true) ∧
@@ -315,7 +340,7 @@ theorem window_unpatched_boundary_obstruction (m₀ : Nat) :
     · rw [encodeFormula_falsum_length]; omega
     · simp only [adversarialRun, adversarialEval_falsum_eq_true hm₀, sat_falsum]; nofun
 
-/-! ### Uniform `BinaryMachine` Finite-Prefix Patcher (`Node A3.F`) -/
+/-! ### Uniform `BinaryMachine` Finite-Prefix Patcher -/
 
 /-- Reversed word encoded at binary-heap vertex `q`. -/
 def heapRevWord : Nat → Word
@@ -348,6 +373,7 @@ private theorem heapRevWord_idx_lt (q : Nat) :
             simp only [heapRevWord, List.length_cons, Nat.pow_succ]; omega
           omega
 
+/-- Every binary-heap index `q` representing a word of length `≤ m₁` satisfies `q < 2 ^ (m₁ + 1) - 1`. -/
 theorem heapRevWord_lt_treeSize {q m₁ : Nat} (hlen : (heapRevWord q).length ≤ m₁) :
     q < 2 ^ (m₁ + 1) - 1 := by
   have hlt := heapRevWord_idx_lt q
@@ -373,6 +399,7 @@ def prefixPre (m₁ : Nat) : BinaryMachine.Program :=
   prefixTreeRows m₁ ++ [[(0, 0), (0, 0), (0, 0)]] ++
     (List.range m₁).map fun j => let t := rewindTarget m₁ j; [(t, 1), (t, 1), (t, 1)]
 
+/-- Exact state count of the prefix trie and rewind table `prefixPre m₁`. -/
 @[simp] theorem prefixPre_length (m₁ : Nat) :
     (prefixPre m₁).length = (2 ^ (m₁ + 1) - 1) + 1 + m₁ := by
   simp only [prefixPre, prefixTreeRows, List.length_append, List.length_map, List.length_range,
@@ -385,6 +412,7 @@ def patchProgram (m₀ : Nat) (pMain : BinaryMachine.Program) : BinaryMachine.Pr
   | 0 => pMain
   | m₁ + 1 => PNP.BinarySubroutineComposition.linked (prefixPre m₁) pMain []
 
+/-- Halting output of `p` at configuration `c` is preserved when `p` is linked between `pre` and `post`. -/
 theorem haltOutput_linked (pre post : BinaryMachine.Program) {p : BinaryMachine.Program}
     {c : BinaryMachine.Config} {b : Bool} (h : BinaryMachine.haltOutput p c = some b) :
     BinaryMachine.haltOutput (PNP.BinarySubroutineComposition.linked pre p post)
@@ -664,10 +692,10 @@ private theorem executes_trans {α : Type} {step : α → Option α} {a b c : α
       rw [Nat.add_right_comm]
       exact Executes.next hs (ih h₂)
 
-/-- **Node `A3.F` Constructive Finite-Patch Collapse (`eventually_correct_implies_inP_satWord`):**
-Any clocked `CodedClockedFamily` candidate agreeing with `satWord` from some length `m₀` onward
-yields a genuine polynomial-time `BinaryMachine` decider `patchProgram m₀ pMain` for `satWord`
-on all inputs (`Classical.choice`-free). -/
+/-- **Constructive Finite-Patch Collapse (`eventually_correct_implies_inP_satWord`):**
+Any clocked `CodedClockedFamily` candidate agreeing with `satWord` from some
+length `m₀` onward yields a polynomial-time `BinaryMachine` decider
+`patchProgram m₀ pMain` for `satWord` on all inputs (`Classical.choice`-free). -/
 theorem eventually_correct_implies_inP_satWord :
     (∃ w m₀ : Nat, ∀ xs : Word, m₀ ≤ xs.length →
       PNP.CodedClockedFamily.run w xs = some (SATCertificate.satWord xs)) →
@@ -728,7 +756,7 @@ theorem eventually_correct_implies_inP_satWord :
         have hlen_prefix : t₁ ≤ 2 * (m₁ + 1) := by rw [ht₁]; clear * -; omega
         clear * - hlen_prefix ht₂ h2m₀ hbud_add; omega
 
-/-- Non-uniform `InPPoly` corollary of eventual correctness (`A3.F`). -/
+/-- Non-uniform `InPPoly` corollary of eventual correctness on `satWord`. -/
 theorem eventually_correct_implies_inPPoly_satWord :
     (∃ w m₀ : Nat, ∀ xs : Word, m₀ ≤ xs.length →
       PNP.CodedClockedFamily.run w xs = some (SATCertificate.satWord xs)) →
@@ -793,7 +821,7 @@ theorem window_unbounded_defects_of_base_exact (hnot : ¬SATCertificate.InP SATC
       ⟨fun n f => hlocal n f, hmal_all⟩
   exact hnot (eventually_correct_implies_inP_satWord ⟨w, 0, fun xs _ => hcorr xs⟩)
 
-/-- Alias highlighting Node `A3.F`'s unbounded local-defect theorem under `¬InP satWord`. -/
+/-- Alias packaging the unbounded local-defect theorem under `¬InP satWord`. -/
 theorem not_inP_satWord_imp_unbounded_local_defects
     (hnot : ¬SATCertificate.InP SATCertificate.satWord) (w M : Nat)
     (hbase : ∀ xs : Word, xs.length ≤ M →
@@ -804,7 +832,7 @@ theorem not_inP_satWord_imp_unbounded_local_defects
       PNP.LocalCorrectness.localTest (SATCertificate.candidateRun w) f = false :=
   window_unbounded_defects_of_base_exact hnot w M hbase hmal
 
-/-! ## Section 3 (Node `A5`): Levin `Kt` Complexity & Logarithmic Counterexample Dichotomy -/
+/-! ## Section 3: Levin `Kt` Complexity & Logarithmic Counterexample Dichotomy -/
 
 /-- Program `p` with auxiliary tape `d` computes bit `i` of `y` on `d ++ unary i` in `T` steps. -/
 def BitGeneratesAux (p : BinaryMachine.Program) (d y : Word) (T : Nat) : Prop :=
@@ -902,6 +930,7 @@ private theorem unaryChain_exec (y : Word) :
       refine ⟨t + 1, fin, by omega, Executes.next hstep hex, ?_⟩
       rw [Nat.add_assoc, Nat.add_comm 1 k] at hhalt; exact hhalt
 
+/-- `unaryChainProg y` generates every bit of `y` without auxiliary input in `y.length + 2` steps. -/
 theorem unaryChainProg_bitGenerates (y : Word) :
     BitGenerates (unaryChainProg y) y (y.length + 2) := by
   intro i hi
@@ -915,6 +944,7 @@ theorem unaryChainProg_bitGenerates (y : Word) :
 def tableData (y : Word) : Word :=
   y.flatMap (fun b => [true, b]) ++ [false]
 
+/-- `tableData y` has exact bit-length `2 * y.length + 1`. -/
 @[simp] theorem tableData_length (y : Word) : (tableData y).length = 2 * y.length + 1 := by
   induction y with
   | nil => rfl
@@ -1204,6 +1234,7 @@ private theorem tableLookup_exec :
             List.cons_append, List.nil_append, List.map_cons, List.head?_cons, Option.getD_some,
             List.tail_cons, List.append_assoc] using hex_all
 
+/-- Fixed 13-state `tableLookupProg` with auxiliary tape `tableData y` computes every bit of `y` in `O(|y|^2)` steps. -/
 theorem tableLookupProg_bitGeneratesAux (y : Word) :
     BitGeneratesAux tableLookupProg (tableData y) y ((y.length + 1) * (4 * (2 * y.length + 2) + 10)) := by
   intro i hi
@@ -1271,10 +1302,10 @@ private theorem log2_pow_add_one_le (x k : Nat) :
     omega
   exact log2_le_of_lt_two_pow _ _ hlt
 
-/-- **Node `A5` Linear Upper Bound (`trivial_table_Kt_linear`, choice-free):**
-Every word `y` has (1) an auxiliary-free `(|y| + 2)`-state `unaryChainProg y` generating `y`
-in `|y| + 2` steps, and (2) fixed 13-state `tableLookupProg` with `tableData y` witnessing
-`KtBound y (C₀ + 2 * |y| + 3 * Nat.log2 (|y| + 1) + 12)`. -/
+/-- **Linear Levin `Kt` Upper Bound (`trivial_table_Kt_linear`, `Classical.choice`-free):**
+Every word `y` has (1) an auxiliary-free `(|y| + 2)`-state `unaryChainProg y`
+generating `y` in `|y| + 2` steps, and (2) fixed 13-state `tableLookupProg`
+with `tableData y` witnessing `KtBound y (C₀ + 2 * |y| + 3 * Nat.log2 (|y| + 1) + 12)`. -/
 theorem trivial_table_Kt_linear (y : Word) :
     BitGenerates (unaryChainProg y) y (y.length + 2) ∧
     KtBound y ((PNP.ComputableTableCompiler.encodeProgramNat tableLookupProg).size +
@@ -1315,6 +1346,7 @@ def natToBits : Nat → Word
   | 0 => []
   | m + 1 => decide ((m + 1) % 2 = 1) :: natToBits ((m + 1) / 2)
 
+/-- `natToBits m` has bit-length at most `Nat.log2 m + 1`. -/
 theorem natToBits_length_le : ∀ m : Nat, (natToBits m).length ≤ Nat.log2 m + 1
   | 0 => by rw [natToBits]; exact Nat.zero_le _
   | m + 1 => by
@@ -1326,9 +1358,10 @@ theorem natToBits_length_le : ∀ m : Nat, (natToBits m).length ≤ Nat.log2 m +
         rw [natToBits, List.length_cons, Nat.log2_def]; simp only [hge, ↓reduceIte]
         have ih := natToBits_length_le ((m + 1) / 2); omega
 
-/-- **Node `A5` Logarithmic Compression Theorem (`poly_time_generator_has_logarithmic_Kt`):**
-Any polynomial-time program `p_ref` generating counterexamples `y_m` (`m ≤ |y_m|`) bit-by-bit from
-`(natToBits m ++ unary i)` in time `c * (|y_m| + 1)^k` forces `Kt(y_m) = O(k * log |y_m|)`. -/
+/-- **Logarithmic `Kt` Compression Theorem (`poly_time_generator_has_logarithmic_Kt`):**
+Any polynomial-time program `p_ref` generating counterexamples `y_m` (`m ≤ |y_m|`)
+bit-by-bit from `(natToBits m ++ unary i)` in time `c * (|y_m| + 1)^k` forces
+`Kt(y_m) = O(k * log |y_m|)`. -/
 theorem poly_time_generator_has_logarithmic_Kt (p_ref : BinaryMachine.Program) (c k m : Nat)
     (y : Word) (hm : m ≤ y.length)
     (hgen : BitGeneratesAux p_ref (natToBits m) y (c * (y.length + 1) ^ k)) :
@@ -1357,7 +1390,7 @@ theorem poly_time_generator_has_logarithmic_Kt (p_ref : BinaryMachine.Program) (
   have hk_ring := Nat.add_mul k 2 (Nat.log2 (y.length + 1))
   omega
 
-/-! ## Section 4 (Node `A6`): Circuit/Tableau `K^{poly}` Compression & `NP` vs `coNP` Polarity Barrier -/
+/-! ## Section 4: Circuit/Tableau `K^{poly}` Compression & `NP` vs. `coNP` Polarity Barrier -/
 
 /-- `p` with auxiliary tape `d` computes the `z`-th entry of truth table `T` (`|T| = 2^n`)
 on `d ++ z` (`|z| = n`) in `t_step` transitions. -/
@@ -1421,9 +1454,10 @@ private theorem dagToCircuit_gates_pure (n : Nat) (gs : List SATCertificate.BGat
     match op with
     | 0 | 1 | 2 | _ + 3 => intro h; cases h
 
-/-- **Node `A6` Tableau-to-Circuit Compression (`bounded_time_generator_induces_small_circuit`):**
-Any `(p, d, t_step)` computing all `2^n` bits of `T` in `t_step` steps induces a well-formed
-pure `OracleCircuit.Circuit` of encoded bit-length `≤ 8 * (1323 * (p.length + d.length + n + t_step + 2) ^ 3) ^ 2`. -/
+/-- **Tableau-to-Circuit Compression (`bounded_time_generator_induces_small_circuit`):**
+Any `(p, d, t_step)` computing all `2^n` bits of `T` in `t_step` steps induces a
+well-formed pure `OracleCircuit.Circuit` of encoded bit-length
+`≤ 8 * (1323 * (p.length + d.length + n + t_step + 2) ^ 3) ^ 2`. -/
 theorem bounded_time_generator_induces_small_circuit (p : BinaryMachine.Program) (d T : Word)
     (n t_step : Nat) (hgen : TableBitGenerates p d T n t_step) :
     PNP.ConstructiveKarpLipton.HasCircuitOfBitSize
@@ -1520,9 +1554,9 @@ def TimeBoundedCompressible (S n : Nat) (T : Word) : Prop :=
 def TimeBoundedIncompressible (S n : Nat) (T : Word) : Prop :=
   T.length = 2 ^ n ∧ ¬TimeBoundedCompressible S n T
 
-/-- **Node `A6` Incompressibility Witness (`firstHardTable_time_bounded_incompressible`):**
-For every `S + 1 ≤ 2 ^ n`, `ConstructiveKarpLipton.firstHardTable n S` cannot be bit-generated
-by any `(p, d, t_step)` within the `tableauDAG` bound `S`. -/
+/-- **Time-Bounded Incompressibility Witness (`firstHardTable_time_bounded_incompressible`):**
+For every `S + 1 ≤ 2 ^ n`, `ConstructiveKarpLipton.firstHardTable n S` cannot be
+bit-generated by any `(p, d, t_step)` within the `tableauDAG` bound `S`. -/
 theorem firstHardTable_time_bounded_incompressible {n S : Nat} (hS : S + 1 ≤ 2 ^ n) :
     TimeBoundedIncompressible S n (PNP.ConstructiveKarpLipton.firstHardTable n S) := by
   have hlen : (PNP.ConstructiveKarpLipton.firstHardTable n S).length = 2 ^ n :=

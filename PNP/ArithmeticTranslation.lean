@@ -1,9 +1,24 @@
 import PNP.NegativeTranslation
 import Foundation.FirstOrder.Arithmetic.Schemata
 
-/-! Actual LJ equivalences for translating implications and arithmetic induction.
-These lemmas address the induction-axiom part of the proposed PA-to-HA bridge.
-No identification of the translated theory with HA is built into the statements.
+/-!
+# Intuitionistic `LJ` Equivalences for Implication and Induction Translation (`PNP.ArithmeticTranslation`)
+
+This module proves explicit `LJ` interderivability (`InterDerivation`) lemmas
+used to translate classical implications and the classical successor-induction
+schema under the double-negation translation `·ᴺ`:
+
+- `negativeImply` and `implicationTranslation` show that because Foundation's
+  classical syntax is in negation normal form (where `A 🡒 B` is defined via
+  `∼A ⋎ B`), `(A 🡒 B)ᴺ` is `LJ`-interderivable with `Aᴺ 🡒 Bᴺ`.
+- `inductionTranslation` composes `implicationTranslation` and `implyCongr` to
+  show that the negative translation of classical `Arithmetic.succInd A` is
+  `LJ`-interderivable with the intuitionistic successor-induction axiom
+  `succIndI Aᴺ`.
+
+**Scope boundary:** These lemmas construct pure `LJ` interderivations for
+implications and induction axioms; identifying the translated classical theory
+with `HA` is handled separately (not built into these statements).
 -/
 
 namespace PNP.ArithmeticTranslation
@@ -14,7 +29,8 @@ open Rewriting LawfulSyntacticRewriting
 
 variable {L : Language} [L.DecidableEq]
 
-/-- Stable consequents turn the negative encoding of implication into implication. -/
+/-- When `B` is negative (double-negation stable), `∼(A ⋏ ∼B)` is
+`LJ`-interderivable with `A 🡒 B`. -/
 def negativeImply (A B : Propositionᵢ L) (stable : B.IsNegative) :
     InterDerivation L (∼(A ⋏ ∼B)) (A 🡒 B) := by
   constructor
@@ -33,14 +49,16 @@ def negativeImply (A B : Propositionᵢ L) (stable : B.IsNegative) :
       assumption ((Multiset.Traversal.atom _).succ _) (by simp)
     exact negElim (andRight dc) (modusPonens di (andLeft dc))
 
-/-- Foundation's classical syntax uses NNF; this equivalence repairs the
-apparent nonstructural translation of its derived implication connective. -/
+/-- `LJ` interderivability between `(A 🡒 B)ᴺ` and `Aᴺ 🡒 Bᴺ`, bridging
+Foundation's NNF encoding of classical implication (`∼A ⋎ B`) to genuine
+intuitionistic implication. -/
 def implicationTranslation (A B : Proposition L) :
     InterDerivation L ((A 🡒 B)ᴺ) (Aᴺ 🡒 Bᴺ) := by
   rw [Semiformula.doubleNegation_imply]
   exact ((negDoubleNegation' A).and (InterDerivation.refl _)).neg |>.trans
     (negativeImply Aᴺ Bᴺ (by simp))
 
+/-- Congruence of `LJ` interderivability under intuitionistic implication `🡒`. -/
 def implyCongr {A₁ A₂ B₁ B₂ : Propositionᵢ L}
     (ea : InterDerivation L A₁ A₂) (eb : InterDerivation L B₁ B₂) :
     InterDerivation L (A₁ 🡒 B₁) (A₂ 🡒 B₂) := by
@@ -58,12 +76,14 @@ def implyCongr {A₁ A₂ B₁ B₂ : Propositionᵢ L}
 
 variable [L.ORing]
 
-/-- The intuitionistic successor induction axiom, with free parameters. -/
+/-- Intuitionistic successor induction formula for a 1-bound-variable
+intuitionistic semiproposition `A` (allowing free parameters). -/
 def succIndI (A : Semipropositionᵢ L 1) : Propositionᵢ L :=
   A/[‘0’] 🡒 (∀¹ (A 🡒 (A ⇜ ![‘#0 + 1’]))) 🡒 ∀¹ A
 
-/-- Translation of the actual classical PA induction body is interderivable
-with intuitionistic induction on the translated formula. -/
+/-- The negative translation of classical successor induction `Arithmetic.succInd A`
+is `LJ`-interderivable with intuitionistic successor induction `succIndI Aᴺ` on
+the translated formula. -/
 def inductionTranslation (A : Semiproposition L 1) :
     InterDerivation L (Arithmetic.succInd A)ᴺ (succIndI Aᴺ) := by
   have outer := implicationTranslation (A/[‘0’]) ((∀¹ (A 🡒 (A ⇜ ![‘#0 + 1’]))) 🡒 ∀¹ A)

@@ -3,9 +3,30 @@ import PNP.ArithmeticRectangularResidual
 import PNP.ArithmeticRunLaws
 import PNP.ArithmeticApplication
 
-/-! Uniform execution of the represented rectangular table at arbitrary model
-parameters. The induction follows the remaining cons-coded input; the left tape
-is universally quantified and never inspected by this program. -/
+/-!
+# Uniform PA Execution Correctness for Rectangular Programs (`PNP.ArithmeticRectangularExecution`)
+
+This module proves inside Peano Arithmetic that the compiled rectangular
+program `compile p v` (from `ArithmeticRectangularRows`) decides
+`ArithmeticRectangularResidual.vectorLanguage p v` in exact linear time
+`length x + 1`, uniformly over all (including nonstandard) model parameters
+`p`, payload vectors `v`, and raw input codes `x`:
+
+- `next_cons` and `next_nil` establish single-step simulation of the
+  rectangular DFA transition (`advance`) and blank-end write-and-halt step.
+- `executes` proves the full residual-language execution invariant by a single
+  PA induction on the remaining input length `n` (`two_parameter_induction`),
+  holding `(p, v)` fixed while universally quantifying over the unused left
+  tape `l`.
+- `evaluate_rectangular`, `pa_rectangular_execution`, `pa_uniformTables`, and
+  `pa_rectangular_compiler` export the resulting decision contract with explicit
+  packed linear clock `pack (compile d v) 1 1`.
+
+**Scope boundary:** Because `VectorLanguage` explicitly clips channel lengths
+to `≤ height d`, `pa_uniformTables` holds unconditionally even for malformed
+payload codes `v`, without claiming runtime minimality or imposing validity
+conditions on the unused left tape.
+-/
 namespace PNP.ArithmeticRectangularExecution
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open scoped FFL.FirstOrder.Arithmetic FFL.FirstOrder.Bounding
@@ -13,15 +34,27 @@ open PNP.ArithmeticCoding PNP.ArithmeticExecution PNP.ArithmeticRunLaws PNP.Arit
 open PNP.ArithmeticRectangularRows PNP.ArithmeticRectangularResidual PNP.ArithmeticTapeWords
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- Packs a machine configuration positioned at the front of remaining input
+vector `s`, with control label `q` and left tape `l`. -/
 noncomputable def cfg (q l s : V) : V := state q l (fstIdx s) (sndIdx s)
+
+/-- `𝚺ᴬ₁` graph formula defining `z = cfg q l s`. -/
 def cfgDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “z q l s. ∃ h, !fstIdxDef h s ∧ ∃ r, !sndIdxDef r s ∧ !stateDef z q l h r”
 instance cfg_defined : 𝚺ᴬ₁-Function₃[V] cfg via cfgDef := .mk fun _ => by simp [cfgDef,cfg]
 instance cfg_definable : 𝚺ᴬ₁-Function₃[V] cfg := cfg_defined.to_definable
 
+/-- On empty remaining input `0`, `cfg q l 0` has blank head `0` and empty
+right tape `0`. -/
 @[simp] theorem cfg_nil (q l : V) : cfg q l 0=state q l 0 0 := by simp [cfg,fstIdx,sndIdx,pi₁_zero,pi₂_zero]
+
+/-- On non-empty remaining input `b ∷ s`, `cfg q l (b ∷ s)` has head `b` and
+right tape `s`. -/
 @[simp] theorem cfg_cons (q l b s : V) : cfg q l (b∷s)=state q l b s := by simp [cfg]
 
+/-- Reading one input bit `b < 2` (tape symbol `b + 1`): one step of
+`compile p v` moves the head right onto `s`, pushes `b + 1` onto `l`, and
+updates control label `q` to `advance p q b`. -/
 theorem next_cons (p v q l s b : V) (hq : q<count p) (hb : b<2) :
     next (compile p v) (cfg q l ((b+1)∷s)) =
       cfg (advance p q b) ((b+1)∷l) s := by
@@ -30,6 +63,9 @@ theorem next_cons (p v q l s b : V) (hq : q<count p) (hb : b<2) :
   · simp [cfg, next, instruction_false p v q hq, ha, action]
   · simp [cfg, next, instruction_true p v q hq, ha, action, one_add_one_eq_two]
 
+/-- At the trailing blank (`s = 0`): one step of `compile p v` writes the
+acceptance tag (`2` if `output p v q = 1`, else `1`) under the head and jumps
+to the halt state `count p`. -/
 theorem next_nil (p v q l : V) (hq : q<count p) :
     next (compile p v) (cfg q l 0) =
       state (count p) l (if output p v q=1 then 2 else 1) 0 := by
@@ -39,21 +75,30 @@ theorem next_nil (p v q l : V) (hq : q<count p) :
   · simp [cfg, fstIdx, sndIdx, pi₁_zero, pi₂_zero, next,
       instruction_blank p v q hq, h, action]
 
+/-- Observing the halt row `count p` with a Boolean head symbol `b ∈ {1, 2}`
+returns `b`. -/
 theorem observe_halt (p v l b r : V) (hb : b=1 ∨ b=2) :
     observe (compile p v) (state (count p) l b r)=b := by
   have hb3 : b<3 := by rcases hb with rfl | rfl <;> norm_num
   simp [observe, instruction_halt p v b hb3, hb, sndIdx, pi₂_zero]
 
+/-- Inductive execution invariant at remaining input length `n`: from any active
+state `q < count p`, any left tape `l`, and any length-`n` binary tape suffix
+`s`, running `compile p v` for `n + 1` steps observes `2` if `Residual p v q s`
+and `1` otherwise. -/
 def Executes (p v n : V) : Prop := ∀ q l s, q<count p → BinarySymbols s n →
   (Residual p v q s → observe (compile p v) (run (compile p v) (cfg q l s) (n+1))=2) ∧
   (¬Residual p v q s → observe (compile p v) (run (compile p v) (cfg q l s) (n+1))=1)
 
+/-- Arithmetic formula expressing `Executes p v n` with induction variable `n`
+in slot 0. -/
 def executionDef : ArithmeticSemisentence 3 :=
   “n p v. ∀ q l s, (∃ c, !countDef c p ∧ q<c) → !binarySymbolsDef s n →
     ∃ e c z, !compileDef e p v ∧ !cfgDef c q l s ∧ !runOrderedDef z e c (n+1) ∧
       ((!residualDef p v q s → !observeDef 2 e z) ∧
        (¬!residualDef p v q s → !observeDef 1 e z))”
 
+/-- Semantic evaluation of `executionDef` in any `IΣ₁` model. -/
 @[simp] theorem executionDef_eval (n p v : V) :
     executionDef.Evalb ![n,p,v] ↔ Executes p v n := by
   simp [executionDef,Executes,Semiformula.eval_substs,Matrix.fun_eq_vec_three,
@@ -73,8 +118,10 @@ private theorem two_parameter_induction [V↓[ℒₒᵣ] ⊧* Peano]
   intro n
   simp [φ,Semiformula.eval_rew,Matrix.fun_eq_vec_three,Empty.eq_elim]
 
-/-- A single internal induction on the remaining input length, with both
-compiler parameters fixed and all left tapes quantified in its matrix. -/
+/-- Main model-level execution theorem in PA: `Executes p v n` holds for all
+parameters `p, v` and all (possibly nonstandard) lengths `n`, proved by a
+single PA induction on `n` with `q, l, s` universally quantified inside the
+inductive predicate. -/
 theorem executes [V↓[ℒₒᵣ] ⊧* Peano] (p v n : V) : Executes p v n := by
   apply (executionDef_eval n p v).mp
   apply two_parameter_induction executionDef p v _ _ n
@@ -102,9 +149,10 @@ theorem executes [V↓[ℒₒᵣ] ⊧* Peano] (p v n : V) : Executes p v n := by
     exact ⟨fun h => hi.1 ((residual_cons p v q t b hq hb).mp h),
       fun h => hi.2 (fun h' => h ((residual_cons p v q t b hq hb).mpr h'))⟩
 
-/-- Successful output at the supplied linear budget, for every model input.
-No minimal-runtime claim and no validity condition on the unused left tape
-are required. -/
+/-- Specializes `executes` to the initial configuration `init x` (`q = 0`,
+`l = 0`, `s = input x`): `compile p v` decides `vectorLanguage p v` in exact
+linear budget `length x + 1` on every raw input `x`. No runtime-minimality or
+left-tape validity condition is claimed or needed. -/
 theorem evaluate_rectangular [V↓[ℒₒᵣ] ⊧* Peano] (p v x : V) :
     (PNP.ArithmeticRectangularResidual.vectorLanguage.Evalb ![p,v,x] →
       PNP.ArithmeticEvaluator.evaluate (compile p v) x (PNP.WordNormalization.length x+1)=2) ∧
@@ -114,15 +162,15 @@ theorem evaluate_rectangular [V↓[ℒₒᵣ] ⊧* Peano] (p v x : V) :
     (by simp [count]) (input_binarySymbols x)
   simpa only [residual_initial,PNP.ArithmeticEvaluator.evaluate,PNP.ArithmeticEvaluator.init,cfg] using h
 
-/-- The actual represented program code exists uniquely in PA. -/
+/-- PA proves that `compileDef` is total and single-valued on all `(p, v)`. -/
 theorem pa_compile_total_functional : Peano ⊢
     (“∀ p v, ∃ e, !compileDef e p v ∧ ∀ f, !compileDef f p v → f=e” : ArithmeticSentence) := by
   apply complete.{0} Peano _
   intro M _ _
   simp [models_iff,Semiformula.eval_substs,Matrix.fun_eq_vec_three]
 
-/-- The compiler-specific execution theorem, with every function represented
-by its established graph and the actual normalized-input length. -/
+/-- PA execution theorem for `compileDef`: every compiled program decides
+`vectorLanguage p v` at budget `length x + 1`. -/
 theorem pa_rectangular_execution : Peano ⊢
     (“∀ p v x e, !compileDef e p v → ∃ n, !PNP.WordNormalization.lengthDef n x ∧
       ((!PNP.ArithmeticRectangularResidual.vectorLanguage p v x →
@@ -134,24 +182,26 @@ theorem pa_rectangular_execution : Peano ⊢
   simpa [models_iff,Semiformula.eval_substs,Matrix.fun_eq_vec_three,
     Matrix.fun_eq_vec_four,eq_comm] using (evaluate_rectangular (V := M))
 
-/-- The certificate contract of a represented rectangular table, with the
-actual supplied-clock relation. -/
+/-- Certificate contract asserting that packed candidate `w` decides
+`vectorLanguage d v` under the clocked evaluator `ArithmeticEvaluator.relation`. -/
 def tableCertificate : ArithmeticSemisentence 3 :=
   “d v w. ∀ x, ((!PNP.ArithmeticRectangularResidual.vectorLanguage d v x →
     !PNP.ArithmeticEvaluator.relation w x 1) ∧
     (¬!PNP.ArithmeticRectangularResidual.vectorLanguage d v x →
     !PNP.ArithmeticEvaluator.relation w x 0))”
 
-/-- The actual compiler with coefficient and exponent both one certifies its
-language. This holds for every internal code, even malformed vector data. -/
+/-- The compiled program paired with linear clock `(c = 1, k = 1)` satisfies
+`tableCertificate d v` in every model of PA, even for malformed payload codes
+`v`. -/
 theorem table_certificate [V↓[ℒₒᵣ] ⊧* Peano] (d v : V) :
     tableCertificate.Evalb ![d,v,pack (compile d v) 1 1] := by
   simp [tableCertificate,Semiformula.eval_substs,Matrix.fun_eq_vec_three,
     one_add_one_eq_two]
   simpa only [vectorLanguage_eval] using evaluate_rectangular d v
 
-/-- A uniform PA compiler theorem with the actual program code and an explicit
-packed linear clock. TableData is unnecessary for the clipped-language contract. -/
+/-- Uniform PA compiler theorem: for every dimension code `d` and payload code
+`v` (without requiring `TableData`), `pack (compile d v) 1 1` certifies the
+clipped `vectorLanguage d v`. -/
 theorem pa_uniformTables : Peano ⊢
     (“∀ d v, ∃ e w, !compileDef e d v ∧ !packDef w e 1 1 ∧
       !tableCertificate d v w” : ArithmeticSentence) := by
@@ -160,8 +210,8 @@ theorem pa_uniformTables : Peano ⊢
   simpa [models_iff,Semiformula.eval_substs,Matrix.fun_eq_vec_three] using
     (table_certificate (V := M))
 
-/-- The proposed four-parameter rectangular compiler contract, with activity
-and individual length vectors packed only to reuse the represented recursion. -/
+/-- Four-parameter form of the PA rectangular compiler theorem taking explicit
+`(p, H, a, n)` packed into `d = ⟪p, H⟫` and `v = ⟪a, n⟫` under `tableDataDef`. -/
 theorem pa_rectangular_compiler : Peano ⊢
     (“∀ p H a n d v, !pairDef d p H → !pairDef v a n → !tableDataDef d v →
       ∃ e w, !compileDef e d v ∧ !packDef w e 1 1 ∧

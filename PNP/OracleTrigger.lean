@@ -1,16 +1,42 @@
 import Std
 
 /-!
-# The bounded proof-trigger construction
+# Bounded Proof-Trigger Oracle and Finite Query-Tree Adversary (`PNP.OracleTrigger`)
 
-This file proves the ordinary, extensional part of the oracle sketch.  The
-search is actual executable bounded search.  No theorem here asserts a PA
-fixed-point theorem, PA representability, or any complexity-class collapse.
+This file contains two self-contained, extensional building blocks for
+diagonalizing oracle constructions:
+
+1. **`PNP.OracleTrigger` — Bounded least-trigger oracle switching:**
+   - `firstTrigger test bound` performs an executable bounded search over
+     `0 .. bound` returning the least `p` with `test p = true`.
+   - `triggeredOracle length baseline family test y` evaluates `family p y`
+     when `firstTrigger test (length y) = some p`, and falls back to
+     `baseline y` otherwise.
+   - `least_trigger_eq_family`: if `family p` agrees with `baseline` on all
+     inputs with `length y < p`, then the global least trigger `p` makes
+     `triggeredOracle` equal `family p` on *all* inputs (including inputs too
+     short for the bounded search to see `p`).
+   - `no_certificate_of_first_refutation`: isolates the abstract consistency
+     step eliminating any trigger `p` whenever the least trigger implies both
+     `claim p` and `neg (claim p)`.
+
+2. **`PNP.OracleQueries` — Finite query-tree adversary:**
+   - `QueryTree`, `answer`, `queries`, and `insertBit` model a finite
+     deterministic oracle interaction and single-bit positive insertion.
+   - `finite_oracle_adversary`: if all strings in a duplicate-free candidate
+     list start `false` and `tree` makes fewer queries than `candidates.length`,
+     then either `A` itself or a single insertion `insertBit A x` makes
+     `answer tree` disagree with `candidates.any`.
+
+**Scope boundary:** All theorems here are purely extensional. This file does
+not prove a PA fixed-point theorem, internal representability, machine-to-tree
+compilation, or any complexity-class collapse.
 -/
 
 namespace PNP.OracleTrigger
 
-/-- Search all codes from zero through `bound`, returning the least match. -/
+/-- Executable bounded search over `0, 1, ..., bound`, returning the least
+`p ≤ bound` with `test p = true`, or `none` if all fail. -/
 def firstTrigger (test : Nat → Bool) : Nat → Option Nat
   | 0 => if test 0 then some 0 else none
   | n + 1 =>
@@ -18,7 +44,8 @@ def firstTrigger (test : Nat → Bool) : Nat → Option Nat
       | some p => some p
       | none => if test (n + 1) then some (n + 1) else none
 
-/-- The empty result certifies that every code inside the bound failed. -/
+/-- `firstTrigger test bound` returns `none` if and only if `test p = false`
+for every `p ≤ bound`. -/
 theorem firstTrigger_none_iff (test : Nat → Bool) (bound : Nat) :
     firstTrigger test bound = none ↔ ∀ p, p ≤ bound → test p = false := by
   induction bound with
@@ -50,7 +77,8 @@ theorem firstTrigger_none_iff (test : Nat → Bool) (bound : Nat) :
               ih.mpr (fun q hq => hall q (by omega))
             simp [hs] at hn
 
-/-- A successful bounded search records a match and all earlier failures. -/
+/-- Specification of a successful search: `firstTrigger test bound = some p`
+implies `p ≤ bound`, `test p = true`, and `test q = false` for all `q < p`. -/
 theorem firstTrigger_some_spec (test : Nat → Bool) (bound p : Nat)
     (h : firstTrigger test bound = some p) :
     p ≤ bound ∧ test p = true ∧ ∀ q, q < p → test q = false := by
@@ -76,7 +104,8 @@ theorem firstTrigger_some_spec (test : Nat → Bool) (bound p : Nat)
             exact ⟨Nat.le_refl _, ht, fun q hq =>
               (firstTrigger_none_iff test n).mp hs q (by omega)⟩
 
-/-- A least match is found by every sufficiently large bound. -/
+/-- Completeness for a least match: if `p ≤ bound` is the least index where
+`test` returns `true`, then `firstTrigger test bound = some p`. -/
 theorem firstTrigger_eq_some (test : Nat → Bool) (bound p : Nat)
     (hle : p ≤ bound) (htrue : test p = true)
     (hbefore : ∀ q, q < p → test q = false) :
@@ -97,13 +126,17 @@ theorem firstTrigger_eq_some (test : Nat → Bool) (bound p : Nat)
           · omega
       simp [hpq]
 
-/-- The membership algorithm from the sketch, parameterized by its finite test. -/
+/-- Bounded-trigger oracle switching: searches `0 .. length y` for the least
+index passing `test`, delegating to `family p y` on a hit and to `baseline y`
+otherwise. -/
 def triggeredOracle {α : Type} (length : α → Nat) (baseline : α → Bool)
     (family : Nat → α → Bool) (test : Nat → Bool) (y : α) : Bool :=
   match firstTrigger test (length y) with
   | none => baseline y
   | some p => family p y
 
+/-- If `test` never returns `true`, then `triggeredOracle` equals `baseline`
+everywhere. -/
 theorem no_trigger_eq_baseline {α : Type}
     (length : α → Nat) (baseline : α → Bool)
     (family : Nat → α → Bool) (test : Nat → Bool)
@@ -114,8 +147,9 @@ theorem no_trigger_eq_baseline {α : Type}
     (firstTrigger_none_iff test (length y)).mpr (fun p _ => h p)
   simp [triggeredOracle, hs]
 
-/-- The key prefix argument: a global first trigger determines the whole oracle,
-including inputs too short for the bounded search to see that trigger. -/
+/-- Prefix-agreement gluing lemma: if `p` is the global least trigger and
+`family p` agrees with `baseline` on all inputs with `length y < p`, then
+`triggeredOracle` equals `family p` on every input `y`. -/
 theorem least_trigger_eq_family {α : Type}
     (length : α → Nat) (baseline : α → Bool)
     (family : Nat → α → Bool) (test : Nat → Bool)
@@ -133,7 +167,8 @@ theorem least_trigger_eq_family {α : Type}
         (fun q hq => hbefore q (by omega))
     simp [triggeredOracle, hs, prefixAgreement p y hshort]
 
-/-- Minimal-counterexample reasoning requires no unbounded search program. -/
+/-- Least-counterexample principle for a decidable predicate `test : Nat → Bool`:
+if no least trigger can exist, then `test p = false` for all `p`. -/
 theorem no_trigger_of_first_impossible (test : Nat → Bool)
     (impossible : ∀ p, test p = true →
       (∀ q, q < p → test q = false) → False) :
@@ -149,12 +184,10 @@ theorem no_trigger_of_first_impossible (test : Nat → Bool)
         obtain ⟨_, hq, hbefore⟩ := firstTrigger_some_spec test p q hs
         exact False.elim (impossible q hq hbefore)
 
-/-- The metatheoretic consistency step, isolated from its missing PA-specific
-implementation. `accepted` must say a successful syntactic proof check proves
-the decoded claim. `defeated` is the substantial first-proof diagonalization
-obligation; it is deliberately a visible hypothesis, not an asserted theorem.
-
-No inference from standard truth to formal provability is used here. -/
+/-- Abstract metatheoretic consistency step: if `Provable` is consistent,
+every trigger `p` yields `Provable (claim p)` (`accepted`), and every *least*
+trigger yields `Provable (neg (claim p))` (`defeated`), then no `p` triggers.
+No inference from truth to provability is used; `defeated` is kept explicit. -/
 theorem no_certificate_of_first_refutation
     {Sentence : Type} (Provable : Sentence → Prop) (neg : Sentence → Sentence)
     (test : Nat → Bool) (claim : Nat → Sentence)
@@ -171,21 +204,26 @@ end PNP.OracleTrigger
 
 namespace PNP.OracleQueries
 
-/-- A finite deterministic oracle interaction. A machine's bounded run can be
-unrolled into such a tree; that machine-to-tree compilation is not supplied here. -/
+/-- A finite deterministic oracle decision tree over query type `α`. Machine-
+to-tree unrolling is supplied separately in `PNP.OracleFuel`. -/
 inductive QueryTree (α : Type) where
+  -- Terminate immediately with Boolean output.
   | halt : Bool → QueryTree α
+  -- Query `q : α` and branch to the subtree selected by the oracle's reply.
   | query : α → (Bool → QueryTree α) → QueryTree α
 
+/-- Evaluates a `QueryTree` along the path determined by `oracle`. -/
 def answer {α : Type} : QueryTree α → (α → Bool) → Bool
   | .halt b, _ => b
   | .query q next, oracle => answer (next (oracle q)) oracle
 
+/-- Lists the exact sequence of queries visited by `tree` when run with `oracle`. -/
 def queries {α : Type} : QueryTree α → (α → Bool) → List α
   | .halt _, _ => []
   | .query q next, oracle => q :: queries (next (oracle q)) oracle
 
-/-- Agreement on the queries actually asked suffices for identical answers. -/
+/-- If oracles `A` and `B` agree on every query visited by `tree` under `A`,
+then `tree` returns the same Boolean answer under `B` and `A`. -/
 theorem answer_eq_of_agree {α : Type} (tree : QueryTree α) (A B : α → Bool)
     (agree : ∀ q, q ∈ queries tree A → B q = A q) :
     answer tree B = answer tree A := by
@@ -198,9 +236,13 @@ theorem answer_eq_of_agree {α : Type} (tree : QueryTree α) (A B : α → Bool)
       intro r hr
       exact agree r (by simp [queries, hr])
 
+/-- Pointwise single-bit positive update setting `x` to `true` while leaving
+all other oracle entries unchanged. -/
 def insertBit {α : Type} [DecidableEq α] (A : α → Bool) (x : α) : α → Bool :=
   fun y => if y = x then true else A y
 
+/-- Inserting a bit at an unqueried point `x ∉ queries tree A` does not change
+`answer tree`. -/
 theorem unqueried_insert_preserves_answer {α : Type} [DecidableEq α]
     (tree : QueryTree α) (A : α → Bool) (x : α)
     (unqueried : x ∉ queries tree A) :
@@ -213,7 +255,8 @@ theorem unqueried_insert_preserves_answer {α : Type} [DecidableEq α]
     exact unqueried hq
   simp [insertBit, hne]
 
-/-- Fewer queries than distinct candidate strings leaves an unqueried string. -/
+/-- Pigeonhole lemma: if `candidates` is duplicate-free and strictly longer
+than `asked`, then some element of `candidates` does not appear in `asked`. -/
 theorem exists_unqueried {α : Type} (candidates asked : List α)
     (distinct : candidates.Nodup) (few : asked.length < candidates.length) :
     ∃ x, x ∈ candidates ∧ x ∉ asked := by
@@ -228,14 +271,13 @@ theorem exists_unqueried {α : Type} (candidates asked : List α)
   have := distinct.length_le_of_subset hsub
   omega
 
-/-- The finite adversary at the center of the oracle construction. If all
-candidate bits start false and fewer than all candidates are queried, either
-the baseline oracle already causes an incorrect answer about existence of a
-true candidate bit, or inserting one candidate bit does.
+/-- Finite single-bit query-tree adversary: if `candidates` is duplicate-free,
+initially all `false` under `A`, and strictly larger than `(queries tree A).length`,
+then either `B = A` or `B = insertBit A x` for some `x ∈ candidates` makes
+`answer tree B` disagree with `candidates.any B`.
 
-This is a real oracle-interaction theorem, but it does not assert the uniform
-primitive-recursive family, exponential runtime bound, or PA-internal proof
-needed by the full source claim. -/
+Does not by itself establish uniformity, primitive recursiveness, or any
+PA-internal formalization. -/
 theorem finite_oracle_adversary {α : Type} [DecidableEq α]
     (tree : QueryTree α) (A : α → Bool) (candidates : List α)
     (distinct : candidates.Nodup)

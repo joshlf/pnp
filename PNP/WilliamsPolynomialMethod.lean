@@ -1,36 +1,38 @@
 import PNP.EasyWitnessWilliamsBridge
 
 /-!
-# Breaking the `n + G` Tseitin Barrier (`E8a`), Fast $\mathbb{F}_2$ Zeta Evaluation & Williams Split-Polynomial Speedup (`E8b`), and Exact `AND_n` Degree Obstruction (`E8c`)
+# Projected Branch Covers, Fast $\mathbb{F}_2$ Zeta Evaluation, Williams Polynomial Batching, and `AND_n`/`OR_n` Degree Obstruction (`PNP.WilliamsPolynomialMethod`)
 
-Phase-2 Possibility Tree Node `E8` (Chokepoint 1, 100% `Classical.choice`-free `[propext, Quot.sound]`):
+This module develops choice-free (`[propext, Quot.sound]`) constructions for
+breaking the Tseitin active-variable barrier, fast multilinear polynomial
+evaluation over $\mathbb{F}_2$, Williams-style split-variable batching, and an
+exact algebraic degree wall for unbounded-fan-in `AND_n`/`OR_n`:
 
-1. **Node `E8a` — Auxiliary-Wire Projection / Cut-Decomposition (`ProjectedBranchCover`):**
-   - Formalizes `ProjectedBranchCover n G f`, decomposing an `n`-input, `G`-gate formula `f`
-     into at most `B` branches each referencing at most `m_eff` effective active variables.
-   - Proves `projected_cover_beats_brute_force` (`B * 2 ^ m_eff < 2 ^ n → evalBranchCoverCount < 2 ^ n`)
-     and `projected_cover_breaks_tseitin_wall`, directly breaking `EasyWitnessWilliamsBridge`'s
-     `tseitin_activeVars_never_beats_brute_force` `2 ^ (n + G) ≥ 2 ^ n` barrier.
-   - Constructs a concrete `n`-input, `4`-gate Tseitin DAG family (`twoBranchOrGates` /
-     `twoBranchOrCover`) breaking the `2 ^ (n + 4)` wall in `≤ 4` evaluations for every `n ≥ 3`.
-
-2. **Node `E8b` — Fast Multilinear $\mathbb{F}_2$ Zeta Transform & Split-Variable Williams Speedup:**
-   - Formalizes `F2Poly n`, `monomialMask`, `evalF2Poly`, `maskToWord`, `wordToMask`, and `popcount`.
-   - Implements the butterfly `fastZetaF2 : Nat → List Bool → List Bool` and proves choice-free:
-     - `fastZetaF2_length`: `(fastZetaF2 n coeffs).length = 2 ^ n`
-     - `fastZetaF2_spec`: `mask < 2 ^ n → (fastZetaF2 n coeffs)[mask]? = some (evalF2Poly n coeffs mask)`
-     - `fastZetaF2_xorCount`: exact butterfly count `n * 2 ^ (n - 1)` (`< 4 ^ n` naive dense eval).
-   - Formalizes `AdmitsPolynomialBatchSAT D_bound splitK T_poly`, builds a valid
-     `FasterThanBruteForceSAT D_bound (fun n => T_poly n + (n - splitK n + 1) * 2 ^ (n - splitK n))`,
-     and instantiates `EasyWitnessWilliamsBridge.williams_nexp_ntime_hierarchy_bridge` directly in
+1. **Auxiliary-Wire Projection (`ProjectedBranchCover`)**:
+   - Decomposes an `n`-input, `G`-gate formula `f` into at most `B` branches
+     each touching at most `m_eff` active variables (`ProjectedBranchCover n G f`).
+   - Proves `projected_cover_beats_brute_force` (`B * 2 ^ m_eff < 2 ^ n`) and
+     `projected_cover_breaks_tseitin_wall`, plus a concrete `4`-gate Tseitin
+     DAG family (`twoBranchOrGates` / `twoBranchOrCover`) evaluated in `≤ 4`
+     leaves for every `n ≥ 3`.
+2. **Fast Multilinear $\mathbb{F}_2$ Zeta Transform & Split-Variable Williams Speedup**:
+   - Defines `F2Poly n`, `monomialMask`, `evalF2Poly`, `maskToWord`,
+     `wordToMask`, and `popcount`, together with the butterfly transform
+     `fastZetaF2 : Nat → List Bool → List Bool`.
+   - Proves `fastZetaF2_length`, `fastZetaF2_spec`, and
+     `fastZetaF2_xorCount` (`n * 2 ^ (n - 1) < 4 ^ n`).
+   - Packages `AdmitsPolynomialBatchSAT D_bound splitK T_poly`, converts it
+     into `FasterThanBruteForceSAT`, and instantiates
+     `EasyWitnessWilliamsBridge.williams_nexp_ntime_hierarchy_bridge` in
      `williams_polynomial_batch_implies_nexp_lower_bound`.
-
-3. **Node `E8c = BARRIER` — Möbius Involutivity, Uniqueness, and Exact Degree-`n` Obstruction:**
-   - Proves `fastZetaF2_involutive` (`fastZetaF2 n (fastZetaF2 n v) = v` for `v.length = 2 ^ n`),
-     existence + uniqueness of multilinear $\mathbb{F}_2$ polynomial representations
-     (`f2Poly_exists`, `f2Poly_unique`), and exact full-degree `n` obstruction for both
-     `andAll n` (`andAll_unique_degree_n`) and `orAll n` (`orAll_unique_degree_n`), isolating
-     why probabilistic/approximate polynomials (`Node E9`) are required for unbounded-fan-in `AND`/`OR`.
+3. **Möbius Involutivity, Uniqueness, and Exact Degree-`n` Obstruction**:
+   - Proves `fastZetaF2_involutive` (`fastZetaF2 n (fastZetaF2 n v) = v` for
+     `v.length = 2 ^ n`), existence and uniqueness of multilinear $\mathbb{F}_2$
+     representations (`f2Poly_exists`, `f2Poly_unique`), and exact full-degree
+     `n` lower bounds for `andAll n` (`andAll_unique_degree_n`) and `orAll n`
+     (`orAll_unique_degree_n`), isolating why probabilistic/approximate
+     polynomials (e.g., Razborov–Smolensky) are needed for unbounded-fan-in
+     `AND`/`OR`.
 -/
 
 namespace PNP.WilliamsPolynomialMethod
@@ -39,6 +41,7 @@ open PNP.OracleCircuit PNP.FiniteSearch PNP.SATCertificate
 open PNP.ConstructiveKarpLipton PNP.WhiteBoxTableauDiagonal
 open PNP.EasyWitnessWilliamsBridge
 
+/-- Binary word type `List Bool`, aliased from `PNP.OracleCircuit.Word`. -/
 abbrev Word := PNP.OracleCircuit.Word
 
 /-! ## Shared Choice-Free Arithmetic & List Helpers -/
@@ -114,7 +117,7 @@ private theorem foldl_xor_congr (f g : Nat → Bool) :
       simp only [List.foldl_cons, h x List.mem_cons_self]
       exact foldl_xor_congr f g xs _ fun y hy => h y (List.mem_cons_of_mem x hy)
 
-/-! ## Section 1 (Node `E8a`): Breaking `B6a`'s `n + G` Tseitin Wall via Projected Branch Covers -/
+/-! ## Section 1: Breaking the `n + G` Tseitin Wall via Projected Branch Covers -/
 
 /-- A `ProjectedBranchCover n G f` decomposes an `n`-input, `G`-gate formula `f` into
 at most `branchBound` branches, each referencing at most `effVars` active variables. -/
@@ -135,6 +138,7 @@ def evalBranchCoverCount {M : Nat} : List (Formula M) → Nat
   | [] => 0
   | b :: bs => evalOverVarsCount (activeVarsList b) + evalBranchCoverCount bs
 
+/-- `evalBranchCover cover.branches` equals `FiniteSearch.sat f` for any valid `ProjectedBranchCover`. -/
 theorem evalBranchCover_eq_sat {n G M : Nat} {f : Formula M}
     (cover : ProjectedBranchCover n G f) :
     evalBranchCover cover.branches = FiniteSearch.sat f := by
@@ -160,15 +164,17 @@ private theorem evalBranchCoverCount_le_aux {M : Nat} (effVars : Nat) :
       simp only [evalBranchCoverCount, List.length_cons, Nat.succ_mul]
       omega
 
+/-- `evalBranchCoverCount cover.branches` is at most `cover.branchBound * 2 ^ cover.effVars`. -/
 theorem evalBranchCoverCount_le {n G M : Nat} {f : Formula M}
     (cover : ProjectedBranchCover n G f) :
     evalBranchCoverCount cover.branches ≤ cover.branchBound * 2 ^ cover.effVars :=
   Nat.le_trans (evalBranchCoverCount_le_aux cover.effVars cover.branches cover.effVars_le)
     (Nat.mul_le_mul_right _ cover.branches_length_le)
 
-/-- **Node `E8a` Core (`projected_cover_beats_brute_force`, `Classical.choice`-free):**
-Whenever `B * 2 ^ m_eff < 2 ^ n`, active-variable evaluation over a `ProjectedBranchCover`
-decides satisfiability of `f` in strictly fewer than `2 ^ n` evaluations. -/
+/-- **Projected Cover Speedup (`Classical.choice`-free):**
+Whenever `B * 2 ^ m_eff < 2 ^ n`, active-variable evaluation over a
+`ProjectedBranchCover` decides satisfiability of `f` in strictly fewer than
+`2 ^ n` evaluations. -/
 theorem projected_cover_beats_brute_force {n G M : Nat} {f : Formula M}
     (cover : ProjectedBranchCover n G f)
     (hBeat : cover.branchBound * 2 ^ cover.effVars < 2 ^ n) :
@@ -249,10 +255,10 @@ private theorem input_plus_gates_le_usedVars_card_cf (n : Nat) (gs : List BGate)
   rw [hw] at hle
   rwa [usedVars_card_eq]
 
-/-- **Node `E8a` vs. `B6a` (`projected_cover_breaks_tseitin_wall`, `Classical.choice`-free):**
+/-- **Breaking the Tseitin Active-Variable Wall (`Classical.choice`-free):**
 On any Tseitin formula `inputTaggedFormula n gs out` (where `subexponential_active_var_sat`
 forces `evalOverVarsCount ≥ 2 ^ (n + G) ≥ 2 ^ n`), a projected branch cover with
-`B * 2 ^ m_eff < 2 ^ n` strictly breaks the `2 ^ (n + G)` wall. -/
+`B * 2 ^ m_eff < 2 ^ n` strictly beats `2 ^ n` and `2 ^ (n + G)`. -/
 theorem projected_cover_breaks_tseitin_wall (n : Nat) (gs : List BGate) (out : Nat)
     (cover : ProjectedBranchCover n gs.length (inputTaggedFormula n gs out))
     (hBeat : cover.branchBound * 2 ^ cover.effVars < 2 ^ n) :
@@ -379,6 +385,7 @@ private theorem satisfiable_compileDAG_iff_cf {m : Nat} {gs : List BGate} {out :
 def twoBranchOrGates (n : Nat) : List BGate :=
   [(2, n + 2, 0), (3, n, n + 1), (2, 1, 0), (2, 0, 0)]
 
+/-- `twoBranchOrGates n` is a well-formed `n`-input DAG whenever `2 ≤ n`. -/
 theorem wfDAG_twoBranchOrGates {n : Nat} (hn : 2 ≤ n) : wfDAG n (twoBranchOrGates n) :=
   ⟨⟨⟨⟨trivial, by simp only [wfGate]; omega⟩,
     by simp only [wfGate, List.length_cons, List.length_nil]; omega⟩,
@@ -458,8 +465,8 @@ def twoBranchOrCover (n : Nat) (hn : 2 ≤ n) :
       simp only [wireVal, List.getElem?_replicate, show 0 < n by omega, ↓reduceIte,
         Option.getD_some, Bool.true_or]
 
-/-- Concrete witness breaking `B6a`'s `2 ^ (n + 4)` Tseitin wall for every `n ≥ 3`
-(`evalBranchCoverCount ≤ 4 < 2 ^ n ≤ 2 ^ (n + 4)`). -/
+/-- Concrete witness breaking the `2 ^ (n + 4)` Tseitin wall for every
+`n ≥ 3` (`evalBranchCoverCount ≤ 4 < 2 ^ n ≤ 2 ^ (n + 4)`). -/
 theorem twoBranchOr_breaks_tseitin_wall (n : Nat) (hn : 3 ≤ n) :
     let cover := twoBranchOrCover n (by omega)
     evalBranchCover cover.branches =
@@ -475,7 +482,7 @@ theorem twoBranchOr_breaks_tseitin_wall (n : Nat) (hn : 3 ≤ n) :
     (twoBranchOrCover n (by omega)) hbeat
   exact ⟨hbrk.1, hbrk.2.1, hbrk.2.2.2⟩
 
-/-! ## Section 2 (Node `E8b`): Fast $\mathbb{F}_2$ Zeta Transform & Split-Variable Williams Speedup -/
+/-! ## Section 2: Fast $\mathbb{F}_2$ Zeta Transform & Split-Variable Williams Speedup -/
 
 /-- Multilinear polynomial over $\mathbb{F}_2$ on `n` variables, stored as its `2 ^ n`
 subset-monomial coefficients `coeffs[S]`. -/
@@ -517,6 +524,7 @@ def fastZetaF2XorCount : Nat → Nat
 def naiveF2EvalCount (n : Nat) : Nat :=
   2 ^ n * 2 ^ n
 
+/-- `fastZetaF2 n coeffs` always returns a list of exact length `2 ^ n`. -/
 theorem fastZetaF2_length : ∀ (n : Nat) (coeffs : List Bool),
     (fastZetaF2 n coeffs).length = 2 ^ n
   | 0, _ => rfl
@@ -526,6 +534,7 @@ theorem fastZetaF2_length : ∀ (n : Nat) (coeffs : List Bool),
       simp only [fastZetaF2, List.length_append, List.length_zipWith, hlo, hhi, Nat.min_self,
         Nat.pow_succ, Nat.mul_two]
 
+/-- Closed form for the butterfly XOR count: `fastZetaF2XorCount n = n * 2 ^ (n - 1)`. -/
 theorem fastZetaF2_xorCount : ∀ n : Nat, fastZetaF2XorCount n = n * 2 ^ (n - 1)
   | 0 => rfl
   | 1 => rfl
@@ -534,6 +543,7 @@ theorem fastZetaF2_xorCount : ∀ n : Nat, fastZetaF2XorCount n = n * 2 ^ (n - 1
       rw [fastZetaF2XorCount, ih, show n + 2 - 1 = n + 1 from rfl, Nat.add_sub_cancel]
       rw [show 2 * ((n + 1) * 2 ^ n) = (n + 1) * (2 ^ n * 2) by ac_rfl, ← Nat.pow_succ, ← Nat.succ_mul]
 
+/-- `fastZetaF2XorCount n` is strictly smaller than naive dense evaluation cost `4 ^ n` for every `n`. -/
 theorem fastZetaF2_xorCount_lt_naive (n : Nat) :
     fastZetaF2XorCount n < naiveF2EvalCount n := by
   rw [fastZetaF2_xorCount]
@@ -586,9 +596,9 @@ private theorem evalF2Poly_succ_ge (n : Nat) (coeffs : List Bool) {r : Nat}
       decide_eq_true (Nat.le_add_right (2 ^ n) r), Bool.false_or, Bool.true_and,
       Nat.add_mod_left, Nat.mod_eq_of_lt hs_lt, Nat.mod_eq_of_lt hr]
 
-/-- **Node `E8b` Fast Zeta Spec (`fastZetaF2_spec`, `Classical.choice`-free):**
-For every `n`, every coefficient list `coeffs`, and every input point `mask < 2 ^ n`,
-`(fastZetaF2 n coeffs)[mask]? = some (evalF2Poly n coeffs mask)`. -/
+/-- **Fast Zeta Transform Specification (`Classical.choice`-free):**
+For every `n`, every coefficient list `coeffs`, and every input point
+`mask < 2 ^ n`, `(fastZetaF2 n coeffs)[mask]? = some (evalF2Poly n coeffs mask)`. -/
 theorem fastZetaF2_spec : ∀ (n : Nat) (coeffs : List Bool) (mask : Nat),
     mask < 2 ^ n → getElem? (fastZetaF2 n coeffs) mask = some (evalF2Poly n coeffs mask)
   | 0, coeffs, mask, hm => by
@@ -626,6 +636,7 @@ theorem fastZetaF2_spec : ∀ (n : Nat) (coeffs : List Bool) (mask : Nat),
         rw [Option.some.inj ihLo, Option.some.inj ihHi, ← evalF2Poly_succ_ge n coeffs hr,
           Nat.add_sub_cancel' hge]
 
+/-- Pointwise lookup form of `fastZetaF2_spec` with `.getD false` for `mask < 2 ^ n`. -/
 theorem evalF2Poly_eq_fastZetaF2_getD (n : Nat) (coeffs : List Bool) {mask : Nat}
     (hm : mask < 2 ^ n) :
     evalF2Poly n coeffs mask = (getElem? (fastZetaF2 n coeffs) mask).getD false := by
@@ -640,6 +651,7 @@ def maskToWord : Nat → Nat → Word
 def wordToMask (w : Word) : Nat :=
   w.foldl (fun acc b => 2 * acc + if b then 1 else 0) 0
 
+/-- `maskToWord n m` has exact bit-length `n`. -/
 @[simp] theorem maskToWord_length (n m : Nat) : (maskToWord n m).length = n := by
   induction n generalizing m with | zero => rfl | succ n ih => simp only [maskToWord, List.length_cons, ih]
 
@@ -661,6 +673,7 @@ private theorem wordsOfLen_getElem?_maskToWord :
           wordsOfLen_getElem?_maskToWord n (m - 2 ^ n) hr]
         simp only [Option.map_some, maskToWord, decide_eq_true (Nat.not_lt.mp hlt), hmod]
 
+/-- `wordsOfLen n` is the exact image of `maskToWord n` over `m < 2 ^ n`. -/
 theorem mem_wordsOfLen_iff_exists_maskToWord (n : Nat) (w : Word) :
     w ∈ wordsOfLen n ↔ ∃ m : Nat, m < 2 ^ n ∧ maskToWord n m = w := by
   constructor
@@ -688,12 +701,14 @@ private theorem foldl_wordToMask_init (w : Word) (init : Nat) :
           init * (2 ^ tl.length * 2) + (if b then 1 else 0) * 2 ^ tl.length := by rw [Nat.add_mul]; ac_rfl
       rw [hmul, Nat.zero_add]; omega
 
+/-- Prepending bit `b` to `w` adds `2 ^ w.length` to `wordToMask w` iff `b = true`. -/
 theorem wordToMask_cons (b : Bool) (w : Word) :
     wordToMask (b :: w) = (if b then 2 ^ w.length else 0) + wordToMask w := by
   unfold wordToMask
   simp only [List.foldl_cons, Nat.mul_zero, Nat.zero_add, foldl_wordToMask_init]
   cases b <;> simp only [↓reduceIte, Bool.false_eq_true, Nat.zero_mul, Nat.one_mul, Nat.zero_add, wordToMask]
 
+/-- `wordToMask` is a left inverse of `maskToWord n` for all `m < 2 ^ n`. -/
 theorem wordToMask_maskToWord : ∀ (n m : Nat), m < 2 ^ n → wordToMask (maskToWord n m) = m
   | 0, m, hm => by
       rw [Nat.pow_zero] at hm
@@ -709,12 +724,14 @@ theorem wordToMask_maskToWord : ∀ (n m : Nat), m < 2 ^ n → wordToMask (maskT
         simp only [decide_eq_false hge, Bool.false_eq_true, ↓reduceIte, Nat.zero_add,
           Nat.mod_eq_of_lt (Nat.not_le.mp hge)]
 
+/-- `wordToMask w < 2 ^ w.length` for every word `w`. -/
 theorem wordToMask_lt : ∀ w : Word, wordToMask w < 2 ^ w.length
   | [] => by decide
   | b :: w => by
       rw [wordToMask_cons, List.length_cons, Nat.pow_succ, Nat.mul_two]
       have ih := wordToMask_lt w; cases b <;> simp only [↓reduceIte, Bool.false_eq_true] <;> omega
 
+/-- `maskToWord w.length` is a left inverse of `wordToMask` on all words `w`. -/
 theorem maskToWord_wordToMask : ∀ w : Word, maskToWord w.length (wordToMask w) = w
   | [] => rfl
   | b :: w => by
@@ -773,6 +790,7 @@ butterfly XORs + `2 ^ (n - k)` truth-table scans. -/
 def batchEvalTime (splitK T_poly : Nat → Nat) (n : Nat) : Nat :=
   T_poly n + fastZetaF2XorCount (n - splitK n) + 2 ^ (n - splitK n)
 
+/-- Upper bound `T_poly n + (n - splitK n + 1) * 2 ^ (n - splitK n)` on `batchEvalTime`. -/
 theorem batchEvalTime_le (splitK T_poly : Nat → Nat) (n : Nat) :
     batchEvalTime splitK T_poly n ≤
       T_poly n + (n - splitK n + 1) * 2 ^ (n - splitK n) := by
@@ -786,9 +804,10 @@ theorem batchEvalTime_le (splitK T_poly : Nat → Nat) (n : Nat) :
   change T_poly n + m * 2 ^ (m - 1) + 2 ^ m ≤ T_poly n + (m + 1) * 2 ^ m
   omega
 
-/-- **Node `E8b` Speedup Witness (`polynomialBatch_to_fasterThanBruteForceSAT`, choice-free):**
-Any `AdmitsPolynomialBatchSAT` family yields a valid `FasterThanBruteForceSAT` decider running in
-`T_poly n + (n - splitK n + 1) * 2 ^ (n - splitK n)` operations via `fastZetaF2`. -/
+/-- **Polynomial Batching to Faster-Than-Brute-Force SAT (`Classical.choice`-free):**
+Any `AdmitsPolynomialBatchSAT` family yields a valid `FasterThanBruteForceSAT`
+decider running in `T_poly n + (n - splitK n + 1) * 2 ^ (n - splitK n)`
+operations via `fastZetaF2`. -/
 def polynomialBatch_to_fasterThanBruteForceSAT {D_bound splitK T_poly : Nat → Nat}
     (B : AdmitsPolynomialBatchSAT D_bound splitK T_poly) :
     FasterThanBruteForceSAT D_bound (fun n => T_poly n + (n - splitK n + 1) * 2 ^ (n - splitK n)) where
@@ -823,11 +842,12 @@ def polynomialBatch_to_fasterThanBruteForceSAT {D_bound splitK T_poly : Nat → 
     rw [hall_iff]
     exact ⟨fun hall => ⟨[], Nat.le_refl _, hall⟩, fun ⟨_, _, hver⟩ => hver⟩
 
-/-- **Node `E8b` Capstone (`williams_polynomial_batch_implies_nexp_lower_bound`, choice-free):**
-Direct instantiation of `EasyWitnessWilliamsBridge.williams_nexp_ntime_hierarchy_bridge`:
-if every `NTIME(2^n)` verifier has `S`-easy witnesses and `D_bound`-sized defect circuits, and
-`D_bound`-circuits admit split-variable polynomial batching in time
-`T_poly n + (n - splitK n + 1) * 2 ^ (n - splitK n) ≪ 2 ^ n`, then `False` follows inside `sys`! -/
+/-- **Williams Polynomial-Batch `NEXP` Lower-Bound Bridge (`Classical.choice`-free):**
+Instantiates `EasyWitnessWilliamsBridge.williams_nexp_ntime_hierarchy_bridge`:
+if every `NTIME(2^n)` verifier has `S`-easy witnesses and `D_bound`-sized
+defect circuits, and `D_bound`-circuits admit split-variable polynomial
+batching in time `T_poly n + (n - splitK n + 1) * 2 ^ (n - splitK n) ≪ 2 ^ n`,
+then `False` follows inside `sys`. -/
 theorem williams_polynomial_batch_implies_nexp_lower_bound (sys : WilliamsComplexitySystem)
     {S D_bound splitK T_poly : Nat → Nat}
     (hEasyAll : ∀ V : SuccinctTableVerifier, HasEasyWitnesses V S)
@@ -852,6 +872,7 @@ theorem split_log_beats_superpoly (n k : Nat) (hk_le : k ≤ n)
     ← Nat.pow_add, show k + (n - k) = n by omega] at hmul2
   exact hmul2
 
+/-- Arithmetic threshold showing `(n + 1)^3 < 2^k` and `T < 2^(n - 1)` make `T + (n - k + 1) * 2^(n - k) < 2^n`. -/
 theorem split_poly_batch_beats_brute_force {n k T : Nat} (hk : k ≤ n)
     (hT : T < 2 ^ (n - 1)) (hpow : (n + 1) * (n + 1) * (n + 1) < 2 ^ k) :
     T + (n - k + 1) * 2 ^ (n - k) < 2 ^ n := by
@@ -870,7 +891,7 @@ theorem split_poly_batch_beats_brute_force {n k T : Nat} (hk : k ≤ n)
         exact Nat.mul_le_mul_left _ h4
       rw [Nat.add_sub_cancel] at hT; omega
 
-/-! ## Section 3 (Node `E8c = BARRIER`): Möbius Involutivity & Degree-`n` Wall for `AND_n` / `OR_n` -/
+/-! ## Section 3: Möbius Involutivity & Degree-`n` Wall for `AND_n` / `OR_n` -/
 
 /-- Exact Hamming weight (number of `true` bits `< n`) of a mask `s < 2 ^ n`. -/
 def popcount : Nat → Nat → Nat
@@ -881,6 +902,7 @@ def popcount : Nat → Nat → Nat
 def HasDegreeAtMost (n d : Nat) (coeffs : List Bool) : Prop :=
   ∀ s < 2 ^ n, coeffs[s]?.getD false = true → popcount n s ≤ d
 
+/-- `popcount n s` is at most `n`. -/
 theorem popcount_le : ∀ (n s : Nat), popcount n s ≤ n
   | 0, _ => Nat.le_refl 0
   | n + 1, s => by
@@ -888,6 +910,7 @@ theorem popcount_le : ∀ (n s : Nat), popcount n s ≤ n
       unfold popcount
       split_ifs <;> omega
 
+/-- The all-ones mask `2 ^ n - 1` has `popcount n = n`. -/
 theorem popcount_allOnes : ∀ n : Nat, popcount n (2 ^ n - 1) = n
   | 0 => rfl
   | n + 1 => by
@@ -922,7 +945,7 @@ private theorem fastZetaF2_xor : ∀ (n : Nat) (a b : List Bool),
       · simp only [List.length_zipWith, h1, h2, h3, h4, Nat.min_self]
       · intro i _ _; simp only [List.getElem_zipWith]; exact bool_xor4 _ _ _ _
 
-/-- **Node `E8c` Möbius Involutivity (`fastZetaF2_involutive`, `Classical.choice`-free):**
+/-- **Möbius Involutivity (`Classical.choice`-free):**
 `fastZetaF2 n` is an exact involution over $\mathbb{F}_2$ on all `2 ^ n`-length vectors. -/
 theorem fastZetaF2_involutive : ∀ (n : Nat) (v : List Bool),
     v.length = 2 ^ n → fastZetaF2 n (fastZetaF2 n v) = v
@@ -950,6 +973,7 @@ theorem fastZetaF2_involutive : ∀ (n : Nat) (v : List Bool),
 def truthTableMask (n : Nat) (f : Nat → Bool) : List Bool :=
   (List.range (2 ^ n)).map f
 
+/-- `truthTableMask n f` has exact length `2 ^ n`. -/
 @[simp] theorem truthTableMask_length (n : Nat) (f : Nat → Bool) :
     (truthTableMask n f).length = 2 ^ n := by
   simp only [truthTableMask, List.length_map, List.length_range]
@@ -998,6 +1022,7 @@ private theorem decide_sub_two_pow_eq {n m : Nat} (hge : 2 ^ n ≤ m) :
     rw [Nat.pow_succ, Nat.mul_two]; constructor <;> intro h <;> omega
   exact Bool.eq_iff_iff.mpr (by simp only [decide_eq_true_eq, heq])
 
+/-- `andAll n mask` equals `(maskToWord n mask).all id` for all `mask < 2 ^ n`. -/
 theorem andAll_eq_word_all (n : Nat) {mask : Nat} (hm : mask < 2 ^ n) :
     andAll n mask = (maskToWord n mask).all id := by
   induction n generalizing mask with
@@ -1050,9 +1075,10 @@ private theorem evalF2Poly_andAllMono (n : Nat) {mask : Nat} (hm : mask < 2 ^ n)
   rw [hlo, Bool.false_xor, List.range_one, List.map_singleton, Nat.add_zero, List.foldl_cons, List.foldl_nil, htop]
   simp only [Option.getD_some, Bool.true_and, Bool.false_xor, monomialMask_allOnes n mask hm]
 
-/-- **Node `E8c = BARRIER` (`andAll_unique_degree_n`, `Classical.choice`-free):**
-Every `F2Poly n` representing `andAll n` is uniquely equal to the single degree-`n`
-monomial `List.replicate (2 ^ n - 1) false ++ [true]`, hence cannot have degree `< n` (`n ≥ 1`). -/
+/-- **Exact `AND_n` Degree-`n` Obstruction (`Classical.choice`-free):**
+Every `F2Poly n` representing `andAll n` is uniquely equal to the single
+degree-`n` monomial `List.replicate (2 ^ n - 1) false ++ [true]`, hence cannot
+have degree `< n` (`n ≥ 1`). -/
 theorem andAll_unique_degree_n (n : Nat) (p : F2Poly n)
     (hrep : ∀ mask < 2 ^ n, p.eval mask = andAll n mask) :
     p.coeffs = List.replicate (2 ^ n - 1) false ++ [true] ∧
@@ -1145,9 +1171,10 @@ private theorem truthTableMask_orAll (n : Nat) :
     | zero => rfl
     | succ j => simp only [orAll, decide_eq_true (Nat.succ_ne_zero j), List.getElem_cons_succ, List.getElem_replicate]
 
-/-- **Node `E8c` Unbounded-Fan-In `OR_n` Degree Wall (`orAll_unique_degree_n`, choice-free):**
+/-- **Unbounded-Fan-In `OR_n` Degree-`n` Obstruction (`Classical.choice`-free):**
 Exact representation of `OR_n` (`orAll n`) over $\mathbb{F}_2$ uniquely equals
-`false :: List.replicate (2 ^ n - 1) true`, requiring the full degree-`n` monomial for `n ≥ 1`. -/
+`false :: List.replicate (2 ^ n - 1) true`, requiring the full degree-`n`
+monomial for `n ≥ 1`. -/
 theorem orAll_unique_degree_n (n : Nat) (p : F2Poly n)
     (hrep : ∀ mask < 2 ^ n, p.eval mask = orAll n mask) :
     p.coeffs = false :: List.replicate (2 ^ n - 1) true ∧

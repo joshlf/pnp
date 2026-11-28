@@ -1,12 +1,41 @@
 import PNP.BoundedTranslation
 import Foundation.FirstOrder.Arithmetic.ISigma1.Prenex
 import Foundation.FirstOrder.Arithmetic.Bootstrapping.Syntax.Formula.Coding
-/-! Constructive `𝚺ᴬ₁` / `𝚷ᴬ₁` witness-collection normalizer and choice-free
-recursive Gödel quoter (Part 1). Computational `def`s avoid `Classical.choice`. -/
+
+/-!
+# Constructive `𝚺ᴬ₁`/`𝚷ᴬ₁` Witness-Collection Normalizer & Gödel Quoter (`PNP.ConstructivePrenex`)
+
+This module provides two computable, choice-free syntactic constructions over
+first-order arithmetic `ℒₒᵣ`:
+
+1. **Witness-collection normalizers (`collectSigma1`, `collectPi1`)**:
+   - Given any `𝚺ᴬ₁` semiformula `φ` with `n` bound variables, `collectSigma1 φ`
+     constructs a `Bounded` semiformula in `n + 1` variables where `#0` serves
+     as a single upward-monotone bound on all internal existential witnesses.
+     In every `𝗜𝚺₁` model (using `𝗕𝚷₀` collection for bounded universal
+     quantifiers), `φ ↔ ∃¹ (collectSigma1 φ)`, yielding `𝗜𝚺₁` and `Peano`
+     provability (`collectSigma1_provable_iSigma1`, `collectSigma1_provable`).
+   - Dually, `collectPi1 φ := ∼(collectSigma1 (∼φ))` normalizes any `𝚷ᴬ₁`
+     semiformula into a `PrenexBounded` formula `∀¹ (collectPi1 φ)` provably
+     equivalent to `φ` in `𝗜𝚺₁` and `Peano` (`collectPi1_prenexBounded`,
+     `collectPi1_provable_iSigma1`, `collectPi1_provable`).
+2. **Choice-free recursive Gödel encoders (`quoteSemitermNat`, `quoteSemiformulaNat`)**:
+   Directly computes the exact `Nat` Gödel code of closed `ℒₒᵣ` semiterms and
+   semiformulas by structural recursion without `Classical.choice`, and proves
+   equality with `Foundation`'s `Encodable.encode` and quotation `⌜σ⌝`
+   (`quoteSemitermNat_eq_encode`, `quoteSemiformulaNat_eq_encode`,
+   `quoteSemiformulaNat_eq_quote`).
+
+The syntactic `def`s avoid `Classical.choice`, making normalized formulas and
+their Gödel codes directly reducible inside Lean. The semantic soundness proofs
+use `𝗜𝚺₁` model theory and `Foundation` completeness.
+-/
+
 namespace PNP.ConstructivePrenex
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic FFL.FirstOrder.Semiformula FFL.LogicalConnective PNP.BoundedTranslation
 open scoped FFL.FirstOrder FFL.FirstOrder.Arithmetic FFL.FirstOrder.Bounding
 
+-- Partial inverse of `Rew.bShift` on closed `ℒₒᵣ` semiterms, used to recognize bounded universal quantifiers `∀ #0 < bShift t, ψ`.
 private def unBShiftTerm? {n : Nat} : Semiterm ℒₒᵣ Empty (n + 1) → Option (Semiterm ℒₒᵣ Empty n)
   | .bvar ⟨0, _⟩ => none | .bvar ⟨i + 1, h⟩ => some #⟨i, Nat.lt_of_succ_lt_succ h⟩
   | .fvar x => Empty.elim x
@@ -24,10 +53,14 @@ private theorem unBShiftTerm?_bShift {n : Nat} (t : Semiterm ℒₒᵣ Empty n) 
       change (unBShiftTerm? (Rew.bShift (v 0))).bind (fun a => (unBShiftTerm? (Rew.bShift (v 1))).map fun b => Semiterm.func _ ![a, b]) = _
       rw [ih 0, ih 1]; exact congrArg (some ∘ Semiterm.func _) (Matrix.fun_eq_vec_two v).symm
 
+-- Swaps bound variables `#0` and `#1` while fixing `#2, ...` so a quantifier bound stays inner to the global witness bound `#0`.
 private def swap01 {n : Nat} : Rew ℒₒᵣ Empty (n + 2) Empty (n + 2) :=
   Rew.subst (#1 :> #0 :> fun i => #(i.succ.succ))
 
-/-- Constructive `𝚺ᴬ₁` witness-collection matrix: `#0` is an upward-monotone bound on witnesses. -/
+/-- Constructive `𝚺ᴬ₁` witness-collection matrix: `#0` is an upward-monotone
+bound on all existential witnesses inside `φ`, turning unbounded `∃` into
+`∃ x < #0` and preserving bounded `∀ x < t`. Unbounded `∀` clauses fall back to
+`⊥` (unreachable on valid `𝚺ᴬ₁` inputs). -/
 def collectSigma1 : {n : Nat} → Semiformula ℒₒᵣ Empty n → Semiformula ℒₒᵣ Empty (n + 1)
   | _, .verum => ⊤ | _, .falsum => ⊥
   | _, .rel r v => .rel r fun i => Rew.bShift (v i) | _, .nrel r v => .nrel r fun i => Rew.bShift (v i)
@@ -41,7 +74,8 @@ def collectSigma1 : {n : Nat} → Semiformula ℒₒᵣ Empty n → Semiformula 
       | _ => ⊥
     | _ => ⊥
 
-/-- Constructive `𝚷ᴬ₁` witness-collection matrix via De Morgan duality. -/
+/-- Constructive `𝚷ᴬ₁` witness-collection matrix via De Morgan duality:
+`collectPi1 φ := ∼(collectSigma1 (∼φ))`. -/
 def collectPi1 {n : Nat} (φ : Semiformula ℒₒᵣ Empty n) : Semiformula ℒₒᵣ Empty (n + 1) :=
   ∼(collectSigma1 (∼φ))
 
@@ -71,6 +105,7 @@ private theorem bounded_of_closure {m : Nat} {A : Semiformula ℒₒᵣ Empty m}
   | ball hR ht _ ih => rcases hR with rfl; obtain ⟨_, rfl⟩ := Rew.positive_iff.mp ht; exact .ball ih
   | bexs hR ht _ ih => rcases hR with rfl; obtain ⟨_, rfl⟩ := Rew.positive_iff.mp ht; exact .bex ih
 
+-- Simultaneous induction proving monotonicity in the witness bound `#0` and equivalence `φ ↔ ∃ w, collectSigma1 φ w` in any `𝗜𝚺₁` model.
 private theorem collectSigma1_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {n : Nat}
     {φ : Semiformula ℒₒᵣ Empty n} (hφ : ℬ[<, ℒₒᵣ].Hierarchy 𝚺 1 φ) :
     (∀ (e : Fin n → V) {w w' : V}, w ≤ w' → (collectSigma1 φ).Eval (w :> e) Empty.elim → (collectSigma1 φ).Eval (w' :> e) Empty.elim) ∧
@@ -96,6 +131,7 @@ private theorem collectSigma1_eval {V : Type*} [ORingStructure V] [V↓[ℒₒ�
   · rcases hR with rfl; change P _ (ψ.ballLT t); dsimp only [P]
     simp only [collectSigma1_ballLT, eval_ballLT, Semiterm.val_bShift, eval_swap01]
     refine ⟨fun e {_ _} hle h x hx => ih.1 (x :> e) hle (h x hx), fun e => ⟨fun h => ?_, by rintro ⟨w, hw⟩ x hx; exact (ih.2 (x :> e)).mpr ⟨w, hw x hx⟩⟩⟩
+    -- Bounded collection `𝗕𝚷₀` produces one uniform upper bound `b` covering the per-`x` witnesses for all `x < t`.
     obtain ⟨b, hb⟩ := CollectionOnPrenexHierarchy.collection 𝚷 0
       (.of_prenexHierarchy (Bounding.PrenexHierarchy.zero_iff_bounded.mpr (collectSigma1_closed hψ)) e Empty.elim)
       (t.val e Empty.elim) fun x hx => (ih.2 (x :> e)).mp (h x hx)
@@ -111,20 +147,28 @@ private theorem collectSigma1_eval {V : Type*} [ORingStructure V] [V↓[ℒₒ�
 
 section Collect
 variable {n : Nat} {φ : Semiformula ℒₒᵣ Empty n}
+/-- For any `𝚺ᴬ₁` semiformula `φ`, `collectSigma1 φ` is syntactically `Bounded`. -/
 theorem collectSigma1_bounded (hφ : ℬ[<, ℒₒᵣ].Hierarchy 𝚺 1 φ) : Bounded (collectSigma1 φ) := bounded_of_closure (collectSigma1_closed hφ)
+/-- `𝗜𝚺₁` proves the universal closure of `φ ↔ ∃¹ (collectSigma1 φ)` for any `𝚺ᴬ₁` semiformula `φ`. -/
 theorem collectSigma1_provable_iSigma1 (hφ : ℬ[<, ℒₒᵣ].Hierarchy 𝚺 1 φ) : 𝗜𝚺₁ ⊢ ∀¹* (φ 🡘 ∃¹ (collectSigma1 φ)) :=
   provable_iff_of_models_iff.{0} fun _ _ _ e => by rw [Evalb, eval_ex]; exact (collectSigma1_eval hφ).2 e
+/-- `Peano` proves the universal closure of `φ ↔ ∃¹ (collectSigma1 φ)` for any `𝚺ᴬ₁` semiformula `φ`. -/
 theorem collectSigma1_provable (hφ : ℬ[<, ℒₒᵣ].Hierarchy 𝚺 1 φ) : Peano ⊢ ∀¹* (φ 🡘 ∃¹ (collectSigma1 φ)) :=
   Entailment.WeakerThan.pbl (collectSigma1_provable_iSigma1 hφ)
+/-- For any `𝚷ᴬ₁` semiformula `φ`, `collectPi1 φ` is syntactically `Bounded`. -/
 theorem collectPi1_bounded (hφ : ℬ[<, ℒₒᵣ].Hierarchy 𝚷 1 φ) : Bounded (collectPi1 φ) := (collectSigma1_bounded hφ.neg).neg
+/-- For any `𝚷ᴬ₁` semiformula `φ`, `∀¹ (collectPi1 φ)` satisfies `PrenexBounded`. -/
 theorem collectPi1_prenexBounded (hφ : ℬ[<, ℒₒᵣ].Hierarchy 𝚷 1 φ) : PrenexBounded (∀¹ (collectPi1 φ)) := .universal (.matrix (collectPi1_bounded hφ))
+/-- `𝗜𝚺₁` proves the universal closure of `φ ↔ ∀¹ (collectPi1 φ)` for any `𝚷ᴬ₁` semiformula `φ`. -/
 theorem collectPi1_provable_iSigma1 (hφ : ℬ[<, ℒₒᵣ].Hierarchy 𝚷 1 φ) : 𝗜𝚺₁ ⊢ ∀¹* (φ 🡘 ∀¹ (collectPi1 φ)) :=
   provable_iff_of_models_iff.{0} fun _ _ _ e => by
     rw [Evalb, collectPi1, eval_all]
     simpa only [HomClass.map_neg, Prop.neg_eq, not_exists, not_not] using not_iff_not.mpr ((collectSigma1_eval hφ.neg).2 e)
+/-- `Peano` proves the universal closure of `φ ↔ ∀¹ (collectPi1 φ)` for any `𝚷ᴬ₁` semiformula `φ`. -/
 theorem collectPi1_provable (hφ : ℬ[<, ℒₒᵣ].Hierarchy 𝚷 1 φ) : Peano ⊢ ∀¹* (φ 🡘 ∀¹ (collectPi1 φ)) :=
   Entailment.WeakerThan.pbl (collectPi1_provable_iSigma1 hφ)
 end Collect
+/-- Unary specialization of `collectPi1_provable` for `ArithmeticSemisentence 1`. -/
 theorem collectPi1_provable_one {φ : ArithmeticSemisentence 1}
     (hφ : ℬ[<, ℒₒᵣ].Hierarchy 𝚷 1 φ) : Peano ⊢ ∀¹ (φ 🡘 ∀¹ (collectPi1 φ)) := collectPi1_provable hφ
 
@@ -152,10 +196,12 @@ def quoteSemiformulaNat : {n : Nat} → Semiformula ℒₒᵣ Empty n → Nat
   | _, .all φ => Nat.pair 6 (quoteSemiformulaNat φ) + 1 | _, .exs φ => Nat.pair 7 (quoteSemiformulaNat φ) + 1
 
 private theorem vecToNat_two (v : Fin 2 → Nat) : Matrix.vecToNat v = vec2Nat (v 0) (v 1) := by rw [Matrix.fun_eq_vec_two v]; rfl
+/-- `quoteSemitermNat` agrees identically with `Encodable.encode` on closed `ℒₒᵣ` semiterms. -/
 theorem quoteSemitermNat_eq_encode {n : Nat} (t : Semiterm ℒₒᵣ Empty n) : quoteSemitermNat t = Encodable.encode t := by
   induction t with
   | bvar _ => rfl | fvar x => exact x.elim
   | func f _ ih => cases f with | zero | one => rfl | add | mul => simp only [Semiterm.encode_eq_toNat, Semiterm.toNat, vecToNat_two]; simp only [← Semiterm.encode_eq_toNat, ← ih]; rfl
+/-- `quoteSemiformulaNat` agrees identically with `Encodable.encode` on closed `ℒₒᵣ` semiformulas. -/
 theorem quoteSemiformulaNat_eq_encode {n : Nat} (σ : Semiformula ℒₒᵣ Empty n) : quoteSemiformulaNat σ = Encodable.encode σ := by
   induction σ using rec' with
   | hverum | hfalsum => rfl
@@ -165,6 +211,7 @@ theorem quoteSemiformulaNat_eq_encode {n : Nat} (σ : Semiformula ℒₒᵣ Empt
   | hor _ _ i₁ i₂ => simp only [encode_or, ← encode_eq_toNat, ← i₁, ← i₂]; rfl
   | hall _ i => simp only [encode_all, ← encode_eq_toNat, ← i]; rfl
   | hexs _ i => simp only [encode_ex, ← encode_eq_toNat, ← i]; rfl
+/-- `quoteSemiformulaNat σ` equals `Foundation`'s standard numeral quotation `(⌜σ⌝ : Nat)`. -/
 theorem quoteSemiformulaNat_eq_quote {n : Nat} (σ : Semiformula ℒₒᵣ Empty n) : quoteSemiformulaNat σ = (⌜σ⌝ : Nat) :=
   (quoteSemiformulaNat_eq_encode σ).trans (Sentence.quote_eq_encode_nat σ).symm
 

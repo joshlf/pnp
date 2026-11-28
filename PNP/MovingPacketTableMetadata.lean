@@ -1,6 +1,14 @@
 import PNP.MovingPacketTableFacts
 
-/-! Finite reference checks and compact address data for the literal simulator. -/
+/-!
+# Moving-Packet Simulator Layout and Reference Validity
+
+Provides the explicit `(blockName, rowCount)` layout summary (`layout`) for the
+273 blocks of `PNP.MovingPacketCandidate.blocks` and decides all static
+well-formedness invariants (`patch_indices_valid`, `references_valid`,
+`body_positive`) needed to resolve block addresses without unfolding the full
+2,917-row rendered program.
+-/
 namespace PNP.MovingPacketTableMetadata
 open PNP.BinaryMachine
 open PNP.SelectedDispatchCandidate (Block Ref address render)
@@ -8,6 +16,8 @@ open PNP.MovingPacketCandidate
 set_option maxHeartbeats 8000000
 set_option maxRecDepth 100000
 
+/-- Explicit ordered `(blockName, rowCount)` summary of all 273 blocks in
+`MovingPacketCandidate.blocks`, used for fast decidable reference checking. -/
 def layout : List (String × Nat) :=
   [("dispatch",2610),
    ("F1.enter",1),
@@ -283,6 +293,7 @@ def layout : List (String × Nat) :=
    ("true",1),
    ("bad",1)]
 
+/-- Verifies that `layout` matches `blocks.map (fun b => (b.name, b.body.length))`. -/
 theorem layout_eq : blocks.map (fun b => (b.name,b.body.length))=layout := by
   simp [layout,blocks,fuelBlocks,leftBlocks,rightBlocks,copyOne,jump,node,
     PNP.SelectedDispatchCandidate.block,List.range_succ,PNP.SelectedDispatchCandidate.program,
@@ -290,6 +301,8 @@ theorem layout_eq : blocks.map (fun b => (b.name,b.body.length))=layout := by
   repeat' apply And.intro
   all_goals decide
 
+/-- Every patch row index in every block of `MovingPacketCandidate.blocks` lies
+strictly within that block's `body.length`. -/
 theorem patch_indices_valid : ∀ b∈blocks,∀ c∈b.patches,c.1<b.body.length := by
   have h : blocks.all (fun b => b.patches.all (fun c => decide (c.1<b.body.length)))=true := by
     simp [blocks,fuelBlocks,leftBlocks,rightBlocks,copyOne,jump,node,
@@ -298,6 +311,8 @@ theorem patch_indices_valid : ∀ b∈blocks,∀ c∈b.patches,c.1<b.body.length
   intro b hb c hc
   exact of_decide_eq_true (List.all_eq_true.mp (List.all_eq_true.mp h b hb) c hc)
 
+/-- Every block reference `(targetName, localOffset, op)` in every patch row
+resolves to an existing block in `blocks` with `localOffset < target.body.length`. -/
 theorem references_valid : ∀ b∈blocks,∀ c∈b.patches,∀ r∈c.2,
     ∃ target∈blocks,target.name=r.1 ∧ r.2.1<target.body.length := by
   have h : blocks.all (fun b => b.patches.all (fun c => c.2.all (fun r =>
@@ -311,6 +326,7 @@ theorem references_valid : ∀ b∈blocks,∀ c∈b.patches,∀ r∈c.2,
   simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at he
   exact ⟨target,hm,he⟩
 
+/-- Every block in `MovingPacketCandidate.blocks` has at least one control state. -/
 theorem body_positive : ∀ b∈blocks,0<b.body.length := by
   have h : layout.all (fun t => decide (0<t.2))=true := by decide
   intro b hb

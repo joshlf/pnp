@@ -1,7 +1,34 @@
 import PNP.BoundedDecidability
 
-/-! Explicit bounded NNF syntax and negative-translation erasure infrastructure.
-No classical hierarchy conversion is used. -/
+/-!
+# Bounded NNF Syntax and Negative-Translation Erasure (`PNP.BoundedTranslation`)
+
+This module defines two explicit syntactic classes of classical first-order
+arithmetic formulas (`Bounded` and `PrenexBounded`) and proves that, inside
+Heyting Arithmetic (`Heyting` and its open-parameter presentation `H`), Gödel–
+Gentzen negative translation `Aᴺ` is provably equivalent to the faithful
+intuitionistic reading `intuitionisticReading A`:
+
+1. **Literal bounded grammar (`Bounded`):** Quantifier-free formulas closed
+   under conjunction, disjunction, and literal `<`-bounded universal and
+   existential quantifiers (`ballLT`, `bexsLT`). Every `Bounded` formula is
+   simultaneously proved decidable in `H` (`bounded_decidable`) and equivalent
+   to its own negative translation (`bounded_erasure`).
+2. **Literal universal-over-bounded grammar (`PrenexBounded`):** A finite
+   prefix of unbounded universal quantifiers over a `Bounded` matrix. Every
+   `PrenexBounded` formula satisfies negative-translation erasure in `Heyting`
+   (`heyting_universal_erasure`, `heyting_existential_erasure`,
+   `heyting_sentence_erasure`), yielding unwrapped certificate and stability
+   characterizations (`existential_iff_pa_certificate`,
+   `stability_iff_conditional_pa_certificate`) and `PA`/`HA` provability
+   agreement (`reading_provable_iff_pa`).
+
+**Scope boundary.** Membership in `Bounded` or `PrenexBounded` is strictly
+syntactic (literal grammar constructors). This module performs no classical
+prenex normalization or semantic `Π₁` hierarchy conversion; downstream modules
+either construct formulas directly inside `PrenexBounded` or supply an explicit
+constructive normalizer.
+-/
 set_option maxHeartbeats 2000000
 
 namespace PNP.BoundedTranslation
@@ -10,8 +37,11 @@ open scoped FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open PNP.StandardRoot PNP.LJPropositional PNP.TranslationErasure PNP.EqualityTransport
 open PNP.BoundedErasure
 
-/-- Literal bounded arithmetic syntax: quantifier-free formulas, conjunction,
-disjunction, and bounded universal/existential quantification. -/
+/-! ## Literal `Bounded` and `PrenexBounded` Grammars -/
+
+/-- Literal bounded arithmetic syntax in negation normal form: quantifier-free
+formulas (`A.Open`), closed under conjunction, disjunction, and `<`-bounded
+universal (`ballLT`) and existential (`bexsLT`) quantification. -/
 inductive Bounded {ξ : Type*} : {n : Nat} → Semiformula ℒₒᵣ ξ n → Prop
   | matrix {n : Nat} {A : Semiformula ℒₒᵣ ξ n} : A.Open → Bounded A
   | and {n : Nat} {A B : Semiformula ℒₒᵣ ξ n} : Bounded A → Bounded B → Bounded (A ⋏ B)
@@ -21,6 +51,8 @@ inductive Bounded {ξ : Type*} : {n : Nat} → Semiformula ℒₒᵣ ξ n → Pr
   | bex {n : Nat} {A : Semiformula ℒₒᵣ ξ (n+1)} {t : Semiterm ℒₒᵣ ξ n} :
       Bounded A → Bounded (A.bexsLT t)
 
+/-- The `Bounded` grammar is preserved under arbitrary first-order term and
+variable rewrites `ω`. -/
 theorem Bounded.rew {ξ ζ : Type*} {n m : Nat} {A : Semiformula ℒₒᵣ ξ n}
     (hA : Bounded A) (ω : Rew ℒₒᵣ ξ n ζ m) : Bounded (ω ▹ A) := by
   induction hA generalizing m with
@@ -32,12 +64,16 @@ theorem Bounded.rew {ξ ζ : Type*} {n m : Nat} {A : Semiformula ℒₒᵣ ξ n}
   | @bex n A t _ ih =>
       simpa [Semiformula.bexsLT] using (Bounded.bex (t := ω t) (ih ω.q))
 
-/-- A literal universal prefix over the bounded NNF grammar above. -/
+/-- Literal universal prefix over a `Bounded` matrix: a syntactic `Π₁`-shaped
+formula whose negative translation can be erased inside `Heyting` without
+classical hierarchy conversion. -/
 inductive PrenexBounded {ξ : Type*} : {n : Nat} → Semiformula ℒₒᵣ ξ n → Prop
   | matrix {n : Nat} {A : Semiformula ℒₒᵣ ξ n} : Bounded A → PrenexBounded A
   | universal {n : Nat} {A : Semiformula ℒₒᵣ ξ (n+1)} :
       PrenexBounded A → PrenexBounded (∀¹ A)
 
+/-- The `PrenexBounded` grammar is preserved under arbitrary first-order
+rewrites `ω`. -/
 theorem PrenexBounded.rew {ξ ζ : Type*} {n m : Nat} {A : Semiformula ℒₒᵣ ξ n}
     (hA : PrenexBounded A) (ω : Rew ℒₒᵣ ξ n ζ m) : PrenexBounded (ω ▹ A) := by
   induction hA generalizing m with
@@ -45,6 +81,8 @@ theorem PrenexBounded.rew {ξ ζ : Type*} {n m : Nat} {A : Semiformula ℒₒᵣ
   | universal _ ih => simpa using PrenexBounded.universal (ih ω.q)
 
 
+/-- Shorthand for the intuitionistic excluded-middle instance `P ∨ ¬P` used to
+state decidability of a formula inside `H`. -/
 abbrev Dec (P : Propositionᵢ ℒₒᵣ) : Propositionᵢ ℒₒᵣ := P ⋎ ∼P
 
 private theorem andErasure (P Q R S : Propositionᵢ ℒₒᵣ) :
@@ -85,8 +123,12 @@ private theorem fromInter {P Q : Propositionᵢ ℒₒᵣ}
     (LJ.Derivation.positiveImply (h.1.cast (by simp)))
     (LJ.Derivation.positiveImply (h.2.cast (by simp)))⟩
 
-/-- Faithful NNF bounded universal and implication-based bounded universal
-are related by a proved H equivalence, never identified definitionally. -/
+/-! ## Bounded-Quantifier Alignment and Erasure Steps -/
+
+/-- The faithful intuitionistic reading of Foundation's classical NNF bounded
+universal `A.ballLT t` (which is a guarded disjunction `∀ x, ¬(x < t) ∨ A`) is
+provably equivalent in `H` to the implication-based bounded universal
+`ball (intuitionisticReading A) t`, using decidability of the order atom. -/
 theorem ball_alignment (A : ArithmeticSemiproposition 1) (t : SyntacticTerm ℒₒᵣ) :
     H ⊢ intuitionisticReading (A.ballLT t) 🡘 ball (intuitionisticReading A) t := by
   have hg := guard_equiv (&0) (Rew.shift t) (Rewriting.free (intuitionisticReading A))
@@ -100,13 +142,15 @@ theorem ball_alignment (A : ArithmeticSemiproposition 1) (t : SyntacticTerm ℒ�
     (OpenTheory.allImp (Entailment.C_of_E_mp hi))
     (OpenTheory.allImp (Entailment.C_of_E_mpr hi))
 
+/-- On bounded existentials, `intuitionisticReading (A.bexsLT t)` is
+definitionally equal to `bex (intuitionisticReading A) t`. -/
 @[simp] theorem bex_alignment (A : ArithmeticSemiproposition 1) (t : SyntacticTerm ℒₒᵣ) :
     intuitionisticReading (A.bexsLT t) = bex (intuitionisticReading A) t := by
   simp [Semiformula.bexsLT, bexs, bex, intuitionisticReading, Semiformula.Operator.lt_def, ltI]
   rfl
 
-/-- The bounded universal erasure step uses the matrix's already constructed
-pointwise decidability and equivalence, not any classical prenex conversion. -/
+/-- Single inductive erasure step for a bounded universal `A.ballLT t`, given
+pointwise decidability and negative-translation erasure for its body `A`. -/
 theorem ball_erasure (A : ArithmeticSemiproposition 1) (t : SyntacticTerm ℒₒᵣ)
     (hd : H ⊢ Dec (Rewriting.free (intuitionisticReading A)))
     (he : H ⊢ Rewriting.free Aᴺ 🡘 Rewriting.free (intuitionisticReading A)) :
@@ -131,8 +175,9 @@ theorem ball_erasure (A : ArithmeticSemiproposition 1) (t : SyntacticTerm ℒₒ
     (OpenTheory.allImp (Entailment.C_of_E_mp hi))
     (OpenTheory.allImp (Entailment.C_of_E_mpr hi))
 
-/-- Bounded existential erasure uses the proved finite-search decidability of
-its target. The structural induction below discharges this input. -/
+/-- Single inductive erasure step for a bounded existential `A.bexsLT t`, using
+body erasure together with `H`-provable decidability of the bounded search
+`bex (intuitionisticReading A) t` to remove the outer double negation. -/
 theorem bex_erasure (A : ArithmeticSemiproposition 1) (t : SyntacticTerm ℒₒᵣ)
     (he : H ⊢ Rewriting.free Aᴺ 🡘 Rewriting.free (intuitionisticReading A))
     (hd : H ⊢ Dec (bex (intuitionisticReading A) t)) :
@@ -157,16 +202,21 @@ theorem bex_erasure (A : ArithmeticSemiproposition 1) (t : SyntacticTerm ℒₒ�
     (Entailment.mdp (Entailment.mdp (existsFinish _ _) heExists') hd)
 
 
+/-- Rewriting commutes with `Semiformula.ballLT`. -/
 @[simp] theorem rew_ballLT {ξ ζ : Type*} {n m : Nat}
     (ω : Rew ℒₒᵣ ξ n ζ m) (A : Semiformula ℒₒᵣ ξ (n+1)) (t : Semiterm ℒₒᵣ ξ n) :
     ω ▹ A.ballLT t = (ω.q ▹ A).ballLT (ω t) := by simp [Semiformula.ballLT]
 
+/-- Rewriting commutes with `Semiformula.bexsLT`. -/
 @[simp] theorem rew_bexsLT {ξ ζ : Type*} {n m : Nat}
     (ω : Rew ℒₒᵣ ξ n ζ m) (A : Semiformula ℒₒᵣ ξ (n+1)) (t : Semiterm ℒₒᵣ ξ n) :
     ω ▹ A.bexsLT t = (ω.q ▹ A).bexsLT (ω t) := by simp [Semiformula.bexsLT]
 
-/-- Simultaneous structural decidability and erasure for actual bounded NNF
-arithmetic syntax. All finite-search and arithmetic hypotheses are discharged. -/
+/-! ## Simultaneous Decidability and Erasure by Structural Induction -/
+
+/-- Main structural induction for `Bounded`: every grounding rewrite `ω ▹ A`
+into open-parameter propositions is simultaneously decidable in `H` and
+`H`-equivalent to its Gödel–Gentzen negative translation `(ω ▹ A)ᴺ`. -/
 theorem bounded_decidable_erasure_rew {ξ : Type*} {n : Nat}
     {A : Semiformula ℒₒᵣ ξ n} (hA : Bounded A) :
     ∀ ω : Rew ℒₒᵣ ξ n Nat 0,
@@ -229,7 +279,8 @@ theorem bounded_decidable_erasure_rew {ξ : Type*} {n : Nat}
         And.intro hDec' (bex_erasure (ω.q ▹ A) (ω t) he' hDec)
 
 
-/-- The bounded grammar is closed under classical NNF negation. -/
+/-- The `Bounded` grammar is closed under Foundation's syntactic NNF negation
+(`∼`), swapping `and`/`or` and `ball`/`bex`. -/
 theorem Bounded.neg {ξ : Type*} {n : Nat} {A : Semiformula ℒₒᵣ ξ n}
     (hA : Bounded A) : Bounded (∼A) := by
   induction hA with
@@ -239,15 +290,20 @@ theorem Bounded.neg {ξ : Type*} {n : Nat} {A : Semiformula ℒₒᵣ ξ n}
   | @ball n A t _ ih => simpa [Semiformula.ballLT, Semiformula.bexsLT] using Bounded.bex (t := t) ih
   | @bex n A t _ ih => simpa [Semiformula.ballLT, Semiformula.bexsLT] using Bounded.ball (t := t) ih
 
+/-- Every `Bounded` arithmetic proposition is decidable in `H`. -/
 theorem bounded_decidable (A : ArithmeticProposition) (hA : Bounded A) :
     H ⊢ Dec (intuitionisticReading A) := by
   simpa using (bounded_decidable_erasure_rew hA Rew.id).1
 
+/-- Every `Bounded` arithmetic proposition is `H`-equivalent to its negative
+translation `Aᴺ`. -/
 theorem bounded_erasure (A : ArithmeticProposition) (hA : Bounded A) :
     H ⊢ Aᴺ 🡘 intuitionisticReading A := by
   simpa using (bounded_decidable_erasure_rew hA Rew.id).2
 
-/-- Erasure under a literal universal prefix over a bounded terminal matrix. -/
+/-- Negative-translation erasure extends across any literal universal prefix
+(`PrenexBounded`), because `∀¹` commutes directly with both `·ᴺ` and
+`intuitionisticReading`. -/
 theorem prenexBounded_erasure_rew {ξ : Type*} {n : Nat} {A : Semiformula ℒₒᵣ ξ n}
     (hA : PrenexBounded A) : ∀ ω : Rew ℒₒᵣ ξ n Nat 0,
       H ⊢ (ω ▹ A)ᴺ 🡘 intuitionisticReading (ω ▹ A) := by
@@ -264,11 +320,15 @@ theorem prenexBounded_erasure_rew {ξ : Type*} {n : Nat} {A : Semiformula ℒₒ
         (OpenTheory.allImp (Entailment.C_of_E_mp hi'))
         (OpenTheory.allImp (Entailment.C_of_E_mpr hi'))
 
+/-- Every `PrenexBounded` arithmetic proposition is `H`-equivalent to its
+negative translation `Aᴺ`. -/
 theorem prenexBounded_erasure (A : ArithmeticProposition) (hA : PrenexBounded A) :
     H ⊢ Aᴺ 🡘 intuitionisticReading A := by
   simpa using prenexBounded_erasure_rew hA Rew.id
 
-/-- Closed H decidability for the actual bounded sentence. -/
+/-! ## Closed `Heyting` Erasure, Certificates, and `PA`/`HA` Equivalence -/
+
+/-- Closed `Heyting` decidability for any `Bounded` arithmetic sentence. -/
 theorem heyting_bounded_decidable (A : ArithmeticSentence) (hA : Bounded A) :
     Heyting ⊢ intuitionisticReading A ⋎ ∼intuitionisticReading A := by
   apply OpenTheory.toTheory (T := H)
@@ -276,8 +336,8 @@ theorem heyting_bounded_decidable (A : ArithmeticSentence) (hA : Bounded A) :
     LogicalConnective.HomClass.map_or, LogicalConnective.HomClass.map_neg] using
     (bounded_decidable_erasure_rew hA Rew.emb).1
 
-/-- The closed arithmetic equivalence requested for a supported one-variable
-matrix: the universal prefix is syntactic and the terminal matrix is bounded. -/
+/-- Closed `Heyting` universal equivalence `∀ x, Aᴺ(x) ↔ A(x)` for a one-variable
+`PrenexBounded` matrix `A`. -/
 theorem heyting_universal_erasure (A : ArithmeticSemisentence 1) (hA : PrenexBounded A) :
     Heyting ⊢ ∀¹ (Aᴺ 🡘 intuitionisticReading A) := by
   have hi := prenexBounded_erasure_rew hA (Rew.free.comp Rew.emb)
@@ -288,7 +348,8 @@ theorem heyting_universal_erasure (A : ArithmeticSemisentence 1) (hA : PrenexBou
   apply OpenTheory.toTheory (T := H)
   simpa only [Rewriting.app_all, Rew.q_emb] using OpenTheory.generalize hi'
 
-/-- Existential quantification preserves the proved matrix equivalence. -/
+/-- Closed `Heyting` equivalence `(∃ x, Aᴺ(x)) ↔ (∃ x, A(x))` for a one-variable
+`PrenexBounded` matrix `A`. -/
 theorem heyting_existential_erasure (A : ArithmeticSemisentence 1) (hA : PrenexBounded A) :
     Heyting ⊢ (∃¹ Aᴺ) 🡘 (∃¹ intuitionisticReading A) := by
   have hi := prenexBounded_erasure_rew hA (Rew.free.comp Rew.emb)
@@ -311,6 +372,8 @@ private theorem theory_iff_of_open_equiv {P Q : Sentenceᵢ ℒₒᵣ}
   · intro hq
     exact OpenTheory.toTheory ((Entailment.iff_of_E h).mpr (OpenTheory.ofTheory hq))
 
+/-- `Heyting` provability of `∃¹ Aᴺ` coincides with `Heyting` provability of the
+faithful existential `∃¹ intuitionisticReading A` whenever `A` is `PrenexBounded`. -/
 theorem existential_provability_erasure (A : ArithmeticSemisentence 1)
     (hA : PrenexBounded A) :
     (Heyting ⊢ ∃¹ Aᴺ) ↔ (Heyting ⊢ ∃¹ intuitionisticReading A) := by
@@ -318,7 +381,9 @@ theorem existential_provability_erasure (A : ArithmeticSemisentence 1)
   simpa only [LogicalConnective.HomClass.map_iff] using
     OpenTheory.ofTheory (T := H) (heyting_existential_erasure A hA)
 
-/-- Unwrapped certificate characterization for the genuinely supported syntax. -/
+/-- Unwrapped existential certificate characterization: for a `PrenexBounded`
+matrix `A`, `Heyting` proves `∃ x, A(x)` iff `Peano` proves `A(m)` for some
+standard numeral `m : Nat`. -/
 theorem existential_iff_pa_certificate (A : ArithmeticSemisentence 1)
     (hA : PrenexBounded A) :
     (Heyting ⊢ ∃¹ intuitionisticReading A) ↔
@@ -331,6 +396,8 @@ private theorem stabilityCongr (P Q : Propositionᵢ ℒₒᵣ) :
   apply OpenTheory.ofPure
   int_prover 1024
 
+/-- `Heyting` provability of double-negation stability (`¬¬E → E`) is unchanged
+when erasing `·ᴺ` on a `PrenexBounded` matrix `A`. -/
 theorem stability_provability_erasure (A : ArithmeticSemisentence 1)
     (hA : PrenexBounded A) :
     (Heyting ⊢ (∼∼(∃¹ Aᴺ) 🡒 ∃¹ Aᴺ)) ↔
@@ -343,8 +410,9 @@ theorem stability_provability_erasure (A : ArithmeticSemisentence 1)
   apply theory_iff_of_open_equiv
   simpa only [LogicalConnective.HomClass.map_imply, LogicalConnective.HomClass.map_neg] using hs
 
-/-- Unwrapped R01: no hidden extraction or translation-erasure premise remains
-for an explicit universal prefix over a bounded arithmetic matrix. -/
+/-- Unwrapped conditional-certificate characterization (`R01`): for a
+`PrenexBounded` matrix `A`, `Heyting` proves `¬¬(∃ x, A(x)) → ∃ x, A(x)` iff
+there is a standard numeral `m` such that `Peano` proves `(∃ x, A(x)) → A(m)`. -/
 theorem stability_iff_conditional_pa_certificate (A : ArithmeticSemisentence 1)
     (hA : PrenexBounded A) :
     (Heyting ⊢ (∼∼(∃¹ intuitionisticReading A) 🡒 ∃¹ intuitionisticReading A)) ↔
@@ -352,7 +420,8 @@ theorem stability_iff_conditional_pa_certificate (A : ArithmeticSemisentence 1)
   (stability_provability_erasure A hA).symm.trans
     (PNP.NegativeCertificates.stability_iff_conditional_pa_certificate A)
 
-/-- Sentence-level erasure for the same explicit syntax. -/
+/-- Sentence-level negative-translation erasure in `Heyting` for any
+`PrenexBounded` sentence `A`. -/
 theorem heyting_sentence_erasure (A : ArithmeticSentence) (hA : PrenexBounded A) :
     Heyting ⊢ Aᴺ 🡘 intuitionisticReading A := by
   apply OpenTheory.toTheory (T := H)
@@ -360,9 +429,10 @@ theorem heyting_sentence_erasure (A : ArithmeticSentence) (hA : PrenexBounded A)
     ← Semiformula.rew_doubleNegation, PNP.ReadingTranslation.reading_rew] using
     prenexBounded_erasure_rew hA Rew.emb
 
-/-- PA and the faithful H reading agree on provability for the supported
-universal/bounded syntax. The reverse implication uses the proved actual PA-to-H
-translation and erasure, with no semantic H-completeness assumption. -/
+/-- `Peano` and faithful `Heyting` agree on provability for every
+`PrenexBounded` sentence `A` (conservativity of `PA` over `HA` on `Π₁`-shaped
+syntax, proved syntactically via `HANegativeTranslation.pa_to_heyting` and
+erasure without assuming semantic completeness of `HA`). -/
 theorem reading_provable_iff_pa (A : ArithmeticSentence) (hA : PrenexBounded A) :
     (Heyting ⊢ intuitionisticReading A) ↔ (Peano ⊢ A) := by
   constructor
@@ -392,8 +462,8 @@ private theorem closeBoundParameters {n : Nat} (A : Semisentenceᵢ ℒₒᵣ n)
       simp only [TransitiveRewriting.comp_app] at hx
       exact hx
 
-/-- Actual universal closure of bounded-formula decidability, including every
-bound parameter. The closure is a formula in H, not a family of semantic facts. -/
+/-- Universally closed decidability inside `Heyting` for any `n`-parameter
+`Bounded` semisentence `A`. -/
 theorem heyting_bounded_allClosure_decidable {n : Nat} (A : ArithmeticSemisentence n)
     (hA : Bounded A) : Heyting ⊢ ∀¹* (intuitionisticReading A ⋎ ∼intuitionisticReading A) := by
   apply closeBoundParameters
@@ -402,8 +472,8 @@ theorem heyting_bounded_allClosure_decidable {n : Nat} (A : ArithmeticSemisenten
     LogicalConnective.HomClass.map_or, LogicalConnective.HomClass.map_neg] using
     (bounded_decidable_erasure_rew hA ω).1
 
-/-- The universally closed negative-translation equivalence for an arbitrary
-number of parameters and a literal universal/bounded arithmetic matrix. -/
+/-- Universally closed negative-translation erasure inside `Heyting` for any
+`n`-parameter `PrenexBounded` semisentence `A`. -/
 theorem heyting_allClosure_erasure {n : Nat} (A : ArithmeticSemisentence n)
     (hA : PrenexBounded A) : Heyting ⊢ ∀¹* (Aᴺ 🡘 intuitionisticReading A) := by
   apply closeBoundParameters

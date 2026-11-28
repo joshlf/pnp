@@ -3,14 +3,54 @@ import PNP.OracleCircuitVerifier
 import PNP.ExistentialClockErasure
 import PNP.WitnessBoundedSwitch
 
-/-! Same-oracle relativized `Q1–Q4` counterexample and extensional-vs-internal
-equality separation (`O05`, `O06`, `O07`, `O08`).
+/-!
+# Same-Oracle Relativized Counterexample to Constructive Witness Extraction
 
-Scope note (`AGENTS.md`): All theorems in this module concern relativized
-oracle circuit-SAT (`satBool counterexampleOracle`) and relativized complexity
-(`InPA` / `InNPA`) over the explicit consistency-switched primitive recursive
-oracle `counterexampleOracle`. Ordinary unrelativized `P vs NP` and
-`OrdinaryQ1–OrdinaryQ4` remain open problems and are not claimed here. -/
+This module builds a single primitive-recursive oracle `counterexampleOracle`
+(defined as `OracleRawProgramLimit.allClockSwitchedOracle`) on which relativized
+circuit-SAT collapses to polynomial time in both `Nat` and Peano Arithmetic
+(`Peano`), yet no standard program code or clocked solver certificate can be
+verified in `Peano` or extracted in Heyting Arithmetic (`Heyting`).
+
+## Main results
+
+1. **Computable `𝚫ᴬ₁` presentation (§1):** Exhibits `𝚺ᴬ₁` positive and negative
+   definitions (`counterexampleOraclePos`, `counterexampleOracleNeg`) proved
+   equivalent to `counterexampleOracleDef` and its negation in `Peano`.
+2. **Uniform `Peano` parser/evaluator bridge (§2):** Proves in `Peano` that the
+   verifier's circuit-SAT formula `oracleCircuitSat O` is equivalent to the
+   arithmetic closure formula `satFormula O`, linking `oracleRawCert` to
+   `oracleRawPsi` and `oraclePsi`.
+3. **Classical collapse without named certification (§3,
+   `o05_same_oracle_counterexample`):** `Peano` proves an existential solver
+   exists (`counterexampleExists`, `∃¹ counterexamplePsi`), and `satBool`
+   belongs to `InPA counterexampleOracle`, yet for every standard `e : Nat` (and
+   every specified candidate `w : Nat`), `Peano` cannot prove that `e` (or `w`)
+   solves `counterexampleOracle`.
+4. **Intuitionistic non-extractability (§4, `o06_heyting_consequences`):** In
+   `StandardRoot.Heyting`, double-negated existence holds while bare existence
+   and double-negation elimination fail, for both the faithful
+   `intuitionisticReading` and the negative translation `(·)ᴺ`, on both
+   `counterexampleCert` and `counterexamplePsi`.
+5. **Simultaneous failure of relativized `Q1`–`Q4` (§5,
+   `o07_simultaneous_q1_q4_failure`, `o07_class_collapse_counterexample`):**
+   Refutes relativized classical-to-intuitionistic transfer (`RelativizedQ1`),
+   Heyting double-negation stability (`RelativizedQ2`), truth-to-named-PA-proof
+   (`RelativizedQ3`), and same-program conditional polynomial-time optimality
+   (`RelativizedQ4`). Assuming `HasOracleTableauTransducer`, this combines with
+   full relativized class collapse `InNPA counterexampleOracle ⊆ InPA counterexampleOracle`.
+6. **Extensional vs. internal equality separation (§6,
+   `o08_extensional_equality_separation`):** Assuming `Consistent Peano`,
+   `counterexampleOracle` agrees pointwise with `bstar` on `Nat` (so the
+   baseline linear-time solver `baselineSolverCode` works extensionally), and
+   `Peano` certifies `baselineSolverCode` on `bstarDef`, yet `Peano` cannot
+   prove wordwise equality between `counterexampleOracleDef` and `bstarDef`.
+
+**Scope boundary.** Every theorem here concerns relativized oracle circuit-SAT
+(`satBool counterexampleOracle`) and relativized classes (`InPA`, `InNPA`) over
+a consistency-switched primitive-recursive oracle. Unrelativized `P vs NP` and
+its unrelativized proof-theoretic counterparts remain open and are not claimed.
+-/
 
 namespace PNP.OracleCounterexample
 
@@ -67,31 +107,50 @@ private theorem sound_all_iff {M : Type} [ORingStructure M] [hM : M↓[ℒₒᵣ
 
 /-! ### 1. Concrete Counterexample Oracle & Computable `𝚫ᴬ₁` Presentation -/
 
+/-- The consistency-switched primitive-recursive counterexample oracle
+(`OracleRawProgramLimit.allClockSwitchedOracle`), which behaves like `bstar`
+until a `Peano` proof of `⊥` appears at some rank `r ≤ |q|`, at which point it
+switches to the finite-schedule diagonalizing oracle at index `r + 1`. -/
 noncomputable abbrev counterexampleOracle : Word → Bool := allClockSwitchedOracle
+/-- `counterexampleOracle` is primitive recursive. -/
 theorem counterexampleOracle_primrec : Primrec counterexampleOracle := allClockSwitchedOracle_primrec
 
+/-- Assuming `Peano` is consistent, the consistency switch never triggers on
+standard natural numbers, so `counterexampleOracle` equals `bstar` pointwise. -/
 theorem counterexampleOracle_eq_bstar [Entailment.Consistent Peano] : counterexampleOracle = bstar :=
   allClockSwitchedOracle_eq_bstar
 
+/-- First-order arithmetic formula defining membership in `counterexampleOracle`
+on encoded words. -/
 noncomputable abbrev counterexampleOracleDef : ArithmeticSemisentence 1 := allClockSwitchedOracleDef
 
+/-- Standard-model faithfulness of `counterexampleOracleDef` on encoded words. -/
 theorem counterexampleOracleDef_nat (q : Word) :
     counterexampleOracleDef.Evalb (M := Nat) ![encodeWordNat q] ↔ counterexampleOracle q = true :=
   allClockSwitchedOracleDef_nat q
 
+/-- Generic `𝚺ᴬ₁` positive definition schema for a consistency-switched oracle
+built from a family graph `AF` and a baseline graph `B`: holds on `q` iff either
+the least proof of `⊥` occurs at `r ≤ |q|` and `AF(1, r+1, q)` holds, or no such
+proof occurs up to `|q|` and `B(1, q)` holds. -/
 noncomputable def counterexamplePosOf
     (AF : 𝚺ᴬ₁.Semisentence 3) (B : 𝚺ᴬ₁.Semisentence 2) : 𝚺ᴬ₁.Semisentence 1 := .mkSigma
   “q. ∃ l, !WordNormalization.lengthDef l q ∧
     ((∃ r <⁺ l, !leastHitDef.val r ∧ !AF 1 (r + 1) q) ∨ ((∀ r <⁺ l, ¬!leastHitDef.val r) ∧ !B 1 q))”
 
+/-- Generic `𝚺ᴬ₁` negative (complementary) definition schema for a
+consistency-switched oracle built from `AF` and `B`, matching value `0` in place
+of `1`. -/
 noncomputable def counterexampleNegOf
     (AF : 𝚺ᴬ₁.Semisentence 3) (B : 𝚺ᴬ₁.Semisentence 2) : 𝚺ᴬ₁.Semisentence 1 := .mkSigma
   “q. ∃ l, !WordNormalization.lengthDef l q ∧
     ((∃ r <⁺ l, !leastHitDef.val r ∧ !AF 0 (r + 1) q) ∨ ((∀ r <⁺ l, ¬!leastHitDef.val r) ∧ !B 0 q))”
 
+/-- `𝚺ᴬ₁` positive presentation of `counterexampleOracleDef`. -/
 noncomputable def counterexampleOraclePos : 𝚺ᴬ₁.Semisentence 1 :=
   counterexamplePosOf allClockFamilyValDef bstarVal1Def
 
+/-- `𝚺ᴬ₁` negative presentation of `¬counterexampleOracleDef`. -/
 noncomputable def counterexampleOracleNeg : 𝚺ᴬ₁.Semisentence 1 :=
   counterexampleNegOf allClockFamilyValDef bstarVal1Def
 
@@ -114,6 +173,9 @@ private theorem counterexampleNegOf_eval {AF : 𝚺ᴬ₁.Semisentence 3} {B : �
       ((∀ r ≤ WordNormalization.length q, ¬leastHitDef.val.Evalb ![r]) ∧ bFn q = 0) := by
   simp [counterexampleNegOf, hFam.iff, hB.iff, -leastHitDef_eval, eval_substs, eq_comm]
 
+/-- In every model of `𝗜𝚺₁`, `counterexampleOraclePos` and
+`counterexampleOracleNeg` form a valid `𝚫ᴬ₁` presentation of
+`counterexampleOracleDef` (total, mutually exclusive, and matching truth). -/
 theorem counterexampleOracle_delta1_eval :
     (OracleDelta1Hypothesis counterexampleOracleDef
       counterexampleOraclePos counterexampleOracleNeg).Evalb (M := V) ![] := by
@@ -136,10 +198,12 @@ theorem counterexampleOracle_delta1_eval :
 
 end CounterexampleDelta1Model
 
+/-- `Peano` proves the `𝚫ᴬ₁` presentation hypothesis for `counterexampleOracleDef`. -/
 theorem pa_counterexampleOracle_delta1 :
     Peano ⊢ OracleDelta1Hypothesis counterexampleOracleDef counterexampleOraclePos counterexampleOracleNeg :=
   complete.{0} Peano _ fun M _ _ => models_iff.mpr (counterexampleOracle_delta1_eval (V := M))
 
+/-- Standard-model specialization of `counterexampleOracle_delta1_eval` at `Nat`. -/
 theorem counterexampleOracle_delta1_nat :
     (OracleDelta1Hypothesis counterexampleOracleDef
       counterexampleOraclePos counterexampleOracleNeg).Evalb (M := Nat) ![] :=
@@ -407,6 +471,10 @@ private theorem evalGatePropV_eq_evalGateProp (O : ArithmeticSemisentence 1) {z 
   · have hproj := projectBitsHFS_eq_mapLookupHFS (vs := vs) hall; unfold gSources at hproj
     by_cases ho : O.Evalb ![mapLookupHFS vs (π₂ (exponent g))] <;> simp [gSources, ht, hproj, ho]
 
+/-- Model-theoretic equivalence in every model `V` of `Peano` between the two
+internal circuit-SAT encodings: `OracleCircuitVerifier.oracleCircuitSat O` (used
+for `Heyting`/verifier translations) and `ArithmeticCircuitClosure.satFormula O`
+(used to construct `B*` and prove solver existence in `Peano`). -/
 theorem oracleCircuitSat_iff_satFormula [V↓[ℒₒᵣ] ⊧* Peano]
     (O : ArithmeticSemisentence 1) (x : V) :
     (oracleCircuitSat O).Evalb ![x] ↔ (satFormula O).Evalb ![x] := by
@@ -494,9 +562,13 @@ private theorem oracleRawPsi_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ
     (oracleRawPsi O).Evalb ![e] ↔ ∃ c k : V, (oracleSpecCert O).Evalb ![pack e c k] := by
   simp [oracleRawPsi, eval_substs, fun_eq_vec_four]
 
+/-- `Peano` proves pointwise equivalence between `satFormula O` and
+`oracleCircuitSat O` for any oracle formula `O`. -/
 theorem pa_satFormula_iff_oracleCircuitSat (O : ArithmeticSemisentence 1) :
     Peano ⊢ ∀¹ (satFormula O 🡘 oracleCircuitSat O) := pa_all_iff fun x => (oracleCircuitSat_iff_satFormula O x).symm
 
+/-- `Peano` proves pointwise equivalence between `oracleRawCert O` (based on
+`satFormula O`) and `oracleRawPsi O` (based on `oracleCircuitSat O`). -/
 theorem pa_oracleRawCert_iff_oracleRawPsi (O : ArithmeticSemisentence 1) :
     Peano ⊢ ∀¹ (oracleRawCert O 🡘 oracleRawPsi O) :=
   pa_all_iff fun e => by
@@ -504,24 +576,34 @@ theorem pa_oracleRawCert_iff_oracleRawPsi (O : ArithmeticSemisentence 1) :
     exact exists_congr fun c => exists_congr fun k => by
       rw [oracleSpecCert_eval, program_pack]; exact forall_congr' fun x => by rw [oracleCircuitSat_iff_satFormula O x]
 
+/-- Specialization of `pa_oracleRawCert_iff_oracleRawPsi` to `counterexampleOracleDef`. -/
 theorem pa_counterexample_rawCert_iff_rawPsi :
     Peano ⊢ ∀¹ (oracleRawCert counterexampleOracleDef 🡘 oracleRawPsi counterexampleOracleDef) :=
   pa_oracleRawCert_iff_oracleRawPsi counterexampleOracleDef
 
+/-- `Peano` proves pointwise equivalence between `oracleRawCert counterexampleOracleDef`
+and the `𝚫ᴬ₁`-presented solver predicate `oraclePsi counterexampleOraclePos counterexampleOracleNeg`. -/
 theorem pa_counterexample_rawCert_iff_psi :
     Peano ⊢ ∀¹ (oracleRawCert counterexampleOracleDef 🡘 oraclePsi counterexampleOraclePos counterexampleOracleNeg) :=
   pa_all_iff fun e => (sound_all_iff pa_counterexample_rawCert_iff_rawPsi e).trans
     (sound_all_iff (pa_oraclePsi_equiv pa_counterexampleOracle_delta1) e)
 
-/-! ### 3. `O05`: Classical `Peano` & Standard `Nat` Collapse Without Named Certification -/
+/-! ### 3. Classical `Peano` & Standard `Nat` Collapse Without Named Certification -/
 
+/-- Prenex certificate formula `oracleCertPrenex` for a packed solver triple
+`w = pack e c k` relative to `counterexampleOracle`. -/
 noncomputable abbrev counterexampleCert : ArithmeticSemisentence 1 :=
   oracleCertPrenex counterexampleOraclePos counterexampleOracleNeg
+/-- Closed prenex sentence asserting existence of a polynomial-time solver
+certificate `w` for `satBool counterexampleOracle`. -/
 noncomputable abbrev counterexampleExists : ArithmeticSentence :=
   oracleExistsPrenex counterexampleOraclePos counterexampleOracleNeg
+/-- Raw-program solver predicate `oraclePsi` asserting that program `e` solves
+`satBool counterexampleOracle` for some polynomial clock `(c, k)`. -/
 noncomputable abbrev counterexamplePsi : ArithmeticSemisentence 1 :=
   oraclePsi counterexampleOraclePos counterexampleOracleNeg
 
+/-- `Peano` proves that some program satisfies `oracleRawPsi counterexampleOracleDef`. -/
 theorem pa_counterexample_exists_rawPsi : Peano ⊢ ∃¹ (oracleRawPsi counterexampleOracleDef) :=
   complete.{0} Peano _ fun M _ hM => by
     have hs := models_iff.mp (Theory.Proof.sound pa_allClockSwitched_solver_exists hM)
@@ -529,25 +611,38 @@ theorem pa_counterexample_exists_rawPsi : Peano ⊢ ∃¹ (oracleRawPsi countere
     simp only [eval_ex] at hs ⊢
     exact hs.elim fun e he => ⟨e, (sound_all_iff pa_counterexample_rawCert_iff_rawPsi e).mp he⟩
 
+/-- `Peano` proves `∃¹ counterexamplePsi` (existence of a polynomial-time solver
+program under the `𝚫ᴬ₁` presentation). -/
 theorem pa_counterexample_exists_psi : Peano ⊢ ∃¹ counterexamplePsi :=
   mdp (C_of_E_mp (pa_oraclePsi_exists_equiv pa_counterexampleOracle_delta1)) pa_counterexample_exists_rawPsi
 
+/-- `Peano` proves the prenex collapse sentence `counterexampleExists`. -/
 theorem pa_counterexample_exists_cert : Peano ⊢ counterexampleExists :=
   mdp (C_of_E_mpr (pa_oracleExistsPrenex_iff_exists_psi pa_counterexampleOracle_delta1)) pa_counterexample_exists_psi
 
+/-- `Peano` proves existence of a packed specification certificate
+`oracleSpecCert counterexampleOracleDef`. -/
 theorem pa_counterexample_exists_specCert : Peano ⊢ ∃¹ (oracleSpecCert counterexampleOracleDef) :=
   mdp (C_of_E_mpr (pa_oracleExistsPrenex_equiv pa_counterexampleOracle_delta1)) pa_counterexample_exists_cert
 
+/-- `counterexampleExists` is true in the standard model `Nat` (by soundness of `Peano`). -/
 theorem counterexampleExists_nat : counterexampleExists.Evalb (M := Nat) ![] :=
   models_iff.mp (Theory.Proof.sound pa_counterexample_exists_cert (inferInstance : Nat↓[ℒₒᵣ] ⊧* Peano))
 
+/-- `∃¹ counterexamplePsi` is true in the standard model `Nat`. -/
 theorem counterexamplePsi_exists_nat : (∃¹ counterexamplePsi).Evalb (M := Nat) ![] :=
   models_iff.mp (Theory.Proof.sound pa_counterexample_exists_psi (inferInstance : Nat↓[ℒₒᵣ] ⊧* Peano))
 
+/-- Relativized polynomial-time membership: `satBool counterexampleOracle` lies
+in `InPA counterexampleOracle`. -/
 theorem inPA_satBool_counterexampleOracle : InPA counterexampleOracle (satBool counterexampleOracle) :=
   (oracleExistsPrenex_nat_iff_inPA counterexampleOracleDef_nat counterexampleOracle_delta1_nat).mp
     counterexampleExists_nat
 
+/-- Cutoff forcing: for every standard program code `e : Nat`, `Peano` proves
+that if `e` satisfies `counterexamplePsi`, then any proof of `⊥` must have code
+at most `e` (because a proof at code `> e` would switch the oracle to a family
+member that diagonalizes against `e`). -/
 theorem pa_counterexample_psi_forces_cutoff (e : Nat) :
     Peano ⊢ counterexamplePsi/[(↑e : ClosedTerm ℒₒᵣ)] 🡒
       (PNP.FiniteObstruction.someProof 🡒 PNP.FiniteObstruction.boundedProofLE e) :=
@@ -559,22 +654,33 @@ theorem pa_counterexample_psi_forces_cutoff (e : Nat) :
 section
 variable [Entailment.Consistent Peano]
 
+/-- Assuming `Peano` is consistent, no standard numeral `e : Nat` is provably
+certified by `Peano` to satisfy `counterexamplePsi` (via `FiniteObstruction`). -/
 theorem pa_counterexample_no_named_psi (e : Nat) : Peano ⊬ counterexamplePsi/[(↑e : ClosedTerm ℒₒᵣ)] :=
   PNP.FiniteObstruction.finite_obstruction_inclusive _ e (pa_counterexample_psi_forces_cutoff e)
 
+/-- Assuming `Peano` is consistent, no standard numeral `e : Nat` is provably
+certified by `Peano` to satisfy `oracleRawPsi counterexampleOracleDef`. -/
 theorem pa_counterexample_no_named_rawPsi (e : Nat) :
     Peano ⊬ (oracleRawPsi counterexampleOracleDef)/[(↑e : ClosedTerm ℒₒᵣ)] := fun h =>
   pa_counterexample_no_named_psi e (mdp (C_of_E_mp (pa_oraclePsi_instance_equiv pa_counterexampleOracle_delta1 e)) h)
 
+/-- Assuming `Peano` is consistent, no standard packed certificate `w : Nat` is
+provably certified by `Peano` to satisfy `counterexampleCert`. -/
 theorem pa_counterexample_no_named_cert (w : Nat) : Peano ⊬ counterexampleCert/[(↑w : ClosedTerm ℒₒᵣ)] :=
   no_named_oracleCertPrenex_of_no_named_psi pa_counterexampleOracle_delta1 pa_counterexample_no_named_psi w
 
+/-- Assuming `Peano` is consistent, no standard packed certificate `w : Nat` is
+provably certified by `Peano` to satisfy `oracleSpecCert counterexampleOracleDef`. -/
 theorem pa_counterexample_no_named_specCert (w : Nat) :
     Peano ⊬ (oracleSpecCert counterexampleOracleDef)/[(↑w : ClosedTerm ℒₒᵣ)] := fun h =>
   pa_counterexample_no_named_cert w (mdp (C_of_E_mp (pa_oracleCertPrenex_instance_equiv pa_counterexampleOracle_delta1 w)) h)
 
-/-- `O05`: Same-oracle collapse in `Nat` and `Peano` without `Peano` certification
-for any standard raw program `e: Nat` or specified candidate `w: Nat`. -/
+/-- Bundled same-oracle classical collapse without named certification:
+`satBool counterexampleOracle` is in `InPA counterexampleOracle` and both
+existential collapse formulas hold in `Nat` and are provable in `Peano`, yet
+`Peano` certifies no standard raw program `e : Nat` or packed candidate `w : Nat`
+under any of the four equivalent solver predicates. -/
 theorem o05_same_oracle_counterexample :
     InPA counterexampleOracle (satBool counterexampleOracle) ∧
     counterexampleExists.Evalb (M := Nat) ![] ∧ (∃¹ counterexamplePsi).Evalb (M := Nat) ![] ∧
@@ -588,8 +694,11 @@ theorem o05_same_oracle_counterexample :
     pa_counterexample_no_named_psi, pa_counterexample_no_named_rawPsi,
     pa_counterexample_no_named_cert, pa_counterexample_no_named_specCert⟩
 
-/-! ### 4. `O06`: `StandardRoot.Heyting` Faithful & Negative-Translation Consequences -/
+/-! ### 4. `StandardRoot.Heyting` Faithful & Negative-Translation Consequences -/
 
+/-- For the faithful intuitionistic reading of `counterexampleCert`: `Heyting`
+proves double-negated existence, does not prove bare existence, and does not
+prove double-negation elimination for the existential. -/
 theorem o06_cert_faithful :
     (Heyting ⊢ ∼∼(∃¹ intuitionisticReading counterexampleCert)) ∧
     (Heyting ⊬ ∃¹ intuitionisticReading counterexampleCert) ∧
@@ -597,12 +706,15 @@ theorem o06_cert_faithful :
   oracleCertPrenex_faithful_consequences counterexampleOraclePos counterexampleOracleNeg
     pa_counterexample_exists_cert pa_counterexample_no_named_cert
 
+/-- Negative-translation counterpart of `o06_cert_faithful` for `counterexampleCertᴺ`. -/
 theorem o06_cert_negative :
     (Heyting ⊢ ∼∼(∃¹ counterexampleCertᴺ)) ∧ (Heyting ⊬ ∃¹ counterexampleCertᴺ) ∧
     (Heyting ⊬ (∼∼(∃¹ counterexampleCertᴺ) 🡒 ∃¹ counterexampleCertᴺ)) :=
   oracleCertPrenex_negative_consequences counterexampleOraclePos counterexampleOracleNeg
     pa_counterexample_exists_cert pa_counterexample_no_named_cert
 
+/-- Faithful intuitionistic-reading counterpart of `o06_cert_faithful` for the
+raw-program predicate `counterexamplePsi`. -/
 theorem o06_psi_faithful :
     (Heyting ⊢ ∼∼(∃¹ intuitionisticReading counterexamplePsi)) ∧
     (Heyting ⊬ ∃¹ intuitionisticReading counterexamplePsi) ∧
@@ -610,16 +722,18 @@ theorem o06_psi_faithful :
   oraclePsi_faithful_consequences counterexampleOraclePos counterexampleOracleNeg
     pa_counterexample_exists_psi pa_counterexample_no_named_psi
 
+/-- Negative-translation counterpart of `o06_psi_faithful` for `counterexamplePsiᴺ`. -/
 theorem o06_psi_negative :
     (Heyting ⊢ ∼∼(∃¹ counterexamplePsiᴺ)) ∧ (Heyting ⊬ ∃¹ counterexamplePsiᴺ) ∧
     (Heyting ⊬ (∼∼(∃¹ counterexamplePsiᴺ) 🡒 ∃¹ counterexamplePsiᴺ)) :=
   oraclePsi_negative_consequences counterexampleOraclePos counterexampleOracleNeg
     pa_counterexample_exists_psi pa_counterexample_no_named_psi
 
-/-- `O06`: Complete `StandardRoot.Heyting` double-negation provability, existential
-unprovability, and non-stability across both faithful `intuitionisticReading` and negative
-translation `(·)ᴺ`, for both `counterexampleCert` and `counterexamplePsi`, derived directly
-from the witness-bounded cutoff obstruction without using `counterexampleOracle = bstar`. -/
+/-- Complete `StandardRoot.Heyting` separation: double-negation provability,
+existential unprovability, and failure of double-negation elimination across
+both `intuitionisticReading` and negative translation `(·)ᴺ`, for both
+`counterexampleCert` and `counterexamplePsi`, derived directly from the
+witness-bounded cutoff obstruction without using `counterexampleOracle = bstar`. -/
 theorem o06_heyting_consequences :
     ((Heyting ⊢ ∼∼(∃¹ intuitionisticReading counterexampleCert)) ∧
      (Heyting ⊬ ∃¹ intuitionisticReading counterexampleCert) ∧
@@ -634,26 +748,46 @@ theorem o06_heyting_consequences :
   ⟨o06_cert_faithful, o06_cert_negative, o06_psi_faithful, o06_psi_negative⟩
 end
 
-/-! ### 5. `O07`: Simultaneous Failure of Relativized `Q1`, `Q2`, `Q3`, and Same-`U` `Q4` -/
+/-! ### 5. Simultaneous Failure of Relativized `Q1`, `Q2`, `Q3`, and Same-`U` `Q4` -/
 
+/-- Relativized `Q1` (faithful reading): classical `Peano` provability of
+`counterexampleExists` transfers to `Heyting` provability of existential
+`intuitionisticReading counterexampleCert`. -/
 def RelativizedQ1 : Prop :=
   (Peano ⊢ counterexampleExists) → (Heyting ⊢ ∃¹ intuitionisticReading counterexampleCert)
+/-- Relativized `Q1` (negative translation): classical `Peano` provability of
+`counterexampleExists` transfers to `Heyting` provability of `∃¹ counterexampleCertᴺ`. -/
 def RelativizedQ1Neg : Prop :=
   (Peano ⊢ counterexampleExists) → (Heyting ⊢ ∃¹ counterexampleCertᴺ)
+/-- Relativized `Q1` (named-program form): classical `Peano` provability of
+`counterexampleExists` yields a standard program `e : Nat` certified in `Peano`. -/
 def RelativizedQ1Psi : Prop :=
   (Peano ⊢ counterexampleExists) → ∃ e : Nat, Peano ⊢ counterexamplePsi/[(↑e : ClosedTerm ℒₒᵣ)]
 
+/-- Relativized `Q2` (faithful certificate reading): `Heyting` proves
+double-negation stability for `∃¹ intuitionisticReading counterexampleCert`. -/
 def RelativizedQ2 : Prop :=
   Heyting ⊢ (∼∼(∃¹ intuitionisticReading counterexampleCert) 🡒 ∃¹ intuitionisticReading counterexampleCert)
+/-- Relativized `Q2` (negative-translated certificate): `Heyting` proves
+double-negation stability for `∃¹ counterexampleCertᴺ`. -/
 def RelativizedQ2Neg : Prop :=
   Heyting ⊢ (∼∼(∃¹ counterexampleCertᴺ) 🡒 ∃¹ counterexampleCertᴺ)
+/-- Relativized `Q2` (faithful raw-program reading): `Heyting` proves
+double-negation stability for `∃¹ intuitionisticReading counterexamplePsi`. -/
 def RelativizedQ2Psi : Prop :=
   Heyting ⊢ (∼∼(∃¹ intuitionisticReading counterexamplePsi) 🡒 ∃¹ intuitionisticReading counterexamplePsi)
+/-- Relativized `Q2` (negative-translated raw-program reading): `Heyting` proves
+double-negation stability for `∃¹ counterexamplePsiᴺ`. -/
 def RelativizedQ2PsiNeg : Prop :=
   Heyting ⊢ (∼∼(∃¹ counterexamplePsiᴺ) 🡒 ∃¹ counterexamplePsiᴺ)
 
+/-- Relativized `Q3` (certificate form): truth of `counterexampleExists` in
+`Nat` yields a standard certificate `w : Nat` provably valid in `Peano`. -/
 def RelativizedQ3 : Prop :=
   counterexampleExists.Evalb (M := Nat) ![] → ∃ w : Nat, Peano ⊢ counterexampleCert/[(↑w : ClosedTerm ℒₒᵣ)]
+/-- Relativized `Q3` (complexity-class form): membership
+`InPA counterexampleOracle (satBool counterexampleOracle)` yields a standard
+program `e : Nat` provably valid in `Peano`. -/
 def RelativizedQ3Psi : Prop :=
   InPA counterexampleOracle (satBool counterexampleOracle) →
     ∃ e : Nat, Peano ⊢ counterexamplePsi/[(↑e : ClosedTerm ℒₒᵣ)]
@@ -667,31 +801,46 @@ def RelativizedQ4 : Prop :=
 section
 variable [Entailment.Consistent Peano]
 
+/-- Refutation of `RelativizedQ1` under `Consistent Peano`. -/
 theorem not_relativizedQ1 : ¬RelativizedQ1 := fun h => o06_cert_faithful.2.1 (h pa_counterexample_exists_cert)
+/-- Refutation of `RelativizedQ1Neg` under `Consistent Peano`. -/
 theorem not_relativizedQ1Neg : ¬RelativizedQ1Neg := fun h => o06_cert_negative.2.1 (h pa_counterexample_exists_cert)
+/-- Refutation of `RelativizedQ1Psi` under `Consistent Peano`. -/
 theorem not_relativizedQ1Psi : ¬RelativizedQ1Psi := fun h => (h pa_counterexample_exists_cert).elim pa_counterexample_no_named_psi
 
+/-- Refutation of `RelativizedQ2` under `Consistent Peano`. -/
 theorem not_relativizedQ2 : ¬RelativizedQ2 := o06_cert_faithful.2.2
+/-- Refutation of `RelativizedQ2Neg` under `Consistent Peano`. -/
 theorem not_relativizedQ2Neg : ¬RelativizedQ2Neg := o06_cert_negative.2.2
+/-- Refutation of `RelativizedQ2Psi` under `Consistent Peano`. -/
 theorem not_relativizedQ2Psi : ¬RelativizedQ2Psi := o06_psi_faithful.2.2
+/-- Refutation of `RelativizedQ2PsiNeg` under `Consistent Peano`. -/
 theorem not_relativizedQ2PsiNeg : ¬RelativizedQ2PsiNeg := o06_psi_negative.2.2
 
+/-- No single standard certificate `w : Nat` can even be proved in `Peano`
+conditionally on `counterexampleExists` (since `Peano ⊢ counterexampleExists`). -/
 theorem not_conditional_pa_cert :
     ¬∃ w : Nat, Peano ⊢ (counterexampleExists 🡒 counterexampleCert/[(↑w : ClosedTerm ℒₒᵣ)]) :=
   fun hx => hx.elim fun w hw => pa_counterexample_no_named_cert w (mdp hw pa_counterexample_exists_cert)
 
+/-- No single standard program `e : Nat` can be proved in `Peano` to satisfy
+`counterexamplePsi` conditionally on `∃¹ counterexamplePsi`. -/
 theorem not_conditional_pa_psi :
     ¬∃ e : Nat, Peano ⊢ ((∃¹ counterexamplePsi) 🡒 counterexamplePsi/[(↑e : ClosedTerm ℒₒᵣ)]) :=
   fun hx => hx.elim fun e he => pa_counterexample_no_named_psi e (mdp he pa_counterexample_exists_psi)
 
+/-- Refutation of `RelativizedQ3` under `Consistent Peano`. -/
 theorem not_relativizedQ3 : ¬RelativizedQ3 := fun h => (h counterexampleExists_nat).elim pa_counterexample_no_named_cert
+/-- Refutation of `RelativizedQ3Psi` under `Consistent Peano`. -/
 theorem not_relativizedQ3Psi : ¬RelativizedQ3Psi := fun h => (h inPA_satBool_counterexampleOracle).elim pa_counterexample_no_named_psi
 
+/-- Refutation of same-program `RelativizedQ4` under `Consistent Peano`. -/
 theorem not_relativizedQ4 : ¬RelativizedQ4 :=
   not_same_program_q4_of_no_named_psi pa_counterexampleOracle_delta1 pa_counterexample_exists_cert pa_counterexample_no_named_psi
 
-/-- `O07`: Simultaneous failure of all four relativized questions `Q1`, `Q2`, `Q3`,
-and same-`U` `Q4` (plus negative-translation and `oraclePsi` variants) on `counterexampleOracle`. -/
+/-- Simultaneous failure of all four relativized questions `Q1`, `Q2`, `Q3`,
+and same-`U` `Q4` (plus negative-translation and `oraclePsi` variants) on
+`counterexampleOracle`. -/
 theorem o07_simultaneous_q1_q4_failure :
     ¬RelativizedQ1 ∧ ¬RelativizedQ1Neg ∧ ¬RelativizedQ1Psi ∧
     ¬RelativizedQ2 ∧ ¬RelativizedQ2Neg ∧ ¬RelativizedQ2Psi ∧ ¬RelativizedQ2PsiNeg ∧
@@ -701,10 +850,15 @@ theorem o07_simultaneous_q1_q4_failure :
    not_relativizedQ3, not_relativizedQ3Psi, not_relativizedQ4⟩
 end
 
+/-- Conditional on an oracle tableau transducer (`HasOracleTableauTransducer`),
+every language in `InNPA counterexampleOracle` collapses into
+`InPA counterexampleOracle`. -/
 theorem counterexample_class_collapse (htrans : HasOracleTableauTransducer) :
     ∀ L : Word → Bool, InNPA counterexampleOracle L → InPA counterexampleOracle L :=
   (inPA_satBool_iff_collapse htrans counterexampleOracle).mp inPA_satBool_counterexampleOracle
 
+/-- Combined class-collapse and `Q1`–`Q4` counterexample under
+`HasOracleTableauTransducer` and `Consistent Peano`. -/
 theorem o07_class_collapse_counterexample [Entailment.Consistent Peano]
     (htrans : HasOracleTableauTransducer) :
     (∀ L : Word → Bool, InNPA counterexampleOracle L → InPA counterexampleOracle L) ∧
@@ -712,14 +866,21 @@ theorem o07_class_collapse_counterexample [Entailment.Consistent Peano]
   ⟨counterexample_class_collapse htrans,
    not_relativizedQ1, not_relativizedQ2, not_relativizedQ3, not_relativizedQ4⟩
 
-/-! ### 6. `O08`: Extensional Baseline Equality vs `Peano` Unprovability of Wordwise Equality -/
+/-! ### 6. Extensional Baseline Equality vs `Peano` Unprovability of Wordwise Equality -/
 
+/-- Program code of the baseline one-query solver for `bstar` (empty finite
+table `e = 0`). -/
 noncomputable def baselineSolverCode : Nat := PNP.OracleOneQueryReduction.code 0 0 0
+/-- Packed clocked-solver index `(baselineSolverCode, 31, 1)` certifying
+linear-time (`31 * (|x| + 1)`) execution on `bstar`. -/
 noncomputable def baselineCertIndex : Nat := PNP.CodedClockedFamily.index baselineSolverCode 31 1
 
+/-- Arithmetic sentence asserting that `counterexampleOracleDef` and `bstarDef`
+agree on every encoded binary word. -/
 noncomputable def counterexampleWordwiseEqBstar : ArithmeticSentence :=
   “∀ q, !WordNormalization.wordDef.val q → (!counterexampleOracleDef q ↔ !bstarDef q)”
 
+/-- Standard-model faithfulness of `bstarDef` on encoded words. -/
 theorem bstarDef_nat (q : Word) :
     bstarDef.Evalb (M := Nat) ![encodeWordNat q] ↔ bstar q = true := by
   rw [bstarDef_eval, bstarVal1_nat]; cases bstar q <;> simp
@@ -734,6 +895,8 @@ private theorem baseline_pack {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] �
     rw [← pack_nat]; exact DefinedFunction.shigmaOne_absolute_func V pack_sigma1_defined pack_sigma1_defined ![e, c, k]
   delta baselineCertIndex; simpa only [Nat.cast_ofNat, Nat.cast_one] using h baselineSolverCode 31 1
 
+/-- `Peano` provably certifies the baseline packed certificate
+`baselineCertIndex` for the unswitched oracle formula `bstarDef`. -/
 theorem pa_bstar_specCert_baseline :
     Peano ⊢ (oracleSpecCert bstarDef)/[(↑baselineCertIndex : ClosedTerm ℒₒᵣ)] :=
   complete.{0} Peano _ fun M _ hM => by
@@ -758,6 +921,7 @@ theorem pa_bstar_specCert_baseline :
       rw [program_pack, clock_pack, power_one]
       rwa [hc0, mul_zero, zero_add, ← oracleCircuitSat_iff_satFormula bstarDef x] at hx
 
+/-- `Peano` provably certifies `baselineSolverCode` under `oracleRawPsi bstarDef`. -/
 theorem pa_bstar_rawPsi_baseline :
     Peano ⊢ (oracleRawPsi bstarDef)/[(↑baselineSolverCode : ClosedTerm ℒₒᵣ)] :=
   complete.{0} Peano _ fun M _ hM => by
@@ -767,11 +931,16 @@ theorem pa_bstar_rawPsi_baseline :
     change (oracleRawPsi bstarDef).Evalb ![(baselineSolverCode : M)]
     rw [oracleRawPsi_eval]; exact ⟨31, 1, baseline_pack (V := M) ▸ hcM⟩
 
+/-- On `Nat`, `baselineSolverCode` decides `satBool bstar` in linear time
+`31 * (|xs| + 1)`. -/
 theorem baselineSolverCode_decides_bstar (xs : Word) :
     OracleTapeMachine.evalCode baselineSolverCode bstar xs (31 * (xs.length + 1)) = some (satBool bstar xs) := by
   have hfb : finiteOracle bstar [] = bstar := by funext q; simp [finiteOracle]
   simpa [solverCode, solverCoeff, hfb, show encodeTableNat [] = 0 from rfl, baselineSolverCode] using solver_eval [] (by simp) xs
 
+/-- Assuming `Peano` is consistent, `baselineSolverCode` also decides
+`satBool counterexampleOracle` in linear time `31 * (|xs| + 1)` on `Nat`,
+because `counterexampleOracle = bstar` extensionally. -/
 theorem baselineSolverCode_decides_counterexample [Entailment.Consistent Peano] (xs : Word) :
     OracleTapeMachine.evalCode baselineSolverCode counterexampleOracle xs (31 * (xs.length + 1)) =
       some (satBool counterexampleOracle xs) := by
@@ -792,12 +961,16 @@ private theorem pa_transport_instance (F : ArithmeticSemisentence 1 → Arithmet
       comp₁, val_operator, val_bvar, cons_val_zero, oN] at htm hbm ⊢
     exact fun hag => (htm hag _).mpr hbm
 
+/-- `Peano` proves that internal wordwise equality `counterexampleWordwiseEqBstar`
+would transfer `baselineCertIndex` to `oracleSpecCert counterexampleOracleDef`. -/
 theorem pa_wordwise_eq_transfers_baseline_cert :
     Peano ⊢ counterexampleWordwiseEqBstar 🡒
       (oracleSpecCert counterexampleOracleDef)/[(↑baselineCertIndex : ClosedTerm ℒₒᵣ)] :=
   pa_transport_instance oracleSpecCert baselineCertIndex counterexampleOracleDef bstarDef
     (pa_oracleSpecCert_transport counterexampleOracleDef bstarDef) pa_bstar_specCert_baseline
 
+/-- `Peano` proves that internal wordwise equality `counterexampleWordwiseEqBstar`
+would transfer `baselineSolverCode` to `oracleRawPsi counterexampleOracleDef`. -/
 theorem pa_wordwise_eq_transfers_baseline_solver :
     Peano ⊢ counterexampleWordwiseEqBstar 🡒
       (oracleRawPsi counterexampleOracleDef)/[(↑baselineSolverCode : ClosedTerm ℒₒᵣ)] :=
@@ -807,9 +980,14 @@ theorem pa_wordwise_eq_transfers_baseline_solver :
 section
 variable [Entailment.Consistent Peano]
 
+/-- Assuming `Consistent Peano`, `Peano` cannot prove wordwise equality between
+`counterexampleOracleDef` and `bstarDef` (otherwise it would certify
+`baselineSolverCode` on `counterexampleOracleDef`). -/
 theorem pa_not_wordwise_eq_bstar : Peano ⊬ counterexampleWordwiseEqBstar := fun heq =>
   pa_counterexample_no_named_rawPsi baselineSolverCode (mdp pa_wordwise_eq_transfers_baseline_solver heq)
 
+/-- Assuming `Consistent Peano`, `Peano` cannot prove unrestricted universal
+biconditional equivalence `∀¹ (counterexampleOracleDef 🡘 bstarDef)`. -/
 theorem pa_not_forall_iff_bstar : Peano ⊬ ∀¹ (counterexampleOracleDef 🡘 bstarDef) := fun hall =>
   pa_not_wordwise_eq_bstar (complete.{0} Peano _ fun M _ _ => by
     rw [models_iff]; change Eval ![] Empty.elim _
@@ -817,11 +995,13 @@ theorem pa_not_forall_iff_bstar : Peano ⊬ ∀¹ (counterexampleOracleDef 🡘 
       comp₁, val_bvar, cons_val_zero]
     exact fun q _ => sound_all_iff hall q)
 
-/-- `O08`: Under `Peano` consistency, `counterexampleOracle` is extensionally equal to
-`bstar` in `Nat` (so `baselineSolverCode` solves `satBool counterexampleOracle` in linear time
-`31 * (|x| + 1)` on `Nat`), `Peano` certifies `baselineSolverCode` on `bstarDef`, and `Peano`
-proves internal wordwise equality would transfer that certificate — hence `Peano` cannot prove
-wordwise (or full universal) equality between `counterexampleOracleDef` and `bstarDef`. -/
+/-- Extensional vs. internal equality separation: under `Consistent Peano`,
+`counterexampleOracle` agrees pointwise with `bstar` in `Nat` (so
+`baselineSolverCode` solves `satBool counterexampleOracle` in linear time
+`31 * (|x| + 1)` on `Nat`), `Peano` certifies `baselineSolverCode` on `bstarDef`,
+and `Peano` proves internal wordwise equality would transfer that certificate —
+hence `Peano` cannot prove wordwise (or unrestricted universal) equality between
+`counterexampleOracleDef` and `bstarDef`. -/
 theorem o08_extensional_equality_separation :
     (∀ q : Word, counterexampleOracle q = bstar q) ∧
     (∀ xs : Word,

@@ -1,55 +1,74 @@
 import PNP.BinaryMachine
 
-/-! Relocation and concatenation of actual finite transition tables.
-Successful source transitions preserve their exact count with zero relocation
-overhead. No preservation of invalid or halted source transitions is asserted:
-an originally out-of-range successor may become valid in a larger program. -/
+/-!
+Relocation and concatenation of finite `BinaryMachine` transition tables.
+
+Given a subroutine table `p`, `linked pre p post` shifts every target state label
+inside `p` by `pre.length` and splices the relocated rows between `pre` and `post`.
+Every successful transition in `p` transports to `linked pre p post` with the exact
+same step count and zero relocation overhead. No preservation of invalid or halted
+source transitions is asserted: a target label that was out of range in `p` may
+become in range inside the larger linked program.
+-/
 namespace PNP.BinarySubroutineComposition
 open PNP.BinaryMachine PNP.ClockedSearch
 set_option maxHeartbeats 1000000
 
-/-- Relocate a stored target label; the move/write opcode is unchanged. -/
+/-- Relocate a single instruction's target state label by `offset`; its move/write
+opcode is unchanged. -/
 def relocateInstruction (offset : Nat) (ins : BinaryMachine.Instruction) :
     BinaryMachine.Instruction := (offset + ins.1, ins.2)
 
-/-- Relocate each finite row, retaining all missing-row and missing-cell shapes. -/
+/-- Relocate every row of `p` by `offset`, preserving row lengths as well as any
+empty rows or missing symbol cells. -/
 def relocate (offset : Nat) (p : BinaryMachine.Program) : BinaryMachine.Program :=
   p.map (List.map (relocateInstruction offset))
 
-/-- The tape is identical; only the finite-control label changes. -/
+/-- Shift a configuration's control state by `offset` while leaving the tape
+completely unchanged. -/
 def shiftConfig (offset : Nat) (c : Config) : Config := (offset + c.1, c.2)
 
-/-- Place a relocated subroutine between arbitrary finite prefix/suffix tables. -/
+/-- Splice a relocated subroutine `p` between arbitrary finite `pre` and `post`
+transition tables. -/
 def linked (pre p post : BinaryMachine.Program) : BinaryMachine.Program :=
   pre ++ (relocate pre.length p ++ post)
 
+/-- Relocating an instruction by `0` leaves it unchanged. -/
 @[simp] theorem relocateInstruction_zero (ins : BinaryMachine.Instruction) :
     relocateInstruction 0 ins = ins := by simp [relocateInstruction]
 
+/-- Relocating a program table by `0` leaves it unchanged. -/
 @[simp] theorem relocate_zero (p : BinaryMachine.Program) : relocate 0 p = p := by
   have hi : relocateInstruction 0 = id := funext relocateInstruction_zero
   simp [relocate, hi]
 
+/-- Shifting a configuration's state by `0` leaves it unchanged. -/
 @[simp] theorem shiftConfig_zero (c : Config) : shiftConfig 0 c = c := by
   simp [shiftConfig]
 
+/-- Linking with an empty prefix reduces to plain table concatenation `p ++ post`. -/
 @[simp] theorem linked_nil_left (p post : BinaryMachine.Program) :
     linked [] p post = p ++ post := by simp [linked]
 
+/-- Relocation preserves the number of state rows in `p`. -/
 @[simp] theorem relocate_length (offset : Nat) (p : BinaryMachine.Program) :
     (relocate offset p).length = p.length := by simp [relocate]
 
+/-- Row count of `linked pre p post` is the sum of the three component lengths. -/
 @[simp] theorem linked_length (pre p post : BinaryMachine.Program) :
     (linked pre p post).length = pre.length + p.length + post.length := by
   simp [linked, Nat.add_assoc]
 
+/-- Any successful `lookup p q a = some ins` implies that state `q` lies within
+the row bounds of `p`. -/
 theorem lookup_label_lt {p : BinaryMachine.Program} {q : Nat} {a : Symbol}
     {ins : BinaryMachine.Instruction} (h : lookup p q a = some ins) : q < p.length := by
   unfold lookup at h
   obtain ⟨row, hr, _⟩ := Option.bind_eq_some_iff.mp h
   exact (List.getElem?_eq_some_iff.mp hr).1
 
-/-- Lookup commutes with relocation at every label inside the subroutine. -/
+/-- Lookup commutes with relocation at every state label `q < p.length` inside
+the linked subroutine. -/
 theorem lookup_linked (pre p post : BinaryMachine.Program) (q : Nat) (a : Symbol)
     (hq : q < p.length) :
     lookup (linked pre p post) (pre.length + q) a =
@@ -60,8 +79,9 @@ theorem lookup_linked (pre p post : BinaryMachine.Program) (q : Nat) (a : Symbol
   simp only [relocate, List.getElem?_map, Option.bind_map, Option.map_bind,
     Function.comp_def]
 
-/-- A successful source move or write is exactly one linked move or write.
-The source validity check supplies the target's successor validity check. -/
+/-- A successful source move or write transports to one linked move or write on
+shifted configurations; the source successor-bounds check supplies the target's
+successor-bounds check. -/
 theorem step_linked (pre post : BinaryMachine.Program) {p : BinaryMachine.Program}
     {c d : Config} (h : step p c = some d) :
     step (linked pre p post) (shiftConfig pre.length c) =
@@ -82,8 +102,9 @@ theorem step_linked (pre post : BinaryMachine.Program) {p : BinaryMachine.Progra
     hl, Option.map_some, Option.bind_some, relocateInstruction, hn, ↓reduceIte,
     ht]
 
-/-- Relocation/concatenation adds no moves or writes to a finite execution.
-The final state need not halt; it can transfer to a caller-owned continuation. -/
+/-- Relocation and concatenation add no moves or writes to a finite execution.
+The final state need not halt; it may transfer directly to a caller-owned
+continuation row. -/
 theorem executes_linked (pre post : BinaryMachine.Program) {p : BinaryMachine.Program}
     {c d : Config} {t : Nat} (h : Executes (step p) c t d) :
     Executes (step (linked pre p post)) (shiftConfig pre.length c) t
@@ -92,8 +113,8 @@ theorem executes_linked (pre post : BinaryMachine.Program) {p : BinaryMachine.Pr
   | refl c => exact Executes.refl _
   | next hs _ ih => exact Executes.next (step_linked pre post hs) ih
 
-/-- The same relocation theorem produces an ordinary TM0 execution with exactly
-the original number of physical transitions. -/
+/-- Lift `executes_linked` to Mathlib's ordinary `TM0` semantics with the exact
+same physical transition count `t`. -/
 theorem actual_executes_linked (pre post : BinaryMachine.Program)
     {p : BinaryMachine.Program} {c d : Config} {t : Nat}
     (h : Executes (step p) c t d) :
@@ -101,7 +122,8 @@ theorem actual_executes_linked (pre post : BinaryMachine.Program)
       (toConfig (shiftConfig pre.length c)) t (toConfig (shiftConfig pre.length d)) :=
   executes_toTM0 _ (executes_linked pre post h)
 
-/-- The linked table is still an ordinary finite-control three-symbol machine. -/
+/-- The linked table still defines an ordinary finite-control three-symbol `TM0`
+machine supported on labels below `pre.length + p.length + post.length + 1`. -/
 theorem linked_finite_control (pre p post : BinaryMachine.Program) :
     Turing.TM0.Supports (machine (linked pre p post))
       {q | q < pre.length + p.length + post.length + 1} := by

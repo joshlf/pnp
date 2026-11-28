@@ -6,15 +6,22 @@ import PNP.ExistentialClockErasure
 import PNP.WitnessBoundedSwitch
 import PNP.OracleTrigger
 
-/-! Oracle family `allClockFamily` with raw-program all-clock defeat:
-Part 1 instantiates `PNP.OracleLimit` over `CircuitClosureOracle.bstar` with a
-3-component coded state `(inserted, (frozen, marked))`, proving `Primrec₂`,
-prefix preservation, reserved finite-table support `≤ p`, and external all-clock
-defeat for every `e < p` (`p ≥ 1`). Part 2 internalizes the stage recurrence in
-`𝗜𝚺₁`/`Peano` via `PR.Blueprint`, proving `Nat` correspondence, prefix agreement,
-`ArithmeticFiniteCollection` reserved-table stabilization (yielding uniform
-linear-time solvability via `ArithmeticCircuitClosure`), uniform `Peano` all-clock defeat via
-`ArithmeticPowerLaws`, and the standalone all-clock consistency-switched oracle. -/
+/-!
+# Raw-Program All-Clock Oracle Limit (`allClockFamily`) in `Nat` and `Peano`
+
+Constructs the primitive-recursive oracle family `allClockFamily` that defeats every raw oracle
+program `e < p` across all polynomial clocks simultaneously, both externally on `Nat` and
+internally inside `𝗜𝚺₁` / `Peano`:
+- **External `OracleLimit` instantiation (`Nat`):** Instantiates `PNP.OracleLimit` over
+  `CircuitClosureOracle.bstar` using a 3-component coded state `(inserted, (frozen, marked))`,
+  proving `Primrec₂`, prefix preservation on lengths `≤ p`, reserved finite-table support `≤ p`,
+  linear-time 1-query solvability, and external all-clock defeat for every `e < p` (`p ≥ 1`).
+- **Internalized `𝗜𝚺₁` / `Peano` stage recurrence:** Internalizes the stage machine via
+  `PR.Blueprint`, proving `Nat` correspondence, prefix agreement, finite-table stabilization
+  (yielding uniform linear-time solvability via `ArithmeticCircuitClosure`), uniform `Peano`
+  all-clock defeat via `ArithmeticPowerLaws`, and a standalone consistency-switched oracle
+  exhibiting classical existence without any `Peano`-provable named solver or `Heyting` stability.
+-/
 set_option maxHeartbeats 800000
 set_option linter.unusedSimpArgs false
 set_option linter.unnecessarySimpa false
@@ -266,6 +273,7 @@ open PNP.ArithmeticCircuitClosure
 
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- Internal `power 2 n` equals `Exp.exp n` in any `𝗜𝚺₁` model `V`. -/
 theorem power_two_eq_exp (n : V) : power 2 n = Exp.exp n := by
   sig1_ind n
   case zero => simp
@@ -312,9 +320,11 @@ theorem poly_lt_exp_of_ge (C D : V) :
     _ = power 2 (C + (L + 1) * D) := by rw [← power_mul, ← power_add]
     _ < power 2 m := power_two_strict hexp_lt
 
+/-- Explicit exponential domination threshold `2 ^ (4 * (c * 65^k + 2k + 2))` above which `2^m` exceeds clock `c * (|testCircuit(m+1)| + 1)^k`. -/
 noncomputable def circuitClockThreshold (c k : V) : V :=
   Exp.exp (4 * (c * power 65 k + 2 * k + 2))
 
+/-- For every `m ≥ circuitClockThreshold c k` in `V`, `c * (wlen (testCircuitHFS (m + 1)) + 1)^k < 2^m`. -/
 theorem circuit_clock_lt_exp {c k m : V} (hge : circuitClockThreshold c k ≤ m) :
     c * power (wlen (testCircuitHFS (m + 1)) + 1) k < Exp.exp m := by
   have h1 : wlen (testCircuitHFS (m + 1)) + 1 ≤ 65 * ((m + 1) * (m + 1)) := by
@@ -333,6 +343,7 @@ theorem circuit_clock_lt_exp {c k m : V} (hge : circuitClockThreshold c k ≤ m)
         rw [mul_power, hpow, mul_assoc]
     _ < Exp.exp m := poly_lt_exp_of_ge (c * power 65 k) (2 * k) hge
 
+/-- Standard-`Nat` specialization of `circuit_clock_lt_exp`. -/
 theorem circuit_clock_lt_exp_nat {c k m : Nat}
     (hge : (circuitClockThreshold (V := Nat) c k : Nat) ≤ m) :
     c * ((ocIn (m + 1)).length + 1) ^ k < 2 ^ m := by
@@ -350,12 +361,15 @@ theorem circuit_clock_lt_exp_nat {c k m : Nat}
 
 end Domination
 
-/-! ## Section 2: External `OracleLimit` Instantiation on `Nat` (Criteria 1–3) -/
+/-! ## Section 2: External `OracleLimit` Instantiation on `Nat` -/
 
+/-- 3-component stage state `(inserted, (frozen, marked))` tracking inserted words, frozen queries, and defeated programs. -/
 abbrev CodedState := List Word × (List Word × List Nat)
 
+/-- Initial empty stage state `([], ([], []))`. -/
 def initialCoded (_p : Nat) : CodedState := ([], ([], []))
 
+/-- Single-stage transition updating `(inserted, (frozen, marked))` by attempting to diagonalize against program `s % p`. -/
 def stepCoded (p s : Nat) (st : CodedState) : CodedState :=
   if p = 0 then st
   else
@@ -383,6 +397,7 @@ def stepCoded (p s : Nat) (st : CodedState) : CodedState :=
             | some q => ins ++ [q]
         (ins', (frz', mrk ++ [e]))
 
+/-- Read oracle membership of `q` from the current `inserted` table over `bstar`. -/
 def readCoded (st : CodedState) (q : Word) : Bool := fB st.1 q
 
 /-- The raw-program all-clock oracle family, defined via `OracleLimit.boundedMembership`
@@ -391,6 +406,7 @@ def allClockFamily (p : Nat) (q : Word) : Bool :=
   OracleLimit.boundedMembership initialCoded stepCoded readCoded List.length p q
 
 open Primrec in
+/-- Primitive-recursiveness of the stage transition function `stepCoded`. -/
 theorem stepCoded_primrec :
     Primrec (fun v : Nat × (Nat × CodedState) => stepCoded v.1 v.2.1 v.2.2) := by
   let T := Nat × (Nat × CodedState)
@@ -430,6 +446,7 @@ theorem stepCoded_primrec :
         cases fCh (fbC (m + 1) (st.2.1.length + 2 ^ m)) (st.2.1 ++ transcriptCode (s % p) (fB st.1) (ocIn (m + 1)) (2 ^ m)) <;> rfl
       · so [↓reduceIte]
 
+/-- Binary primitive-recursiveness of `allClockFamily`. -/
 theorem allClockFamily_primrec : Primrec₂ allClockFamily :=
   OracleLimit.boundedMembership_primrec initialCoded stepCoded readCoded List.length
     (Primrec.const ([], ([], [])))
@@ -439,6 +456,7 @@ theorem allClockFamily_primrec : Primrec₂ allClockFamily :=
 
 private abbrev itC := OracleLimit.iterate initialCoded stepCoded
 
+/-- At parameter `p = 0`, `allClockFamily 0` coincides identically with baseline `bstar`. -/
 @[simp] theorem allClockFamily_zero (q : Word) : allClockFamily 0 q = bstar q := by
   have hit : ∀ k, itC 0 k = ([], ([], [])) := by
     intro k; induction k with
@@ -536,6 +554,7 @@ private theorem iterate_sync_states {p : Nat} (hp : 0 < p) (s : Nat) :
               rw [FiniteOracleStages.advance, hsel, hfrz, hqs]
               exact ⟨horacle, rfl, hins_rev, by simp [hmrk_rev], hkeep⟩
 
+/-- For `p > 0`, `allClockFamily p` agrees pointwise with `OracleLimit.finalOracle` of `stagePlan p hp`. -/
 theorem allClockFamily_eq_finalOracle {p : Nat} (hp : 0 < p) (q : Word) :
     allClockFamily p q = OracleLimit.finalOracle b0 (stagePlan p hp) List.length q := by
   simpa [allClockFamily, OracleLimit.boundedMembership, OracleLimit.finalOracle, readCoded] using
@@ -552,6 +571,7 @@ private theorem stagePlan_block_length {p : Nat} (hp : 0 < p) {s : Nat} {e : Fin
     omega
   · contradiction
 
+/-- Every fresh candidate inserted by `stagePlan p hp` at stage `s` has length strictly greater than `s`. -/
 theorem stagePlan_lengthGuard {p : Nat} (hp : 0 < p) :
     OracleLimit.LengthGuard List.length (stagePlan p hp) := by
   intro s e r hplan q hq
@@ -852,8 +872,8 @@ theorem allClockFamily_defeats_program_and_bound {p e : Nat} (hp : 1 ≤ p) (he 
   dsimp only [xs₀] at hc_iff
   cases b₀ <;> simp_all
 
-/-- External raw-program all-clock defeat (Criterion 2): for every `p ≥ 1` and `e < p`,
-no polynomial clock `(c, k)` allows raw program `e` to decide `OracleCircuit.Sat (allClockFamily p)`. -/
+/-- External raw-program all-clock defeat: for every `p ≥ 1` and `e < p`, no polynomial clock
+`(c, k)` allows raw program `e` to decide `OracleCircuit.Sat (allClockFamily p)`. -/
 theorem allClockFamily_defeats_all_clocks {p e : Nat} (hp : 1 ≤ p) (he : e < p) :
     ¬ ∃ c k : Nat, ∀ x : Word, ∃ b : Bool,
       evalCode e (allClockFamily p) x (c * (x.length + 1) ^ k) = some b ∧
@@ -872,13 +892,17 @@ open PNP.WordNormalization PNP.ArithmeticCircuitClosure PNP.ArithmeticPowerLaws
 section Helpers
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- Internal HFS sequence concatenation `u ++ v` via `concatSeqIter`. -/
 noncomputable def appendSeq (u v : V) : V := concatSeqIter u v (lh v)
 
+/-- Parameterized `𝚺ᴬ₁` definition builder for `appendSeq`. -/
 def appendSeqDefOf (CSDef : S1 4) : S1 3 := .mkSigma
   “w u v. ∃ lv, !lhDef lv v ∧ !CSDef w lv u v”
 
+/-- Concrete `𝚺ᴬ₁` definition of `appendSeq`. -/
 def appendSeqDef : S1 3 := appendSeqDefOf concatSeqIterDef
 
+/-- Evaluation equivalence for `appendSeqDef` in `V`. -/
 @[simp] theorem appendSeqDef_eval (w u v : V) :
     appendSeqDef.val.Evalb ![w, u, v] ↔ w = appendSeq u v := evalOf1 concatSeqIter_defined appendSeqDefOf fun _ _ => by unfold appendSeqDefOf appendSeq; eval_sigma; exact ex1_iff
 
@@ -886,20 +910,25 @@ instance appendSeq_defined : 𝚺ᴬ₁-Function₂[V] appendSeq via appendSeqDe
   def2 appendSeqDef_eval
 instance appendSeq_definable : 𝚺ᴬ₁-Function₂[V] appendSeq := appendSeq_defined.to_definable
 
+/-- `appendSeq u v` is a valid HFS sequence whenever `u` is. -/
 theorem appendSeq_seq {u : V} (hu : Seq u) (v : V) : Seq (appendSeq u v) :=
   concatSeqIter_seq hu v (lh v)
 
+/-- Length of `appendSeq u v` equals `lh u + lh v`. -/
 @[simp] theorem appendSeq_lh {u : V} (hu : Seq u) (v : V) : lh (appendSeq u v) = lh u + lh v :=
   concatSeqIter_lh hu v (lh v)
 
+/-- Indexing `appendSeq u v` at `i < lh u` returns `znth u i`. -/
 theorem appendSeq_znth_left {u : V} (hu : Seq u) (v : V) {i : V} (hi : i < lh u) :
     znth (appendSeq u v) i = znth u i :=
   concatSeqIter_znth_left hu v (lh v) i hi
 
+/-- Indexing `appendSeq u v` at `lh u + j` (`j < lh v`) returns `znth v j`. -/
 theorem appendSeq_znth_right {u : V} (hu : Seq u) (v : V) {j : V} (hj : j < lh v) :
     znth (appendSeq u v) (lh u + j) = znth v j :=
   concatSeqIter_znth_right hu v (lh v) j hj
 
+/-- `TableMem (appendSeq u v) x` holds iff `TableMem u x ∨ TableMem v x`. -/
 theorem tableMem_appendSeq {u v : V} (hu : Seq u) (hv : Seq v) (x : V) :
     TableMem (appendSeq u v) x ↔ TableMem u x ∨ TableMem v x := by
   have hs := appendSeq_seq hu v
@@ -918,13 +947,17 @@ theorem tableMem_appendSeq {u v : V} (hu : Seq u) (hv : Seq v) (x : V) :
     · exact ⟨i, lt_of_lt_of_le hi le_self_add, (appendSeq_znth_left hu v hi).trans hzi⟩
     · exact ⟨lh u + j, add_lt_add_right hj (lh u), (appendSeq_znth_right hu v hj).trans hzj⟩
 
+/-- Internal HFS word encoding `1 :: bitsHFS n j` (`j`-th reserved candidate word of length `n + 1`). -/
 noncomputable def candWordHFS (n j : V) : V := prependBit 1 (bitsHFS n j)
 
+/-- Parameterized `𝚺ᴬ₁` definition builder for `candWordHFS`. -/
 def candWordHFSDefOf (BDef : S1 3) : S1 3 := .mkSigma
   “w n j. ∃ b, !BDef b n j ∧ !prependBitDef w 1 b”
 
+/-- Concrete `𝚺ᴬ₁` definition of `candWordHFS`. -/
 def candWordHFSDef : S1 3 := candWordHFSDefOf bitsHFSDef
 
+/-- Evaluation equivalence for `candWordHFSDef` in `V`. -/
 @[simp] theorem candWordHFSDef_eval (w n j : V) :
     candWordHFSDef.val.Evalb ![w, n, j] ↔ w = candWordHFS n j := evalOf1 bitsHFS_defined candWordHFSDefOf fun _ _ => by unfold candWordHFSDefOf candWordHFS; eval_sigma; exact ex1_iff
 
@@ -932,14 +965,18 @@ instance candWordHFS_defined : 𝚺ᴬ₁-Function₂[V] candWordHFS via candWor
   def2 candWordHFSDef_eval
 instance candWordHFS_definable : 𝚺ᴬ₁-Function₂[V] candWordHFS := candWordHFS_defined.to_definable
 
+/-- `candWordHFS n j` is a valid HFS word. -/
 theorem candWordHFS_word (n j : V) : Word (candWordHFS n j) := prependBit_word 1 _
 
+/-- Length of `candWordHFS n j` is `n + 1`. -/
 @[simp] theorem candWordHFS_lh (n j : V) : lh (candWordHFS n j) = n + 1 := by
   rw [candWordHFS, prependBit_lh one_lt_two, length_of_word (bitsHFS_word n j), bitsHFS_lh, add_comm]
 
+/-- Leading bit of `candWordHFS n j` is `1` (reserved prefix). -/
 theorem candWordHFS_znth_zero (n j : V) : znth (candWordHFS n j) 0 = 1 :=
   prependBit_znth_zero one_lt_two _
 
+/-- Injectivity of `candWordHFS n` on indices `< 2^n`. -/
 theorem candWordHFS_inj_lt_exp {n j₁ j₂ : V}
     (h₁ : j₁ < Exp.exp n) (h₂ : j₂ < Exp.exp n)
     (heq : candWordHFS n j₁ = candWordHFS n j₂) : j₁ = j₂ := by
@@ -959,10 +996,12 @@ theorem candWordHFS_inj_lt_exp {n j₁ j₂ : V}
   · exact iff_of_false (fun hm => hi (lt_exp_iff.mp h₁ i hm))
       (fun hm => hi (lt_exp_iff.mp h₂ i hm))
 
+/-- Parameterized `PR.Blueprint 1` enumerating candidate words `candWordHFS n 0 .. k-1`. -/
 def candidatesHFSBlueprintOf (CWDef : S1 3) : PR.Blueprint 1 where
   zero := .mkSigma “z n. z = 0”
   succ := .mkSigma “u z j n. ∃ w, !CWDef w n j ∧ !seqConsDef u z w”
 
+/-- `PR.Construction` witnessing `candidatesHFSBlueprintOf` in `V`. -/
 noncomputable def candidatesHFSConstructionOf (CWDef : S1 3)
     (hCW : 𝚺ᴬ₁-Function₂[V] candWordHFS via CWDef) :
     PR.Construction V (candidatesHFSBlueprintOf CWDef) where
@@ -971,15 +1010,20 @@ noncomputable def candidatesHFSConstructionOf (CWDef : S1 3)
   zero_defined := .mk fun _ => by simp [candidatesHFSBlueprintOf]
   succ_defined := .mk fun _ => by simp [candidatesHFSBlueprintOf, hCW.iff]
 
+/-- Concrete `PR.Blueprint 1` enumerating reserved candidate words. -/
 def candidatesHFSBlueprint : PR.Blueprint 1 := candidatesHFSBlueprintOf candWordHFSDef
+/-- Concrete `PR.Construction` for `candidatesHFSBlueprint` in `V`. -/
 noncomputable def candidatesHFSConstruction : PR.Construction V candidatesHFSBlueprint :=
   candidatesHFSConstructionOf candWordHFSDef candWordHFS_defined
 
+/-- Internal HFS sequence of the first `k` reserved candidate words of length `n + 1`. -/
 noncomputable def candidatesHFSIter (n k : V) : V := candidatesHFSConstruction.result ![n] k
+/-- `𝚺ᴬ₁` defining formula of `candidatesHFSIter` (argument order `k, n`). -/
 def candidatesHFSIterDef : S1 3 := candidatesHFSBlueprint.resultDef
 instance candidatesHFSIter_defined :
     𝚺ᴬ₁-Function₂[V] (fun k n => candidatesHFSIter n k) via candidatesHFSIterDef :=
   .mk fun _ => by simp [candidatesHFSIterDef, candidatesHFSConstruction.result_defined_iff]; rfl
+/-- Reordered `𝚺ᴬ₁` defining formula of `candidatesHFSIter` (argument order `n, k`). -/
 def candidatesHFSIterOrderedDef : S1 3 :=
   candidatesHFSIterDef.rew (Rew.subst ![#0, #2, #1])
 instance candidatesHFSIter_ordered_defined :
@@ -988,13 +1032,17 @@ instance candidatesHFSIter_ordered_defined :
 instance candidatesHFSIter_definable : 𝚺ᴬ₁-Function₂[V] candidatesHFSIter :=
   candidatesHFSIter_ordered_defined.to_definable
 
+/-- Internal HFS sequence of the first `M + 1` reserved candidate words of length `n + 1`. -/
 noncomputable def candidatesHFS (n M : V) : V := candidatesHFSIter n (M + 1)
 
+/-- Parameterized `𝚺ᴬ₁` definition builder for `candidatesHFS`. -/
 def candidatesHFSDefOf (IDef : S1 3) : S1 3 := .mkSigma
   “z n M. !IDef z (M + 1) n”
 
+/-- Concrete `𝚺ᴬ₁` definition of `candidatesHFS`. -/
 def candidatesHFSDef : S1 3 := candidatesHFSDefOf candidatesHFSIterDef
 
+/-- Evaluation equivalence for `candidatesHFSDef` in `V`. -/
 @[simp] theorem candidatesHFSDef_eval (z n M : V) :
     candidatesHFSDef.val.Evalb ![z, n, M] ↔ z = candidatesHFS n M := evalOf1 candidatesHFSIter_defined candidatesHFSDefOf fun _ _ => by unfold candidatesHFSDefOf candidatesHFS; eval_sigma
 
@@ -1002,22 +1050,27 @@ instance candidatesHFS_defined : 𝚺ᴬ₁-Function₂[V] candidatesHFS via can
   def2 candidatesHFSDef_eval
 instance candidatesHFS_definable : 𝚺ᴬ₁-Function₂[V] candidatesHFS := candidatesHFS_defined.to_definable
 
+/-- Base case `candidatesHFSIter n 0 = 0`. -/
 @[simp] theorem candidatesHFSIter_zero (n : V) : candidatesHFSIter n 0 = 0 :=
   candidatesHFSConstruction.result_zero ![n]
+/-- Successor step appending `candWordHFS n k` to `candidatesHFSIter n k`. -/
 @[simp] theorem candidatesHFSIter_succ (n k : V) :
     candidatesHFSIter n (k + 1) = candidatesHFSIter n k ⁀' candWordHFS n k :=
   candidatesHFSConstruction.result_succ ![n] k
 
+/-- `candidatesHFSIter n k` is a valid HFS sequence. -/
 theorem candidatesHFSIter_seq (n k : V) : Seq (candidatesHFSIter n k) := by
   sig1_ind k
   case zero => simp [sequence_zero]
   case succ k ih => simpa using ih.seqCons _
 
+/-- Length of `candidatesHFSIter n k` equals `k`. -/
 @[simp] theorem candidatesHFSIter_lh (n k : V) : lh (candidatesHFSIter n k) = k := by
   sig1_ind k
   case zero => simp
   case succ k ih => simp [candidatesHFSIter_seq n k, ih]
 
+/-- Element `j < k` of `candidatesHFSIter n k` equals `candWordHFS n j`. -/
 theorem candidatesHFSIter_znth (n : V) :
     ∀ k j, j < k → znth (candidatesHFSIter n k) j = candWordHFS n j := by
   intro k; pi1_ind k
@@ -1030,13 +1083,17 @@ theorem candidatesHFSIter_znth (n : V) :
     · rw [candidatesHFSIter_succ, znth_append_old hs (hl.symm ▸ hlt)]; exact ih j hlt
     · rw [candidatesHFSIter_succ]; simpa [hl] using znth_append_last hs (candWordHFS n j)
 
+/-- `candidatesHFS n M` is a valid HFS sequence. -/
 theorem candidatesHFS_seq (n M : V) : Seq (candidatesHFS n M) := candidatesHFSIter_seq n (M + 1)
+/-- Length of `candidatesHFS n M` equals `M + 1`. -/
 @[simp] theorem candidatesHFS_lh (n M : V) : lh (candidatesHFS n M) = M + 1 :=
   candidatesHFSIter_lh n (M + 1)
+/-- Element `j < M + 1` of `candidatesHFS n M` equals `candWordHFS n j`. -/
 theorem candidatesHFS_znth (n M : V) {j : V} (hj : j < M + 1) :
     znth (candidatesHFS n M) j = candWordHFS n j :=
   candidatesHFSIter_znth n (M + 1) j hj
 
+/-- `PR.Blueprint 2` scanning a candidate block `blk` for the first word absent from forbidden table `fb`. -/
 def freshChoiceBlueprint : PR.Blueprint 2 where
   zero := .mkSigma “z blk fb. z = 0”
   succ := .mkSigma “u z j blk fb. ∃ c, !znthDef c blk j ∧
@@ -1045,12 +1102,14 @@ def freshChoiceBlueprint : PR.Blueprint 2 where
      (z = 0 ∧ !tableMemDef fb c ∧ u = 0))”
 
 open scoped Classical in
+/-- Step function for `freshChoiceBlueprint`: preserves first found `w + 1`, else checks `¬TableMem fb blk[j]`. -/
 noncomputable def freshChoiceStep (blk fb j z : V) : V :=
   if z ≠ 0 then z
   else if ¬TableMem fb (znth blk j) then znth blk j + 1
   else 0
 
 open scoped Classical in
+/-- `PR.Construction` witnessing `freshChoiceBlueprint` in `V`. -/
 noncomputable def freshChoiceConstruction : PR.Construction V freshChoiceBlueprint where
   zero := fun _ => 0
   succ := fun p j z => freshChoiceStep (p 0) (p 1) j z
@@ -1059,12 +1118,15 @@ noncomputable def freshChoiceConstruction : PR.Construction V freshChoiceBluepri
     simp [freshChoiceBlueprint, freshChoiceStep]
     by_cases hz : v 1 = 0 <;> by_cases ht : TableMem (v 4) (znth (v 3) (v 2)) <;> simp [hz, ht]
 
+/-- Prefix scan result of `freshChoiceConstruction` over the first `k` entries of `blk`. -/
 noncomputable def freshChoiceIter (blk fb k : V) : V :=
   freshChoiceConstruction.result ![blk, fb] k
+/-- `𝚺ᴬ₁` defining formula of `freshChoiceIter` (argument order `k, blk, fb`). -/
 def freshChoiceIterDef : S1 4 := freshChoiceBlueprint.resultDef
 instance freshChoiceIter_defined :
     𝚺ᴬ₁-Function₃[V] (fun k blk fb => freshChoiceIter blk fb k) via freshChoiceIterDef :=
   .mk fun _ => by simp [freshChoiceIterDef, freshChoiceConstruction.result_defined_iff]; rfl
+/-- Reordered `𝚺ᴬ₁` defining formula of `freshChoiceIter` (argument order `blk, fb, k`). -/
 def freshChoiceIterOrderedDef : S1 4 :=
   freshChoiceIterDef.rew (Rew.subst ![#0, #3, #1, #2])
 instance freshChoiceIter_ordered_defined :
@@ -1073,13 +1135,17 @@ instance freshChoiceIter_ordered_defined :
 instance freshChoiceIter_definable : 𝚺ᴬ₁-Function₃[V] freshChoiceIter :=
   freshChoiceIter_ordered_defined.to_definable
 
+/-- Full scan over `blk` returning `w + 1` for the first word `w ∉ fb`, or `0` if none exists. -/
 noncomputable def freshChoiceHFS (blk fb : V) : V := freshChoiceIter blk fb (lh blk)
 
+/-- Parameterized `𝚺ᴬ₁` definition builder for `freshChoiceHFS`. -/
 def freshChoiceHFSDefOf (FCIDef : S1 4) : S1 3 := .mkSigma
   “r blk fb. ∃ lb, !lhDef lb blk ∧ !FCIDef r lb blk fb”
 
+/-- Concrete `𝚺ᴬ₁` definition of `freshChoiceHFS`. -/
 def freshChoiceHFSDef : S1 3 := freshChoiceHFSDefOf freshChoiceIterDef
 
+/-- Evaluation equivalence for `freshChoiceHFSDef` in `V`. -/
 @[simp] theorem freshChoiceHFSDef_eval (r blk fb : V) :
     freshChoiceHFSDef.val.Evalb ![r, blk, fb] ↔ r = freshChoiceHFS blk fb := evalOf1 freshChoiceIter_defined freshChoiceHFSDefOf fun _ _ => by unfold freshChoiceHFSDefOf freshChoiceHFS; eval_sigma; exact ex1_iff
 
@@ -1087,8 +1153,10 @@ instance freshChoiceHFS_defined : 𝚺ᴬ₁-Function₂[V] freshChoiceHFS via f
   def2 freshChoiceHFSDef_eval
 instance freshChoiceHFS_definable : 𝚺ᴬ₁-Function₂[V] freshChoiceHFS := freshChoiceHFS_defined.to_definable
 
+/-- Base case `freshChoiceIter blk fb 0 = 0`. -/
 @[simp] theorem freshChoiceIter_zero (blk fb : V) : freshChoiceIter blk fb 0 = 0 := by
   simp [freshChoiceIter, freshChoiceConstruction]
+/-- Successor step for `freshChoiceIter blk fb (k + 1)`. -/
 @[simp] theorem freshChoiceIter_succ (blk fb k : V) :
     freshChoiceIter blk fb (k + 1) = freshChoiceStep blk fb k (freshChoiceIter blk fb k) := by
   simp [freshChoiceIter, freshChoiceConstruction]
@@ -1121,6 +1189,7 @@ private instance freshChoiceSpecRel_defined :
 private instance freshChoiceSpecRel_definable : 𝚺ᴬ₁-Relation₃[V] FreshChoiceSpecRel :=
   freshChoiceSpecRel_defined.to_definable
 
+/-- Complete specification of `freshChoiceIter blk fb k`: either all entries `< k` are in `fb`, or the least fresh entry is returned `+ 1`. -/
 theorem freshChoiceIter_spec (blk fb : V) :
     ∀ k, (freshChoiceIter blk fb k = 0 ∧ ∀ j < k, TableMem fb (znth blk j)) ∨
       ∃ j < k, freshChoiceIter blk fb k = znth blk j + 1 ∧ ¬TableMem fb (znth blk j) ∧
@@ -1145,6 +1214,7 @@ theorem freshChoiceIter_spec (blk fb : V) :
       have hne : freshChoiceIter blk fb k ≠ 0 := by rw [hzj]; simp
       simp [freshChoiceStep, hne, hzj]
 
+/-- Soundness of `freshChoiceHFS`: returning `w + 1` guarantees `w` is an entry of `blk` not in `fb`. -/
 theorem freshChoiceHFS_sound {blk fb w : V} (h : freshChoiceHFS blk fb = w + 1) :
     ∃ j < lh blk, w = znth blk j ∧ ¬TableMem fb w := by
   rcases freshChoiceIter_spec blk fb (lh blk) with ⟨hz0, _⟩ | ⟨j, hj, hzj, hnm, _⟩
@@ -1153,6 +1223,7 @@ theorem freshChoiceHFS_sound {blk fb w : V} (h : freshChoiceHFS blk fb = w + 1) 
     have hw : znth blk j = w := add_right_cancel h
     exact ⟨j, hj, hw.symm, hw ▸ hnm⟩
 
+/-- Completeness of `freshChoiceHFS`: if any entry `j < lh blk` avoids `fb`, then `freshChoiceHFS blk fb ≠ 0`. -/
 theorem freshChoiceHFS_ne_zero {blk fb j : V} (hj : j < lh blk) (hnm : ¬TableMem fb (znth blk j)) :
     freshChoiceHFS blk fb ≠ 0 := by
   intro hz0
@@ -1160,11 +1231,14 @@ theorem freshChoiceHFS_ne_zero {blk fb j : V} (hj : j < lh blk) (hnm : ¬TableMe
   · exact hnm (hall j hj)
   · rw [freshChoiceHFS, hzj] at hz0; exact zero_ne_add_one _ hz0.symm
 
+/-- Sequence membership predicate `∃ i < lh s, znth s i = x`. -/
 def SeqHas (s x : V) : Prop := ∃ i < lh s, znth s i = x
 
+/-- Bounded `𝚺ᴬ₀` defining formula for `SeqHas`. -/
 def seqHasDef : 𝚺ᴬ₀.Semisentence 2 := .mkSigma
   “s x. ∃ l <⁺ 2 * s, !lhDef l s ∧ ∃ i < l, !znthDef x s i”
 
+/-- Evaluation equivalence for `seqHasDef` in `V`. -/
 @[simp] theorem seqHasDef_eval (s x : V) :
     seqHasDef.val.Evalb ![s, x] ↔ SeqHas s x := by
   simp [seqHasDef, SeqHas, lh_bound, eq_comm]
@@ -1172,44 +1246,54 @@ def seqHasDef : 𝚺ᴬ₀.Semisentence 2 := .mkSigma
 instance seqHas_defined : 𝚺ᴬ₀-Relation[V] SeqHas via seqHasDef := defR2_0 seqHasDef_eval
 instance seqHas_definable : 𝚺ᴬ₀-Relation[V] SeqHas := seqHas_defined.to_definable
 
+/-- Extend `ins` with the fresh word chosen by `freshChoiceHFS blk fb` (if any). -/
 noncomputable def nextInsHFS (ins blk fb : V) : V :=
   let fc := freshChoiceHFS blk fb
   if fc = 0 then ins else ins ⁀' (fc - 1)
 
+/-- Parameterized `𝚺ᴬ₁` definition builder for `nextInsHFS`. -/
 def nextInsHFSDefOf (FCDef : S1 3) : S1 4 := .mkSigma
   “u ins blk fb. ∃ fc fcm ins1,
     !FCDef fc blk fb ∧ !subDef fcm fc 1 ∧ !seqConsDef ins1 ins fcm ∧
     ((fc = 0 ∧ u = ins) ∨ (fc ≠ 0 ∧ u = ins1))”
 
+/-- Concrete `𝚺ᴬ₁` definition of `nextInsHFS`. -/
 def nextInsHFSDef : S1 4 := nextInsHFSDefOf freshChoiceHFSDef
 
+/-- Evaluation equivalence for `nextInsHFSDef` in `V`. -/
 @[simp] theorem nextInsHFSDef_eval (u ins blk fb : V) :
     nextInsHFSDef.val.Evalb ![u, ins, blk, fb] ↔ u = nextInsHFS ins blk fb := evalOf1 freshChoiceHFS_defined nextInsHFSDefOf fun _ _ => by unfold nextInsHFSDefOf nextInsHFS; dsimp only; eval_sigma; ex_ite_iff
 
 instance nextInsHFS_defined : 𝚺ᴬ₁-Function₃[V] nextInsHFS via nextInsHFSDef :=
   def3 nextInsHFSDef_eval
 
+/-- Pair the candidate block `candidatesHFS n M` with the extended forbidden table `appendSeq frz qs`. -/
 noncomputable def buildBlkFb (frz qs nM : V) : V :=
   ⟪candidatesHFS (π₁ nM) (π₂ nM), appendSeq frz qs⟫
 
+/-- Parameterized `𝚺ᴬ₁` definition builder for `buildBlkFb`. -/
 def buildBlkFbDefOf (CandDef AppDef : S1 3) : S1 4 := .mkSigma
   “bf frz qs nM. ∃ n M blk fb,
     !pi₁Def n nM ∧ !pi₂Def M nM ∧ !CandDef blk n M ∧
     !AppDef fb frz qs ∧ !pairDef bf blk fb”
 
+/-- Concrete `𝚺ᴬ₁` definition of `buildBlkFb`. -/
 def buildBlkFbDef : S1 4 := buildBlkFbDefOf candidatesHFSDef appendSeqDef
 
+/-- Evaluation equivalence for `buildBlkFbDef` in `V`. -/
 @[simp] theorem buildBlkFbDef_eval (bf frz qs nM : V) :
     buildBlkFbDef.val.Evalb ![bf, frz, qs, nM] ↔ bf = buildBlkFb frz qs nM := evalOf2 candidatesHFS_defined appendSeq_defined buildBlkFbDefOf fun _ _ _ _ => by unfold buildBlkFbDefOf buildBlkFb; eval_sigma; ex_eq_iff
 
 instance buildBlkFb_defined : 𝚺ᴬ₁-Function₃[V] buildBlkFb via buildBlkFbDef :=
   def3 buildBlkFbDef_eval
 
+/-- Compute updated `(ins', frz')` upon firing: freeze `blk`, and insert a fresh candidate iff the machine rejected (`ev = 1`). -/
 noncomputable def firePair (ins bf ev : V) : V :=
   let frz' := appendSeq (π₂ bf) (π₁ bf)
   let ins1 := nextInsHFS ins (π₁ bf) (π₂ bf)
   if ev = 1 then ⟪ins1, frz'⟫ else ⟪ins, frz'⟫
 
+/-- Parameterized `𝚺ᴬ₁` definition builder for `firePair`. -/
 def firePairDefOf (AppDef : S1 3) (NIDef : S1 4) :
     S1 4 := .mkSigma
   “ifz ins bf ev. ∃ blk fb frz' ins1,
@@ -1217,37 +1301,45 @@ def firePairDefOf (AppDef : S1 3) (NIDef : S1 4) :
     !AppDef frz' fb blk ∧ !NIDef ins1 ins blk fb ∧
     ((ev = 1 ∧ !pairDef ifz ins1 frz') ∨ (ev ≠ 1 ∧ !pairDef ifz ins frz'))”
 
+/-- Concrete `𝚺ᴬ₁` definition of `firePair`. -/
 def firePairDef : S1 4 := firePairDefOf appendSeqDef nextInsHFSDef
 
+/-- Evaluation equivalence for `firePairDef` in `V`. -/
 @[simp] theorem firePairDef_eval (ifz ins bf ev : V) :
     firePairDef.val.Evalb ![ifz, ins, bf, ev] ↔ ifz = firePair ins bf ev := evalOf2 appendSeq_defined nextInsHFS_defined firePairDefOf fun _ _ _ _ => by unfold firePairDefOf firePair; dsimp only; eval_sigma; ex_ite_iff
 
 instance firePair_defined : 𝚺ᴬ₁-Function₃[V] firePair via firePairDef :=
   def3 firePairDef_eval
 
+/-- Unpack `(nM, run)` and apply `buildBlkFb` + `firePair` to `(ins, frz)`. -/
 noncomputable def fireInsFrz (ins frz nM_run : V) : V :=
   let rq := π₂ nM_run
   firePair ins (buildBlkFb frz (π₂ rq) (π₁ nM_run)) (π₁ rq)
 
+/-- Parameterized `𝚺ᴬ₁` definition builder for `fireInsFrz`. -/
 def fireInsFrzDefOf (BBFDef FPDef : S1 4) : S1 4 := .mkSigma
   “ifz ins frz nM_run. ∃ nM rq ev qs bf,
     !pi₁Def nM nM_run ∧ !pi₂Def rq nM_run ∧ !pi₁Def ev rq ∧ !pi₂Def qs rq ∧
     !BBFDef bf frz qs nM ∧ !FPDef ifz ins bf ev”
 
+/-- Concrete `𝚺ᴬ₁` definition of `fireInsFrz`. -/
 def fireInsFrzDef : S1 4 := fireInsFrzDefOf buildBlkFbDef firePairDef
 
+/-- Evaluation equivalence for `fireInsFrzDef` in `V`. -/
 @[simp] theorem fireInsFrzDef_eval (ifz ins frz nM_run : V) :
     fireInsFrzDef.val.Evalb ![ifz, ins, frz, nM_run] ↔ ifz = fireInsFrz ins frz nM_run := evalOf2 buildBlkFb_defined firePair_defined fireInsFrzDefOf fun _ _ _ _ => by unfold fireInsFrzDefOf fireInsFrz; dsimp only; eval_sigma; ex_eq_iff
 
 instance fireInsFrz_defined : 𝚺ᴬ₁-Function₃[V] fireInsFrz via fireInsFrzDef :=
   def3 fireInsFrzDef_eval
 
+/-- Compute stage parameters `⟪e, ⟪m, ⟪m + 1, fuel + lf⟫⟫⟫` from `(p, s, st)`. -/
 noncomputable def prepStage (p s st : V) : V :=
   let lf := lh (π₁ (π₂ st))
   let m := p + s + lf + 2
   let fuel := Exp.exp m
   ⟪s % p, ⟪m, ⟪m + 1, lf + fuel⟫⟫⟫
 
+/-- `𝚺ᴬ₁` defining formula for `prepStage`. -/
 def prepStageDef : S1 4 := .mkSigma
   “pr p s st. ∃ fm frz lf e m,
     !pi₂Def fm st ∧ !pi₁Def frz fm ∧ !lhDef lf frz ∧ !remDef e s p ∧
@@ -1255,6 +1347,7 @@ def prepStageDef : S1 4 := .mkSigma
     ∃ fuel nM mp, !expDef fuel m ∧
     !pairDef nM (m + 1) (lf + fuel) ∧ !pairDef mp m nM ∧ !pairDef pr e mp”
 
+/-- Evaluation equivalence for `prepStageDef` in `V`. -/
 @[simp] theorem prepStageDef_eval (pr p s st : V) :
     prepStageDef.val.Evalb ![pr, p, s, st] ↔ pr = prepStage p s st := by
   unfold prepStageDef prepStage; dsimp only; eval_sigma
@@ -1265,14 +1358,17 @@ instance prepStage_defined : 𝚺ᴬ₁-Function₃[V] prepStage via prepStageDe
   def3 prepStageDef_eval
 
 open scoped Classical in
+/-- Return `1` when the current stage should be skipped (`p = 0`, `e` already marked, or machine timed out `ev = 0`), else `0`. -/
 noncomputable def skipStageFlag (p mrk e_ev : V) : V :=
   if p = 0 ∨ SeqHas mrk (π₁ e_ev) ∨ π₂ e_ev = 0 then 1 else 0
 
+/-- `𝚺ᴬ₁` defining formula for `skipStageFlag`. -/
 def skipStageFlagDef : S1 4 := .mkSigma
   “fl p mrk e_ev. ∃ e ev, !pi₁Def e e_ev ∧ !pi₂Def ev e_ev ∧
     (((p = 0 ∨ !seqHasDef mrk e ∨ ev = 0) ∧ fl = 1) ∨
      (p ≠ 0 ∧ ¬!seqHasDef mrk e ∧ ev ≠ 0 ∧ fl = 0))”
 
+/-- Evaluation equivalence for `skipStageFlagDef` in `V`. -/
 @[simp] theorem skipStageFlagDef_eval (fl p mrk e_ev : V) :
     skipStageFlagDef.val.Evalb ![fl, p, mrk, e_ev] ↔ fl = skipStageFlag p mrk e_ev := by
   classical
@@ -1285,14 +1381,17 @@ def skipStageFlagDef : S1 4 := .mkSigma
 instance skipStageFlag_defined : 𝚺ᴬ₁-Function₃[V] skipStageFlag via skipStageFlagDef :=
   def3 skipStageFlagDef_eval
 
+/-- Pack updated `(ins', frz')` with `mrk ⁀' e` into a 3-component coded stage state. -/
 noncomputable def packFired (ifz mrk e : V) : V :=
   ⟪π₁ ifz, ⟪π₂ ifz, mrk ⁀' e⟫⟫
 
+/-- `𝚺ᴬ₁` defining formula for `packFired`. -/
 def packFiredDef : S1 4 := .mkSigma
   “u ifz mrk e. ∃ ins' frz' mrk' fm',
     !pi₁Def ins' ifz ∧ !pi₂Def frz' ifz ∧
     !seqConsDef mrk' mrk e ∧ !pairDef fm' frz' mrk' ∧ !pairDef u ins' fm'”
 
+/-- Evaluation equivalence for `packFiredDef` in `V`. -/
 @[simp] theorem packFiredDef_eval (u ifz mrk e : V) :
     packFiredDef.val.Evalb ![u, ifz, mrk, e] ↔ u = packFired ifz mrk e := by
   unfold packFiredDef packFired; eval_sigma; ex_eq_iff
@@ -1300,27 +1399,34 @@ def packFiredDef : S1 4 := .mkSigma
 instance packFired_defined : 𝚺ᴬ₁-Function₃[V] packFired via packFiredDef :=
   def3 packFiredDef_eval
 
+/-- Apply `fireInsFrz` to the `(ins, frz)` projections of `st`. -/
 noncomputable def runFireOnSt (st nM run : V) : V :=
   fireInsFrz (π₁ st) (π₁ (π₂ st)) ⟪nM, run⟫
 
+/-- Parameterized `𝚺ᴬ₁` definition builder for `runFireOnSt`. -/
 def runFireOnStDefOf (FIFDef : S1 4) : S1 4 := .mkSigma
   “ifz st nM run. ∃ ins fm frz nM_run,
     !pi₁Def ins st ∧ !pi₂Def fm st ∧ !pi₁Def frz fm ∧
     !pairDef nM_run nM run ∧ !FIFDef ifz ins frz nM_run”
 
+/-- Concrete `𝚺ᴬ₁` definition of `runFireOnSt`. -/
 def runFireOnStDef : S1 4 := runFireOnStDefOf fireInsFrzDef
 
+/-- Evaluation equivalence for `runFireOnStDef` in `V`. -/
 @[simp] theorem runFireOnStDef_eval (ifz st nM run : V) :
     runFireOnStDef.val.Evalb ![ifz, st, nM, run] ↔ ifz = runFireOnSt st nM run := evalOf1 fireInsFrz_defined runFireOnStDefOf fun _ _ => by unfold runFireOnStDefOf runFireOnSt; eval_sigma; ex_eq_iff
 
 instance runFireOnSt_defined : 𝚺ᴬ₁-Function₃[V] runFireOnSt via runFireOnStDef :=
   def3 runFireOnStDef_eval
 
+/-- Extract the `(n, M)` pair from a prepared stage bundle `prep`. -/
 noncomputable def prepNMPair (prep : V) : V := π₂ (π₂ prep)
 
+/-- `𝚺ᴬ₁` defining formula for `prepNMPair`. -/
 def prepNMPairDef : S1 2 := .mkSigma
   “nM prep. ∃ mp, !pi₂Def mp prep ∧ !pi₂Def nM mp”
 
+/-- Evaluation equivalence for `prepNMPairDef` in `V`. -/
 @[simp] theorem prepNMPairDef_eval (nM prep : V) :
     prepNMPairDef.val.Evalb ![nM, prep] ↔ nM = prepNMPair prep := by
   simp [prepNMPairDef, prepNMPair]
@@ -1328,11 +1434,14 @@ def prepNMPairDef : S1 2 := .mkSigma
 instance prepNMPair_defined : 𝚺ᴬ₁-Function₁[V] prepNMPair via prepNMPairDef :=
   def1 prepNMPairDef_eval
 
+/-- Extract the `marked` sequence from a coded stage state `st`. -/
 noncomputable def stMrk (st : V) : V := π₂ (π₂ st)
 
+/-- `𝚺ᴬ₁` defining formula for `stMrk`. -/
 def stMrkDef : S1 2 := .mkSigma
   “mrk st. ∃ fm, !pi₂Def fm st ∧ !pi₂Def mrk fm”
 
+/-- Evaluation equivalence for `stMrkDef` in `V`. -/
 @[simp] theorem stMrkDef_eval (mrk st : V) :
     stMrkDef.val.Evalb ![mrk, st] ↔ mrk = stMrk st := by
   simp [stMrkDef, stMrk]
@@ -1340,34 +1449,41 @@ def stMrkDef : S1 2 := .mkSigma
 instance stMrk_defined : 𝚺ᴬ₁-Function₁[V] stMrk via stMrkDef :=
   def1 stMrkDef_eval
 
+/-- Construct the new stage state when a stage fires. -/
 noncomputable def firedState (st pr_run : V) : V :=
   let prep := π₁ pr_run
   let run := π₂ pr_run
   let ifz := runFireOnSt st (prepNMPair prep) run
   packFired ifz (stMrk st) (π₁ prep)
 
+/-- Parameterized `𝚺ᴬ₁` definition builder for `firedState`. -/
 def firedStateDefOf (RFDef : S1 4) : S1 3 := .mkSigma
   “u st pr_run. ∃ prep run nM ifz e mrk,
     !pi₁Def prep pr_run ∧ !pi₂Def run pr_run ∧ !prepNMPairDef nM prep ∧
     !RFDef ifz st nM run ∧ !pi₁Def e prep ∧ !stMrkDef mrk st ∧
     !packFiredDef u ifz mrk e”
 
+/-- Concrete `𝚺ᴬ₁` definition of `firedState`. -/
 def firedStateDef : S1 3 := firedStateDefOf runFireOnStDef
 
+/-- Evaluation equivalence for `firedStateDef` in `V`. -/
 @[simp] theorem firedStateDef_eval (u st pr_run : V) :
     firedStateDef.val.Evalb ![u, st, pr_run] ↔ u = firedState st pr_run := evalOf1 runFireOnSt_defined firedStateDefOf fun _ _ => by unfold firedStateDefOf firedState; dsimp only; eval_sigma; ex_eq_iff
 
 instance firedState_defined : 𝚺ᴬ₁-Function₂[V] firedState via firedStateDef :=
   def2 firedStateDef_eval
 
+/-- Extract `(e, ev)` from `(prep, run)`. -/
 noncomputable def prRunEEv (pr_run : V) : V :=
   ⟪π₁ (π₁ pr_run), π₁ (π₂ pr_run)⟫
 
+/-- `𝚺ᴬ₁` defining formula for `prRunEEv`. -/
 def prRunEEvDef : S1 2 := .mkSigma
   “e_ev pr_run. ∃ prep run e ev,
     !pi₁Def prep pr_run ∧ !pi₂Def run pr_run ∧
     !pi₁Def e prep ∧ !pi₁Def ev run ∧ !pairDef e_ev e ev”
 
+/-- Evaluation equivalence for `prRunEEvDef` in `V`. -/
 @[simp] theorem prRunEEvDef_eval (e_ev pr_run : V) :
     prRunEEvDef.val.Evalb ![e_ev, pr_run] ↔ e_ev = prRunEEv pr_run := by
   unfold prRunEEvDef prRunEEv; eval_sigma; ex_eq_iff
@@ -1376,18 +1492,22 @@ instance prRunEEv_defined : 𝚺ᴬ₁-Function₁[V] prRunEEv via prRunEEvDef :
   def1 prRunEEvDef_eval
 
 open scoped Classical in
+/-- Apply one stage transition: leave `st` unchanged if `skipStageFlag = 1`, else return `firedState st pr_run`. -/
 noncomputable def applyStage (p st pr_run : V) : V :=
   if skipStageFlag p (stMrk st) (prRunEEv pr_run) = 1 then st
   else firedState st pr_run
 
+/-- Parameterized `𝚺ᴬ₁` definition builder for `applyStage`. -/
 def applyStageDefOf (FSDef : S1 3) : S1 4 := .mkSigma
   “u p st pr_run. ∃ mrk e_ev fl,
     !stMrkDef mrk st ∧ !prRunEEvDef e_ev pr_run ∧
     !skipStageFlagDef fl p mrk e_ev ∧
     ((fl = 1 ∧ u = st) ∨ (fl ≠ 1 ∧ !FSDef u st pr_run))”
 
+/-- Concrete `𝚺ᴬ₁` definition of `applyStage`. -/
 def applyStageDef : S1 4 := applyStageDefOf firedStateDef
 
+/-- Evaluation equivalence for `applyStageDef` in `V`. -/
 @[simp] theorem applyStageDef_eval (u p st pr_run : V) :
     applyStageDef.val.Evalb ![u, p, st, pr_run] ↔ u = applyStage p st pr_run := by
   classical
@@ -1400,6 +1520,7 @@ end Helpers
 
 section AbstractStageBlueprint
 
+/-- Parameterized `𝚺ᴬ₁` definition builder for `stageRun` (evaluating program `e` on `testCircuitHFS (m + 1)` with fuel `2^m`). -/
 def stageRunDefOf (TCDef : S1 2) (EvDef TrDef : S1 5) :
     S1 4 := .mkSigma
   “run ins e m. ∃ fuel xs ev qs,
@@ -1408,9 +1529,11 @@ def stageRunDefOf (TCDef : S1 2) (EvDef TrDef : S1 5) :
     !TrDef qs ins e xs fuel ∧
     !pairDef run ev qs”
 
+/-- Concrete `𝚺ᴬ₁` definition of `stageRun` parameterized by oracle evaluator `FBValDef`. -/
 def stageRunDef (FBValDef : S1 3) : S1 4 :=
   stageRunDefOf testCircuitHFSDef (evalOracleDef FBValDef) (transcriptOracleDef FBValDef)
 
+/-- Parameterized `PR.Blueprint 1` iterating the stage recurrence from initial state `⟪0, ⟪0, 0⟫⟫`. -/
 def stageStateBlueprintOf (RunDef AppStDef : S1 4) : PR.Blueprint 1 where
   zero := .mkSigma “z p. ∃ fm, !pairDef fm 0 0 ∧ !pairDef z 0 fm”
   succ := .mkSigma “u st s p. ∃ ins prep e mp m run pr_run,
@@ -1419,15 +1542,18 @@ def stageStateBlueprintOf (RunDef AppStDef : S1 4) : PR.Blueprint 1 where
     !RunDef run ins e m ∧ !pairDef pr_run prep run ∧
     !AppStDef u p st pr_run”
 
+/-- Concrete `PR.Blueprint 1` for the stage recurrence over oracle evaluator `FBValDef`. -/
 def stageStateBlueprint (FBValDef : S1 3) : PR.Blueprint 1 :=
   stageStateBlueprintOf (stageRunDef FBValDef) applyStageDef
 
+/-- Parameterized `𝚺ᴬ₁` definition core evaluating `FBValDef` at stage `wlen q + 1`. -/
 def familyValDefCore (LenDef : 𝚺ᴬ₀.Semisentence 2) (StResDef FBValDef : S1 3) :
     S1 3 := .mkSigma
   “b p q. ∃ l st ins, !LenDef l q ∧
     !StResDef st (l + 1) p ∧
     !pi₁Def ins st ∧ !FBValDef b ins q”
 
+/-- Concrete `𝚺ᴬ₁` oracle-family formula built from `FBValDef`. -/
 def familyValDefOf (FBValDef : S1 3) : S1 3 :=
   familyValDefCore WordNormalization.lengthDef (stageStateBlueprint FBValDef).resultDef FBValDef
 
@@ -1437,6 +1563,7 @@ variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 section WithFB1
 variable (FBVal : V → V → V) {FBValDef : S1 3} (hFB : 𝚺ᴬ₁-Function₂[V] FBVal via FBValDef)
 
+/-- Internal stage execution returning `⟪evalOracle, transcriptOracle⟫` for `(ins, e, m)` with fuel `2^m`. -/
 noncomputable def stageRun (ins e m : V) : V :=
   let fuel := Exp.exp m
   let xs := testCircuitHFS (m + 1)
@@ -1446,6 +1573,7 @@ private theorem fun_eq_vec_five {α : Type*} (v : Fin 5 → α) :
     v = ![v 0, v 1, v 2, v 3, v 4] :=
   funext fun | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl | ⟨2, _⟩ => rfl | ⟨3, _⟩ => rfl | ⟨4, _⟩ => rfl
 
+/-- Evaluation equivalence for `stageRunDef` in `V`. -/
 @[simp] theorem stageRunDef_eval (run ins e m : V) :
     (stageRunDef FBValDef).val.Evalb ![run, ins, e, m] ↔ run = stageRun FBVal hFB ins e m := by
   have hev := evalOracle_defined FBVal hFB
@@ -1456,12 +1584,14 @@ private theorem fun_eq_vec_five {α : Type*} (v : Fin 5 → α) :
   exact evalOf3 testCircuitHFS_defined hev htr stageRunDefOf fun _ _ _ _ _ _ => by unfold stageRunDefOf stageRun; dsimp only; eval_sigma; ex_eq_iff
 
 open scoped Classical in
+/-- Internal single-stage state transition function `stepStateVal`. -/
 noncomputable def stepStateVal (p s st : V) : V :=
   let prep := prepStage p s st
   let run := stageRun FBVal hFB (π₁ st) (π₁ prep) (π₁ (π₂ prep))
   applyStage p st ⟪prep, run⟫
 
 open scoped Classical in
+/-- Expanded branching equation for `stepStateVal` matching `stepCoded`. -/
 theorem stepStateVal_eq (p s st : V) :
     stepStateVal FBVal hFB p s st =
       if p = 0 then st
@@ -1495,6 +1625,7 @@ theorem stepStateVal_eq (p s st : V) :
     split_ifs <;> simp [stMrk]
 
 open scoped Classical in
+/-- Parameterized `PR.Construction` witnessing `stageStateBlueprintOf` in `V`. -/
 noncomputable def stageStateConstructionOf
     (RunDef AppStDef : S1 4)
     (hRun : 𝚺ᴬ₁-Function₃[V] (stageRun FBVal hFB) via RunDef)
@@ -1509,6 +1640,7 @@ noncomputable def stageStateConstructionOf
 end WithFB1
 
 open scoped Classical in
+/-- Concrete `PR.Construction` witnessing `stageStateBlueprint FBValDef` in `V`. -/
 noncomputable def stageStateConstruction (FBVal : V → V → V) (FBValDef : S1 3)
     (hFB : 𝚺ᴬ₁-Function₂[V] FBVal via FBValDef) :
     PR.Construction V (stageStateBlueprint FBValDef) :=
@@ -1519,9 +1651,11 @@ noncomputable def stageStateConstruction (FBVal : V → V → V) (FBValDef : S1 
 section WithFB2
 variable (FBVal : V → V → V) {FBValDef : S1 3} (hFB : 𝚺ᴬ₁-Function₂[V] FBVal via FBValDef)
 
+/-- Internal stage state after `s` steps at parameter `p` (abstract over `FBVal`). -/
 noncomputable def stageStateOf (p s : V) : V :=
   (stageStateConstruction FBVal FBValDef hFB).result ![p] s
 
+/-- Internal oracle membership bit `familyValOf p q` evaluated at stage `wlen q + 1`. -/
 noncomputable def familyValOf (p q : V) : V :=
   FBVal (π₁ (stageStateOf FBVal hFB p (wlen q + 1))) q
 
@@ -1532,9 +1666,11 @@ private theorem stageStateOf_defined :
     simp [stageStateOf, (stageStateConstruction FBVal FBValDef hFB).result_defined_iff,
       Matrix.constant_eq_singleton]
 
+/-- Evaluation equivalence for `familyValDefOf FBValDef` in `V`. -/
 theorem familyValDefOf_eval (b p q : V) :
     (familyValDefOf FBValDef).val.Evalb ![b, p, q] ↔ b = familyValOf FBVal hFB p q := evalOf2 WordNormalization.length_defined (stageStateOf_defined FBVal hFB) (fun L S => familyValDefCore L S FBValDef) fun _ _ _ _ => by unfold familyValDefCore familyValOf; eval_sigma; ex_eq_iff
 
+/-- `𝚺ᴬ₁`-definability of `familyValOf FBVal hFB` via `familyValDefOf FBValDef`. -/
 theorem familyValOf_defined :
     𝚺ᴬ₁-Function₂[V] (familyValOf FBVal hFB) via (familyValDefOf FBValDef) :=
   .mk fun v => by rw [Matrix.fun_eq_vec_three v]; exact familyValDefOf_eval FBVal hFB _ _ _
@@ -1545,10 +1681,12 @@ instance stageStateOf_step_definable (p : V) :
     ![#0, #1, &p]).of_iff fun _ => by
       simp [stageStateOf, Matrix.constant_eq_singleton]
 
+/-- Base case `stageStateOf p 0 = ⟪0, ⟪0, 0⟫⟫`. -/
 @[simp] theorem stageStateOf_zero (p : V) :
     stageStateOf FBVal hFB p 0 = ⟪0, ⟪0, 0⟫⟫ :=
   (stageStateConstruction FBVal FBValDef hFB).result_zero ![p]
 
+/-- Recurrence step `stageStateOf p (s + 1) = stepStateVal p s (stageStateOf p s)`. -/
 @[simp] theorem stageStateOf_succ (p s : V) :
     stageStateOf FBVal hFB p (s + 1) = stepStateVal FBVal hFB p s (stageStateOf FBVal hFB p s) :=
   (stageStateConstruction FBVal FBValDef hFB).result_succ ![p] s
@@ -1557,6 +1695,7 @@ end WithFB2
 
 /-! ### Structural Invariants & Prefix Agreement in `𝗜𝚺₁` -/
 
+/-- Transcript invariant: `transcriptOracle` is a sequence of length `≤ t` whose entries match the queries of `execOracle`. -/
 theorem execOracle_transcript_props (OVal : V → V → V) {OValDef : S1 3}
     (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef) (param e x t : V) :
     Seq (transcriptOracle OVal hO param e x t) ∧
@@ -1651,12 +1790,14 @@ private instance stageInv_definable : 𝚺ᴬ₀-Relation[V] StageInv := stageIn
 section WithFB3
 variable (FBVal : V → V → V) {FBValDef : S1 3} (hFB : 𝚺ᴬ₁-Function₂[V] FBVal via FBValDef)
 
+/-- At `p = 0`, `stageStateOf 0 s` stays identically `⟪0, ⟪0, 0⟫⟫` for all `s`. -/
 theorem stageStateOf_zero_of_zero (s : V) :
     stageStateOf FBVal hFB 0 s = ⟪0, ⟪0, 0⟫⟫ := by
   sig1_ind s
   case zero => simp
   case succ s ih => rw [stageStateOf_succ, ih, stepStateVal_eq]; simp
 
+/-- Global stage invariant `StageInv` preserved at every stage `s` in `V`. -/
 theorem stageStateOf_inv (p s : V) :
     StageInv (stageStateOf FBVal hFB p s) p := by
   classical
@@ -1718,6 +1859,7 @@ theorem stageStateOf_inv (p s : V) :
           (fun h => (znth_append_old hres.1 h _).symm ▸ ⟨(hins_len i h).1, le_trans (hins_len i h).2 hlf_old⟩)
           fun h => h ▸ (znth_append_last hres.1 _).symm ▸ ⟨hp_lt_cw, hcw_l ▸ hn1_le_frz'⟩, hmrk'_lt, hmrk'_nd⟩
 
+/-- At each stage `s`, `inserted` either stays unchanged or extends by one reserved word of length `> s + p + 3`. -/
 theorem stepStateVal_ins_cases (p s : V) :
     let st := stageStateOf FBVal hFB p s
     let st' := stageStateOf FBVal hFB p (s + 1)
@@ -1752,6 +1894,7 @@ theorem stepStateVal_ins_cases (p s : V) :
       congr 2; dsimp only [m]; oring
   · simp [hev1]
 
+/-- Short-word stability: `TableMem ins q` is invariant after stage `s` for every word with `wlen q ≤ s + p + 3`. -/
 theorem tableMem_stageStateOf_preserve_of_short {p s q : V}
     (hq : wlen q ≤ s + p + 3) (d : V) :
     TableMem (π₁ (stageStateOf FBVal hFB p (s + d))) q ↔
@@ -1783,10 +1926,13 @@ end AbstractStageBlueprint
 
 /-! ### Concrete Instantiation at `finiteBstarValDef` (`O(1)` Elaboration) -/
 
+/-- Concrete `𝚺ᴬ₁` value formula `allClockFamilyValDef` instantiated at `finiteBstarValDef`. -/
 def allClockFamilyValDef : S1 3 := familyValDefOf finiteBstarValDef
 
+/-- Concrete binary arithmetic predicate `allClockFamilyDef p q` asserting `allClockFamilyVal p q = 1`. -/
 def allClockFamilyDef : ArithmeticSemisentence 2 := “p q. !allClockFamilyValDef.val 1 p q”
 
+/-- Unary arithmetic predicate specializing `allClockFamilyDef` to standard numeral `p : Nat`. -/
 def allClockFamilyAt (p : Nat) : ArithmeticSemisentence 1 := “q. !allClockFamilyDef ↑p q”
 
 section ConcreteModel
@@ -1801,13 +1947,16 @@ private theorem eval_subst_nat_one (F : ArithmeticSemisentence 2) (p : Nat) (q :
     (“q. !F ↑p q” : ArithmeticSemisentence 1).Evalb ![q] ↔ F.Evalb ![(p : V), q] := by
   simp [Semiformula.eval_substs, numeral_eq_natCast, Matrix.fun_eq_vec_two]
 
+/-- Concrete internal stage state `stageState p s` instantiated at `finiteBstarVal`. -/
 noncomputable def stageState (p s : V) : V :=
   stageStateOf finiteBstarVal finiteBstarVal_defined p s
 private theorem ss_succ (p s : V) : stageState p (s + 1) = stepStateVal _ finiteBstarVal_defined p s (stageState p s) := stageStateOf_succ _ _ p s
 
+/-- Concrete internal oracle bit `allClockFamilyVal p q` instantiated at `finiteBstarVal`. -/
 noncomputable def allClockFamilyVal (p q : V) : V :=
   familyValOf finiteBstarVal finiteBstarVal_defined p q
 
+/-- Evaluation equivalence for `allClockFamilyValDef` in `V`. -/
 @[simp] theorem allClockFamilyValDef_eval (b p q : V) :
     allClockFamilyValDef.val.Evalb ![b, p, q] ↔ b = allClockFamilyVal p q :=
   familyValDefOf_eval finiteBstarVal finiteBstarVal_defined b p q
@@ -1819,18 +1968,22 @@ instance allClockFamilyVal_defined :
 instance allClockFamilyVal_definable : 𝚺ᴬ₁-Function₂[V] allClockFamilyVal :=
   allClockFamilyVal_defined.to_definable
 
+/-- `allClockFamilyVal p q` is Boolean-valued (`< 2`). -/
 theorem allClockFamilyVal_lt_two (p q : V) : allClockFamilyVal p q < 2 :=
   finiteBstarVal_lt_two _ q
 
+/-- Semantic evaluation of `allClockFamilyDef` in `V`. -/
 @[simp] theorem allClockFamilyDef_eval (p q : V) :
     allClockFamilyDef.Evalb ![p, q] ↔ allClockFamilyVal p q = 1 :=
   (eval_subst_one_two allClockFamilyValDef.val p q).trans
     ((allClockFamilyValDef_eval 1 p q).trans eq_comm)
 
+/-- Semantic evaluation of `allClockFamilyAt p` in `V`. -/
 @[simp] theorem allClockFamilyAt_eval (p : Nat) (q : V) :
     (allClockFamilyAt p).Evalb ![q] ↔ allClockFamilyVal (p : V) q = 1 :=
   (eval_subst_nat_one allClockFamilyDef p q).trans (allClockFamilyDef_eval (p : V) q)
 
+/-- `allClockFamilyVal p` is invariant under word normalization `norm q`. -/
 @[simp] theorem allClockFamilyVal_norm (p q : V) :
     allClockFamilyVal p (norm q) = allClockFamilyVal p q := by
   have hl : wlen (norm q) = wlen q := by
@@ -1838,14 +1991,17 @@ theorem allClockFamilyVal_lt_two (p q : V) : allClockFamilyVal p q < 2 :=
   unfold allClockFamilyVal familyValOf
   rw [hl, finiteBstarVal_norm]
 
+/-- `allClockFamilyDef` is invariant under word normalization `norm q`. -/
 @[simp] theorem allClockFamilyDef_norm (p q : V) :
     allClockFamilyDef.Evalb ![p, norm q] ↔ allClockFamilyDef.Evalb ![p, q] := by
   rw [allClockFamilyDef_eval, allClockFamilyDef_eval, allClockFamilyVal_norm]
 
 private abbrev ssInv (p s : V) := stageStateOf_inv finiteBstarVal finiteBstarVal_defined p s
 
+/-- The `inserted` table of `stageState p s` is always a `ReservedTable`. -/
 theorem stageState_reserved (p s : V) : ReservedTable (π₁ (stageState p s)) := (ssInv p s).1
 
+/-- `allClockFamilyVal p q` agrees with `finiteBstarVal` at any stage `t ≥ wlen q + 1`. -/
 theorem allClockFamilyVal_eq_at_later {p q t : V}
     (ht : wlen q + 1 ≤ t) :
     allClockFamilyVal p q = finiteBstarVal (π₁ (stageState p t)) q := by
@@ -1865,6 +2021,7 @@ theorem allClockFamilyVal_eq_at_later {p q t : V}
   dsimp only [finiteBstarVal]
   rw [propext htm]
 
+/-- At `p = 0`, `allClockFamilyVal 0 q = bstarVal1 q` in `V`. -/
 @[simp] theorem allClockFamilyVal_zero_param (q : V) :
     allClockFamilyVal 0 q = bstarVal1 q := by
   classical
@@ -1878,6 +2035,7 @@ theorem allClockFamilyVal_eq_at_later {p q t : V}
   · simp [h0, hnm]
   · simp [h1, hnm]
 
+/-- Internal prefix preservation: for `wlen q ≤ p`, `allClockFamilyVal p q = bstarVal1 q`. -/
 theorem allClockFamilyVal_prefix {p q : V} (hq : wlen q ≤ p) :
     allClockFamilyVal p q = bstarVal1 q := by
   classical
@@ -1895,6 +2053,7 @@ theorem allClockFamilyVal_prefix {p q : V} (hq : wlen q ≤ p) :
   · so [h0, zero_ne_one, hnm, or_self, ↓reduceIte]
   · so [h1, true_or, ↓reduceIte]
 
+/-- On any word not starting with bit `1`, `allClockFamilyVal p q = bstarVal1 q`. -/
 theorem allClockFamilyVal_eq_bstarVal1_of_not_prefix_one (p q : V)
     (hnot : ¬(0 < lh (norm q) ∧ znth (norm q) 0 = 1)) :
     allClockFamilyVal p q = bstarVal1 q :=
@@ -2055,6 +2214,7 @@ private theorem mod_nat_eq (s p : Nat) (hp : p ≠ 0) :
   have hdm' : s = r₀ + p * q₀ := by rw [← hdm, Nat.add_comm]
   rw [hdm', Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hlt]
 
+/-- Exact standard-`Nat` correspondence between `stageState p s` and encoded `itC p s`. -/
 theorem stageState_nat (p s : Nat) :
     let st := itC p s
     stageState (V := Nat) p s =
@@ -2111,6 +2271,7 @@ theorem stageState_nat (p s : Nat) :
               have hsub1 : @HSub.hSub Nat Nat Nat (@instHSub Nat instSub_foundation) (encodeWordNat w + 1) 1 = encodeWordNat w := add_sub_self
               simp [Nat.succ_ne_zero, hsub1, ← encodeTableNat_snoc, m]
 
+/-- Exact standard-`Nat` correspondence between `allClockFamilyVal p (encodeWordNat q)` and `allClockFamily p q`. -/
 theorem allClockFamilyVal_nat (p : Nat) (q : Word) :
     allClockFamilyVal (V := Nat) p (encodeWordNat q) =
       if allClockFamily p q then 1 else 0 := by
@@ -2122,11 +2283,13 @@ theorem allClockFamilyVal_nat (p : Nat) (q : Word) :
       (π₁ (stageState (V := Nat) p (q.length + 1))) (encodeWordNat q) = _
   rw [stageState_nat p (q.length + 1), pi₁_pair, finiteBstarVal_nat]
 
+/-- Exact standard-`Nat` correspondence between `allClockFamilyDef` and `allClockFamily p q = true`. -/
 theorem allClockFamilyDef_nat (p : Nat) (q : Word) :
     allClockFamilyDef.Evalb (M := Nat) ![p, encodeWordNat q] ↔ allClockFamily p q = true := by
   rw [allClockFamilyDef_eval, allClockFamilyVal_nat]
   cases allClockFamily p q <;> simp
 
+/-- Cast-word correspondence for `allClockFamilyVal (p : V) (encodeWord q)` in any `𝗜𝚺₁` model `V`. -/
 theorem allClockFamilyVal_encodeWord_cast {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
     (p : Nat) (q : Word) :
     allClockFamilyVal (p : V) (encodeWord (V := V) q) =
@@ -2155,6 +2318,7 @@ open PNP.ArithmeticPowerLaws PNP.ArithmeticFiniteCollection
 section ISigma1ExecutionHelpers
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- Persistence of halting: once `evalOracle` returns nonzero at step `t`, it returns the same value at `t + d`. -/
 theorem evalOracle_halt_persist (OVal : V → V → V) {OValDef : S1 3}
     (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef) {param e x t : V}
     (hne : evalOracle OVal hO param e x t ≠ 0) (d : V) :
@@ -2194,6 +2358,7 @@ theorem evalOracle_halt_persist (OVal : V → V → V) {OValDef : S1 3}
         (execOracleConstruction OVal OValDef hO).result_succ ![e, x, param] (t + d),
       hcfg_fix _ (by rw [ih]; exact hne), ih]
 
+/-- Transcript congruence: two oracles agreeing on all queries recorded in `transcriptOracle` yield identical `execOracle` runs. -/
 theorem execOracle_congr_transcript (OVal₁ OVal₂ : V → V → V)
     {OValDef₁ OValDef₂ : S1 3}
     (hO₁ : 𝚺ᴬ₁-Function₂[V] OVal₁ via OValDef₁)
@@ -2272,15 +2437,18 @@ theorem execOracle_congr_transcript (OVal₁ OVal₂ : V → V → V)
     · so [hm, ↓reduceIte]
       exact congrArg (⟪·, _⟫) (stepCfgByAnswer_nonquery hm)
 
+/-- Appending `u ≠ norm q` to a sequence `s` does not alter `TableMem s q`. -/
 theorem tableMem_seqCons_of_ne {s u q : V} (hs : Seq s) (hne : u ≠ norm q) :
     TableMem (s ⁀' u) q ↔ TableMem s q := tm_seqCons hs hne
 
+/-- Internal predicate asserting that stage `s` fires at parameter `p` (marking `s % p` and diagonalizing). -/
 def StageFires (p s : V) : Prop :=
   p ≠ 0 ∧ ¬SeqHas (π₂ (π₂ (stageState p s))) (s % p) ∧
     eoFB (π₁ (stageState p s)) (s % p)
       (testCircuitHFS (p + s + lh (π₁ (π₂ (stageState p s))) + 2 + 1))
       (Exp.exp (p + s + lh (π₁ (π₂ (stageState p s))) + 2)) ≠ 0
 
+/-- Whenever `¬StageFires p s`, `stageState p (s + 1) = stageState p s`. -/
 theorem stageState_eq_of_not_fires {p s : V} (hnf : ¬StageFires p s) :
     stageState p (s + 1) = stageState p s := by
   classical
@@ -2296,6 +2464,7 @@ theorem stageState_eq_of_not_fires {p s : V} (hnf : ¬StageFires p s) :
 private instance stageState_step_definable (p : V) : 𝚺ᴬ₁-Function₁[V] (stageState p) := by
   unfold stageState; infer_instance
 
+/-- Single-step evolution of `marked`: either unchanged, or `StageFires p s` holds and `s % p` is appended. -/
 theorem stageState_mrk_step (p s : V) :
     π₂ (π₂ (stageState p (s + 1))) = π₂ (π₂ (stageState p s)) ∨
       (StageFires p s ∧ π₂ (π₂ (stageState p (s + 1))) = π₂ (π₂ (stageState p s)) ⁀' (s % p)) := by
@@ -2307,6 +2476,7 @@ theorem stageState_mrk_step (p s : V) :
     simp [hp, hm, hev]
   · exact Or.inl (by rw [stageState_eq_of_not_fires hf])
 
+/-- Monotonicity of `SeqHas mrk e` across stages. -/
 theorem seqHas_mrk_mono {p s e : V} (h : SeqHas (π₂ (π₂ (stageState p s))) e) (d : V) :
     SeqHas (π₂ (π₂ (stageState p (s + d)))) e := by
   sig1_ind d
@@ -2322,6 +2492,7 @@ theorem seqHas_mrk_mono {p s e : V} (h : SeqHas (π₂ (π₂ (stageState p s)))
       exact ⟨i, by rw [hmrk_seq.lh_seqCons]; exact lt_trans hi (lt_add_one _),
         (znth_append_old hmrk_seq hi _).trans hzi⟩
 
+/-- Firing at stage `s` immediately adds `s % p` to `marked` at stage `s + 1`. -/
 theorem seqHas_mrk_of_fires {p s : V} (hf : StageFires p s) :
     SeqHas (π₂ (π₂ (stageState p (s + 1)))) (s % p) := by
   have hmrk_seq : Seq (π₂ (π₂ (stageState p s))) :=
@@ -2340,6 +2511,7 @@ theorem seqHas_mrk_of_fires {p s : V} (hf : StageFires p s) :
       by rw [hmrk_seq.lh_seqCons]; exact lt_add_one _,
       znth_append_last hmrk_seq _⟩
 
+/-- Uniqueness of firing per residue class: at most one stage `s` with a given `s % p` can fire. -/
 theorem stageFires_unique_mod {p s₁ s₂ : V}
     (h₁ : StageFires p s₁) (h₂ : StageFires p s₂) (hmod : s₁ % p = s₂ % p) :
     s₁ = s₂ := by
@@ -2354,6 +2526,7 @@ theorem stageFires_unique_mod {p s₁ s₂ : V}
     rw [← hd, ← hmod] at hsh
     exact False.elim (h₁.2.1 hsh)
 
+/-- Monotonicity of `TableMem frz w` across stages. -/
 theorem tableMem_frz_mono {p s w : V}
     (h : TableMem (π₁ (π₂ (stageState p s))) w) (d : V) :
     TableMem (π₁ (π₂ (stageState p (s + d)))) w := by
@@ -2374,6 +2547,7 @@ theorem tableMem_frz_mono {p s w : V}
       exact (tableMem_appendSeq hfb_s hblk_s w).mpr (Or.inl ((tableMem_appendSeq hinv.2.1 hqs_s w).mpr (Or.inl ih)))
     · rwa [stageState_eq_of_not_fires hf]
 
+/-- Monotonicity of frozen-table length `lh frz` across stages. -/
 theorem lh_frz_mono (p s d : V) :
     lh (π₁ (π₂ (stageState p s))) ≤ lh (π₁ (π₂ (stageState p (s + d)))) := by
   classical
@@ -2391,6 +2565,7 @@ theorem lh_frz_mono (p s d : V) :
       rw [appendSeq_lh hfb_s, appendSeq_lh hfrz_s]; exact le_trans ih (le_trans le_self_add le_self_add)
     · rwa [stageState_eq_of_not_fires hf]
 
+/-- Once `w` is frozen at stage `s`, `TableMem ins w` never changes at any later stage `s + d`. -/
 theorem tableMem_ins_preserved_of_frz {p s w : V}
     (hfrz : TableMem (π₁ (π₂ (stageState p s))) w) (d : V) :
     TableMem (π₁ (stageState p (s + d))) w ↔ TableMem (π₁ (stageState p s)) w := by
@@ -2425,6 +2600,7 @@ theorem tableMem_ins_preserved_of_frz {p s w : V}
     · conv_lhs => rw [stageState_eq_of_not_fires hf]
       exact ih
 
+/-- Once `w` is frozen at stage `s`, `allClockFamilyVal p w` equals `finiteBstarVal ins_s w`. -/
 theorem allClockFamilyVal_eq_of_frz {p s w : V}
     (hfrz : TableMem (π₁ (π₂ (stageState p s))) w) :
     allClockFamilyVal p w = finiteBstarVal (π₁ (stageState p s)) w := by
@@ -2479,6 +2655,7 @@ private theorem hasFiringOriginDefOf_eval (StDef FCRel : S1 3)
   unfold hasFiringOriginDefOf HasFiringOrigin; eval_sigma; so [hFC]
   exact ⟨fun h hm => h _ _ rfl rfl hm, fun h _ _ hs hm hq => by subst hs; subst hm; exact h hq⟩
 
+/-- In any `Peano` model `V`, every program `e` in `marked` at stage `u` originated from an earlier firing stage `s₀ < u` with `s₀ % p = e`. -/
 theorem seqHas_mrk_origin [V↓[ℒₒᵣ] ⊧* Peano] {p u e : V}
     (hsh : SeqHas (π₂ (π₂ (stageState p u))) e) :
     ∃ s₀ < u, s₀ % p = e ∧ StageFires p s₀ := by
@@ -2533,6 +2710,7 @@ end ISigma1ExecutionHelpers
 section PeanoModelProofs
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* Peano]
 
+/-- Internal pigeonhole principle in `V`: an injective sequence of values `< b` has length `≤ b`. -/
 theorem seq_pigeonhole {s b : V} (hs : Seq s)
     (hlt : ∀ i < lh s, znth s i < b)
     (hinj : ∀ i < lh s, ∀ j < lh s, i < j → znth s i ≠ znth s j) :
@@ -2620,6 +2798,7 @@ theorem seq_pigeonhole {s b : V} (hs : Seq s)
         lt_of_le_of_ne (lt_succ_iff_le.mp (hlt' i hi)) (fun heq => hex ⟨i, hi, heq⟩)
       exact le_trans (ih s' hs' hlt_n hinj') (le_of_lt (lt_add_one n))
 
+/-- Size bound `lh ins ≤ p` at every stage `s` in `V`. -/
 theorem stageState_lh_le (p s : V) : lh (π₁ (stageState p s)) ≤ p := by
   by_cases hp : p = 0
   · subst hp
@@ -2629,6 +2808,7 @@ theorem stageState_lh_le (p s : V) : lh (π₁ (stageState p s)) ≤ p := by
       ssInv p s
     exact le_trans hl_le (seq_pigeonhole hmrk_s (fun i hi => (hmrk_lt i hi).2) hmrk_nd)
 
+/-- Pigeonhole fresh-candidate existence: whenever `lh fb ≤ M` and `M + 1 ≤ 2^n`, `freshChoiceHFS (candidatesHFS n M) fb ≠ 0`. -/
 theorem candidatesHFS_has_fresh {fb n M : V} (_hfb : Seq fb)
     (hlfb : lh fb ≤ M) (hM_exp : M + 1 ≤ Exp.exp n) :
     freshChoiceHFS (candidatesHFS n M) fb ≠ 0 := by
@@ -2672,6 +2852,7 @@ theorem candidatesHFS_has_fresh {fb n M : V} (_hfb : Seq fb)
     exact not_lt_of_ge (le_trans hle hlfb) (lt_add_one M)
   exact aux candWordHFSDef candWordHFS_defined
 
+/-- Stabilization theorem in `Peano`: for every `p`, there exists `t_stab` after which `stageState p` never changes or fires again. -/
 theorem stageState_stabilizes (p : V) :
     ∃ t_stab : V, ∀ d : V,
       stageState p (t_stab + d) = stageState p t_stab ∧ ¬StageFires p (t_stab + d) := by
@@ -2700,6 +2881,7 @@ theorem stageState_stabilizes (p : V) :
   case succ d ih =>
     rw [← add_assoc, stageState_eq_of_not_fires (hnf_all d), ih]
 
+/-- Internal finite reserved-table support: every `allClockFamilyVal p` agrees globally with `finiteBstarVal e_tab` for some `ReservedTable e_tab` with `lh e_tab ≤ p`. -/
 theorem allClockFamily_internal_support (p : V) :
     ∃ e_tab : V, ReservedTable e_tab ∧ lh e_tab ≤ p ∧
       ∀ q : V, allClockFamilyVal p q = finiteBstarVal e_tab q := by
@@ -2744,6 +2926,7 @@ private theorem tableMem_stageState_not_later {p s w : V}
           exact lt_of_lt_of_le h1 (add_le_add_left (add_le_add_left (add_le_add_right hlf_le _) 3) 1)
         exact ne_of_gt hgt hl_eq
 
+/-- Firing soundness: if stage `s` fires, program `s % p` fails to decide `satBoolVal allClockFamilyVal p` on `testCircuitHFS (m + 1)`. -/
 theorem firing_stage_defeats_internal {p s : V} (hf : StageFires p s) :
     let st := stageState p s
     let lf := lh (π₁ (π₂ st))
@@ -2832,6 +3015,7 @@ theorem firing_stage_defeats_internal {p s : V} (hf : StageFires p s) :
       dsimp only [finiteBstarVal]; simp [hb0, hnm_T]
     exact zero_ne_one (hval0.symm.trans hval1)
 
+/-- Internal all-clock defeat in `Peano`: for `1 ≤ p` and `e < p`, no polynomial clock `(c, k)` lets program `e` decide `satBoolVal allClockFamilyVal p`. -/
 theorem allClockFamily_defeats_all_clocks_internal {p e : V} (hp : 1 ≤ p) (he : e < p) :
     ¬∃ c k : V, ∀ x : V,
       let T := c * power (wlen x + 1) k
@@ -2886,14 +3070,17 @@ end PeanoModelProofs
 
 /-! ### Uniform Syntactic `Peano` Theorems (`O(1)` Elaboration via `_aux`) -/
 
+/-- Three-variable `Peano` matrix asserting that `(e, c, k)` packs into a poly-clocked solver for `satFormula O`. -/
 def oracleCertMatrix (O : ArithmeticSemisentence 1) : ArithmeticSemisentence 3 :=
   “k c e. ∃ w, !packDef.val w e c k ∧ ∀ x t, !clockDef.val t w x →
     ((!(satFormula O) x → !(oracleRunTrace O) 2 e x t) ∧
      (¬!(satFormula O) x → !(oracleRunTrace O) 1 e x t))”
 
+/-- Existential-clock-erased solver certificate `oracleRawCert O` (`∃ c k, ...`) for raw program `e` against oracle `O`. -/
 def oracleRawCert (O : ArithmeticSemisentence 1) : ArithmeticSemisentence 1 :=
   PNP.ExistentialClockErasure.rawCert (oracleCertMatrix O)
 
+/-- Semantic evaluation of `oracleRawCert O` in any `𝗜𝚺₁` model `V`. -/
 @[simp] theorem oracleRawCert_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
     (O : ArithmeticSemisentence 1) (e : V) :
     (oracleRawCert O).Evalb ![e] ↔
@@ -2905,6 +3092,7 @@ def oracleRawCert (O : ArithmeticSemisentence 1) : ArithmeticSemisentence 1 :=
   exact exists_congr fun c => exists_congr fun k =>
     ⟨fun h => h.elim fun _ hw x => hw.2 x _ (hw.1 ▸ rfl), fun h => ⟨_, rfl, fun x _ ht => ht ▸ h x⟩⟩
 
+/-- `Peano` proves `allClockFamilyDef 0` agrees pointwise with `bstarDef`. -/
 theorem pa_allClockFamily_zero :
     Peano ⊢ (“∀ q, (!allClockFamilyDef 0 q ↔ !bstarDef q)” : ArithmeticSentence) := by
   have hAF := @allClockFamilyDef_eval; have hB := @bstarDef_eval
@@ -2912,6 +3100,7 @@ theorem pa_allClockFamily_zero :
   apply complete.{0} Peano _; intro M _ _; eval_sigma; intro q
   change AF.Evalb ![0, q] ↔ B.Evalb ![q]; rw [hAF, hB, allClockFamilyVal_zero_param]
 
+/-- `Peano` proves prefix agreement between `allClockFamilyDef p` and `bstarDef` on all words of length `≤ p`. -/
 theorem pa_allClockFamily_prefix :
     Peano ⊢ (“∀ p q l, !WordNormalization.lengthDef.val l q → l ≤ p →
       (!allClockFamilyDef p q ↔ !bstarDef q)” : ArithmeticSentence) := by
@@ -2920,6 +3109,7 @@ theorem pa_allClockFamily_prefix :
   apply complete.{0} Peano _; intro M _ _; eval_sigma; intro p q _ hl hle
   change AF.Evalb ![p, q] ↔ B.Evalb ![q]; rw [hAF, hB, allClockFamilyVal_prefix (hl ▸ hle)]
 
+/-- `Peano` proves every `allClockFamilyDef p` has a reserved finite-table support `e` of length `≤ p`. -/
 theorem pa_allClockFamily_reserved_support :
     Peano ⊢ (“∀ p, ∃ e, !reservedTableDef.val e ∧ ∃ le, !lhDef.val le e ∧ le ≤ p ∧
       ∀ q, (!allClockFamilyDef p q ↔ !finiteBstarDef e q)” : ArithmeticSentence) := by
@@ -2953,6 +3143,7 @@ private theorem model_allClockFamily_linear_solver {M : Type} [ORingStructure M]
       satFormula_iff_satBoolVal finiteBstarVal finiteBstarVal_defined (fun q hq _ => hag_val q hq)]
   rw [← hpkt_iff]; exact hrun x
 
+/-- `Peano` proves any oracle `O` matching `allClockFamilyDef p` on valid words admits a compiled linear-time 1-query solver. -/
 theorem pa_allClockFamily_linear_solver (O : ArithmeticSemisentence 1) :
     Peano ⊢ (“∀ p, (∀ q, !WordNormalization.wordDef.val q → (!O q ↔ !allClockFamilyDef p q)) →
       ∃ e c, !reservedTableDef.val e ∧ !compileOneQueryDef.val c e ∧ ∀ x l,
@@ -2970,6 +3161,7 @@ theorem pa_allClockFamily_linear_solver (O : ArithmeticSemisentence 1) :
   apply complete.{0} Peano _; intro M _ _; eval_sigma
   intro p hp; obtain ⟨e, hres, hx⟩ := hm p hp; exact ⟨e, compileOneQuery e, hres, rfl, fun x _ hl => hl ▸ hx x⟩
 
+/-- `Peano` proves any oracle `O` matching `allClockFamilyDef p` on valid words satisfies `∃ e, oracleRawCert O e`. -/
 theorem pa_allClockFamily_solves_oracle (O : ArithmeticSemisentence 1) :
     Peano ⊢ (“∀ p, (∀ q, !WordNormalization.wordDef.val q → (!O q ↔ !allClockFamilyDef p q)) →
       ∃ e, !(oracleRawCert O) e” : ArithmeticSentence) := by
@@ -2983,6 +3175,7 @@ theorem pa_allClockFamily_solves_oracle (O : ArithmeticSemisentence 1) :
   generalize allClockFamilyDef = AF at hm ⊢; generalize oracleRawCert O = RC at hm ⊢
   apply complete.{0} Peano _; intro M _ _; eval_sigma; exact hm (M := M)
 
+/-- `Peano` proves any oracle `O` matching `allClockFamilyDef p` (`p ≥ 1`) defeats every raw program `e < p` across all polynomial clocks. -/
 theorem pa_allClockFamily_defeats_oracle (O : ArithmeticSemisentence 1) :
     Peano ⊢ (“∀ p, 1 ≤ p → (∀ q, !WordNormalization.wordDef.val q → (!O q ↔ !allClockFamilyDef p q)) →
       ∀ e < p, ¬!(oracleRawCert O) e” : ArithmeticSentence) := by
@@ -3012,6 +3205,7 @@ private theorem pa_allClock_defeats_model (O RC : ArithmeticSemisentence 1) (AF 
     ∀ p : M, 1 ≤ p → (∀ q : M, Word q → (O.Evalb ![q] ↔ AF.Evalb ![p, q])) → ∀ e < p, ¬RC.Evalb ![e] := by
   have hs := Theory.Proof.sound hd (pM M); eval_sigma at hs ⊢; exact hs
 
+/-- `Peano` proves `allClockFamilyAt p` (`1 ≤ p`) defeats every raw program `e < p` across all polynomial clocks. -/
 theorem pa_allClockFamilyAt_defeats_all_clocks {p : Nat} (hp : 1 ≤ p) :
     Peano ⊢ (“∀ e < ↑p, ¬!(oracleRawCert (allClockFamilyAt p)) e” : ArithmeticSentence) := by
   have hm : ∀ {M : Type} [ORingStructure M] [M↓[ℒₒᵣ] ⊧* Peano] (e : M), e < (p : M) → ¬(oracleRawCert (allClockFamilyAt p)).Evalb ![e] :=
@@ -3021,6 +3215,7 @@ theorem pa_allClockFamilyAt_defeats_all_clocks {p : Nat} (hp : 1 ≤ p) :
   generalize oracleRawCert (allClockFamilyAt p) = RC at hm ⊢
   apply complete.{0} Peano _; intro M _ _; eval_sigma; exact hm (M := M)
 
+/-- Uniform `Peano` theorem combining reserved-table support and simultaneous all-clock defeat for all `p ≥ 1` and `e < p`. -/
 theorem pa_allClockFamily_defeats_all_clocks :
     Peano ⊢ (“∀ p, 1 ≤ p → ∃ e_tab, !reservedTableDef.val e_tab ∧
       (∀ q, (!allClockFamilyDef p q ↔ !finiteBstarDef e_tab q)) ∧
@@ -3082,12 +3277,14 @@ private theorem firstTrigger_hit_primrec : Primrec (firstTrigger hit) := by
   exact ((OracleLimit.iterate_primrec init step (const _) hstep).comp (const ()) Primrec.id).of_eq fun b => by
     induction b with | zero => rfl | succ n ih => exact congrArg (step () n) ih
 
+/-- Primitive-recursiveness of the consistency-switched oracle `allClockSwitchedOracle`. -/
 theorem allClockSwitchedOracle_primrec : Primrec allClockSwitchedOracle :=
   (Primrec.option_casesOn (firstTrigger_hit_primrec.comp Primrec.list_length) bstar_primrec
     (allClockFamily_primrec.comp (Primrec.succ.comp Primrec.snd) Primrec.fst).to₂).of_eq fun q => by
     unfold allClockSwitchedOracle triggeredOracle
     cases firstTrigger hit q.length <;> rfl
 
+/-- Assuming `Consistent Peano`, `allClockSwitchedOracle` equals baseline `bstar` everywhere on `Nat`. -/
 theorem allClockSwitchedOracle_eq_bstar [Entailment.Consistent Peano] :
     allClockSwitchedOracle = bstar := by
   apply no_trigger_eq_baseline
@@ -3102,6 +3299,7 @@ theorem allClockSwitchedOracle_eq_bstar [Entailment.Consistent Peano] :
           (inferInstance : Nat↓[ℒₒᵣ] ⊧* Peano)
     exact False.elim (hn p hp hprf)
 
+/-- Parameterized arithmetic formula builder for the consistency-switched oracle. -/
 noncomputable def allClockSwitchedOracleDefOf
     (AF : ArithmeticSemisentence 2) (B : ArithmeticSemisentence 1) :
     ArithmeticSemisentence 1 :=
@@ -3114,6 +3312,7 @@ noncomputable def allClockSwitchedOracleDefOf
 noncomputable def allClockSwitchedOracleDef : ArithmeticSemisentence 1 :=
   allClockSwitchedOracleDefOf allClockFamilyDef bstarDef
 
+/-- Semantic evaluation of `allClockSwitchedOracleDef` in any `𝗜𝚺₁` model `V`. -/
 theorem allClockSwitchedOracleDef_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (q : V) :
     allClockSwitchedOracleDef.Evalb ![q] ↔
       (∃ r : V, r ≤ wlen q ∧
@@ -3127,6 +3326,7 @@ theorem allClockSwitchedOracleDef_eval {V : Type*} [ORingStructure V] [V↓[ℒ�
   exact or_congr ⟨by rintro ⟨_, rfl, r, hr, h⟩; exact ⟨r, hr, h⟩, by rintro ⟨r, hr, h⟩; exact ⟨_, rfl, r, hr, h⟩⟩
     ⟨fun h => h _ rfl, fun h _ hl => hl ▸ h⟩
 
+/-- Exact standard-`Nat` correspondence between `allClockSwitchedOracleDef` and `allClockSwitchedOracle`. -/
 theorem allClockSwitchedOracleDef_nat (q : Word) :
     allClockSwitchedOracleDef.Evalb (M := Nat) ![encodeWordNat q] ↔
       allClockSwitchedOracle q = true := by
@@ -3169,6 +3369,7 @@ theorem allClockSwitchedOracleDef_nat (q : Word) :
       erw [allClockFamilyVal_nat (r₀ + 1) q] at hval
       cases hfq : allClockFamily (r₀ + 1) q <;> simp [hfq] at hval ⊢
 
+/-- In any `𝗜𝚺₁` model `V` with least contradiction-hit stage `r₀`, `allClockSwitchedOracleDef` agrees globally with `allClockFamilyVal (r₀ + 1)`. -/
 theorem allClockSwitchedOracleDef_at_leastHit {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
     {r₀ : V} (hr₀ : leastHitDef.val.Evalb ![r₀]) (q : V) :
     allClockSwitchedOracleDef.Evalb ![q] ↔ allClockFamilyVal (r₀ + 1) q = 1 := by
@@ -3183,6 +3384,7 @@ theorem allClockSwitchedOracleDef_at_leastHit {V : Type*} [ORingStructure V] [V�
     exact ⟨fun h => h.elim (fun hx => hx.elim fun r hr => False.elim (hno r hr.1 hr.2.1)) And.right,
       fun hb => Or.inr ⟨hno, hb⟩⟩
 
+/-- In any `𝗜𝚺₁` model `V` with no `Peano` contradiction proof, `allClockSwitchedOracleDef` agrees globally with `allClockFamilyVal 0` (`bstar`). -/
 theorem allClockSwitchedOracleDef_without_hit {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
     (hno_prf : ¬∃ p : V, Proof Peano p (⌜(⊥ : ArithmeticSentence)⌝ : V)) (q : V) :
     allClockSwitchedOracleDef.Evalb ![q] ↔ allClockFamilyVal 0 q = 1 := by
@@ -3192,6 +3394,7 @@ theorem allClockSwitchedOracleDef_without_hit {V : Type*} [ORingStructure V] [V�
   exact ⟨fun h => h.elim (fun hx => hx.elim fun r hr => False.elim (hno_lh r hr.2.1)) And.right,
     fun hb => Or.inr ⟨fun r _ => hno_lh r, hb⟩⟩
 
+/-- `Peano` unconditionally proves `∃¹ (oracleRawCert allClockSwitchedOracleDef)`. -/
 theorem pa_allClockSwitched_solver_exists :
     Peano ⊢ ∃¹ (oracleRawCert allClockSwitchedOracleDef) := by
   have hs := pa_allClockFamily_solves_oracle allClockSwitchedOracleDef
@@ -3208,6 +3411,7 @@ theorem pa_allClockSwitched_solver_exists :
   apply complete.{0} Peano _; intro M _ _
   have hm' := Theory.Proof.sound hs (pM M); eval_sigma at hm' ⊢; exact hm hm'
 
+/-- `Peano` proves that certifying any concrete raw program `e` forces any contradiction proof to lie below `e`. -/
 theorem pa_allClockSwitched_named_forces_cutoff (e : Nat) :
     Peano ⊢ (oracleRawCert allClockSwitchedOracleDef)/[(↑e : ClosedTerm ℒₒᵣ)] 🡒
       (PNP.FiniteObstruction.someProof 🡒 PNP.FiniteObstruction.boundedProofLE e) := by
@@ -3229,16 +3433,19 @@ theorem pa_allClockSwitched_named_forces_cutoff (e : Nat) :
   so [Semiformula.eval_rew, Rew.q_subst, Function.comp_def, Matrix.empty_eq, PNP.FiniteObstruction.someProof_eval, PNP.FiniteObstruction.boundedProofLE_eval]
   exact fun hcert hp => hp.elim fun p_prf hprf => hm (by rwa [numeral_eq_natCast]) p_prf hprf
 
+/-- Assuming `Consistent Peano`, no concrete raw program `e : Nat` is `Peano`-provably certified for `allClockSwitchedOracleDef`. -/
 theorem pa_allClockSwitched_no_named_certificate [Entailment.Consistent Peano] (e : Nat) :
     Peano ⊬ (oracleRawCert allClockSwitchedOracleDef)/[(↑e : ClosedTerm ℒₒᵣ)] :=
   PNP.FiniteObstruction.finite_obstruction_inclusive _ e
     (pa_allClockSwitched_named_forces_cutoff e)
 
+/-- Combined `Peano` switch theorem: `Peano` proves a solver exists for `allClockSwitchedOracleDef`, yet certifies no concrete program `e`. -/
 theorem pa_allClockSwitched_switch [Entailment.Consistent Peano] :
     (Peano ⊢ ∃¹ (oracleRawCert allClockSwitchedOracleDef)) ∧
       ∀ e : Nat, Peano ⊬ (oracleRawCert allClockSwitchedOracleDef)/[(↑e : ClosedTerm ℒₒᵣ)] :=
   ⟨pa_allClockSwitched_solver_exists, pa_allClockSwitched_no_named_certificate⟩
 
+/-- Negative `Heyting` consequences for `allClockSwitchedOracleDef` under `Consistent Peano`: `∼∼∃` is provable, while `∃` and stability fail. -/
 theorem heyting_allClockSwitched_negative_consequences [Entailment.Consistent Peano] :
     let R := oracleRawCert allClockSwitchedOracleDef
     (Heyting ⊢ ∼∼(∃¹ Rᴺ)) ∧ (Heyting ⊬ ∃¹ Rᴺ) ∧ (Heyting ⊬ (∼∼(∃¹ Rᴺ) 🡒 ∃¹ Rᴺ)) :=

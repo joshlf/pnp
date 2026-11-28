@@ -1,8 +1,19 @@
 import PNP.BinarySelectedDispatchLayout
 import PNP.DispatchTableFacts
 
-/-! Execution of source blocks and the literal resolved bridge rows in the
-candidate dispatcher. Every call continuation is an additional physical step. -/
+/-!
+# Selected-Dispatch Block and Bridge Execution
+
+Lifts source block lookups, subroutine executions, inter-block bridge scans,
+and optional selector calls into `PNP.SelectedDispatchCandidate.programWithExits`.
+
+## Scope and modeling boundaries
+- Every call continuation (`call_run`, `select_call`) charges one explicit
+  blank-preserving jump transition on top of the called subroutine's own count.
+- All bridge theorems (`cross_right`, `cross_left`, `cross_two_right`,
+  `cross_two_left`, `to_symbol`) execute the literal rendered rows of
+  `SelectedDispatchCandidate.blocks exits` using `DispatchTableFacts.names_nodup`.
+-/
 namespace PNP.BinarySelectedDispatchBlocks
 open PNP.BinaryMachine PNP.ClockedSearch PNP.SelectedDispatchCandidate
 open PNP.BinarySubroutineComposition (shiftConfig relocate)
@@ -11,26 +22,36 @@ open PNP.BinaryCounter (executes_trans)
 set_option maxHeartbeats 8000000
 set_option maxRecDepth 100000
 
+/-- Global state address of named block `name` inside `blocks exits`. -/
 abbrev addr (exits : Fin 8 → Row) (name : String) := address (blocks exits) name
 
 variable (exits : Fin 8 → Row)
 
+/-- Looking up local state `q` of a member block `b ∈ blocks exits` in the
+assembled `programWithExits exits` agrees with looking up `q` in the rendered
+block `render (blocks exits) b`. -/
 theorem named_lookup (b : Block) (hb : b∈blocks exits) (q : Nat) (a : Symbol)
     (hq : q<b.body.length) :
     lookup (programWithExits exits) (addr exits b.name+q) a=
       lookup (render (blocks exits) b) q a :=
   lookup_mem_table (blocks exits) b hb (PNP.DispatchTableFacts.names_nodup exits) q a hq
 
+/-- Every local state `q < b.body.length` of a member block `b ∈ blocks exits`
+relocates within `(programWithExits exits).length`. -/
 theorem named_range (b : Block) (hb : b∈blocks exits) (q : Nat) (hq : q<b.body.length) :
     addr exits b.name+q<(programWithExits exits).length :=
   address_local_lt (blocks exits) b hb (PNP.DispatchTableFacts.names_nodup exits) q hq
 
+/-- Lifts any local execution inside `b.body` of a member block with empty
+patched ports into `programWithExits exits` at its relocated base address. -/
 theorem runs (b : Block) (hb : b∈blocks exits) (hempty : EmptyPorts b)
     {c d : Config} {t : Nat} (h : Executes (step b.body) c t d) :
     Executes (step (programWithExits exits)) (shiftConfig (addr exits b.name) c) t
       (shiftConfig (addr exits b.name) d) :=
   executes_mem_table (blocks exits) b hb (PNP.DispatchTableFacts.names_nodup exits) hempty h
 
+/-- Executes a single blank-preserving jump transition (`op = 3`) from state `q`
+to an in-bounds `target` state. -/
 theorem jump (q target : Nat) (l r : List Symbol)
     (hl : lookup (programWithExits exits) q none=some (target,3))
     (ht : target<(programWithExits exits).length) :
@@ -38,7 +59,8 @@ theorem jump (q target : Nat) (l r : List Symbol)
   simp only [step,hl,Option.bind_some,ht,↓reduceIte]
   rfl
 
-/-- A one-port call runs its library body, then executes its installed jump. -/
+/-- Runs a single-port library call block (`call name p [(port, target)]`) for
+`t` steps and then executes its installed continuation jump for `1` extra step. -/
 theorem call_run (name target : String) (p : Program) (port : Nat)
     (hb : call name p [(port,target)]∈blocks exits) (hp : p[port]?=some [])
     (ht : addr exits target<(programWithExits exits).length)
@@ -61,7 +83,8 @@ theorem call_run (name target : String) (p : Program) (port : Nat)
   have hj := jump exits (addr exits name+port) (addr exits target) l r hl ht
   exact executes_trans hr (Executes.next hj (Executes.refl _))
 
-/-- A literal one-field right bridge, including its final blank write. -/
+/-- Literal one-field rightward bridge block: crosses a unary field of length
+`n` from its left blank delimiter to its right blank delimiter in `n + 2` steps. -/
 theorem cross_right (name target : String)
     (hb : cross name 2 target∈blocks exits)
     (ht : addr exits target<(programWithExits exits).length)
@@ -77,6 +100,8 @@ theorem cross_right (name target : String)
   · exact named_range exits (cross name 2 target) hb 1 (by exact of_decide_eq_true rfl)
   · exact ht
 
+/-- Literal one-field leftward bridge block: crosses a unary field of length `n`
+from its right blank delimiter back to its left blank delimiter in `n + 2` steps. -/
 theorem cross_left (name target : String)
     (hb : cross name 1 target∈blocks exits)
     (ht : addr exits target<(programWithExits exits).length)
@@ -92,6 +117,8 @@ theorem cross_left (name target : String)
   · exact named_range exits (cross name 1 target) hb 1 (by exact of_decide_eq_true rfl)
   · exact ht
 
+/-- Literal two-field rightward bridge block: crosses two consecutive unary
+fields of lengths `n` and `m` in `n + m + 3` steps. -/
 theorem cross_two_right (name target : String)
     (hb : crossTwo name 2 target∈blocks exits)
     (ht : addr exits target<(programWithExits exits).length)
@@ -111,6 +138,8 @@ theorem cross_two_right (name target : String)
   · exact named_range exits (crossTwo name 2 target) hb 2 (by exact of_decide_eq_true rfl)
   · exact ht
 
+/-- Literal two-field leftward bridge block: crosses two consecutive unary
+fields of lengths `n` and `m` leftward in `n + m + 3` steps. -/
 theorem cross_two_left (name target : String)
     (hb : crossTwo name 1 target∈blocks exits)
     (ht : addr exits target<(programWithExits exits).length)
@@ -130,6 +159,9 @@ theorem cross_two_left (name target : String)
   · exact named_range exits (crossTwo name 1 target) hb 2 (by exact of_decide_eq_true rfl)
   · exact ht
 
+/-- Literal return-to-symbol bridge block: scans leftward across the unary
+program code `e` and its leading blank to reposition the head on the simulated
+symbol cell `s` in `e + 2` steps. -/
 theorem to_symbol (name target : String)
     (hb : toSymbol name target∈blocks exits)
     (ht : addr exits target<(programWithExits exits).length)
@@ -147,7 +179,9 @@ theorem to_symbol (name target : String)
 
 open PNP.BinarySelectedDispatchLayout
 
-/-- Either optional selector port is followed by exactly one charged jump. -/
+/-- Executes a two-port optional selector call block (`port 12 -> yes`,
+`port 15 -> no`), charging one explicit continuation jump on top of
+`PNP.SelectorCost.cost I I c`. -/
 theorem select_call (name yes no : String)
     (hb : call name (PNP.PromotionSelectorCandidate.selector [] [])
       [(12,yes),(15,no)]∈blocks exits)

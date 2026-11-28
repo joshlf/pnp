@@ -3,20 +3,38 @@ import Mathlib.Computability.Primrec.List
 import Mathlib.Computability.PartrecCode
 
 /-!
-# Primitive recursiveness of the bounded diagonal membership algorithm
+# Primitive Recursiveness of the Bounded Diagonal Language (`PNP.PrimitiveDiagonal`)
 
-The only computational hypothesis is primitive recursiveness of the supplied
-bounded-run function. Neither diagonal correctness nor primitive recursiveness
-of the resulting membership predicate is assumed. This module does not claim
-that an `evaln` parameter measures machine steps.
+This module proves that the bounded finite-diagonal membership predicate and
+its binary-word language from `PNP.FiniteDiagonal` are uniformly primitive
+recursive whenever the underlying bounded-run evaluator `run : Runs` is binary
+primitive recursive.
+
+Main results:
+- `firstTrigger_primrec`: uniform primitive recursiveness of the inclusive
+  bounded search `OracleTrigger.firstTrigger` over any `[Primcodable A]`
+  parameter.
+- `fastTest_primrec`, `member_primrec`, `decode_primrec`, `language_primrec`:
+  primitive recursiveness of the channel test, indexed membership function,
+  binary channel parser `FiniteDiagonal.decode`, and word language
+  `FiniteDiagonal.language`.
+- `language_program_compiler`: extracts a computable compiler
+  `compile : Nat → Nat.Partrec.Code` via currying such that `compile p`
+  terminates on every encoded Boolean word with `language run p xs`.
+
+**Scope boundary:** The sole computational hypothesis is `Primrec₂ run`. This
+module does not assume diagonal correctness, claim polynomial runtime for the
+compiled `Nat.Partrec.Code`, or claim that `Nat.Partrec.Code.evaln` measures
+physical machine steps.
 -/
 
 namespace PNP.PrimitiveDiagonal
 
 open PNP.OracleTrigger PNP.FiniteDiagonal
 
-/-- Primitive recursion certifies the actual inclusive bounded-search function,
-uniformly in arbitrary primitively coded parameters. -/
+/-- Uniform primitive recursiveness of the inclusive bounded search
+`firstTrigger (test a) n` for any `[Primcodable A]` parameter and binary
+primitive-recursive predicate `test`. -/
 theorem firstTrigger_primrec {A : Type} [Primcodable A]
     (test : A → Nat → Bool) (ht : Primrec₂ test) :
     Primrec₂ (fun a n => firstTrigger (test a) n) := by
@@ -47,15 +65,16 @@ theorem firstTrigger_primrec {A : Type} [Primcodable A]
     | succ n ih => simpa only [Nat.rec_add_one, ih] using (show
         advance a (n, firstTrigger (test a) n) = firstTrigger (test a) (n + 1) from rfl))
 
-/-- Uniform primitive recursiveness of the late-fast-run test. -/
+/-- Uniform primitive recursiveness of `FiniteDiagonal.fastTest run` in
+`((p, e), n)` whenever `run` is binary primitive recursive. -/
 theorem fastTest_primrec (run : Runs) (hr : Primrec₂ run) :
     Primrec (fun a : (Nat × Nat) × Nat => fastTest run a.1.1 a.1.2 a.2) := by
   exact Primrec.and.comp
     (Primrec.nat_le.decide.comp (Primrec.fst.comp Primrec.fst) Primrec.snd)
     (Primrec.option_isSome.comp (hr.comp (Primrec.snd.comp Primrec.fst) Primrec.snd))
 
-/-- The diagonal membership function is primitive recursive jointly in the
-family index, program channel, and input parameter. -/
+/-- Joint primitive recursiveness of `FiniteDiagonal.member run` in the family
+parameter `p`, channel index `e`, and input parameter `n`. -/
 theorem member_primrec (run : Runs) (hr : Primrec₂ run) :
     Primrec (fun a : Nat × (Nat × Nat) => member run a.1 a.2) := by
   have hsearch : Primrec (fun a : Nat × (Nat × Nat) =>
@@ -76,6 +95,8 @@ theorem member_primrec (run : Runs) (hr : Primrec₂ run) :
     (Primrec.nat_lt.comp (Primrec.fst.comp Primrec.snd) Primrec.fst).decide hcase).of_eq
       (by intro a; cases hs : firstTrigger (fastTest run a.1 a.2.1) a.2.2 <;> simp [member, hs])
 
+/-- Checking whether every bit in a Boolean word is `false` is primitive
+recursive. -/
 theorem allFalse_primrec : Primrec (fun xs : List Bool => xs.all (! ·)) := by
   have hstep : Primrec₂ (fun (_ : List Bool) (p : Bool × Bool) => !p.1 && p.2) :=
     (Primrec.and.comp (Primrec.not.comp (Primrec.fst.comp Primrec.snd))
@@ -83,7 +104,7 @@ theorem allFalse_primrec : Primrec (fun xs : List Bool => xs.all (! ·)) := by
   exact (Primrec.list_foldr Primrec.id (Primrec.const true) hstep).of_eq
     (by intro xs; induction xs <;> simp_all)
 
-/-- The actual binary channel parser is primitive recursive. -/
+/-- The binary channel parser `FiniteDiagonal.decode` is primitive recursive. -/
 theorem decode_primrec : Primrec PNP.FiniteDiagonal.decode := by
   let step := fun p : Bool × List Bool × Option (Nat × Nat) =>
     if p.1 then p.2.2.map (fun q => (q.1 + 1, q.2))
@@ -113,8 +134,8 @@ theorem decode_primrec : Primrec PNP.FiniteDiagonal.decode := by
           rw [ih']
           cases b <;> rfl)
 
-/-- Uniform primitive recursiveness now includes the actual Boolean-word
-encoding, parsing and bounded diagonal membership calculation. -/
+/-- Joint primitive recursiveness of the Boolean-word diagonal language
+`FiniteDiagonal.language run` in `(p, xs)`. -/
 theorem language_primrec (run : Runs) (hr : Primrec₂ run) :
     Primrec (fun a : Nat × List Bool => language run a.1 a.2) := by
   have hsome : Primrec₂ (fun (a : Nat × List Bool) (q : Nat × Nat) => member run a.1 q) :=
@@ -124,13 +145,15 @@ theorem language_primrec (run : Runs) (hr : Primrec₂ run) :
       intro a
       cases hs : PNP.FiniteDiagonal.decode a.2 <;> simp [language, hs])
 
+/-- Computability corollary of `language_primrec`. -/
 theorem language_computable (run : Runs) (hr : Primrec₂ run) :
     Computable (fun a : Nat × List Bool => language run a.1 a.2) :=
   (language_primrec run hr).to_comp
 
-/-- An actual computable family of partial-recursive codes implements the
-language on encoded Boolean words. Every such valid encoded input terminates.
-This is a code-level correctness theorem, with no polynomial-runtime claim. -/
+/-- Compiles the family index `p` computably into a `Nat.Partrec.Code` that
+halts on every encoded `xs : List Bool` with `Encodable.encode (language run p xs)`.
+Establishes code-level totality and extensional correctness, with no
+polynomial-time bound. -/
 theorem language_program_compiler (run : Runs) (hr : Primrec₂ run) :
     ∃ compile : Nat → Nat.Partrec.Code, Computable compile ∧ ∀ p (xs : List Bool),
       Nat.Partrec.Code.eval (compile p) (Encodable.encode xs) =

@@ -3,15 +3,23 @@ import PNP.BinaryMovingPacketFuel
 import PNP.MovingPacketLayout
 import PNP.MovingPacketSemantics
 
-/-! Reframe the concrete dispatcher and fuel traces around the physical target
-cell. Each equality preserves the literal finite left/right tape lists. -/
+/-!
+# Moving-Packet Dispatcher and Fuel Call Wrappers
+
+Reframes the concrete dispatcher call (`dispatch`) and positive/zero binary
+fuel excursions (`positive`, `zero`) in terms of `MovingPacketCandidate.embed`
+around the active simulated tape cell while preserving the literal finite left
+and right tape lists.
+-/
 namespace PNP.MovingPacketCalls
 open PNP.BinaryMachine PNP.ClockedSearch PNP.MovingPacketCandidate
 open PNP.MovingPacketBlocks PNP.MovingPacketLayout
 open PNP.MovingPacketSemantics (out)
 open PNP.BinaryCounter (value)
 
-/-- Actual dispatch includes one charged transfer from its installed public port. -/
+/-- Executes one full dispatch call in `MovingPacketCandidate.program`,
+charging `PNP.DispatchCost.cost e c.1 c.2.2.1 + 1` steps (including the
+installed port transfer) and updating the embedded state field to `(out e c).2`. -/
 theorem dispatch (e M : Nat) (fuel : Word) (c : Config)
     (hq : c.1≤e) (hM : 4*e+2≤M) :
     Executes (step program) (embed 0 e M fuel c) (PNP.DispatchCost.cost e c.1 c.2.2.1+1)
@@ -23,7 +31,9 @@ theorem dispatch (e M : Nat) (fuel : Word) (c : Config)
   simpa only [PNP.SelectedDispatchCandidate.initial,embed,payload,PNP.SelectedDispatchCandidate.store,
     fuelSuffix,List.append_assoc,List.nil_append,Nat.sub_add_cancel hcap.1] using h
 
-/-- The complete fuel excursion on the fixed-width arithmetic packet. -/
+/-- Positive-fuel excursion wrapper on the embedded moving packet: decrements
+`fuel` by `1` without changing its bit width and lands at `actionEntry k` in at
+most `2 * (e + M + 6) + 6 + (4 * fuel.length + 3)` steps. -/
 theorem positive (e d M k : Nat) (fuel : Word) (c : TapeData)
     (hd : d≤M) (hk : 1≤k ∧ k≤5) (hp : 0<value fuel) :
     ∃ fuel' t,
@@ -37,6 +47,9 @@ theorem positive (e d M k : Nat) (fuel : Word) (c : TapeData)
   · simpa only [embed,payload_packet] using he
   · simpa only [data_length e d M hd,show e+M+5+1=e+M+6 by omega] using ht
 
+/-- Zero-fuel excursion wrapper on the embedded moving packet: restores the
+all-zero `fuel` word and routes to `"fail"` in exactly
+`2 * (e + M + 6) + 6 + (4 * fuel.length + 3)` steps. -/
 theorem zero (e d M k : Nat) (fuel : Word) (c : TapeData)
     (hd : d≤M) (hk : 1≤k ∧ k≤5) (hz : value fuel=0) :
     Executes (step program) (embed (addr ("F"++toString k++".enter")) e M fuel (d,c))

@@ -1,10 +1,28 @@
 import PNP.ReifiedPartrec
 import PNP.EffectiveWitnessSearch
 
-/-! Tier-1 `PrimrecAST` recognizer for `Foundation`'s Tait/LK2 `Bootstrapping.Proof Peano`
-predicate (with zero-duplication `Nat`, `Primrec₂`, `Nat.Partrec.Code`, and computable
-`PR.Blueprint 0` exports) plus pure `PrimrecAST` formula-code builders `conditionalCodeAST`
-and `substNumeralAST`. -/
+/-!
+# Computable Primitive-Recursive Recognizer for Peano Arithmetic Proofs
+
+Constructs a `PrimrecAST` recognizer for `Foundation`'s Tait/LK2 `Bootstrapping.Proof Peano`
+predicate together with pure `PrimrecAST` formula-code builders (`conditionalCodeAST` and
+`substNumeralAST`).
+
+Key architectural components:
+- **Tag dispatch and strong recursion:** Helpers bridging `PrimrecAST` to `Nat` list/HFS
+  operations in `Bootstrapping` (`fstIdx`, `sndIdx`, `listMax`, HFS `insert` and `⊆`).
+- **Parameterized `O(1)`-unfolding term and formula combinators:** `mkIsUTermAST`, `termRecAST`,
+  `mkIsUFormulaAST`, `uformulaRec1AST`, and `mkSubstCodeAST` keep kernel proof terms compact by
+  abstracting sub-ASTs as parameters before instantiating them on concrete ASTs marked
+  `@[irreducible]`.
+- **Structural `O(|φ|)` axiom recognizers:** Pattern-matching ASTs (`CodePat`, `matchPatAST`) for
+  the 9 equality axioms (`𝗘𝗤`), 17 `PeanoMinus` axioms, and the full induction schema
+  (`InductionR`), combined into `checkDerivationPeanoAST` and `checkProofPeanoAST`.
+- **Exports:** Zero-duplication `Nat` Boolean evaluator (`checkProofPeanoNat`), `Primrec₂` /
+  `PrimrecPred` proofs, compiled `Nat.Partrec.Code` (`checkProofPeanoCode`), and computable
+  `PR.Blueprint 0` (`checkProofBlueprint`) bridges to `EffectiveWitnessSearch` and
+  `FiniteObstruction`.
+-/
 
 namespace PNP.ComputablePeanoProof
 
@@ -17,6 +35,7 @@ open List (getElem?_cons_zero getElem?_cons_succ getElem?_nil)
 
 /-! ### Tag Dispatch, Strong Recursion, and `Nat` Bridges for `Bootstrapping` -/
 
+/-- Structural pattern matching a Gödel-coded arithmetic expression built from constants, pairs, and successor-pairs (`Nat.pair a b + 1`). -/
 inductive CodePat : Type
   | const : Nat → CodePat
   | pair : CodePat → CodePat → CodePat
@@ -25,16 +44,23 @@ inductive CodePat : Type
 private abbrev up := Nat.unpair_pair
 private abbrev asc := Nat.add_sub_cancel
 
+/-- Boolean conjunction (`0`/`1`) combinator on `PrimrecAST`. -/
 abbrev and2AST (a b : PrimrecAST) : PrimrecAST := .comp andBoolAST (.pair a b)
+/-- Boolean disjunction (`0`/`1`) combinator on `PrimrecAST`. -/
 abbrev or2AST (a b : PrimrecAST) : PrimrecAST := .comp orBoolAST (.pair a b)
+/-- Equality test (`0`/`1`) combinator on `PrimrecAST`. -/
 abbrev eq2AST (a b : PrimrecAST) : PrimrecAST := .comp eqAST (.pair a b)
+/-- Less-than-or-equal test (`0`/`1`) combinator on `PrimrecAST`. -/
 abbrev le2AST (a b : PrimrecAST) : PrimrecAST := .comp leAST (.pair a b)
+/-- Strict less-than test (`0`/`1`) combinator on `PrimrecAST`. -/
 abbrev lt2AST (a b : PrimrecAST) : PrimrecAST := .comp ltAST (.pair a b)
 
+/-- Multi-way branch combinator dispatching on `evalAST tag n` into a list of `PrimrecAST` branches (defaulting to `0`). -/
 def dispatchTagAST (tag : PrimrecAST) : List PrimrecAST → PrimrecAST
   | [] => .zero
   | b :: bs => iteAST (eq2AST tag .zero) b (dispatchTagAST (.comp predAST tag) bs)
 
+/-- Semantics of `dispatchTagAST`: selects and evaluates branch `bs[evalAST tag n]?`, or `0` out of range. -/
 theorem evalAST_dispatchTagAST (bs : List PrimrecAST) (tag : PrimrecAST) (n : Nat) :
     evalAST (dispatchTagAST tag bs) n =
       match bs[evalAST tag n]? with | some b => evalAST b n | none => 0 := by
@@ -112,9 +138,11 @@ private theorem succ_eq_of_unpair {m t r : Nat} (ht : m.unpair.1 = t) (hr : m.un
     m + 1 = Nat.pair t r + 1 :=
   congrArg (· + 1) (by rw [← ht, ← hr, Nat.pair_unpair])
 
+/-- Unary strong-recursion wrapper passing `Nat.pair n (listCode [f 0, ..., f (n-1)])` to `step`. -/
 def strongRec1AST (step : PrimrecAST) : PrimrecAST :=
   .comp (strongRecAST (.comp step .right)) (.pair .zero idAST)
 
+/-- Unfolding equation for `strongRec1AST` in terms of `listCode` over `List.range n`. -/
 theorem evalAST_strongRec1AST (step : PrimrecAST) (n : Nat) :
     evalAST (strongRec1AST step) n =
       evalAST step (Nat.pair n (listCode ((List.range n).map (evalAST (strongRec1AST step))))) := by
@@ -137,9 +165,11 @@ private theorem hist_getD {f : Nat → Nat} {n j : Nat} (hj : j < n) :
     (Nat.natToList (listCode ((List.range n).map f))).getD j 0 = f j := by
   simp [List.getD_eq_getElem?_getD, List.getElem?_range hj]
 
+/-- `Bootstrapping` sequence adjunction `x ∷ v` on `Nat` equals `Nat.pair x v + 1`. -/
 @[simp] theorem nat_adjoin_eq (x v : Nat) : (x ∷ v : Nat) = Nat.pair x v + 1 := by
   simp [adjoin_def, nat_pair_eq]
 
+/-- `fstIdx e` on `Nat` extracts the head of `Nat.natToList e` (defaulting to `0`). -/
 @[simp] theorem nat_fstIdx_eq (e : Nat) : (fstIdx e : Nat) = (Nat.natToList e).headD 0 := by
   cases e with
   | zero => simp [fstIdx, PNP.ArithmeticCoding.pi_one_nat, Nat.natToList]
@@ -147,6 +177,7 @@ private theorem hist_getD {f : Nat → Nat} {n j : Nat} (hj : j < n) :
     conv_lhs => rw [succ_eq_adjoin (m : Nat), fstIdx_adjoin]
     simp [PNP.ArithmeticCoding.pi_one_nat, Nat.natToList]
 
+/-- `sndIdx e` on `Nat` equals the `listCode` of the tail of `Nat.natToList e`. -/
 @[simp] theorem nat_sndIdx_eq (e : Nat) : (sndIdx e : Nat) = listCode (Nat.natToList e).tail := by
   cases e with
   | zero => simp [sndIdx, PNP.ArithmeticCoding.pi_two_nat, Nat.natToList, listCode]
@@ -154,6 +185,7 @@ private theorem hist_getD {f : Nat → Nat} {n j : Nat} (hj : j < n) :
     conv_lhs => rw [succ_eq_adjoin (m : Nat), sndIdx_adjoin]
     simp [PNP.ArithmeticCoding.pi_two_nat, Nat.natToList]
 
+/-- `v.[i]` on `Nat` equals `(Nat.natToList v).getD i 0`. -/
 @[simp] theorem nat_nth_eq (v i : Nat) : (v.[i] : Nat) = (Nat.natToList v).getD i 0 := by
   induction i generalizing v with
   | zero => rw [nth_zero, nat_fstIdx_eq]; cases Nat.natToList v <;> rfl
@@ -161,6 +193,7 @@ private theorem hist_getD {f : Nat → Nat} {n j : Nat} (hj : j < n) :
     rw [show (i + 1 : Nat) = (i : Nat) + 1 from rfl, nth_succ, ih, nat_sndIdx_eq, natToList_listCode]
     cases Nat.natToList v <;> simp
 
+/-- `len v` on `Nat` equals `(Nat.natToList v).length`. -/
 @[simp] theorem nat_len_eq (v : Nat) : (len v : Nat) = (Nat.natToList v).length := by
   induction v using Nat.strong_induction_on with
   | h v ih => cases v with
@@ -170,6 +203,7 @@ private theorem hist_getD {f : Nat → Nat} {n j : Nat} (hj : j < n) :
       rw [PNP.ArithmeticCoding.pi_two_nat, ih m.unpair.2 (Nat.lt_succ_of_le (Nat.unpair_right_le m))]
       simp [Nat.natToList]
 
+/-- `listMax v` on `Nat` equals `(Nat.natToList v).foldr max 0`. -/
 @[simp] theorem nat_listMax_eq (v : Nat) : (listMax v : Nat) = (Nat.natToList v).foldr max 0 := by
   induction v using Nat.strong_induction_on with
   | h v ih => cases v with
@@ -183,6 +217,7 @@ private theorem hist_getD {f : Nat → Nat} {n j : Nat} (hj : j < n) :
       · rw [(oring_max_eq (V := Nat)).1 (Nat.eq_or_lt_of_le h) |>.1, Nat.max_eq_right h]
       · rw [(oring_max_eq (V := Nat)).2 (Nat.eq_or_lt_of_le h) |>.1, Nat.max_eq_left h]
 
+/-- `concat v z` on `Nat` equals `listCode (Nat.natToList v ++ [z])`. -/
 @[simp] theorem nat_concat_eq (v z : Nat) : (concat v z : Nat) = listCode (Nat.natToList v ++ [z]) := by
   induction v using Nat.strong_induction_on with
   | h v ih => cases v with
@@ -227,20 +262,28 @@ private theorem vec_nat_eq (F : Nat → Nat) (FV : Nat → Nat → Nat)
 
 /-! ### Syntax Constructors, HFS Operations, and Term/Formula Recognizers -/
 
+/-- `PrimrecAST` computing `fstIdx` (sequence head) via `listHeadAST`. -/
 def fstIdxAST : PrimrecAST := listHeadAST
+/-- `PrimrecAST` computing `sndIdx` (sequence tail) via `listTailAST`. -/
 def sndIdxAST : PrimrecAST := listTailAST
+/-- Evaluation of `fstIdxAST` matches `Bootstrapping.fstIdx`. -/
 @[simp] theorem evalAST_fstIdxAST (e : Nat) : evalAST fstIdxAST e = (fstIdx e : Nat) := by simp [fstIdxAST]
+/-- Evaluation of `sndIdxAST` matches `Bootstrapping.sndIdx`. -/
 @[simp] theorem evalAST_sndIdxAST (e : Nat) : evalAST sndIdxAST e = (sndIdx e : Nat) := by simp [sndIdxAST]
 attribute [irreducible] fstIdxAST sndIdxAST
 
+/-- `PrimrecAST` computing `listMax` by folding `maxAST` over a Gödel-coded list. -/
 def listMaxAST : PrimrecAST := .comp (listFoldrAST (.comp maxAST .right)) (.pair .zero (.pair idAST .zero))
+/-- Evaluation of `listMaxAST` matches `Bootstrapping.listMax`. -/
 @[simp] theorem evalAST_listMaxAST (v : Nat) : evalAST listMaxAST v = listMax v := by
   simp [listMaxAST, nat_listMax_eq]
 attribute [irreducible] listMaxAST
 
+/-- `PrimrecAST` computing hereditarily finite set insertion `insert x s` by setting bit `x` of `s`. -/
 def hfsInsertAST : PrimrecAST :=
   iteAST (eq2AST (.comp bitTestAST (.pair .right .left)) (constAST 1))
     .right (.comp addAST (.pair .right (.comp pow2AST .left)))
+/-- Evaluation of `hfsInsertAST` on `Nat.pair x s` matches `insert x s` on `Nat`. -/
 @[simp] theorem evalAST_hfsInsertAST (x s : Nat) :
     evalAST hfsInsertAST (Nat.pair x s) = (insert x s : Nat) := by
   simp only [hfsInsertAST, evalAST_iteAST, evalAST_comp, evalAST_eqAST, evalAST_bitTestAST,
@@ -248,12 +291,14 @@ def hfsInsertAST : PrimrecAST :=
     up, nat_insert_eq, Nat.pow_eq]
   by_cases h : (s / 2 ^ x) % 2 = 1 <;> simp [h]
 
+/-- `PrimrecAST` deciding hereditarily finite set inclusion `s1 ⊆ s2` via bounded bit-testing. -/
 def hfsSubsetAST : PrimrecAST :=
   .comp (boundedAllAST (or2AST (eq2AST (.comp bitTestAST (.pair (.comp .left .left) .right)) .zero)
     (eq2AST (.comp bitTestAST (.pair (.comp .right .left) .right)) (constAST 1))))
     (.pair idAST .left)
 
 open Classical in
+/-- Evaluation of `hfsSubsetAST` on `Nat.pair s1 s2` matches `(decide (s1 ⊆ s2)).toNat`. -/
 @[simp] theorem evalAST_hfsSubsetAST (s1 s2 : Nat) :
     evalAST hfsSubsetAST (Nat.pair s1 s2) = (decide ((s1 : Nat) ⊆ (s2 : Nat))).toNat := by
   simp only [hfsSubsetAST, evalAST_comp, evalAST_pair, evalAST_idAST, evalAST_left, evalAST_boundedAllAST,
@@ -267,35 +312,59 @@ open Classical in
       · exact Or.inl (Nat.mod_two_ne_one.mp hm)⟩
 attribute [irreducible] hfsInsertAST hfsSubsetAST
 
+/-- `PrimrecAST` encoding a bound variable term `^#z`. -/
 def qqBvarAST : PrimrecAST := .comp .succ (.pair .zero idAST)
+/-- `PrimrecAST` encoding a free variable term `^&x`. -/
 def qqFvarAST : PrimrecAST := .comp .succ (.pair (constAST 1) idAST)
+/-- `PrimrecAST` encoding a function application term `^func k f v`. -/
 def qqFuncAST : PrimrecAST := .comp .succ (.pair (constAST 2) idAST)
+/-- `PrimrecAST` encoding a positive atomic relation formula `^rel k r v`. -/
 def qqRelAST : PrimrecAST := .comp .succ (.pair .zero idAST)
+/-- `PrimrecAST` encoding a negated atomic relation formula `^nrel k r v`. -/
 def qqNRelAST : PrimrecAST := .comp .succ (.pair (constAST 1) idAST)
+/-- Constant `PrimrecAST` encoding the verum formula `^⊤`. -/
 def qqVerumAST : PrimrecAST := constAST (Nat.pair 2 0 + 1)
+/-- Constant `PrimrecAST` encoding the falsum formula `^⊥`. -/
 def qqFalsumAST : PrimrecAST := constAST (Nat.pair 3 0 + 1)
+/-- `PrimrecAST` encoding conjunction `p ^⋏ q`. -/
 def qqAndAST : PrimrecAST := .comp .succ (.pair (constAST 4) idAST)
+/-- `PrimrecAST` encoding disjunction `p ^⋎ q`. -/
 def qqOrAST : PrimrecAST := .comp .succ (.pair (constAST 5) idAST)
+/-- `PrimrecAST` encoding universal quantification `^∀ p`. -/
 def qqAllAST : PrimrecAST := .comp .succ (.pair (constAST 6) idAST)
+/-- `PrimrecAST` encoding existential quantification `^∃ p`. -/
 def qqExsAST : PrimrecAST := .comp .succ (.pair (constAST 7) idAST)
 
+/-- Evaluation of `qqBvarAST` matches `^#z`. -/
 @[simp] theorem evalAST_qqBvarAST (z : Nat) : evalAST qqBvarAST z = (^#z : Nat) := by simp [qqBvarAST, qqBvar, nat_pair_eq]
+/-- Evaluation of `qqFvarAST` matches `^&x`. -/
 @[simp] theorem evalAST_qqFvarAST (x : Nat) : evalAST qqFvarAST x = (^&x : Nat) := by simp [qqFvarAST, qqFvar, nat_pair_eq]
+/-- Evaluation of `qqFuncAST` matches `^func k f v`. -/
 @[simp] theorem evalAST_qqFuncAST (k f v : Nat) :
     evalAST qqFuncAST (Nat.pair k (Nat.pair f v)) = (^func k f v : Nat) := by simp [qqFuncAST, qqFunc, nat_pair_eq]
+/-- Evaluation of `qqRelAST` matches `^rel k r v`. -/
 @[simp] theorem evalAST_qqRelAST (k r v : Nat) :
     evalAST qqRelAST (Nat.pair k (Nat.pair r v)) = (^rel k r v : Nat) := by simp [qqRelAST, qqRel, nat_pair_eq]
+/-- Evaluation of `qqNRelAST` matches `^nrel k r v`. -/
 @[simp] theorem evalAST_qqNRelAST (k r v : Nat) :
     evalAST qqNRelAST (Nat.pair k (Nat.pair r v)) = (^nrel k r v : Nat) := by simp [qqNRelAST, qqNRel, nat_pair_eq]
+/-- Evaluation of `qqVerumAST` matches `^⊤`. -/
 @[simp] theorem evalAST_qqVerumAST (n : Nat) : evalAST qqVerumAST n = (^⊤ : Nat) := by simp [qqVerumAST, qqVerum, nat_pair_eq]
+/-- Evaluation of `qqFalsumAST` matches `^⊥`. -/
 @[simp] theorem evalAST_qqFalsumAST (n : Nat) : evalAST qqFalsumAST n = (^⊥ : Nat) := by simp [qqFalsumAST, qqFalsum, nat_pair_eq]
+/-- Evaluation of `qqAndAST` matches `p ^⋏ q`. -/
 @[simp] theorem evalAST_qqAndAST (p q : Nat) : evalAST qqAndAST (Nat.pair p q) = (p ^⋏ q : Nat) := by simp [qqAndAST, qqAnd, nat_pair_eq]
+/-- Evaluation of `qqOrAST` matches `p ^⋎ q`. -/
 @[simp] theorem evalAST_qqOrAST (p q : Nat) : evalAST qqOrAST (Nat.pair p q) = (p ^⋎ q : Nat) := by simp [qqOrAST, qqOr, nat_pair_eq]
+/-- Evaluation of `qqAllAST` matches `^∀ p`. -/
 @[simp] theorem evalAST_qqAllAST (p : Nat) : evalAST qqAllAST p = (^∀ p : Nat) := by simp [qqAllAST, qqAll, nat_pair_eq]
+/-- Evaluation of `qqExsAST` matches `^∃ p`. -/
 @[simp] theorem evalAST_qqExsAST (p : Nat) : evalAST qqExsAST p = (^∃ p : Nat) := by simp [qqExsAST, qqExs, nat_pair_eq]
 attribute [irreducible] qqBvarAST qqFvarAST qqFuncAST qqRelAST qqNRelAST qqVerumAST qqFalsumAST qqAndAST qqOrAST qqAllAST qqExsAST
 
+/-- `PrimrecAST` iterating universal quantification `k` times (`qqAlls p k`). -/
 def qqAllsAST : PrimrecAST := .prec idAST (.comp qqAllAST (.comp .right .right))
+/-- Evaluation of `qqAllsAST` on `Nat.pair p k` matches `qqAlls p k`. -/
 @[simp] theorem evalAST_qqAllsAST (p k : Nat) : evalAST qqAllsAST (Nat.pair p k) = (qqAlls p k : Nat) := by
   induction k with
   | zero => simp [qqAllsAST]
@@ -303,7 +372,9 @@ def qqAllsAST : PrimrecAST := .prec idAST (.comp qqAllAST (.comp .right .right))
     rw [qqAllsAST, evalAST_prec_succ]; simp only [evalAST_comp, evalAST_qqAllAST, evalAST_right, up]
     change (^∀ (evalAST qqAllsAST (Nat.pair p k)) : Nat) = _; rw [ih]; simp [qqAlls_succ]
 
+/-- `PrimrecAST` constructing the coded vector `[ ^&0, ..., ^&(m-1) ]` (`fvarVec m`). -/
 def fvarVecAST : PrimrecAST := .comp (listBuildAST (.comp qqFvarAST .right)) (.pair .zero idAST)
+/-- Evaluation of `fvarVecAST` matches `fvarVec m`. -/
 @[simp] theorem evalAST_fvarVecAST (m : Nat) : evalAST fvarVecAST m = (fvarVec m : Nat) := by
   simp only [fvarVecAST, evalAST_comp, evalAST_pair, evalAST_zero, evalAST_idAST, evalAST_listBuildAST,
     evalAST_qqFvarAST, evalAST_right, up]
@@ -314,10 +385,12 @@ def fvarVecAST : PrimrecAST := .comp (listBuildAST (.comp qqFvarAST .right)) (.p
       natToList_listCode, List.range_succ, List.map_append, List.map_singleton]
 attribute [irreducible] qqAllsAST fvarVecAST
 
+/-- `PrimrecAST` recognizing valid function symbol arity/index pairs `(k, f)` in `ℒₒᵣ`. -/
 def isLORFuncAST : PrimrecAST :=
   and2AST (or2AST (eq2AST .left .zero) (eq2AST .left (constAST 2))) (lt2AST .right (constAST 2))
 
 open Classical in
+/-- Evaluation of `isLORFuncAST` decides `(ℒₒᵣ).IsFunc k f`. -/
 @[simp] theorem evalAST_isLORFuncAST (k f : Nat) :
     evalAST isLORFuncAST (Nat.pair k f) = (decide ((ℒₒᵣ).IsFunc (k : Nat) (f : Nat))).toNat := by
   simp only [isLORFuncAST, evalAST_comp, evalAST_andBoolAST, evalAST_orBoolAST, evalAST_eqAST, evalAST_ltAST,
@@ -329,9 +402,11 @@ open Classical in
     show (⌜(Language.Mul.mul : (ℒₒᵣ).Func 2)⌝ : Nat) = 1 from rfl,
     lt_two_iff, or_and_right, and_or_left, and_or_left, or_assoc]; exact Iff.rfl
 
+/-- `PrimrecAST` recognizing valid relation symbol arity/index pairs `(k, r)` in `ℒₒᵣ`. -/
 def isLORRelAST : PrimrecAST := and2AST (eq2AST .left (constAST 2)) (lt2AST .right (constAST 2))
 
 open Classical in
+/-- Evaluation of `isLORRelAST` decides `(ℒₒᵣ).IsRel k r`. -/
 @[simp] theorem evalAST_isLORRelAST (k r : Nat) :
     evalAST isLORRelAST (Nat.pair k r) = (decide ((ℒₒᵣ).IsRel (k : Nat) (r : Nat))).toNat := by
   simp only [isLORRelAST, evalAST_comp, evalAST_andBoolAST, evalAST_eqAST, evalAST_ltAST,
@@ -343,6 +418,7 @@ attribute [irreducible] isLORFuncAST isLORRelAST
 
 /-! ### Parameterized Term Recognizers and Term Recursion (`O(1)` Kernel Unfolding) -/
 
+/-- Parameterized `PrimrecAST` recognizer for `IsUTerm ℒₒᵣ`, abstracting the function-symbol checker `fnChk`. -/
 def mkIsUTermAST (fnChk : PrimrecAST) : PrimrecAST :=
   let t := PrimrecAST.left; let hist := PrimrecAST.right
   let u := PrimrecAST.comp predAST t; let tag := PrimrecAST.comp .left u; let rest := PrimrecAST.comp .right u
@@ -359,6 +435,7 @@ private theorem qqFvar_sub1 (x : Nat) : ((^&x : Nat) - 1) = Nat.pair 1 x := by s
 private theorem qqFunc_sub1 (k f v : Nat) : ((^func k f v : Nat) - 1) = Nat.pair 2 (Nat.pair k (Nat.pair f v)) := by simp [qqFunc, nat_pair_eq]
 
 open Classical in
+/-- Correctness of `mkIsUTermAST` for any sound function-symbol checker `fnChk`. -/
 theorem evalAST_mkIsUTermAST (fnChk : PrimrecAST)
     (hfn : ∀ k f, evalAST fnChk (Nat.pair k f) = (decide ((ℒₒᵣ).IsFunc (k : Nat) (f : Nat))).toNat) (t : Nat) :
     evalAST (mkIsUTermAST fnChk) t = (decide (IsUTerm (V := Nat) ℒₒᵣ t)).toNat := by
@@ -396,18 +473,22 @@ theorem evalAST_mkIsUTermAST (fnChk : PrimrecAST)
             (have h1 := congrArg (fun n => (n - 1).unpair.1) h;
              simp [htag, qqBvar_sub1, qqFvar_sub1, qqFunc_sub1] at h1)
 
+/-- Concrete `PrimrecAST` recognizing coded first-order terms `IsUTerm ℒₒᵣ`. -/
 def isUTermAST : PrimrecAST := mkIsUTermAST isLORFuncAST
 open Classical in
+/-- Evaluation of `isUTermAST` decides `IsUTerm ℒₒᵣ t`. -/
 @[simp] theorem evalAST_isUTermAST (t : Nat) :
     evalAST isUTermAST t = (decide (IsUTerm (V := Nat) ℒₒᵣ t)).toNat :=
   evalAST_mkIsUTermAST isLORFuncAST evalAST_isLORFuncAST t
 attribute [irreducible] mkIsUTermAST isUTermAST
 
+/-- Parameterized `PrimrecAST` recognizer for `IsUTermVec ℒₒᵣ k v`, abstracting the term checker `uAST`. -/
 def mkIsUTermVecAST (uAST : PrimrecAST) : PrimrecAST :=
   and2AST (eq2AST .left (.comp listLenAST .right))
     (.comp (boundedAllAST (.comp uAST (.comp listGetD0AST (.pair .left .right)))) (.pair .right .left))
 
 open Classical in
+/-- Correctness of `mkIsUTermVecAST` for any sound term checker `uAST`. -/
 theorem evalAST_mkIsUTermVecAST (uAST : PrimrecAST)
     (hu : ∀ t, evalAST uAST t = (decide (IsUTerm (V := Nat) ℒₒᵣ t)).toNat) (k v : Nat) :
     evalAST (mkIsUTermVecAST uAST) (Nat.pair k v) = (decide (IsUTermVec (V := Nat) ℒₒᵣ k v)).toNat := by
@@ -416,13 +497,16 @@ theorem evalAST_mkIsUTermVecAST (uAST : PrimrecAST)
     up, toNat_and_eq, toNat_ne_zero_iff]
   exact decide_toNat_congr (by simp [IsUTermVec])
 
+/-- Concrete `PrimrecAST` recognizing length-`k` term vectors `IsUTermVec ℒₒᵣ k v`. -/
 def isUTermVecAST : PrimrecAST := mkIsUTermVecAST isUTermAST
 open Classical in
+/-- Evaluation of `isUTermVecAST` decides `IsUTermVec ℒₒᵣ k v`. -/
 @[simp] theorem evalAST_isUTermVecAST (k v : Nat) :
     evalAST isUTermVecAST (Nat.pair k v) = (decide (IsUTermVec (V := Nat) ℒₒᵣ k v)).toNat :=
   evalAST_mkIsUTermVecAST isUTermAST evalAST_isUTermAST k v
 attribute [irreducible] mkIsUTermVecAST isUTermVecAST
 
+/-- Parameterized context-carrying structural recursion over coded terms (`IsUTerm ℒₒᵣ`) via `strongRecAST`. -/
 def termRecAST (uAST bvarC fvarC funcC : PrimrecAST) : PrimrecAST :=
   let ctx := PrimrecAST.left; let th := PrimrecAST.right
   let t := PrimrecAST.comp .left th; let hist := PrimrecAST.comp .right th
@@ -434,6 +518,7 @@ def termRecAST (uAST bvarC fvarC funcC : PrimrecAST) : PrimrecAST :=
       .comp funcC (.pair ctx (.pair k (.pair (.comp .left fv) mapped))) ]) .zero)
 
 open Classical in
+/-- Correctness of `termRecAST` against any context-indexed term recursion `F ctx t`. -/
 theorem evalAST_termRecAST (F : Nat → Nat → Nat) (uAST bvarC fvarC funcC : PrimrecAST)
     (hu : ∀ t, evalAST uAST t = (decide (IsUTerm (V := Nat) ℒₒᵣ t)).toNat) (ctx : Nat)
     (hnot : ∀ t : Nat, ¬ IsUTerm (V := Nat) ℒₒᵣ t → F ctx t = 0)
@@ -467,10 +552,12 @@ theorem evalAST_termRecAST (F : Nat → Nat → Nat) (uAST bvarC fvarC funcC : P
         ht, decide_false, Bool.toNat_false, ↓reduceIte, evalAST_zero]
       exact (hnot t ht).symm
 
+/-- Parameterless specialization of `termRecAST` (fixes context to `0`). -/
 def termRec0AST (uAST bvarC fvarC funcC : PrimrecAST) : PrimrecAST :=
   .comp (termRecAST uAST bvarC fvarC funcC) (.pair .zero idAST)
 
 open Classical in
+/-- Correctness of `termRec0AST` against any unary term recursion `F t`. -/
 theorem evalAST_termRec0AST (F : Nat → Nat) (uAST bvarC fvarC funcC : PrimrecAST)
     (hu : ∀ t, evalAST uAST t = (decide (IsUTerm (V := Nat) ℒₒᵣ t)).toNat)
     (hnot : ∀ t, ¬ IsUTerm (V := Nat) ℒₒᵣ t → F t = 0)
@@ -484,10 +571,12 @@ theorem evalAST_termRec0AST (F : Nat → Nat) (uAST bvarC fvarC funcC : PrimrecA
   exact evalAST_termRecAST (fun _ => F) uAST bvarC fvarC funcC hu 0 hnot hb hf hfn t
 attribute [irreducible] termRecAST termRec0AST
 
+/-- Parameterized `PrimrecAST` lifting a unary term map `fAST` to coded term vectors (returning `0` on invalid vectors). -/
 def mapUTermVec1AST (utv fAST : PrimrecAST) : PrimrecAST :=
   iteAST utv (.comp (listMapAST (.comp fAST .right)) (.pair .zero .right)) .zero
 
 open Classical in
+/-- Correctness of `mapUTermVec1AST` against any guarded term-vector map `FV k v`. -/
 theorem evalAST_mapUTermVec1AST (F : Nat → Nat) (FV : Nat → Nat → Nat) (utv fAST : PrimrecAST)
     (hutv : ∀ k v, evalAST utv (Nat.pair k v) = (decide (IsUTermVec (V := Nat) ℒₒᵣ k v)).toNat)
     (hf : ∀ t, evalAST fAST t = F t)
@@ -497,11 +586,13 @@ theorem evalAST_mapUTermVec1AST (F : Nat → Nat) (FV : Nat → Nat → Nat) (ut
   rw [mapUTermVec1AST, evalAST_iteAST, hutv, hvec]
   by_cases hv : IsUTermVec (V := Nat) ℒₒᵣ k v <;> simp [hv, hf]
 
+/-- Parameterized `PrimrecAST` lifting a context-taking term map `fAST` to coded term vectors. -/
 def mapUTermVec2AST (utv fAST : PrimrecAST) : PrimrecAST :=
   iteAST (.comp utv (.pair .left (.comp .right .right)))
     (.comp (listMapAST fAST) (.pair (.comp .left .right) (.comp .right .right))) .zero
 
 open Classical in
+/-- Correctness of `mapUTermVec2AST` against any guarded context-taking term-vector map `FV k w v`. -/
 theorem evalAST_mapUTermVec2AST (F : Nat → Nat → Nat) (FV : Nat → Nat → Nat → Nat) (utv fAST : PrimrecAST)
     (hutv : ∀ k v, evalAST utv (Nat.pair k v) = (decide (IsUTermVec (V := Nat) ℒₒᵣ k v)).toNat)
     (hf : ∀ w t, evalAST fAST (Nat.pair w t) = F w t)
@@ -520,9 +611,11 @@ private theorem termBVVec_nat_eq (k v : Nat) :
   vec_nat_eq (termBV (V := Nat) ℒₒᵣ) (termBVVec (V := Nat) ℒₒᵣ) len_termBVVec (fun hv hi => nth_termBVVec hv hi)
     (fun h => IsUTerm.BV.construction.resultVec_of_not ℒₒᵣ ![] h) k v
 
+/-- `PrimrecAST` computing the bound-variable upper bound `termBV ℒₒᵣ t` of a coded term. -/
 def termBVAST : PrimrecAST :=
   termRec0AST isUTermAST (.comp .succ .right) .zero (.comp listMaxAST (.comp .right (.comp .right .right)))
 open Classical in
+/-- Evaluation of `termBVAST` matches `termBV ℒₒᵣ t`. -/
 @[simp] theorem evalAST_termBVAST (t : Nat) : evalAST termBVAST t = (termBV ℒₒᵣ t : Nat) :=
   evalAST_termRec0AST (termBV (V := Nat) ℒₒᵣ) isUTermAST _ _ _ evalAST_isUTermAST
     (fun _ h => IsUTerm.BV.construction.result_prop_not ℒₒᵣ ![] h)
@@ -531,15 +624,19 @@ open Classical in
       simp only [evalAST_comp, evalAST_listMaxAST, evalAST_right, up, termBV_func hkf hv]
       congr 1; simpa [hv] using (termBVVec_nat_eq k v).symm) t
 
+/-- `PrimrecAST` mapping `termBVAST` across a coded term vector (`termBVVec ℒₒᵣ`). -/
 def termBVVecAST : PrimrecAST := mapUTermVec1AST isUTermVecAST termBVAST
 open Classical in
+/-- Evaluation of `termBVVecAST` matches `termBVVec ℒₒᵣ k v`. -/
 @[simp] theorem evalAST_termBVVecAST (k v : Nat) :
     evalAST termBVVecAST (Nat.pair k v) = (termBVVec ℒₒᵣ k v : Nat) :=
   evalAST_mapUTermVec1AST _ _ isUTermVecAST termBVAST evalAST_isUTermVecAST evalAST_termBVAST termBVVec_nat_eq k v
 
+/-- Parameterized `PrimrecAST` recognizing coded `n`-semiterms (`IsSemiterm ℒₒᵣ n t`). -/
 def mkIsSemitermAST (uAST bvT : PrimrecAST) : PrimrecAST :=
   and2AST (.comp uAST .right) (le2AST (.comp bvT .right) .left)
 open Classical in
+/-- Correctness of `mkIsSemitermAST` for sound term and bound-variable ASTs. -/
 theorem evalAST_mkIsSemitermAST (uAST bvT : PrimrecAST)
     (hu : ∀ t, evalAST uAST t = (decide (IsUTerm (V := Nat) ℒₒᵣ t)).toNat)
     (hbv : ∀ t, evalAST bvT t = (termBV ℒₒᵣ t : Nat)) (n t : Nat) :
@@ -548,8 +645,10 @@ theorem evalAST_mkIsSemitermAST (uAST bvT : PrimrecAST)
     evalAST_pair, evalAST_right, evalAST_left, up, toNat_and_eq]
   exact decide_toNat_congr (by simp [IsSemiterm.def, foundation_le_iff_nat_le])
 
+/-- Concrete `PrimrecAST` recognizing coded `n`-semiterms `IsSemiterm ℒₒᵣ n t`. -/
 def isSemitermAST : PrimrecAST := mkIsSemitermAST isUTermAST termBVAST
 open Classical in
+/-- Evaluation of `isSemitermAST` decides `IsSemiterm ℒₒᵣ n t`. -/
 @[simp] theorem evalAST_isSemitermAST (n t : Nat) :
     evalAST isSemitermAST (Nat.pair n t) = (decide (IsSemiterm (V := Nat) ℒₒᵣ n t)).toNat :=
   evalAST_mkIsSemitermAST isUTermAST termBVAST evalAST_isUTermAST evalAST_termBVAST n t
@@ -561,9 +660,11 @@ private theorem termShiftVec_nat_eq (k v : Nat) :
   vec_nat_eq (termShift (V := Nat) ℒₒᵣ) (termShiftVec (V := Nat) ℒₒᵣ) len_termShiftVec (fun hv hi => nth_termShiftVec hv hi)
     (fun h => TermShift.construction.resultVec_of_not ℒₒᵣ ![] h) k v
 
+/-- `PrimrecAST` shifting free variables upward by 1 in a coded term (`termShift ℒₒᵣ`). -/
 def termShiftAST : PrimrecAST :=
   termRec0AST isUTermAST (.comp qqBvarAST .right) (.comp qqFvarAST (.comp .succ .right)) (.comp qqFuncAST .right)
 open Classical in
+/-- Evaluation of `termShiftAST` matches `termShift ℒₒᵣ t`. -/
 @[simp] theorem evalAST_termShiftAST (t : Nat) : evalAST termShiftAST t = (termShift ℒₒᵣ t : Nat) :=
   evalAST_termRec0AST (termShift (V := Nat) ℒₒᵣ) isUTermAST _ _ _ evalAST_isUTermAST
     (fun _ h => TermShift.construction.result_prop_not ℒₒᵣ ![] h)
@@ -572,8 +673,10 @@ open Classical in
       simp only [evalAST_comp, evalAST_qqFuncAST, evalAST_right, up, termShift_func hkf hv]
       congr 1; simpa [hv] using (termShiftVec_nat_eq k v).symm) t
 
+/-- `PrimrecAST` shifting free variables across a coded term vector (`termShiftVec ℒₒᵣ`). -/
 def termShiftVecAST : PrimrecAST := mapUTermVec1AST isUTermVecAST termShiftAST
 open Classical in
+/-- Evaluation of `termShiftVecAST` matches `termShiftVec ℒₒᵣ k v`. -/
 @[simp] theorem evalAST_termShiftVecAST (k v : Nat) :
     evalAST termShiftVecAST (Nat.pair k v) = (termShiftVec ℒₒᵣ k v : Nat) :=
   evalAST_mapUTermVec1AST _ _ isUTermVecAST termShiftAST evalAST_isUTermVecAST evalAST_termShiftAST termShiftVec_nat_eq k v
@@ -585,9 +688,11 @@ private theorem termBShiftVec_nat_eq (k v : Nat) :
   vec_nat_eq (termBShift (V := Nat) ℒₒᵣ) (termBShiftVec (V := Nat) ℒₒᵣ) len_termBShiftVec (fun hv hi => nth_termBShiftVec hv hi)
     (fun h => TermBShift.construction.resultVec_of_not ℒₒᵣ ![] h) k v
 
+/-- `PrimrecAST` shifting bound variables upward by 1 in a coded term (`termBShift ℒₒᵣ`). -/
 def termBShiftAST : PrimrecAST :=
   termRec0AST isUTermAST (.comp qqBvarAST (.comp .succ .right)) (.comp qqFvarAST .right) (.comp qqFuncAST .right)
 open Classical in
+/-- Evaluation of `termBShiftAST` matches `termBShift ℒₒᵣ t`. -/
 @[simp] theorem evalAST_termBShiftAST (t : Nat) : evalAST termBShiftAST t = (termBShift ℒₒᵣ t : Nat) :=
   evalAST_termRec0AST (termBShift (V := Nat) ℒₒᵣ) isUTermAST _ _ _ evalAST_isUTermAST
     (fun _ h => TermBShift.construction.result_prop_not ℒₒᵣ ![] h)
@@ -596,21 +701,27 @@ open Classical in
       simp only [evalAST_comp, evalAST_qqFuncAST, evalAST_right, up, termBShift_func hkf hv]
       congr 1; simpa [hv] using (termBShiftVec_nat_eq k v).symm) t
 
+/-- `PrimrecAST` shifting bound variables across a coded term vector (`termBShiftVec ℒₒᵣ`). -/
 def termBShiftVecAST : PrimrecAST := mapUTermVec1AST isUTermVecAST termBShiftAST
 open Classical in
+/-- Evaluation of `termBShiftVecAST` matches `termBShiftVec ℒₒᵣ k v`. -/
 @[simp] theorem evalAST_termBShiftVecAST (k v : Nat) :
     evalAST termBShiftVecAST (Nat.pair k v) = (termBShiftVec ℒₒᵣ k v : Nat) :=
   evalAST_mapUTermVec1AST _ _ isUTermVecAST termBShiftAST evalAST_isUTermVecAST evalAST_termBShiftAST termBShiftVec_nat_eq k v
 
+/-- Parameterized `PrimrecAST` computing quantifier-binder lifting `qVec ℒₒᵣ w`. -/
 def mkQVecAST (bvarC bshV : PrimrecAST) : PrimrecAST :=
   .comp listConsAST (.pair (.comp bvarC .zero) (.comp bshV (.pair listLenAST idAST)))
+/-- Correctness of `mkQVecAST` against `qVec ℒₒᵣ w`. -/
 theorem evalAST_mkQVecAST (bvarC bshV : PrimrecAST)
     (hb : ∀ z, evalAST bvarC z = (^#z : Nat))
     (hbs : ∀ k v, evalAST bshV (Nat.pair k v) = (termBShiftVec ℒₒᵣ k v : Nat)) (w : Nat) :
     evalAST (mkQVecAST bvarC bshV) w = (qVec ℒₒᵣ w : Nat) := by
   simp [mkQVecAST, hb, hbs, qVec]
 
+/-- Concrete `PrimrecAST` computing `qVec ℒₒᵣ w` for lifting substitution vectors under a binder. -/
 def qVecAST : PrimrecAST := mkQVecAST qqBvarAST termBShiftVecAST
+/-- Evaluation of `qVecAST` matches `qVec ℒₒᵣ w`. -/
 @[simp] theorem evalAST_qVecAST (w : Nat) : evalAST qVecAST w = (qVec ℒₒᵣ w : Nat) :=
   evalAST_mkQVecAST qqBvarAST termBShiftVecAST evalAST_qqBvarAST evalAST_termBShiftVecAST w
 
@@ -621,8 +732,10 @@ private theorem termSubstVec_nat_eq (k w v : Nat) :
   vec_nat_eq (termSubst (V := Nat) ℒₒᵣ w) (fun k' v' => termSubstVec (V := Nat) ℒₒᵣ k' w v')
     len_termSubstVec (fun hv hi => nth_termSubstVec hv hi) (fun h => TermSubst.construction.resultVec_of_not ℒₒᵣ ![w] h) k v
 
+/-- `PrimrecAST` performing simultaneous bound-variable substitution in a coded term (`termSubst ℒₒᵣ`). -/
 def termSubstAST : PrimrecAST := termRecAST isUTermAST listGetD0AST (.comp qqFvarAST .right) (.comp qqFuncAST .right)
 open Classical in
+/-- Evaluation of `termSubstAST` matches `termSubst ℒₒᵣ w t`. -/
 @[simp] theorem evalAST_termSubstAST (w t : Nat) :
     evalAST termSubstAST (Nat.pair w t) = (termSubst ℒₒᵣ w t : Nat) :=
   evalAST_termRecAST (termSubst (V := Nat) ℒₒᵣ) isUTermAST _ _ _ evalAST_isUTermAST w
@@ -632,8 +745,10 @@ open Classical in
       simp only [evalAST_comp, evalAST_qqFuncAST, evalAST_right, up, termSubst_func hkf hv]
       congr 1; simpa [hv] using (termSubstVec_nat_eq k w v).symm) t
 
+/-- `PrimrecAST` performing simultaneous bound-variable substitution across a coded term vector (`termSubstVec ℒₒᵣ`). -/
 def termSubstVecAST : PrimrecAST := mapUTermVec2AST isUTermVecAST termSubstAST
 open Classical in
+/-- Evaluation of `termSubstVecAST` matches `termSubstVec ℒₒᵣ k w v`. -/
 @[simp] theorem evalAST_termSubstVecAST (k w v : Nat) :
     evalAST termSubstVecAST (Nat.pair k (Nat.pair w v)) = (termSubstVec ℒₒᵣ k w v : Nat) :=
   evalAST_mapUTermVec2AST _ _ isUTermVecAST termSubstAST evalAST_isUTermVecAST evalAST_termSubstAST termSubstVec_nat_eq k w v
@@ -642,6 +757,7 @@ attribute [irreducible] mkIsSemitermAST mkQVecAST termBVAST termBVVecAST isSemit
 
 /-! ### Parameterized Formula Recognizers and Formula Transformations (`O(1)` Kernel Unfolding) -/
 
+/-- Parameterized `PrimrecAST` recognizer for `IsUFormula ℒₒᵣ`, abstracting relation and term-vector checkers. -/
 def mkIsUFormulaAST (relChk utv : PrimrecAST) : PrimrecAST :=
   let p := PrimrecAST.left; let hist := PrimrecAST.right
   let u := PrimrecAST.comp predAST p; let tag := PrimrecAST.comp .left u; let rest := PrimrecAST.comp .right u
@@ -672,6 +788,7 @@ private theorem isUFormula_succ_tag {m : Nat} (h : IsUFormula (V := Nat) ℒₒ�
      simp [congrArg Prod.fst hp, congrArg Prod.snd hp])
 
 open Classical in
+/-- Correctness of `mkIsUFormulaAST` for sound relation and term-vector checkers. -/
 theorem evalAST_mkIsUFormulaAST (relChk utv : PrimrecAST)
     (hrel : ∀ k r, evalAST relChk (Nat.pair k r) = (decide ((ℒₒᵣ).IsRel (k : Nat) (r : Nat))).toNat)
     (hutv : ∀ k v, evalAST utv (Nat.pair k v) = (decide (IsUTermVec (V := Nat) ℒₒᵣ k v)).toNat)
@@ -732,13 +849,16 @@ theorem evalAST_mkIsUFormulaAST (relChk utv : PrimrecAST)
       · simp only [getElem?_cons_succ, getElem?_nil]
         exact zero_eq_decide_toNat fun h => Nat.not_lt_of_ge (htag ▸ Nat.le_add_left 8 tag) (isUFormula_succ_tag h).1
 
+/-- Concrete `PrimrecAST` recognizing coded first-order formulas `IsUFormula ℒₒᵣ`. -/
 def isUFormulaAST : PrimrecAST := mkIsUFormulaAST isLORRelAST isUTermVecAST
 open Classical in
+/-- Evaluation of `isUFormulaAST` decides `IsUFormula ℒₒᵣ p`. -/
 @[simp] theorem evalAST_isUFormulaAST (p : Nat) :
     evalAST isUFormulaAST p = (decide (IsUFormula (V := Nat) ℒₒᵣ p)).toNat :=
   evalAST_mkIsUFormulaAST isLORRelAST isUTermVecAST evalAST_isLORRelAST evalAST_isUTermVecAST p
 attribute [irreducible] mkIsUFormulaAST isUFormulaAST
 
+/-- Parameterized unary structural recursion combinator over coded formulas (`IsUFormula ℒₒᵣ`). -/
 def uformulaRec1AST (uf relC nrelC verV falV andC orC allC exsC : PrimrecAST) : PrimrecAST :=
   let p := PrimrecAST.left; let hist := PrimrecAST.right
   let u := PrimrecAST.comp predAST p; let tag := PrimrecAST.comp .left u; let rest := PrimrecAST.comp .right u
@@ -750,6 +870,7 @@ def uformulaRec1AST (uf relC nrelC verV falV andC orC allC exsC : PrimrecAST) : 
       .comp allC (recAt rest), .comp exsC (recAt rest) ]) .zero)
 
 open Classical in
+/-- Correctness of `uformulaRec1AST` against any structural formula recursion `F p`. -/
 theorem evalAST_uformulaRec1AST (F : Nat → Nat)
     (uf relC nrelC verV falV andC orC allC exsC : PrimrecAST)
     (huf : ∀ p, evalAST uf p = (decide (IsUFormula (V := Nat) ℒₒᵣ p)).toNat)
@@ -803,11 +924,13 @@ theorem evalAST_uformulaRec1AST (F : Nat → Nat)
       exact (hnot p hp).symm
 attribute [irreducible] uformulaRec1AST
 
+/-- Parameterized `PrimrecAST` computing the bound-variable upper bound `bv ℒₒᵣ p` of a coded formula. -/
 def mkBvAST (uf lmax tbvV : PrimrecAST) : PrimrecAST :=
   let relBV := PrimrecAST.comp lmax (.comp tbvV (.pair .left (.comp .right .right)))
   uformulaRec1AST uf relBV relBV .zero .zero maxAST maxAST predAST predAST
 
 open Classical in
+/-- Correctness of `mkBvAST` against `bv ℒₒᵣ p`. -/
 theorem evalAST_mkBvAST (uf lmax tbvV : PrimrecAST)
     (huf : ∀ p, evalAST uf p = (decide (IsUFormula (V := Nat) ℒₒᵣ p)).toNat)
     (hlm : ∀ v, evalAST lmax v = listMax v)
@@ -841,13 +964,17 @@ theorem evalAST_mkBvAST (uf lmax tbvV : PrimrecAST)
       · simp
       · rw [show (k + 1 : Nat) = (k : Nat) + 1 from rfl]; simp) p
 
+/-- Concrete `PrimrecAST` computing `bv ℒₒᵣ p`. -/
 def bvAST : PrimrecAST := mkBvAST isUFormulaAST listMaxAST termBVVecAST
+/-- Evaluation of `bvAST` matches `bv ℒₒᵣ p`. -/
 @[simp] theorem evalAST_bvAST (p : Nat) : evalAST bvAST p = (bv ℒₒᵣ p : Nat) :=
   evalAST_mkBvAST isUFormulaAST listMaxAST termBVVecAST evalAST_isUFormulaAST evalAST_listMaxAST evalAST_termBVVecAST p
 
+/-- Parameterized `PrimrecAST` recognizing coded `n`-semiformulas (`IsSemiformula ℒₒᵣ n p`). -/
 def mkIsSemiformulaAST (uf bvF : PrimrecAST) : PrimrecAST :=
   and2AST (.comp uf .right) (le2AST (.comp bvF .right) .left)
 open Classical in
+/-- Correctness of `mkIsSemiformulaAST` against `IsSemiformula ℒₒᵣ n p`. -/
 theorem evalAST_mkIsSemiformulaAST (uf bvF : PrimrecAST)
     (huf : ∀ p, evalAST uf p = (decide (IsUFormula (V := Nat) ℒₒᵣ p)).toNat)
     (hbv : ∀ p, evalAST bvF p = (bv ℒₒᵣ p : Nat)) (n p : Nat) :
@@ -856,15 +983,19 @@ theorem evalAST_mkIsSemiformulaAST (uf bvF : PrimrecAST)
     evalAST_pair, evalAST_right, evalAST_left, up, toNat_and_eq]
   exact decide_toNat_congr (by simp [isSemiformula_iff, foundation_le_iff_nat_le])
 
+/-- Concrete `PrimrecAST` recognizing coded `n`-semiformulas `IsSemiformula ℒₒᵣ n p`. -/
 def isSemiformulaAST : PrimrecAST := mkIsSemiformulaAST isUFormulaAST bvAST
 open Classical in
+/-- Evaluation of `isSemiformulaAST` decides `IsSemiformula ℒₒᵣ n p`. -/
 @[simp] theorem evalAST_isSemiformulaAST (n p : Nat) :
     evalAST isSemiformulaAST (Nat.pair n p) = (decide (IsSemiformula (V := Nat) ℒₒᵣ n p)).toNat :=
   evalAST_mkIsSemiformulaAST isUFormulaAST bvAST evalAST_isUFormulaAST evalAST_bvAST n p
 
+/-- Parameterized `PrimrecAST` recognizing HFS-coded sets of closed formulas (`IsFormulaSet ℒₒᵣ s`). -/
 def mkIsFormulaSetAST (bit sf : PrimrecAST) : PrimrecAST :=
   .comp (boundedAllAST (or2AST (eq2AST bit .zero) (.comp sf (.pair .zero .right)))) (.pair idAST idAST)
 open Classical in
+/-- Correctness of `mkIsFormulaSetAST` against `IsFormulaSet ℒₒᵣ s`. -/
 theorem evalAST_mkIsFormulaSetAST (bit sf : PrimrecAST)
     (hbit : ∀ n, evalAST bit n = (n.unpair.1 / Nat.pow 2 n.unpair.2) % 2)
     (hsf : ∀ n p, evalAST sf (Nat.pair n p) = (decide (IsSemiformula (V := Nat) ℒₒᵣ n p)).toNat) (s : Nat) :
@@ -879,15 +1010,19 @@ theorem evalAST_mkIsFormulaSetAST (bit sf : PrimrecAST)
       · exact Or.inr (h p ((bitTest_eq_one_iff_mem s p).mp hm))
       · exact Or.inl (Nat.mod_two_ne_one.mp hm)⟩
 
+/-- Concrete `PrimrecAST` recognizing coded sequents `IsFormulaSet ℒₒᵣ s`. -/
 def isFormulaSetAST : PrimrecAST := mkIsFormulaSetAST bitTestAST isSemiformulaAST
 open Classical in
+/-- Evaluation of `isFormulaSetAST` decides `IsFormulaSet ℒₒᵣ s`. -/
 @[simp] theorem evalAST_isFormulaSetAST (s : Nat) :
     evalAST isFormulaSetAST s = (decide (IsFormulaSet (V := Nat) ℒₒᵣ s)).toNat :=
   evalAST_mkIsFormulaSetAST bitTestAST isSemiformulaAST evalAST_bitTestAST evalAST_isSemiformulaAST s
 
+/-- Parameterized `PrimrecAST` computing syntactic De Morgan negation `Bootstrapping.neg ℒₒᵣ p`. -/
 def mkNegCodeAST (uf : PrimrecAST) : PrimrecAST :=
   uformulaRec1AST uf qqNRelAST qqRelAST qqFalsumAST qqVerumAST qqOrAST qqAndAST qqExsAST qqAllAST
 open Classical in
+/-- Correctness of `mkNegCodeAST` against `Bootstrapping.neg ℒₒᵣ p`. -/
 theorem evalAST_mkNegCodeAST (uf : PrimrecAST)
     (huf : ∀ p, evalAST uf p = (decide (IsUFormula (V := Nat) ℒₒᵣ p)).toNat) (p : Nat) :
     evalAST (mkNegCodeAST uf) p = (Bootstrapping.neg ℒₒᵣ p : Nat) :=
@@ -898,27 +1033,35 @@ theorem evalAST_mkNegCodeAST (uf : PrimrecAST)
     (fun p1 p2 hp1 hp2 => by simp [hp1, hp2]) (fun p1 p2 hp1 hp2 => by simp [hp1, hp2])
     (fun p1 hp1 => by simp [hp1]) (fun p1 hp1 => by simp [hp1]) p
 
+/-- Concrete `PrimrecAST` computing `Bootstrapping.neg ℒₒᵣ p`. -/
 def negCodeAST : PrimrecAST := mkNegCodeAST isUFormulaAST
+/-- Evaluation of `negCodeAST` matches `Bootstrapping.neg ℒₒᵣ p`. -/
 @[simp] theorem evalAST_negCodeAST (p : Nat) : evalAST negCodeAST p = (Bootstrapping.neg ℒₒᵣ p : Nat) :=
   evalAST_mkNegCodeAST isUFormulaAST evalAST_isUFormulaAST p
 
+/-- Parameterized `PrimrecAST` computing coded implication `imp ℒₒᵣ p q = neg p ⋎ q`. -/
 def mkImpCodeAST (orC negC : PrimrecAST) : PrimrecAST := .comp orC (.pair (.comp negC .left) .right)
+/-- Correctness of `mkImpCodeAST` against `imp ℒₒᵣ p q`. -/
 theorem evalAST_mkImpCodeAST (orC negC : PrimrecAST)
     (hor : ∀ p q, evalAST orC (Nat.pair p q) = (p ^⋎ q : Nat))
     (hneg : ∀ p, evalAST negC p = (Bootstrapping.neg ℒₒᵣ p : Nat)) (p q : Nat) :
     evalAST (mkImpCodeAST orC negC) (Nat.pair p q) = (imp ℒₒᵣ p q : Nat) := by
   simp [mkImpCodeAST, hor, hneg, Bootstrapping.imp]
 
+/-- Concrete `PrimrecAST` computing coded implication `imp ℒₒᵣ p q`. -/
 def impCodeAST : PrimrecAST := mkImpCodeAST qqOrAST negCodeAST
+/-- Evaluation of `impCodeAST` matches `imp ℒₒᵣ p q`. -/
 @[simp] theorem evalAST_impCodeAST (p q : Nat) :
     evalAST impCodeAST (Nat.pair p q) = (imp ℒₒᵣ p q : Nat) :=
   evalAST_mkImpCodeAST qqOrAST negCodeAST evalAST_qqOrAST evalAST_negCodeAST p q
 
+/-- Parameterized `PrimrecAST` shifting free variables upward by 1 in a coded formula (`shift ℒₒᵣ`). -/
 def mkShiftCodeAST (uf tshV : PrimrecAST) : PrimrecAST :=
   let shRel (ctor : PrimrecAST) := PrimrecAST.comp ctor (.pair .left (.pair (.comp .left .right)
     (.comp tshV (.pair .left (.comp .right .right)))))
   uformulaRec1AST uf (shRel qqRelAST) (shRel qqNRelAST) qqVerumAST qqFalsumAST qqAndAST qqOrAST qqAllAST qqExsAST
 open Classical in
+/-- Correctness of `mkShiftCodeAST` against `shift ℒₒᵣ p`. -/
 theorem evalAST_mkShiftCodeAST (uf tshV : PrimrecAST)
     (huf : ∀ p, evalAST uf p = (decide (IsUFormula (V := Nat) ℒₒᵣ p)).toNat)
     (htsh : ∀ k v, evalAST tshV (Nat.pair k v) = (termShiftVec ℒₒᵣ k v : Nat)) (p : Nat) :
@@ -930,15 +1073,19 @@ theorem evalAST_mkShiftCodeAST (uf tshV : PrimrecAST)
     (fun p1 p2 hp1 hp2 => by simp [hp1, hp2]) (fun p1 p2 hp1 hp2 => by simp [hp1, hp2])
     (fun p1 hp1 => by simp [hp1]) (fun p1 hp1 => by simp [hp1]) p
 
+/-- Concrete `PrimrecAST` computing `shift ℒₒᵣ p`. -/
 def shiftCodeAST : PrimrecAST := mkShiftCodeAST isUFormulaAST termShiftVecAST
+/-- Evaluation of `shiftCodeAST` matches `shift ℒₒᵣ p`. -/
 @[simp] theorem evalAST_shiftCodeAST (p : Nat) : evalAST shiftCodeAST p = (shift ℒₒᵣ p : Nat) :=
   evalAST_mkShiftCodeAST isUFormulaAST termShiftVecAST evalAST_isUFormulaAST evalAST_termShiftVecAST p
 
+/-- Parameterized `PrimrecAST` shifting free variables across every formula in a coded sequent (`setShift ℒₒᵣ`). -/
 def mkSetShiftCodeAST (bit ins sh : PrimrecAST) : PrimrecAST :=
   let x := PrimrecAST.comp .left .right; let ih := PrimrecAST.comp .right .right
   .comp (.prec .zero (iteAST (eq2AST (.comp bit (.pair .left x)) (constAST 1))
     (.comp ins (.pair (.comp sh x) ih)) ih)) (.pair idAST idAST)
 
+/-- Correctness of `mkSetShiftCodeAST` against `setShift ℒₒᵣ s`. -/
 theorem evalAST_mkSetShiftCodeAST (bit ins sh : PrimrecAST)
     (hbit : ∀ n, evalAST bit n = (n.unpair.1 / Nat.pow 2 n.unpair.2) % 2)
     (hins : ∀ x s, evalAST ins (Nat.pair x s) = (insert x s : Nat))
@@ -967,7 +1114,9 @@ theorem evalAST_mkSetShiftCodeAST (bit ins sh : PrimrecAST)
   apply mem_ext; intro y; rw [hmem s y, mem_setShift_iff]
   exact ⟨fun ⟨x, _, hxs, hy⟩ => ⟨x, hxs, hy⟩, fun ⟨x, hxs, hy⟩ => ⟨x, lt_of_mem hxs, hxs, hy⟩⟩
 
+/-- Concrete `PrimrecAST` computing `setShift ℒₒᵣ s`. -/
 def setShiftCodeAST : PrimrecAST := mkSetShiftCodeAST bitTestAST hfsInsertAST shiftCodeAST
+/-- Evaluation of `setShiftCodeAST` matches `setShift ℒₒᵣ s`. -/
 @[simp] theorem evalAST_setShiftCodeAST (s : Nat) :
     evalAST setShiftCodeAST s = (setShift ℒₒᵣ s : Nat) :=
   evalAST_mkSetShiftCodeAST bitTestAST hfsInsertAST shiftCodeAST evalAST_bitTestAST evalAST_hfsInsertAST evalAST_shiftCodeAST s
@@ -975,6 +1124,7 @@ attribute [irreducible] mkBvAST mkIsSemiformulaAST mkIsFormulaSetAST mkNegCodeAS
   mkShiftCodeAST mkSetShiftCodeAST bvAST isSemiformulaAST isFormulaSetAST negCodeAST impCodeAST
   shiftCodeAST setShiftCodeAST
 
+/-- Step body for binder-aware formula substitution (`subst ℒₒᵣ`) used inside `strongRecBinderAST`. -/
 def mkSubstStepAST (uf tsubV : PrimrecAST) : PrimrecAST :=
   let w := PrimrecAST.left; let eh := PrimrecAST.right
   let p := PrimrecAST.comp .left eh; let hh := PrimrecAST.comp .right eh
@@ -991,10 +1141,12 @@ def mkSubstStepAST (uf tsubV : PrimrecAST) : PrimrecAST :=
       .comp qqOrAST (.pair (sameAt (.comp .left rest)) (sameAt (.comp .right rest))),
       .comp qqAllAST (nextAt rest), .comp qqExsAST (nextAt rest) ]) .zero
 
+/-- Parameterized `PrimrecAST` performing simultaneous bound-variable substitution in a coded formula (`subst ℒₒᵣ`). -/
 def mkSubstCodeAST (qv uf tsubV : PrimrecAST) : PrimrecAST :=
   strongRecBinderAST qv (mkSubstStepAST uf tsubV)
 
 open Classical in
+/-- Correctness of `mkSubstCodeAST` against `subst ℒₒᵣ w p`. -/
 theorem evalAST_mkSubstCodeAST (qv uf tsubV : PrimrecAST)
     (hqv : ∀ w, evalAST qv w = (qVec ℒₒᵣ w : Nat))
     (huf : ∀ p, evalAST uf p = (decide (IsUFormula (V := Nat) ℒₒᵣ p)).toNat)
@@ -1039,25 +1191,33 @@ theorem evalAST_mkSubstCodeAST (qv uf tsubV : PrimrecAST)
         Bool.toNat_false, ↓reduceIte, evalAST_zero]
       exact (substs_not_uformula hp).symm
 
+/-- Concrete `PrimrecAST` computing `subst ℒₒᵣ w p`. -/
 def substCodeAST : PrimrecAST := mkSubstCodeAST qVecAST isUFormulaAST termSubstVecAST
+/-- Evaluation of `substCodeAST` matches `subst ℒₒᵣ w p`. -/
 @[simp] theorem evalAST_substCodeAST (w p : Nat) :
     evalAST substCodeAST (Nat.pair w p) = (subst ℒₒᵣ w p : Nat) :=
   evalAST_mkSubstCodeAST qVecAST isUFormulaAST termSubstVecAST evalAST_qVecAST evalAST_isUFormulaAST evalAST_termSubstVecAST w p
 attribute [irreducible] mkSubstStepAST mkSubstCodeAST substCodeAST
 
+/-- Parameterized `PrimrecAST` substituting a single term `t` for bound variable `0` (`substs1 ℒₒᵣ t p`). -/
 def mkSubsts1CodeAST (sub : PrimrecAST) : PrimrecAST :=
   .comp sub (.pair (.comp listConsAST (.pair .left .zero)) .right)
+/-- Correctness of `mkSubsts1CodeAST` against `substs1 ℒₒᵣ t p`. -/
 theorem evalAST_mkSubsts1CodeAST (sub : PrimrecAST)
     (hsub : ∀ w p, evalAST sub (Nat.pair w p) = (subst ℒₒᵣ w p : Nat)) (t p : Nat) :
     evalAST (mkSubsts1CodeAST sub) (Nat.pair t p) = (substs1 ℒₒᵣ t p : Nat) := by
   simp [mkSubsts1CodeAST, hsub, Bootstrapping.substs1]
 
+/-- Concrete `PrimrecAST` computing single-variable substitution `substs1 ℒₒᵣ t p`. -/
 def substs1CodeAST : PrimrecAST := mkSubsts1CodeAST substCodeAST
+/-- Evaluation of `substs1CodeAST` matches `substs1 ℒₒᵣ t p`. -/
 @[simp] theorem evalAST_substs1CodeAST (t p : Nat) :
     evalAST substs1CodeAST (Nat.pair t p) = (substs1 ℒₒᵣ t p : Nat) :=
   evalAST_mkSubsts1CodeAST substCodeAST evalAST_substCodeAST t p
 
+/-- Parameterized `PrimrecAST` opening a binder with fresh free variable `^&0` (`Bootstrapping.free ℒₒᵣ p`). -/
 def mkFreeCodeAST (sub1 fv sh : PrimrecAST) : PrimrecAST := .comp sub1 (.pair (.comp fv .zero) sh)
+/-- Correctness of `mkFreeCodeAST` against `Bootstrapping.free ℒₒᵣ p`. -/
 theorem evalAST_mkFreeCodeAST (sub1 fv sh : PrimrecAST)
     (hs1 : ∀ t p, evalAST sub1 (Nat.pair t p) = (substs1 ℒₒᵣ t p : Nat))
     (hfv : ∀ x, evalAST fv x = (^&x : Nat))
@@ -1065,25 +1225,35 @@ theorem evalAST_mkFreeCodeAST (sub1 fv sh : PrimrecAST)
     evalAST (mkFreeCodeAST sub1 fv sh) p = (Bootstrapping.free ℒₒᵣ p : Nat) := by
   simp [mkFreeCodeAST, hs1, hfv, hsh, Bootstrapping.free]
 
+/-- Concrete `PrimrecAST` computing `Bootstrapping.free ℒₒᵣ p`. -/
 def freeCodeAST : PrimrecAST := mkFreeCodeAST substs1CodeAST qqFvarAST shiftCodeAST
+/-- Evaluation of `freeCodeAST` matches `Bootstrapping.free ℒₒᵣ p`. -/
 @[simp] theorem evalAST_freeCodeAST (p : Nat) :
     evalAST freeCodeAST p = (Bootstrapping.free ℒₒᵣ p : Nat) :=
   evalAST_mkFreeCodeAST substs1CodeAST qqFvarAST shiftCodeAST evalAST_substs1CodeAST evalAST_qqFvarAST evalAST_shiftCodeAST p
 
+/-- Constant `PrimrecAST` encoding the arithmetic numeral `𝟎`. -/
 def qqZeroAST : PrimrecAST := .comp qqFuncAST (.pair .zero (.pair .zero .zero))
+/-- Constant `PrimrecAST` encoding the arithmetic numeral `𝟏`. -/
 def qqOneAST : PrimrecAST := .comp qqFuncAST (.pair .zero (.pair (constAST 1) .zero))
+/-- `PrimrecAST` encoding arithmetic addition `x ^+ y`. -/
 def qqAddAST : PrimrecAST := .comp qqFuncAST (.pair (constAST 2) (.pair .zero
   (.comp listConsAST (.pair .left (.comp listConsAST (.pair .right .zero))))))
+/-- Evaluation of `qqZeroAST` matches `𝟎`. -/
 @[simp] theorem evalAST_qqZeroAST (n : Nat) : evalAST qqZeroAST n = (𝟎 : Nat) := by
   simp [qqZeroAST, Bootstrapping.Arithmetic.zero, qqFuncN_eq_qqFunc]; rfl
+/-- Evaluation of `qqOneAST` matches `𝟏`. -/
 @[simp] theorem evalAST_qqOneAST (n : Nat) : evalAST qqOneAST n = (𝟏 : Nat) := by
   simp [qqOneAST, Bootstrapping.Arithmetic.one, qqFuncN_eq_qqFunc]; rfl
+/-- Evaluation of `qqAddAST` matches `x ^+ y`. -/
 @[simp] theorem evalAST_qqAddAST (x y : Nat) : evalAST qqAddAST (Nat.pair x y) = (x ^+ y : Nat) := by
   simp [qqAddAST, qqAdd]; rfl
 attribute [irreducible] mkSubsts1CodeAST mkFreeCodeAST substs1CodeAST freeCodeAST qqZeroAST qqOneAST qqAddAST
 
+/-- `PrimrecAST` computing the coded closed arithmetic numeral `numeral x` for any `x : Nat`. -/
 def numeralCodeAST : PrimrecAST :=
   iteAST idAST (.comp (.prec qqOneAST (.comp qqAddAST (.pair (.comp .right .right) qqOneAST))) (.pair .zero predAST)) qqZeroAST
+/-- Evaluation of `numeralCodeAST` matches `numeral x`. -/
 @[simp] theorem evalAST_numeralCodeAST (x : Nat) :
     evalAST numeralCodeAST x = (numeral x : Nat) := by
   have haux : ∀ k : Nat,
@@ -1095,9 +1265,11 @@ attribute [irreducible] numeralCodeAST
 
 /-! ### Structural `O(|φ|)` Axiom Recognizers (`9` `𝗘𝗤` + `17` `PeanoMinus` + `InductionScheme`) -/
 
+/-- Evaluate a `CodePat` pattern to the exact `Nat` Gödel code it matches. -/
 def CodePat.val : CodePat → Nat
   | .const k => k | .pair a b => Nat.pair a.val b.val | .succPair a b => Nat.pair a.val b.val + 1
 
+/-- Compile a `CodePat` into an `O(|P|)`-sized `PrimrecAST` exact-equality recognizer. -/
 def matchPatAST : CodePat → PrimrecAST
   | .const k => eq2AST idAST (constAST k)
   | .pair a b => and2AST (.comp (matchPatAST a) .left) (.comp (matchPatAST b) .right)
@@ -1105,6 +1277,7 @@ def matchPatAST : CodePat → PrimrecAST
     iteAST idAST (.comp (and2AST (.comp (matchPatAST a) .left) (.comp (matchPatAST b) .right)) predAST) .zero
 
 open Classical in
+/-- Evaluation of `matchPatAST P` decides `x = P.val`. -/
 @[simp] theorem evalAST_matchPatAST (P : CodePat) (x : Nat) :
     evalAST (matchPatAST P) x = (decide (x = P.val)).toNat := by
   induction P generalizing x with
@@ -1129,10 +1302,12 @@ open Classical in
       exact decide_toNat_congr ⟨fun ⟨h1, h2⟩ => congrArg (· + 1) (by rw [← h1, ← h2, Nat.pair_unpair]),
         fun h => by have hm := Nat.succ.inj h; subst hm; simp⟩
 
+/-- Compile a list of `CodePat` patterns into a disjunctive `PrimrecAST` membership recognizer. -/
 def matchAnyPatAST : List CodePat → PrimrecAST
   | [] => .zero | p :: ps => or2AST (matchPatAST p) (matchAnyPatAST ps)
 
 open Classical in
+/-- Evaluation of `matchAnyPatAST ps` decides `∃ P ∈ ps, x = P.val`. -/
 @[simp] theorem evalAST_matchAnyPatAST (ps : List CodePat) (x : Nat) :
     evalAST (matchAnyPatAST ps) x = (decide (∃ P ∈ ps, x = P.val)).toNat := by
   induction ps with
@@ -1145,28 +1320,51 @@ open Classical in
     exact decide_toNat_congr (by simp [exists_eq_or_imp])
 attribute [irreducible] matchPatAST matchAnyPatAST
 
+/-- Pattern for the empty Gödel-coded vector (`0`). -/
 def pNil : CodePat := .const 0
+/-- Pattern for a two-element coded term vector `[a, b]`. -/
 def pVec2 (a b : CodePat) : CodePat := .succPair a (.succPair b pNil)
+/-- Pattern for bound variable `^#z`. -/
 def pBvar (z : Nat) : CodePat := .succPair (.const 0) (.const z)
+/-- Pattern for function application `^func k f v`. -/
 def pFunc (k f : Nat) (v : CodePat) : CodePat := .succPair (.const 2) (.pair (.const k) (.pair (.const f) v))
+/-- Pattern for the constant term `𝟎`. -/
 def pZero : CodePat := pFunc 0 0 pNil
+/-- Pattern for the constant term `𝟏`. -/
 def pOne : CodePat := pFunc 0 1 pNil
+/-- Pattern for binary addition `a ^+ b`. -/
 def pAdd (a b : CodePat) : CodePat := pFunc 2 0 (pVec2 a b)
+/-- Pattern for binary multiplication `a ^* b`. -/
 def pMul (a b : CodePat) : CodePat := pFunc 2 1 (pVec2 a b)
+/-- Pattern for positive atomic relation `^rel k r v`. -/
 def pRel (k r : Nat) (v : CodePat) : CodePat := .succPair (.const 0) (.pair (.const k) (.pair (.const r) v))
+/-- Pattern for negated atomic relation `^nrel k r v`. -/
 def pNRel (k r : Nat) (v : CodePat) : CodePat := .succPair (.const 1) (.pair (.const k) (.pair (.const r) v))
+/-- Pattern for falsum `^⊥`. -/
 def pFalsum : CodePat := .succPair (.const 3) (.const 0)
+/-- Pattern for conjunction `p ^⋏ q`. -/
 def pAnd (p q : CodePat) : CodePat := .succPair (.const 4) (.pair p q)
+/-- Pattern for disjunction `p ^⋎ q`. -/
 def pOr (p q : CodePat) : CodePat := .succPair (.const 5) (.pair p q)
+/-- Pattern for universal quantification `^∀ p`. -/
 def pAll (p : CodePat) : CodePat := .succPair (.const 6) p
+/-- Pattern for existential quantification `^∃ p`. -/
 def pExs (p : CodePat) : CodePat := .succPair (.const 7) p
+/-- Pattern for equality `a ^= b`. -/
 def pEq (a b : CodePat) : CodePat := pRel 2 0 (pVec2 a b)
+/-- Pattern for disequality `¬(a = b)`. -/
 def pNEq (a b : CodePat) : CodePat := pNRel 2 0 (pVec2 a b)
+/-- Pattern for strict order `a ^< b`. -/
 def pLt (a b : CodePat) : CodePat := pRel 2 1 (pVec2 a b)
+/-- Pattern for negated strict order `¬(a < b)`. -/
 def pNLt (a b : CodePat) : CodePat := pNRel 2 1 (pVec2 a b)
+/-- Pattern for non-strict order `a ≤ b` encoded as `(a = b) ⋎ (a < b)`. -/
 def pLe (a b : CodePat) : CodePat := pOr (pEq a b) (pLt a b)
+/-- Pattern shorthand for two nested universal quantifiers `∀∀ p`. -/
 def pAll2 (p : CodePat) : CodePat := pAll (pAll p)
+/-- Pattern shorthand for three nested universal quantifiers `∀∀∀ p`. -/
 def pAll3 (p : CodePat) : CodePat := pAll (pAll (pAll p))
+/-- Pattern shorthand for four nested universal quantifiers `∀∀∀∀ p`. -/
 def pAll4 (p : CodePat) : CodePat := pAll (pAll (pAll (pAll p)))
 
 @[simp] private theorem pBvar_val (z : Nat) : (pBvar z).val = (^#z : Nat) := by simp [pBvar, CodePat.val, qqBvar, nat_pair_eq]
@@ -1188,6 +1386,7 @@ def pAll4 (p : CodePat) : CodePat := pAll (pAll (pAll (pAll p)))
 @[simp] private theorem pAll3_val (p : CodePat) : (pAll3 p).val = (^∀ (^∀ (^∀ p.val)) : Nat) := by simp [pAll3]
 @[simp] private theorem pAll4_val (p : CodePat) : (pAll4 p).val = (^∀ (^∀ (^∀ (^∀ p.val))) : Nat) := by simp [pAll4]
 
+/-- Explicit `CodePat` list matching all 9 equality axioms of `𝗘𝗤 ℒₒᵣ`. -/
 def eqAxiomPats : List CodePat :=
   let eqPrem2 := pOr (pNEq (pBvar 0) (pBvar 2)) (pOr (pNEq (pBvar 1) (pBvar 3)) pFalsum)
   [ pAll (pEq (pBvar 0) (pBvar 0)),
@@ -1199,6 +1398,7 @@ def eqAxiomPats : List CodePat :=
     pAll4 (pOr eqPrem2 (pOr (pNEq (pBvar 0) (pBvar 1)) (pEq (pBvar 2) (pBvar 3)))),
     pAll4 (pOr eqPrem2 (pOr (pNLt (pBvar 0) (pBvar 1)) (pLt (pBvar 2) (pBvar 3)))) ]
 
+/-- Explicit `CodePat` list matching all 17 non-equality axioms of `PeanoMinus`. -/
 def peanoMinusOnlyPats : List CodePat :=
   [ pAll (pEq (pAdd (pBvar 0) pZero) (pBvar 0)),
     pAll3 (pEq (pAdd (pAdd (pBvar 2) (pBvar 1)) (pBvar 0)) (pAdd (pBvar 2) (pAdd (pBvar 1) (pBvar 0)))),
@@ -1316,6 +1516,7 @@ private theorem eqAxiomPats_map : eqAxiomPats.map CodePat.val = eqAxList.map (fu
       Sentence.quote_equals, Sentence.quote_notEquals, Sentence.quote_lessThan, Sentence.quote_notLessThan,
       cquote_fzero, cquote_fone, cquote_fadd, cquote_fmul, cquote_bvar0, cquote_bvar1, cquote_bvar2, cquote_bvar3]
 
+/-- Equivalence between matching `eqAxiomPats` and coding a sentence of `𝗘𝗤 ℒₒᵣ`. -/
 theorem eqAxiomPats_iff (p : Nat) :
     (∃ P ∈ eqAxiomPats, p = P.val) ↔ ∃ σ ∈ (𝗘𝗤 ℒₒᵣ : ArithmeticTheory), p = (⌜σ⌝ : Nat) := by
   have h : (∃ P ∈ eqAxiomPats, p = P.val) ↔ p ∈ eqAxList.map (fun σ => (⌜σ⌝ : Nat)) := by
@@ -1344,6 +1545,7 @@ private theorem peanoMinusOnlyPats_map :
       cquote_bvar0, cquote_bvar1, cquote_bvar2, termBShift_bvar0_add_one]
 
 open PeanoMinus.Axiom in
+/-- Equivalence between matching `peanoMinusOnlyPats` and coding one of the 17 `PeanoMinus` axioms. -/
 theorem peanoMinusOnlyPats_iff (p : Nat) :
     (∃ P ∈ peanoMinusOnlyPats, p = P.val) ↔
       p ∈ ([ addZero, addAssoc, addComm, addEqOfLt, zeroLe, zeroLtOne, oneLeOfZeroLt, addLtAdd,
@@ -1375,14 +1577,18 @@ private theorem mem_ofList_delta1_nat (l : List ArithmeticSentence) (p : Nat) :
     change (Nat ⊧/![p] (Theory.Δ₁.singleton φ).ch.val ∨ Nat ⊧/![p] (Theory.Δ₁.ofList tl).ch.val) ↔ _
     rw [hs, ih]; simp [List.mem_cons, exists_eq_or_imp]
 
+/-- `PrimrecAST` recognizing Gödel codes of the 9 equality axioms `𝗘𝗤 ℒₒᵣ`. -/
 def isEqAxiomAST : PrimrecAST := matchAnyPatAST eqAxiomPats
 open Classical in
+/-- Evaluation of `isEqAxiomAST` decides membership in coded `𝗘𝗤 ℒₒᵣ`. -/
 @[simp] theorem evalAST_isEqAxiomAST (p : Nat) :
     evalAST isEqAxiomAST p = (decide (∃ σ ∈ (𝗘𝗤 ℒₒᵣ : ArithmeticTheory), p = (⌜σ⌝ : Nat))).toNat :=
   (evalAST_matchAnyPatAST eqAxiomPats p).trans (decide_toNat_congr (eqAxiomPats_iff p))
 
+/-- Parameterized `PrimrecAST` disjunction wrapper for combining two predicate ASTs. -/
 def mkOrPredAST (a b : PrimrecAST) : PrimrecAST := or2AST a b
 open Classical in
+/-- Correctness of `mkOrPredAST` whenever `R p ↔ P p ∨ Q p`. -/
 theorem evalAST_mkOrPredAST {P Q R : Nat → Prop} {dP : ∀ p, Decidable (P p)} {dQ : ∀ p, Decidable (Q p)}
     (a b : PrimrecAST)
     (ha : ∀ p, evalAST a p = (@decide (P p) (dP p)).toNat)
@@ -1392,14 +1598,18 @@ theorem evalAST_mkOrPredAST {P Q R : Nat → Prop} {dP : ∀ p, Decidable (P p)}
   simp only [mkOrPredAST, evalAST_comp, evalAST_orBoolAST, evalAST_pair, ha, hb, up, toNat_or_eq]
   exact decide_toNat_congr (hiff p).symm
 
+/-- `PrimrecAST` recognizing Gödel codes of the 17 non-equality `PeanoMinus` axioms. -/
 def peanoMinusOnlyAST : PrimrecAST := matchAnyPatAST peanoMinusOnlyPats
 open Classical in
+/-- Evaluation of `peanoMinusOnlyAST` decides membership in `peanoMinusOnlyPats`. -/
 theorem evalAST_peanoMinusOnlyAST (p : Nat) :
     evalAST peanoMinusOnlyAST p = (decide (∃ P ∈ peanoMinusOnlyPats, p = P.val)).toNat :=
   evalAST_matchAnyPatAST peanoMinusOnlyPats p
+/-- `PrimrecAST` recognizing Gödel codes of all `𝗣𝗔⁻` axioms (`𝗘𝗤 ℒₒᵣ ∪ PeanoMinus`). -/
 def isPeanoMinusAxiomAST : PrimrecAST := mkOrPredAST isEqAxiomAST peanoMinusOnlyAST
 
 open Classical in
+/-- Evaluation of `isPeanoMinusAxiomAST` decides membership in `(𝗣𝗔⁻).Δ₁Class`. -/
 @[simp] theorem evalAST_isPeanoMinusAxiomAST (p : Nat) :
     evalAST isPeanoMinusAxiomAST p = (decide (p ∈ (𝗣𝗔⁻ : ArithmeticTheory).Δ₁Class (V := Nat))).toNat := by
   refine evalAST_mkOrPredAST isEqAxiomAST peanoMinusOnlyAST evalAST_isEqAxiomAST evalAST_peanoMinusOnlyAST (fun q => ?_) p
@@ -1419,11 +1629,13 @@ open Classical in
     · exact ⟨σ, (mem_peanoMinus_iff σ).mpr (Or.inr h2), rfl⟩
 attribute [irreducible] mkOrPredAST isEqAxiomAST peanoMinusOnlyAST isPeanoMinusAxiomAST
 
+/-- Parameterized `PrimrecAST` computing the unquantified induction body `indBodyVal k`. -/
 def mkIndBodyValAST (sub1 zC addC bvC oneC impC allC : PrimrecAST) : PrimrecAST :=
   let s0 := PrimrecAST.comp sub1 (.pair zC idAST)
   let s1 := PrimrecAST.comp sub1 (.pair (.comp addC (.pair (.comp bvC .zero) oneC)) idAST)
   .comp impC (.pair s0 (.comp impC (.pair (.comp allC (.comp impC (.pair idAST s1))) allC)))
 
+/-- Correctness of `mkIndBodyValAST` against `indBodyVal k`. -/
 theorem evalAST_mkIndBodyValAST (sub1 zC addC bvC oneC impC allC : PrimrecAST)
     (hs1 : ∀ t p, evalAST sub1 (Nat.pair t p) = (substs1 ℒₒᵣ t p : Nat))
     (hz : ∀ n, evalAST zC n = (𝟎 : Nat)) (hadd : ∀ x y, evalAST addC (Nat.pair x y) = (x ^+ y : Nat))
@@ -1437,14 +1649,17 @@ theorem evalAST_mkIndBodyValAST (sub1 zC addC bvC oneC impC allC : PrimrecAST)
     rw [substCode_eq]; simp [Bootstrapping.Arithmetic.one, qqFuncN_eq_qqFunc]
   simp [mkIndBodyValAST, hs1, hz, hadd, hbv, hone, himp, hall, indBodyVal, Bootstrapping.substs1, hc0, hc1]
 
+/-- Concrete `PrimrecAST` computing `indBodyVal k` (`k[0] → (∀ x, k[x] → k[x+1]) → ∀ x, k[x]`). -/
 def indBodyValAST : PrimrecAST :=
   mkIndBodyValAST substs1CodeAST qqZeroAST qqAddAST qqBvarAST qqOneAST impCodeAST qqAllAST
+/-- Evaluation of `indBodyValAST` matches `indBodyVal k`. -/
 @[simp] theorem evalAST_indBodyValAST (k : Nat) : evalAST indBodyValAST k = (indBodyVal k : Nat) :=
   evalAST_mkIndBodyValAST substs1CodeAST qqZeroAST qqAddAST qqBvarAST qqOneAST impCodeAST qqAllAST
     evalAST_substs1CodeAST evalAST_qqZeroAST evalAST_qqAddAST evalAST_qqBvarAST evalAST_qqOneAST
     evalAST_impCodeAST evalAST_qqAllAST k
 attribute [irreducible] mkIndBodyValAST indBodyValAST
 
+/-- Parameterized `PrimrecAST` recognizing instances of the Peano induction schema `InductionR`. -/
 def mkIsInductionAxiomAST (sub fv sf indB alls uf sh bvF : PrimrecAST) : PrimrecAST :=
   let p := PrimrecAST.comp .left .left; let m := PrimrecAST.comp .right .left; let b := PrimrecAST.right
   let s := PrimrecAST.comp sub (.pair (.comp fv m) b)
@@ -1456,6 +1671,7 @@ def mkIsInductionAxiomAST (sub fv sf indB alls uf sh bvF : PrimrecAST) : Primrec
   .comp (boundedExsAST checkB) (.pair idAST (.comp .succ idAST))
 
 open Classical in
+/-- Correctness of `mkIsInductionAxiomAST` against `InductionR (fun _ => True) p`. -/
 theorem evalAST_mkIsInductionAxiomAST (sub fv sf indB alls uf sh bvF : PrimrecAST)
     (hsub : ∀ w p, evalAST sub (Nat.pair w p) = (subst ℒₒᵣ w p : Nat))
     (hfv : ∀ m, evalAST fv m = (fvarVec m : Nat))
@@ -1474,24 +1690,29 @@ theorem evalAST_mkIsInductionAxiomAST (sub fv sf indB alls uf sh bvF : PrimrecAS
   apply decide_toNat_congr
   simp only [InductionR, foundation_le_iff_nat_le, Nat.lt_succ_iff, true_and]
 
+/-- Concrete `PrimrecAST` recognizing Gödel codes of Peano induction axioms. -/
 def isInductionAxiomAST : PrimrecAST :=
   mkIsInductionAxiomAST substCodeAST fvarVecAST isSemiformulaAST indBodyValAST qqAllsAST
     isUFormulaAST shiftCodeAST bvAST
 open Classical in
+/-- Evaluation of `isInductionAxiomAST` decides `InductionR (fun _ => True) p`. -/
 @[simp] theorem evalAST_isInductionAxiomAST (p : Nat) :
     evalAST isInductionAxiomAST p = (decide (InductionR (V := Nat) (fun _ => True) p)).toNat :=
   evalAST_mkIsInductionAxiomAST substCodeAST fvarVecAST isSemiformulaAST indBodyValAST qqAllsAST
     isUFormulaAST shiftCodeAST bvAST evalAST_substCodeAST evalAST_fvarVecAST evalAST_isSemiformulaAST
     evalAST_indBodyValAST evalAST_qqAllsAST evalAST_isUFormulaAST evalAST_shiftCodeAST evalAST_bvAST p
 
+/-- Concrete `PrimrecAST` recognizing Gödel codes of all Peano Arithmetic (`Peano`) axioms. -/
 def isPeanoAxiomAST : PrimrecAST := mkOrPredAST isPeanoMinusAxiomAST isInductionAxiomAST
 open Classical in
+/-- Evaluation of `isPeanoAxiomAST` decides membership in `Peano.Δ₁Class`. -/
 @[simp] theorem evalAST_isPeanoAxiomAST (p : Nat) :
     evalAST isPeanoAxiomAST p = (decide (p ∈ Peano.Δ₁Class (V := Nat))).toNat :=
   evalAST_mkOrPredAST isPeanoMinusAxiomAST isInductionAxiomAST evalAST_isPeanoMinusAxiomAST
     evalAST_isInductionAxiomAST (fun _ => Peano.mem_Δ₁Class_iff) p
 attribute [irreducible] mkIsInductionAxiomAST isInductionAxiomAST isPeanoAxiomAST
 
+/-- Parameterized `PrimrecAST` checking coded Tait/LK2 `Derivation T d` via strong recursion over sub-derivations. -/
 def mkCheckDerivationAST
     (fset ins fst bit neg ver andC orC allC exsC free setSh sTerm sub1 subSet axmChk : PrimrecAST) : PrimrecAST :=
   let d := PrimrecAST.left; let hist := PrimrecAST.right
@@ -1516,6 +1737,7 @@ def mkCheckDerivationAST
       and2AST (derivOf a21 (insS a1 s)) (derivOf a22 (insS (.comp neg a1) s)),
       and2AST (memS a) (.comp axmChk a) ])) .zero)
 
+/-- Rule-by-rule `Prop` characterization of a non-zero coded LK2 derivation step `(s, tag, a)`. -/
 def derivRuleProp (T : ArithmeticTheory) [T.Δ₁] (s tag a : Nat) : Prop :=
   match tag with
   | 0 => a ∈ s ∧ Bootstrapping.neg ℒₒᵣ a ∈ s
@@ -1544,6 +1766,7 @@ private theorem pair3_inj {s tag a s' t' a' : Nat}
 
 private theorem np3 (x y z : Nat) : (⟪x, ⟪y, z⟫⟫ + 1 : Nat) = Nat.pair x (Nat.pair y z) + 1 := by simp [nat_pair_eq]
 
+/-- Equivalence reducing `Derivation T (Nat.pair s (Nat.pair tag a) + 1)` to `IsFormulaSet ℒₒᵣ s ∧ derivRuleProp T s tag a`. -/
 theorem derivation_succ_iff {T : ArithmeticTheory} [T.Δ₁] (s tag a : Nat) :
     Derivation (V := Nat) T (Nat.pair s (Nat.pair tag a) + 1) ↔
       IsFormulaSet (V := Nat) ℒₒᵣ s ∧ derivRuleProp T s tag a := by
@@ -1589,6 +1812,7 @@ private theorem ex_p4 {a : Nat} {P : Nat → Nat → Nat → Nat → Prop} :
   ⟨fun h => ⟨_, _, _, _, by simp, h⟩, by rintro ⟨_, _, _, _, rfl, h⟩; simpa only [up] using h⟩
 
 open Classical in
+/-- Correctness of `mkCheckDerivationAST` for any sound theory-axiom checker `axmChk`. -/
 theorem evalAST_mkCheckDerivationAST {T : ArithmeticTheory} [T.Δ₁]
     (fset ins fst bit neg ver andC orC allC exsC free setSh sTerm sub1 subSet axmChk : PrimrecAST)
     (hfset : ∀ s, evalAST fset s = (decide (IsFormulaSet (V := Nat) ℒₒᵣ s)).toNat)
@@ -1680,12 +1904,14 @@ theorem evalAST_mkCheckDerivationAST {T : ArithmeticTheory} [T.Δ₁]
       · simp only [hfs, decide_false, Bool.toNat_false, false_bne_zero_and, Bool.toNat_false]
         exact zero_eq_decide_toNat (fun h => hfs (hrhs.mp h).1)
 
+/-- Concrete `PrimrecAST` recognizing valid coded Tait/LK2 derivations in `Peano`. -/
 def checkDerivationPeanoAST : PrimrecAST :=
   mkCheckDerivationAST isFormulaSetAST hfsInsertAST fstIdxAST bitTestAST negCodeAST qqVerumAST
     qqAndAST qqOrAST qqAllAST qqExsAST freeCodeAST setShiftCodeAST isSemitermAST substs1CodeAST
     hfsSubsetAST isPeanoAxiomAST
 
 open Classical in
+/-- Evaluation of `checkDerivationPeanoAST` decides `Derivation Peano d`. -/
 @[simp] theorem evalAST_checkDerivationPeanoAST (d : Nat) :
     evalAST checkDerivationPeanoAST d = (decide (Derivation (V := Nat) Peano d)).toNat :=
   evalAST_mkCheckDerivationAST (T := Peano) isFormulaSetAST hfsInsertAST fstIdxAST bitTestAST negCodeAST qqVerumAST
@@ -1696,11 +1922,13 @@ open Classical in
     evalAST_substs1CodeAST evalAST_hfsSubsetAST evalAST_isPeanoAxiomAST d
 attribute [irreducible] mkCheckDerivationAST checkDerivationPeanoAST
 
+/-- Parameterized `PrimrecAST` checking `Proof T d φ` (`d` derives the singleton sequent `{φ}`). -/
 def mkCheckProofAST (deriv : PrimrecAST) : PrimrecAST :=
   iteAST .left (and2AST (eq2AST (.comp .left (.comp predAST .left)) (.comp pow2AST .right))
     (.comp deriv .left)) .zero
 
 open Classical in
+/-- Correctness of `mkCheckProofAST` against `Proof T d φ`. -/
 theorem evalAST_mkCheckProofAST {T : ArithmeticTheory} [T.Δ₁] (deriv : PrimrecAST)
     (hderiv : ∀ d, evalAST deriv d = (decide (Derivation (V := Nat) T d)).toNat) (d φ : Nat) :
     evalAST (mkCheckProofAST deriv) (Nat.pair d φ) = (decide (Proof (V := Nat) T d φ)).toNat := by
@@ -1722,60 +1950,77 @@ theorem evalAST_mkCheckProofAST {T : ArithmeticTheory} [T.Δ₁] (deriv : Primre
     exact decide_toNat_congr (by simp [Bootstrapping.Proof, DerivationOf, hsing,
       show (fstIdx (m + 1 : Nat) : Nat) = m.unpair.1 by simp [Nat.natToList]])
 
+/-- Concrete `PrimrecAST` recognizing `Proof Peano d φ` on `Nat.pair d φ`. -/
 def checkProofPeanoAST : PrimrecAST := mkCheckProofAST checkDerivationPeanoAST
 
 open Classical in
+/-- Evaluation of `checkProofPeanoAST` decides `Proof Peano d φ`. -/
 @[simp] theorem evalAST_checkProofPeanoAST (d φ : Nat) :
     evalAST checkProofPeanoAST (Nat.pair d φ) = (decide (Proof (V := Nat) Peano d φ)).toNat :=
   evalAST_mkCheckProofAST (T := Peano) checkDerivationPeanoAST evalAST_checkDerivationPeanoAST d φ
 
+/-- Total computable Boolean proof checker for `Peano` (`d` proves `φ`). -/
 def checkProofPeanoNat (d φ : Nat) : Bool := evalAST checkProofPeanoAST (Nat.pair d φ) == 1
 
+/-- Primitive-recursiveness of the binary Boolean proof checker `checkProofPeanoNat`. -/
 theorem checkProofPeanoNat_primrec : Primrec₂ checkProofPeanoNat :=
   Primrec.beq.comp ((evalAST_primrec checkProofPeanoAST).comp₂ Primrec₂.natPair) (Primrec.const 1)
 
+/-- Compiled `Nat.Partrec.Code` implementing `evalAST checkProofPeanoAST`. -/
 def checkProofPeanoCode : Nat.Partrec.Code := compileAST checkProofPeanoAST
 
+/-- Total soundness of `checkProofPeanoCode` against `evalAST checkProofPeanoAST`. -/
 theorem checkProofPeanoCode_sound : ImplementsTotal1 checkProofPeanoCode (evalAST checkProofPeanoAST) :=
   compileAST_sound checkProofPeanoAST
 
 open Classical in
+/-- Evaluating `checkProofPeanoCode` on `Nat.pair d φ` returns `Part.some (checkProofPeanoNat d φ).toNat`. -/
 theorem checkProofPeanoCode_eval (d φ : Nat) :
     checkProofPeanoCode.eval (Nat.pair d φ) = Part.some (checkProofPeanoNat d φ).toNat := by
   rw [checkProofPeanoCode_sound, checkProofPeanoNat, evalAST_checkProofPeanoAST]
   by_cases hp : Proof (V := Nat) Peano d φ <;> simp [hp]
 
+/-- Computable `Foundation` `PR.Blueprint 0` compiled directly from `checkProofPeanoAST`. -/
 def checkProofBlueprint : FFL.FirstOrder.Arithmetic.PR.Blueprint 0 := toBlueprint checkProofPeanoAST
 attribute [irreducible] mkCheckProofAST checkProofPeanoAST
 
 open Classical in
+/-- Specification of `checkProofPeanoNat`: returns `true` iff `Proof Peano d φ`. -/
 @[simp] theorem checkProofPeanoNat_iff (d φ : Nat) :
     checkProofPeanoNat d φ = true ↔ Proof Peano d φ := by
   by_cases hp : Proof (V := Nat) Peano d φ <;>
     simp [checkProofPeanoNat, evalAST_checkProofPeanoAST, hp]
 
+/-- Negated specification of `checkProofPeanoNat`: returns `false` iff `¬ Proof Peano d φ`. -/
 @[simp] theorem checkProofPeanoNat_eq_false_iff (d φ : Nat) :
     checkProofPeanoNat d φ = false ↔ ¬ Proof Peano d φ := by
   rw [← Bool.not_eq_true, checkProofPeanoNat_iff]
 /-! ### Pure `PrimrecAST` Formula Code Builders (`conditionalCodeAST`, `substNumeralAST`) & Bridges -/
 
+/-- Parameterized `PrimrecAST` computing `imp ℒₒᵣ (qqExs a) a` for conditional matrix formulas. -/
 def mkConditionalCodeAST (impC exsC : PrimrecAST) : PrimrecAST := .comp impC (.pair exsC idAST)
+/-- Correctness of `mkConditionalCodeAST` against `imp ℒₒᵣ (qqExs a) a`. -/
 theorem evalAST_mkConditionalCodeAST (impC exsC : PrimrecAST)
     (himp : ∀ p q, evalAST impC (Nat.pair p q) = (imp ℒₒᵣ p q : Nat))
     (hexs : ∀ p, evalAST exsC p = (^∃ p : Nat)) (a : Nat) :
     evalAST (mkConditionalCodeAST impC exsC) a = imp ℒₒᵣ (qqExs a) a := by
   simp [mkConditionalCodeAST, himp, hexs]
 
+/-- Concrete `PrimrecAST` building the conditional matrix code `(∃ a) → a`. -/
 def conditionalCodeAST : PrimrecAST := mkConditionalCodeAST impCodeAST qqExsAST
+/-- Primitive-recursive `Nat → Nat` evaluator of `conditionalCodeAST`. -/
 def conditionalCodeNat : Nat → Nat := evalAST conditionalCodeAST
 
+/-- Primitive-recursiveness of `conditionalCodeNat`. -/
 theorem conditionalCodeNat_primrec : Primrec conditionalCodeNat := evalAST_primrec conditionalCodeAST
 
+/-- Equation identifying `conditionalCodeNat a` with `imp ℒₒᵣ (qqExs a) a`. -/
 @[simp] theorem conditionalCodeNat_eq (a : Nat) :
     conditionalCodeNat a = imp ℒₒᵣ (qqExs a) a :=
   evalAST_mkConditionalCodeAST impCodeAST qqExsAST evalAST_impCodeAST evalAST_qqExsAST a
 attribute [irreducible] mkConditionalCodeAST conditionalCodeAST
 
+/-- On `Encodable.encode A`, `conditionalCodeNat` produces the Gödel code of `EffectiveWitnessSearch.conditionalMatrix A`. -/
 theorem conditionalCodeNat_encode (A : ArithmeticSemisentence 1) :
     conditionalCodeNat (Encodable.encode A) = (⌜PNP.EffectiveWitnessSearch.conditionalMatrix A⌝ : Nat) := by
   have h : ∀ B C : ArithmeticSemisentence 1, (⌜B 🡒 C⌝ : Nat) = imp ℒₒᵣ ⌜B⌝ ⌜C⌝ :=
@@ -1802,60 +2047,76 @@ theorem conditionalCodeNat_encode (A : ArithmeticSemisentence 1) :
     rw [TransitiveRewriting.comp_app]; exact Semiformula.quote_castLE _ _
   rw [hce, h, hq, Sentence.quote_ex, Sentence.quote_eq_encode_nat, conditionalCodeNat_eq]
 
+/-- Parameterized `PrimrecAST` substituting `numeral n` for bound variable `0` in coded formula `a`. -/
 def mkSubstNumeralAST (sub1 numC : PrimrecAST) : PrimrecAST :=
   .comp sub1 (.pair (.comp numC .right) .left)
+/-- Correctness of `mkSubstNumeralAST` against `substNumeral a n`. -/
 theorem evalAST_mkSubstNumeralAST (sub1 numC : PrimrecAST)
     (hs1 : ∀ t p, evalAST sub1 (Nat.pair t p) = (substs1 ℒₒᵣ t p : Nat))
     (hnum : ∀ x, evalAST numC x = (numeral x : Nat)) (a n : Nat) :
     evalAST (mkSubstNumeralAST sub1 numC) (Nat.pair a n) = substNumeral a n := by
   simp [mkSubstNumeralAST, hs1, hnum, substNumeral, Bootstrapping.substs1]
 
+/-- Concrete `PrimrecAST` implementing numeral substitution `substNumeral a n`. -/
 def substNumeralAST : PrimrecAST := mkSubstNumeralAST substs1CodeAST numeralCodeAST
+/-- Primitive-recursive `Nat → Nat → Nat` evaluator of `substNumeralAST`. -/
 def substNumeralNat (a n : Nat) : Nat := evalAST substNumeralAST (Nat.pair a n)
 
+/-- Primitive-recursiveness of `substNumeralNat`. -/
 theorem substNumeralNat_primrec : Primrec₂ substNumeralNat :=
   (evalAST_primrec substNumeralAST).comp₂ Primrec₂.natPair
 
+/-- Equation identifying `substNumeralNat a n` with `substNumeral a n`. -/
 @[simp] theorem substNumeralNat_eq (a n : Nat) :
     substNumeralNat a n = substNumeral a n :=
   evalAST_mkSubstNumeralAST substs1CodeAST numeralCodeAST evalAST_substs1CodeAST evalAST_numeralCodeAST a n
 attribute [irreducible] mkSubstNumeralAST substNumeralAST
 
+/-- On `⌜A⌝`, `substNumeralNat` produces the Gödel code of the sentence `A/[↑n]`. -/
 theorem substNumeralNat_quote (A : ArithmeticSemisentence 1) (n : Nat) :
     substNumeralNat (⌜A⌝ : Nat) n = ⌜(A/[(↑n : ClosedTerm ℒₒᵣ)] : ArithmeticSentence)⌝ := by
   rw [substNumeralNat_eq, PNP.EffectiveWitnessSearch.numeral_substitution_code]
 
+/-- On `Encodable.encode A`, `substNumeralNat` produces the Gödel code of the sentence `A/[↑n]`. -/
 theorem substNumeralNat_encode (A : ArithmeticSemisentence 1) (n : Nat) :
     substNumeralNat (Encodable.encode A) n = ⌜(A/[(↑n : ClosedTerm ℒₒᵣ)] : ArithmeticSentence)⌝ := by
   rw [← Sentence.quote_eq_encode_nat, substNumeralNat_quote]
 
+/-- Bridge equating `checkProofPeanoNat` on unpacked `(index, substNumeralNat formula)` with `EffectiveWitnessSearch.Candidate`. -/
 @[simp] theorem checkProofPeanoNat_candidate_iff (formula index : Nat) :
     checkProofPeanoNat index.unpair.2 (substNumeralNat formula index.unpair.1) = true ↔
       PNP.EffectiveWitnessSearch.Candidate formula index := by
   rw [checkProofPeanoNat_iff, substNumeralNat_eq]; rfl
 
+/-- Bridge equating `checkProofPeanoNat m (evalAST qqFalsumAST 0)` with `FiniteObstruction.badCode m`. -/
 @[simp] theorem checkProofPeanoNat_badCode_iff (m : Nat) :
     checkProofPeanoNat m (evalAST qqFalsumAST 0) = true ↔ PNP.FiniteObstruction.badCode m := by
   rw [checkProofPeanoNat_iff, evalAST_qqFalsumAST]; rfl
 
+/-- Explicit numeric value of the Gödel code of falsum: `⌜⊥⌝ = 13`. -/
 theorem quote_falsum_eq_thirteen : (⌜(⊥ : ArithmeticSentence)⌝ : Nat) = 13 := by
   rw [Sentence.quote_falsum]; simp [qqFalsum, nat_pair_eq]; rfl
 
+/-- Bridge equating `checkProofPeanoNat m 13` with `FiniteObstruction.badCode m`. -/
 @[simp] theorem checkProofPeanoNat_thirteen_iff (m : Nat) :
     checkProofPeanoNat m 13 = true ↔ PNP.FiniteObstruction.badCode m := by
   rw [checkProofPeanoNat_iff, PNP.FiniteObstruction.badCode, quote_falsum_eq_thirteen]
 
+/-- Quoted-sentence form of `conditionalCodeNat_encode`. -/
 theorem conditionalCodeNat_quote (A : ArithmeticSemisentence 1) :
     conditionalCodeNat (⌜A⌝ : Nat) = (⌜PNP.EffectiveWitnessSearch.conditionalMatrix A⌝ : Nat) := by
   rw [Sentence.quote_eq_encode_nat, conditionalCodeNat_encode]
 
+/-- Total soundness of `compileAST conditionalCodeAST` against `conditionalCodeNat`. -/
 theorem conditionalCodeAST_sound : ImplementsTotal1 (compileAST conditionalCodeAST) conditionalCodeNat :=
   compileAST_sound conditionalCodeAST
 
+/-- Total soundness of `compileAST substNumeralAST` against `evalAST substNumeralAST`. -/
 theorem substNumeralAST_sound : ImplementsTotal1 (compileAST substNumeralAST) (evalAST substNumeralAST) :=
   compileAST_sound substNumeralAST
 
 open Classical in
+/-- `PR.Blueprint` soundness: `checkProofBlueprint.resultDef` holds on `![1, ⟪d, φ⟫]` iff `Proof Peano d φ`. -/
 theorem checkProofBlueprint_eval_nat (d φ : Nat) :
     checkProofBlueprint.resultDef.val.Evalb ![1, (⟪d, φ⟫ : Nat)] ↔
       Proof Peano d φ := by
@@ -1869,16 +2130,19 @@ private theorem bool_eq_decide {b : Bool} {P : Prop} {dP : Decidable P} (h : b =
   | false => exact (decide_eq_false (mt h.mpr Bool.noConfusion)).symm
 
 open Classical in
+/-- `PrimrecPred` witness for the uncurried `Peano` proof predicate. -/
 theorem primrecPred_proof_peano :
     PrimrecPred (fun p : Nat × Nat => Proof Peano p.1 p.2) :=
   ⟨inferInstance, (checkProofPeanoNat_primrec.comp Primrec.fst Primrec.snd).of_eq fun ⟨d, φ⟩ =>
     bool_eq_decide (checkProofPeanoNat_iff d φ)⟩
 
+/-- `PrimrecRel` witness for the binary `Peano` proof relation. -/
 theorem primrecRel_proof_peano :
     PrimrecRel (Proof (V := Nat) Peano) :=
   primrecPred_proof_peano
 
 open Classical in
+/-- `PrimrecPred` witness for `EffectiveWitnessSearch.Candidate`. -/
 theorem primrecPred_candidate :
     PrimrecPred (fun p : Nat × Nat => PNP.EffectiveWitnessSearch.Candidate p.1 p.2) :=
   ⟨inferInstance,
@@ -1887,6 +2151,7 @@ theorem primrecPred_candidate :
       fun ⟨formula, index⟩ => bool_eq_decide (checkProofPeanoNat_candidate_iff formula index)⟩
 
 open Classical in
+/-- `PrimrecPred` witness for `FiniteObstruction.badCode`. -/
 theorem primrecPred_badCode : PrimrecPred PNP.FiniteObstruction.badCode :=
   ⟨inferInstance,
     (checkProofPeanoNat_primrec.comp Primrec.id (Primrec.const 13)).of_eq

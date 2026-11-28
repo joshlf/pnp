@@ -30,12 +30,14 @@ noncomputable def boundedProofLT (K : ℕ) : 𝚷ᴬ₁.Sentence := .mkPi
 noncomputable def boundedProofLE (K : ℕ) : ArithmeticSentence :=
   “∃ p ≤ ↑K, !(proof Peano).pi p !!(⌜(⊥ : ArithmeticSentence)⌝)”
 
+/-- Semantic evaluation of `someProof` in any `𝗜𝚺₁` model: holds iff there is a `Peano` proof code of `⊥`. -/
 lemma someProof_eval {V : Type*} [ORingStructure V]
     [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] :
     someProof.Evalb (M := V) ![] ↔
       ∃ p : V, Proof Peano p (⌜(⊥ : ArithmeticSentence)⌝ : V) := by
   simp [someProof, Provable]
 
+/-- Semantic evaluation of `boundedProofLT K`: holds iff some `p < K` codes a `Peano` proof of `⊥`. -/
 lemma boundedProofLT_eval {V : Type*} [ORingStructure V]
     [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (K : ℕ) :
     (boundedProofLT K).val.Evalb (M := V) ![] ↔
@@ -43,6 +45,7 @@ lemma boundedProofLT_eval {V : Type*} [ORingStructure V]
         Proof Peano p (⌜(⊥ : ArithmeticSentence)⌝ : V) := by
   simp [boundedProofLT]
 
+/-- Semantic evaluation of `boundedProofLE K`: holds iff some `p ≤ K` codes a `Peano` proof of `⊥`. -/
 lemma boundedProofLE_eval {V : Type*} [ORingStructure V]
     [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (K : ℕ) :
     (boundedProofLE K).Evalb (M := V) ![] ↔
@@ -76,6 +79,7 @@ theorem bounded_refutation [Entailment.Consistent Peano] (K : ℕ) :
   bounded_refutation_of_instances K
     (fun p _ => Incompleteness.finite_proof_refutation p)
 
+/-- `Peano` proves the equivalence between `boundedProofLE K` (`≤ K`) and `boundedProofLT (K + 1)` (`< K + 1`). -/
 lemma inclusive_iff_successor (K : ℕ) :
     Peano ⊢ boundedProofLE K 🡘 (boundedProofLT (K + 1)).val := by
   apply complete.{0} Peano _
@@ -83,12 +87,14 @@ lemma inclusive_iff_successor (K : ℕ) :
   simp [models_iff, boundedProofLT_eval, boundedProofLE_eval,
     numeral_eq_natCast, Arithmetic.lt_succ_iff_le]
 
+/-- Assuming `Peano` is consistent, `Peano` refutes `boundedProofLE K` for every standard numeral `K`. -/
 theorem bounded_inclusive_refutation [Entailment.Consistent Peano] (K : ℕ) :
     Peano ⊢ ∼boundedProofLE K := by
   have heq := inclusive_iff_successor K
   have hno := bounded_refutation (K + 1)
   cl_prover [heq, hno]
 
+/-- `Peano` proves that a cutoff implication `someProof → boundedProofLT K` together with `¬boundedProofLT K` yields `Peano.consistent`. -/
 lemma cutoff_implies_consistency (K : ℕ) :
     Peano ⊢ (someProof 🡒 (boundedProofLT K).val) 🡒
       ∼(boundedProofLT K).val 🡒 Peano.consistent.val := by
@@ -109,6 +115,7 @@ theorem finite_obstruction [Entailment.Consistent Peano]
     (Entailment.mdp (cutoff_implies_consistency K) hbounded) (bounded_refutation K)
   exact consistent_unprovable Peano hcon
 
+/-- Inclusive cutoff obstruction: if `Peano` proves `P → (someProof → boundedProofLE K)`, then `Peano ⊬ P`. -/
 theorem finite_obstruction_inclusive [Entailment.Consistent Peano]
     (P : ArithmeticSentence) (K : ℕ)
     (hcut : Peano ⊢ P 🡒 (someProof 🡒 boundedProofLE K)) :
@@ -126,6 +133,7 @@ noncomputable def controllerGraph : 𝚫ᴬ₁.Semisentence 2 := .mkDelta
     “m y. (!(proof Peano).pi m !!(⌜(⊥ : ArithmeticSentence)⌝) ∧ y = m + 1) ∨
       (¬!(proof Peano).sigma m !!(⌜(⊥ : ArithmeticSentence)⌝) ∧ y = 0)”)
 
+/-- Semantic evaluation of `controllerGraph`: relates `m` to `m + 1` if `m` codes a `Peano` proof of `⊥`, and to `0` otherwise. -/
 lemma controllerGraph_eval {V : Type*} [ORingStructure V]
     [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (m y : V) :
     controllerGraph.val.Evalb ![m, y] ↔
@@ -137,6 +145,7 @@ lemma controllerGraph_eval {V : Type*} [ORingStructure V]
 noncomputable def rangeBound (K : ℕ) : ArithmeticSentence :=
   “∀ m, ∀ y, !controllerGraph.sigma m y → y ≤ ↑K”
 
+/-- Semantic evaluation of `rangeBound K`: holds iff every `(m, y)` in `controllerGraph` satisfies `y ≤ K`. -/
 lemma rangeBound_eval {V : Type*} [ORingStructure V]
     [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (K : ℕ) :
     (rangeBound K).Evalb (M := V) ![] ↔
@@ -229,6 +238,7 @@ noncomputable def controller (g : ℕ → ℕ) : ℕ := controllerOutput (g 0)
 def challengeMatrix (w x : ℕ) : Prop :=
   if w = 0 then ¬badCode x else badCode (w - 1)
 
+/-- In standard `ℕ`, `controllerGraph` is the exact functional graph of `controllerOutput`. -/
 lemma graph_iff_output (m y : ℕ) :
     controllerGraph.val.Evalb ![m, y] ↔ y = controllerOutput m := by
   rw [controllerGraph_eval]
@@ -246,6 +256,7 @@ theorem controller_defeats_every_challenger (g : ℕ → ℕ) :
   · simp [controller, controllerOutput, h, challengeMatrix]
   · simp [controller, controllerOutput, h, challengeMatrix]
 
+/-- Under `Consistent Peano`, no standard natural number `m` satisfies `badCode m`. -/
 lemma no_badCode [Entailment.Consistent Peano] (m : ℕ) : ¬badCode m := by
   have hc : Peano.Consistent ℕ := (standard_consistent Peano).mpr inferInstance
   exact fun hm => hc ⟨m, hm⟩
@@ -255,6 +266,7 @@ theorem controller_is_zero [Entailment.Consistent Peano] (g : ℕ → ℕ) :
     controller g = 0 := by
   simp [controller, controllerOutput, no_badCode]
 
+/-- In standard `ℕ`, `rangeBound K` holds iff `controllerOutput m ≤ K` for every `m : ℕ`. -/
 lemma rangeBound_iff_output_bound (K : ℕ) :
     (rangeBound K).Evalb (M := ℕ) ![] ↔ ∀ m, controllerOutput m ≤ K := by
   rw [rangeBound_eval]
@@ -280,6 +292,7 @@ theorem encoded_bound_iff_controller_bound (K : ℕ) :
   · intro h m
     exact h (fun _ => m)
 
+/-- In standard `ℕ`, `rangeBound K` holds iff `controller (fun _ => m) ≤ K` on every constant challenger. -/
 lemma encoded_bound_iff_constant_challengers (K : ℕ) :
     (rangeBound K).Evalb (M := ℕ) ![] ↔
       ∀ m : ℕ, controller (fun _ => m) ≤ K := by
@@ -301,6 +314,7 @@ noncomputable def leastProof : 𝚫ᴬ₁.Semisentence 1 := .mkDelta
     “p. !(proof Peano).pi p !!(⌜(⊥ : ArithmeticSentence)⌝) ∧
       ∀ q < p, ¬!(proof Peano).sigma q !!(⌜(⊥ : ArithmeticSentence)⌝)”)
 
+/-- Semantic evaluation of `leastProof`: holds at `p` iff `p` is the least `Peano` proof code of `⊥`. -/
 lemma leastProof_eval {V : Type*} [ORingStructure V]
     [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (p : V) :
     leastProof.val.Evalb ![p] ↔
@@ -337,6 +351,7 @@ standard cutoff; it does not assert that such a proof exists. -/
 noncomputable def firstProofAtMost (K : ℕ) : ArithmeticSentence :=
   “∀ p, !leastProof.sigma p → p ≤ ↑K”
 
+/-- `Peano` proves that `firstProofAtMost K` forces the inclusive proof-code cutoff `someProof → boundedProofLE K`. -/
 lemma firstProofAtMost_forces_cutoff (K : ℕ) :
     Peano ⊢ firstProofAtMost K 🡒 (someProof 🡒 boundedProofLE K) := by
   apply complete.{0} Peano _

@@ -3,8 +3,24 @@ import PNP.BinaryExternalRotationRight
 import PNP.BinaryExternalWipe
 import PNP.MovingPacketActions
 
-/-! Place the completed packet across the input, erase parser scratch, and
-return at the first target symbol. All listed blank padding is physically erased. -/
+/-!
+# Packet Placement, Scratch Erasure, and Ready Positioning (`PNP.BinaryExternalPlacement`)
+
+This module verifies the complete placement phase of
+`ExternalInitializerCandidate.program`, from `"packet.done"` (immediately after
+the moving packet is assembled to the right of `x`) to `"ready"` (with the head
+resting on the first symbol of `x`, the packet sitting immediately to its
+right, and all parser scratch erased to `e + |x| + 3` blanks on the left):
+
+- `finish` wipes the parser scratch fields (`e` and `n`) to blank via
+  `BinaryExternalWipe.wipe` and performs one final rightward packet rotation so
+  the head lands on `R.head?.getD none`.
+- `places` composes the initial return across `x` and `0^|x|`, the full
+  rotation loop (`BinaryExternalPlacementLoop.rotates`), and `finish`.
+- `initialized` specializes `places` to the concrete dispatcher payload
+  `MovingPacketCandidate.payload e 0 (4 * e + 2) (fuel s)`, reaching
+  `prepared (addr "ready") e x s` in exact cost `cost e x.length s`.
+-/
 namespace PNP.BinaryExternalPlacement
 open PNP.BinaryMachine PNP.ClockedSearch
 open PNP.ExternalInitializerCandidate PNP.ExternalInitializerBlocks
@@ -20,7 +36,10 @@ set_option maxRecDepth 10000
 private theorem member (i : Nat) (b : Block) (h : placementBlocks[i]?=some b) : b∈blocks :=
   placement_mem b (List.mem_of_getElem? h)
 
-/-- Finish after every input bit has moved behind the packet. -/
+/-- Post-rotation cleanup: once all `n` input bits sit behind `packet D fuel`,
+scans past the marked length counter, wipes both parser fields (`e` and `n`) to
+blank, and rotates the packet right by one cell so `"ready"` sits on
+`R.head?.getD none`. -/
 theorem finish (e n : Nat) (D : List Symbol) (fuel : Word) (L R : List Symbol)
     (hD : ∀a∈D,a=none ∨ a=some true) :
     Executes (step program)
@@ -45,7 +64,8 @@ theorem finish (e n : Nat) (D : List Symbol) (fuel : Word) (L R : List Symbol)
   · omega
   · simp [List.replicate_succ,show e+n+3=(e+n+2)+1 by omega]
 
-/-- The full placement phase before specializing the dispatcher data. -/
+/-- Full placement phase from `"packet.done"` to `"ready"` for an arbitrary
+valid packet `packet D fuel` and frames `L, R`. -/
 theorem places (e : Nat) (x : Word) (D : List Symbol) (fuel : Word) (L R : List Symbol)
     (hD : ∀a∈D,a=none ∨ a=some true) :
     Executes (step program)
@@ -86,9 +106,13 @@ theorem places (e : Nat) (x : Word) (D : List Symbol) (fuel : Word) (L R : List 
   convert h using 1
   ring
 
-/-- The exact initializer-specific placement cost. -/
+/-- Exact physical transition count of the initializer's placement phase as a
+function of program code `e`, input length `n`, and fuel width parameter `s`. -/
 def cost (e n s : Nat) := 3*n*n+25*e*n+5*n*s+77*n+28*e+5*s+76
 
+/-- Specializes `places` to the concrete dispatcher payload
+`MovingPacketCandidate.payload e 0 (4 * e + 2) (fuel s)` on empty frames,
+reaching `prepared (addr "ready") e x s` in `cost e x.length s` steps. -/
 theorem initialized (e : Nat) (x : Word) (s : Nat) :
     Executes (step program)
       (addr "packet.done",x.reverse.map some++none::(List.replicate x.length (some false)++

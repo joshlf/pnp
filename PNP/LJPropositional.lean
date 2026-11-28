@@ -2,8 +2,21 @@ import PNP.ObjectLogic
 import PNP.HANegativeTranslation
 import Foundation.Meta.IntProver
 
-/-! Propositional intuitionistic reasoning over actual LJ proofs with finite
-closed axiom lists. Every logical-rule instance below is proved by LJ rules. -/
+/-!
+# Propositional and Quantifier Intuitionistic Reasoning in LJ
+
+Equips Foundation's intuitionistic sequent calculus `𝐋𝐉¹[L]` and open-formula
+derivability over closed theories (`OpenTheory L`) with `Entailment.Int`
+instances and derived quantifier/implication rules (`specialize`, `generalize`,
+`close`, `allImp`, `existsImp`, `forallUnder`, `existsElim`, etc.).
+
+## Scope and modeling boundaries
+- Every propositional axiom and quantifier rule is proved directly by explicit
+  `LJ.Derivation` terms over finite multisets of closed theory axioms.
+- `OpenTheory L` separates derivability of open formulas (`Propositionᵢ L`) from
+  closed-sentence derivability (`Sentenceᵢ L`) while preserving the finite
+  multiset of used axioms (`OpenTheory.Proof`).
+-/
 namespace PNP.LJPropositional
 open FFL FFL.FirstOrder
 open scoped FFL.FirstOrder
@@ -59,10 +72,13 @@ noncomputable instance pureInt : Entailment.Int (𝐋𝐉¹[L]) where
     intro A
     exact ⟨positiveImply ((LJ.Derivation.falsum.weakeningRight (φ := A)).cast (by simp))⟩
 
-/-- A wrapper distinguishing open-formula derivability from sentence derivability. -/
+/-- Wrapper around a closed intuitionistic theory `Theoryᵢ L` distinguishing
+open-formula derivability (`Propositionᵢ L`) from sentence derivability. -/
 structure OpenTheory (L : Language) where
   theory : Theoryᵢ L
 
+/-- Concrete `LJ` proof of an open formula `A : Propositionᵢ L` from a finite
+multiset of closed axioms belonging to `T.theory`. -/
 structure OpenTheory.Proof (T : OpenTheory L) (A : Propositionᵢ L) where
   axioms : Multiset (Sentenceᵢ L)
   axioms_mem : ∀ B ∈ axioms, B ∈ T.theory
@@ -75,10 +91,14 @@ namespace OpenTheory
 variable {T : OpenTheory L} {A B : Propositionᵢ L}
 
 omit [L.DecidableEq] in
+/-- Lifts a pure intuitionistic `𝐋𝐉¹[L]` theorem into any `OpenTheory` with no
+theory axioms. -/
 theorem ofPure (h : 𝐋𝐉¹[L] ⊢ A) : T ⊢ A := by
   obtain ⟨d⟩ := h
   exact ⟨⟨0, by simp, d.cast (by simp)⟩⟩
 
+/-- Modus ponens in `OpenTheory`, merging the finite axiom multisets of the
+implication and premise derivations. -/
 theorem mp (hi : T ⊢ A 🡒 B) (ha : T ⊢ A) : T ⊢ B := by
   obtain ⟨di⟩ := hi
   obtain ⟨da⟩ := ha
@@ -109,26 +129,33 @@ instance int (T : OpenTheory L) : Entailment.Int T where
   efq := ofPure Entailment.efq
 
 omit [L.DecidableEq] in
+/-- Derives any closed axiom `A ∈ T.theory` as an embedded `Propositionᵢ L`. -/
 theorem byAxiom {A : Sentenceᵢ L} (hA : A ∈ T.theory) : T ⊢ (A : Propositionᵢ L) :=
   ⟨⟨⦃A⦄, by simpa, (eta (A : Propositionᵢ L)).cast (by simp)⟩⟩
 
 omit [L.DecidableEq] in
+/-- Projects an `OpenTheory` derivation of an embedded closed sentence back to
+`T.theory ⊢ A`. -/
 theorem toTheory {A : Sentenceᵢ L} (h : T ⊢ (A : Propositionᵢ L)) : T.theory ⊢ A := by
   obtain ⟨d⟩ := h
   exact ⟨⟨d.axioms, d.axioms_mem, d.derivation⟩⟩
 
 omit [L.DecidableEq] in
+/-- Embeds a closed-sentence derivation `T.theory ⊢ A` into `OpenTheory`. -/
 theorem ofTheory {A : Sentenceᵢ L} (h : T.theory ⊢ A) : T ⊢ (A : Propositionᵢ L) := by
   obtain ⟨d⟩ := h
   exact ⟨⟨d.axioms, d.axioms_mem, d.derivation⟩⟩
 
 omit [L.DecidableEq] in
+/-- Universal instantiation in `OpenTheory`: from `T ⊢ ∀¹ A`, derives `T ⊢ A/[t]`. -/
 theorem specialize {A : Semipropositionᵢ L 1} (h : T ⊢ ∀¹ A)
     (t : SyntacticTerm L) : T ⊢ A/[t] := by
   obtain ⟨d⟩ := h
   exact ⟨⟨d.axioms, d.axioms_mem, LJ.Derivation.specialize d.derivation t⟩⟩
 
 omit [L.DecidableEq] in
+/-- Universal generalization in `OpenTheory`: from `T ⊢ Rewriting.free A`,
+derives `T ⊢ ∀¹ A` (safe because all theory axioms are closed). -/
 theorem generalize {A : Semipropositionᵢ L 1} (h : T ⊢ Rewriting.free A) :
     T ⊢ ∀¹ A := by
   obtain ⟨d⟩ := h
@@ -136,6 +163,7 @@ theorem generalize {A : Semipropositionᵢ L 1} (h : T ⊢ Rewriting.free A) :
     positiveForall (d.derivation.cast (by simp))⟩⟩
 
 omit [L.DecidableEq] in
+/-- Iterated universal closure of the first `n` free variables of `A`. -/
 theorem close {A : Propositionᵢ L} (h : T ⊢ A) (n : Nat) :
     T ⊢ ∀¹* (Rew.fixitr 0 n ▹ A) := by
   obtain ⟨d⟩ := h
@@ -143,12 +171,15 @@ theorem close {A : Propositionᵢ L} (h : T ⊢ A) (n : Nat) :
     PNP.HANegativeTranslation.closeDerivation (by simp) d.derivation n⟩⟩
 
 omit [L.DecidableEq] in
+/-- Simultaneous instantiation of an `n`-fold universally closed formula
+`∀¹* A` with a tuple of terms `ts`. -/
 theorem specializeClosure {n : Nat} {A : Semipropositionᵢ L n}
     (h : T ⊢ ∀¹* A) (ts : Fin n → SyntacticTerm L) : T ⊢ A ⇜ ts := by
   obtain ⟨d⟩ := h
   exact ⟨⟨d.axioms, d.axioms_mem,
     PNP.HANegativeTranslation.specializeClosure d.derivation ts⟩⟩
 
+/-- Monotonicity of universal quantification under derivable implication. -/
 theorem allImp {A B : Semipropositionᵢ L 1}
     (h : T ⊢ Rewriting.free A 🡒 Rewriting.free B) :
     T ⊢ (∀¹ A) 🡒 ∀¹ B := by
@@ -159,6 +190,7 @@ theorem allImp {A B : Semipropositionᵢ L 1}
     (assumption (φ := ∀¹ Rewriting.shift A) di.traversal (by simp)) (&0)
   exact (modusPonens di (da.cast (heq := by simp))).cast (by simp) (by rfl)
 
+/-- Monotonicity of existential quantification under derivable implication. -/
 theorem existsImp {A B : Semipropositionᵢ L 1}
     (h : T ⊢ Rewriting.free A 🡒 Rewriting.free B) :
     T ⊢ (∃¹ A) 🡒 ∃¹ B := by
@@ -180,10 +212,13 @@ open FFL.FirstOrder.LJ LJ.Derivation
 variable {L : Language} [L.DecidableEq] {T : OpenTheory L}
 
 omit [L.DecidableEq] in
+/-- Shifts all free variable indices of a derivable formula `A` upward by one. -/
 theorem shift {A : Propositionᵢ L} (h : T ⊢ A) : T ⊢ Rewriting.shift A := by
   obtain ⟨d⟩ := h
   exact ⟨⟨d.axioms, d.axioms_mem, d.derivation.shift.cast (by simp) (by rfl)⟩⟩
 
+/-- Monotonicity of `∀¹` under a contextual premise `P` (shifted to avoid
+variable capture). -/
 theorem allImpUnder {P : Propositionᵢ L} {A B : Semipropositionᵢ L 1}
     (h : T ⊢ Rewriting.shift P 🡒 (Rewriting.free A 🡒 Rewriting.free B)) :
     T ⊢ P 🡒 ((∀¹ A) 🡒 ∀¹ B) := by
@@ -196,6 +231,8 @@ theorem allImpUnder {P : Propositionᵢ L} {A B : Semipropositionᵢ L 1}
   have dp := modusPonens di (assumption di.traversal (by simp))
   exact (modusPonens dp (ha.cast (heq := by simp))).cast (by simp) (by rfl)
 
+/-- Monotonicity of `∃¹` under a contextual premise `P` (shifted to avoid
+variable capture). -/
 theorem existsImpUnder {P : Propositionᵢ L} {A B : Semipropositionᵢ L 1}
     (h : T ⊢ Rewriting.shift P 🡒 (Rewriting.free A 🡒 Rewriting.free B)) :
     T ⊢ P 🡒 ((∃¹ A) 🡒 ∃¹ B) := by
@@ -217,6 +254,8 @@ open scoped FFL.FirstOrder
 open FFL.FirstOrder.LJ LJ.Derivation
 variable {L : Language} [L.DecidableEq] {T : OpenTheory L}
 
+/-- Universal introduction under an implication premise `P`: from
+`T ⊢ Rewriting.shift P 🡒 Rewriting.free A`, derives `T ⊢ P 🡒 ∀¹ A`. -/
 theorem forallUnder {P : Propositionᵢ L} {A : Semipropositionᵢ L 1}
     (h : T ⊢ Rewriting.shift P 🡒 Rewriting.free A) : T ⊢ P 🡒 ∀¹ A := by
   obtain ⟨d⟩ := h
@@ -224,6 +263,8 @@ theorem forallUnder {P : Propositionᵢ L} {A : Semipropositionᵢ L 1}
   have di := d.derivation.weakening (φ := Rewriting.shift P)
   exact (modusPonens di (assumption di.traversal (by simp))).cast (by simp) (by rfl)
 
+/-- Existential elimination into an implication consequent `P`: from
+`T ⊢ Rewriting.free A 🡒 Rewriting.shift P`, derives `T ⊢ (∃¹ A) 🡒 P`. -/
 theorem existsElim {P : Propositionᵢ L} {A : Semipropositionᵢ L 1}
     (h : T ⊢ Rewriting.free A 🡒 Rewriting.shift P) : T ⊢ (∃¹ A) 🡒 P := by
   obtain ⟨d⟩ := h
@@ -232,11 +273,13 @@ theorem existsElim {P : Propositionᵢ L} {A : Semipropositionᵢ L 1}
   exact (modusPonens di (assumption di.traversal (by simp))).cast (by simp) (by rfl)
 
 omit [L.DecidableEq] in
+/-- Implicational universal elimination axiom `T ⊢ (∀¹ A) 🡒 A/[t]`. -/
 theorem forallSpecialize (A : Semipropositionᵢ L 1) (t : SyntacticTerm L) :
     T ⊢ (∀¹ A) 🡒 A/[t] :=
   ofPure ⟨positiveImply ((LJ.Derivation.specialize (eta (∀¹ A)) t).cast (by simp))⟩
 
 omit [L.DecidableEq] in
+/-- Implicational existential introduction axiom `T ⊢ A/[t] 🡒 ∃¹ A`. -/
 theorem existsIntro (A : Semipropositionᵢ L 1) (t : SyntacticTerm L) :
     T ⊢ A/[t] 🡒 ∃¹ A :=
   ofPure ⟨positiveImply (positiveExists (t := t) ((eta (A/[t])).cast (by simp)))⟩

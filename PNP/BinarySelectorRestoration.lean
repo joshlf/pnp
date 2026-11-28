@@ -2,8 +2,20 @@ import PNP.PromotionSelectorCandidate
 import PNP.BinaryUnaryRecord
 import PNP.BinarySelectorDriver
 
-/-! Counted return paths for the marked-index selector. They restore a prefix
-of index markers while preserving the original index width and exterior data. -/
+/-!
+Counted leftward return and index-restoration paths for `selector`.
+
+After a decoding step or an empty-code test in `PromotionSelectorCandidate.selector`,
+control returns leftward across the partially marked index word `0^j 1^k` back to
+the left anchor blank:
+- `restore_present` (state `9` -> `12`) and `restore_absent` (state `13` -> `15`)
+  skip the `k` unmarked `true` cells, rewrite all `j` `false` markers back to
+  `true`, and finish on the anchor in `k + 2*j + 1` steps.
+- `return_loop` (state `7` -> `0`) preserves all marks and returns to the loop
+  anchor in `j + k + 1` steps after a tail-mode decode.
+- `empty_head` and `empty_tail` combine the forward scan with `restore_absent`
+  when the working code is `0` (`none` in `region C 0 r`).
+-/
 namespace PNP.BinarySelectorRestoration
 open PNP.BinaryMachine PNP.ClockedSearch PNP.BinaryUnaryRecord
 open PNP.BinaryCounter (executes_trans)
@@ -15,7 +27,9 @@ private theorem left_true (p : Program) (q : Nat) (l r : List Symbol) (bits : Wo
     step p (leftAt q l (true::bits) r)=some (leftAt q l bits (some true::r)) := by
   cases bits <;> simp [step,leftAt,hrow,hq,action,left]
 
-/-- Pass over the remaining unmarked index ones, without changing them. -/
+/-- Generic leftward scan over `k` unmarked `true` cells in state `q`, moving
+them onto the right tape unchanged in `k` steps whenever `q` maps `some true`
+to `(q, 1)`. -/
 theorem keep_true_prefix (p : Program) (q k : Nat) (bits : Word) (l r : List Symbol)
     (hq : q<p.length) (hrow : lookup p q (some true)=some (q,1)) :
     Executes (step p) (leftAt q l (List.replicate k true++bits) r) k
@@ -30,8 +44,9 @@ theorem keep_true_prefix (p : Program) (q k : Nat) (bits : Word) (l r : List Sym
       simp [List.replicate_succ',List.append_assoc]
     simpa only [List.replicate_succ,List.cons_append,hr] using h
 
-/-- Every restored false marker costs one write and one left move. The final
-blank-preserving transfer to the supplied exit costs one additional write. -/
+/-- Generic leftward restoration of `j` `false` markers back to `true`: each
+cell takes one write (`q -> back`) and one left move (`back -> q`), followed by
+one blank-preserving transfer (`q -> out`) at the left anchor (`2*j + 1` steps). -/
 theorem restore_markers (p : Program) (q back out j : Nat) (l r : List Symbol)
     (hb : back<p.length) (hq : q<p.length) (ho : out<p.length)
     (hblank : lookup p q none=some (out,3))
@@ -57,16 +72,18 @@ theorem restore_markers (p : Program) (q back out j : Nat) (l r : List Symbol)
     rw [hr] at h
     convert h using 1
 
+/-- The selector driver block has exactly `16` state rows (`0..15`). -/
 @[simp] theorem driver_length (presentRow absentRow : Row) :
     (selectorDriver presentRow absentRow).length=16 := rfl
 
-/-- Every supplied candidate selector has the same 265-row finite table size. -/
+/-- Every instance of `selector presentRow absentRow` has `265` state rows. -/
 @[simp] theorem selector_length (presentRow absentRow : Row) :
     (selector presentRow absentRow).length=265 := by
   simp [selector,plug,PNP.BinarySubroutineComposition.relocate,preparedPred,
     tailPromotion,headPromotion,unpairBlock,PNP.BinaryUnaryUnpair.program_length]
 
-/-- The driver is literally the initial segment of the assembled table. -/
+/-- Lookup at any driver state `q < 16` in `selector` agrees identically with
+`selectorDriver` because the driver occupies the initial prefix of the table. -/
 theorem lookup_driver (presentRow absentRow : Row) (q : Nat) (a : Symbol) (hq : q<16) :
     lookup (selector presentRow absentRow) q a=lookup (selectorDriver presentRow absentRow) q a := by
   unfold selector lookup
@@ -89,7 +106,8 @@ private theorem restore_index (presentRow absentRow : Row) (q back out j k : Nat
   have h := executes_trans ha hr
   simpa only [←List.append_assoc,←List.replicate_add,Nat.add_assoc] using h
 
-/-- Present exit restores all marked and unmarked index cells. -/
+/-- Present-exit return (state `9` -> `12`): skips `k` unmarked ones, restores
+`j` `false` markers to `true`, and reaches caller exit `12` in `k + 2*j + 1` steps. -/
 theorem restore_present (presentRow absentRow : Row) (j k : Nat) (l r : List Symbol) :
     Executes (step (selector presentRow absentRow))
       (leftAt 9 l (List.replicate k true++List.replicate j false) r) (k+2*j+1)
@@ -97,7 +115,8 @@ theorem restore_present (presentRow absentRow : Row) (j k : Nat) (l r : List Sym
   apply restore_index presentRow absentRow 9 10 12 j k l r (by decide) (by decide) (by decide)
   all_goals rw [lookup_driver _ _ _ _ (by decide)]; rfl
 
-/-- Absent exit restores the same index, including a just-marked cell. -/
+/-- Absent-exit return (state `13` -> `15`): skips `k` unmarked ones, restores
+`j` `false` markers to `true`, and reaches caller exit `15` in `k + 2*j + 1` steps. -/
 theorem restore_absent (presentRow absentRow : Row) (j k : Nat) (l r : List Symbol) :
     Executes (step (selector presentRow absentRow))
       (leftAt 13 l (List.replicate k true++List.replicate j false) r) (k+2*j+1)
@@ -105,7 +124,9 @@ theorem restore_absent (presentRow absentRow : Row) (j k : Nat) (l r : List Symb
   apply restore_index presentRow absentRow 13 14 15 j k l r (by decide) (by decide) (by decide)
   all_goals rw [lookup_driver _ _ _ _ (by decide)]; rfl
 
-/-- Tail mode retains marks and returns to the original loop anchor. -/
+/-- Tail-mode loop return (state `7` -> `0`): scans leftward across `k` ones and
+`j` `false` markers without modifying them, then transfers to loop anchor `0`
+in `j + k + 1` steps. -/
 theorem return_loop (presentRow absentRow : Row) (j k : Nat) (l r : List Symbol) :
     Executes (step (selector presentRow absentRow))
       (leftAt 7 l (List.replicate k true++List.replicate j false) r) (j+k+1)
@@ -135,7 +156,9 @@ private theorem blank_left_to (p : Program) (q out : Nat) (bits : Word) (l r : L
       some (leftAt out l bits (none::r)) := by
   cases bits <;> simp [step,hr,ho,action,left,leftAt]
 
-/-- All index cells are already marked when an empty code is found in head mode. -/
+/-- Empty code in head mode (`k = 0`, `c = 0`): scans across all `j` marked
+index cells, detects the empty code in state `4`, restores all `j` markers, and
+reaches absent exit `15` in `3*j + 5` steps. -/
 theorem empty_head (pr ar : Row) (j C : Nat) (l r : List Symbol) :
     Executes (step (selector pr ar)) (loop j 0 C 0 l r) (3*j+5)
       (final 15 j C 0 l r) := by
@@ -159,7 +182,9 @@ theorem empty_head (pr ar : Row) (j C : Nat) (l r : List Symbol) :
   · omega
   · rfl
 
-/-- The extra mark made before detecting an empty code is restored on absence. -/
+/-- Empty code in tail mode (`k + 1 > 0`, `c = 0`): marks one more index cell
+before seeing the empty code in state `5`, then restores all `j + 1` markers
+and skips `k` ones to reach absent exit `15` in `2*(j + k + 1) + j + 7` steps. -/
 theorem empty_tail (pr ar : Row) (j k C : Nat) (l r : List Symbol) :
     Executes (step (selector pr ar)) (loop j (k+1) C 0 l r)
       (2*(j+k+1)+j+7) (final 15 (j+k+1) C 0 l r) := by

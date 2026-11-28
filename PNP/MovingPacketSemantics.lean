@@ -1,21 +1,38 @@
 import PNP.MovingPacketLayout
 import PNP.BinaryObservation
 
-/-! Semantic cases used by the physical caller loop. These use the original
-step/observation convention, including observation before fuel-zero rejection. -/
+/-!
+# Moving-Packet Target-Machine Semantic Case Split
+
+Translates the eight dispatch tags of `PNP.SelectedDispatchCandidate.result`
+into the exact `BinaryMachine.step`, `haltOutput`, and `boundedRun` semantics
+of `decodeProgram e` needed by the moving-packet simulation cycle.
+
+## Scope and modeling boundaries
+- Preserves `BinaryMachine`'s exact observation-before-fuel-zero convention:
+  non-active tags (`< 3`) determine `haltOutput` identically across every fuel
+  budget `T` (`nonactive_all_budgets`), whereas active tags (`≥ 3`) correspond
+  to an executable target step (`active_result`) that decrements positive fuel
+  by `1` (`output_succ`).
+-/
 namespace PNP.MovingPacketSemantics
 open PNP.BinaryMachine PNP.ClockedSearch
 open PNP.DispatchSemantics
 
+/-- Shorthand for the dispatcher's `(tag, nextState)` result on code `e` and
+simulated configuration `c`. -/
 abbrev out (e : Nat) (c : Config) := PNP.SelectedDispatchCandidate.result e c.1 c.2.2.1
 
+/-- Any non-active dispatch tag (`(out e c).1 < 3`) means `decodeProgram e`
+halts immediately at `c`. -/
 theorem nonactive_step (e : Nat) (c : Config) (h : (out e c).1<3) :
     step (decodeProgram e) c=none := by
   have hs := active_step e c
   rw [←hs]
   simp [applyResult,show ¬3≤(out e c).1 by omega]
 
-/-- A nonfailure terminal tag outputs the actual target head symbol. -/
+/-- On any non-active tag (`< 3`), tag `0` produces `none` while tags `1` and
+`2` produce the current head symbol `c.2.2.1`, matching `haltOutput (decodeProgram e) c`. -/
 theorem nonactive_output (e : Nat) (c : Config) (h : (out e c).1<3) :
     (if (out e c).1=0 then none else c.2.2.1)=haltOutput (decodeProgram e) c := by
   have ho := observation e c.1 c.2.2.1 c.2.1 c.2.2.2
@@ -34,7 +51,9 @@ theorem nonactive_output (e : Nat) (c : Config) (h : (out e c).1<3) :
     have hh : c.2.2.1=some true := haltOutput_head _ _ hob
     simp [ht,hh,hob]
 
-/-- Active tags supply an existing target action and valid next label. -/
+/-- Any active dispatch tag (`(out e c).1 ≥ 3`) yields an executable action
+`1 ≤ tag - 2 ≤ 5`, the exact successor configuration `((out e c).2, t)` with
+`(out e c).2 ≤ e`, and `haltOutput = none`. -/
 theorem active_result (e : Nat) (c : Config) (h : 3≤(out e c).1) :
     ∃ t : TapeData,
       action ((out e c).1-2) c.2=some t ∧
@@ -59,19 +78,23 @@ theorem active_result (e : Nat) (c : Config) (h : 3≤(out e c).1) :
         show ¬(PNP.SelectedDispatchCandidate.result e c.1 c.2.2.1).1=2 from h2,ite_false] using hh.symm
     exact ⟨t,rfl,hs,PNP.MovingPacketLayout.result_label_le e c.1 c.2.2.1,hop.1,hop.2,ho⟩
 
+/-- A halted configuration `(step p c = none)` consumes zero steps in
+`boundedRun p T c` for every budget `T`. -/
 theorem boundedRun_halted (p : Program) (c : Config) (T : Nat) (h : step p c=none) :
     boundedRun p T c=(c,0) := by
   rw [boundedRun_eq]
   exact run_of_halted _ _ _ h
 
-/-- Terminal observation is independent of the supplied simulated fuel. -/
+/-- For any non-active dispatch tag (`< 3`), `haltOutput` after `boundedRun` is
+independent of the supplied fuel budget `T`. -/
 theorem nonactive_all_budgets (e : Nat) (c : Config) (T : Nat) (h : (out e c).1<3) :
     haltOutput (decodeProgram e) (boundedRun (decodeProgram e) T c).1=
       if (out e c).1=0 then none else c.2.2.1 := by
   rw [boundedRun_halted _ c T (nonactive_step e c h)]
   exact (nonactive_output e c h).symm
 
-/-- One positive-fuel target action leaves exactly the smaller target budget. -/
+/-- Stepping from `c` to `c'` advances `boundedRun p (T + 1) c` to
+`boundedRun p T c'`, preserving the final `haltOutput`. -/
 theorem output_succ (p : Program) (c c' : Config) (T : Nat) (h : step p c=some c') :
     haltOutput p (boundedRun p (T+1) c).1=haltOutput p (boundedRun p T c').1 := by
   simp only [boundedRun_eq,run,h]

@@ -4,10 +4,22 @@ import PNP.BinaryUnaryClear
 import PNP.BinaryTableAssembly
 import PNP.SquareShell
 
-/-! A single square-shell successor implemented by one fixed three-symbol
-finite table. Every comparison, field update, and continuation transfer is
-counted. The compact two-field record preserves its anchor and exterior frames;
-its explicitly reserved blank capacity is conserved as the operands change. -/
+/-!
+A single square-shell successor (`PNP.SquareShell.nextPair`) implemented by one
+fixed 92-row three-symbol finite table.
+
+The table assembles six relocated unary subroutines (`compareA`, `incFirst`,
+`compareB`, `clearSecond`, `clearFirst`, `incSecond`) connected by explicit
+1-step blank-preserving transfer rows (`transfer q`):
+- If `a < b`: increment `a`, then re-compare `a + 1` with `b`; if `a + 1 = b`,
+  clear the second field (`(a + 1, 0)`), otherwise finish at `(a + 1, b)`.
+- If `a = b`: clear the first field and increment the second (`(0, b + 1)`).
+- If `a > b`: increment the second field (`(a, b + 1)`).
+
+Every comparison, field update, and inter-block transfer is counted in `cost a b`
+(`≤ 20*(a+b+3)^2`). The compact two-field record preserves its anchor and exterior
+frames, conserving a fixed total blank-plus-payload footprint `N > a + b`.
+-/
 namespace PNP.BinarySquareShell
 open PNP.BinaryMachine PNP.ClockedSearch PNP.BinaryUnaryRecord
 open PNP.BinaryCounter (executes_trans)
@@ -16,29 +28,60 @@ open PNP.BinaryTableAssembly (source assemble executes_assembled)
 
 set_option maxHeartbeats 4000000
 
+/-- Global entry state of the square-shell successor table. -/
 abbrev enter : Nat := 0
+
+/-- Caller-owned exit state at row `91` of `programWithExit`. -/
 abbrev done : Nat := 91
 
+/-- Single-cell exit row performing a blank-preserving write (`opcode 3`) to
+transfer control to global state `q` in one step. -/
 def transfer (q : Nat) : List BinaryMachine.Instruction := [(q,3)]
+
+/-- Working 21-row core of `BinaryUnaryCompare` (without its 3 exit rows). -/
 def compareCore : Program := (PNP.BinaryUnaryCompare.programWithExits [] [] []).take 21
+
+/-- Working 9-row core of `BinaryUnaryIncrement.First` (without its exit row). -/
 def incFirstCore : Program := (PNP.BinaryUnaryIncrement.First.programWithExit []).take 9
+
+/-- Working 6-row core of `BinaryUnaryIncrement.Second` (without its exit row). -/
 def incSecondCore : Program := (PNP.BinaryUnaryIncrement.Second.programWithExit []).take 6
+
+/-- Working 17-row core of `BinaryUnaryClear.First` (without its exit row). -/
 def clearFirstCore : Program := (PNP.BinaryUnaryClear.First.programWithExit []).take 17
+
+/-- Working 7-row core of `BinaryUnaryClear.Second` (without its exit row). -/
 def clearSecondCore : Program := (PNP.BinaryUnaryClear.Second.programWithExit []).take 7
 
+/-- Block 0 (rows `0..23`): initial comparison of `(a, b)`, dispatching `<` to
+`incFirst` (`24`), `=` to `clearFirst` (`66`), and `>` to `incSecond` (`84`). -/
 def compareA : Program := relocate 0 compareCore ++ [transfer 24, transfer 66, transfer 84]
+
+/-- Block 1 (rows `24..33`): increment `a` to `a + 1`, then transfer to `compareB` (`34`). -/
 def incFirst : Program := relocate 24 incFirstCore ++ [transfer 34]
+
+/-- Block 2 (rows `34..57`): compare `a + 1` with `b`, dispatching `=` to
+`clearSecond` (`58`) and `<`/`>` directly to `done` (`91`). -/
 def compareB : Program := relocate 34 compareCore ++ [transfer done, transfer 58, transfer done]
+
+/-- Block 3 (rows `58..65`): clear the second field to `0`, then transfer to `done` (`91`). -/
 def clearSecond : Program := relocate 58 clearSecondCore ++ [transfer done]
+
+/-- Block 4 (rows `66..83`): clear the first field to `0`, then transfer to `incSecond` (`84`). -/
 def clearFirst : Program := relocate 66 clearFirstCore ++ [transfer 84]
+
+/-- Block 5 (rows `84..90`): increment the second field, then transfer to `done` (`91`). -/
 def incSecond : Program := relocate 84 incSecondCore ++ [transfer done]
 
-/-- The final row is owned by the caller; successful body execution stops
-on arrival at that row. Internal continuations are labels of this full table. -/
+/-- Full 92-row square-shell successor table with caller-owned exit row at
+state `done` (`91`). Body execution stops on arrival at row `91`. -/
 def programWithExit (exitRow : List BinaryMachine.Instruction) : Program :=
   compareA ++ incFirst ++ compareB ++ clearSecond ++ clearFirst ++ incSecond ++ [exitRow]
+
+/-- Standalone square-shell successor program with `haltRow` at state `done`. -/
 def program : Program := programWithExit PNP.BinaryCounter.haltRow
 
+/-- `programWithExit` always has exactly `92` state rows (`0..91`). -/
 @[simp] theorem program_length (exitRow : List BinaryMachine.Instruction) :
     (programWithExit exitRow).length = 92 := rfl
 
@@ -188,7 +231,8 @@ private theorem incSecond_runs (a b : Nat) (l r : List Symbol) :
     shiftConfig,record,PNP.BinaryUnaryIncrement.Second.enter,PNP.BinaryUnaryIncrement.Second.done,
     Nat.reduceAdd,Nat.add_assoc] using hh
 
-/-- Exact physical count, including every inter-block continuation write. -/
+/-- Exact physical transition count of one square-shell successor step on
+`(a, b)`, including every inter-block continuation write. -/
 def cost (a b : Nat) : Nat :=
   PNP.BinaryUnaryCompare.cost a b + 1 +
   if a<b then
@@ -197,15 +241,18 @@ def cost (a b : Nat) : Nat :=
   else if a=b then PNP.BinaryUnaryClear.First.cost a b + 1 + (2*b+7)
   else 2*a+2*b+7
 
-/-- This body can itself be linked with a global continuation at its final row. -/
+/-- The 91 working rows of `programWithExit` (omitting `done`), suitable for
+linking as a subroutine with `BinaryTableAssembly.assemble`. -/
 def core : Program := (programWithExit []).take done
 
+/-- `core` has exactly `done` (`91`) working rows. -/
 @[simp] theorem core_length : core.length = done := rfl
 
+/-- Definitional identification of `source core 1` with `programWithExit []`. -/
 theorem source_core : source core 1 = programWithExit [] := rfl
 
-/-- One explicitly reserved cell is enough: the updated fields grow together
-by at most one, while clearing returns unused cells to the same capacity. -/
+/-- `SquareShell.nextPair` increases the coordinate sum `a + b` by at most `1`,
+so one reserved blank cell suffices to hold the updated record. -/
 theorem next_sum_le (a b : Nat) :
     (PNP.SquareShell.nextPair (a,b)).1 + (PNP.SquareShell.nextPair (a,b)).2 ≤ a+b+1 := by
   unfold PNP.SquareShell.nextPair
@@ -215,9 +262,11 @@ private theorem reserve_one (n k : Nat) (r : List Symbol) (h : n=k+1) :
     List.replicate n (none : Symbol)++r = none::(List.replicate k none++r) := by
   rw [h,List.replicate_succ,List.cons_append]
 
-/-- Exact execution of the whole fixed successor table. `N` bounds the total
-unary payload size; the remaining cells are explicitly reserved blanks after
-the third delimiter. Both exterior frames and the anchor are preserved. -/
+/-- End-to-end execution of `programWithExit`: advances `(a, b)` to
+`PNP.SquareShell.nextPair (a, b)` in `cost a b` steps. The capacity hypothesis
+`hcap : a + b < N` ensures at least one reserved blank cell after the third
+delimiter; clearing returns unused cells to the same total budget `N`, while
+both exterior frames `l`, `r` and the anchor are preserved. -/
 theorem advances (a b N : Nat) (l r : List Symbol) (hcap : a+b<N) :
     Executes (step (programWithExit exitRow))
       (record enter a b l (List.replicate (N-a-b) none++r)) (cost a b)
@@ -271,7 +320,8 @@ theorem advances (a b N : Nat) (l r : List Symbol) (hcap : a+b<N) :
       have h := executes_trans ha hi
       simpa [cost,hab,heq,PNP.SquareShell.nextPair,hnot,hgt] using h
 
-/-- Uniform bound on the proven physical count, including all control transfers. -/
+/-- Uniform quadratic upper bound `cost a b ≤ 20*(a + b + 3)^2` covering all
+branches and control transfers. -/
 theorem quadratic_bound (a b : Nat) : cost a b ≤ 20*(a+b+3)^2 := by
   have h₀ := PNP.BinaryUnaryCompare.quadratic_bound a b
   have h₁ := PNP.BinaryUnaryCompare.quadratic_bound (a+1) b
@@ -280,14 +330,16 @@ theorem quadratic_bound (a b : Nat) : cost a b ≤ 20*(a+b+3)^2 := by
   unfold cost
   split_ifs <;> nlinarith [Nat.zero_le (a*b),Nat.zero_le (a*a),Nat.zero_le (b*b)]
 
+/-- The standalone square-shell successor halts upon reaching state `done`. -/
 @[simp] theorem final_halts (a b : Nat) (l r : List Symbol) :
     step program (record done a b l r) = none := rfl
 
-/-- The exit has a blank head, so no Boolean answer is asserted. -/
+/-- Because the head rests on the leading blank at `done`, `haltOutput` is `none`. -/
 @[simp] theorem final_output (a b : Nat) (l r : List Symbol) :
     haltOutput program (record done a b l r) = none := rfl
 
-/-- Exact bounded runtime of the standalone successor table. -/
+/-- Exact `boundedRun` configuration and transition count `cost a b` for the
+standalone successor whenever `a + b < N` and `cost a b ≤ fuel`. -/
 theorem exact_runtime (a b N fuel : Nat) (l r : List Symbol) (hcap : a+b<N)
     (hf : cost a b≤fuel) :
     boundedRun program fuel (record enter a b l (List.replicate (N-a-b) none++r)) =
@@ -298,7 +350,8 @@ theorem exact_runtime (a b N fuel : Nat) (l r : List Symbol) (hcap : a+b<N)
   exact run_of_executes_to_halt _
     (advances PNP.BinaryCounter.haltRow a b N l r hcap) (final_halts _ _ _ _) fuel hf
 
-/-- The exact successor count is a count of actual Mathlib TM0 transitions. -/
+/-- Count-preserving bridge to Mathlib's `TM0` step relation for arbitrary
+caller-owned `exitRow`. -/
 theorem actual_moves_with_exit (a b N : Nat) (l r : List Symbol) (hcap : a+b<N) :
     Executes (Turing.TM0.step (machine (programWithExit exitRow)))
       (toConfig (record enter a b l (List.replicate (N-a-b) none++r))) (cost a b)
@@ -307,11 +360,13 @@ theorem actual_moves_with_exit (a b N : Nat) (l r : List Symbol) (hcap : a+b<N) 
           (PNP.SquareShell.nextPair (a,b)).2) none++r))) :=
   executes_toTM0 _ (advances exitRow a b N l r hcap)
 
+/-- Natural-number code of `program` in the `BinaryMachine` enumeration. -/
 def code : Nat := Encodable.encode program
 
+/-- Decoding `code` recovers `program` identically. -/
 @[simp] theorem decode_code : decodeProgram code = program := by simp [code]
 
-/-- The successor table is present in the unchanged external machine numbering. -/
+/-- Exact Mathlib `TM0` execution theorem for the decoded program `decodeProgram code`. -/
 theorem code_actual_moves (a b N : Nat) (l r : List Symbol) (hcap : a+b<N) :
     Executes (Turing.TM0.step (machine (decodeProgram code)))
       (toConfig (record enter a b l (List.replicate (N-a-b) none++r))) (cost a b)

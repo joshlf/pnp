@@ -4,34 +4,37 @@ import PNP.CodedClockedFamily
 import PNP.ClockedDiagonal
 
 /-!
-# Unary-Variable Entropy Cap (`C2.T`) and White-Box Tableau Self-Diagonalization (`C3`)
+# Unary-Variable Entropy Cap and White-Box Tableau Self-Diagonalization (`PNP.WhiteBoxTableauDiagonal`)
 
-Trunk C Levels 2 and 3:
-1. **Node `C2.T` (100% Constructive / `Classical.choice`-free):**
-   - Exact active-variable collector `usedVars : {n : Nat} → Formula n → Finset (Fin n)`, backed
-     by the duplicate-free canonical list `activeVarsList f` so every cardinality, sum, and
-     compression theorem in Section 1 is completely `Classical.choice`-free (`[propext, Quot.sound]`).
-   - Quadratic bit-cost lower bound `usedVars_card_sq_le_two_mul_encodeBody_length` and
-     `usedVars_card_sq_le_two_mul_encodeFormula_length`: `(usedVars f).card ^ 2 ≤ 2 * |encodeFormula f|`.
-   - Syntactic cut fooling bound `fooling_environments_card_le` and 1-cut crossing ceiling
-     `one_cut_crossing_entropy_cap`, explaining why `C1`'s $\Omega(N^{3/2})$ crossing bound is
-     tight up to `log₂ |p|` across any single $\Theta(N)$ spacer.
-   - Executable subexponential solver `satActiveVars` (`satActiveVars_eq_sat`,
-     `subexponential_active_var_sat`) running in at most `2 ^ (Nat.sqrt (2 * |encodeFormula f|))`
-     formula evaluations.
-2. **Node `C3` (White-Box `compileTableauWord` Diagonalization & Degree-6 Blowup Law):**
-   - Unconditional `6k` pullback theorem (`whitebox_tableau_nondeterministic_separation` and
-     polynomial form `whitebox_tableau_nondeterministic_poly_pullback`).
-   - Exact quadratic lower bound on `SATCertificate.compileTableauWord`
+This module establishes two complementary structural results about unary-encoded
+`SATCertificate` formulas and Cook–Levin tableaux on `BinaryMachine`:
+
+1. **Unary-Variable Entropy Cap & Subexponential Active-Variable SAT (choice-free)**:
+   - Collects syntactically occurring variables (`hasVar`, `activeVarsList`,
+     `usedVars`) without `Classical.choice` and proves the quadratic bit-cost
+     bound `(usedVars f).card ^ 2 ≤ 2 * |encodeFormula f|`.
+   - Derives the fooling-environment cardinality bound
+     `fooling_environments_card_le` and single-cut crossing entropy cap
+     `one_cut_crossing_entropy_cap`, explaining why single-cut crossing-sequence
+     lower bounds on unary-encoded formulas saturate at `O(N^{3/2} / log₂ |p|)`.
+   - Builds an executable SAT solver `satActiveVars` enumerating only active
+     variables (`satActiveVars_eq_sat`, `subexponential_active_var_sat`) in at
+     most `2 ^ floorSqrt (2 * |encodeFormula f|)` evaluations.
+2. **White-Box `compileTableauWord` Pullback, Clocked Diagonalization & `D · k ≥ 1` Barrier**:
+   - Proves the `6k` nondeterministic pullback theorem
+     (`whitebox_tableau_nondeterministic_separation`,
+     `whitebox_tableau_nondeterministic_poly_pullback`) and a concrete quadratic
+     lower bound on `SATCertificate.compileTableauWord`
      (`compileTableauWord_length_ge`).
-   - Self-referential diagonal law (`self_tableau_diagonal_law`) and unconditional clocked
-     diagonalization defeating every fixed polynomial exponent (`diagClocked_defeats_clock`,
-     `fixed_k_cannot_pullback_higher_degree`, `codedClockedFamily_pullback_obstruction`, and
+   - Proves the self-referential diagonal law (`self_tableau_diagonal_law`) and
+     unconditional clocked diagonalization (`diagClocked`,
+     `diagClocked_defeats_clock`, `fixed_k_cannot_pullback_higher_degree`,
+     `codedClockedFamily_pullback_obstruction`,
      `binaryMachine_time_hierarchy_of_simulator`).
-   - Exact `D · k ≥ 1` Fixed-Point Barrier (`tableau_fixed_point_barrier` and
-     `compileTableauWord_fixed_point_barrier`) isolating why naive 1-round `compileTableauWord`
-     self-application fails and motivates Level-4 compression (`C4`) and Level-5 midpoint
-     alternation (`C5`).
+   - Proves the `D · k ≥ 1` fixed-point barrier (`tableau_fixed_point_barrier`,
+     `compileTableauWord_fixed_point_barrier`), showing why naive 1-round
+     `compileTableauWord` self-application cannot close directly and motivates
+     tableau compression and midpoint alternation.
 -/
 
 namespace PNP.WhiteBoxTableauDiagonal
@@ -48,9 +51,10 @@ open PNP.SATCertificate (unary unary_length parseUnary parseUnary_append
   dotAndStep stateRowStep posUpdateStep cellUpdateStep nextQRowStep emitStateSymPred
   BGate WireState)
 
+/-- Binary word type `List Bool`. -/
 abbrev Word := List Bool
 
-/-! ## Section 1 (Node `C2.T`): Unary-Variable Entropy Cap & $2^{\sqrt{2N}}$ Compression -/
+/-! ## Section 1: Unary-Variable Entropy Cap & $2^{\sqrt{2N}}$ Compression -/
 
 /-- Computable syntactic occurrence test for variable `i` in `f`. -/
 def hasVar {n : Nat} (i : Fin n) : Formula n → Bool
@@ -59,9 +63,13 @@ def hasVar {n : Nat} (i : Fin n) : Formula n → Bool
   | .neg g => hasVar i g
   | .conj g₁ g₂ => hasVar i g₁ || hasVar i g₂
 
+/-- `.falsum` contains no variables. -/
 @[simp] theorem hasVar_falsum {n : Nat} (i : Fin n) : hasVar i (.falsum : Formula n) = false := rfl
+/-- Variable `i` occurs in `.var j` iff `i = j`. -/
 @[simp] theorem hasVar_var {n : Nat} (i j : Fin n) : hasVar i (.var j : Formula n) = decide (i = j) := rfl
+/-- Variable occurrence is invariant under negation. -/
 @[simp] theorem hasVar_neg {n : Nat} (i : Fin n) (g : Formula n) : hasVar i (.neg g) = hasVar i g := rfl
+/-- Variable `i` occurs in `.conj g₁ g₂` iff it occurs in `g₁` or `g₂`. -/
 @[simp] theorem hasVar_conj {n : Nat} (i : Fin n) (g₁ g₂ : Formula n) :
     hasVar i (.conj g₁ g₂) = (hasVar i g₁ || hasVar i g₂) := rfl
 
@@ -69,9 +77,11 @@ def hasVar {n : Nat} (i : Fin n) : Formula n → Bool
 def activeVarsList {n : Nat} (f : Formula n) : List (Fin n) :=
   (List.finRange n).filter (fun i => hasVar i f)
 
+/-- `activeVarsList f` contains no duplicate variable indices. -/
 theorem activeVarsList_nodup {n : Nat} (f : Formula n) : (activeVarsList f).Nodup :=
   (List.nodup_finRange n).filter _
 
+/-- Membership in `activeVarsList f` is equivalent to `hasVar i f = true`. -/
 theorem mem_activeVarsList_iff {n : Nat} (f : Formula n) (i : Fin n) :
     i ∈ activeVarsList f ↔ hasVar i f = true := by
   simp only [activeVarsList, List.mem_filter, List.mem_finRange, true_and]
@@ -80,14 +90,17 @@ theorem mem_activeVarsList_iff {n : Nat} (f : Formula n) (i : Fin n) :
 def usedVars {n : Nat} (f : Formula n) : Finset (Fin n) :=
   ⟨↑(activeVarsList f), activeVarsList_nodup f⟩
 
+/-- Membership in `usedVars f` is equivalent to `hasVar i f = true`. -/
 theorem mem_usedVars_iff {n : Nat} (f : Formula n) (i : Fin n) :
     i ∈ usedVars f ↔ hasVar i f = true := by
   change i ∈ (↑(activeVarsList f) : Multiset (Fin n)) ↔ _
   rw [Multiset.mem_coe, mem_activeVarsList_iff]
 
+/-- `(usedVars f).card` equals `(activeVarsList f).length`. -/
 @[simp] theorem usedVars_card_eq {n : Nat} (f : Formula n) :
     (usedVars f).card = (activeVarsList f).length := rfl
 
+/-- Summation over `usedVars f` equals list summation over `activeVarsList f`. -/
 @[simp] theorem usedVars_sum_eq {n : Nat} (f : Formula n) (w : Fin n → Nat) :
     (usedVars f).sum w = ((activeVarsList f).map w).sum := rfl
 
@@ -299,8 +312,10 @@ def floorSqrtDown (n : Nat) : Nat → Nat
   | 0 => 0
   | k + 1 => if (k + 1) * (k + 1) ≤ n then k + 1 else floorSqrtDown n k
 
+/-- Constructive integer floor square root `floorSqrt n := floorSqrtDown n n`. -/
 def floorSqrt (n : Nat) : Nat := floorSqrtDown n n
 
+/-- Every downward candidate `floorSqrtDown n k` satisfies `floorSqrtDown n k ^ 2 ≤ n`. -/
 theorem floorSqrtDown_sq_le (n : Nat) : ∀ k : Nat, floorSqrtDown n k ^ 2 ≤ n
   | 0 => Nat.zero_le _
   | k + 1 => by
@@ -309,9 +324,11 @@ theorem floorSqrtDown_sq_le (n : Nat) : ∀ k : Nat, floorSqrtDown n k ^ 2 ≤ n
       · simpa only [Nat.pow_two] using h
       · exact floorSqrtDown_sq_le n k
 
+/-- `floorSqrt n ^ 2 ≤ n`. -/
 theorem floorSqrt_sq_le (n : Nat) : floorSqrt n ^ 2 ≤ n :=
   floorSqrtDown_sq_le n n
 
+/-- Maximality of `floorSqrtDown n k`: any `a ≤ k` with `a ^ 2 ≤ n` satisfies `a ≤ floorSqrtDown n k`. -/
 theorem le_floorSqrtDown_of_sq_le (n a : Nat) :
     ∀ k : Nat, a ≤ k → a ^ 2 ≤ n → a ≤ floorSqrtDown n k
   | 0, hak, _ => by omega
@@ -322,6 +339,7 @@ theorem le_floorSqrtDown_of_sq_le (n a : Nat) :
       · have hne : a ≠ k + 1 := fun heq => h (by subst heq; simpa only [Nat.pow_two] using hsq)
         exact le_floorSqrtDown_of_sq_le n a k (by omega) hsq
 
+/-- Maximality of `floorSqrt n`: `a ^ 2 ≤ n → a ≤ floorSqrt n`. -/
 theorem le_floorSqrt_of_sq_le {n a : Nat} (hsq : a ^ 2 ≤ n) : a ≤ floorSqrt n := by
   have han : a ≤ n := by
     cases a with
@@ -331,6 +349,7 @@ theorem le_floorSqrt_of_sq_le {n a : Nat} (hsq : a ^ 2 ≤ n) : a ≤ floorSqrt 
         rw [Nat.pow_two] at hsq; omega
   exact le_floorSqrtDown_of_sq_le n a n han hsq
 
+/-- `floorSqrt n` equals standard `Nat.sqrt n`. -/
 theorem floorSqrt_eq_nat_sqrt (n : Nat) : floorSqrt n = Nat.sqrt n := by
   have hle : floorSqrt n ≤ Nat.sqrt n :=
     Nat.le_sqrt.mpr (by rw [← Nat.pow_two]; exact floorSqrt_sq_le n)
@@ -338,10 +357,12 @@ theorem floorSqrt_eq_nat_sqrt (n : Nat) : floorSqrt n = Nat.sqrt n := by
     le_floorSqrt_of_sq_le (by rw [Nat.pow_two]; exact Nat.sqrt_le n)
   omega
 
+/-- Active variable count is bounded by `floorSqrt (2 * (encodeFormula f).length)`. -/
 theorem usedVars_card_le_floorSqrt_encodeFormula_length {n : Nat} (f : Formula n) :
     (usedVars f).card ≤ floorSqrt (2 * (encodeFormula f).length) :=
   le_floorSqrt_of_sq_le (usedVars_card_sq_le_two_mul_encodeFormula_length f)
 
+/-- Active variable count is bounded by `Nat.sqrt (2 * (encodeFormula f).length)`. -/
 theorem usedVars_card_le_sqrt_encodeFormula_length {n : Nat} (f : Formula n) :
     (usedVars f).card ≤ Nat.sqrt (2 * (encodeFormula f).length) := by
   rw [← floorSqrt_eq_nat_sqrt]
@@ -380,6 +401,7 @@ inductive Subformula {n : Nat} : Formula n → Formula n → Prop
   | conjLeft {g f₁ : Formula n} (f₂ : Formula n) : Subformula g f₁ → Subformula g (.conj f₁ f₂)
   | conjRight (f₁ : Formula n) {g f₂ : Formula n} : Subformula g f₂ → Subformula g (.conj f₁ f₂)
 
+/-- Every active variable of a subformula `g` of `f` is active in `f`. -/
 theorem activeVars_subset_of_subformula {n : Nat} {g f : Formula n} (h : Subformula g f) :
     ∀ i ∈ activeVarsList g, i ∈ activeVarsList f := by
   induction h with
@@ -393,6 +415,7 @@ theorem activeVars_subset_of_subformula {n : Nat} {g f : Formula n} (h : Subform
       exact fun i hi => (mem_activeVarsList_iff _ i).mpr
         (Bool.or_eq_true_iff.mpr (Or.inr ((mem_activeVarsList_iff _ i).mp (ih i hi))))
 
+/-- `Finset` form of `activeVars_subset_of_subformula`. -/
 theorem usedVars_subset_of_subformula {n : Nat} {g f : Formula n} (h : Subformula g f) :
     ∀ i ∈ usedVars g, i ∈ usedVars f := fun i hi => by
   rw [mem_usedVars_iff] at hi ⊢
@@ -403,6 +426,7 @@ theorem usedVars_subset_of_subformula {n : Nat} {g f : Formula n} (h : Subformul
 def restrictToActive {n : Nat} (f : Formula n) (env : Assignment n) : Word :=
   (activeVarsList f).map env
 
+/-- `restrictToActive f env` has length `(usedVars f).card`. -/
 theorem restrictToActive_length {n : Nat} (f : Formula n) (env : Assignment n) :
     (restrictToActive f env).length = (usedVars f).card := by
   simp only [restrictToActive, List.length_map, usedVars_card_eq]
@@ -414,6 +438,7 @@ private theorem map_eq_map_forall {α β : Type} {f₁ f₂ : α → β} :
       simp only [List.map_cons, List.cons.injEq] at hmap
       exact (List.mem_cons.mp hx).elim (fun h => h ▸ hmap.1) (map_eq_map_forall hmap.2 _)
 
+/-- Assignments with identical `restrictToActive f` agree on every subformula `g` of `f`. -/
 theorem eval_eq_of_restrictToActive_eq {n : Nat} (f : Formula n) {u v : Assignment n}
     (h : restrictToActive f u = restrictToActive f v) :
     ∀ {g : Formula n}, Subformula g f → g.eval u = g.eval v := fun hg =>
@@ -458,6 +483,7 @@ theorem fooling_environments_card_le {n : Nat} (f : Formula n) (envs : List (Ass
   exact ⟨hle1, Nat.le_trans hle1
     (Nat.pow_le_pow_right Nat.zero_lt_two (usedVars_card_le_floorSqrt_encodeFormula_length f))⟩
 
+/-- `Nat.sqrt` form of `fooling_environments_card_le`. -/
 theorem fooling_environments_card_le_sqrt {n : Nat} (f : Formula n) (envs : List (Assignment n))
     (hdist : envs.Pairwise (fun u v => ∃ g, Subformula g f ∧ g.eval u ≠ g.eval v)) :
     envs.length ≤ 2 ^ Nat.sqrt (2 * (encodeFormula f).length) := by
@@ -473,11 +499,11 @@ private theorem pow2_log2_le_self (n : Nat) (hn : 1 ≤ n) : 2 ^ Nat.log2 n ≤ 
           (Nat.div_lt_self hn Nat.one_lt_two) (Nat.div_pos h Nat.zero_lt_two))) (Nat.mul_div_le n 2)
       · exact hn
 
-/-- Exact 1-cut crossing-sequence entropy cap (`C2.T`, `Classical.choice`-free): across **any**
+/-- Exact 1-cut crossing-sequence entropy cap (`Classical.choice`-free): across **any**
 syntactic decomposition `encodeFormula f = left ++ mid ++ right` with spacer width
 `W = mid.length ≤ N` (`N = |encodeFormula f|`) and program size `Q ≥ 1`, any crossing bound of
 length `K` reaching `K * log₂(Q + 1) ≥ √(2N)` already yields `2 * W * (Q + 1)^K ≥ 2^(usedVars f).card`,
-capping single-cut crossing lower bounds at `O(N^{3/2} / log₂ |p|)` (matching `C1`). -/
+capping single-cut crossing lower bounds at `O(N^{3/2} / log₂ |p|)`. -/
 theorem one_cut_crossing_entropy_cap_constructive {n : Nat} (f : Formula n) {left mid right : Word}
     (hcut : encodeFormula f = left ++ mid ++ right) {Q K : Nat}
     (hW_pos : 0 < mid.length) (_hQ_pos : 0 < Q)
@@ -502,6 +528,7 @@ theorem one_cut_crossing_entropy_cap_constructive {n : Nat} (f : Formula n) {lef
       (Nat.le_trans hW_pos (Nat.le_mul_of_pos_left mid.length Nat.zero_lt_two))
   exact ⟨hW_le, Nat.le_trans hPowQ hKeyGe, Nat.mul_le_mul_right _ hW_le⟩
 
+/-- `Nat.sqrt` form of `one_cut_crossing_entropy_cap_constructive`. -/
 theorem one_cut_crossing_entropy_cap {n : Nat} (f : Formula n) {left mid right : Word}
     (hcut : encodeFormula f = left ++ mid ++ right) {Q K : Nat}
     (hW_pos : 0 < mid.length) (hQ_pos : 0 < Q)
@@ -526,6 +553,7 @@ def evalOverVarsCount {n : Nat} : List (Fin n) → Nat
   | [] => 1
   | _ :: rest => evalOverVarsCount rest + evalOverVarsCount rest
 
+/-- `evalOverVarsCount xs` equals `2 ^ xs.length`. -/
 theorem evalOverVarsCount_eq {n : Nat} (xs : List (Fin n)) :
     evalOverVarsCount xs = 2 ^ xs.length := by
   induction xs with
@@ -536,6 +564,7 @@ private theorem eval_congr {n : Nat} (f : Formula n) {u v : Assignment n}
     (h : ∀ i, u i = v i) : f.eval u = f.eval v :=
   eval_eq_of_eq_on_activeVars f fun i _ => h i
 
+/-- `evalOverVars f env xs = true` iff `f` is satisfied by some assignment agreeing with `env` outside `xs`. -/
 theorem evalOverVars_eq_true_iff {n : Nat} (f : Formula n) :
     ∀ (xs : List (Fin n)) (env : Assignment n),
       evalOverVars f env xs = true ↔
@@ -574,6 +603,7 @@ active-variable assignments (fixing unused variables to `false`). -/
 def satActiveVars {n : Nat} (f : Formula n) : Bool :=
   evalOverVars f (fun _ => false) (activeVarsList f)
 
+/-- `satActiveVars f = true` iff `FiniteSearch.Satisfiable f`. -/
 theorem satActiveVars_eq_true_iff_satisfiable {n : Nat} (f : Formula n) :
     satActiveVars f = true ↔ FiniteSearch.Satisfiable f := by
   unfold satActiveVars
@@ -602,6 +632,7 @@ theorem subexponential_active_var_sat {n : Nat} (f : Formula n) :
   exact ⟨satActiveVars_eq_sat f, rfl,
     Nat.pow_le_pow_right Nat.zero_lt_two (usedVars_card_le_floorSqrt_encodeFormula_length f)⟩
 
+/-- `Nat.sqrt` form of `subexponential_active_var_sat`. -/
 theorem subexponential_active_var_sat_nat_sqrt {n : Nat} (f : Formula n) :
     satActiveVars f = FiniteSearch.sat f ∧
       satWord (encodeFormula f) = satActiveVars f ∧
@@ -611,7 +642,7 @@ theorem subexponential_active_var_sat_nat_sqrt {n : Nat} (f : Formula n) :
   rw [← floorSqrt_eq_nat_sqrt]
   exact ⟨h.1, by rw [satWord_encodeFormula, satActiveVars_eq_sat], h.2.1, h.2.2⟩
 
-/-! ## Section 2 (Node `C3`): White-Box `compileTableauWord` Diagonalization & Degree-6 Blowup -/
+/-! ## Section 2: White-Box `compileTableauWord` Diagonalization & Degree-6 Blowup -/
 
 /-- Fuel monotonicity for `BinaryMachine.evaluate`: once a program halts within `t₁` steps,
 any budget `t₂ ≥ t₁` returns the same halting output. -/
@@ -621,6 +652,7 @@ theorem evaluate_mono {p : Program} {x : Word} {t₁ t₂ : Nat} {b : Bool}
   obtain ⟨t, ht, final, hex, ho⟩ := h
   exact ⟨t, Nat.le_trans ht hle, final, hex, ho⟩
 
+/-- Fuel monotonicity for `BinaryMachine.evalCode`. -/
 theorem evalCode_mono {e : Nat} {x : Word} {t₁ t₂ : Nat} {b : Bool}
     (hle : t₁ ≤ t₂) (h : evalCode e x t₁ = some b) : evalCode e x t₂ = some b :=
   evaluate_mono hle h
@@ -644,17 +676,20 @@ def VerifiesInNTime (p_V : Program) (L : Word → Bool) (m T : Nat → Nat) : Pr
 def tableauReduce (p_V : Program) (m T : Nat → Nat) (x : Word) : Word :=
   compileTableauWord p_V x (m x.length) (T x.length)
 
+/-- Exact Cook–Levin correctness: `satWord (tableauReduce p_V m T x) = L x` for any verifier `VerifiesInNTime p_V L m T`. -/
 theorem tableauReduce_correct {p_V : Program} {L : Word → Bool} {m T : Nat → Nat}
     (hV : VerifiesInNTime p_V L m T) (x : Word) :
     satWord (tableauReduce p_V m T x) = L x :=
   Bool.eq_iff_iff.mpr ((satWord_compileTableauWord_iff p_V x _ _).trans (hV x).symm)
 
+/-- `tableauReduce p_V m T` is primitive recursive whenever `m` and `T` are primitive recursive. -/
 theorem tableauReduce_primrec (p_V : Program) {m T : Nat → Nat}
     (hm : Primrec m) (hT : Primrec T) : Primrec (tableauReduce p_V m T) :=
   (compileTableauWord_primrec.comp
     ((Primrec.const p_V).pair (Primrec.id.pair
       ((hm.comp Primrec.list_length).pair (hT.comp Primrec.list_length))))).of_eq fun _ => rfl
 
+/-- Degree-6 bit-length upper bound on `tableauReduce p_V m T x`. -/
 theorem tableauReduce_length_le (p_V : Program) (m T : Nat → Nat) (x : Word) :
     (tableauReduce p_V m T x).length ≤
       91000000 * (p_V.length + x.length + m x.length + T x.length + 1) ^ 6 :=
@@ -820,7 +855,7 @@ theorem compileTableauWord_length_ge (p : Program) (x : Word) (m T : Nat) :
 
 /-! ### `whitebox_tableau_nondeterministic_separation` (`6k` Pullback Law) -/
 
-/-- Unconditional `6k` pullback theorem (`C3.1`): if `p_sat` decides `satWord` in `c * (|y| + 1)^k`
+/-- Unconditional `6k` pullback theorem: if `p_sat` decides `satWord` in `c * (|y| + 1)^k`
 `BinaryMachine` steps, then for EVERY nondeterministic verifier `(p_V, L_V, m, T_V)`,
 `tableauReduce p_V m T_V` maps `x` to a `SATCertificate` word on which `p_sat` computes `L_V x`
 within `c * 91000001 ^ k * (|p_V| + |x| + m |x| + T_V |x| + 1) ^ (6 * k)` steps. -/
@@ -892,7 +927,7 @@ theorem whitebox_tableau_nondeterministic_poly_pullback
 
 /-! ### Self-Referential Diagonal Law & Unconditional Clocked Diagonalization -/
 
-/-- Self-referential diagonal law (`C3.2`): whenever a verifier `(p_V, m, T_V)` on input `x`
+/-- Self-referential diagonal law: whenever a verifier `(p_V, m, T_V)` on input `x`
 produces a tableau formula `Φ := compileTableauWord p_V x m T_V` that complements `(e, Φ, B_eval)`
 for `B_eval ≥ c * (|Φ| + 1)^k`, candidate `(e, c, k)` unconditionally fails on `Φ`. -/
 theorem self_tableau_diagonal_law
@@ -935,6 +970,7 @@ def diagClocked (B : Nat → Nat) (x : Word) : Bool :=
   | none => false
   | some q => !decide (evalCode q.1 x (B x.length) = some true)
 
+/-- `diagClocked B` is primitive recursive whenever the step bound `B` is primitive recursive. -/
 theorem diagClocked_primrec {B : Nat → Nat} (hB : Primrec B) : Primrec (diagClocked B) := by
   have hdec : Primrec PNP.FiniteDiagonal.decode := PNP.PrimitiveDiagonal.decode_primrec
   have hev : Primrec (fun a : Word × (Nat × Nat) => evalCode a.2.1 a.1 (B a.1.length)) :=
@@ -1013,6 +1049,7 @@ theorem binaryMachine_time_hierarchy_of_simulator
       ¬ InTimePoly K (diagClocked (fun n => (n + 1) ^ (K + 1))) :=
   ⟨⟨p_sim, C_sim, hSim⟩, (fixed_k_cannot_pullback_higher_degree K).2⟩
 
+/-- Given a polynomial-time simulator for `diagClocked ((n+1)^(6k+1))`, separates `InTimePoly (max d_sim 1 * (6k + 1))` from `InTimePoly (6k)`. -/
 theorem ntime_exceeding_6k_beats_dtime_of_simulator
     {k d_sim C_sim : Nat} {p_sim : Program}
     (hSim : DecidesInTime p_sim (diagClocked (fun n => (n + 1) ^ (6 * k + 1)))
@@ -1028,13 +1065,14 @@ theorem ntime_exceeding_6k_beats_dtime_of_simulator
   rw [List.append_nil, hSim x] at hwEval
   exact Option.some.inj hwEval
 
-/-! ### Exact `D · k ≥ 1` Fixed-Point Barrier (`C3` → `C4` & `C5`) -/
+/-! ### Exact `D · k ≥ 1` Fixed-Point Barrier -/
 
-/-- Abstract `D · k ≥ 1` Fixed-Point Barrier (`C3`):
-For ANY tableau compiler of expansion degree `D ≥ 1` (`|Φ| ≥ T_V ^ D`) and ANY candidate
-clock exponent `k ≥ 1` (`c ≥ 1`), `D * k ≥ 1` ALWAYS forces `T_V < c * (T_V ^ D + 1) ^ k`
-(and `n ^ (D * k) ≥ n ^ D ≥ n`), preventing any naive 1-round verifier `(p_V, m, T_V)` from both
-constructing `Φ` and directly simulating the candidate's `c * (|Φ| + 1)^k` clock on `Φ`. -/
+/-- Abstract `D · k ≥ 1` fixed-point barrier:
+for any tableau compiler of expansion degree `D ≥ 1` (`|Φ| ≥ T_V ^ D`) and any
+candidate clock exponent `k ≥ 1` (`c ≥ 1`), `D * k ≥ 1` always forces
+`T_V < c * (T_V ^ D + 1) ^ k` (and `n ^ (D * k) ≥ n ^ D ≥ n`), preventing any
+naive 1-round verifier `(p_V, m, T_V)` from both constructing `Φ` and directly
+simulating the candidate's `c * (|Φ| + 1)^k` clock on `Φ`. -/
 theorem tableau_fixed_point_barrier (T_V c D k : Nat)
     (hc : 1 ≤ c) (hD : 1 ≤ D) (hk : 1 ≤ k) :
     1 ≤ D * k ∧ T_V < c * (T_V ^ D + 1) ^ k ∧
@@ -1056,11 +1094,12 @@ theorem tableau_fixed_point_barrier (T_V c D k : Nat)
     | succ n => exact Nat.pow_le_pow_right (Nat.succ_pos n) (Nat.le_mul_of_pos_right D hk)⟩
   exact ⟨hDk, hPhi (T_V ^ D) (Nat.le_refl _), hPhi, hN⟩
 
-/-- Explicit `SATCertificate.compileTableauWord` instantiation of the `D · k ≥ 1` Fixed-Point
-Barrier: because `(compileTableauWord p_V x m T_V).length ≥ 20 * T_V^2 + 10 * |x| + 11 * m + 31 ≥ T_V^2`,
-for ALL `c ≥ 1, k ≥ 1`, `T_V` is strictly smaller than `c * (|compileTableauWord p_V x m T_V| + 1)^k`.
-Thus naive 1-round `compileTableauWord` self-application hits the `D · k ≥ 1` barrier, motivating
-Level-4 tableau compression (`C4`) and Level-5 indirect midpoint alternation (`C5`). -/
+/-- Explicit `SATCertificate.compileTableauWord` instantiation of the
+`D · k ≥ 1` fixed-point barrier: because
+`(compileTableauWord p_V x m T_V).length ≥ 20 * T_V^2 + 10 * |x| + 11 * m + 31 ≥ T_V^2`,
+for all `c ≥ 1, k ≥ 1`, `T_V` is strictly smaller than
+`c * (|compileTableauWord p_V x m T_V| + 1)^k`, ruling out naive 1-round
+`compileTableauWord` self-application. -/
 theorem compileTableauWord_fixed_point_barrier (p_V : Program) (x : Word) (m T_V c k : Nat)
     (hc : 1 ≤ c) (hk : 1 ≤ k) :
     T_V ^ 2 ≤ (compileTableauWord p_V x m T_V).length ∧

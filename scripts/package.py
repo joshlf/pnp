@@ -1,5 +1,25 @@
 #!/usr/bin/env python3
-"""Package the checked source, pins, reports and verification logs without caches."""
+"""Package verified sources, pins, reports, and logs into a release zip archive.
+
+Usage:
+    python3 scripts/package.py <output_dir> [tag]
+
+Before creating an archive, this script enforces two integrity preconditions:
+  1. `work/check-stamp.json` must match the current SHA-256 digests of all
+     proof inputs (as computed by `scripts/record_check.py`).
+  2. `work/axioms.log` must contain a passing `AXIOM_AUDIT_OK` line whose
+     allowed axioms are a subset of `{propext, Classical.choice, Quot.sound}`.
+
+Scope note on the `tag` argument and `manifest` flags:
+  The `tag` parameter and the boolean milestone flags written to
+  `docs/verification.json` were authored for the repository's original
+  counted-machine and foundation milestone releases (`followup` through
+  `reader`). In particular, historical flags such as
+  `full_oracle_counterexample_proved: False` reflect that original milestone
+  schema rather than later modules added after the `reader` milestone; consult
+  `docs/STATUS.md` and `verification/axioms.log` for the current repository
+  status.
+"""
 from pathlib import Path
 from datetime import datetime, timezone
 import hashlib
@@ -11,15 +31,23 @@ import zipfile
 from record_check import proof_inputs
 
 root = Path(__file__).resolve().parent.parent
+
+# Verify that no Lean source, toolchain pin, or script has changed since the
+# last passing run of `scripts/check.sh`.
 stamp = json.loads((root / 'work/check-stamp.json').read_text())
 if stamp['proof_inputs_sha256'] != proof_inputs(root):
     raise SystemExit('Proof inputs changed since verification; rerun scripts/check.sh.')
+
+# Validate the requested milestone archive tag and locate its matching report.
 tag = sys.argv[2] if len(sys.argv) > 2 else 'followup'
 if tag not in {'followup', 'milestones', 'reductions', 'comprehension', 'square', 'normalform', 'counted', 'decoder', 'selector', 'dispatch', 'moving', 'initializer', 'framed', 'reader'}:
     raise SystemExit('Package tag must be followup, milestones, reductions, comprehension, square, normalform, counted, decoder, selector, dispatch, moving, initializer, framed or reader.')
 report = root / 'docs' / (tag.upper() + '.md')
 out = Path(sys.argv[1]).resolve()
 out.mkdir(parents=True, exist_ok=True)
+
+# Confirm that the recorded axiom audit passed and used no axiom beyond Lean's
+# standard three (`propext`, `Classical.choice`, `Quot.sound`).
 log = (root / 'work/axioms.log').read_text()
 match = re.search(r'AXIOM_AUDIT_OK declarations=(\d+) allowed=\[([^\]]*)\]', log)
 if not match:
@@ -27,6 +55,10 @@ if not match:
 allowed = sorted(x.strip() for x in match[2].split(',') if x.strip())
 if not set(allowed) <= {'propext', 'Classical.choice', 'Quot.sound'}:
     raise SystemExit('Unexpected audited axiom; refusing to package.')
+
+# Collect all text/source artifacts to archive, excluding `.lake/` caches,
+# temporary `work/` outputs, and `docs/verification.json` (which is regenerated
+# below with the SHA-256 table of these exact inputs).
 fixed = ['.gitignore', 'AGENTS.md', 'README.md', 'PNP.lean', 'lean-toolchain',
          'lakefile.toml', 'lake-manifest.json']
 files = [root / p for p in fixed]
@@ -35,6 +67,11 @@ for folder in ['PNP', 'scripts', 'docs', 'source']:
                     and p.suffix in {'.lean', '.py', '.sh', '.md', '.txt', '.json'}
                     and p.name != 'verification.json')
 sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+
+# Build the verification manifest. The milestone boolean fields below capture
+# which components existed at each historical `tag` up to `reader`; live counts
+# (`environment_declarations_audited`, `allowed_axioms_found`, `files_sha256`)
+# are populated from the current workspace and `work/axioms.log`.
 manifest = {
     'verified_at_utc': stamp['verified_at_utc'],
     'progress_report': str(report.relative_to(root)),
@@ -106,6 +143,9 @@ manifest = {
     'full_oracle_counterexample_proved': False,
     'files_sha256': {str(p.relative_to(root)): sha(p) for p in sorted(files)},
 }
+
+# Write the manifest into `docs/verification.json`, then bundle all sources,
+# the manifest, and the three verification logs into a deflate-compressed zip.
 (root / 'docs/verification.json').write_text(json.dumps(manifest, indent=2) + '\n')
 files.append(root / 'docs/verification.json')
 archive = out / f'PNP-{tag}-source.zip'
@@ -116,6 +156,8 @@ with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED, compresslev
         z.write(root / 'work' / name, 'PNP/verification/' + name)
     if z.testzip() is not None:
         raise SystemExit('Archive integrity verification failed.')
+
+# Copy the human-readable reports alongside the archive and print summary JSON.
 shutil.copyfile(report, out / f'{tag}-report.md')
 shutil.copyfile(root / 'docs/STATUS.md', out / 'proof-status.md')
 shutil.copyfile(root / 'docs/verification.json', out / f'{tag}-verification.json')

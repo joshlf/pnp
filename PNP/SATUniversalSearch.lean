@@ -13,16 +13,18 @@ import PNP.ComputableTableCompiler
 
 This module compiles the finite dovetailed verified-search and self-reduction
 algorithm of `PNP.FiniteSearch` into an explicit physical `BinaryMachine.Program`
-(`universalWitnessSearchProgram`, `universalSearchCode`) over the unchanged
+(`universalWitnessSearchProgram`, code `universalSearchCode`) over the unchanged
 numerical machine enumeration, together with the parameterized polynomial-stage
-cutoff family (`timeoutSearchProgram`, `timeoutSearchCode`).
+cutoff family (`timeoutSearchProgram`, code `timeoutSearchCode`).
 
-Scope note (`PNP/AGENTS.md`): Ordinary `P = NP`, `P ≠ NP`, and `OrdinaryQ1–OrdinaryQ4`
-are open problems; none is assumed or claimed unconditionally here. External
-positive-instance runtime bounds from a supplied `satCert` witness and total
-correctness under an explicit dominating cutoff `(c_bound, k_bound)` are kept
-explicitly separate from the parameterless object-level `Peano` implication
-`Peano ⊢ satExists 🡒 satPolytime/[↑universalSearchCode]` required by `OrdinaryQ4`.
+**Modeling boundaries:** Ordinary `P = NP`, `P ≠ NP`, and the arithmetic provability
+questions `OrdinaryQ1`–`OrdinaryQ4` of `PNP.SATQuestions` remain open; none is assumed
+or claimed unconditionally here. External positive-instance runtime bounds derived from
+a supplied `satCert` witness (`universalSearch_poly_positive_of_satCert`) and total
+correctness under an explicit dominating cutoff `(c_bound, k_bound)`
+(`timeoutSearch_total_correct_of_dominates`) are kept explicitly separate from the
+parameterless object-level `Peano` implication
+`Peano ⊢ satExists 🡒 satPolytime/[↑universalSearchCode]` (`UniversalSearchConditionalPolyPA`).
 -/
 
 set_option maxHeartbeats 1600000
@@ -169,13 +171,19 @@ def restrictStep (b : Bool) (ph : Nat) (bit : Bool) : Nat × Word :=
   | 5 => if bit then (5, [true]) else (0, [false])
   | _ => (6, [])
 
+/-- Fold step for `restrictBody b`: advances the transducer phase via `restrictStep b`
+and appends the emitted bits to the output accumulator. -/
 def restrictFoldStep (b : Bool) (acc : Nat × Word) (bit : Bool) : Nat × Word :=
   let r := restrictStep b acc.1 bit
   (r.1, acc.2 ++ r.2)
 
+/-- Streams `restrictStep b` across an encoded Polish formula body from initial phase `0`,
+returning `(finalPhase, restrictedBody)`. -/
 def restrictBody (b : Bool) (body : Word) : Nat × Word :=
   body.foldl (restrictFoldStep b) (0, [])
 
+/-- Copies remaining unary `true` bits of the variable-count header until the `false`
+delimiter, then replaces the trailing formula body with `(restrictBody b body).2`. -/
 def restrictHeader (b : Bool) : Word → Word
   | [] => []
   | false :: body => false :: (restrictBody b body).2
@@ -227,11 +235,15 @@ private theorem foldl_restrictStep_encodeBody {m : Nat} (f : Formula (m + 1)) (b
           restrictStep, List.append_assoc] using
           foldl_restrictStep_phase5 b j.val (acc ++ [true, true, true]) rest
 
+/-- Streaming `restrictBody b` over `encodeBody f` returns to phase `0` and produces
+exactly `encodeBody (f.restrict b)`. -/
 theorem restrictBody_encodeBody {m : Nat} (f : Formula (m + 1)) (b : Bool) :
     restrictBody b (encodeBody f) = (0, encodeBody (f.restrict b)) := by
   have h := foldl_restrictStep_encodeBody f b [] []
   simpa [restrictBody] using h
 
+/-- Bit-level restriction `restrictWord b` commutes with `encodeFormula` on every
+formula `f : Formula (m + 1)`. -/
 theorem restrictWord_encodeFormula {m : Nat} (f : Formula (m + 1)) (b : Bool) :
     restrictWord b (encodeFormula f) = encodeFormula (f.restrict b) := by
   have hsplit : ∀ (k : Nat) (body : Word),
@@ -252,6 +264,8 @@ private def restrictPhaseSlack : Nat → Nat
   | 4 => 3
   | _ => 0
 
+/-- Restricting any word `xs` increases its bit-length by at most `2` (accounting for
+a variable token rewritten to a constant token). -/
 theorem restrictWord_length_le (b : Bool) (xs : Word) :
     (restrictWord b xs).length ≤ xs.length + 2 := by
   have hbody : ∀ (bs : Word) (ph : Nat) (acc : Word),
@@ -303,10 +317,14 @@ extracted from `simCandidate e s`. -/
 def simStream (e : Nat) : SearchStream :=
   fun _ f s => some (FiniteSearch.extract (simCandidate e s) f)
 
+/-- Unfolding of `FiniteSearch.verifiedAt (simStream e) f s` as direct evaluation of
+`f` on the self-reduced assignment extracted from `simCandidate e s`. -/
 @[simp] theorem verifiedAt_simStream {n : Nat} (e s : Nat) (f : Formula n) :
     FiniteSearch.verifiedAt (simStream e) f s =
       f.eval (FiniteSearch.extract (simCandidate e s) f) := rfl
 
+/-- Soundness of dovetailed self-reduction: if `FiniteSearch.dovetail simStream stage f`
+returns `true`, then `f` is genuinely satisfiable. -/
 theorem dovetail_simStream_sound {n : Nat} (stage : Nat) (f : Formula n)
     (h : FiniteSearch.dovetail simStream stage f = true) :
     FiniteSearch.Satisfiable f :=
@@ -345,6 +363,8 @@ theorem extract_complete_of_bounded_correct {n : Nat} (d : Candidate)
           (fun m g hg => hcorr m g (Nat.le_trans hg (Nat.le_of_lt hlenT)))
           htrue
 
+/-- Fuel monotonicity for `BinaryMachine.evalCode`: once program `e` halts with `some b`
+within `t₁` steps, it yields the same `some b` at every larger budget `t₂ ≥ t₁`. -/
 theorem evalCode_mono {e : Nat} {x : Word} {t₁ t₂ : Nat} {b : Bool}
     (hle : t₁ ≤ t₂) (h : BinaryMachine.evalCode e x t₁ = some b) :
     BinaryMachine.evalCode e x t₂ = some b := by
@@ -395,6 +415,8 @@ theorem dovetail_timeout_correct_of_satCert {n : Nat} {e c k limit : Nat} (f : F
 for every program `e ≤ s` simulated for `s` steps with binary counter width `s + 1`. -/
 def simStepBudget (s : Nat) : Nat := 66000 * (s + 1) ^ 5
 
+/-- Whenever `e ≤ s` and `t ≤ s`, `MovingPacketCandidate.budget e (4 * e + 2) (s + 1) t`
+is dominated by the uniform degree-5 bound `simStepBudget s`. -/
 theorem movingPacket_budget_raw_le_simStepBudget {e t s : Nat} (he : e ≤ s) (ht : t ≤ s) :
     PNP.MovingPacketCandidate.budget e (4 * e + 2) (s + 1) t ≤ simStepBudget s := by
   dsimp only [PNP.MovingPacketCandidate.budget, simStepBudget]
@@ -409,12 +431,16 @@ theorem movingPacket_budget_raw_le_simStepBudget {e t s : Nat} (he : e ≤ s) (h
       ≤ N * (66000 * N ^ 4) := Nat.mul_le_mul (by omega) hinner
     _ = 66000 * N ^ 5 := mul_const_pow_succ 66000 N 4
 
+/-- Specialization of `movingPacket_budget_raw_le_simStepBudget` when `fuel` is an
+`(s + 1)`-bit counter representing `s`. -/
 theorem movingPacket_budget_le_simStepBudget {e s : Nat} {fuel : Word}
     (he : e ≤ s) (hw : fuel.length = s + 1) (hv : PNP.BinaryCounter.value fuel = s) :
     PNP.MovingPacketCandidate.budget e (4 * e + 2) fuel.length (PNP.BinaryCounter.value fuel) ≤
       simStepBudget s := by
   rw [hw, hv]; exact movingPacket_budget_raw_le_simStepBudget he le_rfl
 
+/-- Specialization of `movingPacket_budget_raw_le_simStepBudget` when `fuel` is an
+`(s + 1)`-bit counter representing any `t ≤ s`. -/
 theorem movingPacket_budget_le_simStepBudget_le {e t s : Nat} {fuel : Word}
     (he : e ≤ s) (ht : t ≤ s) (hw : fuel.length = s + 1) (hv : PNP.BinaryCounter.value fuel = t) :
     PNP.MovingPacketCandidate.budget e (4 * e + 2) fuel.length (PNP.BinaryCounter.value fuel) ≤
@@ -426,10 +452,13 @@ theorem movingPacket_budget_le_simStepBudget_le {e t s : Nat} {fuel : Word}
 
 open PNP.FramedCallLayout (blanks pairs width)
 
+/-- Moving right onto `blanks M` shifts `a` onto the left stack, places `none` under
+the head, and leaves `blanks (M - 1)` to the right. -/
 @[simp] theorem right_blanks (L : List Symbol) (a : Symbol) (M : Nat) :
     right (L, a, blanks M) = (a :: L, none, blanks (M - 1)) := by
   cases M <;> rfl
 
+/-- Prepending `none` to `blanks M` equals `blanks (M + 1)`. -/
 @[simp] theorem cons_blanks (M : Nat) : none :: blanks M = blanks (M + 1) := rfl
 
 /-- Patch empty exit rows of a standalone subroutine into `Block k`. -/
@@ -439,12 +468,15 @@ def patchPort {k : Nat} :
   | (r, ei, op) :: rest, exits, idx =>
       if r = idx then some (constRow (exits ei) op) else patchPort rest exits idx
 
+/-- Lifts a standalone `BinaryMachine.Program` with empty exit rows into a relocatable
+`Block k` by relocating internal state targets and patching the listed exit ports. -/
 def liftSub {k : Nat} (sub : Program) (ports : List (Nat × Fin k × Nat)) : Block k :=
   ⟨sub.length,
    fun base exits => (List.range sub.length).map fun idx =>
      (patchPort ports exits idx).getD ((sub[idx]?.getD []).map (relocateInstruction base)),
    fun _ _ => by simp⟩
 
+/-- The lifted block `liftSub sub ports` has the same row count as `sub`. -/
 @[simp] theorem liftSub_len {k : Nat} (sub : Program) (ports : List (Nat × Fin k × Nat)) :
     (liftSub sub ports).len = sub.length := rfl
 
@@ -458,6 +490,8 @@ private theorem patchPort_eq_none {k : Nat} (ports : List (Nat × Fin k × Nat))
       have hne : r ≠ idx := h (r, ei, op) List.mem_cons_self
       simp [patchPort, hne, ih (fun p hp => h p (List.mem_cons_of_mem _ hp))]
 
+/-- Trace-relocation lemma for `liftSub`: any execution of `sub` that avoids the empty
+exit rows translates step-for-step into an execution of the host program `p` shifted by `base`. -/
 theorem liftSub_trace {k : Nat} {sub p : Program} {ports : List (Nat × Fin k × Nat)}
     {base : Nat} {exits : Fin k → Nat} {c d : Config} {t : Nat}
     (hports : ∀ pt ∈ ports, sub[pt.1]? = some [])
@@ -489,6 +523,8 @@ theorem liftSub_trace {k : Nat} {sub p : Program} {ports : List (Nat × Fin k ×
         simp [step, shiftConfig, lookup, hp_row, hcell, relocateInstruction, hq_p, ha]
       exact Executes.next hstep_p ih
 
+/-- Single-step exit-port lemma for `liftSub`: at a patched port row `rIdx`, the host
+program performs `op` and jumps directly to `exits ei`. -/
 theorem liftSub_exit {k : Nat} {sub p : Program} {ports : List (Nat × Fin k × Nat)}
     {base rIdx op : Nat} {ei : Fin k} {exits : Fin k → Nat} {td td' : TapeData}
     (hinst : Installed (liftSub sub ports) p base exits)
@@ -505,9 +541,13 @@ theorem liftSub_exit {k : Nat} {sub p : Program} {ports : List (Nat × Fin k × 
 def binaryDecBlock : Block 2 :=
   liftSub (PNP.BinaryCounter.programWithExits [] []) [(7, 0, 3), (6, 1, 3)]
 
+/-- `binaryDecBlock` occupies `8` states. -/
 @[simp] theorem binaryDecBlock_len : binaryDecBlock.len = 8 := rfl
 private theorem binaryDecBlock_len_pos : 0 < binaryDecBlock.len := by rw [binaryDecBlock_len]; decide
 
+/-- Execution specification of `binaryDecBlock` on a little-endian counter field `bits`:
+exits `0` unchanged if `value bits = 0`, otherwise decrements `bits` in place by `1` (preserving
+length) and exits `1`, both within `4 * bits.length + 4` steps. -/
 theorem binaryDecBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (hinst : Installed binaryDecBlock p base exits) (bits : Word) (l r : List Symbol) :
     (PNP.BinaryCounter.value bits = 0 →
@@ -551,14 +591,20 @@ def indexedReadBlock : Block 3 :=
   liftSub (PNP.IndexedBoolReaderCandidate.programWithExits [] [] [])
     [(27, 0, 3), (39, 1, 3), (51, 2, 3)]
 
+/-- `indexedReadBlock` occupies `53` states. -/
 @[simp] theorem indexedReadBlock_len : indexedReadBlock.len = 53 := rfl
 private theorem indexedReadBlock_len_pos : 0 < indexedReadBlock.len := by rw [indexedReadBlock_len]; decide
 
+/-- Maps an `Option Bool` outcome to a 3-way exit index: `none ↦ 0`, `some false ↦ 1`,
+`some true ↦ 2`. -/
 def optBoolExit : Option Bool → Fin 3
   | none => 0
   | some false => 1
   | some true => 2
 
+/-- Execution specification of `indexedReadBlock`: reads bit `xs[i]?` using unary
+index `1^i` without disturbing `L`, `1^i`, `xs`, or `R`, exiting via `optBoolExit xs[i]?` in
+at most `8 * (i + 2) ^ 2 + 1` steps. -/
 theorem indexedReadBlock_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
     (hinst : Installed indexedReadBlock p base exits)
     (i : Nat) (xs : Word) (L R : List Symbol) :
@@ -631,11 +677,16 @@ def simFramedBlock : Block 2 :=
     [(PNP.FramedCallCandidate.exit mp false, 0, 4),
      (PNP.FramedCallCandidate.exit mp true, 1, 5)]
 
+/-- `simFramedBlock` has strictly positive length. -/
 theorem simFramedBlock_len_pos : 0 < simFramedBlock.len := by
   dsimp only [simFramedBlock, liftSub]
   rw [PNP.FramedCallTableFacts.compile_length]
   omega
 
+/-- Execution specification of `simFramedBlock`: given a prepared `MovingPacketCandidate.embed`
+arena flanked by `H` guard-blank pairs with `H` dominating the simulator budget, runs the
+simulator, wipes the arena back to blanks, preserves `L` and `R`, and exits `1` iff
+`evalCode e q (value fuel) = some true` (else `0`). -/
 theorem simFramedBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (hinst : Installed simFramedBlock p base exits)
     (e H : Nat) (fuel q : Word) (L R : List Symbol)
@@ -728,10 +779,12 @@ attribute [irreducible] simFramedBlock
 
 /-! ### Compositional Non-Blank Tape-Field Gadgets -/
 
+/-- Sequential `n`-fold repetition of a 1-exit block `B` (`Block.nop` for `n = 0`). -/
 def repSeq : Nat → Block 1 → Block 1
   | 0, _ => Block.nop
   | n + 1, B => B.seq (repSeq n B)
 
+/-- Length of `repSeq n B` is `n * B.len`. -/
 @[simp] theorem repSeq_len (n : Nat) (B : Block 1) : (repSeq n B).len = n * B.len := by
   induction n with
   | zero => simp [repSeq]
@@ -748,37 +801,52 @@ def leftStack : List Word → List Symbol → List Symbol
   | [], L => L
   | w :: ws, L => leftStack ws (w.reverse.map some ++ none :: L)
 
+/-- Encoding an empty list of fields produces `[]`. -/
 @[simp] theorem encodeFields_nil : encodeFields [] = [] := rfl
+/-- Encoding `w :: ws` places `w.map some`, a `none` delimiter, and `encodeFields ws`. -/
 @[simp] theorem encodeFields_cons (w : Word) (ws : List Word) :
     encodeFields (w :: ws) = w.map some ++ none :: encodeFields ws := rfl
+/-- `encodeFields` distributes over list concatenation `xs ++ ys`. -/
 @[simp] theorem encodeFields_append (xs ys : List Word) :
     encodeFields (xs ++ ys) = encodeFields xs ++ encodeFields ys := by
   induction xs with
   | nil => rfl
   | cons w xs ih => simp [encodeFields, ih, List.append_assoc]
 
+/-- Crossing zero fields leaves the left tape stack `L` unchanged. -/
 @[simp] theorem leftStack_nil (L : List Symbol) : leftStack [] L = L := rfl
+/-- Crossing `w :: ws` pushes `w.reverse.map some ++ [none]` onto `L` before crossing `ws`. -/
 @[simp] theorem leftStack_cons (w : Word) (ws : List Word) (L : List Symbol) :
     leftStack (w :: ws) L = leftStack ws (w.reverse.map some ++ none :: L) := rfl
+/-- `leftStack (xs ++ ys) L` crosses `xs` and then `ys`. -/
 @[simp] theorem leftStack_append (xs ys : List Word) (L : List Symbol) :
     leftStack (xs ++ ys) L = leftStack ys (leftStack xs L) := by
   induction xs generalizing L with
   | nil => rfl
   | cons w xs ih => simp [leftStack, ih]
 
+/-- Total step cost to cross a list of `none`-delimited tape fields (`w.length + 2` per field). -/
 def fieldsCost : List Word → Nat
   | [] => 0
   | w :: ws => (w.length + 2) + fieldsCost ws
 
+/-- 2-state block advancing right from a leading `none` across one non-blank field onto
+its trailing `none` delimiter. -/
 def skipFieldRight : Block 1 :=
   (Block.atom 2).seq (Block.loop (Block.branch3 (0, 3) (1, 2) (1, 2)))
 
+/-- 2-state block moving left from a trailing `none` across one non-blank field onto
+its leading `none` delimiter. -/
 def skipFieldLeft : Block 1 :=
   (Block.atom 1).seq (Block.loop (Block.branch3 (0, 3) (1, 1) (1, 1)))
 
+/-- `skipFieldRight` occupies `2` states. -/
 @[simp] theorem skipFieldRight_len : skipFieldRight.len = 2 := rfl
+/-- `skipFieldLeft` occupies `2` states. -/
 @[simp] theorem skipFieldLeft_len : skipFieldLeft.len = 2 := rfl
 
+/-- `skipFieldRight` crosses field `w` rightward onto its trailing `none` in exactly
+`w.length + 2` steps, pushing `w.reverse.map some ++ [none]` onto `L`. -/
 theorem skipFieldRight_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed skipFieldRight p base exits) (w : Word) (L R : List Symbol) :
     Executes (step p) (base, L, none, w.map some ++ none :: R) (w.length + 2)
@@ -814,6 +882,8 @@ theorem skipFieldRight_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
           execComp hs' (ih (some b :: L'))
   simpa [right, entry, Nat.add_comm 1] using execComp h1 (hloop w (none :: L))
 
+/-- `skipFieldLeft` crosses field `w` leftward onto its leading `none` in exactly
+`w.length + 2` steps, restoring `w.map some ++ none :: R` on the right. -/
 theorem skipFieldLeft_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed skipFieldLeft p base exits) (w : Word) (L R : List Symbol) :
     Executes (step p) (base, w.reverse.map some ++ none :: L, none, R) (w.length + 2)
@@ -851,6 +921,8 @@ theorem skipFieldLeft_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
   rw [List.reverse_reverse] at h2
   simpa [left, entry, List.map_reverse, Nat.add_comm 1] using execComp h1 h2
 
+/-- `repSeq ws.length skipFieldRight` crosses all fields in `ws` rightward in exactly
+`fieldsCost ws` steps, accumulating `leftStack ws L` on the left. -/
 theorem skipFieldsRight_exec {p : Program} :
     ∀ (ws : List Word) {base : Nat} {exits : Fin 1 → Nat}
       (_h : Installed (repSeq ws.length skipFieldRight) p base exits) (L R : List Symbol),
@@ -888,6 +960,8 @@ private theorem skipFieldsLeft_rev {p : Program} :
         encodeFields_append, encodeFields_cons, encodeFields_nil, hcost]
       simpa [List.append_assoc] using execComp h1 h2
 
+/-- `repSeq ws.length skipFieldLeft` crosses all fields in `ws` leftward in exactly
+`fieldsCost ws` steps, restoring `encodeFields ws ++ R` on the right. -/
 theorem skipFieldsLeft_exec {p : Program} (ws : List Word) {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (repSeq ws.length skipFieldLeft) p base exits) (L R : List Symbol) :
     Executes (step p)
@@ -897,15 +971,21 @@ theorem skipFieldsLeft_exec {p : Program} (ws : List Word) {base : Nat} {exits :
   have hr := skipFieldsLeft_rev ws.reverse (by simpa using h) L R
   simpa using hr
 
+/-- Exit table `Fin 3 → Nat` routing exits `0`, `1`, and `2` to `e0`, `e1`, and `e2`. -/
 def exits3 (e0 e1 e2 : Nat) : Fin 3 → Nat
   | ⟨0, _⟩ => e0
   | ⟨1, _⟩ => e1
   | ⟨_ + 2, _⟩ => e2
 
+/-- `exits3 e0 e1 e2 0 = e0`. -/
 @[simp] theorem exits3_zero (e0 e1 e2 : Nat) : exits3 e0 e1 e2 0 = e0 := rfl
+/-- `exits3 e0 e1 e2 1 = e1`. -/
 @[simp] theorem exits3_one (e0 e1 e2 : Nat) : exits3 e0 e1 e2 1 = e1 := rfl
+/-- `exits3 e0 e1 e2 2 = e2`. -/
 @[simp] theorem exits3_two (e0 e1 e2 : Nat) : exits3 e0 e1 e2 2 = e2 := rfl
 
+/-- Three-way sequential composition: connects the 3 exits of `B : Block 3` to
+continuations `C₀`, `C₁`, `C₂ : Block k`. -/
 def seq3 {k : Nat} (B : Block 3) (C₀ C₁ C₂ : Block k) : Block k :=
   ⟨B.len + C₀.len + C₁.len + C₂.len, fun base exits =>
     let b0 := base + B.len
@@ -915,11 +995,14 @@ def seq3 {k : Nat} (B : Block 3) (C₀ C₁ C₂ : Block k) : Block k :=
       C₀.rows b0 exits ++ C₁.rows b1 exits ++ C₂.rows b2 exits,
    fun _ _ => by simp [B.rows_length, C₀.rows_length, C₁.rows_length, C₂.rows_length, Nat.add_assoc]⟩
 
+/-- The length of `seq3 B C₀ C₁ C₂` is `B.len + C₀.len + C₁.len + C₂.len`. -/
 @[simp] theorem seq3_len {k : Nat} (B : Block 3) (C₀ C₁ C₂ : Block k) :
     (seq3 B C₀ C₁ C₂).len = B.len + C₀.len + C₁.len + C₂.len := rfl
 private theorem seq3_len_pos {k} {B : Block 3} {C₀ C₁ C₂ : Block k} (h : 0 < B.len) :
     0 < (seq3 B C₀ C₁ C₂).len := Nat.add_pos_left (Nat.add_pos_left (Nat.add_pos_left h _) _) _
 
+/-- Decomposes an `Installed (seq3 B C₀ C₁ C₂)` hypothesis into `Installed` witnesses
+for `B`, `C₀`, `C₁`, and `C₂` at their respective offsets. -/
 theorem seq3_parts {k : Nat} {B : Block 3} {C₀ C₁ C₂ : Block k} {p : Program}
     {base : Nat} {exits : Fin k → Nat} (h : Installed (seq3 B C₀ C₁ C₂) p base exits)
     (h0 : 0 < k ∨ 0 < C₀.len) (h1 : 0 < k ∨ 0 < C₁.len) (h2 : 0 < k ∨ 0 < C₂.len) :
@@ -967,24 +1050,33 @@ private theorem s3p {m : Nat} {B : Block 3} {C₀ C₁ C₂ : Block (m + 1)} {p 
     Installed C₂ p (base + B.len + C₀.len + C₁.len) exits :=
   seq3_parts h (Or.inl (Nat.succ_pos m)) (Or.inl (Nat.succ_pos m)) (Or.inl (Nat.succ_pos m))
 
+/-- Skips `k` fields rightward, executes 1-exit block `B`, and returns across the `k`
+fields leftward. -/
 def acrossFields1 (k : Nat) (B : Block 1) : Block 1 :=
   (repSeq k skipFieldRight).seq (B.seq (repSeq k skipFieldLeft))
 
+/-- Skips `k` fields rightward, executes 2-exit block `B`, and returns across the `k`
+fields leftward along whichever exit `B` took. -/
 def acrossFields2 (k : Nat) (B : Block 2) : Block 2 :=
   (repSeq k skipFieldRight).seq (B.seq2
     (((Block.atom 3).seq (repSeq k skipFieldLeft)).retarget (fun _ => 0))
     (((Block.atom 3).seq (repSeq k skipFieldLeft)).retarget (fun _ => 1)))
 
+/-- Skips `k` fields rightward, executes 3-exit block `B`, and returns across the `k`
+fields leftward along whichever exit `B` took. -/
 def acrossFields3 (k : Nat) (B : Block 3) : Block 3 :=
   (repSeq k skipFieldRight).seq (seq3 B
     (((Block.atom 3).seq (repSeq k skipFieldLeft)).retarget (fun _ => 0))
     (((Block.atom 3).seq (repSeq k skipFieldLeft)).retarget (fun _ => 1))
     (((Block.atom 3).seq (repSeq k skipFieldLeft)).retarget (fun _ => 2)))
 
+/-- State-count formula for `acrossFields1 k B`. -/
 @[simp] theorem acrossFields1_len (k : Nat) (B : Block 1) :
     (acrossFields1 k B).len = k * 2 + (B.len + k * 2) := by simp [acrossFields1]
+/-- State-count formula for `acrossFields2 k B`. -/
 @[simp] theorem acrossFields2_len (k : Nat) (B : Block 2) :
     (acrossFields2 k B).len = k * 2 + (B.len + (1 + k * 2) + (1 + k * 2)) := by simp [acrossFields2]
+/-- State-count formula for `acrossFields3 k B`. -/
 @[simp] theorem acrossFields3_len (k : Nat) (B : Block 3) :
     (acrossFields3 k B).len = k * 2 + (B.len + (1 + k * 2) + (1 + k * 2) + (1 + k * 2)) := by
   simp [acrossFields3]
@@ -995,6 +1087,8 @@ private theorem acrossFields2_len_pos (k : Nat) (B : Block 2) : 0 < (acrossField
 private theorem acrossFields3_len_pos (k : Nat) (B : Block 3) : 0 < (acrossFields3 k B).len := by
   rw [acrossFields3_len]; omega
 
+/-- Execution bound for `acrossFields1 ws.length B` when `B` transforms `R` into a
+fixed `R'` within `Bnd` steps, adding `2 * fieldsCost ws` travel overhead. -/
 theorem acrossFields1_bound {p : Program} {B : Block 1} (ws : List Word)
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (acrossFields1 ws.length B) p base exits)
@@ -1016,6 +1110,8 @@ theorem acrossFields1_bound {p : Program} {B : Block 1} (ws : List Word)
   rw [acrossFields1, entry_seq, entry_seq]
   simpa [Nat.add_assoc] using execComp e1 (execComp e2 e3)
 
+/-- Exact execution lemma for `acrossFields2 ws.length B`: preserves the `ws` prefix
+and routes exit `ei` in `2 * fieldsCost ws + t + 1` steps. -/
 theorem acrossFields2_exec {p : Program} {B : Block 2} (ws : List Word)
     {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed (acrossFields2 ws.length B) p base exits)
@@ -1062,8 +1158,11 @@ def wipeFieldLeft : Block 1 :=
   (Block.atom 1).seq (Block.loop ((Block.branch3 (0, 3) (1, 3) (1, 3)).seq2
     (Block.nop.retarget (fun _ => 0)) ((Block.atom 1).retarget (fun _ => 1))))
 
+/-- `wipeFieldLeft` occupies `3` states. -/
 @[simp] theorem wipeFieldLeft_len : wipeFieldLeft.len = 3 := rfl
 
+/-- `wipeFieldLeft` erases field `w` from right to left in `2 * w.length + 2` steps,
+turning `w` and trailing `blanks M` into `blanks (M + w.length + 1)`. -/
 theorem wipeFieldLeft_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed wipeFieldLeft p base exits) (w : Word) (L : List Symbol) (M : Nat) :
     Executes (step p) (base, w.reverse.map some ++ none :: L, none, blanks M)
@@ -1112,10 +1211,15 @@ theorem wipeFieldLeft_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
   rw [show w.length + (M + 1) = w.length + 1 + M by omega] at h2
   simpa [left, entry, List.map_reverse, Nat.add_comm 1] using execComp h1 h2
 
+/-- Erases the field immediately to the right of the head by crossing it rightward and
+then wiping it leftward back to the starting `none`. -/
 def wipeFieldRight : Block 1 := skipFieldRight.seq wipeFieldLeft
 
+/-- `wipeFieldRight` occupies `5` states. -/
 @[simp] theorem wipeFieldRight_len : wipeFieldRight.len = 5 := rfl
 
+/-- `wipeFieldRight` wipes `encodeFields [w] ++ blanks M` to `blanks (M + w.length + 1)`
+in `3 * w.length + 4` steps. -/
 theorem wipeFieldRight_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed wipeFieldRight p base exits) (w : Word) (L : List Symbol) (M : Nat) :
     Executes (step p) (base, L, none, encodeFields [w] ++ blanks M)
@@ -1129,8 +1233,11 @@ theorem wipeFieldRight_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
 /-- Materialize an empty `none`-delimited field `encodeFields [[]]` at the right end of the tape. -/
 def pushEmptyField : Block 1 := (Block.atom 2).seq (Block.atom 1)
 
+/-- `pushEmptyField` occupies `2` states. -/
 @[simp] theorem pushEmptyField_len : pushEmptyField.len = 2 := rfl
 
+/-- `pushEmptyField` turns `blanks M` into `encodeFields [[]] ++ blanks (M - 1)` in `2`
+steps. -/
 theorem pushEmptyField_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed pushEmptyField p base exits) (L : List Symbol) (M : Nat) :
     Executes (step p) (base, L, none, blanks M) 2
@@ -1147,6 +1254,7 @@ def writeBitsRight : Word → Block 1
   | [] => Block.nop
   | b :: bs => (Block.atom (if b then 5 else 4)).seq ((Block.atom 2).seq (writeBitsRight bs))
 
+/-- `writeBitsRight bs` occupies `2 * bs.length` states. -/
 @[simp] theorem writeBitsRight_len (bs : Word) : (writeBitsRight bs).len = 2 * bs.length := by
   induction bs with
   | nil => rfl
@@ -1182,6 +1290,8 @@ def appendConst (bs : Word) : Block 1 :=
   if bs.isEmpty then Block.nop
   else skipFieldRight.seq ((writeBitsRight bs).seq skipFieldLeft)
 
+/-- `appendConst bs` appends `bs` to the rightmost field `acc` in at most
+`2 * acc.length + 3 * bs.length + 4` steps. -/
 theorem appendConst_exec {p : Program} (bs : Word) {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (appendConst bs) p base exits) (acc : Word) (L : List Symbol) (M : Nat) :
     ∃ t ≤ 2 * acc.length + 3 * bs.length + 4,
@@ -1217,11 +1327,15 @@ def shuttleBit1 (b : Bool) (work : Block 1) : Block 1 :=
   (Block.atom 3).seq (skipFieldRight.seq (work.seq
     (skipFieldLeft.seq ((Block.atom (if b then 5 else 4)).seq (Block.atom 2)))))
 
+/-- State-count formula for `shuttleBit1 b work`. -/
 @[simp] theorem shuttleBit1_len (b : Bool) (work : Block 1) :
     (shuttleBit1 b work).len = 1 + (2 + (work.len + (2 + (1 + 1)))) := rfl
 private theorem shuttleBit1_len_pos (b : Bool) (work : Block 1) : 0 < (shuttleBit1 b work).len := by
   rw [shuttleBit1_len]; exact Nat.succ_pos _
 
+/-- Execution bound for `shuttleBit1 b work`: temporarily blanks the scanned bit `b`,
+runs `work` across the remaining suffix `v` within `Bnd` steps, restores `some b`, and steps
+right in at most `2 * v.length + Bnd + 7` steps. -/
 theorem shuttleBit1_bound {p : Program} (b : Bool) {work : Block 1}
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (shuttleBit1 b work) p base exits)
@@ -1268,6 +1382,8 @@ def mapScanWord (k_mid : Nat) (f : Bool → Word) : Block 1 :=
       ((shuttleBit1 true (acrossFields1 k_mid (appendConst (f true)))).retarget (fun _ => 1)))).seq
       skipFieldLeft)
 
+/-- Execution bound for `mapScanWord mid.length f`: scans `src` without modifying `src`
+or `mid`, appending `src.flatMap f` to the rightmost accumulator field `acc`. -/
 theorem mapScanWord_exec {p : Program} (mid : List Word) (f : Bool → Word)
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (mapScanWord mid.length f) p base exits)
@@ -1414,8 +1530,11 @@ def shiftAcrossBlank : Block 1 :=
       (((Block.atom 1).seq ((Block.atom 5).seq ((Block.atom 2).seq (Block.atom 2)))).retarget (fun _ => 1)))).seq
       ((Block.atom 1).seq skipFieldLeft)))
 
+/-- `shiftAcrossBlank` occupies `14` states. -/
 @[simp] theorem shiftAcrossBlank_len : shiftAcrossBlank.len = 14 := rfl
 
+/-- `shiftAcrossBlank` shifts field `z` left by `1` cell across a leading `none` in
+exactly `6 * z.length + 6` steps. -/
 theorem shiftAcrossBlank_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed shiftAcrossBlank p base exits) (z : Word) (L R : List Symbol) :
     Executes (step p) (base, L, none, none :: (z.map some ++ none :: R))
@@ -1509,6 +1628,8 @@ def dropFirstField : Block 1 :=
         (acrossFields1 1 shiftAcrossBlank))).retarget (fun _ => 1)))).seq
     shiftAcrossBlank
 
+/-- `dropFirstField` deletes `u` and slides `w` leftward over it, turning
+`encodeFields [u, w] ++ blanks M` into `encodeFields [w] ++ blanks M'` within quadratic steps. -/
 theorem dropFirstField_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed dropFirstField p base exits) (u w : Word) (L : List Symbol) (M : Nat) :
     ∃ t M', t ≤ (u.length + 2) * (8 * u.length + 6 * w.length + 24) ∧
@@ -1600,14 +1721,19 @@ theorem dropFirstField_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
 
 /-! ### Unary Odometer Wheels, Binary Fuel Construction, and Guarded Simulator Call -/
 
+/-- 2-state loop walking left across `false` cells and overwriting each with `true`
+until reaching the delimiting `none`. -/
 def resetFalseLeft : Block 1 :=
   Block.loop ((Block.branch3 (0, 3) (1, 5) (1, 5)).seq2
     (Block.nop.retarget (fun _ => 0)) ((Block.atom 1).retarget (fun _ => 1)))
 
+/-- 1-state loop walking left across non-blank cells back onto the preceding `none`. -/
 def scanBackLeft : Block 1 :=
   Block.loop (Block.branch3 (0, 3) (1, 1) (1, 1))
 
+/-- `resetFalseLeft` occupies `2` states. -/
 @[simp] theorem resetFalseLeft_len : resetFalseLeft.len = 2 := rfl
+/-- `scanBackLeft` occupies `1` state. -/
 @[simp] theorem scanBackLeft_len : scanBackLeft.len = 1 := rfl
 
 private theorem resetFalseLeft_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
@@ -1678,8 +1804,12 @@ def unaryWheel : Block 2 :=
         (resetFalseLeft.retarget (fun _ => 0))
         (scanBackLeft.retarget (fun _ => 1))))
 
+/-- `unaryWheel` occupies `6` states. -/
 @[simp] theorem unaryWheel_len : unaryWheel.len = 6 := rfl
 
+/-- Execution specification of `unaryWheel`: when `k = 0` resets `false^j` to `true^j`
+and exits `0` in `3 * j + 3` steps; when `k = k' + 1` flips the first `true` to `false` and
+exits `1` in `2 * j + 4` steps. -/
 theorem unaryWheel_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed unaryWheel p base exits) (j k : Nat) (L R : List Symbol) :
     (k = 0 →
@@ -1772,14 +1902,19 @@ theorem unaryWheel_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     simpa [r1, tailT, right, entry, List.replicate_succ, List.map_append, List.map_replicate,
       hrepF, List.append_assoc, Nat.add_assoc] using hall
 
+/-- Loops `inner` (behind the wheel field) `U` times driven by a `unaryWheel` of width
+`U`, resetting the wheel to `1^U` upon completion. -/
 def runWheel (inner : Block 1) : Block 1 :=
   Block.loop (unaryWheel.seq2
     (Block.nop.retarget (fun _ => 0))
     ((acrossFields1 1 inner).retarget (fun _ => 1)))
 
+/-- State-count formula for `runWheel inner`. -/
 @[simp] theorem runWheel_len (inner : Block 1) : (runWheel inner).len = 6 + (2 + (inner.len + 2)) := by
   simp [runWheel]
 
+/-- Execution bound for `runWheel inner`: advances invariant `Rel 0` to `Rel U` in at
+most `(U + 1) * (Bnd + 4 * U + 12)` steps while preserving the wheel field `1^U`. -/
 theorem runWheel_exec {p : Program} {inner : Block 1} (U : Nat) (Rel : Nat → List Symbol → Prop)
     (Bnd : Nat)
     (hinner : ∀ (idx : Nat) {bI eI : _}, idx < U → Installed inner p bI eI →
@@ -1844,16 +1979,22 @@ theorem runWheel_exec {p : Program} {inner : Block 1} (U : Nat) (Rel : Nat → L
   calc t ≤ U * stepCap + stepCap := by omega
     _ = (U + 1) * stepCap := by rw [Nat.succ_mul]
 
+/-- `d`-fold nested odometer loop (`d = 0` is `inner`; `d + 1` wraps `nestWheel d inner`
+in `runWheel`), executing `inner` `U ^ d` times. -/
 def nestWheel : Nat → Block 1 → Block 1
   | 0, inner => inner
   | d + 1, inner => runWheel (nestWheel d inner)
 
+/-- `nestWheel d inner` has length `inner.len + 10 * d`. -/
 @[simp] theorem nestWheel_len (d : Nat) (inner : Block 1) :
     (nestWheel d inner).len = inner.len + 10 * d := by
   induction d with
   | zero => simp [nestWheel]
   | succ d ih => simp [nestWheel, ih]; omega
 
+/-- Execution bound for `nestWheel d inner` over `d` wheels of width `U`: advances
+`Rel 0` to `Rel (U ^ d)` in at most `(U + 1) ^ d * (Bnd + d * (4 * U + 12))` steps and restores
+all `d` wheels to `1^U`. -/
 theorem nestWheel_exec {p : Program} :
     ∀ (d U : Nat) {inner : Block 1} (Rel : Nat → List Symbol → Prop) (Bnd : Nat),
       (∀ (idx : Nat) {bI eI : _}, idx < U ^ d → Installed inner p bI eI →
@@ -1927,8 +2068,11 @@ def binaryIncField : Block 1 :=
       (Block.nop.retarget (fun _ => 0)) ((Block.atom 2).retarget (fun _ => 1)))).seq
       scanBackLeft)
 
+/-- `binaryIncField` occupies `4` states. -/
 @[simp] theorem binaryIncField_len : binaryIncField.len = 4 := rfl
 
+/-- The little-endian value of any bit word `bits` is strictly less than
+`2 ^ bits.length`. -/
 theorem value_lt_two_pow (bits : Word) :
     PNP.BinaryCounter.value bits < 2 ^ bits.length := by
   induction bits with
@@ -1936,6 +2080,7 @@ theorem value_lt_two_pow (bits : Word) :
   | cons b bs ih =>
       cases b <;> simp [PNP.BinaryCounter.value, Nat.pow_succ] <;> omega
 
+/-- The all-ones word of length `n` has value `2 ^ n - 1` (`value + 1 = 2 ^ n`). -/
 theorem value_all_ones_eq (n : Nat) :
     PNP.BinaryCounter.value (List.replicate n true) + 1 = 2 ^ n := by
   induction n with
@@ -1944,6 +2089,8 @@ theorem value_all_ones_eq (n : Nat) :
       simp only [List.replicate_succ, PNP.BinaryCounter.value, ↓reduceIte, Nat.pow_succ]
       omega
 
+/-- Any bit word whose value is strictly below `2 ^ bits.length - 1` decomposes as
+`true^j ++ false :: u` at its lowest zero bit. -/
 theorem exists_zero_bit_of_value_lt {bits : Word}
     (hlt : PNP.BinaryCounter.value bits + 1 < 2 ^ bits.length) :
     ∃ j u, bits = List.replicate j true ++ false :: u := by
@@ -1957,6 +2104,8 @@ theorem exists_zero_bit_of_value_lt {bits : Word}
           obtain ⟨j, u, rfl⟩ := ih (by omega)
           exact ⟨j + 1, u, by simp [List.replicate_succ]⟩
 
+/-- Execution specification of `binaryIncField`: provided `value bits + 1 < 2 ^ bits.length`,
+increments `bits` in place without changing its width in at most `2 * bits.length + 5` steps. -/
 theorem binaryIncField_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed binaryIncField p base exits) (bits : Word) (L R : List Symbol)
     (hlt : PNP.BinaryCounter.value bits + 1 < 2 ^ bits.length) :
@@ -2021,25 +2170,35 @@ def encSymPair : Symbol → Word
   | some false => [false, false]
   | some true => [true, false]
 
+/-- Decodes a 2-bit pair from the non-blank arena representation back into two tape
+symbols (`(true, true)` decodes to a guard blank pair `[none, none]`). -/
 def decBitPair : Bool → Bool → List Symbol
   | false, false => [some false, some false]
   | true, false => [some true, some false]
   | false, true => [none, some false]
   | true, true => [none, none]
 
+/-- Flattens a list of Boolean pairs `(b₁, b₂)` into a bit word of twice the length. -/
 def flatPairs (ps : List (Bool × Bool)) : Word :=
   ps.flatMap fun p => [p.1, p.2]
 
+/-- Decodes a list of Boolean pairs via `decBitPair` into the paired-cell tape layout. -/
 def decPairs (ps : List (Bool × Bool)) : List Symbol :=
   ps.flatMap fun p => decBitPair p.1 p.2
 
+/-- `flatPairs [] = []`. -/
 @[simp] theorem flatPairs_nil : flatPairs [] = [] := rfl
+/-- `flatPairs` distributes over list concatenation. -/
 @[simp] theorem flatPairs_append (xs ys : List (Bool × Bool)) :
     flatPairs (xs ++ ys) = flatPairs xs ++ flatPairs ys := List.flatMap_append
+/-- `decPairs [] = []`. -/
 @[simp] theorem decPairs_nil : decPairs [] = [] := rfl
+/-- `decPairs` distributes over list concatenation. -/
 @[simp] theorem decPairs_append (xs ys : List (Bool × Bool)) :
     decPairs (xs ++ ys) = decPairs xs ++ decPairs ys := List.flatMap_append
 
+/-- Relating symbol-to-pair encoding with `encSymPair` and `MovingPacketSimulator.pairs`:
+`flatPairs ps = xs.flatMap encSymPair` and `decPairs ps = pairs xs`. -/
 theorem symToPair_spec (xs : List Symbol) :
     let ps := xs.map fun s => match s with
       | none => (false, true)
@@ -2052,6 +2211,7 @@ theorem symToPair_spec (xs : List Symbol) :
       rcases s with _ | false | true <;>
         simpa [flatPairs, decPairs, encSymPair, decBitPair, pairs] using ih
 
+/-- `K` guard pairs `(true, true)` flatten to `true^(2*K)` and decode to `blanks (2*K)`. -/
 theorem guardPairs_spec (K : Nat) :
     let ps := List.replicate K (true, true)
     flatPairs ps = List.replicate (2 * K) true ∧ decPairs ps = blanks (2 * K) := by
@@ -2071,6 +2231,7 @@ theorem guardPairs_spec (K : Nat) :
 private def writePairStep (op1 op2 : Nat) : Block 1 :=
   (Block.atom op1).seq ((Block.atom 2).seq ((Block.atom op2).seq ((Block.atom 1).seq (Block.atom 1))))
 
+/-- `writePairStep op1 op2` occupies `5` states. -/
 @[simp] theorem writePairStep_len (op1 op2 : Nat) : (writePairStep op1 op2).len = 5 := rfl
 
 private theorem writePairStep_exec {p : Program} {op1 op2 : Nat} {s1 s2 : Symbol}
@@ -2116,6 +2277,8 @@ def decodeArenaPairs : Block 1 :=
         ((writePairStep 3 4).retarget (fun _ => 1))
         ((writePairStep 3 3).retarget (fun _ => 1))))))))
 
+/-- `decodeArenaPairs` decodes `true :: flatPairs ps` in place from right to left into
+`some true :: decPairs ps ++ blanks (M + 1)` in `9 * ps.length + 5` steps. -/
 theorem decodeArenaPairs_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed decodeArenaPairs p base exits) (ps : List (Bool × Bool))
     (L : List Symbol) (M : Nat) :
@@ -2233,12 +2396,15 @@ theorem decodeArenaPairs_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
   rw [← hc]
   simpa [w_all, encodeFields, left, Nat.add_assoc] using execComp s_skip (execComp s_left s_loop)
 
+/-- `fieldsCost` is additive over list concatenation `xs ++ ys`. -/
 @[simp] theorem fieldsCost_append (xs ys : List Word) :
     fieldsCost (xs ++ ys) = fieldsCost xs + fieldsCost ys := by
   induction xs with
   | nil => simp [fieldsCost]
   | cons x xs ih => simp [fieldsCost, ih]; omega
 
+/-- Existential postcondition variant of `acrossFields1_bound`: lifts a `P R'`
+execution guarantee of `B` across `ws` with `2 * fieldsCost ws` travel overhead. -/
 theorem acrossFields1_exists {p : Program} {B : Block 1} (ws : List Word)
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (acrossFields1 ws.length B) p base exits)
@@ -2260,6 +2426,8 @@ theorem acrossFields1_exists {p : Program} {B : Block 1} (ws : List Word)
   rw [acrossFields1, entry_seq, entry_seq]
   simpa [Nat.add_assoc] using execComp e1 (execComp e2 e3)
 
+/-- Exact execution lemma for `acrossFields3 ws.length B`, routing any 3-way exit `ei`
+back across `ws` in `2 * fieldsCost ws + t + 1` steps. -/
 theorem acrossFields3_exec {p : Program} {B : Block 3} (ws : List Word)
     {base : Nat} {exits : Fin 3 → Nat}
     (h : Installed (acrossFields3 ws.length B) p base exits)
@@ -2326,6 +2494,8 @@ private theorem wipeFieldsLeft_rev {p : Program} :
         rw [hent]
         simpa [List.reverse_cons, leftStack_append, leftStack] using execComp s1 s2
 
+/-- `repSeq ws.length wipeFieldLeft` erases all fields in `ws` from right to left back
+to `blanks` within `2 * fieldsCost ws` steps. -/
 theorem wipeFieldsLeft_exec {p : Program} (ws : List Word) {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (repSeq ws.length wipeFieldLeft) p base exits) (L : List Symbol) (M : Nat) :
     ∃ t M', t ≤ 2 * fieldsCost ws ∧
@@ -2335,17 +2505,25 @@ theorem wipeFieldsLeft_exec {p : Program} (ws : List Word) {base : Nat} {exits :
   have h' : Installed (repSeq ws.reverse.length wipeFieldLeft) p base exits := hr ▸ h
   simpa [hr, List.reverse_reverse] using wipeFieldsLeft_rev ws.reverse h' L M
 
+/-- Tape invariant asserting the head sits on `none` between left stack `L` and
+`encodeFields ws ++ blanks M` for some blank tail length `M`. -/
 def FieldState (L : List Symbol) (ws : List Word) (td : TapeData) : Prop :=
   ∃ M, td = (L, none, encodeFields ws ++ blanks M)
 
+/-- Right-associated sequential composition of a list of 1-exit blocks (`Block.nop`
+for `[]`). -/
 def seqList : List (Block 1) → Block 1
   | [] => Block.nop
   | B :: Bs => B.seq (seqList Bs)
 
+/-- `seqList [] = Block.nop`. -/
 @[simp] theorem seqList_nil : seqList [] = Block.nop := rfl
+/-- `seqList (B :: Bs) = B.seq (seqList Bs)`. -/
 @[simp] theorem seqList_cons (B : Block 1) (Bs : List (Block 1)) :
     seqList (B :: Bs) = B.seq (seqList Bs) := rfl
 
+/-- Compositional step-bound rule for `A.seq B` chaining intermediate tape predicate
+`P₁` to final predicate `P₂` with step budget `B₁ + B₂`. -/
 theorem seq_bound {p : Program} {A B : Block 1} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (A.seq B) p base exits) {c₀ : TapeData} {P₁ P₂ : TapeData → Prop} {B₁ B₂ : Nat}
     (hA : ∀ {bA eA}, Installed A p bA eA →
@@ -2358,12 +2536,15 @@ theorem seq_bound {p : Program} {A B : Block 1} {base : Nat} {exits : Fin 1 → 
   rw [exits1_app] at e₁
   exact ⟨t₁ + t₂, c₂, Nat.add_le_add ht₁ ht₂, hP₂, by rw [entry_seq]; exact execComp e₁ e₂⟩
 
+/-- Base case for `FieldState` sequencing: `seqList []` preserves `FieldState L ws` in
+`0` steps. -/
 theorem fs_nil {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     {L : List Symbol} {ws : List Word} {c₀ : TapeData} (hc : FieldState L ws c₀) :
     ∃ t c₁, t ≤ 0 ∧ FieldState L ws c₁ ∧
       Executes (step p) (entry (seqList []) base exits, c₀) t (exits 0, c₁) :=
   ⟨0, c₀, le_rfl, hc, Executes.refl _⟩
 
+/-- Cons rule for `FieldState` sequencing over `seqList (A :: Bs)`. -/
 theorem fs_cons {p : Program} {A : Block 1} {Bs : List (Block 1)}
     {base : Nat} {exits : Fin 1 → Nat} (h : Installed (seqList (A :: Bs)) p base exits)
     {L : List Symbol} {ws₀ ws₁ ws₂ : List Word} {c₀ : TapeData} {B₁ B₂ : Nat}
@@ -2382,6 +2563,8 @@ theorem fs_cons {p : Program} {A : Block 1} {Bs : List (Block 1)}
   obtain ⟨t₁, M₁, ht₁, e₁⟩ := hA M hi
   exact ⟨t₁, _, ht₁, ⟨M₁, rfl⟩, e₁⟩
 
+/-- Field-level step lemma for `acrossFields1 ws.length pushEmptyField`: appends an
+empty field `[]` after `ws` within `2 * fieldsCost ws + 2` steps. -/
 theorem pushField_step {p : Program} (ws : List Word) {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (acrossFields1 ws.length pushEmptyField) p base exits)
     (L : List Symbol) (M : Nat) :
@@ -2394,6 +2577,8 @@ theorem pushField_step {p : Program} (ws : List Word) {base : Nat} {exits : Fin 
     (fun hi => ⟨2, le_rfl, by simpa [pushEmptyField, entry] using pushEmptyField_exec hi _ M⟩)
   exact ⟨t, M - 1, ht, by simpa only [encodeFields_append, List.append_assoc] using hex⟩
 
+/-- Field-level step lemma for `acrossFields1 ws.length (appendConst bs)`: appends `bs`
+to the final field `acc` after prefix `ws`. -/
 theorem appendConst_step {p : Program} (ws : List Word) (acc bs : Word)
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (acrossFields1 ws.length (appendConst bs)) p base exits)
@@ -2410,6 +2595,8 @@ theorem appendConst_step {p : Program} (ws : List Word) (acc bs : Word)
     (fun hi => appendConst_exec bs hi acc _ M)
   exact ⟨t, M - bs.length, ht, hex⟩
 
+/-- Field-level step lemma for `acrossFields1 pre.length (mapScanWord mid.length f)`:
+maps `f` over `src` and appends the result to `acc` across `mid`. -/
 theorem mapScan_step {p : Program} (pre mid : List Word) (f : Bool → Word) (src acc : Word)
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (acrossFields1 pre.length (mapScanWord mid.length f)) p base exits)
@@ -2439,6 +2626,9 @@ def mapHeadWord (k_mid : Nat) (fNone : Word) (fBit : Bool → Word) : Block 1 :=
       ((acrossFields1 (k_mid + 1) (appendConst (fBit false))).retarget (fun _ => 0))
       ((acrossFields1 (k_mid + 1) (appendConst (fBit true))).retarget (fun _ => 0)))
 
+/-- Execution bound for `mapHeadWord mid.length fNone fBit`: inspects the head of `src`
+without modifying `src` or `mid`, appending `fNone` (if `src = []`) or `fBit b` (if
+`src = b :: _`) to `acc`. -/
 theorem mapHeadWord_exec {p : Program} (mid : List Word) (fNone : Word) (fBit : Bool → Word)
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (mapHeadWord mid.length fNone fBit) p base exits)
@@ -2493,6 +2683,8 @@ def mapTailWord (k_mid : Nat) (f : Bool → Word) : Block 1 :=
       (((mapScanWord k_mid f).seq ((Block.atom 4).seq (Block.atom 1))).retarget (fun _ => 0))
       (((mapScanWord k_mid f).seq ((Block.atom 5).seq (Block.atom 1))).retarget (fun _ => 0)))
 
+/-- Execution bound for `mapTailWord mid.length f`: skips the head of `src` (if any)
+and appends `src.tail.flatMap f` to `acc` across `mid`, preserving `src` and `mid`. -/
 theorem mapTailWord_exec {p : Program} (mid : List Word) (f : Bool → Word)
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (mapTailWord mid.length f) p base exits)
@@ -2561,6 +2753,8 @@ theorem mapTailWord_exec {p : Program} (mid : List Word) (f : Bool → Word)
       exact hbranch iT.retarget s2
 
 
+/-- Chaining helper for `A.seq B` on explicit `encodeFields ws ++ blanks M` tapes,
+adding the step bounds `B₁ + B₂`. -/
 theorem bind_fs {p : Program} {A B : Block 1} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (A.seq B) p base exits) (L : List Symbol) (ws₀ ws₁ ws₂ : List Word)
     (M₀ : Nat) {B₁ B₂ : Nat}
@@ -2578,6 +2772,7 @@ theorem bind_fs {p : Program} {A B : Block 1} {base : Nat} {exits : Fin 1 → Na
   rw [exits1_app] at e₁
   exact ⟨t₁ + t₂, M₂, Nat.add_le_add ht₁ ht₂, by rw [entry_seq]; exact execComp e₁ e₂⟩
 
+/-- Field-level step lemma wrapping `mapHeadWord_exec` across prefix fields `pre`. -/
 theorem mapHead_step {p : Program} (pre mid : List Word) (fNone : Word) (fBit : Bool → Word)
     (src acc : Word) {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (acrossFields1 pre.length (mapHeadWord mid.length fNone fBit)) p base exits)
@@ -2600,6 +2795,7 @@ theorem mapHead_step {p : Program} (pre mid : List Word) (fNone : Word) (fBit : 
       exact ⟨ts, _, hts, ⟨M', rfl⟩, by rwa [entry_of_pos hpos]⟩)
   exact ⟨t, M', ht, by simpa only [encodeFields_append, List.append_assoc] using hex⟩
 
+/-- Field-level step lemma wrapping `mapTailWord_exec` across prefix fields `pre`. -/
 theorem mapTail_step {p : Program} (pre mid : List Word) (f : Bool → Word)
     (src acc : Word) {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (acrossFields1 pre.length (mapTailWord mid.length f)) p base exits)
@@ -2621,15 +2817,20 @@ theorem mapTail_step {p : Program} (pre mid : List Word) (f : Bool → Word)
       exact ⟨ts, _, hts, ⟨M', rfl⟩, by rwa [entry_of_pos hpos]⟩)
   exact ⟨t, M', ht, by simpa only [encodeFields_append, List.append_assoc] using hex⟩
 
+/-- Flattening singleton lists `[b]` over `w` yields `w`. -/
 @[simp] theorem flatMap_singleton_id (w : Word) : w.flatMap (fun b => [b]) = w := by
   induction w with
   | nil => rfl
   | cons b w ih => simp [ih]
 
+/-- Duplicates the rightmost field `w` (after `k_pre` preceding fields) by pushing an
+empty field and copying `w` bit-by-bit into it. -/
 def copyLastField (k_pre : Nat) : Block 1 :=
   (acrossFields1 (k_pre + 1) pushEmptyField).seq
     (acrossFields1 k_pre (mapScanWord 0 (fun b => [b])))
 
+/-- Execution bound for `copyLastField ws.length`: turns `ws ++ [w]` into
+`ws ++ [w, w]` within quadratic steps in `w.length`. -/
 theorem copyLastField_exec {p : Program} (ws : List Word) (w : Word)
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (copyLastField ws.length) p base exits) (L : List Symbol) (M : Nat) :
@@ -2657,16 +2858,21 @@ theorem copyLastField_exec {p : Program} (ws : List Word) (w : Word)
   have h2 : (w.length + 3) * (6 * w.length + 28) = w.length * (6 * w.length + 28) + 3 * (6 * w.length + 28) := by oring
   omega
 
+/-- Pushes `d` additional copies of the rightmost field (starting after `k_pre` prefix
+fields). -/
 def pushCopies : Nat → Nat → Block 1
   | 0, _ => Block.nop
   | d + 1, k_pre => (copyLastField k_pre).seq (pushCopies d (k_pre + 1))
 
+/-- `fieldsCost` of `d` identical copies of `w` is `d * (w.length + 2)`. -/
 @[simp] theorem fieldsCost_replicate (d : Nat) (w : Word) :
     fieldsCost (List.replicate d w) = d * (w.length + 2) := by
   induction d with
   | zero => simp [fieldsCost]
   | succ d ih => simp [List.replicate_succ, fieldsCost, ih, Nat.succ_mul]; omega
 
+/-- Execution bound for `pushCopies d ws.length`: transforms `ws ++ [w]` into
+`ws ++ List.replicate (d + 1) w`. -/
 theorem pushCopies_exec {p : Program} :
     ∀ (d : Nat) (ws : List Word) (w : Word) {base : Nat} {exits : Fin 1 → Nat}
       (_h : Installed (pushCopies d ws.length) p base exits) (L : List Symbol) (M : Nat),
@@ -2699,9 +2905,13 @@ theorem pushCopies_exec {p : Program} :
           4 * fieldsCost ws + 4 * (d + 1) * (w.length + 2) + (w.length + 3) * (6 * w.length + 28) := by oring
       rw [h1] at ht; rw [Nat.succ_mul]; omega
 
+/-- Uses `d` nested odometer wheels of width `U` (starting at field `k_pre`) to append
+`bs` to the accumulator field `acc` (after `k_mid` middle fields) `U ^ d` times. -/
 def wheelAppendConst (d k_pre k_mid : Nat) (bs : Word) : Block 1 :=
   acrossFields1 k_pre (nestWheel d (acrossFields1 k_mid (appendConst bs)))
 
+/-- Execution bound for `wheelAppendConst d pre.length mid.length bs`: appends
+`(List.replicate (U ^ d) bs).flatten` to `acc` while restoring all `d` wheels to `1^U`. -/
 theorem wheelAppendConst_exec {p : Program} (d U : Nat) (pre mid : List Word) (acc bs : Word)
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (wheelAppendConst d pre.length mid.length bs) p base exits)
@@ -2751,18 +2961,22 @@ theorem wheelAppendConst_exec {p : Program} (d U : Nat) (pre mid : List Word) (a
   simp only [encodeFields_append, List.append_assoc] at hex
   exact ⟨t, M', ht, hex⟩
 
+/-- Flat-mapping a constant word `c` over `List.replicate n b` equals
+`(List.replicate n c).flatten`. -/
 theorem replicate_flatMap_const (n : Nat) (b : Bool) (c : Word) :
     (List.replicate n b).flatMap (fun _ => c) = (List.replicate n c).flatten := by
   induction n with
   | zero => rfl
   | succ n ih => simp [List.replicate_succ, ih]
 
+/-- Flattening `n` singleton lists `[b]` yields `List.replicate n b`. -/
 theorem replicate_flatten_singleton (n : Nat) (b : Bool) :
     (List.replicate n [b]).flatten = List.replicate n b := by
   induction n with
   | zero => rfl
   | succ n ih => simp [List.replicate_succ, ih]
 
+/-- Flattening `n` copies of `List.replicate k b` yields `List.replicate (n * k) b`. -/
 theorem replicate_flatten_replicate (n k : Nat) (b : Bool) :
     (List.replicate n (List.replicate k b)).flatten = List.replicate (n * k) b := by
   induction n with
@@ -2770,11 +2984,15 @@ theorem replicate_flatten_replicate (n k : Nat) (b : Bool) :
   | succ n ih =>
       rw [List.replicate_succ, List.flatten_cons, ih, ← List.replicate_add, Nat.succ_mul, Nat.add_comm]
 
+/-- Elementary inequality `s < 2 ^ (s + 1)` ensuring `t ≤ s` fits in an `(s + 1)`-bit
+binary fuel counter. -/
 theorem two_lt_pow_succ (s : Nat) : s < 2 ^ (s + 1) := by
   induction s with
   | zero => decide
   | succ s ih => rw [Nat.pow_succ]; omega
 
+/-- Index-parameterized wrapper around `pushField_step` accepting an explicit proof
+`ws.length = k`. -/
 theorem pushField_k {p : Program} (ws : List Word) {k : Nat} (hk : ws.length = k)
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (acrossFields1 k pushEmptyField) p base exits) (L : List Symbol) (M : Nat) :
@@ -2784,6 +3002,7 @@ theorem pushField_k {p : Program} (ws : List Word) {k : Nat} (hk : ws.length = k
         t (exits 0, L, none, encodeFields (ws ++ [[]]) ++ blanks M') := by
   subst hk; exact pushField_step ws h L M
 
+/-- Index-parameterized wrapper around `appendConst_step` accepting `ws.length = k`. -/
 theorem appendConst_k {p : Program} (ws : List Word) (acc bs : Word) {k : Nat} (hk : ws.length = k)
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (acrossFields1 k (appendConst bs)) p base exits) (L : List Symbol) (M : Nat) :
@@ -2793,6 +3012,8 @@ theorem appendConst_k {p : Program} (ws : List Word) (acc bs : Word) {k : Nat} (
         t (exits 0, L, none, encodeFields (ws ++ [acc ++ bs]) ++ blanks M') := by
   subst hk; exact appendConst_step ws acc bs h L M
 
+/-- Index-parameterized wrapper around `mapScan_step` accepting `pre.length = kp` and
+`mid.length = km`. -/
 theorem mapScan_k {p : Program} (pre mid : List Word) (f : Bool → Word) (src acc : Word)
     {kp km : Nat} (hkp : pre.length = kp) (hkm : mid.length = km)
     {base : Nat} {exits : Fin 1 → Nat}
@@ -2805,6 +3026,8 @@ theorem mapScan_k {p : Program} (pre mid : List Word) (f : Bool → Word) (src a
         t (exits 0, L, none, encodeFields (pre ++ (src :: (mid ++ [acc ++ src.flatMap f]))) ++ blanks M') := by
   subst hkp; subst hkm; exact mapScan_step pre mid f src acc h L M
 
+/-- Index-parameterized wrapper around `mapHead_step` accepting `pre.length = kp` and
+`mid.length = km`. -/
 theorem mapHead_k {p : Program} (pre mid : List Word) (fNone : Word) (fBit : Bool → Word)
     (src acc : Word) {kp km : Nat} (hkp : pre.length = kp) (hkm : mid.length = km)
     {base : Nat} {exits : Fin 1 → Nat}
@@ -2818,6 +3041,8 @@ theorem mapHead_k {p : Program} (pre mid : List Word) (fNone : Word) (fBit : Boo
         t (exits 0, L, none, encodeFields (pre ++ (src :: (mid ++ [acc ++ out]))) ++ blanks M') := by
   subst hkp; subst hkm; exact mapHead_step pre mid fNone fBit src acc h L M
 
+/-- Index-parameterized wrapper around `mapTail_step` accepting `pre.length = kp` and
+`mid.length = km`. -/
 theorem mapTail_k {p : Program} (pre mid : List Word) (f : Bool → Word)
     (src acc : Word) {kp km : Nat} (hkp : pre.length = kp) (hkm : mid.length = km)
     {base : Nat} {exits : Fin 1 → Nat}
@@ -2830,6 +3055,7 @@ theorem mapTail_k {p : Program} (pre mid : List Word) (f : Bool → Word)
         t (exits 0, L, none, encodeFields (pre ++ (src :: (mid ++ [acc ++ src.tail.flatMap f]))) ++ blanks M') := by
   subst hkp; subst hkm; exact mapTail_step pre mid f src acc h L M
 
+/-- Index-parameterized wrapper around `pushCopies_exec` accepting `ws.length = k`. -/
 theorem pushCopies_k {p : Program} (d : Nat) (ws : List Word) (w : Word) {k : Nat} (hk : ws.length = k)
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (pushCopies d k) p base exits) (L : List Symbol) (M : Nat) :
@@ -2839,6 +3065,8 @@ theorem pushCopies_k {p : Program} (d : Nat) (ws : List Word) (w : Word) {k : Na
         t (exits 0, L, none, encodeFields (ws ++ List.replicate (d + 1) w) ++ blanks M') := by
   subst hk; exact pushCopies_exec d ws w h L M
 
+/-- Index-parameterized wrapper around `wheelAppendConst_exec` accepting
+`pre.length = kp` and `mid.length = km`. -/
 theorem wheelAppend_k {p : Program} (d U : Nat) (pre mid : List Word) (acc bs : Word)
     {kp km : Nat} (hkp : pre.length = kp) (hkm : mid.length = km)
     {base : Nat} {exits : Fin 1 → Nat}
@@ -3086,10 +3314,16 @@ private theorem pushFiveUWheels_exec {p : Program} (s : Nat) (midWs : List Word)
   rw [entry_of_pos (by len_pos)]
   exact hall
 
+/-- Materializes the scratch fields needed before building a simulator arena: a copy of
+the unary fuel wheel `1^t`, the `(s + 1)`-bit little-endian binary fuel word `fuel` with
+`value fuel = t`, and five guard-width wheels `1^(10*(s+1))`. -/
 def prepFuelWheels (g_se g_et g_tq : Nat) : Block 1 :=
   let K0 := g_se + g_et + g_tq + 4
   (pushTWheel g_se g_et g_tq).seq ((pushBinaryFuel K0).seq (pushFiveUWheels K0))
 
+/-- Execution bound for `prepFuelWheels`: given `t ≤ s`, appends
+`[1^t, fuel] ++ replicate 5 (1^(10*(s+1)))` with `fuel.length = s + 1` and `value fuel = t`
+within `40000 * S ^ 2` steps. -/
 theorem prepFuelWheels_exec {p : Program} (s e t : Nat) (ws_se ws_et ws_tq : List Word) (q : Word)
     (ht_le : t ≤ s) {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (prepFuelWheels ws_se.length ws_et.length ws_tq.length) p base exits)
@@ -3903,9 +4137,14 @@ def simCallBlock (g_se g_et g_tq : Nat) : Block 2 :=
   (prepFuelWheels g_se g_et g_tq).seq
     ((prepArena g_se g_et g_tq).seq (runAndCleanSim K0))
 
+/-- `simCallBlock g_se g_et g_tq` has strictly positive length. -/
 theorem simCallBlock_len_pos (g_se g_et g_tq : Nat) :
     0 < (simCallBlock g_se g_et g_tq).len := by len_pos
 
+/-- End-to-end execution specification of `simCallBlock`: given `e ≤ s` and `t ≤ s`,
+simulates `evalCode e q t` inside a guarded `MovingPacketSimulator` arena, wipes all scratch
+fields back to `blanks`, preserves all caller fields, and exits `1` iff `evalCode e q t = some true`
+(else `0`) within `10 ^ 12 * S ^ 10` steps. -/
 theorem simCallBlock_exec {p : Program} (s e t : Nat) (ws_se ws_et ws_tq : List Word) (q : Word)
     (he_le : e ≤ s) (ht_le : t ≤ s) {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed (simCallBlock ws_se.length ws_et.length ws_tq.length) p base exits)
@@ -4039,19 +4278,25 @@ attribute [irreducible] simCallBlock
 
 /-! ### Generic Relocatable Finite-State Control Combinator (`dfaMachine`) -/
 
+/-- Cumulative state offset of state `i` inside `dfaMachine B` (sum of lengths of
+blocks `B 0 .. B (i - 1)`). -/
 def dfaOffset {K : Nat} (B : Fin K → Block (K + 1)) : Nat → Nat
   | 0 => 0
   | i + 1 => dfaOffset B i + (if h : i < K then (B ⟨i, h⟩).len else 0)
 
+/-- Exit wiring for state block `B s` inside `dfaMachine B`: exits `0 .. K - 1` jump
+to the corresponding internal state offsets, while exit `K` leaves via `exits s`. -/
 def dfaExits {K : Nat} (B : Fin K → Block (K + 1)) (base : Nat) (exits : Fin K → Nat)
     (s : Fin K) : Fin (K + 1) → Nat :=
   fun j => if j.val < K then base + dfaOffset B j.val else exits s
 
+/-- Concatenated instruction rows of states `0 .. m - 1` of `dfaMachine B`. -/
 def dfaRows {K : Nat} (B : Fin K → Block (K + 1)) (base : Nat) (exits : Fin K → Nat) : Nat → Program
   | 0 => []
   | i + 1 => dfaRows B base exits i ++
       (if h : i < K then (B ⟨i, h⟩).rows (base + dfaOffset B i) (dfaExits B base exits ⟨i, h⟩) else [])
 
+/-- The length of `dfaRows B base exits m` equals `dfaOffset B m`. -/
 theorem dfaRows_length {K : Nat} (B : Fin K → Block (K + 1)) (base : Nat) (exits : Fin K → Nat) :
     ∀ m, (dfaRows B base exits m).length = dfaOffset B m
   | 0 => rfl
@@ -4061,24 +4306,32 @@ theorem dfaRows_length {K : Nat} (B : Fin K → Block (K + 1)) (base : Nat) (exi
       · rw [(B ⟨m, h⟩).rows_length]
       · rfl
 
+/-- `dfaOffset B` is monotone in the state index. -/
 theorem dfaOffset_mono {K : Nat} (B : Fin K → Block (K + 1)) {i j : Nat} (hij : i ≤ j) :
     dfaOffset B i ≤ dfaOffset B j := by
   induction hij with
   | refl => exact le_rfl
   | step _ ih => dsimp only [dfaOffset]; omega
 
+/-- Relocatable `K`-state finite-state control combinator: compiles a family
+`B : Fin K → Block (K + 1)` into a `Block K` where each state `s` transitions to any state
+`j : Fin K` via exit `j` or exits the machine on exit `K` (mapped to outer exit `s`). -/
 def dfaMachine {K : Nat} (B : Fin K → Block (K + 1)) : Block K :=
   ⟨dfaOffset B K, fun base exits => dfaRows B base exits K, fun base exits => dfaRows_length B base exits K⟩
 
+/-- `(dfaMachine B).len = dfaOffset B K`. -/
 @[simp] theorem dfaMachine_len {K : Nat} (B : Fin K → Block (K + 1)) :
     (dfaMachine B).len = dfaOffset B K := rfl
 
+/-- `dfaMachine B` has positive length whenever `0 < K` and `0 < (B 0).len`. -/
 theorem dfaMachine_len_pos {K : Nat} (B : Fin K → Block (K + 1)) (hK : 0 < K)
     (hpos : 0 < (B ⟨0, hK⟩).len) : 0 < (dfaMachine B).len := by
   have h1 : dfaOffset B 1 = (B ⟨0, hK⟩).len := by simp [dfaOffset, hK]
   have hle : dfaOffset B 1 ≤ dfaOffset B K := dfaOffset_mono B hK
   dsimp only [dfaMachine]; omega
 
+/-- Extracts an `Installed` witness for state block `B s` at offset `base + dfaOffset B s`
+from `Installed (dfaMachine B) p base exits`. -/
 theorem dfaMachine_part {K : Nat} {B : Fin K → Block (K + 1)} {p : Program}
     {base : Nat} {exits : Fin K → Nat}
     (hpos : ∀ s : Fin K, 0 < (B s).len)
@@ -4127,11 +4380,16 @@ theorem dfaMachine_part {K : Nat} {B : Fin K → Block (K + 1)} {p : Program}
 
 /-! ### Streaming Word Transducer & `restrictQueryBlock` -/
 
+/-- Pure fold step of a `K`-state streaming word transducer `stepFn`: updates state
+and appends emitted bits to the output accumulator. -/
 def streamFoldStep {K : Nat} (stepFn : Fin K → Bool → Fin K × Word)
     (st : Fin K × Word) (bit : Bool) : Fin K × Word :=
   let r := stepFn st.1 bit
   (r.1, st.2 ++ r.2)
 
+/-- Single DFA state block `s : Fin K` of `streamTransduceWord`: on `none` rewinds
+left across `src` and exits `K`; on `false`/`true` shuttles across `mid` to append the emitted
+bits to `acc` and jumps to the next state. -/
 def streamTransStep {K : Nat} (stepFn : Fin K → Bool → Fin K × Word) (k_mid : Nat)
     (s : Fin K) : Block (K + 1) :=
   let rF := stepFn s false
@@ -4143,12 +4401,18 @@ def streamTransStep {K : Nat} (stepFn : Fin K → Bool → Fin K × Word) (k_mid
     ((shuttleBit1 true (acrossFields1 k_mid (appendConst rT.2))).retarget
       (fun _ => ⟨rT.1.val, Nat.lt_trans rT.1.isLt (Nat.lt_succ_self K)⟩))
 
+/-- `streamTransStep stepFn k_mid s` has strictly positive length. -/
 theorem streamTransStep_len_pos {K : Nat} (stepFn : Fin K → Bool → Fin K × Word)
     (k_mid : Nat) (s : Fin K) : 0 < (streamTransStep stepFn k_mid s).len := by len_pos
 
+/-- Relocatable `K`-state streaming word transducer: scans `src` left-to-right from
+state `0`, appending `stepFn`'s output bits to `acc` across `k_mid` middle fields, preserving
+`src` and `mid`, and exiting via the final DFA state. -/
 def streamTransduceWord {K : Nat} (stepFn : Fin K → Bool → Fin K × Word) (k_mid : Nat) : Block K :=
   (Block.atom 2).seq (dfaMachine (streamTransStep stepFn k_mid))
 
+/-- Execution specification and quadratic step bound for `streamTransduceWord`: produces
+`res := src.foldl (streamFoldStep stepFn) (0, acc)` in the rightmost field and exits `res.1`. -/
 theorem streamTransduceWord_exec {p : Program} {K : Nat} (hK : 0 < K)
     (stepFn : Fin K → Bool → Fin K × Word) (mid : List Word)
     {mB : Nat} (hmB : ∀ (s : Fin K) (b : Bool), (stepFn s b).2.length ≤ mB)
@@ -4349,6 +4613,8 @@ private theorem foldl_restrictDfaStep_body (b : Bool) :
       simp only [List.foldl_cons, hst, restrictFoldStep, List.nil_append]
       rw [ih r.1 hr1 (acc ++ r.2), hbody_eq r.2 r.1 rest, List.append_assoc]
 
+/-- Equivalence between the 9-state transducer `restrictDfaStep b` and the pure
+bit-level restriction `restrictWord b` on every word `q`. -/
 theorem foldl_restrictDfaStep_eq (b : Bool) (q : Word) :
     (q.foldl (streamFoldStep (restrictDfaStep b)) (⟨0, by decide⟩, [])).2 = restrictWord b q := by
   rcases q with _ | ⟨c, rest⟩
@@ -4381,8 +4647,11 @@ def restrictQueryBlock (b : Bool) : Block 1 :=
   (acrossFields1 1 pushEmptyField).seq
     ((((streamTransduceWord (restrictDfaStep b) 0).retarget (fun _ => 0)).seq dropFirstField))
 
+/-- `restrictQueryBlock b` has strictly positive length. -/
 theorem restrictQueryBlock_len_pos (b : Bool) : 0 < (restrictQueryBlock b).len := by len_pos
 
+/-- Execution bound for `restrictQueryBlock b`: replaces the rightmost field `q` with
+`restrictWord b q` within `80 * (q.length + 5) ^ 2` steps. -/
 theorem restrictQueryBlock_exec {p : Program} (b : Bool) {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (restrictQueryBlock b) p base exits) (q : Word) (L : List Symbol) (M : Nat) :
     ∃ t M', t ≤ 80 * (q.length + 5) ^ 2 ∧
@@ -4427,6 +4696,8 @@ attribute [irreducible] restrictQueryBlock
 
 /-! ### RPN Stack Evaluator & `verifyFormulaBlock` -/
 
+/-- For every `k < a_word.length`, bit `k` of `BinaryCounter.value a_word` equals
+`a_word[k]`. -/
 theorem value_testBit_eq_getElem (a_word : Word) :
     ∀ k (hk : k < a_word.length), (PNP.BinaryCounter.value a_word).testBit k = a_word[k]
   | 0, hk => by
@@ -4445,12 +4716,17 @@ theorem value_testBit_eq_getElem (a_word : Word) :
         simp only [PNP.BinaryCounter.value, hdiv]
         exact value_testBit_eq_getElem bs k (by simp at hk; omega)
 
+/-- Encodes a Polish-body token under assignment bitmask `a` as a 2-bit RPN operation:
+`0 ↦ (false, false)` (push `false`), `1 ↦ (false, true)` (negate), `2 ↦ (true, true)` (and),
+`k + 3 ↦ (a.testBit k, false)` (push variable `k`'s bit). -/
 def tokToOp (a : Nat) : Nat → Bool × Bool
   | 0 => (false, false)
   | 1 => (false, true)
   | 2 => (true, true)
   | k + 3 => (a.testBit k, false)
 
+/-- Single-step evaluator for a 2-bit RPN operation on `(ok, stack)`, transitioning to
+`(false, [])` on stack underflow or prior error. -/
 def evalRpnOp (st : Bool × List Bool) (op : Bool × Bool) : Bool × List Bool :=
   if !st.1 then (false, [])
   else match op with
@@ -4464,6 +4740,7 @@ def evalRpnOp (st : Bool × List Bool) (op : Bool × Bool) : Bool × List Bool :
       | b₁ :: b₂ :: tl => (true, (b₁ && b₂) :: tl)
       | _ => (false, [])
 
+/-- Evaluating `tokToOp a tok` via `evalRpnOp` agrees with `rpnStep a st tok`. -/
 theorem evalRpnOp_tokToOp (a : Nat) (st : Bool × List Bool) (tok : Nat) :
     evalRpnOp st (tokToOp a tok) = rpnStep a st tok := by
   rcases st with ⟨_ | _, stk⟩
@@ -4474,23 +4751,31 @@ theorem evalRpnOp_tokToOp (a : Nat) (st : Bool × List Bool) (tok : Nat) :
     | 2 => rcases stk with _ | ⟨_, _ | _⟩ <;> rfl
     | k + 3 => cases a.testBit k <;> rfl
 
+/-- Folding `evalRpnOp` over `rev.map (tokToOp a)` agrees with folding `rpnStep a`
+over `rev`. -/
 theorem foldl_evalRpnOp_map (a : Nat) (rev : List Nat) (st : Bool × List Bool) :
     (rev.map (tokToOp a)).foldl evalRpnOp st = rev.foldl (rpnStep a) st := by
   induction rev generalizing st with
   | nil => rfl
   | cons tok rev ih => simp only [List.map_cons, List.foldl_cons, evalRpnOp_tokToOp, ih]
 
+/-- The error state `(false, [])` is absorbing under `evalRpnOp`. -/
 theorem evalRpnOp_false_absorbing (ops : List (Bool × Bool)) :
     ops.foldl evalRpnOp (false, []) = (false, []) := by
   induction ops with
   | nil => rfl
   | cons op ops ih => simpa [evalRpnOp] using ih
 
+/-- Shifts a field `z` left by two cells across `none :: none` by applying
+`shiftAcrossBlank` twice. -/
 def shiftAcrossTwoBlanks : Block 1 :=
   (Block.atom 2).seq (shiftAcrossBlank.seq ((Block.atom 1).seq shiftAcrossBlank))
 
+/-- `shiftAcrossTwoBlanks` has strictly positive length. -/
 theorem shiftAcrossTwoBlanks_len_pos : 0 < shiftAcrossTwoBlanks.len := by len_pos
 
+/-- `shiftAcrossTwoBlanks` shifts `z` left across `none :: none` in exactly
+`12 * z.length + 14` steps. -/
 theorem shiftAcrossTwoBlanks_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed shiftAcrossTwoBlanks p base exits) (z : Word) (L : List Symbol) (M : Nat) :
     Executes (step p) (base, L, none, none :: none :: (z.map some ++ none :: blanks M))
@@ -4525,22 +4810,31 @@ theorem shiftAcrossTwoBlanks_exec {p : Program} {base : Nat} {exits : Fin 1 → 
 
 attribute [irreducible] shiftAcrossTwoBlanks
 
+/-- Exit table `Fin 4 → Nat` routing exits `0..3` to `e0..e3`. -/
 def exits4 (e0 e1 e2 e3 : Nat) : Fin 4 → Nat
   | ⟨0, _⟩ => e0
   | ⟨1, _⟩ => e1
   | ⟨2, _⟩ => e2
   | ⟨_ + 3, _⟩ => e3
 
+/-- `exits4 e0 e1 e2 e3 0 = e0`. -/
 @[simp] theorem exits4_zero (e0 e1 e2 e3 : Nat) : exits4 e0 e1 e2 e3 0 = e0 := rfl
+/-- `exits4 e0 e1 e2 e3 1 = e1`. -/
 @[simp] theorem exits4_one (e0 e1 e2 e3 : Nat) : exits4 e0 e1 e2 e3 1 = e1 := rfl
+/-- `exits4 e0 e1 e2 e3 2 = e2`. -/
 @[simp] theorem exits4_two (e0 e1 e2 e3 : Nat) : exits4 e0 e1 e2 e3 2 = e2 := rfl
+/-- `exits4 e0 e1 e2 e3 3 = e3`. -/
 @[simp] theorem exits4_three (e0 e1 e2 e3 : Nat) : exits4 e0 e1 e2 e3 ⟨3, by decide⟩ = e3 := rfl
 
+/-- Loop combinator turning a 4-exit block `body` into a 3-exit block by wiring exit
+`3` back to `base`. -/
 def loop3 (body : Block 4) : Block 3 :=
   ⟨body.len, fun base exits => body.rows base (exits4 (exits 0) (exits 1) (exits 2) base),
     fun _ _ => body.rows_length _ _⟩
 private theorem loop3_len_pos {body : Block 4} (h : 0 < body.len) : 0 < (loop3 body).len := h
 
+/-- Extracts an `Installed` witness for `body` with exit `3` looped to `base` from
+`Installed (loop3 body) p base exits`. -/
 theorem loop3_body {body : Block 4} {p : Program} {base : Nat} {exits : Fin 3 → Nat}
     (hpos : 0 < body.len) (h : Installed (loop3 body) p base exits) :
     Installed body p base (exits4 (exits 0) (exits 1) (exits 2) base) :=
@@ -4907,10 +5201,17 @@ private def rpnEvalBody : Block 4 :=
             (shiftAcrossTwoBlanks.seq rpnNegOp)
             (shiftAcrossTwoBlanks.seq rpnConjOp)))))
 
+/-- 3-exit RPN stack evaluator block: consumes a reversed 2-bit-pair operation tape
+and evaluates it against the stack field, wiping both fields to `blanks` and exiting via
+`optBoolExit` (`0` = malformed/underflow/non-singleton final stack, `1` = `false`, `2` = `true`). -/
 def rpnEvalBlock : Block 3 := loop3 rpnEvalBody
 
+/-- `rpnEvalBlock` has strictly positive length. -/
 theorem rpnEvalBlock_len_pos : 0 < rpnEvalBlock.len := by len_pos
 
+/-- Execution specification and quadratic step bound for `rpnEvalBlock`: evaluates
+`rps.foldl evalRpnOp (true, stk₀)`, wipes the operation and stack fields to `blanks`, and exits
+according to `optBoolExit` of the singleton-stack result. -/
 theorem rpnEvalBlock_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
     (h : Installed rpnEvalBlock p base exits) :
     ∀ (rps : List (Bool × Bool)) (stk₀ : List Bool) (L : List Symbol) (M : Nat),
@@ -5175,6 +5476,8 @@ attribute [irreducible] rpnEvalBlock
 
 /-! ### Formula Tokenizer, Variable Lookup, and `verifyFormulaBlock` -/
 
+/-- Existential postcondition variant of `acrossFields2_exec` lifting a `P R'`
+guarantee of `B : Block 2` across `ws`. -/
 theorem acrossFields2_exists {p : Program} {B : Block 2} (ws : List Word)
     {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed (acrossFields2 ws.length B) p base exits)
@@ -5214,6 +5517,8 @@ theorem acrossFields2_exists {p : Program} {B : Block 2} (ws : List Word)
     exact ⟨fieldsCost ws + (tB + (1 + fieldsCost ws)), R', by omega, hP,
       by simpa [entry, Nat.add_assoc] using execComp e1 (execComp e2 (execComp ea e3))⟩
 
+/-- Step-bounded variant of `acrossFields3_exec` lifting a `t ≤ Bnd` execution of
+`B : Block 3` across `ws`. -/
 theorem acrossFields3_exists {p : Program} {B : Block 3} (ws : List Word)
     {base : Nat} {exits : Fin 3 → Nat}
     (h : Installed (acrossFields3 ws.length B) p base exits)
@@ -5262,9 +5567,13 @@ theorem acrossFields3_exists {p : Program} {B : Block 3} (ws : List Word)
     exact ⟨fieldsCost ws + (tB + (1 + fieldsCost ws)), by omega,
       by simpa [entry, Nat.add_assoc] using execComp e1 (execComp e2 (execComp ea e3))⟩
 
+/-- Erases `d` consecutive fields immediately to the right of the head by skipping
+across them rightward and wiping them leftward back to `blanks`. -/
 def wipeFieldsRight (d : Nat) : Block 1 :=
   (repSeq d skipFieldRight).seq (repSeq d wipeFieldLeft)
 
+/-- Execution bound for `wipeFieldsRight ws.length`: wipes `encodeFields ws ++ blanks M`
+to `blanks M'` within `3 * fieldsCost ws` steps. -/
 theorem wipeFieldsRight_exec {p : Program} (ws : List Word) {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (wipeFieldsRight ws.length) p base exits) (L : List Symbol) (M : Nat) :
     ∃ t M', t ≤ 3 * fieldsCost ws ∧
@@ -5280,6 +5589,7 @@ theorem wipeFieldsRight_exec {p : Program} (ws : List Word) {base : Nat} {exits 
   rw [wipeFieldsRight, entry_seq]
   exact execComp e1 e2
 
+/-- Existential postcondition variant of `shuttleBit1_bound` for `shuttleBit1 b work`. -/
 theorem shuttleBit1_exists {p : Program} (b : Bool) {work : Block 1}
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (shuttleBit1 b work) p base exits)
@@ -5316,13 +5626,18 @@ theorem shuttleBit1_exists {p : Program} (b : Bool) {work : Block 1}
   exact ⟨1 + ((v.length + 2) + (tw + ((v.length + 2) + (1 + 1)))), R', by omega, hP,
     by simpa [right] using execComp s1 (execComp s2 (execComp s3 (execComp s4 (execComp s5 s6))))⟩
 
+/-- Two-exit analogue of `shuttleBit1`: blanks the scanned bit `b`, runs 2-exit
+`work` across suffix `v`, restores `some b`, advances right, and preserves `work`'s exit. -/
 def shuttleBit2 (b : Bool) (work : Block 2) : Block 2 :=
   (Block.atom 3).seq (skipFieldRight.seq (work.seq2
     ((skipFieldLeft.seq ((Block.atom (if b then 5 else 4)).seq (Block.atom 2))).retarget (fun _ => 0))
     ((skipFieldLeft.seq ((Block.atom (if b then 5 else 4)).seq (Block.atom 2))).retarget (fun _ => 1))))
 
+/-- `shuttleBit2 b work` has strictly positive length. -/
 @[simp] theorem shuttleBit2_len_pos (b : Bool) (work : Block 2) : 0 < (shuttleBit2 b work).len := by len_pos
 
+/-- Execution bound for `shuttleBit2 b work`, preserving exit `ei` within
+`2 * v.length + Bnd + 7` steps. -/
 theorem shuttleBit2_bound {p : Program} (b : Bool) {work : Block 2} (_hw_pos : 0 < work.len)
     {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed (shuttleBit2 b work) p base exits)
@@ -6328,8 +6643,13 @@ def verifyFormulaBlock (k_mid : Nat) : Block 3 :=
           ((acrossFields1 (k_mid + 2) (wipeFieldsRight 2)).retarget (fun _ => 0))
           (acrossFields3 (k_mid + 2) rpnEvalBlock))))
 
+/-- `verifyFormulaBlock k_mid` has strictly positive length. -/
 theorem verifyFormulaBlock_len_pos (k_mid : Nat) : 0 < (verifyFormulaBlock k_mid).len := by len_pos
 
+/-- End-to-end execution specification of `verifyFormulaBlock mid.length`: parses and
+evaluates `xs = 1^|a_word| ++ false :: body` under assignment `value a_word` across `mid`,
+preserving all caller fields and wiping scratch to `blanks`, exiting via `optBoolExit`
+(`0` = malformed, `1` = evaluates to `false`, `2` = evaluates to `true`) within cubic steps. -/
 theorem verifyFormulaBlock_exec {p : Program} (mid : List Word)
     {base : Nat} {exits : Fin 3 → Nat}
     (h : Installed (verifyFormulaBlock mid.length) p base exits)
@@ -6461,6 +6781,8 @@ attribute [irreducible] verifyFormulaBlock
 
 /-! ### Self-Reduction Trial, Bit-Supplier Trial, Stage Dovetailing, and Search Machines -/
 
+/-- Reading bit `i` of `BinaryCounter.value (List.ofFn g)` recovers `g i` for every
+assignment `g : Assignment n`. -/
 theorem list_ofFn_testBit_eq {n : Nat} (g : Assignment n) :
     (fun i : Fin n => (PNP.BinaryCounter.value (List.ofFn g)).testBit i.val) = g := by
   funext i
@@ -6468,13 +6790,18 @@ theorem list_ofFn_testBit_eq {n : Nat} (g : Assignment n) :
   rw [value_testBit_eq_getElem (List.ofFn g) i.val (by rw [hlen]; exact i.isLt)]
   simp
 
+/-- Loop combinator turning a 3-exit block `body` into a 2-exit block by wiring exit
+`2` back to `base`. -/
 def loop2 (body : Block 3) : Block 2 :=
   ⟨body.len, fun base exits => body.rows base (exits3 (exits 0) (exits 1) base),
     fun _ _ => body.rows_length _ _⟩
 
+/-- `(loop2 body).len = body.len`. -/
 @[simp] theorem loop2_len (body : Block 3) : (loop2 body).len = body.len := rfl
 private theorem loop2_len_pos {body : Block 3} (h : 0 < body.len) : 0 < (loop2 body).len := h
 
+/-- Extracts an `Installed` witness for `body` with exit `2` looped to `base` from
+`Installed (loop2 body) p base exits`. -/
 theorem loop2_body {body : Block 3} {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (_hpos : 0 < body.len) (h : Installed (loop2 body) p base exits) :
     Installed body p base (exits3 (exits 0) (exits 1) base) :=
@@ -6491,8 +6818,12 @@ def runWheelAt (k_pre : Nat) (inner : Block 1) : Block 1 :=
     (Block.nop.retarget (fun _ => 0))
     (inner.retarget (fun _ => 1)))
 
+/-- `runWheelAt k_pre inner` has strictly positive length. -/
 @[simp] theorem runWheelAt_len_pos (k_pre : Nat) (inner : Block 1) : 0 < (runWheelAt k_pre inner).len := by len_pos
 
+/-- Execution bound for `runWheelAt pre.length inner`: iterates `inner` `U` times
+driven by the wheel at field `pre.length`, advancing `Rel 0` to `Rel U` and restoring the wheel
+to `1^U`. -/
 theorem runWheelAt_exec {p : Program} {inner : Block 1} (hw_pos : 0 < inner.len)
     (pre : List Word) (U : Nat) (Rel : Nat → List Symbol → Prop) (Bnd : Nat)
     (hinner : ∀ (idx : Nat) {bI eI : _}, idx < U → Installed inner p bI eI →
@@ -6578,8 +6909,12 @@ def runWheelAt2 (k_pre : Nat) (inner : Block 2) : Block 2 :=
     (Block.nop.retarget (fun _ => 0))
     (inner.retarget (fun | ⟨0, _⟩ => ⟨2, by decide⟩ | ⟨_ + 1, _⟩ => 1)))
 
+/-- `runWheelAt2 k_pre inner` has strictly positive length. -/
 @[simp] theorem runWheelAt2_len_pos (k_pre : Nat) (inner : Block 2) : 0 < (runWheelAt2 k_pre inner).len := by len_pos
 
+/-- All-zero branch lemma for `runWheelAt2`: if `inner` takes exit `0` at every
+`idx < U`, advancing `Rel idx` to `Rel (idx + 1)`, then `runWheelAt2` resets the wheel to `1^U`
+and exits `0` with `Rel U`. -/
 theorem runWheelAt2_all_zero {p : Program} {inner : Block 2} (hw_pos : 0 < inner.len)
     (pre : List Word) (U : Nat) (Rel : Nat → List Symbol → Prop) (Bnd : Nat)
     (hinner : ∀ (idx : Nat) {bI eI : _}, idx < U → Installed inner p bI eI →
@@ -6783,8 +7118,11 @@ def applyRestrictListBlock : Block 1 :=
       ((shuttleBit1 true (restrictQueryBlock true)).retarget (fun _ => 1)))).seq
       skipFieldLeft)
 
+/-- `applyRestrictListBlock` has strictly positive length. -/
 theorem applyRestrictListBlock_len_pos : 0 < applyRestrictListBlock.len := by len_pos
 
+/-- Applying a sequence `bs` of restrictions increases `q.length` by at most
+`2 * bs.length`. -/
 theorem foldl_restrictWord_length_le (bs : Word) (q : Word) :
     (bs.foldl (fun u b => restrictWord b u) q).length ≤ q.length + 2 * bs.length := by
   induction bs generalizing q with
@@ -6795,6 +7133,8 @@ theorem foldl_restrictWord_length_le (bs : Word) (q : Word) :
       have h2 := restrictWord_length_le b q
       simp only [List.length_cons]; omega
 
+/-- Execution bound for `applyRestrictListBlock`: transforms `[bs, q]` into
+`[bs, bs.foldl (fun u b => restrictWord b u) q]` within cubic steps in `bs.length + q.length`. -/
 theorem applyRestrictListBlock_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed applyRestrictListBlock p base exits)
     (bs q : Word) (L : List Symbol) (M : Nat) :
@@ -6925,16 +7265,21 @@ theorem applyRestrictListBlock_exec {p : Program} {base : Nat} {exits : Fin 1 �
 
 attribute [irreducible] applyRestrictListBlock
 
+/-- Single self-reduction bit choice: given partial assignment `acc` on encoded formula
+`xs`, queries program `e` at fuel `t` on the `false`-restricted residual formula and chooses
+`false` iff it returns `some true` (otherwise `true`). -/
 def srNextBit (e t : Nat) (xs acc : Word) : Bool :=
   !decide (BinaryMachine.evalCode e
     (restrictWord false (acc.foldl (fun u b => restrictWord b u) xs)) t = some true)
 
+/-- `j`-bit prefix produced by iterating `srNextBit e t xs` from `[]`. -/
 def srSeq (e t : Nat) (xs : Word) : Nat → Word
   | 0 => []
   | j + 1 =>
       let acc := srSeq e t xs j
       acc ++ [srNextBit e t xs acc]
 
+/-- `(srSeq e t xs j).length = j`. -/
 @[simp] theorem srSeq_length (e t : Nat) (xs : Word) : ∀ j, (srSeq e t xs j).length = j
   | 0 => rfl
   | j + 1 => by simp [srSeq, srSeq_length e t xs j]
@@ -6979,6 +7324,8 @@ private theorem srSeq_iter_eq (e t : Nat) (q₀ : Word) :
         simpa only [FiniteSearch.extract, hcand_f, Bool.false_eq_true, ite_false] using
           hofFn_ext true (FiniteSearch.extract (simCandidate e t) (f_rem.restrict true))
 
+/-- Bit-level self-reduction `srSeq e t (encodeFormula f) n` matches
+`List.ofFn (FiniteSearch.extract (simCandidate e t) f)` exactly. -/
 theorem srSeq_eq_ofFn_extract {n : Nat} (e t : Nat) (f : Formula n) :
     srSeq e t (encodeFormula f) n = List.ofFn (FiniteSearch.extract (simCandidate e t) f) := by
   have hiter : ∀ j, srSeq e t (encodeFormula f) j =
@@ -6989,17 +7336,23 @@ theorem srSeq_eq_ofFn_extract {n : Nat} (e t : Nat) (f : Formula n) :
   rw [hiter n]
   simpa using srSeq_iter_eq e t (encodeFormula f) n f [] rfl
 
+/-- Bit-supplier query for coordinate `j`: returns `true` iff
+`BinaryMachine.evalCode e (unary j ++ xs) t = some true`. -/
 def bsNextBit (e t : Nat) (xs : Word) (j : Nat) : Bool :=
   decide (BinaryMachine.evalCode e (unary j ++ xs) t = some true)
 
+/-- `j`-bit assignment prefix built by querying `bsNextBit e t xs` at indices
+`0 .. j - 1`. -/
 def bsSeq (e t : Nat) (xs : Word) : Nat → Word
   | 0 => []
   | j + 1 => bsSeq e t xs j ++ [bsNextBit e t xs j]
 
+/-- `(bsSeq e t xs j).length = j`. -/
 @[simp] theorem bsSeq_length (e t : Nat) (xs : Word) : ∀ j, (bsSeq e t xs j).length = j
   | 0 => rfl
   | j + 1 => by simp [bsSeq, bsSeq_length e t xs j]
 
+/-- `bsSeq e t xs n` equals `List.ofFn (fun i : Fin n => bsNextBit e t xs i.val)`. -/
 theorem bsSeq_eq_ofFn (e t : Nat) (xs : Word) :
     ∀ n, bsSeq e t xs n = List.ofFn (fun i : Fin n => bsNextBit e t xs i.val)
   | 0 => rfl
@@ -7014,12 +7367,17 @@ theorem bsSeq_eq_ofFn (e t : Nat) (xs : Word) :
         rw [List.getElem_append_right (by simp), List.getElem_ofFn]
         simp
 
+/-- 1-state no-op jump block that preserves the head symbol and transfers control
+unconditionally to exit `dst`. -/
 def passJump {k : Nat} (dst : Fin k) : Block k :=
   Block.branch3 (dst, 3) (dst, 4) (dst, 5)
 
+/-- `(passJump dst).len = 1`. -/
 @[simp] theorem passJump_len {k : Nat} (dst : Fin k) : (passJump dst).len = 1 := rfl
+/-- `passJump dst` has strictly positive length. -/
 @[simp] theorem passJump_len_pos {k : Nat} (dst : Fin k) : 0 < (passJump dst).len := by len_pos
 
+/-- `passJump dst` leaves the tape `td` unchanged and jumps to `exits dst` in `1` step. -/
 theorem passJump_exec {k : Nat} {dst : Fin k} {p : Program} {base : Nat} {exits : Fin k → Nat}
     (h : Installed (passJump dst) p base exits) (td : TapeData) :
     Executes (step p) (base, td) 1 (exits dst, td) := by
@@ -7035,8 +7393,13 @@ private theorem entry_seq_passJump0 (M : Block 1) (base : Nat) (exits : Fin 1 �
   · rename_i h0; simp [h0, exits1]
   · rfl
 
+/-- Irreducible (positive-length) wrapper around `acrossFields1 k B`, padding with a
+trailing `passJump 0` so its entry state is always `base`. -/
 def acrossFields1_irred (k : Nat) (B : Block 1) : Block 1 := (acrossFields1 k B).seq (passJump 0)
+/-- `acrossFields1_irred k B` has strictly positive length. -/
 theorem acrossFields1_irred_len_pos (k : Nat) (B : Block 1) : 0 < (acrossFields1_irred k B).len := by len_pos
+/-- Execution bound for `acrossFields1_irred ws.length B` (adding `1` step for the
+trailing `passJump 0`). -/
 theorem acrossFields1_irred_exec {p : Program} {B : Block 1} (ws : List Word)
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (acrossFields1_irred ws.length B) p base exits)
@@ -7055,8 +7418,12 @@ theorem acrossFields1_irred_exec {p : Program} {B : Block 1} (ws : List Word)
   have hex2 := passJump_exec i2 (L, none, encodeFields ws ++ R')
   exact ⟨t + 1, R', Nat.add_le_add_right ht 1, hP, execComp hex hex2⟩
 
+/-- Irreducible wrapper around `acrossFields2 k B` to keep elaborator unfolding bounded
+in outer proofs. -/
 def acrossFields2_irred (k : Nat) (B : Block 2) : Block 2 := acrossFields2 k B
+/-- `acrossFields2_irred k B` has strictly positive length. -/
 theorem acrossFields2_irred_len_pos (k : Nat) (B : Block 2) : 0 < (acrossFields2_irred k B).len := by len_pos
+/-- Execution bound for `acrossFields2_irred ws.length B`. -/
 theorem acrossFields2_irred_exec {p : Program} {B : Block 2} (ws : List Word)
     {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed (acrossFields2_irred ws.length B) p base exits)
@@ -7072,8 +7439,12 @@ theorem acrossFields2_irred_exec {p : Program} {B : Block 2} (ws : List Word)
   rw [entry_of_pos (by len_pos)] at hex
   exact ⟨t, R', ht, hP, hex⟩
 
+/-- Irreducible wrapper around `acrossFields1 k pushEmptyField`. -/
 def pushFieldIrred (k : Nat) : Block 1 := acrossFields1 k pushEmptyField
+/-- `pushFieldIrred k` has strictly positive length. -/
 theorem pushFieldIrred_len_pos (k : Nat) : 0 < (pushFieldIrred k).len := by len_pos
+/-- Execution bound for `pushFieldIrred k`: appends an empty field after `ws` (of
+length `k`) within `2 * fieldsCost ws + 2` steps. -/
 theorem pushFieldIrred_exec {p : Program} (ws : List Word) {k : Nat} (hk : ws.length = k)
     {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (pushFieldIrred k) p base exits) (L : List Symbol) (M : Nat) :
@@ -7085,9 +7456,14 @@ theorem pushFieldIrred_exec {p : Program} (ws : List Word) {k : Nat} (hk : ws.le
   rw [entry_of_pos (by len_pos)] at hex
   exact ⟨t, M', ht, hex⟩
 
+/-- Irreducible wrapper around `acrossFields1 k (appendConst cs)` with trailing
+`passJump 0`. -/
 def appendConstIrred (k : Nat) (cs : Word) : Block 1 :=
   (acrossFields1 k (appendConst cs)).seq (passJump 0)
+/-- `appendConstIrred k cs` has strictly positive length. -/
 theorem appendConstIrred_len_pos (k : Nat) (cs : Word) : 0 < (appendConstIrred k cs).len := by len_pos
+/-- Execution bound for `appendConstIrred k cs`: appends `cs` to the field immediately
+following `ws` (of length `k`). -/
 theorem appendConstIrred_exec {p : Program} (ws : List Word) (w cs : Word) {k : Nat}
     (hk : ws.length = k) {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (appendConstIrred k cs) p base exits) (L : List Symbol) (M : Nat) :
@@ -7102,10 +7478,14 @@ theorem appendConstIrred_exec {p : Program} (ws : List Word) (w cs : Word) {k : 
   have hex2 := passJump_exec i2 (L, none, encodeFields (ws ++ [w ++ cs]) ++ blanks M')
   exact ⟨t + 1, M', by omega, execComp hex hex2⟩
 
+/-- Irreducible wrapper around `acrossFields1 k_pre (mapScanWord k_mid f)`. -/
 def mapScanIrred (k_pre k_mid : Nat) (f : Bool → Word) : Block 1 :=
   acrossFields1 k_pre (mapScanWord k_mid f)
+/-- `mapScanIrred k_pre k_mid f` has strictly positive length. -/
 theorem mapScanIrred_len_pos (k_pre k_mid : Nat) (f : Bool → Word) :
     0 < (mapScanIrred k_pre k_mid f).len := by len_pos
+/-- Execution bound for `mapScanIrred k_pre k_mid f`: appends `w.flatMap f` to `dst`
+across `mid` while preserving `pre`, `w`, and `mid`. -/
 theorem mapScanIrred_exec {p : Program} (pre mid : List Word) (f : Bool → Word) (w dst : Word)
     {k_pre k_mid : Nat} (hpre : pre.length = k_pre) (hmid : mid.length = k_mid)
     {base : Nat} {exits : Fin 1 → Nat}
@@ -7122,9 +7502,14 @@ theorem mapScanIrred_exec {p : Program} (pre mid : List Word) (f : Bool → Word
   rw [entry_of_pos (by len_pos)] at hex
   exact ⟨t, M', ht, hex⟩
 
+/-- Irreducible wrapper around `acrossFields1 k (wipeFieldsRight n_f)` with trailing
+`passJump 0`. -/
 def wipeFieldsIrred (k n_f : Nat) : Block 1 :=
   (acrossFields1 k (wipeFieldsRight n_f)).seq (passJump 0)
+/-- `wipeFieldsIrred k n_f` has strictly positive length. -/
 theorem wipeFieldsIrred_len_pos (k n_f : Nat) : 0 < (wipeFieldsIrred k n_f).len := by len_pos
+/-- Execution bound for `wipeFieldsIrred k n_f`: wipes the trailing `n_f` fields `suf`
+after prefix `pre` back to `blanks`. -/
 theorem wipeFieldsIrred_exec {p : Program} (pre suf : List Word) {k n_f : Nat}
     (hpre : pre.length = k) (hsuf : suf.length = n_f)
     {base : Nat} {exits : Fin 1 → Nat}
@@ -7253,6 +7638,9 @@ private theorem finishQueryCall_exec {p : Program} (b0 b1 : Bool)
 
 attribute [irreducible] finishQueryCall
 
+/-- Single bit-extraction step of the self-reduction trial: copies `xs`, applies the
+accumulated bit restrictions `acc` followed by `restrictQueryBlock false`, simulates candidate
+`(e, t)`, wipes the query field, and appends `srNextBit e t xs acc` to `acc`. -/
 def selfRedStepBlock : Block 1 :=
   (pushFieldIrred 11).seq
     ((mapScanIrred 0 10 (fun c => [c])).seq
@@ -7260,8 +7648,11 @@ def selfRedStepBlock : Block 1 :=
         ((acrossFields1_irred 11 (restrictQueryBlock false)).seq
           (finishQueryCall true false))))
 
+/-- `selfRedStepBlock` has strictly positive length. -/
 theorem selfRedStepBlock_len_pos : 0 < selfRedStepBlock.len := by len_pos
 
+/-- Execution specification and degree-10 step bound for `selfRedStepBlock` when
+`e ≤ s` and `t ≤ s`. -/
 theorem selfRedStepBlock_exec {p : Program}
     (xs u_n bf w_lim w_e w_t w_n acc : Word) (s e t : Nat)
     (he_le : e ≤ s) (ht_le : t ≤ s)
@@ -7393,6 +7784,9 @@ theorem selfRedStepBlock_exec {p : Program}
 
 attribute [irreducible] selfRedStepBlock
 
+/-- Single bit-extraction step of the bit-supplier trial: constructs
+`unary acc.length ++ xs`, simulates candidate `(e, t)`, wipes the query field, and appends
+`bsNextBit e t xs acc.length` to `acc`. -/
 def bitSupplierStepBlock : Block 1 :=
   (pushFieldIrred 11).seq
     ((mapScanIrred 10 0 (fun _ => [true])).seq
@@ -7400,8 +7794,11 @@ def bitSupplierStepBlock : Block 1 :=
         ((mapScanIrred 0 10 (fun c => [c])).seq
           (finishQueryCall false true))))
 
+/-- `bitSupplierStepBlock` has strictly positive length. -/
 theorem bitSupplierStepBlock_len_pos : 0 < bitSupplierStepBlock.len := by len_pos
 
+/-- Execution specification and degree-10 step bound for `bitSupplierStepBlock` when
+`e ≤ s` and `t ≤ s`. -/
 theorem bitSupplierStepBlock_exec {p : Program}
     (xs u_n bf w_lim w_e w_t w_n acc : Word) (s e t : Nat)
     (he_le : e ≤ s) (ht_le : t ≤ s)
@@ -7508,6 +7905,9 @@ theorem bitSupplierStepBlock_exec {p : Program}
 
 attribute [irreducible] bitSupplierStepBlock
 
+/-- Runs `stepBlk` `n` times (driven by a copy of `1^n`) to build a candidate `n`-bit
+assignment, verifies it on `xs` via `verifyFormulaBlock 9`, and either exits `1` on acceptance
+or wipes the two scratch fields and exits `0`. -/
 def runExtractAndVerify (stepBlk : Block 1) : Block 2 :=
   (pushFieldIrred 9).seq
     ((mapScanIrred 1 7 (fun c => [c])).seq
@@ -7518,9 +7918,13 @@ def runExtractAndVerify (stepBlk : Block 1) : Block 2 :=
             ((wipeFieldsIrred 9 2).retarget (fun _ => 0))
             (passJump 1)))))
 
+/-- `runExtractAndVerify stepBlk` has strictly positive length. -/
 theorem runExtractAndVerify_len_pos (stepBlk : Block 1) :
     0 < (runExtractAndVerify stepBlk).len := by len_pos
 
+/-- Execution specification for `runExtractAndVerify stepBlk`: extracts `seqFn n`,
+evaluates `f` on that assignment, and exits `1` if `f` evaluates to `true` or restores `P9` and
+exits `0` otherwise. -/
 theorem runExtractAndVerify_exec {p : Program} {n : Nat} (f : Formula n)
     (stepBlk : Block 1) (hpos : 0 < stepBlk.len)
     (seqFn : Nat → Word) (hseq0 : seqFn 0 = []) (hseq_len : ∀ j, (seqFn j).length = j)
@@ -7686,14 +8090,24 @@ theorem runExtractAndVerify_exec {p : Program} {n : Nat} (f : Formula n)
 
 attribute [irreducible] runExtractAndVerify
 
+/-- Extracts an `n`-bit assignment via `selfRedStepBlock` (self-reduction) and verifies
+it against `f`. -/
 def selfRedTrialBlock : Block 2 := runExtractAndVerify selfRedStepBlock
+/-- Extracts an `n`-bit assignment via `bitSupplierStepBlock` (direct bit queries) and
+verifies it against `f`. -/
 def bitSupplierTrialBlock : Block 2 := runExtractAndVerify bitSupplierStepBlock
 
+/-- Attempts `selfRedTrialBlock` first and, if it fails, falls back to
+`bitSupplierTrialBlock`; exits `1` iff either trial finds a verified satisfying assignment. -/
 def bothTrialsBlock : Block 2 :=
   selfRedTrialBlock.seq2 bitSupplierTrialBlock (passJump 1)
 
+/-- `bothTrialsBlock` has strictly positive length. -/
 theorem bothTrialsBlock_len_pos : 0 < bothTrialsBlock.len := by len_pos
 
+/-- Execution specification of `bothTrialsBlock`: exits `1` iff
+`FiniteSearch.verifiedAt (simStream e) f t || f.eval (fun i => bsNextBit e t xs i.val)` is
+`true`, otherwise preserves `P9` and exits `0` within `3 * 10 ^ 26 * B_g ^ 11` steps. -/
 theorem bothTrialsBlock_exec {p : Program} {n : Nat} (f : Formula n)
     (bf w_lim w_e w_t : Word) (s e t : Nat) (he_le : e ≤ s) (ht_le : t ≤ s)
     {base : Nat} {exits : Fin 2 → Nat}
@@ -7781,10 +8195,14 @@ theorem bothTrialsBlock_exec {p : Program} {n : Nat} (f : Formula n)
 
 attribute [irreducible] selfRedTrialBlock bitSupplierTrialBlock bothTrialsBlock
 
+/-- Pure predicate capturing whether candidate `(e, t)` yields a verified satisfying
+assignment for `f` via either self-reduction (`simStream e`) or bit-supplier queries
+(`bsNextBit`). -/
 def trialOk {n : Nat} (f : Formula n) (e t : Nat) : Bool :=
   FiniteSearch.verifiedAt (simStream e) f t ||
     f.eval (fun i => bsNextBit e t (encodeFormula f) i.val)
 
+/-- Soundness of `trialOk`: if `trialOk f e t = true`, then `f` is satisfiable. -/
 theorem satisfiable_of_trialOk {n : Nat} {f : Formula n} {e t : Nat}
     (h : trialOk f e t = true) : FiniteSearch.Satisfiable f := by
   unfold trialOk at h
@@ -7793,11 +8211,17 @@ theorem satisfiable_of_trialOk {n : Nat} {f : Formula n} {e t : Nat}
     exact ⟨_, h1⟩
   · exact ⟨_, h2⟩
 
+/-- One iteration of the inner fuel loop (`t = 0 .. s`): runs `bothTrialsBlock`,
+exiting `1` on a verified witness or incrementing the unary fuel field `1^t ↦ 1^(t + 1)` and
+exiting `0`. -/
 def innerTStepBlock : Block 2 :=
   bothTrialsBlock.seq2 ((appendConstIrred 8 [true]).retarget (fun _ => 0)) (passJump 1)
 
+/-- `innerTStepBlock` has strictly positive length. -/
 theorem innerTStepBlock_len_pos : 0 < innerTStepBlock.len := by len_pos
 
+/-- Execution specification of `innerTStepBlock`: exits `1` iff `trialOk f e t = true`,
+otherwise advances `1^t` to `1^(t + 1)` and exits `0` within `2 * 10 ^ 34 * B_s ^ 11` steps. -/
 theorem innerTStepBlock_exec {p : Program} {n : Nat} (f : Formula n)
     (bf w_lim w_e w_t : Word) (s e t : Nat)
     (he_le : e ≤ s) (ht_le : t ≤ s) (hwe : w_e.length = s + 1) (hwt : w_t.length = s + 1)
@@ -7871,6 +8295,9 @@ theorem innerTStepBlock_exec {p : Program} {n : Nat} (f : Formula n)
 
 attribute [irreducible] innerTStepBlock
 
+/-- One iteration of the outer candidate-program loop (`e = 0 .. s`): sweeps
+`innerTStepBlock` over `t = 0 .. s`, exiting `1` as soon as a witness is verified or wiping the
+fuel wheel/counter, incrementing `1^e ↦ 1^(e + 1)`, and exiting `0`. -/
 def outerEStepBlock : Block 2 :=
   (pushFieldIrred 7).seq
     ((appendConstIrred 7 [true]).seq
@@ -7880,8 +8307,12 @@ def outerEStepBlock : Block 2 :=
             (((wipeFieldsIrred 7 2).seq (appendConstIrred 6 [true])).retarget (fun _ => 0))
             (passJump 1)))))
 
+/-- `outerEStepBlock` has strictly positive length. -/
 theorem outerEStepBlock_len_pos : 0 < outerEStepBlock.len := by len_pos
 
+/-- Dichotomy execution lemma for `outerEStepBlock`: either exits `1` with a verified
+satisfiability witness (`Satisfiable f`), or verifies `∀ t ≤ s, trialOk f e t = false`,
+advances `1^e` to `1^(e + 1)`, and exits `0`. -/
 theorem outerEStepBlock_exec {p : Program} {n : Nat} (f : Formula n)
     (bf w_lim w_e : Word) (s e : Nat) (he_le : e ≤ s) (hwe : w_e.length = s + 1)
     {base : Nat} {exits : Fin 2 → Nat}
@@ -8056,6 +8487,9 @@ theorem outerEStepBlock_exec {p : Program} {n : Nat} (f : Formula n)
 
 attribute [irreducible] outerEStepBlock
 
+/-- Executes stage `s` of dovetailed candidate search by sweeping `outerEStepBlock`
+over all `e = 0 .. s` (and inner `t = 0 .. s`), exiting `1` on any verified witness or restoring
+the 5-field state `P5` and exiting `0`. -/
 def stageDovetailBlock : Block 2 :=
   (pushFieldIrred 5).seq
     ((appendConstIrred 5 [true]).seq
@@ -8065,8 +8499,12 @@ def stageDovetailBlock : Block 2 :=
             ((wipeFieldsIrred 5 2).retarget (fun _ => 0))
             (passJump 1)))))
 
+/-- `stageDovetailBlock` has strictly positive length. -/
 theorem stageDovetailBlock_len_pos : 0 < stageDovetailBlock.len := by len_pos
 
+/-- Dichotomy execution lemma for `stageDovetailBlock`: either exits `1` with
+`Satisfiable f`, or proves `∀ e ≤ s, ∀ t ≤ s, trialOk f e t = false` and restores `P5` on exit
+`0` within `10 ^ 35 * B_s ^ 13` steps. -/
 theorem stageDovetailBlock_exec {p : Program} {n : Nat} (f : Formula n)
     (bf w_lim : Word) (s : Nat)
     {base : Nat} {exits : Fin 2 → Nat}
@@ -8213,6 +8651,10 @@ theorem stageDovetailBlock_exec {p : Program} {n : Nat} (f : Formula n)
 
 attribute [irreducible] stageDovetailBlock
 
+/-- Brute-force fallback and stage-advance block (4 exits): tests the current counter
+assignment `bf` on `f` (`exit 2` = satisfied), checks whether `bf = 0` (`exit 1` = exhausted
+all `2 ^ n` assignments), or decrements `bf`, increments stage `1^s ↦ 1^(s + 1)`, and takes
+`exit 3` (with `exit 0` reserved for malformed input). -/
 def stageBfAndIncBlock : Block 4 :=
   (pushFieldIrred 5).seq
     ((mapScanIrred 2 2 (fun c => [c])).seq
@@ -8224,8 +8666,11 @@ def stageBfAndIncBlock : Block 4 :=
             ((appendConstIrred 4 [true]).retarget (fun _ => ⟨3, by decide⟩))))
         (passJump 2)))
 
+/-- `stageBfAndIncBlock` has strictly positive length. -/
 theorem stageBfAndIncBlock_len_pos : 0 < stageBfAndIncBlock.len := by len_pos
 
+/-- Execution specification of `stageBfAndIncBlock` on a valid encoded formula `f` and
+`n`-bit brute-force counter `bf` within `5000 * B_s ^ 3` steps. -/
 theorem stageBfAndIncBlock_exec {p : Program} {n : Nat} (f : Formula n)
     (bf w_lim : Word) (s : Nat) (hbf : bf.length = n)
     {base : Nat} {exits : Fin 4 → Nat}
@@ -8407,11 +8852,17 @@ theorem stageBfAndIncBlock_exec {p : Program} {n : Nat} (f : Formula n)
 
 attribute [irreducible] stageBfAndIncBlock
 
+/-- Combines one dovetailed search stage (`stageDovetailBlock`) with one brute-force
+assignment check and stage increment (`stageBfAndIncBlock`). -/
 def stageCoreBlock : Block 4 :=
   stageDovetailBlock.seq2 stageBfAndIncBlock (passJump 2)
 
+/-- `stageCoreBlock` has strictly positive length. -/
 theorem stageCoreBlock_len_pos : 0 < stageCoreBlock.len := by len_pos
 
+/-- Three-way execution specification of `stageCoreBlock`: exits `2` on a verified
+satisfying assignment, exits `1` when `bf = 0` and all trials at stage `s` fail, or exits `3`
+with decremented `bf'` and incremented stage `s + 1`. -/
 theorem stageCoreBlock_exec {p : Program} {n : Nat} (f : Formula n)
     (bf w_lim : Word) (s : Nat) (hbf : bf.length = n)
     {base : Nat} {exits : Fin 4 → Nat}
@@ -8476,21 +8927,29 @@ theorem stageCoreBlock_exec {p : Program} {n : Nat} (f : Formula n)
 
 attribute [irreducible] stageCoreBlock
 
+/-- Stage loop body parameterized by `hasTimeout`: when `true`, first ticks the
+stage-limit wheel `w_lim` (exiting `1` on timeout) before running `stageCoreBlock`; when
+`false`, runs `stageCoreBlock` directly. -/
 def stageBodyBlock (hasTimeout : Bool) : Block 4 :=
   if hasTimeout then
     (acrossFields2_irred 3 unaryWheel).seq2 (passJump 1) stageCoreBlock
   else
     stageCoreBlock
 
+/-- `stageBodyBlock hasTimeout` has strictly positive length. -/
 theorem stageBodyBlock_len_pos (hasTimeout : Bool) : 0 < (stageBodyBlock hasTimeout).len := by
   cases hasTimeout <;> simp only [stageBodyBlock, Bool.false_eq_true, ↓reduceIte] <;> len_pos
 
+/-- Main halting loop (`Block 0`) iterating `stageBodyBlock hasTimeout`: halts with
+`false` on exits `0`/`1` (malformed, exhausted, or timed out) and halts with `true` on exit `2`
+(verified satisfying assignment). -/
 def stageLoopBlock (hasTimeout : Bool) : Block 0 :=
   seq3 (loop3 (stageBodyBlock hasTimeout))
     (Block.haltBool false)
     (Block.haltBool false)
     (Block.haltBool true)
 
+/-- `stageLoopBlock hasTimeout` has strictly positive length. -/
 theorem stageLoopBlock_len_pos (hasTimeout : Bool) : 0 < (stageLoopBlock hasTimeout).len := by len_pos
 
 private theorem not_satisfiable_of_bf_zero {n : Nat} {f : Formula n} {bf : Word}
@@ -8504,6 +8963,9 @@ private theorem not_satisfiable_of_bf_zero {n : Nat} {f : Formula n} {bf : Word}
   · have := hzero g hvg; simp [hg] at this
   · have := hinv g (by omega); simp [hg] at this
 
+/-- Total termination and exact correctness of the unbounded stage loop
+(`stageLoopBlock false`): starting from any counter value `v` above which no assignment
+satisfies `f`, the loop halts with `some (FiniteSearch.sat f)`. -/
 theorem stageLoopBlock_unbounded_total {p : Program} {n : Nat} (f : Formula n)
     {base : Nat} {exits : Fin 0 → Nat}
     (h : Installed (stageLoopBlock false) p base exits) :
@@ -8565,6 +9027,9 @@ theorem stageLoopBlock_unbounded_total {p : Program} {n : Nat} (f : Formula n)
         obtain ⟨t2, fin, e2, ho⟩ := ih (s + 1) bf' M1 hv' hlen' hinv'
         exact ⟨t1 + t2, fin, execComp e1 e2, ho⟩
 
+/-- Polynomial-in-`s_star` acceptance bound for `stageLoopBlock false`: if some pair
+`(e_wit, t_wit)` with `e_wit, t_wit ≤ s_star` satisfies `trialOk f e_wit t_wit = true`, the
+unbounded loop halts with `some true` within `(k_rem + 1) * stageCap + 2` steps. -/
 theorem stageLoopBlock_unbounded_target {p : Program} {n : Nat} (f : Formula n)
     {base : Nat} {exits : Fin 0 → Nat}
     (h : Installed (stageLoopBlock false) p base exits)
@@ -8645,6 +9110,10 @@ theorem stageLoopBlock_unbounded_target {p : Program} {n : Nat} (f : Formula n)
         calc t1 + t2 ≤ stageCap + ((k' + 1) * stageCap + 2) := Nat.add_le_add ht1' ht2
           _ = (k' + 1 + 1) * stageCap + 2 := step_mul_add stageCap (k' + 1) 2
 
+/-- Execution specification of the timeout stage loop (`stageLoopBlock true`) with
+cutoff `S_lim`: always halts within `(k_rem + 1) * stageCap + 2` steps, never falsely accepts
+(`b = true → Satisfiable f`), and is guaranteed to accept if any `e, t < S_lim` satisfies
+`trialOk f e t = true`. -/
 theorem stageLoopBlock_timeout_exec {p : Program} {n : Nat} (f : Formula n)
     {base : Nat} {exits : Fin 0 → Nat}
     (h : Installed (stageLoopBlock true) p base exits) (S_lim : Nat) :
@@ -8801,8 +9270,11 @@ theorem stageLoopBlock_timeout_exec {p : Program} {n : Nat} (f : Formula n)
 
 attribute [irreducible] stageBodyBlock stageLoopBlock
 
+/-- Irreducible wrapper around `copyLastField k_pre` with trailing `passJump 0`. -/
 def copyLastFieldIrred (k_pre : Nat) : Block 1 := (copyLastField k_pre).seq (passJump 0)
+/-- `copyLastFieldIrred k_pre` has strictly positive length. -/
 theorem copyLastFieldIrred_len_pos (k_pre : Nat) : 0 < (copyLastFieldIrred k_pre).len := by len_pos
+/-- Execution bound for `copyLastFieldIrred k_pre`. -/
 theorem copyLastFieldIrred_exec {p : Program} (ws : List Word) (w : Word) {k_pre : Nat}
     (hk : ws.length = k_pre) {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (copyLastFieldIrred k_pre) p base exits) (L : List Symbol) (M : Nat) :
@@ -8818,8 +9290,11 @@ theorem copyLastFieldIrred_exec {p : Program} (ws : List Word) (w : Word) {k_pre
   have e2 := passJump_exec i2 (L, none, encodeFields (ws ++ [w, w]) ++ blanks M')
   exact ⟨t + 1, M', Nat.add_le_add_right ht 1, execComp e1 e2⟩
 
+/-- Irreducible wrapper around `pushCopies d k_pre` with trailing `passJump 0`. -/
 def pushCopiesIrred (d k_pre : Nat) : Block 1 := (pushCopies d k_pre).seq (passJump 0)
+/-- `pushCopiesIrred d k_pre` has strictly positive length. -/
 theorem pushCopiesIrred_len_pos (d k_pre : Nat) : 0 < (pushCopiesIrred d k_pre).len := by len_pos
+/-- Execution bound for `pushCopiesIrred d k_pre`. -/
 theorem pushCopiesIrred_exec {p : Program} (d : Nat) (ws : List Word) (w : Word) {k_pre : Nat}
     (hk : ws.length = k_pre) {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (pushCopiesIrred d k_pre) p base exits) (L : List Symbol) (M : Nat) :
@@ -8835,10 +9310,14 @@ theorem pushCopiesIrred_exec {p : Program} (d : Nat) (ws : List Word) (w : Word)
   have e2 := passJump_exec i2 (L, none, encodeFields (ws ++ List.replicate (d + 1) w) ++ blanks M')
   exact ⟨t + 1, M', Nat.add_le_add_right ht 1, execComp e1 e2⟩
 
+/-- Irreducible wrapper around `wheelAppendConst d k_pre k_mid bs` with trailing
+`passJump 0`. -/
 def wheelAppendConstIrred (d k_pre k_mid : Nat) (bs : Word) : Block 1 :=
   (wheelAppendConst d k_pre k_mid bs).seq (passJump 0)
+/-- `wheelAppendConstIrred d k_pre k_mid bs` has strictly positive length. -/
 theorem wheelAppendConstIrred_len_pos (d k_pre k_mid : Nat) (bs : Word) :
     0 < (wheelAppendConstIrred d k_pre k_mid bs).len := by len_pos
+/-- Execution bound for `wheelAppendConstIrred d k_pre k_mid bs`. -/
 theorem wheelAppendConstIrred_exec {p : Program} (d U : Nat) (pre mid : List Word) (acc bs : Word)
     {k_pre k_mid : Nat} (hpre : pre.length = k_pre) (hmid : mid.length = k_mid)
     {base : Nat} {exits : Fin 1 → Nat}
@@ -8864,14 +9343,19 @@ theorem wheelAppendConstIrred_exec {p : Program} (d U : Nat) (pre mid : List Wor
 
 attribute [irreducible] copyLastFieldIrred pushCopiesIrred wheelAppendConstIrred
 
+/-- Deletes `m` consecutive wheel fields immediately preceding the rightmost field `w`
+(after `k_base` prefix fields) by repeatedly applying `dropFirstField`. -/
 def dropWheelsRight (k_base : Nat) : Nat → Block 1
   | 0 => passJump 0
   | m + 1 => (acrossFields1_irred (k_base + m) dropFirstField).seq (dropWheelsRight k_base m)
 
+/-- `dropWheelsRight k_base m` has strictly positive length. -/
 theorem dropWheelsRight_len_pos (k_base : Nat) : ∀ m, 0 < (dropWheelsRight k_base m).len
   | 0 => passJump_len_pos 0
   | m + 1 => by len_pos
 
+/-- Execution bound for `dropWheelsRight k_base m`: transforms
+`pre ++ replicate m u ++ [w]` into `pre ++ [w]`. -/
 theorem dropWheelsRight_exec {p : Program} (pre : List Word) (u w : Word) {k_base : Nat}
     (hpre : pre.length = k_base) :
     ∀ (m : Nat) {base : Nat} {exits : Fin 1 → Nat}
@@ -8933,9 +9417,13 @@ theorem dropWheelsRight_exec {p : Program} (pre : List Word) (u w : Word) {k_bas
 
 attribute [irreducible] dropWheelsRight
 
+/-- Constant factor bounding the step cost of `initTimeoutFields (some (c_bound, k_bound))`. -/
 def initTimeoutCost (c_bound k_bound : Nat) : Nat :=
   2000 * 2 ^ k_bound * (c_bound + k_bound + 1) ^ 2
 
+/-- Appends the stage-limit wheel `w_lim` and initial stage counter `[]` (`s = 0`)
+after `[xs, u_n, bf]`: for `none` pushes `[]`; for `some (c_bound, k_bound)` constructs
+`1^(c_bound * (|xs| + 1) ^ k_bound)` using nested wheels and drops the helper wheels. -/
 def initTimeoutFields : Option (Nat × Nat) → Block 1
   | none => (pushFieldIrred 3).seq (pushFieldIrred 4)
   | some (c_bound, 0) =>
@@ -8950,10 +9438,13 @@ def initTimeoutFields : Option (Nat × Nat) → Block 1
                 ((wheelAppendConstIrred (d + 1) 3 0 (List.replicate c_bound true)).seq
                   ((dropWheelsRight 3 (d + 1)).seq (pushFieldIrred 4)))))))
 
+/-- `initTimeoutFields optBound` has strictly positive length. -/
 theorem initTimeoutFields_len_pos (optBound : Option (Nat × Nat)) :
     0 < (initTimeoutFields optBound).len := by
   rcases optBound with _ | ⟨c_bound, _ | d⟩ <;> len_pos
 
+/-- Execution bound for `initTimeoutFields none`: appends `[ [], [] ]` within
+`40 * (xs.length + 5)` steps. -/
 theorem initTimeoutFields_none_exec {p : Program} (xs u_n bf : Word)
     (hun : u_n.length ≤ xs.length) (hbf : bf.length ≤ xs.length)
     {base : Nat} {exits : Fin 1 → Nat}
@@ -8971,6 +9462,9 @@ theorem initTimeoutFields_none_exec {p : Program} (xs u_n bf : Word)
   exact ⟨t1 + t2, M2, by omega,
     by simpa only [List.cons_append, List.nil_append] using execComp e1 e2⟩
 
+/-- Execution bound for `initTimeoutFields (some (c_bound, k_bound))`: constructs
+`w_lim = 1^(c_bound * (|xs| + 1) ^ k_bound)` and empty stage `[]` within
+`initTimeoutCost c_bound k_bound * (|xs| + 1) ^ (2 * k_bound + 4)` steps. -/
 theorem initTimeoutFields_some_exec {p : Program} (c_bound k_bound : Nat) (xs u_n bf : Word)
     (hun : u_n.length ≤ xs.length) (hbf : bf.length ≤ xs.length)
     {base : Nat} {exits : Fin 1 → Nat}
@@ -9241,6 +9735,8 @@ theorem initTimeoutFields_some_exec {p : Program} (c_bound k_bound : Nat) (xs u_
 
 attribute [irreducible] initTimeoutFields
 
+/-- 2-state streaming transducer copying the leading unary `true` run of `xs` up to the
+first `false` delimiter (state `0` = reading unary header, state `1` = delimiter seen). -/
 def headerStep (s : Fin 2) (b : Bool) : Fin 2 × Word :=
   if s.val = 0 then
     if b then (0, [true]) else (1, [])
@@ -9282,11 +9778,17 @@ private theorem foldl_headerStep_spec (xs : Word) :
             exact ⟨congrArg (List.cons true) h_ih.1,
               by simpa [List.replicate_succ, List.append_assoc] using h_ih.2⟩
 
+/-- Pushes an empty field after `xs` and streams `headerStep` over `xs`: exits `0` if
+`xs` contains no `false` delimiter (malformed), or exits `1` with `1^n` materialized as the
+second field when `parseUnary xs = some (n, body)`. -/
 def headerBlock : Block 2 :=
   (pushFieldIrred 1).seq (streamTransduceWord headerStep 0)
 
+/-- `headerBlock` has strictly positive length. -/
 theorem headerBlock_len_pos : 0 < headerBlock.len := by len_pos
 
+/-- Execution specification and quadratic step bound (`40 * (xs.length + 1) ^ 2`) for
+`headerBlock`. -/
 theorem headerBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed headerBlock p base exits) (xs : Word) (M : Nat) :
     match parseUnary xs with
@@ -9336,6 +9838,10 @@ theorem headerBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
 attribute [irreducible] headerBlock
 
 
+/-- Full search block for non-empty input words: extracts the arity `1^n` via
+`headerBlock`, initializes the all-ones assignment `bf = 1^n`, tests `bf` immediately via
+`verifyFormulaBlock 1` (rejecting malformed inputs or accepting if all-ones satisfies `f`),
+then runs `initTimeoutFields optBound` followed by `stageLoopBlock optBound.isSome`. -/
 def nonEmptySearchBlock (optBound : Option (Nat × Nat)) : Block 0 :=
   headerBlock.seq2
     (Block.haltBool false)
@@ -9345,11 +9851,15 @@ def nonEmptySearchBlock (optBound : Option (Nat × Nat)) : Block 0 :=
         ((initTimeoutFields optBound).seq (stageLoopBlock optBound.isSome))
         (Block.haltBool true)))
 
+/-- Top-level `Block 0` search machine parameterized by `optBound`: immediately rejects
+the empty input `[]`, and otherwise shifts left onto the leading blank delimiter and enters
+`nonEmptySearchBlock optBound`. -/
 def searchBlock (optBound : Option (Nat × Nat)) : Block 0 :=
   (Block.branch3 (0, 3) (1, 1) (1, 1)).seq2
     (Block.haltBool false)
     (nonEmptySearchBlock optBound)
 
+/-- `nonEmptySearchBlock optBound` has strictly positive length. -/
 theorem nonEmptySearchBlock_len_pos (optBound : Option (Nat × Nat)) :
     0 < (nonEmptySearchBlock optBound).len := by len_pos
 
@@ -9469,9 +9979,16 @@ private theorem searchBlock_lift_exec (optBound : Option (Nat × Nat)) :
         (by simpa [encodeFields, blanks] using PNP.BinaryTapeCongruence.padding b_ne [] ((b₀ :: tl).map some) none 0 1)
       exact ⟨fin', execComp s1 hex', (PNP.BinaryTapeCongruence.observation p hcfg).symm.trans ho_ne⟩
 
+/-- Concrete physical `BinaryMachine.Program` for unbounded verified universal SAT
+witness search (`(searchBlock none).toProgram`). -/
 def universalWitnessSearchProgram : Program := (searchBlock none).toProgram
+/-- Numerical machine code `Encodable.encode universalWitnessSearchProgram` in the
+standard `BinaryMachine` enumeration. -/
 def universalSearchCode : Nat := Encodable.encode universalWitnessSearchProgram
+/-- Concrete physical `BinaryMachine.Program` for verified SAT witness search with
+polynomial stage cutoff `c_bound * (|xs| + 1) ^ k_bound`. -/
 def timeoutSearchProgram (c_bound k_bound : Nat) : Program := (searchBlock (some (c_bound, k_bound))).toProgram
+/-- Numerical machine code `Encodable.encode (timeoutSearchProgram c_bound k_bound)`. -/
 def timeoutSearchCode (c_bound k_bound : Nat) : Nat := Encodable.encode (timeoutSearchProgram c_bound k_bound)
 attribute [irreducible] universalSearchCode timeoutSearchCode
 
@@ -9484,6 +10001,8 @@ private theorem evalCode_timeoutSearch_eq (c_bound k_bound : Nat) (xs : Word) (B
       BinaryMachine.evaluate (timeoutSearchProgram c_bound k_bound) xs B := by
   unfold timeoutSearchCode; exact evalCode_encode_eq_evaluate (timeoutSearchProgram c_bound k_bound) xs B
 
+/-- Unconditional total execution correctness of `universalWitnessSearchProgram`: on
+every word `xs`, the machine halts and outputs `some (satWord xs)`. -/
 theorem universalSearch_total_exec (xs : Word) :
     ∃ tf fin,
       Executes (step universalWitnessSearchProgram) (initial xs) tf fin ∧
@@ -9516,11 +10035,15 @@ theorem universalSearch_total_exec (xs : Word) :
       rw [hxs_enc, satWord_encodeFormula]
       exact ⟨1 + (t_fr + (t_in + t_lp)), fin, by rwa [← hxs_enc], ho⟩
 
+/-- Unconditional total correctness of `universalSearchCode`: for every word `xs`,
+there exists a finite step budget `t` with `evalCode universalSearchCode xs t = some (satWord xs)`. -/
 theorem universalSearch_total_correct (xs : Word) :
     ∃ t : Nat, BinaryMachine.evalCode universalSearchCode xs t = some (satWord xs) := by
   obtain ⟨t, fin, hex, ho⟩ := universalSearch_total_exec xs
   exact ⟨t, (evalCode_universalSearch_eq xs t).trans (evaluate_of_executes_halt le_rfl hex ho)⟩
 
+/-- Soundness at any fuel: whenever `evalCode universalSearchCode xs fuel = some b`,
+`b` must equal `satWord xs`. -/
 theorem universalSearch_sound {xs : Word} {fuel : Nat} {b : Bool}
     (h : BinaryMachine.evalCode universalSearchCode xs fuel = some b) :
     b = satWord xs := by
@@ -9528,10 +10051,14 @@ theorem universalSearch_sound {xs : Word} {fuel : Nat} {b : Bool}
   exact Option.some.inj ((evalCode_mono (Nat.le_max_left fuel t_tot) h).symm.trans
     (evalCode_mono (Nat.le_max_right fuel t_tot) htot))
 
+/-- `universalSearchCode` never accepts any word with `satWord xs = false` at any
+fuel bound. -/
 theorem universalSearch_no_false_accept {xs : Word} (hunsat : satWord xs = false) (fuel : Nat) :
     BinaryMachine.evalCode universalSearchCode xs fuel ≠ some true := fun hacc => by
   have hb := universalSearch_sound hacc; simp [hunsat] at hb
 
+/-- `universalSearchCode` never accepts the encoding of an unsatisfiable formula `f`
+at any fuel bound. -/
 theorem universalSearch_no_accept_unsat_formula {n : Nat} (f : Formula n)
     (hunsat : ¬ FiniteSearch.Satisfiable f) (fuel : Nat) :
     BinaryMachine.evalCode universalSearchCode (encodeFormula f) fuel ≠ some true := by
@@ -9540,6 +10067,9 @@ theorem universalSearch_no_accept_unsat_formula {n : Nat} (f : Formula n)
   · rfl
   · exact (hunsat ((FiniteSearch.sat_iff_satisfiable f).mp hs)).elim
 
+/-- Quantitative positive-instance acceptance bound: if any `(e, t₀)` satisfies
+`trialOk f e t₀ = true`, then `universalSearchCode` accepts `encodeFormula f` within
+`10 ^ 45 * (|encodeFormula f| + max e t₀ + 10) ^ 14` steps. -/
 theorem universalSearch_accepts_of_trialOk {n : Nat} (f : Formula n) {e t₀ : Nat}
     (hok : trialOk f e t₀ = true) :
     let xs := encodeFormula f
@@ -9586,6 +10116,8 @@ theorem universalSearch_accepts_of_trialOk {n : Nat} (f : Formula n) {e t₀ : N
     rw [evalCode_universalSearch_eq]
     exact evaluate_of_executes_halt htot_Q hex ho
 
+/-- Specialization of `universalSearch_accepts_of_trialOk` to a self-reduction
+witness `FiniteSearch.verifiedAt (simStream e) f t₀ = true`. -/
 theorem universalSearch_accepts_of_verified_simStream {n : Nat} (f : Formula n) {e t₀ : Nat}
     (hv : FiniteSearch.verifiedAt (simStream e) f t₀ = true) :
     let xs := encodeFormula f
@@ -9593,6 +10125,8 @@ theorem universalSearch_accepts_of_verified_simStream {n : Nat} (f : Formula n) 
       (10 ^ 45 * (xs.length + max e t₀ + 10) ^ 14) = some true :=
   universalSearch_accepts_of_trialOk f (by simp [trialOk, hv])
 
+/-- Specialization of `universalSearch_accepts_of_trialOk` to a bit-supplier program
+`e` that outputs a satisfying assignment `a` bit-by-bit within `t₀` steps per coordinate. -/
 theorem universalSearch_accepts_of_bitSupplier {n : Nat} (f : Formula n) {e t₀ : Nat}
     {a : Assignment n} (ha : f.eval a = true)
     (hbits : ∀ i : Fin n, BinaryMachine.evalCode e (unary i.val ++ encodeFormula f) t₀ = some (a i)) :
@@ -9603,6 +10137,8 @@ theorem universalSearch_accepts_of_bitSupplier {n : Nat} (f : Formula n) {e t₀
   have hbs_eq : (fun i : Fin n => bsNextBit e t₀ (encodeFormula f) i.val) = a := by funext i; simp [bsNextBit, hbits i]
   simp [trialOk, hbs_eq, ha]
 
+/-- Direct `Turing.TM0` transition-level corollary of `universalSearch_accepts_of_trialOk`
+exhibiting an actual halting `TM0` trace ending with `some true` under the head. -/
 theorem universalSearch_tm0_accepts_of_trialOk {n : Nat} (f : Formula n) {e t₀ : Nat}
     (hok : trialOk f e t₀ = true) :
     let xs := encodeFormula f
@@ -9616,9 +10152,17 @@ theorem universalSearch_tm0_accepts_of_trialOk {n : Nat} (f : Formula n) {e t₀
   rw [evalCode_universalSearch_eq] at hev
   exact evaluate_actual_transitions universalWitnessSearchProgram (encodeFormula f) _ hev
 
+/-- Leading constant `10 ^ 45 * (e + c + 12) ^ 14` for the positive-instance
+polynomial runtime bound of `universalSearchCode` induced by a `satCert` witness `(e, c, k)`. -/
 def universalPosConst (e c : Nat) : Nat := 10 ^ 45 * (e + c + 12) ^ 14
+/-- Polynomial degree `14 * max k 1` for the positive-instance runtime bound of
+`universalSearchCode` induced by a `satCert` witness of degree `k`. -/
 def universalPosDeg (k : Nat) : Nat := 14 * max k 1
 
+/-- External positive-instance polynomial runtime theorem: given a standard `Nat`
+`satCert` witness `(e, c, k)`, `universalSearchCode` accepts every satisfiable word `xs` within
+`universalPosConst e c * (xs.length + 1) ^ universalPosDeg k` steps (bounds positive instances
+only; does not bound rejection time on unsatisfiable inputs). -/
 theorem universalSearch_poly_positive_of_satCert {e c k : Nat}
     (hcert : satCert.Evalb (M := Nat) ![PNP.CodedClockedFamily.index e c k]) :
     ∀ xs : Word, satWord xs = true →
@@ -9648,12 +10192,19 @@ theorem universalSearch_poly_positive_of_satCert {e c k : Nat}
       _ = universalPosConst e c * N ^ universalPosDeg k := by
           rw [← Nat.pow_mul, Nat.mul_comm K₀ 14]; dsimp only [universalPosConst, universalPosDeg, K₀]; rw [← Nat.mul_assoc]
 
+/-- Leading polynomial constant for `timeoutSearchCode c_bound k_bound`. -/
 def timeoutPolyConst (c_bound k_bound : Nat) : Nat :=
   initTimeoutCost c_bound k_bound + 10 ^ 45 * (c_bound + 12) ^ 14
 
+/-- Polynomial degree `14 * max k_bound 1 + 2 * k_bound + 4` for
+`timeoutSearchCode c_bound k_bound`. -/
 def timeoutPolyDeg (k_bound : Nat) : Nat :=
   14 * max k_bound 1 + 2 * k_bound + 4
 
+/-- Master execution theorem for `timeoutSearchCode c_bound k_bound`: on every word
+`xs`, halts within `timeoutPolyConst c_bound k_bound * (|xs| + 1) ^ timeoutPolyDeg k_bound`
+steps with a Boolean `b` that is sound (`b = true → satWord xs = true`) and complete whenever
+some `(e, t)` below the cutoff `c_bound * (|xs| + 1) ^ k_bound` satisfies `trialOk f e t = true`. -/
 theorem timeoutSearch_master_spec (c_bound k_bound : Nat) (xs : Word) :
     let N := xs.length + 1
     let S_lim := c_bound * N ^ k_bound
@@ -9750,12 +10301,16 @@ theorem timeoutSearch_master_spec (c_bound k_bound : Nat) (xs : Word) :
           cases encodeFormula_injective (hxs_enc.symm.trans henc)
           exact hb_dom (fun _ hs => (Nat.not_lt_zero _ hs).elim) hdom⟩
 
+/-- Unconditional polynomial-time halting of `timeoutSearchCode c_bound k_bound` on
+every word `xs`. -/
 theorem timeoutSearch_halts_poly (c_bound k_bound : Nat) (xs : Word) :
     ∃ b : Bool,
       BinaryMachine.evalCode (timeoutSearchCode c_bound k_bound) xs
         (timeoutPolyConst c_bound k_bound * (xs.length + 1) ^ timeoutPolyDeg k_bound) = some b := by
   obtain ⟨b, hev, _, _⟩ := timeoutSearch_master_spec c_bound k_bound xs; exact ⟨b, hev⟩
 
+/-- Soundness of `timeoutSearchCode c_bound k_bound`: accepting at any fuel implies
+`satWord xs = true`. -/
 theorem timeoutSearch_sound {c_bound k_bound : Nat} {xs : Word} {fuel : Nat}
     (h : BinaryMachine.evalCode (timeoutSearchCode c_bound k_bound) xs fuel = some true) :
     satWord xs = true := by
@@ -9764,6 +10319,9 @@ theorem timeoutSearch_sound {c_bound k_bound : Nat} {xs : Word} {fuel : Nat}
   exact hb_sat (Option.some.inj ((evalCode_mono (Nat.le_max_right fuel B) hev).symm.trans
     (evalCode_mono (Nat.le_max_left fuel B) h)))
 
+/-- Total correctness of `timeoutSearchCode c_bound k_bound` on both positive and
+negative instances whenever `(c_bound, k_bound)` strictly dominates a valid `satCert` witness
+`(e, c, k)` at every input length. -/
 theorem timeoutSearch_total_correct_of_dominates {e c k c_bound k_bound : Nat}
     (hcert : satCert.Evalb (M := Nat) ![PNP.CodedClockedFamily.index e c k])
     (hdom : ∀ m : Nat, max e (c * (m + 1) ^ k) < c_bound * (m + 1) ^ k_bound) :
@@ -9789,6 +10347,8 @@ theorem timeoutSearch_total_correct_of_dominates {e c k c_bound k_bound : Nat}
       exact hb_dom f hxs_enc ⟨e, Nat.lt_of_le_of_lt (Nat.le_max_left ..) hd,
         t₀, Nat.lt_of_le_of_lt (Nat.le_max_right ..) hd, by simp [trialOk, hv]⟩
 
+/-- Packages `timeoutSearch_total_correct_of_dominates` as a `Nat` witness to
+`satCert` at `CodedClockedFamily.index (timeoutSearchCode c_bound k_bound) ...`. -/
 theorem timeoutSearch_satCert_of_dominates {e c k c_bound k_bound : Nat}
     (hcert : satCert.Evalb (M := Nat) ![PNP.CodedClockedFamily.index e c k])
     (hdom : ∀ m : Nat, max e (c * (m + 1) ^ k) < c_bound * (m + 1) ^ k_bound) :
@@ -9797,6 +10357,8 @@ theorem timeoutSearch_satCert_of_dominates {e c k c_bound k_bound : Nat}
           (timeoutPolyConst c_bound k_bound) (timeoutPolyDeg k_bound)] :=
   (satCert_pack_nat_iff _ _ _).mpr (timeoutSearch_total_correct_of_dominates hcert hdom)
 
+/-- Explicit dominating cutoff `(e + c + 1, k)`: any `satCert` witness `(e, c, k)`
+yields a `satCert` witness for `timeoutSearchCode (e + c + 1) k`. -/
 theorem timeoutSearch_justified_of_satCert {e c k : Nat}
     (hcert : satCert.Evalb (M := Nat) ![PNP.CodedClockedFamily.index e c k]) :
     satCert.Evalb (M := Nat)
@@ -9808,6 +10370,8 @@ theorem timeoutSearch_justified_of_satCert {e c k : Nat}
   have hring : (e + c + 1) * (m + 1) ^ k = e * (m + 1) ^ k + c * (m + 1) ^ k + (m + 1) ^ k := by simp only [Nat.add_mul, Nat.one_mul]
   omega
 
+/-- `satExists` holds in `Nat` if and only if some `timeoutSearchCode c_bound k_bound`
+satisfies `satCert` in `Nat` with some polynomial clock `(C, K)`. -/
 theorem satExists_nat_iff_exists_timeoutSearch_satCert :
     satExists.Evalb (M := Nat) ![] ↔
       ∃ c_bound k_bound C K : Nat,
@@ -9817,6 +10381,8 @@ theorem satExists_nat_iff_exists_timeoutSearch_satCert :
   exact ⟨fun ⟨e, c, k, h⟩ => ⟨e + c + 1, k, _, _, timeoutSearch_justified_of_satCert ((satCert_pack_nat_iff e c k).mpr h)⟩,
     fun ⟨cb, kb, C, K, hcert⟩ => ⟨timeoutSearchCode cb kb, C, K, (satCert_pack_nat_iff _ _ _).mp hcert⟩⟩
 
+/-- `InP satWord` holds if and only if some member of the `timeoutSearchCode` family
+satisfies `satCert` in `Nat`. -/
 theorem inP_satWord_iff_exists_timeoutSearch_satCert :
     InP satWord ↔
       ∃ c_bound k_bound C K : Nat,
@@ -9830,19 +10396,29 @@ open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open scoped FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open PNP.StandardRoot PNP.LJPropositional PNP.BoundedTranslation
 
+/-- `Peano`-provable unconditional correctness of the fixed program
+`universalSearchCode` (`Peano ⊢ satCorrect/[↑universalSearchCode]`). -/
 def UniversalSearchCorrectPA : Prop :=
   Peano ⊢ satCorrect/[(↑universalSearchCode : ClosedTerm ℒₒᵣ)]
 
+/-- `Peano`-provable conditional polynomial-time halting of `universalSearchCode`
+assuming `satExists` (`Peano ⊢ satExists 🡒 satPolytime/[↑universalSearchCode]`). -/
 def UniversalSearchConditionalPolyPA : Prop :=
   Peano ⊢ (satExists 🡒 satPolytime/[(↑universalSearchCode : ClosedTerm ℒₒᵣ)])
 
+/-- `Peano`-provable conditional `satPsi` certificate for `universalSearchCode`
+assuming `satExists` (`Peano ⊢ satExists 🡒 satPsi/[↑universalSearchCode]`). -/
 def UniversalSearchConditionalPsiPA : Prop :=
   Peano ⊢ (satExists 🡒 satPsi/[(↑universalSearchCode : ClosedTerm ℒₒᵣ)])
 
+/-- Witnessing `UniversalSearchCorrectPA` and `UniversalSearchConditionalPolyPA`
+discharges `PNP.SATQuestions.OrdinaryQ4` with `U := universalSearchCode`. -/
 theorem ordinaryQ4_of_universalSearch_pa
     (hcorr : UniversalSearchCorrectPA) (hpoly : UniversalSearchConditionalPolyPA) :
     OrdinaryQ4 := ⟨universalSearchCode, hcorr, hpoly⟩
 
+/-- Given `UniversalSearchCorrectPA`, `UniversalSearchConditionalPolyPA` is equivalent
+to `UniversalSearchConditionalPsiPA` (by `pa_correct_and_polytime_iff_satPsi`). -/
 theorem universalSearch_pa_poly_iff_psi (hcorr : UniversalSearchCorrectPA) :
     UniversalSearchConditionalPolyPA ↔ UniversalSearchConditionalPsiPA := by
   unfold UniversalSearchCorrectPA at hcorr
@@ -9858,6 +10434,9 @@ theorem universalSearch_pa_poly_iff_psi (hcorr : UniversalSearchCorrectPA) :
       (Entailment.CK_of_C_of_C (Entailment.implyK ⨀ hcorr) hpoly) (Entailment.C_of_E_mp heq),
     fun hpsi => Entailment.C_trans hpsi (Entailment.C_trans (Entailment.C_of_E_mpr heq) Entailment.and₂)⟩
 
+/-- Combining `UniversalSearchCorrectPA`, `UniversalSearchConditionalPolyPA`, and
+`Peano ⊢ satExists` yields both `Peano ⊢ satPsi/[↑universalSearchCode]` and
+`StandardRoot.Heyting ⊢ ∼∼(intuitionisticReading (satPsi/[↑universalSearchCode]))`. -/
 theorem universalSearch_pa_and_pa_exists_imp_heyting_doubleNeg
     (hcorr : UniversalSearchCorrectPA) (hpoly : UniversalSearchConditionalPolyPA)
     (hpa : Peano ⊢ satExists) :
@@ -9867,6 +10446,9 @@ theorem universalSearch_pa_and_pa_exists_imp_heyting_doubleNeg
   have hpsi := Entailment.mdp ((universalSearch_pa_poly_iff_psi hcorr).mp hpoly) hpa
   exact ⟨hpsi, (pa_satPsi_instance_iff_heyting_doubleNeg universalSearchCode).mp hpsi⟩
 
+/-- If `Peano` proves `satCert` for any specific `timeoutSearchCode c_bound k_bound`
+with its polynomial clock, then all four questions `OrdinaryQ1`–`OrdinaryQ4` of
+`PNP.SATQuestions` follow. -/
 theorem timeoutSearch_pa_cert_imp_all_ordinaryQuestions (c_bound k_bound : Nat)
     (hw : Peano ⊢
       satCert/[(↑(PNP.CodedClockedFamily.index (timeoutSearchCode c_bound k_bound)

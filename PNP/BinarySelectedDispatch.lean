@@ -4,35 +4,55 @@ import PNP.DispatchTableMetadata
 import PNP.DispatchCostBounds
 import PNP.DispatchSemantics
 
-/-! Complete counted execution of the supplied selected-instruction dispatcher.
-Its input is a prepared unary packet with a cell equal to the target head symbol.
-Target actions, fuel consumption and preparation are separate caller operations. -/
+/-!
+# Selected-Instruction Dispatcher Execution
+
+Establishes complete counted execution of the 2,610-state selected-instruction
+dispatcher (`PNP.SelectedDispatchCandidate.programWithExits`) on every prepared
+unary packet with scratch capacity `C ≥ 3 * e + 2`.
+
+## Scope and modeling boundaries
+- Given an encoded program `e`, current state index `q`, and target head symbol
+  `s`, the dispatcher looks up the `(q, s)` entry, classifies its opcode (`0`,
+  `1..5`, or invalid/missing), verifies successor-row existence for active
+  opcodes, cleans its scratch region while preserving the packet footprint
+  (`footprint`), and routes control to the matching caller exit port
+  (`dispatches`).
+- Target tape actions, fuel consumption, and initial packet preparation are
+  separate caller operations; caller exit rows are reached but not executed.
+- Every transition—including all inter-block linking jumps—is counted in
+  `PNP.DispatchCost.cost e q s` and bounded by `256 * (e + q + 4)^4`
+  (`intended_execution`, `bounded_runtime`).
+-/
 namespace PNP.BinarySelectedDispatch
 open PNP.BinaryMachine PNP.ClockedSearch PNP.SelectedDispatchCandidate
 open PNP.BinarySelectedDispatchLayout
 set_option maxHeartbeats 8000000
 
-/-- The candidate's initial packet is the zero-payload fixed-width packet. -/
+/-- Rewrites `SelectedDispatchCandidate.initial` into the fixed-width `atSymbol`
+layout with total budget `C + q`. -/
 theorem initial_layout (e q C : Nat) (s : Symbol) (l R : List Symbol) :
     PNP.SelectedDispatchCandidate.initial e q C s l R=
       atSymbol 0 e q (C+q) s l R := by
   simp [PNP.SelectedDispatchCandidate.initial,atSymbol]
 
-/-- The advertised final packet is the cleaned fixed-width packet. -/
+/-- Identifies `SelectedDispatchCandidate.final` with the cleaned fixed-width
+`atSymbol` layout at the exit address determined by `result e q s`. -/
 theorem final_layout (exits : Fin 8 → Row) (e q C : Nat) (s : Symbol)
     (l R : List Symbol) :
     final exits e q C s l R=
       atSymbol (address (blocks exits) (exitName (result e q s).1))
         e (result e q s).2 (C+q) s l R := rfl
 
-/-- The tape representation explicitly records every occupied and reserved cell. -/
+/-- Exact length of the right-of-head packet store `store e I C R`: accounts
+explicitly for every unary cell, delimiter, and reserved scratch cell. -/
 theorem store_length (e I C : Nat) (R : List Symbol) :
     (store e I C R).length=e+I+C+6+R.length := by
   simp [store]
   omega
 
-/-- The final packet preserves the initial represented footprint, even when the
-returned successor is wider than the original current-label field. -/
+/-- The cleaned final packet preserves the exact represented right-tape length
+of the initial packet, even when the returned successor state is wider than `q`. -/
 theorem footprint (exits : Fin 8 → Row) (e q C : Nat) (s : Symbol)
     (l R : List Symbol) (hC : 3*e+2≤C) :
     (final exits e q C s l R).2.2.2.length=
@@ -48,9 +68,10 @@ open PNP.BinarySelectedDispatchBlocks (addr)
 open PNP.BinaryCounter (executes_trans)
 open PNP.SelectedListDecoder (select)
 
-/-- Exact execution of the literal 2,610-state table on every prepared packet.
-All linking transitions are charged. The arbitrary caller exit rows are reached
-but not executed. No bound on the initial externally supplied label is assumed. -/
+/-- Exact execution of the literal 2,610-state dispatcher table on every
+prepared packet (`3 * e + 2 ≤ C`), with no upper bound assumed on `q`. All
+linking transitions are charged, and arbitrary caller exit rows `exits` are
+reached without being executed. -/
 theorem dispatches (exits : Fin 8 → Row) (e q C : Nat) (s : Symbol)
     (l R : List Symbol) (hC : 3*e+2≤C) :
     Executes (step (programWithExits exits))
@@ -142,13 +163,16 @@ theorem dispatches (exits : Fin 8 → Row) (e q C : Nat) (s : Symbol)
             PNP.DispatchCost.cleanup,PNP.DispatchCost.inner,PNP.DispatchCost.firstClear,
             final_layout,hresult,Prod.fst,Prod.snd,exitName,ite_true,addr,Nat.add_assoc,a,d,o] using h
 
-/-- The response's originally unproved contract is discharged for its actual table. -/
+/-- Discharges `SelectedDispatchCandidate.IntendedExecution` for the literal
+dispatcher table using `dispatches` and the quartic bound
+`PNP.DispatchCostBounds.quartic_bound`. -/
 theorem intended_execution : IntendedExecution := by
   intro exits e q C s l R hC
   exact ⟨PNP.DispatchCost.cost e q s,PNP.DispatchCostBounds.quartic_bound e q s,
     dispatches exits e q C s l R hC⟩
 
-/-- Every counted dispatch transition is a real three-symbol TM0 move or write. -/
+/-- Every counted dispatch transition executes in Mathlib's ordinary
+three-symbol `Turing.TM0` semantics. -/
 theorem actual_moves (exits : Fin 8 → Row) (e q C : Nat) (s : Symbol)
     (l R : List Symbol) (hC : 3*e+2≤C) :
     Executes (Turing.TM0.step (machine (programWithExits exits)))
@@ -156,9 +180,12 @@ theorem actual_moves (exits : Fin 8 → Row) (e q C : Nat) (s : Symbol)
       (PNP.DispatchCost.cost e q s) (toConfig (final exits e q C s l R)) :=
   executes_toTM0 _ (dispatches exits e q C s l R hC)
 
+/-- Decoding `SelectedDispatchCandidate.code` recovers the standalone
+dispatcher `program` identically. -/
 @[simp] theorem decode_dispatch_code : decodeProgram code=program := by simp [code]
 
-/-- The dispatcher is an actual member of the unchanged numerical program enumeration. -/
+/-- The decoded standalone dispatcher executes in `PNP.DispatchCost.cost e q s`
+Mathlib `Turing.TM0` moves under the unchanged numerical program enumeration. -/
 theorem code_actual_moves (e q C : Nat) (s : Symbol) (l R : List Symbol)
     (hC : 3*e+2≤C) :
     Executes (Turing.TM0.step (machine (decodeProgram code)))
@@ -167,7 +194,8 @@ theorem code_actual_moves (e q C : Nat) (s : Symbol) (l R : List Symbol)
   simpa only [decode_dispatch_code,program] using actual_moves (fun _ => []) e q C s l R hC
 
 
-/-- Empty standalone exits stop execution, whatever symbol the restored head holds. -/
+/-- Empty standalone exit rows halt execution on arrival regardless of which
+symbol `s` the restored head currently holds. -/
 @[simp] theorem final_halts (e q C : Nat) (s : Symbol) (l R : List Symbol) :
     step program (final (fun _ => []) e q C s l R)=none := by
   have hl := PNP.DispatchTableMetadata.standalone_exit_lookup
@@ -176,7 +204,8 @@ theorem code_actual_moves (e q C : Nat) (s : Symbol) (l R : List Symbol)
   rw [hl]
   rfl
 
-/-- Dispatch tags are control exits, not standalone Boolean machine answers. -/
+/-- Dispatch exit ports signal control tags rather than standalone Boolean
+machine answers, so `haltOutput` is `none` for the standalone dispatcher. -/
 @[simp] theorem final_output (e q C : Nat) (s : Symbol) (l R : List Symbol) :
     haltOutput program (final (fun _ => []) e q C s l R)=none := by
   have hl := PNP.DispatchTableMetadata.standalone_exit_lookup
@@ -185,8 +214,9 @@ theorem code_actual_moves (e q C : Nat) (s : Symbol) (l R : List Symbol)
   rw [hl]
   rfl
 
-/-- The physical bounded runner reports exactly the proved branch count and
-cleaned packet for every sufficient external budget. -/
+/-- Any `boundedRun` of the standalone dispatcher with fuel at least
+`PNP.DispatchCost.cost e q s` halts at the cleaned final packet with exact step
+count `PNP.DispatchCost.cost e q s`. -/
 theorem exact_runtime (e q C fuel : Nat) (s : Symbol) (l R : List Symbol)
     (hC : 3*e+2≤C) (hf : PNP.DispatchCost.cost e q s≤fuel) :
     boundedRun program fuel (PNP.SelectedDispatchCandidate.initial e q C s l R)=
@@ -195,7 +225,8 @@ theorem exact_runtime (e q C fuel : Nat) (s : Symbol) (l R : List Symbol)
   exact run_of_executes_to_halt _ (dispatches (fun _=>[]) e q C s l R hC)
     (final_halts e q C s l R) fuel hf
 
-/-- The proposed quartic budget suffices for the actual standalone program. -/
+/-- The explicit quartic budget `256 * (e + q + 4)^4` suffices for the
+standalone dispatcher on every prepared packet. -/
 theorem bounded_runtime (e q C : Nat) (s : Symbol) (l R : List Symbol)
     (hC : 3*e+2≤C) :
     boundedRun program (256*(e+q+4)^4) (PNP.SelectedDispatchCandidate.initial e q C s l R)=

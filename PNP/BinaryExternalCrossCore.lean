@@ -1,16 +1,37 @@
 import PNP.BinaryMovingPacketFuelCore
 
-/-! Physical scans across a nonempty list of blank-delimited Boolean fields. -/
+/-!
+# Generic Multi-Field Tape Scans (`PNP.BinaryExternalCrossCore`)
+
+This module proves generic rightward (`scan_fields_right`) and leftward
+(`scan_fields_left`) execution lemmas for any `BinaryMachine.Program` whose
+states `qs 0, ..., qs (ws.length - 1)` scan across a nonempty chain of
+blank-delimited Boolean words (`fieldChain ws`) and transfer to `out` on the
+final delimiter `none`, in exact physical step count `total ws + ws.length`.
+-/
 namespace PNP.BinaryExternalCrossCore
 open PNP.BinaryMachine PNP.ClockedSearch PNP.BinaryMovingPacketFuelCore
 open PNP.BinaryUnaryRecord (cursor)
 open PNP.BinaryCounter (executes_trans)
 
+/-- Serializes a list of Boolean words `ws` as a contiguous tape region where
+each word is encoded via `List.map some` and terminated by a single blank
+`none`. -/
 def fieldChain (ws : List Word) : List Symbol := ws.flatMap (fun w => w.map some ++ [none])
+
+/-- Reversed tape half accumulated behind the head after scanning across
+`fieldChain ws` starting from frame `frame` (with the delimiter between each
+word pushed onto the stack). -/
 def passed (ws : List Word) (frame : List Symbol) : List Symbol :=
   ws.foldl (fun acc w => (w.map some).reverse ++ none::acc) frame
+
+/-- Total number of Boolean cells across all words in `ws`. -/
 def total (ws : List Word) : Nat := (ws.map List.length).sum
 
+/-- Generic rightward scan across a nonempty chain of blank-delimited words
+`ws`: each state `qs i` moves right over Boolean symbols, steps onto the next
+field on internal blanks, and writes blank (`3`) into `out` on the final blank,
+taking `total ws + ws.length` transitions. -/
  theorem scan_fields_right (p : Program) (qs : Nat → Nat) (out : Nat)
     (ws : List Word) (L R : List Symbol) (hne : ws≠[])
     (hq : ∀ i<ws.length,qs i<p.length) (ho : out<p.length)
@@ -47,6 +68,9 @@ def total (ws : List Word) : Nat := (ws.map List.length).sum
       have h := executes_trans hs (Executes.next ht hi)
       simpa [fieldChain,passed,total,Nat.add_assoc,Nat.add_left_comm,Nat.add_comm] using h
 
+/-- Generic leftward scan across a nonempty chain of blank-delimited words `ws`
+on the left tape: symmetric to `scan_fields_right`, taking exact cost
+`total ws + ws.length`. -/
  theorem scan_fields_left (p : Program) (qs : Nat → Nat) (out : Nat)
     (ws : List Word) (L R : List Symbol) (hne : ws≠[])
     (hq : ∀ i<ws.length,qs i<p.length) (ho : out<p.length)

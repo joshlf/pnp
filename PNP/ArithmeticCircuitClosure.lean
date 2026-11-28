@@ -4,10 +4,54 @@ import PNP.ArithmeticSquareExecution
 import PNP.OracleOneQueryApplication
 import PNP.OneQueryTableFacts
 
-/-! Internalized oracle-circuit parser/evaluator, dyadic bitset closure oracle `B*`
-(`bstarVal1` / `bstarDef`), reserved-prefix finite extensions (`finiteBstarVal`),
-packet equation, fresh-block test-circuit characterization, and uniform
-`Peano` linear-clock execution of `OneQueryCandidate.program e 0 0`. -/
+/-!
+# Arithmetized Oracle-Circuit Closure (`B*`) and Uniform One-Query Solver (`PNP.ArithmeticCircuitClosure`)
+
+This module internalizes oracle-circuit parsing/evaluation, the dyadic bitset
+circuit-closure oracle `B*` and its finite extensions, the fresh-block test
+circuit, and the uniform linear-clock execution of `OneQueryCandidate.program e 0 0`
+inside `𝗜𝚺₁` and `Peano`:
+
+1. **Word, Unary, Packet, and Bitset Codecs (`WordAndPacketCodec`, `WordAndPacketNat`):**
+   Provides `𝚺ᴬ₁`-definable binary-word concatenation (`concatWord`), bit
+   prepending (`prependBit`), slicing (`sliceWord`), unary encoding/parsing
+   (`appendUnary`, `parseUnaryAt`), self-delimiting bounded-acceptance packets
+   `0 · 1^e 0 · 1^{|x|} 0 · x · 1^s 0` (`encodePacketHFS`, `parsePacketHFS`),
+   and dyadic bitset conversion (`bitsHFS`, `ofBitsHFS`), with `Nat`
+   correspondence.
+2. **Internalized Oracle Circuits & Fresh-Block Test Circuits (`OracleCircuitInternal`,
+   `OracleCircuitTierB`, `OracleCircuitNat`):**
+   Defines packed gates (`packGate`), well-formedness (`GateValidHFS`,
+   `WellFormedHFS`), canonical round-trip circuit parsing/encoding
+   (`parseCircuitHFS`, `encodeCircuitHFS`), parametric `𝚺ᴬ₁` gate evaluation
+   and satisfiability (`evaluateCircuitVal`, `satBoolVal`), trace-based
+   satisfiability `satFormula O` for an *arbitrary* first-order oracle formula
+   `O` in `Peano` (with oracle transport `pa_sat_transport`,
+   `pa_sat_transport_short`, and agreement `pa_sat_agrees_defined`), and the
+   quadratic-size fresh-block test circuit `testCircuitHFS n` querying `1 · z`
+   (`satBoolVal_testCircuitHFS`, `pa_testCircuit_sat`).
+3. **Dyadic Bitset Closure Oracle `B*` (`BStarInternal`, `BStarTierB`, `BStarNat`):**
+   Constructs `bstarBitsHFS` by rank-ordered primitive recursion, defines
+   `bstarVal1` / `bstarDef` and reserved-prefix finite extensions
+   `finiteBstarVal` / `finiteBstarDef` (for tables satisfying `ReservedTable`),
+   proves the packet fixed-point equations (`bstarVal1_packet`,
+   `finiteBstarVal_packet`, `pa_bstar_packet`, `pa_finiteBstar_packet`) and
+   vanishing on `1`-prefixed words (`pa_bstar_prefix_one`), and establishes
+   `Nat` correspondence and `𝚺ᴬ₁` absoluteness.
+4. **Uniform One-Query Compiler & Linear-Clock Execution (`OneQueryCompiler`,
+   `OneQueryCompilerNat`, `UniformOneQuerySolver`, `OneQuerySolverTierB`):**
+   Internalizes `OneQueryCandidate.program e 0 0` as `compileOneQuery e`
+   (`2 * e + 22` states), proves exact symbolic execution in `𝗜𝚺₁` within
+   `3 * e + 11 * wlen x + 20 ≤ (3 * e + 31) * (wlen x + 1)` steps emitting the
+   singleton query transcript `[encodePacketHFS e x 0]`
+   (`execOracle_compileOneQuery_spec`), and derives the `Peano`-provable
+   uniform linear-clock solvers (`pa_one_query_solver`,
+   `pa_finiteBstar_uniform_solver`, `pa_reserved_table_solves_oracle`).
+
+**Scope boundary.** This module provides the arithmetized oracle-circuit
+closure and uniform one-query solver primitives; finite diagonalization
+schedules and oracle-separation consistency switches are built downstream.
+-/
 set_option maxHeartbeats 800000
 set_option linter.unusedSimpArgs false
 set_option linter.unnecessarySimpa false
@@ -23,6 +67,8 @@ local elab "oring" : tactic => do
   let t1 ← `(tactic| ring1); let t2 ← `(tactic| ring)
   Lean.Meta.withConfig ({ · with zetaDelta := false }) (Lean.Elab.Tactic.evalTactic t1) <|> Lean.Elab.Tactic.evalTactic t2
 
+-- Internal metaprogramming helpers (`fast_hp`, `unfold_ex_fwd/bwd`, `intro_ex_eqs`)
+-- used to discharge `𝚺ᴬ₁`/`𝚷ᴬ₁` definability side-conditions and existential normal forms.
 section FastMeta
 open Lean Meta Elab Tactic
 private def applyPriv (nm : String) : TacticM Unit := do
@@ -125,6 +171,7 @@ local elab "unfold_ex_fwd" : tactic => unfoldEx false
 local elab "unfold_ex_bwd" : tactic => unfoldEx true
 local elab "intro_ex_eqs" : tactic => introExEqs
 
+-- Private arithmetic, branching, and definability combinators shared across sections.
 section CoreHelpers
 set_option linter.unusedSectionVars false
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
@@ -275,52 +322,67 @@ local macro "eval_sigma" : tactic =>
     LogicalConnective.Prop.and_eq, LogicalConnective.Prop.or_eq, LogicalConnective.Prop.neg_eq,
     Bounding.HierarchySymbol.Defined.iff])
 
+/-! ## Binary Word, Unary, Packet, and Dyadic Bitset Codecs in `𝗜𝚺₁` -/
+
 section WordAndPacketCodec
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- Primitive-recursion blueprint that appends the first `k` entries of sequence `v` onto `u`. -/
 def concatSeqBlueprint : PR.Blueprint 2 where
   zero := .mkSigma “z u v. z = u”
   succ := .mkSigma “w z i u v. ∃ a, !znthDef a v i ∧ !seqConsDef w z a”
 
+/-- Model-level `PR.Construction` realizing `concatSeqBlueprint` in any `𝗜𝚺₁` model `V`. -/
 noncomputable def concatSeqConstruction : PR.Construction V concatSeqBlueprint where
   zero := fun p => p 0
   succ := fun p i z => z ⁀' znth (p 1) i
   zero_defined := .mk fun _ => by simp [concatSeqBlueprint]
   succ_defined := .mk fun _ => by simp [concatSeqBlueprint]
 
+/-- Appends the first `k` entries of HFS sequence `v` to HFS sequence `u`. -/
 noncomputable def concatSeqIter (u v k : V) : V := concatSeqConstruction.result ![u, v] k
+/-- `𝚺ᴬ₁` graph formula defining `(k, u, v) ↦ concatSeqIter u v k`. -/
 def concatSeqIterDef : 𝚺ᴬ₁.Semisentence 4 := concatSeqBlueprint.resultDef
 instance concatSeqIter_defined : 𝚺ᴬ₁-Function₃[V] (fun k u v => concatSeqIter u v k) via concatSeqIterDef :=
   .mk fun _ => by simp [concatSeqIterDef, concatSeqConstruction.result_defined_iff]; rfl
+/-- `𝚺ᴬ₁` graph formula defining `concatSeqIter` in argument order `(u, v, k)`. -/
 def concatSeqIterOrderedDef : 𝚺ᴬ₁.Semisentence 4 := concatSeqIterDef.rew (Rew.subst ![#0, #3, #1, #2])
 instance concatSeqIter_ordered_defined : 𝚺ᴬ₁-Function₃[V] concatSeqIter via concatSeqIterOrderedDef :=
   .mk fun _ => by simp [concatSeqIterOrderedDef]
 instance concatSeqIter_definable : 𝚺ᴬ₁-Function₃[V] concatSeqIter := concatSeqIter_ordered_defined.to_definable
 
+/-- Appending zero entries leaves `u` unchanged. -/
 @[simp] theorem concatSeqIter_zero (u v : V) : concatSeqIter u v 0 = u := by simp [concatSeqIter, concatSeqConstruction]
+/-- Recursive step of `concatSeqIter`: appends entry `k` of `v` onto the `(k)`-step prefix. -/
 @[simp] theorem concatSeqIter_succ (u v k : V) :
     concatSeqIter u v (k + 1) = concatSeqIter u v k ⁀' znth v k := by simp [concatSeqIter, concatSeqConstruction]
 
+/-- Concatenates the normalized binary words `norm u` and `norm v` in `𝗜𝚺₁`. -/
 noncomputable def concatWord (u v : V) : V :=
   concatSeqIter (norm u) (norm v) (wlen v)
 
+/-- `𝚺ᴬ₁` graph formula defining `concatWord`. -/
 def concatWordDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “w u v. ∃ nu nv lv, !normDef nu u ∧ !normDef nv v ∧ !WordNormalization.lengthDef lv v ∧ !concatSeqIterDef w lv nu nv”
+/-- Evaluation correctness of `concatWordDef`. -/
 @[simp] theorem concatWordDef_eval (w u v : V) :
     concatWordDef.val.Evalb ![w, u, v] ↔ w = concatWord u v := by simp [concatWordDef, concatWord]
 instance concatWord_defined : 𝚺ᴬ₁-Function₂[V] concatWord via concatWordDef := def2 concatWordDef_eval
 instance concatWord_definable : 𝚺ᴬ₁-Function₂[V] concatWord := concatWord_defined.to_definable
 
+/-- Iterated sequence concatenation preserves the `Seq` invariant. -/
 theorem concatSeqIter_seq {u : V} (hu : Seq u) (v k : V) : Seq (concatSeqIter u v k) := by
   sig1_ind k
   case zero => simpa using hu
   case succ k ih => simpa using ih.seqCons _
 
+/-- Appending `k` entries to a sequence `u` yields length `lh u + k`. -/
 theorem concatSeqIter_lh {u : V} (hu : Seq u) (v k : V) : lh (concatSeqIter u v k) = lh u + k := by
   sig1_ind k
   case zero => simp
   case succ k ih => simp [concatSeqIter_seq hu v k, ih, add_assoc]
 
+/-- Appending the first `k ≤ lh v` entries of a binary word `v` onto a word `u` produces a word. -/
 theorem concatSeqIter_word {u v : V} (hu : Word u) (hv : Word v) :
     ∀ k, k ≤ lh v → Word (concatSeqIter u v k) := by
   pi1_intro k
@@ -329,6 +391,7 @@ theorem concatSeqIter_word {u v : V} (hu : Word u) (hv : Word v) :
     intro hk; have hlt := lt_s hk
     simpa using (ih (le_of_lt hlt)).append (hv.2 k hlt)
 
+/-- Entries at indices `i < lh u` in `concatSeqIter u v k` agree with `u`. -/
 theorem concatSeqIter_znth_left {u : V} (hu : Seq u) (v : V) :
     ∀ k i, i < lh u → znth (concatSeqIter u v k) i = znth u i := by
   pi1_intro k
@@ -339,6 +402,7 @@ theorem concatSeqIter_znth_left {u : V} (hu : Seq u) (v : V) :
     rw [concatSeqIter_succ, znth_append_old hs (by rw [concatSeqIter_lh hu]; exact lt_of_lt_of_le hi le_self_add)]
     exact ih i hi
 
+/-- Entries at indices `lh u + j` (`j < k`) in `concatSeqIter u v k` agree with `znth v j`. -/
 theorem concatSeqIter_znth_right {u : V} (hu : Seq u) (v : V) :
     ∀ k j, j < k → znth (concatSeqIter u v k) (lh u + j) = znth v j := by
   pi1_intro k
@@ -352,36 +416,46 @@ theorem concatSeqIter_znth_right {u : V} (hu : Seq u) (v : V) :
       exact ih j hlt
     · rw [concatSeqIter_succ, ← hlh, znth_append_last hs]
 
+/-- `concatWord u v` is always a valid binary word. -/
 theorem concatWord_word (u v : V) : Word (concatWord u v) :=
   concatSeqIter_word (word_norm u) (word_norm v) _ (le_refl _)
 
+/-- The length of `concatWord u v` equals `wlen u + wlen v`. -/
 @[simp] theorem concatWord_lh (u v : V) :
     lh (concatWord u v) = wlen u + wlen v :=
   concatSeqIter_lh (word_norm u).1 _ _
 
+/-- Left-half indexing of `concatWord u v` for `i < wlen u`. -/
 theorem concatWord_znth_left (u v : V) {i : V} (hi : i < wlen u) :
     znth (concatWord u v) i = znth (norm u) i :=
   concatSeqIter_znth_left (word_norm u).1 (norm v) _ i hi
 
+/-- Right-half indexing of `concatWord u v` at offset `wlen u + j` for `j < wlen v`. -/
 theorem concatWord_znth_right (u v : V) {j : V} (hj : j < wlen v) :
     znth (concatWord u v) (wlen u + j) = znth (norm v) j :=
   concatSeqIter_znth_right (word_norm u).1 (norm v) _ j hj
 
+/-- Prepends a single bit `b` to the normalized binary word `z`. -/
 noncomputable def prependBit (b z : V) : V := concatWord ((0 : V) ⁀' b) z
+/-- `𝚺ᴬ₁` graph formula defining `prependBit`. -/
 def prependBitDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “w b z. ∃ s, !seqConsDef s 0 b ∧ !concatWordDef w s z”
+/-- Evaluation correctness of `prependBitDef`. -/
 @[simp] theorem prependBitDef_eval (w b z : V) :
     prependBitDef.val.Evalb ![w, b, z] ↔ w = prependBit b z := by simp [prependBitDef, prependBit]
 instance prependBit_defined : 𝚺ᴬ₁-Function₂[V] prependBit via prependBitDef := def2 prependBitDef_eval
 instance prependBit_definable : 𝚺ᴬ₁-Function₂[V] prependBit := prependBit_defined.to_definable
 
+/-- `prependBit b z` is always a valid binary word. -/
 theorem prependBit_word (b z : V) : Word (prependBit b z) := concatWord_word _ _
 
+/-- Prepending a bit `b < 2` increases the word length by `1`. -/
 theorem prependBit_lh {b : V} (hb : b < 2) (z : V) :
     lh (prependBit b z) = 1 + wlen z := by
   have hw : Word ((0 : V) ⁀' b) := word_zero.append hb
   simp [prependBit, length_of_word hw, sequence_zero.lh_seqCons]
 
+/-- Index `0` of `prependBit b z` holds the prepended bit `b` (for `b < 2`). -/
 theorem prependBit_znth_zero {b : V} (hb : b < 2) (z : V) : znth (prependBit b z) 0 = b := by
   have hw : Word ((0 : V) ⁀' b) := word_zero.append hb
   have hl1 : wlen ((0 : V) ⁀' b) = 1 := by
@@ -389,6 +463,7 @@ theorem prependBit_znth_zero {b : V} (hb : b < 2) (z : V) : znth (prependBit b z
   rw [prependBit, concatWord_znth_left _ _ (by rw [hl1]; exact Arithmetic.zero_lt_one), norm_of_word hw]
   simpa using znth_append_last (V := V) sequence_zero b
 
+/-- Index `1 + i` of `prependBit b z` holds entry `i` of `norm z` (for `b < 2` and `i < wlen z`). -/
 theorem prependBit_znth_succ {b : V} (hb : b < 2) (z : V) {i : V} (hi : i < wlen z) :
     znth (prependBit b z) (1 + i) = znth (norm z) i := by
   have hw : Word ((0 : V) ⁀' b) := word_zero.append hb
@@ -396,39 +471,49 @@ theorem prependBit_znth_succ {b : V} (hb : b < 2) (z : V) {i : V} (hi : i < wlen
     simp [length_of_word hw, sequence_zero.lh_seqCons]
   simpa [prependBit, hl1] using concatWord_znth_right ((0 : V) ⁀' b) z hi
 
+/-- Primitive-recursion blueprint extracting a contiguous slice of length `n` from sequence `y` starting at `pos`. -/
 def sliceWordBlueprint : PR.Blueprint 2 where
   zero := .mkSigma “z y pos. z = 0”
   succ := .mkSigma “w z i y pos. ∃ b, !znthDef b y (pos + i) ∧ !seqConsDef w z b”
 
+/-- Model-level `PR.Construction` realizing `sliceWordBlueprint` in `V`. -/
 noncomputable def sliceWordConstruction : PR.Construction V sliceWordBlueprint where
   zero := fun _ => 0
   succ := fun p i z => z ⁀' znth (p 0) (p 1 + i)
   zero_defined := .mk fun _ => by simp [sliceWordBlueprint]
   succ_defined := .mk fun _ => by simp [sliceWordBlueprint]
 
+/-- Extracts the length-`n` contiguous sub-sequence of `y` starting at index `pos`. -/
 noncomputable def sliceWord (y pos n : V) : V := sliceWordConstruction.result ![y, pos] n
+/-- `𝚺ᴬ₁` graph formula defining `(n, y, pos) ↦ sliceWord y pos n`. -/
 def sliceWordIterDef : 𝚺ᴬ₁.Semisentence 4 := sliceWordBlueprint.resultDef
 instance sliceWordIter_defined : 𝚺ᴬ₁-Function₃[V] (fun n y pos => sliceWord y pos n) via sliceWordIterDef :=
   .mk fun _ => by simp [sliceWordIterDef, sliceWordConstruction.result_defined_iff]; rfl
+/-- `𝚺ᴬ₁` graph formula defining `sliceWord` in argument order `(y, pos, n)`. -/
 def sliceWordDef : 𝚺ᴬ₁.Semisentence 4 := sliceWordIterDef.rew (Rew.subst ![#0, #3, #1, #2])
 instance sliceWord_defined : 𝚺ᴬ₁-Function₃[V] sliceWord via sliceWordDef :=
   .mk fun _ => by simp [sliceWordDef]
 instance sliceWord_definable : 𝚺ᴬ₁-Function₃[V] sliceWord := sliceWord_defined.to_definable
 
+/-- A zero-length slice is the empty HFS sequence `0`. -/
 @[simp] theorem sliceWord_zero (y pos : V) : sliceWord y pos 0 = 0 := by simp [sliceWord, sliceWordConstruction]
+/-- Recursive step of `sliceWord`: appends `znth y (pos + n)` to the length-`n` slice. -/
 @[simp] theorem sliceWord_succ (y pos n : V) :
     sliceWord y pos (n + 1) = sliceWord y pos n ⁀' znth y (pos + n) := by simp [sliceWord, sliceWordConstruction]
 
+/-- `sliceWord y pos n` is always a valid HFS sequence. -/
 theorem sliceWord_seq (y pos n : V) : Seq (sliceWord y pos n) := by
   sig1_ind n
   case zero => simp [sequence_zero]
   case succ n ih => simpa using ih.seqCons _
 
+/-- The length of `sliceWord y pos n` is `n`. -/
 @[simp] theorem sliceWord_lh (y pos n : V) : lh (sliceWord y pos n) = n := by
   sig1_ind n
   case zero => simp
   case succ n ih => simp [sliceWord_seq y pos n, ih]
 
+/-- For `i < n`, entry `i` of `sliceWord y pos n` is `znth y (pos + i)`. -/
 theorem sliceWord_znth (y pos : V) : ∀ n i, i < n → znth (sliceWord y pos n) i = znth y (pos + i) := by
   pi1_intro n
   case zero => intro i hi; exact not_lt0 hi
@@ -440,29 +525,37 @@ theorem sliceWord_znth (y pos : V) : ∀ n i, i < n → znth (sliceWord y pos n)
     · rw [sliceWord_succ, znth_append_old hs (hl.symm ▸ hlt)]; exact ih i hlt
     · rw [sliceWord_succ]; simpa [hl] using znth_append_last hs (znth y (pos + i))
 
+/-- Slicing within bounds (`pos + n ≤ lh y`) of a binary word yields a binary word. -/
 theorem sliceWord_word {y : V} (hy : Word y) {pos n : V} (h : pos + n ≤ lh y) : Word (sliceWord y pos n) := by
   refine ⟨sliceWord_seq y pos n, fun i hi => ?_⟩
   rw [sliceWord_lh] at hi
   rw [sliceWord_znth y pos n i hi]
   exact hy.2 (pos + i) (lt_of_lt_of_le (add_lt_add_right hi pos) h)
 
+/-- Appends the unary code `1^n 0` onto HFS sequence `s`. -/
 noncomputable def appendUnary (s n : V) : V := repeatAppend 1 s n ⁀' 0
+/-- `𝚺ᴬ₁` graph formula defining `appendUnary`. -/
 def appendUnaryDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “w s n. ∃ r, !repeatDef r n 1 s ∧ !seqConsDef w r 0”
+/-- Evaluation correctness of `appendUnaryDef`. -/
 @[simp] theorem appendUnaryDef_eval (w s n : V) :
     appendUnaryDef.val.Evalb ![w, s, n] ↔ w = appendUnary s n := by simp [appendUnaryDef, appendUnary]
 instance appendUnary_defined : 𝚺ᴬ₁-Function₂[V] appendUnary via appendUnaryDef := def2 appendUnaryDef_eval
 instance appendUnary_definable : 𝚺ᴬ₁-Function₂[V] appendUnary := appendUnary_defined.to_definable
 
+/-- Appending a unary code preserves `Seq`. -/
 theorem appendUnary_seq {s : V} (hs : Seq s) (n : V) : Seq (appendUnary s n) :=
   (repeat_sequence 1 s n hs).seqCons 0
 
+/-- Appending a unary code to a binary word produces a binary word. -/
 theorem appendUnary_word {s : V} (hs : Word s) (n : V) : Word (appendUnary s n) :=
   (repeat_word 1 s n hs one_lt_two).append t2
 
+/-- Appending `1^n 0` to a sequence `s` yields length `lh s + n + 1`. -/
 @[simp] theorem appendUnary_lh {s : V} (hs : Seq s) (n : V) : lh (appendUnary s n) = lh s + n + 1 := by
   simp [appendUnary, repeat_sequence 1 s n hs, repeat_length 1 s n hs, add_assoc]
 
+/-- Indices `i < lh s` are unchanged by `appendUnary s n`. -/
 theorem appendUnary_znth_old {s : V} (hs : Seq s) (n : V) {i : V} (hi : i < lh s) :
     znth (appendUnary s n) i = znth s i := by
   have hr := repeat_sequence 1 s n hs
@@ -470,6 +563,7 @@ theorem appendUnary_znth_old {s : V} (hs : Seq s) (n : V) {i : V} (hi : i < lh s
   rw [appendUnary, znth_append_old hr (by rw [hrl]; exact lt_of_lt_of_le hi le_self_add),
     PNP.ArithmeticTapeWords.repeatAppend_nth_old 1 s n hs i hi]
 
+/-- Indices `lh s + k` (`k < n`) of `appendUnary s n` are all `1`. -/
 theorem appendUnary_znth_ones {s : V} (hs : Seq s) (n : V) {k : V} (hk : k < n) :
     znth (appendUnary s n) (lh s + k) = 1 := by
   have hr := repeat_sequence 1 s n hs
@@ -477,12 +571,14 @@ theorem appendUnary_znth_ones {s : V} (hs : Seq s) (n : V) {k : V} (hk : k < n) 
   rw [appendUnary, znth_append_old hr (by rw [hrl]; exact add_lt_add_right hk (lh s))]
   exact PNP.ArithmeticTapeWords.repeatAppend_nth_new 1 s n hs (lh s + k) le_self_add (add_lt_add_right hk (lh s))
 
+/-- Index `lh s + n` of `appendUnary s n` is the terminating `0`. -/
 theorem appendUnary_znth_zero {s : V} (hs : Seq s) (n : V) :
     znth (appendUnary s n) (lh s + n) = 0 := by
   have hr := repeat_sequence 1 s n hs
   have hrl := repeat_length 1 s n hs
   rw [appendUnary, ← hrl, znth_append_last hr]
 
+/-- Encodes a bounded-acceptance packet `(e, x, s)` as the self-delimiting binary word `0 · 1^e 0 · 1^{|x|} 0 · x · 1^s 0`. -/
 noncomputable def encodePacketHFS (e x s : V) : V :=
   let p0 := (0 : V) ⁀' 0
   let p1 := appendUnary p0 e
@@ -490,21 +586,26 @@ noncomputable def encodePacketHFS (e x s : V) : V :=
   let p3 := concatWord p2 x
   appendUnary p3 s
 
+/-- `𝚺ᴬ₁` graph formula defining `encodePacketHFS`. -/
 def encodePacketHFSDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “w e x s. ∃ p0 l p1 p2 p3, !seqConsDef p0 0 0 ∧ !WordNormalization.lengthDef l x ∧
     !appendUnaryDef p1 p0 e ∧ !appendUnaryDef p2 p1 l ∧ !concatWordDef p3 p2 x ∧ !appendUnaryDef w p3 s”
+/-- Evaluation correctness of `encodePacketHFSDef`. -/
 @[simp] theorem encodePacketHFSDef_eval (w e x s : V) :
     encodePacketHFSDef.val.Evalb ![w, e, x, s] ↔ w = encodePacketHFS e x s := by simp [encodePacketHFSDef, encodePacketHFS]
 instance encodePacketHFS_defined : 𝚺ᴬ₁-Function₃[V] encodePacketHFS via encodePacketHFSDef := def3 encodePacketHFSDef_eval
 instance encodePacketHFS_definable : 𝚺ᴬ₁-Function₃[V] encodePacketHFS := encodePacketHFS_defined.to_definable
 
+/-- `encodePacketHFS` depends on `x` only through its normalization `norm x`. -/
 @[simp] theorem encodePacketHFS_norm (e x s : V) :
     encodePacketHFS e (norm x) s = encodePacketHFS e x s := by simp [encodePacketHFS, WordNormalization.length, concatWord]
 
+/-- `encodePacketHFS e x s` is always a valid binary word. -/
 theorem encodePacketHFS_word (e x s : V) : Word (encodePacketHFS e x s) := by
   dsimp only [encodePacketHFS]
   exact appendUnary_word (concatWord_word _ _) s
 
+/-- Exact bit length of `encodePacketHFS e x s`: `e + 2 * wlen x + s + 4`. -/
 @[simp] theorem encodePacketHFS_lh (e x s : V) :
     lh (encodePacketHFS e x s) = e + 2 * wlen x + s + 4 := by
   have hw0 : Word ((0 : V) ⁀' 0) := word_zero.append t2
@@ -521,6 +622,7 @@ theorem encodePacketHFS_word (e x s : V) : Word (encodePacketHFS e x s) := by
     rw [show (4 : V) = 3 + 1 by norm_num, ← two_add_one_eq_three, ← one_add_one_eq_two]
   rw [htwo, hfour]; ac_rfl
 
+/-- Every encoded packet starts with tag bit `0` (distinguishing packets from `1`-prefixed non-packet inputs). -/
 theorem encodePacketHFS_znth_zero (e x s : V) : znth (encodePacketHFS e x s) 0 = 0 := by
   have hw0 : Word ((0 : V) ⁀' 0) := word_zero.append t2
   have hw1 : Word (appendUnary ((0 : V) ⁀' 0) e) := appendUnary_word hw0 e
@@ -540,6 +642,7 @@ theorem encodePacketHFS_znth_zero (e x s : V) : znth (encodePacketHFS e x s) 0 =
     norm_of_word hw2, appendUnary_znth_old hw1.1 _ hpos1, appendUnary_znth_old hw0.1 _ hpos0]
   simpa using znth_append_last (V := V) sequence_zero 0
 
+/-- An encoded packet is strictly longer than its payload word `x`. -/
 theorem length_lt_encodePacketHFS (e x s : V) :
     wlen x < wlen (encodePacketHFS e x s) := by
   rw [length_of_word (encodePacketHFS_word e x s), encodePacketHFS_lh, two_mul]
@@ -550,9 +653,11 @@ theorem length_lt_encodePacketHFS (e x s : V) :
           le_trans (le_trans le_self_add le_add_self) le_self_add
         exact add_le_add_left h1 4
 
+/-- Relational specification for parsing a unary code `1^v 0` inside `y` starting at `pos` and ending at `nextPos = pos + v + 1`. -/
 def parseUnaryRel (y pos v nextPos : V) : Prop :=
   pos + v < lh y ∧ znth y (pos + v) = 0 ∧ (∀ k < v, znth y (pos + k) = 1) ∧ nextPos = pos + v + 1
 
+/-- Uniqueness of the unary value `v` and end position `nextPos` parsed at `(y, pos)`. -/
 theorem parseUnaryRel_unique {y pos v₁ n₁ v₂ n₂ : V}
     (h₁ : parseUnaryRel y pos v₁ n₁) (h₂ : parseUnaryRel y pos v₂ n₂) : v₁ = v₂ ∧ n₁ = n₂ := by
   have hv : v₁ = v₂ := by
@@ -563,6 +668,7 @@ theorem parseUnaryRel_unique {y pos v₁ n₁ v₂ n₂ : V}
   exact ⟨hv, h₁.2.2.2.trans (hv ▸ h₂.2.2.2.symm)⟩
 
 open scoped Classical in
+/-- Parses a unary code `1^v 0` at `(y, pos)`, returning `⟪v, nextPos⟫ + 1` on success and `0` on failure. -/
 noncomputable def parseUnaryAt (y pos : V) : V :=
   if h : ∃ v < lh y, parseUnaryRel y pos v (pos + v + 1) then
     ⟪Classical.choose h, pos + Classical.choose h + 1⟫ + 1
@@ -572,6 +678,7 @@ private theorem lt_of_add_lt_add_left' {c a b : V} (h : c + a < c + b) : a < b :
   by_contra hge
   exact not_lt_of_ge (add_le_add_right (not_lt.mp hge) c) h
 
+/-- `parseUnaryAt y pos = ⟪v, nextPos⟫ + 1` holds iff `parseUnaryRel y pos v nextPos`. -/
 theorem parseUnaryAt_eq_some_iff (y pos v nextPos : V) :
     parseUnaryAt y pos = ⟪v, nextPos⟫ + 1 ↔ parseUnaryRel y pos v nextPos := by
   classical
@@ -593,6 +700,7 @@ theorem parseUnaryAt_eq_some_iff (y pos v nextPos : V) :
     obtain ⟨rfl, hn⟩ := parseUnaryRel_unique hch hrel
     rw [hn]
 
+/-- `parseUnaryAt y pos = 0` holds iff no `v < lh y` satisfies `parseUnaryRel y pos v (pos + v + 1)`. -/
 theorem parseUnaryAt_eq_zero_iff (y pos : V) :
     parseUnaryAt y pos = 0 ↔ ∀ v < lh y, ¬ parseUnaryRel y pos v (pos + v + 1) := by
   classical
@@ -603,12 +711,14 @@ theorem parseUnaryAt_eq_zero_iff (y pos : V) :
   · simp only [parseUnaryAt, hex, ↓reduceDIte]
     exact ⟨fun _ v hv hr => hex ⟨v, hv, hr⟩, fun _ => trivial⟩
 
+/-- `𝚺ᴬ₀` (bounded-quantifier) graph formula defining `parseUnaryAt`. -/
 def parseUnaryAtDef : 𝚺ᴬ₀.Semisentence 3 := .mkSigma
   “r y pos. ∃ ly <⁺ 2 * y, !lhDef ly y ∧
     ((∃ v < ly, pos + v < ly ∧ !znthDef 0 y (pos + v) ∧ (∀ k < v, !znthDef 1 y (pos + k)) ∧
         ∃ p <⁺ r, !pairDef p v (pos + v + 1) ∧ r = p + 1) ∨
      ((∀ v < ly, ¬(pos + v < ly ∧ !znthDef 0 y (pos + v) ∧ ∀ k < v, !znthDef 1 y (pos + k))) ∧ r = 0))”
 
+/-- Evaluation correctness of `parseUnaryAtDef`. -/
 @[simp] theorem parseUnaryAtDef_eval (r y pos : V) :
     parseUnaryAtDef.val.Evalb ![r, y, pos] ↔ r = parseUnaryAt y pos := by
   suffices ((∃ v < lh y, pos + v < lh y ∧ 0 = znth y (pos + v) ∧ (∀ k < v, 1 = znth y (pos + k)) ∧
@@ -644,6 +754,7 @@ def parseUnaryAtDef : 𝚺ᴬ₀.Semisentence 3 := .mkSigma
 instance parseUnaryAt_defined : 𝚺ᴬ₀-Function₂[V] parseUnaryAt via parseUnaryAtDef := def2_0 parseUnaryAtDef_eval
 instance parseUnaryAt_definable : 𝚺ᴬ₀-Function₂[V] parseUnaryAt := parseUnaryAt_defined.to_definable
 
+/-- Prefix stability of `parseUnaryAt`: any sequence `w` agreeing with `appendUnary s n` on its prefix parses `n` at offset `lh s`. -/
 theorem parseUnaryAt_prefix {s : V} (hs : Seq s) (n : V) {w : V}
     (hlen : lh (appendUnary s n) ≤ lh w)
     (hpre : ∀ i < lh (appendUnary s n), znth w i = znth (appendUnary s n) i) :
@@ -656,6 +767,7 @@ theorem parseUnaryAt_prefix {s : V} (hs : Seq s) (n : V) {w : V}
     rw [hpre (lh s + k) (by rw [hl]; exact lt_trans (add_lt_add_right hk (lh s)) (lt_add_one _)),
       appendUnary_znth_ones hs n hk]
 
+/-- Parses a normalized binary word `y` as a bounded-acceptance packet `(e, x, s)`, returning `⟪e, ⟪x, s⟫⟫ + 1` on exact match and `0` otherwise. -/
 noncomputable def parsePacketHFS (y : V) : V :=
   let ny := norm y
   let u1 := parseUnaryAt ny 1; let e := π₁ (u1 - 1); let p1 := π₂ (u1 - 1)
@@ -665,6 +777,7 @@ noncomputable def parsePacketHFS (y : V) : V :=
     ⟪e, ⟪sliceWord ny p2 n, s⟫⟫ + 1
   else 0
 
+/-- `𝚺ᴬ₁` graph formula defining `parsePacketHFS`. -/
 def parsePacketHFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “r y. ∃ ny ly b0 u1 u1m e p1 u2 u2m n p2 u3 u3m s p3 x xs p,
     !normDef ny y ∧ !lhDef ly ny ∧ !znthDef b0 ny 0 ∧ !parseUnaryAtDef u1 ny 1 ∧ !subDef u1m u1 1 ∧
@@ -674,6 +787,7 @@ def parsePacketHFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
     ((0 < ly ∧ b0 = 0 ∧ u1 ≠ 0 ∧ u2 ≠ 0 ∧ u3 ≠ 0 ∧ p2 + n < ly + 1 ∧ p3 = ly ∧ r = p + 1) ∨
      (¬(0 < ly ∧ b0 = 0 ∧ u1 ≠ 0 ∧ u2 ≠ 0 ∧ u3 ≠ 0 ∧ p2 + n < ly + 1 ∧ p3 = ly) ∧ r = 0))”
 
+/-- Evaluation correctness of `parsePacketHFSDef`. -/
 @[simp] theorem parsePacketHFSDef_eval (r y : V) :
     parsePacketHFSDef.val.Evalb ![r, y] ↔ r = parsePacketHFS y := by
   rw [parsePacketHFSDef]; eval_sigma; unfold parsePacketHFS; dsimp only; simp only [ne_eq]
@@ -682,8 +796,10 @@ def parsePacketHFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
 instance parsePacketHFS_defined : 𝚺ᴬ₁-Function₁[V] parsePacketHFS via parsePacketHFSDef := def1 parsePacketHFSDef_eval
 instance parsePacketHFS_definable : 𝚺ᴬ₁-Function₁[V] parsePacketHFS := parsePacketHFS_defined.to_definable
 
+/-- `parsePacketHFS` is invariant under word normalization. -/
 @[simp] theorem parsePacketHFS_norm (y : V) : parsePacketHFS (norm y) = parsePacketHFS y := by simp [parsePacketHFS]
 
+/-- Round-trip correctness: `parsePacketHFS` recovers `(e, norm x, s)` from `encodePacketHFS e x s`. -/
 theorem parsePacketHFS_encode (e x s : V) :
     parsePacketHFS (encodePacketHFS e x s) = ⟪e, ⟪norm x, s⟫⟫ + 1 := by
   set w := encodePacketHFS e x s
@@ -733,6 +849,7 @@ theorem parsePacketHFS_encode (e x s : V) :
   unfold parsePacketHFS
   simp [norm_of_word hw, hu1, hu2, hu3, hsl, hpos, hz0, hlt3]
 
+/-- Soundness of `parsePacketHFS`: any successful parse `⟪e, ⟪x, s⟫⟫ + 1` guarantees `Word x` and `norm y = encodePacketHFS e x s`. -/
 theorem parsePacketHFS_sound {y e x s : V} (h : parsePacketHFS y = ⟪e, ⟪x, s⟫⟫ + 1) :
     Word x ∧ norm y = encodePacketHFS e x s := by
   unfold parsePacketHFS at h
@@ -829,11 +946,13 @@ theorem parsePacketHFS_sound {y e x s : V} (h : parsePacketHFS y = ⟪e, ⟪x, s
             · rw [appendUnary_znth_zero hq3.1, hlq3, r3.2.1]
   · exact zne1 h
 
+/-- Exact characterization of `parsePacketHFS y = ⟪e, ⟪x, s⟫⟫ + 1` in terms of `Word x` and `encodePacketHFS`. -/
 theorem parsePacketHFS_eq_some_iff (y e x s : V) :
     parsePacketHFS y = ⟪e, ⟪x, s⟫⟫ + 1 ↔ Word x ∧ norm y = encodePacketHFS e x s :=
   ⟨parsePacketHFS_sound, fun ⟨hx, hy⟩ => by
     rw [← parsePacketHFS_norm, hy, parsePacketHFS_encode, norm_of_word hx]⟩
 
+/-- Any word whose normalized leading bit is `1` fails packet parsing (`parsePacketHFS y = 0`). -/
 theorem parsePacketHFS_prefix_one {y : V} (_hpos : 0 < lh (norm y)) (h1 : znth (norm y) 0 = 1) :
     parsePacketHFS y = 0 := by
   dsimp only [parsePacketHFS]
@@ -841,28 +960,35 @@ theorem parsePacketHFS_prefix_one {y : V} (_hpos : 0 < lh (norm y)) (h1 : znth (
   · exact False.elim (zero_ne_one (hc.2.1.symm.trans h1))
   · rfl
 
+/-- Primitive-recursion blueprint expanding the low `n` bits of dyadic bitset `j` into an HFS binary word. -/
 def bitsHFSBlueprint : PR.Blueprint 1 where
   zero := .mkSigma “z j. z = 0”
   succ := .mkSigma “w z i j. ∃ b, ((i ∈ j ∧ b = 1) ∨ (i ∉ j ∧ b = 0)) ∧ !seqConsDef w z b”
 
 open scoped Classical in
+/-- Model-level `PR.Construction` realizing `bitsHFSBlueprint` in `V`. -/
 noncomputable def bitsHFSConstruction : PR.Construction V bitsHFSBlueprint where
   zero := fun _ => 0
   succ := fun p i z => z ⁀' (if i ∈ p 0 then 1 else 0)
   zero_defined := .mk fun _ => by simp [bitsHFSBlueprint]
   succ_defined := .mk fun v => by by_cases hi : v 2 ∈ v 3 <;> simp [bitsHFSBlueprint, hi]
 
+/-- Converts the low `n` bits of HFS bitset `j` (`i ∈ j`) into a length-`n` HFS binary word. -/
 noncomputable def bitsHFS (n j : V) : V := bitsHFSConstruction.result ![j] n
+/-- `𝚺ᴬ₁` graph formula defining `bitsHFS`. -/
 def bitsHFSDef : 𝚺ᴬ₁.Semisentence 3 := bitsHFSBlueprint.resultDef
 instance bitsHFS_defined : 𝚺ᴬ₁-Function₂[V] bitsHFS via bitsHFSDef :=
   .mk fun _ => by simp [bitsHFSDef, bitsHFSConstruction.result_defined_iff]; rfl
 instance bitsHFS_definable : 𝚺ᴬ₁-Function₂[V] bitsHFS := bitsHFS_defined.to_definable
 
+/-- Zero-length bit expansion is the empty sequence `0`. -/
 @[simp] theorem bitsHFS_zero (j : V) : bitsHFS 0 j = 0 := by simp [bitsHFS, bitsHFSConstruction]
 open scoped Classical in
+/-- Recursive step of `bitsHFS`: appends `1` if `n ∈ j`, else `0`. -/
 @[simp] theorem bitsHFS_succ (n j : V) :
     bitsHFS (n + 1) j = bitsHFS n j ⁀' (if n ∈ j then 1 else 0) := by simp [bitsHFS, bitsHFSConstruction]
 
+/-- `bitsHFS n j` is always a valid binary word. -/
 theorem bitsHFS_word (n j : V) : Word (bitsHFS n j) := by
   classical
   sig1_ind n
@@ -870,6 +996,7 @@ theorem bitsHFS_word (n j : V) : Word (bitsHFS n j) := by
   case succ n ih =>
     rw [bitsHFS_succ]; split_ifs <;> [exact ih.append one_lt_two; exact ih.append t2]
 
+/-- The length of `bitsHFS n j` is `n`. -/
 @[simp] theorem bitsHFS_lh (n j : V) : lh (bitsHFS n j) = n := by
   classical
   sig1_ind n
@@ -893,31 +1020,38 @@ private theorem bitsHFS_znth_spec (j : V) :
       rw [hz]; exact ⟨fun hm => by simp [hm], fun hnm => by simp [hnm]⟩
 
 open scoped Classical in
+/-- For `i < n`, bit `i` of `bitsHFS n j` is `1` if `i ∈ j` and `0` otherwise. -/
 theorem bitsHFS_znth (j n i : V) (hi : i < n) : znth (bitsHFS n j) i = if i ∈ j then 1 else 0 := by
   by_cases hm : i ∈ j
   · simp [hm, (bitsHFS_znth_spec j n i hi).1 hm]
   · simp [hm, (bitsHFS_znth_spec j n i hi).2 hm]
 
+/-- Primitive-recursion blueprint packing the first `k` bits of HFS word `z` into a dyadic bitset. -/
 def ofBitsBlueprint : PR.Blueprint 1 where
   zero := .mkSigma “acc z. acc = 0”
   succ := .mkSigma “u acc i z. ∃ b ins, !znthDef b z i ∧ !insertDef ins i acc ∧
     ((b = 1 ∧ u = ins) ∨ (b ≠ 1 ∧ u = acc))”
 
+/-- Model-level `PR.Construction` realizing `ofBitsBlueprint` in `V`. -/
 noncomputable def ofBitsConstruction : PR.Construction V ofBitsBlueprint where
   zero := fun _ => 0
   succ := fun p i acc => if znth (p 0) i = 1 then insert i acc else acc
   zero_defined := .mk fun _ => by simp [ofBitsBlueprint]
   succ_defined := .mk fun v => by by_cases hb : znth (v 3) (v 2) = 1 <;> simp [ofBitsBlueprint, hb]
 
+/-- Packs the first `k` bits of HFS word `z` into an HFS set of indices where `znth z i = 1`. -/
 noncomputable def ofBitsIter (z k : V) : V := ofBitsConstruction.result ![z] k
+/-- `𝚺ᴬ₁` graph formula defining `(k, z) ↦ ofBitsIter z k`. -/
 def ofBitsIterDef : 𝚺ᴬ₁.Semisentence 3 := ofBitsBlueprint.resultDef
 instance ofBitsIter_defined : 𝚺ᴬ₁-Function₂[V] (fun k z => ofBitsIter z k) via ofBitsIterDef :=
   .mk fun _ => by simp [ofBitsIterDef, ofBitsConstruction.result_defined_iff]; rfl
+/-- `𝚺ᴬ₁` graph formula defining `ofBitsIter` in argument order `(z, k)`. -/
 def ofBitsIterOrderedDef : 𝚺ᴬ₁.Semisentence 3 := ofBitsIterDef.rew (Rew.subst ![#0, #2, #1])
 instance ofBitsIter_ordered_defined : 𝚺ᴬ₁-Function₂[V] ofBitsIter via ofBitsIterOrderedDef :=
   .mk fun _ => by simp [ofBitsIterOrderedDef]
 instance ofBitsIter_definable : 𝚺ᴬ₁-Function₂[V] ofBitsIter := ofBitsIter_ordered_defined.to_definable
 
+/-- Packs all `lh z` bits of HFS binary word `z` into a dyadic bitset `< 2^(lh z)`. -/
 noncomputable def ofBitsHFS (z : V) : V := ofBitsIter z (lh z)
 
 private theorem ofBitsIter_mem (z : V) : ∀ k i, i ∈ ofBitsIter z k ↔ i < k ∧ znth z i = 1 := by
@@ -935,9 +1069,11 @@ private theorem ofBitsIter_mem (z : V) : ∀ k i, i ∈ ofBitsIter z k ↔ i < k
       exact ⟨fun ⟨hlt, h1⟩ => ⟨Or.inl hlt, h1⟩,
         fun ⟨hle, h1⟩ => ⟨hle.resolve_right fun hik => hzk (hik ▸ h1), h1⟩⟩
 
+/-- Strict exponential bound `ofBitsHFS z < Exp.exp (lh z)`. -/
 theorem ofBitsHFS_lt_exp (z : V) : ofBitsHFS z < Exp.exp (lh z) :=
   lt_exp_iff.mpr fun _ hi => ((ofBitsIter_mem z (lh z) _).mp hi).1
 
+/-- Left inverse of `ofBitsHFS`: expanding `lh z` bits of `ofBitsHFS z` recovers any binary word `z`. -/
 theorem bitsHFS_ofBitsHFS {z : V} (hz : Word z) : bitsHFS (lh z) (ofBitsHFS z) = z := by
   classical
   apply (bitsHFS_word (lh z) (ofBitsHFS z)).1.lh_ext hz.1 (bitsHFS_lh _ _)
@@ -952,8 +1088,11 @@ theorem bitsHFS_ofBitsHFS {z : V} (hz : Word z) : bitsHFS (lh z) (ofBitsHFS z) =
 
 end WordAndPacketCodec
 
+/-! ## Standard `Nat` Correspondence for Word and Packet Codecs -/
+
 section WordAndPacketNat
 
+/-- On `Nat`, `concatWord` agrees with list concatenation under `encodeWordNat`. -/
 theorem concatWord_encodeWordNat (xs ys : List Bool) :
     concatWord (V := Nat) (encodeWordNat xs) (encodeWordNat ys) = encodeWordNat (xs ++ ys) := by
   have hx : Word (encodeWordNat xs : Nat) := by rw [encodeWordNat_eq]; exact encodeWord_word xs
@@ -983,18 +1122,21 @@ theorem concatWord_encodeWordNat (xs ys : List Bool) :
     rw [List.getElem_append_right (Nat.le_add_right _ _)]
     simp
 
+/-- On `Nat`, `prependBit` agrees with `List.cons` under `encodeWordNat`. -/
 theorem prependBit_encodeWordNat (b : Bool) (xs : List Bool) :
     prependBit (V := Nat) (if b then 1 else 0) (encodeWordNat xs) = encodeWordNat (b :: xs) := by
   have hb1 : ((0 : Nat) ⁀' (if b then 1 else 0) : Nat) = encodeWordNat [b] := by
     rw [encodeWordNat_eq]; rfl
   simpa [prependBit, hb1] using concatWord_encodeWordNat [b] xs
 
+/-- On `Nat`, `appendUnary` agrees with appending `OracleCircuit.unary n` under `encodeWordNat`. -/
 theorem appendUnary_encodeWordNat (xs : List Bool) (n : Nat) :
     appendUnary (V := Nat) (encodeWordNat xs) n = encodeWordNat (xs ++ PNP.OracleCircuit.unary n) := by
   simp only [appendUnary, PNP.OracleCircuit.unary, encodeWordNat_eq, encodeWord,
     encodeFrom_append, encodeFrom_replicate, ↓reduceIte]
   simp [encodeFrom, natCast_nat]
 
+/-- On `Nat`, `encodePacketHFS` agrees with `BoundedAcceptance.encode` under `encodeWordNat`. -/
 theorem encodePacketHFS_nat (e : Nat) (x : List Bool) (s : Nat) :
     encodePacketHFS (V := Nat) e (encodeWordNat x) s =
       encodeWordNat (PNP.BoundedAcceptance.encode e x s) := by
@@ -1005,6 +1147,7 @@ theorem encodePacketHFS_nat (e : Nat) (x : List Bool) (s : Nat) :
     concatWord_encodeWordNat, appendUnary_encodeWordNat]
   simp [PNP.BoundedAcceptance.encode, List.append_assoc]
 
+/-- On `Nat`, `parsePacketHFS` agrees with `BoundedAcceptance.parse` under `encodeWordNat`. -/
 theorem parsePacketHFS_encodeWordNat (xs : List Bool) :
     parsePacketHFS (V := Nat) (encodeWordNat xs) =
       match PNP.BoundedAcceptance.parse xs with
@@ -1033,6 +1176,7 @@ theorem parsePacketHFS_encodeWordNat (xs : List Bool) :
         rw [hxs, PNP.BoundedAcceptance.parse_encode] at hp
         contradiction
 
+/-- On `Nat`, `bitsHFS` agrees with `FreshBlock.bits` under `encodeWordNat`. -/
 theorem bitsHFS_nat (n j : Nat) :
     bitsHFS (V := Nat) n j = encodeWordNat (PNP.FreshBlock.bits n j) := by
   have hw1 := bitsHFS_word (V := Nat) n j
@@ -1051,36 +1195,53 @@ theorem bitsHFS_nat (n j : Nat) :
 
 end WordAndPacketNat
 
+/-! ## Internalized Oracle-Circuit Representation, Parsing, Evaluation, and Encoding in `𝗜𝚺₁` -/
+
 section OracleCircuitInternal
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- Packs an oracle-circuit gate `(tag, i, j, is)` as `pack tag i ⟪j, is⟫`, where `tag ∈ {0..5}` selects `false`, `true`, `input i`, `not i`, `and i j`, or `oracle is`. -/
 noncomputable def packGate (tag i j is : V) : V := pack tag i ⟪j, is⟫
+/-- Extracts the gate kind tag (`0..5`) from a packed gate. -/
 noncomputable abbrev gTag (g : V) : V := program g
+/-- Extracts the first wire or input index from a packed gate. -/
 noncomputable abbrev gIdx1 (g : V) : V := coefficient g
+/-- Extracts the second wire index (used by `and` gates) from a packed gate. -/
 noncomputable def gIdx2 (g : V) : V := π₁ (exponent g)
+/-- Extracts the HFS sequence of source-wire indices (used by `oracle` gates) from a packed gate. -/
 noncomputable def gSources (g : V) : V := π₂ (exponent g)
 
+/-- Projection law: `gTag (packGate t i j is) = t`. -/
 @[simp] theorem gTag_packGate (t i j is : V) : gTag (packGate t i j is) = t := by simp [packGate, gTag]
+/-- Projection law: `gIdx1 (packGate t i j is) = i`. -/
 @[simp] theorem gIdx1_packGate (t i j is : V) : gIdx1 (packGate t i j is) = i := by simp [packGate, gIdx1]
+/-- Projection law: `gIdx2 (packGate t i j is) = j`. -/
 @[simp] theorem gIdx2_packGate (t i j is : V) : gIdx2 (packGate t i j is) = j := by simp [packGate, gIdx2]
+/-- Projection law: `gSources (packGate t i j is) = is`. -/
 @[simp] theorem gSources_packGate (t i j is : V) : gSources (packGate t i j is) = is := by simp [packGate, gSources]
 
+/-- `𝚺ᴬ₀` graph formula defining `packGate`. -/
 def packGateDef : 𝚺ᴬ₀.Semisentence 5 := .mkSigma
   “g t i j is. ∃ jis <⁺ g, !pairDef jis j is ∧ !packDef g t i jis”
+/-- `𝚺ᴬ₀` graph formula defining `gIdx2`. -/
 def gIdx2Def : 𝚺ᴬ₀.Semisentence 2 := .mkSigma
   “j g. ∃ e <⁺ g, !exponentDef e g ∧ !pi₁Def j e”
+/-- `𝚺ᴬ₀` graph formula defining `gSources`. -/
 def gSourcesDef : 𝚺ᴬ₀.Semisentence 2 := .mkSigma
   “is g. ∃ e <⁺ g, !exponentDef e g ∧ !pi₂Def is e”
 
+/-- Evaluation correctness of `packGateDef`. -/
 @[simp] theorem packGateDef_eval (g t i j is : V) :
     packGateDef.val.Evalb ![g, t, i, j, is] ↔ g = packGate t i j is := by
   simp [packGateDef, packGate, pack]
   rintro rfl; exact le_trans (le_pair_right _ _) (le_pair_right _ _)
 
+/-- Evaluation correctness of `gIdx2Def`. -/
 @[simp] theorem gIdx2Def_eval (j g : V) : gIdx2Def.val.Evalb ![j, g] ↔ j = gIdx2 g := by
   simp [gIdx2Def, gIdx2, exponent]
   exact fun _ => le_trans (pi₂_le_self _) (pi₂_le_self _)
 
+/-- Evaluation correctness of `gSourcesDef`. -/
 @[simp] theorem gSourcesDef_eval (is g : V) : gSourcesDef.val.Evalb ![is, g] ↔ is = gSources g := by
   simp [gSourcesDef, gSources, exponent]
   exact fun _ => le_trans (pi₂_le_self _) (pi₂_le_self _)
@@ -1098,6 +1259,7 @@ instance gIdx2_definable : 𝚺ᴬ₀-Function₁[V] gIdx2 := gIdx2_defined.to_d
 instance gSources_defined : 𝚺ᴬ₀-Function₁[V] gSources via gSourcesDef := def1_0 gSourcesDef_eval
 instance gSources_definable : 𝚺ᴬ₀-Function₁[V] gSources := gSources_defined.to_definable
 
+/-- Primitive-recursion blueprint parsing `n` consecutive unary-encoded natural numbers starting at `(y, pos)`. -/
 def parseFieldsBlueprint : PR.Blueprint 2 where
   zero := .mkSigma “z y pos. ∃ p, !pairDef p 0 pos ∧ z = p + 1”
   succ := .mkSigma “w z i y pos. ∃ zm acc cur u um v cur' acc' p,
@@ -1105,6 +1267,7 @@ def parseFieldsBlueprint : PR.Blueprint 2 where
     !subDef um u 1 ∧ !pi₁Def v um ∧ !pi₂Def cur' um ∧ !seqConsDef acc' acc v ∧ !pairDef p acc' cur' ∧
     ((z ≠ 0 ∧ u ≠ 0 ∧ w = p + 1) ∨ (¬(z ≠ 0 ∧ u ≠ 0) ∧ w = 0))”
 
+/-- Single step of `parseFieldsAt`: given state `⟪acc, cur⟫ + 1`, parses one unary number at `cur` and appends it to `acc`, returning `0` on failure. -/
 noncomputable def parseFieldsStep (y st : V) : V :=
   let u := parseUnaryAt y (π₂ (st - 1))
   if st ≠ 0 ∧ u ≠ 0 then ⟪π₁ (st - 1) ⁀' π₁ (u - 1), π₂ (u - 1)⟫ + 1 else 0
@@ -1112,25 +1275,32 @@ noncomputable def parseFieldsStep (y st : V) : V :=
 private theorem parseFields_succ_def (v : Fin 5 → V) : parseFieldsBlueprint.succ.val.Evalb v ↔ v 0 = parseFieldsStep (v 3) (v 1) := by
   rw [parseFieldsBlueprint]; eval_sigma; unfold parseFieldsStep; dsimp only; simp only [ne_eq]
   exact ⟨by unfold_ex_bwd; exact ite2_iff.mp (by assumption), by intro h; intro_ex_eqs; exact ite2_iff.mpr h⟩
+/-- Model-level `PR.Construction` realizing `parseFieldsBlueprint` in `V`. -/
 noncomputable def parseFieldsConstruction : PR.Construction V parseFieldsBlueprint where
   zero := fun p => ⟪0, p 1⟫ + 1
   succ := fun p _ z => parseFieldsStep (p 0) z
   zero_defined := .mk fun _ => by simp [parseFieldsBlueprint]
   succ_defined := .mk parseFields_succ_def
 
+/-- Parses `n` consecutive unary fields in `y` from `pos`, returning `⟪seq, endPos⟫ + 1` on success and `0` on failure. -/
 noncomputable def parseFieldsAt (y pos n : V) : V := parseFieldsConstruction.result ![y, pos] n
+/-- `𝚺ᴬ₁` graph formula defining `(n, y, pos) ↦ parseFieldsAt y pos n`. -/
 def parseFieldsIterDef : 𝚺ᴬ₁.Semisentence 4 := parseFieldsBlueprint.resultDef
 instance parseFieldsIter_defined : 𝚺ᴬ₁-Function₃[V] (fun n y pos => parseFieldsAt y pos n) via parseFieldsIterDef :=
   .mk fun _ => by simp [parseFieldsIterDef, parseFieldsConstruction.result_defined_iff]; rfl
+/-- `𝚺ᴬ₁` graph formula defining `parseFieldsAt` in argument order `(y, pos, n)`. -/
 def parseFieldsAtDef : 𝚺ᴬ₁.Semisentence 4 := parseFieldsIterDef.rew (Rew.subst ![#0, #3, #1, #2])
 instance parseFieldsAt_defined : 𝚺ᴬ₁-Function₃[V] parseFieldsAt via parseFieldsAtDef :=
   .mk fun _ => by simp [parseFieldsAtDef]
 instance parseFieldsAt_definable : 𝚺ᴬ₁-Function₃[V] parseFieldsAt := parseFieldsAt_defined.to_definable
 
+/-- Parsing zero unary fields succeeds immediately with the empty sequence at `pos`. -/
 @[simp] theorem parseFieldsAt_zero (y pos : V) : parseFieldsAt y pos 0 = ⟪0, pos⟫ + 1 := by simp [parseFieldsAt, parseFieldsConstruction]
+/-- Recursive step of `parseFieldsAt`. -/
 @[simp] theorem parseFieldsAt_succ (y pos n : V) :
     parseFieldsAt y pos (n + 1) = parseFieldsStep y (parseFieldsAt y pos n) := by simp [parseFieldsAt, parseFieldsConstruction]
 
+/-- Structural invariants of a successful `parseFieldsAt y pos n = r + 1`: `π₁ r` is a length-`n` sequence and `pos + n ≤ π₂ r ≤ lh y`. -/
 theorem parseFieldsAt_spec {y pos : V} (hpos : pos ≤ lh y) :
     ∀ n r, parseFieldsAt y pos n = r + 1 →
       Seq (π₁ r) ∧ lh (π₁ r) = n ∧ pos + n ≤ π₂ r ∧ π₂ r ≤ lh y := by
@@ -1152,6 +1322,7 @@ theorem parseFieldsAt_spec {y pos : V} (hpos : pos ≤ lh y) :
       _ ≤ π₂ r0 + π₁ u0 + 1 := add_le_add_left le_self_add 1
       _ = π₂ u0 := hrel.2.2.2.symm
 
+/-- Decodes the 3-bit gate opcode at `(y, pos)` into `1..6` (`000`→`1`, `001`→`2`, `010`→`3`, `011`→`4`, `100`→`5`, `101`→`6`), or `0` if out of bounds or invalid (`110`/`111`). -/
 noncomputable def gateTagAt (y pos : V) : V :=
   let b0 := znth y pos; let b1 := znth y (pos + 1); let b2 := znth y (pos + 2)
   if pos + 3 < lh y + 1 ∧ b0 = 0 ∧ b1 = 0 ∧ b2 = 0 then 1
@@ -1162,6 +1333,7 @@ noncomputable def gateTagAt (y pos : V) : V :=
   else if pos + 3 < lh y + 1 ∧ b0 = 1 ∧ b1 = 0 ∧ b2 = 1 then 6
   else 0
 
+/-- `𝚺ᴬ₀` graph formula defining `gateTagAt`. -/
 def gateTagAtDef : 𝚺ᴬ₀.Semisentence 3 := .mkSigma
   “t y pos. ∃ ly <⁺ 2 * y, !lhDef ly y ∧
     ∃ b0 <⁺ y, !znthDef b0 y pos ∧ ∃ b1 <⁺ y, !znthDef b1 y (pos + 1) ∧ ∃ b2 <⁺ y, !znthDef b2 y (pos + 2) ∧
@@ -1178,6 +1350,7 @@ private theorem znth_le_self (s i : V) : znth s i ≤ s := by
   · exact le_of_lt (lt_of_mem_rng (h.1.znth h.2))
   · rw [znth_prop_not ((not_and_or.mp h).imp_right not_lt.mp)]; exact z0 s
 
+/-- Evaluation correctness of `gateTagAtDef`. -/
 @[simp] theorem gateTagAtDef_eval (t y pos : V) :
     gateTagAtDef.val.Evalb ![t, y, pos] ↔ t = gateTagAt y pos := by
   have hb0 := znth_le_self y pos
@@ -1220,6 +1393,7 @@ private theorem znth_le_self (s i : V) : znth s i ≤ s := by
 instance gateTagAt_defined : 𝚺ᴬ₀-Function₂[V] gateTagAt via gateTagAtDef := def2_0 gateTagAtDef_eval
 instance gateTagAt_definable : 𝚺ᴬ₀-Function₂[V] gateTagAt := gateTagAt_defined.to_definable
 
+/-- Parses a single encoded gate in `y` at offset `pos`, returning `⟪packedGate, nextPos⟫ + 1` on success and `0` on failure. -/
 noncomputable def parseGateAt (y pos : V) : V :=
   let tg := gateTagAt y pos
   let p3 := pos + 3
@@ -1236,6 +1410,7 @@ noncomputable def parseGateAt (y pos : V) : V :=
     if u1 ≠ 0 ∧ u2 ≠ 0 then ⟪packGate 5 0 0 (π₁ (u2 - 1)), π₂ (u2 - 1)⟫ + 1 else 0
   else 0
 
+/-- `𝚺ᴬ₁` graph formula defining `parseGateAt`. -/
 def parseGateAtDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “r y pos. ∃ tg u1 u1m i1 p4 u2c u2o,
     !gateTagAtDef tg y pos ∧ !parseUnaryAtDef u1 y (pos + 3) ∧ !subDef u1m u1 1 ∧
@@ -1256,6 +1431,7 @@ def parseGateAtDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
         (¬(u1 ≠ 0 ∧ u2o ≠ 0) ∧ r = 0))) ∨
      (tg ≠ 1 ∧ tg ≠ 2 ∧ tg ≠ 3 ∧ tg ≠ 4 ∧ tg ≠ 5 ∧ tg ≠ 6 ∧ r = 0))”
 
+/-- Evaluation correctness of `parseGateAtDef`. -/
 @[simp] theorem parseGateAtDef_eval (r y pos : V) :
     parseGateAtDef.val.Evalb ![r, y, pos] ↔ r = parseGateAt y pos := by
   rw [parseGateAtDef]; eval_sigma; unfold parseGateAt; dsimp only
@@ -1299,6 +1475,7 @@ private theorem parseGateAt_cases {y pos g nextPos : V} (h : parseGateAt y pos =
   · exact zne1 h
   · exact zne1 h
 
+/-- Position and oracle-source bounds for a successful single-gate parse: advances by at least `3` bits within `lh y`, and an oracle gate (`gTag = 5`) has a valid source sequence strictly shorter than `nextPos - pos - 3`. -/
 theorem parseGateAt_spec {y pos g nextPos : V} (h : parseGateAt y pos = ⟪g, nextPos⟫ + 1) :
     pos + 3 ≤ nextPos ∧ nextPos ≤ lh y ∧ (gTag g = 5 → Seq (gSources g) ∧ pos + 4 + lh (gSources g) ≤ nextPos) := by
   have ule : ∀ {p u : V}, parseUnaryAt y p = u + 1 → p + 1 ≤ π₂ u ∧ π₂ u ≤ lh y := fun {p u} hp => by
@@ -1315,6 +1492,7 @@ theorem parseGateAt_spec {y pos g nextPos : V} (h : parseGateAt y pos = ⟪g, ne
     refine ⟨le_trans le_self_add (le_trans h1 (le_trans le_self_add hf1)), hf2, fun _ => ⟨by simpa using hseq, ?_⟩⟩
     simpa [hlh] using le_trans (add_le_add_left hpos4 (π₁ u1v)) hf1
 
+/-- Primitive-recursion blueprint parsing `ng` consecutive gates from `(y, pos)`. -/
 def parseGatesBlueprint : PR.Blueprint 2 where
   zero := .mkSigma “z y pos. ∃ p, !pairDef p 0 pos ∧ z = p + 1”
   succ := .mkSigma “w z i y pos. ∃ zm acc cur u um g cur' acc' p,
@@ -1322,6 +1500,7 @@ def parseGatesBlueprint : PR.Blueprint 2 where
     !subDef um u 1 ∧ !pi₁Def g um ∧ !pi₂Def cur' um ∧ !seqConsDef acc' acc g ∧ !pairDef p acc' cur' ∧
     ((z ≠ 0 ∧ u ≠ 0 ∧ w = p + 1) ∨ (¬(z ≠ 0 ∧ u ≠ 0) ∧ w = 0))”
 
+/-- Single step of `parseGatesAt`: parses the next gate at the current cursor and appends it to the accumulated gate sequence. -/
 noncomputable def parseGatesStep (y st : V) : V :=
   let u := parseGateAt y (π₂ (st - 1))
   if st ≠ 0 ∧ u ≠ 0 then ⟪π₁ (st - 1) ⁀' π₁ (u - 1), π₂ (u - 1)⟫ + 1 else 0
@@ -1329,25 +1508,32 @@ noncomputable def parseGatesStep (y st : V) : V :=
 private theorem parseGates_succ_def (v : Fin 5 → V) : parseGatesBlueprint.succ.val.Evalb v ↔ v 0 = parseGatesStep (v 3) (v 1) := by
   rw [parseGatesBlueprint]; eval_sigma; unfold parseGatesStep; dsimp only; simp only [ne_eq]
   exact ⟨by unfold_ex_bwd; exact ite2_iff.mp (by assumption), by intro h; intro_ex_eqs; exact ite2_iff.mpr h⟩
+/-- Model-level `PR.Construction` realizing `parseGatesBlueprint` in `V`. -/
 noncomputable def parseGatesConstruction : PR.Construction V parseGatesBlueprint where
   zero := fun p => ⟪0, p 1⟫ + 1
   succ := fun p _ z => parseGatesStep (p 0) z
   zero_defined := .mk fun _ => by simp [parseGatesBlueprint]
   succ_defined := .mk parseGates_succ_def
 
+/-- Parses `ng` consecutive gates in `y` starting at `pos`, returning `⟪gatesSeq, endPos⟫ + 1` on success and `0` on failure. -/
 noncomputable def parseGatesAt (y pos ng : V) : V := parseGatesConstruction.result ![y, pos] ng
+/-- `𝚺ᴬ₁` graph formula defining `(ng, y, pos) ↦ parseGatesAt y pos ng`. -/
 def parseGatesIterDef : 𝚺ᴬ₁.Semisentence 4 := parseGatesBlueprint.resultDef
 instance parseGatesIter_defined : 𝚺ᴬ₁-Function₃[V] (fun ng y pos => parseGatesAt y pos ng) via parseGatesIterDef :=
   .mk fun _ => by simp [parseGatesIterDef, parseGatesConstruction.result_defined_iff]; rfl
+/-- `𝚺ᴬ₁` graph formula defining `parseGatesAt` in argument order `(y, pos, ng)`. -/
 def parseGatesAtDef : 𝚺ᴬ₁.Semisentence 4 := parseGatesIterDef.rew (Rew.subst ![#0, #3, #1, #2])
 instance parseGatesAt_defined : 𝚺ᴬ₁-Function₃[V] parseGatesAt via parseGatesAtDef :=
   .mk fun _ => by simp [parseGatesAtDef]
 instance parseGatesAt_definable : 𝚺ᴬ₁-Function₃[V] parseGatesAt := parseGatesAt_defined.to_definable
 
+/-- Parsing zero gates succeeds immediately with the empty gate sequence at `pos`. -/
 @[simp] theorem parseGatesAt_zero (y pos : V) : parseGatesAt y pos 0 = ⟪0, pos⟫ + 1 := by simp [parseGatesAt, parseGatesConstruction]
+/-- Recursive step of `parseGatesAt`. -/
 @[simp] theorem parseGatesAt_succ (y pos ng : V) :
     parseGatesAt y pos (ng + 1) = parseGatesStep y (parseGatesAt y pos ng) := by simp [parseGatesAt, parseGatesConstruction]
 
+/-- Structural invariants of `parseGatesAt y pos ng = r + 1`: `π₁ r` is a length-`ng` sequence, `π₂ r ≤ lh y`, and every oracle gate's source list is a sequence strictly shorter than `π₂ r`. -/
 theorem parseGatesAt_spec {y pos : V} (hpos : pos ≤ lh y) :
     ∀ ng r, parseGatesAt y pos ng = r + 1 →
       Seq (π₁ r) ∧ lh (π₁ r) = ng ∧ π₂ r ≤ lh y ∧
@@ -1377,11 +1563,13 @@ theorem parseGatesAt_spec {y pos : V} (hpos : pos ≤ lh y) :
       calc lh (gSources (π₁ u0)) < lh (gSources (π₁ u0)) + 4 := lt_add_of_pos_right _ (by norm_num)
         _ ≤ (π₂ r0 + 4) + lh (gSources (π₁ u0)) := by rw [add_comm _ 4]; exact add_le_add_left le_add_self _
 
+/-- Acyclicity and wire-bound validity of a packed gate `g` at position `pr` in a circuit with `vc` input variables. -/
 def GateValidHFS (vc pr g : V) : Prop :=
   gTag g = 0 ∨ gTag g = 1 ∨ (gTag g = 2 ∧ gIdx1 g < vc) ∨
   (gTag g = 3 ∧ gIdx1 g < pr) ∨ (gTag g = 4 ∧ gIdx1 g < pr ∧ gIdx2 g < pr) ∨
   (gTag g = 5 ∧ ∀ m < lh (gSources g), znth (gSources g) m < pr)
 
+/-- `𝚺ᴬ₀` formula defining `GateValidHFS`. -/
 def gateValidHFSDef : 𝚺ᴬ₀.Semisentence 3 := .mkSigma
   “vc pr g. ∃ tg <⁺ g, ∃ i1 <⁺ g, ∃ j2 <⁺ g, ∃ is <⁺ g, ∃ lis <⁺ 2 * is,
     !programDef tg g ∧ !coefficientDef i1 g ∧ !gIdx2Def j2 g ∧ !gSourcesDef is g ∧ !lhDef lis is ∧
@@ -1392,6 +1580,7 @@ private theorem program_le_self (w : V) : program w ≤ w := pi₁_le_self w
 private theorem coefficient_le_self (w : V) : coefficient w ≤ w := le_trans (pi₁_le_self _) (pi₂_le_self _)
 private theorem exponent_le_self (w : V) : exponent w ≤ w := le_trans (pi₂_le_self _) (pi₂_le_self _)
 
+/-- Evaluation correctness of `gateValidHFSDef`. -/
 @[simp] theorem gateValidHFSDef_eval (vc pr g : V) :
     gateValidHFSDef.val.Evalb ![vc, pr, g] ↔ GateValidHFS vc pr g := by
   have hj2 : gIdx2 g ≤ g := le_trans (pi₁_le_self _) (le_trans (pi₂_le_self _) (pi₂_le_self _))
@@ -1411,15 +1600,18 @@ instance gateValidHFS_defined : 𝚺ᴬ₀-Relation₃[V] GateValidHFS via gateV
   .mk fun v => by rw [Matrix.fun_eq_vec_three v]; exact gateValidHFSDef_eval _ _ _
 instance gateValidHFS_definable : 𝚺ᴬ₀-Relation₃[V] GateValidHFS := gateValidHFS_defined.to_definable
 
+/-- Well-formedness of a packed circuit `c = pack vc gs out`: the output gate index `out < lh gs`, and every gate `k < lh gs` satisfies `GateValidHFS vc k`. -/
 def WellFormedHFS (c : V) : Prop :=
   exponent c < lh (coefficient c) ∧
     ∀ k < lh (coefficient c), GateValidHFS (program c) k (znth (coefficient c) k)
 
+/-- `𝚺ᴬ₀` formula defining `WellFormedHFS`. -/
 def wellFormedHFSDef : 𝚺ᴬ₀.Semisentence 1 := .mkSigma
   “c. ∃ vc <⁺ c, ∃ gs <⁺ c, ∃ out <⁺ c, ∃ lgs <⁺ 2 * gs,
     !programDef vc c ∧ !coefficientDef gs c ∧ !exponentDef out c ∧ !lhDef lgs gs ∧
     out < lgs ∧ ∀ k < lgs, ∃ gk <⁺ gs, !znthDef gk gs k ∧ !gateValidHFSDef vc k gk”
 
+/-- Evaluation correctness of `wellFormedHFSDef`. -/
 @[simp] theorem wellFormedHFSDef_eval (c : V) :
     wellFormedHFSDef.val.Evalb ![c] ↔ WellFormedHFS c := by
   suffices (exponent c < lh (coefficient c) ∧
@@ -1434,6 +1626,7 @@ instance wellFormedHFS_defined : 𝚺ᴬ₀-Predicate[V] WellFormedHFS via wellF
 instance wellFormedHFS_definable : 𝚺ᴬ₀-Predicate[V] WellFormedHFS := wellFormedHFS_defined.to_definable
 
 open scoped Classical in
+/-- Parses a normalized binary word `xs` into a well-formed packed circuit `c = pack vc gs out`, returning `c + 1` on exact well-formed match and `0` otherwise. -/
 noncomputable def parseCircuitHFS (xs : V) : V :=
   let ny := norm xs
   let u1 := parseUnaryAt ny 0
@@ -1445,6 +1638,7 @@ noncomputable def parseCircuitHFS (xs : V) : V :=
     c + 1
   else 0
 
+/-- `𝚺ᴬ₁` graph formula defining `parseCircuitHFS`. -/
 def parseCircuitHFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “r xs. ∃ ny ly u1 u2 u3 u4,
     !normDef ny xs ∧ !lhDef ly ny ∧ !parseUnaryAtDef u1 ny 0 ∧
@@ -1458,6 +1652,7 @@ def parseCircuitHFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
         ((u1 ≠ 0 ∧ u2 ≠ 0 ∧ u3 ≠ 0 ∧ u4 ≠ 0 ∧ pend = ly ∧ !wellFormedHFSDef c ∧ r = c + 1) ∨
          (¬(u1 ≠ 0 ∧ u2 ≠ 0 ∧ u3 ≠ 0 ∧ u4 ≠ 0 ∧ pend = ly ∧ !wellFormedHFSDef c) ∧ r = 0))”
 
+/-- Evaluation correctness of `parseCircuitHFSDef`. -/
 @[simp] theorem parseCircuitHFSDef_eval (r xs : V) :
     parseCircuitHFSDef.val.Evalb ![r, xs] ↔ r = parseCircuitHFS xs := by
   classical
@@ -1479,8 +1674,10 @@ def parseCircuitHFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
 instance parseCircuitHFS_defined : 𝚺ᴬ₁-Function₁[V] parseCircuitHFS via parseCircuitHFSDef := def1 parseCircuitHFSDef_eval
 instance parseCircuitHFS_definable : 𝚺ᴬ₁-Function₁[V] parseCircuitHFS := parseCircuitHFS_defined.to_definable
 
+/-- `parseCircuitHFS` is invariant under word normalization. -/
 @[simp] theorem parseCircuitHFS_norm (xs : V) : parseCircuitHFS (norm xs) = parseCircuitHFS xs := by unfold parseCircuitHFS; rw [norm_idempotent]
 
+/-- Structural consequences of `parseCircuitHFS xs = c + 1`: `c` is well-formed, its gate table is a `Seq`, and every oracle gate's query length is strictly less than `wlen xs`. -/
 theorem parseCircuitHFS_spec {xs c : V} (h : parseCircuitHFS xs = c + 1) :
     WellFormedHFS c ∧ Seq (coefficient c) ∧
       ∀ k < lh (coefficient c), gTag (znth (coefficient c) k) = 5 →
@@ -1511,9 +1708,12 @@ theorem parseCircuitHFS_spec {xs c : V} (h : parseCircuitHFS xs = c + 1) :
     exact ⟨hs_k, by simpa [hpend, ny, WordNormalization.length] using hlt_k⟩
   · exact zne1 h
 
+/-- Reads bit `i` of HFS sequence `vs` as a Boolean value in `{0, 1}` (`1` iff `znth vs i = 1`). -/
 noncomputable def lookupBitHFS (vs i : V) : V := if znth vs i = 1 then 1 else 0
+/-- `𝚺ᴬ₀` graph formula defining `lookupBitHFS`. -/
 def lookupBitHFSDef : 𝚺ᴬ₀.Semisentence 3 := .mkSigma
   “b vs i. (!znthDef 1 vs i ∧ b = 1) ∨ (¬!znthDef 1 vs i ∧ b = 0)”
+/-- Evaluation correctness of `lookupBitHFSDef`. -/
 @[simp] theorem lookupBitHFSDef_eval (b vs i : V) :
     lookupBitHFSDef.val.Evalb ![b, vs, i] ↔ b = lookupBitHFS vs i := by
   by_cases h1 : znth vs i = 1
@@ -1523,35 +1723,45 @@ def lookupBitHFSDef : 𝚺ᴬ₀.Semisentence 3 := .mkSigma
 instance lookupBitHFS_defined : 𝚺ᴬ₀-Function₂[V] lookupBitHFS via lookupBitHFSDef := def2_0 lookupBitHFSDef_eval
 instance lookupBitHFS_definable : 𝚺ᴬ₀-Function₂[V] lookupBitHFS := lookupBitHFS_defined.to_definable
 
+/-- `lookupBitHFS vs i` is always `< 2`. -/
 theorem lookupBitHFS_lt_two (vs i : V) : lookupBitHFS vs i < 2 := by unfold lookupBitHFS; split_ifs <;> [exact one_lt_two; exact t2]
 
+/-- Primitive-recursion blueprint gathering `k` bits from wire-value sequence `vs` at the indices listed in `is`. -/
 def mapLookupBlueprint : PR.Blueprint 2 where
   zero := .mkSigma “z vs is. z = 0”
   succ := .mkSigma “w z k vs is. ∃ idx b, !znthDef idx is k ∧ !lookupBitHFSDef b vs idx ∧ !seqConsDef w z b”
 
+/-- Model-level `PR.Construction` realizing `mapLookupBlueprint` in `V`. -/
 noncomputable def mapLookupConstruction : PR.Construction V mapLookupBlueprint where
   zero := fun _ => 0
   succ := fun p k z => z ⁀' lookupBitHFS (p 0) (znth (p 1) k)
   zero_defined := .mk fun _ => by simp [mapLookupBlueprint]
   succ_defined := .mk fun _ => by simp [mapLookupBlueprint]
 
+/-- Gathers the first `k` wire values from `vs` indexed by `is` into a binary word (used to assemble oracle query words). -/
 noncomputable def mapLookupIter (vs is k : V) : V := mapLookupConstruction.result ![vs, is] k
+/-- `𝚺ᴬ₁` graph formula defining `(k, vs, is) ↦ mapLookupIter vs is k`. -/
 def mapLookupIterDef : 𝚺ᴬ₁.Semisentence 4 := mapLookupBlueprint.resultDef
 instance mapLookupIter_defined : 𝚺ᴬ₁-Function₃[V] (fun k vs is => mapLookupIter vs is k) via mapLookupIterDef :=
   .mk fun _ => by simp [mapLookupIterDef, mapLookupConstruction.result_defined_iff]; rfl
+/-- `𝚺ᴬ₁` graph formula defining `mapLookupIter` in argument order `(vs, is, k)`. -/
 def mapLookupIterOrderedDef : 𝚺ᴬ₁.Semisentence 4 := mapLookupIterDef.rew (Rew.subst ![#0, #3, #1, #2])
 instance mapLookupIter_ordered_defined : 𝚺ᴬ₁-Function₃[V] mapLookupIter via mapLookupIterOrderedDef :=
   .mk fun _ => by simp [mapLookupIterOrderedDef]
 instance mapLookupIter_definable : 𝚺ᴬ₁-Function₃[V] mapLookupIter := mapLookupIter_ordered_defined.to_definable
 
+/-- Assembles the full binary word of wire values from `vs` at all indices in `is`. -/
 noncomputable def mapLookupHFS (vs is : V) : V := mapLookupIter vs is (lh is)
+/-- `𝚺ᴬ₁` graph formula defining `mapLookupHFS`. -/
 def mapLookupHFSDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “w vs is. ∃ l, !lhDef l is ∧ !mapLookupIterDef w l vs is”
+/-- Evaluation correctness of `mapLookupHFSDef`. -/
 @[simp] theorem mapLookupHFSDef_eval (w vs is : V) :
     mapLookupHFSDef.val.Evalb ![w, vs, is] ↔ w = mapLookupHFS vs is := by simp [mapLookupHFSDef, mapLookupHFS]
 instance mapLookupHFS_defined : 𝚺ᴬ₁-Function₂[V] mapLookupHFS via mapLookupHFSDef := def2 mapLookupHFSDef_eval
 instance mapLookupHFS_definable : 𝚺ᴬ₁-Function₂[V] mapLookupHFS := mapLookupHFS_defined.to_definable
 
+/-- `mapLookupIter vs is k` is always a valid binary word. -/
 theorem mapLookupIter_word (vs is k : V) : Word (mapLookupIter vs is k) := by
   sig1_ind k
   case zero => simp [mapLookupIter, mapLookupConstruction, word_zero]
@@ -1560,6 +1770,7 @@ theorem mapLookupIter_word (vs is k : V) : Word (mapLookupIter vs is k) := by
       simp [mapLookupIter, mapLookupConstruction]]
     exact ih.append (lookupBitHFS_lt_two _ _)
 
+/-- The length of `mapLookupIter vs is k` is `k`. -/
 @[simp] theorem mapLookupIter_lh (vs is k : V) : lh (mapLookupIter vs is k) = k := by
   sig1_ind k
   case zero => simp [mapLookupIter, mapLookupConstruction]
@@ -1568,6 +1779,7 @@ theorem mapLookupIter_word (vs is k : V) : Word (mapLookupIter vs is k) := by
       simp [mapLookupIter, mapLookupConstruction]]
     simp [(mapLookupIter_word vs is k).1, ih]
 
+/-- Entry `i < k` of `mapLookupIter vs is k` equals `lookupBitHFS vs (znth is i)`. -/
 theorem mapLookupIter_znth (vs is : V) :
     ∀ k i, i < k → znth (mapLookupIter vs is k) i = lookupBitHFS vs (znth is i) := by
   pi1_intro k
@@ -1582,11 +1794,15 @@ theorem mapLookupIter_znth (vs is : V) :
     · rw [znth_append_old hs (hl.symm ▸ hlt)]; exact ih i hlt
     · simpa [hl] using znth_append_last hs (lookupBitHFS vs (znth is i))
 
+/-- `mapLookupHFS vs is` is always a valid binary word. -/
 theorem mapLookupHFS_word (vs is : V) : Word (mapLookupHFS vs is) := mapLookupIter_word vs is (lh is)
+/-- The length of `mapLookupHFS vs is` equals `lh is`. -/
 @[simp] theorem mapLookupHFS_lh (vs is : V) : lh (mapLookupHFS vs is) = lh is := mapLookupIter_lh vs is (lh is)
+/-- Entry `i < lh is` of `mapLookupHFS vs is` equals `lookupBitHFS vs (znth is i)`. -/
 theorem mapLookupHFS_znth (vs is : V) {i : V} (hi : i < lh is) :
     znth (mapLookupHFS vs is) i = lookupBitHFS vs (znth is i) := mapLookupIter_znth vs is (lh is) i hi
 
+/-- Evaluates a single packed gate `g` on circuit input word `z`, prefix wire values `vs`, and parametric Boolean oracle `OVal param`. -/
 noncomputable def evalGateVal (OVal : V → V → V) (param z vs g : V) : V :=
   let tg := gTag g
   if tg = 0 then 0
@@ -1596,6 +1812,7 @@ noncomputable def evalGateVal (OVal : V → V → V) (param z vs g : V) : V :=
   else if tg = 4 then (if lookupBitHFS vs (gIdx1 g) = 1 ∧ lookupBitHFS vs (gIdx2 g) = 1 then 1 else 0)
   else (if OVal param (mapLookupHFS vs (gSources g)) = 1 then 1 else 0)
 
+/-- `𝚺ᴬ₁` graph formula defining `evalGateVal` relative to an oracle definition `OValDef`. -/
 def evalGateValDef (OValDef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisentence 5 := .mkSigma
   “b param z vs g. ∃ tg i1 j2 is,
     !programDef tg g ∧ !coefficientDef i1 g ∧ !gIdx2Def j2 g ∧ !gSourcesDef is g ∧
@@ -1610,6 +1827,7 @@ def evalGateValDef (OValDef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisenten
        !mapLookupHFSDef q vs is ∧ !OValDef oq param q ∧
        ((oq = 1 ∧ b = 1) ∨ (oq ≠ 1 ∧ b = 0))))”
 
+/-- Evaluation correctness of `evalGateValDef`. -/
 @[simp] theorem evalGateValDef_eval (OVal : V → V → V) {OValDef : 𝚺ᴬ₁.Semisentence 3}
     (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef) (b param z vs g : V) :
     (evalGateValDef OValDef).val.Evalb ![b, param, z, vs, g] ↔ b = evalGateVal OVal param z vs g := by
@@ -1617,6 +1835,7 @@ def evalGateValDef (OValDef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisenten
   exact ⟨by unfold_ex_bwd; exact (ite6_branch ex1_iff ex2_ite2_and ex2_ite_chain).mp (by assumption),
          by intro hr; intro_ex_eqs; exact (ite6_branch ex1_iff ex2_ite2_and ex2_ite_chain).mpr hr⟩
 
+/-- `𝚺ᴬ₁`-definability of `evalGateVal` via `evalGateValDef`. -/
 theorem evalGateVal_defined (OVal : V → V → V) {OValDef : 𝚺ᴬ₁.Semisentence 3}
     (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef) :
     𝚺ᴬ₁.DefinedFunction (fun v : Fin 4 → V => evalGateVal OVal (v 0) (v 1) (v 2) (v 3)) (evalGateValDef OValDef) :=
@@ -1626,6 +1845,7 @@ theorem evalGateVal_defined (OVal : V → V → V) {OValDef : 𝚺ᴬ₁.Semisen
       rcases this with rfl | rfl | rfl | rfl | rfl <;> rfl
     rw [hv]; exact evalGateValDef_eval OVal hO _ _ _ _ _
 
+/-- `evalGateVal` always returns a bit `< 2`. -/
 theorem evalGateVal_lt_two (OVal : V → V → V) (param z vs g : V) :
     evalGateVal OVal param z vs g < 2 := by
   unfold evalGateVal; dsimp only
@@ -1639,11 +1859,13 @@ theorem evalGateVal_lt_two (OVal : V → V → V) (param z vs g : V) :
   · exact one_lt_two
   · exact t2
 
+/-- Primitive-recursion blueprint evaluating a sequence of gates `gs` one wire at a time relative to `OValDef`. -/
 def evalGatesBlueprint (OValDef : 𝚺ᴬ₁.Semisentence 3) : PR.Blueprint 3 where
   zero := .mkSigma “vs param z gs. vs = 0”
   succ := .mkSigma “vs' vs k param z gs. ∃ g b,
     !znthDef g gs k ∧ !(evalGateValDef OValDef) b param z vs g ∧ !seqConsDef vs' vs b”
 
+/-- Model-level `PR.Construction` realizing `evalGatesBlueprint` in `V`. -/
 noncomputable def evalGatesConstruction (OVal : V → V → V) (OValDef : 𝚺ᴬ₁.Semisentence 3)
     (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef) : PR.Construction V (evalGatesBlueprint OValDef) where
   zero := fun _ => 0
@@ -1651,14 +1873,19 @@ noncomputable def evalGatesConstruction (OVal : V → V → V) (OValDef : 𝚺�
   zero_defined := .mk fun _ => by simp [evalGatesBlueprint]
   succ_defined := .mk fun _ => by simp [evalGatesBlueprint, (evalGateVal_defined OVal hO).iff]
 
+/-! ### Parametric Oracle-Circuit Evaluation, Satisfiability, Round-Trip Encoding, and Test Circuits -/
+
 section WithOVal
 variable (OVal : V → V → V) {OValDef : 𝚺ᴬ₁.Semisentence 3} (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef)
+/-- Evaluates the first `k` gates of `gs` on input `z` with oracle `OVal param`, returning the length-`k` wire-value word. -/
 noncomputable def evalGatesIter (param z gs k : V) : V :=
   (evalGatesConstruction OVal OValDef hO).result ![param, z, gs] k
 
+/-- Evaluating zero gates yields the empty wire-value sequence `0`. -/
 @[simp] theorem evalGatesIter_zero (param z gs : V) :
     evalGatesIter OVal hO param z gs 0 = 0 := by simp [evalGatesIter, evalGatesConstruction]
 
+/-- Recursive step of `evalGatesIter`: appends the evaluated bit of gate `k` onto the prior wire values. -/
 @[simp] theorem evalGatesIter_succ (param z gs k : V) :
     evalGatesIter OVal hO param z gs (k + 1) =
       evalGatesIter OVal hO param z gs k ⁀'
@@ -1669,33 +1896,41 @@ instance evalGatesIter_step_definable (param z gs : V) :
   ((evalGatesConstruction OVal OValDef hO).result_defined.to_definable.retractiont
     ![#0, #1, &param, &z, &gs]).of_iff fun _ => by simp [evalGatesIter, Matrix.fun_eq_vec_three]
 
+/-- Evaluates all `lh gs` gates of `gs` on input `z` with oracle `OVal param`. -/
 noncomputable def evalGatesVal (param z gs : V) : V :=
   evalGatesIter OVal hO param z gs (lh gs)
 
+/-- Evaluates packed circuit `c` on input word `z` with oracle `OVal param`, returning the output wire bit in `{0, 1}`. -/
 noncomputable def evaluateCircuitVal (param c z : V) : V :=
   lookupBitHFS (evalGatesVal OVal hO param z (coefficient c)) (exponent c)
 
+/-- `𝚺ᴬ₁` graph formula defining `evaluateCircuitVal` relative to `OValDef`. -/
 def evaluateCircuitValDef (OValDef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “b param c z. ∃ gs lgs out vs,
     !coefficientDef gs c ∧ !lhDef lgs gs ∧ !exponentDef out c ∧
     !(evalGatesBlueprint OValDef).resultDef vs lgs param z gs ∧ !lookupBitHFSDef b vs out”
 
+/-- Evaluation correctness of `evaluateCircuitValDef`. -/
 @[simp] theorem evaluateCircuitValDef_eval (b param c z : V) :
     (evaluateCircuitValDef OValDef).val.Evalb ![b, param, c, z] ↔ b = evaluateCircuitVal OVal hO param c z := by
   simp [evaluateCircuitValDef, evaluateCircuitVal, evalGatesVal, evalGatesIter,
     (evalGatesConstruction OVal OValDef hO).result_defined_iff, Matrix.fun_eq_vec_three]
 
+/-- `𝚺ᴬ₁`-definability of `evaluateCircuitVal` via `evaluateCircuitValDef`. -/
 theorem evaluateCircuitVal_defined :
     𝚺ᴬ₁-Function₃[V] (evaluateCircuitVal OVal hO) via (evaluateCircuitValDef OValDef) :=
   .mk fun v => by rw [Matrix.fun_eq_vec_four v]; exact evaluateCircuitValDef_eval OVal hO _ _ _ _
 
+/-- `evaluateCircuitVal` always returns a bit `< 2`. -/
 theorem evaluateCircuitVal_lt_two (param c z : V) :
     evaluateCircuitVal OVal hO param c z < 2 := lookupBitHFS_lt_two _ _
 
+/-- `evaluateCircuitVal` takes values exclusively in `{0, 1}`. -/
 theorem evaluateCircuitVal_dichotomy (param c z : V) :
     evaluateCircuitVal OVal hO param c z = 0 ∨ evaluateCircuitVal OVal hO param c z = 1 :=
   le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp (evaluateCircuitVal_lt_two OVal hO param c z))
 
+/-- `evalGatesIter` always produces a valid binary word of wire values. -/
 theorem evalGatesIter_word (param z gs k : V) :
     Word (evalGatesIter OVal hO param z gs k) := by
   sig1_ind k
@@ -1706,6 +1941,7 @@ theorem evalGatesIter_word (param z gs k : V) :
       simp [evalGatesIter, evalGatesConstruction]]
     exact ih.append (evalGateVal_lt_two _ _ _ _ _)
 
+/-- The length of `evalGatesIter OVal hO param z gs k` is `k`. -/
 @[simp] theorem evalGatesIter_lh (param z gs k : V) :
     lh (evalGatesIter OVal hO param z gs k) = k := by
   sig1_ind k
@@ -1738,6 +1974,7 @@ private theorem evalGateVal_congr_oracle {O₁ O₂ : V → V → V} {p₁ p₂ 
   by_cases t4 : gTag g = 4; · simp [t0, t1, t2, t3, t4]
   simp only [t0, t1, t2, t3, t4, ↓reduceIte, h (h5 t0 t1 t2 t3 t4)]
 
+/-- Oracle-congruence for gate evaluation: if two `𝚺ᴬ₁` oracles agree on all words of length `< L` and every oracle gate in a valid gate table queries length `< L`, both produce identical wire-value sequences. -/
 theorem evalGatesIter_congr (OVal₁ OVal₂ : V → V → V) {OValDef₁ OValDef₂ : 𝚺ᴬ₁.Semisentence 3}
     (hO₁ : 𝚺ᴬ₁-Function₂[V] OVal₁ via OValDef₁) (hO₂ : 𝚺ᴬ₁-Function₂[V] OVal₂ via OValDef₂)
     {p₁ p₂ z gs L : V} (vc : V)
@@ -1763,6 +2000,7 @@ theorem evalGatesIter_congr (OVal₁ OVal₂ : V → V → V) {OValDef₁ OValDe
       (fun t5 => hag _ (mapLookupHFS_word _ _) (by rw [mapLookupHFS_lh]; exact hshort k hlt t5)) (gate_tag5 (hwf k hlt))
 
 open scoped Classical in
+/-- Arithmetized oracle-circuit satisfiability bit: `1` iff `xs` parses to a well-formed circuit `c` satisfied by some input assignment `j < 2^(program c)`, and `0` otherwise. -/
 noncomputable def satBoolVal (param xs : V) : V :=
   let pc := parseCircuitHFS xs
   if pc ≠ 0 ∧ ∃ j < Exp.exp (program (pc - 1)),
@@ -1770,12 +2008,14 @@ noncomputable def satBoolVal (param xs : V) : V :=
     1
   else 0
 
+/-- `𝚺ᴬ₁` graph formula defining `satBoolVal` via bounded search over `j < 2^(program c)`. -/
 def satBoolValDef (OValDef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “res param xs. ∃ pc c vc E,
     !parseCircuitHFSDef pc xs ∧ !subDef c pc 1 ∧ !programDef vc c ∧ !expDef E vc ∧
     ((pc ≠ 0 ∧ (∃ j < E, ∃ z, !bitsHFSDef z vc j ∧ !(evaluateCircuitValDef OValDef) 1 param c z) ∧ res = 1) ∨
      ((pc = 0 ∨ ∀ j < E, ∃ z, !bitsHFSDef z vc j ∧ !(evaluateCircuitValDef OValDef) 0 param c z) ∧ res = 0))”
 
+/-- Evaluation correctness of `satBoolValDef`. -/
 @[simp] theorem satBoolValDef_eval (res param xs : V) :
     (satBoolValDef OValDef).val.Evalb ![res, param, xs] ↔ res = satBoolVal OVal hO param xs := by
   classical
@@ -1813,18 +2053,22 @@ def satBoolValDef (OValDef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisentenc
       · exact Or.inl hpc
       · exact Or.inr fun j hj => (h01 j).mpr fun h1 => hc ⟨hpc, j, hj, h1⟩
 
+/-- `𝚺ᴬ₁`-definability of `satBoolVal` via `satBoolValDef`. -/
 theorem satBoolVal_defined :
     𝚺ᴬ₁-Function₂[V] (satBoolVal OVal hO) via (satBoolValDef OValDef) :=
   .mk fun v => by rw [Matrix.fun_eq_vec_three v]; exact satBoolValDef_eval OVal hO _ _ _
 
+/-- `satBoolVal` always returns a bit `< 2`. -/
 theorem satBoolVal_lt_two (param xs : V) :
     satBoolVal OVal hO param xs < 2 := by
   classical
   unfold satBoolVal; dsimp only; split_ifs <;> [exact one_lt_two; exact t2]
 
+/-- `satBoolVal` depends on `xs` only through `norm xs`. -/
 @[simp] theorem satBoolVal_norm (param xs : V) :
     satBoolVal OVal hO param (norm xs) = satBoolVal OVal hO param xs := by unfold satBoolVal; rw [parseCircuitHFS_norm]
 
+/-- Word-level characterization of `satBoolVal OVal hO param xs = 1`: `xs` parses to `c` and some binary word `z` of length `program c` satisfies `c`. -/
 theorem satBoolVal_eq_one_iff (param xs : V) :
     satBoolVal OVal hO param xs = 1 ↔
       ∃ c, parseCircuitHFS xs = c + 1 ∧
@@ -1842,6 +2086,7 @@ theorem satBoolVal_eq_one_iff (param xs : V) :
       ofBitsHFS z, by rw [hc_eq, add_sub_self, ← hlz]; exact ofBitsHFS_lt_exp z,
       by rw [hc_eq, add_sub_self, ← hlz, bitsHFS_ofBitsHFS hz]; exact hev⟩
 
+/-- Short-query congruence for `satBoolVal`: because every oracle gate in a parsed circuit `xs` queries strictly shorter than `wlen xs`, `satBoolVal` depends only on the oracle's values on words of length `< wlen xs`. -/
 theorem satBoolVal_congr_short (OVal₁ OVal₂ : V → V → V) {OValDef₁ OValDef₂ : 𝚺ᴬ₁.Semisentence 3}
     (hO₁ : 𝚺ᴬ₁-Function₂[V] OVal₁ via OValDef₁) (hO₂ : 𝚺ᴬ₁-Function₂[V] OVal₂ via OValDef₂)
     {p₁ p₂ xs : V}
@@ -1862,6 +2107,7 @@ theorem satBoolVal_congr_short (OVal₁ OVal₂ : V → V → V) {OValDef₁ OVa
   · exact False.elim (zero_ne_one (h20.symm.trans (hiff.mp h11)))
   · exact h11.trans h21.symm
 
+/-- Slicing the full length `lh y` of a sequence `y` from `0` returns `y` itself. -/
 theorem sliceWord_self {y : V} (hy : Seq y) : sliceWord y 0 (lh y) = y := by
   apply (sliceWord_seq y 0 (lh y)).lh_ext hy (sliceWord_lh y 0 (lh y))
   intro i a b ha hb
@@ -1869,6 +2115,7 @@ theorem sliceWord_self {y : V} (hy : Seq y) : sliceWord y 0 (lh y) = y := by
   rw [← (sliceWord_seq y 0 (lh y)).znth_eq_of_mem ha, ← hy.znth_eq_of_mem hb,
     sliceWord_znth y 0 (lh y) i hi, zero_add]
 
+/-- Soundness of `parseUnaryAt` in terms of prefixes: if `parseUnaryAt y pos = ⟪v, nextPos⟫ + 1`, then `sliceWord y 0 nextPos = appendUnary (sliceWord y 0 pos) v`. -/
 theorem parseUnaryAt_sliceWord {y : V} (_hy : Word y) {pos v nextPos : V}
     (h : parseUnaryAt y pos = ⟪v, nextPos⟫ + 1) :
     nextPos ≤ lh y ∧ sliceWord y 0 nextPos = appendUnary (sliceWord y 0 pos) v := by
@@ -1897,34 +2144,43 @@ theorem parseUnaryAt_sliceWord {y : V} (_hy : Word y) {pos v nextPos : V}
       have h0 := appendUnary_znth_zero hs0 k
       rw [sliceWord_lh] at h0; exact h0.symm
 
+/-- Primitive-recursion blueprint appending the unary encodings of the first `k` elements of sequence `is` onto `s`. -/
 def encodeFieldsBlueprint : PR.Blueprint 2 where
   zero := .mkSigma “z s is. z = s”
   succ := .mkSigma “w z k s is. ∃ idx, !znthDef idx is k ∧ !appendUnaryDef w z idx”
 
+/-- Model-level `PR.Construction` realizing `encodeFieldsBlueprint` in `V`. -/
 noncomputable def encodeFieldsConstruction : PR.Construction V encodeFieldsBlueprint where
   zero := fun p => p 0
   succ := fun p k z => appendUnary z (znth (p 1) k)
   zero_defined := .mk fun _ => by simp [encodeFieldsBlueprint]
   succ_defined := .mk fun _ => by simp [encodeFieldsBlueprint]
 
+/-- Appends the unary codes of entries `0 .. k-1` of `is` onto binary word `s`. -/
 noncomputable def encodeFieldsFrom (s is k : V) : V := encodeFieldsConstruction.result ![s, is] k
+/-- `𝚺ᴬ₁` graph formula defining `(k, s, is) ↦ encodeFieldsFrom s is k`. -/
 def encodeFieldsIterDef : 𝚺ᴬ₁.Semisentence 4 := encodeFieldsBlueprint.resultDef
 instance encodeFieldsIter_defined : 𝚺ᴬ₁-Function₃[V] (fun k s is => encodeFieldsFrom s is k) via encodeFieldsIterDef :=
   .mk fun _ => by simp [encodeFieldsIterDef, encodeFieldsConstruction.result_defined_iff]; rfl
+/-- `𝚺ᴬ₁` graph formula defining `encodeFieldsFrom` in argument order `(s, is, k)`. -/
 def encodeFieldsFromDef : 𝚺ᴬ₁.Semisentence 4 := encodeFieldsIterDef.rew (Rew.subst ![#0, #3, #1, #2])
 instance encodeFieldsFrom_defined : 𝚺ᴬ₁-Function₃[V] encodeFieldsFrom via encodeFieldsFromDef :=
   .mk fun _ => by simp [encodeFieldsFromDef]
 instance encodeFieldsFrom_definable : 𝚺ᴬ₁-Function₃[V] encodeFieldsFrom := encodeFieldsFrom_defined.to_definable
 
+/-- Encoding zero fields leaves `s` unchanged. -/
 @[simp] theorem encodeFieldsFrom_zero (s is : V) : encodeFieldsFrom s is 0 = s := by simp [encodeFieldsFrom, encodeFieldsConstruction]
+/-- Recursive step of `encodeFieldsFrom`: appends the unary code of `znth is k`. -/
 @[simp] theorem encodeFieldsFrom_succ (s is k : V) :
     encodeFieldsFrom s is (k + 1) = appendUnary (encodeFieldsFrom s is k) (znth is k) := by simp [encodeFieldsFrom, encodeFieldsConstruction]
 
+/-- `encodeFieldsFrom` preserves the `Word` invariant. -/
 theorem encodeFieldsFrom_word {s : V} (hs : Word s) (is k : V) : Word (encodeFieldsFrom s is k) := by
   sig1_ind k
   case zero => simpa using hs
   case succ k ih => rw [encodeFieldsFrom_succ]; exact appendUnary_word ih _
 
+/-- Prefix monotonicity of `encodeFieldsFrom`: encoding `k ≤ m` fields yields a prefix of encoding `m` fields. -/
 theorem encodeFieldsFrom_mono {s : V} (hs : Word s) (is : V) :
     ∀ m k, k ≤ m → lh (encodeFieldsFrom s is k) ≤ lh (encodeFieldsFrom s is m) ∧
       ∀ i < lh (encodeFieldsFrom s is k), znth (encodeFieldsFrom s is m) i = znth (encodeFieldsFrom s is k) i := by
@@ -1943,6 +2199,7 @@ theorem encodeFieldsFrom_mono {s : V} (hs : Word s) (is : V) :
       rw [appendUnary_znth_old hm _ (lt_of_lt_of_le hi hle), hpre i hi]
     · exact ⟨le_refl _, fun _ _ => rfl⟩
 
+/-- Extensionality of `encodeFieldsFrom` in the first `k` entries of `is`. -/
 theorem encodeFieldsFrom_congr (s : V) {is₁ is₂ : V} :
     ∀ k, (∀ m < k, znth is₁ m = znth is₂ m) → encodeFieldsFrom s is₁ k = encodeFieldsFrom s is₂ k := by
   pi1_intro k
@@ -1952,6 +2209,7 @@ theorem encodeFieldsFrom_congr (s : V) {is₁ is₂ : V} :
     rw [encodeFieldsFrom_succ, encodeFieldsFrom_succ,
       ih (fun m hm => h m (lt_trans hm (lt_add_one k))), h k (lt_add_one k)]
 
+/-- Round-trip prefix lemma: `parseFieldsAt` recovers `sliceWord is 0 k` and the exact end offset from any word whose prefix matches `encodeFieldsFrom s is n`. -/
 theorem parseFieldsAt_prefix {s : V} (hs : Word s) (is n : V) {w : V}
     (hlen : lh (encodeFieldsFrom s is n) ≤ lh w)
     (hpre : ∀ i < lh (encodeFieldsFrom s is n), znth w i = znth (encodeFieldsFrom s is n) i) :
@@ -1975,6 +2233,7 @@ theorem parseFieldsAt_prefix {s : V} (hs : Word s) (is n : V) {w : V}
     rw [parseFieldsAt_succ, ihk]
     simp [parseFieldsStep, hu, sliceWord_succ]
 
+/-- Soundness of `parseFieldsAt`: any successful parse of `n` fields implies the consumed slice of `y` equals `encodeFieldsFrom` of the parsed sequence. -/
 theorem parseFieldsAt_sound {y pos : V} (hy : Word y) (hpos : pos ≤ lh y) :
     ∀ n r, parseFieldsAt y pos n = r + 1 →
       Seq (π₁ r) ∧ lh (π₁ r) = n ∧ π₂ r ≤ lh y ∧
@@ -1996,23 +2255,29 @@ theorem parseFieldsAt_sound {y pos : V} (hy : Word y) (hpos : pos ≤ lh y) :
       encodeFieldsFrom_congr _ n (fun m hm => (znth_append_old hseq (hlh.symm ▸ hm) (π₁ u0)).symm),
       show znth (π₁ r0 ⁀' π₁ u0) n = π₁ u0 by simpa [hlh] using znth_append_last hseq (π₁ u0)]
 
+/-- Constructs the 3-bit HFS word `[b0, b1, b2]`. -/
 noncomputable def mkBits3 (b0 b1 b2 : V) : V := (((0 : V) ⁀' b0) ⁀' b1) ⁀' b2
+/-- `𝚺ᴬ₁` graph formula defining `mkBits3`. -/
 def mkBits3Def : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “w b0 b1 b2. ∃ s1 s2, !seqConsDef s1 0 b0 ∧ !seqConsDef s2 s1 b1 ∧ !seqConsDef w s2 b2”
+/-- Evaluation correctness of `mkBits3Def`. -/
 @[simp] theorem mkBits3Def_eval (w b0 b1 b2 : V) :
     mkBits3Def.val.Evalb ![w, b0, b1, b2] ↔ w = mkBits3 b0 b1 b2 := by simp [mkBits3Def, mkBits3]
 instance mkBits3_defined : 𝚺ᴬ₁-Function₃[V] mkBits3 via mkBits3Def := def3 mkBits3Def_eval
 instance mkBits3_definable : 𝚺ᴬ₁-Function₃[V] mkBits3 := mkBits3_defined.to_definable
 
+/-- `mkBits3 b0 b1 b2` is a binary word whenever `b0, b1, b2 < 2`. -/
 theorem mkBits3_word {b0 b1 b2 : V} (h0 : b0 < 2) (h1 : b1 < 2) (h2 : b2 < 2) : Word (mkBits3 b0 b1 b2) :=
   ((word_zero.append h0).append h1).append h2
 
+/-- The length of `mkBits3 b0 b1 b2` is `3`. -/
 theorem mkBits3_lh (b0 b1 b2 : V) : lh (mkBits3 b0 b1 b2) = 3 := by
   have s1 : Seq ((0 : V) ⁀' b0) := sequence_zero.seqCons b0
   have s2 : Seq (((0 : V) ⁀' b0) ⁀' b1) := s1.seqCons b1
   rw [mkBits3, s2.lh_seqCons, s1.lh_seqCons, sequence_zero.lh_seqCons,
     PNP.ArithmeticTapeWords.hfs_length_zero, zero_add, one_add_one_eq_two, two_add_one_eq_three]
 
+/-- Indices `0, 1, 2` of `mkBits3 b0 b1 b2` are `b0, b1, b2`. -/
 theorem mkBits3_znth (b0 b1 b2 : V) :
     znth (mkBits3 b0 b1 b2) 0 = b0 ∧ znth (mkBits3 b0 b1 b2) 1 = b1 ∧ znth (mkBits3 b0 b1 b2) 2 = b2 := by
   have s1 : Seq ((0 : V) ⁀' b0) := sequence_zero.seqCons b0
@@ -2027,6 +2292,7 @@ theorem mkBits3_znth (b0 b1 b2 : V) :
     simpa [l1] using znth_append_last s1 b1
   · simpa [mkBits3, l2] using znth_append_last s2 b2
 
+/-- Combined word, length, and entry specification for appending `mkBits3 b0 b1 b2` onto a binary word `s`. -/
 theorem concatWord_mkBits3_spec {s b0 b1 b2 : V} (hs : Word s) (h0 : b0 < 2) (h1 : b1 < 2) (h2 : b2 < 2) :
     Word (concatWord s (mkBits3 b0 b1 b2)) ∧
     lh (concatWord s (mkBits3 b0 b1 b2)) = lh s + 3 ∧
@@ -2048,6 +2314,7 @@ theorem concatWord_mkBits3_spec {s b0 b1 b2 : V} (hs : Word s) (h0 : b0 < 2) (h1
   · simpa [hlens, norm_of_word hm, z2] using
       concatWord_znth_right s (mkBits3 b0 b1 b2) (j := 2) (by rw [hlenm]; norm_num)
 
+/-- Advancing `sliceWord y 0` by `3` bits equals concatenating `mkBits3` of those three bits. -/
 theorem sliceWord_step3 {y pos : V} (hy : Word y) (hpos : pos + 3 ≤ lh y) :
     sliceWord y 0 (pos + 3) =
       concatWord (sliceWord y 0 pos) (mkBits3 (znth y pos) (znth y (pos + 1)) (znth y (pos + 2))) := by
@@ -2085,6 +2352,7 @@ theorem sliceWord_step3 {y pos : V} (hy : Word y) (hpos : pos + 3 ≤ lh y) :
         subst hk2
         simpa [← one_add_one_eq_two, add_assoc] using hz2.symm
 
+/-- Maps gate tag `t ∈ {0..5}` to its 3-bit opcode word (`000` through `101`). -/
 noncomputable def tag3HFS (t : V) : V :=
   if t = 0 then mkBits3 0 0 0
   else if t = 1 then mkBits3 0 0 1
@@ -2093,6 +2361,7 @@ noncomputable def tag3HFS (t : V) : V :=
   else if t = 4 then mkBits3 1 0 0
   else mkBits3 1 0 1
 
+/-- `𝚺ᴬ₁` graph formula defining `tag3HFS`. -/
 def tag3HFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “w t. (t = 0 ∧ !mkBits3Def w 0 0 0) ∨
     (t ≠ 0 ∧ t = 1 ∧ !mkBits3Def w 0 0 1) ∨
@@ -2101,6 +2370,7 @@ def tag3HFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
     (t ≠ 0 ∧ t ≠ 1 ∧ t ≠ 2 ∧ t ≠ 3 ∧ t = 4 ∧ !mkBits3Def w 1 0 0) ∨
     (t ≠ 0 ∧ t ≠ 1 ∧ t ≠ 2 ∧ t ≠ 3 ∧ t ≠ 4 ∧ !mkBits3Def w 1 0 1)”
 
+/-- Evaluation correctness of `tag3HFSDef`. -/
 @[simp] theorem tag3HFSDef_eval (w t : V) :
     tag3HFSDef.val.Evalb ![w, t] ↔ w = tag3HFS t := by
   simp [tag3HFSDef, tag3HFS, numeral_eq_natCast]
@@ -2113,12 +2383,15 @@ def tag3HFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
 instance tag3HFS_defined : 𝚺ᴬ₁-Function₁[V] tag3HFS via tag3HFSDef := def1 tag3HFSDef_eval
 instance tag3HFS_definable : 𝚺ᴬ₁-Function₁[V] tag3HFS := tag3HFS_defined.to_definable
 
+/-- `tag3HFS t` is always a valid binary word. -/
 theorem tag3HFS_word (t : V) : Word (tag3HFS t) := by
   unfold tag3HFS
   split_ifs <;> exact mkBits3_word (by norm_num) (by norm_num) (by norm_num)
 
+/-- The length of `tag3HFS t` is always `3`. -/
 @[simp] theorem tag3HFS_lh (t : V) : lh (tag3HFS t) = 3 := by unfold tag3HFS; split_ifs <;> exact mkBits3_lh _ _ _
 
+/-- Appends the canonical binary encoding of packed gate `g` onto binary word `s`. -/
 noncomputable def encodeGateFrom (s g : V) : V :=
   let tg := gTag g
   let s3 := concatWord s (tag3HFS tg)
@@ -2127,6 +2400,7 @@ noncomputable def encodeGateFrom (s g : V) : V :=
   else if tg = 4 then appendUnary (appendUnary s3 (gIdx1 g)) (gIdx2 g)
   else encodeFieldsFrom (appendUnary s3 (lh (gSources g))) (gSources g) (lh (gSources g))
 
+/-- `𝚺ᴬ₁` graph formula defining `encodeGateFrom`. -/
 def encodeGateFromDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “w s g. ∃ tg i1 j2 is lis t3 s3 u1 u2 us,
     !programDef tg g ∧ !coefficientDef i1 g ∧ !gIdx2Def j2 g ∧ !gSourcesDef is g ∧ !lhDef lis is ∧
@@ -2137,6 +2411,7 @@ def encodeGateFromDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
      (¬(tg = 0 ∨ tg = 1) ∧ ¬(tg = 2 ∨ tg = 3) ∧ tg = 4 ∧ w = u2) ∨
      (¬(tg = 0 ∨ tg = 1) ∧ ¬(tg = 2 ∨ tg = 3) ∧ tg ≠ 4 ∧ !encodeFieldsFromDef w us is lis))”
 
+/-- Evaluation correctness of `encodeGateFromDef`. -/
 @[simp] theorem encodeGateFromDef_eval (w s g : V) :
     encodeGateFromDef.val.Evalb ![w, s, g] ↔ w = encodeGateFrom s g := by
   rw [encodeGateFromDef]; eval_sigma; unfold encodeGateFrom gTag gIdx1; dsimp only
@@ -2145,6 +2420,7 @@ def encodeGateFromDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
 instance encodeGateFrom_defined : 𝚺ᴬ₁-Function₂[V] encodeGateFrom via encodeGateFromDef := def2 encodeGateFromDef_eval
 instance encodeGateFrom_definable : 𝚺ᴬ₁-Function₂[V] encodeGateFrom := encodeGateFrom_defined.to_definable
 
+/-- `encodeGateFrom` preserves the `Word` invariant. -/
 theorem encodeGateFrom_word {s : V} (_hs : Word s) (g : V) : Word (encodeGateFrom s g) := by
   unfold encodeGateFrom; dsimp only
   have hs3 : Word (concatWord s (tag3HFS (gTag g))) := concatWord_word _ _
@@ -2154,6 +2430,7 @@ theorem encodeGateFrom_word {s : V} (_hs : Word s) (g : V) : Word (encodeGateFro
   · exact appendUnary_word (appendUnary_word hs3 _) _
   · exact encodeFieldsFrom_word (appendUnary_word hs3 _) _ _
 
+/-- Prefix preservation of `encodeGateFrom`: `s` is a prefix of `encodeGateFrom s g`. -/
 theorem encodeGateFrom_prefix {s : V} (hs : Word s) (g : V) :
     lh s ≤ lh (encodeGateFrom s g) ∧ ∀ i < lh s, znth (encodeGateFrom s g) i = znth s i := by
   have hs3 : Word (concatWord s (tag3HFS (gTag g))) := concatWord_word _ _
@@ -2181,6 +2458,7 @@ theorem encodeGateFrom_prefix {s : V} (hs : Word s) (g : V) :
       (hm_pre i (lt_of_lt_of_le hi (le_trans hl3 hlu1))).trans
         ((appendUnary_znth_old hs3.1 _ (lt_of_lt_of_le hi hl3)).trans (hp3 i hi))⟩
 
+/-- Canonicality predicate on a packed gate `g`, requiring unused payload slots to be `0` and oracle-gate source lists to satisfy `Seq`. -/
 def CanonicalGateHFS (g : V) : Prop :=
   g = packGate 0 0 0 0 ∨ g = packGate 1 0 0 0 ∨
   (gTag g = 2 ∧ g = packGate 2 (gIdx1 g) 0 0) ∨
@@ -2188,6 +2466,7 @@ def CanonicalGateHFS (g : V) : Prop :=
   (gTag g = 4 ∧ g = packGate 4 (gIdx1 g) (gIdx2 g) 0) ∨
   (gTag g = 5 ∧ Seq (gSources g) ∧ g = packGate 5 0 0 (gSources g))
 
+/-- Round-trip prefix lemma: `parseGateAt` recovers any canonical gate `g` and its exact end offset from a word agreeing with `encodeGateFrom s g`. -/
 theorem parseGateAt_prefix {s g : V} (hs : Word s) (hcan : CanonicalGateHFS g) {w : V}
     (hlen : lh (encodeGateFrom s g) ≤ lh w)
     (hpre : ∀ i < lh (encodeGateFrom s g), znth w i = znth (encodeGateFrom s g) i) :
@@ -2291,6 +2570,7 @@ private theorem gateTagAt_bits {y pos : V} :
   split_ifs with c1 c2 c3 c4 c5 c6 <;>
     (refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> first | (intro h; norm_num at h; done) | exact go c1 | exact go c2 | exact go c3 | exact go c4 | exact go c5 | exact go c6)
 
+/-- Soundness of `parseGateAt`: any successful gate parse produces a canonical gate whose encoding matches the consumed slice of `y`. -/
 theorem parseGateAt_sound {y pos g nextPos : V} (hy : Word y) (h : parseGateAt y pos = ⟪g, nextPos⟫ + 1) :
     CanonicalGateHFS g ∧ nextPos ≤ lh y ∧ sliceWord y 0 nextPos = encodeGateFrom (sliceWord y 0 pos) g := by
   have hb := gateTagAt_bits (y := y) (pos := pos)
@@ -2308,34 +2588,43 @@ theorem parseGateAt_sound {y pos g nextPos : V} (hy : Word y) (h : parseGateAt y
   · obtain ⟨hp3, z0, z1, z2⟩ := hb.2.2.2.2.2 t6; obtain ⟨hp4_le, husl1⟩ := us hu1; obtain ⟨hseq, hlh, hnext, hfsl⟩ := parseFieldsAt_sound hy hp4_le (π₁ u1v) u2v hu2
     exact ⟨Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨by simp, by simpa using hseq, by simp⟩)))), hnext, by rw [hfsl, husl1, sliceWord_step3 hy hp3, z0, z1, z2, ← hlh]; simp [encodeGateFrom, tag3HFS]⟩
 
+/-- Primitive-recursion blueprint appending the binary encodings of the first `k` gates of `gs` onto `s`. -/
 def encodeGatesBlueprint : PR.Blueprint 2 where
   zero := .mkSigma “z s gs. z = s”
   succ := .mkSigma “w z k s gs. ∃ g, !znthDef g gs k ∧ !encodeGateFromDef w z g”
 
+/-- Model-level `PR.Construction` realizing `encodeGatesBlueprint` in `V`. -/
 noncomputable def encodeGatesConstruction : PR.Construction V encodeGatesBlueprint where
   zero := fun p => p 0
   succ := fun p k z => encodeGateFrom z (znth (p 1) k)
   zero_defined := .mk fun _ => by simp [encodeGatesBlueprint]
   succ_defined := .mk fun _ => by simp [encodeGatesBlueprint]
 
+/-- Appends the binary encodings of gates `0 .. k-1` of `gs` onto binary word `s`. -/
 noncomputable def encodeGatesFrom (s gs k : V) : V := encodeGatesConstruction.result ![s, gs] k
+/-- `𝚺ᴬ₁` graph formula defining `(k, s, gs) ↦ encodeGatesFrom s gs k`. -/
 def encodeGatesIterDef : 𝚺ᴬ₁.Semisentence 4 := encodeGatesBlueprint.resultDef
 instance encodeGatesIter_defined : 𝚺ᴬ₁-Function₃[V] (fun k s gs => encodeGatesFrom s gs k) via encodeGatesIterDef :=
   .mk fun _ => by simp [encodeGatesIterDef, encodeGatesConstruction.result_defined_iff]; rfl
+/-- `𝚺ᴬ₁` graph formula defining `encodeGatesFrom` in argument order `(s, gs, k)`. -/
 def encodeGatesFromDef : 𝚺ᴬ₁.Semisentence 4 := encodeGatesIterDef.rew (Rew.subst ![#0, #3, #1, #2])
 instance encodeGatesFrom_defined : 𝚺ᴬ₁-Function₃[V] encodeGatesFrom via encodeGatesFromDef :=
   .mk fun _ => by simp [encodeGatesFromDef]
 instance encodeGatesFrom_definable : 𝚺ᴬ₁-Function₃[V] encodeGatesFrom := encodeGatesFrom_defined.to_definable
 
+/-- Encoding zero gates leaves `s` unchanged. -/
 @[simp] theorem encodeGatesFrom_zero (s gs : V) : encodeGatesFrom s gs 0 = s := by simp [encodeGatesFrom, encodeGatesConstruction]
+/-- Recursive step of `encodeGatesFrom`: appends the encoding of gate `k`. -/
 @[simp] theorem encodeGatesFrom_succ (s gs k : V) :
     encodeGatesFrom s gs (k + 1) = encodeGateFrom (encodeGatesFrom s gs k) (znth gs k) := by simp [encodeGatesFrom, encodeGatesConstruction]
 
+/-- `encodeGatesFrom` preserves the `Word` invariant. -/
 theorem encodeGatesFrom_word {s : V} (hs : Word s) (gs k : V) : Word (encodeGatesFrom s gs k) := by
   sig1_ind k
   case zero => simpa using hs
   case succ k ih => rw [encodeGatesFrom_succ]; exact encodeGateFrom_word ih _
 
+/-- Prefix monotonicity of `encodeGatesFrom`: encoding `k ≤ m` gates yields a prefix of encoding `m` gates. -/
 theorem encodeGatesFrom_mono {s : V} (hs : Word s) (gs : V) :
     ∀ m k, k ≤ m → lh (encodeGatesFrom s gs k) ≤ lh (encodeGatesFrom s gs m) ∧
       ∀ i < lh (encodeGatesFrom s gs k), znth (encodeGatesFrom s gs m) i = znth (encodeGatesFrom s gs k) i := by
@@ -2353,6 +2642,7 @@ theorem encodeGatesFrom_mono {s : V} (hs : Word s) (gs : V) :
       exact ⟨le_trans hle hgl, fun i hi => (hgp i (lt_of_lt_of_le hi hle)).trans (hpre i hi)⟩
     · exact ⟨le_refl _, fun _ _ => rfl⟩
 
+/-- Extensionality of `encodeGatesFrom` in the first `k` gates of `gs`. -/
 theorem encodeGatesFrom_congr (s : V) {gs₁ gs₂ : V} :
     ∀ k, (∀ m < k, znth gs₁ m = znth gs₂ m) → encodeGatesFrom s gs₁ k = encodeGatesFrom s gs₂ k := by
   pi1_intro k
@@ -2362,6 +2652,7 @@ theorem encodeGatesFrom_congr (s : V) {gs₁ gs₂ : V} :
     rw [encodeGatesFrom_succ, encodeGatesFrom_succ,
       ih (fun m hm => h m (lt_trans hm (lt_add_one k))), h k (lt_add_one k)]
 
+/-- Round-trip prefix lemma: `parseGatesAt` recovers `sliceWord gs 0 k` and the exact end offset from any word whose prefix matches `encodeGatesFrom s gs n`. -/
 theorem parseGatesAt_prefix {s gs n : V} (hs : Word s)
     (hcan : ∀ k < n, CanonicalGateHFS (znth gs k)) {w : V}
     (hlen : lh (encodeGatesFrom s gs n) ≤ lh w)
@@ -2386,6 +2677,7 @@ theorem parseGatesAt_prefix {s gs n : V} (hs : Word s)
     rw [parseGatesAt_succ, ihk]
     simp [parseGatesStep, hu, sliceWord_succ]
 
+/-- `𝚺ᴬ₀` formula defining `CanonicalGateHFS`. -/
 def canonicalGateHFSDef : 𝚺ᴬ₀.Semisentence 1 := .mkSigma
   “g. ∃ i1 <⁺ g, ∃ j2 <⁺ g, ∃ is <⁺ g, !coefficientDef i1 g ∧ !gIdx2Def j2 g ∧ !gSourcesDef is g ∧
     (!packGateDef g 0 0 0 0 ∨ !packGateDef g 1 0 0 0 ∨
@@ -2394,6 +2686,7 @@ def canonicalGateHFSDef : 𝚺ᴬ₀.Semisentence 1 := .mkSigma
      (!programDef 4 g ∧ !packGateDef g 4 i1 j2 0) ∨
      (!programDef 5 g ∧ :Seq is ∧ !packGateDef g 5 0 0 is))”
 
+/-- Evaluation correctness of `canonicalGateHFSDef`. -/
 @[simp] theorem canonicalGateHFSDef_eval (g : V) :
     canonicalGateHFSDef.val.Evalb ![g] ↔ CanonicalGateHFS g := by
   have hj2 : gIdx2 g ≤ g := le_trans (pi₁_le_self _) (le_trans (pi₂_le_self _) (pi₂_le_self _))
@@ -2408,6 +2701,7 @@ def canonicalGateHFSDef : 𝚺ᴬ₀.Semisentence 1 := .mkSigma
 instance canonicalGateHFS_defined : 𝚺ᴬ₀-Predicate[V] CanonicalGateHFS via canonicalGateHFSDef := defP1_0 canonicalGateHFSDef_eval
 instance canonicalGateHFS_definable : 𝚺ᴬ₀-Predicate[V] CanonicalGateHFS := canonicalGateHFS_defined.to_definable
 
+/-- Soundness of `parseGatesAt`: a successful parse of `ng` gates yields a sequence of canonical gates whose encoding matches the consumed slice of `y`. -/
 theorem parseGatesAt_sound {y pos : V} (hy : Word y) (hpos : pos ≤ lh y) :
     ∀ ng r, parseGatesAt y pos ng = r + 1 →
       Seq (π₁ r) ∧ lh (π₁ r) = ng ∧ π₂ r ≤ lh y ∧
@@ -2436,30 +2730,36 @@ theorem parseGatesAt_sound {y pos : V} (hy : Word y) (hpos : pos ≤ lh y) :
         encodeGatesFrom_congr _ ng (fun m hm => (znth_append_old hseq (hlh.symm ▸ hm) (π₁ u0)).symm),
         show znth (π₁ r0 ⁀' π₁ u0) ng = π₁ u0 by simpa [hlh] using znth_append_last hseq (π₁ u0)]
 
+/-- Encodes a packed circuit `c = pack vc gs out` into its self-delimiting binary word representation. -/
 noncomputable def encodeCircuitHFS (c : V) : V :=
   let h1 := appendUnary 0 (program c)
   let h2 := appendUnary h1 (lh (coefficient c))
   let h3 := appendUnary h2 (exponent c)
   encodeGatesFrom h3 (coefficient c) (lh (coefficient c))
 
+/-- `𝚺ᴬ₁` graph formula defining `encodeCircuitHFS`. -/
 def encodeCircuitHFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “w c. ∃ vc gs lgs out h1 h2 h3,
     !programDef vc c ∧ !coefficientDef gs c ∧ !lhDef lgs gs ∧ !exponentDef out c ∧
     !appendUnaryDef h1 0 vc ∧ !appendUnaryDef h2 h1 lgs ∧ !appendUnaryDef h3 h2 out ∧
     !encodeGatesFromDef w h3 gs lgs”
 
+/-- Evaluation correctness of `encodeCircuitHFSDef`. -/
 @[simp] theorem encodeCircuitHFSDef_eval (w c : V) :
     encodeCircuitHFSDef.val.Evalb ![w, c] ↔ w = encodeCircuitHFS c := by simp [encodeCircuitHFSDef, encodeCircuitHFS]
 instance encodeCircuitHFS_defined : 𝚺ᴬ₁-Function₁[V] encodeCircuitHFS via encodeCircuitHFSDef := def1 encodeCircuitHFSDef_eval
 instance encodeCircuitHFS_definable : 𝚺ᴬ₁-Function₁[V] encodeCircuitHFS := encodeCircuitHFS_defined.to_definable
 
+/-- `encodeCircuitHFS c` is always a valid binary word. -/
 theorem encodeCircuitHFS_word (c : V) : Word (encodeCircuitHFS c) :=
   encodeGatesFrom_word (appendUnary_word (appendUnary_word (appendUnary_word word_zero _) _) _) _ _
 
+/-- Canonicality predicate on a packed circuit `c`: its gate table is a `Seq` and every gate is canonical. -/
 def CanonicalCircuitHFS (c : V) : Prop :=
   Seq (coefficient c) ∧ ∀ k < lh (coefficient c), CanonicalGateHFS (znth (coefficient c) k)
 
 open scoped Classical in
+/-- Round-trip correctness: `parseCircuitHFS (encodeCircuitHFS c)` returns `c + 1` if `c` is canonical and well-formed, and `0` otherwise. -/
 theorem parseCircuitHFS_encodeCircuitHFS {c : V} (hcan : CanonicalCircuitHFS c) :
     parseCircuitHFS (encodeCircuitHFS c) = if WellFormedHFS c then c + 1 else 0 := by
   set w := encodeCircuitHFS c
@@ -2494,6 +2794,7 @@ theorem parseCircuitHFS_encodeCircuitHFS {c : V} (hcan : CanonicalCircuitHFS c) 
   unfold parseCircuitHFS
   simp [norm_of_word hw, hu1, hu2, hu3, hu4]
 
+/-- Soundness of `parseCircuitHFS`: any successful parse `c + 1` guarantees `c` is canonical and well-formed, and `norm xs = encodeCircuitHFS c`. -/
 theorem parseCircuitHFS_sound {xs c : V} (h : parseCircuitHFS xs = c + 1) :
     CanonicalCircuitHFS c ∧ WellFormedHFS c ∧ norm xs = encodeCircuitHFS c := by
   classical
@@ -2523,6 +2824,7 @@ theorem parseCircuitHFS_sound {xs c : V} (h : parseCircuitHFS xs = c + 1) :
     simp [encodeCircuitHFS]
   · exact zne1 h
 
+/-- Exact characterization of `parseCircuitHFS xs = c + 1` as canonicality, well-formedness, and encoding equality. -/
 theorem parseCircuitHFS_eq_some_iff (xs c : V) :
     parseCircuitHFS xs = c + 1 ↔
       CanonicalCircuitHFS c ∧ WellFormedHFS c ∧ norm xs = encodeCircuitHFS c :=
@@ -2531,36 +2833,45 @@ theorem parseCircuitHFS_eq_some_iff (xs c : V) :
     rw [← parseCircuitHFS_norm, hnorm, parseCircuitHFS_encodeCircuitHFS hcan]
     simp [hwf]⟩
 
+/-- Primitive-recursion blueprint constructing the length-`n` sequence of input gates `input 0, ..., input (n-1)`. -/
 def inputGatesBlueprint : PR.Blueprint 0 where
   zero := .mkSigma “z. z = 0”
   succ := .mkSigma “w z i. ∃ g, !packGateDef g 2 i 0 0 ∧ !seqConsDef w z g”
 
+/-- Model-level `PR.Construction` realizing `inputGatesBlueprint` in `V`. -/
 noncomputable def inputGatesConstruction : PR.Construction V inputGatesBlueprint where
   zero := fun _ => 0
   succ := fun _ i z => z ⁀' packGate 2 i 0 0
   zero_defined := .mk fun _ => by simp [inputGatesBlueprint]
   succ_defined := .mk fun _ => by simp [inputGatesBlueprint]
 
+/-- Sequence of `n` input gates `[packGate 2 0 0 0, ..., packGate 2 (n-1) 0 0]`. -/
 noncomputable def inputGatesSeq (n : V) : V := inputGatesConstruction.result ![] n
+/-- `𝚺ᴬ₁` graph formula defining `inputGatesSeq`. -/
 def inputGatesSeqDef : 𝚺ᴬ₁.Semisentence 2 := inputGatesBlueprint.resultDef
 instance inputGatesSeq_defined : 𝚺ᴬ₁-Function₁[V] inputGatesSeq via inputGatesSeqDef :=
   .mk fun _ => by simp [inputGatesSeqDef, inputGatesConstruction.result_defined_iff]; rfl
 instance inputGatesSeq_definable : 𝚺ᴬ₁-Function₁[V] inputGatesSeq := inputGatesSeq_defined.to_definable
 
+/-- `inputGatesSeq 0` is the empty sequence `0`. -/
 @[simp] theorem inputGatesSeq_zero : inputGatesSeq (0 : V) = 0 := by simp [inputGatesSeq, inputGatesConstruction]
+/-- Recursive step of `inputGatesSeq`. -/
 @[simp] theorem inputGatesSeq_succ (n : V) : inputGatesSeq (n + 1) = inputGatesSeq n ⁀' packGate 2 n 0 0 := by
   simp [inputGatesSeq, inputGatesConstruction]
 
+/-- `inputGatesSeq n` is always an HFS sequence. -/
 theorem inputGatesSeq_seq (n : V) : Seq (inputGatesSeq n) := by
   sig1_ind n
   case zero => simp [sequence_zero]
   case succ n ih => simpa using ih.seqCons _
 
+/-- The length of `inputGatesSeq n` is `n`. -/
 @[simp] theorem inputGatesSeq_lh (n : V) : lh (inputGatesSeq n) = n := by
   sig1_ind n
   case zero => simp
   case succ n ih => simp [inputGatesSeq_seq n, ih]
 
+/-- Entry `i < n` of `inputGatesSeq n` is the input gate `packGate 2 i 0 0`. -/
 theorem inputGatesSeq_znth : ∀ n i : V, i < n → znth (inputGatesSeq n) i = packGate 2 i 0 0 := by
   pi1_intro n
   case zero => intro i hi; exact not_lt0 hi
@@ -2571,35 +2882,44 @@ theorem inputGatesSeq_znth : ∀ n i : V, i < n → znth (inputGatesSeq n) i = p
       exact ih i hlt
     · rw [inputGatesSeq_succ]; simpa using znth_append_last (inputGatesSeq_seq i) (packGate 2 i 0 0)
 
+/-- Primitive-recursion blueprint constructing the range sequence `[0, 1, ..., n-1]`. -/
 def rangeSeqBlueprint : PR.Blueprint 0 where
   zero := .mkSigma “z. z = 0”
   succ := .mkSigma “w z i. !seqConsDef w z i”
 
+/-- Model-level `PR.Construction` realizing `rangeSeqBlueprint` in `V`. -/
 noncomputable def rangeSeqConstruction : PR.Construction V rangeSeqBlueprint where
   zero := fun _ => 0
   succ := fun _ i z => z ⁀' i
   zero_defined := .mk fun _ => by simp [rangeSeqBlueprint]
   succ_defined := .mk fun _ => by simp [rangeSeqBlueprint]
 
+/-- HFS sequence `[0, 1, ..., n-1]` of length `n`. -/
 noncomputable def rangeSeq (n : V) : V := rangeSeqConstruction.result ![] n
+/-- `𝚺ᴬ₁` graph formula defining `rangeSeq`. -/
 def rangeSeqDef : 𝚺ᴬ₁.Semisentence 2 := rangeSeqBlueprint.resultDef
 instance rangeSeq_defined : 𝚺ᴬ₁-Function₁[V] rangeSeq via rangeSeqDef :=
   .mk fun _ => by simp [rangeSeqDef, rangeSeqConstruction.result_defined_iff]; rfl
 instance rangeSeq_definable : 𝚺ᴬ₁-Function₁[V] rangeSeq := rangeSeq_defined.to_definable
 
+/-- `rangeSeq 0` is the empty sequence `0`. -/
 @[simp] theorem rangeSeq_zero : rangeSeq (0 : V) = 0 := by simp [rangeSeq, rangeSeqConstruction]
+/-- Recursive step of `rangeSeq`. -/
 @[simp] theorem rangeSeq_succ (n : V) : rangeSeq (n + 1) = rangeSeq n ⁀' n := by simp [rangeSeq, rangeSeqConstruction]
 
+/-- `rangeSeq n` is always an HFS sequence. -/
 theorem rangeSeq_seq (n : V) : Seq (rangeSeq n) := by
   sig1_ind n
   case zero => simp [sequence_zero]
   case succ n ih => simpa using ih.seqCons _
 
+/-- The length of `rangeSeq n` is `n`. -/
 @[simp] theorem rangeSeq_lh (n : V) : lh (rangeSeq n) = n := by
   sig1_ind n
   case zero => simp
   case succ n ih => simp [rangeSeq_seq n, ih]
 
+/-- Entry `i < n` of `rangeSeq n` is `i`. -/
 theorem rangeSeq_znth : ∀ n i : V, i < n → znth (rangeSeq n) i = i := by
   pi1_intro n
   case zero => intro i hi; exact not_lt0 hi
@@ -2610,27 +2930,34 @@ theorem rangeSeq_znth : ∀ n i : V, i < n → znth (rangeSeq n) i = i := by
       exact ih i hlt
     · rw [rangeSeq_succ]; simpa using znth_append_last (rangeSeq_seq i) i
 
+/-- Source-wire index sequence `[n, 0, 1, ..., n-1]` for the fresh-block test circuit's oracle gate (prepending constant `1` wire `n` before input wires `0 .. n-1`). -/
 noncomputable def oracleSources (n : V) : V := concatSeqIter ((0 : V) ⁀' n) (rangeSeq n) n
+/-- `𝚺ᴬ₁` graph formula defining `oracleSources`. -/
 def oracleSourcesDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “w n. ∃ s0 r, !seqConsDef s0 0 n ∧ !rangeSeqDef r n ∧ !concatSeqIterDef w n s0 r”
+/-- Evaluation correctness of `oracleSourcesDef`. -/
 @[simp] theorem oracleSourcesDef_eval (w n : V) :
     oracleSourcesDef.val.Evalb ![w, n] ↔ w = oracleSources n := by simp [oracleSourcesDef, oracleSources]
 instance oracleSources_defined : 𝚺ᴬ₁-Function₁[V] oracleSources via oracleSourcesDef := def1 oracleSourcesDef_eval
 instance oracleSources_definable : 𝚺ᴬ₁-Function₁[V] oracleSources := oracleSources_defined.to_definable
 
+/-- `oracleSources n` is always an HFS sequence. -/
 theorem oracleSources_seq (n : V) : Seq (oracleSources n) :=
   concatSeqIter_seq (sequence_zero.seqCons n) (rangeSeq n) n
 
+/-- The length of `oracleSources n` is `1 + n`. -/
 @[simp] theorem oracleSources_lh (n : V) : lh (oracleSources n) = 1 + n := by
   simpa [oracleSources, sequence_zero.lh_seqCons] using
     concatSeqIter_lh (sequence_zero.seqCons n) (rangeSeq n) n
 
+/-- Entry `0` of `oracleSources n` is wire `n` (the constant `1` gate). -/
 theorem oracleSources_znth_zero (n : V) : znth (oracleSources n) 0 = n := by
   have hs0 : Seq ((0 : V) ⁀' n) := sequence_zero.seqCons n
   have hl0 : lh ((0 : V) ⁀' n) = 1 := by simp [sequence_zero.lh_seqCons]
   rw [oracleSources, concatSeqIter_znth_left hs0 (rangeSeq n) n 0 (hl0 ▸ Arithmetic.zero_lt_one)]
   simpa using znth_append_last sequence_zero n
 
+/-- Entry `1 + i` (`i < n`) of `oracleSources n` is input wire `i`. -/
 theorem oracleSources_znth_succ (n : V) {i : V} (hi : i < n) :
     znth (oracleSources n) (1 + i) = i := by
   have hs0 : Seq ((0 : V) ⁀' n) := sequence_zero.seqCons n
@@ -2638,27 +2965,33 @@ theorem oracleSources_znth_succ (n : V) {i : V} (hi : i < n) :
   simpa [oracleSources, hl0, rangeSeq_znth n i hi] using
     concatSeqIter_znth_right hs0 (rangeSeq n) n i hi
 
+/-- Gate table of the `n`-variable fresh-block test circuit: `n` input gates, a constant-`1` gate at wire `n`, and an oracle gate at wire `n + 1` querying `1 · z`. -/
 noncomputable def testCircuitGates (n : V) : V :=
   (inputGatesSeq n ⁀' packGate 1 0 0 0) ⁀' packGate 5 0 0 (oracleSources n)
 
+/-- `𝚺ᴬ₁` graph formula defining `testCircuitGates`. -/
 def testCircuitGatesDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “gs n. ∃ ig gv is go s1,
     !inputGatesSeqDef ig n ∧ !packGateDef gv 1 0 0 0 ∧ !oracleSourcesDef is n ∧
     !packGateDef go 5 0 0 is ∧ !seqConsDef s1 ig gv ∧ !seqConsDef gs s1 go”
 
+/-- Evaluation correctness of `testCircuitGatesDef`. -/
 @[simp] theorem testCircuitGatesDef_eval (gs n : V) :
     testCircuitGatesDef.val.Evalb ![gs, n] ↔ gs = testCircuitGates n := by simp [testCircuitGatesDef, testCircuitGates, numeral_eq_natCast]
 instance testCircuitGates_defined : 𝚺ᴬ₁-Function₁[V] testCircuitGates via testCircuitGatesDef := def1 testCircuitGatesDef_eval
 instance testCircuitGates_definable : 𝚺ᴬ₁-Function₁[V] testCircuitGates := testCircuitGates_defined.to_definable
 
+/-- `testCircuitGates n` is always an HFS sequence. -/
 theorem testCircuitGates_seq (n : V) : Seq (testCircuitGates n) :=
   ((inputGatesSeq_seq n).seqCons _).seqCons _
 
+/-- The length of `testCircuitGates n` is `n + 2`. -/
 @[simp] theorem testCircuitGates_lh (n : V) : lh (testCircuitGates n) = n + 2 := by
   have s0 := inputGatesSeq_seq n
   have s1 := s0.seqCons (packGate 1 0 0 0)
   rw [testCircuitGates, s1.lh_seqCons, s0.lh_seqCons, inputGatesSeq_lh, add_assoc, one_add_one_eq_two]
 
+/-- For `k < n`, gate `k` of `testCircuitGates n` is input gate `k`. -/
 theorem testCircuitGates_znth_input (n : V) {k : V} (hk : k < n) :
     znth (testCircuitGates n) k = packGate 2 k 0 0 := by
   have s0 := inputGatesSeq_seq n
@@ -2667,6 +3000,7 @@ theorem testCircuitGates_znth_input (n : V) {k : V} (hk : k < n) :
   rw [testCircuitGates, znth_append_old s1 (hl1.symm ▸ lt_trans hk (lt_add_one n)),
     znth_append_old s0 (by simpa using hk), inputGatesSeq_znth n k hk]
 
+/-- Gate `n` of `testCircuitGates n` is the constant-`1` (`verum`) gate. -/
 theorem testCircuitGates_znth_verum (n : V) :
     znth (testCircuitGates n) n = packGate 1 0 0 0 := by
   have s0 := inputGatesSeq_seq n
@@ -2675,6 +3009,7 @@ theorem testCircuitGates_znth_verum (n : V) :
   rw [testCircuitGates, znth_append_old s1 (hl1.symm ▸ lt_add_one n)]
   simpa using znth_append_last s0 (packGate 1 0 0 0)
 
+/-- Gate `n + 1` of `testCircuitGates n` is the oracle gate reading `oracleSources n`. -/
 theorem testCircuitGates_znth_oracle (n : V) :
     znth (testCircuitGates n) (n + 1) = packGate 5 0 0 (oracleSources n) := by
   have s0 := inputGatesSeq_seq n
@@ -2682,16 +3017,21 @@ theorem testCircuitGates_znth_oracle (n : V) :
   have hl1 : lh (inputGatesSeq n ⁀' packGate 1 0 0 0) = n + 1 := by simp [s0]
   simpa [testCircuitGates, hl1] using znth_append_last s1 (packGate 5 0 0 (oracleSources n))
 
+/-- Packed circuit structure `pack n (testCircuitGates n) (n + 1)` testing whether `OVal param (1 · z) = 1` on `n`-bit input `z`. -/
 noncomputable def testCircuitStruct (n : V) : V := pack n (testCircuitGates n) (n + 1)
+/-- Binary encoding of the `n`-variable fresh-block test circuit `testCircuitStruct n`. -/
 noncomputable def testCircuitHFS (n : V) : V := encodeCircuitHFS (testCircuitStruct n)
 
+/-- `𝚺ᴬ₁` graph formula defining `testCircuitHFS`. -/
 def testCircuitHFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “w n. ∃ gs c, !testCircuitGatesDef gs n ∧ !packDef c n gs (n + 1) ∧ !encodeCircuitHFSDef w c”
+/-- Evaluation correctness of `testCircuitHFSDef`. -/
 @[simp] theorem testCircuitHFSDef_eval (w n : V) :
     testCircuitHFSDef.val.Evalb ![w, n] ↔ w = testCircuitHFS n := by simp [testCircuitHFSDef, testCircuitHFS, testCircuitStruct]
 instance testCircuitHFS_defined : 𝚺ᴬ₁-Function₁[V] testCircuitHFS via testCircuitHFSDef := def1 testCircuitHFSDef_eval
 instance testCircuitHFS_definable : 𝚺ᴬ₁-Function₁[V] testCircuitHFS := testCircuitHFS_defined.to_definable
 
+/-- `testCircuitStruct n` is canonical. -/
 theorem testCircuitStruct_canonical (n : V) : CanonicalCircuitHFS (testCircuitStruct n) := by
   refine ⟨by simpa [testCircuitStruct] using testCircuitGates_seq n, fun k hk => ?_⟩
   simp only [testCircuitStruct, coefficient_pack, testCircuitGates_lh] at hk ⊢
@@ -2705,6 +3045,7 @@ theorem testCircuitStruct_canonical (n : V) : CanonicalCircuitHFS (testCircuitSt
     · rw [testCircuitGates_znth_oracle]
       exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨by simp, by simpa using oracleSources_seq n, by simp⟩))))
 
+/-- `testCircuitStruct n` is well-formed. -/
 theorem testCircuitStruct_wellFormed (n : V) : WellFormedHFS (testCircuitStruct n) := by
   refine ⟨by simp [testCircuitStruct, ← one_add_one_eq_two, add_assoc], fun k hk => ?_⟩
   simp only [testCircuitStruct, program_pack, coefficient_pack, testCircuitGates_lh] at hk ⊢
@@ -2724,9 +3065,11 @@ theorem testCircuitStruct_wellFormed (n : V) : WellFormedHFS (testCircuitStruct 
         rw [add_comm m' 1, oracleSources_znth_succ n hm']
         exact lt_trans hm' (lt_add_one n)
 
+/-- `testCircuitHFS n` is a valid binary word. -/
 theorem testCircuitHFS_word (n : V) : Word (testCircuitHFS n) :=
   encodeCircuitHFS_word _
 
+/-- `parseCircuitHFS (testCircuitHFS n)` succeeds and returns `testCircuitStruct n + 1`. -/
 @[simp] theorem parseCircuitHFS_testCircuitHFS (n : V) :
     parseCircuitHFS (testCircuitHFS n) = testCircuitStruct n + 1 := by
   classical
@@ -2785,6 +3128,7 @@ private theorem encodeFieldsFrom_oracleSources (su n : V) :
     rw [show 1 + (k + 1) = (1 + k) + 1 by ac_rfl, encodeFieldsFrom_succ, encodeFieldsFrom_succ,
       ih (le_of_lt hlt), oracleSources_znth_succ n hlt, rangeSeq_znth n k hlt]
 
+/-- Exact bit length of `testCircuitHFS n`: `n * n + 9 * n + 15`. -/
 theorem testCircuitHFS_lh (n : V) : lh (testCircuitHFS n) = n * n + 9 * n + 15 := by
   set h1 := appendUnary (0 : V) n
   set h2 := appendUnary h1 (n + 2)
@@ -2833,6 +3177,7 @@ theorem testCircuitHFS_lh (n : V) : lh (testCircuitHFS n) = n * n + 9 * n + 15 :
   rw [← htc, hl_h3, hl_su0] at hpair
   exact add_left_cancel (a := lh gin) (hpair.trans (by oring))
 
+/-- Quadratic upper bound `lh (testCircuitHFS n) ≤ 16 * (n + 1) * (n + 1)`. -/
 theorem testCircuitHFS_length_bound (n : V) :
     lh (testCircuitHFS n) ≤ 16 * (n + 1) * (n + 1) := by
   rw [testCircuitHFS_lh]
@@ -2863,6 +3208,7 @@ private theorem mapLookupHFS_oracleSources {z : V} (hz : Word z) :
     · simp [lookupBitHFS, hold, h0]
     · simp [lookupBitHFS, hold, h1]
 
+/-- Evaluating `testCircuitStruct (lh z)` on binary word `z` returns `1` iff `OVal param (prependBit 1 z) = 1`. -/
 theorem evaluateCircuitVal_testCircuitStruct (param : V) {z : V} (hz : Word z) :
     evaluateCircuitVal OVal hO param (testCircuitStruct (lh z)) z =
       if OVal param (prependBit 1 z) = 1 then 1 else 0 := by
@@ -2909,6 +3255,7 @@ theorem evaluateCircuitVal_testCircuitStruct (param : V) {z : V} (hz : Word z) :
   rw [lookupBitHFS, hzlast]
   by_cases ho : OVal param (prependBit 1 z) = 1 <;> simp [ho]
 
+/-- Satisfiability characterization of the fresh-block test circuit: `testCircuitHFS n` is satisfiable iff some length-`n` binary word `z` satisfies `OVal param (prependBit 1 z) = 1`. -/
 theorem satBoolVal_testCircuitHFS (param n : V) :
     satBoolVal OVal hO param (testCircuitHFS n) = 1 ↔
       ∃ z : V, Word z ∧ lh z = n ∧ OVal param (prependBit 1 z) = 1 := by
@@ -2933,8 +3280,11 @@ end WithOVal
 
 end OracleCircuitInternal
 
+/-! ## Trace-Based Circuit Satisfiability for Arbitrary First-Order Oracles in `Peano` -/
+
 section OracleCircuitTierB
 
+/-- First-order single-gate evaluation relation parameterized by an arbitrary unary arithmetic oracle formula `O` (not required to be `𝚺ᴬ₁`). -/
 def evalGateRel (O : ArithmeticSemisentence 1) : ArithmeticSemisentence 4 :=
   “b z vs g. ∃ tg i1 j2 is,
     !programDef.val tg g ∧ !coefficientDef.val i1 g ∧ !gIdx2Def.val j2 g ∧ !gSourcesDef.val is g ∧
@@ -2948,11 +3298,13 @@ def evalGateRel (O : ArithmeticSemisentence 1) : ArithmeticSemisentence 4 :=
      (tg ≠ 0 ∧ tg ≠ 1 ∧ tg ≠ 2 ∧ tg ≠ 3 ∧ tg ≠ 4 ∧ ∃ q,
        !mapLookupHFSDef.val q vs is ∧ ((!O q ∧ b = 1) ∨ (¬!O q ∧ b = 0))))”
 
+/-- First-order formula asserting that `tr` is a valid `(k + 1)`-step HFS wire-value trace for evaluating gates `gs` on input `z` with oracle formula `O`. -/
 def gateTraceAt (O : ArithmeticSemisentence 1) : ArithmeticSemisentence 4 :=
   “k z gs tr. :Seq tr ∧ !lhDef.val (k + 1) tr ∧ !znthDef.val 0 tr 0 ∧
     ∀ s < k, ∃ vs vs' g b, !znthDef.val vs tr s ∧ !znthDef.val vs' tr (s + 1) ∧
       !znthDef.val g gs s ∧ !(evalGateRel O) b z vs g ∧ !seqConsDef.val vs' vs b”
 
+/-- First-order circuit satisfiability formula relative to an arbitrary oracle formula `O`: `xs` parses to a well-formed circuit `c` admitting a satisfying input word `z` and valid evaluation trace. -/
 def satFormula (O : ArithmeticSemisentence 1) : ArithmeticSemisentence 1 :=
   “xs. ∃ pc c vc gs lgs out z tr vs,
     !parseCircuitHFSDef.val pc xs ∧ pc ≠ 0 ∧ !subDef.val c pc 1 ∧
@@ -2964,9 +3316,11 @@ section TierBCircuitModel
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
 open scoped Classical in
+/-- Model-level single-gate evaluation using the semantic truth predicate of an arbitrary oracle formula `O`. -/
 noncomputable def evalGateProp (O : ArithmeticSemisentence 1) (z vs g : V) : V :=
   evalGateVal (fun _ q => if O.Evalb ![q] then 1 else 0) 0 z vs g
 
+/-- Evaluation correctness of `evalGateRel O` against `evalGateProp O`. -/
 @[simp] theorem evalGateRel_eval (O : ArithmeticSemisentence 1) (b z vs g : V) :
     (evalGateRel O).Evalb ![b, z, vs, g] ↔ b = evalGateProp O z vs g := by
   classical
@@ -2974,10 +3328,12 @@ noncomputable def evalGateProp (O : ArithmeticSemisentence 1) (z vs g : V) : V :
   exact ⟨by unfold_ex_bwd; exact (ite6_branch ex1_iff ex2_ite2_and ex1_ite_b01).mp (by assumption),
          by intro hr; intro_ex_eqs; exact (ite6_branch ex1_iff ex2_ite2_and ex1_ite_b01).mpr hr⟩
 
+/-- Semantic predicate characterizing an HFS sequence `tr` of length `k + 1` recording prefix wire-value vectors during gate-by-gate evaluation under oracle `O`. -/
 def IsGateTrace (O : ArithmeticSemisentence 1) (z gs k tr : V) : Prop :=
   Seq tr ∧ lh tr = k + 1 ∧ znth tr 0 = 0 ∧
     ∀ s < k, znth tr (s + 1) = znth tr s ⁀' evalGateProp O z (znth tr s) (znth gs s)
 
+/-- Evaluation correctness of `gateTraceAt O` against `IsGateTrace O`. -/
 @[simp] theorem gateTraceAt_eval (O : ArithmeticSemisentence 1) (k z gs tr : V) :
     (gateTraceAt O).Evalb ![k, z, gs, tr] ↔ IsGateTrace O z gs k tr := by
   simp only [gateTraceAt, IsGateTrace, Semiformula.Evalb]
@@ -2986,6 +3342,7 @@ def IsGateTrace (O : ArithmeticSemisentence 1) (z gs k tr : V) : Prop :=
   exact ⟨fun ⟨hl, hz, hst⟩ => ⟨hl.symm, hz.symm, hst⟩,
     fun ⟨hl, hz, hst⟩ => ⟨hl.symm, hz.symm, hst⟩⟩
 
+/-- Evaluation correctness of `satFormula O` in any `𝗜𝚺₁` model. -/
 @[simp] theorem satFormula_eval (O : ArithmeticSemisentence 1) (xs : V) :
     (satFormula O).Evalb ![xs] ↔
       ∃ c, parseCircuitHFS xs = c + 1 ∧
@@ -3001,6 +3358,7 @@ def IsGateTrace (O : ArithmeticSemisentence 1) (z gs k tr : V) : Prop :=
     exact ⟨c + 1, c, program c, coefficient c, lh (coefficient c), exponent c, z, tr, znth tr (lh (coefficient c)),
       hc.symm, by simp, add_sub_self.symm, rfl, rfl, rfl, rfl, hz, hlz.symm, htr, rfl, h1.symm⟩
 
+/-- Existence of gate-evaluation traces for any oracle formula `O` in models of `Peano` (using full first-order induction for arbitrary `O`). -/
 theorem isGateTrace_exists [V↓[ℒₒᵣ] ⊧* Peano]
     (O : ArithmeticSemisentence 1) (z gs k : V) : ∃ tr, IsGateTrace O z gs k tr := by
   have : V↓[ℒₒᵣ] ⊧* InductionScheme ℒₒᵣ Set.univ := models_of_subtheory (inferInstance : V↓[ℒₒᵣ] ⊧* Peano)
@@ -3032,6 +3390,7 @@ theorem isGateTrace_exists [V↓[ℒₒᵣ] ⊧* Peano]
     · have hn_lt : s < lh tr := by rw [hlh]; exact lt_add_one s
       rw [znth_append_old hseq hn_lt, show znth (tr ⁀' vs') (s + 1) = vs' from hlh ▸ znth_append_last hseq vs']
 
+/-- Short-query congruence for gate traces: if `O₁` and `O₂` agree on all words of length `< L` and every oracle gate queries length `< L`, their traces agree entrywise. -/
 theorem isGateTrace_congr {O₁ O₂ : ArithmeticSemisentence 1} {z gs k tr₁ tr₂ vc L : V}
     (h₁ : IsGateTrace O₁ z gs k tr₁) (h₂ : IsGateTrace O₂ z gs k tr₂) (hk : k ≤ lh gs)
     (hwf : ∀ s < lh gs, GateValidHFS vc s (znth gs s))
@@ -3050,6 +3409,7 @@ theorem isGateTrace_congr {O₁ O₂ : ArithmeticSemisentence 1} {z gs k tr₁ t
     exact evalGateVal_congr_oracle (fun t5 => by
       simp only [ite10_iff]; exact hag _ (mapLookupHFS_word _ _) (by rw [mapLookupHFS_lh]; exact hshort s hslt t5)) (gate_tag5 (hwf s hslt))
 
+/-- Uniqueness of the wire-value entries in any two valid gate traces for the same oracle `O`, input `z`, and gate list `gs`. -/
 theorem isGateTrace_unique {O : ArithmeticSemisentence 1} {z gs k tr₁ tr₂ : V}
     (h₁ : IsGateTrace O z gs k tr₁) (h₂ : IsGateTrace O z gs k tr₂) :
     ∀ s, s ≤ k → znth tr₁ s = znth tr₂ s := by
@@ -3060,6 +3420,7 @@ theorem isGateTrace_unique {O : ArithmeticSemisentence 1} {z gs k tr₁ tr₂ : 
     have hlt := lt_s hs
     rw [h₁.2.2.2 s hlt, h₂.2.2.2 s hlt, ih (le_of_lt hlt)]
 
+/-- Trace-to-primitive-recursion bridge: whenever an arbitrary oracle formula `O` agrees with a `𝚺ᴬ₁` oracle function `OVal param` on queries `< L`, the trace agrees with `evalGatesIter`. -/
 theorem isGateTrace_eq_evalGatesIter {O : ArithmeticSemisentence 1}
     (OVal : V → V → V) {OValDef : 𝚺ᴬ₁.Semisentence 3}
     (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef) {param z gs k tr vc L : V}
@@ -3084,6 +3445,7 @@ theorem isGateTrace_eq_evalGatesIter {O : ArithmeticSemisentence 1}
     exact evalGateVal_congr_oracle (fun t5 => by
       simp only [ite10_iff]; exact hag _ (mapLookupHFS_word _ _) (by rw [mapLookupHFS_lh]; exact hshort s hslt t5)) (gate_tag5 (hwf s hslt))
 
+/-- Short-query congruence for `satFormula`: if `O₁` and `O₂` agree on all words of length `< wlen xs`, then `(satFormula O₁).Evalb ![xs] ↔ (satFormula O₂).Evalb ![xs]` in any model of `Peano`. -/
 theorem satFormula_congr_short [V↓[ℒₒᵣ] ⊧* Peano] {O₁ O₂ : ArithmeticSemisentence 1} {xs : V}
     (hag : ∀ q : V, Word q → lh q < wlen xs → (O₁.Evalb ![q] ↔ O₂.Evalb ![q])) :
     (satFormula O₁).Evalb ![xs] ↔ (satFormula O₂).Evalb ![xs] := by
@@ -3103,6 +3465,7 @@ theorem satFormula_congr_short [V↓[ℒₒᵣ] ⊧* Peano] {O₁ O₂ : Arithme
       (lh (coefficient c)) (le_refl _)
     exact ⟨tr₁, htr₁, heq.symm ▸ h2⟩
 
+/-- Bridge between trace-based `satFormula O` and `𝚺ᴬ₁`-definable `satBoolVal OVal` when `O` and `OVal param` agree on words shorter than `wlen xs`. -/
 theorem satFormula_iff_satBoolVal [V↓[ℒₒᵣ] ⊧* Peano] {O : ArithmeticSemisentence 1}
     (OVal : V → V → V) {OValDef : 𝚺ᴬ₁.Semisentence 3}
     (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef) {param xs : V}
@@ -3123,6 +3486,7 @@ theorem satFormula_iff_satBoolVal [V↓[ℒₒᵣ] ⊧* Peano] {O : ArithmeticSe
     exact ⟨tr, htr, by simpa [evaluateCircuitVal, evalGatesVal, ← heq] using hev⟩
 
 open scoped Classical in
+/-- Model-level characterization of `(satFormula O).Evalb ![testCircuitHFS n]`: holds iff some length-`n` binary word `z` satisfies `O` on `1 · z`. -/
 theorem satFormula_testCircuitHFS [V↓[ℒₒᵣ] ⊧* Peano] (O : ArithmeticSemisentence 1) (n : V) :
     (satFormula O).Evalb ![testCircuitHFS n] ↔
       ∃ z : V, Word z ∧ lh z = n ∧ O.Evalb ![prependBit 1 z] := by
@@ -3179,6 +3543,7 @@ theorem satFormula_testCircuitHFS [V↓[ℒₒᵣ] ⊧* Peano] (O : ArithmeticSe
 
 end TierBCircuitModel
 
+/-- `Peano` theorem: wordwise-equivalent oracle formulas induce equivalent circuit satisfiability formulas `satFormula O₁ ↔ satFormula O₂`. -/
 theorem pa_sat_transport (O₁ O₂ : ArithmeticSemisentence 1) :
     Peano ⊢ (“(∀ q, !wordDef.val q → (!O₁ q ↔ !O₂ q)) → ∀ xs, (!(satFormula O₁) xs ↔ !(satFormula O₂) xs)” : ArithmeticSentence) := by
   apply complete.{0} Peano _; intro M _ _
@@ -3186,6 +3551,7 @@ theorem pa_sat_transport (O₁ O₂ : ArithmeticSemisentence 1) :
     simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton, -satFormula_eval] using this
   exact fun hag _ => satFormula_congr_short fun q hq _ => hag q hq
 
+/-- `Peano` theorem: local short-query transport of `satFormula` on `xs` when `O₁` and `O₂` agree on all binary words shorter than `wlen xs`. -/
 theorem pa_sat_transport_short (O₁ O₂ : ArithmeticSemisentence 1) :
     Peano ⊢ (“∀ xs, (∀ q, !wordDef.val q → ∀ lq lx, !lhDef.val lq q → !WordNormalization.lengthDef.val lx xs → lq < lx → (!O₁ q ↔ !O₂ q)) →
       (!(satFormula O₁) xs ↔ !(satFormula O₂) xs)” : ArithmeticSentence) := by
@@ -3195,6 +3561,7 @@ theorem pa_sat_transport_short (O₁ O₂ : ArithmeticSemisentence 1) :
     simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton, Matrix.fun_eq_vec_two, -satFormula_eval] using this
   exact fun _ hag => satFormula_congr_short hag
 
+/-- `Peano` theorem: whenever an oracle formula `O` agrees wordwise with a `𝚺ᴬ₁`-defined oracle `OValDef`, `satFormula O` agrees with `satBoolValDef OValDef`. -/
 theorem pa_sat_agrees_defined (O : ArithmeticSemisentence 1) (OValDef : 𝚺ᴬ₁.Semisentence 3)
     (hdef : ∀ {V : Type} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁],
       ∃ OVal : V → V → V, 𝚺ᴬ₁-Function₂[V] OVal via OValDef) :
@@ -3209,6 +3576,7 @@ theorem pa_sat_agrees_defined (O : ArithmeticSemisentence 1) (OValDef : 𝚺ᴬ�
   intro param hag xs
   exact (satFormula_iff_satBoolVal OVal hO (fun q hq _ => (hag q hq).trans eq_comm)).trans eq_comm
 
+/-- `Peano` theorem: the fresh-block test circuit `testCircuitHFS n` is satisfiable under `O` iff some length-`n` binary word `z` has `O (1 · z)`. -/
 theorem pa_testCircuit_sat (O : ArithmeticSemisentence 1) :
     Peano ⊢ (“∀ n x, !testCircuitHFSDef.val x n →
       (!(satFormula O) x ↔ ∃ z, !wordDef.val z ∧ !lhDef.val n z ∧
@@ -3224,25 +3592,31 @@ theorem pa_testCircuit_sat (O : ArithmeticSemisentence 1) :
 
 end OracleCircuitTierB
 
+/-! ## Standard `Nat` Correspondence for Oracle Circuits -/
+
 section OracleCircuitNat
 open PNP.OracleCircuit
 
+/-- Encodes a `List Nat` as an HFS sequence in `Nat` by iterated `seqCons`. -/
 noncomputable def encodeNatList (ns : List Nat) : Nat := ns.foldl (fun acc x => (acc ⁀' x : Nat)) 0
 
 private theorem encodeNatList_append_singleton (ns : List Nat) (x : Nat) :
     encodeNatList (ns ++ [x]) = ((encodeNatList ns : Nat) ⁀' x : Nat) := by simp [encodeNatList]
 
+/-- `encodeNatList ns` is always a valid HFS sequence. -/
 theorem encodeNatList_seq (ns : List Nat) : Seq (encodeNatList ns : Nat) := by
   induction ns using List.reverseRecOn with
   | nil => simp [encodeNatList, sequence_zero]
   | append_singleton ns x ih => rw [encodeNatList_append_singleton]; exact ih.seqCons x
 
+/-- The HFS sequence length of `encodeNatList ns` equals `ns.length`. -/
 @[simp] theorem encodeNatList_lh (ns : List Nat) : (lh (encodeNatList ns : Nat) : Nat) = ns.length := by
   induction ns using List.reverseRecOn with
   | nil => simp [encodeNatList]
   | append_singleton ns x ih =>
       rw [encodeNatList_append_singleton, (encodeNatList_seq ns).lh_seqCons, ih, List.length_append]; rfl
 
+/-- For `i < ns.length`, entry `i` of `encodeNatList ns` equals `ns[i]`. -/
 theorem encodeNatList_znth (ns : List Nat) {i : Nat} (hi : i < ns.length) :
     (znth (encodeNatList ns : Nat) i : Nat) = ns[i] := by
   induction ns using List.reverseRecOn with
@@ -3254,6 +3628,7 @@ theorem encodeNatList_znth (ns : List Nat) {i : Nat} (hi : i < ns.length) :
       · rw [znth_append_old (encodeNatList_seq ns) (by simpa using hlt), ih hlt, List.getElem_append_left hlt]
       · simpa [encodeNatList_lh] using znth_append_last (encodeNatList_seq ns) x
 
+/-- Maps a concrete `OracleCircuit.Gate` to its packed HFS gate code in `Nat`. -/
 noncomputable def encodeGateNat : Gate → Nat
   | .falsum => packGate (V := Nat) 0 0 0 0
   | .verum => packGate (V := Nat) 1 0 0 0
@@ -3262,9 +3637,11 @@ noncomputable def encodeGateNat : Gate → Nat
   | .conj i j => packGate (V := Nat) 4 i j 0
   | .oracle is => packGate (V := Nat) 5 0 0 (encodeNatList is)
 
+/-- Maps a concrete `OracleCircuit.Circuit` to its packed HFS circuit code `pack varCount gates output` in `Nat`. -/
 noncomputable def encodeCircuitNat (c : Circuit) : Nat :=
   pack (V := Nat) c.varCount (encodeNatList (c.gates.map encodeGateNat)) c.output
 
+/-- Every gate produced by `encodeGateNat` satisfies `CanonicalGateHFS`. -/
 theorem encodeGateNat_canonical (g : Gate) : CanonicalGateHFS (V := Nat) (encodeGateNat g) := by
   cases g with
   | falsum => exact Or.inl rfl
@@ -3276,6 +3653,7 @@ theorem encodeGateNat_canonical (g : Gate) : CanonicalGateHFS (V := Nat) (encode
       exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
         ⟨by simp [encodeGateNat], by simpa [encodeGateNat] using encodeNatList_seq is, by unfold encodeGateNat; simp; rfl⟩))))
 
+/-- Every circuit produced by `encodeCircuitNat` satisfies `CanonicalCircuitHFS`. -/
 theorem encodeCircuitNat_canonical (c : Circuit) :
     CanonicalCircuitHFS (V := Nat) (encodeCircuitNat c) := by
   refine ⟨by simpa [encodeCircuitNat] using encodeNatList_seq _, fun k hk => ?_⟩
@@ -3284,6 +3662,7 @@ theorem encodeCircuitNat_canonical (c : Circuit) :
   rw [encodeNatList_znth (c.gates.map encodeGateNat) (by simpa using hlt), List.getElem_map]
   exact encodeGateNat_canonical _
 
+/-- `GateValidHFS` on `encodeGateNat g` agrees with `Gate.valid`. -/
 theorem encodeGateNat_valid (vc pr : Nat) (g : Gate) :
     GateValidHFS (V := Nat) vc pr (encodeGateNat g) ↔ g.valid vc pr = true := by
   cases g with
@@ -3300,6 +3679,7 @@ theorem encodeGateNat_valid (vc pr : Nat) (g : Gate) :
           simpa [encodeNatList_znth is hm] using h m hm,
         fun h m hm => by simpa [encodeNatList_znth is hm] using h is[m] (List.getElem_mem hm)⟩
 
+/-- `WellFormedHFS` on `encodeCircuitNat c` agrees with `Circuit.WellFormed`. -/
 theorem encodeCircuitNat_wellFormed (c : Circuit) :
     WellFormedHFS (V := Nat) (encodeCircuitNat c) ↔ c.WellFormed := by
   unfold WellFormedHFS Circuit.WellFormed encodeCircuitNat
@@ -3390,6 +3770,7 @@ private theorem encodeGatesFrom_nat (xs : List Bool) (gs : List Gate) :
         encodeGateFrom_nat]
       simp [encodeGates, List.append_assoc]
 
+/-- On `Nat`, `encodeCircuitHFS (encodeCircuitNat c)` agrees with `encodeWordNat (OracleCircuit.encode c)`. -/
 theorem encodeCircuitHFS_nat (c : Circuit) :
     encodeCircuitHFS (V := Nat) (encodeCircuitNat c) = encodeWordNat (encode c) := by
   have he0 : (0 : Nat) = encodeWordNat [] := by rw [encodeWordNat_eq]; rfl
@@ -3449,6 +3830,7 @@ private theorem encodeCircuitNat_decodeCircuitNat {c : Nat} (hcan : CanonicalCir
     rw [hmap, encodeNatList_range_znth hcan.1]
   rw [hgs, pack_projections]
 
+/-- On `Nat`, `parseCircuitHFS (encodeWordNat xs)` matches `OracleCircuit.parse xs` (returning `0` on `none` and `encodeCircuitNat c + 1` on `some c`). -/
 theorem parseCircuitHFS_encodeWordNat (xs : List Bool) :
     parseCircuitHFS (V := Nat) (encodeWordNat xs) =
       match parse xs with
@@ -3534,6 +3916,7 @@ private theorem evalGateVal_nat (OVal : Nat → Nat → Nat) (param : Nat) (A : 
       by_cases ha : A (is.map (lookup vs)) = true <;>
         simp [evalGateVal, encodeGateNat, mapLookupHFS_nat, hA, Gate.eval, ha]
 
+/-- On `Nat`, `evaluateCircuitVal` agrees with `OracleCircuit.evaluate` whenever `OVal param` realizes Boolean oracle `A`. -/
 theorem evaluateCircuitVal_nat (OVal : Nat → Nat → Nat) {OValDef : 𝚺ᴬ₁.Semisentence 3}
     (hO : 𝚺ᴬ₁-Function₂ OVal via OValDef) (param : Nat) (A : List Bool → Bool)
     (hA : ∀ q : List Bool, OVal param (encodeWordNat q) = if A q then 1 else 0)
@@ -3564,6 +3947,7 @@ theorem evaluateCircuitVal_nat (OVal : Nat → Nat → Nat) {OValDef : 𝚺ᴬ�
   rw [hiter gs.length (Nat.le_refl _), List.take_length, lookupBitHFS_encodeWordNat]
   rfl
 
+/-- On `Nat`, `satBoolVal` agrees with `CircuitClosureOracle.satBool` whenever `OVal param` realizes Boolean oracle `A`. -/
 theorem satBoolVal_nat (OVal : Nat → Nat → Nat) {OValDef : 𝚺ᴬ₁.Semisentence 3}
     (hO : 𝚺ᴬ₁-Function₂ OVal via OValDef) (param : Nat) (A : List Bool → Bool)
     (hA : ∀ q : List Bool, OVal param (encodeWordNat q) = if A q then 1 else 0) (xs : List Bool) :
@@ -3607,6 +3991,7 @@ theorem satBoolVal_nat (OVal : Nat → Nat → Nat) {OValDef : 𝚺ᴬ₁.Semise
     · exact False.elim (Bool.false_ne_true (hs.symm.trans (hiff.mp h1)))
     · simpa [hs] using h1
 
+/-- On `Nat`, `testCircuitHFS n` equals `encodeWordNat (OracleCircuitFresh.input n)`. -/
 theorem testCircuitHFS_nat (n : Nat) :
     testCircuitHFS (V := Nat) n = encodeWordNat (PNP.OracleCircuitFresh.input n) := by
   have hos : oracleSources (V := Nat) n = encodeNatList (n :: List.range n) := by
@@ -3658,17 +4043,22 @@ theorem testCircuitHFS_nat (n : Nat) :
 
 end OracleCircuitNat
 
+/-! ## Internalized Dyadic Bitset Closure Oracle `B*` and Reserved-Prefix Finite Extensions in `𝗜𝚺₁` -/
+
 section BStarInternal
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
 open scoped Classical in
+/-- Step oracle used during rank-by-rank construction of `B*`: given `pe = ⟪prev, e⟫`, answers `1` iff `wordRankHFS q ∈ prev` or `TableMem e q`. -/
 noncomputable def stepOVal (pe q : V) : V :=
   if wordRankHFS q ∈ π₁ pe ∨ TableMem (π₂ pe) q then 1 else 0
 
+/-- `𝚺ᴬ₁` graph formula defining `stepOVal`. -/
 def stepOValDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “b pe q. ∃ prev e r, !pi₁Def prev pe ∧ !pi₂Def e pe ∧ !wordRankHFSDef r q ∧
     (((r ∈ prev ∨ !tableMemDef e q) ∧ b = 1) ∨ (r ∉ prev ∧ ¬!tableMemDef e q ∧ b = 0))”
 
+/-- Evaluation correctness of `stepOValDef`. -/
 @[simp] theorem stepOValDef_eval (b pe q : V) :
     stepOValDef.val.Evalb ![b, pe, q] ↔ b = stepOVal pe q := by
   classical
@@ -3679,12 +4069,14 @@ def stepOValDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
 instance stepOVal_defined : 𝚺ᴬ₁-Function₂[V] stepOVal via stepOValDef := def2 stepOValDef_eval
 instance stepOVal_definable : 𝚺ᴬ₁-Function₂[V] stepOVal := stepOVal_defined.to_definable
 
+/-- Computes bit `r` of the closure oracle `B*` from the prefix bitset `prev`: if `wordUnrankHFS r` parses as a packet `(e, x, 0)`, returns `satBoolVal stepOVal ⟪prev, e⟫ x`; otherwise `0`. -/
 noncomputable def bstarStepHFS (r prev : V) : V :=
   let p := parsePacketHFS (wordUnrankHFS r)
   if p ≠ 0 ∧ π₂ (π₂ (p - 1)) = 0 then
     satBoolVal stepOVal stepOVal_defined ⟪prev, π₁ (p - 1)⟫ (π₁ (π₂ (p - 1)))
   else 0
 
+/-- `𝚺ᴬ₁` graph formula defining `bstarStepHFS`. -/
 def bstarStepHFSDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “b r prev. ∃ w p,
     !wordUnrankHFSDef w r ∧ !parsePacketHFSDef p w ∧
@@ -3693,6 +4085,7 @@ def bstarStepHFSDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
           !(satBoolValDef stepOValDef) b pe x) ∨
      ((p = 0 ∨ ∃ pm xs s, !subDef pm p 1 ∧ !pi₂Def xs pm ∧ !pi₂Def s xs ∧ s ≠ 0) ∧ b = 0))”
 
+/-- Evaluation correctness of `bstarStepHFSDef`. -/
 @[simp] theorem bstarStepHFSDef_eval (b r prev : V) :
     bstarStepHFSDef.val.Evalb ![b, r, prev] ↔ b = bstarStepHFS r prev := by
   simp only [bstarStepHFSDef, bstarStepHFS, Semiformula.Evalb]
@@ -3705,20 +4098,24 @@ def bstarStepHFSDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
 instance bstarStepHFS_defined : 𝚺ᴬ₁-Function₂[V] bstarStepHFS via bstarStepHFSDef := def2 bstarStepHFSDef_eval
 instance bstarStepHFS_definable : 𝚺ᴬ₁-Function₂[V] bstarStepHFS := bstarStepHFS_defined.to_definable
 
+/-- `bstarStepHFS r prev` always returns a bit `< 2`. -/
 theorem bstarStepHFS_lt_two (r prev : V) : bstarStepHFS r prev < 2 := by
   unfold bstarStepHFS; dsimp only
   split_ifs
   · exact satBoolVal_lt_two _ _ _ _
   · exact t2
 
+/-- Primitive-recursion blueprint accumulating the dyadic bitset of `B*` memberships across ranks `0 .. r-1`. -/
 def bstarBitsBlueprint : PR.Blueprint 0 where
   zero := .mkSigma “z. z = 0”
   succ := .mkSigma “u prev r. ∃ b ins, !bstarStepHFSDef b r prev ∧ !insertDef ins r prev ∧
     ((b = 1 ∧ u = ins) ∨ (b ≠ 1 ∧ u = prev))”
 
+/-- Single accumulation step of `bstarBitsHFS`: inserts rank `r` into `prev` iff `bstarStepHFS r prev = 1`. -/
 noncomputable def bstarBitsStep (r prev : V) : V :=
   if bstarStepHFS r prev = 1 then insert r prev else prev
 
+/-- Model-level `PR.Construction` realizing `bstarBitsBlueprint` in `V`. -/
 noncomputable def bstarBitsConstruction : PR.Construction V bstarBitsBlueprint where
   zero := fun _ => 0
   succ := fun _ r prev => bstarBitsStep r prev
@@ -3726,15 +4123,19 @@ noncomputable def bstarBitsConstruction : PR.Construction V bstarBitsBlueprint w
   succ_defined := .mk fun v => by
     by_cases hb : bstarStepHFS (v 2) (v 1) = 1 <;> simp [bstarBitsBlueprint, bstarBitsStep, hb]
 
+/-- Dyadic bitset encoding `B*` membership for all binary words of rank `< r`. -/
 noncomputable def bstarBitsHFS (r : V) : V := bstarBitsConstruction.result ![] r
+/-- `𝚺ᴬ₁` graph formula defining `bstarBitsHFS`. -/
 def bstarBitsHFSDef : 𝚺ᴬ₁.Semisentence 2 := bstarBitsBlueprint.resultDef
 instance bstarBitsHFS_defined : 𝚺ᴬ₁-Function₁[V] bstarBitsHFS via bstarBitsHFSDef :=
   .mk fun _ => by simp [bstarBitsHFSDef, bstarBitsConstruction.result_defined_iff]; rfl
 instance bstarBitsHFS_definable : 𝚺ᴬ₁-Function₁[V] bstarBitsHFS := bstarBitsHFS_defined.to_definable
 
+/-- Base case: the rank-`0` prefix bitset `bstarBitsHFS 0` is empty (`0`). -/
 @[simp] theorem bstarBitsHFS_zero : bstarBitsHFS (0 : V) = 0 :=
   bstarBitsConstruction.result_zero ![]
 
+/-- Recursive step of `bstarBitsHFS`. -/
 theorem bstarBitsHFS_succ (r : V) :
     bstarBitsHFS (r + 1) = if bstarStepHFS r (bstarBitsHFS r) = 1 then insert r (bstarBitsHFS r) else bstarBitsHFS r :=
   bstarBitsConstruction.result_succ ![] r
@@ -3772,27 +4173,33 @@ private theorem bitAccum_mem_lt (F : V → V) (S : V → V → V) [𝚺ᴬ₁-Fu
       exact hstep.trans (ih hlt)
     · rfl
 
+/-- Strict exponential bound: every element of `bstarBitsHFS r` is `< r`, so `bstarBitsHFS r < Exp.exp r`. -/
 theorem bstarBitsHFS_lt_exp (r : V) : bstarBitsHFS r < Exp.exp r :=
   bitAccum_lt_exp bstarBitsHFS bstarStepHFS bstarBitsHFS_zero bstarBitsHFS_succ r
 
+/-- Self-membership equation: `r ∈ bstarBitsHFS (r + 1)` iff `bstarStepHFS r (bstarBitsHFS r) = 1`. -/
 theorem bstarBitsHFS_mem_self (r : V) :
     r ∈ bstarBitsHFS (r + 1) ↔ bstarStepHFS r (bstarBitsHFS r) = 1 := by
   have hnm : r ∉ bstarBitsHFS r := not_mem_of_lt_exp (bstarBitsHFS_lt_exp r)
   rw [bstarBitsHFS_succ]
   by_cases hb : bstarStepHFS r (bstarBitsHFS r) = 1 <;> simp [hb, hnm]
 
+/-- Prefix stabilization: for every `R > i`, membership of `i` in `bstarBitsHFS R` agrees with `i ∈ bstarBitsHFS (i + 1)`. -/
 theorem bstarBitsHFS_mem_lt (i : V) :
     ∀ R : V, i < R → (i ∈ bstarBitsHFS R ↔ i ∈ bstarBitsHFS (i + 1)) :=
   bitAccum_mem_lt bstarBitsHFS bstarStepHFS bstarBitsHFS_succ i
 
 open scoped Classical in
+/-- Unary Boolean valuation of the internalized circuit-closure oracle `B*` on encoded binary word `y` (`1` iff `wordRankHFS y ∈ bstarBitsHFS (wordRankHFS y + 1)`). -/
 noncomputable def bstarVal1 (y : V) : V :=
   if wordRankHFS y ∈ bstarBitsHFS (wordRankHFS y + 1) then 1 else 0
 
+/-- `𝚺ᴬ₁` graph formula defining `bstarVal1`. -/
 def bstarVal1Def : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “b y. ∃ r bs, !wordRankHFSDef r y ∧ !bstarBitsHFSDef bs (r + 1) ∧
     ((r ∈ bs ∧ b = 1) ∨ (r ∉ bs ∧ b = 0))”
 
+/-- Evaluation correctness of `bstarVal1Def`. -/
 @[simp] theorem bstarVal1Def_eval (b y : V) :
     bstarVal1Def.val.Evalb ![b, y] ↔ b = bstarVal1 y := by
   classical
@@ -3802,14 +4209,18 @@ def bstarVal1Def : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
 instance bstarVal1_defined : 𝚺ᴬ₁-Function₁[V] bstarVal1 via bstarVal1Def := def1 bstarVal1Def_eval
 instance bstarVal1_definable : 𝚺ᴬ₁-Function₁[V] bstarVal1 := bstarVal1_defined.to_definable
 
+/-- `bstarVal1 y` always returns a bit `< 2`. -/
 theorem bstarVal1_lt_two (y : V) : bstarVal1 y < 2 := by
   classical
   unfold bstarVal1; split_ifs <;> [exact one_lt_two; exact t2]
 
+/-- Two-argument wrapper ignoring its unused parameter, adapting `bstarVal1` to the parametric oracle interface `V → V → V`. -/
 noncomputable def bstarVal (_ y : V) : V := bstarVal1 y
 
+/-- `𝚺ᴬ₁` graph formula defining `bstarVal`. -/
 def bstarValDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma “b p y. p = p ∧ !bstarVal1Def b y”
 
+/-- Evaluation correctness of `bstarValDef`. -/
 @[simp] theorem bstarValDef_eval (b p y : V) :
     bstarValDef.val.Evalb ![b, p, y] ↔ b = bstarVal p y := by simp [bstarValDef, bstarVal]
 
@@ -3828,19 +4239,24 @@ private theorem eval_subst_nat_one (F : ArithmeticSemisentence 2) (e : Nat) (y :
     (“y. !F ↑e y” : ArithmeticSemisentence 1).Evalb ![y] ↔ F.Evalb ![(e : V), y] := by
   simp [Semiformula.eval_substs, numeral_eq_natCast, Matrix.fun_eq_vec_two]
 
+/-- Unary first-order arithmetic formula defining `B*` (`bstarVal1 y = 1`). -/
 def bstarDef : ArithmeticSemisentence 1 := “y. !bstarVal1Def.val 1 y”
 
+/-- Evaluation correctness of `bstarDef`. -/
 @[simp] theorem bstarDef_eval (y : V) : bstarDef.Evalb ![y] ↔ bstarVal1 y = 1 :=
   (eval_subst_one_one bstarVal1Def.val y).trans ((bstarVal1Def_eval 1 y).trans eq_comm)
 
 open scoped Classical in
+/-- Finite extension of `B*` by HFS word table `e`: answers `1` iff `bstarVal1 y = 1 ∨ TableMem e y`. -/
 noncomputable def finiteBstarVal (e y : V) : V :=
   if bstarVal1 y = 1 ∨ TableMem e y then 1 else 0
 
+/-- `𝚺ᴬ₁` graph formula defining `finiteBstarVal`. -/
 def finiteBstarValDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “b e y. ∃ b0, !bstarVal1Def b0 y ∧
     (((b0 = 1 ∨ !tableMemDef e y) ∧ b = 1) ∨ (b0 ≠ 1 ∧ ¬!tableMemDef e y ∧ b = 0))”
 
+/-- Evaluation correctness of `finiteBstarValDef`. -/
 @[simp] theorem finiteBstarValDef_eval (b e y : V) :
     finiteBstarValDef.val.Evalb ![b, e, y] ↔ b = finiteBstarVal e y := by
   classical
@@ -3851,32 +4267,40 @@ def finiteBstarValDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
 instance finiteBstarVal_defined : 𝚺ᴬ₁-Function₂[V] finiteBstarVal via finiteBstarValDef := def2 finiteBstarValDef_eval
 instance finiteBstarVal_definable : 𝚺ᴬ₁-Function₂[V] finiteBstarVal := finiteBstarVal_defined.to_definable
 
+/-- `finiteBstarVal e y` always returns a bit `< 2`. -/
 theorem finiteBstarVal_lt_two (e y : V) : finiteBstarVal e y < 2 := by
   classical
   unfold finiteBstarVal; split_ifs <;> [exact one_lt_two; exact t2]
 
+/-- Binary first-order arithmetic formula defining the finite-extension oracle `finiteBstarVal e y = 1`. -/
 def finiteBstarDef : ArithmeticSemisentence 2 := “e y. !finiteBstarValDef.val 1 e y”
 
+/-- Evaluation correctness of `finiteBstarDef`. -/
 @[simp] theorem finiteBstarDef_eval (e y : V) :
     finiteBstarDef.Evalb ![e, y] ↔ finiteBstarVal e y = 1 :=
   (eval_subst_one_two finiteBstarValDef.val e y).trans ((finiteBstarValDef_eval 1 e y).trans eq_comm)
 
+/-- Unary first-order arithmetic formula fixing a concrete standard table code `e : Nat` in `finiteBstarDef`. -/
 def finiteBstarAt (e : Nat) : ArithmeticSemisentence 1 :=
   “y. !finiteBstarDef ↑e y”
 
+/-- Evaluation correctness of `finiteBstarAt e`. -/
 @[simp] theorem finiteBstarAt_eval (e : Nat) (y : V) :
     (finiteBstarAt e).Evalb ![y] ↔ finiteBstarVal (e : V) y = 1 :=
   (eval_subst_nat_one finiteBstarDef e y).trans (finiteBstarDef_eval (e : V) y)
 
+/-- `bstarVal1` depends on `y` only through its normalization `norm y`. -/
 @[simp] theorem bstarVal1_norm (y : V) : bstarVal1 (norm y) = bstarVal1 y := by
   have hr : wordRankHFS (norm y) = wordRankHFS y := by simp [wordRankHFS, WordNormalization.length]
   unfold bstarVal1; rw [hr]
 
+/-- `finiteBstarVal e` depends on `y` only through `norm y`. -/
 @[simp] theorem finiteBstarVal_norm (e y : V) : finiteBstarVal e (norm y) = finiteBstarVal e y := by
   classical
   have ht : TableMem e (norm y) ↔ TableMem e y := by simp [TableMem]
   unfold finiteBstarVal; rw [bstarVal1_norm, propext ht]
 
+/-- Unfolds `bstarVal1 y` to a single call to `bstarStepHFS` at `wordRankHFS y`. -/
 theorem bstarVal1_eq_step (y : V) :
     bstarVal1 y = bstarStepHFS (wordRankHFS y) (bstarBitsHFS (wordRankHFS y)) := by
   classical
@@ -3886,6 +4310,7 @@ theorem bstarVal1_eq_step (y : V) :
   · simp [h0]
   · simp [h1]
 
+/-- Fixed-point defining equation for `bstarVal1 y`: evaluates `satBoolVal finiteBstarVal e x` when `y` parses as packet `(e, x, 0)`, and `0` otherwise. -/
 theorem bstarVal1_def_eq (y : V) :
     bstarVal1 y =
       let p := parsePacketHFS y
@@ -3921,9 +4346,11 @@ theorem bstarVal1_def_eq (y : V) :
     simp only [pi₁_pair, pi₂_pair, propext hmem]
   · rfl
 
+/-- `bstarVal1` vanishes on every word whose normalized leading bit is `1`. -/
 theorem bstarVal1_prefix_one {y : V} (hpos : 0 < lh (norm y)) (h1 : znth (norm y) 0 = 1) :
     bstarVal1 y = 0 := by rw [bstarVal1_def_eq, parsePacketHFS_prefix_one hpos h1]; simp
 
+/-- `bstarVal1 (prependBit 1 z) = 0` for every `z` (the `1`-prefixed region is reserved for finite extensions). -/
 @[simp] theorem bstarVal1_prependBit_one (z : V) : bstarVal1 (prependBit 1 z) = 0 := by
   have hw := prependBit_word (1 : V) z
   have hpos : 0 < lh (norm (prependBit 1 z)) := by
@@ -3933,18 +4360,22 @@ theorem bstarVal1_prefix_one {y : V} (hpos : 0 < lh (norm y)) (h1 : znth (norm y
     rw [norm_of_word hw, prependBit_znth_zero one_lt_two]
   exact bstarVal1_prefix_one hpos h1
 
+/-- Packet equation for `bstarVal1`: on `encodePacketHFS e x 0`, `bstarVal1` equals `satBoolVal finiteBstarVal e x`. -/
 @[simp] theorem bstarVal1_packet (e x : V) :
     bstarVal1 (encodePacketHFS e x 0) = satBoolVal finiteBstarVal finiteBstarVal_defined e x := by
   rw [bstarVal1_def_eq, parsePacketHFS_encode]
   simp [satBoolVal_norm]
 
+/-- Predicate on an HFS word table `e` asserting that `e` is a sequence of nonempty binary words each beginning with bit `1` (the reserved finite-extension region). -/
 def ReservedTable (e : V) : Prop :=
   Seq e ∧ ∀ i < lh e, Word (znth e i) ∧ 0 < lh (znth e i) ∧ znth (znth e i) 0 = 1
 
+/-- `𝚺ᴬ₀` formula defining `ReservedTable`. -/
 def reservedTableDef : 𝚺ᴬ₀.Semisentence 1 := .mkSigma
   “e. :Seq e ∧ ∃ l <⁺ 2 * e, !lhDef l e ∧
     ∀ i < l, ∃ w <⁺ e, !znthDef w e i ∧ !wordDef w ∧ ∃ lw <⁺ 2 * w, !lhDef lw w ∧ 0 < lw ∧ !znthDef 1 w 0”
 
+/-- Evaluation correctness of `reservedTableDef`. -/
 @[simp] theorem reservedTableDef_eval (e : V) :
     reservedTableDef.val.Evalb ![e] ↔ ReservedTable e := by
   suffices (Seq e ∧ ∀ i < lh e, znth e i ≤ e ∧ Word (znth e i) ∧
@@ -3957,6 +4388,7 @@ def reservedTableDef : 𝚺ᴬ₀.Semisentence 1 := .mkSigma
 instance reservedTable_defined : 𝚺ᴬ₀-Predicate[V] ReservedTable via reservedTableDef := defP1_0 reservedTableDef_eval
 instance reservedTable_definable : 𝚺ᴬ₀-Predicate[V] ReservedTable := reservedTable_defined.to_definable
 
+/-- Any word belonging to a `ReservedTable e` has normalized length `> 0` and leading bit `1`. -/
 theorem tableMem_reserved_prefix_internal {e y : V} (he : ReservedTable e) (hmem : TableMem e y) :
     0 < lh (norm y) ∧ znth (norm y) 0 = 1 := by
   obtain ⟨_, i, hi, hzi⟩ := hmem
@@ -3964,6 +4396,7 @@ theorem tableMem_reserved_prefix_internal {e y : V} (he : ReservedTable e) (hmem
   rw [hzi] at hpos h1
   exact ⟨hpos, h1⟩
 
+/-- Outside the `1`-prefixed reserved region, `finiteBstarVal e` agrees with `bstarVal1` whenever `ReservedTable e`. -/
 theorem finiteBstarVal_eq_bstarVal1_of_not_prefix_one {e y : V} (he : ReservedTable e)
     (hnot : ¬(0 < lh (norm y) ∧ znth (norm y) 0 = 1)) :
     finiteBstarVal e y = bstarVal1 y := by
@@ -3974,6 +4407,7 @@ theorem finiteBstarVal_eq_bstarVal1_of_not_prefix_one {e y : V} (he : ReservedTa
   · simp [h0, hnm]
   · simp [h1, hnm]
 
+/-- Packet equation for reserved finite extensions: because packets start with bit `0`, `finiteBstarVal e (encodePacketHFS e x 0) = satBoolVal finiteBstarVal e x` whenever `ReservedTable e`. -/
 theorem finiteBstarVal_packet {e : V} (he : ReservedTable e) (x : V) :
     finiteBstarVal e (encodePacketHFS e x 0) =
       satBoolVal finiteBstarVal finiteBstarVal_defined e x := by
@@ -3986,6 +4420,8 @@ theorem finiteBstarVal_packet {e : V} (he : ReservedTable e) (x : V) :
 
 end BStarInternal
 
+/-! ## `Peano` Theorems for `B*` and Reserved-Prefix Extensions -/
+
 section BStarTierB
 
 private theorem pa_bstar_prefix_one_aux (B : ArithmeticSemisentence 1)
@@ -3996,6 +4432,7 @@ private theorem pa_bstar_prefix_one_aux (B : ArithmeticSemisentence 1)
     simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton, Matrix.fun_eq_vec_three] using this
   intro z; rw [hB, bstarVal1_prependBit_one]; exact zero_ne_one
 
+/-- `Peano` theorem: `bstarDef` is false on every `1`-prefixed word `prependBit 1 z`. -/
 theorem pa_bstar_prefix_one :
     Peano ⊢ (“∀ z w, !prependBitDef.val w 1 z → ¬!bstarDef w” : ArithmeticSentence) :=
   pa_bstar_prefix_one_aux bstarDef fun w => bstarDef_eval w
@@ -4012,6 +4449,7 @@ private theorem pa_bstar_packet_aux (B : ArithmeticSemisentence 1) (S : 𝚺ᴬ�
       Matrix.fun_eq_vec_three, Matrix.fun_eq_vec_four] using this
   intro e x; rw [hB, hS, bstarVal1_packet]
 
+/-- `Peano` theorem: on packet `encodePacketHFS e x 0`, `bstarDef` is equivalent to `satBoolValDef finiteBstarValDef 1 e x`. -/
 theorem pa_bstar_packet :
     Peano ⊢ (“∀ e x w, !encodePacketHFSDef.val w e x 0 →
       (!bstarDef w ↔ !(satBoolValDef finiteBstarValDef).val 1 e x)” : ArithmeticSentence) :=
@@ -4032,6 +4470,7 @@ private theorem pa_finiteBstar_packet_aux (FB : ArithmeticSemisentence 2) (S : �
       Matrix.fun_eq_vec_two, Matrix.fun_eq_vec_three, Matrix.fun_eq_vec_four] using this
   intro e x he; rw [hFB, hS, finiteBstarVal_packet he]
 
+/-- `Peano` theorem: for any `ReservedTable e`, `finiteBstarDef e` on packet `encodePacketHFS e x 0` is equivalent to `satBoolValDef finiteBstarValDef 1 e x`. -/
 theorem pa_finiteBstar_packet :
     Peano ⊢ (“∀ e x w, !reservedTableDef.val e → !encodePacketHFSDef.val w e x 0 →
       (!finiteBstarDef e w ↔ !(satBoolValDef finiteBstarValDef).val 1 e x)” : ArithmeticSentence) :=
@@ -4041,9 +4480,12 @@ theorem pa_finiteBstar_packet :
 
 end BStarTierB
 
+/-! ## Standard `Nat` Correspondence and `𝚺ᴬ₁` Absoluteness for `B*` -/
+
 section BStarNat
 open PNP.CircuitClosureOracle
 
+/-- On `Nat`, `stepOVal ⟪prev, e⟫ (encodeWordNat q)` matches `prev.testBit (wordRank q) || tableMemNat e q`. -/
 theorem stepOVal_nat (prev e : Nat) (q : List Bool) :
     stepOVal (V := Nat) ⟪prev, e⟫ (encodeWordNat q) =
       if (prev.testBit (wordRank q) || tableMemNat e q) then 1 else 0 := by
@@ -4055,6 +4497,7 @@ theorem stepOVal_nat (prev e : Nat) (q : List Bool) :
   rw [propext hmem, propext (tableMemNat_iff e q).symm]
   cases prev.testBit (wordRank q) <;> cases tableMemNat e q <;> simp
 
+/-- On `Nat`, `bstarStepHFS r prev` matches `CircuitClosureOracle.bstarStep r prev`. -/
 theorem bstarStepHFS_nat (r prev : Nat) :
     bstarStepHFS (V := Nat) r prev =
       if bstarStep r prev then 1 else 0 := by
@@ -4068,6 +4511,7 @@ theorem bstarStepHFS_nat (r prev : Nat) :
   · simp only [sub_nat_eq, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
     simp [Nat.add_sub_cancel, pi₂_pair]
 
+/-- On `Nat`, `bstarBitsHFS r` equals `CircuitClosureOracle.bstarBits r`. -/
 theorem bstarBitsHFS_nat (r : Nat) :
     bstarBitsHFS (V := Nat) r = bstarBits r := by
   induction r with
@@ -4078,6 +4522,7 @@ theorem bstarBitsHFS_nat (r : Nat) :
       · simp
       · simp [hfsInsertNat_eq_insert]
 
+/-- On `Nat`, `bstarVal1 (encodeWordNat y)` matches `CircuitClosureOracle.bstar y`. -/
 theorem bstarVal1_nat (y : List Bool) :
     bstarVal1 (V := Nat) (encodeWordNat y) = if bstar y then 1 else 0 := by
   classical
@@ -4092,6 +4537,7 @@ theorem bstarVal1_nat (y : List Bool) :
   rw [propext hmem]
   cases (bstarBits (wordRank y + 1)).testBit (wordRank y) <;> simp
 
+/-- `𝚺ᴬ₁` absoluteness: in any `𝗜𝚺₁` model `V`, `bstarVal1 (encodeWord y)` equals `1` if `bstar y` and `0` otherwise. -/
 theorem bstarVal1_encodeWord_cast {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (y : List Bool) :
     bstarVal1 (encodeWord (V := V) y) = if bstar y then 1 else 0 := by
   rw [← encodeWordNat_cast]
@@ -4101,6 +4547,7 @@ theorem bstarVal1_encodeWord_cast {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ
   rw [habs, bstarVal1_nat]
   cases bstar y <;> simp
 
+/-- On `Nat`, `finiteBstarVal (encodeTableNat S) (encodeWordNat y)` matches `OracleTapeMachine.finiteOracle bstar S y`. -/
 theorem finiteBstarVal_nat (S : List (List Bool)) (y : List Bool) :
     finiteBstarVal (V := Nat) (encodeTableNat S) (encodeWordNat y) =
       if PNP.OracleTapeMachine.finiteOracle bstar S y then 1 else 0 := by
@@ -4112,6 +4559,7 @@ theorem finiteBstarVal_nat (S : List (List Bool)) (y : List Bool) :
   rw [propext htm]
   cases bstar y <;> cases S.contains y <;> simp
 
+/-- `𝚺ᴬ₁` absoluteness: in any `𝗜𝚺₁` model `V`, `finiteBstarVal (encodeTableNat S) (encodeWord y)` matches `OracleTapeMachine.finiteOracle bstar S y`. -/
 theorem finiteBstarVal_encodeWord_cast {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
     (S : List (List Bool)) (y : List Bool) :
     finiteBstarVal (encodeTableNat S : V) (encodeWord (V := V) y) =
@@ -4124,6 +4572,7 @@ theorem finiteBstarVal_encodeWord_cast {V : Type*} [ORingStructure V] [V↓[ℒ�
   rw [habs, finiteBstarVal_nat]
   cases PNP.OracleTapeMachine.finiteOracle bstar S y <;> simp
 
+/-- Every standard finite table `S` whose words all begin with `true` casts to a `ReservedTable` in any `𝗜𝚺₁` model `V`. -/
 theorem reservedTable_encodeTableNat {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
     {S : List (List Bool)} (hS : ∀ w ∈ S, ∃ z, w = true :: z) :
     ReservedTable (encodeTableNat S : V) := by
@@ -4141,6 +4590,8 @@ theorem reservedTable_encodeTableNat {V : Type*} [ORingStructure V] [V↓[ℒₒ
 
 end BStarNat
 
+/-! ## Uniform `𝗜𝚺₁` Compiler for `OneQueryCandidate.program e 0 0` -/
+
 section OneQueryCompiler
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
@@ -4152,9 +4603,11 @@ private theorem lt_three_cases {a : V} (ha : a < 3) : a = 0 ∨ a = 1 ∨ a = 2 
     · exact Or.inr (Or.inl rfl)
   · exact Or.inr (Or.inr rfl)
 
+/-- Builds a 9-entry transition row (indexed by `3 * wH + qH` for work/query head symbols `wH, qH < 3`) by adjoining nine packed instructions. -/
 noncomputable def nth9 (x0 x1 x2 x3 x4 x5 x6 x7 x8 : V) : V :=
   x0 ∷ x1 ∷ x2 ∷ x3 ∷ x4 ∷ x5 ∷ x6 ∷ x7 ∷ x8 ∷ 0
 
+/-- A 9-entry transition row built by `nth9` always has list length `9`. -/
 @[simp] theorem nth9_len (x0 x1 x2 x3 x4 x5 x6 x7 x8 : V) :
     len (nth9 x0 x1 x2 x3 x4 x5 x6 x7 x8) = 9 := by simp only [nth9, len_adjoin, len_nil]; norm_num
 
@@ -4175,53 +4628,67 @@ private theorem nth9_cell (x0 x1 x2 x3 x4 x5 x6 x7 x8 wH qH : V) (hw : wH < 3) (
       try rw [← Nat.cast_one (R := V)]
       simp only [Nat.cast_succ, Nat.cast_zero, ← add_assoc, add_zero, st, s0]⟩
 
+/-- Transition row that executes instruction `c` regardless of work-head and query-head symbols. -/
 noncomputable def repeat9 (c : V) : V := nth9 c c c c c c c c c
 
+/-- `𝚺ᴬ₁` graph formula defining `repeat9`. -/
 def repeat9Def : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “r c. ∃ s1 s2 s3 s4 s5 s6 s7 s8,
     !adjoinDef s1 c 0 ∧ !adjoinDef s2 c s1 ∧ !adjoinDef s3 c s2 ∧ !adjoinDef s4 c s3 ∧
     !adjoinDef s5 c s4 ∧ !adjoinDef s6 c s5 ∧ !adjoinDef s7 c s6 ∧ !adjoinDef s8 c s7 ∧ !adjoinDef r c s8”
 
+/-- Evaluation correctness of `repeat9Def`. -/
 @[simp] theorem repeat9Def_eval (r c : V) : repeat9Def.val.Evalb ![r, c] ↔ r = repeat9 c := by simp [repeat9Def, repeat9, nth9]
 instance repeat9_defined : 𝚺ᴬ₁-Function₁[V] repeat9 via repeat9Def := def1 repeat9Def_eval
 instance repeat9_definable : 𝚺ᴬ₁-Function₁[V] repeat9 := repeat9_defined.to_definable
 
+/-- Transition row branching solely on the work-head symbol (`0` → `c0`, `1` → `c1`, `2` → `c2`) and ignoring the query head. -/
 noncomputable def wRow (c0 c1 c2 : V) : V := nth9 c0 c0 c0 c1 c1 c1 c2 c2 c2
 
+/-- `𝚺ᴬ₁` graph formula defining `wRow`. -/
 def wRowDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “r c0 c1 c2. ∃ s1 s2 s3 s4 s5 s6 s7 s8,
     !adjoinDef s1 c2 0 ∧ !adjoinDef s2 c2 s1 ∧ !adjoinDef s3 c2 s2 ∧
     !adjoinDef s4 c1 s3 ∧ !adjoinDef s5 c1 s4 ∧ !adjoinDef s6 c1 s5 ∧
     !adjoinDef s7 c0 s6 ∧ !adjoinDef s8 c0 s7 ∧ !adjoinDef r c0 s8”
 
+/-- Evaluation correctness of `wRowDef`. -/
 @[simp] theorem wRowDef_eval (r c0 c1 c2 : V) :
     wRowDef.val.Evalb ![r, c0, c1, c2] ↔ r = wRow c0 c1 c2 := by simp [wRowDef, wRow, nth9]
 instance wRow_defined : 𝚺ᴬ₁-Function₃[V] wRow via wRowDef := def3 wRowDef_eval
 instance wRow_definable : 𝚺ᴬ₁-Function₃[V] wRow := wRow_defined.to_definable
 
+/-- Transition row branching solely on the query-head symbol (`0` → `c0`, `1` → `c1`, `2` → `c2`) and ignoring the work head. -/
 noncomputable def qRow (c0 c1 c2 : V) : V := nth9 c0 c1 c2 c0 c1 c2 c0 c1 c2
 
+/-- `𝚺ᴬ₁` graph formula defining `qRow`. -/
 def qRowDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “r c0 c1 c2. ∃ s1 s2 s3 s4 s5 s6 s7 s8,
     !adjoinDef s1 c2 0 ∧ !adjoinDef s2 c1 s1 ∧ !adjoinDef s3 c0 s2 ∧
     !adjoinDef s4 c2 s3 ∧ !adjoinDef s5 c1 s4 ∧ !adjoinDef s6 c0 s5 ∧
     !adjoinDef s7 c2 s6 ∧ !adjoinDef s8 c1 s7 ∧ !adjoinDef r c0 s8”
 
+/-- Evaluation correctness of `qRowDef`. -/
 @[simp] theorem qRowDef_eval (r c0 c1 c2 : V) :
     qRowDef.val.Evalb ![r, c0, c1, c2] ↔ r = qRow c0 c1 c2 := by simp [qRowDef, qRow, nth9]
 instance qRow_defined : 𝚺ᴬ₁-Function₃[V] qRow via qRowDef := def3 qRowDef_eval
 instance qRow_definable : 𝚺ᴬ₁-Function₃[V] qRow := qRow_defined.to_definable
 
+/-- `repeat9 c` has length `9`. -/
 @[simp] theorem repeat9_len (c : V) : len (repeat9 c) = 9 := nth9_len _ _ _ _ _ _ _ _ _
+/-- `wRow c0 c1 c2` has length `9`. -/
 @[simp] theorem wRow_len (c0 c1 c2 : V) : len (wRow c0 c1 c2) = 9 := nth9_len _ _ _ _ _ _ _ _ _
+/-- `qRow c0 c1 c2` has length `9`. -/
 @[simp] theorem qRow_len (c0 c1 c2 : V) : len (qRow c0 c1 c2) = 9 := nth9_len _ _ _ _ _ _ _ _ _
 
+/-- Cell lookup law for `repeat9 c` at any head symbols `wH, qH < 3`. -/
 theorem repeat9_cell (c wH qH : V) (hw : wH < 3) (hq : qH < 3) :
     3 * wH + qH < 9 ∧ (repeat9 c).[3 * wH + qH] = c := by
   obtain ⟨hlt, heq⟩ := nth9_cell c c c c c c c c c wH qH hw hq
   refine ⟨hlt, heq.trans ?_⟩
   split_ifs <;> rfl
 
+/-- Cell lookup law for `wRow c0 c1 c2` at any head symbols `wH, qH < 3`. -/
 theorem wRow_cell (c0 c1 c2 wH qH : V) (hw : wH < 3) (hq : qH < 3) :
     3 * wH + qH < 9 ∧
     (wRow c0 c1 c2).[3 * wH + qH] = if wH = 0 then c0 else if wH = 1 then c1 else c2 := by
@@ -4231,6 +4698,7 @@ theorem wRow_cell (c0 c1 c2 wH qH : V) (hw : wH < 3) (hq : qH < 3) :
   · simp [h0]
   · by_cases h1 : wH = 1 <;> simp [h0, h1]
 
+/-- Cell lookup law for `qRow c0 c1 c2` at any head symbols `wH, qH < 3`. -/
 theorem qRow_cell (c0 c1 c2 wH qH : V) (hw : wH < 3) (hq : qH < 3) :
     3 * wH + qH < 9 ∧
     (qRow c0 c1 c2).[3 * wH + qH] = if qH = 0 then c0 else if qH = 1 then c1 else c2 := by
@@ -4240,14 +4708,18 @@ theorem qRow_cell (c0 c1 c2 wH qH : V) (hw : wH < 3) (hq : qH < 3) :
   · simp [h0]
   · by_cases h1 : qH = 1 <;> simp [h0, h1]
 
+/-- Unconditional transition row jumping to state `tgt` (on both oracle branches) with tape action opcode `op`. -/
 noncomputable def jumpRow (tgt op : V) : V := repeat9 (pack tgt tgt op)
+/-- `𝚺ᴬ₁` graph formula defining `jumpRow`. -/
 def jumpRowDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “r tgt op. ∃ c, !packDef c tgt tgt op ∧ !repeat9Def r c”
+/-- Evaluation correctness of `jumpRowDef`. -/
 @[simp] theorem jumpRowDef_eval (r tgt op : V) :
     jumpRowDef.val.Evalb ![r, tgt, op] ↔ r = jumpRow tgt op := by simp [jumpRowDef, jumpRow]
 instance jumpRow_defined : 𝚺ᴬ₁-Function₂[V] jumpRow via jumpRowDef := def2 jumpRowDef_eval
 instance jumpRow_definable : 𝚺ᴬ₁-Function₂[V] jumpRow := jumpRow_defined.to_definable
 
+/-- Final 6 states (`B + 12 .. B + 17`) of the compiled one-query program: rewinds the query tape, performs the oracle query (op 11), writes the answer bit (`false`/`true`), and halts. -/
 noncomputable def tailProgC (B : V) : V :=
   jumpRow (B + 13) 6 ∷
   qRow (pack (B + 14) (B + 14) 7) (pack (B + 13) (B + 13) 6) (pack (B + 13) (B + 13) 6) ∷
@@ -4256,6 +4728,7 @@ noncomputable def tailProgC (B : V) : V :=
   jumpRow (B + 17) 5 ∷
   jumpRow (B + 17) 0 ∷ 0
 
+/-- `𝚺ᴬ₁` graph formula defining `tailProgC`. -/
 def tailProgCDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “s B. ∃ r12 p14 p13 r13 p14a r14 r15 r16 r17 t5 t4 t3 t2 t1,
     !jumpRowDef r12 (B + 13) 6 ∧
@@ -4265,11 +4738,13 @@ def tailProgCDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
     !adjoinDef t5 r17 0 ∧ !adjoinDef t4 r16 t5 ∧ !adjoinDef t3 r15 t4 ∧
     !adjoinDef t2 r14 t3 ∧ !adjoinDef t1 r13 t2 ∧ !adjoinDef s r12 t1”
 
+/-- Evaluation correctness of `tailProgCDef`. -/
 @[simp] theorem tailProgCDef_eval (s B : V) : tailProgCDef.val.Evalb ![s, B] ↔ s = tailProgC B := by
   rw [tailProgCDef]; eval_sigma; unfold tailProgC; exact ⟨by unfold_ex_fwd; assumption, by intro hr; intro_ex_eqs; exact hr⟩
 instance tailProgC_defined : 𝚺ᴬ₁-Function₁[V] tailProgC via tailProgCDef := def1 tailProgCDef_eval
 instance tailProgC_definable : 𝚺ᴬ₁-Function₁[V] tailProgC := tailProgC_defined.to_definable
 
+/-- Middle 6 states (`B + 6 .. B + 11`) plus `tailProgC B`: copies input word `x` onto the query tape, restores the work head, scans `x`, and writes the terminating `0` for `s = 0`. -/
 noncomputable def tailProgB (B : V) : V :=
   wRow (pack (B + 9) (B + 9) 1) (pack (B + 7) (B + 7) 9) (pack (B + 7) (B + 7) 10) ∷
   jumpRow (B + 8) 7 ∷
@@ -4279,6 +4754,7 @@ noncomputable def tailProgB (B : V) : V :=
   jumpRow (B + 12) 7 ∷
   tailProgC B
 
+/-- `𝚺ᴬ₁` graph formula defining `tailProgB`. -/
 def tailProgBDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “s B. ∃ tc c6a c6b c6c r6 r7 r8 c9a c9b r9 c10a c10b r10 r11 t5 t4 t3 t2 t1,
     !tailProgCDef tc B ∧
@@ -4290,11 +4766,13 @@ def tailProgBDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
     !adjoinDef t5 r11 tc ∧ !adjoinDef t4 r10 t5 ∧ !adjoinDef t3 r9 t4 ∧
     !adjoinDef t2 r8 t3 ∧ !adjoinDef t1 r7 t2 ∧ !adjoinDef s r6 t1”
 
+/-- Evaluation correctness of `tailProgBDef`. -/
 @[simp] theorem tailProgBDef_eval (s B : V) : tailProgBDef.val.Evalb ![s, B] ↔ s = tailProgB B := by
   rw [tailProgBDef]; eval_sigma; unfold tailProgB; exact ⟨by unfold_ex_fwd; assumption, by intro hr; intro_ex_eqs; exact hr⟩
 instance tailProgB_defined : 𝚺ᴬ₁-Function₁[V] tailProgB via tailProgBDef := def1 tailProgBDef_eval
 instance tailProgB_definable : 𝚺ᴬ₁-Function₁[V] tailProgB := tailProgB_defined.to_definable
 
+/-- Full 18-state suffix (`B .. B + 17`) of the compiled one-query program starting at state `B = 2 * e + 4`: emits unary `|x|`, restores the work head, then runs `tailProgB B`. -/
 noncomputable def tailProg (B : V) : V :=
   wRow (pack (B + 3) (B + 3) 9) (pack (B + 1) (B + 1) 10) (pack (B + 1) (B + 1) 10) ∷
   jumpRow (B + 2) 7 ∷
@@ -4304,6 +4782,7 @@ noncomputable def tailProg (B : V) : V :=
   wRow (pack (B + 6) (B + 6) 2) (pack (B + 5) (B + 5) 1) (pack (B + 5) (B + 5) 1) ∷
   tailProgB B
 
+/-- `𝚺ᴬ₁` graph formula defining `tailProg`. -/
 def tailProgDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “s B. ∃ tb c0a c0b r0 r1 r2 r3 r4 c5a c5b r5 t5 t4 t3 t2 t1,
     !tailProgBDef tb B ∧
@@ -4313,65 +4792,80 @@ def tailProgDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
     !adjoinDef t5 r5 tb ∧ !adjoinDef t4 r4 t5 ∧ !adjoinDef t3 r3 t4 ∧
     !adjoinDef t2 r2 t3 ∧ !adjoinDef t1 r1 t2 ∧ !adjoinDef s r0 t1”
 
+/-- Evaluation correctness of `tailProgDef`. -/
 @[simp] theorem tailProgDef_eval (s B : V) : tailProgDef.val.Evalb ![s, B] ↔ s = tailProg B := by
   rw [tailProgDef]; eval_sigma; unfold tailProg; exact ⟨by unfold_ex_fwd; assumption, by intro hr; intro_ex_eqs; exact hr⟩
 instance tailProg_defined : 𝚺ᴬ₁-Function₁[V] tailProg via tailProgDef := def1 tailProgDef_eval
 instance tailProg_definable : 𝚺ᴬ₁-Function₁[V] tailProg := tailProg_defined.to_definable
 
+/-- Emits the terminating `0` after the `1^e` unary prefix (states `2 * e + 2`, `2 * e + 3`) and continues into `tailProg (2 * e + 4)`. -/
 noncomputable def afterOnesProg (e : V) : V :=
   jumpRow (2 * e + 3) 9 ∷ jumpRow (2 * e + 4) 7 ∷ tailProg (2 * e + 4)
 
+/-- `𝚺ᴬ₁` graph formula defining `afterOnesProg`. -/
 def afterOnesProgDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “s e. ∃ tp r0 r1 t1,
     !tailProgDef tp (2 * e + 4) ∧ !jumpRowDef r0 (2 * e + 3) 9 ∧ !jumpRowDef r1 (2 * e + 4) 7 ∧
     !adjoinDef t1 r1 tp ∧ !adjoinDef s r0 t1”
 
+/-- Evaluation correctness of `afterOnesProgDef`. -/
 @[simp] theorem afterOnesProgDef_eval (s e : V) :
     afterOnesProgDef.val.Evalb ![s, e] ↔ s = afterOnesProg e := by simp [afterOnesProgDef, afterOnesProg, numeral_eq_natCast]
 instance afterOnesProg_defined : 𝚺ᴬ₁-Function₁[V] afterOnesProg via afterOnesProgDef := def1 afterOnesProgDef_eval
 instance afterOnesProg_definable : 𝚺ᴬ₁-Function₁[V] afterOnesProg := afterOnesProg_defined.to_definable
 
+/-- Primitive-recursion blueprint prepending `k` two-state pairs (write `1`, move query head right) ahead of `afterOnesProg e`. -/
 def onesProgBlueprint : PR.Blueprint 1 where
   zero := .mkSigma “z e. !afterOnesProgDef z e”
   succ := .mkSigma “u prev k e. ∃ idx r0 r1 t1,
     !subDef idx e k ∧ !jumpRowDef r0 (2 * idx + 1) 10 ∧ !jumpRowDef r1 (2 * idx + 2) 7 ∧
     !adjoinDef t1 r1 prev ∧ !adjoinDef u r0 t1”
 
+/-- Model-level `PR.Construction` realizing `onesProgBlueprint` in `V`. -/
 noncomputable def onesProgConstruction : PR.Construction V onesProgBlueprint where
   zero := fun p => afterOnesProg (p 0)
   succ := fun p k prev => jumpRow (2 * (p 0 - k) + 1) 10 ∷ jumpRow (2 * (p 0 - k) + 2) 7 ∷ prev
   zero_defined := .mk fun _ => by simp [onesProgBlueprint]
   succ_defined := .mk fun _ => by simp [onesProgBlueprint, numeral_eq_natCast]
 
+/-- Program suffix from state `2 * (e - k) + 2` onward emitting the remaining `k` ones of the unary `e` field. -/
 noncomputable def onesProgIter (e k : V) : V := onesProgConstruction.result ![e] k
+/-- `𝚺ᴬ₁` graph formula defining `(k, e) ↦ onesProgIter e k`. -/
 def onesProgIterDef : 𝚺ᴬ₁.Semisentence 3 := onesProgBlueprint.resultDef
 instance onesProgIter_defined : 𝚺ᴬ₁-Function₂[V] (fun k e => onesProgIter e k) via onesProgIterDef :=
   .mk fun _ => by simp [onesProgIterDef, onesProgConstruction.result_defined_iff]; rfl
 instance onesProgIter_step_definable (e : V) : 𝚺ᴬ₁-Function₁[V] (onesProgIter e) :=
   (onesProgIter_defined.to_definable.retractiont ![#0, #1, &e]).of_iff fun _ => by simp
 
+/-- Base case: emitting zero remaining ones yields `afterOnesProg e`. -/
 @[simp] theorem onesProgIter_zero (e : V) : onesProgIter e 0 = afterOnesProg e :=
   onesProgConstruction.result_zero ![e]
 
+/-- Recursive step of `onesProgIter`: prepends the write-`1` and move-right state pair. -/
 @[simp] theorem onesProgIter_succ (e k : V) :
     onesProgIter e (k + 1) = jumpRow (2 * (e - k) + 1) 10 ∷ jumpRow (2 * (e - k) + 2) 7 ∷ onesProgIter e k :=
   onesProgConstruction.result_succ ![e] k
 
+/-- Compiles the two-tape one-query solver `OneQueryCandidate.program e 0 0` in `𝗜𝚺₁`: emits `0 · 1^e 0` onto the query tape, encodes `1^{|x|} 0 · x · 0`, queries the oracle once, and outputs its answer. -/
 noncomputable def compileOneQuery (e : V) : V :=
   jumpRow 1 9 ∷ jumpRow 2 7 ∷ onesProgIter e e
 
+/-- `𝚺ᴬ₁` graph formula defining `compileOneQuery`. -/
 def compileOneQueryDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “p e. ∃ op r0 r1 t1,
     !onesProgIterDef op e e ∧ !jumpRowDef r0 1 9 ∧ !jumpRowDef r1 2 7 ∧
     !adjoinDef t1 r1 op ∧ !adjoinDef p r0 t1”
 
+/-- Evaluation correctness of `compileOneQueryDef`. -/
 @[simp] theorem compileOneQueryDef_eval (p e : V) :
     compileOneQueryDef.val.Evalb ![p, e] ↔ p = compileOneQuery e := by simp [compileOneQueryDef, compileOneQuery, numeral_eq_natCast]
 instance compileOneQuery_defined : 𝚺ᴬ₁-Function₁[V] compileOneQuery via compileOneQueryDef := def1 compileOneQueryDef_eval
 instance compileOneQuery_definable : 𝚺ᴬ₁-Function₁[V] compileOneQuery := compileOneQuery_defined.to_definable
 
+/-- `tailProg B` consists of exactly `18` states. -/
 @[simp] theorem tailProg_len (B : V) : len (tailProg B) = 18 := by simp only [tailProg, tailProgB, tailProgC, len_adjoin, len_nil]; norm_num
 
+/-- `afterOnesProg e` consists of exactly `20` states. -/
 @[simp] theorem afterOnesProg_len (e : V) : len (afterOnesProg e) = 20 := by simp only [afterOnesProg, len_adjoin, tailProg_len]; norm_num
 
 private theorem pairCons_iter_len (F : V → V) [𝚺ᴬ₁-Function₁[V] F] (a0 : V)
@@ -4383,9 +4877,11 @@ private theorem pairCons_iter_len (F : V → V) [𝚺ᴬ₁-Function₁[V] F] (a
     obtain ⟨x, y, hxy⟩ := hs k
     rw [hxy, len_adjoin, len_adjoin, ih]; oring
 
+/-- `onesProgIter e k` consists of `2 * k + 20` states. -/
 @[simp] theorem onesProgIter_len (e k : V) : len (onesProgIter e k) = 2 * k + 20 :=
   pairCons_iter_len (onesProgIter e) 20 (by simp) (fun k => ⟨_, _, onesProgIter_succ e k⟩) k
 
+/-- `compileOneQuery e` consists of `2 * e + 22` states. -/
 @[simp] theorem compileOneQuery_len (e : V) : len (compileOneQuery e) = 2 * e + 22 := by
   simp only [compileOneQuery, len_adjoin, onesProgIter_len]; oring
 
@@ -4434,11 +4930,14 @@ private theorem onesProgIter_nth_pair (F : V → V) [𝚺ᴬ₁-Function₁[V] F
       · conv_lhs => rw [hs k, show 2 * (j' + 1) + 1 = ((2 * j' + 1) + 1) + 1 by oring]
         rw [nth_adjoin_succ, nth_adjoin_succ, ih1, hshift]
 
+/-- State `0` of `compileOneQuery e` writes leading packet bit `0` (op `9`) onto the query tape and jumps to state `1`. -/
 theorem compileOneQuery_nth_zero (e : V) : (compileOneQuery e).[0] = jumpRow 1 9 := by simp [compileOneQuery]
 
+/-- State `1` of `compileOneQuery e` moves the query head right (op `7`) and jumps to state `2`. -/
 theorem compileOneQuery_nth_one (e : V) : (compileOneQuery e).[1] = jumpRow 2 7 := by
   rw [compileOneQuery, show (1 : V) = 0 + 1 by simp, nth_adjoin_succ, nth_adjoin_zero]
 
+/-- For `j < e`, states `2 * j + 2` and `2 * j + 3` of `compileOneQuery e` write `1` (op `10`) and move the query head right (op `7`). -/
 theorem compileOneQuery_nth_ones (e : V) {j : V} (hj : j < e) :
     (compileOneQuery e).[2 * j + 2] = jumpRow (2 * j + 3) 10 ∧
     (compileOneQuery e).[2 * j + 3] = jumpRow (2 * j + 4) 7 := by
@@ -4450,17 +4949,20 @@ theorem compileOneQuery_nth_ones (e : V) {j : V} (hj : j < e) :
   · conv_lhs => rw [compileOneQuery, show 2 * j + 3 = ((2 * j + 1) + 1) + 1 by oring]
     rw [nth_adjoin_succ, nth_adjoin_succ, h1, show 2 * (j + 1) + 2 = 2 * j + 4 by oring]
 
+/-- State `2 * e + 2` of `compileOneQuery e` writes the terminating `0` of unary `e` (op `9`). -/
 theorem compileOneQuery_nth_end0 (e : V) :
     (compileOneQuery e).[2 * e + 2] = jumpRow (2 * e + 3) 9 := by
   have ha : 2 * e + 2 = ((2 * e + 0) + 1) + 1 := by oring
   rw [compileOneQuery, ha, nth_adjoin_succ, nth_adjoin_succ, onesProgIter_nth_after, afterOnesProg, nth_adjoin_zero]
 
+/-- State `2 * e + 3` of `compileOneQuery e` moves the query head right (op `7`) into the tail program at `2 * e + 4`. -/
 theorem compileOneQuery_nth_end1 (e : V) :
     (compileOneQuery e).[2 * e + 3] = jumpRow (2 * e + 4) 7 := by
   have ha : 2 * e + 3 = ((2 * e + (0 + 1)) + 1) + 1 := by oring
   rw [compileOneQuery, ha, nth_adjoin_succ, nth_adjoin_succ, onesProgIter_nth_after,
     afterOnesProg, nth_adjoin_succ, nth_adjoin_zero]
 
+/-- For any offset `d`, state `2 * e + 4 + d` of `compileOneQuery e` equals state `d` of `tailProg (2 * e + 4)`. -/
 theorem compileOneQuery_nth_tail (e d : V) :
     (compileOneQuery e).[2 * e + 4 + d] = (tailProg (2 * e + 4)).[d] := by
   have ha : 2 * e + 4 + d = ((2 * e + ((d + 1) + 1)) + 1) + 1 := by oring
@@ -4469,6 +4971,7 @@ theorem compileOneQuery_nth_tail (e d : V) :
 
 private theorem nth_adjoin_one (a s : V) : (a ∷ s).[1] = s.[0] := by simpa using nth_adjoin_succ a s 0
 
+/-- Explicit row-by-row table of all `18` states `0 .. 17` of `tailProg B`. -/
 theorem tailProg_rows (B : V) :
     (tailProg B).[0] = wRow (pack (B + 3) (B + 3) 9) (pack (B + 1) (B + 1) 10) (pack (B + 1) (B + 1) 10) ∧
     (tailProg B).[1] = jumpRow (B + 2) 7 ∧
@@ -4494,6 +4997,8 @@ theorem tailProg_rows (B : V) :
   simp only [Nat.cast_succ, st, s0, nth_adjoin_one, Nat.cast_zero, and_self]
 
 end OneQueryCompiler
+
+/-! ## Standard `Nat` Correspondence for `compileOneQuery` -/
 
 section OneQueryCompilerNat
 open PNP.OneQueryCandidate
@@ -4548,6 +5053,7 @@ private theorem encode_constNode (ns : List Node) (nm a b : String) (op : Nat) :
     (Encodable.encode (encRow ns (node nm (fun _ _ => (a, b, op)))) : Nat) =
     repeat9 (V := Nat) (pack (address ns a) (address ns b) op) := encode_program_row ns _
 
+/-- On `Nat`, `compileOneQuery e` equals the exact encoded program `OracleOneQueryReduction.code e 0 0`. -/
 theorem compileOneQuery_nat (e : Nat) :
     compileOneQuery (V := Nat) e = PNP.OracleOneQueryReduction.code e 0 0 := by
   unfold PNP.OracleOneQueryReduction.code PNP.OneQueryCandidate.program
@@ -4693,12 +5199,15 @@ theorem compileOneQuery_nat (e : Nat) :
           a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17,
           Nat.add_zero, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
 
+/-- `𝚺ᴬ₁` absoluteness: in any `𝗜𝚺₁` model `V`, `compileOneQuery (e : V)` equals the numeral cast of `OracleOneQueryReduction.code e 0 0`. -/
 theorem compileOneQuery_natCast {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Nat) :
     compileOneQuery (e : V) = ((PNP.OracleOneQueryReduction.code e 0 0 : Nat) : V) := by
   rw [← compileOneQuery_nat]
   simpa using (DefinedFunction.shigmaOne_absolute_func V compileOneQuery_defined compileOneQuery_defined ![e]).symm
 
 end OneQueryCompilerNat
+
+/-! ## Uniform `𝗜𝚺₁` Linear-Clock Symbolic Execution of `compileOneQuery e` -/
 
 section UniformOneQuerySolver
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
@@ -4751,64 +5260,80 @@ private theorem encodePacketHFS_znth_last (e x : V) : znth (encodePacketHFS e x 
   rw [show e + 2 * wlen x + 3 = lh (concatWord (appendUnary (appendUnary ((0 : V) ⁀' 0) e) (wlen x)) x) + 0 by rw [hl3, add_zero],
     appendUnary_znth_zero hw3.1 0]
 
+/-- Primitive-recursion blueprint pushing the first `k` tape-encoded bits `(znth y i + 1)` onto a left-tape stack `acc`. -/
 def revWordBlueprint : PR.Blueprint 2 where
   zero := .mkSigma “z y acc. z = acc”
   succ := .mkSigma “u prev k y acc. ∃ b, !znthDef b y k ∧ !adjoinDef u (b + 1) prev”
 
+/-- Model-level `PR.Construction` realizing `revWordBlueprint` in `V`. -/
 noncomputable def revWordConstruction : PR.Construction V revWordBlueprint where
   zero := fun p => p 1
   succ := fun p k prev => (znth (p 0) k + 1) ∷ prev
   zero_defined := .mk fun _ => by simp [revWordBlueprint]
   succ_defined := .mk fun _ => by simp [revWordBlueprint]
 
+/-- Builds the reversed left-tape stack of the first `k` bits of HFS word `y` (encoded as `1`/`2`) pushed onto `acc`. -/
 noncomputable def revWord (y acc k : V) : V := revWordConstruction.result ![y, acc] k
+/-- `𝚺ᴬ₁` graph formula defining `(k, y, acc) ↦ revWord y acc k`. -/
 def revWordDef : 𝚺ᴬ₁.Semisentence 4 := revWordBlueprint.resultDef
 instance revWord_defined : 𝚺ᴬ₁-Function₃[V] (fun k y acc => revWord y acc k) via revWordDef :=
   .mk fun _ => by simp [revWordDef, revWord, revWordConstruction.result_defined_iff]; rfl
+/-- `𝚺ᴬ₁` graph formula defining `revWord` in argument order `(y, acc, k)`. -/
 def revWordOrderedDef : 𝚺ᴬ₁.Semisentence 4 := revWordDef.rew (Rew.subst ![#0, #3, #1, #2])
 instance revWord_ordered_defined : 𝚺ᴬ₁-Function₃[V] revWord via revWordOrderedDef :=
   .mk fun _ => by simp [revWordOrderedDef]
 instance revWord_ordered_definable : 𝚺ᴬ₁-Function₃[V] revWord := revWord_ordered_defined.to_definable
 
+/-- Pushing zero bits leaves the left-tape accumulator `acc` unchanged. -/
 @[simp] theorem revWord_zero (y acc : V) : revWord y acc 0 = acc :=
   revWordConstruction.result_zero ![y, acc]
 
+/-- Recursive step of `revWord`: pushes `znth y k + 1` onto the left-tape stack. -/
 @[simp] theorem revWord_succ (y acc k : V) :
     revWord y acc (k + 1) = (znth y k + 1) ∷ revWord y acc k :=
   revWordConstruction.result_succ ![y, acc] k
 
+/-- Primitive-recursion blueprint pushing the suffix of `m` tape-encoded bits of `y` ending at index `L` onto right-tape tail `rend`. -/
 def fwdWordBlueprint : PR.Blueprint 3 where
   zero := .mkSigma “z y L rend. z = rend”
   succ := .mkSigma “u prev m y L rend. ∃ idx b, !subDef idx L (m + 1) ∧ !znthDef b y idx ∧ !adjoinDef u (b + 1) prev”
 
+/-- Model-level `PR.Construction` realizing `fwdWordBlueprint` in `V`. -/
 noncomputable def fwdWordConstruction : PR.Construction V fwdWordBlueprint where
   zero := fun p => p 2
   succ := fun p m prev => (znth (p 0) (p 1 - (m + 1)) + 1) ∷ prev
   zero_defined := .mk fun _ => by simp [fwdWordBlueprint]
   succ_defined := .mk fun _ => by simp [fwdWordBlueprint]
 
+/-- Builds the forward right-tape stack of the last `m` bits of `y[0 .. L)` (encoded as `1`/`2`) ahead of tail `rend`. -/
 noncomputable def fwdWord (y L rend m : V) : V := fwdWordConstruction.result ![y, L, rend] m
 instance fwdWord_step_definable (y L rend : V) : 𝚺ᴬ₁-Function₁[V] (fwdWord y L rend) :=
   (fwdWordConstruction.result_defined.to_definable.retractiont
     ![#0, #1, &y, &L, &rend]).of_iff fun _ => by simp [fwdWord, Matrix.fun_eq_vec_three]
 
+/-- Zero remaining bits yields the right-tape tail `rend`. -/
 @[simp] theorem fwdWord_zero (y L rend : V) : fwdWord y L rend 0 = rend :=
   fwdWordConstruction.result_zero ![y, L, rend]
 
+/-- Recursive step of `fwdWord`: prepends `znth y (L - (m + 1)) + 1` onto the right-tape stack. -/
 @[simp] theorem fwdWord_succ (y L rend m : V) :
     fwdWord y L rend (m + 1) = (znth y (L - (m + 1)) + 1) ∷ fwdWord y L rend m :=
   fwdWordConstruction.result_succ ![y, L, rend] m
 
+/-- When `rend = 0`, `fwdWord y L 0 m` coincides with `ArithmeticInput.scan y L m`. -/
 theorem fwdWord_eq_scan (y L m : V) : fwdWord y L 0 m = PNP.ArithmeticInput.scan y L m := by
   sig1_ind m
   case zero => simp
   case succ m ih => rw [fwdWord_succ, PNP.ArithmeticInput.scan_succ, ih]
 
+/-- `fwdWord (norm x) (wlen x) 0 (wlen x)` equals the initial work-tape encoding `input x`. -/
 theorem fwdWord_input (x : V) :
     fwdWord (norm x) (wlen x) 0 (wlen x) = input x :=
   fwdWord_eq_scan (norm x) (wlen x) (wlen x)
 
+/-- Constructs a tape triple `pack l (fstIdx s) (sndIdx s)` whose head symbol is the top of the right-hand stack `s`. -/
 noncomputable def tCursor (l s : V) : V := pack l (fstIdx s) (sndIdx s)
+/-- Constructs a tape triple `pack (sndIdx l) (fstIdx l) r` whose head symbol is the top of the left-hand stack `l`. -/
 noncomputable def lCursor (l r : V) : V := pack (sndIdx l) (fstIdx l) r
 
 instance tCursor_definable : 𝚺ᴬ₁-Function₂[V] tCursor := sf_f3 (sf_proj 0) (sf_f1 (sf_proj 1)) (sf_f1 (sf_proj 1))
@@ -4817,18 +5342,27 @@ instance lCursor_definable : 𝚺ᴬ₁-Function₂[V] lCursor := sf_f3 (sf_f1 (
 @[simp] private theorem fstIdx_zero_val : fstIdx (0 : V) = 0 := by simp [fstIdx, pi₁_zero]
 @[simp] private theorem sndIdx_zero_val : sndIdx (0 : V) = 0 := by simp [sndIdx, pi₂_zero]
 
+/-- With an empty right stack `0`, `tCursor l 0` puts blank (`0`) under the head and `0` to the right. -/
 @[simp] theorem tCursor_zero (l : V) : tCursor l 0 = pack l 0 0 := by simp [tCursor]
+/-- With a non-empty right stack `a ∷ s`, `tCursor l (a ∷ s)` places `a` under the head and `s` to the right. -/
 @[simp] theorem tCursor_adjoin (l a s : V) : tCursor l (a ∷ s) = pack l a s := by simp [tCursor]
+/-- With an empty left stack `0`, `lCursor 0 r` puts `0` to the left and blank (`0`) under the head. -/
 @[simp] theorem lCursor_zero (r : V) : lCursor 0 r = pack 0 0 r := by simp [lCursor, fstIdx, sndIdx, pi₁_zero, pi₂_zero]
+/-- With a non-empty left stack `a ∷ l`, `lCursor (a ∷ l) r` places `l` to the left and `a` under the head. -/
 @[simp] theorem lCursor_adjoin (a l r : V) : lCursor (a ∷ l) r = pack l a r := by simp [lCursor]
+/-- The head symbol (`coefficient`) of `tCursor l s` is `fstIdx s`. -/
 @[simp] theorem coefficient_tCursor (l s : V) : coefficient (tCursor l s) = fstIdx s := by simp [tCursor]
+/-- The right stack (`exponent`) of `tCursor l s` is `sndIdx s`. -/
 @[simp] theorem exponent_tCursor (l s : V) : exponent (tCursor l s) = sndIdx s := by simp [tCursor]
+/-- The head symbol (`coefficient`) of `lCursor l r` is `fstIdx l`. -/
 @[simp] theorem coefficient_lCursor (l r : V) : coefficient (lCursor l r) = fstIdx l := by simp [lCursor]
 
+/-- Rewrites `initOracle x` in cursor form `pack 0 (tCursor 0 (input x)) (pack 0 0 0)`. -/
 theorem initOracle_eq_tCursor (x : V) :
     initOracle x = pack 0 (tCursor 0 (input x)) (pack 0 0 0) := by
   simp [initOracle, PNP.ArithmeticEvaluator.init, PNP.ArithmeticExecution.state, tCursor, pack]
 
+/-- For any binary word `y` and blank-headed tail `rend`, the top symbol of `fwdWord y L rend m` is a valid tape symbol `< 3`. -/
 theorem fwdWord_head_lt_three {y L rend : V} (hy : Word y) (hrend : fstIdx rend = 0) (m : V) :
     fstIdx (fwdWord y L rend m) < 3 := by
   rcases zero_or_succ m with rfl | ⟨m', rfl⟩
@@ -4838,6 +5372,7 @@ theorem fwdWord_head_lt_three {y L rend : V} (hy : Word y) (hrend : fstIdx rend 
     · rw [h0]; norm_num
     · rw [h1]; norm_num
 
+/-- Size lower bound `m + 1 ≤ fwdWord y L (0 ∷ 0) m`, ensuring `queryWordHFS`'s scan bound suffices to read the whole query word. -/
 theorem fwdWord_ge_succ (y L m : V) : m + 1 ≤ fwdWord y L (0 ∷ 0) m := by
   sig1_ind m
   case zero => simp [adjoin_def]
@@ -4845,6 +5380,7 @@ theorem fwdWord_ge_succ (y L m : V) : m + 1 ≤ fwdWord y L (0 ∷ 0) m := by
     rw [fwdWord_succ, adjoin_def]
     exact add_le_add_left (le_trans ih (le_pair_right _ _)) 1
 
+/-- Reading the query word from a rewound query tape holding `fwdWord pkt (lh pkt) (0 ∷ 0) (lh pkt)` recovers the binary word `pkt`. -/
 theorem cfgQueryWord_fwdWord {pkt : V} (hpkt : Word pkt) (q w ql : V) :
     cfgQueryWord (pack q w (tCursor ql (fwdWord pkt (lh pkt) (0 ∷ 0) (lh pkt)))) = pkt := by
   set L := lh pkt
@@ -4890,6 +5426,7 @@ theorem cfgQueryWord_fwdWord {pkt : V} (hpkt : Word pkt) (q w ql : V) :
   conv => lhs; arg 1; arg 2; rw [hu]
   rw [hfix u, pi₁_pair]
 
+/-- Primitive-recursion blueprint iterating `stepOracleVal` for `t` steps from an arbitrary initial `(cfg, transcript)` pair `z0`. -/
 def runOracleBlueprint (OValDef : 𝚺ᴬ₁.Semisentence 3) : PR.Blueprint 3 where
   zero := .mkSigma “u p param z0. u = z0”
   succ := .mkSigma “u z i p param z0. ∃ cfg tr m q b cfg' tr',
@@ -4902,6 +5439,7 @@ private theorem runOracle_succ_def (OVal : V → V → V) (OValDef : 𝚺ᴬ₁.
     (runOracleBlueprint OValDef).succ.val.Evalb v ↔ v 0 = stepOracleVal OVal (v 4) (v 3) (v 1) := by
   rw [runOracleBlueprint]; eval_sigma; unfold stepOracleVal; dsimp only
   exact ⟨by unfold_ex_bwd; exact ite_iff.mp (by assumption), by intro h; intro_ex_eqs; exact ite_iff.mpr h⟩
+/-- Model-level `PR.Construction` realizing `runOracleBlueprint` in `V`. -/
 noncomputable def runOracleConstruction (OVal : V → V → V) (OValDef : 𝚺ᴬ₁.Semisentence 3)
     (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef) : PR.Construction V (runOracleBlueprint OValDef) where
   zero := fun v => v 2
@@ -4911,9 +5449,11 @@ noncomputable def runOracleConstruction (OVal : V → V → V) (OValDef : 𝚺�
 
 section WithOVal
 variable (OVal : V → V → V) {OValDef : 𝚺ᴬ₁.Semisentence 3} (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef)
+/-- Executes encoded oracle program `p` for `t` steps starting from an arbitrary state-and-transcript pair `z0` under `OVal param`. -/
 noncomputable def runOracle (param p z0 t : V) : V :=
   (runOracleConstruction OVal OValDef hO).result ![p, param, z0] t
 
+/-- `𝚺ᴬ₁` graph formula defining `runOracle` in argument order `(param, p, z0, t)`. -/
 def runOracleDef (OValDef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisentence 5 :=
   (runOracleBlueprint OValDef).resultDef.rew (Rew.subst ![#0, #4, #2, #1, #3])
 
@@ -4932,14 +5472,17 @@ instance runOracle_step_definable (param p z0 : V) :
   ((runOracleConstruction OVal OValDef hO).result_defined.to_definable.retractiont
     ![#0, #1, &p, &param, &z0]).of_iff fun _ => by simp [runOracle, Matrix.fun_eq_vec_three]
 
+/-- Running zero steps returns the initial pair `z0`. -/
 @[simp] theorem runOracle_zero (param p z0 : V) :
     runOracle OVal hO param p z0 0 = z0 :=
   (runOracleConstruction OVal OValDef hO).result_zero ![p, param, z0]
 
+/-- Running `t + 1` steps applies one `stepOracleVal` transition after `t` steps. -/
 @[simp] theorem runOracle_succ (param p z0 t : V) :
     runOracle OVal hO param p z0 (t + 1) = stepOracleVal OVal param p (runOracle OVal hO param p z0 t) :=
   (runOracleConstruction OVal OValDef hO).result_succ ![p, param, z0] t
 
+/-- `execOracle OVal hO param p x t` equals `runOracle OVal hO param p ⟪initOracle x, 0⟫ t`. -/
 theorem execOracle_eq_runOracle (param p x t : V) :
     execOracle OVal hO param p x t = runOracle OVal hO param p ⟪initOracle x, 0⟫ t := by
   sig1_ind t
@@ -4948,22 +5491,26 @@ theorem execOracle_eq_runOracle (param p x t : V) :
     rw [show execOracle OVal hO param p x (t + 1) = stepOracleVal OVal param p (execOracle OVal hO param p x t) from
       (execOracleConstruction OVal OValDef hO).result_succ ![p, x, param] t, runOracle_succ, ih]
 
+/-- Step additivity of `runOracle`: running `u + v` steps splits into `u` steps followed by `v` steps. -/
 theorem runOracle_add (param p z0 u v : V) :
     runOracle OVal hO param p z0 (u + v) = runOracle OVal hO param p (runOracle OVal hO param p z0 u) v := by
   sig1_ind v
   case zero => simp
   case succ v ih => rw [← add_assoc, runOracle_succ, runOracle_succ, ih]
 
+/-- Front-peeling lemma: running `t + 1` steps takes one step from `z0` first and then runs `t` steps. -/
 theorem runOracle_succ_front (param p z0 t : V) :
     runOracle OVal hO param p z0 (t + 1) = runOracle OVal hO param p (stepOracleVal OVal param p z0) t := by
   rw [add_comm t 1, runOracle_add, show (1 : V) = 0 + 1 by simp, runOracle_succ, runOracle_zero]
 
+/-- Two-step unrolling of `runOracle`. -/
 theorem runOracle_two (param p z0 : V) :
     runOracle OVal hO param p z0 2 =
       stepOracleVal OVal param p (stepOracleVal OVal param p z0) := by
   conv_lhs => arg 6; rw [show (2 : V) = (0 + 1) + 1 by norm_num]
   rw [runOracle_succ_front, runOracle_succ_front, runOracle_zero]
 
+/-- Fixed-point absorption: once `stepOracleVal` fixes `z0` (e.g., at a halt state), running any `t` additional steps leaves `z0` unchanged. -/
 theorem runOracle_fixed {param p z0 : V}
     (hs : stepOracleVal OVal param p z0 = z0) (t : V) :
     runOracle OVal hO param p z0 t = z0 := by
@@ -5301,6 +5848,7 @@ private theorem restoreQuery_steps (param p qent qsc qout w pkt L tr : V)
   simpa [tCursor] using hs_end
 
 open scoped Classical in
+/-- Uniform `𝗜𝚺₁` symbolic execution of `compileOneQuery e` on any input `x`: for every clock `t ≥ 3 * e + 11 * wlen x + 20`, the machine halts with output `2` (accept) iff `OVal param (encodePacketHFS e x 0) = 1` (else `1`), and records the singleton query transcript `[encodePacketHFS e x 0]`. -/
 theorem execOracle_compileOneQuery_spec (param e x t : V)
     (ht : 3 * e + 11 * wlen x + 20 ≤ t) :
     evalOracle OVal hO param (compileOneQuery e) x t =
@@ -5499,6 +6047,7 @@ theorem execOracle_compileOneQuery_spec (param e x t : V)
       runOracle_fixed OVal hO hfix u]
   exact ⟨by simp [evalOracle, hexec, hobs, ansSym], by simp [transcriptOracle, hexec]⟩
 
+/-- Linear clock bound: `3 * e + 11 * wlen x + 20 ≤ (3 * e + 31) * (wlen x + 1)`. -/
 theorem oneQuery_cost_le_clock (e x : V) :
     3 * e + 11 * wlen x + 20 ≤
       (3 * e + 31) * (wlen x + 1) := by
@@ -5507,22 +6056,26 @@ theorem oneQuery_cost_le_clock (e x : V) :
   rw [h]; exact le_self_add
 
 open scoped Classical in
+/-- Output specification of `compileOneQuery e` at linear clock `(3 * e + 31) * (wlen x + 1)` under any `𝚺ᴬ₁` oracle `OVal`. -/
 theorem evalOracle_compileOneQuery (param e x : V) :
     evalOracle OVal hO param (compileOneQuery e) x ((3 * e + 31) * (wlen x + 1)) =
       if OVal param (encodePacketHFS e x 0) = 1 then 2 else 1 :=
   (execOracle_compileOneQuery_spec OVal hO param e x _ (oneQuery_cost_le_clock e x)).1
 
+/-- Transcript specification of `compileOneQuery e` at linear clock `(3 * e + 31) * (wlen x + 1)`: queries exclusively `encodePacketHFS e x 0`. -/
 theorem transcriptOracle_compileOneQuery (param e x : V) :
     transcriptOracle OVal hO param (compileOneQuery e) x ((3 * e + 31) * (wlen x + 1)) =
       (0 : V) ⁀' encodePacketHFS e x 0 :=
   (execOracle_compileOneQuery_spec OVal hO param e x _ (oneQuery_cost_le_clock e x)).2
 
 open scoped Classical in
+/-- Instantiates `evalOracle_compileOneQuery` to `finiteBstarVal e` for any `ReservedTable e`, showing `compileOneQuery e` decides `satBoolVal finiteBstarVal e` in linear time. -/
 theorem evalOracle_finiteBstar_solver {e : V} (he : ReservedTable e) (x : V) :
     evalOracle finiteBstarVal finiteBstarVal_defined e (compileOneQuery e) x
         ((3 * e + 31) * (wlen x + 1)) =
       if satBoolVal finiteBstarVal finiteBstarVal_defined e x = 1 then 2 else 1 := by rw [evalOracle_compileOneQuery, finiteBstarVal_packet he]
 
+/-- Arithmetic form of `evalOracle_finiteBstar_solver`: `evalOracle` returns `satBoolVal finiteBstarVal e x + 1` (`1` = reject, `2` = accept). -/
 theorem evalOracle_finiteBstar_solver_add {e : V} (he : ReservedTable e) (x : V) :
     evalOracle finiteBstarVal finiteBstarVal_defined e (compileOneQuery e) x
         ((3 * e + 31) * (wlen x + 1)) =
@@ -5534,7 +6087,9 @@ theorem evalOracle_finiteBstar_solver_add {e : V} (he : ReservedTable e) (x : V)
   · simp [h0]
   · simp [h1, one_add_one_eq_two]
 
+/-- Constant Boolean oracle returning `b` on every query (used to lift singleton-transcript `𝗜𝚺₁` runs to arbitrary Tier B oracle traces). -/
 def constOracleVal (b _q : V) : V := b
+/-- `𝚺ᴬ₁` graph formula defining `constOracleVal`. -/
 def constOracleValDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma “z b q. q = q ∧ z = b”
 
 instance constOracleVal_defined : 𝚺ᴬ₁-Function₂[V] constOracleVal via constOracleValDef :=
@@ -5628,6 +6183,8 @@ private theorem isOracleTrace_eq_of_singleton_transcript {O : ArithmeticSemisent
 
 end UniformOneQuerySolver
 
+/-! ## `Peano`-Provable Uniform One-Query Solvers -/
+
 section OneQuerySolverTierB
 
 private theorem model_one_query_solver {M : Type} [ORingStructure M] [M↓[ℒₒᵣ] ⊧* Peano]
@@ -5645,6 +6202,7 @@ private theorem model_one_query_solver {M : Type} [ORingStructure M] [M↓[ℒ�
   · exact ⟨fun _ => (oracleRunTrace_eval O _ _ _ _).mpr ⟨by norm_num, tr, htr, by simp [hfin, ho]⟩, fun h => (h ho).elim⟩
   · exact ⟨fun h => (ho h).elim, fun _ => (oracleRunTrace_eval O _ _ _ _).mpr ⟨by norm_num, tr, htr, by simp [hfin, ho]⟩⟩
 
+/-- `Peano` theorem: for any first-order oracle formula `O`, `compileOneQuery e` decides `O (encodePacketHFS e x 0)` via `oracleRunTrace O` within `(3 * e + 31) * (wlen x + 1)` steps. -/
 theorem pa_one_query_solver (O : ArithmeticSemisentence 1) :
     Peano ⊢ (“∀ e, ∃ c, !compileOneQueryDef.val c e ∧ ∀ x l w,
       !WordNormalization.lengthDef.val l x → !encodePacketHFSDef.val w e x 0 →
@@ -5699,6 +6257,7 @@ private theorem pa_finiteBstar_uniform_solver_aux (Ev : 𝚺ᴬ₁.Semisentence 
   rw [hS, hEv, hEv, evalOracle_finiteBstar_solver he]
   by_cases hs : satBoolVal finiteBstarVal finiteBstarVal_defined e x = 1 <;> simp [hs]
 
+/-- `Peano` theorem: uniformly over every `ReservedTable e`, `compileOneQuery e` decides `satBoolVal finiteBstarVal e` via `evalOracleDef finiteBstarValDef` within `(3 * e + 31) * (wlen x + 1)` steps. -/
 theorem pa_finiteBstar_uniform_solver :
     Peano ⊢ (“∀ e, !reservedTableDef.val e → ∃ c, !compileOneQueryDef.val c e ∧ ∀ x l,
       !WordNormalization.lengthDef.val l x →
@@ -5710,6 +6269,7 @@ theorem pa_finiteBstar_uniform_solver :
     (fun z e c x t => evalOracleDef_eval finiteBstarVal finiteBstarVal_defined z e c x t)
     (fun e x => (satBoolValDef_eval finiteBstarVal finiteBstarVal_defined 1 e x).trans eq_comm)
 
+/-- `Peano` theorem: whenever an arbitrary oracle formula `O` agrees wordwise with `finiteBstarDef e` for a `ReservedTable e`, `compileOneQuery e` decides `satFormula O` via `oracleRunTrace O` within `(3 * e + 31) * (wlen x + 1)` steps. -/
 theorem pa_reserved_table_solves_oracle (O : ArithmeticSemisentence 1) :
     Peano ⊢ (“∀ e, !reservedTableDef.val e → (∀ q, !wordDef.val q → (!O q ↔ !finiteBstarDef e q)) →
       ∃ c, !compileOneQueryDef.val c e ∧ ∀ x l, !WordNormalization.lengthDef.val l x →

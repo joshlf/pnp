@@ -1,33 +1,60 @@
 import PNP.EqualityTransport
 
-/-! Bounded-quantifier proof rules over the concrete Heyting theory.
-All equalities below distinguish syntactic rewriting from object equality. -/
+/-!
+# Bounded-Quantifier Proof Rules in Open Heyting Arithmetic (`PNP.BoundedErasure`)
+
+This module establishes the primitive order and bounded-quantifier proof rules
+inside the open-parameter Heyting theory `H` that drive `PNP.BoundedDecidability`
+and `PNP.BoundedTranslation`:
+
+1. **Order-atom axioms (`not_lt_zero`, `lt_successor_self`, `lt_successor_split`,
+   `guard_equiv`):** Proves `¬(s < 0)`, `s < s + 1`, the successor split
+   `s < t + 1 ↔ s < t ∨ s = t` (transferred from quantifier-free `Peano`
+   provability via `qfSchema`), and equivalence of guarded disjunction
+   `¬(s < t) ∨ P` with implication `s < t → P`.
+2. **Bounded-quantifier definitions and recursion (`ball`, `bex`, `bex_zero`,
+   `ball_zero`, `bex_successor`, `ball_successor`):** Defines implication-based
+   `ball A t := ∀ x < t, A(x)` and `bex A t := ∃ x < t, A(x)`, proves base cases
+   at `0`, and splits both quantifiers at `t + 1` using `EqualityTransport`
+   without assuming decidability of the matrix `A`.
+
+All equalities distinguish syntactic term rewriting (`Rew`) from object-level
+arithmetic equality (`eqI`).
+-/
 set_option maxHeartbeats 2000000
 namespace PNP.BoundedErasure
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open scoped FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open PNP.StandardRoot PNP.LJPropositional PNP.TranslationErasure PNP.EqualityTransport
 
+/-! ## Order Atoms and Rewrite Laws -/
+
+/-- Object-language strict-order atomic formula `s < t` in intuitionistic
+arithmetic syntax. -/
 abbrev ltI {ξ : Type*} {n : Nat} (s t : Semiterm ℒₒᵣ ξ n) : Semiformulaᵢ ℒₒᵣ ξ n :=
   .rel Language.ORing.Rel.lt ![s,t]
 
+/-- Rewriting commutes with object-level equality atoms `eqI`. -/
 @[simp] theorem rew_eqI {ξ ζ : Type*} {n m : Nat} (ω : Rew ℒₒᵣ ξ n ζ m)
     (s t : Semiterm ℒₒᵣ ξ n) : ω ▹ eqI s t = eqI (ω s) (ω t) := by
   simp [eqI, Semiformulaᵢ.rew_rel, Matrix.fun_eq_vec_two]
 
+/-- Rewriting commutes with object-level strict-order atoms `ltI`. -/
 @[simp] theorem rew_ltI {ξ ζ : Type*} {n m : Nat} (ω : Rew ℒₒᵣ ξ n ζ m)
     (s t : Semiterm ℒₒᵣ ξ n) : ω ▹ ltI s t = ltI (ω s) (ω t) := by
   simp [ltI, Semiformulaᵢ.rew_rel, Matrix.fun_eq_vec_two]
 
-/-- Implication-based bounded universal, deliberately distinguished from the
-faithful reading of a classical NNF guarded universal. -/
+/-- Implication-based bounded universal `∀ x, x < t → A(x)`. Deliberately kept
+distinct from the faithful NNF reading `∀ x, ¬(x < t) ∨ A(x)` until aligned via
+`guard_equiv` and `BoundedTranslation.ball_alignment`. -/
 def ball (A : Semipropositionᵢ ℒₒᵣ 1) (t : SyntacticTerm ℒₒᵣ) : Propositionᵢ ℒₒᵣ :=
   ∀¹ (ltI #0 (Rew.bShift t) 🡒 A)
 
+/-- Bounded existential `∃ x, x < t ∧ A(x)` in intuitionistic arithmetic syntax. -/
 def bex (A : Semipropositionᵢ ℒₒᵣ 1) (t : SyntacticTerm ℒₒᵣ) : Propositionᵢ ℒₒᵣ :=
   ∃¹ (ltI #0 (Rew.bShift t) ⋏ A)
 
-/-- Actual H proof of the empty lower interval. -/
+/-- `H` proves that no term is strictly less than `0`. -/
 theorem not_lt_zero (s : SyntacticTerm ℒₒᵣ) : H ⊢ ∼ltI s ‘0’ := by
   let A : ArithmeticSemisentence 1 := “¬#0 < 0”
   have hp : Peano ⊢ ∀¹* A := by
@@ -38,7 +65,7 @@ theorem not_lt_zero (s : SyntacticTerm ℒₒᵣ) : H ⊢ ∼ltI s ‘0’ := by
   simp [A, intuitionisticReading, Semiformula.Operator.lt_def, Rewriting.subst] at hi
   exact hi
 
-/-- Actual H proof that every endpoint belongs to its successor interval. -/
+/-- `H` proves `s < s + 1` for every term `s`. -/
 theorem lt_successor_self (s : SyntacticTerm ℒₒᵣ) : H ⊢ ltI s ‘!!s + 1’ := by
   let A : ArithmeticSemisentence 1 := “#0 < #0 + 1”
   have hp : Peano ⊢ ∀¹* A := by
@@ -54,8 +81,8 @@ private theorem nnfIff (P Q : Propositionᵢ ℒₒᵣ) :
   apply OpenTheory.ofPure
   int_prover
 
-/-- The successor order decomposition is transferred from its actual PA
-universal/QF proof, without any bounded-erasure premise. -/
+/-- `H` proves the successor order decomposition `s < t + 1 ↔ s < t ∨ s = t`,
+transferred from its quantifier-free `Peano` theorem via `qfSchema`. -/
 theorem lt_successor_split (s t : SyntacticTerm ℒₒᵣ) :
     H ⊢ ltI s ‘!!t + 1’ 🡘 (ltI s t ⋎ eqI s t) := by
   let A : ArithmeticSemisentence 2 := “#0 < #1 + 1 ↔ (#0 < #1 ∨ #0 = #1)”
@@ -75,8 +102,8 @@ theorem lt_successor_split (s t : SyntacticTerm ℒₒᵣ) :
     int_prover 2048
   exact Entailment.mdp core hi
 
-/-- Guarded NNF disjunction and literal implication are proved equivalent
-using the concrete decidability of the order atom. -/
+/-- Guarded NNF disjunction `¬(s < t) ∨ P` and implication `s < t → P` are
+provably equivalent in `H` using decidability of the atomic relation `s < t`. -/
 theorem guard_equiv (s t : SyntacticTerm ℒₒᵣ) (P : Propositionᵢ ℒₒᵣ) :
     H ⊢ (∼ltI s t ⋎ P) 🡘 (ltI s t 🡒 P) := by
   have hd := atom_decidable Language.ORing.Rel.lt s t
@@ -87,11 +114,15 @@ theorem guard_equiv (s t : SyntacticTerm ℒₒᵣ) (P : Propositionᵢ ℒₒ�
   exact Entailment.mdp core hd
 
 
+/-! ## Shift Lemmas and Base/Successor Quantifier Rules -/
+
+/-- Free-variable `shift` commutes with bound-variable `bShift` on terms. -/
 @[simp] theorem shift_bshift (t : SyntacticTerm ℒₒᵣ) :
     Rew.shift (Rew.bShift t) = Rew.bShift (Rew.shift t) := by
   simpa only [Rew.q_shift] using
     (Rew.shift : Rew ℒₒᵣ Nat 0 Nat 0).q_comp_bShift_app t
 
+/-- Free-variable `shift` distributes over single-term substitution `A/[t]`. -/
 @[simp] theorem shift_subst (A : Semipropositionᵢ ℒₒᵣ 1) (t : SyntacticTerm ℒₒᵣ) :
     (Rewriting.shift A)/[Rew.shift t] = Rewriting.shift (A/[t]) := by
   simp only [Rewriting.subst, ← TransitiveRewriting.comp_app]
@@ -102,15 +133,17 @@ theorem guard_equiv (s t : SyntacticTerm ℒₒᵣ) (P : Propositionᵢ ℒₒ�
     simp [Rew.comp_app]
   · simp [Rew.comp_app]
 
+/-- Free-variable `shift` distributes over `ball A t`. -/
 @[simp] theorem shift_ball (A : Semipropositionᵢ ℒₒᵣ 1) (t : SyntacticTerm ℒₒᵣ) :
     Rewriting.shift (ball A t) = ball (Rewriting.shift A) (Rew.shift t) := by
   simp [ball, Rew.q_shift]
 
+/-- Free-variable `shift` distributes over `bex A t`. -/
 @[simp] theorem shift_bex (A : Semipropositionᵢ ℒₒᵣ 1) (t : SyntacticTerm ℒₒᵣ) :
     Rewriting.shift (bex A t) = bex (Rewriting.shift A) (Rew.shift t) := by
   simp [bex, Rew.q_shift]
 
-/-- Empty bounded existential, with no assumption about its matrix. -/
+/-- Empty bounded existential `(∃ x < 0, A(x)) ↔ ⊥`, valid for any matrix `A`. -/
 theorem bex_zero (A : Semipropositionᵢ ℒₒᵣ 1) : H ⊢ bex A ‘0’ 🡘 ⊥ := by
   have hz := not_lt_zero (&0)
   have core : H ⊢ ∼ltI (&0) ‘0’ 🡒
@@ -123,7 +156,7 @@ theorem bex_zero (A : Semipropositionᵢ ℒₒᵣ 1) : H ⊢ bex A ‘0’ 🡘
     simpa [bex, Rewriting.subst] using hi
   exact Entailment.E_intro he Entailment.efq
 
-/-- Empty bounded universal, with no assumption about its matrix. -/
+/-- Empty bounded universal `(∀ x < 0, A(x)) ↔ ⊤`, valid for any matrix `A`. -/
 theorem ball_zero (A : Semipropositionᵢ ℒₒᵣ 1) : H ⊢ ball A ‘0’ 🡘 ⊤ := by
   have hz := not_lt_zero (&0)
   have core : H ⊢ ∼ltI (&0) ‘0’ 🡒 (ltI (&0) ‘0’ 🡒 Rewriting.free A) := by
@@ -137,11 +170,14 @@ theorem ball_zero (A : Semipropositionᵢ ℒₒᵣ 1) : H ⊢ ball A ‘0’ �
   exact Entailment.E_intro (Entailment.C_of_conseq Entailment.verum) hb
 
 
+/-- Introduction rule for `bex A t` from a witness term `s` satisfying
+`s < t ∧ A(s)`. -/
 theorem bex_intro (A : Semipropositionᵢ ℒₒᵣ 1) (t s : SyntacticTerm ℒₒᵣ) :
     H ⊢ (ltI s t ⋏ A/[s]) 🡒 bex A t := by
   have h := OpenTheory.existsIntro (T := H) (ltI #0 (Rew.bShift t) ⋏ A) s
   simpa [bex, Rewriting.subst] using h
 
+/-- Specialization rule for `ball A t` at a term `s`: `(∀ x < t, A(x)) → s < t → A(s)`. -/
 theorem ball_specialize (A : Semipropositionᵢ ℒₒᵣ 1) (t s : SyntacticTerm ℒₒᵣ) :
     H ⊢ ball A t 🡒 (ltI s t 🡒 A/[s]) := by
   have h := OpenTheory.forallSpecialize (T := H) (ltI #0 (Rew.bShift t) 🡒 A) s
@@ -186,8 +222,9 @@ private theorem endpointEx (L X V : Propositionᵢ ℒₒᵣ) :
   apply OpenTheory.ofPure
   int_prover
 
-/-- The arbitrary-matrix bounded existential splits at a successor.
-The body is fixed when the bound changes; no decidability of the body is used. -/
+/-- Successor splitting law for bounded existentials:
+`(∃ x < t + 1, A(x)) ↔ (∃ x < t, A(x)) ∨ A(t)`, holding for any matrix `A`
+without decidability hypotheses. -/
 theorem bex_successor (A : Semipropositionᵢ ℒₒᵣ 1) (t : SyntacticTerm ℒₒᵣ) :
     H ⊢ bex A ‘!!t + 1’ 🡘 (bex A t ⋎ A/[t]) := by
   have hs := lt_successor_split (&0) (Rew.shift t)
@@ -246,8 +283,9 @@ private theorem allBackward (L L₀ E X Y U : Propositionᵢ ℒₒᵣ) :
       exact mdp (mdp hi he) hy
     exact mdp (CA_of_C_of_C h₀ he) hd
 
-/-- The arbitrary-matrix bounded universal splits at a successor.
-Equality transport handles the endpoint case in the reverse implication. -/
+/-- Successor splitting law for bounded universals:
+`(∀ x < t + 1, A(x)) ↔ (∀ x < t, A(x)) ∧ A(t)`, using `substitute_eq` to
+transport the endpoint case `x = t` in the reverse implication. -/
 theorem ball_successor (A : Semipropositionᵢ ℒₒᵣ 1) (t : SyntacticTerm ℒₒᵣ) :
     H ⊢ ball A ‘!!t + 1’ 🡘 (ball A t ⋏ A/[t]) := by
   have hs := lt_successor_split (&0) (Rew.shift t)

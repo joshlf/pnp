@@ -2,26 +2,59 @@ import PNP.LJPropositional
 import PNP.NegativeCertificates
 import PNP.HAClassicalEmbedding
 
-/-! Actual intuitionistic derivations erasing negative translation for explicitly
-specified arithmetic syntax. No classical hierarchy conversion is used. -/
+/-!
+# Intuitionistic Erasure of Negative Translations for Universal Quantifier-Free Syntax (`PNP.TranslationErasure`)
+
+This module derives intuitionistic equivalences `Heyting ⊢ Aᴺ 🡘 intuitionisticReading A`
+for arithmetic formulas in the explicit syntactic class `UniversalQF` (a finite
+prefix of universal quantifiers over a quantifier-free arithmetic matrix),
+discharging all atomic decidability obligations directly from the equality
+extensionality axioms of `PeanoMinus`.
+
+Main results:
+- `atom_decidable`, `quantifierFree_decidable`, `quantifierFree_erasure`:
+  derives decidability of every atomic and quantifier-free arithmetic formula
+  in `H := ⟨Heyting⟩`, hence erasing the Gödel–Gentzen double-negation
+  translation on quantifier-free formulas.
+- `UniversalQF` and `universalQF_erasure` / `heyting_universal_erasure` /
+  `heyting_existential_erasure`: extends translation erasure across arbitrary
+  universal prefixes and lifts it across a leading existential quantifier.
+- `existential_iff_pa_certificate` and
+  `stability_iff_conditional_pa_certificate`: removes the negative-translation
+  wrapper from the witness-extraction characterizations in
+  `PNP.NegativeCertificates` for any `UniversalQF` matrix `A`.
+- `reading_provable_iff_pa`: shows `Heyting` and `Peano` prove the exact same
+  `UniversalQF` sentences (under `intuitionisticReading`), without assuming
+  semantic completeness of `Heyting`.
+
+**Scope boundary:** `UniversalQF` is a strictly syntactic class of prenex
+universal quantifiers over quantifier-free matrices (`boundedUniversalQF_mem`
+handles a single bounded universal over a quantifier-free body, but neither
+general bounded formulas nor bounded existential quantifiers are covered here).
+-/
 namespace PNP.TranslationErasure
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open scoped FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open PNP.StandardRoot PNP.LJPropositional
 
+/-- Open-formula intuitionistic arithmetic theory backed by `Heyting`. -/
 abbrev H : OpenTheory ℒₒᵣ := ⟨Heyting⟩
 
+/-- `intuitionisticReading` commutes with universal closure `∀¹*`. -/
 lemma reading_allClosure {L : Language} {ξ : Type*} {n : Nat}
     (A : Semiformula L ξ n) : intuitionisticReading (∀¹* A) = ∀¹* intuitionisticReading A := by
   induction n with
   | zero => rfl
   | succ n ih => simpa only [allClosure_succ, intuitionisticReading] using ih (∀¹ A)
 
+/-- Every base axiom of `PeanoMinus`, embedded as an open proposition and read
+faithfully via `intuitionisticReading`, is provable in `H`. -/
 lemma base {A : ArithmeticSentence} (hA : A ∈ PeanoMinus) :
     H ⊢ intuitionisticReading (Rewriting.emb A : ArithmeticProposition) := by
   simpa only [PNP.ReadingTranslation.reading_rew] using
     (OpenTheory.byAxiom (T := H) (Or.inl ⟨A, hA, rfl⟩))
 
+/-- Reflexivity of arithmetic equality `t = t` in the open theory `H`. -/
 theorem equality_refl (t : SyntacticTerm ℒₒᵣ) :
     H ⊢ Semiformulaᵢ.rel Language.Eq.eq ![t, t] := by
   have h := OpenTheory.specialize (base (PeanoMinus.equal _ (Theory.eqAxiom.refl))) t
@@ -38,8 +71,9 @@ private theorem reflexive_ext_decidable (P Q R : Propositionᵢ ℒₒᵣ)
     int_prover
   exact Entailment.mdp (Entailment.mdp (Entailment.mdp (OpenTheory.ofPure core) h) hp) hq
 
-/-- Equality relation-extensionality in the NNF arithmetic base, specialized to
-identical tuples, proves decidability of each arithmetic atom. -/
+/-- Decidability `r(s, t) ⋎ ∼r(s, t)` of every binary arithmetic relation
+symbol `r` in `H`, derived by specializing the NNF relation-extensionality
+axiom to identical tuples `(s, t, s, t)`. -/
 theorem atom_decidable (r : Language.ORing.Rel 2) (s t : SyntacticTerm ℒₒᵣ) :
     H ⊢ (Semiformulaᵢ.rel r ![s, t] ⋎ ∼Semiformulaᵢ.rel r ![s, t]) := by
   have he := base (PeanoMinus.equal _ (Theory.eqAxiom.relExt r))
@@ -89,8 +123,8 @@ private theorem orErasure (P Q R S : Propositionᵢ ℒₒᵣ) :
   apply OpenTheory.ofPure
   int_prover 1024
 
-/-- Decidability of each quantifier-free arithmetic formula is derived from
-actual arithmetic axioms, not supplied as a hypothesis. -/
+/-- Every quantifier-free arithmetic proposition `A` is decidable in `H` under
+`intuitionisticReading`, proved structurally from `atom_decidable`. -/
 theorem quantifierFree_decidable : (A : ArithmeticProposition) → A.Open →
     H ⊢ intuitionisticReading A ⋎ ∼intuitionisticReading A
   | .rel r v, _ => by
@@ -112,7 +146,8 @@ theorem quantifierFree_decidable : (A : ArithmeticProposition) → A.Open →
   | ∀¹ _, h => by simp at h
   | ∃¹ _, h => by simp at h
 
-/-- Actual H equivalence for the quantifier-free syntactic fragment. -/
+/-- Erasure of the Gödel–Gentzen negative translation in `H` for every
+quantifier-free arithmetic proposition `A`: `H ⊢ Aᴺ 🡘 intuitionisticReading A`. -/
 theorem quantifierFree_erasure : (A : ArithmeticProposition) → A.Open →
     H ⊢ Aᴺ 🡘 intuitionisticReading A
   | .rel r v, h => Entailment.mdp (decErasure _) (quantifierFree_decidable (.rel r v) h)
@@ -132,23 +167,26 @@ theorem quantifierFree_erasure : (A : ArithmeticProposition) → A.Open →
   | ∀¹ _, h => by simp at h
   | ∃¹ _, h => by simp at h
 
-/-- An explicitly prenex universal prefix over a quantifier-free arithmetic
-matrix. This is a syntactic class, strictly smaller than general bounded matrices. -/
+/-- Syntactic class of arithmetic formulas consisting of a finite prefix of
+universal quantifiers over a quantifier-free matrix (`A.Open`). Strictly
+narrower than general bounded-quantifier formulas. -/
 inductive UniversalQF {ξ : Type*} : {n : Nat} → Semiformula ℒₒᵣ ξ n → Prop
+  -- Base case: any quantifier-free semiformula.
   | matrix {n : Nat} {A : Semiformula ℒₒᵣ ξ n} : A.Open → UniversalQF A
+  -- Inductive step: prepending one universal quantifier.
   | universal {n : Nat} {A : Semiformula ℒₒᵣ ξ (n + 1)} :
       UniversalQF A → UniversalQF (∀¹ A)
 
-/-- The class is syntactic under term substitution, including free-variable
-renaming and embedding. -/
+/-- `UniversalQF` is preserved under every term substitution, renaming, and
+embedding `ω : Rew ℒₒᵣ ξ n ζ m`. -/
 theorem UniversalQF.rew {ξ ζ : Type*} {n m : Nat} {A : Semiformula ℒₒᵣ ξ n}
     (h : UniversalQF A) (ω : Rew ℒₒᵣ ξ n ζ m) : UniversalQF (ω ▹ A) := by
   induction h generalizing m with
   | matrix h => exact .matrix (by simpa using h)
   | universal _ ih => simpa using UniversalQF.universal (ih ω.q)
 
-/-- Open-formula erasure for every explicit universal/quantifier-free matrix,
-with all arithmetic atom decidability obligations already discharged. -/
+/-- Open-formula erasure in `H` for every `UniversalQF` semiformula instantiated
+by an arbitrary substitution `ω : Rew ℒₒᵣ ξ n Nat 0`. -/
 theorem universalQF_erasure_rew {ξ : Type*} {n : Nat} {A : Semiformula ℒₒᵣ ξ n}
     (h : UniversalQF A) : ∀ ω : Rew ℒₒᵣ ξ n Nat 0,
       H ⊢ (ω ▹ A)ᴺ 🡘 intuitionisticReading (ω ▹ A) := by
@@ -167,12 +205,14 @@ theorem universalQF_erasure_rew {ξ : Type*} {n : Nat} {A : Semiformula ℒₒ�
       have hba := OpenTheory.allImp (Entailment.C_of_E_mpr hi')
       exact Entailment.E_intro hab hba
 
+/-- Specialization of `universalQF_erasure_rew` to `Rew.id`: for any
+`UniversalQF` proposition `A`, `H ⊢ Aᴺ 🡘 intuitionisticReading A`. -/
 theorem universalQF_erasure (A : ArithmeticProposition) (h : UniversalQF A) :
     H ⊢ Aᴺ 🡘 intuitionisticReading A := by
   simpa using universalQF_erasure_rew h Rew.id
 
-/-- The closed arithmetic equivalence requested for a supported one-variable
-matrix: the universal prefix is syntactic and the terminal matrix quantifier-free. -/
+/-- Closed universally quantified equivalence in `Heyting` for any
+one-variable `UniversalQF` matrix `A`. -/
 theorem heyting_universal_erasure (A : ArithmeticSemisentence 1) (hA : UniversalQF A) :
     Heyting ⊢ ∀¹ (Aᴺ 🡘 intuitionisticReading A) := by
   have hi := universalQF_erasure_rew hA (Rew.free.comp Rew.emb)
@@ -183,7 +223,8 @@ theorem heyting_universal_erasure (A : ArithmeticSemisentence 1) (hA : Universal
   apply OpenTheory.toTheory (T := H)
   simpa only [Rewriting.app_all, Rew.q_emb] using OpenTheory.generalize hi'
 
-/-- Existential quantification preserves the proved matrix equivalence. -/
+/-- Existential equivalence in `Heyting` for any one-variable `UniversalQF`
+matrix `A`: `Heyting ⊢ (∃¹ Aᴺ) 🡘 (∃¹ intuitionisticReading A)`. -/
 theorem heyting_existential_erasure (A : ArithmeticSemisentence 1) (hA : UniversalQF A) :
     Heyting ⊢ (∃¹ Aᴺ) 🡘 (∃¹ intuitionisticReading A) := by
   have hi := universalQF_erasure_rew hA (Rew.free.comp Rew.emb)
@@ -206,6 +247,8 @@ private theorem theory_iff_of_open_equiv {P Q : Sentenceᵢ ℒₒᵣ}
   · intro hq
     exact OpenTheory.toTheory ((Entailment.iff_of_E h).mpr (OpenTheory.ofTheory hq))
 
+/-- Provability equivalence in `Heyting` between `∃¹ Aᴺ` and the faithful
+existential `∃¹ intuitionisticReading A` for any `UniversalQF` matrix `A`. -/
 theorem existential_provability_erasure (A : ArithmeticSemisentence 1)
     (hA : UniversalQF A) :
     (Heyting ⊢ ∃¹ Aᴺ) ↔ (Heyting ⊢ ∃¹ intuitionisticReading A) := by
@@ -213,7 +256,9 @@ theorem existential_provability_erasure (A : ArithmeticSemisentence 1)
   simpa only [LogicalConnective.HomClass.map_iff] using
     OpenTheory.ofTheory (T := H) (heyting_existential_erasure A hA)
 
-/-- Unwrapped certificate characterization for the genuinely supported syntax. -/
+/-- Unwrapped existential witness characterization: for a `UniversalQF` matrix
+`A`, `Heyting ⊢ ∃¹ intuitionisticReading A` iff `Peano` proves some standard
+numeral instance `A/[↑m]`. -/
 theorem existential_iff_pa_certificate (A : ArithmeticSemisentence 1)
     (hA : UniversalQF A) :
     (Heyting ⊢ ∃¹ intuitionisticReading A) ↔
@@ -226,6 +271,9 @@ private theorem stabilityCongr (P Q : Propositionᵢ ℒₒᵣ) :
   apply OpenTheory.ofPure
   int_prover 1024
 
+/-- Provability equivalence in `Heyting` between double-negation stability for
+`∃¹ Aᴺ` and double-negation stability for `∃¹ intuitionisticReading A` when
+`A` is `UniversalQF`. -/
 theorem stability_provability_erasure (A : ArithmeticSemisentence 1)
     (hA : UniversalQF A) :
     (Heyting ⊢ (∼∼(∃¹ Aᴺ) 🡒 ∃¹ Aᴺ)) ↔
@@ -238,8 +286,9 @@ theorem stability_provability_erasure (A : ArithmeticSemisentence 1)
   apply theory_iff_of_open_equiv
   simpa only [LogicalConnective.HomClass.map_imply, LogicalConnective.HomClass.map_neg] using hs
 
-/-- Unwrapped R01: no hidden extraction or translation-erasure premise remains
-for an explicit universal prefix over a quantifier-free arithmetic matrix. -/
+/-- Unwrapped stability characterization: for any `UniversalQF` matrix `A`,
+`Heyting` proves double-negation stability for `∃¹ intuitionisticReading A`
+iff there is a standard numeral `m` such that `Peano ⊢ (∃¹ A) 🡒 A/[↑m]`. -/
 theorem stability_iff_conditional_pa_certificate (A : ArithmeticSemisentence 1)
     (hA : UniversalQF A) :
     (Heyting ⊢ (∼∼(∃¹ intuitionisticReading A) 🡒 ∃¹ intuitionisticReading A)) ↔
@@ -247,7 +296,8 @@ theorem stability_iff_conditional_pa_certificate (A : ArithmeticSemisentence 1)
   (stability_provability_erasure A hA).symm.trans
     (PNP.NegativeCertificates.stability_iff_conditional_pa_certificate A)
 
-/-- Sentence-level erasure for the same explicit syntax. -/
+/-- Sentence-level erasure in `Heyting` for any closed `UniversalQF` sentence
+`A`: `Heyting ⊢ Aᴺ 🡘 intuitionisticReading A`. -/
 theorem heyting_sentence_erasure (A : ArithmeticSentence) (hA : UniversalQF A) :
     Heyting ⊢ Aᴺ 🡘 intuitionisticReading A := by
   apply OpenTheory.toTheory (T := H)
@@ -255,9 +305,10 @@ theorem heyting_sentence_erasure (A : ArithmeticSentence) (hA : UniversalQF A) :
     ← Semiformula.rew_doubleNegation, PNP.ReadingTranslation.reading_rew] using
     universalQF_erasure_rew hA Rew.emb
 
-/-- PA and the faithful H reading agree on provability for the supported
-universal syntax. The reverse implication uses the proved actual PA-to-H
-translation and erasure, with no semantic H-completeness assumption. -/
+/-- Conservativity of `Peano` over `Heyting` on `UniversalQF` sentences:
+`Heyting ⊢ intuitionisticReading A` iff `Peano ⊢ A`. The reverse direction
+combines `HANegativeTranslation.pa_to_heyting` with syntactic erasure, without
+assuming semantic completeness of `Heyting`. -/
 theorem reading_provable_iff_pa (A : ArithmeticSentence) (hA : UniversalQF A) :
     (Heyting ⊢ intuitionisticReading A) ↔ (Peano ⊢ A) := by
   constructor
@@ -272,10 +323,10 @@ theorem reading_provable_iff_pa (A : ArithmeticSentence) (hA : UniversalQF A) :
       (Entailment.iff_of_E he).mp (by
         simpa only [Semiformula.rew_doubleNegation] using hn)
 
-/-- A single bounded universal with a quantifier-free body is already a
-literal universal prefix over a quantifier-free guard/body. The bound may
-contain variables. This does not assert decidability of arbitrary bounded
-formulas or cover bounded existential quantification. -/
+/-- A single bounded universal quantifier `∀ x < t, A` over a quantifier-free
+body `A` belongs to `UniversalQF` (since `ballLT` expands to a universal over
+a quantifier-free implication). Does not cover arbitrary bounded formulas or
+bounded existential quantifiers. -/
 theorem boundedUniversalQF_mem {ξ : Type*} {n : Nat}
     (t : Semiterm ℒₒᵣ ξ n) (A : Semiformula ℒₒᵣ ξ (n + 1)) (hA : A.Open) :
     UniversalQF (A.ballLT t) := by

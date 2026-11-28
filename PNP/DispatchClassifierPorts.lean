@@ -1,23 +1,33 @@
 import PNP.DispatchTableFacts
 import Mathlib.Tactic.IntervalCases
 
-/-! Resolved classifier return ports proved with an abstract address environment,
-so local patch evaluation never expands the entire dispatcher instruction table. -/
+/-!
+Resolved classifier return ports for the concrete dispatcher, proved against an
+abstract block list `bs` so local patch evaluation never expands the entire
+2610-row dispatcher table.
+-/
 namespace PNP.DispatchClassifierPorts
 open PNP.BinaryMachine PNP.SelectedDispatchCandidate PNP.BinaryFinitePortAssembly
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 10000
 
+/-- The `"classify"` call block embedded in `SelectedDispatchCandidate.blocks`:
+wraps `BinaryOpcodeClassifier.programWithExits` and wires its seven exit rows
+`15 .. 21` to `"backRaw0" .. "backRaw6"`. -/
 def sourceBlock : Block :=
   call "classify" (PNP.BinaryOpcodeClassifier.programWithExits (fun _=>[]))
     ((List.range 7).map fun k => (15+k,"backRaw"++toString k))
 
-/-- Only the seven local patch rows are evaluated; addresses stay symbolic. -/
+/-- Local port resolution on `render bs sourceBlock`: only the seven patch rows
+`15 .. 21` are evaluated, keeping all block addresses in `bs` symbolic. -/
 theorem rendered_port (bs : List Block) (k : Nat) (hk : k≤6) :
     lookup (render bs sourceBlock) (15+k) none=
       some (address bs ("backRaw"++toString k),3) := by
   interval_cases k <;> rfl
 
+/-- Lifts `rendered_port` to the full assembled dispatcher table
+`programWithExits exits`: row `address (blocks exits) "classify" + (15 + k)`
+on blank (`none`) jumps to `"backRaw" ++ toString k` with action `3`. -/
 theorem lookup_port (exits : Fin 8 → Row) (k : Nat) (hk : k≤6) :
     lookup (programWithExits exits) (address (blocks exits) "classify"+(15+k)) none=
       some (address (blocks exits) ("backRaw"++toString k),3) := by

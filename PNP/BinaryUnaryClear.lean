@@ -1,26 +1,50 @@
 import PNP.BinaryUnaryRecord
 import Mathlib.Tactic.Ring
 
-/-! Concrete clearing routines for compact adjacent unary fields. Released
-cells are recorded as blank capacity in the right frame; no allocation or
-uncharged head movement is implicit. -/
+/-!
+Concrete clearing subroutines for compact adjacent two-field unary records.
+
+A two-field unary record has the layout `B 1^a B 1^b B`, with the head anchored
+on the leftmost blank delimiter `B`. This module implements two fixed finite-table
+subroutines:
+- `Second`: clears the second field (`1^b`) in `2*a + 4*b + 5` steps while
+  preserving `1^a`, releasing `b` blank cells immediately after the record.
+- `First`: clears the first field (`1^a`) in `cost a b` steps by repeatedly
+  erasing the rightmost `1` of the first field and shifting the second field
+  one cell left, preserving `1^b` and releasing `a` blank cells after the record.
+
+No exterior tape cells are inspected or overwritten, and no allocation or
+uncharged head movement is implicit.
+-/
 namespace PNP.BinaryUnaryClear
 open PNP.BinaryMachine PNP.ClockedSearch PNP.BinaryUnaryRecord
 open PNP.BinaryCounter (executes_trans)
 set_option maxHeartbeats 2000000
 
+/-- Standard three-symbol halting row (opcode `0` on blank, `false`, and `true`). -/
 def haltRow : List Instruction := [(0,0),(0,0),(0,0)]
 
 namespace Second
+/-- Entry state: head sits on the left anchor blank of `record`. -/
 abbrev enter : Nat := 0
+/-- Rightward scan across the preserved first unary field (`1^a`). -/
 abbrev scanFirst : Nat := 1
+/-- Rightward pass across the second field, marking each `true` with `false`. -/
 abbrev mark : Nat := 2
+/-- Unconditional right step after writing a `false` marker in the second field. -/
 abbrev advance : Nat := 3
+/-- Leftward pass across marked second-field cells, erasing each `false` to blank. -/
 abbrev clear : Nat := 4
+/-- Unconditional left step after erasing a marker to blank. -/
 abbrev back : Nat := 5
+/-- Leftward return across the preserved first field back to the anchor blank. -/
 abbrev returnFirst : Nat := 6
+/-- Caller-owned exit state reached with the head restored to the left anchor. -/
 abbrev done : Nat := 7
 
+/-- Eight-row finite table clearing the second unary field of a two-field record.
+Each row is ordered by `(none, some false, some true)`; `exitRow` is installed at
+state `done` and is not executed by `clears`. -/
 def programWithExit (exitRow : List Instruction) : Program :=
   [[(scanFirst,2),(enter,0),(enter,0)],
    [(mark,2),(enter,0),(scanFirst,2)],
@@ -31,6 +55,7 @@ def programWithExit (exitRow : List Instruction) : Program :=
    [(done,3),(enter,0),(returnFirst,1)],
    exitRow]
 
+/-- Standalone second-field clearing program with `haltRow` at state `done`. -/
 def program : Program := programWithExit haltRow
 variable (exitRow : List Instruction)
 
@@ -78,8 +103,9 @@ private theorem erase_scan (n : Nat) (l r : List Symbol) :
     rw [he] at h
     convert h using 1
 
-/-- Clear the second field, preserving the first, returning to the anchor,
-and releasing exactly b cells after the compact record. -/
+/-- Clear the second field (`b` ones) in exactly `2*a + 4*b + 5` steps,
+preserving the first field (`a` ones) and exterior frames `l`, `r`, returning
+to the left anchor, and releasing `b` blank cells after the compact record. -/
 theorem clears (a b : Nat) (l r : List Symbol) :
     Executes (step (programWithExit exitRow)) (record enter a b l r) (2*a+4*b+5)
       (record done a 0 l (List.replicate b none++r)) := by
@@ -125,26 +151,34 @@ theorem clears (a b : Nat) (l r : List Symbol) :
       | succ b ih => simpa only [List.replicate_succ,List.cons_append] using congrArg (none::·) ih
     simp [record,tail,he]
 
+/-- The standalone second-field clearer halts upon reaching state `done`. -/
 @[simp] theorem final_halts (a b : Nat) (l r : List Symbol) :
     step program (record done a 0 l (List.replicate b none++r))=none := rfl
 
+/-- Exact `boundedRun` configuration and transition count `2*a + 4*b + 5` for
+the standalone second-field clearer whenever sufficient `fuel` is supplied. -/
 theorem exact_runtime (a b fuel : Nat) (l r : List Symbol) (hf : 2*a+4*b+5≤fuel) :
     boundedRun program fuel (record enter a b l r)=
       (record done a 0 l (List.replicate b none++r),2*a+4*b+5) := by
   rw [boundedRun_eq]
   exact run_of_executes_to_halt _ (clears haltRow a b l r) (final_halts a b l r) fuel hf
 
+/-- Count-preserving transport of `Second.clears` to Mathlib's `TM0` step relation. -/
 theorem actual_moves (a b : Nat) (l r : List Symbol) :
     Executes (Turing.TM0.step (machine program)) (toConfig (record enter a b l r))
       (2*a+4*b+5) (toConfig (record done a 0 l (List.replicate b none++r))) :=
   executes_toTM0 program (clears haltRow a b l r)
 
-/-- A linear bound on the exact proved physical transition count. -/
+/-- Linear upper bound on the exact physical transition count `2*a + 4*b + 5`. -/
 theorem linear_bound (a b : Nat) : 2*a+4*b+5 ≤ 4*(a+b+2) := by omega
 
+/-- Natural-number code of `Second.program` in the `BinaryMachine` enumeration. -/
 def code : Nat := Encodable.encode program
+
+/-- Decoding `Second.code` recovers `Second.program` identically. -/
 @[simp] theorem decode_code : decodeProgram code=program := by simp [code]
 
+/-- Exact Mathlib `TM0` execution theorem for the decoded program `decodeProgram code`. -/
 theorem code_actual_moves (a b : Nat) (l r : List Symbol) :
     Executes (Turing.TM0.step (machine (decodeProgram code))) (toConfig (record enter a b l r))
       (2*a+4*b+5) (toConfig (record done a 0 l (List.replicate b none++r))) := by
@@ -153,27 +187,46 @@ theorem code_actual_moves (a b : Nat) (l r : List Symbol) :
 end Second
 
 namespace First
+/-- Entry state: head sits on the left anchor blank of `record`. -/
 abbrev enter : Nat := 0
+/-- Inspect the first cell of the first field to branch between empty exit and decrement. -/
 abbrev look : Nat := 1
+/-- Scan rightward to the right end of the nonempty first field. -/
 abbrev scanFirst : Nat := 2
+/-- Erase the rightmost `true` of the first field to blank. -/
 abbrev eraseFirst : Nat := 3
+/-- Step rightward from the newly erased cell onto the old middle separator. -/
 abbrev toSeparator : Nat := 4
+/-- Step rightward past the old middle separator onto the first cell of the second field. -/
 abbrev toSecond : Nat := 5
+/-- Test whether the second field is empty (`none`) or nonempty (`some true`). -/
 abbrev checkSecond : Nat := 6
+/-- Step left from an empty second field back onto the old separator. -/
 abbrev emptyBack : Nat := 7
+/-- Step left onto the newly created separator position when the second field is empty. -/
 abbrev newSeparator : Nat := 8
+/-- Write `true` into the old middle separator to extend the shifted second field leftward. -/
 abbrev fill : Nat := 9
+/-- Step rightward onto the original second field after filling the old separator. -/
 abbrev advanceSecond : Nat := 10
+/-- Scan rightward to the end of the second field so its rightmost `true` can be erased. -/
 abbrev scanSecond : Nat := 11
+/-- Erase the rightmost `true` of the second field, completing the 1-cell left shift. -/
 abbrev eraseLast : Nat := 12
+/-- Scan leftward across the remaining first field back to the anchor blank. -/
 abbrev returnFirst : Nat := 13
+/-- Blank-preserving transfer to `done` once the first field is empty. -/
 abbrev finish : Nat := 14
+/-- Step leftward from the erased tail of the second field to begin returning across it. -/
 abbrev toReturnSecond : Nat := 15
+/-- Scan leftward across the shifted second field back to the middle separator. -/
 abbrev returnSecond : Nat := 16
+/-- Caller-owned exit state reached once the first field is empty. -/
 abbrev done : Nat := 17
 
-/-- Each positive iteration removes the last first-field one and shifts the
-second unary field one cell left. No exterior cell is inspected or overwritten. -/
+/-- Eighteen-row finite table clearing the first unary field of a two-field record.
+Each positive iteration erases the rightmost `true` of the first field and shifts
+the second unary field one cell left. No exterior cell is inspected or overwritten. -/
 def programWithExit (exitRow : List Instruction) : Program :=
   [[(look,2),(enter,0),(enter,0)],
    [(finish,1),(enter,0),(scanFirst,2)],
@@ -194,6 +247,7 @@ def programWithExit (exitRow : List Instruction) : Program :=
    [(returnFirst,1),(enter,0),(returnSecond,1)],
    exitRow]
 
+/-- Standalone first-field clearing program with `haltRow` at state `done`. -/
 def program : Program := programWithExit haltRow
 variable (exitRow : List Instruction)
 
@@ -294,8 +348,9 @@ private theorem positive_shift (a b : Nat) (l r : List Symbol) :
     omega
   · rfl
 
-/-- One full positive iteration is a physical first-field decrement. The
-second field is preserved, its delimiters move left, and one blank is released. -/
+/-- One full positive iteration decrements the first field from `a + 1` to `a`,
+shifts the second field (`b` ones) and its delimiters one cell left, restores the
+head to `enter`, and releases one blank cell onto the right frame. -/
 theorem decrement (a b : Nat) (l r : List Symbol) :
     Executes (step (programWithExit exitRow)) (record enter (a+1) b l r)
       (2*a+if b=0 then 10 else 2*b+14)
@@ -335,9 +390,13 @@ theorem decrement (a b : Nat) (l r : List Symbol) :
     simp only [Nat.add_eq_zero_iff,Nat.one_ne_zero,and_false,reduceIte]
     omega
 
-/-- Exact sum of all positive physical iterations plus the empty-field exit. -/
+/-- Exact physical transition count for `First.clears`: the sum of all `a`
+positive decrement-and-shift iterations plus the 3-step empty-field exit. -/
 def cost (a b : Nat) : Nat := a*(a+1)+a*(if b=0 then 8 else 2*b+12)+3
 
+/-- Clear the first field (`a` ones) in exactly `cost a b` steps, preserving the
+second field (`b` ones) and exterior frames `l`, `r`, and releasing `a` blank
+cells immediately after the compact record. -/
 theorem clears (a b : Nat) (l r : List Symbol) :
     Executes (step (programWithExit exitRow)) (record enter a b l r) (cost a b)
       (record done 0 b l (List.replicate a none++r)) := by
@@ -361,21 +420,25 @@ theorem clears (a b : Nat) (l r : List Symbol) :
     dsimp [cost]
     split_ifs <;> ring
 
+/-- The standalone first-field clearer halts upon reaching state `done`. -/
 @[simp] theorem final_halts (a b : Nat) (l r : List Symbol) :
     step program (record done 0 b l (List.replicate a none++r))=none := rfl
 
+/-- Exact `boundedRun` configuration and transition count `cost a b` for the
+standalone first-field clearer whenever `cost a b ≤ fuel`. -/
 theorem exact_runtime (a b fuel : Nat) (l r : List Symbol) (hf : cost a b≤fuel) :
     boundedRun program fuel (record enter a b l r)=
       (record done 0 b l (List.replicate a none++r),cost a b) := by
   rw [boundedRun_eq]
   exact run_of_executes_to_halt _ (clears haltRow a b l r) (final_halts a b l r) fuel hf
 
+/-- Count-preserving transport of `First.clears` to Mathlib's `TM0` step relation. -/
 theorem actual_moves (a b : Nat) (l r : List Symbol) :
     Executes (Turing.TM0.step (machine program)) (toConfig (record enter a b l r))
       (cost a b) (toConfig (record done 0 b l (List.replicate a none++r))) :=
   executes_toTM0 program (clears haltRow a b l r)
 
-/-- A uniform quadratic bound follows from the exact physical loop count. -/
+/-- Uniform quadratic upper bound on `First.cost a b`. -/
 theorem quadratic_bound (a b : Nat) : cost a b ≤ 4*(a+b+3)^2 := by
   have hh : (if b=0 then 8 else 2*b+12) ≤ 2*b+12 := by split_ifs <;> omega
   calc
@@ -384,9 +447,13 @@ theorem quadratic_bound (a b : Nat) : cost a b ≤ 4*(a+b+3)^2 := by
     _ ≤ a*(a+1)+a*(2*b+12)+3+(3*a*a+6*a*b+4*b*b+11*a+24*b+33) := Nat.le_add_right _ _
     _ = 4*(a+b+3)^2 := by ring
 
+/-- Natural-number code of `First.program` in the `BinaryMachine` enumeration. -/
 def code : Nat := Encodable.encode program
+
+/-- Decoding `First.code` recovers `First.program` identically. -/
 @[simp] theorem decode_code : decodeProgram code=program := by simp [code]
 
+/-- Exact Mathlib `TM0` execution theorem for the decoded program `decodeProgram code`. -/
 theorem code_actual_moves (a b : Nat) (l r : List Symbol) :
     Executes (Turing.TM0.step (machine (decodeProgram code))) (toConfig (record enter a b l r))
       (cost a b) (toConfig (record done 0 b l (List.replicate a none++r))) := by

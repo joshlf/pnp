@@ -1,28 +1,50 @@
 /-
 Copyright (c) 2026 Josh Liebow-Feeser.
 Licensed under either of Apache License, Version 2.0 or MIT license at your option.
-
-# Level-10 Node E10: Chokepoint 1 — Breaking the `n + G` Wire Barrier & Williams' Method
-
-This module formalizes Phase-2 Level-10 Node `E10` (`WilliamsTC0AndNonUniformBarrier`):
-- `E10a`: Multi-layer `ACC^0[m]` (`AND`, `OR`, `NOT`, `MOD_m` gates of arbitrary depth `d`, bounded
-  `AND`/`OR` fan-in, unbounded `MOD_m` fan-in, for both prime-power and composite moduli `m ≥ 2`)
-  compiled compositionally into `SymPlusCircuit` via Beigel–Tarui top-down layer peeling and
-  Toda's modulus-amplification polynomial (`modAmpUnivar`), plus direct closure of
-  `WilliamsACC0Bridge.williams_symPlus_implies_nexp_lower_bound` (and `O(1)`-advice non-uniformity).
-- `E10b`: `fastZetaNat` batch evaluation for `CAPP` (Circuit Acceptance Probability Problem)
-  beating `2^n / poly(n)` operations, alongside the exact `NEXP`-vs-`NP` witness-size barrier
-  explaining why `CAPP` yields `NEXP` lower bounds rather than `NP ⊄ ACC^0` directly.
-- `E10c = BARRIER`: Unconditional `TC^0` barrier showing why Williams' `fastZetaNat` pipeline stalls
-  at depth-2 threshold circuits (`MAJ ∘ LTF`), proving the exact `(2W + 1)^s` weight-profile /
-  `2^s` sign-vector state-space explosion and linking directly to `G9b` (`ip2_depth2_tc0_exp_lower_bound`)
-  and `E9c` (`parity_ptf_requires_degree_n`, `symPlus_degree_monomial_barrier`).
-
-All definitions and proofs in this file are constructive and `Classical.choice`-free (`[propext, Quot.sound]`).
 -/
 
 import PNP.WilliamsACC0Bridge
 import PNP.ThresholdAndNaturalProofsFrontier
+
+/-!
+# Multi-Layer `ACC^0[m] → SYM⁺` Compilation, Batch `CAPP`, and the `TC^0` State-Space Barrier
+
+This module extends the single-layer `SYM⁺` / `fastZetaNat` machinery of `PNP.WilliamsACC0Bridge`
+to arbitrary-depth `ACC^0[m]` circuits and isolates the exact combinatorial and polynomial-degree
+walls where the same pipeline stalls for `NP` and `TC^0`:
+
+1. **Multi-layer `ACC^0[m] → SYM⁺` compilation & Williams' `NEXP` pipeline (Sections 1–3):**
+   - Proves constructive prime-power factorization (`primePowerFactors_spec`) and a prime-power
+     binomial divisibility criterion (`dvd_pow_prime_iff_forall_choose`: `p^e ∣ c` iff
+     `p ∣ C(c, p^t)` for all `t < e`).
+   - Compiles multi-layer prime-power `ACC^0[p^e]` bottom-up into `SymPlusCircuit` modulo `p^K`
+     via elementary-symmetric DP and Toda/Beigel–Tarui modulus amplification
+     (`acc0_primePower_representsMod_sound`), and compiles general composite `ACC^0[m]` (`m ≥ 1`)
+     top-down via Beigel–Tarui layer peeling (`acc0_to_symPlus_sound`).
+   - Closes Williams' `NEXP` lower-bound contradiction (`williams_multiLayer_acc0_implies_nexp_lower_bound`)
+     for bounded-depth, bounded-Boolean-fan-in, polynomial-`MOD`-fan-in `ACC^0[p^e]` relative to
+     `WilliamsComplexitySystem`, universal `HasEasyWitnesses`, and `DefectCircuitSpec`, and extends
+     it to non-uniform `O(1)` advice via constant hardwiring (`williams_multiLayer_acc0_advice_implies_nexp_lower_bound`).
+
+2. **`fastZetaNat` batch `CAPP` & the `NEXP`-vs-`NP` witness-size gap (Section 4):**
+   - Upgrades any sub-brute-force `AdmitsSymPlusBatchSAT` scheme to exact `acceptanceCount`
+     evaluation and sub-brute-force `CAPP` (`symPlus_batch_implies_fasterThanBruteForceCAPP`).
+   - Formalizes the quantitative separation between `poly(n)` witness/query/time budgets and
+     `2^n`-bit `AcceptsTable` witnesses or `≥ 2^(n/2)`-time `CAPP` solvers
+     (`nexp_vs_np_witness_size_barrier`).
+
+3. **Unconditional `TC^0` weight-profile and state-space barrier (Section 5):**
+   - Shows that a single `LTFGate` is an exact degree-`1` `IntPTF` (`ltfGate_to_intPTF_deg1`),
+     while `s` bottom-layer threshold gates of weight sum `≤ W` generate a `(2W + 1)^s`
+     weight-profile space and `2^s` sign-vector space (`depth2_ltf_state_space_spec`).
+   - Combines injective-encoding lower bounds, the `fastZetaNat` threshold `2^k · M ≥ 2^n`, the
+     degree-`n` `IntPTF` lower bound for `majMajParity`, and the depth-2 `TC^0` `IP_2` lower bound
+     `2^(n/2) ≤ (s + 1)(2W + 1)` into `tc0_batch_eval_state_space_barrier` and the top-level
+     synthesis `e10_chokepoint1_acc0_vs_tc0_synthesis`.
+
+All definitions and proofs in this file are constructive and `Classical.choice`-free
+(`[propext, Quot.sound]`).
+-/
 
 namespace PNP.WilliamsTC0AndNonUniformBarrier
 
@@ -35,25 +57,32 @@ open PNP.OracleCircuit
 
 /-! ## Section 1: Constructive Preliminaries (`floorLog2`, `ceilLog2`, and Prime-Power Factorization) -/
 
+-- Elementary integer logarithm and prime-power factorization helpers used to bound
+-- modulus-amplification depths and decompose composite `MOD_m` gates into prime-power factors.
+
 /-- Binary floor logarithm `⌊log₂ n⌋` (0 for `n ≤ 1`), `Classical.choice`-free. -/
 def floorLog2 (n : Nat) : Nat :=
   if _ : n ≤ 1 then 0 else floorLog2 (n / 2) + 1
 termination_by n
 
+/-- Base case of `floorLog2`: `⌊log₂ 0⌋ = 0`. -/
 @[simp]
 theorem floorLog2_zero : floorLog2 0 = 0 := by
   simp only [floorLog2, Nat.zero_le, ↓reduceDIte]
 
+/-- Base case of `floorLog2`: `⌊log₂ 1⌋ = 0`. -/
 @[simp]
 theorem floorLog2_one : floorLog2 1 = 0 := by
   simp only [floorLog2, le_rfl, ↓reduceDIte]
 
+/-- Recursive unfolding of `floorLog2` for `n ≥ 2`: `floorLog2 n = floorLog2 (n / 2) + 1`. -/
 theorem floorLog2_step {n : Nat} (hn : 2 ≤ n) :
     floorLog2 n = floorLog2 (n / 2) + 1 := by
   rw [floorLog2]
   have hn' : ¬ n ≤ 1 := by omega
   simp only [hn', ↓reduceDIte]
 
+/-- Lower power-of-two bound: `2 ^ floorLog2 n ≤ n` for every positive `n`. -/
 theorem two_pow_floorLog2_le : ∀ n : Nat, 1 ≤ n → 2 ^ floorLog2 n ≤ n
   | n => fun hn => by
       by_cases h1 : n ≤ 1
@@ -65,6 +94,7 @@ theorem two_pow_floorLog2_le : ∀ n : Nat, 1 ≤ n → 2 ^ floorLog2 n ≤ n
         have ih := two_pow_floorLog2_le (n / 2) (by omega)
         omega
 
+/-- Strict right monotonicity of natural-number exponentiation for base `a > 1`. -/
 theorem nat_pow_lt_pow_right {a : Nat} (ha : 1 < a) : ∀ {m n : Nat}, m < n → a ^ m < a ^ n := by
   intro m n hmn
   have hk : ∃ k, n = m + (k + 1) := ⟨n - m - 1, by omega⟩
@@ -82,6 +112,7 @@ theorem nat_pow_lt_pow_right {a : Nat} (ha : 1 < a) : ∀ {m n : Nat}, m < n →
         _ = a ^ (m + (k + 1) + 1) := (Nat.pow_succ _ _).symm
       exact lt_trans ih h1
 
+/-- Division bound: if `a < b * c` with `b > 0`, then `a / b < c`. -/
 theorem nat_div_lt_of_lt_mul {a b c : Nat} (_hb : 0 < b) (h : a < b * c) : a / b < c := by
   by_cases hc : c ≤ a / b
   · have hmul : b * c ≤ b * (a / b) := Nat.mul_le_mul_left b hc
@@ -89,6 +120,7 @@ theorem nat_div_lt_of_lt_mul {a b c : Nat} (_hb : 0 < b) (h : a < b * c) : a / b
     omega
   · exact Nat.lt_of_not_le hc
 
+/-- Upper power-of-two bound: `n < 2 ^ (floorLog2 n + 1)` for every positive `n`. -/
 theorem lt_two_pow_floorLog2_succ : ∀ n : Nat, 1 ≤ n → n < 2 ^ (floorLog2 n + 1)
   | n => fun hn => by
       by_cases h1 : n ≤ 1
@@ -101,6 +133,7 @@ theorem lt_two_pow_floorLog2_succ : ∀ n : Nat, 1 ≤ n → n < 2 ^ (floorLog2 
         have ih := lt_two_pow_floorLog2_succ (n / 2) (by omega)
         omega
 
+/-- Monotonicity of `floorLog2`: `a ≤ b` implies `floorLog2 a ≤ floorLog2 b`. -/
 theorem floorLog2_mono : ∀ {a b : Nat}, a ≤ b → floorLog2 a ≤ floorLog2 b
   | a, b => fun hab => by
       by_cases ha : a ≤ 1
@@ -112,6 +145,7 @@ theorem floorLog2_mono : ∀ {a b : Nat}, a ≤ b → floorLog2 a ≤ floorLog2 
         exact Nat.succ_le_succ (floorLog2_mono (Nat.div_le_div_right hab))
 termination_by a _ => a
 
+/-- Exact evaluation of `floorLog2` on powers of two: `floorLog2 (2 ^ k) = k`. -/
 theorem floorLog2_pow_two : ∀ k : Nat, floorLog2 (2 ^ k) = k
   | 0 => by simp only [Nat.pow_zero, floorLog2_one]
   | k + 1 => by
@@ -129,6 +163,7 @@ theorem floorLog2_pow_two : ∀ k : Nat, floorLog2 (2 ^ k) = k
 def ceilLog2 (n : Nat) : Nat :=
   if n ≤ 1 then 0 else floorLog2 (n - 1) + 1
 
+/-- Upper power-of-two bound for `ceilLog2`: `n ≤ 2 ^ ceilLog2 n` for all `n ≥ 1`. -/
 theorem le_two_pow_ceilLog2 (n : Nat) (hn : 1 ≤ n) : n ≤ 2 ^ ceilLog2 n := by
   by_cases h1 : n ≤ 1
   · have : n = 1 := by omega
@@ -139,6 +174,7 @@ theorem le_two_pow_ceilLog2 (n : Nat) (hn : 1 ≤ n) : n ≤ 2 ^ ceilLog2 n := b
     have hlt := lt_two_pow_floorLog2_succ (n - 1) (by omega)
     omega
 
+/-- Monotonicity of `ceilLog2`: `a ≤ b` implies `ceilLog2 a ≤ ceilLog2 b`. -/
 theorem ceilLog2_mono {a b : Nat} (hab : a ≤ b) : ceilLog2 a ≤ ceilLog2 b := by
   by_cases ha : a ≤ 1
   · simp only [ceilLog2, ha, ↓reduceIte, Nat.zero_le]
@@ -147,6 +183,7 @@ theorem ceilLog2_mono {a b : Nat} (hab : a ≤ b) : ceilLog2 a ≤ ceilLog2 b :=
     have hfl : floorLog2 (a - 1) ≤ floorLog2 (b - 1) := floorLog2_mono (by omega)
     omega
 
+/-- Minimality of `ceilLog2`: if `n ≤ 2 ^ k`, then `ceilLog2 n ≤ k`. -/
 theorem ceilLog2_le_of_le_pow {n k : Nat} (h : n ≤ 2 ^ k) : ceilLog2 n ≤ k := by
   by_cases h1 : n ≤ 1
   · simp only [ceilLog2, h1, ↓reduceIte, Nat.zero_le]
@@ -175,6 +212,8 @@ def leastDivAux (m d fuel : Nat) : Nat :=
       else if m % d = 0 then d
       else leastDivAux m (d + 1) fuel
 
+/-- Correctness of `leastDivAux m d fuel`: given sufficient fuel (`m < d + fuel`) and no divisor
+of `m` in `[2, d)`, returns the smallest divisor `≥ 2` of `m` (bounded above by `m`). -/
 theorem leastDivAux_spec (m d fuel : Nat)
     (hm : 2 ≤ m) (hd : 2 ≤ d) (hfuel : m < d + fuel)
     (hnone : ∀ x, 2 ≤ x → x < d → m % x ≠ 0) :
@@ -251,12 +290,15 @@ theorem leastDivAux_spec (m d fuel : Nat)
 def leastPrimeFactor (m : Nat) : Nat :=
   leastDivAux m 2 m
 
+/-- Correctness of `leastPrimeFactor m` for `m ≥ 2`: returns a divisor of `m` in `[2, m]`
+with no smaller divisor `≥ 2`. -/
 theorem leastPrimeFactor_spec {m : Nat} (hm : 2 ≤ m) :
     2 ≤ leastPrimeFactor m ∧ leastPrimeFactor m ≤ m ∧
       m % leastPrimeFactor m = 0 ∧
       (∀ x, 2 ≤ x → x < leastPrimeFactor m → m % x ≠ 0) :=
   leastDivAux_spec m 2 m hm (le_rfl) (by omega) (fun _ h2 hd => by omega)
 
+/-- For every `m ≥ 2`, `leastPrimeFactor m` satisfies `IsPrimeNat`. -/
 theorem leastPrimeFactor_isPrime {m : Nat} (hm : 2 ≤ m) :
     IsPrimeNat (leastPrimeFactor m) := by
   have ⟨hp2, _, _, hmin⟩ := leastPrimeFactor_spec hm
@@ -288,6 +330,8 @@ termination_by m
 decreasing_by
   exact Nat.div_lt_self (by omega) (by omega)
 
+/-- Specification of `stripFactor m p` for `p ≥ 2` and `m ≥ 1`: factors `m = p ^ e * q` with
+`1 ≤ q ≤ m`, `p ∤ q`, and `e ≥ 1` (hence `q < m`) whenever `p ∣ m`. -/
 theorem stripFactor_spec :
     ∀ (m p : Nat), 2 ≤ p → 1 ≤ m →
       m = p ^ (stripFactor m p).1 * (stripFactor m p).2 ∧
@@ -346,6 +390,8 @@ decreasing_by
   have hstrip := stripFactor_spec m (leastPrimeFactor m) hspec.1 (by omega)
   exact (hstrip.2.2.2.1 hspec.2.2.1).2
 
+/-- Recursive unfolding of `primePowerFactors m` for `m ≥ 2`: extracts the maximal power of
+`leastPrimeFactor m` and recurses on the stripped quotient. -/
 theorem primePowerFactors_cons {m : Nat} (hm : 2 ≤ m) :
     primePowerFactors m =
       (leastPrimeFactor m, (stripFactor m (leastPrimeFactor m)).1) ::
@@ -355,6 +401,7 @@ theorem primePowerFactors_cons {m : Nat} (hm : 2 ≤ m) :
   · rfl
   · contradiction
 
+/-- Base case of `primePowerFactors`: returns `[]` whenever `m ≤ 1`. -/
 theorem primePowerFactors_of_le_one {m : Nat} (hm : m ≤ 1) :
     primePowerFactors m = [] := by
   conv_lhs => rw [primePowerFactors]
@@ -368,6 +415,8 @@ def primePowerProd : List (Nat × Nat) → Nat
   | [] => 1
   | (p, e) :: fs => p ^ e * primePowerProd fs
 
+/-- Specification of `primePowerFactors m` for `m ≥ 1`: the prime-power product equals `m`,
+every entry `(p, e)` has prime `p` and `e ≥ 1`, and there are at most `floorLog2 m` factors. -/
 theorem primePowerFactors_spec :
     ∀ (m : Nat), 1 ≤ m →
       primePowerProd (primePowerFactors m) = m ∧
@@ -416,10 +465,11 @@ decreasing_by
   have hstrip := stripFactor_spec m (leastPrimeFactor m) hspec.1 (by omega)
   exact (hstrip.2.2.2.1 hspec.2.2.1).2
 
-/-! ## Section 2: `E10a` Part 1 — Prime-Power Binomial Characterization, `SymTerm` Algebra & Beigel–Tarui `ACC^0[m] → SYM⁺` -/
+/-! ## Section 2: Multi-Layer `ACC^0[m]` Compilation to `SYM⁺` (Prime-Power & Composite Moduli) -/
 
 /-! ### Part 2A: Constructive Number Theory for `MOD_{p^e}` (`IsPrimeNat` & Vandermonde) -/
 
+/-- Euclid's lemma for `IsPrimeNat`: if a prime `p` divides `a * b`, then `p ∣ a` or `p ∣ b`. -/
 theorem isPrimeNat_dvd_mul {p a b : Nat} (hp : IsPrimeNat p) (hdvd : p ∣ a * b) :
     p ∣ a ∨ p ∣ b := by
   by_cases hpa : p ∣ a
@@ -437,6 +487,7 @@ theorem isPrimeNat_dvd_mul {p a b : Nat} (hp : IsPrimeNat p) (hdvd : p ∣ a * b
     have hcop : Nat.Coprime p a := hg1
     exact hcop.dvd_of_dvd_mul_left hdvd
 
+/-- Prime divisibility of powers: if `p` is prime and `p ∣ a ^ k`, then `p ∣ a`. -/
 theorem isPrimeNat_dvd_pow {p a : Nat} (hp : IsPrimeNat p) :
     ∀ k : Nat, p ∣ a ^ k → p ∣ a
   | 0 => fun h => by
@@ -450,6 +501,7 @@ theorem isPrimeNat_dvd_pow {p a : Nat} (hp : IsPrimeNat p) :
       · exact hpa
       · exact isPrimeNat_dvd_pow hp k hpk
 
+/-- Binomial coefficient vanishes when the lower index exceeds the upper index (`n < k`). -/
 theorem nat_choose_eq_zero_of_lt : ∀ {n k : Nat}, n < k → Nat.choose n k = 0
   | 0, k + 1, _ => rfl
   | n + 1, k + 1, h => by
@@ -457,16 +509,19 @@ theorem nat_choose_eq_zero_of_lt : ∀ {n k : Nat}, n < k → Nat.choose n k = 0
       have h2 : n < k + 1 := Nat.lt_trans h1 (Nat.lt_succ_self k)
       rw [Nat.choose_succ_succ, nat_choose_eq_zero_of_lt h1, nat_choose_eq_zero_of_lt h2]
 
+/-- Diagonal binomial identity: `Nat.choose n n = 1`. -/
 theorem nat_choose_self : ∀ n : Nat, Nat.choose n n = 1
   | 0 => rfl
   | n + 1 => by
       rw [Nat.choose_succ_succ, nat_choose_self n, nat_choose_eq_zero_of_lt (Nat.lt_succ_self n)]
 
+/-- Linear binomial identity: `Nat.choose n 1 = n`. -/
 theorem nat_choose_one_right : ∀ n : Nat, Nat.choose n 1 = n
   | 0 => rfl
   | n + 1 => by
       rw [Nat.choose_succ_succ, Nat.choose_zero_right, nat_choose_one_right n, Nat.add_comm]
 
+/-- Absorption identity in successor form: `(k + 1) * C(n + 1, k + 1) = (n + 1) * C(n, k)`. -/
 theorem succ_mul_choose_eq : ∀ (n k : Nat),
     (k + 1) * Nat.choose (n + 1) (k + 1) = (n + 1) * Nat.choose n k
   | 0, 0 => rfl
@@ -501,6 +556,7 @@ theorem succ_mul_choose_eq : ∀ (n k : Nat),
                 rw [Nat.add_mul (n + 1) 1 (Nat.choose (n + 1) (k' + 1)), Nat.one_mul,
                   Nat.add_comm ((n + 1) * _)]
 
+/-- Absorption identity for positive indices `n, k ≥ 1`: `k * C(n, k) = n * C(n - 1, k - 1)`. -/
 theorem mul_choose_eq {n k : Nat} (hn : 1 ≤ n) (hk : 1 ≤ k) :
     k * Nat.choose n k = n * Nat.choose (n - 1) (k - 1) := by
   have hn' : n = (n - 1) + 1 := by omega
@@ -508,6 +564,8 @@ theorem mul_choose_eq {n k : Nat} (hn : 1 ≤ n) (hk : 1 ≤ k) :
   rw [hn', hk']
   exact succ_mul_choose_eq (n - 1) (k - 1)
 
+/-- Prime-power binomial divisibility: for prime `p` and `0 < j < p ^ t`,
+`Nat.choose (p ^ t) j` is divisible by `p`. -/
 theorem isPrimeNat_dvd_choose_pow {p : Nat} (hp : IsPrimeNat p) :
     ∀ (t j : Nat), 0 < j → j < p ^ t → Nat.choose (p ^ t) j % p = 0
   | 0, j, hj0, hjt => by
@@ -557,6 +615,7 @@ theorem isPrimeNat_dvd_choose_pow {p : Nat} (hp : IsPrimeNat p) :
       · exact absurd ha_dvd ha_not
       · exact Nat.mod_eq_zero_of_dvd hch_dvd
 
+/-- Cons unfolding for `natSumList`: `natSumList (x :: xs) f = f x + natSumList xs f`. -/
 theorem natSumList_cons {α : Type} (x : α) (xs : List α) (f : α → Nat) :
     natSumList (x :: xs) f = f x + natSumList xs f := by
   have hgen : ∀ (acc : Nat) (l : List α),
@@ -570,6 +629,7 @@ theorem natSumList_cons {α : Type} (x : α) (xs : List α) (f : α → Nat) :
   simp only [natSumList, List.foldl_cons, Nat.zero_add]
   exact hgen (f x) xs
 
+/-- Additivity of `natSumList` over list concatenation `l₁ ++ l₂`. -/
 theorem natSumList_append {α : Type} (l₁ l₂ : List α) (f : α → Nat) :
     natSumList (l₁ ++ l₂) f = natSumList l₁ f + natSumList l₂ f := by
   induction l₁ with
@@ -578,6 +638,7 @@ theorem natSumList_append {α : Type} (l₁ l₂ : List α) (f : α → Nat) :
       rw [List.cons_append, natSumList_cons, natSumList_cons, ih]
       omega
 
+/-- Reducing summands modulo `M` preserves `natSumList l f % M`. -/
 theorem natSumList_mod {α : Type} (l : List α) (f : α → Nat) (M : Nat) :
     natSumList l f % M = natSumList l (fun x => f x % M) % M := by
   induction l with
@@ -587,6 +648,7 @@ theorem natSumList_mod {α : Type} (l : List α) (f : α → Nat) (M : Nat) :
       rw [Nat.add_mod, ih, ← Nat.add_mod]
       conv_rhs => rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod]
 
+/-- Pointwise congruence of summands modulo `M` on `l` implies congruence of their `natSumList` modulo `M`. -/
 theorem natSumList_ext_mod {α : Type} (l : List α) (f g : α → Nat) (M : Nat)
     (h : ∀ x ∈ l, f x % M = g x % M) :
     natSumList l f % M = natSumList l g % M := by
@@ -599,6 +661,7 @@ theorem natSumList_ext_mod {α : Type} (l : List α) (f g : α → Nat) (M : Nat
         ih (fun y hy => h y (List.mem_cons_of_mem _ hy))
       rw [Nat.add_mod, hx, hxs, ← Nat.add_mod]
 
+/-- Linearity of `natSumList` with respect to pointwise addition of functions. -/
 theorem natSumList_add {α : Type} (l : List α) (f g : α → Nat) :
     natSumList l (fun x => f x + g x) = natSumList l f + natSumList l g := by
   induction l with
@@ -607,6 +670,7 @@ theorem natSumList_add {α : Type} (l : List α) (f g : α → Nat) :
       rw [natSumList_cons, natSumList_cons, natSumList_cons, ih]
       omega
 
+/-- Pointwise extensionality for `natSumList` on elements belonging to `l`. -/
 theorem natSumList_ext {α : Type} (l : List α) (f g : α → Nat) (h : ∀ x ∈ l, f x = g x) :
     natSumList l f = natSumList l g := by
   induction l with
@@ -615,6 +679,7 @@ theorem natSumList_ext {α : Type} (l : List α) (f g : α → Nat) (h : ∀ x �
       rw [natSumList_cons, natSumList_cons, h x List.mem_cons_self,
         ih (fun y hy => h y (List.mem_cons_of_mem _ hy))]
 
+/-- Vandermonde's convolution identity for `Nat.choose (a + b) k`, expressed with `natSumList`. -/
 theorem vandermonde_choose : ∀ (a b k : Nat),
     Nat.choose (a + b) k =
       natSumList (List.range (k + 1)) (fun j => Nat.choose a j * Nat.choose b (k - j))
@@ -675,6 +740,8 @@ theorem vandermonde_choose : ∀ (a b k : Nat),
         rw [hsub, Nat.choose_succ_succ b (k - j), Nat.mul_add]
       omega
 
+/-- Lucas-style congruence on multiples of `p ^ t`: for prime `p`,
+`Nat.choose (p ^ t * q) (p ^ t) ≡ q (mod p)`. -/
 theorem choose_pow_prime_mul_mod {p : Nat} (hp : IsPrimeNat p) (t : Nat) :
     ∀ q : Nat, Nat.choose (p ^ t * q) (p ^ t) % p = q % p
   | 0 => by
@@ -725,6 +792,9 @@ theorem choose_pow_prime_mul_mod {p : Nat} (hp : IsPrimeNat p) (t : Nat) :
       conv_rhs => rw [Nat.add_mod, Nat.add_comm (q % p) (1 % p)]
       simp only [Nat.mod_mod]
 
+/-- Prime-power divisibility criterion via binomial coefficients (Beigel–Tarui / Kummer):
+for prime `p`, `p ^ e ∣ c` iff `p ∣ Nat.choose c (p ^ t)` for every `t < e`. This lets a
+`MOD_{p^e}` gate be tested using `e` degree-`p^t` elementary symmetric polynomials mod `p`. -/
 theorem dvd_pow_prime_iff_forall_choose {p : Nat} (hp : IsPrimeNat p) :
     ∀ e c : Nat, p ^ e ∣ c ↔ ∀ t : Nat, t < e → Nat.choose c (p ^ t) % p = 0 := by
   intro e c
@@ -770,9 +840,11 @@ theorem dvd_pow_prime_iff_forall_choose {p : Nat} (hp : IsPrimeNat p) :
 
 /-! ### Part 2B: `SymTerm` Polynomial Bounds, Elementary Symmetric DP & `MOD_{p^e}` Compilation -/
 
+/-- Evaluating the empty `SymTerm` list at any input mask yields `0`. -/
 theorem evalTermSumMask_nil (n mask : Nat) :
     evalTermSumMask n [] mask = 0 := rfl
 
+/-- Cons unfolding for `evalTermSumMask`: adds `t.weight` iff `t.mask` is active under `mask`. -/
 theorem evalTermSumMask_cons (n : Nat) (t : SymTerm) (ts : List SymTerm) (mask : Nat) :
     evalTermSumMask n (t :: ts) mask =
       (if monomialMask n t.mask mask = true then t.weight else 0) +
@@ -790,6 +862,7 @@ theorem evalTermSumMask_cons (n : Nat) (t : SymTerm) (ts : List SymTerm) (mask :
   simp only [evalTermSumMask, List.foldl_cons, Nat.zero_add]
   exact hgen _ ts
 
+/-- Evaluating `polyConstTerms c` returns `c` identically for every input mask. -/
 theorem evalTermSumMask_polyConstTerms (n c mask : Nat) :
     evalTermSumMask n (polyConstTerms c) mask = c := by
   by_cases hc : c = 0
@@ -810,13 +883,16 @@ theorem evalTermSumMask_polyConstTerms (n c mask : Nat) :
           exact ih (mask % 2 ^ n')
     simp only [hm0, ↓reduceIte]
 
+/-- Scale every term weight in a `SymTerm` list by the natural-number constant `c`. -/
 def polyScaleTerms (c : Nat) (ts : List SymTerm) : List SymTerm :=
   ts.map (fun t => ⟨c * t.weight, t.mask⟩)
 
+/-- Scaling a `SymTerm` list preserves its length. -/
 theorem polyScaleTerms_length (c : Nat) (ts : List SymTerm) :
     (polyScaleTerms c ts).length = ts.length :=
   List.length_map _
 
+/-- Scaling a `SymTerm` list multiplies its evaluated sum at every mask by `c`. -/
 theorem evalTermSumMask_polyScaleTerms (n c : Nat) (ts : List SymTerm) (mask : Nat) :
     evalTermSumMask n (polyScaleTerms c ts) mask = c * evalTermSumMask n ts mask := by
   induction ts with
@@ -831,19 +907,23 @@ theorem evalTermSumMask_polyScaleTerms (n c : Nat) (ts : List SymTerm) (mask : N
         rw [Nat.mul_add]
       · simp only [h, Bool.false_eq_true, ↓reduceIte, Nat.zero_add]
 
+/-- Adding two `SymTerm` lists by concatenation sums their lengths. -/
 theorem polyAddTerms_length (t₁ t₂ : List SymTerm) :
     (polyAddTerms t₁ t₂).length = t₁.length + t₂.length :=
   List.length_append
 
+/-- Evaluating `polyAddTerms t₁ t₂` sums the evaluations of `t₁` and `t₂`. -/
 theorem evalTermSumMask_polyAddTerms (n : Nat) (t₁ t₂ : List SymTerm) (mask : Nat) :
     evalTermSumMask n (polyAddTerms t₁ t₂) mask =
       evalTermSumMask n t₁ mask + evalTermSumMask n t₂ mask :=
   evalTermSumMask_append n t₁ t₂ mask
 
+/-- Reducing term weights modulo `M` preserves the length of a `SymTerm` list. -/
 theorem polyModTerms_length (M : Nat) (ts : List SymTerm) :
     (polyModTerms M ts).length = ts.length :=
   List.length_map _
 
+/-- Multiplying two `SymTerm` lists via `polyMulTerms` produces `t₁.length * t₂.length` terms. -/
 theorem polyMulTerms_length (n : Nat) (t₁ t₂ : List SymTerm) :
     (polyMulTerms n t₁ t₂).length = t₁.length * t₂.length := by
   induction t₁ with
@@ -853,6 +933,7 @@ theorem polyMulTerms_length (n : Nat) (t₁ t₂ : List SymTerm) :
         List.length_cons] at ih ⊢
       rw [ih, Nat.succ_mul, Nat.add_comm]
 
+/-- The zero bitmask has popcount `0` in any bit width `n`. -/
 theorem popcount_zero (n : Nat) : popcount n 0 = 0 := by
   induction n with
   | zero => rfl
@@ -864,6 +945,7 @@ theorem popcount_zero (n : Nat) : popcount n 0 = 0 := by
       simp only [hnot, ↓reduceIte, Nat.zero_mod, Nat.zero_add]
       exact ih
 
+/-- A single-bit mask `2 ^ k` with `k < n` has popcount `1` in bit width `n`. -/
 theorem popcount_pow_two : ∀ n k : Nat, k < n → popcount n (2 ^ k) = 1
   | 0, k, hk => by omega
   | n + 1, k, hk => by
@@ -879,23 +961,29 @@ theorem popcount_pow_two : ∀ n k : Nat, k < n → popcount n (2 ^ k) = 1
         have hmod : 2 ^ k % 2 ^ n = 2 ^ k := Nat.mod_eq_of_lt hlt_pow
         simp only [hnot, ↓reduceIte, hmod, popcount_pow_two n k hlt, Nat.zero_add]
 
+/-- The variable bitmask `varMask n i` fits in `n` bits (`< 2 ^ n`) whenever `i < n`. -/
 theorem varMask_lt {n i : Nat} (hi : i < n) : varMask n i < 2 ^ n := by
   unfold varMask
   exact nat_pow_lt_pow_right (Nat.lt_succ_self 1) (by omega)
 
+/-- The variable bitmask `varMask n i` has popcount `1` whenever `i < n`. -/
 theorem popcount_varMask {n i : Nat} (hi : i < n) : popcount n (varMask n i) = 1 := by
   unfold varMask
   exact popcount_pow_two n (n - 1 - i) (by omega)
 
+/-- Well-formedness invariant for a `SymTerm` polynomial over `n` Boolean variables:
+every monomial mask is `< 2 ^ n`, has degree (popcount) `≤ d`, and has weight `≤ W`. -/
 def SymPolyWF (n d W : Nat) (ts : List SymTerm) : Prop :=
   ∀ u ∈ ts, u.mask < 2 ^ n ∧ popcount n u.mask ≤ d ∧ u.weight ≤ W
 
+/-- Weakening monotonicity of `SymPolyWF` in both degree bound `d` and weight bound `W`. -/
 theorem symPolyWF_mono {n d₁ d₂ W₁ W₂ : Nat} (hd : d₁ ≤ d₂) (hW : W₁ ≤ W₂)
     {ts : List SymTerm} (h : SymPolyWF n d₁ W₁ ts) : SymPolyWF n d₂ W₂ ts := by
   intro u hu
   have hu' := h u hu
   exact ⟨hu'.1, le_trans hu'.2.1 hd, le_trans hu'.2.2 hW⟩
 
+/-- A constant polynomial `polyConstTerms c` is well-formed with degree `0` and weight bound `c`. -/
 theorem symPolyWF_polyConstTerms (n c : Nat) : SymPolyWF n 0 c (polyConstTerms c) := by
   intro u hu
   by_cases hc : c = 0
@@ -904,6 +992,7 @@ theorem symPolyWF_polyConstTerms (n c : Nat) : SymPolyWF n 0 c (polyConstTerms c
     subst hu
     exact ⟨Nat.one_le_two_pow, by rw [popcount_zero], le_rfl⟩
 
+/-- `polyAddTerms` preserves `SymPolyWF` with `max` degree and `max` weight bounds. -/
 theorem symPolyWF_polyAddTerms {n d₁ d₂ W₁ W₂ : Nat} {t₁ t₂ : List SymTerm}
     (h₁ : SymPolyWF n d₁ W₁ t₁) (h₂ : SymPolyWF n d₂ W₂ t₂) :
     SymPolyWF n (max d₁ d₂) (max W₁ W₂) (polyAddTerms t₁ t₂) := by
@@ -915,6 +1004,7 @@ theorem symPolyWF_polyAddTerms {n d₁ d₂ W₁ W₂ : Nat} {t₁ t₂ : List S
   · have h := h₂ u hu₂
     exact ⟨h.1, le_trans h.2.1 (Nat.le_max_right _ _), le_trans h.2.2 (Nat.le_max_right _ _)⟩
 
+/-- `polyScaleTerms c` preserves `SymPolyWF`, multiplying the weight bound by `c`. -/
 theorem symPolyWF_polyScaleTerms {n d W : Nat} (c : Nat) {ts : List SymTerm}
     (h : SymPolyWF n d W ts) : SymPolyWF n d (c * W) (polyScaleTerms c ts) := by
   intro u hu
@@ -923,6 +1013,7 @@ theorem symPolyWF_polyScaleTerms {n d W : Nat} (c : Nat) {ts : List SymTerm}
   have hv' := h v hv
   exact ⟨hv'.1, hv'.2.1, Nat.mul_le_mul_left c hv'.2.2⟩
 
+/-- `polyModTerms M` preserves `SymPolyWF` and clamps term weights to `M - 1` (for `M > 0`). -/
 theorem symPolyWF_polyModTerms {n d W M : Nat} (hM : 0 < M) {ts : List SymTerm}
     (h : SymPolyWF n d W ts) : SymPolyWF n d (M - 1) (polyModTerms M ts) := by
   intro u hu
@@ -933,6 +1024,7 @@ theorem symPolyWF_polyModTerms {n d W M : Nat} (hM : 0 < M) {ts : List SymTerm}
   dsimp only
   exact ⟨hv'.1, hv'.2.1, by omega⟩
 
+/-- `polyMulTerms` preserves `SymPolyWF`, adding degree bounds and multiplying weight bounds. -/
 theorem symPolyWF_polyMulTerms {n d₁ d₂ W₁ W₂ : Nat} {t₁ t₂ : List SymTerm}
     (h₁ : SymPolyWF n d₁ W₁ t₁) (h₂ : SymPolyWF n d₂ W₂ t₂) :
     SymPolyWF n (d₁ + d₂) (W₁ * W₂) (polyMulTerms n t₁ t₂) := by
@@ -944,6 +1036,9 @@ theorem symPolyWF_polyMulTerms {n d₁ d₂ W₁ W₂ : Nat} {t₁ t₂ : List S
   refine ⟨maskUnion_lt n a.mask b.mask, ?_, Nat.mul_le_mul ha'.2.2 hb'.2.2⟩
   exact le_trans (popcount_maskUnion_le n a.mask b.mask) (Nat.add_le_add ha'.2.1 hb'.2.1)
 
+/-- Degree, weight, and term-count bounds for Horner evaluation `polyEvalUnivar n M coeffs ts`:
+the result has degree `≤ (coeffs.length - 1) * d`, weights `≤ M - 1`, and at most
+`(ts.length + 1) ^ coeffs.length` terms. -/
 theorem symPolyWF_polyEvalUnivar {n M d W : Nat} (hM : 0 < M)
     (coeffs : List Nat) {ts : List SymTerm} (hts : SymPolyWF n d W ts) :
     SymPolyWF n ((coeffs.length - 1) * d) (M - 1) (polyEvalUnivar n M coeffs ts) ∧
@@ -1006,6 +1101,7 @@ theorem symPolyWF_polyEvalUnivar {n M d W : Nat} (hM : 0 < M)
             symPolyWF_mono (Nat.le_of_eq hdeg_eq) le_rfl hadd_wf
           exact symPolyWF_polyModTerms hM hsub
 
+/-- Length bound for coefficient-wise univariate polynomial addition `univarNatAdd`. -/
 theorem univarNatAdd_length_le : ∀ a b : List Nat,
     (univarNatAdd a b).length ≤ max a.length b.length
   | [], [] => by
@@ -1027,6 +1123,7 @@ theorem univarNatAdd_length_le : ∀ a b : List Nat,
       have ih := univarNatAdd_length_le as bs
       omega
 
+/-- Length bound for univariate polynomial convolution `univarNatMul`. -/
 theorem univarNatMul_length_le : ∀ a b : List Nat,
     (univarNatMul a b).length ≤ a.length + max 1 b.length - 1
   | [], bs => by
@@ -1045,6 +1142,8 @@ theorem univarNatMul_length_le : ∀ a b : List Nat,
       simp only [List.length_cons]
       omega
 
+/-- Degree/length bound for Toda's iterated modulus-amplifying polynomial `modAmpUnivar M t`:
+at most `3 ^ t + 1` coefficients (degree `≤ 3 ^ t`), since each step applies a cubic `3q² - 2q³`. -/
 theorem modAmpUnivar_length_le (M : Nat) :
     ∀ t : Nat, (modAmpUnivar M t).length ≤ 3 ^ t + 1
   | 0 => by
@@ -1086,10 +1185,12 @@ theorem modAmpUnivar_length_le (M : Nat) :
         omega
       exact le_trans hadd (max_le (le_trans hq2_len hle23) hq3_len)
 
+/-- Compute the `k`-th power of a `SymTerm` polynomial modulo `M` by repeated multiplication. -/
 def polyPowMod (n M : Nat) (ts : List SymTerm) : Nat → List SymTerm
   | 0 => polyConstTerms (1 % M)
   | k + 1 => polyModTerms M (polyMulTerms n ts (polyPowMod n M ts k))
 
+/-- Soundness of `polyPowMod`: evaluating `polyPowMod n M ts k` agrees with `(eval ts)^k` mod `M`. -/
 theorem evalTermSumMask_polyPowMod (n M : Nat) (ts : List SymTerm) :
     ∀ k mask : Nat,
       evalTermSumMask n (polyPowMod n M ts k) mask % M =
@@ -1101,6 +1202,8 @@ theorem evalTermSumMask_polyPowMod (n M : Nat) (ts : List SymTerm) :
       have ih := evalTermSumMask_polyPowMod n M ts k mask
       rw [Nat.mul_mod, ih, ← Nat.mul_mod, Nat.pow_succ']
 
+/-- Well-formedness and term-count bound for `polyPowMod n M ts k`:
+degree `≤ k * d`, weights `≤ M - 1`, and length `≤ (ts.length + 1) ^ k`. -/
 theorem polyPowMod_wf {n M d W : Nat} (hM : 0 < M) {ts : List SymTerm}
     (hts : SymPolyWF n d W ts) :
     ∀ k : Nat,
@@ -1132,15 +1235,18 @@ theorem polyPowMod_wf {n M d W : Nat} (hM : 0 < M) {ts : List SymTerm}
           omega
         exact le_trans hmul_le hstep
 
+/-- Constant Boolean functions `fun _ => b` are represented modulo `M` by `polyConstTerms`. -/
 theorem representsMod_constBool (n M : Nat) (b : Bool) :
     RepresentsMod n M (polyConstTerms (if b then 1 % M else 0)) (fun _ => b) := by
   intro mask _
   rw [evalTermSumMask_polyConstTerms]
   cases b <;> simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_mod, Nat.mod_mod]
 
+/-- Single-variable `SymTerm` polynomial for input bit `idx` modulo `M` (empty if `idx ≥ n`). -/
 def inputTerm (n M idx : Nat) : List SymTerm :=
   if idx < n then [{ weight := 1 % M, mask := varMask n idx }] else []
 
+/-- Well-formedness of `inputTerm n M idx`: degree `≤ 1`, weights `≤ M - 1`, and at most `1` term. -/
 theorem inputTerm_wf {n M : Nat} (hM : 0 < M) (idx : Nat) :
     SymPolyWF n 1 (M - 1) (inputTerm n M idx) ∧ (inputTerm n M idx).length ≤ 1 := by
   by_cases hi : idx < n
@@ -1154,6 +1260,7 @@ theorem inputTerm_wf {n M : Nat} (hM : 0 < M) (idx : Nat) :
   · refine ⟨fun u hu => by simp only [inputTerm, hi, ↓reduceIte, List.not_mem_nil] at hu,
       by simp only [inputTerm, hi, ↓reduceIte, List.length_nil, Nat.zero_le]⟩
 
+/-- Decoding an `n`-bit mask via `maskToWord n mask` always produces a word of length `n`. -/
 theorem maskToWord_length (n mask : Nat) : (maskToWord n mask).length = n := by
   induction n generalizing mask with
   | zero => rfl
@@ -1162,12 +1269,14 @@ theorem maskToWord_length (n mask : Nat) : (maskToWord n mask).length = n := by
           decide (2 ^ n' ≤ mask) :: maskToWord n' (mask % 2 ^ n') := rfl
       rw [hstep, List.length_cons, ih]
 
+/-- Out-of-bounds `lookup` into a Boolean word returns `false`. -/
 theorem lookup_ge_length {xs : List Bool} {i : Nat} (hi : xs.length ≤ i) :
     lookup xs i = false := by
   unfold lookup
   rw [List.getElem?_eq_none hi]
   rfl
 
+/-- Soundness of `inputTerm`: represents the `idx`-th bit of `maskToWord n mask` modulo `M`. -/
 theorem representsMod_input (n M idx : Nat) :
     RepresentsMod n M (inputTerm n M idx) (fun mask => lookup (maskToWord n mask) idx) := by
   intro mask _
@@ -1184,9 +1293,11 @@ theorem representsMod_input (n M idx : Nat) :
     have hl : lookup (maskToWord n mask) idx = false := lookup_ge_length hge
     simp only [hl, Bool.false_eq_true, ↓reduceIte, Nat.zero_mod]
 
+/-- Boolean negation of a `{0, 1}`-valued polynomial modulo `M`, implemented as `1 + (M - 1) * ts`. -/
 def polyNotTerms (M : Nat) (ts : List SymTerm) : List SymTerm :=
   polyModTerms M (polyAddTerms (polyConstTerms (1 % M)) (polyScaleTerms (M - 1) ts))
 
+/-- Well-formedness and length bound (`≤ ts.length + 1`) for `polyNotTerms M ts`. -/
 theorem polyNotTerms_wf {n M d W : Nat} (hM : 0 < M) {ts : List SymTerm}
     (hts : SymPolyWF n d W ts) :
     SymPolyWF n d (M - 1) (polyNotTerms M ts) ∧
@@ -1203,6 +1314,7 @@ theorem polyNotTerms_wf {n M d W : Nat} (hM : 0 < M) {ts : List SymTerm}
     · simp only [polyConstTerms, h1, ↓reduceIte, List.length_cons, List.length_nil]
       omega
 
+/-- Soundness of `polyNotTerms`: if `ts` represents `f` mod `M` (`M ≥ 1`), `polyNotTerms M ts` represents `!f`. -/
 theorem representsMod_not {n M : Nat} (hM : 1 ≤ M) {ts : List SymTerm} {f : Nat → Bool}
     (h : RepresentsMod n M ts f) :
     RepresentsMod n M (polyNotTerms M ts) (fun mask => !(f mask)) := by
@@ -1223,6 +1335,7 @@ theorem representsMod_not {n M : Nat} (hM : 1 ≤ M) {ts : List SymTerm} {f : Na
   · simp only [hfb, Bool.false_eq_true, ↓reduceIte, Bool.not_false, Nat.mul_zero, Nat.zero_mod,
       Nat.add_zero, Nat.mod_mod]
 
+/-- Soundness of modular polynomial multiplication: represents the conjunction `f₁ && f₂` mod `M`. -/
 theorem representsMod_mul {n M : Nat} {t₁ t₂ : List SymTerm} {f₁ f₂ : Nat → Bool}
     (h₁ : RepresentsMod n M t₁ f₁) (h₂ : RepresentsMod n M t₂ f₂) :
     RepresentsMod n M (polyModTerms M (polyMulTerms n t₁ t₂))
@@ -1234,10 +1347,13 @@ theorem representsMod_mul {n M : Nat} {t₁ t₂ : List SymTerm} {f₁ f₂ : Na
     simp only [hb1, hb2, Bool.false_eq_true, ↓reduceIte, Bool.and_true, Bool.and_false,
       Nat.mul_zero, Nat.zero_mul, Nat.zero_mod, Nat.mul_one, ← Nat.mul_mod]
 
+/-- Conjunction of a list of `SymTerm` polynomials modulo `M` via iterated multiplication. -/
 def polyAndList (n M : Nat) : List (List SymTerm) → List SymTerm
   | [] => polyConstTerms (1 % M)
   | t :: ts => polyModTerms M (polyMulTerms n t (polyAndList n M ts))
 
+/-- Well-formedness and length bound for `polyAndList n M l`: multiplies degrees by `l.length`
+and bounds term count by `(L + 1) ^ l.length`. -/
 theorem polyAndList_wf {n M d W : Nat} (hM : 0 < M) :
     ∀ (l : List (List SymTerm)) (L : Nat),
       (∀ t ∈ l, SymPolyWF n d W t ∧ t.length ≤ L) →
@@ -1267,6 +1383,7 @@ theorem polyAndList_wf {n M d W : Nat} (hM : 0 < M) :
           Nat.mul_le_mul_right _ (Nat.le_succ L)
         exact le_trans h1 h2
 
+/-- Soundness of `polyAndList`: represents `pairs.all` modulo `M` given modular representations of each input. -/
 theorem representsMod_andList (n M : Nat) :
     ∀ pairs : List (List SymTerm × (Nat → Bool)),
       (∀ pr ∈ pairs, RepresentsMod n M pr.1 pr.2) →
@@ -1294,9 +1411,12 @@ theorem representsMod_andList (n M : Nat) :
         simp only [Bool.eq_false_iff.mpr h1, Bool.false_and, ↓reduceIte,
           Bool.false_eq_true, Nat.zero_mul, Nat.zero_mod]
 
+/-- Disjunction of a list of `SymTerm` polynomials modulo `M` via De Morgan's law and `polyAndList`. -/
 def polyOrList (n M : Nat) (tsList : List (List SymTerm)) : List SymTerm :=
   polyNotTerms M (polyAndList n M (tsList.map (polyNotTerms M)))
 
+/-- Well-formedness and length bound for `polyOrList n M tsList`: degree `≤ tsList.length * d`
+and term count `≤ (L + 2) ^ tsList.length + 1`. -/
 theorem polyOrList_wf {n M d W : Nat} (hM : 0 < M)
     (tsList : List (List SymTerm)) (L : Nat)
     (hl : ∀ t ∈ tsList, SymPolyWF n d W t ∧ t.length ≤ L) :
@@ -1317,6 +1437,7 @@ theorem polyOrList_wf {n M d W : Nat} (hM : 0 < M)
   rw [heq]
   exact Nat.add_le_add_right hand.2 1
 
+/-- Soundness of `polyOrList`: represents `pairs.any` modulo `M` for `M ≥ 1`. -/
 theorem representsMod_orList {n M : Nat} (hM : 1 ≤ M) :
     ∀ pairs : List (List SymTerm × (Nat → Bool)),
       (∀ pr ∈ pairs, RepresentsMod n M pr.1 pr.2) →
@@ -1352,23 +1473,30 @@ theorem representsMod_orList {n M : Nat} (hM : 1 ≤ M) :
         simp only [List.map_cons, List.all_cons, List.any_cons, Bool.not_and, Bool.not_not, ihp]
   simp only [hbool pairs]
 
+/-- Inner recurrence step for elementary symmetric polynomial DP:
+updates each table entry `e_j` to `e_j + u * e_{j-1}` modulo `M`. -/
 def elemSymStepAux (n M : Nat) (u prev : List SymTerm) :
     List (List SymTerm) → List (List SymTerm)
   | [] => []
   | d :: ds =>
       polyModTerms M (polyAddTerms d (polyMulTerms n u prev)) :: elemSymStepAux n M u d ds
 
+/-- One input-incorporation step of the elementary symmetric polynomial DP, preserving `e_0`. -/
 def elemSymStep (n M : Nat) (u : List SymTerm) :
     List (List SymTerm) → List (List SymTerm)
   | [] => []
   | d0 :: ds => d0 :: elemSymStepAux n M u d0 ds
 
+/-- Initial DP table `[1 % M, 0, ..., 0]` of length `K + 1` representing `e_0 = 1` and `e_j = 0` (`j > 0`). -/
 def elemSymInit (M K : Nat) : List (List SymTerm) :=
   polyConstTerms (1 % M) :: List.replicate K []
 
+/-- Dynamic program computing the elementary symmetric polynomials `e_0, ..., e_K` modulo `M`
+of a list of `{0, 1}`-valued `SymTerm` polynomials. -/
 def elemSymDP (n M K : Nat) (inputs : List (List SymTerm)) : List (List SymTerm) :=
   inputs.foldr (elemSymStep n M) (elemSymInit M K)
 
+/-- `elemSymStepAux` preserves the length of the DP tail list. -/
 theorem elemSymStepAux_length (n M : Nat) (u prev : List SymTerm) (ds : List (List SymTerm)) :
     (elemSymStepAux n M u prev ds).length = ds.length := by
   induction ds generalizing prev with
@@ -1376,12 +1504,14 @@ theorem elemSymStepAux_length (n M : Nat) (u prev : List SymTerm) (ds : List (Li
   | cons d ds ih =>
       simp only [elemSymStepAux, List.length_cons, ih]
 
+/-- `elemSymStep` preserves the length of the DP table. -/
 theorem elemSymStep_length (n M : Nat) (u : List SymTerm) (dp : List (List SymTerm)) :
     (elemSymStep n M u dp).length = dp.length := by
   cases dp with
   | nil => rfl
   | cons d0 ds => simp only [elemSymStep, List.length_cons, elemSymStepAux_length]
 
+/-- `elemSymDP n M K inputs` always produces a table of length `K + 1`. -/
 theorem elemSymDP_length (n M K : Nat) (inputs : List (List SymTerm)) :
     (elemSymDP n M K inputs).length = K + 1 := by
   induction inputs with
@@ -1390,6 +1520,7 @@ theorem elemSymDP_length (n M K : Nat) (inputs : List (List SymTerm)) :
       simp only [elemSymDP, List.foldr_cons] at ih ⊢
       rw [elemSymStep_length, ih]
 
+/-- Indexed characterization of `elemSymStepAux` at position `j < ds.length`. -/
 theorem elemSymStepAux_getD (n M : Nat) (u prev : List SymTerm) (ds : List (List SymTerm))
     (j : Nat) (hj : j < ds.length) :
     (elemSymStepAux n M u prev ds).getD j [] =
@@ -1407,11 +1538,13 @@ theorem elemSymStepAux_getD (n M : Nat) (u prev : List SymTerm) (ds : List (List
           rw [ih']
           cases j' <;> simp only [List.getD_cons_zero, List.getD_cons_succ]
 
+/-- `elemSymStep` leaves index `0` (`e_0`) unchanged. -/
 theorem elemSymStep_getD_zero (n M : Nat) (u : List SymTerm) (d0 : List SymTerm)
     (ds : List (List SymTerm)) :
     (elemSymStep n M u (d0 :: ds)).getD 0 [] = d0 := by
   simp only [elemSymStep, List.getD_cons_zero]
 
+/-- Indexed Pascal-style recurrence for `elemSymStep` at position `j + 1`. -/
 theorem elemSymStep_getD_succ (n M : Nat) (u : List SymTerm) (dp : List (List SymTerm))
     (j : Nat) (hj : j + 1 < dp.length) :
     (elemSymStep n M u dp).getD (j + 1) [] =
@@ -1425,6 +1558,7 @@ theorem elemSymStep_getD_succ (n M : Nat) (u : List SymTerm) (dp : List (List Sy
       rw [elemSymStepAux_getD n M u d0 ds j (by omega)]
       cases j <;> simp only [List.getD_cons_zero, List.getD_cons_succ]
 
+/-- Any `getD` lookup on `List.replicate K d` with default `d` returns `d`. -/
 theorem list_getD_replicate_default {α : Type} (d : α) :
     ∀ (K j : Nat), (List.replicate K d).getD j d = d
   | 0, _ => rfl
@@ -1433,6 +1567,8 @@ theorem list_getD_replicate_default {α : Type} (d : α) :
       simp only [List.replicate_succ, List.getD_cons_succ]
       exact list_getD_replicate_default d K j
 
+/-- Correctness of `elemSymDP`: entry `j ≤ K` evaluates modulo `M` to `Nat.choose c j % M`,
+where `c` is the number of true inputs under `mask`. -/
 theorem elemSymDP_spec (n M K : Nat) :
     ∀ (pairs : List (List SymTerm × (Nat → Bool))),
       (∀ pr ∈ pairs, RepresentsMod n M pr.1 pr.2) →
@@ -1507,6 +1643,8 @@ private theorem dp_step_len_le (k L j : Nat) :
   rw [hleft]
   exact Nat.mul_le_mul_right _ (Nat.pow_le_pow_left (by rw [Nat.succ_mul]; omega) j)
 
+/-- Degree, weight, and term-count bounds for `elemSymDP`: entry `j ≤ K` has degree `≤ j * d`,
+weights `≤ M - 1`, and at most `(inputs.length * L + 1) ^ j` terms. -/
 theorem elemSymDP_wf {n M K d W L : Nat} (hM : 0 < M) :
     ∀ (inputs : List (List SymTerm)),
       (∀ u ∈ inputs, SymPolyWF n d W u ∧ u.length ≤ L) →
@@ -1566,17 +1704,24 @@ theorem elemSymDP_wf {n M K d W L : Nat} (hM : 0 < M) :
             exact le_trans (Nat.add_le_add ih1.2 (Nat.mul_le_mul hu.2 ih0.2))
               (dp_step_len_le us.length L j')
 
+/-- `SymTerm` polynomial modulo prime `p` testing whether the sum of `{0, 1}` inputs is `≡ 0 (mod p^e)`.
+Uses `elemSymDP` at indices `p^t` (`t < e`), Fermat's Little Theorem (`· ^ (p - 1)`), and `polyAndList`. -/
 def modPrimePowerEq0 (n p e : Nat) (inputs : List (List SymTerm)) : List SymTerm :=
   let dp := elemSymDP n p (p ^ (e - 1)) inputs
   polyAndList n p ((List.range e).map (fun t =>
     polyNotTerms p (polyPowMod n p (dp.getD (p ^ t) []) (p - 1))))
 
+/-- `SymTerm` polynomial modulo prime `p` computing `MOD_{p^e}` (nonzero remainder mod `p^e`). -/
 def modPrimePowerTerms (n p e : Nat) (inputs : List (List SymTerm)) : List SymTerm :=
   polyNotTerms p (modPrimePowerEq0 n p e inputs)
 
+/-- Modulus-amplified `MOD_{p^e}` `SymTerm` polynomial: applies `modAmpUnivar (p ^ K) t_amp`
+to lift a mod-`p` representation of `MOD_{p^e}` to a mod-`p ^ K` representation. -/
 def modPrimePowerAmpTerms (n p e K t_amp : Nat) (inputs : List (List SymTerm)) : List SymTerm :=
   polyEvalUnivar n (p ^ K) (modAmpUnivar (p ^ K) t_amp) (modPrimePowerTerms n p e inputs)
 
+/-- Heterogeneous-degree variant of `polyAndList_wf`: bounds the product degree by the exact
+sum of per-factor degrees `natSumList l Prod.snd`. -/
 theorem polyAndList_wf_sum {n M W : Nat} (hM : 0 < M) :
     ∀ (l : List (List SymTerm × Nat)) (L : Nat),
       (∀ t ∈ l, SymPolyWF n t.2 W t.1 ∧ t.1.length ≤ L) →
@@ -1605,6 +1750,7 @@ theorem polyAndList_wf_sum {n M W : Nat} (hM : 0 < M) :
           Nat.mul_le_mul_right _ (Nat.le_succ L)
         exact le_trans h1 h2
 
+/-- Geometric series identity `∑_{t < e} (p - 1) * p ^ t = p ^ e - 1` for `p ≥ 2`, used to sum `MOD_{p^e}` degrees. -/
 theorem sum_geom_prime_pow (p : Nat) (hp : 2 ≤ p) :
     ∀ e : Nat, natSumList (List.range e) (fun t => (p - 1) * p ^ t) = p ^ e - 1
   | 0 => by rfl
@@ -1622,6 +1768,7 @@ theorem sum_geom_prime_pow (p : Nat) (hp : 2 ≤ p) :
       rw [Nat.pow_succ']
       clear * - h1 hmul; omega
 
+/-- Elementary binomial inequality `(a + 1) ^ k + 1 ≤ (a + 2) ^ k` for `k ≥ 1`. -/
 theorem pow_succ_add_one_le (a : Nat) : ∀ k : Nat, 1 ≤ k → (a + 1) ^ k + 1 ≤ (a + 2) ^ k
   | 0, hk => absurd hk (Nat.not_le_of_lt Nat.zero_lt_one)
   | 1, _ => by rw [Nat.pow_one, Nat.pow_one]
@@ -1655,6 +1802,8 @@ private theorem mod_pow_congr {p a b : Nat} (k : Nat) (hab : a % p = b % p) :
   | zero => rfl
   | succ k' ihk => rw [Nat.pow_succ', Nat.pow_succ', Nat.mul_mod, hab, ihk, ← Nat.mul_mod]
 
+/-- Well-formedness and term-count bound for `modPrimePowerEq0`: degree `≤ (p ^ e - 1) * d`,
+weights `≤ p - 1`, and length `≤ ((inputs.length * L + 2) ^ (p ^ e) + 2) ^ e`. -/
 theorem modPrimePowerEq0_wf {n p e d W L : Nat} (hp : IsPrimeNat p) (_he : 1 ≤ e)
     (inputs : List (List SymTerm))
     (hinputs : ∀ u ∈ inputs, SymPolyWF n d W u ∧ u.length ≤ L) :
@@ -1718,6 +1867,8 @@ private theorem range_choose_all_eq_decide_mod {p : Nat} (hp : IsPrimeNat p) (e 
     exact hc (Nat.mod_eq_zero_of_dvd (hdvd.mpr (fun t ht =>
       of_decide_eq_true (hall t (List.mem_range.mpr ht)))))
 
+/-- Soundness of `modPrimePowerEq0`: represents `decide (c % p ^ e = 0)` modulo prime `p`
+via `dvd_pow_prime_iff_forall_choose` and Fermat's Little Theorem. -/
 theorem modPrimePowerEq0_spec {n p e : Nat} (hp : IsPrimeNat p) (_he : 1 ≤ e)
     (pairs : List (List SymTerm × (Nat → Bool)))
     (hprs : ∀ pr ∈ pairs, RepresentsMod n p pr.1 pr.2) :
@@ -1770,6 +1921,7 @@ theorem modPrimePowerEq0_spec {n p e : Nat} (hp : IsPrimeNat p) (_he : 1 ≤ e)
     exact range_choose_all_eq_decide_mod hp e _
   simp only [hall_iff]
 
+/-- Well-formedness and term-count bound for `modPrimePowerTerms` (negation of `modPrimePowerEq0`). -/
 theorem modPrimePowerTerms_wf {n p e d W L : Nat} (hp : IsPrimeNat p) (he : 1 ≤ e)
     (inputs : List (List SymTerm))
     (hinputs : ∀ u ∈ inputs, SymPolyWF n d W u ∧ u.length ≤ L) :
@@ -1780,6 +1932,7 @@ theorem modPrimePowerTerms_wf {n p e d W L : Nat} (hp : IsPrimeNat p) (he : 1 �
   have hnot := polyNotTerms_wf hp_pos heq0.1
   exact ⟨hnot.1, le_trans hnot.2 (Nat.add_le_add_right heq0.2 1)⟩
 
+/-- Soundness of `modPrimePowerTerms`: represents `decide (c % p ^ e ≠ 0)` modulo prime `p`. -/
 theorem modPrimePowerTerms_spec {n p e : Nat} (hp : IsPrimeNat p) (he : 1 ≤ e)
     (pairs : List (List SymTerm × (Nat → Bool)))
     (hprs : ∀ pr ∈ pairs, RepresentsMod n p pr.1 pr.2) :
@@ -1795,6 +1948,8 @@ theorem modPrimePowerTerms_spec {n p e : Nat} (hp : IsPrimeNat p) (he : 1 ≤ e)
     simp only [hc, ↓reduceIte, ne_eq, not_true_eq_false, not_false_eq_true,
       decide_false, decide_true, Bool.false_eq_true, Bool.not_true, Bool.not_false]
 
+/-- Well-formedness and term-count bound for `modPrimePowerAmpTerms`: degree grows by `3 ^ t_amp`
+and weights are clamped to `p ^ K - 1`. -/
 theorem modPrimePowerAmpTerms_wf {n p e K t_amp d W L : Nat} (hp : IsPrimeNat p) (he : 1 ≤ e)
     (inputs : List (List SymTerm))
     (hinputs : ∀ u ∈ inputs, SymPolyWF n d W u ∧ u.length ≤ L) :
@@ -1819,6 +1974,8 @@ theorem modPrimePowerAmpTerms_wf {n p e K t_amp d W L : Nat} (hp : IsPrimeNat p)
       Nat.pow_le_pow_right (by omega) hamp_len
     exact le_trans heval.2 (le_trans h1 h2)
 
+/-- Soundness of `modPrimePowerAmpTerms`: when `K ≤ 2 ^ t_amp`, represents `MOD_{p^e}` modulo
+`p ^ K` from mod-`p` representations of its inputs. -/
 theorem modPrimePowerAmpTerms_spec {n p e K t_amp : Nat} (hp : IsPrimeNat p) (he : 1 ≤ e)
     (hk : K ≤ 2 ^ t_amp) (pairs : List (List SymTerm × (Nat → Bool)))
     (hprs : ∀ pr ∈ pairs, RepresentsMod n p pr.1 pr.2) :
@@ -1862,13 +2019,17 @@ private theorem foldl_max_map_mem_le {α : Type} (f : α → Nat) :
       · exact le_trans (Nat.le_max_right _ _) (foldl_max_map_ge_init f ys _)
       · exact foldl_max_map_mem_le f ys _ hys
 
+/-- `acc0MaxBoolFanIn` is always at least `1`. -/
 theorem acc0MaxBoolFanIn_ge_one (gs : List ACC0GateOp) : 1 ≤ acc0MaxBoolFanIn gs :=
   foldl_max_map_ge_init acc0BoolFanIn gs 1
 
+/-- Every gate's Boolean fan-in is bounded above by `acc0MaxBoolFanIn`. -/
 theorem acc0BoolFanIn_le_max (gs : List ACC0GateOp) :
     ∀ g ∈ gs, acc0BoolFanIn g ≤ acc0MaxBoolFanIn gs :=
   fun _ hg => foldl_max_map_mem_le acc0BoolFanIn gs 1 hg
 
+/-- Depth of a single `ACC0GateOp` given the list `ds` of depths of previously declared gates
+(`0` for `.const`/`.input`, and `1 + max` of valid input-wire depths for composite gates). -/
 def acc0GateDepthStep (ds : List Nat) : ACC0GateOp → Nat
   | .const _ => 0
   | .input _ => 0
@@ -1877,20 +2038,25 @@ def acc0GateDepthStep (ds : List Nat) : ACC0GateOp → Nat
   | .orGate srcs => (srcs.foldl (fun mx s => max mx (if s < ds.length then ds.getD s 0 + 1 else 0)) 1)
   | .modGate srcs => (srcs.foldl (fun mx s => max mx (if s < ds.length then ds.getD s 0 + 1 else 0)) 1)
 
+/-- List of structural depths for all gates in `gs`, computed sequentially left-to-right. -/
 def acc0GateDepths (gs : List ACC0GateOp) : List Nat :=
   gs.foldl (fun ds g => ds ++ [acc0GateDepthStep ds g]) []
 
+/-- Overall structural depth of an `ACC0GateOp` list (`max` over `acc0GateDepths gs`). -/
 def acc0Depth (gs : List ACC0GateOp) : Nat :=
   (acc0GateDepths gs).foldl max 0
 
+/-- Folding `max` over a list never decreases the initial accumulator `a`. -/
 theorem foldl_max_ge_init (l : List Nat) (a : Nat) :
     a ≤ l.foldl max a :=
   foldl_max_map_ge_init id l a
 
+/-- Every element of `l` is bounded above by `l.foldl max a`. -/
 theorem foldl_max_elem_le (l : List Nat) (a x : Nat) (hx : x ∈ l) :
     x ≤ l.foldl max a :=
   foldl_max_map_mem_le id l a hx
 
+/-- Bounds for the conditional `foldl max` used in `acc0GateDepthStep`: at least `1` and above `ds[s] + 1` for every in-bounds source `s`. -/
 theorem foldl_max_cond_lt (ds : List Nat) (srcs : List Nat) (init : Nat)
     (hinit : 1 ≤ init) :
     1 ≤ srcs.foldl (fun mx s => max mx (if s < ds.length then ds.getD s 0 + 1 else 0)) init ∧
@@ -1903,6 +2069,7 @@ theorem foldl_max_cond_lt (ds : List Nat) (srcs : List Nat) (init : Nat)
     simp only [f, hslt, ↓reduceIte] at hmem
     exact hmem⟩
 
+/-- Length invariant for sequential append-fold construction (`acc ++ [step acc x]`). -/
 theorem list_foldl_append_step_len {α β : Type} (step : List β → α → β) :
     ∀ (l : List α) (init : List β),
       (l.foldl (fun acc x => acc ++ [step acc x]) init).length = init.length + l.length
@@ -1913,6 +2080,7 @@ theorem list_foldl_append_step_len {α β : Type} (step : List β → α → β)
         List.length_append, List.length_singleton]
       omega
 
+/-- `acc0GateDepths gs` has the same length as `gs`. -/
 theorem acc0GateDepths_length (gs : List ACC0GateOp) :
     (acc0GateDepths gs).length = gs.length := by
   unfold acc0GateDepths
@@ -1923,6 +2091,7 @@ theorem acc0GateDepths_length (gs : List ACC0GateOp) :
 def acc0DegBase (b m t_amp : Nat) : Nat :=
   max 1 (max b (3 ^ t_amp * (m - 1)))
 
+/-- Depth-`d` degree bound `(acc0DegBase b m t_amp) ^ d` for bottom-up `ACC^0[p^e]` compilation. -/
 def acc0DegBound (b m t_amp d : Nat) : Nat :=
   (acc0DegBase b m t_amp) ^ d
 
@@ -1930,10 +2099,12 @@ def acc0DegBound (b m t_amp d : Nat) : Nat :=
 def acc0LenStep (S b m e t_amp L : Nat) : Nat :=
   (((S * L + 2) ^ m + 2) ^ e + 2) ^ (3 ^ t_amp + 1) + (L + 2) ^ b + L + 1
 
+/-- Depth-`d` term-count bound for bottom-up `ACC^0[p^e]` compilation, iterating `acc0LenStep` from `1`. -/
 def acc0LenBound (S b m e t_amp : Nat) : Nat → Nat
   | 0 => 1
   | d + 1 => acc0LenStep S b m e t_amp (acc0LenBound S b m e t_amp d)
 
+/-- `acc0LenBound` is always at least `1`. -/
 theorem acc0LenBound_pos (S b m e t_amp d : Nat) : 1 ≤ acc0LenBound S b m e t_amp d := by
   cases d with
   | zero => exact le_rfl
@@ -1941,6 +2112,7 @@ theorem acc0LenBound_pos (S b m e t_amp d : Nat) : 1 ≤ acc0LenBound S b m e t_
       dsimp only [acc0LenBound, acc0LenStep]
       omega
 
+/-- Monotonicity of `acc0LenBound` in circuit depth `d`. -/
 theorem acc0LenBound_mono (S b m e t_amp : Nat) :
     ∀ d₁ d₂ : Nat, d₁ ≤ d₂ → acc0LenBound S b m e t_amp d₁ ≤ acc0LenBound S b m e t_amp d₂ := by
   have hsucc : ∀ d : Nat, acc0LenBound S b m e t_amp d ≤ acc0LenBound S b m e t_amp (d + 1) := by
@@ -1957,9 +2129,11 @@ theorem acc0LenBound_mono (S b m e t_amp : Nat) :
       · exact le_rfl
       · exact le_trans (ih (by omega)) (hsucc d₂')
 
+/-- `acc0DegBase` is always at least `1`. -/
 theorem acc0DegBase_pos (b m t_amp : Nat) : 1 ≤ acc0DegBase b m t_amp :=
   Nat.le_max_left _ _
 
+/-- Monotonicity of `acc0DegBound` in circuit depth `d`. -/
 theorem acc0DegBound_mono (b m t_amp : Nat) {d₁ d₂ : Nat} (hd : d₁ ≤ d₂) :
     acc0DegBound b m t_amp d₁ ≤ acc0DegBound b m t_amp d₂ :=
   Nat.pow_le_pow_right (acc0DegBase_pos b m t_amp) hd
@@ -1969,20 +2143,25 @@ def acc0ModFanIn : ACC0GateOp → Nat
   | .modGate srcs => srcs.length
   | _ => 1
 
+/-- Maximum `MOD`-gate fan-in over all gates in `gs` (at least `1`). -/
 def acc0MaxModFanIn (gs : List ACC0GateOp) : Nat :=
   gs.foldl (fun mx g => max mx (acc0ModFanIn g)) 1
 
+/-- `acc0MaxModFanIn` is always at least `1`. -/
 theorem acc0MaxModFanIn_ge_one (gs : List ACC0GateOp) : 1 ≤ acc0MaxModFanIn gs :=
   foldl_max_map_ge_init acc0ModFanIn gs 1
 
+/-- Every gate's `MOD` fan-in is bounded above by `acc0MaxModFanIn`. -/
 theorem acc0ModFanIn_le_max (gs : List ACC0GateOp) :
     ∀ g ∈ gs, acc0ModFanIn g ≤ acc0MaxModFanIn gs :=
   fun _ hg => foldl_max_map_mem_le acc0ModFanIn gs 1 hg
 
+/-- Indexing into `l₁ ++ l₂` at `i < l₁.length` reads from `l₁`. -/
 theorem list_getD_append_left {α : Type} (l₁ l₂ : List α) (d : α) (i : Nat) (hi : i < l₁.length) :
     (l₁ ++ l₂).getD i d = l₁.getD i d := by
   simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hi]
 
+/-- Prefix-preservation invariant: an append-only fold leaves all earlier indices `i < init.length` unchanged. -/
 theorem list_foldl_append_step_prefix {α β : Type} (step : List β → α → β) (d : β) :
     ∀ (l : List α) (init : List β) (i : Nat), i < init.length →
       (l.foldl (fun acc x => acc ++ [step acc x]) init).getD i d = init.getD i d
@@ -1994,15 +2173,18 @@ theorem list_foldl_append_step_prefix {α β : Type} (step : List β → α → 
       rw [list_foldl_append_step_prefix step d xs (init ++ [step init x]) i hhi]
       exact list_getD_append_left init [step init x] d i hi
 
+/-- Out-of-bounds `List.getD` returns the supplied default element `d`. -/
 theorem list_getD_eq_default_of_le {α : Type} (l : List α) (d : α) (i : Nat) (hi : l.length ≤ i) :
     l.getD i d = d := by
   simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_none hi, Option.getD_none]
 
+/-- Indexing `(l ++ [x])` at `l.length` returns `x`. -/
 theorem list_getD_append_right_single {α : Type} (l : List α) (x d : α) :
     (l ++ [x]).getD l.length d = x := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (le_refl _),
     Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
 
+/-- Rewrites `(l.filter p).length` as a `{0, 1}` indicator `natSumList`. -/
 theorem list_filter_length_eq_natSumList {α : Type} (p : α → Bool) :
     ∀ l : List α, (l.filter p).length = natSumList l (fun x => if p x = true then 1 else 0)
   | [] => rfl
@@ -2024,6 +2206,7 @@ def compileACC0PrimePowerStep (n p e K t_amp : Nat) (polys : List (List SymTerm)
       modPrimePowerAmpTerms n p e K t_amp
         (srcs.map (fun s => polyModTerms p (polys.getD s [])))
 
+/-- Sequentially compile every gate in `gs` to a `SymTerm` polynomial modulo `p ^ K`. -/
 def compileACC0PrimePowerGates (n p e K t_amp : Nat) (gs : List ACC0GateOp) :
     List (List SymTerm) :=
   gs.foldl (fun polys g => polys ++ [compileACC0PrimePowerStep n p e K t_amp polys g]) []
@@ -2044,6 +2227,7 @@ def compileACC0PrimePower (p e K : Nat) (C : ACC0Circuit (p ^ e)) : SymPlusCircu
       simp only [List.mem_filter, decide_eq_true_eq] at hu
       exact hu.2 }
 
+/-- Modulus projection: if `M₂ ∣ M₁`, reducing a mod-`M₁` representation modulo `M₂` yields a mod-`M₂` representation. -/
 theorem representsMod_mod_divisor {n M₁ M₂ : Nat} (hdvd : M₂ ∣ M₁)
     {ts : List SymTerm} {f : Nat → Bool} (h : RepresentsMod n M₁ ts f) :
     RepresentsMod n M₂ (polyModTerms M₂ ts) f := by
@@ -2059,6 +2243,7 @@ theorem representsMod_mod_divisor {n M₁ M₂ : Nat} (hdvd : M₂ ∣ M₁)
   · simp only [↓reduceIte]
     exact Nat.mod_mul_right_mod 1 M₂ q
 
+/-- Filtering a list by a predicate that holds on all its elements returns the list unchanged. -/
 theorem list_filter_eq_self_of_forall {α : Type} (l : List α) (p : α → Bool)
     (h : ∀ x ∈ l, p x = true) : l.filter p = l := by
   induction l with
@@ -2067,6 +2252,9 @@ theorem list_filter_eq_self_of_forall {α : Type} (l : List α) (p : α → Bool
       simp only [List.filter_cons, h x List.mem_cons_self, ↓reduceIte,
         ih (fun y hy => h y (List.mem_cons_of_mem _ hy))]
 
+/-- Main inductive invariant for `compileACC0PrimePowerGates`: every gate wire `i` simultaneously
+satisfies `SymPolyWF` at depth `ds[i]`, length `≤ acc0LenBound ... ds[i]`, and `RepresentsMod n (p^K)`
+for the Boolean value produced by `acc0EvalGates`. -/
 theorem compileACC0PrimePowerGates_invariant {n p e K S b : Nat}
     (hp : IsPrimeNat p) (he : 1 ≤ e) (hK : 1 ≤ K) :
     let t_amp := ceilLog2 K
@@ -2413,7 +2601,13 @@ theorem compileACC0PrimePowerGates_invariant {n p e K S b : Nat}
         hstep_len hstep_ev hstep_inv hrest_bounds
       exact h_fin
 
-/-- Soundness and explicit bounds for prime-power multi-layer `ACC^0[p^e] → SymPlusCircuit` compilation (`E10a`). -/
+/-- Soundness and explicit degree, weight, and term-count bounds for bottom-up multi-layer
+`ACC^0[p^e] → SymPlusCircuit` compilation modulo `p ^ K`.
+
+For prime `p` and `e, K ≥ 1`, `compileACC0PrimePower p e K C` computes a `SymPlusCircuit`
+whose underlying multilinear polynomial agrees with `C.eval` modulo `p ^ K` on all `2 ^ n`
+Boolean inputs, with term count bounded by `acc0LenBound` in terms of circuit depth, maximum
+`MOD` fan-in, and maximum `AND`/`OR` fan-in. -/
 theorem acc0_primePower_representsMod_sound {p e K : Nat}
     (hp : IsPrimeNat p) (he : 1 ≤ e) (hK : 1 ≤ K) (C : ACC0Circuit (p ^ e)) :
     let S := acc0MaxModFanIn C.gates
@@ -2492,6 +2686,7 @@ theorem acc0_primePower_representsMod_sound {p e K : Nat}
 
 /-! ### Part 2D: General Composite `m ≥ 1` Multi-Layer `ACC^0[m] → SYM⁺` (Top-Down Beigel–Tarui) -/
 
+/-- If prime `p` does not divide `q`, then `p ^ e` is coprime to `q` for every `e`. -/
 theorem isPrimeNat_coprime_of_not_dvd {p q : Nat} (hp : IsPrimeNat p) (hnd : ¬ (p ∣ q)) :
     ∀ e : Nat, Nat.Coprime (p ^ e) q := by
   have hcop1 : Nat.Coprime p q := by
@@ -2505,6 +2700,8 @@ theorem isPrimeNat_coprime_of_not_dvd {p q : Nat} (hp : IsPrimeNat p) (hnd : ¬ 
   intro e
   exact hcop1.pow_left e
 
+/-- Chinese-Remainder divisibility characterization: for `m ≥ 1`, `m ∣ c` iff every prime-power
+factor `p ^ e` in `primePowerFactors m` divides `c`. -/
 theorem dvd_primePowerFactors_iff :
     ∀ (m c : Nat), 1 ≤ m →
       (m ∣ c ↔ ∀ pe ∈ primePowerFactors m, pe.1 ^ pe.2 ∣ c)
@@ -2548,6 +2745,8 @@ decreasing_by
   have hstrip := stripFactor_spec m (leastPrimeFactor m) hspec.1 (by omega)
   exact (hstrip.2.2.2.1 hspec.2.2.1).2
 
+/-- Boolean decomposition of `MOD_m` into prime-power moduli: `c % m ≠ 0` iff `c % p ^ e ≠ 0`
+for at least one `(p, e) ∈ primePowerFactors m`. -/
 theorem mod_ne_zero_iff_exists_primePowerFactors {m c : Nat} (hm : 1 ≤ m) :
     decide (c % m ≠ 0) = (primePowerFactors m).any (fun pe => decide (c % pe.1 ^ pe.2 ≠ 0)) := by
   have hiff := dvd_primePowerFactors_iff m c hm
@@ -2589,6 +2788,7 @@ inductive LayeredACC0Op
   | orGate (srcs : List Nat)
   | modGate (srcs : List Nat)
 
+/-- Evaluate one `LayeredACC0Op` modulo `m` given primary inputs `x` and previous-layer wire values `prev`. -/
 def LayeredACC0Op.eval (m : Nat) (x prev : List Bool) : LayeredACC0Op → Bool
   | .const b => b
   | .input idx => lookup x idx
@@ -2598,11 +2798,13 @@ def LayeredACC0Op.eval (m : Nat) (x prev : List Bool) : LayeredACC0Op → Bool
   | .orGate srcs => srcs.any (lookup prev)
   | .modGate srcs => decide ((srcs.filter (lookup prev)).length % m ≠ 0)
 
+/-- Boolean (`AND`/`OR`) fan-in of a `LayeredACC0Op` (`1` for non-`AND`/`OR` gates). -/
 def layeredBoolFanIn : LayeredACC0Op → Nat
   | .andGate srcs => srcs.length
   | .orGate srcs => srcs.length
   | _ => 1
 
+/-- `MOD`-gate fan-in of a `LayeredACC0Op` (`1` for non-`MOD` gates). -/
 def layeredModFanIn : LayeredACC0Op → Nat
   | .modGate srcs => srcs.length
   | _ => 1
@@ -2613,13 +2815,17 @@ structure LayeredACC0Circuit (m : Nat) where
   layers : List (List LayeredACC0Op)
   output : Nat
 
+/-- Evaluate a list of layers sequentially, passing each layer's wire vector as `prev` to the next layer. -/
 def evalLayeredACC0Layers (m : Nat) (x : List Bool) (layers : List (List LayeredACC0Op))
     (init : List Bool) : List Bool :=
   layers.foldl (fun prev ops => ops.map (LayeredACC0Op.eval m x prev)) init
 
+/-- Evaluate a `LayeredACC0Circuit m` on input word `x` by reading wire `C.output` from the final layer. -/
 def LayeredACC0Circuit.eval {m : Nat} (C : LayeredACC0Circuit m) (x : List Bool) : Bool :=
   lookup (evalLayeredACC0Layers m x C.layers []) C.output
 
+/-- Convert gate `j` of an unstratified `ACC0Circuit` into a `LayeredACC0Op` referencing only
+valid earlier wire indices `< j` (folding out-of-bounds references to their false semantics). -/
 def acc0OpToLayered (j : Nat) : ACC0GateOp → LayeredACC0Op
   | .const b => .const b
   | .input idx => .input idx
@@ -2628,6 +2834,7 @@ def acc0OpToLayered (j : Nat) : ACC0GateOp → LayeredACC0Op
   | .orGate srcs => .orGate (srcs.filter (· < j))
   | .modGate srcs => .modGate (srcs.filter (· < j))
 
+/-- `acc0OpToLayered` never increases Boolean (`AND`/`OR`) fan-in. -/
 theorem acc0OpToLayered_boolFanIn_le (j : Nat) (g : ACC0GateOp) :
     layeredBoolFanIn (acc0OpToLayered j g) ≤ acc0BoolFanIn g := by
   cases g with
@@ -2652,6 +2859,7 @@ theorem acc0OpToLayered_boolFanIn_le (j : Nat) (g : ACC0GateOp) :
       exact List.length_filter_le _ _
   | modGate _ => exact le_rfl
 
+/-- `acc0OpToLayered` never increases `MOD`-gate fan-in. -/
 theorem acc0OpToLayered_modFanIn_le (j : Nat) (g : ACC0GateOp) :
     layeredModFanIn (acc0OpToLayered j g) ≤ acc0ModFanIn g := by
   cases g with
@@ -2666,6 +2874,7 @@ theorem acc0OpToLayered_modFanIn_le (j : Nat) (g : ACC0GateOp) :
       simp only [acc0OpToLayered, layeredModFanIn, acc0ModFanIn]
       exact List.length_filter_le _ _
 
+/-- Predicate recording whether gate `g` directly reads wire index `s`. -/
 def acc0GateUsesWire (s : Nat) : ACC0GateOp → Prop
   | .const _ => False
   | .input _ => False
@@ -2674,6 +2883,8 @@ def acc0GateUsesWire (s : Nat) : ACC0GateOp → Prop
   | .orGate srcs => s ∈ srcs
   | .modGate srcs => s ∈ srcs
 
+/-- Semantic equivalence of `acc0OpToLayered j g`: agrees with `ACC0GateOp.eval` whenever `prev₂`
+matches `prev₁` (`prev₁.length = j`) on all earlier wires `< j` actually used by `g`. -/
 theorem acc0OpToLayered_eval (m j : Nat) (x prev₁ prev₂ : List Bool) (g : ACC0GateOp)
     (h1 : prev₁.length = j)
     (hagree : ∀ s : Nat, s < j → acc0GateUsesWire s g → lookup prev₁ s = lookup prev₂ s) :
@@ -2757,6 +2968,8 @@ theorem acc0OpToLayered_eval (m j : Nat) (x prev₁ prev₂ : List Bool) (g : AC
                 iha (fun u hu => hag u (List.mem_cons_of_mem _ hu))]
       rw [hrec srcs (fun s hs hsj => hagree s hsj hs)]
 
+/-- Build layer `lvl` of the stratified circuit: evaluates gates whose structural depth equals `lvl`
+and passes all other wires through unchanged via `.wire j`. -/
 def acc0LayerAtDepth (gs : List ACC0GateOp) (ds : List Nat) (lvl : Nat) : List LayeredACC0Op :=
   (List.range gs.length).map (fun j =>
     if ds.getD j 0 = lvl then acc0OpToLayered j (gs.getD j (.const false)) else .wire j)
@@ -2769,6 +2982,7 @@ def acc0ToLayered {m : Nat} (C : ACC0Circuit m) : LayeredACC0Circuit m :=
     layers := (List.range (d + 1)).map (fun lvl => acc0LayerAtDepth C.gates ds lvl)
     output := C.output }
 
+/-- Acyclicity of `acc0GateDepths`: every in-bounds source wire `s < j` of gate `j` has strictly smaller depth. -/
 theorem acc0GateDepth_srcs_lt (gs : List ACC0GateOp) :
     let ds := acc0GateDepths gs
     ∀ j : Nat, j < gs.length →
@@ -2841,6 +3055,7 @@ theorem acc0GateDepth_srcs_lt (gs : List ACC0GateOp) :
   rw [List.length_nil, Nat.sub_zero] at h0
   exact h0
 
+/-- Evaluating additional gates via `acc0EvalGates` does not modify earlier wire values `< init.length`. -/
 theorem acc0EvalGates_prefix_eq (m : Nat) (x : List Bool) :
     ∀ (l : List ACC0GateOp) (init : List Bool) (j : Nat), j < init.length →
       lookup (acc0EvalGates m x l init) j = lookup init j := by
@@ -2848,6 +3063,7 @@ theorem acc0EvalGates_prefix_eq (m : Nat) (x : List Bool) :
   simp only [acc0EvalGates]
   exact list_foldl_append_step_prefix (fun acc g => ACC0GateOp.eval m x acc g) false l init j hj
 
+/-- Wire `init.length + j` after `acc0EvalGates` equals gate `j` evaluated on the prefix `gs.take j`. -/
 theorem acc0EvalGates_at_index (m : Nat) (x : List Bool) :
     ∀ (gs : List ACC0GateOp) (init : List Bool) (j : Nat), j < gs.length →
       lookup (acc0EvalGates m x gs init) (init.length + j) =
@@ -2878,6 +3094,7 @@ theorem acc0EvalGates_at_index (m : Nat) (x : List Bool) :
           simp only [acc0EvalGates, List.foldl_cons, List.take_succ_cons, List.getD_cons_succ] at ih' ⊢
           exact ih'
 
+/-- Soundness of circuit stratification: `(acc0ToLayered C).eval x = C.eval x` on every input `x`. -/
 theorem acc0ToLayered_eval {m : Nat} (C : ACC0Circuit m) (x : List Bool) :
     (acc0ToLayered C).eval x = C.eval x := by
   let ds := acc0GateDepths C.gates
@@ -2969,10 +3186,12 @@ theorem acc0ToLayered_eval {m : Nat} (C : ACC0Circuit m) (x : List Bool) :
     have hge2 : final.length ≤ C.output := by rw [hfinal_len]; clear * - hout; omega
     rw [lookup_ge_length hge1, show C.eval x = lookup final C.output from rfl, lookup_ge_length hge2]
 
+/-- The stratified circuit `acc0ToLayered C` has exactly `acc0Depth C.gates + 1` layers. -/
 theorem acc0ToLayered_layers_length {m : Nat} (C : ACC0Circuit m) :
     (acc0ToLayered C).layers.length = acc0Depth C.gates + 1 := by
   dsimp only [acc0ToLayered]; rw [List.length_map, List.length_range]
 
+/-- Every gate in `acc0ToLayered C` respects the original circuit's maximum Boolean and `MOD` fan-ins. -/
 theorem acc0ToLayered_fanIn_le {m : Nat} (C : ACC0Circuit m) :
     ∀ layer ∈ (acc0ToLayered C).layers, ∀ op ∈ layer,
       layeredBoolFanIn op ≤ acc0MaxBoolFanIn C.gates ∧
@@ -2999,39 +3218,50 @@ structure WireTerm where
   weight : Nat
   vars : List Nat
 
+/-- Evaluate a `WireTerm` on a Boolean wire vector `vals`: returns `t.weight` iff all wires in `t.vars` are `true`. -/
 def wireTermEval (vals : List Bool) (t : WireTerm) : Nat :=
   if t.vars.all (lookup vals) then t.weight else 0
 
+/-- Evaluate a wire polynomial `P : List WireTerm` as the sum of its term evaluations on `vals`. -/
 def wirePolyEval (vals : List Bool) (P : List WireTerm) : Nat :=
   natSumList P (wireTermEval vals)
 
+/-- Sum of weights of all terms in `P`, giving a uniform input-independent upper bound on `wirePolyEval`. -/
 def wirePolyWeightSum (P : List WireTerm) : Nat :=
   natSumList P WireTerm.weight
 
+/-- Well-formedness of a wire polynomial: every term has arity `≤ D` and weight `≤ W`. -/
 def WirePolyWF (D W : Nat) (P : List WireTerm) : Prop :=
   ∀ t ∈ P, t.vars.length ≤ D ∧ t.weight ≤ W
 
+/-- Support invariant: every wire index appearing in any term of `P` satisfies predicate `Q`. -/
 def WireVarsIn (Q : Nat → Prop) (P : List WireTerm) : Prop :=
   ∀ t ∈ P, ∀ v ∈ t.vars, Q v
 
+/-- Weakening monotonicity of `WirePolyWF` in degree bound `D` and weight bound `W`. -/
 theorem wirePolyWF_mono {D₁ D₂ W₁ W₂ : Nat} (hD : D₁ ≤ D₂) (hW : W₁ ≤ W₂)
     {P : List WireTerm} (h : WirePolyWF D₁ W₁ P) : WirePolyWF D₂ W₂ P :=
   fun t ht => ⟨le_trans (h t ht).1 hD, le_trans (h t ht).2 hW⟩
 
+/-- Covariant weakening of `WireVarsIn` along an implication `Q₁ → Q₂`. -/
 theorem wireVarsIn_mono {Q₁ Q₂ : Nat → Prop} (hQ : ∀ v, Q₁ v → Q₂ v)
     {P : List WireTerm} (h : WireVarsIn Q₁ P) : WireVarsIn Q₂ P :=
   fun t ht v hv => hQ v (h t ht v hv)
 
+/-- Evaluating the empty wire polynomial yields `0`. -/
 theorem wirePolyEval_nil (vals : List Bool) : wirePolyEval vals [] = 0 := rfl
 
+/-- Cons unfolding for `wirePolyEval`. -/
 theorem wirePolyEval_cons (vals : List Bool) (t : WireTerm) (P : List WireTerm) :
     wirePolyEval vals (t :: P) = wireTermEval vals t + wirePolyEval vals P :=
   natSumList_cons t P (wireTermEval vals)
 
+/-- Additivity of `wirePolyEval` over list concatenation. -/
 theorem wirePolyEval_append (vals : List Bool) (P Q : List WireTerm) :
     wirePolyEval vals (P ++ Q) = wirePolyEval vals P + wirePolyEval vals Q :=
   natSumList_append P Q (wireTermEval vals)
 
+/-- Evaluation of a `flatMap`-built wire polynomial as a `natSumList` of sub-polynomial evaluations. -/
 theorem wirePolyEval_flatMap {α : Type} (vals : List Bool) (l : List α) (f : α → List WireTerm) :
     wirePolyEval vals (l.flatMap f) = natSumList l (fun x => wirePolyEval vals (f x)) := by
   induction l with
@@ -3039,6 +3269,7 @@ theorem wirePolyEval_flatMap {α : Type} (vals : List Bool) (l : List α) (f : �
   | cons x xs ih =>
       rw [List.flatMap_cons, wirePolyEval_append, natSumList_cons, ih]
 
+/-- Input-independent upper bound: `wirePolyEval vals P ≤ wirePolyWeightSum P` for every `vals`. -/
 theorem wirePolyEval_le_weightSum (vals : List Bool) (P : List WireTerm) :
     wirePolyEval vals P ≤ wirePolyWeightSum P := by
   induction P with
@@ -3053,6 +3284,7 @@ theorem wirePolyEval_le_weightSum (vals : List Bool) (P : List WireTerm) :
         · exact le_rfl
       exact Nat.add_le_add ht ih
 
+/-- Weight-sum bound from `WirePolyWF D W P`: `wirePolyWeightSum P ≤ P.length * W`. -/
 theorem wirePolyWeightSum_le_len_mul {D W : Nat} {P : List WireTerm} (h : WirePolyWF D W P) :
     wirePolyWeightSum P ≤ P.length * W := by
   induction P with
@@ -3063,23 +3295,30 @@ theorem wirePolyWeightSum_le_len_mul {D W : Nat} {P : List WireTerm} (h : WirePo
       exact Nat.add_le_add (ih (fun u hu => h u (List.mem_cons_of_mem _ hu)))
         (h t List.mem_cons_self).2
 
+/-- Constant wire polynomial with value `c` (empty list if `c = 0`, single constant term otherwise). -/
 def wireConst (c : Nat) : List WireTerm :=
   if c = 0 then [] else [⟨c, []⟩]
 
+/-- Single-wire linear polynomial representing wire index `v` with weight `1`. -/
 def wireVar (v : Nat) : List WireTerm :=
   [⟨1, [v]⟩]
 
+/-- Sum of two wire polynomials by list concatenation. -/
 def wireAdd (P Q : List WireTerm) : List WireTerm := P ++ Q
 
+/-- Multiply every term weight in a wire polynomial by `c`. -/
 def wireScale (c : Nat) (P : List WireTerm) : List WireTerm :=
   P.map (fun t => ⟨c * t.weight, t.vars⟩)
 
+/-- Reduce every term weight in a wire polynomial modulo `M`. -/
 def wireMod (M : Nat) (P : List WireTerm) : List WireTerm :=
   P.map (fun t => ⟨t.weight % M, t.vars⟩)
 
+/-- Distribute-multiply two wire polynomials by multiplying weights and concatenating variable lists. -/
 def wireMul (P Q : List WireTerm) : List WireTerm :=
   P.flatMap (fun a => Q.map (fun b => ⟨a.weight * b.weight, a.vars ++ b.vars⟩))
 
+/-- `wireConst c` evaluates to `c` on every wire assignment. -/
 theorem wirePolyEval_wireConst (vals : List Bool) (c : Nat) :
     wirePolyEval vals (wireConst c) = c := by
   by_cases hc : c = 0
@@ -3087,15 +3326,18 @@ theorem wirePolyEval_wireConst (vals : List Bool) (c : Nat) :
   · simp only [wireConst, hc, ↓reduceIte, wirePolyEval_cons, wirePolyEval_nil,
       Nat.add_zero, wireTermEval, List.all_nil, ↓reduceIte]
 
+/-- `wireVar v` evaluates to `1` if `lookup vals v` is `true` and `0` otherwise. -/
 theorem wirePolyEval_wireVar (vals : List Bool) (v : Nat) :
     wirePolyEval vals (wireVar v) = if lookup vals v then 1 else 0 := by
   simp only [wireVar, wirePolyEval_cons, wirePolyEval_nil, Nat.add_zero, wireTermEval,
     List.all_cons, List.all_nil, Bool.and_true]
 
+/-- `wireAdd P Q` evaluates to the sum of `P` and `Q`. -/
 theorem wirePolyEval_wireAdd (vals : List Bool) (P Q : List WireTerm) :
     wirePolyEval vals (wireAdd P Q) = wirePolyEval vals P + wirePolyEval vals Q :=
   wirePolyEval_append vals P Q
 
+/-- `wireScale c P` multiplies the evaluation of `P` by `c`. -/
 theorem wirePolyEval_wireScale (vals : List Bool) (c : Nat) (P : List WireTerm) :
     wirePolyEval vals (wireScale c P) = c * wirePolyEval vals P := by
   induction P with
@@ -3108,6 +3350,7 @@ theorem wirePolyEval_wireScale (vals : List Bool) (c : Nat) (P : List WireTerm) 
       cases t.vars.all (lookup vals) <;>
         simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_add, Nat.mul_add]
 
+/-- `wireMod M P` preserves evaluation modulo `M`. -/
 theorem wirePolyEval_wireMod (vals : List Bool) (M : Nat) (P : List WireTerm) :
     wirePolyEval vals (wireMod M P) % M = wirePolyEval vals P % M := by
   induction P with
@@ -3122,6 +3365,7 @@ theorem wirePolyEval_wireMod (vals : List Bool) (M : Nat) (P : List WireTerm) :
       · simp only [↓reduceIte]
         rw [Nat.mod_mod, ← Nat.add_mod]
 
+/-- `wireMul P Q` evaluates to the product of the evaluations of `P` and `Q`. -/
 theorem wirePolyEval_wireMul (vals : List Bool) (P Q : List WireTerm) :
     wirePolyEval vals (wireMul P Q) = wirePolyEval vals P * wirePolyEval vals Q := by
   induction P with
@@ -3143,6 +3387,7 @@ theorem wirePolyEval_wireMul (vals : List Bool) (P Q : List WireTerm) :
             simp only [Bool.false_eq_true, Bool.true_and, Bool.false_and, ↓reduceIte,
               Nat.zero_add, Nat.zero_mul, Nat.mul_add]
 
+/-- Well-formedness, length (`≤ 1`), and arbitrary-support property of `wireConst c`. -/
 theorem wireConst_wf (c : Nat) :
     WirePolyWF 0 c (wireConst c) ∧ (wireConst c).length ≤ 1 ∧ ∀ Q, WireVarsIn Q (wireConst c) := by
   by_cases hc : c = 0
@@ -3153,12 +3398,14 @@ theorem wireConst_wf (c : Nat) :
     · rw [List.mem_singleton] at ht; subst ht; exact ⟨Nat.zero_le _, Nat.le_refl _⟩
     · rw [List.mem_singleton] at ht; subst ht; exact fun _ h => nomatch h
 
+/-- Well-formedness (`WirePolyWF 1 1`) and exact length (`1`) of `wireVar v`. -/
 theorem wireVar_wf (v : Nat) :
     WirePolyWF 1 1 (wireVar v) ∧ (wireVar v).length = 1 :=
   ⟨fun t ht => by
     simp only [wireVar, List.mem_singleton] at ht; subst ht
     exact ⟨Nat.le_refl _, Nat.le_refl _⟩, rfl⟩
 
+/-- Well-formedness and exact length for `wireAdd P₁ P₂`. -/
 theorem wireAdd_wf {D₁ D₂ W₁ W₂ : Nat} {P₁ P₂ : List WireTerm}
     (h₁ : WirePolyWF D₁ W₁ P₁) (h₂ : WirePolyWF D₂ W₂ P₂) :
     WirePolyWF (max D₁ D₂) (max W₁ W₂) (wireAdd P₁ P₂) ∧
@@ -3169,6 +3416,7 @@ theorem wireAdd_wf {D₁ D₂ W₁ W₂ : Nat} {P₁ P₂ : List WireTerm}
   · exact ⟨le_trans (h₁ t h).1 (Nat.le_max_left _ _), le_trans (h₁ t h).2 (Nat.le_max_left _ _)⟩
   · exact ⟨le_trans (h₂ t h).1 (Nat.le_max_right _ _), le_trans (h₂ t h).2 (Nat.le_max_right _ _)⟩
 
+/-- Well-formedness and exact length for `wireScale c P`. -/
 theorem wireScale_wf {D W : Nat} (c : Nat) {P : List WireTerm} (h : WirePolyWF D W P) :
     WirePolyWF D (c * W) (wireScale c P) ∧ (wireScale c P).length = P.length := by
   refine ⟨fun t ht => ?_, List.length_map _⟩
@@ -3176,6 +3424,7 @@ theorem wireScale_wf {D W : Nat} (c : Nat) {P : List WireTerm} (h : WirePolyWF D
   rcases ht with ⟨a, ha, rfl⟩
   exact ⟨(h a ha).1, Nat.mul_le_mul_left c (h a ha).2⟩
 
+/-- Well-formedness (weights `≤ M - 1` for `M > 0`) and exact length for `wireMod M P`. -/
 theorem wireMod_wf {D W M : Nat} (hM : 0 < M) {P : List WireTerm} (h : WirePolyWF D W P) :
     WirePolyWF D (M - 1) (wireMod M P) ∧ (wireMod M P).length = P.length := by
   refine ⟨fun t ht => ?_, List.length_map _⟩
@@ -3184,6 +3433,7 @@ theorem wireMod_wf {D W M : Nat} (hM : 0 < M) {P : List WireTerm} (h : WirePolyW
   have hm := Nat.mod_lt a.weight hM
   exact ⟨(h a ha).1, by dsimp only; clear * - hm; omega⟩
 
+/-- Well-formedness (additive degree, multiplicative weight) and exact length for `wireMul P₁ P₂`. -/
 theorem wireMul_wf {D₁ D₂ W₁ W₂ : Nat} {P₁ P₂ : List WireTerm}
     (h₁ : WirePolyWF D₁ W₁ P₁) (h₂ : WirePolyWF D₂ W₂ P₂) :
     WirePolyWF (D₁ + D₂) (W₁ * W₂) (wireMul P₁ P₂) ∧
@@ -3201,26 +3451,33 @@ theorem wireMul_wf {D₁ D₂ W₁ W₂ : Nat} {P₁ P₂ : List WireTerm}
         simp only [wireMul, List.flatMap_cons, List.length_append, List.length_map, List.length_cons] at iha ⊢
         rw [iha, Nat.succ_mul, Nat.add_comm]
 
+/-- Predicate stating that wire polynomial `P` evaluates on `vals` to `1 % M` if `f` and `0` otherwise, modulo `M`. -/
 def WireRepMod (M : Nat) (P : List WireTerm) (vals : List Bool) (f : Bool) : Prop :=
   wirePolyEval vals P % M = if f then 1 % M else 0
 
+/-- Modular Boolean negation `1 + (M - 1) * P (mod M)` on wire polynomials. -/
 def wireNot (M : Nat) (P : List WireTerm) : List WireTerm :=
   wireMod M (wireAdd (wireConst (1 % M)) (wireScale (M - 1) P))
 
+/-- Modular conjunction of a list of wire polynomials via iterated `wireMul`. -/
 def wireAndList (M : Nat) : List (List WireTerm) → List WireTerm
   | [] => wireConst (1 % M)
   | P :: Ps => wireMod M (wireMul P (wireAndList M Ps))
 
+/-- Modular disjunction of a list of wire polynomials via De Morgan's law and `wireAndList`. -/
 def wireOrList (M : Nat) (Ps : List (List WireTerm)) : List WireTerm :=
   wireNot M (wireAndList M (Ps.map (wireNot M)))
 
+/-- Modular `k`-th power of a wire polynomial. -/
 def wirePowMod (M : Nat) (P : List WireTerm) : Nat → List WireTerm
   | 0 => wireConst (1 % M)
   | k + 1 => wireMod M (wireMul P (wirePowMod M P k))
 
+/-- Modular Horner evaluation of a univariate polynomial `coeffs` on a wire polynomial `P`. -/
 def wireEvalUnivar (M : Nat) (coeffs : List Nat) (P : List WireTerm) : List WireTerm :=
   coeffs.foldr (fun c acc => wireMod M (wireAdd (wireConst c) (wireMul P acc))) []
 
+/-- Well-formedness and length bound (`≤ P.length + 1`) for `wireNot M P`. -/
 theorem wireNot_wf {D W M : Nat} (hM : 0 < M) {P : List WireTerm} (hP : WirePolyWF D W P) :
     WirePolyWF D (M - 1) (wireNot M P) ∧ (wireNot M P).length ≤ P.length + 1 := by
   have h1 := (wireConst_wf (1 % M)).1
@@ -3231,6 +3488,7 @@ theorem wireNot_wf {D W M : Nat} (hM : 0 < M) {P : List WireTerm} (hP : WirePoly
   rw [wireNot, hmod.2, hadd.2, h2.2]
   exact Nat.add_comm 1 P.length ▸ Nat.add_le_add_right (wireConst_wf (1 % M)).2.1 _
 
+/-- Soundness of `wireNot`: negates a `WireRepMod M` representation for `M ≥ 1`. -/
 theorem wireNot_rep {M : Nat} (hM : 1 ≤ M) {P : List WireTerm} {vals : List Bool} {b : Bool}
     (h : WireRepMod M P vals b) : WireRepMod M (wireNot M P) vals (!b) := by
   unfold WireRepMod at h ⊢
@@ -3249,6 +3507,7 @@ theorem wireNot_rep {M : Nat} (hM : 1 ≤ M) {P : List WireTerm} {vals : List Bo
     rw [hmod1, show 1 + (M - 1) = M by clear * - hM; omega, Nat.mod_self]
     rfl
 
+/-- Well-formedness and length bound `(L + 1) ^ Ps.length` for `wireAndList M Ps`. -/
 theorem wireAndList_wf {D W M : Nat} (hM : 0 < M) :
     ∀ (Ps : List (List WireTerm)) (L : Nat),
       (∀ P ∈ Ps, WirePolyWF D W P ∧ P.length ≤ L) →
@@ -3272,6 +3531,7 @@ theorem wireAndList_wf {D W M : Nat} (hM : 0 < M) :
           Nat.mul_le_mul hP.2 ih.2
         exact le_trans h1 (Nat.mul_le_mul_right _ (Nat.le_succ L))
 
+/-- Soundness of `wireAndList`: represents `pairs.all Prod.snd` modulo `M`. -/
 theorem wireAndList_rep {M : Nat} {vals : List Bool} :
     ∀ (pairs : List (List WireTerm × Bool)),
       (∀ pr ∈ pairs, WireRepMod M pr.1 vals pr.2) →
@@ -3289,6 +3549,7 @@ theorem wireAndList_rep {M : Nat} {vals : List Bool} :
         simp only [h1, h2, Bool.false_eq_true, Bool.true_and, Bool.false_and, ↓reduceIte,
           Nat.mul_zero, Nat.zero_mul, Nat.zero_mod, ← Nat.mul_mod, Nat.mul_one]
 
+/-- Well-formedness and length bound `(L + 2) ^ Ps.length + 1` for `wireOrList M Ps`. -/
 theorem wireOrList_wf {D W M : Nat} (hM : 0 < M)
     (Ps : List (List WireTerm)) (L : Nat)
     (hl : ∀ P ∈ Ps, WirePolyWF D W P ∧ P.length ≤ L) :
@@ -3306,6 +3567,7 @@ theorem wireOrList_wf {D W M : Nat} (hM : 0 < M)
   have hnot := wireNot_wf hM hand.1
   exact ⟨hnot.1, le_trans hnot.2 (Nat.add_le_add_right hand.2 1)⟩
 
+/-- Soundness of `wireOrList`: represents `pairs.any Prod.snd` modulo `M` for `M ≥ 1`. -/
 theorem wireOrList_rep {M : Nat} (hM : 1 ≤ M) {vals : List Bool} :
     ∀ (pairs : List (List WireTerm × Bool)),
       (∀ pr ∈ pairs, WireRepMod M pr.1 vals pr.2) →
@@ -3332,6 +3594,7 @@ theorem wireOrList_rep {M : Nat} (hM : 1 ≤ M) {vals : List Bool} :
   rw [hmap_fst, hbool] at houter
   exact houter
 
+/-- Soundness of `wirePowMod`: evaluates to `(wirePolyEval vals P) ^ k` modulo `M`. -/
 theorem wirePowMod_eval (vals : List Bool) (M : Nat) (P : List WireTerm) :
     ∀ k : Nat, wirePolyEval vals (wirePowMod M P k) % M = (wirePolyEval vals P) ^ k % M
   | 0 => by simp only [wirePowMod, wirePolyEval_wireConst, Nat.pow_zero, Nat.mod_mod]
@@ -3339,6 +3602,7 @@ theorem wirePowMod_eval (vals : List Bool) (M : Nat) (P : List WireTerm) :
       simp only [wirePowMod, wirePolyEval_wireMod, wirePolyEval_wireMul]
       rw [Nat.mul_mod, wirePowMod_eval vals M P k, ← Nat.mul_mod, Nat.pow_succ']
 
+/-- Well-formedness and length bound `(P.length + 1) ^ k` for `wirePowMod M P k`. -/
 theorem wirePowMod_wf {D W M : Nat} (hM : 0 < M) {P : List WireTerm} (hP : WirePolyWF D W P) :
     ∀ k : Nat, WirePolyWF (k * D) (M - 1) (wirePowMod M P k) ∧
       (wirePowMod M P k).length ≤ (P.length + 1) ^ k
@@ -3357,6 +3621,7 @@ theorem wirePowMod_wf {D W M : Nat} (hM : 0 < M) {P : List WireTerm} (hP : WireP
         exact le_trans (Nat.mul_le_mul_left _ ih.2)
           (Nat.mul_le_mul_right ((P.length + 1) ^ k) (by clear * -; omega))
 
+/-- Soundness of `wireEvalUnivar`: agrees modulo `M` with `evalUnivarNat coeffs (wirePolyEval vals P)`. -/
 theorem wireEvalUnivar_eval (vals : List Bool) (M : Nat) (coeffs : List Nat) (P : List WireTerm) :
     wirePolyEval vals (wireEvalUnivar M coeffs P) % M =
       evalUnivarNat coeffs (wirePolyEval vals P) % M := by
@@ -3371,6 +3636,7 @@ theorem wireEvalUnivar_eval (vals : List Bool) (M : Nat) (coeffs : List Nat) (P 
         wirePolyEval_wireConst, wirePolyEval_wireMul] at ih ⊢
       rw [Nat.add_mod, Nat.mul_mod (wirePolyEval vals P), ih, ← Nat.mul_mod, ← Nat.add_mod]
 
+/-- Well-formedness and length bound `(P.length + 1) ^ coeffs.length` for `wireEvalUnivar M coeffs P`. -/
 theorem wireEvalUnivar_wf {D W M : Nat} (hM : 0 < M) (coeffs : List Nat)
     {P : List WireTerm} (hP : WirePolyWF D W P) :
     WirePolyWF ((coeffs.length - 1) * D) (M - 1) (wireEvalUnivar M coeffs P) ∧
@@ -3417,34 +3683,41 @@ theorem wireEvalUnivar_wf {D W M : Nat} (hM : 0 < M) (coeffs : List Nat)
 
 /-! ### Part 2D-2b: `wireElemSymDP`, `wireModPrimePowerAmp`, and `wireSubst` -/
 
+/-- Inner DP transition for `wireElemSymDP`, updating `d` to `d + u * prev (mod M)`. -/
 def wireElemSymStepAux (M : Nat) (u prev : List WireTerm) :
     List (List WireTerm) → List (List WireTerm)
   | [] => []
   | d :: ds => wireMod M (wireAdd d (wireMul u prev)) :: wireElemSymStepAux M u d ds
 
+/-- One input-incorporation step of `wireElemSymDP`, keeping `e_0` fixed. -/
 def wireElemSymStep (M : Nat) (u : List WireTerm) :
     List (List WireTerm) → List (List WireTerm)
   | [] => []
   | d0 :: ds => d0 :: wireElemSymStepAux M u d0 ds
 
+/-- Initial table `[wireConst (1 % M), [], ..., []]` of length `K + 1` for `wireElemSymDP`. -/
 def wireElemSymInit (M K : Nat) : List (List WireTerm) :=
   wireConst (1 % M) :: List.replicate K []
 
+/-- Elementary symmetric polynomial DP over `WireTerm` lists modulo `M` up to degree `K`. -/
 def wireElemSymDP (M K : Nat) (inputs : List (List WireTerm)) : List (List WireTerm) :=
   inputs.foldr (wireElemSymStep M) (wireElemSymInit M K)
 
+/-- `wireElemSymStepAux` preserves tail length. -/
 theorem wireElemSymStepAux_length (M : Nat) (u prev : List WireTerm) (ds : List (List WireTerm)) :
     (wireElemSymStepAux M u prev ds).length = ds.length := by
   induction ds generalizing prev with
   | nil => rfl
   | cons d ds ih => simp only [wireElemSymStepAux, List.length_cons, ih]
 
+/-- `wireElemSymStep` preserves table length. -/
 theorem wireElemSymStep_length (M : Nat) (u : List WireTerm) (dp : List (List WireTerm)) :
     (wireElemSymStep M u dp).length = dp.length := by
   cases dp with
   | nil => rfl
   | cons d0 ds => simp only [wireElemSymStep, List.length_cons, wireElemSymStepAux_length]
 
+/-- `wireElemSymDP M K inputs` always has length `K + 1`. -/
 theorem wireElemSymDP_length (M K : Nat) (inputs : List (List WireTerm)) :
     (wireElemSymDP M K inputs).length = K + 1 := by
   induction inputs with
@@ -3453,6 +3726,7 @@ theorem wireElemSymDP_length (M K : Nat) (inputs : List (List WireTerm)) :
       simp only [wireElemSymDP, List.foldr_cons] at ih ⊢
       rw [wireElemSymStep_length, ih]
 
+/-- Indexed characterization of `wireElemSymStepAux` at `j < ds.length`. -/
 theorem wireElemSymStepAux_getD (M : Nat) (u prev : List WireTerm) (ds : List (List WireTerm))
     (j : Nat) (hj : j < ds.length) :
     (wireElemSymStepAux M u prev ds).getD j [] =
@@ -3470,6 +3744,7 @@ theorem wireElemSymStepAux_getD (M : Nat) (u prev : List WireTerm) (ds : List (L
           rw [ih']
           cases j' <;> simp only [List.getD_cons_zero, List.getD_cons_succ]
 
+/-- Indexed Pascal recurrence for `wireElemSymStep` at position `j + 1`. -/
 theorem wireElemSymStep_getD_succ (M : Nat) (u : List WireTerm) (dp : List (List WireTerm))
     (j : Nat) (hj : j + 1 < dp.length) :
     (wireElemSymStep M u dp).getD (j + 1) [] =
@@ -3482,6 +3757,7 @@ theorem wireElemSymStep_getD_succ (M : Nat) (u : List WireTerm) (dp : List (List
       rw [wireElemSymStepAux_getD M u d0 ds j (by omega)]
       cases j <;> simp only [List.getD_cons_zero, List.getD_cons_succ]
 
+/-- Correctness of `wireElemSymDP`: entry `j ≤ K` evaluates modulo `M` to `C(trueCount, j) % M`. -/
 theorem wireElemSymDP_spec (M K : Nat) (vals : List Bool) :
     ∀ (pairs : List (List WireTerm × Bool)),
       (∀ pr ∈ pairs, WireRepMod M pr.1 vals pr.2) →
@@ -3542,6 +3818,7 @@ theorem wireElemSymDP_spec (M K : Nat) (vals : List Bool) :
             rw [heq, Nat.choose_succ_succ]
             rw [← Nat.mul_mod, Nat.one_mul, ← Nat.add_mod, Nat.add_comm]
 
+/-- Well-formedness and length bound `(inputs.length * L + 1) ^ j` for entry `j ≤ K` of `wireElemSymDP`. -/
 theorem wireElemSymDP_wf {M K D W L : Nat} (hM : 0 < M) :
     ∀ (inputs : List (List WireTerm)),
       (∀ u ∈ inputs, WirePolyWF D W u ∧ u.length ≤ L) →
@@ -3596,17 +3873,22 @@ theorem wireElemSymDP_wf {M K D W L : Nat} (hM : 0 < M) :
             exact le_trans (Nat.add_le_add ih1.2 (Nat.mul_le_mul hu.2 ih0.2))
               (dp_step_len_le us.length L j')
 
+/-- Wire polynomial modulo prime `p` testing whether the sum of input polynomials is `≡ 0 (mod p ^ e)`. -/
 def wireModPrimePowerEq0 (p e : Nat) (inputs : List (List WireTerm)) : List WireTerm :=
   let dp := wireElemSymDP p (p ^ (e - 1)) inputs
   wireAndList p ((List.range e).map (fun t =>
     wireNot p (wirePowMod p (dp.getD (p ^ t) []) (p - 1))))
 
+/-- Wire polynomial modulo prime `p` computing `MOD_{p^e}` (nonzero remainder mod `p ^ e`). -/
 def wireModPrimePower (p e : Nat) (inputs : List (List WireTerm)) : List WireTerm :=
   wireNot p (wireModPrimePowerEq0 p e inputs)
 
+/-- Modulus-amplified wire polynomial for `MOD_{p^e}`: lifts `wireModPrimePower p e inputs` from
+mod `p` to mod `p ^ K` via `modAmpUnivar (p ^ K) t_amp`. -/
 def wireModPrimePowerAmp (p e K t_amp : Nat) (inputs : List (List WireTerm)) : List WireTerm :=
   wireEvalUnivar (p ^ K) (modAmpUnivar (p ^ K) t_amp) (wireModPrimePower p e inputs)
 
+/-- Heterogeneous-degree variant of `wireAndList_wf`, summing per-factor degree bounds. -/
 theorem wireAndList_wf_sum {W M : Nat} (hM : 0 < M) :
     ∀ (l : List (List WireTerm × Nat)) (L : Nat),
       (∀ t ∈ l, WirePolyWF t.2 W t.1 ∧ t.1.length ≤ L) →
@@ -3627,6 +3909,7 @@ theorem wireAndList_wf_sum {W M : Nat} (hM : 0 < M) :
         exact le_trans (Nat.mul_le_mul ht.2 ih.2)
           (Nat.mul_le_mul_right ((L + 1) ^ ts.length) (Nat.le_succ L))
 
+/-- Well-formedness and explicit term-count bound for `wireModPrimePowerAmp`. -/
 theorem wireModPrimePowerAmp_wf {p e K t_amp D W L : Nat} (hp : IsPrimeNat p) (he : 1 ≤ e)
     (inputs : List (List WireTerm))
     (hinputs : ∀ u ∈ inputs, WirePolyWF D W u ∧ u.length ≤ L) :
@@ -3684,6 +3967,8 @@ theorem wireModPrimePowerAmp_wf {p e K t_amp D W L : Nat} (hp : IsPrimeNat p) (h
     exact le_trans heval.2 (le_trans (Nat.pow_le_pow_left hbase _)
       (Nat.pow_le_pow_right (by omega) hamp_len))
 
+/-- Soundness of `wireModPrimePowerAmp`: for prime `p` and `K ≤ 2 ^ t_amp`, represents
+`MOD_{p^e}` modulo `p ^ K` given mod-`p` wire-polynomial representations of the inputs. -/
 theorem wireModPrimePowerAmp_rep {p e K t_amp : Nat} (hp : IsPrimeNat p) (_he : 1 ≤ e)
     (hk : K ≤ 2 ^ t_amp) {vals : List Bool} (pairs : List (List WireTerm × Bool))
     (hprs : ∀ pr ∈ pairs, WireRepMod p pr.1 vals pr.2) :
@@ -3745,13 +4030,16 @@ theorem wireModPrimePowerAmp_rep {p e K t_amp : Nat} (hp : IsPrimeNat p) (_he : 
 
 /-! ### Part 2D-2c: Substitution (`wireSubst`), Support Invariant & Top-Down Layer Peeling -/
 
+/-- Substitute `sub : Nat → List WireTerm` into a single monomial's variable list modulo `M`. -/
 def wireSubstTerm (M : Nat) (sub : Nat → List WireTerm) : List Nat → List WireTerm
   | [] => wireConst (1 % M)
   | v :: vs => wireMod M (wireMul (sub v) (wireSubstTerm M sub vs))
 
+/-- Substitute `sub : Nat → List WireTerm` into every term of a wire polynomial `P` modulo `M`. -/
 def wireSubst (M : Nat) (sub : Nat → List WireTerm) (P : List WireTerm) : List WireTerm :=
   wireMod M (P.flatMap (fun t => wireScale t.weight (wireSubstTerm M sub t.vars)))
 
+/-- Soundness of `wireSubstTerm`: represents `vs.all (lookup w)` on `y` modulo `M` when `sub` represents `w` on `y`. -/
 theorem wireSubstTerm_eval (M : Nat) (sub : Nat → List WireTerm) (y w : List Bool)
     (hsub : ∀ v : Nat, WireRepMod M (sub v) y (lookup w v)) :
     ∀ vs : List Nat, WireRepMod M (wireSubstTerm M sub vs) y (vs.all (lookup w))
@@ -3767,6 +4055,8 @@ theorem wireSubstTerm_eval (M : Nat) (sub : Nat → List WireTerm) (y w : List B
         simp only [h1, h2, Bool.false_eq_true, ↓reduceIte, Bool.and_true, Bool.and_false,
           Nat.mul_zero, Nat.zero_mul, Nat.zero_mod, Nat.mul_one, ← Nat.mul_mod]
 
+/-- Soundness of polynomial substitution `wireSubst`: when `sub v` represents `lookup w v` on `y`
+modulo `M` for all `v`, evaluating `wireSubst M sub P` on `y` agrees with evaluating `P` on `w` mod `M`. -/
 theorem wireSubst_eval (M : Nat) (sub : Nat → List WireTerm) (y w : List Bool)
     (hsub : ∀ v : Nat, WireRepMod M (sub v) y (lookup w v)) (P : List WireTerm) :
     wirePolyEval y (wireSubst M sub P) % M = wirePolyEval w P % M := by
@@ -3783,6 +4073,8 @@ theorem wireSubst_eval (M : Nat) (sub : Nat → List WireTerm) (y w : List Bool)
   · simp only [hwt, ↓reduceIte, ← Nat.mul_mod, Nat.mul_one]
   · simp only [hwt, Bool.false_eq_true, ↓reduceIte, Nat.mul_zero, Nat.zero_mod]
 
+/-- Well-formedness and term-count bound for `wireSubst`: degree multiplies by `D_s`, weights
+are clamped to `M - 1`, and length is bounded by `P.length * (L_s + 1) ^ D_P`. -/
 theorem wireSubst_wf {M D_s W_s L_s D_P : Nat} (hM : 0 < M) (sub : Nat → List WireTerm)
     (hsub : ∀ v : Nat, WirePolyWF D_s W_s (sub v) ∧ (sub v).length ≤ L_s)
     {P : List WireTerm} {W_P : Nat} (hP : WirePolyWF D_P W_P P) :
@@ -3828,12 +4120,14 @@ theorem wireSubst_wf {M D_s W_s L_s D_P : Nat} (hM : 0 < M) (sub : Nat → List 
         have ih' := ih (fun u hu => hP u (List.mem_cons_of_mem _ hu))
         omega
 
+/-- `WireVarsIn Q` is closed under `wireAdd`. -/
 theorem wireVarsIn_add {Q : Nat → Prop} {P₁ P₂ : List WireTerm}
     (h₁ : WireVarsIn Q P₁) (h₂ : WireVarsIn Q P₂) : WireVarsIn Q (wireAdd P₁ P₂) := by
   intro t ht v hv
   simp only [wireAdd, List.mem_append] at ht
   rcases ht with h | h <;> [exact h₁ t h v hv; exact h₂ t h v hv]
 
+/-- `WireVarsIn Q` is closed under `wireScale`. -/
 theorem wireVarsIn_scale {Q : Nat → Prop} (c : Nat) {P : List WireTerm}
     (h : WireVarsIn Q P) : WireVarsIn Q (wireScale c P) := by
   intro t ht v hv
@@ -3841,6 +4135,7 @@ theorem wireVarsIn_scale {Q : Nat → Prop} (c : Nat) {P : List WireTerm}
   rcases ht with ⟨a, ha, rfl⟩
   exact h a ha v hv
 
+/-- `WireVarsIn Q` is closed under `wireMod`. -/
 theorem wireVarsIn_mod {Q : Nat → Prop} (M : Nat) {P : List WireTerm}
     (h : WireVarsIn Q P) : WireVarsIn Q (wireMod M P) := by
   intro t ht v hv
@@ -3848,6 +4143,7 @@ theorem wireVarsIn_mod {Q : Nat → Prop} (M : Nat) {P : List WireTerm}
   rcases ht with ⟨a, ha, rfl⟩
   exact h a ha v hv
 
+/-- `WireVarsIn Q` is closed under `wireMul`. -/
 theorem wireVarsIn_mul {Q : Nat → Prop} {P₁ P₂ : List WireTerm}
     (h₁ : WireVarsIn Q P₁) (h₂ : WireVarsIn Q P₂) : WireVarsIn Q (wireMul P₁ P₂) := by
   intro t ht v hv
@@ -3856,10 +4152,12 @@ theorem wireVarsIn_mul {Q : Nat → Prop} {P₁ P₂ : List WireTerm}
   simp only [List.mem_append] at hv
   rcases hv with hva | hvb <;> [exact h₁ a ha v hva; exact h₂ b hb v hvb]
 
+/-- `WireVarsIn Q` is closed under `wireNot`. -/
 theorem wireVarsIn_not {Q : Nat → Prop} (M : Nat) {P : List WireTerm} (h : WireVarsIn Q P) :
     WireVarsIn Q (wireNot M P) :=
   wireVarsIn_mod M (wireVarsIn_add ((wireConst_wf (1 % M)).2.2 Q) (wireVarsIn_scale (M - 1) h))
 
+/-- `WireVarsIn Q` is closed under `wireAndList`. -/
 theorem wireVarsIn_andList {Q : Nat → Prop} (M : Nat) :
     ∀ Ps : List (List WireTerm), (∀ P ∈ Ps, WireVarsIn Q P) → WireVarsIn Q (wireAndList M Ps)
   | [], _ => (wireConst_wf (1 % M)).2.2 Q
@@ -3867,16 +4165,19 @@ theorem wireVarsIn_andList {Q : Nat → Prop} (M : Nat) :
       wireVarsIn_mod M (wireVarsIn_mul (hPs P List.mem_cons_self)
         (wireVarsIn_andList M Ps (fun q hq => hPs q (List.mem_cons_of_mem _ hq))))
 
+/-- `WireVarsIn Q` is closed under `wireOrList`. -/
 theorem wireVarsIn_orList {Q : Nat → Prop} (M : Nat) (Ps : List (List WireTerm))
     (hPs : ∀ P ∈ Ps, WireVarsIn Q P) : WireVarsIn Q (wireOrList M Ps) :=
   wireVarsIn_not M (wireVarsIn_andList M (Ps.map (wireNot M)) (fun P hP => by
     rw [List.mem_map] at hP; rcases hP with ⟨q, hq, rfl⟩; exact wireVarsIn_not M (hPs q hq)))
 
+/-- `WireVarsIn Q` is closed under `wirePowMod`. -/
 theorem wireVarsIn_powMod {Q : Nat → Prop} (M : Nat) (P : List WireTerm) (h : WireVarsIn Q P) :
     ∀ k : Nat, WireVarsIn Q (wirePowMod M P k)
   | 0 => (wireConst_wf (1 % M)).2.2 Q
   | k + 1 => wireVarsIn_mod M (wireVarsIn_mul h (wireVarsIn_powMod M P h k))
 
+/-- `WireVarsIn Q` is closed under `wireEvalUnivar`. -/
 theorem wireVarsIn_evalUnivar {Q : Nat → Prop} (M : Nat) (coeffs : List Nat)
     (P : List WireTerm) (h : WireVarsIn Q P) : WireVarsIn Q (wireEvalUnivar M coeffs P) := by
   induction coeffs with
@@ -3885,6 +4186,7 @@ theorem wireVarsIn_evalUnivar {Q : Nat → Prop} (M : Nat) (coeffs : List Nat)
       simp only [wireEvalUnivar, List.foldr_cons] at ih ⊢
       exact wireVarsIn_mod M (wireVarsIn_add ((wireConst_wf c).2.2 Q) (wireVarsIn_mul h ih))
 
+/-- `WireVarsIn Q` is preserved on every entry of `wireElemSymDP`. -/
 theorem wireVarsIn_elemSymDP {Q : Nat → Prop} (M K : Nat) :
     ∀ (inputs : List (List WireTerm)), (∀ u ∈ inputs, WireVarsIn Q u) →
       ∀ j : Nat, WireVarsIn Q ((wireElemSymDP M K inputs).getD j [])
@@ -3923,6 +4225,7 @@ theorem wireVarsIn_elemSymDP {Q : Nat → Prop} (M K : Nat) :
             rw [list_getD_eq_default_of_le _ [] (j' + 1) hge]
             intro t ht; cases ht
 
+/-- `WireVarsIn Q` is preserved by `wireModPrimePowerAmp`. -/
 theorem wireVarsIn_modPrimePowerAmp {Q : Nat → Prop} (p e K t_amp : Nat)
     (inputs : List (List WireTerm)) (hinputs : ∀ u ∈ inputs, WireVarsIn Q u) :
     WireVarsIn Q (wireModPrimePowerAmp p e K t_amp inputs) := by
@@ -3934,6 +4237,7 @@ theorem wireVarsIn_modPrimePowerAmp {Q : Nat → Prop} (p e K t_amp : Nat)
   rcases hP with ⟨t, _, rfl⟩
   exact wireVarsIn_not p (wireVarsIn_powMod p _ (wireVarsIn_elemSymDP p (p ^ (e - 1)) inputs hinputs _) _)
 
+/-- Support transport under `wireSubst`: if `sub` maps `Q₁`-wires into `Q₂`-polynomials, then `wireSubst M sub P` has support in `Q₂`. -/
 theorem wireVarsIn_subst {Q₁ Q₂ : Nat → Prop} (M : Nat) (sub : Nat → List WireTerm)
     (hsub : ∀ v : Nat, Q₁ v → WireVarsIn Q₂ (sub v))
     {P : List WireTerm} (hP : WireVarsIn Q₁ P) : WireVarsIn Q₂ (wireSubst M sub P) := by
@@ -3952,15 +4256,18 @@ theorem wireVarsIn_subst {Q₁ Q₂ : Nat → Prop} (M : Nat) (sub : Nat → Lis
 
 /-! ### Part 2D-3: Wire-to-`SymTerm`, Layer Peeling (`peelLayer`) & Composite `acc0_to_symPlus_sound` -/
 
+/-- `lookup` into `xs ++ ys` at index `i < xs.length` reads from `xs`. -/
 theorem lookup_append_left (xs ys : List Bool) {i : Nat} (hi : i < xs.length) :
     lookup (xs ++ ys) i = lookup xs i := by
   simp only [lookup, List.getElem?_append_left hi]
 
+/-- `lookup` into `xs ++ ys` at index `xs.length + j` reads `ys` at `j`. -/
 theorem lookup_append_right (xs ys : List Bool) (j : Nat) :
     lookup (xs ++ ys) (xs.length + j) = lookup ys j := by
   simp only [lookup, List.getElem?_append_right (Nat.le_add_right xs.length j),
     Nat.add_sub_cancel_left]
 
+/-- Indexing `(List.range N).map g` with `getD` at `i < N` returns `g i`. -/
 theorem list_range_map_getD {α : Type} (N : Nat) (g : Nat → α) (d : α) {i : Nat} (hi : i < N) :
     ((List.range N).map g).getD i d = g i := by
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi,
@@ -3973,6 +4280,7 @@ private theorem monomialMask_zero_local : ∀ (n mask : Nat), monomialMask n 0 m
       simp only [monomialMask, decide_eq_false hge, Bool.not_false, Bool.true_or, Bool.true_and,
         Nat.zero_mod, monomialMask_zero_local n]
 
+/-- Single-variable bitmask `varMask n i` activates on `mask` iff bit `i` of `maskToWord n mask` is `true`. -/
 theorem monomialMask_varMask {n i mask : Nat} (hi : i < n) (hmask : mask < 2 ^ n) :
     monomialMask n (varMask n i) mask = lookup (maskToWord n mask) i := by
   have hrep := representsMod_input n 2 i mask hmask
@@ -3986,14 +4294,17 @@ theorem monomialMask_varMask {n i mask : Nat} (hi : i < n) (hmask : mask < 2 ^ n
     simp only [hl, hr, Bool.false_eq_true, ↓reduceIte] at hrep ⊢ <;>
     first | rfl | exact absurd hrep Nat.one_ne_zero | exact absurd hrep Nat.zero_ne_one
 
+/-- Collapse a list of input wire indices `< n` into their union bitmask via `maskUnion`. -/
 def wireVarsMask (n : Nat) : List Nat → Nat
   | [] => 0
   | v :: vs => maskUnion n (varMask n v) (wireVarsMask n vs)
 
+/-- Every mask produced by `wireVarsMask n vs` is strictly less than `2 ^ n`. -/
 theorem wireVarsMask_lt {n : Nat} : ∀ vs : List Nat, wireVarsMask n vs < 2 ^ n
   | [] => by simp only [wireVarsMask]; have := @Nat.one_le_two_pow n; omega
   | v :: vs => maskUnion_lt n (varMask n v) (wireVarsMask n vs)
 
+/-- Popcount of `wireVarsMask n vs` is at most `vs.length` (when all indices are `< n`). -/
 theorem popcount_wireVarsMask_le {n : Nat} :
     ∀ vs : List Nat, (∀ v ∈ vs, v < n) → popcount n (wireVarsMask n vs) ≤ vs.length
   | [], _ => by simp only [wireVarsMask, popcount_zero, List.length_nil, le_rfl]
@@ -4004,6 +4315,7 @@ theorem popcount_wireVarsMask_le {n : Nat} :
       simp only [wireVarsMask, List.length_cons, Nat.add_comm vs.length 1]
       exact le_trans hpc (Nat.add_le_add (le_of_eq hv1) ih)
 
+/-- Monomial activation of `wireVarsMask n vs` matches `vs.all (lookup (maskToWord n mask))`. -/
 theorem monomialMask_wireVarsMask {n mask : Nat} (hmask : mask < 2 ^ n) :
     ∀ vs : List Nat, (∀ v ∈ vs, v < n) →
       monomialMask n (wireVarsMask n vs) mask = vs.all (lookup (maskToWord n mask))
@@ -4013,9 +4325,11 @@ theorem monomialMask_wireVarsMask {n mask : Nat} (hmask : mask < 2 ^ n) :
       simp only [wireVarsMask, List.all_cons]
       rw [monomialMask_maskUnion, monomialMask_varMask (hv v List.mem_cons_self) hmask, ih]
 
+/-- Convert a wire polynomial over primary inputs `< n` into a `SymTerm` list via `wireVarsMask`. -/
 def wireToSymTerms (n : Nat) (P : List WireTerm) : List SymTerm :=
   P.map (fun t => { weight := t.weight, mask := wireVarsMask n t.vars })
 
+/-- `wireToSymTerms` preserves degree, weight, and term-count bounds when all wires are `< n`. -/
 theorem wireToSymTerms_wf {n D W : Nat} {P : List WireTerm}
     (hWF : WirePolyWF D W P) (hVars : WireVarsIn (· < n) P) :
     (∀ u ∈ wireToSymTerms n P, u.mask < 2 ^ n ∧ popcount n u.mask ≤ D ∧ u.weight ≤ W) ∧
@@ -4028,6 +4342,7 @@ theorem wireToSymTerms_wf {n D W : Nat} {P : List WireTerm}
   have htv := hVars t ht
   exact ⟨wireVarsMask_lt t.vars, le_trans (popcount_wireVarsMask_le t.vars htv) htw.1, htw.2⟩
 
+/-- Semantic equivalence of `wireToSymTerms`: `evalTermSumMask` matches `wirePolyEval` on `maskToWord n mask`. -/
 theorem evalTermSumMask_wireToSymTerms {n : Nat} {P : List WireTerm}
     (hVars : WireVarsIn (· < n) P) {mask : Nat} (hmask : mask < 2 ^ n) :
     evalTermSumMask n (wireToSymTerms n P) mask = wirePolyEval (maskToWord n mask) P := by
@@ -4040,9 +4355,11 @@ theorem evalTermSumMask_wireToSymTerms {n : Nat} {P : List WireTerm}
       simp only [List.map_cons, evalTermSumMask_cons, wirePolyEval_cons,
         ihts, wireTermEval, monomialMask_wireVarsMask hmask t.vars ht]
 
+/-- Drop any `WireTerm` containing an out-of-range wire index `≥ n` (which always evaluates to `false` on `n`-bit inputs). -/
 def wireFilterInputs (n : Nat) (P : List WireTerm) : List WireTerm :=
   P.filter (fun t => t.vars.all (fun v => decide (v < n)))
 
+/-- `wireFilterInputs` preserves `WirePolyWF`, does not increase length, and establishes `WireVarsIn (· < n)`. -/
 theorem wireFilterInputs_wf {n D W : Nat} {P : List WireTerm} (h : WirePolyWF D W P) :
     WirePolyWF D W (wireFilterInputs n P) ∧
       (wireFilterInputs n P).length ≤ P.length ∧
@@ -4053,6 +4370,7 @@ theorem wireFilterInputs_wf {n D W : Nat} {P : List WireTerm} (h : WirePolyWF D 
   simp only [List.all_eq_true, decide_eq_true_eq] at hf
   exact hf v hv
 
+/-- `wireFilterInputs n P` has the same evaluation as `P` on every `n`-bit word `x`. -/
 theorem wireFilterInputs_eval {n : Nat} {x : List Bool} (hx : x.length = n)
     (P : List WireTerm) : wirePolyEval x (wireFilterInputs n P) = wirePolyEval x P := by
   induction P with
@@ -4078,9 +4396,12 @@ theorem wireFilterInputs_eval {n : Nat} {x : List Bool} (hx : x.length = n)
         simp only [List.filter_cons, hall, Bool.false_eq_true, ↓reduceIte,
           wirePolyEval_cons, wireTermEval, hnot, Nat.zero_add, ih]
 
+/-- Shift wire indices `≥ n` down by `shift`, removing the `shift`-wide temporary prime-power
+auxiliary block once all auxiliary `MOD_{p^e}` variables have been eliminated. -/
 def wireShiftDown (n shift : Nat) (P : List WireTerm) : List WireTerm :=
   P.map (fun t => { weight := t.weight, vars := t.vars.map (fun v => if v < n then v else v - shift) })
 
+/-- `wireShiftDown` preserves `WirePolyWF` and exact term count. -/
 theorem wireShiftDown_wf {n shift D W : Nat} {P : List WireTerm} (h : WirePolyWF D W P) :
     WirePolyWF D W (wireShiftDown n shift P) ∧ (wireShiftDown n shift P).length = P.length := by
   refine ⟨fun t ht => ?_, List.length_map _⟩
@@ -4088,6 +4409,8 @@ theorem wireShiftDown_wf {n shift D W : Nat} {P : List WireTerm} (h : WirePolyWF
   rcases ht with ⟨a, ha, rfl⟩
   exact ⟨(List.length_map _).symm ▸ (h a ha).1, (h a ha).2⟩
 
+/-- Semantic equivalence of `wireShiftDown`: when `P` references no wires in `[n, n + shift)`,
+evaluating `wireShiftDown n shift P` on `x ++ prev` matches evaluating `P` on `x ++ mb ++ prev`. -/
 theorem wireShiftDown_eval {n shift : Nat} {x mb prev : List Bool}
     (hx : x.length = n) (hmb : mb.length = shift) {P : List WireTerm}
     (hVars : WireVarsIn (fun v => v < n ∨ n + shift ≤ v) P) :
@@ -4131,6 +4454,9 @@ structure PeelPoly where
   P : List WireTerm
   gate : Nat → Bool
 
+/-- Phase-A substitution polynomial for one gate at index `j` of a layer: replaces Boolean gates
+directly by polynomials over `prev` wires (`n + shift + s`) and replaces each `MOD_m` gate by
+an `F`-way OR over its `F` prime-power auxiliary bits (`n + j * F + r`). -/
 def peelBoolOrModOp (n shift M_A F j : Nat) : LayeredACC0Op → List WireTerm
   | .const b => wireConst (if b then 1 else 0)
   | .input idx => if idx < n then wireVar idx else []
@@ -4140,6 +4466,9 @@ def peelBoolOrModOp (n shift M_A F j : Nat) : LayeredACC0Op → List WireTerm
   | .orGate srcs => wireOrList M_A (srcs.map (fun s => wireVar (n + shift + s)))
   | .modGate _ => wireOrList M_A ((List.range F).map (fun r => wireVar (n + j * F + r)))
 
+/-- Phase A of top-down layer peeling: chooses modulus `M_A = wirePolyWeightSum st.P + 2` (larger
+than any evaluation of `st.P`), substitutes every current-layer wire via `peelBoolOrModOp`,
+and composes the top symmetric gate with `(· % M_A)`. -/
 def peelLayerStepA (n F : Nat) (ops : List LayeredACC0Op) (st : PeelPoly) : PeelPoly :=
   let M_A := wirePolyWeightSum st.P + 2
   let shift := ops.length * F
@@ -4151,6 +4480,9 @@ def peelLayerStepA (n F : Nat) (ops : List LayeredACC0Op) (st : PeelPoly) : Peel
   { P := wireSubst M_A subA st.P
     gate := fun u => st.gate (u % M_A) }
 
+/-- One prime-power elimination step (index `r`) in Phase B of layer peeling: replaces every
+auxiliary bit for the `r`-th prime-power factor `(p, e)` by its modulus-amplified polynomial
+modulo `p ^ K` (with `p ^ K > wirePolyWeightSum st.P`) and absorbs `(· % p ^ K)` into `st.gate`. -/
 def peelModFactorStep (n shift F : Nat) (ops : List LayeredACC0Op)
     (fs : List (Nat × Nat)) (r : Nat) (st : PeelPoly) : PeelPoly :=
   let pe := fs.getD r (2, 1)
@@ -4168,11 +4500,15 @@ def peelModFactorStep (n shift F : Nat) (ops : List LayeredACC0Op)
   { P := wireSubst M_r sub_r st.P
     gate := fun u => st.gate (u % M_r) }
 
+/-- Sequentially eliminate a list `rs` of prime-power factor indices via `peelModFactorStep`. -/
 def peelModFactors (n shift F : Nat) (ops : List LayeredACC0Op)
     (fs : List (Nat × Nat)) : List Nat → PeelPoly → PeelPoly
   | [], st => st
   | r :: rs, st => peelModFactors n shift F ops fs rs (peelModFactorStep n shift F ops fs r st)
 
+/-- Complete Beigel–Tarui top-down peeling of one `LayeredACC0Op` layer: runs Phase A (Boolean
+gates and `MOD_m → OR` of prime-power bits), Phase B (eliminates each prime-power factor in
+turn), and `wireShiftDown` to discard the now-unused auxiliary wire block. -/
 def peelLayer (n m : Nat) (ops : List LayeredACC0Op) (st : PeelPoly) : PeelPoly :=
   let fs := primePowerFactors m
   let F := fs.length
@@ -4182,16 +4518,20 @@ def peelLayer (n m : Nat) (ops : List LayeredACC0Op) (st : PeelPoly) : PeelPoly 
   { P := wireShiftDown n shift stB.P
     gate := stB.gate }
 
+/-- Peel a sequence of circuit layers in list order (top-down when fed `layers.reverse`). -/
 def peelLayers (n m : Nat) : List (List LayeredACC0Op) → PeelPoly → PeelPoly
   | [], st => st
   | ops :: rest, st => peelLayers n m rest (peelLayer n m ops st)
 
+/-- Compositionality of `peelLayers` over concatenated layer lists. -/
 theorem peelLayers_append (n m : Nat) (as bs : List (List LayeredACC0Op)) (st : PeelPoly) :
     peelLayers n m (as ++ bs) st = peelLayers n m bs (peelLayers n m as st) := by
   induction as generalizing st with
   | nil => rfl
   | cons a as ih => simp only [List.cons_append, peelLayers, ih]
 
+/-- Auxiliary Boolean vector of length `ops.length * fs.length` holding the prime-power
+`MOD_{p^e}` bit for each gate `j` and prime-power factor `r` of `m`. -/
 def layerModBits (prev : List Bool) (ops : List LayeredACC0Op) (fs : List (Nat × Nat)) : List Bool :=
   let F := fs.length
   (List.range (ops.length * F)).map (fun q =>
@@ -4199,10 +4539,12 @@ def layerModBits (prev : List Bool) (ops : List LayeredACC0Op) (fs : List (Nat �
     | .modGate srcs, (p, e) => decide ((srcs.filter (lookup prev)).length % p ^ e ≠ 0)
     | _, _ => false)
 
+/-- `layerModBits prev ops fs` has length `ops.length * fs.length`. -/
 theorem layerModBits_length (prev : List Bool) (ops : List LayeredACC0Op) (fs : List (Nat × Nat)) :
     (layerModBits prev ops fs).length = ops.length * fs.length := by
   dsimp only [layerModBits]; rw [List.length_map, List.length_range]
 
+/-- Indexed characterization of `layerModBits` at flattened position `j * fs.length + r`. -/
 theorem layerModBits_getD (prev : List Bool) (ops : List LayeredACC0Op) (fs : List (Nat × Nat))
     {j r : Nat} (hj : j < ops.length) (hr : r < fs.length) :
     (layerModBits prev ops fs).getD (j * fs.length + r) false =
@@ -4222,6 +4564,8 @@ theorem layerModBits_getD (prev : List Bool) (ops : List LayeredACC0Op) (fs : Li
   dsimp only [layerModBits]
   rw [list_range_map_getD _ _ false hlt, hdiv, hmod]
 
+/-- Quantitative bounds on each entry `(p, e) ∈ primePowerFactors m` (for `m ≥ 1`):
+`p` is prime, `1 ≤ e ≤ floorLog2 m`, and `p ^ e ≤ m`. -/
 theorem mem_primePowerFactors_pow_le {m p e : Nat} (hm : 1 ≤ m)
     (hmem : (p, e) ∈ primePowerFactors m) :
     IsPrimeNat p ∧ 1 ≤ e ∧ p ^ e ≤ m ∧ e ≤ floorLog2 m := by
@@ -4262,6 +4606,7 @@ theorem mem_primePowerFactors_pow_le {m p e : Nat} (hm : 1 ≤ m)
     exact floorLog2_mono h2pow
   exact ⟨hpe.1, hpe.2, hpow_le, he_le⟩
 
+/-- `ceilLog2 x ≥ 1` whenever `x ≥ 2`. -/
 theorem ceilLog2_pos_of_two_le {x : Nat} (hx : 2 ≤ x) : 1 ≤ ceilLog2 x := by
   simp only [ceilLog2, show ¬ (x ≤ 1) by omega, ↓reduceIte]
   omega
@@ -4279,6 +4624,8 @@ private theorem wireVar_map_wf (k : Nat) (srcs : List Nat) :
   rcases hu with ⟨s, _, rfl⟩
   exact ⟨(wireVar_wf _).1, le_of_eq (wireVar_wf _).2⟩
 
+/-- Soundness of Phase A (`peelLayerStepA`): evaluating `stA` on `x ++ layerModBits ++ prev`
+agrees with evaluating `st` on `x ++ nextLayerOutputs`. -/
 theorem peelLayerStepA_eval {n m : Nat} (hm : 1 ≤ m) {x prev : List Bool} (hx : x.length = n)
     (ops : List LayeredACC0Op) (st : PeelPoly) :
     let fs := primePowerFactors m
@@ -4447,6 +4794,8 @@ theorem peelLayerStepA_eval {n m : Nat} (hm : 1 ≤ m) {x prev : List Bool} (hx 
   dsimp only [stA, peelLayerStepA]
   rw [hev_subst, Nat.mod_eq_of_lt hlt_eval]
 
+/-- Soundness of one Phase-B step (`peelModFactorStep`): eliminating factor `r` preserves
+`st.gate (wirePolyEval valsA st.P)` identically because `M_r = p ^ K` exceeds `wirePolyWeightSum st.P`. -/
 theorem peelModFactorStep_eval {n m r : Nat} (hm : 1 ≤ m) {x prev : List Bool}
     (hx : x.length = n) (ops : List LayeredACC0Op) (hr : r < (primePowerFactors m).length)
     (st : PeelPoly) :
@@ -4558,6 +4907,7 @@ theorem peelModFactorStep_eval {n m r : Nat} (hm : 1 ≤ m) {x prev : List Bool}
   dsimp only [st', peelModFactorStep]
   rw [hev_subst, Nat.mod_eq_of_lt hlt_eval]
 
+/-- Single-variable support lemma: `wireVar v` satisfies `WireVarsIn Q` whenever `Q v` holds. -/
 theorem wireVarsIn_var {Q : Nat → Prop} {v : Nat} (hv : Q v) : WireVarsIn Q (wireVar v) :=
   fun _ ht u hu => by
     simp only [wireVar, List.mem_singleton] at ht
@@ -4566,6 +4916,7 @@ theorem wireVarsIn_var {Q : Nat → Prop} {v : Nat} (hv : Q v) : WireVarsIn Q (w
     subst hu
     exact hv
 
+/-- Support elimination invariant: `peelModFactorStep` removes residue `r` from the auxiliary wire support. -/
 theorem peelModFactorStep_varsIn {n shift F : Nat} (ops : List LayeredACC0Op)
     (fs : List (Nat × Nat)) (r : Nat) (rs : List Nat) {st : PeelPoly}
     (hVars : WireVarsIn (fun v => v < n ∨ n + shift ≤ v ∨ (v - n) % F ∈ r :: rs) st.P) :
@@ -4601,6 +4952,8 @@ theorem peelModFactorStep_varsIn {n shift F : Nat} (ops : List LayeredACC0Op)
         · exact hmem
       exact wireVarsIn_var (Or.inr (Or.inr hrem_rs))
 
+/-- Combined soundness and support-elimination theorem for `peelModFactors`: preserves evaluation
+on `valsA` and eliminates all auxiliary wires whose factor index lies in `rs`. -/
 theorem peelModFactors_eval_varsIn {n m : Nat} (hm : 1 ≤ m) {x prev : List Bool}
     (hx : x.length = n) (ops : List LayeredACC0Op) :
     ∀ (rs : List Nat) (st : PeelPoly),
@@ -4628,6 +4981,8 @@ theorem peelModFactors_eval_varsIn {n m : Nat} (hm : 1 ≤ m) {x prev : List Boo
       dsimp only [peelModFactors]
       exact ⟨by rw [ih.1, hev1], ih.2⟩
 
+/-- Full single-layer peeling soundness (`peelLayer_eval`): evaluating `peelLayer n m ops st`
+on `x ++ prev` matches evaluating `st` on `x ++ ops.map (eval m x prev)`. -/
 theorem peelLayer_eval {n m : Nat} (hm : 1 ≤ m) {x prev : List Bool} (hx : x.length = n)
     (ops : List LayeredACC0Op) (st : PeelPoly) :
     let st' := peelLayer n m ops st
@@ -4656,6 +5011,8 @@ theorem peelLayer_eval {n m : Nat} (hm : 1 ≤ m) {x prev : List Bool} (hx : x.l
   dsimp only [peelLayer]
   rw [hevC, hB.1, hevA]
 
+/-- Multi-layer peeling soundness: peeling `layers.reverse` top-down yields a `PeelPoly` whose
+evaluation on `x ++ init` equals `st` evaluated on `x ++ evalLayeredACC0Layers m x layers init`. -/
 theorem peelLayers_reverse_eval {n m : Nat} (hm : 1 ≤ m) {x : List Bool} (hx : x.length = n) :
     ∀ (layers : List (List LayeredACC0Op)) (init : List Bool) (st : PeelPoly),
       (peelLayers n m layers.reverse st).gate
@@ -4671,17 +5028,20 @@ theorem peelLayers_reverse_eval {n m : Nat} (hm : 1 ≤ m) {x : List Bool} (hx :
 
 /-! #### Explicit Computable Bounds for Composite `ACC^0[m]` Peeling -/
 
+/-- Triple of explicit computable upper bounds `(deg, wt, len)` tracked through composite layer peeling. -/
 structure PeelBound where
   deg : Nat
   wt : Nat
   len : Nat
 
+/-- Computable `PeelBound` update for Phase A (`peelLayerStepA`) given Boolean fan-in `b` and `F` prime-power factors. -/
 def peelStepABound (b F : Nat) (B : PeelBound) : PeelBound :=
   let bEff := max 1 (max b F)
   { deg := B.deg * bEff
     wt := B.len * B.wt + 1
     len := B.len * (3 ^ bEff + 2) ^ B.deg }
 
+/-- Computable `PeelBound` update for one Phase-B prime-power factor step (`peelModFactorStep`). -/
 def peelModFactorBound (m eMax S : Nat) (B : PeelBound) : PeelBound :=
   let K := ceilLog2 (B.len * B.wt + 2)
   let t_amp := ceilLog2 K
@@ -4691,14 +5051,17 @@ def peelModFactorBound (m eMax S : Nat) (B : PeelBound) : PeelBound :=
     wt := m ^ K - 1
     len := B.len * (L_s + 1) ^ B.deg }
 
+/-- Computable `PeelBound` update for one complete `peelLayer` call (Phase A followed by `F` Phase-B steps). -/
 def peelLayerBound (m b S : Nat) (B : PeelBound) : PeelBound :=
   let F := (primePowerFactors m).length
   let B_A := peelStepABound b F B
   (List.range F).foldl (fun acc _ => peelModFactorBound m (floorLog2 m) S acc) B_A
 
+/-- Total computable `PeelBound` after peeling all `d + 1` layers of an `ACC^0[m]` circuit from initial bound `(1, 1, 1)`. -/
 def acc0CompositeBound (m b S : Nat) (d : Nat) : PeelBound :=
   Nat.repeat (peelLayerBound m b S) (d + 1) { deg := 1, wt := 1, len := 1 }
 
+/-- Soundness of `peelStepABound`: `peelLayerStepA` satisfies the degree, weight, and length bounds in `peelStepABound`. -/
 theorem peelStepABound_wf {n b F : Nat} (ops : List LayeredACC0Op)
     (hops : ∀ op ∈ ops, layeredBoolFanIn op ≤ b)
     {B : PeelBound} {st : PeelPoly}
@@ -4798,6 +5161,7 @@ theorem peelStepABound_wf {n b F : Nat} (ops : List LayeredACC0Op)
   refine ⟨wirePolyWF_mono le_rfl hMA_le hs.1, ?_⟩
   exact le_trans hs.2 (Nat.mul_le_mul_right _ hlen)
 
+/-- Soundness of `peelModFactorBound`: `peelModFactorStep` satisfies the bounds in `peelModFactorBound`. -/
 theorem peelModFactorBound_wf {n m r S : Nat} (hm : 1 ≤ m)
     (ops : List LayeredACC0Op) (hops : ∀ op ∈ ops, layeredModFanIn op ≤ S)
     (hr : r < (primePowerFactors m).length)
@@ -4905,6 +5269,7 @@ theorem peelModFactorBound_wf {n m r S : Nat} (hm : 1 ≤ m)
   exact ⟨wirePolyWF_mono le_rfl (Nat.sub_le_sub_right hMr_le 1) hs.1,
     le_trans hs.2 (Nat.mul_le_mul_right _ hlen)⟩
 
+/-- Soundness of `peelLayerBound`: one full `peelLayer` satisfies the bounds in `peelLayerBound`. -/
 theorem peelLayerBound_wf {n m b S : Nat} (hm : 1 ≤ m) (ops : List LayeredACC0Op)
     (hops : ∀ op ∈ ops, layeredBoolFanIn op ≤ b ∧ layeredModFanIn op ≤ S)
     {B : PeelBound} {st : PeelPoly}
@@ -4961,11 +5326,14 @@ def compileACC0Composite (m : Nat) (C : ACC0Circuit m) : SymPlusCircuit C.varCou
       simp only [List.mem_filter, decide_eq_true_eq] at hu
       exact hu.2 }
 
-/-- **Node `E10a` (Beigel-Tarui / Toda Multi-Layer `ACC^0[m]` → `SYM⁺` Compilation Soundness)**:
-For every modulus `m ≥ 1` (prime-power or composite) and every multi-layer `ACC0Circuit m`,
-`compileACC0Composite m C` produces a `SymPlusCircuit C.varCount` computing `C.eval` identically
-on all inputs `maskToWord C.varCount mask` (`mask < 2 ^ C.varCount`), with explicit computable bounds
-on degree, weight, and term count in terms of `(m, acc0MaxBoolFanIn, acc0MaxModFanIn, acc0Depth)`. -/
+/-- Soundness and explicit bounds for Beigel–Tarui / Toda top-down compilation of multi-layer
+`ACC^0[m]` circuits (`m ≥ 1`, prime-power or composite) into `SymPlusCircuit`.
+
+For every `ACC0Circuit m` of depth `d`, maximum `AND`/`OR` fan-in `b`, and maximum `MOD_m`
+fan-in `S`, `compileACC0Composite m C` returns a `SymPlusCircuit C.varCount` whose evaluation
+matches `C.eval (maskToWord C.varCount mask)` for all `mask < 2 ^ C.varCount`, with degree,
+weight, and term count bounded by `acc0CompositeBound m b S d`. Note that the top symmetric
+gate is built compositionally during layer peeling rather than fixed to a single prime power. -/
 theorem acc0_to_symPlus_sound {m : Nat} (hm : 1 ≤ m) (C : ACC0Circuit m) :
     let b := acc0MaxBoolFanIn C.gates
     let S := acc0MaxModFanIn C.gates
@@ -5058,10 +5426,11 @@ theorem acc0_to_symPlus_sound {m : Nat} (hm : 1 ≤ m) (C : ACC0Circuit m) :
     rw [hpeel, hev_top]
     exact acc0ToLayered_eval C x
 
-/-! ## Section 3 (`E10a` Part 2): Full Williams `NEXP ⊄ ACC^0[p^e]` Pipeline & `O(1)`-Advice Extension -/
+/-! ## Section 3: Full Williams `NEXP` Lower-Bound Pipeline for Multi-Layer `ACC^0[p^e]` & Advice Extension -/
 
 /-! ### 3.1 Constructive Polylogarithmic-vs-Exponential Domination (`[propext, Quot.sound]`) -/
 
+/-- Elementary strict inequality `k < 2 ^ k` for all `k : Nat`. -/
 theorem lt_two_pow_nat : ∀ k : Nat, k < 2 ^ k
   | 0 => Nat.zero_lt_one
   | k + 1 => by
@@ -5069,6 +5438,7 @@ theorem lt_two_pow_nat : ∀ k : Nat, k < 2 ^ k
       rw [Nat.pow_succ]
       omega
 
+/-- Base quadratic-vs-exponential domination `(r + 2)^2 ≤ 2 ^ r` for all `r ≥ 10`. -/
 theorem sq_add_two_le_two_pow : ∀ r : Nat, 10 ≤ r → (r + 2) * (r + 2) ≤ 2 ^ r := by
   intro r hr
   induction r, hr using Nat.le_induction with
@@ -5084,6 +5454,7 @@ theorem sq_add_two_le_two_pow : ∀ r : Nat, 10 ≤ r → (r + 2) * (r + 2) ≤ 
       rw [hstep, Nat.pow_succ, Nat.mul_two]
       exact Nat.add_le_add ih (le_trans h5 ih)
 
+/-- Constructive polynomial-vs-exponential domination: `C * (m + 2) ^ E < 2 ^ m` for all sufficiently large `m`. -/
 theorem poly_lt_two_pow (C E : Nat) :
     ∃ m₀ : Nat, ∀ m ≥ m₀, C * (m + 2) ^ E < 2 ^ m := by
   if hE : E = 0 then
@@ -5138,6 +5509,7 @@ theorem poly_lt_two_pow (C E : Nat) :
       exact Nat.pow_le_pow_right Nat.zero_lt_two (by clear * -; omega)
     exact lt_of_lt_of_le hmul_lt hsum_le
 
+/-- Constructive polylogarithmic-vs-linear domination: `C * (floorLog2 (n + 2) + 2) ^ E ≤ n / d_div` for large `n`. -/
 theorem polylog_lt_div (C E d_div : Nat) (hd : 1 ≤ d_div) :
     ∃ n₀ : Nat, ∀ n ≥ n₀, C * (floorLog2 (n + 2) + 2) ^ E ≤ n / d_div := by
   rcases poly_lt_two_pow (4 * d_div * (C + 1)) E with ⟨m₀, hm₀⟩
@@ -5171,6 +5543,9 @@ theorem polylog_lt_div (C E d_div : Nat) (hd : 1 ≤ d_div) :
     clear * - hcalc hle2; omega
   exact (Nat.le_div_iff_mul_le hd).mpr (by rw [Nat.mul_comm]; exact hmul_le)
 
+/-- Constructive quasipolynomial-vs-exponential domination:
+`C_poly * (n + 2)^K_poly * 2^(A * (floorLog2 (n + 2) + 2)^E) < 2^(n / 2)` for all large `n`,
+used to show that compiled `ACC^0[p^e]` `SYM⁺` batch SAT beats brute force `2 ^ n`. -/
 theorem pow_polylog_lt_two_pow_half (C_poly K_poly A E : Nat) :
     ∃ n₀ : Nat, ∀ n ≥ n₀,
       C_poly * (n + 2) ^ K_poly * 2 ^ (A * (floorLog2 (n + 2) + 2) ^ E) < 2 ^ (n / 2) := by
@@ -5218,6 +5593,7 @@ theorem pow_polylog_lt_two_pow_half (C_poly K_poly A E : Nat) :
 
 /-! ### 3.2 `acc0LenBound` Quasipolynomial Upper Bound & `AdmitsSymPlusBatchSAT` Closure -/
 
+/-- Single-depth-step closed-form power upper bound on `acc0LenStep`. -/
 theorem acc0LenStep_pow_le {S b m e t_amp L : Nat} (_hm : 1 ≤ m) (_he : 1 ≤ e) (hb : 1 ≤ b) (hL : 1 ≤ L) :
     acc0LenStep S b m e t_amp L ≤
       ((S + 4) * L) ^ (((m + 1) * e + 1) * (3 ^ t_amp + 1) + b + 2) := by
@@ -5279,6 +5655,7 @@ theorem acc0LenStep_pow_le {S b m e t_amp L : Nat} (_hm : 1 ≤ m) (_he : 1 ≤ 
   rw [show ((m + 1) * e + 1) * (3 ^ t_amp + 1) + b + 2 = E + 1 from rfl, Nat.pow_succ']
   exact le_trans hsum (Nat.mul_le_mul_right _ hM2)
 
+/-- Depth-`d` closed-form quasipolynomial upper bound on `acc0LenBound`: `≤ (S + 4) ^ ((2 * Q) ^ d)`. -/
 theorem acc0LenBound_pow_le (S b m e t_amp d : Nat) (hm : 1 ≤ m) (he : 1 ≤ e) (hb : 1 ≤ b) :
     let Q := ((m + 1) * e + 1) * (3 ^ t_amp + 1) + b + 2
     acc0LenBound S b m e t_amp d ≤ (S + 4) ^ ((2 * Q) ^ d) := by
@@ -5306,6 +5683,7 @@ theorem acc0LenBound_pow_le (S b m e t_amp d : Nat) (hm : 1 ≤ m) (he : 1 ≤ e
           _ = (2 * Q) ^ (d' + 1) := (Nat.pow_succ _ _).symm
       exact le_trans hstep (le_trans h1 (Nat.pow_le_pow_right (by omega) hexp))
 
+/-- Elementary base-change bound `3 ^ ceilLog2 K ≤ 4 * K ^ 2` for `K ≥ 1`, bounding Toda amplification degree. -/
 theorem three_pow_ceilLog2_le (K : Nat) (hK : 1 ≤ K) : 3 ^ ceilLog2 K ≤ 4 * K ^ 2 := by
   have h4 : 3 ^ ceilLog2 K ≤ 4 ^ ceilLog2 K := Nat.pow_le_pow_left (Nat.le_succ 3) _
   have h2pow : 4 ^ ceilLog2 K = (2 ^ ceilLog2 K) ^ 2 := by
@@ -5348,22 +5726,29 @@ structure MultiLayerACC0SimSpec (p e : Nat) (D_bound S_acc : Nat → Nat) (d_cap
     D.WellFormed → D.varCount = n → (OracleCircuit.encode D).length ≤ D_bound n →
     ∀ x : OracleCircuit.Word, x.length = n → (accOf n D).eval x = evalPure D x
 
+/-- Transport a `SymPlusCircuit` across a propositional equality `n₁ = n₂` of input widths. -/
 def castSymPlusCircuit {n₁ n₂ : Nat} (h : n₁ = n₂) (C : SymPlusCircuit n₁) : SymPlusCircuit n₂ :=
   h ▸ C
 
+/-- `castSymPlusCircuit` preserves the number of monomial terms. -/
 theorem castSymPlusCircuit_terms_len {n₁ n₂ : Nat} (h : n₁ = n₂) (C : SymPlusCircuit n₁) :
     (castSymPlusCircuit h C).terms.length = C.terms.length := by
   cases h; rfl
 
+/-- `castSymPlusCircuit` preserves `evalPolyMask`. -/
 theorem castSymPlusCircuit_evalPolyMask {n₁ n₂ : Nat} (h : n₁ = n₂) (C : SymPlusCircuit n₁)
     (x : Nat) : (castSymPlusCircuit h C).evalPolyMask x = C.evalPolyMask x := by
   cases h; rfl
 
-/-- **Node `E10a` (Full `ACC^0[p^e] → SYM⁺ → AdmitsSymPlusBatchSAT → FasterThanBruteForceSAT → NEXP ⊄ ACC^0[p^e]` Pipeline)**:
-Under the Easy Witness (`HasEasyWitnesses V S`) and defect-circuit (`DefectCircuitSpec V D_bound`) hypotheses
-for polynomial/quasipolynomial-bounded `S`, `D_bound`, and a multi-layer `ACC^0[p^e]` simulation of bounded depth
-`d_cap`, `AND`/`OR` fan-in `b_cap`, and polynomial `MOD_{p^e}` fan-in `S_acc`, wiring `acc0_primePower_representsMod_sound`
-into `WilliamsACC0Bridge.williams_symPlus_implies_nexp_lower_bound` yields `False`. -/
+/-- Full multi-layer `ACC^0[p^e]` Williams contradiction pipeline:
+`MultiLayerACC0SimSpec → SymPlusCircuit → AdmitsSymPlusBatchSAT → FasterThanBruteForceSAT → False`.
+
+Relative to a `WilliamsComplexitySystem`, universal `HasEasyWitnesses V S`, universal
+`DefectCircuitSpec V D_bound`, and a prime-power multi-layer `ACC^0[p^e]` simulator of constant
+depth `d_cap`, constant `AND`/`OR` fan-in `b_cap`, and polynomially bounded `MOD_{p^e}` fan-in
+`S_acc` (with polynomially bounded `S`, `D_bound`, and compilation time `T_compile`), compiling
+via `acc0_primePower_representsMod_sound` discharges `WilliamsACC0Bridge.williams_symPlus_implies_nexp_lower_bound`
+and derives `False`. -/
 theorem williams_multiLayer_acc0_implies_nexp_lower_bound
     (sys : WilliamsComplexitySystem)
     {p e d_cap b_cap c_S k_S c_D k_D c_acc k_acc c_T k_T : Nat}
@@ -5616,28 +6001,33 @@ theorem williams_multiLayer_acc0_implies_nexp_lower_bound
 
 /-! ### 3.3 `O(1)`-Advice Non-Uniformity Extension (`hardwireACC0Advice`) -/
 
+/-- Rewrite one `ACC0GateOp` by hardwiring any input index `idx ≥ n` to `.const (lookup advice (idx - n))`. -/
 def hardwireACC0Op (n : Nat) (advice : OracleCircuit.Word) : ACC0GateOp → ACC0GateOp
   | .input idx => if idx < n then .input idx else .const (lookup advice (idx - n))
   | g => g
 
+/-- Fold an advice word `advice` into an `ACC0Circuit m`, producing an `n`-input circuit of identical depth and fan-in. -/
 def hardwireACC0Advice {m : Nat} (n : Nat) (advice : OracleCircuit.Word) (C : ACC0Circuit m) :
     ACC0Circuit m :=
   { varCount := n
     gates := C.gates.map (hardwireACC0Op n advice)
     output := C.output }
 
+/-- `hardwireACC0Op` preserves Boolean fan-in on every gate. -/
 theorem hardwireACC0Op_boolFanIn (n : Nat) (advice : OracleCircuit.Word) (g : ACC0GateOp) :
     acc0BoolFanIn (hardwireACC0Op n advice g) = acc0BoolFanIn g := by
   cases g with
   | input idx => by_cases h : idx < n <;> simp only [hardwireACC0Op, h, ↓reduceIte, acc0BoolFanIn]
   | _ => rfl
 
+/-- `hardwireACC0Op` preserves `MOD` fan-in on every gate. -/
 theorem hardwireACC0Op_modFanIn (n : Nat) (advice : OracleCircuit.Word) (g : ACC0GateOp) :
     acc0ModFanIn (hardwireACC0Op n advice g) = acc0ModFanIn g := by
   cases g with
   | input idx => by_cases h : idx < n <;> simp only [hardwireACC0Op, h, ↓reduceIte, acc0ModFanIn]
   | _ => rfl
 
+/-- `hardwireACC0Advice` preserves maximum Boolean fan-in `acc0MaxBoolFanIn`. -/
 theorem hardwireACC0Advice_maxBoolFanIn {m : Nat} (n : Nat) (advice : OracleCircuit.Word)
     (C : ACC0Circuit m) :
     acc0MaxBoolFanIn (hardwireACC0Advice n advice C).gates = acc0MaxBoolFanIn C.gates := by
@@ -5652,6 +6042,7 @@ theorem hardwireACC0Advice_maxBoolFanIn {m : Nat} (n : Nat) (advice : OracleCirc
         simp only [List.map_cons, List.foldl_cons, hardwireACC0Op_boolFanIn, ih]
   exact hgen C.gates 1
 
+/-- `hardwireACC0Advice` preserves maximum `MOD` fan-in `acc0MaxModFanIn`. -/
 theorem hardwireACC0Advice_maxModFanIn {m : Nat} (n : Nat) (advice : OracleCircuit.Word)
     (C : ACC0Circuit m) :
     acc0MaxModFanIn (hardwireACC0Advice n advice C).gates = acc0MaxModFanIn C.gates := by
@@ -5666,6 +6057,7 @@ theorem hardwireACC0Advice_maxModFanIn {m : Nat} (n : Nat) (advice : OracleCircu
         simp only [List.map_cons, List.foldl_cons, hardwireACC0Op_modFanIn, ih]
   exact hgen C.gates 1
 
+/-- `hardwireACC0Advice` preserves structural depth `acc0Depth` (turning `.input` into `.const`, both depth `0`). -/
 theorem hardwireACC0Advice_depth {m : Nat} (n : Nat) (advice : OracleCircuit.Word)
     (C : ACC0Circuit m) :
     acc0Depth (hardwireACC0Advice n advice C).gates = acc0Depth C.gates := by
@@ -5685,6 +6077,7 @@ theorem hardwireACC0Advice_depth {m : Nat} (n : Nat) (advice : OracleCircuit.Wor
   dsimp only [acc0Depth, hardwireACC0Advice, acc0GateDepths]
   rw [hds C.gates []]
 
+/-- Soundness of advice hardwiring: `(hardwireACC0Advice n advice C).eval x = C.eval (x ++ advice)` for `x.length = n`. -/
 theorem hardwireACC0Advice_eval {m : Nat} (n : Nat) (advice : OracleCircuit.Word)
     (C : ACC0Circuit m) {x : OracleCircuit.Word} (hx : x.length = n) :
     (hardwireACC0Advice n advice C).eval x = C.eval (x ++ advice) := by
@@ -5726,10 +6119,12 @@ def MultiLayerACC0WithAdviceSimSpec (p e : Nat) (D_bound S_acc : Nat → Nat)
         acc0MaxModFanIn (accOf n D).gates ≤ S_acc n ∧
         ∀ x : OracleCircuit.Word, x.length = n → (accOf n D).eval (x ++ adv n) = evalPure D x)
 
-/-- **Node `E10a` (`O(1)`-Advice Non-Uniformity Extension)**:
-Adding `O(1)` non-uniform advice bits `(adv n).length ≤ advCap` to multi-layer `ACC^0[p^e]` circuits
-does not break Williams' `NEXP` lower bound: `hardwireACC0Advice` collapses the advice into constant
-gates without increasing depth, `AND`/`OR` fan-in, or `MOD` fan-in, triggering `williams_multiLayer_acc0_implies_nexp_lower_bound`. -/
+/-- Non-uniform advice extension of `williams_multiLayer_acc0_implies_nexp_lower_bound`.
+
+Given a `MultiLayerACC0WithAdviceSimSpec` (per-input-length advice `adv n` of length `≤ advCap`),
+`hardwireACC0Advice` folds the advice bits into `.const` gates without changing circuit depth,
+maximum `AND`/`OR` fan-in, or maximum `MOD_{p^e}` fan-in, reducing directly to the advice-free
+multi-layer `ACC^0[p^e]` lower-bound contradiction. -/
 theorem williams_multiLayer_acc0_advice_implies_nexp_lower_bound
     (sys : WilliamsComplexitySystem)
     {p e d_cap b_cap advCap c_S k_S c_D k_D c_acc k_acc c_T k_T : Nat}
@@ -5762,7 +6157,7 @@ theorem williams_multiLayer_acc0_advice_implies_nexp_lower_bound
   exact williams_multiLayer_acc0_implies_nexp_lower_bound sys hp he
     hS_le hD_le hAcc_le hT_le hEasyAll hDefectAll sim
 
-/-! ## Section 4 (`E10b`): `fastZetaNat` Batch `CAPP` Bridge & Exact `NEXP`-vs-`NP` Witness-Size Gap -/
+/-! ## Section 4: `fastZetaNat` Batch `CAPP` Bridge & `NEXP`-vs-`NP` Witness-Size Gap -/
 
 /-! ### 4.1 Exact `wordsOfLen` / `maskToWord` Count Equivalence & `symPlusBatchCAPP` -/
 
@@ -5795,6 +6190,7 @@ private theorem natSumList_append_local {α : Type} (l₁ l₂ : List α) (f : �
       simp only [List.cons_append, natSumList_cons, ih]
       omega
 
+/-- Exact list equality between `maskToWord n` over `List.range (2 ^ n)` and `wordsOfLen n`. -/
 theorem maskToWord_range_eq_wordsOfLen :
     ∀ n : Nat, (List.range (2 ^ n)).map (maskToWord n) = wordsOfLen n
   | 0 => rfl
@@ -5821,6 +6217,7 @@ theorem maskToWord_range_eq_wordsOfLen :
       rw [hleft, hright, ih]
       rfl
 
+/-- Rewrites `acceptanceCount n D` as an indicator `natSumList` over `List.range (2 ^ n)`. -/
 theorem acceptanceCount_eq_natSumList (n : Nat) (D : OracleCircuit.Circuit) :
     acceptanceCount n D =
       natSumList (List.range (2 ^ n)) (fun x => if evalPure D (maskToWord n x) = true then 1 else 0) := by
@@ -5828,6 +6225,7 @@ theorem acceptanceCount_eq_natSumList (n : Nat) (D : OracleCircuit.Circuit) :
   rw [list_filter_length_eq_natSumList (evalPure D) (wordsOfLen n), ← maskToWord_range_eq_wordsOfLen n,
     natSumList_map_local]
 
+/-- Double-sum reindexing: summing `g (a * B + b)` over `a < A` and `b < B` equals summing `g` over `List.range (A * B)`. -/
 theorem natSumList_range_mul (A B : Nat) (g : Nat → Nat) :
     natSumList (List.range B) (fun b => natSumList (List.range A) (fun a => g (a * B + b))) =
       natSumList (List.range (A * B)) g := by
@@ -5856,6 +6254,9 @@ def symPlusBatchCount {n : Nat} (k M_mod : Nat) (C : SymPlusCircuit n) : Nat :=
   let z := fastZetaNat (n - k) (batchPrefixCoeffTable n k C.terms)
   natSumList (List.range (2 ^ (n - k))) (fun mβ => z[mβ]?.getD 0 % M_mod)
 
+/-- Soundness of `symPlusBatchCount`: when `C` represents `evalPure D` modulo `M_mod > 2 ^ k`,
+each suffix bucket's prefix sum does not wrap modulo `M_mod`, so `symPlusBatchCount k M_mod C`
+equals `acceptanceCount n D` exactly. -/
 theorem symPlusBatchCount_eq_acceptanceCount {n k M_mod : Nat} (hk : k ≤ n)
     (hM_gt : 2 ^ k < M_mod) (C : SymPlusCircuit n) (D : OracleCircuit.Circuit)
     (hrep : ∀ x < 2 ^ n,
@@ -5936,10 +6337,12 @@ structure FasterThanBruteForceCAPP (D_bound T_capp : Nat → Nat) where
     1 ≤ n → D.WellFormed → D.varCount = n → (OracleCircuit.encode D).length ≤ D_bound n →
     acceptanceCount n D ≤ 2 ^ (n - 1) → decideCAPP n D = false
 
-/-- **Node `E10b` (`fastZetaNat` Batch Evaluation → Sub-Brute-Force `CAPP`)**:
-Any `SYM⁺` batch compilation scheme (`AdmitsSymPlusBatchSAT`) beating `2 ^ n / poly(n)` time
-yields a deterministic `FasterThanBruteForceCAPP` solver distinguishing `acceptanceCount = 2 ^ n`
-from `acceptanceCount ≤ 2 ^ (n - 1)` in `< 2 ^ n / (n + 1) ^ 2` operations. -/
+/-- Exact sub-brute-force `CAPP` from `SYM⁺` batch evaluation.
+
+Any `AdmitsSymPlusBatchSAT` compilation scheme whose batch evaluation time beats
+`2 ^ n / (n + 1) ^ 2` asymptotically yields a deterministic `FasterThanBruteForceCAPP` solver
+that computes `acceptanceCount n D` exactly and separates tautologies (`= 2 ^ n`) from
+`≤ 2 ^ (n - 1)`-accepting circuits. -/
 theorem symPlus_batch_implies_fasterThanBruteForceCAPP
     {S D_bound splitK M_bound T_compile : Nat → Nat}
     (hBatch : AdmitsSymPlusBatchSAT D_bound splitK M_bound T_compile)
@@ -6023,6 +6426,7 @@ private theorem wordPos_lt_and_getElem?_of_mem :
         simp only [wordPos, hzw, ↓reduceIte, List.length_cons, List.getElem?_cons_succ]
         exact ⟨Nat.succ_lt_succ ih.1, ih.2⟩
 
+/-- Injectivity of `wordIndex n` on words of length `n`. -/
 theorem wordIndex_inj_on_wordsOfLen (n : Nat) {q₁ q₂ : OracleCircuit.Word}
     (hq₁ : q₁.length = n) (hq₂ : q₂.length = n) (heq : wordIndex n q₁ = wordIndex n q₂) :
     q₁ = q₂ := by
@@ -6035,21 +6439,19 @@ theorem wordIndex_inj_on_wordsOfLen (n : Nat) {q₁ q₂ : OracleCircuit.Word}
   rw [h1] at h2
   exact Option.some.inj h2
 
-/-- **Node `E10b` (`NEXP` vs. `NP` Witness-Size & Query-Blindspot Barrier)**:
-Formalizes the exact structural barrier explaining why `CAPP` yields `NEXP` lower bounds
-(via `WilliamsComplexitySystem` + `AcceptsTable` over `2^n`-bit succinct witnesses)
-rather than `NP ⊄ ACC^0` directly:
-1. *(Exponential-vs-Polynomial Witness Separation)*: Every `InNP` verifier's witness cap
-   `cw * (n + 1) ^ kw` is strictly smaller than `2 ^ n` (the `AcceptsTable` witness length)
-   for all sufficiently large `n`.
-2. *(Sub-Brute-Force `CAPP` Exceeds `NP` Time)*: Any `CAPP` algorithm running in `T_capp n ≥ 2 ^ (n / 2)`
-   (such as `fastZetaNat` batch evaluation with `splitK n ≤ n / 2`) runs asymptotically slower
-   than `NP`'s polynomial witness + verification time `cw * (n + 1) ^ kw + ct * (n + 1) ^ kt`,
-   providing no diagonalization gap over `NP` while still giving `2 ^ (n - O(log n)) < 2 ^ n` over `NEXP`.
-3. *(Adversarial Blindspot Under `poly(n)` Queries)*: Any `NP`-bounded query budget
-   `Q.length ≤ cw * (n + 1) ^ kw` inspects strictly fewer than `2 ^ n` points of `wordsOfLen n`,
-   leaving an uninspected `n`-bit word `q₀ ∉ Q` whose table bit in `W` (`W.length = 2 ^ n`) can be
-   flipped to `W'` without changing a single oracle lookup on `Q`. -/
+/-- Quantitative witness-size, runtime, and query-blindspot gap between `NEXP` and `NP`
+in Williams' `CAPP`-to-lower-bound framework.
+
+Proves three constructive separations for arbitrary polynomial bounds `cw * (n + 1) ^ kw`
+and `ct * (n + 1) ^ kt`:
+1. *(Witness-size gap)*: Polynomial witness length is eventually strictly smaller than `2 ^ n`,
+   the truth-table witness length used by `AcceptsTable`.
+2. *(Time gap against `2 ^ (n / 2)` `CAPP`)*: Any `CAPP` solver running in time `≥ 2 ^ (n / 2)`
+   is asymptotically slower than polynomial witness-plus-verification time, leaving no speedup
+   margin over `NP` (whereas `2 ^ n / poly(n)` suffices over `NEXP`).
+3. *(Query blindspot)*: Any list `Q` of at most `cw * (n + 1) ^ kw` queries omits some `n`-bit
+   word `q₀`, allowing a `2 ^ n`-bit table `W` to be flipped at `wordIndex n q₀` without
+   altering any lookup on `Q`. -/
 theorem nexp_vs_np_witness_size_barrier (cw kw ct kt : Nat) :
     (∃ n₀ : Nat, ∀ n ≥ n₀, cw * (n + 1) ^ kw < 2 ^ n) ∧
     (∀ (T_capp : Nat → Nat), (∀ n, 2 ^ (n / 2) ≤ T_capp n) →
@@ -6150,7 +6552,7 @@ theorem polyWitnessVerifier_gap
   exact ⟨cw, kw, ct, kt, max n₀ n₁, hp, fun n hn =>
     ⟨hn₀ n (le_trans (Nat.le_max_left _ _) hn), hn₁ n (le_trans (Nat.le_max_right _ _) hn)⟩⟩
 
-/-! ## Section 5 (`E10c = BARRIER`): Exact `TC^0` Polynomial-vs-Exponential Weight & `(2W+1)^s` State-Space Wall -/
+/-! ## Section 5: `TC^0` Weight-Profile & `(2W + 1)^s` State-Space Barrier -/
 
 /-! ### 5.1 Single `LTFGate` → Degree-1 `IntPTF` & Weight-Sum Linear Bounds -/
 
@@ -6191,9 +6593,8 @@ def ltfToIntPTF {n : Nat} (g : LTFGate n) : IntPTF n where
     rcases ht with ⟨i, _, rfl⟩
     exact ⟨varMask_lt i.2, by rw [popcount_varMask i.2]⟩
 
-/-- **Node `E10c` (Single `LTFGate` → Degree-1 `IntPTF`)**:
-Any single linear threshold gate `g : LTFGate n` (arbitrary integer weights) compiles directly
-to a degree-`1`, `n`-term `IntPTF n` computing `g.evalWord` on every `n`-bit input `mask < 2 ^ n`. -/
+/-- Every single linear threshold gate `g : LTFGate n` (with arbitrary integer weights) compiles
+to an exact degree-`1`, `n`-term `IntPTF n` agreeing with `g.evalWord` on every `n`-bit mask. -/
 theorem ltfGate_to_intPTF_deg1 {n : Nat} (g : LTFGate n) :
     (ltfToIntPTF g).deg = 1 ∧
       (ltfToIntPTF g).terms.length = n ∧
@@ -6213,6 +6614,7 @@ theorem ltfGate_to_intPTF_deg1 {n : Nat} (g : LTFGate n) :
     rw [hm, ← hwa]
   exact congrArg (fun v : Int => decide (g.threshold ≤ v)) hcongr
 
+/-- Boundedness of a linear threshold gate's weighted sum: `|g.weightedSum x| ≤ g.weightSum`. -/
 theorem ltfGate_weightedSum_abs_bound {n : Nat} (g : LTFGate n) (x : Fin n → Bool) :
     -(g.weightSum : Int) ≤ g.weightedSum x ∧ g.weightedSum x ≤ (g.weightSum : Int) := by
   dsimp only [LTFGate.weightedSum, LTFGate.weightSum]
@@ -6243,6 +6645,7 @@ theorem ltfGate_weightedSum_abs_bound {n : Nat} (g : LTFGate n) (x : Fin n → B
 
 /-! ### 5.2 `(2W + 1)^s` Weight-Profile & `2^s` Sign-Vector State Spaces (`boundedNatTuples`) -/
 
+/-- Enumerate all length-`s` tuples of natural numbers in `0 .. B - 1` (size `B ^ s`). -/
 def boundedNatTuples (B : Nat) : Nat → List (List Nat)
   | 0 => [[]]
   | s + 1 => (List.range B).flatMap (fun a => (boundedNatTuples B s).map (a :: ·))
@@ -6255,6 +6658,7 @@ private theorem list_flatMap_const_len {α β : Type} (l : List α) (f : α → 
       simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.succ_mul]
       rw [hf a List.mem_cons_self, ih (fun b hb => hf b (List.mem_cons_of_mem _ hb)), Nat.add_comm]
 
+/-- Exact cardinality of `boundedNatTuples B s`: `(boundedNatTuples B s).length = B ^ s`. -/
 theorem boundedNatTuples_length (B s : Nat) : (boundedNatTuples B s).length = B ^ s := by
   induction s with
   | zero => rfl
@@ -6262,6 +6666,7 @@ theorem boundedNatTuples_length (B s : Nat) : (boundedNatTuples B s).length = B 
       simp only [boundedNatTuples, Nat.pow_succ']
       rw [list_flatMap_const_len _ _ (B ^ s) (fun _ _ => by rw [List.length_map, ih]), List.length_range]
 
+/-- Membership characterization for `boundedNatTuples B s`: length `s` and all coordinates `< B`. -/
 theorem mem_boundedNatTuples_iff (B : Nat) :
     ∀ (s : Nat) (t : List Nat), t ∈ boundedNatTuples B s ↔ t.length = s ∧ ∀ a ∈ t, a < B
   | 0, t => by
@@ -6317,6 +6722,7 @@ private theorem list_nodup_flatMap_disjoint {α β : Type} (l : List α) (f : α
       have hne : a ≠ b := fun heq => ha_nmem (heq ▸ hb)
       exact hdisj a List.mem_cons_self b (List.mem_cons_of_mem _ hb) hne y hy₁ hyb
 
+/-- Duplicate-freeness (`Nodup`) of `boundedNatTuples B s`. -/
 theorem boundedNatTuples_nodup (B : Nat) : ∀ s : Nat, (boundedNatTuples B s).Nodup
   | 0 => List.nodup_singleton []
   | s + 1 => by
@@ -6329,10 +6735,12 @@ theorem boundedNatTuples_nodup (B : Nat) : ∀ s : Nat, (boundedNatTuples B s).N
         rcases hy₂ with ⟨u₂, _, heq⟩
         exact hne (List.cons.inj heq).1.symm
 
+/-- Mixed/base-`B` little-endian positional encoding of a natural-number tuple into `Nat`. -/
 def encodeTuple (B : Nat) : List Nat → Nat
   | [] => 0
   | a :: as => a + B * encodeTuple B as
 
+/-- Range bound for `encodeTuple B t`: strictly less than `B ^ t.length` when all coordinates are `< B`. -/
 theorem encodeTuple_lt (B : Nat) :
     ∀ t : List Nat, (∀ a ∈ t, a < B) → encodeTuple B t < B ^ t.length
   | [], _ => Nat.zero_lt_one
@@ -6346,6 +6754,7 @@ theorem encodeTuple_lt (B : Nat) :
         _ = B * (encodeTuple B as + 1) := by rw [Nat.mul_succ]; omega
         _ ≤ B * B ^ as.length := Nat.mul_le_mul_left B hk1
 
+/-- Injectivity of `encodeTuple B` on equal-length tuples with all coordinates `< B`. -/
 theorem encodeTuple_inj (B : Nat) :
     ∀ t₁ t₂ : List Nat, t₁.length = t₂.length →
       (∀ a ∈ t₁, a < B) → (∀ a ∈ t₂, a < B) →
@@ -6383,6 +6792,10 @@ def ltfSignVector {n : Nat} (gs : List (LTFGate n)) (w : OracleCircuit.Word) :
     OracleCircuit.Word :=
   gs.map (fun g => g.evalWord w)
 
+/-- Exact state-space specification for `Depth2MAJLTFCircuit n` with per-gate weight sum `≤ W`:
+its bottom-layer weight profiles lie in `boundedNatTuples (2 * W + 1) s` (size `(2 * W + 1) ^ s`),
+its sign vectors lie in `wordsOfLen s` (size `2 ^ s`), and `encodeTuple` maps every weight
+profile into `[0, (2 * W + 1) ^ s)`. -/
 theorem depth2_ltf_state_space_spec {n W : Nat} (C : Depth2MAJLTFCircuit n)
     (hW : ∀ g ∈ C.gates, g.weightSum ≤ W) :
     (boundedNatTuples (2 * W + 1) C.gates.length).length = (2 * W + 1) ^ C.gates.length ∧
@@ -6411,25 +6824,10 @@ theorem depth2_ltf_state_space_spec {n W : Nat} (C : Depth2MAJLTFCircuit n)
     exact encodeTuple_lt (2 * W + 1) _ hprops.2
   exact ⟨hmem_wt, hmem_sgn, henc_lt⟩
 
-/-! ### 5.3 Unconditional `TC^0` Barrier (`tc0_batch_eval_state_space_barrier`) & `G9b`/`E9c` Synthesis -/
+/-! ### 5.3 Unconditional `TC^0` State-Space Barrier & Synthesis with Parity/IP₂ Walls -/
 
-/-- **Node `E10c = BARRIER` (Unconditional `TC^0` Polynomial-vs-Exponential Weight & `(2W+1)^s` Batch-Eval Wall)**:
-Proves constructively (`[propext, Quot.sound]`) why Williams' `fastZetaNat` pipeline stalls at `TC^0`:
-1. *(State-Space Explosion Past `2^n`)*: When `s` threshold gates of weights `≤ W` have
-   `n ≤ s * floorLog2 (2 * W + 1)`, the exact weight-profile space size `(2 * W + 1) ^ s`
-   is at least `2 ^ n` (and when `n ≤ s * ceilLog2 (2 * W + 1)`, `(2 * (2 * W + 1)) ^ s ≥ 2 ^ n`).
-2. *(Injective Encoding Lower Bound)*: No injective encoding `enc : List Nat → Nat` of all
-   `(2 * W + 1) ^ s` weight profiles (nor any `encSgn : OracleCircuit.Word → Nat` on the `2 ^ s`
-   sign vectors) can map into `List.range K` for any `K < (2 * W + 1) ^ s` (resp. `K < 2 ^ s`).
-3. *(`fastZetaNat` Speedup Wall)*: Any `AdmitsSymPlusBatchSAT` compilation whose monomial table
-   size reaches the state-space wall `2 ^ n ≤ 2 ^ splitK n * M_bound n` fails `symPlusSatTime < 2 ^ n`
-   (`symPlus_degree_monomial_barrier`).
-4. *(`E9c` Parity Degree & Weight Wall)*: Single `LTFGate`s have degree `1`, whereas depth-2
-   `Depth2MAJLTFCircuit` (`majMajParity n`) forces `IntPTF` degree `≥ n` (`parity_ptf_requires_degree_n`),
-   unlocking all `sumChoose n n = 2 ^ n` monomials and triggering `symPlus_degree_monomial_barrier`.
-5. *(`G9b` Depth-2 `TC^0` `IP_2` Size-Weight Exponential Wall)*: Every `Depth2MAJLTFCircuit (2 * n)`
-   computing `ip2` with weights `≤ W` satisfies `2 ^ n ≤ (s + 1) ^ 2 * (2 * W + 1) ^ 2` and
-   `2 ^ (n / 2) ≤ (s + 1) * (2 * W + 1)` (`ip2_depth2_tc0_exp_lower_bound`). -/
+-- Local `Nodup` and pigeonhole helpers used to prove injective-encoding lower bounds
+-- over `boundedNatTuples (2 * W + 1) s` and `wordsOfLen s` without `Classical.choice`.
 private theorem list_nodup_map_on_local {α β : Type} :
     ∀ (l : List α) (f : α → β), l.Nodup → (∀ x₁ ∈ l, ∀ x₂ ∈ l, f x₁ = f x₂ → x₁ = x₂) →
       (l.map f).Nodup
@@ -6456,6 +6854,22 @@ private theorem list_length_le_of_inj_mem_local {α β : Type} [DecidableEq β]
   rcases hz_map with ⟨x, hx, rfl⟩
   exact hz_nmem (hmem x hx)
 
+/-- Unconditional `TC^0` weight-profile, state-space, and polynomial-degree barrier
+showing constructively (`[propext, Quot.sound]`) why the `SYM⁺` / `fastZetaNat` pipeline stalls
+at depth-2 threshold circuits (`MAJ ∘ LTF`):
+1. *(State-space thresholds past `2^n`)*: When `n ≤ s * floorLog2 (2 * W + 1)`, the weight-profile
+   space `(2 * W + 1) ^ s` is at least `2 ^ n` (and similarly `2 ^ n ≤ (2 * (2 * W + 1)) ^ s`
+   when `W ≥ 1` and `n ≤ s * ceilLog2 (2 * W + 1)`, plus `2 ^ n ≤ 2 ^ s` when `n ≤ s`).
+2. *(Pigeonhole lower bound on encodings)*: No injective encoding of `boundedNatTuples (2 * W + 1) s`
+   (resp. `wordsOfLen s`) can land in `[0, K)` for `K < (2 * W + 1) ^ s` (resp. `K < 2 ^ s`).
+3. *(`fastZetaNat` speedup wall)*: Once `2 ^ n ≤ 2 ^ splitK n * M_bound n`, `symPlusSatTime` is
+   at least `2 ^ n`, failing to beat brute force.
+4. *(Parity PTF degree & counting wall)*: Single `LTFGate`s have degree `1`, whereas depth-2
+   `majMajParity n` forces any computing `IntPTF n` to have degree `≥ n` (`sumChoose n n = 2 ^ n`
+   monomials), alongside the `SymPlusCircuit` counting impossibility bound.
+5. *(Depth-2 `TC^0` `IP_2` size-weight wall)*: Every `Depth2MAJLTFCircuit (2 * n)` computing `ip2`
+   with gate weight sums `≤ W` satisfies `2 ^ n ≤ (s + 1) ^ 2 * (2 * W + 1) ^ 2` and
+   `2 ^ (n / 2) ≤ (s + 1) * (2 * W + 1)`. -/
 theorem tc0_batch_eval_state_space_barrier (n s W : Nat) :
     -- (1) State-space explosion thresholds past `2 ^ n`
     ((n ≤ s * floorLog2 (2 * W + 1) → 2 ^ n ≤ (2 * W + 1) ^ s) ∧
@@ -6475,7 +6889,7 @@ theorem tc0_batch_eval_state_space_barrier (n s W : Nat) :
     (∀ (splitK M_bound T_compile : Nat → Nat),
       2 ^ n ≤ 2 ^ splitK n * M_bound n →
       2 ^ n ≤ symPlusSatTime splitK M_bound T_compile n) ∧
-    -- (4) `E9c`: Single `LTFGate` = deg-1 `IntPTF`, vs depth-2 `MAJ ∘ LTF` parity degree-`n` & monomial/weight wall
+    -- (4) Single `LTFGate` = deg-1 `IntPTF`, vs depth-2 `MAJ ∘ LTF` parity degree-`n` & monomial/weight wall
     ((∀ g : LTFGate n, (ltfToIntPTF g).deg = 1) ∧
       ((majMajParity n).level1.length ≤ n + 1 ∧
         (∀ x : OracleCircuit.Word, x.length = n →
@@ -6488,7 +6902,7 @@ theorem tc0_batch_eval_state_space_barrier (n s W : Nat) :
         ∃ T ∈ wordsOfLen (2 ^ n),
           ¬∃ C : SymPlusCircuit n, C.terms.length ≤ M ∧ C.weightBound ≤ W_b ∧
             (List.range (2 ^ n)).map C.evalMask = T)) ∧
-    -- (5) `G9b`: Depth-2 `TC^0` `IP_2` exponential `(s + 1) * (2W + 1)` wall
+    -- (5) Depth-2 `TC^0` `IP_2` exponential `(s + 1) * (2W + 1)` wall
     (∀ C : Depth2MAJLTFCircuit (2 * n), (∀ g ∈ C.gates, g.weightSum ≤ W) →
       (∀ x ∈ wordsOfLen n, ∀ y ∈ wordsOfLen n, C.eval (x ++ y) = ip2 x y) →
       2 ^ n ≤ (C.gates.length + 1) ^ 2 * (2 * W + 1) ^ 2 ∧
@@ -6529,22 +6943,22 @@ theorem tc0_batch_eval_state_space_barrier (n s W : Nat) :
   · intro C hW hcomp
     exact ip2_depth2_tc0_exp_lower_bound n W C hW hcomp
 
-/-! ### 5.4 Top-Level Level-10 Node `E10` Chokepoint-1 Synthesis (`e10_chokepoint1_acc0_vs_tc0_synthesis`) -/
+/-! ### 5.4 Top-Level `ACC^0` vs. `TC^0` Synthesis (`e10_chokepoint1_acc0_vs_tc0_synthesis`) -/
 
-/-- **Top-Level Level-10 Node `E10` Synthesis Theorem (`e10_chokepoint1_acc0_vs_tc0_synthesis`)**:
-Synthesizes all three falsifiable pillars of Chokepoint 1 (`[propext, Quot.sound]`):
-- **`E10a`**: Multi-layer `ACC^0[m]` (`m ≥ 1`, composite or prime-power, arbitrary depth `d`) compiles
-  constructively to `SymPlusCircuit` (`acc0_to_symPlus_sound` and `acc0_primePower_representsMod_sound`),
-  directly closing `WilliamsACC0Bridge.williams_symPlus_implies_nexp_lower_bound` (and its `O(1)`-advice extension).
-- **`E10b`**: `fastZetaNat` batch evaluation yields exact `< 2^n / poly(n)`-time `CAPP`
-  (`symPlus_batch_implies_fasterThanBruteForceCAPP`), alongside the `NEXP`-vs-`NP` witness-size and
-  query-blindspot barrier (`nexp_vs_np_witness_size_barrier`).
-- **`E10c = BARRIER`**: Unconditional `TC^0` barrier (`tc0_batch_eval_state_space_barrier`) showing
-  single `LTFGate`s are degree-1 `IntPTF`s while depth-2 `MAJ ∘ LTF` induces a `(2 * W + 1) ^ s`
-  weight-profile and `2 ^ s` sign-vector state-space wall hitting `E9c` (`parity_ptf_requires_degree_n`,
-  `symPlus_degree_monomial_barrier`) and `G9b` (`ip2_depth2_tc0_exp_lower_bound`). -/
+/-- Top-level synthesis bundling the positive `ACC^0` compilation and `CAPP` results alongside
+the `NEXP`-vs-`NP` and `TC^0` barriers (all constructive over `[propext, Quot.sound]`):
+1. Multi-layer `ACC^0[m]` (`m ≥ 1`) compiles constructively to `SymPlusCircuit`
+   (`acc0_to_symPlus_sound`), and prime-power multi-layer `ACC^0[p^e]` closes Williams' `NEXP`
+   lower-bound contradiction (`williams_multiLayer_acc0_implies_nexp_lower_bound`).
+2. `fastZetaNat` batch evaluation upgrades `AdmitsSymPlusBatchSAT` to exact sub-brute-force
+   `CAPP` (`symPlus_batch_implies_fasterThanBruteForceCAPP`), while polynomial `NP` bounds
+   remain strictly below `2 ^ n` table witnesses and `2 ^ (n / 2)` `CAPP` runtimes.
+3. For depth-2 threshold circuits (`MAJ ∘ LTF`), the `(2 * W + 1) ^ s` state-space threshold,
+   the exponential `IP_2` size-weight bound `2 ^ (n / 2) ≤ (s + 1) * (2 * W + 1)`, and the
+   degree-`n` `IntPTF` lower bound for `majMajParity` explain why the `SYM⁺` / `fastZetaNat`
+   pipeline stalls at `TC^0`. -/
 theorem e10_chokepoint1_acc0_vs_tc0_synthesis (n s W : Nat) :
-    -- E10a: Composite & prime-power multi-layer ACC^0[m] -> SYM^+ compilation + Williams NEXP closure
+    -- Pillar 1: Composite & prime-power multi-layer ACC^0[m] -> SYM^+ compilation + Williams NEXP closure
     ((∀ {m : Nat}, 1 ≤ m → ∀ C : ACC0Circuit m,
         let Csym := compileACC0Composite m C
         Csym.deg = (acc0CompositeBound m (acc0MaxBoolFanIn C.gates) (acc0MaxModFanIn C.gates) (acc0Depth C.gates)).deg ∧
@@ -6561,7 +6975,7 @@ theorem e10_chokepoint1_acc0_vs_tc0_synthesis (n s W : Nat) :
         (∀ V : SuccinctTableVerifier, HasEasyWitnesses V S) →
         (∀ V : SuccinctTableVerifier, DefectCircuitSpec V D_bound) →
         MultiLayerACC0SimSpec p e D_bound S_acc d_cap b_cap → False)) ∧
-    -- E10b: fastZetaNat -> FasterThanBruteForceCAPP + NEXP-vs-NP witness-size barrier
+    -- Pillar 2: fastZetaNat -> FasterThanBruteForceCAPP + NEXP-vs-NP witness-size barrier
     ((∀ {S D_bound splitK M_bound T_compile : Nat → Nat},
         AdmitsSymPlusBatchSAT D_bound splitK M_bound T_compile →
         (∃ n₀ : Nat, ∀ k ≥ n₀,
@@ -6572,7 +6986,7 @@ theorem e10_chokepoint1_acc0_vs_tc0_synthesis (n s W : Nat) :
         (∃ n₀ : Nat, ∀ k ≥ n₀, cw * (k + 1) ^ kw < 2 ^ k) ∧
         (∀ T_capp : Nat → Nat, (∀ k, 2 ^ (k / 2) ≤ T_capp k) →
           ∃ n₁ : Nat, ∀ k ≥ n₁, cw * (k + 1) ^ kw + ct * (k + 1) ^ kt < T_capp k))) ∧
-    -- E10c = BARRIER: Unconditional TC^0 (2W+1)^s state-space wall, E9c & G9b
+    -- Pillar 3: Unconditional TC^0 (2W+1)^s state-space wall, IP_2 lower bound & parity PTF degree wall
     ((n ≤ s * floorLog2 (2 * W + 1) → 2 ^ n ≤ (2 * W + 1) ^ s) ∧
       (∀ C : Depth2MAJLTFCircuit (2 * n), (∀ g ∈ C.gates, g.weightSum ≤ W) →
         (∀ x ∈ wordsOfLen n, ∀ y ∈ wordsOfLen n, C.eval (x ++ y) = ip2 x y) →

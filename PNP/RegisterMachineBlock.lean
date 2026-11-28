@@ -1,18 +1,42 @@
 import PNP.BinaryBlock
 import PNP.ClockedSearch
 
-/-! Pure-`Nat` Minsky register machine semantics and counted compilers into `BinaryBlock`. -/
+/-!
+# Pure-`Nat` Minsky Register Machines and Counted `BinaryBlock` Compilers
+
+Defines a flat `Nat`-encoded Minsky register machine semantics (`RawRegProg`, `regStep`, `regRun`),
+embeds `ClockedSearch.Program`, and builds two compositional, step-counted compilers into 1-tape
+`BinaryBlock` Turing-machine blocks:
+- **Left-of-input unary arena & slot gadgets:** Represents `S` register values in unary separated
+  by blank cells to the left of a `some false` sentinel, with verified `skipSlot`, `growSlot`,
+  `wipeSlot`, `shiftSlotLeft`, `shiftSlotRight`, `incSlot`, `decSlot`, and `wipeArena` blocks.
+- **Unbounded compiler (`compileUnbounded` / `compileUnboundedProg`):** Compiles any `r`-register
+  program into a uniform-stride `BinaryBlock` table with explicit step upper bounds in terms of
+  register runtime `T_reg` and peak register sum `maxRegSum`.
+- **Input-preserving fuel-bounded compiler (`compileFuelBounded` / `perturbationProgram`):**
+  Copies the input length into a fuel slot via a bubble-shift initializer (`initPreserveX`) while
+  preserving `x` intact on the tape, decrements fuel on each simulated step, and branches cleanly
+  between early halting (`true`) and fallback execution of `tail`, together with full `Primrec`
+  proofs for the compiler.
+-/
 namespace PNP.RegisterMachineBlock
 open PNP.BinaryMachine PNP.BinarySubroutineComposition PNP.BinaryBlock PNP.ClockedSearch
 
+/-- Flat `Nat`-encoded register machine instruction `(op, (nextA, nextB))`: `0` = halt, `2j+1` = inc `j`, `2j+2` = dec-jump `j`. -/
 abbrev RawRegInstr := Nat × (Nat × Nat)
+/-- Register machine program represented as a list of `RawRegInstr`. -/
 abbrev RawRegProg := List RawRegInstr
+/-- Register machine configuration `(pc, regs)` pairing program counter with register values. -/
 abbrev RegConfig := Nat × List Nat
 
+/-- Construct a halt instruction `(0, (0, 0))`. -/
 def mkHalt : RawRegInstr := (0, (0, 0))
+/-- Construct an increment instruction for register `j` jumping to `next`. -/
 def mkInc (j next : Nat) : RawRegInstr := (2 * j + 1, (next, 0))
+/-- Construct a decrement-and-branch instruction for register `j` jumping to `ifZero` or `ifPos`. -/
 def mkDec (j ifZero ifPos : Nat) : RawRegInstr := (2 * j + 2, (ifZero, ifPos))
 
+/-- Single-step semantics of `RawRegProg` over `r` registers, returning `none` on halt or out-of-bounds. -/
 def regStep (r : Nat) (prog : RawRegProg) (pc : Nat) (regs : List Nat) : Option RegConfig :=
   match prog[pc]? with
   | none => none
@@ -26,9 +50,11 @@ def regStep (r : Nat) (prog : RawRegProg) (pc : Nat) (regs : List Nat) : Option 
         else some (nextB, regs.set j (regs.getD j 0 - 1))
       else none
 
+/-- Configuration-level wrapper around `regStep r prog`. -/
 def regStepCfg (r : Nat) (prog : RawRegProg) (c : RegConfig) : Option RegConfig :=
   regStep r prog c.1 c.2
 
+/-- Run `regStepCfg r prog` for up to `fuel` steps via `ClockedSearch.run`. -/
 def regRun (r : Nat) (prog : RawRegProg) (fuel : Nat) (c : RegConfig) : RegConfig × Nat :=
   ClockedSearch.run (regStepCfg r prog) fuel c
 
@@ -62,19 +88,23 @@ private theorem regStepCfg_some_cases {r : Nat} {prog : RawRegProg} {c c' : RegC
       · cases hs; exact ⟨hpc, op, na, nb, hins, not_halt_of_lt ‹_› ‹_›, ‹_›, Or.inr (Or.inr ⟨‹_›, Nat.pos_of_ne_zero ‹_›, rfl⟩)⟩
   · cases hs
 
+/-- Every valid `regStep` transition preserves the length of the register list. -/
 theorem regStep_length {r : Nat} {prog : RawRegProg} {pc pc' : Nat} {regs regs' : List Nat}
     (h : regStep r prog pc regs = some (pc', regs')) : regs'.length = regs.length := by
   obtain ⟨_, _, _, _, _, _, _, ⟨_, hc'⟩ | ⟨_, _, hc'⟩ | ⟨_, _, hc'⟩⟩ := regStepCfg_some_cases (c := (pc, regs)) h
   all_goals cases hc'; simp only [List.length_set]
 
+/-- Translate a typed `ClockedSearch.Instruction L R` into a flat `RawRegInstr`. -/
 def encodeClockedInstr {L R : Nat} : ClockedSearch.Instruction L R → RawRegInstr
   | .halt => mkHalt
   | .inc reg next => mkInc reg.val next.val
   | .decJump reg ifZero ifPos => mkDec reg.val ifZero.val ifPos.val
 
+/-- Translate a typed `ClockedSearch.Program L R` into a `RawRegProg`. -/
 def ofClockedProgram {L R : Nat} (p : ClockedSearch.Program L R) : RawRegProg :=
   (List.finRange L).map fun i => encodeClockedInstr (p i)
 
+/-- Translate a typed `ClockedSearch.RegisterConfig L R` into a flat `RegConfig`. -/
 def ofClockedConfig {L R : Nat} (c : ClockedSearch.RegisterConfig L R) : RegConfig :=
   (c.pc.val, (List.finRange R).map c.values)
 
@@ -99,6 +129,7 @@ private theorem map_finRange_getElem? {R : Nat} {α : Type*} (f : Fin R → α) 
   have hi : i.val < (List.finRange R).length := by rw [List.length_finRange]; exact i.isLt
   rw [List.getElem?_map, List.getElem?_eq_getElem hi, List.getElem_finRange]; rfl
 
+/-- Single-step simulation equivalence between `ClockedSearch.registerStep` and `regStepCfg`. -/
 theorem regStep_ofClocked {L R : Nat} (p : ClockedSearch.Program L R)
     (c : ClockedSearch.RegisterConfig L R) :
     regStepCfg R (ofClockedProgram p) (ofClockedConfig c) =
@@ -122,6 +153,7 @@ theorem regStep_ofClocked {L R : Nat} (p : ClockedSearch.Program L R)
     · simp only [hz, ↓reduceIte, Option.map_some]
     · simp only [hz, ↓reduceIte, Option.map_some, map_finRange_set (g := (· - 1))]
 
+/-- Multi-step simulation lifting `ClockedSearch.Executes` along `ofClockedConfig`. -/
 theorem executes_ofClocked {L R : Nat} (p : ClockedSearch.Program L R)
     {a b : ClockedSearch.RegisterConfig L R} {t : Nat}
     (h : Executes (ClockedSearch.registerStep p) a t b) :
@@ -134,22 +166,30 @@ theorem executes_ofClocked {L R : Nat} (p : ClockedSearch.Program L R)
 
 /-! ## Left-of-Input Unary Arena and Compositional `BinaryBlock` Gadgets -/
 
+/-- Unary tape encoding of a single register value `u`: `u` copies of `some true` followed by `none`. -/
 def slot (u : Nat) : List Symbol := List.replicate u (some true) ++ [none]
 
+/-- Concatenated unary tape encoding of a list of register values. -/
 def arena : List Nat → List Symbol
   | [] => []
   | u :: us => slot u ++ arena us
 
+/-- View a left-extension list `xs` and right tape `R` as a `TapeData` positioned at `xs.head?`. -/
 def leftView (xs R : List Symbol) : TapeData := (xs.tail, xs.head?.getD none, R)
 
+/-- The arena of an empty register list is empty. -/
 @[simp] theorem arena_nil : arena [] = [] := rfl
+/-- Unfolding equation for `arena (u :: us)`. -/
 @[simp] theorem arena_cons (u : Nat) (us : List Nat) : arena (u :: us) = slot u ++ arena us := rfl
 
+/-- `arena` distributes over list append. -/
 theorem arena_append (xs ys : List Nat) : arena (xs ++ ys) = arena xs ++ arena ys := by
   induction xs with | nil => rfl | cons u xs ih => simp only [List.cons_append, arena_cons, ih, List.append_assoc]
 
+/-- Tape length of `slot u` is `u + 1`. -/
 theorem slot_length (u : Nat) : (slot u).length = u + 1 := by simp [slot]
 
+/-- Tape length of `arena regs` is `regs.sum + regs.length`. -/
 theorem arena_length (regs : List Nat) : (arena regs).length = regs.sum + regs.length := by
   induction regs with
   | nil => rfl
@@ -157,10 +197,12 @@ theorem arena_length (regs : List Nat) : (arena regs).length = regs.sum + regs.l
     rw [arena_cons, List.length_append, slot_length, ih, List.sum_cons, List.length_cons]
     simp +arith only
 
+/-- No cell in `slot u` holds the sentinel symbol `some false`. -/
 theorem slot_nonFalse {u : Nat} {s : Symbol} (hs : s ∈ slot u) : s ≠ some false := by
   simp only [slot, List.mem_append, List.mem_replicate, List.mem_singleton] at hs
   rcases hs with ⟨_, rfl⟩ | rfl <;> intro h <;> cases h
 
+/-- No cell in `arena regs` holds the sentinel symbol `some false`. -/
 theorem arena_nonFalse {regs : List Nat} {s : Symbol} (hs : s ∈ arena regs) : s ≠ some false := by
   induction regs with
   | nil => cases hs
@@ -169,48 +211,67 @@ theorem arena_nonFalse {regs : List Nat} {s : Symbol} (hs : s ∈ arena regs) : 
     · exact slot_nonFalse h1
     · exact ih h2
 
+/-- The arena of `n` zero registers consists of `n` blank (`none`) cells. -/
 theorem arena_zeros (n : Nat) : arena (List.replicate n 0) = List.replicate n none := by
   induction n with | zero => rfl | succ n ih => simp [List.replicate_succ, slot, ih]
 
+/-- Head symbol of `leftView (a :: xs) R` is `a`. -/
 @[simp] theorem leftView_head_cons (a : Symbol) (xs R : List Symbol) :
     (leftView (a :: xs) R).2.1 = a := rfl
 
+/-- Moving left from `leftView (a :: xs) R` shifts `a` onto the right tape `R`. -/
 theorem left_leftView_cons (a : Symbol) (xs R : List Symbol) :
     left (leftView (a :: xs) R) = leftView xs (a :: R) := by cases xs <;> rfl
 
+/-- Writing symbol `s` at `leftView (a :: xs) R` replaces the head `a` with `s`. -/
 theorem write_leftView_cons (s a : Symbol) (xs R : List Symbol) :
     write s (leftView (a :: xs) R) = leftView (s :: xs) R := rfl
 
+/-- `leftView` of `B` blank cells places `B - 1` blanks on the left and `none` under the head. -/
 theorem leftView_blanks (B : Nat) (R : List Symbol) :
     leftView (List.replicate B none) R = (List.replicate (B - 1) none, none, R) := by
   cases B <;> rfl
 
+/-- Sequential composition of `n` copies of a single-exit `Block 1`. -/
 def repSeq : Nat → Block 1 → Block 1
   | 0, _ => Block.nop
   | n + 1, B => B.seq (repSeq n B)
 
+/-- Row length of `repSeq n B` equals `n * B.len`. -/
 @[simp] theorem repSeq_len (n : Nat) (B : Block 1) : (repSeq n B).len = n * B.len := by
   induction n with
   | zero => exact (Nat.zero_mul _).symm
   | succ n ih => rw [repSeq, Block.seq_len, ih, Nat.succ_mul, Nat.add_comm]
 
+/-- `Block 1` scanning right past non-`some false` cells until landing on the `some false` sentinel. -/
 def returnSentinel : Block 1 := Block.loop (Block.branch3 (1, 2) (0, 4) (1, 2))
+/-- `Block 1` scanning left across one unary register slot (`some true`s terminated by `none`). -/
 def skipSlot : Block 1 := Block.loop (Block.branch3 (0, 1) (0, 1) (1, 1))
+/-- `Block 1` appending one `some true` to the current unary slot by overwriting its `none` delimiter and moving left. -/
 def growSlot : Block 1 := (Block.loop (Block.branch3 (0, 5) (0, 5) (1, 1))).seq (Block.atom 1)
+/-- `Block 1` erasing all `some true` marks in one unary slot to `none` while moving left across it. -/
 def wipeSlot : Block 1 :=
   Block.loop ((Block.branch3 (0, 1) (0, 1) (1, 3)).seq2
     (Block.nop.retarget (fun _ => 0)) ((Block.atom 1).retarget (fun _ => 1)))
+/-- `Block 1` shifting one unary slot one cell to the left. -/
 def shiftSlotLeft : Block 1 :=
   (Block.branch3 (0, 1) (0, 1) (1, 3)).seq2 Block.nop ((Block.atom 1).seq growSlot)
+/-- `Block 1` shifting one unary slot one cell to the right. -/
 def shiftSlotRight : Block 1 :=
   (Block.branch3 (0, 2) (0, 2) (1, 3)).seq2 Block.nop
     ((Block.atom 2).seq ((Block.loop (Block.branch3 (0, 5) (0, 5) (1, 2))).seq (Block.atom 2)))
 
+/-- Row length of `returnSentinel` is `1`. -/
 @[simp] theorem returnSentinel_len : returnSentinel.len = 1 := rfl
+/-- Row length of `skipSlot` is `1`. -/
 @[simp] theorem skipSlot_len : skipSlot.len = 1 := rfl
+/-- Row length of `growSlot` is `2`. -/
 @[simp] theorem growSlot_len : growSlot.len = 2 := rfl
+/-- Row length of `wipeSlot` is `2`. -/
 @[simp] theorem wipeSlot_len : wipeSlot.len = 2 := rfl
+/-- Row length of `shiftSlotLeft` is `4`. -/
 @[simp] theorem shiftSlotLeft_len : shiftSlotLeft.len = 4 := rfl
+/-- Row length of `shiftSlotRight` is `4`. -/
 @[simp] theorem shiftSlotRight_len : shiftSlotRight.len = 4 := rfl
 
 private theorem _root_.PNP.BinaryBlock.Installed.sl {k : Nat} {B₁ : Block 1} {B₂ : Block (k + 1)} {p : BinaryMachine.Program} {b : Nat} {e : Fin (k + 1) → Nat}
@@ -264,6 +325,7 @@ private theorem rep_append_cons {α : Type*} (k : Nat) (a : α) (R : List α) :
     List.replicate k a ++ a :: R = List.replicate (k + 1) a ++ R := by
   rw [List.replicate_succ', List.append_assoc]; rfl
 
+/-- Exact step count and final tape configuration of `returnSentinel` scanning to `some false`. -/
 theorem returnSentinel_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed returnSentinel p base exits) (L mid R : List Symbol)
     (hmid : ∀ s ∈ mid, s ≠ some false) :
@@ -285,6 +347,7 @@ theorem returnSentinel_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fi
     rw [List.length_cons, Nat.add_comm _ 1, List.reverse_cons, List.append_assoc]
     have := execComp h1 h2; exact this
 
+/-- Exact step count (`u + 1`) and tape effect of `skipSlot` crossing `slot u`. -/
 theorem skipSlot_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed skipSlot p base exits) (u : Nat) (rest R : List Symbol) :
     Executes (step p) (base, leftView (slot u ++ rest) R) (u + 1)
@@ -305,6 +368,7 @@ theorem skipSlot_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 �
     rw [hr, Nat.add_comm (u + 1) 1]
     have := execComp h1 h2; exact this
 
+/-- Exact step count and tape effect of `repSeq regs.length skipSlot` crossing `arena regs`. -/
 theorem rep_skipSlot_exec {p : BinaryMachine.Program} : ∀ (regs : List Nat) {base : Nat}
     {exits : Fin 1 → Nat} (_h : Installed (repSeq regs.length skipSlot) p base exits)
     (rest R : List Symbol),
@@ -321,6 +385,7 @@ theorem rep_skipSlot_exec {p : BinaryMachine.Program} : ∀ (regs : List Nat) {b
       List.length_append, slot_length, List.reverse_append, List.append_assoc]
     have := execComp h1 h2; exact this
 
+/-- Exact step count (`u + 2`) and tape effect of `growSlot` incrementing `slot u` in place. -/
 theorem growSlot_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed growSlot p base exits) (u : Nat) (rest R : List Symbol) :
     Executes (step p) (base, leftView (slot u ++ rest) R) (u + 2)
@@ -349,6 +414,7 @@ theorem growSlot_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 �
     (congrArg some (left_leftView_cons _ _ _))
   have := execComp h1 h2; exact this
 
+/-- Exact step count (`2 * u + 1`) and tape effect of `wipeSlot` blanking `slot u`. -/
 theorem wipeSlot_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed wipeSlot p base exits) (u : Nat) (rest R : List Symbol) :
     Executes (step p) (base, leftView (slot u ++ rest) R) (2 * u + 1)
@@ -370,6 +436,7 @@ theorem wipeSlot_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 �
     rw [Nat.mul_succ, Nat.add_right_comm, Nat.add_comm _ 2]
     exact execComp h12 h3
 
+/-- Step-bounded execution specification of `repSeq regs.length wipeSlot` blanking `arena regs`. -/
 theorem rep_wipeSlot_exec {p : BinaryMachine.Program} : ∀ (regs : List Nat) {base : Nat}
     {exits : Fin 1 → Nat} (_h : Installed (repSeq regs.length wipeSlot) p base exits)
     (rest R : List Symbol),
@@ -390,10 +457,12 @@ theorem rep_wipeSlot_exec {p : BinaryMachine.Program} : ∀ (regs : List Nat) {b
         List.length_append, slot_length, Nat.add_comm (u + 1), List.replicate_add, List.append_assoc]
       have := execComp h1 h2; exact this
 
+/-- Helper tape layout produced when slots `ws` have been shifted left by one cell (`none` before `1^w`). -/
 def shiftedSlots : List Nat → List Symbol
   | [] => []
   | w :: ws => (none :: List.replicate w (some true)) ++ shiftedSlots ws
 
+/-- Appending a trailing `none` to `shiftedSlots ws` recovers `none :: arena ws`. -/
 theorem shiftedSlots_append_none (ws : List Nat) : shiftedSlots ws ++ [none] = none :: arena ws := by
   induction ws with
   | nil => rfl
@@ -401,12 +470,14 @@ theorem shiftedSlots_append_none (ws : List Nat) : shiftedSlots ws ++ [none] = n
     simp only [shiftedSlots, List.cons_append, List.append_assoc]
     rw [ih]; simp only [arena_cons, slot, List.append_assoc]; rfl
 
+/-- No cell in `shiftedSlots ws` holds `some false`. -/
 theorem shiftedSlots_nonFalse {ws : List Nat} {s : Symbol} (hs : s ∈ shiftedSlots ws) : s ≠ some false := by
   have hm : s ∈ none :: arena ws := shiftedSlots_append_none ws ▸ List.mem_append_left _ hs
   rcases List.mem_cons.mp hm with rfl | ha
   · intro h; cases h
   · exact arena_nonFalse ha
 
+/-- Step-bounded execution specification of `shiftSlotLeft` on a single slot `u`. -/
 theorem shiftSlotLeft_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed shiftSlotLeft p base exits) (u : Nat) (rest R : List Symbol) :
     ∃ t, 1 ≤ t ∧ t ≤ u + 4 ∧ Executes (step p) (base, leftView (slot u ++ rest) R) t
@@ -430,6 +501,7 @@ theorem shiftSlotLeft_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin
     refine ⟨1 + (1 + (k + 2)), Nat.le_add_right 1 _, by simp +arith only, ?_⟩
     rw [hrep]; exact execComp hs1 (execComp hs2 hs3)
 
+/-- Step-bounded execution specification of `repSeq ws.length shiftSlotLeft` shifting all slots in `ws` left by one cell. -/
 theorem rep_shiftSlotLeft_exec {p : BinaryMachine.Program} : ∀ (ws : List Nat) {base : Nat}
     {exits : Fin 1 → Nat} (_h : Installed (repSeq ws.length shiftSlotLeft) p base exits)
     (rest R : List Symbol),
@@ -450,6 +522,7 @@ theorem rep_shiftSlotLeft_exec {p : BinaryMachine.Program} : ∀ (ws : List Nat)
         shiftedSlots, List.reverse_append, List.append_assoc]
       have := execComp h1 h2; exact this
 
+/-- Reversing `arena ws` and appending `none` yields `none :: arena ws.reverse`. -/
 theorem arena_reverse_append_none (ws : List Nat) :
     (arena ws).reverse ++ [none] = none :: arena ws.reverse := by
   induction ws with
@@ -462,6 +535,7 @@ theorem arena_reverse_append_none (ws : List Nat) :
       _ = none :: (arena ws.reverse ++ slot w) := by rw [ih]; simp [slot, List.append_assoc]
       _ = none :: arena (w :: ws).reverse := by simp [arena_append]
 
+/-- Step-bounded execution specification of `shiftSlotRight` shifting a reversed slot `w` right by one cell. -/
 theorem shiftSlotRight_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed shiftSlotRight p base exits) (w : Nat) (L : List Symbol) (r0 : Symbol) (rt : List Symbol) :
     let ys := slot w ++ r0 :: rt
@@ -504,6 +578,7 @@ theorem shiftSlotRight_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fi
     exact ⟨1 + (1 + ((d + 1) + 1)), Nat.le_add_right 1 _, by simp +arith only,
       execComp hs1 (execComp hs2 (execComp hs3 hs4))⟩
 
+/-- Step-bounded execution specification of `repSeq ws.length shiftSlotRight` shifting `arena ws` right by one cell. -/
 theorem rep_shiftSlotRight_exec {p : BinaryMachine.Program} : ∀ (ws : List Nat) {base : Nat}
     {exits : Fin 1 → Nat} (_h : Installed (repSeq ws.length shiftSlotRight) p base exits)
     (L : List Symbol) (r0 : Symbol) (rt : List Symbol),
@@ -530,17 +605,21 @@ theorem rep_shiftSlotRight_exec {p : BinaryMachine.Program} : ∀ (ws : List Nat
       rw [hys, List.reverse_cons, arena_append, arena_cons, arena_nil, List.append_nil, List.append_assoc]
       have := execComp h1 h2; exact this
 
+/-- List of `n` blank (`none`) tape symbols. -/
 abbrev blanks (n : Nat) : List Symbol := List.replicate n none
 
+/-- `Block 1` erasing all `S` register slots left of the sentinel and blanking the sentinel itself. -/
 def wipeArena (S : Nat) : Block 1 :=
   (Block.atom 1).seq ((repSeq S wipeSlot).seq (returnSentinel.seq (Block.atom 3)))
 
+/-- Row length formula for `wipeArena S`. -/
 @[simp] theorem wipeArena_len (S : Nat) : (wipeArena S).len = 1 + (S * 2 + 2) := by simp [wipeArena]
 
 private theorem wipeArena_bound {s len tw : Nat} (htw : tw ≤ 2 * s + len) :
     1 + (tw + ((s + len + 1 + 1) + 1)) ≤ 3 * s + 2 * len + 4 := by
   have := Nat.add_le_add_right htw (s + len + 4); simp +arith only at this ⊢; exact this
 
+/-- Step-bounded execution specification of `wipeArena S`, restoring blanks to the left of `R₀`. -/
 theorem wipeArena_exec {p : BinaryMachine.Program} {S base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (wipeArena S) p base exits) (regs : List Nat) (hS : regs.length = S)
     (B : Nat) (R₀ : List Symbol) :
@@ -567,10 +646,12 @@ theorem wipeArena_exec {p : BinaryMachine.Program} {S base : Nat} {exits : Fin 1
   · rw [hml]; exact wipeArena_bound htw
   exact execComp hs1 (execComp hsw (execComp hs_ret hs3))
 
+/-- `Block 1` incrementing register slot `j` in an `S`-slot arena (shifting slots `> j` left by 1) and returning to the sentinel. -/
 def incSlot (S j : Nat) : Block 1 :=
   (Block.atom 1).seq ((repSeq j skipSlot).seq
     (growSlot.seq ((repSeq (S - 1 - j) shiftSlotLeft).seq returnSentinel)))
 
+/-- Row length formula for `incSlot S j`. -/
 @[simp] theorem incSlot_len (S j : Nat) : (incSlot S j).len = 1 + (j * 1 + (2 + ((S - 1 - j) * 4 + 1))) := by
   simp [incSlot]
 
@@ -610,6 +691,7 @@ private theorem incSlot_bound {S j ps u qs rs tsh : Nat} (hj : j < S) (hsum : ps
   have h1 := Nat.add_le_add htsh (j_add_4sub_le hj)
   simp +arith only [← hsum] at h1 ⊢; exact h1
 
+/-- Step-bounded execution specification of `incSlot S j` updating `regs[j] ↦ regs[j] + 1`. -/
 theorem incSlot_exec {p : BinaryMachine.Program} {S j base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (incSlot S j) p base exits) (regs : List Nat) (hS : regs.length = S) (hj : j < S)
     (B : Nat) (R₀ : List Symbol) :
@@ -674,18 +756,22 @@ theorem incSlot_exec {p : BinaryMachine.Program} {S j base : Nat} {exits : Fin 1
   · rw [hp_len, hmid_len]; exact incSlot_bound hj hsum (hdlS ▸ htsh)
   · exact execComp hs1 (execComp hs2 (execComp hs3 (execComp hs4 hs5)))
 
+/-- Positive-branch tail of `decSlot S j`: shifts slots `> j` right by 1, closes the gap, and returns to the sentinel. -/
 def decPosTail (S j : Nat) : Block 1 :=
   (repSeq (S - j) skipSlot).seq ((Block.atom 2).seq ((Block.atom 2).seq
     ((repSeq (S - 1 - j) shiftSlotRight).seq ((Block.atom 3).seq returnSentinel))))
 
+/-- Two-exit `Block 2` decrementing register slot `j`: exits on `0` if `regs[j] = 0`, or decrements and exits on `1` if `regs[j] > 0`. -/
 def decSlot (S j : Nat) : Block 2 :=
   (Block.atom 1).seq ((repSeq j skipSlot).seq
     ((Block.branch3 (0, 2) (0, 2) (1, 1)).seq2
       (returnSentinel.retarget (fun _ => 0))
       ((decPosTail S j).retarget (fun _ => 1))))
 
+/-- Row length formula for `decPosTail S j`. -/
 @[simp] theorem decPosTail_len (S j : Nat) :
     (decPosTail S j).len = (S - j) * 1 + (1 + (1 + ((S - 1 - j) * 4 + (1 + 1)))) := by simp [decPosTail]
+/-- Row length formula for `decSlot S j`. -/
 @[simp] theorem decSlot_len (S j : Nat) :
     (decSlot S j).len = 1 + (j * 1 + (1 + 1 + (decPosTail S j).len)) := by simp [decSlot]
 
@@ -711,6 +797,7 @@ private theorem decPos_bound {S j k ps qs rs tshr : Nat} (hj : j < S) (hsum : ps
   simp +arith only [← hsum] at h1 ⊢
   exact Nat.le_trans h1 (Nat.le_add_right _ 1)
 
+/-- Step-bounded execution specification of `decSlot S j` on the zero branch (`regs[j] = 0`, exit `0`). -/
 theorem decSlot_exec_zero {p : BinaryMachine.Program} {S j base : Nat} {exits : Fin 2 → Nat}
     (h : Installed (decSlot S j) p base exits) (regs : List Nat) (hS : regs.length = S) (hj : j < S)
     (hz : regs.getD j 0 = 0) (B : Nat) (R₀ : List Symbol) :
@@ -747,6 +834,7 @@ theorem decSlot_exec_zero {p : BinaryMachine.Program} {S j base : Nat} {exits : 
   · rw [List.length_reverse, hp_len]; exact decZero_bound hj hsum
   · exact execComp hs1 (execComp hs2 (execComp hs3 hs4))
 
+/-- Step-bounded execution specification of `decSlot S j` on the positive branch (`regs[j] > 0`, exit `1`). -/
 theorem decSlot_exec_pos {p : BinaryMachine.Program} {S j base : Nat} {exits : Fin 2 → Nat}
     (h : Installed (decSlot S j) p base exits) (regs : List Nat) (hS : regs.length = S) (hj : j < S)
     (hpos : 0 < regs.getD j 0) (B : Nat) (R₀ : List Symbol) :
@@ -843,11 +931,13 @@ theorem decSlot_exec_pos {p : BinaryMachine.Program} {S j base : Nat} {exits : F
 
 /-! ## Uniform-Stride Instruction Tables and `compileUnbounded` -/
 
+/-- Pad any `Block k` with no-op halt rows up to uniform stride `W ≥ B.len`. -/
 def padBlock {k : Nat} (W : Nat) (B : Block k) (h : B.len ≤ W) : Block k where
   len := W
   rows base exits := B.rows base exits ++ List.replicate (W - B.len) (constRow base 6)
   rows_length _ _ := by rw [List.length_append, B.rows_length, List.length_replicate, Nat.add_sub_of_le h]
 
+/-- Installing `padBlock W B hle` implies `B` itself is installed at the same base and exits. -/
 theorem Installed.of_padBlock {k W : Nat} {B : Block k} {hle : B.len ≤ W} {p : BinaryMachine.Program}
     {base : Nat} {exits : Fin k → Nat} (h : Installed (padBlock W B hle) p base exits) :
     Installed B p base exits :=
@@ -855,10 +945,12 @@ theorem Installed.of_padBlock {k W : Nat} {B : Block k} {hle : B.len ≤ W} {p :
     rw [h.2.2 j (Nat.lt_of_lt_of_le hj hle)]
     exact List.getElem?_append_left ((B.rows_length _ _).symm ▸ hj)⟩
 
+/-- Concatenate `M` uniform-stride (`W`-row) instruction blocks generated by `mkSlot`. -/
 def slotTable (W M : Nat) (mkSlot : Nat → Nat → BinaryMachine.Program) (base : Nat) :
     BinaryMachine.Program :=
   ((List.range M).map fun i => mkSlot i (base + i * W)).flatten
 
+/-- Total row length of `slotTable W M mkSlot base` equals `M * W`. -/
 theorem slotTable_length (W M : Nat) (mkSlot : Nat → Nat → BinaryMachine.Program) (base : Nat)
     (hW : ∀ i < M, (mkSlot i (base + i * W)).length = W) :
     (slotTable W M mkSlot base).length = M * W := by
@@ -870,6 +962,7 @@ theorem slotTable_length (W M : Nat) (mkSlot : Nat → Nat → BinaryMachine.Pro
     change (slotTable W M mkSlot base).length + (mkSlot M (base + M * W)).length = (M + 1) * W
     rw [ih (fun i hi => hW i (Nat.lt_succ_of_lt hi)), hW M (Nat.lt_succ_self M), Nat.succ_mul]
 
+/-- Row indexing lemma for `slotTable W M mkSlot base` at slot `i < M`, offset `j < W`. -/
 theorem slotTable_get (W M : Nat) (mkSlot : Nat → Nat → BinaryMachine.Program) (base : Nat)
     (hW : ∀ i < M, (mkSlot i (base + i * W)).length = W) {i j : Nat} (hi : i < M) (hj : j < W) :
     (slotTable W M mkSlot base)[i * W + j]? = (mkSlot i (base + i * W))[j]? := by
@@ -890,17 +983,22 @@ theorem slotTable_get (W M : Nat) (mkSlot : Nat → Nat → BinaryMachine.Progra
       subst heq
       rw [List.getElem?_append_right (hlen.symm ▸ Nat.le_add_right _ _), hlen, Nat.add_sub_cancel_left]
 
+/-- `Block 1` scanning right across the input bits `x` and converting them into unary `some true`s before writing the sentinel. -/
 def scanConvertX : Block 1 :=
   Block.loop ((Block.branch3 (0, 4) (1, 5) (1, 5)).seq2
     (Block.nop.retarget (fun _ => 0)) ((Block.atom 2).retarget (fun _ => 1)))
 
+/-- `Block 1` initializing an `(r + 1)`-slot arena with input length `|x|` in register `0` and `0` in remaining registers. -/
 def initUnbounded (r : Nat) : Block 1 :=
   (repSeq (r + 1) (Block.atom 1)).seq ((repSeq (r + 1) (Block.atom 2)).seq scanConvertX)
 
+/-- Row length of `scanConvertX` is `2`. -/
 @[simp] theorem scanConvertX_len : scanConvertX.len = 2 := rfl
+/-- Row length formula for `initUnbounded r`. -/
 @[simp] theorem initUnbounded_len (r : Nat) : (initUnbounded r).len = (r + 1) * 1 + ((r + 1) * 1 + 2) := by
   simp [initUnbounded]
 
+/-- Stepping left `m` times from an empty left tape produces `m` blank cells. -/
 theorem rep_atom1_blanks {p : BinaryMachine.Program} : ∀ (m : Nat) {base : Nat} {exits : Fin 1 → Nat}
     (_h : Installed (repSeq m (Block.atom 1)) p base exits) (R : List Symbol),
     Executes (step p) (entry (repSeq m (Block.atom 1)) base exits, [], none, R) m
@@ -916,6 +1014,7 @@ theorem rep_atom1_blanks {p : BinaryMachine.Program} : ∀ (m : Nat) {base : Nat
     rw [repSeq_entry_succ _ _ Nat.zero_lt_one]
     have h12 := execComp h1 h2; rw [Nat.add_comm 1 m] at h12; exact h12
 
+/-- Stepping right `m` times across `m` blanks restores the head to `r0`. -/
 theorem rep_atom2_blanks {p : BinaryMachine.Program} : ∀ (m : Nat) {base : Nat} {exits : Fin 1 → Nat}
     (_h : Installed (repSeq m (Block.atom 2)) p base exits) (L : List Symbol) (r0 : Symbol) (rt : List Symbol),
     let ys := blanks m ++ r0 :: rt
@@ -934,6 +1033,7 @@ theorem rep_atom2_blanks {p : BinaryMachine.Program} : ∀ (m : Nat) {base : Nat
     rw [repSeq_entry_succ _ _ Nat.zero_lt_one]
     have h12 := execComp h1 h2; rw [Nat.add_comm 1 m] at h12; exact h12
 
+/-- Exact execution specification (`2 * |xs| + 1` steps) of `scanConvertX` on binary word `xs`. -/
 theorem scanConvertX_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed scanConvertX p base exits) (xs : Word) :
     ∀ (L : List Symbol),
@@ -956,6 +1056,7 @@ theorem scanConvertX_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 
     rw [List.length_cons, Nat.mul_succ, Nat.add_right_comm, Nat.add_comm _ 2]
     exact execComp h12 h3
 
+/-- Exact execution specification of `initUnbounded r` preparing `arena (|x| :: 0^r)` left of the sentinel. -/
 theorem initUnbounded_exec {p : BinaryMachine.Program} {r base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (initUnbounded r) p base exits) (x : Word) :
     Executes (step p) (base, (initial x).2) (2 * r + 2 * x.length + 3)
@@ -977,12 +1078,15 @@ theorem initUnbounded_exec {p : BinaryMachine.Program} {r base : Nat} {exits : F
   have ht : 1 + r + (r + 1 + (2 * x.length + 1)) = 2 * r + 2 * x.length + 3 := by simp +arith only
   exact ht ▸ execComp hs1 (execComp hs2 hs3)
 
+/-- Initial register vector for unbounded compilation: `[n, 0, ..., 0]` of length `r`. -/
 def initUnboundedRegs : Nat → Nat → List Nat
   | 0, _ => []
   | r + 1, n => n :: List.replicate r 0
 
+/-- Uniform row stride `5 * S + 4` allocated to each instruction in `compileUnbounded`. -/
 def unboundedStride (S : Nat) : Nat := 5 * S + 4
 
+/-- Unpadded `Block 2` implementing a single `RawRegInstr` over an `S`-slot arena for `r` registers. -/
 def rawUnboundedInstr (S r : Nat) (ins : RawRegInstr) : Block 2 :=
   if ins.1 = 0 ∨ r ≤ (ins.1 - 1) / 2 then (Block.atom 4).retarget (fun _ => 0)
   else if ins.1 % 2 = 1 then (incSlot S ((ins.1 - 1) / 2)).retarget (fun _ => 0)
@@ -1000,6 +1104,7 @@ private theorem decSlot_len_le {S j : Nat} (hj : j < S) : (decSlot S j).len ≤ 
     Nat.add_sub_of_le (Nat.le_of_lt hj), show 5 * (S' + 1) + 4 = (S' + 1) + 4 * S' + 8 by simp +arith only]
   exact Nat.add_le_add (Nat.add_le_add_left (Nat.mul_le_mul_left 4 (Nat.sub_le S' j)) _) (Nat.le_succ 7)
 
+/-- Every `rawUnboundedInstr S r ins` (`r < S`) fits within `unboundedStride S` rows. -/
 theorem rawUnboundedInstr_len_le (S r : Nat) (hSr : r < S) (ins : RawRegInstr) :
     (rawUnboundedInstr S r ins).len ≤ unboundedStride S := by
   unfold rawUnboundedInstr unboundedStride
@@ -1008,20 +1113,26 @@ theorem rawUnboundedInstr_len_le (S r : Nat) (hSr : r < S) (ins : RawRegInstr) :
   · exact incSlot_len_le (Nat.lt_trans (Nat.lt_of_not_ge fun h => h0 (Or.inr h)) hSr)
   · exact decSlot_len_le (Nat.lt_trans (Nat.lt_of_not_ge fun h => h0 (Or.inr h)) hSr)
 
+/-- Stride-padded `Block 2` for one instruction in `compileUnbounded`. -/
 def paddedUnboundedInstr (S r : Nat) (hSr : r < S) (ins : RawRegInstr) : Block 2 :=
   padBlock (unboundedStride S) (rawUnboundedInstr S r ins) (rawUnboundedInstr_len_le S r hSr ins)
 
+/-- Base row address of the instruction table inside `compileUnbounded`. -/
 abbrev unboundedIBase (r base : Nat) : Nat := base + (initUnbounded r).len
+/-- Base row address of the trailing `wipeArena` block inside `compileUnbounded`. -/
 abbrev unboundedWBase (r progLen base : Nat) : Nat :=
   unboundedIBase r base + progLen * unboundedStride (r + 1)
+/-- Jump target row for program counter `q` (instruction `q` if in bounds, else `unboundedWBase`). -/
 abbrev unboundedTgt (r progLen base q : Nat) : Nat :=
   if q < progLen then unboundedIBase r base + q * unboundedStride (r + 1)
   else unboundedWBase r progLen base
+/-- Two-exit jump vector for one `RawRegInstr` in `compileUnbounded`. -/
 abbrev unboundedExits (r progLen base : Nat) (ins : RawRegInstr) : Fin 2 → Nat :=
   if ins.1 = 0 ∨ r ≤ (ins.1 - 1) / 2 then
     exits2 (unboundedWBase r progLen base) (unboundedWBase r progLen base)
   else exits2 (unboundedTgt r progLen base ins.2.1) (unboundedTgt r progLen base ins.2.2)
 
+/-- Compile an `r`-register `RawRegProg` into a single-exit `Block 1` (`initUnbounded` + instruction table + `wipeArena`). -/
 def compileUnbounded (r : Nat) (prog : RawRegProg) : Block 1 where
   len := (initUnbounded r).len + prog.length * unboundedStride (r + 1) + (wipeArena (r + 1)).len
   rows base exits :=
@@ -1076,6 +1187,7 @@ private theorem slotTable_slot_installed {k W M base preLen pc : Nat}
       List.getElem?_append_right (hpre.symm ▸ Nat.le_add_right _ _), hpre, Nat.add_sub_cancel_left,
       slotTable_get W M mkSlot (base + preLen) hmkW hpc hj, hslot]
 
+/-- Decomposition of `Installed (compileUnbounded r prog)` into installed initializer, per-instruction blocks, and trailing `wipeArena`. -/
 theorem Installed.compileUnbounded_parts {r : Nat} {prog : RawRegProg} {p : BinaryMachine.Program}
     {base : Nat} {exits : Fin 1 → Nat} (h : Installed (compileUnbounded r prog) p base exits) :
     Installed (initUnbounded r) p base (exits1 (unboundedTgt r prog.length base 0)) ∧
@@ -1187,6 +1299,7 @@ private theorem unb_r0_bound {n maxRegSum tw c : Nat} (hc : c ≤ 1) (htw : tw �
 private theorem compileUnbounded_len_pos (r : Nat) (prog : RawRegProg) : 0 < (compileUnbounded r prog).len :=
   Nat.add_pos_right _ (Nat.add_pos_left Nat.zero_lt_one _)
 
+/-- Step-counted simulation theorem for `compileUnbounded r prog` given halting time `T_reg` and peak register sum `maxRegSum`. -/
 theorem compileUnbounded_exec {r : Nat} {prog : RawRegProg} {p : BinaryMachine.Program}
     {base : Nat} {exits : Fin 1 → Nat} (h : Installed (compileUnbounded r prog) p base exits)
     (x : Word) {T_reg maxRegSum : Nat}
@@ -1304,9 +1417,11 @@ theorem compileUnbounded_exec {r : Nat} {prog : RawRegProg} {p : BinaryMachine.P
     exact ⟨(2 * (r' + 1) + 2 * x.length + 3) + ts, nl, Nat.le_trans hts_lo (Nat.le_add_left ts _),
       unb_final_bound hts_hi, execComp hs_init hs_sim⟩
 
+/-- Complete `BinaryMachine.Program` compiling `compileUnbounded r prog` followed by halting with constant output `b`. -/
 def compileUnboundedProg (r : Nat) (prog : RawRegProg) (b : Bool) : BinaryMachine.Program :=
   ((compileUnbounded r prog).seq (Block.haltBool b)).toProgram
 
+/-- Evaluation soundness of `compileUnboundedProg`: returns `some b` within the explicit polynomial bound in `(r, |x|, T_reg, maxRegSum)`. -/
 theorem compileUnboundedProg_eval (r : Nat) (prog : RawRegProg) (b : Bool) (x : Word)
     {T_reg maxRegSum : Nat}
     (hhalt : HaltsIn (regStepCfg r prog) (0, initUnboundedRegs r x.length) T_reg)
@@ -1334,56 +1449,83 @@ theorem compileUnboundedProg_eval (r : Nat) (prog : RawRegProg) (b : Bool) (x : 
 
 /-! ## Input-Preserving Fuel Initializer and `compileFuelBounded` -/
 
+/-- `Block 1` opening a 2-cell blank bubble immediately to the left of input `x`. -/
 def setupBubble : Block 1 := (Block.atom 1).seq ((Block.atom 1).seq (Block.atom 2))
+/-- `Block 1` scanning left across copied input bits until the bubble blank delimiter. -/
 def skipBitsLeft : Block 1 := Block.loop (Block.branch3 (0, 1) (1, 1) (1, 1))
+/-- `Block 1` extending the left unary counter of `some true`s by one cell. -/
 def growOnesLeft : Block 1 := Block.loop (Block.branch3 (0, 5) (0, 5) (1, 1))
+/-- `Block 1` scanning right across the unary counter of `some true`s to its right delimiter. -/
 def skipOnesRight : Block 1 := Block.loop (Block.branch3 (0, 2) (0, 2) (1, 2))
+/-- `Block 1` scanning right across copied input bits back to the active bubble blank. -/
 def skipBitsRight : Block 1 := Block.loop (Block.branch3 (0, 3) (1, 2) (1, 2))
+/-- `Block 1` scanning left across the unary counter without modifying it. -/
 def skipOnesStay : Block 1 := Block.loop (Block.branch3 (0, 3) (0, 3) (1, 1))
 
+/-- `Block 1` incrementing the left-of-bubble unary length counter and returning to the bubble. -/
 def incBubbleCounter : Block 1 :=
   skipBitsLeft.seq (growOnesLeft.seq (skipOnesRight.seq skipBitsRight))
 
+/-- `Block 1` shifting one input bit one cell left across the bubble. -/
 def bubbleShiftBit : Block 1 :=
   (Block.branch3 (0, 3) (0, 3) (1, 3)).seq2
     ((Block.atom 1).seq (Block.atom 4)) ((Block.atom 1).seq (Block.atom 5))
 
+/-- `Block 1` bubble-shifting every bit of input `x` left while counting `|x|` in unary to its left. -/
 def bubbleLoop : Block 1 :=
   Block.loop ((Block.atom 2).seq ((Block.branch3 (0, 3) (1, 4) (1, 5)).seq2
     (Block.nop.retarget (fun _ => 0)) ((bubbleShiftBit.seq incBubbleCounter).retarget (fun _ => 1))))
 
+/-- `Block 1` restoring one input bit one cell right across the bubble. -/
 def restoreShiftBit : Block 1 :=
   (Block.branch3 (0, 3) (0, 3) (1, 3)).seq2
     ((Block.atom 2).seq ((Block.atom 4).seq (Block.atom 1)))
     ((Block.atom 2).seq ((Block.atom 5).seq (Block.atom 1)))
 
+/-- `Block 1` restoring all bits of input `x` back to their original positions on the right. -/
 def restoreLoop : Block 1 :=
   Block.loop ((Block.atom 1).seq ((Block.branch3 (0, 3) (1, 4) (1, 5)).seq2
     (Block.nop.retarget (fun _ => 0)) (restoreShiftBit.retarget (fun _ => 1))))
 
+/-- `Block 1` padding `r` zero register slots to the left of the unary `|x|` fuel counter and placing the sentinel. -/
 def padFuelArena (r : Nat) : Block 1 :=
   (Block.atom 1).seq (skipOnesStay.seq ((repSeq r (Block.atom 1)).seq
     ((repSeq (r + 1) (Block.atom 2)).seq (skipOnesRight.seq (Block.atom 4)))))
 
+/-- Input-preserving initializer `Block 1` creating the `(r + 2)`-slot arena `[|x|, 0, ..., 0]` to the left of `x` without modifying `x`. -/
 def initPreserveX (r : Nat) : Block 1 :=
   setupBubble.seq (bubbleLoop.seq ((Block.atom 1).seq (restoreLoop.seq (padFuelArena r))))
 
+/-- Row length of `setupBubble` is `3`. -/
 @[simp] theorem setupBubble_len : setupBubble.len = 3 := rfl
+/-- Row length of `skipBitsLeft` is `1`. -/
 @[simp] theorem skipBitsLeft_len : skipBitsLeft.len = 1 := rfl
+/-- Row length of `growOnesLeft` is `1`. -/
 @[simp] theorem growOnesLeft_len : growOnesLeft.len = 1 := rfl
+/-- Row length of `skipOnesRight` is `1`. -/
 @[simp] theorem skipOnesRight_len : skipOnesRight.len = 1 := rfl
+/-- Row length of `skipBitsRight` is `1`. -/
 @[simp] theorem skipBitsRight_len : skipBitsRight.len = 1 := rfl
+/-- Row length of `skipOnesStay` is `1`. -/
 @[simp] theorem skipOnesStay_len : skipOnesStay.len = 1 := rfl
+/-- Row length of `incBubbleCounter` is `4`. -/
 @[simp] theorem incBubbleCounter_len : incBubbleCounter.len = 4 := rfl
+/-- Row length of `bubbleShiftBit` is `5`. -/
 @[simp] theorem bubbleShiftBit_len : bubbleShiftBit.len = 5 := rfl
+/-- Row length of `bubbleLoop` is `11`. -/
 @[simp] theorem bubbleLoop_len : bubbleLoop.len = 11 := rfl
+/-- Row length of `restoreShiftBit` is `7`. -/
 @[simp] theorem restoreShiftBit_len : restoreShiftBit.len = 7 := rfl
+/-- Row length of `restoreLoop` is `9`. -/
 @[simp] theorem restoreLoop_len : restoreLoop.len = 9 := rfl
+/-- Row length formula for `padFuelArena r`. -/
 @[simp] theorem padFuelArena_len (r : Nat) : (padFuelArena r).len = 1 + (1 + (r * 1 + ((r + 1) * 1 + (1 + 1)))) := by
   simp [padFuelArena]
+/-- Row length formula for `initPreserveX r`. -/
 @[simp] theorem initPreserveX_len (r : Nat) : (initPreserveX r).len = 3 + (11 + (1 + (9 + (padFuelArena r).len))) := by
   simp [initPreserveX]
 
+/-- Execution specification of `skipBitsLeft` scanning left across `pref`. -/
 theorem skipBitsLeft_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed skipBitsLeft p base exits) (pref : Word) (rest R : List Symbol) :
     Executes (step p) (base, leftView ((pref.map some).reverse ++ none :: rest) R) (pref.length + 1)
@@ -1402,6 +1544,7 @@ theorem skipBitsLeft_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 
     simpa only [List.map_append, List.map_singleton, List.reverse_append, List.reverse_singleton,
       List.nil_append, List.length_append, List.length_singleton, List.cons_append, List.append_assoc] using h12
 
+/-- Execution specification of `growOnesLeft` appending a `some true` to `k` unary ones. -/
 theorem growOnesLeft_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed growOnesLeft p base exits) (k : Nat) (R : List Symbol) :
     Executes (step p) (base, leftView (List.replicate k (some true)) R) (k + 1)
@@ -1417,6 +1560,7 @@ theorem growOnesLeft_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 
     rw [rep_append_cons] at hs2
     exact Nat.add_comm 1 (k + 1) ▸ execComp hs1 hs2
 
+/-- Execution specification of `skipOnesRight` scanning right across `k` unary ones. -/
 theorem skipOnesRight_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed skipOnesRight p base exits) (k : Nat) (L : List Symbol) (r0 : Symbol) (rt : List Symbol) :
     let ys := List.replicate k (some true) ++ none :: r0 :: rt
@@ -1433,6 +1577,7 @@ theorem skipOnesRight_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin
     rw [rep_append_cons] at hs2
     exact Nat.add_comm 1 (k + 1) ▸ execComp hs1 hs2
 
+/-- Execution specification of `skipBitsRight` scanning right across copied word `w`. -/
 theorem skipBitsRight_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed skipBitsRight p base exits) (w : Word) (L R : List Symbol) :
     let ys := (w.map some) ++ none :: R
@@ -1449,6 +1594,7 @@ theorem skipBitsRight_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin
     rw [List.length_cons, Nat.add_comm _ 1, List.map_cons, List.reverse_cons, List.append_assoc]
     exact execComp hs1 hs2
 
+/-- Execution specification of `skipOnesStay` scanning left across `k` unary ones and stopping on the leading blank. -/
 theorem skipOnesStay_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed skipOnesStay p base exits) (k : Nat) (R : List Symbol) :
     Executes (step p) (base, leftView (List.replicate k (some true)) R) (k + 1)
@@ -1470,6 +1616,7 @@ private theorem bubbleLoop_bound {np ns tr : Nat} (htr : tr ≤ ns * (4 * (np + 
   have h1 := Nat.add_le_add (Nat.mul_le_mul_left 4 (Nat.le_add_right np (ns + 1))) htr
   rw [Nat.succ_mul]; simp +arith only [show np + 1 + ns = np + (ns + 1) from by simp +arith only] at h1 ⊢; exact h1
 
+/-- Step-bounded execution specification of `bubbleLoop` counting and shifting input suffix `suff`. -/
 theorem bubbleLoop_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed bubbleLoop p base exits) (nr : Nat) :
     ∀ (suff pref : Word),
@@ -1538,6 +1685,7 @@ theorem bubbleLoop_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 
     · rw [hp1_len, hp1_app, hp1_sum] at hs8
       exact execComp h1_7 hs8
 
+/-- Execution specification of `restoreLoop` shifting all bits of `rem` back into place. -/
 theorem restoreLoop_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed restoreLoop p base exits) (n : Nat) :
     ∀ (rem done : Word),
@@ -1588,6 +1736,7 @@ private theorem initPreserveX_bound {n r tb : Nat} (htb : tb ≤ n * (4 * n + 12
       4 * n ^ 2 + 20 * n + 2 * r + 14 := by
   simp +arith only [Nat.pow_two, Nat.mul_add, Nat.mul_left_comm n 4 n, Nat.mul_comm n 12] at htb ⊢; exact Nat.le_trans htb (Nat.le_succ _)
 
+/-- Step-bounded execution specification (`≤ 4 |x|^2 + 20 |x| + 2 r + 14`) of `initPreserveX r` preserving `x` intact. -/
 theorem initPreserveX_exec {p : BinaryMachine.Program} {r base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (initPreserveX r) p base exits) (x : Word) :
     ∃ t, t ≤ 4 * x.length ^ 2 + 20 * x.length + 2 * r + 14 ∧
@@ -1647,17 +1796,23 @@ theorem initPreserveX_exec {p : BinaryMachine.Program} {r base : Nat} {exits : F
   exact execComp hs_setup (execComp hs_bub (execComp hs_mid (execComp hs_rest
     (execComp hps1 (execComp hps2 (execComp hps3 (execComp hps4 (execComp hps6 hps7))))))))
 
+/-- Build a `Fin 3 → Nat` exit map from three concrete row targets `(e0, e1, e2)`. -/
 def exits3 (e0 e1 e2 : Nat) : Fin 3 → Nat
   | ⟨0, _⟩ => e0
   | ⟨1, _⟩ => e1
   | ⟨_ + 2, _⟩ => e2
 
+/-- Projection `exits3 e0 e1 e2 0 = e0`. -/
 @[simp] theorem exits3_0 (e0 e1 e2 : Nat) : exits3 e0 e1 e2 0 = e0 := rfl
+/-- Projection `exits3 e0 e1 e2 1 = e1`. -/
 @[simp] theorem exits3_1 (e0 e1 e2 : Nat) : exits3 e0 e1 e2 1 = e1 := rfl
+/-- Projection `exits3 e0 e1 e2 2 = e2`. -/
 @[simp] theorem exits3_2 (e0 e1 e2 : Nat) : exits3 e0 e1 e2 2 = e2 := rfl
 
+/-- Uniform row stride `10 * S + 8` allocated to each fuel-guarded instruction in `compileFuelBounded`. -/
 abbrev fuelStride (S : Nat) : Nat := 10 * S + 8
 
+/-- Unpadded `Block 3` executing one `RawRegInstr` guarded by decrementing the fuel slot (`exit 0` = timeout, `exit 1/2` = next PC). -/
 def rawFuelInstr (S r : Nat) (ins : RawRegInstr) : Block 3 :=
   if ins.1 = 0 ∨ r ≤ (ins.1 - 1) / 2 then (Block.atom 4).retarget (fun _ => 1)
   else
@@ -1671,6 +1826,7 @@ private theorem fuel_pair_len_le {a b S : Nat} (ha : a ≤ 5 * S + 4) (hb : b �
   rw [Nat.add_zero, show 10 * S + 8 = (5 * S + 4) + (5 * S + 4) by simp +arith only]
   exact Nat.add_le_add ha hb
 
+/-- Every `rawFuelInstr (r + 2) r ins` fits within `fuelStride (r + 2)` rows. -/
 theorem rawFuelInstr_len_le (S r : Nat) (hS : S = r + 2) (ins : RawRegInstr) :
     (rawFuelInstr S r ins).len ≤ fuelStride S := by
   subst hS; unfold rawFuelInstr fuelStride
@@ -1683,23 +1839,30 @@ theorem rawFuelInstr_len_le (S r : Nat) (hS : S = r + 2) (ins : RawRegInstr) :
     exact fuel_pair_len_le (decSlot_len_le (Nat.lt_succ_of_le (Nat.le_add_left 1 r)))
       (decSlot_len_le (Nat.add_lt_add_right (Nat.lt_of_not_ge fun h => h0 (Or.inr h)) 2))
 
+/-- Stride-padded `Block 3` for one fuel-guarded instruction in `compileFuelBounded`. -/
 def paddedFuelInstr (r : Nat) (ins : RawRegInstr) : Block 3 :=
   padBlock (fuelStride (r + 2)) (rawFuelInstr (r + 2) r ins) (rawFuelInstr_len_le (r + 2) r rfl ins)
 
+/-- Base row address of the fuel-guarded instruction table inside `compileFuelBounded`. -/
 abbrev fuelIBase (r base : Nat) : Nat := base + (initPreserveX r).len
+/-- Base row address of the timeout cleanup (`wipeArena`) block inside `compileFuelBounded`. -/
 abbrev fuelWBase (r progLen base : Nat) : Nat :=
   fuelIBase r base + progLen * fuelStride (r + 2)
+/-- Base row address of the halted-early exit stub inside `compileFuelBounded`. -/
 abbrev fuelHBase (r progLen base : Nat) : Nat :=
   fuelWBase r progLen base + ((wipeArena (r + 2)).len + 1)
+/-- Jump target row for PC `q` in `compileFuelBounded` (instruction `q` if in bounds, else `fuelHBase`). -/
 abbrev fuelTgt (r progLen base q : Nat) : Nat :=
   if q < progLen then fuelIBase r base + q * fuelStride (r + 2)
   else fuelHBase r progLen base
+/-- Three-exit jump vector `(timeout, nextA, nextB)` for one instruction in `compileFuelBounded`. -/
 abbrev fuelExits (r progLen base : Nat) (ins : RawRegInstr) : Fin 3 → Nat :=
   let wB := fuelWBase r progLen base
   let hB := fuelHBase r progLen base
   if ins.1 = 0 ∨ r ≤ (ins.1 - 1) / 2 then exits3 wB hB hB
   else exits3 wB (fuelTgt r progLen base ins.2.1) (fuelTgt r progLen base ins.2.2)
 
+/-- Compile an `r`-register `RawRegProg` into a 2-exit fuel-bounded `Block 2` (`exit 0` = timed out with `x` restored, `exit 1` = halted within `|x|` steps). -/
 def compileFuelBounded (r : Nat) (prog : RawRegProg) : Block 2 where
   len := (initPreserveX r).len + prog.length * fuelStride (r + 2) + ((wipeArena (r + 2)).len + 1) + 1
   rows base exits :=
@@ -1717,6 +1880,7 @@ def compileFuelBounded (r : Nat) (prog : RawRegProg) : Block 2 where
     · rfl
     · intro idx _; exact (paddedFuelInstr r (prog.getD idx mkHalt)).rows_length _ _
 
+/-- Decomposition of `Installed (compileFuelBounded r prog)` into installed initializer, instruction slots, timeout wipe, and halt stub. -/
 theorem Installed.compileFuelBounded_parts {r : Nat} {prog : RawRegProg} {p : BinaryMachine.Program}
     {base : Nat} {exits : Fin 2 → Nat} (h : Installed (compileFuelBounded r prog) p base exits) :
     Installed (initPreserveX r) p base (exits1 (fuelTgt r prog.length base 0)) ∧
@@ -1793,6 +1957,7 @@ private theorem right_R0_eq (L : List Symbol) (s : Symbol) (x : Word) :
       (s :: L, (initial x).2.2.1, (initial x).2.2.2 ++ blanks (if x.isEmpty then 0 else 1)) := by
   cases x <;> rfl
 
+/-- Padding the initial tape with leading and trailing blank cells represents the exact same `BinaryMachine` configuration. -/
 theorem toConfig_padded_initial (q nl nr : Nat) (x : Word) :
     toConfig (q, blanks nl, (initial x).2.2.1, (initial x).2.2.2 ++ blanks nr) =
       toConfig (q, (initial x).2) := by
@@ -1852,6 +2017,7 @@ private theorem fuel_final_bound {plen r n ti ts : Nat}
     Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 10 (Nat.add_le_add_right (Nat.le_add_left r plen) 2))
   exact Nat.le_trans (Nat.le_trans (by simp +arith only at hsum ⊢; exact hsum) hmid) hle_r
 
+/-- Exact branching simulation theorem for `compileFuelBounded r prog`: exits on `1` iff `prog` halts in `≤ |x|` steps, else restores `x` and exits on `0`. -/
 theorem compileFuelBounded_exec {r : Nat} {prog : RawRegProg} {p : BinaryMachine.Program}
     {base : Nat} {exits : Fin 2 → Nat} (h : Installed (compileFuelBounded r prog) p base exits)
     (x : Word) :
@@ -2014,6 +2180,7 @@ theorem compileFuelBounded_exec {r : Nat} {prog : RawRegProg} {p : BinaryMachine
     exact ⟨t_init + ts, nl, nr, fuel_final_bound ht_init hts, execComp hs_init hs_rem,
       toConfig_padded_initial (exits 0) nl nr x⟩
 
+/-- Perturbed `BinaryMachine.Program` running `compileFuelBounded r prog` first: returns `true` if `prog` halts within `|x|` steps, else runs `tail` on `x`. -/
 def perturbationProgram (r : Nat) (prog : RawRegProg) (tail : BinaryMachine.Program) :
     BinaryMachine.Program :=
   (compileFuelBounded r prog).branchProgram tail true
@@ -2021,6 +2188,7 @@ def perturbationProgram (r : Nat) (prog : RawRegProg) (tail : BinaryMachine.Prog
 private theorem compileFuelBounded_entry_zero (r : Nat) (prog : RawRegProg) (e : Fin 2 → Nat) :
     entry (compileFuelBounded r prog) 0 e = 0 := entry_of_pos (Nat.succ_pos _) 0 e
 
+/-- Halting branch of `perturbationProgram`: if `prog` halts within `|x|` steps, evaluates to `some true` within the quadratic fuel bound. -/
 theorem perturbationProgram_halted_eval {r : Nat} {prog : RawRegProg} {tail : BinaryMachine.Program}
     {x : Word} {fuel : Nat}
     (hhalt : haltingTest (regStepCfg r prog) (0, List.replicate r 0) x.length = true)
@@ -2032,6 +2200,7 @@ theorem perturbationProgram_halted_eval {r : Nat} {prog : RawRegProg} {tail : Bi
   rw [compileFuelBounded_entry_zero, exits2_one] at he
   exact branchProgram_exit1_eval (t := t) (Nat.le_trans (Nat.add_le_add_right ht 1) hfuel) he
 
+/-- Timeout branch of `perturbationProgram`: if `prog` does not halt within `|x|` steps, evaluates to the exact result of `tail` on `x` with additive quadratic overhead. -/
 theorem perturbationProgram_timeout_eval {r : Nat} {prog : RawRegProg} {tail : BinaryMachine.Program}
     {x : Word} {t₁ fuel : Nat} {ans : Bool}
     (htimeout : haltingTest (regStepCfg r prog) (0, List.replicate r 0) x.length = false)
@@ -2059,6 +2228,7 @@ private theorem list_replicate_primrec {α : Type*} [Primcodable α] : Primrec�
     | zero => rfl
     | succ n ih => simp [List.range_succ, ih, List.replicate_succ']
 
+/-- Decode a packed `Nat` into a `Fin k → Nat` exit map (for `k ≤ 3`). -/
 def unpackExits : (k : Nat) → Nat → Fin k → Nat
   | 0, _ => Fin.elim0
   | 1, e => exits1 e
@@ -2066,6 +2236,7 @@ def unpackExits : (k : Nat) → Nat → Fin k → Nat
   | 3, e => exits3 e.unpair.1 e.unpair.2.unpair.1 e.unpair.2.unpair.2
   | _ + 4, _ => fun _ => 0
 
+/-- Pack a `Fin k → Nat` exit map (for `k ≤ 3`) into a single `Nat`. -/
 def packExits : {k : Nat} → (Fin k → Nat) → Nat
   | 0, _ => 0
   | 1, ex => ex 0
@@ -2115,6 +2286,7 @@ private theorem packExits_primrec {α : Type*} [Primcodable α] {k : Nat} (hk : 
   · exact nat_pair_primrec.comp (hex 0) (nat_pair_primrec.comp (hex 1) (hex 2))
   · exact False.elim (not_add4_le3 hk)
 
+/-- Predicate asserting that a `Nat`-indexed family of `Block k` (`k ≤ 3`) has primitive-recursive `len` and `rows`. -/
 def BlockPrim {k : Nat} (_hk : k ≤ 3) (B : Nat → Block k) : Prop :=
   Primrec (fun a => (B a).len) ∧
   Primrec₂ (fun a (be : Nat) => (B a).rows be.unpair.1 (unpackExits k be.unpair.2))
@@ -2400,6 +2572,7 @@ private theorem bp_paddedFuelInstr :
   exact bp_pad (nat_add.comp (nat_mul.comp (const 10) hS) (const 8)) hraw
     (fun _ => rawFuelInstr_len_le _ _ rfl _)
 
+/-- Primitive-recursiveness of `(compileFuelBounded rp.1 rp.2).len`. -/
 theorem compileFuelBounded_len_primrec :
     Primrec (fun rp : Nat × RawRegProg => (compileFuelBounded rp.1 rp.2).len) := by
   have hr : Primrec (fun rp : Nat × RawRegProg => rp.1) := fst
@@ -2458,6 +2631,7 @@ private theorem compileFuelBounded_rows_packed_primrec :
   have hpart2 := list_flatten.comp (list_map (list_range.comp hplen) hslot)
   exact (list_append.comp (list_append.comp (list_append.comp hpart1 hpart2) hpart3) hpart4).of_eq fun ⟨⟨_, _⟩, _⟩ => rfl
 
+/-- Primitive-recursiveness of `(compileFuelBounded rp.1 rp.2).rows`. -/
 theorem compileFuelBounded_rows_primrec :
     Primrec₂ (fun (rp : Nat × RawRegProg) (be : Nat × (Nat × Nat)) =>
       (compileFuelBounded rp.1 rp.2).rows be.1 (exits2 be.2.1 be.2.2)) :=
@@ -2465,6 +2639,7 @@ theorem compileFuelBounded_rows_primrec :
     (nat_pair_primrec.comp (fst.comp snd) (nat_pair_primrec.comp (fst.comp (snd.comp snd)) (snd.comp (snd.comp snd))))).of_eq
     fun ⟨_, _, _, _⟩ => by simp only [Nat.unpair_pair]
 
+/-- Binary primitive-recursiveness of `perturbationProgram` as a function of `((r, prog), tail)`. -/
 theorem perturbationProgram_primrec :
     Primrec₂ (fun (rp : Nat × RawRegProg) (tail : BinaryMachine.Program) => perturbationProgram rp.1 rp.2 tail) :=
   branchProgram_primrec (fun rp : Nat × RawRegProg => compileFuelBounded rp.1 rp.2) true compileFuelBounded_len_primrec <|

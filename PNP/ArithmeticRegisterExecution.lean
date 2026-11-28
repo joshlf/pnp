@@ -10,8 +10,6 @@ lifting `RegisterMachineBlock.compileUnboundedProg`, plus the 4th `PrimrecAST`
 backend (`compileASTToReg`), unbounded proof search (`searchASTProg`), and the
 fuel-metered exponential-delay program (`slowDelayProgram`) for `SlowProgram`. -/
 
-set_option maxHeartbeats 600000
-
 namespace PNP.ArithmeticRegisterExecution
 
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic FFL.FirstOrder.Arithmetic.Bootstrapping
@@ -43,6 +41,14 @@ private def tryDsimp (altOnly : Bool := false) : TacticM Unit :=
       let (ty', _) ← Lean.Meta.dsimp (← instantiateMVars (← g.getType)) ctx
       g.replaceTargetDefEq ty']
   catch _ => pure ()
+private def prefArity? (fn : Expr) : Option Nat :=
+  match fn.constName?.map (·.getString!) with
+  | some "hAdd" | some "hSub" | some "hMul" | some "pair" | some "regSet" | some "slotV"
+  | some "power" | some "regRunCfgV" | some "meterCfgV" | some "vecDrop" | some "simStateV"
+  | some "arenaV" | some "regSum" => some 2
+  | some "repeatCons" | some "leftViewV" | some "cfgV" | some "run" => some 3
+  | some "state" => some 4
+  | _ => none
 private partial def runFastFun : TacticM Unit := do
   let g ← getMainGoal; let ty ← instantiateMVars (← g.getType)
   if !ty.getAppFn.constName?.any (·.getString! == "S1Fun") then g.assign (← synthInstance ty); replaceMainGoal []; return
@@ -62,6 +68,10 @@ private partial def runFastFun : TacticM Unit := do
   let args := body.getAppArgs
   let minA : Nat := match args.findIdx? (·.hasLooseBVar 0) with | some i => args.size - i | none => 1
   let allNms : Array (Nat × String) := #[(1, "sf_f1"), (2, "sf_f2"), (3, "sf_f3"), (4, "sf_f4")]
+  if let some p := prefArity? body.getAppFn then
+    if Nat.ble minA p then
+      if let some (_, nm) := allNms.find? (·.1 == p) then
+        if ← tryArity nm then return
   for (ar, nm) in allNms do if Nat.ble minA ar then if ← tryArity nm then return
   for (ar, nm) in allNms do if Nat.blt ar minA then if ← tryArity nm then return
   throwError "fast_hp fun unhandled: {body}"
@@ -145,8 +155,10 @@ scoped instance (priority := 10000) instCharZeroORing {α : Type*} [ORingStructu
 end FastORingSimp
 open scoped FastORing FastORingSimp
 
+/-- Check whether flat register opcode `op` halts (`op = 0` or target register index `≥ r`). -/
 def instrHalts (r op : Nat) : Bool := (op == 0) || decide (r ≤ (op - 1) / 2)
 
+/-- `instrHalts r op = false` holds iff `op ≠ 0` and `(op - 1) / 2 < r`. -/
 theorem instrHalts_eq_false_iff (r op : Nat) :
     instrHalts r op = false ↔ op ≠ 0 ∧ (op - 1) / 2 < r := by
   simp [instrHalts]
@@ -159,57 +171,67 @@ open scoped FFL.FirstOrder.Arithmetic FFL.FirstOrder.Bounding
 
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- Extract register `j` from a right-nested pair-encoded register tuple `s` in `V`. -/
 noncomputable def regGet : Nat → V → V
   | 0, s => π₁ s
   | j + 1, s => regGet j (π₂ s)
 
-def regGetDef : Nat → 𝚺ᴬ₁.Semisentence 2
-  | 0 => .mkSigma “v s. !pi₁Def v s”
-  | j + 1 => .mkSigma “v s. ∃ t, !pi₂Def t s ∧ !(regGetDef j) v t”
+/-- `𝚺ᴬ₁` defining formula for `regGet j`. -/
+def regGetDef (j : Nat) : 𝚺ᴬ₁.Semisentence 2 :=
+  Nat.rec (.mkSigma “v s. !pi₁Def v s”)
+    (fun _ ih => .mkSigma “v s. ∃ t, !pi₂Def t s ∧ !ih v t”) j
 
+/-- Evaluation equivalence for `regGetDef j` in `V`. -/
 @[simp] theorem regGetDef_eval (j : Nat) (v s : V) :
     (regGetDef j).val.Evalb ![v, s] ↔ v = regGet j s := by
   induction j generalizing s with
   | zero => simp [regGetDef, regGet]
-  | succ j ih => simp [regGetDef, regGet, ih]
+  | succ j ih => dsimp only [regGetDef] at ih; simp [regGetDef, regGet, ih]
 
 instance regGet_defined (j : Nat) : 𝚺ᴬ₁-Function₁[V] (regGet j) via (regGetDef j) :=
   .mk fun v => by rw [Matrix.fun_eq_vec_two v]; exact regGetDef_eval j _ _
 instance regGet_definable (j : Nat) : 𝚺ᴬ₁-Function₁[V] (regGet j) := (regGet_defined j).to_definable
 
+/-- Update register `j` to `v` in a pair-encoded register tuple `s` in `V`. -/
 noncomputable def regSet : Nat → V → V → V
   | 0, v, s => ⟪v, π₂ s⟫
   | j + 1, v, s => ⟪π₁ s, regSet j v (π₂ s)⟫
 
-def regSetDef : Nat → 𝚺ᴬ₁.Semisentence 3
-  | 0 => .mkSigma “u v s. ∃ t, !pi₂Def t s ∧ !pairDef u v t”
-  | j + 1 => .mkSigma “u v s. ∃ h, !pi₁Def h s ∧ ∃ t, !pi₂Def t s ∧
-      ∃ r, !(regSetDef j) r v t ∧ !pairDef u h r”
+/-- `𝚺ᴬ₁` defining formula for `regSet j`. -/
+def regSetDef (j : Nat) : 𝚺ᴬ₁.Semisentence 3 :=
+  Nat.rec (.mkSigma “u v s. ∃ t, !pi₂Def t s ∧ !pairDef u v t”)
+    (fun _ ih => .mkSigma “u v s. ∃ h, !pi₁Def h s ∧ ∃ t, !pi₂Def t s ∧
+      ∃ r, !ih r v t ∧ !pairDef u h r”) j
 
+/-- Evaluation equivalence for `regSetDef j` in `V`. -/
 @[simp] theorem regSetDef_eval (j : Nat) (u v s : V) :
     (regSetDef j).val.Evalb ![u, v, s] ↔ u = regSet j v s := by
   induction j generalizing u s with
   | zero => simp [regSetDef, regSet]
-  | succ j ih => simp [regSetDef, regSet, ih]
+  | succ j ih => dsimp only [regSetDef] at ih; simp [regSetDef, regSet, ih]
 
 instance regSet_defined (j : Nat) : 𝚺ᴬ₁-Function₂[V] (regSet j) via (regSetDef j) :=
   .mk fun v => by rw [Matrix.fun_eq_vec_three v]; exact regSetDef_eval j _ _ _
 instance regSet_definable (j : Nat) : 𝚺ᴬ₁-Function₂[V] (regSet j) := (regSet_defined j).to_definable
 
 
+/-- Cantor pairing of `(0, 0)` equals `0` in `V`. -/
 @[simp] theorem pair_zero_zero : (⟪(0 : V), (0 : V)⟫ : V) = 0 := by
-  simpa [pi₁_zero, pi₂_zero] using (pair_unpair (0 : V))
+  have h := pair_unpair (0 : V); rwa [pi₁_zero, pi₂_zero] at h
 
+/-- Reading any register `j` from the all-zero register tuple `0` yields `0`. -/
 @[simp] theorem regGet_zero_regs (j : Nat) : regGet j (0 : V) = 0 := by
   induction j with
   | zero => exact pi₁_zero
   | succ j ih => simpa [regGet, pi₂_zero] using ih
 
+/-- Reading register `j` immediately after `regSet j v s` returns `v`. -/
 @[simp] theorem regGet_regSet_self (j : Nat) (v s : V) : regGet j (regSet j v s) = v := by
   induction j generalizing s with
   | zero => simp [regGet, regSet]
   | succ j ih => simp [regGet, regSet, ih]
 
+/-- Reading register `i ≠ j` after `regSet j v s` returns the previous value `regGet i s`. -/
 theorem regGet_regSet_ne {i j : Nat} (hne : i ≠ j) (v s : V) :
     regGet i (regSet j v s) = regGet i s := by
   induction i generalizing j s with
@@ -222,30 +244,35 @@ theorem regGet_regSet_ne {i j : Nat} (hne : i ≠ j) (v s : V) :
     | zero => simp [regGet, regSet]
     | succ j => simp [regGet, regSet, ih (fun h => hne (congrArg Nat.succ h))]
 
+/-- Sum of the first `r` registers in pair-encoded tuple `s` in `V`. -/
 noncomputable def regSum : Nat → V → V
   | 0, _ => 0
   | r + 1, s => π₁ s + regSum r (π₂ s)
 
-def regSumDef : Nat → 𝚺ᴬ₁.Semisentence 2
-  | 0 => .mkSigma “z s. z = 0”
-  | r + 1 => .mkSigma “z s. ∃ h, !pi₁Def h s ∧ ∃ t, !pi₂Def t s ∧
-      ∃ u, !(regSumDef r) u t ∧ z = h + u”
+/-- `𝚺ᴬ₁` defining formula for `regSum r`. -/
+def regSumDef (r : Nat) : 𝚺ᴬ₁.Semisentence 2 :=
+  Nat.rec (.mkSigma “z s. z = 0”)
+    (fun _ ih => .mkSigma “z s. ∃ h, !pi₁Def h s ∧ ∃ t, !pi₂Def t s ∧
+      ∃ u, !ih u t ∧ z = h + u”) r
 
+/-- Evaluation equivalence for `regSumDef r` in `V`. -/
 @[simp] theorem regSumDef_eval (r : Nat) (z s : V) :
     (regSumDef r).val.Evalb ![z, s] ↔ z = regSum r s := by
   induction r generalizing z s with
   | zero => simp [regSumDef, regSum]
-  | succ r ih => simp [regSumDef, regSum, ih]
+  | succ r ih => dsimp only [regSumDef] at ih; simp [regSumDef, regSum, ih]
 
 instance regSum_defined (r : Nat) : 𝚺ᴬ₁-Function₁[V] (regSum r) via (regSumDef r) :=
   .mk fun v => by rw [Matrix.fun_eq_vec_two v]; exact regSumDef_eval r _ _
 instance regSum_definable (r : Nat) : 𝚺ᴬ₁-Function₁[V] (regSum r) := (regSum_defined r).to_definable
 
+/-- Sum of the first `r` registers in the all-zero tuple `0` is `0`. -/
 @[simp] theorem regSum_zero_regs (r : Nat) : regSum r (0 : V) = 0 := by
   induction r with
   | zero => rfl
   | succ r ih => simp [regSum, pi₁_zero, pi₂_zero, ih]
 
+/-- Incrementing register `j < r` increases `regSum r` by `1`. -/
 theorem regSum_set_inc {r j : Nat} (hj : j < r) (s : V) :
     regSum r (regSet j (regGet j s + 1) s) = regSum r s + 1 := by
   induction r generalizing j s with
@@ -256,6 +283,7 @@ theorem regSum_set_inc {r j : Nat} (hj : j < r) (s : V) :
     | succ j =>
       simp [regSum, regSet, regGet, ih (Nat.lt_of_succ_lt_succ hj), add_assoc]
 
+/-- Decrementing register `j < r` never increases `regSum r`. -/
 theorem regSum_set_dec {r j : Nat} (hj : j < r) (s : V) :
     regSum r (regSet j (regGet j s - 1) s) ≤ regSum r s := by
   induction r generalizing j s with
@@ -269,17 +297,21 @@ theorem regSum_set_dec {r j : Nat} (hj : j < r) (s : V) :
       simp only [regSum, regSet, regGet, pi₁_pair, pi₂_pair]
       exact add_le_add (le_refl _) (ih (Nat.lt_of_succ_lt_succ hj) (π₂ s))
 
+/-- Initial `r`-register tuple placing `n` in register `0` and `0` in all others. -/
 noncomputable def initRegsV (r : Nat) (n : V) : V :=
   if r = 0 then 0 else ⟪n, 0⟫
 
+/-- Initial register configuration `⟪0, initRegsV r n⟫` starting at PC `0`. -/
 noncomputable def initCfgV (r : Nat) (n : V) : V := ⟪0, initRegsV r n⟫
 
+/-- `regSum r (initRegsV r n)` equals `0` if `r = 0`, else `n`. -/
 @[simp] theorem regSum_initRegsV (r : Nat) (n : V) :
     regSum r (initRegsV r n) = if r = 0 then 0 else n := by
   cases r with
   | zero => rfl
   | succ r => simp [initRegsV, regSum]
 
+/-- Execute a single `RawRegInstr` on `regs` in `V`, returning `0` on halt or `nextCfg + 1`. -/
 noncomputable def execInstrOptV (r : Nat) (ins : RawRegInstr) (regs : V) : V :=
   let (op, (na, nb)) := ins
   if instrHalts r op then 0
@@ -289,6 +321,7 @@ noncomputable def execInstrOptV (r : Nat) (ins : RawRegInstr) (regs : V) : V :=
     else if regGet j regs = 0 then ⟪(na : V), regs⟫ + 1
     else ⟪(nb : V), regSet j (regGet j regs - 1) regs⟫ + 1
 
+/-- `𝚺ᴬ₁` defining formula for `execInstrOptV r ins`. -/
 def execInstrOptDef (r : Nat) (ins : RawRegInstr) : 𝚺ᴬ₁.Semisentence 2 :=
   let (op, (na, nb)) := ins
   if instrHalts r op then .mkSigma “z regs. z = 0”
@@ -303,6 +336,7 @@ def execInstrOptDef (r : Nat) (ins : RawRegInstr) : 𝚺ᴬ₁.Semisentence 2 :=
          (v ≠ 0 ∧ ∃ v1, !subDef v1 v 1 ∧ ∃ r', !(regSetDef j) r' v1 regs ∧
            ∃ c, !pairDef c ↑nb r' ∧ z = c + 1))”
 
+/-- Evaluation equivalence for `execInstrOptDef r ins` in `V`. -/
 @[simp] theorem execInstrOptDef_eval (r : Nat) (ins : RawRegInstr) (z regs : V) :
     (execInstrOptDef r ins).val.Evalb ![z, regs] ↔ z = execInstrOptV r ins regs := by
   rcases ins with ⟨op, na, nb⟩
@@ -315,30 +349,38 @@ def execInstrOptDef (r : Nat) (ins : RawRegInstr) : 𝚺ᴬ₁.Semisentence 2 :=
       by_cases hv : regGet ((op - 1) / 2) regs = 0 <;> simp [hv, numeral_eq_natCast]
   · simp
 
+/-- Dispatch PC `π₁ cfg` across `prog` starting at base address `pc₀`, returning `0` if out of range. -/
 noncomputable def regStepFromV (r pc₀ : Nat) : RawRegProg → V → V
   | [], _ => 0
   | ins :: rest, cfg =>
     if π₁ cfg = (pc₀ : V) then execInstrOptV r ins (π₂ cfg)
     else regStepFromV r (pc₀ + 1) rest cfg
 
-def regStepFromDef (r pc₀ : Nat) : RawRegProg → 𝚺ᴬ₁.Semisentence 2
-  | [] => .mkSigma “z cfg. z = 0”
-  | ins :: rest => .mkSigma
-    “z cfg. ∃ pc, !pi₁Def pc cfg ∧ ∃ regs, !pi₂Def regs cfg ∧
-      ((pc = ↑pc₀ ∧ !(execInstrOptDef r ins) z regs) ∨
-       (pc ≠ ↑pc₀ ∧ !(regStepFromDef r (pc₀ + 1) rest) z cfg))”
+/-- `𝚺ᴬ₁` defining formula for `regStepFromV r pc₀ prog`. -/
+def regStepFromDef (r pc₀ : Nat) (prog : RawRegProg) : 𝚺ᴬ₁.Semisentence 2 :=
+  List.rec (motive := fun _ => Nat → 𝚺ᴬ₁.Semisentence 2)
+    (fun _ => .mkSigma “z cfg. z = 0”)
+    (fun ins _ ih pc₀ => .mkSigma
+      “z cfg. ∃ pc, !pi₁Def pc cfg ∧ ∃ regs, !pi₂Def regs cfg ∧
+        ((pc = ↑pc₀ ∧ !(execInstrOptDef r ins) z regs) ∨
+         (pc ≠ ↑pc₀ ∧ !(ih (pc₀ + 1)) z cfg))”)
+    prog pc₀
 
+/-- Evaluation equivalence for `regStepFromDef` in `V`. -/
 @[simp] theorem regStepFromDef_eval (r pc₀ : Nat) (prog : RawRegProg) (z cfg : V) :
     (regStepFromDef r pc₀ prog).val.Evalb ![z, cfg] ↔ z = regStepFromV r pc₀ prog cfg := by
   induction prog generalizing pc₀ with
   | nil => simp [regStepFromDef, regStepFromV]
   | cons ins rest ih =>
+    dsimp only [regStepFromDef] at ih
     by_cases hpc : π₁ cfg = (pc₀ : V) <;>
       simp [regStepFromDef, regStepFromV, hpc, numeral_eq_natCast, ih]
 
+/-- Single-step transition of `prog` over `r` registers in `V` (`0` = halt, `c' + 1` = next config). -/
 noncomputable def regStepOptV (r : Nat) (prog : RawRegProg) (cfg : V) : V :=
   regStepFromV r 0 prog cfg
 
+/-- `𝚺ᴬ₁` defining formula for `regStepOptV r prog`. -/
 def regStepOptDef (r : Nat) (prog : RawRegProg) : 𝚺ᴬ₁.Semisentence 2 :=
   regStepFromDef r 0 prog
 
@@ -348,6 +390,7 @@ instance regStepOpt_defined (r : Nat) (prog : RawRegProg) :
 instance regStepOpt_definable (r : Nat) (prog : RawRegProg) :
     𝚺ᴬ₁-Function₁[V] (regStepOptV r prog) := (regStepOpt_defined r prog).to_definable
 
+/-- Standard-PC lookup equation for `regStepFromV` at `pc ≥ pc₀`. -/
 theorem regStepFromV_lookup (r pc₀ : Nat) (prog : RawRegProg) (pc : Nat) (regs : V)
     (hle : pc₀ ≤ pc) :
     regStepFromV r pc₀ prog ⟪(pc : V), regs⟫ =
@@ -365,6 +408,7 @@ theorem regStepFromV_lookup (r pc₀ : Nat) (prog : RawRegProg) (pc : Nat) (regs
       simp only [hne, ↓reduceIte]
       rw [ih (pc₀ + 1) (by omega), hsub, List.getElem?_cons_succ]
 
+/-- Standard-PC lookup equation for `regStepOptV` at concrete `pc : Nat`. -/
 theorem regStepOptV_lookup_nat (r : Nat) (prog : RawRegProg) (pc : Nat) (regs : V) :
     regStepOptV r prog ⟪(pc : V), regs⟫ =
       match prog[pc]? with
@@ -372,6 +416,7 @@ theorem regStepOptV_lookup_nat (r : Nat) (prog : RawRegProg) (pc : Nat) (regs : 
       | some ins => execInstrOptV r ins regs := by
   simpa [regStepOptV] using regStepFromV_lookup r 0 prog pc regs (Nat.zero_le _)
 
+/-- `regStepFromV` halts (`= 0`) whenever `π₁ cfg ≥ pc₀ + prog.length`. -/
 theorem regStepFromV_ge (r pc₀ : Nat) (prog : RawRegProg) (cfg : V)
     (hge : ((pc₀ + prog.length : Nat) : V) ≤ π₁ cfg) :
     regStepFromV r pc₀ prog cfg = 0 := by
@@ -387,10 +432,12 @@ theorem regStepFromV_ge (r pc₀ : Nat) (prog : RawRegProg) (cfg : V)
     apply ih (pc₀ + 1)
     simpa [Nat.add_right_comm, Nat.add_assoc] using hge
 
+/-- `regStepOptV` halts (`= 0`) whenever `π₁ cfg ≥ prog.length`. -/
 theorem regStepOptV_ge (r : Nat) (prog : RawRegProg) (cfg : V)
     (hge : (prog.length : V) ≤ π₁ cfg) : regStepOptV r prog cfg = 0 := by
   simpa [regStepOptV] using regStepFromV_ge r 0 prog cfg (by simpa using hge)
 
+/-- Either `π₁ cfg` equals some concrete instruction index `pc < prog.length`, or `regStepOptV` halts. -/
 theorem regStepOptV_pc_cases (r : Nat) (prog : RawRegProg) (cfg : V) :
     (∃ pc : Nat, pc < prog.length ∧ π₁ cfg = (pc : V)) ∨ regStepOptV r prog cfg = 0 := by
   by_cases hlt : π₁ cfg < (prog.length : V)
@@ -400,11 +447,13 @@ theorem regStepOptV_pc_cases (r : Nat) (prog : RawRegProg) (cfg : V) :
     exact Or.inl ⟨i.val, i.isLt, by simpa [numeral_eq_natCast] using hi⟩
   · exact Or.inr (regStepOptV_ge r prog cfg (le_of_not_gt hlt))
 
+/-- `PR.Blueprint 1` iterating `regStepOptDef` for `t` steps from initial configuration `c₀`. -/
 def regRunBlueprint (r : Nat) (prog : RawRegProg) : PR.Blueprint 1 where
   zero := .mkSigma “z c₀. z = c₀”
   succ := .mkSigma “u z i c₀. ∃ o, !(regStepOptDef r prog) o z ∧
     ((o = 0 ∧ u = z) ∨ (o ≠ 0 ∧ !subDef u o 1))”
 
+/-- `PR.Construction` witnessing `regRunBlueprint r prog` in `V`. -/
 noncomputable def regRunConstruction (r : Nat) (prog : RawRegProg) :
     PR.Construction V (regRunBlueprint r prog) where
   zero v := v 0
@@ -416,12 +465,15 @@ noncomputable def regRunConstruction (r : Nat) (prog : RawRegProg) :
     dsimp only [regRunBlueprint]
     by_cases ho : regStepOptV r prog (v 1) = 0 <;> simp [ho]
 
+/-- Configuration reached after `t` steps of `prog` from `c₀` in `V` (stuttering once halted). -/
 noncomputable def regRunCfgV (r : Nat) (prog : RawRegProg) (c₀ t : V) : V :=
   (regRunConstruction r prog).result ![c₀] t
 
+/-- `𝚺ᴬ₁` defining formula of `regRunCfgV` (argument order `t, c₀`). -/
 def regRunCfgRecDef (r : Nat) (prog : RawRegProg) : 𝚺ᴬ₁.Semisentence 3 :=
   (regRunBlueprint r prog).resultDef
 
+/-- Reordered `𝚺ᴬ₁` defining formula of `regRunCfgV` (argument order `c₀, t`). -/
 def regRunCfgDef (r : Nat) (prog : RawRegProg) : 𝚺ᴬ₁.Semisentence 3 :=
   (regRunCfgRecDef r prog).rew (Rew.subst ![#0, #2, #1])
 
@@ -435,12 +487,15 @@ instance regRunCfg_defined (r : Nat) (prog : RawRegProg) :
 instance regRunCfg_definable (r : Nat) (prog : RawRegProg) :
     𝚺ᴬ₁-Function₂[V] (regRunCfgV r prog) := (regRunCfg_defined r prog).to_definable
 
+/-- Zero-step identity `regRunCfgV r prog c₀ 0 = c₀`. -/
 @[simp] theorem regRunCfgV_zero (r : Nat) (prog : RawRegProg) (c₀ : V) :
     regRunCfgV r prog c₀ 0 = c₀ := by simp [regRunCfgV, regRunConstruction]
 
+/-- Total single-step transition `regNextV` fixing halting configurations. -/
 noncomputable def regNextV (r : Nat) (prog : RawRegProg) (c : V) : V :=
   if regStepOptV r prog c = 0 then c else regStepOptV r prog c - 1
 
+/-- `𝚺ᴬ₁` defining formula for `regNextV r prog`. -/
 def regNextDef (r : Nat) (prog : RawRegProg) : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “u c. ∃ o, !(regStepOptDef r prog) o c ∧ ((o = 0 ∧ u = c) ∨ (o ≠ 0 ∧ !subDef u o 1))”
 
@@ -451,16 +506,19 @@ instance regNext_defined (r : Nat) (prog : RawRegProg) :
 instance regNext_definable (r : Nat) (prog : RawRegProg) :
     𝚺ᴬ₁-Function₁[V] (regNextV r prog) := (regNext_defined r prog).to_definable
 
+/-- Successor-step identity `regRunCfgV r prog c₀ (t + 1) = regNextV r prog (regRunCfgV r prog c₀ t)`. -/
 @[simp] theorem regRunCfgV_succ (r : Nat) (prog : RawRegProg) (c₀ t : V) :
     regRunCfgV r prog c₀ (t + 1) = regNextV r prog (regRunCfgV r prog c₀ t) := by
   simp [regRunCfgV, regRunConstruction, regNextV]
 
+/-- Front-step unfolding `regRunCfgV r prog c₀ (t + 1) = regRunCfgV r prog (regNextV r prog c₀) t`. -/
 theorem regRunCfgV_succ_front (r : Nat) (prog : RawRegProg) (c₀ t : V) :
     regRunCfgV r prog c₀ (t + 1) = regRunCfgV r prog (regNextV r prog c₀) t := by
   sig1_ind t
   case zero => simpa using regRunCfgV_succ r prog c₀ 0
   case succ t ih => simp only [regRunCfgV_succ] at ih ⊢; rw [ih]
 
+/-- Semigroup composition `regRunCfgV r prog c₀ (m + n) = regRunCfgV r prog (regRunCfgV r prog c₀ m) n`. -/
 theorem regRunCfgV_add (r : Nat) (prog : RawRegProg) (c₀ m n : V) :
     regRunCfgV r prog c₀ (m + n) = regRunCfgV r prog (regRunCfgV r prog c₀ m) n := by
   sig1_ind n
@@ -472,6 +530,7 @@ private theorem add_one_ne_zero_V (x : V) : x + 1 ≠ 0 :=
 
 private theorem add_sub_one_V (x : V) : (x + 1) - 1 = x := add_tsub_cancel_right x 1
 
+/-- Each register-machine step increases the sum of the `r` registers by at most `1`. -/
 theorem regNextV_sum_le (r : Nat) (prog : RawRegProg) (c : V) :
     regSum r (π₂ (regNextV r prog c)) ≤ regSum r (π₂ c) + 1 := by
   rcases regStepOptV_pc_cases r prog c with ⟨pc, hpc, hpc_eq⟩ | h0
@@ -497,6 +556,7 @@ theorem regNextV_sum_le (r : Nat) (prog : RawRegProg) (c : V) :
           exact (regSum_set_dec hj (π₂ c)).trans le_self_add
   · simp [regNextV, h0]
 
+/-- After `t` steps, the sum of the `r` registers is at most its initial sum plus `t`. -/
 theorem regRunCfgV_sum_le (r : Nat) (prog : RawRegProg) (c₀ t : V) :
     regSum r (π₂ (regRunCfgV r prog c₀ t)) ≤ regSum r (π₂ c₀) + t := by
   sig1_ind t
@@ -505,16 +565,20 @@ theorem regRunCfgV_sum_le (r : Nat) (prog : RawRegProg) (c₀ t : V) :
     rw [regRunCfgV_succ, ← add_assoc]
     exact (regNextV_sum_le r prog _).trans (add_le_add ih (le_refl 1))
 
+/-- Exact active `t`-step execution predicate from `c₀` to `c₁` without halting before step `t`. -/
 def RegExecV (r : Nat) (prog : RawRegProg) (c₀ t c₁ : V) : Prop :=
   regRunCfgV r prog c₀ t = c₁ ∧ ∀ u < t, regStepOptV r prog (regRunCfgV r prog c₀ u) ≠ 0
 
+/-- Exact halting-time predicate: `prog` runs actively for `T_reg` steps from `c₀` and halts at `T_reg`. -/
 def RegHaltsInV (r : Nat) (prog : RawRegProg) (c₀ T_reg : V) : Prop :=
   regStepOptV r prog (regRunCfgV r prog c₀ T_reg) = 0 ∧
   ∀ u < T_reg, regStepOptV r prog (regRunCfgV r prog c₀ u) ≠ 0
 
+/-- Reflexivity: zero-step execution `RegExecV r prog c 0 c`. -/
 theorem RegExecV.refl (r : Nat) (prog : RawRegProg) (c : V) : RegExecV r prog c 0 c :=
   ⟨regRunCfgV_zero r prog c, fun _ hu => False.elim (by simp at hu)⟩
 
+/-- Single-step active execution from `regStepOptV r prog c₀ = c₁ + 1`. -/
 theorem RegExecV.step {r : Nat} {prog : RawRegProg} {c₀ c₁ : V}
     (h : regStepOptV r prog c₀ = c₁ + 1) : RegExecV r prog c₀ 1 c₁ := by
   refine ⟨?_, fun u hu => ?_⟩
@@ -523,6 +587,7 @@ theorem RegExecV.step {r : Nat} {prog : RawRegProg} {c₀ c₁ : V}
   · have hu0 : u = 0 := lt_one_iff_eq_zero.mp hu
     subst hu0; rw [regRunCfgV_zero, h]; simp
 
+/-- Transitivity composing `t₁`-step and `t₂`-step active register executions. -/
 theorem RegExecV.trans {r : Nat} {prog : RawRegProg} {c₀ c₁ c₂ t₁ t₂ : V}
     (h₁ : RegExecV r prog c₀ t₁ c₁) (h₂ : RegExecV r prog c₁ t₂ c₂) :
     RegExecV r prog c₀ (t₁ + t₂) c₂ := by
@@ -533,11 +598,13 @@ theorem RegExecV.trans {r : Nat} {prog : RawRegProg} {c₀ c₁ c₂ t₁ t₂ :
     rw [regRunCfgV_add, h₁.1]
     exact h₂.2 v (by simpa using hu)
 
+/-- Combining an active execution to `c₁` with a halt at `c₁` yields `RegHaltsInV`. -/
 theorem RegHaltsInV.of_exec {r : Nat} {prog : RawRegProg} {c₀ t c₁ : V}
     (hex : RegExecV r prog c₀ t c₁) (hhalt : regStepOptV r prog c₁ = 0) :
     RegHaltsInV r prog c₀ t :=
   ⟨hex.1 ▸ hhalt, hex.2⟩
 
+/-- Uniqueness of exact halting time `T_reg` in `RegHaltsInV`. -/
 theorem RegHaltsInV.unique {r : Nat} {prog : RawRegProg} {c₀ t₁ t₂ : V}
     (h₁ : RegHaltsInV r prog c₀ t₁) (h₂ : RegHaltsInV r prog c₀ t₂) : t₁ = t₂ := by
   rcases lt_trichotomy t₁ t₂ with hlt | heq | hgt
@@ -549,45 +616,64 @@ end InternalRegisters
 
 /-! ### Standard `Nat` Correspondence for Internal Register Semantics -/
 
+/-- Pack a standard `List Nat` of register values into right-nested `Nat.pair`s. -/
 def packRegs : List Nat → Nat
   | [] => 0
   | u :: us => Nat.pair u (packRegs us)
 
+/-- Pack a standard `RegConfig` `(pc, regs)` into `Nat.pair pc (packRegs regs)`. -/
 def packCfg (c : RegConfig) : Nat := Nat.pair c.1 (packRegs c.2)
 
+/-- Packing `n` zeros equals `0`. -/
 @[simp] theorem packRegs_replicate_zero (n : Nat) : packRegs (List.replicate n 0) = 0 := by
   induction n with
   | zero => rfl
   | succ n ih => simp only [List.replicate_succ, packRegs, ih]; rfl
 
+/-- `packRegs (initUnboundedRegs r n)` equals `initRegsV (V := Nat) r n`. -/
 @[simp] theorem packRegs_initUnboundedRegs (r n : Nat) :
     packRegs (initUnboundedRegs r n) = initRegsV (V := Nat) r n := by
   cases r with
   | zero => rfl
   | succ r => simp [initUnboundedRegs, packRegs, initRegsV, nat_pair_eq]
 
-@[simp] theorem regGet_packRegs : ∀ (regs : List Nat) (j : Nat),
-    regGet (V := Nat) j (packRegs regs) = regs.getD j 0
-  | [], j => by simp [packRegs]
-  | u :: us, 0 => by simp [packRegs, regGet, pi_one_nat]
-  | u :: us, j + 1 => by simp [packRegs, regGet, pi_two_nat, regGet_packRegs us j]
+/-- `regGet (V := Nat) j (packRegs regs)` equals `regs.getD j 0`. -/
+@[simp] theorem regGet_packRegs (regs : List Nat) (j : Nat) :
+    regGet (V := Nat) j (packRegs regs) = regs.getD j 0 := by
+  induction regs generalizing j with
+  | nil => simp [packRegs]
+  | cons u us ih =>
+    cases j with
+    | zero => simp [packRegs, regGet, pi_one_nat]
+    | succ j => simp [packRegs, regGet, pi_two_nat, ih j]
 
-theorem regSet_packRegs : ∀ (regs : List Nat) {j : Nat} (_hj : j < regs.length) (v : Nat),
-    regSet (V := Nat) j v (packRegs regs) = packRegs (regs.set j v)
-  | [], _, hj, _ => by simp at hj
-  | _ :: us, 0, _, v => by simp [packRegs, regSet, pi_two_nat, nat_pair_eq]
-  | u :: us, j + 1, hj, v => by
-    simp [packRegs, regSet, pi_one_nat, pi_two_nat, nat_pair_eq,
-      regSet_packRegs us (Nat.lt_of_succ_lt_succ hj) v]
+/-- `regSet (V := Nat) j v (packRegs regs)` equals `packRegs (regs.set j v)` for `j < regs.length`. -/
+theorem regSet_packRegs (regs : List Nat) {j : Nat} (hj : j < regs.length) (v : Nat) :
+    regSet (V := Nat) j v (packRegs regs) = packRegs (regs.set j v) := by
+  induction regs generalizing j with
+  | nil => simp at hj
+  | cons u us ih =>
+    cases j with
+    | zero => simp [packRegs, regSet, pi_two_nat, nat_pair_eq]
+    | succ j =>
+      simp [packRegs, regSet, pi_one_nat, pi_two_nat, nat_pair_eq,
+        ih (Nat.lt_of_succ_lt_succ hj)]
 
-theorem regSum_packRegs : ∀ (r : Nat) (regs : List Nat), regs.length ≤ r →
-    regSum (V := Nat) r (packRegs regs) = regs.sum
-  | 0, [], _ => rfl
-  | 0, _ :: _, h => by simp at h
-  | r + 1, [], _ => by simp [packRegs]
-  | r + 1, u :: us, h => by
-    simp [packRegs, regSum, pi_one_nat, pi_two_nat, regSum_packRegs r us (Nat.le_of_succ_le_succ h)]
+/-- `regSum (V := Nat) r (packRegs regs)` equals `regs.sum` when `regs.length ≤ r`. -/
+theorem regSum_packRegs (r : Nat) (regs : List Nat) (h : regs.length ≤ r) :
+    regSum (V := Nat) r (packRegs regs) = regs.sum := by
+  induction r generalizing regs with
+  | zero =>
+    cases regs with
+    | nil => rfl
+    | cons => simp at h
+  | succ r ih =>
+    cases regs with
+    | nil => simp [packRegs]
+    | cons u us =>
+      simp [packRegs, regSum, pi_one_nat, pi_two_nat, ih us (Nat.le_of_succ_le_succ h)]
 
+/-- Standard-`Nat` single-step correspondence between `regStepOptV` and `regStepCfg`. -/
 theorem regStepOptV_packCfg {r : Nat} {prog : RawRegProg} {c : RegConfig} (hcl : c.2.length = r) :
     regStepOptV (V := Nat) r prog (packCfg c) =
       match regStepCfg r prog c with
@@ -632,6 +718,7 @@ theorem regStepOptV_packCfg {r : Nat} {prog : RawRegProg} {c : RegConfig} (hcl :
       · simp
       · simp [hge]
 
+/-- Standard-`Nat` multi-step correspondence between `RegExecV` and `ClockedSearch.Executes`. -/
 theorem regExecV_iff_executes {r : Nat} {prog : RawRegProg} {c₀ : RegConfig}
     (hcl : c₀.2.length = r) (t : Nat) :
     (∀ c₁ : RegConfig, c₁.2.length = r →
@@ -708,6 +795,7 @@ variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
 instance state_definable : 𝚺ᴬ₁-Function₄[V] state := state_defined.to_definable
 
+/-- Cast correspondence between `ArithmeticExecution.instruction` and `BinaryMachine.lookup`. -/
 theorem instruction_natCast (p : PNP.BinaryMachine.Program) (q : Nat)
     (sym : PNP.BinaryMachine.Symbol) :
     instruction ((Encodable.encode p : Nat) : V) (q : V) ((Encodable.encode sym : Nat) : V) =
@@ -717,17 +805,20 @@ theorem instruction_natCast (p : PNP.BinaryMachine.Program) (q : Nat)
     ![Encodable.encode p, q, Encodable.encode sym]
   simpa [instruction_encode] using habs.symm
 
+/-- Internal sequence length `len` of cast `Encodable.encode p` equals `p.length`. -/
 theorem len_encode_natCast (p : PNP.BinaryMachine.Program) :
     len ((Encodable.encode p : Nat) : V) = (p.length : V) := by
   have habs := DefinedFunction.shigmaOne_absolute_func V
     (len_defined (V := Nat)) (len_defined (V := V)) ![Encodable.encode p]
   simpa [len_encode_list] using habs.symm
 
+/-- Cast of `Nat.pair a b` into `V` equals internal pairing `⟪(a : V), (b : V)⟫`. -/
 theorem pair_natCast (a b : Nat) : ((Nat.pair a b : Nat) : V) = ⟪(a : V), (b : V)⟫ := by
   have habs := DefinedFunction.sigmaZero_absolute_func V
     (pair_defined (V := Nat)) (pair_defined (V := V)) ![a, b]
   simpa [nat_pair_eq] using habs
 
+/-- Single-step `ArithmeticExecution.next` lemma from a concrete `BinaryMachine.lookup` hit. -/
 theorem next_of_lookup_some (p : PNP.BinaryMachine.Program) (q q' op : Nat)
     (sym : PNP.BinaryMachine.Symbol) (hlk : PNP.BinaryMachine.lookup p q sym = some (q', op))
     (hq' : q' < p.length) (l r : V) :
@@ -755,23 +846,24 @@ private theorem encode_false_V : ((Encodable.encode (some false : PNP.BinaryMach
 private theorem encode_true_V : ((Encodable.encode (some true : PNP.BinaryMachine.Symbol) : Nat) : V) = 2 := by
   change ((2 : Nat) : V) = 2; simp
 
+/-- Single-step internal execution of an installed `Block.atom op` in `V`. -/
 theorem atom_stepV {op : Nat} {p : PNP.BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (Block.atom op) p base exits) (l a r : V) (ha : a < 3) :
     next ((Encodable.encode p : Nat) : V) (state (base : V) l a r) =
       action (exits 0 : V) (op : V) (state (base : V) l a r) := by
   have hrow : p[base]? = some (constRow (exits 0) op) := by
     simpa [Block.atom] using h.2.2 0 (by simp [Block.atom])
+  have hgo : ∀ sym : PNP.BinaryMachine.Symbol,
+      next ((Encodable.encode p : Nat) : V) (state (base : V) l ((Encodable.encode sym : Nat) : V) r) =
+        action (exits 0 : V) (op : V) (state (base : V) l ((Encodable.encode sym : Nat) : V) r) := by
+    rintro (_ | _ | _) <;> exact next_of_lookup_some p base (exits 0) op _
+      (by simp [PNP.BinaryMachine.lookup, hrow, constRow]) (h.1 0) l r
   rcases sym_lt_three a ha with rfl | rfl | rfl
-  · rw [← encode_none_V]
-    exact next_of_lookup_some p base (exits 0) op none
-      (by simp [PNP.BinaryMachine.lookup, hrow, constRow]) (h.1 0) l r
-  · rw [← encode_false_V]
-    exact next_of_lookup_some p base (exits 0) op (some false)
-      (by simp [PNP.BinaryMachine.lookup, hrow, constRow]) (h.1 0) l r
-  · rw [← encode_true_V]
-    exact next_of_lookup_some p base (exits 0) op (some true)
-      (by simp [PNP.BinaryMachine.lookup, hrow, constRow]) (h.1 0) l r
+  · rw [← encode_none_V]; exact hgo none
+  · rw [← encode_false_V]; exact hgo (some false)
+  · rw [← encode_true_V]; exact hgo (some true)
 
+/-- Single-step internal execution of an installed `Block.branch3` on blank (`0`) in `V`. -/
 theorem branch3_stepV_0 {k : Nat} {b0 b1 b2 : Fin k × Nat} {p : PNP.BinaryMachine.Program}
     {base : Nat} {exits : Fin k → Nat} (h : Installed (Block.branch3 b0 b1 b2) p base exits)
     (l r : V) :
@@ -783,6 +875,7 @@ theorem branch3_stepV_0 {k : Nat} {b0 b1 b2 : Fin k × Nat} {p : PNP.BinaryMachi
   exact next_of_lookup_some p base (exits b0.1) b0.2 none
     (by simp [PNP.BinaryMachine.lookup, hrow, branchRow]) (h.1 b0.1) l r
 
+/-- Single-step internal execution of an installed `Block.branch3` on `false` (`1`) in `V`. -/
 theorem branch3_stepV_1 {k : Nat} {b0 b1 b2 : Fin k × Nat} {p : PNP.BinaryMachine.Program}
     {base : Nat} {exits : Fin k → Nat} (h : Installed (Block.branch3 b0 b1 b2) p base exits)
     (l r : V) :
@@ -794,6 +887,7 @@ theorem branch3_stepV_1 {k : Nat} {b0 b1 b2 : Fin k × Nat} {p : PNP.BinaryMachi
   exact next_of_lookup_some p base (exits b1.1) b1.2 (some false)
     (by simp [PNP.BinaryMachine.lookup, hrow, branchRow]) (h.1 b1.1) l r
 
+/-- Single-step internal execution of an installed `Block.branch3` on `true` (`2`) in `V`. -/
 theorem branch3_stepV_2 {k : Nat} {b0 b1 b2 : Fin k × Nat} {p : PNP.BinaryMachine.Program}
     {base : Nat} {exits : Fin k → Nat} (h : Installed (Block.branch3 b0 b1 b2) p base exits)
     (l r : V) :
@@ -813,11 +907,16 @@ private theorem run_comp {e s₀ s₁ s₂ t₁ t₂ : V}
     run e s₀ (t₁ + t₂) = s₂ := by
   rw [run_add, h₁, h₂]
 
+/-- Internal Turing configuration `(q, l, head(s), tail(s))` focused at the head of right tape `s`. -/
 noncomputable def cfgV (q l s : V) : V := state q l (fstIdx s) (sndIdx s)
+/-- Internal Turing configuration `(q, tail(xs), head(xs), R)` focused at the front of left tape `xs`. -/
 noncomputable def leftViewV (q xs R : V) : V := state q (sndIdx xs) (fstIdx xs) R
+/-- Internal cons-vector of `B` blank (`0`) symbols. -/
 noncomputable def blanksV (B : V) : V := repeatCons 0 B 0
+/-- Internal unary register slot: `u` copies of `2` (`true`) followed by `0` (`none`) and `rest`. -/
 noncomputable def slotV (u rest : V) : V := repeatCons 2 u (0 ∷ rest)
 
+/-- Internal tape arena encoding the first `S` registers of `regs` followed by `tail`. -/
 noncomputable def arenaV : Nat → V → V → V
   | 0, _, tail => tail
   | S + 1, regs, tail => slotV (π₁ regs) (arenaV S (π₂ regs) tail)
@@ -833,29 +932,36 @@ instance arenaV_definable (S : Nat) : 𝚺ᴬ₁-Function₂[V] (arenaV S) := by
   | succ S ih =>
     change 𝚺ᴬ₁-Function₂[V] (fun regs tail => slotV (π₁ regs) (arenaV S (π₂ regs) tail)); fast_s1
 
+/-- `cfgV q l 0` places `0` (blank) at both head and right tape. -/
 @[simp] theorem cfgV_nil (q l : V) : cfgV q l 0 = state q l 0 0 := by
   simp [cfgV, fstIdx, sndIdx, pi₁_zero, pi₂_zero]
+/-- `cfgV q l (a ∷ s)` unpacks into `state q l a s`. -/
 @[simp] theorem cfgV_cons (q l a s : V) : cfgV q l (a ∷ s) = state q l a s := by simp [cfgV]
+/-- `leftViewV q (a ∷ xs) R` unpacks into `state q xs a R`. -/
 @[simp] theorem leftViewV_cons (q a xs R : V) : leftViewV q (a ∷ xs) R = state q xs a R := by
   simp [leftViewV]
 
+/-- `leftViewV q (blanksV B) R` exposes `0` under the head with `B - 1` blanks to its left. -/
 theorem leftViewV_blanks (q B R : V) :
     leftViewV q (blanksV B) R = state q (blanksV (B - 1)) 0 R := by
   rcases zero_or_succ B with rfl | ⟨B, rfl⟩
   · simp [leftViewV, blanksV, fstIdx, sndIdx, pi₁_zero, pi₂_zero]
   · simp [blanksV]
 
+/-- Commutation identity `repeatCons a u (a ∷ ys) = a ∷ repeatCons a u ys`. -/
 theorem repeatCons_comm (a u ys : V) : repeatCons a u (a ∷ ys) = a ∷ repeatCons a u ys := by
   sig1_ind u
   case zero => simp
   case succ u ih => simp [ih]
 
+/-- Additive splitting `repeatCons a (m + n) ys = repeatCons a m (repeatCons a n ys)`. -/
 theorem repeatCons_add (a m n ys : V) :
     repeatCons a (m + n) ys = repeatCons a m (repeatCons a n ys) := by
   sig1_ind m
   case zero => simp
   case succ m ih => simp [add_right_comm m 1 n, ih]
 
+/-- Drop the first `k` projections from a pair-encoded register tuple `s` in `V`. -/
 noncomputable def regDrop : Nat → V → V
   | 0, s => s
   | k + 1, s => regDrop k (π₂ s)
@@ -865,21 +971,25 @@ private instance regDrop_definable (m : Nat) : 𝚺ᴬ₁-Function₁[V] (regDro
   | zero => change 𝚺ᴬ₁-Function₁[V] (fun s => s); fast_s1
   | succ m ih => change 𝚺ᴬ₁-Function₁[V] (fun s => regDrop m (π₂ s)); fast_s1
 
+/-- First projection of `regDrop j s` equals `regGet j s`. -/
 @[simp] theorem pi₁_regDrop (j : Nat) (s : V) : π₁ (regDrop j s) = regGet j s := by
   induction j generalizing s with
   | zero => rfl
   | succ j ih => exact ih (π₂ s)
 
+/-- Second projection of `regDrop j s` equals `regDrop (j + 1) s`. -/
 @[simp] theorem pi₂_regDrop (j : Nat) (s : V) : π₂ (regDrop j s) = regDrop (j + 1) s := by
   induction j generalizing s with
   | zero => rfl
   | succ j ih => exact ih (π₂ s)
 
+/-- `regDrop k 0 = 0` for all `k`. -/
 @[simp] theorem regDrop_zero_regs (k : Nat) : regDrop k (0 : V) = 0 := by
   induction k with
   | zero => rfl
   | succ k ih => simpa [regDrop, pi₂_zero] using ih
 
+/-- Updating register `j < r` leaves `regDrop r s` unchanged. -/
 theorem regDrop_regSet_of_lt {r j : Nat} (hj : j < r) (v s : V) :
     regDrop r (regSet j v s) = regDrop r s := by
   induction r generalizing j s with
@@ -889,6 +999,7 @@ theorem regDrop_regSet_of_lt {r j : Nat} (hj : j < r) (v s : V) :
     | zero => simp [regDrop, regSet]
     | succ j => simp [regDrop, regSet, ih (Nat.lt_of_succ_lt_succ hj)]
 
+/-- When `regDrop r regs = 0`, `arenaV (r + 1) regs tail` appends a single blank cell to `arenaV r regs`. -/
 theorem arenaV_append_zero {r : Nat} {regs : V} (htail : regDrop r regs = 0) (tail : V) :
     arenaV (r + 1) regs tail = arenaV r regs (0 ∷ tail) := by
   induction r generalizing regs with
@@ -899,6 +1010,7 @@ theorem arenaV_append_zero {r : Nat} {regs : V} (htail : regDrop r regs = 0) (ta
     rw [arenaV]
     exact congrArg (slotV (π₁ regs)) (ih (by simpa [regDrop] using htail))
 
+/-- Splitting `arenaV S regs tail` around register `j < S` (both before and after `regSet j v`). -/
 theorem arenaV_split (S j : Nat) (hj : j < S) (regs tail : V) :
     arenaV S regs tail =
       arenaV j regs (slotV (regGet j regs) (arenaV (S - 1 - j) (regDrop (j + 1) regs) tail)) ∧
@@ -918,6 +1030,7 @@ theorem arenaV_split (S j : Nat) (hj : j < S) (regs tail : V) :
       refine ⟨by simp [arenaV, regGet, regDrop, ← hsub, h1],
         fun v => by simp [arenaV, regSet, regDrop, ← hsub, h2 v]⟩
 
+/-- Splitting `regSum S regs` into prefix `< j`, slot `j`, and suffix `> j`. -/
 theorem regSum_split (S j : Nat) (hj : j < S) (regs : V) :
     regSum S regs = regSum j regs + regGet j regs + regSum (S - 1 - j) (regDrop (j + 1) regs) := by
   induction j generalizing S regs with
@@ -932,6 +1045,7 @@ theorem regSum_split (S j : Nat) (hj : j < S) (regs : V) :
       have hsub : m - 1 - j = m - (j + 1) := by omega
       simp [regSum, regGet, regDrop, ← hsub, ih m (Nat.lt_of_succ_lt_succ hj) (π₂ regs), add_assoc]
 
+/-- `returnSentinel` scans right across `u` copies of non-sentinel symbol `a ∈ {0, 2}` in `u` steps. -/
 theorem returnSentinel_rep {p : PNP.BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed returnSentinel p base exits) {a : V} (ha : a = 0 ∨ a = 2) (u L ys : V) :
     run ((Encodable.encode p : Nat) : V) (cfgV (base : V) L (repeatCons a u ys)) u =
@@ -948,6 +1062,7 @@ theorem returnSentinel_rep {p : PNP.BinaryMachine.Program} {base : Nat} {exits :
   case succ u ih =>
     rw [repeatCons_succ, run_succ_front, hstep, ih (a ∷ L), repeatCons_comm, ← repeatCons_succ]
 
+/-- `returnSentinel` stops on the sentinel `1` in `1` step, exiting to `exits 0`. -/
 theorem returnSentinel_done {p : PNP.BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed returnSentinel p base exits) (L R₀ : V) :
     run ((Encodable.encode p : Nat) : V) (cfgV (base : V) L (1 ∷ R₀)) 1 =
@@ -955,6 +1070,7 @@ theorem returnSentinel_done {p : PNP.BinaryMachine.Program} {base : Nat} {exits 
   have hb := h.loop (by decide)
   exact run_one_of_next (by simpa [cfgV, action] using branch3_stepV_1 hb L R₀)
 
+/-- Internal `V` execution of `skipSlot` across `slotV u rest` in `u + 1` steps. -/
 theorem skipSlot_execV {p : PNP.BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed skipSlot p base exits) (u rest R : V) :
     run ((Encodable.encode p : Nat) : V) (leftViewV (base : V) (slotV u rest) R) (u + 1) =
@@ -976,10 +1092,12 @@ theorem skipSlot_execV {p : PNP.BinaryMachine.Program} {base : Nat} {exits : Fin
   rw [slotV, run_succ, htwos R]
   simpa [leftViewV, action] using branch3_stepV_0 hb rest (repeatCons 2 u R)
 
+/-- Reversed right-tape stack accumulated by crossing `j` slots leftward via `repSeq j skipSlot`. -/
 noncomputable def skipStack : Nat → V → V → V
   | 0, _, R => R
   | j + 1, regs, R => skipStack j (π₂ regs) (0 ∷ repeatCons 2 (π₁ regs) R)
 
+/-- Internal `V` execution of `repSeq j skipSlot` across `j` register slots. -/
 theorem rep_skipSlot_execV {p : PNP.BinaryMachine.Program} :
     ∀ (j : Nat) {base : Nat} {exits : Fin 1 → Nat}
       (_h : Installed (repSeq j skipSlot) p base exits) (regs rest R : V),
@@ -999,6 +1117,7 @@ theorem rep_skipSlot_execV {p : PNP.BinaryMachine.Program} :
     rw [hent, ht, run_add, arenaV, h1]
     simpa [exits1_app, skipStack, Nat.add_assoc] using h2
 
+/-- Single step of `returnSentinel` scanning across a blank (`0`) cell. -/
 theorem returnSentinel_zero_step {p : PNP.BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed returnSentinel p base exits) (L R : V) :
     run ((Encodable.encode p : Nat) : V) (cfgV (base : V) L (0 ∷ R)) 1 =
@@ -1006,6 +1125,7 @@ theorem returnSentinel_zero_step {p : PNP.BinaryMachine.Program} {base : Nat} {e
   have hb := h.loop (by decide)
   exact run_one_of_next (by simpa [cfgV, action] using branch3_stepV_0 hb L R)
 
+/-- `returnSentinel` scans back across `skipStack j regs R`, restoring `arenaV j regs` on the left tape. -/
 theorem return_skipStack {p : PNP.BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed returnSentinel p base exits) :
     ∀ (j : Nat) (regs L R : V),
@@ -1023,6 +1143,7 @@ theorem return_skipStack {p : PNP.BinaryMachine.Program} {base : Nat} {exits : F
         (regSum j (π₂ regs) + (j : V)) + 1 + π₁ regs := by simp [regSum]; oring
     rw [skipStack, ht, run_add, run_add, h1, h2, h3]; rfl
 
+/-- Internal `V` execution of `growSlot` incrementing `slotV u rest` in `u + 2` steps. -/
 theorem growSlot_execV {p : PNP.BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed growSlot p base exits) (u rest R : V) :
     run ((Encodable.encode p : Nat) : V) (leftViewV (base : V) (slotV u rest) R) (u + 1 + 1) =
@@ -1052,6 +1173,7 @@ theorem growSlot_execV {p : PNP.BinaryMachine.Program} {base : Nat} {exits : Fin
     simpa [leftViewV, action] using atom_stepV hr rest 2 (repeatCons 2 u R) (by norm_num)
   rw [slotV, run_succ, run_succ, htwos R, hs0, hs1]
 
+/-- Internal `V` execution of `wipeSlot` blanking `slotV u rest` in `2 * u + 1` steps. -/
 theorem wipeSlot_execV {p : PNP.BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed wipeSlot p base exits) (u rest R : V) :
     run ((Encodable.encode p : Nat) : V) (leftViewV (base : V) (slotV u rest) R) (2 * u + 1) =
@@ -1079,6 +1201,7 @@ theorem wipeSlot_execV {p : PNP.BinaryMachine.Program} {base : Nat} {exits : Fin
     rw [← hslot, ht, repeatCons_comm, ← repeatCons_succ] at hfull
     exact hfull
 
+/-- Internal `V` execution of `repSeq S wipeSlot` blanking `S` register slots. -/
 theorem rep_wipeSlot_execV {p : PNP.BinaryMachine.Program} :
     ∀ (S : Nat) {base : Nat} {exits : Fin 1 → Nat}
       (_h : Installed (repSeq S wipeSlot) p base exits) (regs rest R : V),
@@ -1109,6 +1232,7 @@ private theorem entry_repSeq_of_pos {k : Nat} (n : Nat) (B : Block 1) (C : Block
   · rw [dite_eq_left_of_eq_true (eq_true Nat.zero_lt_one), exits1_app, entry_of_pos hC, he, Nat.add_zero]
   · rfl
 
+/-- Internal `V` execution of `wipeArena S` clearing all `S` slots and the sentinel into blanks. -/
 theorem wipeArena_execV {p : PNP.BinaryMachine.Program} {S base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (wipeArena S) p base exits) (regs B R₀ : V) :
     run ((Encodable.encode p : Nat) : V)
@@ -1154,6 +1278,7 @@ theorem wipeArena_execV {p : PNP.BinaryMachine.Program} {S base : Nat} {exits : 
       3 * regSum S regs + 2 * (S : V) + 4 := by dsimp only [M]; oring
   rwa [ht] at hfull
 
+/-- Internal `V` step-bounded execution of `shiftSlotLeft` on a single slot `u`. -/
 theorem shiftSlotLeft_execV {p : PNP.BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed shiftSlotLeft p base exits) (u rest R : V) :
     ∃ t : V, 1 ≤ t ∧ t ≤ u + 4 ∧
@@ -1182,10 +1307,12 @@ theorem shiftSlotLeft_execV {p : PNP.BinaryMachine.Program} {base : Nat} {exits 
     calc (1 : V) + (1 + (k + 1 + 1)) = k + 4 := by oring
       _ ≤ k + 1 + 4 := by simp [add_right_comm k 1 4]
 
+/-- Right-tape stack produced by shifting `m` register slots left by one cell. -/
 noncomputable def shiftedStack : Nat → V → V → V
   | 0, _, R => R
   | m + 1, regs, R => shiftedStack m (π₂ regs) (repeatCons 2 (π₁ regs) (0 ∷ R))
 
+/-- Internal `V` step-bounded execution of `repSeq m shiftSlotLeft` across `m` slots. -/
 theorem rep_shiftSlotLeft_execV {p : PNP.BinaryMachine.Program} :
     ∀ (m : Nat) {base : Nat} {exits : Fin 1 → Nat}
       (_h : Installed (repSeq m shiftSlotLeft) p base exits) (regs rest R : V),
@@ -1206,6 +1333,7 @@ theorem rep_shiftSlotLeft_execV {p : PNP.BinaryMachine.Program} :
     · rw [hent, run_add, arenaV, h1]
       simpa [exits1_app, shiftedStack, Nat.add_assoc] using h2
 
+/-- `returnSentinel` scans back across `shiftedStack m regs`, reassembling the shifted arena. -/
 theorem return_shiftedStack {p : PNP.BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed returnSentinel p base exits) :
     ∀ (m : Nat) (regs L R : V),
@@ -1224,6 +1352,7 @@ theorem return_shiftedStack {p : PNP.BinaryMachine.Program} {base : Nat} {exits 
     rw [shiftedStack, ht, run_add, run_add, h1, h2]
     exact h3
 
+/-- Internal `V` step-bounded execution of `incSlot S j` incrementing register `j < S`. -/
 theorem incSlot_execV {p : PNP.BinaryMachine.Program} {S j base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (incSlot S j) p base exits) (hj : j < S) (regs B R₀ : V) :
     ∃ t : V, 1 ≤ t ∧ t ≤ 2 * regSum S regs + 5 * (S : V) + 5 ∧
@@ -1319,6 +1448,9 @@ private theorem Installed.seq_mk {k : Nat} {B₁ : Block 1} {B₂ : Block k}
       List.getElem?_append_right (by rw [B₁.rows_length]; omega)]
     simp [B₁.rows_length]
 
+private theorem const_fin1_eq_exits1 (n : Nat) : (fun _ : Fin 1 => n) = exits1 n :=
+  funext fun ⟨i, hi⟩ => by have : i = 0 := Nat.lt_one_iff.mp hi; subst this; rfl
+
 private theorem Installed.repSeq_snoc {B : Block 1} (hB : 0 < B.len) :
     ∀ (m : Nat) {p : PNP.BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat},
       Installed (repSeq (m + 1) B) p base exits →
@@ -1329,7 +1461,7 @@ private theorem Installed.repSeq_snoc {B : Block 1} (hB : 0 < B.len) :
     intro p base exits h
     have hb := h.seq_left (Or.inl (by decide))
     have hex : exits1 (entry (repSeq 0 B) (base + B.len) exits) = exits := by
-      funext ⟨i, hi⟩; match i, hi with | 0, _ => rfl
+      funext ⟨i, hi⟩; have : i = 0 := Nat.lt_one_iff.mp hi; subst this; rfl
     rw [hex] at hb
     refine ⟨⟨fun _ => by simp only [exits1, Nat.zero_mul, Nat.add_zero]; have := hb.2.1; omega,
       by have := hb.2.1; simp [repSeq]; omega,
@@ -1348,15 +1480,19 @@ private theorem Installed.repSeq_snoc {B : Block 1} (hB : 0 < B.len) :
       | succ m' => exact entry_of_pos (by simp [Nat.succ_mul]; omega) _ _
     exact ⟨Installed.seq_mk (hent.symm ▸ h1) hm1, hm2⟩
 
+/-- Reversed-slot arena helper used when shifting slots right during `decSlot`. -/
 noncomputable def revArenaV : Nat → V → V → V
   | 0, _, tail => tail
   | m + 1, regs, tail => revArenaV m (π₂ regs) (slotV (π₁ regs) tail)
 
-theorem skipStack_zero_cons : ∀ (m : Nat) (regs R : V),
-    skipStack m regs (0 ∷ R) = 0 ∷ revArenaV m regs R
-  | 0, _, _ => rfl
-  | m + 1, regs, R => skipStack_zero_cons m (π₂ regs) (slotV (π₁ regs) R)
+/-- Relationship `skipStack m regs (0 ∷ R) = 0 ∷ revArenaV m regs R`. -/
+theorem skipStack_zero_cons (m : Nat) (regs R : V) :
+    skipStack m regs (0 ∷ R) = 0 ∷ revArenaV m regs R := by
+  induction m generalizing regs R with
+  | zero => rfl
+  | succ m ih => exact ih (π₂ regs) (slotV (π₁ regs) R)
 
+/-- Internal `V` step-bounded execution of `shiftSlotRight` on a single slot `w`. -/
 theorem shiftSlotRight_execV {p : PNP.BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed shiftSlotRight p base exits) (w L r0 rt : V) :
     ∃ t : V, 1 ≤ t ∧ t ≤ w + 4 ∧
@@ -1417,6 +1553,7 @@ theorem shiftSlotRight_execV {p : PNP.BinaryMachine.Program} {base : Nat} {exits
 private theorem slotV_nonempty (w ys : V) : slotV w ys = fstIdx (slotV w ys) ∷ sndIdx (slotV w ys) := by
   rcases zero_or_succ w with rfl | ⟨w, rfl⟩ <;> simp [slotV]
 
+/-- Internal `V` step-bounded execution of `repSeq m shiftSlotRight` across `revArenaV m regs`. -/
 theorem rep_shiftSlotRight_revArenaV {p : PNP.BinaryMachine.Program} :
     ∀ (m : Nat) {base : Nat} {exits : Fin 1 → Nat}
       (_h : Installed (repSeq m shiftSlotRight) p base exits) (regs L r0 rt : V),
@@ -1445,6 +1582,7 @@ theorem rep_shiftSlotRight_revArenaV {p : PNP.BinaryMachine.Program} :
     · rw [hent, revArenaV]
       exact run_comp h1 h2
 
+/-- Internal `V` step-bounded execution of `decSlot S j` on the zero branch (`regGet j regs = 0`). -/
 theorem decSlot_execV_zero {p : PNP.BinaryMachine.Program} {S j base : Nat} {exits : Fin 2 → Nat}
     (h : Installed (decSlot S j) p base exits) (hj : j < S) {regs : V}
     (hz : regGet j regs = 0) (B R₀ : V) :
@@ -1499,6 +1637,7 @@ theorem decSlot_execV_zero {p : PNP.BinaryMachine.Program} {S j base : Nat} {exi
     _ ≤ 2 * regSum S regs + 5 * (S : V) + 6 :=
         add_le_add (le_refl _) (by norm_num)
 
+/-- Internal `V` step-bounded execution of `decSlot S j` on the positive branch (`regGet j regs ≠ 0`). -/
 theorem decSlot_execV_pos {p : PNP.BinaryMachine.Program} {S j base : Nat} {exits : Fin 2 → Nat}
     (h : Installed (decSlot S j) p base exits) (hj : j < S) {regs : V}
     (hpos : regGet j regs ≠ 0) (B R₀ : V) :
@@ -1580,8 +1719,7 @@ theorem decSlot_execV_pos {p : PNP.BinaryMachine.Program} {S j base : Nat} {exit
     rw [hSj]; simp [regSum]; oring
   change run _ (leftViewV (bTail : V) _ _) _ = state (bA1 : V) _ _ _ at hs4
   rw [hstk4, hsum_kp] at hs4
-  have hex1_eq : (fun _ : Fin 1 => exits 1) = exits1 (exits 1) := by
-    funext ⟨i, hi⟩; match i, hi with | 0, _ => rfl
+  have hex1_eq := const_fin1_eq_exits1 (exits 1)
   have hs5 : run ((Encodable.encode p : Nat) : V)
       (state (bA1 : V) (blanksV (B - 1)) 0 (0 ∷ revArenaV m post (2 ∷ R_after_k))) 1 =
       state ((bA1 + 1 : Nat) : V) (0 ∷ blanksV (B - 1)) 0 (revArenaV m post (2 ∷ R_after_k)) := by
@@ -1625,18 +1763,9 @@ theorem decSlot_execV_pos {p : PNP.BinaryMachine.Program} {S j base : Nat} {exit
   have hs9d := returnSentinel_done hret
     (arenaV j regs (slotV k (arenaV m post (blanksV (B - 1 + 2))))) R₀
   simp only [Block.atom_len, Block.branch3_len, Block.retarget_len, returnSentinel_len] at hs9a hs9b hs9c hs9d
-  change run _ (cfgV ((bW0 + 1 : Nat) : V) _ _) _ = _ at hs9a
-  change run _ (cfgV ((bW0 + 1 : Nat) : V) _ _) _ = _ at hs9b
-  change run _ (cfgV ((bW0 + 1 : Nat) : V) _ _) _ = _ at hs9c
-  change run _ (cfgV ((bW0 + 1 : Nat) : V) _ _) _ = _ at hs9d
-  have hs9bc : run ((Encodable.encode p : Nat) : V)
-      (cfgV ((bW0 + 1 : Nat) : V) (0 ∷ arenaV m post (blanksV (B - 1 + 2))) R_after_k)
-      (k + (regSum j regs + (j : V))) =
-      cfgV ((bW0 + 1 : Nat) : V) (arenaV j regs (slotV k (arenaV m post (blanksV (B - 1 + 2))))) (1 ∷ R₀) :=
-    run_comp hs9b hs9c
   have hfull := run_comp hs1 (run_comp hs2 (run_comp hs3 (run_comp hs4
     (run_comp hs5 (run_comp hs6 (run_comp hs7 (run_comp hs8
-      (run_comp hs9a (run_comp hs9bc hs9d)))))))))
+      (run_comp hs9a (run_comp (run_comp hs9b hs9c) hs9d)))))))))
   have hfin : regSet j k regs = regSet j (regGet j regs - 1) regs := by rw [hk_sub]
   rw [← hset' k, hfin] at hfull
   refine ⟨_, B - 1 + 2, by simp [← add_assoc], ?_, hfull⟩
@@ -1645,17 +1774,16 @@ theorem decSlot_execV_pos {p : PNP.BinaryMachine.Program} {S j base : Nat} {exit
   calc 1 + ((regSum j regs + (j : V)) + (1 + ((k + regSum m post + (m : V) + 1) +
           (1 + (1 + (tshr + (1 + (1 + ((k + (regSum j regs + (j : V))) + 1)))))))))
       ≤ 1 + ((regSum j regs + (j : V)) + (1 + ((k + regSum m post + (m : V) + 1) +
-          (1 + (1 + ((regSum m post + 4 * (m : V)) + (1 + (1 + ((k + (regSum j regs + (j : V))) + 1))))))))) :=
-        add_le_add (le_refl _) (add_le_add (le_refl _) (add_le_add (le_refl _)
-          (add_le_add (le_refl _) (add_le_add (le_refl _) (add_le_add (le_refl _)
-            (add_le_add htshr (le_refl _)))))))
+          (1 + (1 + ((regSum m post + 4 * (m : V)) + (1 + (1 + ((k + (regSum j regs + (j : V))) + 1))))))))) := by
+        iterate 6 apply add_le_add (le_refl _)
+        exact add_le_add htshr (le_refl _)
     _ = 2 * (regSum j regs + (k + 1) + regSum m post) + (2 * (j : V) + 5 * (m : V)) + 6 := by oring
     _ ≤ 2 * regSum S regs + 5 * (S : V) + 6 := by
-        rw [hsum]
-        exact add_le_add (add_le_add (le_refl _) hjm) (le_refl _)
+        rw [hsum]; exact add_le_add (add_le_add (le_refl _) hjm) (le_refl _)
 
 /-! ### Internalization of `initUnbounded`, `compileUnbounded`, and `compileUnboundedProg` -/
 
+/-- Internal `V` execution of `repSeq m (Block.atom 1)` moving left across `m` blanks. -/
 theorem rep_atom1_blanksV {p : PNP.BinaryMachine.Program} :
     ∀ (m : Nat) {base : Nat} {exits : Fin 1 → Nat}
       (_h : Installed (repSeq m (Block.atom 1)) p base exits) (R : V),
@@ -1678,6 +1806,7 @@ theorem rep_atom1_blanksV {p : PNP.BinaryMachine.Program} :
     rw [repeatCons_comm, ← repeatCons_succ, add_comm (1 : V) (m : V)] at hf
     exact hf
 
+/-- Internal `V` execution of `repSeq m (Block.atom 2)` moving right across `m` blanks. -/
 theorem rep_atom2_blanksV {p : PNP.BinaryMachine.Program} :
     ∀ (m : Nat) {base : Nat} {exits : Fin 1 → Nat}
       (_h : Installed (repSeq m (Block.atom 2)) p base exits) (L R : V),
@@ -1703,18 +1832,23 @@ theorem rep_atom2_blanksV {p : PNP.BinaryMachine.Program} :
     rw [repeatCons_comm 0 (m : V) L, ← repeatCons_succ, ← repeatCons_succ, add_comm (1 : V) (m : V)] at hf
     exact hf
 
+/-- `PR.Blueprint 1` iterating `sndIdx` `k` times to drop `k` cells from a tape vector. -/
 def vecDropBlueprint : PR.Blueprint 1 where
   zero := .mkSigma “z s. z = s”
   succ := .mkSigma “u z i s. !sndIdxDef u z”
 
+/-- `PR.Construction` witnessing `vecDropBlueprint` in `V`. -/
 noncomputable def vecDropConstruction : PR.Construction V vecDropBlueprint where
   zero v := v 0
   succ _ _ z := sndIdx z
   zero_defined := .mk fun _ => by simp [vecDropBlueprint]
   succ_defined := .mk fun _ => by simp [vecDropBlueprint]
 
+/-- Drop the first `k` elements from a cons-coded tape vector `s` in `V`. -/
 noncomputable def vecDrop (s k : V) : V := vecDropConstruction.result ![s] k
+/-- `𝚺ᴬ₁` defining formula of `vecDrop` (argument order `k, s`). -/
 def vecDropRecDef : 𝚺ᴬ₁.Semisentence 3 := vecDropBlueprint.resultDef
+/-- Reordered `𝚺ᴬ₁` defining formula of `vecDrop` (argument order `s, k`). -/
 def vecDropDef : 𝚺ᴬ₁.Semisentence 3 := vecDropRecDef.rew (Rew.subst ![#0, #2, #1])
 
 instance vecDrop_rec_defined : 𝚺ᴬ₁-Function₂[V] (fun k s => vecDrop s k) via vecDropRecDef :=
@@ -1723,7 +1857,9 @@ instance vecDrop_defined : 𝚺ᴬ₁-Function₂[V] vecDrop via vecDropDef :=
   .mk fun _ => by simp [vecDropDef]
 instance vecDrop_definable : 𝚺ᴬ₁-Function₂[V] vecDrop := vecDrop_defined.to_definable
 
+/-- Zero-drop identity `vecDrop s 0 = s`. -/
 @[simp] theorem vecDrop_zero (s : V) : vecDrop s 0 = s := by simp [vecDrop, vecDropConstruction]
+/-- Successor-drop identity `vecDrop s (k + 1) = sndIdx (vecDrop s k)`. -/
 @[simp] theorem vecDrop_succ (s k : V) : vecDrop s (k + 1) = sndIdx (vecDrop s k) := by
   simp [vecDrop, vecDropConstruction]
 
@@ -1744,6 +1880,7 @@ private theorem vecDrop_nth (s k : V) : ∀ i : V, (vecDrop s k).[i] = s.[k + i]
     intro i
     rw [vecDrop_succ, ← nth_succ, ih (i + 1), show k + (i + 1) = k + 1 + i by ac_rfl]
 
+/-- Internal `V` execution of `scanConvertX` converting `n` binary input symbols to unary `2`s in `2n + 1` steps. -/
 theorem scanConvertX_execV {p : PNP.BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed scanConvertX p base exits) {s n : V} (hs : BinarySymbols s n) (L : V) :
     run ((Encodable.encode p : Nat) : V) (cfgV (base : V) L s) (2 * n + 1) =
@@ -1805,12 +1942,15 @@ theorem scanConvertX_execV {p : PNP.BinaryMachine.Program} {base : Nat} {exits :
     exact run_one_of_next (by simpa [cfgV_nil, entry, Block.retarget, action] using hst)
   exact run_comp hn_run hend
 
-theorem arenaV_zeros : ∀ (k : Nat), arenaV k (0 : V) 0 = blanksV (k : V)
-  | 0 => by simp [arenaV, blanksV]
-  | k + 1 => by
-    rw [arenaV, pi₁_zero, pi₂_zero, arenaV_zeros k, slotV, repeatCons_zero]
+/-- `arenaV k 0 0` equals `blanksV k`. -/
+theorem arenaV_zeros (k : Nat) : arenaV k (0 : V) 0 = blanksV (k : V) := by
+  induction k with
+  | zero => simp [arenaV, blanksV]
+  | succ k ih =>
+    rw [arenaV, pi₁_zero, pi₂_zero, ih, slotV, repeatCons_zero]
     simp [blanksV, Nat.cast_succ]
 
+/-- Internal `V` execution of `initUnbounded r` setting up `arenaV (r + 1) (initRegsV r |x|)` left of the sentinel. -/
 theorem initUnbounded_execV {p : PNP.BinaryMachine.Program} {r base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (initUnbounded r) p base exits) (x : V) :
     let n := WordNormalization.length x
@@ -1881,10 +2021,12 @@ theorem initUnbounded_execV {p : PNP.BinaryMachine.Program} {r base : Nat} {exit
   have ht : 1 + ((r : V) + ((r : V) + (1 + (2 * n + 1)))) = 2 * (r : V) + 2 * n + 3 := by oring
   rwa [ht] at hfull
 
+/-- Internal jump target row for PC `q` inside `compileUnbounded` in `V`. -/
 noncomputable def unboundedTgtV (r progLen base : Nat) (q : V) : V :=
   if q < (progLen : V) then (unboundedIBase r base : V) + q * (unboundedStride (r + 1) : V)
   else (unboundedWBase r progLen base : V)
 
+/-- `𝚺ᴬ₁` defining formula for `unboundedTgtV r progLen base`. -/
 def unboundedTgtDef (r progLen base : Nat) : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “z q. (q < ↑progLen ∧ z = ↑(unboundedIBase r base) + q * ↑(unboundedStride (r + 1))) ∨
         (¬ q < ↑progLen ∧ z = ↑(unboundedWBase r progLen base))”
@@ -1908,9 +2050,9 @@ private theorem unboundedTgtV_natCast (r progLen base q : Nat) :
   · have hqV : ¬ ((q : V) < (progLen : V)) := by exact_mod_cast hq
     simp [hq, hqV]
 
-private theorem regDrop_regRunCfgV (r : Nat) (prog : RawRegProg) (c₀ : V)
-    (h0 : regDrop r (π₂ c₀) = 0) (k : V) :
-    regDrop r (π₂ (regRunCfgV r prog c₀ k)) = 0 := by
+private theorem regDrop_regRunCfgV_of_le {r m : Nat} (hrm : r ≤ m) (prog : RawRegProg) (c₀ : V)
+    (h0 : regDrop m (π₂ c₀) = 0) (k : V) :
+    regDrop m (π₂ (regRunCfgV r prog c₀ k)) = 0 := by
   sig1_ind k
   case zero => simpa using h0
   case succ k ih =>
@@ -1925,7 +2067,7 @@ private theorem regDrop_regRunCfgV (r : Nat) (prog : RawRegProg) (c₀ : V)
       by_cases hhalt : instrHalts r op = true
       · simp [hhalt, ← hck, ih]
       · have hf : instrHalts r op = false := Bool.eq_false_iff.mpr hhalt
-        have hj : (op - 1) / 2 < r := ((instrHalts_eq_false_iff r op).mp hf).2
+        have hj : (op - 1) / 2 < m := Nat.lt_of_lt_of_le ((instrHalts_eq_false_iff r op).mp hf).2 hrm
         simp only [hf, Bool.false_eq_true, ↓reduceIte]
         by_cases hmod : op % 2 = 1
         · simp [hmod, regDrop_regSet_of_lt hj, ih]
@@ -1935,6 +2077,11 @@ private theorem regDrop_regRunCfgV (r : Nat) (prog : RawRegProg) (c₀ : V)
           · simp only [hz, ↓reduceIte, add_one_ne_zero_V, add_tsub_cancel_right, pi₂_pair]
             rw [regDrop_regSet_of_lt hj, ih]
     · simp [regNextV, hstep0, ih]
+
+private theorem regDrop_regRunCfgV (r : Nat) (prog : RawRegProg) (c₀ : V)
+    (h0 : regDrop r (π₂ c₀) = 0) (k : V) :
+    regDrop r (π₂ (regRunCfgV r prog c₀ k)) = 0 :=
+  regDrop_regRunCfgV_of_le (Nat.le_refl r) prog c₀ h0 k
 
 private theorem regSum_succ_of_drop_zero (r : Nat) {regs : V} (hd : regDrop r regs = 0) :
     regSum (r + 1) regs = regSum r regs := by
@@ -1951,6 +2098,11 @@ private noncomputable def simStateV (r progLen base : Nat) (prog : RawRegProg) (
 private instance simStateV_definable (r progLen base : Nat) (prog : RawRegProg) (c₀ : V) :
     𝚺ᴬ₁-Function₂[V] (simStateV r progLen base prog c₀) := by unfold simStateV; fast_s1
 
+private theorem compileUnbounded_len_pos (r : Nat) (prog : RawRegProg) :
+    0 < (compileUnbounded r prog).len := by
+  simp [compileUnbounded]
+
+/-- Internal `V` step-counted execution theorem for `compileUnbounded r prog`. -/
 theorem compileUnbounded_execV {r : Nat} {prog : RawRegProg} {p : PNP.BinaryMachine.Program}
     {base : Nat} {exits : Fin 1 → Nat} (h : Installed (compileUnbounded r prog) p base exits)
     (x : V) {T_reg S_max : V}
@@ -1965,7 +2117,7 @@ theorem compileUnbounded_execV {r : Nat} {prog : RawRegProg} {p : PNP.BinaryMach
       state (exits 0 : V) (blanksV nl) 0 0 := by
   let n := WordNormalization.length x
   have hent : entry (compileUnbounded r prog) base exits = base :=
-    entry_of_pos (by simp [compileUnbounded]) base exits
+    entry_of_pos (compileUnbounded_len_pos r prog) base exits
   rw [hent]
   obtain ⟨hinit, hwipe, hinstr⟩ := Installed.compileUnbounded_parts h
   have hs_init := initUnbounded_execV hinit x
@@ -2225,7 +2377,7 @@ theorem compileUnboundedProg_evalV (r : Nat) (prog : RawRegProg) (b : Bool) (x :
   let L := (compileUnbounded r prog).len
   have hent1 : entry (compileUnbounded r prog) 0
       (exits1 (entry (Block.haltBool b) (0 + L) Fin.elim0)) = 0 :=
-    entry_of_pos (by simp [compileUnbounded]) _ _
+    entry_of_pos (compileUnbounded_len_pos r prog) _ _
   have hent2 : entry (Block.haltBool b) (0 + L) Fin.elim0 = L := by simp [entry]
   rw [hent1, exits1_app, hent2] at hex1
   simp only [Nat.zero_add] at h2
@@ -2246,23 +2398,20 @@ theorem compileUnboundedProg_evalV (r : Nat) (prog : RawRegProg) (b : Bool) (x :
   have hrun_fin : run e_phys (init x) (Tp + 1) = s_fin := by
     rw [run_succ, hrun_Tp, hstep_halt]
   have hobs_fin : observe e_phys s_fin = if b then 2 else 1 := by
+    have hins_of : ∀ (sym : PNP.BinaryMachine.Symbol) (sv : V),
+        ((Encodable.encode sym : Nat) : V) = sv →
+        PNP.BinaryMachine.lookup p (L + 1) sym = some (L, 0) →
+        instruction e_phys ((L + 1 : Nat) : V) sv = ⟪(L : V), 0⟫ + 1 := fun sym sv hsv hlu => by
+      have h1 := instruction_natCast (V := V) p (L + 1) sym
+      rw [hsv, hlu] at h1
+      simpa [e_phys, p, Encodable.encode_some, Encodable.encode_prod_val, pair_natCast] using h1
     cases b with
     | false =>
-      have hins : instruction e_phys ((L + 1 : Nat) : V) 1 = ⟪(L : V), 0⟫ + 1 := by
-        rw [← encode_false_V]
-        have h1 := instruction_natCast (V := V) p (L + 1) (some false)
-        rw [show PNP.BinaryMachine.lookup p (L + 1) (some false) = some (L, 0) by
-          simp [PNP.BinaryMachine.lookup, hrow1, constRow]] at h1
-        simpa [e_phys, p, Encodable.encode_some, Encodable.encode_prod_val, pair_natCast] using h1
+      have hins := hins_of (some false) 1 encode_false_V (by simp [PNP.BinaryMachine.lookup, hrow1, constRow])
       rw [Nat.cast_succ] at hins
       simp [s_fin, observe, hins, sndIdx]
     | true =>
-      have hins : instruction e_phys ((L + 1 : Nat) : V) 2 = ⟪(L : V), 0⟫ + 1 := by
-        rw [← encode_true_V]
-        have h1 := instruction_natCast (V := V) p (L + 1) (some true)
-        rw [show PNP.BinaryMachine.lookup p (L + 1) (some true) = some (L, 0) by
-          simp [PNP.BinaryMachine.lookup, hrow1, constRow]] at h1
-        simpa [e_phys, p, Encodable.encode_some, Encodable.encode_prod_val, pair_natCast] using h1
+      have hins := hins_of (some true) 2 encode_true_V (by simp [PNP.BinaryMachine.lookup, hrow1, constRow])
       rw [Nat.cast_succ] at hins
       simp [s_fin, observe, hins, sndIdx]
   refine ⟨Tp + 1, add_le_add hlo (le_refl 1), add_le_add hhi (le_refl 1), fun t ht => ?_, fun t ht => ?_⟩
@@ -2288,21 +2437,28 @@ end LiftCompileUnbounded
 
 /-! ## Section 3: Relocatable Minsky Combinators and 4th `PrimrecAST` Backend (`compileASTToReg`) -/
 
+/-- Relocate relative PC `q` inside a block of length `len` to `off + q`, or `exitTgt` if `q ≥ len`. -/
 def mapTgt (len off exitTgt q : Nat) : Nat :=
   if q < len then off + q else exitTgt
 
+/-- Relocate both jump targets of a `RawRegInstr` via `mapTgt`. -/
 def retargetInstr (len off exitTgt : Nat) (ins : RawRegInstr) : RawRegInstr :=
   (ins.1, (mapTgt len off exitTgt ins.2.1, mapTgt len off exitTgt ins.2.2))
 
+/-- Relocate every instruction of a `RawRegProg` to base offset `off` and exit `exitTgt`. -/
 def retargetProg (off exitTgt : Nat) (B : RawRegProg) : RawRegProg :=
   B.map (retargetInstr B.length off exitTgt)
 
+/-- Single-instruction relocatable register block incrementing register `j`. -/
 def incProg (j : Nat) : RawRegProg := [mkInc j 1]
+/-- Single-instruction relocatable register block computing truncated predecessor of register `j`. -/
 def predProg (j : Nat) : RawRegProg := [mkDec j 1 1]
 
+/-- Sequential composition of two relocatable `RawRegProg` blocks. -/
 def seqProg (B₁ B₂ : RawRegProg) : RawRegProg :=
   B₁ ++ retargetProg B₁.length (B₁.length + B₂.length) B₂
 
+/-- Branch block decrementing register `j`: executes `zProg` if `0`, else `posProg` on the decremented value. -/
 def branchZero (j : Nat) (zProg posProg : RawRegProg) : RawRegProg :=
   let Lz := zProg.length
   let Lp := posProg.length
@@ -2310,38 +2466,49 @@ def branchZero (j : Nat) (zProg posProg : RawRegProg) : RawRegProg :=
   mkDec j (if Lz = 0 then tot else 1) (if Lp = 0 then tot else 1 + Lz) ::
     (retargetProg 1 tot zProg ++ retargetProg (1 + Lz) tot posProg)
 
+/-- Loop block repeatedly decrementing register `j` and running `body` while register `j > 0`. -/
 def whilePos (j : Nat) (body : RawRegProg) : RawRegProg :=
   mkDec j (body.length + 1) (if body.length = 0 then 0 else 1) :: retargetProg 1 0 body
 
+/-- Relocatable block zeroing register `j` via `whilePos j []`. -/
 def clearProg (j : Nat) : RawRegProg := whilePos j []
+/-- Relocatable block destructively adding register `s` into register `d` (clearing `s`). -/
 def moveAdd (s d : Nat) : RawRegProg := whilePos s (incProg d)
+/-- Relocatable block non-destructively adding register `s` into `d` using scratch register `t`. -/
 def copyAdd (s d t : Nat) : RawRegProg :=
   seqProg (clearProg t) (seqProg (whilePos s (seqProg (incProg d) (incProg t))) (moveAdd t s))
+/-- Relocatable block non-destructively copying register `s` into `d` using scratch register `t`. -/
 def copyProg (s d t : Nat) : RawRegProg :=
   seqProg (clearProg d) (copyAdd s d t)
 
+/-- Relocatable block incrementing register `j` by a constant `k : Nat`. -/
 def incNProg : Nat → Nat → RawRegProg
   | 0, _ => []
   | k + 1, j => seqProg (incProg j) (incNProg k j)
 
+/-- Relocatable block setting `rd := ra + rb` using scratch `t1`. -/
 def addProg (ra rb rd t1 : Nat) : RawRegProg :=
   seqProg (copyProg ra rd t1) (copyAdd rb rd t1)
 
+/-- Relocatable block setting `rd := ra * rb` using scratch registers `cnt, tmp`. -/
 def mulProg (ra rb rd cnt tmp : Nat) : RawRegProg :=
   seqProg (clearProg rd) (seqProg (copyProg ra cnt tmp) (whilePos cnt (copyAdd rb rd tmp)))
 
+/-- Relocatable block setting `rd := (if ra < rb then 1 else 0)` using scratch `ca, cb`. -/
 def ltProg (ra rb rd ca cb : Nat) : RawRegProg :=
   seqProg (clearProg rd) (seqProg (copyProg ra ca cb) (seqProg (copyProg rb cb rd)
     (seqProg (clearProg rd)
       (seqProg (whilePos cb (branchZero ca (seqProg (incProg rd) (clearProg cb)) []))
         (clearProg ca)))))
 
+/-- Relocatable block computing Cantor/Rosenberg–Strong pairing `rd := ⟪ra, rb⟫` using scratch `s0, s1, s2`. -/
 def pairProg (ra rb rd s0 s1 s2 : Nat) : RawRegProg :=
   seqProg (ltProg ra rb s0 s1 s2)
     (branchZero s0
       (seqProg (mulProg ra ra rd s1 s2) (seqProg (copyAdd ra rd s1) (copyAdd rb rd s1)))
       (seqProg (mulProg rb rb rd s1 s2) (copyAdd ra rd s1)))
 
+/-- Single-step inverse-pairing increment advancing `(rx, ry)` along the pairing enumeration. -/
 def unpairStepProg (rx ry t0 t1 t2 : Nat) : RawRegProg :=
   seqProg (ltProg rx ry t0 t1 t2)
     (branchZero t0
@@ -2353,32 +2520,43 @@ def unpairStepProg (rx ry t0 t1 t2 : Nat) : RawRegProg :=
         (seqProg (ltProg rx ry t0 t1 t2)
           (branchZero t0 (clearProg ry) []))))
 
+/-- Relocatable block computing `(rx, ry) := (π₁ rz, π₂ rz)` by iterating `unpairStepProg` `rz` times. -/
 def unpairProg (rz rx ry cnt t0 t1 t2 : Nat) : RawRegProg :=
   seqProg (clearProg rx) (seqProg (clearProg ry) (seqProg (clearProg t1) (seqProg (clearProg t2)
     (seqProg (copyProg rz cnt t0) (whilePos cnt (unpairStepProg rx ry t0 t1 t2))))))
 
+/-- `retargetProg` preserves instruction list length. -/
 @[simp] theorem retargetProg_length (off exitTgt : Nat) (B : RawRegProg) :
     (retargetProg off exitTgt B).length = B.length := List.length_map _
+/-- Length of `seqProg B₁ B₂` equals `B₁.length + B₂.length`. -/
 @[simp] theorem seqProg_length (B₁ B₂ : RawRegProg) :
     (seqProg B₁ B₂).length = B₁.length + B₂.length := by simp [seqProg]
+/-- Length of `whilePos j B` equals `B.length + 1`. -/
 @[simp] theorem whilePos_length (j : Nat) (B : RawRegProg) :
     (whilePos j B).length = B.length + 1 := by simp [whilePos]
+/-- Length of `branchZero j Bz Bp` equals `1 + Bz.length + Bp.length`. -/
 @[simp] theorem branchZero_length (j : Nat) (Bz Bp : RawRegProg) :
     (branchZero j Bz Bp).length = 1 + Bz.length + Bp.length := by simp [branchZero]; omega
 
+/-- Well-formedness of a relocatable `RawRegProg` over `r` registers (no internal halts, all jumps `≤ B.length`). -/
 def WFProg (r : Nat) (B : RawRegProg) : Prop :=
   ∀ ins ∈ B, ins.1 ≠ 0 ∧ (ins.1 - 1) / 2 < r ∧ ins.2.1 ≤ B.length ∧ ins.2.2 ≤ B.length
 
+/-- Installation predicate asserting relocated block `B` sits at `[off .. off + B.length)` inside `P` with exit `exitTgt`. -/
 def InstalledAt (P : RawRegProg) (off exitTgt : Nat) (B : RawRegProg) : Prop :=
   exitTgt ≤ P.length ∧ off + B.length ≤ P.length ∧
   ∀ k < B.length, P[off + k]? = (B[k]?).map (retargetInstr B.length off exitTgt)
 
+/-- Entry PC of block `B` installed at `(off, exitTgt)`: `exitTgt` if `B` is empty, else `off`. -/
 def entryAt (off exitTgt : Nat) (B : RawRegProg) : Nat :=
   if B.length = 0 then exitTgt else off
 
+/-- Monotonicity of `WFProg r B` in the register count `r`. -/
 theorem wf_mono {r r' : Nat} (hle : r ≤ r') {B : RawRegProg} (h : WFProg r B) :
     WFProg r' B :=
-  fun ins hins => let ⟨h1, h2, h3, h4⟩ := h ins hins; ⟨h1, Nat.lt_of_lt_of_le h2 hle, h3, h4⟩
+  fun ins hins =>
+    have h' := h ins hins
+    ⟨h'.1, Nat.lt_of_lt_of_le h'.2.1 hle, h'.2.2⟩
 
 private theorem wf_retarget {r : Nat} {B : RawRegProg} (h : WFProg r B)
     {off exitTgt L : Nat} (hoff : off + B.length ≤ L) (hex : exitTgt ≤ L) :
@@ -2388,16 +2566,20 @@ private theorem wf_retarget {r : Nat} {B : RawRegProg} (h : WFProg r B)
   obtain ⟨h1, h2, h3, h4⟩ := h ins0 hm
   refine ⟨h1, h2, ?_, ?_⟩ <;> dsimp only [retargetInstr, mapTgt] <;> split_ifs <;> omega
 
-theorem wf_empty (r : Nat) : WFProg r [] := fun _ h => nomatch h
+/-- The empty block `[]` is well-formed over any `r`. -/
+theorem wf_empty (r : Nat) : WFProg r [] := fun _ h => False.elim (List.not_mem_nil h)
 
+/-- Well-formedness of `incProg j` when `j < r`. -/
 theorem wf_inc {r j : Nat} (hj : j < r) : WFProg r (incProg j) := by
   intro ins hins; simp only [incProg, List.mem_singleton] at hins; subst hins
   refine ⟨by simp [mkInc], by simp [mkInc]; omega, by simp [mkInc, incProg], by simp [mkInc, incProg]⟩
 
+/-- Well-formedness of `predProg j` when `j < r`. -/
 theorem wf_pred {r j : Nat} (hj : j < r) : WFProg r (predProg j) := by
   intro ins hins; simp only [predProg, List.mem_singleton] at hins; subst hins
   refine ⟨by simp [mkDec], by simp [mkDec]; omega, by simp [mkDec, predProg], by simp [mkDec, predProg]⟩
 
+/-- Well-formedness of `seqProg B₁ B₂`. -/
 theorem wf_seq {r : Nat} {B₁ B₂ : RawRegProg} (h1 : WFProg r B₁) (h2 : WFProg r B₂) :
     WFProg r (seqProg B₁ B₂) := by
   intro ins hins; rw [seqProg_length]; simp only [seqProg, List.mem_append] at hins
@@ -2405,6 +2587,7 @@ theorem wf_seq {r : Nat} {B₁ B₂ : RawRegProg} (h1 : WFProg r B₁) (h2 : WFP
   · obtain ⟨a, b, c, d⟩ := h1 ins hm1; exact ⟨a, b, by omega, by omega⟩
   · exact wf_retarget h2 (by omega) (by omega) ins hm2
 
+/-- Well-formedness of `branchZero j Bz Bp`. -/
 theorem wf_branchZero {r j : Nat} {Bz Bp : RawRegProg}
     (hj : j < r) (hz : WFProg r Bz) (hp : WFProg r Bp) :
     WFProg r (branchZero j Bz Bp) := by
@@ -2415,6 +2598,7 @@ theorem wf_branchZero {r j : Nat} {Bz Bp : RawRegProg}
   · exact wf_retarget hz (by omega) (by omega) ins hmz
   · exact wf_retarget hp (by omega) (by omega) ins hmp
 
+/-- Well-formedness of `whilePos j B`. -/
 theorem wf_whilePos {r j : Nat} {B : RawRegProg} (hj : j < r) (hB : WFProg r B) :
     WFProg r (whilePos j B) := by
   intro ins hins; rw [whilePos_length]; simp only [whilePos, List.mem_cons] at hins
@@ -2423,9 +2607,11 @@ theorem wf_whilePos {r j : Nat} {B : RawRegProg} (hj : j < r) (hB : WFProg r B) 
     simp [mkDec]; split_ifs <;> omega
   · exact wf_retarget hB (by omega) (by omega) ins hm
 
-theorem inst_self {r : Nat} {B : RawRegProg} (hwf : WFProg r B) : InstalledAt B 0 B.length B := by
-  refine ⟨Nat.le_refl _, by simp, fun k hk => ?_⟩
-  simp only [Nat.zero_add, List.getElem?_eq_getElem hk, Option.map_some]
+private theorem installedAt_zero_of_wf {P B : RawRegProg} {r : Nat} (hwf : WFProg r B)
+    (hlen : B.length ≤ P.length) (hpre : ∀ k < B.length, P[k]? = B[k]?) :
+    InstalledAt P 0 B.length B := by
+  refine ⟨hlen, by simpa using hlen, fun k hk => ?_⟩
+  rw [Nat.zero_add, hpre k hk, List.getElem?_eq_getElem hk, Option.map_some]
   congr 1
   obtain ⟨_, _, h3, h4⟩ := hwf B[k] (List.getElem_mem hk)
   rcases hins : B[k] with ⟨op, na, nb⟩
@@ -2433,17 +2619,26 @@ theorem inst_self {r : Nat} {B : RawRegProg} (hwf : WFProg r B) : InstalledAt B 
   dsimp only [retargetInstr, mapTgt] at h3 h4 ⊢
   ext <;> dsimp only <;> split_ifs <;> omega
 
+/-- Any well-formed block `B` is installed inside itself at `(0, B.length)`. -/
+theorem inst_self {r : Nat} {B : RawRegProg} (hwf : WFProg r B) : InstalledAt B 0 B.length B :=
+  installedAt_zero_of_wf hwf (Nat.le_refl _) fun _ _ => rfl
+
+/-- Transitivity of `InstalledAt` for nested sub-blocks. -/
 theorem inst_trans {P B C : RawRegProg} {offP exP offB exB : Nat}
     (hPB : InstalledAt P offP exP B) (hBC : InstalledAt B offB exB C) :
     InstalledAt P (offP + offB) (mapTgt B.length offP exP exB) C := by
-  have ⟨h1, h2, _⟩ := hPB
-  have ⟨h3, h4, _⟩ := hBC
+  have h1 := hPB.1
+  have h2 := hPB.2.1
+  have h3 := hBC.1
+  have h4 := hBC.2.1
   refine ⟨by dsimp only [mapTgt]; split_ifs <;> omega, by omega, fun k hk => ?_⟩
   have hkB : offB + k < B.length := by omega
   rw [Nat.add_assoc, hPB.2.2 (offB + k) hkB, hBC.2.2 k hk]
-  rcases hCk : C[k]? with _ | ⟨op, na, nb⟩
-  · rfl
-  · dsimp only [Option.map_some, retargetInstr, mapTgt]
+  cases hCk : C[k]? with
+  | none => rfl
+  | some ins =>
+    rcases ins with ⟨op, na, nb⟩
+    dsimp only [Option.map_some, retargetInstr, mapTgt]
     congr 1; ext <;> dsimp only
     · by_cases hna : na < C.length
       · have : offB + na < B.length := by omega
@@ -2454,27 +2649,24 @@ theorem inst_trans {P B C : RawRegProg} {offP exP offB exB : Nat}
         simp [hnb, this, Nat.add_assoc]
       · simp [hnb]
 
+/-- Left sub-block `B₁` is installed inside `seqProg B₁ B₂` at `(0, B₁.length)`. -/
 theorem inst_seq_left {r : Nat} {B₁ : RawRegProg} (hwf : WFProg r B₁) (B₂ : RawRegProg) :
-    InstalledAt (seqProg B₁ B₂) 0 B₁.length B₁ := by
-  refine ⟨by simp, by simp, fun k hk => ?_⟩
-  simp only [Nat.zero_add, seqProg, List.getElem?_append_left hk, List.getElem?_eq_getElem hk, Option.map_some]
-  congr 1
-  obtain ⟨_, _, h3, h4⟩ := hwf B₁[k] (List.getElem_mem hk)
-  rcases hins : B₁[k] with ⟨op, na, nb⟩
-  rw [hins] at h3 h4
-  dsimp only [retargetInstr, mapTgt] at h3 h4 ⊢
-  ext <;> dsimp only <;> split_ifs <;> omega
+    InstalledAt (seqProg B₁ B₂) 0 B₁.length B₁ :=
+  installedAt_zero_of_wf hwf (by simp) fun _ hk => by simp only [seqProg, List.getElem?_append_left hk]
 
+/-- Right sub-block `B₂` is installed inside `seqProg B₁ B₂` at `(B₁.length, B₁.length + B₂.length)`. -/
 theorem inst_seq_right (B₁ B₂ : RawRegProg) :
     InstalledAt (seqProg B₁ B₂) B₁.length (B₁.length + B₂.length) B₂ := by
   refine ⟨by simp, by simp, fun k hk => ?_⟩
   simp [seqProg, retargetProg, hk]
 
+/-- Loop body `B` is installed inside `whilePos j B` at `(1, 0)`. -/
 theorem inst_whilePos (j : Nat) (B : RawRegProg) :
     InstalledAt (whilePos j B) 1 0 B := by
   refine ⟨Nat.zero_le _, by simp [Nat.add_comm], fun k hk => ?_⟩
   rw [Nat.add_comm 1 k]; unfold whilePos; simp [retargetProg, hk]
 
+/-- Zero branch `Bz` is installed inside `branchZero j Bz Bp`. -/
 theorem inst_branch_left (j : Nat) (Bz Bp : RawRegProg) :
     InstalledAt (branchZero j Bz Bp) 1 (1 + Bz.length + Bp.length) Bz := by
   refine ⟨by simp, by simp, fun k hk => ?_⟩
@@ -2483,6 +2675,7 @@ theorem inst_branch_left (j : Nat) (Bz Bp : RawRegProg) :
   rw [List.getElem?_append_left (by simp [hk])]
   simp [retargetProg, hk]
 
+/-- Positive branch `Bp` is installed inside `branchZero j Bz Bp`. -/
 theorem inst_branch_right (j : Nat) (Bz Bp : RawRegProg) :
     InstalledAt (branchZero j Bz Bp) (1 + Bz.length) (1 + Bz.length + Bp.length) Bp := by
   refine ⟨by simp, by simp, fun k hk => ?_⟩
@@ -2492,39 +2685,48 @@ theorem inst_branch_right (j : Nat) (Bz Bp : RawRegProg) :
   rw [List.getElem?_append_right (by simp)]
   simp [retargetProg, hk]
 
+/-- Relocatable block zeroing the contiguous register range `[s .. s + k)`. -/
 def clearRangeProg : Nat → Nat → RawRegProg
   | _, 0 => []
   | s, k + 1 => seqProg (clearProg s) (clearRangeProg (s + 1) k)
 
+/-- Well-formedness of `clearProg j`. -/
 theorem wf_clear {r j : Nat} (hj : j < r) : WFProg r (clearProg j) :=
   wf_whilePos hj (wf_empty r)
 
+/-- Well-formedness of `moveAdd s d`. -/
 theorem wf_moveAdd {r s d : Nat} (hs : s < r) (hd : d < r) : WFProg r (moveAdd s d) :=
   wf_whilePos hs (wf_inc hd)
 
+/-- Well-formedness of `copyAdd s d t`. -/
 theorem wf_copyAdd {r s d t : Nat} (hs : s < r) (hd : d < r) (ht : t < r) :
     WFProg r (copyAdd s d t) :=
   wf_seq (wf_clear ht) (wf_seq (wf_whilePos hs (wf_seq (wf_inc hd) (wf_inc ht))) (wf_moveAdd ht hs))
 
+/-- Well-formedness of `copyProg s d t`. -/
 theorem wf_copy {r s d t : Nat} (hs : s < r) (hd : d < r) (ht : t < r) :
     WFProg r (copyProg s d t) :=
   wf_seq (wf_clear hd) (wf_copyAdd hs hd ht)
 
+/-- Well-formedness of `incNProg k j`. -/
 theorem wf_incN {r j : Nat} (k : Nat) (hj : j < r) : WFProg r (incNProg k j) := by
   induction k with
   | zero => exact wf_empty r
   | succ k ih => exact wf_seq (wf_inc hj) ih
 
+/-- Well-formedness of `clearRangeProg s k` when `s + k ≤ r`. -/
 theorem wf_clearRange {r s k : Nat} (h : s + k ≤ r) : WFProg r (clearRangeProg s k) := by
   induction k generalizing s with
   | zero => exact wf_empty r
   | succ k ih => exact wf_seq (wf_clear (by omega)) (ih (by omega))
 
+/-- Well-formedness of `mulProg`. -/
 theorem wf_mul {r ra rb rd cnt tmp : Nat}
     (ha : ra < r) (hb : rb < r) (hd : rd < r) (hc : cnt < r) (ht : tmp < r) :
     WFProg r (mulProg ra rb rd cnt tmp) :=
   wf_seq (wf_clear hd) (wf_seq (wf_copy ha hc ht) (wf_whilePos hc (wf_copyAdd hb hd ht)))
 
+/-- Well-formedness of `ltProg`. -/
 theorem wf_lt {r ra rb rd ca cb : Nat}
     (ha : ra < r) (hb : rb < r) (hd : rd < r) (hca : ca < r) (hcb : cb < r) :
     WFProg r (ltProg ra rb rd ca cb) :=
@@ -2533,6 +2735,7 @@ theorem wf_lt {r ra rb rd ca cb : Nat}
       (wf_seq (wf_whilePos hcb (wf_branchZero hca (wf_seq (wf_inc hd) (wf_clear hcb)) (wf_empty r)))
         (wf_clear hca)))))
 
+/-- Well-formedness of `pairProg`. -/
 theorem wf_pair {r ra rb rd s0 s1 s2 : Nat}
     (ha : ra < r) (hb : rb < r) (hd : rd < r) (h0 : s0 < r) (h1 : s1 < r) (h2 : s2 < r) :
     WFProg r (pairProg ra rb rd s0 s1 s2) :=
@@ -2541,6 +2744,7 @@ theorem wf_pair {r ra rb rd s0 s1 s2 : Nat}
       (wf_seq (wf_mul ha ha hd h1 h2) (wf_seq (wf_copyAdd ha hd h1) (wf_copyAdd hb hd h1)))
       (wf_seq (wf_mul hb hb hd h1 h2) (wf_copyAdd ha hd h1)))
 
+/-- Well-formedness of `unpairStepProg`. -/
 theorem wf_unpairStep {r rx ry t0 t1 t2 : Nat}
     (hx : rx < r) (hy : ry < r) (h0 : t0 < r) (h1 : t1 < r) (h2 : t2 < r) :
     WFProg r (unpairStepProg rx ry t0 t1 t2) :=
@@ -2554,6 +2758,7 @@ theorem wf_unpairStep {r rx ry t0 t1 t2 : Nat}
         (wf_seq (wf_lt hx hy h0 h1 h2)
           (wf_branchZero h0 (wf_clear hy) (wf_empty r)))))
 
+/-- Well-formedness of `unpairProg`. -/
 theorem wf_unpair {r rz rx ry cnt t0 t1 t2 : Nat}
     (hz : rz < r) (hx : rx < r) (hy : ry < r)
     (hc : cnt < r) (h0 : t0 < r) (h1 : t1 < r) (h2 : t2 < r) :
@@ -2567,12 +2772,14 @@ open scoped FFL.FirstOrder.Arithmetic FFL.FirstOrder.Bounding
 
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- Once a configuration `s` has halted (`regStepOptV = 0`), `regRunCfgV` remains fixed at `s`. -/
 theorem regRunCfgV_fixed (r : Nat) (prog : RawRegProg) (s d : V)
     (hs : regStepOptV r prog s = 0) : regRunCfgV r prog s d = s := by
   sig1_ind d
   case zero => simp
   case succ d ih => rw [regRunCfgV_succ, ih, regNextV, hs]; simp
 
+/-- If `regRunCfgV r prog c₀ t = c₁` is still active (`≠ 0`), all preceding steps `< t` were active (`RegExecV`). -/
 theorem regExecV_of_run_active {r : Nat} {prog : RawRegProg} {c₀ t c₁ : V}
     (hrun : regRunCfgV r prog c₀ t = c₁) (hact : regStepOptV r prog c₁ ≠ 0) :
     RegExecV r prog c₀ t c₁ := by
@@ -2581,12 +2788,15 @@ theorem regExecV_of_run_active {r : Nat} {prog : RawRegProg} {c₀ t c₁ : V}
   rw [← hrun, regRunCfgV_add, regRunCfgV_fixed r prog _ d h0]
   exact h0
 
+/-- Block-level execution predicate from PC `0` to exit PC `B.length` in `t` steps. -/
 def BlockExecV (R : Nat) (B : RawRegProg) (regs t regs' : V) : Prop :=
   RegExecV R B ⟪0, regs⟫ t ⟪(B.length : V), regs'⟫
 
+/-- Internal version of `mapTgt` inside `V`. -/
 noncomputable def mapTgtV (len off exitTgt : Nat) (q : V) : V :=
   if q < (len : V) then (off : V) + q else (exitTgt : V)
 
+/-- `𝚺ᴬ₁` defining formula for `mapTgtV`. -/
 def mapTgtDef (len off exitTgt : Nat) : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “z q. (q < ↑len ∧ z = ↑off + q) ∨ (¬ q < ↑len ∧ z = ↑exitTgt)”
 
@@ -2657,6 +2867,7 @@ private theorem installedAt_stepV {P B : RawRegProg} {off exitTgt R : Nat}
           simp [hm, hz, liftCfgV, mapTgtV_natCast]
   · exact absurd h0 hact
 
+/-- Lifting any `RegExecV` of sub-block `B` into host program `P` via `InstalledAt`. -/
 theorem installedAt_execV_aux {P B : RawRegProg} {off exitTgt R : Nat}
     (hinst : InstalledAt P off exitTgt B) {c₀ t cf : V}
     (hex : RegExecV R B c₀ t cf) :
@@ -2683,6 +2894,7 @@ theorem installedAt_execV_aux {P B : RawRegProg} {off exitTgt R : Nat}
     · exact False.elim ((not_lt_of_ge (le_of_lt hu)) hgt)
     · rw [heq]; exact (installedAt_stepV hinst (hex.2 u hu)).1
 
+/-- Lifting a full `BlockExecV` of sub-block `B` into host program `P` from `entryAt` to `exitTgt`. -/
 theorem installedAt_execV {P B : RawRegProg} {off exitTgt R : Nat}
     (hinst : InstalledAt P off exitTgt B) {regs t regs' : V}
     (hex : BlockExecV R B regs t regs') :
@@ -2698,6 +2910,7 @@ theorem installedAt_execV {P B : RawRegProg} {off exitTgt R : Nat}
     simp [liftCfgV, mapTgtV_natCast, mapTgt]
   rwa [h0, h1] at h
 
+/-- Execution specification of the empty block `[]` (`0` steps, registers unchanged). -/
 theorem empty_execV (R : Nat) (regs : V) : BlockExecV R [] regs 0 regs := by
   simpa [BlockExecV] using RegExecV.refl R [] ⟪0, regs⟫
 
@@ -2710,6 +2923,7 @@ private theorem instrHalts_mkDec {R j : Nat} (hj : j < R) : instrHalts R (2 * j 
 private theorem div_mkInc (j : Nat) : (2 * j + 1 - 1) / 2 = j := by simp
 private theorem div_mkDec (j : Nat) : (2 * j + 1) / 2 = j := by omega
 
+/-- Execution specification of `incProg j` (`1` step, increments register `j`). -/
 theorem incProg_execV {R j : Nat} (hj : j < R) (regs : V) :
     BlockExecV R (incProg j) regs 1 (regSet j (regGet j regs + 1) regs) := by
   apply RegExecV.step
@@ -2718,6 +2932,7 @@ theorem incProg_execV {R j : Nat} (hj : j < R) (regs : V) :
   have hm : (2 * j + 1) % 2 = 1 := by omega
   simp [incProg, mkInc, execInstrOptV, instrHalts_mkInc hj, hm]
 
+/-- Execution composition theorem for `seqProg B₁ B₂`. -/
 theorem seqProg_execV {R : Nat} {B₁ B₂ : RawRegProg} {regs t₁ regs₁ t₂ regs₂ : V}
     (hwf₁ : WFProg R B₁)
     (h₁ : BlockExecV R B₁ regs t₁ regs₁) (h₂ : BlockExecV R B₂ regs₁ t₂ regs₂) :
@@ -2731,6 +2946,7 @@ theorem seqProg_execV {R : Nat} {B₁ B₂ : RawRegProg} {regs t₁ regs₁ t₂
   rw [he₂] at hl₂
   simpa [BlockExecV, seqProg_length] using hl₁.trans hl₂
 
+/-- Execution specification of `branchZero j Bz Bp` on the zero branch (`regGet j regs = 0`). -/
 theorem branchZero_execV_zero {R j : Nat} {Bz Bp : RawRegProg} {regs tz regs' : V}
     (hj : j < R) (hz : regGet j regs = 0) (hb : BlockExecV R Bz regs tz regs') :
     BlockExecV R (branchZero j Bz Bp) regs (1 + tz) regs' := by
@@ -2744,6 +2960,7 @@ theorem branchZero_execV_zero {R j : Nat} {Bz Bp : RawRegProg} {regs tz regs' : 
   have hs2 := installedAt_execV (inst_branch_left j Bz Bp) hb
   simpa [BlockExecV, branchZero_length] using hs1.trans hs2
 
+/-- Execution specification of `branchZero j Bz Bp` on the positive branch (`regGet j regs ≠ 0`). -/
 theorem branchZero_execV_pos {R j : Nat} {Bz Bp : RawRegProg} {regs tp regs' : V}
     (hj : j < R) (hp : regGet j regs ≠ 0)
     (hb : BlockExecV R Bp (regSet j (regGet j regs - 1) regs) tp regs') :
@@ -2776,6 +2993,7 @@ private theorem whilePos_head_pos {R j : Nat} (B : RawRegProg) (hj : j < R) {reg
   have hm : (2 * j + 2) % 2 = 0 := by omega
   simp [whilePos, mkDec, execInstrOptV, instrHalts_mkDec hj, hm, div_mkDec, hp, entryAt]
 
+/-- General `𝚺ᴬ₁`-inductive loop invariant theorem for `whilePos j B` over `N` iterations in `V`. -/
 theorem whilePos_loop_execV {R j : Nat} {B : RawRegProg} (hj : j < R)
     (st : V → V) [𝚺ᴬ₁-Function₁[V] st] (N : V)
     (hbody : ∀ k < N, regGet j (st k) ≠ 0 ∧
@@ -2809,6 +3027,7 @@ theorem whilePos_loop_execV {R j : Nat} {B : RawRegProg} (hj : j < R)
     exact ⟨t + 1, add_le_add hNt (le_refl 1),
       by simpa [BlockExecV, whilePos_length] using hex0.trans (RegExecV.step hsz)⟩
 
+/-- Step-bounded loop invariant theorem for `whilePos j B` when each iteration takes `≤ stepBnd` steps. -/
 theorem whilePos_loop_bounded_execV {R j : Nat} {B : RawRegProg} (hj : j < R)
     (st : V → V) [𝚺ᴬ₁-Function₁[V] st] (N stepBnd : V)
     (hbody : ∀ k < N, regGet j (st k) ≠ 0 ∧
@@ -2847,27 +3066,32 @@ theorem whilePos_loop_bounded_execV {R j : Nat} {B : RawRegProg} (hj : j < R)
     exact ⟨t + 1, add_le_add hNt (le_refl 1), add_le_add hthi (le_refl 1),
       by simpa [BlockExecV, whilePos_length] using hex0.trans (RegExecV.step hsz)⟩
 
-theorem regs_ext_of_drop : ∀ {m : Nat} {s₁ s₂ : V},
-    regDrop m s₁ = 0 → regDrop m s₂ = 0 →
-    (∀ i < m, regGet i s₁ = regGet i s₂) → s₁ = s₂
-  | 0, s₁, s₂, hd₁, hd₂, _ => hd₁.trans hd₂.symm
-  | m + 1, s₁, s₂, hd₁, hd₂, hget => by
+/-- Extensionality for register tuples with vanishing tail `regDrop m = 0`. -/
+theorem regs_ext_of_drop {m : Nat} {s₁ s₂ : V}
+    (hd₁ : regDrop m s₁ = 0) (hd₂ : regDrop m s₂ = 0)
+    (hget : ∀ i < m, regGet i s₁ = regGet i s₂) : s₁ = s₂ := by
+  induction m generalizing s₁ s₂ with
+  | zero => exact hd₁.trans hd₂.symm
+  | succ m ih =>
     have h0 : π₁ s₁ = π₁ s₂ := hget 0 (Nat.zero_lt_succ m)
-    have htl : π₂ s₁ = π₂ s₂ := regs_ext_of_drop hd₁ hd₂ fun i hi =>
+    have htl : π₂ s₁ = π₂ s₂ := ih hd₁ hd₂ fun i hi =>
       hget (i + 1) (Nat.succ_lt_succ hi)
     rw [← pair_unpair s₁, ← pair_unpair s₂, h0, htl]
 
+/-- Setting register `j` back to `regGet j s` leaves `s` unchanged. -/
 theorem regSet_self_eq (j : Nat) (s : V) : regSet j (regGet j s) s = s := by
   induction j generalizing s with
   | zero => simp [regSet, regGet]
   | succ j ih => simp [regSet, regGet, ih]
 
+/-- Repeated `regSet` on the same register `j` overwrites the earlier value. -/
 theorem regSet_overwrite (j : Nat) (v₁ v₂ s : V) :
     regSet j v₁ (regSet j v₂ s) = regSet j v₁ s := by
   induction j generalizing s with
   | zero => simp [regSet]
   | succ j ih => simp [regSet, ih]
 
+/-- `regSet` operations on distinct registers `i ≠ j` commute. -/
 theorem regSet_comm {i j : Nat} (hne : i ≠ j) (u v s : V) :
     regSet i u (regSet j v s) = regSet j v (regSet i u s) := by
   induction i generalizing j s with
@@ -2880,6 +3104,7 @@ theorem regSet_comm {i j : Nat} (hne : i ≠ j) (u v s : V) :
     | zero => simp [regSet]
     | succ j => simp [regSet, ih (fun h => hne (congrArg Nat.succ h))]
 
+/-- Combined `regGet i (regSet j v s) = if i = j then v else regGet i s` law. -/
 theorem regGet_regSet_eq (i j : Nat) (v s : V) :
     regGet i (regSet j v s) = if i = j then v else regGet i s := by
   by_cases h : i = j
@@ -3057,46 +3282,26 @@ end RegNormMeta
 local elab "regset_norm" : tactic => regsetNormImpl
 local elab "regget_norm" : tactic => reggetNormImpl
 
-theorem regs_eq_of_drop_eq : ∀ (m : Nat) {s₁ s₂ : V},
-    regDrop m s₁ = regDrop m s₂ →
-    (∀ i < m, regGet i s₁ = regGet i s₂) → s₁ = s₂
-  | 0, _, _, hd, _ => hd
-  | m + 1, s₁, s₂, hd, hget => by
+/-- General extensionality for register tuples sharing `regDrop m` and all entries `< m`. -/
+theorem regs_eq_of_drop_eq (m : Nat) {s₁ s₂ : V}
+    (hd : regDrop m s₁ = regDrop m s₂)
+    (hget : ∀ i < m, regGet i s₁ = regGet i s₂) : s₁ = s₂ := by
+  induction m generalizing s₁ s₂ with
+  | zero => exact hd
+  | succ m ih =>
     have h0 : π₁ s₁ = π₁ s₂ := hget 0 (Nat.zero_lt_succ m)
-    have htl : π₂ s₁ = π₂ s₂ := regs_eq_of_drop_eq m hd fun i hi =>
+    have htl : π₂ s₁ = π₂ s₂ := ih hd fun i hi =>
       hget (i + 1) (Nat.succ_lt_succ hi)
     rw [← pair_unpair s₁, ← pair_unpair s₂, h0, htl]
 
+/-- Executing any `R`-register block preserves `regDrop m = 0` for `R ≤ m`. -/
 theorem blockExecV_regDrop {R m : Nat} {B : RawRegProg} {regs t regs' : V}
     (hrm : R ≤ m) (hd : regDrop m regs = 0) (hex : BlockExecV R B regs t regs') :
     regDrop m regs' = 0 := by
-  have hgen : ∀ (k : V), regDrop m (π₂ (regRunCfgV R B ⟪0, regs⟫ k)) = 0 := fun k => by
-    sig1_ind k
-    case zero => simpa using hd
-    case succ k ih =>
-      rw [regRunCfgV_succ]
-      set ck := regRunCfgV R B ⟪0, regs⟫ k
-      rcases regStepOptV_pc_cases R B ck with ⟨pc, hpc, hpc_eq⟩ | h0
-      · have hck : ck = ⟪(pc : V), π₂ ck⟫ := by rw [← hpc_eq, pair_unpair]
-        unfold regNextV
-        rw [hck, regStepOptV_lookup_nat, List.getElem?_eq_getElem hpc]
-        rcases B[pc] with ⟨op, na, nb⟩
-        unfold execInstrOptV; dsimp only
-        by_cases hh : instrHalts R op = true
-        · simp [hh, ← hck, ih]
-        · have hf : instrHalts R op = false := Bool.eq_false_iff.mpr hh
-          have hj : (op - 1) / 2 < m := Nat.lt_of_lt_of_le (((instrHalts_eq_false_iff R op).mp hf).2) hrm
-          simp only [hf, Bool.false_eq_true, ↓reduceIte]
-          by_cases hm : op % 2 = 1
-          · simp [hm, regDrop_regSet_of_lt hj, ih]
-          · by_cases hz : regGet ((op - 1) / 2) (π₂ ck) = 0
-            · simp [hm, hz, ih]
-            · simp only [hm, hz, ↓reduceIte, add_one_ne_zero_V, add_tsub_cancel_right, pi₂_pair]
-              rw [regDrop_regSet_of_lt hj, ih]
-      · simp [regNextV, h0, ih]
-  have h2 := hgen t
-  rw [hex.1, pi₂_pair] at h2; exact h2
+  have h2 := regDrop_regRunCfgV_of_le hrm B ⟪0, regs⟫ (by simpa using hd) t
+  rwa [hex.1, pi₂_pair] at h2
 
+/-- Exact execution specification of `clearProg j` in `regGet j regs + 1` steps. -/
 theorem clearProg_execV {R j : Nat} (hj : j < R) (regs : V) :
     BlockExecV R (clearProg j) regs (regGet j regs + 1) (regSet j 0 regs) := by
   let v := regGet j regs
@@ -3114,6 +3319,7 @@ theorem clearProg_execV {R j : Nat} (hj : j < R) (regs : V) :
   have hsv : st v = regSet j 0 regs := by dsimp only [st]; simp
   rwa [ht, hs0, hsv] at hex
 
+/-- Step-bounded execution specification of `moveAdd s d` in `≤ 2 * regGet s regs + 1` steps. -/
 theorem moveAdd_execV {R s d : Nat} (hs : s < R) (hd : d < R) (hsd : s ≠ d) (regs : V) :
     ∃ t : V, t ≤ 2 * regGet s regs + 1 ∧
       BlockExecV R (moveAdd s d) regs t (regSet s 0 (regSet d (regGet d regs + regGet s regs) regs)) := by
@@ -3138,6 +3344,7 @@ theorem moveAdd_execV {R s d : Nat} (hs : s < R) (hd : d < R) (hsd : s ≠ d) (r
   exact ⟨t, by calc t ≤ vs * (1 + 1) + 1 := hhi
     _ = 2 * vs + 1 := by oring, hex⟩
 
+/-- Step-bounded execution specification of `copyAdd s d t` in `≤ regGet t + 5 * regGet s + 3` steps. -/
 theorem copyAdd_bounded_execV {R s d t : Nat} (hs : s < R) (hd : d < R) (ht : t < R)
     (hsd : s ≠ d) (hst : s ≠ t) (hdt : d ≠ t) (regs : V) :
     ∃ u : V, u ≤ regGet t regs + 5 * regGet s regs + 3 ∧
@@ -3198,14 +3405,28 @@ theorem copyAdd_bounded_execV {R s d t : Nat} (hs : s < R) (hd : d < R) (ht : t 
         add_le_add (le_refl _) (add_le_add hu2 hu3)
     _ = regGet t regs + 5 * vs + 3 := by oring
 
+/-- Step-bounded execution specification of `copyProg s d t`. -/
+theorem copyProg_bounded_execV {R s d t : Nat} (hs : s < R) (hd : d < R) (ht : t < R)
+    (hsd : s ≠ d) (hst : s ≠ t) (hdt : d ≠ t) (regs : V) :
+    ∃ u : V, u ≤ regGet d regs + regGet t regs + 5 * regGet s regs + 4 ∧
+      BlockExecV R (copyProg s d t) regs u (regSet t 0 (regSet d (regGet s regs) regs)) := by
+  have hc1 := clearProg_execV (R := R) hd regs
+  obtain ⟨u2, hu2, hc2⟩ := copyAdd_bounded_execV (R := R) hs hd ht hsd hst hdt (regSet d 0 regs)
+  rw [regGet_regSet_self, zero_add, regGet_regSet_ne hsd, regSet_overwrite] at hc2
+  rw [regGet_regSet_ne hdt.symm, regGet_regSet_ne hsd] at hu2
+  refine ⟨_, ?_, seqProg_execV (wf_clear hd) hc1 hc2⟩
+  calc (regGet d regs + 1) + u2
+      ≤ (regGet d regs + 1) + (regGet t regs + 5 * regGet s regs + 3) :=
+        add_le_add (le_refl _) hu2
+    _ = regGet d regs + regGet t regs + 5 * regGet s regs + 4 := by oring
+
+/-- Execution specification of `copyProg s d t` setting `d := s` and zeroing `t`. -/
 theorem copyProg_execV {R s d t : Nat} (hs : s < R) (hd : d < R) (ht : t < R)
     (hsd : s ≠ d) (hst : s ≠ t) (hdt : d ≠ t) (regs : V) :
-    ∃ u : V, BlockExecV R (copyProg s d t) regs u (regSet t 0 (regSet d (regGet s regs) regs)) := by
-  have hc1 := clearProg_execV (R := R) hd regs
-  obtain ⟨u2, _, hc2⟩ := copyAdd_bounded_execV (R := R) hs hd ht hsd hst hdt (regSet d 0 regs)
-  rw [regGet_regSet_self, zero_add, regGet_regSet_ne hsd, regSet_overwrite] at hc2
-  exact ⟨_, seqProg_execV (wf_clear hd) hc1 hc2⟩
+    ∃ u : V, BlockExecV R (copyProg s d t) regs u (regSet t 0 (regSet d (regGet s regs) regs)) :=
+  let ⟨u, _, h⟩ := copyProg_bounded_execV hs hd ht hsd hst hdt regs; ⟨u, h⟩
 
+/-- Exact execution specification of `incNProg k j` in `k` steps. -/
 theorem incNProg_execV {R j : Nat} (k : Nat) (hj : j < R) (regs : V) :
     BlockExecV R (incNProg k j) regs (k : V) (regSet j (regGet j regs + (k : V)) regs) := by
   induction k generalizing regs with
@@ -3218,16 +3439,18 @@ theorem incNProg_execV {R j : Nat} (k : Nat) (hj : j < R) (regs : V) :
     have h12 := seqProg_execV (wf_inc hj) h1 h2
     simpa [incNProg, Nat.cast_succ, add_comm (1 : V)] using h12
 
-theorem clearRangeProg_execV {R : Nat} : ∀ (s k : Nat), s + k ≤ R → ∀ (regs : V),
+/-- Execution specification of `clearRangeProg s k` zeroing registers `[s .. s + k)` and preserving all others. -/
+theorem clearRangeProg_execV {R : Nat} (s k : Nat) (hle : s + k ≤ R) (regs : V) :
     ∃ u regs', BlockExecV R (clearRangeProg s k) regs u regs' ∧
       (∀ i, (s ≤ i ∧ i < s + k → regGet i regs' = 0) ∧
-            (¬ (s ≤ i ∧ i < s + k) → regGet i regs' = regGet i regs))
-  | _, 0, _, regs =>
-    ⟨0, regs, empty_execV R regs, fun _ => ⟨fun ⟨h1, h2⟩ => by omega, fun _ => rfl⟩⟩
-  | s, k + 1, hle, regs => by
+            (¬ (s ≤ i ∧ i < s + k) → regGet i regs' = regGet i regs)) := by
+  induction k generalizing s regs with
+  | zero =>
+    exact ⟨0, regs, empty_execV R regs, fun _ => ⟨fun ⟨h1, h2⟩ => by omega, fun _ => rfl⟩⟩
+  | succ k ih =>
     have hsR : s < R := by omega
     have h1 := clearProg_execV (R := R) hsR regs
-    obtain ⟨u2, regs', h2, hget⟩ := clearRangeProg_execV (R := R) (s + 1) k (by omega) (regSet s 0 regs)
+    obtain ⟨u2, regs', h2, hget⟩ := ih (s + 1) (by omega) (regSet s 0 regs)
     refine ⟨_, regs', seqProg_execV (wf_clear hsR) h1 h2, fun i => ⟨fun hi => ?_, fun hi => ?_⟩⟩
     · by_cases his : i = s
       · subst his
@@ -3236,50 +3459,73 @@ theorem clearRangeProg_execV {R : Nat} : ∀ (s k : Nat), s + k ≤ R → ∀ (r
     · have hne : i ≠ s := by omega
       rw [(hget i).2 (by omega), regGet_regSet_ne hne]
 
-theorem mulProg_execV {R ra rb rd cnt tmp : Nat}
+private noncomputable def mulStV (rd cnt tmp : Nat) (va vb regs k : V) : V :=
+  regSet tmp 0 (regSet cnt (va - k) (regSet rd (k * vb) regs))
+private instance mulStV_definable (rd cnt tmp : Nat) (va vb regs : V) :
+    𝚺ᴬ₁-Function₁[V] (mulStV rd cnt tmp va vb regs) := by unfold mulStV; fast_s1
+
+/-- Step-bounded execution specification of `mulProg` in `V`. -/
+theorem mulProg_bounded_execV {R ra rb rd cnt tmp : Nat}
     (ha : ra < R) (hb : rb < R) (hd : rd < R) (hc : cnt < R) (ht : tmp < R)
     (hdr : rd ≠ ra ∧ rd ≠ rb ∧ rd ≠ cnt ∧ rd ≠ tmp)
     (hcr : cnt ≠ ra ∧ cnt ≠ rb ∧ cnt ≠ tmp)
     (htr : tmp ≠ ra ∧ tmp ≠ rb) (regs : V) :
-    ∃ u : V, BlockExecV R (mulProg ra rb rd cnt tmp) regs u
-      (regSet tmp 0 (regSet cnt 0 (regSet rd (regGet ra regs * regGet rb regs) regs))) := by
+    ∃ u : V,
+      u ≤ regGet rd regs + regGet cnt regs + regGet tmp regs +
+        5 * regGet ra regs + regGet ra regs * (5 * regGet rb regs + 4) + 6 ∧
+      BlockExecV R (mulProg ra rb rd cnt tmp) regs u
+        (regSet tmp 0 (regSet cnt 0 (regSet rd (regGet ra regs * regGet rb regs) regs))) := by
   let va := regGet ra regs
   let vb := regGet rb regs
   have h1 := clearProg_execV (R := R) hd regs
-  obtain ⟨u2, h2⟩ := copyProg_execV (R := R) ha hc ht hcr.1.symm htr.1.symm hcr.2.2 (regSet rd 0 regs)
+  obtain ⟨u2, hu2, h2⟩ := copyProg_bounded_execV (R := R) ha hc ht
+    hcr.1.symm htr.1.symm hcr.2.2 (regSet rd 0 regs)
   rw [regGet_regSet_ne hdr.1.symm] at h2
+  rw [regGet_regSet_ne hdr.2.2.1.symm, regGet_regSet_ne hdr.2.2.2.symm, regGet_regSet_ne hdr.1.symm] at hu2
   let r_init := regSet tmp 0 (regSet cnt va (regSet rd 0 regs))
   let st : V → V := fun k => regSet tmp 0 (regSet cnt (va - k) (regSet rd (k * vb) regs))
-  have hst_def : 𝚺ᴬ₁-Function₁[V] st := by dsimp only [st]; fast_s1
-  obtain ⟨u3, _, h3⟩ := whilePos_loop_execV (R := R) (j := cnt) (B := copyAdd rb rd tmp) hc st va
-    (fun k hk => ⟨by
-      dsimp only [st]; rw [regGet_regSet_ne hcr.2.2, regGet_regSet_self]
-      exact ne_of_gt (tsub_pos_of_lt hk), by
+  have hst_def : 𝚺ᴬ₁-Function₁[V] st := mulStV_definable rd cnt tmp va vb regs
+  obtain ⟨u3, _, hu3, h3⟩ := whilePos_loop_bounded_execV (R := R) (j := cnt)
+    (B := copyAdd rb rd tmp) hc st va (5 * vb + 3)
+    (fun k hk => ⟨by regget_norm; exact ne_of_gt (tsub_pos_of_lt hk), by
       dsimp only [st]
-      rw [regGet_regSet_ne hcr.2.2, regGet_regSet_self, Arithmetic.sub_sub]
+      have hgcnt : regGet cnt (st k) = va - k := by regget_norm
+      rw [hgcnt, Arithmetic.sub_sub]
       let rk := regSet cnt (va - (k + 1)) (st k)
-      obtain ⟨ub, _, hb_ex⟩ := copyAdd_bounded_execV (R := R) hb hd ht
+      obtain ⟨ub, hub, hb_ex⟩ := copyAdd_bounded_execV (R := R) hb hd ht
         hdr.2.1.symm htr.2.symm hdr.2.2.2 rk
+      have hgtmp : regGet tmp rk = 0 := by regget_norm
+      have hgrb : regGet rb rk = vb := by regget_norm
+      have hgrd : regGet rd rk = k * vb := by regget_norm
+      rw [hgtmp, hgrb, zero_add] at hub
       have heq : regSet tmp 0 (regSet rd (regGet rd rk + regGet rb rk) rk) =
           regSet tmp 0 (regSet cnt (va - (k + 1)) (regSet rd ((k + 1) * vb) regs)) := by
-        have hgrb : regGet rb rk = vb := by
-          dsimp only [rk, st]
-          rw [regGet_regSet_ne hcr.2.1.symm, regGet_regSet_ne htr.2.symm,
-            regGet_regSet_ne hcr.2.1.symm, regGet_regSet_ne hdr.2.1.symm]
-        have hgrd : regGet rd rk = k * vb := by
-          dsimp only [rk, st]
-          rw [regGet_regSet_ne hdr.2.2.1, regGet_regSet_ne hdr.2.2.2,
-            regGet_regSet_ne hdr.2.2.1, regGet_regSet_self]
         rw [hgrb, hgrd, show k * vb + vb = (k + 1) * vb by oring]
         regset_norm
-      exact ⟨ub, heq ▸ hb_ex⟩⟩)
+      exact ⟨ub, hub, heq ▸ hb_ex⟩⟩)
     (by regget_norm; exact tsub_self _)
   have hs0 : st 0 = r_init := by dsimp only [st, r_init]; simp
   rw [hs0] at h3
   have hfin : st va = regSet tmp 0 (regSet cnt 0 (regSet rd (va * vb) regs)) := by
     dsimp only [st]; simp
   rw [hfin] at h3
-  exact ⟨_, seqProg_execV (wf_clear hd) h1 (seqProg_execV (wf_copy ha hc ht) h2 h3)⟩
+  refine ⟨_, ?_, seqProg_execV (wf_clear hd) h1 (seqProg_execV (wf_copy ha hc ht) h2 h3)⟩
+  calc (regGet rd regs + 1) + (u2 + u3)
+      ≤ (regGet rd regs + 1) + ((regGet cnt regs + regGet tmp regs + 5 * va + 4) +
+          (va * (1 + (5 * vb + 3)) + 1)) :=
+        add_le_add (le_refl _) (add_le_add hu2 hu3)
+    _ = regGet rd regs + regGet cnt regs + regGet tmp regs +
+          5 * va + va * (5 * vb + 4) + 6 := by oring
+
+/-- Execution specification of `mulProg` computing `rd := ra * rb`. -/
+theorem mulProg_execV {R ra rb rd cnt tmp : Nat}
+    (ha : ra < R) (hb : rb < R) (hd : rd < R) (hc : cnt < R) (ht : tmp < R)
+    (hdr : rd ≠ ra ∧ rd ≠ rb ∧ rd ≠ cnt ∧ rd ≠ tmp)
+    (hcr : cnt ≠ ra ∧ cnt ≠ rb ∧ cnt ≠ tmp)
+    (htr : tmp ≠ ra ∧ tmp ≠ rb) (regs : V) :
+    ∃ u : V, BlockExecV R (mulProg ra rb rd cnt tmp) regs u
+      (regSet tmp 0 (regSet cnt 0 (regSet rd (regGet ra regs * regGet rb regs) regs))) :=
+  let ⟨u, _, h⟩ := mulProg_bounded_execV ha hb hd hc ht hdr hcr htr regs; ⟨u, h⟩
 
 private theorem whilePos_partial_runV {R j : Nat} {B : RawRegProg} (hj : j < R)
     (st : V → V) [𝚺ᴬ₁-Function₁[V] st] (M : V)
@@ -3306,6 +3552,7 @@ private theorem whilePos_partial_runV {R j : Nat} {B : RawRegProg} (hj : j < R)
   · exact False.elim (Arithmetic.lt_irrefl M hgt)
   · exact hex
 
+/-- Execution specification of `ltProg` computing `rd := (if ra < rb then 1 else 0)`. -/
 theorem ltProg_execV {R ra rb rd ca cb : Nat}
     (ha : ra < R) (hb : rb < R) (hd : rd < R) (hca : ca < R) (hcb : cb < R)
     (hdr : rd ≠ ra ∧ rd ≠ rb ∧ rd ≠ ca ∧ rd ≠ cb)
@@ -3395,6 +3642,7 @@ theorem ltProg_execV {R ra rb rd ca cb : Nat}
           (seqProg_execV (wf_whilePos hcb (wf_branchZero hca (wf_seq (wf_inc hd) (wf_clear hcb)) (wf_empty R)))
             h5 h6))))⟩
 
+/-- Execution specification of `pairProg` computing `rd := ⟪ra, rb⟫`. -/
 theorem pairProg_execV {R ra rb rd s0 s1 s2 : Nat}
     (ha : ra < R) (hb : rb < R) (hd : rd < R) (h0 : s0 < R) (h1 : s1 < R) (h2 : s2 < R)
     (hdr : rd ≠ ra ∧ rd ≠ rb ∧ rd ≠ s0 ∧ rd ≠ s1 ∧ rd ≠ s2)
@@ -3479,6 +3727,7 @@ theorem pairProg_execV {R ra rb rd s0 s1 s2 : Nat}
       rw [hrc1_eq, hrm_eq, hr1_eq]; regset_norm
     exact ⟨_, seqProg_execV (wf_lt ha hb h0 h1 h2) hl hbr'⟩
 
+/-- Pure function modeling one step of the pairing inverse enumeration `(x, y) ↦ next(x, y)` in `V`. -/
 noncomputable def unpairStepV (x y : V) : V × V :=
   if x < y then
     if x + 1 < y then (x + 1, y) else (y, 0)
@@ -3513,6 +3762,15 @@ private theorem unpairStepV_pi (k : V) :
   rw [pair_unpair] at h
   simp [← h]
 
+private theorem ltProg_ord_execV {R : Nat} (ra rb t0 t1 t2 : Nat)
+    (ha : ra < t0) (hb : rb < t0)
+    (h01 : t0 < t1) (h12 : t1 < t2) (h2R : t2 < R) (regs : V) :
+    ∃ u : V, BlockExecV R (ltProg ra rb t0 t1 t2) regs u
+      (regSet t1 0 (regSet t2 0 (regSet t0 (if regGet ra regs < regGet rb regs then 1 else 0) regs))) :=
+  ltProg_execV (R := R) (by omega) (by omega) (by omega) (by omega) h2R
+    ⟨by omega, by omega, by omega, by omega⟩ ⟨by omega, by omega, by omega⟩ ⟨by omega, by omega⟩ regs
+
+/-- Execution specification of `unpairStepProg` matching `unpairStepV`. -/
 theorem unpairStepProg_execV {R rx ry t0 t1 t2 : Nat}
     (hxy : rx < ry) (hy0 : ry < t0) (h01 : t0 < t1) (h12 : t1 < t2) (h2R : t2 < R) (regs : V) :
     let p := unpairStepV (regGet rx regs) (regGet ry regs)
@@ -3525,8 +3783,7 @@ theorem unpairStepProg_execV {R rx ry t0 t1 t2 : Nat}
   have h1R : t1 < R := by omega
   let x := regGet rx regs
   let y := regGet ry regs
-  obtain ⟨u1, hl1⟩ := ltProg_execV (R := R) hxR hyR h0R h1R h2R
-    ⟨by omega, by omega, by omega, by omega⟩ ⟨by omega, by omega, by omega⟩ ⟨by omega, by omega⟩ regs
+  obtain ⟨u1, hl1⟩ := ltProg_ord_execV rx ry t0 t1 t2 (by omega) hy0 h01 h12 h2R regs
   let r1 := regSet t1 0 (regSet t2 0 (regSet t0 (if x < y then 1 else 0) regs))
   by_cases hlt : x < y
   · have hp0 : regGet t0 r1 ≠ 0 := by regget_norm; simp [hlt]
@@ -3535,8 +3792,7 @@ theorem unpairStepProg_execV {R rx ry t0 t1 t2 : Nat}
     let r2 := regSet rx (regGet rx r1' + 1) r1'
     have hrx2 : regGet rx r2 = x + 1 := by regget_norm
     have hry2 : regGet ry r2 = y := by regget_norm
-    obtain ⟨u2, hl2⟩ := ltProg_execV (R := R) hxR hyR h0R h1R h2R
-      ⟨by omega, by omega, by omega, by omega⟩ ⟨by omega, by omega, by omega⟩ ⟨by omega, by omega⟩ r2
+    obtain ⟨u2, hl2⟩ := ltProg_ord_execV rx ry t0 t1 t2 (by omega) hy0 h01 h12 h2R r2
     let r3 := regSet t1 0 (regSet t2 0 (regSet t0 (if regGet rx r2 < regGet ry r2 then 1 else 0) r2))
     by_cases hx1 : x + 1 < y
     · have hp3 : regGet t0 r3 ≠ 0 := by regget_norm; rw [hrx2, hry2]; simp [hx1]
@@ -3583,8 +3839,7 @@ theorem unpairStepProg_execV {R rx ry t0 t1 t2 : Nat}
   · have hz0 : regGet t0 r1 = 0 := by regget_norm; simp [hlt]
     have hrx1 : regGet rx r1 = x := by regget_norm
     have hry1 : regGet ry r1 = y := by regget_norm
-    obtain ⟨u2, hl2⟩ := ltProg_execV (R := R) hyR hxR h0R h1R h2R
-      ⟨by omega, by omega, by omega, by omega⟩ ⟨by omega, by omega, by omega⟩ ⟨by omega, by omega⟩ r1
+    obtain ⟨u2, hl2⟩ := ltProg_ord_execV ry rx t0 t1 t2 hy0 (by omega) h01 h12 h2R r1
     let r2 := regSet t1 0 (regSet t2 0 (regSet t0 (if regGet ry r1 < regGet rx r1 then 1 else 0) r1))
     by_cases hyx : y < x
     · have hp2 : regGet t0 r2 ≠ 0 := by regget_norm; rw [hry1, hrx1]; simp [hyx]
@@ -3634,6 +3889,12 @@ theorem unpairStepProg_execV {R rx ry t0 t1 t2 : Nat}
         simp only [hyx, hlt, ↓reduceIte]; regset_norm
       exact ⟨_, heq ▸ hfull⟩
 
+private noncomputable def unpairStV (rx ry cnt t0 t1 t2 : Nat) (z regs k : V) : V :=
+  regSet t2 0 (regSet t1 0 (regSet t0 0 (regSet cnt (z - k) (regSet ry (π₂ k) (regSet rx (π₁ k) regs)))))
+private instance unpairStV_definable (rx ry cnt t0 t1 t2 : Nat) (z regs : V) :
+    𝚺ᴬ₁-Function₁[V] (unpairStV rx ry cnt t0 t1 t2 z regs) := by unfold unpairStV; fast_s1
+
+/-- Execution specification of `unpairProg` computing `(rx, ry) := (π₁ rz, π₂ rz)`. -/
 theorem unpairProg_execV {R rz rx ry cnt t0 t1 t2 : Nat}
     (hzx : rz < rx) (hxy : rx < ry) (hyc : ry < cnt)
     (hc0 : cnt < t0) (h01 : t0 < t1) (h12 : t1 < t2) (h2R : t2 < R) (regs : V) :
@@ -3642,12 +3903,8 @@ theorem unpairProg_execV {R rz rx ry cnt t0 t1 t2 : Nat}
       (regSet t2 0 (regSet t1 0 (regSet t0 0 (regSet cnt 0
         (regSet ry (π₂ z) (regSet rx (π₁ z) regs)))))) := by
   intro z
-  have hzR : rz < R := by omega
-  have hxR : rx < R := by omega
-  have hyR : ry < R := by omega
-  have hcR : cnt < R := by omega
-  have h0R : t0 < R := by omega
-  have h1R : t1 < R := by omega
+  have ⟨hzR, hxR, hyR, hcR, h0R, h1R⟩ :
+      rz < R ∧ rx < R ∧ ry < R ∧ cnt < R ∧ t0 < R ∧ t1 < R := by omega
   have h1 := clearProg_execV (R := R) hxR regs
   let r1 := regSet rx 0 regs
   have h2 := clearProg_execV (R := R) hyR r1
@@ -3662,7 +3919,7 @@ theorem unpairProg_execV {R rz rx ry cnt t0 t1 t2 : Nat}
   let st : V → V := fun k =>
     regSet t2 0 (regSet t1 0 (regSet t0 0 (regSet cnt (z - k)
       (regSet ry (π₂ k) (regSet rx (π₁ k) regs)))))
-  have hst_def : 𝚺ᴬ₁-Function₁[V] st := by dsimp only [st]; fast_s1
+  have hst_def : 𝚺ᴬ₁-Function₁[V] st := unpairStV_definable rx ry cnt t0 t1 t2 z regs
   have hs0 : st 0 = r5 := by
     dsimp only [st, r5]; rw [hrz4]; simp only [tsub_zero, pi₁_zero, pi₂_zero]; regset_norm
   obtain ⟨ul, _, hl⟩ := whilePos_loop_execV (R := R) (j := cnt)
@@ -3697,6 +3954,7 @@ local elab "regget_norm" : tactic => reggetNormImpl
 
 /-! ### 7-Case `PrimrecAST` Register Compiler (`compileASTToReg`) -/
 
+/-- Recursive 7-case compiler translating any `PrimrecAST` into a relocatable `RawRegProg` block plus high-water register bound. -/
 def compileASTBlock : PrimrecAST → Nat → Nat → Nat → Nat × RawRegProg
   | .zero, _, outReg, sBase => (sBase, clearProg outReg)
   | .succ, inReg, outReg, sBase =>
@@ -3741,16 +3999,13 @@ def compileASTBlock : PrimrecAST → Nat → Nat → Nat → Nat × RawRegProg
     let finish := seqProg (copyProg sAcc outReg t0) (clearRangeProg sBase 10)
     (sNext + rF + rG, seqProg setup (seqProg (whilePos sM body) finish))
 
-theorem compileASTBlock_sBase_le :
-    ∀ (ast : PrimrecAST) (inReg outReg sBase : Nat),
-      sBase ≤ (compileASTBlock ast inReg outReg sBase).1
-  | .zero, _, _, _ => Nat.le_refl _
-  | .succ, _, _, _ => by simp [compileASTBlock]
-  | .left, _, _, _ => by simp [compileASTBlock]
-  | .right, _, _, _ => by simp [compileASTBlock]
-  | .pair _ _, _, _, _ => by dsimp only [compileASTBlock]; omega
-  | .comp _ _, _, _, _ => by dsimp only [compileASTBlock]; omega
-  | .prec _ _, _, _, _ => by dsimp only [compileASTBlock]; omega
+/-- High-water register bound returned by `compileASTBlock` is always `≥ sBase`. -/
+theorem compileASTBlock_sBase_le (ast : PrimrecAST) (inReg outReg sBase : Nat) :
+    sBase ≤ (compileASTBlock ast inReg outReg sBase).1 := by
+  cases ast with
+  | zero => exact Nat.le_refl _
+  | succ | left | right => simp [compileASTBlock]
+  | pair _ _ | comp _ _ | prec _ _ => dsimp only [compileASTBlock]; omega
 
 private theorem wf_unpair_s {R rz rx ry cnt t0 : Nat}
     (h1 : rz < rx) (h2 : rx < ry) (h3 : ry < cnt) (h4 : cnt < t0) (h5 : t0 + 2 < R) :
@@ -3762,50 +4017,47 @@ private theorem wf_pair_s {R ra rb rd s0 : Nat}
     WFProg R (pairProg ra rb rd s0 (s0 + 1) (s0 + 2)) :=
   wf_pair (by omega) (by omega) (by omega) (by omega) (by omega) hs
 
-theorem compileASTBlock_wf :
-    ∀ (ast : PrimrecAST) {inReg outReg sBase R : Nat},
+/-- Well-formedness of every compiled `compileASTBlock ast inReg outReg sBase`. -/
+theorem compileASTBlock_wf (ast : PrimrecAST) :
+    ∀ {inReg outReg sBase R : Nat},
       inReg < sBase → outReg < sBase →
       (compileASTBlock ast inReg outReg sBase).1 ≤ R →
-      WFProg R (compileASTBlock ast inReg outReg sBase).2
-  | .zero, _, _, _, _, _, hout, hr => wf_clear (Nat.lt_of_lt_of_le hout hr)
-  | .succ, _, _, _, _, hin, hout, hr => by
+      WFProg R (compileASTBlock ast inReg outReg sBase).2 := by
+  induction ast with
+  | zero => intro _ outReg _ _ _ hout hr; exact wf_clear (Nat.lt_of_lt_of_le hout hr)
+  | succ =>
+    intro inReg outReg sBase R hin hout hr
     dsimp only [compileASTBlock] at hr ⊢
     exact wf_seq (wf_copy (by omega) (by omega) (by omega))
       (wf_seq (wf_inc (by omega)) (wf_seq (wf_copy (by omega) (by omega) (by omega)) (wf_clear (by omega))))
-  | .left, _, _, _, _, hin, hout, hr => by
+  | left | right =>
+    intro inReg outReg sBase R hin hout hr
     dsimp only [compileASTBlock] at hr ⊢
     exact wf_seq (wf_unpair_s hin (by omega) (by omega) (by omega) (by omega))
       (wf_seq (wf_copy (by omega) (by omega) (by omega)) (wf_clearRange hr))
-  | .right, _, _, _, _, hin, hout, hr => by
+  | pair a b iha ihb =>
+    intro inReg outReg sBase R hin hout hr
     dsimp only [compileASTBlock] at hr ⊢
-    exact wf_seq (wf_unpair_s hin (by omega) (by omega) (by omega) (by omega))
-      (wf_seq (wf_copy (by omega) (by omega) (by omega)) (wf_clearRange hr))
-  | .pair a b, inReg, outReg, sBase, R, hin, hout, hr => by
-    dsimp only [compileASTBlock] at hr ⊢
-    have hrA : (compileASTBlock a inReg sBase (sBase + 6)).1 ≤ R := by omega
-    have hrB : (compileASTBlock b inReg (sBase + 1) (sBase + 6)).1 ≤ R := by omega
-    exact wf_seq (compileASTBlock_wf a (by omega) (by omega) hrA)
-      (wf_seq (compileASTBlock_wf b (by omega) (by omega) hrB)
+    exact wf_seq (iha (by omega) (by omega) (by omega))
+      (wf_seq (ihb (by omega) (by omega) (by omega))
         (wf_seq (wf_pair_s (by omega) (by omega) (by omega) (by omega))
           (wf_seq (wf_copy (by omega) (by omega) (by omega)) (wf_clearRange (by omega)))))
-  | .comp a b, inReg, outReg, sBase, R, hin, hout, hr => by
+  | comp a b iha ihb =>
+    intro inReg outReg sBase R hin hout hr
     dsimp only [compileASTBlock] at hr ⊢
-    have hrB : (compileASTBlock b inReg sBase (sBase + 1)).1 ≤ R := by omega
-    have hrA : (compileASTBlock a sBase outReg (sBase + 1)).1 ≤ R := by omega
-    exact wf_seq (compileASTBlock_wf b (by omega) (by omega) hrB)
-      (wf_seq (compileASTBlock_wf a (by omega) (by omega) hrA) (wf_clear (by omega)))
-  | .prec f g, inReg, outReg, sBase, R, hin, hout, hr => by
+    exact wf_seq (ihb (by omega) (by omega) (by omega))
+      (wf_seq (iha (by omega) (by omega) (by omega)) (wf_clear (by omega)))
+  | prec f g ihf ihg =>
+    intro inReg outReg sBase R hin hout hr
     dsimp only [compileASTBlock] at hr ⊢
-    have hrF : (compileASTBlock f sBase (sBase + 3) (sBase + 10)).1 ≤ R := by omega
-    have hrG : (compileASTBlock g (sBase + 5) (sBase + 3) (sBase + 10)).1 ≤ R := by omega
     have hs10 : sBase + 10 ≤ R := by omega
     refine wf_seq (wf_seq (wf_clearRange hs10)
         (wf_seq (wf_unpair_s hin (by omega) (by omega) (by omega) (by omega))
-          (compileASTBlock_wf f (by omega) (by omega) hrF)))
+          (ihf (by omega) (by omega) (by omega))))
       (wf_seq (wf_whilePos (by omega)
         (wf_seq (wf_pair_s (by omega) (by omega) (by omega) (by omega))
           (wf_seq (wf_pair_s (by omega) (by omega) (by omega) (by omega))
-            (wf_seq (compileASTBlock_wf g (by omega) (by omega) hrG)
+            (wf_seq (ihg (by omega) (by omega) (by omega))
               (wf_seq (wf_inc (by omega)) (wf_clearRange (by omega)))))))
         (wf_seq (wf_copy (by omega) (by omega) (by omega)) (wf_clearRange hs10)))
 
@@ -3917,6 +4169,12 @@ private theorem unpair_proj_execV {inReg outReg sBase R src : Nat} {regs : V}
   rw [hget_src] at h2
   exact ⟨_, seqProg_execV (wf_unpair_s hin (by omega) (by omega) (by omega) (by omega)) h1 h2⟩
 
+private noncomputable def precStV (sBase : Nat) (resP : V → V) (a m regs k : V) : V :=
+  regSet (sBase + 3) (resP ⟪a, k⟫) (regSet (sBase + 2) k (regSet (sBase + 1) (m - k) (regSet sBase a regs)))
+private instance precStV_definable (sBase : Nat) (resP : V → V) [𝚺ᴬ₁-Function₁[V] resP]
+    (a m regs : V) : 𝚺ᴬ₁-Function₁[V] (precStV sBase resP a m regs) := by unfold precStV; fast_s1
+
+/-- Full `𝗜𝚺₁` execution soundness of `compileASTBlock` against `(toBlueprint_construction ast V).result ![]`. -/
 theorem compileASTBlock_execV (ast : PrimrecAST) :
     ∀ {inReg outReg sBase R : Nat} {regs : V},
       inReg < sBase → outReg < sBase →
@@ -4036,7 +4294,7 @@ theorem compileASTBlock_execV (ast : PrimrecAST) :
       ← toBlueprint_result_prec_zero_ast f g a] at hF
     let st : V → V := fun k =>
       regSet (sBase + 3) (resP ⟪a, k⟫) (regSet (sBase + 2) k (regSet (sBase + 1) (m - k) (regSet sBase a regs)))
-    have hst_def : 𝚺ᴬ₁-Function₁[V] st := by dsimp only [st]; fast_s1
+    have hst_def : 𝚺ᴬ₁-Function₁[V] st := precStV_definable sBase resP a m regs
     have hst_drop (k : V) : regDrop R (st k) = 0 := by
       dsimp only [st]; simp [regDrop_regSet_of_lt (by omega : sBase + 3 < R),
         regDrop_regSet_of_lt (by omega : sBase + 2 < R), regDrop_regSet_of_lt (by omega : sBase + 1 < R),
@@ -4122,16 +4380,10 @@ theorem compileASTBlock_execV (ast : PrimrecAST) :
               (wf_seq (wf_inc (by omega)) (wf_clearRange (by omega))))))
     exact ⟨_, seqProg_execV hw_setup hsetup (seqProg_execV hw_body hL hfin)⟩
 
+/-- Installing a well-formed block `B` before a trailing `mkHalt` instruction. -/
 theorem inst_append_halt {r : Nat} {B : RawRegProg} (hwf : WFProg r B) :
-    InstalledAt (B ++ [mkHalt]) 0 B.length B := by
-  refine ⟨by simp, by simp, fun k hk => ?_⟩
-  simp only [Nat.zero_add, List.getElem?_append_left hk, List.getElem?_eq_getElem hk, Option.map_some]
-  congr 1
-  obtain ⟨_, _, h3, h4⟩ := hwf B[k] (List.getElem_mem hk)
-  rcases hins : B[k] with ⟨op, na, nb⟩
-  rw [hins] at h3 h4
-  dsimp only [retargetInstr, mapTgt] at h3 h4 ⊢
-  ext <;> dsimp only <;> split_ifs <;> omega
+    InstalledAt (B ++ [mkHalt]) 0 B.length B :=
+  installedAt_zero_of_wf hwf (by simp) fun _ hk => by simp only [List.getElem?_append_left hk]
 
 /-- Soundness of `compileASTToReg` in every `𝗜𝚺₁` (hence every `Peano`) model `V`. -/
 theorem compileASTToReg_evalV (ast : PrimrecAST) (u : V) :
@@ -4235,14 +4487,17 @@ def delayProg : RawRegProg :=
         (seqProg (whilePos 5 (seqProg (mulProg 6 4 8 7 9) (seqProg (clearProg 6) (moveAdd 8 6))))
           (clearProg 6))))
 
+/-- Well-formedness of one search iteration `searchIterProg ast`. -/
 theorem wf_searchIter (ast : PrimrecAST) :
     WFProg ((compileASTBlock ast 2 3 7).1 + 7) (searchIterProg ast) :=
   wf_seq (wf_pair (by omega) (by omega) (by omega) (by omega) (by omega) (by omega))
     (wf_seq (compileASTBlock_wf ast (by omega) (by omega) (by omega)) (wf_clear (by omega)))
 
+/-- Well-formedness of `setupSlowProg` over `R ≥ 3` registers. -/
 theorem wf_setupSlow {R : Nat} (hR : 3 ≤ R) : WFProg R setupSlowProg :=
   wf_whilePos (by omega) (wf_seq (wf_inc (by omega)) (wf_inc (by omega)))
 
+/-- Well-formedness of `delayProg` over `R ≥ 10` registers. -/
 theorem wf_delayProg {R : Nat} (hR : 10 ≤ R) : WFProg R delayProg :=
   wf_seq (wf_seq (wf_copy (by omega) (by omega) (by omega)) (wf_incN 2 (by omega)))
     (wf_seq (wf_seq (wf_copy (by omega) (by omega) (by omega)) (wf_incN 3 (by omega)))
@@ -4259,72 +4514,7 @@ open PNP.ArithmeticEvaluator PNP.ArithmeticPowerLaws
 
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
-theorem copyProg_bounded_execV {R s d t : Nat} (hs : s < R) (hd : d < R) (ht : t < R)
-    (hsd : s ≠ d) (hst : s ≠ t) (hdt : d ≠ t) (regs : V) :
-    ∃ u : V, u ≤ regGet d regs + regGet t regs + 5 * regGet s regs + 4 ∧
-      BlockExecV R (copyProg s d t) regs u (regSet t 0 (regSet d (regGet s regs) regs)) := by
-  have hc1 := clearProg_execV (R := R) hd regs
-  obtain ⟨u2, hu2, hc2⟩ := copyAdd_bounded_execV (R := R) hs hd ht hsd hst hdt (regSet d 0 regs)
-  rw [regGet_regSet_self, zero_add, regGet_regSet_ne hsd, regSet_overwrite] at hc2
-  rw [regGet_regSet_ne hdt.symm, regGet_regSet_ne hsd] at hu2
-  refine ⟨_, ?_, seqProg_execV (wf_clear hd) hc1 hc2⟩
-  calc (regGet d regs + 1) + u2
-      ≤ (regGet d regs + 1) + (regGet t regs + 5 * regGet s regs + 3) :=
-        add_le_add (le_refl _) hu2
-    _ = regGet d regs + regGet t regs + 5 * regGet s regs + 4 := by oring
-
-theorem mulProg_bounded_execV {R ra rb rd cnt tmp : Nat}
-    (ha : ra < R) (hb : rb < R) (hd : rd < R) (hc : cnt < R) (ht : tmp < R)
-    (hdr : rd ≠ ra ∧ rd ≠ rb ∧ rd ≠ cnt ∧ rd ≠ tmp)
-    (hcr : cnt ≠ ra ∧ cnt ≠ rb ∧ cnt ≠ tmp)
-    (htr : tmp ≠ ra ∧ tmp ≠ rb) (regs : V) :
-    ∃ u : V,
-      u ≤ regGet rd regs + regGet cnt regs + regGet tmp regs +
-        5 * regGet ra regs + regGet ra regs * (5 * regGet rb regs + 4) + 6 ∧
-      BlockExecV R (mulProg ra rb rd cnt tmp) regs u
-        (regSet tmp 0 (regSet cnt 0 (regSet rd (regGet ra regs * regGet rb regs) regs))) := by
-  let va := regGet ra regs
-  let vb := regGet rb regs
-  have h1 := clearProg_execV (R := R) hd regs
-  obtain ⟨u2, hu2, h2⟩ := copyProg_bounded_execV (R := R) ha hc ht
-    hcr.1.symm htr.1.symm hcr.2.2 (regSet rd 0 regs)
-  rw [regGet_regSet_ne hdr.1.symm] at h2
-  rw [regGet_regSet_ne hdr.2.2.1.symm, regGet_regSet_ne hdr.2.2.2.symm, regGet_regSet_ne hdr.1.symm] at hu2
-  let r_init := regSet tmp 0 (regSet cnt va (regSet rd 0 regs))
-  let st : V → V := fun k => regSet tmp 0 (regSet cnt (va - k) (regSet rd (k * vb) regs))
-  have hst_def : 𝚺ᴬ₁-Function₁[V] st := by dsimp only [st]; fast_s1
-  obtain ⟨u3, _, hu3, h3⟩ := whilePos_loop_bounded_execV (R := R) (j := cnt)
-    (B := copyAdd rb rd tmp) hc st va (5 * vb + 3)
-    (fun k hk => ⟨by regget_norm; exact ne_of_gt (tsub_pos_of_lt hk), by
-      dsimp only [st]
-      have hgcnt : regGet cnt (st k) = va - k := by regget_norm
-      rw [hgcnt, Arithmetic.sub_sub]
-      let rk := regSet cnt (va - (k + 1)) (st k)
-      obtain ⟨ub, hub, hb_ex⟩ := copyAdd_bounded_execV (R := R) hb hd ht
-        hdr.2.1.symm htr.2.symm hdr.2.2.2 rk
-      have hgtmp : regGet tmp rk = 0 := by regget_norm
-      have hgrb : regGet rb rk = vb := by regget_norm
-      have hgrd : regGet rd rk = k * vb := by regget_norm
-      rw [hgtmp, hgrb, zero_add] at hub
-      have heq : regSet tmp 0 (regSet rd (regGet rd rk + regGet rb rk) rk) =
-          regSet tmp 0 (regSet cnt (va - (k + 1)) (regSet rd ((k + 1) * vb) regs)) := by
-        rw [hgrb, hgrd, show k * vb + vb = (k + 1) * vb by oring]
-        regset_norm
-      exact ⟨ub, hub, heq ▸ hb_ex⟩⟩)
-    (by regget_norm; exact tsub_self _)
-  have hs0 : st 0 = r_init := by dsimp only [st, r_init]; simp
-  rw [hs0] at h3
-  have hfin : st va = regSet tmp 0 (regSet cnt 0 (regSet rd (va * vb) regs)) := by
-    dsimp only [st]; simp
-  rw [hfin] at h3
-  refine ⟨_, ?_, seqProg_execV (wf_clear hd) h1 (seqProg_execV (wf_copy ha hc ht) h2 h3)⟩
-  calc (regGet rd regs + 1) + (u2 + u3)
-      ≤ (regGet rd regs + 1) + ((regGet cnt regs + regGet tmp regs + 5 * va + 4) +
-          (va * (1 + (5 * vb + 3)) + 1)) :=
-        add_le_add (le_refl _) (add_le_add hu2 hu3)
-    _ = regGet rd regs + regGet cnt regs + regGet tmp regs +
-          5 * va + va * (5 * vb + 4) + 6 := by oring
-
+/-- Loop state tuple for `searchASTProg` holding candidate witness `d` in `R₀` and fixed `φ₀` in `R₁`. -/
 noncomputable def searchStateV (φ₀ : Nat) (d : V) : V :=
   regSet 1 (φ₀ : V) (regSet 0 d 0)
 
@@ -4383,18 +4573,11 @@ private theorem searchIterProg_execV (ast : PrimrecAST) (φ₀ : Nat) (d : V) :
     (seqProg_execV (compileASTBlock_wf ast (by omega) (by omega) (by omega)) hev hc2)⟩
 
 private theorem inst_search_init (ast : PrimrecAST) (φ₀ : Nat) :
-    InstalledAt (searchASTProg ast φ₀).2 0 (incNProg φ₀ 1).length (incNProg φ₀ 1) := by
-  dsimp only [searchASTProg]
-  let bInit := incNProg φ₀ 1
-  refine ⟨by simp, by simp, fun k hk => ?_⟩
-  rw [Nat.zero_add, List.append_assoc, List.getElem?_append_left hk, List.getElem?_eq_getElem hk, Option.map_some]
-  congr 1
-  have hwf := wf_incN (r := (compileASTBlock ast 2 3 7).1 + 7) φ₀ (by omega : 1 < _)
-  obtain ⟨_, _, h3, h4⟩ := hwf bInit[k] (List.getElem_mem hk)
-  rcases hins : bInit[k] with ⟨op, na, nb⟩
-  rw [hins] at h3 h4
-  dsimp only [retargetInstr, mapTgt] at h3 h4 ⊢
-  ext <;> dsimp only <;> split_ifs <;> omega
+    InstalledAt (searchASTProg ast φ₀).2 0 (incNProg φ₀ 1).length (incNProg φ₀ 1) :=
+  installedAt_zero_of_wf (wf_incN (r := (compileASTBlock ast 2 3 7).1 + 7) φ₀ (by omega : 1 < _))
+    (by dsimp only [searchASTProg]; simp)
+    fun _ hk => by
+      dsimp only [searchASTProg]; rw [List.append_assoc, List.getElem?_append_left hk]
 
 private theorem inst_search_iter_aux (bInit bIter tail : RawRegProg) :
     InstalledAt (bInit ++ retargetProg bInit.length (bInit.length + bIter.length) bIter ++ tail)
@@ -4409,6 +4592,28 @@ private theorem inst_search_iter (ast : PrimrecAST) (φ₀ : Nat) :
       ((incNProg φ₀ 1).length + (searchIterProg ast).length) (searchIterProg ast) :=
   inst_search_iter_aux _ _ _
 
+private theorem searchIterProg_len_pos (ast : PrimrecAST) : 0 < (searchIterProg ast).length := by
+  dsimp only [searchIterProg]; simp [clearProg]
+
+private theorem searchASTProg_entry_iter (ast : PrimrecAST) (φ₀ : Nat) :
+    entryAt (incNProg φ₀ 1).length ((incNProg φ₀ 1).length + (searchIterProg ast).length)
+      (searchIterProg ast) = (incNProg φ₀ 1).length := by
+  have hiter_pos := searchIterProg_len_pos ast
+  unfold entryAt; split_ifs <;> omega
+
+private theorem searchASTProg_tail_get (ast : PrimrecAST) (φ₀ i : Nat) :
+    (searchASTProg ast φ₀).2[(incNProg φ₀ 1).length + (searchIterProg ast).length + i]? =
+      GetElem?.getElem? ([mkDec 3 ((incNProg φ₀ 1).length + (searchIterProg ast).length + 1)
+          ((incNProg φ₀ 1).length + (searchIterProg ast).length + 2),
+        mkInc 0 (incNProg φ₀ 1).length, mkHalt] : RawRegProg) i := by
+  dsimp only [searchASTProg]
+  let bInit := incNProg φ₀ 1
+  let bIter := searchIterProg ast
+  let pcChk := bInit.length + bIter.length
+  rw [List.getElem?_append_right (by simp),
+    show pcChk + i - (bInit ++ retargetProg bInit.length pcChk bIter).length = i by simp [pcChk]]
+
+/-- Loop execution lemma: if no `q < D` satisfies `ast(⟪q, φ₀⟫) ≠ 0`, `searchASTProg` reaches `searchStateV φ₀ D` in `≥ D` steps. -/
 theorem searchASTProg_loopV (ast : PrimrecAST) (φ₀ : Nat) (D : V)
     (hnone : ∀ q < D, (toBlueprint_construction ast V).result ![] ⟪q, (φ₀ : V)⟫ = 0) :
     ∃ t : V, D ≤ t ∧ RegExecV (searchASTProg ast φ₀).1 (searchASTProg ast φ₀).2 0 t
@@ -4430,20 +4635,11 @@ theorem searchASTProg_loopV (ast : PrimrecAST) (φ₀ : Nat) (D : V)
       dsimp only [searchStateV]; simp [regSet, pi₁_zero, pi₂_zero]
     rw [he0, Nat.cast_zero, pair_zero_zero, ← hs0] at hl
     exact hl
-  have hiter_pos : 0 < bIter.length := by
-    dsimp only [bIter, searchIterProg]; simp [clearProg]
-  have hent_iter : entryAt pcLoop pcChk bIter = pcLoop := by
-    unfold entryAt; split_ifs <;> omega
-  have hpS_chk : pS[pcChk]? = some (mkDec 3 (pcChk + 1) (pcChk + 2)) := by
-    dsimp only [pS]
-    rw [List.getElem?_append_right (by simp [pcChk, pcLoop]),
-      show pcChk - (bInit ++ retargetProg pcLoop pcChk bIter).length = 0 by simp [pcChk, pcLoop]]
-    rfl
-  have hpS_inc : pS[pcChk + 1]? = some (mkInc 0 pcLoop) := by
-    dsimp only [pS]
-    rw [List.getElem?_append_right (by simp [pcChk, pcLoop]),
-      show pcChk + 1 - (bInit ++ retargetProg pcLoop pcChk bIter).length = 1 by simp [pcChk, pcLoop]]
-    rfl
+  have hent_iter := searchASTProg_entry_iter ast φ₀
+  have hpS_chk : pS[pcChk]? = some (mkDec 3 (pcChk + 1) (pcChk + 2)) :=
+    searchASTProg_tail_get ast φ₀ 0
+  have hpS_inc : pS[pcChk + 1]? = some (mkInc 0 pcLoop) :=
+    searchASTProg_tail_get ast φ₀ 1
   have hloop : ∀ k : V, D < k ∨
       ∃ t : V, k ≤ t ∧ regRunCfgV rS pS 0 t = ⟪(pcLoop : V), searchStateV φ₀ k⟫ := by
     intro k
@@ -4498,6 +4694,7 @@ theorem searchASTProg_loopV (ast : PrimrecAST) (φ₀ : Nat) (D : V)
   · refine ⟨t, hDt, regExecV_of_run_active hrun ?_⟩
     have hinst := inst_search_iter ast φ₀
     dsimp only [searchASTProg] at hinst
+    have hiter_pos := searchIterProg_len_pos ast
     have hget0 : pS[pcLoop]? = (bIter[0]?).map (retargetInstr bIter.length pcLoop pcChk) := by
       have h0 := hinst.2.2 0 hiter_pos
       rw [Nat.add_zero] at h0
@@ -4510,9 +4707,7 @@ theorem searchASTProg_loopV (ast : PrimrecAST) (φ₀ : Nat) (D : V)
     dsimp only [retargetInstr, execInstrOptV]
     split_ifs with hh
     · exact False.elim (Bool.false_ne_true (hf.symm.trans hh))
-    · simp
-    · simp
-    · simp
+    all_goals simp
 
 /-- If `D` is the least witness in `V` with `ast(⟪D, φ₀⟫) ≠ 0`, `searchASTProg ast φ₀` halts at a
 unique step `s ≥ D`. -/
@@ -4530,21 +4725,14 @@ theorem searchASTProg_halts_of_leastV (ast : PrimrecAST) (φ₀ : Nat) (D : V)
   let pS := bInit ++ retargetProg pcLoop pcChk bIter ++
     [mkDec 3 (pcChk + 1) (pcChk + 2), mkInc 0 pcLoop, mkHalt]
   obtain ⟨ui, hbi⟩ := searchIterProg_execV ast φ₀ D
-  have hiter_pos : 0 < bIter.length := by dsimp only [bIter, searchIterProg]; simp [clearProg]
-  have hent_iter : entryAt pcLoop pcChk bIter = pcLoop := by unfold entryAt; split_ifs <;> omega
+  have hent_iter := searchASTProg_entry_iter ast φ₀
   have hli := installedAt_execV (inst_search_iter ast φ₀) hbi
   dsimp only [searchASTProg] at hli
   rw [hent_iter] at hli
-  have hpS_chk : pS[pcChk]? = some (mkDec 3 (pcChk + 1) (pcChk + 2)) := by
-    dsimp only [pS]
-    rw [List.getElem?_append_right (by simp [pcChk, pcLoop]),
-      show pcChk - (bInit ++ retargetProg pcLoop pcChk bIter).length = 0 by simp [pcChk, pcLoop]]
-    rfl
-  have hpS_halt : pS[pcChk + 2]? = some mkHalt := by
-    dsimp only [pS]
-    rw [List.getElem?_append_right (by simp [pcChk, pcLoop]),
-      show pcChk + 2 - (bInit ++ retargetProg pcLoop pcChk bIter).length = 2 by simp [pcChk, pcLoop]]
-    rfl
+  have hpS_chk : pS[pcChk]? = some (mkDec 3 (pcChk + 1) (pcChk + 2)) :=
+    searchASTProg_tail_get ast φ₀ 0
+  have hpS_halt : pS[pcChk + 2]? = some mkHalt :=
+    searchASTProg_tail_get ast φ₀ 2
   let rChk := regSet 3 ((toBlueprint_construction ast V).result ![] ⟪D, (φ₀ : V)⟫) (searchStateV φ₀ D)
   have hs_chk : RegExecV rS pS ⟪(pcChk : V), rChk⟫ 1
       ⟪((pcChk + 2 : Nat) : V), regSet 3 (regGet 3 rChk - 1) rChk⟫ := by
@@ -4571,11 +4759,15 @@ theorem searchASTProg_witness_of_stepZeroV (ast : PrimrecAST) (φ₀ : Nat) (s :
   obtain ⟨t, hst, hex⟩ := searchASTProg_loopV ast φ₀ (s + 1) hlt
   exact hex.2 s (lt_of_lt_of_le (lt_add_one s) hst) h0
 
+private noncomputable def setupStV (n k : V) : V := regSet 0 (n - k) (regSet 1 k (regSet 2 k ⟪n, 0⟫))
+private instance setupStV_definable (n : V) : 𝚺ᴬ₁-Function₁[V] (setupStV n) := by unfold setupStV; fast_s1
+
+/-- Step-bounded execution specification of `setupSlowProg` copying `n` into `R₁` and `R₂` in `≤ 3n + 1` steps. -/
 theorem setupSlowProg_execV {R : Nat} (hR : 3 ≤ R) (n : V) :
     ∃ u : V, u ≤ 3 * n + 1 ∧
       BlockExecV R setupSlowProg ⟪n, 0⟫ u (regSet 0 0 (regSet 1 n (regSet 2 n ⟪n, 0⟫))) := by
   let st : V → V := fun k => regSet 0 (n - k) (regSet 1 k (regSet 2 k ⟪n, 0⟫))
-  have hst_def : 𝚺ᴬ₁-Function₁[V] st := by dsimp only [st]; fast_s1
+  have hst_def : 𝚺ᴬ₁-Function₁[V] st := setupStV_definable n
   obtain ⟨u, _, hu, hex⟩ := whilePos_loop_bounded_execV (R := R) (j := 0)
     (B := seqProg (incProg 1) (incProg 2)) (by omega) st n 2
     (fun k hk => ⟨by dsimp only [st]; rw [regGet_regSet_self]; exact ne_of_gt (tsub_pos_of_lt hk), by
@@ -4603,6 +4795,11 @@ theorem setupSlowProg_execV {R : Nat} (hR : 3 ≤ R) (n : V) :
   exact ⟨u, by calc u ≤ n * (1 + 2) + 1 := hu
     _ = 3 * n + 1 := by oring, hex⟩
 
+private noncomputable def delayStV (B E r2 k : V) : V :=
+  regSet 9 0 (regSet 8 0 (regSet 7 0 (regSet 6 (power B k) (regSet 5 (E - k) r2))))
+private instance delayStV_definable (B E r2 : V) : 𝚺ᴬ₁-Function₁[V] (delayStV B E r2) := by unfold delayStV; fast_s1
+
+/-- Execution specification of `delayProg`: runs for strictly more than `(n + 2) ^ (s + 3)` steps before exiting. -/
 theorem delayProg_execV {R : Nat} (hR : 10 ≤ R) (regs : V)
     (hz : ∀ i, 4 ≤ i → i < 10 → regGet i regs = 0) :
     let n := regGet 1 regs
@@ -4638,7 +4835,7 @@ theorem delayProg_execV {R : Nat} (hR : 10 ≤ R) (regs : V)
   rw [hg6_r2, zero_add] at hi3
   let r3 := regSet 6 1 r2
   let st : V → V := fun k => regSet 9 0 (regSet 8 0 (regSet 7 0 (regSet 6 (power B k) (regSet 5 (E - k) r2))))
-  have hst_def : 𝚺ᴬ₁-Function₁[V] st := by dsimp only [st]; fast_s1
+  have hst_def : 𝚺ᴬ₁-Function₁[V] st := delayStV_definable B E r2
   have hB1 : (1 : V) ≤ B := by
     dsimp only [B]; calc (1 : V) ≤ 2 := by norm_num
       _ ≤ n + 2 := le_add_self
@@ -4751,9 +4948,11 @@ end SearchAndDelayExecV
 
 /-! ### Fuel-Metered Embedding and `slowDelayRegProg` -/
 
+/-- Relocate PC `q` of the simulated search program into its 3-instruction metered slot `off + 3 * q`, or `pcDelay` on halt. -/
 def slotTgt (len off pcDelay q : Nat) : Nat :=
   if q < len then off + 3 * q else pcDelay
 
+/-- Wrap one instruction of `pS` into a 3-instruction fuel-metered slot decrementing `R₂` (`r_fuel`) and counting steps in `R₃`. -/
 def meterSlot (rS len off pcDelay pcHalt k : Nat) (ins : RawRegInstr) : RawRegProg :=
   let (op, (na, nb)) := ins
   if instrHalts rS op then
@@ -4763,49 +4962,55 @@ def meterSlot (rS len off pcDelay pcHalt k : Nat) (ins : RawRegInstr) : RawRegPr
     [mkDec 2 pcHalt (sl + 1), mkInc 3 (sl + 2),
       (op + 20, (slotTgt len off pcDelay na, slotTgt len off pcDelay nb))]
 
+/-- Recursively compile a list of search instructions into 3-instruction fuel-metered slots. -/
 def meterProgAux (rS len off pcDelay pcHalt : Nat) : Nat → RawRegProg → RawRegProg
   | _, [] => []
   | k, ins :: rest =>
     meterSlot rS len off pcDelay pcHalt k ins ++
       meterProgAux rS len off pcDelay pcHalt (k + 1) rest
 
+/-- Top-level fuel-metering compiler transforming `pS` into `3 * pS.length` metered instructions. -/
 def meterProg (rS off pcDelay pcHalt : Nat) (pS : RawRegProg) : RawRegProg :=
   meterProgAux rS pS.length off pcDelay pcHalt 0 pS
 
+/-- Every metered instruction slot has exact length `3`. -/
 @[simp] theorem meterSlot_length (rS len off pcDelay pcHalt k : Nat) (ins : RawRegInstr) :
     (meterSlot rS len off pcDelay pcHalt k ins).length = 3 := by
   rcases ins with ⟨op, na, nb⟩; unfold meterSlot; dsimp only; split_ifs <;> rfl
 
-@[simp] theorem meterProgAux_length (rS len off pcDelay pcHalt : Nat) :
-    ∀ (k₀ : Nat) (ps : RawRegProg),
-      (meterProgAux rS len off pcDelay pcHalt k₀ ps).length = 3 * ps.length
-  | _, [] => rfl
-  | k₀, ins :: rest => by
-    simp only [meterProgAux, List.length_append, meterSlot_length,
-      meterProgAux_length rS len off pcDelay pcHalt (k₀ + 1) rest, List.length_cons]
+/-- `meterProgAux` has exact length `3 * ps.length`. -/
+@[simp] theorem meterProgAux_length (rS len off pcDelay pcHalt : Nat) (k₀ : Nat) (ps : RawRegProg) :
+    (meterProgAux rS len off pcDelay pcHalt k₀ ps).length = 3 * ps.length := by
+  induction ps generalizing k₀ with
+  | nil => rfl
+  | cons _ rest ih =>
+    simp only [meterProgAux, List.length_append, meterSlot_length, ih (k₀ + 1), List.length_cons]
     omega
 
+/-- `meterProg` has exact length `3 * pS.length`. -/
 @[simp] theorem meterProg_length (rS off pcDelay pcHalt : Nat) (pS : RawRegProg) :
     (meterProg rS off pcDelay pcHalt pS).length = 3 * pS.length :=
   meterProgAux_length rS pS.length off pcDelay pcHalt 0 pS
 
-private theorem meterProgAux_get (rS len off pcDelay pcHalt : Nat) :
-    ∀ (k₀ : Nat) (ps : RawRegProg) (j : Nat) (_ : j < ps.length) (r : Nat) (_ : r < 3),
-      GetElem?.getElem? (meterProgAux rS len off pcDelay pcHalt k₀ ps) (3 * j + r) =
-        GetElem?.getElem? (meterSlot rS len off pcDelay pcHalt (k₀ + j) ps[j]) r
-  | _, [], _, hj, _, _ => absurd hj (Nat.not_lt_zero _)
-  | k₀, ins :: rest, 0, _, r, hr => by
-    simp only [Nat.mul_zero, Nat.zero_add, Nat.add_zero, meterProgAux]
-    rw [List.getElem?_append_left (by rw [meterSlot_length]; exact hr)]
-    rfl
-  | k₀, ins :: rest, j + 1, hj, r, hr => by
-    have hj' : j < rest.length := Nat.lt_of_succ_lt_succ hj
-    rw [show 3 * (j + 1) + r = 3 + (3 * j + r) by omega]
-    simp only [meterProgAux]
-    rw [List.getElem?_append_right (by rw [meterSlot_length]; omega), meterSlot_length,
-      Nat.add_sub_cancel_left,
-      meterProgAux_get rS len off pcDelay pcHalt (k₀ + 1) rest j hj' r hr, Nat.add_right_comm]
-    rfl
+private theorem meterProgAux_get (rS len off pcDelay pcHalt : Nat)
+    (k₀ : Nat) (ps : RawRegProg) (j : Nat) (hj : j < ps.length) (r : Nat) (hr : r < 3) :
+    GetElem?.getElem? (meterProgAux rS len off pcDelay pcHalt k₀ ps) (3 * j + r) =
+      GetElem?.getElem? (meterSlot rS len off pcDelay pcHalt (k₀ + j) ps[j]) r := by
+  induction ps generalizing k₀ j with
+  | nil => exact absurd hj (Nat.not_lt_zero _)
+  | cons ins rest ih =>
+    cases j with
+    | zero =>
+      simp only [Nat.mul_zero, Nat.zero_add, Nat.add_zero, meterProgAux]
+      rw [List.getElem?_append_left (by rw [meterSlot_length]; exact hr)]
+      rfl
+    | succ j =>
+      have hj' : j < rest.length := Nat.lt_of_succ_lt_succ hj
+      rw [show 3 * (j + 1) + r = 3 + (3 * j + r) by omega]
+      simp only [meterProgAux]
+      rw [List.getElem?_append_right (by rw [meterSlot_length]; omega), meterSlot_length,
+        Nat.add_sub_cancel_left, ih (k₀ + 1) j hj', Nat.add_right_comm]
+      rfl
 
 /-- Fuel-metered proof-search + exponential-delay Minsky register machine:
 runs `searchASTProg ast φ₀` for at most `n = |x|` simulated register steps;
@@ -4838,12 +5043,14 @@ section ISigma1SlowDelay
 
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- Prepend five zero registers onto sub-machine register tuple `sub`. -/
 noncomputable def push5Zero (sub : V) : V :=
   ⟪(0 : V), ⟪0, ⟪0, ⟪0, ⟪0, sub⟫⟫⟫⟫⟫
 
 private instance push5Zero_definable : 𝚺ᴬ₁-Function₁[V] (push5Zero (V := V)) := by
   unfold push5Zero; fast_s1
 
+/-- Pack ten host control/delay registers `v0..v9` in front of sub-machine register tuple `sub`. -/
 noncomputable def push10 (v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 sub : V) : V :=
   ⟪v0, ⟪v1, ⟪v2, ⟪v3, ⟪v4, ⟪v5, ⟪v6, ⟪v7, ⟪v8, ⟪v9, sub⟫⟫⟫⟫⟫⟫⟫⟫⟫⟫
 
@@ -4863,9 +5070,11 @@ private theorem push10_eq_push5Zero (v0 v1 v2 v3 sub : V) :
       push10 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 (regSet j val sub) := by
   simp [push10, regSet]
 
+/-- Internal version of `slotTgt` inside `V`. -/
 noncomputable def slotTgtV (len off pcDelay : Nat) (q : V) : V :=
   if q < (len : V) then (off : V) + 3 * q else (pcDelay : V)
 
+/-- `𝚺ᴬ₁` defining formula for `slotTgtV`. -/
 def slotTgtDef (len off pcDelay : Nat) : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “z q. (q < ↑len ∧ z = ↑off + 3 * q) ∨ (¬ q < ↑len ∧ z = ↑pcDelay)”
 
@@ -4890,20 +5099,19 @@ private theorem slotTgtV_natCast (len off pcDelay q : Nat) :
 
 private noncomputable def meterCfgV (len off pcDelay : Nat) (n k c : V) : V :=
   ⟪slotTgtV len off pcDelay (π₁ c), push10 0 n (n - k) k 0 0 0 0 0 0 (π₂ c)⟫
+private instance meterCfgV_definable (len off pcDelay : Nat) (n : V) :
+    𝚺ᴬ₁-Function₂[V] (meterCfgV len off pcDelay n) := by
+  change 𝚺ᴬ₁-Function₂[V] (fun k c =>
+    ⟪slotTgtV len off pcDelay (π₁ c), ⟪0, ⟪n, ⟪n - k, ⟪k, ⟪0, push5Zero (π₂ c)⟫⟫⟫⟫⟫⟫)
+  fast_s1
 
 private theorem inst_slow_setup (ast : PrimrecAST) (φ₀ : Nat) :
-    InstalledAt (slowDelayRegProg ast φ₀).2 0 setupSlowProg.length setupSlowProg := by
-  dsimp only [slowDelayRegProg]
-  refine ⟨by simp, by simp, fun k hk => ?_⟩
-  rw [Nat.zero_add, List.append_assoc, List.append_assoc,
-    List.getElem?_append_left hk, List.getElem?_eq_getElem hk, Option.map_some]
-  congr 1
-  have hwf := wf_setupSlow (R := (searchASTProg ast φ₀).1 + 10) (by omega)
-  obtain ⟨_, _, h3, h4⟩ := hwf setupSlowProg[k] (List.getElem_mem hk)
-  rcases hins : setupSlowProg[k] with ⟨op, na, nb⟩
-  rw [hins] at h3 h4
-  dsimp only [retargetInstr, mapTgt] at h3 h4 ⊢
-  ext <;> dsimp only <;> split_ifs <;> omega
+    InstalledAt (slowDelayRegProg ast φ₀).2 0 setupSlowProg.length setupSlowProg :=
+  installedAt_zero_of_wf (wf_setupSlow (R := (searchASTProg ast φ₀).1 + 10) (by omega))
+    (by dsimp only [slowDelayRegProg]; simp)
+    fun _ hk => by
+      dsimp only [slowDelayRegProg]
+      rw [List.append_assoc, List.append_assoc, List.getElem?_append_left hk]
 
 private theorem inst_slow_delay (ast : PrimrecAST) (φ₀ : Nat) :
     let (_, pS) := searchASTProg ast φ₀
@@ -5071,10 +5279,8 @@ private theorem meter_runV (ast : PrimrecAST) (φ₀ : Nat) {n m : V}
   let pSlow := (slowDelayRegProg ast φ₀).2
   let off := setupSlowProg.length
   let pcDelay := off + 3 * pS.length
-  have hcfg_def : 𝚺ᴬ₁-Function₂[V] (meterCfgV pS.length off pcDelay n) := by
-    change 𝚺ᴬ₁-Function₂[V] (fun k c =>
-      ⟪slotTgtV pS.length off pcDelay (π₁ c), ⟪0, ⟪n, ⟪n - k, ⟪k, ⟪0, push5Zero (π₂ c)⟫⟫⟫⟫⟫⟫)
-    fast_s1
+  have hcfg_def : 𝚺ᴬ₁-Function₂[V] (meterCfgV pS.length off pcDelay n) :=
+    meterCfgV_definable pS.length off pcDelay n
   have hloop : ∀ k : V, m < k ∨
       regRunCfgV rTot pSlow (meterCfgV pS.length off pcDelay n 0 0) (3 * k) =
         meterCfgV pS.length off pcDelay n k (regRunCfgV rS pS 0 k) := by
@@ -5095,19 +5301,21 @@ private theorem meter_runV (ast : PrimrecAST) (φ₀ : Nat) {n m : V}
   · exact False.elim (Arithmetic.lt_irrefl m hgt)
   · exact hrun
 
-theorem slowDelayRegProg_timeoutV (ast : PrimrecAST) (φ₀ : Nat) (n : V)
-    (hact : ∀ u ≤ n, regStepOptV (searchASTProg ast φ₀).1 (searchASTProg ast φ₀).2
-      (regRunCfgV (searchASTProg ast φ₀).1 (searchASTProg ast φ₀).2 0 u) ≠ 0) :
-    ∃ T_reg : V, T_reg ≤ 6 * n + 2 ∧
-      RegHaltsInV (slowDelayRegProg ast φ₀).1 (slowDelayRegProg ast φ₀).2
-        (initCfgV (slowDelayRegProg ast φ₀).1 n) T_reg := by
+private theorem slow_init_to_meterV (ast : PrimrecAST) (φ₀ : Nat) (n : V) :
+    let pS := (searchASTProg ast φ₀).2
+    let rTot := (slowDelayRegProg ast φ₀).1
+    let pSlow := (slowDelayRegProg ast φ₀).2
+    let off := setupSlowProg.length
+    let pcDelay := off + 3 * pS.length
+    ∃ u_set : V, u_set ≤ 3 * n + 1 ∧
+      RegExecV rTot pSlow (initCfgV rTot n) u_set (meterCfgV pS.length off pcDelay n 0 0) := by
+  dsimp only
   let rS := (searchASTProg ast φ₀).1
   let pS := (searchASTProg ast φ₀).2
   let rTot := (slowDelayRegProg ast φ₀).1
   let pSlow := (slowDelayRegProg ast φ₀).2
   let off := setupSlowProg.length
   let pcDelay := off + 3 * pS.length
-  let pcHalt := pcDelay + delayProg.length
   have hrTot : rTot = rS + 10 := rfl
   have hpS_pos : 0 < pS.length := by dsimp only [pS, searchASTProg]; simp
   obtain ⟨u_set, hu_set, hset_b⟩ := setupSlowProg_execV (R := rTot) (by omega) n
@@ -5126,6 +5334,24 @@ theorem slowDelayRegProg_timeoutV (ast : PrimrecAST) (φ₀ : Nat) (n : V)
     rw [hpc0, pi₂_zero, tsub_zero, push10_zeros]
     simp [regSet, pi₁_zero, pi₂_zero]
   rw [hent_set, Nat.cast_zero, ← hinit_eq, ← hm0] at hset
+  exact ⟨u_set, hu_set, hset⟩
+
+/-- Timeout branch of `slowDelayRegProg`: if `searchASTProg` stays active through `n` steps, halts in `≤ 6n + 3` steps. -/
+theorem slowDelayRegProg_timeoutV (ast : PrimrecAST) (φ₀ : Nat) (n : V)
+    (hact : ∀ u ≤ n, regStepOptV (searchASTProg ast φ₀).1 (searchASTProg ast φ₀).2
+      (regRunCfgV (searchASTProg ast φ₀).1 (searchASTProg ast φ₀).2 0 u) ≠ 0) :
+    ∃ T_reg : V, T_reg ≤ 6 * n + 2 ∧
+      RegHaltsInV (slowDelayRegProg ast φ₀).1 (slowDelayRegProg ast φ₀).2
+        (initCfgV (slowDelayRegProg ast φ₀).1 n) T_reg := by
+  let rS := (searchASTProg ast φ₀).1
+  let pS := (searchASTProg ast φ₀).2
+  let rTot := (slowDelayRegProg ast φ₀).1
+  let pSlow := (slowDelayRegProg ast φ₀).2
+  let off := setupSlowProg.length
+  let pcDelay := off + 3 * pS.length
+  let pcHalt := pcDelay + delayProg.length
+  have hrTot : rTot = rS + 10 := rfl
+  obtain ⟨u_set, hu_set, hset⟩ := slow_init_to_meterV ast φ₀ n
   have hrun_m := meter_runV ast φ₀ (le_refl n) (fun u hu => hact u (le_of_lt hu))
   dsimp only at hrun_m
   let cn := regRunCfgV rS pS 0 n
@@ -5173,6 +5399,7 @@ theorem slowDelayRegProg_timeoutV (ast : PrimrecAST) (φ₀ : Nat) (n : V)
       _ = 6 * n + 2 := by oring
   · exact absurd h0 hact_n
 
+/-- Delay branch of `slowDelayRegProg`: if `searchASTProg` halts at `s ≤ n`, runs for `≥ (n + 2) ^ (s + 3)` register steps. -/
 theorem slowDelayRegProg_delayV (ast : PrimrecAST) (φ₀ : Nat) {s n : V}
     (hhaltS : RegHaltsInV (searchASTProg ast φ₀).1 (searchASTProg ast φ₀).2 0 s)
     (hsn : s ≤ n) :
@@ -5188,23 +5415,7 @@ theorem slowDelayRegProg_delayV (ast : PrimrecAST) (φ₀ : Nat) {s n : V}
   let pcDelay := off + 3 * pS.length
   let pcHalt := pcDelay + delayProg.length
   have hrTot : rTot = rS + 10 := rfl
-  have hpS_pos : 0 < pS.length := by dsimp only [pS, searchASTProg]; simp
-  obtain ⟨u_set, hu_set, hset_b⟩ := setupSlowProg_execV (R := rTot) (by omega) n
-  have hset := installedAt_execV (inst_slow_setup ast φ₀) hset_b
-  have hent_set : entryAt 0 off setupSlowProg = 0 := by
-    unfold entryAt; dsimp only [off, setupSlowProg]; simp
-  have hinit_eq : initCfgV rTot n = ⟪0, ⟪n, 0⟫⟫ := by
-    have h0 : rTot ≠ 0 := by omega
-    simp [initCfgV, initRegsV, h0]
-  have hm0 : meterCfgV pS.length off pcDelay n 0 0 =
-      ⟪(off : V), regSet 0 0 (regSet 1 n (regSet 2 n ⟪n, 0⟫))⟫ := by
-    have hpc0 : slotTgtV (V := V) pS.length off pcDelay (π₁ (0 : V)) = (off : V) := by
-      rw [pi₁_zero, show (0 : V) = ((0 : Nat) : V) from rfl, slotTgtV_natCast]
-      simp [slotTgt, hpS_pos]
-    dsimp only [meterCfgV]
-    rw [hpc0, pi₂_zero, tsub_zero, push10_zeros]
-    simp [regSet, pi₁_zero, pi₂_zero]
-  rw [hent_set, Nat.cast_zero, ← hinit_eq, ← hm0] at hset
+  obtain ⟨u_set, hu_set, hset⟩ := slow_init_to_meterV ast φ₀ n
   have hrun_m := meter_runV ast φ₀ hsn hhaltS.2
   dsimp only at hrun_m
   let cs := regRunCfgV rS pS 0 s
@@ -5546,27 +5757,19 @@ theorem slowDelay_correct_falseV (ast : PrimrecAST) (φ₀ : Nat) (x : V) :
   let t₀ := c * power (WordNormalization.length x + 1) k
   have ht₀ : evaluate ((slowDelayCode ast φ₀ : Nat) : V) x t₀ = 1 := hclk x
   refine ⟨⟨t₀, ht₀⟩, fun t ht2 => ?_⟩
+  have hstay : ∀ a b v : V, a ≤ b → v ≠ 0 →
+      evaluate ((slowDelayCode ast φ₀ : Nat) : V) x a = v →
+      evaluate ((slowDelayCode ast φ₀ : Nat) : V) x b = v := fun a b v hab hv ha => by
+    obtain ⟨d, hd⟩ := le_iff_exists_add.mp hab
+    have hnz : PNP.ArithmeticExecution.observe ((slowDelayCode ast φ₀ : Nat) : V)
+        (PNP.ArithmeticExecution.run ((slowDelayCode ast φ₀ : Nat) : V) (init x) a) ≠ 0 := by
+      rw [← evaluate, ha]; exact hv
+    have hfix := next_of_observe_pos _ _ hnz
+    rw [hd, evaluate, PNP.ArithmeticRunLaws.run_add, PNP.ArithmeticRunLaws.run_fixed _ _ _ hfix,
+      ← evaluate, ha]
   rcases le_total t t₀ with hle | hle
-  · obtain ⟨d, hd⟩ := le_iff_exists_add.mp hle
-    have hnz : PNP.ArithmeticExecution.observe ((slowDelayCode ast φ₀ : Nat) : V)
-        (PNP.ArithmeticExecution.run ((slowDelayCode ast φ₀ : Nat) : V) (init x) t) ≠ 0 := by
-      rw [← evaluate, ht2]; norm_num
-    have hfix := next_of_observe_pos _ _ hnz
-    have heq : evaluate ((slowDelayCode ast φ₀ : Nat) : V) x (t + d) =
-        evaluate ((slowDelayCode ast φ₀ : Nat) : V) x t := by
-      simp [evaluate, PNP.ArithmeticRunLaws.run_add, PNP.ArithmeticRunLaws.run_fixed _ _ _ hfix]
-    rw [hd, heq, ht2] at ht₀
-    exact absurd ht₀ (by norm_num)
-  · obtain ⟨d, hd⟩ := le_iff_exists_add.mp hle
-    have hnz : PNP.ArithmeticExecution.observe ((slowDelayCode ast φ₀ : Nat) : V)
-        (PNP.ArithmeticExecution.run ((slowDelayCode ast φ₀ : Nat) : V) (init x) t₀) ≠ 0 := by
-      rw [← evaluate, ht₀]; norm_num
-    have hfix := next_of_observe_pos _ _ hnz
-    have heq : evaluate ((slowDelayCode ast φ₀ : Nat) : V) x (t₀ + d) =
-        evaluate ((slowDelayCode ast φ₀ : Nat) : V) x t₀ := by
-      simp [evaluate, PNP.ArithmeticRunLaws.run_add, PNP.ArithmeticRunLaws.run_fixed _ _ _ hfix]
-    rw [hd, heq, ht₀] at ht2
-    exact absurd ht2 (by norm_num)
+  · have := hstay t t₀ 2 hle (by norm_num) ht2; rw [ht₀] at this; exact absurd this (by norm_num)
+  · have := hstay t₀ t 1 hle (by norm_num) ht₀; rw [ht2] at this; exact absurd this (by norm_num)
 
 end PeanoSlowDelay
 

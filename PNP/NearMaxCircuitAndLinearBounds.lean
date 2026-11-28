@@ -74,6 +74,7 @@ open PNP.ObliviousSymmetricKannan
 open PNP.SanthanamMA1LowerBound
 open PNP.UltimateKarpLiptonOM
 
+/-- Binary input words (`List Bool`), re-exported from `PNP.OracleCircuit.Word`. -/
 abbrev Word := PNP.OracleCircuit.Word
 
 /-! ## Section 1: Full-Basis `B_2` Circuits, Simplification & Choice-Free Shannon `2^n / (8n)` Ceiling -/
@@ -109,17 +110,23 @@ def allB2Ops : List B2Op :=
   [false, true].flatMap fun c =>
   [false, true].map fun d => ⟨a, b, c, d⟩
 
+/-- The explicit enumeration `allB2Ops` contains exactly `16` binary Boolean operations. -/
 theorem allB2Ops_length : allB2Ops.length = 16 := by decide
 
+/-- Every `B2Op` appears in the exhaustive list `allB2Ops`. -/
 theorem mem_allB2Ops (op : B2Op) : op ∈ allB2Ops := by
   rcases op with ⟨a, b, c, d⟩
   cases a <;> cases b <;> cases c <;> cases d <;> decide
 
 /-- Canonical `B2Op` operations (`const`, `xor`, `xnor`, `and`, `or`). -/
 def B2Op.constOp (c : Bool) : B2Op := ⟨c, c, c, c⟩
+/-- Exclusive-OR (`a ⊕ b`) in `B_2`. -/
 def B2Op.xorOp : B2Op := ⟨false, true, true, false⟩
+/-- Exclusive-NOR (`¬(a ⊕ b)`) in `B_2`. -/
 def B2Op.xnorOp : B2Op := ⟨true, false, false, true⟩
+/-- Logical conjunction (`a ∧ b`) in `B_2`. -/
 def B2Op.andOp : B2Op := ⟨false, false, false, true⟩
+/-- Logical disjunction (`a ∨ b`) in `B_2`. -/
 def B2Op.orOp : B2Op := ⟨false, true, true, true⟩
 
 /-- A `B2Op` is `U_2` (unate/non-linear) iff it is neither `XOR` nor `XNOR`. -/
@@ -170,42 +177,52 @@ def B2Op.fixLeft (op : B2Op) (c : Bool) : B2Op :=
 def B2Op.fixRight (op : B2Op) (c : Bool) : B2Op :=
   if c then ⟨op.f01, op.f01, op.f11, op.f11⟩ else ⟨op.f00, op.f00, op.f10, op.f10⟩
 
+/-- Evaluating `op.flipLeft` on `(a, b)` negates the left input before applying `op`. -/
 @[simp] theorem B2Op.eval_flipLeft (op : B2Op) (a b : Bool) :
     op.flipLeft.eval a b = op.eval (!a) b := by
   cases a <;> cases b <;> rfl
 
+/-- Evaluating `op.flipRight` on `(a, b)` negates the right input before applying `op`. -/
 @[simp] theorem B2Op.eval_flipRight (op : B2Op) (a b : Bool) :
     op.flipRight.eval a b = op.eval a (!b) := by
   cases a <;> cases b <;> rfl
 
+/-- Evaluating `op.negOut` negates the output of `op`. -/
 @[simp] theorem B2Op.eval_negOut (op : B2Op) (a b : Bool) :
     op.negOut.eval a b = !op.eval a b := by
   cases a <;> cases b <;> rfl
 
+/-- Evaluating `op.diagOp` on `(a, b)` ignores `b` and computes the diagonal `op.eval a a`. -/
 @[simp] theorem B2Op.eval_diagOp (op : B2Op) (a b : Bool) :
     op.diagOp.eval a b = op.eval a a := by
   cases a <;> cases b <;> rfl
 
+/-- Evaluating `B2Op.constOp c` always yields `c` regardless of inputs. -/
 @[simp] theorem B2Op.eval_constOp (c a b : Bool) :
     (B2Op.constOp c).eval a b = c := by
   cases a <;> cases b <;> rfl
 
+/-- Evaluating `op.fixLeft c` on `(a, b)` ignores `a` and computes `op.eval c b`. -/
 @[simp] theorem B2Op.eval_fixLeft (op : B2Op) (c a b : Bool) :
     (op.fixLeft c).eval a b = op.eval c b := by
   cases c <;> cases a <;> cases b <;> rfl
 
+/-- Evaluating `op.fixRight c` on `(a, b)` ignores `b` and computes `op.eval a c`. -/
 @[simp] theorem B2Op.eval_fixRight (op : B2Op) (c a b : Bool) :
     (op.fixRight c).eval a b = op.eval a c := by
   cases c <;> cases a <;> cases b <;> rfl
 
+/-- Collapsing equal inputs via `diagOp` always yields a degenerate operation. -/
 theorem B2Op.diagOp_isDegenerate (op : B2Op) : op.diagOp.isDegenerate = true := by
   rcases op with ⟨a, b, c, d⟩
   cases a <;> cases d <;> rfl
 
+/-- Fixing the left input of any `B2Op` to a constant yields a degenerate operation. -/
 theorem B2Op.fixLeft_isDegenerate (op : B2Op) (c : Bool) : (op.fixLeft c).isDegenerate = true := by
   rcases op with ⟨a, b, c', d⟩
   cases a <;> cases b <;> cases c' <;> cases d <;> cases c <;> rfl
 
+/-- Fixing the right input of any `B2Op` to a constant yields a degenerate operation. -/
 theorem B2Op.fixRight_isDegenerate (op : B2Op) (c : Bool) : (op.fixRight c).isDegenerate = true := by
   rcases op with ⟨a, b, c', d⟩
   cases a <;> cases b <;> cases c' <;> cases d <;> cases c <;> rfl
@@ -224,6 +241,7 @@ def B2Op.andFixLeftVal (op : B2Op) : Bool :=
 def B2Op.andFixRightVal (op : B2Op) : Bool :=
   if op.f00 == op.f10 then false else true
 
+/-- For an AND-type operation `op`, fixing its left input to `op.andFixLeftVal` makes its output independent of the right input `b`. -/
 theorem B2Op.andFixLeft_spec {op : B2Op} (h : op.isAndType = true) :
     ∀ b : Bool, op.eval op.andFixLeftVal b = op.eval op.andFixLeftVal false := by
   intro b
@@ -231,6 +249,7 @@ theorem B2Op.andFixLeft_spec {op : B2Op} (h : op.isAndType = true) :
   revert h
   cases a <;> cases b0 <;> cases c <;> cases d <;> cases b <;> decide
 
+/-- For an AND-type operation `op`, fixing its right input to `op.andFixRightVal` makes its output independent of the left input `a`. -/
 theorem B2Op.andFixRight_spec {op : B2Op} (h : op.isAndType = true) :
     ∀ a : Bool, op.eval a op.andFixRightVal = op.eval false op.andFixRightVal := by
   intro a
@@ -238,12 +257,14 @@ theorem B2Op.andFixRight_spec {op : B2Op} (h : op.isAndType = true) :
   revert h
   cases a0 <;> cases b <;> cases c <;> cases d <;> cases a <;> decide
 
+/-- Every `isLinearXor` operation computes either `xor a b` or its negation `!xor a b`. -/
 theorem B2Op.isLinearXor_eval_eq (op : B2Op) (h : op.isLinearXor = true) :
     (∀ a b, op.eval a b = xor a b) ∨ (∀ a b, op.eval a b = !xor a b) := by
   rcases op with ⟨a0, b0, c0, d0⟩
   revert h
   cases a0 <;> cases b0 <;> cases c0 <;> cases d0 <;> decide
 
+/-- Operations in the unate basis `U_2` are never affine/XOR-type (`isLinearXor = false`). -/
 theorem B2Op.isU2_not_xor {op : B2Op} (h : op.isU2 = true) : op.isLinearXor = false := by
   rcases op with ⟨a0, b0, c0, d0⟩
   revert h
@@ -260,6 +281,7 @@ def B2Out.applyNeg (neg : Bool) : B2Out → B2Out
   | .const b => .const (xor b neg)
   | .wire idx sgn => .wire idx (xor sgn neg)
 
+/-- Applying negation polarity `false` leaves a `B2Out` unchanged. -/
 @[simp] theorem B2Out.applyNeg_false (o : B2Out) : o.applyNeg false = o := by
   cases o <;> simp [B2Out.applyNeg]
 
@@ -300,16 +322,19 @@ theorem B2Circuit.wellFormed_of_forall {C : B2Circuit}
     C.WellFormed :=
   ⟨hout, fun i => hg i.val i.isLt⟩
 
+/-- In-bounds `OracleCircuit.lookup xs k` agrees with indexed access `xs[k]`. -/
 theorem lookup_eq_getElem {xs : Word} {k : Nat} (hk : k < xs.length) :
     OracleCircuit.lookup xs k = xs[k] := by
   dsimp only [OracleCircuit.lookup]
   rw [List.getElem?_eq_getElem hk]
   rfl
 
+/-- Looking up an index `k < xs.length` in `xs ++ ys` reads from the prefix `xs`. -/
 theorem lookup_append_left_lt {xs ys : Word} {k : Nat} (hk : k < xs.length) :
     OracleCircuit.lookup (xs ++ ys) k = OracleCircuit.lookup xs k := by
   simp only [OracleCircuit.lookup, List.getElem?_append_left hk]
 
+/-- Looking up index `xs.length` in `xs ++ [x]` returns the newly appended bit `x`. -/
 theorem lookup_append_singleton_eq {xs : Word} {x : Bool} {k : Nat} (hk : xs.length = k) :
     OracleCircuit.lookup (xs ++ [x]) k = x := by
   subst hk
@@ -336,14 +361,17 @@ def B2Out.eval (vals : Word) : B2Out → Bool
 def padInput (n : Nat) (z : Word) : Word :=
   (List.range n).map (OracleCircuit.lookup z)
 
+/-- `padInput n z` always produces a word of exact length `n`. -/
 theorem padInput_length (n : Nat) (z : Word) : (padInput n z).length = n := by
   simp only [padInput, List.length_map, List.length_range]
 
+/-- For every index `i < n`, `padInput n z` preserves the bit `OracleCircuit.lookup z i`. -/
 theorem lookup_padInput {n i : Nat} (z : Word) (hi : i < n) :
     OracleCircuit.lookup (padInput n z) i = OracleCircuit.lookup z i := by
   simp only [padInput, OracleCircuit.lookup, List.getElem?_map, List.getElem?_range hi,
     Option.map_some, Option.getD_some]
 
+/-- When `z` already has length `n`, `padInput n z` is the identity. -/
 theorem padInput_eq_self {n : Nat} {z : Word} (hz : z.length = n) :
     padInput n z = z := by
   refine List.ext_getElem (by rw [padInput_length, hz]) fun i hi1 hi2 => ?_
@@ -363,6 +391,7 @@ def ComputesB2Slice (C : B2Circuit) (L : Word → Bool) (n : Nat) : Prop :=
 def HasB2Size (L : Word → Bool) (n G : Nat) : Prop :=
   ∃ C : B2Circuit, C.size ≤ G ∧ ComputesB2Slice C L n
 
+/-- Evaluating `gs` appends one wire value per gate, giving length `vals.length + gs.length`. -/
 theorem evalB2Gates_length (gs : List B2Gate) (vals : Word) :
     (evalB2Gates gs vals).length = vals.length + gs.length := by
   induction gs generalizing vals with
@@ -371,12 +400,14 @@ theorem evalB2Gates_length (gs : List B2Gate) (vals : Word) :
       simp only [evalB2Gates, ih, List.length_append, List.length_cons, List.length_nil]
       omega
 
+/-- Sequential gate-list evaluation composes across list concatenation `gs₁ ++ gs₂`. -/
 theorem evalB2Gates_append (gs₁ gs₂ : List B2Gate) (vals : Word) :
     evalB2Gates (gs₁ ++ gs₂) vals = evalB2Gates gs₂ (evalB2Gates gs₁ vals) := by
   induction gs₁ generalizing vals with
   | nil => rfl
   | cons g gs₁ ih => simp only [List.cons_append, evalB2Gates, ih]
 
+/-- Appending gates never overwrites earlier wire values (`i < vals.length`). -/
 theorem evalB2Gates_prefix (gs : List B2Gate) (vals : Word) {i : Nat} (hi : i < vals.length) :
     OracleCircuit.lookup (evalB2Gates gs vals) i = OracleCircuit.lookup vals i := by
   induction gs generalizing vals with
@@ -386,6 +417,7 @@ theorem evalB2Gates_prefix (gs : List B2Gate) (vals : Word) {i : Nat} (hi : i < 
       rw [ih (vals ++ [_]) (by simp only [List.length_append, List.length_cons, List.length_nil]; omega)]
       simp only [OracleCircuit.lookup, List.getElem?_append_left hi]
 
+/-- Appending a single gate `g` to `gs` increases the evaluated wire table length by `1`. -/
 theorem evalB2Gates_pad_nop (gs : List B2Gate) (g : B2Gate) (vals : Word) :
     (evalB2Gates (gs ++ [g]) vals).length = vals.length + gs.length + 1 := by
   rw [evalB2Gates_length, List.length_append, List.length_cons, List.length_nil]
@@ -408,6 +440,7 @@ private theorem B2Op.evalToOutBool_eq (op : B2Op) (hd : op.isDegenerate = true) 
   revert hd
   cases a <;> cases b <;> cases c <;> cases d <;> cases vl <;> cases vr <;> decide
 
+/-- For a degenerate gate `g`, its wire/constant replacement `g.toOut` evaluates to the same bit as `g` on any wire table `vals`. -/
 theorem B2Gate.toOut_eval {g : B2Gate} (hd : g.op.isDegenerate = true) (vals : Word) :
     g.toOut.eval vals = g.op.eval (OracleCircuit.lookup vals g.lhs) (OracleCircuit.lookup vals g.rhs) := by
   have h1 : g.toOut.eval vals =
@@ -416,6 +449,7 @@ theorem B2Gate.toOut_eval {g : B2Gate} (hd : g.op.isDegenerate = true) (vals : W
     cases g.op.isConst <;> cases g.op.dependsOnlyLeft <;> rfl
   exact h1.trans (B2Op.evalToOutBool_eq g.op hd _ _)
 
+/-- If both inputs of `g` are below `bound`, then `g.toOut` is valid under `bound`. -/
 theorem B2Gate.toOut_valid {g : B2Gate} {bound : Nat}
     (hl : g.lhs < bound) (hr : g.rhs < bound) :
     g.toOut.valid bound = true := by
@@ -510,6 +544,7 @@ private theorem substWireInGate_eval {k : Nat} {rep : B2Out} {g : B2Gate}
         simp only [Bool.and_true, Bool.false_eq_true, ↓reduceIte, hl, hr]
         rw [hl_ne hl g.lhs rfl, hr_ne hr g.rhs rfl]
 
+/-- Removing an in-bounds gate `j < C.gates.length` decreases the circuit gate count by exactly `1`. -/
 theorem B2Circuit.removeGate_size {C : B2Circuit} {j : Nat} (hj : j < C.gates.length)
     (rep : B2Out) :
     (C.removeGate j rep).size + 1 = C.size := by
@@ -564,6 +599,7 @@ private theorem substWireInGate_bounds {k b : Nat} {rep : B2Out} {g : B2Gate}
         · simp only [h2, ↓reduceIte]; exact hw
         · simp only [h2, ↓reduceIte]; exact shiftIdx_lt hkb hr h2
 
+/-- Removing gate `j` with a replacement `rep` valid on earlier wires (`< C.varCount + j`) preserves `B2Circuit.WellFormed`. -/
 theorem B2Circuit.removeGate_wellFormed {C : B2Circuit} (hwf : C.WellFormed)
     {j : Nat} (hj : j < C.gates.length) {rep : B2Out}
     (hrep : rep.valid (C.varCount + j) = true) :
@@ -629,6 +665,7 @@ private theorem lookup_shift_eq {k : Nat} {v₁ v₂ : Word}
     · have hge1 : v₁.length ≤ w - 1 := by clear * - hwb hl2 hgt; omega
       simp only [OracleCircuit.lookup, List.getElem?_eq_none hge1, List.getElem?_eq_none (Nat.le_of_not_lt hwb)]
 
+/-- Replacing gate `j` by any semantically equivalent earlier-wire expression `rep` preserves circuit evaluation on all inputs of length `C.varCount`. -/
 theorem B2Circuit.removeGate_eval {C : B2Circuit} (hwf : C.WellFormed)
     {j : Nat} (hj : j < C.gates.length) {rep : B2Out}
     (hrep : rep.valid (C.varCount + j) = true)
@@ -758,6 +795,7 @@ def wireUses (C : B2Circuit) (w : Nat) : Nat :=
   | .const _ => 0
   | .wire idx _ => if idx = w then 1 else 0
 
+/-- If `wireUses C w = 0`, no gate in `C.gates` reads wire `w` on either input pin. -/
 theorem wireUses_eq_zero_gates {C : B2Circuit} {w : Nat} (hun : wireUses C w = 0) :
     ∀ g ∈ C.gates, g.lhs ≠ w ∧ g.rhs ≠ w := by
   intro g hg
@@ -771,6 +809,7 @@ theorem wireUses_eq_zero_gates {C : B2Circuit} {w : Nat} (hun : wireUses C w = 0
   have hg_zero : (if g.lhs = w then 1 else 0) + (if g.rhs = w then 1 else 0) = 0 := by omega
   constructor <;> intro h <;> (rw [h] at hg_zero; simp only [↓reduceIte] at hg_zero; omega)
 
+/-- If `wireUses C w = 0`, the circuit output `C.out` does not reference wire `w` under either polarity. -/
 theorem wireUses_eq_zero_out {C : B2Circuit} {w : Nat} (hun : wireUses C w = 0) :
     ∀ neg, C.out ≠ .wire w neg := by
   intro neg h
@@ -787,6 +826,7 @@ def gateRefCount (C : B2Circuit) (w : Nat) : Nat :=
 def B2Circuit.dropUnusedGate (C : B2Circuit) (j : Nat) : B2Circuit :=
   C.removeGate j (.const false)
 
+/-- Dropping a gate `j` whose output wire has `wireUses = 0` preserves circuit evaluation on all `C.varCount`-bit inputs. -/
 theorem B2Circuit.dropUnusedGate_eval {C : B2Circuit} (hwf : C.WellFormed)
     {j : Nat} (hj : j < C.gates.length)
     (hun : wireUses C (C.varCount + j) = 0) :
@@ -898,15 +938,18 @@ def B2Circuit.restrictVarKeep (C : B2Circuit) (i : Nat) (b : Bool) : B2Circuit :
 def setBit (z : Word) (i : Nat) (b : Bool) : Word :=
   (List.range z.length).map fun j => if j = i then b else OracleCircuit.lookup z j
 
+/-- Updating a single coordinate via `setBit` preserves the length of the word `z`. -/
 @[simp] theorem setBit_length (z : Word) (i : Nat) (b : Bool) :
     (setBit z i b).length = z.length := by
   simp only [setBit, List.length_map, List.length_range]
 
+/-- Reading index `j < z.length` from `setBit z i b` returns `b` when `j = i` and the original bit otherwise. -/
 theorem lookup_setBit {z : Word} {i j : Nat} (hj : j < z.length) (b : Bool) :
     OracleCircuit.lookup (setBit z i b) j = if j = i then b else OracleCircuit.lookup z j := by
   simp only [setBit, OracleCircuit.lookup, List.getElem?_map, List.getElem?_range hj,
     Option.map_some, Option.getD_some]
 
+/-- Fixing input variable `i` via `restrictVarKeep` preserves `WellFormed` whenever `2 ≤ C.varCount` (ensuring the dummy replacement wire `if i = 0 then 1 else 0` remains in-bounds). -/
 theorem B2Circuit.restrictVarKeep_wellFormed {C : B2Circuit} (hwf : C.WellFormed)
     (i : Nat) (b : Bool) (hvc : 2 ≤ C.varCount) :
     (C.restrictVarKeep i b).WellFormed := by
@@ -942,6 +985,7 @@ theorem B2Circuit.restrictVarKeep_wellFormed {C : B2Circuit} (hwf : C.WellFormed
     · simp only [hl, hr, false_and, ↓reduceIte]
       exact ⟨by omega, by omega⟩
 
+/-- Evaluating `C.restrictVarKeep i b` on `z` equals evaluating `C` on `setBit z i b`. -/
 theorem B2Circuit.restrictVarKeep_eval {C : B2Circuit} (hwf : C.WellFormed)
     {i : Nat} (hi : i < C.varCount) (b : Bool)
     {z : Word} (hz : z.length = C.varCount) :
@@ -1048,6 +1092,7 @@ def B2Circuit.substVarKeep (C : B2Circuit) (i j : Nat) (sgn : Bool) : B2Circuit 
     | .wire idx neg => if idx = i then .wire j (xor neg sgn) else .wire idx neg
   ⟨C.varCount, C.gates.map subGate, subOut C.out⟩
 
+/-- Substituting input variable `i` by `var j ^^ sgn` (`j < C.varCount`) via `substVarKeep` preserves `WellFormed`. -/
 theorem B2Circuit.substVarKeep_wellFormed {C : B2Circuit} (hwf : C.WellFormed)
     {i j : Nat} (hj : j < C.varCount) (sgn : Bool) :
     (C.substVarKeep i j sgn).WellFormed := by
@@ -1079,6 +1124,7 @@ theorem B2Circuit.substVarKeep_wellFormed {C : B2Circuit} (hwf : C.WellFormed)
       · simp only [h2, ↓reduceIte]; exact Nat.lt_of_lt_of_le hj (Nat.le_add_right _ _)
       · simp only [h2, ↓reduceIte]; exact hg.2
 
+/-- Evaluating `C.substVarKeep i j sgn` on `z` equals evaluating `C` with coordinate `i` replaced by `z[j] ⊕ sgn`. -/
 theorem B2Circuit.substVarKeep_eval {C : B2Circuit} (hwf : C.WellFormed)
     {i j : Nat} (hi : i < C.varCount) (hj : j < C.varCount) (hne : i ≠ j) (sgn : Bool)
     {z : Word} (hz : z.length = C.varCount) :
@@ -1119,35 +1165,27 @@ theorem B2Circuit.substVarKeep_eval {C : B2Circuit} (hwf : C.WellFormed)
           simp only [↓reduceIte]
         have hv1j : OracleCircuit.lookup v₁ j = OracleCircuit.lookup z j := by
           rw [evalB2Gates_prefix _ _ (by rw [padInput_length]; exact hj), lookup_padInput z hj]
+        have hwire : ∀ (w : Nat) (hw : w < C.varCount + m),
+            (if decide (w = i) && sgn then !OracleCircuit.lookup v₁ (if w = i then j else w)
+              else OracleCircuit.lookup v₁ (if w = i then j else w)) =
+              OracleCircuit.lookup v₂ w := fun w hw => by
+          by_cases hwi : w = i
+          · subst hwi; simp only [↓reduceIte, decide_true, Bool.true_and, hv1j, hbi, b]
+            cases sgn <;> [exact (Bool.xor_false _).symm; exact (Bool.xor_true _).symm]
+          · simp only [hwi, ↓reduceIte, decide_false, Bool.false_and, Bool.false_eq_true]
+            exact hagree w hw hwi
+        have hflipL : ∀ (op : B2Op) (p x y : Bool), (if p then op.flipLeft else op).eval x y = op.eval (if p then !x else x) y :=
+          fun op p x y => by cases p <;> simp only [Bool.false_eq_true, ↓reduceIte, B2Op.eval_flipLeft]
+        have hflipR : ∀ (op : B2Op) (p x y : Bool), (if p then op.flipRight else op).eval x y = op.eval x (if p then !y else y) :=
+          fun op p x y => by cases p <;> simp only [Bool.false_eq_true, ↓reduceIte, B2Op.eval_flipRight]
         have hstep :
             (subGate g).op.eval (OracleCircuit.lookup v₁ (subGate g).lhs)
               (OracleCircuit.lookup v₁ (subGate g).rhs) =
             g.op.eval (OracleCircuit.lookup v₂ g.lhs) (OracleCircuit.lookup v₂ g.rhs) := by
-          dsimp only [subGate]
-          by_cases hl : g.lhs = i <;> by_cases hr : g.rhs = i <;> cases sgn
-          · simp only [Bool.and_false, Bool.false_eq_true, ↓reduceIte, hl, hr]
-            rw [hv1j, hbi]; dsimp only [b]; rw [Bool.xor_false]
-          · rw [decide_eq_true hl, decide_eq_true hr]
-            simp only [Bool.and_true, ↓reduceIte, hl, hr, B2Op.eval_flipLeft, B2Op.eval_flipRight]
-            rw [hv1j, hbi]; dsimp only [b]; rw [Bool.xor_true]
-          · simp only [Bool.and_false, Bool.false_eq_true, ↓reduceIte, hl, hr]
-            rw [hv1j, hbi, hagree g.rhs hg_wf.2 hr]; dsimp only [b]; rw [Bool.xor_false]
-          · rw [decide_eq_true hl, decide_eq_false hr]
-            simp only [Bool.and_true, Bool.false_eq_true, ↓reduceIte, hl, hr, B2Op.eval_flipLeft]
-            rw [hv1j, hbi, hagree g.rhs hg_wf.2 hr]; dsimp only [b]; rw [Bool.xor_true]
-          · simp only [Bool.and_false, Bool.false_eq_true, ↓reduceIte, hl, hr]
-            rw [hv1j, hbi, hagree g.lhs hg_wf.1 hl]; dsimp only [b]; rw [Bool.xor_false]
-          · rw [decide_eq_false hl, decide_eq_true hr]
-            simp only [Bool.and_true, Bool.false_eq_true, ↓reduceIte, hl, hr, B2Op.eval_flipRight]
-            rw [hv1j, hbi, hagree g.lhs hg_wf.1 hl]; dsimp only [b]; rw [Bool.xor_true]
-          · simp only [Bool.and_false, Bool.false_eq_true, ↓reduceIte, hl, hr]
-            rw [hagree g.lhs hg_wf.1 hl, hagree g.rhs hg_wf.2 hr]
-          · rw [decide_eq_false hl, decide_eq_false hr]
-            simp only [Bool.and_true, Bool.false_eq_true, ↓reduceIte, hl, hr]
-            rw [hagree g.lhs hg_wf.1 hl, hagree g.rhs hg_wf.2 hr]
+          dsimp only [subGate]; rw [hflipR, hflipL, hwire g.lhs hg_wf.1, hwire g.rhs hg_wf.2]
         dsimp only [evalB2Gates]
-        refine ⟨by rw [List.length_append, List.length_singleton, hl1]; omega,
-          by rw [List.length_append, List.length_singleton, hl2]; omega, fun w hw hwn => ?_⟩
+        refine ⟨by rw [List.length_append, List.length_singleton, hl1, Nat.add_assoc],
+          by rw [List.length_append, List.length_singleton, hl2, Nat.add_assoc], fun w hw hwn => ?_⟩
         by_cases hlast : w = C.varCount + m
         · subst hlast
           rw [lookup_append_singleton_eq hl1, lookup_append_singleton_eq hl2]
@@ -1179,7 +1217,7 @@ theorem B2Circuit.substVarKeep_eval {C : B2Circuit} (hwf : C.WellFormed)
           rw [evalB2Gates_prefix _ _ (by rw [padInput_length]; exact hj), lookup_padInput z hj]
         rw [hbi, hv1j]
         dsimp only [b]
-        cases OracleCircuit.lookup z j <;> cases neg <;> cases sgn <;> decide
+        cases OracleCircuit.lookup z j <;> cases neg <;> cases sgn <;> rfl
       · simp only [heq, ↓reduceIte, B2Out.eval]
         rw [hagree idx hco heq]
 
@@ -1196,6 +1234,7 @@ def B2Circuit.dropVar (C : B2Circuit) (i : Nat) : B2Circuit :=
 def dropBit (z : Word) (i : Nat) : Word :=
   z.take i ++ z.drop (i + 1)
 
+/-- Deleting an in-bounds coordinate `i < z.length` reduces word length by `1`. -/
 theorem dropBit_length {z : Word} {i : Nat} (hi : i < z.length) :
     (dropBit z i).length = z.length - 1 := by
   simp only [dropBit, List.length_append, List.length_take, List.length_drop]
@@ -1205,6 +1244,7 @@ theorem dropBit_length {z : Word} {i : Nat} (hi : i < z.length) :
 def insertBit (z' : Word) (i : Nat) (b : Bool) : Word :=
   z'.take i ++ [b] ++ z'.drop i
 
+/-- Inserting a bit at index `i < n` into an `(n - 1)`-bit word yields an `n`-bit word. -/
 theorem insertBit_length {z' : Word} {i n : Nat} {b : Bool}
     (hz' : z'.length = n - 1) (hi : i < n) :
     (insertBit z' i b).length = n := by
@@ -1212,6 +1252,7 @@ theorem insertBit_length {z' : Word} {i n : Nat} {b : Bool}
     List.length_drop]
   omega
 
+/-- Reading an index `w ≠ i` from `insertBit z' i b` shifts indices above `i` down by `1` to read from `z'`. -/
 theorem lookup_insertBit_ne {z' : Word} {i n w : Nat} {b : Bool}
     (hz' : z'.length = n - 1) (hi : i < n) (_hw : w < n) (hne : w ≠ i) :
     OracleCircuit.lookup (insertBit z' i b) w =
@@ -1238,6 +1279,7 @@ theorem lookup_insertBit_ne {z' : Word} {i n w : Nat} {b : Bool}
     have hidx : i + (w - i - 1) = w - 1 := by omega
     rw [hidx]
 
+/-- Reading the insertion coordinate `i` from `insertBit z' i b` returns the inserted bit `b`. -/
 theorem lookup_insertBit_eq {z' : Word} {i n : Nat} {b : Bool}
     (hz' : z'.length = n - 1) (hi : i < n) :
     OracleCircuit.lookup (insertBit z' i b) i = b := by
@@ -1246,6 +1288,7 @@ theorem lookup_insertBit_eq {z' : Word} {i n : Nat} {b : Bool}
   rw [List.append_assoc, List.getElem?_append_right (by rw [htk]), htk, Nat.sub_self]
   rfl
 
+/-- Deleting bit `i` immediately after inserting it at `i < n` recovers the original `(n - 1)`-bit word `z'`. -/
 theorem dropBit_insertBit {z' : Word} {i n : Nat} {b : Bool}
     (hz' : z'.length = n - 1) (hi : i < n) :
     dropBit (insertBit z' i b) i = z' := by
@@ -1257,10 +1300,12 @@ theorem dropBit_insertBit {z' : Word} {i n : Nat} {b : Bool}
     List.drop_append, h1, List.drop_of_length_le (Nat.le_of_eq h1), Nat.sub_self,
     List.drop_zero, List.nil_append, List.take_append_drop]
 
+/-- Dropping an unused input wire via `dropVar` leaves the gate count `size` unchanged. -/
 theorem B2Circuit.dropVar_size (C : B2Circuit) (i : Nat) :
     (C.dropVar i).size = C.size := by
   simp only [B2Circuit.dropVar, B2Circuit.size, List.length_map]
 
+/-- Dropping an unused input variable `i < C.varCount` (`wireUses C i = 0`) preserves `WellFormed` after shifting higher wire indices down by `1`. -/
 theorem B2Circuit.dropVar_wellFormed {C : B2Circuit} (hwf : C.WellFormed)
     {i : Nat} (hi : i < C.varCount) (hun : wireUses C i = 0) :
     (C.dropVar i).WellFormed := by
@@ -1288,6 +1333,7 @@ theorem B2Circuit.dropVar_wellFormed {C : B2Circuit} (hwf : C.WellFormed)
     have hadd : C.varCount - 1 + j + 1 = C.varCount + j := by clear * - hi; omega
     exact ⟨shiftIdx_lt hi_le (hadd.symm ▸ hg.1) hl_ne, shiftIdx_lt hi_le (hadd.symm ▸ hg.2) hr_ne⟩
 
+/-- Evaluating `C.dropVar i` on an `(n - 1)`-bit input `z'` equals evaluating `C` on `insertBit z' i b` for any bit `b`, because wire `i` is unused. -/
 theorem B2Circuit.dropVar_eval {C : B2Circuit} (hwf : C.WellFormed)
     {i : Nat} (hi : i < C.varCount) (hun : wireUses C i = 0) (b : Bool)
     {z' : Word} (hz' : z'.length = C.varCount - 1) :
@@ -1381,6 +1427,7 @@ private theorem dummy_ne_self (i : Nat) : (if i = 0 then 1 else 0) ≠ i := by
   · simp [h0]
   · simp [h0]; exact Ne.symm h0
 
+/-- After `C.restrictVarKeep i b`, input wire `i` has zero remaining references (`wireUses = 0`), enabling `dropVar i`. -/
 theorem wireUses_restrictVarKeep (C : B2Circuit) (i : Nat) (b : Bool) :
     wireUses (C.restrictVarKeep i b) i = 0 := by
   dsimp only [wireUses, B2Circuit.restrictVarKeep]
@@ -1406,6 +1453,7 @@ theorem wireUses_restrictVarKeep (C : B2Circuit) (i : Nat) (b : Bool) :
       · simp only [heq, ↓reduceIte]
       · simp only [heq, ↓reduceIte]
 
+/-- After `C.substVarKeep i j sgn` with `i ≠ j`, input wire `i` has zero remaining references (`wireUses = 0`), enabling `dropVar i`. -/
 theorem wireUses_substVarKeep (C : B2Circuit) {i j : Nat} (hne : i ≠ j) (sgn : Bool) :
     wireUses (C.substVarKeep i j sgn) i = 0 := by
   have h1 : (List.map (fun g : B2Gate =>
@@ -1430,6 +1478,7 @@ theorem wireUses_substVarKeep (C : B2Circuit) {i j : Nat} (hne : i ≠ j) (sgn :
       · simp only [heq, ↓reduceIte, hne.symm]
       · simp only [heq, ↓reduceIte]
 
+/-- Restricting variable `i` to constant `b` never increases gate count (`size`), and collapses `1`-variable circuits to `0` gates. -/
 theorem B2Circuit.restrictVar_size_le (C : B2Circuit) (i : Nat) (b : Bool) :
     (C.restrictVar i b).size ≤ C.size := by
   dsimp only [B2Circuit.restrictVar]
@@ -1438,6 +1487,7 @@ theorem B2Circuit.restrictVar_size_le (C : B2Circuit) (i : Nat) (b : Bool) :
   · dsimp only [B2Circuit.dropVar, B2Circuit.restrictVarKeep, B2Circuit.size]
     simp only [List.length_map, Nat.le_refl]
 
+/-- Variable restriction `C.restrictVar i b` preserves `WellFormed` for every `i < C.varCount`. -/
 theorem B2Circuit.restrictVar_wellFormed {C : B2Circuit} (hwf : C.WellFormed)
     {i : Nat} (hi : i < C.varCount) (b : Bool) :
     (C.restrictVar i b).WellFormed := by
@@ -1450,6 +1500,7 @@ theorem B2Circuit.restrictVar_wellFormed {C : B2Circuit} (hwf : C.WellFormed)
     exact B2Circuit.dropVar_wellFormed (C.restrictVarKeep_wellFormed hwf i b h2) hi
       (wireUses_restrictVarKeep C i b)
 
+/-- Overwriting index `i` with `b` in `insertBit z' i b` is a no-op. -/
 theorem setBit_insertBit_eq {z' : Word} {i n : Nat} {b : Bool}
     (hz' : z'.length = n - 1) (hi : i < n) :
     setBit (insertBit z' i b) i b = insertBit z' i b := by
@@ -1463,6 +1514,7 @@ theorem setBit_insertBit_eq {z' : Word} {i n : Nat} {b : Bool}
       exact (lookup_insertBit_eq hz' hi).symm
     · simp only [hki, ↓reduceIte]
 
+/-- Evaluating `C.restrictVar i b` on an `(n - 1)`-bit input `z'` equals evaluating `C` on `insertBit z' i b`. -/
 theorem B2Circuit.restrictVar_eval {C : B2Circuit} (hwf : C.WellFormed)
     {i : Nat} (hi : i < C.varCount) (b : Bool)
     {z' : Word} (hz' : z'.length = C.varCount - 1) :
@@ -1485,17 +1537,20 @@ theorem B2Circuit.restrictVar_eval {C : B2Circuit} (hwf : C.WellFormed)
 def B2Circuit.substVar (C : B2Circuit) (i j : Nat) (sgn : Bool) : B2Circuit :=
   (C.substVarKeep i j sgn).dropVar i
 
+/-- Affine variable substitution `C.substVar i j sgn` preserves the gate count `size`. -/
 theorem B2Circuit.substVar_size (C : B2Circuit) (i j : Nat) (sgn : Bool) :
     (C.substVar i j sgn).size = C.size := by
   simp only [B2Circuit.substVar, B2Circuit.dropVar, B2Circuit.substVarKeep, B2Circuit.size,
     List.length_map]
 
+/-- Affine variable substitution `C.substVar i j sgn` (`i ≠ j`, both `< C.varCount`) preserves `WellFormed`. -/
 theorem B2Circuit.substVar_wellFormed {C : B2Circuit} (hwf : C.WellFormed)
     {i j : Nat} (hi : i < C.varCount) (hj : j < C.varCount) (hne : i ≠ j) (sgn : Bool) :
     (C.substVar i j sgn).WellFormed :=
   B2Circuit.dropVar_wellFormed (C.substVarKeep_wellFormed hwf hj sgn) hi
     (wireUses_substVarKeep C hne sgn)
 
+/-- Evaluating `C.substVar i j sgn` on an `(n - 1)`-bit input `z'` agrees with evaluating `C` after setting coordinate `i` to `z[j] ⊕ sgn`. -/
 theorem B2Circuit.substVar_eval {C : B2Circuit} (hwf : C.WellFormed)
     {i j : Nat} (hi : i < C.varCount) (hj : j < C.varCount) (hne : i ≠ j) (sgn : Bool)
     {z' : Word} (hz' : z'.length = C.varCount - 1) :
@@ -1528,6 +1583,7 @@ def allB2GatesBound (bound : Nat) : List B2Gate :=
       (List.range bound).map fun r =>
         ⟨op, l, r⟩
 
+/-- There are `16 * bound * bound` triples `(op, lhs, rhs)` with `op ∈ B_2` and `lhs, rhs < bound`. -/
 theorem allB2GatesBound_length (bound : Nat) :
     (allB2GatesBound bound).length = 16 * bound * bound := by
   dsimp only [allB2GatesBound]
@@ -1536,6 +1592,7 @@ theorem allB2GatesBound_length (bound : Nat) :
     rw [List.length_range])]
   rw [allB2Ops_length, Nat.mul_assoc]
 
+/-- Every `B2Gate` whose wire indices are below `bound` belongs to `allB2GatesBound bound`. -/
 theorem mem_allB2GatesBound {g : B2Gate} {bound : Nat}
     (hl : g.lhs < bound) (hr : g.rhs < bound) :
     g ∈ allB2GatesBound bound := by
@@ -1551,6 +1608,7 @@ def allB2GateLists (bound : Nat) : Nat → List (List B2Gate)
   | G + 1 => (allB2GatesBound bound).flatMap fun g =>
       (allB2GateLists bound G).map (g :: ·)
 
+/-- The exhaustive list of length-`G` gate sequences over wires `< bound` has cardinality `(16 * bound * bound) ^ G`. -/
 theorem allB2GateLists_length (bound G : Nat) :
     (allB2GateLists bound G).length = (16 * bound * bound) ^ G := by
   induction G with
@@ -1561,6 +1619,7 @@ theorem allB2GateLists_length (bound G : Nat) :
         rw [List.length_map, ih])]
       rw [allB2GatesBound_length, Nat.pow_succ']
 
+/-- Every gate list of length `G` whose inputs all lie below `bound` appears in `allB2GateLists bound G`. -/
 theorem mem_allB2GateLists {bound G : Nat} {gs : List B2Gate}
     (hlen : gs.length = G) (hbd : ∀ g ∈ gs, g.lhs < bound ∧ g.rhs < bound) :
     gs ∈ allB2GateLists bound G := by
@@ -1586,12 +1645,14 @@ def allB2OutsBound (bound : Nat) : List B2Out :=
   [.const false, .const true] ++
   (List.range bound).flatMap fun idx => [.wire idx false, .wire idx true]
 
+/-- There are `2 + 2 * bound` valid output specifications (`2` constants plus `2` polarities per wire `< bound`). -/
 theorem allB2OutsBound_length (bound : Nat) :
     (allB2OutsBound bound).length = 2 + 2 * bound := by
   dsimp only [allB2OutsBound]
   rw [List.length_append, length_flatMap_const _ _ 2 (fun _ _ => rfl), List.length_range]
   rw [Nat.mul_comm]; rfl
 
+/-- Every `B2Out` valid under `bound` appears in `allB2OutsBound bound`. -/
 theorem mem_allB2OutsBound {o : B2Out} {bound : Nat} (ho : o.valid bound = true) :
     o ∈ allB2OutsBound bound := by
   dsimp only [allB2OutsBound]
@@ -1613,6 +1674,7 @@ def allFixedLenB2Circuits (n G : Nat) : List B2Circuit :=
     (allB2GateLists (n + G) G).map fun gs =>
       ⟨n, gs, o⟩
 
+/-- Exact count of the fixed-size circuit enumeration `allFixedLenB2Circuits n G`. -/
 theorem allFixedLenB2Circuits_length (n G : Nat) :
     (allFixedLenB2Circuits n G).length = (2 + 2 * (n + G)) * (16 * (n + G) * (n + G)) ^ G := by
   dsimp only [allFixedLenB2Circuits]
@@ -1625,6 +1687,7 @@ while preserving evaluation on every `z : Word`. -/
 def B2Circuit.padGates (C : B2Circuit) (G : Nat) : B2Circuit :=
   ⟨C.varCount, C.gates ++ List.replicate (G - C.gates.length) ⟨.constOp false, 0, 0⟩, C.out⟩
 
+/-- Padding a well-formed circuit with trailing dummy constant gates to size `G` preserves its evaluation on every input word. -/
 theorem B2Circuit.padGates_eval {C : B2Circuit} (hwf : C.WellFormed) (G : Nat) (z : Word) :
     (C.padGates G).eval z = C.eval z := by
   dsimp only [B2Circuit.eval, B2Circuit.padGates]
@@ -1640,6 +1703,7 @@ theorem B2Circuit.padGates_eval {C : B2Circuit} (hwf : C.WellFormed) (G : Nat) (
       dsimp only [B2Out.eval]
       rw [evalB2Gates_prefix _ _ (hlen ▸ hco)]
 
+/-- For `1 ≤ n`, padding any well-formed `n`-input circuit of size `≤ G` to length `G` places it inside `allFixedLenB2Circuits n G`. -/
 theorem B2Circuit.padGates_mem_all {C : B2Circuit} (hwf : C.WellFormed)
     {n G : Nat} (hn : 1 ≤ n) (hvc : C.varCount = n) (hsz : C.gates.length ≤ G) :
     C.padGates G ∈ allFixedLenB2Circuits n G := by
@@ -1677,6 +1741,7 @@ theorem B2Circuit.padGates_mem_all {C : B2Circuit} (hwf : C.WellFormed)
 def coveredB2Tables (n G : Nat) : List Word :=
   (allFixedLenB2Circuits n G).map fun C => (wordsOfLen n).map C.eval
 
+/-- The list `coveredB2Tables n G` has one truth table per circuit in `allFixedLenB2Circuits n G`. -/
 theorem coveredB2Tables_length (n G : Nat) :
     (coveredB2Tables n G).length = (2 + 2 * (n + G)) * (16 * (n + G) * (n + G)) ^ G := by
   dsimp only [coveredB2Tables]
@@ -1722,42 +1787,45 @@ private theorem b2Circuits_count_le_half_pos {n G : Nat} (hn : 2 ≤ n) (hG_pos 
   have hmul_le : 8 * n * G ≤ 2 ^ n :=
     Nat.le_trans (Nat.mul_le_mul_left _ hG) (Nat.mul_div_le (2 ^ n) (8 * n))
   have h8n_le : 8 * n ≤ 2 ^ n :=
-    Nat.le_trans (by simpa only [Nat.mul_one] using Nat.mul_le_mul_left (8 * n) hG_pos) hmul_le
+    Nat.le_trans (Nat.le_mul_of_pos_right (8 * n) hG_pos) hmul_le
   have hn6 : 6 ≤ n := by
     by_cases h6 : 6 ≤ n
     · exact h6
     · exfalso
-      have hcases : n = 2 ∨ n = 3 ∨ n = 4 ∨ n = 5 := by omega
+      have hcases : n = 2 ∨ n = 3 ∨ n = 4 ∨ n = 5 := by clear * - hn h6; omega
       rcases hcases with rfl | rfl | rfl | rfl <;> exact absurd h8n_le (by decide)
   have hn_pow : n ≤ 2 ^ (n - 2) := le_pow_sub_two_of_six_le n hn6
   have h4G : 4 * G ≤ 4 * 2 ^ (n - 2) :=
-    Nat.le_trans (Nat.mul_le_mul_right G (by omega))
-      (Nat.le_trans hmul_le (by rw [show n = n - 2 + 2 by omega, Nat.pow_add, Nat.mul_comm]; exact Nat.le_refl _))
-  have hG_pow : G ≤ 2 ^ (n - 2) := Nat.le_of_mul_le_mul_left h4G (by decide)
+    Nat.le_trans (Nat.mul_le_mul_right G (by clear * - hn6; omega))
+      (Nat.le_trans hmul_le (by rw [show n = n - 2 + 2 by clear * - hn6; omega, Nat.pow_add, Nat.mul_comm]; exact Nat.le_refl _))
+  have hG_pow : G ≤ 2 ^ (n - 2) := Nat.le_of_mul_le_mul_left h4G (Nat.succ_pos 3)
   have hnG_pow : n + G ≤ 2 ^ (n - 1) := by
-    rw [show n - 1 = (n - 2) + 1 by omega, Nat.pow_succ, Nat.mul_two]; omega
+    rw [show n - 1 = (n - 2) + 1 by clear * - hn6; omega, Nat.pow_succ, Nat.mul_two]
+    clear * - hn_pow hG_pow; omega
   have hhead : 2 + 2 * (n + G) ≤ 2 ^ (n + 1) := by
-    have hp1 : 2 ^ n = 2 ^ (n - 1) * 2 := by conv_lhs => rw [show n = (n - 1) + 1 by omega, Nat.pow_succ]
-    rw [Nat.pow_succ, hp1]; omega
+    have hp1 : 2 ^ n = 2 ^ (n - 1) * 2 := by conv_lhs => rw [show n = (n - 1) + 1 by clear * - hn; omega, Nat.pow_succ]
+    have hpos := @Nat.one_le_two_pow (n - 1)
+    rw [Nat.pow_succ, hp1]; clear * - hnG_pow hpos; omega
   have hbase : 16 * (n + G) * (n + G) ≤ 2 ^ (2 * n + 2) := by
     rw [Nat.mul_assoc]
     refine Nat.le_trans (Nat.mul_le_mul_left 16 (Nat.mul_le_mul hnG_pow hnG_pow)) ?_
-    rw [← Nat.pow_add, show (n - 1) + (n - 1) = 2 * n - 2 by omega,
-      show (16 : Nat) = 2 ^ 4 from rfl, ← Nat.pow_add, show 4 + (2 * n - 2) = 2 * n + 2 by omega]
+    rw [← Nat.pow_add, show (n - 1) + (n - 1) = 2 * n - 2 by clear * - hn; omega,
+      show (16 : Nat) = 2 ^ 4 from rfl, ← Nat.pow_add, show 4 + (2 * n - 2) = 2 * n + 2 by clear * - hn; omega]
   have hprod : (2 + 2 * (n + G)) * (16 * (n + G) * (n + G)) ^ G ≤ 2 ^ (n + 1 + (2 * n + 2) * G) := by
     rw [Nat.pow_add]
     exact Nat.mul_le_mul hhead (Nat.le_trans (Nat.pow_le_pow_left hbase G) (Nat.le_of_eq (Nat.pow_mul 2 _ G).symm))
   have hexp : n + 1 + (2 * n + 2) * G ≤ 2 ^ n - 1 := by
-    have h2n2 : (2 * n + 2) * G ≤ 3 * n * G := Nat.mul_le_mul_right G (by omega)
-    have hn1 : n + 1 ≤ 2 * n * G := Nat.le_trans (show n + 1 ≤ 2 * n by omega) (by simpa only [Nat.mul_one] using Nat.mul_le_mul_left (2 * n) hG_pos)
-    have hng : 1 ≤ n * G := Nat.mul_pos (by omega) hG_pos
+    have h2n2 : (2 * n + 2) * G ≤ 3 * n * G := Nat.mul_le_mul_right G (by clear * - hn; omega)
+    have hn1 : n + 1 ≤ 2 * n * G := Nat.le_trans (by clear * - hn; omega) (Nat.le_mul_of_pos_right (2 * n) hG_pos)
+    have hng : 1 ≤ n * G := Nat.mul_pos (Nat.lt_of_lt_of_le Nat.zero_lt_two hn) hG_pos
     calc n + 1 + (2 * n + 2) * G ≤ 2 * n * G + 3 * n * G := Nat.add_le_add hn1 h2n2
       _ = 5 * (n * G) := by rw [Nat.mul_assoc 2, Nat.mul_assoc 3, ← Nat.add_mul]
-      _ ≤ 8 * (n * G) - 1 := by omega
+      _ ≤ 8 * (n * G) - 1 := by clear * - hng; omega
       _ = 8 * n * G - 1 := by rw [Nat.mul_assoc 8 n G]
       _ ≤ 2 ^ n - 1 := Nat.sub_le_sub_right hmul_le 1
   exact Nat.le_trans hprod (Nat.pow_le_pow_right (Nat.succ_pos 1) hexp)
 
+/-- Shannon counting inequality: for `n ≥ 2` and `G ≤ 2^n / (8n)`, fewer than `2^(2^n)` truth tables are realized by `n`-input `B_2` circuits of size `≤ G`. -/
 theorem coveredB2Tables_length_lt {n G : Nat} (hn : 2 ≤ n) (hG : G ≤ 2 ^ n / (8 * n)) :
     (coveredB2Tables n G).length < 2 ^ (2 ^ n) := by
   rw [coveredB2Tables_length]
@@ -1772,6 +1840,7 @@ def firstHardB2Table (n G : Nat) : Word :=
   ((wordsOfLen (2 ^ n)).find? (fun tbl => !(coveredB2Tables n G).contains tbl)).getD
     (List.replicate (2 ^ n) false)
 
+/-- Because `coveredB2Tables n G` covers strictly fewer than `2^(2^n)` tables, linear search over `wordsOfLen (2^n)` always finds an uncovered truth table. -/
 theorem firstHardB2Table_find?_eq_some {n G : Nat} (hn : 2 ≤ n) (hG : G ≤ 2 ^ n / (8 * n)) :
     ∃ tbl, (wordsOfLen (2 ^ n)).find? (fun t => !(coveredB2Tables n G).contains t) = some tbl := by
   have hlt : (coveredB2Tables n G).length < (wordsOfLen (2 ^ n)).length := by
@@ -1786,6 +1855,7 @@ theorem firstHardB2Table_find?_eq_some {n G : Nat} (hn : 2 ≤ n) (hG : G ≤ 2 
       exact absurd rfl hnone
   | some t => exact ⟨t, rfl⟩
 
+/-- Correctness of `firstHardB2Table n G`: for `n ≥ 2` and `G ≤ 2^n / (8n)`, it returns a word of length `2^n` not in `coveredB2Tables n G`. -/
 theorem firstHardB2Table_spec {n G : Nat} (hn : 2 ≤ n) (hG : G ≤ 2 ^ n / (8 * n)) :
     (firstHardB2Table n G).length = 2 ^ n ∧
     firstHardB2Table n G ∉ coveredB2Tables n G := by
@@ -2039,6 +2109,7 @@ private theorem liftBMProgram_halt {p : BinaryMachine.Program} {c : BinaryMachin
       rw [liftBMProgram_lookup, hl]
       simp only [h0, show (0 : Nat) ≤ 5 by omega, ↓reduceIte, hh]
 
+/-- Lifting a `BinaryMachine.Program` into an `OracleTapeMachine.Program` preserves halting outputs for any oracle `A` within the same step budget `fuel`. -/
 theorem liftBMProgram_eval (p : BinaryMachine.Program) (A : Word → Bool) (x : Word) (fuel : Nat)
     {b : Bool} (hb : BinaryMachine.evaluate p x fuel = some b) :
     OracleTapeMachine.evaluate (liftBMProgram p) A x fuel = some b := by
@@ -2104,6 +2175,69 @@ private theorem readQuery_eq_of_map_some (ys : Word) :
   | cons y ys ih =>
       simp only [List.map_cons, List.cons_append, OracleTapeMachine.readQuery, ih]
 
+section PcpHelpers
+private theorem pcp_step_pre (b : Bool) (O : Word → Bool) (x : Word) :
+    OracleTapeMachine.run (prependAndCopyQueryProg b) O 2 (OracleTapeMachine.initial x) =
+      (2, (BinaryMachine.initial x).2, ([some b], none, [])) := by
+  dsimp only [OracleTapeMachine.initial, BinaryMachine.initial, OracleTapeMachine.blank]
+  cases b <;> cases (x.map some).head?.getD none with | none => rfl | some w0 => cases w0 <;> rfl
+private theorem pcp_step_copy3 (b a : Bool) (O : Word → Bool)
+    (wl ql : List BinaryMachine.Symbol) (xs : Word) :
+    OracleTapeMachine.run (prependAndCopyQueryProg b) O 3
+      (2, (wl, some a, xs.map some), (ql, none, [])) =
+      (2, (some a :: wl, (xs.map some).head?.getD none, (xs.map some).tail), (some a :: ql, none, [])) := by
+  cases b <;> cases a <;> rfl
+private theorem pcp_step_rew_nil (b c : Bool) (O : Word → Bool)
+    (suf wl wr : List BinaryMachine.Symbol) :
+    OracleTapeMachine.run (prependAndCopyQueryProg b) O 1 (5, (wl, none, wr), ([], some c, suf)) =
+      (5, (wl, none, wr), ([], none, [some c] ++ suf)) := by
+  cases b <;> cases c <;> rfl
+private theorem pcp_step_rew_cons (b a c : Bool) (O : Word → Bool)
+    (rev suf wl wr : List BinaryMachine.Symbol) :
+    OracleTapeMachine.run (prependAndCopyQueryProg b) O 1 (5, (wl, none, wr), (some a :: rev, some c, suf)) =
+      (5, (wl, none, wr), (rev, some a, some c :: suf)) := by
+  cases b <;> cases c <;> rfl
+private theorem pcp_step_2to5_nil (b : Bool) (O : Word → Bool) (wl wr : List BinaryMachine.Symbol) :
+    OracleTapeMachine.run (prependAndCopyQueryProg b) O 1 (2, (wl, none, wr), ([some b], none, [])) =
+      (5, (wl, none, wr), ([], some b, [none])) := by
+  cases b <;> rfl
+private theorem pcp_step_2to5_cons (b a : Bool) (O : Word → Bool)
+    (wl wr tail : List BinaryMachine.Symbol) :
+    OracleTapeMachine.run (prependAndCopyQueryProg b) O 1 (2, (wl, none, wr), (some a :: tail, none, [])) =
+      (5, (wl, none, wr), (tail, some a, [none])) := by
+  cases b <;> cases a <;> rfl
+private theorem pcp_step_5to6 (b : Bool) (O : Word → Bool) (wl wr : List BinaryMachine.Symbol) (x : Word) :
+    OracleTapeMachine.run (prependAndCopyQueryProg b) O 1 (5, (wl, none, wr), ([], none, (b :: x).map some ++ [none])) =
+      (6, (wl, none, wr), ([none], some b, x.map some ++ [none])) := by
+  cases b <;> rfl
+private theorem pcp_step_6to9 (b : Bool) (O : Word → Bool) (wl wr : List BinaryMachine.Symbol) (x : Word) :
+    OracleTapeMachine.run (prependAndCopyQueryProg b) O 2 (6, (wl, none, wr), ([none], some b, x.map some ++ [none])) =
+      (9, (wl, some (O (b :: x)), wr), ([none], some b, x.map some ++ [none])) := by
+  have hm6 : OracleTapeMachine.run (prependAndCopyQueryProg b) O 1
+      (6, (wl, none, wr), ([none], some b, x.map some ++ [none])) =
+      (if O (b :: x) then 8 else 7, (wl, none, wr), ([none], some b, x.map some ++ [none])) := by
+    dsimp only [OracleTapeMachine.run]
+    have hq : OracleTapeMachine.queryWord ([none], some b, x.map some ++ [none]) = b :: x :=
+      readQuery_eq_of_map_some (b :: x)
+    have hm : OracleTapeMachine.machine (prependAndCopyQueryProg b)
+        (6, (wl, none, wr), ([none], some b, x.map some ++ [none])) =
+        .query (OracleTapeMachine.queryWord ([none], some b, x.map some ++ [none]))
+          (fun ans => (if ans then 8 else 7, (wl, none, wr), ([none], some b, x.map some ++ [none]))) := by
+      cases b <;> rfl
+    rw [hm, hq]
+  have h89 : OracleTapeMachine.run (prependAndCopyQueryProg b) O 1
+      (if O (b :: x) then 8 else 7, (wl, none, wr), ([none], some b, x.map some ++ [none])) =
+      (9, (wl, some (O (b :: x)), wr), ([none], some b, x.map some ++ [none])) := by
+    cases O (b :: x) <;> cases b <;> rfl
+  rw [show (2 : Nat) = 1 + 1 from rfl, otm_run_add_clean, hm6, h89]
+private theorem pcp_halt9 (b ans : Bool) (wt1 wt3 xs : List BinaryMachine.Symbol) :
+    OracleTapeMachine.machine (prependAndCopyQueryProg b)
+      (9, (wt1, some ans, wt3), ([none], some b, xs)) = .halt (some ans) := by
+  cases ans <;> cases b <;> rfl
+end PcpHelpers
+
+attribute [local irreducible] prependAndCopyQueryProg
+
 private theorem prependAndCopyQueryProg_eval (b : Bool) (O : Word → Bool) (x : Word)
     (fuel : Nat) (hfuel : 4 * x.length + 7 ≤ fuel) :
     OracleTapeMachine.evaluate (prependAndCopyQueryProg b) O x fuel = some (O (b :: x)) := by
@@ -2119,57 +2253,33 @@ private theorem prependAndCopyQueryProg_eval (b : Bool) (O : Word → Bool) (x :
         exact ⟨0, Nat.zero_le _, rfl⟩
     | cons a xs ih =>
         intro wl ql
-        have hstep3 :
-            OracleTapeMachine.run (prependAndCopyQueryProg b) O 3
-              (2, (wl, some a, xs.map some), (ql, none, [])) =
-              (2, (some a :: wl, (xs.map some).head?.getD none, (xs.map some).tail),
-                (some a :: ql, none, [])) := by
-          cases b <;> cases a <;> rfl
         rcases ih (some a :: wl) (some a :: ql) with ⟨t', ht', ih_run⟩
-        refine ⟨3 + t', by simp only [List.length_cons]; omega, ?_⟩
+        refine ⟨3 + t', by simp only [List.length_cons]; clear * - ht'; omega, ?_⟩
         change OracleTapeMachine.run (prependAndCopyQueryProg b) O (3 + t')
           (2, (wl, some a, xs.map some), (ql, none, [])) = _
-        rw [otm_run_add_clean, hstep3, ih_run]
+        rw [otm_run_add_clean, pcp_step_copy3, ih_run]
         simp only [List.reverse_cons, List.map_append, List.map_singleton, List.append_assoc,
           List.singleton_append]
-  have hrew : ∀ (rev : Word) (c : Bool) (suf : List BinaryMachine.Symbol)
-      (wt : BinaryMachine.TapeData),
+  have hrew : ∀ (rev : Word) (c : Bool) (suf wl wr : List BinaryMachine.Symbol),
       OracleTapeMachine.run (prependAndCopyQueryProg b) O (rev.length + 1)
-        (5, wt, (rev.map some, some c, suf)) =
-        (5, wt, ([], none, (rev.reverse.map some) ++ [some c] ++ suf)) := by
+        (5, (wl, none, wr), (rev.map some, some c, suf)) =
+        (5, (wl, none, wr), ([], none, (rev.reverse.map some) ++ [some c] ++ suf)) := by
     intro rev
     induction rev with
-    | nil =>
-        intro c suf wt
-        rcases wt with ⟨wl, _ | (_ | _), wr⟩ <;>
-          cases b <;> cases c <;> rfl
+    | nil => exact fun c suf wl wr => pcp_step_rew_nil b c O suf wl wr
     | cons a rev ih =>
-        intro c suf wt
-        have hstep1 :
-            OracleTapeMachine.run (prependAndCopyQueryProg b) O 1
-              (5, wt, (some a :: rev.map some, some c, suf)) =
-              (5, wt, (rev.map some, some a, some c :: suf)) := by
-          rcases wt with ⟨wl, _ | (_ | _), wr⟩ <;>
-            cases b <;> cases c <;> rfl
-        rw [List.length_cons, show rev.length + 1 + 1 = 1 + (rev.length + 1) by omega,
-          otm_run_add_clean]
+        intro c suf wl wr
+        rw [List.length_cons, Nat.add_comm (rev.length + 1) 1, otm_run_add_clean]
         simp only [List.map_cons]
-        rw [hstep1, ih a (some c :: suf) wt]
+        rw [pcp_step_rew_cons, ih a (some c :: suf) wl wr]
         simp only [List.reverse_cons, List.map_append, List.map_singleton, List.append_assoc,
           List.singleton_append]
         rfl
-  have hpre : OracleTapeMachine.run (prependAndCopyQueryProg b) O 2 (OracleTapeMachine.initial x) =
-      (2, (BinaryMachine.initial x).2, ([some b], none, [])) := by
-    dsimp only [OracleTapeMachine.initial, BinaryMachine.initial, OracleTapeMachine.blank]
-    cases b <;>
-      cases (x.map some).head?.getD none with
-      | none => rfl
-      | some w0 => cases w0 <;> rfl
   rcases hcopy x [] [some b] with ⟨t_c, ht_c, hrun_c⟩
   have hrun_to_2 : OracleTapeMachine.run (prependAndCopyQueryProg b) O (2 + t_c)
       (OracleTapeMachine.initial x) =
       (2, (x.reverse.map some, none, []), (x.reverse.map some ++ [some b], none, [])) := by
-    rw [otm_run_add_clean, hpre]
+    rw [otm_run_add_clean, pcp_step_pre]
     dsimp only [BinaryMachine.initial]
     rw [List.append_nil] at hrun_c
     exact hrun_c
@@ -2182,70 +2292,40 @@ private theorem prependAndCopyQueryProg_eval (b : Bool) (O : Word → Bool) (x :
     | nil =>
         have hxnil : x = [] := List.reverse_eq_nil_iff.mp hrev
         subst hxnil
-        have hstep1 : OracleTapeMachine.run (prependAndCopyQueryProg b) O 1
-            (2, wt', ([some b], none, [])) =
-            (5, wt', ([], some b, [none])) := by
-          dsimp only [wt']; cases b <;> rfl
-        refine ⟨1 + 1, by simp, ?_⟩
-        have hrew0 := hrew [] b [none] wt'
+        refine ⟨1 + 1, Nat.le_refl 2, ?_⟩
+        have hrew0 := hrew [] b [none] ([].reverse.map some) []
         simp only [List.length_nil, Nat.zero_add, List.reverse_nil, List.map_nil, List.nil_append,
           List.singleton_append] at hrew0
-        simp only [List.map_nil, List.nil_append]
-        rw [otm_run_add_clean, hstep1, hrew0]
+        dsimp only [wt']; simp only [List.reverse_nil, List.map_nil, List.nil_append]
+        rw [otm_run_add_clean, pcp_step_2to5_nil, hrew0]
         rfl
     | cons a rest =>
-        have hlen_x : x.length = rest.length + 1 := by
-          rw [← List.length_reverse, hrev, List.length_cons]
-        have hrev_x : rest.reverse ++ [a] = x := by
-          have : x.reverse.reverse = x := List.reverse_reverse x
-          rw [hrev, List.reverse_cons] at this
-          exact this
-        have hstep1 : OracleTapeMachine.run (prependAndCopyQueryProg b) O 1
-            (2, wt', (some a :: (rest ++ [b]).map some, none, [])) =
-            (5, wt', ((rest ++ [b]).map some, some a, [none])) := by
-          dsimp only [wt']; cases b <;> cases a <;> rfl
-        refine ⟨1 + ((rest ++ [b]).length + 1), by simp only [List.length_append, List.length_singleton]; omega, ?_⟩
+        have hlen_x : x.length = rest.length + 1 := by rw [← List.length_reverse, hrev, List.length_cons]
+        have hrev_x : rest.reverse ++ [a] = x := by have h := List.reverse_reverse x; rw [hrev, List.reverse_cons] at h; exact h
+        refine ⟨1 + ((rest ++ [b]).length + 1), by simp only [List.length_append, List.length_singleton]; clear * - hlen_x; omega, ?_⟩
         have hmap_rev : List.map some (a :: rest) ++ [some b] =
             some a :: (rest ++ [b]).map some := by
           simp only [List.map_cons, List.map_append, List.map_nil, List.cons_append]
-        rw [hmap_rev, otm_run_add_clean, hstep1, hrew (rest ++ [b]) a [none] wt', ← hrev_x]
+        rw [hmap_rev, otm_run_add_clean, pcp_step_2to5_cons, hrew (rest ++ [b]) a [none] (x.reverse.map some) []]
         simp only [List.reverse_append, List.reverse_singleton, List.nil_append,
-          List.map_cons, List.map_append, List.map_nil, List.append_assoc, List.cons_append]
+          List.map_cons, List.append_assoc, List.cons_append]
+        dsimp only [wt']; rw [← hrev_x]
+        simp only [List.map_append, List.map_cons, List.map_nil, List.nil_append, List.append_assoc, List.cons_append]
   rcases hrun_rew with ⟨t_r, ht_r, hrun_r⟩
   have h5to6 : OracleTapeMachine.run (prependAndCopyQueryProg b) O 1
       (5, wt', ([], none, (b :: x).map some ++ [none])) =
-      (6, wt', ([none], some b, x.map some ++ [none])) := by
-    dsimp only [wt']; cases b <;> rfl
-  have hqword : OracleTapeMachine.queryWord ([none], some b, x.map some ++ [none]) = b :: x := by
-    dsimp only [OracleTapeMachine.queryWord]
-    change OracleTapeMachine.readQuery ((b :: x).map some ++ [none]) = b :: x
-    exact readQuery_eq_of_map_some (b :: x)
+      (6, wt', ([none], some b, x.map some ++ [none])) :=
+    pcp_step_5to6 b O (x.reverse.map some) [] x
   have hfin : OracleTapeMachine.run (prependAndCopyQueryProg b) O 2
       (6, wt', ([none], some b, x.map some ++ [none])) =
-      (9, (wt'.1, some (O (b :: x)), wt'.2.2), ([none], some b, x.map some ++ [none])) := by
-    have hm6 : OracleTapeMachine.machine (prependAndCopyQueryProg b)
-        (6, wt', ([none], some b, x.map some ++ [none])) =
-        .query (b :: x) (fun ans =>
-          (if ans then 8 else 7, wt', ([none], some b, x.map some ++ [none]))) := by
-      have hm_raw : OracleTapeMachine.machine (prependAndCopyQueryProg b)
-          (6, wt', ([none], some b, x.map some ++ [none])) =
-          .query (OracleTapeMachine.queryWord ([none], some b, x.map some ++ [none]))
-            (fun ans => (if ans then 8 else 7, wt', ([none], some b, x.map some ++ [none]))) := by
-        dsimp only [wt']; cases b <;> rfl
-      rw [hm_raw, hqword]
-    change OracleTapeMachine.run (prependAndCopyQueryProg b) O (1 + 1) _ = _
-    dsimp only [OracleTapeMachine.run]
-    rw [hm6]
-    dsimp only [wt']
-    cases O (b :: x) <;> cases b <;> rfl
+      (9, (wt'.1, some (O (b :: x)), wt'.2.2), ([none], some b, x.map some ++ [none])) :=
+    pcp_step_6to9 b O (x.reverse.map some) [] x
   let t_tot := (2 + t_c) + t_r + 1 + 2
-  have ht_le : t_tot ≤ fuel := by omega
+  have ht_le : t_tot ≤ fuel := by clear * - hfuel ht_c ht_r; omega
   let cfg_end : OracleTapeMachine.Config :=
     (9, (wt'.1, some (O (b :: x)), wt'.2.2), ([none], some b, x.map some ++ [none]))
   have hhalt9 : OracleTapeMachine.machine (prependAndCopyQueryProg b) cfg_end =
-      .halt (some (O (b :: x))) := by
-    dsimp only [cfg_end, wt']
-    cases O (b :: x) <;> cases b <;> rfl
+      .halt (some (O (b :: x))) := pcp_halt9 b (O (b :: x)) wt'.1 wt'.2.2 _
   have hrun_tot : OracleTapeMachine.run (prependAndCopyQueryProg b) O t_tot
       (OracleTapeMachine.initial x) = cfg_end := by
     dsimp only [t_tot]
@@ -2355,6 +2435,7 @@ def kannanNearMaxQuery (x : Word) : Word :=
     (SanthanamMA1LowerBound.kannanQBF m S x).1
     (SanthanamMA1LowerBound.kannanQBF m S x).2
 
+/-- Explicit exponential length upper bound `≤ 12 * 10^17 * 2^(10 * |x|)` on the near-maximum `tvQBF` query `kannanNearMaxQuery x`. -/
 theorem kannanNearMaxQuery_length_le (x : Word) :
     (kannanNearMaxQuery x).length ≤ 12 * 10 ^ 17 * 2 ^ (10 * x.length) := by
   dsimp only [kannanNearMaxQuery]
@@ -2366,6 +2447,7 @@ theorem kannanNearMaxQuery_length_le (x : Word) :
   rw [heq, ← Nat.pow_mul, Nat.mul_comm x.length 10] at hpoly
   exact hpoly
 
+/-- Exact reduction identity: evaluating `tvQBF` on `kannanNearMaxQuery x` computes `ConstructiveKarpLipton.diagonalHardLang x`. -/
 theorem tvQBF_kannanNearMaxQuery_eq (x : Word) :
     SanthanamMA1LowerBound.tvQBF (kannanNearMaxQuery x) =
       ConstructiveKarpLipton.diagonalHardLang x := by
@@ -2616,15 +2698,18 @@ def natToWord : Nat → Nat → Word
   | 0, _ => []
   | m + 1, k => decide (k % 2 = 1) :: natToWord m (k / 2)
 
+/-- Little-endian decoding of a binary `Word` into a natural number (`LSB` first). -/
 def wordToNat : Word → Nat
   | [] => 0
   | b :: bs => (if b then 1 else 0) + 2 * wordToNat bs
 
+/-- `natToWord m k` always produces a word of exact bit-length `m`. -/
 theorem natToWord_length (m k : Nat) : (natToWord m k).length = m := by
   induction m generalizing k with
   | zero => rfl
   | succ m ih => simp only [natToWord, List.length_cons, ih]
 
+/-- Round-trip inverse: `wordToNat (natToWord m k) = k` whenever `k < 2 ^ m` (so no high bits are truncated). -/
 theorem wordToNat_natToWord {m k : Nat} (hk : k < 2 ^ m) :
     wordToNat (natToWord m k) = k := by
   induction m generalizing k with
@@ -2648,6 +2733,7 @@ def b2TruthTableGen (n G : Nat) (s : Word) : Word :=
   | none => List.replicate (2 ^ n) false
   | some C => (ConstructiveKarpLipton.wordsOfLen n).map C.eval
 
+/-- `b2TruthTableGen n G` always outputs a truth table of length `2^n`, satisfying `AvoidGenerator` for any seed length `m`. -/
 theorem b2TruthTableGen_isGenerator (n G : Nat) (m : Nat) :
     AvoidGenerator (b2TruthTableGen n G) m (2 ^ n) := by
   intro s _
@@ -2672,6 +2758,7 @@ private theorem two_add_two_mul_le_half_pow_pow (n : Nat) (hn : 2 ≤ n) :
         rw [Nat.pow_succ]; omega
       omega
 
+/-- For `n ≥ 2` and `G ≤ 2^n / (8n)`, the total count of size-`G` `B_2` circuits is at most `2^(2^n - 1)`, ensuring `2^n - 1`-bit seeds index every circuit. -/
 theorem b2Circuits_length_le_half {n G : Nat} (hn : 2 ≤ n) (hG : G ≤ 2 ^ n / (8 * n)) :
     (allFixedLenB2Circuits n G).length ≤ 2 ^ (2 ^ n - 1) := by
   rw [allFixedLenB2Circuits_length]
@@ -2689,6 +2776,7 @@ def oracleTruthTableGen (n _S : Nat) (x : Word) : Word :=
       | none => List.replicate (2 ^ n) false
       | some C => (ConstructiveKarpLipton.wordsOfLen n).map (ConstructiveKarpLipton.evalPure C)
 
+/-- `oracleTruthTableGen n S` always outputs a truth table of length `2^n`, satisfying `AvoidGenerator` for any seed length `m`. -/
 theorem oracleTruthTableGen_isGenerator (n S : Nat) (m : Nat) :
     AvoidGenerator (oracleTruthTableGen n S) m (2 ^ n) := by
   intro x _
@@ -2730,6 +2818,7 @@ theorem korten_avoid_to_near_max_b2 {n G : Nat} {y : Word} (hn : 2 ≤ n) (hG : 
       _ = y := ConstructiveKarpLipton.map_evalTable_eq_of_length hy_len
   exact havoid s hs_len hgen
 
+/-- Korten's Range-Avoidance-to-hardness reduction for `OracleCircuit`: any `2^n`-bit string `y` outside the range of `oracleTruthTableGen n S` on `(S + 1)`-bit seeds has no `OracleCircuit` of bit-encoding length `≤ S`. -/
 theorem korten_avoid_to_near_max {n S : Nat} {y : Word}
     (hy_len : y.length = 2 ^ n)
     (havoid : ∀ x : Word, x.length = S + 1 → oracleTruthTableGen n S x ≠ y) :
@@ -2811,6 +2900,7 @@ def checkSlice (C : OracleCircuit.Circuit) (L : Word → Bool) (n : Nat) : Bool 
   C.WellFormed && (C.varCount == n) &&
     (ConstructiveKarpLipton.wordsOfLen n).all (fun z => ConstructiveKarpLipton.evalPure C z == L z)
 
+/-- The computable Boolean predicate `checkSlice C L n` holds if and only if `ComputesSlice C L n`. -/
 theorem checkSlice_iff_computesSlice (C : OracleCircuit.Circuit) (L : Word → Bool) (n : Nat) :
     checkSlice C L n = true ↔ ConstructiveKarpLipton.ComputesSlice C L n := by
   dsimp only [checkSlice, ConstructiveKarpLipton.ComputesSlice]
@@ -2832,6 +2922,7 @@ def findTVQBFCircuit (n S : Nat) : Option OracleCircuit.Circuit :=
         if checkSlice C SanthanamMA1LowerBound.tvQBF n && decide ((OracleCircuit.encode C).length ≤ S)
         then some C else none
 
+/-- Soundness of `findTVQBFCircuit n S`: returning `some C` certifies that `C` has encoding length `≤ S` and computes `tvQBF` on `{0,1}^n`. -/
 theorem findTVQBFCircuit_some_spec {n S : Nat} {C : OracleCircuit.Circuit}
     (h : findTVQBFCircuit n S = some C) :
     (OracleCircuit.encode C).length ≤ S ∧
@@ -2847,6 +2938,7 @@ theorem findTVQBFCircuit_some_spec {n S : Nat} {C : OracleCircuit.Circuit}
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
       exact ⟨hc.2, (checkSlice_iff_computesSlice C SanthanamMA1LowerBound.tvQBF n).mp hc.1⟩
 
+/-- Completeness of `findTVQBFCircuit n S`: returning `none` certifies that no `OracleCircuit` of encoding length `≤ S` computes `tvQBF` on `{0,1}^n`. -/
 theorem findTVQBFCircuit_none_spec {n S : Nat}
     (h : findTVQBFCircuit n S = none) :
     ¬ ConstructiveKarpLipton.HasCircuitOfBitSize SanthanamMA1LowerBound.tvQBF n S := by
@@ -2973,10 +3065,12 @@ structure BoolDFA where
   accept : Nat → Bool
   trans_lt : ∀ q, q < numStates → ∀ b, trans q b < numStates
 
+/-- Run the deterministic automaton `D` from state `q` over a Boolean word `xs`, returning the final state index. -/
 def BoolDFA.run (D : BoolDFA) : Nat → Word → Nat
   | q, [] => q
   | q, b :: xs => D.run (D.trans q b) xs
 
+/-- Starting from a valid state `q < D.numStates`, `D.run q xs` stays strictly below `D.numStates`. -/
 theorem BoolDFA.run_lt (D : BoolDFA) : ∀ xs q, q < D.numStates → D.run q xs < D.numStates := by
   intro xs
   induction xs with
@@ -2985,6 +3079,7 @@ theorem BoolDFA.run_lt (D : BoolDFA) : ∀ xs q, q < D.numStates → D.run q xs 
       intro q hq
       exact ih (D.trans q b) (D.trans_lt q hq b)
 
+/-- Language recognized by `D`: start in state `0` and apply `D.accept` to the final state after reading `xs`. -/
 def BoolDFA.eval (D : BoolDFA) (xs : Word) : Bool :=
   D.accept (D.run 0 xs)
 
@@ -3085,6 +3180,7 @@ private theorem executes_add {C : Type} {step : ClockedSearch.Step C} {a b c : C
   | refl => rw [Nat.zero_add]; exact h₂
   | next hst _ ih => rw [Nat.add_right_comm]; exact ClockedSearch.Executes.next hst (ih h₂)
 
+/-- Every `BoolDFA` compiles to a linear-time `BinaryMachine.Program`, placing `D.eval` unconditionally in `SATCertificate.InP`. -/
 theorem BoolDFA.eval_inP (D : BoolDFA) : SATCertificate.InP D.eval := by
   refine ⟨D.toBMProgram, 2, 1, fun xs => ?_⟩
   rw [BinaryMachine.evaluate_spec]
@@ -3156,8 +3252,10 @@ def bitSum : Word → Nat
   | [] => 0
   | b :: xs => (if b then 1 else 0) + bitSum xs
 
+/-- The Hamming weight `bitSum` of the empty word is `0`. -/
 @[simp] theorem bitSum_nil : bitSum [] = 0 := rfl
 
+/-- Unfolding equation for `bitSum` on a non-empty word `b :: xs`. -/
 @[simp] theorem bitSum_cons (b : Bool) (xs : Word) :
     bitSum (b :: xs) = (if b then 1 else 0) + bitSum xs := rfl
 
@@ -3167,6 +3265,7 @@ def mod3Target (r : Nat) (z : Word) : Bool := decide (bitSum z % 3 = r)
 /-- Explicit `P`-computable language `MOD_3`: `bitSum z % 3 = 0`. -/
 def mod3Eq (z : Word) : Bool := mod3Target 0 z
 
+/-- `3`-state `BoolDFA` tracking `bitSum xs % 3` and accepting residue `0` (computing `mod3Eq`). -/
 def mod3DFA : BoolDFA where
   numStates := 3
   posStates := by decide
@@ -3206,11 +3305,14 @@ def parity : Word → Bool
   | [] => false
   | b :: xs => xor b (parity xs)
 
+/-- The parity (XOR) of the empty word is `false`. -/
 @[simp] theorem parity_nil : parity [] = false := rfl
 
+/-- Unfolding equation for `parity` on a non-empty word `b :: xs`. -/
 @[simp] theorem parity_cons (b : Bool) (xs : Word) :
     parity (b :: xs) = xor b (parity xs) := rfl
 
+/-- `2`-state `BoolDFA` tracking the running XOR parity and accepting odd-weight words (computing `parity`). -/
 def parityDFA : BoolDFA where
   numStates := 2
   posStates := by decide
@@ -3255,6 +3357,7 @@ def tripleRunParityAux : Bool → Bool → Bool → Word → Bool
       let acc' := xor acc (p2 && p1 && b)
       tripleRunParityAux p1 b acc' xs
 
+/-- Explicit `P`-computable test function `mod3Eq z ⊕ tripleRunParity(z)` combining `MOD_3` with the parity of `111`-substrings, recognized by the `18`-state automaton `explicitP3nDFA`. -/
 def explicitP3nFunc (z : Word) : Bool :=
   xor (mod3Eq z) (tripleRunParityAux false false false z)
 
@@ -3276,9 +3379,14 @@ private theorem enc3Tuple_lt {m s p : Nat} (hm : m < 3) (hs : s < 3) (hp : p < 2
 
 private theorem enc3Tuple_div_mod {m s p : Nat} (hm : m < 3) (hs : s < 3) :
     enc3Tuple m s p % 3 = m ∧ (enc3Tuple m s p / 3) % 3 = s ∧ (enc3Tuple m s p / 3) / 3 = p := by
-  dsimp only [enc3Tuple]
-  exact ⟨by omega, by omega, by omega⟩
+  have hdiv1 : enc3Tuple m s p / 3 = s + 3 * p := by
+    dsimp only [enc3Tuple]; rw [Nat.add_mul_div_left _ _ (Nat.succ_pos 2), Nat.div_eq_of_lt hm, Nat.zero_add]
+  refine ⟨?_, ?_, ?_⟩
+  · dsimp only [enc3Tuple]; rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hm]
+  · rw [hdiv1, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hs]
+  · rw [hdiv1, Nat.add_mul_div_left _ _ (Nat.succ_pos 2), Nat.div_eq_of_lt hs, Nat.zero_add]
 
+/-- `18`-state `BoolDFA` (tracking `(bitSum % 3, trailing-ones count ∈ {0,1,2}, triple-run parity ∈ {0,1})`) that computes `explicitP3nFunc`. -/
 def explicitP3nDFA : BoolDFA where
   numStates := 18
   posStates := by decide
@@ -3365,6 +3473,7 @@ theorem explicitP3nFunc_inP : SATCertificate.InP explicitP3nFunc := by
 def B2Circuit.nonDegenerateCount (C : B2Circuit) : Nat :=
   (C.gates.filter fun g => !g.op.isDegenerate).length
 
+/-- The number of non-degenerate gates in `C` is at most the total gate count `C.size`. -/
 theorem B2Circuit.nonDegenerateCount_le_size (C : B2Circuit) :
     C.nonDegenerateCount ≤ C.size :=
   List.length_filter_le _ _
@@ -3373,6 +3482,7 @@ theorem B2Circuit.nonDegenerateCount_le_size (C : B2Circuit) :
 def B2Circuit.EveryNonDegenerateIsU2 (C : B2Circuit) : Prop :=
   ∀ g ∈ C.gates, g.op.isDegenerate = false → g.op.isU2 = true
 
+/-- Every `U_2` circuit trivially satisfies `EveryNonDegenerateIsU2`. -/
 theorem B2Circuit.isU2_implies_everyNonDeg (C : B2Circuit) (hu : C.IsU2) :
     C.EveryNonDegenerateIsU2 :=
   fun g hg _ => hu g hg
@@ -3427,6 +3537,7 @@ def B2Circuit.Reduced (C : B2Circuit) : Prop :=
     (C.gates[j]'hj).lhs ≠ (C.gates[j]'hj).rhs ∧
     0 < wireUses C (C.varCount + j)
 
+/-- Because a `Reduced` circuit contains no degenerate gates, `EveryNonDegenerateIsU2` upgrades back to `IsU2`. -/
 theorem B2Circuit.reduced_implies_isU2 {C : B2Circuit} (hr : C.Reduced)
     (hu : C.EveryNonDegenerateIsU2) : C.IsU2 := by
   intro g hg
@@ -3448,6 +3559,7 @@ def B2Circuit.simplifyStep (C : B2Circuit) : Option B2Circuit :=
           else if g.lhs = g.rhs then some (C.removeGate j (B2Gate.mk g.op.diagOp g.lhs g.rhs).toOut)
           else some (C.dropUnusedGate j)
 
+/-- When `C.simplifyStep` finds no removable gate (`none`), `C` is `Reduced` (all gates are non-degenerate, have distinct inputs, and are used). -/
 theorem B2Circuit.simplifyStep_none_reduced {C : B2Circuit} (h : C.simplifyStep = none) :
     C.Reduced := by
   intro j hj
@@ -3531,6 +3643,7 @@ private theorem substWireInGate_everyNonDeg_isU2 (k : Nat) (rep : B2Out) (g : B2
       rw [flipRight_if_isU2, flipLeft_if_isU2]
       exact hu hnd
 
+/-- Removing gate `j` never increases `nonDegenerateCount`, and strictly drops it by at least `1` whenever gate `j` itself was non-degenerate. -/
 theorem B2Circuit.nonDegenerateCount_removeGate_le (C : B2Circuit) {j : Nat} (hj : j < C.gates.length)
     (rep : B2Out) :
     (C.removeGate j rep).nonDegenerateCount +
@@ -3566,6 +3679,7 @@ theorem B2Circuit.nonDegenerateCount_removeGate_le (C : B2Circuit) {j : Nat} (hj
     simp only [hjf, Bool.not_false, Bool.false_eq_true, ↓reduceIte, List.length_cons]
     omega
 
+/-- Replacing gate `j` with a constant `.const b` also degenerates any later non-degenerate consumer gate `j₁ > j` reading wire `C.varCount + j`, dropping `nonDegenerateCount` by an extra `1`. -/
 theorem B2Circuit.nonDegenerateCount_removeGate_const_reads (C : B2Circuit) {j j₁ : Nat}
     (hj : j < C.gates.length) (hj₁ : j < j₁) (hj₁_lt : j₁ < C.gates.length)
     (b : Bool)
@@ -3640,6 +3754,7 @@ theorem B2Circuit.nonDegenerateCount_removeGate_const_reads (C : B2Circuit) {j j
     simp only [hjf, Bool.not_false, Bool.false_eq_true, ↓reduceIte, List.length_cons]
     omega
 
+/-- One simplification step preserves `varCount`, drops `size` by `1`, does not increase `nonDegenerateCount`, preserves well-formedness and evaluation, and preserves `EveryNonDegenerateIsU2`. -/
 theorem B2Circuit.simplifyStep_spec {C C' : B2Circuit} (hstep : C.simplifyStep = some C') :
     C'.varCount = C.varCount ∧
     C'.size + 1 = C.size ∧
@@ -3717,6 +3832,7 @@ theorem B2Circuit.simplifyStep_spec {C C' : B2Circuit} (hstep : C.simplifyStep =
           exact ⟨C.removeGate_wellFormed hwf hj (by simp [B2Out.valid]),
             C.dropUnusedGate_eval hwf hj hun0⟩
 
+/-- Iteratively apply `simplifyStep` up to `k` times until a `Reduced` normal form is reached or fuel runs out. -/
 def B2Circuit.simplifyFuel : Nat → B2Circuit → B2Circuit
   | 0, C => C
   | k + 1, C =>
@@ -3724,9 +3840,11 @@ def B2Circuit.simplifyFuel : Nat → B2Circuit → B2Circuit
       | none => C
       | some C' => C'.simplifyFuel k
 
+/-- Fully simplify `C` to a `Reduced` circuit by running `simplifyFuel` with fuel `C.gates.length`. -/
 def B2Circuit.simplify (C : B2Circuit) : B2Circuit :=
   C.simplifyFuel C.gates.length
 
+/-- Whenever fuel `k ≥ C.gates.length`, `C.simplifyFuel k` terminates in a `Reduced` circuit preserving `varCount`, well-formedness, evaluation, and `EveryNonDegenerateIsU2`, with `size ≤ C.nonDegenerateCount ≤ C.size`. -/
 theorem B2Circuit.simplifyFuel_spec :
     ∀ (k : Nat) (C : B2Circuit) (_hk : C.gates.length ≤ k),
       (C.simplifyFuel k).varCount = C.varCount ∧
@@ -3770,27 +3888,34 @@ theorem B2Circuit.simplifyFuel_spec :
             exact ⟨hwf'', fun z hz => (hev'' z (hvc ▸ hz)).trans (hev' z hz)⟩
           · intro hu; exact hu22 (hu2 hu)
 
+/-- `B2Circuit.simplify` preserves the number of input variables `varCount`. -/
 theorem B2Circuit.simplify_varCount (C : B2Circuit) : C.simplify.varCount = C.varCount :=
   (B2Circuit.simplifyFuel_spec C.gates.length C (Nat.le_refl _)).1
 
+/-- `B2Circuit.simplify` never increases the gate count `size`. -/
 theorem B2Circuit.simplify_size_le (C : B2Circuit) : C.simplify.size ≤ C.size :=
   (B2Circuit.simplifyFuel_spec C.gates.length C (Nat.le_refl _)).2.1
 
+/-- The simplified gate count is bounded above by the original circuit's `nonDegenerateCount`. -/
 theorem B2Circuit.simplify_size_le_nonDegenerate (C : B2Circuit) :
     C.simplify.size ≤ C.nonDegenerateCount :=
   (B2Circuit.simplifyFuel_spec C.gates.length C (Nat.le_refl _)).2.2.1
 
+/-- `C.simplify` is always `Reduced` (no degenerate, self-wired, or unused gates remain). -/
 theorem B2Circuit.simplify_reduced (C : B2Circuit) : C.simplify.Reduced :=
   (B2Circuit.simplifyFuel_spec C.gates.length C (Nat.le_refl _)).2.2.2.1
 
+/-- `B2Circuit.simplify` preserves `B2Circuit.WellFormed`. -/
 theorem B2Circuit.simplify_wellFormed {C : B2Circuit} (hwf : C.WellFormed) :
     C.simplify.WellFormed :=
   ((B2Circuit.simplifyFuel_spec C.gates.length C (Nat.le_refl _)).2.2.2.2.1 hwf).1
 
+/-- On every input of length `C.varCount`, `C.simplify` computes the same Boolean value as `C`. -/
 theorem B2Circuit.simplify_eval {C : B2Circuit} (hwf : C.WellFormed) {z : Word}
     (hz : z.length = C.varCount) : C.simplify.eval z = C.eval z :=
   ((B2Circuit.simplifyFuel_spec C.gates.length C (Nat.le_refl _)).2.2.2.2.1 hwf).2 z hz
 
+/-- If every non-degenerate gate of `C` is in `U_2`, then the reduced circuit `C.simplify` lies entirely in `U_2`. -/
 theorem B2Circuit.simplify_isU2 {C : B2Circuit} (hu : C.EveryNonDegenerateIsU2) :
     C.simplify.IsU2 :=
   B2Circuit.reduced_implies_isU2 C.simplify_reduced
@@ -3834,6 +3959,7 @@ private theorem B2Circuit.substVar_out_wire_gt {C : B2Circuit} {a b j : Nat}
 section PostSimplifyIrred
 attribute [local irreducible] B2Circuit.simplify B2Circuit.simplifyFuel B2Circuit.simplifyStep
 
+/-- Fixing a variable via `restrictVarKeep` only turns affected gates into degenerate gates, preserving `EveryNonDegenerateIsU2`. -/
 theorem B2Circuit.restrictVarKeep_everyNonDeg_isU2 {C : B2Circuit}
     (hu : C.EveryNonDegenerateIsU2) (i : Nat) (b : Bool) :
     (C.restrictVarKeep i b).EveryNonDegenerateIsU2 := by
@@ -3850,6 +3976,7 @@ theorem B2Circuit.restrictVarKeep_everyNonDeg_isU2 {C : B2Circuit}
   · simp only [hl, hr, false_and, ↓reduceIte] at hnd ⊢
     exact hu g₀ hg₀ hnd
 
+/-- Reindexing wires via `dropVar` leaves gate operations unchanged, preserving `EveryNonDegenerateIsU2`. -/
 theorem B2Circuit.dropVar_everyNonDeg_isU2 {C : B2Circuit}
     (hu : C.EveryNonDegenerateIsU2) (i : Nat) :
     (C.dropVar i).EveryNonDegenerateIsU2 := by
@@ -3858,6 +3985,7 @@ theorem B2Circuit.dropVar_everyNonDeg_isU2 {C : B2Circuit}
   rcases List.mem_map.mp hg with ⟨g₀, hg₀, rfl⟩
   exact hu g₀ hg₀ hnd
 
+/-- Variable restriction `restrictVar` preserves `EveryNonDegenerateIsU2`. -/
 theorem B2Circuit.restrictVar_everyNonDeg_isU2 {C : B2Circuit}
     (hu : C.EveryNonDegenerateIsU2) (i : Nat) (b : Bool) :
     (C.restrictVar i b).EveryNonDegenerateIsU2 := by
@@ -3866,6 +3994,7 @@ theorem B2Circuit.restrictVar_everyNonDeg_isU2 {C : B2Circuit}
   · intro g hg; simp at hg
   · exact B2Circuit.dropVar_everyNonDeg_isU2 (C.restrictVarKeep_everyNonDeg_isU2 hu i b) i
 
+/-- For `2 ≤ C.varCount`, every gate referencing input `i` becomes degenerate under `C.restrictVar i b`, so `nonDegenerateCount` drops by at least `gateRefCount C i` relative to `C.size`. -/
 theorem B2Circuit.restrictVar_nonDegenerateCount_le (C : B2Circuit) {i : Nat}
     (_hi : i < C.varCount) (h2 : 2 ≤ C.varCount) (b : Bool) :
     (C.restrictVar i b).nonDegenerateCount + gateRefCount C i ≤ C.size := by
@@ -3928,9 +4057,11 @@ def B2Circuit.partitionDownwardClosed (C : B2Circuit) (keep : Nat → Bool) : B2
     | .wire w neg => .wire (remapWire w) neg
   ⟨n, order.map (fun j => remapGate (C.gates[j]!)), remapOut C.out⟩
 
+/-- Topologically reordering gates via `partitionDownwardClosed` leaves `varCount` unchanged. -/
 theorem B2Circuit.partitionDownwardClosed_varCount (C : B2Circuit) (keep : Nat → Bool) :
     (C.partitionDownwardClosed keep).varCount = C.varCount := rfl
 
+/-- Topologically reordering gates via `partitionDownwardClosed` preserves the total gate count `size`. -/
 theorem B2Circuit.partitionDownwardClosed_size (C : B2Circuit) (keep : Nat → Bool) :
     (C.partitionDownwardClosed keep).size = C.size := by
   dsimp only [B2Circuit.partitionDownwardClosed, B2Circuit.size]
@@ -4017,6 +4148,7 @@ private theorem idxOf_append_right {α : Type} [BEq α] [LawfulBEq α] {xs ys : 
       rw [List.cons_append, List.idxOf_cons_ne _ hxa, ih hna', List.length_cons]
       omega
 
+/-- When the gate predicate `keep` is downward-closed on internal dependencies (`hkeep_dc`, `hkeep_dcR`), moving `keep`-true gates ahead of `keep`-false gates preserves `WellFormed`, exact circuit evaluation, and the explicit wire-remapping formula for every gate. -/
 theorem B2Circuit.partitionDownwardClosed_spec (C : B2Circuit) (hwf : C.WellFormed)
     (keep : Nat → Bool)
     (hkeep_dc : ∀ j (hj : j < C.gates.length), keep (C.varCount + j) = true →
@@ -4453,10 +4585,9 @@ theorem B2Circuit.eval_eq_of_gate0_agree {C : B2Circuit} (hwf : C.WellFormed)
                     lookup_append_singleton_eq (by rw [hb₂_eq, hz₂]), hb₁_eq, hb₂_eq]
                 exact Or.inl hagree_gate0
         | succ m =>
-            have hm1 : 1 ≤ m + 1 := by omega
-            have hm_le : m + 1 ≤ C.gates.length := by omega
-            rcases ih hm_le hm1 with ⟨hl1, hl2, hwire⟩
-            have hjm : m + 1 < C.gates.length := by omega
+            have hm_le : m + 1 ≤ C.gates.length := Nat.le_of_lt hm
+            rcases ih hm_le (Nat.succ_pos m) with ⟨hl1, hl2, hwire⟩
+            have hjm : m + 1 < C.gates.length := hm
             have htake_eq : C.gates.take (m + 1 + 1) = C.gates.take (m + 1) ++ [C.gates[m + 1]'hjm] :=
               List.take_succ_eq_append_getElem hjm
             rw [htake_eq, evalB2Gates_append, evalB2Gates_append]
@@ -4467,14 +4598,14 @@ theorem B2Circuit.eval_eq_of_gate0_agree {C : B2Circuit} (hwf : C.WellFormed)
                 OracleCircuit.lookup (evalB2Gates (C.gates.take (m + 1)) b₂) (C.gates[m + 1]'hjm).lhs := by
               rcases hwire _ hgj.1 with heq | ⟨_, hng, _⟩
               · exact heq
-              · exfalso; exact (hng (m + 1) hjm (by omega)).1 rfl
+              · exfalso; exact (hng (m + 1) hjm (Nat.succ_pos m)).1 rfl
             have harg_r : OracleCircuit.lookup (evalB2Gates (C.gates.take (m + 1)) b₁) (C.gates[m + 1]'hjm).rhs =
                 OracleCircuit.lookup (evalB2Gates (C.gates.take (m + 1)) b₂) (C.gates[m + 1]'hjm).rhs := by
               rcases hwire _ hgj.2 with heq | ⟨_, hng, _⟩
               · exact heq
-              · exfalso; exact (hng (m + 1) hjm (by omega)).2 rfl
-            refine ⟨by rw [List.length_append, List.length_cons, List.length_nil, hl1]; omega,
-              by rw [List.length_append, List.length_cons, List.length_nil, hl2]; omega, fun w hw => ?_⟩
+              · exfalso; exact (hng (m + 1) hjm (Nat.succ_pos m)).2 rfl
+            refine ⟨by rw [List.length_append, List.length_cons, List.length_nil, hl1, Nat.add_assoc],
+              by rw [List.length_append, List.length_cons, List.length_nil, hl2, Nat.add_assoc], fun w hw => ?_⟩
             by_cases hwm : w < C.varCount + (m + 1)
             · rw [lookup_append_left_lt (by rw [hl1]; exact hwm),
                   lookup_append_left_lt (by rw [hl2]; exact hwm)]
@@ -4620,6 +4751,7 @@ private theorem word_of_bitSum_exists (m s : Nat) (hs : s ≤ m) :
         refine ⟨false :: z, by simp [hz], ?_⟩
         simp only [bitSum_cons, Bool.false_eq_true, ↓reduceIte, Nat.zero_add, hsum]
 
+/-- Inserting bit `b` at any index `i ≤ z'.length` XORs `b` into `parity z'`. -/
 theorem parity_insertBit (z' : Word) (i : Nat) (b : Bool) (hi : i ≤ z'.length) :
     parity (insertBit z' i b) = xor b (parity z') := by
   have hcons_par : ∀ (n : Nat) (xs : Word), xs.length = n →
@@ -4740,6 +4872,9 @@ private theorem mod3Target_n2_nonConst_nonUnit (r : Nat) (hr : r < 3) (C : B2Cir
       rcases hw01 with rfl | rfl <;> cases neg <;> rcases hr012 with rfl | rfl | rfl <;>
         revert h00 h01 h10 h11 <;> decide
 
+private theorem bitSum_replicate_false (k : Nat) : bitSum (List.replicate k false) = 0 := by
+  induction k with | zero => rfl | succ k ih => simp only [List.replicate_succ, bitSum_cons, Bool.false_eq_true, ↓reduceIte, Nat.zero_add, ih]
+
 /-- General inductive Schnorr `2n - 3` `B_2` gate-elimination bound for `mod3Target r`. -/
 theorem b2_gate_elim_mod3Target (n r : Nat) (hr : r < 3) (C : B2Circuit)
     (hwf : C.WellFormed) (hvc : C.varCount = n)
@@ -4786,7 +4921,7 @@ theorem b2_gate_elim_mod3Target (n r : Nat) (hr : r < 3) (C : B2Circuit)
                 have eb := (hev_v zb hzb hlvb).symm.trans (hcomp' zb hzb)
                 dsimp only [mod3Target] at ea eb
                 rw [hsuma, Nat.mod_eq_of_lt hr, decide_eq_true rfl] at ea
-                rw [hsumb, Nat.mod_eq_of_lt (Nat.mod_lt _ (by decide)), ea] at eb
+                rw [hsumb, Nat.mod_eq_of_lt (Nat.mod_lt _ (show 0 < 3 from Nat.succ_pos 2)), ea] at eb
                 exact absurd (of_decide_eq_true eb.symm) (by clear * - hr; omega)
               have hne : 0 < C'.gates.length := by
                 by_contra hem
@@ -4802,7 +4937,7 @@ theorem b2_gate_elim_mod3Target (n r : Nat) (hr : r < 3) (C : B2Circuit)
                     have e₁ := (hev_c z₁).symm.trans (hcomp' z₁ hz₁)
                     dsimp only [mod3Target] at e₀ e₁
                     rw [hsum₀, Nat.mod_eq_of_lt hr, decide_eq_true rfl] at e₀
-                    rw [hsum₁, Nat.mod_eq_of_lt (Nat.mod_lt _ (by decide)), e₀] at e₁
+                    rw [hsum₁, Nat.mod_eq_of_lt (Nat.mod_lt _ (show 0 < 3 from Nat.succ_pos 2)), e₀] at e₁
                     exact absurd (of_decide_eq_true e₁.symm) (by clear * - hr; omega)
                 | wire w neg =>
                     rw [ho] at hco
@@ -4815,8 +4950,8 @@ theorem b2_gate_elim_mod3Target (n r : Nat) (hr : r < 3) (C : B2Circuit)
               have hne_lr : g₀.lhs ≠ g₀.rhs := (hred' 0 hne).2.1
               have hex_fan2 : 2 ≤ gateRefCount C' g₀.lhs ∨ 2 ≤ gateRefCount C' g₀.rhs := by
                 by_contra hboth
-                have hl1 : gateRefCount C' g₀.lhs ≤ 1 := by omega
-                have hr1 : gateRefCount C' g₀.rhs ≤ 1 := by omega
+                have hl1 : gateRefCount C' g₀.lhs ≤ 1 := by clear * - hboth; omega
+                have hr1 : gateRefCount C' g₀.rhs ≤ 1 := by clear * - hboth; omega
                 have huniqL := gateRefCount_eq_one_unique hne (Or.inl rfl) hl1
                 have huniqR := gateRefCount_eq_one_unique hne (Or.inr rfl) hr1
                 -- By Pigeonhole on `g₀.op.eval` over `(0,0)`, `(0,1)`, `(1,1)` (`sums 0, 1, 2`),
@@ -4841,20 +4976,10 @@ theorem b2_gate_elim_mod3Target (n r : Nat) (hr : r < 3) (C : B2Circuit)
                   rcases hsep with ⟨t, ht1, ht_sep⟩
                   let base := List.replicate N false
                   have hbase_len : base.length = N := List.length_replicate
-                  have hbase_sum : bitSum base = 0 := by
-                    have hrep0 : ∀ k, bitSum (List.replicate k false) = 0 := by
-                      intro k
-                      induction k with
-                      | zero => rfl
-                      | succ k ih =>
-                          simp only [List.replicate_succ, bitSum_cons, Bool.false_eq_true,
-                            ↓reduceIte, Nat.zero_add, ih]
-                    exact hrep0 N
-                  have hbase_lu : ∀ k, OracleCircuit.lookup base k = false := by
-                    intro k
+                  have hbase_sum : bitSum base = 0 := bitSum_replicate_false N
+                  have hbase_lu (k : Nat) : OracleCircuit.lookup base k = false := by
                     by_cases hk : k < N
-                    · rw [lookup_eq_getElem (by rw [hbase_len]; exact hk)]
-                      dsimp only [base]; rw [List.getElem_replicate]
+                    · rw [lookup_eq_getElem (hbase_len ▸ hk)]; dsimp only [base]; rw [List.getElem_replicate]
                     · dsimp only [OracleCircuit.lookup]
                       rw [(List.getElem?_eq_none_iff).mpr (hbase_len.symm ▸ Nat.le_of_not_lt hk)]; rfl
                   rcases exists_free_lt3 g₀.lhs g₀.rhs with ⟨k₀, hk₀_lt3, hk₀_neL, hk₀_neR⟩
@@ -4867,17 +4992,13 @@ theorem b2_gate_elim_mod3Target (n r : Nat) (hr : r < 3) (C : B2Circuit)
                     rw [bitSum_setBit_of_false base (hbase_len.symm ▸ hk₀_lt) bt (hbase_lu k₀), hbase_sum]
                     dsimp only [bt]
                     by_cases ht : t = 1
-                    · subst ht; decide
+                    · subst ht; rfl
                     · have ht0 : t = 0 := by clear * - ht1 ht; omega
-                      subst ht0; decide
-                  have hu_L : OracleCircuit.lookup u g₀.lhs = false := by
-                    dsimp only [u]
-                    rw [lookup_setBit (by rw [hbase_len]; exact hlN) bt]
-                    simp only [hk₀_neL.symm, ↓reduceIte, hbase_lu]
-                  have hu_R : OracleCircuit.lookup u g₀.rhs = false := by
-                    dsimp only [u]
-                    rw [lookup_setBit (by rw [hbase_len]; exact hrN) bt]
-                    simp only [hk₀_neR.symm, ↓reduceIte, hbase_lu]
+                      subst ht0; rfl
+                  have hu_LR (i : Nat) (hi : i < N) (hne_i : k₀ ≠ i) : OracleCircuit.lookup u i = false := by
+                    dsimp only [u]; rw [lookup_setBit (hbase_len ▸ hi) bt]; simp only [hne_i.symm, ↓reduceIte, hbase_lu]
+                  have hu_L := hu_LR g₀.lhs hlN hk₀_neL
+                  have hu_R := hu_LR g₀.rhs hrN hk₀_neR
                   let mkZ := fun (a b : Bool) => setBit (setBit u g₀.lhs a) g₀.rhs b
                   have hmkZ_len : ∀ a b, (mkZ a b).length = N := fun a b => by
                     dsimp only [mkZ]; rw [setBit_length, setBit_length, hu_len]
@@ -4912,7 +5033,7 @@ theorem b2_gate_elim_mod3Target (n r : Nat) (hr : r < 3) (C : B2Circuit)
                     apply C'.eval_eq_of_gate0_agree hwf' hne (by rw [hvc']; exact hmkZ_len a₁ b₁)
                       (by rw [hvc']; exact hmkZ_len a₂ b₂)
                     · intro k hk hne_lu
-                      have hkN : k < N := by rw [← hvc']; exact hk
+                      have hkN : k < N := hvc' ▸ hk
                       by_cases hkL : k = g₀.lhs
                       · subst hkL; exact ⟨fun j hj hp => huniqL j hj (Nat.ne_of_gt hp), hno_out g₀.lhs hlN⟩
                       · by_cases hkR : k = g₀.rhs
@@ -4930,27 +5051,16 @@ theorem b2_gate_elim_mod3Target (n r : Nat) (hr : r < 3) (C : B2Circuit)
                   dsimp only [mod3Target] at hmod_eq
                   rw [hmkZ_sum a₁ b₁, hmkZ_sum a₂ b₂] at hmod_eq
                   dsimp only [s₁, s₂] at ht_sep
-                  have hiff : ((if a₁ then 1 else 0) + (if b₁ then 1 else 0) + t) % 3 = r ↔
-                      ((if a₂ then 1 else 0) + (if b₂ then 1 else 0) + t) % 3 = r := by
-                    rw [← decide_eq_true_iff (p := ((if a₁ then 1 else 0) + (if b₁ then 1 else 0) + t) % 3 = r),
-                      ← decide_eq_true_iff (p := ((if a₂ then 1 else 0) + (if b₂ then 1 else 0) + t) % 3 = r),
-                      hmod_eq]
                   by_cases hP : ((if a₁ then 1 else 0) + (if b₁ then 1 else 0) + t) % 3 = r
-                  · exact absurd (hiff.mp hP) (ht_sep.mp hP)
-                  · exact absurd (ht_sep.mpr (fun hQ => hP (hiff.mpr hQ))) hP
+                  · exact absurd (of_decide_eq_true (hmod_eq.symm.trans (decide_eq_true hP))) (ht_sep.mp hP)
+                  · exact absurd (ht_sep.mpr fun hQ => hP (of_decide_eq_true (hmod_eq.trans (decide_eq_true hQ)))) hP
                 -- Pigeonhole on `(false, false)`, `(false, true)`, `(true, true)`
-                cases h00 : g₀.op.eval false false <;>
-                  cases h01 : g₀.op.eval false true <;>
-                  cases h11 : g₀.op.eval true true
-                · exact hpair false false false true (by decide) (h00.trans h01.symm)
-                · exact hpair false false false true (by decide) (h00.trans h01.symm)
-                · exact hpair false false true true (by decide) (h00.trans h11.symm)
-                · exact hpair false true true true (by decide) (h01.trans h11.symm)
-                · exact hpair false true true true (by decide) (h01.trans h11.symm)
-                · exact hpair false false true true (by decide) (h00.trans h11.symm)
-                · exact hpair false false false true (by decide) (h00.trans h01.symm)
-                · exact hpair false false false true (by decide) (h00.trans h01.symm)
-              have h2N : 2 ≤ C'.varCount := hvc'.symm ▸ Nat.le_trans (by decide) (Nat.le_add_left 3 m)
+                rcases (by decide : ∀ x y z : Bool, x = y ∨ x = z ∨ y = z)
+                    (g₀.op.eval false false) (g₀.op.eval false true) (g₀.op.eval true true) with h | h | h
+                · exact hpair false false false true Nat.zero_ne_one h
+                · exact hpair false false true true (by decide) h
+                · exact hpair false true true true (by decide) h
+              have h2N : 2 ≤ C'.varCount := hvc'.symm ▸ Nat.le_trans (Nat.le_succ 2) (Nat.le_add_left 3 m)
               have hstep_elim : ∀ v < N, 2 ≤ gateRefCount C' v → 2 * (m + 2) - 3 ≤ C'.size - 2 := by
                 intro v hv hfan
                 let C₁r := C'.restrictVar v false
@@ -4980,13 +5090,14 @@ theorem b2_gate_elim_mod3Target (n r : Nat) (hr : r < 3) (C : B2Circuit)
 theorem b2_gate_elim_two_n_bound (n : Nat) (C : B2Circuit) (hwf : C.WellFormed)
     (hcomp : ComputesB2Slice C mod3Eq n) :
     C.size ≥ 2 * n - 3 :=
-  b2_gate_elim_mod3Target n 0 (by decide) C hwf hcomp.2.1 hcomp.2.2
+  b2_gate_elim_mod3Target n 0 (Nat.succ_pos 2) C hwf hcomp.2.1 hcomp.2.2
 
 /-! ### Section 3D: Unconditional `U_2` `3n - 3` Lower Bound for `parity ∈ P` (`K13b.2`) -/
 
 /-- Shifted target `parityTarget t z = parity z ^^ t`. -/
 def parityTarget (t : Bool) (z : Word) : Bool := xor (parity z) t
 
+/-- Removing a gate and substituting its replacement `rep` preserves `EveryNonDegenerateIsU2` (polarity flips and constant fixings never introduce non-degenerate XOR/XNOR gates). -/
 theorem B2Circuit.removeGate_everyNonDeg_isU2 {C : B2Circuit}
     (hu : C.EveryNonDegenerateIsU2) {j : Nat} (_hj : j < C.gates.length) (rep : B2Out) :
     (C.removeGate j rep).EveryNonDegenerateIsU2 := by
@@ -5018,12 +5129,12 @@ private theorem B2Circuit.nonDegenerateCount_add_one_le_of_deg {C : B2Circuit}
 private theorem B2Op.fixLeft_fixRight_isConst (op : B2Op) (b c : Bool) :
     ((op.fixLeft b).fixRight c).isConst = true := by
   rcases op with ⟨a0, b0, c0, d0⟩
-  cases a0 <;> cases b0 <;> cases c0 <;> cases d0 <;> cases b <;> cases c <;> decide
+  cases b <;> cases c <;> [cases a0; cases b0; cases c0; cases d0] <;> rfl
 
 private theorem B2Op.fixRight_fixLeft_isConst (op : B2Op) (b c : Bool) :
     ((op.fixRight b).fixLeft c).isConst = true := by
   rcases op with ⟨a0, b0, c0, d0⟩
-  cases a0 <;> cases b0 <;> cases c0 <;> cases d0 <;> cases b <;> cases c <;> decide
+  cases b <;> cases c <;> [cases a0; cases c0; cases b0; cases d0] <;> rfl
 
 private theorem B2Op.fixLeft_f00 (op : B2Op) (b : Bool) :
     (op.fixLeft b).f00 = op.eval b false := by
@@ -5261,20 +5372,21 @@ private theorem u2_parity_n2_lower_bound (t : Bool) (C : B2Circuit)
         | const b =>
             rw [ho] at h00 h01
             dsimp only [B2Out.eval, parityTarget, parity] at h00 h01
-            cases b <;> cases t <;> revert h00 h01 <;> decide
+            have he := h00.symm.trans h01
+            cases t <;> cases he
         | wire w neg =>
             rw [ho] at hco h00 h01 h10 h11
             dsimp only [B2Out.valid] at hco
             replace hco := of_decide_eq_true hco
             dsimp only [B2Out.eval, evalB2Gates, padInput, parityTarget, parity, OracleCircuit.lookup] at h00 h01 h10 h11
             rw [hvc'] at h00 h01 h10 h11
-            have hw01 : w = 0 ∨ w = 1 := by omega
-            rcases hw01 with rfl | rfl <;> cases neg <;> cases t <;>
-              revert h00 h01 h10 h11 <;> decide
+            rcases (by clear * - hco; omega : w = 0 ∨ w = 1) with rfl | rfl
+            · have he := h00.symm.trans h01; cases t <;> cases he
+            · have he := h00.symm.trans h10; cases t <;> cases he
     | succ len₁ =>
         cases len₁ with
         | zero =>
-            have hlt_g : 0 < C'.gates.length := by omega
+            have hlt_g : 0 < C'.gates.length := by clear * - hlen; omega
             let g₀ := C'.gates[0]'hlt_g
             have hwf₀ := hwf'.2 ⟨0, hlt_g⟩
             dsimp only at hwf₀
@@ -5284,15 +5396,9 @@ private theorem u2_parity_n2_lower_bound (t : Bool) (C : B2Circuit)
             have hne_lr : g₀.lhs ≠ g₀.rhs := (hred' 0 hlt_g).2.1
             have hu₀ := hu' g₀ (List.getElem_mem hlt_g)
             have hand₀ := B2Op.isU2_not_deg_implies_isAnd hu₀ hnd₀
-            have hgs : C'.gates = [g₀] := by
-              cases hcs : C'.gates with
-              | nil => rw [hcs, List.length_nil] at hlen; exact absurd hlen (Nat.zero_ne_add_one _)
-              | cons a tl =>
-                  have htl : tl = [] := List.eq_nil_of_length_eq_zero (by
-                    rw [hcs, List.length_cons] at hlen; omega)
-                  subst htl
-                  have ha : a = g₀ := by dsimp only [g₀]; simp only [hcs, List.getElem_cons_zero]
-                  rw [ha]
+            have hgs : C'.gates = [g₀] := List.ext_getElem (by rw [List.length_singleton, hlen]) fun
+              | 0, _, _ => rfl
+              | _ + 1, hi, _ => absurd (Nat.lt_of_succ_lt_succ (hlen ▸ hi)) (Nat.not_lt_zero _)
             have hco := hwf'.1
             rw [hvc', hlen] at hco
             obtain ⟨za, zb, hza_len, hzb_len, hza_L, hzb_L, hza_R, hzb_R, hpar_neq⟩ :=
@@ -5306,39 +5412,23 @@ private theorem u2_parity_n2_lower_bound (t : Bool) (C : B2Circuit)
               have hu0 := (hred' 0 hlt_g).2.2
               rw [hvc', Nat.add_zero] at hu0
               exact hu0
-            have hzero_g : wireUses C' 2 = (if C'.out = .wire 2 true ∨ C'.out = .wire 2 false then 1 else 0) := by
-              dsimp only [wireUses]
-              rw [hgs, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero]
-              have hl_ne2 : g₀.lhs ≠ 2 := by omega
-              have hr_ne2 : g₀.rhs ≠ 2 := by omega
-              simp only [hl_ne2, hr_ne2, ↓reduceIte, Nat.add_zero, Nat.zero_add]
-              cases C'.out with
-              | const _ => rfl
-              | wire idx neg =>
-                  by_cases hi2 : idx = 2
-                  · subst hi2; cases neg <;> rfl
-                  · have hnot : ¬ (B2Out.wire idx neg = B2Out.wire 2 true ∨
-                        B2Out.wire idx neg = B2Out.wire 2 false) := fun h => by
-                      rcases h with h | h <;> exact hi2 (B2Out.wire.inj h).1
-                    simp only [hi2, hnot, ↓reduceIte]
             have hout2 : ∃ neg, C'.out = .wire 2 neg := by
+              have hl_ne2 : g₀.lhs ≠ 2 := Nat.ne_of_lt hl2
+              have hr_ne2 : g₀.rhs ≠ 2 := Nat.ne_of_lt hr2
+              dsimp only [wireUses] at huses
               cases ho : C'.out with
               | const _ =>
-                  dsimp only [wireUses] at huses
                   rw [hgs, ho] at huses
                   simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
-                    Nat.add_zero] at huses
-                  have hl_ne2 : g₀.lhs ≠ 2 := by omega
-                  have hr_ne2 : g₀.rhs ≠ 2 := by omega
-                  simp only [hl_ne2, hr_ne2, ↓reduceIte, Nat.add_zero] at huses
-                  exact absurd huses (by decide)
+                    hl_ne2, hr_ne2, ↓reduceIte, Nat.add_zero] at huses
+                  exact absurd huses (Nat.lt_irrefl 0)
               | wire idx neg =>
-                  rw [ho] at hzero_g
                   by_cases hi2 : idx = 2
-                  · exact ⟨neg, by rw [hi2]⟩
-                  · simp only [B2Out.wire.injEq, hi2, false_and, or_self, ↓reduceIte] at hzero_g
-                    rw [hzero_g] at huses
-                    exact absurd huses (by decide)
+                  · subst hi2; exact ⟨neg, rfl⟩
+                  · rw [hgs, ho] at huses
+                    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
+                      hl_ne2, hr_ne2, hi2, ↓reduceIte, Nat.add_zero] at huses
+                    exact absurd huses (Nat.lt_irrefl 0)
             rcases hout2 with ⟨neg, ho⟩
             have hev_eq : C'.eval za = C'.eval zb := by
               dsimp only [B2Circuit.eval]
@@ -5350,25 +5440,15 @@ private theorem u2_parity_n2_lower_bound (t : Bool) (C : B2Circuit)
               rw [lookup_append_singleton_eq hlen_za, lookup_append_singleton_eq hlen_zb, hev_g0]
             exact hpar_neq ((hcomp' za hza_len).symm.trans (hev_eq.trans (hcomp' zb hzb_len)))
         | succ len₂ =>
-            have hlen2 : C'.gates.length = 2 := by omega
-            have h0 : 0 < C'.gates.length := by omega
-            have h1 : 1 < C'.gates.length := by omega
+            have hlen2 : C'.gates.length = 2 := by clear * - hlt3 hlen; omega
+            have h0 : 0 < C'.gates.length := hlen2.symm ▸ Nat.zero_lt_two
+            have h1 : 1 < C'.gates.length := hlen2.symm ▸ Nat.one_lt_two
             let g₀ := C'.gates[0]'h0
             let g₁ := C'.gates[1]'h1
-            have hgs : C'.gates = [g₀, g₁] := by
-              cases hcs : C'.gates with
-              | nil => rw [hcs, List.length_nil] at hlen2; exact absurd hlen2 (Nat.zero_ne_add_one _)
-              | cons a tl =>
-                  cases tl with
-                  | nil => rw [hcs, List.length_cons, List.length_nil] at hlen2; omega
-                  | cons b' tl2 =>
-                      have htl2 : tl2 = [] := List.eq_nil_of_length_eq_zero (by
-                        rw [hcs, List.length_cons, List.length_cons] at hlen2; omega)
-                      subst htl2
-                      have ha : a = g₀ := by dsimp only [g₀]; simp only [hcs, List.getElem_cons_zero]
-                      have hb' : b' = g₁ := by
-                        dsimp only [g₁]; simp only [hcs, List.getElem_cons_succ, List.getElem_cons_zero]
-                      rw [ha, hb']
+            have hgs : C'.gates = [g₀, g₁] := List.ext_getElem (by rw [List.length_cons, List.length_singleton, hlen2]) fun
+              | 0, _, _ => rfl
+              | 1, _, _ => rfl
+              | _ + 2, hi, _ => absurd (Nat.lt_of_succ_lt_succ (Nat.lt_of_succ_lt_succ (hlen2 ▸ hi))) (Nat.not_lt_zero _)
             have hwf₀ := hwf'.2 ⟨0, h0⟩
             have hwf₁ := hwf'.2 ⟨1, h1⟩
             dsimp only at hwf₀ hwf₁
@@ -5392,8 +5472,8 @@ private theorem u2_parity_n2_lower_bound (t : Bool) (C : B2Circuit)
               have hgj := hwf'.2 ⟨j, hj⟩
               dsimp only at hgj
               rw [hvc'] at hgj
-              have hj2 : j < 2 := by omega
-              rcases hreads with hl | hr <;> omega
+              have hj2 : j < 2 := hlen2 ▸ hj
+              rcases hreads with h | h <;> (clear * - hgj hj2 h; omega)
             rcases hno_out3 with ⟨neg, ho3⟩
             have huses2 : 0 < wireUses C' 2 := by
               have hu0 := (hred' 0 h0).2.2
@@ -5404,23 +5484,24 @@ private theorem u2_parity_n2_lower_bound (t : Bool) (C : B2Circuit)
               obtain ⟨j, hj, hreads⟩ := wireUses_gt_zero_exists_consumer C' huses2 hne2
               have hj_eq : j = 1 := by
                 by_contra hne1
-                have hj0 : j = 0 := by omega
+                have hj0 : j = 0 := by clear * - hlen2 hj hne1; omega
                 subst hj0
                 rcases hreads with hl | hr
-                · exact absurd hl (by dsimp only [g₀] at hl₀2; omega)
-                · exact absurd hr (by dsimp only [g₀] at hr₀2; omega)
+                · exact absurd hl (by dsimp only [g₀] at hl₀2; exact Nat.ne_of_lt hl₀2)
+                · exact absurd hr (by dsimp only [g₀] at hr₀2; exact Nat.ne_of_lt hr₀2)
               subst hj_eq
               exact hreads
             let w := if g₁.lhs = 2 then g₁.rhs else g₁.lhs
             have hw2 : w < 2 := by
               dsimp only [w]
               by_cases hl : g₁.lhs = 2
-              · simp only [hl, ↓reduceIte]; omega
+              · simp only [hl, ↓reduceIte]; clear * - hl hne_lr₁ hr₁3; omega
               · simp only [hl, ↓reduceIte]
                 rcases hg1_reads2 with h | h
                 · exact absurd h hl
-                · omega
-            have hwg0 : w = g₀.lhs ∨ w = g₀.rhs := by omega
+                · clear * - h hne_lr₁ hl₁3; omega
+            have hwg0 : w = g₀.lhs ∨ w = g₀.rhs := by
+              clear * - hw2 hl₀2 hr₀2 hne_lr₀; omega
             have hev_const : ∀ (za zb : Word),
                 za.length = 2 → zb.length = 2 →
                 OracleCircuit.lookup za w = OracleCircuit.lookup zb w →
@@ -5470,8 +5551,12 @@ private theorem u2_parity_n2_lower_bound (t : Bool) (C : B2Circuit)
   exact Nat.le_trans hge3 hsz'
 
 private theorem add_sub1_facts {N j : Nat} (hN : 3 ≤ N) (hj : 0 < j) :
-    (N + j) - 1 ≠ N - 1 ∧ ¬ ((N + j) - 1 < N - 1) ∧ (N + j) - 1 - 1 = (N - 1) + (j - 1) :=
-  ⟨Nat.ne_of_gt (by omega), Nat.not_lt_of_ge (by omega), by omega⟩
+    (N + j) - 1 ≠ N - 1 ∧ ¬ ((N + j) - 1 < N - 1) ∧ (N + j) - 1 - 1 = (N - 1) + (j - 1) := by
+  have h1 : 1 ≤ N := Nat.le_trans (Nat.succ_pos 2) hN
+  have hsub : (N + j) - 1 = (N - 1) + j := Nat.sub_add_comm h1
+  exact ⟨hsub.symm ▸ Nat.ne_of_gt (Nat.lt_add_of_pos_right hj),
+    hsub.symm ▸ Nat.not_lt_of_ge (Nat.le_add_right (N - 1) j),
+    hsub ▸ Nat.add_sub_assoc hj (N - 1)⟩
 
 private theorem B2Circuit.restrictVar_getElem (C : B2Circuit) (h2 : 2 ≤ C.varCount)
     (v : Nat) (b : Bool) (j : Nat) (hj : j < C.gates.length)
@@ -5519,6 +5604,10 @@ private theorem parityTarget_not_const_eval {m : Nat} (hm : 1 ≤ m) (t c : Bool
   rw [parity_replicate_false, parity_setBit_zero_replicate_false hm] at h
   cases t <;> cases h
 
+private theorem shiftIdx_dummy0 (v : Nat) :
+    (if (if v = 0 then 1 else 0) < v then (if v = 0 then 1 else 0) else (if v = 0 then 1 else 0) - 1) = 0 := by
+  cases v <;> rfl
+
 section U2ParityElim
 attribute [local irreducible] B2Circuit.restrictVar B2Circuit.removeGate B2Circuit.dropVar B2Circuit.restrictVarKeep
 
@@ -5530,7 +5619,7 @@ private theorem u2_parity_elim_step (N : Nat) (hN : 3 ≤ N) (t : Bool) (C' : B2
       C_next.WellFormed ∧ C_next.varCount = N - 1 ∧ C_next.IsU2 ∧
       (∀ z', z'.length = N - 1 → C_next.eval z' = parityTarget t_next z') ∧
       C_next.size + 3 ≤ C'.size := by
-  have hN2 : 2 ≤ C'.varCount := hvc'.symm ▸ Nat.le_trans (by decide) hN
+  have hN2 : 2 ≤ C'.varCount := hvc'.symm ▸ Nat.le_trans (Nat.le_succ 2) hN
   have hNm1_pos : 1 ≤ N - 1 := by clear * - hN; omega
   have hNm1_2 : 2 ≤ N - 1 := by clear * - hN; omega
   have hno_out : ∀ v < N, ∀ neg, C'.out ≠ .wire v neg := by
@@ -5563,7 +5652,7 @@ private theorem u2_parity_elim_step (N : Nat) (hN : 3 ≤ N) (t : Bool) (C' : B2
     rw [hnil, List.length_nil, hvc', Nat.add_zero] at hco
     cases ho : C'.out with
     | const b =>
-        exact parityTarget_not_const_eval (Nat.le_trans (by decide) hN) t b
+        exact parityTarget_not_const_eval (Nat.le_trans (Nat.succ_pos 2) hN) t b
           (fun z _ => by dsimp only [B2Circuit.eval]; rw [ho]; rfl) hcomp'
     | wire w neg =>
         rw [ho] at hco
@@ -5758,8 +5847,7 @@ private theorem u2_parity_elim_step (N : Nat) (hN : 3 ≤ N) (t : Bool) (C' : B2
             (C₁.gates[j₁]'hj₁_lt₁).lhs ≠ N - 1 ∧ (C₁.gates[j₁]'hj₁_lt₁).rhs = N - 1) ∨
           ((C₁.gates[j₁]'hj₁_lt₁).op = (C'.gates[j₁]'hj₁).op.fixRight b ∧
             (C₁.gates[j₁]'hj₁_lt₁).lhs = N - 1 ∧ (C₁.gates[j₁]'hj₁_lt₁).rhs ≠ N - 1) := by
-        have hdl : (if (if v = 0 then 1 else 0) < v then (if v = 0 then 1 else 0)
-            else (if v = 0 then 1 else 0) - 1) = 0 := by cases v <;> rfl
+        have hdl := shiftIdx_dummy0 v
         have h0_ne : (0 : Nat) ≠ N - 1 := Nat.ne_of_lt hNm1_pos
         have hN_neV : N ≠ v := Nat.ne_of_gt hv
         rw [C'.restrictVar_getElem hN2 v b j₁ hj₁ hj₁_lt₁]; dsimp only
@@ -6161,17 +6249,21 @@ structure AffineParamMap (n d : Nat) where
   shift : Word
   vecs : List Word
 
+/-- Dimension well-formedness for `A : AffineParamMap n d`: `A.shift` and all `d` basis vectors in `A.vecs` have bit-length `n`. -/
 def AffineParamMap.Valid {n d : Nat} (A : AffineParamMap n d) : Prop :=
   A.shift.length = n ∧ A.vecs.length = d ∧ ∀ v ∈ A.vecs, v.length = n
 
+/-- Evaluate the affine parameterization `A` at coordinate vector `y ∈ {0,1}^d` as `A.shift ⊕ ∑_j y_j · v_j` over `GF(2)^n`. -/
 def AffineParamMap.eval {n d : Nat} (A : AffineParamMap n d) (y : Word) : Word :=
   wordXor A.shift (linCombAux n A.vecs y)
 
+/-- Evaluating a valid `AffineParamMap n d` on any word `y` produces an `n`-bit word. -/
 theorem AffineParamMap.eval_length {n d : Nat} {A : AffineParamMap n d}
     (hv : A.Valid) (y : Word) :
     (A.eval y).length = n :=
   wordXor_length_eq hv.1 (linCombAux_length n A.vecs y hv.2.2)
 
+/-- Choice-free linear independence of `A.vecs` over `GF(2)`: `A.eval` is injective on `d`-bit coordinate vectors. -/
 def AffineParamMap.Injective {n d : Nat} (A : AffineParamMap n d) : Prop :=
   ∀ y₁ y₂ : Word, y₁.length = d → y₂.length = d → A.eval y₁ = A.eval y₂ → y₁ = y₂
 
@@ -6191,6 +6283,7 @@ private theorem isAffineDisperser_ext {n d : Nat} {f g : Word → Bool}
   rw [← heq (A.eval y₁) (A.eval_length hval y₁), ← heq (A.eval y₂) (A.eval_length hval y₂)]
   exact hne
 
+/-- Any `d`-dimensional affine disperser must have `1 ≤ d`, since a `0`-dimensional affine subspace is a singleton on which no function can take two distinct values. -/
 theorem affineDisperser_dim_pos {n d : Nat} {f : Word → Bool}
     (hf : IsAffineDisperser n f d) : 1 ≤ d := by
   by_contra hlt
@@ -6313,6 +6406,7 @@ private theorem affineParamMap_injective_of_pivots {n d : Nat} (A : AffineParamM
     intro a b c; cases a <;> cases b <;> cases c <;> decide
   exact hcancel _ _ _ hcongr
 
+/-- No function constant on `{0,1}^n` can be a `d`-dimensional affine disperser when `d ≤ n` (as the `d` standard unit vectors span a valid injective `d`-dimensional subspace). -/
 theorem affineDisperser_const_contra {n d : Nat} {f : Word → Bool} {c : Bool}
     (hd : d ≤ n) (hconst : ∀ z : Word, z.length = n → f z = c)
     (hf : IsAffineDisperser n f d) : False := by
@@ -6560,18 +6654,9 @@ theorem affineDisperser_not_allXor {n d : Nat} {c : Bool} {f : Word → Bool}
               exact ih xs hxs hus0
     rw [hinner m z (hm.trans hz.symm) (fun k hk => hzero k (hm ▸ hk)), Bool.xor_false]
   · have hex : ∃ p < n, OracleCircuit.lookup m p = true := by
-      match hfind : (List.range n).find? (fun k => OracleCircuit.lookup m k) with
-      | some p =>
-          have hp_mem := List.mem_of_find?_eq_some hfind
-          have hp_lt : p < n := List.mem_range.mp hp_mem
-          have hp_true := List.find?_some hfind
-          exact ⟨p, hp_lt, hp_true⟩
-      | none =>
-          exfalso
-          apply hzero
-          intro k hk
-          have hf := List.find?_eq_none.mp hfind k (List.mem_range.mpr hk)
-          exact Bool.eq_false_iff.mpr hf
+      rcases hfind : (List.range n).find? (fun k => OracleCircuit.lookup m k) with _ | p
+      · exact absurd (fun k hk => Bool.eq_false_iff.mpr (List.find?_eq_none.mp hfind k (List.mem_range.mpr hk))) hzero
+      · exact ⟨p, List.mem_range.mp (List.mem_of_find?_eq_some hfind), List.find?_some hfind⟩
     obtain ⟨p, hp, hmp⟩ := hex
     let other := ((List.range n).filter (fun j => decide (j ≠ p))).take d
     have hnodup_f : ((List.range n).filter (fun j => decide (j ≠ p))).Nodup :=
@@ -6608,18 +6693,10 @@ theorem affineDisperser_not_allXor {n d : Nat} {c : Bool} {f : Word → Bool}
     have hother_len : other.length = d := by
       dsimp only [other]
       rw [List.length_take, hlen_f, Nat.min_eq_left hd]
-    have hother_lt : ∀ (j : Nat) (hj : j < other.length), other[j]'hj < n := by
-      intro j hj
-      have hmem : other[j]'hj ∈ other := List.getElem_mem hj
-      have hmem2 : other[j]'hj ∈ (List.range n).filter (fun x => decide (x ≠ p)) :=
-        List.mem_of_mem_take hmem
-      exact List.mem_range.mp (List.mem_filter.mp hmem2).1
-    have hother_ne : ∀ (j : Nat) (hj : j < other.length), other[j]'hj ≠ p := by
-      intro j hj
-      have hmem : other[j]'hj ∈ other := List.getElem_mem hj
-      have hmem2 : other[j]'hj ∈ (List.range n).filter (fun x => decide (x ≠ p)) :=
-        List.mem_of_mem_take hmem
-      exact decide_eq_true_eq.mp (List.mem_filter.mp hmem2).2
+    have hother_mem : ∀ (j : Nat) (hj : j < other.length), other[j]'hj < n ∧ other[j]'hj ≠ p := fun j hj =>
+      have hm2 := List.mem_filter.mp (List.mem_of_mem_take (List.getElem_mem hj))
+      ⟨List.mem_range.mp hm2.1, decide_eq_true_eq.mp hm2.2⟩
+    have hother_lt := fun j hj => (hother_mem j hj).1
     have hother_nodup : other.Nodup := hnodup_f.take
     let mkBasis : Nat → Word := fun j =>
       if OracleCircuit.lookup m j then wordXor (unitVec n j) (unitVec n p) else unitVec n j
@@ -6639,26 +6716,20 @@ theorem affineDisperser_not_allXor {n d : Nat} {c : Bool} {f : Word → Bool}
         OracleCircuit.lookup (A.vecs[i]'hi) (other[j]'hj) = decide (i = j) := by
       intro i j hi hj
       simp only [A, List.getElem_map]
-      have hjn := hother_lt j hj
-      have hjp := hother_ne j hj
+      have ⟨hjn, hjp⟩ := hother_mem j hj
       have hi' : i < other.length := by simp only [A, List.length_map] at hi; exact hi
       have hlu1 : other[j]'hj < (unitVec n (other[i]'hi')).length := (unitVec_length n _).symm ▸ hjn
       have hlu2 : other[j]'hj < (unitVec n p).length := (unitVec_length n p).symm ▸ hjn
-      dsimp only [mkBasis]
-      split_ifs
-      · rw [lookup_wordXor hlu1 hlu2,
-          lookup_unitVec hjn, lookup_unitVec hjn, decide_eq_false hjp, Bool.xor_false]
+      have hdec : decide (other[j]'hj = other[i]'hi') = decide (i = j) := by
         by_cases hij : i = j
         · subst hij; rw [decide_eq_true rfl, decide_eq_true rfl]
         · have hdiff : other[i]'hi' ≠ other[j]'hj := fun heq =>
             hij ((List.Nodup.getElem_inj_iff hother_nodup).mp heq)
           rw [decide_eq_false hdiff.symm, decide_eq_false hij]
-      · rw [lookup_unitVec hjn]
-        by_cases hij : i = j
-        · subst hij; rw [decide_eq_true rfl, decide_eq_true rfl]
-        · have hdiff : other[i]'hi' ≠ other[j]'hj := fun heq =>
-            hij ((List.Nodup.getElem_inj_iff hother_nodup).mp heq)
-          rw [decide_eq_false hdiff.symm, decide_eq_false hij]
+      dsimp only [mkBasis]; split_ifs
+      · rw [lookup_wordXor hlu1 hlu2, lookup_unitVec hjn, lookup_unitVec hjn,
+          decide_eq_false hjp, Bool.xor_false, hdec]
+      · rw [lookup_unitVec hjn, hdec]
     have hinj := affineParamMap_injective_of_pivots A hval other hother_len hother_lt hpiv
     have hker : ∀ v ∈ A.vecs, innerProdBool m v = false := by
       intro v hv
@@ -6714,6 +6785,7 @@ private theorem AffineParamMap.liftConst_eval {n d : Nat} {i : Nat} (hi : i < n)
   rw [hmap, ← insertBit_wordXor hi hv'.1 (linCombAux_length (n - 1) A'.vecs y hv'.2.2) b false,
     Bool.xor_false]
 
+/-- Fixing coordinate `i < n` to constant `b` preserves the `d`-dimensional affine disperser property on the remaining `n - 1` variables. -/
 theorem isAffineDisperser_restrictVar {n d i : Nat} {f : Word → Bool}
     (hi : i < n) (b : Bool) (hf : IsAffineDisperser n f d) :
     IsAffineDisperser (n - 1) (fun z' => f (insertBit z' i b)) d := by
@@ -6730,6 +6802,7 @@ theorem isAffineDisperser_restrictVar {n d i : Nat} {f : Word → Bool}
   refine ⟨y₁, y₂, hy1, hy2, ?_⟩
   simpa only [AffineParamMap.liftConst_eval hi b hv'] using hne
 
+/-- If `f` does not depend on coordinate `i < n`, dropping coordinate `i` yields a `(d - 1)`-dimensional affine disperser (by lifting any `(d - 1)`-subspace with the `i`-th unit vector). -/
 theorem isAffineDisperser_restrictVar_unused {n d i : Nat} {f : Word → Bool}
     (_hn : 1 ≤ n) (hd : 1 ≤ d) (hi : i < n) (b : Bool)
     (hunused : ∀ z' : Word, z'.length = n - 1 →
@@ -6852,6 +6925,7 @@ private theorem setBit_insertBit_wordXor {n i j' : Nat} (hi : i < n) (hj' : j' <
       cases x <;> cases y <;> rfl
   rw [hxor, setBit_wordXor hi h1 h2]
 
+/-- Substituting coordinate `i` by `x_j ⊕ sgn` (`i ≠ j`, both `< n`) preserves the `d`-dimensional affine disperser property on the remaining `n - 1` variables. -/
 theorem isAffineDisperser_substVar {n d i j : Nat} {f : Word → Bool}
     (hi : i < n) (hj : j < n) (hne : i ≠ j) (sgn : Bool)
     (hf : IsAffineDisperser n f d) :
@@ -6932,6 +7006,7 @@ private theorem sigma_wordXor {n i j : Nat} (hi : i < n) (hj : j < n)
       cases x <;> cases y <;> rfl
   rw [hxor, setBit_wordXor hi ha hb]
 
+/-- Precomposing `f` with the invertible `GF(2)` shear `x_i ↦ x_i ⊕ x_j ⊕ sgn` (`i ≠ j`) preserves the `d`-dimensional affine disperser property on `{0,1}^n`. -/
 theorem isAffineDisperser_compose_xor_involution {n d i j : Nat} {f : Word → Bool}
     (hi : i < n) (hj : j < n) (hne : i ≠ j) (sgn : Bool)
     (hf : IsAffineDisperser n f d) :
@@ -6999,21 +7074,20 @@ theorem isAffineDisperser_compose_xor_involution {n d i j : Nat} {f : Word → B
 private theorem B2Op.isLinearXor_eval_xor_f00 (op : B2Op) (h : op.isLinearXor = true)
     (a b : Bool) : op.eval a b = xor (xor a b) op.f00 := by
   rcases op with ⟨f00, f01, f10, f11⟩
-  revert h
   cases f00 <;> cases f01 <;> cases f10 <;> cases f11 <;>
-    cases a <;> cases b <;> decide
+    first | exact absurd h Bool.false_ne_true | (cases a <;> cases b <;> rfl)
 
 private theorem B2Op.flipLeft_andFixRightVal {op : B2Op} (h : op.isAndType = true) :
     op.flipLeft.andFixRightVal = op.andFixRightVal := by
   rcases op with ⟨f00, f01, f10, f11⟩
-  revert h
-  cases f00 <;> cases f01 <;> cases f10 <;> cases f11 <;> decide
+  cases f00 <;> cases f01 <;> cases f10 <;> cases f11 <;>
+    first | exact absurd h Bool.false_ne_true | rfl
 
 private theorem B2Op.flipRight_andFixLeftVal {op : B2Op} (h : op.isAndType = true) :
     op.flipRight.andFixLeftVal = op.andFixLeftVal := by
   rcases op with ⟨f00, f01, f10, f11⟩
-  revert h
-  cases f00 <;> cases f01 <;> cases f10 <;> cases f11 <;> decide
+  cases f00 <;> cases f01 <;> cases f10 <;> cases f11 <;>
+    first | exact absurd h Bool.false_ne_true | rfl
 
 private theorem B2Op.flipLeft_isAndType (op : B2Op) :
     op.flipLeft.isAndType = op.isAndType := by
@@ -7043,22 +7117,16 @@ private theorem B2Circuit.substVarKeep_everyNonDeg_isU2 {C : B2Circuit}
   rw [List.mem_map] at hg
   rcases hg with ⟨g₀, hg₀, rfl⟩
   dsimp only at hnd ⊢
-  have flipL_deg : ∀ (p : Bool) (op : B2Op),
-      (if p then op.flipLeft else op).isDegenerate = op.isDegenerate := fun p op => by
-    cases p <;> simp only [↓reduceIte, Bool.false_eq_true, flipLeft_isDegenerate]
-  have flipR_deg : ∀ (p : Bool) (op : B2Op),
-      (if p then op.flipRight else op).isDegenerate = op.isDegenerate := fun p op => by
-    cases p <;> simp only [↓reduceIte, Bool.false_eq_true, flipRight_isDegenerate]
-  have flipL_u2 : ∀ (p : Bool) (op : B2Op),
-      (if p then op.flipLeft else op).isU2 = op.isU2 := fun p op => by
-    cases p <;> simp only [↓reduceIte, Bool.false_eq_true, flipLeft_isU2]
-  have flipR_u2 : ∀ (p : Bool) (op : B2Op),
-      (if p then op.flipRight else op).isU2 = op.isU2 := fun p op => by
-    cases p <;> simp only [↓reduceIte, Bool.false_eq_true, flipRight_isU2]
-  rw [flipR_deg, flipL_deg] at hnd
-  rw [flipR_u2, flipL_u2]
+  have hite : ∀ (p : Bool) (op' op : B2Op) (f : B2Op → Bool), f op' = f op →
+      f (if p then op' else op) = f op := fun p _ _ _ h => by
+    cases p <;> simp only [↓reduceIte, Bool.false_eq_true, h]
+  rw [hite _ _ _ B2Op.isDegenerate (flipRight_isDegenerate _),
+    hite _ _ _ B2Op.isDegenerate (flipLeft_isDegenerate _)] at hnd
+  rw [hite _ _ _ B2Op.isU2 (flipRight_isU2 _),
+    hite _ _ _ B2Op.isU2 (flipLeft_isU2 _)]
   exact hu g₀ hg₀ hnd
 
+/-- Affine substitution `C.substVar i j sgn` only flips input polarities and reindexes wires, preserving `EveryNonDegenerateIsU2`. -/
 theorem B2Circuit.substVar_everyNonDeg_isU2 {C : B2Circuit}
     (hu : C.EveryNonDegenerateIsU2) (i j : Nat) (sgn : Bool) :
     (C.substVar i j sgn).EveryNonDegenerateIsU2 :=
@@ -7067,45 +7135,23 @@ theorem B2Circuit.substVar_everyNonDeg_isU2 {C : B2Circuit}
 /-- Constructive search for an unused input variable `< N`. -/
 private theorem exists_var_unused_or_all_used (C : B2Circuit) (N : Nat) :
     (∃ i < N, wireUses C i = 0) ∨ (∀ i < N, 0 < wireUses C i) := by
-  let p : Nat → Bool := fun i => decide (wireUses C i = 0)
-  match hfind : (List.range N).find? p with
-  | some i =>
-      left
-      have hmem := List.mem_of_find?_eq_some hfind
-      have hcond : p i = true := List.find?_some hfind
-      dsimp only [p] at hcond
-      exact ⟨i, List.mem_range.mp hmem, decide_eq_true_eq.mp hcond⟩
-  | none =>
-      right
-      intro i hi
-      have hf := List.find?_eq_none.mp hfind i (List.mem_range.mpr hi)
-      have hne : wireUses C i ≠ 0 := by
-        intro hz
-        dsimp only [p] at hf
-        rw [decide_eq_true hz] at hf
-        exact hf rfl
-      exact Nat.pos_of_ne_zero hne
+  let p := fun i => decide (wireUses C i = 0)
+  rcases hfind : (List.range N).find? p with _ | i
+  · exact Or.inr fun i hi => Nat.pos_of_ne_zero fun hz =>
+      (List.find?_eq_none.mp hfind i (List.mem_range.mpr hi)) (by dsimp only [p]; exact decide_eq_true hz)
+  · exact Or.inl ⟨i, List.mem_range.mp (List.mem_of_find?_eq_some hfind),
+      decide_eq_true_eq.mp (List.find?_some hfind : p i = true)⟩
 
 /-- Constructive search for a high-fanout input variable (`3 ≤ gateRefCount C i`). -/
 private theorem exists_var_fanout_ge3_or_le2 (C : B2Circuit) (N : Nat) :
     (∃ i < N, 3 ≤ gateRefCount C i) ∨ (∀ i < N, gateRefCount C i ≤ 2) := by
-  let p : Nat → Bool := fun i => decide (3 ≤ gateRefCount C i)
-  match hfind : (List.range N).find? p with
-  | some i =>
-      left
-      have hmem := List.mem_of_find?_eq_some hfind
-      have hcond : p i = true := List.find?_some hfind
-      dsimp only [p] at hcond
-      exact ⟨i, List.mem_range.mp hmem, decide_eq_true_eq.mp hcond⟩
-  | none =>
-      right
-      intro i hi
-      have hf := List.find?_eq_none.mp hfind i (List.mem_range.mpr hi)
-      by_contra hgt
-      have hge3 : 3 ≤ gateRefCount C i := by omega
-      dsimp only [p] at hf
-      rw [decide_eq_true hge3] at hf
-      exact hf rfl
+  let p := fun i => decide (3 ≤ gateRefCount C i)
+  rcases hfind : (List.range N).find? p with _ | i
+  · exact Or.inr fun i hi => Nat.le_of_not_lt fun hge3 =>
+      (List.find?_eq_none.mp hfind i (List.mem_range.mpr hi))
+        (by dsimp only [p]; exact decide_eq_true (Nat.succ_le_of_lt hge3))
+  · exact Or.inl ⟨i, List.mem_range.mp (List.mem_of_find?_eq_some hfind),
+      decide_eq_true_eq.mp (List.find?_some hfind : p i = true)⟩
 
 /-- Constructive search for a second gate `j₁ ≠ j₀` reading wire `w` when `2 ≤ gateRefCount C w`. -/
 private theorem exists_other_gate_of_gateRefCount_ge_two {C : B2Circuit} {w j₀ : Nat}
@@ -7577,14 +7623,9 @@ private theorem const_gate_eliminates_two_nonDeg_step (C₂ : B2Circuit) (hwf₂
     have hd1 := isConst_isDegenerate hc₁
     simp only [List.filter_append, List.filter_cons, hd1, hdeg₂, Bool.not_true,
       Bool.false_eq_true, ↓reduceIte, List.length_append, List.length_cons]
-    have hl1 : ((C₂.gates.take j₁).filter fun g => !g.op.isDegenerate).length ≤
-        (C₂.gates.take j₁).length := List.length_filter_le _ _
-    have hl2 : (((C₂.gates.drop (j₁ + 1)).take (j₂ - (j₁ + 1))).filter fun g =>
-        !g.op.isDegenerate).length ≤
-        ((C₂.gates.drop (j₁ + 1)).take (j₂ - (j₁ + 1))).length := List.length_filter_le _ _
-    have hl3 : ((C₂.gates.drop (j₂ + 1)).filter fun g => !g.op.isDegenerate).length ≤
-        (C₂.gates.drop (j₂ + 1)).length := List.length_filter_le _ _
-    omega
+    have hfl (xs : List B2Gate) := List.length_filter_le (fun g => !g.op.isDegenerate) xs
+    exact Nat.le_trans (Nat.add_le_add_right
+      (Nat.add_le_add (Nat.add_le_add (hfl _) (hfl _)) (hfl _)) 2) (by clear * -; omega)
   · have hnd₂ : (C₂.gates[j₂]'hj₂).op.isDegenerate = false := Bool.eq_false_iff.mpr hdeg₂
     let c₁ := (C₂.gates[j₁]'hj₁).op.f00
     let C₃ := C₂.removeGate j₁ (.const c₁)
@@ -7816,6 +7857,7 @@ exhibits a top-XOR degree-2 cycle. -/
 def NoPureXorCycle (C : B2Circuit) : Prop :=
   ∀ C' : B2Circuit, CircuitElimStar C C' → ¬ HasTopXorDegreeTwoCycle C'
 
+/-- Every `U_2` circuit satisfies `NoPureXorCycle`, since `CircuitElimStar` preserves `EveryNonDegenerateIsU2` and therefore no reachable reduced circuit can have a top XOR gate. -/
 theorem isU2_noPureXorCycle {C : B2Circuit} (hu : C.IsU2) : NoPureXorCycle C := by
   intro C' hstar hcyc
   have hu' := circuitElimStar_everyNonDeg_isU2 hstar (C.isU2_implies_everyNonDeg hu)
@@ -7913,6 +7955,13 @@ private theorem dk_step_fanout3 (N d : Nat) (f : Word → Bool) (C' : B2Circuit)
 section DKStepsIrred
 attribute [local irreducible] B2Circuit.restrictVar B2Circuit.removeGate B2Circuit.substVar B2Circuit.dropVar B2Circuit.restrictVarKeep B2Circuit.substVarKeep
 
+private theorem b2Op_linearXor_flipLeft_eval (op : B2Op) (ho : op.isLinearXor = true) (v : Bool) :
+    let s := xor op.f00 v
+    let op' := if s then op.flipLeft else op
+    op'.eval true true = v ∧ op'.eval false false = v := by
+  rcases op with ⟨a, b, c, d⟩; cases a <;> cases b <;> cases c <;> cases d <;> cases v <;>
+    first | exact absurd ho Bool.false_ne_true | exact ⟨rfl, rfl⟩
+
 private theorem dk_step_xor_andConsumer (N d : Nat) (f : Word → Bool) (C' : B2Circuit)
     (hwf' : C'.WellFormed) (hvc' : C'.varCount = N) (hred' : C'.Reduced)
     (hN_large : 2 * (d + 1) < N)
@@ -7964,15 +8013,7 @@ private theorem dk_step_xor_andConsumer (N d : Nat) (f : Word → Bool) (C' : B2
     simp only [hll_0, hrl_ne, ↓reduceIte, decide_true, decide_false,
       Bool.true_and, Bool.false_and, Bool.false_eq_true]
     refine ⟨rfl, ?_⟩
-    have hlin : ∀ op : B2Op, op.isLinearXor = true → ∀ v : Bool,
-        let s := xor op.f00 v
-        let op' := if s then op.flipLeft else op
-        op'.eval true true = v ∧ op'.eval false false = v := by
-      intro op ho v
-      rcases op with ⟨a, b, c, d⟩
-      revert ho
-      cases a <;> cases b <;> cases c <;> cases d <;> cases v <;> decide
-    exact hlin g₀.op hxor0 v_kill
+    exact b2Op_linearXor_flipLeft_eval g₀.op hxor0 v_kill
   let C₂ := C₁.removeGate 0 (.const v_kill)
   have hwf₂ : C₂.WellFormed := C₁.removeGate_wellFormed hwf₁ hne₁ rfl
   have hsz₂ : C₂.size + 1 = C'.size := by
@@ -8389,9 +8430,7 @@ private theorem dk_step_and_fanout2 (N d : Nat) (f : Word → Bool) (C' : B2Circ
     rw [hget_j1] at hC₂_g1_eq
     have hC₂_g1_const : (C₂.gates[j₁']'hj₁'_lt).op.isConst = true := by
       have h0_lt_vc : 0 < C₁.varCount := by rw [hvc₁]; omega
-      have hdummy0 : (if (if v = 0 then 1 else 0) < v then (if v = 0 then 1 else 0)
-          else (if v = 0 then 1 else 0) - 1) = 0 := by
-        cases v <;> rfl
+      have hdummy0 := shiftIdx_dummy0 v
       rw [hC₂_g1_eq]
       dsimp only [substWireInGate]
       rcases hreads_jv_C' with hlv | hrv
@@ -8887,13 +8926,16 @@ def bitLen (n : Nat) : Nat :=
   if _h : n = 0 then 0 else bitLen (n / 2) + 1
 termination_by n
 
+/-- The binary bit-length of `0` is `0`. -/
 @[simp] theorem bitLen_zero : bitLen 0 = 0 := by
   rw [bitLen]; rfl
 
+/-- Recursive unfolding of `bitLen` on any positive natural number `n + 1`. -/
 theorem bitLen_pos_succ (n : Nat) : bitLen (n + 1) = bitLen ((n + 1) / 2) + 1 := by
   rw [bitLen]
   simp only [Nat.add_one_ne_zero, ↓reduceDIte]
 
+/-- Binary bit-length `bitLen` is monotone (`a ≤ b → bitLen a ≤ bitLen b`). -/
 theorem bitLen_mono {a b : Nat} (h : a ≤ b) : bitLen a ≤ bitLen b := by
   induction a using Nat.strongRecOn generalizing b with
   | ind a ih =>
@@ -8906,6 +8948,7 @@ theorem bitLen_mono {a b : Nat} (h : a ≤ b) : bitLen a ≤ bitLen b := by
               rw [bitLen_pos_succ, bitLen_pos_succ]
               exact Nat.succ_le_succ (ih ((a' + 1) / 2) (by omega) (Nat.div_le_div_right h))
 
+/-- Every natural number `n` satisfies `n < 2 ^ bitLen n`. -/
 theorem lt_two_pow_bitLen (n : Nat) : n < 2 ^ bitLen n := by
   induction n using Nat.strongRecOn with
   | ind n ih =>
@@ -8916,6 +8959,7 @@ theorem lt_two_pow_bitLen (n : Nat) : n < 2 ^ bitLen n := by
           have hdiv := ih ((n' + 1) / 2) (by omega)
           omega
 
+/-- Every `k`-bit all-ones number `2^k - 1` has binary bit-length at most `k`. -/
 theorem bitLen_two_pow_sub_one (k : Nat) : bitLen (2 ^ k - 1) ≤ k := by
   induction k with
   | zero => simp only [Nat.pow_zero, Nat.sub_self, bitLen_zero, Nat.le_refl]
@@ -9019,6 +9063,7 @@ def concreteFourGateCircuit : B2Circuit :=
     ⟨.andOp, 2, 3⟩, ⟨.andOp, 4, 5⟩, ⟨.andOp, 6, 7⟩, ⟨.andOp, 8, 1⟩],
    .wire 9 false⟩
 
+/-- Verification that the concrete `8`-gate witness `concreteFourGateCircuit` is topologically well-formed. -/
 theorem concreteFourGateCircuit_wellFormed : concreteFourGateCircuit.WellFormed := by
   refine B2Circuit.wellFormed_of_forall rfl fun i hi => ?_
   have h : (List.range 8).all (fun k =>
@@ -9028,6 +9073,7 @@ theorem concreteFourGateCircuit_wellFormed : concreteFourGateCircuit.WellFormed 
   rw [List.getElem?_eq_getElem hi, Option.map_some, Option.getD_some, decide_eq_true_eq] at hmem
   exact hmem
 
+/-- Setting input `0` to `false` and simplifying eliminates at least `4` gates from `concreteFourGateCircuit`. -/
 theorem concreteFourGateCircuit_elim_le4 :
     (concreteFourGateCircuit.restrictVar 0 false).simplify.size + 4 ≤
       concreteFourGateCircuit.size := by
@@ -9038,14 +9084,17 @@ inductive StepFourB2 : Type
   | init
   | collapsed
 
+/-- Underlying `B2Circuit` at each state of the `2`-state witness `StepFourB2`. -/
 def StepFourB2.circuit : StepFourB2 → B2Circuit
   | .init => concreteFourGateCircuit
   | .collapsed => (concreteFourGateCircuit.restrictVar 0 false).simplify
 
+/-- Independent-parameter count (`1` at `.init`, `0` at `.collapsed`) for the `StepFourB2` witness. -/
 def StepFourB2.indepParams : StepFourB2 → Nat
   | .init => 1
   | .collapsed => 0
 
+/-- Both states of `StepFourB2` carry a well-formed `B2Circuit`. -/
 theorem StepFourB2.circuit_wellFormed (s : StepFourB2) : s.circuit.WellFormed := by
   cases s with
   | init => exact concreteFourGateCircuit_wellFormed
@@ -9075,6 +9124,7 @@ def concreteIndepParamGateElim : IndepParamGateElim StepFourB2 where
     | collapsed =>
         exact absurd hs (by decide)
 
+/-- Instantiation of `mishra_santhanam_4n_gate_elimination_theorem` on `concreteIndepParamGateElim`, showing the framework is non-vacuously realized by a concrete `B2Circuit`. -/
 theorem concreteFourGateCircuit_lower_bound :
     concreteFourGateCircuit.size ≥ 4 * 1 - 4 * (0 * bitLen 1 + 0) - 0 :=
   mishra_santhanam_4n_gate_elimination_theorem concreteIndepParamGateElim
@@ -9095,6 +9145,7 @@ def gatePinCount (gs : List B2Gate) (v : Nat) : Nat :=
 def b2_inputDeg (C : B2Circuit) (v : Nat) : Nat :=
   gatePinCount C.gates v
 
+/-- The gate-pin fanout `b2_inputDeg C v` is bounded above by total wire uses `wireUses C v` (which also counts `C.out`). -/
 theorem b2_inputDeg_le_wireUses (C : B2Circuit) (v : Nat) :
     b2_inputDeg C v ≤ wireUses C v :=
   Nat.le_add_right _ _

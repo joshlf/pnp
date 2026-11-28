@@ -3,24 +3,57 @@ import PNP.OracleOneQueryApplication
 import PNP.OracleFiniteSchedule
 import PNP.OracleCircuitFresh
 
-/-! Standard-model linear-time circuit-SAT collapse for every reserved finite
-extension of `CircuitClosureOracle.bstar` via the verified physical one-query
-machine, instantiation of `OracleFiniteSchedule.uniform_finite_family`,
-and unconditional `O09` all-clock solver non-uniformity across collapsing
-oracles on `OracleCircuit.Sat`. -/
+/-!
+# Linear-Time Circuit-SAT Collapse and Solver Non-Uniformity for `B*`
+
+This module connects the circuit-closure oracle `CircuitClosureOracle.bstar` (`B*`)
+to the concrete one-query oracle tape machine (`OracleOneQueryApplication`) and
+establishes two complementary facts on the standard model `Nat`:
+
+1. **Uniform linear-time collapse for every reserved finite extension of `B*`
+   (`solverCode`, `solver_eval`, `solver_decides_sat`, `finiteOracle_bstar_collapsing`):**
+   Whenever every word in a finite list `S` begins with `true` (so `S` does not
+   collide with packet queries, which begin with `false`), the one-query machine
+   `solverCode S` decides `OracleCircuit.Sat (finiteOracle bstar S)` in linear
+   transition time `(3 * encodeTableNat S + 31) * (|x| + 1)`, issuing a single
+   oracle query `BoundedAcceptance.encode (encodeTableNat S) x 0`.
+2. **Primitive-recursive solver compilation (`oneQueryCode_zero_primrec`,
+   `solverCode_primrec`, `solverCoeff_primrec`):** The transition table of the
+   `beta = 0, exp = 0` one-query machine is matched against an explicit
+   index-arithmetic formula `explicitProgram`, avoiding string-address lookup
+   inside the primitive-recursiveness proof.
+3. **Finite-schedule diagonalization and solver non-uniformity
+   (`bstar_uniform_finite_family`, `bstar_family_collapsing`,
+   `no_uniform_collapsing_solver`):** Instantiating `OracleFiniteSchedule` on
+   `bstar` yields a primitive-recursive family of collapsing oracles that defeats
+   any bounded prefix of clocked programs; moreover, no single oracle program `e`
+   can decide `OracleCircuit.Sat A` across all collapsing oracles `A`, even when
+   the polynomial clock parameters `(c, k)` are allowed to depend arbitrarily on `A`.
+
+**Scope boundary.** All results here concern relativized oracle circuit-SAT over
+`bstar` and its finite extensions on `Nat`; they do not address unrelativized
+`P vs NP`.
+-/
 namespace PNP.CircuitClosureCollapse
 open PNP.OracleCircuit PNP.OracleTapeMachine PNP.HFSWordTable PNP.CircuitClosureOracle
 
-/-- Numerical program code of the 1-query solver for `finiteOracle bstar S`. -/
+/-! ## One-Query Solver Parameters and Primitive-Recursive Compilation -/
+
+/-- Numerical program code of the one-query oracle machine solving
+`OracleCircuit.Sat (finiteOracle bstar S)` by querying the packet for `S`. -/
 def solverCode (S : List Word) : Nat := OracleOneQueryReduction.code (encodeTableNat S) 0 0
 
-/-- Linear transition-budget coefficient `3 * encodeTableNat S + 31`. -/
+/-- Linear transition-budget coefficient `3 * encodeTableNat S + 31` for
+`solverCode S`, matching `OracleOneQueryReduction.coefficient (encodeTableNat S) 0 0`. -/
 def solverCoeff (S : List Word) : Nat := 3 * encodeTableNat S + 31
 
 open Primrec in
+/-- The linear time-budget coefficient `solverCoeff` is primitive recursive in `S`. -/
 theorem solverCoeff_primrec : Primrec solverCoeff :=
   nat_add.comp (nat_mul.comp (const 3) encodeTableNat_primrec) (const 31)
 
+-- Explicit numeric compilation of the `beta = 0, exp = 0` one-query program,
+-- bypassing string-based state-name lookup to make primitive recursiveness direct.
 private def syms : List Symbol := [none, some false, some true]
 private def mkRow (f : Symbol → Symbol → Instruction) : List Instruction := syms.flatMap fun w => syms.map fun q => f w q
 private def jumpRow (t op : Nat) : List Instruction := List.replicate 9 (t, t, op)
@@ -167,12 +200,22 @@ private theorem program_eq_explicitProgram (e : Nat) : OneQueryCandidate.program
       cn_jump a17, cn_jump a17, cn_jump a17⟩
 end ProgramEq
 
+/-- The numerical program code `OracleOneQueryReduction.code e 0 0` is primitive
+recursive in the table index `e`. -/
 theorem oneQueryCode_zero_primrec : Primrec (fun e : Nat => OracleOneQueryReduction.code e 0 0) :=
   (Primrec.encode.comp explicitProgram_primrec).of_eq fun e => by simp [OracleOneQueryReduction.code, program_eq_explicitProgram]
+/-- The solver program code `solverCode S` is primitive recursive in the finite
+extension table `S`. -/
 theorem solverCode_primrec : Primrec solverCode := oneQueryCode_zero_primrec.comp encodeTableNat_primrec
 private theorem coeff_eq (S : List Word) : OracleOneQueryReduction.coefficient (encodeTableNat S) 0 0 = solverCoeff S := by
   simp [OracleOneQueryReduction.coefficient, solverCoeff]
 
+/-! ## Correctness, Query Transcript, and Collapse Witnesses -/
+
+/-- Exact linear-time evaluation of `solverCode S` on `finiteOracle bstar S`:
+provided every word in `S` begins with `true` (disjoint from the `false`-prefixed
+packet query), the machine halts in `solverCoeff S * (|x| + 1)` steps with
+output `satBool (finiteOracle bstar S) x`. -/
 theorem solver_eval (S : List Word) (hS : ∀ q ∈ S, ∃ z, q = true :: z) (x : Word) :
     evalCode (solverCode S) (finiteOracle bstar S) x (solverCoeff S * (x.length + 1)) = some (satBool (finiteOracle bstar S) x) := by
   have hans : finiteOracle bstar S (BoundedAcceptance.encode (encodeTableNat S) x 0) = satBool (finiteOracle bstar S) x := by
@@ -180,23 +223,35 @@ theorem solver_eval (S : List Word) (hS : ∀ q ∈ S, ∃ z, q = true :: z) (x 
   simpa only [solverCode, coeff_eq, Nat.zero_mul, Nat.add_zero, hans] using
     (OracleOneQueryApplication.arbitrary_oracle (encodeTableNat S) 0 0 (finiteOracle bstar S) x).1
 
+/-- Query transcript of `solverCode S`: on input `x`, the run issues exactly one
+oracle query, namely `BoundedAcceptance.encode (encodeTableNat S) x 0`. -/
 theorem solver_transcript (S : List Word) (x : Word) :
     transcriptCode (solverCode S) (finiteOracle bstar S) x (solverCoeff S * (x.length + 1)) = [BoundedAcceptance.encode (encodeTableNat S) x 0] := by
   simpa only [solverCode, coeff_eq, Nat.zero_mul, Nat.add_zero] using
     (OracleOneQueryApplication.arbitrary_oracle (encodeTableNat S) 0 0 (finiteOracle bstar S) x).2
 
+/-- Combined halting and semantic correctness of `solverCode S` for
+`OracleCircuit.Sat (finiteOracle bstar S)` on reserved extensions `S`. -/
 theorem solver_decides_sat (S : List Word) (hS : ∀ q ∈ S, ∃ z, q = true :: z) (x : Word) :
     evalCode (solverCode S) (finiteOracle bstar S) x (solverCoeff S * (x.length + 1)) = some (satBool (finiteOracle bstar S) x) ∧
     (satBool (finiteOracle bstar S) x = true ↔ Sat (finiteOracle bstar S) x) := ⟨solver_eval S hS x, satBool_iff_sat _ _⟩
 
+/-! ## Finite-Schedule Family and All-Clock Solver Non-Uniformity -/
+
 open OracleFiniteSchedule in
-/-- `bstar` instantiates `OracleFiniteSchedule.uniform_finite_family`. -/
+/-- Instantiation of `OracleFiniteSchedule.uniform_finite_family` on `bstar`:
+produces a primitive-recursive family `family bstar p` of finite reserved
+extensions of `bstar` of size at most `p` that agree with `bstar` on all words
+shorter than `p` while defeating every clocked program with index `< p`. -/
 theorem bstar_uniform_finite_family :
     Primrec₂ (family bstar) ∧ (∀ p : Nat, (state bstar p p).1.length ≤ p) ∧
     (∀ (p : Nat) (q : Word), q.length < p → family bstar p q = bstar q) ∧
     (∀ p i : Nat, i < p → ¬ Correct (family bstar p) i) :=
   uniform_finite_family bstar bstar_primrec bstar_prefix_one
 
+/-- Unpacked diagonalization guarantee: for any triple `(e, c, k)` whose code
+index is strictly below `p`, program `e` with clock `c * (|x| + 1)^k` fails to
+decide `OracleCircuit.Sat` relative to `OracleFiniteSchedule.family bstar p`. -/
 theorem bstar_family_defeats_program_and_bound (e c k p : Nat) (hi : CodedClockedFamily.index e c k < p) :
     ¬ ∀ xs : Word, ∃ b : Bool, evalCode e (OracleFiniteSchedule.family bstar p) xs (c * (xs.length + 1) ^ k) = some b ∧
       (b = true ↔ Sat (OracleFiniteSchedule.family bstar p) xs) :=
@@ -207,21 +262,35 @@ within an explicit polynomial transition budget `c * (|x| + 1)^k`. -/
 def CollapsingOracle (A : Word → Bool) : Prop :=
   ∃ e c k : Nat, ∀ x : Word, ∃ b : Bool, evalCode e A x (c * (x.length + 1) ^ k) = some b ∧ (b = true ↔ Sat A x)
 
+/-- Every reserved finite extension `finiteOracle bstar S` (with all entries of
+`S` prefixed by `true`) is a collapsing oracle, witnessed by the linear-time
+one-query solver `solverCode S`. -/
 theorem finiteOracle_bstar_collapsing (S : List Word) (hS : ∀ q ∈ S, ∃ z, q = true :: z) :
     CollapsingOracle (finiteOracle bstar S) :=
   ⟨solverCode S, solverCoeff S, 1, fun x => ⟨satBool (finiteOracle bstar S) x, by simpa using solver_eval S hS x, satBool_iff_sat _ _⟩⟩
 
+/-- The base oracle `bstar` itself is a collapsing oracle (taking `S = []`). -/
 theorem bstar_collapsing : CollapsingOracle bstar := by
   have h : finiteOracle bstar [] = bstar := by funext q; simp [finiteOracle]
   simpa only [h] using finiteOracle_bstar_collapsing [] fun _ h => absurd h List.not_mem_nil
 
+/-- Every member `OracleFiniteSchedule.family bstar p` of the diagonalizing
+family is itself a collapsing oracle, because its finite table only inserts
+`true`-prefixed words. -/
 theorem bstar_family_collapsing (p : Nat) : CollapsingOracle (OracleFiniteSchedule.family bstar p) :=
   finiteOracle_bstar_collapsing _ fun q hq => ((OracleFiniteSchedule.state_structural bstar p p).2.1 q hq).1
 
 open OracleCircuitFresh in
-/-- `O09` on `OracleCircuit.Sat`: No single oracle machine `e` solves
-`OracleCircuit.Sat A` across all collapsing oracles `A`, even when the polynomial
-clock parameters `(c, k)` are allowed to depend arbitrarily on `A`. -/
+/-- All-clock solver non-uniformity across collapsing oracles: no single oracle
+machine `e` decides `OracleCircuit.Sat A` for every `CollapsingOracle A`, even
+when the polynomial clock parameters `(c, k)` are allowed to depend arbitrarily
+on `A`.
+
+Proof idea: apply `e` to `A₀ = finiteOracle bstar []` on a diagonal test circuit
+`xs₀ = testCircuit n₀`, pick a `true`-prefixed word `q` of length `n₀ + 1` not
+queried in the transcript, and flip `q` to `true` to form the collapsing oracle
+`A₁ = finiteOracle bstar [q]`. Transcript agreement forces `e` to keep its `A₀`
+answer `false` within `t₀` steps, contradicting `Sat A₁ xs₀` via `evalCode_unique`. -/
 theorem no_uniform_collapsing_solver :
     ¬ ∃ e : Nat, ∀ A : Word → Bool, CollapsingOracle A →
       ∃ c k : Nat, ∀ x : Word, ∃ b : Bool, evalCode e A x (c * (x.length + 1) ^ k) = some b ∧ (b = true ↔ Sat A x) := by

@@ -2,13 +2,18 @@ import PNP.StandardRoot
 import Foundation.FirstOrder.LK.Completeness
 
 /-!
-# Classical reading of actual intuitionistic theory proofs
+# Classical reading of intuitionistic first-order theory proofs
 
-The source and target are Foundation's first-order proof systems. This is a
-noncomputable proof-existence embedding through classical soundness and
-completeness, not an effective coded proof transformer. It applies to any
-intuitionistic theory. Identifying the classical image of a chosen HA axiom
-presentation with PA is a separate obligation.
+This module embeds provability in any intuitionistic first-order theory
+`T : Theoryᵢ L` into classical first-order provability (`Theory L`) under the
+direct `classicalReading` translation, using Foundation's classical soundness
+and completeness (`Theory.Proof.small_complete`).
+
+Scope note: this is a noncomputable proof-existence embedding via semantics
+and completeness, not an effective coded proof transformer. It applies to any
+intuitionistic theory; verifying that a concrete classical target theory (such
+as Peano arithmetic) proves the `classicalReading` of a chosen intuitionistic
+axiom set is isolated by `embed_into_theory` as a separate obligation.
 -/
 
 namespace PNP.ClassicalEmbedding
@@ -20,16 +25,21 @@ open PNP.StandardRoot
 universe u
 variable {L : Language.{u}}
 
-/-- Apply the direct classical reading to the actual intuitionistic axioms. -/
+/-- Image of an intuitionistic theory `T` under the direct classical reading
+of its axioms (`classicalReading '' T`). -/
 def classicalTheory (T : Theoryᵢ L) : Theory L := classicalReading '' T
 
+/-- Embedding a semisentence `A` (which has no free variables) into the space
+of formulas with free variables does not affect Tarski truth, regardless of the
+free-variable assignment `fv`. -/
 @[simp] lemma truth_emb {V : Type*} [Tarski.Structure L V]
     {n : Nat} (A : Semisentenceᵢ L n) (bv : Fin n → V) (fv : Nat → V) :
     Truth bv fv (Rewriting.emb A) ↔ Truth bv Empty.elim A := by
   simp [Rewriting.emb, truth_rew, Empty.eq_elim]
 
-/-- Any classical model of the axiom readings satisfies the reading of every
-actual intuitionistic theory proof. -/
+/-- Semantic soundness of intuitionistic theory proofs in classical models:
+every nonempty classical `L`-structure satisfying `classicalTheory T` satisfies
+`classicalReading A` whenever `T` proves `A`. -/
 theorem theory_classical_sound {V : Type*} [Nonempty V] [Tarski.Structure L V]
     {T : Theoryᵢ L} {A : Sentenceᵢ L}
     (hT : V↓[L] ⊧* classicalTheory T) (d : T.Proof A) :
@@ -46,8 +56,9 @@ theorem theory_classical_sound {V : Type*} [Nonempty V] [Tarski.Structure L V]
   have hread := (truth_emb A ![] (fun _ => v)).mp hd
   simpa [Truth, models_iff] using hread
 
-/-- Provability in the actual intuitionistic theory implies provability of its
-classical reading in the theory of classical axiom readings. -/
+/-- Any intuitionistic proof `d : T.Proof A` witnesses classical provability
+`classicalTheory T ⊢ classicalReading A`, obtained via `theory_classical_sound`
+and classical completeness. -/
 theorem proof_embedding {T : Theoryᵢ L} {A : Sentenceᵢ L} (d : T.Proof A) :
     classicalTheory T ⊢ classicalReading A := by
   apply Theory.Proof.small_complete
@@ -55,19 +66,24 @@ theorem proof_embedding {T : Theoryᵢ L} {A : Sentenceᵢ L} (d : T.Proof A) :
   intro V _ _ hT
   exact theory_classical_sound hT d
 
+/-- Provability-level form of `proof_embedding`: unpacks `T ⊢ A` to conclude
+`classicalTheory T ⊢ classicalReading A`. -/
 theorem provability_embedding {T : Theoryᵢ L} {A : Sentenceᵢ L}
     (h : T ⊢ A) : classicalTheory T ⊢ classicalReading A := by
   obtain ⟨d⟩ := h
   exact proof_embedding d
 
-/-- Return an actual classical proof object; choice of that object through
-completeness makes this conversion noncomputable. -/
+/-- Extracts an explicit classical proof object from an intuitionistic proof
+`d : T.Proof A`. Noncomputable because it invokes `Classical.choice` on
+`proof_embedding d`. -/
 noncomputable def proofObjectEmbedding {T : Theoryᵢ L} {A : Sentenceᵢ L}
     (d : T.Proof A) : (classicalTheory T).Proof (classicalReading A) :=
   Classical.choice (proof_embedding d)
 
-/-- A concrete target theory suffices once it proves every axiom reading.
-This isolates the remaining finite HA-to-PA axiom checks. -/
+/-- Transfers intuitionistic provability `T ⊢ A` into any classical target
+theory `U` that proves `classicalReading B` for every axiom `B ∈ T`, via
+`Theory.Proof.cut`. This isolates theory-specific checks (such as HA-to-PA
+axiom translations) from the general embedding. -/
 theorem embed_into_theory [L.DecidableEq] {T : Theoryᵢ L} {U : Theory L}
     (haxioms : ∀ B ∈ T, U ⊢ classicalReading B)
     {A : Sentenceᵢ L} (h : T ⊢ A) : U ⊢ classicalReading A := by

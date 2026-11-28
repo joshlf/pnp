@@ -6,31 +6,35 @@ import PNP.PrimitiveProofPredicate
 import PNP.BinaryUnaryCompare
 
 /-!
-# Cook–Reckhow Proof Systems, Krajíček–Pudlák Optimality, and Soundness Obstructions (`D1`)
+# Cook–Reckhow Proof Systems, Krajíček–Pudlák Optimality, and Soundness Obstructions
 
-Level-1 Possibility Tree Node `D1` (`PNP/OptimalProofSystems.lean`):
-1. **`D1a` (Cook–Reckhow Theorem, 1979):** Physical `BinaryMachine` verifiers for
+This module formalizes four results about propositional proof systems on physical
+`BinaryMachine` verifiers and their interaction with formal soundness proofs in Peano
+arithmetic:
+
+1. **Cook–Reckhow Equivalence (1979):** Physical `BinaryMachine` verifiers for
    `coSatWord` (`!satWord xs`) and `unSatWord` (`(decodeFormula xs).isSome && !satWord xs`),
    proving `InNP coSatWord ↔ (∃ V : CookReckhowVerifier, PolyBoundedProofs V)`,
    `InNP unSatWord ↔ (∃ S : CookReckhowSystem, PolyBoundedFor S)`,
    `InNP unSatWord ↔ InNP coSatWord`, `InNP satWord`, and `np_closed_under_complement_iff`.
-2. **`D1b` (Krajíček–Pudlák Optimality → `CoNP_Q4_Model`):** Constructive,
+2. **Krajíček–Pudlák Optimality to Standard-Model `CoNP_Q4_Model`:** Constructive,
    `Classical.choice`-free witness of `CoNP_Q4_Model` from any `IsOptimalProofSystem`
-   or `IsPOptimalProofSystem`, contrasted with an explicit `baseUnsatVerifier` and
-   non-constructive classical case-splitting.
-3. **`D1c` (Uncertified Combiner Spoofing Barrier):** Unconditional refutation of
-   disjunctive and black-box `UNSAT` verifier combiners in the presence of a single
-   unsound candidate (`uncertified_disjunctive_combiner_unsound`,
+   or `IsPOptimalProofSystem`, contrasted with an explicit `truthTableVerifier` baseline
+   and non-constructive classical case-splitting.
+3. **Uncertified Combiner Spoofing Barrier:** Unconditional refutation of
+   disjunctive and black-box `UNSAT` verifier combiners when even a single unsound
+   candidate is present (`uncertified_disjunctive_combiner_unsound`,
    `unsound_candidate_spoofs_blackbox_combiner`).
-4. **`D1d` (`Peano`-Certified Proof Enumerator vs. Consistency-Switched Verifier):**
-   Linear-overhead universal simulation of all `PeanoSoundCert` proof systems via
+4. **`Peano`-Certified Proof Enumerator vs. Consistency-Switched Verifier:**
+   Additive-overhead universal simulation of all `PeanoSoundCert` proof systems via
    `checkProofPeanoAST`, contrasted with an explicit consistency-switched `UNSAT`
-   proof relation `switchedUnsatProof` that is 100% sound and complete in `Nat` under
-   `[Entailment.Consistent Peano]` yet has `Peano`-unprovable soundness by
-   Gödel's Second Incompleteness Theorem (`PNP.Incompleteness`).
+   proof relation `switchedUnsatProof` that is sound and complete in `Nat` under
+   `[Entailment.Consistent Peano]` yet whose soundness sentence is unprovable in
+   `Peano` by Gödel's Second Incompleteness Theorem (`PNP.Incompleteness`).
 
-Scope note (`PNP/AGENTS.md`): Ordinary `P = NP`, `NP = coNP`, and `IsOptimalProofSystem`
-remain open mathematical problems; none is claimed unconditionally here.
+Scope note: Ordinary `P = NP`, `NP = coNP`, and the existence of an optimal proof
+system (`IsOptimalProofSystem`) remain open mathematical problems; none is claimed
+unconditionally here.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -55,31 +59,38 @@ well-formed encoded propositional formula (`decodeFormula xs = some ⟨n, f⟩`)
 def unSatWord (xs : Word) : Bool :=
   (decodeFormula xs).isSome && !satWord xs
 
+/-- `coSatWord xs = true` iff `satWord xs = false`. -/
 @[simp] theorem coSatWord_eq_true_iff (xs : Word) :
     coSatWord xs = true ↔ satWord xs = false := by
   simp only [coSatWord, Bool.not_eq_true']
 
+/-- `coSatWord xs = false` iff `satWord xs = true`. -/
 @[simp] theorem coSatWord_eq_false_iff (xs : Word) :
     coSatWord xs = false ↔ satWord xs = true := by
   simp only [coSatWord, Bool.not_eq_false']
 
+/-- On a canonical formula encoding `encodeFormula f`, `coSatWord` evaluates to `!FiniteSearch.sat f`. -/
 @[simp] theorem coSatWord_encodeFormula {n : Nat} (f : Formula n) :
     coSatWord (encodeFormula f) = !FiniteSearch.sat f := by
   simp only [coSatWord, SATCertificate.satWord_encodeFormula]
 
+/-- On a canonical formula encoding `encodeFormula f`, `unSatWord` evaluates to `!FiniteSearch.sat f`. -/
 @[simp] theorem unSatWord_encodeFormula {n : Nat} (f : Formula n) :
     unSatWord (encodeFormula f) = !FiniteSearch.sat f := by
   simp only [unSatWord, SATCertificate.decodeFormula_encodeFormula, Option.isSome_some,
     Bool.true_and, SATCertificate.satWord_encodeFormula]
 
+/-- `unSatWord` and `coSatWord` agree on every well-formed `encodeFormula f`. -/
 theorem unSatWord_eq_coSatWord_of_encodeFormula {n : Nat} (f : Formula n) :
     unSatWord (encodeFormula f) = coSatWord (encodeFormula f) := by
   simp only [unSatWord_encodeFormula, coSatWord_encodeFormula]
 
+/-- Any malformed word (`decodeFormula xs = none`) is rejected by `unSatWord`. -/
 theorem unSatWord_eq_false_of_malformed {xs : Word} (h : decodeFormula xs = none) :
     unSatWord xs = false := by
   simp only [unSatWord, h, Option.isSome_none, Bool.false_and]
 
+/-- `coSatWord xs` holds iff either `unSatWord xs` holds or `xs` fails to decode as a formula. -/
 theorem coSatWord_eq_unSatWord_or_malformed (xs : Word) :
     coSatWord xs = (unSatWord xs || (decodeFormula xs).isNone) := by
   rcases h : decodeFormula xs with _ | ⟨n, f⟩
@@ -88,11 +99,13 @@ theorem coSatWord_eq_unSatWord_or_malformed (xs : Word) :
   · simp only [coSatWord, unSatWord, h, Option.isSome_some, Bool.true_and,
       Option.isNone_some, Bool.or_false]
 
+/-- Every word accepted by `unSatWord` is also accepted by `coSatWord`. -/
 theorem unSatWord_imp_coSatWord {xs : Word} (h : unSatWord xs = true) :
     coSatWord xs = true := by
   simp only [unSatWord, Bool.and_eq_true] at h
   simpa only [coSatWord, Bool.not_eq_true'] using h.2
 
+/-- `coSatWord` is primitive recursive, as Boolean negation of `satWord`. -/
 theorem coSatWord_primrec : Primrec coSatWord :=
   Primrec.not.comp satWord_primrec
 
@@ -130,23 +143,28 @@ private theorem lin_mul_sq_bound {t a b1 b2 S : Nat} (c0 c1 c2 : Nat)
 def pairProof (x π : Word) : Word :=
   unary x.length ++ x ++ π
 
+/-- Exact bit-length of `pairProof x π`: `2 * x.length + π.length + 1`. -/
 @[simp] theorem pairProof_length (x π : Word) :
     (pairProof x π).length = 2 * x.length + π.length + 1 := by
   simp only [pairProof, List.length_append, unary_length]; omega
 
+/-- Parsing the leading unary length prefix of `pairProof x π` recovers `(x.length, x ++ π)`. -/
 theorem parseUnary_pairProof (x π : Word) :
     parseUnary (pairProof x π) = some (x.length, x ++ π) := by
   simp only [pairProof, List.append_assoc, parseUnary_append]
 
+/-- Inverse of `pairProof`: parse the unary length prefix `n` and split the remainder into `(x, π)` of length `n` and the tail, returning `none` if malformed or truncated. -/
 def unpackPairProof (z : Word) : Option (Word × Word) := do
   let (n, rest) ← parseUnary z
   if n ≤ rest.length then some (rest.take n, rest.drop n) else none
 
+/-- `unpackPairProof` is a left inverse to `pairProof`. -/
 @[simp] theorem unpackPairProof_pairProof (x π : Word) :
     unpackPairProof (pairProof x π) = some (x, π) := by
   simp only [unpackPairProof, parseUnary_pairProof, bind, Option.bind_some,
     List.length_append, Nat.le_add_right, ↓reduceIte, List.take_left, List.drop_left]
 
+/-- `pairProof` is injective in both the formula word and the proof word. -/
 theorem pairProof_injective {x₁ pf₁ x₂ pf₂ : Word} :
     pairProof x₁ pf₁ = pairProof x₂ pf₂ ↔ x₁ = x₂ ∧ pf₁ = pf₂ := by
   constructor
@@ -155,6 +173,7 @@ theorem pairProof_injective {x₁ pf₁ x₂ pf₂ : Word} :
     simpa only [unpackPairProof_pairProof, Option.some.injEq, Prod.mk.injEq] using hu
   · rintro ⟨rfl, rfl⟩; rfl
 
+/-- `pairProof` is primitive recursive in both arguments. -/
 theorem pairProof_primrec : Primrec₂ pairProof :=
   Primrec.list_append.comp
     (Primrec.list_append.comp (unary_primrec.comp (Primrec.list_length.comp Primrec.fst)) Primrec.fst)
@@ -176,12 +195,15 @@ def invertIns (p : Program) (q : Nat) (a : Symbol) : Instruction :=
       else (p.length, 6)
   | none => (p.length, 6)
 
+/-- Transformed 3-symbol transition row for state `q` of `p` under output inversion. -/
 def invertRow (p : Program) (q : Nat) : List Instruction :=
   [invertIns p q none, invertIns p q (some false), invertIns p q (some true)]
 
+/-- Transform a `BinaryMachine` program `p` into one that accepts iff `p` rejects (and vice versa), appending a dead loop row `p.length` and a halting row `p.length + 1`. -/
 def invertProgram (p : Program) : Program :=
   (List.range p.length).map (invertRow p) ++ [constRow p.length 6, constRow (p.length + 1) 0]
 
+/-- `invertProgram p` adds exactly two auxiliary states to `p`. -/
 @[simp] theorem invertProgram_length (p : Program) :
     (invertProgram p).length = p.length + 2 := by
   simp only [invertProgram, List.length_append, List.length_map, List.length_range,
@@ -369,6 +391,7 @@ private theorem executes_to_halt_invertProgram {p : Program} {c fin' : Config} {
           obtain ⟨t₀, ht₀, fin, hex_p, hho⟩ := ih (Nat.le_of_lt hq'_lt) hfin hhead
           exact ⟨t₀ + 1, Nat.succ_lt_succ ht₀, fin, Executes.next hstep_p hex_p, hho⟩
 
+/-- Running `invertProgram p` for `fuel + 1` steps halts with output `b` iff `p` halts within `fuel` steps with output `!b`. -/
 theorem evaluate_invertProgram_succ (p : Program) (x : Word) (fuel : Nat) (b : Bool) :
     evaluate (invertProgram p) x (fuel + 1) = some b ↔ evaluate p x fuel = some (!b) := by
   rw [evaluate_spec, evaluate_spec]
@@ -387,6 +410,7 @@ theorem evaluate_invertProgram_succ (p : Program) (x : Word) (fuel : Nat) (b : B
       execComp hex_inv (Executes.next hs_end (Executes.refl _)), ?_⟩
     exact (haltOutput_invertProgram_iff p _ b).mpr ⟨rfl, rfl⟩
 
+/-- `invertProgram p` cannot halt in `0` steps because halting outputs pass through the extra rewrite state `p.length + 1`. -/
 theorem evaluate_invertProgram_zero (p : Program) (x : Word) :
     evaluate (invertProgram p) x 0 = none := by
   cases hev : evaluate (invertProgram p) x 0 with
@@ -411,9 +435,11 @@ theorem inP_complement {L : Word → Bool} (h : InP L) : InP (fun x => !L x) := 
   obtain ⟨t, ht, fin, hex, hho⟩ := (evaluate_spec _ x (c * N + 1) (!L x)).mp hev
   exact (evaluate_spec _ x ((c + 1) * N) (!L x)).mpr ⟨t, Nat.le_trans ht hle, fin, hex, hho⟩
 
+/-- `InP` is closed under Boolean complementation (`InP (!L) ↔ InP L`). -/
 theorem inP_complement_iff (L : Word → Bool) : InP (fun x => !L x) ↔ InP L :=
   ⟨fun h => by simpa using inP_complement h, inP_complement⟩
 
+/-- `coSatWord` is in `P` iff `satWord` is in `P`. -/
 theorem inP_coSatWord_iff_inP_satWord : InP coSatWord ↔ InP satWord :=
   inP_complement_iff satWord
 
@@ -424,8 +450,10 @@ which is tape-congruent to `([], none, encodeFields [x] ++ blanks 0)`. -/
 def enterFieldBlock : Block 1 :=
   Block.branch3 (0, 3) (0, 1) (0, 1)
 
+/-- `enterFieldBlock` occupies a single state. -/
 @[simp] theorem enterFieldBlock_len : enterFieldBlock.len = 1 := rfl
 
+/-- In one step from the `initial x` tape, `enterFieldBlock` positions the head on a leading blank immediately left of `x.map some`. -/
 theorem enterFieldBlock_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed enterFieldBlock p base exits) (x : Word) :
     Executes (step p) (base, (initial x).2) 1 (exits 0, [], none, x.map some) := by
@@ -443,9 +471,11 @@ theorem enterFieldBlock_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
           (t' := left ([], some true, tl.map some)) (by simp [action])
         simpa [initial, left] using hs
 
+/-- Wrap a 0-exit field-tape `Block 0` with `enterFieldBlock` to produce a standalone `Program` starting from `initial x`. -/
 def runFromInitial (B : Block 0) : Program :=
   (enterFieldBlock.seq B).toProgram
 
+/-- Evaluates `runFromInitial B` on `x` with fuel `1 + fuel` whenever `B` halts with output `ans` from the single-field tape `[x]` within `fuel` steps. -/
 theorem runFromInitial_eval {B : Block 0} (hB_pos : 0 < B.len) {x : Word} {fuel : Nat} {ans : Bool}
     (hrun : Installed B (runFromInitial B) 1 Fin.elim0 →
       ∃ tf fin, tf ≤ fuel ∧
@@ -469,18 +499,23 @@ theorem runFromInitial_eval {B : Block 0} (hB_pos : 0 < B.len) {x : Word} {fuel 
     (PNP.BinaryTapeCongruence.observation p hcfg).symm.trans hho
   exact evaluate_of_executes_halt (Nat.add_le_add_left htf 1) (execComp s0 hex') hho'
 
+/-- One-state `Block 2` that unconditionally leaves the tape unchanged and routes to exit `1`. -/
 def jumpExit1 : Block 2 :=
   Block.branch3 (1, 3) (1, 4) (1, 5)
 
+/-- Wraps a preprocessing `Block 2` with `enterFieldBlock` on entry and shifts the head right onto exit `0`'s output word for handoff to a tail `Program`. -/
 def branchPreprocessWrap (B : Block 2) : Block 2 :=
   (enterFieldBlock.seq B).seq2 ((Block.atom 2).retarget (fun _ => 0)) jumpExit1
 
+/-- Build a `Program` that runs preprocessing block `B`; on exit `0` it hands the rewritten word to `tail`, and on exit `1` it halts immediately with Boolean `b`. -/
 def branchPreprocessProgramBool (B : Block 2) (tail : Program) (b : Bool) : Program :=
   (branchPreprocessWrap B).branchProgram tail b
 
+/-- Specialization of `branchPreprocessProgramBool` that halts with `false` on preprocessing exit `1`. -/
 abbrev branchPreprocessProgram (B : Block 2) (tail : Program) : Program :=
   branchPreprocessProgramBool B tail false
 
+/-- If preprocessing block `B` reaches exit `1` within `fuel - 3` steps, `branchPreprocessProgramBool B tail b` halts with output `b` within `fuel` steps. -/
 theorem branchPreprocessBool_exit1 {B : Block 2} (hB_pos : 0 < B.len) (tail : Program) (b : Bool)
     {x : Word} {fuel : Nat}
     (hrun : ∀ {exB : Fin 2 → Nat}, Installed B (branchPreprocessProgramBool B tail b) 1 exB →
@@ -526,6 +561,7 @@ theorem branchPreprocessBool_exit1 {B : Block 2} (hB_pos : 0 < B.len) (tail : Pr
         Block.branch3_exec iPj (t := (tdL, some true, tdR)) (t' := (tdL, some true, tdR)) (by simp [action, write])
   exact branchProgram_exit1_eval (by omega) (execComp s0 (execComp hex1 s_pj))
 
+/-- If preprocessing block `B` reaches exit `1` within `fuel - 3` steps, `branchPreprocessProgram B tail` halts with `false` within `fuel` steps. -/
 theorem branchPreprocess_exit1 {B : Block 2} (hB_pos : 0 < B.len) (tail : Program)
     {x : Word} {fuel : Nat}
     (hrun : ∀ {exB : Fin 2 → Nat}, Installed B (branchPreprocessProgram B tail) 1 exB →
@@ -535,6 +571,7 @@ theorem branchPreprocess_exit1 {B : Block 2} (hB_pos : 0 < B.len) (tail : Progra
     evaluate (branchPreprocessProgram B tail) x fuel = some false :=
   branchPreprocessBool_exit1 hB_pos tail false hrun
 
+/-- If preprocessing block `B` rewrites `[x]` to `[y]` via exit `0` in `tf` steps and `tail` evaluates `y` to `ans` in `t₁` steps, then `branchPreprocessProgramBool B tail b` evaluates `x` to `ans` within `tf + 2 + t₁` steps. -/
 theorem branchPreprocessBool_exit0 {B : Block 2} (hB_pos : 0 < B.len) (tail : Program) (b : Bool)
     {x y : Word} {t₁ fuel : Nat} {ans : Bool}
     (hrun : ∀ {exB : Fin 2 → Nat}, Installed B (branchPreprocessProgramBool B tail b) 1 exB →
@@ -600,6 +637,7 @@ theorem branchPreprocessBool_exit0 {B : Block 2} (hB_pos : 0 < B.len) (tail : Pr
     (execComp (execComp s0 (execComp hex_mid hex_end)) hd)
     ((PNP.BinaryTapeCongruence.observation p hcd).symm.trans hobs)
 
+/-- Specialization of `branchPreprocessBool_exit0` for `branchPreprocessProgram` (`b = false`). -/
 theorem branchPreprocess_exit0 {B : Block 2} (hB_pos : 0 < B.len) (tail : Program)
     {x y : Word} {t₁ fuel : Nat} {ans : Bool}
     (hrun : ∀ {exB : Fin 2 → Nat}, Installed B (branchPreprocessProgram B tail) 1 exB →
@@ -615,12 +653,15 @@ theorem branchPreprocess_exit0 {B : Block 2} (hB_pos : 0 < B.len) (tail : Progra
 def cmpExit (a b : Nat) : Fin 3 :=
   if a < b then 0 else if a = b then 1 else 2
 
+/-- 3-exit `Block 3` lifting `BinaryUnaryCompare` to compare two adjacent unary fields `[1^a, 1^b]`, routing to exit `0` (`a < b`), `1` (`a = b`), or `2` (`a > b`). -/
 def unaryCompareBlock : Block 3 :=
   liftSub (PNP.BinaryUnaryCompare.programWithExits [] [] [])
     [(21, 0, 3), (22, 1, 3), (23, 2, 3)]
 
+/-- `unaryCompareBlock` consists of exactly `24` states. -/
 @[simp] theorem unaryCompareBlock_len : unaryCompareBlock.len = 24 := rfl
 
+/-- Execution and quadratic step bound for `unaryCompareBlock`: leaves `[1^a, 1^b]` intact and branches to `exits (cmpExit a b)` in at most `4 * (a + b + 2)^2 + 1` steps. -/
 theorem unaryCompareBlock_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
     (hinst : Installed unaryCompareBlock p base exits) (a b : Nat) (L R : List Symbol) :
     ∃ t ≤ 4 * (a + b + 2) ^ 2 + 1,
@@ -661,15 +702,19 @@ theorem unaryCompareBlock_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat
         exact liftSub_exit hinst (td := td) (td' := td) (by decide) rfl (by simp [action, write, td])
   exact ⟨PNP.BinaryUnaryCompare.cost a b + 1, by omega, execComp htr hexit⟩
 
+/-- `unaryCompareBlock` has positive state count. -/
 theorem unaryCompareBlock_len_pos : 0 < unaryCompareBlock.len := by decide
 
 attribute [irreducible] unaryCompareBlock
 
+/-- Irreducible wrapper around `indexedReadBlock` to keep downstream block-installation proofs fast. -/
 def irredIndexedRead : Block 3 := indexedReadBlock
 
+/-- `irredIndexedRead` has positive state count. -/
 theorem irredIndexedRead_len_pos : 0 < irredIndexedRead.len := by
   simp [irredIndexedRead, indexedReadBlock_len]
 
+/-- Execution and step bound for `irredIndexedRead`: reads `xs[i]?` from `[1^i, xs]` without modifying the tape and branches to `optBoolExit xs[i]?` in at most `8 * (i + 2)^2 + 1` steps. -/
 theorem irredIndexedRead_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
     (hinst : Installed irredIndexedRead p base exits)
     (i : Nat) (xs : Word) (L R : List Symbol) :
@@ -683,11 +728,14 @@ theorem irredIndexedRead_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
 
 attribute [irreducible] irredIndexedRead
 
+/-- Irreducible wrapper around `acrossFields3 k B` that runs a 3-exit block `B` past `k` leading fields and returns the head to the start. -/
 def acrossFields3_irred (k : Nat) (B : Block 3) : Block 3 := acrossFields3 k B
 
+/-- `acrossFields3_irred k B` has positive state count. -/
 theorem acrossFields3_irred_len_pos (k : Nat) (B : Block 3) : 0 < (acrossFields3_irred k B).len := by
   simp [acrossFields3_irred, acrossFields3]
 
+/-- Execution and overhead bound for `acrossFields3_irred`: preserves the `ws.length` leading fields while forwarding any execution of `B` on the trailing suffix `R`. -/
 theorem acrossFields3_irred_exec {p : Program} {B : Block 3} (ws : List Word)
     {base : Nat} {exits : Fin 3 → Nat}
     (h : Installed (acrossFields3_irred ws.length B) p base exits)
@@ -702,6 +750,7 @@ theorem acrossFields3_irred_exec {p : Program} {B : Block 3} (ws : List Word)
   rw [entry_of_pos (by simp [acrossFields3])] at hex
   exact ⟨t, ht, hex⟩
 
+/-- Existential-postcondition variant of `acrossFields3_irred_exec` threading a predicate `P` on the resulting right-hand tape suffix `R'`. -/
 theorem acrossFields3_irred_exec_P {p : Program} {B : Block 3} (ws : List Word)
     {base : Nat} {exits : Fin 3 → Nat}
     (h : Installed (acrossFields3_irred ws.length B) p base exits)
@@ -785,12 +834,15 @@ private theorem foldl_tailAfterZeroStep_unary (n : Nat) (q acc : Word) :
   | succ n ih =>
       simpa [List.replicate_succ, streamFoldStep, tailAfterZeroStep] using ih acc
 
+/-- 2-exit block that scans field `0`, appends all bits strictly after its first `false` as a new field past `k_mid` intermediate fields, and takes exit `1` iff a `false` delimiter was found. -/
 def tailAfterZeroBlock (k_mid : Nat) : Block 2 :=
   (pushFieldIrred (k_mid + 1)).seq (streamTransduceWord tailAfterZeroStep k_mid)
 
+/-- `tailAfterZeroBlock k_mid` has positive state count. -/
 theorem tailAfterZeroBlock_len_pos (k_mid : Nat) : 0 < (tailAfterZeroBlock k_mid).len := by
   simp [tailAfterZeroBlock, pushFieldIrred_len_pos]
 
+/-- On a field `src = 1^n ++ 0 :: q` followed by `mid` (`mid.length = k_mid`), `tailAfterZeroBlock` appends `q` and takes exit `1` in quadratic steps. -/
 theorem tailAfterZeroBlock_exec {p : Program} (mid : List Word) {k_mid : Nat}
     (hmid : mid.length = k_mid) {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed (tailAfterZeroBlock k_mid) p base exits)
@@ -837,6 +889,7 @@ def dropPrefixFields : Nat → Block 1
   | 0 => passJump 0
   | m + 1 => (acrossFields1_irred m dropFirstField).seq (dropPrefixFields m)
 
+/-- `dropPrefixFields m` has positive state count for every `m`. -/
 theorem dropPrefixFields_len_pos : ∀ m, 0 < (dropPrefixFields m).len
   | 0 => passJump_len_pos 0
   | m + 1 => by simp [dropPrefixFields, acrossFields1_irred_len_pos]
@@ -861,6 +914,7 @@ private theorem fc_replicate (m : Nat) (w : Word) :
   | zero => simp only [List.replicate_zero, fieldsCost, Nat.zero_mul]
   | succ m ih => simp only [List.replicate_succ, fieldsCost, ih, Nat.succ_mul]; omega
 
+/-- Drops the first `m` fields `ws` in front of `y`, leaving `[y]` on the tape in `O((fieldsCost ws + |y|)^2)` steps. -/
 theorem dropPrefixFields_exec {p : Program} :
     ∀ (m : Nat) (ws : List Word) (_hws : ws.length = m) (y : Word)
       {base : Nat} {exits : Fin 1 → Nat}
@@ -946,15 +1000,19 @@ attribute [irreducible] dropPrefixFields
 def dropStepInner : Block 1 :=
   (acrossFields1 1 pushEmptyField).seq ((mapTailWord 0 (fun b => [b])).seq dropFirstField)
 
+/-- `dropStepInner` has positive state count. -/
 theorem dropStepInner_len_pos : 0 < dropStepInner.len := by
   simp [dropStepInner]
 
+/-- Wheel loop that applies `dropStepInner` `m` times on `[1^m, src]` to replace `src` with `src.drop m`. -/
 def dropSelfAtUnary : Block 1 :=
   runWheel dropStepInner
 
+/-- `dropSelfAtUnary` has positive state count. -/
 theorem dropSelfAtUnary_len_pos : 0 < dropSelfAtUnary.len := by
   simp [dropSelfAtUnary]
 
+/-- Replaces `[1^m, src]` with `[1^m, src.drop m]` in at most `60 * (m + |src| + 10)^3` steps. -/
 theorem dropSelfAtUnary_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed dropSelfAtUnary p base exits)
     (m : Nat) (src : Word) (L : List Symbol) (M : Nat) :
@@ -1036,6 +1094,7 @@ def takePrepBlock : Block 1 :=
         ((pushFieldIrred 4).seq
           (mapScanIrred 0 3 (fun b => [b])))))
 
+/-- `takePrepBlock` has positive state count. -/
 theorem takePrepBlock_len_pos : 0 < takePrepBlock.len := by
   simp [takePrepBlock, pushFieldIrred_len_pos]
 
@@ -1066,6 +1125,7 @@ private theorem takePrep_bound_aux {src_len acc_len S t1 t2 t3 t4 t5 : Nat}
       _ = S ^ 2 := (Nat.pow_two S).symm
   omega
 
+/-- Prepares `[src, acc]` for one `take` step by appending `[1^|acc|, [], src]` in at most `26 * S^2` steps. -/
 theorem takePrepBlock_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed takePrepBlock p base exits)
     (src acc : Word) (S : Nat) (hS : src.length + acc.length + 10 ≤ S)
@@ -1113,10 +1173,12 @@ def takeFinishBlock : Block 1 :=
     ((wipeFieldsIrred 2 3).seq (appendConstIrred 1 [false]))
     ((wipeFieldsIrred 2 3).seq (appendConstIrred 1 [true]))
 
+/-- `takeFinishBlock` has positive state count. -/
 theorem takeFinishBlock_len_pos : 0 < takeFinishBlock.len := by
   have := acrossFields3_irred_len_pos 2 irredIndexedRead
   simp only [takeFinishBlock, seq3_len]; omega
 
+/-- Completes one `take` step by reading `src[acc.length]?`, wiping the three scratch fields, and appending the bit (if present) to `acc`. -/
 theorem takeFinishBlock_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed takeFinishBlock p base exits)
     (src acc : Word) (S : Nat) (hS : src.length + acc.length + 10 ≤ S)
@@ -1205,12 +1267,15 @@ attribute [irreducible] takeFinishBlock
 def takeStepInner : Block 1 :=
   takePrepBlock.seq takeFinishBlock
 
+/-- `takeStepInner` has positive state count. -/
 theorem takeStepInner_len_pos : 0 < takeStepInner.len := by
   simp [takeStepInner, takePrepBlock_len_pos]
 
+/-- Wheel loop that runs `takeStepInner` `m` times on `[1^m, src, []]` to materialize `src.take m` in field `2`. -/
 def takeFromAtUnary : Block 1 :=
   runWheel takeStepInner
 
+/-- `takeFromAtUnary` has positive state count. -/
 theorem takeFromAtUnary_len_pos : 0 < takeFromAtUnary.len := by
   simp [takeFromAtUnary]
 
@@ -1228,6 +1293,7 @@ private theorem take_succ_opt (src : Word) (idx : Nat) :
     have htake2 : src.take (idx + 1) = src := List.take_of_length_le (by omega)
     rw [htake1, htake2, List.getElem?_eq_none (le_rfl)]
 
+/-- Transforms `[1^m, src, []]` into `[1^m, src, src.take m]` in at most `80 * (m + |src| + 10)^3` steps. -/
 theorem takeFromAtUnary_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed takeFromAtUnary p base exits)
     (m : Nat) (src : Word) (L : List Symbol) (M : Nat) :
@@ -1269,6 +1335,7 @@ attribute [irreducible] takeStepInner takeFromAtUnary
 def pushPolyUnaryCost (c k : Nat) : Nat :=
   2000 * 2 ^ k * (c + k + 1) ^ 2
 
+/-- Appends a new unary field of length `c * (|src| + 1)^k` after `idx_src + 1 + k_mid_src` existing fields, using nested wheel counters for `k > 0`. -/
 def pushPolyUnaryBlock (c k idx_src k_mid_src : Nat) : Block 1 :=
   let k_pre := idx_src + 1 + k_mid_src
   match k with
@@ -1283,6 +1350,7 @@ def pushPolyUnaryBlock (c k idx_src k_mid_src : Nat) : Block 1 :=
                 ((wheelAppendConstIrred (d + 1) k_pre 0 (List.replicate c true)).seq
                   (dropWheelsRight k_pre (d + 1)))))))
 
+/-- `pushPolyUnaryBlock` has positive state count for all parameters. -/
 theorem pushPolyUnaryBlock_len_pos (c k idx_src k_mid_src : Nat) :
     0 < (pushPolyUnaryBlock c k idx_src k_mid_src).len := by
   cases k <;> simp [pushPolyUnaryBlock, pushFieldIrred_len_pos]
@@ -1463,6 +1531,7 @@ private theorem pushPolyUnary_succ_bound
     _ = pushPolyUnaryCost c (d + 1) * S ^ K_i := by
         rw [← hZ_def, ← hCK_def]; dsimp only [pushPolyUnaryCost]; rw [← Nat.mul_assoc 2000, ← Nat.mul_assoc]
 
+/-- Execution and polynomial step bound for `pushPolyUnaryBlock`: leaves `pre` unchanged and appends `1^(c * (|src| + 1)^k)` in at most `pushPolyUnaryCost c k * S^(2 * k + 4)` steps. -/
 theorem pushPolyUnaryBlock_exec {p : Program} (c k : Nat)
     (preL preR : List Word) (src : Word) {idx_src k_mid_src : Nat}
     (hL : preL.length = idx_src) (hR : preR.length = k_mid_src)
@@ -1571,7 +1640,7 @@ theorem pushPolyUnaryBlock_exec {p : Program} (c k : Nat)
 
 attribute [irreducible] pushPolyUnaryBlock
 
-/-! ## Section 2: `D1a` — Cook–Reckhow Equivalence, `unSatWord` vs `coSatWord`, and Complement Closure -/
+/-! ## Section 2: Cook–Reckhow Equivalence, `unSatWord` vs `coSatWord`, and Complement Closure -/
 
 private theorem parseUnary_eq_none_replicate {w : Word} (h : parseUnary w = none) :
     w = List.replicate w.length true := by
@@ -1591,6 +1660,7 @@ private theorem foldl_tailAfterZeroStep_all_true (k : Nat) (acc : Word) :
   | zero => rfl
   | succ k ih => simpa [List.replicate_succ, streamFoldStep, tailAfterZeroStep] using ih acc
 
+/-- General execution specification for `tailAfterZeroBlock` on an arbitrary word `w`, branching via `parseUnary w` to exit `0` (`none`) or exit `1` (`some (_, q)`) with `q` appended. -/
 theorem tailAfterZeroBlock_any_exec {p : Program} (mid : List Word) {k_mid : Nat}
     (hmid : mid.length = k_mid) {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed (tailAfterZeroBlock k_mid) p base exits)
@@ -1655,9 +1725,11 @@ def unpackPairCheckLen : Block 2 :=
             ((wipeFieldsIrred 3 2).seq (passJump 1))
             ((wipeFieldsIrred 3 2).seq (passJump 1))))))
 
+/-- `unpackPairCheckLen` has positive state count. -/
 theorem unpackPairCheckLen_len_pos : 0 < unpackPairCheckLen.len := by
   simp [unpackPairCheckLen, pushFieldIrred_len_pos]
 
+/-- Checks `n ≤ q.length` on `[z, 1^n, q]` without altering the three fields, taking exit `1` iff `n ≤ q.length`. -/
 theorem unpackPairCheckLen_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed unpackPairCheckLen p base exits)
     (z q : Word) (n : Nat) (hn_z : n ≤ z.length) (hq_z : q.length ≤ z.length) (M : Nat) :
@@ -1785,9 +1857,11 @@ def unpackPairBlock : Block 2 :=
         ((pushFieldIrred 3).seq
           ((acrossFields1_irred 1 takeFromAtUnary).seq (passJump 1)))))
 
+/-- `unpackPairBlock` has positive state count. -/
 theorem unpackPairBlock_len_pos : 0 < unpackPairBlock.len := by
   simp [unpackPairBlock, headerBlock_len_pos]
 
+/-- Unpacks `[z]` into `[z, 1^|x|, x ++ pf, x]` via exit `1` when `unpackPairProof z = some (x, pf)`, or routes to exit `0` when `unpackPairProof z = none`, in `O((|z| + 10)^3)` steps. -/
 theorem unpackPairBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed unpackPairBlock p base exits) (z : Word) (M : Nat) :
     let S := z.length + 10
@@ -1899,6 +1973,7 @@ theorem unpackPairBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
 
 attribute [irreducible] unpackPairBlock
 
+/-- `evaluate` is monotone in the step budget: halting with `some b` within `t₁` steps implies the same result for any `t₂ ≥ t₁`. -/
 theorem evaluate_mono_fuel {p : Program} {x : Word} {t₁ t₂ : Nat} {b : Bool}
     (hle : t₁ ≤ t₂) (h : evaluate p x t₁ = some b) :
     evaluate p x t₂ = some b := by
@@ -1910,6 +1985,7 @@ theorem evaluate_mono_fuel {p : Program} {x : Word} {t₁ t₂ : Nat} {b : Bool}
 def runBoolBlock (B : Block 2) : Program :=
   runFromInitial (B.seq2 (Block.haltBool false) (Block.haltBool true))
 
+/-- Evaluates `runBoolBlock B` to `some ans` in `1 + (fuel + 1)` steps whenever `B` routes `[x]` to exit `1` (if `ans`) or exit `0` (if `!ans`) within `fuel` steps. -/
 theorem runBoolBlock_eval {B : Block 2} (_hB_pos : 0 < B.len) {x : Word} {fuel : Nat} {ans : Bool}
     (hrun : ∀ {exB : Fin 2 → Nat},
       Installed B (runBoolBlock B) 1 exB →
@@ -1941,9 +2017,11 @@ def isWellFormedFormulaBlock : Block 2 :=
       (passJump 1)
       (passJump 1))
 
+/-- `isWellFormedFormulaBlock` has positive state count. -/
 theorem isWellFormedFormulaBlock_len_pos : 0 < isWellFormedFormulaBlock.len := by
   simp [isWellFormedFormulaBlock, headerBlock_len_pos]
 
+/-- Decides `(decodeFormula xs).isSome` on `[xs]` in at most `4500 * (|xs| + 10)^3` steps, routing to exit `1` for well-formed formula words and exit `0` otherwise. -/
 theorem isWellFormedFormulaBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed isWellFormedFormulaBlock p base exits) (xs : Word) (M : Nat) :
     ∃ t RF, t ≤ 4500 * (xs.length + 10) ^ 3 ∧
@@ -2061,21 +2139,25 @@ structure ClockedVerifierFor (L : Word → Bool) where
 def ClockedVerifierFor.accepts {L : Word → Bool} (V : ClockedVerifierFor L) (x pf : Word) : Bool :=
   (evaluate V.prog (pairProof x pf) (V.c * ((pairProof x pf).length + 1) ^ V.k) == some true)
 
+/-- `V.accepts x pf = true` iff `V.prog` evaluates `pairProof x pf` to `some true` within its polynomial clock bound. -/
 @[simp] theorem ClockedVerifierFor.accepts_eq_true_iff {L : Word → Bool}
     (V : ClockedVerifierFor L) (x pf : Word) :
     V.accepts x pf = true ↔
       evaluate V.prog (pairProof x pf) (V.c * ((pairProof x pf).length + 1) ^ V.k) = some true := by
   simp [ClockedVerifierFor.accepts]
 
+/-- Soundness of `V.accepts`: any accepted pair `(x, pf)` witnesses `L x = true`. -/
 theorem ClockedVerifierFor.accepts_sound {L : Word → Bool} (V : ClockedVerifierFor L)
     {x pf : Word} (h : V.accepts x pf = true) : L x = true :=
   V.sound x pf ((V.accepts_eq_true_iff x pf).mp h)
 
+/-- Completeness of `V.accepts`: every `x` with `L x = true` has some proof `pf` accepted by `V`. -/
 theorem ClockedVerifierFor.accepts_complete {L : Word → Bool} (V : ClockedVerifierFor L)
     {x : Word} (h : L x = true) : ∃ pf : Word, V.accepts x pf = true := by
   obtain ⟨pf, hpf⟩ := V.complete x h
   exact ⟨pf, (V.accepts_eq_true_iff x pf).mpr hpf⟩
 
+/-- Soundness of `V.prog` holds at any fuel budget: because `V` is total within its polynomial clock, halting with `some true` at any `fuel` forces `L x = true`. -/
 theorem ClockedVerifierFor.sound_any_fuel {L : Word → Bool} (V : ClockedVerifierFor L)
     {x pf : Word} {fuel : Nat} (hev : evaluate V.prog (pairProof x pf) fuel = some true) :
     L x = true := by
@@ -2098,10 +2180,12 @@ abbrev CookReckhowSystem : Type := ClockedVerifierFor unSatWord
 /-- Polynomial proof-size bound for a `CookReckhowVerifier`. -/
 abbrev PolyBoundedProofs (V : CookReckhowVerifier) : Prop := PolyBoundedFor V
 
+/-- Soundness of a `CookReckhowVerifier` stated directly on `satWord`: `V.accepts x pf = true` implies `satWord x = false`. -/
 theorem CookReckhowVerifier.sound_unsat (V : CookReckhowVerifier) {x pf : Word}
     (h : V.accepts x pf = true) : satWord x = false :=
   (coSatWord_eq_true_iff x).mp (V.accepts_sound h)
 
+/-- Completeness of a `CookReckhowVerifier` stated directly on `satWord`: `satWord x = false` implies `∃ pf, V.accepts x pf = true`. -/
 theorem CookReckhowVerifier.complete_unsat (V : CookReckhowVerifier) {x : Word}
     (h : satWord x = false) : ∃ pf : Word, V.accepts x pf = true :=
   V.accepts_complete ((coSatWord_eq_true_iff x).mpr h)
@@ -2117,12 +2201,15 @@ def checkNPWitnessLenBlock (cw kw : Nat) : Block 2 :=
             ((wipeFieldsIrred 4 2).seq (passJump 1))
             (passJump 0)))))
 
+/-- `checkNPWitnessLenBlock cw kw` has positive state count. -/
 theorem checkNPWitnessLenBlock_len_pos (cw kw : Nat) : 0 < (checkNPWitnessLenBlock cw kw).len := by
   simp [checkNPWitnessLenBlock, pushFieldIrred_len_pos]
 
+/-- Constant factor in the polynomial step bound for `checkNPWitnessLenBlock cw kw`. -/
 def checkNPWitnessLenCost (cw kw : Nat) : Nat :=
   (pushPolyUnaryCost cw kw + 150) * 8 ^ (2 * kw + 4) * (cw + 2) ^ 2
 
+/-- Checks whether `q.length = cw * (x.length + 1)^kw + x.length` on `[z, 1^|x|, q, x]`, exiting `1` (restoring the four fields) on match and `0` otherwise. -/
 theorem checkNPWitnessLenBlock_exec {p : Program} (cw kw : Nat)
     {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed (checkNPWitnessLenBlock cw kw) p base exits)
@@ -2319,10 +2406,12 @@ def runNPSimBlock (ct kt e : Nat) : Block 2 :=
                     ((mapScanIrred 2 5 (fun b => [b])).seq
                       (acrossFields2_irred 5 (simCallBlock 0 0 0)))))))))))
 
+/-- `runNPSimBlock ct kt e` has positive state count. -/
 theorem runNPSimBlock_len_pos (ct kt e : Nat) : 0 < (runNPSimBlock ct kt e).len := by
   rw [runNPSimBlock, Block.seq_len]
   exact Nat.add_pos_left (pushPolyUnaryBlock_len_pos ct kt 3 0) _
 
+/-- Constant factor in the polynomial step bound for `runNPSimBlock ct kt e`. -/
 def runNPSimCost (ct kt e : Nat) : Nat :=
   (pushPolyUnaryCost ct kt + 10 ^ 13) * 20 ^ (10 * kt + 14) * (ct + e + 10) ^ 10
 
@@ -2461,6 +2550,7 @@ private theorem runNPSim_bound_aux (ct kt e z_len x_len q_len t_sim
   clear * - ht1_Z ht_lin ht3_Z ht8_Z ht10_Z ht11_Z hZ_Wz
   omega
 
+/-- Simulates coded program `e` on `q` for `ct * (x.length + 1)^kt` steps via `simCallBlock`, exiting `1` iff the simulation halts with `some true`. -/
 theorem runNPSimBlock_exec {p : Program} (ct kt e : Nat)
     {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed (runNPSimBlock ct kt e) p base exits)
@@ -2560,17 +2650,21 @@ def verifierOfNPBlock (cw kw ct kt e : Nat) : Block 2 :=
       (passJump 0)
       (runNPSimBlock ct kt e))
 
+/-- `verifierOfNPBlock cw kw ct kt e` has positive state count. -/
 theorem verifierOfNPBlock_len_pos (cw kw ct kt e : Nat) :
     0 < (verifierOfNPBlock cw kw ct kt e).len := by
   simp [verifierOfNPBlock, unpackPairBlock_len_pos]
 
+/-- Polynomial degree of the step bound for `verifierOfNPBlock` given witness degree `kw` and simulation degree `kt`. -/
 def verifierOfNPDeg (kw kt : Nat) : Nat :=
   max (2 * kw + 4) (10 * kt + 14)
 
+/-- Constant factor in the polynomial step bound for `verifierOfNPBlock`. -/
 def verifierOfNPCost (cw kw ct kt e : Nat) : Nat :=
   (950 + checkNPWitnessLenCost cw kw + runNPSimCost ct kt e + 10) *
     10 ^ verifierOfNPDeg kw kt
 
+/-- End-to-end execution of `verifierOfNPBlock` on `[z]`: unpacks `z = pairProof x pf`, checks `|pf| = cw * (|x| + 1)^kw`, simulates code `e` on `x ++ pf`, and exits `1` iff all checks accept. -/
 theorem verifierOfNPBlock_exec {p : Program} (cw kw ct kt e : Nat)
     {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed (verifierOfNPBlock cw kw ct kt e) p base exits) (z : Word) (M : Nat) :
@@ -2726,15 +2820,18 @@ theorem inNP_imp_exists_polyBounded_verifier {L : Word → Bool} (hL : SATCertif
 
 /-! ### Converse Cook–Reckhow Reduction (`(∃ V, PolyBoundedFor V) → InNP L`) -/
 
+/-- Total combined length `cw * (m + 1)^kw + m` of an input of length `m` concatenated with an NP witness of length `cw * (m + 1)^kw`. -/
 def splitTargetLen (cw kw m : Nat) : Nat :=
   cw * (m + 1) ^ kw + m
 
+/-- `splitTargetLen cw kw` is strictly increasing in `m` (assuming `1 ≤ cw`), so `m` is uniquely recoverable from `|x ++ w|`. -/
 theorem splitTargetLen_strictMono {cw : Nat} (_hcw : 1 ≤ cw) (kw : Nat) {m₁ m₂ : Nat}
     (hlt : m₁ < m₂) : splitTargetLen cw kw m₁ < splitTargetLen cw kw m₂ := by
   have hp := Nat.pow_le_pow_left (show m₁ + 1 ≤ m₂ + 1 by omega) kw
   have hm := Nat.mul_le_mul_left cw hp
   dsimp only [splitTargetLen]; omega
 
+/-- For `1 ≤ cw`, `splitTargetLen cw kw m` strictly exceeds `m`. -/
 theorem splitTargetLen_gt_self {cw : Nat} (hcw : 1 ≤ cw) (kw m : Nat) :
     m < splitTargetLen cw kw m := by
   have h1 : 1 ≤ (m + 1) ^ kw := Nat.one_le_pow kw (m + 1) (by omega)
@@ -2753,9 +2850,11 @@ def findSplitStep (cw kw : Nat) : Block 3 :=
             ((wipeFieldsIrred 3 2).seq (passJump 1))
             ((wipeFieldsIrred 3 2).seq (passJump 0))))))
 
+/-- `findSplitStep cw kw` has positive state count. -/
 theorem findSplitStep_len_pos (cw kw : Nat) : 0 < (findSplitStep cw kw).len := by
   simp [findSplitStep, pushPolyUnaryBlock_len_pos]
 
+/-- Constant factor in the polynomial step bound for a single iteration of `findSplitStep cw kw`. -/
 def findSplitStepCost (cw kw : Nat) : Nat :=
   (pushPolyUnaryCost cw kw + 200) * 8 ^ (2 * kw + 4) * (cw + 2) ^ 2
 
@@ -2854,6 +2953,7 @@ private theorem findSplitStep_bound_aux (cw kw z_len m W t1 t2 t3 t4 t5 tw : Nat
   clear * - ht1_Z ht2_Z ht3_Z ht4_Z ht5_Z htw_Z hZ_Wz
   omega
 
+/-- One iteration of `findSplitStep cw kw` on `[z, 1^|z|, 1^m]`: compares `splitTargetLen cw kw m` to `|z|` and takes exit `2` (incrementing `m`) if smaller, exit `1` if equal, or exit `0` if larger. -/
 theorem findSplitStep_exec {p : Program} (cw kw : Nat)
     {base : Nat} {exits : Fin 3 → Nat}
     (h : Installed (findSplitStep cw kw) p base exits)
@@ -2977,9 +3077,11 @@ theorem findSplitStep_exec {p : Program} (cw kw : Nat)
 
 attribute [irreducible] findSplitStep
 
+/-- Loops `findSplitStep cw kw` from `m = 0` to locate the unique `m` satisfying `splitTargetLen cw kw m = |z|`. -/
 def findSplitLoop (cw kw : Nat) : Block 2 :=
   loop2 (findSplitStep cw kw)
 
+/-- `findSplitLoop cw kw` has positive state count. -/
 theorem findSplitLoop_len_pos (cw kw : Nat) : 0 < (findSplitLoop cw kw).len :=
   findSplitStep_len_pos cw kw
 
@@ -3014,6 +3116,7 @@ private theorem findSplitLoop_from {p : Program} {cw : Nat} (hcw : 1 ≤ cw) (kw
       rw [show rem + 1 + 1 = 1 + (rem + 1) by omega, Nat.add_mul, Nat.one_mul]
       exact Nat.add_le_add ht1 ht2
 
+/-- Given `z = x ++ w` with `|w| = cw * (|x| + 1)^kw` (`1 ≤ cw`), initializes `[z, 1^|z|, []]` and runs `findSplitLoop` to reach exit `1` with `[z, 1^|z|, 1^|x|]`. -/
 theorem findSplitInitAndLoop_exec {p : Program} {cw : Nat} (hcw : 1 ≤ cw) (kw : Nat)
     {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed ((pushFieldIrred 1).seq
@@ -3091,6 +3194,7 @@ def sliceXWBlock : Block 1 :=
                     ((pushFieldIrred 7).seq
                       (mapScanIrred 3 3 (fun b => [b])))))))))))
 
+/-- `sliceXWBlock` has positive state count. -/
 theorem sliceXWBlock_len_pos : 0 < sliceXWBlock.len := by
   simp [sliceXWBlock, pushFieldIrred_len_pos]
 
@@ -3143,6 +3247,7 @@ private theorem sliceXW_bound_aux (z_len x_len w_len t1 t2 t3 t4 t5 t6 t7 t8 t9 
   have h9_b : t9 ≤ 650 * S ^ 3 := by clear * - ht9 hp3 hx_z hw_z hS_def hS_3 h1_3; omega
   clear * - hlin h2_b h5_b h7_b h11_b h3_b h9_b hS_3 hS2_3; omega
 
+/-- Given `[z, 1^|z|, 1^|x|]` where `z = x ++ w`, slices out `x` and `w` into fields `6` and `7` in `O((|z| + 10)^3)` steps. -/
 theorem sliceXWBlock_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed sliceXWBlock p base exits) (x w : Word) (M : Nat) :
     let z := x ++ w
@@ -3256,6 +3361,7 @@ def buildPairAfterParseBlock : Block 1 :=
               ((mapScanIrred 10 0 (fun b => [b])).seq
                 (dropPrefixFields 11)))))))
 
+/-- `buildPairAfterParseBlock` has positive state count. -/
 theorem buildPairAfterParseBlock_len_pos : 0 < buildPairAfterParseBlock.len := by
   simp [buildPairAfterParseBlock, pushFieldIrred_len_pos]
 
@@ -3321,6 +3427,7 @@ private theorem buildPairAfterParse_bound_aux
     exact Nat.le_trans ht8 hm8
   clear * - hlin h4_b h6_b h7_b h2_b h8_b hS_3 hS2_3; omega
 
+/-- After `parseUnary w = some (L_pf, rest)`, extracts `pf = rest.take L_pf`, constructs `pairProof x pf`, and drops the scratch prefix to leave `[pairProof x pf]`. -/
 theorem buildPairAfterParseBlock_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed buildPairAfterParseBlock p base exits)
     (x w rest : Word) (L_pf : Nat)
@@ -3455,12 +3562,15 @@ private theorem foldl_headerStep_unary (n : Nat) (q acc : Word) :
       simpa [List.replicate_succ, streamFoldStep, headerStep, List.append_assoc] using
         ih (acc ++ [true])
 
+/-- 2-exit block that parses a leading unary run of `true` bits from field `0` at any tape position `L`, appending `1^n` and taking exit `1` iff a terminating `false` exists. -/
 def headerGenBlock : Block 2 :=
   (pushFieldIrred 1).seq (streamTransduceWord headerStep 0)
 
+/-- `headerGenBlock` has positive state count. -/
 theorem headerGenBlock_len_pos : 0 < headerGenBlock.len := by
   simp [headerGenBlock, pushFieldIrred_len_pos]
 
+/-- Execution of `headerGenBlock` on `[w]`: branches on `parseUnary w` in `O((|w| + 10)^2)` steps, appending `1^n` on exit `1` (`some (n, q)`) or `1^|w|` on exit `0` (`none`). -/
 theorem headerGenBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed headerGenBlock p base exits) (w : Word) (L : List Symbol) (M : Nat) :
     let S := w.length + 10
@@ -3527,12 +3637,15 @@ def npPreprocessBlock (cw kw : Nat) : Block 2 :=
           (passJump 1)
           (buildPairAfterParseBlock.seq (passJump 0)))))
 
+/-- `npPreprocessBlock cw kw` has positive state count. -/
 theorem npPreprocessBlock_len_pos (cw kw : Nat) : 0 < (npPreprocessBlock cw kw).len := by
   simp [npPreprocessBlock, pushFieldIrred_len_pos]
 
+/-- Constant factor in the polynomial step bound for `npPreprocessBlock cw kw`. -/
 def npPreprocessCost (cw kw : Nat) : Nat :=
   (findSplitStepCost cw kw + 150000) * 10 ^ (2 * kw + 5)
 
+/-- Full NP-to-verifier preprocessing on `z = x ++ w`: recovers `x` and `w`, parses `w` as `unary L_pf ++ rest`, and either rewrites the tape to `[pairProof x (rest.take L_pf)]` on exit `0` or rejects via exit `1`. -/
 theorem npPreprocessBlock_exec {p : Program} {cw : Nat} (hcw : 1 ≤ cw) (kw : Nat)
     {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed (npPreprocessBlock cw kw) p base exits)
@@ -3810,13 +3923,13 @@ theorem inNP_iff_exists_polyBounded_verifier (L : Word → Bool) :
     SATCertificate.InNP L ↔ ∃ V : ClockedVerifierFor L, PolyBoundedFor V :=
   ⟨inNP_imp_exists_polyBounded_verifier, exists_polyBounded_verifier_imp_inNP⟩
 
-/-- **`D1a` (Cook–Reckhow Theorem for `coSatWord`):** `coSatWord ∈ InNP` iff there exists
+/-- **Cook–Reckhow Theorem for `coSatWord`:** `coSatWord ∈ InNP` iff there exists
 a `CookReckhowVerifier` with `PolyBoundedProofs`. -/
 theorem inNP_coSatWord_iff_exists_polyBounded_verifier :
     SATCertificate.InNP coSatWord ↔ ∃ V : CookReckhowVerifier, PolyBoundedProofs V :=
   inNP_iff_exists_polyBounded_verifier coSatWord
 
-/-- **`D1a` (Cook–Reckhow Theorem for `unSatWord`):** `unSatWord ∈ InNP` iff there exists
+/-- **Cook–Reckhow Theorem for `unSatWord`:** `unSatWord ∈ InNP` iff there exists
 a `CookReckhowSystem` with `PolyBoundedFor`. -/
 theorem inNP_unSatWord_iff_polyBounded_proofSystem :
     SATCertificate.InNP unSatWord ↔ ∃ S : CookReckhowSystem, PolyBoundedFor S :=
@@ -3828,6 +3941,7 @@ private theorem decodeFormula_eq_none_of_parseUnary_none {xs : Word} (h : parseU
     decodeFormula xs = none := by
   simp [decodeFormula, h]
 
+/-- Position-independent `Block 2` checking `(decodeFormula xs).isSome` at any left-tape prefix `L`, combining `headerGenBlock` and `verifyFormulaBlock 0`. -/
 def isWellFormedGenBlock : Block 2 :=
   headerGenBlock.seq2
     (passJump 0)
@@ -3836,9 +3950,11 @@ def isWellFormedGenBlock : Block 2 :=
       (passJump 1)
       (passJump 1))
 
+/-- `isWellFormedGenBlock` has positive state count. -/
 theorem isWellFormedGenBlock_len_pos : 0 < isWellFormedGenBlock.len := by
   simp [isWellFormedGenBlock, headerGenBlock_len_pos]
 
+/-- Execution of `isWellFormedGenBlock` at arbitrary left prefix `L`: branches to exit `1` iff `(decodeFormula xs).isSome`, leaving `[xs, w_aux]` in `O((|xs| + 10)^3)` steps. -/
 theorem isWellFormedGenBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed isWellFormedGenBlock p base exits) (xs : Word) (L : List Symbol) (M : Nat) :
     ∃ t w_aux M', w_aux.length ≤ xs.length ∧ t ≤ 4500 * (xs.length + 10) ^ 3 ∧
@@ -3908,9 +4024,11 @@ def checkWellFormedKeepZBlock : Block 2 :=
       (passJump 1)
       ((wipeFieldsIrred 1 4).seq (passJump 0)))
 
+/-- `checkWellFormedKeepZBlock` has positive state count. -/
 theorem checkWellFormedKeepZBlock_len_pos : 0 < checkWellFormedKeepZBlock.len := by
   simp [checkWellFormedKeepZBlock, unpackPairBlock_len_pos]
 
+/-- Checks that `z` unpacks to `(x, pf)` with `(decodeFormula x).isSome`; restores `[z]` on exit `0` when valid and routes to exit `1` otherwise. -/
 theorem checkWellFormedKeepZBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed checkWellFormedKeepZBlock p base exits) (z : Word) :
     let ok : Bool :=
@@ -4074,6 +4192,7 @@ def verifierToSystem (V : CookReckhowVerifier) : CookReckhowSystem where
       hwf, ↓reduceIte, Option.some.injEq, beq_iff_eq]
     exact hpf
 
+/-- Exact acceptance characterization of `verifierToSystem V`: accepts `(x, pf)` iff `x` decodes as a formula and `V.accepts x pf = true`. -/
 theorem verifierToSystem_accepts (V : CookReckhowVerifier) (x pf : Word) :
     (verifierToSystem V).accepts x pf = ((decodeFormula x).isSome && V.accepts x pf) := by
   dsimp only [ClockedVerifierFor.accepts, verifierToSystem]
@@ -4083,6 +4202,7 @@ theorem verifierToSystem_accepts (V : CookReckhowVerifier) (x pf : Word) :
   · have hwf_f : (decodeFormula x).isSome = false := Bool.eq_false_iff.mpr hwf
     simp [hwf_f]
 
+/-- Converting a polynomially bounded `CookReckhowVerifier` via `verifierToSystem` preserves polynomial proof-size bounds for `unSatWord`. -/
 theorem verifierToSystem_polyBounded {V : CookReckhowVerifier} (hV : PolyBoundedProofs V) :
     PolyBoundedFor (verifierToSystem V) := by
   obtain ⟨cp, kp, hpoly⟩ := hV
@@ -4098,9 +4218,11 @@ def unpackPairOnlyKeepZBlock : Block 2 :=
     (passJump 1)
     ((wipeFieldsIrred 1 3).seq (passJump 0))
 
+/-- `unpackPairOnlyKeepZBlock` has positive state count. -/
 theorem unpackPairOnlyKeepZBlock_len_pos : 0 < unpackPairOnlyKeepZBlock.len := by
   simp [unpackPairOnlyKeepZBlock, unpackPairBlock_len_pos]
 
+/-- Checks `unpackPairProof z = some _` and restores `[z]` on exit `0` when valid, or exits `1` when malformed. -/
 theorem unpackPairOnlyKeepZBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed unpackPairOnlyKeepZBlock p base exits) (z : Word) :
     ∃ tf, tf + 3 ≤ 2000000 * (z.length + 1) ^ 3 ∧
@@ -4228,6 +4350,7 @@ def systemToVerifier (S : CookReckhowSystem) : CookReckhowVerifier where
       simp only [eval_systemToVerifier S (pairProof x []), unpackPairProof_pairProof,
         hwf_f, Bool.false_eq_true, ↓reduceIte]
 
+/-- Exact acceptance characterization of `systemToVerifier S`: accepts `(x, pf)` iff either `x` is malformed (`decodeFormula x = none`) or `S.accepts x pf = true`. -/
 theorem systemToVerifier_accepts (S : CookReckhowSystem) (x pf : Word) :
     (systemToVerifier S).accepts x pf = (!(decodeFormula x).isSome || S.accepts x pf) := by
   dsimp only [ClockedVerifierFor.accepts, systemToVerifier]
@@ -4237,6 +4360,7 @@ theorem systemToVerifier_accepts (S : CookReckhowSystem) (x pf : Word) :
   · have hwf_f : (decodeFormula x).isSome = false := Bool.eq_false_iff.mpr hwf
     simp [hwf_f]
 
+/-- Converting a polynomially bounded `CookReckhowSystem` via `systemToVerifier` preserves polynomial proof-size bounds for `coSatWord` (malformed words use the empty proof `[]`). -/
 theorem systemToVerifier_polyBounded {S : CookReckhowSystem} (hS : PolyBoundedFor S) :
     PolyBoundedProofs (systemToVerifier S) := by
   obtain ⟨cp, kp, hpoly⟩ := hS
@@ -4255,7 +4379,7 @@ theorem inNP_unSatWord_iff_inNP_coSatWord :
   exact ⟨fun ⟨S, hS⟩ => ⟨systemToVerifier S, systemToVerifier_polyBounded hS⟩,
     fun ⟨V, hV⟩ => ⟨verifierToSystem V, verifierToSystem_polyBounded hV⟩⟩
 
-/-! ### `InNP satWord` on Physical `BinaryMachine` & Complement Closure Equivalence (`D1a`) -/
+/-! ### `InNP satWord` on Physical `BinaryMachine` & Complement Closure Equivalence -/
 
 /-- Nondeterministic polynomial-time verifier block for `satWord` on `z = xs ++ w` (`|w| = |xs| + 1`):
 slices `(xs, w)`, reads arity `n` of `xs`, takes `a_word := w.take n`, and checks `verifyFormulaBlock 0`. -/
@@ -4282,9 +4406,11 @@ def satNPBlock : Block 2 :=
                               (passJump 0)
                               (passJump 1))))))))))))))
 
+/-- `satNPBlock` has positive state count. -/
 theorem satNPBlock_len_pos : 0 < satNPBlock.len := by
   simp [satNPBlock, pushFieldIrred_len_pos]
 
+/-- Constant factor in the degree-7 polynomial step bound for `satNPBlock`. -/
 def satNPBlockCost : Nat :=
   (findSplitStepCost 1 1 + 30000) * 10 ^ 7
 
@@ -4409,6 +4535,7 @@ private theorem satNPBlock_none_bound_aux {z_len x_len w_len t1 t2 t3 t4 t5 : Na
   rw [← Nat.mul_assoc] at hm
   exact Nat.le_trans hmid hm
 
+/-- On `z = xs ++ w` with `|w| = |xs| + 1`, `satNPBlock` recovers `xs` and `w`, parses the variable count `n` of `xs`, takes the first `n` bits of `w` as an assignment, and exits `1` iff `xs` decodes to a formula satisfied by that assignment. -/
 theorem satNPBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed satNPBlock p base exits) (xs w : Word)
     (hw : w.length = 1 * (xs.length + 1) ^ 1) :
@@ -4676,11 +4803,13 @@ theorem inNP_satWord : SATCertificate.InNP satWord := by
         (FiniteSearch.sat_iff_satisfiable f).mpr ⟨_, hevw⟩
       simpa [satWord, hd] using hsat_f
 
+/-- If `InNP` is closed under complementation, then `coSatWord ∈ InNP` (since `satWord ∈ InNP`). -/
 theorem np_closed_under_complement_imp_inNP_coSatWord
     (hclosed : ∀ L : Word → Bool, SATCertificate.InNP L → SATCertificate.InNP (fun x => !L x)) :
     SATCertificate.InNP coSatWord :=
   hclosed satWord inNP_satWord
 
+/-- If `InNP` is closed under complementation, then there exists a polynomially bounded `CookReckhowSystem` for `unSatWord`. -/
 theorem np_closed_under_complement_imp_polyBounded_proofSystem
     (hclosed : ∀ L : Word → Bool, SATCertificate.InNP L → SATCertificate.InNP (fun x => !L x)) :
     ∃ S : CookReckhowSystem, PolyBoundedFor S :=
@@ -4700,6 +4829,7 @@ def PolyTimeBlockMap (f : Word → Word) : Prop :=
 def PolyTimeReduces (L₁ L₂ : Word → Bool) : Prop :=
   ∃ f : Word → Word, PolyTimeBlockMap f ∧ ∀ x : Word, L₁ x = L₂ (f x)
 
+/-- Applies a reduction block `B` to the extracted input `x`, then assembles `[pairProof (f x) (rest.take L_pf)]` and drops the 12 scratch prefix fields. -/
 def reduceBuildPairAfterParse (B : Block 1) : Block 1 :=
   (pushFieldIrred 10).seq
     ((acrossFields1_irred 8 takeFromAtUnary).seq
@@ -4713,6 +4843,7 @@ def reduceBuildPairAfterParse (B : Block 1) : Block 1 :=
                     ((mapScanIrred 10 1 (fun b => [b])).seq
                       (dropPrefixFields 12))))))))))
 
+/-- `reduceBuildPairAfterParse B` has positive state count. -/
 theorem reduceBuildPairAfterParse_len_pos (B : Block 1) :
     0 < (reduceBuildPairAfterParse B).len := by
   simp [reduceBuildPairAfterParse, pushFieldIrred_len_pos]
@@ -4816,6 +4947,7 @@ private theorem reduceBuildPair_bound_aux
   rw [Nat.add_mul]
   exact Nat.le_trans hmid (Nat.add_le_add_left (Nat.mul_le_mul_left 350000 hS3_Kb) _)
 
+/-- Execution and polynomial step bound for `reduceBuildPairAfterParse B`: transforms the post-parse tape into `[pairProof (f x) (rest.take L_pf)]` when `B` computes `f`. -/
 theorem reduceBuildPairAfterParse_exec {f : Word → Word} {B : Block 1} {c_f k_f : Nat}
     (hBpos : 0 < B.len)
     (hB : ∀ {p' base' exits'} (L : List Symbol) (M : Nat), Installed B p' base' exits' →
@@ -4956,6 +5088,7 @@ theorem reduceBuildPairAfterParse_exec {f : Word → Word} {B : Block 1} {c_f k_
 
 attribute [irreducible] reduceBuildPairAfterParse
 
+/-- Full many-one NP preprocessing block: splits `z = x ++ w`, parses `w`, computes `f x` via `B`, and emits `[pairProof (f x) (rest.take L_pf)]` on exit `0`. -/
 def reducePreprocessBlock (cw kw : Nat) (B : Block 1) : Block 2 :=
   ((pushFieldIrred 1).seq
     ((mapScanIrred 0 0 (fun _ => [true])).seq
@@ -4968,17 +5101,21 @@ def reducePreprocessBlock (cw kw : Nat) (B : Block 1) : Block 2 :=
           (passJump 1)
           ((reduceBuildPairAfterParse B).seq (passJump 0)))))
 
+/-- `reducePreprocessBlock cw kw B` has positive state count. -/
 theorem reducePreprocessBlock_len_pos (cw kw : Nat) (B : Block 1) :
     0 < (reducePreprocessBlock cw kw B).len := by
   simp [reducePreprocessBlock, pushFieldIrred_len_pos]
 
+/-- Polynomial degree of the step bound for `reducePreprocessBlock` given witness degree `kw` and reduction degree `k_f`. -/
 def reducePreprocessDeg (kw k_f : Nat) : Nat :=
   max (2 * kw + 5) ((k_f + 1) * max 3 k_f)
 
+/-- Constant factor in the polynomial step bound for `reducePreprocessBlock`. -/
 def reducePreprocessCost (cw kw c_f k_f : Nat) : Nat :=
   (findSplitStepCost cw kw + c_f + 400000) * (c_f + 2) ^ (max 3 k_f) *
     10 ^ (reducePreprocessDeg kw k_f)
 
+/-- Execution of `reducePreprocessBlock cw kw B` on `z = x ++ w`: outputs `[pairProof (f x) (rest.take L_pf)]` on exit `0` when `w` parses as `unary L_pf ++ rest`, or exits `1` otherwise. -/
 theorem reducePreprocessBlock_exec {f : Word → Word} {B : Block 1} {c_f k_f : Nat}
     (hflen : ∀ x : Word, (f x).length ≤ c_f * (x.length + 1) ^ k_f)
     (hBpos : 0 < B.len)
@@ -5178,6 +5315,7 @@ theorem reducePreprocessBlock_exec {f : Word → Word} {B : Block 1} {c_f k_f : 
     exact ⟨t1 + (t2 + (t3 + (t4 + (t5 + 1)))), M5, ht_all,
       execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 e6))))⟩
 
+/-- `InNP` is closed downward under polynomial-time block-map reductions (`PolyTimeReduces L₁ L₂ → InNP L₂ → InNP L₁`). -/
 theorem inNP_of_polyTimeReduces {L₁ L₂ : Word → Bool}
     (hred : PolyTimeReduces L₁ L₂) (hL₂ : SATCertificate.InNP L₂) :
     SATCertificate.InNP L₁ := by
@@ -5337,6 +5475,7 @@ def PolyPrimrecInNP (L : Word → Bool) : Prop :=
   ∃ (R : Word → Word → Bool) (cw kw : Nat), Primrec₂ R ∧
     ∀ x : Word, L x = true ↔ ∃ w : Word, w.length = cw * (x.length + 1) ^ kw ∧ R x w = true
 
+/-- Every language in physical `BinaryMachine` `InNP` also belongs to the primitive-recursive witness class `PolyPrimrecInNP`. -/
 theorem inNP_imp_polyPrimrecInNP {L : Word → Bool} (h : SATCertificate.InNP L) :
     PolyPrimrecInNP L := by
   obtain ⟨p, cw, kw, ct, kt, hp⟩ := h
@@ -5353,6 +5492,7 @@ theorem inNP_imp_polyPrimrecInNP {L : Word → Bool} (h : SATCertificate.InNP L)
     exact (Primrec.eq.comp hev (Primrec.const (some true))).decide
   · simpa [decide_eq_true_eq] using hp x
 
+/-- `PolyPrimrecInNP` is closed downward under polynomial-growth primitive-recursive reductions (`PolyPrimrecReduces`). -/
 theorem polyPrimrecInNP_of_polyPrimrecReduces {L₁ L₂ : Word → Bool}
     (hred : SATCertificate.PolyPrimrecReduces L₁ L₂) (hL₂ : PolyPrimrecInNP L₂) :
     PolyPrimrecInNP L₁ := by
@@ -5480,7 +5620,7 @@ theorem polyPrimrecInNP_complement_iff_coSatWord :
       ⟨f, C, d, hf, hflen, fun x => by simp [coSatWord, hred x]⟩
     exact polyPrimrecInNP_of_polyPrimrecReduces hred_co hco
 
-/-! ## Section 4 (`D1b`): Krajíček–Pudlák Optimality ↔ Standard-Model `CoNP_Q4` -/
+/-! ## Section 4: Krajíček–Pudlák Optimality ↔ Standard-Model `CoNP_Q4` -/
 
 /-- `U` polynomially simulates (`optimalSimulates`) `V` on proof length: every `V`-proof `π`
 of `x` translates (non-uniformly) to a `U`-proof `π'` of length `≤ c * (x.length + π.length + 1) ^ k`. -/
@@ -5494,6 +5634,7 @@ def pSimulates (U V : CookReckhowVerifier) : Prop :=
   ∃ f : Word → Word, PolyTimeBlockMap f ∧
     ∀ x π : Word, V.accepts x π = true → U.accepts x (f (pairProof x π)) = true
 
+/-- Polynomial-time proof simulation (`pSimulates U V`) implies proof-size simulation (`optimalSimulates U V`). -/
 theorem pSimulates_imp_optimalSimulates {U V : CookReckhowVerifier}
     (hp : pSimulates U V) : optimalSimulates U V := by
   obtain ⟨f, ⟨_, cf, kf, _, hflen, _⟩, hcorr⟩ := hp
@@ -5508,6 +5649,7 @@ theorem pSimulates_imp_optimalSimulates {U V : CookReckhowVerifier}
     _ ≤ cf * (2 ^ kf * (x.length + π.length + 1) ^ kf) := Nat.mul_le_mul_left cf hpow
     _ = (cf * 2 ^ kf) * (x.length + π.length + 1) ^ kf := (Nat.mul_assoc _ _ _).symm
 
+/-- If `U` simulates `V` with polynomial proof-length blowup and `V` is polynomially bounded, then `U` is polynomially bounded. -/
 theorem optimalSimulates_preserves_polyBounded {U V : CookReckhowVerifier}
     (hsim : optimalSimulates U V) (hV : PolyBoundedProofs V) : PolyBoundedProofs U := by
   obtain ⟨c, k, hU⟩ := hsim
@@ -5539,6 +5681,7 @@ def IsOptimalProofSystem (U : CookReckhowVerifier) : Prop :=
 def IsPOptimalProofSystem (U : CookReckhowVerifier) : Prop :=
   ∀ V : CookReckhowVerifier, pSimulates U V
 
+/-- Every p-optimal proof system (`IsPOptimalProofSystem`) is also optimal (`IsOptimalProofSystem`). -/
 theorem isPOptimal_imp_isOptimal {U : CookReckhowVerifier}
     (hU : IsPOptimalProofSystem U) : IsOptimalProofSystem U :=
   fun V => pSimulates_imp_optimalSimulates (hU V)
@@ -5555,10 +5698,12 @@ theorem optimal_proofSystem_witnesses_coNP_Q4 (U : CookReckhowVerifier)
     (∃ V : CookReckhowVerifier, PolyBoundedProofs V) → PolyBoundedProofs U :=
   fun ⟨V, hV⟩ => optimalSimulates_preserves_polyBounded (hU V) hV
 
+/-- Constructive witness of `CoNP_Q4_Model` from any optimal proof system `U` (Krajíček–Pudlák). -/
 theorem optimal_proofSystem_implies_coNP_Q4 (U : CookReckhowVerifier)
     (hU : IsOptimalProofSystem U) : CoNP_Q4_Model :=
   ⟨U, optimal_proofSystem_witnesses_coNP_Q4 U hU⟩
 
+/-- Constructive witness of `CoNP_Q4_Model` from any p-optimal proof system `U`. -/
 theorem pOptimal_proofSystem_implies_coNP_Q4 (U : CookReckhowVerifier)
     (hU : IsPOptimalProofSystem U) : CoNP_Q4_Model :=
   optimal_proofSystem_implies_coNP_Q4 U (isPOptimal_imp_isOptimal hU)
@@ -5611,6 +5756,7 @@ def unaryDecInPlaceBlock : Block 2 :=
         (skipFieldLeft.retarget (fun _ => 0))
         (skipFieldLeft.retarget (fun _ => 1))))
 
+/-- `unaryDecInPlaceBlock` has positive state count. -/
 theorem unaryDecInPlaceBlock_len_pos : 0 < unaryDecInPlaceBlock.len := by
   decide
 
@@ -5626,6 +5772,7 @@ private theorem countP_id_replicate_true (n : Nat) :
   | zero => rfl
   | succ n ih => simp [List.replicate_succ, List.countP_cons, ih]
 
+/-- Scans a Boolean tally field in place: if no `true` bit remains, exits `0` unchanged; otherwise flips the first `true` bit to `false`, preserving length and decrementing `countP id` by `1`, and exits `1`. -/
 theorem unaryDecInPlaceBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed unaryDecInPlaceBlock p base exits)
     (bits : Word) (L r : List Symbol) :
@@ -5756,11 +5903,14 @@ theorem unaryDecInPlaceBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → 
 
 attribute [irreducible] unaryDecInPlaceBlock
 
+/-- 3-step `Block 1` that overwrites the single Boolean symbol immediately right of the head with `false` and returns the head to its starting cell. -/
 def setFlagFalseBlock : Block 1 :=
   (Block.atom 2).seq ((Block.atom 4).seq (Block.atom 1))
 
+/-- `setFlagFalseBlock` has positive state count. -/
 theorem setFlagFalseBlock_len_pos : 0 < setFlagFalseBlock.len := by decide
 
+/-- Overwrites `some b` immediately right of the head with `some false` in exactly `3` steps. -/
 theorem setFlagFalseBlock_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed setFlagFalseBlock p base exits) (b : Bool) (L r : List Symbol) :
     Executes (step p) (base, L, none, some b :: r) 3
@@ -5780,14 +5930,17 @@ theorem setFlagFalseBlock_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat
 
 attribute [irreducible] setFlagFalseBlock
 
+/-- 3-step `Block 2` that inspects the Boolean symbol immediately right of the head without modifying it, routing to exit `1` if `true` and exit `0` if `false`. -/
 def testFlagTrueBlock : Block 2 :=
   (Block.atom 2).seq
     ((Block.branch3 (0, 3) (0, 4) (1, 5)).seq2
       ((Block.atom 1).retarget (fun _ => 0))
       ((Block.atom 1).retarget (fun _ => 1)))
 
+/-- `testFlagTrueBlock` has positive state count. -/
 theorem testFlagTrueBlock_len_pos : 0 < testFlagTrueBlock.len := by decide
 
+/-- Inspects `some b` immediately right of the head in `3` steps, preserving the tape and taking exit `1` if `b = true` or exit `0` if `b = false`. -/
 theorem testFlagTrueBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed testFlagTrueBlock p base exits) (b : Bool) (L r : List Symbol) :
     Executes (step p) (base, L, none, some b :: r) 3
@@ -5813,6 +5966,7 @@ theorem testFlagTrueBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat
 
 attribute [irreducible] testFlagTrueBlock
 
+/-- Builds the 12-field working tape for the truth-table loop from `[z, 1^|x|, x ++ pf, x, x, 1^n]`, initializing the acceptance flag `[true]`, formula copy, proof tally `1^|pf|`, and starting assignment `1^n`. -/
 def ttSetupBuild : Block 1 :=
   (pushFieldIrred 6).seq
     ((mapScanIrred 1 4 (fun _ => [true])).seq
@@ -5828,6 +5982,7 @@ def ttSetupBuild : Block 1 :=
                         ((pushFieldIrred 11).seq
                           (mapScanIrred 5 5 (fun _ => [true])))))))))))))
 
+/-- `ttSetupBuild` has positive state count. -/
 theorem ttSetupBuild_len_pos : 0 < ttSetupBuild.len := by
   simp [ttSetupBuild, pushFieldIrred_len_pos]
 
@@ -5894,6 +6049,7 @@ private theorem ttSetupBuild_bound_aux {z_len x_len pf_len n
   have hsq3 : 320 * S ^ 2 ≤ 320 * S ^ 3 := Nat.mul_le_mul_left 320 hS2_3
   clear * - hlin' ht2_b ht4_b ht5_b ht9_b ht11_b ht13_b hsq3; omega
 
+/-- Execution and cubic step bound for `ttSetupBuild`, populating the truth-table loop fields in at most `3500 * (|z| + 10)^3` steps. -/
 theorem ttSetupBuild_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed ttSetupBuild p base exits)
     (z x pf : Word) (n : Nat) (hx_z : x.length ≤ z.length) (hpf_z : pf.length ≤ z.length)
@@ -5988,6 +6144,7 @@ theorem ttSetupBuild_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
 
 attribute [irreducible] ttSetupBuild
 
+/-- 3-exit setup stage for `truthTableBlock`: exits `0` if `unpackPairProof z = none`, exits `1` if `parseUnary x = none` (malformed formula), or prepares the 12-field loop tape and exits `2`. -/
 def ttSetupBlock : Block 3 :=
   unpackPairBlock.seq2
     (passJump 0)
@@ -5997,6 +6154,7 @@ def ttSetupBlock : Block 3 :=
           (passJump 1)
           (ttSetupBuild.seq (passJump 2)))))
 
+/-- `ttSetupBlock` has positive state count. -/
 theorem ttSetupBlock_len_pos : 0 < ttSetupBlock.len := by
   simp [ttSetupBlock, unpackPairBlock_len_pos]
 
@@ -6029,6 +6187,7 @@ private theorem ttSetupBlock_bound_aux {z_len x_len pf_len n t1 t2 t3 t4 t5 : Na
     omega
   clear * - ht1 ht2 ht3_b ht4_b ht5 hx_z hpf_z hS_def hS_sq hS2_3 h1_3; omega
 
+/-- Execution and cubic step bound (`≤ 4000 * (|z| + 10)^3`) for `ttSetupBlock`, branching on `unpackPairProof z` and `parseUnary x`. -/
 theorem ttSetupBlock_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
     (h : Installed ttSetupBlock p base exits) (z : Word) (M : Nat) :
     match unpackPairProof z with
@@ -6153,6 +6312,7 @@ theorem ttSetupBlock_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
 
 attribute [irreducible] ttSetupBlock
 
+/-- One iteration of the exhaustive truth-table verifier: evaluates `x` under the current assignment (field `11`), clears the acceptance flag on satisfaction or tally exhaustion, and decrements the binary assignment counter and proof tally. -/
 def ttLoopBody : Block 2 :=
   seq3 (acrossFields3_irred 9 (verifyFormulaBlock 1))
     (passJump 0)
@@ -6163,6 +6323,7 @@ def ttLoopBody : Block 2 :=
         (passJump 1)))
     ((acrossFields1_irred 8 setFlagFalseBlock).seq (passJump 0))
 
+/-- `ttLoopBody` has positive state count. -/
 theorem ttLoopBody_len_pos : 0 < ttLoopBody.len := by
   simp [ttLoopBody, acrossFields3_irred_len_pos]
 
@@ -6503,6 +6664,7 @@ private theorem ttLoop_exec_core {p : Program} {base : Nat} {exits : Fin 1 → N
               rw [hdec] at this
               exact this (fun v hv => hall v (by omega)) (by omega)
 
+/-- Full execution invariant for `Block.loop ttLoopBody`: completes in `O((k_cnt + 1) * S^3)` steps and leaves the acceptance flag `true` iff `x` is malformed or `x` evaluates to `false` on all assignments `≤ value a_cur` within the remaining tally budget `k_cnt`. -/
 theorem ttLoop_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (Block.loop ttLoopBody) p base exits)
     (z x pf body a_cur pf_tally : Word) (n : Nat)
@@ -6534,17 +6696,21 @@ theorem ttLoop_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
 
 attribute [irreducible] ttLoopBody
 
+/-- Complete 2-exit `BinaryMachine` block for the truth-table `coSatWord` verifier: runs `ttSetupBlock`, loops `ttLoopBody`, and outputs the final acceptance flag via `testFlagTrueBlock`. -/
 def truthTableBlock : Block 2 :=
   seq3 ttSetupBlock
     (passJump 0)
     (passJump 1)
     ((Block.loop ttLoopBody).seq (acrossFields2_irred 8 testFlagTrueBlock))
 
+/-- `truthTableBlock` has positive state count. -/
 theorem truthTableBlock_len_pos : 0 < truthTableBlock.len := by
   simp [truthTableBlock, ttSetupBlock_len_pos]
 
+/-- Constant factor (`30000 * 10^4`) in the degree-4 polynomial step bound for `truthTableBlock`. -/
 def truthTableCost : Nat := 30000 * 10 ^ 4
 
+/-- Exact Boolean acceptance specification of `truthTableBlock`: accepts `pairProof x pf` iff either `x` is malformed or `x` encodes an unsatisfiable `n`-variable formula with padding `2^n ≤ pf.length + 1`. -/
 def ttAccepts (z : Word) : Bool :=
   match unpackPairProof z with
   | none => false
@@ -6553,6 +6719,7 @@ def ttAccepts (z : Word) : Bool :=
       | none => true
       | some ⟨n, f⟩ => !FiniteSearch.sat f && decide (2 ^ n ≤ pf.length + 1)
 
+/-- `truthTableBlock` decides `ttAccepts z` in at most `truthTableCost * (|z| + 1)^4 - 2` steps. -/
 theorem truthTableBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed truthTableBlock p base exits) (z : Word) :
     ∃ (tf : Nat) (RF : List Symbol),
@@ -6740,7 +6907,7 @@ theorem classical_coNP_Q4_model_nonconstructive : CoNP_Q4_Model := by
     exact ⟨V, fun _ => hV⟩
   · exact ⟨truthTableVerifier, fun hex => False.elim (h hex)⟩
 
-/-! ## `D1c`: Uncertified Nondeterministic Combiner Spoofing Barrier
+/-! ## Section 5: Uncertified Nondeterministic Combiner Spoofing Barrier
 
 Contrast with `SATCandidateCombiner` and `SelfReduciblePSPACE`:
 * In `SATCandidateCombiner` (`NP` / search for `SAT`), a combiner can accept a
@@ -6769,6 +6936,7 @@ def UncertifiedCandidateVerifier.accepts (V : UncertifiedCandidateVerifier)
     (x pf : Word) : Bool :=
   (evaluate V.prog (pairProof x pf) (V.c * ((pairProof x pf).length + 1) ^ V.k) == some true)
 
+/-- `V.accepts x pf = true` iff `V.prog` evaluates `pairProof x pf` to `some true` within its polynomial clock bound. -/
 @[simp] theorem UncertifiedCandidateVerifier.accepts_eq_true_iff
     (V : UncertifiedCandidateVerifier) (x pf : Word) :
     V.accepts x pf = true ↔
@@ -6787,13 +6955,16 @@ def UncertifiedCandidateVerifier.IsComplete (V : UncertifiedCandidateVerifier) :
 def CookReckhowVerifier.toUncertified (V : CookReckhowVerifier) : UncertifiedCandidateVerifier :=
   ⟨V.prog, V.c, V.k, V.total⟩
 
+/-- Forgetting soundness and completeness via `toUncertified` preserves acceptance behavior identically. -/
 @[simp] theorem CookReckhowVerifier.toUncertified_accepts (V : CookReckhowVerifier) (x pf : Word) :
     V.toUncertified.accepts x pf = V.accepts x pf := rfl
 
+/-- Every `CookReckhowVerifier` satisfies `IsSound` when viewed as an `UncertifiedCandidateVerifier`. -/
 theorem CookReckhowVerifier.toUncertified_isSound (V : CookReckhowVerifier) :
     V.toUncertified.IsSound :=
   fun _ _ hacc => V.accepts_sound hacc
 
+/-- Every `CookReckhowVerifier` satisfies `IsComplete` when viewed as an `UncertifiedCandidateVerifier`. -/
 theorem CookReckhowVerifier.toUncertified_isComplete (V : CookReckhowVerifier) :
     V.toUncertified.IsComplete :=
   fun _ hx => V.accepts_complete hx
@@ -6818,6 +6989,7 @@ def disjunctiveCombinerAcceptsPair (Vs : List UncertifiedCandidateVerifier)
   | none => false
   | some (i, pf) => disjunctiveCombinerAccepts Vs x i pf
 
+/-- `disjunctiveCombinerAcceptsPair` on a unary-tagged proof `unary i ++ pf` delegates directly to `disjunctiveCombinerAccepts Vs x i pf`. -/
 @[simp] theorem disjunctiveCombinerAcceptsPair_unary_append
     (Vs : List UncertifiedCandidateVerifier) (x : Word) (i : Nat) (pf : Word) :
     disjunctiveCombinerAcceptsPair Vs x (unary i ++ pf) =
@@ -6833,6 +7005,7 @@ def BlackBoxDisjunctiveCombiner
   ∀ (Vs : List UncertifiedCandidateVerifier) (x : Word) (i : Nat) (pf : Word)
     (hi : i < Vs.length), Vs[i].accepts x pf = true → ∃ w : Word, Comb Vs x w = true
 
+/-- `disjunctiveCombinerAcceptsPair` satisfies the `BlackBoxDisjunctiveCombiner` specification, using `unary i ++ pf` as the combined witness. -/
 theorem disjunctiveCombinerAcceptsPair_is_blackBox :
     BlackBoxDisjunctiveCombiner disjunctiveCombinerAcceptsPair := by
   intro Vs x i pf hi hacc
@@ -6851,6 +7024,7 @@ def alwaysTrueVerifier : UncertifiedCandidateVerifier :=
     k := 0
     total := fun z => ⟨true, by simpa using heval z⟩ }
 
+/-- `alwaysTrueVerifier` accepts every `(x, pf)` pair. -/
 @[simp] theorem alwaysTrueVerifier_accepts (x pf : Word) :
     alwaysTrueVerifier.accepts x pf = true := by
   have hrun := runBoolBlock_eval (passJump_len_pos 1) (x := pairProof x pf) (fuel := 1) (ans := true)
@@ -6859,6 +7033,7 @@ def alwaysTrueVerifier : UncertifiedCandidateVerifier :=
     evaluate_mono_fuel (by omega) hrun
   simp [UncertifiedCandidateVerifier.accepts, alwaysTrueVerifier, hev]
 
+/-- The 0-variable tautology `¬⊥` is satisfiable, so `coSatWord` evaluates to `false` on its encoding. -/
 theorem tautology_coSatWord_false :
     coSatWord (encodeFormula (Formula.neg Formula.falsum : Formula 0)) = false := by
   have hsat : FiniteSearch.Satisfiable (Formula.neg Formula.falsum : Formula 0) :=
@@ -6867,6 +7042,7 @@ theorem tautology_coSatWord_false :
     (Formula.neg Formula.falsum : Formula 0)).mpr hsat
   simp only [coSatWord, hsw, Bool.not_true]
 
+/-- `alwaysTrueVerifier` is unsound because it accepts the satisfiable tautology `¬⊥`. -/
 theorem alwaysTrueVerifier_not_isSound : ¬alwaysTrueVerifier.IsSound := by
   intro hs
   have h := hs (encodeFormula (Formula.neg Formula.falsum : Formula 0)) []
@@ -6874,9 +7050,9 @@ theorem alwaysTrueVerifier_not_isSound : ¬alwaysTrueVerifier.IsSound := by
   rw [tautology_coSatWord_false] at h
   cases h
 
-/-- Unconditional spoofing barrier (`D1c`): if a candidate list `Vs` contains even one
-verifier `Vs[i]` accepting some satisfiable formula `encodeFormula f` on some witness `pf`,
-then both the indexed disjunctive combiner and its paired-witness version fail soundness. -/
+/-- Unconditional spoofing barrier for uncertified combiners: if a candidate list `Vs` contains
+even one verifier `Vs[i]` accepting some satisfiable formula `encodeFormula f` on some witness
+`pf`, then both the indexed disjunctive combiner and its paired-witness version fail soundness. -/
 theorem uncertified_disjunctive_combiner_unsound
     {Vs : List UncertifiedCandidateVerifier} {i : Nat} (hi : i < Vs.length)
     {n : Nat} (f : Formula n) (assign : Fin n → Bool) (hsat : f.eval assign = true)
@@ -6950,13 +7126,14 @@ theorem every_finite_list_with_malicious_verifier_is_unsound
   obtain ⟨w, hw⟩ := hcomb Vs x i pf hi hacc
   exact hsound x w hw
 
+/-- Prepending `alwaysTrueVerifier` to any candidate list `Vs` makes `disjunctiveCombinerAcceptsPair` unsound. -/
 theorem cons_alwaysTrueVerifier_unsound (Vs : List UncertifiedCandidateVerifier) :
     ¬CombinerIsSound (disjunctiveCombinerAcceptsPair (alwaysTrueVerifier :: Vs)) :=
   every_finite_list_with_malicious_verifier_is_unsound
     disjunctiveCombinerAcceptsPair disjunctiveCombinerAcceptsPair_is_blackBox
     (alwaysTrueVerifier :: Vs) alwaysTrueVerifier List.mem_cons_self alwaysTrueVerifier_not_isSound
 
-/-! ## `D1d`: `Peano`-Certified Universal Proof Enumerator vs. Consistency-Switched Verifier
+/-! ## Section 6: `Peano`-Certified Universal Proof Enumerator vs. Consistency-Switched Verifier
 
 1. **Certified Universal Proof Enumerator (`certifiedUniversalAccepts`):**
    By gating candidate verifier indices `e = index (encode V.prog) V.c V.k` with an
@@ -7046,6 +7223,7 @@ private lemma pairProof_getElem_pf (pq x pf : Word) (hpq : pq = pairProof x pf)
     List.getElem_append_right (by simp [unary_length]; omega)]
   congr 1; simp [unary_length]; omega
 
+/-- In the standard model `Nat`, `pairProofDef` defines the graph `z = pairProof x pf` on HFS-encoded words. -/
 @[simp] theorem pairProofDef_eval_nat (z x pf : Word) :
     pairProofDef.val.Evalb (M := Nat)
       ![PNP.HFSWordTable.encodeWordNat z, PNP.HFSWordTable.encodeWordNat x,
@@ -7169,6 +7347,7 @@ def candidateAcceptsAt (e : Nat) : ArithmeticSemisentence 2 :=
 def universalSoundTemplate : ArithmeticSemisentence 1 :=
   “e. ∀ x pf, !candidateAcceptsPred.val e x pf → ¬!SATCertificate.satWordDef x”
 
+/-- In the standard model `Nat`, `candidateAcceptsPred` holds on `(e, x, pf)` iff coded clocked verifier `e` halts with `some true` on `pairProof x pf`. -/
 theorem candidateAcceptsPred_eval_nat (e : Nat) (x pf : Word) :
     candidateAcceptsPred.val.Evalb (M := Nat)
       ![e, PNP.HFSWordTable.encodeWordNat x, PNP.HFSWordTable.encodeWordNat pf] ↔
@@ -7201,6 +7380,7 @@ theorem candidateAcceptsPred_eval_nat (e : Nat) (x pf : Word) :
     rw [PNP.ArithmeticEvaluator.relation_eval] at hr
     simpa [PNP.HFSWordTable.encodeWordNat_eq] using hr.2
 
+/-- Specialization of `candidateAcceptsPred_eval_nat` to the 2-variable predicate `candidateAcceptsAt e` at a fixed verifier code `e`. -/
 theorem candidateAcceptsAt_eval_nat (e : Nat) (x pf : Word) :
     (candidateAcceptsAt e).Evalb (M := Nat)
       ![PNP.HFSWordTable.encodeWordNat x, PNP.HFSWordTable.encodeWordNat pf] ↔
@@ -7259,6 +7439,7 @@ noncomputable def certifiedUniversalAccepts (x pf' : Word) : Bool :=
             (⌜universalSoundTemplate⌝ : Nat) e)) == 1) &&
         (PNP.CodedClockedFamily.run e (pairProof x pf) == some true)
 
+/-- On a double unary-tagged proof `unary d ++ (unary e ++ pf)`, `certifiedUniversalAccepts` checks that `d` encodes a `Peano` proof of soundness for verifier `e` and that verifier `e` accepts `pairProof x pf`. -/
 @[simp] theorem certifiedUniversalAccepts_unary_append (x : Word) (d e : Nat) (pf : Word) :
     certifiedUniversalAccepts x (unary d ++ (unary e ++ pf)) =
       ((PNP.ComputablePeanoProof.checkProofPeanoNat d
@@ -7339,10 +7520,10 @@ theorem certified_enumerator_simulates_coded (V : UncertifiedCandidateVerifier)
     by rw [certifiedUniversalAccepts_unary_append, hchk, hrun]; rfl,
     by simp only [List.length_append, unary_length]; omega⟩
 
-/-- General `D1d` certified optimality theorem: for ANY `vPred : ArithmeticSemisentence 2`
+/-- General certified optimality theorem: for any `vPred : ArithmeticSemisentence 2`
 certified by `PeanoSoundCert vPred` and any `V : UncertifiedCandidateVerifier` linked to
-`vPred` in `Peano`, `certifiedUniversalAccepts` simulates `V` with linear proof-length
-overhead `|pf'| = |pf| + O(|d| + |e|)`. -/
+`vPred` in `Peano`, `certifiedUniversalAccepts` simulates `V` with additive proof-length
+overhead `pf'.length = pf.length + d + e + 2`. -/
 theorem certified_enumerator_optimal_for_certified
     (vPred : ArithmeticSemisentence 2) (hcert : PeanoSoundCert vPred)
     (V : UncertifiedCandidateVerifier)
@@ -7373,6 +7554,7 @@ def switchedUnsatProof (x pf : Word) : Bool :=
   (!SATCertificate.satWord x && decide (pf = [])) ||
   (evalAST PNP.ComputablePeanoProof.checkProofPeanoAST (Nat.pair pf.length 13) == 1)
 
+/-- Equivalent form of `switchedUnsatProof` displaying the explicit Gödel quote `⌜⊥⌝` in place of the literal `13`. -/
 theorem switchedUnsatProof_def_quote (x pf : Word) :
     switchedUnsatProof x pf =
       ((!SATCertificate.satWord x && decide (pf = [])) ||
@@ -7380,6 +7562,7 @@ theorem switchedUnsatProof_def_quote (x pf : Word) :
             (Nat.pair pf.length (⌜(⊥ : ArithmeticSentence)⌝ : Nat)) == 1)) := by
   simp [switchedUnsatProof, PNP.ComputablePeanoProof.quote_falsum_eq_thirteen]
 
+/-- Definitional unfolding of `switchedUnsatProof` in terms of `checkProofPeanoNat pf.length 13`. -/
 theorem switchedUnsatProof_eq_checkProofPeanoNat (x pf : Word) :
     switchedUnsatProof x pf =
       ((!SATCertificate.satWord x && decide (pf = [])) ||
@@ -7411,6 +7594,7 @@ def switchedUnsatPred : ArithmeticSemisentence 2 :=
       ∃ d, !PNP.WordNormalization.lengthDef.val d pf ∧
         !PNP.PrimitiveProofPredicate.checkProofSigma.val d !!(13 : Nat))”
 
+/-- In the standard model `Nat`, the first-order predicate `switchedUnsatPred` is equivalent to `switchedUnsatProof x pf = true`. -/
 theorem switchedUnsatPred_nat_iff (x pf : Word) :
     switchedUnsatPred.Evalb (M := Nat)
       ![PNP.HFSWordTable.encodeWordNat x, PNP.HFSWordTable.encodeWordNat pf] ↔
@@ -7436,9 +7620,9 @@ private lemma eval_peano_consistent_iff (M : Type*) [ORingStructure M] [M↓[ℒ
     (M↓[ℒₒᵣ] ⊧ Peano.consistent.val) ↔ Peano.Consistent M := by
   simp [models_iff]
 
-/-- Gödel II unprovability barrier (`D1d`): although `switchedUnsatProof` is 100% sound and
-complete for `coSatWord` in `Nat` (under `[Entailment.Consistent Peano]`), its internalized
-`Peano` soundness sentence `switchedSoundnessSentence` cannot be proved in `Peano`, because
+/-- Gödel II unprovability barrier: although `switchedUnsatProof` is sound and complete
+for `coSatWord` in `Nat` (under `[Entailment.Consistent Peano]`), its internalized `Peano`
+soundness sentence `switchedSoundnessSentence` cannot be proved in `Peano`, because
 instantiating it at the satisfiable tautology `x₀ = encodeFormula (.neg .falsum)` derives
 `Peano ⊢ Peano.consistent`, contradicting `consistent_unprovable Peano`. -/
 theorem consistency_switched_verifier_unprovable_soundness [Entailment.Consistent Peano] :

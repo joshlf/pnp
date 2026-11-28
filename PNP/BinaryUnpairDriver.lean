@@ -2,10 +2,24 @@ import PNP.BinaryTableAssembly
 import PNP.BinaryUnaryRecord
 import Mathlib.Tactic.NormNum
 
-/-! A physical unary iteration driver with charged travel to an adjacent body.
-The body is linked as a finite table with one caller-owned exit. This module
-proves the driver paths for any supplied successful body trace; the concrete
-square-shell body is instantiated separately. -/
+/-!
+# Physical unary iteration driver with charged travel
+
+This module constructs a nine-state finite-control driver (`driver`) that
+iterates any caller-supplied subroutine table `core` exactly `n` times while
+preserving a unary loop counter `1^n` on the left of the body payload.
+
+In each iteration, the driver marks the next unmarked `1` of the unary source
+as `0` (`some false`), walks across the remaining source bits to the adjacent
+payload anchor, enters the relocated `core` at `bodyStart = 9`, catches its
+exit via the one-state `bodyExit` bridge, and returns across the full source
+back to the scan start. After all `n` iterations, `finish` restores every
+marked `0` back to `1` and returns the head to the original anchor blank.
+
+This file proves the driver's exact step counts (`remainingCost`) and upper
+bounds (`totalCost_le`) parametrically over any supplied body trace; the
+concrete square-shell body is instantiated separately in `PNP.BinaryUnaryUnpair`.
+-/
 namespace PNP.BinaryUnpairDriver
 open PNP.BinaryMachine PNP.ClockedSearch PNP.BinaryUnaryRecord
 open PNP.BinaryCounter (executes_trans)
@@ -13,16 +27,27 @@ open PNP.BinarySubroutineComposition (shiftConfig)
 open PNP.BinaryTableAssembly
 set_option maxHeartbeats 4000000
 
+/-- Entry state: expects the head on the source's leading anchor blank and steps right into `scan`. -/
 abbrev enter : Nat := 0
+/-- Scan rightward across already-consumed `0` marks until the next `1` (to mark) or separator blank (done). -/
 abbrev scan : Nat := 1
+/-- Step right off the newly written `0` mark into the outward travel phase. -/
 abbrev advance : Nat := 2
+/-- Walk rightward across the remaining unmarked `1`s up to the payload anchor blank, then enter `bodyStart`. -/
 abbrev outward : Nat := 3
+/-- Leftward return scan across all `n` source cells back to the leading anchor blank. -/
 abbrev returning : Nat := 5
+/-- Restoration loop: rewrite each marked `0` back to `1` moving leftward, finishing at `done` on the anchor blank. -/
 abbrev restore : Nat := 6
+/-- Step left after rewriting a marked `0` back to `1` during final restoration. -/
 abbrev restoreBack : Nat := 7
+/-- Caller-owned exit state reached back at the original leading anchor blank. -/
 abbrev done : Nat := 8
+/-- First state index of the relocated body table `core` inside `programWithExit` (immediately after the 9 driver rows). -/
 abbrev bodyStart : Nat := 9
 
+/-- Nine-state driver table (slot `4` is an unused halting placeholder) with a
+caller-supplied `exitRow` at state `done = 8`. -/
 def driver (exitRow : List BinaryMachine.Instruction) : Program :=
   [[(scan,2),(enter,0),(enter,0)],
    [(restore,1),(scan,2),(advance,4)],
@@ -33,14 +58,21 @@ def driver (exitRow : List BinaryMachine.Instruction) : Program :=
    [(done,3),(restoreBack,5),(enter,0)],
    [(restore,1),(restore,1),(restore,1)],exitRow]
 
+/-- One-state bridge appended immediately after `core`: catches `core`'s exit
+and steps left onto the source field in state `returning`. -/
 def bodyExit : Program := [[(returning,1),(returning,1),(returning,1)]]
 
+/-- Complete assembled program linking `driver exitRow`, the relocated body
+`core`, and the `bodyExit` return bridge. -/
 def programWithExit (core : Program) (exitRow : List BinaryMachine.Instruction) : Program :=
   assemble (driver exitRow) core bodyExit []
 
+/-- The driver prefix always has exactly 9 states. -/
 @[simp] theorem driver_length (exitRow : List BinaryMachine.Instruction) :
     (driver exitRow).length=9 := rfl
 
+/-- Total state count of `programWithExit core exitRow` is `core.length + 10`
+(9 driver states, `core.length` body states, and 1 `bodyExit` state). -/
 @[simp] theorem program_length (core : Program) (exitRow : List BinaryMachine.Instruction) :
     (programWithExit core exitRow).length=core.length+10 := by
   simp [programWithExit,assemble_length,bodyExit]
@@ -52,14 +84,20 @@ private theorem lookup_driver (core : Program) (exitRow : List BinaryMachine.Ins
   unfold programWithExit assemble lookup
   rw [List.getElem?_append_left (by simpa using hq)]
 
-/-- The body payload starts immediately after its anchor blank. -/
+/-- Loop-boundary configuration in state `scan`: `i` source ones have been
+marked as `some false`, `j` source ones remain unmarked as `some true`, and the
+body payload begins immediately after the separating anchor blank. -/
 def loop (i j : Nat) (l payload : List Symbol) : Config :=
   cursor scan (none::l)
     (List.replicate i (some false)++List.replicate j (some true)++none::payload)
 
+/-- Initial driver configuration at state `enter` on the leading anchor blank,
+with unary counter `1^n`, separating blank, and initial `payload` to the right. -/
 def initial (n : Nat) (l payload : List Symbol) : Config :=
   (enter,l,none,List.replicate n (some true)++none::payload)
 
+/-- Final driver configuration at caller-owned state `done` on the leading
+anchor blank, with the source `1^n` fully restored and final `payload` intact. -/
 def final (n : Nat) (l payload : List Symbol) : Config :=
   (done,l,none,List.replicate n (some true)++none::payload)
 
@@ -104,8 +142,9 @@ private theorem restore_markers (n : Nat) (l r : List Symbol) :
     rw [hh] at h
     convert h using 1
 
-/-- Once every input marker is consumed, restore all source ones and return
-its original anchor. The adjacent result payload is preserved literally. -/
+/-- Finalization phase once all `n` input ones are marked (`j = 0`): scans
+across the `n` marks, rewrites all `n` back to `some true`, and returns to the
+original anchor in `3*n + 2` steps while preserving `payload` literally. -/
 theorem finish (n : Nat) (l payload : List Symbol) :
     Executes (step (programWithExit core exitRow)) (loop n 0 l payload) (3*n+2)
       (final n l payload) := by
@@ -126,8 +165,10 @@ theorem finish (n : Nat) (l payload : List Symbol) :
   · omega
   · rfl
 
-/-- One source marker, the complete supplied body execution, and all outward
-and return travel. The source length is i+j+1 throughout this transition. -/
+/-- Single iteration step: marks one remaining source `1`, travels outward to
+the payload anchor, executes the supplied `t`-step body trace `hbody` (which
+must leave the reversed left tape unchanged), and returns to the scan anchor.
+With source length `i + j + 1`, the total step count is `2*(i + j + 1) + 4 + t`. -/
 theorem shuttle (i j t : Nat) (l payload result : List Symbol)
     (hbody : Executes (step (source core 1))
       (0,List.replicate j (some true)++List.replicate (i+1) (some false)++none::l,none,payload) t
@@ -197,18 +238,23 @@ theorem shuttle (i j t : Nat) (l payload result : List Symbol)
   · simp only [revsrc,List.length_append,List.length_replicate]
     omega
 
+/-- Initial entry transition stepping right off the leading anchor blank from
+`initial n l payload` into `loop 0 n l payload`. -/
 theorem entry (n : Nat) (l payload : List Symbol) :
     step (programWithExit core exitRow) (initial n l payload)=some (loop 0 n l payload) := by
   apply driver_step core exitRow enter _ (scan,2) _ (by decide) rfl (by norm_num [program_length,enter,scan,advance,outward,returning,restore,restoreBack,done,bodyStart])
   cases n <;> rfl
 
-/-- Exact accumulated runtime of the actual driver, including final restoration. -/
+/-- Exact accumulated runtime from loop boundary `(i, j)` through the remaining
+`j` iterations and final source restoration (`3*n + 2`), given per-iteration
+body cost `bodyCost`. -/
 def remainingCost (n : Nat) (bodyCost : Nat → Nat) : Nat → Nat → Nat
   | _,0 => 3*n+2
   | i,j+1 => 2*n+4+bodyCost i+remainingCost n bodyCost (i+1) j
 
-/-- Iteration with an indexed body invariant. All head travel, marker writes,
-body-entry transfers, and body-return actions are included in the trace. -/
+/-- Inductive execution from loop boundary `(i, j)` (with `i + j = n`) to
+`final n l (payload n)`. Every head movement, marker write, body entry, body
+trace `hbody`, and return transfer is accounted for in `remainingCost`. -/
 theorem iterates_from (n : Nat) (payload : Nat → List Symbol) (bodyCost : Nat → Nat)
     (hbody : ∀ i<n, ∀ sl : List Symbol,
       Executes (step (source core 1)) (0,sl,none,payload i) (bodyCost i)
@@ -229,7 +275,9 @@ theorem iterates_from (n : Nat) (payload : Nat → List Symbol) (bodyCost : Nat 
     simp only [remainingCost]
     omega
 
-/-- Full physical iteration starts and ends at the original source anchor. -/
+/-- Full physical iteration from `initial n l (payload 0)` to
+`final n l (payload n)` in `remainingCost n bodyCost 0 n + 1` steps, starting
+and ending at the original source anchor blank. -/
 theorem iterates (n : Nat) (payload : Nat → List Symbol) (bodyCost : Nat → Nat)
     (hbody : ∀ i<n, ∀ sl : List Symbol,
       Executes (step (source core 1)) (0,sl,none,payload i) (bodyCost i)
@@ -239,7 +287,8 @@ theorem iterates (n : Nat) (payload : Nat → List Symbol) (bodyCost : Nat → N
   Executes.next (entry core exitRow n l (payload 0))
     (iterates_from core exitRow n payload bodyCost hbody n 0 (by omega) l)
 
-/-- A uniform bound on supplied body costs gives a counted driver bound. -/
+/-- Uniform per-iteration upper bound `bodyCost i ≤ B` yields the closed-form
+bound `remainingCost n bodyCost i j ≤ j * (2*n + 4 + B) + 3*n + 2` for `i + j ≤ n`. -/
 theorem remainingCost_le (n : Nat) (bodyCost : Nat → Nat) (B : Nat)
     (hB : ∀ i<n, bodyCost i≤B) (j i : Nat) (hij : i+j≤n) :
     remainingCost n bodyCost i j≤j*(2*n+4+B)+3*n+2 := by
@@ -251,7 +300,8 @@ theorem remainingCost_le (n : Nat) (bodyCost : Nat → Nat) (B : Nat)
     simp only [remainingCost,Nat.add_mul,Nat.one_mul]
     omega
 
-/-- The complete driver's overhead is 2n²+7n+3, in addition to n body calls. -/
+/-- Total driver bound: `n` body calls of cost at most `B` plus `2*n^2 + 7*n + 3`
+steps of driver travel, marking, entry, and restoration overhead. -/
 theorem totalCost_le (n : Nat) (bodyCost : Nat → Nat) (B : Nat)
     (hB : ∀ i<n, bodyCost i≤B) :
     remainingCost n bodyCost 0 n+1≤n*(2*n+4+B)+3*n+3 := by

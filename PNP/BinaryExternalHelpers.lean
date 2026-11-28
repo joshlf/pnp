@@ -2,7 +2,21 @@ import PNP.ExternalInitializerBlocks
 import PNP.BinaryExternalCrossCore
 import PNP.BinaryExternalInsertCore
 
-/-! Counted field crossing and blank insertion in the supplied initializer table. -/
+/-!
+# Counted Field Crossing and Blank Insertion in the Initializer Table (`PNP.BinaryExternalHelpers`)
+
+This module instantiates the generic multi-field scanning (`BinaryExternalCrossCore`)
+and single-blank insertion (`BinaryExternalInsertCore`) lemmas inside the
+concrete `ExternalInitializerCandidate.program` table:
+
+- Block-membership lookup helpers (`node_ref_lookup`, `bits_bit`, `bits_blank`,
+  `bits_range`, `bits_target_range`) and single-field scans (`bits_right`,
+  `bits_left`).
+- Multi-field crossings (`cross_right`, `cross_left`) across a nonempty list of
+  blank-delimited Boolean words `ws` in exact cost `total ws + ws.length + 1`.
+- Blank-insertion execution (`insert_blank`) shifting a word `w` one cell right
+  into an explicitly reserved trailing blank in exact cost `5 * w.length + 5`.
+-/
 namespace PNP.BinaryExternalHelpers
 open PNP.BinaryMachine PNP.ClockedSearch PNP.ExternalInitializerCandidate
 open PNP.ExternalInitializerBlocks PNP.BinaryMovingPacketFuelCore
@@ -13,6 +27,8 @@ open PNP.BinaryCounter (executes_trans)
 set_option maxHeartbeats 1500000
 set_option maxRecDepth 10000
 
+/-- Resolves an instruction lookup for named node `n` on symbol `a` whenever
+`node n rs ∈ blocks` and entry `a` of `rs` is `ref target op`. -/
  theorem node_ref_lookup (n target : String) (rs : List Ref) (op : Nat)
     (hb : node n rs∈blocks) (a : Symbol) (hr : rs[Encodable.encode a]?=some (ref target op)) :
     lookup program (addr n) a=some (addr target,op) := by
@@ -20,20 +36,32 @@ set_option maxRecDepth 10000
   rw [hr] at h
   simpa only [Option.map_some,ref,Nat.add_zero] using h
 
+/-- A `bits` scanner node loops on every Boolean symbol `some b` with move
+opcode `dir`. -/
  theorem bits_bit (n target : String) (dir op : Nat)
     (hm : bits n dir target op∈blocks) (b : Bool) :
     lookup program (addr n) (some b)=some (addr n,dir) := by
   cases b <;> exact node_ref_lookup n n _ dir hm _ rfl
+
+/-- A `bits` scanner node transitions to `target` with opcode `op` upon reading
+blank `none`. -/
  theorem bits_blank (n target : String) (dir op : Nat)
     (hm : bits n dir target op∈blocks) :
     lookup program (addr n) none=some (addr target,op) :=
   node_ref_lookup n target _ op hm _ rfl
+
+/-- The resolved address of any installed `bits` node is in bounds of `program`. -/
  theorem bits_range (n target : String) (dir op : Nat)
     (hm : bits n dir target op∈blocks) : addr n<program.length := node_range n _ hm
+
+/-- The exit target address of any installed `bits` node is in bounds of
+`program`. -/
  theorem bits_target_range (n target : String) (dir op : Nat)
     (hm : bits n dir target op∈blocks) : addr target<program.length :=
   node_target_range n target _ op hm none rfl
 
+/-- Rightward `bits` scan across an encoded Boolean word `w` in `w.length`
+steps. -/
  theorem bits_right (n target : String) (op : Nat) (w : Word) (L R : List Symbol)
     (hm : bits n 2 target op∈blocks) :
     Executes (step program) (cursor (addr n) L (w.map some++R)) w.length
@@ -41,6 +69,9 @@ set_option maxRecDepth 10000
   simpa only [List.length_map] using scan_right program (addr n) (w.map some) L R
     (bits_range n target 2 op hm) (by
       intro a ha; obtain ⟨b,_,rfl⟩ := List.mem_map.mp ha; exact bits_bit n target 2 op hm b)
+
+/-- Leftward `bits` scan across an encoded Boolean word `w` in `w.length`
+steps. -/
  theorem bits_left (n target : String) (op : Nat) (w : Word) (L R : List Symbol)
     (hm : bits n 1 target op∈blocks) :
     Executes (step program) (reverseCursor (addr n) (w.map some++L) R) w.length
@@ -49,9 +80,13 @@ set_option maxRecDepth 10000
     (bits_range n target 1 op hm) (by
       intro a ha; obtain ⟨b,_,rfl⟩ := List.mem_map.mp ha; exact bits_bit n target 1 op hm b)
 
+/-- Extracts the entry `go` block from an installed `cross` gadget. -/
  theorem cross_entry_mem (n out : String) (dir k : Nat)
     (hsub : ∀ b∈cross n dir out k,b∈blocks) : go n (n++".0") dir∈blocks :=
   hsub _ (by simp [cross])
+
+/-- Extracts the `i`-th per-field `bits` block (`i < k`) from an installed
+`cross` gadget. -/
  theorem cross_scan_mem (n out : String) (dir k i : Nat) (hi : i<k)
     (hsub : ∀ b∈cross n dir out k,b∈blocks) :
     bits (n++"."++toString i) dir (if i+1=k then out else n++"."++toString (i+1))
@@ -60,6 +95,9 @@ set_option maxRecDepth 10000
   simp only [cross,List.mem_append,List.mem_map]
   exact Or.inr ⟨i,List.mem_range.mpr hi,rfl⟩
 
+/-- Rightward traversal across a nonempty chain of blank-delimited words `ws`
+via an installed `cross n 2 out ws.length` gadget in exact cost
+`total ws + ws.length + 1`. -/
  theorem cross_right (n out : String) (ws : List Word) (L R : List Symbol)
     (hne : ws≠[]) (hsub : ∀ b∈cross n 2 out ws.length,b∈blocks) :
     Executes (step program) (addr n,L,none,fieldChain ws++R)
@@ -81,6 +119,9 @@ set_option maxRecDepth 10000
   simp only [show n++"."++toString (0 : Nat)=n++".0" by rw [String.append_assoc]; rfl] at h
   simpa only [Nat.add_comm] using Executes.next hi h
 
+/-- Leftward traversal across a nonempty chain of blank-delimited words `ws`
+via an installed `cross n 1 out ws.length` gadget in exact cost
+`total ws + ws.length + 1`. -/
  theorem cross_left (n out : String) (ws : List Word) (L R : List Symbol)
     (hne : ws≠[]) (hsub : ∀ b∈cross n 1 out ws.length,b∈blocks) :
     Executes (step program) (addr n,fieldChain ws++L,none,R)
@@ -102,10 +143,14 @@ set_option maxRecDepth 10000
   simp only [show n++"."++toString (0 : Nat)=n++".0" by rw [String.append_assoc]; rfl] at h
   simpa only [Nat.add_comm] using Executes.next hi h
 
+/-- Extracts the `i`-th block from an installed `insertBlank n out` gadget. -/
  theorem insert_mem (n out : String) (hsub : ∀ b∈insertBlank n out,b∈blocks)
     (i : Nat) (b : Block) (hi : (insertBlank n out)[i]?=some b) : b∈blocks :=
   hsub b (List.mem_of_getElem? hi)
 
+/-- Inserts a leading blank before word `w` by shifting `w` one cell right into
+the explicitly reserved trailing blank (`w ++ [none, none] ↦ [none] ++ w ++
+[none]`), taking exact cost `5 * w.length + 5`. -/
  theorem insert_blank (n out : String) (w : Word) (L R : List Symbol)
     (hsub : ∀ b∈insertBlank n out,b∈blocks) :
     Executes (step program) (addr n,L,none,w.map some++none::none::R) (5*w.length+5)

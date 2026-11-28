@@ -1,9 +1,22 @@
 import PNP.BinaryExternalHelpers
 import PNP.BinaryExternalCalls
 
-/-! Actual source-marking allocation loops. Existing compact-field increments
-consume explicitly supplied blanks; their continuations and all field travel
-are included in the runtime. -/
+/-!
+# Source-Marking Unary Allocation Loops (`PNP.BinaryExternalSourceLoop`)
+
+This module verifies the `ExternalInitializerCandidate.sourceLoop p m c out`
+gadget, which iterates once per `true` bit of an `e`-bit unary source field,
+crosses `m` intervening blank-delimited fields `ws`, invokes `c` consecutive
+compact unary-record increments (`BinaryUnaryIncrement.First`, consuming `c`
+explicitly supplied trailing blanks per iteration), returns across all fields,
+and finally restores every marked `false` source cell back to `true`:
+
+- Tape-mirror helpers (`mirror`, `passed_eq`, `passed_mirror`) relating
+  left-tape accumulation to `fieldChain`.
+- Batched increment accounting (`incCost`, `increments_many`, `batch`).
+- Full loop verification (`outward`, `iteration`, `exhausted`, `completes`,
+  `source_loop`) giving the exact closed-form quadratic step count in `e`.
+-/
 namespace PNP.BinaryExternalSourceLoop
 open PNP.BinaryMachine PNP.ClockedSearch PNP.ExternalInitializerCandidate
 open PNP.SelectedDispatchCandidate (Block)
@@ -15,8 +28,13 @@ open PNP.BinaryCounter (executes_trans)
 set_option maxHeartbeats 3000000
 set_option maxRecDepth 10000
 
+/-- Unary run of `n` `some true` tape symbols. -/
 abbrev ones (n : Nat) : List Symbol := List.replicate n (some true)
+
+/-- Unary run of `n` `some false` tape symbols (used as source markers). -/
 abbrev zeros (n : Nat) : List Symbol := List.replicate n (some false)
+
+/-- Explicit blank padding of `n` `none` tape cells. -/
 abbrev blanks (n : Nat) : List Symbol := List.replicate n none
 
 private theorem replicate_push (n : Nat) (a : Symbol) (L : List Symbol) :
@@ -26,18 +44,26 @@ private theorem replicate_push (n : Nat) (a : Symbol) (L : List Symbol) :
     _=List.replicate (n+1) a++L := by rw [←List.replicate_succ']
     _=a::(List.replicate n a++L) := by rw [List.replicate_succ,List.cons_append]
 
+/-- Reverses both the order of words in `ws` and the bit order within each
+word, matching how `passed ws` lays out fields on the reversed left tape. -/
 def mirror (ws : List Word) : List Word := (ws.map List.reverse).reverse
 
+/-- `mirror` is an involution. -/
 @[simp] theorem mirror_mirror (ws : List Word) : mirror (mirror ws)=ws := by
   simp [mirror,List.map_reverse,List.map_map]
 
+/-- `mirror` preserves the number of fields in `ws`. -/
 @[simp] theorem mirror_length (ws : List Word) : (mirror ws).length=ws.length := by simp [mirror]
+
+/-- `mirror` preserves the total bit length across all fields. -/
 @[simp] theorem total_mirror (ws : List Word) : total (mirror ws)=total ws := by
   simp [total,mirror,List.map_reverse,List.map_map,Function.comp_def]
 
+/-- `fieldChain` distributes over list concatenation. -/
 @[simp] theorem fieldChain_append (ws vs : List Word) :
     fieldChain (ws++vs)=fieldChain ws++fieldChain vs := by simp [fieldChain]
 
+/-- `passed ws L` equals `fieldChain (mirror ws) ++ L`. -/
 theorem passed_eq (ws : List Word) (L : List Symbol) :
     passed ws L=fieldChain (mirror ws)++L := by
   induction ws generalizing L with
@@ -47,14 +73,22 @@ theorem passed_eq (ws : List Word) (L : List Symbol) :
     rw [ih]
     simp [mirror,fieldChain,List.reverse_cons,List.append_assoc,List.map_reverse]
 
+/-- Passing the mirrored chain `mirror ws` onto `L` recovers
+`fieldChain ws ++ L`. -/
 theorem passed_mirror (ws : List Word) (L : List Symbol) :
     passed (mirror ws) L=fieldChain ws++L := by rw [passed_eq,mirror_mirror]
 
+/-- Per-increment baseline overhead (`6` when the second unary field has length
+`s = 0`, and `2s + 8` when `s > 0`), matching `BinaryUnaryIncrement.First.cost`. -/
 def base (s : Nat) : Nat := if s=0 then 6 else 2*s+8
+
+/-- Exact total step count of `c` consecutive first-field unary increments
+starting from `(a, s)`: `2ca + c^2 + c * base s`. -/
 def incCost (a s c : Nat) : Nat := 2*c*a+c*c+c*base s
 
-/-- A finite sequence of real first-field increments consumes exactly one
-blank per call and charges each installed continuation separately. -/
+/-- Executes `c` consecutive installed `BinaryUnaryIncrement.First` calls on a
+compact two-field unary record `(a, s)`, consuming `c` explicitly supplied
+trailing blanks and charging each call's continuation separately. -/
 theorem increments_many (names : Nat → String) (c a s : Nat) (L R : List Symbol)
     (hmem : ∀ j<c,call (names j) (PNP.BinaryUnaryIncrement.First.programWithExit []) 9 (names (j+1))∈blocks) :
     Executes (step program) (record (addr (names 0)) a s L (blanks c++R))
@@ -105,7 +139,8 @@ private theorem restoreL_mem (p out : String) (m c : Nat)
   apply hsub
   simp [sourceLoop]
 
-/-- Restore every marked source bit by a write and a left move. -/
+/-- Restores `n` marked `false` source cells back to `true` in `2n` steps
+(write `true` + move left per cell). -/
 theorem restore_ones (p out : String) (m c n : Nat) (L R : List Symbol)
     (hsub : ∀ b∈sourceLoop p m c out,b∈blocks) :
     Executes (step program) (reverseCursor (addr (p++".restore")) (zeros n++none::L) R)
@@ -125,8 +160,8 @@ theorem restore_ones (p out : String) (m c n : Nat) (L R : List Symbol)
     rw [he] at ht
     convert ht using 1
 
-/-- The exhausted loop scans all source marks and restores the original unary
-field before taking its final installed exit. -/
+/-- Exit phase when all `n` source cells are marked (`zeros n`): scans across
+them, restores them back to `ones n`, and exits to `out` in `3n + 3` steps. -/
 theorem exhausted (p out : String) (m c n : Nat) (L R : List Symbol)
     (hsub : ∀ b∈sourceLoop p m c out,b∈blocks) :
     Executes (step program) (addr p,L,none,zeros n++none::R) (3*n+3)
@@ -188,10 +223,13 @@ private theorem back_mem (p out : String) (m c : Nat)
   apply hsub
   simp only [sourceLoop,List.mem_append,hb,or_true,true_or]
 
+/-- Partially processed unary source word: `i` marked `false` bits followed by
+`k` unprocessed `true` bits. -/
 def marked (i k : Nat) : Word := List.replicate i false++List.replicate k true
 
-/-- One real outward traversal marks the next source one and reaches the first
-increment anchor after crossing every middle field. -/
+/-- Outward half of one source-loop iteration: marks the next `true` source
+cell as `false` and traverses the remaining source bits and all middle fields
+`ws` to reach the first increment anchor `p ++ ".inc0"`. -/
 theorem outward (p out : String) (ws : List Word) (c i k : Nat) (L R : List Symbol)
     (hne : ws≠[]) (hsub : ∀ b∈sourceLoop p ws.length c out,b∈blocks) :
     Executes (step program)
@@ -249,7 +287,9 @@ theorem outward (p out : String) (ws : List Word) (c i k : Nat) (L R : List Symb
   · simp [passed,marked,frame,ones,zeros,List.map_append,List.reverse_append,
       List.map_replicate,List.reverse_replicate,List.replicate_succ,List.append_assoc,replicate_push]
 
-/-- The actual finite batch of c increment calls inside a source iteration. -/
+/-- Runs the batch of `c` installed unary-increment calls inside one iteration
+of `sourceLoop`, advancing `(a, s)` to `(a + c, s)` and transferring to
+`p ++ ".back"`. -/
 theorem batch (p out : String) (m c a s : Nat) (L R : List Symbol)
     (hc : 0<c) (hsub : ∀ b∈sourceLoop p m c out,b∈blocks) :
     Executes (step program) (record (addr (p++".inc0")) a s L (blanks c++R))
@@ -266,14 +306,20 @@ theorem batch (p out : String) (m c a s : Nat) (L R : List Symbol)
   have he : names c=p++".back" := by simp only [names,↓reduceIte]
   simpa only [hz,he] using h
 
+/-- Right-side compact unary record `1^a | none | 1^s | none | R` targeted by
+the increment calls. -/
 def tail (a s : Nat) (R : List Symbol) : List Symbol :=
   ones a++none::(ones s++none::R)
 
+/-- Full tape configuration at the loop anchor `q` with source `marked i k`,
+intervening fields `ws`, and target unary record `(a, s)` before right frame
+`R`. -/
 def config (q i k : Nat) (ws : List Word) (a s : Nat) (L R : List Symbol) : Config :=
   (q,L,none,fieldChain (marked i k::ws)++tail a s R)
 
-/-- A full source iteration includes forward travel, c actual increments,
-and crossing every middle field and the marked source on the return. -/
+/-- One complete source-loop iteration: outward marking and traversal, `c`
+unary increments, and full return across `ws` and the marked source back to
+`p`. -/
 theorem iteration (p out : String) (ws : List Word) (c i k a s : Nat) (L R : List Symbol)
     (hne : ws≠[]) (hc : 0<c) (hsub : ∀ b∈sourceLoop p ws.length c out,b∈blocks) :
     Executes (step program) (config (addr p) i (k+1) ws a s L (blanks c++R))
@@ -299,11 +345,14 @@ theorem iteration (p out : String) (ws : List Word) (c i k a s : Nat) (L R : Lis
   · omega
   · rfl
 
+/-- Closed-form remaining physical transition count from `marked i k` through
+the final source restoration and exit. -/
 def loopCost (i k : Nat) (ws : List Word) (c a s : Nat) : Nat :=
   k*(2*(i+k)+2*total ws+2*ws.length+5)+incCost a s (c*k)+3*(i+k)+3
 
-/-- All remaining marked-source iterations, with restored unary source and
-an explicit blank budget covering each increment. -/
+/-- Iterates `iteration` over all `k` remaining unmarked source cells, then
+runs `exhausted` to restore the entire source field and exit to `out`,
+consuming `c * k` reserved trailing blanks. -/
 theorem completes (p out : String) (ws : List Word) (c i k a s : Nat) (L R : List Symbol)
     (hne : ws≠[]) (hc : 0<c) (hsub : ∀ b∈sourceLoop p ws.length c out,b∈blocks) :
     Executes (step program) (config (addr p) i k ws a s L (blanks (c*k)++R))
@@ -328,7 +377,9 @@ theorem completes (p out : String) (ws : List Word) (c i k a s : Nat) (L R : Lis
     dsimp [loopCost,incCost]
     ring
 
-/-- Closed actual source-loop runtime from an unmarked unary source. -/
+/-- End-to-end execution of `sourceLoop` from an unmarked unary source `1^e`:
+adds `c * e` to the first field of the target unary record `(a, s)` while
+restoring `1^e` and consuming `c * e` reserved trailing blanks. -/
 theorem source_loop (p out : String) (ws : List Word) (c e a s : Nat) (L R : List Symbol)
     (hne : ws≠[]) (hc : 0<c) (hsub : ∀ b∈sourceLoop p ws.length c out,b∈blocks) :
     Executes (step program) (config (addr p) 0 e ws a s L (blanks (c*e)++R))

@@ -3,25 +3,27 @@ import PNP.PigeonholeTreeResolution
 import PNP.NaturalProofsBarrier
 
 /-!
-# Probabilistic Bounded Arithmetic `APX_1` vs. `APC_1` & `rwPHP` Barrier (`I13`)
+# Probabilistic Bounded Arithmetic `APX_1` vs. `APC_1` and the `rwPHP` Barrier
 
-Formalizes **Phase-3 Level-13 Node `I13`** (`PNP.ProbabilisticBoundedArithmeticAPX1`), attacking
-**Chokepoint 3 × Bounded Arithmetic** (`arXiv:2611.33356` Korten–Li–Oliveira–Ren, Nov 26, 2026 +
-`arXiv:2602.09302` Chen–Li–Oliveira–Williams + Jeřábek 2007 + Riis 1994):
+This module formalizes the relationship between probabilistic approximate counting (`APX_1`),
+dual weak pigeonhole approximate counting (`APC_1`), and the retraction weak pigeonhole
+principle (`rwPHP`) (following Jeřábek 2007, Riis 1994, Chen–Li–Oliveira–Williams, and
+Korten–Li–Oliveira–Ren):
 
-1. **`I13a` (`APX_1 ⊆ APC_1` via Dual Weak Pigeonhole Approximate Counting, `[propext, Quot.sound]`):**
+1. **`APX_1 ⊆ APC_1` via Dual Weak Pigeonhole Approximate Counting (`Classical.choice`-free):**
    - Formalizes finite counting primitives (`countPred`), constructive `dWPHP`
      (`finite_no_surjection_of_lt`, `finite_no_option_surjection_of_lt`), and Jeřábek's
      `dWPHP`-covering approximate counting predicates (`SurjUpper`, `SurjLower`), proving
-     constructively (`0` `Classical.choice`) that `dWPHP` alone derives every approximate-counting
-     axiom (normalization, consistency, monotonicity, union bound, disjoint additivity,
-     complementation, Fubini product averaging, Markov slice witness, and positivity sampling) and
-     that every finite predicate admits `1 / m`-tight coverings (`finite_surj_approx_exists`).
-   - Formalizes explicit syntactic proof systems `APX1Proof` (`PV_1` + approximate counting axioms)
-     and `APC1Proof` (`PV_1` + `dWPHP` axioms + finite covering existence), proving
-     `apx1_axioms_derivable_in_apc1` and `apx1_subseteq_apc1` cleanly in `[propext, Quot.sound]`.
+     constructively (without `Classical.choice`) that `dWPHP` alone derives every
+     approximate-counting axiom (normalization, consistency, monotonicity, union bound,
+     disjoint additivity, complementation, Fubini product averaging, Markov slice witness,
+     and positivity sampling) and that every finite predicate admits `1 / m`-tight coverings
+     (`finite_surj_approx_exists`).
+   - Formalizes explicit syntactic proof systems `APX1Proof` (`PV_1` + approximate counting
+     axioms) and `APC1Proof` (`PV_1` + `dWPHP` axioms + finite covering existence), proving
+     `apx1_axioms_derivable_in_apc1` and `apx1_subseteq_apc1` cleanly without `Classical.choice`.
 
-2. **`I13b` (Relativized Unprovability of `rwPHP` in `APX_1` → `∀Σ_1^b` Separation `APC_1 ⊈ APX_1`):**
+2. **Relativized Unprovability of `rwPHP` in `APX_1` (`∀Σ_1^b` Separation `APC_1 ⊈ APX_1`):**
    - Formalizes the **retraction weak pigeonhole principle (`rwPHP`)** over `BitWord n` (`{0,1}^n`)
      and `BitWord m` (`{0,1}^m`, `n < m`, including `m = n + 1` and `m = 2 * n`), plus `TTWord`
      bitstrings.
@@ -33,24 +35,25 @@ Formalizes **Phase-3 Level-13 Node `I13`** (`PNP.ProbabilisticBoundedArithmeticA
      (`rwphp_query_lower_bound`, `rwphp_half_exp_query_lower_bound`, and
      `apx1_bounded_witnessing_fails_rwphp` for any multi-tree candidate ensemble of total budget
      `< 2 ^ n`).
-   - Constructs the explicit Riis-style infinite countermodel `riisRwphpCountermodel` (`Nat` vs
+   - Constructs the explicit Riis-style infinite countermodel `riisRwphpCountermodel` (`Nat` vs.
      `Nat × Bool` with mutually inverse `riisF, riisG`), proving `apx1_sound_on_riis_model`,
      `apx1_cannot_prove_relativized_rwphp`, `apc1_strictly_stronger_than_apx1_relativized`,
-     `riis_style_apx1_unprovability_criterion`, and the unrestricted-`LEM` bonus
+     `riis_style_apx1_unprovability_criterion`, and the classical `LEM` variant
      `apx1_classical_cannot_prove_relativized_rwphp`.
 
-3. **`I13c = BARRIER` (Wiring to `K12b`, `H8a`, `K12a`, and `D6`):**
+3. **Proof-Complexity and Arithmetic Bridges:**
    - Bridges `rwPHP` directly to `PNP.ParallelKtAndWeakProofBarrier` (`weakPhpCNF_unsat`,
-     `weakPhpWidthPseudoReduction`) and `PNP.PigeonholeTreeResolution` (`phpFormula_unsat`,
-     `php_tree_resolution_exp_lower_bound`), plus `K12a` `kp_high_complexity_large_density`.
-   - Exposes `i13_choice_free_synthesis` (`100%` `[propext, Quot.sound]`, `0` `Classical.choice`)
-     and `i13_apx1_vs_apc1_rwphp_synthesis` wiring `D6` / `k12c_peano_d1d_d6_concrete_unprovability`
-     (`Peano` non-collapse unprovability), strictly separating `ℕ` truth, `Peano`/`𝗜𝚺₁`
-     provability, `APX_1`/`APC_1` derivability, and physical query-bounded computation.
+     `weakPhpWidthPseudoReduction`, `kp_high_complexity_large_density`) and
+     `PNP.PigeonholeTreeResolution` (`phpFormula_unsat`, `php_tree_resolution_exp_lower_bound`).
+   - Exposes `i13_choice_free_synthesis` (without `Classical.choice`) and
+     `i13_apx1_vs_apc1_rwphp_synthesis` wiring `k12c_peano_d1d_d6_concrete_unprovability`
+     (`Peano` non-collapse unprovability), strictly separating standard `ℕ` truth,
+     `Peano`/`𝗜𝚺₁` provability, `APX_1`/`APC_1` derivability, and physical query-bounded
+     computation.
 
-Scope note: No unrelativized `P ≠ NP`, `NP ≠ coNP`, or unrelativized `APX_1 ⊬ rwPHP` is claimed;
-all unprovability and separation results explicitly carry their relativized / bounded-witnessing
-hypotheses.
+**Scope boundary.** No unrelativized `P ≠ NP`, `NP ≠ coNP`, or unrelativized `APX_1 ⊬ rwPHP`
+is claimed; all unprovability and separation results explicitly carry their relativized or
+bounded-witnessing hypotheses.
 -/
 
 set_option linter.unusedSimpArgs false
@@ -114,6 +117,7 @@ def ttWordToNat : TTWord → Nat
   | [] => 0
   | b :: bs => (if b then 1 else 0) + 2 * ttWordToNat bs
 
+/-- Converting a `BitWord n` to a `TTWord` produces a list of exact length `n`. -/
 theorem bitWordToTTWord_length (n : Nat) (x : BitWord n) :
     (bitWordToTTWord n x).length = n := by
   induction n with
@@ -121,6 +125,7 @@ theorem bitWordToTTWord_length (n : Nat) (x : BitWord n) :
   | succ n ih =>
       simp only [bitWordToTTWord, List.length_cons, ih]
 
+/-- The natural-number value decoded from any `TTWord` `w` is strictly less than `2 ^ w.length`. -/
 theorem ttWordToNat_lt_two_pow : ∀ w : TTWord, ttWordToNat w < 2 ^ w.length
   | [] => Nat.zero_lt_one
   | b :: bs => by
@@ -129,6 +134,7 @@ theorem ttWordToNat_lt_two_pow : ∀ w : TTWord, ttWordToNat w < 2 ^ w.length
       simp only [ttWordToNat, List.length_cons, Nat.pow_succ]
       omega
 
+/-- Round-trip law: `ttWordToNat` recovers `x.val` from `bitWordToTTWord n x`. -/
 theorem ttWordToNat_bitWordToTTWord (n : Nat) (x : BitWord n) :
     ttWordToNat (bitWordToTTWord n x) = x.val := by
   induction n with
@@ -216,41 +222,49 @@ private theorem filter_length_le_list {α : Type} (p : α → Bool) :
         simp only [List.filter_cons, hp, Bool.false_eq_true, ↓reduceIte, List.length_cons] <;>
         omega
 
+/-- The number of elements of `Fin N` satisfying `P` is at most `N`. -/
 theorem countPred_le {N : Nat} (P : Fin N → Bool) : countPred P ≤ N := by
   unfold countPred
   simpa only [List.length_finRange] using filter_length_le_list P (List.finRange N)
 
+/-- Complementation identity: `countPred P + countPred (!P) = N`. -/
 theorem countPred_add_not {N : Nat} (P : Fin N → Bool) :
     countPred P + countPred (fun x => !P x) = N := by
   unfold countPred
   simpa only [List.length_finRange] using filter_length_add_not P (List.finRange N)
 
+/-- Monotonicity of `countPred`: pointwise implication `P ≤ Q` implies `countPred P ≤ countPred Q`. -/
 theorem countPred_mono {N : Nat} {P Q : Fin N → Bool}
     (h : ∀ x, P x = true → Q x = true) :
     countPred P ≤ countPred Q :=
   filter_length_mono h (List.finRange N)
 
+/-- Finite union bound: `countPred (P || Q) ≤ countPred P + countPred Q`. -/
 theorem countPred_or_le {N : Nat} (P Q : Fin N → Bool) :
     countPred (fun x => P x || Q x) ≤ countPred P + countPred Q :=
   filter_or_length_le P Q (List.finRange N)
 
+/-- Finite disjoint additivity: when `P` and `Q` never both hold, `countPred (P || Q) = countPred P + countPred Q`. -/
 theorem countPred_or_disjoint {N : Nat} {P Q : Fin N → Bool}
     (hdisj : ∀ x, Bool.not (P x && Q x) = true) :
     countPred (fun x => P x || Q x) = countPred P + countPred Q :=
   filter_or_length_disjoint hdisj (List.finRange N)
 
+/-- The constantly `false` predicate on `Fin N` has count `0`. -/
 theorem countPred_false (N : Nat) : countPred (fun _ : Fin N => false) = 0 := by
   unfold countPred
   have hnil : (List.finRange N).filter (fun _ => false) = [] :=
     list_filter_nil_of_forall_false _ _ fun _ _ => rfl
   rw [hnil]; rfl
 
+/-- The constantly `true` predicate on `Fin N` has count `N`. -/
 theorem countPred_true (N : Nat) : countPred (fun _ : Fin N => true) = N := by
   have hadd := countPred_add_not (fun _ : Fin N => true)
   have hneg : countPred (fun _ : Fin N => !true) = 0 := countPred_false N
   rw [hneg, Nat.add_zero] at hadd
   exact hadd
 
+/-- Positivity sampling: a strictly positive count `0 < countPred P` yields an explicit witness `x : Fin N` with `P x = true`. -/
 theorem exists_of_countPred_pos {N : Nat} {P : Fin N → Bool} (hpos : 0 < countPred P) :
     ∃ x : Fin N, P x = true := by
   unfold countPred at hpos
@@ -260,6 +274,7 @@ theorem exists_of_countPred_pos {N : Nat} {P : Fin N → Bool} (hpos : 0 < count
       have hmem : x ∈ (List.finRange N).filter P := hflt ▸ List.mem_cons_self
       exact ⟨x, (List.mem_filter.mp hmem).2⟩
 
+/-- If `P x = false` for all `x : Fin N`, then `countPred P = 0`. -/
 theorem countPred_eq_zero_of_forall_false {N : Nat} {P : Fin N → Bool}
     (h : ∀ x : Fin N, P x = false) : countPred P = 0 := by
   unfold countPred
@@ -267,6 +282,7 @@ theorem countPred_eq_zero_of_forall_false {N : Nat} {P : Fin N → Bool}
     list_filter_nil_of_forall_false P (List.finRange N) fun x _ => h x
   rw [hnil]; rfl
 
+/-- If `P x = true` for all `x : Fin N`, then `countPred P = N`. -/
 theorem countPred_eq_self_of_forall_true {N : Nat} {P : Fin N → Bool}
     (h : ∀ x : Fin N, P x = true) : countPred P = N := by
   have hadd := countPred_add_not P
@@ -288,6 +304,7 @@ private theorem foldl_add_init {α : Type} (f : α → Nat) :
       rw [foldl_add_init f l (init + f a), foldl_add_init f l (f a)]
       omega
 
+/-- Pointwise upper bound on finite sums: `∀ x, f x ≤ B` implies `sumFin f ≤ N * B`. -/
 theorem sumFin_le_mul {N : Nat} {f : Fin N → Nat} {B : Nat} (h : ∀ x, f x ≤ B) :
     sumFin f ≤ N * B := by
   unfold sumFin
@@ -302,6 +319,7 @@ theorem sumFin_le_mul {N : Nat} {f : Fin N → Nat} {B : Nat} (h : ∀ x, f x �
         omega
   simpa only [List.length_finRange] using hgen (List.finRange N)
 
+/-- Pointwise lower bound on finite sums: `∀ x, B ≤ f x` implies `N * B ≤ sumFin f`. -/
 theorem mul_le_sumFin {N : Nat} {f : Fin N → Nat} {B : Nat} (h : ∀ x, B ≤ f x) :
     N * B ≤ sumFin f := by
   unfold sumFin
@@ -316,6 +334,7 @@ theorem mul_le_sumFin {N : Nat} {f : Fin N → Nat} {B : Nat} (h : ∀ x, B ≤ 
         omega
   simpa only [List.length_finRange] using hgen (List.finRange N)
 
+/-- If `sumFin f > 0`, then some index `x : Fin N` satisfies `f x > 0`. -/
 theorem sumFin_pos_exists {N : Nat} {f : Fin N → Nat} (hpos : 0 < sumFin f) :
     ∃ x : Fin N, 0 < f x := by
   unfold sumFin at hpos
@@ -355,18 +374,21 @@ def finFst {A B : Nat} (_hB : 0 < B) (z : Fin (A * B)) : Fin A :=
 def finSnd {A B : Nat} (hB : 0 < B) (z : Fin (A * B)) : Fin B :=
   ⟨z.val % B, Nat.mod_lt z.val hB⟩
 
+/-- First projection of the flattened product index `finPair i j` recovers `i`. -/
 @[simp] theorem finFst_finPair {A B : Nat} (hB : 0 < B) (i : Fin A) (j : Fin B) :
     finFst hB (finPair i j) = i := by
   apply Fin.ext
   change (i.val * B + j.val) / B = i.val
   rw [Nat.add_comm, Nat.add_mul_div_right _ _ hB, Nat.div_eq_of_lt j.isLt, Nat.zero_add]
 
+/-- Second projection of the flattened product index `finPair i j` recovers `j`. -/
 @[simp] theorem finSnd_finPair {A B : Nat} (hB : 0 < B) (i : Fin A) (j : Fin B) :
     finSnd hB (finPair i j) = j := by
   apply Fin.ext
   change (i.val * B + j.val) % B = j.val
   rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt j.isLt]
 
+/-- Surjectivity / inverse law for product flattening: `finPair (finFst z) (finSnd z) = z`. -/
 @[simp] theorem finPair_finFst_finSnd {A B : Nat} (hB : 0 < B) (z : Fin (A * B)) :
     finPair (finFst hB z) (finSnd hB z) = z := by
   apply Fin.ext
@@ -656,6 +678,7 @@ theorem surjUpper_mono {N m k : Nat} {P Q : Fin N → Bool}
   rcases hQ with ⟨f, hf⟩
   exact ⟨f, fun y hy j => hf y (hPQ y hy) j⟩
 
+/-- Monotonicity of `SurjLower`: if `P` implies `Q` pointwise, any covering lower bound for `P` transfers to `Q`. -/
 theorem surjLower_mono {N m k : Nat} {P Q : Fin N → Bool}
     (hPQ : ∀ x, P x = true → Q x = true) (hP : SurjLower P m k) : SurjLower Q m k := by
   rcases hP with ⟨hk, g, hg⟩
@@ -1101,8 +1124,10 @@ inductive Member : SortTy → List SortTy → Type
 /-- Context renaming (`Ren ctx₁ ctx₂`). -/
 abbrev Ren (ctx₁ ctx₂ : List SortTy) := ∀ {s : SortTy}, Member s ctx₁ → Member s ctx₂
 
+/-- Identity variable renaming on sort context `ctx`. -/
 def Ren.id {ctx : List SortTy} : Ren ctx ctx := fun m => m
 
+/-- Lifts a renaming `r` under a single bound variable of sort `u`. -/
 def Ren.lift {ctx₁ ctx₂ : List SortTy} (r : Ren ctx₁ ctx₂) {u : SortTy} :
     Ren (u :: ctx₁) (u :: ctx₂)
   | _, .here => .here
@@ -1117,6 +1142,7 @@ inductive RelTerm (ctx : List SortTy) : SortTy → Type
   | in1 : RelTerm ctx .small → RelTerm ctx .large
   | fst : RelTerm ctx .large → RelTerm ctx .small
 
+/-- Applies variable renaming `r` structurally to a two-sorted relational term `RelTerm`. -/
 def renameT {ctx₁ ctx₂ : List SortTy} (r : Ren ctx₁ ctx₂) :
     ∀ {s : SortTy}, RelTerm ctx₁ s → RelTerm ctx₂ s
   | _, .var m => .var (r m)
@@ -1126,16 +1152,20 @@ def renameT {ctx₁ ctx₂ : List SortTy} (r : Ren ctx₁ ctx₂) :
   | _, .in1 t => .in1 (renameT r t)
   | _, .fst t => .fst (renameT r t)
 
+/-- Weakens a term `t` by shifting its free de Bruijn indices under a fresh variable of sort `u`. -/
 abbrev weakenT {ctx : List SortTy} {u s : SortTy} (t : RelTerm ctx s) : RelTerm (u :: ctx) s :=
   renameT Member.there t
 
+/-- Well-sorted simultaneous substitution mapping variables in `ctx₁` to terms in `ctx₂`. -/
 abbrev Subst (ctx₁ ctx₂ : List SortTy) := ∀ {s : SortTy}, Member s ctx₁ → RelTerm ctx₂ s
 
+/-- Lifts a simultaneous substitution `σ` under a single binder of sort `u`. -/
 def Subst.lift {ctx₁ ctx₂ : List SortTy} (σ : Subst ctx₁ ctx₂) {u : SortTy} :
     Subst (u :: ctx₁) (u :: ctx₂)
   | _, .here => .var .here
   | _, .there m => weakenT (σ m)
 
+/-- Applies simultaneous substitution `σ` to a two-sorted term `RelTerm`. -/
 def substT {ctx₁ ctx₂ : List SortTy} (σ : Subst ctx₁ ctx₂) :
     ∀ {s : SortTy}, RelTerm ctx₁ s → RelTerm ctx₂ s
   | _, .var m => σ m
@@ -1145,10 +1175,12 @@ def substT {ctx₁ ctx₂ : List SortTy} (σ : Subst ctx₁ ctx₂) :
   | _, .in1 t => .in1 (substT σ t)
   | _, .fst t => .fst (substT σ t)
 
+/-- Single-variable substitution replacing the head variable `.here` with `t` and leaving all outer variables fixed. -/
 def substOne {ctx : List SortTy} {u : SortTy} (t : RelTerm ctx u) : Subst (u :: ctx) ctx
   | _, .here => t
   | _, .there m => .var m
 
+/-- Substitutes term `t` for the head variable in term `e`. -/
 abbrev substOneT {ctx : List SortTy} {u s : SortTy} (t : RelTerm ctx u) (e : RelTerm (u :: ctx) s) :
     RelTerm ctx s :=
   substT (substOne t) e
@@ -1167,6 +1199,7 @@ inductive QFRelFormula (ctx : List SortTy) : Type
   | disj : QFRelFormula ctx → QFRelFormula ctx → QFRelFormula ctx
   | impl : QFRelFormula ctx → QFRelFormula ctx → QFRelFormula ctx
 
+/-- Applies variable renaming `r` to a quantifier-free oracle formula `QFRelFormula`. -/
 def renameQF {ctx₁ ctx₂ : List SortTy} (r : Ren ctx₁ ctx₂) :
     QFRelFormula ctx₁ → QFRelFormula ctx₂
   | .bot => .bot
@@ -1181,6 +1214,7 @@ def renameQF {ctx₁ ctx₂ : List SortTy} (r : Ren ctx₁ ctx₂) :
   | .disj φ ψ => .disj (renameQF r φ) (renameQF r ψ)
   | .impl φ ψ => .impl (renameQF r φ) (renameQF r ψ)
 
+/-- Applies simultaneous substitution `σ` to a quantifier-free oracle formula `QFRelFormula`. -/
 def substQF {ctx₁ ctx₂ : List SortTy} (σ : Subst ctx₁ ctx₂) :
     QFRelFormula ctx₁ → QFRelFormula ctx₂
   | .bot => .bot
@@ -1225,6 +1259,7 @@ inductive RelFormula : List SortTy → Type
   | surjLeSS {ctx : List SortTy} :
       QFRelFormula (.small :: .small :: ctx) → Nat → Nat → RelFormula ctx
 
+/-- Applies variable renaming `r` structurally to a two-sorted formula `RelFormula`. -/
 def renameF {ctx₁ ctx₂ : List SortTy} (r : Ren ctx₁ ctx₂) :
     RelFormula ctx₁ → RelFormula ctx₂
   | .qf q => .qf (renameQF r q)
@@ -1249,9 +1284,11 @@ def renameF {ctx₁ ctx₂ : List SortTy} (r : Ren ctx₁ ctx₂) :
   | .surjGeSS q k m => .surjGeSS (renameQF (Ren.lift (Ren.lift r)) q) k m
   | .surjLeSS q k m => .surjLeSS (renameQF (Ren.lift (Ren.lift r)) q) k m
 
+/-- Weakens a formula `φ` by shifting its free variables under a fresh binder of sort `u`. -/
 abbrev weakenF {ctx : List SortTy} {u : SortTy} (φ : RelFormula ctx) : RelFormula (u :: ctx) :=
   renameF Member.there φ
 
+/-- Applies simultaneous substitution `σ` structurally to a two-sorted formula `RelFormula`. -/
 def substF {ctx₁ ctx₂ : List SortTy} (σ : Subst ctx₁ ctx₂) :
     RelFormula ctx₁ → RelFormula ctx₂
   | .qf q => .qf (substQF σ q)
@@ -1276,6 +1313,7 @@ def substF {ctx₁ ctx₂ : List SortTy} (σ : Subst ctx₁ ctx₂) :
   | .surjGeSS q k m => .surjGeSS (substQF (Subst.lift (Subst.lift σ)) q) k m
   | .surjLeSS q k m => .surjLeSS (substQF (Subst.lift (Subst.lift σ)) q) k m
 
+/-- Substitutes term `t` for the head variable in formula `φ`. -/
 abbrev substOneF {ctx : List SortTy} {u : SortTy} (t : RelTerm ctx u) (φ : RelFormula (u :: ctx)) :
     RelFormula ctx :=
   substF (substOne t) φ
@@ -1310,6 +1348,7 @@ def compileToAPC1 {ctx : List SortTy} : RelFormula ctx → RelFormula ctx
   | .surjGeSS q k m => .surjGeSS q k m
   | .surjLeSS q k m => .surjLeSS q k m
 
+/-- The `APX_1`-to-`APC_1` formula translation `compileToAPC1` commutes with variable renaming `renameF`. -/
 theorem compileToAPC1_renameF {ctx₁ ctx₂ : List SortTy} (r : Ren ctx₁ ctx₂) :
     ∀ φ : RelFormula ctx₁, compileToAPC1 (renameF r φ) = renameF r (compileToAPC1 φ)
   | .qf _ => rfl
@@ -1334,6 +1373,7 @@ theorem compileToAPC1_renameF {ctx₁ ctx₂ : List SortTy} (r : Ren ctx₁ ctx�
   | .surjGeSS _ _ _ => rfl
   | .surjLeSS _ _ _ => rfl
 
+/-- The `APX_1`-to-`APC_1` formula translation `compileToAPC1` commutes with simultaneous substitution `substF`. -/
 theorem compileToAPC1_substF {ctx₁ ctx₂ : List SortTy} (σ : Subst ctx₁ ctx₂) :
     ∀ φ : RelFormula ctx₁, compileToAPC1 (substF σ φ) = substF σ (compileToAPC1 φ)
   | .qf _ => rfl
@@ -1358,6 +1398,7 @@ theorem compileToAPC1_substF {ctx₁ ctx₂ : List SortTy} (σ : Subst ctx₁ ct
   | .surjGeSS _ _ _ => rfl
   | .surjLeSS _ _ _ => rfl
 
+/-- `compileToAPC1` distributes over finite disjunctions `bigDisj`. -/
 theorem compileToAPC1_bigDisj (ctx : List SortTy) (n : Nat) (F : Nat → RelFormula ctx) :
     compileToAPC1 (bigDisj ctx n F) = bigDisj ctx n (fun k => compileToAPC1 (F k)) := by
   induction n with
@@ -1372,7 +1413,9 @@ def rwphpSentence : RelFormula [] :=
 def dwphpSentence : RelFormula [] :=
   .exL (.allS (.qf (.neg (.eqL (.fApp (.var .here)) (.var (.there .here))))))
 
+/-- `rwphpSentence` contains no approximate-counting atoms and is fixed verbatim by `compileToAPC1`. -/
 theorem compileToAPC1_rwphpSentence : compileToAPC1 rwphpSentence = rwphpSentence := rfl
+/-- `dwphpSentence` contains no approximate-counting atoms and is fixed verbatim by `compileToAPC1`. -/
 theorem compileToAPC1_dwphpSentence : compileToAPC1 dwphpSentence = dwphpSentence := rfl
 
 /-- Two-sorted structure interpreting `RelFormula` over finite or infinite domains. -/
@@ -1410,28 +1453,35 @@ structure RelStructure where
 
 attribute [instance] RelStructure.decEqS RelStructure.decEqL
 
+/-- Maps each syntactic sort (`.small` or `.large`) to its carrier type in `RelStructure` `M`. -/
 abbrev SortVal (M : RelStructure) : SortTy → Type
   | .small => M.Small
   | .large => M.Large
 
+/-- Well-sorted variable assignment interpreting every de Bruijn index in `ctx` inside `M`. -/
 structure Env (M : RelStructure) (ctx : List SortTy) : Type where
   get : ∀ {s : SortTy}, Member s ctx → SortVal M s
 
+/-- The unique environment for the empty sort context `[]`. -/
 def Env.empty (M : RelStructure) : Env M [] := ⟨fun m => nomatch m⟩
 
+/-- Lookup function for an environment extended by binding `v : SortVal M s` at index `.here`. -/
 def Env.extendGet {M : RelStructure} {ctx : List SortTy} (ρ : Env M ctx) {s : SortTy}
     (v : SortVal M s) : ∀ {s' : SortTy}, Member s' (s :: ctx) → SortVal M s'
   | _, .here => v
   | _, .there m => ρ.get m
 
+/-- Extends environment `ρ` with a new binding `v` at the head of the context. -/
 def Env.extend {M : RelStructure} {ctx : List SortTy} (ρ : Env M ctx) {s : SortTy}
     (v : SortVal M s) : Env M (s :: ctx) :=
   ⟨Env.extendGet ρ v⟩
 
+/-- Pulls back environment `ρ` along a variable renaming `r`. -/
 def Env.compRen {M : RelStructure} {ctx₁ ctx₂ : List SortTy}
     (ρ : Env M ctx₂) (r : Ren ctx₁ ctx₂) : Env M ctx₁ :=
   ⟨fun m => ρ.get (r m)⟩
 
+/-- Evaluates a two-sorted relational term `RelTerm` in structure `M` under environment `ρ`. -/
 def evalT (M : RelStructure) {ctx : List SortTy} (ρ : Env M ctx) :
     ∀ {s : SortTy}, RelTerm ctx s → SortVal M s
   | _, .var m => ρ.get m
@@ -1441,10 +1491,12 @@ def evalT (M : RelStructure) {ctx : List SortTy} (ρ : Env M ctx) :
   | _, .in1 t => M.in1 (evalT M ρ t)
   | _, .fst t => M.fst (evalT M ρ t)
 
+/-- Evaluates a simultaneous substitution `σ` in `(M, ρ)` to obtain an environment for `ctx₁`. -/
 def Env.compSubst {M : RelStructure} {ctx₁ ctx₂ : List SortTy}
     (ρ : Env M ctx₂) (σ : Subst ctx₁ ctx₂) : Env M ctx₁ :=
   ⟨fun m => evalT M ρ (σ m)⟩
 
+/-- Boolean semantics of a quantifier-free oracle formula `QFRelFormula` in `(M, ρ)`. -/
 def evalB (M : RelStructure) {ctx : List SortTy} (ρ : Env M ctx) : QFRelFormula ctx → Bool
   | .bot => false
   | .top => true
@@ -1458,6 +1510,7 @@ def evalB (M : RelStructure) {ctx : List SortTy} (ρ : Env M ctx) : QFRelFormula
   | .disj φ ψ => evalB M ρ φ || evalB M ρ ψ
   | .impl φ ψ => !(evalB M ρ φ) || evalB M ρ ψ
 
+/-- Tarskian truth semantics of a two-sorted formula `RelFormula` in structure `M` under environment `ρ`. -/
 def RelFormula.eval (M : RelStructure) : ∀ {ctx : List SortTy}, Env M ctx → RelFormula ctx → Prop
   | _, ρ, .qf q => evalB M ρ q = true
   | _, ρ, .neg φ => ¬ RelFormula.eval M ρ φ
@@ -1898,6 +1951,7 @@ private theorem envSubstOne_eq {M : RelStructure} {ctx : List SortTy} {s₀ : So
   | _, .here => heq
   | _, .there _ => rfl
 
+/-- Semantic soundness of `BoundedLogicProof`: any formula derivable from extra axioms valid in `M` holds in `M` under every environment `ρ`. -/
 theorem boundedLogicProof_sound
     {Extra : ∀ {ctx : List SortTy}, RelFormula ctx → Prop}
     (M : RelStructure)
@@ -2204,11 +2258,14 @@ inductive APC1Extra : ∀ {ctx : List SortTy}, RelFormula ctx → Prop
       APC1Extra (.conj (.surjGeL (.isRight (.var .here)) 1 2)
         (.surjLeL (.isRight (.var .here)) 1 2))
 
+/-- Syntactic proof system for `PV_1` in the two-sorted oracle language. -/
 abbrev PV1Proof {ctx : List SortTy} := BoundedLogicProof PV1Extra (ctx := ctx)
+/-- Syntactic proof system for `APX_1` (`PV_1` extended with approximate-counting axioms). -/
 abbrev APX1Proof {ctx : List SortTy} := BoundedLogicProof APX1Extra (ctx := ctx)
+/-- Syntactic proof system for `APC_1` (`PV_1` extended with `dWPHP` and finite covering existence). -/
 abbrev APC1Proof {ctx : List SortTy} := BoundedLogicProof APC1Extra (ctx := ctx)
 
-/-- **`I13a` Axiom Derivation (`apx1_axioms_derivable_in_apc1`, `[propext, Quot.sound]`):**
+/-- **`APX_1` Axiom Derivation in `APC_1` (`apx1_axioms_derivable_in_apc1`):**
 Every `APX_1` approximate-counting axiom translates under `compileToAPC1` to a provable `APC_1`
 (`dWPHP` + covering) theorem. -/
 theorem apx1_axioms_derivable_in_apc1 {ctx : List SortTy} {φ : RelFormula ctx}
@@ -2659,10 +2716,12 @@ theorem rwphp_total_choice_free {n m : Nat} (hnm : n < m) (inst : RWPHPInstance 
   obtain ⟨y, hy⟩ := exists_of_countPred_pos (by omega : 0 < rwphpCount inst)
   exact ⟨y, decide_eq_true_eq.mp hy⟩
 
+/-- Choice-free totality of `rwPHP` in the tight `n → n + 1` bit-length regime. -/
 theorem rwphp_total_succ (n : Nat) (inst : RWPHPInstance n (n + 1)) :
     ∃ y : BitWord (n + 1), inst.f (inst.g y) ≠ y :=
   rwphp_total_choice_free (Nat.lt_succ_self n) inst
 
+/-- Choice-free totality of `rwPHP` in the doubling `n → 2 * n` bit-length regime (for `n ≥ 1`). -/
 theorem rwphp_total_double {n : Nat} (hn : 1 ≤ n) (inst : RWPHPInstance n (2 * n)) :
     ∃ y : BitWord (2 * n), inst.f (inst.g y) ≠ y :=
   rwphp_total_choice_free (by omega) inst
@@ -2699,6 +2758,7 @@ private theorem bitWordToTTWord_cast {a b : Nat} (hab : a = b) (v : Nat)
     bitWordToTTWord a ⟨v, ha⟩ = bitWordToTTWord b ⟨v, hb⟩ := by
   subst hab; rfl
 
+/-- Choice-free totality of `rwPHP` over explicit `TTWord` (`List Bool`) bitstrings whenever `n < m`. -/
 theorem rwphp_total_ttword {n m : Nat} (hnm : n < m) (inst : RWPHPTupleInstance n m) :
     ∃ y : TTWord, y.length = m ∧ inst.f (inst.g y) ≠ y := by
   let bitInst : RWPHPInstance n m :=
@@ -2738,15 +2798,18 @@ structure PartialBijection (n m : Nat) where
   fst_nodup : (pairs.map Prod.fst).Nodup
   snd_nodup : (pairs.map Prod.snd).Nodup
 
+/-- The empty partial bijection with no committed `(x, y)` pairs. -/
 def PartialBijection.empty (n m : Nat) : PartialBijection n m where
   pairs := []
   fst_nodup := List.nodup_nil
   snd_nodup := List.nodup_nil
 
+/-- Looks up the forward image `f(x)` recorded in partial bijection `p`, if any. -/
 def PartialBijection.lookupF {n m : Nat} (p : PartialBijection n m) (x : BitWord n) :
     Option (BitWord m) :=
   (p.pairs.find? (fun pair => decide (pair.1 = x))).map Prod.snd
 
+/-- Looks up the backward preimage `g(y)` recorded in partial bijection `p`, if any. -/
 def PartialBijection.lookupG {n m : Nat} (p : PartialBijection n m) (y : BitWord m) :
     Option (BitWord n) :=
   (p.pairs.find? (fun pair => decide (pair.2 = y))).map Prod.fst
@@ -2818,6 +2881,7 @@ private theorem partialBijection_mem_iff_lookupG {n m : Nat} (p : PartialBijecti
       rw [hpair_eq]
       rfl
 
+/-- Extends partial bijection `p` by pairing fresh domain element `x` with fresh codomain element `y`. -/
 def PartialBijection.extend {n m : Nat} (p : PartialBijection n m)
     (x : BitWord n) (y : BitWord m) (hx : x ∉ p.pairs.map Prod.fst)
     (hy : y ∉ p.pairs.map Prod.snd) : PartialBijection n m where
@@ -2933,6 +2997,7 @@ def completePartialBijection {n m : Nat} (p : PartialBijection n m) : RWPHPInsta
   f x := (p.lookupF x).getD ⟨0, Nat.two_pow_pos m⟩
   g y := (p.lookupG y).getD ⟨0, Nat.two_pow_pos n⟩
 
+/-- Completing partial bijection `p` into a total `RWPHPInstance` preserves every committed `(x, y)` pair in both directions (`f x = y` and `g y = x`). -/
 theorem completePartialBijection_mem {n m : Nat} (p : PartialBijection n m)
     {x : BitWord n} {y : BitWord m} (hmem : (x, y) ∈ p.pairs) :
     (completePartialBijection p).f x = y ∧ (completePartialBijection p).g y = x := by
@@ -2945,6 +3010,7 @@ inductive RWPHPDecisionTree (n m : Nat) : Type
   | queryF (x : BitWord n) (k : BitWord m → RWPHPDecisionTree n m) : RWPHPDecisionTree n m
   | queryG (y : BitWord m) (k : BitWord n → RWPHPDecisionTree n m) : RWPHPDecisionTree n m
 
+/-- Worst-case query depth of an `rwPHP` decision tree across all possible oracle answers. -/
 def RWPHPDecisionTree.depth {n m : Nat} : RWPHPDecisionTree n m → Nat
   | .output _ => 0
   | .queryF _ k =>
@@ -2966,6 +3032,7 @@ private theorem mem_le_foldl_max {α : Type} (f : α → Nat) :
       · exact Nat.le_trans (Nat.le_max_right _ _) (foldl_max_ge_init f l _)
       · exact mem_le_foldl_max f l (Nat.max init (f a)) hr
 
+/-- Any child branch `k y` of a `queryF` node has strictly smaller depth (`(k y).depth + 1 ≤ depth`). -/
 theorem RWPHPDecisionTree.queryF_depth_le {n m : Nat} {x : BitWord n}
     {k : BitWord m → RWPHPDecisionTree n m} (y : BitWord m) :
     (k y).depth + 1 ≤ (RWPHPDecisionTree.queryF x k).depth := by
@@ -2973,6 +3040,7 @@ theorem RWPHPDecisionTree.queryF_depth_le {n m : Nat} {x : BitWord n}
   simp only [RWPHPDecisionTree.depth]
   omega
 
+/-- Any child branch `k x` of a `queryG` node has strictly smaller depth (`(k x).depth + 1 ≤ depth`). -/
 theorem RWPHPDecisionTree.queryG_depth_le {n m : Nat} {y : BitWord m}
     {k : BitWord n → RWPHPDecisionTree n m} (x : BitWord n) :
     (k x).depth + 1 ≤ (RWPHPDecisionTree.queryG y k).depth := by
@@ -2980,6 +3048,7 @@ theorem RWPHPDecisionTree.queryG_depth_le {n m : Nat} {y : BitWord m}
   simp only [RWPHPDecisionTree.depth]
   omega
 
+/-- Executes an `rwPHP` decision tree against oracle instance `inst` and returns its output `BitWord m`. -/
 def RWPHPDecisionTree.run {n m : Nat} (inst : RWPHPInstance n m) :
     RWPHPDecisionTree n m → BitWord m
   | .output y => y
@@ -3120,6 +3189,7 @@ def riisF (k : Nat) : Nat × Bool :=
 def riisG (y : Nat × Bool) : Nat :=
   2 * y.1 + if y.2 then 1 else 0
 
+/-- Right-inverse law for the Riis bijection between `Nat` and `Nat × Bool`: `riisF (riisG y) = y`. -/
 theorem riis_fg_id (y : Nat × Bool) : riisF (riisG y) = y := by
   rcases y with ⟨k, (_ | _)⟩
   · simp only [riisG, riisF, Bool.false_eq_true, ↓reduceIte, Nat.add_zero]
@@ -3132,6 +3202,7 @@ theorem riis_fg_id (y : Nat × Bool) : riisF (riisG y) = y := by
       exact Nat.zero_add k
     · dsimp only; rw [Nat.add_comm (2 * k) 1, Nat.add_mul_mod_self_left]; rfl
 
+/-- Left-inverse law for the Riis bijection between `Nat` and `Nat × Bool`: `riisG (riisF x) = x`. -/
 theorem riis_gf_id (x : Nat) : riisG (riisF x) = x := by
   have hdm := Nat.div_add_mod x 2
   rcases Nat.mod_two_eq_zero_or_one x with hm | hm
@@ -3200,6 +3271,7 @@ def riisRwphpCountermodel (N : Nat) (hN : 0 < N)
   surjGeSS _ _ _ := False
   surjLeSS _ _ _ := False
 
+/-- Because `riisF` and `riisG` are mutual inverses, `rwphpSentence` is false in `riisRwphpCountermodel N hN`. -/
 theorem riisRwphpCountermodel_refutes_rwphp (N : Nat) (hN : 0 < N) :
     ¬ RelFormula.eval (riisRwphpCountermodel N hN) (Env.empty _) rwphpSentence := by
   rintro ⟨y, hy⟩
@@ -3211,6 +3283,7 @@ theorem riisRwphpCountermodel_refutes_rwphp (N : Nat) (hN : 0 < N) :
   rw [hfg, decide_eq_true rfl] at hy
   cases hy
 
+/-- Because `riisF` is surjective onto `Nat × Bool`, `dwphpSentence` is false in `riisRwphpCountermodel N hN`. -/
 theorem riisRwphpCountermodel_refutes_dwphp (N : Nat) (hN : 0 < N) :
     ¬ RelFormula.eval (riisRwphpCountermodel N hN) (Env.empty _) dwphpSentence := by
   rintro ⟨y, hy⟩
@@ -3322,6 +3395,7 @@ private theorem riis_compl_bounds {c m D k c' : Nat}
     fun h => Nat.le_of_add_le_add_right (show m * c + m * c' ≤ k * D + m * c' by
       rw [hmul, ← hsub, Nat.add_comm ((m - k) * D)]; exact Nat.add_le_add_left h (k * D))⟩
 
+/-- Every `APX_1` approximate-counting axiom holds in the infinite countermodel `riisRwphpCountermodel N hN`. -/
 theorem riisRwphpCountermodel_is_apx1_model (N : Nat) (hN : 0 < N)
     (pS : Nat → Nat → Bool := fun _ _ => false)
     (pL : Nat → Nat × Bool → Bool := fun _ _ => false) :
@@ -3547,6 +3621,7 @@ structure RiisCountermodel (Φ : CombPrinciple) where
 def FiniteApproxForcing (n m q : Nat) : Prop :=
   n ≤ m ∧ q + 1 ≤ 2 ^ n
 
+/-- Packages `rwphpSentence` together with its finite-domain validity proof as a `CombPrinciple`. -/
 def rwphpCombPrinciple : CombPrinciple where
   sentence := rwphpSentence
   finite_valid N hN f g pS pL := by
@@ -3596,11 +3671,13 @@ theorem riis_style_apx1_unprovability_criterion :
 
 /-! ### Classical `LEM` Extension (`apx1_classical_cannot_prove_relativized_rwphp`) -/
 
+/-- Extra axiom schema extending `APX1Extra` with unrestricted classical double-negation elimination (`¬¬φ → φ`). -/
 inductive APX1ClassicalExtra : ∀ {ctx : List SortTy}, RelFormula ctx → Prop
   | apx {ctx : List SortTy} {φ : RelFormula ctx} : APX1Extra φ → APX1ClassicalExtra φ
   | dne {ctx : List SortTy} (φ : RelFormula ctx) :
       APX1ClassicalExtra (.impl (.neg (.neg φ)) φ)
 
+/-- Classical `APX_1` proof system (`BoundedLogicProof` over `APX1ClassicalExtra`). -/
 abbrev APX1ClassicalProof {ctx : List SortTy} :=
   BoundedLogicProof APX1ClassicalExtra (ctx := ctx)
 
@@ -3616,7 +3693,7 @@ theorem apx1_classical_cannot_prove_relativized_rwphp :
   | apx h => exact riisRwphpCountermodel_is_apx1_model 1 Nat.zero_lt_one (fun _ _ => false) (fun _ _ => false) ρ _ h
   | dne ψ => exact fun hnn => Classical.byContradiction hnn
 
-/-! ## Section 6 (`I13c = BARRIER`): Wiring to `K12b`, `H8a`, `K12a`, & `D6` (`Peano`) -/
+/-! ## Section 6: Proof-Complexity, Density, and `Peano` Bridges -/
 
 /-- Encode a map `g : BitWord m → BitWord n` as a Boolean assignment to `weakPhpCNF (2 ^ m) (2 ^ n)`. -/
 def assignOfRetractionMap {n m : Nat} (g : BitWord m → BitWord n) :
@@ -3781,8 +3858,8 @@ theorem k12a_cover_apx1_large_density (C : ParallelCircuitClass) (s : Nat → Na
     omega
   exact (concrete_approx_bounds_of_countPred hN Nat.zero_lt_two P).1 hcnt_ge (Nat.le_succ 1)
 
-/-- **Choice-Free `I13` Master Synthesis (`i13_choice_free_synthesis`, 100% `[propext, Quot.sound]`):**
-Unites all three sub-nodes of Phase-3 Level-13 Node `I13` with ZERO `Classical.choice`:
+/-- **Choice-Free `APX_1`/`APC_1`/`rwPHP` Master Synthesis (`i13_choice_free_synthesis`):**
+Unites the `APX_1 ⊆ APC_1` inclusion, the relativized `rwPHP` separation, and the proof-complexity bridges without `Classical.choice`:
 1. **`I13a` (`APX_1 ⊆ APC_1`):** `DWPHPCoveringPrinciple` derives all approximate-counting laws
    (`apx1_axioms_derivable_in_dwphp`) and `APX1Proof` embeds into `APC1Proof` (`apx1_subseteq_apc1`);
 2. **`I13b` (`APC_1 ⊈ APX_1` via `rwPHP` & Riis):** unconditional finite totality (`rwphp_total_choice_free`),
@@ -3835,13 +3912,13 @@ theorem i13_choice_free_synthesis :
      fun n t hval hnil => (php_tree_resolution_exp_lower_bound n t hval hnil).1,
      fun C s enum hcov hlen => (k12a_cover_apx1_large_density C s enum hcov hlen).2.2⟩⟩
 
-/-! ### Upstream `Peano` & `D6` Non-Collapse Unprovability Bridge -/
+/-! ### Upstream `Peano` Non-Collapse Unprovability Bridge -/
 
 section PeanoD6Bridge
 
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic
 
-/-- **Unified `I13` Master Synthesis (`i13_apx1_vs_apc1_rwphp_synthesis`):**
+/-- **Unified `APX_1` vs. `APC_1` & `rwPHP` Synthesis (`i13_apx1_vs_apc1_rwphp_synthesis`):**
 Combines all `[propext, Quot.sound]` results (`I13a` `APX_1 ⊆ APC_1`, `I13b` relativized
 `APX_1 ⊬ rwPHP` / `APC_1 ⊈ APX_1` / Riis criterion / query bounds, `I13c` `K12b` `weakPhpWidthPseudoReduction`
 + `H8a` `phpFormula_unsat` + `K12a` `APX_1` large density) directly with `K12c` / `D6` concrete
@@ -3864,7 +3941,7 @@ theorem i13_apx1_vs_apc1_rwphp_synthesis [Entailment.Consistent Peano] :
         ∀ (π : SemanticRefutation (clauseLineLang (2 ^ m * 2 ^ n)) (weakPhpCNF (2 ^ m) (2 ^ n))),
         π.maxAxiomFanIn ≤ 1 → π.maxInferArity ≤ 2 → 2 ^ n / 3 < π.maxMeasure) ∧
      (∀ n : Nat, OptimalProofSystems.unSatWord (SATCertificate.encodeFormula (phpFormula n)) = true)) ∧
-    -- `D6` & `K12c` `Peano` Truth vs. Provability Barrier
+    -- `Peano` truth vs. provability barrier
     ((∀ n S : Nat, S + 1 ≤ 2 ^ n →
         ¬ ConstructiveKarpLipton.HasCircuitOfBitSize
           (ConstructiveKarpLipton.evalTable n (switchedHardTable n S)) n S) ∧

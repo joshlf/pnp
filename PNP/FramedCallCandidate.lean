@@ -8,19 +8,27 @@ No execution theorem is asserted. -/
 namespace PNP.FramedCallCandidate
 open PNP.BinaryMachine
 
+/-- Single state row of a `BinaryMachine.Program` (three instructions indexed by `none`, `some false`, `some true`). -/
 abbrev Row := List Instruction
+/-- Constant state row executing `(q, op)` regardless of the symbol under the tape head. -/
 def same (q op : Nat) : Row := [(q,op),(q,op),(q,op)]
+/-- Unreachable placeholder halt instruction filling unused cells in helper rows. -/
 def bad : Instruction := (0,0)
 
+/-- State index of compiled source state `q` inside a framed call program (placed after the 4-state entry prefix). -/
 def source (q : Nat) : Nat := 4+q
+/-- State index of the `i`-th (`i < 4`) two-cell stride movement helper for source state `q` of `p`. -/
 def helper (p : Program) (q i : Nat) : Nat :=
   4+p.length+4*q+i
 
+/-- Starting state index of the 13-state frame cleanup block for return Boolean `b`. -/
 def cleanup (p : Program) (b : Bool) : Nat :=
   4+5*p.length+13*(if b then 1 else 0)
 
+/-- Final caller-installed exit state index reached after framed cleanup finishes with result `b`. -/
 def exit (p : Program) (b : Bool) : Nat := cleanup p b+12
 
+/-- Translates one `BinaryMachine` instruction of `p` at `(q, s)` into the double-spaced framed representation (routing halts to `cleanup` and moves through `helper`). -/
 def compileInstruction (p : Program) (q : Nat)
     (s : Symbol) : Instruction :=
   match lookup p q s with
@@ -38,6 +46,7 @@ def «prefix» : Program :=
   [same 1 2, [bad,bad,(2,2)], same 3 2,
    [(2,2),(4,1),bad]]
 
+/-- Four-state helper gadget performing the second cell step of a double-spaced left or right move into `source q`. -/
 def helperRows (p : Program) (q : Nat) : Program :=
   [[(helper p q 1,4),(helper p q 1,4),bad],
    same (source q) 1,
@@ -58,6 +67,7 @@ def cleanupRows (p : Program) (b : Bool)
    same (k+12) (if b then 5 else 4),
    exitRow]
 
+/-- Compiles `BinaryMachine.Program` `p` into a framed subroutine that preserves exterior tape contents and installs `falseRow`/`trueRow` at its two exit states. -/
 def compile (p : Program) (falseRow trueRow : Row) : Program :=
   «prefix» ++
   (List.range p.length).map (fun q =>
@@ -68,15 +78,18 @@ def compile (p : Program) (falseRow trueRow : Row) : Program :=
   cleanupRows p false falseRow ++
   cleanupRows p true trueRow
 
+/-- Encodes input word `x` in double-spaced framed format (`[a, some false]` per cell, or `[none, some false]` for `[]`). -/
 def markedInput : Word → List Symbol
   | [] => [none,some false]
   | x@(_::_) => x.flatMap (fun b => [some b,some false])
 
+/-- Entry tape configuration for a framed call with `H`-cell left/right blank padding, double-spaced `markedInput x`, and exterior tape `(L, old, R)`. -/
 def prepared (H : Nat) (x : Word) (old : Symbol)
     (L R : List Symbol) : Config :=
   (0,L,old,[some true] ++ List.replicate (2*H) none ++
     markedInput x ++ List.replicate (2*(H+1)) none ++ R)
 
+/-- Exit tape configuration after a framed call of `p` on `x` completes with result `b`, restoring `(L, R)` and blanking the scratch frame. -/
 def finished (p : Program) (H : Nat) (x : Word) (b : Bool)
     (L R : List Symbol) : Config :=
   (exit p b,L,some b,[some true] ++
@@ -95,6 +108,7 @@ def IntendedReturn : Prop :=
         (finished p H x
           (decide (haltOutput p c=some true)) L R)
 
+/-- Composed `BinaryMachine.Program` that runs the baseline decider and, on rejection, runs the finite-support table machine for `S` to decide their union. -/
 noncomputable def unionProgram (S : List Word) : Program :=
   let b := PNP.ExternalInitializerCandidate.baselineProgram
   let f := decodeProgram (PNP.CodedTableMachine.tableCode S)

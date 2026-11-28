@@ -1,38 +1,51 @@
 import PNP.ConstructiveKarpLipton
 
 /-!
-# Prefix-Table $\Sigma_3$ Lower Bounds, Classical Kannan's Theorem, and Constructive Single-Language Kannan (`B2.T`, `B3`, `B4.C`)
+# Prefix-Table $\Sigma_3$ Lower Bounds, Classical Kannan's Theorem, and Constructive Single-Language Kannan
 
-Trunk B Levels 2–4 of the Possibility Tree:
-1. **Polynomial Alternation Classes & `InBM_Sigma3P` Collapse (`Section 1`):**
-   Defines physical `BinaryMachine` bounded-alternation classes (`InBM_Sigma2P`,
+This module develops fixed-polynomial circuit lower bounds in the low levels of the
+polynomial hierarchy, culminating in both classical two-language Kannan's theorem and
+a fully constructive (`Classical.choice`-free and `LEM`-free) single-language
+infinitely-often $\Sigma_2$ lower bound:
+
+1. **Polynomial Alternation Classes & `InBM_Sigma3P` Collapse (Section 1):**
+   Defines physical 1-tape `BinaryMachine` bounded-alternation classes (`InBM_Sigma2P`,
    `InBM_Pi2P`, `InBM_Sigma3P`) alongside explicit polynomial-witness quantifier
-   specifications (`InPolySigma2`, `InPolySigma3`), keeping machine step budgets and
-   combinatorial circuit/formula kernels strictly distinct per `PNP/AGENTS.md`.
-   Proves `InNP ⊆ InBM_Sigma2P ⊆ InBM_Sigma3P` and the `compileTableauFormula` +
+   specifications (`InPolySigma2`, `InPolySigma3`), keeping physical machine step
+   budgets distinct from combinatorial circuit/formula kernels. Proves
+   `InNP ⊆ InBM_Sigma2P ⊆ InBM_Sigma3P` and the `compileTableauFormula` +
    `circuitSelfReduce` collapse of `InBM_Sigma3P` under `InPPoly satWord`.
-2. **Polynomial-Size Circuit-Table Synthesis Formula (`synthFormula`, `Section 2`):**
+2. **Polynomial-Size Circuit-Table Synthesis Formula (`synthFormula`, Section 2):**
    Constructs via `SATCertificate.compileDAG` an explicit polynomial-size propositional
    formula `synthFormula m S T'` (`|encodeFormula| ≤ 13000000 * (S + 2 ^ m + 1) ^ 6`)
-   satisfiable if and only if truth table `T'` belongs to `coveredTables m S` (`Classical.choice`-free).
-3. **Node `B2.T` — Unconditional Constructive $\Sigma_3$ Prefix-Table Lower Bound (`Section 3`):**
-   Defines `prefixVarCount S` (`S + 1 ≤ 2 ^ m ≤ 2 * S + 1`) and `kannanHardLang c k`, proving
-   both its explicit polynomial-witness $\Sigma_3$ characterization and its **almost-everywhere**
-   circuit lower bound (`∀ n ≥ 2 ^ (c + k + 5), ¬HasCircuitOfBitSize (kannanHardLang c k) n (c * (n + 1) ^ k)`)
+   satisfiable if and only if truth table `T'` belongs to `coveredTables m S`
+   (`Classical.choice`-free).
+3. **Unconditional Constructive $\Sigma_3$ Prefix-Table Lower Bound (Section 3):**
+   Defines `prefixVarCount S` (`S + 1 ≤ 2 ^ m ≤ 2 * S + 1`) and `kannanHardLang c k`,
+   proving both its explicit polynomial-witness $\Sigma_3$ characterization and its
+   almost-everywhere circuit lower bound
+   (`∀ n ≥ 2 ^ (c + k + 5), ¬HasCircuitOfBitSize (kannanHardLang c k) n (c * (n + 1) ^ k)`)
    without `Classical.choice`.
-4. **Nodes `B3` & `B4.C` — Classical vs. 100% Constructive Single-Language Kannan (`Section 4`):**
-   - **`B3 = TRUE`:** Collapses `kannanHardLang c k` into `InPolySigma2` under `InPPoly satWord`,
-     builds choice-free finite-slice DNF circuits (`truthTableCircuit`), and proves Classical
-     Two-Language Kannan (`kannan_classical_two_language_lower_bound`) via `Classical.em (InPPoly satWord)`.
-   - **`B4.C = TRUE` (100% Constructive Single-Language & Infinitely-Often Kannan):**
-     Constructs one explicit computable $\Sigma_2$ language `singleKannanLang c k` (routing
-     `false :: y` to `satWord y` and gating `true :: y` on universal $\Pi_1$ self-reduction
-     certification `checkPacketCertifiedBool`), and patches slices `< N₀` constructively via
-     `patchBound satWord N₀` to prove **without `Classical.choice` or `LEM`** that for every
-     `N₀ : Nat`, the computable witness `constructiveKannanIoWitness c k N₀ ∈ [N₀, kannanWindowTop c k N₀]`
-     fails `SIZE(c * (n + 1) ^ k)` (`constructive_single_kannan_io_theorem`,
+4. **Classical vs. Fully Constructive Single-Language Kannan (Section 4):**
+   - **Classical two-language Kannan:** Collapses `kannanHardLang c k` into `InPolySigma2`
+     under `InPPoly satWord`, builds choice-free finite-slice DNF circuits
+     (`truthTableCircuit`), and derives `kannan_classical_two_language_lower_bound` via
+     `Classical.em (InPPoly satWord)`.
+   - **Constructive single-language & infinitely-often Kannan:** Constructs one explicit
+     computable $\Sigma_2$ language `singleKannanLang c k` (routing `false :: y` to
+     `satWord y` and gating `true :: y` on universal $\Pi_1$ self-reduction certification
+     `checkPacketCertifiedBool`), and patches slices `< N₀` constructively via
+     `patchBound satWord N₀` to prove **without `Classical.choice` or `LEM`** that for
+     every `N₀ : Nat`, the computable witness
+     `constructiveKannanIoWitness c k N₀ ∈ [N₀, kannanWindowTop c k N₀]` fails
+     `SIZE(c * (n + 1) ^ k)` (`constructive_single_kannan_io_theorem`,
      `constructive_single_kannan_theorem`, `singleKannanLang_not_size_infinitely_often`,
      `kannan_sigma2_circuit_lower_bound`).
+
+**Modeling boundary.** `InPolySigma2` and `InPolySigma3` quantify over an arbitrary
+Boolean verifier `R : Word → ... → Bool` with polynomial witness bounds (as opposed to
+physical 1-tape `BinaryMachine` verifiers in `InBM_Sigma2P`/`InBM_Sigma3P`). Both
+layers are kept explicit in the theorem statements.
 -/
 
 namespace PNP.KannanTheorem
@@ -42,6 +55,7 @@ open PNP.FiniteSearch
 open PNP.SATCertificate
 open PNP.ConstructiveKarpLipton
 
+/-- Alias for binary words (`List Bool`) used across circuit and machine definitions. -/
 abbrev Word := PNP.OracleCircuit.Word
 
 /-! ## Section 1: Polynomial Alternation Classes, Lexicographic Tables, and `InBM_Sigma3P` Collapse -/
@@ -71,6 +85,7 @@ def InBM_Sigma3P (L : Word → Bool) : Prop :=
           ∃ w : Word, w.length = c₃ * (x.length + 1) ^ k₃ ∧
             BinaryMachine.evaluate p (x ++ u ++ v ++ w) (ct * (x.length + 1) ^ kt) = some true
 
+/-- Every physical `BinaryMachine` `NP` language belongs to `InBM_Sigma2P` (with an empty universal witness). -/
 theorem inNP_implies_inBM_Sigma2P {L : Word → Bool} (h : SATCertificate.InNP L) :
     InBM_Sigma2P L := by
   rcases h with ⟨p, cw, kw, ct, kt, hp⟩
@@ -84,6 +99,7 @@ theorem inNP_implies_inBM_Sigma2P {L : Word → Bool} (h : SATCertificate.InNP L
   · intro hall
     simpa only [List.append_nil] using hall [] (by simp only [List.length_nil, Nat.zero_mul])
 
+/-- Every `InBM_Sigma2P` language belongs to `InBM_Sigma3P` (with an empty trailing existential witness). -/
 theorem inBM_Sigma2P_implies_inBM_Sigma3P {L : Word → Bool} (h : InBM_Sigma2P L) :
     InBM_Sigma3P L := by
   rcases h with ⟨p, c₁, k₁, c₂, k₂, ct, kt, hp⟩
@@ -190,11 +206,13 @@ def wordLexLt : Word → Word → Bool
   | true :: u, true :: v => wordLexLt u v
   | _, _ => false
 
+/-- Strict lexicographic word order `wordLexLt` is irreflexive. -/
 theorem wordLexLt_irrefl (u : Word) : wordLexLt u u = false := by
   induction u with
   | nil => rfl
   | cons b tl ih => cases b <;> exact ih
 
+/-- Strict lexicographic word order `wordLexLt` is asymmetric. -/
 theorem wordLexLt_asymm {u v : Word} (h : wordLexLt u v = true) : wordLexLt v u = false := by
   induction u generalizing v with
   | nil => cases v <;> cases h
@@ -208,6 +226,7 @@ theorem wordLexLt_asymm {u v : Word} (h : wordLexLt u v = true) : wordLexLt v u 
           · cases h
           · exact ih h
 
+/-- `wordsOfLen k` lists all `2 ^ k` words of length `k` in strictly increasing `wordLexLt` order. -/
 theorem wordsOfLen_pairwise_lexLt (k : Nat) :
     (wordsOfLen k).Pairwise (fun u v => wordLexLt u v = true) := by
   induction k with
@@ -222,6 +241,7 @@ theorem wordsOfLen_pairwise_lexLt (k : Nat) :
       obtain ⟨_, _, rfl⟩ := hv
       rfl
 
+/-- In any split `wordsOfLen k = pre ++ T :: suf`, a length-`k` word `T'` appears in `pre` iff `wordLexLt T' T = true`. -/
 theorem mem_prefix_wordsOfLen_iff_wordLexLt {k : Nat} {pre suf : List Word} {T T' : Word}
     (hsplit : wordsOfLen k = pre ++ T :: suf) (hT' : T'.length = k) :
     T' ∈ pre ↔ wordLexLt T' T = true := by
@@ -248,6 +268,7 @@ def computesTableBool (m : Nat) (xs T : Word) : Bool :=
   | some C => decide (C.varCount = m) && decide (circuitTable m C = T)
   | none => false
 
+/-- Truth table `T` lies in `coveredTables m S` iff some length-`≤ S` circuit encoding satisfies `computesTableBool m xs T = true`. -/
 theorem mem_coveredTables_iff_computesTableBool (m S : Nat) (T : Word) :
     T ∈ coveredTables m S ↔ ∃ xs : Word, xs.length ≤ S ∧ computesTableBool m xs T = true := by
   rw [mem_coveredTables_iff]
@@ -270,6 +291,7 @@ def stripOracleGate : OracleCircuit.Gate → OracleCircuit.Gate
   | .oracle _ => .falsum
   | g => g
 
+/-- Replaces every oracle gate in `C` with `.falsum`, producing a pure Boolean circuit equivalent to `C` under the empty oracle. -/
 def stripOracleCircuit (C : OracleCircuit.Circuit) : OracleCircuit.Circuit :=
   ⟨C.varCount, C.gates.map stripOracleGate, C.output⟩
 
@@ -321,6 +343,7 @@ private theorem encode_stripOracleCircuit_length_le (C : OracleCircuit.Circuit) 
 def pickIdx (K : Nat) (w : Word) (off : Nat) : Nat :=
   ((List.range K).find? fun i => OracleCircuit.lookup w (off + i)).getD 0
 
+/-- Whenever `0 < K`, the one-hot index decoded by `pickIdx K w off` is strictly less than `K`. -/
 theorem pickIdx_lt {K : Nat} (hK : 0 < K) (w : Word) (off : Nat) :
     pickIdx K w off < K := by
   unfold pickIdx
@@ -328,12 +351,15 @@ theorem pickIdx_lt {K : Nat} (hK : 0 < K) (w : Word) (off : Nat) :
   | none => exact hK
   | some i => exact List.mem_range.mp (List.mem_of_find?_eq_some hf)
 
+/-- One-hot length-`K` binary encoding of index `i` (with `true` at position `i` and `false` elsewhere). -/
 def encodeIdx (K i : Nat) : Word :=
   (List.range K).map fun r => decide (r = i)
 
+/-- The one-hot encoding `encodeIdx K i` has length `K`. -/
 @[simp] theorem encodeIdx_length (K i : Nat) : (encodeIdx K i).length = K := by
   simp only [encodeIdx, List.length_map, List.length_range]
 
+/-- Decoding a one-hot block `encodeIdx K i` embedded after `pre` recovers `i` whenever `i < K`. -/
 theorem pickIdx_encodeIdx (pre suf : Word) {K i : Nat} (hi : i < K) :
     pickIdx K (pre ++ encodeIdx K i ++ suf) pre.length = i := by
   have hlk : ∀ r < K,
@@ -362,9 +388,11 @@ theorem pickIdx_encodeIdx (pre suf : Word) {K i : Nat} (hi : i < K) :
 def synthWitnessLen (S : Nat) : Nat :=
   2 * S + S * (5 + 2 * S)
 
+/-- Bit offset of gate slot `j` inside a fixed-layout synthesis witness of budget `S`. -/
 def gateSlotOff (S j : Nat) : Nat :=
   2 * S + j * (5 + 2 * S)
 
+/-- Decodes gate `j` (opcode plus two wire-index fields) from synthesis witness `w` at offset `gateSlotOff S j`. -/
 def decodeGateSlot (S : Nat) (w : Word) (j : Nat) : OracleCircuit.Gate :=
   let off := gateSlotOff S j
   let op := pickIdx 5 w off
@@ -377,11 +405,13 @@ def decodeGateSlot (S : Nat) (w : Word) (j : Nat) : OracleCircuit.Gate :=
   | 3 => .neg u
   | _ => .conj u v
 
+/-- Reconstructs an `m`-variable `OracleCircuit.Circuit` from its fixed-length one-hot synthesis witness `w`. -/
 def witnessToCircuit (m S : Nat) (w : Word) : OracleCircuit.Circuit :=
   let G := pickIdx S w 0 + 1
   let outIdx := pickIdx S w S
   ⟨m, (List.range G).map (decodeGateSlot S w), outIdx⟩
 
+/-- Encodes a pure gate `g` as a `(5 + 2 * S)`-bit one-hot slot (mapping oracle gates to `.falsum`). -/
 def encodeGateSlot (S : Nat) (g : OracleCircuit.Gate) : Word :=
   match g with
   | .falsum => encodeIdx 5 0 ++ encodeIdx S 0 ++ encodeIdx S 0
@@ -391,10 +421,12 @@ def encodeGateSlot (S : Nat) (g : OracleCircuit.Gate) : Word :=
   | .conj u v => encodeIdx 5 4 ++ encodeIdx S u ++ encodeIdx S v
   | .oracle _ => encodeIdx 5 0 ++ encodeIdx S 0 ++ encodeIdx S 0
 
+/-- Every encoded gate slot `encodeGateSlot S g` has exact bit-length `5 + 2 * S`. -/
 @[simp] theorem encodeGateSlot_length (S : Nat) (g : OracleCircuit.Gate) :
     (encodeGateSlot S g).length = 5 + 2 * S := by
   cases g <;> simp only [encodeGateSlot, List.length_append, encodeIdx_length] <;> omega
 
+/-- Serializes a circuit `C` into a canonical length-`synthWitnessLen S` one-hot synthesis witness (padding unused gate slots with `.falsum`). -/
 def circuitToWitness (S : Nat) (C : OracleCircuit.Circuit) : Word :=
   encodeIdx S (C.gates.length - 1) ++
     encodeIdx S C.output ++
@@ -409,12 +441,14 @@ private theorem flatMap_encodeGateSlot_length (S : Nat) (gs : List OracleCircuit
       simp only [List.range_succ, List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
         List.append_nil, List.length_append, ih, encodeGateSlot_length, Nat.succ_mul]
 
+/-- `circuitToWitness S C` always has exact length `synthWitnessLen S`. -/
 theorem circuitToWitness_length (S : Nat) (C : OracleCircuit.Circuit) :
     (circuitToWitness S C).length = synthWitnessLen S := by
   simp only [circuitToWitness, synthWitnessLen, List.length_append, encodeIdx_length,
     flatMap_encodeGateSlot_length S C.gates S]
   omega
 
+/-- Round-trip law: `witnessToCircuit m S` recovers any well-formed pure `m`-variable circuit `C` of encoded length `≤ S` from `circuitToWitness S C`. -/
 theorem witnessToCircuit_circuitToWitness {m S : Nat} {C : OracleCircuit.Circuit}
     (hwf : C.WellFormed) (hvc : C.varCount = m)
     (hlen : (OracleCircuit.encode C).length ≤ S)
@@ -508,6 +542,7 @@ def witnessCircuitCheck (m S : Nat) (T : Word) (w : Word) : Bool :=
   let C := witnessToCircuit m S w
   decide C.WellFormed && decide ((OracleCircuit.encode C).length ≤ S) && decide (circuitTable m C = T)
 
+/-- A truth table `T` is in `coveredTables m S` iff `m + 3 ≤ S`, `T.length = 2 ^ m`, and some fixed-length witness passes `witnessCircuitCheck m S T`. -/
 theorem mem_coveredTables_iff_exists_witness (m S : Nat) (T : Word) :
     T ∈ coveredTables m S ↔
       m + 3 ≤ S ∧ T.length = 2 ^ m ∧
@@ -2909,7 +2944,7 @@ theorem encodeFormula_synthFormula_length_le (m S : Nat) (T : Word) :
       52 * (0 + 1 + 1) ^ 2 = 208 := by decide
       _ ≤ 13000000 * X ^ 6 := by omega
 
-/-! ## Section 3: Node `B2.T` — Unconditional Constructive $\Sigma_3$ Prefix-Table Lower Bound -/
+/-! ## Section 3: Unconditional Constructive $\Sigma_3$ Prefix-Table Lower Bound -/
 
 /-- Explicit polynomial-witness 2-alternation specification (`∃ u ∀ v`) over a total Boolean
 relation `R` (distinct from physical `BinaryMachine` step-clocked `InBM_Sigma2P`). -/
@@ -2930,6 +2965,7 @@ def InPolySigma3 (L : Word → Bool) : Prop :=
           ∃ w : Word, w.length ≤ c₃ * (x.length + 1) ^ k₃ ∧
             R x u v w = true
 
+/-- Every `InPolySigma2` language lies in `InPolySigma3` (by adding a dummy empty inner existential witness). -/
 theorem inPolySigma2_implies_inPolySigma3 {L : Word → Bool} (h : InPolySigma2 L) :
     InPolySigma3 L := by
   rcases h with ⟨R, c₁, k₁, c₂, k₂, hR⟩
@@ -2939,6 +2975,7 @@ theorem inPolySigma2_implies_inPolySigma3 {L : Word → Bool} (h : InPolySigma2 
   exact ⟨fun h => ⟨[], by simp only [List.length_nil, Nat.zero_mul, Nat.le_refl], h⟩,
     fun ⟨_, _, h⟩ => h⟩
 
+/-- Every physical `BinaryMachine` `InBM_Sigma2P` language satisfies the explicit polynomial-witness specification `InPolySigma2`. -/
 theorem inBM_Sigma2P_implies_inPolySigma2 {L : Word → Bool} (h : InBM_Sigma2P L) :
     InPolySigma2 L := by
   rcases h with ⟨p, c₁, k₁, c₂, k₂, ct, kt, hp⟩
@@ -2972,6 +3009,7 @@ theorem inBM_Sigma2P_implies_inPolySigma2 {L : Word → Bool} (h : InBM_Sigma2P 
       decide_eq_true_eq] at hvv
     exact hvv
 
+/-- Every physical `BinaryMachine` `NP` language belongs to `InPolySigma2`. -/
 theorem inNP_implies_inPolySigma2 {L : Word → Bool} (h : SATCertificate.InNP L) :
     InPolySigma2 L :=
   inBM_Sigma2P_implies_inPolySigma2 (inNP_implies_inBM_Sigma2P h)
@@ -3099,6 +3137,7 @@ theorem polyDom_all_ge (c k : Nat) {n : Nat} (hn : 2 ^ (c + k + 5) ≤ n) :
     _ = 2 ^ (c + (s + 1) * k) := by rw [← Nat.pow_mul, ← Nat.pow_add]
     _ < 2 ^ n := hpow_lt
 
+/-- For all input lengths `n ≥ 2 ^ (c + k + 5)`, the prefix table dimension `prefixVarCount (c * (n + 1) ^ k)` fits within `n`. -/
 theorem prefixVarCount_poly_le_of_ge (c k : Nat) {n : Nat} (hn : 2 ^ (c + k + 5) ≤ n) :
     prefixVarCount (c * (n + 1) ^ k) ≤ n :=
   (prefixVarCount_spec (c * (n + 1) ^ k)).2.2 n (polyDom_all_ge c k hn)
@@ -3106,7 +3145,7 @@ theorem prefixVarCount_poly_le_of_ge (c k : Nat) {n : Nat} (hn : 2 ^ (c + k + 5)
 attribute [irreducible] synthDAG synthFormula decodeGateSlot witnessToCircuit findExp
 attribute [local irreducible] synthSlotPhase2 rowCell
 
-/-- **Node `B2.T` Hard Language (`kannanHardLang`):** On input `x` of length `n`, sets
+/-- **Prefix-Table Hard Language (`kannanHardLang`):** On input `x` of length `n`, sets
 `S := c * (n + 1) ^ k`, `m := prefixVarCount S`, and evaluates the lexicographically first
 `S`-hard `m`-bit truth table `firstHardTable m S` on `x.take m`. -/
 def kannanHardLang (c k : Nat) (x : Word) : Bool :=
@@ -3203,7 +3242,7 @@ private theorem evalPure_projectPrefixCircuit (m : Nat) (C : OracleCircuit.Circu
         simp only [List.map_cons, OracleCircuit.evalGates, hgate, ih]
   simp only [evalPure, OracleCircuit.evaluate, projectPrefixCircuit, hgs]
 
-/-- **Node `B2.T` Slice Lower Bound (`Classical.choice`-free):** At **every** input length `n`
+/-- **Prefix-Table Slice Lower Bound (`Classical.choice`-free):** At **every** input length `n`
 satisfying `prefixVarCount (c * (n + 1) ^ k) ≤ n`, `kannanHardLang c k` has **no** circuit
 of encoded bit-length `≤ c * (n + 1) ^ k`. -/
 theorem kannanHardLang_not_size_of_prefix_le (c k n : Nat)
@@ -3229,7 +3268,7 @@ theorem kannanHardLang_not_size_of_prefix_le (c k n : Nat)
   dsimp only [kannanHardLang, hardSliceLang]
   rw [hx_len, show x.take (prefixVarCount (c * (n + 1) ^ k)) = z from hx_take, hz]
 
-/-- **Node `B2.T` Almost-Everywhere Circuit Lower Bound (`Classical.choice`-free):**
+/-- **Almost-Everywhere $\Sigma_3$ Circuit Lower Bound (`Classical.choice`-free):**
 For **every** `(c, k : Nat)` and **every** `n ≥ 2 ^ (c + k + 5)`, no circuit of encoded
 bit-length `≤ c * (n + 1) ^ k` computes `kannanHardLang c k` on `{0,1}^n`. -/
 theorem kannanHardLang_not_size_ae (c k : Nat) {n : Nat} (hn : 2 ^ (c + k + 5) ≤ n) :
@@ -3267,7 +3306,7 @@ theorem eq_firstHardTable_iff {m S : Nat} (hS : S + 1 ≤ 2 ^ m) (T : Word) :
         obtain ⟨xs', hxs', htrue'⟩ := hT_min (firstHardTable m S) hstar_len hlt
         exact absurd ((mem_coveredTables_iff_computesTableBool m S _).mpr ⟨xs', hxs', htrue'⟩) hstar_not
 
-/-- **Node `B2.T` Explicit Polynomial-Witness $\Sigma_3$ Characterization (`Classical.choice`-free):** -/
+/-- **Explicit Polynomial-Witness $\Sigma_3$ Characterization (`Classical.choice`-free):** -/
 theorem kannanHardLang_sigma3_iff (c k : Nat) (x : Word) :
     kannanHardLang c k x = true ↔
       let S := c * (x.length + 1) ^ k
@@ -3306,7 +3345,7 @@ private def kannanSigma3Rel (c k : Nat) (x T v w : Word) : Bool :=
         !(decide (T'.length = 2 ^ m) && wordLexLt T' T) ||
           (decide (w.length ≤ S) && computesTableBool m w T')
 
-/-- **Node `B2.T` (`kannanHardLang_in_polySigma3`, `Classical.choice`-free):**
+/-- **`kannanHardLang` belongs to `InPolySigma3` (`Classical.choice`-free):**
 For every `(c, k : Nat)`, `kannanHardLang c k ∈ InPolySigma3` with degree-`k` witness bounds. -/
 theorem kannanHardLang_in_polySigma3 (c k : Nat) :
     InPolySigma3 (kannanHardLang c k) := by
@@ -3385,7 +3424,7 @@ theorem kannanHardLang_in_polySigma3 (c k : Nat) :
         Bool.not_true, Bool.false_or, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq] at htx
       exact ⟨w, htx.1, htx.2⟩
 
-/-- **Node `B2.T` Headline Theorem (`b2t_sigma3_circuit_lower_bound`, `Classical.choice`-free):**
+/-- **Unconditional Constructive $\Sigma_3$ Circuit Lower Bound (`b2t_sigma3_circuit_lower_bound`, `Classical.choice`-free):**
 For every `(c, k : Nat)`, `kannanHardLang c k` belongs to `InPolySigma3` and fails
 `SIZE(c * (n + 1) ^ k)` almost everywhere (`∀ n ≥ 2 ^ (c + k + 5)`). -/
 theorem b2t_sigma3_circuit_lower_bound (c k : Nat) :
@@ -3393,9 +3432,9 @@ theorem b2t_sigma3_circuit_lower_bound (c k : Nat) :
       ∀ n ≥ 2 ^ (c + k + 5), ¬HasCircuitOfBitSize (kannanHardLang c k) n (c * (n + 1) ^ k) :=
   ⟨kannanHardLang_in_polySigma3 c k, fun _ hn => kannanHardLang_not_size_ae c k hn⟩
 
-/-! ## Section 4: Nodes `B3` & `B4.C` — Classical vs. Constructive Single-Language Kannan -/
+/-! ## Section 4: Classical vs. Constructive Single-Language Kannan -/
 
-/-! ### Section 4.1: Self-Delimiting Pair Codec, Finite-Slice DNF Patching & Classical Kannan (`B3`) -/
+/-! ### Section 4.1: Self-Delimiting Pair Codec, Finite-Slice DNF Patching & Classical Kannan -/
 
 /-- Self-delimiting binary pair encoder `unary a.length ++ a ++ b`. -/
 def encodePair (a b : Word) : Word :=
@@ -3409,6 +3448,7 @@ def decodePair (u : Word) : Option (Word × Word) := do
   else
     none
 
+/-- Self-delimiting pair decoding `decodePair` is a left inverse to `encodePair`. -/
 @[simp] theorem decodePair_encodePair (a b : Word) :
     decodePair (encodePair a b) = some (a, b) := by
   have hle : a.length ≤ (a ++ b).length := by simp only [List.length_append, Nat.le_add_right]
@@ -3418,6 +3458,7 @@ def decodePair (u : Word) : Option (Word × Word) := do
   simp only [decodePair, encodePair, List.append_assoc, Bind.bind, Option.bind,
     OracleCircuit.parseUnary_append, hle, ↓reduceIte, htk, hdr]
 
+/-- The self-delimiting pair encoding `encodePair a b` has exact bit-length `2 * a.length + b.length + 1`. -/
 theorem encodePair_length (a b : Word) :
     (encodePair a b).length = 2 * a.length + b.length + 1 := by
   simp only [encodePair, List.length_append, OracleCircuit.unary_length]
@@ -3445,7 +3486,7 @@ private theorem synthMaxLen_poly_le (c k N : Nat) (hN : 1 ≤ N) :
 
 attribute [irreducible] prefixVarCount synthMaxLen
 
-/-- **Node `B3` Collapse Equivalence (`Classical.choice`-free):** Under `InPPoly SATCertificate.satWord`,
+/-- **Karp–Lipton Collapse Equivalence for `kannanHardLang` (`Classical.choice`-free):** Under `InPPoly SATCertificate.satWord`,
 `kannanHardLang c k` collapses from $\Sigma_3$ (`∃ T ∀ T' ∃ C'`) to an explicit polynomial-witness
 $\Sigma_2$ specification (`∃ (T, pkt) ∀ (xs, T')`) via `synthFormula` + `circuitSelfReduce`. -/
 theorem kannanHardLang_sigma2_iff_of_inPPoly_satWord (c k : Nat)
@@ -3515,7 +3556,7 @@ private def kannanCollapsedSigma2Rel (c k : Nat) (x u v : Word) : Bool :=
               (synthFormula m S T').eval
                 (wordAssignment (circuitSelfReduce (packetCircuits pkt) (synthFormula m S T')))
 
-/-- **Node `B3` Collapse Membership (`Classical.choice`-free):**
+/-- **Karp–Lipton Collapse Membership for `kannanHardLang` (`Classical.choice`-free):**
 `InPPoly SATCertificate.satWord → InPolySigma2 (kannanHardLang c k)`. -/
 theorem kannanHardLang_in_polySigma2_of_inPPoly_satWord (c k : Nat)
     (hSat : InPPoly SATCertificate.satWord) :
@@ -3749,6 +3790,7 @@ private theorem le_foldr_max_of_mem {x : Nat} {ns : List Nat} (h : x ∈ ns) :
       · exact Nat.le_max_left x _
       · exact Nat.le_trans (ih htl) (Nat.le_max_right a _)
 
+/-- For every input length `r < N₀`, the explicit DNF truth-table circuit `truthTableCircuit L r` has encoded length at most `patchBound L N₀`. -/
 theorem encode_truthTableCircuit_le_patchBound (L : Word → Bool) {N₀ r : Nat} (hr : r < N₀) :
     (OracleCircuit.encode (truthTableCircuit L r)).length ≤ patchBound L N₀ := by
   apply le_foldr_max_of_mem
@@ -3827,7 +3869,7 @@ theorem satWord_in_polySigma2 : InPolySigma2 SATCertificate.satWord := by
         rw [hd] at h0
         exact (FiniteSearch.sat_iff_satisfiable f).mpr ⟨wordAssignment z, h0⟩
 
-/-- **Node `B3` Classical Kannan's Theorem (`kannan_classical_two_language_lower_bound`):**
+/-- **Classical Two-Language Kannan's Theorem (`kannan_classical_two_language_lower_bound`):**
 Via classical case split `Classical.em (InPPoly SATCertificate.satWord)`, for every `(c, k : Nat)`
 either `kannanHardLang c k` (under `InPPoly satWord`) or `SATCertificate.satWord` (under
 `¬InPPoly satWord`) belongs to `InPolySigma2` and fails `SIZE(c * (n + 1) ^ k)` infinitely often. -/
@@ -3850,7 +3892,7 @@ theorem kannan_classical_two_language_lower_bound (c k : Nat) :
       · exact hc
       · exact False.elim (hnone ⟨n, hn, hnc⟩)
 
-/-! ### Section 4.2: Node `B4.C` — Single-Language ("Oblivious") & 100% Constructive Kannan -/
+/-! ### Section 4.2: Single-Language ("Oblivious") & Fully Constructive Kannan -/
 
 private theorem decodeBody_encodeBody_local {n : Nat} (f : FiniteSearch.Formula n) :
     ∀ {fuel : Nat} (rest : Word), (SATCertificate.encodeBody f).length ≤ fuel →
@@ -3925,6 +3967,7 @@ def checkPacketCertifiedBool (M : Nat) (pkt : Word) : Bool :=
     (wordsUpTo M).all fun z_wit =>
       checkPacketPair M pkt f_raw z_wit
 
+/-- `checkPacketCertifiedBool M pkt = true` iff `checkPacketPair M pkt f_raw z_wit = true` for every pair of words `f_raw, z_wit` of length `≤ M`. -/
 theorem checkPacketCertifiedBool_eq_true_iff (M : Nat) (pkt : Word) :
     checkPacketCertifiedBool M pkt = true ↔
       ∀ (f_raw z_wit : Word), f_raw.length ≤ M → z_wit.length ≤ M →
@@ -4008,7 +4051,7 @@ private def singleKannanTrueBranch (c k : Nat) (y : Word) : Bool :=
             (synthFormula m S T').eval
               (wordAssignment (circuitSelfReduce (packetCircuits pkt) (synthFormula m S T')))
 
-/-- **Node `B4.C` Single Explicit $\Sigma_2$ Hard Language (`singleKannanLang`):**
+/-- **Single Explicit $\Sigma_2$ Hard Language (`singleKannanLang`):**
 - On `false :: y`: evaluates `SATCertificate.satWord y`.
 - On `true :: y`: evaluates the `pkt`-certified $\Sigma_2$-collapsed prefix-table predicate. -/
 def singleKannanLang (c k : Nat) : Word → Bool
@@ -4016,6 +4059,7 @@ def singleKannanLang (c k : Nat) : Word → Bool
   | false :: y => SATCertificate.satWord y
   | true :: y => singleKannanTrueBranch c k y
 
+/-- Exact semantic characterization of the `true :: y` branch of `singleKannanLang`: holds iff `m ≤ y.length` and there exist a certified `SAT` packet `pkt` and a lexicographically minimal uncovered truth table `T` whose bit at `y.take m` is `true`. -/
 theorem singleKannanTrueBranch_iff (c k : Nat) (y : Word) :
     singleKannanTrueBranch c k y = true ↔
       let n := y.length + 1
@@ -4090,7 +4134,7 @@ private def singleKannanSigma2Rel (c k : Nat) (x u v : Word) : Bool :=
                     !(decide (f_raw.length ≤ M) && decide (z_wit.length ≤ M)) ||
                       checkPacketPair M pkt f_raw z_wit
 
-/-- **Node `B4.C` $\Sigma_2$ Membership (`singleKannanLang_in_polySigma2`, `Classical.choice`-free):**
+/-- **`singleKannanLang` $\Sigma_2$ Membership (`singleKannanLang_in_polySigma2`, `Classical.choice`-free):**
 For every `(c, k : Nat)`, `singleKannanLang c k ∈ InPolySigma2`. -/
 theorem singleKannanLang_in_polySigma2 (c k : Nat) :
     InPolySigma2 (singleKannanLang c k) := by
@@ -4399,6 +4443,7 @@ private theorem evalPure_hardwireFirstBit (b : Bool) (C : OracleCircuit.Circuit)
 def hasCircuitBool (L : Word → Bool) (n S : Nat) : Bool :=
   decide ((wordsOfLen n).map L ∈ coveredTables n S)
 
+/-- The computable Boolean predicate `hasCircuitBool L n S` decides `HasCircuitOfBitSize L n S`. -/
 theorem hasCircuitBool_eq_true_iff (L : Word → Bool) (n S : Nat) :
     hasCircuitBool L n S = true ↔ HasCircuitOfBitSize L n S := by
   simp only [hasCircuitBool, decide_eq_true_eq, mem_coveredTables_iff]
@@ -4548,7 +4593,7 @@ def constructiveKannanIoWitness (c k N₀ : Nat) : Nat :=
 def constructiveKannanWitness (c k : Nat) : Nat :=
   constructiveKannanIoWitness c k 0
 
-/-- **Node `B4.C` Headline Theorem (`constructive_single_kannan_io_theorem`):**
+/-- **Constructive Single-Language Infinitely-Often Kannan (`constructive_single_kannan_io_theorem`):**
 100% constructive (`Classical.choice`-free & `LEM`-free) single-language infinitely-often
 Kannan's Theorem: for every `(c, k : Nat)`, `singleKannanLang c k ∈ InPolySigma2` and for
 every threshold `N₀ : Nat`, the computable witness `n := constructiveKannanIoWitness c k N₀`
@@ -4589,7 +4634,7 @@ theorem constructive_single_kannan_io_theorem (c k : Nat) :
       simp only [pred, Bool.not_eq_false'] at hp_false
       exact (hasCircuitBool_eq_true_iff _ _ _).mp hp_false
 
-/-- **Node `B4.C` Single-Slice Constructive Kannan (`Classical.choice`-free & `LEM`-free):** -/
+/-- **Single-Slice Constructive Kannan (`Classical.choice`-free & `LEM`-free):** -/
 theorem constructive_single_kannan_theorem (c k : Nat) :
     InPolySigma2 (singleKannanLang c k) ∧
       ¬HasCircuitOfBitSize (singleKannanLang c k) (constructiveKannanWitness c k)
@@ -4599,7 +4644,7 @@ theorem constructive_single_kannan_theorem (c k : Nat) :
   obtain ⟨_, _, hnot0⟩ := hio 0
   exact ⟨hs2, hnot0, fun hall => hnot0 (hall (constructiveKannanWitness c k))⟩
 
-/-- **Node `B4.C` Infinitely-Often Single-Language Kannan (`Classical.choice`-free & `LEM`-free):** -/
+/-- **Infinitely-Often Single-Language Kannan (`Classical.choice`-free & `LEM`-free):** -/
 theorem singleKannanLang_not_size_infinitely_often (c k : Nat) :
     ∀ N₀ : Nat, ∃ n ≥ N₀,
       ¬HasCircuitOfBitSize (singleKannanLang c k) n (c * (n + 1) ^ k) := by

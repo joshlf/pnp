@@ -1,20 +1,42 @@
 import PNP.SelectedDispatchCandidate
 
-/-! Exact-count transport through a finite set of empty source ports. The
-candidate's named renderer is used literally. This theorem applies to library
-call blocks; bridge blocks may patch nonempty rows and need direct path proofs. -/
+/-!
+# Multi-Port Named-Block Table Assembly (`PNP.BinaryFinitePortAssembly`)
+
+This module proves exact step-count transport and instruction-lookup theorems
+for the named-block assembler `SelectedDispatchCandidate.render` over an
+arbitrary finite list of blocks `bs : List Block`:
+
+- **Patch mechanics (`renderRow`, `patchAll`, `patchAll_get_unchanged`,
+  `patchAll_get_at`)**: applying a list of port patches preserves block length,
+  leaves unpatched rows untouched, and installs the last patch's global
+  continuation verbatim.
+- **Empty-port trace transport (`EmptyPorts`, `executes_embedded`,
+  `executes_table`, `executes_mem_table`, `actual_executes_table`)**: whenever
+  every patched row of a library block `b` is empty in `b.body` and block names
+  are distinct (`Nodup`), every active trace of `b.body` executes shifted by
+  `address bs b.name` in `bs.flatMap (render bs)` with the exact same step
+  count.
+- **Direct lookup for bridge rows (`lookup_table`, `lookup_mem_table`,
+  `step_row`, `address_local_lt`)**: lookup works uniformly even for bridge
+  blocks that patch nonempty rows, whose paths are verified step by step.
+-/
 namespace PNP.BinaryFinitePortAssembly
 open PNP.BinaryMachine PNP.ClockedSearch PNP.BinarySubroutineComposition
 open PNP.SelectedDispatchCandidate
 set_option maxHeartbeats 4000000
 
-/-- Rendering a reference list produces globally addressed instruction rows. -/
+/-- Resolves a list of symbolic `Ref` entries against block table `bs` into a
+concrete globally addressed instruction `Row`. -/
 def renderRow (bs : List Block) (refs : List Ref) : Row :=
   refs.map fun r => (address bs r.1+r.2.1,r.2.2)
 
+/-- Applies a sequence of row patches `changes` left to right onto relocated
+program `p`, replacing each patched row with `renderRow bs change.2`. -/
 def patchAll (bs : List Block) (changes : List Patch) (p : Program) : Program :=
   changes.foldl (fun p change => p.set change.1 (renderRow bs change.2)) p
 
+/-- `patchAll` preserves the number of rows in `p`. -/
 @[simp] theorem patchAll_length (bs : List Block) (changes : List Patch) (p : Program) :
     (patchAll bs changes p).length=p.length := by
   induction changes generalizing p with
@@ -22,12 +44,14 @@ def patchAll (bs : List Block) (changes : List Patch) (p : Program) : Program :=
   | cons c changes ih => simpa only [patchAll,List.foldl_cons,List.length_set] using
       (ih (p.set c.1 (renderRow bs c.2)))
 
+/-- Rendering a block preserves its row count (`b.body.length`). -/
 @[simp] theorem render_length (bs : List Block) (b : Block) :
     (render bs b).length=b.body.length := by
   change (patchAll bs b.patches (relocate (address bs b.name) b.body)).length=_
   simp
 
-/-- Rows not named by any patch are unchanged. -/
+/-- Any row index `q` not targeted by any patch in `changes` is untouched by
+`patchAll`. -/
 theorem patchAll_get_unchanged (bs : List Block) (changes : List Patch) (p : Program)
     (q : Nat) (hne : ∀ c∈changes, q≠c.1) :
     (patchAll bs changes p)[q]?=p[q]? := by
@@ -38,8 +62,8 @@ theorem patchAll_get_unchanged (bs : List Block) (changes : List Patch) (p : Pro
     rw [ih _ (by intro d hd; exact hne d (by simp [hd]))]
     exact List.getElem?_set_ne (Ne.symm (hne c (by simp)))
 
-/-- The last patch of a row installs its continuation verbatim. Earlier patches
-may target other ports; the suffix must leave this row alone. -/
+/-- The final patch targeting in-bounds row `q` (when no later patch in `back`
+touches `q`) installs `renderRow bs refs` at row `q`. -/
 theorem patchAll_get_at (bs : List Block) (front back : List Patch) (p : Program)
     (q : Nat) (refs : List Ref) (hq : q<p.length)
     (hback : ∀ c∈back, q≠c.1) :
@@ -50,17 +74,21 @@ theorem patchAll_get_at (bs : List Block) (front back : List Patch) (p : Program
   rw [patchAll_get_unchanged bs back _ q hback]
   exact List.getElem?_set_self (by simpa using hq)
 
-/-- Every patched source row is empty. This is deliberately not required of
-bridge blocks, whose complete paths are proved directly. -/
+/-- Every row patched by `b.patches` is empty (`[]`) in `b.body`. Required for
+library-call trace transport; intentionally not required for bridge blocks. -/
 def EmptyPorts (b : Block) : Prop := ∀ c∈b.patches, b.body[c.1]?=some []
 
+/-- Rendered block `b` embedded between arbitrary prefix `pre` and suffix `post`. -/
 def embedded (bs : List Block) (pre : Program) (b : Block) (post : Program) : Program :=
   pre++(render bs b++post)
 
+/-- Length of `embedded bs pre b post` is `pre.length + b.body.length + post.length`. -/
 @[simp] theorem embedded_length (bs : List Block) (pre : Program) (b : Block) (post : Program) :
     (embedded bs pre b post).length=pre.length+b.body.length+post.length := by
   simp [embedded,Nat.add_assoc]
 
+/-- Away from `b.patches`, instruction lookup in `render bs b` equals the
+relocated lookup of `b.body`. -/
 theorem lookup_render_unchanged (bs : List Block) (b : Block) (q : Nat) (a : Symbol)
     (hne : ∀ c∈b.patches,q≠c.1) :
     lookup (render bs b) q a=(lookup b.body q a).map (relocateInstruction (address bs b.name)) := by
@@ -69,8 +97,8 @@ theorem lookup_render_unchanged (bs : List Block) (b : Block) (q : Nat) (a : Sym
   rw [patchAll_get_unchanged bs b.patches _ q hne]
   simp only [relocate,List.getElem?_map,Option.bind_map,Option.map_bind,Function.comp_def]
 
-/-- Lookup inside a rendered block needs only its prefix's actual size, not
-any assumption about the contents of the other blocks. -/
+/-- Instruction lookup at `pre.length + q` inside `embedded bs pre b post`
+recovers `lookup (render bs b) q a` using only `q < b.body.length`. -/
 theorem lookup_embedded (bs : List Block) (pre : Program) (b : Block) (post : Program)
     (q : Nat) (a : Symbol) (hq : q<b.body.length) :
     lookup (embedded bs pre b post) (pre.length+q) a=lookup (render bs b) q a := by
@@ -78,7 +106,9 @@ theorem lookup_embedded (bs : List Block) (pre : Program) (b : Block) (post : Pr
   rw [List.getElem?_append_right (by omega),Nat.add_sub_cancel_left]
   rw [List.getElem?_append_left (by simpa using hq)]
 
-/-- Every successful library step is preserved after all empty-port patches. -/
+/-- Every active transition of `b.body` is preserved as one shifted transition
+in `embedded bs pre b post` when `pre.length = address bs b.name` and
+`EmptyPorts b`. -/
 theorem step_embedded (bs : List Block) (pre : Program) (b : Block) (post : Program)
     (hoffset : pre.length=address bs b.name) (hempty : EmptyPorts b)
     {c d : Config} (h : step b.body c=some d) :
@@ -105,6 +135,8 @@ theorem step_embedded (bs : List Block) (pre : Program) (b : Block) (post : Prog
   simp only [step,shiftConfig,hl',Option.map_some,Option.bind_some,relocateInstruction,
     hn,↓reduceIte,ht]
 
+/-- Lifts `step_embedded` to arbitrary multi-step active executions of `b.body`
+with unchanged step count `t`. -/
 theorem executes_embedded (bs : List Block) (pre : Program) (b : Block) (post : Program)
     (hoffset : pre.length=address bs b.name) (hempty : EmptyPorts b)
     {c d : Config} {t : Nat} (h : Executes (step b.body) c t d) :
@@ -114,8 +146,8 @@ theorem executes_embedded (bs : List Block) (pre : Program) (b : Block) (post : 
   | refl c => exact Executes.refl _
   | next hs _ ih => exact Executes.next (step_embedded bs pre b post hoffset hempty hs) ih
 
-/-- Physical execution of an installed continuation, regardless of whether
-its source row was empty. All successor validity and action costs are explicit. -/
+/-- Executes a single resolved instruction `ins` at row `pre.length + q` inside
+`embedded`, whether or not `b.body[q]?` was originally empty. -/
 theorem step_row (bs : List Block) (pre : Program) (b : Block) (post : Program)
     (q : Nat) (t t' : TapeData) (ins : Instruction) (hq : q<b.body.length)
     (hl : lookup (render bs b) q t.2.1=some ins)
@@ -124,16 +156,18 @@ theorem step_row (bs : List Block) (pre : Program) (b : Block) (post : Program)
   simp only [step,lookup_embedded bs pre b post q t.2.1 hq,hl,Option.bind_some,
     hn,↓reduceIte,ha,Option.map_some]
 
-/-- Sum of actual source block lengths before a block. -/
+/-- Total row count of a prefix of blocks `pre`. -/
 def offset (pre : List Block) : Nat := (pre.map fun b => b.body.length).sum
 
+/-- Flattening a rendered prefix `pre.flatMap (render bs)` has length `offset pre`. -/
 @[simp] theorem rendered_length (bs pre : List Block) :
     (pre.flatMap (render bs)).length=offset pre := by
   induction pre with
   | nil => rfl
   | cons b pre ih => simp [List.flatMap_cons,ih,offset]
 
-/-- Distinct names before a block make its name-based address its true offset. -/
+/-- When no earlier block in `pre` shares `b.name`, `address (pre ++ b :: post)
+b.name` equals its true row offset `offset pre`. -/
 theorem address_at (pre : List Block) (b : Block) (post : List Block)
     (hfresh : ∀ a∈pre,a.name≠b.name) :
     address (pre++b::post) b.name=offset pre := by
@@ -144,15 +178,16 @@ theorem address_at (pre : List Block) (b : Block) (post : List Block)
     have ht := ih (by intro x hx; exact hfresh x (by simp [hx]))
     simpa [address,offset,hne,Nat.add_assoc] using congrArg (a.body.length+·) ht
 
-/-- The blockwise flattened table has this exact prefix/body/suffix split. -/
+/-- Splits the flattened rendered table `bs.flatMap (render bs)` around block
+`b` whenever `bs = pre ++ b :: post`. -/
 theorem table_split (bs pre : List Block) (b : Block) (post : List Block)
     (hbs : bs=pre++b::post) :
     bs.flatMap (render bs)=embedded bs (pre.flatMap (render bs)) b (post.flatMap (render bs)) := by
   subst bs
   simp only [List.flatMap_append,List.flatMap_cons,embedded]
 
-/-- Practical whole-table transport API. No bridge-patch emptiness is assumed;
-only the supplied library call block needs empty ports. -/
+/-- Whole-table execution transport from an explicit decomposition
+`bs = pre ++ b :: post`, requiring `EmptyPorts b` only for block `b`. -/
 theorem executes_table (bs pre : List Block) (b : Block) (post : List Block)
     (hbs : bs=pre++b::post) (hfresh : ∀ a∈pre,a.name≠b.name) (hempty : EmptyPorts b)
     {c d : Config} {t : Nat} (h : Executes (step b.body) c t d) :
@@ -162,7 +197,8 @@ theorem executes_table (bs pre : List Block) (b : Block) (post : List Block)
   apply executes_embedded bs _ b _ _ hempty h
   rw [rendered_length,hbs,address_at pre b post hfresh]
 
-/-- Whole-table lookup also applies to bridge rows proved directly. -/
+/-- Whole-table instruction lookup at `address bs b.name + q`, valid for both
+library blocks and bridge rows. -/
 theorem lookup_table (bs pre : List Block) (b : Block) (post : List Block)
     (hbs : bs=pre++b::post) (hfresh : ∀ a∈pre,a.name≠b.name)
     (q : Nat) (a : Symbol) (hq : q<b.body.length) :
@@ -172,7 +208,7 @@ theorem lookup_table (bs pre : List Block) (b : Block) (post : List Block)
   rw [table_split bs pre b post hbs,←ho]
   exact lookup_embedded bs _ b _ q a hq
 
-/-- The transported trace has exactly the same ordinary three-symbol TM0 count. -/
+/-- Lifts `executes_table` to Mathlib's three-symbol `Turing.TM0.step`. -/
 theorem actual_executes_table (bs pre : List Block) (b : Block) (post : List Block)
     (hbs : bs=pre++b::post) (hfresh : ∀ a∈pre,a.name≠b.name) (hempty : EmptyPorts b)
     {c d : Config} {t : Nat} (h : Executes (step b.body) c t d) :
@@ -181,7 +217,8 @@ theorem actual_executes_table (bs pre : List Block) (b : Block) (post : List Blo
       (toConfig (shiftConfig (address bs b.name) d)) :=
   executes_toTM0 _ (executes_table bs pre b post hbs hfresh hempty h)
 
-/-- Distinct names turn block membership into a sound physical table split. -/
+/-- When block names in `bs` are duplicate-free (`Nodup`), membership `b ∈ bs`
+splits `bs = pre ++ b :: post` with `b.name` fresh relative to `pre`. -/
 theorem mem_decomposition (bs : List Block) (b : Block) (hb : b∈bs)
     (hnames : (bs.map Block.name).Nodup) :
     ∃ pre post, bs=pre++b::post ∧ ∀ a∈pre,a.name≠b.name := by
@@ -192,7 +229,8 @@ theorem mem_decomposition (bs : List Block) (b : Block) (hb : b∈bs)
   exact (List.nodup_append.mp hnames).2.2 a.name (List.mem_map.mpr ⟨a,ha,rfl⟩)
     b.name (by simp)
 
-/-- Whole-table trace transport selected by source block membership. -/
+/-- Membership-indexed wrapper around `executes_table` for duplicate-free block
+lists. -/
 theorem executes_mem_table (bs : List Block) (b : Block) (hb : b∈bs)
     (hnames : (bs.map Block.name).Nodup) (hempty : EmptyPorts b)
     {c d : Config} {t : Nat} (h : Executes (step b.body) c t d) :
@@ -201,15 +239,16 @@ theorem executes_mem_table (bs : List Block) (b : Block) (hb : b∈bs)
   obtain ⟨pre,post,hbs,hfresh⟩ := mem_decomposition bs b hb hnames
   exact executes_table bs pre b post hbs hfresh hempty h
 
-/-- Whole-table lookup selected by source block membership. It applies to both
-library-call blocks and nonempty patched bridge rows. -/
+/-- Membership-indexed wrapper around `lookup_table`, usable for both library
+blocks and nonempty patched bridge rows. -/
 theorem lookup_mem_table (bs : List Block) (b : Block) (hb : b∈bs)
     (hnames : (bs.map Block.name).Nodup) (q : Nat) (a : Symbol) (hq : q<b.body.length) :
     lookup (bs.flatMap (render bs)) (address bs b.name+q) a=lookup (render bs b) q a := by
   obtain ⟨pre,post,hbs,hfresh⟩ := mem_decomposition bs b hb hnames
   exact lookup_table bs pre b post hbs hfresh q a hq
 
-/-- Every reference into an existing block has a valid global target label. -/
+/-- Every local row index `q < b.body.length` in a block `b ∈ bs` resolves to
+an in-bounds global row index `address bs b.name + q < (bs.flatMap (render bs)).length`. -/
 theorem address_local_lt (bs : List Block) (b : Block) (hb : b∈bs)
     (hnames : (bs.map Block.name).Nodup) (q : Nat) (hq : q<b.body.length) :
     address bs b.name+q<(bs.flatMap (render bs)).length := by

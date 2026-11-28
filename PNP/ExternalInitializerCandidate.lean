@@ -4,44 +4,68 @@ import PNP.BinaryUnaryIncrement
 import PNP.BoundedAcceptance
 
 /-!
-UNVERIFIED CANDIDATE for joshlf/pnp
-b5a68d9e1797e35149b54769283631298e46ef07.
+Concrete `BinaryMachine` external initializer candidate (`blocks`, `program`,
+`code`) and its composed baseline simulator (`baselineBlocks`, `baselineProgram`,
+`baselineCode`) wiring initialization into `booleanize MovingPacketCandidate.program`.
 
-No execution theorem is asserted here. This file has not been compiled.
+This module defines the machine tables, prepared-tape layout (`fuel`, `prepared`),
+arithmetic step specification (`validCost`), and target predicates
+(`IntendedInitialization`, `IntendedBaseline`). No execution theorems are proved
+in this file; verification of the table metadata, arithmetic bounds, and
+execution traces lives in downstream modules.
 -/
 namespace PNP.ExternalInitializerCandidate
 open PNP.BinaryMachine
 open PNP.SelectedDispatchCandidate (Block Ref block address render)
 
+/-- A single state's instruction table row (one entry per tape symbol). -/
 abbrev Row := List Instruction
 
+/-- Symbolic jump reference targeting local row `0` of block `n` with tape
+action code `op`. -/
 def ref (n : String) (op : Nat) : Ref := (n,0,op)
+
+/-- Sentinel jump reference to the unreachable empty block `"bad"` (action `0`). -/
 def bad : Ref := ref "bad" 0
+
+/-- Jump reference routing malformed inputs to `"reject"` (write `false` and halt). -/
 def reject : Ref := ref "reject" 3
 
+/-- Single-row named block whose sole row `0` is patched with `row`. -/
 def node (n : String) (row : List Ref) : Block :=
   block n [[]] [(0,row)]
 
+/-- Unconditional single-row jump block transitioning to `target` with action
+`op` (default `3`, write blank) on all three tape symbols. -/
 def go (n target : String) (op : Nat := 3) : Block :=
   node n (List.replicate 3 (ref target op))
 
+/-- Single-row branching block dispatching on `(none, some false, some true)`
+via references `(b, f, t)`. -/
 def row (n : String) (b f t : Ref) : Block :=
   node n [b,f,t]
 
+/-- Single-row scanner that advances in direction `dir` across `false`/`true`
+bits and transitions to `target` with action `op` on blank (`none`). -/
 def bits (n : String) (dir : Nat) (target : String) (op : Nat) : Block :=
   row n (ref target op) (ref n dir) (ref n dir)
 
+/-- Wrapper block embedding subprogram `p` and patching its exit row `port` to
+jump unconditionally to block `out` with action `3`. -/
 def call (n : String) (p : Program) (port : Nat) (out : String) : Block :=
   block n p [(port,List.replicate 3 (ref out 3))]
 
-/-- Cross k blank-delimited binary fields. -/
+/-- Cross `k` blank-delimited binary fields in direction `dir`, entering `out`
+at the final trailing blank. -/
 def cross (n : String) (dir : Nat) (out : String) (k : Nat) : List Block :=
   [go n (n++".0") dir] ++ (List.range k).map (fun i =>
     bits (n++"."++toString i) dir
       (if i+1=k then out else n++"."++toString (i+1))
       (if i+1=k then 3 else dir))
 
-/-- B w B B R -> B B w B R, restoring the original left anchor. -/
+/-- Shift a binary field `w` one cell right (`B w B B R -> B B w B R`),
+inserting a blank delimiter while restoring the original left anchor before
+jumping to `out`. -/
 def insertBlank (n out : String) : List Block :=
   [go n (n++".scan") 2,
    bits (n++".scan") 2 (n++".back") 1,
@@ -54,8 +78,10 @@ def insertBlank (n out : String) : List Block :=
    go (n++".finishR") (n++".finishL") 3,
    go (n++".finishL") out 1]
 
-/-- Mark source ones, cross middle fields, run real increments,
-return, and finally restore the source. -/
+/-- Unary multiplication/copy loop: for each `1` in the source unary field,
+mark it, cross `middle` intervening fields, invoke `BinaryUnaryIncrement.First`
+`copies` times, return, and finally restore the source field before exiting to
+`out`. -/
 def sourceLoop (p : String) (middle copies : Nat) (out : String) : List Block :=
   [go p (p++".scan") 2,
    row (p++".scan") (ref (p++".restore") 1)
@@ -77,7 +103,9 @@ def sourceLoop (p : String) (middle copies : Nat) (out : String) : List Block :=
   [row (p++".restore") (ref out 3) (ref (p++".restoreL") 5) bad,
    go (p++".restoreL") (p++".restore") 1]
 
-/-- Validate exactly 0 U(e) U(n) x U(s), with |x|=n. -/
+/-- Parser blocks validating inputs of the exact form `0 U(e) U(n) x U(s)` with
+`x.length = n`, separating fields by blanks and routing malformed inputs to
+`"reject"`. -/
 def parserBlocks : List Block :=
   [row "enter" reject (ref "prefixR" 3) reject,
    go "prefixR" "readE" 2,
@@ -107,7 +135,8 @@ def parserBlocks : List Block :=
    go "clearTerm" "parsedReturn" 3] ++
   cross "parsedReturn" 1 "parsed" 4
 
-/-- Build a copied program field and a reservoir of length 4e+7. -/
+/-- Allocation blocks constructing a copied program field `e` and a unary
+reservoir of length `4 * e + 7`. -/
 def allocationBlocks : List Block :=
   cross "parsed" 2 "copySpace" 3 ++
   insertBlank "copySpace" "copyReturn" ++
@@ -124,8 +153,9 @@ def allocationBlocks : List Block :=
   sourceLoop "reserveE" 3 4 "reserved" ++
   cross "reserved" 2 "packetMark" 3
 
-/-- Turn the reservoir into dispatcher blanks and its first fence;
-initialize fuel 0^s1 and append the last fence. -/
+/-- Packet-formatting blocks converting the `4 * e + 7` reservoir into
+dispatcher blanks and its first fence, initializing binary fuel `0^s 1`, and
+appending the closing fence. -/
 def packetBlocks : List Block :=
   [go "packetMark" "packetE" 4,
    go "packetE" "packet.scanE" 2,
@@ -154,8 +184,10 @@ def packetBlocks : List Block :=
    row "fuel.backData" (ref "fuel.backData" 1)
      (ref "packet.done" 3) (ref "fuel.backData" 1)]
 
-/-- Move the packet across x, erase both parser counters,
-then move right once to the first target-input bit or blank. -/
+/-- Placement blocks rotating the moving packet across `x` (`leftBlocks`),
+erasing the two parser counters (`e` and `n`), and shifting right once
+(`rightBlocks`) onto the first target-input bit or blank before entering
+`"ready"`. -/
 def placementBlocks : List Block :=
   cross "packet.done" 1 "rotate" 2 ++
   [go "rotate" "rotate.scan" 2,
@@ -175,28 +207,43 @@ def placementBlocks : List Block :=
   PNP.MovingPacketCandidate.leftBlocks "rotate.back" ++
   PNP.MovingPacketCandidate.rightBlocks "ready"
 
+/-- Complete 372-block external initializer assembly, ending with the terminal
+blocks `"ready"`, `"reject"`, `"rejectHalt"`, and `"bad"`. -/
 def blocks : List Block :=
   parserBlocks ++ allocationBlocks ++ packetBlocks ++ placementBlocks ++
   [block "ready" [[]], go "reject" "rejectHalt" 4,
    block "rejectHalt" [[(0,0),(0,0),(0,0)]], block "bad" [[]]]
 
+/-- Rendered 484-row `BinaryMachine.Program` for the standalone external initializer. -/
 def program : Program := blocks.flatMap (render blocks)
+
+/-- Natural-number `Encodable` program code of `program`. -/
 def code : Nat := Encodable.encode program
 
+/-- Binary counter word `false^s ++ [true]` encoding `2 ^ s` simulation steps. -/
 def fuel (s : Nat) : Word := List.replicate s false ++ [true]
 
+/-- Prepared machine configuration expected at control state `label` after
+initializing valid input `(e, x, s)`: `e + x.length + 3` left blanks, head on
+the first symbol of `x` (or blank if `x = []`), and the moving-packet payload
+immediately followed by `x.tail`. -/
 def prepared (label e : Nat) (x : Word) (s : Nat) : Config :=
   (label,List.replicate (e+x.length+3) none,
     (x.map some).head?.getD none,
     PNP.MovingPacketCandidate.payload e 0 (4*e+2) (fuel s) ++
       (x.map some).tail)
 
-/-- Proposed exact count, not a proved execution theorem. -/
+/-- Exact arithmetic step-count specification for valid `(e, n, s)` inputs.
+Connecting this formula to actual machine traces is a separate proof obligation. -/
 def validCost (e n s : Nat) : Nat :=
   23*e*e + 33*e*n + 10*e*s + 6*n*n + 5*n*s +
   175*e + 108*n + 43*s + 299 +
   (if s=0 then 0 else 10*e+14)
 
+/-- Target specification for `program`: valid parsed inputs reach `prepared`
+at `"ready"` in `validCost e x.length s ≤ 256 * (y.length + 1)^2` steps, while
+malformed inputs halt with `some false` at `"rejectHalt"` within the same
+quadratic bound. -/
 def IntendedInitialization : Prop :=
   ∀ y : Word,
     match PNP.BoundedAcceptance.parse y with
@@ -211,8 +258,11 @@ def IntendedInitialization : Prop :=
         c.1=address blocks "rejectHalt" ∧
         c.2.2.1=some false ∧ step program c=none
 
-/-- Terminal normalization for source labels q<p.length.
-Range checks use the OLD program length. -/
+/-- Terminal normalization for source labels `q < p.length`: preserves in-range
+active instructions (`next < p.length ∧ 1 ≤ op ≤ 5`) and redirects all halting
+or failing transitions to the appended halt row `p.length`, writing `true`
+(action `5`) iff `op = 0 ∧ s = some true` and `false` (action `4`) otherwise.
+Range checks intentionally use the original `p.length`. -/
 def booleanInstruction (p : Program) (q : Nat) (s : Symbol) : Instruction :=
   match lookup p q s with
   | none => (p.length,4)
@@ -220,6 +270,9 @@ def booleanInstruction (p : Program) (q : Nat) (s : Symbol) : Instruction :=
     if next<p.length ∧ 1≤op ∧ op≤5 then (next,op)
     else (p.length,if op=0 ∧ s=some true then 5 else 4)
 
+/-- Convert an arbitrary program `p` into a total Boolean-output program by
+normalizing each row `q < p.length` with `booleanInstruction` and appending an
+explicit halt row at index `p.length`. -/
 def booleanize (p : Program) : Program :=
   (List.range p.length).map (fun q =>
     [booleanInstruction p q none,
@@ -227,17 +280,25 @@ def booleanize (p : Program) : Program :=
      booleanInstruction p q (some true)]) ++
   [[(p.length,0),(p.length,0),(p.length,0)]]
 
+/-- Composed 373-block baseline simulator assembly: replaces `"ready"` with a
+one-step transfer into `"kernel"`, where `"kernel"` holds
+`booleanize MovingPacketCandidate.program`. -/
 def baselineBlocks : List Block :=
   (blocks.map fun b => if b.name="ready" then
     node "ready" [ref "kernel" 3,ref "kernel" 4,ref "kernel" 5]
     else b) ++
   [block "kernel" (booleanize PNP.MovingPacketCandidate.program)]
 
+/-- Rendered 3402-row `BinaryMachine.Program` for the composed baseline simulator. -/
 def baselineProgram : Program :=
   baselineBlocks.flatMap (render baselineBlocks)
 
+/-- Natural-number `Encodable` program code of `baselineProgram`. -/
 def baselineCode : Nat := Encodable.encode baselineProgram
 
+/-- End-to-end correctness specification for `baselineCode`: evaluates to
+`some (BoundedAcceptance.baseline y)` on every input word `y` within
+`2 ^ (5 * y.length + 18)` steps. -/
 def IntendedBaseline : Prop :=
   ∀ y : Word,
     evalCode baselineCode y (2^(5*y.length+18)) =

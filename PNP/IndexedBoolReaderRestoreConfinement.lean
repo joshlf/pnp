@@ -1,8 +1,15 @@
 import PNP.IndexedBoolReaderRestore
 import PNP.IndexedBoolReaderConfinementCore
 
-/-! Restoration confinement certifies every intermediate physical position.
-Constant represented span also excludes a hidden move beyond an empty edge. -/
+/-!
+# Restoration-Phase Confinement for the Indexed Boolean Reader
+
+Certifies `Confined` head-position and constant-span bounds for the entire
+restoration phase (`restores_word`, `restores`) of
+`PNP.IndexedBoolReaderCandidate`, showing that unshifting the prefix `u` and
+resetting every marked index cell back to `some true` never moves outside
+`[L.length, L.length + (j + m) + j + 2]`.
+-/
 namespace PNP.IndexedBoolReaderRestoreConfinement
 open PNP.BinaryMachine PNP.ClockedSearch PNP.IndexedBoolReaderCandidate
 open PNP.IndexedBoolReaderCore PNP.IndexedBoolReaderLayout
@@ -23,6 +30,9 @@ private theorem range (ar fr tr : Row) (o : Option Bool) (i : Nat) (hi : i<12) :
   have := base_bound o
   omega
 
+/-- Confined leftward scan from `base o` at the movable gap back across `w` and
+`ones m` to locate the rightmost `some false` index marker in `w.length + m + 2`
+steps. -/
  theorem seek_marker (ar fr tr : Row) (o : Option Bool) (w : Word)
     (m : Nat) (l r : List Symbol) (lo hi : Nat)
     (hlo : lo≤l.length) (hhi : l.length+m+w.length+2≤hi) :
@@ -68,6 +78,9 @@ private theorem range (ar fr tr : Row) (o : Option Bool) (i : Nat) (hi : i<12) :
   · omega
   · rfl
 
+/-- Confined marker reset: overwrites the located `some false` marker back to
+`some true` and scans right back to the movable gap in state `base o + 5` in
+`m + w.length + 3` steps. -/
  theorem reset_marker (ar fr tr : Row) (o : Option Bool) (w : Word)
     (m : Nat) (l r : List Symbol) (lo hi : Nat)
     (hlo : lo≤l.length) (hhi : l.length+m+w.length+2≤hi) :
@@ -116,6 +129,8 @@ private theorem range (ar fr tr : Row) (o : Option Bool) (i : Nat) (hi : i<12) :
   convert s₀.trans (s₁.trans (h₂.trans (s₃.trans h₄))) using 1
   omega
 
+/-- Confined five-step unshift: moves the bit `b` immediately left of the gap
+back to the right of the gap and returns to `base o`. -/
  theorem undo_shift (ar fr tr : Row) (o : Option Bool) (b : Bool) (l r : List Symbol)
     (lo hi : Nat) (hlo : lo≤l.length) (hhi : l.length+1≤hi) :
     Confined (programWithExits ar fr tr) lo hi
@@ -147,6 +162,9 @@ private theorem range (ar fr tr : Row) (o : Option Bool) (i : Nat) (hi : i<12) :
   have s₄ := Confined.one h₄ (lo:=lo) (hi:=hi) (by coordinates) (by coordinates) (by coordinates)
   exact s₀.trans (s₁.trans (s₂.trans (s₃.trans s₄)))
 
+/-- One confined restoration iteration (`seek_marker` + `reset_marker` +
+`undo_shift`): restores one index marker and unshifts one bit `b` in
+`2 * (j + 1 + m) + 10` steps. -/
  theorem one (ar fr tr : Row) (o : Option Bool) (j m : Nat)
     (u v : Word) (b : Bool) (L R : List Symbol) (hu : u.length=j)
     (lo hi : Nat) (hlo : lo≤L.length) (hhi : L.length+(j+1+m)+(j+1)+2≤hi) :
@@ -170,6 +188,9 @@ private theorem range (ar fr tr : Row) (o : Option Bool) (i : Nat) (hi : i<12) :
     omega
   · simp [gap,List.append_assoc]
 
+/-- Final confined restoration pass once all markers are reset (`j = 0`): scans
+left across `ones m` back to the caller anchor blank and enters `exit o` in
+`m + 3` steps. -/
  theorem finish (ar fr tr : Row) (o : Option Bool) (m : Nat)
     (v : Word) (L R : List Symbol) (lo hi : Nat)
     (hlo : lo≤L.length) (hhi : L.length+m+2≤hi) :
@@ -210,8 +231,9 @@ private theorem range (ar fr tr : Row) (o : Option Bool) (i : Nat) (hi : i<12) :
   · omega
   · simp [tapeData,exit_eq,r,ones,List.append_assoc]
 
-/-- Every restoration phase stays between the caller anchor and its initial
-moving gap. No move extends either edge of the finite tape representation. -/
+/-- Inductive confined restoration over `u`: unshifts all `u.length` bits,
+restores `tapeData (u.length + m) (u ++ v) L R`, and arrives at `exit o` inside
+`[lo, hi]` with constant span. -/
 theorem restores_word (ar fr tr : Row) (o : Option Bool) (u : Word)
     (m : Nat) (v : Word) (L R : List Symbol) (lo hi : Nat)
     (hlo : lo≤L.length) (hhi : L.length+(u.length+m)+u.length+2≤hi) :
@@ -231,6 +253,8 @@ theorem restores_word (ar fr tr : Row) (o : Option Bool) (u : Word)
       ring
     · simp [List.append_assoc,Nat.add_comm,Nat.add_left_comm]
 
+/-- Specialization of `restores_word` to the tight interval
+`[L.length, L.length + (j + m) + j + 2]` when `u.length = j`. -/
  theorem restores (ar fr tr : Row) (o : Option Bool) (j m : Nat)
     (u v : Word) (L R : List Symbol) (hu : u.length=j) :
     Confined (programWithExits ar fr tr) L.length (L.length+(j+m)+j+2)

@@ -2,8 +2,28 @@ import PNP.ArithmeticFiniteCollection
 import PNP.ArithmeticRawProgramDiagonal
 import PNP.ArithmeticRectangularResidual
 
-/-! PA collects first-successful-channel support into two internal vectors.
-The resulting support need not be effectively selectable from the parameter. -/
+/-!
+# PA Support Representation for the Raw-Program Diagonal Family (`PNP.ArithmeticRectangularSupport`)
+
+This module uses PA finite collection and paired finite choice
+(`ArithmeticFiniteCollection`) to represent `ArithmeticRawProgramDiagonal.Family p`
+as a rectangular table `VectorLanguage ⟪p, H⟫ ⟪a, n⟫` inside any model of PA:
+
+1. `successful_channel_bound` / `pa_successful_channel_bound` apply
+   `finite_collection` to find a single height bound `H ≥ p` covering at least
+   one fast stage `n ≤ H` for every channel `e < p` that ever halts fast; hence
+   every channel's *least* fast stage also satisfies `n ≤ H` (`first_le_bound`).
+2. `entry_exists` and `finite_choice_two` select an HFS activity bit vector `a`
+   and an HFS length vector `n` of length `p` recording, for each active channel
+   `i < p`, its unique least fast stage `n_i ≤ H` (and `(0, 0)` for inactive
+   channels).
+3. `support_exists` and `pa_support_representation` prove in PA that
+   `TableData ⟪p, H⟫ ⟪a, n⟫` holds and `Family p x ↔ VectorLanguage ⟪p, H⟫ ⟪a, n⟫ x`
+   for all raw input codes `x`.
+
+**Scope boundary:** This is a classical PA existence theorem; the support
+vectors `(a, n)` and height `H` need not be effectively computable from `p`.
+-/
 namespace PNP.ArithmeticRectangularSupport
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open scoped FFL.FirstOrder.Arithmetic FFL.FirstOrder.Bounding
@@ -12,16 +32,22 @@ open PNP.ArithmeticFiniteCollection PNP.ArithmeticRawProgramDiagonal
 open PNP.ArithmeticRectangularRows PNP.ArithmeticRectangularResidual
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* Peano]
 
+/-- Formula asserting that stage `n ≥ p` is a fast halting stage (`Fast e n`)
+for channel `e`. -/
 def stageDef : ArithmeticSemisentence 3 := “p e n. p≤n ∧ !fastDef e n”
+
+/-- Semantic evaluation of `stageDef` in any model of PA. -/
 @[simp] theorem stageDef_eval (p e n : V) :
     stageDef.Evalb ![p,e,n] ↔ p≤n ∧ Fast e n := by
   simp [stageDef,Semiformula.eval_substs,Matrix.fun_eq_vec_two]
 
-/-- A single internal bound covers a successful test in every inhabited channel. -/
+/-- Model-level collection bound: for every `p`, there exists `H ≥ p` such that
+every channel `e < p` with any fast stage `≥ p` has a fast stage `n ≤ H`. -/
 theorem successful_channel_bound (p : V) : ∃ H, p≤H ∧
     ∀ e<p, (∃ n, p≤n ∧ Fast e n) → ∃ n≤H, p≤n ∧ Fast e n := by
   simpa [Bounds] using (finite_collection stageDef p p)
 
+/-- Syntactic PA theorem for `successful_channel_bound`. -/
 theorem pa_successful_channel_bound : Peano ⊢
     (“∀ p, ∃ H, p≤H ∧ ∀ e<p, (∃ n, p≤n ∧ !fastDef e n) →
       ∃ n≤H, p≤n ∧ !fastDef e n” : ArithmeticSentence) := by
@@ -30,6 +56,8 @@ theorem pa_successful_channel_bound : Peano ⊢
   simpa [models_iff,Semiformula.eval_substs,Matrix.fun_eq_vec_two] using
     (successful_channel_bound (V := M))
 
+/-- Any bound `H` witnessing at least one fast stage per inhabited channel
+automatically bounds the *least* fast stage `First p e n` (`n ≤ H`). -/
 theorem first_le_bound {p H : V}
     (hH : ∀ e<p, (∃ n, p≤n ∧ Fast e n) → ∃ n≤H, p≤n ∧ Fast e n)
     {e n : V} (he : e<p) (hn : First p e n) : n≤H := by
@@ -39,32 +67,45 @@ theorem first_le_bound {p H : V}
     exact hn.2.2 m hmp (lt_of_not_ge h) hmF
   exact le_trans hnm hmH
 
+/-- Channel `e` is active at cutoff `p` iff it has a least fast stage `n ≥ p`
+at which `evaluate e (testWord e n) (2^n) = 1` (`false`, so the diagonal flips
+it to accept). -/
 def Active (p e : V) : Prop := ∃ n, First p e n ∧
   evaluate e (testWord e n) (power 2 n)=1
 
+/-- Arithmetic formula defining `Active p e`. -/
 def activeDef : ArithmeticSemisentence 2 :=
   “p e. ∃ n, !firstDef p e n ∧ ∃ x t, !testWordDef x e n ∧
     !powerDef t n 2 ∧ !evaluateDef 1 e x t”
+
+/-- Semantic evaluation of `activeDef` in any model of PA. -/
 @[simp] theorem activeDef_eval (p e : V) : activeDef.Evalb ![p,e] ↔ Active p e := by
   simp [activeDef,Active,Semiformula.eval_substs,Matrix.fun_eq_vec_three,eq_comm]
 
-/-- Entry data is chosen only by finite PA choice, with a default zero entry
-for every inactive channel. -/
+/-- Admissible per-channel table entry `(a, n)` for channel `i` under dimension
+pair `d = ⟪p, H⟫`: `a ∈ {0, 1}` indicates `Active p i`, `n ≤ H`, and when
+`a = 1`, `n` is the unique least fast stage with output `1` (`false`). Inactive
+channels may take `(0, 0)`. -/
 def Entry (d i a n : V) : Prop := a<2 ∧ n≤height d ∧
   (a=1 ↔ Active (channels d) i) ∧
   (a=1 → First (channels d) i n ∧ evaluate i (testWord i n) (power 2 n)=1)
 
+/-- Arithmetic formula defining `Entry d i a n`. -/
 def entryDef : ArithmeticSemisentence 4 :=
   “d i a n. ∃ p H, !channelsDef p d ∧ !heightDef H d ∧ a<2 ∧ n≤H ∧
     (a=1 ↔ !activeDef p i) ∧
     (a=1 → !firstDef p i n ∧ ∃ x t, !testWordDef x i n ∧
       !powerDef t n 2 ∧ !evaluateDef 1 i x t)”
+
+/-- Semantic evaluation of `entryDef` in any model of PA. -/
 @[simp] theorem entryDef_eval (d i a n : V) :
     entryDef.Evalb ![d,i,a,n] ↔ Entry d i a n := by
   simp [entryDef,Entry,Semiformula.eval_substs,Matrix.fun_eq_vec_two,
     Matrix.fun_eq_vec_three,eq_comm]
 
-/-- Each bounded channel has admissible data, whether or not it ever succeeds. -/
+/-- Given a channel bound `H`, every channel `i < p` admits a valid entry pair
+`(a, n)` (active channels use their least fast stage `≤ H`; inactive channels
+default to `(0, 0)`). -/
 theorem entry_exists {p H : V}
     (hH : ∀ e<p, (∃ n, p≤n ∧ Fast e n) → ∃ n≤H, p≤n ∧ Fast e n)
     {i : V} (hi : i<p) : ∃ a n, Entry ⟪p,H⟫ i a n := by
@@ -83,19 +124,25 @@ theorem entry_exists {p H : V}
     · simp [channels,h]
     · simp
 
+/-- Support predicate stating that `(d, v)` is valid `TableData` whose
+rectangular `VectorLanguage d v` agrees with `Family (channels d)` on every raw
+input `x`. -/
 def Support (d v : V) : Prop := TableData d v ∧
   ∀ x, Family (channels d) x ↔ VectorLanguage d v x
 
+/-- Arithmetic formula defining `Support d v`. -/
 def supportDef : ArithmeticSemisentence 2 :=
   “d v. !tableDataDef d v ∧ ∃ p, !channelsDef p d ∧
     ∀ x, (!familyDef p x ↔ !vectorLanguage d v x)”
+
+/-- Semantic evaluation of `supportDef` in any model of PA. -/
 @[simp] theorem supportDef_eval (d v : V) :
     supportDef.Evalb ![d,v] ↔ Support d v := by
   simp [supportDef,Support,Semiformula.eval_substs,Matrix.fun_eq_vec_two,
     Matrix.fun_eq_vec_three]
 
-/-- The internal activity and length vectors represent the entire raw-program
-family, uniformly on all raw input codes. -/
+/-- Model-level support existence in PA: for every cutoff `p`, there exist
+`H ≥ p` and packed support vectors `v = ⟪a, n⟫` satisfying `Support ⟪p, H⟫ v`. -/
 theorem support_exists (p : V) : ∃ H v, p≤H ∧ Support ⟪p,H⟫ v := by
   obtain ⟨H,hp,hH⟩ := successful_channel_bound p
   obtain ⟨a,n,ha,hla,hn,hln,hentries⟩ := finite_choice_two entryDef ⟪p,H⟫ p
@@ -128,8 +175,9 @@ theorem support_exists (p : V) : ∃ H v, p≤H ∧ Support ⟪p,H⟫ v := by
       have hd := (entries e he).2.2.2 hea
       exact ⟨e,he,znth n e,by simpa [channels] using hd.1,hx,hd.2⟩
 
-/-- The concrete support representation required by the variable-length
-compiler is a PA theorem, with no externally chosen support function. -/
+/-- Syntactic PA theorem asserting that every cutoff `p` has a rectangular
+support representation `(H, d = ⟪p, H⟫, v)` with `p ≤ H`, with no externally
+chosen support function. -/
 theorem pa_support_representation : Peano ⊢
     (“∀ p, ∃ H d v, p≤H ∧ !pairDef d p H ∧ !supportDef d v” : ArithmeticSentence) := by
   apply complete.{0} Peano _

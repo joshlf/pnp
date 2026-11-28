@@ -2,34 +2,32 @@ import PNP.PigeonholeTreeResolution
 import PNP.CoNPQuestionsAndKPT
 
 /-!
-# General DAG Resolution Width-to-Size (`H9a`), Tseitin Expander Lower Bounds (`H9b`),
-# & Bounded-Depth Frege / `KPT` Barrier (`H9c`)
+# General DAG Resolution Width-to-Size, Tseitin Expander Lower Bounds, & Parity-Extended Resolution Separation
 
-Formalizes Phase-2 Possibility Tree Node `H9` (`PNP.DAGResolutionWidthSize`), advancing
-Chokepoint 3 beyond `H8`'s Tree-Like Resolution / DPLL lower bounds (`100%` `Classical.choice`-free,
-strictly within `[propext, Quot.sound]`):
+Formalizes general DAG Resolution lower bounds and the parity-extended resolution separation
+strictly within `[propext, Quot.sound]` (`100%` `Classical.choice`-free):
 
-1. **`H9a` (General DAG Resolution & Ben-Sasson–Wigderson 2001 Width-to-Size):**
+1. **General DAG Resolution & Ben-Sasson–Wigderson (2001) Width-to-Size:**
    - `DAGResStep`, `DAGResProof cnf` (allowing arbitrary clause reuse), `clauseWidth`,
      `dagResWidth`, `dagResSize`, `dagRes_sound`, `dagRes_sound_unSatWord`, and
      `treeRes_embeds_in_dagRes`.
    - Tree-like BSW (`bsw_tree_width_to_size`: `2 ^ (w - w₀) ≤ t.tree.leaves` and `w - w₀ ≤ log₂ S`)
-     and General DAG BSW (`bsw_dag_width_to_size`: `2 ^ ((w - w₀) ^ 2 / (8 * n)) ≤ π.size`)
+     and general DAG BSW (`bsw_dag_width_to_size`: `2 ^ ((w - w₀) ^ 2 / (8 * n)) ≤ π.size`)
      proved via pure integer restriction-width induction over the `2 * n` literals.
 
-2. **`H9b` (Tseitin Formulas, Expansion-to-Width, & Constructive `2^Ω(√N)` DAG Lower Bound):**
+2. **Tseitin Formulas, Expansion-to-Width, & Constructive `2^Ω(√N)` DAG Lower Bound:**
    - `tseitinCNF G charge`, `tseitinCNF_unsat` (via cut-parity double counting), and
      `tseitin_width_ge_expansion` (via constructive subadditive charge measure `mu`).
    - Instantiated on explicit 4D grids `grid4Graph m` (`N = m^4` vertices, max degree `≤ 8`,
-     elementary canonical-path edge expansion `e ≥ m^3 / 16 = Ω(N^{3/4})`), yielding
+     elementary canonical-path edge expansion `e ≥ m^3 / 9 = Ω(N^{3/4})`), yielding
      `gridTseitin_unsat`, `gridTseitin_dag_width_lower_bound`,
      `gridTseitin_dag_resolution_lower_bound` (`2 ^ Ω(√N)`), `checkDAGResProof` (`Primrec₂`),
      and `cookReckhow_dagRes_lower_bound` wired directly to `OptimalProofSystems`.
 
-3. **`H9c = BARRIER` (Tseitin Parity Shortcut & `Frege` / `KPT` `D3` Chokepoint `H10`):**
+3. **Tseitin Parity Shortcut (`Res(⊕)` Separation) & `KPT` Unbounded-Alternation Frontier:**
    - `ParityExtendedResProof` adding linear `𝔽₂` parity sums refutes `tseitinCNF G charge`
-     in `≤ 2 * G.numV + 1` steps (`tseitin_parity_refutation_linear`), separating Resolution
-     (`2^Ω(√N)`) from Parity-Extended / `Frege` (`O(N)`) and isolating `Node H10`.
+     in `≤ 2 * G.numV + 1` steps (`tseitin_parity_refutation_linear`), exponentially separating
+     general DAG Resolution (`2^Ω(√N)`) from Parity-Extended Resolution / `Frege` (`O(N)`).
 -/
 
 set_option maxHeartbeats 1600000
@@ -115,6 +113,7 @@ private theorem memBool_eq_false {α : Type} [DecidableEq α] {x : α} {xs : Lis
         (fun h => by cases h)
         (fun h => False.elim (h (memBool_eq_true.mp hm)))
 
+/-- Remove the first occurrence of `x` from a list using `DecidableEq`. -/
 def removeFirst {α : Type} [DecidableEq α] (x : α) : List α → List α
   | [] => []
   | y :: ys => if y = x then ys else y :: removeFirst x ys
@@ -206,6 +205,7 @@ def dedupLits {α : Type} [DecidableEq α] : List α → List α
   | [] => []
   | x :: xs => if memBool x xs = true then dedupLits xs else x :: dedupLits xs
 
+/-- Membership invariance of `dedupLits`: `x ∈ dedupLits l ↔ x ∈ l`. -/
 theorem mem_dedupLits {α : Type} [DecidableEq α] {x : α} :
     ∀ {l : List α}, x ∈ dedupLits l ↔ x ∈ l
   | [] => Iff.rfl
@@ -217,6 +217,7 @@ theorem mem_dedupLits {α : Type} [DecidableEq α] {x : α} :
         exact ⟨fun hx => Or.inr hx, fun hx => hx.elim (fun he => he ▸ ha) id⟩
       · simp only [List.mem_cons, mem_dedupLits]
 
+/-- `dedupLits l` has no duplicate elements. -/
 theorem nodup_dedupLits {α : Type} [DecidableEq α] :
     ∀ (l : List α), (dedupLits l).Nodup
   | [] => List.nodup_nil
@@ -226,6 +227,7 @@ theorem nodup_dedupLits {α : Type} [DecidableEq α] :
       · exact nodup_dedupLits xs
       · exact List.nodup_cons.mpr ⟨fun ha => h (memBool_eq_true.mpr (mem_dedupLits.mp ha)), nodup_dedupLits xs⟩
 
+/-- Deduplicating a list never increases its length. -/
 theorem length_dedupLits_le {α : Type} [DecidableEq α] :
     ∀ (l : List α), (dedupLits l).length ≤ l.length
   | [] => Nat.le_refl 0
@@ -239,19 +241,24 @@ theorem length_dedupLits_le {α : Type} [DecidableEq α] :
 def clauseWidth {n : Nat} (c : Clause n) : Nat :=
   (dedupLits c).length
 
+/-- The empty clause has width `0`. -/
 @[simp] theorem clauseWidth_nil {n : Nat} : clauseWidth ([] : Clause n) = 0 := rfl
 
+/-- A singleton clause has width `1`. -/
 theorem clauseWidth_singleton {n : Nat} (l : Lit n) : clauseWidth [l] = 1 := rfl
 
+/-- Clause width is monotone under literal-set inclusion. -/
 theorem clauseWidth_subset_le {n : Nat} {c₁ c₂ : Clause n}
     (h : ∀ l ∈ c₁, l ∈ c₂) : clauseWidth c₁ ≤ clauseWidth c₂ :=
   nodup_length_le_of_subset (dedupLits c₁) (dedupLits c₂) (nodup_dedupLits c₁)
     fun x hx => mem_dedupLits.mpr (h x (mem_dedupLits.mp hx))
 
+/-- Filtering literals from a clause never increases `clauseWidth`. -/
 theorem clauseWidth_filter_le {n : Nat} (c : Clause n) (p : Lit n → Bool) :
     clauseWidth (c.filter p) ≤ clauseWidth c :=
   clauseWidth_subset_le fun _ hl => (List.mem_filter.mp hl).1
 
+/-- Filtering out a literal `l ∈ c` strictly decreases `clauseWidth` by at least `1`. -/
 theorem clauseWidth_filter_lt_of_mem {n : Nat} {c : Clause n} {p : Lit n → Bool} {l : Lit n}
     (hl : l ∈ c) (hpf : p l = false) :
     clauseWidth (c.filter p) + 1 ≤ clauseWidth c := by
@@ -268,6 +275,7 @@ theorem clauseWidth_filter_lt_of_mem {n : Nat} {c : Clause n} {p : Lit n → Boo
   dsimp only [clauseWidth]
   omega
 
+/-- Subadditivity of clause width under concatenation `c₁ ++ c₂`. -/
 theorem clauseWidth_append_le {n : Nat} (c₁ c₂ : Clause n) :
     clauseWidth (c₁ ++ c₂) ≤ clauseWidth c₁ + clauseWidth c₂ := by
   have hsub : ∀ l ∈ dedupLits (c₁ ++ c₂), l ∈ dedupLits c₁ ++ dedupLits c₂ := fun l hl => by
@@ -279,6 +287,7 @@ theorem clauseWidth_append_le {n : Nat} (c₁ c₂ : Clause n) :
   simp only [clauseWidth, List.length_append] at hle ⊢
   exact hle
 
+/-- Any clause over `n` Boolean variables has width at most `2 * n`. -/
 theorem clauseWidth_le_two_mul {n : Nat} (c : Clause n) : clauseWidth c ≤ 2 * n := by
   let all : List (Lit n) := (List.finRange n).flatMap fun v => [⟨v, true⟩, ⟨v, false⟩]
   have hsub : ∀ l ∈ dedupLits c, l ∈ all := fun l _ => by
@@ -304,6 +313,7 @@ theorem clauseWidth_le_two_mul {n : Nat} (c : Clause n) : clauseWidth c ≤ 2 * 
 def cnfWidth {n : Nat} (cnf : CNF n) : Nat :=
   cnf.foldl (fun m c => max m (clauseWidth c)) 0
 
+/-- Every clause in `cnf` has width at most `cnfWidth cnf`. -/
 theorem clauseWidth_le_cnfWidth {n : Nat} {cnf : CNF n} {c : Clause n} (hc : c ∈ cnf) :
     clauseWidth c ≤ cnfWidth cnf := by
   suffices h : ∀ (cs : CNF n) (init : Nat),
@@ -321,6 +331,7 @@ theorem clauseWidth_le_cnfWidth {n : Nat} {cnf : CNF n} {c : Clause n} (hc : c �
       · exact Nat.le_trans (Nat.le_max_right _ _) ih2
       · exact ih1 x hmem
 
+/-- If every clause of `cnf` has width `≤ w`, then `cnfWidth cnf ≤ w`. -/
 theorem cnfWidth_le_of_all {n : Nat} {cnf : CNF n} {w : Nat}
     (h : ∀ c ∈ cnf, clauseWidth c ≤ w) : cnfWidth cnf ≤ w := by
   suffices hgen : ∀ (cs : CNF n) (init : Nat), init ≤ w → (∀ c ∈ cs, clauseWidth c ≤ w) →
@@ -342,6 +353,7 @@ inductive DAGResStep (n : Nat) where
   | resolve (v : Fin n) (iL iR : Nat) (c : Clause n)
   deriving DecidableEq, Repr
 
+/-- Extract the clause derived by a single `DAGResStep`. -/
 def DAGResStep.clause {n : Nat} : DAGResStep n → Clause n
   | .axiomClause c => c
   | .weaken _ c => c
@@ -374,15 +386,19 @@ structure DAGResProof {n : Nat} (cnf : CNF n) where
   nonempty : steps ≠ []
   last_nil : (steps.getLast nonempty).clause = []
 
+/-- Proof size (`π.steps.length`) of a `DAGResProof`. -/
 def DAGResProof.size {n : Nat} {cnf : CNF n} (π : DAGResProof cnf) : Nat :=
   π.steps.length
 
+/-- Maximum `clauseWidth` attained across a list of `DAGResStep`s. -/
 def dagStepsWidth {n : Nat} (steps : List (DAGResStep n)) : Nat :=
   steps.foldl (fun m s => max m (clauseWidth s.clause)) 0
 
+/-- Proof width (`dagStepsWidth π.steps`) of a `DAGResProof`. -/
 def DAGResProof.width {n : Nat} {cnf : CNF n} (π : DAGResProof cnf) : Nat :=
   dagStepsWidth π.steps
 
+/-- Every step's clause width is bounded by `dagStepsWidth steps`. -/
 theorem clauseWidth_le_dagStepsWidth {n : Nat} {steps : List (DAGResStep n)} {s : DAGResStep n}
     (hs : s ∈ steps) : clauseWidth s.clause ≤ dagStepsWidth steps := by
   suffices h : ∀ (ss : List (DAGResStep n)) (init : Nat),
@@ -400,6 +416,7 @@ theorem clauseWidth_le_dagStepsWidth {n : Nat} {steps : List (DAGResStep n)} {s 
       · exact Nat.le_trans (Nat.le_max_right _ _) ih2
       · exact ih1 x hmem
 
+/-- If every step in `steps` has clause width `≤ w`, then `dagStepsWidth steps ≤ w`. -/
 theorem dagStepsWidth_le_of_all {n : Nat} {steps : List (DAGResStep n)} {w : Nat}
     (h : ∀ s ∈ steps, clauseWidth s.clause ≤ w) : dagStepsWidth steps ≤ w := by
   suffices hgen : ∀ (ss : List (DAGResStep n)) (init : Nat), init ≤ w →
@@ -415,10 +432,12 @@ theorem dagStepsWidth_le_of_all {n : Nat} {steps : List (DAGResStep n)} {w : Nat
       · exact Nat.max_le.mpr ⟨hi, hss d List.mem_cons_self⟩
       · exact fun s hs => hss s (List.mem_cons_of_mem _ hs)
 
+/-- Every `DAGResProof` over `n` variables has width at most `2 * n`. -/
 theorem DAGResProof.width_le_two_mul {n : Nat} {cnf : CNF n} (π : DAGResProof cnf) :
     π.width ≤ 2 * n :=
   dagStepsWidth_le_of_all fun s _ => clauseWidth_le_two_mul s.clause
 
+/-- Every `DAGResProof` has at least `1` step. -/
 theorem DAGResProof.one_le_size {n : Nat} {cnf : CNF n} (π : DAGResProof cnf) :
     1 ≤ π.size :=
   List.length_pos_of_ne_nil π.nonempty
@@ -464,6 +483,7 @@ private theorem dagStep_sound_eval {n : Nat} {cnf : CNF n} {prev : List (Clause 
               · simp only [heq, Lit.eval, hav] at hev; cases hev
               · exact (Clause.eval_eq_true_iff c a).mpr ⟨lt, hinc, hev⟩
 
+/-- Inductive soundness of `dagStepsValid`: every derived clause is satisfied by any model of `cnf`. -/
 theorem dagStepsValid_sound_eval {n : Nat} {cnf : CNF n} {steps : List (DAGResStep n)}
     (a : Assignment n) (ha : CNF.eval cnf a = true) :
     ∀ {prev : List (Clause n)}, (∀ c ∈ prev, Clause.eval c a = true) →
@@ -482,7 +502,7 @@ theorem dagStepsValid_sound_eval {n : Nat} {cnf : CNF n} {steps : List (DAGResSt
         · exact hprev c h
         · obtain rfl := List.mem_singleton.mp h; exact hs
 
-/-- **Soundness of General DAG Resolution (`H9a`):**
+/-- **Soundness of General DAG Resolution:**
 Any valid `DAGResProof cnf` deriving `[]` proves `CNF.Unsatisfiable cnf` (`[propext, Quot.sound]`). -/
 theorem dagRes_sound {n : Nat} {cnf : CNF n} (π : DAGResProof cnf) :
     CNF.Unsatisfiable cnf := by
@@ -503,11 +523,13 @@ theorem dagRes_sound_unSatWord {n : Nat} {cnf : CNF n} (π : DAGResProof cnf) :
 
 /-! ### Embedding `TreeResProof` into `DAGResProof` -/
 
+/-- Shift all premise indices inside a `DAGResStep` upward by `off`. -/
 def shiftDAGStep {n : Nat} (off : Nat) : DAGResStep n → DAGResStep n
   | .axiomClause c => .axiomClause c
   | .weaken idx c => .weaken (off + idx) c
   | .resolve v iL iR c => .resolve v (off + iL) (off + iR) c
 
+/-- Shifting step indices preserves the derived clause. -/
 @[simp] theorem shiftDAGStep_clause {n : Nat} (off : Nat) (s : DAGResStep n) :
     (shiftDAGStep off s).clause = s.clause := by
   cases s <;> rfl
@@ -589,6 +611,7 @@ def treeResToDAGSteps {n : Nat} : TreeResTree n → List (DAGResStep n)
       let sr := treeResToDAGSteps r
       sl ++ sr.map (shiftDAGStep sl.length) ++ [.resolve v (sl.length - 1) (sl.length + sr.length - 1) c]
 
+/-- Number of DAG steps emitted by `treeResToDAGSteps t` equals `t.size`. -/
 theorem treeResToDAGSteps_length {n : Nat} (t : TreeResTree n) :
     (treeResToDAGSteps t).length = t.size := by
   induction t with
@@ -598,6 +621,7 @@ theorem treeResToDAGSteps_length {n : Nat} (t : TreeResTree n) :
         List.length_nil, TreeResTree.size, ihL, ihR]
       omega
 
+/-- `treeResToDAGSteps t` is always nonempty. -/
 theorem treeResToDAGSteps_ne_nil {n : Nat} (t : TreeResTree n) :
     treeResToDAGSteps t ≠ [] := by
   intro h
@@ -607,6 +631,7 @@ theorem treeResToDAGSteps_ne_nil {n : Nat} (t : TreeResTree n) :
   | leaf _ => cases hl
   | resolve _ _ _ _ => simp only [TreeResTree.size, List.length_nil] at hl; clear * - hl; omega
 
+/-- The final step of `treeResToDAGSteps t` derives `t.rootClause`. -/
 theorem treeResToDAGSteps_getLast {n : Nat} (t : TreeResTree n) :
     ((treeResToDAGSteps t).getLast (treeResToDAGSteps_ne_nil t)).clause = t.rootClause := by
   cases t with
@@ -615,6 +640,7 @@ theorem treeResToDAGSteps_getLast {n : Nat} (t : TreeResTree n) :
       simp only [treeResToDAGSteps, List.getLast_append_of_ne_nil _ (List.cons_ne_nil _ _),
         List.getLast_singleton, DAGResStep.clause, TreeResTree.rootClause]
 
+/-- Linearizing `TreeResTree` via `treeResToDAGSteps` preserves width exactly (`treeResWidth t`). -/
 theorem treeResToDAGSteps_width {n : Nat} (t : TreeResTree n) :
     dagStepsWidth (treeResToDAGSteps t) = treeResWidth t := by
   apply Nat.le_antisymm
@@ -715,7 +741,7 @@ private theorem treeResToDAGSteps_valid {n : Nat} {cnf : CNF n} (t : TreeResTree
         Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Bool.or_eq_true]
       exact ⟨⟨⟨hltL, hltR⟩, hsubL⟩, hsubR⟩
 
-/-- **Embedding `TreeResProof` into `DAGResProof` (`H9a`):**
+/-- **Embedding `TreeResProof` into `DAGResProof`:**
 Every `TreeResProof cnf` linearizes into a `DAGResProof cnf` of exact size `t.tree.size`
 and exact width `treeResWidth t.tree`. -/
 def treeResToDAGRes {n : Nat} {cnf : CNF n} (t : TreeResProof cnf) : DAGResProof cnf where
@@ -724,21 +750,26 @@ def treeResToDAGRes {n : Nat} {cnf : CNF n} (t : TreeResProof cnf) : DAGResProof
   nonempty := treeResToDAGSteps_ne_nil t.tree
   last_nil := by rw [treeResToDAGSteps_getLast, t.root_nil]
 
+/-- Existence form of `TreeResProof` embedding into `DAGResProof` preserving size bound and width. -/
 theorem treeRes_embeds_in_dagRes {n : Nat} {cnf : CNF n} (t : TreeResProof cnf) :
     ∃ π : DAGResProof cnf, π.size ≤ t.tree.size ∧ π.width = treeResWidth t.tree :=
   ⟨treeResToDAGRes t, Nat.le_of_eq (treeResToDAGSteps_length t.tree),
     treeResToDAGSteps_width t.tree⟩
 
-/-! ## Section 2: Ben-Sasson–Wigderson (`2001`) Width-to-Size Theorems (`H9a`) -/
+/-! ## Section 2: Ben-Sasson–Wigderson (`2001`) Width-to-Size Theorems -/
 
+/-- Complement literal `⟨l.var, !l.sign⟩`. -/
 def negLit {n : Nat} (l : Lit n) : Lit n :=
   ⟨l.var, !l.sign⟩
 
+/-- Involution identity `negLit (negLit l) = l`. -/
 @[simp] theorem negLit_negLit {n : Nat} (l : Lit n) : negLit (negLit l) = l := by
   rcases l with ⟨v, (_ | _)⟩ <;> rfl
 
+/-- `negLit` preserves the underlying variable index. -/
 @[simp] theorem negLit_var {n : Nat} (l : Lit n) : (negLit l).var = l.var := rfl
 
+/-- No literal equals its own negation (`negLit l ≠ l`). -/
 theorem negLit_ne_self {n : Nat} (l : Lit n) : negLit l ≠ l := by
   intro h
   rcases l with ⟨v, (_ | _)⟩ <;> cases h
@@ -749,6 +780,7 @@ def restrictedCNF {n : Nat} (cnf : CNF n) (l : Lit n) : CNF n :=
   (cnf.filter (fun c => decide (l ∉ c))).map
     (fun c => c.filter (fun x => decide (x ≠ negLit l)))
 
+/-- Membership characterization for `restrictedCNF cnf l`. -/
 theorem mem_restrictedCNF_iff {n : Nat} {cnf : CNF n} {l : Lit n} {c' : Clause n} :
     c' ∈ restrictedCNF cnf l ↔
       ∃ c ∈ cnf, l ∉ c ∧ c' = c.filter (fun x => decide (x ≠ negLit l)) := by
@@ -757,21 +789,26 @@ theorem mem_restrictedCNF_iff {n : Nat} {cnf : CNF n} {l : Lit n} {c' : Clause n
   · rintro ⟨c, ⟨hc, hnl⟩, rfl⟩; exact ⟨c, hc, hnl, rfl⟩
   · rintro ⟨c, hc, hnl, rfl⟩; exact ⟨c, ⟨hc, hnl⟩, rfl⟩
 
+/-- Restricting a CNF never increases `cnfWidth`. -/
 theorem restrictedCNF_width_le {n : Nat} (cnf : CNF n) (l : Lit n) :
     cnfWidth (restrictedCNF cnf l) ≤ cnfWidth cnf := by
   refine cnfWidth_le_of_all fun c' hc' => ?_
   obtain ⟨c, hc, _, rfl⟩ := mem_restrictedCNF_iff.mp hc'
   exact Nat.le_trans (clauseWidth_filter_le c _) (clauseWidth_le_cnfWidth hc)
 
+/-- Predicate asserting every literal of clause `c` uses a variable in `S`. -/
 def VarsIn {n : Nat} (S : List (Fin n)) (c : Clause n) : Prop :=
   ∀ lt ∈ c, lt.var ∈ S
 
+/-- Predicate asserting every clause of `cnf` uses only variables in `S`. -/
 def CNFVarsIn {n : Nat} (S : List (Fin n)) (cnf : CNF n) : Prop :=
   ∀ c ∈ cnf, VarsIn S c
 
+/-- Predicate asserting every derived clause in `steps` uses only variables in `S`. -/
 def StepsVarsIn {n : Nat} (S : List (Fin n)) (steps : List (DAGResStep n)) : Prop :=
   ∀ s ∈ steps, VarsIn S s.clause
 
+/-- Restricting `cnf` by `l` eliminates `l.var` from `CNFVarsIn`. -/
 theorem restrictedCNF_varsIn {n : Nat} {S : List (Fin n)} {cnf : CNF n} (l : Lit n)
     (hS : CNFVarsIn S cnf) :
     CNFVarsIn (S.filter (fun v => decide (v ≠ l.var))) (restrictedCNF cnf l) := by
@@ -791,6 +828,7 @@ theorem restrictedCNF_varsIn {n : Nat} {S : List (Fin n)} {cnf : CNF n} (l : Lit
     · exact hne_l rfl
   exact List.mem_filter.mpr ⟨hS c hc x hx_c, decide_eq_true hvar⟩
 
+/-- Filtering `negLit l` from a clause `c` with `l ∉ c` eliminates `l.var` from `VarsIn`. -/
 theorem varsIn_filter_erase {n : Nat} {S : List (Fin n)} {c : Clause n} {l : Lit n}
     (hS : VarsIn S c) (hnl : l ∉ c) :
     VarsIn (S.filter (fun v => decide (v ≠ l.var))) (c.filter (fun x => decide (x ≠ negLit l))) := by
@@ -809,6 +847,7 @@ theorem varsIn_filter_erase {n : Nat} {S : List (Fin n)} {c : Clause n} {l : Lit
     · exact hne_l rfl
   exact List.mem_filter.mpr ⟨hS x hx_c, decide_eq_true hvar⟩
 
+/-- Filtering an element `a ∈ S` out of `S` strictly reduces list length by at least `1`. -/
 theorem length_filter_ne_lt {α : Type} [DecidableEq α] (S : List α) {a : α} (ha : a ∈ S) :
     (S.filter (fun v => decide (v ≠ a))).length + 1 ≤ S.length := by
   induction S with
@@ -829,6 +868,7 @@ def findOrigin {n : Nat} (cnf : CNF n) (l : Lit n) (c' : Clause n) : Clause n :=
   | some c => c
   | none => c'
 
+/-- Specification of `findOrigin`: locates a clause in `cnf` not containing `l` whose restriction equals `c'`. -/
 theorem findOrigin_spec {n : Nat} {cnf : CNF n} {l : Lit n} {c' : Clause n}
     (hc' : c' ∈ restrictedCNF cnf l) :
     findOrigin cnf l c' ∈ cnf ∧ l ∉ findOrigin cnf l c' ∧
@@ -850,6 +890,7 @@ theorem findOrigin_spec {n : Nat} {cnf : CNF n} {l : Lit n} {c' : Clause n}
 
 /-! ### Restricting a General `DAGResProof` -/
 
+/-- Transform a single `DAGResStep` under literal restriction `l = true` using the index map `mapped`. -/
 def restrictStepEmit {n : Nat} (l : Lit n) (origPrev : List (Clause n))
     (mapped : List (Option Nat)) (s : DAGResStep n) : DAGResStep n :=
   let c' := s.clause.filter (fun x => decide (x ≠ negLit l))
@@ -873,6 +914,7 @@ def restrictStepEmit {n : Nat} (l : Lit n) (origPrev : List (Clause n))
       | some (some jL), some none => .weaken jL c'
       | _, _ => .weaken 0 c'
 
+/-- Clause derived by `restrictStepEmit` is `s.clause` with `negLit l` removed. -/
 @[simp] theorem restrictStepEmit_clause {n : Nat} (l : Lit n) (origPrev : List (Clause n))
     (mapped : List (Option Nat)) (s : DAGResStep n) :
     (restrictStepEmit l origPrev mapped s).clause =
@@ -902,6 +944,7 @@ def restrictStepEmit {n : Nat} (l : Lit n) (origPrev : List (Clause n))
                   | none => rfl
                   | some jR => dsimp only; split_ifs <;> rfl
 
+/-- Tail-recursive worker restricting a sequence of `DAGResStep`s under `l = true`. -/
 def restrictStepsAux {n : Nat} (l : Lit n) :
     List (Clause n) → List (Option Nat) → List (DAGResStep n) →
     List (DAGResStep n) → List (DAGResStep n)
@@ -914,6 +957,7 @@ def restrictStepsAux {n : Nat} (l : Lit n) :
         restrictStepsAux l (origPrev ++ [s.clause]) (mapped ++ [some acc.length])
           (acc ++ [newStep]) ss
 
+/-- Restrict an entire list of `DAGResStep`s under `l = true`, dropping satisfied clauses and shortening others. -/
 def restrictSteps {n : Nat} (l : Lit n) (steps : List (DAGResStep n)) : List (DAGResStep n) :=
   restrictStepsAux l [] [] [] steps
 
@@ -938,12 +982,14 @@ private theorem restrictStepsAux_clauses {n : Nat} (l : Lit n) :
           List.filter_cons, decide_eq_true hmem, ↓reduceIte, List.append_assoc, List.cons_append,
           List.nil_append]
 
+/-- Exact list of clauses produced by `restrictSteps l steps`. -/
 theorem restrictSteps_clauses {n : Nat} (l : Lit n) (steps : List (DAGResStep n)) :
     (restrictSteps l steps).map DAGResStep.clause =
       (steps.filter (fun s => decide (l ∉ s.clause))).map
         (fun s => s.clause.filter (fun x => decide (x ≠ negLit l))) :=
   restrictStepsAux_clauses l [] [] [] steps
 
+/-- Restricting a proof never increases its step count. -/
 theorem restrictSteps_length_le {n : Nat} (l : Lit n) (steps : List (DAGResStep n)) :
     (restrictSteps l steps).length ≤ steps.length := by
   have h := congrArg List.length (restrictSteps_clauses l steps)
@@ -951,6 +997,7 @@ theorem restrictSteps_length_le {n : Nat} (l : Lit n) (steps : List (DAGResStep 
   rw [h]
   exact List.length_filter_le _ _
 
+/-- `restrictSteps l` eliminates `l.var` from `StepsVarsIn`. -/
 theorem restrictSteps_varsIn {n : Nat} {S : List (Fin n)} {steps : List (DAGResStep n)}
     (l : Lit n) (hS : StepsVarsIn S steps) :
     StepsVarsIn (S.filter (fun v => decide (v ≠ l.var))) (restrictSteps l steps) := by
@@ -963,6 +1010,7 @@ theorem restrictSteps_varsIn {n : Nat} {S : List (Fin n)} {steps : List (DAGResS
   rw [← heq]
   exact varsIn_filter_erase (hS s₀ hs₀_in) (of_decide_eq_true hnl)
 
+/-- Loop invariant tracking clause correspondence between original and restricted DAG steps. -/
 def RestrictInv {n : Nat} (l : Lit n) (origPrev : List (Clause n))
     (mapped : List (Option Nat)) (acc : List (DAGResStep n)) : Prop :=
   mapped.length = origPrev.length ∧
@@ -1199,6 +1247,7 @@ private theorem restrictStepsAux_valid {n : Nat} {cnf : CNF n} (l : Lit n) :
           dsimp only [List.getElem?_cons_zero, Option.map_some, newStep]
           exact congrArg some (restrictStepEmit_clause l origPrev mapped s)
 
+/-- Restrict a valid `DAGResProof cnf` under `l = true` into a `DAGResProof (restrictedCNF cnf l)`. -/
 def restrictProof {n : Nat} {cnf : CNF n} (l : Lit n) (π : DAGResProof cnf) :
     DAGResProof (restrictedCNF cnf l) where
   steps := restrictSteps l π.steps
@@ -1293,6 +1342,7 @@ def restrictProof {n : Nat} {cnf : CNF n} (l : Lit n) (π : DAGResProof cnf) :
 
 /-! ### Lifting and Stitching Restricted Proofs -/
 
+/-- Tail-recursive worker lifting a restricted proof back over `cnf` with `negLit l` restored. -/
 def liftStepsAux {n : Nat} (cnf : CNF n) (l : Lit n) :
     List (DAGResStep n) → List Nat → List (DAGResStep n) → List (DAGResStep n)
   | [], _, acc => acc
@@ -1312,10 +1362,12 @@ def liftStepsAux {n : Nat} (cnf : CNF n) (l : Lit n) :
           liftStepsAux cnf l ss (mapped ++ [k])
             (acc ++ [.resolve v (mapped[iL]?.getD 0) (mapped[iR]?.getD 0) (c' ++ [negLit l])])
 
+/-- Lift restricted DAG steps over `restrictedCNF cnf l` back to derivations over `cnf`. -/
 def liftSteps {n : Nat} (cnf : CNF n) (l : Lit n) (steps : List (DAGResStep n)) :
     List (DAGResStep n) :=
   liftStepsAux cnf l steps [] []
 
+/-- Loop invariant for `liftStepsAux`: every lifted clause equals the restricted clause optionally extended by `negLit l`. -/
 def LiftInv {n : Nat} (l : Lit n) (origPrev : List (Clause n))
     (mapped : List Nat) (acc : List (DAGResStep n)) : Prop :=
   mapped.length = origPrev.length ∧
@@ -1535,6 +1587,7 @@ theorem liftProof_spec {n : Nat} {cnf : CNF n} (l : Lit n)
 
 /-! ### Stitching Restricted DAG Proofs Together -/
 
+/-- Tail-recursive worker stitching a proof of `restrictedCNF cnf (negLit l)` onto a lifted proof of `[negLit l]`. -/
 def stitchStepsAux {n : Nat} (cnf : CNF n) (l : Lit n) (jNeg : Nat) :
     List (DAGResStep n) → List Nat → List (DAGResStep n) → List (DAGResStep n)
   | [], _, acc => acc
@@ -1558,6 +1611,7 @@ def stitchStepsAux {n : Nat} (cnf : CNF n) (l : Lit n) (jNeg : Nat) :
           stitchStepsAux cnf l jNeg ss (mapped ++ [k])
             (acc ++ [.resolve v (mapped[iL]?.getD 0) (mapped[iR]?.getD 0) c'])
 
+/-- Loop invariant for `stitchStepsAux` tracking clause correspondence while resolving away `l`. -/
 def StitchInv {n : Nat} (origPrev : List (Clause n))
     (mapped : List Nat) (acc : List (DAGResStep n)) : Prop :=
   mapped.length = origPrev.length ∧
@@ -1777,6 +1831,7 @@ private theorem stitchStepsAux_spec {n : Nat} (cnf : CNF n) (l : Lit n) (jNeg : 
                 (fun a ha => Or.inr (by simp only [added, List.mem_singleton] at ha; subst ha; rfl))
                 0 (Nat.zero_lt_succ 0) rfl
 
+/-- Stitching restricted DAG proofs for `l` and `negLit l` yields a `DAGResProof cnf` of width `≤ max (cnfWidth cnf) (max (pf1.width + 1) pf0.width)`. -/
 theorem stitch_restricted_proofs {n : Nat} {cnf : CNF n} (l : Lit n)
     (pf1 : DAGResProof (restrictedCNF cnf l))
     (pf0 : DAGResProof (restrictedCNF cnf (negLit l))) :
@@ -1802,6 +1857,7 @@ theorem stitch_restricted_proofs {n : Nat} {cnf : CNF n} (l : Lit n)
 
 /-! ### Tree-Like Ben-Sasson–Wigderson Width-to-Size (`bsw_tree_width_to_size`) -/
 
+/-- Restrict a `TreeResTree` under literal `l = true`, pruning subtrees satisfied by `l`. -/
 def restrictTree {n : Nat} (l : Lit n) : TreeResTree n → TreeResTree n
   | .leaf c => .leaf (c.filter (fun x => decide (x ≠ negLit l)))
   | .resolve v c tL tR =>
@@ -1885,6 +1941,7 @@ private theorem restrictTree_spec {n : Nat} {cnf : CNF n} (l : Lit n) (t : TreeR
             · exact False.elim (hT hx)
             · exact hc
 
+/-- Lift a `TreeResTree` of `restrictedCNF cnf l` back over `cnf` by adjoining `negLit l` to derived clauses. -/
 def liftTree {n : Nat} (cnf : CNF n) (l : Lit n) : TreeResTree n → TreeResTree n
   | .leaf c' => .leaf (findOrigin cnf l c')
   | .resolve v c tL tR => .resolve v (c ++ [negLit l]) (liftTree cnf l tL) (liftTree cnf l tR)
@@ -1956,6 +2013,7 @@ private theorem liftTree_spec {n : Nat} (cnf : CNF n) (l : Lit n) (t : TreeResTr
               Nat.le_trans (Nat.add_le_add_right (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)) 1)
                 (Nat.le_max_right _ _)⟩)⟩⟩
 
+/-- Plug a `TreeResTree` deriving `[negLit l]` into a `TreeResTree` of `restrictedCNF cnf (negLit l)` to refute `cnf`. -/
 def plugTree {n : Nat} (cnf : CNF n) (l : Lit n) (tNeg : TreeResTree n) :
     TreeResTree n → TreeResTree n
   | .leaf c' =>
@@ -2182,7 +2240,7 @@ private theorem bsw_tree_narrow_aux :
 private theorem lt_two_pow_log2_succ (m : Nat) (hm : 0 < m) : m < 2 ^ (Nat.log2 m + 1) :=
   (Nat.log2_lt (Nat.ne_of_gt hm)).mp (Nat.lt_succ_self _)
 
-/-- **Tree-Like BSW (`2001`) Width-to-Size Theorem (`H9a`):**
+/-- **Tree-Like BSW (`2001`) Width-to-Size Theorem:**
 If every `TreeResProof` of `cnf` has width `≥ w`, then every `t : TreeResProof cnf`
 satisfies `2 ^ (w - cnfWidth cnf) ≤ t.tree.leaves ≤ t.tree.size` and
 `w - cnfWidth cnf ≤ Nat.log2 t.tree.size` (`[propext, Quot.sound]`). -/
@@ -2218,28 +2276,35 @@ theorem bsw_tree_width_to_size {n : Nat} {cnf : CNF n} {w : Nat}
 
 /-! ### Pigeonhole Counting Over `2 * |S|` Literals & General DAG BSW (`bsw_dag_width_to_size`) -/
 
+/-- List of all `2 * S.length` literals (positive and negative) over variable subset `S`. -/
 def allLits {n : Nat} (S : List (Fin n)) : List (Lit n) :=
   S.flatMap fun v => [⟨v, true⟩, ⟨v, false⟩]
 
+/-- Number of literals in `allLits S` equals `2 * S.length`. -/
 theorem allLits_length {n : Nat} (S : List (Fin n)) : (allLits S).length = 2 * S.length := by
   dsimp only [allLits]
   induction S with
   | nil => rfl
   | cons v vs ih => rw [List.flatMap_cons, List.length_append, ih]; dsimp only [List.length]; omega
 
+/-- Filter `steps` to fat steps whose clause width strictly exceeds `d`. -/
 def fatSteps {n : Nat} (steps : List (DAGResStep n)) (d : Nat) : List (DAGResStep n) :=
   steps.filter fun s => decide (d < clauseWidth s.clause)
 
+/-- Count of fat steps (width `> d`) in `steps`. -/
 def fatCount {n : Nat} (steps : List (DAGResStep n)) (d : Nat) : Nat :=
   (fatSteps steps d).length
 
+/-- Number of fat steps (width `> d`) containing literal `l`. -/
 def litHits {n : Nat} (steps : List (DAGResStep n)) (d : Nat) (l : Lit n) : Nat :=
   ((fatSteps steps d).filter fun s => decide (l ∈ s.clause)).length
 
+/-- `fatCount steps d` is bounded above by `steps.length`. -/
 theorem fatCount_le_length {n : Nat} (steps : List (DAGResStep n)) (d : Nat) :
     fatCount steps d ≤ steps.length :=
   List.length_filter_le _ _
 
+/-- Having `fatCount steps d = 0` implies `dagStepsWidth steps ≤ d`. -/
 theorem fatCount_eq_zero_imp_width_le {n : Nat} {steps : List (DAGResStep n)} {d : Nat}
     (hz : fatCount steps d = 0) : dagStepsWidth steps ≤ d := by
   refine dagStepsWidth_le_of_all fun s hs => ?_
@@ -2261,6 +2326,7 @@ private theorem filter_length_add_filter_not {α : Type} (xs : List α) (p : α 
           Bool.false_eq_true, ↓reduceIte, List.length_cons] <;>
         (clear * - ih; omega)
 
+/-- Restricting by `l` kills at least `litHits steps d l` fat clauses (`fatCount (restrictSteps l steps) d + litHits ≤ fatCount`). -/
 theorem fatCount_restrict_le {n : Nat} (steps : List (DAGResStep n)) (d : Nat) (l : Lit n) :
     fatCount (restrictSteps l steps) d + litHits steps d l ≤ fatCount steps d := by
   have hfat_res : fatCount (restrictSteps l steps) d ≤
@@ -2307,6 +2373,7 @@ theorem fatCount_restrict_le {n : Nat} (steps : List (DAGResStep n)) (d : Nat) (
   dsimp only [fatCount, litHits] at hfat_res hsum ⊢
   rw [hnot_eq] at hfat_res; clear * - hfat_res hsum; omega
 
+/-- Restricting by `l` never increases `fatCount`. -/
 theorem fatCount_restrict_le_orig {n : Nat} (steps : List (DAGResStep n)) (d : Nat) (l : Lit n) :
     fatCount (restrictSteps l steps) d ≤ fatCount steps d :=
   Nat.le_trans (Nat.le_add_right _ _) (fatCount_restrict_le steps d l)
@@ -2368,6 +2435,7 @@ private theorem exists_heavy_in_list {α : Type} (L : List α) (hne : L ≠ []) 
   obtain ⟨x, hx_mem, hx_max⟩ := exists_max_in_list L hne f
   exact ⟨x, hx_mem, Nat.le_trans hsum (sum_map_le_length_mul_max L f (f x) hx_max)⟩
 
+/-- Pigeonhole averaging lemma: when `fatCount steps d > 0`, some literal `l ∈ allLits S` hits at least `(d + 1) / (2 * |S|)` of fat clauses. -/
 theorem exists_heavy_lit {n : Nat} {S : List (Fin n)} {steps : List (DAGResStep n)} {d : Nat}
     (hS_pos : 0 < S.length) (hVars : StepsVarsIn S steps) (_hfat : 0 < fatCount steps d) :
     ∃ l ∈ allLits S, (d + 1) * fatCount steps d ≤ 2 * S.length * litHits steps d l := by
@@ -2619,7 +2687,7 @@ private theorem two_mul_pow_le_of_mul_ge {n c t : Nat} (hcn : c ≤ 2 * n) (ht :
   change 2 * x ^ t ≤ (2 * n) ^ t
   omega
 
-/-- **General DAG Ben-Sasson–Wigderson (`2001`) Width-to-Size Exponential Lower Bound (`H9a`):**
+/-- **General DAG Ben-Sasson–Wigderson (`2001`) Width-to-Size Exponential Lower Bound:**
 If `cnf` over `n` variables has initial width `≤ cnfWidth cnf` and every `DAGResProof cnf`
 has width `≥ w`, then every `π : DAGResProof cnf` satisfies
 `2 ^ ((w - cnfWidth cnf) ^ 2 / (8 * n)) ≤ π.size` (`[propext, Quot.sound]`). -/
@@ -2763,10 +2831,11 @@ theorem bsw_dag_width_to_size {n : Nat} {cnf : CNF n} {w : Nat}
           (Nat.sub_lt (Nat.lt_of_le_of_lt (Nat.zero_le _) hw_gt) Nat.one_pos)
       · exact hge
 
-/-! ## Section 3 (`H9b`): Tseitin Parity Formulas, Expansion-to-Width, & Explicit Expander Lower Bound -/
+/-! ## Section 3: Tseitin Parity Formulas, Expansion-to-Width, & Explicit Expander Lower Bound -/
 
 /-! ### Finite Word Enumeration & Bitwise XOR Infrastructure (`Classical.choice`-Free) -/
 
+/-- Enumerate all `2 ^ k` Boolean words of length `k`. -/
 def allWords : Nat → List (List Bool)
   | 0 => [[]]
   | k + 1 => (allWords k).map (false :: ·) ++ (allWords k).map (true :: ·)
@@ -2800,9 +2869,11 @@ private theorem mem_allWords_iff (k : Nat) (w : List Bool) : w ∈ allWords k �
             · exact Or.inl ⟨bs, hbs, rfl, rfl⟩
             · exact Or.inr ⟨bs, hbs, rfl, rfl⟩
 
+/-- View a Boolean word `w` as an `Assignment n` (padding out-of-range coordinates with `false`). -/
 def wordAssign {n : Nat} (w : List Bool) : Assignment n :=
   fun i => w[i.val]?.getD false
 
+/-- Serialize an `Assignment n` into a length-`n` Boolean word. -/
 def assignToWord {n : Nat} (a : Assignment n) : List Bool :=
   (List.finRange n).map a
 
@@ -2817,6 +2888,7 @@ private theorem wordAssign_assignToWord {n : Nat} (a : Assignment n) (i : Fin n)
   rw [List.getElem?_eq_getElem hi, Option.getD_some, List.getElem_map, List.getElem_finRange]
   rfl
 
+/-- Fold XOR over `f` applied to every element of a list. -/
 def xorList {α : Type} (f : α → Bool) : List α → Bool
   | [] => false
   | x :: xs => xor (f x) (xorList f xs)
@@ -2865,6 +2937,7 @@ structure TseitinGraph where
   endpoints : Fin numE → Fin numV × Fin numV
   no_self_loop : ∀ e, (endpoints e).1 ≠ (endpoints e).2
 
+/-- List of edges incident to vertex `v` in `TseitinGraph G`. -/
 def incEdges (G : TseitinGraph) (v : Fin G.numV) : List (Fin G.numE) :=
   (List.finRange G.numE).filter fun e => decide ((G.endpoints e).1 = v || (G.endpoints e).2 = v)
 
@@ -2872,6 +2945,7 @@ private theorem mem_incEdges {G : TseitinGraph} {v : Fin G.numV} {e : Fin G.numE
     e ∈ incEdges G v ↔ (G.endpoints e).1 = v ∨ (G.endpoints e).2 = v := by
   simp only [incEdges, List.mem_filter, List.mem_finRange, true_and, decide_eq_true_eq, Bool.or_eq_true]
 
+/-- List of boundary edges crossing between vertex set `S` and its complement in `G`. -/
 def cutEdges (G : TseitinGraph) (S : List (Fin G.numV)) : List (Fin G.numE) :=
   (List.finRange G.numE).filter fun e =>
     xor (memBool (G.endpoints e).1 S) (memBool (G.endpoints e).2 S)
@@ -2887,9 +2961,11 @@ private theorem mem_cutEdges {G : TseitinGraph} {S : List (Fin G.numV)} {e : Fin
   rw [List.mem_filter]
   exact ⟨fun h => h.2, fun h => ⟨List.mem_finRange e, h⟩⟩
 
+/-- Parity (XOR) of edge assignment `a` across all edges incident to vertex `v`. -/
 def parityAt (G : TseitinGraph) (v : Fin G.numV) (a : Assignment G.numE) : Bool :=
   xorList a (incEdges G v)
 
+/-- Global parity (XOR) of vertex charges across all vertices of `G`. -/
 def totalCharge (G : TseitinGraph) (charge : Fin G.numV → Bool) : Bool :=
   xorList charge (List.finRange G.numV)
 
@@ -2987,6 +3063,7 @@ private theorem cnf_eval_map_cons {n : Nat} (lt : Lit n) (cnf : CNF n) (a : Assi
       rw [hsplit, ih, hcons]
       cases Lit.eval lt a <;> cases Clause.eval c a <;> cases CNF.eval cs a <;> rfl
 
+/-- `parityClausesAux vs target` evaluates to `true` iff `xorList a vs == target`. -/
 theorem parityClausesAux_eval {n : Nat} (vs : List (Fin n)) (target : Bool) (a : Assignment n) :
     (parityClausesAux vs target).eval a = (xorList a vs == target) := by
   induction vs generalizing target with
@@ -3025,9 +3102,11 @@ private theorem parityClausesAux_len_le {n : Nat} (vs : List (Fin n)) (target : 
         rw [List.length_cons, List.length_cons]
         exact Nat.succ_le_succ h
 
+/-- Full Tseitin CNF encoding `parityAt G v a = charge v` for every vertex `v` of `G`. -/
 def tseitinCNF (G : TseitinGraph) (charge : Fin G.numV → Bool) : CNF G.numE :=
   (List.finRange G.numV).flatMap fun v => parityClausesAux (incEdges G v) (charge v)
 
+/-- Maximum degree `D` of `G` bounds `cnfWidth (tseitinCNF G charge) ≤ D`. -/
 theorem tseitinCNF_width_le (G : TseitinGraph) (charge : Fin G.numV → Bool) (D : Nat)
     (hdeg : ∀ v, (incEdges G v).length ≤ D) :
     cnfWidth (tseitinCNF G charge) ≤ D := by
@@ -3039,6 +3118,7 @@ theorem tseitinCNF_width_le (G : TseitinGraph) (charge : Fin G.numV → Bool) (D
     nodup_length_le_of_subset _ _ (nodup_dedupLits c) (fun x hx => mem_dedupLits.mp hx)
   exact Nat.le_trans hcw_le (Nat.le_trans (parityClausesAux_len_le _ _ c hcv) (hdeg v))
 
+/-- `tseitinCNF G charge` is satisfied by `a` iff every vertex `v` satisfies `parityAt G v a = charge v`. -/
 theorem tseitinCNF_eval_iff (G : TseitinGraph) (charge : Fin G.numV → Bool) (a : Assignment G.numE) :
     (tseitinCNF G charge).eval a = true ↔ ∀ v, parityAt G v a = charge v := by
   simp only [tseitinCNF, CNF.eval, List.all_eq_true, List.mem_flatMap]
@@ -3056,7 +3136,7 @@ theorem tseitinCNF_eval_iff (G : TseitinGraph) (charge : Fin G.numV → Bool) (a
     simp only [CNF.eval, List.all_eq_true] at hev
     exact hev c hcv
 
-/-- **Tseitin Parity Unsatisfiability (`H9b`):**
+/-- **Tseitin Parity Unsatisfiability:**
 If `totalCharge G charge = true` (odd number of odd-charged vertices), `tseitinCNF G charge`
 is unsatisfiable and maps to `OptimalProofSystems.unSatWord ... = true` (`[propext, Quot.sound]`). -/
 theorem tseitinCNF_unsat (G : TseitinGraph) (charge : Fin G.numV → Bool)
@@ -3074,6 +3154,7 @@ theorem tseitinCNF_unsat (G : TseitinGraph) (charge : Fin G.numV → Bool)
       rw [xor_parityAt_all_false, hodd] at hxor
       cases hxor
 
+/-- Word-level unsatisfiability: odd `totalCharge` implies `unSatWord (encodeFormula (tseitinCNF G charge).toFormula) = true`. -/
 theorem tseitinFormula_unsat (G : TseitinGraph) (charge : Fin G.numV → Bool)
     (hodd : totalCharge G charge = true) :
     OptimalProofSystems.unSatWord (encodeFormula (tseitinCNF G charge).toFormula) = true :=
@@ -3081,20 +3162,24 @@ theorem tseitinFormula_unsat (G : TseitinGraph) (charge : Fin G.numV → Bool)
 
 /-! ### Graph Connectedness, Path Flipping, & BSW Charge Measure `μ` -/
 
+/-- Undirected walk between vertices `u` and `v` in `TseitinGraph G`. -/
 inductive Walk (G : TseitinGraph) : Fin G.numV → Fin G.numV → Prop
   | nil (u : Fin G.numV) : Walk G u u
   | step {u m v : Fin G.numV} (e : Fin G.numE) :
       (G.endpoints e = (u, m) ∨ G.endpoints e = (m, u)) → Walk G m v → Walk G u v
 
+/-- Graph connectedness: every pair of vertices is joined by a `Walk`. -/
 def IsConnected (G : TseitinGraph) : Prop :=
   ∀ u v : Fin G.numV, Walk G u v
 
+/-- Concatenation of two walks `Walk G u m` and `Walk G m v`. -/
 theorem walk_trans {G : TseitinGraph} {u m v : Fin G.numV}
     (h1 : Walk G u m) (h2 : Walk G m v) : Walk G u v := by
   induction h1 with
   | nil _ => exact h2
   | step e he _ ih => exact .step e he (ih h2)
 
+/-- Flip the Boolean assignment of a single edge `e`. -/
 def flipEdge {n : Nat} (a : Assignment n) (e : Fin n) : Assignment n :=
   fun x => if x = e then !a x else a x
 
@@ -3125,6 +3210,7 @@ private theorem xorList_flipEdge {n : Nat} (a : Assignment n) (e : Fin n) (xs : 
         rw [hm1, hfx]
         cases a x <;> cases memBool e xs <;> cases xorList a xs <;> rfl
 
+/-- Flipping edge `e` toggles `parityAt G v` exactly at the two endpoints of `e`. -/
 theorem parityAt_flipEdge (G : TseitinGraph) (a : Assignment G.numE) (e : Fin G.numE)
     (v : Fin G.numV) :
     parityAt G v (flipEdge a e) =
@@ -3179,6 +3265,7 @@ private theorem walk_flip {G : TseitinGraph} {u v : Fin G.numV} (hw : Walk G u v
       cases decide (w = u) <;> cases decide (w = m) <;> cases decide (w = v) <;>
         cases parityAt G w a <;> rfl
 
+/-- Boolean test checking whether assignment `a` satisfies the Tseitin parity constraints on every vertex in `S`. -/
 def satSubset (G : TseitinGraph) (charge : Fin G.numV → Bool)
     (S : List (Fin G.numV)) (a : Assignment G.numE) : Bool :=
   S.all fun v => decide (parityAt G v a = charge v)
@@ -3223,6 +3310,7 @@ private theorem filter_strict_dec {α : Type} (xs : List α) (p p' : α → Bool
         · simp only [hp'x, hpx, ↓reduceIte, List.length_cons]
           exact Nat.add_lt_add_right ih' 1
 
+/-- In a connected graph, any proper subset of vertices `S` (`∃ v₀ ∉ S`) admits a satisfying edge assignment for `satSubset G charge S`. -/
 theorem connected_subcharge_sat (G : TseitinGraph) (charge : Fin G.numV → Bool)
     (hconn : IsConnected G) (S : List (Fin G.numV)) (hprop : ∃ v₀, v₀ ∉ S) :
     ∃ a : Assignment G.numE, satSubset G charge S a = true := by
@@ -3282,16 +3370,19 @@ theorem connected_subcharge_sat (G : TseitinGraph) (charge : Fin G.numV → Bool
 
 /-! ### Constructive BSW Charge Measure `mu` & Expansion-to-Width Theorem -/
 
+/-- Decode a Boolean bitmask `w` into the corresponding subset of `Fin m`. -/
 def maskVerts (m : Nat) (w : List Bool) : List (Fin m) :=
   (List.finRange m).filter fun v => w[v.val]?.getD false
 
 private theorem nodup_maskVerts (m : Nat) (w : List Bool) : (maskVerts m w).Nodup :=
   (List.nodup_finRange m).filter _
 
+/-- Semantic implication predicate: every edge assignment satisfying vertex constraints on `S` satisfies clause `C`. -/
 def ImpliesSub (G : TseitinGraph) (charge : Fin G.numV → Bool)
     (C : Clause G.numE) (S : List (Fin G.numV)) : Prop :=
   ∀ a : Assignment G.numE, satSubset G charge S a = true → C.eval a = true
 
+/-- Computable Boolean checker for `ImpliesSub` on bitmask `wm` by enumerating all edge assignments. -/
 def impliesSubBool (G : TseitinGraph) (charge : Fin G.numV → Bool)
     (C : Clause G.numE) (wm : List Bool) : Bool :=
   (allWords G.numE).all fun wa =>
@@ -3316,6 +3407,7 @@ private theorem impliesSubBool_iff (G : TseitinGraph) (charge : Fin G.numV → B
     · exact Or.inl rfl
     · exact Or.inr (h (wordAssign wa) hs)
 
+/-- Computable Boolean test checking whether some vertex subset of size `≤ k` implies clause `C`. -/
 def impliesSubOfSizeBool (G : TseitinGraph) (charge : Fin G.numV → Bool)
     (C : Clause G.numE) (k : Nat) : Bool :=
   (allWords G.numV).any fun wm =>
@@ -3349,6 +3441,7 @@ private theorem impliesSubOfSizeBool_iff (G : TseitinGraph) (charge : Fin G.numV
     intro v hv
     exact hsat v ((hmem_iff v).mpr hv)
 
+/-- Constructive Ben-Sasson–Wigderson charge complexity `mu G charge C`: minimum `|S|` with `ImpliesSub G charge C S`. -/
 def mu (G : TseitinGraph) (charge : Fin G.numV → Bool) (C : Clause G.numE) : Nat :=
   ((List.range (G.numV + 1)).find? (impliesSubOfSizeBool G charge C)).getD G.numV
 
@@ -3431,12 +3524,14 @@ private theorem mu_spec (G : TseitinGraph) (charge : Fin G.numV → Bool)
   have hle := hmin S hS_nd hS_imp
   omega
 
+/-- Minimality bound: any duplicate-free `S` implying `C` satisfies `mu G charge C ≤ S.length`. -/
 theorem mu_le_of_impliesSub (G : TseitinGraph) (charge : Fin G.numV → Bool)
     (hodd : totalCharge G charge = true) (C : Clause G.numE)
     (S : List (Fin G.numV)) (hnd : S.Nodup) (himp : ImpliesSub G charge C S) :
     mu G charge C ≤ S.length :=
   (mu_spec G charge hodd C).2.1 S hnd himp
 
+/-- Every axiom clause of `tseitinCNF G charge` depends on a single vertex (`mu ≤ 1`). -/
 theorem mu_axiom_le_one (G : TseitinGraph) (charge : Fin G.numV → Bool)
     (hodd : totalCharge G charge = true) {c : Clause G.numE} (hc : c ∈ tseitinCNF G charge) :
     mu G charge c ≤ 1 := by
@@ -3451,6 +3546,7 @@ theorem mu_axiom_le_one (G : TseitinGraph) (charge : Fin G.numV → Bool)
     exact hev c hcv
   exact Nat.le_trans (mu_le_of_impliesSub G charge hodd c [v] (List.nodup_singleton v) himp) (Nat.le_refl 1)
 
+/-- On a connected odd-charged graph, the empty clause requires all vertices (`mu G charge [] = G.numV`). -/
 theorem mu_nil (G : TseitinGraph) (charge : Fin G.numV → Bool)
     (hconn : IsConnected G) (hodd : totalCharge G charge = true) :
     mu G charge [] = G.numV := by
@@ -3488,6 +3584,7 @@ theorem mu_nil (G : TseitinGraph) (charge : Fin G.numV → Bool)
     rwa [List.length_finRange] at this
   omega
 
+/-- Weakening a clause (`c₁ ⊆ c₂`) never increases `mu`. -/
 theorem mu_weaken (G : TseitinGraph) (charge : Fin G.numV → Bool)
     (hodd : totalCharge G charge = true) {c₁ c₂ : Clause G.numE}
     (hsub : ∀ lt ∈ c₁, lt ∈ c₂) :
@@ -3499,6 +3596,7 @@ theorem mu_weaken (G : TseitinGraph) (charge : Fin G.numV → Bool)
   rw [← hlen]
   exact mu_le_of_impliesSub G charge hodd c₂ S hnd himp2
 
+/-- Subadditivity of `mu` under sound binary resolution (`mu c' ≤ mu cL + mu cR`). -/
 theorem mu_resolve (G : TseitinGraph) (charge : Fin G.numV → Bool)
     (hodd : totalCharge G charge = true) {cL cR c' : Clause G.numE}
     (hsem : ∀ a : Assignment G.numE, cL.eval a = true → cR.eval a = true → c'.eval a = true) :
@@ -3768,7 +3866,7 @@ theorem tseitin_width_ge_expansion (G : TseitinGraph) (charge : Fin G.numV → B
     (Nat.le_trans (mu_boundary_width G charge hodd s.clause S hnd hlen himp)
       (clauseWidth_le_dagStepsWidth hs_mem))
 
-/-- **General Tseitin Expander Exponential DAG Resolution Lower Bound (`H9b`):**
+/-- **General Tseitin Expander Exponential DAG Resolution Lower Bound:**
 Combining `tseitin_width_ge_expansion` with `bsw_dag_width_to_size` yields an explicit
 `2 ^ ((E_exp - D) ^ 2 / (8 * G.numE)) ≤ π.size` lower bound (`[propext, Quot.sound]`). -/
 theorem tseitin_dag_resolution_exp_lower_bound (G : TseitinGraph) (charge : Fin G.numV → Bool)
@@ -3789,6 +3887,7 @@ theorem tseitin_dag_resolution_exp_lower_bound (G : TseitinGraph) (charge : Fin 
     exact Nat.mul_le_mul hle hle
   exact Nat.le_trans (Nat.pow_le_pow_right Nat.two_pos hexp_le) hbsw
 
+/-- Exponential Tree-Resolution lower bound `2 ^ (E_exp - D)` on connected odd-charged Tseitin expanders. -/
 theorem tseitin_tree_resolution_exp_lower_bound (G : TseitinGraph) (charge : Fin G.numV → Bool)
     (hconn : IsConnected G) (hodd : totalCharge G charge = true) (hV : 3 ≤ G.numV)
     (D E_exp : Nat) (hdeg : ∀ v, (incEdges G v).length ≤ D)
@@ -3807,7 +3906,7 @@ theorem tseitin_tree_resolution_exp_lower_bound (G : TseitinGraph) (charge : Fin
     Nat.pow_le_pow_right Nat.two_pos hle
   exact ⟨Nat.le_trans hpow hbsw.1, Nat.le_trans hpow hbsw.2.1⟩
 
-/-! ### Explicit 4D Grid Expander `grid4Graph m` & `2 ^ Ω(√N)` DAG Resolution Lower Bound (`H9b`) -/
+/-! ### Explicit 4D Grid Expander `grid4Graph m` & `2 ^ Ω(√N)` DAG Resolution Lower Bound -/
 
 private theorem mul_add_lt {a b m k : Nat} (ha : a < m) (hb : b < k) : a * k + b < m * k := by
   have h1 : (a + 1) * k ≤ m * k := Nat.mul_le_mul_right k ha
@@ -3823,6 +3922,7 @@ def vOfCoords (m : Nat) (c0 c1 c2 c3 : Fin m) : Fin (m ^ 4) :=
       mul_add_lt h012 c3.isLt
     simpa only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul] using h0123⟩
 
+/-- Coordinate `0` of vertex `v : Fin (m ^ 4)` in the 4D grid `[m]^4`. -/
 def vCoord0 (m : Nat) (_hm : 0 < m) (v : Fin (m ^ 4)) : Fin m :=
   ⟨v.val / (m * m * m), by
     have hlt : v.val < m * (m * m * m) := by
@@ -3831,12 +3931,15 @@ def vCoord0 (m : Nat) (_hm : 0 < m) (v : Fin (m ^ 4)) : Fin m :=
       rwa [Nat.mul_comm] at hlt
     exact nat_div_lt_of_lt_mul hlt'⟩
 
+/-- Coordinate `1` of vertex `v : Fin (m ^ 4)` in the 4D grid `[m]^4`. -/
 def vCoord1 (m : Nat) (hm : 0 < m) (v : Fin (m ^ 4)) : Fin m :=
   ⟨(v.val / (m * m)) % m, Nat.mod_lt _ hm⟩
 
+/-- Coordinate `2` of vertex `v : Fin (m ^ 4)` in the 4D grid `[m]^4`. -/
 def vCoord2 (m : Nat) (hm : 0 < m) (v : Fin (m ^ 4)) : Fin m :=
   ⟨(v.val / m) % m, Nat.mod_lt _ hm⟩
 
+/-- Coordinate `3` of vertex `v : Fin (m ^ 4)` in the 4D grid `[m]^4`. -/
 def vCoord3 (m : Nat) (hm : 0 < m) (v : Fin (m ^ 4)) : Fin m :=
   ⟨v.val % m, Nat.mod_lt _ hm⟩
 
@@ -3901,6 +4004,7 @@ private theorem coords_vOfCoords {m : Nat} (hm : 0 < m) (c0 c1 c2 c3 : Fin m) :
 /-- Number of edges in the `m × m × m × m` 4D grid (`4 * m ^ 3 * (m - 1)`). -/
 def grid4NumE (m : Nat) : Nat := 4 * (m * (m * (m * (m - 1))))
 
+/-- Bijective encoding of a 4D grid edge `(axis, i0, i1, i2, pos)` into `Fin (grid4NumE m)`. -/
 def eOfCoords (m : Nat) (axis : Fin 4) (i0 i1 i2 : Fin m) (pos : Fin (m - 1)) : Fin (grid4NumE m) :=
   ⟨(((axis.val * m + i0.val) * m + i1.val) * m + i2.val) * (m - 1) + pos.val, by
     have h1 : axis.val * m + i0.val < 4 * m := mul_add_lt axis.isLt i0.isLt
@@ -3910,19 +4014,24 @@ def eOfCoords (m : Nat) (axis : Fin 4) (i0 i1 i2 : Fin m) (pos : Fin (m - 1)) : 
     have h4 := mul_add_lt h3 pos.isLt
     simpa only [grid4NumE, Nat.mul_assoc] using h4⟩
 
+/-- Axis coordinate (`Fin 4`) of 4D grid edge `e`. -/
 def eAxis (m : Nat) (_hm : 2 ≤ m) (e : Fin (grid4NumE m)) : Fin 4 :=
   ⟨e.val / (m * (m * (m * (m - 1)))),
     nat_div_lt_of_lt_mul (Nat.lt_of_lt_of_eq e.isLt (Nat.mul_comm 4 _))⟩
 
+/-- First transverse coordinate (`Fin m`) of 4D grid edge `e`. -/
 def eI0 (m : Nat) (hm : 2 ≤ m) (e : Fin (grid4NumE m)) : Fin m :=
   ⟨(e.val / (m * (m * (m - 1)))) % m, Nat.mod_lt _ (by omega)⟩
 
+/-- Second transverse coordinate (`Fin m`) of 4D grid edge `e`. -/
 def eI1 (m : Nat) (hm : 2 ≤ m) (e : Fin (grid4NumE m)) : Fin m :=
   ⟨(e.val / (m * (m - 1))) % m, Nat.mod_lt _ (by omega)⟩
 
+/-- Third transverse coordinate (`Fin m`) of 4D grid edge `e`. -/
 def eI2 (m : Nat) (hm : 2 ≤ m) (e : Fin (grid4NumE m)) : Fin m :=
   ⟨(e.val / (m - 1)) % m, Nat.mod_lt _ (by omega)⟩
 
+/-- Axial position (`Fin (m - 1)`) of 4D grid edge `e`. -/
 def ePos (m : Nat) (hm : 2 ≤ m) (e : Fin (grid4NumE m)) : Fin (m - 1) :=
   ⟨e.val % (m - 1), Nat.mod_lt _ (by omega)⟩
 
@@ -3993,6 +4102,7 @@ private theorem eDecode_eOfCoords {m : Nat} (hm : 2 ≤ m) (a : Fin 4) (i0 i1 i2
     ePos m hm (eOfCoords m a i0 i1 i2 p) = p :=
   eOfCoords_inj (eOfCoords_decode hm _)
 
+/-- Ordered endpoint pair `(u, v)` of 4D grid edge `e`. -/
 def grid4Endpoints (m : Nat) (hm : 2 ≤ m) (e : Fin (grid4NumE m)) : Fin (m ^ 4) × Fin (m ^ 4) :=
   let a := eAxis m hm e
   let i0 := eI0 m hm e
@@ -4037,6 +4147,7 @@ private theorem grid4Endpoints_eOfCoords {m : Nat} (hm : 2 ≤ m) (a : Fin 4)
   have hpv : (ePos m hm (eOfCoords m a i0 i1 i2 p)).val = p.val := congrArg Fin.val hp
   simp only [hpv]
 
+/-- Every vertex of `grid4Graph m hm` has degree at most `8`. -/
 theorem grid4_maxDeg_le_8 (m : Nat) (hm : 2 ≤ m) (v : Fin (grid4Graph m hm).numV) :
     (incEdges (grid4Graph m hm) v).length ≤ 8 := by
   have hm_pos : 0 < m := Nat.lt_of_lt_of_le Nat.two_pos hm
@@ -4158,6 +4269,7 @@ private theorem grid4_walk_line (m : Nat) (hm : 2 ≤ m) (f : Fin m → Fin (m ^
   · exact hup (b.val - a.val) a.val b.val a.isLt b.isLt (by omega)
   · exact hdn (a.val - b.val) a.val b.val a.isLt b.isLt (by omega)
 
+/-- Every 4D grid `grid4Graph m hm` (`m ≥ 2`) is connected. -/
 theorem grid4Graph_connected (m : Nat) (hm : 2 ≤ m) : IsConnected (grid4Graph m hm) := by
   intro u v
   have hm_pos : 0 < m := by omega
@@ -4523,6 +4635,7 @@ theorem grid4_expansion (m : Nat) (hm : 2 ≤ m) (S : List (Fin (m ^ 4))) (hnd :
 def grid4OddCharge (m : Nat) (hm : 2 ≤ m) : Fin (grid4Graph m hm).numV → Bool :=
   fun v => decide (v.val = 0)
 
+/-- `grid4OddCharge m hm` has odd total charge (`= true`). -/
 theorem grid4OddCharge_total (m : Nat) (hm : 2 ≤ m) :
     totalCharge (grid4Graph m hm) (grid4OddCharge m hm) = true := by
   dsimp only [totalCharge]
@@ -4565,15 +4678,18 @@ theorem grid4OddCharge_total (m : Nat) (hm : 2 ≤ m) :
   rw [hzero _ htail_nz]
   rfl
 
+/-- Concrete unsatisfiable Tseitin CNF on the 4D grid `grid4Graph m hm` with `grid4OddCharge`. -/
 def gridTseitinCNF (m : Nat) (hm : 2 ≤ m) : CNF (grid4Graph m hm).numE :=
   tseitinCNF (grid4Graph m hm) (grid4OddCharge m hm)
 
+/-- Unsatisfiability (both `CNF.Unsatisfiable` and `unSatWord`) of `gridTseitinCNF m hm`. -/
 theorem gridTseitin_unsat (m : Nat) (hm : 2 ≤ m) :
     (gridTseitinCNF m hm).Unsatisfiable ∧
     OptimalProofSystems.unSatWord (encodeFormula (gridTseitinCNF m hm).toFormula) = true :=
   ⟨tseitinCNF_unsat _ _ (grid4OddCharge_total m hm),
    tseitinFormula_unsat _ _ (grid4OddCharge_total m hm)⟩
 
+/-- Every general `DAGResProof` of `gridTseitinCNF m hm` has width at least `m ^ 3 / 9`. -/
 theorem gridTseitin_dag_width_lower_bound (m : Nat) (hm : 2 ≤ m)
     (π : DAGResProof (gridTseitinCNF m hm)) :
     m ^ 3 / 9 ≤ π.width :=
@@ -4592,8 +4708,8 @@ private theorem grid4Graph_numE_le (m : Nat) (hm : 2 ≤ m) :
   simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul, Nat.mul_one, Nat.mul_assoc] at h2 ⊢
   exact h2
 
-/-- **Unconditional `2 ^ Ω(√N)` DAG Resolution Lower Bound (`H9b`, `100%` `[propext, Quot.sound]`):**
-On the constructive `N = m^4`-vertex, degree-`≤ 8` 4D grid `grid4Graph m` (`m ≥ 2`), EVERY general
+/-- **Unconditional `2 ^ Ω(√N)` DAG Resolution Lower Bound (`100%` `[propext, Quot.sound]`):**
+On the constructive `N = m^4`-vertex, degree-`≤ 8` 4D grid `grid4Graph m` (`m ≥ 2`), every general
 DAG Resolution refutation `π` of `gridTseitinCNF m hm` has size `≥ 2 ^ (m ^ 2 / 4096) = 2 ^ Ω(√N)`. -/
 theorem gridTseitin_dag_resolution_lower_bound (m : Nat) (hm : 2 ≤ m)
     (π : DAGResProof (gridTseitinCNF m hm)) :
@@ -4649,7 +4765,7 @@ theorem gridTseitin_dag_resolution_lower_bound (m : Nat) (hm : 2 ≤ m)
       exact (Nat.le_div_iff_mul_le hpos).mpr hmul_num
     exact Nat.le_trans (Nat.pow_le_pow_right Nat.two_pos hexp_le) hgen
 
-/-! ### `Primrec₂` General DAG Resolution Verifier & `CookReckhowSystem` Lower Bound (`H9b`) -/
+/-! ### `Primrec₂` General DAG Resolution Verifier & `CookReckhowSystem` Lower Bound -/
 
 /-- Encoded step `(tag, a0, a1, a2, clause)`:
 - `tag = 0`: `axiomClause c` (`a0 = a1 = a2 = 0`)
@@ -4657,6 +4773,7 @@ theorem gridTseitin_dag_resolution_lower_bound (m : Nat) (hm : 2 ≤ m)
 - `tag ≥ 2`: `resolve a0 a1 a2 c` -/
 abbrev RawDAGStep := Nat × Nat × Nat × Nat × RawClause
 
+/-- Safe list indexing via `(xs.drop i).head?` (convenient for `Primrec` proofs). -/
 def listGet? {α : Type} (xs : List α) (i : Nat) : Option α :=
   (xs.drop i).head?
 
@@ -4669,17 +4786,20 @@ private theorem listGet?_eq_getElem? {α : Type} (xs : List α) (i : Nat) :
       | zero => rfl
       | succ i => dsimp only [listGet?, List.drop_succ_cons]; exact ih i
 
+/-- Convert a `RawDAGStep` into a typed `DAGResStep n` (`0 < n`). -/
 def rawDAGStepToStep (n : Nat) (hn : 0 < n) (s : RawDAGStep) : DAGResStep n :=
   match s.1 with
   | 0 => .axiomClause (rawClauseToClause n s.2.2.2.2)
   | 1 => .weaken s.2.1 (rawClauseToClause n s.2.2.2.2)
   | _ => .resolve ⟨s.2.1 % n, Nat.mod_lt _ hn⟩ s.2.2.1 s.2.2.2.1 (rawClauseToClause n s.2.2.2.2)
 
+/-- Forget `Fin n` proofs on a typed `DAGResStep n` to obtain a `RawDAGStep`. -/
 def stepToRawDAGStep {n : Nat} : DAGResStep n → RawDAGStep
   | .axiomClause c => (0, 0, 0, 0, clauseToRaw c)
   | .weaken idx c => (1, idx, 0, 0, clauseToRaw c)
   | .resolve v iL iR c => (2, v.val, iL, iR, clauseToRaw c)
 
+/-- Execute one unserialized DAG Resolution verification step on `(prevClauses, ok)`. -/
 def evalDAGStepRaw (n : Nat) (cnf : RawCNF) (st : List RawClause × Bool) (s : RawDAGStep) :
     List RawClause × Bool :=
   let prev := st.1
@@ -4711,31 +4831,39 @@ def evalDAGStepRaw (n : Nat) (cnf : RawCNF) (st : List RawClause × Bool) (s : R
           | _, _ => ([], false)
         else ([], false)
 
+/-- Verify a list of `RawDAGStep`s and check that the last derived clause is `[]`. -/
 def checkDAGStepsRaw (n : Nat) (cnf : RawCNF) (steps : List RawDAGStep) : Bool :=
   let st := steps.foldl (evalDAGStepRaw n cnf) ([], true)
   st.2 && decide (st.1.reverse.head? = some [])
 
+/-- Unserialized DAG Resolution verifier checking variable bounds, formula match `encodeRawCNF n cnf = x`, and `checkDAGStepsRaw`. -/
 def checkDAGResRaw (x : List Bool) (n : Nat) (cnf : RawCNF) (steps : List RawDAGStep) : Bool :=
   decide (n > 0) &&
   cnf.all (fun c => c.all (fun l => decide (l.1 < n))) &&
   decide (encodeRawCNF n cnf = x) &&
   checkDAGStepsRaw n cnf steps
 
+/-- Encode a `RawLit` into a token `≥ 3` (reserving `0, 1, 2` for step-type delimiters). -/
 def encDAGLitTok (l : RawLit) : Nat :=
   (2 * l.1 + if l.2 then 1 else 0) + 3
 
+/-- Encode a `RawClause` as a list of literal tokens. -/
 def encDAGClauseToks (c : RawClause) : List Nat := c.map encDAGLitTok
 
+/-- Encode a `RawDAGStep` as literal tokens followed by step tag and premise indices. -/
 def encDAGStepToks : RawDAGStep → List Nat
   | (0, _, _, _, c) => encDAGClauseToks c ++ [0]
   | (1, idx, _, _, c) => encDAGClauseToks c ++ [1, idx]
   | (_, v, iL, iR, c) => encDAGClauseToks c ++ [2, v, iL, iR]
 
+/-- Serialize `(n, cnf, steps)` into a binary proof word via unary token encoding. -/
 def encodeDAGProofWord (n : Nat) (cnf : RawCNF) (steps : List RawDAGStep) : List Bool :=
   (n :: encCNFToks cnf ++ steps.flatMap encDAGStepToks).flatMap unary
 
+/-- State tuple for the single-pass DAG proof-word decoder `dagDecStep`. -/
 abbrev DAGDecSt := Nat × Nat × RawClause × RawCNF × List RawDAGStep × Nat × Nat × Nat
 
+/-- Single-token transition of the DAG proof-word state-machine decoder. -/
 def dagDecStep (st : DAGDecSt) (t : Nat) : DAGDecSt :=
   let ph := st.1
   let n := st.2.1
@@ -4762,6 +4890,7 @@ def dagDecStep (st : DAGDecSt) (t : Nat) : DAGDecSt :=
   | 5 => (6, n, cur, cnfR, stR, a0, t, 0)
   | _ => (2, n, [], cnfR, (2, a0, a1, t, cur.reverse) :: stR, 0, 0, 0)
 
+/-- Decode a binary proof word into `((n, cnf), steps)`. -/
 def decodeDAGProofWord (xs : List Bool) : (Nat × RawCNF) × List RawDAGStep :=
   let st := (decodeUnaryTokens xs).foldl dagDecStep (0, 0, [], [], [], 0, 0, 0)
   ((st.2.1, st.2.2.2.1.reverse), st.2.2.2.2.1.reverse)
@@ -4848,6 +4977,7 @@ private theorem evalDAGStepRaw_sound (n : Nat) (cnf : RawCNF) (a : Nat → Bool)
               · simp only [decide_eq_false ha0, Bool.false_eq_true, ↓reduceIte] at hok1
           · simp only [hwf, Bool.not_false, ↓reduceIte] at hok1; cases hok1
 
+/-- Soundness of `checkDAGResRaw`: acceptance certifies `OptimalProofSystems.unSatWord x = true`. -/
 theorem checkDAGResRaw_sound {x : List Bool} {n : Nat} {cnf : RawCNF} {steps : List RawDAGStep}
     (h : checkDAGResRaw x n cnf steps = true) :
     OptimalProofSystems.unSatWord x = true := by
@@ -4870,7 +5000,7 @@ theorem checkDAGResRaw_sound {x : List Bool} {n : Nat} {cnf : RawCNF} {steps : L
       have hfalse := evalDAGStepRaw_sound n cnf a' ha' steps ([], true) (fun _ _ hc => by cases hc) hok [] hnil_mem
       cases hfalse
 
-/-- **Soundness of `checkDAGResProof` (`H9b`):**
+/-- **Soundness of `checkDAGResProof`:**
 Every proof accepted by `checkDAGResProof` certifies `OptimalProofSystems.unSatWord x = true`. -/
 theorem checkDAGResProof_sound {x pf : List Bool} (h : checkDAGResProof x pf = true) :
     OptimalProofSystems.unSatWord x = true :=
@@ -5190,6 +5320,7 @@ private theorem evalDAGStepRaw_toStep (n : Nat) (hn : 0 < n) (cnfR : RawCNF)
           simp only [List.map_cons] at hl
           exact hl
 
+/-- Extraction theorem: any proof word `pf` accepted by `checkDAGResProof` yields a typed `DAGResProof` of size `≤ pf.length`. -/
 theorem checkDAGResProof_extract {n : Nat} {cnf : CNF n} {pf : List Bool}
     (h : checkDAGResProof (encodeFormula cnf.toFormula) pf = true) :
     ∃ π : DAGResProof cnf, π.size ≤ pf.length := by
@@ -5267,6 +5398,7 @@ private theorem encodeRawCNF_cnfToRaw {n : Nat} (cnf : CNF n) :
     encodeRawCNF n (cnfToRaw cnf) = encodeFormula cnf.toFormula := by
   rw [encodeRawCNF_eq _ (cnfToRaw_wf cnf), rawCNFToCNF_cnfToRaw cnf]
 
+/-- Round-trip decoding identity `decodeDAGProofWord (encodeDAGProofWord n cnf steps) = ((n, cnf), steps)` on canonical steps. -/
 theorem decodeDAGProofWord_encodeDAGProofWord (n : Nat) (cnf : RawCNF) (steps : List RawDAGStep)
     (hcanon : ∀ s ∈ steps,
       (s.1 = 0 → s.2.1 = 0 ∧ s.2.2.1 = 0 ∧ s.2.2.2.1 = 0) ∧
@@ -5432,7 +5564,7 @@ private theorem dagStepsValid_toRaw {n : Nat} (_hn : 0 < n) (cnf : CNF n) :
       simp only [List.append_assoc, List.singleton_append] at hrec
       exact hrec
 
-/-- **Completeness of `checkDAGResProof` (`H9b`):**
+/-- **Completeness of `checkDAGResProof`:**
 Every `DAGResProof cnf` (`0 < n`) compiles to a proof word accepted by `checkDAGResProof`. -/
 theorem checkDAGResProof_complete {n : Nat} (hn : 0 < n) {cnf : CNF n} (π : DAGResProof cnf) :
     checkDAGResProof (encodeFormula cnf.toFormula)
@@ -5748,6 +5880,7 @@ private theorem dagDecStep_primrec : Primrec₂ dagDecStep := by
         first | rfl | (rcases t with _ | _ | _ | k <;> rfl)
   exact hstep.to₂
 
+/-- Binary primitive-recursiveness of the concrete general DAG Resolution verifier `checkDAGResProof`. -/
 theorem checkDAGResProof_primrec : Primrec₂ checkDAGResProof := by
   have hcheckSteps : Primrec (fun a : Nat × (RawCNF × List RawDAGStep) =>
       checkDAGStepsRaw a.1 a.2.1 a.2.2) := by
@@ -5908,6 +6041,7 @@ private theorem sq_le_pow2_four (v : Nat) (hv : 4 ≤ v) : v * v ≤ 2 ^ v := by
       · have hv4' : v + 1 = 4 := by clear * - hv hv4; omega
         rw [hv4']; exact Nat.le_refl 16
 
+/-- Asymptotic dominance: for every polynomial `(c, k)`, there exists `m ≥ 2` where `2 ^ (m^2 / 4096)` exceeds `c * (|gridTseitinCNF m| + 1)^k`. -/
 theorem gridTseitin_poly_beats_pow2 (c k : Nat) :
     ∃ (m : Nat) (hm : 2 ≤ m),
       c * ((encodeFormula (gridTseitinCNF m hm).toFormula).length + 1) ^ k < 2 ^ (m ^ 2 / 4096) := by
@@ -5965,9 +6099,9 @@ theorem gridTseitin_poly_beats_pow2 (c k : Nat) :
   rw [hdiv]
   exact Nat.pow_le_pow_right Nat.two_pos hexp_le
 
-/-- **General DAG Resolution Is NOT Polynomially Bounded (`H9b`, `100%` `[propext, Quot.sound]`):**
+/-- **General DAG Resolution Is Not Polynomially Bounded (`100%` `[propext, Quot.sound]`):**
 For every polynomial degree bound `(c, k)`, there exists an unsatisfiable grid Tseitin formula `x`
-with `unSatWord x = true` such that EVERY proof `pf` accepted by `checkDAGResProof x pf = true`
+with `unSatWord x = true` such that every proof `pf` accepted by `checkDAGResProof x pf = true`
 has super-polynomial length `c * (x.length + 1) ^ k < pf.length`. -/
 theorem dagRes_not_polyBounded :
     ∀ c k : Nat, ∃ (m : Nat) (hm : 2 ≤ m) (x : List Bool),
@@ -5982,7 +6116,7 @@ theorem dagRes_not_polyBounded :
   have hlb := gridTseitin_dag_resolution_lower_bound m hm π
   omega
 
-/-- **Cook–Reckhow Lower Bound for `DAGRes` Systems (`H9b`, wired to `OptimalProofSystems`):**
+/-- **Cook–Reckhow Lower Bound for `DAGRes` Systems (wired to `OptimalProofSystems`):**
 Any `CookReckhowSystem S` whose accepted proofs of `gridTseitinCNF m hm` decode into `DAGResProof`s
 with polynomial size blowup cannot be `PolyBoundedFor S` (`100%` `[propext, Quot.sound]`). -/
 theorem cookReckhow_dagRes_lower_bound (S : OptimalProofSystems.CookReckhowSystem)
@@ -6013,7 +6147,7 @@ theorem cookReckhow_dagRes_lower_bound (S : OptimalProofSystems.CookReckhowSyste
   have htot := Nat.le_trans hlb (Nat.le_trans hπ_sz hmul)
   exact absurd (Nat.lt_of_le_of_lt htot hbeat) (Nat.lt_irrefl _)
 
-/-! ## Section 4: `H9c = BARRIER` — Tseitin Parity / `Frege` Linear Refutation & `KPT` `D3` Chokepoint `H10` -/
+/-! ## Section 4: Tseitin Parity / `Frege` Linear Refutation & `KPT` Unbounded-Alternation Synthesis -/
 
 /-- Linear `𝔽₂` parity constraint `∑_{v ∈ vars} x_v = rhs (mod 2)`. -/
 structure XorConstraint (n : Nat) where
@@ -6021,6 +6155,7 @@ structure XorConstraint (n : Nat) where
   rhs : Bool
   deriving DecidableEq, Repr
 
+/-- Evaluate an `𝔽₂` linear parity constraint `XorConstraint` under Boolean assignment `a`. -/
 def XorConstraint.eval {n : Nat} (eq : XorConstraint n) (a : Assignment n) : Bool :=
   xorList a eq.vars == eq.rhs
 
@@ -6074,6 +6209,7 @@ private theorem xorList_singleton_filter {α : Type} [DecidableEq α] (a : α �
           dsimp only [memBool, List.any_cons]; rw [decide_eq_false hne, Bool.false_or]
         rw [decide_eq_false hyx, ite_false_val Bool.false_ne_true, hm, Bool.false_xor]
 
+/-- Canceling duplicate variables mod 2 via `parityCancel` preserves `xorList a`. -/
 theorem xorList_parityCancel {n : Nat} (a : Assignment n) (xs : List (Fin n)) :
     xorList a (parityCancel n xs) = xorList a xs := by
   let paritySum (ys : List (Fin n)) : Bool :=
@@ -6173,6 +6309,7 @@ private theorem count_flatMap_incEdges_even (G : TseitinGraph) (e : Fin G.numE) 
 /-- Proof line in `ParityExtendedRes`: either a disjunctive clause or an `𝔽₂` parity constraint. -/
 abbrev ProofLine (n : Nat) := Sum (Clause n) (XorConstraint n)
 
+/-- Evaluate a mixed `ProofLine` (either a disjunctive clause or an `𝔽₂` parity constraint) under `a`. -/
 def ProofLine.eval {n : Nat} : ProofLine n → Assignment n → Bool
   | .inl c, a => c.eval a
   | .inr eq, a => eq.eval a
@@ -6187,12 +6324,14 @@ inductive ParityExtendedStep (n : Nat) where
   | contraFromXor (i : Nat)
   deriving DecidableEq, Repr
 
+/-- Extract the `ProofLine` derived by a `ParityExtendedStep`. -/
 def ParityExtendedStep.line {n : Nat} : ParityExtendedStep n → ProofLine n
   | .clauseStep s => .inl s.clause
   | .parityFromCNF vs rhs => .inr ⟨vs, rhs⟩
   | .parityAdd _ _ vs rhs => .inr ⟨vs, rhs⟩
   | .contraFromXor _ => .inl []
 
+/-- Validity checker for a single `ParityExtendedStep` relative to `cnf` and previously derived lines `prev`. -/
 def ParityExtendedStep.isValid {n : Nat} (cnf : CNF n) (prev : List (ProofLine n)) :
     ParityExtendedStep n → Bool
   | .clauseStep (.axiomClause c) => decide (c ∈ cnf)
@@ -6218,17 +6357,20 @@ def ParityExtendedStep.isValid {n : Nat} (cnf : CNF n) (prev : List (ProofLine n
       | some (.inr e) => decide (e = ⟨[], true⟩)
       | _ => false
 
+/-- Sequential validity checker for a list of `ParityExtendedStep`s. -/
 def parityExtStepsValid {n : Nat} (cnf : CNF n) (prev : List (ProofLine n)) :
     List (ParityExtendedStep n) → Bool
   | [] => true
   | s :: rest => s.isValid cnf prev && parityExtStepsValid cnf (prev ++ [s.line]) rest
 
+/-- Valid `ParityExtendedResProof` (`Res(⊕)`) refutation of `cnf` deriving contradiction (`[]` or `0 = 1 mod 2`). -/
 structure ParityExtendedResProof {n : Nat} (cnf : CNF n) where
   steps : List (ParityExtendedStep n)
   valid : parityExtStepsValid cnf [] steps = true
   nonempty : steps ≠ []
   last_nil : (steps.getLast nonempty).line = Sum.inl []
 
+/-- Proof size (`π.steps.length`) of a `ParityExtendedResProof`. -/
 def ParityExtendedResProof.size {n : Nat} {cnf : CNF n} (π : ParityExtendedResProof cnf) : Nat :=
   π.steps.length
 
@@ -6349,7 +6491,7 @@ private theorem parityExtStepsValid_sound {n : Nat} {cnf : CNF n} {a : Assignmen
         · exact hprev l hp
         · rw [List.mem_singleton.mp hp]; exact hsl
 
-/-- **Soundness of `ParityExtendedResProof` (`H9c`, `100%` `[propext, Quot.sound]`):**
+/-- **Soundness of `ParityExtendedResProof` (`100%` `[propext, Quot.sound]`):**
 Every `ParityExtendedResProof cnf` certifies `cnf.Unsatisfiable` and `unSatWord`. -/
 theorem parityExtended_sound {n : Nat} {cnf : CNF n} (π : ParityExtendedResProof cnf) :
     cnf.Unsatisfiable ∧
@@ -6522,9 +6664,9 @@ private theorem buildTseitinXorChain_spec (G : TseitinGraph) (charge : Fin G.num
       · rw [List.append_assoc, List.singleton_append] at heven_r; exact heven_r
       · rw [List.append_assoc, List.singleton_append] at hrhs_r; exact hrhs_r
 
-/-- **Tseitin Parity Shortcut (`H9c = BARRIER`, `100%` `[propext, Quot.sound]`):**
+/-- **Tseitin Parity Shortcut (`100%` `[propext, Quot.sound]`):**
 Adding linear `𝔽₂` parity-sum rules (`ParityExtendedResProof`) collapses the exponential
-`2 ^ Ω(√N)` DAG Resolution lower bound on `tseitinCNF G charge` to **linear size `≤ 2 * G.numV + 1`**! -/
+`2 ^ Ω(√N)` DAG Resolution lower bound on `tseitinCNF G charge` to linear size `≤ 2 * G.numV + 1`. -/
 theorem tseitin_parity_refutation_linear (G : TseitinGraph) (charge : Fin G.numV → Bool)
     (hodd : totalCharge G charge = true) :
     ∃ π : ParityExtendedResProof (tseitinCNF G charge), π.size ≤ 2 * G.numV + 1 := by
@@ -6653,7 +6795,7 @@ theorem tseitin_parity_refutation_linear (G : TseitinGraph) (charge : Fin G.numV
         omega
       exact ⟨⟨allSteps, hvalid_all, hne_all, hlast_all⟩, hsz_le⟩
 
-/-- **Linear `O(N)` Parity Refutation of `gridTseitinCNF` (`H9c`):**
+/-- **Linear `O(N)` Parity Refutation of `gridTseitinCNF`:**
 While every general DAG Resolution proof requires size `≥ 2 ^ (m^2 / 4096) = 2 ^ Ω(√N)`,
 `ParityExtendedResProof` refutes `gridTseitinCNF m hm` in `≤ 2 * m^4 + 1 = O(N)` steps. -/
 theorem gridTseitin_parity_refutation_linear (m : Nat) (hm : 2 ≤ m) :
@@ -6691,7 +6833,7 @@ private theorem runInteractiveStudent_none_constructive (S : InteractiveStudent)
       simp only [runInteractiveStudent, hf, Bool.false_eq_true, ↓reduceIte]
       exact runInteractiveStudent_none_constructive S T w₀ rem _ hnotin.2
 
-/-- **Constructive `KPT` `D3` Unbounded-Quantifier Lower Bound (`100%` `[propext, Quot.sound]`):**
+/-- **Constructive `KPT` Unbounded-Quantifier Lower Bound (`100%` `[propext, Quot.sound]`):**
 Without an *a-priori* bound `K`, every fixed round budget `B` and adaptive Student `S` is defeated. -/
 theorem kpt_unbounded_defeats_any_fixed_round_bound_constructive (S : InteractiveStudent) (B : Nat) :
     ∃ (R : Nat → Nat → Bool) (T : KreiselNCI.Transcript → Nat → Nat),
@@ -6705,12 +6847,11 @@ theorem kpt_unbounded_defeats_any_fixed_round_bound_constructive (S : Interactiv
     ⟨w₀, fun _ => decide_eq_true rfl⟩,
     runInteractiveStudent_none_constructive S T0 w₀ B [] hw₀_notin⟩
 
-/-- **Chokepoint 3 Synthesis (`H9` → `Node H10` Frontier, `100%` `[propext, Quot.sound]`):**
-Bundles (1) general DAG BSW width-to-size (`H9a`), (2) the unconditional `2 ^ Ω(√N)` DAG
-Resolution lower bound and `CookReckhowSystem` negation on `gridTseitinCNF` (`H9b`),
-(3) the linear `O(N)` `ParityExtendedRes` / `Frege` parity shortcut separating `DAGRes` from
-`Frege` (`H9c`), and (4) `CoNPQuestionsAndKPT`'s constructive bounded vs. unbounded `KPT`
-chokepoint isolating `Frege` / `Extended Frege` (`Node H10`). -/
+/-- **Combined DAG-Resolution, Tseitin Parity, and `KPT` Synthesis (`100%` `[propext, Quot.sound]`):**
+Bundles (1) general DAG BSW width-to-size, (2) the unconditional `2 ^ Ω(√N)` DAG Resolution lower
+bound and `CookReckhowSystem` negation on `gridTseitinCNF`, (3) the linear `O(N)` `ParityExtendedRes`
+shortcut separating `DAGRes` from parity-extended / `Frege` systems, and (4) `CoNPQuestionsAndKPT`'s
+constructive bounded vs. unbounded `KPT` witnessing barrier. -/
 theorem h9_chokepoint3_resolution_vs_frege_barrier :
     -- (1) H9a: General DAG BSW width-to-size & TreeRes embedding
     ((∀ {n : Nat} {cnf : CNF n} {w : Nat} (π : DAGResProof cnf),

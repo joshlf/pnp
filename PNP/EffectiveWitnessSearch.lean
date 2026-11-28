@@ -2,11 +2,16 @@ import PNP.NegativeCertificates
 import PNP.TranslationErasure
 import Foundation.FirstOrder.Incompleteness.Speedup
 
-/-! Effective witness search using the actual PA proof predicate and numeral
-substitution on encoded arithmetic syntax. The unbounded search is partial on
-arbitrary formulas, and its termination on HA-provable translated existentials
-is proved using the completed witness theorem. No effective countermodels,
-normalization, internal PA totality, or polynomial runtime is assumed. -/
+/-!
+Effective witness search using Peano Arithmetic's proof predicate and numeral
+substitution on encoded arithmetic syntax.
+
+The unbounded search `search` is partial on arbitrary formula codes; its
+termination on HA-provable translated existentials (`search_domain_iff_heyting`)
+and on stability instances (`conditional_search_domain_iff_stability`) is proved
+from `NegativeCertificates`. No effective countermodels, normalization, internal
+PA totality, or polynomial runtime bound is assumed.
+-/
 
 namespace PNP.EffectiveWitnessSearch
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic
@@ -14,10 +19,14 @@ open FFL.FirstOrder.Arithmetic.Bootstrapping
 open FFL.FirstOrder.Arithmetic.Bootstrapping.Arithmetic
 open scoped FFL.FirstOrder.Arithmetic FFL.FirstOrder.Bounding
 
-/-- Decode a search index as a numeral witness and a real PA proof code. -/
+/-- Decode a search `index` via `Nat.unpair` into a numeral witness `index.unpair.1`
+and a PA proof code `index.unpair.2` certifying `substNumeral formula index.unpair.1`. -/
 noncomputable def Candidate (formula index : Nat) : Prop :=
   Proof Peano index.unpair.2 (substNumeral formula index.unpair.1)
 
+/-- `Candidate` is a computable binary predicate on `(formula, index)`, because
+`substNumeral` is `Σ₁`-definable (hence computable) and PA's `Proof` predicate
+is computable. -/
 lemma candidate_computable : ComputablePred (fun v : Nat × Nat => Candidate v.1 v.2) := by
   classical
   have hsubst : Computable₂ (substNumeral (V := Nat)) :=
@@ -27,30 +36,38 @@ lemma candidate_computable : ComputablePred (fun v : Nat × Nat => Candidate v.1
     (Primrec.snd.comp Primrec.unpair).to_comp.comp Computable.snd
   exact ((computablePred_proof (T := Peano)).decide.comp (hp.pair ht)).computablePred
 
+/-- Unbounded partial search returning the least `index` satisfying
+`Candidate formula index` via `Nat.rfind`. -/
 noncomputable def search (formula : Nat) : Part Nat :=
   Nat.rfind (fun index => Part.some (@decide (Candidate formula index) (Classical.propDecidable _)))
 
+/-- The partial witness search `search` is partial recursive (`Partrec`). -/
 lemma search_partrec : Partrec search := by
   classical
   apply Partrec.rfind
   exact candidate_computable.decide
 
+/-- `search formula` terminates iff some `index` satisfies `Candidate formula index`. -/
 lemma search_dom (formula : Nat) : (search formula).Dom ↔ ∃ index, Candidate formula index := by
   change (∃ index, true ∈ Part.some (@decide (Candidate formula index) (Classical.propDecidable _)) ∧
     ∀ m : Nat, m < index → (Part.some (@decide (Candidate formula m) (Classical.propDecidable _))).Dom) ↔ _
   simp
 
+/-- Any `index` returned by `search formula` satisfies `Candidate formula index`. -/
 lemma search_sound (formula index : Nat) (h : index ∈ search formula) :
     Candidate formula index := by
   have := Nat.rfind_spec h
   simpa [search] using this
 
+/-- Applying `substNumeral` to the Gödel code `⌜A⌝` produces the Gödel code of
+the numeral instance `A/[↑n]`. -/
 lemma numeral_substitution_code (A : ArithmeticSemisentence 1) (n : Nat) :
     substNumeral (⌜A⌝ : Nat) n = ⌜(A/[(↑n : ClosedTerm ℒₒᵣ)] : ArithmeticSentence)⌝ := by
   simp [substNumeral, Sentence.quote_def, Semiformula.quote_def,
     Rewriting.emb_subst_eq_subst_coe₁]
 
-/-- The checker is connected to actual PA numeral-instance derivations. -/
+/-- `Candidate ⌜A⌝` has a solution iff some numeral instance `A/[↑n]` is
+provable in `Peano`. -/
 lemma exists_candidate_iff (A : ArithmeticSemisentence 1) :
     (∃ index, Candidate (⌜A⌝ : Nat) index) ↔
       ∃ n : Nat, Peano ⊢ A/[(↑n : ClosedTerm ℒₒᵣ)] := by
@@ -64,22 +81,23 @@ lemma exists_candidate_iff (A : ArithmeticSemisentence 1) :
     refine ⟨Nat.pair n q, ?_⟩
     simpa [Candidate, numeral_substitution_code] using hq
 
-/-- The partial search terminates exactly on the translated existential
-sentences provable in the explicit Heyting theory. -/
+/-- The partial search terminates on `⌜A⌝` iff the negative-translated
+existential `∃¹ Aᴺ` is provable in `StandardRoot.Heyting`. -/
 theorem search_domain_iff_heyting (A : ArithmeticSemisentence 1) :
     (search (⌜A⌝ : Nat)).Dom ↔ PNP.StandardRoot.Heyting ⊢ ∃¹ Aᴺ := by
   rw [search_dom, exists_candidate_iff]
   exact (PNP.NegativeCertificates.negative_existential_iff_pa_certificate A).symm
 
-/-- Any returned pair contains both a standard witness and a checked actual
-PA proof code of its numeral instance. -/
+/-- Any index returned by `search ⌜A⌝` unpacks into a standard numeral witness
+`index.unpair.1` and a checked PA proof code `index.unpair.2` of its numeral
+instance. -/
 theorem returned_proof (A : ArithmeticSemisentence 1) (index : Nat)
     (h : index ∈ search (⌜A⌝ : Nat)) :
     Proof Peano index.unpair.2
       ⌜(A/[(↑index.unpair.1 : ClosedTerm ℒₒᵣ)] : ArithmeticSentence)⌝ := by
   simpa [Candidate, numeral_substitution_code] using search_sound (⌜A⌝ : Nat) index h
 
-/-- The algorithm itself has a genuine partial-recursive program code. -/
+/-- `search` is realized by a concrete `Nat.Partrec.Code` program. -/
 theorem search_program : ∃ program : Nat.Partrec.Code, ∀ formula,
     Nat.Partrec.Code.eval program formula = search formula := by
   obtain ⟨program, hp⟩ := Nat.Partrec.Code.exists_code.1 search_partrec
@@ -92,10 +110,13 @@ theorem search_program : ∃ program : Nat.Partrec.Code, ∀ formula,
     simp
   simpa only [Encodable.decode_nat, Part.coe_some, Part.bind_some, hmap] using h
 
-/-- The conditional target matrix used by the stability extraction rule. -/
+/-- Conditional target matrix `(∃ v, !A v) → !A n` used to search for
+conditional PA certificates witnessing double-negation stability. -/
 def conditionalMatrix (A : ArithmeticSemisentence 1) : ArithmeticSemisentence 1 :=
   “n. (∃ v, !A v) → !A n”
 
+/-- PA provability of `(conditionalMatrix A)/[↑n]` is equivalent to PA
+provability of `(∃¹ A) → A/[↑n]`. -/
 lemma conditional_instance (A : ArithmeticSemisentence 1) (n : Nat) :
     (Peano ⊢ (conditionalMatrix A)/[(↑n : ClosedTerm ℒₒᵣ)]) ↔
       Peano ⊢ ((∃¹ A) 🡒 A/[(↑n : ClosedTerm ℒₒᵣ)]) := by
@@ -105,9 +126,9 @@ lemma conditional_instance (A : ArithmeticSemisentence 1) (n : Nat) :
   simp [models_iff, conditionalMatrix, Semiformula.eval_rew, Function.comp_def,
     Matrix.constant_eq_singleton]
 
-/-- A second fully instantiated search termination theorem: the same real PA
-checker searches conditional certificates exactly when the translated HA
-existential is stable. No new conditional extraction principle is assumed. -/
+/-- Running the same PA proof-code search on `⌜conditionalMatrix A⌝` terminates
+iff the translated existential `∃¹ Aᴺ` is double-negation stable in Heyting
+arithmetic, without assuming any separate conditional extraction principle. -/
 theorem conditional_search_domain_iff_stability (A : ArithmeticSemisentence 1) :
     (search (⌜conditionalMatrix A⌝ : Nat)).Dom ↔
       PNP.StandardRoot.Heyting ⊢ (∼∼(∃¹ Aᴺ) 🡒 ∃¹ Aᴺ) := by
@@ -115,8 +136,9 @@ theorem conditional_search_domain_iff_stability (A : ArithmeticSemisentence 1) :
   exact (exists_congr (conditional_instance A)).trans
     (PNP.NegativeCertificates.stability_iff_conditional_pa_certificate A).symm
 
-/-- The actual PA proof-code search also characterizes the faithful,
-untranslated existential for the explicit universal/quantifier-free class. -/
+/-- For formulas `A` in the `UniversalQF` syntactic fragment, `search ⌜A⌝`
+characterizes HA provability of the unwrapped existential
+`∃¹ intuitionisticReading A`. -/
 theorem search_domain_iff_unwrapped (A : ArithmeticSemisentence 1)
     (hA : PNP.TranslationErasure.UniversalQF A) :
     (search (⌜A⌝ : Nat)).Dom ↔
@@ -124,8 +146,9 @@ theorem search_domain_iff_unwrapped (A : ArithmeticSemisentence 1)
   (search_domain_iff_heyting A).trans
     (PNP.TranslationErasure.existential_provability_erasure A hA)
 
-/-- Conditional-certificate search characterizes unwrapped stability for the
-same supported syntactic class, without an assumed translation equivalence. -/
+/-- For `A` in `UniversalQF`, conditional-certificate search characterizes
+unwrapped double-negation stability in HA without assuming a translation
+equivalence outside `UniversalQF`. -/
 theorem conditional_search_domain_iff_unwrapped_stability
     (A : ArithmeticSemisentence 1) (hA : PNP.TranslationErasure.UniversalQF A) :
     (search (⌜conditionalMatrix A⌝ : Nat)).Dom ↔
@@ -135,10 +158,11 @@ theorem conditional_search_domain_iff_unwrapped_stability
   (conditional_search_domain_iff_stability A).trans
     (PNP.TranslationErasure.stability_provability_erasure A hA)
 
-/-- Given a computable validator and formula decoder, whose valid inputs
-really prove translated HA existentials, unbounded PA witness search can be
-totalized on all input codes. This proves the search construction; a concrete
-numeric HA proof validator is still an explicit implementation obligation. -/
+/-- Given a computable validator `valid` and formula decoder `formula` whose
+accepted inputs provably witness `Heyting ⊢ ∃¹ (formula d)ᴺ`, unbounded PA
+search can be totalized into a computable function returning a valid candidate
+on accepted codes and `0` on rejected codes. Implementing a concrete numeric HA
+proof validator remains an explicit obligation. -/
 theorem total_extractor_of_validator
     (valid : Nat → Bool) (formula : Nat → ArithmeticSemisentence 1)
     (hv : Computable valid) (hf : Computable formula)

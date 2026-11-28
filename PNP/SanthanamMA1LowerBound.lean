@@ -2,27 +2,36 @@ import PNP.ObliviousSymmetricKannan
 import PNP.SelfReduciblePSPACE
 
 /-!
-# Santhanam's `MA / 1 ⊄ SIZE(n^k)` Lower Bound (`F10a`), `MA / 0` Advice Threshold (`F10b`), and `MA / 1 → NP / 1 → NP` Barriers (`F10c`)
+# Santhanam's `MA / 1 ⊄ SIZE(n^k)` Lower Bound, `MA / 0` Advice Threshold, and `MA / 1 → NP / 1 → NP` Barriers
+
+This module formalizes Santhanam's fixed-polynomial circuit lower bound `MA / 1 ⊄ SIZE(n^k)`
+over a self-contained binary polynomial arithmetic and Shamir/Shen `IP = PSPACE` self-checking
+stack, together with a constructive finite-window dichotomy, an exact `1`-bit advice threshold
+obstruction for advice-free `MA`, and the two-step derandomization and advice-elimination
+barriers separating `MA / 1` from `NP / 1` and `NP`.
 
 ## Main Contents
-1. **Part 1 (`GF(2^q)` & Constructive Schwartz–Zippel):** Binary polynomial arithmetic
+1. **Part 1 (`GF(2^q)` & Constructive Root Bounds):** Binary polynomial arithmetic
    over `𝔽₂[X]` represented in `Nat`, constructive irreducibility of Serret trinomials
-   `X^(2·3^e) + X^(3^e) + 1` over `𝔽₂` (zero `LEM`), and the root-count
-   bound `roots ≤ deg` over `GF(2^q)`.
+   `X^(2·3^e) + X^(3^e) + 1` over `𝔽₂` (without `Classical.em`), and the univariate
+   root-count bound `roots ≤ deg` over `GF(2^q)`.
 2. **Part 2 (Shamir/Shen `IP = PSPACE` Self-Checker & `InstanceCheckableSlice`):**
    Arithmetization of `FiniteSearch.Formula` and `QBF` with Shen multilinearization,
-   padded `tvQBF` queries, and polynomial-time `shamirCheck`.
+   padded `tvQBF` queries, and polynomial-time `shamirSelfCheck`.
 3. **Part 3 (Variable-Table Kannan Circuit Synthesis `kannanQBF`):**
    Compact `FiniteSearch.Formula` verifying `coveredTables m S` with truth-table
-   variables, reducing `kannanHardLang` to `tvQBF`.
-4. **Part 4 (`F10a`):** `santhanamPaddedLang`, `santhanam_amSelfCheckSpec`,
-   `santhanam_ma_advice1_circuit_lower_bound`, and constructive zero-`LEM`
+   variables, reducing `kannanSlice` queries to `tvQBF`.
+4. **Part 4 (Santhanam `MA / 1 ⊄ SIZE(n^k)` Lower Bound & Constructive Window Dichotomy):**
+   `santhanamPaddedLang`, `santhanam_amSelfCheckSpec`,
+   `santhanam_ma_advice1_circuit_lower_bound`, and constructive
    `constructive_santhanam_ma_advice1_window_dichotomy`.
-5. **Part 5 (`F10b`):** `InPolyMA` and `ma_zero_advice_regime_spoofing_obstruction`.
-6. **Part 6 (`F10c = BARRIER`):** `PolyTimePRGDerandomizesMA`,
-   `prg_derandomizes_ma_advice1_to_np_advice1`,
+5. **Part 5 (`MA / 0` Advice Threshold & Regime-Spoofing Obstruction):** `InPolyMA` and
+   `ma_zero_advice_regime_spoofing_obstruction`.
+6. **Part 6 (`MA / 1 → NP / 1 → NP` Derandomization & Advice-Elimination Barriers):**
+   `PolyTimePRGDerandomizesMA`, `prg_derandomizes_ma_advice1_to_np_advice1`,
    `prg_lifts_santhanam_to_np_advice1_lower_bound`,
-   `advice_elimination_iff_regime_decidable`, and `f10_chokepoint2a_santhanam_ma1_synthesis`.
+   `advice_elimination_iff_regime_decidable`, and the combined summary theorem
+   `f10_chokepoint2a_santhanam_ma1_synthesis`.
 -/
 
 namespace PNP.SanthanamMA1LowerBound
@@ -34,6 +43,7 @@ open SymmetricAlternationKannan
 open ObliviousSymmetricKannan
 open SelfReduciblePSPACE
 
+/-- Binary words (`List Bool`), re-exported from `ConstructiveKarpLipton` for brevity across this module. -/
 abbrev Word := ConstructiveKarpLipton.Word
 
 /-! ## Part 1: Constructive `𝔽₂[X]` Algebra, Serret Trinomials, and `GF(2^q)` Root Bounds -/
@@ -47,9 +57,11 @@ def bitLen : Nat → Nat
 termination_by n => n
 decreasing_by exact Nat.div_lt_self (Nat.succ_pos _) (Nat.le_refl 2)
 
+/-- `bitLen 0 = 0`. -/
 @[simp] theorem bitLen_zero : bitLen 0 = 0 := by
   unfold bitLen; rfl
 
+/-- A natural number has positive bit length if and only if it is positive. -/
 theorem bitLen_pos_iff {n : Nat} : 0 < bitLen n ↔ 0 < n := by
   cases n with
   | zero => simp [bitLen_zero]
@@ -57,12 +69,14 @@ theorem bitLen_pos_iff {n : Nat} : 0 < bitLen n ↔ 0 < n := by
     unfold bitLen
     exact ⟨fun _ => Nat.succ_pos m, fun _ => Nat.succ_pos _⟩
 
+/-- Unfolding equation `bitLen n = bitLen (n / 2) + 1` for positive `n`. -/
 theorem bitLen_div_two {n : Nat} (hn : 0 < n) : bitLen n = bitLen (n / 2) + 1 := by
   cases n with
   | zero => omega
   | succ m =>
     conv_lhs => unfold bitLen
 
+/-- Upper bound `n < 2 ^ bitLen n` for every natural number `n`. -/
 theorem lt_two_pow_bitLen (n : Nat) : n < 2 ^ bitLen n := by
   induction n using Nat.strong_induction_on with
   | h n ih =>
@@ -75,6 +89,7 @@ theorem lt_two_pow_bitLen (n : Nat) : n < 2 ^ bitLen n := by
       change (m + 1) < 2 ^ bitLen ((m + 1) / 2) * 2
       omega
 
+/-- Lower bound `2 ^ (bitLen n - 1) ≤ n` for every positive natural number `n`. -/
 theorem two_pow_bitLen_pred_le {n : Nat} (hn : 0 < n) : 2 ^ (bitLen n - 1) ≤ n := by
   induction n using Nat.strong_induction_on with
   | h n ih =>
@@ -95,6 +110,7 @@ theorem two_pow_bitLen_pred_le {n : Nat} (hn : 0 < n) : 2 ^ (bitLen n - 1) ≤ n
           _ ≤ (q + 1) * 2 := Nat.mul_le_mul_right 2 hle
           _ ≤ m + 1 := by omega
 
+/-- If `n < 2 ^ k`, then `bitLen n ≤ k`. -/
 theorem bitLen_le_of_lt_pow {n k : Nat} (h : n < 2 ^ k) : bitLen n ≤ k := by
   induction k generalizing n with
   | zero =>
@@ -112,6 +128,7 @@ theorem bitLen_le_of_lt_pow {n k : Nat} (h : n < 2 ^ k) : bitLen n ≤ k := by
         omega
       exact Nat.succ_le_succ (ih hdiv)
 
+/-- For positive `n`, `k + 1 ≤ bitLen n` holds if and only if `2 ^ k ≤ n`. -/
 theorem pow_le_iff_bitLen {n k : Nat} (hn : 0 < n) : k + 1 ≤ bitLen n ↔ 2 ^ k ≤ n := by
   constructor
   · intro hk
@@ -127,8 +144,10 @@ theorem pow_le_iff_bitLen {n k : Nat} (hn : 0 < n) : k + 1 ≤ bitLen n ↔ 2 ^ 
       have := Nat.pow_le_pow_right (by decide : 1 ≤ 2) hle
       omega
 
+/-- Every bit of `0` is `false`. -/
 theorem testBit_zero_nat (i : Nat) : Nat.testBit 0 i = false := Nat.zero_testBit i
 
+/-- If `x < 2 ^ k`, then every bit of `x` at index `i ≥ k` is `false`. -/
 theorem testBit_lt_two_pow {x k i : Nat} (hx : x < 2 ^ k) (hi : k ≤ i) :
     Nat.testBit x i = false := by
   induction i generalizing x k with
@@ -152,6 +171,7 @@ theorem testBit_lt_two_pow {x k i : Nat} (hx : x < 2 ^ k) (hi : k ≤ i) :
       rw [Nat.pow_succ] at hx
       omega
 
+/-- If every bit of `x` at index `i ≥ k` is `false`, then `x < 2 ^ k`. -/
 theorem lt_two_pow_of_testBit {x k : Nat} (h : ∀ i, k ≤ i → Nat.testBit x i = false) :
     x < 2 ^ k := by
   induction k generalizing x with
@@ -169,6 +189,7 @@ theorem lt_two_pow_of_testBit {x k : Nat} (h : ∀ i, k ≤ i → Nat.testBit x 
     rw [Nat.pow_succ]
     omega
 
+/-- If `2 ^ k ≤ x < 2 ^ (k + 1)`, then bit `k` of `x` is `true`. -/
 theorem testBit_eq_true_of_range {x k : Nat} (hlo : 2 ^ k ≤ x) (hhi : x < 2 ^ (k + 1)) :
     Nat.testBit x k = true := by
   induction k generalizing x with
@@ -183,6 +204,7 @@ theorem testBit_eq_true_of_range {x k : Nat} (hlo : 2 ^ k ≤ x) (hhi : x < 2 ^ 
     rw [Nat.pow_succ] at hlo hhi
     exact ih (by omega) (by omega)
 
+/-- Bitwise XOR (`𝔽₂[X]` addition) preserves the bit-length bound `≤ k`. -/
 theorem bitLen_xor_lt {a b k : Nat} (ha : bitLen a ≤ k) (hb : bitLen b ≤ k) :
     bitLen (a ^^^ b) ≤ k := by
   refine bitLen_le_of_lt_pow ?_
@@ -190,6 +212,7 @@ theorem bitLen_xor_lt {a b k : Nat} (ha : bitLen a ≤ k) (hb : bitLen b ≤ k) 
   have hb' : b < 2 ^ k := Nat.lt_of_lt_of_le (lt_two_pow_bitLen b) (Nat.pow_le_pow_right (by decide) hb)
   exact Nat.xor_lt_two_pow ha' hb'
 
+/-- Shifting a positive polynomial `n` left by `k` bits (multiplying by `X^k`) increases `bitLen` by `k`. -/
 theorem bitLen_shiftLeft {n k : Nat} (hn : 0 < n) : bitLen (n <<< k) = bitLen n + k := by
   induction k with
   | zero => simp
@@ -202,6 +225,7 @@ theorem bitLen_shiftLeft {n k : Nat} (hn : 0 < n) : bitLen (n <<< k) = bitLen n 
     rw [hs, bitLen_div_two (Nat.mul_pos hpos (by decide)), Nat.mul_div_cancel _ (by decide), ih]
     omega
 
+/-- Adding a strictly smaller-degree polynomial `b` to `a` in `𝔽₂[X]` preserves `bitLen a`. -/
 theorem bitLen_xor_eq_left {a b : Nat} (h : bitLen b < bitLen a) :
     bitLen (a ^^^ b) = bitLen a := by
   have ha : 0 < a := bitLen_pos_iff.mp (by omega)
@@ -229,6 +253,7 @@ theorem bitLen_xor_eq_left {a b : Nat} (h : bitLen b < bitLen a) :
   · rw [← hka, pow_le_iff_bitLen hx_pos]
     exact hx_ge
 
+/-- Adding two positive polynomials of equal `bitLen` in `𝔽₂[X]` cancels their leading terms and strictly reduces `bitLen`. -/
 theorem bitLen_xor_cancel {a b : Nat} (ha : 0 < a) (hEq : bitLen a = bitLen b) :
     bitLen (a ^^^ b) < bitLen a := by
   have hba : 1 ≤ bitLen a := bitLen_pos_iff.mpr ha
@@ -266,14 +291,17 @@ def f2Mul (a b : Nat) : Nat :=
     (if a % 2 = 1 then b else 0) ^^^ ((f2Mul (a / 2) b) <<< 1)
 termination_by a
 
+/-- Left zero law for carryless `𝔽₂[X]` multiplication: `f2Mul 0 b = 0`. -/
 @[simp] theorem f2Mul_zero_left (b : Nat) : f2Mul 0 b = 0 := by
   unfold f2Mul; rfl
 
+/-- Recursive bit-splitting equation for `f2Mul a b` when `0 < a`. -/
 theorem f2Mul_succ (a b : Nat) (ha : 0 < a) :
     f2Mul a b = (if a % 2 = 1 then b else 0) ^^^ ((f2Mul (a / 2) b) <<< 1) := by
   conv_lhs => unfold f2Mul
   simp [Nat.ne_of_gt ha]
 
+/-- Right zero law for carryless `𝔽₂[X]` multiplication: `f2Mul a 0 = 0`. -/
 @[simp] theorem f2Mul_zero_right (a : Nat) : f2Mul a 0 = 0 := by
   induction a using Nat.strong_induction_on with
   | h a ih =>
@@ -284,10 +312,12 @@ theorem f2Mul_succ (a b : Nat) (ha : 0 < a) :
       rw [f2Mul_succ (m + 1) 0 (Nat.succ_pos m), ih ((m + 1) / 2) hdiv]
       simp
 
+/-- Left multiplicative identity for `f2Mul`: `f2Mul 1 b = b`. -/
 @[simp] theorem f2Mul_one_left (b : Nat) : f2Mul 1 b = b := by
   rw [f2Mul_succ 1 b (by decide)]
   simp
 
+/-- Left-shifting the first factor by `1` bit shifts the `𝔽₂[X]` product by `1` bit. -/
 theorem f2Mul_shiftLeft_one (a b : Nat) : f2Mul (a <<< 1) b = (f2Mul a b) <<< 1 := by
   cases a with
   | zero => simp
@@ -333,6 +363,7 @@ private theorem xor_eq_cancel_right {x y z : Nat} (h : x ^^^ z = y ^^^ z) : x = 
   have := congrArg (· ^^^ z) h
   simpa [Nat.xor_assoc, Nat.xor_self] using this
 
+/-- Left-shifting the second factor by `1` bit shifts the `𝔽₂[X]` product by `1` bit. -/
 theorem f2Mul_shiftLeft_right_one (a b : Nat) : f2Mul a (b <<< 1) = (f2Mul a b) <<< 1 := by
   induction a using Nat.strong_induction_on with
   | h a ih =>
@@ -359,6 +390,7 @@ private theorem ite_eq_one_testBit (n b i : Nat) :
     (if n % 2 = 1 then b else 0).testBit i = (decide (n % 2 = 1) && b.testBit i) := by
   by_cases h : n % 2 = 1 <;> simp [h]
 
+/-- Left distributivity of `f2Mul` over bitwise XOR (`𝔽₂[X]` addition). -/
 theorem f2Mul_xor_left (a₁ a₂ b : Nat) : f2Mul (a₁ ^^^ a₂) b = f2Mul a₁ b ^^^ f2Mul a₂ b := by
   induction hmax : (max a₁ a₂) using Nat.strong_induction_on generalizing a₁ a₂ with
   | h n ih =>
@@ -395,6 +427,7 @@ theorem f2Mul_xor_left (a₁ a₂ b : Nat) : f2Mul (a₁ ^^^ a₂) b = f2Mul a�
       rw [ite_eq_one_testBit, ite_eq_one_testBit, ite_eq_one_testBit, h0, bool_xor_and_eq]
       exact bool_xor4_eq _ _ _ _
 
+/-- Right distributivity of `f2Mul` over bitwise XOR (`𝔽₂[X]` addition). -/
 theorem f2Mul_xor_right (a b₁ b₂ : Nat) : f2Mul a (b₁ ^^^ b₂) = f2Mul a b₁ ^^^ f2Mul a b₂ := by
   induction a using Nat.strong_induction_on with
   | h a ih =>
@@ -416,6 +449,7 @@ theorem f2Mul_xor_right (a b₁ b₂ : Nat) : f2Mul a (b₁ ^^^ b₂) = f2Mul a 
           cases (f2Mul ((m + 1) / 2) b₂ <<< 1).testBit i <;> rfl
       · simp
 
+/-- Right multiplicative identity for `f2Mul`: `f2Mul a 1 = a`. -/
 @[simp] theorem f2Mul_one_right (a : Nat) : f2Mul a 1 = a := by
   induction a using Nat.strong_induction_on with
   | h a ih =>
@@ -426,6 +460,7 @@ theorem f2Mul_xor_right (a b₁ b₂ : Nat) : f2Mul a (b₁ ^^^ b₂) = f2Mul a 
       rw [f2Mul_succ (m + 1) 1 (Nat.succ_pos m), ih ((m + 1) / 2) hdiv]
       exact (nat_decomp_xor (m + 1)).symm
 
+/-- Associativity of carryless `𝔽₂[X]` multiplication `f2Mul`. -/
 theorem f2Mul_assoc (a b c : Nat) : f2Mul (f2Mul a b) c = f2Mul a (f2Mul b c) := by
   induction a using Nat.strong_induction_on with
   | h a ih =>
@@ -438,6 +473,7 @@ theorem f2Mul_assoc (a b c : Nat) : f2Mul (f2Mul a b) c = f2Mul a (f2Mul b c) :=
         f2Mul_xor_left, f2Mul_shiftLeft_one, ih ((m + 1) / 2) hdiv]
       split_ifs <;> simp
 
+/-- Commutativity of carryless `𝔽₂[X]` multiplication `f2Mul`. -/
 theorem f2Mul_comm (a b : Nat) : f2Mul a b = f2Mul b a := by
   induction a using Nat.strong_induction_on with
   | h a ih =>
@@ -449,6 +485,7 @@ theorem f2Mul_comm (a b : Nat) : f2Mul a b = f2Mul b a := by
       conv_rhs => rw [nat_decomp_xor (m + 1), f2Mul_xor_right]
       split_ifs <;> simp
 
+/-- Multiplying the first factor by `X^k` (`<<< k`) shifts the `𝔽₂[X]` product left by `k` bits. -/
 theorem f2Mul_shiftLeft (a b k : Nat) : f2Mul (a <<< k) b = (f2Mul a b) <<< k := by
   induction k with
   | zero => simp
@@ -457,6 +494,7 @@ theorem f2Mul_shiftLeft (a b k : Nat) : f2Mul (a <<< k) b = (f2Mul a b) <<< k :=
       simp [Nat.shiftLeft_eq, Nat.pow_succ, Nat.mul_assoc]
     rw [hs a, f2Mul_shiftLeft_one, ih, hs]
 
+/-- Degree-additivity in `𝔽₂[X]`: for positive `a, b`, `bitLen (f2Mul a b) = bitLen a + bitLen b - 1`. -/
 theorem bitLen_f2Mul {a b : Nat} (ha : 0 < a) (hb : 0 < b) :
     bitLen (f2Mul a b) = bitLen a + bitLen b - 1 := by
   induction a using Nat.strong_induction_on with
@@ -488,6 +526,7 @@ theorem bitLen_f2Mul {a b : Nat} (ha : 0 < a) (hb : 0 < b) :
         omega
       · simp [hleft, ha_len]
 
+/-- `𝔽₂[X]` is an integral domain: the product of two nonzero polynomials is nonzero. -/
 theorem f2Mul_ne_zero {a b : Nat} (ha : 0 < a) (hb : 0 < b) : 0 < f2Mul a b := by
   rw [← bitLen_pos_iff, bitLen_f2Mul ha hb]
   have := bitLen_pos_iff.mpr ha
@@ -519,9 +558,12 @@ decreasing_by
     omega
   exact Nat.lt_of_lt_of_le ha'lt (two_pow_bitLen_pred_le ha_pos)
 
+/-- Euclidean quotient of `a` divided by `m` in `𝔽₂[X]` (`(f2DivMod a m).1`). -/
 def f2Div (a m : Nat) : Nat := (f2DivMod a m).1
+/-- Euclidean remainder of `a` modulo `m` in `𝔽₂[X]` (`(f2DivMod a m).2`). -/
 def f2Mod (a m : Nat) : Nat := (f2DivMod a m).2
 
+/-- Specification of Euclidean division in `𝔽₂[X]`: for `0 < m`, `a = q * m + r` and `bitLen r < bitLen m`. -/
 theorem f2DivMod_spec {a m : Nat} (hm : 0 < m) :
     a = f2Mul (f2DivMod a m).1 m ^^^ (f2DivMod a m).2 ∧ bitLen (f2DivMod a m).2 < bitLen m := by
   induction a using Nat.strong_induction_on with
@@ -554,6 +596,7 @@ theorem f2DivMod_spec {a m : Nat} (hm : 0 < m) :
         _ = (f2Mul (f2DivMod a' m).1 m ^^^ (m <<< sh)) ^^^ (f2DivMod a' m).2 := by
           ac_rfl
 
+/-- Uniqueness of the Euclidean quotient and remainder `(q, r)` in `𝔽₂[X]` for `0 < m` and `bitLen r < bitLen m`. -/
 theorem f2DivMod_unique {a m q r : Nat} (hm : 0 < m)
     (heq : a = f2Mul q m ^^^ r) (hr : bitLen r < bitLen m) :
     f2Div a m = q ∧ f2Mod a m = r := by
@@ -594,13 +637,16 @@ theorem f2DivMod_unique {a m q r : Nat} (hm : 0 < m)
   have h2 := congrArg (· ^^^ r) hxor
   simpa [Nat.xor_assoc, Nat.xor_self] using h2.symm
 
+/-- For `0 < m`, the remainder `f2Mod a m` has strictly smaller `bitLen` than `m`. -/
 theorem f2Mod_lt {a m : Nat} (hm : 0 < m) : bitLen (f2Mod a m) < bitLen m :=
   (f2DivMod_spec (a := a) hm).2
 
+/-- If `bitLen a < bitLen m`, reducing `a` modulo `m` in `𝔽₂[X]` leaves `a` unchanged. -/
 theorem f2Mod_eq_self {a m : Nat} (ha : bitLen a < bitLen m) : f2Mod a m = a := by
   have hm : 0 < m := bitLen_pos_iff.mp (by omega)
   exact (f2DivMod_unique hm (q := 0) (r := a) (by simp) ha).2
 
+/-- Reduction modulo `m > 0` in `𝔽₂[X]` is linear over bitwise XOR. -/
 theorem f2Mod_xor (a b m : Nat) (hm : 0 < m) :
     f2Mod (a ^^^ b) m = f2Mod a m ^^^ f2Mod b m := by
   obtain ⟨ha, hra⟩ := f2DivMod_spec (a := a) hm
@@ -622,9 +668,11 @@ theorem f2Mod_xor (a b m : Nat) (hm : 0 < m) :
     _ = (f2Mul (f2DivMod a m).1 m ^^^ f2Mul (f2DivMod b m).1 m) ^^^
         ((f2DivMod a m).2 ^^^ (f2DivMod b m).2) := by ac_rfl
 
+/-- Idempotence of reduction modulo `m > 0` in `𝔽₂[X]`. -/
 theorem f2Mod_f2Mod (a m : Nat) (hm : 0 < m) : f2Mod (f2Mod a m) m = f2Mod a m :=
   f2Mod_eq_self (f2Mod_lt hm)
 
+/-- Reduction modulo `m > 0` respects the left factor of an `𝔽₂[X]` product. -/
 theorem f2Mod_f2Mul_left (a b m : Nat) (hm : 0 < m) :
     f2Mod (f2Mul a b) m = f2Mod (f2Mul (f2Mod a m) b) m := by
   obtain ⟨ha, _⟩ := f2DivMod_spec (a := a) hm
@@ -647,14 +695,17 @@ theorem f2Mod_f2Mul_left (a b m : Nat) (hm : 0 < m) :
           (f2DivMod (f2Mul (f2DivMod a m).2 b) m).2 := by
         ac_rfl
 
+/-- Reduction modulo `m > 0` respects both factors of an `𝔽₂[X]` product. -/
 theorem f2Mod_f2Mul (a b m : Nat) (hm : 0 < m) :
     f2Mod (f2Mul a b) m = f2Mod (f2Mul (f2Mod a m) (f2Mod b m)) m := by
   rw [f2Mod_f2Mul_left a b m hm, f2Mul_comm, f2Mod_f2Mul_left b (f2Mod a m) m hm, f2Mul_comm]
 
+/-- Reduction modulo `m > 0` respects the right factor of an `𝔽₂[X]` product. -/
 theorem f2Mod_f2Mul_right (a b m : Nat) (hm : 0 < m) :
     f2Mod (f2Mul a (f2Mod b m)) m = f2Mod (f2Mul a b) m := by
   rw [f2Mul_comm, ← f2Mod_f2Mul_left b a m hm, f2Mul_comm]
 
+/-- For `0 < m`, `f2Mod a m = 0` holds if and only if `a` is an `𝔽₂[X]` multiple of `m`. -/
 theorem f2Mod_eq_zero_iff_exists {a m : Nat} (hm : 0 < m) :
     f2Mod a m = 0 ↔ ∃ q, a = f2Mul q m := by
   constructor
@@ -667,6 +718,7 @@ theorem f2Mod_eq_zero_iff_exists {a m : Nat} (hm : 0 < m) :
   · rintro ⟨q, rfl⟩
     exact (f2DivMod_unique hm (q := q) (r := 0) (by simp) (by simp [bitLen_pos_iff.mpr hm])).2
 
+/-- Strict monotonicity: `bitLen a < bitLen b` implies `a < b`. -/
 theorem lt_of_bitLen_lt {a b : Nat} (h : bitLen a < bitLen b) : a < b := by
   have hb : 0 < b := bitLen_pos_iff.mp (by omega)
   have h1 : a < 2 ^ bitLen a := lt_two_pow_bitLen a
@@ -682,6 +734,7 @@ def f2Gcd (a b : Nat) : Nat :=
     f2Gcd b (f2Mod a b)
 termination_by b
 
+/-- Constructive Bezout and divisibility specification for `f2Gcd a b` in `𝔽₂[X]`: it is positive when `a > 0 ∨ b > 0`, divides both `a` and `b`, and equals `u * a + v * b` for some `u, v`. -/
 theorem f2Gcd_spec (a b : Nat) :
     (0 < a ∨ 0 < b → 0 < f2Gcd a b) ∧
     (0 < f2Gcd a b → f2Mod a (f2Gcd a b) = 0 ∧ f2Mod b (f2Gcd a b) = 0) ∧
@@ -727,6 +780,7 @@ theorem f2Gcd_spec (a b : Nat) :
         rw [huv, hmod_eq, f2Mul_xor_right, f2Mul_xor_left, ← f2Mul_assoc, f2Mul_comm u b]
         ac_rfl
 
+/-- Euclid's lemma in `𝔽₂[X]`: if `M ≥ 2` has no proper factor `d` with `2 ≤ d` and `bitLen d < bitLen M`, then `M ∣ A * B` implies `M ∣ A` or `M ∣ B`. -/
 theorem f2_euclid_of_no_proper_factor {M : Nat} (hM : 2 ≤ M)
     (hno : ∀ d : Nat, 2 ≤ d → bitLen d < bitLen M → f2Mod M d ≠ 0)
     {A B : Nat} (hAB : f2Mod (f2Mul A B) M = 0) :
@@ -965,6 +1019,7 @@ private theorem order_two_mod_pow3 {e d : Nat} (hdiv : 3 ^ (e + 1) ∣ 2 ^ d - 1
 def serretPoly (e : Nat) : Nat :=
   (1 <<< (2 * 3 ^ e)) ^^^ (1 <<< (3 ^ e)) ^^^ 1
 
+/-- The Serret trinomial `serretPoly e = X^(2·3^e) + X^(3^e) + 1` has `bitLen = 2 * 3 ^ e + 1` (degree `2 * 3 ^ e`). -/
 theorem serretPoly_deg (e : Nat) : bitLen (serretPoly e) = 2 * 3 ^ e + 1 := by
   have hk : 0 < 3 ^ e := Nat.pow_pos (by decide)
   have h1 : bitLen (1 : Nat) = 1 := by rw [bitLen_div_two (by decide)]; simp
@@ -979,10 +1034,12 @@ theorem serretPoly_deg (e : Nat) : bitLen (serretPoly e) = 2 * 3 ^ e + 1 := by
   rw [serretPoly, Nat.xor_assoc, bitLen_xor_eq_left hb2, bitLen_shiftLeft (by decide), h1]
   omega
 
+/-- Every Serret trinomial `serretPoly e` is strictly positive. -/
 theorem serretPoly_pos (e : Nat) : 0 < serretPoly e := by
   rw [← bitLen_pos_iff, serretPoly_deg]
   omega
 
+/-- Every Serret trinomial `serretPoly e` has constant term `1` (odd as a `Nat`), hence is coprime to `X`. -/
 theorem serretPoly_mod_two (e : Nat) : serretPoly e % 2 = 1 := by
   have hk : 1 ≤ 3 ^ e := Nat.one_le_pow e 3 (by decide)
   have ha : (1 <<< (2 * 3 ^ e)).testBit 0 = false := by
@@ -1004,14 +1061,17 @@ def f2PowMod (m a : Nat) : Nat → Nat
   | 0 => f2Mod 1 m
   | k + 1 => f2Mod (f2Mul a (f2PowMod m a k)) m
 
+/-- Modular powers `f2PowMod m a k` remain reduced: `bitLen (f2PowMod m a k) < bitLen m` for `0 < m`. -/
 theorem f2PowMod_lt (m a k : Nat) (hm : 0 < m) : bitLen (f2PowMod m a k) < bitLen m := by
   cases k with
   | zero => exact f2Mod_lt hm
   | succ k => exact f2Mod_lt hm
 
+/-- Reducing `f2PowMod m a k` modulo `m > 0` is a no-op. -/
 theorem f2Mod_f2PowMod (m a k : Nat) (hm : 0 < m) : f2Mod (f2PowMod m a k) m = f2PowMod m a k :=
   f2Mod_eq_self (f2PowMod_lt m a k hm)
 
+/-- Exponent addition law for `f2PowMod m a (x + y)` modulo `m > 0`. -/
 theorem f2PowMod_add (m a x y : Nat) (hm : 0 < m) :
     f2PowMod m a (x + y) = f2Mod (f2Mul (f2PowMod m a x) (f2PowMod m a y)) m := by
   induction x with
@@ -1028,6 +1088,7 @@ theorem f2PowMod_add (m a x y : Nat) (hm : 0 < m) :
             rw [← f2Mod_f2Mul_left _ _ m hm]
       _ = f2Mod (f2Mul (f2PowMod m a (x + 1)) (f2PowMod m a y)) m := rfl
 
+/-- Exponent multiplication law `f2PowMod m a (x * y) = f2PowMod m (f2PowMod m a x) y` modulo `m > 0`. -/
 theorem f2PowMod_mul (m a x y : Nat) (hm : 0 < m) :
     f2PowMod m a (x * y) = f2PowMod m (f2PowMod m a x) y := by
   induction y with
@@ -1035,6 +1096,7 @@ theorem f2PowMod_mul (m a x y : Nat) (hm : 0 < m) :
   | succ y ih =>
     rw [Nat.mul_succ, f2PowMod_add m a (x * y) x hm, ih, f2PowMod, f2Mul_comm (f2PowMod m a x)]
 
+/-- Order-divisibility lemma: if `a^x ≡ 1` and `a^y ≡ 1 (mod m)` with `2 ≤ m`, then `a^(gcd x y) ≡ 1 (mod m)`. -/
 theorem f2PowMod_gcd (m a x y : Nat) (hm : 2 ≤ m)
     (hx : f2PowMod m a x = 1) (hy : f2PowMod m a y = 1) :
     f2PowMod m a (Nat.gcd x y) = 1 := by
@@ -1070,16 +1132,19 @@ def listF2Prod (m : Nat) : List Nat → Nat
   | [] => f2Mod 1 m
   | x :: xs => f2Mod (f2Mul x (listF2Prod m xs)) m
 
+/-- The modular list product `listF2Prod m xs` has `bitLen` strictly less than `bitLen m` for `0 < m`. -/
 theorem listF2Prod_lt (m : Nat) (xs : List Nat) (hm : 0 < m) :
     bitLen (listF2Prod m xs) < bitLen m := by
   cases xs with
   | nil => exact f2Mod_lt hm
   | cons _ _ => exact f2Mod_lt hm
 
+/-- Reducing `listF2Prod m xs` modulo `m > 0` leaves it unchanged. -/
 theorem f2Mod_listF2Prod (m : Nat) (xs : List Nat) (hm : 0 < m) :
     f2Mod (listF2Prod m xs) m = listF2Prod m xs :=
   f2Mod_eq_self (listF2Prod_lt m xs hm)
 
+/-- Scaling every element of `xs` by `c` modulo `m > 0` multiplies `listF2Prod m xs` by `c ^ xs.length (mod m)`. -/
 theorem listF2Prod_map_const_mul (m c : Nat) (xs : List Nat) (hm : 0 < m) :
     listF2Prod m (xs.map fun x => f2Mod (f2Mul c x) m) =
       f2Mod (f2Mul (f2PowMod m c xs.length) (listF2Prod m xs)) m := by
@@ -1100,6 +1165,7 @@ theorem listF2Prod_map_const_mul (m c : Nat) (xs : List Nat) (hm : 0 < m) :
             (f2Mod (f2Mul x (listF2Prod m xs)) m)) m := by
           rw [f2Mod_f2Mul_left _ _ m hm, f2Mod_f2Mul_right _ _ m hm]
 
+/-- `listF2Prod m` is invariant under list permutations for `0 < m`. -/
 theorem listF2Prod_perm (m : Nat) (hm : 0 < m) :
     ∀ {xs ys : List Nat}, xs.Perm ys → listF2Prod m xs = listF2Prod m ys := by
   intro xs ys h
@@ -1175,6 +1241,7 @@ private theorem f2Mod_dvd_trans {a b c : Nat} (hb : 0 < b) (hc : 0 < c)
 private theorem bitLen_one_eq : bitLen (1 : Nat) = 1 := by
   rw [bitLen_div_two (by decide)]; simp
 
+/-- Constructive irreducibility of Serret trinomials over `𝔽₂`: for every `e : Nat`, `serretPoly e` has no proper divisor `d` with `2 ≤ d` and `bitLen d < bitLen (serretPoly e)`. -/
 theorem serretPoly_no_proper_factor (e : Nat) :
     ∀ d : Nat, 2 ≤ d → bitLen d < bitLen (serretPoly e) → f2Mod (serretPoly e) d ≠ 0 := by
   intro d₀
@@ -1394,6 +1461,7 @@ theorem serretPoly_no_proper_factor (e : Nat) :
       have hle : 2 * 3 ^ e ≤ d := Nat.le_of_dvd hd_pos h2dvd
       omega
 
+/-- Primality of `serretPoly e` in `𝔽₂[X]`: if `serretPoly e` divides `f2Mul A B`, then it divides `A` or `B`. -/
 theorem serretPoly_prime (e : Nat) {A B : Nat}
     (hAB : f2Mod (f2Mul A B) (serretPoly e) = 0) :
     f2Mod A (serretPoly e) = 0 ∨ f2Mod B (serretPoly e) = 0 := by
@@ -1409,6 +1477,7 @@ theorem serretPoly_prime (e : Nat) {A B : Nat}
 /-- Extension degree `q = 2 * 3^e` of `GF(2^q)`. -/
 def serretDeg (e : Nat) : Nat := 2 * 3 ^ e
 
+/-- The field extension degree `serretDeg e = 2 * 3 ^ e` is always at least `2`. -/
 theorem serretDeg_ge_two (e : Nat) : 2 ≤ serretDeg e := by
   have := Nat.one_le_pow e 3 (by decide)
   dsimp only [serretDeg]; omega
@@ -1416,6 +1485,7 @@ theorem serretDeg_ge_two (e : Nat) : 2 ≤ serretDeg e := by
 /-- Field multiplication in `GF(2^(2·3^e))`. -/
 def gfMul (e a b : Nat) : Nat := f2Mod (f2Mul a b) (serretPoly e)
 
+/-- Products in `GF(2^(serretDeg e))` stay within the canonical carrier `< 2 ^ serretDeg e`. -/
 theorem gfMul_lt (e a b : Nat) : gfMul e a b < 2 ^ serretDeg e := by
   have hbl := f2Mod_lt (a := f2Mul a b) (serretPoly_pos e)
   rw [serretPoly_deg e] at hbl
@@ -1423,28 +1493,35 @@ theorem gfMul_lt (e a b : Nat) : gfMul e a b < 2 ^ serretDeg e := by
   exact Nat.lt_of_lt_of_le (lt_two_pow_bitLen _)
     (Nat.pow_le_pow_right (by decide) (by dsimp only [serretDeg]; omega))
 
+/-- Commutativity of multiplication in `GF(2^(serretDeg e))`. -/
 theorem gfMul_comm (e a b : Nat) : gfMul e a b = gfMul e b a := by
   simp only [gfMul, f2Mul_comm]
 
+/-- Associativity of multiplication in `GF(2^(serretDeg e))`. -/
 theorem gfMul_assoc (e a b c : Nat) : gfMul e (gfMul e a b) c = gfMul e a (gfMul e b c) := by
   simp only [gfMul]
   rw [← f2Mod_f2Mul_left (f2Mul a b) c (serretPoly e) (serretPoly_pos e), f2Mul_assoc,
     f2Mod_f2Mul_right a (f2Mul b c) (serretPoly e) (serretPoly_pos e)]
 
+/-- Left distributivity of `GF(2^(serretDeg e))` multiplication over field addition (`^^^`). -/
 theorem gfMul_xor_left (e a₁ a₂ b : Nat) : gfMul e (a₁ ^^^ a₂) b = gfMul e a₁ b ^^^ gfMul e a₂ b := by
   simp only [gfMul, f2Mul_xor_left, f2Mod_xor _ _ _ (serretPoly_pos e)]
 
+/-- Right distributivity of `GF(2^(serretDeg e))` multiplication over field addition (`^^^`). -/
 theorem gfMul_xor_right (e a b₁ b₂ : Nat) : gfMul e a (b₁ ^^^ b₂) = gfMul e a b₁ ^^^ gfMul e a b₂ := by
   simp only [gfMul, f2Mul_xor_right, f2Mod_xor _ _ _ (serretPoly_pos e)]
 
+/-- Left zero law for `GF(2^(serretDeg e))` multiplication. -/
 @[simp] theorem gfMul_zero_left (e b : Nat) : gfMul e 0 b = 0 := by
   simp only [gfMul, f2Mul_zero_left]
   exact f2Mod_eq_self (by simp [bitLen_pos_iff.mpr (serretPoly_pos e)])
 
+/-- Right zero law for `GF(2^(serretDeg e))` multiplication. -/
 @[simp] theorem gfMul_zero_right (e a : Nat) : gfMul e a 0 = 0 := by
   simp only [gfMul, f2Mul_zero_right]
   exact f2Mod_eq_self (by simp [bitLen_pos_iff.mpr (serretPoly_pos e)])
 
+/-- Left multiplicative identity for `gfMul` on canonical field elements `b < 2 ^ serretDeg e`. -/
 theorem gfMul_one_left (e b : Nat) (hb : b < 2 ^ serretDeg e) : gfMul e 1 b = b := by
   simp only [gfMul, f2Mul_one_left]
   refine f2Mod_eq_self ?_
@@ -1453,9 +1530,11 @@ theorem gfMul_one_left (e b : Nat) (hb : b < 2 ^ serretDeg e) : gfMul e 1 b = b 
   dsimp only [serretDeg] at this
   omega
 
+/-- Right multiplicative identity for `gfMul` on canonical field elements `a < 2 ^ serretDeg e`. -/
 theorem gfMul_one_right (e a : Nat) (ha : a < 2 ^ serretDeg e) : gfMul e a 1 = a := by
   rw [gfMul_comm, gfMul_one_left e a ha]
 
+/-- Zero-divisor freeness of `GF(2^(serretDeg e))`: for canonical elements `a, b < 2 ^ serretDeg e`, `gfMul e a b = 0 ↔ a = 0 ∨ b = 0`. -/
 theorem gfMul_eq_zero_iff (e : Nat) {a b : Nat}
     (ha : a < 2 ^ serretDeg e) (hb : b < 2 ^ serretDeg e) :
     gfMul e a b = 0 ↔ a = 0 ∨ b = 0 := by
@@ -1475,6 +1554,7 @@ theorem gfMul_eq_zero_iff (e : Nat) {a b : Nat}
 /-- Reduce an integer into `GF(2^(2·3^e))`. -/
 def gfReduce (e a : Nat) : Nat := f2Mod a (serretPoly e)
 
+/-- Canonical reduction `gfReduce e a` maps any `Nat` into `< 2 ^ serretDeg e`. -/
 theorem gfReduce_lt (e a : Nat) : gfReduce e a < 2 ^ serretDeg e := by
   have hbl := f2Mod_lt (a := a) (serretPoly_pos e)
   rw [serretPoly_deg e] at hbl
@@ -1482,6 +1562,7 @@ theorem gfReduce_lt (e a : Nat) : gfReduce e a < 2 ^ serretDeg e := by
   exact Nat.lt_of_lt_of_le (lt_two_pow_bitLen _)
     (Nat.pow_le_pow_right (by decide) (by dsimp only [serretDeg]; omega))
 
+/-- `gfReduce e` is the identity on elements already below `2 ^ serretDeg e`. -/
 theorem gfReduce_of_lt (e a : Nat) (ha : a < 2 ^ serretDeg e) : gfReduce e a = a := by
   refine f2Mod_eq_self ?_
   have := bitLen_le_of_lt_pow ha
@@ -1492,6 +1573,7 @@ def evalGFPoly (e : Nat) : List Nat → Nat → Nat
   | [], _ => 0
   | c :: cs, x => gfReduce e c ^^^ gfMul e x (evalGFPoly e cs x)
 
+/-- Evaluating any coefficient list `cs` at `x` in `GF(2^(serretDeg e))` produces a canonical element `< 2 ^ serretDeg e`. -/
 theorem evalGFPoly_lt (e : Nat) (cs : List Nat) (x : Nat) :
     evalGFPoly e cs x < 2 ^ serretDeg e := by
   cases cs with
@@ -1499,11 +1581,13 @@ theorem evalGFPoly_lt (e : Nat) (cs : List Nat) (x : Nat) :
   | cons c cs =>
     exact Nat.xor_lt_two_pow (gfReduce_lt e c) (gfMul_lt e x _)
 
+/-- Pointwise addition (`^^^`) of univariate polynomials over `GF(2^q)` given as little-endian coefficient lists. -/
 def gfPolyXor : List Nat → List Nat → List Nat
   | [], ys => ys
   | xs, [] => xs
   | x :: xs, y :: ys => (x ^^^ y) :: gfPolyXor xs ys
 
+/-- The length of `gfPolyXor xs ys` is `max xs.length ys.length`. -/
 theorem gfPolyXor_length (xs ys : List Nat) :
     (gfPolyXor xs ys).length = max xs.length ys.length := by
   induction xs generalizing ys with
@@ -1517,6 +1601,7 @@ private theorem getD_cons_succ (x : Nat) (xs : List Nat) (i : Nat) :
     (x :: xs).getD (i + 1) 0 = xs.getD i 0 := by
   simp [List.getD_eq_getElem?_getD]
 
+/-- Coefficientwise lookup for `gfPolyXor`: index `i` is the XOR of the `i`-th coefficients (defaulting to `0`). -/
 theorem gfPolyXor_getD (xs ys : List Nat) (i : Nat) :
     (gfPolyXor xs ys).getD i 0 = xs.getD i 0 ^^^ ys.getD i 0 := by
   induction xs generalizing ys i with
@@ -1547,6 +1632,7 @@ private theorem gfPolyXor_mem_lt (e : Nat) (u v : List Nat)
       · exact ihu vs (fun z hz => hu z (by simp [hz]))
           (fun z hz => hv z (by simp [hz])) r hr
 
+/-- Polynomial evaluation `evalGFPoly e` is additive with respect to `gfPolyXor`. -/
 theorem evalGFPoly_xor (e : Nat) (xs ys : List Nat) (x : Nat) :
     evalGFPoly e (gfPolyXor xs ys) x = evalGFPoly e xs x ^^^ evalGFPoly e ys x := by
   induction xs generalizing ys with
@@ -1559,13 +1645,16 @@ theorem evalGFPoly_xor (e : Nat) (xs ys : List Nat) (x : Nat) :
         gfMul_xor_right]
       ac_rfl
 
+/-- Scales every coefficient of a `GF(2^(serretDeg e))` polynomial by the field scalar `s`. -/
 def gfPolyScale (e s : Nat) (cs : List Nat) : List Nat :=
   cs.map (gfMul e s)
 
+/-- Scalar multiplication `gfPolyScale` preserves coefficient-list length. -/
 @[simp] theorem gfPolyScale_length (e s : Nat) (cs : List Nat) :
     (gfPolyScale e s cs).length = cs.length := by
   simp [gfPolyScale]
 
+/-- Coefficientwise lookup for `gfPolyScale`: in-range coefficients are multiplied by `s`, out-of-range default to `0`. -/
 theorem gfPolyScale_getD (e s : Nat) (cs : List Nat) (i : Nat) :
     (gfPolyScale e s cs).getD i 0 = if i < cs.length then gfMul e s (cs.getD i 0) else 0 := by
   simp only [gfPolyScale, List.getD_eq_getElem?_getD, List.getElem?_map]
@@ -1581,6 +1670,7 @@ theorem gfPolyScale_getD (e s : Nat) (cs : List Nat) (i : Nat) :
       cases h
     simp [hlt]
 
+/-- Evaluating `gfPolyScale e s cs` at `x` equals `gfMul e s (evalGFPoly e cs x)`. -/
 theorem evalGFPoly_scale (e s : Nat) (cs : List Nat) (x : Nat) :
     evalGFPoly e (gfPolyScale e s cs) x = gfMul e s (evalGFPoly e cs x) := by
   induction cs with
@@ -1603,6 +1693,7 @@ def gfDiffQuo (e : Nat) (cs : List Nat) (x₀ : Nat) : List Nat :=
   | [] => []
   | _ :: rest => gfPolyXor rest (gfPolyScale e x₀ (gfDiffQuo e rest x₀))
 
+/-- The difference-quotient polynomial `gfDiffQuo e cs x₀` has length `cs.length - 1` (degree lowered by `1`). -/
 theorem gfDiffQuo_length (e : Nat) (cs : List Nat) (x₀ : Nat) :
     (gfDiffQuo e cs x₀).length = cs.length - 1 := by
   induction cs with
@@ -1613,6 +1704,7 @@ theorem gfDiffQuo_length (e : Nat) (cs : List Nat) (x₀ : Nat) :
     | nil => simp
     | cons a rest' => simp
 
+/-- Factor-theorem identity over `GF(2^(serretDeg e))`: `p(x) + p(x₀) = (x + x₀) * (gfDiffQuo e cs x₀)(x)`. -/
 theorem gfDiffQuo_eval (e : Nat) (cs : List Nat) (x x₀ : Nat) :
     evalGFPoly e cs x ^^^ evalGFPoly e cs x₀ =
       gfMul e (x ^^^ x₀) (evalGFPoly e (gfDiffQuo e cs x₀) x) := by
@@ -1816,6 +1908,7 @@ theorem gfPoly_roots_le_deg (e : Nat) :
           simp only [List.length_cons]
           omega
 
+/-- Distinctness bound over `GF(2^(serretDeg e))`: two degree-`≤ d` polynomials with canonical coefficients differing at some index agree on at most `d` field elements. -/
 theorem gfPoly_eq_roots_le_deg (e d : Nat) (cs₁ cs₂ : List Nat)
     (h1 : cs₁.length ≤ d + 1) (h2 : cs₂.length ≤ d + 1)
     (hc1 : ∀ c ∈ cs₁, c < 2 ^ serretDeg e) (hc2 : ∀ c ∈ cs₂, c < 2 ^ serretDeg e)
@@ -1849,11 +1942,13 @@ theorem gfPoly_eq_roots_le_deg (e d : Nat) (cs₁ cs₂ : List Nat)
   have hle := gfPoly_roots_le_deg e D roots hnd hroots hD_coeff hD_nz
   omega
 
-/-- Minimal Serret exponent `e` with `B ≤ 2^(2 * 3^e)`. -/
+/-- Fuel-bounded recursive search for the smallest Serret exponent `e` satisfying
+`B ≤ 2 ^ serretDeg e`. -/
 def serretExpAux (B e : Nat) : Nat → Nat
   | 0 => e
   | fuel + 1 => if B ≤ 2 ^ serretDeg e then e else serretExpAux B (e + 1) fuel
 
+/-- Computes a Serret exponent `e` with `B ≤ 2 ^ serretDeg e ≤ max 4 (B ^ 3)` by calling `serretExpAux B 0 B`. -/
 def serretExpFor (B : Nat) : Nat := serretExpAux B 0 B
 
 private theorem serretDeg_gt (e : Nat) : e + 1 ≤ serretDeg e := by
@@ -1864,6 +1959,7 @@ private theorem serretDeg_gt (e : Nat) : e + 1 ≤ serretDeg e := by
       rw [Nat.pow_succ]; omega
   exact hexp
 
+/-- Lower bound guaranteeing the field selected by `serretExpFor B` has size `2 ^ serretDeg (serretExpFor B) ≥ B`. -/
 theorem serretExpFor_ge (B : Nat) : B ≤ 2 ^ serretDeg (serretExpFor B) := by
   have hgen : ∀ fuel e, B ≤ 2 ^ serretDeg (e + fuel) →
       B ≤ 2 ^ serretDeg (serretExpAux B e fuel) := by
@@ -1903,6 +1999,7 @@ private theorem serretDeg_triple {e : Nat} (he : 1 ≤ e) :
   rw [hpow]
   omega
 
+/-- Cubic upper bound `2 ^ serretDeg (serretExpFor B) ≤ max 4 (B ^ 3)` keeping field-element bit widths polynomial in `log B`. -/
 theorem serretExpFor_ub (B : Nat) : 2 ^ serretDeg (serretExpFor B) ≤ max 4 (B ^ 3) := by
   have hgen : ∀ fuel e, (e = 0 ∨ (1 ≤ e ∧ 2 ^ serretDeg (e - 1) < B)) →
       2 ^ serretDeg (serretExpAux B e fuel) ≤ max 4 (B ^ 3) := by
@@ -1926,20 +2023,23 @@ theorem serretExpFor_ub (B : Nat) : 2 ^ serretDeg (serretExpFor B) ≤ max 4 (B 
       · exact ih (e + 1) (Or.inr ⟨Nat.succ_le_succ (Nat.zero_le _), by simpa using Nat.lt_of_not_ge hle⟩)
   exact hgen B 0 (Or.inl rfl)
 
-/-- Binary-word / natural-number encoding of fixed length `k`. -/
+/-- Decodes a little-endian binary word `w : Word` into its natural-number value. -/
 def wordToNat : Word → Nat
   | [] => 0
   | b :: bs => (if b then 1 else 0) + 2 * wordToNat bs
 
+/-- Encodes the low `k` bits of a natural number `n` as a little-endian `Word` of length `k`. -/
 def natToWord : Nat → Nat → Word
   | 0, _ => []
   | k + 1, n => (n % 2 = 1) :: natToWord k (n / 2)
 
+/-- `natToWord k n` always has length `k`. -/
 @[simp] theorem natToWord_length (k n : Nat) : (natToWord k n).length = k := by
   induction k generalizing n with
   | zero => simp [natToWord]
   | succ k ih => simp [natToWord, ih]
 
+/-- Decoding any binary word `w` yields a natural number strictly less than `2 ^ w.length`. -/
 theorem wordToNat_lt (w : Word) : wordToNat w < 2 ^ w.length := by
   induction w with
   | nil => simp [wordToNat]
@@ -1947,6 +2047,7 @@ theorem wordToNat_lt (w : Word) : wordToNat w < 2 ^ w.length := by
     simp only [wordToNat, List.length_cons, Nat.pow_succ]
     cases b <;> simp <;> omega
 
+/-- Round-trip identity `natToWord w.length (wordToNat w) = w`. -/
 theorem natToWord_wordToNat (w : Word) : natToWord w.length (wordToNat w) = w := by
   induction w with
   | nil => rfl
@@ -1962,6 +2063,7 @@ theorem natToWord_wordToNat (w : Word) : natToWord w.length (wordToNat w) = w :=
       have hdiv : (1 + 2 * wordToNat w) / 2 = wordToNat w := by omega
       simp [hmod, hdiv, ih]
 
+/-- Round-trip identity `wordToNat (natToWord k n) = n` for `n < 2 ^ k`. -/
 theorem wordToNat_natToWord {k n : Nat} (hn : n < 2 ^ k) : wordToNat (natToWord k n) = n := by
   induction k generalizing n with
   | zero =>
@@ -1976,6 +2078,7 @@ theorem wordToNat_natToWord {k n : Nat} (hn : n < 2 ^ k) : wordToNat (natToWord 
     have hm : n % 2 = 0 ∨ n % 2 = 1 := by omega
     rcases hm with hm | hm <;> simp [hm] <;> omega
 
+/-- There are exactly `2 ^ k` words in `wordsOfLen k`. -/
 theorem wordsOfLen_length (k : Nat) : (wordsOfLen k).length = 2 ^ k := by
   induction k with
   | zero => rfl
@@ -1983,6 +2086,7 @@ theorem wordsOfLen_length (k : Nat) : (wordsOfLen k).length = 2 ^ k := by
     simp only [wordsOfLen, List.length_append, List.length_map, ih, Nat.pow_succ]
     omega
 
+/-- Membership characterization: `w ∈ wordsOfLen k` if and only if `w.length = k`. -/
 theorem mem_wordsOfLen_iff (k : Nat) (w : Word) : w ∈ wordsOfLen k ↔ w.length = k := by
   induction k generalizing w with
   | zero =>
@@ -2017,6 +2121,7 @@ theorem mem_wordsOfLen_iff (k : Nat) (w : Word) : w ∈ wordsOfLen k ↔ w.lengt
           refine ⟨w, (ih w).mpr ?_, rfl⟩
           simp only [List.length_cons] at h; omega
 
+/-- `wordsOfLen k` contains no duplicate words. -/
 theorem wordsOfLen_nodup (k : Nat) : (wordsOfLen k).Nodup := by
   induction k with
   | zero => simp [wordsOfLen]
@@ -2030,6 +2135,7 @@ theorem wordsOfLen_nodup (k : Nat) : (wordsOfLen k).Nodup := by
     rcases hw2 with ⟨v, _, hv⟩
     cases hv
 
+/-- `wordsOfLen k` is a permutation of `(List.range (2 ^ k)).map (natToWord k)`. -/
 theorem wordsOfLen_perm_range (k : Nat) :
     (wordsOfLen k).Perm ((List.range (2 ^ k)).map (natToWord k)) := by
   refine list_nodup_perm_of_subset (wordsOfLen_nodup k) ?_ ?_ ?_
@@ -2045,12 +2151,14 @@ theorem wordsOfLen_perm_range (k : Nat) :
     refine List.mem_map.mpr ⟨wordToNat w, List.mem_range.mpr (hlen ▸ wordToNat_lt w), ?_⟩
     rw [← hlen, natToWord_wordToNat]
 
+/-- Counting `wordsOfLen k` satisfying `P` equals counting `n ∈ [0, 2^k)` satisfying `P (natToWord k n)`. -/
 theorem filter_wordsOfLen_eq_range (k : Nat) (P : Word → Bool) :
     ((wordsOfLen k).filter P).length =
       ((List.range (2 ^ k)).filter fun n => P (natToWord k n)).length := by
   rw [(wordsOfLen_perm_range k).filter P |>.length_eq, List.filter_map, List.length_map]
   rfl
 
+/-- `wordsOfLen (a + b)` is a permutation of all concatenations `u ++ v` with `u ∈ wordsOfLen a` and `v ∈ wordsOfLen b`. -/
 theorem wordsOfLen_add_perm (a b : Nat) :
     (wordsOfLen (a + b)).Perm ((wordsOfLen a).flatMap fun u => (wordsOfLen b).map fun v => u ++ v) := by
   refine list_nodup_perm_of_subset (wordsOfLen_nodup (a + b)) ?_ ?_ ?_
@@ -2092,6 +2200,7 @@ theorem wordsOfLen_add_perm (a b : Nat) :
     exact List.mem_map.mpr ⟨w.drop a, (mem_wordsOfLen_iff b _).mpr
       (by rw [List.length_drop, hlen, Nat.add_sub_cancel_left]), List.take_append_drop a w⟩
 
+/-- Fubini counting identity over split coin strings: the count of `(a + b)`-bit words satisfying `P` equals the sum over `a`-bit prefixes `u` of the count of `b`-bit suffixes `v` satisfying `P (u ++ v)`. -/
 theorem filter_wordsOfLen_add_sum (a b : Nat) (P : Word → Bool) :
     ((wordsOfLen (a + b)).filter P).length =
       ((wordsOfLen a).map fun u => ((wordsOfLen b).filter fun v => P (u ++ v)).length).sum := by
@@ -2108,6 +2217,7 @@ theorem filter_wordsOfLen_add_sum (a b : Nat) (P : Word → Bool) :
       rfl
   exact hsum (wordsOfLen a)
 
+/-- Markov-style list-sum bound: if `f x ≤ B` for every `x ∈ xs`, then `(xs.map f).sum ≤ xs.length * B`. -/
 theorem filter_sum_le_mul {α : Type} (xs : List α) (f : α → Nat) (B : Nat)
     (h : ∀ x ∈ xs, f x ≤ B) : (xs.map f).sum ≤ xs.length * B := by
   induction xs with
@@ -2131,11 +2241,13 @@ def arithEval (e : Nat) {n : Nat} : FiniteSearch.Formula n → (Fin n → Nat) �
   | .conj a b, xs => gfMul e (arithEval e a xs) (arithEval e b xs)
   | .neg a, xs => 1 ^^^ arithEval e a xs
 
+/-- The field size `2 ^ serretDeg e` is strictly greater than `1`, so `0` and `1` are distinct canonical elements of `GF(2^(serretDeg e))`. -/
 theorem one_lt_serretPow (e : Nat) : 1 < 2 ^ serretDeg e := by
   have h2 := serretDeg_ge_two e
   calc 1 < 2 ^ 2 := by decide
   _ ≤ 2 ^ serretDeg e := Nat.pow_le_pow_right (by decide) h2
 
+/-- Arithmetized formula evaluation `arithEval e f xs` always lands in the canonical field carrier `< 2 ^ serretDeg e`. -/
 theorem arithEval_lt (e : Nat) {n : Nat} (f : FiniteSearch.Formula n) (xs : Fin n → Nat) :
     arithEval e f xs < 2 ^ serretDeg e := by
   induction f with
@@ -2144,6 +2256,7 @@ theorem arithEval_lt (e : Nat) {n : Nat} (f : FiniteSearch.Formula n) (xs : Fin 
   | conj a b iha ihb => exact gfMul_lt e _ _
   | neg a iha => exact Nat.xor_lt_two_pow (one_lt_serretPow e) iha
 
+/-- Boolean agreement of arithmetization: on `{0, 1}`-valued inputs encoding `σ`, `arithEval e f` returns `1` when `f.eval σ = true` and `0` when `f.eval σ = false`. -/
 theorem arithEval_bool (e : Nat) {n : Nat} (f : FiniteSearch.Formula n) (σ : Fin n → Bool) :
     arithEval e f (fun i => if σ i then 1 else 0) = if f.eval σ then 1 else 0 := by
   have h0lt : (0 : Nat) < 2 ^ serretDeg e := Nat.pow_pos (by decide)
@@ -2169,6 +2282,7 @@ def gfPolyMul (e : Nat) : List Nat → List Nat → List Nat
   | _, [] => []
   | a :: as, bs => gfPolyXor (gfPolyScale e a bs) (0 :: gfPolyMul e as bs)
 
+/-- Coefficient-list length bound for polynomial multiplication: `(gfPolyMul e p q).length ≤ p.length + q.length - 1`. -/
 theorem gfPolyMul_length_le (e : Nat) (p q : List Nat) :
     (gfPolyMul e p q).length ≤ p.length + q.length - 1 := by
   induction p with
@@ -2185,6 +2299,7 @@ theorem gfPolyMul_length_le (e : Nat) (p q : List Nat) :
         simp only [List.length_cons] at ih' ⊢
         omega
 
+/-- Every coefficient of `gfPolyMul e p q` lies in the canonical carrier `< 2 ^ serretDeg e`. -/
 theorem gfPolyMul_mem_lt (e : Nat) (p q : List Nat) :
     ∀ c ∈ gfPolyMul e p q, c < 2 ^ serretDeg e := by
   induction p with
@@ -2205,6 +2320,7 @@ theorem gfPolyMul_mem_lt (e : Nat) (p q : List Nat) :
         · exact Nat.pow_pos (by decide)
         · exact ih s hs
 
+/-- Polynomial multiplication commutes with evaluation in `GF(2^(serretDeg e))`. -/
 theorem evalGFPoly_mul (e : Nat) (p q : List Nat) (x : Nat) :
     evalGFPoly e (gfPolyMul e p q) x = gfMul e (evalGFPoly e p x) (evalGFPoly e q x) := by
   induction p with
@@ -2232,6 +2348,7 @@ inductive ShamirOp where
   | lin (var : Nat)
   deriving DecidableEq, Repr
 
+/-- Extracts the variable index acted upon by a `ShamirOp` (either a quantifier elimination `.quant` or a Shen multilinearization `.lin`). -/
 def ShamirOp.var : ShamirOp → Nat
   | .quant _ v => v
   | .lin v => v
@@ -2242,8 +2359,10 @@ def shamirOpsFrom (i : Nat) : List Bool → List ShamirOp
   | q :: rest =>
     ShamirOp.quant q i :: ((List.range (i + 1)).map ShamirOp.lin ++ shamirOpsFrom (i + 1) rest)
 
+/-- Full Shamir/Shen operator schedule for quantifier prefix `qs`, starting at variable index `0`. -/
 def shamirOps (qs : List Bool) : List ShamirOp := shamirOpsFrom 0 qs
 
+/-- Quadratic length upper bound on `shamirOpsFrom i qs`: at most `qs.length * (i + qs.length + 1)` operators. -/
 theorem shamirOpsFrom_length (i : Nat) (qs : List Bool) :
     (shamirOpsFrom i qs).length ≤ qs.length * (i + qs.length + 1) := by
   induction qs generalizing i with
@@ -2261,6 +2380,7 @@ theorem shamirOpsFrom_length (i : Nat) (qs : List Bool) :
       omega
     omega
 
+/-- Quadratic length upper bound `(shamirOps qs).length ≤ (qs.length + 1) ^ 2` for the full Shamir/Shen schedule. -/
 theorem shamirOps_length_le (qs : List Bool) :
     (shamirOps qs).length ≤ (qs.length + 1) ^ 2 := by
   have h := shamirOpsFrom_length 0 qs
@@ -2277,6 +2397,7 @@ def finUpd {n : Nat} (xs : Fin n → Nat) (v val : Nat) : Fin n → Nat :=
 def finGet (e : Nat) {n : Nat} (xs : Fin n → Nat) (v : Nat) : Nat :=
   if h : v < n then gfReduce e (xs ⟨v, h⟩) else 0
 
+/-- `finGet e xs v` always returns a canonical field element `< 2 ^ serretDeg e` (reducing in-bounds entries and returning `0` out of bounds). -/
 theorem finGet_lt (e : Nat) {n : Nat} (xs : Fin n → Nat) (v : Nat) :
     finGet e xs v < 2 ^ serretDeg e := by
   dsimp only [finGet]
@@ -2284,6 +2405,7 @@ theorem finGet_lt (e : Nat) {n : Nat} (xs : Fin n → Nat) (v : Nat) :
   · exact gfReduce_lt e _
   · exact Nat.pow_pos (by decide)
 
+/-- Updating coordinate `v` via `finUpd` does not change `finGet` at any other coordinate `j ≠ v`. -/
 theorem finGet_finUpd_ne (e : Nat) {n : Nat} (xs : Fin n → Nat) {j v : Nat} (hne : j ≠ v) (T : Nat) :
     finGet e (finUpd xs v T) j = finGet e xs j := by
   by_cases hj : j < n
@@ -2305,6 +2427,7 @@ def evalOps (e : Nat) {n : Nat} : List ShamirOp → FiniteSearch.Formula n → (
     gfMul e (1 ^^^ xv) (evalOps e ops f (finUpd xs v 0)) ^^^
       gfMul e xv (evalOps e ops f (finUpd xs v 1))
 
+/-- Evaluating any Shamir/Shen operator tail `ops` on `(f, xs)` yields a canonical field element `< 2 ^ serretDeg e`. -/
 theorem evalOps_lt (e : Nat) {n : Nat} (ops : List ShamirOp)
     (f : FiniteSearch.Formula n) (xs : Fin n → Nat) :
     evalOps e ops f xs < 2 ^ serretDeg e := by
@@ -2318,6 +2441,7 @@ theorem evalOps_lt (e : Nat) {n : Nat} (ops : List ShamirOp)
       · exact Nat.xor_lt_two_pow (one_lt_serretPow e) (gfMul_lt e _ _)
     | lin v => exact Nat.xor_lt_two_pow (gfMul_lt e _ _) (gfMul_lt e _ _)
 
+/-- Writing back the existing `{0, 1}` value at coordinate `v` via `finUpd` leaves `xs` unchanged. -/
 theorem finUpd_bool_self {n : Nat} (xs : Fin n → Nat) (v : Nat)
     (hv : ∀ i : Fin n, i.val = v → xs i = 0 ∨ xs i = 1) :
     finUpd xs v (if h : v < n then xs ⟨v, h⟩ else 0) = xs := by
@@ -2328,6 +2452,7 @@ theorem finUpd_bool_self {n : Nat} (xs : Fin n → Nat) (v : Nat)
   · omega
   · rfl
 
+/-- Shen multilinearization operators `.lin 0, …, .lin (k - 1)` act as the identity whenever the first `k` coordinates of `xs` already lie in `{0, 1}`. -/
 theorem evalOps_lin_range_bool (e : Nat) {n : Nat} (k : Nat) (ops : List ShamirOp)
     (f : FiniteSearch.Formula n) (xs : Fin n → Nat)
     (hbool : ∀ i : Fin n, i.val < k → xs i = 0 ∨ xs i = 1) :
@@ -2418,6 +2543,7 @@ private theorem eval_substPrefix {i k n : Nat} (σ : Fin i → Bool) (h : i + k 
   | conj a b iha ihb => simp [substPrefix, FiniteSearch.Formula.eval, iha, ihb]
   | neg a iha => simp [substPrefix, FiniteSearch.Formula.eval, iha]
 
+/-- Inductive correctness of `evalOps` on `shamirOpsFrom i qs`: when the first `i` coordinates of `xs` encode the Boolean prefix `σ`, `evalOps` returns the `{0, 1}` truth value of `evalQBF qs (substPrefix σ h f)`. -/
 theorem evalOps_shamirOpsFrom_eq (e : Nat) (qs : List Bool) :
     ∀ (i n : Nat) (h : i + qs.length = n) (σ : Fin i → Bool)
       (f : FiniteSearch.Formula n) (xs : Fin n → Nat),
@@ -2503,6 +2629,7 @@ theorem evalOps_shamirOpsFrom_eq (e : Nat) (qs : List Bool) :
           Bool.false_or, Bool.true_or, Nat.xor_self, Nat.xor_zero,
           gfMul_one_left e 1 h1lt, gfMul_zero_left, gfMul_zero_right])
 
+/-- Root correctness of Shamir/Shen arithmetization: `evalOps e (shamirOps qs) f xs` returns `1` if `evalQBF qs f = true` and `0` otherwise, independent of the initial dummy vector `xs`. -/
 theorem evalOps_shamirOps_eq_evalQBF (e : Nat) (qs : List Bool)
     (f : FiniteSearch.Formula qs.length) (xs : Fin qs.length → Nat) :
     evalOps e (shamirOps qs) f xs = if evalQBF qs f then 1 else 0 := by
@@ -2524,6 +2651,7 @@ def arithPoly (e : Nat) {n : Nat} (f : FiniteSearch.Formula n)
   | .conj a b => gfPolyMul e (arithPoly e a xs v) (arithPoly e b xs v)
   | .neg a => gfPolyXor [1] (arithPoly e a xs v)
 
+/-- The univariate polynomial `arithPoly e f xs v` has degree at most `f.mass` (coefficient list length `≤ f.mass + 1`). -/
 theorem arithPoly_length_le (e : Nat) {n : Nat} (f : FiniteSearch.Formula n)
     (xs : Fin n → Nat) (v : Nat) :
     (arithPoly e f xs v).length ≤ f.mass + 1 := by
@@ -2540,6 +2668,7 @@ theorem arithPoly_length_le (e : Nat) {n : Nat} (f : FiniteSearch.Formula n)
     simp only [arithPoly, FiniteSearch.Formula.mass, gfPolyXor_length, List.length_singleton]
     omega
 
+/-- Every coefficient of `arithPoly e f xs v` is a canonical element of `GF(2^(serretDeg e))`. -/
 theorem arithPoly_mem_lt (e : Nat) {n : Nat} (f : FiniteSearch.Formula n)
     (xs : Fin n → Nat) (v : Nat) :
     ∀ c ∈ arithPoly e f xs v, c < 2 ^ serretDeg e := by
@@ -2559,6 +2688,7 @@ theorem arithPoly_mem_lt (e : Nat) {n : Nat} (f : FiniteSearch.Formula n)
     refine gfPolyXor_mem_lt e [1] (arithPoly e a xs v) (fun _ h => by
       rcases List.mem_singleton.mp h with rfl; exact one_lt_serretPow e) iha c hc
 
+/-- Evaluating `arithPoly e f xs v` at any canonical `T < 2 ^ serretDeg e` agrees with `arithEval e f (finUpd xs v T)`. -/
 theorem arithPoly_eval (e : Nat) {n : Nat} (f : FiniteSearch.Formula n)
     (xs : Fin n → Nat) (v T : Nat) (hT : T < 2 ^ serretDeg e) :
     evalGFPoly e (arithPoly e f xs v) T = arithEval e f (finUpd xs v T) := by
@@ -2613,6 +2743,7 @@ def evalOpsGFPoly (e : Nat) {n : Nat} :
         (gfPolyScale e (1 ^^^ xj) (evalOpsGFPoly e ops f (finUpd xs j 0) v))
         (gfPolyScale e xj (evalOpsGFPoly e ops f (finUpd xs j 1) v))
 
+/-- The coefficient list of `evalOpsGFPoly e ops f xs v` has length at most `opDegBound ops f v + 1`. -/
 theorem evalOpsGFPoly_length_le (e : Nat) {n : Nat} (ops : List ShamirOp)
     (f : FiniteSearch.Formula n) (xs : Fin n → Nat) (v : Nat) :
     (evalOpsGFPoly e ops f xs v).length ≤ opDegBound ops f v + 1 := by
@@ -2648,6 +2779,7 @@ theorem evalOpsGFPoly_length_le (e : Nat) {n : Nat} (ops : List ShamirOp)
         have h0 := ih (finUpd xs j 0); have h1 := ih (finUpd xs j 1)
         exact Nat.max_le.mpr ⟨h0, h1⟩
 
+/-- Every coefficient of `evalOpsGFPoly e ops f xs v` lies in the canonical field carrier `< 2 ^ serretDeg e`. -/
 theorem evalOpsGFPoly_mem_lt (e : Nat) {n : Nat} (ops : List ShamirOp)
     (f : FiniteSearch.Formula n) (xs : Fin n → Nat) (v : Nat) :
     ∀ c ∈ evalOpsGFPoly e ops f xs v, c < 2 ^ serretDeg e := by
@@ -2707,6 +2839,7 @@ private theorem finUpd_ge {n : Nat} (xs : Fin n → Nat) {j : Nat} (hj : ¬ j < 
   · omega
   · rfl
 
+/-- Evaluating `evalOpsGFPoly e ops f xs v` at any canonical `T < 2 ^ serretDeg e` agrees with `evalOps e ops f (finUpd xs v T)`. -/
 theorem evalOpsGFPoly_eval (e : Nat) {n : Nat} (ops : List ShamirOp)
     (f : FiniteSearch.Formula n) (xs : Fin n → Nat) (v T : Nat) (hT : T < 2 ^ serretDeg e) :
     evalGFPoly e (evalOpsGFPoly e ops f xs v) T = evalOps e ops f (finUpd xs v T) := by
@@ -2755,6 +2888,7 @@ theorem evalOpsGFPoly_eval (e : Nat) {n : Nat} (ops : List ShamirOp)
         rw [ih (finUpd xs j 0), ih (finUpd xs j 1)]
         simp only [evalOps, finUpd_comm xs heq, finGet_finUpd_ne e xs heq]
 
+/-- After a Shen multilinearization block `.lin 0, …, .lin (k - 1)`, the degree bound in every variable `v < k` is reduced to at most `1`. -/
 theorem opDegBound_lin_range {n : Nat} (k v : Nat) (ops : List ShamirOp)
     (f : FiniteSearch.Formula n) (hv : v < k) :
     opDegBound ((List.range k).map ShamirOp.lin ++ ops) f v ≤ 1 := by
@@ -2781,6 +2915,7 @@ theorem opDegBound_lin_range {n : Nat} (k v : Nat) (ops : List ShamirOp)
       rw [hskip v (ShamirOp.lin v :: ops) (Nat.le_refl v)]
       simp [opDegBound]
 
+/-- Uniform per-round degree bound for the Shamir/Shen schedule: at every step `k`, the univariate polynomial sent by the prover has degree at most `max 2 f.mass`. -/
 theorem shamirOps_deg_le (qs : List Bool) (f : FiniteSearch.Formula qs.length) :
     ∀ k : Nat, (hk : k < (shamirOps qs).length) →
       let ops := shamirOps qs
@@ -2852,6 +2987,7 @@ theorem shamirOps_deg_le (qs : List Bool) (f : FiniteSearch.Formula qs.length) :
 /-- Self-delimiting framing of an arbitrary bitstring (`unary w.length ++ w`). -/
 def frameWord (w : Word) : Word := SATCertificate.unary w.length ++ w
 
+/-- Self-delimiting prefix framing doubles each bit and appends a `false` terminator, so `(frameWord w).length = 2 * w.length + 1`. -/
 theorem frameWord_length (w : Word) : (frameWord w).length = 2 * w.length + 1 := by
   simp only [frameWord, List.length_append, SATCertificate.unary_length]
   omega
@@ -2874,12 +3010,14 @@ private theorem parseUnary_unary (n : Nat) (rest : Word) :
     rw [ih]
     rfl
 
+/-- Left inverse property: `unframeWord (frameWord w ++ tail) = some (w, tail)`. -/
 theorem unframeWord_frameWord (w tail : Word) :
     unframeWord (frameWord w ++ tail) = some (w, tail) := by
   simp only [frameWord, List.append_assoc, unframeWord, parseUnary_unary]
   simp only [List.length_append, Nat.le_add_right, ↓reduceIte,
     List.take_left, List.drop_left]
 
+/-- Soundness of `unframeWord`: returning `some (w, tail)` guarantees the input equals `frameWord w ++ tail`. -/
 theorem unframeWord_sound {xs w tail : Word} (h : unframeWord xs = some (w, tail)) :
     xs = frameWord w ++ tail := by
   unfold unframeWord at h
@@ -2898,6 +3036,7 @@ theorem unframeWord_sound {xs w tail : Word} (h : unframeWord xs = some (w, tail
 def takeNatField (w : Nat) (xs : Word) : Option (Nat × Word) :=
   if w ≤ xs.length then some (wordToNat (xs.take w), xs.drop w) else none
 
+/-- Round-trip decoding of a fixed-width `w`-bit unsigned field when `x < 2 ^ w`. -/
 theorem takeNatField_encode {w x : Nat} (hx : x < 2 ^ w) (tail : Word) :
     takeNatField w (natToWord w x ++ tail) = some (x, tail) := by
   have hlen : (natToWord w x).length = w := natToWord_length w x
@@ -2905,6 +3044,7 @@ theorem takeNatField_encode {w x : Nat} (hx : x < 2 ^ w) (tail : Word) :
   simp only [takeNatField, hle, ↓reduceIte]
   rw [List.take_left' hlen, List.drop_left' hlen, wordToNat_natToWord hx]
 
+/-- Soundness of `takeNatField w`: returning `some (x, tail)` implies `xs = natToWord w x ++ tail` and `x < 2 ^ w`. -/
 theorem takeNatField_sound {w : Nat} {xs : Word} {x : Nat} {tail : Word}
     (h : takeNatField w xs = some (x, tail)) :
     xs = natToWord w x ++ tail ∧ x < 2 ^ w := by
@@ -2926,6 +3066,7 @@ theorem takeNatField_sound {w : Nat} {xs : Word} {x : Nat} {tail : Word}
 def encodeNatVec (w : Nat) (xs : List Nat) : Word :=
   xs.flatMap (natToWord w)
 
+/-- Encoding a list of `xs.length` naturals at width `w` produces `xs.length * w` bits. -/
 theorem encodeNatVec_length (w : Nat) (xs : List Nat) :
     (encodeNatVec w xs).length = xs.length * w := by
   induction xs with
@@ -2947,6 +3088,7 @@ def decodeNatVec : Nat → Nat → Word → Option (List Nat × Word)
       | none => none
       | some (xs', tail) => some (x :: xs', tail)
 
+/-- Round-trip decoding of `encodeNatVec w xs ++ tail` when every entry of `xs` is strictly below `2 ^ w`. -/
 theorem decodeNatVec_encode (w : Nat) (xs : List Nat) (hxs : ∀ x ∈ xs, x < 2 ^ w) (tail : Word) :
     decodeNatVec xs.length w (encodeNatVec w xs ++ tail) = some (xs, tail) := by
   induction xs with
@@ -2958,12 +3100,14 @@ theorem decodeNatVec_encode (w : Nat) (xs : List Nat) (hxs : ∀ x ∈ xs, x < 2
     rw [show decodeNatVec xs.length w (List.flatMap (natToWord w) xs ++ tail) = some (xs, tail) from
       ih (fun z hz => hxs z (by simp [hz]))]
 
+/-- Variant of `decodeNatVec_encode` parameterized by an explicit length equality `xs.length = cnt`. -/
 theorem decodeNatVec_encode_of_len (cnt w : Nat) (xs : List Nat) (hcnt : xs.length = cnt)
     (hxs : ∀ x ∈ xs, x < 2 ^ w) (tail : Word) :
     decodeNatVec cnt w (encodeNatVec w xs ++ tail) = some (xs, tail) := by
   subst hcnt
   exact decodeNatVec_encode w xs hxs tail
 
+/-- Soundness of `decodeNatVec cnt w`: returning `some (xs, tail)` guarantees `ys = encodeNatVec w xs ++ tail`, `xs.length = cnt`, and every element of `xs` is below `2 ^ w`. -/
 theorem decodeNatVec_sound :
     ∀ (cnt w : Nat) (ys : Word) (xs : List Nat) (tail : Word),
       decodeNatVec cnt w ys = some (xs, tail) →
@@ -2993,21 +3137,28 @@ theorem decodeNatVec_sound :
         · exact hx
         · exact hmem z hz'
 
-/-- Canonical `ShamirQuery` parameters derived purely from `(qs, f)`. -/
+/-- Serret field exponent chosen large enough that `2 ^ serretDeg e` exceeds
+`3 * ((shamirOps qs).length * max 2 f.mass + 1)`, guaranteeing `≤ 1/3` soundness error
+across all Shamir/Shen rounds for `(qs, f)`. -/
 def shamirExp {qs : List Bool} (f : FiniteSearch.Formula qs.length) : Nat :=
   serretExpFor (3 * ((shamirOps qs).length * max 2 f.mass + 1))
 
+/-- Bit width `serretDeg (shamirExp f)` of each `GF(2^q)` element in Shamir queries for `(qs, f)`. -/
 def shamirWordBits {qs : List Bool} (f : FiniteSearch.Formula qs.length) : Nat :=
   serretDeg (shamirExp f)
 
+/-- Bit width needed to encode a Shamir/Shen round index `< (shamirOps qs).length`. -/
 def shamirStepBits (qs : List Bool) : Nat := bitLen (shamirOps qs).length
 
+/-- Bit width needed to encode a univariate polynomial coefficient index `≤ max 2 f.mass`. -/
 def shamirCoeffBits {qs : List Bool} (f : FiniteSearch.Formula qs.length) : Nat :=
   bitLen (max 2 f.mass)
 
+/-- Bit width needed to encode a bit position `< shamirWordBits f` inside a `GF(2^q)` coefficient. -/
 def shamirBitIdxBits {qs : List Bool} (f : FiniteSearch.Formula qs.length) : Nat :=
   bitLen (shamirWordBits f)
 
+/-- Exact bit length of the unpadded canonical Shamir query header for `(qs, f)`. -/
 def shamirHdrLen {qs : List Bool} (f : FiniteSearch.Formula qs.length) : Nat :=
   (frameWord (encodeQBF qs f)).length + 1 + shamirStepBits qs +
     qs.length * shamirWordBits f + shamirCoeffBits f + shamirBitIdxBits f
@@ -3033,6 +3184,7 @@ def ShamirQuery.Valid (Q : ShamirQuery) : Prop :=
   else
     Q.stepIdx = 0 ∧ Q.xs = List.replicate Q.qs.length 0 ∧ Q.coeffIdx = 0 ∧ Q.bitIdx = 0
 
+/-- Computable Boolean decision procedure for `ShamirQuery.Valid`. -/
 def ShamirQuery.validBool (Q : ShamirQuery) : Bool :=
   decide (Q.xs.length = Q.qs.length) &&
   Q.xs.all (fun x => decide (x < 2 ^ shamirWordBits Q.f)) &&
@@ -3046,6 +3198,7 @@ def ShamirQuery.validBool (Q : ShamirQuery) : Bool :=
     decide (Q.coeffIdx = 0) &&
     decide (Q.bitIdx = 0)
 
+/-- Reflection equivalence `Q.validBool = true ↔ Q.Valid`. -/
 theorem ShamirQuery.validBool_eq_true_iff (Q : ShamirQuery) :
     Q.validBool = true ↔ Q.Valid := by
   cases hp : Q.isPoly <;>
@@ -3061,6 +3214,7 @@ def encodeShamirHdr (qs : List Bool) (f : FiniteSearch.Formula qs.length)
     natToWord (shamirCoeffBits f) coeffIdx ++
     natToWord (shamirBitIdxBits f) bitIdx
 
+/-- When `xs.length = qs.length`, the encoded Shamir header has exact bit length `shamirHdrLen f`. -/
 theorem encodeShamirHdr_length (qs : List Bool) (f : FiniteSearch.Formula qs.length)
     (isPoly : Bool) (stepIdx : Nat) (xs : List Nat) (hxs : xs.length = qs.length)
     (coeffIdx bitIdx : Nat) :
@@ -3068,11 +3222,13 @@ theorem encodeShamirHdr_length (qs : List Bool) (f : FiniteSearch.Formula qs.len
   simp only [encodeShamirHdr, shamirHdrLen, List.length_append, List.length_singleton,
     natToWord_length, encodeNatVec_length, hxs]
 
+/-- Encodes a `ShamirQuery` header and right-pads it with `false` bits to length `padLen` so all self-check queries for a QBF share one fixed input length. -/
 def encodeShamirQuery (padLen : Nat) (qs : List Bool) (f : FiniteSearch.Formula qs.length)
     (isPoly : Bool) (stepIdx : Nat) (xs : List Nat) (coeffIdx bitIdx : Nat) : Word :=
   let hdr := encodeShamirHdr qs f isPoly stepIdx xs coeffIdx bitIdx
   hdr ++ List.replicate (padLen - hdr.length) false
 
+/-- When `xs.length = qs.length` and `shamirHdrLen f ≤ padLen`, `encodeShamirQuery` produces a word of exact length `padLen`. -/
 theorem encodeShamirQuery_length {padLen : Nat} {qs : List Bool}
     {f : FiniteSearch.Formula qs.length} {isPoly : Bool} {stepIdx : Nat} {xs : List Nat}
     (hxs : xs.length = qs.length) {coeffIdx bitIdx : Nat} (hpad : shamirHdrLen f ≤ padLen) :
@@ -3126,6 +3282,7 @@ private theorem eq_replicate_of_all_eq_false :
       exact congrArg (false :: ·) (ih h)
     | true => exact absurd h Bool.noConfusion
 
+/-- Round-trip decoding: every valid `ShamirQuery` encoded at `padLen ≥ shamirHdrLen Q.f` decodes back to `some Q`. -/
 theorem decodeShamirQuery_encodeShamirQuery {padLen : Nat} {Q : ShamirQuery}
     (hv : Q.Valid) (hpad : shamirHdrLen Q.f ≤ padLen) :
     decodeShamirQuery (encodeShamirQuery padLen Q.qs Q.f Q.isPoly Q.stepIdx Q.xs Q.coeffIdx Q.bitIdx) =
@@ -3165,6 +3322,7 @@ theorem decodeShamirQuery_encodeShamirQuery {padLen : Nat} {Q : ShamirQuery}
   simp only [all_eq_false_replicate, Bool.true_and,
     show (ShamirQuery.mk qs f isPoly stepIdx xs coeffIdx bitIdx).validBool = true from hv_bool, ↓reduceIte]
 
+/-- Soundness of `decodeShamirQuery`: if `decodeShamirQuery y = some Q`, then `y` is the canonical `encodeShamirQuery` encoding of `Q` at length `y.length`, `shamirHdrLen Q.f ≤ y.length`, and `Q.Valid` holds. -/
 theorem decodeShamirQuery_sound {y : Word} {Q : ShamirQuery} (h : decodeShamirQuery y = some Q) :
     y = encodeShamirQuery y.length Q.qs Q.f Q.isPoly Q.stepIdx Q.xs Q.coeffIdx Q.bitIdx ∧
       shamirHdrLen Q.f ≤ y.length ∧ Q.Valid := by
@@ -3225,6 +3383,7 @@ def listUpd : List Nat → Nat → Nat → List Nat
   | _ :: xs, 0, val => val :: xs
   | x :: xs, v + 1, val => x :: listUpd xs v val
 
+/-- Updating index `v` via `listUpd` preserves list length. -/
 theorem listUpd_length (xs : List Nat) (v val : Nat) : (listUpd xs v val).length = xs.length := by
   induction xs generalizing v with
   | nil => simp [listUpd]
@@ -3233,6 +3392,7 @@ theorem listUpd_length (xs : List Nat) (v val : Nat) : (listUpd xs v val).length
     | zero => simp [listUpd]
     | succ v => simp [listUpd, ih]
 
+/-- Updating an entry of `xs` with a value `< B` preserves the uniform `< B` bound on all entries. -/
 theorem listUpd_mem_lt {xs : List Nat} {B : Nat} (hxs : ∀ x ∈ xs, x < B)
     {val : Nat} (hval : val < B) (v : Nat) :
     ∀ y ∈ listUpd xs v val, y < B := by
@@ -3251,6 +3411,7 @@ theorem listUpd_mem_lt {xs : List Nat} {B : Nat} (hxs : ∀ x ∈ xs, x < B)
       · exact hxs y (by simp)
       · exact ih (fun z hz => hxs z (by simp [hz])) v y hy'
 
+/-- `listToFinFun` intertwines list update `listUpd` with function update `finUpd` when `xs.length = n`. -/
 theorem listToFinFun_listUpd {n : Nat} {xs : List Nat} (hxs : xs.length = n) (v val : Nat) :
     listToFinFun (n := n) (listUpd xs v val) = finUpd (listToFinFun xs) v val := by
   funext i
@@ -3297,6 +3458,7 @@ def bitsToNat : Nat → (Nat → Bool) → Nat
   | 0, _ => 0
   | w + 1, f => (if f 0 then 1 else 0) + 2 * bitsToNat w (fun j => f (j + 1))
 
+/-- Assembling `w` bits via `bitsToNat w f` yields a natural number strictly less than `2 ^ w`. -/
 theorem bitsToNat_lt (w : Nat) (f : Nat → Bool) : bitsToNat w f < 2 ^ w := by
   induction w generalizing f with
   | zero => simp [bitsToNat]
@@ -3305,6 +3467,7 @@ theorem bitsToNat_lt (w : Nat) (f : Nat → Bool) : bitsToNat w f < 2 ^ w := by
     have hih := ih (fun j => f (j + 1))
     cases f 0 <;> simp <;> omega
 
+/-- For `a < 2 ^ w`, reassembling `a.testBit 0, …, a.testBit (w - 1)` via `bitsToNat w` recovers `a`. -/
 theorem bitsToNat_testBit_eq {w a : Nat} (ha : a < 2 ^ w) :
     bitsToNat w (fun j => a.testBit j) = a := by
   induction w generalizing a with
@@ -3326,6 +3489,7 @@ theorem bitsToNat_testBit_eq {w a : Nat} (ha : a < 2 ^ w) :
     · have htb0 : a.testBit 0 = true := by rw [Nat.testBit_zero, hm]; rfl
       simp only [htb0, ↓reduceIte]; omega
 
+/-- Extensionality for `bitsToNat w`: bit predicates agreeing on all `j < w` produce the same natural number. -/
 theorem bitsToNat_congr (w : Nat) {f₁ f₂ : Nat → Bool} (h : ∀ j < w, f₁ j = f₂ j) :
     bitsToNat w f₁ = bitsToNat w f₂ := by
   induction w generalizing f₁ f₂ with
@@ -3334,6 +3498,7 @@ theorem bitsToNat_congr (w : Nat) {f₁ f₂ : Nat → Bool} (h : ∀ j < w, f�
     simp only [bitsToNat, h 0 (Nat.succ_pos w),
       ih (fun j hj => h (j + 1) (Nat.succ_lt_succ hj))]
 
+/-- Two coefficient lists with identical padded coefficients (`getD i 0`) evaluate identically at every point `x`. -/
 theorem evalGFPoly_eq_of_getD_eq (e : Nat) (p q : List Nat)
     (h : ∀ i, p.getD i 0 = q.getD i 0) (x : Nat) :
     evalGFPoly e p x = evalGFPoly e q x := by
@@ -3367,11 +3532,13 @@ def readPolyFromOracle (padLen : Nat) (qs : List Bool) (f : FiniteSearch.Formula
     bitsToNat wLen fun bIdx =>
       O (encodeShamirQuery padLen qs f true stepIdx xs cIdx bIdx)
 
+/-- `readPolyFromOracle` reads exactly `max 2 f.mass + 1` coefficients (degrees `0` through `max 2 f.mass`). -/
 theorem readPolyFromOracle_length (padLen : Nat) (qs : List Bool)
     (f : FiniteSearch.Formula qs.length) (stepIdx : Nat) (xs : List Nat) (O : Word → Bool) :
     (readPolyFromOracle padLen qs f stepIdx xs O).length = max 2 f.mass + 1 := by
   simp [readPolyFromOracle]
 
+/-- Every coefficient reconstructed by `readPolyFromOracle` is a canonical `GF(2^(shamirWordBits f))` element. -/
 theorem readPolyFromOracle_mem_lt (padLen : Nat) (qs : List Bool)
     (f : FiniteSearch.Formula qs.length) (stepIdx : Nat) (xs : List Nat) (O : Word → Bool) :
     ∀ c ∈ readPolyFromOracle padLen qs f stepIdx xs O, c < 2 ^ shamirWordBits f := by
@@ -4064,42 +4231,54 @@ end ShamirSelfChecker
 
 section KannanSynthGadgets
 
-/-- Derived formula combinators over `FiniteSearch.Formula V`. -/
+/-- Constant-true formula `.neg .falsum` over `FiniteSearch.Formula V`. -/
 def fTrue {V : Nat} : FiniteSearch.Formula V := .neg .falsum
+/-- Disjunction `a ∨ b` encoded as `.neg (.conj (.neg a) (.neg b))` in `FiniteSearch.Formula V`. -/
 def fDisj {V : Nat} (a b : FiniteSearch.Formula V) : FiniteSearch.Formula V :=
   .neg (.conj (.neg a) (.neg b))
+/-- Material implication `a → b` encoded as `fDisj (.neg a) b` in `FiniteSearch.Formula V`. -/
 def fImpl {V : Nat} (a b : FiniteSearch.Formula V) : FiniteSearch.Formula V :=
   fDisj (.neg a) b
+/-- Biconditional `a ↔ b` encoded as `.conj (fImpl a b) (fImpl b a)` in `FiniteSearch.Formula V`. -/
 def fIff {V : Nat} (a b : FiniteSearch.Formula V) : FiniteSearch.Formula V :=
   .conj (fImpl a b) (fImpl b a)
+/-- Exclusive-OR `a ⊕ b` encoded as `(a ∧ ¬b) ∨ (¬a ∧ b)` in `FiniteSearch.Formula V`. -/
 def fXor {V : Nat} (a b : FiniteSearch.Formula V) : FiniteSearch.Formula V :=
   fDisj (.conj a (.neg b)) (.conj (.neg a) b)
 
+/-- Right-folded conjunction of a list of formulas, defaulting to `fTrue` on `[]`. -/
 def fAndList {V : Nat} : List (FiniteSearch.Formula V) → FiniteSearch.Formula V
   | [] => fTrue
   | f :: fs => .conj f (fAndList fs)
 
+/-- Right-folded disjunction of a list of formulas, defaulting to `.falsum` on `[]`. -/
 def fOrList {V : Nat} : List (FiniteSearch.Formula V) → FiniteSearch.Formula V
   | [] => .falsum
   | f :: fs => fDisj f (fOrList fs)
 
+/-- `fTrue` evaluates to `true` under every assignment. -/
 @[simp] theorem eval_fTrue {V : Nat} (τ : Fin V → Bool) : (fTrue (V := V)).eval τ = true := rfl
+/-- `fDisj a b` evaluates to `a.eval τ || b.eval τ`. -/
 @[simp] theorem eval_fDisj {V : Nat} (a b : FiniteSearch.Formula V) (τ : Fin V → Bool) :
     (fDisj a b).eval τ = (a.eval τ || b.eval τ) := by
   cases ha : a.eval τ <;> cases hb : b.eval τ <;>
     simp [fDisj, FiniteSearch.Formula.eval, ha, hb]
+/-- `fImpl a b` evaluates to `!a.eval τ || b.eval τ`. -/
 @[simp] theorem eval_fImpl {V : Nat} (a b : FiniteSearch.Formula V) (τ : Fin V → Bool) :
     (fImpl a b).eval τ = (!a.eval τ || b.eval τ) := by
   simp [fImpl, FiniteSearch.Formula.eval]
+/-- `fIff a b` evaluates to `a.eval τ == b.eval τ`. -/
 @[simp] theorem eval_fIff {V : Nat} (a b : FiniteSearch.Formula V) (τ : Fin V → Bool) :
     (fIff a b).eval τ = (a.eval τ == b.eval τ) := by
   cases ha : a.eval τ <;> cases hb : b.eval τ <;>
     simp [fIff, FiniteSearch.Formula.eval, ha, hb]
+/-- `fXor a b` evaluates to `xor (a.eval τ) (b.eval τ)`. -/
 @[simp] theorem eval_fXor {V : Nat} (a b : FiniteSearch.Formula V) (τ : Fin V → Bool) :
     (fXor a b).eval τ = xor (a.eval τ) (b.eval τ) := by
   cases ha : a.eval τ <;> cases hb : b.eval τ <;>
     simp [fXor, FiniteSearch.Formula.eval, ha, hb]
 
+/-- `fAndList fs` evaluates to `true` if and only if every formula in `fs` evaluates to `true`. -/
 theorem eval_fAndList {V : Nat} (fs : List (FiniteSearch.Formula V)) (τ : Fin V → Bool) :
     (fAndList fs).eval τ = true ↔ ∀ f ∈ fs, f.eval τ = true := by
   induction fs with
@@ -4114,6 +4293,7 @@ theorem eval_fAndList {V : Nat} (fs : List (FiniteSearch.Formula V)) (τ : Fin V
     · intro h
       exact ⟨h f (by simp), fun g hg => h g (by simp [hg])⟩
 
+/-- `fOrList fs` evaluates to `true` if and only if some formula in `fs` evaluates to `true`. -/
 theorem eval_fOrList {V : Nat} (fs : List (FiniteSearch.Formula V)) (τ : Fin V → Bool) :
     (fOrList fs).eval τ = true ↔ ∃ f ∈ fs, f.eval τ = true := by
   induction fs with
@@ -4129,26 +4309,31 @@ theorem eval_fOrList {V : Nat} (fs : List (FiniteSearch.Formula V)) (τ : Fin V 
       · exact Or.inl hgt
       · exact Or.inr ⟨g, hg', hgt⟩
 
+/-- Exact AST mass of `fDisj a b`: `a.mass + b.mass + 4`. -/
 theorem mass_fDisj {V : Nat} (a b : FiniteSearch.Formula V) :
     (fDisj a b).mass = a.mass + b.mass + 4 := by
   simp only [fDisj, FiniteSearch.Formula.mass]
   omega
 
+/-- Exact AST mass of `fImpl a b`: `a.mass + b.mass + 5`. -/
 theorem mass_fImpl {V : Nat} (a b : FiniteSearch.Formula V) :
     (fImpl a b).mass = a.mass + b.mass + 5 := by
   simp only [fImpl, mass_fDisj, FiniteSearch.Formula.mass]
   omega
 
+/-- Exact AST mass of `fIff a b`: `2 * a.mass + 2 * b.mass + 11`. -/
 theorem mass_fIff {V : Nat} (a b : FiniteSearch.Formula V) :
     (fIff a b).mass = 2 * a.mass + 2 * b.mass + 11 := by
   simp only [fIff, FiniteSearch.Formula.mass, mass_fImpl]
   omega
 
+/-- Exact AST mass of `fXor a b`: `2 * a.mass + 2 * b.mass + 8`. -/
 theorem mass_fXor {V : Nat} (a b : FiniteSearch.Formula V) :
     (fXor a b).mass = 2 * a.mass + 2 * b.mass + 8 := by
   simp only [fXor, mass_fDisj, FiniteSearch.Formula.mass]
   omega
 
+/-- Linear mass bound for `fAndList fs` when every element has mass `≤ B`. -/
 theorem mass_fAndList_le {V : Nat} (fs : List (FiniteSearch.Formula V)) (B : Nat)
     (h : ∀ f ∈ fs, f.mass ≤ B) :
     (fAndList fs).mass ≤ fs.length * (B + 1) + 2 := by
@@ -4160,6 +4345,7 @@ theorem mass_fAndList_le {V : Nat} (fs : List (FiniteSearch.Formula V)) (B : Nat
     simp only [fAndList, FiniteSearch.Formula.mass, List.length_cons, Nat.succ_mul]
     omega
 
+/-- Linear mass bound for `fOrList fs` when every element has mass `≤ B`. -/
 theorem mass_fOrList_le {V : Nat} (fs : List (FiniteSearch.Formula V)) (B : Nat)
     (h : ∀ f ∈ fs, f.mass ≤ B) :
     (fOrList fs).mass ≤ fs.length * (B + 4) + 1 := by
@@ -4175,10 +4361,12 @@ theorem mass_fOrList_le {V : Nat} (fs : List (FiniteSearch.Formula V)) (B : Nat)
 def fVarSafe (V i : Nat) : FiniteSearch.Formula V :=
   if h : i < V then .var ⟨i, h⟩ else .falsum
 
+/-- When `i < V`, `fVarSafe V i` evaluates to `τ ⟨i, h⟩`. -/
 @[simp] theorem eval_fVarSafe {V i : Nat} (h : i < V) (τ : Fin V → Bool) :
     (fVarSafe V i).eval τ = τ ⟨i, h⟩ := by
   simp [fVarSafe, h, FiniteSearch.Formula.eval]
 
+/-- `fVarSafe V i` has mass at most `2` (whether in bounds or defaulting to `.falsum`). -/
 theorem mass_fVarSafe_le (V i : Nat) : (fVarSafe V i).mass ≤ 2 := by
   dsimp only [fVarSafe]
   split_ifs <;> simp [FiniteSearch.Formula.mass]
@@ -4192,6 +4380,7 @@ def fAtMostOne {V : Nat} (w : Nat) (x : Nat → FiniteSearch.Formula V) : Finite
 def fExactOne {V : Nat} (w : Nat) (x : Nat → FiniteSearch.Formula V) : FiniteSearch.Formula V :=
   .conj (fOrList ((List.range w).map x)) (fAtMostOne w x)
 
+/-- `fAtMostOne w x` holds if and only if at most one index `i < w` satisfies `(x i).eval τ = true`. -/
 theorem eval_fAtMostOne {V : Nat} (w : Nat) (x : Nat → FiniteSearch.Formula V) (τ : Fin V → Bool) :
     (fAtMostOne w x).eval τ = true ↔
       ∀ i j, j < i → i < w → (x j).eval τ = true → (x i).eval τ = false := by
@@ -4210,6 +4399,7 @@ theorem eval_fAtMostOne {V : Nat} (w : Nat) (x : Nat → FiniteSearch.Formula V)
     · rfl
     · rw [h i j hji hiw hj]; rfl
 
+/-- `fExactOne w x` holds if and only if there is a unique index `i < w` with `(x i).eval τ = true`. -/
 theorem eval_fExactOne {V : Nat} (w : Nat) (x : Nat → FiniteSearch.Formula V) (τ : Fin V → Bool) :
     (fExactOne w x).eval τ = true ↔
       ∃ i, i < w ∧ ∀ j < w, (x j).eval τ = decide (j = i) := by
@@ -4232,6 +4422,7 @@ theorem eval_fExactOne {V : Nat} (w : Nat) (x : Nat → FiniteSearch.Formula V) 
     rw [hj'eq, decide_eq_true_eq] at hj't; subst hj't
     exact hi'eq.trans (decide_eq_false (Nat.ne_of_gt hj'i'))
 
+/-- Quadratic mass upper bound on `fExactOne w x` in `w` when each `x i` has mass `≤ B`. -/
 theorem mass_fExactOne_le {V : Nat} (w : Nat) (x : Nat → FiniteSearch.Formula V) (B : Nat)
     (hx : ∀ i < w, (x i).mass ≤ B) :
     (fExactOne w x).mass ≤ 2 * ((w + 1) * (w + 1) * (2 * B + 5)) + 4 := by
@@ -4290,6 +4481,7 @@ theorem mass_fExactOne_le {V : Nat} (w : Nat) (x : Nat → FiniteSearch.Formula 
 def fEqConst {V : Nat} (B : Nat) (x : Nat → FiniteSearch.Formula V) (c : Nat) : FiniteSearch.Formula V :=
   fAndList ((List.range B).map fun b => if c.testBit b then x b else .neg (x b))
 
+/-- `fEqConst B x c` holds if and only if the `B` formula bits `x 0, …, x (B - 1)` match the low `B` bits of `c`. -/
 theorem eval_fEqConst {V : Nat} (B : Nat) (x : Nat → FiniteSearch.Formula V) (c : Nat)
     (τ : Fin V → Bool) :
     (fEqConst B x c).eval τ = true ↔ ∀ b < B, (x b).eval τ = c.testBit b := by
@@ -4305,6 +4497,7 @@ theorem eval_fEqConst {V : Nat} (B : Nat) (x : Nat → FiniteSearch.Formula V) (
     have hb_eq := h b hb
     cases hc : c.testBit b <;> simp [hc, hb_eq, FiniteSearch.Formula.eval]
 
+/-- Linear mass upper bound on `fEqConst B x c` in `B` when each bit formula has mass `≤ M`. -/
 theorem mass_fEqConst_le {V : Nat} (B : Nat) (x : Nat → FiniteSearch.Formula V) (c M : Nat)
     (hx : ∀ b < B, (x b).mass ≤ M) :
     (fEqConst B x c).mass ≤ B * (M + 2) + 2 := by
@@ -4317,6 +4510,7 @@ theorem mass_fEqConst_le {V : Nat} (B : Nat) (x : Nat → FiniteSearch.Formula V
   dsimp only [fEqConst]
   simpa only [List.length_map, List.length_range] using hm
 
+/-- Right-step unfolding `bitsToNat (k + 1) f = bitsToNat k f + (if f k then 2 ^ k else 0)`. -/
 theorem bitsToNat_succ_right (k : Nat) (f : Nat → Bool) :
     bitsToNat (k + 1) f = bitsToNat k f + (if f k then 2 ^ k else 0) := by
   induction k generalizing f with
@@ -4405,6 +4599,7 @@ private theorem cmpConst_step_even (bx0 : Bool) (rest s : Nat) (hs : s % 2 = 0) 
   · simp only [↓reduceIte, Bool.not_true, Bool.and_false, Bool.or_false, decide_eq_decide]
     exact ⟨⟨fun h => by omega, fun h => by omega⟩, ⟨fun h => by omega, fun h => by omega⟩⟩
 
+/-- Soundness of the `B`-bit ripple-carry adder formula `fRippleAdd`: every prefix `k ≤ B` satisfies `sum[0..k) + carry[k-1] * 2^k = a[0..k) + b[0..k)`. -/
 theorem eval_fRippleAdd {V : Nat} (B : Nat) (a b cout sum : Nat → FiniteSearch.Formula V)
     (τ : Fin V → Bool) :
     (fRippleAdd B a b cout sum).eval τ = true →
@@ -4447,6 +4642,7 @@ theorem eval_fRippleAdd {V : Nat} (B : Nat) (a b cout sum : Nat → FiniteSearch
         (if k = 0 then false else (cout (k - 1)).eval τ) (2 ^ k)
     omega
 
+/-- Completeness of `fRippleAdd`: the true binary sum and prefix-carry bits of any `n₁, n₂ : Nat` satisfy `fRippleAdd`. -/
 theorem eval_fRippleAdd_complete {V : Nat} (B : Nat) (a b cout sum : Nat → FiniteSearch.Formula V)
     (τ : Fin V → Bool) (n₁ n₂ : Nat)
     (ha : ∀ k < B, (a k).eval τ = n₁.testBit k)
@@ -4505,6 +4701,7 @@ theorem eval_fRippleAdd_complete {V : Nat} (B : Nat) (a b cout sum : Nat → Fin
     beq_iff_eq, hcin, ha_k, hb_k, hs_k, hc_k]
   exact hadd_bit
 
+/-- Linear mass upper bound `B * (38 * M + 106) + 2` for the `B`-bit ripple-carry adder formula. -/
 theorem mass_fRippleAdd_le {V : Nat} (B : Nat) (a b cout sum : Nat → FiniteSearch.Formula V)
     (M : Nat) (ha : ∀ k < B, (a k).mass ≤ M) (hb : ∀ k < B, (b k).mass ≤ M)
     (hc : ∀ k < B, (cout k).mass ≤ M) (hs : ∀ k < B, (sum k).mass ≤ M) :
@@ -4545,6 +4742,7 @@ def fCmpConst {V : Nat} : Nat → (Nat → FiniteSearch.Formula V) → Nat →
     else
       (p.1, fDisj p.1 (.conj p.2 (.neg x0)))
 
+/-- Correctness of the pair `fCmpConst k x s`: its first component decides `bitsToNat k x < s` and its second decides `bitsToNat k x ≤ s`. -/
 theorem eval_fCmpConst {V : Nat} (k : Nat) (x : Nat → FiniteSearch.Formula V) (s : Nat)
     (τ : Fin V → Bool) :
     ((fCmpConst k x s).1.eval τ = decide (bitsToNat k (fun j => (x j).eval τ) < s)) ∧
@@ -4566,6 +4764,7 @@ theorem eval_fCmpConst {V : Nat} (k : Nat) (x : Nat → FiniteSearch.Formula V) 
     · simp only [hmod, ↓reduceIte, eval_fDisj, FiniteSearch.Formula.eval, ih'.1, ih'.2]
       exact cmpConst_step_even bx0 rest s (by omega)
 
+/-- Mass upper bound `2 ^ k * (2 * M + 10)` on both components of `fCmpConst k x s` (used with `k = bitLen (4 * S + 32)`, which is logarithmic in `S`, so `2 ^ k` is linear in `S`). -/
 theorem mass_fCmpConst_le {V : Nat} (k : Nat) (x : Nat → FiniteSearch.Formula V) (s M : Nat)
     (hx : ∀ j < k, (x j).mass ≤ M) :
     (fCmpConst k x s).1.mass ≤ 2 ^ k * (2 * M + 10) ∧
@@ -4605,9 +4804,11 @@ def stripOracleGate : OracleCircuit.Gate → OracleCircuit.Gate
   | .oracle _ => .falsum
   | g => g
 
+/-- Maps `stripOracleGate` over every gate of `C`, producing an oracle-free circuit with identical `varCount`, gate count, and `output`. -/
 def stripOracleCircuit (C : OracleCircuit.Circuit) : OracleCircuit.Circuit :=
   ⟨C.varCount, C.gates.map stripOracleGate, C.output⟩
 
+/-- Stripping oracle gates preserves circuit well-formedness (`C.WellFormed`). -/
 theorem stripOracleCircuit_wellFormed {C : OracleCircuit.Circuit} (hwf : C.WellFormed) :
     (stripOracleCircuit C).WellFormed := by
   refine ⟨by simp only [stripOracleCircuit, List.length_map]; exact hwf.1, fun ⟨i, hi⟩ => ?_⟩
@@ -4618,6 +4819,7 @@ theorem stripOracleCircuit_wellFormed {C : OracleCircuit.Circuit} (hwf : C.WellF
   | falsum | verum | oracle _ => rfl
   | input _ | neg _ | conj _ _ => rw [hg] at hvi; exact hvi
 
+/-- Replacing an `.oracle` gate by `.falsum` never increases its `OracleCircuit.encodeGate` bit length. -/
 theorem encodeGate_stripOracleGate_length_le (g : OracleCircuit.Gate) :
     (OracleCircuit.encodeGate (stripOracleGate g)).length ≤ (OracleCircuit.encodeGate g).length := by
   cases g with
@@ -4627,6 +4829,7 @@ theorem encodeGate_stripOracleGate_length_le (g : OracleCircuit.Gate) :
       List.length_nil, OracleCircuit.unary_length]
     omega
 
+/-- Monotonicity of `OracleCircuit.encodeGates` bit length under any pointwise length-nonincreasing gate transformation. -/
 theorem encodeGates_length_map_le (f : OracleCircuit.Gate → OracleCircuit.Gate)
     (hf : ∀ g, (OracleCircuit.encodeGate (f g)).length ≤ (OracleCircuit.encodeGate g).length)
     (gs : List OracleCircuit.Gate) :
@@ -4637,6 +4840,7 @@ theorem encodeGates_length_map_le (f : OracleCircuit.Gate → OracleCircuit.Gate
     simp only [List.map_cons, OracleCircuit.encodeGates, List.flatMap_cons, List.length_append] at ih ⊢
     exact Nat.add_le_add (hf g) ih
 
+/-- Stripping oracle gates never increases total circuit encoding length `OracleCircuit.encode`. -/
 theorem encode_stripOracleCircuit_length_le (C : OracleCircuit.Circuit) :
     (OracleCircuit.encode (stripOracleCircuit C)).length ≤ (OracleCircuit.encode C).length := by
   simp only [OracleCircuit.encode, stripOracleCircuit, List.length_append, List.length_map,
@@ -4655,15 +4859,18 @@ private theorem evalGates_map_stripOracle (z : Word) (gs : List OracleCircuit.Ga
       cases g <;> rfl
     rw [hg, ih]
 
+/-- Under the empty oracle (`evalPure`), stripping oracle gates preserves circuit evaluation on every input word `z`. -/
 theorem evalPure_stripOracleCircuit (C : OracleCircuit.Circuit) (z : Word) :
     evalPure (stripOracleCircuit C) z = evalPure C z := by
   simp only [evalPure, OracleCircuit.evaluate, stripOracleCircuit, evalGates_map_stripOracle]
 
+/-- Every encoded gate occupies at least `3` bits in `OracleCircuit.encodeGate`. -/
 theorem encodeGate_length_ge_three (g : OracleCircuit.Gate) :
     3 ≤ (OracleCircuit.encodeGate g).length := by
   cases g <;> simp only [OracleCircuit.encodeGate, List.length_append, List.length_cons,
     List.length_nil] <;> omega
 
+/-- A list of `gs.length` gates requires at least `3 * gs.length` bits in `OracleCircuit.encodeGates`. -/
 theorem encodeGates_length_ge (gs : List OracleCircuit.Gate) :
     3 * gs.length ≤ (OracleCircuit.encodeGates gs).length := by
   induction gs with
@@ -4674,12 +4881,14 @@ theorem encodeGates_length_ge (gs : List OracleCircuit.Gate) :
       List.length_cons] at ih ⊢
     omega
 
+/-- Exact bit-length formula for `OracleCircuit.encode C` in terms of `varCount`, `gates.length`, `output`, header delimiters, and `encodeGates C.gates`. -/
 theorem encode_circuit_length_eq (C : OracleCircuit.Circuit) :
     (OracleCircuit.encode C).length =
       C.varCount + C.gates.length + C.output + 3 + (OracleCircuit.encodeGates C.gates).length := by
   simp only [OracleCircuit.encode, List.length_append, OracleCircuit.unary_length]
   omega
 
+/-- Structural bounds forced by `C.WellFormed`, `C.varCount = m`, and `(encode C).length ≤ S`: `1 ≤ C.gates.length ≤ S / 4` and `m + 3 ≤ S`. -/
 theorem encode_circuit_min_bounds {C : OracleCircuit.Circuit} (hwf : C.WellFormed)
     {m S : Nat} (hvc : C.varCount = m) (hle : (OracleCircuit.encode C).length ≤ S) :
     1 ≤ C.gates.length ∧ C.gates.length ≤ S / 4 ∧ m + 3 ≤ S := by
@@ -4750,6 +4959,7 @@ private theorem evalGates_getElem (A : Word → Bool) (z : Word) :
       rw [hlen, Nat.add_assoc, Nat.add_comm 1 t] at ih'
       exact ih'
 
+/-- Uniqueness of gate wire values on an oracle-free well-formed circuit: any function `val : Nat → Bool` satisfying each gate's local transition equation agrees with `OracleCircuit.evalGates emptyOracle` at every gate index `t < C.gates.length`. -/
 theorem evalGates_gate_agree {C : OracleCircuit.Circuit} (hwf : C.WellFormed)
     (hz_no_oracle : ∀ g ∈ C.gates, match g with | .oracle _ => False | _ => True)
     (z : Word) (val : Nat → Bool)
@@ -4801,19 +5011,29 @@ theorem evalGates_gate_agree {C : OracleCircuit.Circuit} (hwf : C.WellFormed)
 
 /-! ### Parameterization, Layout, and Construction of `varTableSynthFormula` -/
 
+/-- Number of truth-table bits (`2 ^ m`) for `m`-input circuits in `varTableSynthFormula m S`. -/
 def synthTcnt (m : Nat) : Nat := 2 ^ m
+/-- Maximum possible gate count (`S / 4`) for a well-formed circuit of encoding bit length at most `S`. -/
 def synthGmax (S : Nat) : Nat := S / 4
+/-- One-hot domain width (`max m (synthGmax S)`) for each gate slot's first argument index (either an input wire `< m` or a prior gate `< Gmax`). -/
 def synthW1 (m S : Nat) : Nat := max m (synthGmax S)
+/-- One-hot domain width (`synthGmax S`) for each gate slot's second argument index (used by `.conj` gates). -/
 def synthW2 (S : Nat) : Nat := synthGmax S
+/-- Bit width (`bitLen (4 * S + 32)`) of the binary encoding-length accumulators inside `varTableSynthFormula m S`, large enough to prevent overflow across all `Gmax` slots. -/
 def synthB (S : Nat) : Nat := bitLen (4 * S + 32)
+/-- Number of Boolean witness variables allocated per gate slot in `varTableSynthFormula m S`. -/
 def synthStride (m S : Nat) : Nat :=
   8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 6 * synthB S
+/-- Total number of existential circuit-witness variables in `varTableSynthFormula m S` (`synthGmax S * synthStride m S` when `1 ≤ synthGmax S ∧ m + 3 ≤ S`, and `0` otherwise). -/
 def synthWitnessCnt (m S : Nat) : Nat :=
   if 1 ≤ synthGmax S ∧ m + 3 ≤ S then synthGmax S * synthStride m S else 0
+/-- Total variable count (`synthTcnt m + synthWitnessCnt m S`) of `varTableSynthFormula m S`, placing truth-table variables first followed by gate-slot witness variables. -/
 def synthVarCount (m S : Nat) : Nat := synthTcnt m + synthWitnessCnt m S
 
+/-- Starting variable index of gate slot `t` inside `varTableSynthFormula m S`. -/
 def synthSlotBase (m S t : Nat) : Nat := synthTcnt m + t * synthStride m S
 
+/-- In-bounds guarantee `synthSlotBase m S t + off < synthVarCount m S` for every valid gate slot `t < synthGmax S` and offset `off < synthStride m S`. -/
 theorem synthSlotBase_add_lt {m S t off : Nat}
     (hok : 1 ≤ synthGmax S ∧ m + 3 ≤ S) (ht : t < synthGmax S) (hoff : off < synthStride m S) :
     synthSlotBase m S t + off < synthVarCount m S := by
@@ -4824,39 +5044,56 @@ theorem synthSlotBase_add_lt {m S t off : Nat}
     Nat.mul_le_mul_right _ ht
   omega
 
+/-- Formula variable for truth-table entry `T[idx]` (`0 ≤ idx < 2 ^ m`). -/
 def svTable (m S idx : Nat) : FiniteSearch.Formula (synthVarCount m S) :=
   fVarSafe (synthVarCount m S) idx
+/-- Formula variable indicating whether gate slot `t` is active (part of the witnessed circuit). -/
 def svActive (m S t : Nat) : FiniteSearch.Formula (synthVarCount m S) :=
   fVarSafe (synthVarCount m S) (synthSlotBase m S t)
+/-- Formula variable indicating whether gate slot `t` is the designated output gate `C.output`. -/
 def svIsOut (m S t : Nat) : FiniteSearch.Formula (synthVarCount m S) :=
   fVarSafe (synthVarCount m S) (synthSlotBase m S t + 1)
+/-- Formula variable indicating whether gate slot `t` strictly precedes `C.output` (accounting for `C.output` unary length bits). -/
 def svBeforeOut (m S t : Nat) : FiniteSearch.Formula (synthVarCount m S) :=
   fVarSafe (synthVarCount m S) (synthSlotBase m S t + 2)
+/-- One-hot formula variable selecting gate kind `k ∈ {0..4}` (`.falsum`, `.verum`, `.input`, `.neg`, `.conj`) for slot `t`. -/
 def svKind (m S t k : Nat) : FiniteSearch.Formula (synthVarCount m S) :=
   fVarSafe (synthVarCount m S) (synthSlotBase m S t + 3 + k)
+/-- One-hot formula variable selecting first argument index `u < synthW1 m S` for slot `t`. -/
 def svArg1 (m S t u : Nat) : FiniteSearch.Formula (synthVarCount m S) :=
   fVarSafe (synthVarCount m S) (synthSlotBase m S t + 8 + u)
+/-- One-hot formula variable selecting second argument index `v < synthW2 S` for `.conj` in slot `t`. -/
 def svArg2 (m S t v : Nat) : FiniteSearch.Formula (synthVarCount m S) :=
   fVarSafe (synthVarCount m S) (synthSlotBase m S t + 8 + synthW1 m S + v)
+/-- Formula variable holding the evaluated Boolean output of gate slot `t` on the `idx`-th `m`-bit input word. -/
 def svVal (m S t idx : Nat) : FiniteSearch.Formula (synthVarCount m S) :=
   fVarSafe (synthVarCount m S) (synthSlotBase m S t + 8 + synthW1 m S + synthW2 S + idx)
+/-- Auxiliary wire variable holding gate slot `t`'s first operand value on input `idx` (decoupling `.conj` operand selection). -/
 def svW1 (m S t idx : Nat) : FiniteSearch.Formula (synthVarCount m S) :=
   fVarSafe (synthVarCount m S) (synthSlotBase m S t + 8 + synthW1 m S + synthW2 S + synthTcnt m + idx)
+/-- Auxiliary wire variable holding gate slot `t`'s second operand value on input `idx` (used by `.conj`). -/
 def svW2 (m S t idx : Nat) : FiniteSearch.Formula (synthVarCount m S) :=
   fVarSafe (synthVarCount m S) (synthSlotBase m S t + 8 + synthW1 m S + synthW2 S + 2 * synthTcnt m + idx)
+/-- Bit `b` of slot `t`'s primary encoding-length increment (gate tag, gate-count/output unary overhead, and first argument). -/
 def svDelta1 (m S t b : Nat) : FiniteSearch.Formula (synthVarCount m S) :=
   fVarSafe (synthVarCount m S) (synthSlotBase m S t + 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + b)
+/-- Bit `b` of slot `t`'s secondary encoding-length increment (second argument index `v` for `.conj`, or `0` otherwise). -/
 def svDelta2 (m S t b : Nat) : FiniteSearch.Formula (synthVarCount m S) :=
   fVarSafe (synthVarCount m S) (synthSlotBase m S t + 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + synthB S + b)
+/-- Bit `b` of slot `t`'s intermediate bit-length accumulator `svPrevAcc + svDelta1`. -/
 def svMidAcc (m S t b : Nat) : FiniteSearch.Formula (synthVarCount m S) :=
   fVarSafe (synthVarCount m S) (synthSlotBase m S t + 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 2 * synthB S + b)
+/-- Bit `b` of slot `t`'s output bit-length accumulator `svMidAcc + svDelta2`. -/
 def svAcc (m S t b : Nat) : FiniteSearch.Formula (synthVarCount m S) :=
   fVarSafe (synthVarCount m S) (synthSlotBase m S t + 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 3 * synthB S + b)
+/-- Bit `b` of the ripple-carry vector for `svPrevAcc + svDelta1 = svMidAcc` in slot `t`. -/
 def svCarry1 (m S t b : Nat) : FiniteSearch.Formula (synthVarCount m S) :=
   fVarSafe (synthVarCount m S) (synthSlotBase m S t + 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 4 * synthB S + b)
+/-- Bit `b` of the ripple-carry vector for `svMidAcc + svDelta2 = svAcc` in slot `t`. -/
 def svCarry2 (m S t b : Nat) : FiniteSearch.Formula (synthVarCount m S) :=
   fVarSafe (synthVarCount m S) (synthSlotBase m S t + 8 + synthW1 m S + synthW2 S + 3 * synthTcnt m + 5 * synthB S + b)
 
+/-- Bit `b` of the bit-length accumulator entering slot `t` (constant `m + 3` at `t = 0`, and `svAcc m S (t - 1) b` for `t > 0`). -/
 def svPrevAcc (m S t b : Nat) : FiniteSearch.Formula (synthVarCount m S) :=
   if t = 0 then (if (m + 3).testBit b then fTrue else .falsum) else svAcc m S (t - 1) b
 
@@ -4997,17 +5234,20 @@ private theorem evalTable_eq_getD {m : Nat} {T z : Word} (hT : T.length = 2 ^ m)
 def combAssign {a b : Nat} (α : Fin a → Bool) (β : Fin b → Bool) : Fin (a + b) → Bool :=
   fun i => if h : i.1 < a then α ⟨i.1, h⟩ else β ⟨i.1 - a, by omega⟩
 
+/-- Indexing `combAssign α β` in the left block `i < a` returns `α ⟨i, hi⟩`. -/
 @[simp] theorem combAssign_left {a b : Nat} (α : Fin a → Bool) (β : Fin b → Bool)
     {i : Nat} (hi : i < a) :
     combAssign α β ⟨i, by omega⟩ = α ⟨i, hi⟩ := by
   simp [combAssign, hi]
 
+/-- Indexing `combAssign α β` in the right block `a + j` returns `β ⟨j, hj⟩`. -/
 @[simp] theorem combAssign_right {a b : Nat} (α : Fin a → Bool) (β : Fin b → Bool)
     {j : Nat} (hj : j < b) :
     combAssign α β ⟨a + j, by omega⟩ = β ⟨j, hj⟩ := by
   have hnot : ¬ (a + j < a) := by omega
   simp [combAssign, hnot]
 
+/-- Converts a truth-table word `T` into a `Fin (synthTcnt m) → Bool` assignment (padding out-of-range indices with `false`). -/
 def wordToFinFun (m : Nat) (T : Word) : Fin (synthTcnt m) → Bool :=
   fun i => T.getD i.1 false
 
@@ -6257,6 +6497,7 @@ private theorem varTableSynthFormula_complete_of_circuit (m S : Nat)
 
 end SlotCompleteIrred
 
+/-- Completeness of `varTableSynthFormula m S`: every truth table `T ∈ coveredTables m S` admits a witness assignment `w` satisfying `varTableSynthFormula m S`. -/
 theorem varTableSynthFormula_complete {m S : Nat} {T : Word} (hcov : T ∈ coveredTables m S) :
     ∃ w : Fin (synthWitnessCnt m S) → Bool,
       (varTableSynthFormula m S).eval (combAssign (wordToFinFun m T) w) = true := by
@@ -7130,6 +7371,7 @@ private theorem synth_reconstruct_enc_le {m S : Nat} (τ : Fin (synthVarCount m 
 
 end SynthReconstructIrred
 
+/-- Soundness of `varTableSynthFormula m S`: any satisfying assignment `τ` projects on its truth-table variables to a table in `coveredTables m S`. -/
 theorem varTableSynthFormula_sound {m S : Nat} (τ : Fin (synthVarCount m S) → Bool)
     (hsat : (varTableSynthFormula m S).eval τ = true) :
     ((List.range (synthTcnt m)).map fun idx => (svTable m S idx).eval τ) ∈ coveredTables m S := by
@@ -7162,6 +7404,7 @@ theorem varTableSynthFormula_sound {m S : Nat} (τ : Fin (synthVarCount m S) →
   have henc_le := synth_reconstruct_enc_le τ hok hcmp_sat hslot hGle hact_eq hout_uniq hG_len hwf_rec hno_rec hgate_prop
   exact (mem_coveredTables_iff m S _).mpr ⟨reconstructSynthCircuit m S τ, henc_le, hwf_rec, hvc_rec, htab_rec⟩
 
+/-- Exact characterization of `varTableSynthFormula m S`: for any `T` of length `2 ^ m`, `∃ w, (varTableSynthFormula m S).eval (combAssign (wordToFinFun m T) w) = true` holds if and only if `T ∈ coveredTables m S`. -/
 theorem satisfiable_varTableSynthFormula_iff {m S : Nat} {T : Word} (hT : T.length = 2 ^ m) :
     (∃ w : Fin (synthWitnessCnt m S) → Bool,
       (varTableSynthFormula m S).eval (combAssign (wordToFinFun m T) w) = true) ↔
@@ -7266,6 +7509,7 @@ private theorem add11_le {a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 b1 b2 b3 b4 b5 b6 b
   Nat.add_le_add_right (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add
     (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add h1 h2) h3) h4) h5) h6) h7) h8) h9) h10) h11) c
 
+/-- Polynomial AST mass upper bound `30000 * (2 ^ m + S + 1) * (S + 1) ^ 2` on `varTableSynthFormula m S`. -/
 theorem varTableSynthFormula_mass_le (m S : Nat) :
     (varTableSynthFormula m S).mass ≤ 30000 * (2 ^ m + S + 1) * (S + 1) ^ 2 := by
   by_cases hok : 1 ≤ synthGmax S ∧ m + 3 ≤ S
@@ -7446,6 +7690,7 @@ def mapFormulaVars {n m : Nat} (g : Fin n → Fin m) :
   | .neg a => .neg (mapFormulaVars g a)
   | .conj a b => .conj (mapFormulaVars g a) (mapFormulaVars g b)
 
+/-- Variable-renaming semantics: `(mapFormulaVars g F).eval a = F.eval (a ∘ g)`. -/
 theorem eval_mapFormulaVars {n m : Nat} (g : Fin n → Fin m)
     (F : FiniteSearch.Formula n) (a : Fin m → Bool) :
     (mapFormulaVars g F).eval a = F.eval (fun i => a (g i)) := by
@@ -7455,6 +7700,7 @@ theorem eval_mapFormulaVars {n m : Nat} (g : Fin n → Fin m)
   | neg x ih => simp only [mapFormulaVars, FiniteSearch.Formula.eval, ih]
   | conj x y ihx ihy => simp only [mapFormulaVars, FiniteSearch.Formula.eval, ihx, ihy]
 
+/-- Variable renaming via `mapFormulaVars` preserves exact AST mass. -/
 theorem mass_mapFormulaVars {n m : Nat} (g : Fin n → Fin m) (F : FiniteSearch.Formula n) :
     (mapFormulaVars g F).mass = F.mass := by
   induction F with
@@ -7463,6 +7709,7 @@ theorem mass_mapFormulaVars {n m : Nat} (g : Fin n → Fin m) (F : FiniteSearch.
   | neg x ih => simp only [mapFormulaVars, FiniteSearch.Formula.mass, ih]
   | conj x y ihx ihy => simp only [mapFormulaVars, FiniteSearch.Formula.mass, ihx, ihy]
 
+/-- Bit-length upper bound `(SATCertificate.encodeBody f).length ≤ (n + 3) * f.mass` for an `n`-variable formula. -/
 theorem encodeBody_length_le_mass_mul :
     ∀ {n : Nat} (f : FiniteSearch.Formula n),
       (SATCertificate.encodeBody f).length ≤ (n + 3) * f.mass := by
@@ -7492,6 +7739,7 @@ def evalQBFPred : (qs : List Bool) → ((Fin qs.length → Bool) → Bool) → B
       evalQBFPred qs (fun α => P (FiniteSearch.extend false α)) &&
         evalQBFPred qs (fun α => P (FiniteSearch.extend true α))
 
+/-- `evalQBF qs f` equals `evalQBFPred qs (fun α => f.eval α)`. -/
 theorem evalQBF_eq_evalQBFPred :
     ∀ (qs : List Bool) (f : FiniteSearch.Formula qs.length),
       evalQBF qs f = evalQBFPred qs (fun α => f.eval α) := by
@@ -7504,6 +7752,7 @@ theorem evalQBF_eq_evalQBFPred :
       (dsimp only [evalQBF, evalQBFPred]; rw [ih (f.restrict false), ih (f.restrict true)];
         simp only [FiniteSearch.Formula.eval_restrict])
 
+/-- Extensionality of `evalQBFPred qs` under pointwise equality of Boolean predicates. -/
 theorem evalQBFPred_congr :
     ∀ {qs : List Bool} {P Q : (Fin qs.length → Bool) → Bool},
       (∀ α, P α = Q α) → evalQBFPred qs P = evalQBFPred qs Q := by
@@ -7529,6 +7778,7 @@ private theorem extend_cast_symm {k : Nat} (b q : Bool)
 private theorem fin_elim0_eq (α f : Fin 0 → Bool) : α = f :=
   funext fun i => Fin.elim0 i
 
+/-- A block of `k` existential (`true`) quantifiers in `evalQBFPred` evaluates to `true` if and only if `∃ α : Fin k → Bool, P α = true`. -/
 theorem evalQBFPred_replicate_true :
     ∀ (k : Nat) (P : (Fin k → Bool) → Bool),
       evalQBFPred (List.replicate k true)
@@ -7557,6 +7807,7 @@ theorem evalQBFPred_replicate_true :
       · rw [hb] at hα; exact Or.inl ⟨β, hα⟩
       · rw [hb] at hα; exact Or.inr ⟨β, hα⟩
 
+/-- A block of `k` universal (`false`) quantifiers in `evalQBFPred` evaluates to `true` if and only if `∀ β : Fin k → Bool, P β = true`. -/
 theorem evalQBFPred_replicate_false :
     ∀ (k : Nat) (P : (Fin k → Bool) → Bool),
       evalQBFPred (List.replicate k false)
@@ -7613,6 +7864,7 @@ private theorem extend_combAssign {a b : Nat} (t : Bool)
         congr 1
         exact Fin.ext (by dsimp only; omega)
 
+/-- Block decomposition of `evalQBFPred` over concatenated quantifier prefixes `qs₁ ++ qs₂`. -/
 theorem evalQBFPred_append :
     ∀ (qs₁ qs₂ : List Bool) (P : (Fin (qs₁.length + qs₂.length) → Bool) → Bool),
       evalQBFPred (qs₁ ++ qs₂)
@@ -7649,6 +7901,7 @@ theorem evalQBFPred_append :
         evalQBFPred_congr (qs := qs₂) fun β => congrArg P (extend_combAssign t α β)
     cases q <;> simp only [List.cons_append, evalQBFPred, hstep false, hstep true]
 
+/-- Semantic characterization of a `Σ₃` QBF prefix (`∃^k₁ ∀^k₂ ∃^k₃`): `evalQBF` returns `true` if and only if `∃ α ∀ β ∃ γ, F.eval (combAssign (combAssign α β) γ) = true`. -/
 theorem evalQBF_sigma3_iff (k₁ k₂ k₃ : Nat) (F : FiniteSearch.Formula (k₁ + k₂ + k₃))
     (hql : ((List.replicate k₁ true ++ List.replicate k₂ false) ++ List.replicate k₃ true).length =
       k₁ + k₂ + k₃ := by simp only [List.length_append, List.length_replicate]) :
@@ -7739,10 +7992,12 @@ def fLexLtFrom {N : Nat} (u v : Nat → FiniteSearch.Formula N) :
       fDisj (.conj (.neg (u i)) (v i))
         (.conj (fIff (u i) (v i)) (fLexLtFrom u v k (i + 1)))
 
+/-- Formula encoding strict lexicographic comparison `u <lex v` over `len` bit positions starting at index `0`. -/
 def fLexLt {N : Nat} (u v : Nat → FiniteSearch.Formula N) (len : Nat) :
     FiniteSearch.Formula N :=
   fLexLtFrom u v len 0
 
+/-- Linear mass upper bound `30 * k + 1` for `fLexLtFrom u v k i` when every bit formula has mass `≤ 2`. -/
 theorem mass_fLexLtFrom_le {N : Nat} (u v : Nat → FiniteSearch.Formula N)
     (hu : ∀ i, (u i).mass ≤ 2) (hv : ∀ i, (v i).mass ≤ 2) :
     ∀ k i : Nat, (fLexLtFrom u v k i).mass ≤ 30 * k + 1 := by
@@ -7753,6 +8008,7 @@ theorem mass_fLexLtFrom_le {N : Nat} (u v : Nat → FiniteSearch.Formula N)
     intro i; have := ih (i + 1); have := hu i; have := hv i
     simp only [fLexLtFrom, mass_fDisj, FiniteSearch.Formula.mass, mass_fIff]; omega
 
+/-- Linear mass upper bound `30 * len + 1` for `fLexLt u v len` when every bit formula has mass `≤ 2`. -/
 theorem mass_fLexLt_le {N : Nat} (u v : Nat → FiniteSearch.Formula N)
     (hu : ∀ i, (u i).mass ≤ 2) (hv : ∀ i, (v i).mass ≤ 2) (len : Nat) :
     (fLexLt u v len).mass ≤ 30 * len + 1 :=
@@ -7762,6 +8018,7 @@ private theorem list_getD_eq_getElem_bool (T : Word) {i : Nat} (hi : i < T.lengt
     T.getD i false = T[i] := by
   simp only [List.getD, List.getElem?_eq_getElem hi, Option.getD_some]
 
+/-- Evaluation correctness of `fLexLtFrom u v k i`: agrees with `wordLexLt (T₁.drop i) (T₂.drop i)` whenever `u` and `v` evaluate to the corresponding bits of `T₁` and `T₂`. -/
 theorem eval_fLexLtFrom {N : Nat} (u v : Nat → FiniteSearch.Formula N)
     (τ : Fin N → Bool) (T₁ T₂ : Word) :
     ∀ k i : Nat, T₁.length = i + k → T₂.length = i + k →
@@ -7795,21 +8052,25 @@ theorem eval_fLexLtFrom {N : Nat} (u v : Nat → FiniteSearch.Formula N)
 def finFunToWord (k : Nat) (α : Fin k → Bool) : Word :=
   (List.range k).map fun i => if h : i < k then α ⟨i, h⟩ else false
 
+/-- `finFunToWord k α` always has length `k`. -/
 theorem finFunToWord_length (k : Nat) (α : Fin k → Bool) :
     (finFunToWord k α).length = k := by
   simp only [finFunToWord, List.length_map, List.length_range]
 
+/-- Lookup identity `(finFunToWord k α).getD i false = α ⟨i, hi⟩` for `i < k`. -/
 theorem finFunToWord_getD (k : Nat) (α : Fin k → Bool) {i : Nat} (hi : i < k) :
     (finFunToWord k α).getD i false = α ⟨i, hi⟩ := by
   have hi_len : i < (finFunToWord k α).length := by rw [finFunToWord_length]; exact hi
   rw [list_getD_eq_getElem_bool _ hi_len]
   simp only [finFunToWord, List.getElem_map, List.getElem_range, hi, ↓reduceDIte]
 
+/-- Round-trip identity `wordToFinFun m (finFunToWord (synthTcnt m) α) = α`. -/
 theorem wordToFinFun_finFunToWord (m : Nat) (α : Fin (synthTcnt m) → Bool) :
     wordToFinFun m (finFunToWord (synthTcnt m) α) = α := by
   funext i
   exact finFunToWord_getD (synthTcnt m) α i.isLt
 
+/-- Round-trip identity `finFunToWord (2 ^ m) (wordToFinFun m T) = T` for any `T` of length `2 ^ m`. -/
 theorem finFunToWord_wordToFinFun (m : Nat) {T : Word} (hT : T.length = 2 ^ m) :
     finFunToWord (2 ^ m) (wordToFinFun m T) = T := by
   have hlen : (finFunToWord (2 ^ m) (wordToFinFun m T)).length = T.length :=
@@ -8119,6 +8380,7 @@ private theorem two_mul_add_one_le_pow (m : Nat) : m ≤ 2 ^ m := by
       rw [Nat.pow_succ]
       omega
 
+/-- Quadratic witness-variable bound `synthWitnessCnt (prefixVarCount S) S ≤ 210 * (S + 1) ^ 2`. -/
 theorem synthWitnessCnt_prefixVarCount_le (S : Nat) :
     let m := prefixVarCount S
     synthWitnessCnt m S ≤ 210 * (S + 1) ^ 2 := by
@@ -8139,6 +8401,7 @@ theorem synthWitnessCnt_prefixVarCount_le (S : Nat) :
       _ = 210 * (S + 1) ^ 2 := by rw [← Nat.pow_two]
   · exact Nat.zero_le _
 
+/-- Quadratic quantifier-prefix length bound `≤ 430 * (S + 1) ^ 2` for `kannanQBF (prefixVarCount S) S z`. -/
 theorem kannanQBF_length_le (S : Nat) (z : Word) :
     (kannanQBF (prefixVarCount S) S z).1.length ≤ 430 * (S + 1) ^ 2 := by
   by_cases hz : z.length = prefixVarCount S
@@ -8155,6 +8418,7 @@ theorem kannanQBF_length_le (S : Nat) (z : Word) :
   · rw [kannanQBF_neg hz]
     exact Nat.zero_le _
 
+/-- Cubic formula mass bound `≤ 200000 * (S + 1) ^ 3` for `kannanQBF (prefixVarCount S) S z`. -/
 theorem kannanQBF_mass_le (S : Nat) (z : Word) :
     (kannanQBF (prefixVarCount S) S z).2.mass ≤ 200000 * (S + 1) ^ 3 := by
   by_cases hz : z.length = prefixVarCount S
@@ -8198,6 +8462,7 @@ theorem kannanQBF_mass_le (S : Nat) (z : Word) :
     have h1 : 1 ≤ (S + 1) ^ 3 := Nat.one_le_pow 3 (S + 1) (by omega)
     omega
 
+/-- Degree-`5` bit-length bound `≤ 10 ^ 8 * (S + 1) ^ 5` on `encodeQBF` of `kannanQBF (prefixVarCount S) S z`. -/
 theorem encodeQBF_kannanQBF_length_le (S : Nat) (z : Word) :
     (encodeQBF (kannanQBF (prefixVarCount S) S z).1 (kannanQBF (prefixVarCount S) S z).2).length ≤
       10 ^ 8 * (S + 1) ^ 5 := by
@@ -8226,6 +8491,7 @@ theorem encodeQBF_kannanQBF_length_le (S : Nat) (z : Word) :
   have hp : (10 ^ 8 : Nat) = 100000000 := by decide
   omega
 
+/-- Linear upper bound on the `GF(2^q)` element width `shamirWordBits f` in terms of `(encodeQBF qs f).length`. -/
 theorem shamirWordBits_le_poly (qs : List Bool) (f : FiniteSearch.Formula qs.length) :
     shamirWordBits f ≤ 11 + 9 * ((encodeQBF qs f).length + 1) := by
   let L := (encodeQBF qs f).length
@@ -8271,6 +8537,7 @@ theorem shamirWordBits_le_poly (qs : List Bool) (f : FiniteSearch.Formula qs.len
     le_trans hw_pow (max_le h4_le hB3_le)
   exact (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp hw_le_pow
 
+/-- Quadratic upper bound `shamirHdrLen f ≤ 30 * ((encodeQBF qs f).length + 1) ^ 2` on the unpadded Shamir query header length. -/
 theorem shamirHdrLen_le {qs : List Bool} (f : FiniteSearch.Formula qs.length) :
     shamirHdrLen f ≤ 30 * ((encodeQBF qs f).length + 1) ^ 2 := by
   let L := (encodeQBF qs f).length
@@ -8312,12 +8579,14 @@ theorem shamirHdrLen_le {qs : List Bool} (f : FiniteSearch.Formula qs.length) :
 def qbfPadLen (S : Nat) : Nat :=
   30 * (10 ^ 8 * (S + 1) ^ 5 + 1) ^ 2
 
+/-- The canonical padding length `qbfPadLen S` is always at least `shamirHdrLen` of `kannanQBF (prefixVarCount S) S z`. -/
 theorem qbfPadLen_ge_hdr (S : Nat) (z : Word) :
     shamirHdrLen (kannanQBF (prefixVarCount S) S z).2 ≤ qbfPadLen S := by
   have h1 := shamirHdrLen_le (kannanQBF (prefixVarCount S) S z).2
   have h2 := encodeQBF_kannanQBF_length_le S z
   exact le_trans h1 (Nat.mul_le_mul_left 30 (Nat.pow_le_pow_left (Nat.succ_le_succ h2) 2))
 
+/-- Degree-`10` polynomial upper bound `qbfPadLen S ≤ 12 * 10 ^ 17 * (S + 1) ^ 10`. -/
 theorem qbfPadLen_le_poly (S : Nat) : qbfPadLen S ≤ 12 * 10 ^ 17 * (S + 1) ^ 10 := by
   have h1 : 1 ≤ (S + 1) ^ 5 := Nat.one_le_pow 5 (S + 1) (by omega)
   have h2 : 10 ^ 8 * (S + 1) ^ 5 + 1 ≤ 2 * 10 ^ 8 * (S + 1) ^ 5 := by omega
@@ -8334,12 +8603,14 @@ theorem qbfPadLen_le_poly (S : Nat) : qbfPadLen S ≤ 12 * 10 ^ 17 * (S + 1) ^ 1
 def qbfRootQuery (padLen : Nat) (qs : List Bool) (f : FiniteSearch.Formula qs.length) : Word :=
   encodeShamirQuery padLen qs f false 0 (List.replicate qs.length 0) 0 0
 
+/-- The root `ShamirQuery` (`isPoly = false`, zeroed step/assignment/coeff/bit indices) is always `Valid`. -/
 theorem qbfRootQuery_valid (qs : List Bool) (f : FiniteSearch.Formula qs.length) :
     (ShamirQuery.mk qs f false 0 (List.replicate qs.length 0) 0 0).Valid := by
   refine ⟨List.length_replicate, fun x hx => ?_, rfl, rfl, rfl, rfl⟩
   rcases List.mem_replicate.mp hx with ⟨_, rfl⟩
   exact Nat.pow_pos (by decide)
 
+/-- When `shamirHdrLen f ≤ padLen`, `qbfRootQuery padLen qs f` has exact bit length `padLen`. -/
 theorem qbfRootQuery_length {padLen : Nat} {qs : List Bool}
     {f : FiniteSearch.Formula qs.length} (hpad : shamirHdrLen f ≤ padLen) :
     (qbfRootQuery padLen qs f).length = padLen :=
@@ -8361,7 +8632,7 @@ theorem tvQBF_qbfRootQuery_eq {padLen : Nat} {qs : List Bool}
 
 end KannanQBFBridge
 
-/-! ## Part 4: Santhanam (`2007`) `MA / 1 ⊄ SIZE(n^k)` & Constructive Window Dichotomy (`Node F10a`) -/
+/-! ## Part 4: Santhanam (`2007`) `MA / 1 ⊄ SIZE(n^k)` & Constructive Window Dichotomy -/
 
 section SanthanamF10a
 
@@ -8417,12 +8688,14 @@ theorem satWord_inPolyNP : InPolyNP SATCertificate.satWord := by
 def santhanamUnpadLen (n : Nat) : Nat :=
   if n = 0 then 0 else n - 2 ^ (bitLen n - 1)
 
+/-- Stripping the leading power-of-two padding marker never increases length: `santhanamUnpadLen n ≤ n`. -/
 theorem santhanamUnpadLen_le (n : Nat) : santhanamUnpadLen n ≤ n := by
   dsimp only [santhanamUnpadLen]
   split_ifs
   · exact Nat.zero_le n
   · exact Nat.sub_le _ _
 
+/-- Padding inversion: whenever `m < 2 ^ t`, `santhanamUnpadLen (2 ^ t + m) = m`. -/
 theorem santhanamUnpadLen_pad {m t : Nat} (hm : m < 2 ^ t) :
     santhanamUnpadLen (2 ^ t + m) = m := by
   have ht_pos : 1 ≤ 2 ^ t := Nat.one_le_pow t 2 (by decide)
@@ -8447,6 +8720,7 @@ def findMinRec (P : Nat → Bool) : Nat → Nat
   | 0 => 0
   | n + 1 => if P (findMinRec P n) then findMinRec P n else n + 1
 
+/-- Specification of `findMinRec P n`: it returns at most `n`, satisfies `P` whenever any `j ≤ n` satisfies `P`, and is `≤ j` for every `j ≤ n` with `P j = true`. -/
 theorem findMinRec_spec (P : Nat → Bool) :
     ∀ n : Nat,
       findMinRec P n ≤ n ∧
@@ -8481,6 +8755,7 @@ theorem findMinRec_spec (P : Nat → Bool) :
 def minCircuitSize (L : Word → Bool) (m : Nat) : Nat :=
   findMinRec (hasCircuitBool L m) (OracleCircuit.encode (truthTableCircuit L m)).length
 
+/-- Existence of a circuit achieving `minCircuitSize L m`: `HasCircuitOfBitSize L m (minCircuitSize L m)`. -/
 theorem minCircuitSize_has (L : Word → Bool) (m : Nat) :
     HasCircuitOfBitSize L m (minCircuitSize L m) := by
   let C := truthTableCircuit L m
@@ -8492,6 +8767,7 @@ theorem minCircuitSize_has (L : Word → Bool) (m : Nat) :
   have hspec := (findMinRec_spec (hasCircuitBool L m) B).2.1 ⟨B, Nat.le_refl B, hB_bool⟩
   exact (hasCircuitBool_eq_true_iff L m (minCircuitSize L m)).mp hspec
 
+/-- Minimality of `minCircuitSize L m`: any circuit bit-size bound `S` witnessed by `HasCircuitOfBitSize L m S` satisfies `minCircuitSize L m ≤ S`. -/
 theorem minCircuitSize_le_of_has {L : Word → Bool} {m S : Nat}
     (h : HasCircuitOfBitSize L m S) : minCircuitSize L m ≤ S := by
   let B := (OracleCircuit.encode (truthTableCircuit L m)).length
@@ -8501,6 +8777,7 @@ theorem minCircuitSize_le_of_has {L : Word → Bool} {m S : Nat}
     exact (findMinRec_spec (hasCircuitBool L m) B).2.2 S hSB hbool
   · omega
 
+/-- Contrapositive lower bound: if `¬ HasCircuitOfBitSize L m S`, then `S < minCircuitSize L m`. -/
 theorem lt_minCircuitSize_of_not {L : Word → Bool} {m S : Nat}
     (h : ¬ HasCircuitOfBitSize L m S) : S < minCircuitSize L m := by
   by_cases hle : minCircuitSize L m ≤ S
@@ -8564,9 +8841,12 @@ private theorem hasCircuitOfBitSize_kannanSlice_false {k c n : Nat}
   rw [map_evalTable_eq_of_length (firstHardTable_spec hS_pos).1] at hbool
   exact hnot_cov hbool
 
-/-- Uniform coin-count parameters for `santhanamSwitchVerifier` (`O((n+1)^{30(k+1)})` coins). -/
+/-- Leading constant factor in `santhanamCoinLen`, chosen so Arthur's coin budget covers
+the `20 * (q + 1)^3` coins needed by `shamirSelfCheck` on both switch branches. -/
 def santhanamCoinConst : Nat := 20 * (12 * 10 ^ 17 * 1024 + 2) ^ 3
+/-- Polynomial exponent `30 * (k + 1)` governing Arthur's random coin length in `santhanamSwitchVerifier`. -/
 def santhanamCoinExp (k : Nat) : Nat := 30 * (k + 1)
+/-- Uniform coin-string length `santhanamCoinConst * (n + 1) ^ (santhanamCoinExp k)` shared across both regimes of `santhanamSwitchVerifier`. -/
 def santhanamCoinLen (k n : Nat) : Nat := santhanamCoinConst * (n + 1) ^ (santhanamCoinExp k)
 
 /-- **Uniform Padded-Switch Arthur Verifier (`100%` poly-time, zero advice-oracle leakage):**
@@ -8591,12 +8871,15 @@ def santhanamSwitchVerifier (k : Nat) (b : Bool) (y u r : Word) : Bool :=
         let mr₀ := 20 * (q.length + 1) ^ 3
         evalPure C q && shamirSelfCheck q C (r.drop (mr - mr₀))
 
+/-- Easy-PSPACE Arthur checker: runs `santhanamSwitchVerifier k true` when the advice bit `b` is `true` and rejects when `b` is `false`. -/
 def santhanamEasyCheck (k : Nat) (b : Bool) (y u r : Word) : Bool :=
   if b then santhanamSwitchVerifier k true y u r else false
 
+/-- Single-slice Arthur checker for `kannanWindowSlice k n₀`: runs `santhanamSwitchVerifier k true` only when `b = true` and `y.length = n₀`. -/
 def santhanamWindowCheck (k n₀ : Nat) (b : Bool) (y u r : Word) : Bool :=
   if b && decide (y.length = n₀) then santhanamSwitchVerifier k true y u r else false
 
+/-- Polynomial upper bound on `qbfPadLen ((n + 1) ^ (k + 1)) + 1` in terms of `(n + 1) ^ (10 * (k + 1))`. -/
 theorem qbfPadLen_poly_n (k n : Nat) :
     let S := (n + 1) ^ (k + 1)
     qbfPadLen S + 1 ≤ (12 * 10 ^ 17 * 1024 + 2) * (n + 1) ^ (10 * (k + 1)) := by
@@ -8864,16 +9147,21 @@ theorem santhanam_easy_amSelfCheckSpec (k : Nat) (hEasy : InPPoly tvQBF) :
     dsimp only [santhanamCoinLen] at hsu
     simpa only [santhanamEasyCheck, ↓reduceIte] using hsu
 
-/-- Active padded lengths for the Hard-PSPACE branch (`advice = false` flags active slices!). -/
+/-- Decides whether padded length `n` is active in the Hard-PSPACE branch, namely whether
+`tvQBF` on the unpadded length `santhanamUnpadLen n` has a circuit of bit size at most
+`(n + 1) ^ (k + 4)`. -/
 def santhanamGoodPad (k n : Nat) : Bool :=
   decide (minCircuitSize tvQBF (santhanamUnpadLen n) ≤ (n + 1) ^ (k + 4))
 
+/-- One-bit advice schedule for the Hard-PSPACE branch (`N = |y| + 1`): returns `false` on active padded lengths where `santhanamGoodPad k (N - 1) = true`, and `true` otherwise (including `N = 0`). -/
 def santhanamHardAdvice (k N : Nat) : Bool :=
   if N = 0 then true else !(santhanamGoodPad k (N - 1))
 
+/-- Hard-PSPACE padded language: evaluates `tvQBF` on the unpadded prefix of `y` at active padded lengths (`santhanamGoodPad k y.length = true`) and returns `false` elsewhere. -/
 def santhanamHardSlice (k : Nat) (y : Word) : Bool :=
   if santhanamGoodPad k y.length then tvQBF (y.take (santhanamUnpadLen y.length)) else false
 
+/-- Hard-PSPACE Arthur checker: runs `santhanamSwitchVerifier k false` when the advice bit `b` is `false` and rejects when `b` is `true`. -/
 def santhanamHardCheck (k : Nat) (b : Bool) (y u r : Word) : Bool :=
   if !b then santhanamSwitchVerifier k false y u r else false
 
@@ -8945,14 +9233,18 @@ theorem santhanam_hard_amSelfCheckSpec (k : Nat) :
     · simp only [santhanamHardCheck, hadv, hgood_f, Bool.not_false, Bool.not_true,
         Bool.false_eq_true, ↓reduceIte]
 
-/-- Constructive target padding exponent `t*` for `m` escaping `SIZE((m+1)^(k+5))`. -/
+/-- Predicate testing whether padding exponent `t` satisfies both `m < 2 ^ t` (so
+`santhanamUnpadLen (2 ^ t + m) = m`) and `ms ≤ (2 ^ t + m + 1) ^ (k + 4)` (so the padded
+length is active in the Hard-PSPACE branch). -/
 def santhanamPadPred (k m ms t : Nat) : Bool :=
   decide (m < 2 ^ t) && decide (ms ≤ (2 ^ t + m + 1) ^ (k + 4))
 
+/-- Constructively computes the minimal padding exponent `t*` satisfying `santhanamPadPred k m (minCircuitSize tvQBF m) t*`. -/
 def santhanamHardTargetExp (k m : Nat) : Nat :=
   let ms := minCircuitSize tvQBF m
   findMinRec (santhanamPadPred k m ms) (m + ms)
 
+/-- Target padded length `2 ^ santhanamHardTargetExp k m + m` at which `santhanamHardSlice k` becomes active while still defeating `SIZE(c * (n + 1)^k)`. -/
 def santhanamHardTargetLen (k m : Nat) : Nat :=
   2 ^ santhanamHardTargetExp k m + m
 
@@ -9025,6 +9317,7 @@ private theorem santhanamHardTargetExp_spec {k m : Nat}
     exact Nat.lt_of_not_le hpred_false
   exact ⟨ht_pos, hm_lt_pred, hms_le_t, hpred_gt⟩
 
+/-- Hard-PSPACE padding diagonalization: if `tvQBF` on length `m` escapes size `(m + 1) ^ (k + 5)` (with `3 ^ (k + 4) ≤ m + 1` and `c * 3 ^ k ≤ m`), then at `N = santhanamHardTargetLen k m`, the Hard-PSPACE advice bit at `N + 1` is `false` and `amKannanMerge satWord (santhanamHardSlice k)` has no circuit of bit size `c * (N + 2) ^ k`. -/
 theorem santhanamHardSlice_not_size_at_target {c k m : Nat}
     (hm_lo : 3 ^ (k + 4) ≤ m + 1) (hc_lo : c * 3 ^ k ≤ m)
     (hm_hard : ¬ HasCircuitOfBitSize tvQBF m ((m + 1) ^ (k + 5))) :
@@ -9090,15 +9383,20 @@ theorem santhanamHardSlice_not_size_at_target {c k m : Nat}
   have hmin := minCircuitSize_le_of_has hhas
   omega
 
-/-- **Exact `F10a` Constructive Finite-Window `MA / 1` Dichotomy (zero `LEM`; via `amSelfCheck_lifts_to_MA_Advice1`):**
-Computably decides on a single finite window `q₀` whether `tvQBF` has `(q₀+1)^(k+5)` circuits:
-- Easy-PSPACE window: `amKannanMerge satWord (kannanWindowSlice k n₀)` lies in `InPolyMA_Advice1`
-  (`advice = true`) and beats `SIZE(c * (n+1)^k)` at `n₀ + 1`.
-- Hard-PSPACE window: `amKannanMerge satWord (santhanamHardSlice k)` lies in `InPolyMA_Advice1`
-  with active length `N* + 1` (`santhanamHardAdvice k (N* + 1) = false`) beating `SIZE(c * (n+1)^k)`. -/
+/-- Explicit base input length `n₀` for `constructive_santhanam_ma_advice1_window_dichotomy`,
+large enough that `prefixVarCount ((n₀ + 1)^(k + 1)) ≤ n₀` and the Hard-PSPACE target
+padding inequalities hold at `q₀ = qbfPadLen ((n₀ + 1)^(k + 1))`. -/
 def santhanamEasyWindowLen (c k : Nat) : Nat :=
   max (max c (2 ^ (k + 7))) (max (3 ^ (k + 4)) (c * 3 ^ k + 1))
 
+/-- **Constructive Finite-Window `MA / 1` Dichotomy (without `Classical.em`):**
+Computably tests on the single length `q₀ = qbfPadLen ((n₀ + 1)^(k + 1))` whether `tvQBF` admits
+circuits of bit size `(q₀ + 1)^(k + 5)`:
+- **Easy-PSPACE window:** `amKannanMerge SATCertificate.satWord (kannanWindowSlice k n₀)` lies in
+  `InPolyMA_Advice1` (with constant advice `true`) and has no circuit of bit size `c * (n₀ + 2)^k` at length `n₀ + 1`.
+- **Hard-PSPACE window:** `amKannanMerge SATCertificate.satWord (santhanamHardSlice k)` lies in
+  `InPolyMA_Advice1` with active padded length `Nstar + 1` (`santhanamHardAdvice k (Nstar + 1) = false`)
+  and no circuit of bit size `c * (Nstar + 2)^k`. -/
 theorem constructive_santhanam_ma_advice1_window_dichotomy (c k : Nat) :
     let n₀ := santhanamEasyWindowLen c k
     let q₀ := qbfPadLen ((n₀ + 1) ^ (k + 1))
@@ -9230,10 +9528,13 @@ private theorem one_le_maxNatList : ∀ xs : List Nat, 1 ≤ maxNatList xs := by
   | nil => exact Nat.le_refl 1
   | cons _ xs ih => exact le_trans ih (Nat.le_max_right _ _)
 
-/-- **Main Node `F10a` (`Santhanam 2007`): `∀ k, MA / 1 ⊄ SIZE(n^k)` (`[propext, Quot.sound, Classical.choice]`):**
-Instantiates `ObliviousSymmetricKannan.AMSelfCheckSpec` via `Classical.em (InPPoly tvQBF)` (Easy-PSPACE
-branch uses `advice = true` + Kannan diagonalization; Hard-PSPACE branch uses `advice = false` padded
-lengths on `santhanamHardSlice k`) and discharges `amSelfCheck_lifts_to_MA_Advice1`. -/
+/-- **Santhanam (`2007`) Circuit Lower Bound (`∀ k, MA / 1 ⊄ SIZE(n^k)`):**
+For every `k : Nat`, produces a language `L` in `InPolyMA_Advice1` that does not lie in
+`InFixedPolySize L k`. Uses `Classical.em (InPPoly tvQBF)` to split between the Easy-PSPACE
+branch (`kannanSlice k`, constant advice `true`) and the Hard-PSPACE branch
+(`santhanamHardSlice k`, advice `false` on active padded lengths), discharging
+`ObliviousSymmetricKannan.AMSelfCheckSpec` and lifting via `amSelfCheck_lifts_to_MA_Advice1`.
+Depends on `[propext, Quot.sound, Classical.choice]`. -/
 theorem santhanam_ma_advice1_circuit_lower_bound (k : Nat) :
     ∃ L : Word → Bool, InPolyMA_Advice1 L ∧ ¬ InFixedPolySize L k := by
   by_cases hEasy : InPPoly tvQBF
@@ -9318,7 +9619,7 @@ theorem santhanam_amSelfCheckSpec (k : Nat) :
 
 end SanthanamF10a
 
-/-! ## Part 5: Exact `1`-Bit Advice Threshold & `MA / 0` Regime-Detection Obstruction (`Node F10b`) -/
+/-! ## Part 5: Exact `1`-Bit Advice Threshold & `MA / 0` Regime-Detection Obstruction -/
 
 section SanthanamF10b
 
@@ -9335,6 +9636,7 @@ def InPolyMA (L : Word → Bool) : Prop :=
         ∀ u : Word, u.length ≤ c₁ * (x.length + 1) ^ k₁ →
           3 * ((wordsOfLen mr).filter fun r => V x u r).length ≤ 2 ^ mr)
 
+/-- Every advice-free `MA` language (`InPolyMA L`) trivially lies in `MA / 1` (`InPolyMA_Advice1 L`) via a dummy constant advice bit. -/
 theorem inPolyMA_implies_inPolyMA_Advice1 {L : Word → Bool} (h : InPolyMA L) :
     InPolyMA_Advice1 L := by
   rcases h with ⟨V, c₁, k₁, c₂, k₂, hV⟩
@@ -9350,9 +9652,11 @@ def santhanamSwitchZeroVerifier (k : Nat) (y u' r : Word) : Bool :=
 /-- All-`false` truth table of length `2 ^ m`. -/
 def allFalseTable (m : Nat) : Word := List.replicate (2 ^ m) false
 
+/-- `allFalseTable m` has length `2 ^ m`. -/
 theorem allFalseTable_length (m : Nat) : (allFalseTable m).length = 2 ^ m :=
   List.length_replicate
 
+/-- Whenever `m + 7 ≤ S`, the constant-`false` truth table `allFalseTable m` is realized by the single-gate `.falsum` circuit of bit size `≤ S` and hence lies in `coveredTables m S`. -/
 theorem allFalseTable_mem_coveredTables {m S : Nat} (hm7 : m + 7 ≤ S) :
     allFalseTable m ∈ coveredTables m S := by
   let C : OracleCircuit.Circuit := ⟨m, [.falsum], 0⟩
@@ -9431,18 +9735,20 @@ private theorem tvQBF_eq_false_of_length_lt_7 {q : Word} (hq : q.length < 7) : t
       omega
     omega
 
-/-- **Exact `1`-Bit Advice Threshold & `MA / 0` Regime-Spoofing Obstruction (`F10b`, zero `LEM`):**
-1. **Bi-Directional Regime Spoofing:** Without trusted `1`-bit advice, `santhanamSwitchZeroVerifier k`
-   is spoofable on **any** input `y` where `kannanSlice k y ≠ tvQBF (y.take (santhanamUnpadLen |y|))`
-   (reaching `100% = 2^mr` acceptance on `false` instances, violating `3 * hits ≤ 2^mr`).
-2. **Unconditional Explicit Disagreement Witness (zero `LEM`):** For every `k : Nat`,
-   there explicitly exists `y₁` of length `2^(k + 7) + 1` where `tvQBF (y₁.take (unpad |y₁|)) = false`
-   and `santhanamHardSlice k y₁ = false` while `kannanSlice k y₁ = true`, so any valid `tvQBF`
-   circuit at `qbfPadLen ((|y₁|+1)^(k+1))` causes `santhanamSwitchZeroVerifier k` to accept `y₁`
-   with probability `1` (`hits = 2^mr > 1/3 * 2^mr`).
-3. **Structural Triad (`F8` vs `F10a` vs `F10b`):** Unlike `S_2^p` (`F8`, where Skeptic's `∀ v`
-   refutes bad proofs without advice) and `MA / 1` (`F10a`, where `1` bit of advice fixes the regime),
-   `MA / 0` over the padded switch cannot eliminate both Skeptic and advice simultaneously. -/
+/-- **Exact `1`-Bit Advice Threshold & `MA / 0` Regime-Spoofing Obstruction (constructive):**
+1. **Bi-Directional Regime Spoofing:** Without trusted `1`-bit advice,
+   `santhanamSwitchZeroVerifier k` is spoofable on any input `y` where
+   `kannanSlice k y ≠ tvQBF (y.take (santhanamUnpadLen |y|))`, reaching `100%` (`2^mr`)
+   acceptance on `false` instances and violating the `≤ 1/3` soundness bound.
+2. **Unconditional Explicit Disagreement Witness:** For every `k : Nat`, there exists an
+   explicit input `y₁` of length `2^(k + 7) + 1` where `tvQBF (y₁.take (unpad |y₁|)) = false`
+   and `santhanamHardSlice k y₁ = false` while `kannanSlice k y₁ = true`, so any valid
+   `tvQBF` circuit at `qbfPadLen ((|y₁| + 1)^(k + 1))` makes `santhanamSwitchZeroVerifier k`
+   accept `y₁` on every coin string.
+3. **Structural Contrast (`S_2^p` vs `MA / 1` vs `MA / 0`):** Unlike `S_2^p` (in
+   `SymmetricAlternationKannan`, where Skeptic's universal quantifier refutes bad proofs
+   without advice) and `MA / 1` (where `1` bit of advice pins the regime), advice-free
+   `MA / 0` over this padded switch cannot drop both Skeptic and the advice bit at once. -/
 theorem ma_zero_advice_regime_spoofing_obstruction (k : Nat) :
     (∀ (y : Word) (B : Nat),
       kannanSlice k y = false →
@@ -9584,7 +9890,7 @@ theorem ma_zero_advice_regime_spoofing_obstruction (k : Nat) :
 
 end SanthanamF10b
 
-/-! ## Part 6: `F10c = BARRIER` — Exact Two-Step `MA / 1 → NP / 1 → NP` Gap & Synthesis -/
+/-! ## Part 6: Exact Two-Step `MA / 1 → NP / 1 → NP` Derandomization & Advice-Elimination Gap -/
 
 section SanthanamF10c
 
@@ -9729,6 +10035,7 @@ and `{x | a |x| = false}` admit polynomial-time `NP` verifiers. -/
 def AdviceWitnessable (a : Nat → Bool) : Prop :=
   InPolyNP (fun x => a x.length) ∧ InPolyNP (fun x => !(a x.length))
 
+/-- Any eventually constant advice sequence `a : Nat → Bool` is `AdviceWitnessable` (decidable in `P`, hence in `NP ∩ coNP`, via a finite lookup table below `N₀` and the constant `b₀` from `N₀` onward). -/
 theorem eventually_const_adviceWitnessable {a : Nat → Bool}
     (hconst : ∃ N₀ b₀, ∀ n ≥ N₀, a n = b₀) : AdviceWitnessable a := by
   obtain ⟨N₀, b₀, hst⟩ := hconst
@@ -9855,15 +10162,18 @@ theorem adviceWitnessable_eliminates_advice {V : Bool → Word → Word → Bool
             have ha : a x.length = true := (hVt x).mpr ⟨π, hπ, hVt_ok⟩
             exact (hNP x).mpr ⟨tail, htail, ha ▸ hV_ok⟩
 
-/-- **Step 2 (`NP / 1 ↔ NP` Advice-Elimination Equivalence & `F9` Bridge, `[propext, Quot.sound]`):**
-1. **Exact Equivalence (`↔`):** An `NP / 1` referee `(V, c, k, L)` compiles into an advice-free
-   `NP` protocol (`AdviceFreeRegimeVerifier`) **if and only if** the regime bit admits a sound
-   guard `RegimeGuardSound`.
-2. **`NP ∩ coNP` & Eventually-Constant Advice Elimination:** Whenever `a` is `AdviceWitnessable`
-   or stabilizes (`∃ N₀ b₀`), `NP / 1` collapses to `InPolyNP`, `MA / 1` collapses to `InPolyMA`,
-   and (`F9`'s `inPolyO2P_Advice1_eventually_const_eliminates_advice`) `O_2^p / 1` collapses to `InPolyO2P`.
-3. **`F9` `tableDuelRel` Connection:** Dropping Skeptic (`∀ v`) from `tableDuelRel` lets `allTrueTable`
-   spoof unconditionally (`tableDuelRel_uncontested_spoofed_by_allTrue`), whereas Skeptic catches it. -/
+/-- **Step 2 (`NP / 1 ↔ NP` Advice-Elimination Equivalence & Oblivious-Duel Bridge):**
+1. **Exact Equivalence (`↔`):** An `NP / 1` referee `(V, c, k, L)` compiles into an
+   advice-free `NP` verifier (`AdviceFreeRegimeVerifier`) if and only if the regime bit
+   admits a sound guard (`RegimeGuardSound`).
+2. **`NP ∩ coNP` & Eventually-Constant Advice Elimination:** Whenever the advice `a` is
+   `AdviceWitnessable` or eventually constant (`∃ N₀ b₀`), `NP / 1` collapses to `InPolyNP`,
+   `MA / 1` collapses to `InPolyMA`, and (via
+   `ObliviousSymmetricKannan.inPolyO2P_Advice1_eventually_const_eliminates_advice`)
+   `O_2^p / 1` collapses to `InPolyO2P`.
+3. **Table-Duel Connection:** Dropping Skeptic's universal witness from `tableDuelRel`
+   allows `allTrueTable` to spoof unconditionally (`tableDuelRel_uncontested_spoofed_by_allTrue`),
+   whereas Skeptic refutes it with `firstHardTable`. -/
 theorem advice_elimination_iff_regime_decidable
     {V : Bool → Word → Word → Bool} {c k : Nat} {L : Word → Bool} :
     (AdviceFreeRegimeVerifier V c k L ↔
@@ -10005,11 +10315,12 @@ theorem advice_elimination_iff_regime_decidable
         rw [hcongr u]
         exact (hMA x).2 hLx u hu
 
-/-- **Master `Node F10` Synthesis (`Chokepoint 2A`: `MA / 1 ⊄ SIZE(n^k)` & Exact Two-Step Gap):**
-Combines `F10a` (Santhanam `2007` + constructive finite-window dichotomy), `F10b` (exact `1`-bit
-advice threshold & `MA / 0` regime spoofing), `F10c` (`MA / 1 → NP / 1 → NP` PRG + advice-elimination
-gap), and `F9` (`inPolyO2P_Advice1_eventually_const_eliminates_advice` &
-`tableDuelRel_uncontested_spoofed_by_allTrue`). -/
+/-- **Combined Santhanam `MA / 1 ⊄ SIZE(n^k)` & Exact Two-Step Gap Synthesis:**
+Packages six main results of this module into a single conjunction: Santhanam's `MA / 1`
+fixed-polynomial circuit lower bound, the constructive finite-window dichotomy, the explicit
+`MA / 0` disagreement witness, the conditional PRG lift to `NP / 1 ⊄ SIZE(n^k)`, the exact
+`AdviceFreeRegimeVerifier ↔ ∃ guard, RegimeGuardSound` equivalence, and eventually-constant
+advice elimination for `O_2^p / 1`. -/
 theorem f10_chokepoint2a_santhanam_ma1_synthesis :
     (∀ k : Nat, ∃ L : Word → Bool, InPolyMA_Advice1 L ∧ ¬ InFixedPolySize L k) ∧
     (∀ c k : Nat,

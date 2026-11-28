@@ -2,12 +2,12 @@ import PNP.DAGResolutionWidthSize
 import PNP.ThresholdAndNaturalProofsFrontier
 
 /-!
-# Feasible Interpolation, Cutting Planes (`PHP`), & Cryptographic `Frege` / `KPT` Barrier (`H10`)
+# Feasible Interpolation, Cutting Planes (`PHP`), & Cryptographic `Frege` / `KPT` Barrier
 
-Formalizes Phase-2 Possibility Tree Level-10 Node `H10` (`PNP.BoundedDepthFregeAndInterpolation`),
-attacking Chokepoint 3 strictly within `[propext, Quot.sound]` (`100%` `Classical.choice`-free):
+Formalizes three foundational results in propositional proof complexity strictly within
+`[propext, Quot.sound]` (`100%` `Classical.choice`-free):
 
-1. **`H10a` — Constructive Krajíček (`1997`) / Pudlák (`1997`) Feasible Interpolation & Monotone
+1. **Constructive Krajíček (`1997`) / Pudlák (`1997`) Feasible Interpolation & Monotone
    Feasible Interpolation for General DAG Resolution:**
    - Split CNFs `SplitCNF nA nB nZ` (`A(x, z) ∧ B(y, z)` with disjoint private variables `x, y`
      and shared variables `z`), general Boolean DAG circuits `InterpCircuit`, and negation-free
@@ -17,27 +17,27 @@ attacking Chokepoint 3 strictly within `[propext, Quot.sound]` (`100%` `Classica
    - `dagRes_feasible_interpolation` (`size ≤ 3 * π.size + 1`) and
      `dagRes_monotone_feasible_interpolation` (`size ≤ 2 * π.size + 1`, `MonotoneCircuit`).
 
-2. **`H10b` — Cutting Planes (`CP`) Proof System & Polynomial `O(n^3)` `PHP` Refutation:**
+2. **Cutting Planes (`CP`) Proof System & Polynomial `O(n^3)` `PHP` Refutation:**
    - Integer linear inequalities `CPLineq n`, `CPStep n` (variable bounds `x_i ≥ 0`, `-x_i ≥ -1`,
      clause inequalities, positive integer addition/scaling, and Gomory–Chvátal ceiling division),
      and `CPProof cnf`, proving `cuttingPlanes_sound` wired directly to `OptimalProofSystems.unSatWord`.
    - Explicit `≤ 3 * (n + 1) ^ 3`-step Cutting Planes refutation `php_cuttingPlanes_poly_refutation`
      of `phpCNF n`, proving `cuttingPlanes_exponentially_separates_from_treeRes_on_php` against
-     `H8a`'s `2 ^ n` `TreeResProof` lower bound.
+     the `2 ^ n` `TreeResProof` lower bound.
 
-3. **`H10c = BARRIER` — Bonet–Pitassi–Raz (`2000`) / Krajíček–Pudlák (`1998`) Cryptographic
-   Interpolation Barrier for `Frege` / `TC^0`-Frege + `KPT` `D3` Unification:**
+3. **Bonet–Pitassi–Raz (`2000`) / Krajíček–Pudlák (`1998`) Cryptographic Interpolation Barrier
+   for `Frege` / `TC^0`-Frege + `KPT` Unification:**
    - Concrete `CNFProofSystem` and Hilbert-style `FregeProof` (`frege_sound`, `fregeSystem`),
      Tseitin `circuitPairToSplitCNF` compiler, `AdmitsFeasibleInterpolation`, and
      `dagRes_admits_feasible_interpolation`.
    - `feasible_interpolation_transfers_circuit_lower_bound` (and `OracleCircuit` variant),
      `prf_or_hard_disjoint_pair_blocks_feasible_interpolation` (instantiated for both injective
-     OWF hard-core pairs and `TC^0` commitment/PRF pairs), and the Chokepoint 3 synthesis
-     `h10_chokepoint3_interpolation_cp_and_frege_barrier` uniting `H10a`–`H10c`, `H9c`, and `D3`.
+     OWF hard-core pairs and `TC^0` commitment/PRF pairs), and the combined proof-complexity
+     synthesis `h10_chokepoint3_interpolation_cp_and_frege_barrier`.
 
-Scope note (`PNP/AGENTS.md`): Proving unconditional super-polynomial lower bounds for `Frege` /
-`TC^0`-Frege, proving existence of OWFs/PRFs, and resolving `NP = coNP` remain open problems;
-only conditional barrier implications and unconditional `DAGRes`/`TreeRes` separations are proved.
+Scope note: Proving unconditional super-polynomial lower bounds for `Frege` / `TC^0`-Frege,
+proving existence of OWFs/PRFs, and resolving `NP = coNP` remain open problems; only conditional
+barrier implications and unconditional `DAGRes`/`TreeRes` separations are proved here.
 -/
 
 set_option maxHeartbeats 1600000
@@ -53,9 +53,10 @@ open PNP.DAGResolutionWidthSize
 open PNP.OptimalProofSystems
 open PNP.CoNPQuestionsAndKPT
 
+/-- Binary input word type `List Bool`. -/
 abbrev Word := List Bool
 
-/-! ## Section 1 (`H10a`): Split CNFs, General & Monotone Circuits, and DAG-Res Interpolation -/
+/-! ## Section 1: Split CNFs, General & Monotone Circuits, and DAG-Res Interpolation -/
 
 /-- Private `A`-variable index `x_i` inside `Fin (nA + nB + nZ)`. -/
 def splitVarX (nA nB nZ : Nat) (i : Fin nA) : Fin (nA + nB + nZ) :=
@@ -69,18 +70,23 @@ def splitVarY (nA nB nZ : Nat) (j : Fin nB) : Fin (nA + nB + nZ) :=
 def splitVarZ (nA nB nZ : Nat) (k : Fin nZ) : Fin (nA + nB + nZ) :=
   ⟨nA + nB + k.val, by omega⟩
 
+/-- Predicate testing whether variable `v` lies in the private `A`-block (`< nA`). -/
 def isVarX (nA nB nZ : Nat) (v : Fin (nA + nB + nZ)) : Bool :=
   decide (v.val < nA)
 
+/-- Predicate testing whether variable `v` lies in the private `B`-block (`[nA, nA + nB)`). -/
 def isVarY (nA nB nZ : Nat) (v : Fin (nA + nB + nZ)) : Bool :=
   decide (nA ≤ v.val) && decide (v.val < nA + nB)
 
+/-- Predicate testing whether variable `v` lies in the shared `z`-block (`≥ nA + nB`). -/
 def isVarZ (nA nB nZ : Nat) (v : Fin (nA + nB + nZ)) : Bool :=
   decide (nA + nB ≤ v.val)
 
+/-- Predicate checking that clause `c` contains no private `B`-variables (`y`). -/
 def isAClause (nA nB nZ : Nat) (c : Clause (nA + nB + nZ)) : Bool :=
   c.all fun l => !isVarY nA nB nZ l.var
 
+/-- Predicate checking that clause `c` contains no private `A`-variables (`x`). -/
 def isBClause (nA nB nZ : Nat) (c : Clause (nA + nB + nZ)) : Bool :=
   c.all fun l => !isVarX nA nB nZ l.var
 
@@ -92,12 +98,14 @@ def splitAssign {nA nB nZ : Nat}
   else if hB : v.val < nA + nB then y ⟨v.val - nA, by omega⟩
   else z ⟨v.val - (nA + nB), by omega⟩
 
+/-- Evaluating `splitAssign x y z` on `splitVarX i` returns `x i`. -/
 @[simp] theorem splitAssign_varX {nA nB nZ : Nat}
     (x : Assignment nA) (y : Assignment nB) (z : Assignment nZ) (i : Fin nA) :
     splitAssign x y z (splitVarX nA nB nZ i) = x i := by
   dsimp only [splitAssign, splitVarX]
   simp only [i.isLt, ↓reduceDIte, Fin.eta]
 
+/-- Evaluating `splitAssign x y z` on `splitVarY j` returns `y j`. -/
 @[simp] theorem splitAssign_varY {nA nB nZ : Nat}
     (x : Assignment nA) (y : Assignment nB) (z : Assignment nZ) (j : Fin nB) :
     splitAssign x y z (splitVarY nA nB nZ j) = y j := by
@@ -106,6 +114,7 @@ def splitAssign {nA nB nZ : Nat}
   have h2 : nA + j.val < nA + nB := by omega
   simp only [h1, ↓reduceDIte, h2, Nat.add_sub_cancel_left, Fin.eta]
 
+/-- Evaluating `splitAssign x y z` on `splitVarZ k` returns `z k`. -/
 @[simp] theorem splitAssign_varZ {nA nB nZ : Nat}
     (x : Assignment nA) (y : Assignment nB) (z : Assignment nZ) (k : Fin nZ) :
     splitAssign x y z (splitVarZ nA nB nZ k) = z k := by
@@ -121,20 +130,25 @@ structure SplitCNF (nA nB nZ : Nat) where
   onlyXZ : ∀ c ∈ clausesA, isAClause nA nB nZ c = true
   onlyYZ : ∀ c ∈ clausesB, isBClause nA nB nZ c = true
 
+/-- Concatenate `clausesA` and `clausesB` into a single `CNF (nA + nB + nZ)`. -/
 def SplitCNF.toCNF {nA nB nZ : Nat} (S : SplitCNF nA nB nZ) : CNF (nA + nB + nZ) :=
   S.clausesA ++ S.clausesB
 
+/-- Evaluate the `A`-part `S.clausesA` on `(x, z)` (independent of `y`). -/
 def SplitCNF.evalA {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
     (x : Assignment nA) (z : Assignment nZ) : Bool :=
   S.clausesA.eval (splitAssign x (fun _ => false) z)
 
+/-- Evaluate the `B`-part `S.clausesB` on `(y, z)` (independent of `x`). -/
 def SplitCNF.evalB {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
     (y : Assignment nB) (z : Assignment nZ) : Bool :=
   S.clausesB.eval (splitAssign (fun _ => false) y z)
 
+/-- Monotonicity hypothesis: every shared `z`-variable appears only positively in `S.clausesA`. -/
 def SplitCNF.zPosOnlyInA {nA nB nZ : Nat} (S : SplitCNF nA nB nZ) : Prop :=
   ∀ c ∈ S.clausesA, ∀ l ∈ c, isVarZ nA nB nZ l.var = true → l.sign = true
 
+/-- Monotonicity hypothesis: every shared `z`-variable appears only positively in `S.clausesB`. -/
 def SplitCNF.zPosOnlyInB {nA nB nZ : Nat} (S : SplitCNF nA nB nZ) : Prop :=
   ∀ c ∈ S.clausesB, ∀ l ∈ c, isVarZ nA nB nZ l.var = true → l.sign = true
 
@@ -167,6 +181,7 @@ private theorem splitAssign_eq_of_not_x {nA nB nZ : Nat}
     cases hT
   simp only [hna, ↓reduceDIte]
 
+/-- An `A`-clause's evaluation under `splitAssign x y z` is independent of `y`. -/
 theorem clause_eval_splitAssign_of_isAClause {nA nB nZ : Nat} {c : Clause (nA + nB + nZ)}
     (hc : isAClause nA nB nZ c = true) (x : Assignment nA) (y₁ y₂ : Assignment nB) (z : Assignment nZ) :
     c.eval (splitAssign x y₁ z) = c.eval (splitAssign x y₂ z) := by
@@ -178,6 +193,7 @@ theorem clause_eval_splitAssign_of_isAClause {nA nB nZ : Nat} {c : Clause (nA + 
       simp only [Clause.eval_cons, Lit.eval]
       rw [splitAssign_eq_of_not_y hc.1, ih hls]
 
+/-- A `B`-clause's evaluation under `splitAssign x y z` is independent of `x`. -/
 theorem clause_eval_splitAssign_of_isBClause {nA nB nZ : Nat} {c : Clause (nA + nB + nZ)}
     (hc : isBClause nA nB nZ c = true) (x₁ x₂ : Assignment nA) (y : Assignment nB) (z : Assignment nZ) :
     c.eval (splitAssign x₁ y z) = c.eval (splitAssign x₂ y z) := by
@@ -189,6 +205,7 @@ theorem clause_eval_splitAssign_of_isBClause {nA nB nZ : Nat} {c : Clause (nA + 
       simp only [Clause.eval_cons, Lit.eval]
       rw [splitAssign_eq_of_not_x hc.1, ih hls]
 
+/-- `S.clausesA.eval (splitAssign x y z)` equals `S.evalA x z`. -/
 theorem SplitCNF.evalA_eq {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
     (x : Assignment nA) (y : Assignment nB) (z : Assignment nZ) :
     S.clausesA.eval (splitAssign x y z) = S.evalA x z := by
@@ -204,6 +221,7 @@ theorem SplitCNF.evalA_eq {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
       rw [clause_eval_splitAssign_of_isAClause (hcs c List.mem_cons_self) x y (fun _ => false) z,
         ih (fun c' hc' => hcs c' (List.mem_cons_of_mem _ hc'))]
 
+/-- `S.clausesB.eval (splitAssign x y z)` equals `S.evalB y z`. -/
 theorem SplitCNF.evalB_eq {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
     (x : Assignment nA) (y : Assignment nB) (z : Assignment nZ) :
     S.clausesB.eval (splitAssign x y z) = S.evalB y z := by
@@ -219,6 +237,7 @@ theorem SplitCNF.evalB_eq {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
       rw [clause_eval_splitAssign_of_isBClause (hcs c List.mem_cons_self) x (fun _ => false) y z,
         ih (fun c' hc' => hcs c' (List.mem_cons_of_mem _ hc'))]
 
+/-- `S.toCNF.eval (splitAssign x y z)` equals `S.evalA x z && S.evalB y z`. -/
 theorem SplitCNF.eval_toCNF {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
     (x : Assignment nA) (y : Assignment nB) (z : Assignment nZ) :
     S.toCNF.eval (splitAssign x y z) = (S.evalA x z && S.evalB y z) := by
@@ -226,6 +245,7 @@ theorem SplitCNF.eval_toCNF {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
   rw [← S.evalA_eq x y z, ← S.evalB_eq x y z]
   rfl
 
+/-- If `S.toCNF` is unsatisfiable, no `z` simultaneously admits `x` with `S.evalA x z = true` and `y` with `S.evalB y z = true`. -/
 theorem SplitCNF.unsat_disjoint {nA nB nZ : Nat} {S : SplitCNF nA nB nZ}
     (hunsat : S.toCNF.Unsatisfiable) (z : Assignment nZ)
     (x : Assignment nA) (hx : S.evalA x z = true)
@@ -236,68 +256,82 @@ theorem SplitCNF.unsat_disjoint {nA nB nZ : Nat} {S : SplitCNF nA nB nZ}
 
 /-! ### General Boolean Circuits (`InterpCircuit`) & Monotone Circuits (`MonotoneCircuit`) -/
 
+/-- Input or internal gate wire reference inside a general Boolean interpolant circuit `InterpCircuit n`. -/
 inductive InterpWire (n : Nat) where
   | const (b : Bool)
   | lit (v : Fin n) (sign : Bool)
   | gate (idx : Nat)
   deriving DecidableEq, Repr
 
+/-- Boolean gate (`not`, `and`, `or`) over `InterpWire n`. -/
 inductive InterpGate (n : Nat) where
   | not (w : InterpWire n)
   | and (l r : InterpWire n)
   | or (l r : InterpWire n)
   deriving DecidableEq, Repr
 
+/-- General Boolean DAG circuit over `n` inputs represented as a list of `InterpGate n` and an output wire. -/
 structure InterpCircuit (n : Nat) where
   gates : List (InterpGate n)
   output : InterpWire n
   deriving DecidableEq, Repr
 
+/-- Gate count (`C.gates.length`) of an `InterpCircuit`. -/
 def InterpCircuit.size {n : Nat} (C : InterpCircuit n) : Nat :=
   C.gates.length
 
+/-- Evaluate an `InterpWire` given input assignment `z` and previously computed gate values `vals`. -/
 def InterpWire.eval {n : Nat} (z : Assignment n) (vals : List Bool) : InterpWire n → Bool
   | .const b => b
   | .lit v sign => z v == sign
   | .gate idx => vals.getD idx false
 
+/-- Evaluate an `InterpGate` given input assignment `z` and previously computed gate values `vals`. -/
 def InterpGate.eval {n : Nat} (z : Assignment n) (vals : List Bool) : InterpGate n → Bool
   | .not w => !(w.eval z vals)
   | .and l r => l.eval z vals && r.eval z vals
   | .or l r => l.eval z vals || r.eval z vals
 
+/-- Sequentially evaluate a list of `InterpGate`s, appending each gate's Boolean value to `acc`. -/
 def evalInterpGates {n : Nat} (z : Assignment n) (gs : List (InterpGate n))
     (acc : List Bool) : List Bool :=
   gs.foldl (fun vals g => vals ++ [g.eval z vals]) acc
 
+/-- Evaluate an `InterpCircuit` on assignment `z`. -/
 def InterpCircuit.eval {n : Nat} (C : InterpCircuit n) (z : Assignment n) : Bool :=
   C.output.eval z (evalInterpGates z C.gates [])
 
+/-- Check that an `InterpWire` references only gate indices `< bound`. -/
 def InterpWire.valid {n : Nat} (bound : Nat) : InterpWire n → Bool
   | .const _ => true
   | .lit _ _ => true
   | .gate idx => decide (idx < bound)
 
+/-- Check that all input wires of an `InterpGate` reference only gate indices `< bound`. -/
 def InterpGate.valid {n : Nat} (bound : Nat) : InterpGate n → Bool
   | .not w => w.valid bound
   | .and l r => l.valid bound && r.valid bound
   | .or l r => l.valid bound && r.valid bound
 
+/-- Acyclicity well-formedness of `InterpCircuit`: gate `i` references only `< i`, and `output` references `< gates.length`. -/
 def InterpCircuit.WellFormed {n : Nat} (C : InterpCircuit n) : Prop :=
   C.output.valid C.gates.length = true ∧
   ∀ (i : Nat) (hi : i < C.gates.length), C.gates[i].valid i = true
 
+/-- Monotonicity of `InterpWire.valid` in the gate-index bound. -/
 theorem InterpWire.valid_mono {n : Nat} {b₁ b₂ : Nat} (hle : b₁ ≤ b₂) :
     ∀ {w : InterpWire n}, w.valid b₁ = true → w.valid b₂ = true
   | .const _, h => h
   | .lit _ _, h => h
   | .gate _, h => decide_eq_true (Nat.lt_of_lt_of_le (of_decide_eq_true h) hle)
 
+/-- `evalInterpGates` distributes over list append of gate lists. -/
 theorem evalInterpGates_append {n : Nat} (z : Assignment n) (gs₁ gs₂ : List (InterpGate n))
     (acc : List Bool) :
     evalInterpGates z (gs₁ ++ gs₂) acc = evalInterpGates z gs₂ (evalInterpGates z gs₁ acc) :=
   List.foldl_append
 
+/-- Length of `evalInterpGates z gs acc` equals `acc.length + gs.length`. -/
 theorem evalInterpGates_length {n : Nat} (z : Assignment n) (gs : List (InterpGate n))
     (acc : List Bool) :
     (evalInterpGates z gs acc).length = acc.length + gs.length := by
@@ -308,6 +342,7 @@ theorem evalInterpGates_length {n : Nat} (z : Assignment n) (gs : List (InterpGa
       rw [ih, List.length_append, List.length_singleton, List.length_cons]
       omega
 
+/-- Prefix stability: evaluating additional gates `gs` preserves earlier entries `i < acc.length`. -/
 theorem evalInterpGates_getElem?_prefix {n : Nat} (z : Assignment n) (gs : List (InterpGate n))
     (acc : List Bool) (i : Nat) (hi : i < acc.length) :
     let res := evalInterpGates z gs acc
@@ -320,9 +355,11 @@ theorem evalInterpGates_getElem?_prefix {n : Nat} (z : Assignment n) (gs : List 
       simp only [evalInterpGates, List.foldl_cons] at ih ⊢
       rw [ih _ hi', List.getElem?_append_left hi]
 
+/-- Evaluating a singleton gate list `[g]` appends `g.eval z acc` to `acc`. -/
 theorem evalInterpGates_singleton {n : Nat} (z : Assignment n) (g : InterpGate n) (acc : List Bool) :
     evalInterpGates z [g] acc = acc ++ [g.eval z acc] := rfl
 
+/-- Any wire valid for `gs₁.length` evaluates identically before and after appending `gs₂`. -/
 theorem InterpWire.eval_append {n : Nat} (z : Assignment n) (gs₁ gs₂ : List (InterpGate n))
     {w : InterpWire n} (hw : w.valid gs₁.length = true) :
     w.eval z (evalInterpGates z (gs₁ ++ gs₂) []) = w.eval z (evalInterpGates z gs₁ []) := by
@@ -336,6 +373,7 @@ theorem InterpWire.eval_append {n : Nat} (z : Assignment n) (gs₁ gs₂ : List 
     simp only [InterpWire.eval, List.getD_eq_getElem?_getD]
     rw [evalInterpGates_getElem?_prefix z gs₂ (evalInterpGates z gs₁ []) idx hidx]
 
+/-- Reading index `gs.length` after evaluating `gs ++ [g]` yields `g.eval z (evalInterpGates z gs [])`. -/
 theorem evalInterpGates_snoc_getD {n : Nat} (z : Assignment n) (gs : List (InterpGate n))
     (g : InterpGate n) :
     (evalInterpGates z (gs ++ [g]) []).getD gs.length false =
@@ -353,59 +391,72 @@ inductive MonoWire (n : Nat) where
   | gate (idx : Nat)
   deriving DecidableEq, Repr
 
+/-- Negation-free monotone gate (`and`, `or`) over `MonoWire n`. -/
 inductive MonoGate (n : Nat) where
   | and (l r : MonoWire n)
   | or (l r : MonoWire n)
   deriving DecidableEq, Repr
 
+/-- Negation-free monotone Boolean DAG circuit over `n` inputs. -/
 structure MonotoneCircuit (n : Nat) where
   gates : List (MonoGate n)
   output : MonoWire n
   deriving DecidableEq, Repr
 
+/-- Gate count (`C.gates.length`) of a `MonotoneCircuit`. -/
 def MonotoneCircuit.size {n : Nat} (C : MonotoneCircuit n) : Nat :=
   C.gates.length
 
+/-- Evaluate a `MonoWire` given assignment `z` and previously computed gate values `vals`. -/
 def MonoWire.eval {n : Nat} (z : Assignment n) (vals : List Bool) : MonoWire n → Bool
   | .const b => b
   | .var v => z v
   | .gate idx => vals.getD idx false
 
+/-- Evaluate a `MonoGate` given assignment `z` and previously computed gate values `vals`. -/
 def MonoGate.eval {n : Nat} (z : Assignment n) (vals : List Bool) : MonoGate n → Bool
   | .and l r => l.eval z vals && r.eval z vals
   | .or l r => l.eval z vals || r.eval z vals
 
+/-- Sequentially evaluate a list of `MonoGate`s, appending each gate's Boolean value to `acc`. -/
 def evalMonoGates {n : Nat} (z : Assignment n) (gs : List (MonoGate n))
     (acc : List Bool) : List Bool :=
   gs.foldl (fun vals g => vals ++ [g.eval z vals]) acc
 
+/-- Evaluate a `MonotoneCircuit` on assignment `z`. -/
 def MonotoneCircuit.eval {n : Nat} (C : MonotoneCircuit n) (z : Assignment n) : Bool :=
   C.output.eval z (evalMonoGates z C.gates [])
 
+/-- Check that a `MonoWire` references only gate indices `< bound`. -/
 def MonoWire.valid {n : Nat} (bound : Nat) : MonoWire n → Bool
   | .const _ => true
   | .var _ => true
   | .gate idx => decide (idx < bound)
 
+/-- Check that all input wires of a `MonoGate` reference only gate indices `< bound`. -/
 def MonoGate.valid {n : Nat} (bound : Nat) : MonoGate n → Bool
   | .and l r => l.valid bound && r.valid bound
   | .or l r => l.valid bound && r.valid bound
 
+/-- Acyclicity well-formedness of `MonotoneCircuit`. -/
 def MonotoneCircuit.WellFormed {n : Nat} (C : MonotoneCircuit n) : Prop :=
   C.output.valid C.gates.length = true ∧
   ∀ (i : Nat) (hi : i < C.gates.length), C.gates[i].valid i = true
 
+/-- Monotonicity of `MonoWire.valid` in the gate-index bound. -/
 theorem MonoWire.valid_mono {n : Nat} {b₁ b₂ : Nat} (hle : b₁ ≤ b₂) :
     ∀ {w : MonoWire n}, w.valid b₁ = true → w.valid b₂ = true
   | .const _, h => h
   | .var _, h => h
   | .gate _, h => decide_eq_true (Nat.lt_of_lt_of_le (of_decide_eq_true h) hle)
 
+/-- `evalMonoGates` distributes over list append of monotone gate lists. -/
 theorem evalMonoGates_append {n : Nat} (z : Assignment n) (gs₁ gs₂ : List (MonoGate n))
     (acc : List Bool) :
     evalMonoGates z (gs₁ ++ gs₂) acc = evalMonoGates z gs₂ (evalMonoGates z gs₁ acc) :=
   List.foldl_append
 
+/-- Length of `evalMonoGates z gs acc` equals `acc.length + gs.length`. -/
 theorem evalMonoGates_length {n : Nat} (z : Assignment n) (gs : List (MonoGate n))
     (acc : List Bool) :
     (evalMonoGates z gs acc).length = acc.length + gs.length := by
@@ -416,6 +467,7 @@ theorem evalMonoGates_length {n : Nat} (z : Assignment n) (gs : List (MonoGate n
       rw [ih, List.length_append, List.length_singleton, List.length_cons]
       omega
 
+/-- Prefix stability of `evalMonoGates` on entries `i < acc.length`. -/
 theorem evalMonoGates_getElem?_prefix {n : Nat} (z : Assignment n) (gs : List (MonoGate n))
     (acc : List Bool) (i : Nat) (hi : i < acc.length) :
     let res := evalMonoGates z gs acc
@@ -428,9 +480,11 @@ theorem evalMonoGates_getElem?_prefix {n : Nat} (z : Assignment n) (gs : List (M
       simp only [evalMonoGates, List.foldl_cons] at ih ⊢
       rw [ih _ hi', List.getElem?_append_left hi]
 
+/-- Evaluating a singleton monotone gate `[g]` appends `g.eval z acc` to `acc`. -/
 theorem evalMonoGates_singleton {n : Nat} (z : Assignment n) (g : MonoGate n) (acc : List Bool) :
     evalMonoGates z [g] acc = acc ++ [g.eval z acc] := rfl
 
+/-- Any `MonoWire` valid for `gs₁.length` evaluates identically before and after appending `gs₂`. -/
 theorem MonoWire.eval_append {n : Nat} (z : Assignment n) (gs₁ gs₂ : List (MonoGate n))
     {w : MonoWire n} (hw : w.valid gs₁.length = true) :
     w.eval z (evalMonoGates z (gs₁ ++ gs₂) []) = w.eval z (evalMonoGates z gs₁ []) := by
@@ -444,6 +498,7 @@ theorem MonoWire.eval_append {n : Nat} (z : Assignment n) (gs₁ gs₂ : List (M
     simp only [MonoWire.eval, List.getD_eq_getElem?_getD]
     rw [evalMonoGates_getElem?_prefix z gs₂ (evalMonoGates z gs₁ []) idx hidx]
 
+/-- Reading index `gs.length` after evaluating `gs ++ [g]` yields `g.eval z (evalMonoGates z gs [])`. -/
 theorem evalMonoGates_snoc_getD {n : Nat} (z : Assignment n) (gs : List (MonoGate n))
     (g : MonoGate n) :
     (evalMonoGates z (gs ++ [g]) []).getD gs.length false =
@@ -454,15 +509,18 @@ theorem evalMonoGates_snoc_getD {n : Nat} (z : Assignment n) (gs : List (MonoGat
   simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_of_eq hlen),
     hlen, Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
 
+/-- Embed a `MonoWire` into `InterpWire` (positive literals only). -/
 def MonoWire.toInterp {n : Nat} : MonoWire n → InterpWire n
   | .const b => .const b
   | .var v => .lit v true
   | .gate idx => .gate idx
 
+/-- Embed a `MonoGate` into `InterpGate`. -/
 def MonoGate.toInterp {n : Nat} : MonoGate n → InterpGate n
   | .and l r => .and l.toInterp r.toInterp
   | .or l r => .or l.toInterp r.toInterp
 
+/-- Embed a `MonotoneCircuit` into a general `InterpCircuit` preserving size and evaluation. -/
 def MonotoneCircuit.toInterpCircuit {n : Nat} (C : MonotoneCircuit n) : InterpCircuit n where
   gates := C.gates.map MonoGate.toInterp
   output := C.output.toInterp
@@ -536,8 +594,9 @@ theorem MonotoneCircuit.eval_monotone {n : Nat} (C : MonotoneCircuit n)
   have hm := evalMonoGates_monotone hz C.gates [] [] rfl (fun _ h => h)
   exact monoWire_eval_monotone hz hm.1 hm.2 C.output
 
-/-! ### Bottom-Up Pudlák–Krajíček Interpolant Extractors (`H10a`) -/
+/-! ### Bottom-Up Pudlák–Krajíček Interpolant Extractors -/
 
+/-- Single-step Pudlák–Krajíček interpolant circuit builder for a `DAGResStep` (adding `≤ 3` gates). -/
 def interpStep {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
     (st : List (InterpGate nZ) × List (InterpWire nZ))
     (s : DAGResStep (nA + nB + nZ)) :
@@ -564,13 +623,14 @@ def interpStep {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
         (gates ++ [.and (.lit p true) wR, .and (.lit p false) wL, .or (.gate k) (.gate (k + 1))],
           wires ++ [.gate (k + 2)])
 
+/-- Fold `interpStep` across all steps of a `DAGResProof` to construct the general interpolant circuit. -/
 def extractDAGResInterpolantCore {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
     (π : DAGResProof S.toCNF) : InterpCircuit nZ :=
   let st := π.steps.foldl (interpStep S) ([], [])
   { gates := st.1
     output := st.2.getD (π.steps.length - 1) (.const false) }
 
-/-- **General Pudlák–Krajíček Interpolant Extractor (`H10a`):**
+/-- **General Pudlák–Krajíček Interpolant Extractor:**
 Extracts a Boolean circuit `I` of size `≤ 3 * π.size + 1` over `z` such that
 `∃ x, A(x, z) → I(z) = false` and `∃ y, B(y, z) → I(z) = true`. -/
 def extractDAGResInterpolant {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
@@ -579,6 +639,7 @@ def extractDAGResInterpolant {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
   { gates := core.gates ++ [.not core.output]
     output := .gate core.gates.length }
 
+/-- Single-step monotone Pudlák–Krajíček circuit builder for a `DAGResStep` (adding `≤ 2` monotone gates). -/
 def monoStep {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
     (st : List (MonoGate nZ) × List (MonoWire nZ))
     (s : DAGResStep (nA + nB + nZ)) :
@@ -604,7 +665,7 @@ def monoStep {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
         let k := gates.length
         (gates ++ [.or (.var p) wL, .and (.gate k) wR], wires ++ [.gate (k + 1)])
 
-/-- **Monotone Pudlák–Krajíček Interpolant Extractor (`H10a`):**
+/-- **Monotone Pudlák–Krajíček Interpolant Extractor:**
 When `z` occurs only positively in `A`, extracts a negation-free `MonotoneCircuit`
 of size `≤ 2 * π.size + 1` (in fact `≤ 2 * π.size`) with `∃ x, A(x, z) → I(z) = true`
 and `∃ y, B(y, z) → I(z) = false`. -/
@@ -614,14 +675,17 @@ def extractMonotoneDAGResInterpolant {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
   { gates := st.1
     output := st.2.getD (π.steps.length - 1) (.const false) }
 
+/-- Evaluate the non-`y` (`x` and `z`) literals of clause `c` under `(x, z)`. -/
 def clauseEvalXZ {nA nB nZ : Nat} (c : Clause (nA + nB + nZ))
     (x : Assignment nA) (z : Assignment nZ) : Bool :=
   c.any fun l => !isVarY nA nB nZ l.var && l.eval (splitAssign x (fun _ => false) z)
 
+/-- Evaluate the non-`x` (`y` and `z`) literals of clause `c` under `(y, z)`. -/
 def clauseEvalYZ {nA nB nZ : Nat} (c : Clause (nA + nB + nZ))
     (y : Assignment nB) (z : Assignment nZ) : Bool :=
   c.any fun l => !isVarX nA nB nZ l.var && l.eval (splitAssign (fun _ => false) y z)
 
+/-- Evaluate the `x`-literals and positive `z`-literals of clause `c` under `(x, z)`. -/
 def clauseEvalXPosZ {nA nB nZ : Nat} (c : Clause (nA + nB + nZ))
     (x : Assignment nA) (z : Assignment nZ) : Bool :=
   c.any fun l =>
@@ -1475,7 +1539,7 @@ private theorem monoSteps_inv {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
         simp only [List.length_append, List.length_singleton, List.length_cons] at hi ⊢; clear * - hi; omega
       simpa only [prev1, List.map_cons, List.append_assoc, List.singleton_append] using r_sound x y z i hi'
 
-/-- **`H10a` Theorem 1 (Constructive Feasible Interpolation for General DAG Resolution, `[propext, Quot.sound]`):**
+/-- **Constructive Feasible Interpolation for General DAG Resolution (`[propext, Quot.sound]`):**
 From any `π : DAGResProof S.toCNF`, `extractDAGResInterpolant S π` produces a well-formed Boolean
 circuit `I` of size `≤ 3 * π.size + 1` separating `{ z | ∃ x, A(x, z) }` (`I.eval z = false`)
 from `{ z | ∃ y, B(y, z) }` (`I.eval z = true`). -/
@@ -1529,7 +1593,7 @@ theorem dagRes_feasible_interpolation {nA nB nZ : Nat} (S : SplitCNF nA nB nZ)
     dsimp only [InterpGate.eval]
     rw [hs]; rfl
 
-/-- **`H10a` Theorem 2 (Constructive Monotone Feasible Interpolation for General DAG Resolution, `[propext, Quot.sound]`):**
+/-- **Constructive Monotone Feasible Interpolation for General DAG Resolution (`[propext, Quot.sound]`):**
 When `z` occurs only positively in `A`, `extractMonotoneDAGResInterpolant S π` produces a
 well-formed, negation-free `MonotoneCircuit` `I` of size `≤ 2 * π.size + 1` separating
 `{ z | ∃ x, A(x, z) }` (`I.eval z = true`) from `{ z | ∃ y, B(y, z) }` (`I.eval z = false`). -/
@@ -1572,7 +1636,7 @@ theorem dagRes_monotone_feasible_interpolation {nA nB nZ : Nat} (S : SplitCNF nA
     exact (hsound (fun _ => false) y z (π.steps.length - 1) hlast_lt).2 hy
       (by rw [hclause_nil]; rfl)
 
-/-! ## Section 2 (`H10b`): Cutting Planes (`CP`) & Polynomial `O(n^3)` `PHP` Refutation -/
+/-! ## Section 2: Cutting Planes (`CP`) & Polynomial `O(n^3)` `PHP` Refutation -/
 
 section CuttingPlanes
 
@@ -1622,6 +1686,7 @@ private theorem intSum_zero_of_forall {α : Type} {l : List α} {f : α → Int}
 def ceilDiv (b : Int) (d : Nat) : Int :=
   -((-b) / (d : Int))
 
+/-- Soundness inequality for `ceilDiv`: if `b ≤ d * S` with `d > 0`, then `ceilDiv b d ≤ S`. -/
 theorem ceilDiv_le_of_le_mul {b S : Int} {d : Nat} (hd : 0 < d) (h : b ≤ (d : Int) * S) :
     ceilDiv b d ≤ S := by
   dsimp only [ceilDiv]
@@ -1642,6 +1707,7 @@ theorem ceilDiv_le_of_le_mul {b S : Int} {d : Nat} (hd : 0 < d) (h : b ≤ (d : 
     rw [hmul_expand, hmul_neg] at hmul
     omega
 
+/-- Explicit arithmetic identity `ceilDiv (-(2m + 1)) (m + 1) = -1`. -/
 theorem ceilDiv_neg_two_mul_add_one (m : Nat) :
     ceilDiv (-(2 * (m : Int) + 1)) (m + 1) = -1 := by
   dsimp only [ceilDiv]
@@ -1657,31 +1723,40 @@ structure CPLineq (n : Nat) where
   coeffs : Fin n → Int
   rhs : Int
 
+/-- Trivial zero inequality `0 ≥ 0` over `n` variables. -/
 def CPLineq.zero (n : Nat) : CPLineq n := ⟨fun _ => 0, 0⟩
 
+/-- Evaluate the left-hand side `∑_i c_i · x_i` of `CPLineq` on Boolean assignment `a`. -/
 def CPLineq.lhs {n : Nat} (l : CPLineq n) (a : Assignment n) : Int :=
   intSum (List.finRange n) (fun i => if a i then l.coeffs i else 0)
 
+/-- Test whether Boolean assignment `a` satisfies `l.rhs ≤ l.lhs a`. -/
 def CPLineq.eval {n : Nat} (l : CPLineq n) (a : Assignment n) : Bool :=
   decide (l.rhs ≤ l.lhs a)
 
+/-- `l.eval a = true` holds iff `l.rhs ≤ l.lhs a`. -/
 theorem CPLineq.eval_eq_true_iff {n : Nat} (l : CPLineq n) (a : Assignment n) :
     l.eval a = true ↔ l.rhs ≤ l.lhs a := by
   dsimp only [CPLineq.eval]
   rw [decide_eq_true_eq]
 
+/-- Pointwise integer addition of two `CPLineq`s. -/
 def CPLineq.add {n : Nat} (l₁ l₂ : CPLineq n) : CPLineq n :=
   ⟨fun v => l₁.coeffs v + l₂.coeffs v, l₁.rhs + l₂.rhs⟩
 
+/-- Non-negative integer scaling of a `CPLineq` by `k : Nat`. -/
 def CPLineq.scale {n : Nat} (k : Nat) (l : CPLineq n) : CPLineq n :=
   ⟨fun v => (k : Int) * l.coeffs v, (k : Int) * l.rhs⟩
 
+/-- Gomory–Chvátal division of a `CPLineq` by `d : Nat`, applying `ceilDiv` to `rhs`. -/
 def CPLineq.div {n : Nat} (d : Nat) (l : CPLineq n) : CPLineq n :=
   ⟨fun v => l.coeffs v / (d : Int), ceilDiv l.rhs d⟩
 
+/-- Check whether `l` is a syntactic contradiction `0 ≥ rhs` with `rhs ≥ 1`. -/
 def CPLineq.isContradiction {n : Nat} (l : CPLineq n) : Bool :=
   (List.finRange n).all (fun v => l.coeffs v == 0) && decide (1 ≤ l.rhs)
 
+/-- Any syntactic contradiction `CPLineq` evaluates to `false` under every Boolean assignment. -/
 theorem CPLineq.isContradiction_unsat {n : Nat} {l : CPLineq n}
     (hc : l.isContradiction = true) (a : Assignment n) : l.eval a = false := by
   dsimp only [CPLineq.isContradiction] at hc
@@ -1714,6 +1789,7 @@ private theorem intSum_litEval_ge_one {n : Nat} (c : Clause n) (a : Assignment n
       · rw [hx]; simp only [↓reduceIte]; omega
       · have := ih hxs; omega
 
+/-- Every assignment satisfying clause `c` satisfies its linear encoding `clauseToCPLineq c`. -/
 theorem clauseToCPLineq_sound {n : Nat} (c : Clause n) (a : Assignment n)
     (hc : c.eval a = true) : (clauseToCPLineq c).eval a = true := by
   rw [CPLineq.eval_eq_true_iff]
@@ -1758,6 +1834,7 @@ inductive CPStep (n : Nat) where
   | div (d : Nat) (i : Nat)
   deriving DecidableEq, Repr
 
+/-- Compute the `CPLineq` derived by a single `CPStep` given previously derived inequalities `prev`. -/
 def CPStep.ineq {n : Nat} (prev : List (CPLineq n)) : CPStep n → CPLineq n
   | .axiomNonneg v => ⟨fun w => if w == v then 1 else 0, 0⟩
   | .axiomUpper v => ⟨fun w => if w == v then -1 else 0, -1⟩
@@ -1766,6 +1843,7 @@ def CPStep.ineq {n : Nat} (prev : List (CPLineq n)) : CPStep n → CPLineq n
   | .scale k i => (prev.getD i (.zero n)).scale k
   | .div d i => (prev.getD i (.zero n)).div d
 
+/-- Validity checker for a single `CPStep` (checking clause membership, index bounds, and exact divisibility on `.div`). -/
 def CPStep.isValid {n : Nat} (cnf : CNF n) (prev : List (CPLineq n)) : CPStep n → Bool
   | .axiomNonneg _ => true
   | .axiomUpper _ => true
@@ -1776,14 +1854,17 @@ def CPStep.isValid {n : Nat} (cnf : CNF n) (prev : List (CPLineq n)) : CPStep n 
       decide (i < prev.length) && decide (0 < d) &&
       (List.finRange n).all (fun v => (prev.getD i (.zero n)).coeffs v % (d : Int) == 0)
 
+/-- Execute a list of `CPStep`s, accumulating all derived inequalities. -/
 def cpRun {n : Nat} (prev : List (CPLineq n)) : List (CPStep n) → List (CPLineq n)
   | [] => prev
   | s :: ss => cpRun (prev ++ [s.ineq prev]) ss
 
+/-- Check sequential validity of a list of `CPStep`s against `cnf` and `prev`. -/
 def cpStepsValid {n : Nat} (cnf : CNF n) (prev : List (CPLineq n)) : List (CPStep n) → Bool
   | [] => true
   | s :: ss => s.isValid cnf prev && cpStepsValid cnf (prev ++ [s.ineq prev]) ss
 
+/-- Length of `cpRun prev ss` equals `prev.length + ss.length`. -/
 theorem cpRun_length {n : Nat} (prev : List (CPLineq n)) (ss : List (CPStep n)) :
     (cpRun prev ss).length = prev.length + ss.length := by
   induction ss generalizing prev with
@@ -1792,12 +1873,14 @@ theorem cpRun_length {n : Nat} (prev : List (CPLineq n)) (ss : List (CPStep n)) 
       rw [cpRun, ih, List.length_append, List.length_singleton, List.length_cons]
       omega
 
+/-- `cpRun` distributes over list append of step sequences. -/
 theorem cpRun_append {n : Nat} (prev : List (CPLineq n)) (s₁ s₂ : List (CPStep n)) :
     cpRun prev (s₁ ++ s₂) = cpRun (cpRun prev s₁) s₂ := by
   induction s₁ generalizing prev with
   | nil => rfl
   | cons s ss ih => simp only [List.cons_append, cpRun, ih]
 
+/-- `cpStepsValid` splits across list append `s₁ ++ s₂`. -/
 theorem cpStepsValid_append {n : Nat} (cnf : CNF n) (prev : List (CPLineq n))
     (s₁ s₂ : List (CPStep n)) :
     cpStepsValid cnf prev (s₁ ++ s₂) =
@@ -1807,6 +1890,7 @@ theorem cpStepsValid_append {n : Nat} (cnf : CNF n) (prev : List (CPLineq n))
   | cons s ss ih =>
       simp only [List.cons_append, cpStepsValid, cpRun, ih, Bool.and_assoc]
 
+/-- Earlier derived inequalities (`i < prev.length`) are preserved unchanged by `cpRun prev ss`. -/
 theorem cpRun_prefix_getD {n : Nat} (prev : List (CPLineq n)) (ss : List (CPStep n))
     {i : Nat} (hi : i < prev.length) :
     (cpRun prev ss).getD i (.zero n) = prev.getD i (.zero n) := by
@@ -1825,9 +1909,11 @@ structure CPProof {n : Nat} (cnf : CNF n) where
   nonempty : steps ≠ []
   last_contra : ((cpRun [] steps).getD (steps.length - 1) (.zero n)).isContradiction = true
 
+/-- Proof size (`π.steps.length`) of a Cutting Planes refutation `CPProof`. -/
 def CPProof.size {n : Nat} {cnf : CNF n} (π : CPProof cnf) : Nat :=
   π.steps.length
 
+/-- Soundness of inequality addition `CPLineq.add`. -/
 theorem CPLineq.add_sound {n : Nat} {l₁ l₂ : CPLineq n} {a : Assignment n}
     (h₁ : l₁.eval a = true) (h₂ : l₂.eval a = true) : (l₁.add l₂).eval a = true := by
   rw [CPLineq.eval_eq_true_iff] at h₁ h₂ ⊢
@@ -1839,6 +1925,7 @@ theorem CPLineq.add_sound {n : Nat} {l₁ l₂ : CPLineq n} {a : Assignment n}
   dsimp only [CPLineq.add] at hlhs ⊢
   omega
 
+/-- Soundness of non-negative scaling `CPLineq.scale`. -/
 theorem CPLineq.scale_sound {n : Nat} (k : Nat) {l : CPLineq n} {a : Assignment n}
     (h : l.eval a = true) : (l.scale k).eval a = true := by
   rw [CPLineq.eval_eq_true_iff] at h ⊢
@@ -1851,6 +1938,7 @@ theorem CPLineq.scale_sound {n : Nat} (k : Nat) {l : CPLineq n} {a : Assignment 
   rw [hlhs]
   exact Int.mul_le_mul_of_nonneg_left h (Int.natCast_nonneg k)
 
+/-- Soundness of Gomory–Chvátal division `CPLineq.div` when `d > 0` divides every coefficient. -/
 theorem CPLineq.div_sound {n : Nat} {d : Nat} (hd : 0 < d) {l : CPLineq n}
     (hdiv : ∀ v ∈ List.finRange n, l.coeffs v % (d : Int) = 0)
     {a : Assignment n} (h : l.eval a = true) : (l.div d).eval a = true := by
@@ -1870,6 +1958,7 @@ theorem CPLineq.div_sound {n : Nat} {d : Nat} (hd : 0 < d) {l : CPLineq n}
   rw [hlhs] at h
   exact ceilDiv_le_of_le_mul hd h
 
+/-- Soundness of a single valid `CPStep` under any satisfying assignment `a` of `cnf`. -/
 theorem CPStep.sound {n : Nat} {cnf : CNF n} {prev : List (CPLineq n)} {s : CPStep n}
     (hs : s.isValid cnf prev = true) {a : Assignment n} (ha : cnf.eval a = true)
     (hprev : ∀ i < prev.length, (prev.getD i (.zero n)).eval a = true) :
@@ -1934,7 +2023,7 @@ private theorem cpSteps_sound_inv {n : Nat} (cnf : CNF n) (steps : List (CPStep 
           exact CPStep.sound hval.1 ha hprev
       · exact hi
 
-/-- **`H10b` Theorem 1 (Soundness of Cutting Planes, `[propext, Quot.sound]`):**
+/-- **Soundness of Cutting Planes (`[propext, Quot.sound]`):**
 Any CNF possessing a `CPProof` is unsatisfiable (wired to `OptimalProofSystems.unSatWord`). -/
 theorem cuttingPlanes_sound {n : Nat} {cnf : CNF n} (π : CPProof cnf) :
     cnf.Unsatisfiable := by
@@ -1953,6 +2042,7 @@ theorem cuttingPlanes_sound {n : Nat} {cnf : CNF n} (π : CPProof cnf) :
       rw [hev] at hcontra
       cases hcontra
 
+/-- Word-level soundness of Cutting Planes: any `CPProof cnf` certifies `unSatWord (encodeFormula cnf.toFormula) = true`. -/
 theorem cuttingPlanes_sound_unSatWord {n : Nat} {cnf : CNF n} (π : CPProof cnf) :
     unSatWord (encodeFormula cnf.toFormula) = true :=
   (CNF.unsat_iff_unSatWord cnf).mp (cuttingPlanes_sound π)
@@ -2519,7 +2609,7 @@ private theorem phpAllPigeons (n : Nat) (k : Nat) (hk : k ≤ n + 1) (base : CPT
               simp only [hlt, hne, hnot1, ↓reduceIte, Bool.false_eq_true, Int.add_zero]
           · rw [prev.spec.2, phpTotalityClause_lineq_rhs]; clear * -; omega }⟩
 
-/-- **`H10b` Theorem 2 (Explicit Polynomial `O(n^3)` Cutting Planes `PHP` Refutation, `[propext, Quot.sound]`):**
+/-- **Explicit Polynomial `O(n^3)` Cutting Planes `PHP` Refutation (`[propext, Quot.sound]`):**
 For every `n : Nat`, `phpCNF n` has an explicit Cutting Planes refutation of length `≤ 3 * (n + 1) ^ 3`. -/
 theorem php_cuttingPlanes_poly_refutation (n : Nat) :
     ∃ π : CPProof (phpCNF n), π.size ≤ 3 * (n + 1) ^ 3 := by
@@ -2622,9 +2712,9 @@ theorem php_cuttingPlanes_poly_refutation (n : Nat) :
         last_contra := hcontra
       }, hcubic⟩
 
-/-- **`H10b` Theorem 3 (Exponential Separation of Cutting Planes From Tree Resolution on `PHP`, `[propext, Quot.sound]`):**
+/-- **Exponential Separation of Cutting Planes From Tree Resolution on `PHP` (`[propext, Quot.sound]`):**
 Cutting Planes refutes `phpCNF n` in `≤ 3 * (n + 1)^3` steps (`O(n^3)`), whereas every
-Tree Resolution refutation (`H8a`) requires `≥ 2^n` size. -/
+Tree Resolution refutation requires `≥ 2^n` size. -/
 theorem cuttingPlanes_exponentially_separates_from_treeRes_on_php (n : Nat) :
     (∃ π : CPProof (phpCNF n), π.size ≤ 3 * (n + 1) ^ 3) ∧
     (∀ t : TreeResProof (phpCNF n), 2 ^ n ≤ t.tree.size) ∧
@@ -2635,7 +2725,7 @@ theorem cuttingPlanes_exponentially_separates_from_treeRes_on_php (n : Nat) :
 
 end CuttingPlanes
 
-/-! ## Section 3 (`H10c = BARRIER`): Feasible Interpolation Transfer & Cryptographic `Frege` Barrier -/
+/-! ## Section 3: Feasible Interpolation Transfer & Cryptographic `Frege` Barrier -/
 
 section BarrierAndSynthesis
 
@@ -2647,6 +2737,7 @@ structure CNFProofSystem where
   size : ∀ {n : Nat} {cnf : CNF n}, Proof cnf → Nat
   sound : ∀ {n : Nat} {cnf : CNF n}, Proof cnf → cnf.Unsatisfiable
 
+/-- Every abstract `CNFProofSystem` certifies `unSatWord (encodeFormula cnf.toFormula) = true`. -/
 theorem CNFProofSystem.unSatWord_sound (S : CNFProofSystem) {n : Nat} {cnf : CNF n}
     (π : S.Proof cnf) : unSatWord (encodeFormula cnf.toFormula) = true :=
   (CNF.unsat_iff_unSatWord cnf).mp (S.sound π)
@@ -2658,21 +2749,26 @@ inductive FregeFormula (n : Nat) where
   | imp (φ ψ : FregeFormula n)
   deriving DecidableEq, Repr
 
+/-- Implicational negation `φ → ⊥` in `FregeFormula`. -/
 def FregeFormula.neg {n : Nat} (φ : FregeFormula n) : FregeFormula n :=
   .imp φ .falsum
 
+/-- Boolean truth evaluation of a `FregeFormula` under assignment `a`. -/
 def FregeFormula.eval {n : Nat} (a : Assignment n) : FregeFormula n → Bool
   | .var v => a v
   | .falsum => false
   | .imp φ ψ => (!φ.eval a) || ψ.eval a
 
+/-- Translate a CNF literal into a `FregeFormula`. -/
 def litToFrege {n : Nat} (l : Lit n) : FregeFormula n :=
   if l.sign then FregeFormula.var l.var else (FregeFormula.var l.var).neg
 
+/-- Translate a CNF clause into a right-nested implicational `FregeFormula` (`[] ↦ ⊥`). -/
 def clauseToFrege {n : Nat} : Clause n → FregeFormula n
   | [] => .falsum
   | l :: ls => (litToFrege l).neg.imp (clauseToFrege ls)
 
+/-- Translating a clause via `clauseToFrege` preserves Boolean evaluation under every assignment. -/
 theorem clauseToFrege_eval {n : Nat} (c : Clause n) (a : Assignment n) :
     (clauseToFrege c).eval a = c.eval a := by
   induction c with
@@ -2684,6 +2780,7 @@ theorem clauseToFrege_eval {n : Nat} (c : Clause n) (a : Assignment n) :
       cases l.sign <;> simp only [↓reduceIte, FregeFormula.eval, Bool.false_eq_true] <;>
         cases a l.var <;> rfl
 
+/-- Single derivation step in the Hilbert-style `Frege` system (CNF hypothesis, K/S/DNE axioms, or modus ponens). -/
 inductive FregeStep (n : Nat) where
   | hyp (c : Clause n)
   | axK (φ ψ : FregeFormula n)
@@ -2692,6 +2789,7 @@ inductive FregeStep (n : Nat) where
   | mp (i j : Nat)
   deriving DecidableEq, Repr
 
+/-- Formula derived by a single `FregeStep` given prior derived formulas `prev`. -/
 def FregeStep.formula {n : Nat} (prev : List (FregeFormula n)) : FregeStep n → FregeFormula n
   | .hyp c => clauseToFrege c
   | .axK φ ψ => .imp φ (.imp ψ φ)
@@ -2699,6 +2797,7 @@ def FregeStep.formula {n : Nat} (prev : List (FregeFormula n)) : FregeStep n →
   | .axDN φ => .imp (.neg (.neg φ)) φ
   | .mp _ j => match prev.getD j .falsum with | .imp _ ψ => ψ | _ => .falsum
 
+/-- Validity checker for a single `FregeStep` against `cnf` and `prev`. -/
 def FregeStep.isValid {n : Nat} (cnf : CNF n) (prev : List (FregeFormula n)) : FregeStep n → Bool
   | .hyp c => decide (c ∈ cnf)
   | .axK _ _ => true
@@ -2710,14 +2809,17 @@ def FregeStep.isValid {n : Nat} (cnf : CNF n) (prev : List (FregeFormula n)) : F
       | .imp φ _ => decide (prev.getD i .falsum = φ)
       | _ => false
 
+/-- Execute a list of `FregeStep`s, accumulating all derived formulas. -/
 def fregeRun {n : Nat} (prev : List (FregeFormula n)) : List (FregeStep n) → List (FregeFormula n)
   | [] => prev
   | s :: ss => fregeRun (prev ++ [s.formula prev]) ss
 
+/-- Check sequential validity of a list of `FregeStep`s against `cnf` and `prev`. -/
 def fregeStepsValid {n : Nat} (cnf : CNF n) (prev : List (FregeFormula n)) : List (FregeStep n) → Bool
   | [] => true
   | s :: ss => s.isValid cnf prev && fregeStepsValid cnf (prev ++ [s.formula prev]) ss
 
+/-- Length of `fregeRun prev ss` equals `prev.length + ss.length`. -/
 theorem fregeRun_length {n : Nat} (prev : List (FregeFormula n)) (ss : List (FregeStep n)) :
     (fregeRun prev ss).length = prev.length + ss.length := by
   induction ss generalizing prev with
@@ -2733,9 +2835,11 @@ structure FregeProof {n : Nat} (cnf : CNF n) where
   nonempty : steps ≠ []
   last_falsum : (fregeRun [] steps).getD (steps.length - 1) .falsum = .falsum
 
+/-- Proof size (`π.steps.length`) of a Hilbert `FregeProof`. -/
 def FregeProof.size {n : Nat} {cnf : CNF n} (π : FregeProof cnf) : Nat :=
   π.steps.length
 
+/-- Soundness of a single valid `FregeStep` under any satisfying assignment `a` of `cnf`. -/
 theorem FregeStep.sound {n : Nat} {cnf : CNF n} {prev : List (FregeFormula n)} {s : FregeStep n}
     (hs : s.isValid cnf prev = true) {a : Assignment n} (ha : cnf.eval a = true)
     (hprev : ∀ i < prev.length, (prev.getD i .falsum).eval a = true) :
@@ -2798,6 +2902,7 @@ private theorem fregeSteps_sound_inv {n : Nat} (cnf : CNF n) (steps : List (Freg
           exact FregeStep.sound hval.1 ha hprev
       · exact hi
 
+/-- Soundness of the Hilbert `FregeProof` system: deriving `⊥` certifies `cnf.Unsatisfiable`. -/
 theorem frege_sound {n : Nat} {cnf : CNF n} (π : FregeProof cnf) : cnf.Unsatisfiable := by
   intro a
   cases ha : cnf.eval a with
@@ -2814,21 +2919,25 @@ theorem frege_sound {n : Nat} {cnf : CNF n} (π : FregeProof cnf) : cnf.Unsatisf
       rw [π.last_falsum] at hev
       cases hev
 
+/-- General DAG Resolution packaged as a `CNFProofSystem`. -/
 def dagResSystem : CNFProofSystem where
   Proof := DAGResProof
   size := DAGResProof.size
   sound := dagRes_sound
 
+/-- Cutting Planes packaged as a `CNFProofSystem`. -/
 def cuttingPlanesSystem : CNFProofSystem where
   Proof := CPProof
   size := CPProof.size
   sound := cuttingPlanes_sound
 
+/-- Parity-Extended Resolution (`Res(⊕)`) packaged as a `CNFProofSystem`. -/
 def parityExtendedSystem : CNFProofSystem where
   Proof := ParityExtendedResProof
   size := ParityExtendedResProof.size
   sound := fun π => (parityExtended_sound π).1
 
+/-- Hilbert-style `Frege` packaged as a `CNFProofSystem`. -/
 def fregeSystem : CNFProofSystem where
   Proof := FregeProof
   size := FregeProof.size
@@ -2844,6 +2953,7 @@ def AdmitsFeasibleInterpolation (S : CNFProofSystem) (c k : Nat) : Prop :=
       (∀ z : Assignment nZ, (∃ x : Assignment nA, split.evalA x z = true) → I.eval z = false) ∧
       (∀ z : Assignment nZ, (∃ y : Assignment nB, split.evalB y z = true) → I.eval z = true)
 
+/-- Predicate asserting that `S` admits polynomial feasible interpolation for some `(c, k)`. -/
 def AdmitsPolyFeasibleInterpolation (S : CNFProofSystem) : Prop :=
   ∃ c k : Nat, AdmitsFeasibleInterpolation S c k
 
@@ -2860,14 +2970,17 @@ theorem dagRes_admits_feasible_interpolation :
 
 /-! ### Tseitin Compiler From Disjoint Circuit Pairs to Split CNFs -/
 
+/-- Concatenate assignments `a : Assignment n₁` and `b : Assignment n₂` into `Assignment (n₁ + n₂)`. -/
 def concatAssign {n₁ n₂ : Nat} (a : Assignment n₁) (b : Assignment n₂) : Assignment (n₁ + n₂) :=
   fun v => if h : v.val < n₁ then a ⟨v.val, h⟩ else b ⟨v.val - n₁, by omega⟩
 
+/-- Left projection of `concatAssign a b` at `v < n₁`. -/
 theorem concatAssign_left {n₁ n₂ : Nat} (a : Assignment n₁) (b : Assignment n₂)
     (v : Fin (n₁ + n₂)) (h : v.val < n₁) :
     concatAssign a b v = a ⟨v.val, h⟩ := by
   dsimp only [concatAssign]; simp only [h, ↓reduceDIte]
 
+/-- Right projection of `concatAssign a b` at `v ≥ n₁`. -/
 theorem concatAssign_right {n₁ n₂ : Nat} (a : Assignment n₁) (b : Assignment n₂)
     (v : Fin (n₁ + n₂)) (h : ¬(v.val < n₁)) :
     concatAssign a b v = b ⟨v.val - n₁, by omega⟩ := by
@@ -2879,18 +2992,22 @@ inductive TseitinTerm (n : Nat) where
   | lit (l : Lit n)
   deriving DecidableEq, Repr
 
+/-- Evaluate a `TseitinTerm` under assignment `a`. -/
 def TseitinTerm.eval {n : Nat} (a : Assignment n) : TseitinTerm n → Bool
   | .const b => b
   | .lit l => l.eval a
 
+/-- Check that any literal inside a `TseitinTerm` satisfies variable predicate `p`. -/
 def TseitinTerm.isOk {n : Nat} (p : Fin n → Bool) : TseitinTerm n → Bool
   | .const _ => true
   | .lit l => p l.var
 
+/-- Simplify a disjunction of `TseitinTerm`s into 0 clauses (if `.const true` occurs) or 1 literal clause. -/
 def termsToClauses {n : Nat} (ts : List (TseitinTerm n)) : CNF n :=
   if ts.any (fun t => match t with | .const true => true | _ => false) then []
   else [ts.filterMap (fun t => match t with | .const _ => none | .lit l => some l)]
 
+/-- `termsToClauses ts` emits at most `1` clause. -/
 theorem termsToClauses_length {n : Nat} (ts : List (TseitinTerm n)) :
     (termsToClauses ts).length ≤ 1 := by
   dsimp only [termsToClauses]
@@ -2898,6 +3015,7 @@ theorem termsToClauses_length {n : Nat} (ts : List (TseitinTerm n)) :
   · exact Nat.zero_le 1
   · exact Nat.le_refl 1
 
+/-- Variable-partition preservation for `termsToClauses`. -/
 theorem termsToClauses_pred {n : Nat} (p : Fin n → Bool) {ts : List (TseitinTerm n)}
     (hts : ∀ t ∈ ts, t.isOk p = true) :
     ∀ c ∈ termsToClauses ts, c.all (fun l => p l.var) = true := by
@@ -2915,6 +3033,7 @@ theorem termsToClauses_pred {n : Nat} (p : Fin n → Bool) {ts : List (TseitinTe
       subst hle
       exact hts _ ht_mem
 
+/-- Semantic evaluation of `termsToClauses ts` matches `ts.any (TseitinTerm.eval a)`. -/
 theorem termsToClauses_eval {n : Nat} (ts : List (TseitinTerm n)) (a : Assignment n) :
     (termsToClauses ts).eval a = ts.any (fun t => t.eval a) := by
   dsimp only [termsToClauses]
@@ -2944,6 +3063,7 @@ theorem termsToClauses_eval {n : Nat} (ts : List (TseitinTerm n)) (a : Assignmen
             · exact absurd rfl (hno_true (TseitinTerm.const true) List.mem_cons_self)
           · simp only [List.filterMap_cons, List.any_cons, TseitinTerm.eval, ih']
 
+/-- Emit `≤ 3` Tseitin CNF clauses enforcing `outVar ↔ g` for a single `InterpGate`. -/
 def gateTseitinClauses {m N : Nat} (wireTerm : InterpWire m → Bool → TseitinTerm N)
     (outVar : Fin N) (g : InterpGate m) : CNF N :=
   let outPos : TseitinTerm N := .lit ⟨outVar, true⟩
@@ -2961,6 +3081,7 @@ def gateTseitinClauses {m N : Nat} (wireTerm : InterpWire m → Bool → Tseitin
       termsToClauses [outPos, wireTerm r true] ++
       termsToClauses [outNeg, wireTerm l false, wireTerm r false]
 
+/-- `gateTseitinClauses` emits at most `3` clauses per gate. -/
 theorem gateTseitinClauses_length {m N : Nat} (wireTerm : InterpWire m → Bool → TseitinTerm N)
     (outVar : Fin N) (g : InterpGate m) :
     (gateTseitinClauses wireTerm outVar g).length ≤ 3 := by
@@ -2984,6 +3105,7 @@ theorem gateTseitinClauses_length {m N : Nat} (wireTerm : InterpWire m → Bool 
       have h3 := termsToClauses_length [TseitinTerm.lit ⟨outVar, false⟩, wireTerm l false, wireTerm r false]
       omega
 
+/-- Variable-partition preservation for `gateTseitinClauses`. -/
 theorem gateTseitinClauses_pred {m N : Nat} (p : Fin N → Bool)
     (wireTerm : InterpWire m → Bool → TseitinTerm N)
     (hw : ∀ w neg, (wireTerm w neg).isOk p = true)
@@ -3023,10 +3145,12 @@ theorem gateTseitinClauses_pred {m N : Nat} (p : Fin N → Bool)
             · exact hw l false
             · obtain rfl := List.mem_singleton.mp ht; exact hw r false) c hc3
 
+/-- `CNF.eval` distributes as Boolean AND over list append. -/
 theorem cnf_eval_append {n : Nat} (c₁ c₂ : CNF n) (a : Assignment n) :
     (c₁ ++ c₂).eval a = (c₁.eval a && c₂.eval a) := by
   simp only [CNF.eval, List.all_append]
 
+/-- Semantic equivalence: `gateTseitinClauses` is satisfied iff `a outVar = g.eval assign vals`. -/
 theorem gateTseitinClauses_eval_iff {m N : Nat}
     (wireTerm : InterpWire m → Bool → TseitinTerm N)
     (outVar : Fin N) (g : InterpGate m) (b : Nat) (hg : g.valid b = true)
@@ -3064,6 +3188,7 @@ theorem gateTseitinClauses_eval_iff {m N : Nat}
       cases a outVar <;> cases l.eval assign vals <;> cases r.eval assign vals <;>
         (constructor <;> intro h <;> first | rfl | cases h)
 
+/-- Recursively compile a list of `InterpGate`s into Tseitin CNF clauses. -/
 def tseitinGatesAux {m N : Nat} (wireTerm : InterpWire m → Bool → TseitinTerm N)
     (outVar : Nat → Option (Fin N)) : Nat → List (InterpGate m) → CNF N
   | _, [] => []
@@ -3073,6 +3198,7 @@ def tseitinGatesAux {m N : Nat} (wireTerm : InterpWire m → Bool → TseitinTer
       | some v =>
           gateTseitinClauses wireTerm v g ++ tseitinGatesAux wireTerm outVar (idx + 1) gs
 
+/-- `tseitinGatesAux` emits at most `3 * gs.length` clauses. -/
 theorem tseitinGatesAux_length {m N : Nat} (wireTerm : InterpWire m → Bool → TseitinTerm N)
     (outVar : Nat → Option (Fin N)) (idx : Nat) (gs : List (InterpGate m)) :
     (tseitinGatesAux wireTerm outVar idx gs).length ≤ 3 * gs.length := by
@@ -3088,6 +3214,7 @@ theorem tseitinGatesAux_length {m N : Nat} (wireTerm : InterpWire m → Bool →
           have ih' := ih (idx + 1)
           omega
 
+/-- Variable-partition preservation for `tseitinGatesAux`. -/
 theorem tseitinGatesAux_pred {m N : Nat} (p : Fin N → Bool)
     (wireTerm : InterpWire m → Bool → TseitinTerm N)
     (hw : ∀ w neg, (wireTerm w neg).isOk p = true)
@@ -3239,6 +3366,7 @@ private theorem tseitinGatesAux_complete {m N : Nat}
         rw [List.length_cons] at hbound; omega
       exact ih (idx + 1) acc' hbound' hlen' hpre' hwf' hmatch'
 
+/-- Map an `InterpWire` of verifier `C_A` (with optional negation) into a `TseitinTerm` over the `A`/`z` partition. -/
 def wireToTermA {nA nB nZ mA mB : Nat} (w : InterpWire (nA + nZ)) (negate : Bool) :
     TseitinTerm ((nA + mA) + (nB + mB) + nZ) :=
   match w with
@@ -3255,6 +3383,7 @@ def wireToTermA {nA nB nZ mA mB : Nat} (w : InterpWire (nA + nZ)) (negate : Bool
       else
         .const negate
 
+/-- Map an `InterpWire` of verifier `C_B` (with optional negation) into a `TseitinTerm` over the `B`/`z` partition. -/
 def wireToTermB {nA nB nZ mA mB : Nat} (w : InterpWire (nB + nZ)) (negate : Bool) :
     TseitinTerm ((nA + mA) + (nB + mB) + nZ) :=
   match w with
@@ -3292,6 +3421,7 @@ private theorem not_isVarX_splitVarZ {nA nB nZ : Nat} (k : Fin nZ) :
   dsimp only [isVarX, splitVarZ]
   rw [decide_eq_false (by omega), Bool.not_false]
 
+/-- Compile a pair of verifier circuits `(C_A, C_B)` sharing input `z` into a `SplitCNF` whose unsatisfiability encodes disjointness. -/
 def circuitPairToSplitCNF {nA nB nZ : Nat}
     (C_A : InterpCircuit (nA + nZ)) (C_B : InterpCircuit (nB + nZ)) :
     SplitCNF (nA + C_A.gates.length) (nB + C_B.gates.length) nZ :=
@@ -3542,6 +3672,7 @@ private theorem circuitHalf_eval_iff {nX nZ N : Nat}
     refine ⟨x, ?_⟩
     rw [cnf_eval_append, Bool.and_eq_true]; exact ⟨htseitin, hout⟩
 
+/-- Satisfiability of the `A`-part of `circuitPairToSplitCNF` for fixed `z` is equivalent to `∃ wA, C_A.eval (concatAssign wA z) = true`. -/
 theorem circuitPairToSplitCNF_evalA_iff {nA nB nZ : Nat}
     (C_A : InterpCircuit (nA + nZ)) (C_B : InterpCircuit (nB + nZ))
     (hWFA : C_A.WellFormed) (z : Assignment nZ) :
@@ -3560,6 +3691,7 @@ theorem circuitPairToSplitCNF_evalA_iff {nA nB nZ : Nat}
     (fun x x₀ hx₀ idx acc hidx hlen hpre w neg hw =>
       wireToTermA_agree C_A C_B.gates.length x x₀ z hx₀ idx acc hidx hlen hpre w neg hw)
 
+/-- Satisfiability of the `B`-part of `circuitPairToSplitCNF` for fixed `z` is equivalent to `∃ wB, C_B.eval (concatAssign wB z) = true`. -/
 theorem circuitPairToSplitCNF_evalB_iff {nA nB nZ : Nat}
     (C_A : InterpCircuit (nA + nZ)) (C_B : InterpCircuit (nB + nZ))
     (hWFB : C_B.WellFormed) (z : Assignment nZ) :
@@ -3593,6 +3725,7 @@ private theorem splitAssign_extract {nA nB nZ : Nat} (a : Assignment (nA + nB + 
     · simp only [hA, hB, ↓reduceDIte]
       exact congrArg a (Fin.ext (by dsimp [splitVarZ]; omega))
 
+/-- Disjointness of well-formed verifiers `(C_A, C_B)` implies `(circuitPairToSplitCNF C_A C_B).toCNF` is unsatisfiable. -/
 theorem circuitPairToSplitCNF_unsat {nA nB nZ : Nat}
     (C_A : InterpCircuit (nA + nZ)) (C_B : InterpCircuit (nB + nZ))
     (hWFA : C_A.WellFormed) (hWFB : C_B.WellFormed)
@@ -3613,6 +3746,7 @@ theorem circuitPairToSplitCNF_unsat {nA nB nZ : Nat}
       obtain ⟨y₀, hy₀⟩ := (circuitPairToSplitCNF_evalB_iff C_A C_B hWFB z).mp ⟨y, hev'.2⟩
       exact hdisj x₀ y₀ z ⟨hx₀, hy₀⟩
 
+/-- Linear clause-count bound `≤ 3 * |C_A| + 3 * |C_B| + 2` for `circuitPairToSplitCNF C_A C_B`. -/
 theorem circuitPairToSplitCNF_clauses_le {nA nB nZ : Nat}
     (C_A : InterpCircuit (nA + nZ)) (C_B : InterpCircuit (nB + nZ)) :
     (circuitPairToSplitCNF C_A C_B).toCNF.length ≤
@@ -3648,11 +3782,13 @@ structure DisjointNPVerifierPair where
   disjoint : ∀ n (x : Assignment (witnessLenA n)) (y : Assignment (witnessLenB n)) (z : Assignment n),
     ¬ ((verifierA n).eval (concatAssign x z) = true ∧ (verifierB n).eval (concatAssign y z) = true)
 
+/-- Split CNF encoding disjointness of `P.verifierA n` and `P.verifierB n` at slice `n`. -/
 def DisjointNPVerifierPair.splitCNF (P : DisjointNPVerifierPair) (n : Nat) :
     SplitCNF (P.witnessLenA n + (P.verifierA n).gates.length)
       (P.witnessLenB n + (P.verifierB n).gates.length) n :=
   circuitPairToSplitCNF (P.verifierA n) (P.verifierB n)
 
+/-- Unsatisfiability of `P.splitCNF n` for every `DisjointNPVerifierPair` and slice `n`. -/
 theorem DisjointNPVerifierPair.splitCNF_unsat (P : DisjointNPVerifierPair) (n : Nat) :
     (P.splitCNF n).toCNF.Unsatisfiable :=
   circuitPairToSplitCNF_unsat (P.verifierA n) (P.verifierB n) (P.wfA n) (P.wfB n) (P.disjoint n)
@@ -3688,7 +3824,7 @@ private theorem poly_scale_le (c k d e n m : Nat) (hm : m ≤ d * (n + 1) ^ e) :
     omega
   exact Nat.le_trans hmul hadd
 
-/-- **`H10c` Theorem 1 (Feasible Interpolation Transfers Circuit Lower Bounds to Proof Size, `[propext, Quot.sound]`):**
+/-- **Feasible Interpolation Transfers Circuit Lower Bounds to Proof Size (`[propext, Quot.sound]`):**
 Any proof system `S` admitting `(c, k)` feasible interpolation transfers both pointwise and
 super-polynomial circuit separator lower bounds on a disjoint `NP`-pair `P` into `S`-proof lower bounds. -/
 theorem feasible_interpolation_transfers_circuit_lower_bound
@@ -3758,6 +3894,7 @@ structure CryptoCommitmentPair where
       (verify1 n).eval (concatAssign r₁ z) = true → D.eval z = true) →
     c * (n + 1) ^ k < D.size
 
+/-- View any `CryptoCommitmentPair` as a `DisjointNPVerifierPair` of commitment verifiers. -/
 def CryptoCommitmentPair.toDisjointPair (C : CryptoCommitmentPair) : DisjointNPVerifierPair where
   witnessLenA := C.randLen0
   witnessLenB := C.randLen1
@@ -3767,13 +3904,14 @@ def CryptoCommitmentPair.toDisjointPair (C : CryptoCommitmentPair) : DisjointNPV
   wfB := C.wf1
   disjoint := C.perfectBinding
 
+/-- Computational hiding of `CryptoCommitmentPair` implies `SuperPolyDisjointPairHard C.toDisjointPair`. -/
 theorem CryptoCommitmentPair.toDisjointPair_hard (C : CryptoCommitmentPair) :
     SuperPolyDisjointPairHard C.toDisjointPair := by
   intro c k
   obtain ⟨n, hn⟩ := C.computationalHiding c k
   refine ⟨n, fun I hsep => hn I hsep.1 hsep.2.1 hsep.2.2⟩
 
-/-- **`H10c` Theorem 2 (Bonet–Pitassi–Raz `2000` / Krajíček–Pudlák `1998` Cryptographic Interpolation Barrier, `[propext, Quot.sound]`):**
+/-- **Bonet–Pitassi–Raz (`2000`) / Krajíček–Pudlák (`1998`) Cryptographic Interpolation Barrier (`[propext, Quot.sound]`):**
 1. Any proof system `S` admitting polynomial-size refutations of a circuit-hiding `CryptoCommitmentPair`
    (such as colliding PRFs or `TC^0` Diffie–Hellman / Naor–Reingold commitments) cannot admit
    polynomial feasible interpolation (`¬ AdmitsPolyFeasibleInterpolation S`).
@@ -3796,18 +3934,18 @@ theorem prf_or_hard_disjoint_pair_blocks_feasible_interpolation :
   · intro P cRef kRef hHard hPolyRef
     exact hard_disjoint_pair_blocks_feasible_interpolation (S := fregeSystem) P hHard hPolyRef
 
-/-- **Chokepoint 3 Synthesis (`H10a` + `H10b` + `H10c` + `H9c` + `D3`, `100%` `[propext, Quot.sound]`):**
-Bundles all verified Phase-2 Level-10 milestones without `Classical.choice` or unproven `Frege` claims:
-1. **`H10a`**: General DAG Resolution admits linear `(3, 1)` feasible interpolation and `≤ 2 * π.size + 1`
+/-- **Proof-Complexity Interpolation, Cutting Planes, and `Frege` Barrier Synthesis (`100%` `[propext, Quot.sound]`):**
+Bundles the main proof-complexity separations and conditional barriers without `Classical.choice` or unproven `Frege` claims:
+1. **Feasible interpolation:** General DAG Resolution admits linear `(3, 1)` feasible interpolation and `≤ 2 * π.size + 1`
    negation-free monotone interpolation; hence circuit lower bounds transfer directly to `DAGResProof`.
-2. **`H10b`**: Cutting Planes is sound (`unSatWord`) and exponentially separates from `TreeResProof`
+2. **Cutting Planes vs. Tree Resolution:** Cutting Planes is sound (`unSatWord`) and exponentially separates from `TreeResProof`
    on `phpCNF n` (`≤ 3 * (n + 1) ^ 3` vs `≥ 2 ^ n`).
-3. **`H10c` + `G9c`**: Feasible interpolation transfers disjoint-pair lower bounds to proof size;
+3. **Cryptographic interpolation barrier:** Feasible interpolation transfers disjoint-pair lower bounds to proof size;
    conversely, poly-size refutations of cryptographic commitments / hard disjoint pairs block
-   feasible interpolation (specifically for `fregeSystem`), paired with `G9c`'s Razborov–Rudich
+   feasible interpolation (specifically for `fregeSystem`), paired with the Razborov–Rudich
    `PRFEnsemble` barrier.
-4. **`H9c` + `D3`**: `ParityExtendedResProof` linearly refutes `gridTseitinCNF` (`≤ 2 * m ^ 4 + 1` vs
-   `≥ 2 ^ (m ^ 2 / 4096)` for `DAGResProof`), and `KPT` unbounded alternation defeats any fixed
+4. **Parity-extended resolution & KPT witnessing:** `ParityExtendedResProof` polynomially refutes `gridTseitinCNF`
+   (`≤ 2 * m ^ 4 + 1` vs `≥ 2 ^ (m ^ 2 / 4096)` for `DAGResProof`), and `KPT` unbounded alternation defeats any fixed
    round budget `B` constructively. -/
 theorem h10_chokepoint3_interpolation_cp_and_frege_barrier :
     (AdmitsFeasibleInterpolation dagResSystem 3 1 ∧

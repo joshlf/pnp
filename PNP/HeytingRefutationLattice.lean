@@ -5,36 +5,37 @@ import PNP.LJPropositional
 import Foundation.Propositional.Heyting.Semantics
 
 /-!
-# Heyting-Algebra Refutation Lattice of Search Problems (`I12`)
+# Heyting-Algebra Refutation Lattice of Search Problems
 
-Mechanizes Phase-3 Level-12 Node `I12` (`PNP.HeytingRefutationLattice`), formalizing
-Shalev Ben-David & M. H. Ebtehaj (`arXiv:2611.25046`, *"The Metacomplexity Structure of
-Search Problems"*, Nov 18, 2026) and bridging it directly to `PNP.UniformSATRefuter`
-(`gstRefuterCandidates`, `hasLocalDefect`), `PNP.TFNPUniversalQ4`, `PNP.LJPropositional`,
-and `PNP.StandardRoot.Heyting`:
+This module formalizes the Heyting-algebra structure of polynomial-time search-problem
+reducibility and refutations from Shalev Ben-David & M. H. Ebtehaj (`arXiv:2611.25046`,
+*"The Metacomplexity Structure of Search Problems"*, Nov 18, 2026), and connects it to
+`PNP.UniformSATRefuter` (`gstRefuterCandidates`, `hasLocalDefect`),
+`PNP.TFNPUniversalQ4`, `PNP.LJPropositional`, and `PNP.StandardRoot.Heyting`:
 
-1. **`I12a` (Heyting-Algebra Structure of Search-Problem Reducibility & Refutations):**
+1. **Heyting-Algebra Structure of Search-Problem Reducibility & Refutations:**
    - Formalizes `SearchProblem`, `TotalSearchProblem`, `VerifiableSearchProblem`, and
      an explicit step-counted functional `WordExpr` model (`PolyTimeFn`, `InFP`,
      `PolyReduces`).
-   - Formalizes the exact Ben-David–Ebtehaj reducibility polarity (`R ≤ S` = `R` reduces
-     to `S`): `botSearch` (`∈ FP`), `topSearch` (unsolvable / empty witness relation),
-     `searchMeet S T` ("solve `S x` OR solve `T y`"), `searchJoin S T` (disjoint sum),
-     degree-indexed refutation arrow `searchImplDeg d S T` (`Refute_d(S → T)`),
-     `searchNegDeg d S` (`Refute_d(S)`), and the ideal completion `SearchIdeal` with an
-     explicit `HeytingAlgebra SearchIdeal` instance.
-   - Proves the exact lattice laws, `verifiable_searchMeet_le_iff_exists_searchImplDeg`,
+   - Formalizes the Ben-David–Ebtehaj reducibility polarity (`R ≤ S` meaning `R`
+     reduces to `S`): `botSearch` (`∈ FP`), `topSearch` (unsolvable / empty witness
+     relation), `searchMeet S T` ("solve `S x` OR solve `T y`"), `searchJoin S T`
+     (disjoint sum), degree-indexed refutation arrow `searchImplDeg d S T`
+     (`Refute_d(S → T)`), `searchNegDeg d S` (`Refute_d(S)`), and the ideal
+     completion `SearchIdeal` with a choice-free `HeytingAlgebra SearchIdeal` instance.
+   - Proves the lattice laws, `verifiable_searchMeet_le_iff_exists_searchImplDeg`,
      `searchMeet_le_iff_le_searchImpl` on `SearchIdeal`, and
      `reduces_to_both_and_refute_implies_fp` (`x ∧ ¬x = ⊥` → `R ∈ FP`).
-2. **`I12b` (Prime-Ideal `(FP/poly)_{io}` Dichotomy & `UniformSATRefuter` / `TFNP` Bridge):**
+2. **Prime-Ideal `(FP/poly)_{io}` Dichotomy & `UniformSATRefuter` / `TFNP` Bridge:**
    - Proves the constructive matrix-halving covering lemma (`matrix_halving_cover`),
-     explicit finite-window dichotomy
+     the explicit finite-window dichotomy
      (`constructive_search_or_refute_window_dichotomy`), and the Ben-David–Ebtehaj
      `(FP/poly)_{io}` dichotomy (`search_or_refute_in_fp_poly_io`).
-   - Instantiates `satSearchProblem` (`satRefute_embeds_gst_refuter`, wiring directly
+   - Instantiates `satSearchProblem` (`satRefute_embeds_gst_refuter`, connecting
      to `gstRefuterCandidates` and `not_inP_iff_uniform_self_reduction_refuter`) and
-     `tfnpSearchProblem` (`TFNPUniversalQ4` `vCodePPP`, `switchedOracleNat`, `TFNP_Q4`).
-3. **`I12c` (Intuitionistic Logic `LJPropositional` Bridge & Classical `LEM` / Peirce Failure):**
+     `tfnpZeroUnarySearchProblem` / `switchedPPPSearchProblem` (`TFNPUniversalQ4`
+     `vCodePPP`, `switchedOracleNat`, `TFNP_Q4`).
+3. **Intuitionistic Logic `LJPropositional` Bridge & Classical `LEM` / Peirce Failure:**
    - Defines `evalIPCOnSearch` / `evalIPCOnIdeal` and proves `ipc_sound_on_search_lattice`
      (bridging `FFL.Propositional.Hilbert.Int`, `PNP.LJPropositional`, and
      `PNP.StandardRoot.Heyting`).
@@ -42,7 +43,7 @@ and `PNP.StandardRoot.Heyting`:
      (explicit computable relation, zero custom axioms), proving `diagSearch ∉ FP` and
      `Refute_d(diagSearch) ∉ FP`, `lem_fails_on_search_lattice`, and
      `peirce_fails_on_search_lattice`.
-   - Bundles `I12a`–`I12c` in `i12_heyting_refutation_lattice_synthesis`.
+   - Bundles all three parts in the final synthesis theorem.
 
 Scope note: Standard open complexity conjectures (`P ≠ NP`, `NP ≠ coNP`, `TFNP ≠ FP`)
 remain completely open; no unresolved separation is claimed or assumed.
@@ -58,6 +59,7 @@ open PNP.SATCertificate
 open PNP.UniformSATRefuter
 open PNP.WindowCollapseAndMetaComplexity
 
+/-- Finite binary word type (`List Bool`) used across the search-problem and `WordExpr` formalization. -/
 abbrev Word := List Bool
 
 /-! ## Section 1: Self-Delimiting Word Pairing, Binary Nat Coding, & `WordExpr` Model -/
@@ -73,6 +75,7 @@ def unpairWord (z : Word) : Option (Word × Word) :=
   | some (n, rest) =>
       if n ≤ rest.length then some (rest.take n, rest.drop n) else none
 
+/-- Exact bit-length of `pairWord x y`: `2 * x.length + y.length + 1`. -/
 @[simp] theorem pairWord_length (x y : Word) :
     (pairWord x y).length = 2 * x.length + y.length + 1 := by
   simp only [pairWord, List.length_append, SATCertificate.unary_length]
@@ -84,11 +87,13 @@ private theorem pairWord_isEmpty_false (x y : Word) : (pairWord x y).isEmpty = f
   | nil => rw [hp] at hpos; cases hpos
   | cons _ _ => rfl
 
+/-- `unpairWord` is a left inverse to `pairWord`. -/
 @[simp] theorem unpairWord_pairWord (x y : Word) :
     unpairWord (pairWord x y) = some (x, y) := by
   simp only [unpairWord, pairWord, List.append_assoc, SATCertificate.parseUnary_append,
     List.length_append, Nat.le_add_right, ↓reduceIte, List.take_left, List.drop_left]
 
+/-- `pairWord` is injective in both components. -/
 theorem pairWord_inj {x₁ y₁ x₂ y₂ : Word} :
     pairWord x₁ y₁ = pairWord x₂ y₂ ↔ x₁ = x₂ ∧ y₁ = y₂ := by
   constructor
@@ -97,18 +102,23 @@ theorem pairWord_inj {x₁ y₁ x₂ y₂ : Word} :
     simpa only [unpairWord_pairWord, Option.some.injEq, Prod.mk.injEq] using hu
   · rintro ⟨rfl, rfl⟩; rfl
 
+/-- Total first projection of `unpairWord z`, defaulting to `[]` on malformed inputs. -/
 def fstWord (z : Word) : Word :=
   ((unpairWord z).getD ([], [])).1
 
+/-- Total second projection of `unpairWord z`, defaulting to `[]` on malformed inputs. -/
 def sndWord (z : Word) : Word :=
   ((unpairWord z).getD ([], [])).2
 
+/-- `fstWord (pairWord x y) = x`. -/
 @[simp] theorem fstWord_pairWord (x y : Word) : fstWord (pairWord x y) = x := by
   simp only [fstWord, unpairWord_pairWord, Option.getD_some]
 
+/-- `sndWord (pairWord x y) = y`. -/
 @[simp] theorem sndWord_pairWord (x y : Word) : sndWord (pairWord x y) = y := by
   simp only [sndWord, unpairWord_pairWord, Option.getD_some]
 
+/-- Extracting `fstWord z` never increases word length. -/
 theorem fstWord_length_le (z : Word) : (fstWord z).length ≤ z.length := by
   unfold fstWord unpairWord
   rcases hp : SATCertificate.parseUnary z with _ | ⟨n, rest⟩
@@ -122,6 +132,7 @@ theorem fstWord_length_le (z : Word) : (fstWord z).length ≤ z.length := by
       omega
     · simp only [Option.getD_none, List.length_nil, Nat.zero_le]
 
+/-- Extracting `sndWord z` never increases word length. -/
 theorem sndWord_length_le (z : Word) : (sndWord z).length ≤ z.length := by
   unfold sndWord unpairWord
   rcases hp : SATCertificate.parseUnary z with _ | ⟨n, rest⟩
@@ -137,9 +148,12 @@ theorem sndWord_length_le (z : Word) : (sndWord z).length ≤ z.length := by
 
 /-- Tagged disjoint-sum encoding into `Word`. -/
 def tagLeft (x : Word) : Word := false :: x
+/-- Right injection (`true :: y`) of the tagged disjoint-sum encoding into `Word`. -/
 def tagRight (y : Word) : Word := true :: y
 
+/-- `tagLeft x` has length `x.length + 1`. -/
 @[simp] theorem tagLeft_length (x : Word) : (tagLeft x).length = x.length + 1 := rfl
+/-- `tagRight y` has length `y.length + 1`. -/
 @[simp] theorem tagRight_length (y : Word) : (tagRight y).length = y.length + 1 := rfl
 
 /-- Decode binary LSB-first bit list to `Nat`, matching `WindowCollapseAndMetaComplexity.natToBits`. -/
@@ -147,6 +161,7 @@ def bitsToNat : Word → Nat
   | [] => 0
   | b :: bs => (if b then 1 else 0) + 2 * bitsToNat bs
 
+/-- Little-endian `bitsToNat` is a left inverse to `natToBits`. -/
 theorem bitsToNat_natToBits (n : Nat) : bitsToNat (natToBits n) = n := by
   induction n using Nat.strongRecOn with
   | ind n ih =>
@@ -273,6 +288,7 @@ def decodeExprAux : Nat → Word → Option (WordExpr × Word)
       pure (.simZeroRAM p a b, r₃)
   | _ + 1, _ => none
 
+/-- Total decoder for prefix-free `WordExpr` encodings, returning `some e` iff the entire input parses with no trailing bits. -/
 def decodeExpr (xs : Word) : Option WordExpr :=
   match decodeExprAux (xs.length + 1) xs with
   | some (e, []) => some e
@@ -384,11 +400,13 @@ private theorem decodeExprAux_encodeExpr_aux :
       obtain ⟨h1, h2, h3⟩ := le_of_pref_3 (Nat.succ_pos 5) hf
       exact decode_tern_step (decodeExprAux_encodeExpr_aux e₁ fuel _ h1) (decodeExprAux_encodeExpr_aux e₂ fuel _ h2) (decodeExprAux_encodeExpr_aux e₃ fuel rest h3) .simZeroRAM
 
+/-- `decodeExprAux` recovers `(e, rest)` from `encodeExpr e ++ rest` whenever `fuel ≥ (encodeExpr e).length`. -/
 theorem decodeExprAux_encodeExpr
     (e : WordExpr) {fuel : Nat} (rest : Word) (hf : (encodeExpr e).length ≤ fuel) :
     decodeExprAux fuel (encodeExpr e ++ rest) = some (e, rest) :=
   decodeExprAux_encodeExpr_aux e fuel rest hf
 
+/-- `decodeExpr` is a left inverse to `encodeExpr`. -/
 @[simp] theorem decodeExpr_encodeExpr (e : WordExpr) : decodeExpr (encodeExpr e) = some e := by
   unfold decodeExpr
   have h := decodeExprAux_encodeExpr e [] (Nat.le_succ _)
@@ -398,6 +416,7 @@ theorem decodeExprAux_encodeExpr
 /-! ### Step-Counted `WordExpr` Evaluator & Fuel Invariants -/
 
 mutual
+/-- Step-counted, output-length-charged evaluator for `WordExpr`, returning `some (value, remainingFuel)` on completion or `none` on fuel exhaustion. -/
 def evalExpr (fuel : Nat) (env : List Word) (e : WordExpr) : Option (Word × Nat) :=
   match fuel with
   | 0 => none
@@ -566,6 +585,7 @@ def evalExpr (fuel : Nat) (env : List Word) (e : WordExpr) : Option (Word × Nat
       | exact Or.inl (Nat.lt_succ_of_le (Nat.min_le_right _ _))
       | exact Or.inl (Nat.lt_succ_of_le (by omega))
 
+/-- Bit-by-bit fold evaluator paired with `evalExpr` for `WordExpr.loopBits`, threading the accumulator and remaining fuel across `xs`. -/
 def evalLoop (fuel : Nat) (env : List Word) (xs acc : Word) (step : WordExpr) : Option (Word × Nat) :=
   match xs with
   | [] => some (acc, fuel)
@@ -679,6 +699,7 @@ private theorem nat_log2_le_self : ∀ n : Nat, Nat.log2 n ≤ n
   | n + 1 => Nat.le_of_lt ((Nat.log2_lt (Nat.succ_ne_zero n)).mpr (nat_lt_two_pow (n + 1)))
 
 mutual
+/-- Fuel conservation and output-length bound for `evalExpr`: remaining fuel `r ≤ fuel` and `v.length ≤ fuel - r`. -/
 theorem evalExpr_rem_and_len :
     ∀ (fuel : Nat) (env : List Word) (e : WordExpr) (v : Word) (r : Nat),
       evalExpr fuel env e = some (v, r) → r ≤ fuel ∧ v.length ≤ fuel - r
@@ -813,6 +834,7 @@ theorem evalExpr_rem_and_len :
       | exact Or.inl (Nat.lt_succ_self _)
       | exact Or.inl (by omega)
 
+/-- Fuel conservation and output-length bound for `evalLoop`: remaining fuel `r ≤ fuel` and `v.length ≤ acc.length + (fuel - r)`. -/
 theorem evalLoop_rem_and_len :
     ∀ (fuel : Nat) (env : List Word) (xs acc : Word) (step : WordExpr) (v : Word) (r : Nat),
       evalLoop fuel env xs acc step = some (v, r) → r ≤ fuel ∧ v.length ≤ acc.length + (fuel - r)
@@ -838,6 +860,7 @@ theorem evalLoop_rem_and_len :
       | exact Or.inl (by omega)
 end
 
+/-- Remaining fuel `r` returned by `evalExpr` never exceeds the initial `fuel`. -/
 theorem evalExpr_rem_le {fuel : Nat} {env : List Word} {e : WordExpr} {v : Word} {r : Nat}
     (h : evalExpr fuel env e = some (v, r)) : r ≤ fuel :=
   (evalExpr_rem_and_len fuel env e v r h).1
@@ -901,6 +924,7 @@ private theorem evalExpr_ite_of {fuel : Nat} {env : List Word} {c t f : WordExpr
   · rw [Nat.add_sub_cancel] at hc
     simp only [evalExpr, hc, Nat.min_eq_left (evalExpr_rem_le hc)]
 
+/-- Any word `v` produced by `evalExpr` has length bounded by the consumed fuel `fuel - r`. -/
 theorem evalExpr_length_le {fuel : Nat} {env : List Word} {e : WordExpr} {v : Word} {r : Nat}
     (h : evalExpr fuel env e = some (v, r)) : v.length ≤ fuel - r :=
   (evalExpr_rem_and_len fuel env e v r h).2
@@ -998,6 +1022,7 @@ private theorem evalExpr_add_tern_cost {op : Word → Word → Word → Word} {c
         simp only [hlt', ↓reduceIte, Option.some.injEq, Prod.mk.injEq, true_and]; omega
 
 mutual
+/-- Adding `k` extra units of fuel to a succeeding `evalExpr` run produces the same value with `r + k` fuel remaining. -/
 theorem evalExpr_add_fuel :
     ∀ (fuel : Nat) (env : List Word) (e : WordExpr) (v : Word) (r k : Nat),
       evalExpr fuel env e = some (v, r) → evalExpr (fuel + k) env e = some (v, r + k)
@@ -1093,6 +1118,7 @@ theorem evalExpr_add_fuel :
       | exact Or.inl (Nat.lt_succ_self _)
       | exact Or.inl (by omega)
 
+/-- Adding `k` extra units of fuel to a succeeding `evalLoop` run produces the same value with `r + k` fuel remaining. -/
 theorem evalLoop_add_fuel :
     ∀ (fuel : Nat) (env : List Word) (xs acc : Word) (step : WordExpr) (v : Word) (r k : Nat),
       evalLoop fuel env xs acc step = some (v, r) → evalLoop (fuel + k) env xs acc step = some (v, r + k)
@@ -1120,12 +1146,14 @@ theorem evalLoop_add_fuel :
       | exact Or.inl (by omega)
 end
 
+/-- Fuel monotonicity of `evalExpr`: succeeding at `f₁ ≤ f₂` implies succeeding at `f₂` with the same value and `r + (f₂ - f₁)` fuel left. -/
 theorem evalExpr_mono {f₁ f₂ : Nat} {env : List Word} {e : WordExpr} {v : Word} {r : Nat}
     (hle : f₁ ≤ f₂) (h : evalExpr f₁ env e = some (v, r)) :
     evalExpr f₂ env e = some (v, r + (f₂ - f₁)) := by
   have hadd := evalExpr_add_fuel f₁ env e v r (f₂ - f₁) h
   rwa [Nat.add_sub_of_le hle] at hadd
 
+/-- Determinism of `evalExpr` across fuel budgets: two terminating evaluations of the same expression and environment agree on their output value. -/
 theorem evalExpr_eq_of_le {f₁ f₂ : Nat} {env : List Word} {e : WordExpr} {v₁ v₂ : Word} {r₁ r₂ : Nat}
     (h₁ : evalExpr f₁ env e = some (v₁, r₁)) (h₂ : evalExpr f₂ env e = some (v₂, r₂)) :
     v₁ = v₂ := by
@@ -1151,6 +1179,7 @@ def IsClosed (depth : Nat) : WordExpr → Bool
       IsClosed depth c && IsClosed depth a && IsClosed depth b
 
 mutual
+/-- Evaluation of a `depth`-closed `WordExpr` depends only on the first `depth` entries of the environment. -/
 theorem evalExpr_take_congr :
     ∀ (fuel : Nat) (depth : Nat) (env₁ env₂ : List Word) (e : WordExpr),
       IsClosed depth e = true → env₁.take depth = env₂.take depth →
@@ -1222,6 +1251,7 @@ theorem evalExpr_take_congr :
       | exact Or.inl (Nat.lt_succ_self _)
       | exact Or.inl (Nat.lt_succ_of_le (Nat.min_le_right _ _))
 
+/-- Evaluation of `evalLoop` with a `(depth + 2)`-closed step body depends only on the first `depth` entries of the outer environment. -/
 theorem evalLoop_take_congr :
     ∀ (fuel : Nat) (depth : Nat) (env₁ env₂ : List Word) (xs acc : Word) (step : WordExpr),
       IsClosed (depth + 2) step = true → env₁.take depth = env₂.take depth →
@@ -1247,6 +1277,7 @@ theorem evalLoop_take_congr :
       | exact Or.inl (Nat.lt_succ_of_le (Nat.min_le_right _ _))
 end
 
+/-- A 1-closed `WordExpr` evaluates identically in `x :: rest` and in the singleton environment `[x]`. -/
 theorem evalExpr_closed1 (fuel : Nat) (e : WordExpr) (hc : IsClosed 1 e = true)
     (x : Word) (rest : List Word) :
     evalExpr fuel (x :: rest) e = evalExpr fuel [x] e :=
@@ -1263,6 +1294,7 @@ structure PolyWitness (f : Word → Word) where
 /-- Uniform polynomial-time computability on `Word → Word`. -/
 def PolyTimeFn (f : Word → Word) : Prop := Nonempty (PolyWitness f)
 
+/-- `PolyTimeFn` is invariant under pointwise equality of functions. -/
 theorem PolyTimeFn.of_eq {f g : Word → Word} (hf : PolyTimeFn f) (heq : ∀ x, f x = g x) :
     PolyTimeFn g := by
   rcases hf with ⟨w⟩
@@ -1278,15 +1310,18 @@ def PolyTimeBoolFn2 (p : Word → Word → Bool) : Prop :=
 
 /-! ### Polynomial Arithmetic & `WordExpr` Closure Toolkit -/
 
+/-- Any positive natural number raised to any power `d` remains positive. -/
 theorem nat_pow_pos {a : Nat} (ha : 0 < a) (d : Nat) : 0 < a ^ d := by
   induction d with
   | zero => simp
   | succ d ih => rw [Nat.pow_succ]; exact Nat.mul_pos ih ha
 
+/-- For `1 ≤ n`, a constant `c` is bounded by `c * n ^ d`. -/
 theorem poly_const_le {n : Nat} (hn : 1 ≤ n) (c d : Nat) : c ≤ c * n ^ d := by
   calc c = c * 1 := (Nat.mul_one c).symm
     _ ≤ c * n ^ d := Nat.mul_le_mul_left c (nat_pow_pos hn d)
 
+/-- Combines two monomials `c₁ * n^d₁ + c₂ * n^d₂` into `(c₁ + c₂) * n^(max d₁ d₂)` for `1 ≤ n`. -/
 theorem poly_term_le {n : Nat} (hn : 1 ≤ n) (c₁ d₁ c₂ d₂ : Nat) :
     c₁ * n ^ d₁ + c₂ * n ^ d₂ ≤ (c₁ + c₂) * n ^ max d₁ d₂ := by
   have h1 : n ^ d₁ ≤ n ^ max d₁ d₂ := Nat.pow_le_pow_right hn (le_max_left d₁ d₂)
@@ -1296,12 +1331,14 @@ theorem poly_term_le {n : Nat} (hn : 1 ≤ n) (c₁ d₁ c₂ d₂ : Nat) :
           Nat.add_le_add (Nat.mul_le_mul_left c₁ h1) (Nat.mul_le_mul_left c₂ h2)
     _ = (c₁ + c₂) * n ^ max d₁ d₂ := (Nat.add_mul c₁ c₂ _).symm
 
+/-- Product identity `(c₁ * n^d₁) * (c₂ * n^d₂) = (c₁ * c₂) * n^(d₁ + d₂)`. -/
 theorem poly_mul_le (c₁ d₁ c₂ d₂ n : Nat) :
     (c₁ * n ^ d₁) * (c₂ * n ^ d₂) = (c₁ * c₂) * n ^ (d₁ + d₂) := by
   rw [Nat.pow_add]
   calc (c₁ * n ^ d₁) * (c₂ * n ^ d₂)
       = (c₁ * c₂) * (n ^ d₁ * n ^ d₂) := by rw [Nat.mul_assoc, Nat.mul_left_comm (n ^ d₁), ← Nat.mul_assoc]
 
+/-- Monomial upper bound for substituting a polynomial `cf * n^df + 1` into `cg * (·)^dg` when `1 ≤ n`. -/
 theorem poly_comp_bound (cf df cg dg n : Nat) (hn : 1 ≤ n) :
     cg * (cf * n ^ df + 1) ^ dg ≤ cg * (cf + 1) ^ dg * n ^ (df * dg) := by
   have h1 : cf * n ^ df + 1 ≤ (cf + 1) * n ^ df := by
@@ -1317,6 +1354,7 @@ theorem poly_comp_bound (cf df cg dg n : Nat) (hn : 1 ≤ n) :
           exact Nat.mul_le_mul_left cg (h3 ▸ h2)
     _ = cg * (cf + 1) ^ dg * n ^ (df * dg) := (Nat.mul_assoc _ _ _).symm
 
+/-- Elementary inequality `2 * a + b + 2 ≤ 3 * (a + 1) * (b + 1)` used to bound `pairWord` lengths. -/
 theorem poly_pair_bound (a b : Nat) :
     2 * a + b + 2 ≤ 3 * (a + 1) * (b + 1) := by
   have hmul : (a + 1) * (b + 1) = a * b + a + b + 1 := by
@@ -1325,6 +1363,7 @@ theorem poly_pair_bound (a b : Nat) :
   rw [Nat.mul_assoc, hmul]
   omega
 
+/-- `IsClosed` is monotone in the variable depth bound (`d₁ ≤ d₂`). -/
 theorem isClosed_mono {d₁ d₂ : Nat} {e : WordExpr} (hle : d₁ ≤ d₂) (hc : IsClosed d₁ e = true) :
     IsClosed d₂ e = true := by
   induction e generalizing d₁ d₂ with
@@ -1349,12 +1388,14 @@ theorem isClosed_mono {d₁ d₂ : Nat} {e : WordExpr} (hle : d₁ ≤ d₂) (hc
       simp only [IsClosed, Bool.and_eq_true] at hc ⊢
       exact ⟨⟨ihc hle hc.1.1, iha hle hc.1.2⟩, ihb hle hc.2⟩
 
+/-- Any `PolyWitness f` bounds the output length `(f x).length ≤ w.coeff * (x.length + 1) ^ w.deg`. -/
 theorem PolyWitness.len_le {f : Word → Word} (w : PolyWitness f) (x : Word) :
     (f x).length ≤ w.coeff * (x.length + 1) ^ w.deg := by
   obtain ⟨r, hr⟩ := w.spec x
   have hl := evalExpr_length_le hr
   omega
 
+/-- If `evalExpr` succeeds with fuel `f₀` and `f₀ + margin ≤ fuel`, it succeeds at `fuel` with at least `margin` fuel remaining. -/
 theorem evalExpr_ge_rem {f₀ margin fuel : Nat} {env : List Word} {e : WordExpr} {v : Word} {r₀ : Nat}
     (hle : f₀ + margin ≤ fuel) (h : evalExpr f₀ env e = some (v, r₀)) :
     ∃ r, evalExpr fuel env e = some (v, r) ∧ margin ≤ r ∧ margin ≤ min r fuel := by
@@ -1362,12 +1403,14 @@ theorem evalExpr_ge_rem {f₀ margin fuel : Nat} {env : List Word} {e : WordExpr
   refine ⟨r₀ + (fuel - f₀), hm, by omega, ?_⟩
   exact le_min (by omega) (by omega)
 
+/-- Evaluates a `PolyWitness f` with explicit leftover fuel `margin` whenever `fuel ≥ w.coeff * (|x| + 1)^w.deg + margin`. -/
 theorem polyWitness_eval_margin {f : Word → Word} (w : PolyWitness f) (x : Word)
     {margin fuel : Nat} (hle : w.coeff * (x.length + 1) ^ w.deg + margin ≤ fuel) :
     ∃ r, evalExpr fuel [x] w.prog = some (f x, r) ∧ margin ≤ r ∧ margin ≤ min r fuel := by
   obtain ⟨r₀, hr₀⟩ := w.spec x
   exact evalExpr_ge_rem hle hr₀
 
+/-- The identity function `fun x => x` is in `PolyTimeFn`. -/
 theorem polyTimeFn_id : PolyTimeFn (fun x => x) := by
   refine ⟨⟨.var 0, by decide, 1, 1, fun x => ?_⟩⟩
   refine ⟨0, ?_⟩
@@ -1375,17 +1418,20 @@ theorem polyTimeFn_id : PolyTimeFn (fun x => x) := by
   simp only [evalExpr, List.getElem?_cons_zero, Option.getD_some, Nat.le_refl, ↓reduceIte,
     Nat.sub_self]
 
+/-- Every constant word function `fun _ => w` is in `PolyTimeFn`. -/
 theorem polyTimeFn_const (w : Word) : PolyTimeFn (fun _ => w) := by
   refine ⟨⟨.const w, rfl, w.length + 1, 0, fun x => ?_⟩⟩
   refine ⟨0, ?_⟩
   simp only [Nat.pow_zero, Nat.mul_one, evalExpr, Nat.le_refl, ↓reduceIte, Nat.sub_self]
 
+/-- Fuel monotonicity of `evalLoop`: succeeding at `f₁ ≤ f₂` implies succeeding at `f₂` with `r + (f₂ - f₁)` fuel left. -/
 theorem evalLoop_mono {f₁ f₂ : Nat} {env : List Word} {xs acc : Word} {step : WordExpr} {v : Word} {r : Nat}
     (hle : f₁ ≤ f₂) (h : evalLoop f₁ env xs acc step = some (v, r)) :
     evalLoop f₂ env xs acc step = some (v, r + (f₂ - f₁)) := by
   have hadd := evalLoop_add_fuel f₁ env xs acc step v r (f₂ - f₁) h
   simpa [Nat.add_sub_of_le hle] using hadd
 
+/-- If `evalLoop` succeeds with fuel `f₀` and `f₀ + margin ≤ fuel`, it succeeds at `fuel` with at least `margin` fuel remaining. -/
 theorem evalLoop_ge_rem {f₀ margin fuel : Nat} {env : List Word} {xs acc : Word} {step : WordExpr}
     {v : Word} {r₀ : Nat} (hle : f₀ + margin ≤ fuel)
     (h : evalLoop f₀ env xs acc step = some (v, r₀)) :
@@ -1397,47 +1443,57 @@ private theorem evalExpr_var0_rem (x : Word) (c : Nat) :
   simp only [evalExpr, List.getElem?_cons_zero, Option.getD_some,
     show x.length ≤ c + x.length by omega, ↓reduceIte, Nat.add_sub_cancel]
 
+/-- Prepending a fixed bit `b` is in `PolyTimeFn`. -/
 theorem polyTimeFn_consBit (b : Bool) : PolyTimeFn (fun x => b :: x) := by
   refine ⟨⟨.consBit b (.var 0), rfl, 3, 1, fun x => ⟨2 * x.length, ?_⟩⟩⟩
   rw [Nat.pow_one, show 3 * (x.length + 1) = (2 * x.length + 1 + x.length + 1) + 1 by omega]
   simp only [evalExpr, evalExpr_var0_rem]
 
+/-- Extracting the head bit as a 0- or 1-bit word is in `PolyTimeFn`. -/
 theorem polyTimeFn_headBit : PolyTimeFn (fun x => match x with | [] => [] | b :: _ => [b]) := by
   refine ⟨⟨.headBit (.var 0), rfl, 3, 1, fun x => ⟨2 * x.length, ?_⟩⟩⟩
   rw [Nat.pow_one, show 3 * (x.length + 1) = (2 * x.length + 1 + x.length + 1) + 1 by omega]
   simp only [evalExpr, evalExpr_var0_rem]
 
+/-- Taking the tail `x.tail` of a word is in `PolyTimeFn`. -/
 theorem polyTimeFn_tailW : PolyTimeFn (fun x => x.tail) := by
   refine ⟨⟨.tailW (.var 0), rfl, 3, 1, fun x => ⟨2 * x.length, ?_⟩⟩⟩
   rw [Nat.pow_one, show 3 * (x.length + 1) = (2 * x.length + 1 + x.length + 1) + 1 by omega]
   simp only [evalExpr, evalExpr_var0_rem]
 
+/-- Testing emptiness `[x.isEmpty]` is in `PolyTimeFn`. -/
 theorem polyTimeFn_isNil : PolyTimeFn (fun x => [x.isEmpty]) := by
   refine ⟨⟨.isNil (.var 0), rfl, 3, 1, fun x => ⟨2 * x.length, ?_⟩⟩⟩
   rw [Nat.pow_one, show 3 * (x.length + 1) = (2 * x.length + 1 + x.length + 1) + 1 by omega]
   simp only [evalExpr, evalExpr_var0_rem]
 
+/-- First projection `fstWord` is in `PolyTimeFn`. -/
 theorem polyTimeFn_fst : PolyTimeFn fstWord := by
   refine ⟨⟨.fstE (.var 0), rfl, 3, 1, fun x => ⟨x.length, ?_⟩⟩⟩
   rw [Nat.pow_one, show 3 * (x.length + 1) = (x.length + 1 + x.length + x.length + 1) + 1 by omega]
   simp only [evalExpr, evalExpr_var0_rem, show x.length < x.length + 1 + x.length by omega, ↓reduceIte]
   congr 2; omega
 
+/-- Second projection `sndWord` is in `PolyTimeFn`. -/
 theorem polyTimeFn_snd : PolyTimeFn sndWord := by
   refine ⟨⟨.sndE (.var 0), rfl, 3, 1, fun x => ⟨x.length, ?_⟩⟩⟩
   rw [Nat.pow_one, show 3 * (x.length + 1) = (x.length + 1 + x.length + x.length + 1) + 1 by omega]
   simp only [evalExpr, evalExpr_var0_rem, show x.length < x.length + 1 + x.length by omega, ↓reduceIte]
   congr 2; omega
 
+/-- Disjoint-sum left injection `tagLeft` is in `PolyTimeFn`. -/
 theorem polyTimeFn_tagLeft : PolyTimeFn tagLeft := polyTimeFn_consBit false
+/-- Disjoint-sum right injection `tagRight` is in `PolyTimeFn`. -/
 theorem polyTimeFn_tagRight : PolyTimeFn tagRight := polyTimeFn_consBit true
 
+/-- Computing the binary length encoding `natToBits x.length` is in `PolyTimeFn`. -/
 theorem polyTimeFn_binLen : PolyTimeFn (fun x => natToBits x.length) := by
   refine ⟨⟨.binLenE (.var 0), rfl, 3, 1, fun x => ⟨0, ?_⟩⟩⟩
   rw [Nat.pow_one, show 3 * (x.length + 1) = (2 * x.length + 1 + x.length + 1) + 1 by omega]
   simp only [evalExpr, evalExpr_var0_rem, show 2 * x.length < 2 * x.length + 1 by omega, ↓reduceIte]
   congr 2; omega
 
+/-- `PolyTimeFn` is closed under function composition (`g ∘ f`). -/
 theorem polyTimeFn_comp {f g : Word → Word} (hg : PolyTimeFn g) (hf : PolyTimeFn f) :
     PolyTimeFn (fun x => g (f x)) := by
   rcases hf with ⟨wf⟩
@@ -1480,42 +1536,52 @@ theorem polyTimeFn_comp {f g : Word → Word} (hg : PolyTimeFn g) (hf : PolyTime
     rw [evalExpr_closed1 _ wg.prog wg.closed (f x) [x]]
     exact hmono
 
+/-- `PolyTimeFn` closure under prepending a fixed bit `b`. -/
 theorem polyTimeFn_consBit_of {f : Word → Word} (hf : PolyTimeFn f) (b : Bool) :
     PolyTimeFn (fun x => b :: f x) :=
   polyTimeFn_comp (polyTimeFn_consBit b) hf
 
+/-- `PolyTimeFn` closure under extracting the head bit. -/
 theorem polyTimeFn_headBit_of {f : Word → Word} (hf : PolyTimeFn f) :
     PolyTimeFn (fun x => match f x with | [] => [] | b :: _ => [b]) :=
   polyTimeFn_comp polyTimeFn_headBit hf
 
+/-- `PolyTimeFn` closure under taking `.tail`. -/
 theorem polyTimeFn_tailW_of {f : Word → Word} (hf : PolyTimeFn f) :
     PolyTimeFn (fun x => (f x).tail) :=
   polyTimeFn_comp polyTimeFn_tailW hf
 
+/-- `PolyTimeFn` closure under testing emptiness. -/
 theorem polyTimeFn_isNil_of {f : Word → Word} (hf : PolyTimeFn f) :
     PolyTimeFn (fun x => [(f x).isEmpty]) :=
   polyTimeFn_comp polyTimeFn_isNil hf
 
+/-- `PolyTimeFn` closure under `fstWord`. -/
 theorem polyTimeFn_fst_of {f : Word → Word} (hf : PolyTimeFn f) :
     PolyTimeFn (fun x => fstWord (f x)) :=
   polyTimeFn_comp polyTimeFn_fst hf
 
+/-- `PolyTimeFn` closure under `sndWord`. -/
 theorem polyTimeFn_snd_of {f : Word → Word} (hf : PolyTimeFn f) :
     PolyTimeFn (fun x => sndWord (f x)) :=
   polyTimeFn_comp polyTimeFn_snd hf
 
+/-- `PolyTimeFn` closure under `tagLeft`. -/
 theorem polyTimeFn_tagLeft_of {f : Word → Word} (hf : PolyTimeFn f) :
     PolyTimeFn (fun x => tagLeft (f x)) :=
   polyTimeFn_comp polyTimeFn_tagLeft hf
 
+/-- `PolyTimeFn` closure under `tagRight`. -/
 theorem polyTimeFn_tagRight_of {f : Word → Word} (hf : PolyTimeFn f) :
     PolyTimeFn (fun x => tagRight (f x)) :=
   polyTimeFn_comp polyTimeFn_tagRight hf
 
+/-- `PolyTimeFn` closure under computing `natToBits (f x).length`. -/
 theorem polyTimeFn_binLen_of {f : Word → Word} (hf : PolyTimeFn f) :
     PolyTimeFn (fun x => natToBits (f x).length) :=
   polyTimeFn_comp polyTimeFn_binLen hf
 
+/-- `PolyTimeFn` is closed under `pairWord (f x) (g x)`. -/
 theorem polyTimeFn_pair {f g : Word → Word} (hf : PolyTimeFn f) (hg : PolyTimeFn g) :
     PolyTimeFn (fun x => pairWord (f x) (g x)) := by
   rcases hf with ⟨wf⟩
@@ -1548,6 +1614,7 @@ theorem polyTimeFn_pair {f g : Word → Word} (hf : PolyTimeFn f) (hg : PolyTime
     rw [show C * n ^ D = (C * n ^ D - 1) + 1 by omega]
     simp only [evalExpr, hr₁, hr₂, hlt, ↓reduceIte]
 
+/-- `PolyTimeFn` is closed under word concatenation `f x ++ g x`. -/
 theorem polyTimeFn_append {f g : Word → Word} (hf : PolyTimeFn f) (hg : PolyTimeFn g) :
     PolyTimeFn (fun x => f x ++ g x) := by
   rcases hf with ⟨wf⟩
@@ -1577,6 +1644,7 @@ theorem polyTimeFn_append {f g : Word → Word} (hf : PolyTimeFn f) (hg : PolyTi
     rw [show C * n ^ D = (C * n ^ D - 1) + 1 by omega]
     simp only [evalExpr, hr₁, hr₂, hlt, ↓reduceIte]
 
+/-- `PolyTimeFn` is closed under word equality testing `[f x == g x]`. -/
 theorem polyTimeFn_eq {f g : Word → Word} (hf : PolyTimeFn f) (hg : PolyTimeFn g) :
     PolyTimeFn (fun x => [f x == g x]) := by
   rcases hf with ⟨wf⟩
@@ -1607,6 +1675,7 @@ theorem polyTimeFn_eq {f g : Word → Word} (hf : PolyTimeFn f) (hg : PolyTimeFn
     rw [show C * n ^ D = (C * n ^ D - 1) + 1 by omega]
     simp only [evalExpr, hr₁, hr₂, hlt, ↓reduceIte]
 
+/-- `PolyTimeFn` is closed under conditional branching on `(c x).head? == some true`. -/
 theorem polyTimeFn_ite {c t f : Word → Word}
     (hc : PolyTimeFn c) (ht : PolyTimeFn t) (hf : PolyTimeFn f) :
     PolyTimeFn (fun x => if (c x).head? == some true then t x else f x) := by
@@ -1643,11 +1712,13 @@ theorem polyTimeFn_ite {c t f : Word → Word}
       refine ⟨r₂, ?_⟩
       simp only [evalExpr, hr₁, hcond, Bool.false_eq_true, ↓reduceIte, hr₂]
 
+/-- `PolyTimeFn` is closed under Boolean `if p x then t x else f x` when `[p x]` is in `PolyTimeFn`. -/
 theorem polyTimeFn_iteBool {p : Word → Bool} {t f : Word → Word}
     (hp : PolyTimeFn (fun x => [p x])) (ht : PolyTimeFn t) (hf : PolyTimeFn f) :
     PolyTimeFn (fun x => if p x then t x else f x) :=
   (polyTimeFn_ite hp ht hf).of_eq fun x => by cases p x <;> rfl
 
+/-- Composing a binary `PolyTimeFn2 h` with unary `PolyTimeFn` arguments `f` and `g` stays in `PolyTimeFn`. -/
 theorem polyTimeFn_comp2 {h : Word → Word → Word} {f g : Word → Word}
     (hh : PolyTimeFn2 h) (hf : PolyTimeFn f) (hg : PolyTimeFn g) :
     PolyTimeFn (fun x => h (f x) (g x)) := by
@@ -1655,21 +1726,25 @@ theorem polyTimeFn_comp2 {h : Word → Word → Word} {f g : Word → Word}
   have hc := polyTimeFn_comp hh hp
   simpa only [fstWord_pairWord, sndWord_pairWord] using hc
 
+/-- `PolyTimeFn2` is closed under pointwise `pairWord`. -/
 theorem polyTimeFn_pair2 {f g : Word → Word → Word}
     (hf : PolyTimeFn2 f) (hg : PolyTimeFn2 g) :
     PolyTimeFn2 (fun x y => pairWord (f x y) (g x y)) :=
   polyTimeFn_pair hf hg
 
+/-- Definitional unfolding of `PolyTimeBoolFn2 p` as `PolyTimeFn (fun z => [p (fstWord z) (sndWord z)])`. -/
 theorem polyTimeBoolFn2_iff {p : Word → Word → Bool} :
     PolyTimeBoolFn2 p ↔ PolyTimeFn (fun z => [p (fstWord z) (sndWord z)]) :=
   Iff.rfl
 
+/-- Composing a binary predicate `PolyTimeBoolFn2 p` with unary `PolyTimeFn` maps `f` and `g` yields a `PolyTimeFn` Boolean indicator. -/
 theorem polyTimeBoolFn2_comp {p : Word → Word → Bool} {f g : Word → Word}
     (hp : PolyTimeBoolFn2 p) (hf : PolyTimeFn f) (hg : PolyTimeFn g) :
     PolyTimeFn (fun x => [p (f x) (g x)]) := by
   have hp2 : PolyTimeFn2 (fun x y => [p x y]) := hp
   exact polyTimeFn_comp2 hp2 hf hg
 
+/-- Base fuel bound showing `evalLoop` with step `.consBit true (.var 1)` prepends `xs.length` `true` bits onto `acc`. -/
 theorem evalLoop_consBit_true_base :
     ∀ (xs acc : Word) (env : List Word),
       ∃ r, evalLoop (xs.length * (acc.length + xs.length + 4)) env xs acc (.consBit true (.var 1)) =
@@ -1714,6 +1789,7 @@ theorem evalLoop_consBit_true_base :
       rw [← hrep]
       exact hloop
 
+/-- Margin-carrying version of `evalLoop_consBit_true_base` preserving at least `margin` leftover fuel. -/
 theorem evalLoop_consBit_true {xs acc : Word} {env : List Word} {margin fuel : Nat}
     (hle : xs.length * (acc.length + xs.length + 4) + margin ≤ fuel) :
     ∃ r, evalLoop fuel env xs acc (.consBit true (.var 1)) =
@@ -1721,12 +1797,14 @@ theorem evalLoop_consBit_true {xs acc : Word} {env : List Word} {margin fuel : N
   obtain ⟨r₀, hr₀⟩ := evalLoop_consBit_true_base xs acc env
   exact evalLoop_ge_rem hle hr₀
 
+/-- `SATCertificate.unary n` equals `List.replicate n true ++ [false]`. -/
 theorem satUnary_eq_replicate (n : Nat) :
     SATCertificate.unary n = List.replicate n true ++ [false] := by
   induction n with
   | zero => rfl
   | succ n ih => simp [SATCertificate.unary, ih, List.replicate_succ]
 
+/-- Computing the unary length encoding `SATCertificate.unary x.length` is in `PolyTimeFn`. -/
 theorem polyTimeFn_unary : PolyTimeFn (fun x => SATCertificate.unary x.length) := by
   refine ⟨⟨.loopBits (.var 0) (.const [false]) (.consBit true (.var 1)), rfl, 10, 2, fun x => ?_⟩⟩
   let n := x.length + 1
@@ -1765,6 +1843,7 @@ theorem polyTimeFn_unary : PolyTimeFn (fun x => SATCertificate.unary x.length) :
   rw [hmin2]
   simpa only [show F - 1 - (x.length + 1) - 2 = F - 4 - x.length by omega] using hr
 
+/-- Nested-loop fuel bound showing that iterating `evalLoop_consBit_true` over `ys` prepends `ys.length * xs.length` `true` bits onto `acc`. -/
 theorem evalLoop_outerMul_base (xs p x : Word) (hp : sndWord p = xs) :
     ∀ (ys acc : Word),
       ∃ r, evalLoop
@@ -1843,6 +1922,7 @@ theorem evalLoop_outerMul_base (xs p x : Word) (hp : sndWord p = xs) :
       rw [← hrep]
       exact hrec'
 
+/-- Computing the unary word of length `(f x).length * (g x).length` is in `PolyTimeFn`. -/
 theorem polyTimeFn_unaryLenMul {f g : Word → Word} (hf : PolyTimeFn f) (hg : PolyTimeFn g) :
     PolyTimeFn (fun x => List.replicate ((f x).length * (g x).length) true) := by
   have hp := polyTimeFn_pair hf hg
@@ -1921,6 +2001,7 @@ theorem polyTimeFn_unaryLenMul {f g : Word → Word} (hf : PolyTimeFn f) (hg : P
     simp only [bodyExpr, evalExpr, hfst, hmin_fst, hconst, hmin_c, List.append_nil] at *
     exact ⟨_, hr_b'⟩
 
+/-- Computing a unary budget word `1^(c * (|x| + 1)^d)` is in `PolyTimeFn` for fixed constants `c, d`. -/
 theorem polyTimeFn_polyBudget (c d : Nat) :
     PolyTimeFn (fun x => List.replicate (c * (x.length + 1) ^ d) true) := by
   induction d with
@@ -1930,6 +2011,7 @@ theorem polyTimeFn_polyBudget (c d : Nat) :
       have hmul := polyTimeFn_unaryLenMul ih (polyTimeFn_consBit true)
       simpa only [List.length_replicate, List.length_cons, Nat.pow_succ, Nat.mul_assoc] using hmul
 
+/-- Computing a dynamic unary budget word `1^((|fcw x| + 1) * (|fa x| + 1)^d)` is in `PolyTimeFn` for fixed degree `d`. -/
 theorem polyTimeFn_polyBudget_of {fcw fa : Word → Word} (hcw : PolyTimeFn fcw) (ha : PolyTimeFn fa)
     (d : Nat) :
     PolyTimeFn (fun x => List.replicate (((fcw x).length + 1) * ((fa x).length + 1) ^ d) true) := by
@@ -1943,6 +2025,7 @@ theorem polyTimeFn_polyBudget_of {fcw fa : Word → Word} (hcw : PolyTimeFn fcw)
       have hm := polyTimeFn_unaryLenMul ih (polyTimeFn_consBit_of ha true)
       simpa only [List.length_replicate, List.length_cons, Nat.pow_succ, Nat.mul_assoc] using hm
 
+/-- Universal step-bounded `WordExpr` evaluation (decoding `fc x` and running it on `fa x` for `(fb x).length` steps) is in `PolyTimeFn`. -/
 theorem polyTimeFn_callBounded {fc fa fb : Word → Word}
     (hc : PolyTimeFn fc) (ha : PolyTimeFn fa) (hb : PolyTimeFn fb) :
     PolyTimeFn (fun x =>
@@ -1985,6 +2068,7 @@ theorem polyTimeFn_callBounded {fc fa fb : Word → Word}
     simp only [evalExpr, hr₁, hr₂, hr₃, hlt, ↓reduceIte]
     exact ⟨_, rfl⟩
 
+/-- Bounded simulation of a `BinaryMachine` program (coded by `bitsToNat (fp x)`) on input `fa x` for `(fb x).length` steps is in `PolyTimeFn`. -/
 theorem polyTimeFn_simBinary {fp fa fb : Word → Word}
     (hp : PolyTimeFn fp) (ha : PolyTimeFn fa) (hb : PolyTimeFn fb) :
     PolyTimeFn (fun x =>
@@ -2027,6 +2111,7 @@ theorem polyTimeFn_simBinary {fp fa fb : Word → Word}
     rw [show C * n ^ D = (C * n ^ D - 1) + 1 by omega]
     simp only [evalExpr, hr₁, hr₂, hr₃, hlt, ↓reduceIte]
 
+/-- Encoding `f x` as the `WordExpr.const (f x)` AST word is in `PolyTimeFn`. -/
 theorem polyTimeFn_encodeConst {f : Word → Word} (hf : PolyTimeFn f) :
     PolyTimeFn (fun x => encodeExpr (.const (f x))) := by
   have h1 := polyTimeFn_const [false, false, false, true]
@@ -2047,6 +2132,7 @@ def evalCodeBounded (c d : Nat) (code arg : Word) : Word :=
       | none => []
       | some (out, _) => out
 
+/-- Running `evalCodeBounded` with polynomial-time code, input, and coefficient-word extractors at fixed degree `d` is in `PolyTimeFn`. -/
 theorem polyTimeFn_evalCodeBounded {fc fa fcw : Word → Word}
     (hc : PolyTimeFn fc) (ha : PolyTimeFn fa) (hcw : PolyTimeFn fcw) (d : Nat) :
     PolyTimeFn (fun x => evalCodeBounded (fcw x).length d (fc x) (fa x)) := by
@@ -2059,6 +2145,7 @@ def isWellFormedImplCand (M : Word) : Bool :=
   (pairWord (fstWord M) (sndWord M) == M) &&
     (pairWord (fstWord (fstWord M)) (sndWord (fstWord M)) == fstWord M)
 
+/-- Checking well-formedness of a nested implication candidate `M = pairWord (pairWord cf cg) cw` is in `PolyTimeFn`. -/
 theorem polyTimeFn_isWellFormedImplCand :
     PolyTimeFn (fun M => [isWellFormedImplCand M]) := by
   have h1 : PolyTimeFn (fun M => [pairWord (fstWord M) (sndWord M) == M]) :=
@@ -2070,10 +2157,12 @@ theorem polyTimeFn_isWellFormedImplCand :
   exact (polyTimeFn_iteBool h1 h2 (polyTimeFn_const [false])).of_eq fun M => by
     by_cases hm : pairWord (fstWord M) (sndWord M) = M <;> simp [isWellFormedImplCand, hm]
 
+/-- Every canonically encoded candidate `encodeImplCand pf pg c` satisfies `isWellFormedImplCand`. -/
 theorem isWellFormedImplCand_encode (pf pg : WordExpr) (c : Nat) :
     isWellFormedImplCand (encodeImplCand pf pg c) = true := by
   simp [isWellFormedImplCand, encodeImplCand]
 
+/-- `isWellFormedImplCand M = true` iff `M` unpacks via `unpairWord` into `((cf, cg), cw)`. -/
 theorem isWellFormedImplCand_iff {M : Word} :
     isWellFormedImplCand M = true ↔
       ∃ code cw cf cg, unpairWord M = some (code, cw) ∧ unpairWord code = some (cf, cg) := by
@@ -2113,7 +2202,7 @@ theorem isWellFormedImplCand_iff {M : Word} :
         rw [pairWord, List.length_take_of_le hle, List.append_assoc, List.take_append_drop, ← hps]
     exact ⟨by rw [hf, hs, hpM], by rw [hf, hcf, hcg, hpC]⟩
 
-/-! ## Section 3 (`I12a`): Search Problems, Poly-Time Reducibility & Heyting Refutation Lattice -/
+/-! ## Section 3: Search Problems, Poly-Time Reducibility & Heyting Refutation Lattice -/
 
 /-- General search problem `R : Word → Word → Prop` ("`y` is a valid solution for instance `x`"). -/
 structure SearchProblem where
@@ -2153,9 +2242,11 @@ def PolyReduces (R S : SearchProblem) : Prop :=
 def PolyEquiv (R S : SearchProblem) : Prop :=
   PolyReduces R S ∧ PolyReduces S R
 
+/-- Reflexivity of polynomial-time search-problem reducibility (`PolyReduces R R`). -/
 theorem search_preorder_refl (R : SearchProblem) : PolyReduces R R :=
   ⟨fun x => x, fun _ w => w, polyTimeFn_id, polyTimeFn_snd, fun _ _ h => h⟩
 
+/-- Transitivity of polynomial-time search-problem reducibility. -/
 theorem search_preorder_trans {R S T : SearchProblem}
     (h1 : PolyReduces R S) (h2 : PolyReduces S T) : PolyReduces R T := by
   rcases h1 with ⟨f₁, g₁, hf₁, hg₁, hred₁⟩
@@ -2175,9 +2266,11 @@ def botSearch : SearchProblem where
 def topSearch : SearchProblem where
   rel _ _ := False
 
+/-- The trivial search problem `botSearch` is in `FP`. -/
 theorem botSearch_inFP : InFP botSearch :=
   ⟨fun _ => [], polyTimeFn_const [], fun _ => rfl⟩
 
+/-- A search problem lies in `FP` iff it polynomial-time reduces to `botSearch`. -/
 theorem inFP_iff_reduces_bot (R : SearchProblem) :
     InFP R ↔ PolyReduces R botSearch := by
   constructor
@@ -2190,12 +2283,15 @@ theorem inFP_iff_reduces_bot (R : SearchProblem) :
     have hc := polyTimeFn_comp hg hp
     simpa only [fstWord_pairWord, sndWord_pairWord] using hc
 
+/-- `botSearch` is the bottom element of the `PolyReduces` preorder. -/
 theorem botSearch_le (R : SearchProblem) : PolyReduces botSearch R :=
   ⟨fun _ => [], fun _ _ => [], polyTimeFn_const [], polyTimeFn_const [], fun _ _ _ => rfl⟩
 
+/-- `topSearch` (empty witness relation) is the top element of the `PolyReduces` preorder. -/
 theorem le_topSearch (R : SearchProblem) : PolyReduces R topSearch :=
   ⟨fun _ => [], fun _ _ => [], polyTimeFn_const [], polyTimeFn_const [], fun _ _ h => False.elim h⟩
 
+/-- `InFP` is closed downward under `PolyReduces`. -/
 theorem inFP_of_le {R S : SearchProblem} (hRS : PolyReduces R S) (hS : InFP S) : InFP R :=
   (inFP_iff_reduces_bot R).mpr (search_preorder_trans hRS ((inFP_iff_reduces_bot S).mp hS))
 
@@ -2203,12 +2299,15 @@ theorem inFP_of_le {R S : SearchProblem} (hRS : PolyReduces R S) (hS : InFP S) :
 def isPairWord (u : Word) : Bool :=
   pairWord (fstWord u) (sndWord u) == u
 
+/-- Testing whether a word `u` is a canonical `pairWord` encoding is in `PolyTimeFn`. -/
 theorem polyTimeFn_isPairWord : PolyTimeFn (fun u => [isPairWord u]) :=
   polyTimeFn_eq (polyTimeFn_pair polyTimeFn_fst polyTimeFn_snd) polyTimeFn_id
 
+/-- Every `pairWord x y` satisfies `isPairWord`. -/
 theorem isPairWord_pairWord (x y : Word) : isPairWord (pairWord x y) = true := by
   simp [isPairWord]
 
+/-- `isPairWord u = true` iff `unpairWord u = some (x, y)` for some `x, y`. -/
 theorem isPairWord_iff {u : Word} :
     isPairWord u = true ↔ ∃ x y, unpairWord u = some (x, y) := by
   unfold isPairWord
@@ -2248,6 +2347,7 @@ def searchJoin (S T : SearchProblem) : SearchProblem where
     | false :: x => S.rel x w
     | true :: y => T.rel y w
 
+/-- Left projection of the search-problem meet: `searchMeet S T ≤ S`. -/
 theorem searchMeet_le_left (S T : SearchProblem) : PolyReduces (searchMeet S T) S := by
   refine ⟨fstWord, fun u s => if isPairWord u then tagLeft s else [], polyTimeFn_fst, ?_, ?_⟩
   · have hp := polyTimeFn_comp polyTimeFn_isPairWord polyTimeFn_fst
@@ -2270,6 +2370,7 @@ theorem searchMeet_le_left (S T : SearchProblem) : PolyReduces (searchMeet S T) 
         simp [searchMeet, hu, hp]
         exact Or.inl ⟨s, rfl, hs⟩
 
+/-- Right projection of the search-problem meet: `searchMeet S T ≤ T`. -/
 theorem searchMeet_le_right (S T : SearchProblem) : PolyReduces (searchMeet S T) T := by
   refine ⟨sndWord, fun u t => if isPairWord u then tagRight t else [], polyTimeFn_snd, ?_, ?_⟩
   · have hp := polyTimeFn_comp polyTimeFn_isPairWord polyTimeFn_fst
@@ -2292,6 +2393,7 @@ theorem searchMeet_le_right (S T : SearchProblem) : PolyReduces (searchMeet S T)
         simp [searchMeet, hu, hp]
         exact Or.inr ⟨t, rfl, ht⟩
 
+/-- Universal property of the search-problem meet: `R ≤ S` and `R ≤ T` imply `R ≤ searchMeet S T`. -/
 theorem le_searchMeet {R S T : SearchProblem}
     (hS : PolyReduces R S) (hT : PolyReduces R T) : PolyReduces R (searchMeet S T) := by
   rcases hS with ⟨f₁, g₁, hf₁, hg₁, hr₁⟩
@@ -2325,20 +2427,25 @@ theorem le_searchMeet {R S T : SearchProblem}
         show (true == true) = true by rfl, ↓reduceIte, List.tail_cons]
       exact hr₂ x t ht
 
+/-- `searchMeet` is monotone in its left argument under `PolyReduces`. -/
 theorem searchMeet_mono_left {R₁ R₂ A : SearchProblem} (h : PolyReduces R₁ R₂) :
     PolyReduces (searchMeet R₁ A) (searchMeet R₂ A) :=
   le_searchMeet (search_preorder_trans (searchMeet_le_left R₁ A) h) (searchMeet_le_right R₁ A)
 
+/-- `searchMeet` is monotone in its right argument under `PolyReduces`. -/
 theorem searchMeet_mono_right {R A₁ A₂ : SearchProblem} (h : PolyReduces A₁ A₂) :
     PolyReduces (searchMeet R A₁) (searchMeet R A₂) :=
   le_searchMeet (searchMeet_le_left R A₁) (search_preorder_trans (searchMeet_le_right R A₁) h)
 
+/-- Left injection of the search-problem join: `S ≤ searchJoin S T`. -/
 theorem searchJoin_left_le (S T : SearchProblem) : PolyReduces S (searchJoin S T) :=
   ⟨tagLeft, fun _ w => w, polyTimeFn_tagLeft, polyTimeFn_snd, fun _ _ hw => hw⟩
 
+/-- Right injection of the search-problem join: `T ≤ searchJoin S T`. -/
 theorem searchJoin_right_le (S T : SearchProblem) : PolyReduces T (searchJoin S T) :=
   ⟨tagRight, fun _ w => w, polyTimeFn_tagRight, polyTimeFn_snd, fun _ _ hw => hw⟩
 
+/-- Universal property of the search-problem join: `S ≤ R` and `T ≤ R` imply `searchJoin S T ≤ R`. -/
 theorem searchJoin_le {S T R : SearchProblem}
     (hS : PolyReduces S R) (hT : PolyReduces T R) : PolyReduces (searchJoin S T) R := by
   rcases hS with ⟨f₁, g₁, hf₁, hg₁, hr₁⟩
@@ -2397,6 +2504,7 @@ theorem searchJoin_le {S T R : SearchProblem}
             List.tail_cons] at hw ⊢
           exact hr₂ xs w hw
 
+/-- Left distributivity of `searchMeet` over `searchJoin` in the `PolyReduces` preorder. -/
 theorem searchMeet_distrib_left (R₁ R₂ A : SearchProblem) :
     PolyReduces (searchMeet (searchJoin R₁ R₂) A)
       (searchJoin (searchMeet R₁ A) (searchMeet R₂ A)) := by
@@ -2508,12 +2616,14 @@ def pfSpecExpr (x : Word) (pfProg : WordExpr) : WordExpr :=
 def pgSpecExpr (x : Word) (pgProg : WordExpr) : WordExpr :=
   .letE (.pairE (.pairE (.const x) (.fstE (.var 0))) (.sndE (.var 0))) (.tailW pgProg)
 
+/-- Explicit bit-level expansion of `encodeExpr (pfSpecExpr x pfProg)` as constant framing concatenated with `encodeExpr (.const x)` and `encodeExpr pfProg`. -/
 theorem encodeExpr_pfSpec (x : Word) (pfProg : WordExpr) :
     encodeExpr (pfSpecExpr x pfProg) =
       [true, false, false, false, true, false, true, false] ++ encodeExpr (.const x) ++
         ([false, false, false, false, false] ++ encodeExpr pfProg) := by
   simp [pfSpecExpr, encodeExpr, SATCertificate.unary, List.append_assoc]
 
+/-- Explicit bit-level expansion of `encodeExpr (pgSpecExpr x pgProg)` as constant framing concatenated with `encodeExpr (.const x)` and `encodeExpr pgProg`. -/
 theorem encodeExpr_pgSpec (x : Word) (pgProg : WordExpr) :
     encodeExpr (pgSpecExpr x pgProg) =
       [true, false, false, false, true, false, true, false, true, false, true, false] ++
@@ -2554,6 +2664,7 @@ private theorem poly_spec_fuel_bound {w : Word → Word} (ww : PolyWitness w)
     simp only [Nat.add_mul]; clear * -; omega
   clear * - hk hwf_b hm_le hC_ge hsum_d; omega
 
+/-- Correctness of the specialized forward reduction code `pfSpecExpr x wf.prog`: evaluates to `f (pairWord x y)` within `evalCodeBounded` for a polynomial budget in `|x|`. -/
 theorem evalExpr_pfSpec {f : Word → Word} (wf : PolyWitness f) (x y : Word)
     (d C₀ : Nat) (hd : wf.deg ≤ d) (hd1 : 1 ≤ d)
     (hC₀ : 10 + wf.coeff * 3 ^ wf.deg ≤ C₀) :
@@ -2593,6 +2704,7 @@ theorem evalExpr_pfSpec {f : Word → Word} (wf : PolyWitness f) (x y : Word)
   change (match evalExpr F [y] (pfSpecExpr x wf.prog) with | none => [] | some (out, _) => out) = _
   rw [h_let]
 
+/-- Correctness of the specialized backward reduction code `pgSpecExpr x wg.prog`: evaluates to `(g_pair (pairWord (pairWord x (fstWord z)) (sndWord z))).tail` within `evalCodeBounded`. -/
 theorem evalExpr_pgSpec {g_pair : Word → Word} (wg : PolyWitness g_pair) (x z : Word)
     (d C₀ : Nat) (hd : wg.deg ≤ d) (hd1 : 1 ≤ d)
     (hC₀ : 30 + wg.coeff * 5 ^ wg.deg ≤ C₀) :
@@ -2667,7 +2779,7 @@ theorem evalExpr_pgSpec {g_pair : Word → Word} (wg : PolyWitness g_pair) (x z 
   change (match evalExpr F [z] (pgSpecExpr x wg.prog) with | none => [] | some (out, _) => out) = _
   rw [h_let]
 
-/-- **Exact Degree-Indexed Heyting Adjunction (`I12a`):**
+/-- **Exact Degree-Indexed Heyting Adjunction:**
 for any search problems `R, T` and verifiable search problem `S`,
 `R ⊓ S ≤ T` iff there exists a fixed polynomial degree `d` such that `R ≤ Refute_d(S → T)`. -/
 theorem verifiable_searchMeet_le_iff_exists_searchImplDeg
@@ -2843,9 +2955,9 @@ theorem searchMeet_negDeg_inFP (S : VerifiableSearchProblem) (d : Nat) :
     le_searchMeet (searchMeet_le_right _ _) (searchMeet_le_left _ _)
   exact (inFP_iff_reduces_bot _).mpr (search_preorder_trans hcomm h1)
 
-/-- **Headline Intuitionistic Complexity Theorem (`I12a`):**
-if `R` reduces to both a verifiable search problem `S` and its self-refutation `Refute_d(S)`,
-then `R ∈ FP` (explicit reduction, zero custom axioms). -/
+/-- **Intuitionistic Non-Contradiction Law for Search Problems:**
+if `R` reduces to both a verifiable search problem `S` and its degree-`d` self-refutation
+`Refute_d(S)`, then `R ∈ FP` (explicit reduction, zero custom axioms). -/
 theorem reduces_to_both_and_refute_implies_fp {R : SearchProblem} {S : VerifiableSearchProblem} {d : Nat}
     (hS : PolyReduces R S.toSearchProblem)
     (hNeg : PolyReduces R (searchNegDeg d S.toSearchProblem)) : InFP R := by
@@ -2866,6 +2978,7 @@ structure SearchIdeal where
 
 namespace SearchIdeal
 
+/-- Extensionality for `SearchIdeal`: two ideals are equal iff they contain the same search problems. -/
 @[ext] theorem ext {I J : SearchIdeal} (h : ∀ R, I.mem R ↔ J.mem R) : I = J := by
   rcases I with ⟨m₁, hb₁, hd₁, hj₁⟩
   rcases J with ⟨m₂, hb₂, hd₂, hj₂⟩
@@ -2880,6 +2993,7 @@ def principal (S : SearchProblem) : SearchIdeal where
   downward := search_preorder_trans
   join_closed h₁ h₂ := searchJoin_le h₁ h₂
 
+/-- Membership characterization of the principal ideal: `R ∈ principal S ↔ PolyReduces R S`. -/
 @[simp] theorem mem_principal (R S : SearchProblem) : (principal S).mem R ↔ PolyReduces R S :=
   Iff.rfl
 
@@ -2889,6 +3003,7 @@ instance : PartialOrder SearchIdeal where
   le_trans _ _ _ h₁₂ h₂₃ R hR := h₂₃ R (h₁₂ R hR)
   le_antisymm _ _ h₁₂ h₂₁ := ext fun R => ⟨h₁₂ R, h₂₁ R⟩
 
+/-- The principal-ideal map embeds the `PolyReduces` preorder faithfully into `SearchIdeal`. -/
 theorem principal_le_iff (R S : SearchProblem) :
     principal R ≤ principal S ↔ PolyReduces R S :=
   ⟨fun h => h R (search_preorder_refl R), fun hRS _ hT => search_preorder_trans hT hRS⟩
@@ -2961,18 +3076,25 @@ instance : HImp SearchIdeal where
 instance : Compl SearchIdeal where
   compl I := I ⇨ ⊥
 
+/-- Membership in `⊥ : SearchIdeal` is exact `InFP` membership. -/
 @[simp] theorem mem_bot (R : SearchProblem) : (⊥ : SearchIdeal).mem R ↔ InFP R := Iff.rfl
+/-- Every search problem belongs to `⊤ : SearchIdeal`. -/
 @[simp] theorem mem_top (R : SearchProblem) : (⊤ : SearchIdeal).mem R ↔ True := Iff.rfl
+/-- Membership in `I ⊓ J` is conjunction of membership in `I` and `J`. -/
 @[simp] theorem mem_inf (I J : SearchIdeal) (R : SearchProblem) :
     (I ⊓ J).mem R ↔ I.mem R ∧ J.mem R := Iff.rfl
+/-- Membership in `I ⊔ J` holds iff `R` reduces to `searchJoin A B` for some `A ∈ I` and `B ∈ J`. -/
 @[simp] theorem mem_sup (I J : SearchIdeal) (R : SearchProblem) :
     (I ⊔ J).mem R ↔ ∃ A B : SearchProblem, I.mem A ∧ J.mem B ∧ PolyReduces R (searchJoin A B) :=
   Iff.rfl
+/-- Membership in the Heyting implication `I ⇨ J` holds iff `searchMeet R A ∈ J` for all `A ∈ I`. -/
 @[simp] theorem mem_himp (I J : SearchIdeal) (R : SearchProblem) :
     (I ⇨ J).mem R ↔ ∀ A : SearchProblem, I.mem A → J.mem (searchMeet R A) := Iff.rfl
+/-- Membership in the Heyting pseudocomplement `Iᶜ` holds iff `searchMeet R A ∈ FP` for all `A ∈ I`. -/
 @[simp] theorem mem_compl (I : SearchIdeal) (R : SearchProblem) :
     Iᶜ.mem R ↔ ∀ A : SearchProblem, I.mem A → InFP (searchMeet R A) := Iff.rfl
 
+/-- Exact Heyting residuation adjunction on `SearchIdeal`: `I ⊓ J ≤ K ↔ I ≤ J ⇨ K`. -/
 theorem searchMeet_le_iff_le_searchImpl (I J K : SearchIdeal) :
     I ⊓ J ≤ K ↔ I ≤ J ⇨ K := by
   constructor
@@ -2987,12 +3109,15 @@ instance : HeytingAlgebra SearchIdeal where
   le_himp_iff I J K := (searchMeet_le_iff_le_searchImpl I J K).symm
   himp_bot _ := rfl
 
+/-- The principal ideal of `botSearch` is `⊥`. -/
 @[simp] theorem principal_bot : principal botSearch = ⊥ :=
   SearchIdeal.ext fun R => (inFP_iff_reduces_bot R).symm
 
+/-- The principal ideal of `topSearch` is `⊤`. -/
 @[simp] theorem principal_top : principal topSearch = ⊤ :=
   SearchIdeal.ext fun R => ⟨fun _ => trivial, fun _ => le_topSearch R⟩
 
+/-- `principal` preserves binary meets (`principal (searchMeet S T) = principal S ⊓ principal T`). -/
 @[simp] theorem principal_meet (S T : SearchProblem) :
     principal (searchMeet S T) = principal S ⊓ principal T :=
   SearchIdeal.ext fun R => by
@@ -3001,6 +3126,7 @@ instance : HeytingAlgebra SearchIdeal where
       search_preorder_trans h (searchMeet_le_right S T)⟩,
       fun ⟨h₁, h₂⟩ => le_searchMeet h₁ h₂⟩
 
+/-- `principal` preserves binary joins (`principal (searchJoin S T) = principal S ⊔ principal T`). -/
 @[simp] theorem principal_join (S T : SearchProblem) :
     principal (searchJoin S T) = principal S ⊔ principal T :=
   SearchIdeal.ext fun R => by
@@ -3013,6 +3139,7 @@ instance : HeytingAlgebra SearchIdeal where
         (searchJoin_le (search_preorder_trans ((mem_principal A S).mp hA) (searchJoin_left_le S T))
           (search_preorder_trans ((mem_principal B T).mp hB) (searchJoin_right_le S T)))
 
+/-- For a verifiable `S`, `R ∈ principal S ⇨ principal T` iff `R` reduces to `searchImplDeg d S T` for some degree `d`. -/
 theorem mem_himp_principal_iff_exists_searchImplDeg
     (S : VerifiableSearchProblem) (T R : SearchProblem) :
     (principal S.toSearchProblem ⇨ principal T).mem R ↔
@@ -3024,6 +3151,7 @@ theorem mem_himp_principal_iff_exists_searchImplDeg
   · intro h A hAS
     exact search_preorder_trans (searchMeet_mono_right hAS) h
 
+/-- For a verifiable `S`, `R ∈ (principal S)ᶜ` iff `R` reduces to `searchNegDeg d S` for some degree `d`. -/
 theorem mem_compl_principal_iff_exists_searchNegDeg
     (S : VerifiableSearchProblem) (R : SearchProblem) :
     (principal S.toSearchProblem)ᶜ.mem R ↔
@@ -3034,10 +3162,11 @@ theorem mem_compl_principal_iff_exists_searchNegDeg
 
 end SearchIdeal
 
-/-! ## Section 4: Constructive Matrix-Halving, `(FP/poly)_{io}` Dichotomy, `UniformSATRefuter` & `TFNP` (`I12b`) -/
+/-! ## Section 4: Constructive Matrix-Halving, `(FP/poly)_{io}` Dichotomy, `UniformSATRefuter` & `TFNP` -/
 
 section I12b
 
+/-- Alias of `polyTimeBoolFn2_comp`: composing a `PolyTimeBoolFn2` with two `PolyTimeFn` arguments stays in `PolyTimeFn`. -/
 theorem polyTimeFn_comp2_bool {p : Word → Word → Bool} {f g : Word → Word}
     (hp : PolyTimeBoolFn2 p) (hf : PolyTimeFn f) (hg : PolyTimeFn g) :
     PolyTimeFn (fun x => [p (f x) (g x)]) :=
@@ -3262,6 +3391,7 @@ def encodeWordList : List Word → Word
   | [] => []
   | w :: ws => pairWord w (encodeWordList ws)
 
+/-- The encoded word length of `encodeWordList ws` is at least the number of elements `ws.length`. -/
 theorem length_le_encodeWordList : ∀ ws : List Word, ws.length ≤ (encodeWordList ws).length
   | [] => Nat.zero_le _
   | w :: ws => by
@@ -3269,6 +3399,7 @@ theorem length_le_encodeWordList : ∀ ws : List Word, ws.length ≤ (encodeWord
       have := length_le_encodeWordList ws
       omega
 
+/-- If every word in `ws` has length at most `m`, then `(encodeWordList ws).length ≤ ws.length * (2 * m + 1)`. -/
 theorem encodeWordList_length_le (m : Nat) :
     ∀ ws : List Word, (∀ w ∈ ws, w.length ≤ m) → (encodeWordList ws).length ≤ ws.length * (2 * m + 1)
   | [], _ => Nat.zero_le _
@@ -3294,6 +3425,7 @@ def listSearchStep (ok : Word → Word → Bool) (ans : Word → Word → Word)
       if ok x hd then pairWord tl (tagRight (ans x hd)) else pairWord tl []
   else acc
 
+/-- Scans an `encodeWordList`-encoded list `a` for the first entry `w` satisfying `ok x w`, returning `tagRight (ans x w)` (or `[]` if none matches). -/
 def listSearchRaw (ok : Word → Word → Bool) (ans : Word → Word → Word) (a x : Word) : Word :=
   sndWord (a.foldl (fun acc b => listSearchStep ok ans b acc (pairWord x a)) (pairWord a []))
 
@@ -3352,6 +3484,7 @@ private theorem listSearchRaw_foldl_spec (ok : Word → Word → Bool) (ans : Wo
               omega
             simpa [List.find?_cons, hokf] using listSearchRaw_foldl_spec ok ans x a ws bs hlen'
 
+/-- Functional specification of `listSearchRaw`: taking `.tail` yields `ans x w` for the first `w ∈ ws` with `ok x w = true`, or `[]` if `ws.find? (ok x) = none`. -/
 theorem listSearchRaw_spec (ok : Word → Word → Bool) (ans : Word → Word → Word)
     (x : Word) (ws : List Word) :
     (listSearchRaw ok ans (encodeWordList ws) x).tail =
@@ -3363,6 +3496,7 @@ theorem listSearchRaw_spec (ok : Word → Word → Bool) (ans : Word → Word �
   rw [h]
   cases ws.find? (ok x) <;> rfl
 
+/-- `listSearchRaw ok ans` is in `PolyTimeFn2` whenever `ok` is in `PolyTimeBoolFn2` and `ans` is in `PolyTimeFn2`. -/
 theorem polyTimeFn_listSearch {ok : Word → Word → Bool} {ans : Word → Word → Word}
     (hok : PolyTimeBoolFn2 ok) (hans : PolyTimeFn2 ans) :
     PolyTimeFn2 (listSearchRaw ok ans) := by
@@ -3738,15 +3872,18 @@ def InFPPolyAE (S : SearchProblem) : Prop :=
     ∀ n : Nat, n₀ ≤ n → ∃ a : Word, a.length ≤ c * (n + 1) ^ k ∧
       ∀ x : Word, x.length = n → S.rel x (M a x)
 
+/-- Every uniform `FP` search problem lies in `InFPPoly` (with empty advice). -/
 theorem inFP_implies_inFPPoly {S : SearchProblem} (h : InFP S) : InFPPoly S := by
   rcases h with ⟨f, hf, hsol⟩
   refine ⟨fun _ x => f x, 0, 0, polyTimeFn_comp hf polyTimeFn_snd, fun n =>
     ⟨[], by simp, fun x _ => hsol x⟩⟩
 
+/-- `InFPPoly` implies `InFPPolyAE` (almost-everywhere advice starting at `n₀ = 0`). -/
 theorem inFPPoly_implies_inFPPolyAE {S : SearchProblem} (h : InFPPoly S) : InFPPolyAE S := by
   rcases h with ⟨M, c, k, hM, hall⟩
   exact ⟨M, c, k, 0, hM, fun n _ => hall n⟩
 
+/-- `InFPPolyAE` implies `InFPPolyIO` (infinitely-often advice). -/
 theorem inFPPolyAE_implies_inFPPolyIO {S : SearchProblem} (h : InFPPolyAE S) : InFPPolyIO S := by
   rcases h with ⟨M, c, k, n₀, hM, hae⟩
   exact ⟨M, c, k, hM, fun m => ⟨max m n₀, le_max_left _ _, hae _ (le_max_right _ _)⟩⟩
@@ -3786,6 +3923,7 @@ private theorem exists_finite_advice_list (S : SearchProblem) (M : Word → Word
           subst rfl_lm
           exact ⟨entry, List.mem_cons_self .., by simp only [entry, fstWord_pairWord, List.length_replicate]⟩
 
+/-- `InFPPoly` is closed downward under uniform polynomial-time reductions `PolyReduces`. -/
 theorem inFPPoly_closed_downward {R S : SearchProblem}
     (hRS : PolyReduces R S) (hS : InFPPoly S) : InFPPoly R := by
   rcases hRS with ⟨f, g, hf, hg, hred⟩
@@ -3893,6 +4031,7 @@ def candSolveEval (d : Nat) (x M : Word) : Word :=
     evalCodeBounded (sndWord M).length d (sndWord (fstWord M)) (pairWord x [])
   else []
 
+/-- Universal candidate solver evaluation `candSolveEval d` is in `PolyTimeFn2` for every fixed degree `d`. -/
 theorem polyTimeFn_candSolveEval (d : Nat) : PolyTimeFn2 (candSolveEval d) := by
   have hwf : PolyTimeFn (fun u => [isWellFormedImplCand (sndWord u)]) :=
     polyTimeFn_comp polyTimeFn_isWellFormedImplCand polyTimeFn_snd
@@ -3903,22 +4042,28 @@ theorem polyTimeFn_candSolveEval (d : Nat) : PolyTimeFn2 (candSolveEval d) := by
       (polyTimeFn_pair polyTimeFn_fst (polyTimeFn_const [])) (polyTimeFn_snd_of polyTimeFn_snd) d
   exact polyTimeFn_iteBool hwf hev (polyTimeFn_const [])
 
+/-- Predicate testing whether candidate `M` produces a valid `S`-witness on input `x` at degree `d`. -/
 def univOkSolver (S : VerifiableSearchProblem) (d : Nat) (x M : Word) : Bool :=
   S.verify x (candSolveEval d x M)
 
+/-- Universal advice-driven solver combiner: scans the candidate list `a` and outputs the first `S`-valid witness found by `candSolveEval d`. -/
 def univCombiner (S : VerifiableSearchProblem) (d : Nat) (a x : Word) : Word :=
   (listSearchRaw (univOkSolver S d) (candSolveEval d) a x).tail
 
+/-- Predicate testing whether instance `z` refutes candidate `M` on verifiable search problem `S` at degree `d`. -/
 def univOkRefuter (S : VerifiableSearchProblem) (d : Nat) (M z : Word) : Bool :=
   !(S.verify z (candSolveEval d z M))
 
+/-- Formats a refuting instance `z` as the refutation witness `pairWord z []`. -/
 def univAnsRefuter (_ z : Word) : Word := pairWord z []
 
+/-- Universal advice-driven refuter: for a well-formed candidate `M`, scans the instance list `a` for the first `z` on which `M` fails `S.verify`. -/
 def univRefuter (S : VerifiableSearchProblem) (d : Nat) (a M : Word) : Word :=
   if isWellFormedImplCand M then
     (listSearchRaw (univOkRefuter S d) univAnsRefuter a M).tail
   else []
 
+/-- `univCombiner S d` is in `PolyTimeFn2` for every verifiable search problem `S` and degree `d`. -/
 theorem polyTimeFn_univCombiner (S : VerifiableSearchProblem) (d : Nat) :
     PolyTimeFn2 (univCombiner S d) := by
   have hcand := polyTimeFn_candSolveEval d
@@ -3926,6 +4071,7 @@ theorem polyTimeFn_univCombiner (S : VerifiableSearchProblem) (d : Nat) :
     (polyTimeFn_comp2_bool S.verify_poly polyTimeFn_fst hcand).of_eq fun _ => rfl
   exact polyTimeFn_tailW_of (polyTimeFn_listSearch hok hcand)
 
+/-- `univRefuter S d` is in `PolyTimeFn2` for every verifiable search problem `S` and degree `d`. -/
 theorem polyTimeFn_univRefuter (S : VerifiableSearchProblem) (d : Nat) :
     PolyTimeFn2 (univRefuter S d) := by
   have hcand := polyTimeFn_candSolveEval d
@@ -4053,6 +4199,7 @@ theorem search_or_refute_in_fp_poly_io (S : VerifiableSearchProblem) (d : Nat) :
     · exact absurd hwin (hn₀ n hn)
     · exact href
 
+/-- Contrapositive of the `(FP/poly)_{io}` dichotomy: if verifiable `S ∉ (FP/poly)_{io}`, then every degree-`d` refutation `searchNegDeg d S` lies in `(FP/poly)_{ae}`. -/
 theorem not_inFPPolyIO_implies_all_deg_refute_inFPPolyAE
     {S : VerifiableSearchProblem} (hnot : ¬ InFPPolyIO S.toSearchProblem) :
     ∀ d : Nat, InFPPolyAE (searchNegDeg d S.toSearchProblem) := by
@@ -4063,9 +4210,11 @@ theorem not_inFPPolyIO_implies_all_deg_refute_inFPPolyAE
 
 /-! ### Part 4.4: `satSearchProblem` & `UniformSATRefuter` Embedding (`satRefute_embeds_gst_refuter`) -/
 
+/-- Iteratively takes `.tail` of `w` once per bit in `kW` (polynomial-time `WordExpr` implementation of `w.drop kW.length`). -/
 def dropBits (kW w : Word) : Word :=
   kW.foldl (fun a _ => a.tail) w
 
+/-- `dropBits kW w` agrees identically with `w.drop kW.length`. -/
 theorem dropBits_eq : ∀ (kW w : Word), dropBits kW w = w.drop kW.length
   | [], w => rfl
   | _ :: ks, w => by
@@ -4074,6 +4223,7 @@ theorem dropBits_eq : ∀ (kW w : Word), dropBits kW w = w.drop kW.length
       dsimp only [dropBits] at h
       rw [h, show w.tail = w.drop 1 by cases w <;> rfl, List.drop_drop, Nat.add_comm]
 
+/-- `dropBits` is in `PolyTimeFn2`. -/
 theorem polyTimeFn_dropBits : PolyTimeFn2 dropBits := by
   have hstep : PolyTimeFn (fun p => ((fstWord (sndWord p)).tail)) :=
     polyTimeFn_tailW_of (polyTimeFn_fst_of polyTimeFn_snd)
@@ -4085,6 +4235,7 @@ theorem polyTimeFn_dropBits : PolyTimeFn2 dropBits := by
       exact le_trans this hle⟩)
   exact hfold.of_eq fun u => rfl
 
+/-- Compact `Word` encoding of the finite tokenizer phase (`0..6`) for `SATCertificate.tokenize`. -/
 def phCode : Nat → Word
   | 0 => []
   | 1 => [false]
@@ -4094,18 +4245,22 @@ def phCode : Nat → Word
   | 5 => [true, false]
   | _ => [true, true]
 
+/-- `Word` encoding of a single RPN formula token (`0` = falsum, `1` = neg, `2` = and, `k + 3` = variable `k` as `1^(k+2)`). -/
 def tokCode : Nat → Word
   | 0 => []
   | 1 => [false]
   | 2 => [true]
   | k + 3 => true :: true :: List.replicate k true
 
+/-- Encodes a reversed RPN token stream as a `Word` via `encodeWordList`. -/
 def encodeRevTokens (ts : List Nat) : Word :=
   encodeWordList (ts.map tokCode)
 
+/-- Packs the five tokenizer state fields `(ph, nW, remW, curW, revW)` into a single `Word` using nested `pairWord`. -/
 def packTokSt (ph nW remW curW revW : Word) : Word :=
   pairWord ph (pairWord nW (pairWord remW (pairWord curW revW)))
 
+/-- Single-bit transition function of the word-encoded `SATCertificate` formula tokenizer. -/
 def tokStepCore (b : Bool) (st : Word) : Word :=
   let ph := fstWord st
   let r1 := sndWord st
@@ -4137,12 +4292,14 @@ def tokStepCore (b : Bool) (st : Word) : Word :=
   else
     packTokSt [true, true] [] [] [] []
 
+/-- Step-counted outer fold step wrapping `tokStepCore` so the fold maintains a bounded-memory invariant. -/
 def tokOuterStep (b : Bool) (acc _ : Word) : Word :=
   let stepRem := fstWord acc
   let st := sndWord acc
   if stepRem.isEmpty then acc
   else pairWord stepRem.tail (tokStepCore b st)
 
+/-- Word-level polynomial-time implementation of `SATCertificate.tokenize`. -/
 def tokenizeWState (x : Word) : Word :=
   sndWord (x.foldl (fun acc b => tokOuterStep b acc x) (pairWord x (packTokSt [] [] [] [] [])))
 
@@ -4201,6 +4358,7 @@ private theorem polyTimeFn_tokStepCore :
     cases h : ((fstWord p).headD false) <;>
       simp [h, List.head?_eq_some_iff]
 
+/-- Memory-bound invariant preserved at every step of `tokOuterStep` to prove `tokenizeWState ∈ PolyTimeFn`. -/
 def TokInv (x acc : Word) : Prop :=
   ∃ stepRem ph nW remW curW revW,
     acc = pairWord stepRem (packTokSt ph nW remW curW revW) ∧
@@ -4294,6 +4452,7 @@ private theorem tokOuterStep_inv (x : Word) (b : Bool) (acc : Word) (hinv : TokI
                 · simp only [hp5, Bool.false_eq_true, ↓reduceIte]
                   exact hnil_inv [true, true] [] (Nat.le_refl 2) (by rw [hnil]; clear * - htail_len hnW; omega)
 
+/-- `tokenizeWState` is in `PolyTimeFn`. -/
 theorem polyTimeFn_tokenizeWState : PolyTimeFn tokenizeWState := by
   have hacc := polyTimeFn_fst_of polyTimeFn_snd
   have hrem := polyTimeFn_fst_of hacc
@@ -4307,6 +4466,7 @@ theorem polyTimeFn_tokenizeWState : PolyTimeFn tokenizeWState := by
     tokOuterStep_inv
   exact (polyTimeFn_snd_of hfold).of_eq fun _ => rfl
 
+/-- Simulation relation linking `SATCertificate.TokState` to its `packTokSt`-encoded `Word` representation. -/
 def TokStateMatches (st : SATCertificate.TokState) (wSt : Word) : Prop :=
   ∃ ph n cur rev, st = (ph, (n, (cur, rev))) ∧
     wSt = packTokSt (phCode ph) (List.replicate n true)
@@ -4406,12 +4566,14 @@ private theorem tokOuterStep_foldl_matches (x : Word) :
       rw [List.foldl_cons, List.foldl_cons, hstep]
       exact tokOuterStep_foldl_matches x xs stepRem.tail (SATCertificate.tokStep st b) (tokStepCore b wSt) hlen' hm'
 
+/-- `tokenizeWState x` simulates `SATCertificate.tokenize x` faithfully under `TokStateMatches`. -/
 theorem tokenizeWState_matches (x : Word) :
     TokStateMatches (SATCertificate.tokenize x) (tokenizeWState x) :=
   tokOuterStep_foldl_matches x x x (0, (0, (0, []))) (packTokSt [] [] [] [] []) (le_refl _)
     ⟨0, 0, 0, [], rfl, by simp only [packTokSt, phCode, encodeRevTokens, encodeWordList, List.map_nil,
       List.replicate_zero, show ((0 : Nat) == 5) = false from rfl, Bool.false_eq_true, ↓reduceIte]⟩
 
+/-- Single-token evaluation step of the word-encoded RPN Boolean formula evaluator under assignment word `w`. -/
 def rpnStepCore (w : Word) (tok stk ok : Word) : Word :=
   if ok.isEmpty then pairWord [] []
   else if tok == [] then pairWord [true] (false :: stk)
@@ -4431,6 +4593,7 @@ def rpnStepCore (w : Word) (tok stk ok : Word) : Word :=
     let bit := (dropBits idx w).headD false
     pairWord [true] (bit :: stk)
 
+/-- Bounded-memory outer fold step advancing `rpnStepCore` across the encoded RPN token stream. -/
 def rpnOuterStep (_ : Bool) (acc u : Word) : Word :=
   let w := sndWord u
   let stepRem := fstWord acc
@@ -4444,10 +4607,12 @@ def rpnOuterStep (_ : Bool) (acc u : Word) : Word :=
     let res := rpnStepCore w (fstWord remRev) stk ok
     pairWord stepRem.tail (pairWord (fstWord res) (pairWord (sndWord res) (sndWord remRev)))
 
+/-- Evaluates an encoded RPN token stream `revW` under assignment `w`, returning the packed `(ok, stk, remRev)` state. -/
 def rpnFold (revW w : Word) : Word :=
   sndWord (revW.foldl (fun acc b => rpnOuterStep b acc (pairWord revW w))
     (pairWord revW (pairWord [true] (pairWord [] revW))))
 
+/-- Polynomial-time SAT witness verifier on `(x, w)`: checks that `x` tokenizes cleanly with variable count `w.length` and evaluates to `true` under `w`. -/
 def evalRpnW (x w : Word) : Bool :=
   let stW := tokenizeWState x
   let ph := fstWord stW
@@ -4540,6 +4705,7 @@ private theorem polyTimeFn_rpnStepCore :
             · simp [hstke, stkF, tokF]
             · simp [hstke, stkF, tokF]
           · simp [h4, stkF, tokF, wF]
+/-- Memory-bound invariant preserved by `rpnOuterStep` to prove `rpnFold ∈ PolyTimeFn2`. -/
 def RpnInv (u acc : Word) : Prop :=
   ∃ stepRem ok stk remRev,
     acc = pairWord stepRem (pairWord ok (pairWord stk remRev)) ∧
@@ -4597,6 +4763,7 @@ private theorem rpnOuterStep_inv (u : Word) (b : Bool) (acc : Word) (hinv : RpnI
             · simp only [ht2, Bool.false_eq_true, ↓reduceIte, fstWord_pairWord, sndWord_pairWord]
               exact mkPush ((dropBits (fstWord remRev).tail.tail (sndWord u)).headD false) stk (Nat.le_refl _)
 
+/-- `rpnFold` is in `PolyTimeFn2`. -/
 theorem polyTimeFn_rpnFold : PolyTimeFn2 rpnFold := by
   have hacc := polyTimeFn_fst_of polyTimeFn_snd
   have hrem := polyTimeFn_fst_of hacc
@@ -4618,6 +4785,7 @@ theorem polyTimeFn_rpnFold : PolyTimeFn2 rpnFold := by
   exact (polyTimeFn_comp (polyTimeFn_snd_of hfold) (polyTimeFn_pair polyTimeFn_fst polyTimeFn_snd)).of_eq fun _ => by
     simp only [rpnFold, fstWord_pairWord, sndWord_pairWord]
 
+/-- `evalRpnW` is in `PolyTimeBoolFn2`. -/
 theorem polyTimeFn_evalRpnW : PolyTimeBoolFn2 evalRpnW := by
   have hst := polyTimeFn_comp polyTimeFn_tokenizeWState polyTimeFn_fst
   have hph := polyTimeFn_fst_of hst
@@ -4654,6 +4822,7 @@ theorem polyTimeFn_evalRpnW : PolyTimeBoolFn2 evalRpnW := by
   · have hpf : (fstWord (tokenizeWState (fstWord u)) == [false]) = false := Bool.eq_false_iff.mpr hp
     simp only [hpf, Bool.false_eq_true, Bool.false_and, ↓reduceIte]
 
+/-- Bit `k` of `bitsToNat w` equals `(w.drop k).headD false`. -/
 theorem testBit_bitsToNat : ∀ (w : Word) (k : Nat),
     (bitsToNat w).testBit k = (w.drop k).headD false
   | [], _ => by simp [bitsToNat]
@@ -4824,6 +4993,7 @@ private theorem tokenize_encodeFormula_snd_eq {n : Nat} (f : FiniteSearch.Formul
   simp only [SATCertificate.tokStep] at h1 ⊢
   exact tokStep_eq1_preserve_n (SATCertificate.encodeBody f) 1 n 0 [] (by omega) (by omega) h1
 
+/-- Exact semantic characterization of `evalRpnW`: `evalRpnW x w = true` iff `x` decodes to an `n`-variable formula satisfied by the `n`-bit assignment `w`. -/
 theorem evalRpnW_iff (x w : Word) :
     evalRpnW x w = true ↔
       ∃ (n : Nat) (f : FiniteSearch.Formula n),
@@ -4969,6 +5139,7 @@ def satWitnessTotalSearch : TotalSearchProblem where
       simp only [tagRight, List.length_cons, Nat.pow_one]; omega
     · simp only [tagLeft, List.length_cons, List.length_nil, Nat.pow_one]; omega⟩
 
+/-- If the total SAT-or-UNSAT witness search problem lies in `FP`, then `SATCertificate.satWord` is decidable in `PolyTimeFn`. -/
 theorem satWitnessTotalSearch_inFP_implies_satWord_inFP
     (h : InFP satWitnessTotalSearch.toSearchProblem) :
     ∃ L : Word → Bool, PolyTimeFn (fun x => [L x]) ∧ ∀ x, L x = SATCertificate.satWord x := by
@@ -5084,6 +5255,7 @@ theorem satRefute_embeds_gst_refuter (w : Nat) :
 
 section TFNPBridge
 
+/-- Little-endian `bitsToNat w` is strictly less than `2 ^ w.length`. -/
 theorem bitsToNat_lt_two_pow : ∀ w : Word, bitsToNat w < 2 ^ w.length
   | [] => by simp [bitsToNat]
   | b :: bs => by
@@ -5091,6 +5263,7 @@ theorem bitsToNat_lt_two_pow : ∀ w : Word, bitsToNat w < 2 ^ w.length
       simp only [bitsToNat, List.length_cons, Nat.pow_succ]
       cases b <;> simp <;> omega
 
+/-- Any `n ≤ 2 ^ K` has binary encoding length `(natToBits n).length ≤ K + 1`. -/
 theorem natToBits_length_le_of_le_pow :
     ∀ (K n : Nat), n ≤ 2 ^ K → (natToBits n).length ≤ K + 1
   | 0, n, hn => by
@@ -5103,6 +5276,7 @@ theorem natToBits_length_le_of_le_pow :
       rw [natToBits, List.length_cons]
       omega
 
+/-- Appending a most-significant bit `b` adds `2 ^ w.length * (if b then 1 else 0)` to `bitsToNat w`. -/
 theorem bitsToNat_append_bit (w : Word) (b : Bool) :
     bitsToNat (w ++ [b]) = bitsToNat w + 2 ^ w.length * (if b then 1 else 0) := by
   induction w with
@@ -5111,10 +5285,12 @@ theorem bitsToNat_append_bit (w : Word) (b : Bool) :
       simp only [List.cons_append, bitsToNat, List.length_cons, ih, Nat.pow_succ]
       cases a <;> cases b <;> simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero] <;> omega
 
+/-- Low-bit / high-tail decomposition `bitsToNat w = headBit + 2 * bitsToNat w.tail`. -/
 theorem bitsToNat_tail_eq (w : Word) :
     bitsToNat w = (if w.headD false then 1 else 0) + 2 * bitsToNat w.tail := by
   cases w <;> rfl
 
+/-- Splitting `w` at bit index `k` satisfies `bitsToNat (w.take k) + 2^k * bitsToNat (w.drop k) = bitsToNat w`. -/
 theorem bitsToNat_eq_mod_add_div (w : Word) :
     ∀ k : Nat, bitsToNat (w.take k) + 2 ^ k * bitsToNat (w.drop k) = bitsToNat w
   | 0 => by simp only [List.take_zero, List.drop_zero, bitsToNat, Nat.pow_zero, Nat.one_mul, Nat.zero_add]
@@ -5128,6 +5304,7 @@ theorem bitsToNat_eq_mod_add_div (w : Word) :
             rw [Nat.mul_assoc, Nat.mul_left_comm (2 ^ k)]
           omega
 
+/-- Recurrence for `bitsToNat (w.take (k + 1))` adding bit `k` at weight `2^k`. -/
 theorem bitsToNat_take_succ :
     ∀ (w : Word) (k : Nat),
       bitsToNat (w.take (k + 1)) =
@@ -5142,6 +5319,7 @@ theorem bitsToNat_take_succ :
         rw [Nat.mul_assoc, Nat.mul_left_comm (2 ^ k)]
       omega
 
+/-- `natToBits n = [true]` iff `n = 1`. -/
 theorem natToBits_eq_singleton_true_iff (n : Nat) : natToBits n = [true] ↔ n = 1 := by
   constructor
   · intro h
@@ -5150,12 +5328,14 @@ theorem natToBits_eq_singleton_true_iff (n : Nat) : natToBits n = [true] ↔ n =
     simpa only [bitsToNat, Nat.mul_zero, Nat.add_zero, ↓reduceIte] using this
   · intro h; subst h; rw [natToBits]; simp only [Nat.zero_add, decide_true]; rw [show 1 / 2 = 0 from rfl, natToBits]
 
+/-- `PolyTimeFn` closure under extracting the defaulted head Boolean `[(f x).headD false]`. -/
 theorem polyTimeFn_headBool_of {f : Word → Word} (hf : PolyTimeFn f) :
     PolyTimeFn (fun x => [(f x).headD false]) :=
   (polyTimeFn_iteBool (polyTimeFn_isNil_of hf) (polyTimeFn_const [false])
     (polyTimeFn_headBit_of hf)).of_eq fun x => by
     cases f x <;> rfl
 
+/-- Any 3-ary Boolean combination `g (p1 x) (p2 x) (p3 x)` of `PolyTimeFn` predicates stays in `PolyTimeFn`. -/
 theorem polyTimeFn_bool3 {p1 p2 p3 : Word → Bool}
     (h1 : PolyTimeFn (fun x => [p1 x]))
     (h2 : PolyTimeFn (fun x => [p2 x]))
@@ -5185,6 +5365,7 @@ private def revStep (b : Bool) (acc _ : Word) : Word :=
   let rev := sndWord acc
   if rem.isEmpty then acc else pairWord rem.tail (b :: rev)
 
+/-- Word reversal `List.reverse` is in `PolyTimeFn`. -/
 theorem polyTimeFn_reverse : PolyTimeFn (fun w => w.reverse) := by
   have hstep : PolyTimeFn (fun p =>
       revStep ((fstWord p).headD false) (fstWord (sndWord p)) (sndWord (sndWord p))) := by
@@ -5236,6 +5417,7 @@ theorem polyTimeFn_reverse : PolyTimeFn (fun w => w.reverse) := by
   exact (polyTimeFn_snd_of hloop).of_eq fun u => by
     rw [hspec u u u [] rfl, sndWord_pairWord, List.append_nil]
 
+/-- `PolyTimeFn` closure under `List.reverse`. -/
 theorem polyTimeFn_reverse_of {f : Word → Word} (hf : PolyTimeFn f) :
     PolyTimeFn (fun x => (f x).reverse) :=
   polyTimeFn_comp polyTimeFn_reverse hf
@@ -5245,6 +5427,7 @@ private def maskFalseStep (_ : Bool) (acc _ : Word) : Word :=
   let out := sndWord acc
   if rem.isEmpty then acc else pairWord rem.tail (false :: out)
 
+/-- Replacing every bit of `w` with `false` (preserving length) is in `PolyTimeFn`. -/
 theorem polyTimeFn_maskFalse : PolyTimeFn (fun w => List.replicate w.length false) := by
   have hstep : PolyTimeFn (fun p =>
       maskFalseStep ((fstWord p).headD false) (fstWord (sndWord p)) (sndWord (sndWord p))) := by
@@ -5293,10 +5476,12 @@ theorem polyTimeFn_maskFalse : PolyTimeFn (fun w => List.replicate w.length fals
   exact (polyTimeFn_snd_of hloop).of_eq fun u => by
     rw [hspec u u u [] rfl, sndWord_pairWord, List.append_nil]
 
+/-- `PolyTimeFn` closure under producing `List.replicate (f x).length false`. -/
 theorem polyTimeFn_maskFalse_of {f : Word → Word} (hf : PolyTimeFn f) :
     PolyTimeFn (fun x => List.replicate (f x).length false) :=
   polyTimeFn_comp polyTimeFn_maskFalse hf
 
+/-- Comparing word lengths `decide (|fstWord u| ≤ |sndWord u|)` is in `PolyTimeFn`. -/
 theorem polyTimeFn_lenLe :
     PolyTimeFn (fun u => [decide ((fstWord u).length ≤ (sndWord u).length)]) := by
   have hstep : PolyTimeFn (fun p => (fstWord (sndWord p)).tail) :=
@@ -5349,6 +5534,7 @@ private def addBitStep (_ : Bool) (acc _ : Word) : Word :=
     let nextC := if (bx && by_) || (bc && (bx || by_)) then [true] else []
     packAddSt xr.tail yr.tail nextC (sumBit :: rev)
 
+/-- Ripple-carry little-endian binary addition on `Word`. -/
 def addW (x y : Word) : Word :=
   let xs := x ++ List.replicate y.length false ++ [false]
   let st := xs.foldl (fun a b => addBitStep b a (pairWord x y)) (packAddSt x y [] [])
@@ -5367,6 +5553,7 @@ private theorem addBitStep_foldl_congr :
       rw [hs]
       exact addBitStep_foldl_congr t1 t2 a b _ (by simpa using h)
 
+/-- Binary addition `addW` is in `PolyTimeFn` on paired words. -/
 theorem polyTimeFn_addW : PolyTimeFn (fun u => addW (fstWord u) (sndWord u)) := by
   have hxs : PolyTimeFn (fun u => fstWord u ++ List.replicate (sndWord u).length false ++ [false]) :=
     polyTimeFn_append (polyTimeFn_append polyTimeFn_fst (polyTimeFn_maskFalse_of polyTimeFn_snd))
@@ -5528,6 +5715,7 @@ private theorem addBitStep_foldl_spec (x y u : Word) :
             congr 2; rw [hx_eq, hy_eq]; dsimp only [bx, by_, bc, sumBit, nextC] at hbit_arith ⊢; omega
           exact hcomb.trans hval
 
+/-- Semantic correctness of `addW`: `bitsToNat (addW x y) = bitsToNat x + bitsToNat y`. -/
 theorem bitsToNat_addW (x y : Word) : bitsToNat (addW x y) = bitsToNat x + bitsToNat y := by
   obtain ⟨xr, yr, c, rev, hfold, _, _, _, _, hdone, hval⟩ :=
     addBitStep_foldl_spec x y (pairWord x y) (x.length + y.length + 1)
@@ -5542,6 +5730,7 @@ theorem bitsToNat_addW (x y : Word) : bitsToNat (addW x y) = bitsToNat x + bitsT
   simp only [bitsToNat, List.headD_nil, Bool.false_eq_true, ↓reduceIte, Nat.add_zero, Nat.mul_zero] at hval
   exact hval
 
+/-- Length bound `(addW x y).length ≤ x.length + y.length + 1`. -/
 theorem addW_length_le (x y : Word) : (addW x y).length ≤ x.length + y.length + 1 := by
   obtain ⟨xr, yr, c, rev, hfold, _, _, _, hrev, _, _⟩ :=
     addBitStep_foldl_spec x y (pairWord x y) (x.length + y.length + 1)
@@ -5565,11 +5754,13 @@ private def ltBitStep (_ : Bool) (acc _ : Word) : Word :=
     let cmp' := if bx == by_ then cmp else if by_ then [true] else [false]
     pairWord (pairWord xr.tail yr.tail) cmp'
 
+/-- Little-endian strict less-than comparison on `Word`. -/
 def ltW (x y : Word) : Bool :=
   let xs := x ++ List.replicate y.length false
   let st := xs.foldl (fun a b => ltBitStep b a (pairWord x y)) (pairWord (pairWord x y) [])
   sndWord st == [true]
 
+/-- Binary comparison `ltW` is in `PolyTimeFn` on paired words. -/
 theorem polyTimeFn_ltW : PolyTimeFn (fun u => [ltW (fstWord u) (sndWord u)]) := by
   have hxs := polyTimeFn_append polyTimeFn_fst (polyTimeFn_maskFalse_of polyTimeFn_snd)
   have hinit := polyTimeFn_pair (polyTimeFn_pair polyTimeFn_fst polyTimeFn_snd) (polyTimeFn_const [])
@@ -5733,6 +5924,7 @@ private theorem ltBitStep_foldl_spec (x y u : Word) :
         · simpa only [hx_succ, hy_succ] using hstep.2.1
         · simpa only [hx_succ, hy_succ] using hstep.2.2
 
+/-- Semantic correctness of `ltW`: `ltW x y = true ↔ bitsToNat x < bitsToNat y`. -/
 theorem ltW_iff (x y : Word) : ltW x y = true ↔ bitsToNat x < bitsToNat y := by
   have hcongr : ∀ (xs : Word) (a : Word),
       xs.foldl (fun acc bit => ltBitStep bit acc a) =
@@ -5763,9 +5955,11 @@ private def mulBitStep (b : Bool) (acc _ : Word) : Word :=
     let nextSum := if b then addW sum shiftedY else sum
     pairWord (pairWord remX.tail (false :: shiftedY)) nextSum
 
+/-- Shift-and-add little-endian binary multiplication on `Word`. -/
 def mulW (x y : Word) : Word :=
   sndWord (x.foldl (fun a b => mulBitStep b a (pairWord x y)) (pairWord (pairWord x y) []))
 
+/-- Binary multiplication `mulW` is in `PolyTimeFn` on paired words. -/
 theorem polyTimeFn_mulW : PolyTimeFn (fun u => mulW (fstWord u) (sndWord u)) := by
   have hinit := polyTimeFn_pair (polyTimeFn_pair polyTimeFn_fst polyTimeFn_snd) (polyTimeFn_const [])
   have hstep : PolyTimeFn (fun p =>
@@ -5847,6 +6041,7 @@ theorem polyTimeFn_mulW : PolyTimeFn (fun u => mulW (fstWord u) (sndWord u)) := 
     simp only [mulW]
     rw [hcongr (fstWord u) u (pairWord (fstWord u) (sndWord u)) (pairWord (pairWord (fstWord u) (sndWord u)) [])]
 
+/-- Semantic correctness of `mulW`: `bitsToNat (mulW x y) = bitsToNat x * bitsToNat y`. -/
 theorem bitsToNat_mulW (x y : Word) : bitsToNat (mulW x y) = bitsToNat x * bitsToNat y := by
   have hspec : ∀ (xs remX shiftedY sum : Word), remX.length = xs.length →
       bitsToNat (sndWord (xs.foldl (fun a b => mulBitStep b a (pairWord x y))
@@ -5885,9 +6080,11 @@ theorem bitsToNat_mulW (x y : Word) : bitsToNat (mulW x y) = bitsToNat x * bitsT
               omega
   simpa only [mulW, fstWord_pairWord, sndWord_pairWord, bitsToNat, Nat.zero_add] using hspec x x y [] rfl
 
+/-- Word-level implementation of Szudzik pairing `Nat.pair` using `ltW`, `addW`, and `mulW`. -/
 def pairNatW (x y : Word) : Word :=
   if ltW x y then addW (mulW y y) x else addW (addW (mulW x x) x) y
 
+/-- Binary Szudzik pairing `pairNatW` is in `PolyTimeFn` on paired words. -/
 theorem polyTimeFn_pairNatW : PolyTimeFn (fun u => pairNatW (fstWord u) (sndWord u)) := by
   have hlt : PolyTimeFn (fun u => [ltW (fstWord u) (sndWord u)]) := polyTimeFn_ltW
   have hyy := polyTimeFn_comp polyTimeFn_mulW (polyTimeFn_pair polyTimeFn_snd polyTimeFn_snd)
@@ -5904,6 +6101,7 @@ theorem polyTimeFn_pairNatW : PolyTimeFn (fun u => pairNatW (fstWord u) (sndWord
   exact (polyTimeFn_iteBool hlt hlt_br hge_br).of_eq fun u => by
     simp only [pairNatW, fstWord_pairWord, sndWord_pairWord]
 
+/-- Semantic correctness of `pairNatW`: `bitsToNat (pairNatW x y) = Nat.pair (bitsToNat x) (bitsToNat y)`. -/
 theorem bitsToNat_pairNatW (x y : Word) :
     bitsToNat (pairNatW x y) = Nat.pair (bitsToNat x) (bitsToNat y) := by
   simp only [pairNatW, Nat.pair]
@@ -5914,13 +6112,16 @@ theorem bitsToNat_pairNatW (x y : Word) :
     rw [Bool.eq_false_iff.mpr h]
     simp only [hn, Bool.false_eq_true, ↓reduceIte, bitsToNat_addW, bitsToNat_mulW]
 
+/-- Relocates branch-target addresses in a `TFNPUniversalQ4.Instr` by adding offset `d`. -/
 def shiftInstr (d : Nat) : TFNPUniversalQ4.Instr → TFNPUniversalQ4.Instr
   | (5, a, b, c) => (5, a, b + d, c)
   | ins => ins
 
+/-- Relocates all branch targets in a `TFNPUniversalQ4.Prog` by offset `d`. -/
 def shiftProg (d : Nat) (p : TFNPUniversalQ4.Prog) : TFNPUniversalQ4.Prog :=
   p.map (shiftInstr d)
 
+/-- Prepends an `unpair` instruction to `shiftProg 1 p` so a 2-input RAM program can receive `(x, y)` packed via `Nat.pair x y` in register `0`. -/
 def wrapPairProg (p : TFNPUniversalQ4.Prog) : TFNPUniversalQ4.Prog :=
   TFNPUniversalQ4.mkUnpair 0 1 0 :: shiftProg 1 p
 
@@ -5964,6 +6165,7 @@ private theorem stepRAMOpt_wrapPair_tail (p : TFNPUniversalQ4.Prog) (pc : Nat)
       | 7 => exact ⟨_, rfl, memReadNat_cons_congr hm a 0⟩
       | op + 8 => simp only [shiftInstr, Option.map_some]
 
+/-- Evaluating `wrapPairProg p` on `(Nat.pair x y, 0)` for `fuel + 1` steps under the zero oracle equals evaluating `p` on `(x, y)` for `fuel` steps. -/
 theorem evalRAM2Nat_wrapPair (p : TFNPUniversalQ4.Prog) (x y fuel : Nat) :
     TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) (wrapPairProg p) (Nat.pair x y) 0 (fuel + 1) =
       TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) p x y fuel := by
@@ -6147,6 +6349,7 @@ private theorem stepRAMOpt_zero_mem_bound {p : TFNPUniversalQ4.Prog} {M B : Nat}
           exact hstep_cons (by omega)
       | op + 8 => simp at hst
 
+/-- Exponential value bound on the output of `evalRAM2Nat` under the zero oracle: `out ≤ (max x (max y M) + 1) * 2 ^ fuel`. -/
 theorem evalRAM2Nat_zero_bound (p : TFNPUniversalQ4.Prog) (M x y fuel : Nat)
     (hp : ∀ ins ∈ p, ins.2.2.1 ≤ M) {out : Nat}
     (hev : TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) p x y fuel = some out) :
@@ -6188,6 +6391,7 @@ theorem evalRAM2Nat_zero_bound (p : TFNPUniversalQ4.Prog) (M x y fuel : Nat)
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hkv
   rcases hkv with rfl | rfl <;> omega
 
+/-- Simulating a zero-oracle `TFNPUniversalQ4` RAM program via `WordExpr.simZeroRAM` is in `PolyTimeFn`. -/
 theorem polyTimeFn_simZeroRAM {fp fa fb : Word → Word}
     (hp : PolyTimeFn fp) (ha : PolyTimeFn fa) (hb : PolyTimeFn fb) :
     PolyTimeFn (fun x =>
@@ -6410,6 +6614,7 @@ private theorem foundation_natCast_eq (n : Nat) :
   | zero => exact @Nat.cast_zero Nat am
   | succ k ih => rw [@Nat.cast_succ Nat am k, ih]
 
+/-- Under the zero oracle, `vProgPPP` accepts witness `1` on input `n` within `25 * (n + 1)` steps. -/
 theorem zeroPPPSearchProblem_eval_one (n : Nat) :
     TFNPUniversalQ4.evalRAM2Nat (fun _ _ => 0) TFNPUniversalQ4.vProgPPP n 1 (25 * (n + 1)) = some 1 := by
   have h1eq : (1 : Nat) = ⟪(0 : Nat), (1 : Nat)⟫ := by
@@ -6443,15 +6648,18 @@ theorem zeroPPPSearchProblem_eval_one (n : Nat) :
   rw [hcorr] at hevV'
   exact Encodable.encode_injective hevV'
 
+/-- The single-bit word `[true]` (encoding `1`) is a valid witness for `zeroPPPSearchProblem` on every input `x`. -/
 theorem zeroPPPSearchProblem_rel_one (x : Word) :
     zeroPPPSearchProblem.rel x [true] := by
   refine ⟨by simp only [List.length_singleton, Nat.pow_one]; omega, ?_⟩
   have hb1 : bitsToNat [true] = 1 := by simp [bitsToNat]
   simpa only [Nat.pow_one, hb1] using zeroPPPSearchProblem_eval_one x.length
 
+/-- `zeroPPPSearchProblem` is total, witnessed uniformly by `[true]`. -/
 theorem zeroPPPSearchProblem_total : ∀ x : Word, ∃ y : Word, zeroPPPSearchProblem.rel x y :=
   fun x => ⟨[true], zeroPPPSearchProblem_rel_one x⟩
 
+/-- `zeroPPPSearchProblem` lies in `FP`, solved by the constant function `fun _ => [true]`. -/
 theorem zeroPPPSearchProblem_inFP : InFP zeroPPPSearchProblem.toSearchProblem :=
   ⟨fun _ => [true], polyTimeFn_const [true], zeroPPPSearchProblem_rel_one⟩
 
@@ -6550,6 +6758,7 @@ noncomputable def switchedPPPSearchProblem : TotalSearchProblem where
     rw [hcorr] at hev25
     exact Encodable.encode_injective hev25
 
+/-- Under `[Entailment.Consistent Peano]`, the switched oracle vanishes in `Nat`, so `switchedNatPPPSearchProblem` agrees pointwise with `zeroPPPSearchProblem`. -/
 theorem switchedNatPPPSearchProblem_eq_zero_of_consistent [Entailment.Consistent Peano] :
     ∀ x y : Word, switchedNatPPPSearchProblem.rel x y ↔ zeroPPPSearchProblem.rel x y := by
   intro x y
@@ -6559,6 +6768,7 @@ theorem switchedNatPPPSearchProblem_eq_zero_of_consistent [Entailment.Consistent
   simp only [switchedNatPPPSearchProblem, zeroPPPSearchProblem, tfnpZeroUnarySearchProblem,
     ho, Nat.pow_one]
 
+/-- Under `[Entailment.Consistent Peano]`, `switchedPPPSearchProblem` agrees pointwise with `zeroPPPSearchProblem`. -/
 theorem switchedPPPSearchProblem_eq_zero_of_consistent [Entailment.Consistent Peano] :
     ∀ x y : Word, switchedPPPSearchProblem.rel x y ↔ zeroPPPSearchProblem.rel x y := by
   intro x y
@@ -6569,7 +6779,7 @@ theorem switchedPPPSearchProblem_eq_zero_of_consistent [Entailment.Consistent Pe
   simp only [switchedPPPSearchProblem, zeroPPPSearchProblem, tfnpZeroUnarySearchProblem,
     ho, Nat.pow_one]
 
-/-- Complete `I12b` `TFNPUniversalQ4` Heyting Bridge (`switched_tfnp_heyting_bridge`):
+/-- Complete `TFNPUniversalQ4` Heyting Bridge (`switched_tfnp_heyting_bridge`):
 combines (1) `TFNPUniversalQ4.tfnp_headline_separation` (showing `uTFNPCode vCodePPP` satisfies
 `TFNP_Q4`, fails `TFNP_Q1..Q3`, and realizes strict double-negation `Heyting ⊢ ∼∼φ`, `Heyting ⊬ φ`,
 `Heyting ⊬ ∼∼φ 🡒 φ`), (2) standard-model collapse of `switchedPPPSearchProblem` and
@@ -6615,7 +6825,7 @@ end TFNPBridge
 
 end I12b
 
-/-! ## Section 5: Intuitionistic Logic `LJPropositional` Bridge & Unconditional Failure of Classical `LEM` / Peirce (`I12c`) -/
+/-! ## Section 5: Intuitionistic Logic `LJPropositional` Bridge & Unconditional Failure of Classical `LEM` / Peirce -/
 
 section I12c
 
@@ -6645,42 +6855,58 @@ into the Heyting algebra `SearchIdeal` (`⊥ ↦ FP`, `∧ ↦ searchMeet`, `∨
 def evalIPCOnSearch (φ : FFL.Propositional.Formula Nat) (ρ : Nat → SearchProblem) : SearchIdeal :=
   evalIPCOnIdeal φ (fun i => SearchIdeal.principal (ρ i))
 
+/-- Evaluating an atomic formula `.atom i` in `SearchIdeal` returns `v i`. -/
 @[simp] theorem evalIPCOnIdeal_atom (i : Nat) (v : Nat → SearchIdeal) :
     evalIPCOnIdeal (.atom i) v = v i := rfl
+/-- Evaluating `⊥` in `SearchIdeal` returns `⊥`. -/
 @[simp] theorem evalIPCOnIdeal_falsum (v : Nat → SearchIdeal) :
     evalIPCOnIdeal ⊥ v = ⊥ := rfl
+/-- Evaluating `⊤` in `SearchIdeal` returns `⊤`. -/
 @[simp] theorem evalIPCOnIdeal_verum (v : Nat → SearchIdeal) :
     evalIPCOnIdeal ⊤ v = ⊤ := FFL.Propositional.Formula.hVal_verum v
+/-- Evaluating `φ ⋏ ψ` in `SearchIdeal` returns the ideal meet `⊓`. -/
 @[simp] theorem evalIPCOnIdeal_and (φ ψ : FFL.Propositional.Formula Nat) (v : Nat → SearchIdeal) :
     evalIPCOnIdeal (φ ⋏ ψ) v = evalIPCOnIdeal φ v ⊓ evalIPCOnIdeal ψ v := rfl
+/-- Evaluating `φ ⋎ ψ` in `SearchIdeal` returns the ideal join `⊔`. -/
 @[simp] theorem evalIPCOnIdeal_or (φ ψ : FFL.Propositional.Formula Nat) (v : Nat → SearchIdeal) :
     evalIPCOnIdeal (φ ⋎ ψ) v = evalIPCOnIdeal φ v ⊔ evalIPCOnIdeal ψ v := rfl
+/-- Evaluating `φ 🡒 ψ` in `SearchIdeal` returns the Heyting implication `⇨`. -/
 @[simp] theorem evalIPCOnIdeal_imp (φ ψ : FFL.Propositional.Formula Nat) (v : Nat → SearchIdeal) :
     evalIPCOnIdeal (φ 🡒 ψ) v = evalIPCOnIdeal φ v ⇨ evalIPCOnIdeal ψ v := rfl
+/-- Evaluating `∼φ` in `SearchIdeal` returns the Heyting pseudocomplement `(·)ᶜ`. -/
 @[simp] theorem evalIPCOnIdeal_neg (φ : FFL.Propositional.Formula Nat) (v : Nat → SearchIdeal) :
     evalIPCOnIdeal (∼φ) v = (evalIPCOnIdeal φ v)ᶜ := FFL.Propositional.Formula.hVal_neg v φ
 
+/-- Evaluating `.atom i` under `ρ : Nat → SearchProblem` yields `SearchIdeal.principal (ρ i)`. -/
 @[simp] theorem evalIPCOnSearch_atom (i : Nat) (ρ : Nat → SearchProblem) :
     evalIPCOnSearch (.atom i) ρ = SearchIdeal.principal (ρ i) := rfl
+/-- Evaluating `⊥` under `evalIPCOnSearch` yields `⊥`. -/
 @[simp] theorem evalIPCOnSearch_falsum (ρ : Nat → SearchProblem) :
     evalIPCOnSearch ⊥ ρ = ⊥ := rfl
+/-- Evaluating `⊤` under `evalIPCOnSearch` yields `⊤`. -/
 @[simp] theorem evalIPCOnSearch_verum (ρ : Nat → SearchProblem) :
     evalIPCOnSearch ⊤ ρ = ⊤ := evalIPCOnIdeal_verum _
+/-- Evaluating `φ ⋏ ψ` under `evalIPCOnSearch` yields the ideal meet `⊓`. -/
 @[simp] theorem evalIPCOnSearch_and (φ ψ : FFL.Propositional.Formula Nat) (ρ : Nat → SearchProblem) :
     evalIPCOnSearch (φ ⋏ ψ) ρ = evalIPCOnSearch φ ρ ⊓ evalIPCOnSearch ψ ρ := rfl
+/-- Evaluating `φ ⋎ ψ` under `evalIPCOnSearch` yields the ideal join `⊔`. -/
 @[simp] theorem evalIPCOnSearch_or (φ ψ : FFL.Propositional.Formula Nat) (ρ : Nat → SearchProblem) :
     evalIPCOnSearch (φ ⋎ ψ) ρ = evalIPCOnSearch φ ρ ⊔ evalIPCOnSearch ψ ρ := rfl
+/-- Evaluating `φ 🡒 ψ` under `evalIPCOnSearch` yields the Heyting implication `⇨`. -/
 @[simp] theorem evalIPCOnSearch_imp (φ ψ : FFL.Propositional.Formula Nat) (ρ : Nat → SearchProblem) :
     evalIPCOnSearch (φ 🡒 ψ) ρ = evalIPCOnSearch φ ρ ⇨ evalIPCOnSearch ψ ρ := rfl
+/-- Evaluating `∼φ` under `evalIPCOnSearch` yields the Heyting pseudocomplement `(·)ᶜ`. -/
 @[simp] theorem evalIPCOnSearch_neg (φ : FFL.Propositional.Formula Nat) (ρ : Nat → SearchProblem) :
     evalIPCOnSearch (∼φ) ρ = (evalIPCOnSearch φ ρ)ᶜ := evalIPCOnIdeal_neg _ _
 
+/-- `topSearch` does not reduce to `botSearch` (non-degeneracy of the search-problem lattice). -/
 theorem not_polyReduces_topSearch_botSearch : ¬ PolyReduces topSearch botSearch := by
   intro h
   have hfp := (inFP_iff_reduces_bot topSearch).mpr h
   obtain ⟨f, _, hf⟩ := hfp
   exact hf []
 
+/-- For every assignment `ρ`, `searchHeytingModel ρ` validates all axioms of intuitionistic propositional logic `Hilbert.Int`. -/
 theorem searchHeytingModel_models_int (ρ : Nat → SearchProblem) :
     (searchHeytingModel ρ) ⊧* (FFL.Propositional.Hilbert.Int : FFL.Propositional.Hilbert Nat) := by
   constructor
@@ -6689,9 +6915,9 @@ theorem searchHeytingModel_models_int (ρ : Nat → SearchProblem) :
   change (FFL.Propositional.Formula.hVal (searchHeytingModel ρ).valAtom (⊥ 🡒 ψ) : SearchIdeal) = ⊤
   simp [FFL.Propositional.Formula.hVal]
 
-/-- **`ipc_sound_on_search_ideal` (`I12c`):**
+/-- **`ipc_sound_on_search_ideal`:**
 Every intuitionistically provable propositional tautology (`Hilbert.Int ⊢ φ`) evaluates to `⊤`
-on EVERY valuation `v : Nat → SearchIdeal`. -/
+on every valuation `v : Nat → SearchIdeal`. -/
 theorem ipc_sound_on_search_ideal
     (φ : FFL.Propositional.Formula Nat)
     (hφ : (FFL.Propositional.Hilbert.Int : FFL.Propositional.Hilbert Nat) ⊢ φ)
@@ -6706,9 +6932,9 @@ theorem ipc_sound_on_search_ideal
   exact FFL.Propositional.Heyting.Model.mod_models_iff.mp
     (FFL.Propositional.Heyting.Model.sound hφ) M hM
 
-/-- **`ipc_sound_on_search_lattice` (`I12c`):**
+/-- **`ipc_sound_on_search_lattice`:**
 Every intuitionistically provable propositional tautology (`Hilbert.Int ⊢ φ`) evaluates to `⊤`
-under EVERY `SearchProblem` assignment `ρ : Nat → SearchProblem`, translating black-box into
+under every `SearchProblem` assignment `ρ : Nat → SearchProblem`, translating black-box into
 polynomial-time search-problem reducibility and refutation laws. -/
 theorem ipc_sound_on_search_lattice
     (φ : FFL.Propositional.Formula Nat)
@@ -6716,10 +6942,12 @@ theorem ipc_sound_on_search_lattice
     (ρ : Nat → SearchProblem) : evalIPCOnSearch φ ρ = ⊤ :=
   ipc_sound_on_search_ideal φ hφ (fun i => SearchIdeal.principal (ρ i))
 
+/-- `evalIPCOnSearch (φ 🡒 ψ) ρ = ⊤` iff `evalIPCOnSearch φ ρ ≤ evalIPCOnSearch ψ ρ` in `SearchIdeal`. -/
 theorem evalIPCOnSearch_imply_iff (φ ψ : FFL.Propositional.Formula Nat) (ρ : Nat → SearchProblem) :
     evalIPCOnSearch (φ 🡒 ψ) ρ = ⊤ ↔ evalIPCOnSearch φ ρ ≤ evalIPCOnSearch ψ ρ := by
   simp only [evalIPCOnSearch_imp, himp_eq_top_iff]
 
+/-- Validity of `.atom 0 🡒 .atom 1` under `(S, T)` is equivalent to `PolyReduces S T`. -/
 theorem evalIPCOnSearch_atom_imply_iff (S T : SearchProblem) :
     evalIPCOnSearch (.atom 0 🡒 .atom 1) (fun i => if i = 0 then S else T) = ⊤ ↔ PolyReduces S T := by
   rw [evalIPCOnSearch_imply_iff]
@@ -6763,15 +6991,18 @@ def embedIPCInSentence {L : FFL.FirstOrder.Language} (v : Nat → FFL.FirstOrder
   | φ ⋎ ψ => embedIPCInSentence v φ ⋎ embedIPCInSentence v ψ
   | φ 🡒 ψ => embedIPCInSentence v φ 🡒 embedIPCInSentence v ψ
 
+/-- Coercion of `embedIPCInSentence v (.atom i)` to `Propositionᵢ` equals `v i`. -/
 @[simp] theorem coe_embedIPC_atom {L : FFL.FirstOrder.Language}
     (v : Nat → FFL.FirstOrder.Sentenceᵢ L) (i : Nat) :
     ((embedIPCInSentence v (.atom i) : FFL.FirstOrder.Sentenceᵢ L) : FFL.FirstOrder.Propositionᵢ L) =
       (v i : FFL.FirstOrder.Propositionᵢ L) := rfl
 
+/-- Coercion of `embedIPCInSentence v ⊥` to `Propositionᵢ` equals `⊥`. -/
 @[simp] theorem coe_embedIPC_bot {L : FFL.FirstOrder.Language}
     (v : Nat → FFL.FirstOrder.Sentenceᵢ L) :
     ((embedIPCInSentence v ⊥ : FFL.FirstOrder.Sentenceᵢ L) : FFL.FirstOrder.Propositionᵢ L) = ⊥ := rfl
 
+/-- Coercion of `embedIPCInSentence v (φ ⋏ ψ)` distributes over `⋏`. -/
 @[simp] theorem coe_embedIPC_and {L : FFL.FirstOrder.Language}
     (v : Nat → FFL.FirstOrder.Sentenceᵢ L) (φ ψ : FFL.Propositional.Formula Nat) :
     ((embedIPCInSentence v (φ ⋏ ψ) : FFL.FirstOrder.Sentenceᵢ L) : FFL.FirstOrder.Propositionᵢ L) =
@@ -6779,6 +7010,7 @@ def embedIPCInSentence {L : FFL.FirstOrder.Language} (v : Nat → FFL.FirstOrder
         ((embedIPCInSentence v ψ : FFL.FirstOrder.Sentenceᵢ L) : FFL.FirstOrder.Propositionᵢ L) := by
   rfl
 
+/-- Coercion of `embedIPCInSentence v (φ ⋎ ψ)` distributes over `⋎`. -/
 @[simp] theorem coe_embedIPC_or {L : FFL.FirstOrder.Language}
     (v : Nat → FFL.FirstOrder.Sentenceᵢ L) (φ ψ : FFL.Propositional.Formula Nat) :
     ((embedIPCInSentence v (φ ⋎ ψ) : FFL.FirstOrder.Sentenceᵢ L) : FFL.FirstOrder.Propositionᵢ L) =
@@ -6786,6 +7018,7 @@ def embedIPCInSentence {L : FFL.FirstOrder.Language} (v : Nat → FFL.FirstOrder
         ((embedIPCInSentence v ψ : FFL.FirstOrder.Sentenceᵢ L) : FFL.FirstOrder.Propositionᵢ L) := by
   rfl
 
+/-- Coercion of `embedIPCInSentence v (φ 🡒 ψ)` distributes over `🡒`. -/
 @[simp] theorem coe_embedIPC_imp {L : FFL.FirstOrder.Language}
     (v : Nat → FFL.FirstOrder.Sentenceᵢ L) (φ ψ : FFL.Propositional.Formula Nat) :
     ((embedIPCInSentence v (φ 🡒 ψ) : FFL.FirstOrder.Sentenceᵢ L) : FFL.FirstOrder.Propositionᵢ L) =
@@ -6839,7 +7072,7 @@ theorem ipc_provable_to_lj {L : FFL.FirstOrder.Language} [L.DecidableEq]
       simp only [FFL.Axioms.OrElim, coe_embedIPC_imp, coe_embedIPC_or]
       exact FFL.Entailment.or₃ (𝓢 := T)
 
-/-- **Simultaneous `I12c` IPC Bridge (`ipc_sound_on_lj_and_heyting`):**
+/-- **Simultaneous IPC Bridge (`ipc_sound_on_lj_and_heyting`):**
 every `Hilbert.Int ⊢ φ` holds simultaneously in `SearchIdeal` (`evalIPCOnSearch φ ρ = ⊤`),
 in `StandardRoot.Heyting` (`Heyting ⊢ embedIPCInSentence v φ`), and at the standard Kripke root
 (`ForcesHead` via `StandardRoot.heyting_sound`). -/
@@ -6863,6 +7096,7 @@ def superExp : Nat → Nat
   | 0 => 4
   | n + 1 => (superExp n) ^ (n + 4) + 20
 
+/-- Lower bound `4 ≤ superExp n` for all `n`. -/
 theorem superExp_ge_four : ∀ n : Nat, 4 ≤ superExp n
   | 0 => Nat.le_refl 4
   | n + 1 => by
@@ -6871,6 +7105,7 @@ theorem superExp_ge_four : ∀ n : Nat, 4 ≤ superExp n
       simp only [superExp]
       omega
 
+/-- Linear lower bound `n + 4 ≤ superExp n` for all `n`. -/
 theorem superExp_add_le : ∀ n : Nat, n + 4 ≤ superExp n
   | 0 => Nat.le_refl 4
   | n + 1 => by
@@ -6885,6 +7120,7 @@ theorem superExp_add_le : ∀ n : Nat, n + 4 ≤ superExp n
       simp only [superExp]
       omega
 
+/-- Strict step growth `superExp n < superExp (n + 1)` for all `n`. -/
 theorem superExp_lt_succ (n : Nat) : superExp n < superExp (n + 1) := by
   have h4 : 4 ≤ superExp n := superExp_ge_four n
   have h1 : superExp n ≤ (superExp n) ^ (n + 4) := by
@@ -6893,9 +7129,11 @@ theorem superExp_lt_succ (n : Nat) : superExp n < superExp (n + 1) := by
   simp only [superExp]
   omega
 
+/-- `superExp` is strictly increasing on `Nat`. -/
 theorem superExp_strictMono : StrictMono superExp :=
   strictMono_nat_of_lt_succ superExp_lt_succ
 
+/-- `superExp` is injective. -/
 theorem superExp_inj : Function.Injective superExp :=
   superExp_strictMono.injective
 
@@ -6912,6 +7150,7 @@ private theorem dropLast_append_true : ∀ (w : Word), (w ++ [true]).dropLast = 
       have hne : bs ++ [true] ≠ [] := List.append_ne_nil_of_right_ne_nil bs (List.cons_ne_nil true [])
       rw [List.cons_append, List.dropLast_cons_of_ne_nil hne, ih]
 
+/-- Round-trip identity `natToBits (bitsToNat (w ++ [true])) = w ++ [true]` for sentinel-terminated bitstrings. -/
 theorem natToBits_bitsToNat_append_true :
     ∀ w : Word, natToBits (bitsToNat (w ++ [true])) = w ++ [true]
   | [] => by simp [bitsToNat, natToBits]
@@ -6936,6 +7175,7 @@ theorem natToBits_bitsToNat_append_true :
             cases b <;> simp only [Bool.false_eq_true, ↓reduceIte] at hm <;> omega
           rw [hmod, hdiv, ih]
 
+/-- `decodeWordNZ` is a left inverse to the non-zero word encoding `encodeWordNZ`. -/
 theorem decodeWordNZ_encodeWordNZ (w : Word) : decodeWordNZ (encodeWordNZ w) = w := by
   simp only [decodeWordNZ, encodeWordNZ, natToBits_bitsToNat_append_true]
   exact dropLast_append_true w
@@ -6959,6 +7199,7 @@ private theorem list_find?_eq_some_of_unique {α : Type*} (P : α → Bool) (k :
       · have ha : a = k := huniq a (by simp) hPa
         simp [ha]
 
+/-- `diagIdx? (superExp k)` recovers `some k`. -/
 theorem diagIdx?_superExp (k : Nat) : diagIdx? (superExp k) = some k := by
   refine list_find?_eq_some_of_unique _ k (List.range (superExp k + 1)) ?_ (by simp) ?_
   · rw [List.mem_range]
@@ -6968,6 +7209,7 @@ theorem diagIdx?_superExp (k : Nat) : diagIdx? (superExp k) = some k := by
     simp only [decide_eq_true_eq] at hj
     exact superExp_inj hj
 
+/-- If `diagIdx? L = some k`, then `superExp k = L`. -/
 theorem diagIdx?_eq_some_iff {L k : Nat} : diagIdx? L = some k → superExp k = L := by
   intro h
   have hpred := List.find?_some h
@@ -6991,7 +7233,7 @@ def diagSearch : TotalSearchProblem where
   polyBound := ⟨1, 1, fun _ _ h => by subst h; simp only [List.length_singleton, Nat.one_mul, Nat.pow_one]; omega⟩
   total x := ⟨[diagAns x], rfl⟩
 
-/-- **`diagSearch_not_inFP` (`I12c`):**
+/-- **`diagSearch_not_inFP`:**
 `diagSearch` is unconditionally outside uniform `FP`. -/
 theorem diagSearch_not_inFP : ¬ InFP diagSearch.toSearchProblem := by
   rintro ⟨f, ⟨wf⟩, hsol⟩
@@ -7039,6 +7281,7 @@ def diagAnsBelow : Nat → Word → Bool
       if y == List.replicate (superExp j) false then diagAns (List.replicate (superExp j) false)
       else diagAnsBelow j y
 
+/-- The finite lookup table `diagAnsBelow K` agrees with `diagAns` on every input word shorter than `superExp K`. -/
 theorem diagAnsBelow_eq_of_lt :
     ∀ {K : Nat} {y : Word}, y.length < superExp K → diagAnsBelow K y = diagAns y
   | 0, y, hy => by
@@ -7150,6 +7393,7 @@ private theorem evalExpr_diagLookupBody :
           evalExpr_diagLookupBody j B y env rc (fun i hi => hB i (by omega)) h0 hf_ih
         refine ⟨rem, hrem, by clear * - hrc_bd hfuel hmul hjB hrem_bd; omega⟩
 
+/-- The finite table-lookup program `diagLookupProg (K₀ + 1)` computes `[diagAns y]` on all `y` shorter than `superExp (K₀ + 1)` within its polynomial budget. -/
 theorem evalCodeBounded_diagLookupProg (K₀ c d : Nat) (y w : Word)
     (hd : 1 ≤ d)
     (hc : 4 * (K₀ + 2) * (superExp K₀ + 10) ≤ c + 1)
@@ -7222,6 +7466,7 @@ private theorem encodeExpr_const_len (w : Word) :
   simp [encodeExpr, SATCertificate.unary_length]
   omega
 
+/-- Upper bound on the bit-length of `encodeExpr (diagLookupBody K)` in terms of `K` and a cap `B` on `superExp j` for `j < K`. -/
 theorem encodeExpr_diagLookupBody_len :
     ∀ (K B : Nat), (∀ j < K, superExp j ≤ B) →
       (encodeExpr (diagLookupBody K)).length ≤ (K + 1) * (2 * B + 40)
@@ -7248,6 +7493,7 @@ private theorem nat_add_one_le_four_pow : ∀ n : Nat, n + 1 ≤ 4 ^ n
       have h4 : 1 ≤ 4 ^ n := Nat.one_le_pow _ _ (Nat.succ_pos 3)
       rw [Nat.pow_succ]; omega
 
+/-- Growth domination lemma: for any polynomial `(C, D)`, setting `K₀ = C + 6 * D + 2` makes `superExp (K₀ + 1)` strictly exceed the polynomial budget evaluated on `diagLookupProg (K₀ + 1)`. -/
 theorem poly_bound_lt_superExp_succ (C D : Nat) :
     let K₀ := C + 6 * D + 2
     let prog := diagLookupProg (K₀ + 1)
@@ -7342,8 +7588,8 @@ private theorem unpairWord_sound {z x y : Word} (h : unpairWord z = some (x, y))
         rw [pairWord, List.length_take_of_le hle, List.append_assoc, List.take_append_drop, ← hps]
       · simp only [hle, Bool.false_eq_true, ↓reduceIte, reduceCtorEq] at h
 
-/-- **`diagSearch_negDeg_not_inFP` (`I12c`):**
-for EVERY `d ≥ 1`, the degree-`d` refutation `Refute_d(diagSearch)` is unconditionally outside `FP`.
+/-- **`diagSearch_negDeg_not_inFP`:**
+for every `d ≥ 1`, the degree-`d` refutation `Refute_d(diagSearch)` is unconditionally outside `FP`.
 Together with `diagSearch_not_inFP`, `diagSearch` sits strictly inside the non-classical middle of
 the refutation lattice. -/
 theorem diagSearch_negDeg_not_inFP (d : Nat) (hd : 1 ≤ d) :
@@ -7383,7 +7629,7 @@ theorem diagSearch_negDeg_not_inFP (d : Nat) (hd : 1 ≤ d) :
 
 end DiagSearch
 
-/-! ### Part 5.3: Unconditional Failure of Classical `LEM` & Peirce's Law (`I12c`) -/
+/-! ### Part 5.3: Unconditional Failure of Classical `LEM` & Peirce's Law -/
 
 /-- Every problem in the Heyting complement `(principal diagSearch)ᶜ` is total:
 if `B` lacked a witness at some `y₀`, solving `B ⊓ diagSearch` at `(y₀, z)` would solve `diagSearch` in `FP`. -/
@@ -7434,7 +7680,7 @@ theorem sup_ne_top_of_total {I J : SearchIdeal}
         have hjoin : (searchJoin A B).rel (f []) w := by simp [searchJoin, hf, hw]
         exact hred [] w hjoin
 
-/-- **`lem_fails_on_search_lattice` (`I12c`):**
+/-- **`lem_fails_on_search_lattice`:**
 Classical Excluded Middle (`p ⋎ ∼p`) fails unconditionally in the search-problem Heyting algebra,
 witnessed explicitly by `diagSearch`. -/
 theorem lem_fails_on_search_lattice :
@@ -7442,7 +7688,7 @@ theorem lem_fails_on_search_lattice :
   simpa [evalIPCOnSearch] using
     sup_ne_top_of_total diagSearch_principal_mem_total diagSearch_compl_mem_total
 
-/-- **`peirce_fails_on_search_ideal` (`I12c`):**
+/-- **`peirce_fails_on_search_ideal`:**
 Classical Peirce's Law `(((p 🡒 q) 🡒 p) 🡒 p)` fails unconditionally in `SearchIdeal` at
 `p := principal diagSearch ⊔ (principal diagSearch)ᶜ`, `q := ⊥`. -/
 theorem peirce_fails_on_search_ideal :
@@ -7463,7 +7709,7 @@ theorem peirce_fails_on_search_ideal :
   rw [hp_eq]
   simpa [p, evalIPCOnSearch] using lem_fails_on_search_lattice
 
-/-- **`peirce_fails_on_search_lattice` (`I12c`):**
+/-- **`peirce_fails_on_search_lattice`:**
 Classical Peirce's Law instance `(((LEM 🡒 ⊥) 🡒 LEM) 🡒 LEM)` fails directly on `diagSearch`
 (`evalIPCOnSearch` assignment `ρ _ := diagSearch`). -/
 theorem peirce_fails_on_search_lattice :
@@ -7483,21 +7729,21 @@ theorem peirce_fails_on_search_lattice :
   rw [hval]
   exact lem_fails_on_search_lattice
 
-/-- **`diagSearch_inFP_and_refute_fail` (`I12c`):**
+/-- **`diagSearch_inFP_and_refute_fail`:**
 neither `diagSearch` nor any `Refute_d(diagSearch)` (`d ≥ 1`) lies in `FP`. -/
 theorem diagSearch_inFP_and_refute_fail :
     ¬ InFP diagSearch.toSearchProblem ∧
       ∀ d : Nat, 1 ≤ d → ¬ InFP (searchNegDeg d diagSearch.toSearchProblem) :=
   ⟨diagSearch_not_inFP, diagSearch_negDeg_not_inFP⟩
 
-/-- **Complete `I12` Synthesis Theorem (`i12_heyting_refutation_lattice_synthesis`):**
-unites Ben-David & Ebtehaj (`arXiv:2611.25046`) `I12a`–`I12c`:
-1. **`I12a`:** Heyting-algebra adjunction on `SearchIdeal` + `VerifiableSearchProblem`, and
+/-- **Complete Heyting Refutation Lattice Synthesis Theorem:**
+unites the three main developments of Ben-David & Ebtehaj (`arXiv:2611.25046`) in one bundle:
+1. Heyting-algebra adjunction on `SearchIdeal` and `VerifiableSearchProblem`, together with
    `reduces_to_both_and_refute_implies_fp` (`R ≤ S ∧ R ≤ Refute_d(S) → R ∈ FP`);
-2. **`I12b`:** constructive finite-window dichotomy `constructive_search_or_refute_window_dichotomy`,
+2. constructive finite-window dichotomy `constructive_search_or_refute_window_dichotomy`,
    `(FP/poly)_{io}` dichotomy `search_or_refute_in_fp_poly_io`, `UniformSATRefuter` embedding
    `satRefute_embeds_gst_refuter`, and `TFNPUniversalQ4` bridge `switched_tfnp_heyting_bridge`;
-3. **`I12c`:** full soundness of intuitionistic logic `ipc_sound_on_search_lattice` + `LJPropositional` /
+3. soundness of intuitionistic logic `ipc_sound_on_search_lattice` and the `LJPropositional` /
    `StandardRoot.Heyting` bridge (`ipc_sound_on_lj_and_heyting`), alongside unconditional
    refutations of classical `LEM` (`lem_fails_on_search_lattice`),
    Peirce's Law (`peirce_fails_on_search_lattice`), and both-`FP` decidability

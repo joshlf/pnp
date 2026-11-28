@@ -2,8 +2,20 @@ import PNP.MovingPacketCalls
 import PNP.MovingPacketIteration
 import PNP.MovingPacketTerminal
 
-/-! The caller dispatches before testing fuel. This preserves the existing
-halt-at-zero-budget convention and charges one decrement per active target step. -/
+/-!
+# Single Simulation Cycle of the Moving-Packet Machine
+
+Combines one dispatcher call, terminal/active branching, fuel-counter testing,
+and an abstract `ActionSpec` to establish `MovingPacketIteration.CycleSpec`
+(`cycle_of_action`).
+
+## Scope and modeling boundaries
+- Dispatch runs *before* testing fuel, preserving `BinaryMachine`'s convention
+  that an explicit halt is observed even at zero remaining fuel and charging
+  one fuel decrement per active simulated transition.
+- `ActionSpec` isolates the five target action obligations (two rotations and
+  three writes), which are discharged concretely in `PNP.MovingPacketActions`.
+-/
 namespace PNP.MovingPacketCycle
 open PNP.BinaryMachine PNP.ClockedSearch PNP.MovingPacketCandidate
 open PNP.MovingPacketBlocks PNP.MovingPacketLayout
@@ -11,26 +23,35 @@ open PNP.MovingPacketSemantics (out)
 open PNP.BinaryCounter (value executes_trans)
 open PNP.MovingPacketDispatch (tagTarget)
 
-/-- The selected terminal row observes the same physical target symbol. -/
+/-- Any terminal dispatch tag (`tag < 3`: `"fail"`, `"false"`, `"true"`) halts
+in `program` and reports `none` for tag `0` or the physical head symbol `t.2.1`
+for tags `1` and `2`. -/
 theorem terminal (tag : Nat) (h : tag<3) (t : TapeData) :
     step program (addr (tagTarget tag),t)=none ∧
     haltOutput program (addr (tagTarget tag),t)=(if tag=0 then none else t.2.1) := by
   interval_cases tag <;> simp [tagTarget]
 
+/-- Every active dispatch tag (`tag ≥ 3`) routes to the corresponding fuel
+excursion entry `"F<tag - 2>.enter"`. -/
 theorem active_target (tag : Nat) (h : 3≤tag) :
     tagTarget tag="F"++toString (tag-2)++".enter" := by
   simp only [tagTarget,show ¬tag=0 by omega,show ¬tag=1 by omega,
     show ¬tag=2 by omega,↓reduceIte]
 
-/-- Remaining physical action obligation, discharged by the two rotations and
-three one-step write paths in MovingPacketActions. -/
+/-- Physical target-action contract required by `cycle_of_action`: every active
+opcode `1 ≤ op ≤ 5` transforms the embedded configuration from `actionEntry op`
+back to dispatch state `0` with updated tape `t'` within
+`5 * ((e + M + 6) + fuel.length + 4) + 1` steps. -/
 def ActionSpec : Prop := ∀ (e d M : Nat) (fuel : Word) (t t' : TapeData) (op : Nat),
     d≤M → 1≤op ∧ op≤5 → action op t=some t' →
     ∃ n, n≤5*((e+M+6)+fuel.length+4)+1 ∧
       Executes (step program) (embed (addr (actionEntry op)) e M fuel (d,t)) n
         (embed 0 e M fuel (d,t'))
 
-/-- All real cycles terminate or make exactly one simulated transition. -/
+/-- Discharges `MovingPacketIteration.CycleSpec` from `ActionSpec`: every
+simulator cycle either halts with the exact `boundedRun` observation (on a
+terminal tag or exhausted fuel) or completes one simulated transition while
+decrementing `value fuel` by `1` within one `cycle` budget. -/
 theorem cycle_of_action (haction : ActionSpec) (e M : Nat) (fuel : Word) (c : Config)
     (hq : c.1≤e) (hM : 4*e+2≤M) : PNP.MovingPacketIteration.CycleSpec e M fuel c := by
   have hd := PNP.MovingPacketCalls.dispatch e M fuel c hq hM

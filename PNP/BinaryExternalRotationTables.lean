@@ -1,11 +1,20 @@
 import PNP.ExternalInitializerBlocks
 import PNP.BinaryMovingPacketRotationCore
 
-/-! Reinstantiation in the initializer table: all installed instruction lookups
-are proved in this containing program, including its changed return labels.
+/-!
+# Packet-Rotation Branch Tables in the Initializer Program (`PNP.BinaryExternalRotationTables`)
 
- Source block membership for the literal packet rotations. These definitions
-only name sublists of the supplied finite candidate; they change no instruction. -/
+This module names the per-symbol (`b ∈ {0, 1, 2}`) left- and right-rotation
+block sublists (`leftBranch b`, `rightBranch b`) installed inside
+`ExternalInitializerCandidate.blocks` (with the initializer's own return labels
+`"rotate.back"` and `"ready"`) and proves their membership in `blocks`
+(`left_branch_mem`, `right_branch_mem`).
+
+**Scope boundary:** These definitions only name literal sublists already
+present in `ExternalInitializerCandidate.blocks`; they modify no instruction
+and prove no execution traces (those live in `BinaryExternalRotationLeft` and
+`BinaryExternalRotationRight`).
+-/
 namespace PNP.BinaryExternalRotationTables
 open PNP.BinaryMachine
 open PNP.MovingPacketCandidate (node ref jump badRef copyOne leftBlocks rightBlocks)
@@ -14,11 +23,15 @@ open PNP.ExternalInitializerBlocks
 open PNP.ExternalInitializerCandidate (program blocks)
 set_option maxHeartbeats 4000000
 
+/-- Every tape symbol `s : Symbol` encodes into `{0, 1, 2}` (`< 3`). -/
 @[simp] theorem symbol_lt_three (s : Symbol) : Encodable.encode s<3 := by
   cases s with
   | none => decide
   | some b => cases b <;> decide
 
+/-- The block sublist implementing one left packet rotation past displaced
+symbol tag `b ∈ {0, 1, 2}` inside the initializer program, returning to
+`"rotate.back"`. -/
 def leftBranch (b : Nat) : List Block :=
   let p := "L"++toString b
   [ jump (p++".advance") (p++".skip") 2,
@@ -38,6 +51,9 @@ def leftBranch (b : Nat) : List Block :=
     node (p++".retData") [ref (p++".retData") 1,ref (p++".finish") 3,ref (p++".retData") 1],
     jump (p++".finish") "rotate.back" 1 ]
 
+/-- The block sublist implementing one right packet rotation past displaced
+symbol tag `b ∈ {0, 1, 2}` inside the initializer program, returning to
+`"ready"`. -/
 def rightBranch (b : Nat) : List Block :=
   let p := "R"++toString b
   [ jump ("R.back"++toString b) (p++".skip") 1,
@@ -51,11 +67,15 @@ def rightBranch (b : Nat) : List Block :=
     jump (p++".back") (p++".head") 1,
     jump (p++".head") "ready" (b+3) ]
 
+/-- Every block of `leftBranch b` (`b < 3`) is installed in
+`ExternalInitializerCandidate.blocks`. -/
 theorem left_branch_mem (b : Nat) (hb : b<3) (a : Block) (ha : a∈leftBranch b) : a∈blocks := by
   apply left_mem a
   change a∈[_]++(List.range 3).flatMap leftBranch
   exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨b,List.mem_range.mpr hb,ha⟩)
 
+/-- Every block of `rightBranch b` (`b < 3`) is installed in
+`ExternalInitializerCandidate.blocks`. -/
 theorem right_branch_mem (b : Nat) (hb : b<3) (a : Block) (ha : a∈rightBranch b) : a∈blocks := by
   apply right_mem a
   change a∈_++(List.range 3).flatMap rightBranch

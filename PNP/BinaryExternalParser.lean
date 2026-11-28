@@ -1,7 +1,22 @@
 import PNP.BinaryExternalParserPrefix
 import PNP.BinaryTapeCongruence
 
-/-! Valid ordinary-input parsing into the initializer's four separate fields. -/
+/-!
+# Valid Input Parsing into Four Initializer Fields (`PNP.BinaryExternalParser`)
+
+This module completes the valid-input parser verification for
+`ExternalInitializerCandidate.program`:
+
+- `finish` scans the trailing unary exponent `1^s 0`, verifies that blank
+  follows the terminator, clears the terminator to blank, and returns across
+  all four fields to `"parsed"` (`parsed e x s L (none :: R)`).
+- `raw_valid` composes `BinaryExternalParserPrefix.prepare_prefix`,
+  `BinaryExternalParserLoop.consume`, and `finish` in exact cost
+  `parserCost e x.length s = 3n^2 + 21n + 2e + 7s + 29`.
+- `valid` lifts `raw_valid` through `BinaryTapeCongruence` to the exact initial
+  tape of `BoundedAcceptance.encode e x s` without requiring pre-padded right
+  blanks in the statement.
+-/
 namespace PNP.BinaryExternalParser
 open PNP.BinaryMachine PNP.ClockedSearch PNP.ExternalInitializerCandidate
 open PNP.ExternalInitializerBlocks PNP.BinaryExternalHelpers PNP.BinaryMovingPacketFuelCore
@@ -11,12 +26,22 @@ open PNP.BinaryCounter (executes_trans)
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 10000
 
+/-- Parsed configuration at `"parsed"`: head on the left anchor `none`,
+followed by the four blank-separated fields `[1^e, 0^|x|, x, 1^s]` and exterior
+frames `L, R`. -/
  def parsed (e : Nat) (x : Word) (s : Nat) (L R : List Symbol) : Config :=
   (addr "parsed",L,none,List.replicate e (some true)++none::
     (List.replicate x.length (some false)++none::(x.map some++none::
       (List.replicate s (some true)++none::R))))
+
+/-- Exact physical transition count of parsing a valid `BoundedAcceptance.encode
+e x s` input (`n = x.length`): `3n^2 + 21n + 2e + 7s + 29`. -/
  def parserCost (e n s : Nat) : Nat := 3*n*n+21*n+2*e+7*s+29
 
+/-- Suffix-validation and return phase: from the exhausted length loop, reads
+`1^s 0`, checks end-of-input blank, clears the `0` terminator, and crosses all
+four fields back to `parsed e x s L (none :: R)` in `e + 4 * x.length + 2s + 10`
+steps. -/
  theorem finish (e : Nat) (x : Word) (s : Nat) (L R : List Symbol) :
     Executes (step program)
       (loop x.length 0 x (List.replicate s (some true)++some false::none::R)
@@ -59,6 +84,8 @@ set_option maxRecDepth 10000
   · omega
   · rfl
 
+/-- Full valid-input parsing on the explicitly padded `raw` tape with arbitrary
+frames `L, R`, taking exact cost `parserCost e x.length s`. -/
  theorem raw_valid (e : Nat) (x : Word) (s : Nat) (L R : List Symbol) :
     Executes (step program) (PNP.BinaryExternalParserPrefix.raw e x.length
       (x++PNP.OracleCircuit.unary s) L R) (parserCost e x.length s)
@@ -75,6 +102,9 @@ set_option maxRecDepth 10000
   convert h using 1 <;> simp [parserCost,consumeCost,PNP.OracleCircuit.unary]
   ring
 
+/-- Top-level valid-input parser theorem from `initial (BoundedAcceptance.encode
+e x s)`: reaches a configuration tape-congruent (`toConfig`) to `parsed e x s [] []`
+in exact cost `parserCost e x.length s`. -/
  theorem valid (e : Nat) (x : Word) (s : Nat) :
     ∃ c, Executes (step program) (initial (PNP.BoundedAcceptance.encode e x s))
       (parserCost e x.length s) c ∧ toConfig c=toConfig (parsed e x s [] []) := by

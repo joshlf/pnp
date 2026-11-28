@@ -1,34 +1,60 @@
 import PNP.BinaryFramedUnion
 
-/-! A fixed-capacity reusable call area for queries of bounded length. This is
-literal frame-preserving cleanup of an already prepared layout, not a loader:
-no physical query copying, workspace preparation, or long-distance travel is
-supplied by choosing additional preserved blank cells in the right frame. -/
+/-!
+# Fixed-Capacity Reusable Framed-Call Workspace (`PNP.BinaryFramedCapacity`)
+
+This module packages `BinaryFramedUnion.common_guard` into a fixed-width
+reusable call region (`callRegion H N x` and `clearedRegion H N`, both of exact
+length `1 + 2 * (2 * H + max N 1 + 1)`) for every query `x` of length `≤ N`:
+
+- Unused query capacity `2 * (max N 1 - max x.length 1)` is absorbed literally
+  as additional right-side blanks (`prepared_eq`, `finished_eq`, exact list
+  equality without tape quotienting).
+- `fixed_capacity` and `actual_moves` prove that for any finite override set
+  `S` of `true`-prefixed words and any query `x` with `x.length ≤ N`, the
+  compiled `unionProgram S` writes the oracle answer at the return anchor and
+  clears the entire fixed-capacity region to `clearedRegion (guard N) N` within
+  `20 * (guard N + N + 2)` physical `TM0` steps.
+
+**Scope boundary:** This module proves frame-preserving execution and cleanup
+from an *already prepared* layout `prepared (guard N) N x old L R`; it is not a
+loader and does not supply physical query copying or workspace setup.
+-/
 namespace PNP.BinaryFramedCapacity
 open PNP.BinaryMachine PNP.ClockedSearch
 open PNP.FramedCallCandidate (Row compile unionProgram markedInput)
 set_option maxHeartbeats 1000000
 
-/-- The common source-time guard for all queries of length at most N. -/
+/-- Common source-step guard `2^(5 * N + 19)` sufficient for `unionProgram S`
+on every query of length at most `N`. -/
 def guard (N : Nat) : Nat := 2^(5*N+19)
 
-/-- The region to the right of the result cell, including its true return marker.
-Unused query capacity is part of the physical right blank guard. -/
+/-- Fixed-width right-of-anchor workspace for query `x` (`x.length ≤ N`):
+return marker `some true`, `2 * H` left-guard blanks, `markedInput x`, and
+right-guard blanks including the unused query capacity. -/
 def callRegion (H N : Nat) (x : Word) : List Symbol :=
   [some true]++List.replicate (2*H) none++markedInput x++
     List.replicate (2*(H+1+max N 1-max x.length 1)) none
 
-/-- The cleared region depends only on H and the common length capacity N. -/
+/-- Post-cleanup fixed-width workspace depending only on `H` and capacity `N`:
+the preserved `some true` return marker followed by `2 * (2 * H + max N 1 + 1)`
+blanks. -/
 def clearedRegion (H N : Nat) : List Symbol :=
   [some true]++List.replicate (2*(2*H+max N 1+1)) none
 
+/-- Entry configuration at state `0` with result cell `old`, exterior frames
+`L, R`, and fixed-capacity workspace `callRegion H N x`. -/
 def prepared (H N : Nat) (x : Word) (old : Symbol) (L R : List Symbol) : Config :=
   (0,L,old,callRegion H N x++R)
 
+/-- Exit configuration at caller exit row `exit p answer` with result cell
+overwritten by `some answer`, exterior frames `L, R` intact, and
+`clearedRegion H N` on the right. -/
 def finished (p : Program) (H N : Nat) (answer : Bool) (L R : List Symbol) : Config :=
   (PNP.FramedCallCandidate.exit p answer,L,some answer,clearedRegion H N++R)
 
-/-- The empty query still occupies one marked blank data/marker pair. -/
+/-- `markedInput x` occupies `2 * max x.length 1` cells (the empty query still
+takes one marked blank data/marker pair). -/
 theorem marked_length (x : Word) : (markedInput x).length=2*max x.length 1 := by
   rw [PNP.FramedCallLayout.marked_input,List.length_append,
     PNP.FramedCallLayout.pairs_length,PNP.FramedCallLayout.pairs_length]
@@ -36,7 +62,8 @@ theorem marked_length (x : Word) : (markedInput x).length=2*max x.length 1 := by
   | nil => rfl
   | cons b xs => simp [initial]; omega
 
-/-- Both the prepared and cleared workspace have this fixed physical capacity. -/
+/-- For any `x.length ≤ N`, `callRegion H N x` has fixed length
+`1 + 2 * (2 * H + max N 1 + 1)` independent of `x`. -/
 theorem callRegion_length (H N : Nat) (x : Word) (hx : x.length≤N) :
     (callRegion H N x).length=1+2*(2*H+max N 1+1) := by
   have hm : max x.length 1≤max N 1 := max_le_max hx le_rfl
@@ -44,12 +71,14 @@ theorem callRegion_length (H N : Nat) (x : Word) (hx : x.length≤N) :
     List.length_replicate,marked_length]
   omega
 
+/-- `clearedRegion H N` has the exact same fixed length
+`1 + 2 * (2 * H + max N 1 + 1)` as `callRegion H N x`. -/
 theorem clearedRegion_length (H N : Nat) :
     (clearedRegion H N).length=1+2*(2*H+max N 1+1) := by
   simp only [clearedRegion,List.length_append,List.length_cons,List.length_nil,List.length_replicate]
 
-/-- Reframe only unused blank capacity. This is equality of finite lists,
-without tape quotienting or a physical head movement. -/
+/-- Literal list-equality reframing moving unused query blanks between
+`callRegion H N x` and the right frame `R` (no tape quotienting or head move). -/
 theorem prepared_eq (H N : Nat) (x : Word) (hx : x.length≤N)
     (old : Symbol) (L R : List Symbol) :
     prepared H N x old L R=PNP.FramedCallCandidate.prepared H x old L
@@ -60,8 +89,8 @@ theorem prepared_eq (H N : Nat) (x : Word) (hx : x.length≤N)
   simp only [prepared,callRegion,PNP.FramedCallCandidate.prepared,he,
     List.replicate_add,List.append_assoc]
 
-/-- The returned blank area absorbs unused query capacity, yielding exactly
-one fixed right region before the original arbitrary exterior frame. -/
+/-- Absorbs the reframed unused query blanks back into `clearedRegion H N` upon
+return. -/
 theorem finished_eq (p : Program) (H N : Nat) (x : Word) (hx : x.length≤N)
     (answer : Bool) (L R : List Symbol) :
     PNP.FramedCallCandidate.finished p H x answer L
@@ -75,9 +104,10 @@ theorem finished_eq (p : Program) (H N : Nat) (x : Word) (hx : x.length≤N)
     rw [←List.append_assoc,←List.replicate_add,he]
   simp only [finished,clearedRegion,PNP.FramedCallCandidate.finished,List.append_assoc,hp]
 
-/-- Every bounded-length query returns the union oracle answer, with its whole
-fixed-capacity workspace cleared. Caller exit rows and both frames are literal;
-the already prepared source area is the sole workspace precondition. -/
+/-- Fixed-capacity returning call theorem for `unionProgram S`: for every
+query `x` with `x.length ≤ N`, returns the exact finite-oracle answer and
+clears the entire `clearedRegion (guard N) N` within `20 * (guard N + N + 2)`
+steps, with arbitrary caller exit rows `fr, tr` and exterior frames `L, R`. -/
 theorem fixed_capacity (S : List Word) (hS : ∀ q∈S,∃ z,q=true::z)
     (fr tr : Row) (N : Nat) (x : Word) (hx : x.length≤N)
     (old : Symbol) (L R : List Symbol) :
@@ -95,7 +125,7 @@ theorem fixed_capacity (S : List Word) (hS : ∀ q∈S,∃ z,q=true::z)
     rw [←finished_eq (unionProgram S) (guard N) N x hx]
     exact he
 
-/-- The same literal fixed-capacity return in ordinary Mathlib TM0 semantics. -/
+/-- Lifts `fixed_capacity` directly to Mathlib's `Turing.TM0.step` semantics. -/
 theorem actual_moves (S : List Word) (hS : ∀ q∈S,∃ z,q=true::z)
     (fr tr : Row) (N : Nat) (x : Word) (hx : x.length≤N)
     (old : Symbol) (L R : List Symbol) :

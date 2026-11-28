@@ -1,8 +1,22 @@
 import PNP.LJPropositional
 
-/-! Close and restore all parameters of an arbitrary intuitionistic arithmetic
-matrix, then specialize the actual fully closed Heyting induction axiom.
-Classical reading is used only to compute a finite syntactic support bound. -/
+/-!
+# Open-Parameter Induction in Intuitionistic Arithmetic
+
+The fixed Heyting arithmetic axiom set `Heyting` contains only closed
+universally quantified induction sentences (`∀¹* boundedSuccInd B`), whereas
+derivations in `OpenTheory` routinely apply induction to formulas `A` with
+arbitrary free-variable parameters (`Semipropositionᵢ ℒₒᵣ 1`).
+
+This module bridges that gap without extending the axiom set:
+1. It computes an upper bound `parameterBound A` on free variables occurring in
+   `A` by reading `fvSup` of `classicalReading A` purely syntactically.
+2. It binds all free parameters below `parameterBound A` into de Bruijn indices
+   (`closeRew`, `closeBody`) and proves that substituting those free variables
+   back recovers `A` identically (`recover`).
+3. It instantiates the corresponding closed axiom `inductionAxiom A ∈ Heyting`
+   to derive `H ⊢ succIndI A` (`open_induction`).
+-/
 namespace PNP.OpenInduction
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open scoped FFL.FirstOrder FFL.FirstOrder.Arithmetic
@@ -10,8 +24,12 @@ open PNP.StandardRoot PNP.LJPropositional
 
 variable {L : Language} {ξ ζ : Type*} [DecidableEq ξ]
 
-/-- Agreement on the syntactic variables of the classical reading entails
-literal equality of intuitionistic rewritings; no logical equivalence is used. -/
+/-- Two syntactic rewritings `ω₁` and `ω₂` produce identical intuitionistic
+formulas on `A` whenever they agree on all bound variables and on every free
+variable occurring in `classicalReading A`.
+
+`classicalReading A` is used strictly to compute the syntactic free-variable
+support; no classical logical equivalence is invoked. -/
 theorem rew_eq_on_support {n m : Nat} (A : Semiformulaᵢ L ξ n)
     (ω₁ ω₂ : Rew L ξ n ζ m)
     (hb : ∀ i, ω₁ #i = ω₂ #i)
@@ -45,17 +63,24 @@ theorem rew_eq_on_support {n m : Nat} (A : Semiformulaᵢ L ξ n)
       exact ih _ _ (fun i => by cases i using Fin.cases <;> simp [hb])
         (fun x hx => by simpa using congrArg Rew.bShift (hf x hx))
 
+/-- Strict upper bound on all free-variable indices occurring in `A`, computed
+via the free-variable supremum of `classicalReading A`. -/
 def parameterBound (A : Semipropositionᵢ ℒₒᵣ 1) : Nat := (classicalReading A).fvSup
 
+/-- Rewriting that keeps the induction variable at `#0` and maps each free
+parameter `i < parameterBound A` to bound variable `#(i + 1)` (sending unused
+indices above the bound to `0`). -/
 def closeRew (A : Semipropositionᵢ ℒₒᵣ 1) :
     Rew ℒₒᵣ Nat 1 Empty (parameterBound A + 1) :=
   Rew.bind (fun _ => #0)
     (fun i => if h : i < parameterBound A then #⟨i+1, by omega⟩ else ‘0’)
 
+/-- Parameter-closed induction matrix obtained by applying `closeRew A` to `A`. -/
 def closeBody (A : Semipropositionᵢ ℒₒᵣ 1) :
     Semisentenceᵢ ℒₒᵣ (parameterBound A + 1) := closeRew A ▹ A
 
-/-- Actual syntax is recovered, including implication and quantifier binders. -/
+/-- Substituting the free parameter variables `openTerms (parameterBound A)` back
+into `closeBody A` recovers the exact intuitionistic syntax of `A`. -/
 theorem recover (A : Semipropositionᵢ ℒₒᵣ 1) :
     (Rewriting.emb (closeBody A) : Semipropositionᵢ ℒₒᵣ (parameterBound A + 1)) ⇜
       PNP.CloseParameters.openTerms (parameterBound A) = A := by
@@ -71,13 +96,17 @@ theorem recover (A : Semipropositionᵢ ℒₒᵣ 1) :
     have hlt : i < parameterBound A := Semiformula.lt_fvSup_of_fvar? hi
     simp [closeRew, PNP.CloseParameters.openTerms, Rew.comp_app, hlt]
 
+/-- Closed universally quantified Heyting induction sentence corresponding to
+`A` with all free parameters bound. -/
 def inductionAxiom (A : Semipropositionᵢ ℒₒᵣ 1) : Sentenceᵢ ℒₒᵣ :=
   ∀¹* boundedSuccInd (closeBody A)
 
+/-- The fixed Heyting arithmetic theory viewed as an `OpenTheory`. -/
 abbrev H : OpenTheory ℒₒᵣ := ⟨Heyting⟩
 
-/-- Every arbitrary intuitionistic induction matrix, with all its parameters,
-uses an actual axiom of the project's fixed Heyting theory. -/
+/-- Every intuitionistic induction instance `succIndI A`, for an arbitrary
+parameterized matrix `A`, is derivable in `H` by specializing the closed axiom
+`inductionAxiom A ∈ Heyting`. -/
 theorem open_induction (A : Semipropositionᵢ ℒₒᵣ 1) : H ⊢ PNP.ArithmeticTranslation.succIndI A := by
   have hax : inductionAxiom A ∈ Heyting := Or.inr ⟨parameterBound A, closeBody A, rfl⟩
   have ha : H ⊢ ∀¹* (Rewriting.emb (boundedSuccInd (closeBody A)) :

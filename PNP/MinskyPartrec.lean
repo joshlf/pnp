@@ -1,7 +1,34 @@
 import PNP.RegisterMachineBlock
 import Mathlib.Computability.PartrecCode
 
-/-! Pure-`Nat` primitive-recursive Minsky register-machine compiler for `Nat.Partrec.Code`. -/
+/-!
+# Primitive-Recursive Minsky Register-Machine Compiler for `Nat.Partrec.Code` (`PNP.MinskyPartrec`)
+
+This module compiles every 8-constructor Mathlib `Nat.Partrec.Code` program
+into a pure-`Nat` Minsky register machine `(r, prog)` (`RawRegProg`) with a
+clean-scratch invariant and exact halting/divergence equivalence:
+
+1. **Relocatable and register-shifted combinators**: Defines jump retargeting
+   (`mapTgt`, `retargetInstr`, `retargetProg`), register shifting (`shiftRegProg`),
+   structured control blocks (`seqProg`, `branchZero`, `whilePos`), and basic
+   register arithmetic (`incProg`, `predProg`, `clearProg`, `moveAdd`,
+   `subToZero`, `copyAdd`), together with well-formedness (`WFProg`) and
+   sub-block installation (`InstalledAt`).
+2. **Terminating block semantics and Cantor pairing gadgets**: Uses `RunsFrom`
+   to verify the register-machine implementations of `Nat.unpair` (`unpairProg`)
+   and `Nat.pair` (`pairProg`).
+3. **8-constructor compiler (`compilePartrecToReg`)**: Compiles `.zero`, `.succ`,
+   `.left`, `.right`, `.pair`, `.comp`, `.prec`, and `.rfind'` while maintaining
+   zeroed scratch registers (`Computes c.eval r P`,
+   `compilePartrecToReg_computes`).
+4. **Input-parameterized wrapper, halting equivalence, and `Primrec`**:
+   Prepends `addConstProg a` to run `c` on arbitrary fixed input `a`
+   (`compilePartrecCallToReg`), proves exact halting equivalence with
+   `ClockedSearch.haltingTest` (`compilePartrecToReg_dom_iff`,
+   `compilePartrecToReg_not_dom_iff`, `compilePartrecCallToReg_dom_iff`), and
+   proves that both compilers are primitive recursive (`compilePartrecToReg_primrec`,
+   `compilePartrecCallToReg_primrec`).
+-/
 
 namespace PNP.MinskyPartrec
 
@@ -99,45 +126,63 @@ private theorem set_append_left : ∀ (pre sub : List Nat) {i : Nat}, i < pre.le
 
 /-! ## Relocatable & Register-Shifted Minsky Combinators -/
 
+/-- Remaps local instruction target `q` inside a block of length `len`: targets `< len` shift by `off`, while exits `≥ len` jump to `exitTgt`. -/
 def mapTgt (len off exitTgt q : Nat) : Nat := if q < len then off + q else exitTgt
 
+/-- Relocates both jump targets of a single Minsky register instruction `ins`. -/
 def retargetInstr (len off exitTgt : Nat) (ins : RawRegInstr) : RawRegInstr :=
   (ins.1, (mapTgt len off exitTgt ins.2.1, mapTgt len off exitTgt ins.2.2))
 
+/-- Relocates all jump targets in register block `B` to base offset `off` with common exit `exitTgt`. -/
 def retargetProg (off exitTgt : Nat) (B : RawRegProg) : RawRegProg :=
   B.map (retargetInstr B.length off exitTgt)
 
+/-- Shifts the register index referenced by instruction `ins` upward by `d` (leaving halt opcode `0` unchanged). -/
 def shiftRegInstr (d : Nat) (ins : RawRegInstr) : RawRegInstr :=
   (if ins.1 = 0 then 0 else ins.1 + 2 * d, ins.2)
 
+/-- Shifts all register indices referenced by block `B` upward by `d`. -/
 def shiftRegProg (d : Nat) (B : RawRegProg) : RawRegProg := B.map (shiftRegInstr d)
 
+/-- Single-instruction block incrementing register `j` and exiting. -/
 def incProg (j : Nat) : RawRegProg := [mkInc j 1]
+/-- Single-instruction block decrementing register `j` (clamped at `0`) and exiting. -/
 def predProg (j : Nat) : RawRegProg := [mkDec j 1 1]
 
+/-- Sequential composition of register blocks `B₁` followed by `B₂`. -/
 def seqProg (B₁ B₂ : RawRegProg) : RawRegProg :=
   B₁ ++ retargetProg B₁.length (B₁.length + B₂.length) B₂
 
+/-- Conditional branch on register `j`: executes `zProg` if `reg[j] = 0`, otherwise decrements `reg[j]` and executes `posProg`. -/
 def branchZero (j : Nat) (zProg posProg : RawRegProg) : RawRegProg :=
   let Lz := zProg.length; let Lp := posProg.length; let tot := 1 + Lz + Lp
   mkDec j (if Lz = 0 then tot else 1) (if Lp = 0 then tot else 1 + Lz) ::
     (retargetProg 1 tot zProg ++ retargetProg (1 + Lz) tot posProg)
 
+/-- Loop executing `body` repeatedly while register `j > 0`, decrementing `reg[j]` on each iteration. -/
 def whilePos (j : Nat) (body : RawRegProg) : RawRegProg :=
   mkDec j (body.length + 1) (if body.length = 0 then 0 else 1) :: retargetProg 1 0 body
 
+/-- Zeroes register `j` by decrementing it in an empty loop. -/
 def clearProg (j : Nat) : RawRegProg := whilePos j []
+/-- Destructively adds the value of register `s` into register `d`, leaving `s = 0`. -/
 def moveAdd (s d : Nat) : RawRegProg := whilePos s (incProg d)
+/-- Subtracts register `s` from register `d` (clamped at `0`), leaving `s = 0`. -/
 def subToZero (s d : Nat) : RawRegProg := whilePos s (predProg d)
+/-- Non-destructively adds register `s` into register `d` using scratch register `t` (restoring `s` and clearing `t`). -/
 def copyAdd (s d t : Nat) : RawRegProg :=
   seqProg (clearProg t) (seqProg (whilePos s (seqProg (incProg d) (incProg t))) (moveAdd t s))
 
+/-- Relocating a block preserves its instruction count. -/
 @[simp] theorem retargetProg_length (off exitTgt : Nat) (B : RawRegProg) :
     (retargetProg off exitTgt B).length = B.length := List.length_map _
+/-- Shifting register indices preserves a block's instruction count. -/
 @[simp] theorem shiftRegProg_length (d : Nat) (B : RawRegProg) :
     (shiftRegProg d B).length = B.length := List.length_map _
+/-- The length of `seqProg B₁ B₂` is `B₁.length + B₂.length`. -/
 @[simp] theorem seqProg_length (B₁ B₂ : RawRegProg) :
     (seqProg B₁ B₂).length = B₁.length + B₂.length := by simp only [seqProg, List.length_append, retargetProg_length]
+/-- The length of `whilePos j B` is `B.length + 1`. -/
 @[simp] theorem whilePos_length (j : Nat) (B : RawRegProg) :
     (whilePos j B).length = B.length + 1 := by simp only [whilePos, List.length_cons, retargetProg_length]
 
@@ -145,13 +190,16 @@ private theorem branchZero_length (j : Nat) (Bz Bp : RawRegProg) :
     (branchZero j Bz Bp).length = 1 + Bz.length + Bp.length := by
   simp only [branchZero, List.length_cons, List.length_append, retargetProg_length]; simp +arith only
 
+/-- Well-formedness predicate for an `r`-register program `B`: no halt opcodes (`ins.1 ≠ 0`), all register indices `< r`, and all jump targets `≤ B.length`. -/
 def WFProg (r : Nat) (B : RawRegProg) : Prop :=
   ∀ ins ∈ B, ins.1 ≠ 0 ∧ (ins.1 - 1) / 2 < r ∧ ins.2.1 ≤ B.length ∧ ins.2.2 ≤ B.length
 
+/-- Predicate stating that block `B` is installed verbatim (retargeted to `(off, exitTgt)`) inside enclosing program `P`. -/
 def InstalledAt (P : RawRegProg) (off exitTgt : Nat) (B : RawRegProg) : Prop :=
   exitTgt ≤ P.length ∧ off + B.length ≤ P.length ∧
   ∀ k < B.length, P[off + k]? = (B[k]?).map (retargetInstr B.length off exitTgt)
 
+/-- Entry PC of a block `B` installed at `(off, exitTgt)`: jumps straight to `exitTgt` if `B` is empty, otherwise `off`. -/
 def entryAt (off exitTgt : Nat) (B : RawRegProg) : Nat := if B.length = 0 then exitTgt else off
 
 private theorem entryAt_zero (B : RawRegProg) : entryAt 0 B.length B = 0 := by
@@ -512,6 +560,7 @@ private theorem branchZero_exec_pos {R j t : Nat} {Bz Bp : RawRegProg} {regs reg
 
 /-! ## Terminating Register Blocks (`RunsFrom`) and `Nat.pair` / `Nat.unpair` Gadgets -/
 
+/-- Big-step termination relation: starting at PC `0` with register state `a`, `B` reaches exit PC `B.length` with register state `b`. -/
 abbrev RunsFrom (r : Nat) (B : RawRegProg) (a b : List Nat) : Prop :=
   ∃ t, Executes (regStepCfg r B) (0, a) t (B.length, b)
 
@@ -719,6 +768,7 @@ private theorem seq_div_right {R : Nat} {B₁ B₂ : RawRegProg} {regs regs₁ :
     ¬ ∃ T, HaltsIn (regStepCfg R (seqProg B₁ B₂)) (0, regs) T :=
   h1.elim fun _ hex1 => seqProg_diverge_right hwf1 hwf2 (Nat.le_refl R) hex1 hdiv
 
+/-- One step of the inverse-Cantor-pairing state transition used by `unpairProg` to compute `Nat.unpair`. -/
 def unpairStep (p : Nat × Nat) : Nat × Nat :=
   if p.1 + 1 < p.2 then (p.1 + 1, p.2)
   else if p.1 < p.2 then (p.2, 0)
@@ -742,6 +792,7 @@ private theorem unpairStep_iter_eq (n : Nat) : unpairStep^[n] (0, 0) = n.unpair 
     induction n with | zero => rfl | succ n ih => rw [Function.iterate_succ_apply', pair_unpairStep, ih]
   conv_rhs => rw [← hp, Nat.unpair_pair]
 
+/-- Register-machine loop body implementing one `unpairStep` transition on registers `1, 2` using scratch registers `3, 4, 5`. -/
 def unpairStepBody : RawRegProg :=
   seqProg (copyAdd 1 3 5) <| seqProg (copyAdd 2 4 5) <| seqProg (subToZero 3 4) <|
   branchZero 4
@@ -749,8 +800,10 @@ def unpairStepBody : RawRegProg :=
      branchZero 3 (seqProg (clearProg 1) (incProg 2)) (seqProg (clearProg 3) (incProg 2)))
     (branchZero 4 (seqProg (clearProg 1) (moveAdd 2 1)) (seqProg (clearProg 4) (incProg 1)))
 
+/-- Register block unpacking register `0` into `(reg[1], reg[2]) = Nat.unpair reg[0]` (leaving `reg[0] = 0`). -/
 def unpairProg : RawRegProg := whilePos 0 unpairStepBody
 
+/-- Register block computing `reg[0] := Nat.pair reg[1] reg[2]` and clearing `reg[1], reg[2]` using scratch registers `3, 4, 5`. -/
 def pairProg : RawRegProg :=
   seqProg (copyAdd 1 3 5) <| seqProg (copyAdd 2 4 5) <| seqProg (subToZero 3 4) <|
   branchZero 4
@@ -834,39 +887,59 @@ private theorem pairProg_runs (a b : Nat) :
 
 /-! ## 8-Constructor `Nat.Partrec.Code` Compiler and Clean-Scratch Specification -/
 
+/-- Compiled 1-register machine for `Code.zero`. -/
 def baseZero : Nat × RawRegProg := (1, clearProg 0)
+/-- Compiled 1-register machine for `Code.succ`. -/
 def baseSucc : Nat × RawRegProg := (1, incProg 0)
+/-- Compiled 6-register machine for `Code.left` (`Nat.unpair.1`). -/
 def baseLeft : Nat × RawRegProg := (6, seqProg unpairProg (seqProg (clearProg 2) (moveAdd 1 0)))
+/-- Compiled 6-register machine for `Code.right` (`Nat.unpair.2`). -/
 def baseRight : Nat × RawRegProg := (6, seqProg unpairProg (seqProg (clearProg 1) (moveAdd 2 0)))
 
+/-- Prologue for `stepPair`: duplicates input `reg[0]` into `reg[1]` and moves original into `reg[2]` before running `f` shifted by `2`. -/
 def pairGlue1 : RawRegProg := seqProg (copyAdd 0 1 3) (moveAdd 0 2)
+/-- Mid-stage glue for `stepPair`: saves `f(x)` from `reg[2]` to `reg[0]` and moves saved `x` from `reg[1]` to `reg[2]` before running `g`. -/
 def pairGlue2 : RawRegProg := seqProg (moveAdd 2 0) (moveAdd 1 2)
+/-- Epilogue for `stepPair`: moves `f(x)` into `reg[1]` and packs `(reg[1], reg[2])` via `pairProg`. -/
 def pairGlue3 : RawRegProg := seqProg (moveAdd 0 1) pairProg
 
+/-- Compiler combinator for `Code.pair f g`, isolating sub-machines in shifted register frames. -/
 def stepPair (hf hg : Nat × RawRegProg) : Nat × RawRegProg :=
   (max 6 (2 + max hf.1 hg.1),
    seqProg pairGlue1 (seqProg (shiftRegProg 2 hf.2) (seqProg pairGlue2 (seqProg (shiftRegProg 2 hg.2) pairGlue3))))
 
+/-- Compiler combinator for `Code.comp f g`, running `g` followed by `f` in place. -/
 def stepComp (hf hg : Nat × RawRegProg) : Nat × RawRegProg := (max hf.1 hg.1, seqProg hg.2 hf.2)
 
+/-- Prologue for `stepPrec`: unpacks input `Nat.pair a n` into `reg[0] = a`, `reg[1] = n`, and copies `a` into `reg[4]` for the base call `f`. -/
 def precInit : RawRegProg := seqProg unpairProg (seqProg (moveAdd 1 0) (seqProg (moveAdd 2 1) (copyAdd 0 4 5)))
+/-- Moves the base-case result `f(a)` from `reg[4]` into accumulator `reg[3]`. -/
 def precBasePost : RawRegProg := moveAdd 4 3
+/-- Loop prologue for `stepPrec`: packs `(a, (y, ih))` into `reg[4]` for the shifted step call `g`. -/
 def precBodyPre : RawRegProg :=
   seqProg (copyAdd 2 5 6) <| seqProg (moveAdd 3 6) <| seqProg (shiftRegProg 4 pairProg) <|
   seqProg (moveAdd 4 6) <| seqProg (copyAdd 0 5 7) (shiftRegProg 4 pairProg)
+/-- Loop epilogue for `stepPrec`: moves `g`'s output into accumulator `reg[3]` and increments loop index `reg[2]`. -/
 def precBodyPost : RawRegProg := seqProg (moveAdd 4 3) (incProg 2)
+/-- Epilogue for `stepPrec`: clears `reg[0], reg[2]` and moves the final accumulator `reg[3]` into `reg[0]`. -/
 def precDone : RawRegProg := seqProg (clearProg 0) (seqProg (clearProg 2) (moveAdd 3 0))
 
+/-- Compiler combinator for primitive recursion `Code.prec f g`. -/
 def stepPrec (hf hg : Nat × RawRegProg) : Nat × RawRegProg :=
   (max 10 (4 + max hf.1 hg.1),
    seqProg precInit <| seqProg (shiftRegProg 4 hf.2) <| seqProg precBasePost <|
    seqProg (whilePos 1 (seqProg precBodyPre (seqProg (shiftRegProg 4 hg.2) precBodyPost))) precDone)
 
+/-- Prologue for `stepRfind`: unpacks `Nat.pair a k` into `reg[0] = a`, `reg[1] = k`, and sets loop flag `reg[2] = 1`. -/
 def rfindInit : RawRegProg := seqProg unpairProg (seqProg (moveAdd 1 0) (seqProg (moveAdd 2 1) (incProg 2)))
+/-- Loop prologue for `stepRfind`: packs `(a, cur)` into `reg[3]` for the shifted predicate call `f`. -/
 def rfindBodyPre : RawRegProg := seqProg (copyAdd 0 4 6) (seqProg (copyAdd 1 5 6) (shiftRegProg 3 pairProg))
+/-- Loop epilogue for `stepRfind`: exits when `reg[3] = 0`, otherwise clears `reg[3]`, increments `cur` (`reg[1]`), and re-arms loop flag `reg[2]`. -/
 def rfindBodyPost : RawRegProg := branchZero 3 [] (seqProg (clearProg 3) (seqProg (incProg 1) (incProg 2)))
+/-- Epilogue for `stepRfind`: clears `reg[0]` and moves the found witness `reg[1]` into `reg[0]`. -/
 def rfindDone : RawRegProg := seqProg (clearProg 0) (moveAdd 1 0)
 
+/-- Compiler combinator for unbounded search `Code.rfind' f`. -/
 def stepRfind (hf : Nat × RawRegProg) : Nat × RawRegProg :=
   (max 9 (3 + hf.1), seqProg rfindInit <| seqProg (whilePos 2 (seqProg rfindBodyPre (seqProg (shiftRegProg 3 hf.2) rfindBodyPost))) rfindDone)
 
@@ -881,6 +954,7 @@ def compilePartrecToReg : Code → Nat × RawRegProg
   | .prec cf cg => stepPrec (compilePartrecToReg cf) (compilePartrecToReg cg)
   | .rfind' cf => stepRfind (compilePartrecToReg cf)
 
+/-- Clean-scratch functional correctness specification: `P` uses `r ≥ 1` registers, is well-formed, terminates with `y :: 0...` whenever `y ∈ f x`, and never halts when `¬(f x).Dom`. -/
 def Computes (f : Nat →. Nat) (r : Nat) (P : RawRegProg) : Prop :=
   1 ≤ r ∧ WFProg r P ∧
   (∀ x y, y ∈ f x → RunsFrom r P (x :: rep0 (r - 1)) (y :: rep0 (r - 1))) ∧
@@ -1191,6 +1265,7 @@ private theorem computes_rfind {cf : Code} {rf : Nat} {Pf : RawRegProg}
       exact seq_div_right hwfInit (wf_seq hwfLoop hwfDone) (hInit_run x)
         (seq_div_left hwfLoop (executes_diverge hexC (whilePos_diverge_body hwfBody (Nat.le_refl _) h2R Nat.one_ne_zero hdiv_body)))
 
+/-- Full soundness of the 8-constructor compiler: `compilePartrecToReg c` computes `c.eval` with clean scratch registers. -/
 theorem compilePartrecToReg_computes :
     ∀ c : Code, Computes c.eval (compilePartrecToReg c).1 (compilePartrecToReg c).2
   | .zero => computes_zero
@@ -1204,8 +1279,10 @@ theorem compilePartrecToReg_computes :
 
 /-! ## Input-Parameterized Wrapper, Halting Equivalence, Monotonicity, and `Primrec` -/
 
+/-- Register block adding constant `a` to register `0` via `a` consecutive increments. -/
 def addConstProg (a : Nat) : RawRegProg := (List.range a).map fun i => mkInc 0 (i + 1)
 
+/-- Compiles `c` applied to a fixed input constant `a : Nat` by prepending `addConstProg a` to `compilePartrecToReg c`. -/
 def compilePartrecCallToReg (c : Code) (a : Nat) : Nat × RawRegProg :=
   let rp := compilePartrecToReg c; (rp.1, seqProg (addConstProg a) rp.2)
 
@@ -1248,6 +1325,7 @@ theorem compilePartrecToReg_dom_iff (c : Code) :
   · rintro ⟨F, hF⟩; obtain ⟨t, _, ht⟩ := (ClockedSearch.haltingTest_iff _ _ F).mp hF; rw [hrep] at ht
     exact Classical.byContradiction fun hnd => hdiv 0 hnd ⟨t, ht⟩
 
+/-- Exact divergence equivalence at input `0`: `¬(c.eval 0).Dom` iff `haltingTest` returns `false` at every step budget `F`. -/
 theorem compilePartrecToReg_not_dom_iff (c : Code) :
     ¬ (c.eval 0).Dom ↔ ∀ F : Nat, ClockedSearch.haltingTest
         (regStepCfg (compilePartrecToReg c).1 (compilePartrecToReg c).2) (0, List.replicate (compilePartrecToReg c).1 0) F = false := by
@@ -1342,6 +1420,7 @@ private theorem stepRfind_primrec : Primrec stepRfind := by
   have hp := seqProg_primrec.comp (const rfindInit) (seqProg_primrec.comp ((whilePos_primrec 2).comp hbody) (const rfindDone))
   exact hr.pair hp
 
+/-- `compilePartrecToReg` is primitive recursive as a function `Nat.Partrec.Code → Nat × RawRegProg`. -/
 theorem compilePartrecToReg_primrec : Primrec compilePartrecToReg := by
   let σ := Nat × RawRegProg
   have hbin : ∀ {f : σ → σ → σ}, Primrec₂ f → Primrec₂ (fun (_ : Code) (q : Code × Code × σ × σ) => f q.2.2.1 q.2.2.2) := fun hf =>
@@ -1351,9 +1430,11 @@ theorem compilePartrecToReg_primrec : Primrec compilePartrecToReg := by
     (const baseRight) (hbin stepPair_primrec) (hbin stepComp_primrec) (hbin stepPrec_primrec) hun
   exact hrec.of_eq fun c => by induction c <;> simp_all [compilePartrecToReg]
 
+/-- `addConstProg` is primitive recursive. -/
 theorem addConstProg_primrec : Primrec addConstProg :=
   list_map list_range ((const 1).pair ((nat_add.comp snd (const 1)).pair (const 0))).to₂
 
+/-- `compilePartrecCallToReg` is primitive recursive in `(c, a)`. -/
 theorem compilePartrecCallToReg_primrec : Primrec₂ compilePartrecCallToReg :=
   (fst.comp (compilePartrecToReg_primrec.comp fst)).pair
     (seqProg_primrec.comp (addConstProg_primrec.comp snd) (snd.comp (compilePartrecToReg_primrec.comp fst)))

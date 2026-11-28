@@ -1,7 +1,20 @@
 import PNP.BinaryExternalParserPrefix
 import PNP.BinaryExternalRejection
 
-/-! Actual counted rejecting paths for every shape of malformed ordinary input. -/
+/-!
+# Counted Rejecting Execution Paths for Malformed Inputs (`PNP.BinaryExternalMalformedPaths`)
+
+This module derives exact step-counted `BinaryExternalRejection.Rejected`
+witnesses for every syntactic failure mode of `BoundedAcceptance.parse`:
+
+- Immediate prefix failures: empty word (`empty`, 2 steps) and leading `true`
+  bit (`prefix_one`, 2 steps).
+- Unterminated unary header fields: missing `e` terminator (`missing_e`,
+  `e + 4` steps) and missing `n` terminator (`missing_n`, `e + n + 6` steps).
+- Payload and suffix failures after a valid `(e, n)` header (`word e n w`):
+  payload shorter than `n` (`underlength`), unterminated unary exponent `s`
+  (`unterminated`), and trailing garbage after `unary s` (`trailing`).
+-/
 namespace PNP.BinaryExternalMalformedPaths
 open PNP.BinaryMachine PNP.ClockedSearch PNP.ExternalInitializerCandidate
 open PNP.ExternalInitializerBlocks PNP.BinaryExternalHelpers PNP.BinaryMovingPacketFuelCore
@@ -12,14 +25,20 @@ open PNP.OracleCircuit (unary)
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 10000
 
+/-- A raw word with a well-formed `(e, n)` prefix followed by arbitrary body
+`w`: `false :: unary e ++ unary n ++ w`. -/
  def word (e n : Nat) (w : Word) : Word := false::(unary e++unary n++w)
 
+/-- Tape congruence identifying the two-blank padded `raw e n w [] []`
+configuration with `initial (word e n w)`. -/
  theorem raw_padding (e n : Nat) (w : Word) : toConfig (raw e n w [] [])=toConfig (initial (word e n w)) := by
   simpa [raw,word,unary,initial,List.map_replicate,List.append_assoc] using
     PNP.BinaryTapeCongruence.padding 0 []
       (List.replicate e (some true)++some false::(List.replicate n (some true)++some false::w.map some))
       (some false) 0 2
 
+/-- Rejecting trace on padded `raw e n w [] []` when the remaining body `w` has
+strictly fewer than `n` bits (`w.length < n`). -/
  theorem underlength_raw (e n : Nat) (w : Word) (hn : w.length<n) :
     Rejected (raw e n w [] []) (e+3*n+w.length*w.length+2*n*w.length+16*w.length+19) := by
   have hp := prepare_prefix e n w [] []
@@ -33,10 +52,13 @@ set_option maxRecDepth 10000
   simp only [consumeCost]
   nlinarith
 
+/-- Rejecting trace from `initial (word e n w)` when `w.length < n`. -/
  theorem underlength (e n : Nat) (w : Word) (hn : w.length<n) :
     Rejected (initial (word e n w)) (e+3*n+w.length*w.length+2*n*w.length+16*w.length+19) :=
   congr (underlength_raw e n w hn) (raw_padding e n w)
 
+/-- Runs the prefix parser and length loop on `raw e x.length (x ++ rest) L R`
+up to `"readS"` positioned on `rest`. -/
  theorem raw_to_suffix (e : Nat) (x rest : Word) (L R : List Symbol) :
     Executes (step program) (raw e x.length (x++rest) L R)
       (3*x.length*x.length+14*x.length+e+5*(x++rest).length+16)
@@ -52,6 +74,8 @@ set_option maxRecDepth 10000
   simp only [consumeCost]
   ring
 
+/-- Rejecting trace when the trailing unary exponent `1^s` lacks its `false`
+terminator. -/
  theorem unterminated (e : Nat) (x : Word) (s : Nat) :
     Rejected (initial (word e x.length (x++List.replicate s true)))
       (3*x.length*x.length+13*x.length+e+6*(x++List.replicate s true).length+18) := by
@@ -63,6 +87,8 @@ set_option maxRecDepth 10000
   simp only [List.length_append,List.length_replicate]
   ring
 
+/-- Rejecting trace when extra bits `b :: rest` appear after a valid
+`unary s` suffix. -/
  theorem trailing (e : Nat) (x : Word) (s : Nat) (b : Bool) (rest : Word) :
     Rejected (initial (word e x.length (x++unary s++b::rest)))
       (3*x.length*x.length+14*x.length+e+5*(x++unary s++b::rest).length+s+19) := by
@@ -76,6 +102,7 @@ set_option maxRecDepth 10000
   convert hc using 1 <;> simp only [word,unary,List.append_assoc,List.cons_append,List.nil_append]
   omega
 
+/-- Consumes the leading `false` tag bit in 2 steps and enters `"readE"`. -/
  theorem first_e (w : Word) : Executes (step program) (initial (false::w)) 2
     (cursor (addr "readE") [none] (w.map some)) := by
   have henter := mem_at 0 (row "enter" reject (ref "prefixR" 3) reject) rfl
@@ -86,6 +113,7 @@ set_option maxRecDepth 10000
       some (cursor (addr "readE") [none] (w.map some)) := go_step_auto _ _ _ hm rfl
   exact Executes.next h₁ (Executes.next h₂ (Executes.refl _))
 
+/-- Consumes `false :: unary e` in `e + 4` steps and enters `"readN"`. -/
  theorem to_n (e : Nat) (w : Word) : Executes (step program) (initial (false::(unary e++w))) (e+4)
     (cursor (addr "readN") (none::(List.replicate e (some true)++[none])) (w.map some)) := by
   have hm := mem_at 2 (row "readE" reject (ref "endE" 3) (ref "readE" 2)) rfl
@@ -106,13 +134,17 @@ set_option maxRecDepth 10000
   have h := executes_trans h₀ (executes_trans hs (Executes.next h₁ (Executes.next h₂ (Executes.refl _))))
   convert h using 1 <;> first | omega | simp only [unary,List.append_assoc,List.cons_append,List.nil_append]
 
+/-- Rejects the empty input `[]` in 2 steps. -/
  theorem empty : Rejected (initial []) 2 := by
   have hm := mem_at 0 (row "enter" reject (ref "prefixR" 3) reject) rfl
   exact at_reject 0 [] [] none (node_ref_lookup _ _ _ _ hm _ rfl)
+
+/-- Rejects any input starting with `true` in 2 steps. -/
  theorem prefix_one (w : Word) : Rejected (initial (true::w)) 2 := by
   have hm := mem_at 0 (row "enter" reject (ref "prefixR" 3) reject) rfl
   exact at_reject 0 [] (w.map some) (some true) (node_ref_lookup _ _ _ _ hm _ rfl)
 
+/-- Rejects `false :: 1^e` (unterminated `e` field) in `e + 4` steps. -/
  theorem missing_e (e : Nat) : Rejected (initial (false::List.replicate e true)) (e+4) := by
   have hm := mem_at 2 (row "readE" reject (ref "endE" 3) (ref "readE" 2)) rfl
   have hp := first_e (List.replicate e true)
@@ -127,6 +159,8 @@ set_option maxRecDepth 10000
   convert h using 1
   omega
 
+/-- Rejects `false :: unary e ++ 1^n` (unterminated `n` field) in `e + n + 6`
+steps. -/
  theorem missing_n (e n : Nat) : Rejected (initial (false::(unary e++List.replicate n true))) (e+n+6) := by
   have hm := mem_at 4 (row "readN" reject (ref "endN" 3) (ref "readN" 2)) rfl
   have hp := to_n e (List.replicate n true)

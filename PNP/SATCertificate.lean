@@ -9,10 +9,45 @@ import PNP.ExistentialClockErasure
 import PNP.WordCertificates
 import Foundation.FirstOrder.Arithmetic.ISigma1.Prenex
 
-/-! Monotone binary formula codec, primitive-recursive and IΣ₁-internalized SAT
-membership, literal `PrenexBounded` Π₁ arithmetic certificate, fixed-program
-adequacy, constructive/classical equivalences (`R01–R04`), and `Primrec`
-polynomial-size `BinaryMachine → Formula` Cook-Levin reduction. -/
+/-!
+# Binary SAT Codec, `𝗜𝚺₁` Internalization, Arithmetic Certificates, and Cook-Levin (`PNP.SATCertificate`)
+
+This module constructs a self-contained binary SAT language `satWord`, internalizes it in
+`𝗜𝚺₁` / Peano arithmetic, builds literal `PrenexBounded` `Π₁` solver certificates and their
+classical/intuitionistic proof-theoretic equivalences, and proves a primitive-recursive
+polynomial-size Cook-Levin reduction from `InNP` to `satWord`:
+
+1. **Monotone binary formula codec & `Primrec satWord`**: Encodes `Formula n` as a
+   self-delimiting unary arity prefix followed by a Polish-prefix body (`encodeFormula` /
+   `decodeFormula`) whose bit-length strictly shrinks under variable restriction
+   (`encodeFormula_restrict_length_lt`). Defines `satWord`, bridges it to
+   `LocalCorrectness`, and proves `Primrec satWord` via a flat state-machine tokenizer and
+   reverse-Polish stack evaluator (`satWordRPN`).
+2. **`𝗜𝚺₁` internalization (`satWordDef`)**: Formalizes the tokenizer and RPN evaluator as
+   `𝚺ᴬ₁`-definable HFS primitive recursions, defines `Δ₁`-equivalent formulas `satWordPos`,
+   `satWordNeg`, `satWordDef`, and `satWordPi`, proves normalization invariance in `Peano`,
+   and verifies exact agreement with `satWord` on `Nat`.
+3. **Arithmetic SAT certificates & `Peano`/`Heyting` equivalences**: Builds the packed
+   candidate certificate `satCertRaw`, its literal `PrenexBounded` `Π₁` normal form
+   `satCert`, the existential solver sentence `satExists`, the dyadic presentation
+   `dyadicSatCert`, and the fixed-program existential-clock certificate `satPsi`. Proves
+   internal adequacy (`satCorrect ∧ satPolytime ↔ satRawCert` in `𝗜𝚺₁`), negative-translation
+   erasure in `Heyting`, witness extraction, double-negation stability equivalences, and
+   finite-counterexample refutation.
+4. **Primitive-recursive polynomial-size Cook-Levin reduction**: Compiles `T` steps of a
+   `BinaryMachine.Program` on `x ++ w` (`|w| = m`) over a flat tape window into a Boolean
+   DAG (`tableauDAG`), applies Tseitin compilation (`compileDAG`, `compileTableauWord`),
+   and proves `inNP_polyPrimrecReduces_satWord` with an explicit degree-6 length bound.
+
+## Modeling Boundaries
+
+- `InP` and `InNP` are formulated over `BinaryMachine.Program` with polynomial step bounds
+  `c * (x.length + 1) ^ k` and witness lengths `cw * (x.length + 1) ^ kw`.
+- `PolyPrimrecReduces` establishes a primitive-recursive, polynomial-size many-one reduction
+  rather than a polynomial-time Turing reduction.
+- This module defines encodings, reductions, and proof-theoretic equivalences; it neither
+  assumes nor decides `InP satWord`.
+-/
 set_option maxHeartbeats 1600000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
@@ -20,18 +55,22 @@ set_option linter.unusedSectionVars false
 namespace PNP.SATCertificate
 open PNP.FiniteSearch PNP.LocalCorrectness PNP.HFSWordTable
 
+/-- Raw binary input word represented as a list of Booleans. -/
 abbrev Word := List Bool
 
 /-- Self-delimiting unary prefix: `n` ones followed by one zero (`n + 1` bits). -/
 def unary (n : Nat) : Word := List.replicate n true ++ [false]
 
+/-- Parses a leading self-delimiting `unary n` prefix, returning `(n, rest)` or `none` if no terminating `false` bit exists. -/
 def parseUnary : Word → Option (Nat × Word)
   | [] => none
   | false :: xs => some (0, xs)
   | true :: xs => (parseUnary xs).map fun p => (p.1 + 1, p.2)
 
+/-- The unary encoding of `n` has bit-length `n + 1`. -/
 @[simp] theorem unary_length (n : Nat) : (unary n).length = n + 1 := by simp [unary]
 
+/-- `parseUnary` recovers `(n, rest)` from `unary n ++ rest`. -/
 @[simp] theorem parseUnary_append (n : Nat) (rest : Word) :
     parseUnary (unary n ++ rest) = some (n, rest) := by
   induction n with
@@ -40,6 +79,7 @@ def parseUnary : Word → Option (Nat × Word)
       simpa only [unary, List.replicate_succ, List.cons_append, parseUnary, Option.map_some] using
         congrArg (Option.map fun p : Nat × Word => (p.1 + 1, p.2)) ih
 
+/-- Soundness of `parseUnary`: returning `some (n, rest)` implies `xs = unary n ++ rest`. -/
 theorem parseUnary_sound {xs : Word} {n : Nat} {rest : Word}
     (h : parseUnary xs = some (n, rest)) : xs = unary n ++ rest := by
   induction xs generalizing n rest with
@@ -61,11 +101,14 @@ def encodeBody {n : Nat} : Formula n → Word
   | .conj g₁ g₂ => [true, false] ++ encodeBody g₁ ++ encodeBody g₂
   | .var i => [true, true, true] ++ unary i.val
 
+/-- Self-delimiting binary encoding of a `Formula n`: `unary n` followed by its Polish-prefix body. -/
 def encodeFormula {n : Nat} (f : Formula n) : Word := unary n ++ encodeBody f
 
+/-- Every encoded formula body has length at least `2` bits. -/
 theorem encodeBody_length_ge_two {n : Nat} (f : Formula n) : 2 ≤ (encodeBody f).length := by
   cases f <;> simp [encodeBody]
 
+/-- Restricting variable `0` to `b` does not increase the bit-length of `encodeBody f`. -/
 theorem encodeBody_restrict_length_le {n : Nat} (f : Formula (n + 1)) (b : Bool) :
     (encodeBody (f.restrict b)).length ≤ (encodeBody f).length := by
   induction f with
@@ -85,6 +128,7 @@ theorem encodeFormula_restrict_length_lt {n : Nat} (f : Formula (n + 1)) (b : Bo
   simp only [encodeFormula, List.length_append, unary_length]
   omega
 
+/-- Fuel-bounded Polish-prefix decoder for a `Formula n` body, returning the parsed formula and unconsumed suffix. -/
 def decodeBody (n : Nat) : Nat → Word → Option (Formula n × Word)
   | 0, _ => none
   | _ + 1, false :: false :: rest => some (.falsum, rest)
@@ -98,11 +142,13 @@ def decodeBody (n : Nat) : Nat → Word → Option (Formula n × Word)
       if h : i < n then some (.var ⟨i, h⟩, r) else none
   | _ + 1, _ => none
 
+/-- Total binary formula decoder: parses the unary arity `n`, decodes one `Formula n` body, and requires an empty remainder. -/
 def decodeFormula (xs : Word) : Option (Σ n, Formula n) := do
   let (n, tail) ← parseUnary xs
   let (f, rest) ← decodeBody n tail.length tail
   if rest.isEmpty then some ⟨n, f⟩ else none
 
+/-- Left-inverse property of `decodeBody` on `encodeBody f ++ rest` whenever `fuel ≥ (encodeBody f).length`. -/
 theorem decodeBody_encodeBody {n : Nat} (f : Formula n) :
     ∀ {fuel : Nat} (rest : Word), (encodeBody f).length ≤ fuel →
       decodeBody n fuel (encodeBody f ++ rest) = some (f, rest) := by
@@ -131,6 +177,7 @@ theorem decodeBody_encodeBody {n : Nat} (f : Formula n) :
       | succ _ =>
           simp [encodeBody, List.append_assoc, decodeBody, i.isLt]
 
+/-- Soundness of `decodeBody`: a successful parse `some (f, rest)` reconstructs `xs = encodeBody f ++ rest`. -/
 theorem decodeBody_sound {n fuel : Nat} {xs rest : Word} {f : Formula n}
     (h : decodeBody n fuel xs = some (f, rest)) : xs = encodeBody f ++ rest := by
   induction fuel generalizing xs rest f with
@@ -161,12 +208,14 @@ theorem decodeBody_sound {n fuel : Nat} {xs rest : Word} {f : Formula n}
           rw [parseUnary_sound hp]; simp [encodeBody]
       | [] | [_] | true :: true :: false :: _ => simp [decodeBody] at h
 
+/-- `decodeFormula` is a left inverse to `encodeFormula`. -/
 @[simp] theorem decodeFormula_encodeFormula {n : Nat} (f : Formula n) :
     decodeFormula (encodeFormula f) = some ⟨n, f⟩ := by
   have hb := decodeBody_encodeBody f [] (Nat.le_refl _)
   simp only [List.append_nil] at hb
   simp [decodeFormula, encodeFormula, hb]
 
+/-- Soundness of `decodeFormula`: `decodeFormula xs = some ⟨n, f⟩` implies `xs = encodeFormula f`. -/
 theorem decodeFormula_sound {xs : Word} {n : Nat} {f : Formula n}
     (h : decodeFormula xs = some ⟨n, f⟩) : xs = encodeFormula f := by
   unfold decodeFormula at h
@@ -180,10 +229,12 @@ theorem decodeFormula_sound {xs : Word} {n : Nat} {f : Formula n}
       cases h
       simp [encodeFormula, parseUnary_sound hp, decodeBody_sound hb, hrest]
 
+/-- Characterization of `decodeFormula xs = some ⟨n, f⟩` as exact equality `xs = encodeFormula f`. -/
 theorem decodeFormula_eq_some_iff (xs : Word) (n : Nat) (f : Formula n) :
     decodeFormula xs = some ⟨n, f⟩ ↔ xs = encodeFormula f :=
   ⟨decodeFormula_sound, fun h => h ▸ decodeFormula_encodeFormula f⟩
 
+/-- `encodeFormula` is injective across dependent pairs `Σ k, Formula k`. -/
 theorem encodeFormula_injective {n m : Nat} {f : Formula n} {g : Formula m}
     (h : encodeFormula f = encodeFormula g) : (⟨n, f⟩ : Σ k, Formula k) = ⟨m, g⟩ := by
   have hd := congrArg decodeFormula h
@@ -195,13 +246,16 @@ def satWord (xs : Word) : Bool :=
   | none => false
   | some ⟨_, f⟩ => FiniteSearch.sat f
 
+/-- On valid formula encodings `encodeFormula f`, `satWord` agrees with `FiniteSearch.sat f`. -/
 @[simp] theorem satWord_encodeFormula {n : Nat} (f : Formula n) :
     satWord (encodeFormula f) = FiniteSearch.sat f := by simp [satWord]
 
+/-- `satWord (encodeFormula f) = true` iff `f` is `FiniteSearch.Satisfiable`. -/
 theorem satWord_encodeFormula_iff {n : Nat} (f : Formula n) :
     satWord (encodeFormula f) = true ↔ FiniteSearch.Satisfiable f := by
   rw [satWord_encodeFormula, sat_iff_satisfiable]
 
+/-- Malformed words (`decodeFormula xs = none`) are rejected by `satWord`. -/
 theorem satWord_malformed {xs : Word} (h : decodeFormula xs = none) : satWord xs = false := by
   simp [satWord, h]
 
@@ -217,17 +271,17 @@ theorem satWord_malformed {xs : Word} (h : decodeFormula xs = none) : satWord xs
         simp [decodeFormula, List.replicate_succ, parseUnary, decodeBody]
       exact satWord_malformed hd
 
-/-- Bridge to `LocalCorrectness`: clocked runs on `encodeFormula` pass all local
-restriction tests iff they agree with `satWord` on every valid formula, and
-decide `satWord` globally iff they also reject malformed words. -/
+/-- Adapts packed clocked candidate `w` to `LocalCorrectness.BoundedCandidate` by running it on `encodeFormula f`. -/
 def candidateRun (w : Nat) : BoundedCandidate :=
   fun _ f => PNP.CodedClockedFamily.run w (encodeFormula f)
 
+/-- `candidateRun w` passes all `LocalCorrectness` restriction tests iff `run w` agrees with `sat` on every `encodeFormula f`. -/
 theorem passesLocalTests_candidateRun_iff (w : Nat) :
     PassesLocalTests (candidateRun w) ↔
       ∀ n (f : Formula n), PNP.CodedClockedFamily.run w (encodeFormula f) = some (sat f) :=
   passesLocalTests_iff_boundedCorrect (candidateRun w)
 
+/-- Packed candidate `w` decides `satWord` within its clock iff `candidateRun w` passes local tests and `run w` returns `some false` on every malformed word. -/
 theorem correctWithinClock_satWord_iff_localTests (w : Nat) :
     PNP.ClockedDiagonal.CorrectWithinClock PNP.CodedClockedFamily.run satWord w ↔
       PassesLocalTests (candidateRun w) ∧
@@ -245,8 +299,10 @@ theorem correctWithinClock_satWord_iff_localTests (w : Nat) :
 
 /-! ### Token/RPN Evaluator & `Primrec satWord` -/
 
+/-- State `(phase, (arity, (curVar, revTokens)))` of the single-pass formula tokenizer. -/
 abbrev TokState := Nat × (Nat × (Nat × List Nat))
 
+/-- One-bit transition of the formula tokenizer: phase `0` reads unary arity, phases `1–5` decode Polish opcodes/variables into reversed tokens, and phase `6` is an absorbing error state. -/
 def tokStep (st : TokState) (b : Bool) : TokState :=
   let n := st.2.1; let cur := st.2.2.1; let rev := st.2.2.2
   match st.1 with
@@ -261,8 +317,10 @@ def tokStep (st : TokState) (b : Bool) : TokState :=
       else (6, (0, (0, [])))
   | _ => (6, (0, (0, [])))
 
+/-- Runs `tokStep` across `xs` from initial state `(0, (0, (0, [])))`, yielding the final `TokState`. -/
 def tokenize (xs : Word) : TokState := xs.foldl tokStep (0, (0, (0, [])))
 
+/-- One token step of the reverse-Polish Boolean stack evaluator under assignment bitmask `a`; once the validity flag becomes `false` it stays `false`. -/
 def rpnStep (a : Nat) (st : Bool × List Bool) (tok : Nat) : Bool × List Bool :=
   if !st.1 then (false, [])
   else match tok with
@@ -277,6 +335,7 @@ def rpnStep (a : Nat) (st : Bool × List Bool) (tok : Nat) : Bool × List Bool :
       | _ => (false, [])
   | k + 3 => (true, a.testBit k :: st.2)
 
+/-- Evaluates an encoded formula `xs` under bitmask assignment `a : Nat` by tokenizing `xs` and folding `rpnStep a` over the reversed token stream; returns `none` on malformed input. -/
 def evalFormulaNat (xs : Word) (a : Nat) : Option Bool :=
   let st := tokenize xs
   if st.1 = 1 then
@@ -288,12 +347,14 @@ def evalFormulaNat (xs : Word) (a : Nat) : Option Bool :=
     else none
   else none
 
+/-- Converts a `Formula n` into its Polish-order token stream (`0` = falsum, `1` = neg, `2` = conj, `i + 3` = var `i`). -/
 def bodyTokens {n : Nat} : Formula n → List Nat
   | .falsum => [0]
   | .neg g => 1 :: bodyTokens g
   | .conj g₁ g₂ => 2 :: (bodyTokens g₁ ++ bodyTokens g₂)
   | .var i => [i.val + 3]
 
+/-- Encodes a single formula token back into its bit-level Polish opcode representation. -/
 def encodeToken : Nat → Word
   | 0 => [false, false]
   | 1 => [false, true]
@@ -554,6 +615,7 @@ private theorem rpn_empty_nil (a : Nat) (rem : List Nat)
           | 2 => rcases stk' with _ | ⟨_, _ | _⟩ <;> simp [rpnStep] at h
           | _ + 3 => simp [rpnStep] at h
 
+/-- `evalFormulaNat xs a` returns `some (f.eval (fun i => a.testBit i.val))` when `decodeFormula xs = some ⟨_, f⟩`, and `none` when `xs` is malformed. -/
 theorem evalFormulaNat_eq (xs : Word) (a : Nat) :
     evalFormulaNat xs a =
       match decodeFormula xs with
@@ -617,10 +679,12 @@ private theorem testBit_packAssignment {n : Nat} (a : Assignment n) (i : Fin n) 
         rw [Nat.testBit_succ, hdiv]
         exact ih (fun k => a k.succ) j
 
+/-- Primitive-recursive SAT decision procedure: checks tokenizer acceptance (`phase = 1`) and tests whether any `a < 2 ^ arity` satisfies `evalFormulaNat xs a = some true`. -/
 def satWordRPN (xs : Word) : Bool :=
   let st := tokenize xs
   (st.1 == 1) && (List.range (2 ^ st.2.1)).any fun a => evalFormulaNat xs a == some true
 
+/-- The token/RPN decision procedure `satWordRPN` agrees extensionally with `satWord`. -/
 theorem satWordRPN_eq_satWord (xs : Word) : satWordRPN xs = satWord xs := by
   apply Bool.eq_iff_iff.mpr
   rcases hd : decodeFormula xs with _ | ⟨n, f⟩
@@ -739,6 +803,7 @@ private theorem evalFormulaNat_primrec : Primrec₂ evalFormulaNat := by
     | true => rcases stk with _ | ⟨b, _ | _⟩ <;> simp
   · rfl
 
+/-- `satWord : Word → Bool` is primitive recursive. -/
 theorem satWord_primrec : Primrec satWord := by
   classical
   have hbound : Primrec (fun xs : Word => 2 ^ (tokenize xs).2.1) :=
@@ -838,6 +903,7 @@ open PNP.ArithmeticExecution
 section ModelDefs
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- Model-level (`V ⊧* 𝗜𝚺₁`) transition function for the tokenizer over HFS-encoded states, reading symbol `2` as `true` and any other symbol as `false`. -/
 noncomputable def tokNextState (sym st : V) : V :=
   let ph := label st; let n := leftTape st; let cur := head st; let rev := rightTape st
   if ph = 0 then
@@ -856,6 +922,7 @@ noncomputable def tokNextState (sym st : V) : V :=
     else state 6 0 0 0
   else state 6 0 0 0
 
+/-- `𝚺ᴬ₁` formula defining the phase-`0` (unary arity prefix) transition of `tokNextState`. -/
 def tokPh0Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “st' sym st. ∃ n, !leftDef n st ∧
     ((sym = 2 ∧ !stateDef st' 0 (n + 1) 0 0) ∨ (sym ≠ 2 ∧ !stateDef st' 1 n 0 0))”
@@ -865,6 +932,7 @@ def tokPh0Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
       st' = (if sym = 2 then state 0 (leftTape st + 1) 0 0 else state 1 (leftTape st) 0 0) := by
   unfold tokPh0Def; eval_sigma; apply ite_iff
 
+/-- `𝚺ᴬ₁` formula defining the phase-`1` (leading opcode bit) transition of `tokNextState`. -/
 def tokPh1Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “st' sym st. ∃ n rev, !leftDef n st ∧ !rightDef rev st ∧
     ((sym = 2 ∧ !stateDef st' 3 n 0 rev) ∨ (sym ≠ 2 ∧ !stateDef st' 2 n 0 rev))”
@@ -874,6 +942,7 @@ def tokPh1Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
       st' = (if sym = 2 then state 3 (leftTape st) 0 (rightTape st) else state 2 (leftTape st) 0 (rightTape st)) := by
   unfold tokPh1Def; eval_sigma; apply ite_iff
 
+/-- `𝚺ᴬ₁` formula defining the phase-`2` (`falsum`/`neg` opcode second bit) transition of `tokNextState`. -/
 def tokPh2Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “st' sym st. ∃ n rev r', !leftDef n st ∧ !rightDef rev st ∧ !stateDef st' 1 n 0 r' ∧
     ((sym = 2 ∧ !adjoinDef r' 1 rev) ∨ (sym ≠ 2 ∧ !adjoinDef r' 0 rev))”
@@ -883,6 +952,7 @@ def tokPh2Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
       st' = (if sym = 2 then state 1 (leftTape st) 0 (1 ∷ rightTape st) else state 1 (leftTape st) 0 (0 ∷ rightTape st)) := by
   unfold tokPh2Def; eval_sigma; by_cases hs : sym = 2 <;> simp [hs]
 
+/-- `𝚺ᴬ₁` formula defining the phase-`3` (`conj`/`var` prefix second bit) transition of `tokNextState`. -/
 def tokPh3Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “st' sym st. ∃ n rev, !leftDef n st ∧ !rightDef rev st ∧
     ((sym = 2 ∧ !stateDef st' 4 n 0 rev) ∨
@@ -893,6 +963,7 @@ def tokPh3Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
       st' = (if sym = 2 then state 4 (leftTape st) 0 (rightTape st) else state 1 (leftTape st) 0 (2 ∷ rightTape st)) := by
   unfold tokPh3Def; eval_sigma; apply ite_iff
 
+/-- `𝚺ᴬ₁` formula defining the phase-`4` (third bit of variable prefix `111`) transition of `tokNextState`. -/
 def tokPh4Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “st' sym st. ∃ n rev, !leftDef n st ∧ !rightDef rev st ∧
     ((sym = 2 ∧ !stateDef st' 5 n 0 rev) ∨ (sym ≠ 2 ∧ !stateDef st' 6 0 0 0))”
@@ -902,6 +973,7 @@ def tokPh4Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
       st' = (if sym = 2 then state 5 (leftTape st) 0 (rightTape st) else state 6 0 0 0) := by
   unfold tokPh4Def; eval_sigma; apply ite_iff
 
+/-- `𝚺ᴬ₁` formula defining the phase-`5` (unary variable index with bounds check `cur < n`) transition of `tokNextState`. -/
 def tokPh5Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “st' sym st. ∃ n cur rev, !leftDef n st ∧ !headDef cur st ∧ !rightDef rev st ∧
     ((sym = 2 ∧ !stateDef st' 5 n (cur + 1) rev) ∨
@@ -915,6 +987,7 @@ def tokPh5Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
         else state 6 0 0 0) := by
   unfold tokPh5Def; eval_sigma; apply ite2_iff
 
+/-- `𝚺ᴬ₁` formula defining the full tokenizer transition `tokNextState`. -/
 def tokNextStateDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “st' sym st. ∃ ph, !pi₁Def ph st ∧
     ((ph = 0 ∧ !tokPh0Def st' sym st) ∨
@@ -925,24 +998,29 @@ def tokNextStateDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
      (ph = 5 ∧ !tokPh5Def st' sym st) ∨
      (¬(ph = 0 ∨ ph = 1 ∨ ph = 2 ∨ ph = 3 ∨ ph = 4 ∨ ph = 5) ∧ !stateDef st' 6 0 0 0))”
 
+/-- In any `V ⊧* 𝗜𝚺₁`, `tokNextStateDef` defines the graph of `tokNextState`. -/
 @[simp] theorem tokNextStateDef_eval (st' sym st : V) :
     tokNextStateDef.val.Evalb ![st', sym, st] ↔ st' = tokNextState sym st := by
   unfold tokNextStateDef tokNextState label; eval_sigma
   simp only [tokPh0Def_eval, tokPh1Def_eval, tokPh2Def_eval, tokPh3Def_eval, tokPh4Def_eval, tokPh5Def_eval]
   apply ite6_num
 
+/-- Single tape-consuming step of the internalized tokenizer on pair `z = ⟪remainingInput, tokState⟫`, staying fixed once `remainingInput = 0`. -/
 noncomputable def tokStepV (z : V) : V :=
   if π₁ z = 0 then z else ⟪sndIdx (π₁ z), tokNextState (fstIdx (π₁ z)) (π₂ z)⟫
 
+/-- `𝚺ᴬ₁` formula defining the graph of `tokStepV`. -/
 def tokStepDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “u z. ∃ v st, !pi₁Def v z ∧ !pi₂Def st z ∧
     ((v = 0 ∧ u = z) ∨
      (v ≠ 0 ∧ ∃ sym v' st', !fstIdxDef sym v ∧ !sndIdxDef v' v ∧
        !tokNextStateDef st' sym st ∧ !pairDef u v' st'))”
 
+/-- In any `V ⊧* 𝗜𝚺₁`, `tokStepDef` defines the graph of `tokStepV`. -/
 @[simp] theorem tokStepDef_eval (u z : V) : tokStepDef.val.Evalb ![u, z] ↔ u = tokStepV z := by
   unfold tokStepDef tokStepV; eval_sigma; simp only [tokNextStateDef_eval, ex_and_l, ex_eq]; apply ite_iff
 
+/-- Primitive-recursion blueprint iterating `tokStepDef` from `⟪v₀, state 0 0 0 0⟫`. -/
 def tokBlueprint : PR.Blueprint 1 where
   zero := .mkSigma “z v₀. ∃ st0, !stateDef st0 0 0 0 0 ∧ !pairDef z v₀ st0”
   succ := .mkSigma “u z i v₀. !tokStepDef u z”
@@ -950,48 +1028,62 @@ def tokBlueprint : PR.Blueprint 1 where
 private theorem tokBlueprint_succ_val : tokBlueprint.succ.val = ↑tokStepDef/[#0, #1] := by
   delta tokBlueprint; rw [bp_succ, v_mkS]
 
+/-- Model-level realization of `tokBlueprint` in `V ⊧* 𝗜𝚺₁`. -/
 noncomputable def tokConstruction : PR.Construction V tokBlueprint where
   zero := fun v => ⟪v 0, state 0 0 0 0⟫
   succ := fun _ _ z => tokStepV z
   zero_defined := .mk fun _ => by delta tokBlueprint; eval_sigma
   succ_defined := .mk fun _ => by rw [tokBlueprint_succ_val]; eval_sigma; exact tokStepDef_eval _ _
 
+/-- `t`-step iteration of `tokStepV` starting from encoded input list `v₀` and initial tokenizer state `state 0 0 0 0`. -/
 noncomputable def tokIter (v₀ t : V) : V := tokConstruction.result ![v₀] t
+/-- `𝚺ᴬ₁` formula defining `tokIter` via `tokBlueprint.resultDef`. -/
 def tokIterDef : 𝚺ᴬ₁.Semisentence 3 := tokBlueprint.resultDef
 instance tokIter_defined : 𝚺ᴬ₁-Function₂[V] (fun t v₀ => tokIter v₀ t) via tokIterDef :=
   .mk fun _ => by simp [tokIterDef, tokConstruction.result_defined_iff]; rfl
 
+/-- Base case `t = 0` of `tokIter`. -/
 @[simp] theorem tokIter_zero (v₀ : V) : tokIter v₀ 0 = ⟪v₀, state 0 0 0 0⟫ := by
   simp [tokIter, tokConstruction]
+/-- Step equation `t + 1` of `tokIter`. -/
 @[simp] theorem tokIter_succ (v₀ t : V) : tokIter v₀ (t + 1) = tokStepV (tokIter v₀ t) := by
   simp [tokIter, tokConstruction]
 
+/-- Final internalized tokenizer state obtained by running `tokIter` for `WordNormalization.length x` steps on `input x`. -/
 noncomputable def tokOut (x : V) : V := π₂ (tokIter (input x) (WordNormalization.length x))
+/-- `𝚺ᴬ₁` formula defining the graph of `tokOut`. -/
 def tokOutDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “st x. ∃ v l z, !inputDef v x ∧ !WordNormalization.lengthDef l x ∧ !tokIterDef z l v ∧ !pi₂Def st z”
+/-- In any `V ⊧* 𝗜𝚺₁`, `tokOutDef` defines the graph of `tokOut`. -/
 @[simp] theorem tokOutDef_eval (st x : V) : tokOutDef.val.Evalb ![st, x] ↔ st = tokOut x := by
   unfold tokOutDef tokOut; eval_sigma
 instance tokOut_defined : 𝚺ᴬ₁-Function₁[V] tokOut via tokOutDef :=
   .mk fun v => by rw [Matrix.fun_eq_vec_two v]; exact tokOutDef_eval _ _
 instance tokOut_definable : 𝚺ᴬ₁-Function₁[V] tokOut := tokOut_defined.to_definable
 
+/-- Extracted formula arity (`leftTape (tokOut x)`) of an HFS-encoded word `x`. -/
 noncomputable def arityHFS (x : V) : V := leftTape (tokOut x)
+/-- `𝚺ᴬ₁` formula defining the graph of `arityHFS`. -/
 def arityDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “n x. ∃ st, !tokOutDef st x ∧ !leftDef n st”
+/-- In any `V ⊧* 𝗜𝚺₁`, `arityDef` defines the graph of `arityHFS`. -/
 @[simp] theorem arityDef_eval (n x : V) : arityDef.val.Evalb ![n, x] ↔ n = arityHFS x := by
   unfold arityDef arityHFS; eval_sigma
 instance arityHFS_defined : 𝚺ᴬ₁-Function₁[V] arityHFS via arityDef :=
   .mk fun v => by rw [Matrix.fun_eq_vec_two v]; exact arityDef_eval _ _
 instance arityHFS_definable : 𝚺ᴬ₁-Function₁[V] arityHFS := arityHFS_defined.to_definable
 
+/-- Evaluates variable token `tok = idx + 3` against bitset assignment `a`, returning `1` if `idx ∈ a` and `0` otherwise. -/
 noncomputable def rpnBit (a tok : V) : V := by
   classical
   exact if ∃ idx ≤ tok, tok = idx + 3 ∧ idx ∈ a then 1 else 0
 
+/-- `𝚺ᴬ₁` formula defining the graph of `rpnBit`. -/
 def rpnVarBitDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “bit a tok. ((∃ idx <⁺ tok, tok = idx + 3 ∧ idx ∈ a) ∧ bit = 1) ∨
     ((∀ idx <⁺ tok, tok = idx + 3 → idx ∉ a) ∧ bit = 0)”
 
+/-- In any `V ⊧* 𝗜𝚺₁`, `rpnVarBitDef` defines the graph of `rpnBit`. -/
 @[simp] theorem rpnVarBitDef_eval (bit a tok : V) :
     rpnVarBitDef.val.Evalb ![bit, a, tok] ↔ bit = rpnBit a tok := by
   classical
@@ -1001,6 +1093,7 @@ def rpnVarBitDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
     push Not at h
     exact fun _ => h
 
+/-- Model-level RPN stack transition consuming the head token of `ts` against stack `stk` and assignment `a`; returns `⟪0, ⟪0, 0⟫⟫` on stack underflow. -/
 noncomputable def rpnBranch (a ts stk : V) : V :=
   let tok := fstIdx ts; let ts' := sndIdx ts
   if tok = 0 then ⟪ts', ⟪1, 0 ∷ stk⟫⟫
@@ -1011,23 +1104,28 @@ noncomputable def rpnBranch (a ts stk : V) : V :=
     else ⟪ts', ⟪1, (fstIdx stk * fstIdx (sndIdx stk)) ∷ sndIdx (sndIdx stk)⟫⟫
   else ⟪ts', ⟪1, rpnBit a tok ∷ stk⟫⟫
 
+/-- `𝚺ᴬ₁` helper formula constructing the valid RPN configuration `⟪ts', ⟪1, bit ∷ stk⟫⟫`. -/
 def rpnPushDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “u ts' bit stk. ∃ s' r', !adjoinDef s' bit stk ∧ !pairDef r' 1 s' ∧ !pairDef u ts' r'”
 
+/-- Evaluation characterization of `rpnPushDef` in `V ⊧* 𝗜𝚺₁`. -/
 @[simp] theorem rpnPushDef_eval (u ts' bit stk : V) :
     rpnPushDef.val.Evalb ![u, ts', bit, stk] ↔ u = ⟪ts', ⟪1, bit ∷ stk⟫⟫ := by
   unfold rpnPushDef; eval_sigma
 
+/-- `𝚺ᴬ₁` helper formula for the non-underflowing conjunction branch (`tok = 2`) of `rpnBranch`. -/
 def rpnConjDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “u ts' stk. stk ≠ 0 ∧ ∃ b₁ tl b₂ tl₂,
     !fstIdxDef b₁ stk ∧ !sndIdxDef tl stk ∧ tl ≠ 0 ∧
     !fstIdxDef b₂ tl ∧ !sndIdxDef tl₂ tl ∧ !rpnPushDef u ts' (b₁ * b₂) tl₂”
 
+/-- Evaluation characterization of `rpnConjDef` in `V ⊧* 𝗜𝚺₁`. -/
 @[simp] theorem rpnConjDef_eval (u ts' stk : V) :
     rpnConjDef.val.Evalb ![u, ts', stk] ↔
       stk ≠ 0 ∧ sndIdx stk ≠ 0 ∧ u = ⟪ts', ⟪1, (fstIdx stk * fstIdx (sndIdx stk)) ∷ sndIdx (sndIdx stk)⟫⟫ := by
   unfold rpnConjDef; eval_sigma; simp only [rpnPushDef_eval, and_assoc]
 
+/-- `𝚺ᴬ₁` formula defining the graph of `rpnBranch`. -/
 def rpnBranchDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “u a ts stk. ∃ tok ts', !fstIdxDef tok ts ∧ !sndIdxDef ts' ts ∧
     ((tok = 0 ∧ !rpnPushDef u ts' 0 stk) ∨
@@ -1038,6 +1136,7 @@ def rpnBranchDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
      (tok = 2 ∧ !rpnConjDef u ts' stk) ∨
      (¬(tok = 0 ∨ tok = 1 ∨ tok = 2) ∧ ∃ bit, !rpnVarBitDef bit a tok ∧ !rpnPushDef u ts' bit stk))”
 
+/-- In any `V ⊧* 𝗜𝚺₁`, `rpnBranchDef` defines the graph of `rpnBranch`. -/
 @[simp] theorem rpnBranchDef_eval (u a ts stk : V) :
     rpnBranchDef.val.Evalb ![u, a, ts, stk] ↔ u = rpnBranch a ts stk := by
   unfold rpnBranchDef rpnBranch; eval_sigma
@@ -1051,18 +1150,22 @@ def rpnBranchDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
         · by_cases hs1 : sndIdx stk = 0 <;> simp [ht0, ht1, ht2, hs0, hs1]
       · simp [ht0, ht1, ht2]
 
+/-- Single step of the internalized RPN evaluator on `z = ⟪tokens, ⟪ok, stk⟫⟫`, remaining fixed once `tokens = 0` or `ok = 0`. -/
 noncomputable def rpnStepV (a z : V) : V :=
   if π₁ z = 0 ∨ π₁ (π₂ z) = 0 then z
   else rpnBranch a (π₁ z) (π₂ (π₂ z))
 
+/-- `𝚺ᴬ₁` formula defining the graph of `rpnStepV`. -/
 def rpnStepDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “u a z. ∃ ts r ok stk, !pi₁Def ts z ∧ !pi₂Def r z ∧ !pi₁Def ok r ∧ !pi₂Def stk r ∧
     (((ts = 0 ∨ ok = 0) ∧ u = z) ∨ (ts ≠ 0 ∧ ok ≠ 0 ∧ !rpnBranchDef u a ts stk))”
 
+/-- In any `V ⊧* 𝗜𝚺₁`, `rpnStepDef` defines the graph of `rpnStepV`. -/
 @[simp] theorem rpnStepDef_eval (u a z : V) :
     rpnStepDef.val.Evalb ![u, a, z] ↔ u = rpnStepV a z := by
   unfold rpnStepDef rpnStepV; eval_sigma; simp only [rpnBranchDef_eval, ← and_assoc, ← not_or]; apply ite_iff
 
+/-- Primitive-recursion blueprint iterating `rpnStepDef` from `⟪rev₀, ⟪1, 0⟫⟫` with assignment parameter `a`. -/
 def rpnBlueprint : PR.Blueprint 2 where
   zero := .mkSigma “z rev₀ a. ∃ r, !pairDef r 1 0 ∧ !pairDef z rev₀ r”
   succ := .mkSigma “u z i rev₀ a. !rpnStepDef u a z”
@@ -1070,28 +1173,36 @@ def rpnBlueprint : PR.Blueprint 2 where
 private theorem rpnBlueprint_succ_val : rpnBlueprint.succ.val = ↑rpnStepDef/[#0, #4, #1] := by
   delta rpnBlueprint; rw [bp_succ, v_mkS]
 
+/-- Model-level realization of `rpnBlueprint` in `V ⊧* 𝗜𝚺₁`. -/
 noncomputable def rpnConstruction : PR.Construction V rpnBlueprint where
   zero := fun v => ⟪v 0, ⟪1, 0⟫⟫
   succ := fun v _ z => rpnStepV (v 1) z
   zero_defined := .mk fun _ => by delta rpnBlueprint; eval_sigma
   succ_defined := .mk fun _ => by rw [rpnBlueprint_succ_val]; eval_sigma; exact rpnStepDef_eval _ _ _
 
+/-- `t`-step iteration of `rpnStepV a` starting from reversed token list `rev₀` and empty valid stack `⟪1, 0⟫`. -/
 noncomputable def rpnIter (rev₀ a t : V) : V := rpnConstruction.result ![rev₀, a] t
+/-- `𝚺ᴬ₁` formula defining `rpnIter` via `rpnBlueprint.resultDef`. -/
 def rpnIterDef : 𝚺ᴬ₁.Semisentence 4 := rpnBlueprint.resultDef
 instance rpnIter_defined : 𝚺ᴬ₁-Function₃[V] (fun t rev₀ a => rpnIter rev₀ a t) via rpnIterDef :=
   .mk fun _ => by simp [rpnIterDef, rpnConstruction.result_defined_iff]; rfl
 
+/-- Base case `t = 0` of `rpnIter`. -/
 @[simp] theorem rpnIter_zero (rev₀ a : V) : rpnIter rev₀ a 0 = ⟪rev₀, ⟪1, 0⟫⟫ := by
   simp [rpnIter, rpnConstruction]
+/-- Step equation `t + 1` of `rpnIter`. -/
 @[simp] theorem rpnIter_succ (rev₀ a t : V) : rpnIter rev₀ a (t + 1) = rpnStepV a (rpnIter rev₀ a t) := by
   simp [rpnIter, rpnConstruction]
 
+/-- Final `(ok, stk)` pair produced by running `rpnIter` over the reversed token list `rightTape st` under assignment `a`. -/
 noncomputable def rpnOut (st a : V) : V :=
   π₂ (rpnIter (rightTape st) a (len (rightTape st)))
 
+/-- `𝚺ᴬ₁` formula defining the graph of `rpnOut`. -/
 def rpnOutDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “r st a. ∃ rev k rz, !rightDef rev st ∧ !lenDef k rev ∧ !rpnIterDef rz k rev a ∧ !pi₂Def r rz”
 
+/-- In any `V ⊧* 𝗜𝚺₁`, `rpnOutDef` defines the graph of `rpnOut`. -/
 @[simp] theorem rpnOutDef_eval (r st a : V) :
     rpnOutDef.val.Evalb ![r, st, a] ↔ r = rpnOut st a := by
   unfold rpnOutDef rpnOut; eval_sigma
@@ -1100,6 +1211,7 @@ instance rpnOut_defined : 𝚺ᴬ₁-Function₂[V] rpnOut via rpnOutDef :=
   .mk fun v => by rw [Matrix.fun_eq_vec_three v]; exact rpnOutDef_eval _ _ _
 instance rpnOut_definable : 𝚺ᴬ₁-Function₂[V] rpnOut := rpnOut_defined.to_definable
 
+/-- Internalized formula evaluation on HFS word `x` and assignment `a`: returns `0` (`none`), `1` (`some false`), or `2` (`some true`). -/
 noncomputable def evalFormulaHFS (x a : V) : V := by
   classical
   let st := tokOut x
@@ -1108,9 +1220,11 @@ noncomputable def evalFormulaHFS (x a : V) : V := by
   exact if label st = 1 ∧ π₁ r = 1 ∧ stk ≠ 0 ∧ sndIdx stk = 0 ∧ fstIdx stk < 2
     then fstIdx stk + 1 else 0
 
+/-- Extracts the top stack bit of an RPN output `r`, returning sentinel `2` if the stack is empty. -/
 noncomputable def rpnHeadCode (r : V) : V :=
   if π₂ r = 0 then 2 else fstIdx (π₂ r)
 
+/-- `𝚺ᴬ₁` helper formula unpacking `(ok, headCode, tail)` from an RPN output pair `r`. -/
 def rpnUnpackDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “ok hd tl r. ∃ stk, !pi₁Def ok r ∧ !pi₂Def stk r ∧ !sndIdxDef tl stk ∧
     ((stk = 0 ∧ hd = 2) ∨ (stk ≠ 0 ∧ !fstIdxDef hd stk))”
@@ -1120,12 +1234,14 @@ def rpnUnpackDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
       ok = π₁ r ∧ hd = rpnHeadCode r ∧ tl = sndIdx (π₂ r) := by
   unfold rpnUnpackDef rpnHeadCode; eval_sigma; simp only [ite_iff]; exact and_congr_right fun _ => and_comm
 
+/-- `𝚺ᴬ₁` formula defining the graph of `evalFormulaHFS`. -/
 def evalFormulaDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “z x a. ∃ st ph r, !tokOutDef st x ∧ !pi₁Def ph st ∧ !rpnOutDef r st a ∧
     ∃ ok hd tl, !rpnUnpackDef ok hd tl r ∧
       ((ph = 1 ∧ ok = 1 ∧ tl = 0 ∧ hd < 2 ∧ z = hd + 1) ∨
        (¬(ph = 1 ∧ ok = 1 ∧ tl = 0 ∧ hd < 2) ∧ z = 0))”
 
+/-- In any `V ⊧* 𝗜𝚺₁`, `evalFormulaDef` defines the graph of `evalFormulaHFS`. -/
 @[simp] theorem evalFormulaDef_eval (z x a : V) :
     evalFormulaDef.val.Evalb ![z, x, a] ↔ z = evalFormulaHFS x a := by
   classical
@@ -1139,6 +1255,7 @@ instance evalFormulaHFS_defined : 𝚺ᴬ₁-Function₂[V] evalFormulaHFS via e
   .mk fun v => by rw [Matrix.fun_eq_vec_three v]; exact evalFormulaDef_eval _ _ _
 instance evalFormulaHFS_definable : 𝚺ᴬ₁-Function₂[V] evalFormulaHFS := evalFormulaHFS_defined.to_definable
 
+/-- Every value of `evalFormulaHFS x a` lies in `{0, 1, 2}`. -/
 theorem evalFormulaHFS_range (x a : V) :
     evalFormulaHFS x a = 0 ∨ evalFormulaHFS x a = 1 ∨ evalFormulaHFS x a = 2 := by
   classical
@@ -1149,35 +1266,45 @@ theorem evalFormulaHFS_range (x a : V) :
     · exact Or.inr (Or.inr (by simp [h1, one_add_one_eq_two]))
   · exact Or.inl rfl
 
+/-- `tokOut` is invariant under HFS word normalization `norm`. -/
 @[simp] theorem tokOut_norm (x : V) : tokOut (norm x) = tokOut x := by
   simp [tokOut, WordNormalization.length]
+/-- `arityHFS` is invariant under HFS word normalization `norm`. -/
 @[simp] theorem arityHFS_norm (x : V) : arityHFS (norm x) = arityHFS x := by simp [arityHFS]
+/-- `evalFormulaHFS` is invariant under HFS word normalization `norm`. -/
 @[simp] theorem evalFormulaHFS_norm (x a : V) : evalFormulaHFS (norm x) a = evalFormulaHFS x a := by
   simp [evalFormulaHFS]
 
 end ModelDefs
 
+/-- `𝚺ᴬ₁` definition of SAT membership: there exists `a < 2 ^ arityHFS x` with `evalFormulaHFS x a = 2`. -/
 def satWordPos : 𝚺ᴬ₁.Semisentence 1 := .mkSigma
   “x. ∃ n p, !arityDef n x ∧ !expDef p n ∧ ∃ a < p, !evalFormulaDef 2 x a”
 
+/-- `𝚺ᴬ₁` definition of SAT non-membership: for all `a < 2 ^ arityHFS x`, `evalFormulaHFS x a < 2`. -/
 def satWordNeg : 𝚺ᴬ₁.Semisentence 1 := .mkSigma
   “x. ∃ n p, !arityDef n x ∧ !expDef p n ∧ ∀ a < p, ∃ v < 2, !evalFormulaDef v x a”
 
+/-- Primary `ℒₒᵣ` semisentence representing `satWord`, taken to be `satWordPos.val`. -/
 def satWordDef : ArithmeticSemisentence 1 := satWordPos.val
 
+/-- Dual `𝚷ᴬ₁` form `¬satWordNeg` witnessing that `satWordDef` is `Δ₁` in `𝗜𝚺₁`. -/
 def satWordPi : 𝚷ᴬ₁.Semisentence 1 := .mkPi “x. ¬!satWordNeg.val x”
 
 section ModelProps
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- Semantic evaluation of `satWordPos` in any `V ⊧* 𝗜𝚺₁`. -/
 theorem satWordPos_eval (x : V) :
     satWordPos.val.Evalb ![x] ↔ ∃ a < Exp.exp (arityHFS x), evalFormulaHFS x a = 2 := by
   unfold satWordPos; eval_sigma; exact exists_congr fun _ => and_congr_right fun _ => eq_comm
 
+/-- Semantic evaluation of `satWordDef` in any `V ⊧* 𝗜𝚺₁`. -/
 theorem satWordDef_eval (x : V) :
     satWordDef.Evalb ![x] ↔ ∃ a < Exp.exp (arityHFS x), evalFormulaHFS x a = 2 :=
   satWordPos_eval x
 
+/-- In any `V ⊧* 𝗜𝚺₁`, `satWordNeg` evaluates to the exact negation of `satWordDef`. -/
 @[simp] theorem satWordNeg_eval (x : V) :
     satWordNeg.val.Evalb ![x] ↔ ¬satWordDef.Evalb ![x] := by
   rw [satWordDef_eval]
@@ -1195,6 +1322,7 @@ theorem satWordDef_eval (x : V) :
     · rw [h1]; norm_num
     · exact False.elim (hn ⟨a, ha, h2⟩)
 
+/-- In any `V ⊧* 𝗜𝚺₁`, `satWordDef` is invariant under `norm`. -/
 @[simp] theorem satWordDef_norm (x : V) :
     satWordDef.Evalb ![norm x] ↔ satWordDef.Evalb ![x] := by
   simp [satWordDef_eval]
@@ -1210,6 +1338,7 @@ private theorem sound_iff {T : Theory ℒₒᵣ} {M : Type} [ORingStructure M] [
     {A B : ArithmeticSemisentence 1} (h : T ⊢ ∀¹ (A 🡘 B)) (x : M) : A.Evalb ![x] ↔ B.Evalb ![x] := by
   have hs := Theory.Proof.sound h (inferInstance : M↓[ℒₒᵣ] ⊧* T); eval_sigma at hs; exact hs x
 
+/-- `𝗜𝚺₁` proves that `satWordDef` is equivalent to both its `𝚺ᴬ₁` form `satWordPos` and its `𝚷ᴬ₁` form `satWordPi`. -/
 theorem isigma1_satWord_delta1 : 𝗜𝚺₁ ⊢ ∀¹
     ((satWordDef 🡘 satWordPos.val) ⋏ (satWordDef 🡘 satWordPi.val)) := by
   have hm : ∀ {M : Type} [ORingStructure M] [M↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (x : M),
@@ -1219,10 +1348,12 @@ theorem isigma1_satWord_delta1 : 𝗜𝚺₁ ⊢ ∀¹
   generalize satWordDef = D at hm ⊢; generalize satWordPos.val = P at hm ⊢; generalize satWordNeg.val = N at hm ⊢
   apply complete.{0} 𝗜𝚺₁ _; intro M _ _; eval_sigma; exact hm (M := M)
 
+/-- `Peano` proves the `Δ₁` equivalence of `satWordDef` with `satWordPos` and `satWordPi`. -/
 theorem pa_satWord_delta1 : Peano ⊢ ∀¹
     ((satWordDef 🡘 satWordPos.val) ⋏ (satWordDef 🡘 satWordPi.val)) :=
   Entailment.WeakerThan.pbl isigma1_satWord_delta1
 
+/-- `Peano` proves `normalizationInvariant satWordDef`. -/
 theorem pa_satWord_normalization : Peano ⊢ normalizationInvariant satWordDef := by
   apply complete.{0} Peano _; intro M _ _
   simp [models_iff, normalizationInvariant, Semiformula.eval_substs, Rew.q_subst,
@@ -1278,6 +1409,7 @@ private theorem tokStepV_iterate (bs : Word) (st : TokState) :
       rw [List.length_cons, Function.iterate_succ_apply, tokStepV_cons, ih]
       rfl
 
+/-- On standard `Nat`, `tokOut (encodeWord xs)` equals the HFS encoding of `tokenize xs`. -/
 theorem tokOut_encodeWord (xs : Word) :
     tokOut (V := Nat) (encodeWord xs) = encodeTokState (tokenize xs) := by
   have hi : input (encodeWord xs : Nat) = Encodable.encode (xs.map some) := input_encodeWord xs
@@ -1286,6 +1418,7 @@ theorem tokOut_encodeWord (xs : Word) :
   have h0 : (state 0 0 0 0 : Nat) = encodeTokState (0, (0, (0, []))) := rfl
   rw [tokOut, hi, hl, tokIter_nat_eq, h0, tokStepV_iterate, pi₂_pair]; rfl
 
+/-- On standard `Nat`, `arityHFS (encodeWord xs)` equals `(tokenize xs).2.1`. -/
 theorem arityHFS_encodeWord (xs : Word) :
     arityHFS (V := Nat) (encodeWord xs) = (tokenize xs).2.1 := by
   simp [arityHFS, tokOut_encodeWord, encodeTokState]
@@ -1375,6 +1508,7 @@ private theorem rpnStepV_iterate (a : Nat) (ts : List Nat) (stk : List Bool) :
       | false => simp [rpnStepV_iterate_zero, rpn_false_fst]
       | true => simpa using ih stk'
 
+/-- On standard `Nat`, `evalFormulaHFS (encodeWord xs) a` equals `Encodable.encode (evalFormulaNat xs a)`. -/
 theorem evalFormulaHFS_encodeWord (xs : Word) (a : Nat) :
     evalFormulaHFS (V := Nat) (encodeWord xs) a = Encodable.encode (evalFormulaNat xs a) := by
   have htok := tokOut_encodeWord xs
@@ -1401,6 +1535,7 @@ theorem evalFormulaHFS_encodeWord (xs : Word) (a : Nat) :
         · simp [hph, hpush, hnil, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
   · simp [hph]
 
+/-- Standard-model agreement: `satWordDef` holds at `encodeWord xs` iff `satWord xs = true`. -/
 @[simp] theorem satWordDef_encodeWord (xs : Word) :
     satWordDef.Evalb (M := Nat) ![encodeWord xs] ↔ satWord xs = true := by
   rw [← satWordRPN_eq_satWord, satWordDef_eval, arityHFS_encodeWord, exp_nat_eq_two_pow]
@@ -1419,28 +1554,32 @@ theorem evalFormulaHFS_encodeWord (xs : Word) (a : Nat) :
   · rintro ⟨hph, a, ha, hev⟩
     exact ⟨a, ha, by rw [evalFormulaHFS_encodeWord, hev]; rfl⟩
 
+/-- Standard-model agreement at `encodeWordNat xs`. -/
 @[simp] theorem satWordDef_encodeWordNat (xs : Word) :
     satWordDef.Evalb (M := Nat) ![encodeWordNat xs] ↔ satWord xs = true := by
   rw [encodeWordNat_eq]; exact satWordDef_encodeWord xs
 
+/-- On standard `Nat`, `norm m` equals `encodeWord (wordUnrank (wordRankHFS m))`. -/
 theorem norm_nat_eq_encodeWord (m : Nat) :
     norm (m : Nat) = encodeWord (V := Nat) (wordUnrank (wordRankHFS (V := Nat) m)) := by
   have h1 := wordUnrankHFS_wordRankHFS (V := Nat) m
   have h2 := wordUnrankHFS_nat (wordRankHFS (V := Nat) m)
   rw [← h1, h2, encodeWordNat_eq]
 
+/-- On arbitrary `m : Nat`, `satWordDef` holds iff `satWord` accepts the normalized word `wordUnrank (wordRankHFS m)`. -/
 theorem satWordDef_nat (m : Nat) :
     satWordDef.Evalb (M := Nat) ![m] ↔
       satWord (wordUnrank (wordRankHFS (V := Nat) m)) = true := by
   rw [← satWordDef_norm, norm_nat_eq_encodeWord, satWordDef_encodeWord]
 
-/-! ## Section 3: Represented SAT Certificate, `PrenexBounded` Π₁ Syntax, Adequacy & `R01–R04` -/
+/-! ## Section 3: Represented SAT Certificate, `PrenexBounded` Π₁ Syntax, Adequacy & Stability Equivalences -/
 
 /-- Represented evaluator certificate over packed candidates `w = ⟪e, ⟪c, k⟫⟫`
 with supplied polynomial word-length clock `c * (length x + 1)^k`. -/
 def satCertRaw : ArithmeticSemisentence 1 :=
   PNP.LanguageTransport.certificate relation satWordDef
 
+/-- `𝚺ᴬ₁` formula defining the output `z = evaluate (program w) x (clock w x)` of packed candidate `w` on `x`. -/
 def satEvalRunDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “z w x. ∃ e t, !programDef.val e w ∧ !clockDef.val t w x ∧ !evaluateDef.val z e x t”
 
@@ -1449,6 +1588,7 @@ def satEvalRunDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
     satEvalRunDef.val.Evalb ![z, w, x] ↔ z = evaluate (program w) x (clock w x) := by
   unfold satEvalRunDef; eval_sigma
 
+/-- `𝚷ᴬ₁` reformulation of `satCertRaw` asserting that every run output `z` agrees with `satWordDef` via `satWordNeg`/`satWordPos`. -/
 def satCertPi : 𝚷ᴬ₁.Semisentence 1 := .mkPi
   “w. ∀ x z, ¬!satEvalRunDef.val z w x ∨
     ((z = 2 ∧ ¬!satWordNeg.val x) ∨ (z = 1 ∧ ¬!satWordPos.val x))”
@@ -1464,30 +1604,38 @@ private theorem bounded_of_closure {ξ : Type*} {n : Nat} {A : ArithmeticSemifor
   | bexs hR ht _ ih =>
       subst hR; obtain ⟨t, rfl⟩ := Rew.positive_iff.mp ht; exact Bounded.bex (t := t) ih
 
+/-- Existence (by `ISigma1.exists_matrix_provable_pi`) of a bounded semisentence `A` such that `𝗜𝚺₁ ⊢ ∀¹ (satCertPi 🡘 ∀¹ A)`. -/
 theorem exists_sat_bounded_matrix : ∃ A : ℬ[<, ℒₒᵣ].Semisentence 2,
     𝗜𝚺₁ ⊢ ∀¹ (satCertPi.val 🡘 ∀¹ A.val) :=
   ISigma1.exists_matrix_provable_pi satCertPi.pi_prop
 
+/-- Chosen bounded (`ℬ[<, ℒₒᵣ]`) matrix witnessing `exists_sat_bounded_matrix`. -/
 noncomputable def satBoundedSemisentence : ℬ[<, ℒₒᵣ].Semisentence 2 :=
   Classical.choose exists_sat_bounded_matrix
 
+/-- Underlying `ArithmeticSemisentence 2` of `satBoundedSemisentence`. -/
 noncomputable def satBoundedMatrix : ArithmeticSemisentence 2 :=
   satBoundedSemisentence.val
 
 /-- Literal `PrenexBounded` Π₁ SAT certificate preserving `w = ⟪e, ⟪c, k⟫⟫`. -/
 noncomputable def satCert : ArithmeticSemisentence 1 := ∀¹ satBoundedMatrix
 
+/-- Arithmetic `Σ₂` sentence `∃¹ satCert` asserting that some packed polynomial-clocked candidate decides `satWord`. -/
 noncomputable def satExists : ArithmeticSentence := ∃¹ satCert
 
+/-- `satBoundedMatrix` satisfies the `BoundedTranslation.Bounded` syntactic fragment. -/
 theorem satBoundedMatrix_supported : Bounded satBoundedMatrix :=
   bounded_of_closure satBoundedSemisentence.bounded
 
+/-- `satCert` lies in the `BoundedTranslation.PrenexBounded` fragment (universal closure of a bounded matrix). -/
 theorem satCert_supported : PrenexBounded satCert :=
   .universal (.matrix satBoundedMatrix_supported)
 
+/-- `satCert` belongs to the arithmetic hierarchy class `𝚷₁`. -/
 theorem satCert_pi1 : ℬ[<, ℒₒᵣ].Hierarchy 𝚷 1 satCert :=
   .all (.bounded _ _ _ satBoundedSemisentence.bounded)
 
+/-- `𝗜𝚺₁` proves that the raw evaluator certificate `satCertRaw` and the `PrenexBounded` `Π₁` certificate `satCert` are equivalent for every `w`. -/
 theorem isigma1_satCert_equiv : 𝗜𝚺₁ ⊢ ∀¹ (satCertRaw 🡘 satCert) :=
   iff_of_models fun {M} _ _ w => by
     have hpi : 𝗜𝚺₁ ⊢ ∀¹ (satCertPi.val 🡘 satCert) := Classical.choose_spec exists_sat_bounded_matrix
@@ -1511,15 +1659,18 @@ theorem isigma1_satCert_equiv : 𝗜𝚺₁ ⊢ ∀¹ (satCertRaw 🡘 satCert) 
     rw [hraw_eval, hpi_eval]
     exact forall_congr' fun x => by by_cases hsat : satWordDef.Evalb ![x] <;> simp [hsat]
 
+/-- `Peano` proves `∀¹ (satCertRaw 🡘 satCert)`. -/
 theorem pa_satCert_equiv : Peano ⊢ ∀¹ (satCertRaw 🡘 satCert) :=
   Entailment.WeakerThan.pbl isigma1_satCert_equiv
 
+/-- `Peano` proves `(∃¹ satCertRaw) 🡘 satExists`. -/
 theorem pa_satExists_equiv : Peano ⊢ (∃¹ satCertRaw) 🡘 satExists := by
   have hm : ∀ {M : Type} [ORingStructure M] [M↓[ℒₒᵣ] ⊧* Peano] (w : M),
       satCertRaw.Evalb ![w] ↔ satCert.Evalb ![w] := sound_iff pa_satCert_equiv
   rw [satExists]; generalize satCertRaw = R at hm ⊢; generalize satCert = C at hm ⊢
   apply complete.{0} Peano _; intro M _ _; eval_sigma; exact exists_congr (hm (M := M))
 
+/-- For each numeral `w : Nat`, `Peano` proves `satCertRaw/[↑w] 🡘 satCert/[↑w]`. -/
 theorem pa_satCert_instance_equiv (w : Nat) : Peano ⊢
     satCertRaw/[(↑w : ClosedTerm ℒₒᵣ)] 🡘 satCert/[(↑w : ClosedTerm ℒₒᵣ)] := by
   have hm : ∀ {M : Type} [ORingStructure M] [M↓[ℒₒᵣ] ⊧* Peano],
@@ -1527,12 +1678,12 @@ theorem pa_satCert_instance_equiv (w : Nat) : Peano ⊢
   generalize satCertRaw = R at hm ⊢; generalize satCert = C at hm ⊢
   apply complete.{0} Peano _; intro M _ _; eval_sigma; exact hm (M := M)
 
-/-- Word-guarded and bijective dyadic (`wordUnrankHFS`) certificate equivalences in `PA`,
-reconciling HFS normalization (`norm x`) with word-only and bijective presentations. -/
+/-- Bijective dyadic presentation of the SAT solver certificate quantifying over word ranks `r` via `wordUnrankHFS`. -/
 def dyadicSatCert : ArithmeticSemisentence 1 :=
   “w. ∀ r, ∃ y, !wordUnrankHFSDef.val y r ∧
     ((!satWordDef y → !relation w y 1) ∧ (¬!satWordDef y → !relation w y 0))”
 
+/-- `Peano` proves equivalence between `satCert` and the word-guarded certificate `guardedCertificate relation satWordDef`. -/
 theorem pa_satCert_guarded : Peano ⊢
     ∀¹ (satCert 🡘 guardedCertificate relation satWordDef) :=
   iff_of_models fun w => by
@@ -1540,6 +1691,7 @@ theorem pa_satCert_guarded : Peano ⊢
     eval_sigma at hgs
     rw [← sound_iff pa_satCert_equiv w, ← hgs]; simp [satCertRaw]
 
+/-- `Peano` proves equivalence between `satCert` and the bijective rank-quantified certificate `dyadicSatCert`. -/
 theorem pa_satCert_dyadic : Peano ⊢ ∀¹ (satCert 🡘 dyadicSatCert) :=
   iff_of_models fun w => by
     rw [sound_iff pa_satCert_guarded w, guardedCertificate_eval, dyadicSatCert]
@@ -1548,6 +1700,7 @@ theorem pa_satCert_dyadic : Peano ⊢ ∀¹ (satCert 🡘 dyadicSatCert) :=
     have hxr : wordUnrankHFS (wordRankHFS x) = x := by simp [norm_of_word hx]
     simpa [hxr] using h (wordRankHFS x)
 
+/-- Standard-model semantics of `satCertRaw` at `w : Nat`: `CodedClockedFamily.run w` agrees with `satWord` on every binary word `xs`. -/
 theorem satCertRaw_nat_iff (w : Nat) :
     satCertRaw.Evalb (M := Nat) ![w] ↔
       ∀ xs : Word, PNP.CodedClockedFamily.run w xs = some (satWord xs) := by
@@ -1567,16 +1720,19 @@ theorem satCertRaw_nat_iff (w : Nat) :
     · exact ⟨fun ht => by simp [hs] at ht, fun _ => (relation_run w xs false).mpr (by simpa [hs] using h xs)⟩
     · exact ⟨fun _ => (relation_run w xs true).mpr (by simpa [hs] using h xs), fun hf => False.elim (hf rfl)⟩
 
+/-- Standard-model semantics of `satCert` at `w : Nat`: `CodedClockedFamily.run w` agrees with `satWord` on every binary word `xs`. -/
 theorem satCert_nat_iff (w : Nat) :
     satCert.Evalb (M := Nat) ![w] ↔
       ∀ xs : Word, PNP.CodedClockedFamily.run w xs = some (satWord xs) :=
   (sound_iff pa_satCert_equiv w).symm.trans (satCertRaw_nat_iff w)
 
+/-- Standard-model semantics of `satCert` on packed index `index e c k`: `BinaryMachine.evalCode e` decides `satWord` within clock `c * (xs.length + 1) ^ k`. -/
 theorem satCert_pack_nat_iff (e c k : Nat) :
     satCert.Evalb (M := Nat) ![PNP.CodedClockedFamily.index e c k] ↔
       ∀ xs : Word, BinaryMachine.evalCode e xs (c * (xs.length + 1) ^ k) = some (satWord xs) := by
   simpa using satCert_nat_iff (PNP.CodedClockedFamily.index e c k)
 
+/-- Standard-model semantics of `satExists`: holds in `Nat` iff some `(e, c, k)` decides `satWord` in polynomial step bound `c * (xs.length + 1) ^ k`. -/
 theorem satExists_nat_iff :
     satExists.Evalb (M := Nat) ![] ↔
       ∃ e c k : Nat, ∀ xs : Word,
@@ -1607,24 +1763,30 @@ def satPolytime : ArithmeticSemisentence 1 :=
 def satRawCert : ArithmeticSemisentence 1 :=
   “e. ∃ c k w, !packDef.val w e c k ∧ !satCertRaw w”
 
+/-- `𝚷ᴬ₁` three-variable certificate matrix in `(k, c, e)` asserting `satBoundedSemisentence` for the packed triple `pack e c k`. -/
 noncomputable def satPsiPi : 𝚷ᴬ₁.Semisentence 3 := .mkPi
   “k c e. ∀ w u, ¬!packDef.val w e c k ∨ !satBoundedSemisentence.val u w”
 
+/-- Existence of a bounded 4-variable semisentence `B` such that `𝗜𝚺₁` proves `satPsiPi 🡘 ∀¹ B`. -/
 theorem exists_satPsi_matrix : ∃ B : ℬ[<, ℒₒᵣ].Semisentence 4,
     𝗜𝚺₁ ⊢ ∀¹* (satPsiPi.val 🡘 ∀¹ B.val) :=
   ISigma1.exists_matrix_provable_pi satPsiPi.pi_prop
 
+/-- Underlying bounded 4-variable matrix chosen from `exists_satPsi_matrix`. -/
 noncomputable def satPsiBounded : ArithmeticSemisentence 4 :=
   (Classical.choose exists_satPsi_matrix).val
 
+/-- Literal `Π₁` matrix `∀¹ satPsiBounded` over `(k, c, e)`. -/
 noncomputable def satPsiMatrix : ArithmeticSemisentence 3 := ∀¹ satPsiBounded
 
 /-- Supported visible-`∃ c k` SAT certificate `∃ c, ∃ k, ∀ u, B(k, c, e, u)`. -/
 noncomputable def satPsi : ArithmeticSemisentence 1 := rawCert satPsiMatrix
 
+/-- `satPsiMatrix` satisfies `PrenexBounded`. -/
 theorem satPsiMatrix_supported : PrenexBounded satPsiMatrix :=
   .universal (.matrix (bounded_of_closure (Classical.choose exists_satPsi_matrix).bounded))
 
+/-- `𝗜𝚺₁` proves that `satRawCert` and the visible-existential certificate `satPsi` are equivalent for every raw program `e`. -/
 theorem isigma1_satPsi_equiv : 𝗜𝚺₁ ⊢ ∀¹ (satRawCert 🡘 satPsi) :=
   iff_of_models fun {M} _ _ e => by
     have hs (k c : M) : satPsiPi.val.Evalb ![k, c, e] ↔ satPsiMatrix.Evalb ![k, c, e] := by
@@ -1644,6 +1806,7 @@ theorem isigma1_satPsi_equiv : 𝗜𝚺₁ ⊢ ∀¹ (satRawCert 🡘 satPsi) :=
     exact ⟨fun h x u hx => hx ▸ h u, fun h u => h (pack e c k) u rfl⟩
 
 
+/-- `Peano` proves `∀¹ (satRawCert 🡘 satPsi)`. -/
 theorem pa_satPsi_equiv : Peano ⊢ ∀¹ (satRawCert 🡘 satPsi) :=
   Entailment.WeakerThan.pbl isigma1_satPsi_equiv
 
@@ -1692,14 +1855,17 @@ theorem isigma1_correct_and_polytime_iff_rawCert :
       refine ⟨fun x => ⟨fun h => ⟨clock (pack e c k) x, (hcert x).1 h⟩, fun h => ⟨clock (pack e c k) x, (hcert x).2 h⟩⟩,
         c, k, fun x => by by_cases hs : satWordDef.Evalb ![x]; exact Or.inr ((hcert x).1 hs); exact Or.inl ((hcert x).2 hs)⟩
 
+/-- `Peano` lifts internal adequacy: `satCorrect ∧ satPolytime` is equivalent to `satRawCert` for all `e`. -/
 theorem pa_correct_and_polytime_iff_rawCert :
     Peano ⊢ ∀¹ ((satCorrect ⋏ satPolytime) 🡘 satRawCert) :=
   Entailment.WeakerThan.pbl isigma1_correct_and_polytime_iff_rawCert
 
+/-- `Peano` proves that `satCorrect ∧ satPolytime` is equivalent to the visible-clock certificate `satPsi` for all `e`. -/
 theorem pa_correct_and_polytime_iff_satPsi :
     Peano ⊢ ∀¹ ((satCorrect ⋏ satPolytime) 🡘 satPsi) :=
   iff_of_models fun e => (sound_iff pa_correct_and_polytime_iff_rawCert e).trans (sound_iff pa_satPsi_equiv e)
 
+/-- `Peano` proves `satExists 🡘 ∃¹ satPsi`, identifying packed-candidate and raw-program solver existence. -/
 theorem pa_satExists_iff_exists_satPsi : Peano ⊢ satExists 🡘 (∃¹ satPsi) := by
   have hm : ∀ {M : Type} [ORingStructure M] [M↓[ℒₒᵣ] ⊧* Peano],
       satExists.Evalb (M := M) ![] ↔ ∃ e : M, satPsi.Evalb ![e] := fun {M} _ _ => by
@@ -1714,37 +1880,41 @@ theorem pa_satExists_iff_exists_satPsi : Peano ⊢ satExists 🡘 (∃¹ satPsi)
   generalize satExists = E at hm ⊢; generalize satPsi = P at hm ⊢
   apply complete.{0} Peano _; intro M _ _; eval_sigma; exact hm (M := M)
 
-/-! ### Erasure, Faithful `Heyting` Equivalences, Stability & `R01–R04` -/
+/-! ### Erasure, Faithful `Heyting` Equivalences, Stability & Counterexample Refutation -/
 
-/-- `I.3` (SAT instance): Heyting erasure for universal and existential closures of `satCert`. -/
+/-- In `Heyting`, the double-negation translation `satCertᴺ` agrees universally with the faithful `intuitionisticReading satCert`. -/
 theorem heyting_satCert_universal_erasure :
     Heyting ⊢ ∀¹ (satCertᴺ 🡘 intuitionisticReading satCert) :=
   heyting_universal_erasure satCert satCert_supported
 
+/-- In `Heyting`, `∃¹ satCertᴺ` is equivalent to `∃¹ intuitionisticReading satCert`. -/
 theorem heyting_satCert_existential_erasure :
     Heyting ⊢ (∃¹ satCertᴺ) 🡘 (∃¹ intuitionisticReading satCert) :=
   heyting_existential_erasure satCert satCert_supported
 
+/-- For each numeral `w : Nat`, `Heyting ⊢ intuitionisticReading (satCert/[↑w])` iff `Peano ⊢ satCert/[↑w]`. -/
 theorem heyting_satCert_instance_iff_pa (w : Nat) :
     (Heyting ⊢ intuitionisticReading (satCert/[(↑w : ClosedTerm ℒₒᵣ)])) ↔
       (Peano ⊢ satCert/[(↑w : ClosedTerm ℒₒᵣ)]) :=
   reading_provable_iff_pa _ (satCert_supported.rew _)
 
-/-- `I.4` (SAT instance): translated and faithful HA solver existence vs standard PA certificates. -/
+/-- `Heyting` proves `∃¹ satCertᴺ` iff some standard candidate `w : Nat` has a `Peano` proof of `satCert/[↑w]`. -/
 theorem sat_negative_existential_iff_pa_certificate :
     (Heyting ⊢ ∃¹ satCertᴺ) ↔ ∃ w : Nat, Peano ⊢ satCert/[(↑w : ClosedTerm ℒₒᵣ)] :=
   PNP.NegativeCertificates.negative_existential_iff_pa_certificate satCert
 
+/-- `Heyting` proves `∃¹ intuitionisticReading satCert` iff some standard candidate `w : Nat` satisfies `Peano ⊢ satCert/[↑w]`. -/
 theorem sat_existential_iff_pa_certificate :
     (Heyting ⊢ ∃¹ intuitionisticReading satCert) ↔
       ∃ w : Nat, Peano ⊢ satCert/[(↑w : ClosedTerm ℒₒᵣ)] :=
   existential_iff_pa_certificate satCert satCert_supported
 
-/-- `I.5` (SAT instance): `PA ⊢ satExists` iff translated and faithful HA double-negation. -/
+/-- `Peano ⊢ satExists` iff `Heyting` proves the double negation of `∃¹ satCertᴺ`. -/
 theorem pa_satExists_iff_negative_doubleNeg :
     (Peano ⊢ satExists) ↔ (Heyting ⊢ ∼∼(∃¹ satCertᴺ)) :=
   PNP.NegativeCertificates.pa_existential_iff_heyting_double_negation satCert
 
+/-- `Peano ⊢ satExists` iff `Heyting` proves `∼∼(∃¹ intuitionisticReading satCert)`. -/
 theorem pa_satExists_iff_heyting_doubleNeg :
     (Peano ⊢ satExists) ↔ (Heyting ⊢ ∼∼(∃¹ intuitionisticReading satCert)) := by
   have he : H ⊢ ((∃¹ satCertᴺ : Sentenceᵢ ℒₒᵣ) : Propositionᵢ ℒₒᵣ) 🡘
@@ -1761,33 +1931,36 @@ theorem pa_satExists_iff_heyting_doubleNeg :
   exact pa_satExists_iff_negative_doubleNeg.trans
     ⟨step (Entailment.C_of_E_mp he), step (Entailment.C_of_E_mpr he)⟩
 
-/-- Visible-`∃ c k` (`satPsi`) erasure and witness characterizations via `ExistentialClockErasure`. -/
+/-- In `Heyting`, `(∃¹ satPsi)ᴺ` is equivalent to `∼∼(∃¹ intuitionisticReading satPsi)`. -/
 theorem heyting_satPsi_doubleNeg_erasure :
     Heyting ⊢ (∃¹ satPsi)ᴺ 🡘 ∼∼(∃¹ (intuitionisticReading satPsi)) :=
   heyting_rawCert_doubleNeg_erasure satPsiMatrix satPsiMatrix_supported
 
+/-- `Peano ⊢ ∃¹ satPsi` iff `Heyting ⊢ ∼∼(∃¹ intuitionisticReading satPsi)`. -/
 theorem pa_iff_heyting_doubleNeg_satPsi :
     (Peano ⊢ ∃¹ satPsi) ↔ (Heyting ⊢ ∼∼(∃¹ (intuitionisticReading satPsi))) :=
   pa_iff_heyting_doubleNeg_rawCert satPsiMatrix satPsiMatrix_supported
 
+/-- `Heyting ⊢ ∃¹ intuitionisticReading satPsi` iff there exist standard numerals `e, c, k : Nat` with `Peano ⊢ satPsiMatrix/[↑k, ↑c, ↑e]`. -/
 theorem heyting_satPsi_exists_iff_pa_instance :
     (Heyting ⊢ ∃¹ (intuitionisticReading satPsi)) ↔
       ∃ e c k : Nat, Peano ⊢
         (satPsiMatrix ⇜ ![(↑k : ClosedTerm ℒₒᵣ), (↑c : ClosedTerm ℒₒᵣ), (↑e : ClosedTerm ℒₒᵣ)]) :=
   heyting_rawCert_exists_iff_pa_instance satPsiMatrix satPsiMatrix_supported
 
-/-- `R01` (SAT instance): stability iff conditional PA certificate, plus explicit
-translation/erasure bridge to a genuine `Heyting` conditional instance. -/
+/-- `Heyting` double-negation stability of `∃¹ satCertᴺ` holds iff some standard candidate `w` satisfies `Peano ⊢ satExists 🡒 satCert/[↑w]`. -/
 theorem sat_r01_negative_stability_iff_conditional_pa :
     (Heyting ⊢ (∼∼(∃¹ satCertᴺ) 🡒 ∃¹ satCertᴺ)) ↔
       ∃ w : Nat, Peano ⊢ (satExists 🡒 satCert/[(↑w : ClosedTerm ℒₒᵣ)]) :=
   PNP.NegativeCertificates.stability_iff_conditional_pa_certificate satCert
 
+/-- `Heyting` double-negation stability of `∃¹ intuitionisticReading satCert` holds iff some standard `w` satisfies `Peano ⊢ satExists 🡒 satCert/[↑w]`. -/
 theorem sat_r01_stability_iff_conditional_pa :
     (Heyting ⊢ (∼∼(∃¹ intuitionisticReading satCert) 🡒 ∃¹ intuitionisticReading satCert)) ↔
       ∃ w : Nat, Peano ⊢ (satExists 🡒 satCert/[(↑w : ClosedTerm ℒₒᵣ)]) :=
   stability_iff_conditional_pa_certificate satCert satCert_supported
 
+/-- Witness extraction from a double-negated premise in `Heyting`: if `Heyting ⊢ ∼∼(intuitionisticReading P) 🡒 ∃¹ intuitionisticReading satCert`, then some standard `w : Nat` witnesses both `Peano ⊢ P 🡒 satCert/[↑w]` and `Heyting ⊢ Pᴺ 🡒 intuitionisticReading (satCert/[↑w])`. -/
 theorem sat_r01_negative_premise_bridge (P : ArithmeticSentence)
     (h : Heyting ⊢ (∼∼(intuitionisticReading P) 🡒 ∃¹ intuitionisticReading satCert)) :
     ∃ w : Nat, (Peano ⊢ (P 🡒 satCert/[(↑w : ClosedTerm ℒₒᵣ)])) ∧
@@ -1821,13 +1994,13 @@ theorem sat_r01_negative_premise_bridge (P : ArithmeticSentence)
     simpa only [LogicalConnective.HomClass.map_iff] using OpenTheory.ofTheory (T := H) herase
   exact OpenTheory.toTheory (T := H) <| by simpa only [LogicalConnective.HomClass.map_imply] using Entailment.C_trans h1 (Entailment.C_of_E_mp h2)
 
-/-- `R02` (SAT instance): under explicit standard-model falsity of `satExists`,
-HA stability is equivalent to `Peano ⊢ ∼satExists`. -/
+/-- Assuming `satExists` is false in `Nat`, `Heyting` stability of `∃¹ satCertᴺ` is equivalent to `Peano ⊢ ∼satExists`. -/
 theorem sat_r02_negative_stability_iff_pa_refutation
     (hfalse : ¬satExists.Eval (M := Nat) ![] Empty.elim) :
     (Heyting ⊢ (∼∼(∃¹ satCertᴺ) 🡒 ∃¹ satCertᴺ)) ↔ (Peano ⊢ ∼satExists) :=
   PNP.NegativeCertificates.false_pi_one_stability_iff_pa_refutation satCert satCert_pi1 hfalse
 
+/-- Assuming `satExists` is false in `Nat`, `Heyting` stability of `∃¹ intuitionisticReading satCert` is equivalent to `Peano ⊢ ∼satExists`. -/
 theorem sat_r02_stability_iff_pa_refutation
     (hfalse : ¬satExists.Eval (M := Nat) ![] Empty.elim) :
     (Heyting ⊢ (∼∼(∃¹ intuitionisticReading satCert) 🡒 ∃¹ intuitionisticReading satCert)) ↔
@@ -1835,22 +2008,20 @@ theorem sat_r02_stability_iff_pa_refutation
   (stability_provability_erasure satCert satCert_supported).symm.trans
     (sat_r02_negative_stability_iff_pa_refutation hfalse)
 
-/-- `R03` (SAT instance): under `Peano ⊢ satExists`, HA stability is equivalent
-to constructive HA existence and to existence of a standard PA certificate. -/
+/-- Assuming `Peano ⊢ satExists`, `Heyting` stability of `∃¹ intuitionisticReading satCert` is equivalent to a standard `Peano` certificate `satCert/[↑w]`. -/
 theorem sat_r03_stability_iff_certificate (h : Peano ⊢ satExists) :
     (Heyting ⊢ (∼∼(∃¹ intuitionisticReading satCert) 🡒 ∃¹ intuitionisticReading satCert)) ↔
       ∃ w : Nat, Peano ⊢ satCert/[(↑w : ClosedTerm ℒₒᵣ)] :=
   (stability_provability_erasure satCert satCert_supported).symm.trans
     (PNP.NegativeCertificates.negative_existential_stability_iff_certificate satCert h)
 
+/-- Assuming `Peano ⊢ satExists`, `Heyting` stability of `∃¹ intuitionisticReading satCert` is equivalent to constructive provability `Heyting ⊢ ∃¹ intuitionisticReading satCert`. -/
 theorem sat_r03_stability_iff_heyting_exists (h : Peano ⊢ satExists) :
     (Heyting ⊢ (∼∼(∃¹ intuitionisticReading satCert) 🡒 ∃¹ intuitionisticReading satCert)) ↔
       (Heyting ⊢ ∃¹ intuitionisticReading satCert) :=
   (sat_r03_stability_iff_certificate h).trans sat_existential_iff_pa_certificate.symm
 
-/-- `R04` (SAT instance): any finite counterexample word `xs` refuting candidate `w`
-yields an explicit `PA` (and `Heyting`) refutation of `satCert/[↑w]` and `satCertRaw/[↑w]`,
-plus numeralwise `PA` verification of `satWordDef` on standard inputs. -/
+/-- Numeralwise `Σ₁`-completeness for positive SAT instances: if `satWord xs = true`, then `Peano ⊢ satWordDef/[↑(encodeWordNat xs)]`. -/
 theorem pa_satWord_numeral_true {xs : Word} (h : satWord xs = true) :
     Peano ⊢ satWordDef/[(↑(encodeWordNat xs) : ClosedTerm ℒₒᵣ)] := by
   apply sigma_one_completeness (by simp [satWordDef])
@@ -1858,6 +2029,7 @@ theorem pa_satWord_numeral_true {xs : Word} (h : satWord xs = true) :
     Matrix.constant_eq_singleton, numeral_eq_natCast] using
     (satWordDef_encodeWordNat xs).mpr h
 
+/-- Numeralwise refutation for negative SAT instances: if `satWord xs = false`, then `Peano ⊢ ∼(satWordDef/[↑(encodeWordNat xs)])`. -/
 theorem pa_satWord_numeral_false {xs : Word} (h : satWord xs = false) :
     Peano ⊢ ∼(satWordDef/[(↑(encodeWordNat xs) : ClosedTerm ℒₒᵣ)]) := by
   have hneg : Peano ⊢ satWordNeg.val/[(↑(encodeWordNat xs) : ClosedTerm ℒₒᵣ)] := by
@@ -1874,6 +2046,7 @@ theorem pa_satWord_numeral_false {xs : Word} (h : satWord xs = false) :
   generalize satWordDef = D at hm ⊢
   apply complete.{0} Peano _; intro M _ _; eval_sigma; exact hm (M := M)
 
+/-- Any finite counterexample word `xs` where `CodedClockedFamily.run w xs ≠ some (satWord xs)` yields formal refutations of `satCert/[↑w]` and `satCertRaw/[↑w]` in `Peano` and of `intuitionisticReading (satCert/[↑w])` in `Heyting`. -/
 theorem sat_r04_counterexample_refutes (w : Nat) (xs : Word)
     (hfail : PNP.CodedClockedFamily.run w xs ≠ some (satWord xs)) :
     (Peano ⊢ ∼(satCert/[(↑w : ClosedTerm ℒₒᵣ)])) ∧
@@ -1916,18 +2089,22 @@ section CookLevin
 `2` = `!wire u`, `3` = `wire u && wire v`. -/
 abbrev BGate := Nat × (Nat × Nat)
 
+/-- Well-formedness of a gate `g` relative to wire count `bound`: input wires of unary/binary gates must be `< bound`. -/
 def wfGate (bound : Nat) (g : BGate) : Prop :=
   match g.1 with
   | 0 | 1 => True
   | 2 => g.2.1 < bound
   | _ => g.2.1 < bound ∧ g.2.2 < bound
 
+/-- Well-formedness of a reverse-ordered gate list `gs` over `m` input wires (head gate is evaluated last and sees `m + tail.length` prior wires). -/
 def wfDAG (m : Nat) : List BGate → Prop
   | [] => True
   | g :: gs => wfDAG m gs ∧ wfGate (m + gs.length) g
 
+/-- Reads wire `u` from wire-value vector `vals`, defaulting to `false` when `u` is out of bounds. -/
 def wireVal (vals : Word) (u : Nat) : Bool := vals[u]?.getD false
 
+/-- Evaluates a single `BGate` against prior wire values `vals`. -/
 def evalGate (vals : Word) (g : BGate) : Bool :=
   match g.1 with
   | 0 => false
@@ -1935,21 +2112,27 @@ def evalGate (vals : Word) (g : BGate) : Bool :=
   | 2 => !(wireVal vals g.2.1)
   | _ => (wireVal vals g.2.1) && (wireVal vals g.2.2)
 
+/-- Evaluates a reverse-ordered Boolean DAG `gs` starting from input wire assignment `w`, appending each gate output in topological order. -/
 def evalDAG (w : Word) : List BGate → Word
   | [] => w
   | g :: gs => let vals := evalDAG w gs; vals ++ [evalGate vals g]
 
+/-- Indexes wire bundle `ws` at position `i`, returning fallback wire `d` if out of bounds. -/
 def wireAt (ws : List Nat) (d i : Nat) : Nat := ws[i]?.getD d
 
+/-- Four wire lists `(qWires, (posWires, (isSomeWires, bitWires)))` encoding a one-hot machine state, one-hot head position, and two-bit cell symbols across the tape window. -/
 abbrev WireBundles := List Nat × (List Nat × (List Nat × List Nat))
+/-- Combined accumulated gate DAG and current `WireBundles` representing one time slice of the tableau circuit. -/
 abbrev WireState := List BGate × WireBundles
 
+/-- Monotonic extension relation between well-formed DAGs `gs` and `gs'` over `m` inputs: `gs'` is well-formed, at least as long, and preserves all wire values `< m + gs.length`. -/
 structure ExtendsDAG (m : Nat) (gs gs' : List BGate) : Prop where
   wf : wfDAG m gs'
   len_le : gs.length ≤ gs'.length
   preserves : ∀ (w : Word), w.length = m → ∀ u < m + gs.length,
     wireVal (evalDAG w gs') u = wireVal (evalDAG w gs) u
 
+/-- Well-formedness invariant for a tableau `WireState`: the DAG is well-formed, `fWire` is in range, and the four wire bundles have lengths `Q, W, W, W` with all indices `< m + ws.1.length`. -/
 structure WireWF (m fWire Q W : Nat) (ws : WireState) : Prop where
   wf : wfDAG m ws.1
   f_lt : fWire < m + ws.1.length
@@ -1962,6 +2145,7 @@ structure WireWF (m fWire Q W : Nat) (ws : WireState) : Prop where
   bit_len : ws.2.2.2.2.length = W
   bit_lt : ∀ u ∈ ws.2.2.2.2, u < m + ws.1.length
 
+/-- Simulation relation stating that `ws` faithfully encodes flat-window configuration `st = (q, (pos, cells))` on witness `w` (with `fWire` evaluating to `false`). -/
 structure WireRel (fWire Q W : Nat) (w : Word) (ws : WireState)
     (st : Nat × (Nat × List BinaryMachine.Symbol)) : Prop where
   f_val : wireVal (evalDAG w ws.1) fWire = false
@@ -2040,12 +2224,14 @@ private theorem wireVal_append_left {xs ys : Word} {u : Nat} (hu : u < xs.length
 
 
 
+/-- Evaluating `gs` on input `w` produces `w.length + gs.length` wire values. -/
 @[simp] theorem evalDAG_length (w : Word) (gs : List BGate) :
     (evalDAG w gs).length = w.length + gs.length := by
   induction gs with
   | nil => simp [evalDAG]
   | cons g gs ih => simp [evalDAG, ih]; omega
 
+/-- Appending gates in `evalDAG` preserves the values of the initial input wires `i < w.length`. -/
 theorem evalDAG_prefix (w : Word) (gs : List BGate) {i : Nat} (hi : i < w.length) :
     wireVal (evalDAG w gs) i = wireVal w i := by
   induction gs with
@@ -2055,17 +2241,21 @@ theorem evalDAG_prefix (w : Word) (gs : List BGate) {i : Nat} (hi : i < w.length
       rw [wireVal_append_left (by rw [evalDAG_length]; omega)]
       exact ih
 
+/-- Encodes Boolean equivalence `a ↔ b` using only `.neg` and `.conj`. -/
 def formulaIff {N : Nat} (a b : Formula N) : Formula N :=
   .neg (.conj (.neg (.conj a b)) (.neg (.conj (.neg a) (.neg b))))
 
+/-- Evaluation of `formulaIff a b` equals `a.eval σ == b.eval σ`. -/
 @[simp] theorem eval_formulaIff {N : Nat} (a b : Formula N) (σ : Assignment N) :
     (formulaIff a b).eval σ = (a.eval σ == b.eval σ) := by
   simp only [formulaIff, Formula.eval]
   cases a.eval σ <;> cases b.eval σ <;> rfl
 
+/-- Propositional variable in `Formula (N + 1)` representing wire `u`, clamped to `min u N`. -/
 def wireVar (N u : Nat) : Formula (N + 1) :=
   .var ⟨min u N, by omega⟩
 
+/-- Propositional formula expressing the output of gate `g` in terms of `wireVar N`. -/
 def gateRhs (N : Nat) (g : BGate) : Formula (N + 1) :=
   match g.1 with
   | 0 => .falsum
@@ -2073,13 +2263,16 @@ def gateRhs (N : Nat) (g : BGate) : Formula (N + 1) :=
   | 2 => .neg (wireVar N g.2.1)
   | _ => .conj (wireVar N g.2.1) (wireVar N g.2.2)
 
+/-- Tseitin equivalence constraint `wireVar N idx ↔ gateRhs N g` for the gate at wire `idx`. -/
 def gateConstraint (N idx : Nat) (g : BGate) : Formula (N + 1) :=
   formulaIff (wireVar N idx) (gateRhs N g)
 
+/-- Conjunction of Tseitin gate constraints for every gate in `gs` over `m` input wires (in ambient variable space `N + 1`). -/
 def compileDAGConstraints (N m : Nat) : List BGate → Formula (N + 1)
   | [] => .neg .falsum
   | g :: gs => .conj (compileDAGConstraints N m gs) (gateConstraint N (m + gs.length) g)
 
+/-- Full Tseitin compilation of `(m, gs, out)` into `Formula (m + gs.length + 1)`: conjoins all gate constraints, equates auxiliary output variable `N` to wire `out`, and asserts variable `N`. -/
 def compileDAG (m : Nat) (gs : List BGate) (out : Nat) : Formula (m + gs.length + 1) :=
   let N := m + gs.length
   .conj (.conj (compileDAGConstraints N m gs) (formulaIff (wireVar N N) (wireVar N out)))
@@ -2190,14 +2383,18 @@ theorem satisfiable_compileDAG_iff {m : Nat} {gs : List BGate} {out : Nat}
       simp only [hw_eq, σ, hi, ↓reduceIte]
     exact ⟨⟨hc, by simp [σ, hout, hout_true]⟩, by simp [σ]⟩
 
-/-- Direct `Word`-level formula encoder avoiding dependent `Fin` in `Primrec`. -/
+/-- Direct `Word`-level body encoder for wire variable `min u N`, matching `encodeBody (wireVar N u)` without dependent `Fin` types. -/
 def encVarBody (N u : Nat) : Word := [true, true, true] ++ unary (min u N)
+/-- Direct `Word`-level body encoder for negation (`01 ++ a`). -/
 def encNegBody (a : Word) : Word := [false, true] ++ a
+/-- Direct `Word`-level body encoder for conjunction (`10 ++ a ++ b`). -/
 def encConjBody (a b : Word) : Word := [true, false] ++ a ++ b
+/-- Direct `Word`-level body encoder for `formulaIff a b`. -/
 def encIffBody (a b : Word) : Word :=
   encNegBody (encConjBody (encNegBody (encConjBody a b))
     (encNegBody (encConjBody (encNegBody a) (encNegBody b))))
 
+/-- Direct `Word`-level body encoder matching `encodeBody (gateRhs N g)`. -/
 def encGateRhsBody (N : Nat) (g : BGate) : Word :=
   match g.1 with
   | 0 => [false, false]
@@ -2205,11 +2402,13 @@ def encGateRhsBody (N : Nat) (g : BGate) : Word :=
   | 2 => encNegBody (encVarBody N g.2.1)
   | _ => encConjBody (encVarBody N g.2.1) (encVarBody N g.2.2)
 
+/-- Direct `Word`-level body encoder matching `encodeBody (compileDAGConstraints N m gs)`. -/
 def encDAGConstraintsBody (N m : Nat) : List BGate → Word
   | [] => [false, true, false, false]
   | g :: gs => encConjBody (encDAGConstraintsBody N m gs)
       (encIffBody (encVarBody N (m + gs.length)) (encGateRhsBody N g))
 
+/-- Direct `Word`-level Tseitin compiler producing `encodeFormula (compileDAG m gs out)` without dependent `Fin` types. -/
 def encodeDAGWord (m : Nat) (gs : List BGate) (out : Nat) : Word :=
   let N := m + gs.length
   unary (N + 1) ++ encConjBody
@@ -2241,12 +2440,14 @@ private theorem encDAGConstraintsBody_eq (N m : Nat) (gs : List BGate) :
         encVarBody_eq, encGateRhsBody_eq, encIffBody_eq]
       simp [encConjBody, encodeBody, List.append_assoc]
 
+/-- `encodeDAGWord m gs out` is bit-for-bit identical to `encodeFormula (compileDAG m gs out)`. -/
 theorem encodeDAGWord_eq (m : Nat) (gs : List BGate) (out : Nat) :
     encodeDAGWord m gs out = encodeFormula (compileDAG m gs out) := by
   dsimp only [encodeDAGWord, compileDAG]
   rw [encDAGConstraintsBody_eq, encVarBody_eq, encVarBody_eq, encIffBody_eq]
   simp [encodeFormula, encConjBody, encodeBody, List.append_assoc]
 
+/-- Quadratic bit-length upper bound `(encodeDAGWord m gs out).length ≤ 52 * (m + gs.length + 1) ^ 2`. -/
 theorem encodeDAGWord_length_le (m : Nat) (gs : List BGate) (out : Nat) :
     (encodeDAGWord m gs out).length ≤ 52 * (m + gs.length + 1) ^ 2 := by
   set N := m + gs.length
@@ -2282,6 +2483,7 @@ theorem encodeDAGWord_length_le (m : Nat) (gs : List BGate) (out : Nat) :
   simp only [List.length_append, unary_length, encConjBody, List.length_cons, List.length_nil, hiff, hsq]
   omega
 
+/-- `unary : Nat → Word` is primitive recursive. -/
 theorem unary_primrec : Primrec unary := by
   refine (Primrec.list_append.comp
     (Primrec.list_map Primrec.list_range (Primrec.const true).to₂)
@@ -2344,6 +2546,7 @@ private theorem encDAGConstraintsBody_primrec :
   | nil => rfl
   | cons g gs ih => simp [encDAGConstraintsBody, ← ih]
 
+/-- `encodeDAGWord` is primitive recursive in `(m, (gs, out))`. -/
 theorem encodeDAGWord_primrec :
     Primrec (fun p : Nat × (List BGate × Nat) => encodeDAGWord p.1 p.2.1 p.2.2) := by
   let Dom := Nat × (List BGate × Nat)
@@ -2362,24 +2565,30 @@ theorem encodeDAGWord_primrec :
 
 
 
+/-- Appends gate `g` to DAG `gs` over `m` inputs and returns `(g :: gs, newWireIndex)`. -/
 def emitGate (m : Nat) (gs : List BGate) (g : BGate) : List BGate × Nat :=
   (g :: gs, m + gs.length)
 
+/-- Emits a constant Boolean gate (`false` = op `0`, `true` = op `1`). -/
 def emitConst (m : Nat) (gs : List BGate) (b : Bool) : List BGate × Nat :=
   emitGate m gs (if b then 1 else 0, (0, 0))
 
+/-- Emits a negation gate on wire `u`. -/
 def emitNot (m : Nat) (gs : List BGate) (u : Nat) : List BGate × Nat :=
   emitGate m gs (2, (u, 0))
 
+/-- Emits a conjunction gate on wires `u` and `v`. -/
 def emitAnd (m : Nat) (gs : List BGate) (u v : Nat) : List BGate × Nat :=
   emitGate m gs (3, (u, v))
 
+/-- Emits a disjunction gate on `u` and `v` via De Morgan's law (4 primitive gates). -/
 def emitOr (m : Nat) (gs : List BGate) (u v : Nat) : List BGate × Nat :=
   let r₁ := emitNot m gs u
   let r₂ := emitNot m r₁.1 v
   let r₃ := emitAnd m r₂.1 r₁.2 r₂.2
   emitNot m r₃.1 r₃.2
 
+/-- Emits a 2-to-1 multiplexer (`if sel then t else f`) using 7 primitive gates. -/
 def emitMux (m : Nat) (gs : List BGate) (sel t f : Nat) : List BGate × Nat :=
   let r₁ := emitAnd m gs sel t
   let r₂ := emitNot m r₁.1 sel
@@ -2458,6 +2667,7 @@ private theorem emitMux_spec {m : Nat} {gs : List BGate} {sel t f : Nat}
   cases wireVal (evalDAG w gs) sel <;> cases wireVal (evalDAG w gs) t <;>
     cases wireVal (evalDAG w gs) f <;> rfl
 
+/-- Emits the fold-disjunction of wire list `ws` seeded with `fWire` (which should evaluate to `false`). -/
 def emitOrList (m fWire : Nat) (gs₀ : List BGate) (ws : List Nat) : List BGate × Nat :=
   ws.foldl (fun acc u => emitOr m acc.1 acc.2 u) (gs₀, fWire)
 
@@ -2490,6 +2700,7 @@ private theorem emitOrList_spec {m fWire : Nat} {gs₀ : List BGate} {ws : List 
         exact exists_congr fun v => and_congr_right fun hv => by
           rw [h1.preserves w hw v (hws v (by simp [hv]))]
 
+/-- Emits `k` indexed wires by threading a DAG state through `step ctx (gs, 0)`, ..., `step ctx (gs, k - 1)`. -/
 def emitMapRange {α : Type} (step : α → List BGate × Nat → List BGate × Nat)
     (ctx : α) (gs₀ : List BGate) : Nat → List BGate × List Nat
   | 0 => (gs₀, [])
@@ -2624,6 +2835,7 @@ end PrimrecEmit
 
 /-! ### Flat-Window `BinaryMachine` Simulation -/
 
+/-- Totalized single-step transition of `BinaryMachine.Program`: advances by `BinaryMachine.step`, or stays put on halting/undefined transitions. -/
 def stepOrStay (p : BinaryMachine.Program) (c : BinaryMachine.Config) : BinaryMachine.Config :=
   (BinaryMachine.step p c).getD c
 
@@ -2671,9 +2883,11 @@ private theorem haltOutput_of_toConfig_eq {p : BinaryMachine.Program}
     simpa [BinaryMachine.toTape] using congrArg Turing.Tape.head ht
   simp [BinaryMachine.haltOutput, hq, hh]
 
+/-- Embeds a flat tape window `(cells, pos)` into `BinaryMachine.TapeData` with blank padding outside the window. -/
 def windowTapeData (cells : List BinaryMachine.Symbol) (pos : Nat) : BinaryMachine.TapeData :=
   ((cells.take pos).reverse, (cells[pos]?).getD none, cells.drop (pos + 1))
 
+/-- Initial flat tape window of length `2 * T + inp.length + 2`: `T` leading blanks, `inp.map some`, and `T + 2` trailing blanks (head starts at index `T`). -/
 def initWindowCells (inp : Word) (T : Nat) : List BinaryMachine.Symbol :=
   List.replicate T none ++ inp.map some ++ List.replicate (T + 2) none
 
@@ -2763,21 +2977,25 @@ private theorem windowTapeData_right (cells : List BinaryMachine.Symbol) (pos : 
   rw [htake, hdrop]
   simp [hp, h]
 
+/-- Returns `true` for the five non-halting `BinaryMachine` action opcodes (`1` = left, `2` = right, `3` = write blank, `4` = write `false`, `5` = write `true`). -/
 def validActionOp : Nat → Bool
   | 1 | 2 | 3 | 4 | 5 => true
   | _ => false
 
+/-- Classifies the transition `(q, sym)` in `p` as `(nextState, op)`, mapping halting or out-of-range transitions to stay-put `(q, 0)`. -/
 def classifyTrans (p : BinaryMachine.Program) (q : Nat) (sym : BinaryMachine.Symbol) :
     Nat × Nat :=
   match BinaryMachine.lookup p q sym with
   | some (q', op) => if q' < p.length && validActionOp op then (q', op) else (q, 0)
   | none => (q, 0)
 
+/-- Returns `true` iff program `p` has a halting transition (`op = 0`) from state `q` on head symbol `some true`. -/
 def acceptsState (p : BinaryMachine.Program) (q : Nat) : Bool :=
   match BinaryMachine.lookup p q (some true) with
   | some (_, 0) => true
   | _ => false
 
+/-- Applies classified action opcode `op` to flat-window head position `pos` and cell array `cells`. -/
 def applyWindowOp (op pos : Nat) (cells : List BinaryMachine.Symbol) :
     Nat × List BinaryMachine.Symbol :=
   match op with
@@ -2788,6 +3006,7 @@ def applyWindowOp (op pos : Nat) (cells : List BinaryMachine.Symbol) :
   | 5 => (pos, cells.set pos (some true))
   | _ => (pos, cells)
 
+/-- One flat-window transition step of program `p` on `(q, (pos, cells))`. -/
 def windowStep (p : BinaryMachine.Program)
     (st : Nat × (Nat × List BinaryMachine.Symbol)) :
     Nat × (Nat × List BinaryMachine.Symbol) :=
@@ -2916,10 +3135,12 @@ private theorem evaluate_eq_some_true_iff_windowStep (p : BinaryMachine.Program)
 
 /-! ### Tableau Circuit Compiler -/
 
+/-- Indexed gate-emitter step for `emitDot`, emitting `xs[i] && ys[i]`. -/
 def dotAndStep (ctx : (Nat × Nat) × (List Nat × List Nat)) (gi : List BGate × Nat) :
     List BGate × Nat :=
   emitAnd ctx.1.1 gi.1 (wireAt ctx.2.1 ctx.1.2 gi.2) (wireAt ctx.2.2 ctx.1.2 gi.2)
 
+/-- Emits the Boolean inner product `⋁_{i < K} (xs[i] ∧ ys[i])`, acting as a one-hot multiplexer when `xs` is one-hot. -/
 def emitDot (m fWire : Nat) (gs₀ : List BGate) (xs ys : List Nat) (K : Nat) :
     List BGate × Nat :=
   let mr := emitMapRange dotAndStep ((m, fWire), (xs, ys)) gs₀ K
@@ -2964,14 +3185,17 @@ private theorem emitDot_spec {m fWire K : Nat} {gs₀ : List BGate} {xs ys : Lis
     rw [← hw_at, hev1 w hw idx hidx 0, hxs_val idx hidx]
     simp [hy]
 
+/-- Tests whether `classifyTrans p q sym` matches `target` on next state (`mode = 0`) or action opcode (`mode ≠ 0`). -/
 def transTargetMatch (p : BinaryMachine.Program) (mode target q : Nat)
     (sym : BinaryMachine.Symbol) : Bool :=
   let qo := classifyTrans p q sym
   if mode == 0 then qo.1 == target else qo.2 == target
 
+/-- Context tuple `((p, (mode, target)), (m, (fWire, (sym0, (sym1, sym2)))))` passed to `stateRowStep`. -/
 abbrev StateRowCtx :=
   (BinaryMachine.Program × (Nat × Nat)) × (Nat × (Nat × (Nat × (Nat × Nat))))
 
+/-- For a fixed control state `q`, emits a wire that holds iff the current one-hot head symbol `(sym0, sym1, sym2)` satisfies `transTargetMatch p mode target q`. -/
 def stateRowStep (ctx : StateRowCtx) (gi : List BGate × Nat) : List BGate × Nat :=
   let p := ctx.1.1; let mode := ctx.1.2.1; let target := ctx.1.2.2
   let m := ctx.2.1; let fWire := ctx.2.2.1
@@ -2983,6 +3207,7 @@ def stateRowStep (ctx : StateRowCtx) (gi : List BGate × Nat) : List BGate × Na
   let r1 := emitOr m gi.1 w0 w1
   emitOr m r1.1 r1.2 w2
 
+/-- Emits a wire evaluating `transTargetMatch p mode target curQ curSym` from one-hot state wires `qWires` and one-hot head-symbol wires `(sym0, sym1, sym2)`. -/
 def emitStateSymPred (p : BinaryMachine.Program) (mode target m fWire sym0 sym1 sym2 : Nat)
     (qWires : List Nat) (Q : Nat) (gs₀ : List BGate) : List BGate × Nat :=
   let mr := emitMapRange stateRowStep
@@ -3047,8 +3272,10 @@ private theorem emitStateSymPred_spec (p : BinaryMachine.Program)
     cases transTargetMatch p mode target curQ (some false) <;>
     cases transTargetMatch p mode target curQ (some true) <;> rfl
 
+/-- Context tuple `((m, fWire), ((staysPos, (moveLeft, moveRight)), (W, posWires)))` passed to `posUpdateStep`. -/
 abbrev PosUpdateCtx := (Nat × Nat) × ((Nat × (Nat × Nat)) × (Nat × List Nat))
 
+/-- Emits the next one-hot head-position wire for cell `i` from stay/left/right control wires and neighboring position wires. -/
 def posUpdateStep (ctx : PosUpdateCtx) (gi : List BGate × Nat) : List BGate × Nat :=
   let m := ctx.1.1; let fWire := ctx.1.2
   let staysPos := ctx.2.1.1; let moveLeft := ctx.2.1.2.1; let moveRight := ctx.2.1.2.2
@@ -3062,8 +3289,10 @@ def posUpdateStep (ctx : PosUpdateCtx) (gi : List BGate × Nat) : List BGate × 
   let o1 := emitOr m a3.1 a1.2 a2.2
   emitOr m o1.1 o1.2 a3.2
 
+/-- Context tuple `((m, fWire), ((writes, newVal), (posWires, oldWires)))` passed to `cellUpdateStep`. -/
 abbrev CellUpdateCtx := (Nat × Nat) × ((Nat × Nat) × (List Nat × List Nat))
 
+/-- Emits the next bit wire for tape cell `i`, multiplexing `newVal` when `posWires[i] && writes` and preserving `oldWires[i]` otherwise. -/
 def cellUpdateStep (ctx : CellUpdateCtx) (gi : List BGate × Nat) : List BGate × Nat :=
   let m := ctx.1.1; let fWire := ctx.1.2
   let writes := ctx.2.1.1; let newVal := ctx.2.1.2
@@ -3073,6 +3302,7 @@ def cellUpdateStep (ctx : CellUpdateCtx) (gi : List BGate × Nat) : List BGate �
 
 
 
+/-- Indexed gate-emitter step computing the next one-hot wire for target control state `q'`. -/
 def nextQRowStep (ctx : (BinaryMachine.Program × Nat) × ((Nat × (Nat × (Nat × Nat))) × (List Nat × Nat)))
     (gi : List BGate × Nat) : List BGate × Nat :=
   let p := ctx.1.1; let m := ctx.1.2
@@ -3081,6 +3311,7 @@ def nextQRowStep (ctx : (BinaryMachine.Program × Nat) × ((Nat × (Nat × (Nat 
   let qWires := ctx.2.2.1; let Q := ctx.2.2.2
   emitStateSymPred p 0 gi.2 m fWire sym0 sym1 sym2 qWires Q gi.1
 
+/-- Emits one-hot head-symbol wires `(sym0 = blank, sym1 = some false, sym2 = some true)` by inner-product lookup against `posWires`. -/
 def stepReadHead (m fWire W : Nat) (gs0 : List BGate)
     (posWires isSomeWires bitWires : List Nat) : List BGate × (Nat × (Nat × Nat)) :=
   let rHis := emitDot m fWire gs0 posWires isSomeWires W
@@ -3091,6 +3322,7 @@ def stepReadHead (m fWire W : Nat) (gs0 : List BGate)
   let rSym2 := emitAnd m rSym1.1 rHis.2 rHb.2
   (rSym2.1, (rSym0.2, (rSym1.2, rSym2.2)))
 
+/-- Emits the next one-hot control-state bundle `qWires'` together with decoded movement and write-control wires `(stay, op1, op2, writes, writeNonBlank, op5)`. -/
 def stepControlOps (p : BinaryMachine.Program) (m fWire Q wSym0 wSym1 wSym2 : Nat)
     (qWires : List Nat) (gs6 : List BGate) :
     List BGate × (List Nat × (Nat × (Nat × (Nat × (Nat × (Nat × Nat)))))) :=
@@ -3107,6 +3339,7 @@ def stepControlOps (p : BinaryMachine.Program) (m fWire Q wSym0 wSym1 wSym2 : Na
   let rWr := emitOr m rWFT.1 rOp3.2 rWFT.2
   (rWr.1, (rQW.2, (rStay.2, (rOp1.2, (rOp2.2, (rWr.2, (rWFT.2, rOp5.2)))))))
 
+/-- Emits updated one-hot head-position wires and updated `(isSome, bit)` tape-cell wire bundles across all `W` window cells. -/
 def stepUpdateTape (m fWire W wStay wOp1 wOp2 wWr wWFT wOp5 : Nat)
     (posWires isSomeWires bitWires : List Nat) (gs16 : List BGate) :
     List BGate × (List Nat × (List Nat × List Nat)) :=
@@ -3118,6 +3351,7 @@ def stepUpdateTape (m fWire W wStay wOp1 wOp2 wWr wWFT wOp5 : Nat)
     ((m, fWire), ((wWr, wOp5), (posWires, bitWires))) rIsSome.1 W
   (rBit.1, (rPos.2, (rIsSome.2, rBit.2)))
 
+/-- One full tableau circuit step combining `stepReadHead`, `stepControlOps`, and `stepUpdateTape`. -/
 def stepCircuit (p : BinaryMachine.Program) (m fWire Q W : Nat) (ws : WireState) : WireState :=
   let rh := stepReadHead m fWire W ws.1 ws.2.2.1 ws.2.2.2.1 ws.2.2.2.2
   let rc := stepControlOps p m fWire Q rh.2.1 rh.2.2.1 rh.2.2.2 ws.2.1 rh.1
@@ -3550,12 +3784,14 @@ private theorem stepCircuit_spec (p : BinaryMachine.Program) (m fWire Q W : Nat)
     (e016.pr_all hw hf0 hplt hp_v0) (e016.pr_all hw hf0 hilt hi_v0) (e016.pr_all hw hf0 hblt hb_v0)
   exact ⟨(e019.preserves w hw fWire hf0).trans hf_v0, e16_19.pr_all hw hf16 hqwlt hqw'_v, hp'_v, hi'_v, hb'_v⟩
 
+/-- Wire index for the initial bit value of window cell `i`: constant `x[i - T]` on the fixed input slice, free witness input wire `i - (T + nx)` on the witness slice, and `fWire` elsewhere. -/
 def initBitWire (fWire tWire T nx m i : Nat) (x : Word) : Nat :=
   if i < T then fWire
   else if i < T + nx then (if (x[i - T]?).getD false then tWire else fWire)
   else if i < T + nx + m then i - (T + nx)
   else fWire
 
+/-- Constructs the time-`0` `WireState` for fixed input `x`, `m` free witness wires `0 .. m - 1`, constant wires `fWire = m` and `tWire = m + 1`, head at `T`, and state `0`. -/
 def initWireState (x : Word) (m T Q W : Nat) : WireState :=
   let fWire := m
   let tWire := m + 1
@@ -3662,6 +3898,7 @@ private theorem initWireState_spec (x : Word) (m T Q W : Nat) :
           · simp only [hi1, hi2, hi3, ↓reduceIte, List.getElem?_eq_getElem (by omega : i - (T + x.length) < w.length), Option.getD_some, hw_at (i - (T + x.length)) (by omega)]
           · simp only [hi1, hi2, hi3, ↓reduceIte, hf, Option.getD_none]
 
+/-- Iterates `stepCircuit` for `t` time steps starting from `ws0`. -/
 def runStepCircuit (p : BinaryMachine.Program) (m fWire Q W : Nat)
     (ws0 : WireState) (t : Nat) : WireState :=
   Nat.rec ws0 (fun _ ws => stepCircuit p m fWire Q W ws) t
@@ -3709,6 +3946,7 @@ def tableauDAG (p : BinaryMachine.Program) (x : Word) (m T : Nat) : List BGate �
   let rAcc := emitOrList m fWire rh.1 accWires
   emitAnd m rAcc.1 rh.2.2.2 rAcc.2
 
+/-- Correctness and cubic size bound for `tableauDAG p x m T`: produces a well-formed DAG with at most `1320 * (p.length + x.length + m + T + 1) ^ 3` gates whose output wire accepts witness `w` (`|w| = m`) iff `BinaryMachine.evaluate p (x ++ w) T = some true`. -/
 theorem tableauDAG_spec (p : BinaryMachine.Program) (x : Word) (m T : Nat) :
     let dag := tableauDAG p x m T
     wfDAG m dag.1 ∧ dag.2 < m + dag.1.length ∧
@@ -3799,10 +4037,12 @@ def compileTableauFormula (p : BinaryMachine.Program) (x : Word) (m T : Nat) :
 def compileTableauWord (p : BinaryMachine.Program) (x : Word) (m T : Nat) : Word :=
   encodeDAGWord m (tableauDAG p x m T).1 (tableauDAG p x m T).2
 
+/-- `compileTableauWord p x m T` equals `encodeFormula (compileTableauFormula p x m T)`. -/
 theorem compileTableauWord_eq (p : BinaryMachine.Program) (x : Word) (m T : Nat) :
     compileTableauWord p x m T = encodeFormula (compileTableauFormula p x m T) :=
   encodeDAGWord_eq m (tableauDAG p x m T).1 (tableauDAG p x m T).2
 
+/-- `compileTableauFormula p x m T` is satisfiable iff there exists an `m`-bit witness `w` accepted by `p` on `x ++ w` within `T` steps. -/
 theorem satisfiable_compileTableauFormula_iff (p : BinaryMachine.Program) (x : Word) (m T : Nat) :
     FiniteSearch.Satisfiable (compileTableauFormula p x m T) ↔
       ∃ w : Word, w.length = m ∧ BinaryMachine.evaluate p (x ++ w) T = some true := by
@@ -3810,11 +4050,13 @@ theorem satisfiable_compileTableauFormula_iff (p : BinaryMachine.Program) (x : W
   exact (satisfiable_compileDAG_iff hwf hout).trans
     (exists_congr fun w => and_congr_right fun hw => hev w hw)
 
+/-- `satWord (compileTableauWord p x m T) = true` iff some `m`-bit witness `w` causes `BinaryMachine.evaluate p (x ++ w) T = some true`. -/
 theorem satWord_compileTableauWord_iff (p : BinaryMachine.Program) (x : Word) (m T : Nat) :
     satWord (compileTableauWord p x m T) = true ↔
       ∃ w : Word, w.length = m ∧ BinaryMachine.evaluate p (x ++ w) T = some true := by
   rw [compileTableauWord_eq, satWord_encodeFormula_iff, satisfiable_compileTableauFormula_iff]
 
+/-- Explicit degree-6 polynomial bit-length bound for the compiled Cook-Levin word `compileTableauWord p x m T`. -/
 theorem compileTableauWord_length_le (p : BinaryMachine.Program) (x : Word) (m T : Nat) :
     (compileTableauWord p x m T).length ≤
       91000000 * (p.length + x.length + m + T + 1) ^ 6 := by
@@ -4181,6 +4423,7 @@ private theorem initWireState_primrec :
   exact (const ([(1, (0, 0)), (0, (0, 0))] : List BGate)).pair
     (qWires0.pair (posWires0.pair (isSomeWires0.pair bitWires0)))
 
+/-- `tableauDAG` is primitive recursive in `(p, (x, (m, T)))`. -/
 theorem tableauDAG_primrec :
     Primrec (fun a : BinaryMachine.Program × (Word × (Nat × Nat)) =>
       tableauDAG a.1 a.2.1 a.2.2.1 a.2.2.2) := by
@@ -4212,6 +4455,7 @@ theorem tableauDAG_primrec :
   exact emitAnd_prim m (fst.comp rAcc)
     (snd.comp (snd.comp (snd.comp rh))) (snd.comp rAcc)
 
+/-- `compileTableauWord` is primitive recursive in `(p, (x, (m, T)))`. -/
 theorem compileTableauWord_primrec :
     Primrec (fun a : BinaryMachine.Program × (Word × (Nat × Nat)) =>
       compileTableauWord a.1 a.2.1 a.2.2.1 a.2.2.2) :=
@@ -4220,27 +4464,32 @@ theorem compileTableauWord_primrec :
 
 end PrimrecTableau
 
+/-- Binary language `L : Word → Bool` belongs to `InP` iff some `BinaryMachine.Program` decides `L x` within step bound `c * (x.length + 1) ^ k`. -/
 def InP (L : Word → Bool) : Prop :=
   ∃ (p : BinaryMachine.Program) (c k : Nat),
     ∀ x : Word, BinaryMachine.evaluate p x (c * (x.length + 1) ^ k) = some (L x)
 
+/-- Binary language `L : Word → Bool` belongs to `InNP` iff some `BinaryMachine.Program` verifier accepts `x ++ w` in polynomial time for some witness `w` of exact polynomial length `cw * (x.length + 1) ^ kw` iff `L x = true`. -/
 def InNP (L : Word → Bool) : Prop :=
   ∃ (p : BinaryMachine.Program) (cw kw ct kt : Nat),
     ∀ x : Word, L x = true ↔
       ∃ w : Word, w.length = cw * (x.length + 1) ^ kw ∧
         BinaryMachine.evaluate p (x ++ w) (ct * (x.length + 1) ^ kt) = some true
 
+/-- Polynomial-size primitive-recursive many-one reducibility between binary languages `L₁` and `L₂`. -/
 def PolyPrimrecReduces (L₁ L₂ : Word → Bool) : Prop :=
   ∃ (f : Word → Word) (C d : Nat), Primrec f ∧
     (∀ x : Word, (f x).length ≤ C * (x.length + 1) ^ d) ∧
     (∀ x : Word, L₁ x = L₂ (f x))
 
+/-- `InP satWord` holds iff the arithmetic sentence `satExists` is true in the standard model `Nat`. -/
 theorem inP_satWord_iff_satExists :
     InP satWord ↔ satExists.Evalb (M := Nat) ![] := by
   rw [satExists_nat_iff]
   exact ⟨fun ⟨p, c, k, hp⟩ => ⟨Encodable.encode p, c, k, fun xs => by simp [hp xs]⟩,
     fun ⟨e, c, k, he⟩ => ⟨BinaryMachine.decodeProgram e, c, k, he⟩⟩
 
+/-- Cook-Levin reduction: every language `L` satisfying `InNP L` admits a polynomial-size primitive-recursive many-one reduction (`PolyPrimrecReduces L satWord`) to `satWord`. -/
 theorem inNP_polyPrimrecReduces_satWord {L : Word → Bool} (hL : InNP L) :
     PolyPrimrecReduces L satWord := by
   rcases hL with ⟨p, cw, kw, ct, kt, hp⟩

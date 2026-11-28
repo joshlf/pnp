@@ -2,28 +2,43 @@ import PNP.BinaryUnaryUnpair
 import PNP.BinarySubroutineComposition
 import PNP.SelectedListDecoder
 
-/-! Literal candidate tables from source/selector-response.txt. Execution theorems
-are proved separately; this file only supplies the proposed numerical tables. -/
+/-!
+# Promotion and Optional-Selector Machine Tables
+
+Defines the concrete three-symbol `TM0` transition tables for the unary
+promotion subroutines (`tailPromotion`, `headPromotion`), the six-state
+prepared-source predecessor (`preparedPred`), and the assembled 265-state
+optional list selector (`selector`), together with their closed-form step-cost
+expressions (`tailCost`, `headCost`, `predCost`).
+
+## Scope and modeling boundaries
+- This file supplies only the literal finite transition tables and cost
+  definitions; execution and runtime correctness theorems are proved separately
+  in `PNP.BinaryUnaryPromotion`, `PNP.BinaryPreparedPredecessor`, and
+  `PNP.BinaryOptionalSelector`.
+-/
 
 
 namespace PNP.PromotionSelectorCandidate
 
 open PNP.BinaryMachine
 
+/-- Single three-symbol state transition row (`List Instruction`). -/
 abbrev Row := List PNP.BinaryMachine.Instruction
 
+/-- Sentinel halt instruction `(0, 0)` used in unreachable transition cells. -/
 def bad : PNP.BinaryMachine.Instruction := (0, 0)
 
+/-- Builds a uniform transition row applying `(q, op)` on all three tape symbols. -/
 def same (q op : Nat) : Row :=
   [(q, op), (q, op), (q, op)]
 
+/-- Standard halting row `(0, 0)` across all three tape symbols. -/
 def haltRow : Row := same 0 0
 
-/--
-Input:  B 1^n B 1^h B 1^t B R
-Output: B 1^t B B B B^(n+h) R
-Entry 0; caller-owned exit 15.
--/
+/-- Sixteen-state tail-promotion subroutine with caller-owned exit row `15`:
+rewrites `B 1^n B 1^h B 1^t B R` into `B 1^t B B B B^(n+h) R` in `tailCost n h t`
+steps. -/
 def tailPromotion (exitRow : Row) : Program :=
   [ [(1,2), bad, bad],             -- 0: enter
     [(3,4), bad, (2,4)],           -- 1: mark source field
@@ -42,11 +57,9 @@ def tailPromotion (exitRow : Row) : Program :=
     [(15,3), bad, (14,1)],         -- 14: return across output ones
     exitRow ]
 
-/--
-Input:  B 1^n B 1^h B 1^t B R
-Output: B 1^h B B B B^(n+t) R
-Entry 0; caller-owned exit 18.
--/
+/-- Nineteen-state head-promotion subroutine with caller-owned exit row `18`:
+rewrites `B 1^n B 1^h B 1^t B R` into `B 1^h B B B B^(n+t) R` in `headCost n h t`
+steps. -/
 def headPromotion (exitRow : Row) : Program :=
   [ [(1,2), bad, bad],             -- 0: enter
     [(3,4), bad, (2,4)],           -- 1: mark source and separator
@@ -68,18 +81,17 @@ def headPromotion (exitRow : Row) : Program :=
     [(18,3), bad, (17,1)],         -- 17: return across output ones
     exitRow ]
 
+/-- Exact physical step count for `tailPromotion` on fields of lengths `n`, `h`, `t`. -/
 def tailCost (n h t : Nat) : Nat :=
   (2*n + 2*h + 10)*t + 4*n + 4*h + 11
 
+/-- Exact physical step count for `headPromotion` on fields of lengths `n`, `h`, `t`. -/
 def headCost (n h t : Nat) : Nat :=
   (2*n + 10)*h + 4*n + 4*t + 11
 
-/--
-For c > 0:
-  B 1^c B R  ->  B 1^(c-1) B B R.
-Entry 0; caller-owned exit 5.
-No following data moves; one cell becomes blank reserve.
--/
+/-- Six-state prepared-source unary predecessor with caller-owned exit row `5`:
+for `c > 0`, rewrites `B 1^c B R` into `B 1^(c-1) B B R` in `predCost c` steps
+without shifting `R`. -/
 def preparedPred (exitRow : Row) : Program :=
   [ [(1,2), bad, bad],
     [(2,1), bad, (1,2)],
@@ -88,6 +100,7 @@ def preparedPred (exitRow : Row) : Program :=
     [(5,3), bad, (4,1)],
     exitRow ]
 
+/-- Exact physical step count `2 * c + 4` of `preparedPred` on positive `c`. -/
 def predCost (c : Nat) : Nat := 2*c + 4
 
 end PNP.PromotionSelectorCandidate
@@ -97,14 +110,20 @@ namespace PNP.PromotionSelectorCandidate
 open PNP.BinaryMachine
 open PNP.BinarySubroutineComposition
 
-/-- Relocate a source table, then install one global continuation row. -/
+/-- Relocates subroutine `p` by `offset` states and installs a single global
+continuation instruction `(next, op)` at local port `port`. -/
 def plug (offset : Nat) (p : Program)
     (port next op : Nat) : Program :=
   (relocate offset p).set port [(next, op)]
 
+/-- Unary unpairing block (`BinaryUnaryUnpair.programWithExit []`) with empty
+exit port `8` ready to be plugged into `selector`. -/
 def unpairBlock : Program :=
   PNP.BinaryUnaryUnpair.programWithExit []
 
+/-- Sixteen-state selector driver loop controlling index marking, mode
+selection (`tail` vs `head`), index restoration, and caller exit ports `12`
+(present) and `15` (absent). -/
 def selectorDriver (presentRow absentRow : Row) : Program :=
   [ [(1,2), bad, bad],             -- 0: loop anchor
     [(4,2), (1,2), (2,4)],         -- 1: scan index; select mode
@@ -123,13 +142,9 @@ def selectorDriver (presentRow absentRow : Row) : Program :=
     same 13 1,                    -- 14: move after restoration
     absentRow ]                   -- 15
 
-/--
-One fixed 265-row table.
-
-Block starts:
-  tail predecessor 16, tail unpairer 22, tail promotion 123;
-  head predecessor 139, head unpairer 145, head promotion 246.
--/
+/-- Fixed 265-row optional list selector assembled from `selectorDriver` (0..15),
+tail predecessor (16), tail unpairer (22), tail promotion (123), head
+predecessor (139), head unpairer (145), and head promotion (246). -/
 def selector (presentRow absentRow : Row) : Program :=
   selectorDriver presentRow absentRow ++
   plug 16  (preparedPred [])   5  22  3 ++
@@ -139,9 +154,11 @@ def selector (presentRow absentRow : Row) : Program :=
   plug 145 unpairBlock         8  246 3 ++
   plug 246 (headPromotion [])  18 9   1
 
+/-- Standalone 265-state selector with halting rows installed at ports `12` and `15`. -/
 def selectorProgram : Program :=
   selector haltRow haltRow
 
+/-- Natural-number program code of `selectorProgram` under `Encodable`. -/
 def selectorCode : Nat :=
   Encodable.encode selectorProgram
 

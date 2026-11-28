@@ -1,31 +1,55 @@
 import PNP.BinaryUnaryRecord
 
-/-! Physical scans to and from a fenced binary fuel counter. The dispatcher
-prefix may contain any mixture of blanks and true bits. Only its temporary
-first-cell marker and its final false-bit fence are used as sentinels. -/
+/-!
+# Moving-Packet Fuel Excursion Scan Core
+
+Provides generic physical tape scans (`scan_right`, `scan_left`, `visit`, and
+`returning`) that move a three-symbol `TM0` head from the simulated active cell
+across an arbitrary data prefix `xs` to a fenced binary fuel counter and back.
+
+## Scope and modeling boundaries
+- The data prefix `xs` may contain any mixture of blanks and `some true` bits;
+  only the temporary first-cell marker (`some false` written over the packet's
+  leading blank) and the trailing `some false` fence before the fuel field serve
+  as sentinels.
+- The theorems are parameterized over an arbitrary program `p` satisfying local
+  row-lookup hypotheses, so they can be instantiated against any concrete
+  assembled machine.
+-/
 namespace PNP.BinaryMovingPacketFuelCore
 open PNP.BinaryMachine PNP.ClockedSearch
 open PNP.BinaryUnaryRecord (cursor)
 open PNP.BinaryCounter (executes_trans)
 
-/-- The complete protected packet, starting with its restorable blank. -/
+/-- The complete protected packet layout on tape, beginning with its restorable
+leading blank, followed by data prefix `xs`, a `some false` separator, a
+blank-delimited little-endian binary fuel word `bits`, and a closing
+`some false` fence. -/
 def packet (xs : List Symbol) (bits : Word) : List Symbol :=
   none::(xs++some false::none::(bits.map some++[none,some false]))
 
+/-- Machine configuration in state `q` with the head on the active simulated
+symbol `s`, left exterior `l`, and `packet xs bits ++ r` immediately to the
+right. -/
 def front (q : Nat) (xs : List Symbol) (bits : Word)
     (l : List Symbol) (s : Symbol) (r : List Symbol) : Config :=
   (q,l,s,packet xs bits++r)
 
+/-- Reversed left tape context seen from the fuel counter's left blank delimiter
+after `visit` has marked the packet's leading blank with `some false` and
+scanned across `xs` and the separator `some false`. -/
 def markedLeft (xs : List Symbol) (l : List Symbol) (s : Symbol) : List Symbol :=
   some false::(xs.reverse++some false::s::l)
 
-/-- A single resolved ordinary machine instruction, with its target checked. -/
+/-- Executes a single resolved `BinaryMachine` instruction given its row lookup,
+in-bounds target state `next`, and tape action result. -/
 theorem step_instruction (p : Program) (q next op : Nat) (t t' : TapeData)
     (hl : lookup p q t.2.1=some (next,op)) (hn : next<p.length)
     (ha : action op t=some t') : step p (q,t)=some (next,t') := by
   simp only [step,hl,Option.bind_some,hn,↓reduceIte,ha,Option.map_some]
 
-/-- A read-only scan of an explicitly supplied rightward cell list. -/
+/-- Read-only rightward scan across an explicitly supplied symbol list `xs`,
+taking `xs.length` steps while keeping control in state `q`. -/
 theorem scan_right (p : Program) (q : Nat) (xs l r : List Symbol)
     (hq : q<p.length) (hrows : ∀ a∈xs,lookup p q a=some (q,2)) :
     Executes (step p) (cursor q l (xs++r)) xs.length
@@ -39,10 +63,14 @@ theorem scan_right (p : Program) (q : Nat) (xs l r : List Symbol)
     simpa only [List.cons_append,List.length_cons,List.reverse_cons,List.append_assoc,
       List.singleton_append,List.nil_append] using Executes.next hm hi
 
-/-- Leftward counterpart, including default-blank behavior of the cursor. -/
+/-- Leftward counterpart to `cursor`: places the head on `suffix.head?.getD none`
+with `suffix.tail` to its left and `r` to its right, modeling default-blank
+extension when `suffix` is empty. -/
 def reverseCursor (q : Nat) (suffix r : List Symbol) : Config :=
   (q,suffix.tail,suffix.head?.getD none,r)
 
+/-- Read-only leftward scan across an explicitly supplied reversed symbol list
+`xs`, taking `xs.length` steps while keeping control in state `q`. -/
 theorem scan_left (p : Program) (q : Nat) (xs l r : List Symbol)
     (hq : q<p.length) (hrows : ∀ a∈xs,lookup p q a=some (q,1)) :
     Executes (step p) (reverseCursor q (xs++l) r) xs.length
@@ -59,8 +87,9 @@ theorem scan_left (p : Program) (q : Nat) (xs l r : List Symbol)
     simpa only [List.length_cons,List.reverse_cons,List.append_assoc,
       List.singleton_append,List.nil_append] using Executes.next hm hi
 
-/-- Travel from the actual simulated symbol to the binary counter delimiter,
-marking the first blank and preserving all other packet cells. -/
+/-- Travels from the active simulated symbol `s` to the binary fuel counter's
+left blank delimiter in `xs.length + 4` steps, marking the packet's first blank
+with `some false` and preserving all other packet cells. -/
 theorem visit (p : Program) (entry mark advance scan counter : Nat)
     (xs : List Symbol) (bits : Word) (l : List Symbol) (s : Symbol) (r : List Symbol)
     (henter : lookup p entry s=some (mark,2))
@@ -92,8 +121,9 @@ theorem visit (p : Program) (entry mark advance scan counter : Nat)
     (executes_trans hs (Executes.next hf (Executes.refl _)))))
   convert h using 1
 
-/-- Return from a counter exit to the same target cell, restoring the first
-blank marker. The fuel field may have changed but its arbitrary bits are retained. -/
+/-- Returns from a fuel-counter exit state `exit` back to the active simulated
+cell `s` in `xs.length + 4` steps, restoring the packet's leading blank marker
+while retaining whatever updated bit word `bits` the counter left behind. -/
 theorem returning (p : Program) (exit sep data finish target : Nat)
     (xs : List Symbol) (bits : Word) (l : List Symbol) (s : Symbol) (r : List Symbol)
     (hexit : lookup p exit none=some (sep,1))

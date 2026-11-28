@@ -10,9 +10,12 @@ No execution theorem, axiom, or proof hole is asserted here.
 namespace PNP.IndexedBoolReaderCandidate
 open PNP.BinaryMachine
 
+/-- Single state row of a `BinaryMachine.Program` (three instructions indexed by `none`, `some false`, `some true`). -/
 abbrev Row := List Instruction
 
+/-- Sentinel instruction filling unreachable symbol entries in the indexed-reader state table. -/
 def bad : Instruction := (52,6)
+/-- Constant state row executing `(q, op)` regardless of the symbol under the tape head. -/
 def same (q op : Nat) : Row := [(q,op),(q,op),(q,op)]
 
 /-- From a moving-gap checkpoint, restore one index marker and move
@@ -57,24 +60,31 @@ def programWithExits (absentRow falseRow trueRow : Row) : Program :=
   forwardRows ++ restoreRows 16 absentRow ++ restoreRows 28 falseRow ++
     restoreRows 40 trueRow ++ [[]]
 
+/-- Standalone indexed-reader `BinaryMachine.Program` with halting exit rows installed at all three outcome states. -/
 def program : Program := programWithExits [] [] []
+/-- Encodable natural-number program code for the standalone indexed reader `program`. -/
 def code : Nat := Encodable.encode program
 
+/-- Exit state index (`27`, `39`, or `51`) reached by the indexed reader for outcome `none`, `some false`, or `some true`. -/
 def exit : Option Bool → Nat
   | none => 27
   | some false => 39
   | some true => 51
 
+/-- Canonical tape layout holding unary `index`, double-blank separator, word `xs`, and exterior tape `(L, R)`. -/
 def tapeData (index : Nat) (xs : Word) (L R : List Symbol) : TapeData :=
   (L,none,List.replicate index (some true) ++ [none,none] ++
     xs.map some ++ [none] ++ R)
 
+/-- Initial configuration `(0, tapeData index xs L R)` starting the indexed Boolean reader. -/
 def initial (index : Nat) (xs : Word) (L R : List Symbol) : Config :=
   (0,tapeData index xs L R)
 
+/-- Final configuration after reading `xs[index]?`, leaving the entire tape restored and entering `exit (xs[index]?)`. -/
 def final (index : Nat) (xs : Word) (L R : List Symbol) : Config :=
   (exit (xs[index]?),tapeData index xs L R)
 
+/-- Exact step count of the indexed Boolean reader on index `index` and word length `length`. -/
 def cost (index length : Nat) : Nat :=
   let k := min index length
   4*index*k+k*k+23*k+2*index+7

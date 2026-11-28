@@ -1,13 +1,26 @@
 import PNP.BinaryMovingPacketRotationCore
 
-/-! A literal blank insertion, implemented by a forward scan and backward
-four-transition copies. The second blank after the word is explicit capacity. -/
+/-!
+# Generic Single-Blank Insertion Gadget (`PNP.BinaryExternalInsertCore`)
+
+This module proves the generic execution lemma `inserts` for shifting a
+blank-terminated Boolean word `w` one cell to the right into an explicitly
+reserved trailing blank (`w ++ [none, none] ↦ [none] ++ w ++ [none]`). The
+gadget scans forward across `w`, copies each cell one position rightward via
+4-step backward moves (`copies_right`), and blanks the vacated first cell,
+totalling `5 * w.length + 5` physical steps.
+-/
 namespace PNP.BinaryExternalInsertCore
 open PNP.BinaryMachine PNP.ClockedSearch PNP.BinaryMovingPacketFuelCore
 open PNP.BinaryUnaryRecord (cursor)
 open PNP.BinaryCounter (executes_trans)
 open PNP.BinaryMovingPacketRotationCore
 
+/-- Generic blank-insertion execution: given states implementing the forward
+scan, per-bit 4-step rightward copy (`wr`/`ret`/`skip`/`back`), and final blank
+cleanup (`finishR`/`finishL`), shifts `w` right by one cell into the explicitly
+reserved second blank in `5 * w.length + 5` steps while preserving frames `L`
+and `R`. -/
  theorem inserts (p : Program) (entry scan back finishR finishL out skip : Nat)
     (wr ret : Bool → Nat) (w : Word) (L R : List Symbol)
     (he : lookup p entry none=some (scan,2))

@@ -2,47 +2,45 @@ import PNP.WilliamsPolynomialMethod
 import PNP.AC0ParityLowerBound
 
 /-!
-# Breaking `E8c`'s Degree-`n` Wall via `SYM⁺` / `ACC^0` Modulus-Amplifying Polynomials (`E9a`–`E9b`) and the Monomial-Count Frontier (`E9c`)
+# `SYM⁺` / `ACC^0` Modulus-Amplifying Polynomials, Fast Zeta Transform, and the Monomial-Count Frontier
 
-Phase-2 Possibility Tree Node `E9` (Chokepoint 1, 100% `Classical.choice`-free `[propext, Quot.sound]`):
+This module formalizes Williams's `SYM⁺` / `ACC^0` polynomial-method bridge (`Classical.choice`-free)
+across three layers:
 
-1. **Node `E9a` — Fast Integer Zeta Transform (`fastZetaNat`) & `SYM⁺` Circuit Model:**
+1. **Fast Integer Zeta Transform (`fastZetaNat`) & `SYM⁺` Circuit Model:**
    - Formalizes `SymPlusCircuit n`: a symmetric top gate `symGate : Nat → Bool` applied to a
      nonnegative integer sum of `M` multilinear degree-`d` monomials over `{0, 1}^n` with bounded
      weights `w_j ≤ weightBound`.
    - Implements `fastZetaNat : Nat → List Nat → List Nat` via butterfly recursion and proves
-     `Classical.choice`-free:
-     - `fastZetaNat_length` (`= 2 ^ n`),
-     - `fastZetaNat_spec` (`(fastZetaNat n coeffs)[mask]? = some (evalNatPoly n coeffs mask)`),
-     - `fastZetaNat_addCount` (`fastZetaNatAddCount n = n * 2 ^ (n - 1)`), and
-     - `symPlus_batch_eval_spec`: evaluating a `SymPlusCircuit` on all `2 ^ (n - k)` suffix
-       assignments simultaneously by pre-summing the `2 ^ k` prefix-substituted degree-`d`
-       monomials into one `2 ^ (n - k)`-entry coefficient table (`batchPrefixCoeffTable`) and
-       running a single `fastZetaNat (n - k)` pass.
+     `fastZetaNat_length` (`= 2 ^ n`), `fastZetaNat_spec`, `fastZetaNat_addCount`
+     (`fastZetaNatAddCount n = n * 2 ^ (n - 1)`), and `symPlus_batch_eval_spec`: evaluating a
+     `SymPlusCircuit` on all `2 ^ (n - k)` suffix assignments simultaneously by pre-summing the
+     `2 ^ k` prefix-substituted degree-`d` monomials into one `2 ^ (n - k)`-entry coefficient
+     table (`batchPrefixCoeffTable`) and running a single `fastZetaNat (n - k)` pass.
 
-2. **Node `E9b` — Toda / Beigel–Tarui Modulus Amplification, `ACC0Circuit m`, & Williams `NEXP` Bridge:**
-   - Proves the Toda (`1991`) / Beigel–Tarui (`1994`) modulus-amplifying polynomial identities
+2. **Toda / Beigel–Tarui Modulus Amplification, `ACC0Circuit m`, & Williams `NEXP` Bridge:**
+   - Proves the Toda (1991) / Beigel–Tarui (1994) modulus-amplifying polynomial identities
      (`modAmpInt`, `modAmpUnivar`, `modAmpNat`): `y ≡ 0 (mod m) → P_k(y) ≡ 0 (mod m^k)` and
      `y ≡ 1 (mod m) → P_k(y) ≡ 1 (mod m^k)` in pure `Int`/`Nat` without `Classical.choice`.
-   - Formalizes `ACC0Circuit m` (`AND`/`OR`/`NOT`/`MOD_m` gates) and shatters `E8c`'s exact
-     $\mathbb{F}_2$ degree-`n` wall (`andAll_unique_degree_n`, `orAll_unique_degree_n`) by proving
-     `andAll_in_symPlus_deg1`, `orAll_in_symPlus_deg1`, and `modM_in_symPlus_deg1` at degree `1`,
-     plus explicit deterministic `SYM⁺` compilation for `AND ∘ MOD_2`, `OR ∘ MOD_2`, and
-     `SYM ∘ MOD_p ∘ AND_d` via modulus amplification and Fermat's Little Theorem.
+   - Formalizes `ACC0Circuit m` (`AND`/`OR`/`NOT`/`MOD_m` gates) and bypasses the exact
+     $\mathbb{F}_2$ degree-`n` wall (`andAll_unique_degree_n`, `orAll_unique_degree_n`) by
+     proving `andAll_in_symPlus_deg1`, `orAll_in_symPlus_deg1`, and `modM_in_symPlus_deg1` at
+     degree `1`, plus explicit deterministic `SYM⁺` compilation for `AND ∘ MOD_2`, `OR ∘ MOD_2`,
+     and `SYM ∘ MOD_p ∘ AND_d` via modulus amplification and Fermat's Little Theorem.
    - Proves `symPlus_sat_beats_brute_force` (`< 2^n / poly(n)` time when `M(n) ≤ 2^{n/4}` and
      `2^k · M + (n - k) · 2^{n - k} ≪ 2^n`), discharging `FasterThanBruteForceSAT` and
      instantiating `EasyWitnessWilliamsBridge.williams_nexp_ntime_hierarchy_bridge`
      (`williams_symPlus_implies_nexp_lower_bound`).
 
-3. **Node `E9c = BARRIER` — Exact Monomial-Count Threshold (`M = 2^n` vs `2^{n/2}`) for `TC^0` / `P/poly`:**
+3. **Exact Monomial-Count Threshold (`M = 2^n` vs. `2^{n/2}`) for `TC^0` / `P/poly`:**
    - Constructs an explicit linear-size depth-2 threshold circuit `majMajParity n` (`MAJ ∘ MAJ`)
      computing `PARITY`, and proves pure-`Int` Minsky–Papert symmetrization
      (`parity_ptf_requires_degree_n`): any integer-polynomial threshold (`PTF` / `THR ∘ AND_d`)
      computing `majMajParity n` requires degree `≥ n` (up to `∑_{i=0}^n C(n, i) = 2^n` monomials).
    - Proves the bounded-weight `SYM⁺` counting bound and `symPlus_degree_monomial_barrier`,
-     isolating the exact threshold `2^k · M(n) ≥ 2^n` (e.g. `M(n) ≥ 2^{n/2}` at `k ≥ n/2`) that
-     blocks `williams_symPlus_implies_nexp_lower_bound` from immediately giving `NEXP ⊄ TC^0` /
-     `NEXP ⊄ P/poly` (`Node E10`).
+     isolating the exact threshold `2^k · M(n) ≥ 2^n` (e.g., `M(n) ≥ 2^{n/2}` at `k ≥ n/2`) that
+     blocks `williams_symPlus_implies_nexp_lower_bound` from directly yielding `NEXP ⊄ TC^0` or
+     `NEXP ⊄ P/poly`.
 -/
 
 namespace PNP.WilliamsACC0Bridge
@@ -51,6 +49,7 @@ open PNP.OracleCircuit PNP.FiniteSearch PNP.SATCertificate
 open PNP.ConstructiveKarpLipton PNP.EasyWitnessWilliamsBridge
 open PNP.WilliamsPolynomialMethod PNP.AC0ParityLowerBound
 
+/-- Alias for binary words (`List Bool`) used across `SYM⁺`, `ACC^0`, and threshold circuit definitions. -/
 abbrev Word := PNP.OracleCircuit.Word
 
 /-! ## Section 1: Shared Choice-Free Arithmetic & List Helpers -/
@@ -133,6 +132,7 @@ private theorem foldl_add_congr (f g : Nat → Nat) :
       simp only [List.foldl_cons, h x List.mem_cons_self]
       exact foldl_add_congr f g xs _ fun y hy => h y (List.mem_cons_of_mem x hy)
 
+/-- Left-folded natural-number sum `∑_{a ∈ l} f a`. -/
 def natSumList {α : Type} (l : List α) (f : α → Nat) : Nat :=
   l.foldl (fun acc a => acc + f a) 0
 
@@ -144,25 +144,30 @@ private theorem natSumList_shift {α : Type} (l : List α) (f : α → Nat) (ini
       simp only [natSumList, List.foldl_cons, Nat.zero_add] at ih ⊢
       rw [ih (init + f a), ih (f a), Nat.add_assoc]
 
+/-- The sum of `f` over the empty list is `0`. -/
 @[simp] theorem natSumList_nil {α : Type} (f : α → Nat) : natSumList [] f = 0 := rfl
 
+/-- Unfolding `natSumList` on a cons cell splits off the head term `f a`. -/
 @[simp] theorem natSumList_cons {α : Type} (a : α) (l : List α) (f : α → Nat) :
     natSumList (a :: l) f = f a + natSumList l f := by
   simp only [natSumList, List.foldl_cons, Nat.zero_add]
   exact natSumList_shift l f (f a)
 
+/-- `natSumList` distributes additively over list concatenation `l₁ ++ l₂`. -/
 theorem natSumList_append {α : Type} (l₁ l₂ : List α) (f : α → Nat) :
     natSumList (l₁ ++ l₂) f = natSumList l₁ f + natSumList l₂ f := by
   induction l₁ with
   | nil => simp only [List.nil_append, natSumList_nil, Nat.zero_add]
   | cons a l₁ ih => simp only [List.cons_append, natSumList_cons, ih, Nat.add_assoc]
 
+/-- Pointwise sum law: `natSumList l (f + g) = natSumList l f + natSumList l g`. -/
 theorem natSumList_add {α : Type} (l : List α) (f g : α → Nat) :
     natSumList l (fun a => f a + g a) = natSumList l f + natSumList l g := by
   induction l with
   | nil => rfl
   | cons a l ih => simp only [natSumList_cons, ih]; omega
 
+/-- Monotonicity of `natSumList`: if `f a ≤ g a` for all `a ∈ l`, then `natSumList l f ≤ natSumList l g`. -/
 theorem natSumList_le {α : Type} {l : List α} {f g : α → Nat}
     (h : ∀ a ∈ l, f a ≤ g a) : natSumList l f ≤ natSumList l g := by
   induction l with
@@ -171,24 +176,28 @@ theorem natSumList_le {α : Type} {l : List α} {f g : α → Nat}
       simp only [natSumList_cons]
       exact Nat.add_le_add (h a List.mem_cons_self) (ih fun b hb => h b (List.mem_cons_of_mem a hb))
 
+/-- Summing a constant `c` over list `l` yields `l.length * c`. -/
 theorem natSumList_const {α : Type} (l : List α) (c : Nat) :
     natSumList l (fun _ => c) = l.length * c := by
   induction l with
   | nil => simp only [natSumList_nil, List.length_nil, Nat.zero_mul]
   | cons a l ih => simp only [natSumList_cons, ih, List.length_cons, Nat.succ_mul, Nat.add_comm]
 
+/-- Left-distributivity of multiplication over `natSumList`. -/
 theorem natSumList_mul_left {α : Type} (l : List α) (c : Nat) (f : α → Nat) :
     c * natSumList l f = natSumList l (fun a => c * f a) := by
   induction l with
   | nil => simp only [natSumList_nil, Nat.mul_zero]
   | cons a l ih => simp only [natSumList_cons, Nat.mul_add, ih]
 
+/-- Fusion law: summing `f` over `l.map g` equals summing `f ∘ g` over `l`. -/
 theorem natSumList_map {α β : Type} (l : List α) (g : α → β) (f : β → Nat) :
     natSumList (l.map g) f = natSumList l (fun a => f (g a)) := by
   induction l with
   | nil => rfl
   | cons a l ih => simp only [List.map_cons, natSumList_cons, ih]
 
+/-- A `Nat` sum over `l` vanishes iff every summand `f a` (`a ∈ l`) is `0`. -/
 theorem natSumList_eq_zero_iff {α : Type} (l : List α) (f : α → Nat) :
     natSumList l f = 0 ↔ ∀ a ∈ l, f a = 0 := by
   induction l with
@@ -221,6 +230,7 @@ def fastZetaNatAddCount : Nat → Nat
   | 0 => 0
   | n + 1 => 2 * fastZetaNatAddCount n + 2 ^ n
 
+/-- The butterfly zeta transform `fastZetaNat n coeffs` always returns a table of length `2 ^ n`. -/
 theorem fastZetaNat_length : ∀ (n : Nat) (coeffs : List Nat),
     (fastZetaNat n coeffs).length = 2 ^ n
   | 0, _ => rfl
@@ -231,6 +241,7 @@ theorem fastZetaNat_length : ∀ (n : Nat) (coeffs : List Nat),
         Nat.pow_succ]
       omega
 
+/-- Exact arithmetic-operation count of the `n`-variable fast zeta transform: `n * 2 ^ (n - 1)` additions. -/
 theorem fastZetaNat_addCount : ∀ n : Nat, fastZetaNatAddCount n = n * 2 ^ (n - 1)
   | 0 => rfl
   | 1 => rfl
@@ -239,6 +250,7 @@ theorem fastZetaNat_addCount : ∀ n : Nat, fastZetaNatAddCount n = n * 2 ^ (n -
       rw [fastZetaNatAddCount, ih, Nat.add_sub_cancel, show n + 2 - 1 = n + 1 from Nat.add_sub_cancel (n + 1) 1]
       rw [Nat.mul_left_comm, Nat.mul_comm 2 (2 ^ n), ← Nat.pow_succ, ← Nat.succ_mul]
 
+/-- For every `n`, the fast zeta transform uses strictly fewer additions than the naive `4 ^ n` evaluation. -/
 theorem fastZetaNat_addCount_lt_naive (n : Nat) :
     fastZetaNatAddCount n < 2 ^ n * 2 ^ n := by
   rw [fastZetaNat_addCount]
@@ -328,6 +340,7 @@ theorem fastZetaNat_spec : ∀ (n : Nat) (coeffs : List Nat) (mask : Nat),
         rw [Option.some.inj ihLo, Option.some.inj ihHi, show mask = 2 ^ n + r by omega,
           evalNatPoly_succ_ge n coeffs hr]
 
+/-- Convenience wrapper expressing `evalNatPoly n coeffs mask` via `getD 0` on `fastZetaNat n coeffs` for `mask < 2 ^ n`. -/
 theorem evalNatPoly_eq_fastZetaNat_getD (n : Nat) (coeffs : List Nat) {mask : Nat}
     (hm : mask < 2 ^ n) :
     evalNatPoly n coeffs mask = (getElem? (fastZetaNat n coeffs) mask).getD 0 := by
@@ -364,26 +377,32 @@ private theorem evalTermSumMask_init (n : Nat) (terms : List SymTerm) (mask init
       rw [ih (init + if monomialMask n t.mask mask then t.weight else 0),
         ih (if monomialMask n t.mask mask then t.weight else 0), Nat.add_assoc]
 
+/-- Evaluating an empty monomial list returns `0`. -/
 @[simp] theorem evalTermSumMask_nil (n mask : Nat) : evalTermSumMask n [] mask = 0 := rfl
 
+/-- Evaluating `t :: ts` adds `t.weight` iff `monomialMask n t.mask mask` is active. -/
 @[simp] theorem evalTermSumMask_cons (n : Nat) (t : SymTerm) (ts : List SymTerm) (mask : Nat) :
     evalTermSumMask n (t :: ts) mask =
       (if monomialMask n t.mask mask then t.weight else 0) + evalTermSumMask n ts mask := by
   simp only [evalTermSumMask, List.foldl_cons, Nat.zero_add]
   exact evalTermSumMask_init n ts mask _
 
+/-- `evalTermSumMask` distributes additively over concatenated monomial lists. -/
 @[simp] theorem evalTermSumMask_append (n : Nat) (t₁ t₂ : List SymTerm) (mask : Nat) :
     evalTermSumMask n (t₁ ++ t₂) mask = evalTermSumMask n t₁ mask + evalTermSumMask n t₂ mask := by
   induction t₁ with
   | nil => simp only [List.nil_append, evalTermSumMask_nil, Nat.zero_add]
   | cons t ts ih => simp only [List.cons_append, evalTermSumMask_cons, ih, Nat.add_assoc]
 
+/-- Evaluates the underlying nonnegative integer multilinear polynomial of `SymPlusCircuit` `C` at bitmask `mask`. -/
 def SymPlusCircuit.evalPolyMask {n : Nat} (C : SymPlusCircuit n) (mask : Nat) : Nat :=
   evalTermSumMask n C.terms mask
 
+/-- Evaluates `SymPlusCircuit` `C` on bitmask `mask` by applying `C.symGate` to `C.evalPolyMask mask`. -/
 def SymPlusCircuit.evalMask {n : Nat} (C : SymPlusCircuit n) (mask : Nat) : Bool :=
   C.symGate (C.evalPolyMask mask)
 
+/-- Evaluates `SymPlusCircuit` `C` on binary word `x` via `wordToMask x`. -/
 def SymPlusCircuit.evalWord {n : Nat} (C : SymPlusCircuit n) (x : Word) : Bool :=
   C.evalMask (wordToMask x)
 
@@ -424,6 +443,7 @@ private theorem prodWordMask_eq_monomialMask :
               cases decide (2 ^ n ≤ s) <;>
                 cases monomialMask n (s % 2 ^ n) (wordToMask xs) <;> rfl
 
+/-- Bridges bitmask evaluation `evalTermSumMask` to word-level `{0,1}` monomial products `prodWordMask`. -/
 theorem evalTermSumMask_wordToMask (n : Nat) (terms : List SymTerm) (x : Word) (hx : x.length = n) :
     evalTermSumMask n terms (wordToMask x) =
       natSumList terms (fun t => t.weight * prodWordMask (maskToWord n t.mask) x) := by
@@ -441,12 +461,14 @@ def addCoeffAt : Nat → Nat → List Nat → List Nat
   | 0, w, a :: as => (a + w) :: as
   | idx + 1, w, a :: as => a :: addCoeffAt idx w as
 
+/-- Updating entry `idx` via `addCoeffAt` preserves the table length. -/
 theorem addCoeffAt_length : ∀ (idx w : Nat) (tbl : List Nat),
     (addCoeffAt idx w tbl).length = tbl.length
   | _, _, [] => by simp only [addCoeffAt, List.length_nil]
   | 0, _, _ :: _ => rfl
   | idx + 1, w, _ :: tbl => by simp only [addCoeffAt, List.length_cons, addCoeffAt_length idx w tbl]
 
+/-- Entrywise specification of `addCoeffAt idx w tbl`: increments entry `idx` by `w` and leaves all other entries unchanged. -/
 theorem addCoeffAt_getElem? : ∀ (idx w j : Nat) (tbl : List Nat),
     getElem? (addCoeffAt idx w tbl) j = if j = idx then tbl[j]?.map (· + w) else tbl[j]?
   | _, _, _, [] => by simp only [addCoeffAt, List.getElem?_nil, Option.map_none, ite_self]
@@ -545,9 +567,11 @@ private theorem evalNatPoly_replicate_zero (m mask : Nat) :
 def addTermsToTable (m : Nat) (terms : List SymTerm) (init : List Nat) : List Nat :=
   terms.foldl (fun tbl t => if t.mask < 2 ^ m then addCoeffAt t.mask t.weight tbl else tbl) init
 
+/-- Accumulates a sparse list of `SymTerm`s into a dense length-`2 ^ m` coefficient table initialized to zeros. -/
 def buildNatCoeffTable (m : Nat) (terms : List SymTerm) : List Nat :=
   addTermsToTable m terms (List.replicate (2 ^ m) 0)
 
+/-- Accumulating terms via `addTermsToTable` preserves the coefficient table length. -/
 theorem addTermsToTable_length (m : Nat) (terms : List SymTerm) (init : List Nat) :
     (addTermsToTable m terms init).length = init.length := by
   unfold addTermsToTable
@@ -561,10 +585,12 @@ theorem addTermsToTable_length (m : Nat) (terms : List SymTerm) (init : List Nat
       else
         simp only [hlt, ↓reduceIte]
 
+/-- `buildNatCoeffTable m terms` always has length `2 ^ m`. -/
 theorem buildNatCoeffTable_length (m : Nat) (terms : List SymTerm) :
     (buildNatCoeffTable m terms).length = 2 ^ m := by
   rw [buildNatCoeffTable, addTermsToTable_length, List.length_replicate]
 
+/-- Evaluating `addTermsToTable m terms init` at `mask` equals `evalNatPoly m init mask + evalTermSumMask m terms mask`. -/
 theorem evalNatPoly_addTermsToTable (m : Nat) (terms : List SymTerm) (init : List Nat)
     (hinit : init.length = 2 ^ m) (hwf : ∀ t ∈ terms, t.mask < 2 ^ m) (mask : Nat) :
     evalNatPoly m (addTermsToTable m terms init) mask =
@@ -580,6 +606,7 @@ theorem evalNatPoly_addTermsToTable (m : Nat) (terms : List SymTerm) (init : Lis
         evalNatPoly_addCoeffAt m t.mask t.weight init ht_lt hinit mask]
       omega
 
+/-- Evaluating the dense coefficient table `buildNatCoeffTable m terms` agrees with sparse `evalTermSumMask m terms` at every mask. -/
 theorem evalNatPoly_buildNatCoeffTable (m : Nat) (terms : List SymTerm)
     (hwf : ∀ t ∈ terms, t.mask < 2 ^ m) (mask : Nat) :
     evalNatPoly m (buildNatCoeffTable m terms) mask = evalTermSumMask m terms mask := by
@@ -587,6 +614,7 @@ theorem evalNatPoly_buildNatCoeffTable (m : Nat) (terms : List SymTerm)
   rw [evalNatPoly_addTermsToTable m terms _ List.length_replicate hwf mask,
     evalNatPoly_replicate_zero, Nat.zero_add]
 
+/-- Evaluating `C.symGate` over `fastZetaNat n (buildNatCoeffTable n C.terms)` computes the full `2 ^ n`-entry truth table of `C`. -/
 theorem symPlus_single_eval_all_spec {n : Nat} (C : SymPlusCircuit n) (mask : Nat)
     (hm : mask < 2 ^ n) :
     getElem? ((fastZetaNat n (buildNatCoeffTable n C.terms)).map C.symGate) mask =
@@ -597,6 +625,7 @@ theorem symPlus_single_eval_all_spec {n : Nat} (C : SymPlusCircuit n) (mask : Na
 
 /-! ### Prefix-Suffix Bitmask Decomposition & `symPlus_batch_eval_spec` -/
 
+/-- Concatenation law for bitmask encoding: `wordToMask (α ++ β) = wordToMask α * 2 ^ β.length + wordToMask β`. -/
 theorem wordToMask_append (α β : Word) :
     wordToMask (α ++ β) = wordToMask α * 2 ^ β.length + wordToMask β := by
   induction α with
@@ -605,6 +634,7 @@ theorem wordToMask_append (α β : Word) :
       simp only [List.cons_append, wordToMask_cons, List.length_append, ih, Nat.pow_add, Nat.add_mul]
       cases b <;> simp only [↓reduceIte, Bool.false_eq_true, Nat.zero_mul] <;> omega
 
+/-- Splitting a `(k + m)`-bit mask `mα * 2 ^ m + mβ` into a word yields `maskToWord k mα ++ maskToWord m mβ`. -/
 theorem maskToWord_split (k m mα mβ : Nat) (hmα : mα < 2 ^ k) (hmβ : mβ < 2 ^ m) :
     maskToWord (k + m) (mα * 2 ^ m + mβ) = maskToWord k mα ++ maskToWord m mβ := by
   apply List.ext_getElem
@@ -653,6 +683,7 @@ private theorem div_mod_two_pow_add (s k m : Nat) :
   · rw [hmodP, Nat.add_comm, Nat.add_mul_div_right _ _ hpos_m, Nat.div_eq_of_lt hrem, Nat.zero_add]
   · rw [hmodP, Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hrem]
 
+/-- Product factorization of `monomialMask` across a `k`-bit prefix and `m`-bit suffix. -/
 theorem monomialMask_split :
     ∀ (k m s mα mβ : Nat), s < 2 ^ (k + m) → mα < 2 ^ k → mβ < 2 ^ m →
       monomialMask (k + m) s (mα * 2 ^ m + mβ) =
@@ -682,6 +713,7 @@ theorem monomialMask_split :
       simp only [Nat.succ_add, monomialMask, hm_rem, ih]
       simp only [decide_eq_decide.mpr hs_cmp, decide_eq_decide.mpr hm_cmp, Bool.and_assoc]
 
+/-- Additivity of `popcount` across the upper `k` bits and lower `m` bits of a `(k + m)`-bit mask. -/
 theorem popcount_split :
     ∀ (k m s : Nat), s < 2 ^ (k + m) →
       popcount (k + m) s = popcount k (s / 2 ^ m) + popcount m (s % 2 ^ m)
@@ -722,6 +754,7 @@ def restrictTermsPrefix (n k mα : Nat) (terms : List SymTerm) : List SymTerm :=
     else
       none
 
+/-- Prefix restriction `restrictTermsPrefix` never increases the number of monomial terms. -/
 theorem restrictTermsPrefix_length_le (n k mα : Nat) (terms : List SymTerm) :
     (restrictTermsPrefix n k mα terms).length ≤ terms.length := by
   unfold restrictTermsPrefix
@@ -737,6 +770,7 @@ theorem restrictTermsPrefix_length_le (n k mα : Nat) (terms : List SymTerm) :
           simp only [↓reduceIte, List.length_cons]
           exact Nat.succ_le_succ ih
 
+/-- Prefix restriction preserves mask bounds (`< 2 ^ (n - k)`), degree bound `d`, and weight bound `W`. -/
 theorem restrictTermsPrefix_wf {n k mα d W : Nat} (hk : k ≤ n) (terms : List SymTerm)
     (hwf : ∀ t ∈ terms, t.mask < 2 ^ n ∧ popcount n t.mask ≤ d ∧ t.weight ≤ W) :
     ∀ t' ∈ restrictTermsPrefix n k mα terms,
@@ -759,6 +793,7 @@ theorem restrictTermsPrefix_wf {n k mα d W : Nat} (hk : k ≤ n) (terms : List 
       simp only [hkeep, Bool.false_eq_true, ↓reduceIte] at ht_eq
       cases ht_eq
 
+/-- Evaluating prefix-restricted terms on suffix mask `mβ` equals evaluating the original terms on `mα * 2 ^ (n - k) + mβ`. -/
 theorem evalTermSumMask_restrictTermsPrefix {n k mα mβ : Nat} (hk : k ≤ n)
     (hmα : mα < 2 ^ k) (hmβ : mβ < 2 ^ (n - k)) (terms : List SymTerm)
     (hwf : ∀ t ∈ terms, t.mask < 2 ^ n) :
@@ -797,6 +832,7 @@ def SymPlusCircuit.restrictPrefix {n : Nat} (C : SymPlusCircuit n) (k mα : Nat)
   weightBound := C.weightBound
   terms_wf := restrictTermsPrefix_wf hk C.terms C.terms_wf
 
+/-- Running `fastZetaNat (n - k)` on `C.restrictPrefix k mα hk` evaluates `C` on all `2 ^ (n - k)` suffix extensions of prefix `mα`. -/
 theorem symPlus_single_prefix_batch_eval_spec {n : Nat} (C : SymPlusCircuit n) (k mα : Nat)
     (hk : k ≤ n) (hmα : mα < 2 ^ k) (mβ : Nat) (hmβ : mβ < 2 ^ (n - k)) :
     getElem? ((fastZetaNat (n - k) (buildNatCoeffTable (n - k)
@@ -820,6 +856,7 @@ def batchPrefixAddCount (n k : Nat) (terms : List SymTerm) : Nat :=
   natSumList (List.range (2 ^ k)) (fun mα => (restrictTermsPrefix n k mα terms).length) +
     fastZetaNatAddCount (n - k)
 
+/-- Upper bound `batchPrefixAddCount n k terms ≤ 2 ^ k * terms.length + (n - k) * 2 ^ (n - k - 1)` on the batched evaluation cost. -/
 theorem batchPrefixAddCount_le (n k : Nat) (terms : List SymTerm) :
     batchPrefixAddCount n k terms ≤ 2 ^ k * terms.length + (n - k) * 2 ^ (n - k - 1) := by
   unfold batchPrefixAddCount
@@ -842,6 +879,7 @@ private theorem batchPrefixCoeffTable_length_aux (m : Nat) (n k : Nat) (terms : 
       simp only [List.foldl_cons]
       exact ih _ (by rw [addTermsToTable_length, hinit])
 
+/-- The pre-summed suffix coefficient table `batchPrefixCoeffTable n k terms` has exact length `2 ^ (n - k)`. -/
 theorem batchPrefixCoeffTable_length (n k : Nat) (terms : List SymTerm) :
     (batchPrefixCoeffTable n k terms).length = 2 ^ (n - k) :=
   batchPrefixCoeffTable_length_aux (n - k) n k terms (List.range (2 ^ k)) _ List.length_replicate
@@ -1007,6 +1045,7 @@ private theorem int_sq_mul_assoc (a b c : Int) :
     a * b * (a * b) * c = a * a * (b * b * c) := by
   rw [Int.mul_assoc a b, Int.mul_left_comm b a b, ← Int.mul_assoc a a, Int.mul_assoc]
 
+/-- Toda / Beigel–Tarui zero-amplification: `m ∣ y` implies `m ^ (2 ^ t) ∣ modAmpInt t y`. -/
 theorem modAmpInt_zero_mod : ∀ (t m : Nat) (y : Int),
     (m : Int) ∣ y → (m : Int) ^ (2 ^ t) ∣ modAmpInt t y
   | 0, m, _, hy => by rw [Nat.pow_zero, Int.pow_one]; exact hy
@@ -1017,6 +1056,7 @@ theorem modAmpInt_zero_mod : ∀ (t m : Nat) (y : Int),
       rw [hq, Nat.pow_succ, Nat.mul_two, Int.pow_add]
       exact int_sq_mul_assoc _ _ _
 
+/-- Toda / Beigel–Tarui one-amplification: `m ∣ (y - 1)` implies `m ^ (2 ^ t) ∣ (modAmpInt t y - 1)`. -/
 theorem modAmpInt_one_mod : ∀ (t m : Nat) (y : Int),
     (m : Int) ∣ (y - 1) → (m : Int) ^ (2 ^ t) ∣ (modAmpInt t y - 1)
   | 0, m, _, hy => by rw [Nat.pow_zero, Int.pow_one]; exact hy
@@ -1047,21 +1087,26 @@ def evalUnivarNat : List Nat → Nat → Nat
   | [], _ => 0
   | c :: cs, x => c + x * evalUnivarNat cs x
 
+/-- Coefficientwise addition of univariate `Nat` polynomials represented as little-endian lists. -/
 def univarNatAdd : List Nat → List Nat → List Nat
   | [], ys => ys
   | xs, [] => xs
   | x :: xs, y :: ys => (x + y) :: univarNatAdd xs ys
 
+/-- Scales every coefficient of a univariate `Nat` polynomial by `c`. -/
 def univarNatScale (c : Nat) (xs : List Nat) : List Nat :=
   xs.map (c * ·)
 
+/-- Cauchy convolution (multiplication) of univariate `Nat` polynomials. -/
 def univarNatMul : List Nat → List Nat → List Nat
   | [], _ => []
   | a :: as, bs => univarNatAdd (univarNatScale a bs) (0 :: univarNatMul as bs)
 
+/-- Reduces every coefficient of a univariate `Nat` polynomial modulo `M`. -/
 def univarNatMod (M : Nat) (xs : List Nat) : List Nat :=
   xs.map (· % M)
 
+/-- Evaluation homomorphism for univariate polynomial addition `univarNatAdd`. -/
 theorem evalUnivarNat_univarNatAdd (xs ys : List Nat) (x : Nat) :
     evalUnivarNat (univarNatAdd xs ys) x = evalUnivarNat xs x + evalUnivarNat ys x := by
   induction xs generalizing ys with
@@ -1073,6 +1118,7 @@ theorem evalUnivarNat_univarNatAdd (xs ys : List Nat) (x : Nat) :
           simp only [univarNatAdd, evalUnivarNat, ih bs, Nat.mul_add]
           omega
 
+/-- Evaluation homomorphism for scalar multiplication `univarNatScale`. -/
 theorem evalUnivarNat_univarNatScale (c : Nat) (xs : List Nat) (x : Nat) :
     evalUnivarNat (univarNatScale c xs) x = c * evalUnivarNat xs x := by
   induction xs with
@@ -1081,6 +1127,7 @@ theorem evalUnivarNat_univarNatScale (c : Nat) (xs : List Nat) (x : Nat) :
       change c * a + x * evalUnivarNat (univarNatScale c as) x = _
       rw [ih, evalUnivarNat, Nat.mul_add, Nat.mul_left_comm c x]
 
+/-- Evaluation homomorphism for univariate polynomial multiplication `univarNatMul`. -/
 theorem evalUnivarNat_univarNatMul (xs ys : List Nat) (x : Nat) :
     evalUnivarNat (univarNatMul xs ys) x = evalUnivarNat xs x * evalUnivarNat ys x := by
   induction xs with
@@ -1090,6 +1137,7 @@ theorem evalUnivarNat_univarNatMul (xs ys : List Nat) (x : Nat) :
         evalUnivarNat, ih, Nat.add_mul, Nat.zero_add]
       rw [Nat.mul_assoc x]
 
+/-- Reducing polynomial coefficients modulo `M` preserves evaluation modulo `M`. -/
 theorem evalUnivarNat_univarNatMod (M : Nat) (xs : List Nat) (x : Nat) :
     evalUnivarNat (univarNatMod M xs) x % M = evalUnivarNat xs x % M := by
   induction xs with
@@ -1141,6 +1189,7 @@ def modAmpUnivar (M : Nat) : Nat → List Nat
       univarNatMod M (univarNatAdd (univarNatScale (3 % M) q2)
         (univarNatScale ((M - 2 % M) % M) q3))
 
+/-- Every coefficient of the univariate modulus-amplifying polynomial `modAmpUnivar M t` is strictly less than `M`. -/
 theorem modAmpUnivar_coeffs_lt {M : Nat} (hM : 0 < M) (t : Nat) :
     ∀ c ∈ modAmpUnivar M t, c < M := by
   intro c hc
@@ -1155,6 +1204,7 @@ theorem modAmpUnivar_coeffs_lt {M : Nat} (hM : 0 < M) (t : Nat) :
       obtain ⟨_, _, rfl⟩ := hc
       exact Nat.mod_lt _ hM
 
+/-- Degree/length bound: `modAmpUnivar M t` has at most `3 ^ t + 1` coefficients (degree `≤ 3 ^ t`). -/
 theorem modAmpUnivar_length_le (M : Nat) : ∀ t : Nat, (modAmpUnivar M t).length ≤ 3 ^ t + 1
   | 0 => by simp only [modAmpUnivar, List.length_cons, List.length_nil, Nat.pow_zero]; exact Nat.le_refl 2
   | t + 1 => by
@@ -1203,6 +1253,7 @@ private theorem dvd_pow_sub_pow {M : Int} {a b : Int} (hab : M ∣ a - b) :
       rw [hident]
       exact Int.dvd_add (Int.dvd_mul_of_dvd_left hab) (Int.dvd_mul_of_dvd_right (dvd_pow_sub_pow hab k))
 
+/-- Modulo `M`, evaluating the `Nat` polynomial `modAmpUnivar M t` agrees with the integer Toda polynomial `modAmpInt t y`. -/
 theorem evalUnivarNat_modAmpUnivar_congr {M : Nat} (hM : 0 < M) (t y : Nat) :
     (M : Int) ∣ ((evalUnivarNat (modAmpUnivar M t) y : Int) - modAmpInt t (y : Int)) := by
   induction t with
@@ -1297,6 +1348,7 @@ private theorem nat_mod_eq_of_int_dvd_sub {M a b : Nat}
   rw [← Int.natCast_emod, ← Int.natCast_emod] at hmod
   exact Int.ofNat.inj hmod
 
+/-- Modulus-amplification specification for `modAmpUnivar`: lifts congruence mod `m` (to `0` or `1`) up to congruence mod `m ^ k` whenever `k ≤ 2 ^ t`. -/
 theorem modAmpUnivar_spec {m k t y : Nat} (hm : 0 < m) (hk : k ≤ 2 ^ t) :
     (y % m = 0 → evalUnivarNat (modAmpUnivar (m ^ k) t) y % m ^ k = 0) ∧
     (y % m = 1 % m → evalUnivarNat (modAmpUnivar (m ^ k) t) y % m ^ k = 1 % m ^ k) := by
@@ -1335,6 +1387,7 @@ theorem modAmpUnivar_spec {m k t y : Nat} (hm : 0 < m) (hk : k ≤ 2 ^ t) :
           (evalUnivarNat (modAmpUnivar (m ^ k) t) y : Int) - ((1 : Nat) : Int) from by clear * -; omega] at hsum
     exact nat_mod_eq_of_int_dvd_sub hd_ev
 
+/-- Modulus-amplification specification for the closed-form `Nat` wrapper `modAmpNat m k`. -/
 theorem modAmpNat_spec {m k y : Nat} (hm : 0 < m) :
     (y % m = 0 → modAmpNat m k y % m ^ k = 0) ∧
     (y % m = 1 % m → modAmpNat m k y % m ^ k = 1 % m ^ k) :=
@@ -1359,6 +1412,7 @@ structure ACC0Circuit (m : Nat) where
   output : Nat
   deriving DecidableEq, Repr
 
+/-- Evaluates a single `ACC0GateOp` (`const`, `input`, `neg`, `andGate`, `orGate`, or `modGate` modulo `m`) using input `x` and prior gate values `prev`. -/
 def ACC0GateOp.eval (m : Nat) (x : Word) (prev : List Bool) : ACC0GateOp → Bool
   | .const b => b
   | .input idx => OracleCircuit.lookup x idx
@@ -1367,34 +1421,42 @@ def ACC0GateOp.eval (m : Nat) (x : Word) (prev : List Bool) : ACC0GateOp → Boo
   | .orGate srcs => srcs.any (OracleCircuit.lookup prev)
   | .modGate srcs => decide ((srcs.filter (OracleCircuit.lookup prev)).length % m ≠ 0)
 
+/-- Sequentially evaluates the gate list `gs` of an `ACC0Circuit m` on input `x`, accumulating all gate outputs. -/
 def acc0EvalGates (m : Nat) (x : Word) (gs : List ACC0GateOp) (prev : List Bool) : List Bool :=
   gs.foldl (fun acc g => acc ++ [g.eval m x acc]) prev
 
+/-- Evaluates `ACC0Circuit m` `C` on input word `x` by reading wire `C.output`. -/
 def ACC0Circuit.eval {m : Nat} (C : ACC0Circuit m) (x : Word) : Bool :=
   OracleCircuit.lookup (acc0EvalGates m x C.gates []) C.output
 
+/-- Checks that all input indices (`< vc`) and predecessor gate references (`< prev`) of an `ACC0GateOp` are in bounds. -/
 def ACC0GateOp.valid (vc prev : Nat) : ACC0GateOp → Bool
   | .const _ => true
   | .input idx => decide (idx < vc)
   | .neg s => decide (s < prev)
   | .andGate srcs | .orGate srcs | .modGate srcs => srcs.all (fun s => decide (s < prev))
 
+/-- Well-formedness predicate for `ACC0Circuit m`: output wire is in range and every gate references only valid inputs and earlier gates. -/
 def ACC0Circuit.WellFormed {m : Nat} (C : ACC0Circuit m) : Prop :=
   C.output < C.gates.length ∧
   ∀ i : Fin C.gates.length, (C.gates[i.val]).valid C.varCount i.val = true
 
+/-- Computes the gate depth of a single `ACC0GateOp` given the list `ds` of predecessor depths. -/
 def acc0GateDepth (ds : List Nat) : ACC0GateOp → Nat
   | .const _ | .input _ => 0
   | .neg s => ds.getD s 0
   | .andGate srcs | .orGate srcs | .modGate srcs =>
       1 + srcs.foldl (fun acc s => max acc (ds.getD s 0)) 0
 
+/-- Computes the list of depths for all gates in `gs` in topological order. -/
 def acc0Depths (gs : List ACC0GateOp) : List Nat :=
   gs.foldl (fun ds g => ds ++ [acc0GateDepth ds g]) []
 
+/-- Maximum depth across all gates of `ACC0Circuit m` `C`. -/
 def ACC0Circuit.depth {m : Nat} (C : ACC0Circuit m) : Nat :=
   (acc0Depths C.gates).foldl max 0
 
+/-- Embeds an `AC0GateOp` into `ACC0GateOp` without introducing modular gates. -/
 def ac0GateToACC0 : AC0GateOp → ACC0GateOp
   | .const b => .const b
   | .input idx => .input idx
@@ -1403,6 +1465,7 @@ def ac0GateToACC0 : AC0GateOp → ACC0GateOp
   | .orGate srcs => .orGate srcs
   | .mod3 srcs => .modGate srcs
 
+/-- Embeds an `AC0Circuit` into `ACC0Circuit 3` preserving structure and gate count. -/
 def ac0ToACC0 (C : AC0Circuit) : ACC0Circuit 3 :=
   { varCount := C.varCount, gates := C.gates.map ac0GateToACC0, output := C.output }
 
@@ -1427,6 +1490,7 @@ private theorem ac0Depths_to_acc0 :
       simp only [List.map_cons, List.foldl_cons, hg]
       exact ac0Depths_to_acc0 gs (ds ++ [ac0GateDepth ds g])
 
+/-- Embedding correctness for `ac0ToACC0`: preserves semantics on every input, well-formedness, and exact depth. -/
 theorem ac0ToACC0_spec (C : AC0Circuit) :
     (∀ x, (ac0ToACC0 C).eval x = C.eval x) ∧
     (C.WellFormed → (ac0ToACC0 C).WellFormed) ∧
@@ -1468,6 +1532,7 @@ private theorem monomialMask_lt_pow {n s mask : Nat} (hs : s < 2 ^ n) :
   simp only [monomialMask, decide_eq_false hnot, Bool.not_false, Bool.true_or, Bool.true_and,
     Nat.mod_eq_of_lt hs]
 
+/-- Reading bit `i < n` of `maskToWord n mask` equals the degree-1 monomial evaluation `monomialMask n (varMask n i) mask`. -/
 theorem lookup_maskToWord : ∀ (n i mask : Nat), i < n →
     OracleCircuit.lookup (maskToWord n mask) i = monomialMask n (varMask n i) mask
   | 0, _, _, hi => absurd hi (Nat.not_lt_zero _)
@@ -1501,6 +1566,7 @@ private theorem popcount_varMask : ∀ (n i : Nat), i < n → popcount n (varMas
 def linearUnitTerms (n : Nat) : List SymTerm :=
   (List.range n).map (fun i => ⟨1, varMask n i⟩)
 
+/-- `linearUnitTerms n` contains exactly `n` degree-1 unit-weight monomials. -/
 theorem linearUnitTerms_length (n : Nat) : (linearUnitTerms n).length = n := by
   simp only [linearUnitTerms, List.length_map, List.length_range]
 
@@ -1513,6 +1579,7 @@ private theorem linearUnitTerms_succ (n : Nat) :
   intro i _
   congr 1; congr 1; omega
 
+/-- Every term in `linearUnitTerms n` has mask `< 2 ^ n`, degree `≤ 1`, and weight `≤ 1`. -/
 theorem linearUnitTerms_wf (n : Nat) :
     ∀ t ∈ linearUnitTerms n, t.mask < 2 ^ n ∧ popcount n t.mask ≤ 1 ∧ t.weight ≤ 1 := by
   intro t ht
@@ -1520,6 +1587,7 @@ theorem linearUnitTerms_wf (n : Nat) :
   obtain ⟨i, hi, rfl⟩ := ht
   exact ⟨varMask_lt hi, by rw [popcount_varMask n i hi], Nat.le_refl 1⟩
 
+/-- Evaluating `linearUnitTerms n` at `mask` yields the Hamming weight `popcount n mask`. -/
 theorem evalTermSumMask_linearUnitTerms : ∀ (n mask : Nat),
     evalTermSumMask n (linearUnitTerms n) mask = popcount n mask
   | 0, _ => rfl
@@ -1689,6 +1757,7 @@ def maskUnion : Nat → Nat → Nat → Nat
   | n + 1, a, b =>
       (if 2 ^ n ≤ a || 2 ^ n ≤ b then 2 ^ n else 0) + maskUnion n (a % 2 ^ n) (b % 2 ^ n)
 
+/-- The bitwise union `maskUnion n a b` of two `n`-bit masks is strictly less than `2 ^ n`. -/
 theorem maskUnion_lt : ∀ (n a b : Nat), maskUnion n a b < 2 ^ n
   | 0, _, _ => Nat.zero_lt_one
   | n + 1, a, b => by
@@ -1702,6 +1771,7 @@ theorem maskUnion_lt : ∀ (n a b : Nat), maskUnion n a b < 2 ^ n
         simp only [decide_eq_false ha, decide_eq_false hb, Bool.or_self, Bool.false_eq_true,
           ↓reduceIte]; omega
 
+/-- Subadditivity of `popcount` under `maskUnion`: the degree of a monomial product is at most the sum of the factor degrees. -/
 theorem popcount_maskUnion_le : ∀ (n a b : Nat),
     popcount n (maskUnion n a b) ≤ popcount n a + popcount n b
   | 0, _, _ => Nat.le_refl 0
@@ -1726,6 +1796,7 @@ theorem popcount_maskUnion_le : ∀ (n a b : Nat),
         simp only [popcount, ha, hb, ↓reduceIte, Nat.zero_add]
         omega
 
+/-- On `{0, 1}^n` (`x_i^2 = x_i`), the monomial indexed by `maskUnion n a b` is the conjunction of the monomials indexed by `a` and `b`. -/
 theorem monomialMask_maskUnion : ∀ (n a b mask : Nat),
     monomialMask n (maskUnion n a b) mask = (monomialMask n a mask && monomialMask n b mask)
   | 0, _, _, _ => rfl
@@ -1760,25 +1831,32 @@ theorem monomialMask_maskUnion : ∀ (n a b mask : Nat),
           monomialMask, ha, monomialMask, hb]
         simp only [Bool.not_false, Bool.true_or, Bool.true_and]
 
+/-- Sparse `SymTerm` list representing the constant polynomial `c`. -/
 def polyConstTerms (c : Nat) : List SymTerm :=
   if c = 0 then [] else [⟨c, 0⟩]
 
+/-- Scales every term weight in `ts` by `c` (returning `[]` when `c = 0`). -/
 def polyScaleTerms (c : Nat) (ts : List SymTerm) : List SymTerm :=
   if c = 0 then [] else ts.map (fun t => ⟨c * t.weight, t.mask⟩)
 
+/-- Reduces every term weight in `ts` modulo `M`. -/
 def polyModTerms (M : Nat) (ts : List SymTerm) : List SymTerm :=
   ts.map (fun t => ⟨t.weight % M, t.mask⟩)
 
+/-- Sparse polynomial addition via list concatenation of monomial terms. -/
 def polyAddTerms (t₁ t₂ : List SymTerm) : List SymTerm :=
   t₁ ++ t₂
 
+/-- Sparse multilinear polynomial multiplication on `{0, 1}^n` using `maskUnion n` for monomial products. -/
 def polyMulTerms (n : Nat) (t₁ t₂ : List SymTerm) : List SymTerm :=
   t₁.flatMap (fun a => t₂.map (fun b => ⟨a.weight * b.weight, maskUnion n a.mask b.mask⟩))
 
+/-- Composes a univariate polynomial `coeffs` with a multilinear polynomial `ts` modulo `M` via Horner's rule. -/
 def polyEvalUnivar (n M : Nat) (coeffs : List Nat) (ts : List SymTerm) : List SymTerm :=
   coeffs.foldr (fun c acc =>
     polyModTerms M (polyAddTerms (polyConstTerms c) (polyMulTerms n ts acc))) []
 
+/-- Evaluating `polyConstTerms c` returns `c` on every mask. -/
 @[simp] theorem evalTermSumMask_polyConstTerms (n c mask : Nat) :
     evalTermSumMask n (polyConstTerms c) mask = c := by
   unfold polyConstTerms
@@ -1788,6 +1866,7 @@ def polyEvalUnivar (n M : Nat) (coeffs : List Nat) (ts : List SymTerm) : List Sy
     simp only [hc, ↓reduceIte, evalTermSumMask_cons, evalTermSumMask_nil, monomialMask_zero,
       Nat.add_zero]
 
+/-- Evaluating `polyScaleTerms c ts` scales the value of `ts` by `c`. -/
 theorem evalTermSumMask_polyScaleTerms (n c : Nat) (ts : List SymTerm) (mask : Nat) :
     evalTermSumMask n (polyScaleTerms c ts) mask = c * evalTermSumMask n ts mask := by
   unfold polyScaleTerms
@@ -1803,6 +1882,7 @@ theorem evalTermSumMask_polyScaleTerms (n c : Nat) (ts : List SymTerm) (mask : N
         · simp only [Bool.false_eq_true, ↓reduceIte, Nat.mul_zero, Nat.zero_add]
         · simp only [↓reduceIte]
 
+/-- Reducing term weights modulo `M` via `polyModTerms` preserves evaluation modulo `M`. -/
 theorem evalTermSumMask_polyModTerms (n M : Nat) (ts : List SymTerm) (mask : Nat) :
     evalTermSumMask n (polyModTerms M ts) mask % M = evalTermSumMask n ts mask % M := by
   unfold polyModTerms
@@ -1827,6 +1907,7 @@ private theorem evalTermSumMask_mulSingle (n : Nat) (a : SymTerm) (t₂ : List S
         simp only [Bool.and_true, Bool.and_false, Bool.false_eq_true,
           ↓reduceIte, Nat.zero_mul, Nat.zero_add, Nat.mul_add]
 
+/-- Evaluation homomorphism for multilinear polynomial multiplication `polyMulTerms`. -/
 theorem evalTermSumMask_polyMulTerms (n : Nat) (t₁ t₂ : List SymTerm) (mask : Nat) :
     evalTermSumMask n (polyMulTerms n t₁ t₂) mask =
       evalTermSumMask n t₁ mask * evalTermSumMask n t₂ mask := by
@@ -1837,6 +1918,7 @@ theorem evalTermSumMask_polyMulTerms (n : Nat) (t₁ t₂ : List SymTerm) (mask 
       rw [List.flatMap_cons, evalTermSumMask_append, evalTermSumMask_mulSingle, ih,
         evalTermSumMask_cons, Nat.add_mul]
 
+/-- Evaluation homomorphism for modular Horner composition `polyEvalUnivar`. -/
 theorem evalTermSumMask_polyEvalUnivar (n M : Nat) (coeffs : List Nat) (ts : List SymTerm)
     (mask : Nat) :
     evalTermSumMask n (polyEvalUnivar n M coeffs ts) mask % M =
@@ -1938,6 +2020,7 @@ private theorem polyEvalUnivar_wf (n M : Nat) (hM : 0 < M) (ts : List SymTerm) (
 def RepresentsMod (n M : Nat) (ts : List SymTerm) (f : Nat → Bool) : Prop :=
   ∀ mask < 2 ^ n, evalTermSumMask n ts mask % M = if f mask then 1 % M else 0
 
+/-- Composing a mod-`m` polynomial representation with `modAmpUnivar (m ^ k) t` amplifies it to a mod-`m ^ k` representation of the same Boolean function. -/
 theorem representsMod_amplify {n m k t : Nat} (hm : 0 < m) (hk : k ≤ 2 ^ t)
     {ts : List SymTerm} {f : Nat → Bool} (hrep : RepresentsMod n m ts f) :
     RepresentsMod n (m ^ k) (polyEvalUnivar n (m ^ k) (modAmpUnivar (m ^ k) t) ts) f := by
@@ -1952,6 +2035,7 @@ theorem representsMod_amplify {n m k t : Nat} (hm : 0 < m) (hk : k ≤ 2 ^ t)
       have h1 : evalTermSumMask n ts mask % m = 1 % m := by simpa only [hf, ↓reduceIte] using hrep mask hlt
       simpa only [↓reduceIte] using hspec.2 h1
 
+/-- Closure of `RepresentsMod n M` under Boolean negation via `1 - P (mod M)`. -/
 theorem representsMod_not {n M : Nat} (hM : 0 < M) {ts : List SymTerm} {f : Nat → Bool}
     (hrep : RepresentsMod n M ts f) :
     RepresentsMod n M (polyModTerms M (polyAddTerms (polyConstTerms 1) (polyScaleTerms (M - 1 % M) ts)))
@@ -1978,6 +2062,7 @@ theorem representsMod_not {n M : Nat} (hM : 0 < M) {ts : List SymTerm} {f : Nat 
               have h1m : 1 % (m'' + 2) = 1 := Nat.mod_eq_of_lt (by omega)
               rw [h1m, show 1 + (m'' + 2 - 1) = m'' + 2 by omega, Nat.mod_self]
 
+/-- Closure of `RepresentsMod n M` under binary conjunction via multilinear product `P₁ · P₂ (mod M)`. -/
 theorem representsMod_and {n M : Nat} {t₁ t₂ : List SymTerm} {f₁ f₂ : Nat → Bool}
     (h₁ : RepresentsMod n M t₁ f₁) (h₂ : RepresentsMod n M t₂ f₂) :
     RepresentsMod n M (polyModTerms M (polyMulTerms n t₁ t₂)) (fun mask => f₁ mask && f₂ mask) := by
@@ -1989,6 +2074,7 @@ theorem representsMod_and {n M : Nat} {t₁ t₂ : List SymTerm} {f₁ f₂ : Na
   · simp only [hf1, hf2, Bool.true_and, Bool.false_eq_true, ↓reduceIte, Nat.mul_zero, Nat.zero_mod]
   · simp only [hf1, hf2, Bool.true_and, ↓reduceIte, ← Nat.mul_mod, Nat.mul_one]
 
+/-- Closure of `RepresentsMod n M` under binary disjunction via `P₁ + P₂ - P₁ · P₂ (mod M)`. -/
 theorem representsMod_or {n M : Nat} (hM : 0 < M) {t₁ t₂ : List SymTerm} {f₁ f₂ : Nat → Bool}
     (h₁ : RepresentsMod n M t₁ f₁) (h₂ : RepresentsMod n M t₂ f₂) :
     RepresentsMod n M
@@ -2175,6 +2261,7 @@ private theorem nat_dvd_sub_of_mod_eq {x y p : Nat} (hp : 0 < p) (hxy : y ≤ x)
       rw [hm2] at hc; omega
   exact Nat.dvd_of_mod_eq_zero hr0
 
+/-- Choice-free Fermat's Little Theorem in `Nat`: for prime `p`, `a ^ (p - 1) % p` is `0` when `p ∣ a` and `1` otherwise. -/
 theorem fermat_little_nat {p : Nat} (hp : IsPrimeNat p) (a : Nat) :
     (a % p = 0 → a ^ (p - 1) % p = 0) ∧ (a % p ≠ 0 → a ^ (p - 1) % p = 1) := by
   have hp2 : 2 ≤ p := hp.1
@@ -2209,6 +2296,7 @@ def polyPowTerms (n M : Nat) (ts : List SymTerm) : Nat → List SymTerm
   | 0 => polyConstTerms (1 % M)
   | e + 1 => polyModTerms M (polyMulTerms n ts (polyPowTerms n M ts e))
 
+/-- Evaluating `polyPowTerms n M ts e` agrees with `(evalTermSumMask n ts mask) ^ e` modulo `M`. -/
 theorem evalTermSumMask_polyPowTerms (n M : Nat) (ts : List SymTerm) (e mask : Nat) :
     evalTermSumMask n (polyPowTerms n M ts e) mask % M =
       (evalTermSumMask n ts mask) ^ e % M := by
@@ -2332,6 +2420,7 @@ private theorem evalTermSumMask_compileSymOverMod (n m k t d : Nat) (hm : 0 < m)
             rw [Nat.mod_add_mod, Nat.add_mod_mod]
   exact hind pairs hrep
 
+/-- Any symmetric function `g` of fewer than `m ^ k` mod-`m` degree-`≤ d` polynomial-represented subfunctions compiles into a single `SymPlusCircuit n` via modulus amplification. -/
 theorem symOfRepresentsMod_in_symPlus {n m k t d : Nat} (hm : 0 < m) (hk : k ≤ 2 ^ t)
     (g : Nat → Bool) (pairs : List (List SymTerm × (Nat → Bool)))
     (hwf : ∀ pr ∈ pairs, ∀ u ∈ pr.1, u.mask < 2 ^ n ∧ popcount n u.mask ≤ d)
@@ -2368,6 +2457,7 @@ private theorem evalTermSumMask_mod2_subset (n : Nat) (idxs : List Nat) (hidxs :
       simp only [List.map_cons, evalTermSumMask_cons, natSumList_cons,
         lookup_maskToWord n i mask hi, ih (fun j hj => hidxs j (List.mem_cons_of_mem _ hj))]
 
+/-- The parity of any subset of variables `idxs` is represented modulo `2` by a degree-1 sum of unit-weight variable monomials. -/
 theorem representsMod_mod2Subset (n : Nat) (idxs : List Nat) (hidxs : ∀ i ∈ idxs, i < n) :
     RepresentsMod n 2 (idxs.map (fun i => ⟨1, varMask n i⟩))
       (fun mask => decide ((natSumList idxs (fun i => if OracleCircuit.lookup (maskToWord n mask) i then 1 else 0)) % 2 ≠ 0)) := by
@@ -2381,6 +2471,7 @@ theorem representsMod_mod2Subset (n : Nat) (idxs : List Nat) (hidxs : ∀ i ∈ 
   · simp only [h0]; rfl
   · simp only [h1]; rfl
 
+/-- Every symmetric function `g` of fewer than `2 ^ k` parity gates compiles into a `SymPlusCircuit n` of degree `3 ^ t` and weight bound `2 ^ k`. -/
 theorem symOfMod2_in_symPlus {n k t : Nat} (hk : k ≤ 2 ^ t) (g : Nat → Bool)
     (subsets : List (List Nat)) (hsub : ∀ idxs ∈ subsets, ∀ i ∈ idxs, i < n)
     (hr : subsets.length < 2 ^ k) :
@@ -2548,6 +2639,7 @@ private theorem xor_decide_one_add (init : Bool) (k : Nat) :
   rw [Nat.add_mod]
   rcases Nat.mod_two_eq_zero_or_one k with hk | hk <;> rw [hk] <;> cases init <;> rfl
 
+/-- Embeds any degree-`≤ d` `F2Poly n` directly into a unit-weight degree-`d` `SymPlusCircuit n` computing the same Boolean function. -/
 theorem f2Poly_to_symPlus (n d : Nat) (p : F2Poly n) (hdeg : HasDegreeAtMost n d p.coeffs) :
     (f2PolySymPlus n d p hdeg).deg = d ∧
     (f2PolySymPlus n d p hdeg).weightBound = 1 ∧
@@ -2598,9 +2690,11 @@ structure AdmitsSymPlusBatchSAT (D_bound splitK M_bound T_compile : Nat → Nat)
 def symPlusSatTime (splitK M_bound T_compile : Nat → Nat) (n : Nat) : Nat :=
   T_compile n + 2 ^ splitK n * M_bound n + (n - splitK n + 1) * 2 ^ (n - splitK n)
 
+/-- Explicit operation-count cost model (`T_c + batchPrefixAddCount + 2 ^ (n - k)`) for compiling and batch-evaluating `SymPlusCircuit` `C` at split `k`. -/
 def symPlusBatchEvalTime (n k : Nat) (C : SymPlusCircuit n) (T_c : Nat) : Nat :=
   T_c + batchPrefixAddCount n k C.terms + 2 ^ (n - k)
 
+/-- Upper-bounds `symPlusBatchEvalTime` under `AdmitsSymPlusBatchSAT` by `T_compile n + 2 ^ k * M_bound n + (n - k + 2) * 2 ^ (n - k)`. -/
 theorem symPlusBatchEvalTime_le {D_bound splitK M_bound T_compile : Nat → Nat}
     (hBatch : AdmitsSymPlusBatchSAT D_bound splitK M_bound T_compile)
     (n : Nat) (D : OracleCircuit.Circuit)
@@ -2872,6 +2966,7 @@ private theorem evalTermSumMask_expWeightTerms : ∀ (n mask : Nat), mask < 2 ^ 
         simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.zero_add,
           Nat.mod_eq_of_lt hlt]
 
+/-- Exponential-weight degree-1 `SymPlusCircuit n` that computes an arbitrary Boolean function `f` by binary-weighting the `n` input bits (`weightBound = 2 ^ (n - 1)`). -/
 def expWeightSymPlus (n : Nat) (f : Nat → Bool) : SymPlusCircuit n where
   symGate := f
   terms := expWeightTerms n
@@ -2981,9 +3076,11 @@ private theorem evalTermSumMask_decode_encode (n M W b : Nat) (hWb : W < 2 ^ b) 
         wordToMask_maskToWord b t.weight (Nat.lt_of_le_of_lt ht_wf.2 hWb),
         ← List.append_assoc (maskToWord n t.mask), hdrop, hih]
 
+/-- Fixed-width binary encoding of a `SymPlusCircuit n` with at most `M` terms, weight bound `W`, and `b`-bit weights, followed by the truth table of `symGate`. -/
 def encodeSymPlus (n M W b : Nat) (C : SymPlusCircuit n) : Word :=
   encodeSymTerms n M b M C.terms ++ (List.range (M * W + 1)).map C.symGate
 
+/-- Evaluates an encoded `SymPlusCircuit` bitstring `code` at input bitmask `mask`. -/
 def decodeSymPlusEval (n M _W b : Nat) (code : Word) (mask : Nat) : Bool :=
   let ts := decodeSymTerms n b M code
   let tbl := code.drop (M * (n + b))
@@ -3105,24 +3202,29 @@ theorem symPlus_boundedWeight_counting_lower_bound (n M W b : Nat) (hWb : W < 2 
 
 /-! ### 4.2 Explicit Depth-2 Threshold (`MAJ ∘ MAJ`) Parity Circuit & Pure-`Int` Minsky–Papert (`1969`) Degree-`n` Barrier -/
 
+/-- Literal (positive variable, negated variable, or Boolean constant) feeding a majority gate in a depth-2 `MAJ ∘ MAJ` circuit. -/
 inductive MajLit where
   | posVar (i : Nat)
   | negVar (i : Nat)
   | const (b : Bool)
   deriving DecidableEq, Repr
 
+/-- Evaluates a majority-gate literal (`posVar`, `negVar`, or `const`) on input word `x`. -/
 def MajLit.eval (x : Word) : MajLit → Bool
   | .posVar i => OracleCircuit.lookup x i
   | .negVar i => !(OracleCircuit.lookup x i)
   | .const b => b
 
+/-- Evaluates an unweighted strict-majority gate (`wires.length < 2 * trueCount`). -/
 def evalMajWires (wires : List Bool) : Bool :=
   decide (wires.length < 2 * (wires.filter (· == true)).length)
 
+/-- Depth-2 majority-of-majorities (`MAJ ∘ MAJ`) circuit with optional negations on level-1 gates and constant top-level padding wires. -/
 structure MajMajCircuit (n : Nat) where
   level1 : List (Bool × List MajLit)
   topPad : List Bool
 
+/-- Evaluates depth-2 `MajMajCircuit` `C` on input word `x`. -/
 def MajMajCircuit.eval {n : Nat} (C : MajMajCircuit n) (x : Word) : Bool :=
   evalMajWires
     ((C.level1.map (fun g =>
@@ -3341,23 +3443,28 @@ theorem majMajParity_eval (n : Nat) :
 
 /-! ### 4.3 Pure-`Int` Minsky–Papert Symmetrization (`parity_ptf_requires_degree_n`) & `E9c = BARRIER` -/
 
+/-- Signed integer-weighted multilinear monomial (`weight : Int`, `mask : Nat`) used in polynomial threshold functions. -/
 structure IntSymTerm where
   weight : Int
   mask : Nat
   deriving DecidableEq, Repr
 
+/-- Integer polynomial threshold function (`PTF`) on `n` Boolean inputs: a threshold `θ : Int` applied to a degree-`≤ deg` signed multilinear polynomial. -/
 structure IntPTF (n : Nat) where
   threshold : Int
   terms : List IntSymTerm
   deg : Nat
   terms_wf : ∀ t ∈ terms, t.mask < 2 ^ n ∧ popcount n t.mask ≤ deg
 
+/-- Evaluates a list of signed integer multilinear monomials `IntSymTerm` at bitmask `mask`. -/
 def evalIntTermSumMask (n : Nat) (terms : List IntSymTerm) (mask : Nat) : Int :=
   terms.foldl (fun acc t => acc + if monomialMask n t.mask mask then t.weight else 0) 0
 
+/-- Evaluates `IntPTF` `P` at bitmask `mask` (`true` iff the signed polynomial sum is `≥ P.threshold`). -/
 def IntPTF.evalMask {n : Nat} (P : IntPTF n) (mask : Nat) : Bool :=
   decide (P.threshold ≤ evalIntTermSumMask n P.terms mask)
 
+/-- Converts a `SymPlusCircuit n` whose symmetric top gate is a threshold `s ↦ (θ ≤ s)` into an equivalent `IntPTF n` of the same degree. -/
 def symPlusThreshold_to_intPTF {n : Nat} (C : SymPlusCircuit n) (θ : Int)
     (_hgate : C.symGate = fun (s : Nat) => decide (θ ≤ (s : Int))) : IntPTF n where
   threshold := θ

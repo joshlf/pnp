@@ -1,6 +1,16 @@
 import PNP.BinaryExternalParserLoop
 
-/-! The parser's prefix separators and physical blank insertion. -/
+/-!
+# Initializer Input-Parser Prefix Phase (`PNP.BinaryExternalParserPrefix`)
+
+This module verifies the prefix phase (`prepare_prefix`) of the parser in
+`ExternalInitializerCandidate.program`: starting from the raw input layout
+`0 1^e 0 1^n 0 w` followed by two blanks (`raw e n w L R`), it converts the
+leading `0` and both unary-field terminators into blank delimiters, inserts a
+separating blank before `w` via `insert_blank`, returns across `1^n`, and
+enters `BinaryExternalParserLoop.loop` at `(j = 0, k = n, x = [])` in exact
+cost `e + 2n + 5 * w.length + 14`.
+-/
 namespace PNP.BinaryExternalParserPrefix
 open PNP.BinaryMachine PNP.ClockedSearch PNP.ExternalInitializerCandidate
 open PNP.ExternalInitializerBlocks PNP.BinaryExternalHelpers PNP.BinaryMovingPacketFuelCore
@@ -10,10 +20,16 @@ open PNP.BinaryCounter (executes_trans)
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 10000
 
+/-- Starting configuration at `"enter"` for a raw codec prefix
+`false :: 1^e ++ [false] ++ 1^n ++ [false] ++ w` followed by two explicit
+trailing blanks and exterior frames `L, R`. -/
  def raw (e n : Nat) (w : Word) (L R : List Symbol) : Config :=
   (addr "enter",L,some false,List.replicate e (some true)++some false::
     (List.replicate n (some true)++some false::(w.map some++none::none::R)))
 
+/-- Parses the two unary prefix fields `e` and `n`, converts their `false`
+delimiters into blanks, inserts a blank before `w`, and enters the length-
+checking loop `loop 0 n []` in `e + 2n + 5 * w.length + 14` steps. -/
  theorem prepare_prefix (e n : Nat) (w : Word) (L R : List Symbol) :
     Executes (step program) (raw e n w L R) (e+2*n+5*w.length+14)
       (loop 0 n [] (w.map some++none::R) (List.replicate e (some true)++none::L)) := by

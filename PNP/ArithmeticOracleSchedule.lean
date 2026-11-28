@@ -5,9 +5,34 @@ import PNP.WitnessBoundedSwitch
 import PNP.OracleTrigger
 import PNP.ArithmeticPowerLaws
 
-/-! Uniform `𝗜𝚺₁` / `Peano` internalization of `PNP.OracleFiniteSchedule` over
-`PNP.CircuitClosureOracle.bstar` (Part 2) and instantiation of the
-specified-clock witness-bounded oracle consistency switch. -/
+/-!
+# Uniform `𝗜𝚺₁`/`Peano` Internalization of `OracleFiniteSchedule` & Specified-Clock Oracle Switch (`PNP.ArithmeticOracleSchedule`)
+
+This module internalizes `PNP.OracleFiniteSchedule` over `CircuitClosureOracle.bstar`
+uniformly inside `𝗜𝚺₁` and `Peano`, and instantiates the specified-clock
+witness-bounded oracle consistency switch:
+
+1. **Schedule Resource Operations in `𝗜𝚺₁`/`Peano`**: Internalizes HFS table
+   prepending (`consTable`), max-length tracking (`maxLenHFS`), protection
+   thresholds (`protectionVal`), fresh-block lengths (`freshLengthVal`),
+   candidate fresh words (`candWord`), first-unqueried-word selection
+   (`chooseVal`), internal pigeonhole (`chooseVal_ne_zero`), and proves exact
+   agreement with the standard `Nat` definitions.
+2. **Abstract-Parameterized `PR.Blueprint` for `OracleFiniteSchedule`**:
+   Internalizes the finite diagonalization schedule (`scheduleBlueprint`,
+   `scheduleState`, `scheduleFamilyVal`, `scheduleFamilyDef`), establishes
+   uniform structural, prefix-agreement, and forward-robustness invariants in
+   `𝗜𝚺₁`, proves single-stage and uniform indexed-candidate defeat in `Peano`
+   (including for nonstandard parameters), and verifies `Nat` correspondence.
+3. **Specified-Clock Witness-Bounded Oracle Consistency Switch & `PrenexBounded` Normal Form**:
+   Defines the primitive-recursive oracle `specifiedSwitchedOracle` (equal to
+   `bstar` on `Nat` under `Consistent Peano`) and its `Δ₁` arithmetic formula
+   `specifiedSwitchedOracleDef`. Proves `Peano ⊢ ∃¹ certSpec` while no standard
+   `(e, c, k)` witness is `Peano`-provable under `Consistent Peano`, normalizes
+   `certSpec` choice-freely into `PrenexBounded` form `certSpecPrenex`, and
+   derives the faithful and negative-translation `StandardRoot.Heyting`
+   unprovability and non-stability consequences.
+-/
 set_option maxHeartbeats 800000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
@@ -82,6 +107,7 @@ section ScheduleResources
 section ModelISigma1
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- `power 2 n` agrees with `Exp.exp n` in every `𝗜𝚺₁` model `V`. -/
 theorem power_two_eq_exp (n : V) : power 2 n = Exp.exp n := by
   induction n using ISigma1.sigma1_succ_induction
   · exact pE (f2 (fc 2) (fv 0)) (f1 (fv 0))
@@ -92,9 +118,11 @@ theorem power_two_eq_exp (n : V) : power 2 n = Exp.exp n := by
 noncomputable def consTable (q S : V) : V :=
   concatSeqIter ((0 : V) ⁀' q) S (lh S)
 
+/-- `𝚺ᴬ₁` graph formula for `consTable`. -/
 def consTableDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “res q S. ∃ u l, !seqConsDef u 0 q ∧ !lhDef l S ∧ !concatSeqIterDef res l u S”
 
+/-- Semantic characterization of `consTableDef` as `res = consTable q S`. -/
 @[simp] theorem consTableDef_eval (res q S : V) :
     consTableDef.val.Evalb ![res, q, S] ↔ res = consTable q S := by
   simp [consTableDef, consTable]
@@ -105,19 +133,24 @@ instance consTable_definable : 𝚺ᴬ₁-Function₂[V] consTable := consTable_
 
 private theorem lh_singleton_zero (q : V) : lh ((0 : V) ⁀' q) = 1 := by simpa [lh_z] using sequence_zero.lh_seqCons q
 
+/-- `consTable q S` is always a valid HFS sequence. -/
 theorem consTable_seq (q S : V) : Seq (consTable q S) := concatSeqIter_seq (sequence_zero.seqCons q) S (lh S)
 
+/-- Prepending `q` to `S` increases sequence length by `1`. -/
 @[simp] theorem consTable_lh (q S : V) : lh (consTable q S) = lh S + 1 := by
   rw [consTable, concatSeqIter_lh (sequence_zero.seqCons q), lh_singleton_zero, add_comm]
 
+/-- Index `0` of `consTable q S` is `q`. -/
 @[simp] theorem consTable_znth_zero (q S : V) : znth (consTable q S) 0 = q := by
   rw [consTable, concatSeqIter_znth_left (sequence_zero.seqCons q) S (lh S) 0 (by rw [lh_singleton_zero]; exact Arithmetic.zero_lt_one)]
   simpa [lh_z] using znth_append_last sequence_zero q
 
+/-- Index `i + 1` of `consTable q S` is `znth S i` for `i < lh S`. -/
 @[simp] theorem consTable_znth_succ (q S : V) {i : V} (hi : i < lh S) : znth (consTable q S) (i + 1) = znth S i := by
   rw [consTable, show i + 1 = lh ((0 : V) ⁀' q) + i by rw [lh_singleton_zero, add_comm]]
   exact concatSeqIter_znth_right (sequence_zero.seqCons q) S (lh S) i hi
 
+/-- Table membership in `consTable q S` holds iff `q = norm y` or `TableMem S y`. -/
 theorem tableMem_consTable {S : V} (hS : Seq S) (q y : V) : TableMem (consTable q S) y ↔ q = norm y ∨ TableMem S y := by
   simp only [TableMem, consTable_seq q S, consTable_lh q S, hS, true_and]
   exact ⟨fun hx => hx.elim fun i hi => (zero_or_succ i).elim
@@ -130,11 +163,14 @@ theorem tableMem_consTable {S : V} (hS : Seq S) (q y : V) : TableMem (consTable 
 /-- Maximum of two arithmetic elements via its `𝚺ᴬ₀` graph. -/
 noncomputable def maxVal (a b : V) : V := max a b
 
+/-- `maxVal a b` is definitionally `max a b`. -/
 @[simp] theorem maxVal_eq (a b : V) : maxVal a b = max a b := rfl
 
+/-- `𝚺ᴬ₀` graph formula for `maxVal`. -/
 def maxValDef : 𝚺ᴬ₀.Semisentence 3 := .mkSigma
   “m a b. (a ≤ b ∧ m = b) ∨ (b < a ∧ m = a)”
 
+/-- Semantic characterization of `maxValDef` as `m = max a b`. -/
 @[simp] theorem maxValDef_eval (m a b : V) :
     maxValDef.val.Evalb ![m, a, b] ↔ m = max a b := by
   rcases le_or_gt a b with hle | hgt
@@ -150,33 +186,42 @@ def maxLenBlueprint : PR.Blueprint 1 where
   zero := .mkSigma “m tr. m = 0”
   succ := .mkSigma “u m i tr. ∃ q lq, !znthDef q tr i ∧ !lhDef lq q ∧ !maxValDef u m lq”
 
+/-- `PR.Construction` realizing `maxLenBlueprint` in any `𝗜𝚺₁` model `V`. -/
 noncomputable def maxLenConstruction : PR.Construction V maxLenBlueprint where
   zero := fun _ => 0
   succ := fun p i m => max m (lh (znth (p 0) i))
   zero_defined := .mk fun _ => by simp [maxLenBlueprint]
   succ_defined := .mk fun _ => by simp [maxLenBlueprint]
 
+/-- Maximum HFS sequence length among the first `k` entries of `tr`. -/
 noncomputable def maxLenIter (tr k : V) : V := maxLenConstruction.result ![tr] k
+/-- `𝚺ᴬ₁` graph formula for `fun k tr => maxLenIter tr k`. -/
 def maxLenIterDef : 𝚺ᴬ₁.Semisentence 3 := maxLenBlueprint.resultDef
 
 instance maxLenIter_defined : 𝚺ᴬ₁-Function₂[V] (fun k tr => maxLenIter tr k) via maxLenIterDef :=
   .mk fun _ => by simp [maxLenIterDef, maxLenConstruction.result_defined_iff]; rfl
+/-- Argument-reordered `𝚺ᴬ₁` graph formula for `maxLenIter`. -/
 def maxLenIterOrderedDef : 𝚺ᴬ₁.Semisentence 3 := maxLenIterDef.rew (Rew.subst ![#0, #2, #1])
 instance maxLenIter_ordered_defined : 𝚺ᴬ₁-Function₂[V] maxLenIter via maxLenIterOrderedDef :=
   .mk fun _ => by simp [maxLenIterOrderedDef]
 instance maxLenIter_definable : 𝚺ᴬ₁-Function₂[V] maxLenIter := maxLenIter_ordered_defined.to_definable
 
+/-- Base case `maxLenIter tr 0 = 0`. -/
 @[simp] theorem maxLenIter_zero (tr : V) : maxLenIter tr 0 = 0 := by
   simp [maxLenIter, maxLenConstruction]
+/-- Step law `maxLenIter tr (k + 1) = max (maxLenIter tr k) (lh (znth tr k))`. -/
 @[simp] theorem maxLenIter_succ (tr k : V) :
     maxLenIter tr (k + 1) = max (maxLenIter tr k) (lh (znth tr k)) := by
   simp [maxLenIter, maxLenConstruction]
 
+/-- Maximum entry length across all `lh tr` entries of HFS sequence `tr`. -/
 noncomputable def maxLenHFS (tr : V) : V := maxLenIter tr (lh tr)
 
+/-- `𝚺ᴬ₁` graph formula for `maxLenHFS`. -/
 def maxLenHFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “m tr. ∃ l, !lhDef l tr ∧ !maxLenIterDef m l tr”
 
+/-- Semantic characterization of `maxLenHFSDef` as `m = maxLenHFS tr`. -/
 @[simp] theorem maxLenHFSDef_eval (m tr : V) :
     maxLenHFSDef.val.Evalb ![m, tr] ↔ m = maxLenHFS tr := by
   simp [maxLenHFSDef, maxLenHFS]
@@ -185,6 +230,7 @@ instance maxLenHFS_defined : 𝚺ᴬ₁-Function₁[V] maxLenHFS via maxLenHFSDe
   .mk fun v => by rw [fun_eq_vec_two v]; exact maxLenHFSDef_eval _ _
 instance maxLenHFS_definable : 𝚺ᴬ₁-Function₁[V] maxLenHFS := maxLenHFS_defined.to_definable
 
+/-- For every `i < k`, `lh (znth tr i) ≤ maxLenIter tr k`. -/
 theorem lh_znth_le_maxLenIter (tr : V) : ∀ k i, i < k → lh (znth tr i) ≤ maxLenIter tr k := by
   intro k; induction k using ISigma1.pi1_succ_induction
   · exact pAll (pI (pL (fv 0) (fv 1)) (pLe (f1 (f2 (fc tr) (fv 0))) (f2 (fc tr) (fv 1))))
@@ -197,9 +243,11 @@ theorem lh_znth_le_maxLenIter (tr : V) : ∀ k i, i < k → lh (znth tr i) ≤ m
 noncomputable def protectionVal (L n tr : V) : V :=
   max L (max (n + 1) (maxLenHFS tr))
 
+/-- `𝚺ᴬ₁` graph formula for `protectionVal`. -/
 def protectionValDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “res L n tr. ∃ ml m1, !maxLenHFSDef ml tr ∧ !maxValDef m1 (n + 1) ml ∧ !maxValDef res L m1”
 
+/-- Semantic characterization of `protectionValDef` as `res = protectionVal L n tr`. -/
 @[simp] theorem protectionValDef_eval (res L n tr : V) :
     protectionValDef.val.Evalb ![res, L, n, tr] ↔ res = protectionVal L n tr := by
   simp [protectionValDef, protectionVal]
@@ -208,11 +256,14 @@ instance protectionVal_defined : 𝚺ᴬ₁-Function₃[V] protectionVal via pro
   .mk fun v => by rw [fun_eq_vec_four v]; exact protectionValDef_eval _ _ _ _
 instance protectionVal_definable : 𝚺ᴬ₁-Function₃[V] protectionVal := protectionVal_defined.to_definable
 
+/-- `protectionVal L n tr` is at least the previous threshold `L`. -/
 theorem protectionVal_old (L n tr : V) : L ≤ protectionVal L n tr := le_max_left _ _
 
+/-- `protectionVal L n tr` is at least `n + 1` (covering fresh block words of length `n + 1`). -/
 theorem protectionVal_block (L n tr : V) : n + 1 ≤ protectionVal L n tr :=
   (le_max_left _ _).trans (le_max_right _ _)
 
+/-- `protectionVal L n tr` upper-bounds `lh q` for every word `q` appearing in trace `tr`. -/
 theorem protectionVal_trace {L n tr q : V} (hq : Word q) (hm : TableMem tr q) :
     lh q ≤ protectionVal L n tr := by
   obtain ⟨_, i, hi, hzi⟩ := hm
@@ -224,19 +275,23 @@ theorem protectionVal_trace {L n tr q : V} (hq : Word q) (hm : TableMem tr q) :
 noncomputable def freshLengthVal (c k p L : V) : V :=
   power 2 (2 * (c * power 17 k + 2 * k + max p (L + 1) + 2))
 
+/-- `𝚺ᴬ₁` graph formula for `freshLengthVal`. -/
 def freshLengthValDef : 𝚺ᴬ₁.Semisentence 5 := .mkSigma
   “n c k p L. ∃ p17 mx, !powerDef p17 k 17 ∧ !maxValDef mx p (L + 1) ∧
     !powerDef n (2 * (c * p17 + 2 * k + mx + 2)) 2”
 
+/-- Semantic characterization of `freshLengthValDef`. -/
 @[simp] theorem freshLengthValDef_eval (n c k p L : V) :
     freshLengthValDef.val.Evalb ![n, c, k, p, L] ↔ n = freshLengthVal c k p L := by
   simp [freshLengthValDef, freshLengthVal, numeral_eq_natCast]
 
+/-- `𝚺ᴬ₁`-definability witness for `freshLengthVal` via `freshLengthValDef`. -/
 theorem freshLengthVal_defined :
     𝚺ᴬ₁.DefinedFunction (fun v : Fin 4 → V => freshLengthVal (v 0) (v 1) (v 2) (v 3))
       freshLengthValDef :=
   .mk fun v => by rw [fun_eq_vec_five v]; exact freshLengthValDef_eval _ _ _ _ _
 
+/-- Core resource guarantees of `freshLengthVal`: `p ≤ n`, `L < n`, and `clock j (testCircuitHFS n) < Exp.exp n`. -/
 theorem freshLengthVal_spec (j p L : V) :
     let n := freshLengthVal (coefficient j) (exponent j) p L
     p ≤ n ∧ L < n ∧ clock j (testCircuitHFS n) < Exp.exp n := by
@@ -253,6 +308,7 @@ theorem freshLengthVal_spec (j p L : V) :
   exact lt_of_le_of_lt ((Arithmetic.mul_le_mul_left (power_base_mono hlen k)).trans_eq
     (by rw [mul_power, ← power_mul, mul_assoc])) hdom.2
 
+/-- Guard lower bound `p ≤ length (testCircuitHFS (freshLengthVal ...))`. -/
 theorem freshLengthVal_input_guard (j p L : V) :
     p ≤ WordNormalization.length (testCircuitHFS (freshLengthVal (coefficient j) (exponent j) p L)) := by
   set n := freshLengthVal (coefficient j) (exponent j) p L
@@ -263,9 +319,11 @@ theorem freshLengthVal_input_guard (j p L : V) :
 /-- Candidate fresh block word `true :: bits n m` (`1` prepended to `bitsHFS n m`). -/
 noncomputable def candWord (n m : V) : V := prependBit 1 (bitsHFS n m)
 
+/-- `𝚺ᴬ₁` graph formula for `candWord`. -/
 def candWordDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “q n m. ∃ z, !bitsHFSDef z n m ∧ !prependBitDef q 1 z”
 
+/-- Semantic characterization of `candWordDef` as `q = candWord n m`. -/
 @[simp] theorem candWordDef_eval (q n m : V) :
     candWordDef.val.Evalb ![q, n, m] ↔ q = candWord n m := by
   simp [candWordDef, candWord]
@@ -274,14 +332,18 @@ instance candWord_defined : 𝚺ᴬ₁-Function₂[V] candWord via candWordDef :
   .mk fun v => by rw [fun_eq_vec_three v]; exact candWordDef_eval _ _ _
 instance candWord_definable : 𝚺ᴬ₁-Function₂[V] candWord := candWord_defined.to_definable
 
+/-- Every `candWord n m` is a valid binary HFS `Word`. -/
 theorem candWord_word (n m : V) : Word (candWord n m) := prependBit_word 1 (bitsHFS n m)
 
+/-- Every `candWord n m` has exact HFS length `n + 1`. -/
 @[simp] theorem candWord_lh (n m : V) : lh (candWord n m) = n + 1 := by
   rw [candWord, prependBit_lh one_lt_two, length_of_word (bitsHFS_word n m), bitsHFS_lh, add_comm]
 
+/-- Every `candWord n m` starts with leading bit `1` (`true`, in the reserved table prefix). -/
 theorem candWord_znth_zero (n m : V) : znth (candWord n m) 0 = 1 :=
   prependBit_znth_zero one_lt_two (bitsHFS n m)
 
+/-- `candWord n` is injective on indices `m < Exp.exp n`. -/
 theorem candWord_inj {n m₁ m₂ : V} (h₁ : m₁ < Exp.exp n) (h₂ : m₂ < Exp.exp n)
     (heq : candWord n m₁ = candWord n m₂) : m₁ = m₂ := by
   refine mem_ext fun i => ?_
@@ -303,6 +365,7 @@ def chooseBlueprintOf (CW : 𝚺ᴬ₁.Semisentence 3) : PR.Blueprint 2 where
       ((!tableMemDef tr q ∧ u = 0) ∨ (¬!tableMemDef tr q ∧ u = q + 1)))”
 
 open scoped Classical in
+/-- `PR.Construction` realizing `chooseBlueprintOf CW` for any `𝚺ᴬ₁`-definable candidate generator `CWVal`. -/
 noncomputable def chooseConstructionOf (CWVal : V → V → V) (CW : 𝚺ᴬ₁.Semisentence 3)
     (hCW : 𝚺ᴬ₁-Function₂[V] CWVal via CW) : PR.Construction V (chooseBlueprintOf CW) where
   zero := fun _ => 0
@@ -317,31 +380,40 @@ noncomputable def chooseConstructionOf (CWVal : V → V → V) (CW : 𝚺ᴬ₁.
     · by_cases hm : TableMem (v 4) (CWVal (v 3) (v 2)) <;> simp [hz, hm]
     · simp [hz]
 
+/-- `𝚺ᴬ₁` graph formula for `fun k n tr => chooseIter n tr k`. -/
 def chooseIterDef : 𝚺ᴬ₁.Semisentence 4 := (chooseBlueprintOf candWordDef).resultDef
 private noncomputable abbrev chCW := chooseConstructionOf (V := V) candWord candWordDef candWord_defined
+/-- Bounded scan over `m < k` returning `0` if all `candWord n m` are in `tr`, or `q + 1` for the first unqueried `q = candWord n m`. -/
 noncomputable def chooseIter (n tr k : V) : V := chCW.result ![n, tr] k
 instance chooseIter_defined : 𝚺ᴬ₁-Function₃[V] (fun k n tr => chooseIter n tr k) via chooseIterDef :=
   .mk fun _ => by simp [chooseIterDef, chooseIter, chCW.result_defined_iff]; rfl
+/-- Argument-reordered `𝚺ᴬ₁` graph formula for `chooseIter`. -/
 def chooseIterOrderedDef : 𝚺ᴬ₁.Semisentence 4 := chooseIterDef.rew (Rew.subst ![#0, #3, #1, #2])
 instance chooseIter_ordered_defined : 𝚺ᴬ₁-Function₃[V] chooseIter via chooseIterOrderedDef := .mk fun _ => by simp [chooseIterOrderedDef]
 instance chooseIter_definable : 𝚺ᴬ₁-Function₃[V] chooseIter := chooseIter_ordered_defined.to_definable
+/-- Base case `chooseIter n tr 0 = 0`. -/
 @[simp] theorem chooseIter_zero (n tr : V) : chooseIter n tr 0 = 0 := chCW.result_zero ![n, tr]
 open scoped Classical in
+/-- Step law for `chooseIter n tr (m + 1)`. -/
 theorem chooseIter_succ (n tr m : V) :
     chooseIter n tr (m + 1) = if chooseIter n tr m = 0 then if TableMem tr (candWord n m) then 0 else candWord n m + 1 else chooseIter n tr m := by
   unfold chooseIter; rw [chCW.result_succ]; rfl
 
+/-- First-unqueried candidate word search over `m ≤ fuel` (`chooseIter n tr (fuel + 1)`). -/
 noncomputable def chooseVal (n fuel tr : V) : V := chooseIter n tr (fuel + 1)
 
+/-- Abstract `𝚺ᴬ₁` graph wrapper shifting `fuel` to `fuel + 1`. -/
 def chooseValDefOf (CI : 𝚺ᴬ₁.Semisentence 4) : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “res n fuel tr. !CI res (fuel + 1) n tr”
 
+/-- Concrete `𝚺ᴬ₁` graph formula for `chooseVal`. -/
 def chooseValDef : 𝚺ᴬ₁.Semisentence 4 := chooseValDefOf chooseIterDef
 
 private theorem chooseValDefOf_eval (CI : 𝚺ᴬ₁.Semisentence 4) (res n fuel tr : V) :
     (chooseValDefOf CI).val.Evalb ![res, n, fuel, tr] ↔ CI.val.Evalb ![res, fuel + 1, n, tr] := by
   simp [chooseValDefOf, eval_substs, fun_eq_vec_four]
 
+/-- Semantic characterization of `chooseValDef` as `res = chooseVal n fuel tr`. -/
 @[simp] theorem chooseValDef_eval (res n fuel tr : V) :
     chooseValDef.val.Evalb ![res, n, fuel, tr] ↔ res = chooseVal n fuel tr :=
   (chooseValDefOf_eval chooseIterDef res n fuel tr).trans (chooseIter_defined.iff)
@@ -350,6 +422,7 @@ instance chooseVal_defined : 𝚺ᴬ₁-Function₃[V] chooseVal via chooseValDe
   .mk fun v => by rw [fun_eq_vec_four v]; exact chooseValDef_eval _ _ _ _
 instance chooseVal_definable : 𝚺ᴬ₁-Function₃[V] chooseVal := chooseVal_defined.to_definable
 
+/-- Full specification of `chooseIter n tr k` (exhaustive on `0`, minimal unqueried `candWord` on `q + 1`). -/
 theorem chooseIter_spec (n tr : V) :
     ∀ k, (chooseIter n tr k = 0 → ∀ m < k, TableMem tr (candWord n m)) ∧
       (∀ q, chooseIter n tr k = q + 1 →
@@ -373,6 +446,7 @@ theorem chooseIter_spec (n tr : V) :
     · simp only [hz, ↓reduceIte]
       exact ⟨False.elim, fun q hq => (ih.2 q hq).elim fun m hm => ⟨m, lt_trans hm.1 (lt_add_one k), hm.2⟩⟩
 
+/-- Soundness of `chooseVal n fuel tr = q + 1`: `q` is an unqueried reserved-prefix word of length `n + 1`. -/
 theorem chooseVal_sound {n fuel tr q : V} (h : chooseVal n fuel tr = q + 1) :
     ∃ m < fuel + 1, q = candWord n m ∧ Word q ∧ lh q = n + 1 ∧ znth q 0 = 1 ∧ ¬TableMem tr q := by
   obtain ⟨m, hm, rfl, hnm, _⟩ := (chooseIter_spec n tr (fuel + 1)).2 q h
@@ -385,6 +459,7 @@ def skipIdxBlueprint : PR.Blueprint 2 where
     ((i < u0 ∧ idx = i) ∨ (¬i < u0 ∧ idx = i + 1)) ∧ !znthDef a s idx ∧ !seqConsDef w res a”
 
 open scoped Classical in
+/-- `PR.Construction` realizing `skipIdxBlueprint` (omitting index `u0` from an HFS sequence). -/
 noncomputable def skipIdxConstruction : PR.Construction V skipIdxBlueprint where
   zero := fun _ => 0
   succ := fun p i res => res ⁀' znth (p 0) (if i < p 1 then i else i + 1)
@@ -395,10 +470,13 @@ noncomputable def skipIdxConstruction : PR.Construction V skipIdxBlueprint where
         eval_substs, eval_operator, oLt, oEq, and_eq, or_eq, neg_eq, Defined.iff]; exact Iff.rfl) ?_
     by_cases hc : v 2 < v 4 <;> simp [hc]
 
+/-- First `k` entries of `s` with index `u0` skipped. -/
 noncomputable def skipIdxIter (s u0 k : V) : V := skipIdxConstruction.result ![s, u0] k
+/-- `𝚺ᴬ₁` graph formula for `fun k s u0 => skipIdxIter s u0 k`. -/
 def skipIdxIterDef : 𝚺ᴬ₁.Semisentence 4 := skipIdxBlueprint.resultDef
 instance skipIdxIter_defined : 𝚺ᴬ₁-Function₃[V] (fun k s u0 => skipIdxIter s u0 k) via skipIdxIterDef :=
   .mk fun _ => by simp [skipIdxIterDef, skipIdxIter, skipIdxConstruction.result_defined_iff]; rfl
+/-- Argument-reordered `𝚺ᴬ₁` graph formula for `skipIdxIter`. -/
 def skipIdxIterOrderedDef : 𝚺ᴬ₁.Semisentence 4 := skipIdxIterDef.rew (Rew.subst ![#0, #3, #1, #2])
 instance skipIdxIter_ordered_defined : 𝚺ᴬ₁-Function₃[V] skipIdxIter via skipIdxIterOrderedDef :=
   .mk fun _ => by simp [skipIdxIterOrderedDef]
@@ -504,6 +582,7 @@ private theorem oring_max_nat (a b : Nat) :
   · have hlt := Nat.lt_of_not_ge h
     rw [@max_eq_left Nat instLinearOrder_foundation a b (Or.inr hlt), Nat.max_eq_left (Nat.le_of_lt hlt)]
 
+/-- `Nat` correspondence: `consTable` matches `q :: xs` under `encodeTableNat`. -/
 theorem consTable_nat (q : List Bool) (xs : List (List Bool)) :
     consTable (V := Nat) (encodeWordNat q) (encodeTableNat xs) = encodeTableNat (q :: xs) := by
   have h1 := consTable_seq (V := Nat) (encodeWordNat q) (encodeTableNat xs); have h2 := encodeTableNat_seq (q :: xs)
@@ -520,6 +599,7 @@ private theorem maxLength_snoc (qs : List (List Bool)) (q : List Bool) :
     maxLength (qs ++ [q]) = max (maxLength qs) q.length := by
   induction qs with | nil => simp [maxLength] | cons _ _ ih => simp [maxLength, ih, Nat.max_assoc]
 
+/-- `Nat` correspondence: `maxLenHFS` matches `FreshBlock.maxLength`. -/
 theorem maxLenHFS_nat (asked : List (List Bool)) :
     maxLenHFS (V := Nat) (encodeTableNat asked) = maxLength asked := by
   induction asked using List.reverseRecOn with
@@ -539,19 +619,23 @@ theorem maxLenHFS_nat (asked : List (List Bool)) :
       show maxLenIter (V := Nat) (encodeTableNat qs) qs.length = maxLength qs by simpa [maxLenHFS] using ih]
     exact oring_max_nat _ _
 
+/-- `Nat` correspondence: `protectionVal` matches `FreshBlock.protection`. -/
 theorem protectionVal_nat (L n : Nat) (asked : List (List Bool)) :
     protectionVal (V := Nat) L n (encodeTableNat asked) = protection L n asked := by
   unfold protectionVal protection; rw [maxLenHFS_nat, oring_max_nat, oring_max_nat]
 
+/-- `Nat` correspondence: `freshLengthVal` matches `OracleCircuitFresh.freshLength`. -/
 theorem freshLengthVal_nat (c k p L : Nat) :
     freshLengthVal (V := Nat) c k p L = PNP.OracleCircuitFresh.freshLength c k p L := by
   unfold freshLengthVal PNP.OracleCircuitFresh.freshLength PNP.FreshBlock.freshLength
     PNP.FreshBlock.coefficient PNP.FreshBlock.degree PNP.ExponentialDomination.witness PNP.ExponentialDomination.exponent
   rw [power_nat, power_nat, oring_max_nat]; rfl
 
+/-- `Nat` correspondence: `candWord` matches `FreshBlock.word`. -/
 theorem candWord_nat (n m : Nat) : candWord (V := Nat) n m = encodeWordNat (word n m) := by
   rw [candWord, bitsHFS_nat, word]; simpa using prependBit_encodeWordNat true (bits n m)
 
+/-- `Nat` correspondence: `chooseVal` matches `FreshBlock.choose` (`none ↦ 0`, `some q ↦ encodeWordNat q + 1`). -/
 theorem chooseVal_nat (n fuel : Nat) (asked : List (List Bool)) :
     chooseVal (V := Nat) n fuel (encodeTableNat asked) =
       match choose n fuel asked with | none => 0 | some q => encodeWordNat q + 1 := by
@@ -574,7 +658,7 @@ end NatSec1
 
 end ScheduleResources
 
-/-! ## Section 2: Internalizing `OracleFiniteSchedule` in `𝗜𝚺₁` and `Peano` (Part 2) -/
+/-! ## Section 2: Internalizing `OracleFiniteSchedule` in `𝗜𝚺₁` and `Peano` -/
 
 section ScheduleInternalization
 
@@ -597,6 +681,7 @@ private theorem execOracle_succ (OVal : V → V → V) {OValDef : 𝚺ᴬ₁.Sem
       stepOracleVal OVal param e (execOracle OVal hO param e x k) :=
   (execOracleConstruction OVal OValDef hO).result_succ ![e, x, param] k
 
+/-- Every `transcriptOracle` output is a valid HFS sequence of length at most the step budget `t`. -/
 theorem transcriptOracle_seq_lh (OVal : V → V → V) {OValDef : 𝚺ᴬ₁.Semisentence 3}
     (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef) (param e x t : V) :
     Seq (transcriptOracle OVal hO param e x t) ∧ lh (transcriptOracle OVal hO param e x t) ≤ t := by
@@ -626,6 +711,7 @@ private theorem transcriptOracle_grow (OVal : V → V → V) {OValDef : 𝚺ᴬ�
       exact ⟨by rw [hs.lh_seqCons]; exact lt_trans ih.1 (lt_add_one _), by rw [znth_append_old hs ih.1]; exact ih.2⟩
     · simp only [hm, ↓reduceIte, pi₂_pair]; exact ih
 
+/-- Oracle execution congruence: two oracles agreeing on every word queried in the `t`-step transcript produce identical final configurations and transcripts. -/
 theorem execOracle_congr_transcript (OVal₁ OVal₂ : V → V → V)
     {OValDef₁ OValDef₂ : 𝚺ᴬ₁.Semisentence 3}
     (hO₁ : 𝚺ᴬ₁-Function₂[V] OVal₁ via OValDef₁) (hO₂ : 𝚺ᴬ₁-Function₂[V] OVal₂ via OValDef₂)
@@ -655,6 +741,7 @@ theorem execOracle_congr_transcript (OVal₁ OVal₂ : V → V → V)
     · have hcfg : stepCfgByAnswer e cfg (OVal₂ p₂ q) = stepCfgByAnswer e cfg (OVal₁ p₁ q) := stepCfgByAnswer_nonquery hm
       dsimp only [stepOracleVal]; simp only [cfg, q, hm, ↓reduceIte, hcfg]
 
+/-- Evaluator congruence corollary: two oracles agreeing on the `t`-step query transcript produce identical `evalOracle` outputs. -/
 theorem evalOracle_congr_transcript (OVal₁ OVal₂ : V → V → V)
     {OValDef₁ OValDef₂ : 𝚺ᴬ₁.Semisentence 3}
     (hO₁ : 𝚺ᴬ₁-Function₂[V] OVal₁ via OValDef₁)
@@ -670,6 +757,7 @@ end TranscriptLaws
 
 /-! ### Abstract-Parameterized `PR.Blueprint` for `OracleFiniteSchedule` -/
 
+/-- Parameterized `PR.Blueprint 1` for `OracleFiniteSchedule` taking abstract `𝚺ᴬ₁` component graphs to keep formula depth shallow. -/
 def scheduleBlueprintAux
     (FLDef : 𝚺ᴬ₁.Semisentence 5) (TCDef : 𝚺ᴬ₁.Semisentence 2) (CKDef : 𝚺ᴬ₁.Semisentence 3)
     (EvDef TrDef : 𝚺ᴬ₁.Semisentence 5) (ChDef : 𝚺ᴬ₁.Semisentence 4)
@@ -684,33 +772,41 @@ def scheduleBlueprintAux
      ((res ≠ 1 ∨ sel = 0) ∧ S' = S)) ∧
     !PrDef L' L n tr ∧ !pairDef st' S' L'”
 
+/-- Instantiated `PR.Blueprint 1` for `OracleFiniteSchedule` over an oracle table graph `FBValDef`. -/
 def scheduleBlueprint (FBValDef : 𝚺ᴬ₁.Semisentence 3) : PR.Blueprint 1 :=
   scheduleBlueprintAux freshLengthValDef testCircuitHFSDef clockDef
     (evalOracleDef FBValDef) (transcriptOracleDef FBValDef)
     chooseValDef consTableDef protectionValDef
 
+/-- Abstract `𝚺ᴬ₁` graph formula evaluating the stage-`p` scheduled oracle table on query `q`. -/
 def scheduleFamilyValDefAux (StDef FBValDef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “b p q. ∃ st S, !StDef st p p ∧ !pi₁Def S st ∧ !FBValDef b S q”
 
+/-- Concrete `𝚺ᴬ₁` graph formula for `scheduleState` over `finiteBstarValDef`. -/
 def scheduleStateDef : 𝚺ᴬ₁.Semisentence 3 :=
   (scheduleBlueprint finiteBstarValDef).resultDef
 
+/-- Argument-reordered `𝚺ᴬ₁` graph formula for `scheduleState`. -/
 def scheduleStateOrderedDef : 𝚺ᴬ₁.Semisentence 3 :=
   scheduleStateDef.rew (Rew.subst ![#0, #2, #1])
 
+/-- Concrete `𝚺ᴬ₁` `0/1`-valued graph formula for `scheduleFamilyVal`. -/
 def scheduleFamilyValDef : 𝚺ᴬ₁.Semisentence 3 :=
   scheduleFamilyValDefAux scheduleStateDef finiteBstarValDef
 
+/-- First-order relation formula `scheduleFamilyDef(p, q)` asserting `scheduleFamilyVal p q = 1`. -/
 def scheduleFamilyDef : ArithmeticSemisentence 2 :=
   “p q. !scheduleFamilyValDef.val 1 p q”
 
 section ScheduleModel
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
+/-- Stage-`j` fresh-block length `freshLengthVal (coefficient j) (exponent j) p (π₂ st)`. -/
 noncomputable def stageLengthVal (p j st : V) : V :=
   freshLengthVal (coefficient j) (exponent j) p (π₂ st)
 
 open scoped Classical in
+/-- Abstract one-stage transition function for `scheduleConstructionAux`. -/
 noncomputable def scheduleStepAux
     (FL : V → V → V → V → V) (TC : V → V) (CK : V → V → V)
     (Ev Tr : V → V → V → V → V) (Ch : V → V → V → V)
@@ -728,6 +824,7 @@ noncomputable def scheduleStepAux
   ⟪S', L'⟫
 
 open scoped Classical in
+/-- Abstract `PR.Construction` matching `scheduleBlueprintAux`. -/
 noncomputable def scheduleConstructionAux
     (FL : V → V → V → V → V) (FLDef : 𝚺ᴬ₁.Semisentence 5)
     (hFL : ∀ n c k p L : V, FLDef.val.Evalb ![n, c, k, p, L] ↔ n = FL c k p L)
@@ -770,6 +867,7 @@ noncomputable def scheduleConstructionAux
       · rw [ite_eq_left_iff.mpr fun h => absurd hc h]; exact Or.inl ⟨hc, sel - 1, rfl, rfl⟩
       · rw [ite_eq_right_iff.mpr fun h => absurd h hc]; exact Or.inr ⟨(not_and_or.mp hc).imp id not_not.mp, rfl⟩
 
+/-- Instantiated `PR.Construction` for `scheduleBlueprint FBValDef`. -/
 noncomputable def scheduleConstructionOf (FBVal : V → V → V) (FBValDef : 𝚺ᴬ₁.Semisentence 3)
     (hFB : 𝚺ᴬ₁-Function₂[V] FBVal via FBValDef) : PR.Construction V (scheduleBlueprint FBValDef) :=
   scheduleConstructionAux freshLengthVal freshLengthValDef freshLengthValDef_eval
@@ -785,20 +883,25 @@ private noncomputable abbrev sbFB := satBoolVal (V := V) finiteBstarVal finiteBs
 private noncomputable abbrev scFB := scheduleConstructionOf (V := V) finiteBstarVal finiteBstarValDef finiteBstarVal_defined
 
 open scoped Classical in
+/-- Concrete one-stage diagonalization step updating `(S, L)` for candidate `j` against `finiteBstarVal`. -/
 noncomputable def scheduleStepVal (p j st : V) : V :=
   let S := π₁ st; let L := π₂ st; let n := stageLengthVal p j st; let x := testCircuitHFS n; let t := clock j x
   let res := evFB S (program j) x t; let tr := trFB S (program j) x t; let sel := chooseVal n t tr
   ⟪if res = 1 ∧ sel ≠ 0 then consTable (sel - 1) S else S, protectionVal L n tr⟫
 
+/-- Stage-`j` schedule state `⟪S_j, L_j⟫` for parameter `p` in `V`. -/
 noncomputable def scheduleState (p j : V) : V := scFB.result ![p] j
 instance scheduleState_defined : 𝚺ᴬ₁-Function₂[V] (fun j p => scheduleState p j) via scheduleStateDef :=
   .mk fun _ => by simp [scheduleStateDef, scheduleState, scFB.result_defined_iff]; rfl
 instance scheduleState_ordered_defined : 𝚺ᴬ₁-Function₂[V] scheduleState via scheduleStateOrderedDef := .mk fun _ => by simp [scheduleStateOrderedDef]
 instance scheduleState_definable : 𝚺ᴬ₁-Function₂[V] scheduleState := scheduleState_ordered_defined.to_definable
+/-- Initial schedule state `scheduleState p 0 = ⟪0, p⟫`. -/
 @[simp] theorem scheduleState_zero (p : V) : scheduleState p 0 = ⟪0, p⟫ := scFB.result_zero ![p]
+/-- Recursive step equation `scheduleState p (j + 1) = scheduleStepVal p j (scheduleState p j)`. -/
 theorem scheduleState_succ (p j : V) : scheduleState p (j + 1) = scheduleStepVal p j (scheduleState p j) := by
   unfold scheduleState; rw [scFB.result_succ]; rfl
 
+/-- Stage-`p` diagonalized oracle value `finiteBstarVal (π₁ (scheduleState p p)) q` in `V`. -/
 noncomputable def scheduleFamilyVal (p q : V) : V :=
   finiteBstarVal (π₁ (scheduleState p p)) q
 
@@ -810,6 +913,7 @@ private theorem scheduleFamilyValDefAux_eval
     (scheduleFamilyValDefAux StDef FBValDef).val.Evalb ![b, p, q] ↔ b = FBFn (π₁ (StFn p p)) q := by
   simp [scheduleFamilyValDefAux, hSt.iff, hFB.iff]
 
+/-- Semantic characterization of `scheduleFamilyValDef`. -/
 @[simp] theorem scheduleFamilyValDef_eval (b p q : V) :
     scheduleFamilyValDef.val.Evalb ![b, p, q] ↔ b = scheduleFamilyVal p q :=
   scheduleFamilyValDefAux_eval scheduleStateDef finiteBstarValDef
@@ -820,6 +924,7 @@ instance scheduleFamilyVal_defined : 𝚺ᴬ₁-Function₂[V] scheduleFamilyVal
 instance scheduleFamilyVal_definable : 𝚺ᴬ₁-Function₂[V] scheduleFamilyVal :=
   scheduleFamilyVal_defined.to_definable
 
+/-- `scheduleFamilyVal p q` is Boolean (`< 2`). -/
 theorem scheduleFamilyVal_lt_two (p q : V) : scheduleFamilyVal p q < 2 :=
   finiteBstarVal_lt_two _ _
 
@@ -827,6 +932,7 @@ private theorem eval_one_two_aux (F : 𝚺ᴬ₁.Semisentence 3) (p q : V) :
     (“p q. !F.val 1 p q” : ArithmeticSemisentence 2).Evalb ![p, q] ↔ F.val.Evalb ![1, p, q] := by
   simp [eval_substs, fun_eq_vec_two, fun_eq_vec_three]
 
+/-- Semantic characterization of `scheduleFamilyDef` as `scheduleFamilyVal p q = 1`. -/
 @[simp] theorem scheduleFamilyDef_eval (p q : V) :
     scheduleFamilyDef.Evalb ![p, q] ↔ scheduleFamilyVal p q = 1 :=
   (eval_one_two_aux scheduleFamilyValDef p q).trans
@@ -834,6 +940,7 @@ private theorem eval_one_two_aux (F : 𝚺ᴬ₁.Semisentence 3) (p q : V) :
 
 /-! ### Uniform Structural, Prefix, and Robustness Invariants -/
 
+/-- Structural invariant maintained across schedule stages: `π₁ st` is a `ReservedTable` of length `≤ j` whose entries all have length in `(p, π₂ st]` with `p ≤ π₂ st`. -/
 def ScheduleStructural (p j st : V) : Prop :=
   ReservedTable (π₁ st) ∧ lh (π₁ st) ≤ j ∧
     (∀ u < lh (π₁ st), p < lh (znth (π₁ st) u) ∧ lh (znth (π₁ st) u) ≤ π₂ st) ∧
@@ -853,6 +960,7 @@ private theorem scheduleStepVal_eq_neg {p j st : V} :
     ¬(evFB (π₁ st) (program j) x t = 1 ∧ chooseVal n t tr ≠ 0) → scheduleStepVal p j st = ⟪π₁ st, protectionVal (π₂ st) n tr⟫ :=
   fun h => by unfold scheduleStepVal; dsimp only; rw [ite_eq_right_iff.mpr fun hc => absurd hc h]
 
+/-- Single-stage preservation of `ScheduleStructural` under `scheduleStepVal`. -/
 theorem scheduleStep_structural {p j st : V} (h : ScheduleStructural p j st) :
     ScheduleStructural p (j + 1) (scheduleStepVal p j st) := by
   obtain ⟨hres, hlen, hwords, hbound⟩ := h
@@ -874,6 +982,7 @@ theorem scheduleStep_structural {p j st : V} (h : ScheduleStructural p j st) :
   · rw [scheduleStepVal_eq_neg hins, ScheduleStructural, pi₁_pair, pi₂_pair]
     exact ⟨hres, hlen.trans (le_of_lt (lt_add_one j)), fun u hu => ⟨(hwords u hu).1, (hwords u hu).2.trans hmono⟩, hbound.trans hmono⟩
 
+/-- `ScheduleStructural p j (scheduleState p j)` holds for all `p, j : V` by `Σ₁`-induction. -/
 theorem scheduleState_structural (p j : V) : ScheduleStructural p j (scheduleState p j) := by
   induction j using ISigma1.sigma1_succ_induction
   · unfold ScheduleStructural
@@ -888,17 +997,21 @@ theorem scheduleState_structural (p j : V) : ScheduleStructural p j (scheduleSta
     exact ⟨⟨sequence_zero, fun _ hi => not_lt0 (hz ▸ hi)⟩, by simp [hz], fun _ hu => not_lt0 (hz ▸ hu), le_refl p⟩
   case succ k ih => rw [scheduleState_succ]; exact scheduleStep_structural ih
 
+/-- The final stage-`p` override table `π₁ (scheduleState p p)` is a `ReservedTable`. -/
 theorem scheduleFamily_reserved (p : V) : ReservedTable (π₁ (scheduleState p p)) :=
   (scheduleState_structural p p).1
 
+/-- Support bound: the final stage-`p` override table has length at most `p`. -/
 theorem scheduleFamily_support_bound (p : V) : lh (π₁ (scheduleState p p)) ≤ p :=
   (scheduleState_structural p p).2.1
 
+/-- Prefix preservation: on every query `q` of length `≤ p`, `scheduleFamilyVal p q` agrees with `bstarVal1 q`. -/
 theorem scheduleFamilyVal_prefix (p q : V) (hq : WordNormalization.length q ≤ p) : scheduleFamilyVal p q = bstarVal1 q := by
   have hnm : ¬TableMem (π₁ (scheduleState p p)) q := fun hx => hx.2.elim fun u hu => by
     have hgt := ((scheduleState_structural p p).2.2.1 u hu.1).1; rw [hu.2] at hgt; exact not_lt_of_ge hq hgt
   unfold scheduleFamilyVal finiteBstarVal; rcases b01_cases (bstarVal1_lt_two q) with h | h <;> simp [h, hnm]
 
+/-- Single-stage forward robustness: `scheduleStepVal` preserves oracle answers on all words of length `≤ π₂ st` and never decreases `π₂ st`. -/
 theorem scheduleStep_prefix_agree {p j st q : V} (hst : Seq (π₁ st))
     (hq : Word q) (hlen : lh q ≤ π₂ st) :
     finiteBstarVal (π₁ (scheduleStepVal p j st)) q = finiteBstarVal (π₁ st) q ∧
@@ -914,6 +1027,7 @@ theorem scheduleStep_prefix_agree {p j st q : V} (hst : Seq (π₁ st))
     rw [← norm_of_word hq, ← heq, hlhw]; exact lt_add_one n
   · rw [scheduleStepVal_eq_neg hins, pi₁_pair, pi₂_pair]; exact ⟨rfl, hmono⟩
 
+/-- Multi-stage forward robustness: advancing `d` stages from `a` preserves all oracle answers on words of length `≤ π₂ (scheduleState p a)`. -/
 theorem scheduleState_forward_agree (p a d : V) {q : V}
     (hq : Word q) (hlen : lh q ≤ π₂ (scheduleState p a)) :
     finiteBstarVal (π₁ (scheduleState p (a + d))) q = finiteBstarVal (π₁ (scheduleState p a)) q ∧
@@ -1004,6 +1118,7 @@ private theorem sub_nat_one (a : Nat) :
 section NatSec2
 open PNP.OracleFiniteSchedule (State step candidate stageLength result asked selected state family)
 
+/-- `Nat` correspondence: `scheduleStepVal` matches `OracleFiniteSchedule.step bstar`. -/
 theorem scheduleStepVal_nat (p j : Nat) (s : State) :
     scheduleStepVal (V := Nat) p j ⟪encodeTableNat s.1, s.2⟫ =
       (⟪encodeTableNat (step bstar p j s).1, (step bstar p j s).2⟫ : Nat) := by
@@ -1038,14 +1153,17 @@ theorem scheduleStepVal_nat (p j : Nat) (s : State) :
         simp only [Nat.succ_ne_zero, ne_eq, not_false_eq_true, and_self, ↓reduceIte, Option.map_some, Option.getD_some]
         rw [sub_nat_one, consTable_nat]
 
+/-- `Nat` correspondence: `scheduleState` matches `OracleFiniteSchedule.state bstar`. -/
 theorem scheduleState_nat (p j : Nat) :
     scheduleState (V := Nat) p j = (⟪encodeTableNat (state bstar p j).1, (state bstar p j).2⟫ : Nat) := by
   induction j with | zero => simp [state] | succ j ih => rw [scheduleState_succ, ih, scheduleStepVal_nat]; rfl
 
+/-- `Nat` correspondence: `scheduleFamilyVal` matches `OracleFiniteSchedule.family bstar`. -/
 theorem scheduleFamilyVal_nat (p : Nat) (q : List Bool) :
     scheduleFamilyVal (V := Nat) p (encodeWordNat q) = if family bstar p q then 1 else 0 := by
   rw [scheduleFamilyVal, scheduleState_nat, pi₁_pair, finiteBstarVal_nat]; rfl
 
+/-- `Nat` correspondence: `scheduleFamilyDef` matches `OracleFiniteSchedule.family bstar p q = true`. -/
 theorem scheduleFamilyDef_nat (p : Nat) (q : List Bool) :
     scheduleFamilyDef.Evalb (M := Nat) ![p, encodeWordNat q] ↔ family bstar p q = true := by
   rw [scheduleFamilyDef_eval, scheduleFamilyVal_nat]; cases family bstar p q <;> simp
@@ -1081,6 +1199,7 @@ private theorem oracleSpecCertOf_eval {V : Type*} [ORingStructure V] [V↓[ℒ�
   · exact ⟨fun h => h.2.elim fun _ he => he.elim fun _ ht => ht.1 ▸ ht.2.1 ▸ zero_add (1 : V) ▸ ht.2.2,
       fun h => ⟨Arithmetic.two_pos, _, _, rfl, rfl, (zero_add (1 : V)).symm ▸ h⟩⟩
 
+/-- Any oracle `O` agreeing on binary words with `finiteBstarVal e` (for a `ReservedTable e`) admits a 1-query linear-clock solver satisfying `oracleSpecCertOf O`. -/
 theorem oracleSpecCert_of_reserved_table {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* Peano]
     (O : ArithmeticSemisentence 1) {e : V} (he : ReservedTable e)
     (hag : ∀ q : V, Word q → (O.Evalb ![q] ↔ finiteBstarVal e q = 1)) :
@@ -1095,6 +1214,7 @@ theorem oracleSpecCert_of_reserved_table {V : Type*} [ORingStructure V] [V↓[�
   exact (h0 e he fun q hq => (hag q hq).trans (finiteBstarDef_eval e q).symm).elim fun _ hc =>
     hc.1 ▸ fun x => by rw [program_pack, clock_pack, power_one]; exact hc.2 x _ rfl
 
+/-- Any oracle `O` agreeing on binary words with `scheduleFamilyVal p` defeats every indexed candidate `i < p` under `oracleSpecCertOf O`. -/
 theorem oracleSpecCert_defeated_by_schedule {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* Peano]
     (O : ArithmeticSemisentence 1) {p i : V} (hi : i < p)
     (hag : ∀ q : V, Word q → (O.Evalb ![q] ↔ scheduleFamilyVal p q = 1)) :
@@ -1171,6 +1291,7 @@ open PNP.CodedClockedFamily (index)
 noncomputable def specifiedSwitchedOracle : List Bool → Bool :=
   triggeredOracle List.length bstar (fun r => family bstar (r + 1)) hit
 
+/-- `OracleFiniteSchedule.firstTrigger test` is primitive recursive whenever `test` is primitive recursive. -/
 theorem firstTrigger_primrec {test : Nat → Bool} (ht : Primrec test) : Primrec (firstTrigger test) := by
   have hn1 : Primrec (fun p : Unit × Nat × Option Nat => p.2.1 + 1) := Primrec.succ.comp (Primrec.fst.comp Primrec.snd)
   have hacc : Primrec (fun p : Unit × Nat × Option Nat => p.2.2) := Primrec.snd.comp Primrec.snd
@@ -1181,6 +1302,7 @@ theorem firstTrigger_primrec {test : Nat → Bool} (ht : Primrec test) : Primrec
       induction n with | zero => rfl | succ n ih => simp only [Nat.rec_add_one, ih, firstTrigger]; cases firstTrigger test n <;> cases test (n + 1) <;> rfl
   exact hrec.comp (Primrec.const ()) Primrec.id
 
+/-- `specifiedSwitchedOracle` is primitive recursive as a binary oracle `List Bool → Bool`. -/
 theorem specifiedSwitchedOracle_primrec : Primrec specifiedSwitchedOracle :=
   (Primrec.option_getD.comp (Primrec.option_map ((firstTrigger_primrec hit_primrec).comp Primrec.list_length)
     (((family_primrec bstar bstar_primrec).comp (Primrec.succ.comp Primrec.snd) Primrec.fst).to₂)) bstar_primrec).of_eq fun q => by
@@ -1198,12 +1320,15 @@ noncomputable def switchedOracleNegOf (FamVal : 𝚺ᴬ₁.Semisentence 3) (BVal
   “q. ∃ l, !WordNormalization.lengthDef l q ∧
     ((∃ r <⁺ l, !leastHitDef.val r ∧ !FamVal 0 (r + 1) q) ∨ ((∀ r <⁺ l, ¬!leastHitDef.val r) ∧ !BVal 0 q))”
 
+/-- Concrete `𝚺ᴬ₁` positive defining formula for `specifiedSwitchedOracle`. -/
 noncomputable def specifiedSwitchedOraclePos : 𝚺ᴬ₁.Semisentence 1 :=
   switchedOraclePosOf scheduleFamilyValDef bstarVal1Def
 
+/-- Concrete `𝚺ᴬ₁` negative defining formula for `specifiedSwitchedOracle`. -/
 noncomputable def specifiedSwitchedOracleNeg : 𝚺ᴬ₁.Semisentence 1 :=
   switchedOracleNegOf scheduleFamilyValDef bstarVal1Def
 
+/-- Arithmetic semisentence defining `specifiedSwitchedOracle` (`specifiedSwitchedOraclePos.val`). -/
 noncomputable def specifiedSwitchedOracleDef : ArithmeticSemisentence 1 :=
   specifiedSwitchedOraclePos.val
 
@@ -1240,12 +1365,14 @@ private theorem switchedOracleNegOf_eval (FamVal : 𝚺ᴬ₁.Semisentence 3) (B
       hFam.iff, hB.iff, comp₁, comp₂, comp₃, val_operator, val_bvar, cons_val_zero, cons_val_one, cons_val_succ,
       oZ, oO, oN, oAdd, Nat.cast_zero, Nat.cast_one, lt_succ_iff_le]; exact Iff.rfl) sw_eq
 
+/-- Semantic characterization of `specifiedSwitchedOracleDef` in any `𝗜𝚺₁` model `V`. -/
 @[simp] theorem specifiedSwitchedOracleDef_eval (q : V) :
     specifiedSwitchedOracleDef.Evalb ![q] ↔
       (∃ r ≤ WordNormalization.length q, leastHitDef.val.Evalb ![r] ∧ scheduleFamilyVal (r + 1) q = 1) ∨
       ((∀ r ≤ WordNormalization.length q, ¬leastHitDef.val.Evalb ![r]) ∧ bstarVal1 q = 1) :=
   switchedOraclePosOf_eval scheduleFamilyValDef bstarVal1Def scheduleFamilyVal scheduleFamilyVal_defined bstarVal1 bstarVal1_defined q
 
+/-- Complementarity: `specifiedSwitchedOracleNeg` holds iff `¬specifiedSwitchedOracleDef` in `V`. -/
 theorem specifiedSwitchedOracleNeg_eval (q : V) :
     specifiedSwitchedOracleNeg.val.Evalb ![q] ↔ ¬specifiedSwitchedOracleDef.Evalb ![q] := by
   rw [specifiedSwitchedOracleNeg,
@@ -1290,10 +1417,12 @@ theorem specifiedSwitchedOracle_without_hit (hno : ¬∃ p : V, Proof Peano p (�
     hno ((exists_hit_iff_proof (V := V)).mp ⟨r, ((leastHitDef_eval r).mp hr).1⟩)
   exact ⟨fun h => h.elim (fun hx => hx.elim fun r hr => (hall r hr.2.1).elim) And.right, fun hb => Or.inr ⟨fun r _ => hall r, hb⟩⟩
 
+/-- With the empty override table `0`, `finiteBstarVal 0` coincides with `bstarVal1`. -/
 theorem finiteBstarVal_zero_eq_bstarVal1 (q : V) : finiteBstarVal (0 : V) q = bstarVal1 q := by
   have hnm : ¬TableMem (0 : V) q := fun hx => hx.2.elim fun _ hi => not_lt0 (lh_z (V := V) ▸ hi.1)
   unfold finiteBstarVal; rcases b01_cases (bstarVal1_lt_two q) with h | h <;> simp [hnm, h]
 
+/-- The empty sequence `0` is trivially a `ReservedTable`. -/
 theorem reservedTable_zero : ReservedTable (0 : V) := ⟨sequence_zero, fun _ hi => not_lt0 (lh_z (V := V) ▸ hi)⟩
 
 end SwitchedOracleModel
@@ -1332,6 +1461,7 @@ theorem specifiedSwitchedOracle_eq_bstar_fun [Entailment.Consistent Peano] : spe
     | false => rfl
     | true => exact (((standard_consistent Peano).mpr inferInstance) ((exists_hit_iff_proof (V := Nat)).mp ⟨r, (hit_iff r).mp hh⟩)).elim
 
+/-- Pointwise extensional equality `specifiedSwitchedOracle q = bstar q` under `Consistent Peano`. -/
 theorem specifiedSwitchedOracle_eq_bstar [Entailment.Consistent Peano] (q : List Bool) : specifiedSwitchedOracle q = bstar q :=
   congrFun specifiedSwitchedOracle_eq_bstar_fun q
 
@@ -1367,12 +1497,15 @@ theorem named_certSpec_forces_cutoff (w : Nat) :
   obtain ⟨p₀, hp₀_le, hp₀⟩ := hit_implies_proof r₀ ((leastHitDef_eval r₀).mp hr₀).1
   exact ⟨p₀, hp₀_le.trans hbound, hp₀⟩
 
+/-- Under `Consistent Peano`, no standard code `w : Nat` satisfies `Peano ⊢ certSpec/[↑w]`. -/
 theorem no_named_certSpec [Entailment.Consistent Peano] (w : Nat) : Peano ⊬ certSpec/[(↑w : ClosedTerm ℒₒᵣ)] :=
   finite_obstruction_inclusive _ w (named_certSpec_forces_cutoff w)
 
+/-- Unpacked `(e, c, k)` form of `no_named_certSpec`. -/
 theorem no_named_certSpec_index [Entailment.Consistent Peano] (e c k : Nat) : Peano ⊬ certSpec/[(↑(index e c k) : ClosedTerm ℒₒᵣ)] :=
   no_named_certSpec (index e c k)
 
+/-- Classical specified-clock oracle consistency switch: under `Consistent Peano`, `Peano ⊢ ∃¹ certSpec` while `Peano ⊬ certSpec/[↑w]` for every `w : Nat`. -/
 theorem specified_oracle_switch [Entailment.Consistent Peano] :
     (Peano ⊢ ∃¹ certSpec) ∧
       ∀ w : Nat, Peano ⊬ certSpec/[(↑w : ClosedTerm ℒₒᵣ)] :=
@@ -1383,9 +1516,11 @@ theorem specified_oracle_switch [Entailment.Consistent Peano] :
 private def negPiOf (Neg : 𝚺ᴬ₁.Semisentence 1) : 𝚷ᴬ₁.Semisentence 1 := .mkPi
   “q. ¬!Neg.val q”
 
+/-- `𝚷ᴬ₁` presentation of `specifiedSwitchedOracleDef` as the negation of `specifiedSwitchedOracleNeg`. -/
 noncomputable def specifiedSwitchedOraclePi : 𝚷ᴬ₁.Semisentence 1 :=
   negPiOf specifiedSwitchedOracleNeg
 
+/-- `Peano` proves that `specifiedSwitchedOracleDef` is `Δ₁` (equivalent to both its `𝚺ᴬ₁` and `𝚷ᴬ₁` forms). -/
 theorem pa_specifiedSwitchedOracle_delta1 :
     Peano ⊢ ∀¹ ((specifiedSwitchedOracleDef 🡘 specifiedSwitchedOraclePos.val) ⋏
       (specifiedSwitchedOracleDef 🡘 specifiedSwitchedOraclePi.val)) :=
@@ -1400,6 +1535,7 @@ def delta1ValDef (Opos Oneg : 𝚺ᴬ₁.Semisentence 1) : 𝚺ᴬ₁.Semisenten
   “b p q. p = p ∧ ((!Opos.val q ∧ b = 1) ∨ (!Oneg.val q ∧ b = 0))”
 
 open scoped Classical in
+/-- `0/1` characteristic function of an arithmetic oracle formula `O` (ignoring parameter `_p`). -/
 noncomputable def delta1Val {V : Type*} [ORingStructure V]
     (O : ArithmeticSemisentence 1) (_p q : V) : V :=
   if O.Evalb ![q] then 1 else 0
@@ -1416,6 +1552,7 @@ private theorem delta1ValDef_eval {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ
   rw [h, hcomp q]
   by_cases hq : Opos.val.Evalb ![q] <;> simp [delta1Val, hq, eq_comm]
 
+/-- `𝚺ᴬ₁`-definability of `delta1Val Opos.val` via `delta1ValDef Opos Oneg` for any complementary `(Opos, Oneg)`. -/
 theorem delta1Val_defined {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
     (Opos Oneg : 𝚺ᴬ₁.Semisentence 1)
     (hcomp : ∀ q : V, Oneg.val.Evalb ![q] ↔ ¬Opos.val.Evalb ![q]) :
@@ -1452,6 +1589,7 @@ private theorem certSpecPiAux_eval {V : Type*} [ORingStructure V] [V↓[ℒₒ�
         else Or.inr (Or.inl ht) else Or.inl he⟩]
   rcases b01_cases (hsb2 x) with h | h <;> simp [h, zero_ne_one, zero_ne_one.symm]
 
+/-- Concrete `𝚺ᴬ₁` `0/1`-valued graph for `specifiedSwitchedOracleDef`. -/
 noncomputable def switchedDelta1ValDef : 𝚺ᴬ₁.Semisentence 3 :=
   delta1ValDef specifiedSwitchedOraclePos specifiedSwitchedOracleNeg
 
@@ -1467,7 +1605,9 @@ noncomputable def certSpecBoundedMatrix : ArithmeticSemisentence 2 :=
 noncomputable def certSpecPrenex : ArithmeticSemisentence 1 :=
   ∀¹ certSpecBoundedMatrix
 
+/-- `certSpecBoundedMatrix` is syntactically `Bounded`. -/
 theorem certSpecBoundedMatrix_bounded : Bounded certSpecBoundedMatrix := PNP.ConstructivePrenex.collectPi1_bounded certSpecPi.pi_prop
+/-- `certSpecPrenex` satisfies `PrenexBounded`. -/
 theorem certSpecPrenex_supported : PrenexBounded certSpecPrenex := PNP.ConstructivePrenex.collectPi1_prenexBounded certSpecPi.pi_prop
 
 private theorem pa_equiv_one_of_evalb (A B : ArithmeticSemisentence 1)
@@ -1488,6 +1628,7 @@ private theorem pa_instance_congr_one {A B : ArithmeticSemisentence 1} (h : Pean
   have s := Theory.Proof.sound h hM; simp [models_iff] at s
   simpa [models_iff, eval_substs, constant_eq_singleton] using s (ORingStructure.numeral w)
 
+/-- `Peano` proves `∀ w, certSpec w ↔ certSpecPi w`. -/
 theorem pa_certSpec_iff_certSpecPi : Peano ⊢ ∀¹ (certSpec 🡘 certSpecPi.val) := by
   refine pa_equiv_one_of_evalb certSpec certSpecPi.val fun {M} _ _ w => ?_
   let f : M → M → M := delta1Val specifiedSwitchedOracleDef
@@ -1515,16 +1656,22 @@ theorem pa_certSpec_iff_certSpecPi : Peano ⊢ ∀¹ (certSpec 🡘 certSpecPi.v
       fun hb => ⟨hb ▸ hfin ▸ observeOracle_lt_three _ _, tr, htr, hb.symm.trans hfin.symm⟩⟩
   rw [hnsat, hsat, hrt 2, hrt 1]
 
+/-- `Peano` proves `∀ w, certSpecPi w ↔ certSpecPrenex w`. -/
 theorem pa_certSpecPi_iff_prenex : Peano ⊢ ∀¹ (certSpecPi.val 🡘 certSpecPrenex) :=
   PNP.ConstructivePrenex.collectPi1_provable_one certSpecPi.pi_prop
+/-- `Peano` proves `∀ w, certSpec w ↔ certSpecPrenex w`. -/
 theorem pa_certSpec_iff_prenex : Peano ⊢ ∀¹ (certSpec 🡘 certSpecPrenex) :=
   pa_equiv_trans_one pa_certSpec_iff_certSpecPi pa_certSpecPi_iff_prenex
+/-- `Peano` proves `∃¹ certSpecPrenex`. -/
 theorem pa_certSpecPrenex_exists : Peano ⊢ ∃¹ certSpecPrenex :=
   (Entailment.iff_of_E (pa_existential_congr_one pa_certSpec_iff_prenex)).mp pa_certSpec_exists
+/-- Under `Consistent Peano`, no standard `w : Nat` satisfies `Peano ⊢ certSpecPrenex/[↑w]`. -/
 theorem no_named_certSpecPrenex [Entailment.Consistent Peano] (w : Nat) : Peano ⊬ certSpecPrenex/[(↑w : ClosedTerm ℒₒᵣ)] :=
   fun h => no_named_certSpec w ((Entailment.iff_of_E (pa_instance_congr_one pa_certSpec_iff_prenex w)).mpr h)
+/-- Unpacked `(e, c, k)` form of `no_named_certSpecPrenex`. -/
 theorem no_named_certSpecPrenex_index [Entailment.Consistent Peano] (e c k : Nat) :
     Peano ⊬ certSpecPrenex/[(↑(index e c k) : ClosedTerm ℒₒᵣ)] := no_named_certSpecPrenex (index e c k)
+/-- Classical switch transferred to the `PrenexBounded` normal form `certSpecPrenex`. -/
 theorem specified_oracle_prenex_switch [Entailment.Consistent Peano] :
     (Peano ⊢ ∃¹ certSpecPrenex) ∧ ∀ w : Nat, Peano ⊬ certSpecPrenex/[(↑w : ClosedTerm ℒₒᵣ)] :=
   ⟨pa_certSpecPrenex_exists, no_named_certSpecPrenex⟩
@@ -1560,9 +1707,11 @@ theorem certSpecPrenex_negative_consequences [Entailment.Consistent Peano] :
     (Heyting ⊢ ∼∼(∃¹ certSpecPrenexᴺ)) ∧ (Heyting ⊬ ∃¹ certSpecPrenexᴺ) ∧ (Heyting ⊬ (∼∼(∃¹ certSpecPrenexᴺ) 🡒 ∃¹ certSpecPrenexᴺ)) :=
   negative_consequences_of_switch certSpecPrenex pa_certSpecPrenex_exists no_named_certSpecPrenex
 
+/-- Double-negation erasure in `Heyting`: `(∃¹ certSpecPrenexᴺ) ↔ ∃¹ (intuitionisticReading certSpecPrenex)`. -/
 theorem certSpecPrenex_heyting_erasure : Heyting ⊢ (∃¹ certSpecPrenexᴺ) 🡘 ∃¹ (intuitionisticReading certSpecPrenex) :=
   heyting_existential_erasure certSpecPrenex certSpecPrenex_supported
 
+/-- Stability characterization: `Heyting`-provable double-negation stability of `∃¹ intuitionisticReading certSpecPrenex` iff a single conditional `Peano` certificate `w : Nat`. -/
 theorem certSpecPrenex_stability_iff_conditional_certificate :
     (Heyting ⊢ (∼∼(∃¹ (intuitionisticReading certSpecPrenex)) 🡒 ∃¹ (intuitionisticReading certSpecPrenex))) ↔
       ∃ w : Nat, Peano ⊢ ((∃¹ certSpecPrenex) 🡒 certSpecPrenex/[(↑w : ClosedTerm ℒₒᵣ)]) :=

@@ -1,58 +1,91 @@
 import PNP.ArithmeticEvaluator
 import Mathlib.Logic.Equiv.List
 
-/-! Standard-model agreement between the actual arithmetic state/evaluator
-layout and the unchanged external BinaryMachine encoding. This module does
-not assert a PA proof of compiler correctness. -/
+/-!
+# Standard-Model Correspondence with `BinaryMachine` (`PNP.ArithmeticCorrespondence`)
+
+This module proves that on the standard natural numbers `Nat`, the arithmetized
+machine layer (`ArithmeticExecution`, `ArithmeticEvaluator`) agrees verbatim
+with the external `BinaryMachine` and `CodedClockedFamily` semantics under the
+existing `Encodable` numbering—with no renumbering of programs or clocks and no
+conflation of timeout/failure with a Boolean answer:
+
+- Configuration packing and projections (`state_encode`, `label_encode`,
+  `leftTape_encode`, `head_encode`, `rightTape_encode`).
+- Single-step action, transition, observation, and bounded iteration
+  (`action_encode`, `next_encode`, `observe_encode`, `run_encode`,
+  `observe_run_encode`, `run_decodeProgram`).
+- Input initialization, full bounded evaluation, and the clocked candidate
+  relation (`init_encodeWord`, `evaluate_encodeWord`,
+  `evaluate_code_encodeWord`, `relation_index_encodeWord`, `relation_run`),
+  plus recovery of actual `Turing.TM0.step` transitions
+  (`evaluate_actual_transitions`).
+
+**Scope boundary:** All theorems here establish agreement in the standard model
+`Nat`; this module does not assert an internalized PA proof of compiler
+correctness.
+-/
 namespace PNP.ArithmeticCorrespondence
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic Encodable
 open scoped FFL.FirstOrder.Arithmetic FFL.FirstOrder.Bounding
 open PNP.ArithmeticCoding PNP.ArithmeticMachine PNP.BinaryMachine
 
+/-- On `Nat`, `fstIdx` on an `Encodable`-encoded tape list recovers the encoded
+head symbol (defaulting to `none` = `0` on the empty list). -/
 @[simp] theorem fstIdx_encode_list (xs : List Symbol) :
     fstIdx (encode xs : Nat) = encode (xs.head?.getD none) := by
   cases xs with
   | nil => simp [fstIdx, pi_one_nat]
   | cons a xs => rw [ArithmeticMachine.encode_list_cons]; simp
 
+/-- On `Nat`, `sndIdx` on an `Encodable`-encoded list recovers the encoded tail. -/
 @[simp] theorem sndIdx_encode_list {α : Type*} [Encodable α] (xs : List α) :
     sndIdx (encode xs : Nat) = encode xs.tail := by
   cases xs with
   | nil => simp [sndIdx, pi_two_nat]
   | cons a xs => rw [ArithmeticMachine.encode_list_cons]; simp
 
-/-- Every natural is an existing program-table code in the original list and
-pair numbering. The decoder's empty fallback never changes this numbering. -/
+/-- `decodeProgram` is a right inverse to `Encodable.encode`: every natural
+number `e` is a valid code in the existing `List`/`Prod` program numbering. -/
 theorem encode_decodeProgram (e : Nat) : encode (decodeProgram e) = e := by
   simp [decodeProgram, Denumerable.decode_eq_ofNat]
 
+/-- Arithmetic `state` packing agrees with `Encodable.encode` on a
+`BinaryMachine.Config` tuple `(q, l, h, r)`. -/
 @[simp] theorem state_encode (q : Nat) (l : List Symbol) (h : Symbol) (r : List Symbol) :
     ArithmeticExecution.state q (encode l) (encode h) (encode r) = encode (q,l,h,r) := by
   simp [ArithmeticExecution.state, nat_pair_eq, Encodable.encode_prod_val]
 
+/-- `ArithmeticExecution.label` extracts `c.1` from `encode c`. -/
 @[simp] theorem label_encode (c : Config) : ArithmeticExecution.label (encode c) = c.1 := by
   rcases c with ⟨q,l,h,r⟩
   rw [←state_encode]
   exact ArithmeticExecution.state_label _ _ _ _
 
+/-- `ArithmeticExecution.leftTape` extracts `encode c.2.1` from `encode c`. -/
 @[simp] theorem leftTape_encode (c : Config) :
     ArithmeticExecution.leftTape (encode c) = encode c.2.1 := by
   rcases c with ⟨q,l,h,r⟩
   rw [←state_encode]
   exact ArithmeticExecution.state_left _ _ _ _
 
+/-- `ArithmeticExecution.head` extracts `encode c.2.2.1` from `encode c`. -/
 @[simp] theorem head_encode (c : Config) :
     ArithmeticExecution.head (encode c) = encode c.2.2.1 := by
   rcases c with ⟨q,l,h,r⟩
   rw [←state_encode]
   exact ArithmeticExecution.state_head _ _ _ _
 
+/-- `ArithmeticExecution.rightTape` extracts `encode c.2.2.2` from `encode c`. -/
 @[simp] theorem rightTape_encode (c : Config) :
     ArithmeticExecution.rightTape (encode c) = encode c.2.2.2 := by
   rcases c with ⟨q,l,h,r⟩
   rw [←state_encode]
   exact ArithmeticExecution.state_right _ _ _ _
 
+/-- Standard-model agreement for a single tape action: `ArithmeticExecution.action`
+on `encode c` matches `BinaryMachine.action` (with non-active opcodes absorbing
+into `c`). -/
 theorem action_encode (q op : Nat) (c : Config) :
     ArithmeticExecution.action q op (encode c) =
       encode (((BinaryMachine.action op c.2).map (q, ·)).getD c) := by
@@ -79,8 +112,9 @@ theorem action_encode (q op : Nat) (c : Config) :
     simp only [OfNat.ofNat, natCast_nat]
     simp_all only [ite_false]
 
-/-- The arithmetic transition is exactly one external transition, with every
-missing/terminal/invalid instruction represented by absorption. -/
+/-- Standard-model agreement for one machine step: `ArithmeticExecution.next`
+matches `BinaryMachine.step`, with missing, terminal, and invalid instructions
+represented by absorption (`Option.getD c`). -/
 theorem next_encode (p : Program) (c : Config) :
     ArithmeticExecution.next (encode p) (encode c) = encode ((step p c).getD c) := by
   simp only [ArithmeticExecution.next, label_encode, head_encode, instruction_encode]
@@ -94,8 +128,9 @@ theorem next_encode (p : Program) (c : Config) :
     · simpa [hq, step, hl] using action_encode q op c
     · simp [hq, step, hl]
 
-/-- Explicit halt/blank/Boolean cases agree exactly. No successful answer is
-created by a timeout, absent row, invalid opcode, or blank tape head. -/
+/-- Standard-model agreement for output observation: `ArithmeticExecution.observe`
+matches `encode (haltOutput p c)` across all halting, active, blank, and
+missing-row cases. -/
 theorem observe_encode (p : Program) (c : Config) :
     ArithmeticExecution.observe (encode p) (encode c) = encode (haltOutput p c) := by
   simp only [ArithmeticExecution.observe, label_encode, head_encode, instruction_encode]
@@ -114,8 +149,9 @@ theorem observe_encode (p : Program) (c : Config) :
       | some b => cases b <;> norm_num [ho, hc]
     · simp [ho]
 
-/-- The arithmetic fuel iterator reaches exactly the external bounded runner's
-configuration, including absorption after any early halt or invalid step. -/
+/-- Standard-model agreement for `t`-step iteration: `ArithmeticExecution.run`
+reaches the exact configuration of `BinaryMachine.boundedRun p t c`, including
+absorption after any early halt or invalid transition. -/
 theorem run_encode (p : Program) (c : Config) (t : Nat) :
     ArithmeticExecution.run (encode p) (encode c) t = encode (boundedRun p t c).1 := by
   induction t with
@@ -124,40 +160,45 @@ theorem run_encode (p : Program) (c : Config) (t : Nat) :
     rw [ArithmeticExecution.run_succ, ih, next_encode, boundedRun_succ]
     cases hs : step p (boundedRun p t c).1 <;> simp [tick, hs]
 
-/-- Observation after the arithmetic iterator preserves the exact Option Bool
-output tag of bounded external execution. -/
+/-- Combining `run_encode` and `observe_encode`: observing after `t` arithmetic
+steps matches `encode (haltOutput p (boundedRun p t c).1)`. -/
 theorem observe_run_encode (p : Program) (c : Config) (t : Nat) :
     ArithmeticExecution.observe (encode p) (ArithmeticExecution.run (encode p) (encode c) t) =
       encode (haltOutput p (boundedRun p t c).1) := by
   rw [run_encode, observe_encode]
 
-/-- The agreement applies to the unchanged enumeration at every natural code. -/
+/-- Code-indexed form of `run_encode` via `decodeProgram`, matching every
+natural program code `e`. -/
 theorem run_decodeProgram (e : Nat) (c : Config) (t : Nat) :
     ArithmeticExecution.run e (encode c) t = encode (boundedRun (decodeProgram e) t c).1 := by
   simpa only [encode_decodeProgram] using run_encode (decodeProgram e) c t
 
-/-- The arithmetic HFS-word initialization is the literal encoding of the
-external finite-alphabet tape initializer, including the empty word. -/
+/-- Standard-model agreement for initialization: `ArithmeticEvaluator.init` on
+`encodeWord xs` equals `encode (BinaryMachine.initial xs)`, including `xs = []`. -/
 theorem init_encodeWord (xs : Word) :
     ArithmeticEvaluator.init (encodeWord xs : Nat) = encode (initial xs) := by
   simp only [ArithmeticEvaluator.init, ArithmeticInput.input_encodeWord,
     fstIdx_encode_list, sndIdx_encode_list]
   exact state_encode 0 [] ((xs.map some).head?.getD none) (xs.map some).tail
 
-/-- Complete standard evaluator agreement, including all failure cases. -/
+/-- Complete standard-model evaluator agreement between
+`ArithmeticEvaluator.evaluate` and `BinaryMachine.evaluate`, including all
+timeout and failure cases. -/
 theorem evaluate_encodeWord (p : Program) (xs : Word) (t : Nat) :
     ArithmeticEvaluator.evaluate (encode p) (encodeWord xs : Nat) t =
       encode (BinaryMachine.evaluate p xs t) := by
   rw [ArithmeticEvaluator.evaluate, init_encodeWord, observe_run_encode]
   rfl
 
-/-- The evaluator retains precisely the existing numerical program numbering. -/
+/-- Code-indexed form of `evaluate_encodeWord`, showing that
+`ArithmeticEvaluator.evaluate` preserves `BinaryMachine.evalCode` verbatim. -/
 theorem evaluate_code_encodeWord (e : Nat) (xs : Word) (t : Nat) :
     ArithmeticEvaluator.evaluate e (encodeWord xs : Nat) t = encode (evalCode e xs t) := by
   simpa only [encode_decodeProgram, evalCode] using evaluate_encodeWord (decodeProgram e) xs t
 
-/-- The concrete arithmetic successful-answer relation matches the supplied
-polynomial clock for every standard program/coefficient/exponent triple. -/
+/-- On `Nat`, `ArithmeticEvaluator.relation` at packed index `(e, c, k)` and
+`encodeWord xs` holds for bit `b` iff `evalCode e xs (c * (xs.length + 1)^k) =
+some b`. -/
 theorem relation_index_encodeWord (e c k : Nat) (xs : Word) (b : Bool) :
     ArithmeticEvaluator.relation.Evalb ![CodedClockedFamily.index e c k, encodeWord xs, encode b] ↔
       evalCode e xs (c * (xs.length+1)^k) = some b := by
@@ -169,8 +210,9 @@ theorem relation_index_encodeWord (e c k : Nat) (xs : Word) (b : Bool) :
   change encode (evalCode e xs (c*(xs.length+1)^k)) = encode (some b) ↔ _
   exact Encodable.encode_injective.eq_iff
 
-/-- Consequently the represented relation is exactly the previously fixed
-explicit-clock candidate family, without renumbering or success-on-timeout. -/
+/-- Unpacked candidate-index correspondence: `ArithmeticEvaluator.relation` at
+`w : Nat` matches `CodedClockedFamily.run w xs = some b` with no renumbering
+or timeout-as-success fallback. -/
 theorem relation_run (w : Nat) (xs : Word) (b : Bool) :
     ArithmeticEvaluator.relation.Evalb ![w, encodeWord xs, encode b] ↔
       CodedClockedFamily.run w xs = some b := by
@@ -179,8 +221,11 @@ theorem relation_run (w : Nat) (xs : Word) (b : Bool) :
   rw [←hw]
   rw [relation_index_encodeWord, CodedClockedFamily.run_index]
 
-/-- An arithmetic successful output certifies actual ordinary-machine halting
-within the fuel. Interpreter arithmetic is not counted as a target step. -/
+/-- A successful arithmetic evaluation `evaluate e (encodeWord xs) fuel =
+encode (some b)` certifies an actual halting `Turing.TM0.step` execution of
+`machine (decodeProgram e)` in at most `fuel` machine transitions, ending with
+`some b` under the tape head. Interpreter overhead is not counted as target
+steps. -/
 theorem evaluate_actual_transitions (e : Nat) (xs : Word) (fuel : Nat) (b : Bool)
     (h : ArithmeticEvaluator.evaluate e (encodeWord xs : Nat) fuel = encode (some b)) :
     ∃ t ≤ fuel, ∃ final,

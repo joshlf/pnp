@@ -1,6 +1,21 @@
 import PNP.BinaryExternalHelpers
 
-/-! The parser's marked length counter and physical moving-blank invariant. -/
+/-!
+# Initializer Length-Counting Input-Splitting Loop (`PNP.BinaryExternalParserLoop`)
+
+This module verifies the parser's moving-blank loop in
+`ExternalInitializerCandidate.program`, which uses the unary length field
+`marked j k = 0^j 1^k` to split exactly `n = j + k` payload bits `x` away from
+the trailing exponent suffix `tail` by shifting the separating blank rightward
+one bit per iteration:
+
+- `read_next` marks one `1` in the length field as `0` and advances across the
+  already-split prefix `x` to the next unconsumed symbol (`readAt`).
+- `swap_return` swaps a Boolean bit `b` one cell left across the separating
+  blank and returns to `"length.scan"` (`loop_step`, `consume`).
+- `to_suffix` crosses the fully marked length field `0^j` and split payload `x`
+  once the counter is exhausted (`k = 0`), positioning the head at `"readS"`.
+-/
 namespace PNP.BinaryExternalParserLoop
 open PNP.BinaryMachine PNP.ClockedSearch PNP.ExternalInitializerCandidate
 open PNP.ExternalInitializerBlocks PNP.BinaryExternalHelpers PNP.BinaryMovingPacketFuelCore
@@ -10,23 +25,36 @@ open PNP.BinaryCounter (executes_trans)
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 10000
 
+/-- Unary length-counter word with `j` already-consumed bits marked `false` and
+`k` remaining bits marked `true`. -/
 def marked (j k : Nat) : Word := List.replicate j false++List.replicate k true
 
+/-- Reversing the encoded `marked j k` word places `k` ones before `j` zeros. -/
 @[simp] theorem marked_map_reverse (j k : Nat) :
     ((marked j k).map some).reverse=List.replicate k (some true)++List.replicate j (some false) := by
   simp [marked]
 
+/-- Loop-entry configuration at `"length.scan"`: `j` payload bits (`x`) have
+been moved left of the separating blank, `k` bits remain to be split from
+`tail`, and `L` sits to the left of the length field. -/
 def loop (j k : Nat) (x : Word) (tail L : List Symbol) : Config :=
   cursor (addr "length.scan") (none::L)
     ((marked j k).map some++none::(x.map some++none::tail))
 
+/-- Mid-iteration configuration at `"length.read"` positioned on the first
+unconsumed symbol of `tail`, immediately after marking one counter bit and
+crossing `x`. -/
 def readAt (j k : Nat) (x : Word) (tail L : List Symbol) : Config :=
   cursor (addr "length.read")
     (none::((x.map some).reverse++none::((marked j k).map some).reverse++none::L)) tail
 
+/-- Extracts the `i`-th block from `parserBlocks` as a member of `blocks`. -/
  theorem mem_at (i : Nat) (b : Block) (hi : parserBlocks[i]?=some b) : b∈blocks :=
   parser_mem b (List.mem_of_getElem? hi)
 
+/-- Marks one `true` bit of the length counter as `false` and scans across the
+remaining counter and already-split prefix `x` (`x.length = j`) to reach
+`readAt (j + 1) k x tail L` in `2j + k + 4` steps. -/
  theorem read_next (j k : Nat) (x : Word) (tail L : List Symbol) (hx : x.length=j) :
     Executes (step program) (loop j (k+1) x tail L) (2*j+k+4)
       (readAt (j+1) k x tail L) := by
@@ -75,6 +103,9 @@ def readAt (j k : Nat) (x : Word) (tail L : List Symbol) : Config :=
   · simp only [List.map_cons,List.map_replicate,List.cons_append]
   · omega
 
+/-- Swaps the read Boolean bit `b` one cell left across the separating blank
+(extending `x` to `x ++ [b]`) and returns to `"length.scan"` in `2j + k + 9`
+steps. -/
  theorem swap_return (j k : Nat) (x : Word) (b : Bool) (tail L : List Symbol) (hx : x.length=j) :
     Executes (step program) (readAt (j+1) k x (some b::tail) L) (2*j+k+9)
       (loop (j+1) k (x++[b]) tail L) := by
@@ -127,6 +158,8 @@ def readAt (j k : Nat) (x : Word) (tail L : List Symbol) : Config :=
   simp [marked,hx]
   omega
 
+/-- One complete length-loop iteration (`read_next` + `swap_return`): moves one
+bit `b` into `x` and advances `(j, k + 1) ↦ (j + 1, k)` in `4j + 2k + 13` steps. -/
  theorem loop_step (j k : Nat) (x : Word) (b : Bool) (tail L : List Symbol) (hx : x.length=j) :
     Executes (step program) (loop j (k+1) x (some b::tail) L) (4*j+2*k+13)
       (loop (j+1) k (x++[b]) tail L) := by
@@ -134,9 +167,13 @@ def readAt (j k : Nat) (x : Word) (tail L : List Symbol) : Config :=
   convert h using 1
   omega
 
-/-- Cost of consuming a whole binary prefix through the physical length loop. -/
+/-- Closed-form transition cost of moving `m` bits through `loop` starting at
+counter `(j, k + m)`: `4jm + 2km + 3m^2 + 10m`. -/
 def consumeCost (j k m : Nat) : Nat := 4*j*m+2*k*m+3*m*m+10*m
 
+/-- Iterates `loop_step` across an entire Boolean prefix `ys`, shifting all
+`ys.length` bits left of the separating blank in `consumeCost j k ys.length`
+steps. -/
  theorem consume (j k : Nat) (x ys : Word) (tail L : List Symbol) (hx : x.length=j) :
     Executes (step program) (loop j (k+ys.length) x (ys.map some++tail) L)
       (consumeCost j k ys.length) (loop (j+ys.length) k (x++ys) tail L) := by
@@ -151,7 +188,8 @@ def consumeCost (j k m : Nat) : Nat := 4*j*m+2*k*m+3*m*m+10*m
     convert h using 1 <;> simp [consumeCost,Nat.add_assoc,Nat.add_left_comm,Nat.add_comm]
     ring
 
-/-- Once the counter is exhausted, the stored input is crossed exactly once. -/
+/-- Exit from the exhausted length loop (`k = 0`): scans across `0^j` and `x`
+once (`2j + 2` steps) to position the head at `"readS"` on the start of `tail`. -/
  theorem to_suffix (j : Nat) (x : Word) (tail L : List Symbol) (hx : x.length=j) :
     Executes (step program) (loop j 0 x tail L) (2*j+2)
       (cursor (addr "readS") (none::((x.map some).reverse++none::

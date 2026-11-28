@@ -1,6 +1,32 @@
 import PNP.OracleOneQueryStages
 import PNP.OracleOneQueryEmit
 
+/-!
+# Query-Packet Construction for the One-Query Machine (`PNP.OracleOneQueryConstruction`)
+
+This module composes the individual quiet tape-manipulation stages from
+`PNP.OracleOneQueryStages` and `PNP.OracleOneQueryEmit` to prove that the
+concrete two-tape program `OneQueryCandidate.program e a b`, starting from
+`initial x`, builds the exact bounded-acceptance query packet
+`PNP.BoundedAcceptance.encode e x (a * x.length + b)` on its query tape and
+positions the query head at the start of that packet before reaching the sole
+oracle-query state `"ask"` (`prepares`).
+
+The preparation proceeds in four verified quiet phases:
+1. `through_copy`: emits the prefix `[false] ++ 1^e ++ [false]`, counts the
+   length of `x` in unary, restores the work head, copies `x`, and restores the
+   work head again (`2*e + 8*|x| + 10` steps).
+2. `through_beta`: appends the constant unary exponent offset `1^b`
+   (`2*b` additional steps).
+3. `exponent_scan` and `exp_end`: appends `1^(a * |x|)` and the terminating
+   `false` delimiter, matching `BoundedAcceptance.encode` (`packet_eq`).
+4. `query_restore`: rewinds the query head back to the beginning of the packet,
+   reaching `"ask"` in exactly `cost e a b x.length - 2` quiet steps.
+
+**Scope boundary:** This module proves only the query-free packet-preparation
+prefix up to state `"ask"`; executing the oracle call itself and writing the
+halting answer are proved in `PNP.OracleOneQuery`.
+-/
 namespace PNP.OracleOneQueryConstruction
 open PNP.OneQueryCandidate PNP.OneQueryTableFacts PNP.OracleOneQueryRows
 open PNP.OracleTapeMachine PNP.ClockedSearch
@@ -8,9 +34,15 @@ open PNP.OracleOneQueryCore PNP.OracleOneQueryStages PNP.OracleOneQueryEmit
 open PNP.BinaryMachine (Word)
 open PNP.BinaryCounter (executes_trans)
 
+/-- Fixed front header `[false] ++ 1^e ++ [false]` encoding the reserved tag
+`false` followed by the program code `e` in unary. -/
 def front (e : Nat) : Word := [false]++List.replicate e true++[false]
+/-- Packet prefix through the copied input word: `front e`, unary `|x|`,
+delimiter `false`, and the literal input bits `x`. -/
 def body (e : Nat) (x : Word) : Word := front e++List.replicate x.length true++[false]++x
 
+/-- Quiet execution from `initial x` through emitting `front e`, counting `|x|`,
+copying `x`, and rewinding the work tape, taking `2*e + 8*|x| + 10` steps. -/
 theorem through_copy (e a b : Nat) (x : Word) :
     Quiet (program e a b) (initial x) (2*e+8*x.length+10)
       (wc (addr e a b (if b=0 then "exp" else "beta0")) [none] (x.map some++[none])
@@ -36,6 +68,8 @@ theorem through_copy (e a b : Nat) (x : Word) :
   · omega
   · simp [body,wc,V,F,List.map_append,List.reverse_append,List.append_assoc]
 
+/-- Extends `through_copy` by emitting the constant `b` unary exponent bits,
+reaching state `"exp"` in `2*e + 8*|x| + 2*b + 10` quiet steps. -/
 theorem through_beta (e a b : Nat) (x : Word) :
     Quiet (program e a b) (initial x) (2*e+8*x.length+2*b+10)
       (wc (addr e a b "exp") [none] (x.map some++[none])
@@ -56,6 +90,8 @@ theorem through_beta (e a b : Nat) (x : Word) :
   convert executes_trans h₁ h₂' using 1
   omega
 
+/-- The assembled query word `body e x ++ 1^b ++ 1^(a*|x|) ++ [false]` equals
+the canonical packet `PNP.BoundedAcceptance.encode e x (a * x.length + b)`. -/
 theorem packet_eq (e a b : Nat) (x : Word) :
     body e x++List.replicate b true++List.replicate (a*x.length) true++[false]=
       PNP.BoundedAcceptance.encode e x (a*x.length+b) := by
@@ -65,14 +101,18 @@ theorem packet_eq (e a b : Nat) (x : Word) :
     List.replicate b true++List.replicate (a*x.length) true by rw [Nat.add_comm,List.replicate_add]]
   simp only [List.append_assoc]
 
+/-- Exact bit-length of the bounded-acceptance query packet for `(e, a, b, x)`:
+`e + (a + 2) * |x| + b + 4`. -/
  theorem packet_length (e a b : Nat) (x : Word) :
     (PNP.BoundedAcceptance.encode e x (a*x.length+b)).length=e+(a+2)*x.length+b+4 := by
   simp only [PNP.BoundedAcceptance.encode,PNP.OracleCircuit.unary,List.length_cons,
     List.length_append,List.length_replicate,List.length_nil]
   ring
 
-/-- All query cells are prepared by actual one-cell operations, before the sole
-oracle instruction is reached. -/
+/-- Complete packet-preparation trace: starting from `initial x`,
+`program e a b` executes `cost e a b x.length - 2` quiet single-cell steps to
+reach state `"ask"` with `PNP.BoundedAcceptance.encode e x (a * x.length + b)`
+positioned on the query tape. -/
 theorem prepares (e a b : Nat) (x : Word) :
     Quiet (program e a b) (initial x) (cost e a b x.length-2)
       (qc (addr e a b "ask") ((x.map some).reverse++[none],none,[]) [none]

@@ -10,6 +10,7 @@ open PNP.BinaryMachine PNP.ClockedSearch PNP.IndexedBoolReaderCandidate
 open PNP.IndexedBoolReaderCore PNP.IndexedBoolReaderLayout
 open PNP.BinaryCounter (executes_trans)
 
+/-- Execution lemma for the out-of-bounds case when the indexed reader reaches the end of the word while `m + 1` index markers remain, entering the `none` return path. -/
  theorem word_ended (ar fr tr : Row) (j m : Nat) (u : Word) (L R : List Symbol) :
     Executes (step (programWithExits ar fr tr)) (checkpoint j (m+1) u [] L R)
       (j+m+u.length+4) (gap (base none) j (m+1) u [] L R) := by
@@ -56,6 +57,7 @@ theorem intended_read : IntendedRead := by
   dsimp only [k]
   ring
 
+/-- Re-exports the explicit quadratic step-count bound `IntendedBound` for `IndexedBoolReader`. -/
  theorem intended_bound : IntendedBound := PNP.IndexedBoolReaderBounds.intended_bound
 
 /-- Exactly the same number of ordinary Mathlib TM0 moves and writes. -/

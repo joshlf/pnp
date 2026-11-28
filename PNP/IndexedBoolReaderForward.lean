@@ -1,8 +1,22 @@
 import PNP.IndexedBoolReaderLayout
 import PNP.IndexedBoolReaderCore
 
-/-! Counted forward movement of the physical gap. The index marker is committed
-only after the next Boolean cell has physically moved into the gap. -/
+/-!
+# Indexed Boolean Reader Forward Phase
+
+Verifies the counted forward phase of `PNP.IndexedBoolReaderCandidate`
+(`arrives`): starting from `initial I x L R`, the reader advances the movable
+blank gap across the first `k` bits of `x` (`k ≤ I`, `k ≤ x.length`) in
+`1 + 2 * I * k + k * k + 12 * k` physical transitions while converting `k`
+leading unary index ones into `some false` markers.
+
+## Scope and modeling boundaries
+- Each iteration commits an index marker only after physically swapping the next
+  Boolean cell across the movable gap (`seek_one`, `shift_bit`, `commit`), so
+  an early end-of-word encounters the blank delimiter without corrupting the
+  index.
+- Capture of the target bit and tape restoration are proved in separate modules.
+-/
 namespace PNP.IndexedBoolReaderForward
 open PNP.BinaryMachine PNP.ClockedSearch PNP.IndexedBoolReaderCandidate
 open PNP.IndexedBoolReaderLayout PNP.IndexedBoolReaderCore
@@ -10,6 +24,7 @@ open PNP.BinaryUnaryRecord (cursor)
 open PNP.BinaryMovingPacketFuelCore (reverseCursor)
 open PNP.BinaryCounter (executes_trans)
 
+/-- Read-only rightward scan in forward state `q < 16` across symbol list `xs`. -/
  theorem scan_r (ar fr tr : Row) (q : Nat) (xs L R : List Symbol)
     (hq : q<16) (hr : ∀ a∈xs,lookup forwardRows q a=some (q,2)) :
     Executes (step (programWithExits ar fr tr)) (cursor q L (xs++R)) xs.length
@@ -17,6 +32,8 @@ open PNP.BinaryCounter (executes_trans)
   PNP.BinaryMovingPacketFuelCore.scan_right _ _ _ _ _ (by rw [program_length]; omega)
     (by intro a ha; rw [lookup_forward ar fr tr q a hq]; exact hr a ha)
 
+/-- Read-only leftward scan in forward state `q < 16` across reversed symbol
+list `xs`. -/
  theorem scan_l (ar fr tr : Row) (q : Nat) (xs L R : List Symbol)
     (hq : q<16) (hr : ∀ a∈xs,lookup forwardRows q a=some (q,1)) :
     Executes (step (programWithExits ar fr tr)) (reverseCursor q (xs++L) R) xs.length
@@ -24,16 +41,20 @@ open PNP.BinaryCounter (executes_trans)
   PNP.BinaryMovingPacketFuelCore.scan_left _ _ _ _ _ (by rw [program_length]; omega)
     (by intro a ha; rw [lookup_forward ar fr tr q a hq]; exact hr a ha)
 
+/-- Absorbs a trailing `some true` into `ones n`, yielding `ones (n + 1)`. -/
  theorem ones_push (n : Nat) (L : List Symbol) : ones n++some true::L=ones (n+1)++L := by
   change List.replicate n (some true)++some true::L=List.replicate (n+1) (some true)++L
   rw [List.replicate_succ',List.append_assoc]
   rfl
+/-- Absorbs a trailing `some false` into `zeros n`, yielding `zeros (n + 1)`. -/
  theorem zeros_push (n : Nat) (L : List Symbol) : zeros n++some false::L=zeros (n+1)++L := by
   change List.replicate n (some false)++some false::L=List.replicate (n+1) (some false)++L
   rw [List.replicate_succ',List.append_assoc]
   rfl
 
-/-- An unconsumed index one locates the gap without changing either field. -/
+/-- Scans right from `checkpoint j (m + 1) u v L R` across the marked zeros,
+remaining unary ones, and shifted prefix `u` to locate the movable blank gap in
+state `3` in `j + m + u.length + 2` steps without altering the tape. -/
 theorem seek_one (ar fr tr : Row) (j m : Nat) (u v : Word) (L R : List Symbol) :
     Executes (step (programWithExits ar fr tr)) (checkpoint j (m+1) u v L R)
       (j+m+u.length+2) (gap 3 j (m+1) u v L R) := by
@@ -62,8 +83,9 @@ theorem seek_one (ar fr tr : Row) (j m : Nat) (u v : Word) (L R : List Symbol) :
   · simp only [List.length_map]; omega
   · simp only [gap,cursor,List.head?_cons,Option.getD_some,List.tail_cons,F,List.append_assoc]
 
-/-- Five charged moves/writes swap the found Boolean with the movable gap.
-The index is deliberately still unchanged at this intermediate checkpoint. -/
+/-- Swaps the next Boolean cell `b` one position left across the movable blank
+gap in `5` physical transitions (arriving at state `9`); the unary index field
+is deliberately still unchanged at this point. -/
 theorem shift_bit (ar fr tr : Row) (j m : Nat) (u v : Word) (b : Bool) (L R : List Symbol) :
     Executes (step (programWithExits ar fr tr)) (gap 3 j m u (b::v) L R) 5
       (gap 9 j m (u++[b]) v L R) := by
@@ -86,8 +108,9 @@ theorem shift_bit (ar fr tr : Row) (j m : Nat) (u v : Word) (b : Bool) (L R : Li
   rw [gap_append]
   simpa only [gap,List.map_cons,List.cons_append,F,V] using h
 
-/-- Return over the shifted prefix, commit one index marker, and return to
-state 1. Only this phase changes the unary-index field. -/
+/-- Returns leftward across `u` and the remaining ones, overwrites the first
+unconsumed index `some true` with `some false`, and repositions at
+`checkpoint (j + 1) m u v L R` in `j + m + u.length + 7` steps. -/
 theorem commit (ar fr tr : Row) (j m : Nat) (u v : Word) (L R : List Symbol) :
     Executes (step (programWithExits ar fr tr)) (gap 9 j (m+1) u v L R)
       (j+m+u.length+7) (checkpoint (j+1) m u v L R) := by
@@ -134,6 +157,9 @@ theorem commit (ar fr tr : Row) (j m : Nat) (u v : Word) (L R : List Symbol) :
   · omega
   · simp only [checkpoint,cursor,U,V,zeros_succ,List.cons_append,List.append_assoc]
 
+/-- One full forward iteration (`seek_one` + `shift_bit` + `commit`): advances
+the movable gap by one bit `b` and commits one index marker in `4 * j + 2 * m + 15`
+steps when `u.length = j`. -/
  theorem one (ar fr tr : Row) (j m : Nat) (u v : Word) (b : Bool) (L R : List Symbol)
     (hu : u.length=j) :
     Executes (step (programWithExits ar fr tr)) (checkpoint j (m+1) u (b::v) L R)
@@ -146,7 +172,8 @@ theorem commit (ar fr tr : Row) (j m : Nat) (u v : Word) (L R : List Symbol) :
   omega
 
 
-/-- Entry crosses only the initial anchor; its reusable gap already exists. -/
+/-- Entry transition: crosses the initial anchor blank in `1` step to reach
+`checkpoint 0 I [] x L R`, reusing the gap blank already present in the input. -/
 theorem enters (ar fr tr : Row) (I : Nat) (x : Word) (L R : List Symbol) :
     Executes (step (programWithExits ar fr tr))
       (IndexedBoolReaderCandidate.initial I x L R) 1 (checkpoint 0 I [] x L R) := by
@@ -160,6 +187,10 @@ theorem enters (ar fr tr : Row) (I : Nat) (x : Word) (L R : List Symbol) :
   simpa only [IndexedBoolReaderCandidate.initial,checkpoint,cursor,zeros_zero,List.nil_append,
     List.map_nil] using Executes.next h (Executes.refl _)
 
+/-- Iterated forward loop: executes `k` consecutive shifts (`k ≤ I`,
+`k ≤ x.length`) from `checkpoint 0 I [] x L R` to
+`checkpoint k (I - k) (x.take k) (x.drop k) L R` in `2 * I * k + k * k + 12 * k`
+steps. -/
  theorem checkpoints (ar fr tr : Row) (I k : Nat) (x : Word) (L R : List Symbol)
     (hI : k≤I) (hx : k≤x.length) :
     Executes (step (programWithExits ar fr tr)) (checkpoint 0 I [] x L R)
@@ -181,7 +212,9 @@ theorem enters (ar fr tr : Row) (I : Nat) (x : Word) (L R : List Symbol) :
     simp only [Nat.mul_add,Nat.add_mul,Nat.mul_one,Nat.one_mul]
     omega
 
-/-- Arrival at any existing requested prefix, including the charged entry step. -/
+/-- Complete forward phase from `initial I x L R` to the `k`-th checkpoint
+(`k ≤ I`, `k ≤ x.length`), including the `1`-step entry transition, in
+`1 + 2 * I * k + k * k + 12 * k` steps. -/
 theorem arrives (ar fr tr : Row) (I k : Nat) (x : Word) (L R : List Symbol)
     (hI : k≤I) (hx : k≤x.length) :
     Executes (step (programWithExits ar fr tr)) (IndexedBoolReaderCandidate.initial I x L R)

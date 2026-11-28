@@ -1,16 +1,27 @@
 import PNP.DispatchCost
 import Mathlib.Tactic.GCongr
 
-/-! Polynomial bounds on the dispatcher's exact branch specification. These
-become physical-runtime bounds only via the complete dispatch execution proof. -/
+/-!
+Polynomial upper bounds on the dispatcher's exact branch-count specification
+`DispatchCost.cost`, culminating in the uniform quartic bound
+`cost e q s ≤ 256 * (e + q + 4) ^ 4`.
+
+These are arithmetic bounds on `DispatchCost.cost`; they become physical
+machine-runtime bounds only when paired with the dispatch execution proof.
+-/
 namespace PNP.DispatchCostBounds
 open PNP.DispatchCost PNP.SelectedDispatchCandidate PNP.SelectedListDecoder
 open PNP.PromotionSelectorCandidate (headCost)
 open PNP.BinaryMachine
 set_option maxHeartbeats 4000000
 
+/-- Common size parameter `e + q + 4`, chosen so that `4 ≤ width e q` and every
+intermediate operand (`e`, `q`, `r`, `j`, `d`, `u`, `a ≤ 2`, and `c + 2`) is
+bounded by `width e q`. -/
 def width (e q : Nat) : Nat := e+q+4
 
+/-- Uniform quartic bound on `SelectorCost.cost I I c` whenever `4 ≤ W`,
+`c + 2 ≤ W`, and `I ≤ W`. -/
 theorem selector_bound (c I W : Nat) (hW : 4≤W) (hc : c+2≤W) (hI : I≤W) :
     PNP.SelectorCost.cost I I c≤32*W^4 := by
   calc
@@ -21,6 +32,7 @@ theorem selector_bound (c I W : Nat) (hW : 4≤W) (hc : c+2≤W) (hI : I≤W) :
       rw [hv]
       nlinarith [Nat.zero_le (v*v),Nat.zero_le (v*v*v),Nat.zero_le (v*v*v*v)]
 
+/-- Quadratic upper bound on `copyCost e I` in terms of `W ≥ max(4, e, I)`. -/
 theorem copy_bound (e I W : Nat) (hW : 4≤W) (he : e≤W) (hI : I≤W) :
     copyCost e I≤16*W^2 := by
   have hee := Nat.mul_le_mul he he
@@ -29,18 +41,21 @@ theorem copy_bound (e I W : Nat) (hW : 4≤W) (he : e≤W) (hI : I≤W) :
   unfold copyCost
   nlinarith
 
+/-- Quadratic upper bound on `firstClear I` in terms of `W ≥ max(4, I)`. -/
 theorem clear_bound (I W : Nat) (hW : 4≤W) (hI : I≤W) : firstClear I≤4*W^2 := by
   have hii := Nat.mul_le_mul hI hI
   have hw := Nat.mul_le_mul_right W hW
   simp only [firstClear,PNP.BinaryUnaryClear.First.cost,ite_true]
   nlinarith
 
+/-- Quadratic upper bound on `secondClear d u` in terms of `W ≥ max(4, d, u)`. -/
 theorem second_bound (d u W : Nat) (hW : 4≤W) (hd : d≤W) (hu : u≤W) :
     secondClear d u≤8*W^2 := by
   have hw := Nat.mul_le_mul_right W hW
   unfold secondClear
   nlinarith
 
+/-- Quartic upper bound on the outer state-row lookup stage `outer e q`. -/
 theorem outer_bound (e q : Nat) :
     outer e q≤32*(width e q)^4+16*(width e q)^2+width e q+5 := by
   have hw : 4≤width e q := by unfold width; omega
@@ -51,6 +66,8 @@ theorem outer_bound (e q : Nat) :
   unfold outer
   omega
 
+/-- Quartic upper bound on the inner symbol-lookup stage `inner e q a r`,
+using `ha : a ≤ 2` (three tape symbols) and `hr : r ≤ e` (row payload bound). -/
 theorem inner_bound (e q a r : Nat) (ha : a≤2) (hr : r≤e) :
     inner e q a r≤64*(width e q)^4+24*(width e q)^2+3*width e q+12 := by
   have hw : 4≤width e q := by unfold width; omega
@@ -63,6 +80,9 @@ theorem inner_bound (e q a r : Nat) (ha : a≤2) (hr : r≤e) :
   unfold inner
   omega
 
+/-- Quartic upper bound on `cleanup e q a r j`, combining `inner_bound` with
+the cubic unpair bound and quadratic head-promotion bounds under `a ≤ 2` and
+`r, j ≤ e`. -/
 theorem cleanup_bound (e q a r j : Nat) (ha : a≤2) (hr : r≤e) (hj : j≤e) :
     cleanup e q a r j≤64*(width e q)^4+24*(width e q)^3+48*(width e q)^2+
       9*width e q+41 := by
@@ -90,6 +110,8 @@ theorem cleanup_bound (e q a r j : Nat) (ha : a≤2) (hr : r≤e) (hj : j≤e) :
   dsimp only
   omega
 
+/-- Quartic upper bound on the active-branch stage `active e q a r j`, adding
+the successor-row copy and selector costs to `cleanup_bound`. -/
 theorem active_bound (e q a r j : Nat) (ha : a≤2) (hr : r≤e) (hj : j≤e) :
     active e q a r j≤96*(width e q)^4+24*(width e q)^3+64*(width e q)^2+
       11*width e q+47 := by
@@ -104,8 +126,12 @@ theorem active_bound (e q a r j : Nat) (ha : a≤2) (hr : r≤e) (hj : j≤e) :
   dsimp only
   omega
 
+/-- Explicit degree-4 polynomial envelope dominating every branch of
+`DispatchCost.cost` as a function of `W = width e q`. -/
 def ceiling (W : Nat) : Nat := 96*W^4+24*W^3+72*W^2+12*W+60
 
+/-- Every branch of `DispatchCost.cost e q s` is bounded above by
+`ceiling (width e q)`. -/
 theorem cost_le_ceiling (e q : Nat) (s : Symbol) : cost e q s≤ceiling (width e q) := by
   have hw : 4≤width e q := by unfold width; omega
   have he : e≤width e q := by unfold width; omega
@@ -152,7 +178,8 @@ theorem cost_le_ceiling (e q : Nat) (s : Symbol) : cost e q s≤ceiling (width e
           omega
       · unfold ceiling; omega
 
-/-- The explicit fourth-degree bound proposed for every prepared input. -/
+/-- Uniform fourth-degree bound `cost e q s ≤ 256 * (e + q + 4) ^ 4` for every
+program code `e`, state label `q`, and tape symbol `s`. -/
 theorem quartic_bound (e q : Nat) (s : Symbol) : cost e q s≤256*(e+q+4)^4 := by
   have hc := cost_le_ceiling e q s
   have he : ceiling (width e q)≤256*(width e q)^4 := by

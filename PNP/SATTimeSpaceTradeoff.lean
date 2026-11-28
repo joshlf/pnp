@@ -3,31 +3,40 @@ import PNP.BinaryCrossingLowerBound
 import PNP.SATCertificate
 
 /-!
-# Tight $\Theta(T^4)$ Tableaux (`C4`), Space-Compressed $\Sigma_2$ Simulation (`C5`), and Indirect Diagonalization Ceiling (`C6`)
+# Quartic Unary Tableaux, Space-Compressed $\Sigma_2$ Simulation, and Indirect Diagonalization Ceiling (`PNP.SATTimeSpaceTradeoff`)
 
-Trunk C Levels 4, 5, and 6:
-1. **Node `C4` — Tight $\Theta(T^4)$ Unary-Encoded Cook–Levin Bounds:**
-   - Exact quadratic gate-count upper bound `tableauDAG_length_le_quadratic` (`O_p((T + 1)(T + |x| + m + 2))`)
-     by sharpening `stepControlOps` (`O(|p|^2)`) vs `stepReadHead`/`stepUpdateTape` (`O(W)`).
-   - Tight quartic upper bound `quartic_tseitin_tableau`:
-     `|(compileTableauWord p x m T)| ≤ 1630000 * (|p| + 1)^4 * (T + 1)^2 * (T + |x| + m + 2)^2`,
-     sharpening `C3`'s `6k` pullback exponent to **`4k`** (`quartic_tableau_pullback_separation`).
-   - Matching $\Omega(T^4)$ syntactic lower bound (`unary_tableau_quartic_barrier` &
-     `compileTableauWord_quartic_lower_bound`): every `Formula` with `G` active variables satisfies
-     `G^2 ≤ 2 * |encodeFormula f|`, yielding `200 * T^4 ≤ |compileTableauWord p x m T|`.
-2. **Node `C5` — Space-Bounded `BinaryMachine` Configurations & Fortnow–Lipton Midpoint Alternation:**
-   - `SpaceBounded S c`, prefix-free linear-length codec `encodeSpaceConfig` / `decodeSpaceConfig`
-     (`|encodeSpaceConfig pLen S c| ≤ pLen + 2 * S + 5`), and waypoint codec `encodeWaypoints`.
-   - Exact $b$-way trajectory splitting (`steps_split_waypoints`, `steps_pad_split_waypoints`).
-   - Space-compressed $\Sigma_2$ simulation law (`space_compressed_sigma2_tableau_size`): choosing
-     `b = √(T / S)` compresses both outer witness size (`O_p(√(T · S))`) and inner segment time
-     (`L ≤ 5 √(T · S) + 1`), reducing `C4` inner tableau cost to `O_p((T · S)^2)`.
-3. **Node `C6` — Multi-Round Indirect Diagonalization & Exact Finite-Exponent Ceiling:**
-   - Axiom-free `TimeSpaceSystem` interface with unconditional 2-round contradiction
-     `two_round_indirect_diag_contradiction` whenever `D^3 * c^2 * (c + ε) < 2` (and 1-round `c^2 < 2`).
-   - Unconditional `indirect_diag_ceiling_barrier` (`r`-round recurrence stalls for `D ≥ 1, c ≥ 2`)
-     and explicit `TimeSpaceSystem` satisfiability model `indirect_diag_barrier_model` realizing
-     `SAT ∈ DTIME_SPACE(n^2, O(1))`, proving time-space indirect diagonalization cannot alone
+This module develops tight tableau-size bounds for unary-encoded Cook–Levin
+reductions, space-bounded Fortnow–Lipton midpoint alternation on `BinaryMachine`,
+and an exact ceiling theorem for multi-round time-space indirect diagonalization:
+
+1. **Tight $\Theta(T^4)$ Unary-Encoded Cook–Levin Bounds**:
+   - Sharpens the gate-count bound of `SATCertificate.tableauDAG` from cubic to
+     quadratic `O_p((T + 1)(T + |x| + m + 2))` (`tableauDAG_length_le_quadratic`).
+   - Derives the quartic formula-length bound `quartic_tseitin_tableau`
+     (`|compileTableauWord p x m T| ≤ 1630000 * (|p| + 1)^4 * (T + 1)^2 * (T + |x| + m + 2)^2`),
+     tightening the pullback exponent from `6k` to `4k`
+     (`quartic_tableau_pullback_separation`).
+   - Proves a matching $\Omega(T^4)$ lower bound (`unary_tableau_quartic_barrier`,
+     `compileTableauWord_quartic_lower_bound`) from the quadratic active-variable
+     bit-cost of unary variable encoding (`G^2 ≤ 2 * |encodeFormula f|`).
+2. **Space-Bounded `BinaryMachine` Configurations & Fortnow–Lipton Midpoint Alternation**:
+   - Defines `SpaceBounded S c`, a prefix-free linear-length configuration codec
+     `encodeSpaceConfig`/`decodeSpaceConfig` (`|encodeSpaceConfig pLen S c| ≤ pLen + 2 * S + 5`),
+     and a waypoint-list codec `encodeWaypoints`/`decodeWaypoints`.
+   - Proves exact $b$-way trajectory splitting (`steps_split_waypoints`,
+     `steps_pad_split_waypoints`) and the Fortnow–Lipton $\Sigma_2$ compression
+     law (`space_compressed_sigma2_tableau_size`): setting `b = √(T / S)` keeps
+     outer waypoint size `O_p(√(T · S))` and inner segment length `≤ 5 √(T · S) + 1`.
+3. **Multi-Round Indirect Diagonalization & Finite-Exponent Ceiling**:
+   - Formulates an abstract `TimeSpaceSystem` interface and proves 1-round
+     (`D^2 * c * (c + ε) < 2`, idealized `c^2 < 2`) and 2-round
+     (`D^3 * c^2 * (c + ε) < 2`, idealized `c^3 < 2`) indirect-diagonalization
+     refutations of `SATInDTIMESpace sys c ε`.
+   - Proves `indirect_diag_ceiling_barrier` (for `D ≥ 1` and `c ≥ 2`, every
+     finite round count fails to shrink the exponent) and exhibits an explicit
+     model (`barrierModel`, `indirect_diag_barrier_model`) satisfying all
+     `TimeSpaceSystem` axioms alongside `SAT ∈ DTIME_SPACE(n^2, O(1))`, showing
+     that the abstract time-space indirect-diagonalization axioms alone cannot
      refute `InP satWord`.
 -/
 
@@ -48,9 +57,10 @@ open PNP.SATCertificate (unary unary_length parseUnary parseUnary_append
   dotAndStep stateRowStep posUpdateStep cellUpdateStep nextQRowStep emitStateSymPred
   acceptsState wireAt BGate WireState)
 
+/-- Binary word type `List Bool`. -/
 abbrev Word := List Bool
 
-/-! ## Section 1 (Node `C4`): Tight $\Theta(T^4)$ Upper & Lower Bounds on Unary Tableaux -/
+/-! ## Section 1: Tight $\Theta(T^4)$ Upper & Lower Bounds on Unary Tableaux -/
 
 private theorem emitMapRange_len_eq {α : Type} (step : α → List BGate × Nat → List BGate × Nat)
     (ctx : α) (C : Nat) (hstep : ∀ gs i, (step ctx (gs, i)).1.length = gs.length + C) :
@@ -224,9 +234,10 @@ theorem tableauDAG_length_le_quadratic (p : Program) (x : Word) (m T : Nat) :
     _ ≤ 169 * Q ^ 2 * (T + 1) * M + 7 * Q ^ 2 * (T + 1) * M := Nat.add_le_add hTB htail
     _ = 176 * Q ^ 2 * (T + 1) * M := by rw [← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul]
 
-/-- Tight quartic upper bound on `SATCertificate.compileTableauWord` (`C4`):
-sharpening `compileTableauWord_length_le`'s `O(T^6)` to `O_p((T + 1)^2 * (T + |x| + m + 2)^2) ≤ O_p(T^4)`
-while preserving exact Cook–Levin equivalence. -/
+/-- Tight quartic upper bound on `SATCertificate.compileTableauWord`:
+sharpens `compileTableauWord_length_le`'s `O(T^6)` to
+`O_p((T + 1)^2 * (T + |x| + m + 2)^2) ≤ O_p(T^4)` while preserving exact
+Cook–Levin equivalence. -/
 theorem quartic_tseitin_tableau (p : Program) (x : Word) (m T : Nat) :
     (compileTableauWord p x m T).length ≤
       1630000 * (p.length + 1) ^ 4 * (T + 1) ^ 2 * (T + x.length + m + 2) ^ 2 ∧
@@ -262,9 +273,10 @@ theorem quartic_tseitin_tableau (p : Program) (x : Word) (m T : Nat) :
     rwa [Nat.mul_assoc (1630000 * Q ^ 4), ← Nat.pow_add] at h1
   exact ⟨hbound1, hbound2, satWord_compileTableauWord_iff p x m T⟩
 
-/-- Sharpened `4k` tableau pullback theorem (`C4`): under `DecidesInTime p_sat satWord (c * (n+1)^k)`,
-every `VerifiesInNTime p_V L_V m T_V` verifier evaluates `L_V x` via `p_sat (tableauReduce p_V m T_V x)`
-in `O((T_V(|x|) + |x| + m(|x|) + 2)^{4k})` steps (sharpening `C3`'s `6k` to `4k`). -/
+/-- Sharpened `4k` tableau pullback theorem: under
+`DecidesInTime p_sat satWord (c * (n+1)^k)`, every `VerifiesInNTime p_V L_V m T_V`
+verifier evaluates `L_V x` via `p_sat (tableauReduce p_V m T_V x)` in
+`O((T_V(|x|) + |x| + m(|x|) + 2)^{4k})` steps (sharpening the degree-6 bound to `4k`). -/
 theorem quartic_tableau_pullback_separation
     {p_V : Program} {L_V : Word → Bool} {m T_V : Nat → Nat}
     (hV : VerifiesInNTime p_V L_V m T_V)
@@ -296,7 +308,7 @@ theorem quartic_tableau_pullback_separation
   have hev := evaluate_mono hbudget (hsat (tableauReduce p_V m T_V x))
   rwa [tableauReduce_correct hV x] at hev
 
-/-! ### Matching $\Omega(T^4)$ Syntactic Lower Bound via `C2.T` -/
+/-! ### Matching $\Omega(T^4)$ Syntactic Lower Bound via Active-Variable Bit Cost -/
 
 private theorem hasVar_wireVar {N u : Nat} (hu : u ≤ N) :
     hasVar ⟨u, by omega⟩ (wireVar N u) = true := by
@@ -379,8 +391,8 @@ theorem gs_length_le_usedVars_card_compileDAG (m : Nat) (gs : List BGate) (out :
   have hle := nodup_length_le_of_subset wires (activeVarsList (compileDAG m gs out)) hnd hsub
   rwa [List.length_map, List.length_finRange, ← usedVars_card_eq] at hle
 
-/-- Matching general syntactic lower bound (`C4`, `Classical.choice`-free): any `Formula n`
-using at least `c_g * T ^ 2` active Tseitin variables MUST encode into at least
+/-- General syntactic lower bound (`Classical.choice`-free): any `Formula n`
+using at least `c_g * T ^ 2` active Tseitin variables must encode into at least
 `(c_g * T ^ 2) ^ 2 / 2` bits under unary `SATCertificate.encodeFormula`. -/
 theorem unary_tableau_quartic_barrier {n : Nat} (f : Formula n) (c_g T : Nat)
     (hactive : c_g * T ^ 2 ≤ (usedVars f).card) :
@@ -415,7 +427,7 @@ theorem compileTableauWord_quartic_lower_bound (p : Program) (x : Word) (m T : N
   rw [← compileTableauWord_eq, show (20 : Nat) ^ 2 = 2 * 200 from rfl, Nat.mul_assoc] at hbar
   exact ⟨hact, Nat.le_of_mul_le_mul_left hbar Nat.zero_lt_two⟩
 
-/-! ## Section 2 (Node `C5`): Space-Bounded `BinaryMachine` Configurations & Midpoint Alternation -/
+/-! ## Section 2: Space-Bounded `BinaryMachine` Configurations & Midpoint Alternation -/
 
 /-- Physical space footprint of a `BinaryMachine.Config`: number of explicit tape cells
 (left + head + right). -/
@@ -431,22 +443,27 @@ def encSym : Symbol → Word
   | some false => [false, true]
   | some true => [true, false]
 
+/-- Prefix-free 2-bit decoder inverting `encSym`. -/
 def decSym : Word → Option (Symbol × Word)
   | false :: false :: rest => some (none, rest)
   | false :: true :: rest => some (some false, rest)
   | true :: false :: rest => some (some true, rest)
   | _ => none
 
+/-- Every tape symbol encodes to exactly `2` bits under `encSym`. -/
 @[simp] theorem encSym_length (s : Symbol) : (encSym s).length = 2 := by
   cases s with | none => rfl | some b => cases b <;> rfl
 
+/-- `decSym` recovers `s` and `rest` from `encSym s ++ rest`. -/
 @[simp] theorem decSym_encSym_append (s : Symbol) (rest : Word) :
     decSym (encSym s ++ rest) = some (s, rest) := by
   cases s with | none => rfl | some b => cases b <;> rfl
 
+/-- Self-delimiting encoder for a list of tape symbols, terminated by `[true, true]`. -/
 def encSymList (xs : List Symbol) : Word :=
   xs.flatMap encSym ++ [true, true]
 
+/-- Fuel-bounded decoder for `encSymList`. -/
 def decSymListAux : Nat → Word → Option (List Symbol × Word)
   | 0, _ => none
   | _ + 1, true :: true :: rest => some ([], rest)
@@ -458,6 +475,7 @@ def decSymListAux : Nat → Word → Option (List Symbol × Word)
       (decSymListAux fuel rest).map fun p => (some true :: p.1, p.2)
   | _ + 1, _ => none
 
+/-- `encSymList xs` has exact bit-length `2 * xs.length + 2`. -/
 theorem encSymList_length (xs : List Symbol) :
     (encSymList xs).length = 2 * xs.length + 2 := by
   unfold encSymList
@@ -503,11 +521,13 @@ def decodeSpaceConfig (xs : Word) : Option (Config × Word) := do
   let (r, rest) ← decSymListAux (r3.length + 1) r3
   pure ((q, (l, cur, r)), rest)
 
+/-- Exact bit-length formula for `encodeSpaceConfig pLen S c`. -/
 theorem encodeSpaceConfig_length_eq (pLen S : Nat) (c : Config) :
     (encodeSpaceConfig pLen S c).length = c.1 + 2 * (c.2.1.length + 1 + c.2.2.2.length) + 5 := by
   unfold encodeSpaceConfig
   simp only [List.length_append, unary_length, encSymList_length, encSym_length]; clear * -; omega
 
+/-- Linear bit-length upper bound `pLen + 2 * S + 5` on `encodeSpaceConfig` for space-`S` configurations with state `≤ pLen`. -/
 theorem encodeSpaceConfig_length_le {pLen S : Nat} {c : Config}
     (hq : c.1 ≤ pLen) (hs : SpaceBounded S c) :
     (encodeSpaceConfig pLen S c).length ≤ pLen + 2 * S + 5 := by
@@ -519,6 +539,7 @@ private theorem len_le_encSymList_app (xs : List Symbol) (r : Word) :
   exact Nat.succ_le_succ (Nat.le_trans (Nat.le_trans (by rw [Nat.two_mul]; exact Nat.le_add_left _ _)
     (Nat.le_add_right _ 2)) (Nat.le_add_right _ _))
 
+/-- `decodeSpaceConfig` exactly recovers `(c, rest)` from `encodeSpaceConfig pLen S c ++ rest`. -/
 theorem decodeSpaceConfig_encodeSpaceConfig_append (pLen S : Nat) (c : Config) (rest : Word) :
     decodeSpaceConfig (encodeSpaceConfig pLen S c ++ rest) = some (c, rest) := by
   unfold decodeSpaceConfig encodeSpaceConfig
@@ -527,6 +548,7 @@ theorem decodeSpaceConfig_encodeSpaceConfig_append (pLen S : Nat) (c : Config) (
     decSym_encSym_append, decSymListAux_encSymList_append c.2.2.2 rest (len_le_encSymList_app _ _)]
   rfl
 
+/-- `encodeSpaceConfig pLen S` is injective on `BinaryMachine.Config`. -/
 theorem encodeSpaceConfig_injective (pLen S : Nat) :
     Function.Injective (encodeSpaceConfig pLen S) := by
   intro c₁ c₂ h
@@ -538,6 +560,7 @@ theorem encodeSpaceConfig_injective (pLen S : Nat) :
 def encodeWaypoints (pLen S : Nat) (cs : List Config) : Word :=
   cs.flatMap (encodeSpaceConfig pLen S)
 
+/-- Prefix-free decoder recovering `k` waypoint configurations encoded by `encodeWaypoints`. -/
 def decodeWaypoints : Nat → Word → Option (List Config × Word)
   | 0, xs => some ([], xs)
   | k + 1, xs => do
@@ -545,6 +568,7 @@ def decodeWaypoints : Nat → Word → Option (List Config × Word)
       let (tl, rest) ← decodeWaypoints k r1
       pure (c :: tl, rest)
 
+/-- Upper bound `cs.length * (pLen + 2 * S + 5)` on the encoded length of a list of space-`S` waypoint configurations. -/
 theorem encodeWaypoints_length_le {pLen S : Nat} {cs : List Config}
     (hq : ∀ c ∈ cs, c.1 ≤ pLen) (hs : ∀ c ∈ cs, SpaceBounded S c) :
     (encodeWaypoints pLen S cs).length ≤ cs.length * (pLen + 2 * S + 5) := by
@@ -558,6 +582,7 @@ theorem encodeWaypoints_length_le {pLen S : Nat} {cs : List Config}
       rw [Nat.add_mul, Nat.one_mul, Nat.add_comm (tl.length * _)]
       exact Nat.add_le_add h1 h2
 
+/-- `decodeWaypoints cs.length` exactly recovers `(cs, rest)` from `encodeWaypoints pLen S cs ++ rest`. -/
 theorem decodeWaypoints_encodeWaypoints_append (pLen S : Nat) (cs : List Config) (rest : Word) :
     decodeWaypoints cs.length (encodeWaypoints pLen S cs ++ rest) = some (cs, rest) := by
   induction cs generalizing rest with
@@ -574,6 +599,7 @@ def stepNSpace (p : Program) (S : Nat) : Nat → Config → Option Config
   | 0, c => if SpaceBounded S c then some c else none
   | t + 1, c => if SpaceBounded S c then (step p c).bind (stepNSpace p S t) else none
 
+/-- Composition law: `(a + b)` space-bounded steps equal `a` steps followed by `b` steps. -/
 theorem stepNSpace_add (p : Program) (S : Nat) :
     ∀ (a b : Nat) (c : Config),
       stepNSpace p S (a + b) c = (stepNSpace p S a c).bind (stepNSpace p S b)
@@ -591,6 +617,7 @@ theorem stepNSpace_add (p : Program) (S : Nat) :
       else
         simp only [stepNSpace, hs, ↓reduceIte, Option.bind_none]
 
+/-- Every `stepNSpace p S t c₀ = some c₁` witnesses a `t`-step execution with space-`S` endpoints `c₀` and `c₁`. -/
 theorem stepNSpace_implies_executes (p : Program) (S : Nat) :
     ∀ (t : Nat) {c₀ c₁ : Config},
       stepNSpace p S t c₀ = some c₁ →
@@ -675,9 +702,9 @@ private theorem split_waypoints_gen (S : Nat) (F : Nat → Config → Option Con
         rw [Fin.castSucc_mk, Fin.succ_mk, hcb] at heq
         exact heq
 
-/-- Exact $b$-way trajectory splitting (`C5`): a `(b * L)`-step space-`S` run from `c₀` to `c_b`
-exists if and only if there exists a waypoint vector `cs : Fin (b + 1) → Config` connecting `c₀` to `c_b`
-across `b` independent `L`-step space-`S` segments. -/
+/-- Exact $b$-way trajectory splitting: a `(b * L)`-step space-`S` run from
+`c₀` to `c_b` exists iff there is a waypoint vector `cs : Fin (b + 1) → Config`
+connecting `c₀` to `c_b` across `b` independent `L`-step space-`S` segments. -/
 theorem steps_split_waypoints (p : Program) (S b L : Nat) (c₀ c_b : Config) :
     stepNSpace p S (b * L) c₀ = some c_b ↔
       ∃ cs : Fin (b + 1) → Config,
@@ -691,10 +718,12 @@ theorem steps_split_waypoints (p : Program) (S b L : Nat) (c₀ c_b : Config) :
 halting in `≤ T` steps lifts to an exact `T`-step trajectory. -/
 def stepPad (p : Program) (c : Config) : Config := (step p c).getD c
 
+/-- Space-bounded `t`-step runner under halting-preserving `stepPad p`, returning `none` if any visited configuration exceeds space `S`. -/
 def stepPadSpace (p : Program) (S : Nat) : Nat → Config → Option Config
   | 0, c => if SpaceBounded S c then some c else none
   | t + 1, c => if SpaceBounded S c then stepPadSpace p S t (stepPad p c) else none
 
+/-- Composition law for `stepPadSpace` across `a + b` padded steps. -/
 theorem stepPadSpace_add (p : Program) (S : Nat) :
     ∀ (a b : Nat) (c : Config),
       stepPadSpace p S (a + b) c = (stepPadSpace p S a c).bind (stepPadSpace p S b)
@@ -709,6 +738,7 @@ theorem stepPadSpace_add (p : Program) (S : Nat) :
         exact stepPadSpace_add p S a b (stepPad p c)
       else simp only [stepPadSpace, hs, ↓reduceIte, Option.bind_none]
 
+/-- If `stepPadSpace p S t c₀ = some c₁`, then both endpoints `c₀` and `c₁` are `SpaceBounded S`. -/
 theorem stepPadSpace_implies_spaceBounded_endpoints (p : Program) (S : Nat) :
     ∀ (t : Nat) {c₀ c₁ : Config},
       stepPadSpace p S t c₀ = some c₁ → SpaceBounded S c₀ ∧ SpaceBounded S c₁
@@ -723,6 +753,7 @@ theorem stepPadSpace_implies_spaceBounded_endpoints (p : Program) (S : Nat) :
         exact ⟨hs, (stepPadSpace_implies_spaceBounded_endpoints p S t h).2⟩
       else simp only [stepPadSpace, hs, ↓reduceIte, reduceCtorEq] at h
 
+/-- Any `t`-step space-`S` halting run (`t ≤ T`) extends to an exact `T`-step `stepPadSpace` run ending at the same halted configuration `c₁`. -/
 theorem stepPadSpace_of_executes_halt (p : Program) (S : Nat) :
     ∀ {t T : Nat} {c₀ c₁ : Config},
       t ≤ T → step p c₁ = none → SpaceBounded S c₁ →
@@ -757,6 +788,7 @@ theorem stepPadSpace_of_executes_halt (p : Program) (S : Nat) :
   rw [← Nat.add_sub_of_le ht, stepPadSpace_add, hsame t c₀ hns, Option.bind_some]
   exact hrem (T - t)
 
+/-- Conversely, any `T`-step `stepPadSpace` run from `c₀` to `c₁` witnesses an underlying `step` execution in `t ≤ T` steps with space-`S` endpoints. -/
 theorem stepPadSpace_implies_executes_le (p : Program) (S : Nat) :
     ∀ (T : Nat) {c₀ c₁ : Config},
       stepPadSpace p S T c₀ = some c₁ →
@@ -790,12 +822,13 @@ theorem steps_pad_split_waypoints (p : Program) (S b L : Nat) (c₀ c_b : Config
   split_waypoints_gen S (stepPadSpace p S) (fun _ => rfl) (stepPadSpace_add p S)
     (fun t {_ _} h => (stepPadSpace_implies_spaceBounded_endpoints p S t h).2) b L c₀ c_b
 
-/-- Fortnow–Lipton Space-Compressed $\Sigma_2$ Simulation Law (`C5`):
-choosing branching factor `b = Nat.sqrt (T / S)` and segment step bound `L = (T + b - 1) / b`
-for `1 ≤ S ≤ T` gives `T ≤ b * L`, `b * S ≤ Nat.sqrt (T * S)`, `L ≤ 5 * Nat.sqrt (T * S) + 1`,
-and a `Σ₂` equivalence over encoded `(b + 1)`-waypoint certificates of outer bit-length
-`O((b + 1) * (|p| + S)) = O_p(√(T · S))` with inner segment checks of length `O(√(T · S))`
-(so inner `C4` tableau formulas shrink from `O_p(T^4)` to `O_p((√(T · S) + S)^4)`). -/
+/-- Fortnow–Lipton space-compressed $\Sigma_2$ simulation law:
+choosing branching factor `b = Nat.sqrt (T / S)` and segment step bound
+`L = (T + b - 1) / b` for `1 ≤ S ≤ T` gives `T ≤ b * L`,
+`b * S ≤ Nat.sqrt (T * S)`, `L ≤ 5 * Nat.sqrt (T * S) + 1`, and a `Σ₂`
+equivalence over encoded `(b + 1)`-waypoint certificates of outer bit-length
+`O((b + 1) * (|p| + S)) = O_p(√(T · S))` with inner segment checks of length
+`O(√(T · S))`. -/
 theorem space_compressed_sigma2_tableau_size (p : Program) (x : Word) (S T : Nat)
     (hS : 1 ≤ S) (hST : S ≤ T) (c_halt : Config) :
     let b := Nat.sqrt (T / S)
@@ -868,10 +901,10 @@ theorem space_compressed_sigma2_tableau_size (p : Program) (x : Word) (S T : Nat
   · rintro ⟨cs, _, _, _, _, h0, hb, hsb, hseg⟩
     exact ⟨cs, h0, hb, hsb, hseg⟩
 
-/-! ## Section 3 (Node `C6`): Multi-Round Indirect Diagonalization & Exact Finite-Exponent Ceiling -/
+/-! ## Section 3: Multi-Round Indirect Diagonalization & Exact Finite-Exponent Ceiling -/
 
-/-- Abstract complexity system capturing time/space inclusions, Cook–Levin tableau degree `D`,
-`C5` midpoint compression, and `SAT`-triggered `NP = coNP` closure. -/
+/-- Abstract complexity system capturing time/space inclusions, Cook–Levin
+tableau degree `D`, midpoint compression, and `SAT`-triggered `NP = coNP` closure. -/
 structure TimeSpaceSystem (Lang : Type) where
   NTIME : ℚ → Set Lang
   DTIME_SPACE : ℚ → ℚ → Set Lang
@@ -909,8 +942,9 @@ private theorem one_round_collapse {Lang : Type} (sys : TimeSpaceSystem Lang)
   intro _ hL
   exact hEq ▸ h3 (h2 (h1 hL))
 
-/-- One-round Fortnow–Lipton `C5` indirect diagonalization: whenever `D^2 * c * (c + ε) < 2`
-(idealized `c^2 < 2`, i.e., `c < √2` at `D = 1, ε = 0`), `SATInDTIMESpace sys c ε` is refuted. -/
+/-- One-round Fortnow–Lipton indirect diagonalization: whenever
+`D^2 * c * (c + ε) < 2` (idealized `c^2 < 2`, i.e., `c < √2` at `D = 1, ε = 0`),
+`SATInDTIMESpace sys c ε` is refuted. -/
 theorem one_round_indirect_diag_contradiction {Lang : Type} (sys : TimeSpaceSystem Lang)
     {c ε : ℚ} (hc : 0 ≤ c) (hε : 0 ≤ ε)
     (hsat : SATInDTIMESpace sys c ε)
@@ -921,9 +955,9 @@ theorem one_round_indirect_diag_contradiction {Lang : Type} (sys : TimeSpaceSyst
     ((div_lt_iff₀ zero_lt_two).mpr (by rw [one_mul]; exact hexp))
     (one_round_collapse sys hc hε hsat)
 
-/-- Two-round indirect diagonalization (`C6`): whenever `D^3 * c^2 * (c + ε) < 2`
-(idealized `c * (c^2 + c * ε) < 2`, e.g., `c^3 < 2` at `D = 1, ε = 0`), collapsing both rounds back
-into `DTIME_SPACE` / `NTIME` unconditionally derives `False`. -/
+/-- Two-round indirect diagonalization: whenever `D^3 * c^2 * (c + ε) < 2`
+(idealized `c^3 < 2` at `D = 1, ε = 0`), collapsing both rounds back into
+`DTIME_SPACE` / `NTIME` derives `False`. -/
 theorem two_round_indirect_diag_contradiction {Lang : Type} (sys : TimeSpaceSystem Lang)
     {c ε : ℚ} (hc : 0 ≤ c) (hε : 0 ≤ ε)
     (hsat : SATInDTIMESpace sys c ε)
@@ -947,12 +981,14 @@ theorem two_round_indirect_diag_contradiction {Lang : Type} (sys : TimeSpaceSyst
     ((div_lt_iff₀ zero_lt_two).mpr (by rw [one_mul]; exact hexp))
     fun _ hL => hEq ▸ h5 (h4 (h3 hL))
 
+/-- Idealized (`D = 1, ε = 0`) specialization of `two_round_indirect_diag_contradiction`: refutes `c^3 < 2`. -/
 theorem two_round_c_cubed_lt_two {Lang : Type} (sys : TimeSpaceSystem Lang)
     (hD1 : sys.D = 1) {c : ℚ} (hc : 0 ≤ c)
     (hsat : SATInDTIMESpace sys c 0) (hc3 : c ^ 3 < 2) : False := by
   refine two_round_indirect_diag_contradiction sys hc (le_refl 0) hsat ?_
   rwa [hD1, one_pow, one_mul, add_zero, ← pow_succ]
 
+/-- Idealized (`D = 1, ε = 0`) specialization of `one_round_indirect_diag_contradiction`: refutes `c^2 < 2`. -/
 theorem one_round_c_squared_lt_two {Lang : Type} (sys : TimeSpaceSystem Lang)
     (hD1 : sys.D = 1) {c : ℚ} (hc : 0 ≤ c)
     (hsat : SATInDTIMESpace sys c 0) (hc2 : c ^ 2 < 2) : False := by
@@ -969,11 +1005,11 @@ def iterTwoRoundExp (D c ε a₀ : ℚ) : Nat → ℚ
   | 0 => a₀
   | r + 1 => (D ^ 3 * c ^ 2 * (c + ε) / 2) * iterTwoRoundExp D c ε a₀ r
 
-/-- Unconditional Finite-Exponent Ceiling Barrier (`[OUTCOME = BARRIER PROVED]`):
-whenever `D ≥ 1` and `c ≥ 2` (even at `ε = 0, D = 1`), EVERY finite round count `r ≥ 1` of the
-indirect-diagonalization recurrence preserves `a_r ≥ a₀` (never strictly shrinking below `a₀`),
-and `c ≥ 2` violates all three thresholds `D^2 * c * (c + ε) < 2`, `D^3 * c^2 * (c + ε) < 2`,
-and Lipton–Viglas `c^2 < c + 1`. -/
+/-- Finite-exponent ceiling barrier for indirect diagonalization:
+whenever `D ≥ 1` and `c ≥ 2` (even at `ε = 0, D = 1`), every finite round count
+`r ≥ 1` of the indirect-diagonalization recurrence preserves `a_r ≥ a₀`, and
+`c ≥ 2` violates all three thresholds `D^2 * c * (c + ε) < 2`,
+`D^3 * c^2 * (c + ε) < 2`, and Lipton–Viglas `c^2 < c + 1`. -/
 theorem indirect_diag_ceiling_barrier (D c ε a₀ : ℚ)
     (hD : 1 ≤ D) (hc : 2 ≤ c) (hε : 0 ≤ ε) (ha : 0 < a₀) :
     (∀ r : Nat, a₀ ≤ iterOneRoundExp D c ε a₀ r) ∧
@@ -1028,6 +1064,7 @@ def barrierModel : TimeSpaceSystem ℚ where
     show x ≤ 1 * c * u; rw [one_mul]
     exact le_trans hx (mul_le_mul_of_nonneg_right h2_dt hu)
 
+/-- `barrierModel` satisfies `SATInDTIMESpace barrierModel 2 0`, showing `TimeSpaceSystem` axioms cannot refute `c = 2`. -/
 theorem indirect_diag_barrier_model :
     SATInDTIMESpace barrierModel 2 0 := by
   intro _ _ _ hx; exact hx

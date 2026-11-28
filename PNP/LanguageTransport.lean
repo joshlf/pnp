@@ -1,10 +1,24 @@
 import PNP.ConsistencySwitch
 import Foundation.FirstOrder.Arithmetic.HFS.Seq
 
-/-! Ordinary-language certification depends on the target only through its
-membership specification. Its evaluator/clock remains unchanged under language
-equality. These are actual PA formula transformations; no machine induction is
-needed. The evaluator and uniform family contracts remain explicit parameters. -/
+/-!
+# Language-Extensionality Transport for Consistency Switches
+
+Establishes inside Peano Arithmetic (`Peano`) that ordinary-language decider
+certificates depend on a language only through its extensional membership
+predicate, automatically discharging the `baselineTransport` and
+`familyTransport` hypotheses of `PNP.ConsistencySwitch.switch_theorem`.
+
+## Scope and modeling boundaries
+- Both the evaluator relation `R : ArithmeticSemisentence 3` and the indexed
+  language family `G : ArithmeticSemisentence 2` remain explicit parameters.
+- All transport lemmas are pure first-order PA formula transformations proved
+  via completeness; no induction over machine traces is needed here.
+- `switched G` is an unbounded logical switch; `boundedSwitched G` restricts
+  the least-proof trigger `p` by the coded sequence length `lhDef n x`, and
+  agrees extensionally with `switched G` once `prefixCondition G` is proved in
+  `Peano`.
+-/
 set_option maxHeartbeats 1200000
 set_option linter.unusedSimpArgs false
 
@@ -21,26 +35,36 @@ open scoped FFL.FirstOrder.Arithmetic FFL.FirstOrder.Bounding
   rw [hv]
   simp
 
-/-- R(w,x,b) means successful Boolean output b of candidate w on x under
-its supplied clock. Both answers require success; timeout is not rejection. -/
+/-- Arithmetic certificate that candidate `w` decides language `A` under
+evaluator relation `R(w, x, b)` (meaning successful Boolean output `b` within
+its supplied clock). Both `1` and `0` require explicit success; timeout is not
+rejection. -/
 def certificate (R : ArithmeticSemisentence 3) (A : ArithmeticSemisentence 1) :
     ArithmeticSemisentence 1 :=
   “w. ∀ x, (!A x → !R w x 1) ∧ (¬!A x → !R w x 0)”
 
+/-- Parameterized family certificate stating that candidate `w` decides the
+`p`-th member language `G(p, ·)` under evaluator relation `R`. -/
 def familyCertificate (R : ArithmeticSemisentence 3) (G : ArithmeticSemisentence 2) :
     ArithmeticSemisentence 2 :=
   “p w. ∀ x, (!G p x → !R w x 1) ∧ (¬!G p x → !R w x 0)”
 
+/-- Sentence asserting extensional equality of two arithmetic languages `A` and
+`B`. -/
 def sameLanguage (A B : ArithmeticSemisentence 1) : ArithmeticSentence :=
   “∀ x, (!A x ↔ !B x)”
 
+/-- Unary formula asserting that language `A` coincides extensionally with the
+`p`-th member of family `G`. -/
 def sameFamilyMember (A : ArithmeticSemisentence 1) (G : ArithmeticSemisentence 2) :
     ArithmeticSemisentence 1 := “p. ∀ x, (!A x ↔ !G p x)”
 
+/-- The empty arithmetic language (`⊥`). -/
 def emptyLanguage : ArithmeticSemisentence 1 := ⊥
 
-/-- Extensional equivalence proved inside PA transports ordinary certificates
-without any analysis of the evaluator's computations. -/
+/-- Extensional equality of `A` and `B` inside `Peano` implies equivalence of
+their decider certificates `certificate R A` and `certificate R B` without
+analyzing `R`. -/
 theorem certificate_transport (R : ArithmeticSemisentence 3)
     (A B : ArithmeticSemisentence 1) :
     Peano ⊢ sameLanguage A B 🡒 “∀ w, (!(certificate R A) w ↔ !(certificate R B) w)” := by
@@ -50,6 +74,8 @@ theorem certificate_transport (R : ArithmeticSemisentence 3)
   intro he w
   simp only [he]
 
+/-- Extensional equality between `A` and member `G(p, ·)` inside `Peano`
+transports certificates between `certificate R A` and `familyCertificate R G p`. -/
 theorem family_certificate_transport (R : ArithmeticSemisentence 3)
     (A : ArithmeticSemisentence 1) (G : ArithmeticSemisentence 2) :
     Peano ⊢ “∀ p, !(sameFamilyMember A G) p →
@@ -60,21 +86,25 @@ theorem family_certificate_transport (R : ArithmeticSemisentence 3)
   intro p he w
   simp only [he]
 
-/-- The logical switch. This unbounded formula is used to isolate transport;
-no primitive-recursive presentation is claimed for it. -/
+/-- Unbounded logical switched language: coincides with `G(p, ·)` when `p` is
+the least `Peano` inconsistency proof and is empty otherwise. Isolates
+extensional transport without claiming a primitive-recursive presentation. -/
 noncomputable def switched (G : ArithmeticSemisentence 2) : ArithmeticSemisentence 1 :=
   “x. ∃ p, !leastProof.sigma p ∧ !G p x”
 
-/-- An explicitly length-bounded switch over Foundation-coded input sequences.
-The actual machine's word encoding must later be connected to this length. -/
+/-- Length-bounded switched language over Foundation-coded sequences (`lhDef n x`),
+restricting the least-proof trigger search to `p ≤ n`. -/
 noncomputable def boundedSwitched (G : ArithmeticSemisentence 2) : ArithmeticSemisentence 1 :=
   “x. ∃ n, !lhDef n x ∧ ∃ p ≤ n, !leastProof.sigma p ∧ !G p x”
 
-/-- The only extra family condition needed for the bounded presentation is
-that accepted words are long enough to contain the least-proof trigger. -/
+/-- Sufficient family condition for `boundedSwitched G` to agree with
+`switched G`: every accepted input `x` of `G(p, ·)` has coded sequence length
+at least `p`. -/
 def prefixCondition (G : ArithmeticSemisentence 2) : ArithmeticSentence :=
   “∀ p, ∀ x, !G p x → ∃ n, !lhDef n x ∧ p ≤ n”
 
+/-- Assuming `∼someProof` (consistency of `Peano`), `switched G` equals
+`emptyLanguage`. -/
 theorem switched_empty (G : ArithmeticSemisentence 2) :
     Peano ⊢ ∼someProof 🡒 sameLanguage (switched G) emptyLanguage := by
   apply complete.{0} Peano _
@@ -83,6 +113,8 @@ theorem switched_empty (G : ArithmeticSemisentence 2) :
   intro h x p hp _
   exact False.elim (h p hp)
 
+/-- Whenever `p` satisfies `leastProof.sigma p`, uniqueness of the least proof
+makes `switched G` extensionally equal to member `G(p, ·)`. -/
 theorem switched_family (G : ArithmeticSemisentence 2) :
     Peano ⊢ “∀ p, !leastProof.sigma p → !(sameFamilyMember (switched G) G) p” := by
   apply complete.{0} Peano _
@@ -97,6 +129,8 @@ theorem switched_family (G : ArithmeticSemisentence 2) :
   · intro hg
     exact ⟨p, ⟨hp, hmin⟩, hg⟩
 
+/-- Under `Peano ⊢ prefixCondition G`, `boundedSwitched G` and `switched G` are
+provably the same language in `Peano`. -/
 theorem bounded_switch_eq (G : ArithmeticSemisentence 2)
     (hprefix : Peano ⊢ prefixCondition G) :
     Peano ⊢ sameLanguage (boundedSwitched G) (switched G) := by
@@ -112,8 +146,8 @@ theorem bounded_switch_eq (G : ArithmeticSemisentence 2)
   · rintro ⟨p, hleast, hg⟩
     exact ⟨p, hp p x hg, hleast, hg⟩
 
-/-- Both generic switch transport premises are now supplied by actual logic.
-The solver/evaluator/family hypotheses are not filled by an abstract interface. -/
+/-- Discharges `ConsistencySwitch.baselineTransport` for `switched G` directly
+in `Peano`. -/
 theorem baseline_certificate_transport (R : ArithmeticSemisentence 3)
     (G : ArithmeticSemisentence 2) :
     Peano ⊢ PNP.ConsistencySwitch.baselineTransport
@@ -127,6 +161,8 @@ theorem baseline_certificate_transport (R : ArithmeticSemisentence 3)
     Semiformula.eval_substs, Matrix.constant_eq_singleton] at he ht ⊢
   exact fun h => ht (he h)
 
+/-- Discharges `ConsistencySwitch.familyTransport` for `switched G` directly in
+`Peano`. -/
 theorem family_switch_transport (R : ArithmeticSemisentence 3)
     (G : ArithmeticSemisentence 2) :
     Peano ⊢ PNP.ConsistencySwitch.familyTransport
@@ -140,9 +176,10 @@ theorem family_switch_transport (R : ArithmeticSemisentence 3)
   intro p hp w
   exact ht p (he p hp) w
 
-/-- The ordinary-language switch is reduced to three computational PA
-contracts: baseline solvability, uniform family solvability, uniform defeat.
-It no longer takes certificate transport as a caller-supplied premise. -/
+/-- Ordinary-language consistency switch: reduces the unprovable-witness
+existence/non-instantiation pair for `switched G` to three computational PA
+contracts (`hbase`, `hfamily`, `hdefeat`), discharging both transport premises
+internally. -/
 theorem ordinary_switch [Entailment.Consistent Peano]
     (R : ArithmeticSemisentence 3) (G : ArithmeticSemisentence 2)
     (hbase : Peano ⊢ ∃¹ certificate R emptyLanguage)
@@ -153,8 +190,8 @@ theorem ordinary_switch [Entailment.Consistent Peano]
   PNP.ConsistencySwitch.switch_theorem _ _ _ hbase hfamily hdefeat
     (baseline_certificate_transport R G) (family_switch_transport R G)
 
-/-- The length-bounded presentation has the same certificate once the
-internal accepted-word length condition has been proved. -/
+/-- Once `prefixCondition G` is proved in `Peano`, `boundedSwitched G` and
+`switched G` share the exact same certified deciders inside `Peano`. -/
 theorem bounded_certificate_equivalence (R : ArithmeticSemisentence 3)
     (G : ArithmeticSemisentence 2) (hprefix : Peano ⊢ prefixCondition G) :
     Peano ⊢ “∀ w, (!(certificate R (boundedSwitched G)) w ↔
@@ -162,6 +199,8 @@ theorem bounded_certificate_equivalence (R : ArithmeticSemisentence 3)
   Entailment.mdp (certificate_transport R (boundedSwitched G) (switched G))
     (bounded_switch_eq G hprefix)
 
+/-- Discharges `ConsistencySwitch.baselineTransport` for `boundedSwitched G`
+under `Peano ⊢ prefixCondition G`. -/
 theorem bounded_baseline_transport (R : ArithmeticSemisentence 3)
     (G : ArithmeticSemisentence 2) (hprefix : Peano ⊢ prefixCondition G) :
     Peano ⊢ PNP.ConsistencySwitch.baselineTransport
@@ -176,6 +215,8 @@ theorem bounded_baseline_transport (R : ArithmeticSemisentence 3)
     Semiformula.eval_substs, Matrix.constant_eq_singleton] at hb he ⊢
   exact fun hn w => (he w).trans (hb hn w)
 
+/-- Discharges `ConsistencySwitch.familyTransport` for `boundedSwitched G`
+under `Peano ⊢ prefixCondition G`. -/
 theorem bounded_family_transport (R : ArithmeticSemisentence 3)
     (G : ArithmeticSemisentence 2) (hprefix : Peano ⊢ prefixCondition G) :
     Peano ⊢ PNP.ConsistencySwitch.familyTransport
@@ -191,8 +232,9 @@ theorem bounded_family_transport (R : ArithmeticSemisentence 3)
   intro p hp w
   exact (he w).trans (hf p hp w)
 
-/-- The bounded ordinary-language switch consumes the three computational
-contracts and an internal prefix theorem. It assumes neither transport premise. -/
+/-- Length-bounded ordinary-language consistency switch: consumes the three
+computational PA contracts (`hbase`, `hfamily`, `hdefeat`) together with
+`hprefix`, discharging both transport premises internally. -/
 theorem bounded_ordinary_switch [Entailment.Consistent Peano]
     (R : ArithmeticSemisentence 3) (G : ArithmeticSemisentence 2)
     (hbase : Peano ⊢ ∃¹ certificate R emptyLanguage)

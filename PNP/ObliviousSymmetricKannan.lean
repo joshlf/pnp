@@ -1,13 +1,24 @@
 import PNP.SymmetricAlternationKannan
 
 /-!
-# Oblivious Symmetric Alternation (`O_2^p`), Karp–Lipton Dichotomy, 1-Bit Advice & `P/poly` Ceiling (`F9`)
+# Oblivious Symmetric Alternation (`O_2^p`), Karp–Lipton Dichotomy, 1-Bit Advice & `P/poly` Ceiling
 
-Phase-2 Possibility Tree Node `F9` (Chokepoint 2A, Chakaravarthy–Roy `2006`):
-- **Section 1:** Formalizes `InPolyO2P` & `InBM_O2P` (`O_2^p`), proving `O_2^p ⊆ S_2^p ∩ Σ₂^p ∩ Π₂^p ∩ P/poly` (`Classical.choice`-free circuit hardwiring + physical `BinaryMachine` `tableauDAG` bridge).
-- **Section 2 (`F9a = TRUE`):** Unconditional Karp–Lipton collapse (`InPPoly satWord → InPolyO2P (kannanHardLang c k)` & `NP ⊆ O_2^p`), `kannanHardLang ∈ P/poly`, and the sharp `o2p_vs_np_dichotomy`.
-- **Section 3 (`F9b = TRUE`):** Choice-free finite-window `O_2^p` vs. `SAT` dichotomy (`constructive_o2p_finite_window_dichotomy`), `InPolyNP_Advice1` / `InPolyO2P_Advice1`, `singleKannanLang ∈ O_2^p / 1` under `SAT ∈ P/poly`, and 1-bit advice interpolation/elimination.
-- **Section 4 (`F9c = BARRIER` & `F9 → F10` Frontier):** Formalizes the `P/poly` ceiling (`O_2^p, O_2^p/1 ⊆ P/poly`), `NP / 1` all-`true` spoofing (`tableDuelRel_uncontested_spoofed_by_allTrue`), and `AMSelfCheckSpec → InPolyMA_Advice1` (`F10` bridge).
+Formalizes Chakaravarthy–Roy's oblivious symmetric alternation class `O_2^p` and its interaction
+with Karp–Lipton collapse, fixed-polynomial circuit lower bounds, 1-bit advice, and the `P/poly`
+ceiling:
+- **Section 1:** Defines `InPolyO2P` and the physical 1-tape `BinaryMachine` class `InBM_O2P`,
+  proving `O_2^p ⊆ S_2^p ∩ Σ₂^p ∩ Π₂^p ∩ P/poly` via `Classical.choice`-free circuit hardwiring
+  and the `tableauDAG` circuit translation.
+- **Section 2:** Proves the Karp–Lipton collapse into `O_2^p` (`InPPoly satWord → InPolyO2P
+  (kannanHardLang c k)` and `NP ⊆ O_2^p`), the upper bound `kannanHardLang c k ∈ P/poly`, and the
+  `o2p_vs_np_dichotomy` separating either `NP` from `P/poly` or `O_2^p` from `SIZE(c(n+1)^k)`.
+- **Section 3:** Proves a choice-free finite-window `O_2^p` vs. `SAT` dichotomy
+  (`constructive_o2p_finite_window_dichotomy`), defines 1-bit advice classes `InPolyNP_Advice1`
+  and `InPolyO2P_Advice1`, places `singleKannanLang ∈ O_2^p / 1` under `SAT ∈ P/poly`, and
+  establishes 1-bit advice fiber lifting and threshold elimination.
+- **Section 4:** Establishes the `P/poly` ceiling (`O_2^p, O_2^p/1 ⊆ P/poly`), demonstrates why
+  dropping the skeptic lets an all-`true` prover spoof `tableDuelRel` in `NP / 1`, and packages
+  the randomized verification interface `AMSelfCheckSpec → InPolyMA_Advice1` (`MA / 1`).
 -/
 
 namespace PNP.ObliviousSymmetricKannan
@@ -18,6 +29,7 @@ open PNP.ConstructiveKarpLipton
 open PNP.KannanTheorem
 open PNP.SymmetricAlternationKannan
 
+/-- Binary input word type, aliasing `PNP.OracleCircuit.Word`. -/
 abbrev Word := PNP.OracleCircuit.Word
 
 private theorem poly_bound_lift {u n₀ n₁ c₀ k₀ C K : Nat}
@@ -174,6 +186,7 @@ private theorem encode_map_length_le {n' : Nat} (f : OracleCircuit.Gate → Orac
   simp only [OracleCircuit.encode, List.length_append, OracleCircuit.unary_length, List.length_map]
   exact Nat.add_le_add (Nat.add_le_add_right (Nat.add_le_add_right (Nat.succ_le_succ hn) _) _) hgs
 
+/-- Hardwiring tail inputs preserves circuit well-formedness. -/
 theorem hardwireTail_wellFormed {n : Nat} {tail : Word} {C : OracleCircuit.Circuit}
     (hwf : C.WellFormed) : (hardwireTail n tail C).WellFormed :=
   map_gates_wellFormed (hardwireTailGate n tail) hwf fun g m hv => by
@@ -185,6 +198,7 @@ theorem hardwireTail_wellFormed {n : Nat} {tail : Word} {C : OracleCircuit.Circu
         · cases OracleCircuit.lookup tail (u - n) <;> rfl
     | falsum | verum | neg _ | conj _ _ | oracle _ => exact hv
 
+/-- Hardwiring tail inputs (`n ≤ C.varCount`) does not increase the encoded bit-length of `C`. -/
 theorem encode_hardwireTail_length_le {n : Nat} (tail : Word) {C : OracleCircuit.Circuit}
     (hn : n ≤ C.varCount) :
     (OracleCircuit.encode (hardwireTail n tail C)).length ≤ (OracleCircuit.encode C).length :=
@@ -210,6 +224,7 @@ private theorem evalGates_map_eq (f : OracleCircuit.Gate → OracleCircuit.Gate)
   | g :: tl, acc => by
       simp only [List.map_cons, OracleCircuit.evalGates, hf, evalGates_map_eq f x₁ x₂ hf tl]
 
+/-- Pure evaluation of `hardwireTail n tail C` on a length-`n` prefix `x` equals evaluating `C` on `x ++ tail`. -/
 theorem evalPure_hardwireTail {n : Nat} (tail : Word) (C : OracleCircuit.Circuit)
     {x : Word} (hx : x.length = n) :
     evalPure (hardwireTail n tail C) x = evalPure C (x ++ tail) := by
@@ -238,9 +253,11 @@ def hardwireHeadGate (b : Bool) : OracleCircuit.Gate → OracleCircuit.Gate
   | .input (i + 1) => .input i
   | g => g
 
+/-- Hardwire input bit `0` of `C` to Boolean `b`, shifting remaining inputs down by one. -/
 def hardwireHead (b : Bool) (C : OracleCircuit.Circuit) : OracleCircuit.Circuit :=
   ⟨C.varCount - 1, C.gates.map (hardwireHeadGate b), C.output⟩
 
+/-- Hardwiring the leading input bit preserves circuit well-formedness. -/
 theorem hardwireHead_wellFormed {b : Bool} {C : OracleCircuit.Circuit}
     (hwf : C.WellFormed) : (hardwireHead b C).WellFormed :=
   map_gates_wellFormed (hardwireHeadGate b) hwf fun g m hv => by
@@ -253,6 +270,7 @@ theorem hardwireHead_wellFormed {b : Bool} {C : OracleCircuit.Circuit}
             exact decide_eq_true (Nat.lt_sub_of_add_lt hv)
     | falsum | verum | neg _ | conj _ _ | oracle _ => exact hv
 
+/-- Hardwiring the leading input bit does not increase the encoded bit-length of `C`. -/
 theorem encode_hardwireHead_length_le (b : Bool) (C : OracleCircuit.Circuit) :
     (OracleCircuit.encode (hardwireHead b C)).length ≤ (OracleCircuit.encode C).length :=
   encode_map_length_le (hardwireHeadGate b) C (Nat.sub_le C.varCount 1) fun g => by
@@ -271,6 +289,7 @@ theorem encode_hardwireHead_length_le (b : Bool) (C : OracleCircuit.Circuit) :
             exact Nat.add_le_add_left (Nat.le_succ _) 3
     | falsum | verum | neg _ | conj _ _ | oracle _ => exact Nat.le_refl _
 
+/-- Pure evaluation of `hardwireHead b C` on `y` equals evaluating `C` on `b :: y`. -/
 theorem evalPure_hardwireHead (b : Bool) (C : OracleCircuit.Circuit) (y : Word) :
     evalPure (hardwireHead b C) y = evalPure C (b :: y) := by
   have hgate : ∀ (g : OracleCircuit.Gate) (acc : Word),
@@ -337,6 +356,7 @@ theorem inBM_O2P_implies_inBM_S2P {L : Word → Bool} (h : InBM_O2P L) :
   exact ⟨fun hLx => ⟨u, hu, (hspec x rfl).1 hLx⟩,
     fun hLx => ⟨v, hv, (hspec x rfl).2 hLx⟩⟩
 
+/-- Physical `BinaryMachine` inclusion `O_2^p ⊆ Σ₂^p ∩ Π₂^p`. -/
 theorem inBM_O2P_implies_inBM_Sigma2P_and_Pi2P {L : Word → Bool} (h : InBM_O2P L) :
     InBM_Sigma2P L ∧ InBM_Pi2P L :=
   inBM_S2P_implies_inBM_Sigma2P_and_Pi2P (inBM_O2P_implies_inBM_S2P h)
@@ -558,11 +578,12 @@ theorem inBM_O2P_implies_inPPoly {L : Word → Bool} (h : InBM_O2P L) :
   obtain ⟨u, v, hu, hv, hspec⟩ := hp n
   exact ⟨u, v, hu, hv, fun x hx => by simp only [List.append_nil]; exact hspec x hx⟩
 
+/-- Combined physical `BinaryMachine` inclusion `O_2^p ⊆ S_2^p ∩ P/poly`. -/
 theorem inBM_O2P_implies_inBM_S2P_and_inPPoly {L : Word → Bool} (h : InBM_O2P L) :
     InBM_S2P L ∧ InPPoly L :=
   ⟨inBM_O2P_implies_inBM_S2P h, inBM_O2P_implies_inPPoly h⟩
 
-/-! ## Section 2 (`F9a = TRUE`): Unconditional `O_2^p` Collapse Under Karp–Lipton -/
+/-! ## Section 2: Unconditional `O_2^p` Collapse Under Karp–Lipton -/
 
 private theorem wordAssignment_ofFn' {m : Nat} (a : FiniteSearch.Assignment m) :
     ConstructiveKarpLipton.wordAssignment (List.ofFn a) = a := by
@@ -749,10 +770,10 @@ private theorem pow_le_kannan_exp' (n k r add1 : Nat) :
   rw [Nat.mul_right_comm 6 k (r + 1)]
   exact Nat.le_mul_of_pos_left k (Nat.mul_pos (Nat.succ_pos 5) (Nat.succ_pos r))
 
-/-- **Node `F9a = TRUE` (`kannanHardLang_inPolyO2P_of_inPPoly_satWord`, `[propext, Quot.sound]`):**
-Because `F8`'s `tableDuelRel` winning move `encodePair (firstHardTable m S) pkt₀` depends ONLY on
-`n = x.length` (and NOT on `x`), `InPPoly SATCertificate.satWord` collapses `kannanHardLang c k`
-all the way down to **oblivious symmetric alternation `InPolyO2P`** (`Classical.choice`-free). -/
+/-- **Karp–Lipton Collapse for `kannanHardLang` (`[propext, Quot.sound]`):**
+Because the winning `tableDuelRel` move `encodePair (firstHardTable m S) pkt₀` depends only on
+`n = x.length` (and not on `x`), `InPPoly SATCertificate.satWord` collapses `kannanHardLang c k`
+all the way down to oblivious symmetric alternation `InPolyO2P` (`Classical.choice`-free). -/
 theorem kannanHardLang_inPolyO2P_of_inPPoly_satWord (c k : Nat)
     (h_sat : InPPoly SATCertificate.satWord) :
     InPolyO2P (kannanHardLang c k) := by
@@ -791,9 +812,9 @@ theorem kannanHardLang_inPolyO2P_of_inPPoly_satWord (c k : Nat)
   dsimp only; rw [hlang, hx]
   exact ⟨fun ht v' _ => hspec.1 ht v', fun hf u' _ => hspec.2 hf u'⟩
 
-/-- **Node `F9a = TRUE` Karp–Lipton Collapse (`o2p_collapse_under_karp_lipton`, `[propext, Quot.sound]`):**
+/-- **Karp–Lipton Collapse to `O_2^p` (`[propext, Quot.sound]`):**
 Under `InPPoly SATCertificate.satWord`, both `satWord` and every `kannanHardLang c k` fall into
-oblivious `InPolyO2P`. -/
+oblivious symmetric alternation `InPolyO2P`. -/
 theorem o2p_collapse_under_karp_lipton (h_sat : InPPoly SATCertificate.satWord) :
     InPolyO2P SATCertificate.satWord ∧ ∀ c k : Nat, InPolyO2P (kannanHardLang c k) :=
   ⟨satWord_inPolyO2P_of_inPPoly h_sat, fun c k => kannanHardLang_inPolyO2P_of_inPPoly_satWord c k h_sat⟩
@@ -820,6 +841,7 @@ theorem o2p_kannan_double_neg_dichotomy (c k : Nat) :
 def liftVarCount (n : Nat) (C : OracleCircuit.Circuit) : OracleCircuit.Circuit :=
   ⟨n, C.gates, C.output⟩
 
+/-- Lifting a circuit's declared `varCount` to `n ≥ C.varCount` preserves well-formedness. -/
 theorem liftVarCount_wellFormed {n : Nat} {C : OracleCircuit.Circuit}
     (hwf : C.WellFormed) (hle : C.varCount ≤ n) : (liftVarCount n C).WellFormed := by
   refine ⟨hwf.1, fun ⟨i, hi⟩ => ?_⟩
@@ -835,11 +857,13 @@ theorem liftVarCount_wellFormed {n : Nat} {C : OracleCircuit.Circuit}
       rw [hg] at hv
       exact hv
 
+/-- Lifting `varCount` to `n` increases the encoded bit-length of `C` by at most `n`. -/
 theorem encode_liftVarCount_length_le (n : Nat) (C : OracleCircuit.Circuit) :
     (OracleCircuit.encode (liftVarCount n C)).length ≤ (OracleCircuit.encode C).length + n := by
   simp only [OracleCircuit.encode, liftVarCount, List.length_append, OracleCircuit.unary_length]
   omega
 
+/-- Evaluating `liftVarCount n C` on `x` depends only on the prefix `x.take m` where `m = C.varCount`. -/
 theorem evalPure_liftVarCount {n m : Nat} {C : OracleCircuit.Circuit}
     (hwf : C.WellFormed) (hvc : C.varCount = m) (x : Word) :
     evalPure (liftVarCount n C) x = evalPure C (x.take m) := by
@@ -952,9 +976,9 @@ theorem o2p_kannan_conditional_on_p_eq_np (c k : Nat) (hP : SATCertificate.InP S
         ¬HasCircuitOfBitSize (kannanHardLang c k) n (c * (n + 1) ^ k) :=
   o2p_kannan_ae_if_satWord_poly c k (inP_implies_inPPoly hP)
 
-/-! ## Section 3 (`F9b = TRUE`): Constructive Finite-Window `O_2^p` Dichotomy & 1-Bit Advice -/
+/-! ## Section 3: Constructive Finite-Window `O_2^p` Dichotomy & 1-Bit Advice -/
 
-/-- Upgrading `F8`'s `fixedTableDuelLang` slice theorem to `InPolyO2P` (`Classical.choice`-free):
+/-- Upgrading the `fixedTableDuelLang` slice theorem to `InPolyO2P` (`Classical.choice`-free):
 because `(firstHardTable m S, pkt₀)` is independent of `x`, `fixedTableDuelLang S ∈ InPolyO2P`. -/
 theorem fixedTableDuelLang_inPolyO2P_of_slices (S : Nat) (pkt₀ : Word)
     (hCs : ∀ l < synthMaxLen (prefixVarCount S) S,
@@ -1101,11 +1125,13 @@ def InBM_O2P_Advice1 (L : Word → Bool) : Prop :=
             ∀ u' : Word, u'.length = c₁ * (n + 1) ^ k₁ →
               BinaryMachine.evaluate p (x ++ [a n] ++ u' ++ v) (ct * (n + 1) ^ kt) = some false)
 
+/-- Every advice-free `InPolyNP` language lies in `InPolyNP_Advice1` via constant `false` advice. -/
 theorem inPolyNP_implies_inPolyNP_Advice1 {L : Word → Bool} (h : InPolyNP L) :
     InPolyNP_Advice1 L := by
   rcases h with ⟨V, c, k, hV⟩
   exact ⟨fun _ => V, fun _ => false, c, k, hV⟩
 
+/-- Every advice-free `InPolyO2P` language lies in `InPolyO2P_Advice1` via constant `false` advice. -/
 theorem inPolyO2P_implies_inPolyO2P_Advice1 {L : Word → Bool} (h : InPolyO2P L) :
     InPolyO2P_Advice1 L := by
   rcases h with ⟨R, c₁, k₁, c₂, k₂, hR⟩
@@ -1207,7 +1233,7 @@ private theorem encodePair_budget_le {C_sat K_sat C_duel K_duel N : Nat} (hN : 1
     exact Nat.add_le_add hu h1D
 
 /-- **`singleKannanLang c k ∈ O_2^p / 1` under `SAT ∈ P/poly` (`[propext, Quot.sound]`):**
-Tightens `F8`'s `singleKannanLang_inPolyS2P_Advice1` from `S_2^p / 1` down to oblivious `O_2^p / 1`
+Tightens `singleKannanLang_inPolyS2P_Advice1` from `S_2^p / 1` down to oblivious `O_2^p / 1`
 whenever `satWord ∈ P/poly`. -/
 theorem singleKannanLang_inPolyO2P_Advice1_of_inPPoly_satWord (c k : Nat)
     (h_sat : InPPoly SATCertificate.satWord) :
@@ -1461,8 +1487,9 @@ theorem singleKannanAdviceBit_true_of_small_circuits (c k c_s m_y : Nat)
     ⟨pkt₀, hpkt_len, (checkPacketCertifiedBool_eq_true_iff M pkt₀).mpr hcert_pairs⟩
   exact Bool.and_eq_true_iff.mpr ⟨decide_eq_true hm_le, hhas⟩
 
-/-! ## Section 4 (`F9c = BARRIER` & `F9 → F10` Frontier): `P/poly` Ceiling, `NP/1` Spoofing, and `MA/1` -/
+/-! ## Section 4: `P/poly` Ceiling, `NP/1` Spoofing, and the `MA/1` Interface -/
 
+/-- Physical `BinaryMachine` inclusion `O_2^p / 1 ⊆ S_2^p / 1`. -/
 theorem inBM_O2P_Advice1_implies_inBM_S2P_Advice1 {L : Word → Bool} (h : InBM_O2P_Advice1 L) :
     InBM_S2P_Advice1 L := by
   rcases h with ⟨p, a, c₁, k₁, c₂, k₂, ct, kt, hp⟩
@@ -1471,6 +1498,7 @@ theorem inBM_O2P_Advice1_implies_inBM_S2P_Advice1 {L : Word → Bool} (h : InBM_
   exact ⟨fun hLx => ⟨u, hu, (hspec x rfl).1 hLx⟩,
     fun hLx => ⟨v, hv, (hspec x rfl).2 hLx⟩⟩
 
+/-- Every physical `InBM_O2P_Advice1` language satisfies the abstract specification `InPolyO2P_Advice1`. -/
 theorem inBM_O2P_Advice1_implies_inPolyO2P_Advice1 {L : Word → Bool} (h : InBM_O2P_Advice1 L) :
     InPolyO2P_Advice1 L := by
   rcases h with ⟨p, a, c₁, k₁, c₂, k₂, ct, kt, hp⟩
@@ -1488,9 +1516,9 @@ theorem inBM_O2P_Advice1_implies_inPPoly {L : Word → Bool} (h : InBM_O2P_Advic
   exact inBM_oblivious_to_inPPoly p 1 c₁ k₁ c₂ k₂ ct kt (fun n => [a n])
     (fun _ => Nat.le_refl 1) hp
 
-/-- **Node `F9c = BARRIER` (`oblivious_witness_implies_ppoly_ceiling`):**
-Both `InBM_O2P` (`O_2^p`) and `InBM_O2P_Advice1` (`O_2^p / 1`) are contained inside `InPPoly`:
-no oblivious symmetric alternation language can ever witness `⊄ P/poly`. -/
+/-- **`P/poly` Ceiling for Oblivious Symmetric Alternation:**
+Both `InBM_O2P` (`O_2^p`) and `InBM_O2P_Advice1` (`O_2^p / 1`) are contained inside `InPPoly`,
+so no oblivious symmetric alternation language can witness separation from `P/poly`. -/
 theorem oblivious_witness_implies_ppoly_ceiling :
     (∀ L : Word → Bool, InBM_O2P L → InPPoly L) ∧
     (∀ L : Word → Bool, InBM_O2P_Advice1 L → InPPoly L) ∧
@@ -1522,7 +1550,7 @@ theorem singleKannanLang_inPPoly_implies_satWord_inPPoly {c k : Nat}
   rw [evalPure_hardwireHead false C y, hC_ev (false :: y) (by simp only [List.length_cons, hy])]
   rfl
 
-/-- **`F9c` Exact Wall on `singleKannanLang`:** While `F8` places `singleKannanLang c k` inside
+/-- **Exact `P/poly` Obstruction on `singleKannanLang`:** While `singleKannanLang c k` lies in
 `InPolyS2P_Advice1` unconditionally, pushing it into `InBM_O2P_Advice1` (or `InBM_O2P`) would
 immediately collapse `SATCertificate.satWord` into `InPPoly`. -/
 theorem singleKannan_o2p_advice1_hits_ppoly_wall (c k : Nat) :
@@ -1531,14 +1559,16 @@ theorem singleKannan_o2p_advice1_hits_ppoly_wall (c k : Nat) :
   ⟨fun h => singleKannanLang_inPPoly_implies_satWord_inPPoly (inBM_O2P_Advice1_implies_inPPoly h),
    fun h => singleKannanLang_inPPoly_implies_satWord_inPPoly (inBM_O2P_implies_inPPoly h)⟩
 
-/-! ### Why `S_2^p / 1` Stops Before `NP / 1` & The `F9 → F10` Arthur–Merlin Interface -/
+/-! ### Why `S_2^p / 1` Stops Before `NP / 1` & The Arthur–Merlin `MA / 1` Interface -/
 
 /-- All-`true` truth table of length `2 ^ m`. -/
 def allTrueTable (m : Nat) : Word := List.replicate (2 ^ m) true
 
+/-- Length of `allTrueTable m` is `2 ^ m`. -/
 @[simp] theorem allTrueTable_length (m : Nat) : (allTrueTable m).length = 2 ^ m :=
   List.length_replicate
 
+/-- Evaluating `allTrueTable m` on any length-`m` word returns `true`. -/
 theorem evalTable_allTrueTable (m : Nat) {z : Word} (hz : z.length = m) :
     evalTable m (allTrueTable m) z = true := by
   have hmem : z ∈ wordsOfLen m := (mem_wordsOfLen_iff m z).mpr hz
@@ -1579,6 +1609,7 @@ private theorem wordLexLt_replicate_true :
   | k + 1, true :: tl, hlen =>
       wordLexLt_replicate_true k tl (Nat.succ.inj hlen)
 
+/-- When `S + 1 ≤ 2 ^ m` and `m + 7 ≤ S`, `firstHardTable m S` is strictly lexicographically smaller than `allTrueTable m`. -/
 theorem firstHardTable_lt_allTrueTable {m S : Nat} (hS : S + 1 ≤ 2 ^ m) (hm7 : m + 7 ≤ S) :
     wordLexLt (firstHardTable m S) (allTrueTable m) = true := by
   obtain ⟨hlen, hnot, _⟩ := firstHardTable_spec hS
@@ -1623,9 +1654,9 @@ theorem tableDuelRel_uncontested_spoofed_by_allTrue (S : Nat) (x pkt_P pkt₀ : 
     rfl
   · exact (tableDuelRel_spec_of_complete S x pkt₀ hComp).2 hf (encodePair (allTrueTable m) pkt_P)
 
-/-- Polynomial-witness Merlin–Arthur with 1 bit of advice (`MA / 1`, `Node F10` target):
-on `L x = true`, `∃ u` accepted by `≥ 2/3` of coins `r ∈ {0,1}^{mr}`; on `L x = false`,
-`∀ u` accepted by `≤ 1/3` of coins `r` (expressed strictly over `Nat`, `Classical.choice`-free). -/
+/-- Polynomial-witness Merlin–Arthur with 1 bit of advice (`MA / 1`):
+on `L x = true`, `∃ u` accepted by at least `2/3` of coins `r ∈ {0,1}^{mr}`; on `L x = false`,
+every `u` is accepted by at most `1/3` of coins `r` (expressed strictly over `Nat`, choice-free). -/
 def InPolyMA_Advice1 (L : Word → Bool) : Prop :=
   ∃ (V : Bool → Word → Word → Word → Bool) (a : Nat → Bool) (c₁ k₁ c₂ k₂ : Nat),
     ∀ x : Word,
@@ -1656,10 +1687,10 @@ theorem inPolyNP_Advice1_implies_inPolyMA_Advice1 {L : Word → Bool} (h : InPol
           exact Bool.noConfusion hLx
     simp only [hf, Bool.false_eq_true, ↓reduceIte, List.length_nil, Nat.mul_zero, Nat.pow_zero]; exact Nat.zero_le _
 
-/-- **Arthur–Merlin Instance-Checkable Bridge (`AMSelfCheckSpec`, `F9 → F10` Handoff):**
-Isolates the exact randomized verification property needed in `Node F10` (`IP = PSPACE` + Santhanam `2007`)
-to replace `S_2^p`'s deterministic `∀ v` check (`checkPacketCertifiedBool` / `tableDuelRel`) with `MA / 1`:
-any language `L₁` whose slice verifier `Check b y u r` accepts `≥ 2/3` on true inputs with `u` and `≤ 1/3`
+/-- **Arthur–Merlin Instance-Checkable Bridge (`AMSelfCheckSpec`):**
+Isolates the randomized slice-verification property needed to replace `S_2^p`'s deterministic
+`∀ v` check (`checkPacketCertifiedBool` / `tableDuelRel`) with `MA / 1`: any language `L₁` whose
+slice verifier `Check b y u r` accepts at least `2/3` on true inputs with `u` and at most `1/3`
 on false inputs for all `u` merges with any `InPolyNP` language `L₀` into `InPolyMA_Advice1`. -/
 def AMSelfCheckSpec (L₁ : Word → Bool) (Check : Bool → Word → Word → Word → Bool)
     (a : Nat → Bool) (c₁ k₁ c₂ k₂ : Nat) : Prop :=
@@ -1673,7 +1704,7 @@ def AMSelfCheckSpec (L₁ : Word → Bool) (Check : Bool → Word → Word → W
         3 * ((wordsOfLen mr).filter fun r => Check (a (y.length + 1)) y u r).length ≤ 2 ^ mr)
 
 /-- Tagged merge of an `NP` language `L₀` (e.g. `satWord`) on `false :: y` and an `AM`-checkable
-language `L₁` (e.g. `PSPACE`-hard slice verifier in `F10`) on `true :: y`. -/
+language `L₁` (e.g. a `PSPACE`-hard slice verifier) on `true :: y`. -/
 def amKannanMerge (L₀ L₁ : Word → Bool) : Word → Bool
   | [] => false
   | false :: y => L₀ y
@@ -1695,7 +1726,7 @@ private theorem am_filter_false_le {mr m : Nat} {P : Word → Bool} (hP : ∀ r,
   rw [List.filter_eq_nil_iff.mpr fun r _ hr => Bool.noConfusion (hr.symm.trans (hP r))]
   exact Nat.zero_le _
 
-/-- **Choice-Free `F9 → F10` Lift (`amSelfCheck_lifts_to_MA_Advice1`, `[propext, Quot.sound]`):**
+/-- **Choice-Free `AMSelfCheckSpec` Lift to `MA / 1` (`[propext, Quot.sound]`):**
 Merging any `InPolyNP` language `L₀` with any `AMSelfCheckSpec`-certified `L₁` places
 `amKannanMerge L₀ L₁` directly into `InPolyMA_Advice1` (`MA / 1`). -/
 theorem amSelfCheck_lifts_to_MA_Advice1 {L₀ L₁ : Word → Bool}

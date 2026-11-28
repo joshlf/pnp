@@ -10,10 +10,13 @@ import PNP.ArithmeticTapeWords
 import PNP.ArithmeticRunLaws
 import PNP.ArithmeticPowerLaws
 
-/-! Uniform `Primrec` finite SAT candidate combiner (`I.7`), uniform `Peano`
-branch implications, and `FiniteCover` composition.
+/-!
+# Uniform Primitive-Recursive Finite SAT Candidate Combiner and `Peano` Branch Certificates
 
-Given any finite list `ws: List Nat` of candidate program-and-clock codes
+Constructs a uniform `Primrec` finite SAT candidate combiner, proves its unconditional `Peano`
+soundness and per-branch implications, and composes it with `FiniteCover` and `SATQuestions`:
+
+Given any finite list `ws : List Nat` of candidate program-and-clock codes
 `w_i = CodedClockedFamily.index e_i c_i k_i` (`= ⟪e_i, ⟪c_i, k_i⟫⟫`),
 `combineCandidates ws` constructs a single explicit program-and-clock code
 `wComb = CodedClockedFamily.index (combineCode ws) (combineCoeff ws) (combineExp ws)`
@@ -29,7 +32,7 @@ whose compiled `BinaryMachine.Program` (`combineProgram ws`):
 3. Halts returning `false` if no candidate produces a verified `0`-variable true
    formula.
 
-Soundness & Scope Note (`PNP/AGENTS.md` scope boundary):
+Soundness & Scope Note:
 - For every member `w ∈ ws`, `Peano ⊢ satCert/[↑w] 🡒 satCert/[↑(combineCandidates ws)]`
   is proved unconditionally (`pa_combineCandidates_branch`).
 - Composing with `FiniteCover.pa_finite_candidate_conclusion` (and object-level
@@ -40,7 +43,8 @@ Soundness & Scope Note (`PNP/AGENTS.md` scope boundary):
   `pa_cert_of_rectangle_cover`).
 - Obtaining a `Peano`-proved finite cover/disjunction from arbitrary
   `Peano ⊢ satExists` is **not** claimed here; that extraction step remains the
-  separate open `N03` / `OrdinaryQ1` research question (`ordinaryQ1_of_finite_cover_extraction`). -/
+  separate open `OrdinaryQ1` research question (`ordinaryQ1_of_finite_cover_extraction`).
+-/
 
 set_option maxHeartbeats 1600000
 set_option linter.unusedSimpArgs false
@@ -146,17 +150,23 @@ local elab "fast_pred" : tactic => do
 
 section Compiler
 
+/-- Build a `Fin 3 → Nat` exit map from three concrete target rows `(e0, e1, e2)`. -/
 def exits3 (e0 e1 e2 : Nat) : Fin 3 → Nat
   | ⟨0, _⟩ => e0
   | ⟨1, _⟩ => e1
   | ⟨_ + 2, _⟩ => e2
 
+/-- Projection `exits3 e0 e1 e2 0 = e0`. -/
 @[simp] theorem exits3_zero (e0 e1 e2 : Nat) : exits3 e0 e1 e2 0 = e0 := rfl
+/-- Projection `exits3 e0 e1 e2 1 = e1`. -/
 @[simp] theorem exits3_one (e0 e1 e2 : Nat) : exits3 e0 e1 e2 1 = e1 := rfl
+/-- Projection `exits3 e0 e1 e2 2 = e2`. -/
 @[simp] theorem exits3_two (e0 e1 e2 : Nat) : exits3 e0 e1 e2 2 = e2 := rfl
+/-- Projection `exits3 e0 e1 e2 ⟨n + 2, h⟩ = e2`. -/
 @[simp] theorem exits3_succ_succ (e0 e1 e2 n : Nat) (h : n + 2 < 3) :
     exits3 e0 e1 e2 ⟨n + 2, h⟩ = e2 := rfl
 
+/-- Three-way sequential block composition routing the three exits of `B : Block 3` to `C₀, C₁, C₂`. -/
 def seq3 {k : Nat} (B : Block 3) (C₀ C₁ C₂ : Block k) : Block k :=
   ⟨B.len + C₀.len + C₁.len + C₂.len, fun base exits =>
     let b0 := base + B.len
@@ -166,6 +176,7 @@ def seq3 {k : Nat} (B : Block 3) (C₀ C₁ C₂ : Block k) : Block k :=
       C₀.rows b0 exits ++ C₁.rows b1 exits ++ C₂.rows b2 exits,
     fun _ _ => by simp [B.rows_length, C₀.rows_length, C₁.rows_length, C₂.rows_length, Nat.add_assoc]⟩
 
+/-- Row length of `seq3 B C₀ C₁ C₂` equals the sum of the four component lengths. -/
 @[simp] theorem seq3_len {k : Nat} (B : Block 3) (C₀ C₁ C₂ : Block k) :
     (seq3 B C₀ C₁ C₂).len = B.len + C₀.len + C₁.len + C₂.len := rfl
 
@@ -174,12 +185,15 @@ def loop2 (body : Block 3) : Block 2 :=
   ⟨body.len, fun base exits => body.rows base (exits3 (exits 0) (exits 1) base),
     fun _ _ => body.rows_length _ _⟩
 
+/-- Row length of `loop2 body` equals `body.len`. -/
 @[simp] theorem loop2_len (body : Block 3) : (loop2 body).len = body.len := rfl
 
+/-- Sequential composition of `n` copies of a single-exit `Block 1`. -/
 def repSeq : Nat → Block 1 → Block 1
   | 0, _ => Block.nop
   | n + 1, B => B.seq (repSeq n B)
 
+/-- Row length of `repSeq n B` equals `n * B.len`. -/
 @[simp] theorem repSeq_len (n : Nat) (B : Block 1) : (repSeq n B).len = n * B.len := by
   induction n with
   | zero => simp [repSeq]
@@ -189,6 +203,7 @@ def repSeq : Nat → Block 1 → Block 1
 def gotoExit {k : Nat} (i : Fin k) : Block k :=
   Block.branch3 (i, 3) (i, 4) (i, 5)
 
+/-- Row length of `gotoExit i` is `1`. -/
 @[simp] theorem gotoExit_len {k : Nat} (i : Fin k) : (gotoExit i).len = 1 := rfl
 
 /-- Scan right across non-blank `{1, 2}+` cells to the next blank `0`. -/
@@ -375,9 +390,11 @@ or Exit `2` (`true`) with both left and right anchors completely clean! -/
 def abortRpnAtRev : Block 1 :=
   wipeRight.seq ((crossLeft 1).seq (wipeRight.seq ((crossLeft 1).seq wipeLeft)))
 
+/-- Cleanup block aborting RPN evaluation from the left anchor by wiping `[stk]`, `[U(n)]`, and `[rev2]`. -/
 def abortRpnAtLeft : Block 1 :=
   wipeLeft.seq ((crossRight 2).seq abortRpnAtRev)
 
+/-- Main RPN evaluation loop starting from the `0` between `[U(n)]` and `[rev2]`, returning Exit `0`/`1`/`2`. -/
 def rpnEvalFromRev : Block 3 :=
   (loop2 (seq3 popRightBit
     (gotoExit 1)
@@ -441,6 +458,7 @@ Because `[W]` is already known to be a valid formula of arity `≥ 1`:
 def emitRight (d : Nat) (b : Bool) : Block 1 :=
   (crossRight d).seq ((appendRightBit b).seq (crossLeft d))
 
+/-- Emit the bit encoding of `.var 0` substituted by `bit` (`[1, 1]` for `false`, `[1, 2, 1, 1]` for `true`). -/
 def emitVar0 (d : Nat) (bit : Bool) : Block 1 :=
   if bit then
     (emitRight d false).seq ((emitRight d true).seq
@@ -448,12 +466,14 @@ def emitVar0 (d : Nat) (bit : Bool) : Block 1 :=
   else
     (emitRight d false).seq (emitRight d false)
 
+/-- Stream a unary tail (`2* 1`) from the left anchor to the right anchor across `d` fields. -/
 def copyUnaryTail (d : Nat) : Block 1 :=
   Block.loop (seq3 popLeftBit
     (gotoExit 0)
     ((emitRight d false).retarget (fun _ => 0))
     ((emitRight d true).retarget (fun _ => 1)))
 
+/-- Streaming formula restriction block (`Block 1`) rewriting valid formula `[W]` (`arity ≥ 1`) to `f.restrict bit` across `d` fields. -/
 def restrictTransducer (d : Nat) (bit : Bool) : Block 1 :=
   -- Pop leading `2` of `unary (m + 1)`, copy `unary m`, then stream body tokens:
   (seq3 popLeftBit (gotoExit 0) (gotoExit 0) (gotoExit 0)).seq
@@ -495,6 +515,7 @@ def mulAccStep : Block 1 :=
       (restoreOnes.retarget (fun _ => 0))
       ((emitRight 4 true).retarget (fun _ => 1)))).retarget (fun _ => 1)))
 
+/-- Prepare the base unary counter `[U(lq + 1)]` and copy `[W_q]` to the left before exponentiation. -/
 def buildFuelPre : Block 1 :=
   (moveRightToLeft 2).seq ((crossLeft 1).seq (copyNextToLeft.seq
     ((Block.loop (seq3 popLeftBit
@@ -504,10 +525,12 @@ def buildFuelPre : Block 1 :=
     ((emitRight 3 true).seq ((emitRight 3 true).seq
       ((moveRightToLeft 3).seq (crossLeft 1)))))))
 
+/-- Move the computed unary fuel counter `[U(H)]` to the right anchor and clean scratch fields. -/
 def buildFuelPost : Block 1 :=
   (moveLeftToRight 4).seq ((emitRight 4 true).seq
     ((crossRight 1).seq (wipeLeft.seq (crossRight 1))))
 
+/-- Compute the unary fuel counter `H = c * (lq + 1)^k` on the tape for candidate clock `(c, k)`. -/
 def buildFuelUnary (c k : Nat) : Block 1 :=
   buildFuelPre.seq ((repSeq c (pushLeftBit true)).seq
     ((repSeq k mulAccStep).seq buildFuelPost))
@@ -525,6 +548,7 @@ def encodeRightToRSim (d : Nat) : Block 1 :=
         ((Block.atom 2).seq (scanRightZero.seq ((emitRight d true).seq ((emitRight d false).seq
           ((Block.atom 1).seq (scanLeftZero.seq ((Block.atom 5).seq ((Block.atom 1).retarget (fun _ => 1)))))))))))
 
+/-- Push unary state-symbol index `idx` (`false` followed by `idx` copies of `true`) onto the left anchor. -/
 def pushUnaryIdx (idx : Nat) : Block 1 :=
   (pushLeftBit false).seq (repSeq idx (pushLeftBit true))
 
@@ -539,33 +563,39 @@ def initSimFromTail (idx0 : Nat) : Block 1 :=
     ((pushLeftBit true).seq ((crossLeft 1).seq ((encodeRightToRSim 3).seq
       ((crossRight 1).seq (wipeLeft.seq (gotoExit 0))))))).seq (pushUnaryIdx idx0)
 
+/-- Initialize the simulated Turing tape from `[W_q]` at the left anchor (`q = 0`, head = `W_q[0]`). -/
 def initSimTape : Block 1 :=
   seq3 popLeftBit
     (gotoExit 0)
     (initSimFromTail 1)
     (initSimFromTail 2)
 
+/-- Decode `idx % 3` into `BinaryMachine.Symbol` (`0 ↦ none`, `1 ↦ some false`, `2 ↦ some true`). -/
 def symOfMod3 : Nat → Symbol
   | 0 => none
   | 1 => some false
   | _ => some true
 
+/-- Push the 2-bit encoding of simulated tape symbol `s` onto the left anchor stack. -/
 def pushLeftSym : Symbol → Block 1
   | none => (pushLeftBit false).seq (pushLeftBit false)
   | some false => (pushLeftBit true).seq (pushLeftBit false)
   | some true => (pushLeftBit false).seq (pushLeftBit true)
 
+/-- Push the 2-bit encoding of simulated tape symbol `s` onto the right anchor stack across 3 fields. -/
 def pushRightSym : Symbol → Block 1
   | none => (emitRight 3 false).seq (emitRight 3 false)
   | some false => (emitRight 3 false).seq (emitRight 3 true)
   | some true => (emitRight 3 true).seq (emitRight 3 false)
 
+/-- Pop a 2-bit encoded simulated tape symbol from the left anchor stack (`0` = blank, `1` = `false`, `2` = `true`). -/
 def popLeftSym : Block 3 :=
   seq3 popLeftBit
     (gotoExit 0)
     (seq3 popLeftBit (gotoExit 0) (gotoExit 0) (gotoExit 1))
     (seq3 popLeftBit (gotoExit 0) (gotoExit 2) (gotoExit 2))
 
+/-- Pop a 2-bit encoded simulated tape symbol from the right anchor stack across 3 fields. -/
 def popRightSym : Block 3 :=
   (crossRight 3).seq (seq3 popRightBit
     ((crossLeft 3).retarget (fun _ => 0))
@@ -622,6 +652,7 @@ def simHandleIdx (p : BinaryMachine.Program) (idx : Nat) : Block 3 :=
       else
         cleanSimExit 0
 
+/-- Unary-countdown dispatch table routing decoded `(q, h)` index `idx` to `simHandleIdx p idx`. -/
 def simDispatchList (p : BinaryMachine.Program) : List Nat → Block 3
   | [] => cleanSimExit 0
   | idx :: rest => seq3 popLeftBit (cleanSimExit 0) (simHandleIdx p idx) (simDispatchList p rest)
@@ -645,12 +676,15 @@ and check the resulting `0`-variable formula:
 def tryCandArityZero : Block 3 :=
   (pushLeftBit false).seq (seq3 evalZeroAssign (gotoExit 1) (gotoExit 1) (gotoExit 0))
 
+/-- Copy current formula `[W_cur]` and compute its `false`-restriction query `[W_q]` at the right anchor. -/
 def tryCandPrepQuery : Block 1 :=
   (pushLeftBit true).seq ((crossLeft 1).seq (copyNextToLeft.seq (restrictTransducer 2 false)))
 
+/-- Apply `restrictTransducer 1 bit` to `[W_cur]`, move the restricted formula back to the left, and loop. -/
 def tryCandStep (bit : Bool) : Block 3 :=
   (crossRight 1).seq ((restrictTransducer 1 bit).seq ((moveRightToLeft 1).retarget (fun _ => 2)))
 
+/-- Single-candidate `Block 2` running self-reduction with candidate `w` (`Exit 0` = verified SAT, `Exit 1` = failed). -/
 def tryCandidateBlock (w : Nat) : Block 2 :=
   copyNextToLeft.seq
     (loop2 (seq3 popLeftBit
@@ -660,6 +694,7 @@ def tryCandidateBlock (w : Nat) : Block 2 :=
         (tryCandStep true)
         (tryCandStep false)))))
 
+/-- Sequential `Block 0` trying each candidate in `ws` until one verifies SAT (`haltBool true`), else halting `false`. -/
 def tryCandidatesList : List Nat → Block 0
   | [] => Block.haltBool false
   | w :: ws => (tryCandidateBlock w).seq2 (Block.haltBool true) (tryCandidatesList ws)
@@ -675,18 +710,23 @@ def combineBlock (ws : List Nat) : Block 0 :=
       (Block.haltBool false)
       (tryCandidatesList ws))
 
+/-- Compiled `BinaryMachine.Program` for `combineBlock ws`. -/
 def combineProgram (ws : List Nat) : BinaryMachine.Program :=
   (combineBlock ws).toProgram
 
+/-- Numerical program Gödel code of `combineProgram ws`. -/
 def combineCode (ws : List Nat) : Nat :=
   encodeProgramNat (combineProgram ws)
 
+/-- Polynomial clock exponent `2 * k + 3` allocated to candidate `w = (e, c, k)`. -/
 def candExp (w : Nat) : Nat :=
   2 * w.unpair.2.unpair.2 + 3
 
+/-- Combined clock exponent `max_{w ∈ ws} candExp w` (at least `3`). -/
 def combineExp (ws : List Nat) : Nat :=
   ws.foldr (fun w acc => max (candExp w) acc) 3
 
+/-- Polynomial clock coefficient allocated to candidate `w = (e, c, k)`. -/
 def candCoeff (w : Nat) : Nat :=
   let e := w.unpair.1
   let c := w.unpair.2.unpair.1
@@ -694,23 +734,27 @@ def candCoeff (w : Nat) : Nat :=
   let P := (BinaryMachine.decodeProgram e).length
   65536 * (k + P + 1) * (P + c + 2) ^ 3
 
+/-- Combined clock coefficient `65536 + ∑_{w ∈ ws} candCoeff w`. -/
 def combineCoeff (ws : List Nat) : Nat :=
   65536 + (ws.map candCoeff).sum
 
-/-- Total computable (`Primrec`) finite SAT candidate combiner (`I.7`),
-packed identically to `SATCertificate.satCert` (`CodedClockedFamily.index e c k = ⟪e, ⟪c, k⟫⟫`). -/
+/-- Total computable (`Primrec`) finite SAT candidate combiner, packed identically to
+`SATCertificate.satCert` (`CodedClockedFamily.index e c k = ⟪e, ⟪c, k⟫⟫`). -/
 def combineCandidates (ws : List Nat) : Nat :=
   PNP.CodedClockedFamily.index (combineCode ws) (combineCoeff ws) (combineExp ws)
 
 /-! ### Primitive Recursiveness (`Primrec`) of `combineProgram` and `combineCandidates` -/
 
+/-- Flat 3-tuple `(e0, (e1, e2))` representing up to 3 block exits for `Primrec` proofs. -/
 abbrev ExTuple := Nat × (Nat × Nat)
 
+/-- Decode an `ExTuple` back into a `Fin k → Nat` exit function. -/
 def tupleToExits : (k : Nat) → ExTuple → (Fin k → Nat)
   | _, (e0, _), ⟨0, _⟩ => e0
   | _, (_, (e1, _)), ⟨1, _⟩ => e1
   | _, (_, (_, e2)), ⟨_ + 2, _⟩ => e2
 
+/-- Encode a `Fin k → Nat` exit function into an `ExTuple`. -/
 def exitsToTuple {k : Nat} (ex : Fin k → Nat) : ExTuple :=
   (if h0 : 0 < k then ex ⟨0, h0⟩ else 0,
    (if h1 : 1 < k then ex ⟨1, h1⟩ else 0,
@@ -733,6 +777,7 @@ private theorem getExit_primrec {k : Nat} (i : Fin k) :
   · exact Primrec.snd.comp Primrec.snd
   · exact Primrec.snd.comp Primrec.snd
 
+/-- Predicate asserting a parametric `Block k` family has primitive-recursive `len` and `rows`. -/
 def PrimBlock {α : Type*} [Primcodable α] {k : Nat} (B : α → Block k) : Prop :=
   Primrec (fun a => (B a).len) ∧
   Primrec (fun p : α × (Nat × ExTuple) => (B p.1).rows p.2.1 (tupleToExits k p.2.2))
@@ -1641,6 +1686,7 @@ private theorem pb_combineBlock : PrimBlock combineBlock :=
 
 attribute [local irreducible] combineBlock
 
+/-- Primitive-recursiveness of `combineProgram : List Nat → BinaryMachine.Program`. -/
 theorem combineProgram_primrec : Primrec combineProgram := by
   refine (pb_combineBlock.2.comp (Primrec.id.pair (Primrec.const (0, (0, (0, 0)))))).of_eq fun ws => ?_
   have hex : tupleToExits 0 (0, (0, 0)) = Fin.elim0 := by funext i; exact i.elim0
@@ -1648,15 +1694,18 @@ theorem combineProgram_primrec : Primrec combineProgram := by
 
 end IrreduciblePrimBlock
 
+/-- Primitive-recursiveness of `combineCode : List Nat → Nat`. -/
 theorem combineCode_primrec : Primrec combineCode :=
   (Primrec.encode.comp combineProgram_primrec).of_eq fun _ => (encodeProgramNat_eq _).symm
 
+/-- Primitive-recursiveness of `candExp`. -/
 theorem candExp_primrec : Primrec candExp :=
   Primrec.nat_add.comp
     (Primrec.nat_mul.comp (Primrec.const 2)
       (Primrec.snd.comp (Primrec.unpair.comp (Primrec.snd.comp Primrec.unpair))))
     (Primrec.const 3)
 
+/-- Primitive-recursiveness of `combineExp`. -/
 theorem combineExp_primrec : Primrec combineExp := by
   have hmax : Primrec₂ (fun a b : Nat => max a b) :=
     (Primrec.ite (Primrec.nat_le.comp Primrec.fst Primrec.snd) Primrec.snd Primrec.fst).of_eq
@@ -1665,6 +1714,7 @@ theorem combineExp_primrec : Primrec combineExp := by
     (hmax.comp (candExp_primrec.comp (Primrec.fst.comp Primrec.snd))
       (Primrec.snd.comp Primrec.snd)).to₂
 
+/-- Primitive-recursiveness of `candCoeff`. -/
 theorem candCoeff_primrec : Primrec candCoeff := by
   have fe : Primrec (fun w : Nat => w.unpair.1) := Primrec.fst.comp Primrec.unpair
   have fc : Primrec (fun w : Nat => w.unpair.2.unpair.1) :=
@@ -1682,6 +1732,7 @@ theorem candCoeff_primrec : Primrec candCoeff := by
     (Primrec.nat_mul.comp sq s2).of_eq fun _ => (Nat.pow_succ _ 2).symm
   exact Primrec.nat_mul.comp (Primrec.nat_mul.comp (Primrec.const 65536) s1) cb
 
+/-- Primitive-recursiveness of `combineCoeff`. -/
 theorem combineCoeff_primrec : Primrec combineCoeff := by
   have hsum : Primrec (fun ws : List Nat => (ws.map candCoeff).sum) := by
     refine (Primrec.list_foldr Primrec.id (Primrec.const 0)
@@ -1690,6 +1741,7 @@ theorem combineCoeff_primrec : Primrec combineCoeff := by
     induction ws with | nil => rfl | cons w ws ih => simp only [id_eq] at ih ⊢; simp [ih]
   exact Primrec.nat_add.comp (Primrec.const 65536) hsum
 
+/-- Primitive-recursiveness of the top-level finite SAT candidate combiner `combineCandidates`. -/
 theorem combineCandidates_primrec : Primrec combineCandidates :=
   (Primrec.encode.comp (combineCode_primrec.pair
     (Primrec.encode.comp (combineCoeff_primrec.pair combineExp_primrec)))).of_eq fun _ => rfl
@@ -1705,50 +1757,61 @@ variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
 /-! ### Cons-Vector Concatenation, Reversal, and HFS Word Conversion (`ofTapeVec`) -/
 
+/-- `VecRec.Blueprint 1` appending cons-coded tape vectors `u` and `v`. -/
 def vecAppBlueprint : VecRec.Blueprint 1 where
   nil := .mkSigma “y z. y = z”
   adjoin := .mkSigma “y x xs ih z. !adjoinDef y x ih”
 
+/-- `VecRec.Construction` witnessing `vecAppBlueprint` in `V`. -/
 noncomputable def vecAppConstruction : VecRec.Construction V vecAppBlueprint where
   nil param := param 0
   adjoin _ x _ ih := x ∷ ih
   nil_defined := .mk fun _ => by simp [vecAppBlueprint]
   adjoin_defined := .mk fun _ => by simp [vecAppBlueprint, Fin.isValue]
 
+/-- Internal cons-vector concatenation `vecApp u v` in `V`. -/
 noncomputable def vecApp (u v : V) : V := vecAppConstruction.result ![v] u
+/-- `𝚺ᴬ₁` defining formula for `vecApp`. -/
 def vecAppDef : 𝚺ᴬ₁.Semisentence 3 := vecAppBlueprint.resultDef
 instance vecApp_defined : 𝚺ᴬ₁-Function₂ (vecApp : V → V → V) via vecAppDef :=
   vecAppConstruction.result_defined
 instance vecApp_definable : 𝚺ᴬ₁-Function₂ (vecApp : V → V → V) := vecApp_defined.to_definable
 
+/-- Left identity `vecApp 0 v = v`. -/
 @[simp] theorem vecApp_nil (v : V) : vecApp 0 v = v := by simp [vecApp, vecAppConstruction]
+/-- Cons unfolding `vecApp (x ∷ u) v = x ∷ vecApp u v`. -/
 @[simp] theorem vecApp_adjoin (x u v : V) : vecApp (x ∷ u) v = x ∷ vecApp u v := by
   simp [vecApp, vecAppConstruction]
 
+/-- Right identity `vecApp u 0 = u`. -/
 @[simp] theorem vecApp_nil_right (u : V) : vecApp u 0 = u := by
   induction u using adjoin_ISigma1.sigma1_succ_induction
   · definability
   case nil => simp
   case adjoin x u ih => simp [ih]
 
+/-- Associativity of `vecApp`. -/
 theorem vecApp_assoc (u v w : V) : vecApp (vecApp u v) w = vecApp u (vecApp v w) := by
   induction u using adjoin_ISigma1.sigma1_succ_induction
   · definability
   case nil => simp
   case adjoin x u ih => simp [ih]
 
+/-- Length additivity `len (vecApp u v) = len u + len v`. -/
 @[simp] theorem len_vecApp (u v : V) : len (vecApp u v) = len u + len v := by
   induction u using adjoin_ISigma1.sigma1_succ_induction
   · definability
   case nil => simp
   case adjoin x u ih => simp [ih, add_assoc, add_comm 1 (len v)]
 
+/-- Appending singleton `?[x]` equals `concat u x`. -/
 theorem vecApp_singleton (u x : V) : vecApp u ?[x] = concat u x := by
   induction u using adjoin_ISigma1.sigma1_succ_induction
   · definability
   case nil => simp
   case adjoin a u ih => simp [ih]
 
+/-- Indexing `vecApp u v` at `i < len u` returns `u.[i]`. -/
 theorem vecApp_nth_left (u v : V) {i : V} (hi : i < len u) : (vecApp u v).[i] = u.[i] := by
   induction u using adjoin_ISigma1.pi1_succ_induction generalizing i
   · definability
@@ -1758,6 +1821,7 @@ theorem vecApp_nth_left (u v : V) {i : V} (hi : i < len u) : (vecApp u v).[i] = 
     · simp
     · simpa using ih (by simpa using hi)
 
+/-- Indexing `vecApp u v` at `len u + i` returns `v.[i]`. -/
 theorem vecApp_nth_right (u v i : V) : (vecApp u v).[len u + i] = v.[i] := by
   induction u using adjoin_ISigma1.sigma1_succ_induction
   · definability
@@ -1766,6 +1830,7 @@ theorem vecApp_nth_right (u v i : V) : (vecApp u v).[len u + i] = v.[i] := by
     rw [vecApp_adjoin, len_adjoin, show len u + 1 + i = (len u + i) + 1 by ac_rfl,
       nth_adjoin_succ, ih]
 
+/-- Concatenation preserves `BinarySymbols` with summed lengths `m + n`. -/
 theorem binarySymbols_vecApp {u v m n : V} (hu : BinarySymbols u m) (hv : BinarySymbols v n) :
     BinarySymbols (vecApp u v) (m + n) := by
   refine ⟨by simp [hu.1, hv.1], fun i hi => ?_⟩
@@ -1774,45 +1839,57 @@ theorem binarySymbols_vecApp {u v m n : V} (hu : BinarySymbols u m) (hv : Binary
   · obtain ⟨j, rfl⟩ := le_iff_exists_add.mp (le_of_not_gt hiu)
     rw [← hu.1, vecApp_nth_right]; exact hv.2 j (by simpa [hu.1] using hi)
 
+/-- `VecRec.Blueprint 0` reversing a cons-coded tape vector. -/
 def vecRevBlueprint : VecRec.Blueprint 0 where
   nil := .mkSigma “y. y = 0”
   adjoin := .mkSigma “y x xs ih. !concatDef y ih x”
 
+/-- `VecRec.Construction` witnessing `vecRevBlueprint` in `V`. -/
 noncomputable def vecRevConstruction : VecRec.Construction V vecRevBlueprint where
   nil _ := 0
   adjoin _ x _ ih := concat ih x
   nil_defined := .mk fun _ => by simp [vecRevBlueprint]
   adjoin_defined := .mk fun _ => by simp [vecRevBlueprint]
 
+/-- Internal cons-vector reversal `vecRev u` in `V`. -/
 noncomputable def vecRev (u : V) : V := vecRevConstruction.result ![] u
+/-- `𝚺ᴬ₁` defining formula for `vecRev`. -/
 def vecRevDef : 𝚺ᴬ₁.Semisentence 2 := vecRevBlueprint.resultDef
 instance vecRev_defined : 𝚺ᴬ₁-Function₁ (vecRev : V → V) via vecRevDef :=
   vecRevConstruction.result_defined
 instance vecRev_definable : 𝚺ᴬ₁-Function₁ (vecRev : V → V) := vecRev_defined.to_definable
 
+/-- Reversal of empty vector `vecRev 0 = 0`. -/
 @[simp] theorem vecRev_nil : vecRev (0 : V) = 0 := by simp [vecRev, vecRevConstruction]
+/-- Cons unfolding `vecRev (x ∷ u) = concat (vecRev u) x`. -/
 @[simp] theorem vecRev_adjoin (x u : V) : vecRev (x ∷ u) = concat (vecRev u) x := by
   simp [vecRev, vecRevConstruction]
 
+/-- Reverse-append `revApp u v := vecApp (vecRev u) v`. -/
 noncomputable def revApp (u v : V) : V := vecApp (vecRev u) v
 instance revApp_definable : 𝚺ᴬ₁-Function₂ (revApp : V → V → V) := by unfold revApp; definability
 
+/-- Base case `revApp 0 v = v`. -/
 @[simp] theorem revApp_nil (v : V) : revApp 0 v = v := by simp [revApp]
+/-- Cons unfolding `revApp (x ∷ u) v = revApp u (x ∷ v)`. -/
 @[simp] theorem revApp_adjoin (x u v : V) : revApp (x ∷ u) v = revApp u (x ∷ v) := by
   simp [revApp, ← vecApp_singleton, vecApp_assoc]
 
+/-- Composition identity `revApp (vecApp u v) acc = revApp v (revApp u acc)`. -/
 theorem revApp_vecApp (u v acc : V) : revApp (vecApp u v) acc = revApp v (revApp u acc) := by
   induction u using adjoin_ISigma1.pi1_succ_induction generalizing acc
   · definability
   case nil => simp
   case adjoin x u ih => simp [ih]
 
+/-- `vecRev` preserves vector length. -/
 @[simp] theorem len_vecRev (u : V) : len (vecRev u) = len u := by
   induction u using adjoin_ISigma1.sigma1_succ_induction
   · definability
   case nil => simp
   case adjoin x u ih => simp [ih]
 
+/-- `vecRev` preserves `BinarySymbols` and length `m`. -/
 theorem binarySymbols_vecRev {u m : V} (hu : BinarySymbols u m) : BinarySymbols (vecRev u) m := by
   have hmem : ∀ i < m, (vecRev u).[i] ∈ᵥ vecRev u := fun i hi =>
     nth_mem_memVec (by simpa [hu.1] using hi)
@@ -1835,6 +1912,7 @@ theorem binarySymbols_vecRev {u m : V} (hu : BinarySymbols u m) : BinarySymbols 
   obtain ⟨j, hj, heq⟩ := hsub u _ (hmem i hi)
   rw [heq]; exact hu.2 j (hu.1 ▸ hj)
 
+/-- Involution identity `vecRev (vecRev u) = u`. -/
 @[simp] theorem vecRev_vecRev (u : V) : vecRev (vecRev u) = u := by
   have h : ∀ v acc : V, revApp (vecRev v) acc = vecApp v acc := by
     intro v; induction v using adjoin_ISigma1.pi1_succ_induction
@@ -1850,28 +1928,34 @@ def ofTapeBlueprint : PR.Blueprint 1 where
   zero := .mkSigma “z w. z = 0”
   succ := .mkSigma “u z i w. ∃ s b, !nthDef s w i ∧ !subDef b s 1 ∧ !seqConsDef u z b”
 
+/-- `PR.Construction` converting cons-coded `{1, 2}*` tape vector `w` into an HFS `Word` via `ofTapeBlueprint`. -/
 noncomputable def ofTapeConstruction : PR.Construction V ofTapeBlueprint where
   zero _ := 0
   succ v i z := z ⁀' ((v 0).[i] - 1)
   zero_defined := .mk fun _ => by simp [ofTapeBlueprint]
   succ_defined := .mk fun _ => by simp [ofTapeBlueprint]
 
+/-- Prefix conversion of the first `k` symbols of tape vector `w` into an HFS sequence. -/
 noncomputable def ofTapeIter (w k : V) : V := ofTapeConstruction.result ![w] k
+/-- `𝚺ᴬ₁` defining formula of `ofTapeIter` (argument order `k, w`). -/
 def ofTapeIterDef : 𝚺ᴬ₁.Semisentence 3 := ofTapeBlueprint.resultDef
 instance ofTapeIter_defined : 𝚺ᴬ₁-Function₂[V] (fun k w => ofTapeIter w k) via ofTapeIterDef :=
   .mk fun _ => by simp [ofTapeIterDef, ofTapeConstruction.result_defined_iff]; rfl
+/-- Reordered `𝚺ᴬ₁` defining formula of `ofTapeIter` (argument order `w, k`). -/
 def ofTapeIterOrderedDef : 𝚺ᴬ₁.Semisentence 3 := ofTapeIterDef.rew (Rew.subst ![#0, #2, #1])
 instance ofTapeIter_ordered_defined : 𝚺ᴬ₁-Function₂[V] ofTapeIter via ofTapeIterOrderedDef :=
   .mk fun _ => by simp [ofTapeIterOrderedDef]
 instance ofTapeIter_definable : 𝚺ᴬ₁-Function₂[V] ofTapeIter :=
   ofTapeIter_ordered_defined.to_definable
 
+/-- Reordered `𝚺ᴬ₁` defining formula of `tokIter` (argument order `v₀, t`). -/
 def tokIterOrderedDef : 𝚺ᴬ₁.Semisentence 3 := tokIterDef.rew (Rew.subst ![#0, #2, #1])
 instance tokIter_ordered_defined : 𝚺ᴬ₁-Function₂[V] tokIter via tokIterOrderedDef :=
   .mk fun _ => by simp [tokIterOrderedDef]
 instance tokIter_ordered_definable : 𝚺ᴬ₁-Function₂[V] tokIter :=
   tokIter_ordered_defined.to_definable
 
+/-- Reordered `𝚺ᴬ₁` defining formula of `rpnIter` (argument order `rev₀, a, t`). -/
 def rpnIterOrderedDef : 𝚺ᴬ₁.Semisentence 4 := rpnIterDef.rew (Rew.subst ![#0, #3, #1, #2])
 instance rpnIter_ordered_defined : 𝚺ᴬ₁-Function₃[V] rpnIter via rpnIterOrderedDef :=
   .mk fun _ => by simp [rpnIterOrderedDef]
@@ -1883,28 +1967,35 @@ instance leftTape_definable : 𝚺ᴬ₀-Function₁[V] leftTape := left_defined
 instance head_definable : 𝚺ᴬ₀-Function₁[V] head := head_defined.to_definable
 instance rightTape_definable : 𝚺ᴬ₀-Function₁[V] rightTape := right_defined.to_definable
 
+/-- Base case `ofTapeIter w 0 = 0`. -/
 @[simp] theorem ofTapeIter_zero (w : V) : ofTapeIter w 0 = 0 := by simp [ofTapeIter, ofTapeConstruction]
+/-- Successor step appending `w.[k] - 1` to `ofTapeIter w k`. -/
 @[simp] theorem ofTapeIter_succ (w k : V) :
     ofTapeIter w (k + 1) = ofTapeIter w k ⁀' (w.[k] - 1) := by simp [ofTapeIter, ofTapeConstruction]
 
+/-- Convert full cons-coded `{1, 2}*` tape vector `w` into a normalized HFS `Word`. -/
 noncomputable def ofTapeVec (w : V) : V := ofTapeIter w (len w)
+/-- `𝚺ᴬ₁` defining formula for `ofTapeVec`. -/
 def ofTapeVecDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma “x w. ∃ l, !lenDef l w ∧ !ofTapeIterDef x l w”
 instance ofTapeVec_defined : 𝚺ᴬ₁-Function₁[V] ofTapeVec via ofTapeVecDef :=
   .mk fun v => by rw [Matrix.fun_eq_vec_two v]; simp [ofTapeVecDef, ofTapeVec]
 instance ofTapeVec_definable : 𝚺ᴬ₁-Function₁[V] ofTapeVec := ofTapeVec_defined.to_definable
 
+/-- `ofTapeIter w k` is always a valid HFS sequence. -/
 theorem ofTapeIter_seq (w k : V) : Seq (ofTapeIter w k) := by
   induction k using ISigma1.sigma1_succ_induction
   · definability
   case zero => simpa using (sequence_zero (V := V))
   case succ k ih => simpa using ih.seqCons (w.[k] - 1)
 
+/-- Length of `ofTapeIter w k` equals `k`. -/
 @[simp] theorem ofTapeIter_lh (w k : V) : lh (ofTapeIter w k) = k := by
   induction k using ISigma1.sigma1_succ_induction
   · definability
   case zero => simp
   case succ k ih => simp [ofTapeIter_seq w k, ih]
 
+/-- Element `i < k` of `ofTapeIter w k` equals `w.[i] - 1`. -/
 theorem ofTapeIter_znth (w : V) : ∀ k i : V, i < k → znth (ofTapeIter w k) i = w.[i] - 1 := by
   intro k; induction k using ISigma1.pi1_succ_induction
   · definability
@@ -1918,6 +2009,7 @@ theorem ofTapeIter_znth (w : V) : ∀ k i : V, i < k → znth (ofTapeIter w k) i
       rw [ofTapeIter_succ, znth_append_old hs hlt']; exact ih i hlt
     · rw [ofTapeIter_succ]; simpa [hl] using znth_append_last hs (w.[i] - 1)
 
+/-- For `BinarySymbols w m`, `ofTapeVec w` is a valid HFS `Word`. -/
 theorem ofTapeVec_word {w m : V} (hw : BinarySymbols w m) : Word (ofTapeVec w) := by
   have hrec : ∀ k ≤ m, Word (ofTapeIter w k) := by
     intro k; induction k using ISigma1.pi1_succ_induction
@@ -1934,12 +2026,15 @@ theorem ofTapeVec_word {w m : V} (hw : BinarySymbols w m) : Word (ofTapeVec w) :
       exact (ih (le_of_lt hlt)).append hb
   simpa [ofTapeVec, hw.1] using hrec m (le_refl m)
 
+/-- Sequence length `lh (ofTapeVec w)` equals `len w`. -/
 @[simp] theorem ofTapeVec_lh (w : V) : lh (ofTapeVec w) = len w := ofTapeIter_lh w (len w)
 
+/-- Normalized word length of `ofTapeVec w` equals `m` under `BinarySymbols w m`. -/
 theorem length_ofTapeVec {w m : V} (hw : BinarySymbols w m) :
     WordNormalization.length (ofTapeVec w) = m := by
   rw [length_of_word (ofTapeVec_word hw), ofTapeVec_lh, hw.1]
 
+/-- Round-trip identity `input (ofTapeVec w) = w` under `BinarySymbols w m`. -/
 theorem input_ofTapeVec {w m : V} (hw : BinarySymbols w m) : input (ofTapeVec w) = w := by
   have hwd := ofTapeVec_word hw
   have hlen := length_ofTapeVec hw
@@ -2062,6 +2157,7 @@ private theorem rpnIter_struct_indep (rev₀ a t : V) :
             · simpa using hrbit
             · simpa using hbits i (by simpa using hi)
 
+/-- Syntax-validity independence: `evalFormulaHFS x a ≠ 0` iff `evalFormulaHFS x 0 ≠ 0` (independent of assignment `a`). -/
 theorem evalFormulaHFS_ne_zero_iff (x a : V) :
     evalFormulaHFS x a ≠ 0 ↔ evalFormulaHFS x 0 ≠ 0 := by
   classical
@@ -2101,6 +2197,7 @@ theorem evalFormulaHFS_ne_zero_iff (x a : V) :
   dsimp only [evalFormulaHFS]
   rw [hite_ne, hite_ne, hok', hstk1]
 
+/-- If `evalFormulaHFS x 0 = 0` (malformed formula), then `¬satWordDef.Evalb ![x]`. -/
 theorem not_satWordDef_of_evalZero_zero {x : V} (h0 : evalFormulaHFS x 0 = 0) :
     ¬satWordDef.Evalb ![x] := by
   rw [satWordDef_eval]
@@ -2194,6 +2291,7 @@ private theorem rpnIter_tokens_lt_three {rev₀ : V} (h : ∀ i < len rev₀, re
       · by_cases hs : π₂ (π₂ z) = 0 ∨ sndIdx (π₂ (π₂ z)) = 0 <;> simp [rpnBranch, hs]
         exact htail
 
+/-- For `0`-variable formulas (`arityHFS x = 0`), `evalFormulaHFS x a` equals `evalFormulaHFS x 0` for every `a`. -/
 theorem evalFormulaHFS_arity_zero {x : V} (ha0 : arityHFS x = 0) (a : V) :
     evalFormulaHFS x a = evalFormulaHFS x 0 := by
   have htok := tokIter_tokens_lt (input x) (WordNormalization.length x)
@@ -2208,6 +2306,7 @@ theorem evalFormulaHFS_arity_zero {x : V} (ha0 : arityHFS x = 0) (a : V) :
   dsimp only [evalFormulaHFS]
   rw [hrpn]
 
+/-- For `0`-variable formulas (`arityHFS x = 0`), `satWordDef` holds iff `evalFormulaHFS x 0 = 2`. -/
 theorem satWordDef_of_arity_zero {x : V} (ha0 : arityHFS x = 0) :
     satWordDef.Evalb ![x] ↔ evalFormulaHFS x 0 = 2 := by
   rw [satWordDef_eval, ha0, exp_zero]
@@ -2219,20 +2318,25 @@ theorem satWordDef_of_arity_zero {x : V} (ha0 : arityHFS x = 0) :
 
 /-! ### Arbitrary-Start Tokenizer (`tokFrom`) and Valid-Formula Header Laws -/
 
+/-- `PR.Blueprint 2` iterating `tokStepDef` from arbitrary initial `(v₀, st₀)`. -/
 def tokFromBlueprint : PR.Blueprint 2 where
   zero := .mkSigma “z v₀ st₀. !pairDef z v₀ st₀”
   succ := .mkSigma “u z i v₀ st₀. !tokStepDef u z”
 
+/-- `PR.Construction` witnessing `tokFromBlueprint` in `V`. -/
 noncomputable def tokFromConstruction : PR.Construction V tokFromBlueprint where
   zero := fun v => ⟪v 0, v 1⟫
   succ := fun _ _ z => tokStepV z
   zero_defined := .mk fun _ => by simp [tokFromBlueprint]
   succ_defined := .mk fun _ => by simp [tokFromBlueprint]
 
+/-- Arbitrary-start tokenizer iteration `tokFrom v₀ st₀ t` in `V`. -/
 noncomputable def tokFrom (v₀ st₀ t : V) : V := tokFromConstruction.result ![v₀, st₀] t
+/-- `𝚺ᴬ₁` defining formula of `tokFrom` (argument order `t, v₀, st₀`). -/
 def tokFromDef : 𝚺ᴬ₁.Semisentence 4 := tokFromBlueprint.resultDef
 instance tokFrom_defined : 𝚺ᴬ₁-Function₃[V] (fun t v₀ st₀ => tokFrom v₀ st₀ t) via tokFromDef :=
   .mk fun _ => by simp [tokFromDef, tokFromConstruction.result_defined_iff]; rfl
+/-- Reordered `𝚺ᴬ₁` defining formula of `tokFrom` (argument order `v₀, st₀, t`). -/
 def tokFromOrderedDef : 𝚺ᴬ₁.Semisentence 4 := tokFromDef.rew (Rew.subst ![#0, #3, #1, #2])
 instance tokFrom_ordered_defined : 𝚺ᴬ₁-Function₃[V] tokFrom via tokFromOrderedDef :=
   .mk fun _ => by simp [tokFromOrderedDef]
@@ -2291,17 +2395,21 @@ private theorem hp_bs (ha : S1Fun a) (hb : S1Fun b) : HPred Γ (fun v => BinaryS
 end FastH
 
 
+/-- Zero-step identity `tokFrom v₀ st₀ 0 = ⟪v₀, st₀⟫`. -/
 @[simp] theorem tokFrom_zero (v₀ st₀ : V) : tokFrom v₀ st₀ 0 = ⟪v₀, st₀⟫ := by
   simp [tokFrom, tokFromConstruction]
+/-- Successor-step identity `tokFrom v₀ st₀ (t + 1) = tokStepV (tokFrom v₀ st₀ t)`. -/
 @[simp] theorem tokFrom_succ (v₀ st₀ t : V) : tokFrom v₀ st₀ (t + 1) = tokStepV (tokFrom v₀ st₀ t) := by
   simp [tokFrom, tokFromConstruction]
 
+/-- `tokIter v₀ t` agrees with `tokFrom v₀ (state 0 0 0 0) t`. -/
 theorem tokIter_eq_tokFrom (v₀ t : V) : tokIter v₀ t = tokFrom v₀ (state 0 0 0 0) t := by
   induction t using ISigma1.sigma1_succ_induction
   · change HPred 𝚺 _; fast_hp
   case zero => simp
   case succ t ih => simp [ih]
 
+/-- Front-step unfolding `tokFrom (a ∷ v) st₀ (t + 1) = tokFrom v (tokNextState a st₀) t`. -/
 theorem tokFrom_succ_front (a v st₀ t : V) :
     tokFrom (a ∷ v) st₀ (t + 1) = tokFrom v (tokNextState a st₀) t := by
   induction t using ISigma1.sigma1_succ_induction
@@ -2309,12 +2417,14 @@ theorem tokFrom_succ_front (a v st₀ t : V) :
   case zero => rw [tokFrom_succ, tokFrom_zero, tokFrom_zero]; simp [tokStepV]
   case succ t ih => rw [tokFrom_succ, ih, ← tokFrom_succ]
 
+/-- After `len u` steps, `tokFrom u st₀ (len u)` has consumed the entire input tape (`π₁ = 0`). -/
 theorem tokFrom_fst_nil (u : V) : ∀ st₀ : V, π₁ (tokFrom u st₀ (len u)) = 0 := by
   induction u using adjoin_ISigma1.pi1_succ_induction
   · definability
   case nil => intro st₀; simp
   case adjoin a u ih => intro st₀; rw [len_adjoin, tokFrom_succ_front]; exact ih _
 
+/-- Composition of `tokFrom` across `vecApp u v`. -/
 theorem tokFrom_vecApp (u v : V) :
     ∀ st₀ t : V, tokFrom (vecApp u v) st₀ (len u + t) = tokFrom v (π₂ (tokFrom u st₀ (len u))) t := by
   induction u using adjoin_ISigma1.pi1_succ_induction
@@ -2326,6 +2436,7 @@ theorem tokFrom_vecApp (u v : V) :
       tokFrom_succ_front, tokFrom_succ_front]
     exact ih (tokNextState a st₀) t
 
+/-- Error state `state 6 0 0 0` is absorbing under `tokFrom`. -/
 theorem tokFrom_error (u t : V) : π₂ (tokFrom u (state 6 0 0 0) t) = state 6 0 0 0 := by
   induction t using ISigma1.sigma1_succ_induction
   · change HPred 𝚺 _; fast_hp
@@ -2397,6 +2508,7 @@ private theorem tokFrom_phase0_arity_ge (u k t : V) :
         · right; right; exact herr'
       · right; right; rw [herr]; simp [tokNextState]
 
+/-- Any valid formula (`evalFormulaHFS x 0 ≠ 0`) terminates `tokOut x` in accepting label `1`. -/
 theorem label_tokOut_of_eval_ne_zero {x : V} (h : evalFormulaHFS x 0 ≠ 0) :
     label (tokOut x) = 1 := by
   classical
@@ -2405,6 +2517,7 @@ theorem label_tokOut_of_eval_ne_zero {x : V} (h : evalFormulaHFS x 0 ≠ 0) :
   · exact hc.1
   · exact absurd rfl h
 
+/-- Any valid formula (`evalFormulaHFS x 0 ≠ 0`) has positive normalized word length (`≥ 1`). -/
 theorem valid_length_pos {x : V} (h : evalFormulaHFS x 0 ≠ 0) :
     1 ≤ WordNormalization.length x := by
   have hlbl := label_tokOut_of_eval_ne_zero h
@@ -2414,6 +2527,7 @@ theorem valid_length_pos {x : V} (h : evalFormulaHFS x 0 ≠ 0) :
   rw [tokOut, h0, tokIter_zero, pi₂_pair, state_label] at hlbl
   exact zero_ne_one hlbl
 
+/-- For a valid formula, `arityHFS x = 0` iff `fstIdx (input x) = 1` and `arityHFS x ≥ 1` iff `fstIdx (input x) = 2`. -/
 theorem valid_arity_iff_fstIdx {x : V} (h : evalFormulaHFS x 0 ≠ 0) :
     (arityHFS x = 0 ↔ fstIdx (input x) = 1) ∧
     (1 ≤ arityHFS x ↔ fstIdx (input x) = 2) := by
@@ -2463,20 +2577,25 @@ instance rpnStepV_defined : 𝚺ᴬ₁-Function₂[V] rpnStepV via rpnStepDef :=
   .mk fun v => by rw [Matrix.fun_eq_vec_three v]; exact rpnStepDef_eval _ _ _
 instance rpnStepV_definable : 𝚺ᴬ₁-Function₂[V] rpnStepV := rpnStepV_defined.to_definable
 
+/-- `PR.Blueprint 3` iterating `rpnStepDef` from arbitrary initial `(rev₀, a, r₀)`. -/
 def rpnFromBlueprint : PR.Blueprint 3 where
   zero := .mkSigma “z rev₀ a r₀. !pairDef z rev₀ r₀”
   succ := .mkSigma “u z i rev₀ a r₀. !rpnStepDef u a z”
 
+/-- `PR.Construction` witnessing `rpnFromBlueprint` in `V`. -/
 noncomputable def rpnFromConstruction : PR.Construction V rpnFromBlueprint where
   zero := fun v => ⟪v 0, v 2⟫
   succ := fun v _ z => rpnStepV (v 1) z
   zero_defined := .mk fun _ => by simp [rpnFromBlueprint]
   succ_defined := .mk fun _ => by simp [rpnFromBlueprint]
 
+/-- Arbitrary-start RPN evaluator iteration `rpnFrom rev₀ a r₀ t` in `V`. -/
 noncomputable def rpnFrom (rev₀ a r₀ t : V) : V := rpnFromConstruction.result ![rev₀, a, r₀] t
+/-- `𝚺ᴬ₁` defining formula of `rpnFrom` (argument order `t, rev₀, a, r₀`). -/
 def rpnFromDef : 𝚺ᴬ₁.Semisentence 5 := rpnFromBlueprint.resultDef
 instance rpnFrom_defined : 𝚺ᴬ₁-Function₄[V] (fun t rev₀ a r₀ => rpnFrom rev₀ a r₀ t) via rpnFromDef :=
   .mk fun _ => by simp [rpnFromDef, rpnFromConstruction.result_defined_iff]; rfl
+/-- Reordered `𝚺ᴬ₁` defining formula of `rpnFrom` (argument order `rev₀, a, r₀, t`). -/
 def rpnFromOrderedDef : 𝚺ᴬ₁.Semisentence 5 := rpnFromDef.rew (Rew.subst ![#0, #4, #1, #2, #3])
 instance rpnFrom_ordered_defined : 𝚺ᴬ₁-Function₄[V] rpnFrom via rpnFromOrderedDef :=
   .mk fun _ => by simp [rpnFromOrderedDef]
@@ -2484,18 +2603,22 @@ instance rpnFrom_definable : 𝚺ᴬ₁-Function₄[V] rpnFrom := rpnFrom_ordere
 private theorem sf_rpns {k} {a b : (Fin k → V) → V} (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => rpnStepV (a v) (b v)) := Bounding.HierarchySymbol.DefinableFunction₂.comp ha hb
 private theorem sf_rpnf {k} {a b c d : (Fin k → V) → V} (ha : S1Fun a) (hb : S1Fun b) (hc : S1Fun c) (hd : S1Fun d) : S1Fun (fun v => rpnFrom (a v) (b v) (c v) (d v)) := Bounding.HierarchySymbol.DefinableFunction₄.comp ha hb hc hd
 
+/-- Zero-step identity `rpnFrom rev₀ a r₀ 0 = ⟪rev₀, r₀⟫`. -/
 @[simp] theorem rpnFrom_zero (rev₀ a r₀ : V) : rpnFrom rev₀ a r₀ 0 = ⟪rev₀, r₀⟫ := by
   simp [rpnFrom, rpnFromConstruction]
+/-- Successor-step identity `rpnFrom rev₀ a r₀ (t + 1) = rpnStepV a (rpnFrom rev₀ a r₀ t)`. -/
 @[simp] theorem rpnFrom_succ (rev₀ a r₀ t : V) :
     rpnFrom rev₀ a r₀ (t + 1) = rpnStepV a (rpnFrom rev₀ a r₀ t) := by
   simp [rpnFrom, rpnFromConstruction]
 
+/-- `rpnIter rev₀ a t` agrees with `rpnFrom rev₀ a ⟪1, 0⟫ t`. -/
 theorem rpnIter_eq_rpnFrom (rev₀ a t : V) : rpnIter rev₀ a t = rpnFrom rev₀ a ⟪1, 0⟫ t := by
   induction t using ISigma1.sigma1_succ_induction
   · change HPred 𝚺 _; fast_hp
   case zero => simp
   case succ t ih => simp [ih]
 
+/-- Front-step unfolding of `rpnFrom rev₀ a r₀ (t + 1)`. -/
 theorem rpnFrom_step_front (rev₀ a r₀ t : V) :
     rpnFrom rev₀ a r₀ (t + 1) =
       rpnFrom (π₁ (rpnStepV a ⟪rev₀, r₀⟫)) a (π₂ (rpnStepV a ⟪rev₀, r₀⟫)) t := by
@@ -2504,6 +2627,7 @@ theorem rpnFrom_step_front (rev₀ a r₀ t : V) :
   case zero => rw [rpnFrom_succ, rpnFrom_zero, rpnFrom_zero]; simp
   case succ t ih => rw [rpnFrom_succ, ih, ← rpnFrom_succ]
 
+/-- Error flag `0` (`⟪0, s⟫`) is absorbing under `rpnFrom`. -/
 theorem rpnFrom_zero_ok (u a s t : V) : π₂ (rpnFrom u a ⟪0, s⟫ t) = ⟪0, s⟫ := by
   induction t using ISigma1.sigma1_succ_induction
   · definability
@@ -2513,32 +2637,40 @@ theorem rpnFrom_zero_ok (u a s t : V) : π₂ (rpnFrom u a ⟪0, s⟫ t) = ⟪0,
     have h0 : π₁ (π₂ (rpnFrom u a ⟪0, s⟫ t)) = 0 := by rw [ih]; simp
     simp [h0, ih]
 
+/-- Full RPN evaluation of token stream `ts` under bitset assignment `a` from state `r₀`. -/
 noncomputable def rpnEval (ts a r₀ : V) : V := π₂ (rpnFrom ts a r₀ (len ts))
 instance rpnEval_definable : 𝚺ᴬ₁-Function₃[V] rpnEval := by unfold rpnEval; definability
 
+/-- Empty token stream leaves RPN state `r₀` unchanged. -/
 @[simp] theorem rpnEval_nil (a r₀ : V) : rpnEval 0 a r₀ = r₀ := by simp [rpnEval]
+/-- Error state `⟪0, s⟫` is absorbing under `rpnEval`. -/
 @[simp] theorem rpnEval_zero_ok (ts a s : V) : rpnEval ts a ⟪0, s⟫ = ⟪0, s⟫ :=
   rpnFrom_zero_ok ts a s (len ts)
 
+/-- `rpnOut st a` equals `rpnEval (rightTape st) a ⟪1, 0⟫`. -/
 theorem rpnOut_eq_rpnEval (st a : V) : rpnOut st a = rpnEval (rightTape st) a ⟪1, 0⟫ := by
   rw [rpnOut, rpnIter_eq_rpnFrom, rpnEval]
 
+/-- Single-token unfolding of `rpnEval (tok ∷ ts) a ⟪1, stk⟫` via `rpnBranch`. -/
 theorem rpnEval_adjoin_ok (tok ts a stk : V) :
     rpnEval (tok ∷ ts) a ⟪1, stk⟫ =
       π₂ (rpnFrom (π₁ (rpnBranch a (tok ∷ ts) stk)) a (π₂ (rpnBranch a (tok ∷ ts) stk)) (len ts)) := by
   rw [rpnEval, len_adjoin, rpnFrom_step_front]
   simp [rpnStepV]
 
+/-- Token `0` (`.falsum`) pushes `0` onto the RPN stack. -/
 @[simp] theorem rpnEval_tok0 (ts a stk : V) :
     rpnEval (0 ∷ ts) a ⟪1, stk⟫ = rpnEval ts a ⟪1, 0 ∷ stk⟫ := by
   rw [rpnEval_adjoin_ok]; simp [rpnBranch, rpnEval]
 
+/-- Token `1` (`.neg`) negates the top bit of the RPN stack (or errors on empty stack). -/
 theorem rpnEval_tok1 (ts a stk : V) :
     rpnEval (1 ∷ ts) a ⟪1, stk⟫ =
       if stk = 0 then ⟪0, 0⟫ else rpnEval ts a ⟪1, (1 - fstIdx stk) ∷ sndIdx stk⟫ := by
   rw [rpnEval_adjoin_ok]
   by_cases hs : stk = 0 <;> simp [rpnBranch, hs, rpnFrom_zero_ok, rpnEval]
 
+/-- Token `2` (`.conj`) multiplies the top two stack bits (or errors if `< 2` bits). -/
 theorem rpnEval_tok2 (ts a stk : V) :
     rpnEval (2 ∷ ts) a ⟪1, stk⟫ =
       if stk = 0 ∨ sndIdx stk = 0 then ⟪0, 0⟫
@@ -2546,6 +2678,7 @@ theorem rpnEval_tok2 (ts a stk : V) :
   rw [rpnEval_adjoin_ok]
   by_cases hs : stk = 0 ∨ sndIdx stk = 0 <;> simp [rpnBranch, hs, rpnFrom_zero_ok, rpnEval]
 
+/-- Variable token `k + 3` pushes `rpnBit a (k + 3)` onto the RPN stack. -/
 theorem rpnEval_tokVar (k ts a stk : V) :
     rpnEval ((k + 3) ∷ ts) a ⟪1, stk⟫ = rpnEval ts a ⟪1, rpnBit a (k + 3) ∷ stk⟫ := by
   have h0 : k + 3 ≠ 0 := ne_of_gt (lt_of_lt_of_le (by norm_num : (0 : V) < 3) le_add_self)
@@ -2554,20 +2687,24 @@ theorem rpnEval_tokVar (k ts a stk : V) :
   rw [rpnEval_adjoin_ok]
   simp [rpnBranch, h0, h1, h2, rpnEval]
 
+/-- Prepend Boolean `bit` as variable `0` onto bitset assignment `a'` (`2 * a' + bit`). -/
 def liftAssign (bit : Bool) (a' : V) : V :=
   if bit then 2 * a' + 1 else 2 * a'
 
 instance liftAssign_definable (bit : Bool) : 𝚺ᴬ₁-Function₁[V] (liftAssign bit) := by
   unfold liftAssign; cases bit <;> simp only [↓reduceIte, Bool.false_eq_true] <;> definability
 
+/-- Bit `0` of `liftAssign bit a'` is set iff `bit = true`. -/
 @[simp] theorem zero_mem_liftAssign (bit : Bool) (a' : V) :
     (0 : V) ∈ liftAssign bit a' ↔ bit = true := by
   cases bit <;> simp [liftAssign]
 
+/-- Bit `j + 1` of `liftAssign bit a'` is set iff bit `j` of `a'` is set. -/
 @[simp] theorem succ_mem_liftAssign (bit : Bool) (j a' : V) :
     j + 1 ∈ liftAssign bit a' ↔ j ∈ a' := by
   cases bit <;> simp [liftAssign]
 
+/-- If `a' < 2^m`, then `liftAssign bit a' < 2^(m + 1)`. -/
 theorem liftAssign_lt_exp (bit : Bool) {m a' : V} (ha' : a' < Exp.exp m) :
     liftAssign bit a' < Exp.exp (m + 1) := by
   rw [lt_exp_iff] at ha' ⊢
@@ -2576,6 +2713,7 @@ theorem liftAssign_lt_exp (bit : Bool) {m a' : V} (ha' : a' < Exp.exp m) :
   · simp
   · exact add_lt_add_of_lt_of_le (ha' j ((succ_mem_liftAssign bit j a').mp hi)) (le_refl 1)
 
+/-- If `a < 2^(m + 1)`, then `a / 2 < 2^m`. -/
 theorem div_two_lt_exp {m a : V} (ha : a < Exp.exp (m + 1)) :
     a / 2 < Exp.exp m := by
   rw [lt_exp_iff] at ha ⊢
@@ -2583,6 +2721,7 @@ theorem div_two_lt_exp {m a : V} (ha : a < Exp.exp (m + 1)) :
   have hj1 := ha (j + 1) (succ_mem_iff_mem_div_two.mpr hj)
   simpa using hj1
 
+/-- Decomposing any `a : V` into bit `0` and `a / 2` recovers `a` via `liftAssign`. -/
 theorem liftAssign_div_two (a : V) :
     haveI := Classical.propDecidable ((0 : V) ∈ a)
     liftAssign (decide ((0 : V) ∈ a)) (a / 2) = a := by
@@ -2592,6 +2731,7 @@ theorem liftAssign_div_two (a : V) :
   · by_cases h0 : (0 : V) ∈ a <;> simp [liftAssign, h0]
   · by_cases h0 : (0 : V) ∈ a <;> simp [liftAssign, h0, ← succ_mem_iff_mem_div_two]
 
+/-- Evaluating variable `0` (token `3`) under `liftAssign bit a'` returns `bit`. -/
 theorem rpnBit_liftAssign_three (bit : Bool) (a' : V) :
     rpnBit (liftAssign bit a') 3 = if bit then 1 else 0 := by
   classical
@@ -2605,6 +2745,7 @@ theorem rpnBit_liftAssign_three (bit : Bool) (a' : V) :
       exact ⟨0, by norm_num, by simp, (zero_mem_liftAssign bit a').mpr hb⟩
   cases bit <;> simp [hiff]
 
+/-- Evaluating variable `c' + 1` under `liftAssign bit a'` equals evaluating variable `c'` under `a'`. -/
 theorem rpnBit_liftAssign_shift (bit : Bool) (c' a' : V) :
     rpnBit (liftAssign bit a') (c' + 1 + 3) = rpnBit a' (c' + 3) := by
   classical
@@ -2627,11 +2768,14 @@ theorem rpnBit_liftAssign_shift (bit : Bool) (c' a' : V) :
 
 /-! ### Section 2B: Streaming Formula Restriction (`restrictVecV`) and Self-Reduction Law -/
 
+/-- Tokenizer state reached after feeding reversed cons-vector `u` starting from `state 0 0 0 0`. -/
 noncomputable def tokVec (u : V) : V := π₂ (tokFrom (vecRev u) (state 0 0 0 0) (len u))
 instance tokVec_definable : 𝚺ᴬ₁-Function₁[V] tokVec := by unfold tokVec; definability
 
+/-- `tokVec 0 = state 0 0 0 0`. -/
 @[simp] theorem tokVec_nil : tokVec (0 : V) = state 0 0 0 0 := by simp [tokVec]
 
+/-- Cons unfolding `tokVec (s ∷ u) = tokNextState s (tokVec u)`. -/
 @[simp] theorem tokVec_adjoin (s u : V) : tokVec (s ∷ u) = tokNextState s (tokVec u) := by
   dsimp only [tokVec]
   rw [vecRev_adjoin, ← vecApp_singleton, len_adjoin]
@@ -2639,19 +2783,23 @@ instance tokVec_definable : 𝚺ᴬ₁-Function₁[V] tokVec := by unfold tokVec
   rw [len_vecRev] at h
   rw [h, show (1 : V) = 0 + 1 by simp, tokFrom_succ_front, tokFrom_zero, pi₂_pair]
 
+/-- `𝚺ᴬ₁` helper prepending `[1, 2]` onto `out`. -/
 def push12Def : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “u out. ∃ t1, !adjoinDef t1 2 out ∧ !adjoinDef u 1 t1”
 @[simp] private theorem push12Def_eval (u out : V) :
     push12Def.val.Evalb ![u, out] ↔ u = 1 ∷ 2 ∷ out := by simp [push12Def]
 
+/-- `𝚺ᴬ₁` helper prepending `[2, 2, 2]` onto `out`. -/
 def push222Def : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “u out. ∃ t1 t2, !adjoinDef t1 2 out ∧ !adjoinDef t2 2 t1 ∧ !adjoinDef u 2 t2”
 @[simp] private theorem push222Def_eval (u out : V) :
     push222Def.val.Evalb ![u, out] ↔ u = 2 ∷ 2 ∷ 2 ∷ out := by simp [push222Def]
 
+/-- Output emitted by `restNext` for `.var 0` under `bit` (`[1, 1]` for `false`, `[1, 1, 2, 1]` reversed for `true`). -/
 noncomputable def var0Out (bit : Bool) (out : V) : V :=
   if bit then 1 ∷ 1 ∷ 2 ∷ 1 ∷ out else 1 ∷ 1 ∷ out
 
+/-- `𝚺ᴬ₁` defining formula for `var0Out bit`. -/
 def var0OutDef (bit : Bool) : 𝚺ᴬ₁.Semisentence 2 :=
   if bit then
     .mkSigma “u out. ∃ t1 t2 t3, !adjoinDef t1 1 out ∧ !adjoinDef t2 2 t1 ∧
@@ -2663,6 +2811,7 @@ def var0OutDef (bit : Bool) : 𝚺ᴬ₁.Semisentence 2 :=
     (var0OutDef bit).val.Evalb ![u, out] ↔ u = var0Out bit out := by
   cases bit <;> simp [var0OutDef, var0Out]
 
+/-- Single-symbol state transition of the internal streaming restriction transducer `restrictVecV`. -/
 noncomputable def restNext (bit : Bool) (sym st : V) : V :=
   let rph := π₁ st; let out := π₂ st
   if rph = 0 then
@@ -2681,6 +2830,7 @@ noncomputable def restNext (bit : Bool) (sym st : V) : V :=
     if sym = 2 then ⟪6, 2 ∷ out⟫ else ⟪1, 1 ∷ out⟫
   else ⟪7, out⟫
 
+/-- `𝚺ᴬ₁` formula for unary-copying phases (`rph = 0` or `6`) of `restNext`. -/
 def restPhUnaryDef (stay : Nat) : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “st' sym out. (sym = 2 ∧ ∃ o', !adjoinDef o' 2 out ∧ !pairDef st' ↑stay o') ∨
     (sym ≠ 2 ∧ ∃ o', !adjoinDef o' 1 out ∧ !pairDef st' 1 o')”
@@ -2690,6 +2840,7 @@ def restPhUnaryDef (stay : Nat) : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
       st' = (if sym = 2 then ⟪(stay : V), 2 ∷ out⟫ else ⟪1, 1 ∷ out⟫) := by
   by_cases hs : sym = 2 <;> simp [restPhUnaryDef, hs, numeral_eq_natCast]
 
+/-- `𝚺ᴬ₁` formula for body-dispatch phase `1` of `restNext`. -/
 def restPh1Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “st' sym out. (sym = 2 ∧ !pairDef st' 3 out) ∨
     (sym ≠ 2 ∧ ∃ o', !adjoinDef o' 1 out ∧ !pairDef st' 2 o')”
@@ -2699,6 +2850,7 @@ def restPh1Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
       st' = (if sym = 2 then ⟪3, out⟫ else ⟪2, 1 ∷ out⟫) := by
   by_cases hs : sym = 2 <;> simp [restPh1Def, hs, numeral_eq_natCast]
 
+/-- `𝚺ᴬ₁` formula for `2`-prefix phase `3` of `restNext`. -/
 def restPh3Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “st' sym out. (sym = 2 ∧ !pairDef st' 4 out) ∨
     (sym ≠ 2 ∧ ∃ o', !push12Def o' out ∧ !pairDef st' 1 o')”
@@ -2708,6 +2860,7 @@ def restPh3Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
       st' = (if sym = 2 then ⟪4, out⟫ else ⟪1, 1 ∷ 2 ∷ out⟫) := by
   by_cases hs : sym = 2 <;> simp [restPh3Def, hs, numeral_eq_natCast]
 
+/-- `𝚺ᴬ₁` formula for `2, 2`-prefix phase `4` of `restNext`. -/
 def restPh4Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “st' sym out. (sym = 2 ∧ !pairDef st' 5 out) ∨ (sym ≠ 2 ∧ !pairDef st' 7 out)”
 
@@ -2716,6 +2869,7 @@ def restPh4Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
       st' = (if sym = 2 then ⟪5, out⟫ else ⟪7, out⟫) := by
   by_cases hs : sym = 2 <;> simp [restPh4Def, hs, numeral_eq_natCast]
 
+/-- `𝚺ᴬ₁` formula for `.var`-header phase `5` of `restNext`. -/
 def restPh5Def (bit : Bool) : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “st' sym out. (sym = 2 ∧ ∃ o', !push222Def o' out ∧ !pairDef st' 6 o') ∨
     (sym ≠ 2 ∧ ∃ o', !(var0OutDef bit) o' out ∧ !pairDef st' 1 o')”
@@ -2725,6 +2879,7 @@ def restPh5Def (bit : Bool) : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
       st' = (if sym = 2 then ⟪6, 2 ∷ 2 ∷ 2 ∷ out⟫ else ⟪1, var0Out bit out⟫) := by
   by_cases hs : sym = 2 <;> simp [restPh5Def, hs, numeral_eq_natCast]
 
+/-- Complete `𝚺ᴬ₁` defining formula for `restNext bit`. -/
 def restNextDef (bit : Bool) : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “st' sym st. ∃ rph out, !pi₁Def rph st ∧ !pi₂Def out st ∧
     ((rph = 0 ∧ !(restPhUnaryDef 0) st' sym out) ∨
@@ -2737,21 +2892,25 @@ def restNextDef (bit : Bool) : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
      (¬(rph = 0 ∨ rph = 1 ∨ rph = 2 ∨ rph = 3 ∨ rph = 4 ∨ rph = 5 ∨ rph = 6) ∧
        !pairDef st' 7 out))”
 
+/-- Evaluation equivalence for `restNextDef bit` in `V`. -/
 @[simp] theorem restNextDef_eval (bit : Bool) (st' sym st : V) :
     (restNextDef bit).val.Evalb ![st', sym, st] ↔ st' = restNext bit sym st := by
   simp [restNextDef, restNext, numeral_eq_natCast]
   generalize π₁ st = rph; generalize π₂ st = out
   by_cases hs : sym = 2 <;> simp only [hs, ↓reduceIte] <;> split_ifs <;> simp [*]
 
+/-- Single step of the streaming restriction transducer consuming the head of `π₁ z`. -/
 noncomputable def restStepV (bit : Bool) (z : V) : V :=
   if π₁ z = 0 then z else ⟪sndIdx (π₁ z), restNext bit (fstIdx (π₁ z)) (π₂ z)⟫
 
+/-- `𝚺ᴬ₁` defining formula for `restStepV bit`. -/
 def restStepDef (bit : Bool) : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “u z. ∃ v st, !pi₁Def v z ∧ !pi₂Def st z ∧
     ((v = 0 ∧ u = z) ∨
      (v ≠ 0 ∧ ∃ sym v' st', !fstIdxDef sym v ∧ !sndIdxDef v' v ∧
        !(restNextDef bit) st' sym st ∧ !pairDef u v' st'))”
 
+/-- Evaluation equivalence for `restStepDef bit` in `V`. -/
 @[simp] theorem restStepDef_eval (bit : Bool) (u z : V) :
     (restStepDef bit).val.Evalb ![u, z] ↔ u = restStepV bit z := by
   by_cases hv : π₁ z = 0 <;> simp [restStepDef, restStepV, hv]
@@ -2766,22 +2925,27 @@ instance restNext_defined (bit : Bool) : 𝚺ᴬ₁-Function₂[V] (restNext bit
 instance restNext_definable (bit : Bool) : 𝚺ᴬ₁-Function₂[V] (restNext bit) :=
   (restNext_defined bit).to_definable
 
+/-- `PR.Blueprint 2` iterating `restStepDef bit` from `(v₀, st₀)`. -/
 def restFromBlueprint (bit : Bool) : PR.Blueprint 2 where
   zero := .mkSigma “z v₀ st₀. !pairDef z v₀ st₀”
   succ := .mkSigma “u z i v₀ st₀. !(restStepDef bit) u z”
 
+/-- `PR.Construction` witnessing `restFromBlueprint bit` in `V`. -/
 noncomputable def restFromConstruction (bit : Bool) : PR.Construction V (restFromBlueprint bit) where
   zero := fun v => ⟪v 0, v 1⟫
   succ := fun _ _ z => restStepV bit z
   zero_defined := .mk fun _ => by simp [restFromBlueprint]
   succ_defined := .mk fun _ => by simp [restFromBlueprint]
 
+/-- `t`-step iteration of the streaming restriction transducer `restStepV bit`. -/
 noncomputable def restFrom (bit : Bool) (v₀ st₀ t : V) : V :=
   (restFromConstruction bit).result ![v₀, st₀] t
+/-- `𝚺ᴬ₁` defining formula of `restFrom bit` (argument order `t, v₀, st₀`). -/
 def restFromDef (bit : Bool) : 𝚺ᴬ₁.Semisentence 4 := (restFromBlueprint bit).resultDef
 instance restFrom_defined (bit : Bool) :
     𝚺ᴬ₁-Function₃[V] (fun t v₀ st₀ => restFrom bit v₀ st₀ t) via restFromDef bit :=
   .mk fun _ => by simp [restFromDef, (restFromConstruction bit).result_defined_iff]; rfl
+/-- Reordered `𝚺ᴬ₁` defining formula of `restFrom bit` (argument order `v₀, st₀, t`). -/
 def restFromOrderedDef (bit : Bool) : 𝚺ᴬ₁.Semisentence 4 :=
   (restFromDef bit).rew (Rew.subst ![#0, #3, #1, #2])
 instance restFrom_ordered_defined (bit : Bool) :
@@ -2795,12 +2959,15 @@ private theorem sf_tvec {k} {a : (Fin k → V) → V} (ha : S1Fun a) : S1Fun (fu
 private theorem sf_rn {k} (bit : Bool) {a b : (Fin k → V) → V} (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => restNext bit (a v) (b v)) := Bounding.HierarchySymbol.DefinableFunction₂.comp ha hb
 private theorem sf_rf {k} (bit : Bool) {a b c : (Fin k → V) → V} (ha : S1Fun a) (hb : S1Fun b) (hc : S1Fun c) : S1Fun (fun v => restFrom bit (a v) (b v) (c v)) := Bounding.HierarchySymbol.DefinableFunction₃.comp ha hb hc
 
+/-- Zero-step identity `restFrom bit v₀ st₀ 0 = ⟪v₀, st₀⟫`. -/
 @[simp] theorem restFrom_zero (bit : Bool) (v₀ st₀ : V) :
     restFrom bit v₀ st₀ 0 = ⟪v₀, st₀⟫ := by simp [restFrom, restFromConstruction]
+/-- Successor-step identity for `restFrom bit`. -/
 @[simp] theorem restFrom_succ (bit : Bool) (v₀ st₀ t : V) :
     restFrom bit v₀ st₀ (t + 1) = restStepV bit (restFrom bit v₀ st₀ t) := by
   simp [restFrom, restFromConstruction]
 
+/-- Front-step unfolding `restFrom bit (a ∷ v) st₀ (t + 1) = restFrom bit v (restNext bit a st₀) t`. -/
 theorem restFrom_succ_front (bit : Bool) (a v st₀ t : V) :
     restFrom bit (a ∷ v) st₀ (t + 1) = restFrom bit v (restNext bit a st₀) t := by
   induction t using ISigma1.sigma1_succ_induction
@@ -2808,6 +2975,7 @@ theorem restFrom_succ_front (bit : Bool) (a v st₀ t : V) :
   case zero => rw [restFrom_succ, restFrom_zero, restFrom_zero]; simp [restStepV]
   case succ t ih => rw [restFrom_succ, ih, ← restFrom_succ]
 
+/-- Internal streaming formula restriction on a `{1, 2}*` tape vector `w` (`arity ≥ 1`). -/
 noncomputable def restrictVecV (bit : Bool) (w : V) : V :=
   vecRev (π₂ (π₂ (restFrom bit (sndIdx w) ⟪0, 0⟫ (len (sndIdx w)))))
 
@@ -3381,6 +3549,7 @@ private local instance inhabited_V_zero : Inhabited V := ⟨0⟩
 instance state_definable : 𝚺ᴬ₁-Function₄[V] state := state_defined.to_definable
 instance action_definable : 𝚺ᴬ₁-Function₃[V] ArithmeticExecution.action := action_defined.to_definable
 
+/-- Cast correspondence between `ArithmeticExecution.instruction` and `BinaryMachine.lookup`. -/
 theorem instruction_natCast (p : BinaryMachine.Program) (q : Nat) (sym : BinaryMachine.Symbol) :
     instruction ((Encodable.encode p : Nat) : V) (q : V) ((Encodable.encode sym : Nat) : V) =
       ((Encodable.encode (BinaryMachine.lookup p q sym) : Nat) : V) := by
@@ -3389,21 +3558,25 @@ theorem instruction_natCast (p : BinaryMachine.Program) (q : Nat) (sym : BinaryM
     ![Encodable.encode p, q, Encodable.encode sym]
   simpa [instruction_encode] using habs.symm
 
+/-- Internal `len` of cast `Encodable.encode p` equals `p.length`. -/
 theorem len_encode_natCast (p : BinaryMachine.Program) :
     len ((Encodable.encode p : Nat) : V) = (p.length : V) := by
   have habs := DefinedFunction.shigmaOne_absolute_func V
     (len_defined (V := Nat)) (len_defined (V := V)) ![Encodable.encode p]
   simpa [len_encode_list] using habs.symm
 
+/-- Cast of `Nat.pair a b` into `V` equals internal pairing `⟪(a : V), (b : V)⟫`. -/
 theorem pair_natCast (a b : Nat) : ((Nat.pair a b : Nat) : V) = ⟪(a : V), (b : V)⟫ := by
   have habs := DefinedFunction.sigmaZero_absolute_func V
     (pair_defined (V := Nat)) (pair_defined (V := V)) ![a, b]
   simpa [nat_pair_eq] using habs
 
+/-- Cast of `CodedClockedFamily.index e c k` into `V` equals `pack e c k`. -/
 theorem index_natCast (e c k : Nat) :
     ((PNP.CodedClockedFamily.index e c k : Nat) : V) = pack (e : V) (c : V) (k : V) := by
   simp [PNP.CodedClockedFamily.index, pack, pair_natCast]
 
+/-- Single-step `ArithmeticExecution.next` lemma from a concrete `BinaryMachine.lookup` hit. -/
 theorem next_of_lookup_some (p : BinaryMachine.Program) (q q' op : Nat)
     (sym : BinaryMachine.Symbol) (hlk : BinaryMachine.lookup p q sym = some (q', op))
     (hq' : q' < p.length) (l r : V) :
@@ -3431,6 +3604,7 @@ private theorem encode_false_V : ((Encodable.encode (some false : BinaryMachine.
 private theorem encode_true_V : ((Encodable.encode (some true : BinaryMachine.Symbol) : Nat) : V) = 2 := by
   change ((2 : Nat) : V) = 2; simp
 
+/-- Single-step internal execution of an installed `Block.atom op` in `V`. -/
 theorem atom_stepV {op : Nat} {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (Block.atom op) p base exits) (l a r : V) (ha : a < 3) :
     ArithmeticExecution.next ((Encodable.encode p : Nat) : V) (state (base : V) l a r) =
@@ -3448,6 +3622,7 @@ theorem atom_stepV {op : Nat} {p : BinaryMachine.Program} {base : Nat} {exits : 
     exact next_of_lookup_some p base (exits 0) op (some true)
       (by simp [BinaryMachine.lookup, hrow, constRow]) (h.1 0) l r
 
+/-- Single-step internal execution of an installed `Block.branch3` on blank (`0`). -/
 theorem branch3_stepV_0 {k : Nat} {b0 b1 b2 : Fin k × Nat} {p : BinaryMachine.Program}
     {base : Nat} {exits : Fin k → Nat} (h : Installed (Block.branch3 b0 b1 b2) p base exits)
     (l r : V) :
@@ -3459,6 +3634,7 @@ theorem branch3_stepV_0 {k : Nat} {b0 b1 b2 : Fin k × Nat} {p : BinaryMachine.P
   exact next_of_lookup_some p base (exits b0.1) b0.2 none
     (by simp [BinaryMachine.lookup, hrow, branchRow]) (h.1 b0.1) l r
 
+/-- Single-step internal execution of an installed `Block.branch3` on `false` (`1`). -/
 theorem branch3_stepV_1 {k : Nat} {b0 b1 b2 : Fin k × Nat} {p : BinaryMachine.Program}
     {base : Nat} {exits : Fin k → Nat} (h : Installed (Block.branch3 b0 b1 b2) p base exits)
     (l r : V) :
@@ -3470,6 +3646,7 @@ theorem branch3_stepV_1 {k : Nat} {b0 b1 b2 : Fin k × Nat} {p : BinaryMachine.P
   exact next_of_lookup_some p base (exits b1.1) b1.2 (some false)
     (by simp [BinaryMachine.lookup, hrow, branchRow]) (h.1 b1.1) l r
 
+/-- Single-step internal execution of an installed `Block.branch3` on `true` (`2`). -/
 theorem branch3_stepV_2 {k : Nat} {b0 b1 b2 : Fin k × Nat} {p : BinaryMachine.Program}
     {base : Nat} {exits : Fin k → Nat} (h : Installed (Block.branch3 b0 b1 b2) p base exits)
     (l r : V) :
@@ -3632,37 +3809,47 @@ private theorem tryCandidatesList_len_pos : ∀ ws : List Nat, 0 < (tryCandidate
 
 /-! ### Tape Layout (`anchorCfg`) and Primitive Field Gadgets -/
 
+/-- Internal Turing configuration `(q, l, head(s), tail(s))` focused at the front of `s`. -/
 noncomputable def cfgV (q l s : V) : V := state q l (fstIdx s) (sndIdx s)
+/-- Internal Turing configuration `(q, tail(xs), head(xs), R)` focused at the front of `xs`. -/
 noncomputable def leftViewV (q xs R : V) : V := state q (sndIdx xs) (fstIdx xs) R
+/-- Internal cons-vector of `B` blank (`0`) cells. -/
 noncomputable def blanksV (B : V) : V := repeatCons 0 B 0
 
 instance cfgV_definable : 𝚺ᴬ₁-Function₃[V] cfgV := by unfold cfgV; definability
 instance leftViewV_definable : 𝚺ᴬ₁-Function₃[V] leftViewV := by unfold leftViewV; definability
 instance blanksV_definable : 𝚺ᴬ₁-Function₁[V] blanksV := by unfold blanksV; definability
 
+/-- `cfgV q l (a ∷ s) = state q l a s`. -/
 @[simp] theorem cfgV_cons (q l a s : V) : cfgV q l (a ∷ s) = state q l a s := by simp [cfgV]
+/-- `leftViewV q (a ∷ xs) R = state q xs a R`. -/
 @[simp] theorem leftViewV_cons (q a xs R : V) : leftViewV q (a ∷ xs) R = state q xs a R := by
   simp [leftViewV]
 
+/-- First cell of `blanksV B` is always `0`. -/
 @[simp] theorem fstIdx_blanksV (B : V) : fstIdx (blanksV B) = 0 := by
   rcases zero_or_succ B with rfl | ⟨B, rfl⟩
   · simp [blanksV, fstIdx, pi₁_zero]
   · simp [blanksV]
 
+/-- Tail of `blanksV B` is `blanksV (B - 1)`. -/
 @[simp] theorem sndIdx_blanksV (B : V) : sndIdx (blanksV B) = blanksV (B - 1) := by
   rcases zero_or_succ B with rfl | ⟨B, rfl⟩
   · simp [blanksV, sndIdx, pi₂_zero]
   · simp [blanksV]
 
+/-- Adjoining `0` to `blanksV B` yields `blanksV (B + 1)`. -/
 @[simp] theorem zero_adjoin_blanksV (B : V) : (0 : V) ∷ blanksV B = blanksV (B + 1) := by
   simp [blanksV]
 
+/-- Commutation identity `repeatCons a u (a ∷ ys) = a ∷ repeatCons a u ys`. -/
 theorem repeatCons_comm_V (a u ys : V) : repeatCons a u (a ∷ ys) = a ∷ repeatCons a u ys := by
   induction u using ISigma1.sigma1_succ_induction
   · change HPred 𝚺 _; fast_hp
   case zero => simp
   case succ u ih => simp [ih]
 
+/-- Additive splitting `repeatCons a (m + n) ys = repeatCons a m (repeatCons a n ys)`. -/
 theorem repeatCons_add_V (a m n ys : V) :
     repeatCons a (m + n) ys = repeatCons a m (repeatCons a n ys) := by
   induction m using ISigma1.sigma1_succ_induction
@@ -3670,18 +3857,22 @@ theorem repeatCons_add_V (a m n ys : V) :
   case zero => simp
   case succ m ih => simp [add_right_comm m 1 n, ih]
 
+/-- Right-anchor suffix encoding empty or non-empty field `v` followed by `bR` blanks. -/
 noncomputable def rightEnd (v bR : V) : V :=
   if v = 0 then blanksV bR else 0 ∷ vecApp v (blanksV bR)
 
+/-- Concatenate intermediate `{1, 2}+` fields `mid` separated by `0`s with trailing right anchor `v` and blanks `bR`. -/
 noncomputable def chainRight : List V → V → V → V
   | [], v, bR => vecApp v (blanksV bR)
   | [w], v, bR => vecApp w (rightEnd v bR)
   | w :: w₂ :: ws, v, bR => vecApp w (0 ∷ chainRight (w₂ :: ws) v bR)
 
+/-- Accumulate intermediate fields `mid` reversed onto the left tape `baseL`. -/
 noncomputable def fieldsLeft : List V → V → V
   | [], baseL => baseL
   | w :: ws, baseL => fieldsLeft ws (revApp w (0 ∷ baseL))
 
+/-- Canonical left-anchor tape configuration `(q, rev(u) ++ 0^{bL}, 0, mid ++ 0 ++ v ++ 0^{bR})`. -/
 noncomputable def anchorCfg (q : Nat) (u bL : V) (mid : List V) (v bR : V) : V :=
   state (q : V) (revApp u (blanksV bL)) 0 (chainRight mid v bR)
 
@@ -3774,9 +3965,11 @@ private theorem dp_ne (ha : DFun a) (hb : DFun b) : DPred (fun v => a v ≠ b v)
 private theorem dp_bs (ha : DFun a) (hb : DFun b) : DPred (fun v => BinarySymbols (a v) (b v)) := DefinableRel.comp ha hb
 end FastDef
 
+/-- Invariant asserting every intermediate field in `mid` is a nonempty `{1, 2}+` tape vector. -/
 def ValidMid (mid : List V) : Prop :=
   ∀ w ∈ mid, BinarySymbols w (len w) ∧ 1 ≤ len w
 
+/-- Step-count measure `∑_{w ∈ mid} (len w + 2)` for crossing intermediate fields `mid`. -/
 noncomputable def midSteps : List V → V
   | [] => 0
   | w :: ws => (len w + 2) + midSteps ws
@@ -5108,6 +5301,7 @@ private theorem copyNextToLeft_execV [V↓[ℒₒᵣ] ⊧* Peano]
         (0 ∷ chainRight (w₂ :: ws') v bR) (by simp)
       exact ⟨t, bL', bR, ht, by simpa [anchorCfg, chainRight] using hrun⟩
 
+/-- Unary counter tape encoding `m` marked `1`s followed by `r + 1` unmarked `2`s. -/
 noncomputable def unaryCounter (m r : V) : V :=
   repeatCons 1 m (repeatCons 2 (r + 1) 0)
 
@@ -12513,6 +12707,7 @@ private theorem tryCandidatesList_execV [V↓[ℒₒᵣ] ⊧* Peano] :
             exact add_le_add ht₀_up ht₁_up
         · omega
 
+/-- Master `Peano`-model execution theorem for `combineBlock ws`: rejects every unsatisfiable input and matches any valid member `w ∈ ws` within `clock (combineCandidates ws) x`. -/
 theorem combineBlock_execV [V↓[ℒₒᵣ] ⊧* Peano] (ws : List Nat) (x : V) :
     let wComb : V := ((combineCandidates ws : Nat) : V)
     (¬satWordDef.Evalb ![x] →
@@ -12654,6 +12849,7 @@ theorem combineBlock_execV [V↓[ℒₒᵣ] ⊧* Peano] (ws : List Nat) (x : V) 
       rw [exits2_one, ← revApp_nil (blanksV bL₂)] at sg
       exact htry_case (by rw [h2]; norm_num) (run_comp2 (run_comp s_br s_cp) s_ev sg)
 
+/-- Model-level branch implication in any `Peano` model `V`: `satCert w → satCert (combineCandidates ws)` for `w ∈ ws`. -/
 theorem combineCandidates_model_branch [V↓[ℒₒᵣ] ⊧* Peano] {ws : List Nat} {w : Nat}
     (hw : w ∈ ws) (hcert : satCert.Evalb (M := V) ![(w : V)]) :
     satCert.Evalb (M := V) ![((combineCandidates ws : Nat) : V)] := by
@@ -12678,18 +12874,18 @@ end PeanoExecution
 
 /-! ## Section 4: `Peano` Branch Certificates, `FiniteCover` & `SATQuestions` Bridges, and `Nat` Corollaries
 
-Scope Note (`PNP/AGENTS.md` scope boundary):
-- `combineCandidates: List Nat → Nat` (`Primrec`, proved in `combineCandidates_primrec`) maps any
-  finite list `ws: List Nat` of packed candidate codes `w = ⟪e, ⟪c, k⟫⟫` to a single explicit
+Scope Note:
+- `combineCandidates : List Nat → Nat` (`Primrec`, proved in `combineCandidates_primrec`) maps any
+  finite list `ws : List Nat` of packed candidate codes `w = ⟪e, ⟪c, k⟫⟫` to a single explicit
   program-and-clock code `CodedClockedFamily.index (combineCode ws) (combineCoeff ws) (combineExp ws)`.
-- For every `ws: List Nat` and `w ∈ ws`, `Peano` proves the object-level branch implication
+- For every `ws : List Nat` and `w ∈ ws`, `Peano` proves the object-level branch implication
   `satCert/[↑w] 🡒 satCert/[↑(combineCandidates ws)]` (`pa_combineCandidates_branch`).
 - Composing with `FiniteCover.pa_finite_candidate_conclusion` (and object-level finite disjunction
   elimination) yields a named `Peano`-verified SAT certificate `Peano ⊢ satCert/[↑(combineCandidates...)]`
   and `StandardRoot.Heyting ⊢ ∃¹ intuitionisticReading satCert` from any single `Peano`-proved finite
   disjunction, `satCandidateCover`, or `satCandidateRectangle`.
 - Obtaining a `Peano`-proved finite cover/rectangle from bare `Peano ⊢ satExists` is **not** claimed
-  here; that extraction step remains the separate open `N03` / `OrdinaryQ1` research question
+  here; that extraction step remains the separate open `OrdinaryQ1` research question
   (`ordinaryQ1_of_pa_cover_extraction`, `ordinaryQ1_of_pa_rectangle_extraction`,
   `ordinaryQ1_of_finite_cover_extraction`). -/
 
@@ -12704,9 +12900,8 @@ private theorem pa_imp_trans {A B C : ArithmeticSentence}
     (h1 : Peano ⊢ (A 🡒 B)) (h2 : Peano ⊢ (B 🡒 C)) : Peano ⊢ (A 🡒 C) :=
   mdp (mdp implyS (mdp implyK h2)) h1
 
-/-- Unconditional `Peano` soundness of `combineCandidates ws`: for every candidate list `ws`
-(including `[]` or arbitrary unverified/adversarial codes), `combineCandidates ws` halts within
-its polynomial clock returning `0` (`false`) on every unsatisfiable input `x`. -/
+/-- Completeness transfer helper lifting semantic rejection of unsatisfiable inputs across all
+`Peano` models `V` into syntactic provability `Peano ⊢ ∀ x, ¬satWordDef x → relation ↑wComb x 0`. -/
 private theorem pa_soundness_of_model {wComb : Nat}
     (hm : ∀ (V : Type) [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] [V↓[ℒₒᵣ] ⊧* Peano] (x : V),
       ¬satWordDef.Evalb ![x] →
@@ -12738,7 +12933,7 @@ private theorem pa_cert_imp_of_model {w wComb : Nat}
   simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton, numeral_eq_natCast]
     using hm V
 
-/-- Uniform `Peano` branch implication (`I.7`) on `satCert`: if `w ∈ ws`, then inside `Peano`
+/-- Uniform `Peano` branch implication on `satCert`: if `w ∈ ws`, then inside `Peano`
 `satCert/[↑w]` implies `satCert/[↑(combineCandidates ws)]`. -/
 theorem pa_combineCandidates_branch {ws : List Nat} {w : Nat} (hw : w ∈ ws) :
     Peano ⊢ (satCert/[(↑w : ClosedTerm ℒₒᵣ)] 🡒
@@ -12862,9 +13057,9 @@ theorem pa_satExists_of_cover {n : Nat} (candidates : Fin n → Nat)
 /-! ### 4.3 Conditional Bridges to `OrdinaryQ1` & `OrdinaryQ2` (Scope Boundary)
 
 Discharging the finite candidate combiner unconditionally reduces the finite-cover route to
-`OrdinaryQ1` / `OrdinaryQ2` to the **pure `N03` cover-extraction obligation** alone:
-obtaining a `Peano`-proved finite candidate cover/rectangle from bare `Peano ⊢ satExists`
-remains an open research question and is explicitly taken as a hypothesis below. -/
+`OrdinaryQ1` / `OrdinaryQ2` to the cover-extraction obligation alone: obtaining a `Peano`-proved
+finite candidate cover/rectangle from bare `Peano ⊢ satExists` remains an open research question
+and is explicitly taken as a hypothesis below. -/
 
 /-- Conditional bridge to `OrdinaryQ1` via `SATQuestions.ordinaryQ1_of_pa_rectangle_combiner`,
 with the combiner obligation discharged unconditionally by `combineCandidates`:
@@ -12879,9 +13074,9 @@ theorem ordinaryQ1_of_pa_rectangle_extraction
     exact ⟨n, candidates, combineCandidates (List.ofFn candidates),
       hrect, pa_combineCandidates_index_branch candidates⟩
 
-/-- Conditional bridge to `OrdinaryQ1` from `Peano`-proved `satCandidateCover` extraction
-(separate research obligation): obtaining a `Peano`-proved finite cover from
-bare `Peano ⊢ satExists` remains the open `N03` / `OrdinaryQ1` extraction question. -/
+/-- Conditional bridge to `OrdinaryQ1` from `Peano`-proved `satCandidateCover` extraction:
+obtaining a `Peano`-proved finite cover from bare `Peano ⊢ satExists` remains an open extraction
+question and is taken explicitly as a hypothesis. -/
 theorem ordinaryQ1_of_pa_cover_extraction
     (hextract : (Peano ⊢ satExists) →
       ∃ (n : Nat) (candidates : Fin n → Nat), Peano ⊢ satCandidateCover candidates) :
@@ -12931,6 +13126,7 @@ theorem ordinaryQ2_of_pa_conditional_disj (ws : List Nat)
 def candidateOfCode (w : Nat) : FiniteSearch.Candidate :=
   fun _ f => PNP.CodedClockedFamily.run w (encodeFormula f) == some true
 
+/-- Any `Nat`-valid `satCert` code `w` induces a `FiniteSearch.Correct` candidate `candidateOfCode w`. -/
 theorem candidateOfCode_correct {w : Nat} (hw : satCert.Evalb (M := Nat) ![w]) :
     FiniteSearch.Correct (candidateOfCode w) := by
   intro n f

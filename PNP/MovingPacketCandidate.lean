@@ -2,34 +2,56 @@ import PNP.BinarySelectedDispatch
 import PNP.BinaryCounter
 
 /-!
-UNVERIFIED CANDIDATE for joshlf/pnp
-f6ad70004bf87a54e4265a69a95b5c8820a43c0c.
+# Moving-Packet Universal Simulator Table Definition
 
-All strings and finite-list generation below construct one finite table.
-They are not operations performed by the target machine.
-No new theorem or axiom is asserted in this file.
+Constructs the concrete finite three-symbol `TM0` transition table (`program`)
+for the moving-packet bounded simulator by linking:
+1. the 2,610-state selected-instruction dispatcher (`"dispatch"`),
+2. five fenced binary-counter fuel excursion routines (`"F1"`..`"F5"`),
+3. single-cell left and right packet-rotation tables (`leftBlocks`, `rightBlocks`),
+4. three single-step write transitions (`"write0"`, `"write1"`, `"write2"`), and
+5. terminal blocks (`"fail"`, `"false"`, `"true"`, `"bad"`).
+
+## Scope and modeling boundaries
+- All strings and block-list builders below execute at Lean elaboration time to
+  assemble one fixed finite `Program` table; they are not runtime operations of
+  the simulated machine.
+- This file defines the table, tape embedding (`payload`, `embed`), step-budget
+  formula (`budget`), and specification statement (`IntendedOutput`) without
+  proving execution theorems; verification is carried out in downstream
+  `MovingPacket*` modules.
+- Initial packet construction from an unframed external input is outside
+  `IntendedOutput`.
 -/
 namespace PNP.MovingPacketCandidate
 open PNP.BinaryMachine
 open PNP.SelectedDispatchCandidate (Block Ref block address render)
 
+/-- Single three-symbol state transition row (`List Instruction`). -/
 abbrev Row := List Instruction
 
+/-- Block reference targeting offset `0` of named block `n` with opcode `op`. -/
 def ref (n : String) (op : Nat) : Ref := (n,0,op)
+/-- Sentinel reference pointing to the halting `"bad"` block with opcode `0`. -/
 def badRef : Ref := ref "bad" 0
 
+/-- Single-state block named `n` whose lone row is patched to `row`. -/
 def node (n : String) (row : List Ref) : Block :=
   block n [[]] [(0,row)]
 
+/-- Single-state uniform jump block transitioning on every tape symbol to
+`target` with opcode `op`. -/
 def jump (n target : String) (op : Nat) : Block :=
   node n (List.replicate 3 (ref target op))
 
+/-- Three-entry symbol-preserving transfer row: rewrites each symbol `b ∈ {0,1,2}`
+to itself (`op = b + 3`) while branching to `target`. -/
 def preserve (target : String) : List Ref :=
   (List.range 3).map fun b => ref target (b+3)
 
-/-- Copy a source cell one place in direction dir, then advance to the
-next source cell in the opposite direction. Exactly four transitions.
-A missing target uses the supplied direct branch instead. -/
+/-- Four-transition single-cell copy gadget: copies the scanned symbol one cell
+in direction `dir` and advances to the next source cell in direction `3 - dir`.
+Any symbol with `targets[b] = none` takes the direct branch from `other`. -/
 def copyOne (n : String) (dir : Nat) (targets : List (Option String))
     (other : List Ref := List.replicate 3 badRef) : List Block :=
   (List.range 3).flatMap (fun b =>
@@ -45,7 +67,8 @@ def copyOne (n : String) (dir : Nat) (targets : List (Option String))
     | none => (other[b]?).getD badRef
     | some _ => ref (n++".w"++toString b) dir)]
 
-/-- Rotate the entire protected payload right across the next target cell. -/
+/-- Block table implementing a one-cell rightward rotation of the protected
+packet across the next simulated right-tape cell, returning to `out`. -/
 def rightBlocks (out : String) : List Block :=
   [ jump "R.enter" "R.mark" 2,
     node "R.mark" [ref "R.advance" 4,badRef,badRef],
@@ -69,8 +92,9 @@ def rightBlocks (out : String) : List Block :=
       jump (p++".back") (p++".head") 1,
       jump (p++".head") out (b+3) ])
 
-/-- Rotate the entire protected payload left, preserving the old target
-head at the front of the resulting right target tape. -/
+/-- Block table implementing a one-cell leftward rotation of the protected
+packet, preserving the displaced simulated head cell at the front of the new
+right target tape and returning to `out`. -/
 def leftBlocks (out : String) : List Block :=
   [node "L.enter" ((List.range 3).map fun b => ref ("L"++toString b++".advance") 4)] ++
   (List.range 3).flatMap (fun b =>
@@ -96,8 +120,9 @@ def leftBlocks (out : String) : List Block :=
         [ref (p++".retData") 1,ref (p++".finish") 3,ref (p++".retData") 1],
       jump (p++".finish") out 1 ])
 
-/-- Visit the actual counter, then return to the same target-head cell.
-The leftmost dispatcher delimiter is temporarily marked, then restored. -/
+/-- Block table for one fuel-decrement excursion prefixed by `p`: marks the
+packet's leading blank, scans to `BinaryCounter`, and returns to the active
+target cell targeting `pos` on positive fuel or `zero` on exhausted fuel. -/
 def fuelBlocks (p pos zero : String) : List Block :=
   [ jump (p++".enter") (p++".mark") 2,
     node (p++".mark") [ref (p++".advance") 4,badRef,badRef],
@@ -114,14 +139,15 @@ def fuelBlocks (p pos zero : String) : List Block :=
         [ref (k++"Data") 1,ref (k++"Head") 3,ref (k++"Data") 1],
       jump (k++"Head") choice.2 1 ])
 
+/-- Entry block name for active target opcode `op ∈ {1..5}`: `"L.enter"` for
+left move, `"R.enter"` for right move, and `"write0"`..`"write2"` for writes. -/
 def actionEntry (op : Nat) : String :=
   if op=1 then "L.enter"
   else if op=2 then "R.enter"
   else "write"++toString (op-3)
 
-/-- Patch only the standalone dispatcher's already-proved empty public ports.
-The patches are global references; caller rows are not passed through its
-public-exit relocation interface. -/
+/-- Complete ordered block list of the moving-packet simulator, patching only
+the standalone dispatcher's eight empty public exit rows (`2602..2609`). -/
 def blocks : List Block :=
   [block "dispatch" PNP.SelectedDispatchCandidate.program
     ([(2602,preserve "fail"),(2603,preserve "false"),(2604,preserve "true")] ++
@@ -136,24 +162,32 @@ def blocks : List Block :=
    block "true" [[(0,0),(0,0),(0,0)]],
    block "bad" [[]]]
 
+/-- Rendered finite transition table of the moving-packet simulator. -/
 def program : Program := blocks.flatMap (render blocks)
+/-- Natural-number code of `program` under the standard `Encodable` enumeration. -/
 def code : Nat := Encodable.encode program
 
-/-- Fixed-width dispatcher data, two false-bit fences, and the ordinary
-blank-delimited binary counter representation. -/
+/-- Protected moving packet stored immediately to the right of the simulated
+head: fixed-width dispatcher store, `[some false, none]` fence, little-endian
+binary `fuel`, and closing `[none, some false]` fence. -/
 def payload (e q M : Nat) (fuel : Word) : List Symbol :=
   PNP.SelectedDispatchCandidate.store e q (M-q) [] ++
   [some false,none] ++ fuel.map some ++ [none,some false]
 
-/-- Removing the payload recovers the simulated target tape. -/
+/-- Embeds a simulated configuration `c = (q, l, s, r)` into the simulator at
+control state `label` by inserting `payload e c.1 M fuel` between `s` and `r`. -/
 def embed (label e M : Nat) (fuel : Word) (c : Config) : Config :=
   (label,c.2.1,c.2.2.1,payload e c.1 M fuel ++ c.2.2.2)
 
+/-- Uniform upper bound on total physical simulator transitions for `T`
+simulated steps with program code `e`, packet capacity `M`, and binary fuel
+width `width`. -/
 def budget (e M width T : Nat) : Nat :=
   (T+1)*(256*(2*e+4)^4 + 7*(e+M+6) + 9*width + 31)
 
-/-- Proposed contract only. Packet construction from an ordinary input
-is NOT included in this interface. -/
+/-- End-to-end simulation specification for `program` on any pre-embedded
+configuration `embed 0 e M fuel c` with `c.1 ≤ e` and `4 * e + 2 ≤ M` (proved
+in `PNP.MovingPacketSimulator`; initial packet preparation is separate). -/
 def IntendedOutput : Prop :=
   ∀ (e M : Nat) (fuel : Word) (c : Config),
     c.1≤e → 4*e+2≤M → ∃ t final,

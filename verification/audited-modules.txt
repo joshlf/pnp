@@ -38,6 +38,7 @@ PNP.ArithmeticTapeValidity
 PNP.ArithmeticTapeWords
 PNP.ArithmeticTranslation
 PNP.AuditSupport
+PNP.AvoidAndIntuitionisticBounds
 PNP.BinaryAssignmentEnumeration
 PNP.BinaryBlock
 PNP.BinaryBooleanize
@@ -125,6 +126,7 @@ PNP.BinaryUnionBounds
 PNP.BinaryUnionDecider
 PNP.BinaryUnionRelocation
 PNP.BinaryUnpairDriver
+PNP.BitLengthTFNPBridge
 PNP.BoundedAcceptance
 PNP.BoundedDecidability
 PNP.BoundedDepthFregeAndInterpolation
@@ -147,6 +149,7 @@ PNP.CodedTableMachine
 PNP.ComprehensionReduction
 PNP.ComputablePeanoProof
 PNP.ComputableTableCompiler
+PNP.ConcreteBoundedArithSNARG
 PNP.ConsistencySwitch
 PNP.ConstructiveKarpLipton
 PNP.ConstructivePrenex
@@ -167,6 +170,7 @@ PNP.EasyWitnessWilliamsBridge
 PNP.EffectiveWitnessSearch
 PNP.EqualityTransport
 PNP.ExistentialClockErasure
+PNP.ExplicitDisperserLinearBounds
 PNP.ExponentialDomination
 PNP.ExtendedFregeTFNPWitnessing
 PNP.ExternalInitializerBlocks
@@ -287,6 +291,7 @@ PNP.OracleRawProgramLimit
 PNP.OracleTapeMachine
 PNP.OracleTapePrimitive
 PNP.OracleTrigger
+PNP.PV1BoundedArithmetic
 PNP.ParallelKtAndWeakProofBarrier
 PNP.PatternLanguage
 PNP.Pi2AdviceVsSigma2Uniform

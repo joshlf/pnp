@@ -1,10 +1,25 @@
 import Foundation.FirstOrder.LJ.Basic
 
-/-! A sound checker for topologically annotated finite LJ derivations.
-Certificates contain syntax, rule tags, and earlier-node indices, never proofs.
-Every premise and conclusion is reconstructed by the actual LJ context and
-rewriting operations. This is the typed finite-syntax checker. `NumericAnnotatedChecker` and
-`NumericValidation` supply its parser and whole-validator computability proof. -/
+/-!
+# Topologically Annotated Intuitionistic Sequent Checker (`PNP.AnnotatedLJChecker`)
+
+This module defines a sound Boolean checker (`valid`) for finite, topologically
+ordered derivations in Foundation's first-order intuitionistic sequent calculus
+`LJ`.
+
+A derivation is represented as a list of `Node`s, each carrying only finite
+syntax: a claimed sequent `Judgment`, a syntactic `Rule` tag with its formula/
+term/context parameters, and a list of `Nat` indices referencing earlier nodes.
+No proof objects are stored in the input. `checkFrom` scans the list from left
+to right, checking each node against the prefix of already-accepted judgments
+(`validNode`) and reconstructing premises and conclusions with `LJ`'s own
+context and rewriting operations. `valid_sound` proves that acceptance yields
+`Nonempty (LJ.Derivation goal.1 goal.2)`.
+
+**Scope boundary:** This is the typed finite-syntax checker. Its numerical
+encoding, parser, and whole-validator computability proof live in
+`NumericAnnotatedChecker` and `NumericValidation`.
+-/
 namespace PNP.AnnotatedLJChecker
 open FFL FFL.FirstOrder
 open scoped FFL.FirstOrder
@@ -12,11 +27,18 @@ open FFL.FirstOrder.LJ
 open Rewriting LawfulSyntacticRewriting
 
 variable {L : Language}
+
+/-- A sequent judgment `(Γ, Ξ)` in intuitionistic `LJ`: a multiset antecedent
+`Γ` and an optional succedent formula `Ξ`. -/
 abbrev Judgment (L : Language) := LJ.Sequent L × LJ.Head L
+
+/-- Existence of a formal `LJ` derivation for judgment `j`. -/
 abbrev Holds (j : Judgment L) := Nonempty (LJ.Derivation j.1 j.2)
 
-/-- Rule parameters are syntax alone. General identity is the checked derived
-eta rule; all other constructors match Foundation's LJ constructors. -/
+/-- Syntactic rule tags for intuitionistic `LJ`. Every parameter is pure
+syntax (sequents, formulas, terms). `identity` corresponds to the derived
+general eta rule (`LJ.Derivation.eta`); every other constructor mirrors the
+corresponding primitive constructor of `LJ.Derivation`. -/
 inductive Rule (L : Language) where
   | identity (φ : Propositionᵢ L)
   | cut (Γ Δ : LJ.Sequent L) (φ : Propositionᵢ L) (Ξ : LJ.Head L)
@@ -40,6 +62,7 @@ inductive Rule (L : Language) where
 
 namespace Rule
 
+/-- Reconstructs the ordered list of premise judgments required by `Rule`. -/
 def premises : Rule L → List (Judgment L)
   | .identity _ => []
   | .cut Γ Δ φ Ξ => [(Γ, some φ), (Δ + {φ}, Ξ)]
@@ -60,6 +83,7 @@ def premises : Rule L → List (Judgment L)
   | .positiveExists Γ φ t => [(Γ, some (φ/[t]))]
   | .negativeExists Γ φ Ξ => [(Γ⁺ + {Rewriting.free φ}, Ξ.shift)]
 
+/-- Reconstructs the conclusion judgment produced by `Rule`. -/
 def conclusion : Rule L → Judgment L
   | .identity φ => ({φ}, some φ)
   | .cut Γ Δ _ Ξ => (Γ + Δ, Ξ)
@@ -80,6 +104,8 @@ def conclusion : Rule L → Judgment L
   | .positiveExists Γ φ _ => (Γ, some (∃¹ φ))
   | .negativeExists Γ φ Ξ => (Γ + {∃¹ φ}, Ξ)
 
+/-- Single-step rule soundness: if every premise judgment of `r` is derivable
+in `LJ`, then `r.conclusion` is derivable in `LJ`. -/
 theorem sound (r : Rule L) (h : ∀ j ∈ r.premises, Holds j) : Holds r.conclusion := by
   cases r with
   | identity φ => exact ⟨LJ.Derivation.eta φ⟩
@@ -136,6 +162,9 @@ theorem sound (r : Rule L) (h : ∀ j ∈ r.premises, Holds j) : Holds r.conclus
       exact ⟨LJ.Derivation.negativeExists d⟩
 end Rule
 
+/-- One step of a linearized, DAG-structured `LJ` proof: its asserted `claim`,
+the justifying `rule`, and the list of indices (`references`) locating each
+required premise among previously validated nodes. -/
 structure Node (L : Language) where
   claim : Judgment L
   rule : Rule L
@@ -143,28 +172,42 @@ structure Node (L : Language) where
 
 variable [L.DecidableEq]
 
+/-- Decidably checks a single `node` against the already-validated prefix
+`known`: `node.claim` must match `node.rule.conclusion`, and looking up each
+index in `node.references` inside `known` must recover `node.rule.premises` in
+order (so out-of-range or forward references fail). -/
 def validNode (known : List (Judgment L)) (node : Node L) : Bool :=
   decide (node.claim = node.rule.conclusion ∧
     node.references.map (fun i => known[i]?) = node.rule.premises.map some)
 
+/-- If every judgment in `known` is derivable in `LJ` and `validNode known node`
+returns `true`, then `node.claim` is derivable in `LJ`. -/
 theorem validNode_sound (known : List (Judgment L)) (node : Node L)
     (hk : ∀ j ∈ known, Holds j) (hn : validNode known node = true) : Holds node.claim := by
   obtain ⟨hc, hr⟩ := of_decide_eq_true hn
   rw [hc]
   apply node.rule.sound
   intro j hj
+  -- Every premise `some j` appears in the mapped lookup list, hence equals
+  -- `known[i]?` for some in-bounds index `i`.
   have hm : some j ∈ node.references.map (fun i => known[i]?) := by
     rw [hr]
     exact List.mem_map.mpr ⟨j, hj, rfl⟩
   obtain ⟨i, _, he⟩ := List.mem_map.mp hm
   exact hk j (List.mem_of_getElem? he)
 
-/-- Earlier-node references are checked against the current prefix only. -/
+/-- Validates a list of nodes left to right, appending each accepted node's
+claim to `known`. Checking against `known` enforces acyclicity: every premise
+reference must point to an earlier node. Returns `none` on the first invalid
+node. -/
 def checkFrom : List (Node L) → List (Judgment L) → Option (List (Judgment L))
   | [], known => some known
   | node :: nodes, known =>
       if validNode known node then checkFrom nodes (known ++ [node.claim]) else none
 
+/-- Inductive soundness of `checkFrom`: starting from a prefix `known` of
+derivable judgments, every judgment in the returned list `result` is derivable
+in `LJ`. -/
 theorem checkFrom_sound (nodes : List (Node L)) (known result : List (Judgment L))
     (hk : ∀ j ∈ known, Holds j) (hc : checkFrom nodes known = some result) :
     ∀ j ∈ result, Holds j := by
@@ -185,12 +228,16 @@ theorem checkFrom_sound (nodes : List (Node L)) (known result : List (Judgment L
           exact validNode_sound known node hk hv
       next => simp at hc
 
-/-- Final claim checking is also ordinary decidable syntax comparison. -/
+/-- Top-level decidable validity check: validates all `nodes` from an empty
+prefix and verifies that the validated judgment at `resultIndex` equals `goal`
+by ordinary decidable syntax equality. -/
 def valid (nodes : List (Node L)) (resultIndex : Nat) (goal : Judgment L) : Bool :=
   match checkFrom nodes [] with
   | none => false
   | some known => decide (known[resultIndex]? = some goal)
 
+/-- Soundness of `valid`: if `valid nodes resultIndex goal = true`, then `goal`
+has a formal `LJ` derivation. -/
 theorem valid_sound (nodes : List (Node L)) (resultIndex : Nat) (goal : Judgment L)
     (hv : valid nodes resultIndex goal = true) : Holds goal := by
   unfold valid at hv

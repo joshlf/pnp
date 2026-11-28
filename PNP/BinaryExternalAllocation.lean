@@ -1,8 +1,21 @@
 import PNP.BinaryExternalSourceLoop
 import PNP.BinaryExternalPacket
 
-/-! The literal allocator copies the source program and builds its reserve via
-physical compact-field increments, restoring every source bit before return. -/
+/-!
+# Initializer Memory Allocation Phase (`PNP.BinaryExternalAllocation`)
+
+This module verifies the allocation phase of `ExternalInitializerCandidate.program`
+from `"parsed"` to `"packetMark"`: starting from the parsed fields
+`[1^e, 0^|x|, x, 1^s]` followed by `5e + 9` explicitly supplied blanks, it:
+
+1. Inserts a blank separator and copies `1^e` via `sourceLoop` (`copyE`).
+2. Inserts a second blank separator, initializes the constant reservoir `7` via
+   seven installed `BinaryUnaryIncrement.First` calls (`reserve_constants`),
+   and adds `4e` more via `sourceLoop` (`reserveE`), building the `4e + 7`
+   unary reservoir alongside `1^e` and `1^s`.
+3. Restores all source bits and positions the head at `"packetMark"` in exact
+   physical transition count `cost e x.length s` (`allocates`).
+-/
 namespace PNP.BinaryExternalAllocation
 open PNP.BinaryMachine PNP.ClockedSearch PNP.ExternalInitializerCandidate
 open PNP.SelectedDispatchCandidate (Block)
@@ -23,7 +36,9 @@ private theorem return_across (n out : String) (ws : List Word) (L R : List Symb
   rw [←passed_eq,passed_mirror,total_mirror,mirror_length] at h
   exact h
 
-/-- Seven installed library calls create the constant part of the reservoir. -/
+/-- Seven consecutive installed `BinaryUnaryIncrement.First` calls
+(`"reserveConst0"`..`"reserveConst6"`) create the constant `7`-unit base of the
+unary reservoir, consuming `7` reserved blanks in `49 + 7 * base s` steps. -/
 theorem reserve_constants (s : Nat) (L R : List Symbol) :
     Executes (step program) (record (addr "reserveConst0") 0 s L (blanks 7++R))
       (49+7*base s) (record (addr "reserveReturn") 7 s L R) := by
@@ -47,11 +62,13 @@ theorem reserve_constants (s : Nat) (L R : List Symbol) :
   have hseven : names 7="reserveReturn" := by rfl
   simpa only [hzero,hseven,incCost,Nat.mul_zero,Nat.zero_add] using h
 
-/-- Exact allocation cost, with the compact increment's empty/nonempty
-second-field convention retained explicitly. -/
+/-- Exact physical transition count of the allocation phase, expressed in terms
+of `base s` (which distinguishes `s = 0` from `s > 0`). -/
 def cost (e n s : Nat) : Nat :=
   23*e*e+8*e*n+(89+5*base s)*e+10*n+10*s+87+7*base s
 
+/-- Expanded polynomial form of `cost e n s`, making the `s = 0` vs `s > 0`
+branch of `base s` explicit. -/
 theorem cost_eq (e n s : Nat) : cost e n s=
     23*e*e+8*e*n+10*e*s+119*e+10*n+24*s+129+
       (if s=0 then 0 else 10*e+14) := by
@@ -62,8 +79,10 @@ theorem cost_eq (e n s : Nat) : cost e n s=
   · simp only [cost,base,hs,↓reduceIte]
     ring
 
-/-- All allocation rows, from the parser's first anchor to the future packet
-anchor. The supplied blank tail is consumed by actual insertions/increments. -/
+/-- End-to-end execution of the allocation phase from `"parsed"` to
+`"packetMark"`: duplicates `1^e`, allocates the `4e + 7` reservoir, consumes
+all `5e + 9` supplied blanks, and leaves `[1^e, 0^|x|, x]` intact on the left
+tape in exact cost `cost e x.length s`. -/
 theorem allocates (e : Nat) (x : Word) (s : Nat) (L R : List Symbol) :
     Executes (step program)
       (addr "parsed",L,none,

@@ -14,6 +14,7 @@ open PNP.StandardRoot PNP.ArithmeticTranslation
 
 variable {L : Language} [L.DecidableEq]
 
+/-- Universally closes `k` free variables of an `LJ` derivation `Γ ⊢ᴸᴶ¹ A` when `Γ` is invariant under context shift. -/
 def closeDerivation {Γ : LJ.Sequent L} (hΓ : Γ⁺ = Γ)
     {A : Propositionᵢ L} (d : Γ ⊢ᴸᴶ¹ A) :
     (k : Nat) → Γ ⊢ᴸᴶ¹ ∀¹* (Rew.fixitr 0 k ▹ A)
@@ -23,6 +24,7 @@ def closeDerivation {Γ : LJ.Sequent L} (hΓ : Γ⁺ = Γ)
       apply positiveForall
       exact (closeDerivation hΓ d k).cast (by rw [hΓ]) (by simp)
 
+/-- Instantiates an `n`-fold universal closure `Γ ⊢ᴸᴶ¹ ∀¹* A` with a tuple of syntactic terms `ts`. -/
 def specializeClosure {Γ : LJ.Sequent L} :
     {n : Nat} → {A : Semipropositionᵢ L n} →
       (Γ ⊢ᴸᴶ¹ ∀¹* A) → (ts : Fin n → SyntacticTerm L) → Γ ⊢ᴸᴶ¹ A ⇜ ts
@@ -41,6 +43,7 @@ def specializeClosure {Γ : LJ.Sequent L} :
       · cases j using Fin.cases <;> simp [Rew.comp_app]
       · simp [Rew.comp_app]
 
+/-- Substituting parameter terms `ts` into the bounded induction schema `boundedSuccInd B` yields the single-variable intuitionistic induction formula `succIndI`. -/
 theorem instantiateInduction {n : Nat} (B : Semisentenceᵢ ℒₒᵣ (n + 1))
     (ts : Fin n → SyntacticTerm ℒₒᵣ) :
     (Rewriting.emb (boundedSuccInd B) : Semipropositionᵢ ℒₒᵣ n) ⇜ ts =
@@ -71,6 +74,7 @@ theorem instantiateInduction {n : Nat} (B : Semisentenceᵢ ℒₒᵣ (n + 1))
     · exact Empty.elim j
 
 omit [L.DecidableEq] in
+/-- The Gödel–Gentzen double-negation translation commutes with `n`-fold universal closure `∀¹*`. -/
 @[simp] theorem doubleNegation_allClosure {ξ : Type*} {n : Nat}
     (A : Semiformula L ξ n) : (∀¹* A)ᴺ = ∀¹* Aᴺ := by
   induction n with
@@ -89,6 +93,7 @@ def closeNegative {Γ : Multiset (Sentenceᵢ L)} {A : Proposition L}
   simp [Semiformula.univCl',
     Semiformula.rew_doubleNegation]
 
+/-- Translates every base axiom of `PeanoMinus` into a `Heyting` derivation of its negative translation `Aᴺ`. -/
 def baseTranslation {A : ArithmeticSentence} (hA : A ∈ PeanoMinus) :
     Heyting.Proof Aᴺ := by
   refine ⟨⦃intuitionisticReading A⦄, ?_, ?_⟩
@@ -100,9 +105,11 @@ def baseTranslation {A : ArithmeticSentence} (hA : A ∈ PeanoMinus) :
       Semiformula.emb_doubleNegation] using
       PNP.ReadingTranslation.readingToNegative (Rewriting.emb A)
 
+/-- The universal closure of the `Heyting` induction axiom for the negatively translated closed body of `A`. -/
 def inductionAxiom (A : ArithmeticSemiproposition 1) : Sentenceᵢ ℒₒᵣ :=
   ∀¹* boundedSuccInd (PNP.CloseParameters.closeBody A)ᴺ
 
+/-- `inductionAxiom A` is an axiom of `Heyting` arithmetic. -/
 theorem inductionAxiom_mem (A : ArithmeticSemiproposition 1) :
     inductionAxiom A ∈ Heyting :=
   Or.inr ⟨A.fvSup, (PNP.CloseParameters.closeBody A)ᴺ, rfl⟩
@@ -127,6 +134,7 @@ def openInductionTranslation (A : ArithmeticSemiproposition 1) :
     db.cast (heq := by rw [instantiateInduction, hbody])
   exact cutOne di (inductionTranslation A).2
 
+/-- Constructs a `Heyting` derivation of the negative translation of the `Peano` successor-induction axiom for `A`. -/
 def inductionTranslationProof (A : ArithmeticSemiproposition 1) :
     Heyting.Proof (Arithmetic.succInd A).univClᴺ := by
   refine ⟨⦃inductionAxiom A⦄, ?_, ?_⟩
@@ -137,6 +145,7 @@ def inductionTranslationProof (A : ArithmeticSemiproposition 1) :
   · exact closeNegative (A := Arithmetic.succInd A) (Γ := ⦃inductionAxiom A⦄)
       ((openInductionTranslation A).cast (by simp))
 
+/-- Translates every axiom of `Peano` (base or induction) into a `Heyting` derivation of `Aᴺ`. -/
 noncomputable def paAxiomTranslation {A : ArithmeticSentence} (hA : A ∈ Peano) :
     Heyting.Proof Aᴺ := Classical.choice <| by
   rcases hA with hA | ⟨B, _, rfl⟩
@@ -154,6 +163,7 @@ noncomputable def paToHeyting {A : ArithmeticSentence} (d : Peano.Proof A) :
       exact ⟨paAxiomTranslation hB⟩)
     (PNP.NegativeTranslation.translateTheory d)
 
+/-- Gödel–Gentzen negative translation theorem: every `Peano`-provable sentence `A` has its negative translation `Aᴺ` provable in `Heyting`. -/
 theorem pa_to_heyting {A : ArithmeticSentence} (h : Peano ⊢ A) :
     Heyting ⊢ Aᴺ :=
   Nonempty.map paToHeyting h

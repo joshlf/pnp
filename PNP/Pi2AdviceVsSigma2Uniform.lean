@@ -7,20 +7,34 @@ import PNP.ArithmeticPowerLaws
 import PNP.ReifiedPartrec
 
 /-!
-# $\Pi_2^0$ Fixed-Bound Advice vs. $\Sigma_2^0$ Class-Level Non-Uniform Advice
+# $\Pi_2^0$ Fixed-Bound Advice vs. $\Sigma_2^0$ Class-Level Non-Uniform Advice (`PNP.Pi2AdviceVsSigma2Uniform`)
 
-Establishes the sharp phase transition between fixed-polynomial non-uniform advice ($\Pi_2^0$)
-and class-level polynomial advice ($\Sigma_2^0$) over `Peano`, `StandardRoot.Heyting`,
-`OpenHeyting`, and `OpenInduction.H`:
-1. **Tier 1a:** Pointwise constructive $\Pi_2^0$ extraction, pointwise `Q1`/`Q2`, and total
-   `Nat.rfind` / `#[]`-axiom `Nat.Partrec.Code` witness search (`pi2WitnessFinderCode`).
-2. **Tier 1b:** Uniform Friedman–Dragalin $\Pi_2^0$-conservativity and Markov's rule over
-   `StandardRoot.Heyting`, `OpenHeyting`, and `OpenInduction.H` via Friedman's 1978 $A$-translation.
-3. **Tier 1 vs. Tier 2 Dissection:** Fixed-degree HFS advice (`FixedSizeAdvice`) enjoys uniform
-   `Peano`/`Heyting`/`OpenHeyting` conservativity and `Q1`/`Q2` stability, whereas class-level
-   degree-quantified advice (`ClassLevelPolyAdvice := ∃¹ switchedAdviceCert`, `PrenexBounded`)
-   holds at degree `0` on `Nat` and is `Peano`-provable, yet under `[Consistent Peano]` admits
-   no `Peano`-certified standard degree and fails in `Heyting` and `OpenHeyting`.
+This module establishes the sharp logical separation between fixed-polynomial
+non-uniform advice ($\Pi_2^0$) and class-level degree-quantified polynomial
+advice ($\Sigma_2^0$) across `Peano`, `StandardRoot.Heyting`, `OpenHeyting`,
+and `OpenInduction.H`:
+
+1. **Pointwise $\Pi_2^0$ extraction and computable witness search**: For any
+   `Bounded` binary relation `R`, `Peano ⊢ ∀¹ (∃¹ R)` yields pointwise standard
+   witnesses in `Peano`, `Heyting`, `OpenHeyting`, and `OpenInduction.H`,
+   pointwise double-negation stability, and a total axiom-free
+   (`Lean.collectAxioms = #[]`) `Nat.Partrec.Code` witness finder
+   (`pi2WitnessFinderCode`) when `R` is reified as a `PrimrecAST`.
+2. **Uniform Friedman–Dragalin $\Pi_2^0$-conservativity**: Implements
+   Friedman's 1978 $A$-translation (`friedman`, `friedman_lj`, `friedman_openTheory`),
+   proves bounded-formula elimination (`friedman_bounded_elim`), and derives
+   Markov's rule (`friedman_pi2_markov_rule`) and full uniform
+   $\Pi_2^0$-conservativity (`friedman_pi2_conservativity`) over
+   `StandardRoot.Heyting`, `OpenHeyting`, and `OpenInduction.H`.
+3. **Fixed-degree vs. class-level advice separation**: Fixed-degree HFS advice
+   (`FixedSizeAdvice Check c k`) is $\Pi_2^0$ and therefore enjoys uniform
+   `Peano`/`Heyting`/`OpenHeyting` conservativity and double-negation stability
+   (`fixedSizeAdvice_conservativity`, `fixedSizeAdvice_q1_q2`). By contrast,
+   class-level degree-quantified advice (`ClassLevelPolyAdvice := ∃¹ switchedAdviceCert`,
+   with `PrenexBounded switchedAdviceCert`) holds at degree `0` on `Nat` and is
+   provable in `Peano`, yet under `[Consistent Peano]` admits no `Peano`-provable
+   standard degree `d` and is neither provable nor double-negation stable in
+   `Heyting` or `OpenHeyting` (`classLevelPolyAdvice_separation`).
 -/
 
 namespace PNP.Pi2AdviceVsSigma2Uniform
@@ -33,8 +47,9 @@ open PNP.BoundedErasure PNP.BoundedTranslation PNP.HeytingKleeneSlash PNP.Readin
 open PNP.ArithmeticCoding PNP.ArithmeticEvaluator PNP.ArithmeticPowerLaws PNP.HFSWordTable
 open PNP.ReifiedPartrec
 
-/-! ## 1. Tier 1a — Pointwise $\Pi_2^0$ Extraction & `#[]`-Axiom Witness Finder -/
+/-! ## 1. Pointwise $\Pi_2^0$ Extraction & Axiom-Free Witness Finder -/
 
+/-- Every syntactically `Bounded` semisentence lies in `Foundation`'s `𝚺ᴬ₁` hierarchy. -/
 theorem bounded_is_sigma1 {n : Nat} {S : ArithmeticSemisentence n} (h0 : Bounded S) :
     ℬ[<, ℒₒᵣ].Hierarchy 𝚺 1 S := by
   induction h0 with
@@ -83,7 +98,7 @@ theorem pi2_pointwise_constructive_extraction
     (existential_iff_pa_certificate (pi2Fiber R n) (.matrix (hR.rew _))).mpr ⟨c, (subst_pi2Fiber R c n).symm ▸ hpa_inst⟩
   exact ⟨⟨c, hpa_inst⟩, hhey, (openHeyting_provable_iff _).mpr hhey, (openTheory_provable_iff _).mpr hhey⟩
 
-/-- Pointwise `Q1` and `Q2` stability hold for every `Peano`-provable $\Pi_2^0$ sentence. -/
+/-- Pointwise constructive witnessing and double-negation stability hold for every `Peano`-provable $\Pi_2^0$ sentence. -/
 theorem pi2_pointwise_q1_q2 (R : ArithmeticSemisentence 2) (hR : Bounded R) (hpa : Peano ⊢ ∀¹ (∃¹ R)) (n : Nat) :
     (Heyting ⊢ ∃¹ (intuitionisticReading (pi2Fiber R n))) ∧
     (Heyting ⊢ (∼∼(∃¹ (intuitionisticReading (pi2Fiber R n))) 🡒 ∃¹ (intuitionisticReading (pi2Fiber R n)))) ∧
@@ -92,15 +107,17 @@ theorem pi2_pointwise_q1_q2 (R : ArithmeticSemisentence 2) (hR : Bounded R) (hpa
   obtain ⟨_, hhey, hoh, _⟩ := pi2_pointwise_constructive_extraction R hR hpa n
   exact ⟨hhey, Nonempty.map PNP.ObjectLogic.implyOfProof hhey, hoh, Nonempty.map PNP.ObjectLogic.implyOfProof hoh⟩
 
-/-- Executable `#[]`-axiom `Nat.Partrec.Code` witness finder compiled from a `PrimrecAST`. -/
+/-- Executable axiom-free (`Lean.collectAxioms = #[]`) `Nat.Partrec.Code` witness finder compiled from a `PrimrecAST`. -/
 def pi2WitnessFinderCode (predAST : PrimrecAST) : Nat.Partrec.Code := rfindBoolCode (compileAST predAST)
 
 /-- Unbounded partial-recursive witness search over `rBool n c`. -/
 def pi2WitnessSearch (rBool : Nat → Nat → Bool) (n : Nat) : Part Nat := Nat.rfind fun c => Part.some (rBool n c)
 
+/-- Unbounded witness search `pi2WitnessSearch rBool` is partial recursive whenever `rBool` is primitive recursive. -/
 theorem pi2WitnessSearch_partrec {rBool : Nat → Nat → Bool} (hr : Primrec₂ rBool) :
     Partrec (pi2WitnessSearch rBool) := Partrec.rfind hr.to_comp
 
+/-- If `Peano ⊢ ∀¹ (∃¹ R)` for a `Bounded` matrix `R` represented by `rBool`, then `pi2WitnessSearch rBool n` halts on every `n` with a `Peano`- and `Heyting`-provable witness. -/
 theorem pi2WitnessSearch_total_of_pa (R : ArithmeticSemisentence 2) (hR : Bounded R)
     (rBool : Nat → Nat → Bool) (hrep : ∀ n c : Nat, rBool n c = true ↔ R.Evalb (M := Nat) ![c, n])
     (hpa : Peano ⊢ ∀¹ (∃¹ R)) (n : Nat) :
@@ -116,6 +133,7 @@ theorem pi2WitnessSearch_total_of_pa (R : ArithmeticSemisentence 2) (hR : Bounde
   have hpa_c := pa_instance_of_nat_bounded hR hev
   exact ⟨htrue, hev, hpa_c, (BoundedTranslation.reading_provable_iff_pa _ (.matrix (hR.rew _))).mpr hpa_c⟩
 
+/-- Existence of a `Nat.Partrec.Code` totally implementing `pi2WitnessSearch rBool` whenever `Peano ⊢ ∀¹ (∃¹ R)` and `rBool` is primitive recursive. -/
 theorem pi2WitnessFinder_of_primrec (R : ArithmeticSemisentence 2) (hR : Bounded R)
     (rBool : Nat → Nat → Bool) (hr : Primrec₂ rBool)
     (hrep : ∀ n c : Nat, rBool n c = true ↔ R.Evalb (M := Nat) ![c, n]) (hpa : Peano ⊢ ∀¹ (∃¹ R)) :
@@ -124,6 +142,7 @@ theorem pi2WitnessFinder_of_primrec (R : ArithmeticSemisentence 2) (hR : Bounded
   refine ⟨code, fun n => let hev : code.eval n = pi2WitnessSearch rBool n := by simpa [Part.map_id'] using congrFun hcode n
     ⟨hev, hev ▸ (pi2WitnessSearch_total_of_pa R hR rBool hrep hpa n).1⟩⟩
 
+/-- Totality of the explicit compiled finder `pi2WitnessFinderCode predAST` whenever `predAST` represents a `Peano`-provably total `Bounded` relation `R`. -/
 theorem pi2WitnessFinderCode_total_of_pa (predAST : PrimrecAST) (R : ArithmeticSemisentence 2) (hR : Bounded R)
     (rBool : Nat → Nat → Bool) (hast : ∀ n c : Nat, evalAST predAST (Nat.pair n c) = (rBool n c).toNat)
     (hrep : ∀ n c : Nat, rBool n c = true ↔ R.Evalb (M := Nat) ![c, n]) (hpa : Peano ⊢ ∀¹ (∃¹ R)) (n : Nat) :
@@ -132,11 +151,12 @@ theorem pi2WitnessFinderCode_total_of_pa (predAST : PrimrecAST) (R : ArithmeticS
     rfindBoolCode_eval_bool (fun a c => by rw [compileAST_sound predAST (Nat.pair a c), hast a c]) n
   exact ⟨heq, heq ▸ (pi2WitnessSearch_total_of_pa R hR rBool hrep hpa n).1⟩
 
-/-! ## 2. Tier 1b — Full Uniform Friedman–Dragalin $\Pi_2^0$-Conservativity -/
+/-! ## 2. Uniform Friedman–Dragalin $\Pi_2^0$-Conservativity -/
 
 /-- Lift a `0`-bound-variable open formula under `n` binders without capturing free variables. -/
 def bLift (n : Nat) : Rew ℒₒᵣ Nat 0 Nat n := Rew.bind Fin.elim0 Semiterm.fvar
 
+/-- Lifting a closed-bound proposition across `0` binders (`bLift 0`) is the identity rewrite. -/
 @[simp] lemma bLift_zero : bLift 0 = Rew.id := by ext i; exact i.elim0; rfl
 private lemma bShift_comp_bLift (n : Nat) : (Rew.bShift : Rew ℒₒᵣ Nat n Nat (n + 1)).comp (bLift n) = bLift (n + 1) := by
   ext i; exact i.elim0; simp [bLift, Rew.comp_app]
@@ -152,16 +172,25 @@ def friedman (A : Propositionᵢ ℒₒᵣ) : {n : Nat} → Semipropositionᵢ �
   | _, .all φ => ∀¹ (friedman A φ)
   | _, .exs φ => ∃¹ (friedman A φ)
 
+/-- Friedman's $A$-translation on optional `LJ` succedent heads (`none ↦ A`, `some φ ↦ friedman A φ`). -/
 def friedmanHead (A : Propositionᵢ ℒₒᵣ) : LJ.Head ℒₒᵣ → Propositionᵢ ℒₒᵣ
   | none => A | some φ => friedman A φ
 
+/-- Unfolding rule for `friedman A ⊥`. -/
 @[simp] lemma friedman_falsum (A : Propositionᵢ ℒₒᵣ) : friedman A (⊥ : Propositionᵢ ℒₒᵣ) = A := by simp [friedman]
+/-- Unfolding rule for `friedman A (.rel r ts)`. -/
 @[simp] lemma friedman_rel {k} (A : Propositionᵢ ℒₒᵣ) (r : (ℒₒᵣ).Rel k) (ts : Fin k → SyntacticTerm ℒₒᵣ) : friedman A (.rel r ts) = .rel r ts ⋎ A := by simp [friedman]
+/-- Unfolding rule for `friedman A (φ ⋏ ψ)`. -/
 @[simp] lemma friedman_and {n} (A : Propositionᵢ ℒₒᵣ) (φ ψ : Semipropositionᵢ ℒₒᵣ n) : friedman A (φ ⋏ ψ) = friedman A φ ⋏ friedman A ψ := rfl
+/-- Unfolding rule for `friedman A (φ ⋎ ψ)`. -/
 @[simp] lemma friedman_or {n} (A : Propositionᵢ ℒₒᵣ) (φ ψ : Semipropositionᵢ ℒₒᵣ n) : friedman A (φ ⋎ ψ) = friedman A φ ⋎ friedman A ψ := rfl
+/-- Unfolding rule for `friedman A (φ 🡒 ψ)`. -/
 @[simp] lemma friedman_imp {n} (A : Propositionᵢ ℒₒᵣ) (φ ψ : Semipropositionᵢ ℒₒᵣ n) : friedman A (φ 🡒 ψ) = friedman A φ 🡒 friedman A ψ := rfl
+/-- Unfolding rule for `friedman A (∀¹ φ)`. -/
 @[simp] lemma friedman_all {n} (A : Propositionᵢ ℒₒᵣ) (φ : Semipropositionᵢ ℒₒᵣ (n + 1)) : friedman A (∀¹ φ) = ∀¹ (friedman A φ) := rfl
+/-- Unfolding rule for `friedman A (∃¹ φ)`. -/
 @[simp] lemma friedman_exs {n} (A : Propositionᵢ ℒₒᵣ) (φ : Semipropositionᵢ ℒₒᵣ (n + 1)) : friedman A (∃¹ φ) = ∃¹ (friedman A φ) := rfl
+/-- Unfolding rule for `friedman A (∼φ)` as `friedman A φ 🡒 A`. -/
 @[simp] lemma friedman_neg₀ (A φ : Propositionᵢ ℒₒᵣ) : friedman A (∼φ) = (friedman A φ 🡒 A) := by simp [Semiformulaᵢ.neg_def]
 private lemma friedman_allClosure {n} (A : Propositionᵢ ℒₒᵣ) (φ : Semipropositionᵢ ℒₒᵣ n) : friedman A (∀¹* φ) = ∀¹* (friedman A φ) := by
   induction n with | zero => rfl | succ n ih => simpa only [allClosure_succ, friedman_all] using ih (∀¹ φ)
@@ -186,12 +215,16 @@ theorem friedman_rew {n₁ n₂ : Nat} (A : Propositionᵢ ℒₒᵣ) (ω : Rew 
   | hAll _ ih => simp only [friedman, Rewriting.app_all, ih ω.q (hq ω hω)]
   | hExs _ ih => simp only [friedman, Rewriting.app_exs, ih ω.q (hq ω hω)]
 
+/-- `friedman` commutes with free-variable shifting `Rewriting.shift`. -/
 lemma friedman_shift {n} (A : Propositionᵢ ℒₒᵣ) (φ : Semipropositionᵢ ℒₒᵣ n) : Rewriting.shift (friedman A φ) = friedman (Rewriting.shift A) (Rewriting.shift φ) :=
   friedman_rew A Rew.shift Rew.shift (fun _ => rfl) φ
+/-- `friedman` commutes with freeing bound variable `#0` (`Rewriting.free`). -/
 lemma friedman_free {n} (A : Propositionᵢ ℒₒᵣ) (φ : Semipropositionᵢ ℒₒᵣ (n + 1)) : Rewriting.free (friedman A φ) = friedman (Rewriting.shift A) (Rewriting.free φ) :=
   friedman_rew A Rew.free Rew.shift (fun _ => rfl) φ
+/-- `friedman` commutes with simultaneous term substitution `φ ⇜ ts`. -/
 lemma friedman_substs {n₁ n₂} (A : Propositionᵢ ℒₒᵣ) (φ : Semipropositionᵢ ℒₒᵣ n₁) (ts : Fin n₁ → Semiterm ℒₒᵣ Nat n₂) : (friedman A φ) ⇜ ts = friedman A (φ ⇜ ts) := by
   simpa using friedman_rew A (Rew.subst ts) Rew.id (fun _ => rfl) φ
+/-- `friedman` commutes with single-variable term substitution `φ/[t]`. -/
 lemma friedman_subst (A : Propositionᵢ ℒₒᵣ) (φ : Semipropositionᵢ ℒₒᵣ 1) (t : SyntacticTerm ℒₒᵣ) : (friedman A φ)/[t] = friedman A (φ/[t]) := friedman_substs A φ ![t]
 
 /-- Ex falso quodlibet under Friedman's translation: `A` entails `friedman A φ` in pure `LJ`. -/
@@ -246,6 +279,7 @@ private theorem h_dec_elim_nrel {P A : Propositionᵢ ℒₒᵣ} (hdec : H ⊢ P
     mdp (FiniteContext.by_axm (by simp) : [P, (P ⋎ A) 🡒 A] ⊢[H] (P ⋎ A) 🡒 A)
       (A_intro_left (FiniteContext.by_axm (by simp) : [P, (P ⋎ A) 🡒 A] ⊢[H] P))) or₁ (FiniteContext.of hdec)
 
+/-- Monotonicity of Friedman's translation on faithful readings of classical formulas: `H ⊢ intuitionisticReading B → friedman A (intuitionisticReading B)`. -/
 theorem reading_imp_friedman {ξ : Type*} {n : Nat} (B : Semiformula ℒₒᵣ ξ n) :
     ∀ (ω : Rew ℒₒᵣ ξ n Nat 0) (A : Propositionᵢ ℒₒᵣ), H ⊢ intuitionisticReading (ω ▹ B) 🡒 friedman A (intuitionisticReading (ω ▹ B)) := by
   induction B using Semiformula.rec' with
@@ -486,36 +520,48 @@ theorem friedman_pi2_conservativity (R : ArithmeticSemisentence 2) (hR : Bounded
   · intro hhey
     exact (PNP.HAClassicalEmbedding.reading_provable_iff (∀¹ (∃¹ R))).mp (PNP.HAClassicalEmbedding.heyting_to_pa hhey)
 
+/-- Uniform Friedman–Dragalin $\Pi_2^0$-conservativity transferred to `OpenHeyting`. -/
 theorem friedman_pi2_openHeyting_conservativity (R : ArithmeticSemisentence 2) (hR : Bounded R) :
     (Peano ⊢ ∀¹ (∃¹ R)) ↔ (OpenHeyting ⊢ ∀¹ (∃¹ intuitionisticReading R)) :=
   (friedman_pi2_conservativity R hR).trans (openHeyting_provable_iff _).symm
 
+/-- Uniform Friedman–Dragalin $\Pi_2^0$-conservativity transferred to `OpenInduction.H`. -/
 theorem friedman_pi2_openTheory_conservativity (R : ArithmeticSemisentence 2) (hR : Bounded R) :
     (Peano ⊢ ∀¹ (∃¹ R)) ↔ (PNP.OpenInduction.H ⊢ ((∀¹ (∃¹ intuitionisticReading R) : Sentenceᵢ ℒₒᵣ) : Propositionᵢ ℒₒᵣ)) :=
   (friedman_pi2_conservativity R hR).trans (openTheory_provable_iff _).symm
 
-/-! ## 3. Tier 1 — Fixed-Polynomial Non-Uniform Advice (`FixedSizeAdvice`) -/
+/-! ## 3. Fixed-Polynomial Non-Uniform Advice (`FixedSizeAdvice`) -/
 
+/-- Syntactic `ℒₒᵣ` term `t^k` built by iterating multiplication `k` times. -/
 def powTerm {m : Nat} (t : Semiterm ℒₒᵣ Empty m) : Nat → Semiterm ℒₒᵣ Empty m
   | 0 => ‘1’ | k + 1 => ‘!!(powTerm t k) * !!t’
+/-- Syntactic polynomial bound term `c * (t + 1)^k` in `ℒₒᵣ`. -/
 def polyBoundTerm {m : Nat} (c k : Nat) (t : Semiterm ℒₒᵣ Empty m) : Semiterm ℒₒᵣ Empty m := ‘↑c * !!(powTerm ‘!!t + 1’ k)’
+/-- `𝚺ᴬ₀` predicate asserting that `a` is an HFS sequence of length at most `c * (n + 1)^k`. -/
 def adviceSizeBound (c k : Nat) : 𝚺ᴬ₀.Semisentence 2 := .mkSigma “a n. :Seq a ∧ ∃ l <⁺ !!(polyBoundTerm c k #1), !lhDef l a”
+/-- Combined `Bounded` advice matrix requiring `a` to satisfy `adviceSizeBound c k` and `Check a n`. -/
 def AdviceMatrix (Check : ArithmeticSemisentence 2) (c k : Nat) : ArithmeticSemisentence 2 := (adviceSizeBound c k).val ⋏ Check
+/-- Fixed-polynomial non-uniform advice sentence `∀ n ∃ a, AdviceMatrix Check c k a n`. -/
 def FixedSizeAdvice (Check : ArithmeticSemisentence 2) (c k : Nat) : ArithmeticSentence := ∀¹ (∃¹ (AdviceMatrix Check c k))
+/-- Bounded table-advice check asserting that HFS table `a` agrees with `Lang` on all `x < n`. -/
 def tableAdviceCheck (Lang : ArithmeticSemisentence 1) : ArithmeticSemisentence 2 := “a n. ∀ x < n, (!tableMemDef.val a x ↔ !Lang x)”
 
+/-- `AdviceMatrix Check c k` is syntactically `Bounded` whenever `Check` is `Bounded`. -/
 theorem adviceMatrix_bounded {Check : ArithmeticSemisentence 2} (hCheck : Bounded Check) (c k : Nat) : Bounded (AdviceMatrix Check c k) :=
   .and (PNP.ArithmeticCertificateNormalForm.bounded_of_closure (Bounding.Hierarchy.zero_iff_bounded.mp (adviceSizeBound c k).sigma_prop)) hCheck
 
+/-- `tableAdviceCheck Lang` is syntactically `Bounded` whenever `Lang` is `Bounded`. -/
 theorem tableAdviceCheck_bounded {Lang : ArithmeticSemisentence 1} (hLang : Bounded Lang) : Bounded (tableAdviceCheck Lang) :=
   have htab : Bounded tableMemDef.val := PNP.ArithmeticCertificateNormalForm.bounded_of_closure (Bounding.Hierarchy.zero_iff_bounded.mp tableMemDef.sigma_prop)
   Bounded.ball (.and (.or (htab.rew _).neg (hLang.rew _)) (.or (hLang.rew _).neg (htab.rew _)))
 
+/-- Uniform `Peano`/`Heyting`/`OpenHeyting` conservativity for every `FixedSizeAdvice Check c k` with `Bounded Check`. -/
 theorem fixedSizeAdvice_conservativity (Check : ArithmeticSemisentence 2) (hCheck : Bounded Check) (c k : Nat) :
     ((Peano ⊢ FixedSizeAdvice Check c k) ↔ (Heyting ⊢ ∀¹ (∃¹ intuitionisticReading (AdviceMatrix Check c k)))) ∧
     ((Peano ⊢ FixedSizeAdvice Check c k) ↔ (OpenHeyting ⊢ ∀¹ (∃¹ intuitionisticReading (AdviceMatrix Check c k)))) :=
   ⟨friedman_pi2_conservativity _ (adviceMatrix_bounded hCheck c k), friedman_pi2_openHeyting_conservativity _ (adviceMatrix_bounded hCheck c k)⟩
 
+/-- From `Peano ⊢ FixedSizeAdvice Check c k` (`Bounded Check`), derives uniform `Heyting`/`OpenHeyting` provability, double-negation stability, and pointwise standard `Peano`-certified advice codes. -/
 theorem fixedSizeAdvice_q1_q2 (Check : ArithmeticSemisentence 2) (hCheck : Bounded Check) (c k : Nat) (hpa : Peano ⊢ FixedSizeAdvice Check c k) :
     (Heyting ⊢ ∀¹ (∃¹ intuitionisticReading (AdviceMatrix Check c k))) ∧
     (Heyting ⊢ (∼∼(∀¹ (∃¹ intuitionisticReading (AdviceMatrix Check c k))) 🡒 ∀¹ (∃¹ intuitionisticReading (AdviceMatrix Check c k)))) ∧
@@ -527,7 +573,7 @@ theorem fixedSizeAdvice_q1_q2 (Check : ArithmeticSemisentence 2) (hCheck : Bound
   exact ⟨hhey, Nonempty.map PNP.ObjectLogic.implyOfProof hhey, hoh, Nonempty.map PNP.ObjectLogic.implyOfProof hoh,
     fun n => (pi2_pointwise_constructive_extraction _ (adviceMatrix_bounded hCheck c k) hpa n).1⟩
 
-/-! ## 4. Tier 2 — Class-Level Polynomial Advice (`ClassLevelPolyAdvice`) -/
+/-! ## 4. Class-Level Polynomial Advice (`ClassLevelPolyAdvice`) -/
 
 /-- `𝚷ᴬ₁` degree-`d` HFS advice specification switched by `WitnessBoundedSwitch.leastHitDef`. -/
 noncomputable def switchedAdvicePi : 𝚷ᴬ₁.Semisentence 1 := .mkPi
@@ -536,8 +582,11 @@ noncomputable def switchedAdvicePi : 𝚷ᴬ₁.Semisentence 1 := .mkPi
     (∀ r <⁺ n, !PNP.WitnessBoundedSwitch.leastHitDef.val r →
       ∀ req, !powerDef.val req (r + 1) (n + 1) → ∃ a <⁺ a₀, :Seq a ∧ ∃ l <⁺ B, !lhDef l a ∧ req ≤ l)”
 
+/-- `PrenexBounded` normal form `∀¹ (collectPi1 switchedAdvicePi)` certifying degree-`d` switched advice. -/
 noncomputable def switchedAdviceCert : ArithmeticSemisentence 1 := ∀¹ (PNP.ConstructivePrenex.collectPi1 switchedAdvicePi.val)
+/-- Class-level degree-quantified polynomial advice sentence `∃ d, switchedAdviceCert d`. -/
 noncomputable def ClassLevelPolyAdvice : ArithmeticSentence := ∃¹ switchedAdviceCert
+/-- `switchedAdviceCert` satisfies the syntactic `PrenexBounded` predicate. -/
 theorem switchedAdviceCert_supported : PrenexBounded switchedAdviceCert :=
   PNP.ConstructivePrenex.collectPi1_prenexBounded switchedAdvicePi.pi_prop
 
@@ -587,9 +636,11 @@ end SwitchedAdviceSemantics
 
 attribute [irreducible] switchedAdviceCert
 
+/-- Under `Consistent Peano`, degree `0` satisfies `switchedAdviceCert` in the standard model `Nat`. -/
 theorem switchedAdviceCert_degree_zero_nat [Entailment.Consistent Peano] : switchedAdviceCert.Evalb (M := Nat) ![0] := by
   rw [switchedAdviceCert_eval]; exact switchedAdvicePi_of_no_hit ((standard_consistent Peano).mpr inferInstance)
 
+/-- `Peano` unconditionally proves `ClassLevelPolyAdvice` (by case-splitting in any model `M` on whether `M` has a PA contradiction proof). -/
 theorem pa_classLevelPolyAdvice : Peano ⊢ ClassLevelPolyAdvice := by
   apply complete.{0} Peano _; intro M _ _; simp only [models_iff, ClassLevelPolyAdvice, Semiformula.eval_ex]
   by_cases h : ∃ p : M, Proof Peano p (⌜(⊥ : ArithmeticSentence)⌝ : M)
@@ -597,6 +648,7 @@ theorem pa_classLevelPolyAdvice : Peano ⊢ ClassLevelPolyAdvice := by
     exact ⟨r₀ + 1, by simpa [Semiformula.Evalb] using (switchedAdviceCert_eval (r₀ + 1)).mpr (switchedAdvicePi_of_leastHit hr₀)⟩
   · exact ⟨0, by simpa [Semiformula.Evalb] using (switchedAdviceCert_eval (0 : M)).mpr (switchedAdvicePi_of_no_hit h)⟩
 
+/-- Both `Heyting` and `OpenHeyting` prove `∼∼(∃¹ intuitionisticReading switchedAdviceCert)`. -/
 theorem heyting_doubleNeg_classLevelPolyAdvice :
     (Heyting ⊢ ∼∼(∃¹ intuitionisticReading switchedAdviceCert)) ∧ (OpenHeyting ⊢ ∼∼(∃¹ intuitionisticReading switchedAdviceCert)) := by
   have her : H ⊢ (((∃¹ switchedAdviceCertᴺ : Sentenceᵢ ℒₒᵣ) : Propositionᵢ ℒₒᵣ) 🡘 ((∃¹ intuitionisticReading switchedAdviceCert : Sentenceᵢ ℒₒᵣ) : Propositionᵢ ℒₒᵣ)) := by
@@ -606,6 +658,7 @@ theorem heyting_doubleNeg_classLevelPolyAdvice :
       (by simpa only [LogicalConnective.HomClass.map_neg] using OpenTheory.ofTheory (T := H) ((PNP.NegativeCertificates.pa_existential_iff_heyting_double_negation switchedAdviceCert).mp pa_classLevelPolyAdvice))
   exact ⟨hnn, (openHeyting_provable_iff _).mpr hnn⟩
 
+/-- For any standard degree `d`, `Peano` proves that `switchedAdviceCert/[↑d]` forces any contradiction proof to have code `≤ d`. -/
 theorem switchedAdviceCert_forces_cutoff (d : Nat) :
     Peano ⊢ switchedAdviceCert/[(↑d : ClosedTerm ℒₒᵣ)] 🡒 (PNP.FiniteObstruction.someProof 🡒 PNP.FiniteObstruction.boundedProofLE d) := by
   apply complete.{0} Peano _; intro M _ _
@@ -619,13 +672,15 @@ theorem switchedAdviceCert_forces_cutoff (d : Nat) :
   obtain ⟨q, hqr, hqprf⟩ := PNP.WitnessBoundedTrigger.hit_implies_proof r ((PNP.WitnessBoundedSwitch.leastHitDef_eval r).mp hr).1
   exact ⟨q, hqr.trans hr_le_d, hqprf⟩
 
+/-- Under `Consistent Peano`, no standard degree `d : Nat` satisfies `Peano ⊢ switchedAdviceCert/[↑d]`. -/
 theorem switchedAdviceCert_no_standard_degree [Entailment.Consistent Peano] (d : Nat) : Peano ⊬ switchedAdviceCert/[(↑d : ClosedTerm ℒₒᵣ)] :=
   PNP.FiniteObstruction.finite_obstruction_inclusive _ d (switchedAdviceCert_forces_cutoff d)
 
-/-- **Tier-2 Complete Separation (`ClassLevelPolyAdvice`):**
-Degree `0` holds on `Nat`; unconditionally `Peano ⊢ ∃¹ switchedAdviceCert` and `Heyting`/`OpenHeyting ⊢ ∼∼∃¹ ...`;
-yet under `[Consistent Peano]` no standard degree `d` is `Peano`-provable and neither `Heyting` nor `OpenHeyting`
-proves the existential or its stability. -/
+/-- **Complete Class-Level Advice Separation (`ClassLevelPolyAdvice`):**
+Degree `0` holds on `Nat`; unconditionally `Peano ⊢ ∃¹ switchedAdviceCert` and
+`Heyting`/`OpenHeyting ⊢ ∼∼∃¹ ...`; yet under `[Consistent Peano]` no standard
+degree `d` is `Peano`-provable and neither `Heyting` nor `OpenHeyting` proves
+the existential or its double-negation stability. -/
 theorem classLevelPolyAdvice_separation [Entailment.Consistent Peano] :
     switchedAdviceCert.Evalb (M := Nat) ![0] ∧ (Peano ⊢ ClassLevelPolyAdvice) ∧
     (Heyting ⊢ ∼∼(∃¹ intuitionisticReading switchedAdviceCert)) ∧ (OpenHeyting ⊢ ∼∼(∃¹ intuitionisticReading switchedAdviceCert)) ∧

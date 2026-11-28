@@ -1,23 +1,24 @@
 import PNP.SATCertificate
 
 /-!
-# Uniform SAT Refuters, Bellman Defect Projection, and the GST Self-Reduction Dichotomy (`A1`)
+# Uniform SAT Refuters, Bellman Defect Projection, and the GST Self-Reduction Dichotomy
 
-Formalizes Level-1 Node `A1` of the Possibility Tree (`PNP.UniformSATRefuter`):
+This module develops uniform refutation of candidate polynomial-time `SAT` deciders via
+local Bellman defects and Gutfreund–Shaltiel–Ta-Shma (GST) downward self-reduction:
 
 1. **Local Bellman & Malformedness Defect Projection (`hasLocalDefect`, `defectCandidates`):**
    Every failure of `ClockedDiagonal.CorrectWithinClock CodedClockedFamily.run SATCertificate.satWord w`
-   projects to an input word `xs` where `hasLocalDefect w xs = true` (either a malformed word not
+   projects to an input word `xs` with `hasLocalDefect w xs = true` (either a malformed word not
    rejected with `some false`, or an encoded formula failing `LocalCorrectness.localTest`), and
    `defectCandidates xs` (at most 3 words, each of length `≤ xs.length` by strict restriction
    shrinkage `encodeFormula_restrict_length_lt`) produces an explicit `satWord` counterexample.
-2. **Subnode `A1.1 = FALSE` (`naive_single_query_self_defeat_false`):**
+2. **Impossibility of Naive Single-Query Self-Defeat (`naive_single_query_self_defeat_false`):**
    A single decision query to candidate `w` on a satisfiable formula `Ψ` (including `w`'s own
    defect-existence Tseitin/Cook–Levin formula) cannot refute `w`: the 1-step always-`true`
    candidate `alwaysTrueCand` has genuine local defects yet agrees with `satWord` on every
    satisfiable formula `Ψ`.
-3. **Subnode `A1.2 = TRUE` (`selfReduce_dichotomy`, `gst_self_reduction_refuter`,
-   `not_inP_satWord_iff_gst_refuter`):**
+3. **Unconditional GST Downward Self-Reduction Refuter (`selfReduce_dichotomy`,
+   `gst_self_reduction_refuter`, `not_inP_satWord_iff_gst_refuter`):**
    Running `w`-guided downward Boolean self-reduction (`candidateSelfReduce` / `selfReduceWord`)
    on any satisfiable formula `f` either finds a true satisfying assignment or exposes an explicit
    decision/timeout error against `satWord` along the `n`-query path. Combining this dichotomy with
@@ -33,6 +34,7 @@ namespace PNP.UniformSATRefuter
 open PNP.FiniteSearch PNP.LocalCorrectness PNP.ClockedDiagonal
 open PNP.CodedClockedFamily PNP.SATCertificate
 
+/-- Alias for binary words (`List Bool`) representing encoded formulas and machine inputs. -/
 abbrev Word := List Bool
 
 /-! ## Section 1: Word-Level Restriction, `hasLocalDefect`, and `defectCandidates` -/
@@ -54,6 +56,7 @@ def restStep (bit : Bool) (st : Nat × Word) (b : Bool) : Nat × Word :=
   | 8 => if b then (8, st.2 ++ [true]) else (2, st.2 ++ [false])
   | _ => (7, [])
 
+/-- Runs the finite-state transducer `restStep bit` over raw word `xs` to compute the encoded restriction `f.restrict bit`. -/
 def restrictWord (xs : Word) (bit : Bool) : Word :=
   (xs.foldl (restStep bit) (0, [])).2
 
@@ -108,6 +111,7 @@ private theorem foldl_restStep_encodeBody {n : Nat} (bit : Bool) (f : Formula (n
         rw [foldl_restStep_unary8 bit j.val (acc ++ [true, true, true]) rest]
         simp [unary, List.append_assoc]
 
+/-- On any well-formed encoded formula `encodeFormula f`, `restrictWord` computes `encodeFormula (f.restrict bit)` exactly. -/
 @[simp] theorem restrictWord_encodeFormula {n : Nat} (f : Formula (n + 1)) (bit : Bool) :
     restrictWord (encodeFormula f) bit = encodeFormula (f.restrict bit) := by
   have h1 := foldl_restStep_unary1 bit n [] (encodeBody f)
@@ -120,6 +124,7 @@ private theorem foldl_restStep_encodeBody {n : Nat} (bit : Bool) (f : Formula (n
   rw [h0.trans hb]
   simp [encodeFormula]
 
+/-- The single-bit transition step `restStep` of the word-level restriction transducer is primitive recursive. -/
 theorem restStep_primrec :
     Primrec (fun p : Bool × ((Nat × Word) × Bool) => restStep p.1 p.2.1 p.2.2) := by
   let Dom := Bool × ((Nat × Word) × Bool)
@@ -160,6 +165,7 @@ theorem restStep_primrec :
       have h : k + 9 ≠ 0 ∧ k + 9 ≠ 1 ∧ k + 9 ≠ 2 ∧ k + 9 ≠ 3 ∧ k + 9 ≠ 4 ∧ k + 9 ≠ 5 ∧ k + 9 ≠ 6 ∧ k + 9 ≠ 8 := by omega
       simp only [h, ↓reduceIte, restStep]
 
+/-- Word-level formula restriction `restrictWord` is primitive recursive in both arguments. -/
 theorem restrictWord_primrec : Primrec₂ restrictWord :=
   Primrec.snd.comp <|
     Primrec.list_foldl Primrec.fst (Primrec.const (0, ([] : Word)))
@@ -173,6 +179,7 @@ def hasLocalDefect (w : Nat) (xs : Word) : Bool :=
   | none => CodedClockedFamily.run w xs != some false
   | some ⟨_, f⟩ => !localTest (candidateRun w) f
 
+/-- Semantic characterization of `hasLocalDefect w xs`: holds iff either `xs` is malformed and not rejected by `w`, or `xs` decodes to a formula failing `localTest (candidateRun w)`. -/
 theorem hasLocalDefect_iff (w : Nat) (xs : Word) :
     hasLocalDefect w xs = true ↔
       (decodeFormula xs = none ∧ CodedClockedFamily.run w xs ≠ some false) ∨
@@ -336,6 +343,7 @@ private theorem uDefect_prim_bool (a b c : Option Bool) :
       match a, b, c with | some x, some r0, some r1 => x != (r0 || r1) | _, _, _ => true := by
   rcases a with _ | _ | _ <;> rcases b with _ | _ | _ <;> rcases c with _ | _ | _ <;> rfl
 
+/-- Local defect detection `hasLocalDefect` is primitive recursive in `(w, xs)`. -/
 theorem hasLocalDefect_primrec : Primrec₂ hasLocalDefect := by
   let Dom := Nat × Word
   have w : Primrec (fun p : Dom => p.1) := Primrec.fst
@@ -394,6 +402,7 @@ theorem hasLocalDefect_primrec : Primrec₂ hasLocalDefect := by
   rw [hasLocalDefect_eq]
   cases evalFormulaNat xsv 0 <;> simp
 
+/-- Candidate `w` fails to decide `satWord` within its clock iff it either fails to reject a malformed input or violates `localTest` on some formula. -/
 theorem not_correctWithinClock_iff_local_or_malformed_defect (w : Nat) :
     ¬CorrectWithinClock CodedClockedFamily.run satWord w ↔
       (∃ xs : Word, decodeFormula xs = none ∧ CodedClockedFamily.run w xs ≠ some false) ∨
@@ -417,6 +426,7 @@ theorem not_correctWithinClock_iff_local_or_malformed_defect (w : Nat) :
     · rw [hpass n f] at hlt
       cases hlt
 
+/-- Global-to-local defect projection: `w` fails to decide `satWord` within its clock iff there exists a word `xs` with `hasLocalDefect w xs = true`. -/
 theorem not_correctWithinClock_iff_exists_defect (w : Nat) :
     ¬CorrectWithinClock CodedClockedFamily.run satWord w ↔
       ∃ xs : Word, hasLocalDefect w xs = true := by
@@ -441,11 +451,13 @@ def defectCandidates (xs : Word) : List Word :=
   | some ⟨_ + 1, f⟩ =>
       [xs, encodeFormula (f.restrict false), encodeFormula (f.restrict true)]
 
+/-- `defectCandidates xs` emits at most 3 candidate counterexample words (`xs` and its two 1-bit restrictions). -/
 theorem defectCandidates_length_le_three (xs : Word) :
     (defectCandidates xs).length ≤ 3 := by
   unfold defectCandidates
   rcases decodeFormula xs with _ | ⟨_ | n, f⟩ <;> simp
 
+/-- Explicit non-dependent characterization of `defectCandidates xs` via `evalFormulaNat xs 0` and `restrictWord`. -/
 theorem defectCandidates_eq (xs : Word) :
     defectCandidates xs =
       match evalFormulaNat xs 0 with
@@ -467,6 +479,7 @@ theorem defectCandidates_eq (xs : Word) :
           simp [encodeFormula, unary, List.replicate_succ]
         simp [defectCandidates, hhd]
 
+/-- The local counterexample candidate generator `defectCandidates` is primitive recursive. -/
 theorem defectCandidates_primrec : Primrec defectCandidates := by
   have single : Primrec (fun xs : Word => [xs]) :=
     Primrec.list_cons.comp Primrec.id (Primrec.const [])
@@ -486,6 +499,7 @@ theorem defectCandidates_primrec : Primrec defectCandidates := by
   rw [defectCandidates_eq]
   cases evalFormulaNat xs 0 <;> simp [Bool.cond_eq_ite]
 
+/-- Every candidate word `y ∈ defectCandidates xs` has bit-length at most `xs.length`. -/
 theorem defectCandidates_mem_length_le {xs y : Word} (hy : y ∈ defectCandidates xs) :
     y.length ≤ xs.length := by
   unfold defectCandidates at hy
@@ -499,6 +513,7 @@ theorem defectCandidates_mem_length_le {xs y : Word} (hy : y ∈ defectCandidate
     · exact Nat.le_of_lt (encodeFormula_restrict_length_lt f false)
     · exact Nat.le_of_lt (encodeFormula_restrict_length_lt f true)
 
+/-- Any local defect `hasLocalDefect w xs = true` guarantees an explicit `satWord` counterexample `y ∈ defectCandidates xs` with `y.length ≤ xs.length`. -/
 theorem defect_yields_explicit_counterexample {w : Nat} {xs : Word}
     (hdef : hasLocalDefect w xs = true) :
     ∃ y ∈ defectCandidates xs,
@@ -547,12 +562,13 @@ theorem defect_yields_explicit_counterexample {w : Nat} {xs : Word}
         rw [hok] at hlt
         cases hlt
 
-/-! ## Section 2: Subnode `A1.1 = FALSE` — Refutation of Naive 1-Query Tableau Self-Defeat -/
+/-! ## Section 2: Refutation of Naive 1-Query Tableau Self-Defeat -/
 
 /-- Packed `1`-step candidate running `BinaryMachine.writeTrueProgram` under clock `1 * (|x| + 1)^0`. -/
 def alwaysTrueCand : Nat :=
   CodedClockedFamily.index (Encodable.encode PNP.BinaryMachine.writeTrueProgram) 1 0
 
+/-- `BinaryMachine.writeTrueProgram` halts with `some true` on every input `xs` within any fuel budget `≥ 1`. -/
 theorem evaluate_writeTrueProgram (xs : Word) {fuel : Nat} (hf : 1 ≤ fuel) :
     PNP.BinaryMachine.evaluate PNP.BinaryMachine.writeTrueProgram xs fuel = some true := by
   apply (PNP.BinaryMachine.evaluate_spec PNP.BinaryMachine.writeTrueProgram xs fuel true).mpr
@@ -564,16 +580,19 @@ theorem evaluate_writeTrueProgram (xs : Word) {fuel : Nat} (hf : 1 ≤ fuel) :
     rcases td with ⟨l, none | false | true, r⟩ <;> rfl
   · rfl
 
+/-- The 1-step always-`true` candidate `alwaysTrueCand` outputs `some true` on every input word `xs`. -/
 @[simp] theorem alwaysTrueCand_run (xs : Word) :
     CodedClockedFamily.run alwaysTrueCand xs = some true := by
   simp only [alwaysTrueCand, CodedClockedFamily.run_index, PNP.BinaryMachine.evalCode_encode,
     Nat.pow_zero, Nat.mul_one]
   exact evaluate_writeTrueProgram xs (Nat.le_refl 1)
 
+/-- `alwaysTrueCand` has a malformedness defect on the empty word `[]`. -/
 theorem alwaysTrueCand_defect_nil : hasLocalDefect alwaysTrueCand [] = true := by
   have hnone : decodeFormula [] = none := rfl
   simp [hasLocalDefect, hnone, alwaysTrueCand_run]
 
+/-- `alwaysTrueCand` has a local Bellman defect on the encoded 0-variable contradiction `Formula.falsum`. -/
 theorem alwaysTrueCand_defect_falsum :
     hasLocalDefect alwaysTrueCand (encodeFormula (.falsum : Formula 0)) = true := by
   simp [hasLocalDefect, localTest, candidateRun, Formula.eval, alwaysTrueCand_run]
@@ -585,7 +604,7 @@ theorem alwaysTrueCand_agrees_on_satisfiable {Ψ : Word} (hΨ : satWord Ψ = tru
     CodedClockedFamily.run alwaysTrueCand Ψ = some (satWord Ψ) := by
   rw [alwaysTrueCand_run, hΨ]
 
-/-- **Subnode `A1.1 = FALSE`:** Naive 1-query decision evaluation on a satisfiable formula `Ψ`
+/-- **Impossibility of Naive 1-Query Self-Defeat:** Single-query decision evaluation on a satisfiable formula `Ψ`
 cannot refute a defective candidate `w`, because `alwaysTrueCand` exhibits a local defect while
 agreeing with `satWord` on every satisfiable `Ψ`. -/
 theorem naive_single_query_self_defeat_false :
@@ -605,6 +624,7 @@ to `false`). -/
 def lookupBits (bs : Word) {n : Nat} (i : Fin n) : Bool :=
   bs[i.val]?.getD false
 
+/-- Interpreting `b :: bs` as an assignment on `n + 1` variables equals extending `lookupBits bs` with `b` at index `0`. -/
 @[simp] theorem lookupBits_cons_extend {n : Nat} (b : Bool) (bs : Word) :
     (lookupBits (b :: bs) : Assignment (n + 1)) = extend b (lookupBits bs) := by
   funext i
@@ -626,6 +646,7 @@ def candidateSelfReduce (w : Nat) : {n : Nat} → Formula n → Word × List Wor
         let res := candidateSelfReduce w (f.restrict true)
         (true :: res.1, q0 :: res.2)
 
+/-- The candidate assignment produced by `candidateSelfReduce w f` has length `n`. -/
 @[simp] theorem candidateSelfReduce_assign_length (w : Nat) {n : Nat} (f : Formula n) :
     (candidateSelfReduce w f).1.length = n := by
   induction n with
@@ -636,6 +657,7 @@ def candidateSelfReduce (w : Nat) : {n : Nat} → Formula n → Word × List Wor
       · simp [ih (f.restrict false)]
       · simp [ih (f.restrict true)]
 
+/-- `candidateSelfReduce w f` visits exactly `n` restricted subformulas along its search path. -/
 @[simp] theorem candidateSelfReduce_visited_length (w : Nat) {n : Nat} (f : Formula n) :
     (candidateSelfReduce w f).2.length = n := by
   induction n with
@@ -646,6 +668,7 @@ def candidateSelfReduce (w : Nat) : {n : Nat} → Formula n → Word × List Wor
       · simp [ih (f.restrict false)]
       · simp [ih (f.restrict true)]
 
+/-- Every subformula queried along `candidateSelfReduce w f` has strictly smaller bit-length than `encodeFormula f`. -/
 theorem candidateSelfReduce_visited_length_lt (w : Nat) {n : Nat} (f : Formula n) :
     ∀ y ∈ (candidateSelfReduce w f).2, y.length < (encodeFormula f).length := by
   induction n with
@@ -739,6 +762,7 @@ def selfReduceWord (w : Nat) : Nat → Word → Word × List Word
         let res := selfReduceWord w n (restrictWord xs true)
         (true :: res.1, q0 :: res.2)
 
+/-- On any encoded `n`-variable formula `encodeFormula f`, the raw-word self-reducer `selfReduceWord w n` matches `candidateSelfReduce w f` verbatim. -/
 @[simp] theorem selfReduceWord_encodeFormula (w : Nat) {n : Nat} (f : Formula n) :
     selfReduceWord w n (encodeFormula f) = candidateSelfReduce w f := by
   induction n with
@@ -749,6 +773,7 @@ def selfReduceWord (w : Nat) : Nat → Word → Word × List Word
       · rw [ih (f.restrict false)]
       · rw [ih (f.restrict true)]
 
+/-- The assignment bitstring returned by `selfReduceWord w n xs` always has length `n`. -/
 @[simp] theorem selfReduceWord_assign_length (w n : Nat) (xs : Word) :
     (selfReduceWord w n xs).1.length = n := by
   induction n generalizing xs with
@@ -757,6 +782,7 @@ def selfReduceWord (w : Nat) : Nat → Word → Word × List Word
       dsimp only [selfReduceWord]
       split <;> simp [ih]
 
+/-- The list of queried words returned by `selfReduceWord w n xs` always has length `n`. -/
 @[simp] theorem selfReduceWord_visited_length (w n : Nat) (xs : Word) :
     (selfReduceWord w n xs).2.length = n := by
   induction n generalizing xs with
@@ -765,6 +791,7 @@ def selfReduceWord (w : Nat) : Nat → Word → Word × List Word
       dsimp only [selfReduceWord]
       split <;> simp [ih]
 
+/-- Raw-word downward self-reduction `selfReduceWord` is primitive recursive in `(w, n, xs)`. -/
 theorem selfReduceWord_primrec :
     Primrec (fun p : Nat × (Nat × Word) => selfReduceWord p.1 p.2.1 p.2.2) := by
   -- Express `n`-round downward self-reduction iteratively via `Nat.rec`:
@@ -977,10 +1004,11 @@ theorem verifier_tableau_refuter (w : Nat) (p_def : PNP.BinaryMachine.Program) (
   · exact ⟨y, List.mem_append_left _ hy,
       Nat.le_trans hlen (Nat.le_max_left _ _), hne⟩
 
-/-! ## Section 4: Polynomial-Size Defect DAG (`defectDAG`) & Unconditional GST Refuter (`A1.2`) -/
+/-! ## Section 4: Polynomial-Size Defect DAG (`defectDAG`) & Unconditional GST Refuter -/
 
 /-! ### 4.1 Halt-Inverting Program Wrapper (`evaluate p ys T = some false`) -/
 
+/-- Rewrites a single `BinaryMachine` instruction cell so that halting (`op = 0`) jumps to the flip state `len` that inverts `false` to `true`. -/
 def invertCell (len : Nat) (a : PNP.BinaryMachine.Symbol) :
     Option PNP.BinaryMachine.Instruction → PNP.BinaryMachine.Instruction
   | none => (0, 6)
@@ -1004,11 +1032,13 @@ def invertHaltProgram (p : PNP.BinaryMachine.Program) : PNP.BinaryMachine.Progra
        invertCell p.length (some true) (PNP.BinaryMachine.lookup p q (some true))]) ++
     [[(0, 0), (0, 0), (0, 0)]]
 
+/-- Adding the halt-inversion state increases program length by at most `1`. -/
 theorem invertHaltProgram_length_le (p : PNP.BinaryMachine.Program) :
     (invertHaltProgram p).length ≤ p.length + 1 := by
   unfold invertHaltProgram
   split <;> simp
 
+/-- The halt-output inversion compiler `invertHaltProgram` is primitive recursive. -/
 theorem invertHaltProgram_primrec : Primrec invertHaltProgram := by
   have hcell (a : PNP.BinaryMachine.Symbol) :
       Primrec₂ (fun (len : Nat) (oi : Option PNP.BinaryMachine.Instruction) =>
@@ -1177,6 +1207,7 @@ private theorem execTrans {C : Type} {f : C → Option C} {a b c : C} {m n : Nat
   | refl => simpa using h2
   | next hs _ ih => simpa [Nat.succ_add] using PNP.ClockedSearch.Executes.next hs (ih h2)
 
+/-- Exact semantic law for `invertHaltProgram`: accepts in `T + 1` steps iff `p` rejects with `some false` in `T` steps. -/
 theorem evaluate_invertHaltProgram_iff (p : PNP.BinaryMachine.Program) (ys : Word) (T : Nat) :
     PNP.BinaryMachine.evaluate (invertHaltProgram p) ys (T + 1) = some true ↔
       PNP.BinaryMachine.evaluate p ys T = some false := by
@@ -1416,13 +1447,16 @@ offset `base = m + gs₀.length` with input wire vector `inWires` (`inWires.leng
 def remapWire (base : Nat) (inWires : List Nat) (u : Nat) : Nat :=
   if u < inWires.length then wireAt inWires 0 u else base + (u - inWires.length)
 
+/-- Remaps input and internal wire indices of a sub-DAG gate `g` when splicing into a host DAG at offset `base`. -/
 def remapGate (base : Nat) (inWires : List Nat) (g : BGate) : BGate :=
   (g.1, (remapWire base inWires g.2.1, remapWire base inWires g.2.2))
 
+/-- Splices a self-contained Boolean sub-DAG `subGs` into host DAG `gs₀`, connecting its inputs to `inWires`. -/
 def spliceDAG (m : Nat) (gs₀ : List BGate) (inWires : List Nat) (subGs : List BGate) :
     List BGate :=
   subGs.map (remapGate (m + gs₀.length) inWires) ++ gs₀
 
+/-- DAG splicing `spliceDAG` is primitive recursive. -/
 theorem spliceDAG_primrec :
     Primrec (fun p : (Nat × List BGate) × (List Nat × List BGate) =>
       spliceDAG p.1.1 p.1.2 p.2.1 p.2.2) := by
@@ -1448,6 +1482,7 @@ theorem spliceDAG_primrec :
     (Primrec.list_map (Primrec.snd.comp Primrec.snd) rg.to₂)
     (Primrec.snd.comp Primrec.fst)
 
+/-- Specification of `spliceDAG`: extends `gs₀`, preserves well-formedness, adds `subGs.length` gates, and evaluates every spliced gate to the value of `subGs` on the wire vector `inWires`. -/
 theorem spliceDAG_spec {m : Nat} {gs₀ : List BGate} {inWires : List Nat}
     {subGs : List BGate} (hwf₀ : wfDAG m gs₀) (hin : ∀ u ∈ inWires, u < m + gs₀.length)
     (hwf_sub : wfDAG inWires.length subGs) :
@@ -1717,6 +1752,7 @@ private theorem emitMuxVec_prim {α : Type} [Primcodable α]
   | zero => rfl
   | succ k ih => simp [emitMapRange, ih]
 
+/-- Specification of `emitMuxVec`: emits a `W`-bit multiplexer selecting `tVec` when `sel` is `true` and `fVec` otherwise, with linear gate overhead `3 * W`. -/
 theorem emitMuxVec_spec {m fWire sel W : Nat} {tVec fVec : List Nat} {gs₀ : List BGate}
     (hwf₀ : wfDAG m gs₀) (hf : fWire < m + gs₀.length) (hsel : sel < m + gs₀.length)
     (htV : ∀ u ∈ tVec, u < m + gs₀.length) (hfV : ∀ u ∈ fVec, u < m + gs₀.length) :
@@ -1760,6 +1796,7 @@ def emitOneHotTerm (m fWire bWire : Nat) (sWires : List Nat) (tbl : List (Bool �
   let pr := tbl[i]?.getD (false, false)
   emitMux m gs bWire (if pr.2 then si else fWire) (if pr.1 then si else fWire)
 
+/-- Emits a DAG predicate over one-hot state wires `sWires` and input bit `bWire` specified by truth table `tbl`. -/
 def emitOneHotPred (m fWire : Nat) (tbl : List (Bool × Bool)) (gs₀ : List BGate)
     (sWires : List Nat) (bWire : Nat) : List BGate × Nat :=
   let terms := emitMapRange
@@ -1910,6 +1947,7 @@ private theorem emitOneHotPred_raw_spec {m fWire : Nat} {tbl : List (Bool × Boo
       rw [← hw_at, hev1 w hw i hi_t 0]
       exact htrue
 
+/-- Correctness and gate-count bound (`≤ 11 * tbl.length`) for `emitOneHotPred`. -/
 theorem emitOneHotPred_spec {m fWire : Nat} {tbl : List (Bool × Bool)} {gs₀ : List BGate}
     {sWires : List Nat} {bWire : Nat} (hwf₀ : wfDAG m gs₀) (hf : fWire < m + gs₀.length)
     (hb : bWire < m + gs₀.length) (hsW : ∀ u ∈ sWires, u < m + gs₀.length) :
@@ -1989,6 +2027,7 @@ private theorem emitOneHotTrans_prim {α : Type} [Primcodable α]
         (m a, (fW a, (bW a, (sW a, tr a)))) (gs₀ a) k from this (K' a)
   intro k; induction k with | zero => rfl | succ k ih => simp [emitMapRange, ih]
 
+/-- Correctness and size bound for the one-hot automaton transition layer `emitOneHotTrans`. -/
 theorem emitOneHotTrans_spec {m fWire K' : Nat} {transTbl : List (Nat × Nat)} {gs₀ : List BGate}
     {sWires : List Nat} {bWire : Nat} (hwf₀ : wfDAG m gs₀) (hf : fWire < m + gs₀.length)
     (hb : bWire < m + gs₀.length) (hsW : ∀ u ∈ sWires, u < m + gs₀.length) :
@@ -2157,6 +2196,7 @@ private theorem evalClockedFixedDAG_prim {α : Type} [Primcodable α]
     (Primrec.succ.comp hT) (Primrec.fst.comp rT) hinW
   exact (Primrec.fst.comp rF).pair ((Primrec.snd.comp rT).pair (Primrec.snd.comp rF))
 
+/-- Correctness and polynomial gate bound for compiling fixed-length clocked execution of `(p, c, k)` into a Boolean DAG returning both acceptance and rejection flags. -/
 theorem evalClockedFixedDAG_spec {m : Nat} {p : PNP.BinaryMachine.Program} {c k : Nat}
     {gs₀ : List BGate} {inWires : List Nat} (hwf₀ : wfDAG m gs₀)
     (hin : ∀ u ∈ inWires, u < m + gs₀.length) :
@@ -2213,6 +2253,7 @@ def varLenStep (m : Nat) (p : PNP.BinaryMachine.Program) (c k : Nat)
   let accF := emitOr m accT.1 st.2.2 mF.2
   (accF.1, (accT.2, accF.2))
 
+/-- Compiles variable-length clocked execution of `(p, c, k)` over length-selected prefixes up to `bound` into a single Boolean DAG. -/
 def evalClockedVarLenDAG (m fWire : Nat) (p : PNP.BinaryMachine.Program) (c k : Nat)
     (gs₀ : List BGate) (lenWires bitWires : List Nat) (bound : Nat) : List BGate × (Nat × Nat) :=
   Nat.rec (gs₀, (fWire, fWire))
@@ -2252,6 +2293,7 @@ private theorem evalClockedVarLenDAG_prim {α : Type} [Primcodable α]
   have stepP := (Primrec.fst.comp accF).pair ((Primrec.snd.comp accT).pair (Primrec.snd.comp accF))
   exact Primrec.nat_rec' hbnd (hgs.pair (hfW.pair hfW)) stepP.to₂
 
+/-- Correctness and size bound for `evalClockedVarLenDAG`: computes `(accept, reject)` for the clocked run of `(p, c, k)` on the active prefix determined by `lenWires`. -/
 theorem evalClockedVarLenDAG_spec {m fWire bound : Nat} {p : PNP.BinaryMachine.Program}
     {c k : Nat} {gs₀ : List BGate} {lenWires bitWires : List Nat}
     (hwf₀ : wfDAG m gs₀) (hf : fWire < m + gs₀.length)
@@ -2388,12 +2430,16 @@ attribute [irreducible] evalClockedVarLenDAG
 
 /-! ### 4.4 Polynomial-Size `restrictDAG` and `evalZeroDAG` Sub-Circuits -/
 
+/-- Output-length capacity (`4 * m + 1`) tracked per automaton state when compiling `restrictWord` on length-`m` inputs. -/
 def restCap (m : Nat) : Nat := 4 * m + 1
+/-- Total number of `(state, outputLen)` pairs in the bounded-length restriction transducer for width `m`. -/
 def restStates (m : Nat) : Nat := 9 * restCap m
 
+/-- Packs transducer control state `q ∈ [0, 8]` and output length `len ≤ 4 * m` into a single state index below `restStates m`. -/
 def packRest (m q len : Nat) : Nat :=
   min q 8 * restCap m + min len (4 * m)
 
+/-- Single-step output chunk `(keepPrev, emittedBits)` produced by `restStep bit` in control state `q` on input bit `b`. -/
 def restChunk (bit : Bool) (q : Nat) (b : Bool) : Bool × Word :=
   match q with
   | 0 => (false, [])
@@ -2407,6 +2453,7 @@ def restChunk (bit : Bool) (q : Nat) (b : Bool) : Bool × Word :=
   | 8 => (true, [b])
   | _ => (false, [])
 
+/-- Next control state of the word-level restriction transducer `restStep` on input bit `b`. -/
 def restNextQ (q : Nat) (b : Bool) : Nat :=
   match q with
   | 0 => if b then 1 else 7
@@ -2463,15 +2510,18 @@ private theorem packRest_div_mod {m q len : Nat} (hq : q ≤ 8) (hlen : len ≤ 
   · rw [Nat.add_comm, Nat.add_mul_div_right _ _ hc, Nat.div_eq_of_lt hlt, Nat.zero_add]
   · rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hlt]
 
+/-- Packed transition function advancing state-and-length index `s` by one input bit `b`. -/
 def restTransEntry (m : Nat) (bit : Bool) (s : Nat) (b : Bool) : Nat :=
   let q := s / restCap m
   let len := s % restCap m
   let c := restChunk bit q b
   packRest m (restNextQ q b) ((if c.1 then len else 0) + c.2.length)
 
+/-- Full `(false, true)` transition table of length `restStates m` for compiling the restriction transducer. -/
 def restTransTbl (m : Nat) (bit : Bool) : List (Nat × Nat) :=
   (List.range (restStates m)).map fun s => (restTransEntry m bit s false, restTransEntry m bit s true)
 
+/-- One-hot table indicating whether output bit position `p` keeps its previously written value on the current transducer step. -/
 def restKeepTbl (m : Nat) (bit : Bool) (p : Nat) : List (Bool × Bool) :=
   (List.range (restStates m)).map fun s =>
     let q := s / restCap m
@@ -2479,6 +2529,7 @@ def restKeepTbl (m : Nat) (bit : Bool) (p : Nat) : List (Bool × Bool) :=
     ((restChunk bit q false).1 && decide (p < len),
      (restChunk bit q true).1 && decide (p < len))
 
+/-- One-hot table indicating whether output bit position `p` is newly written to `true` on the current transducer step. -/
 def restSetTbl (m : Nat) (bit : Bool) (p : Nat) : List (Bool × Bool) :=
   (List.range (restStates m)).map fun s =>
     let q := s / restCap m
@@ -2488,6 +2539,7 @@ def restSetTbl (m : Nat) (bit : Bool) (p : Nat) : List (Bool × Bool) :=
     (cF.1 && decide (len ≤ p) && (cF.2[p - len]?.getD false),
      cT.1 && decide (len ≤ p) && (cT.2[p - len]?.getD false))
 
+/-- Emits the DAG update for output bit position `p` in one step of the word-level restriction transducer. -/
 def restBitStep (m fWire bWire : Nat) (bit : Bool) (sWires bitWires : List Nat)
     (gs : List BGate) (p : Nat) : List BGate × Nat :=
   let rKeep := emitOneHotPred m fWire (restKeepTbl m bit p) gs sWires bWire
@@ -2495,6 +2547,7 @@ def restBitStep (m fWire bWire : Nat) (bit : Bool) (sWires bitWires : List Nat)
   let rOld := emitAnd m rSet.1 rKeep.2 (wireAt bitWires fWire p)
   emitOr m rOld.1 rOld.2 rSet.2
 
+/-- Advances the compiled restriction transducer DAG by one input bit `t`, updating both one-hot state and output bit wires. -/
 def restrictStepDAG (m fWire : Nat) (bit : Bool) (t : Nat)
     (st : List BGate × (List Nat × List Nat)) : List BGate × (List Nat × List Nat) :=
   let gs := st.1
@@ -2507,16 +2560,19 @@ def restrictStepDAG (m fWire : Nat) (bit : Bool) (t : Nat)
   let rS := emitOneHotTrans m fWire (restStates m) (restTransTbl m bit) rBits.1 sW t
   (rS.1, (rS.2, rBits.2))
 
+/-- Unrolls `restrictStepDAG` over the first `t` input bits of the length-`m` word. -/
 def restrictLoopDAG (m fWire : Nat) (bit : Bool) (init : List BGate × (List Nat × List Nat)) :
     Nat → List BGate × (List Nat × List Nat)
   | 0 => init
   | t + 1 => restrictStepDAG m fWire bit t (restrictLoopDAG m fWire bit init t)
 
+/-- One-hot table selecting transducer states whose recorded output length equals `L`. -/
 def restLenTbl (m L : Nat) : List (Bool × Bool) :=
   (List.range (restStates m)).map fun s =>
     let eqL := s % restCap m == L
     (eqL, eqL)
 
+/-- Compiles `restrictWord xs bit` on `m`-bit inputs into a Boolean DAG returning one-hot output-length wires and output bit wires. -/
 def restrictDAG (m fWire tWire : Nat) (bit : Bool) (gs₀ : List BGate) :
     List BGate × (List Nat × List Nat) :=
   let sW0 := tWire :: List.replicate (restStates m - 1) fWire
@@ -2806,6 +2862,7 @@ private theorem uRest_tot_bound {m g f r : Nat}
   have hpow : (m + 1) ^ 2 ≤ (m + 1) ^ 3 := Nat.pow_le_pow_right (Nat.succ_pos m) (Nat.le_succ 2)
   omega
 
+/-- Correctness and polynomial gate bound for `restrictDAG`: computes the exact output length and bits of `restrictWord xs bit` for all `xs` of length `m`. -/
 theorem restrictDAG_spec {m fWire tWire : Nat} (bit : Bool) {gs₀ : List BGate}
     (hwf₀ : wfDAG m gs₀) (hf : fWire < m + gs₀.length) (ht : tWire < m + gs₀.length) :
     let res := restrictDAG m fWire tWire bit gs₀
@@ -3146,9 +3203,12 @@ attribute [irreducible] restrictDAG
 
 /-! ### `evalZeroDAG`: Polynomial-Size `evalFormulaNat _ 0` Sub-Circuit -/
 
+/-- Capacity `m + 1` for unary variable-count and index registers in the formula-tokenizer DAG. -/
 def tokCap (m : Nat) : Nat := m + 1
+/-- Total number of packed `(phase, varCount, curVar)` states in the formula-tokenizer automaton for width `m`. -/
 def tokStates (m : Nat) : Nat := 7 * (tokCap m * tokCap m)
 
+/-- Packs tokenizer phase `ph ∈ [0, 6]`, declared variable count `n ≤ m`, and current variable index `cur ≤ m` into a state index below `tokStates m`. -/
 def packTok (m ph n cur : Nat) : Nat :=
   (min ph 6 * tokCap m + min n m) * tokCap m + min cur m
 
@@ -3182,6 +3242,7 @@ private theorem packTok_unpack {m ph n cur : Nat}
   · rw [hd1, Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hn_lt]
   · rw [hd1, Nat.add_comm, Nat.add_mul_div_right _ _ hpos, Nat.div_eq_of_lt hn_lt, Nat.zero_add]
 
+/-- Control-state transition `(ph, n, cur) ↦ (ph', n', cur')` of the formula-encoding lexer on input bit `b`. -/
 def tokPureNext (ph n cur : Nat) (b : Bool) : Nat × (Nat × Nat) :=
   match ph with
   | 0 => if b then (0, (n + 1, 0)) else (1, (n, 0))
@@ -3192,6 +3253,7 @@ def tokPureNext (ph n cur : Nat) (b : Bool) : Nat × (Nat × Nat) :=
   | 5 => if b then (5, (n, cur + 1)) else if cur < n then (1, (n, 0)) else (6, (0, 0))
   | _ => (6, (0, 0))
 
+/-- Stack action code (`0`=nop, `1`=push `false`, `2`=push `true`, `3`=negate, `4`=conjoin) emitted by the formula lexer on input bit `b`. -/
 def tokAct (ph n cur : Nat) (b : Bool) : Nat :=
   match ph with
   | 2 => if b then 2 else 1
@@ -3199,6 +3261,7 @@ def tokAct (ph n cur : Nat) (b : Bool) : Nat :=
   | 5 => if !b && decide (cur < n) then 1 else 0
   | _ => 0
 
+/-- Applies a single reverse-Polish evaluation action code to the `(valid, stack)` state when evaluating a formula under the all-`false` assignment. -/
 def applyAct (st : Bool × List Bool) (act : Nat) : Bool × List Bool :=
   if !st.1 then (false, [])
   else match act with
@@ -3213,6 +3276,7 @@ def applyAct (st : Bool × List Bool) (act : Nat) : Bool × List Bool :=
       | b₁ :: b₂ :: tl => (true, (b₁ && b₂) :: tl)
       | _ => (false, [])
 
+/-- Forward fold step recording the reversed stream of lexer action codes alongside the tokenizer state. -/
 def tokActFoldStep (st : (Nat × (Nat × Nat)) × List Nat) (b : Bool) :
     (Nat × (Nat × Nat)) × List Nat :=
   (tokPureNext st.1.1 st.1.2.1 st.1.2.2 b, tokAct st.1.1 st.1.2.1 st.1.2.2 b :: st.2)
@@ -3401,6 +3465,7 @@ private theorem tokActFold_corresponds (xs : Word) :
             · simp only [tokStep, hc, Bool.false_eq_true, ↓reduceIte] at hne6; exact False.elim (hne6 rfl)
     | _ + 6 => exact False.elim (hne6 rfl)
 
+/-- Packed transition function advancing tokenizer state index `s` on input bit `b`. -/
 def tokTransEntry (m s : Nat) (b : Bool) : Nat :=
   let cur := s % tokCap m
   let n := (s / tokCap m) % tokCap m
@@ -3408,9 +3473,11 @@ def tokTransEntry (m s : Nat) (b : Bool) : Nat :=
   let nx := tokPureNext ph n cur b
   packTok m nx.1 nx.2.1 nx.2.2
 
+/-- Full `(false, true)` transition table of length `tokStates m` for compiling the formula tokenizer into a DAG. -/
 def tokTransTbl (m : Nat) : List (Nat × Nat) :=
   (List.range (tokStates m)).map fun s => (tokTransEntry m s false, tokTransEntry m s true)
 
+/-- One-hot table indicating whether tokenizer state `s` emits action code `code` on input bit `false` or `true`. -/
 def tokActTbl (m code : Nat) : List (Bool × Bool) :=
   (List.range (tokStates m)).map fun s =>
     let cur := s % tokCap m
@@ -3418,11 +3485,13 @@ def tokActTbl (m code : Nat) : List (Bool × Bool) :=
     let ph := (s / tokCap m) / tokCap m
     (tokAct ph n cur false == code, tokAct ph n cur true == code)
 
+/-- One-hot table testing whether the tokenizer finishes in accepting body-parse phase `1`. -/
 def tokPhOneTbl (m : Nat) : List (Bool × Bool) :=
   (List.range (tokStates m)).map fun s =>
     let eq1 := (s / tokCap m) / tokCap m == 1
     (eq1, eq1)
 
+/-- Forward DAG step reading input wire `t`, advancing the tokenizer one-hot state, and recording the action-code indicator wires. -/
 def tokFwdStep (m fWire t : Nat)
     (st : List BGate × (List Nat × List (Nat × (Nat × Nat)))) :
     List BGate × (List Nat × List (Nat × (Nat × Nat))) :=
@@ -3435,33 +3504,40 @@ def tokFwdStep (m fWire t : Nat)
   let rS := emitOneHotTrans m fWire (tokStates m) (tokTransTbl m) rC.1 sW t
   (rS.1, (rS.2, (rP.2, (rN.2, rC.2)) :: revE))
 
+/-- Unrolls `tokFwdStep` across the first `t` input bits of the formula word. -/
 def tokFwdLoop (m fWire : Nat)
     (init : List BGate × (List Nat × List (Nat × (Nat × Nat)))) :
     Nat → List BGate × (List Nat × List (Nat × (Nat × Nat)))
   | 0 => init
   | t + 1 => tokFwdStep m fWire t (tokFwdLoop m fWire init t)
 
+/-- Packs RPN stack validity `ok` and stack depth `len ≤ m` into an index in `[0, m + 1]` (`0` denotes failure). -/
 def packRpn (m : Nat) (ok : Bool) (len : Nat) : Nat :=
   if ok then min len m + 1 else 0
 
+/-- One-hot stack-depth wire vector after pushing a Boolean value onto the RPN evaluation stack. -/
 def rpnPushWires (m fWire : Nat) (rpnW : List Nat) : List Nat :=
   (List.range (m + 2)).map fun k =>
     if k = 0 then wireAt rpnW fWire 0
     else if k = 1 then fWire
     else wireAt rpnW fWire (k - 1)
 
+/-- Value-stack wire vector after pushing `false` (`fWire`) onto the top of `stkW`. -/
 def stkPushWires (m fWire : Nat) (stkW : List Nat) : List Nat :=
   (fWire :: stkW).take m
 
+/-- One-hot stack-depth wire vector after executing a unary negation action (failing on empty stack). -/
 def rpnNegWires (m fWire wFailNeg : Nat) (rpnW : List Nat) : List Nat :=
   (List.range (m + 2)).map fun k =>
     if k = 0 then wFailNeg
     else if k = 1 then fWire
     else wireAt rpnW fWire k
 
+/-- Value-stack wire vector after replacing the top element with its negation `wNot0`. -/
 def stkNegWires (m wNot0 : Nat) (stkW : List Nat) : List Nat :=
   (wNot0 :: stkW.tail).take m
 
+/-- One-hot stack-depth wire vector after executing a binary conjunction action (popping two entries and pushing one). -/
 def rpnConjWires (m fWire wFailConj : Nat) (rpnW : List Nat) : List Nat :=
   (List.range (m + 2)).map fun k =>
     if k = 0 then wFailConj
@@ -3469,9 +3545,11 @@ def rpnConjWires (m fWire wFailConj : Nat) (rpnW : List Nat) : List Nat :=
     else if k = m + 1 then fWire
     else wireAt rpnW fWire (k + 1)
 
+/-- Value-stack wire vector after replacing the top two elements with their conjunction `wAnd01`. -/
 def stkConjWires (m fWire wAnd01 : Nat) (stkW : List Nat) : List Nat :=
   (wAnd01 :: (stkW.tail.tail ++ [fWire])).take m
 
+/-- Backward DAG step applying the `j`-th reversed lexer action to the RPN stack depth and value wires. -/
 def rpnBwdStep (m fWire : Nat) (revE : List (Nat × (Nat × Nat))) (j : Nat)
     (st : List BGate × (List Nat × List Nat)) : List BGate × (List Nat × List Nat) :=
   let gs0 := st.1
@@ -3491,12 +3569,14 @@ def rpnBwdStep (m fWire : Nat) (revE : List (Nat × (Nat × Nat))) (j : Nat)
   let m3S := emitMuxVec m fWire wPush (stkPushWires m fWire stkW) m2S.2 m3R.1 m
   (m3S.1, (m3R.2, m3S.2))
 
+/-- Unrolls `rpnBwdStep` over `j` reversed lexer actions to evaluate the parsed formula bottom-up. -/
 def rpnBwdLoop (m fWire : Nat) (revE : List (Nat × (Nat × Nat)))
     (init : List BGate × (List Nat × List Nat)) :
     Nat → List BGate × (List Nat × List Nat)
   | 0 => init
   | j + 1 => rpnBwdStep m fWire revE j (rpnBwdLoop m fWire revE init j)
 
+/-- Compiles formula-validity checking and all-`false` evaluation (`evalZeroWord`) on `m`-bit inputs into a Boolean DAG returning `(validWire, valWire)`. -/
 def evalZeroDAG (m fWire tWire : Nat) (gs₀ : List BGate) : List BGate × (Nat × Nat) :=
   let sW0 := tWire :: List.replicate (tokStates m - 1) fWire
   let fwd := tokFwdLoop m fWire (gs₀, (sW0, [])) m
@@ -4545,6 +4625,7 @@ private theorem uEvalZero_len_bound {m g f p b v : Nat}
     rwa [Nat.mul_left_comm (m + 1), ← Nat.pow_two] at this
   omega
 
+/-- Correctness and polynomial gate bound for `evalZeroDAG`: computes `(isValid, evalAllFalse)` matching `decodeFormula` and `Formula.eval` on every `m`-bit word. -/
 theorem evalZeroDAG_spec {m fWire tWire : Nat} {gs₀ : List BGate}
     (hwf₀ : wfDAG m gs₀) (hf : fWire < m + gs₀.length) (ht : tWire < m + gs₀.length) :
     let res := evalZeroDAG m fWire tWire gs₀
@@ -4680,12 +4761,15 @@ attribute [irreducible] evalZeroDAG
 
 /-! ### 4.5 Polynomial-Size `defectDAG`, `defectFormulaWord`, and Unconditional GST Refuter -/
 
+/-- Decodes the `BinaryMachine.Program` component of clocked candidate index `w`. -/
 def defectProg (w : Nat) : PNP.BinaryMachine.Program :=
   PNP.BinaryMachine.decodeProgram (CodedClockedFamily.enumerate w).1
 
+/-- Extracts the polynomial clock coefficient `c` of clocked candidate index `w`. -/
 def defectCoeff (w : Nat) : Nat :=
   (CodedClockedFamily.enumerate w).2.1
 
+/-- Extracts the polynomial clock exponent `k` of clocked candidate index `w`. -/
 def defectExp (w : Nat) : Nat :=
   (CodedClockedFamily.enumerate w).2.2
 
@@ -4709,6 +4793,7 @@ private theorem restrictWord_length_lt_of_evalZero_head {xs : Word} {b0 : Bool}
         rw [restrictWord_encodeFormula]
         exact encodeFormula_restrict_length_lt f bit
 
+/-- Combines validity, base evaluation, and candidate acceptance/rejection wires on `xs`, `restrictWord xs false`, and `restrictWord xs true` into a single `hasLocalDefect w xs` output wire. -/
 def emitDefectCombiner (m headWire wValid wVal0 wSelfT wSelfF wR0T wR0F wR1T wR1F : Nat)
     (gs₀ : List BGate) : List BGate × Nat :=
   let rDefMal := emitNot m gs₀ wSelfF
@@ -4870,9 +4955,11 @@ def defectDAG (w m : Nat) : List BGate × Nat :=
   emitDefectCombiner m headWire rZ.2.1 rZ.2.2 rSelf.2.1 rSelf.2.2 rV0.2.1 rV0.2.2 rV1.2.1 rV1.2.2
     rV1.1
 
+/-- Explicit polynomial leading coefficient bounding the gate count of `defectDAG w m` as a function of candidate `w`. -/
 def defectGateCoeff (w : Nat) : Nat :=
   45000 * ((defectProg w).length + defectCoeff w + 4) ^ 3
 
+/-- The local-defect Boolean DAG compiler `defectDAG` is primitive recursive in `(w, m)`. -/
 theorem defectDAG_primrec : Primrec₂ defectDAG := by
   let Dom := Nat × Nat
   let _ : Primcodable Dom := inferInstance
@@ -4981,6 +5068,7 @@ private theorem uDefect_dag_bool (a b c : Option Bool) :
       match a, b, c with | some x, some r0, some r1 => x != (r0 || r1) | _, _, _ => true := by
   rcases a with _ | _ | _ <;> rcases b with _ | _ | _ <;> rcases c with _ | _ | _ <;> rfl
 
+/-- Specification of `defectDAG w m`: well-formed, polynomial-size DAG on `m` inputs evaluating to `hasLocalDefect w xs` on every length-`m` word `xs`. -/
 theorem defectDAG_spec (w m : Nat) :
     let dag := defectDAG w m
     wfDAG m dag.1 ∧ dag.2 < m + dag.1.length ∧
@@ -5149,13 +5237,16 @@ def defectFormula (w m : Nat) : Formula (defectVarCount w m) :=
 def defectFormulaWord (w m : Nat) : Word :=
   encodeDAGWord m (defectDAG w m).1 (defectDAG w m).2
 
+/-- `defectFormulaWord w m` is identically the canonical bit encoding `encodeFormula (defectFormula w m)`. -/
 theorem defectFormulaWord_eq (w m : Nat) :
     defectFormulaWord w m = encodeFormula (defectFormula w m) :=
   encodeDAGWord_eq m (defectDAG w m).1 (defectDAG w m).2
 
+/-- Constructing the encoded local-defect formula `defectFormulaWord w m` is primitive recursive in `(w, m)`. -/
 theorem defectFormulaWord_primrec : Primrec₂ defectFormulaWord :=
   (encodeDAGWord_primrec.comp (Primrec.snd.pair defectDAG_primrec)).to₂
 
+/-- The variable count of `defectFormula w m` is strictly less than the bit-length of `defectFormulaWord w m`. -/
 theorem defectVarCount_lt_defectFormulaWord_length (w m : Nat) :
     defectVarCount w m < (defectFormulaWord w m).length := by
   rw [defectFormulaWord_eq]
@@ -5163,12 +5254,15 @@ theorem defectVarCount_lt_defectFormulaWord_length (w m : Nat) :
   simp only [encodeFormula, List.length_append, unary_length]
   omega
 
+/-- Explicit polynomial leading coefficient bounding `(defectFormulaWord w m).length`. -/
 def defectPolyCoeff (w : Nat) : Nat :=
   52 * (defectGateCoeff w + 2) ^ 2
 
+/-- Explicit polynomial degree `6 * defectExp w + 10` bounding `(defectFormulaWord w m).length` as a function of `m + 1`. -/
 def defectPolyExp (w : Nat) : Nat :=
   6 * defectExp w + 10
 
+/-- Polynomial bit-length upper bound `(defectFormulaWord w m).length ≤ defectPolyCoeff w * (m + 1) ^ defectPolyExp w`. -/
 theorem defectFormulaWord_length_le (w m : Nat) :
     (defectFormulaWord w m).length ≤ defectPolyCoeff w * (m + 1) ^ defectPolyExp w := by
   obtain ⟨_, _, hgs, _⟩ := defectDAG_spec w m
@@ -5191,6 +5285,7 @@ theorem defectFormulaWord_length_le (w m : Nat) :
   rw [hrw2] at hmul
   exact Nat.le_trans henc hmul
 
+/-- `defectFormulaWord w m` is satisfiable iff candidate `w` has a local Bellman or malformedness defect at input length `m`. -/
 theorem satWord_defectFormulaWord_iff (w m : Nat) :
     satWord (defectFormulaWord w m) = true ↔
       ∃ xs : Word, xs.length = m ∧ hasLocalDefect w xs = true := by
@@ -5199,7 +5294,7 @@ theorem satWord_defectFormulaWord_iff (w m : Nat) :
   exact (satisfiable_compileDAG_iff hwf hout).trans
     (exists_congr fun xs => and_congr_right fun hxs => by rw [hev xs hxs])
 
-/-- Concrete strengthening of Subnode `A1.1 = FALSE` on the candidate's **own** defect formula:
+/-- Concrete strengthening of the 1-query impossibility on the candidate's own defect formula:
 `alwaysTrueCand` has a genuine defect at `m = 0` (`[]`), so `defectFormulaWord alwaysTrueCand 0`
 is satisfiable, and `alwaysTrueCand` outputs `some true = some (satWord Ψ)` on its own defect
 Tseitin formula `Ψ`! -/
@@ -5221,6 +5316,7 @@ def gstRefuterCandidates (w m : Nat) : List Word :=
   let res := selfReduceWord w (defectVarCount w m) Ψ
   res.2 ++ defectCandidates (res.1.take m)
 
+/-- The GST refuter candidate generator `gstRefuterCandidates` is primitive recursive in `(w, m)`. -/
 theorem gstRefuterCandidates_primrec : Primrec₂ gstRefuterCandidates := by
   let Dom := Nat × Nat
   let _ : Primcodable Dom := inferInstance
@@ -5235,6 +5331,7 @@ theorem gstRefuterCandidates_primrec : Primrec₂ gstRefuterCandidates := by
   exact (Primrec.list_append.comp (Primrec.snd.comp sr)
     (defectCandidates_primrec.comp takeM)).to₂
 
+/-- `gstRefuterCandidates w m` outputs at most `(defectFormulaWord w m).length + 2` candidate counterexample words. -/
 theorem gstRefuterCandidates_length_le (w m : Nat) :
     (gstRefuterCandidates w m).length ≤ (defectFormulaWord w m).length + 2 := by
   have hlt := defectVarCount_lt_defectFormulaWord_length w m
@@ -5243,6 +5340,7 @@ theorem gstRefuterCandidates_length_le (w m : Nat) :
   simp only [gstRefuterCandidates, List.length_append, selfReduceWord_visited_length]
   omega
 
+/-- Every candidate counterexample emitted by `gstRefuterCandidates w m` has bit-length at most `(defectFormulaWord w m).length`. -/
 theorem gstRefuterCandidates_mem_length_le (w m : Nat) :
     ∀ y ∈ gstRefuterCandidates w m, y.length ≤ (defectFormulaWord w m).length := by
   intro y hy
@@ -5259,7 +5357,7 @@ theorem gstRefuterCandidates_mem_length_le (w m : Nat) :
       List.length_take_le _ _
     omega
 
-/-- **Subnode `A1.2 = TRUE` (`gst_self_reduction_refuter`):**
+/-- **Unconditional GST Self-Reduction Refuter (`gst_self_reduction_refuter`):**
 Whenever candidate `w` has a local defect of length `m`, the explicit polynomial-size `Primrec`
 list `gstRefuterCandidates w m` (computed using `defectVarCount w m < |defectFormulaWord w m|`
 calls to `CodedClockedFamily.run w`) contains an explicit word `y` of length
@@ -5287,6 +5385,7 @@ theorem gst_self_reduction_refuter {w m : Nat}
       exact List.mem_append_left _ hy
     exact ⟨y, hmem, defectFormulaWord_eq w m ▸ hlen, hne⟩
 
+/-- Language `L` belongs to `InP` iff some clocked candidate index `w` satisfies `CorrectWithinClock CodedClockedFamily.run L w`. -/
 theorem inP_iff_exists_correctWithinClock (L : Word → Bool) :
     InP L ↔ ∃ w : Nat, CorrectWithinClock CodedClockedFamily.run L w := by
   constructor

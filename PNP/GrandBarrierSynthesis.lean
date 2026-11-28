@@ -20,30 +20,44 @@ import PNP.TFNPUniversalQ4
 import PNP.UnextractableInvariants
 
 /-!
-# Grand Barrier Synthesis & Cross-Trunk Capstone (`Level 7`)
+# Cross-Module Barrier Synthesis and `¬InP satWord` Equivalences
 
-Unites the completed Possibility Tree (Trunks A–D, Levels 1–6) and Beyond-PNP foundations into
-three cross-module capstones without introducing custom axioms or resolving `InP satWord` prematurely:
+This module assembles results from across the repository into three unified
+capstones without introducing custom axioms or claiming a resolution of
+unrelativized `InP satWord`:
 
-1. **Capstone 1 — Unconditional Separations & Proof-Theoretic Conservativity Panorama:**
-   - Separates the strictly `Classical.choice`-free constructive core (`[propext, Quot.sound]`:
-     `satActiveVars = sat`, `diagonalHardLang ∉ P/poly` (`B1a`), `Σ₃^p` lower bound (`B2.T`),
-     and single-language constructive Kannan `Σ₂^p` lower bound (`B4.C`)) from full classical
-     separations (linear `|x|+1` finite-table `BinaryMachine` compilation, $2^{\lfloor\sqrt{2N}\rfloor}$
-     active-variable SAT, `BinaryMachine` crossing-sequence lower bounds `k = 0`, `k = 1`, `O(n log n)`,
-     uniform `Friedman` $\Pi_2^0$ conservativity, `ClassLevelPolyAdvice` $\Sigma_2^0$ unextractability,
-     syntactic `PPP^O` `TFNP_Q4 ∧ ¬TFNP_{Q1..Q3}`, `mInv` $k$-induction, and `PSPACE` oracle separation).
+1. **Capstone 1 — Unconditional Separations & Proof-Theoretic Conservativity
+   (`unconditional_constructive_separations_choice_free`,
+   `unconditional_proved_separations_and_conservativity_panorama`):**
+   Separates the strictly `Classical.choice`-free constructive core (verified in
+   `[propext, Quot.sound]`: active-variable SAT equivalence, constructive Shannon
+   non-uniform lower bound `diagonalHardLang ∉ P/poly`, uniform `Σ₃^p` circuit
+   lower bound, and single-language constructive Kannan `Σ₂^p` infinitely-often
+   lower bound) from the full classical panorama (linear `|x| + 1` finite-table
+   `BinaryMachine` compilation, subexponential $2^{\lfloor\sqrt{2N}\rfloor}$
+   active-variable SAT, `BinaryMachine` crossing-sequence lower bounds, uniform
+   Friedman $\Pi_2^0$ conservativity, `ClassLevelPolyAdvice` $\Sigma_2^0$
+   unextractability, syntactic `PPP^O` search-problem separation, $k$-induction
+   invariants, and `QBF`-collapsing oracle non-uniformity).
 2. **Capstone 2 — Seven-Way `¬InP satWord` Equivalence:**
-   - Establishes the exact 7-way equivalence between `¬InP satWord`, `¬satExists.Evalb ![]`,
-     `HasComputableBound satCheck`, `ComputablePred (Correct satCheck)`, `UniformSATRefuter`
-     (`A1.2` GST refuter), `WindowCollapseAndMetaComplexity` (`A3.F` infinite-error horizon),
-     and unbounded-length `hasLocalDefect w xs = true` via an explicit `O(|x|)` `BinaryMachine`
-     tautology-padding subroutine (`padTautPre` / `padTautProg`).
+   Establishes a 7-way equivalence between `¬InP satWord`, `¬satExists.Evalb ![]`,
+   `HasComputableBound satCheck`, `ComputablePred (Correct satCheck)`, uniform
+   SAT refutation (`UniformSATRefuter`), infinite-error horizon
+   (`WindowCollapseAndMetaComplexity`), and unbounded-length local defects
+   `hasLocalDefect w xs = true`, proved via an explicit linear-time
+   `BinaryMachine` tautology-padding subroutine (`padTautPreClean` /
+   `padTautProg`).
 3. **Capstone 3 — Four-Barrier & Escape-Route Synthesis:**
-   - Synthesizes Relativization (`O05`–`O08`) vs `compileTableauWord_non_extensional`,
-     Razborov–Rudich (`D4`) vs `firstHardTable_useful_yet_anti_large` (`D5`),
-     Indirect-Diagonalization $\Theta(T^4)$ / $c^* < 2$ (`C4`–`C6`), and Williams + Meta-Complexity
-     exact thresholds (`B5`–`B6`, `A5`–`A6`).
+   Unites relativization (`OracleCounterexample`) vs. non-extensional tableau
+   compilation (`compileTableauWord_non_extensional`), Razborov–Rudich natural
+   proofs (`NaturalProofsBarrier`) vs. anti-large usefulness
+   (`firstHardTable_useful_yet_anti_large`), indirect-diagonalization time-space
+   tradeoffs ($\Theta(T^4)$ / $c^* < 2$), and Williams / meta-complexity
+   thresholds.
+
+**Scope boundary.** Every capstone here packages previously proved unconditional
+separations, conditional equivalences, and barrier results; unrelativized
+`P vs NP` remains open.
 -/
 
 namespace PNP.GrandBarrierSynthesis
@@ -53,6 +67,7 @@ open PNP.ClockedSearch (Executes)
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open scoped FFL.FirstOrder FFL.FirstOrder.Arithmetic
 
+/-- Binary string over `{false, true}`. -/
 abbrev Word := List Bool
 
 /-- Alias avoiding parser precedence issues on `(expr)[i]?`, reducing directly to `p[i]?`. -/
@@ -182,9 +197,14 @@ def iterNeg : Nat → {n : Nat} → Formula n → Formula n
   | 0, _, f => f
   | k + 1, _, f => .neg (iterNeg k f)
 
+/-- Variable-free tautology `¬^{2N₀ + 1} ⊥` of encoded body length `4*N₀ + 4`,
+used to pad any encoded formula past a target length `N₀` while preserving
+satisfiability. -/
 def tautFormula (N₀ : Nat) : Formula 0 :=
   iterNeg (2 * N₀ + 1) .falsum
 
+/-- `tautFormula N₀` is always satisfiable (an odd number of negations applied
+to `⊥`). -/
 theorem sat_tautFormula (N₀ : Nat) : PNP.FiniteSearch.sat (tautFormula N₀) = true := by
   have heven : ∀ k : Nat, PNP.FiniteSearch.sat (iterNeg (2 * k) (.falsum : Formula 0)) = false := by
     intro k
@@ -199,6 +219,7 @@ theorem sat_tautFormula (N₀ : Nat) : PNP.FiniteSearch.sat (tautFormula N₀) =
   simp only [iterNeg, PNP.FiniteSearch.sat, PNP.FiniteSearch.Formula.eval] at hk ⊢
   rw [hk]; rfl
 
+/-- Binary body encoding of `tautFormula N₀` under `SATCertificate.encodeBody`. -/
 def tautBody (N₀ : Nat) : Word :=
   SATCertificate.encodeBody (tautFormula N₀)
 
@@ -206,6 +227,8 @@ def tautBody (N₀ : Nat) : Word :=
 def tautBits (N₀ : Nat) : Word :=
   [true, false] ++ tautBody N₀
 
+/-- Length lower bound: the spliced tautology prefix `tautBits N₀` adds at least
+`N₀` bits to any encoded formula. -/
 theorem tautBits_length_ge (N₀ : Nat) : N₀ ≤ (tautBits N₀).length := by
   have hlen : ∀ (k : Nat) (f : Formula 0),
       2 * k + (SATCertificate.encodeBody f).length = (SATCertificate.encodeBody (iterNeg k f)).length := by
@@ -244,9 +267,11 @@ def shiftInsertProg : Word → Nat → Nat → BinaryMachine.Program
   | b :: bs, base, doneState =>
       shiftBitBlock b (base + 6) base ++ shiftInsertProg bs (base + 6) doneState
 
+/-- Each single-bit shifter block occupies exactly 6 states. -/
 @[simp] theorem shiftBitBlock_length (bit : Bool) (nextOnNone base : Nat) :
     (shiftBitBlock bit nextOnNone base).length = 6 := rfl
 
+/-- `shiftInsertProg bits` occupies exactly `6 * bits.length` states. -/
 @[simp] theorem shiftInsertProg_length (bits : Word) (base doneState : Nat) :
     (shiftInsertProg bits base doneState).length = 6 * bits.length := by
   induction bits generalizing base with
@@ -285,12 +310,15 @@ def padTautPreClean (N₀ : Nat) : BinaryMachine.Program :=
       [(0, 0), (0, 0), (0, 0)] ]
   p0 ++ shiftInsertProg bits baseZero 3 ++ shiftInsertProg bits baseSucc 4
 
+/-- Exact state count of `padTautPreClean N₀`: `7 + 12 * (tautBits N₀).length`. -/
 @[simp] theorem padTautPreClean_length (N₀ : Nat) :
     (padTautPreClean N₀).length = 7 + 12 * (tautBits N₀).length := by
   simp only [padTautPreClean, List.length_append, List.length_cons, List.length_nil,
     shiftInsertProg_length, List.length_reverse]
   omega
 
+/-- Combined `BinaryMachine` program that splices `tautBits N₀` into the encoded
+formula body (making its length at least `N₀`) and then runs `pMain`. -/
 def padTautProg (N₀ : Nat) (pMain : BinaryMachine.Program) : BinaryMachine.Program :=
   PNP.BinarySubroutineComposition.linked (padTautPreClean N₀) pMain []
 

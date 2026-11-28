@@ -5,25 +5,25 @@ import PNP.ParallelKtAndWeakProofBarrier
 import PNP.OptimalProofSystems
 
 /-!
-# Extended Frege `⟨EF, R⟩` TFNP Witnessing, Efficient Adversaries, `CanonPair`, & Weak Rank Principle (`J13`)
+# Extended Frege `⟨EF, R⟩` TFNP Witnessing, Efficient Adversaries, `CanonPair`, and the Weak Rank Principle
 
 Mechanizes **Extended Frege `⟨EF, R⟩` TFNP witnessing, Prover–Adversary lower bounds, canonical
 disjoint NP-pairs, and the Weak Rank Principle** (`PNP.ExtendedFregeTFNPWitnessing`) across three
-integrated parts:
+integrated components:
 
-1. **`J13a` (Extended Frege `EF`, TFNP-Augmented `⟨EF, R⟩`, & `∀Σ_1^b` Witnessing — Fleming–Grosser–Pitassi–Robere `ECCC TR26-109`):**
+1. **Extended Frege (`EF`), TFNP-Augmented `⟨EF, R⟩`, and `∀Σ_1^b` Witnessing (Fleming–Grosser–Pitassi–Robere, `ECCC TR26-109`):**
    - Concrete Extended Frege (`EFDeriv`, `EFProof`, `efSystem`, `ef_sound`) extending `FregeProof`
-     with acyclic extension variable definitions $e_i \leftrightarrow \phi_i$, proved 100%
-     choice-free (`[propext, Quot.sound]`), together with `ef_p_simulates_frege`, `ef_deduction`,
+     with acyclic extension variable definitions `e_i ↔ φ_i`, proved constructively without choice
+     (`[propext, Quot.sound]`), together with `ef_p_simulates_frege`, `ef_deduction`,
      `ef_subst`, `ef_complete`, and `efRefutationVerifier`.
    - Concrete **TFNP-augmented Extended Frege `⟨EF, R⟩`** (`EFTFNPProof R cnf`, `efTFNPSystem R`):
      a polynomial-size circuit reduction `(f, g)` from `Search_F` (`cnfSearchProblem cnf`) to a
-     total `TFNP` search problem `R` (wired directly to `HeytingRefutationLattice.SearchProblem` /
-     `TotalSearchProblem` / `PolyReduces`) accompanied by an `EF` soundness proof of the reduction.
+     total `TFNP` search problem `R` (wired directly to `HeytingRefutationLattice.SearchProblem`,
+     `TotalSearchProblem`, and `PolyReduces`) accompanied by an `EF` soundness proof of the reduction.
    - Proves `ef_tfnp_sound`, `ef_tfnp_p_simulates_ef`, `polyReduces_implies_ef_tfnp_p_simulation`,
      and `ef_tfnp_witnessing_characterization`.
 
-2. **`J13b` (Generalized Prover–Adversary Games — Khaniki–Pich–Sokolov `CCC 2026` *Efficient Adversaries*):**
+2. **Generalized Prover–Adversary Games (Khaniki–Pich–Sokolov, `CCC 2026`, *Efficient Adversaries*):**
    - Formalizes `ProverAdversaryGame`, `AdversaryStrategy` (lifting `PigeonholeTreeResolution`'s
      `DelayerStrategy` via `delayerToAdversary`), `WidthAdversary`, and `QueryBoundedAdversary`
      (bridging directly to `ParallelKtAndWeakProofBarrier.PseudoReductionOp`).
@@ -31,17 +31,18 @@ integrated parts:
      `efficient_adversary_lifts_to_tfnp_separation` (showing any poly-time adversary defeating
      `⟨EF, R⟩` reductions via `searchImplDeg` forces `Search_F ≰_p R`).
 
-3. **`J13c = BARRIER` (`CanonPair(⟨EF, R⟩)`, `H10c`/`K12c` Coupling, & Weak Rank Principle `WRP` `ECCC TR26-133`):**
+3. **Canonical Disjoint NP-Pairs (`CanonPair(⟨EF, R⟩)`), Interpolation Barriers, and the Weak Rank Principle (`WRP`, `ECCC TR26-133`):**
    - Constructs canonical disjoint NP-pairs (`efCanonPair`, `efTFNPCanonPair R`, and
      `canonPairOfCookReckhow S`) wired to `BoundedDepthFregeAndInterpolation.DisjointNPVerifierPair`
      and `CryptoCommitmentPair`, proving `ef_tfnp_interpolation_iff_canon_pair_separable`.
-   - Formalizes the **Weak Rank Principle (`WRP`, Garlík–Gryaznov–Ren–Tzameret `TR26-133`)**
+   - Formalizes the **Weak Rank Principle (`WRP`, Garlík–Gryaznov–Ren–Tzameret, `TR26-133`)**
      over `𝔽₂`, proves its constructive Gaussian-elimination totality `wrp_total_choice_free` and
      `wrpCNF_unsat` (`[propext, Quot.sound]`), and assembles `j13_choice_free_core_synthesis` and
-     `j13_ef_tfnp_witnessing_and_wrp_synthesis` linking `⟨EF, R⟩`, `CanonPair`, `WRP`, `K12c`'s
-     `succinct_argument_iff_unprovable_ef_bounds`, and `TFNPUniversalQ4`'s switched `PPP^O` separation.
+     `j13_ef_tfnp_witnessing_and_wrp_synthesis` linking `⟨EF, R⟩`, `CanonPair`, `WRP`,
+     `ParallelKtAndWeakProofBarrier.succinct_argument_iff_unprovable_ef_bounds`, and
+     `TFNPUniversalQ4`'s switched `PPP^O` separation.
 
-Scope note (`PNP/AGENTS.md`): Unconditional superpolynomial `EF` / `Frege` lower bounds,
+Scope note: Unconditional superpolynomial `EF` or `Frege` lower bounds,
 `NP ≠ coNP`, and `TFNP ≠ FP` remain open conjectures and are neither claimed nor assumed.
 -/
 
@@ -58,6 +59,7 @@ open PNP.BoundedDepthFregeAndInterpolation hiding Word
 open PNP.HeytingRefutationLattice hiding Word
 open PNP.ParallelKtAndWeakProofBarrier
 
+/-- Binary word represented as a list of Booleans (matching `HeytingRefutationLattice.Word`). -/
 abbrev Word := List Bool
 
 /-! ## Section 1: Multi-Output Circuits, Substitution Composition, `CircuitBuilder`, & `BGate` -/
@@ -70,21 +72,25 @@ def wordToAssign (n : Nat) (w : Word) : Assignment n :=
 def assignToWord (n : Nat) (a : Assignment n) : Word :=
   (List.finRange n).map a
 
+/-- Converting an `n`-bit assignment to a `Word` produces a list of length `n`. -/
 @[simp] theorem assignToWord_length (n : Nat) (a : Assignment n) :
     (assignToWord n a).length = n := by
   simp [assignToWord]
 
+/-- Decoding `assignToWord n a` back via `wordToAssign n` recovers `a` exactly. -/
 @[simp] theorem wordToAssign_assignToWord (n : Nat) (a : Assignment n) :
     wordToAssign n (assignToWord n a) = a := by
   funext i
   simp [wordToAssign, assignToWord]
 
+/-- Re-encoding a `Word` of length `n` via `assignToWord n (wordToAssign n w)` recovers `w`. -/
 theorem assignToWord_wordToAssign {n : Nat} {w : Word} (hw : w.length = n) :
     assignToWord n (wordToAssign n w) = w := by
   refine List.ext_getElem (by simp [hw]) fun i hi1 hi2 => ?_
   simp only [assignToWord, List.getElem_map, List.getElem_finRange, Fin.val_cast, Fin.val_mk,
     wordToAssign, List.getElem?_eq_getElem hi2, Option.getD_some]
 
+/-- Concatenating decoded assignments for `x` (length `m`) and `y` (length `n`) equals decoding `x ++ y`. -/
 theorem concatAssign_wordToAssign {m n : Nat} {x y : Word}
     (hx : x.length = m) (_hy : y.length = n) :
     concatAssign (wordToAssign m x) (wordToAssign n y) = wordToAssign (m + n) (x ++ y) := by
@@ -104,25 +110,31 @@ structure MultiCircuit (n outLen : Nat) where
   outputs_len : outputs.length = outLen
   deriving DecidableEq, Repr
 
+/-- Gate-plus-output size measure of a `MultiCircuit`. -/
 def MultiCircuit.size {n outLen : Nat} (C : MultiCircuit n outLen) : Nat :=
   C.gates.length + outLen
 
+/-- Acyclicity and output-wire bounds certifying that every wire and gate in `C` references only earlier gates. -/
 def MultiCircuit.WellFormed {n outLen : Nat} (C : MultiCircuit n outLen) : Prop :=
   (∀ w ∈ C.outputs, w.valid C.gates.length = true) ∧
   (∀ (i : Nat) (hi : i < C.gates.length), C.gates[i].valid i = true)
 
+/-- Evaluate a `MultiCircuit` on `a : Assignment n` and collect its output wires as an `outLen`-bit `Word`. -/
 def MultiCircuit.evalWord {n outLen : Nat} (C : MultiCircuit n outLen) (a : Assignment n) : Word :=
   let vals := evalInterpGates a C.gates []
   C.outputs.map (fun w => w.eval a vals)
 
+/-- The word returned by `C.evalWord a` always has length `outLen`. -/
 @[simp] theorem MultiCircuit.evalWord_length {n outLen : Nat} (C : MultiCircuit n outLen)
     (a : Assignment n) : (C.evalWord a).length = outLen := by
   simp [MultiCircuit.evalWord, C.outputs_len]
 
+/-- Evaluate a `MultiCircuit` on `a : Assignment n` as a Boolean function `Assignment outLen`. -/
 def MultiCircuit.evalAssign {n outLen : Nat} (C : MultiCircuit n outLen)
     (a : Assignment n) : Assignment outLen :=
   fun i => (C.outputs.get (i.cast C.outputs_len.symm)).eval a (evalInterpGates a C.gates [])
 
+/-- Decoding `C.evalWord a` as an `Assignment outLen` agrees pointwise with `C.evalAssign a`. -/
 theorem MultiCircuit.wordToAssign_evalWord {n outLen : Nat} (C : MultiCircuit n outLen)
     (a : Assignment n) :
     wordToAssign outLen (C.evalWord a) = C.evalAssign a := by
@@ -138,6 +150,7 @@ def emptyMultiCircuit (n : Nat) : MultiCircuit n 0 where
   outputs := []
   outputs_len := rfl
 
+/-- The empty `0`-output circuit `emptyMultiCircuit n` is vacuously well-formed. -/
 theorem emptyMultiCircuit_wf (n : Nat) : (emptyMultiCircuit n).WellFormed :=
   ⟨(fun _ h => by cases h), (fun _ h => False.elim (Nat.not_lt_zero _ h))⟩
 
@@ -147,10 +160,12 @@ def interpToMulti {n : Nat} (C : InterpCircuit n) : MultiCircuit n 1 where
   outputs := [C.output]
   outputs_len := rfl
 
+/-- Lifting a well-formed single-output `InterpCircuit` to a `1`-output `MultiCircuit` preserves well-formedness. -/
 theorem interpToMulti_wf {n : Nat} {C : InterpCircuit n} (h : C.WellFormed) :
     (interpToMulti C).WellFormed :=
   ⟨(fun _ hw => by obtain rfl := List.mem_singleton.mp hw; exact h.1), h.2⟩
 
+/-- The single output bit of `interpToMulti C` evaluates identically to `C.eval a`. -/
 theorem interpToMulti_evalAssign {n : Nat} (C : InterpCircuit n) (a : Assignment n) (i : Fin 1) :
     (interpToMulti C).evalAssign a i = C.eval a := by
   obtain ⟨k, hk⟩ := i
@@ -164,29 +179,35 @@ def castAddWire {n : Nat} (k : Nat) : InterpWire n → InterpWire (n + k)
   | .lit v s => .lit (Fin.castAdd k v) s
   | .gate idx => .gate idx
 
+/-- Lift an `InterpGate n` into `InterpGate (n + k)` by weakening all input wire indices by `k`. -/
 def castAddGate {n : Nat} (k : Nat) : InterpGate n → InterpGate (n + k)
   | .not w => .not (castAddWire k w)
   | .and l r => .and (castAddWire k l) (castAddWire k r)
   | .or l r => .or (castAddWire k l) (castAddWire k r)
 
+/-- Weakening input variables via `castAddWire` preserves wire validity against any gate bound `b`. -/
 @[simp] theorem castAddWire_valid {n k b : Nat} (w : InterpWire n) :
     (castAddWire k w).valid b = w.valid b := by
   cases w <;> rfl
 
+/-- Weakening input variables via `castAddGate` preserves gate validity against any gate bound `b`. -/
 @[simp] theorem castAddGate_valid {n k b : Nat} (g : InterpGate n) :
     (castAddGate k g).valid b = g.valid b := by
   cases g <;> simp [castAddGate, InterpGate.valid]
 
+/-- Evaluating `castAddWire k w` on `a : Assignment (n + k)` depends only on the first `n` coordinates of `a`. -/
 theorem castAddWire_eval {n k : Nat} (w : InterpWire n) (a : Assignment (n + k))
     (vals : List Bool) :
     (castAddWire k w).eval a vals = w.eval (fun v => a (Fin.castAdd k v)) vals := by
   cases w <;> rfl
 
+/-- Evaluating `castAddGate k g` on `a : Assignment (n + k)` depends only on the first `n` coordinates of `a`. -/
 theorem castAddGate_eval {n k : Nat} (g : InterpGate n) (a : Assignment (n + k))
     (vals : List Bool) :
     (castAddGate k g).eval a vals = g.eval (fun v => a (Fin.castAdd k v)) vals := by
   cases g <;> simp [castAddGate, InterpGate.eval, castAddWire_eval]
 
+/-- Evaluating a list of weakened gates `gs.map (castAddGate k)` equals evaluating `gs` on the prefix assignment. -/
 theorem evalInterpGates_castAdd {n k : Nat} (gs : List (InterpGate n))
     (a : Assignment (n + k)) (acc : List Bool) :
     evalInterpGates a (gs.map (castAddGate k)) acc =
@@ -203,6 +224,7 @@ def castAddMulti {n m : Nat} (k : Nat) (C : MultiCircuit n m) : MultiCircuit (n 
   outputs := C.outputs.map (castAddWire k)
   outputs_len := by simp [C.outputs_len]
 
+/-- Weakening input variables of a well-formed `MultiCircuit` preserves well-formedness. -/
 theorem castAddMulti_wf {n m : Nat} (k : Nat) {C : MultiCircuit n m}
     (h : C.WellFormed) : (castAddMulti k C).WellFormed := by
   refine ⟨?_, ?_⟩
@@ -215,6 +237,7 @@ theorem castAddMulti_wf {n m : Nat} (k : Nat) {C : MultiCircuit n m}
     simp only [castAddMulti, List.getElem_map, castAddGate_valid]
     exact h.2 i hi'
 
+/-- Evaluating `castAddMulti k C` on `a : Assignment (n + k)` equals `C.evalAssign` on the first `n` bits of `a`. -/
 theorem castAddMulti_evalAssign {n m : Nat} (k : Nat) (C : MultiCircuit n m)
     (a : Assignment (n + k)) :
     (castAddMulti k C).evalAssign a = C.evalAssign (fun v => a (Fin.castAdd k v)) := by
@@ -228,6 +251,7 @@ theorem castAddMulti_evalAssign {n m : Nat} (k : Nat) (C : MultiCircuit n m)
 def GateListWF {N : Nat} (gs : List (InterpGate N)) : Prop :=
   ∀ (i : Nat) (hi : i < gs.length), gs[i].valid i = true
 
+/-- Monotonicity of wire validity: a wire valid for bound `b ≤ gs.length` remains valid for `gs.length`. -/
 theorem GateListWF.mono_wire {N : Nat} {gs : List (InterpGate N)}
     (w : InterpWire N) {b : Nat} (hw : w.valid b = true) (hb : b ≤ gs.length) :
     w.valid gs.length = true :=
@@ -241,12 +265,14 @@ def substWire {N M : Nat} (baseLen : Nat) (inWires : Fin M → InterpWire N)
   | .gate idx => .gate (baseLen + M + idx)
   | .lit v sign => if sign then inWires v else .gate (baseLen + v.val)
 
+/-- Substitute input wires `inWires` into an `InterpGate M`, offsetting gate indices past `baseLen + M`. -/
 def substGate {N M : Nat} (baseLen : Nat) (inWires : Fin M → InterpWire N)
     : InterpGate M → InterpGate N
   | .not u => .not (substWire baseLen inWires u)
   | .and l r => .and (substWire baseLen inWires l) (substWire baseLen inWires r)
   | .or l r => .or (substWire baseLen inWires l) (substWire baseLen inWires r)
 
+/-- If all input wires are valid at `baseLen`, substituting into a wire valid at `bound` yields validity at `baseLen + M + bound`. -/
 theorem substWire_valid {N M : Nat} {baseLen : Nat} {inWires : Fin M → InterpWire N}
     (hIn : ∀ v, (inWires v).valid baseLen = true) {bound : Nat} :
     ∀ {u : InterpWire M}, u.valid bound = true →
@@ -259,6 +285,7 @@ theorem substWire_valid {N M : Nat} {baseLen : Nat} {inWires : Fin M → InterpW
       · exact InterpWire.valid_mono (by omega) (hIn v)
       · exact decide_eq_true (by omega)
 
+/-- If all input wires are valid at `baseLen`, substituting into a gate valid at `bound` yields validity at `baseLen + M + bound`. -/
 theorem substGate_valid {N M : Nat} {baseLen : Nat} {inWires : Fin M → InterpWire N}
     (hIn : ∀ v, (inWires v).valid baseLen = true) {bound : Nat} :
     ∀ {g : InterpGate M}, g.valid bound = true →
@@ -281,6 +308,7 @@ def substMultiCircuit {N M K : Nat} (baseGates : List (InterpGate N))
     outputs := C.outputs.map (substWire baseGates.length inWires)
     outputs_len := by simp [C.outputs_len] }
 
+/-- Composing a well-formed `MultiCircuit` over a well-formed base gate list and valid input wires preserves well-formedness. -/
 theorem substMultiCircuit_wf {N M K : Nat} {baseGates : List (InterpGate N)}
     {inWires : Fin M → InterpWire N} {C : MultiCircuit M K}
     (hBase : GateListWF baseGates) (hIn : ∀ v, (inWires v).valid baseGates.length = true)
@@ -403,6 +431,7 @@ private theorem evalInterpGates_prefix_eq {N : Nat} (a : Assignment N)
   rw [evalInterpGates_append]
   exact evalInterpGates_getElem?_prefix a gs₂ _ k hk'
 
+/-- Semantic composition law: `substMultiCircuit baseGates inWires C` evaluates `C` on the wire values computed over `baseGates`. -/
 theorem substMultiCircuit_evalAssign {N M K : Nat} {baseGates : List (InterpGate N)}
     {inWires : Fin M → InterpWire N} {C : MultiCircuit M K}
     (hIn : ∀ v, (inWires v).valid baseGates.length = true) (hC : C.WellFormed)
@@ -571,6 +600,7 @@ def composeSplitCircuit {n m w : Nat} (f : MultiCircuit n m)
   let res := substMultiCircuit fCast.gates inWires (interpToMulti C)
   { gates := res.gates, output := res.outputs.get ⟨0, by rw [res.outputs_len]; decide⟩ }
 
+/-- Split composition `composeSplitCircuit f C` is well-formed whenever `f` and `C` are well-formed. -/
 theorem composeSplitCircuit_wf {n m w : Nat} {f : MultiCircuit n m}
     {C : InterpCircuit (m + w)} (hf : f.WellFormed) (hC : C.WellFormed) :
     (composeSplitCircuit f C).WellFormed := by
@@ -587,6 +617,7 @@ theorem composeSplitCircuit_wf {n m w : Nat} {f : MultiCircuit n m}
   have hRes := substMultiCircuit_wf hfCast.2 hIn (interpToMulti_wf hC)
   exact ⟨hRes.1 _ (List.getElem_mem _), hRes.2⟩
 
+/-- Evaluating `composeSplitCircuit f C` on `(a, y)` equals evaluating `C` on `(f(a), y)`. -/
 theorem composeSplitCircuit_eval {n m w : Nat} {f : MultiCircuit n m}
     {C : InterpCircuit (m + w)} (hf : f.WellFormed) (_hC : C.WellFormed)
     (a : Assignment n) (y : Assignment w) :
@@ -630,10 +661,12 @@ def composeMultiCircuit {n m k : Nat} (f : MultiCircuit n m) (g : MultiCircuit m
   let inWires : Fin m → InterpWire n := fun v => f.outputs.get (v.cast f.outputs_len.symm)
   substMultiCircuit f.gates inWires g
 
+/-- Sequential composition `composeMultiCircuit f g` is well-formed whenever `f` and `g` are well-formed. -/
 theorem composeMultiCircuit_wf {n m k : Nat} {f : MultiCircuit n m} {g : MultiCircuit m k}
     (hf : f.WellFormed) (hg : g.WellFormed) : (composeMultiCircuit f g).WellFormed :=
   substMultiCircuit_wf hf.2 (fun _ => hf.1 _ (List.getElem_mem _)) hg
 
+/-- Sequential composition `composeMultiCircuit f g` computes the function composition `g ∘ f`. -/
 theorem composeMultiCircuit_evalAssign {n m k : Nat} {f : MultiCircuit n m} {g : MultiCircuit m k}
     (hf : f.WellFormed) (hg : g.WellFormed) (a : Assignment n) :
     (composeMultiCircuit f g).evalAssign a = g.evalAssign (f.evalAssign a) :=
@@ -653,6 +686,7 @@ def composeBackwardCircuit {n m₁ w₁ w₂ k : Nat}
     else g12Lifted.outputs.get ⟨v.val - n, by rw [g12Lifted.outputs_len]; omega⟩
   substMultiCircuit g12Lifted.gates inWires1 g₁
 
+/-- Backward-reduction composition `composeBackwardCircuit f₁ g₁₂ g₁` preserves well-formedness. -/
 theorem composeBackwardCircuit_wf {n m₁ w₁ w₂ k : Nat}
     {f₁ : MultiCircuit n m₁} {g₁₂ : MultiCircuit (m₁ + w₂) w₁} {g₁ : MultiCircuit (n + w₁) k}
     (hf₁ : f₁.WellFormed) (hg₁₂ : g₁₂.WellFormed) (hg₁ : g₁.WellFormed) :
@@ -679,6 +713,7 @@ theorem composeBackwardCircuit_wf {n m₁ w₁ w₂ k : Nat}
     · exact h12.1 _ (List.getElem_mem _)
   exact substMultiCircuit_wf h12.2 hIn1 hg₁
 
+/-- On `(a, y₂)`, `composeBackwardCircuit f₁ g₁₂ g₁` computes `g₁(a, g₁₂(f₁(a), y₂))`. -/
 theorem composeBackwardCircuit_evalAssign {n m₁ w₁ w₂ k : Nat}
     {f₁ : MultiCircuit n m₁} {g₁₂ : MultiCircuit (m₁ + w₂) w₁} {g₁ : MultiCircuit (n + w₁) k}
     (hf₁ : f₁.WellFormed) (hg₁₂ : g₁₂.WellFormed) (hg₁ : g₁.WellFormed)
@@ -734,10 +769,12 @@ structure CircuitBuilder (n : Nat) where
   gates : List (InterpGate n)
   wf : GateListWF gates
 
+/-- Initialize an empty `CircuitBuilder n` with no gates. -/
 def CircuitBuilder.empty (n : Nat) : CircuitBuilder n where
   gates := []
   wf := fun _ h => False.elim (Nat.not_lt_zero _ h)
 
+/-- Append a valid gate `g` to `b : CircuitBuilder n`, returning the updated builder and the new gate's wire handle. -/
 def CircuitBuilder.pushGate {n : Nat} (b : CircuitBuilder n) (g : InterpGate n)
     (hg : g.valid b.gates.length = true) : CircuitBuilder n × InterpWire n :=
   let idx := b.gates.length
@@ -754,6 +791,7 @@ def CircuitBuilder.pushGate {n : Nat} (b : CircuitBuilder n) (g : InterpGate n)
           simpa [Nat.sub_self] using hg }
   (b', .gate idx)
 
+/-- The wire handle returned by `b.pushGate g hg` evaluates to `g.eval` on the prior gate values of `b`. -/
 theorem CircuitBuilder.pushGate_eval {n : Nat} (b : CircuitBuilder n) (g : InterpGate n)
     (hg : g.valid b.gates.length = true) (a : Assignment n) :
     let res := b.pushGate g hg
@@ -772,6 +810,7 @@ def bGateToInterp {m : Nat} (g : SATCertificate.BGate) : InterpGate m :=
   | 2 => .not (toW g.2.1)
   | _ => .and (toW g.2.1) (toW g.2.2)
 
+/-- Translating a well-formed `SATCertificate.BGate` at wire bound `m + bound` yields an `InterpGate m` valid at `bound`. -/
 theorem bGateToInterp_valid {m : Nat} {bound : Nat} {g : SATCertificate.BGate}
     (hg : SATCertificate.wfGate (m + bound) g) :
     (@bGateToInterp m g).valid bound = true := by
@@ -791,11 +830,13 @@ theorem bGateToInterp_valid {m : Nat} {bound : Nat} {g : SATCertificate.BGate}
       simp only [bGateToInterp, InterpGate.valid, Bool.and_eq_true]
       exact ⟨hw u hg.1, hw v hg.2⟩
 
+/-- Convert a `SATCertificate` gate list (`BGate` DAG) with `m` inputs and designated `outWire` into an `InterpCircuit m`. -/
 def bDagToInterpCircuit (m : Nat) (gs : List SATCertificate.BGate) (outWire : Nat) :
     InterpCircuit m where
   gates := gs.reverse.map (@bGateToInterp m)
   output := if h : outWire < m then .lit ⟨outWire, h⟩ true else .gate (outWire - m)
 
+/-- `bDagToInterpCircuit` produces a well-formed `InterpCircuit m` from any well-formed `SATCertificate` DAG and in-range output wire. -/
 theorem bDagToInterpCircuit_wf {m : Nat} {gs : List SATCertificate.BGate} {outWire : Nat}
     (hwf : SATCertificate.wfDAG m gs) (hout : outWire < m + gs.length) :
     (bDagToInterpCircuit m gs outWire).WellFormed := by
@@ -855,6 +896,7 @@ private theorem evalDAG_prefix {m : Nat} {w : Word} (hw : w.length = m) (l : Lis
       rw [List.getElem?_append_left (by omega)]
       exact ih
 
+/-- Evaluating `bDagToInterpCircuit m gs outWire` on `wordToAssign m w` matches `SATCertificate.evalDAG` on `w`. -/
 theorem bDagToInterpCircuit_eval {m : Nat} {gs : List SATCertificate.BGate} {outWire : Nat}
     (_hwf : SATCertificate.wfDAG m gs) (_hout : outWire < m + gs.length)
     (w : Word) (hw : w.length = m) :
@@ -902,7 +944,7 @@ theorem bDagToInterpCircuit_eval {m : Nat} {gs : List SATCertificate.BGate} {out
       List.getElem?_drop]
     congr 2; omega
 
-/-! ## Section 2 (`J13a` Part 1): Concrete Extended Frege (`EF`) & `EFProofBuf` Combinators -/
+/-! ## Section 2: Concrete Extended Frege (`EF`) and `EFProofBuf` Combinators -/
 
 /-- Truth (`⊥ → ⊥`) in `FregeFormula`. -/
 def fregeTop {n : Nat} : FregeFormula n := .imp .falsum .falsum
@@ -927,19 +969,23 @@ def fregeDisj {n : Nat} : List (FregeFormula n) → FregeFormula n
   | [] => .falsum
   | φ :: rest => fregeOr φ (fregeDisj rest)
 
+/-- The derived constant `fregeTop` evaluates to `true` under every assignment. -/
 @[simp] theorem fregeTop_eval {n : Nat} (a : Assignment n) :
     (fregeTop (n := n)).eval a = true := rfl
 
+/-- The derived conjunction `fregeAnd φ ψ` evaluates to `φ.eval a && ψ.eval a`. -/
 @[simp] theorem fregeAnd_eval {n : Nat} (φ ψ : FregeFormula n) (a : Assignment n) :
     (fregeAnd φ ψ).eval a = (φ.eval a && ψ.eval a) := by
   dsimp only [fregeAnd, FregeFormula.neg, FregeFormula.eval]
   cases φ.eval a <;> cases ψ.eval a <;> rfl
 
+/-- The derived disjunction `fregeOr φ ψ` evaluates to `φ.eval a || ψ.eval a`. -/
 @[simp] theorem fregeOr_eval {n : Nat} (φ ψ : FregeFormula n) (a : Assignment n) :
     (fregeOr φ ψ).eval a = (φ.eval a || ψ.eval a) := by
   dsimp only [fregeOr, FregeFormula.neg, FregeFormula.eval]
   cases φ.eval a <;> cases ψ.eval a <;> rfl
 
+/-- The derived biconditional `fregeIff φ ψ` evaluates to `φ.eval a == ψ.eval a`. -/
 @[simp] theorem fregeIff_eval {n : Nat} (φ ψ : FregeFormula n) (a : Assignment n) :
     (fregeIff φ ψ).eval a = (φ.eval a == ψ.eval a) := by
   dsimp only [fregeIff]
@@ -947,6 +993,7 @@ def fregeDisj {n : Nat} : List (FregeFormula n) → FregeFormula n
   dsimp only [FregeFormula.eval]
   cases φ.eval a <;> cases ψ.eval a <;> rfl
 
+/-- An iterated conjunction `fregeConj fs` evaluates to `true` iff every formula in `fs` evaluates to `true`. -/
 theorem fregeConj_eval {n : Nat} (fs : List (FregeFormula n)) (a : Assignment n) :
     (fregeConj fs).eval a = fs.all (fun φ => φ.eval a) := by
   induction fs with
@@ -954,6 +1001,7 @@ theorem fregeConj_eval {n : Nat} (fs : List (FregeFormula n)) (a : Assignment n)
   | cons φ rest ih =>
       simp only [fregeConj, fregeAnd_eval, List.all_cons, ih]
 
+/-- An iterated disjunction `fregeDisj fs` evaluates to `true` iff at least one formula in `fs` evaluates to `true`. -/
 theorem fregeDisj_eval {n : Nat} (fs : List (FregeFormula n)) (a : Assignment n) :
     (fregeDisj fs).eval a = fs.any (fun φ => φ.eval a) := by
   induction fs with
@@ -967,6 +1015,7 @@ def liftFormula {n : Nat} (m : Nat) : FregeFormula n → FregeFormula (n + m)
   | .falsum => .falsum
   | .imp φ ψ => .imp (liftFormula m φ) (liftFormula m ψ)
 
+/-- Lifting a formula by `0` extension variables is the identity. -/
 @[simp] theorem liftFormula_zero {n : Nat} (φ : FregeFormula n) :
     liftFormula 0 φ = φ := by
   induction φ with
@@ -974,6 +1023,7 @@ def liftFormula {n : Nat} (m : Nat) : FregeFormula n → FregeFormula (n + m)
   | falsum => rfl
   | imp φ ψ ih₁ ih₂ => simp [liftFormula, ih₁, ih₂]
 
+/-- Evaluating `liftFormula m φ` on an extended assignment `a : Assignment (n + m)` equals evaluating `φ` on the first `n` variables. -/
 theorem liftFormula_eval {n m : Nat} (φ : FregeFormula n) (a : Assignment (n + m)) :
     (liftFormula m φ).eval a = φ.eval (fun v => a (Fin.castAdd m v)) := by
   induction φ with
@@ -988,6 +1038,7 @@ def substFormula {n₁ n₂ : Nat} (σ : Fin n₁ → FregeFormula n₂) :
   | .falsum => .falsum
   | .imp φ ψ => .imp (substFormula σ φ) (substFormula σ ψ)
 
+/-- Semantic substitution lemma: `(substFormula σ φ).eval a` equals `φ.eval` under the valuation `v ↦ (σ v).eval a`. -/
 theorem substFormula_eval {n₁ n₂ : Nat} (σ : Fin n₁ → FregeFormula n₂)
     (φ : FregeFormula n₁) (a : Assignment n₂) :
     (substFormula σ φ).eval a = φ.eval (fun v => (σ v).eval a) := by
@@ -1002,6 +1053,7 @@ def formulaUsesVarsLt {N : Nat} (k : Nat) : FregeFormula N → Bool
   | .falsum => true
   | .imp φ ψ => formulaUsesVarsLt k φ && formulaUsesVarsLt k ψ
 
+/-- If `φ` only references variables below `k`, its truth value is invariant under assignments agreeing on all indices `< k`. -/
 theorem formulaUsesVarsLt_eval_congr {N : Nat} {k : Nat} {φ : FregeFormula N}
     (hk : formulaUsesVarsLt k φ = true) {a₁ a₂ : Assignment N}
     (hagree : ∀ v : Fin N, v.val < k → a₁ v = a₂ v) :
@@ -1013,6 +1065,7 @@ theorem formulaUsesVarsLt_eval_congr {N : Nat} {k : Nat} {φ : FregeFormula N}
       simp only [formulaUsesVarsLt, Bool.and_eq_true] at hk
       simp only [FregeFormula.eval, ih₁ hk.1, ih₂ hk.2]
 
+/-- Any formula lifted from `n` base variables only references variables strictly below any `k ≥ n`. -/
 theorem formulaUsesVarsLt_lift {n m k : Nat} (φ : FregeFormula n) (hn : n ≤ k) :
     formulaUsesVarsLt k (liftFormula m φ) = true := by
   induction φ with
@@ -1027,6 +1080,7 @@ def formulaToFrege {n : Nat} : Formula n → FregeFormula n
   | .neg g => (formulaToFrege g).neg
   | .conj g₁ g₂ => fregeAnd (formulaToFrege g₁) (formulaToFrege g₂)
 
+/-- Translating a propositional `Formula n` into a `FregeFormula n` preserves truth evaluation on every assignment. -/
 @[simp] theorem formulaToFrege_eval {n : Nat} (f : Formula n) (a : Assignment n) :
     (formulaToFrege f).eval a = f.eval a := by
   induction f with
@@ -1053,6 +1107,7 @@ inductive EFStep (n m : Nat) where
   | mp (i j : Nat)
   deriving DecidableEq, Repr
 
+/-- Compute the formula derived by a single Extended Frege step given the extension definitions `extDefs` and prior lines `prev`. -/
 def EFStep.formula {n m : Nat} (extDefs : List (FregeFormula (n + m)))
     (prev : List (FregeFormula (n + m))) : EFStep n m → FregeFormula (n + m)
   | .hyp φ => liftFormula m φ
@@ -1069,6 +1124,7 @@ def EFStep.formula {n m : Nat} (extDefs : List (FregeFormula (n + m)))
   | .axDN φ => .imp (.neg (.neg φ)) φ
   | .mp _ j => match prev.getD j .falsum with | .imp _ ψ => ψ | _ => .falsum
 
+/-- Decidable validity check for a single `EFStep` against hypotheses `hyps`, extension definitions `extDefs`, and prior lines `prev`. -/
 def EFStep.isValid {n m : Nat} (hyps : List (FregeFormula n))
     (extDefs : List (FregeFormula (n + m))) (prev : List (FregeFormula (n + m))) :
     EFStep n m → Bool
@@ -1084,17 +1140,20 @@ def EFStep.isValid {n m : Nat} (hyps : List (FregeFormula n))
       | .imp φ _ => decide (prev.getD i .falsum = φ)
       | _ => false
 
+/-- Execute a sequence of `EFStep`s from prefix `prev`, appending each step's derived formula in order. -/
 def efRun {n m : Nat} (extDefs : List (FregeFormula (n + m)))
     (prev : List (FregeFormula (n + m))) : List (EFStep n m) → List (FregeFormula (n + m))
   | [] => prev
   | s :: ss => efRun extDefs (prev ++ [s.formula extDefs prev]) ss
 
+/-- Decidable check that every step in a sequence of `EFStep`s is locally valid given the accumulated line prefix. -/
 def efStepsValid {n m : Nat} (hyps : List (FregeFormula n))
     (extDefs : List (FregeFormula (n + m))) (prev : List (FregeFormula (n + m))) :
     List (EFStep n m) → Bool
   | [] => true
   | s :: ss => s.isValid hyps extDefs prev && efStepsValid hyps extDefs (prev ++ [s.formula extDefs prev]) ss
 
+/-- Executing `ss` appends exactly `ss.length` derived formulas to `prev`. -/
 theorem efRun_length {n m : Nat} (extDefs : List (FregeFormula (n + m)))
     (prev : List (FregeFormula (n + m))) (ss : List (EFStep n m)) :
     (efRun extDefs prev ss).length = prev.length + ss.length := by
@@ -1115,6 +1174,7 @@ structure EFDeriv {n : Nat} (hyps : List (FregeFormula n)) (goal : FregeFormula 
   nonempty : steps ≠ []
   last_eq : (efRun extDefs [] steps).getD (steps.length - 1) .falsum = liftFormula extCount goal
 
+/-- Size of an `EFDeriv`, measured as the number of extension definitions plus the number of derivation steps. -/
 def EFDeriv.size {n : Nat} {hyps : List (FregeFormula n)} {goal : FregeFormula n}
     (π : EFDeriv hyps goal) : Nat :=
   π.extCount + π.steps.length
@@ -1123,6 +1183,7 @@ def EFDeriv.size {n : Nat} {hyps : List (FregeFormula n)} {goal : FregeFormula n
 abbrev EFProof {n : Nat} (cnf : CNF n) : Type :=
   EFDeriv (cnf.map clauseToFrege) .falsum
 
+/-- Size of an Extended Frege refutation `EFProof cnf`, delegated to `EFDeriv.size`. -/
 def EFProof.size {n : Nat} {cnf : CNF n} (π : EFProof cnf) : Nat :=
   EFDeriv.size π
 
@@ -1131,6 +1192,7 @@ def extendWordAux {N : Nat} (acc : List Bool) : List (FregeFormula N) → List B
   | [] => acc
   | φ :: rest => extendWordAux (acc ++ [φ.eval (wordToAssign N acc)]) rest
 
+/-- Extend a base assignment `a : Assignment n` to `Assignment (n + m)` by sequentially evaluating the acyclic extension definitions `extDefs`. -/
 def extendAssign {n m : Nat} (a : Assignment n) (extDefs : List (FregeFormula (n + m))) :
     Assignment (n + m) :=
   wordToAssign (n + m) (extendWordAux (assignToWord n a) extDefs)
@@ -1155,6 +1217,7 @@ private theorem extendWordAux_prefix {N : Nat} (acc : List Bool) (defs : List (F
       rw [ih _ hk']
       simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hk]
 
+/-- On the original `n` base variables, `extendAssign a extDefs` agrees with `a`. -/
 theorem extendAssign_base {n m : Nat} (a : Assignment n)
     (extDefs : List (FregeFormula (n + m))) (v : Fin n) :
     extendAssign a extDefs (Fin.castAdd m v) = a v := by
@@ -1211,6 +1274,7 @@ private theorem extendWordAux_ext_eval {n m : Nat} (idx : Nat) (acc : List Bool)
           rw [hfin]
           exact hih
 
+/-- For each valid acyclic extension definition `i < m`, `extendAssign a extDefs` assigns extension variable `n + i` the value of `extDefs[i]`. -/
 theorem extendAssign_ext {n m : Nat} (a : Assignment n)
     (extDefs : List (FregeFormula (n + m))) (hLen : extDefs.length = m)
     (hVal : extDefsValid n m 0 extDefs = true) (i : Nat) (hi : i < m) :
@@ -1221,6 +1285,7 @@ theorem extendAssign_ext {n m : Nat} (a : Assignment n)
     (by omega) i hi'
   simpa [extendAssign, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi'] using hev
 
+/-- Local soundness of a valid `EFStep`: if all hypotheses and prior lines hold under `extendAssign a extDefs`, so does the step's formula. -/
 theorem efStep_sound {n m : Nat} {hyps : List (FregeFormula n)}
     {extDefs : List (FregeFormula (n + m))} {prev : List (FregeFormula (n + m))}
     {s : EFStep n m} (hLen : extDefs.length = m)
@@ -1353,6 +1418,7 @@ def efSystem : CNFProofSystem where
   size := EFProof.size
   sound := ef_sound
 
+/-- Soundness bridge to `OptimalProofSystems.unSatWord`: any `EFProof cnf` certifies unsatisfiability of `cnf.toFormula`'s encoding. -/
 theorem ef_sound_unSatWord {n : Nat} {cnf : CNF n} (π : EFProof cnf) :
     OptimalProofSystems.unSatWord (SATCertificate.encodeFormula cnf.toFormula) = true :=
   efSystem.unSatWord_sound π
@@ -1421,12 +1487,14 @@ def fregeToEF {n : Nat} {cnf : CNF n} (π : FregeProof cnf) : EFProof cnf :=
       rw [hv.2, List.length_map, π.last_falsum]
       rfl }
 
+/-- Embedding a `FregeProof` into Extended Frege via `fregeToEF` preserves proof size exactly (`0` extension variables added). -/
 theorem ef_p_simulates_frege {n : Nat} {cnf : CNF n} (π : FregeProof cnf) :
     (fregeToEF π).size = π.size := by
   simp [fregeToEF, EFProof.size, EFDeriv.size, FregeProof.size]
 
-/-! ## Section 2 Part 2: `EFBuilder`, Derived Hilbert Rules, Single-Pass Deduction, Substitution & `efRefutationVerifier` -/
+/-! ### `EFBuilder`, Derived Hilbert Rules, Single-Pass Deduction, Substitution, and `efRefutationVerifier` -/
 
+/-- `efRun` distributes over concatenation of step lists. -/
 theorem efRun_append {n m : Nat} (extDefs : List (FregeFormula (n + m)))
     (prev : List (FregeFormula (n + m))) (s₁ s₂ : List (EFStep n m)) :
     efRun extDefs prev (s₁ ++ s₂) = efRun extDefs (efRun extDefs prev s₁) s₂ := by
@@ -1434,6 +1502,7 @@ theorem efRun_append {n m : Nat} (extDefs : List (FregeFormula (n + m)))
   | nil => rfl
   | cons s ss ih => simp only [List.cons_append, efRun, ih]
 
+/-- Step-list validity `efStepsValid` splits across concatenation `s₁ ++ s₂` via the intermediate line state after `s₁`. -/
 theorem efStepsValid_append {n m : Nat} (hyps : List (FregeFormula n))
     (extDefs : List (FregeFormula (n + m))) (prev : List (FregeFormula (n + m)))
     (s₁ s₂ : List (EFStep n m)) :
@@ -1453,6 +1522,7 @@ structure EFBuilder {n m : Nat} (hyps : List (FregeFormula n))
   valid : efStepsValid hyps extDefs [] steps = true
   lines_eq : lines = efRun extDefs [] steps
 
+/-- Construct an empty `EFBuilder` with no emitted steps or lines. -/
 def EFBuilder.empty {n m : Nat} (hyps : List (FregeFormula n))
     (extDefs : List (FregeFormula (n + m))) : EFBuilder hyps extDefs where
   steps := []
@@ -1460,16 +1530,19 @@ def EFBuilder.empty {n m : Nat} (hyps : List (FregeFormula n))
   valid := rfl
   lines_eq := rfl
 
+/-- The cached `lines` list of an `EFBuilder` always has the same length as its `steps` list. -/
 theorem EFBuilder.lines_length {n m : Nat} {hyps : List (FregeFormula n)}
     {extDefs : List (FregeFormula (n + m))} (b : EFBuilder hyps extDefs) :
     b.lines.length = b.steps.length := by
   rw [b.lines_eq, efRun_length, List.length_nil, Nat.zero_add]
 
+/-- Assertion that line index `i` is in bounds of `b.lines` and holds formula `φ`. -/
 def EFBuilder.HasLine {n m : Nat} {hyps : List (FregeFormula n)}
     {extDefs : List (FregeFormula (n + m))} (b : EFBuilder hyps extDefs)
     (i : Nat) (φ : FregeFormula (n + m)) : Prop :=
   i < b.lines.length ∧ b.lines.getD i .falsum = φ
 
+/-- Append a single validated `EFStep` to an `EFBuilder`, extending both `steps` and `lines`. -/
 def EFBuilder.push {n m : Nat} {hyps : List (FregeFormula n)}
     {extDefs : List (FregeFormula (n + m))} (b : EFBuilder hyps extDefs)
     (s : EFStep n m) (hs : s.isValid hyps extDefs b.lines = true) :
@@ -1483,12 +1556,14 @@ def EFBuilder.push {n m : Nat} {hyps : List (FregeFormula n)}
     rw [efRun_append, ← b.lines_eq]
     rfl
 
+/-- Pushing any step onto an `EFBuilder` guarantees that its `steps` list is nonempty. -/
 theorem EFBuilder.push_steps_nonempty {n m : Nat} {hyps : List (FregeFormula n)}
     {extDefs : List (FregeFormula (n + m))} (b : EFBuilder hyps extDefs)
     (s : EFStep n m) (hs : s.isValid hyps extDefs b.lines = true) :
     (b.push s hs).steps ≠ [] := by
   simp [EFBuilder.push]
 
+/-- Immediately after `b.push s hs`, the newly added step's formula sits at line index `b.lines.length`. -/
 theorem EFBuilder.hasLine_push_self {n m : Nat} {hyps : List (FregeFormula n)}
     {extDefs : List (FregeFormula (n + m))} (b : EFBuilder hyps extDefs)
     (s : EFStep n m) (hs : s.isValid hyps extDefs b.lines = true) :
@@ -1497,6 +1572,7 @@ theorem EFBuilder.hasLine_push_self {n m : Nat} {hyps : List (FregeFormula n)}
   · simp [EFBuilder.push]
   · simp [EFBuilder.push, list_getD_append_self]
 
+/-- Pushing a new step onto an `EFBuilder` preserves all previously recorded `HasLine` entries. -/
 theorem EFBuilder.hasLine_push_old {n m : Nat} {hyps : List (FregeFormula n)}
     {extDefs : List (FregeFormula (n + m))} (b : EFBuilder hyps extDefs)
     (s : EFStep n m) (hs : s.isValid hyps extDefs b.lines = true)
@@ -1509,12 +1585,14 @@ theorem EFBuilder.hasLine_push_old {n m : Nat} {hyps : List (FregeFormula n)}
   · simp only [EFBuilder.push, List.getD_eq_getElem?_getD, List.getElem?_append_left hi.1]
     exact hi.2
 
+/-- Pushing a single step increments `b.lines.length` by `1`. -/
 theorem EFBuilder.push_lines_length {n m : Nat} {hyps : List (FregeFormula n)}
     {extDefs : List (FregeFormula (n + m))} (b : EFBuilder hyps extDefs)
     (s : EFStep n m) (hs : s.isValid hyps extDefs b.lines = true) :
     (b.push s hs).lines.length = b.lines.length + 1 := by
   simp [EFBuilder.push]
 
+/-- The formula produced by `b.push s hs` is recorded at the final line index `(b.push s hs).lines.length - 1`. -/
 theorem EFBuilder.hasLine_push_last {n m : Nat} {hyps : List (FregeFormula n)}
     {extDefs : List (FregeFormula (n + m))} (b : EFBuilder hyps extDefs)
     (s : EFStep n m) (hs : s.isValid hyps extDefs b.lines = true) :
@@ -1522,6 +1600,7 @@ theorem EFBuilder.hasLine_push_last {n m : Nat} {hyps : List (FregeFormula n)}
   rw [b.push_lines_length, Nat.add_sub_cancel]
   exact b.hasLine_push_self s hs
 
+/-- Batch-append a validated list of steps `ss` to an `EFBuilder`. -/
 def EFBuilder.appendSteps {n m : Nat} {hyps : List (FregeFormula n)}
     {extDefs : List (FregeFormula (n + m))} (b : EFBuilder hyps extDefs)
     (ss : List (EFStep n m)) (hss : efStepsValid hyps extDefs b.lines ss = true) :
@@ -1534,6 +1613,7 @@ def EFBuilder.appendSteps {n m : Nat} {hyps : List (FregeFormula n)}
   lines_eq := by
     rw [efRun_append, ← b.lines_eq]
 
+/-- Appending a validated batch of steps preserves all earlier `HasLine` entries in `b`. -/
 theorem EFBuilder.hasLine_appendSteps_old {n m : Nat} {hyps : List (FregeFormula n)}
     {extDefs : List (FregeFormula (n + m))} (b : EFBuilder hyps extDefs)
     (ss : List (EFStep n m)) (hss : efStepsValid hyps extDefs b.lines ss = true)
@@ -1547,6 +1627,7 @@ theorem EFBuilder.hasLine_appendSteps_old {n m : Nat} {hyps : List (FregeFormula
       simpa only [EFBuilder.appendSteps, EFBuilder.push, List.append_assoc,
         List.singleton_append, efRun] using hsub
 
+/-- Finalize a nonempty `EFBuilder` whose last line is `liftFormula m goal` into a complete `EFDeriv hyps goal`. -/
 def EFBuilder.toDeriv {n m : Nat} {hyps : List (FregeFormula n)}
     {extDefs : List (FregeFormula (n + m))} (b : EFBuilder hyps extDefs)
     {goal : FregeFormula n} (hLen : extDefs.length = m)
@@ -1731,6 +1812,7 @@ def efDeriv_hyp {n : Nat} (hyps : List (FregeFormula n)) (φ : FregeFormula n)
   nonempty := by simp
   last_eq := by simp [efRun, EFStep.formula, liftFormula_zero]
 
+/-- Single-step `EFDeriv` of the Hilbert `K` axiom `φ → (ψ → φ)`. -/
 def efDeriv_axK {n : Nat} (hyps : List (FregeFormula n)) (φ ψ : FregeFormula n) :
     EFDeriv hyps (.imp φ (.imp ψ φ)) where
   extCount := 0
@@ -1742,6 +1824,7 @@ def efDeriv_axK {n : Nat} (hyps : List (FregeFormula n)) (φ ψ : FregeFormula n
   nonempty := by simp
   last_eq := by simp [efRun, EFStep.formula, liftFormula_zero]
 
+/-- Single-step `EFDeriv` of the double-negation elimination axiom `¬¬φ → φ`. -/
 def efDeriv_axDN {n : Nat} (hyps : List (FregeFormula n)) (φ : FregeFormula n) :
     EFDeriv hyps (.imp φ.neg.neg φ) where
   extCount := 0
@@ -1781,6 +1864,7 @@ private theorem efStepsValid_weaken {n m : Nat} {hyps₁ hyps₂ : List (FregeFo
       | axDN _ => rfl
       | mp _ _ => exact hv.1
 
+/-- Hypothesis weakening for `EFDeriv`: any derivation from `hyps₁` remains valid from any superset `hyps₂`. -/
 def efDeriv_weaken {n : Nat} {hyps₁ hyps₂ : List (FregeFormula n)} {goal : FregeFormula n}
     (hsub : ∀ φ ∈ hyps₁, φ ∈ hyps₂) (π : EFDeriv hyps₁ goal) :
     EFDeriv hyps₂ goal where
@@ -2264,6 +2348,7 @@ def ef_deduction {n : Nat} {φ : FregeFormula n} {hyps : List (FregeFormula n)}
       rw [← hlast, hline.2, π.last_eq]
       rfl }
 
+/-- Linear size bound for the Extended Frege deduction theorem: discharging one hypothesis multiplies step count by at most `5`. -/
 theorem ef_deduction_size {n : Nat} {φ : FregeFormula n} {hyps : List (FregeFormula n)}
     {goal : FregeFormula n} (π : EFDeriv (φ :: hyps) goal) :
     (ef_deduction π).size ≤ π.extCount + 5 * π.steps.length := by
@@ -2690,6 +2775,7 @@ def efDeriv_mp {n : Nat} {hyps : List (FregeFormula n)} {φ ψ : FregeFormula n}
       rw [list_getD_append_self]
       simp only [EFStep.formula, hi₂_eq] }
 
+/-- Combining derivations via `efDeriv_mp` has exact size `d₁.size + d₂.size + 1`. -/
 theorem efDeriv_mp_size {n : Nat} {hyps : List (FregeFormula n)} {φ ψ : FregeFormula n}
     (d₁ : EFDeriv hyps φ) (d₂ : EFDeriv hyps (.imp φ ψ)) :
     (efDeriv_mp d₁ d₂).size = d₁.size + d₂.size + 1 := by
@@ -2705,6 +2791,7 @@ def efDeriv_exFalso {n : Nat} (hyps : List (FregeFormula n)) (φ : FregeFormula 
     dsimp only [res, appendExFalso, appendSyllogism, appendConverseK, EFBuilder.push]
     simp) (by simpa only [liftFormula_zero] using res.2)
 
+/-- Derived hypothetical syllogism rule in `EFDeriv`: from `φ → ψ` and `ψ → χ`, derive `φ → χ`. -/
 def efDeriv_syllogism {n : Nat} {hyps : List (FregeFormula n)} {φ ψ χ : FregeFormula n}
     (d₁ : EFDeriv hyps (.imp φ ψ)) (d₂ : EFDeriv hyps (.imp ψ χ)) :
     EFDeriv hyps (.imp φ χ) :=
@@ -2715,6 +2802,7 @@ def efDeriv_syllogism {n : Nat} {hyps : List (FregeFormula n)} {φ ψ χ : Frege
   let hφ := efDeriv_hyp (φ :: hyps) φ List.mem_cons_self
   ef_deduction (efDeriv_mp (efDeriv_mp hφ h₁) h₂)
 
+/-- Derived left conjunction elimination in `EFDeriv`: `(φ ∧ ψ) → φ`. -/
 def efDeriv_conj_elimL {n : Nat} (hyps : List (FregeFormula n)) (φ ψ : FregeFormula n) :
     EFDeriv hyps (.imp (fregeAnd φ ψ) φ) :=
   let hyps' : List (FregeFormula n) := [φ.neg, fregeAnd φ ψ]
@@ -2728,6 +2816,7 @@ def efDeriv_conj_elimL {n : Nat} (hyps : List (FregeFormula n)) (φ ψ : FregeFo
   efDeriv_weaken (fun _ h => False.elim (List.not_mem_nil h))
     (ef_deduction (efDeriv_mp hdn hax))
 
+/-- Derived right conjunction elimination in `EFDeriv`: `(φ ∧ ψ) → ψ`. -/
 def efDeriv_conj_elimR {n : Nat} (hyps : List (FregeFormula n)) (φ ψ : FregeFormula n) :
     EFDeriv hyps (.imp (fregeAnd φ ψ) ψ) :=
   let hyps' : List (FregeFormula n) := [ψ.neg, fregeAnd φ ψ]
@@ -2740,6 +2829,7 @@ def efDeriv_conj_elimR {n : Nat} (hyps : List (FregeFormula n)) (φ ψ : FregeFo
   efDeriv_weaken (fun _ h => False.elim (List.not_mem_nil h))
     (ef_deduction (efDeriv_mp hdn hax))
 
+/-- Derived conjunction introduction in `EFDeriv`: `φ → (ψ → (φ ∧ ψ))`. -/
 def efDeriv_conj_intro {n : Nat} (hyps : List (FregeFormula n)) (φ ψ : FregeFormula n) :
     EFDeriv hyps (.imp φ (.imp ψ (fregeAnd φ ψ))) :=
   let imp := FregeFormula.imp φ ψ.neg
@@ -3525,6 +3615,7 @@ private theorem substEFSteps_valid {n₁ n₂ m : Nat} (σ : Fin n₁ → FregeF
       simp only [List.map_cons, efStepsValid, Bool.and_eq_true, efRun, hsf]
       exact ⟨⟨hs, hih.1⟩, hih.2⟩
 
+/-- Structural substitution on `EFDeriv`: uniformly substituting base variables via `σ` transforms both hypotheses and goal while preserving validity. -/
 def substEFDeriv {n₁ n₂ : Nat} {hyps : List (FregeFormula n₁)} {goal : FregeFormula n₁}
     (σ : Fin n₁ → FregeFormula n₂) (π : EFDeriv hyps goal) :
     EFDeriv (hyps.map (substFormula σ)) (substFormula σ goal) :=
@@ -3549,6 +3640,7 @@ def substEFDeriv {n₁ n₂ : Nat} {hyps : List (FregeFormula n₁)} {goal : Fre
       simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt, Option.getD_some] at hlast
       rw [hlast, substFormula_liftSubst_lift] }
 
+/-- Uniform substitution `substEFDeriv` preserves derivation size exactly. -/
 theorem substEFDeriv_size {n₁ n₂ : Nat} {hyps : List (FregeFormula n₁)} {goal : FregeFormula n₁}
     (σ : Fin n₁ → FregeFormula n₂) (π : EFDeriv hyps goal) :
     (substEFDeriv σ π).size = π.size := by
@@ -3556,6 +3648,7 @@ theorem substEFDeriv_size {n₁ n₂ : Nat} {hyps : List (FregeFormula n₁)} {g
 
 /-! ### Compiling `MultiCircuit` into `EF` Extension Definitions -/
 
+/-- Translate an `InterpWire n` into a `FregeFormula (n + m)` mapping gate wire `idx` to extension variable `n + idx`. -/
 def wireToFrege {n : Nat} (m : Nat) : InterpWire n → FregeFormula (n + m)
   | .const false => .falsum
   | .const true => fregeTop
@@ -3563,11 +3656,13 @@ def wireToFrege {n : Nat} (m : Nat) : InterpWire n → FregeFormula (n + m)
   | .lit v false => (FregeFormula.var (Fin.castAdd m v)).neg
   | .gate idx => if h : idx < m then .var ⟨n + idx, by omega⟩ else .falsum
 
+/-- Translate an `InterpGate n` (`not`/`and`/`or`) into the corresponding `FregeFormula (n + m)` over wire formulas. -/
 def gateToFrege {n : Nat} (m : Nat) : InterpGate n → FregeFormula (n + m)
   | .not w => (wireToFrege m w).neg
   | .and l r => fregeAnd (wireToFrege m l) (wireToFrege m r)
   | .or l r => fregeOr (wireToFrege m l) (wireToFrege m r)
 
+/-- Compile all gates of a `MultiCircuit` into an acyclic list of `EF` extension definitions. -/
 def compileMultiCircuitToExt {n outLen : Nat} (mc : MultiCircuit n outLen) :
     List (FregeFormula (n + mc.gates.length)) :=
   mc.gates.map (gateToFrege mc.gates.length)
@@ -3615,6 +3710,7 @@ private theorem extDefsValid_of_forall {n m : Nat} :
         have heq : idx + (j + 1) = idx + 1 + j := by omega
         simpa [heq] using h
 
+/-- Compiling a well-formed gate list via `compileMultiCircuitToExt` satisfies the `EF` acyclicity predicate `extDefsValid`. -/
 theorem compileMultiCircuitToExt_valid {n outLen : Nat} (mc : MultiCircuit n outLen)
     (hwf : GateListWF mc.gates) :
     extDefsValid n mc.gates.length 0 (compileMultiCircuitToExt mc) = true := by
@@ -3624,6 +3720,7 @@ theorem compileMultiCircuitToExt_valid {n outLen : Nat} (mc : MultiCircuit n out
   rw [List.getElem_map, Nat.zero_add]
   exact gateToFrege_usesVarsLt (hwf j hj) (by omega)
 
+/-- If an extended assignment `b` matches `a` on inputs and `vals` on gate variables, `wireToFrege m w` evaluates identically to `w.eval a vals`. -/
 theorem wireToFrege_eval_of_agree {n m : Nat} (a : Assignment n)
     (vals : List Bool) (hvals : vals.length ≤ m) (b : Assignment (n + m))
     (hbase : ∀ v : Fin n, b (Fin.castAdd m v) = a v)
@@ -3640,6 +3737,7 @@ theorem wireToFrege_eval_of_agree {n m : Nat} (a : Assignment n)
     simp only [wireToFrege, hm, ↓reduceDIte, FregeFormula.eval, InterpWire.eval]
     exact hvals_agree idx hlt
 
+/-- If an extended assignment `b` matches `a` on inputs and `vals` on gate variables, `gateToFrege m g` evaluates identically to `g.eval a vals`. -/
 theorem gateToFrege_eval_of_agree {n m : Nat} (a : Assignment n)
     (vals : List Bool) (hvals : vals.length ≤ m) (b : Assignment (n + m))
     (hbase : ∀ v : Fin n, b (Fin.castAdd m v) = a v)
@@ -3662,6 +3760,7 @@ theorem gateToFrege_eval_of_agree {n m : Nat} (a : Assignment n)
       rw [wireToFrege_eval_of_agree a vals hvals b hbase hvals_agree hg.1,
         wireToFrege_eval_of_agree a vals hvals b hbase hvals_agree hg.2]
 
+/-- On every gate index `i`, `extendAssign a (compileMultiCircuitToExt mc)` matches the gate value computed by `evalInterpGates a mc.gates []`. -/
 theorem extendAssign_compileMultiCircuit {n outLen : Nat} (mc : MultiCircuit n outLen)
     (hwf : GateListWF mc.gates) (a : Assignment n) :
     ∀ (i : Nat) (hi : i < mc.gates.length),
@@ -3738,6 +3837,7 @@ theorem extendAssign_compileMultiCircuit {n outLen : Nat} (mc : MultiCircuit n o
             (by rw [hlen_ti]; exact hg)
   exact go mc.gates.length (Nat.le_refl _)
 
+/-- Evaluating `wireToFrege` under the `EF` extension assignment compiled from `mc` agrees with direct circuit evaluation `w.eval`. -/
 theorem wireToFrege_eval_compileMultiCircuit {n outLen : Nat} (mc : MultiCircuit n outLen)
     (hwf : GateListWF mc.gates) (a : Assignment n)
     {w : InterpWire n} (hw : w.valid mc.gates.length = true) :
@@ -3752,6 +3852,7 @@ theorem wireToFrege_eval_compileMultiCircuit {n outLen : Nat} (mc : MultiCircuit
 
 /-! ### Prefix-Free `EF` Proof Codec & Concrete `efRefutationVerifier` -/
 
+/-- Prefix-free bit-string encoder for `FregeFormula N`. -/
 def encodeFregeFormula {N : Nat} : FregeFormula N → TTWord
   | .falsum => [false, false]
   | .var v => [false, true] ++ encodeNatPF v.val
@@ -3783,6 +3884,7 @@ private def parseFregeFormulaFuel (N : Nat) : Nat → TTWord → Option (FregeFo
           | some (ψ, r2) => some (.imp φ ψ, r2)
   | _ + 1, _ => none
 
+/-- Prefix-free bit-string decoder for `FregeFormula N`, returning the parsed formula and unconsumed suffix. -/
 def parseFregeFormula (N : Nat) (xs : TTWord) : Option (FregeFormula N × TTWord) :=
   parseFregeFormulaFuel N xs.length xs
 
@@ -3823,10 +3925,12 @@ private theorem parseFregeFormulaFuel_encode {N : Nat} (φ : FregeFormula N) :
           dsimp only
           rw [ih₂ k rest h2]
 
+/-- Round-trip correctness of `parseFregeFormula` on `encodeFregeFormula φ ++ rest`. -/
 theorem parseFregeFormula_encode {N : Nat} (φ : FregeFormula N) (rest : TTWord) :
     parseFregeFormula N (encodeFregeFormula φ ++ rest) = some (φ, rest) :=
   parseFregeFormulaFuel_encode φ _ rest (Nat.le_trans (Nat.le_refl _) (by simp))
 
+/-- Prefix-free bit-string encoder for a single `EFStep n m`. -/
 def encodeEFStep {n m : Nat} : EFStep n m → TTWord
   | .hyp φ => [false, false, false] ++ encodeFregeFormula φ
   | .extFwd i => [false, false, true] ++ encodeNatPF i
@@ -3836,6 +3940,7 @@ def encodeEFStep {n m : Nat} : EFStep n m → TTWord
   | .axDN α => [true, false, true] ++ encodeFregeFormula α
   | .mp i j => [true, true, false] ++ encodeNatPF i ++ encodeNatPF j
 
+/-- Prefix-free bit-string decoder for a single `EFStep n m`. -/
 def parseEFStep (n m : Nat) : TTWord → Option (EFStep n m × TTWord)
   | false :: false :: false :: rest =>
       match parseFregeFormula n rest with
@@ -3879,6 +3984,7 @@ def parseEFStep (n m : Nat) : TTWord → Option (EFStep n m × TTWord)
       | none => none
   | _ => none
 
+/-- Round-trip correctness of `parseEFStep` on `encodeEFStep s ++ rest`. -/
 theorem parseEFStep_encode {n m : Nat} (s : EFStep n m) (rest : TTWord) :
     parseEFStep n m (encodeEFStep s ++ rest) = some (s, rest) := by
   cases s with
@@ -3904,12 +4010,14 @@ theorem parseEFStep_encode {n m : Nat} (s : EFStep n m) (rest : TTWord) :
       simp only [encodeEFStep, List.cons_append, List.nil_append, List.append_assoc,
         parseEFStep, parseNatPF_encodeNatPF]
 
+/-- Prefix-free bit-string encoder for an entire `EFDeriv` (extension count, extension definitions, and steps). -/
 def encodeEFDerivWord {n : Nat} {hyps : List (FregeFormula n)} {goal : FregeFormula n}
     (π : EFDeriv hyps goal) : TTWord :=
   encodeNatPF π.extCount ++
   encodeListPF encodeFregeFormula π.extDefs ++
   encodeListPF encodeEFStep π.steps
 
+/-- Bit-string decoder for an encoded `EFDeriv`, requiring full consumption of the proof word. -/
 def parseEFDerivWord (n : Nat) (xs : TTWord) :
     Option (Σ m : Nat, List (FregeFormula (n + m)) × List (EFStep n m)) :=
   match parseNatPF xs with
@@ -3923,6 +4031,7 @@ def parseEFDerivWord (n : Nat) (xs : TTWord) :
           | some (steps, rest) =>
               if rest.isEmpty then some ⟨m, extDefs, steps⟩ else none
 
+/-- Round-trip correctness of `parseEFDerivWord` on `encodeEFDerivWord π`. -/
 theorem parseEFDerivWord_encode {n : Nat} {hyps : List (FregeFormula n)} {goal : FregeFormula n}
     (π : EFDeriv hyps goal) :
     parseEFDerivWord n (encodeEFDerivWord π) = some ⟨π.extCount, π.extDefs, π.steps⟩ := by
@@ -3938,6 +4047,7 @@ theorem parseEFDerivWord_encode {n : Nat} {hyps : List (FregeFormula n)} {goal :
     (fun a r => parseEFStep_encode a r)]
   rfl
 
+/-- Concrete Boolean verifier checking whether bit-string `pf` encodes a valid `EF` refutation of the formula encoded by `x`. -/
 def efAcceptsWord (x pf : TTWord) : Bool :=
   match SATCertificate.decodeFormula x with
   | none => false
@@ -3951,6 +4061,7 @@ def efAcceptsWord (x pf : TTWord) : Bool :=
           efStepsValid [formulaToFrege f] extDefs [] steps &&
           decide ((efRun extDefs [] steps).getD (steps.length - 1) .falsum = .falsum)
 
+/-- Soundness of `efAcceptsWord`: any accepted `(x, pf)` certifies `OptimalProofSystems.unSatWord x = true`. -/
 theorem efAcceptsWord_sound (x pf : TTWord) (h : efAcceptsWord x pf = true) :
     OptimalProofSystems.unSatWord x = true := by
   dsimp only [efAcceptsWord] at h
@@ -4006,6 +4117,7 @@ def efRefutationVerifier : RefutationVerifier where
   accepts := efAcceptsWord
   sound := efAcceptsWord_sound
 
+/-- Completeness of `efRefutationVerifier` on encoded `EF` refutations of any propositional `Formula n`. -/
 theorem efDeriv_accepted_by_efRefutationVerifier {n : Nat} (f : Formula n)
     (π : EFDeriv [formulaToFrege f] .falsum) :
     efRefutationVerifier.accepts (SATCertificate.encodeFormula f) (encodeEFDerivWord π) = true := by
@@ -4078,6 +4190,7 @@ private def efDeriv_cnfConj_from_formula {n : Nat} : (cnf : CNF n) →
           (ef_deduction (efDeriv_cnfConj_from_formula cs)))
       efDeriv_mp hcs (efDeriv_mp hc (efDeriv_conj_intro [top] (clauseToFrege c) (fregeConj (cs.map clauseToFrege))))
 
+/-- Convert a clause-list `EFProof cnf` into a single-hypothesis `EFDeriv [formulaToFrege cnf.toFormula] .falsum`. -/
 def efProof_to_formulaDeriv {n : Nat} {cnf : CNF n} (π : EFProof cnf) :
     EFDeriv [formulaToFrege cnf.toFormula] .falsum :=
   let hconj := efDeriv_cnfConj_from_formula cnf
@@ -4247,20 +4360,23 @@ def ef_complete {n : Nat} {cnf : CNF n} (hunsat : cnf.Unsatisfiable) : EFProof c
   let dconj := efDeriv_all_conj (cnf.map clauseToFrege) (cnf.map clauseToFrege) (fun _ h => h)
   efDeriv_mp dconj dneg
 
-/-! ## Section 3 (`J13a` Part 2): TFNP-Augmented Extended Frege `⟨EF, R⟩` & `∀Σ_1^b` Witnessing -/
+/-! ## Section 3: TFNP-Augmented Extended Frege `⟨EF, R⟩` and `∀Σ_1^b` Witnessing -/
 
 /-! ### Pairing `MultiCircuit`s, Clause-Finder Circuits, & Gate Equivalence Hypotheses -/
 
+/-- Offset gate wire indices in an `InterpWire n` by `off` while leaving constants and input literals unchanged. -/
 def shiftGateWire {n : Nat} (off : Nat) : InterpWire n → InterpWire n
   | .const b => .const b
   | .lit v s => .lit v s
   | .gate idx => .gate (off + idx)
 
+/-- Offset gate wire indices in an `InterpGate n` by `off` for disjoint circuit concatenation. -/
 def shiftGateGate {n : Nat} (off : Nat) : InterpGate n → InterpGate n
   | .not w => .not (shiftGateWire off w)
   | .and l r => .and (shiftGateWire off l) (shiftGateWire off r)
   | .or l r => .or (shiftGateWire off l) (shiftGateWire off r)
 
+/-- Shifting a wire valid at bound `b` by `off` produces a wire valid at `off + b`. -/
 @[simp] theorem shiftGateWire_valid {n off b : Nat} (w : InterpWire n)
     (hw : w.valid b = true) : (shiftGateWire off w).valid (off + b) = true := by
   rcases w with _ | ⟨_, _⟩ | idx
@@ -4269,6 +4385,7 @@ def shiftGateGate {n : Nat} (off : Nat) : InterpGate n → InterpGate n
   · have hi : idx < b := of_decide_eq_true hw
     exact decide_eq_true (by omega)
 
+/-- Shifting a gate valid at bound `b` by `off` produces a gate valid at `off + b`. -/
 @[simp] theorem shiftGateGate_valid {n off b : Nat} (g : InterpGate n)
     (hg : g.valid b = true) : (shiftGateGate off g).valid (off + b) = true := by
   cases g with
@@ -4280,6 +4397,7 @@ def shiftGateGate {n : Nat} (off : Nat) : InterpGate n → InterpGate n
       simp only [shiftGateGate, InterpGate.valid, Bool.and_eq_true] at hg ⊢
       exact ⟨shiftGateWire_valid l hg.1, shiftGateWire_valid r hg.2⟩
 
+/-- Evaluating `shiftGateWire pref.length w` over `pref ++ vals` reads the same value as `w` over `vals`. -/
 theorem shiftGateWire_eval {n : Nat} (a : Assignment n) (pref vals : List Bool)
     (w : InterpWire n) (hw : w.valid vals.length = true) :
     (shiftGateWire pref.length w).eval a (pref ++ vals) = w.eval a vals := by
@@ -4290,6 +4408,7 @@ theorem shiftGateWire_eval {n : Nat} (a : Assignment n) (pref vals : List Bool)
     simp only [shiftGateWire, InterpWire.eval, List.getD_eq_getElem?_getD,
       List.getElem?_append_right (Nat.le_add_right _ _), Nat.add_sub_cancel_left]
 
+/-- Evaluating `shiftGateGate pref.length g` over `pref ++ vals` agrees with `g` over `vals`. -/
 theorem shiftGateGate_eval {n : Nat} (a : Assignment n) (pref vals : List Bool)
     (g : InterpGate n) (hg : g.valid vals.length = true) :
     (shiftGateGate pref.length g).eval a (pref ++ vals) = g.eval a vals := by
@@ -4304,6 +4423,7 @@ theorem shiftGateGate_eval {n : Nat} (a : Assignment n) (pref vals : List Bool)
       simp [shiftGateGate, InterpGate.eval, shiftGateWire_eval a pref vals l hg.1,
         shiftGateWire_eval a pref vals r hg.2]
 
+/-- Evaluating shifted gates starting from `pref ++ acc` preserves `pref` and appends the unshifted gate evaluations. -/
 theorem evalInterpGates_shiftMap {n : Nat} (a : Assignment n) (pref acc : List Bool)
     (gs : List (InterpGate n))
     (hg : ∀ (i : Nat) (hi : i < gs.length), gs[i].valid (acc.length + i) = true) :
@@ -4332,6 +4452,7 @@ def pairMultiCircuit {N k₁ k₂ : Nat} (A : MultiCircuit N k₁) (B : MultiCir
   outputs := A.outputs ++ B.outputs.map (shiftGateWire A.gates.length)
   outputs_len := by simp [A.outputs_len, B.outputs_len]
 
+/-- Side-by-side pairing `pairMultiCircuit A B` is well-formed whenever `A` and `B` are well-formed. -/
 theorem pairMultiCircuit_wf {N k₁ k₂ : Nat} {A : MultiCircuit N k₁} {B : MultiCircuit N k₂}
     (hA : A.WellFormed) (hB : B.WellFormed) : (pairMultiCircuit A B).WellFormed := by
   dsimp only [pairMultiCircuit]
@@ -4353,6 +4474,7 @@ theorem pairMultiCircuit_wf {N k₁ k₂ : Nat} {A : MultiCircuit N k₁} {B : M
       have heq : A.gates.length + (i - A.gates.length) = i := by omega
       rwa [heq] at hv
 
+/-- Appending extra gate values beyond `pref.length` does not change the evaluation of any wire valid at `pref.length`. -/
 theorem interpWire_eval_append_left {n : Nat} (a : Assignment n) (pref extra : List Bool)
     {w : InterpWire n} (hw : w.valid pref.length = true) :
     w.eval a (pref ++ extra) = w.eval a pref := by
@@ -4363,6 +4485,7 @@ theorem interpWire_eval_append_left {n : Nat} (a : Assignment n) (pref extra : L
     simp only [InterpWire.eval]
     exact list_getD_append_left pref extra idx false hi
 
+/-- The first `k₁` outputs of `pairMultiCircuit A B` evaluate identically to `A.evalAssign a`. -/
 theorem pairMultiCircuit_evalAssign_left {N k₁ k₂ : Nat} {A : MultiCircuit N k₁}
     {B : MultiCircuit N k₂} (hA : A.WellFormed) (hB : B.WellFormed) (a : Assignment N)
     (i : Fin k₁) :
@@ -4380,6 +4503,7 @@ theorem pairMultiCircuit_evalAssign_left {N k₁ k₂ : Nat} {A : MultiCircuit N
   rw [← hprefLen, hshift]
   exact interpWire_eval_append_left a pref _ (hprefLen ▸ hA.1 _ (List.getElem_mem hiA))
 
+/-- The last `k₂` outputs of `pairMultiCircuit A B` evaluate identically to `B.evalAssign a`. -/
 theorem pairMultiCircuit_evalAssign_right {N k₁ k₂ : Nat} {A : MultiCircuit N k₁}
     {B : MultiCircuit N k₂} (hB : B.WellFormed) (a : Assignment N) (j : Fin k₂) :
     (pairMultiCircuit A B).evalAssign a ⟨k₁ + j.val, by omega⟩ = B.evalAssign a j := by
@@ -4402,6 +4526,7 @@ theorem pairMultiCircuit_evalAssign_right {N k₁ k₂ : Nat} {A : MultiCircuit 
   exact shiftGateWire_eval a pref (evalInterpGates a B.gates []) (B.outputs[j.val]'hjB)
     (hvalsLen ▸ hB.1 _ (List.getElem_mem hjB))
 
+/-- Pairing two `MultiCircuit`s adds their sizes exactly: `(pairMultiCircuit A B).size = A.size + B.size`. -/
 theorem pairMultiCircuit_size {N k₁ k₂ : Nat} (A : MultiCircuit N k₁) (B : MultiCircuit N k₂) :
     (pairMultiCircuit A B).size = A.size + B.size := by
   simp only [pairMultiCircuit, MultiCircuit.size, List.length_append, List.length_map,
@@ -4410,6 +4535,7 @@ theorem pairMultiCircuit_size {N k₁ k₂ : Nat} (A : MultiCircuit N k₁) (B :
 
 /-! ### Clause-Finder `MultiCircuit` (`Search_F` Witness Circuit) -/
 
+/-- Build a chain of conjunction gates checking that every literal in a clause `c` is falsified by the assignment. -/
 def clauseNegGatesAux {n : Nat} (baseLen : Nat) (acc : InterpWire n) :
     Clause n → List (InterpGate n) × InterpWire n
   | [] => ([], acc)
@@ -4476,6 +4602,7 @@ private theorem clauseNegGatesAux_spec {n : Nat} (a : Assignment n) :
         rw [hstep]
         simp only [Clause.eval, List.any_cons, Bool.not_or, Bool.and_assoc]
 
+/-- Iterate `clauseNegGatesAux` across all clauses of a `CNF n` to emit gates and falsification output wires for each clause. -/
 def clauseFinderLoop {n : Nat} (baseLen : Nat) : CNF n → List (InterpGate n) × List (InterpWire n)
   | [] => ([], [])
   | c :: cs =>
@@ -4572,6 +4699,7 @@ def clauseFinderCircuit {n : Nat} (cnf : CNF n) : MultiCircuit n cnf.length :=
     outputs := res.2
     outputs_len := (clauseFinderLoop_spec (fun _ => false) cnf []).2.2.1 }
 
+/-- The clause-finder circuit `clauseFinderCircuit cnf` is unconditionally well-formed. -/
 theorem clauseFinderCircuit_wf {n : Nat} (cnf : CNF n) : (clauseFinderCircuit cnf).WellFormed := by
   have h := clauseFinderLoop_spec (fun _ => false) cnf []
   dsimp only [List.length_nil] at h
@@ -4580,6 +4708,7 @@ theorem clauseFinderCircuit_wf {n : Nat} (cnf : CNF n) : (clauseFinderCircuit cn
   · intro w hw; simpa using h.2.1 w hw
   · intro i hi; simpa using h.1 i hi
 
+/-- Output bit `i` of `clauseFinderCircuit cnf` is `true` iff clause `cnf[i]` is falsified by `a`. -/
 theorem clauseFinderCircuit_evalAssign {n : Nat} (cnf : CNF n) (a : Assignment n)
     (i : Fin cnf.length) :
     (clauseFinderCircuit cnf).evalAssign a i = !(cnf[i.val].eval a) := by
@@ -4595,6 +4724,7 @@ theorem clauseFinderCircuit_evalAssign {n : Nat} (cnf : CNF n) (a : Assignment n
   rw [hget]
   simpa using h.2.2.2.2 i.val i.isLt
 
+/-- Size bound on `clauseFinderCircuit cnf`: at most the total literal occurrences plus the number of clauses. -/
 theorem clauseFinderCircuit_size_le {n : Nat} (cnf : CNF n) :
     (clauseFinderCircuit cnf).size ≤ (cnf.map List.length).sum + cnf.length := by
   have h := (clauseFinderLoop_spec (fun _ => false) cnf []).2.2.2.1
@@ -4604,6 +4734,7 @@ theorem clauseFinderCircuit_size_le {n : Nat} (cnf : CNF n) :
 
 /-! ### Linear `EFDeriv` Congruence, Equivalence, & De Morgan Combinators -/
 
+/-- Hypothesis weakening `efDeriv_weaken` leaves derivation size unchanged. -/
 @[simp] theorem efDeriv_weaken_size {n : Nat} {hyps₁ hyps₂ : List (FregeFormula n)}
     {goal : FregeFormula n} (hsub : ∀ φ ∈ hyps₁, φ ∈ hyps₂) (π : EFDeriv hyps₁ goal) :
     (efDeriv_weaken hsub π).size = π.size := rfl
@@ -4815,34 +4946,41 @@ private def substSchema4 {n : Nat} (hyps : List (FregeFormula n)) {φ : FregeFor
     (substEFDeriv (fun i : Fin 4 =>
       if i.val = 0 then a else if i.val = 1 then b else if i.val = 2 then c else e) d)
 
+/-- The canonical identity derivation `efDeriv_id hyps φ` has constant size `5`. -/
 @[simp] theorem efDeriv_id_size {n : Nat} (hyps : List (FregeFormula n)) (φ : FregeFormula n) :
     (efDeriv_id hyps φ).size = 5 := rfl
 
+/-- Instantiating a `1`-variable closed schema via `substSchema1` preserves the schema's derivation size. -/
 @[simp] theorem substSchema1_size {n : Nat} (hyps : List (FregeFormula n)) {φ : FregeFormula 1}
     (d : EFDeriv ([] : List (FregeFormula 1)) φ) (a : FregeFormula n) :
     (substSchema1 hyps d a).size = d.size := by
   dsimp only [substSchema1]; rw [efDeriv_weaken_size, substEFDeriv_size]
 
+/-- Instantiating a `2`-variable closed schema via `substSchema2` preserves the schema's derivation size. -/
 @[simp] theorem substSchema2_size {n : Nat} (hyps : List (FregeFormula n)) {φ : FregeFormula 2}
     (d : EFDeriv ([] : List (FregeFormula 2)) φ) (a b : FregeFormula n) :
     (substSchema2 hyps d a b).size = d.size := by
   dsimp only [substSchema2]; rw [efDeriv_weaken_size, substEFDeriv_size]
 
+/-- Instantiating a `3`-variable closed schema via `substSchema3` preserves the schema's derivation size. -/
 @[simp] theorem substSchema3_size {n : Nat} (hyps : List (FregeFormula n)) {φ : FregeFormula 3}
     (d : EFDeriv ([] : List (FregeFormula 3)) φ) (a b c : FregeFormula n) :
     (substSchema3 hyps d a b c).size = d.size := by
   dsimp only [substSchema3]; rw [efDeriv_weaken_size, substEFDeriv_size]
 
+/-- Uniform substitution `substEFDeriv` preserves the exact step count of a derivation. -/
 @[simp] theorem substEFDeriv_steps_length {n₁ n₂ : Nat} {hyps : List (FregeFormula n₁)}
     {goal : FregeFormula n₁} (σ : Fin n₁ → FregeFormula n₂) (π : EFDeriv hyps goal) :
     (substEFDeriv σ π).steps.length = π.steps.length := by
   dsimp only [substEFDeriv]; exact List.length_map _
 
+/-- Instantiating a `2`-variable closed schema via `substSchema2` preserves the schema's step count. -/
 @[simp] theorem substSchema2_steps_length {n : Nat} (hyps : List (FregeFormula n)) {φ : FregeFormula 2}
     (d : EFDeriv ([] : List (FregeFormula 2)) φ) (a b : FregeFormula n) :
     (substSchema2 hyps d a b).steps.length = d.steps.length := by
   dsimp only [substSchema2, efDeriv_weaken]; rw [substEFDeriv_steps_length]
 
+/-- Instantiating a `4`-variable closed schema via `substSchema4` preserves the schema's derivation size. -/
 @[simp] theorem substSchema4_size {n : Nat} (hyps : List (FregeFormula n)) {φ : FregeFormula 4}
     (d : EFDeriv ([] : List (FregeFormula 4)) φ) (a b c e : FregeFormula n) :
     (substSchema4 hyps d a b c e).size = d.size := by
@@ -4980,6 +5118,7 @@ private theorem schema_taut_ext0_iff :
     schema_and_to_nor.extCount = 0 ∧ schema_not_top_to_bot.extCount = 0 :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
+/-- Linear-size `EF` De Morgan derivation of `¬(⋀ fs) → ⋁ (fs.map ¬)`. -/
 def efDeriv_conj_to_disjNeg {n : Nat} (hyps : List (FregeFormula n)) :
     (fs : List (FregeFormula n)) →
     EFDeriv hyps ((fregeConj fs).neg.imp (fregeDisj (fs.map FregeFormula.neg)))
@@ -5009,6 +5148,7 @@ private theorem disjNeg_arith_aux {r s0 s1 s2 s3 C k : Nat}
   rw [Nat.mul_succ]
   omega
 
+/-- Linear size bound for `efDeriv_conj_to_disjNeg` in the length of `fs`. -/
 theorem efDeriv_conj_to_disjNeg_size_le {n : Nat} (hyps : List (FregeFormula n))
     (fs : List (FregeFormula n)) :
     (efDeriv_conj_to_disjNeg hyps fs).size ≤
@@ -5024,10 +5164,12 @@ theorem efDeriv_conj_to_disjNeg_size_le {n : Nat} (hyps : List (FregeFormula n))
 
 /-! ### `gateEquivHyps` & Linear Extension Elimination (`efDeriv_elimExtHyps`) -/
 
+/-- List of biconditional hypotheses `e_i ↔ gateToFrege gs[i]` asserting each gate extension variable matches its gate formula. -/
 def gateEquivHyps {N : Nat} (gs : List (InterpGate N)) : List (FregeFormula (N + gs.length)) :=
   (List.finRange gs.length).map (fun i =>
     fregeIff (.var ⟨N + i.val, by omega⟩) (gateToFrege gs.length gs[i.val]))
 
+/-- Under the extension assignment induced by `gs`, every biconditional in `gateEquivHyps gs` evaluates to `true`. -/
 theorem gateEquivHyps_eval {N : Nat} (gs : List (InterpGate N)) (hwf : GateListWF gs)
     (a : Assignment N) :
     ∀ φ ∈ gateEquivHyps gs, φ.eval (extendAssign a (gs.map (gateToFrege gs.length))) = true := by
@@ -5783,6 +5925,7 @@ def efDeriv_elimExtHyps {N : Nat} {gs : List (InterpGate N)} (hwf : GateListWF g
       rw [hrun, ← hlen3, list_getD_append_self]
       dsimp only [finalStep, EFStep.formula]; rw [hidEq] }
 
+/-- Linear size bound for eliminating `gateEquivHyps gs` into genuine `EF` extension definitions via `efDeriv_elimExtHyps`. -/
 theorem efDeriv_elimExtHyps_size_le {N : Nat} {gs : List (InterpGate N)} (hwf : GateListWF gs)
     {hyps : List (FregeFormula N)} {goal : FregeFormula N}
     (π : EFDeriv (gateEquivHyps gs ++ hyps.map (liftFormula gs.length)) (liftFormula gs.length goal)) :
@@ -5845,6 +5988,7 @@ structure ClosedFregeSchema (k : Nat) (φ : FregeFormula k) where
   nonempty : steps ≠ []
   last : (efRun ([] : List (FregeFormula (k + 0))) [] steps).getD (steps.length - 1) .falsum = φ
 
+/-- Package a zero-extension, hypothesis-free `EFDeriv [] φ` as a reusable `ClosedFregeSchema k φ`. -/
 def ClosedFregeSchema.ofEFDeriv {k : Nat} {φ : FregeFormula k}
     (d : EFDeriv ([] : List (FregeFormula k)) φ) (hd0 : d.extCount = 0) :
     ClosedFregeSchema k φ := by
@@ -5855,6 +5999,7 @@ def ClosedFregeSchema.ofEFDeriv {k : Nat} {φ : FregeFormula k}
   subst hnil
   exact ⟨steps, valid, nonempty, by simpa using last⟩
 
+/-- Packaging a zero-extension `EFDeriv` as a `ClosedFregeSchema` preserves its step count. -/
 theorem ClosedFregeSchema.ofEFDeriv_length {k : Nat} {φ : FregeFormula k}
     (d : EFDeriv ([] : List (FregeFormula k)) φ) (hd0 : d.extCount = 0) :
     (ClosedFregeSchema.ofEFDeriv d hd0).steps.length = d.steps.length := by
@@ -6005,6 +6150,7 @@ def emitClosedSchema {k N m : Nat} {hyps : List (FregeFormula N)}
     (by simp) (fun _ h => False.elim (Nat.not_lt_zero _ h)) sch.valid
   b.appendSteps ss hspec.1
 
+/-- Specification of `emitClosedSchema`: appends `sch.steps.length` steps, places `substFormula σ φ` at the last line, and preserves all earlier lines. -/
 theorem emitClosedSchema_spec {k N m : Nat} {hyps : List (FregeFormula N)}
     {extDefs : List (FregeFormula (N + m))} {φ : FregeFormula k}
     (b : EFBuilder hyps extDefs) (sch : ClosedFregeSchema k φ)
@@ -6060,6 +6206,7 @@ def emitSchemaMP1 {k N m : Nat} {hyps : List (FregeFormula N)}
   (b1.push (.mp i (b.lines.length + sch.steps.length - 1)) (emitSchemaMP1_valid b sch σ i hi),
     b1.lines.length)
 
+/-- Specification of `emitSchemaMP1`: applies a `1`-premise closed implication schema to line `i`, deriving `substFormula σ β` in `sch.steps.length + 1` steps. -/
 theorem emitSchemaMP1_spec {k N m : Nat} {hyps : List (FregeFormula N)}
     {extDefs : List (FregeFormula (N + m))} {α β : FregeFormula k}
     (b : EFBuilder hyps extDefs) (sch : ClosedFregeSchema k (α.imp β))
@@ -6116,6 +6263,7 @@ def emitSchemaMP2 {k N m : Nat} {hyps : List (FregeFormula N)}
   let r1 := emitSchemaMP1 b sch σ i₁ hi₁
   (r1.1.push (.mp i₂ r1.2) (emitSchemaMP2_valid b sch σ i₁ i₂ hi₁ hi₂), r1.1.lines.length)
 
+/-- Specification of `emitSchemaMP2`: applies a `2`-premise closed implication schema to lines `i₁, i₂`, deriving `substFormula σ γ` in `sch.steps.length + 2` steps. -/
 theorem emitSchemaMP2_spec {k N m : Nat} {hyps : List (FregeFormula N)}
     {extDefs : List (FregeFormula (N + m))} {α β γ : FregeFormula k}
     (b : EFBuilder hyps extDefs) (sch : ClosedFregeSchema k (α.imp (β.imp γ)))
@@ -6865,6 +7013,7 @@ def gateFormula {N M : Nat} (bPos bNeg : Fin N → FregeFormula M) (g : Nat → 
   | .and l r => fregeAnd (wireFormula bPos bNeg g l) (wireFormula bPos bNeg g r)
   | .or l r => fregeOr (wireFormula bPos bNeg g l) (wireFormula bPos bNeg g r)
 
+/-- On standard variable and extension-gate maps, the parametric `wireFormula` specializes directly to `wireToFrege`. -/
 theorem wireFormula_wireToFrege {N m : Nat} (w : InterpWire N) :
     wireFormula
       (fun v : Fin N => FregeFormula.var (Fin.castAdd m v))
@@ -6876,6 +7025,7 @@ theorem wireFormula_wireToFrege {N m : Nat} (w : InterpWire N) :
   · cases s <;> rfl
   · rfl
 
+/-- On standard variable and extension-gate maps, the parametric `gateFormula` specializes directly to `gateToFrege`. -/
 theorem gateFormula_gateToFrege {N m : Nat} (g : InterpGate N) :
     gateFormula
       (fun v : Fin N => FregeFormula.var (Fin.castAdd m v))
@@ -7539,6 +7689,7 @@ def multiCircuit_eval_congr_ef {N K M : Nat} (C : MultiCircuit N K) (hC : C.Well
     EFDeriv hyps (fregeIff (wireFormula bPos₁ bNeg₁ g₁ out) (wireFormula bPos₂ bNeg₂ g₂ out)) :=
   (multiCircuit_eval_congr_ef_bundle C hC bPos₁ bNeg₁ bPos₂ bNeg₂ g₁ g₂ hyps hPos hNeg heq1 heq2 out hout).1
 
+/-- Linear size bound for `multiCircuit_eval_congr_ef` in the input width `N` and gate count `C.gates.length`. -/
 theorem multiCircuit_eval_congr_ef_size_le {N K M : Nat} (C : MultiCircuit N K) (hC : C.WellFormed)
     (bPos₁ bNeg₁ bPos₂ bNeg₂ : Fin N → FregeFormula M)
     (g₁ g₂ : Nat → FregeFormula M)
@@ -7554,7 +7705,7 @@ theorem multiCircuit_eval_congr_ef_size_le {N K M : Nat} (C : MultiCircuit N K) 
       2 * N + (gateCongrStepConst + 2) * C.gates.length + 640 + 3 :=
   (multiCircuit_eval_congr_ef_bundle C hC bPos₁ bNeg₁ bPos₂ bNeg₂ g₁ g₂ hyps hPos hNeg heq1 heq2 out hout).2
 
-/-! ## Section 3.2: `Search_F`, `CNFFamily`, Concrete `CircuitTFNP`, & Linear `EFDeriv` Cuts (`J13a`) -/
+/-! ## Section 3.2: `Search_F`, `CNFFamily`, Concrete `CircuitTFNP`, and Linear `EFDeriv` Cuts -/
 
 private theorem natToBits_length_le (m : Nat) :
     (WindowCollapseAndMetaComplexity.natToBits m).length ≤ m := by
@@ -7572,11 +7723,13 @@ private theorem natToBits_length_le (m : Nat) :
 def findFalsifiedClauseIdx {n : Nat} (cnf : CNF n) (a : Assignment n) : Option (Fin cnf.length) :=
   (List.finRange cnf.length).find? (fun i => !cnf[i.val].eval a)
 
+/-- When `findFalsifiedClauseIdx cnf a` returns `some i`, clause `cnf[i]` evaluates to `false` under `a`. -/
 theorem findFalsifiedClauseIdx_some {n : Nat} {cnf : CNF n} {a : Assignment n} {i : Fin cnf.length}
     (h : findFalsifiedClauseIdx cnf a = some i) : cnf[i.val].eval a = false := by
   have hp := List.find?_some h
   simpa using hp
 
+/-- When `findFalsifiedClauseIdx cnf a` returns `none`, every clause of `cnf` is satisfied by `a`. -/
 theorem findFalsifiedClauseIdx_none {n : Nat} {cnf : CNF n} {a : Assignment n}
     (h : findFalsifiedClauseIdx cnf a = none) : cnf.eval a = true := by
   dsimp only [findFalsifiedClauseIdx] at h
@@ -7589,6 +7742,7 @@ theorem findFalsifiedClauseIdx_none {n : Nat} {cnf : CNF n} {a : Assignment n}
   rw [← hget]
   simpa using hn
 
+/-- Constructive witness extraction: every unsatisfiable `CNF n` has an explicit falsified clause index on every assignment `a`. -/
 theorem cnf_unsat_exists_falsified {n : Nat} {cnf : CNF n} (hunsat : cnf.Unsatisfiable)
     (a : Assignment n) : ∃ i : Fin cnf.length, cnf[i.val].eval a = false := by
   cases hf : findFalsifiedClauseIdx cnf a with
@@ -7609,6 +7763,7 @@ def cnfSearchProblem {n : Nat} (cnf : CNF n) : HeytingRefutationLattice.SearchPr
         y = WindowCollapseAndMetaComplexity.natToBits i.val
     else y = []
 
+/-- The canonical clause-search problem `cnfSearchProblem cnf` is total if and only if `cnf` is unsatisfiable. -/
 theorem cnfSearchProblem_total_iff_unsat {n : Nat} (cnf : CNF n) :
     (∀ x : Word, ∃ y : Word, (cnfSearchProblem cnf).rel x y) ↔ cnf.Unsatisfiable := by
   constructor
@@ -7640,6 +7795,7 @@ theorem cnfSearchProblem_total_iff_unsat {n : Nat} (cnf : CNF n) :
     · simp only [hlen, ↓reduceIte]
       exact ⟨[], rfl⟩
 
+/-- Witnesses for `cnfSearchProblem cnf` have polynomially bounded bit-length in the input size. -/
 theorem cnfSearchProblem_polyBound {n : Nat} (cnf : CNF n) :
     (cnfSearchProblem cnf).IsPolyBounded := by
   refine ⟨cnf.length, 0, fun x y hy => ?_⟩
@@ -7674,6 +7830,7 @@ def familyCnfSearchProblem (F : CNFFamily) : HeytingRefutationLattice.SearchProb
         y = WindowCollapseAndMetaComplexity.natToBits i.val
     else y = []
 
+/-- The uniform family search problem `familyCnfSearchProblem F` is total if and only if every `CNF` in `F` is unsatisfiable. -/
 theorem familyCnfSearchProblem_total_iff_unsat (F : CNFFamily) :
     (∀ z : Word, ∃ y : Word, (familyCnfSearchProblem F).rel z y) ↔ F.IsUnsat := by
   constructor
@@ -7781,9 +7938,11 @@ def efDeriv_clavius {n : Nat} (hyps : List (FregeFormula n)) (φ : FregeFormula 
   let dfin : EFDeriv [(φ.neg).imp φ] φ := efDeriv_mp dnn (efDeriv_axDN [(φ.neg).imp φ] φ)
   efDeriv_weaken (fun _ h => False.elim (List.not_mem_nil h)) (ef_deduction dfin)
 
+/-- The Clavius-law derivation `efDeriv_clavius` uses `0` extension variables. -/
 theorem efDeriv_clavius_ext0 {n : Nat} (hyps : List (FregeFormula n)) (φ : FregeFormula n) :
     (efDeriv_clavius hyps φ).extCount = 0 := rfl
 
+/-- Constant upper bound (`≤ 160`) on the size of `efDeriv_clavius`. -/
 theorem efDeriv_clavius_size_le {n : Nat} (hyps : List (FregeFormula n)) (φ : FregeFormula n) :
     (efDeriv_clavius hyps φ).size ≤ 160 := by
   dsimp only [efDeriv_clavius]
@@ -8292,11 +8451,13 @@ def efDeriv_cut0 {n : Nat} {hyps₁ hyps₂ : List (FregeFormula n)} {goal : Fre
   have hfin := efBuilderCopyLine_spec bMid lastIdx (liftFormula d.extCount goal) hlastMid
   bFin.toDeriv d.extLen d.extValid hfin.1 hfin.2.2.1
 
+/-- Simultaneous linear cut `efDeriv_cut0` preserves the outer derivation's extension-variable count. -/
 theorem efDeriv_cut0_extCount {n : Nat} {hyps₁ hyps₂ : List (FregeFormula n)} {goal : FregeFormula n}
     (d : EFDeriv hyps₁ goal)
     (πs : (i : Fin hyps₁.length) → Σ' (π : EFDeriv hyps₂ hyps₁[i.val]), π.extCount = 0) :
     (efDeriv_cut0 d πs).extCount = d.extCount := rfl
 
+/-- Linear size bound for `efDeriv_cut0` in the sum of hypothesis-derivation step counts plus `d.size`. -/
 theorem efDeriv_cut0_size_le {n : Nat} {hyps₁ hyps₂ : List (FregeFormula n)} {goal : FregeFormula n}
     (d : EFDeriv hyps₁ goal)
     (πs : (i : Fin hyps₁.length) → Σ' (π : EFDeriv hyps₂ hyps₁[i.val]), π.extCount = 0) :
@@ -8986,6 +9147,7 @@ def efTFNPCombined {n outLen : Nat} (R : CircuitTFNP) (instSize : Nat)
     MultiCircuit (n + R.outLen instSize) (1 + outLen) :=
   pairMultiCircuit (interpToMulti (composeSplitCircuit fwd (R.verifier instSize))) bwd
 
+/-- The combined verifier-and-backward circuit `efTFNPCombined` is well-formed whenever `fwd` and `bwd` are well-formed. -/
 theorem efTFNPCombined_wf {n outLen : Nat} {R : CircuitTFNP} {instSize : Nat}
     {fwd : MultiCircuit n instSize} {bwd : MultiCircuit (n + R.outLen instSize) outLen}
     (hfwd : fwd.WellFormed) (hbwd : bwd.WellFormed) :
@@ -8996,6 +9158,7 @@ theorem efTFNPCombined_wf {n outLen : Nat} {R : CircuitTFNP} {instSize : Nat}
 def liftClause {n : Nat} (w m : Nat) (c : Clause n) : FregeFormula ((n + w) + m) :=
   substFormula (fun v : Fin n => .var ⟨v.val, by omega⟩) (clauseToFrege c)
 
+/-- Evaluating `liftClause w m c` on an extended `(a, y)` assignment recovers `c.eval a`. -/
 theorem liftClause_eval {n w m : Nat} (c : Clause n) (a : Assignment n)
     (y : Assignment w) (ext : List (FregeFormula ((n + w) + m))) :
     (liftClause w m c).eval (extendAssign (concatAssign a y) ext) = c.eval a := by
@@ -9039,8 +9202,8 @@ structure EFTFNPProof (R : CircuitTFNP) {n : Nat} (cnf : CNF n) where
 def EFTFNPProof.size {R : CircuitTFNP} {n : Nat} {cnf : CNF n} (π : EFTFNPProof R cnf) : Nat :=
   π.fwd.size + π.bwd.size + π.soundDeriv.size + 1
 
-/-- **`J13a` Theorem 1 (`ef_tfnp_sound`, 100% `[propext, Quot.sound]`):**
-Every `⟨EF, R⟩`-refutation of `cnf` constructively certifies that `cnf` is unsatisfiable. -/
+/-- Soundness of `⟨EF, R⟩` (`ef_tfnp_sound`, choice-free `[propext, Quot.sound]`):
+every `⟨EF, R⟩`-refutation of `cnf` constructively certifies that `cnf` is unsatisfiable. -/
 theorem ef_tfnp_sound (R : CircuitTFNP) {n : Nat} {cnf : CNF n} (π : EFTFNPProof R cnf) :
     cnf.Unsatisfiable := by
   intro a
@@ -9267,8 +9430,8 @@ private def mkClauseFromDisj_bundle {n : Nat} {R : CircuitTFNP}
     exact hFinSize
   ⟨dRes, hExt0, hSizeLe⟩
 
-/-- **`J13a` Theorem 2 (`ef_tfnp_p_simulates_ef`, `[propext, Quot.sound]`):**
-For every `R : CircuitTFNP`, `⟨EF, R⟩` polynomially simulates Extended Frege (`EF`), linearly in
+/-- Polynomial simulation of `EF` by `⟨EF, R⟩` (`ef_tfnp_p_simulates_ef`, `[propext, Quot.sound]`):
+for every `R : CircuitTFNP`, `⟨EF, R⟩` polynomially simulates Extended Frege (`EF`), linearly in
 `π.size` and cubically in `|cnf|`. -/
 theorem ef_tfnp_p_simulates_ef (R : CircuitTFNP) :
     ∀ {n : Nat} {cnf : CNF n} (π : EFProof cnf),
@@ -9418,7 +9581,7 @@ theorem ef_tfnp_p_simulates_ef (R : CircuitTFNP) :
   dsimp only [EFTFNPProof.size]
   omega
 
-/-! ### `EFDeriv` Congruence Combinators & `EF`-Verifiable TFNP Reductions (`J13a`) -/
+/-! ### `EFDeriv` Congruence Combinators and `EF`-Verifiable TFNP Reductions -/
 
 private def efDeriv_iff_refl {n : Nat} (hyps : List (FregeFormula n)) (a : FregeFormula n) :
     EFDeriv hyps (fregeIff a a) :=
@@ -9894,6 +10057,7 @@ def idMultiCircuit (n : Nat) : MultiCircuit n n where
   outputs := (List.finRange n).map (fun v => .lit v true)
   outputs_len := by simp
 
+/-- The `n`-bit identity circuit `idMultiCircuit n` is well-formed. -/
 theorem idMultiCircuit_wf (n : Nat) : (idMultiCircuit n).WellFormed := by
   refine ⟨?_, ?_⟩
   · intro w hw
@@ -9901,6 +10065,7 @@ theorem idMultiCircuit_wf (n : Nat) : (idMultiCircuit n).WellFormed := by
     rfl
   · intro _ hi; cases hi
 
+/-- Evaluating `idMultiCircuit n` returns its input assignment unchanged. -/
 theorem idMultiCircuit_evalAssign (n : Nat) (a : Assignment n) :
     (idMultiCircuit n).evalAssign a = a := by
   funext v
@@ -9914,6 +10079,7 @@ def sndMultiCircuit (m w : Nat) : MultiCircuit (m + w) w where
   outputs := (List.finRange w).map (fun j => .lit ⟨m + j.val, by omega⟩ true)
   outputs_len := by simp
 
+/-- The second-projection circuit `sndMultiCircuit m w` is well-formed. -/
 theorem sndMultiCircuit_wf (m w : Nat) : (sndMultiCircuit m w).WellFormed := by
   refine ⟨?_, ?_⟩
   · intro u hu
@@ -9921,6 +10087,7 @@ theorem sndMultiCircuit_wf (m w : Nat) : (sndMultiCircuit m w).WellFormed := by
     rfl
   · intro _ hi; cases hi
 
+/-- Evaluating `sndMultiCircuit m w` on `concatAssign a b` extracts `b`. -/
 theorem sndMultiCircuit_evalAssign (m w : Nat) (a : Assignment m) (b : Assignment w) :
     (sndMultiCircuit m w).evalAssign (concatAssign a b) = b := by
   funext j
@@ -9948,6 +10115,7 @@ def efVerifiableCombined (R₁ R₂ : CircuitTFNP) (instMap : Nat → Nat)
   let v₁ := substMultiCircuit (bwd m).gates inWiresB₁ (interpToMulti (R₁.verifier m))
   pairMultiCircuit v₂ v₁
 
+/-- The combined reduction-verification circuit `efVerifiableCombined` is well-formed whenever `fwd` and `bwd` are well-formed. -/
 theorem efVerifiableCombined_wf {R₁ R₂ : CircuitTFNP} {instMap : Nat → Nat}
     {fwd : ∀ m, MultiCircuit m (instMap m)}
     {bwd : ∀ m, MultiCircuit (m + R₂.outLen (instMap m)) (R₁.outLen m)}
@@ -9960,6 +10128,7 @@ theorem efVerifiableCombined_wf {R₁ R₂ : CircuitTFNP} {instMap : Nat → Nat
   · rfl
   · exact (hbwd m).1 _ (List.getElem_mem _)
 
+/-- Output bit `0` of `efVerifiableCombined` evaluates `R₂.verifier` on `(fwd(u), y₂)`. -/
 theorem efVerifiableCombined_evalAssign_0 {R₁ R₂ : CircuitTFNP} {instMap : Nat → Nat}
     {fwd : ∀ m, MultiCircuit m (instMap m)}
     {bwd : ∀ m, MultiCircuit (m + R₂.outLen (instMap m)) (R₁.outLen m)}
@@ -9978,6 +10147,7 @@ theorem efVerifiableCombined_evalAssign_0 {R₁ R₂ : CircuitTFNP} {instMap : N
   rw [pairMultiCircuit_evalAssign_left hv2wf hv1wf (concatAssign u y₂) ⟨0, Nat.zero_lt_one⟩,
     interpToMulti_evalAssign, composeSplitCircuit_eval (hfwd m) (R₂.verifier_wf (instMap m)) u y₂]
 
+/-- Output bit `1` of `efVerifiableCombined` evaluates `R₁.verifier` on `(u, bwd(u, y₂))`. -/
 theorem efVerifiableCombined_evalAssign_1 {R₁ R₂ : CircuitTFNP} {instMap : Nat → Nat}
     {fwd : ∀ m, MultiCircuit m (instMap m)}
     {bwd : ∀ m, MultiCircuit (m + R₂.outLen (instMap m)) (R₁.outLen m)}
@@ -13482,9 +13652,9 @@ private theorem polyReduces_Ssim_bounds (n m₁ w₁ w₂ m₂ Pfw Pbwd FwG BwG 
     Nat.le_trans hm2_M (Nat.mul_le_mul_right _ hcm2_le_CB),
     Nat.le_trans hCR_M (Nat.mul_le_mul_right _ hcs_le_CB)⟩
 
-/-- **`J13a` Theorem 2 (`polyReduces_implies_ef_tfnp_p_simulation`, 100% `[propext, Quot.sound]`):**
-Any `EF`-verifiable polynomial-time circuit reduction `R₁ ≤_p R₂` lifts constructively to a
-polynomial simulation of `⟨EF, R₁⟩` by `⟨EF, R₂⟩`. -/
+/-- Monotonicity of `⟨EF, R⟩` under `EF`-verifiable TFNP reductions (`polyReduces_implies_ef_tfnp_p_simulation`,
+choice-free `[propext, Quot.sound]`): any `EF`-verifiable polynomial-time circuit reduction `R₁ ≤_p R₂`
+lifts constructively to a polynomial simulation of `⟨EF, R₁⟩` by `⟨EF, R₂⟩`. -/
 theorem polyReduces_implies_ef_tfnp_p_simulation (R₁ R₂ : CircuitTFNP)
     (red : EFVerifiableReduction R₁ R₂) :
     ∃ c k : Nat, ∀ {n : Nat} {cnf : CNF n} (π : EFTFNPProof R₁ cnf),
@@ -13599,11 +13769,13 @@ theorem uniform_polyReduces_implies_ef_tfnp_p_simulation (R₁ R₂ : CircuitTFN
 
 /-! ### Prefix-Free Codec & Concrete `RefutationVerifier` for `⟨EF, R⟩` (`efTFNPRefutationVerifier`) -/
 
+/-- Prefix-free bit-string encoder for `InterpWire n`. -/
 def encodeInterpWirePF {n : Nat} : InterpWire n → TTWord
   | .const b => [false, b]
   | .lit v s => [true, false, s] ++ encodeNatPF v.val
   | .gate idx => [true, true] ++ encodeNatPF idx
 
+/-- Prefix-free bit-string decoder for `InterpWire n`. -/
 def parseInterpWirePF (n : Nat) : TTWord → Option (InterpWire n × TTWord)
   | false :: b :: rest => some (.const b, rest)
   | true :: false :: s :: rest =>
@@ -13616,6 +13788,7 @@ def parseInterpWirePF (n : Nat) : TTWord → Option (InterpWire n × TTWord)
       | some (idx, r) => some (.gate idx, r)
   | _ => none
 
+/-- Round-trip correctness of `parseInterpWirePF` on `encodeInterpWirePF w ++ rest`. -/
 theorem parseInterpWirePF_encode {n : Nat} (w : InterpWire n) (rest : TTWord) :
     parseInterpWirePF n (encodeInterpWirePF w ++ rest) = some (w, rest) := by
   rcases w with b | ⟨v, s⟩ | idx
@@ -13626,11 +13799,13 @@ theorem parseInterpWirePF_encode {n : Nat} (w : InterpWire n) (rest : TTWord) :
   · simp only [encodeInterpWirePF, List.cons_append, List.nil_append, List.append_assoc,
       parseInterpWirePF, parseNatPF_encodeNatPF]
 
+/-- Prefix-free bit-string encoder for `InterpGate n`. -/
 def encodeInterpGatePF {n : Nat} : InterpGate n → TTWord
   | .not w => [false, false] ++ encodeInterpWirePF w
   | .and l r => [false, true] ++ encodeInterpWirePF l ++ encodeInterpWirePF r
   | .or l r => [true] ++ encodeInterpWirePF l ++ encodeInterpWirePF r
 
+/-- Prefix-free bit-string decoder for `InterpGate n`. -/
 def parseInterpGatePF (n : Nat) : TTWord → Option (InterpGate n × TTWord)
   | false :: false :: rest =>
       match parseInterpWirePF n rest with
@@ -13652,6 +13827,7 @@ def parseInterpGatePF (n : Nat) : TTWord → Option (InterpGate n × TTWord)
           | some (r, r2) => some (.or l r, r2)
   | _ => none
 
+/-- Round-trip correctness of `parseInterpGatePF` on `encodeInterpGatePF g ++ rest`. -/
 theorem parseInterpGatePF_encode {n : Nat} (g : InterpGate n) (rest : TTWord) :
     parseInterpGatePF n (encodeInterpGatePF g ++ rest) = some (g, rest) := by
   cases g with
@@ -13665,9 +13841,11 @@ theorem parseInterpGatePF_encode {n : Nat} (g : InterpGate n) (rest : TTWord) :
       simp only [encodeInterpGatePF, List.cons_append, List.nil_append, List.append_assoc,
         parseInterpGatePF, parseInterpWirePF_encode]
 
+/-- Prefix-free bit-string encoder for `MultiCircuit n outLen`. -/
 def encodeMultiCircuitPF {n outLen : Nat} (mc : MultiCircuit n outLen) : TTWord :=
   encodeListPF encodeInterpGatePF mc.gates ++ encodeListPF encodeInterpWirePF mc.outputs
 
+/-- Prefix-free bit-string decoder for `MultiCircuit n outLen`, checking that the output list has length `outLen`. -/
 def parseMultiCircuitPF (n outLen : Nat) (xs : TTWord) : Option (MultiCircuit n outLen × TTWord) :=
   match parseListPF (parseInterpGatePF n) xs with
   | none => none
@@ -13677,6 +13855,7 @@ def parseMultiCircuitPF (n outLen : Nat) (xs : TTWord) : Option (MultiCircuit n 
       | some (outs, rest) =>
           if h : outs.length = outLen then some (⟨gs, outs, h⟩, rest) else none
 
+/-- Round-trip correctness of `parseMultiCircuitPF` on `encodeMultiCircuitPF mc ++ rest`. -/
 theorem parseMultiCircuitPF_encode {n outLen : Nat} (mc : MultiCircuit n outLen) (rest : TTWord) :
     parseMultiCircuitPF n outLen (encodeMultiCircuitPF mc ++ rest) = some (mc, rest) := by
   rcases mc with ⟨gs, outs, hlen⟩
@@ -13688,10 +13867,12 @@ theorem parseMultiCircuitPF_encode {n outLen : Nat} (mc : MultiCircuit n outLen)
     (fun a r => parseInterpWirePF_encode a r)]
   simp only [hlen, ↓reduceDIte]
 
+/-- Decidable Boolean check verifying that gate `j` in `gs` only references wires strictly below `k + j`. -/
 def gatesValidBool {n : Nat} : Nat → List (InterpGate n) → Bool
   | _, [] => true
   | i, g :: gs => g.valid i && gatesValidBool (i + 1) gs
 
+/-- Reflection equivalence between the executable check `gatesValidBool` and the propositional gate-validity quantifier. -/
 theorem gatesValidBool_iff {n : Nat} : ∀ (k : Nat) (gs : List (InterpGate n)),
     gatesValidBool k gs = true ↔ ∀ i (hi : i < gs.length), gs[i].valid (k + i) = true
   | _, [] => ⟨fun _ _ hi => False.elim (Nat.not_lt_zero _ hi), fun _ => rfl⟩
@@ -13714,20 +13895,24 @@ theorem gatesValidBool_iff {n : Nat} : ∀ (k : Nat) (gs : List (InterpGate n)),
         rw [Nat.add_assoc k 1 j, Nat.add_comm 1 j, ← Nat.add_assoc k j 1]
         exact h1
 
+/-- Decidable Boolean checker for `MultiCircuit.WellFormed`. -/
 def multiCircuitValidBool {n outLen : Nat} (mc : MultiCircuit n outLen) : Bool :=
   mc.outputs.all (·.valid mc.gates.length) && gatesValidBool 0 mc.gates
 
+/-- Reflection equivalence: `multiCircuitValidBool mc = true` if and only if `mc.WellFormed`. -/
 theorem multiCircuitValidBool_iff {n outLen : Nat} (mc : MultiCircuit n outLen) :
     multiCircuitValidBool mc = true ↔ mc.WellFormed := by
   dsimp only [multiCircuitValidBool, MultiCircuit.WellFormed]
   rw [Bool.and_eq_true, List.all_eq_true, gatesValidBool_iff 0 mc.gates]
   simp only [Nat.zero_add]
 
+/-- Parse a propositional `Formula n` representing a positive or negative literal back into a `Lit n`. -/
 def parseLitFormula {n : Nat} : Formula n → Option (Lit n)
   | .var v => some ⟨v, true⟩
   | .neg (.var v) => some ⟨v, false⟩
   | _ => none
 
+/-- Parse a propositional `Formula n` produced by `Clause.toFormula` back into a `Clause n`. -/
 def parseClauseFormula {n : Nat} : Formula n → Option (Clause n)
   | .falsum => some []
   | .neg (.conj (.neg lf) (.neg rf)) =>
@@ -13736,6 +13921,7 @@ def parseClauseFormula {n : Nat} : Formula n → Option (Clause n)
       | _, _ => none
   | _ => none
 
+/-- Parse a propositional `Formula n` produced by `CNF.toFormula` back into a `CNF n`. -/
 def parseCNFFormula {n : Nat} : Formula n → Option (CNF n)
   | .neg .falsum => some []
   | .conj cf csf =>
@@ -13756,6 +13942,7 @@ private theorem parseClauseFormula_toFormula {n : Nat} (c : Clause n) :
       dsimp only [Clause.toFormula, PigeonholeTreeResolution.orFormula, parseClauseFormula]
       rw [parseLitFormula_toFormula l, ih]
 
+/-- Completeness of `parseCNFFormula`: parsing `cnf.toFormula` recovers `some cnf`. -/
 theorem parseCNFFormula_toFormula {n : Nat} (cnf : CNF n) :
     parseCNFFormula cnf.toFormula = some cnf := by
   induction cnf with
@@ -13804,6 +13991,7 @@ private theorem parseClauseFormula_sound {n : Nat} :
   | .neg (.conj (.neg _) (.var _)), _, h => by cases h
   | .neg (.conj (.neg _) (.conj _ _)), _, h => by cases h
 
+/-- Soundness of `parseCNFFormula`: if `parseCNFFormula f = some cnf`, then `cnf.toFormula = f`. -/
 theorem parseCNFFormula_sound {n : Nat} :
     ∀ (f : Formula n) {cnf : CNF n}, parseCNFFormula f = some cnf → cnf.toFormula = f
   | .neg .falsum, _, h => by cases h; rfl
@@ -13825,6 +14013,7 @@ theorem parseCNFFormula_sound {n : Nat} :
   | .neg (.neg _), _, h => by cases h
   | .neg (.conj _ _), _, h => by cases h
 
+/-- Prefix-free bit-string encoder for an `EFTFNPProof R cnf` (`instSize`, `fwd`, `bwd`, and `soundDeriv`). -/
 def encodeEFTFNPProofWord {R : CircuitTFNP} {n : Nat} {cnf : CNF n}
     (π : EFTFNPProof R cnf) : TTWord :=
   encodeNatPF π.instSize ++
@@ -13832,6 +14021,7 @@ def encodeEFTFNPProofWord {R : CircuitTFNP} {n : Nat} {cnf : CNF n}
   encodeMultiCircuitPF π.bwd ++
   encodeEFDerivWord π.soundDeriv
 
+/-- Concrete Boolean verifier checking whether `pf` encodes a valid `⟨EF, R⟩`-refutation of the CNF formula encoded by `x`. -/
 def efTFNPAcceptsWord (R : CircuitTFNP) (x pf : TTWord) : Bool :=
   match SATCertificate.decodeFormula x with
   | none => false
@@ -13864,6 +14054,7 @@ def efTFNPAcceptsWord (R : CircuitTFNP) (x pf : TTWord) : Bool :=
                           efStepsValid hypsBase extDefs [] steps &&
                           decide ((efRun extDefs [] steps).getD (steps.length - 1) .falsum = liftFormula m goal)
 
+/-- Soundness of `efTFNPAcceptsWord`: every accepted `(x, pf)` certifies `OptimalProofSystems.unSatWord x = true`. -/
 theorem efTFNPAcceptsWord_sound (R : CircuitTFNP) (x pf : TTWord)
     (h : efTFNPAcceptsWord R x pf = true) : OptimalProofSystems.unSatWord x = true := by
   dsimp only [efTFNPAcceptsWord] at h
@@ -13929,6 +14120,7 @@ def efTFNPRefutationVerifier (R : CircuitTFNP) : RefutationVerifier where
   accepts := efTFNPAcceptsWord R
   sound := efTFNPAcceptsWord_sound R
 
+/-- Completeness of `efTFNPRefutationVerifier R` on the prefix-free encoding of any `EFTFNPProof R cnf`. -/
 theorem efTFNPRefutationVerifier_accepts_proof (R : CircuitTFNP) {n : Nat} {cnf : CNF n}
     (π : EFTFNPProof R cnf) :
     (efTFNPRefutationVerifier R).accepts (SATCertificate.encodeFormula cnf.toFormula)
@@ -13953,6 +14145,7 @@ theorem efTFNPRefutationVerifier_accepts_proof (R : CircuitTFNP) {n : Nat} {cnf 
   | nil => exact absurd h π.soundDeriv.nonempty
   | cons _ _ => rfl
 
+/-- Soundness reflection: any proof word accepted by `efTFNPRefutationVerifier R` on `cnf` decodes to a genuine `EFTFNPProof R cnf`. -/
 theorem efTFNPRefutationVerifier_to_proof (R : CircuitTFNP) {n : Nat} {cnf : CNF n} {pf : TTWord}
     (h : (efTFNPRefutationVerifier R).accepts (SATCertificate.encodeFormula cnf.toFormula) pf = true) :
     Nonempty (EFTFNPProof R cnf) := by
@@ -14007,6 +14200,7 @@ structure BoundedSigma1Formula (n K : Nat) where
   mc : MultiCircuit n K
   wf : mc.WellFormed
 
+/-- Size measure of a bounded `∀Σ_1^b` sentence `φ`, combining input width `n` and circuit size `φ.mc.size`. -/
 def BoundedSigma1Formula.size {n K : Nat} (φ : BoundedSigma1Formula n K) : Nat :=
   n + φ.mc.size + 1
 
@@ -14026,6 +14220,7 @@ def searchSigma1 {n K : Nat} (φ : BoundedSigma1Formula n K) :
         y = WindowCollapseAndMetaComplexity.natToBits i.val
     else y = []
 
+/-- The search problem `searchSigma1 φ` is total if and only if the `∀Σ_1^b` sentence `φ` holds on all `n`-bit inputs. -/
 theorem searchSigma1_total_iff_holds {n K : Nat} (φ : BoundedSigma1Formula n K) :
     (∀ x : Word, ∃ y : Word, (searchSigma1 φ).rel x y) ↔ φ.Holds := by
   constructor
@@ -14045,6 +14240,7 @@ theorem searchSigma1_total_iff_holds {n K : Nat} (φ : BoundedSigma1Formula n K)
     · simp only [hlen, ↓reduceIte]
       exact ⟨[], rfl⟩
 
+/-- Witnesses for `searchSigma1 φ` have polynomially bounded bit-length in the input size. -/
 theorem searchSigma1_polyBound {n K : Nat} (φ : BoundedSigma1Formula n K) :
     (searchSigma1 φ).IsPolyBounded := by
   refine ⟨K, 0, fun x y hy => ?_⟩
@@ -14065,6 +14261,7 @@ def sigma1WireTerm {n G : Nat} (w : InterpWire n) (neg : Bool) : TseitinTerm (n 
   | .lit v s => .lit ⟨⟨v.val, by omega⟩, if neg then !s else s⟩
   | .gate idx => if h : idx < G then .lit ⟨⟨n + idx, by omega⟩, !neg⟩ else .const neg
 
+/-- Map gate index `idx < G` of a `BoundedSigma1Formula` circuit to its Tseitin variable `n + idx` (or `none` if out of range). -/
 def sigma1GateVar {n G : Nat} (idx : Nat) : Option (Fin (n + G)) :=
   if h : idx < G then some ⟨n + idx, by omega⟩ else none
 
@@ -14080,6 +14277,7 @@ def sigma1OutPairs {n K : Nat} (φ : BoundedSigma1Formula n K) :
     (termsToClauses [sigma1WireTerm (φ.mc.outputs.get ⟨i.val, by rw [φ.mc.outputs_len]; exact i.isLt⟩) true]).map
       (fun c => (i, c)))
 
+/-- List of output-negation clauses asserting `¬φ.mc_i(x)` for every witness index `i < K`. -/
 def sigma1OutClauses {n K : Nat} (φ : BoundedSigma1Formula n K) :
     CNF (n + φ.mc.gates.length) :=
   (sigma1OutPairs φ).map Prod.snd
@@ -14101,6 +14299,7 @@ private theorem flatMap_length_le_const {α β : Type} (l : List α) (f : α →
       have h2 := ih (fun x hx => hf x (List.mem_cons_of_mem _ hx))
       omega
 
+/-- Linear clause-count upper bound for `witnessFailureCNF φ`: at most `3 * φ.mc.gates.length + K` clauses. -/
 theorem witnessFailureCNF_length_le {n K : Nat} (φ : BoundedSigma1Formula n K) :
     (witnessFailureCNF φ).length ≤ 3 * φ.mc.gates.length + K := by
   dsimp only [witnessFailureCNF, sigma1GateClauses, sigma1OutClauses, sigma1OutPairs]
@@ -14275,8 +14474,8 @@ private theorem sigma1GateClauses_sound_aux {n K : Nat} (φ : BoundedSigma1Formu
           exact (list_getD_append_self acc (g.eval a acc) false).symm
       exact ih (idx + 1) (by simp only [List.length_cons] at hlen; omega) hdrop' hpre' hev.2 k hk
 
-/-- **`J13a` Witness-Failure Equivalence (`witnessFailureCNF_unsat_iff`, `[propext, Quot.sound]`):**
-The Tseitin CNF `witnessFailureCNF φ` is unsatisfiable if and only if the `∀Σ_1^b` sentence
+/-- Witness-failure equivalence (`witnessFailureCNF_unsat_iff`, `[propext, Quot.sound]`):
+the Tseitin CNF `witnessFailureCNF φ` is unsatisfiable if and only if the `∀Σ_1^b` sentence
 `φ` is true (`∀ a, ∃ i < K, φ.mc_i(a) = true`). -/
 theorem witnessFailureCNF_unsat_iff {n K : Nat} (φ : BoundedSigma1Formula n K) :
     (witnessFailureCNF φ).Unsatisfiable ↔ φ.Holds := by
@@ -14395,6 +14594,7 @@ def efSigma1Combined (R : CircuitTFNP) {n K : Nat} (φ : BoundedSigma1Formula n 
     MultiCircuit (n + R.outLen instSize) (1 + K + K) :=
   pairMultiCircuit (efTFNPCombined R instSize fwd bwd) (castAddMulti (R.outLen instSize) φ.mc)
 
+/-- The combined witnessing circuit `efSigma1Combined` is well-formed whenever `fwd` and `bwd` are well-formed. -/
 theorem efSigma1Combined_wf {R : CircuitTFNP} {n K instSize : Nat}
     (φ : BoundedSigma1Formula n K)
     {fwd : MultiCircuit n instSize} {bwd : MultiCircuit (n + R.outLen instSize) K}
@@ -14429,6 +14629,7 @@ structure WitnessesSigma1ViaEFTFNP (R : CircuitTFNP) {n K : Nat} (φ : BoundedSi
         ((efSigma1Combined R φ instSize fwd bwd).outputs.getD 0 (.const false))])
     (efSigma1GoalDisj R φ fwd bwd)
 
+/-- Size of a `WitnessesSigma1ViaEFTFNP` reduction, summing `fwd.size`, `bwd.size`, and `soundDeriv.size`. -/
 def WitnessesSigma1ViaEFTFNP.size {R : CircuitTFNP} {n K : Nat} {φ : BoundedSigma1Formula n K}
     (w : WitnessesSigma1ViaEFTFNP R φ) : Nat :=
   w.fwd.size + w.bwd.size + w.soundDeriv.size + 1
@@ -17865,9 +18066,10 @@ private theorem dir1_build_goalExt (R : CircuitTFNP) {n K : Nat}
   dsimp only [dGoalExt, cnf, G] at hToCnfS hToGoalS h3 ⊢
   exact Nat.le_trans h3 (by omega)
 
-/-- **`J13a` Witnessing Direction 1 (`efTFNPProof_of_witnessingReduction`, `[propext, Quot.sound]`):**
-Every `⟨EF, R⟩`-witnessing reduction `w` for a `∀Σ_1^b` sentence `φ` compiles into an `⟨EF, R⟩`-refutation
-of `witnessFailureCNF φ` of explicitly polynomial size in `w.size` and `φ.size`. -/
+/-- Witnessing compilation from reductions to proofs (`efTFNPProof_of_witnessingReduction`,
+`[propext, Quot.sound]`): every `⟨EF, R⟩`-witnessing reduction `w` for a `∀Σ_1^b` sentence `φ`
+compiles into an `⟨EF, R⟩`-refutation of `witnessFailureCNF φ` of explicitly polynomial size in
+`w.size` and `φ.size`. -/
 theorem efTFNPProof_of_witnessingReduction (R : CircuitTFNP) {n K : Nat}
     (φ : BoundedSigma1Formula n K) (w : WitnessesSigma1ViaEFTFNP R φ) :
     ∃ π : EFTFNPProof R (witnessFailureCNF φ),
@@ -19146,10 +19348,10 @@ private theorem dir2_map_disj (R : CircuitTFNP) {n K : Nat}
   exact ⟨efDeriv_cast (congrArg (fun x => x.imp goal) hSrcEq.symm) d0,
     (efDeriv_cast_extCount _ _).trans hd0, (efDeriv_cast_size _ _).symm ▸ hdS⟩
 
-/-- **`J13a` Witnessing Direction 2 (`witnessingReduction_of_efTFNPProof`, `[propext, Quot.sound]`):**
-Every `⟨EF, R⟩`-refutation `π` of `witnessFailureCNF φ` compiles into an `⟨EF, R⟩`-witnessing
-reduction `w : WitnessesSigma1ViaEFTFNP R φ` of explicitly polynomial size in `π.size`, `φ.size`,
-`n`, `K`, and `(R.verifier π.instSize).size`! -/
+/-- Witness extraction from proofs to reductions (`witnessingReduction_of_efTFNPProof`,
+`[propext, Quot.sound]`): every `⟨EF, R⟩`-refutation `π` of `witnessFailureCNF φ` compiles into
+an `⟨EF, R⟩`-witnessing reduction `w : WitnessesSigma1ViaEFTFNP R φ` of explicitly polynomial size
+in `π.size`, `φ.size`, `n`, `K`, and `(R.verifier π.instSize).size`. -/
 theorem witnessingReduction_of_efTFNPProof (R : CircuitTFNP) {n K : Nat}
     (φ : BoundedSigma1Formula n K) (π : EFTFNPProof R (witnessFailureCNF φ)) :
     ∃ w : WitnessesSigma1ViaEFTFNP R φ,
@@ -19280,12 +19482,12 @@ theorem witnessingReduction_of_efTFNPProof (R : CircuitTFNP) {n K : Nat}
         simp only [← Nat.add_mul]
     _ ≤ 700000000 * (S * S) := Nat.mul_le_mul_right (S * S) (by decide)
 
-/-- **`J13a` Exact `ECCC TR26-109` Bounded-Arithmetic `∀Σ_1^b` Witnessing Characterization
-(`ef_tfnp_witnessing_characterization`, `[propext, Quot.sound]`):**
-For every `CircuitTFNP` problem `R` and every bounded `∀Σ_1^b` sentence `φ`, `φ` admits an
-`⟨EF, R⟩`-witnessing reduction IF AND ONLY IF its propositional witness-failure translation
-`witnessFailureCNF φ` admits an `⟨EF, R⟩`-refutation, with explicit polynomial size translations in
-both directions! -/
+/-- Exact bounded-arithmetic `∀Σ_1^b` witnessing characterization (Fleming–Grosser–Pitassi–Robere,
+`ECCC TR26-109`; `ef_tfnp_witnessing_characterization`, `[propext, Quot.sound]`):
+for every `CircuitTFNP` problem `R` and every bounded `∀Σ_1^b` sentence `φ`, `φ` admits an
+`⟨EF, R⟩`-witnessing reduction if and only if its propositional witness-failure translation
+`witnessFailureCNF φ` admits an `⟨EF, R⟩`-refutation, with explicit polynomial size translations
+in both directions. -/
 theorem ef_tfnp_witnessing_characterization (R : CircuitTFNP) {n K : Nat}
     (φ : BoundedSigma1Formula n K) :
     (Nonempty (WitnessesSigma1ViaEFTFNP R φ) ↔ Nonempty (EFTFNPProof R (witnessFailureCNF φ))) ∧
@@ -19330,11 +19532,10 @@ structure UniformSigma1WitnessingReduction (R : CircuitTFNP) (F : BoundedSigma1F
       (F.formula x.length).mc.evalAssign (wordToAssign x.length x) i = true ∧
       bwdFn x y = WindowCollapseAndMetaComplexity.natToBits i.val
 
-/-- **`J13a` Uniform `PolyReduces` Witnessing Corollary (`uniform_sigma1_witnessing_implies_polyReduces`,
-`[propext, Quot.sound]`):**
-Every uniform `⟨EF, R⟩`-witnessing reduction for a `∀Σ_1^b` family `F` (when `R` checks fixed-length
-witnesses `y.length = R.outLen x.length`) induces a genuine `HeytingRefutationLattice.PolyReduces`
-reduction `familySearchSigma1 F ≤_p R.toSearchProblem`. -/
+/-- Uniform `PolyReduces` witnessing corollary (`uniform_sigma1_witnessing_implies_polyReduces`,
+`[propext, Quot.sound]`): every uniform `⟨EF, R⟩`-witnessing reduction for a `∀Σ_1^b` family `F`
+(when `R` checks fixed-length witnesses `y.length = R.outLen x.length`) induces a genuine
+`HeytingRefutationLattice.PolyReduces` reduction `familySearchSigma1 F ≤_p R.toSearchProblem`. -/
 theorem uniform_sigma1_witnessing_implies_polyReduces (R : CircuitTFNP) (F : BoundedSigma1Family)
     (hLen : ∀ x y : Word, R.rel x y → y.length = R.outLen x.length)
     (U : UniformSigma1WitnessingReduction R F) :
@@ -19356,7 +19557,7 @@ theorem uniform_sigma1_witnessing_implies_polyReduces (R : CircuitTFNP) (F : Bou
     rwa [hyEq]
   exact U.bwd_agrees x y hyLen ((U.wit x.length).sound_holds _ _ hR')
 
-/-! ## Section 4 (`J13b`): Generalized Prover–Adversary Games & Efficient Adversaries (Khaniki–Pich–Sokolov `CCC 2026`)
+/-! ## Section 4: Generalized Prover–Adversary Games and Efficient Adversaries (Khaniki–Pich–Sokolov, `CCC 2026`)
 
 We generalize `PigeonholeTreeResolution.DelayerStrategy` into the Khaniki–Pich–Sokolov
 Prover–Adversary framework covering:
@@ -19465,7 +19666,8 @@ def adversaryToPseudoReductionOp {n : Nat} {cnf : CNF n}
   extend_axiom := Q.answer_axiom
   extend_infer := Q.answer_infer
 
-/-- **`J13b` Theorem 1 (`adversary_strategy_forces_proof_size_lower_bound`, `[propext, Quot.sound]`):**
+/-- Adversary proof-size lower bounds (`adversary_strategy_forces_proof_size_lower_bound`,
+`[propext, Quot.sound]`):
 1. Every branching `AdversaryStrategy cnf` with initial survival budget `k = A.budget A.init` forces
    exponential lower bounds `2 ^ k ≤ d.tree.leaves` on every `DPLLRefutation cnf` and
    `2 ^ k ≤ π.tree.leaves ≤ π.tree.size` on every `TreeResProof cnf`.
@@ -19504,9 +19706,9 @@ def phpAdversary (n : Nat) : AdversaryStrategy (PigeonholeTreeResolution.phpCNF 
      (fun _ _ h => by cases h), (fun _ _ h => by cases h)⟩
     rfl
 
-/-- **`J13b` Unconditional `PHP(n + 1, n)` Exponential Lower Bound via Prover–Adversary Games
-(`php_adversary_tree_res_exp_lower_bound`, `[propext, Quot.sound]`):**
-Every `TreeResProof (phpCNF n)` has size at least `2 ^ n` (and hence `2 ^ (n / 2)`). -/
+/-- Unconditional `PHP(n + 1, n)` exponential lower bound via Prover–Adversary games
+(`php_adversary_tree_res_exp_lower_bound`, `[propext, Quot.sound]`):
+every `TreeResProof (phpCNF n)` has size at least `2 ^ n` (and hence `2 ^ (n / 2)`). -/
 theorem php_adversary_tree_res_exp_lower_bound (n : Nat)
     (π : PigeonholeTreeResolution.TreeResProof (PigeonholeTreeResolution.phpCNF n)) :
     2 ^ n ≤ π.tree.size ∧ 2 ^ (n / 2) ≤ π.tree.size := by
@@ -19518,7 +19720,7 @@ theorem php_adversary_tree_res_exp_lower_bound (n : Nat)
   rw [hbud] at h
   exact ⟨h.2, Nat.le_trans (Nat.pow_le_pow_right (by decide : 0 < 2) (Nat.div_le_self n 2)) h.2⟩
 
-/-! ### Uniform CNF Search Families & Efficient Adversaries → `TFNP` Search Separation (`J13b`) -/
+/-! ### Uniform CNF Search Families and Efficient Adversaries → `TFNP` Search Separation -/
 
 /-- Every `EFTFNPProof R cnf` constructively maps any valid `R`-witness `y` for `π.fwd(a)`
 to a clause index `i < cnf.length` selected by `π.bwd(a, y)` and falsified by `a`. -/
@@ -19670,10 +19872,11 @@ structure EfficientAdversary (F : CNFFamily) (R : CircuitTFNP) where
         g z y = WindowCollapseAndMetaComplexity.natToBits j.val →
         Fk[j.val].eval a = true
 
-/-- **`J13b` Theorem 2 (`efficient_adversary_lifts_to_tfnp_separation`, `[propext, Quot.sound]`):**
-An `EfficientAdversary F R` witnessing failure of every poly-time witnessing reduction immediately
-separates `Search_F` from `R` in `HeytingRefutationLattice` (`¬ PolyReduces (familyCnfSearchProblem F) R.toSearchProblem`)
-AND refutes the existence of any uniform polynomial-time `⟨EF, R⟩`-refutation family for `F`! -/
+/-- Lifting efficient adversaries to `TFNP` separations (`efficient_adversary_lifts_to_tfnp_separation`,
+`[propext, Quot.sound]`): an `EfficientAdversary F R` witnessing failure of every poly-time
+witnessing reduction immediately separates `Search_F` from `R` in `HeytingRefutationLattice`
+(`¬ PolyReduces (familyCnfSearchProblem F) R.toSearchProblem`) and refutes the existence of any
+uniform polynomial-time `⟨EF, R⟩`-refutation family for `F`. -/
 theorem efficient_adversary_lifts_to_tfnp_separation (F : CNFFamily) (R : CircuitTFNP)
     (A : EfficientAdversary F R) :
     ¬ HeytingRefutationLattice.PolyReduces (familyCnfSearchProblem F) R.toSearchProblem ∧
@@ -19717,10 +19920,10 @@ theorem efficient_adversary_lifts_to_tfnp_separation (F : CNFFamily) (R : Circui
     cases hjTrue
   exact ⟨hSep, fun hLen => ⟨fun U => hSep (uniformEFTFNPRefutationFamily_implies_polyReduces R F hLen U)⟩⟩
 
-/-! ## Section 5 (`J13c` Part 1): Canonical Disjoint NP-Pair `CanonPair(⟨EF, R⟩)` & `H10c` Interpolation Coupling
+/-! ## Section 5: Canonical Disjoint NP-Pair `CanonPair(⟨EF, R⟩)` and Feasible Interpolation Coupling
 
 We construct canonical disjoint `NP`-pairs (`BoundedDepthFregeAndInterpolation.DisjointNPVerifierPair`)
-from clocked proof verifiers via `SATCertificate.tableauDAG` + `bDagToInterpCircuit`, prove the exact
+from clocked proof verifiers via `SATCertificate.tableauDAG` and `bDagToInterpCircuit`, prove the
 Razborov–Pudlák–Fleming–Grosser–Pitassi–Robere equivalence between feasible interpolation for `⟨EF, R⟩`
 and polynomial separability of `CanonPair(⟨EF, R⟩)` (`ef_tfnp_interpolation_iff_canon_pair_separable`),
 and couple `⟨EF, R⟩` directly to `BoundedDepthFregeAndInterpolation.CryptoCommitmentPair`
@@ -19756,11 +19959,11 @@ private theorem concatAssign_assignToWord {m n : Nat} (a : Assignment m) (b : As
     simp only [List.length_map, List.length_finRange]
     exact concatAssign_right a b ⟨i, hiMN⟩ (by omega)
 
-/-- **`J13c` Canonical Disjoint `NP`-Pair Compiler (`canonPairOfClockedVerifier`, `[propext, Quot.sound]`):**
-Compiles any pair `(satV, pfV)` of clocked `BinaryMachine` verifiers (for `SAT` and `UNSAT`
+/-- Canonical disjoint `NP`-pair compiler (`canonPairOfClockedVerifier`, `[propext, Quot.sound]`):
+compiles any pair `(satV, pfV)` of clocked `BinaryMachine` verifiers (for `SAT` and `UNSAT`
 refutations respectively) into a genuine `BoundedDepthFregeAndInterpolation.DisjointNPVerifierPair`
-using `SATCertificate.tableauDAG` + `bDagToInterpCircuit`, with unconditional disjointness from
-proof-system soundness! -/
+using `SATCertificate.tableauDAG` and `bDagToInterpCircuit`, with unconditional disjointness from
+proof-system soundness. -/
 def canonPairOfClockedVerifier (satV : ClockedSATVerifier) (pfV : ClockedProofVerifier) :
     BoundedDepthFregeAndInterpolation.DisjointNPVerifierPair where
   witnessLenA := satV.witLen
@@ -19836,6 +20039,7 @@ def PolySeparableDisjointPair (P : BoundedDepthFregeAndInterpolation.DisjointNPV
   ∃ c k : Nat, ∀ n : Nat, ∃ I : InterpCircuit n,
     BoundedDepthFregeAndInterpolation.SeparatesDisjointPair P n I ∧ I.size ≤ c * (n + 1) ^ k
 
+/-- Any `DisjointNPVerifierPair` separable by polynomial-size `InterpCircuit`s cannot be superpolynomially hard to separate. -/
 theorem polySeparable_not_superPolyHard (P : BoundedDepthFregeAndInterpolation.DisjointNPVerifierPair)
     (hSep : PolySeparableDisjointPair P) :
     ¬ BoundedDepthFregeAndInterpolation.SuperPolyDisjointPairHard P := by
@@ -19917,10 +20121,11 @@ private theorem poly_compose_bound (c k d e n m : Nat) (hm : m ≤ d * (n + 1) ^
     rw [Nat.add_mul, Nat.one_mul]; omega
   exact Nat.le_trans hmul hadd
 
-/-- **`J13c` Theorem 1 (`ef_tfnp_interpolation_iff_canon_pair_separable`, `[propext, Quot.sound]`):**
-For any `CircuitTFNP` problem `R` and any canonical disjoint `NP`-pair `P` for `⟨EF, R⟩`
-(`IsCanonicalPairForEFTFNP R P`), `⟨EF, R⟩` admits polynomial feasible interpolation IF AND ONLY IF
-`P` is separable by polynomial-size `InterpCircuit`s (`PolySeparableDisjointPair P`)! -/
+/-- Equivalence of feasible interpolation and canonical-pair separability
+(`ef_tfnp_interpolation_iff_canon_pair_separable`, `[propext, Quot.sound]`):
+for any `CircuitTFNP` problem `R` and any canonical disjoint `NP`-pair `P` for `⟨EF, R⟩`
+(`IsCanonicalPairForEFTFNP R P`), `⟨EF, R⟩` admits polynomial feasible interpolation if and only if
+`P` is separable by polynomial-size `InterpCircuit`s (`PolySeparableDisjointPair P`). -/
 theorem ef_tfnp_interpolation_iff_canon_pair_separable (R : CircuitTFNP)
     (P : BoundedDepthFregeAndInterpolation.DisjointNPVerifierPair)
     (hCan : IsCanonicalPairForEFTFNP R P) :
@@ -19971,11 +20176,12 @@ theorem ef_tfnp_interpolation_iff_canon_pair_separable (R : CircuitTFNP)
       obtain ⟨wB, hwB⟩ := hMapB z hB
       exact hIB (enc.evalAssign z) wB hwB
 
-/-- **`J13c` Theorem 2 (`crypto_commitment_blocks_ef_tfnp_interpolation`, `[propext, Quot.sound]`):**
-Couples `efTFNPSystem R` directly to `BoundedDepthFregeAndInterpolation.CryptoCommitmentPair`:
+/-- Cryptographic commitment barrier against `⟨EF, R⟩` feasible interpolation
+(`crypto_commitment_blocks_ef_tfnp_interpolation`, `[propext, Quot.sound]`):
+couples `efTFNPSystem R` directly to `BoundedDepthFregeAndInterpolation.CryptoCommitmentPair`:
 if `⟨EF, R⟩` refutes the disjointness tautologies of a cryptographic commitment pair `C` in
 polynomial size, then `⟨EF, R⟩` cannot admit polynomial feasible interpolation (and any canonical
-pair `P` for `⟨EF, R⟩` cannot be poly-separable)! -/
+pair `P` for `⟨EF, R⟩` cannot be poly-separable). -/
 theorem crypto_commitment_blocks_ef_tfnp_interpolation (R : CircuitTFNP)
     (C : BoundedDepthFregeAndInterpolation.CryptoCommitmentPair) {cRef kRef : Nat}
     (hPolyRef : ∀ n : Nat,
@@ -19989,7 +20195,7 @@ theorem crypto_commitment_blocks_ef_tfnp_interpolation (R : CircuitTFNP)
   exact ⟨hNoFI, fun P hCan hSep =>
     hNoFI ((ef_tfnp_interpolation_iff_canon_pair_separable R P hCan).mpr hSep)⟩
 
-/-! ## Section 6 (`J13c` Part 2): Weak Rank Principle (`WRP`, `TR26-133`) & Unified `J13` Synthesis
+/-! ## Section 6: Weak Rank Principle (`WRP`, `ECCC TR26-133`) and Unified Synthesis
 
 We formalize the Garlík–Gryaznov–Ren–Tzameret (`ECCC TR26-133`) **Weak Rank Principle (`WRP`)**
 over `𝔽₂` completely constructively and choice-free (`[propext, Quot.sound]`):
@@ -19998,10 +20204,10 @@ We then compile `WRP` into:
 1. A concrete `BoundedSigma1Formula` family `wrpFormula n`, its unsatisfiable Tseitin CNF `wrpCNF n`
    (`wrpCNF_unsat`), and its `TautologyGenerator` `wrpTautologyGen`;
 2. A concrete `CircuitTFNP` problem `wrpCircuitTFNP` (instantiating `⟨EF, WRP⟩`);
-3. The 100% choice-free core synthesis (`j13_choice_free_core_synthesis`); and
+3. The choice-free core synthesis (`j13_choice_free_core_synthesis`); and
 4. An explicitly isolated `section OptionalCrossLinks` (`j13_ef_tfnp_witnessing_and_wrp_synthesis`)
-   coupling `J13` with `K12c` (`succinct_argument_iff_unprovable_ef_bounds`) and
-   `TFNPUniversalQ4` (`tfnp_headline_separation`). -/
+   coupling the core results with `ParallelKtAndWeakProofBarrier.succinct_argument_iff_unprovable_ef_bounds`
+   and `TFNPUniversalQ4.tfnp_headline_separation`. -/
 
 /-- Binary `m × n` matrix over `𝔽₂`. -/
 abbrev F2Matrix (m n : Nat) := Fin m → Fin n → Bool
@@ -20193,9 +20399,9 @@ private theorem findTrueFin {m : Nat} (f : Fin m → Bool) :
       | false => rfl
       | true => exact absurd hfj hn
 
-/-- **`J13c` Constructive `𝔽₂` Kernel Existence (`wrp_kernel_exists`, `[propext, Quot.sound]`):**
-Every `n × m` binary matrix `B` with `n < m` has a nonzero kernel vector `v : Fin m → Bool`
-satisfying `B · v = 0` over `𝔽₂` (proved via constructive Gaussian elimination on `n`, zero choice!). -/
+/-- Constructive `𝔽₂` kernel existence (`wrp_kernel_exists`, `[propext, Quot.sound]`):
+every `n × m` binary matrix `B` with `n < m` has a nonzero kernel vector `v : Fin m → Bool`
+satisfying `B · v = 0` over `𝔽₂`, proved via constructive Gaussian elimination on `n` without choice. -/
 theorem wrp_kernel_exists : ∀ (n m : Nat), n < m → ∀ (B : F2Matrix n m),
     ∃ v : Fin m → Bool, (∃ j : Fin m, v j = true) ∧ ∀ i : Fin n, f2Dot (B i) v = false
   | 0, m, hlt, _ =>
@@ -20248,8 +20454,8 @@ theorem wrp_kernel_exists : ∀ (n m : Nat), n < m → ∀ (B : F2Matrix n m),
         rw [hz]
         exact f2Dot_zero_left v
 
-/-- **`J13c` Weak Rank Principle (`wrp_no_left_inverse`, `[propext, Quot.sound]`):**
-No `m × n` binary matrix `A` and `n × m` binary matrix `B` with `n < m` satisfy `A · B = I_m` over `𝔽₂`. -/
+/-- Weak Rank Principle (`wrp_no_left_inverse`, `[propext, Quot.sound]`):
+no `m × n` binary matrix `A` and `n × m` binary matrix `B` with `n < m` satisfy `A · B = I_m` over `𝔽₂`. -/
 theorem wrp_no_left_inverse {m n : Nat} (hlt : n < m) (A : F2Matrix m n) (B : F2Matrix n m) :
     f2MatMul A B ≠ f2Id m := by
   intro heq
@@ -20263,9 +20469,9 @@ theorem wrp_no_left_inverse {m n : Nat} (hlt : n < m) (A : F2Matrix m n) (B : F2
   rw [h1] at h2
   cases h2
 
-/-- **`J13c` Unconditional Choice-Free `WRP` Totality (`wrp_total_choice_free`, `[propext, Quot.sound]`):**
-For every `n < m` and every pair of matrices `(A : F2Matrix m n, B : F2Matrix n m)`, there exists
-an explicit defect coordinate `(i, j) : Fin m × Fin m` where `(A · B)_{i, j} ≠ (I_m)_{i, j}`! -/
+/-- Unconditional choice-free `WRP` totality (`wrp_total_choice_free`, `[propext, Quot.sound]`):
+for every `n < m` and every pair of matrices `(A : F2Matrix m n, B : F2Matrix n m)`, there exists
+an explicit defect coordinate `(i, j) : Fin m × Fin m` where `(A · B)_{i, j} ≠ (I_m)_{i, j}`. -/
 theorem wrp_total_choice_free (n m : Nat) (hlt : n < m) (A : F2Matrix m n) (B : F2Matrix n m) :
     ∃ (i j : Fin m), f2MatMul A B i j ≠ f2Id m i j := by
   let coords := (List.finRange m).flatMap (fun i => (List.finRange m).map (fun j => (i, j)))
@@ -20719,13 +20925,14 @@ private theorem wrpMultiCircuit_spec (n : Nat) :
     simp only [List.length_nil, Nat.zero_add, List.get_eq_getElem, List.getElem_finRange] at hev ⊢
     exact hev
 
-/-- **`J13c` Concrete `∀Σ_1^b` Sentence for `WRP(n, n + 1)` (`wrpFormula`, `[propext, Quot.sound]`):**
-Every pair of binary matrices `(A : (n+1) × n, B : n × (n+1))` has a defect `(i, j)` where
+/-- Concrete `∀Σ_1^b` sentence for `WRP(n, n + 1)` (`wrpFormula`, `[propext, Quot.sound]`):
+every pair of binary matrices `(A : (n+1) × n, B : n × (n+1))` has a defect `(i, j)` where
 `(A · B)_{i, j} ≠ (I_{n+1})_{i, j}`. -/
 def wrpFormula (n : Nat) : BoundedSigma1Formula ((n + 1) * n + n * (n + 1)) ((n + 1) * (n + 1)) where
   mc := wrpMultiCircuit n
   wf := (wrpMultiCircuit_spec n).1
 
+/-- Constructive validity of `wrpFormula n`: every `(n + 1) × n` and `n × (n + 1)` binary matrix pair has a product defect. -/
 theorem wrpFormula_holds (n : Nat) : (wrpFormula n).Holds := by
   intro a
   obtain ⟨i, j, hne⟩ := wrp_total_choice_free n (n + 1) (Nat.lt_succ_self n) (wrpAOf a) (wrpBOf a)
@@ -20754,7 +20961,8 @@ theorem wrpFormula_holds (n : Nat) : (wrpFormula n).Holds := by
 def wrpCNF (n : Nat) : CNF (((n + 1) * n + n * (n + 1)) + (wrpFormula n).mc.gates.length) :=
   witnessFailureCNF (wrpFormula n)
 
-/-- **`J13c` Unconditional Choice-Free Unsatisfiability of `wrpCNF n` (`wrpCNF_unsat`, `[propext, Quot.sound]`):** -/
+/-- Unconditional choice-free unsatisfiability of the Weak Rank Principle Tseitin CNF `wrpCNF n`
+(`wrpCNF_unsat`, `[propext, Quot.sound]`). -/
 theorem wrpCNF_unsat (n : Nat) : (wrpCNF n).Unsatisfiable :=
   (witnessFailureCNF_unsat_iff (wrpFormula n)).mpr (wrpFormula_holds n)
 
@@ -20763,6 +20971,7 @@ def wrpCNFFamily : CNFFamily where
   numVars n := ((n + 1) * n + n * (n + 1)) + (wrpFormula n).mc.gates.length
   cnf n := wrpCNF n
 
+/-- Every instance in the Weak Rank Principle CNF family `wrpCNFFamily` is unsatisfiable. -/
 theorem wrpCNFFamily_unsat : wrpCNFFamily.IsUnsat := wrpCNF_unsat
 
 /-- Concrete `TautologyGenerator` (`ParallelKtAndWeakProofBarrier`) for `WRP(n, n + 1)` (`TR26-133`). -/
@@ -21009,10 +21218,10 @@ private theorem wrpVerifierCircuit_spec (N : Nat) :
     simp only [InterpWire.eval, Bool.false_or, List.any_eq_true, Bool.and_eq_true]
     exact ⟨fun ⟨idx, _, h⟩ => ⟨idx, h⟩, fun ⟨idx, h⟩ => ⟨idx, List.mem_finRange idx, h⟩⟩
 
-/-- **`J13c` Concrete `CircuitTFNP` Problem for the Weak Rank Principle (`wrpCircuitTFNP`, `[propext, Quot.sound]`):**
-At every input bit-length `N`, decodes the largest `WRP(n, n + 1)` pair `(A, B)` (`n = wrpDim N`)
+/-- Concrete `CircuitTFNP` problem for the Weak Rank Principle (`wrpCircuitTFNP`, `[propext, Quot.sound]`):
+at every input bit-length `N`, decodes the largest `WRP(n, n + 1)` pair `(A, B)` (`n = wrpDim N`)
 and accepts any witness bitmask selecting a valid defect coordinate `(i, j)` with `(A · B)_{i, j} ≠ (I_{n+1})_{i, j}`.
-Its totality is proved unconditionally and choice-free from `wrp_total_choice_free`! -/
+Its totality is proved unconditionally and choice-free from `wrp_total_choice_free`. -/
 def wrpCircuitTFNP : CircuitTFNP where
   rel x y :=
     y.length = (wrpDim x.length + 1) * (wrpDim x.length + 1) ∧
@@ -21092,12 +21301,12 @@ def wrpCircuitTFNP : CircuitTFNP where
         simpa only [wordToAssign_assignToWord] using hidx
     exact hGoal _ _ hlenA rfl
 
-/-- **`J13` Choice-Free Core Synthesis (`j13_choice_free_core_synthesis`, 100% `[propext, Quot.sound]`):**
-Unifies all core `J13a` (`⟨EF, R⟩` soundness, `p`-simulation, `PolyReduces` monotonicity, exact
-`∀Σ_1^b` witnessing characterization), `J13b` (Prover–Adversary lower bounds, `PHP` exponential
-bound, efficient adversary lifting to `TFNP` separation), and `J13c` (`CanonPair(⟨EF, R⟩)` feasible
-interpolation equivalence, cryptographic commitment barrier, and constructive `𝔽₂` `WRP` totality &
-unsatisfiability) in a single choice-free theorem! -/
+/-- Choice-free core synthesis (`j13_choice_free_core_synthesis`, `[propext, Quot.sound]`):
+unifies the `⟨EF, R⟩` proof-system theory (soundness, `p`-simulation of `EF`, `PolyReduces`
+monotonicity, and exact `∀Σ_1^b` witnessing characterization), the Prover–Adversary lower bounds
+(`PHP` exponential bound and efficient adversary lifting to `TFNP` separation), and the canonical-pair
+and `WRP` results (`CanonPair(⟨EF, R⟩)` feasible interpolation equivalence, cryptographic commitment
+barrier, and constructive `𝔽₂` `WRP` totality and unsatisfiability) in a single choice-free theorem. -/
 theorem j13_choice_free_core_synthesis :
     (∀ (R : CircuitTFNP) {n : Nat} {cnf : CNF n}, EFTFNPProof R cnf → cnf.Unsatisfiable) ∧
     (∀ (R : CircuitTFNP) {n : Nat} {cnf : CNF n} (π : EFProof cnf),
@@ -21125,21 +21334,22 @@ theorem j13_choice_free_core_synthesis :
    wrp_total_choice_free,
    wrpCNF_unsat⟩
 
-/-! ### Isolated Optional Cross-Links (`K12c` Unprovability/SNARG & `TFNPUniversalQ4` Switched `PPP^O`)
+/-! ### Isolated Optional Cross-Links (Unprovability/SNARG and Switched `PPP^O` Separation)
 
-Per the J13 modularity & fidelity boundary, links to `ParallelKtAndWeakProofBarrier.BoundedArithmeticTheory`
-and `TFNPUniversalQ4.SwitchedPPP` (which carries `[Entailment.Consistent Peano]`) are isolated here
-so the core `J13` proof engine remains 100% grounded on concrete syntactic `EFDeriv`, `InterpCircuit`,
-bit-length complexity, and `[propext, Quot.sound]`. -/
+Links to `ParallelKtAndWeakProofBarrier.BoundedArithmeticTheory` and `TFNPUniversalQ4.SwitchedPPP`
+(which carries `[Entailment.Consistent Peano]`) are isolated in this section so the core
+Extended Frege, witnessing, adversary, and `WRP` development remains grounded solely on concrete
+syntactic `EFDeriv`, `InterpCircuit`, bit-length complexity, and `[propext, Quot.sound]`. -/
 section OptionalCrossLinks
 
-/-- **`J13` Unified Synthesis (`j13_ef_tfnp_witnessing_and_wrp_synthesis`):**
-Couples the choice-free `J13` core (`⟨EF, R⟩`, Prover–Adversary games, `CanonPair`, constructive
+/-- Unified synthesis (`j13_ef_tfnp_witnessing_and_wrp_synthesis`):
+couples the choice-free core (`⟨EF, R⟩`, Prover–Adversary games, `CanonPair`, constructive
 `𝔽₂` `WRP`, and `wrpCircuitTFNP`) with:
-1. `K12c`'s `succinct_argument_iff_unprovable_ef_bounds` instantiated directly on the concrete
-   `⟨EF, WRP⟩` refutation verifier `efTFNPRefutationVerifier wrpCircuitTFNP` and `wrpTautologyGen`; and
+1. `ParallelKtAndWeakProofBarrier.succinct_argument_iff_unprovable_ef_bounds`, instantiated directly
+   on the concrete `⟨EF, WRP⟩` refutation verifier `efTFNPRefutationVerifier wrpCircuitTFNP` and
+   `wrpTautologyGen`; and
 2. `TFNPUniversalQ4`'s switched syntactic `PPP^O` separation (`TFNP_Q4 ∧ ¬TFNP_Q1 ∧ ¬TFNP_Q2 ∧ ¬TFNP_Q3`
-   + Heyting double-negation instability) under `[Entailment.Consistent Peano]`. -/
+   and Heyting double-negation instability) under `[Entailment.Consistent Peano]`. -/
 theorem j13_ef_tfnp_witnessing_and_wrp_synthesis [FFL.Entailment.Consistent FFL.FirstOrder.Arithmetic.Peano] :
     (∀ (R : CircuitTFNP) {n K : Nat} (φ : BoundedSigma1Formula n K),
       Nonempty (WitnessesSigma1ViaEFTFNP R φ) ↔ Nonempty (EFTFNPProof R (witnessFailureCNF φ))) ∧

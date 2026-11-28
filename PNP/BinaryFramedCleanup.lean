@@ -1,8 +1,21 @@
 import PNP.FramedCallTableFacts
 import PNP.FramedCallLayout
 
-/-! Counted left-edge search, erasure of the complete contiguous marked interval,
-and return to the unique caller anchor in the literal framed-call compiler. -/
+/-!
+# Framed-Call Cleanup Primitives (`PNP.BinaryFramedCleanup`)
+
+This module verifies the three core phases of the 13-row `cleanupRows` gadget
+for each Boolean output branch `b` in `FramedCallCandidate.compile`:
+
+1. `search_left`: steps leftward across each marked `(data, some false)` pair
+   in `2 * xs.length` steps to reach the unmarked cell immediately left of the
+   visited interval.
+2. `erase_cell` and `sweep`: erases every contiguous marked data/marker pair in
+   a rightward pass (`6` steps per pair, `6 * xs.length` total).
+3. `anchor_return`: crosses `n` blank pairs leftward until finding the unique
+   `some true` caller anchor, then steps left onto `old` and writes `some b`,
+   entering `exit p b` in `2 * n + 2` steps.
+-/
 namespace PNP.BinaryFramedCleanup
 open PNP.BinaryMachine PNP.ClockedSearch PNP.FramedCallCandidate PNP.FramedCallLayout
 open PNP.FramedCallTableFacts
@@ -10,6 +23,8 @@ open PNP.BinaryMovingPacketFuelCore (reverseCursor step_instruction)
 open PNP.BinaryCounter (executes_trans)
 set_option maxHeartbeats 2000000
 
+/-- Single-step lemma inside the 13-row cleanup block `cleanup p b + i`
+(`i, j < 13`). -/
  theorem clean_step (p : Program) (fr tr : Row) (b : Bool) (i j op : Nat)
     (t t' : TapeData) (hi : i<13) (hj : j<13)
     (hl : lookup (cleanupRows p b (if b then tr else fr)) i t.2.1=some (cleanup p b+j,op))
@@ -18,7 +33,8 @@ set_option maxHeartbeats 2000000
   step_instruction _ _ _ _ _ _ ((lookup_cleanup p fr tr b i _ hi).trans hl)
     (cleanup_lt p fr tr b j hj) ha
 
-/-- Move over each marked data/marker pair to its preceding marker. -/
+/-- Scans leftward across `xs.length` marked `(data, some false)` pairs in
+`2 * xs.length` steps, stopping at the cell preceding the leftmost pair. -/
 theorem search_left (p : Program) (fr tr : Row) (b : Bool) (xs L R : List Symbol) :
     Executes (step (compile p fr tr))
       (reverseCursor (cleanup p b) (reversePairs xs++L) R) (2*xs.length)
@@ -38,7 +54,8 @@ theorem search_left (p : Program) (fr tr : Row) (b : Bool) (xs L R : List Symbol
     rw [show 2*xs.length+1+1=2*(xs.length+1) by omega] at h
     simpa [reverseCursor,List.reverse_cons,List.append_assoc] using h
 
-/-- One data/marker pair is actually erased, with both moves to the next marker. -/
+/-- Erases one marked `(a, some false)` pair to `(none, none)` and advances
+rightward onto the next marker in `6` steps. -/
 theorem erase_cell (p : Program) (fr tr : Row) (b : Bool) (a : Symbol) (L R : List Symbol) :
     Executes (step (compile p fr tr)) (cleanup p b+3,a::L,some false,R) 6
       (cleanup p b+3,R.head?.getD none::none::none::L,
@@ -59,12 +76,16 @@ theorem erase_cell (p : Program) (fr tr : Row) (b : Bool) (a : Symbol) (L R : Li
   exact Executes.next h₁ (Executes.next h₂ (Executes.next h₃
     (Executes.next h₄ (Executes.next h₅ (Executes.next h₆ (Executes.refl _))))))
 
+/-- Loop-invariant configuration of the rightward erasure sweep: positioned on
+the `some false` marker of the next remaining data cell in `xs`, or on the
+guard blank `(none, none)` when `xs = []`. -/
 def sweeping (q : Nat) (L xs R : List Symbol) : Config :=
   match xs with
   | [] => (q,none::L,none,R)
   | a::xs => (q,a::L,some false,pairs xs++none::none::R)
 
-/-- Contiguity lets the actual marker scan clear exactly the whole source interval. -/
+/-- Iterates `erase_cell` across the entire contiguous marked interval `xs`,
+replacing all `2 * xs.length` cells with blanks in `6 * xs.length` steps. -/
 theorem sweep (p : Program) (fr tr : Row) (b : Bool) (xs L R : List Symbol) :
     Executes (step (compile p fr tr)) (sweeping (cleanup p b+3) L xs R)
       (6*xs.length) (cleanup p b+3,none::(blanks (2*xs.length)++L),none,R) := by
@@ -84,7 +105,9 @@ theorem sweep (p : Program) (fr tr : Row) (b : Bool) (xs L R : List Symbol) :
     simpa only [sweeping,List.length_cons,hpad,
       show 6*(xs.length+1)=6+6*xs.length by omega] using h
 
-/-- Cross blank pairs leftward until the true anchor, then write the remembered bit. -/
+/-- Crosses `n` blank pairs leftward back to the `some true` caller anchor,
+steps left onto the result cell `old`, writes `some b`, and enters `exit p b`
+in `2 * n + 2` steps. -/
 theorem anchor_return (p : Program) (fr tr : Row) (b : Bool) (n : Nat)
     (old : Symbol) (L R : List Symbol) :
     Executes (step (compile p fr tr))

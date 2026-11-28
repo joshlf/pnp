@@ -18,9 +18,11 @@ open PNP.OracleQueries
 
 variable {α : Type} [DecidableEq α]
 
+/-- Returns the first element of `candidates` that does not occur in `forbidden`, if one exists. -/
 def freshChoice (candidates forbidden : List α) : Option α :=
   candidates.find? (fun x => !forbidden.contains x)
 
+/-- Any witness `x` returned by `freshChoice candidates forbidden` lies in `candidates` and outside `forbidden`. -/
 theorem freshChoice_sound (candidates forbidden : List α) {x : α}
     (h : freshChoice candidates forbidden = some x) :
     x ∈ candidates ∧ x ∉ forbidden := by
@@ -28,6 +30,7 @@ theorem freshChoice_sound (candidates forbidden : List α) {x : α}
   have := List.find?_some h
   simpa using this
 
+/-- Whenever `candidates` is duplicate-free and longer than `forbidden`, `freshChoice` succeeds with `some x`. -/
 theorem freshChoice_exists (candidates forbidden : List α)
     (hd : candidates.Nodup) (hf : forbidden.length < candidates.length) :
     ∃ x, freshChoice candidates forbidden = some x := by
@@ -39,6 +42,7 @@ theorem freshChoice_exists (candidates forbidden : List α)
       simp [hnot] at hn
 
 omit [DecidableEq α] in
+/-- If oracles `A` and `B` agree on every query made by `tree` against `A`, then `tree` makes the exact same query sequence against `B`. -/
 theorem queries_eq_of_agree (tree : QueryTree α) (A B : α → Bool)
     (h : ∀ q ∈ queries tree A, B q = A q) : queries tree B = queries tree A := by
   induction tree with
@@ -49,32 +53,39 @@ theorem queries_eq_of_agree (tree : QueryTree α) (A B : α → Bool)
       congr 1
       exact ih (A q) (fun r hr => h r (by simp [queries, hr]))
 
+/-- One finite diagonalization stage consisting of a query tree `tree` and a candidate block `block` of fresh oracle locations. -/
 structure Stage where
   tree : QueryTree α
   block : List α
 
+/-- Running state of finite-stage diagonalization: current `oracle`, accumulated `frozen` locations, and `inserted` witness list. -/
 structure State where
   oracle : α → Bool
   frozen : List α
   inserted : List α
 
+/-- Chooses a fresh location in `r.block` to flip to `true` when `r.tree` currently answers `false`; returns `none` if `r.tree` already answers `true`. -/
 def selected (s : State (α := α)) (r : Stage (α := α)) : Option α :=
   if answer r.tree s.oracle then none
   else freshChoice r.block (s.frozen ++ queries r.tree s.oracle)
 
+/-- Executes one diagonalization stage `r` from state `s`, freezing `queries r.tree s.oracle` and `r.block` and inserting `selected s r` if any. -/
 def advance (s : State (α := α)) (r : Stage (α := α)) : State (α := α) :=
   let frozen := s.frozen ++ queries r.tree s.oracle ++ r.block
   match selected s r with
   | none => ⟨s.oracle, frozen, s.inserted⟩
   | some x => ⟨insertBit s.oracle x, frozen, x :: s.inserted⟩
 
+/-- Stage-readiness invariant: `r.block` is duplicate-free, initially all-`false` under `s.oracle`, and strictly larger than `s.frozen ++ queries r.tree s.oracle`. -/
 def Ready (s : State (α := α)) (r : Stage (α := α)) : Prop :=
   r.block.Nodup ∧ (∀ x ∈ r.block, s.oracle x = false) ∧
     (s.frozen ++ queries r.tree s.oracle).length < r.block.length
 
+/-- Stage `r` is defeated by oracle `A` when `r.tree` disagrees with `r.block.any A`. -/
 def Defeated (A : α → Bool) (r : Stage (α := α)) : Prop :=
   answer r.tree A ≠ r.block.any A
 
+/-- Any location `x` selected at stage `r` belongs to `r.block` and lies outside both `s.frozen` and `queries r.tree s.oracle`. -/
 theorem selected_sound (s : State (α := α)) (r : Stage (α := α)) {x : α}
     (h : selected s r = some x) :
     x ∈ r.block ∧ x ∉ s.frozen ++ queries r.tree s.oracle := by
@@ -83,11 +94,13 @@ theorem selected_sound (s : State (α := α)) (r : Stage (α := α)) {x : α}
   · contradiction
   · exact freshChoice_sound _ _ h
 
+/-- Advancing by stage `r` appends `queries r.tree s.oracle` and `r.block` to the frozen list. -/
 theorem advance_frozen (s : State (α := α)) (r : Stage (α := α)) :
     (advance s r).frozen = s.frozen ++ queries r.tree s.oracle ++ r.block := by
   unfold advance
   cases selected s r <;> rfl
 
+/-- Previously frozen locations remain frozen after `advance s r`. -/
 theorem advance_frozen_mono (s : State (α := α)) (r : Stage (α := α)) :
     s.frozen ⊆ (advance s r).frozen := by
   intro x hx
@@ -106,17 +119,20 @@ theorem advance_agrees (s : State (α := α)) (r : Stage (α := α)) :
       have hne : q ≠ x := by intro heq; subst q; exact hx hq
       simp [advance, hs, insertBit, hne]
 
+/-- `advance s r` leaves the oracle unchanged on every location in `s.frozen`. -/
 theorem advance_preserves_frozen (s : State (α := α)) (r : Stage (α := α)) :
     ∀ q ∈ s.frozen, (advance s r).oracle q = s.oracle q := by
   intro q hq
   exact advance_agrees s r q (by simp [hq])
 
+/-- Because any newly inserted bit lies outside `queries r.tree s.oracle`, the query trace of `r.tree` is unchanged after `advance s r`. -/
 theorem advance_preserves_queries (s : State (α := α)) (r : Stage (α := α)) :
     queries r.tree (advance s r).oracle = queries r.tree s.oracle := by
   apply queries_eq_of_agree
   intro q hq
   exact advance_agrees s r q (by simp [hq])
 
+/-- Advancing a ready stage `r` produces an oracle that defeats `r`. -/
 theorem advance_defeats (s : State (α := α)) (r : Stage (α := α))
     (hr : Ready s r) : Defeated (advance s r).oracle r := by
   obtain ⟨hd, hempty, hfew⟩ := hr
@@ -140,25 +156,30 @@ theorem advance_defeats (s : State (α := α)) (r : Stage (α := α))
         List.any_eq_true.mpr ⟨x, hmem, by simp [insertBit]⟩
       simp [Defeated, advance, hs, hanswer, ha, hb]
 
+/-- Every location of `r.block` is frozen after `advance s r`. -/
 theorem advance_freezes_block (s : State (α := α)) (r : Stage (α := α)) :
     r.block ⊆ (advance s r).frozen := by
   intro x hx
   simp [advance_frozen, hx]
 
+/-- Every location queried by `r.tree` under the updated oracle is frozen after `advance s r`. -/
 theorem advance_freezes_trace (s : State (α := α)) (r : Stage (α := α)) :
     queries r.tree (advance s r).oracle ⊆ (advance s r).frozen := by
   rw [advance_preserves_queries]
   intro x hx
   simp [advance_frozen, hx]
 
+/-- Runs a finite list of diagonalization stages sequentially from initial state `s`. -/
 def runStages : State (α := α) → List (Stage (α := α)) → State (α := α)
   | s, [] => s
   | s, r :: rs => runStages (advance s r) rs
 
+/-- Sequential readiness predicate asserting that each stage in `rs` is `Ready` in the state produced by all earlier stages. -/
 def ReadyStages : State (α := α) → List (Stage (α := α)) → Prop
   | _, [] => True
   | s, r :: rs => Ready s r ∧ ReadyStages (advance s r) rs
 
+/-- Running any list of stages monotonically preserves all initially frozen locations. -/
 theorem runStages_frozen_mono (s : State (α := α)) (rs : List (Stage (α := α))) :
     s.frozen ⊆ (runStages s rs).frozen := by
   induction rs generalizing s with
@@ -166,6 +187,7 @@ theorem runStages_frozen_mono (s : State (α := α)) (rs : List (Stage (α := α
   | cons r rs ih =>
       exact fun x hx => ih (advance s r) (advance_frozen_mono s r hx)
 
+/-- Running any list of stages leaves the oracle unchanged on all initially frozen locations `s.frozen`. -/
 theorem runStages_preserves_frozen (s : State (α := α))
     (rs : List (Stage (α := α))) :
     ∀ q ∈ s.frozen, (runStages s rs).oracle q = s.oracle q := by
@@ -210,15 +232,18 @@ theorem runStages_defeats_all (s : State (α := α)) (rs : List (Stage (α := α
           (advance_freezes_block s r) (advance_freezes_trace s r)
       · exact ih (advance s r) hready.2 q hq
 
+/-- Previously inserted witness locations remain in `inserted` after `advance s r`. -/
 theorem advance_inserted_mono (s : State (α := α)) (r : Stage (α := α)) :
     s.inserted ⊆ (advance s r).inserted := by
   intro x hx
   cases hs : selected s r <;> simp [advance, hs, hx]
 
+/-- Each stage inserts at most one new witness location into `inserted`. -/
 theorem advance_inserted_length (s : State (α := α)) (r : Stage (α := α)) :
     (advance s r).inserted.length ≤ s.inserted.length + 1 := by
   cases hs : selected s r <;> simp [advance, hs]
 
+/-- Running `rs` increases `inserted.length` by at most `rs.length`. -/
 theorem runStages_inserted_length (s : State (α := α)) (rs : List (Stage (α := α))) :
     (runStages s rs).inserted.length ≤ s.inserted.length + rs.length := by
   induction rs generalizing s with
@@ -229,6 +254,7 @@ theorem runStages_inserted_length (s : State (α := α)) (rs : List (Stage (α :
       simp only [runStages, List.length_cons]
       omega
 
+/-- `advance s r` leaves the oracle unchanged at every location outside `(advance s r).inserted`. -/
 theorem advance_outside_support (s : State (α := α)) (r : Stage (α := α))
     (x : α) (hx : x ∉ (advance s r).inserted) :
     (advance s r).oracle x = s.oracle x := by
@@ -241,6 +267,7 @@ theorem advance_outside_support (s : State (α := α)) (r : Stage (α := α))
         simp [advance, hs] at hx
       simp [advance, hs, insertBit, hne]
 
+/-- Previously inserted witness locations remain in `inserted` after running `rs`. -/
 theorem runStages_inserted_mono (s : State (α := α)) (rs : List (Stage (α := α))) :
     s.inserted ⊆ (runStages s rs).inserted := by
   induction rs generalizing s with
@@ -248,6 +275,7 @@ theorem runStages_inserted_mono (s : State (α := α)) (rs : List (Stage (α := 
   | cons r rs ih =>
       exact fun x hx => ih (advance s r) (advance_inserted_mono s r hx)
 
+/-- `runStages s rs` leaves the oracle unchanged at every location outside `(runStages s rs).inserted`. -/
 theorem runStages_outside_support (s : State (α := α)) (rs : List (Stage (α := α)))
     (x : α) (hx : x ∉ (runStages s rs).inserted) :
     (runStages s rs).oracle x = s.oracle x := by
@@ -283,10 +311,14 @@ theorem protected_prefix (baseline : α → Bool) (initialFrozen : List α)
 /-! A checked two-stage execution. The second computation queries the bit
 inserted by the first stage, and must preserve its value. -/
 
+/-- Smoke-test initial state with the empty oracle and no frozen or inserted locations. -/
 def sampleInitial : State (α := Nat) := ⟨fun _ => false, [], []⟩
+/-- First smoke-test stage: constant-`false` tree with candidate block `[0]`. -/
 def sampleFirst : Stage (α := Nat) := ⟨.halt false, [0]⟩
+/-- Second smoke-test stage: queries location `0` and halts `false`, with candidate block `[1, 2, 3]`. -/
 def sampleSecond : Stage (α := Nat) := ⟨.query 0 (fun _ => .halt false), [1, 2, 3]⟩
 
+/-- Verifies that `[sampleFirst, sampleSecond]` satisfies `ReadyStages` from `sampleInitial`. -/
 theorem sample_ready : ReadyStages sampleInitial [sampleFirst, sampleSecond] := by
   simp [ReadyStages, Ready, sampleInitial, sampleFirst, sampleSecond, advance,
     selected, freshChoice, answer, queries, insertBit]

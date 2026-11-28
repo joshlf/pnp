@@ -8,20 +8,29 @@ import PNP.SlowProgram
 
 /-! # Unconditional `Q4` and `Q4 ∧ ¬Q1 ∧ ¬Q2 ∧ ¬Q3` Separation for Syntactic `TFNP`
 
-Formalizes syntactic `TFNP` over a concrete, `#[]`-axiom additive-plus-unpair
-Oracle RAM (`OracleRAM`, whose register bit-length grows by at most `+1` per step,
-hence polynomial-time equivalent to Oracle Turing machines):
+Formalizes syntactic `TFNP` over a concrete, axiom-free additive-plus-unpair Oracle RAM
+(`OracleRAM`, whose register bit-length grows by at most `+1` per step, hence
+polynomial-time equivalent to Oracle Turing machines) and analyzes four proof-theoretic
+questions `TFNP_Q1`–`TFNP_Q4` (mirroring `SATQuestions.OrdinaryQ1–Q4`): classical-to-intuitionistic
+transfer (`TFNP_Q1`), double-negation stability in `Heyting` (`TFNP_Q2`), standard-model truth
+to `Peano`-certified explicit solver (`TFNP_Q3`), and existence of a single universal solver
+proved correct and conditionally polynomial-time in `Peano` (`TFNP_Q4`).
+
+Main results:
 1. **General Syntactic `TFNP` Universal `Q4` (`pa_tfnp_q4_unconditional`):** For any
-   concrete polynomial-time verifier `vProg` whose totality `Peano ⊢ ∀ x, ∃ y, Verifies(x, y)`
-   is provable in `Peano`, the single parameterless Levin dovetailing program
-   `uTFNPProg (Encodable.encode vProg)` satisfies `TFNP_Q4` unconditionally in `Peano`
-   (both unrelativized and relativized to any `𝚺ᴬ₁`-definable oracle `O`), reducing
-   `TFNP_Q1` under `Peano ⊢ tfnpExists` to `SlowProgram` (`I.10`) clock extraction.
-2. **Switched `PPP^O` Separation (`tfnp_headline_separation`):** Over a concrete
-   `Primrec` consistency-switched Pigeonhole oracle `switchedOracle`, `𝗜𝚺₁` proves
-   syntactic totality, `Peano` proves `tfnpExists` and `TFNP_Q4` unconditionally, while
-   under `[Entailment.Consistent Peano]` we prove `¬TFNP_Q1 ∧ ¬TFNP_Q2 ∧ ¬TFNP_Q3` and
-   that `Peano` certifies no standard polynomial clock `(c, k)` for `uTFNPCode`. -/
+   concrete verifier `vCode` whose polynomial clock bound `(cV, kV)` and search totality
+   `Peano ⊢ ∀ x, ∃ y, Verifies(x, y)` are provable in `Peano`, the single parameterless
+   Levin dovetailing program `uTFNPProg vCode` satisfies `TFNP_Q4` unconditionally in
+   `Peano` (both unrelativized and relativized to any `𝚺ᴬ₁`-definable oracle `O`), reducing
+   `TFNP_Q1` under `Peano ⊢ tfnpExists` to `SlowProgram` polynomial-clock extraction for
+   `uTFNPCode vCode` (`tfnp_q1_iff_uTFNP_clock_extraction`).
+2. **Switched `PPP^O` Separation (`tfnp_headline_separation`):** Over a concrete `𝚺ᴬ₁`-defined
+   consistency-switched Pigeonhole oracle `switchedOracleDef` (matched in `Nat` by the computable
+   function `switchedOracleNat` under `[Entailment.Consistent Peano]`), `Peano` proves
+   verifier clocking, search totality (via first-order Pigeonhole `pigeonhole_pa`),
+   `tfnpExists`, and `TFNP_Q4` unconditionally, while under `[Entailment.Consistent Peano]`
+   we prove `¬TFNP_Q1 ∧ ¬TFNP_Q2 ∧ ¬TFNP_Q3` and that `Peano` certifies no standard
+   polynomial clock `(c, k)` for `uTFNPCode vCodePPP`. -/
 
 set_option maxHeartbeats 800000
 
@@ -145,25 +154,45 @@ private theorem add_le_r {α : Type*} [ORingStructure α] [α↓[ℒₒᵣ] ⊧*
   add_le_add_left h c
 end
 
-/-! ## Section 1: Concrete `OracleRAM` Operational Semantics & `𝗜𝚺₁` Arithmetization -/
+/-! ## Section 1: Concrete `OracleRAM` Operational Semantics & `𝗜𝚺₁` Arithmetization
 
+Defines an additive-plus-unpair Oracle RAM (`Instr`, `Prog`) on `Nat` and
+arithmetizes its append-only HFS memory, single-step execution, and primitive-recursive
+multi-step runs inside `𝗜𝚺₁`, followed by exact standard-model correspondence
+(`evalRAM2V_nat_correspondence`). -/
+
+/-- Encoded RAM instruction `(op, (a, (b, c)))`: opcode `op` (`0..7`, with `≥ 8` halting)
+and three immediate or register-address operands `a, b, c`. -/
 abbrev Instr := Nat × (Nat × (Nat × Nat))
+/-- A concrete `OracleRAM` program represented as a finite list of instructions indexed by `pc`. -/
 abbrev Prog := List Instr
 
+/-- Opcode `0`: writes immediate constant `v` to register `d` (`mem[d] := v`). -/
 def mkConst (d v : Nat) : Instr := (0, (d, (v, 0)))
+/-- Opcode `1`: adds registers `a` and `b` into register `d` (`mem[d] := mem[a] + mem[b]`). -/
 def mkAdd (d a b : Nat) : Instr := (1, (d, (a, b)))
+/-- Opcode `2`: truncated subtraction of register `b` from register `a` into `d` (`mem[d] := mem[a] - mem[b]`). -/
 def mkSub (d a b : Nat) : Instr := (2, (d, (a, b)))
+/-- Opcode `3`: indirect load from address `mem[a]` into register `d` (`mem[d] := mem[mem[a]]`). -/
 def mkLoad (d a : Nat) : Instr := (3, (d, (a, 0)))
+/-- Opcode `4`: indirect store of `mem[b]` at address `mem[a]` (`mem[mem[a]] := mem[b]`). -/
 def mkStore (a b : Nat) : Instr := (4, (a, (b, 0)))
+/-- Opcode `5`: conditional branch to `tgt` when `mem[a] = 0`; otherwise advances `pc` by `1`. -/
 def mkJz (a tgt : Nat) : Instr := (5, (a, (tgt, 0)))
+/-- Opcode `6`: splits Cantor-paired value `mem[a]` into `mem[d1] := π₁(mem[a])` and `mem[d2] := π₂(mem[a])`. -/
 def mkUnpair (d1 d2 a : Nat) : Instr := (6, (d1, (d2, a)))
+/-- Opcode `7`: queries the two-argument oracle `O` on `(mem[a], mem[b])` and stores the answer in `d`. -/
 def mkOracle (d a b : Nat) : Instr := (7, (d, (a, b)))
+/-- Opcode `8`: explicit halt instruction (any opcode `≥ 8` halts). -/
 def mkHalt : Instr := (8, (0, (0, 0)))
 
+/-- Looks up address `a` in a head-first memory write log, returning the latest value or `0` if unwritten. -/
 def memReadNat : List (Nat × Nat) → Nat → Nat
   | [], _ => 0
   | (k, v) :: rest, a => if k = a then v else memReadNat rest a
 
+/-- Single-step operational semantics of `OracleRAM` on `Nat` with oracle `O`.
+Returns `none` when `cfg.1` is out of bounds or the opcode is `≥ 8`, and `some (pc', m')` otherwise. -/
 def stepRAMOpt (O : Nat → Nat → Nat) (p : Prog) (cfg : Nat × List (Nat × Nat)) :
     Option (Nat × List (Nat × Nat)) :=
   match p[cfg.1]? with
@@ -181,10 +210,13 @@ def stepRAMOpt (O : Nat → Nat → Nat) (p : Prog) (cfg : Nat × List (Nat × N
     | 7 => some (pc + 1, (a, O (memReadNat m b) (memReadNat m c)) :: m)
     | _ => none
 
+/-- Runs `p` with oracle `O` on two inputs (`mem[0] = x`, `mem[1] = y`) for up to `fuel` steps.
+Returns `some mem[0]` if halted within `fuel` steps, and `none` otherwise. -/
 def evalRAM2Nat (O : Nat → Nat → Nat) (p : Prog) (x y fuel : Nat) : Option Nat :=
   let cf := (PNP.ClockedSearch.run (stepRAMOpt O p) fuel (0, [(1, y), (0, x)])).1
   if (stepRAMOpt O p cf).isNone then some (memReadNat cf.2 0) else none
 
+/-- Single-input specialization of `evalRAM2Nat` with `mem[1]` initialized to `0`. -/
 abbrev evalRAMNat (O : Nat → Nat → Nat) (p : Prog) (x fuel : Nat) : Option Nat :=
   evalRAM2Nat O p x 0 fuel
 
@@ -211,9 +243,11 @@ private theorem sigma1_ind_param {k : Nat} (φ : 𝚺ᴬ₁.Semisentence (k + 1)
 /-- Append-only HFS finite memory: `memWrite m a v := m ⁀' ⟪a, v⟫`. -/
 noncomputable def memWrite (m a v : V) : V := m ⁀' ⟪a, v⟫
 
+/-- `𝚺ᴬ₁` graph formula defining `memWrite`. -/
 def memWriteDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “u m a v. ∃ p, !pairDef p a v ∧ !seqConsDef u m p”
 
+/-- Evaluation correctness of `memWriteDef`. -/
 @[simp] theorem memWriteDef_eval (u m a v : V) :
     memWriteDef.val.Evalb ![u, m, a, v] ↔ u = memWrite m a v := by simp [memWriteDef, memWrite]
 
@@ -283,8 +317,11 @@ private theorem memRead_exists_unique (m a : V) :
 
 end
 
+/-- Arithmetized memory lookup returning the latest value written at address `a` in HFS sequence `m`,
+or `0` if `a` does not appear in `m`. -/
 noncomputable def memRead (m a : V) : V := Classical.choose (memRead_exists_unique m a)
 
+/-- Evaluation correctness of `memReadDef` for `memRead`. -/
 @[simp] theorem memReadDef_eval (v m a : V) :
     memReadDef.val.Evalb ![v, m, a] ↔ v = memRead m a :=
   let h := Classical.choose_spec (memRead_exists_unique m a)
@@ -299,6 +336,7 @@ private theorem reg_ne {m : V} {n : Nat} [Nat.AtLeastTwo n] {v : V} (h : memRead
     memRead m (n : V) ≠ v := by
   have : ((OfNat.ofNat n : Nat) : V) = OfNat.ofNat n := Nat.cast_ofNat; exact this.symm ▸ h
 
+/-- Characterizes `memRead m a = v` in terms of the last matching key index in `m` (or absence with `v = 0`). -/
 theorem memRead_eq_iff (m a v : V) :
     memRead m a = v ↔
       (∃ i < lh m, π₁ (znth m i) = a ∧ π₂ (znth m i) = v ∧
@@ -306,11 +344,13 @@ theorem memRead_eq_iff (m a v : V) :
       ((∀ i < lh m, π₁ (znth m i) ≠ a) ∧ v = 0) := by
   rw [eq_comm, ← memReadDef_eval]; exact memReadDef_eval_iff v m a
 
+/-- Reading any address from the empty memory `0` returns `0`. -/
 @[simp] theorem memRead_zero (a : V) : memRead (0 : V) a = 0 := by
   rw [memRead_eq_iff]; right
   have hz : lh (0 : V) = 0 := by simp
   exact ⟨fun i hi => by rw [hz] at hi; exact absurd hi (not_lt_of_ge (Arithmetic.zero_le i)), rfl⟩
 
+/-- Read-after-write law for append-only HFS sequence memory (`hm : Seq m` ensures sequence-append laws apply). -/
 theorem memRead_memWrite {m : V} (hm : Seq m) (a v a' : V) :
     memRead (memWrite m a v) a' = if a = a' then v else memRead m a' := by
   by_cases ha : a = a'
@@ -337,7 +377,9 @@ theorem memRead_memWrite {m : V} (hm : Seq m) (a v a' : V) :
       · simpa [memWrite, WordNormalization.znth_append_old hm hil] using hno i hil
       · simpa [memWrite, WordNormalization.znth_append_last hm] using ha
 
+/-- Appending a `(a, v)` write entry preserves the `Seq` invariant on memory. -/
 theorem seq_memWrite {m : V} (hm : Seq m) (a v : V) : Seq (memWrite m a v) := hm.seqCons ⟪a, v⟫
+/-- `@[simp]`-tagged form of `seq_memWrite` with explicit memory and key/value arguments. -/
 @[simp] theorem seq_memWrite_simp (m a v : V) (hm : Seq m) : Seq (memWrite m a v) := hm.seqCons ⟪a, v⟫
 
 private theorem memRead_write_eq {m : V} (hm : Seq m) (a v : V) : memRead (memWrite m a v) a = v := by
@@ -347,45 +389,60 @@ private theorem memRead_write_ne {m : V} (hm : Seq m) {a a' : V} (v : V) (h : a 
     memRead (memWrite m a v) a' = memRead m a' := by
   rw [memRead_memWrite hm]; simp only [h, ↓reduceIte]
 
+/-- Initial HFS memory storing `arg0` at register `0`, `arg1` at register `1`, and `0` elsewhere. -/
 noncomputable def initMem (arg0 arg1 : V) : V := memWrite (memWrite 0 0 arg0) 1 arg1
 
+/-- `𝚺ᴬ₁` graph formula defining `initMem`. -/
 def initMemDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “m x y. ∃ m0, !memWriteDef m0 0 0 x ∧ !memWriteDef m m0 1 y”
 
+/-- Evaluation correctness of `initMemDef`. -/
 @[simp] theorem initMemDef_eval (m x y : V) : initMemDef.val.Evalb ![m, x, y] ↔ m = initMem x y := by
   simp [initMemDef, initMem]
 
 instance initMem_defined : 𝚺ᴬ₁-Function₂[V] initMem via initMemDef := .mk fun v => by
   rw [Matrix.fun_eq_vec_three v]; exact initMemDef_eval _ _ _
 
+/-- `initMem arg0 arg1` satisfies the HFS sequence invariant `Seq`. -/
 theorem seq_initMem (arg0 arg1 : V) : Seq (initMem arg0 arg1) :=
   seq_memWrite (seq_memWrite sequence_zero 0 arg0) 1 arg1
 
+/-- Reading register `0` of `initMem arg0 arg1` returns `arg0`. -/
 @[simp] theorem memRead_initMem_zero (arg0 arg1 : V) : memRead (initMem arg0 arg1) 0 = arg0 := by
   have h10 : (1 : V) ≠ 0 := by norm_num
   simp [initMem, memRead_memWrite, sequence_zero, h10]
 
+/-- Reading register `1` of `initMem arg0 arg1` returns `arg1`. -/
 @[simp] theorem memRead_initMem_one (arg0 arg1 : V) : memRead (initMem arg0 arg1) 1 = arg1 := by
   simp [initMem, memRead_memWrite, sequence_zero]
 
+/-- Reading any register `k ∉ {0, 1}` of `initMem arg0 arg1` returns `0`. -/
 theorem memRead_initMem_other (arg0 arg1 k : V) (h0 : k ≠ 0) (h1 : k ≠ 1) :
     memRead (initMem arg0 arg1) k = 0 := by
   simp [initMem, memRead_memWrite, sequence_zero, h0.symm, h1.symm]
 
+/-- Arithmetized halting predicate: configuration `cfg` is halted for encoded program `e`
+when `pc ≥ len e` or the opcode of `nth e pc` is `≥ 8`. -/
 def haltedV (e cfg : V) : Prop := len e ≤ π₁ cfg ∨ 8 ≤ π₁ (nth e (π₁ cfg))
 
+/-- `𝚺ᴬ₁` formula defining `haltedV`. -/
 def haltedDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “e cfg. ∃ pc l ins op, !pi₁Def pc cfg ∧ !lenDef l e ∧ !nthDef ins e pc ∧ !pi₁Def op ins ∧ (l ≤ pc ∨ 8 ≤ op)”
 
+/-- Evaluation correctness of `haltedDef`. -/
 @[simp] theorem haltedDef_eval (e cfg : V) : haltedDef.val.Evalb ![e, cfg] ↔ haltedV e cfg := by
   simp [haltedDef, haltedV, numeral_eq_natCast]
 
+/-- `𝚺ᴬ₁` formula defining `¬haltedV`, witnessing that halting is `𝚫ᴬ₁` in `𝗜𝚺₁`. -/
 def notHaltedDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “e cfg. ∃ pc l ins op, !pi₁Def pc cfg ∧ !lenDef l e ∧ !nthDef ins e pc ∧ !pi₁Def op ins ∧ (pc < l ∧ op < 8)”
 
+/-- Evaluation correctness of `notHaltedDef`. -/
 @[simp] theorem notHaltedDef_eval (e cfg : V) : notHaltedDef.val.Evalb ![e, cfg] ↔ ¬haltedV e cfg := by
   simp [notHaltedDef, haltedV, numeral_eq_natCast, not_or, not_le]
 
+/-- Arithmetized semantics of a single decoded instruction `ins = ⟪op, ⟪a, ⟪b, c⟫⟫⟫`
+at `(pc, m)` with oracle `O`; opcodes `≥ 8` leave `⟪pc, m⟫` fixed. -/
 noncomputable def execOpV (O : V → V → V) (pc m ins : V) : V :=
   let op := π₁ ins; let a := π₁ (π₂ ins); let b := π₁ (π₂ (π₂ ins)); let c := π₂ (π₂ (π₂ ins))
   if op = 0 then ⟪pc + 1, memWrite m a b⟫
@@ -449,15 +506,19 @@ private def execOpCtrlDef (ODef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semise
     (op = 7 ∧ ∃ vo m', !ODef vo vb vc ∧ !memWriteDef m' m a vo ∧ !pairDef u (pc + 1) m') ∨
     (8 ≤ op ∧ !pairDef u pc m)”
 
+/-- `𝚺ᴬ₁` graph formula defining `execOpV` relative to an oracle graph formula `ODef`. -/
 def execOpDef (ODef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “u pc m ins. ∃ op r1 a r2 b c va vb vc,
     !pi₁Def op ins ∧ !pi₂Def r1 ins ∧ !pi₁Def a r1 ∧ !pi₂Def r2 r1 ∧ !pi₁Def b r2 ∧ !pi₂Def c r2 ∧
     !memReadDef va m a ∧ !memReadDef vb m b ∧ !memReadDef vc m c ∧
     (!execOpArithDef u pc m op a b c va vb vc ∨ !(execOpCtrlDef ODef) u pc m op a b c va vb vc)”
 
+/-- Arithmetized single-step transition of encoded program `e` on `cfg = ⟪pc, m⟫`:
+fixes `cfg` when `pc ≥ len e` and otherwise runs `execOpV` on `nth e pc`. -/
 noncomputable def stepRAMV (O : V → V → V) (e cfg : V) : V :=
   if len e ≤ π₁ cfg then cfg else execOpV O (π₁ cfg) (π₂ cfg) (nth e (π₁ cfg))
 
+/-- `𝚺ᴬ₁` graph formula defining `stepRAMV` relative to `ODef`. -/
 def stepRAMDef (ODef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “u e cfg. ∃ pc m l, !pi₁Def pc cfg ∧ !pi₂Def m cfg ∧ !lenDef l e ∧
     ((l ≤ pc ∧ u = cfg) ∨ (pc < l ∧ ∃ ins, !nthDef ins e pc ∧ !(execOpDef ODef) u pc m ins))”
@@ -495,6 +556,7 @@ private theorem ge_eight_of_ne (op : V) (h0 : op ≠ 0) (h1 : op ≠ 1) (h2 : op
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [numeral_eq_natCast] at hi <;> contradiction
 end
 
+/-- Evaluation correctness of `execOpDef ODef` for any oracle `O` defined by `ODef`. -/
 theorem execOpDef_eval (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (u pc m ins : V) :
     (execOpDef ODef).val.Evalb ![u, pc, m, ins] ↔ u = execOpV O pc m ins := by
@@ -522,6 +584,7 @@ theorem execOpDef_eval (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
   by_cases h7 : k = 7; · subst h7; norm_num
   simp [h0, h1, h2, h3, h4, h5, h6, h7, ge_eight_of_ne k h0 h1 h2 h3 h4 h5 h6 h7]
 
+/-- Evaluation correctness of `stepRAMDef ODef` for any oracle `O` defined by `ODef`. -/
 theorem stepRAMDef_eval (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (u e cfg : V) :
     (stepRAMDef ODef).val.Evalb ![u, e, cfg] ↔ u = stepRAMV O e cfg := by
@@ -535,10 +598,12 @@ theorem stepRAMDef_eval (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
   · simp [hpc, not_lt_of_ge hpc]
   · simp [hpc, lt_of_not_ge hpc]
 
+/-- Primitive recursion blueprint iterating `stepRAMDef ODef` from an initial configuration. -/
 def ramRunBlueprint (ODef : 𝚺ᴬ₁.Semisentence 3) : PR.Blueprint 2 where
   zero := .mkSigma “z e c. z = c”
   succ := (stepRAMDef ODef).rew (Rew.subst ![#0, #3, #1])
 
+/-- `𝗜𝚺₁` primitive-recursion realization of `ramRunBlueprint ODef` for oracle `O`. -/
 noncomputable def ramRunConstruction (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] : PR.Construction V (ramRunBlueprint ODef) where
   zero v := v 1
@@ -548,31 +613,38 @@ noncomputable def ramRunConstruction (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V �
     have h := stepRAMDef_eval ODef O (v 0) (v 3) (v 1)
     simpa [ramRunBlueprint, Semiformula.Evalb, Semiformula.eval_rew, Matrix.fun_eq_vec_three, Empty.eq_elim] using h
 
+/-- Configuration of encoded program `e` after `t` steps from `cfg` under oracle `O`. -/
 noncomputable def runRAMV (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (e cfg t : V) : V :=
   (ramRunConstruction ODef O).result ![e, cfg] t
 
+/-- `𝚺ᴬ₁` graph formula defining `runRAMV` (argument vector `![u, t, e, cfg]`). -/
 def runRAMDef (ODef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisentence 4 := (ramRunBlueprint ODef).resultDef
 
+/-- Evaluation correctness of `runRAMDef ODef` on explicit arguments. -/
 theorem runRAMDef_eval (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (u t e cfg : V) :
     (runRAMDef ODef).val.Evalb ![u, t, e, cfg] ↔ u = runRAMV ODef O e cfg t := by
   simpa [runRAMDef, runRAMV] using (ramRunConstruction ODef O).result_defined_iff ![u, t, e, cfg]
 
+/-- Vector-argument form of `runRAMDef_eval`. -/
 theorem runRAMDef_eval_vec (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (v : Fin 4 → V) :
     (runRAMDef ODef).val.Eval v Empty.elim ↔ v 0 = runRAMV ODef O (v 2) (v 3) (v 1) := by
   have h := runRAMDef_eval ODef O (v 0) (v 1) (v 2) (v 3); rwa [← Matrix.fun_eq_vec_four v] at h
 
+/-- Running `runRAMV` for `0` steps returns the starting configuration `cfg`. -/
 @[simp] theorem runRAMV_zero (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (e cfg : V) :
     runRAMV ODef O e cfg 0 = cfg := by simp [runRAMV, ramRunConstruction]
 
+/-- Running `runRAMV` for `t + 1` steps applies one `stepRAMV` after `t` steps. -/
 @[simp] theorem runRAMV_succ (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (e cfg t : V) :
     runRAMV ODef O e cfg (t + 1) = stepRAMV O e (runRAMV ODef O e cfg t) := by
   simp [runRAMV, ramRunConstruction]
 
+/-- Any halted configuration is fixed by `stepRAMV`. -/
 theorem stepRAMV_of_halted (O : V → V → V) {e cfg : V} (h : haltedV e cfg) :
     stepRAMV O e cfg = cfg := by
   unfold stepRAMV haltedV at *
@@ -582,6 +654,7 @@ theorem stepRAMV_of_halted (O : V → V → V) {e cfg : V} (h : haltedV e cfg) :
     · simp [hle]
     · simp only [hle, ↓reduceIte, execOpV_ge8 O _ _ _ h8, pair_unpair]
 
+/-- One step of `stepRAMV` preserves the HFS sequence invariant `Seq` on the memory component. -/
 theorem stepRAMV_seq (O : V → V → V) (e cfg : V) (hs : Seq (π₂ cfg)) :
     Seq (π₂ (stepRAMV O e cfg)) := by
   unfold stepRAMV execOpV; by_cases hle : len e ≤ π₁ cfg; · simpa [hle] using hs
@@ -618,23 +691,27 @@ private theorem run_laws_of_def (R : 𝚺ᴬ₁.Semisentence 4) (f : V → V →
       (fun k ih => by rw [hs]; exact hseqStep e _ ih) t
 end
 
+/-- Semigroup law for `runRAMV`: executing `m + n` steps equals executing `n` steps after `m`. -/
 theorem runRAMV_add (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (e cfg m n : V) :
     runRAMV ODef O e cfg (m + n) = runRAMV ODef O e (runRAMV ODef O e cfg m) n :=
   (run_laws_of_def (runRAMDef ODef) (runRAMV ODef O) (stepRAMV O) (runRAMDef_eval_vec ODef O)
     (runRAMV_zero ODef O) (runRAMV_succ ODef O) (stepRAMV_seq O)).1 e cfg m n
 
+/-- Peels the first step off `runRAMV ... (t + 1)` at the front of the trace. -/
 theorem runRAMV_succ_front (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (e cfg t : V) :
     runRAMV ODef O e cfg (t + 1) = runRAMV ODef O e (stepRAMV O e cfg) t := by
   rw [show t + 1 = 1 + t by ac_rfl, runRAMV_add, show (1 : V) = 0 + 1 by simp, runRAMV_succ, runRAMV_zero]
 
+/-- Once `cfg` is halted for `e`, `runRAMV` keeps `cfg` unchanged for any `d` additional steps. -/
 theorem runRAMV_fixed (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] {e cfg : V} (h : haltedV e cfg) (d : V) :
     runRAMV ODef O e cfg d = cfg :=
   (run_laws_of_def (runRAMDef ODef) (runRAMV ODef O) (stepRAMV O) (runRAMDef_eval_vec ODef O)
     (runRAMV_zero ODef O) (runRAMV_succ ODef O) (stepRAMV_seq O)).2.1 e cfg d (stepRAMV_of_halted O h)
 
+/-- Running `runRAMV` for `t` steps preserves the HFS sequence invariant `Seq` on memory. -/
 theorem runRAMV_seq (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (e cfg t : V) (hs : Seq (π₂ cfg)) :
     Seq (π₂ (runRAMV ODef O e cfg t)) :=
@@ -663,8 +740,10 @@ private theorem evalRAM2DefOf_eval (R : 𝚺ᴬ₁.Semisentence 4) (f : V → V 
   evalb_simp [evalRAM2DefOf, hR, haltedDef_eval, notHaltedDef_eval]
 end
 
+/-- `𝚺ᴬ₁` graph formula defining `evalRAM2V` relative to `ODef`. -/
 def evalRAM2Def (ODef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisentence 5 := evalRAM2DefOf (runRAMDef ODef)
 
+/-- Evaluation correctness of `evalRAM2Def ODef` on explicit arguments. -/
 theorem evalRAM2Def_eval (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (z e x y t : V) :
     (evalRAM2Def ODef).val.Evalb ![z, e, x, y, t] ↔ z = evalRAM2V ODef O e x y t := by
@@ -672,12 +751,14 @@ theorem evalRAM2Def_eval (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
   rw [evalRAM2Def, evalRAM2DefOf_eval (runRAMDef ODef) (runRAMV ODef O) (runRAMDef_eval_vec ODef O)]
   unfold evalRAM2V; by_cases hh : haltedV e (runRAMV ODef O e ⟪0, initMem x y⟫ t) <;> simp [hh]
 
+/-- Vector-argument form of `evalRAM2Def_eval`. -/
 theorem evalRAM2Def_eval_vec (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (v : Fin 5 → V) :
     (evalRAM2Def ODef).val.Eval v Empty.elim ↔ v 0 = evalRAM2V ODef O (v 1) (v 2) (v 3) (v 4) := by
   have h := evalRAM2Def_eval ODef O (v 0) (v 1) (v 2) (v 3) (v 4)
   rwa [vec5_eq v] at h
 
+/-- Step-budget monotonicity: a halting output `z + 1` at `t₁` persists at every larger step count `t₂ ≥ t₁`. -/
 theorem evalRAM2V_mono (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] {e x y t₁ t₂ z : V}
     (hle : t₁ ≤ t₂) (h : evalRAM2V ODef O e x y t₁ = z + 1) :
@@ -689,7 +770,7 @@ theorem evalRAM2V_mono (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
   · rw [runRAMV_add, runRAMV_fixed ODef O hh d]; simpa [hh] using h
   · simp [hh] at h
 
-/-- Program-code length and indexed lookup cast cleanly from `Nat` into any `𝗜𝚺₁` model `V`. -/
+/-- Length of a cast encoded program `p` in any `𝗜𝚺₁` model `V` equals `p.length`. -/
 theorem len_encodeProg_natCast (p : Prog) : len ((Encodable.encode p : Nat) : V) = (p.length : V) := by
   have habs := DefinedFunction.shigmaOne_absolute_func V
     (len_defined (V := Nat)) (len_defined (V := V)) ![Encodable.encode p]
@@ -697,6 +778,7 @@ theorem len_encodeProg_natCast (p : Prog) : len ((Encodable.encode p : Nat) : V)
     simpa [Function.comp_def] using habs
   rw [len_encode_list p] at h1; exact h1.symm
 
+/-- Indexed lookup `nth` on a cast encoded program `p` equals the cast encoding of `p[i]` for `i < p.length`. -/
 theorem nth_encodeProg_natCast (p : Prog) (i : Nat) (hi : i < p.length) :
     nth ((Encodable.encode p : Nat) : V) (i : V) = ((Encodable.encode p[i] : Nat) : V) := by
   have habs := DefinedFunction.shigmaOne_absolute_func V
@@ -705,14 +787,17 @@ theorem nth_encodeProg_natCast (p : Prog) (i : Nat) (hi : i < p.length) :
     simpa [Function.comp_def] using habs
   rw [nth_encode_list p i hi] at h1; exact h1.symm
 
+/-- Casts an encoded `Instr` quadruple `(op, (a, (b, c)))` into nested Cantor pairs in `V`. -/
 theorem encodeInstr_natCast (ins : Instr) :
     ((Encodable.encode ins : Nat) : V) =
       ⟪(ins.1 : V), ⟪(ins.2.1 : V), ⟪(ins.2.2.1 : V), (ins.2.2.2 : V)⟫⟫⟫ := by
   rcases ins with ⟨op, a, b, c⟩
   simp [Encodable.encode_prod_val, pair_natCast]
 
+/-- Bridges order comparisons on cast numerals in `V` back to `Nat.le`. -/
 theorem le_natCast_iff_nat (a b : Nat) : ((a : V) ≤ (b : V)) ↔ Nat.le a b := Nat.cast_le
 
+/-- Truncated subtraction on cast numerals in `V` agrees with `Nat` subtraction. -/
 theorem sub_natCast_eq_nat (a b : Nat) : ((a : V) - (b : V)) = ((a - b : Nat) : V) := by
   by_cases h : b ≤ a
   · have hadd : (a : V) = (b : V) + ((a : V) - (b : V)) := (subDef_spec (a : V) (b : V)).1 (Nat.cast_le.mpr h)
@@ -738,6 +823,8 @@ private lemma le_foundation_iff_nat (a b : Nat) :
     @LE.le Nat FFL.FirstOrder.Arithmetic.instLE_foundation a b ↔ Nat.le a b := by
   simpa [Nat.cast_id] using le_natCast_iff_nat (V := Nat) a b
 
+/-- Standard-model correspondence: in `V = Nat`, arithmetized `evalRAM2V` on `Encodable.encode p`
+equals `Encodable.encode (evalRAM2Nat O p x y fuel)`. -/
 theorem evalRAM2V_nat_correspondence (ODef : 𝚺ᴬ₁.Semisentence 3) (O : Nat → Nat → Nat)
     [hO : 𝚺ᴬ₁-Function₂ O via ODef] (p : Prog) (x y fuel : Nat) :
     evalRAM2V (V := Nat) ODef O (Encodable.encode p) x y fuel =
@@ -823,84 +910,136 @@ theorem evalRAM2V_nat_correspondence (ODef : 𝚺ᴬ₁.Semisentence 3) (O : Nat
     rcases cfg' with ⟨pc', mL'⟩; rw [hopt] at hs'
     simp [hs'.1, hopt, Encodable.encode_none]
 
-/-! ## Section 2: Compositional `OracleRAM` Blocks & Universal `TFNP` Solver `uTFNPProg` -/
+/-! ## Section 2: Compositional `OracleRAM` Blocks & Universal `TFNP` Solver `uTFNPProg`
+
+Builds a structured macro-assembler (`seqB`, `ifZero`, `ifNZ`, `whileNZ`) with
+relocatable jumps (`shiftProg`, `InstalledAt`), Hoare-style non-halting execution
+triples (`RunsB`), a self-cleaning universal step simulator (`simSubProg`), and
+the parameterless Levin dovetailing solver (`uTFNPProg`). -/
 
 section Blocks
 
+/-- Host register `0`: problem input `x` (and final output register on halt). -/
 abbrev rX : Nat := 0
+/-- Host register `1`: candidate witness `y` passed to the verifier and returned on success. -/
 abbrev rY : Nat := 1
+/-- Host register `2`: current dovetailing stage / step budget `S`. -/
 abbrev rS : Nat := 2
+/-- Host register `3`: current candidate solver code `e` in the inner dovetailing loop. -/
 abbrev rE : Nat := 3
+/-- Host register `4`: remaining candidate count in the current dovetailing shell. -/
 abbrev rRemE : Nat := 4
+/-- Host register `5`: outer-loop scratch register 0 (used to compare verifier output to `1`). -/
 abbrev rTmp0 : Nat := 5
+/-- Host register `6`: outer-loop scratch register 1. -/
 abbrev rTmp1 : Nat := 6
+/-- Host register `7`: outer-loop continuation flag (`1` while searching, cleared to `0` once a verified witness is found). -/
 abbrev rFound : Nat := 7
+/-- Host register `8`: argument register holding the simulated program code `e` for `simSubProg`. -/
 abbrev rArgE : Nat := 8
+/-- Host register `9`: argument register holding simulated input `mem[0]` (`a0`) for `simSubProg`. -/
 abbrev rArg0 : Nat := 9
+/-- Host register `10`: argument register holding simulated input `mem[1]` (`a1`) for `simSubProg`. -/
 abbrev rArg1 : Nat := 10
+/-- Host register `11`: argument register holding the step budget `s` for `simSubProg`. -/
 abbrev rArgS : Nat := 11
+/-- Host register `12`: return flag from `simSubProg` (`1` if simulated program halted, `0` otherwise). -/
 abbrev rResH : Nat := 12
+/-- Host register `13`: return value from `simSubProg` (simulated `mem[0]` when `rResH = 1`). -/
 abbrev rResO : Nat := 13
+/-- Host register `14`: constant register maintained at `1` during block execution. -/
 abbrev rOne : Nat := 14
+/-- Host register `15`: constant register maintained at `0` (used by `mkMov` and unconditional `mkJmp`). -/
 abbrev rZero : Nat := 15
 
+/-- Simulator register `16`: base host address (`36 + 2 * s`) mapping simulated address `a` to `sBase + a`. -/
 abbrev sBase : Nat := 16
+/-- Simulator register `17`: count `d` of logged dirty writes stored at host addresses `32 .. 32 + d - 1`. -/
 abbrev sDirtyCnt : Nat := 17
+/-- Simulator register `18`: simulated program counter. -/
 abbrev sPC : Nat := 18
+/-- Simulator register `19`: remaining simulation steps in the current `simSubProg` call. -/
 abbrev sRem : Nat := 19
+/-- Simulator register `20`: current tail of the cons-encoded program list during `fetchSub`. -/
 abbrev sCur : Nat := 20
+/-- Simulator register `21`: countdown index during `fetchSub` list traversal. -/
 abbrev sIdx : Nat := 21
+/-- Simulator register `22`: fetched encoded instruction word at `sPC`. -/
 abbrev sIns : Nat := 22
+/-- Simulator register `23`: decoded opcode `π₁ ins` of the current simulated instruction. -/
 abbrev sOp : Nat := 23
+/-- Simulator register `24`: decoded first operand `a` of the current simulated instruction. -/
 abbrev sA : Nat := 24
+/-- Simulator register `25`: decoded second operand `b` of the current simulated instruction. -/
 abbrev sB : Nat := 25
+/-- Simulator register `26`: decoded third operand `c` of the current simulated instruction. -/
 abbrev sC : Nat := 26
+/-- Simulator register `27`: pre-read simulated register value `simMem[sA]`. -/
 abbrev sVA : Nat := 27
+/-- Simulator register `28`: pre-read simulated register value `simMem[sB]`. -/
 abbrev sVB : Nat := 28
+/-- Simulator register `29`: pre-read simulated register value `simMem[sC]`. -/
 abbrev sVC : Nat := 29
+/-- Simulator register `30`: simulator scratch register for computed host addresses. -/
 abbrev sAddr : Nat := 30
+/-- Simulator register `31`: simulator general-purpose scratch register. -/
 abbrev sTmp : Nat := 31
 
+/-- Register-to-register move `mem[d] := mem[s]`, implemented via `mkAdd` using `rZero = 0`. -/
 def mkMov (d s : Nat) : Instr := mkAdd d s rZero
+/-- Unconditional jump to `tgt`, implemented via `mkJz` on `rZero = 0`. -/
 def mkJmp (tgt : Nat) : Instr := mkJz rZero tgt
 
+/-- Relocates jump targets (`op = 5`) by adding `off`; leaves all other instructions unchanged. -/
 def shiftInstr (off : Nat) : Instr → Instr
   | (5, (a, (b, c))) => (5, (a, (b + off, c)))
   | ins => ins
 
+/-- Relocates every instruction in block `B` to run starting at base offset `off`. -/
 def shiftProg (off : Nat) (B : Prog) : Prog := B.map (shiftInstr off)
 
+/-- Sequential composition of blocks `A` then `B`, relocating `B`'s jump targets past `A`. -/
 def seqB (A B : Prog) : Prog := A ++ shiftProg A.length B
 
+/-- Conditional block: runs `T` if `mem[cond] = 0`, otherwise runs `F` and jumps past `T`. -/
 def ifZero (cond : Nat) (T F : Prog) : Prog :=
   [mkJz cond (F.length + 2)] ++ shiftProg 1 F ++ [mkJmp (F.length + 2 + T.length)] ++
     shiftProg (F.length + 2) T
 
+/-- One-armed conditional block: runs `Body` iff `mem[cond] ≠ 0`. -/
 def ifNZ (cond : Nat) (Body : Prog) : Prog := ifZero cond [] Body
 
+/-- While loop: repeatedly runs `Body` while `mem[cond] ≠ 0`, exiting when `mem[cond] = 0`. -/
 def whileNZ (cond : Nat) (Body : Prog) : Prog :=
   [mkJz cond (Body.length + 2)] ++ shiftProg 1 Body ++ [mkJmp 0]
 
+/-- Relocating by offset `0` is the identity on instructions. -/
 @[simp] theorem shiftInstr_zero (ins : Instr) : shiftInstr 0 ins = ins := by
   rcases ins with ⟨op, a, b, c⟩
   rcases op with _ | _ | _ | _ | _ | _ | _ <;> rfl
 
+/-- Nested instruction relocations add their offsets. -/
 theorem shiftInstr_add (m n : Nat) (ins : Instr) :
     shiftInstr m (shiftInstr n ins) = shiftInstr (m + n) ins := by
   rcases ins with ⟨op, a, b, c⟩
   rcases op with _ | _ | _ | _ | _ | _ | _ <;> simp [shiftInstr]
   omega
 
+/-- Relocation preserves block length. -/
 @[simp] theorem shiftProg_length (off : Nat) (B : Prog) : (shiftProg off B).length = B.length := by
   simp [shiftProg]
+/-- Sequential composition length is the sum of component lengths. -/
 @[simp] theorem seqB_length (A B : Prog) : (seqB A B).length = A.length + B.length := by
   simp [seqB]
+/-- Length of an `ifZero` block is `F.length + T.length + 2` (two branch instructions). -/
 @[simp] theorem ifZero_length (cond : Nat) (T F : Prog) :
     (ifZero cond T F).length = F.length + T.length + 2 := by
   simp [ifZero]; omega
+/-- Length of an `ifNZ` block is `Body.length + 2`. -/
 @[simp] theorem ifNZ_length (cond : Nat) (Body : Prog) :
     (ifNZ cond Body).length = Body.length + 2 := by
   simp [ifNZ]
+/-- Length of a `whileNZ` loop is `Body.length + 2` (entry `jz` and back-edge `jmp`). -/
 @[simp] theorem whileNZ_length (cond : Nat) (Body : Prog) :
     (whileNZ cond Body).length = Body.length + 2 := by
   simp [whileNZ]
@@ -931,6 +1070,8 @@ theorem pa_ind_param {k : Nat} (φ : ArithmeticSemisentence (k + 1)) (params : F
 private def leastPredPA (PDef : ArithmeticSemisentence 2) : ArithmeticSemisentence 2 :=
   “b p. (∃ n ≤ b, !PDef n p ∧ ∀ m < n, ¬!PDef m p) ∨ (∀ m ≤ b, ¬!PDef m p)”
 
+/-- Least-number principle in `Peano` for any definable predicate `PDef : ArithmeticSemisentence 2`:
+given a witness `n ≤ bound`, produces the smallest `n ≤ bound` satisfying `P`. -/
 theorem exists_least_pa (PDef : ArithmeticSemisentence 2) (param : V) (P : V → Prop)
     (hP : ∀ n : V, P n ↔ PDef.Evalb ![n, param])
     {bound : V} (hex : ∃ n ≤ bound, P n) :
@@ -976,6 +1117,7 @@ theorem cons_decomp_ne_zero {e : V} (he : e ≠ 0) :
 private def lenLePred : ArithmeticSemisentence 1 :=
   “n. ∀ x ≤ n, ∃ l, !lenDef l x ∧ l ≤ x”
 
+/-- The length of a cons-coded list `e` is bounded above by its numerical code `e`. -/
 theorem len_le_self (e : V) : len e ≤ e := by
   have hall : ∀ n : V, ∀ x ≤ n, len x ≤ x := fun n =>
     pa_ind_param lenLePred ![] (fun k => ∀ x ≤ k, len x ≤ x)
@@ -1000,35 +1142,42 @@ theorem len_le_self (e : V) : len e ≤ e := by
           exact add_le_r (hlt.trans htail_le)) n
   exact hall e e (le_refl e)
 
-/-- Memory predicates for `Peano` induction. -/
+/-- Memory invariant asserting every address `a ≥ L` reads as `0` in `m`. -/
 def CleanAbove (L m : V) : Prop := ∀ a : V, L ≤ a → memRead m a = 0
 
+/-- First-order `Peano` formula defining `CleanAbove`. -/
 def cleanAboveDef : ArithmeticSemisentence 2 :=
   “L m. ∀ a, L ≤ a → !memReadDef 0 m a”
 
+/-- Evaluation correctness of `cleanAboveDef`. -/
 @[simp] theorem cleanAboveDef_eval (L m : V) : cleanAboveDef.Evalb ![L, m] ↔ CleanAbove L m := by
   fast_pa V; evalb_simp [cleanAboveDef, CleanAbove, eq_comm]
 
+/-- Frame predicate asserting memories `m₁` and `m₂` agree at every address outside `[lo, hi)`. -/
 def MemEqOff (lo hi m₁ m₂ : V) : Prop := ∀ a : V, a < lo ∨ hi ≤ a → memRead m₁ a = memRead m₂ a
 
+/-- First-order `Peano` formula defining `MemEqOff`. -/
 def memEqOffDef : ArithmeticSemisentence 4 :=
   “lo hi m1 m2. ∀ a, (a < lo ∨ hi ≤ a) → ∃ v, !memReadDef v m1 a ∧ !memReadDef v m2 a”
 
+/-- Evaluation correctness of `memEqOffDef`. -/
 @[simp] theorem memEqOffDef_eval (lo hi m₁ m₂ : V) :
     memEqOffDef.Evalb ![lo, hi, m₁, m₂] ↔ MemEqOff lo hi m₁ m₂ := by
   fast_pa V; evalb_simp [memEqOffDef, MemEqOff]
 
-/-- Installed block code predicate and non-halting execution relation `RunsB`. -/
+/-- Predicate asserting that block `B`, relocated by `base`, appears verbatim at indices `base .. base + B.length - 1` of encoded program `e`. -/
 def InstalledAt (e : V) (base : Nat) (B : Prog) : Prop :=
   ((base + B.length : Nat) : V) ≤ len e ∧
   ∀ i : Nat, (hi : i < B.length) →
     nth e ((base + i : Nat) : V) = ((Encodable.encode (shiftInstr base B[i]) : Nat) : V)
 
+/-- Every program `P` is installed at offset `0` in its own encoding. -/
 theorem installedAt_self (P : Prog) : InstalledAt ((Encodable.encode P : Nat) : V) 0 P := by
   refine ⟨by rw [len_encodeProg_natCast]; simp, fun i hi => ?_⟩
   simp only [Nat.zero_add, shiftInstr_zero]
   exact nth_encodeProg_natCast P i hi
 
+/-- Extracts installation of the first sub-block `A` from `InstalledAt e base (seqB A B)`. -/
 theorem installedAt_seqB_left {e : V} {base : Nat} {A B : Prog}
     (h : InstalledAt e base (seqB A B)) : InstalledAt e base A := by
   refine ⟨le_trans (Nat.cast_le.mpr (by simp [seqB])) h.1, fun i hi => ?_⟩
@@ -1038,6 +1187,7 @@ theorem installedAt_seqB_left {e : V} {base : Nat} {A B : Prog}
   have hget : P[i] = A[i] := by simp [P, seqB, List.getElem_append_left hi]
   rwa [hget] at h1
 
+/-- Extracts installation of the second sub-block `B` at `base + A.length` from `InstalledAt e base (seqB A B)`. -/
 theorem installedAt_seqB_right {e : V} {base : Nat} {A B : Prog}
     (h : InstalledAt e base (seqB A B)) : InstalledAt e (base + A.length) B := by
   refine ⟨by simpa [seqB, Nat.add_assoc] using h.1, fun i hi => ?_⟩
@@ -1049,12 +1199,14 @@ theorem installedAt_seqB_right {e : V} {base : Nat} {A B : Prog}
   rw [hget, shiftInstr_add] at h1
   simpa [Nat.add_assoc] using h1
 
+/-- Bounds and instruction-lookup consequence of `InstalledAt e base B` at index `i < B.length`. -/
 theorem installedAt_at {e : V} {base : Nat} {B : Prog} (h : InstalledAt e base B)
     (i : Nat) (hi : i < B.length) :
     ((base + i : Nat) : V) < len e ∧
     nth e ((base + i : Nat) : V) = ((Encodable.encode (shiftInstr base B[i]) : Nat) : V) :=
   ⟨lt_of_lt_of_le (Nat.cast_lt.mpr (by omega)) h.1, h.2 i hi⟩
 
+/-- Extracts installation of the nonzero branch `F` at `base + 1` inside `ifZero cond T F`. -/
 theorem installedAt_ifZero_F {e : V} {base cond : Nat} {T F : Prog}
     (h : InstalledAt e base (ifZero cond T F)) : InstalledAt e (base + 1) F := by
   refine ⟨le_trans (Nat.cast_le.mpr (by simp [ifZero]; omega)) h.1, fun i hi => ?_⟩
@@ -1068,6 +1220,7 @@ theorem installedAt_ifZero_F {e : V} {base cond : Nat} {T F : Prog}
   have heq : base + (i + 1) = base + 1 + i := by omega
   rwa [heq] at h1
 
+/-- Extracts installation of the zero branch `T` at `base + F.length + 2` inside `ifZero cond T F`. -/
 theorem installedAt_ifZero_T {e : V} {base cond : Nat} {T F : Prog}
     (h : InstalledAt e base (ifZero cond T F)) : InstalledAt e (base + F.length + 2) T := by
   refine ⟨by simpa [ifZero, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using h.1, fun i hi => ?_⟩
@@ -1082,6 +1235,7 @@ theorem installedAt_ifZero_T {e : V} {base cond : Nat} {T F : Prog}
     simp [show F.length + 1 + i - F.length = i + 1 by omega]
   rw [hget, shiftInstr_add] at h1; simpa [Nat.add_assoc] using h1
 
+/-- Extracts installation of the loop body `Body` at `base + 1` inside `whileNZ cond Body`. -/
 theorem installedAt_whileNZ_body {e : V} {base cond : Nat} {Body : Prog}
     (h : InstalledAt e base (whileNZ cond Body)) : InstalledAt e (base + 1) Body := by
   refine ⟨le_trans (Nat.cast_le.mpr (by simp [whileNZ]; omega)) h.1, fun i hi => ?_⟩
@@ -1119,10 +1273,12 @@ private theorem runsBDefOf_eval_vec (R : 𝚺ᴬ₁.Semisentence 4) (f : V → V
   have h := runsBDefOf_eval R f hR (v 0) (v 1) (v 2) (v 3) (v 4) (v 5)
   rwa [vec6_eq v] at h
 
+/-- Zero-step reflexivity of `RunsB`. -/
 theorem RunsB.refl (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V) [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     (e pc m : V) : RunsB ODef O e pc pc m m 0 :=
   ⟨runRAMV_zero ODef O e ⟪pc, m⟫, fun u hu => absurd hu (not_lt_of_ge (Arithmetic.zero_le u))⟩
 
+/-- Sequential transitivity of `RunsB`, adding step counts and preserving non-halting intermediate states. -/
 theorem RunsB.trans {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {e pc₁ pc₂ pc₃ m₁ m₂ m₃ t₁ t₂ : V}
     (h1 : RunsB ODef O e pc₁ pc₂ m₁ m₂ t₁) (h2 : RunsB ODef O e pc₂ pc₃ m₂ m₃ t₂) :
@@ -1134,6 +1290,7 @@ theorem RunsB.trans {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO :
     rw [runRAMV_add, h1.1]
     exact h2.2 d ((add_lt_add_iff_left t₁).mp hu)
 
+/-- Lifts a single non-halting `stepRAMV` transition into a `1`-step `RunsB` derivation. -/
 theorem RunsB.step {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {e pc₁ pc₂ m₁ m₂ : V}
     (hlt : pc₁ < len e) (hop : π₁ (nth e pc₁) < 8)
@@ -1162,6 +1319,7 @@ theorem RunsB.instr {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO :
   refine RunsB.step hlt hpi ?_
   unfold stepRAMV; simp only [pi₁_pair, pi₂_pair, not_le.mpr hlt, ↓reduceIte, hnth]; simp
 
+/-- Executes `ifZero cond T F` when `mem[cond] = 0`, branching to `T` in `1 + t` steps. -/
 theorem RunsB.ifZero_true {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {e m m' t : V} {base cond : Nat} {T F : Prog}
     (hInst : InstalledAt e base (ifZero cond T F)) (hc : memRead m (cond : V) = 0)
@@ -1175,6 +1333,7 @@ theorem RunsB.ifZero_true {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V}
       Nat.add_zero, Nat.cast_ofNat, execOpV_5, hc, ↓reduceIte, pi₁_pair, pi₂_pair, heq] using h0
   exact h0'.trans hT
 
+/-- Executes `ifZero cond T F` when `mem[cond] ≠ 0`, running `F` and jumping past `T` in `1 + t + 1` steps. -/
 theorem RunsB.ifZero_false {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {e m m' t : V} {base cond : Nat} {T F : Prog}
     (hInst : InstalledAt e base (ifZero cond T F)) (hc : memRead m (cond : V) ≠ 0)
@@ -1201,6 +1360,7 @@ theorem RunsB.ifZero_false {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V
       ↓reduceIte, pi₁_pair, pi₂_pair, heq1, heq2] using hj
   exact (h0'.trans hF).trans hj'
 
+/-- Exits `whileNZ cond Body` in `1` step when `mem[cond] = 0`. -/
 theorem RunsB.whileNZ_stop {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {e m : V} {base cond : Nat} {Body : Prog}
     (hInst : InstalledAt e base (whileNZ cond Body)) (hc : memRead m (cond : V) = 0) :
@@ -1212,6 +1372,7 @@ theorem RunsB.whileNZ_stop {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V
   simpa only [whileNZ, List.cons_append, List.getElem_cons_zero, mkJz, shiftInstr, encodeInstr_natCast,
     Nat.add_zero, Nat.cast_ofNat, execOpV_5, hc, ↓reduceIte, pi₁_pair, pi₂_pair, heq] using h0
 
+/-- Runs one iteration of `whileNZ cond Body` (returning `pc` to `base`) in `1 + t + 1` steps when `mem[cond] ≠ 0`. -/
 theorem RunsB.whileNZ_iter {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {e m m' t : V} {base cond : Nat} {Body : Prog}
     (hInst : InstalledAt e base (whileNZ cond Body)) (hc : memRead m (cond : V) ≠ 0)
@@ -1274,6 +1435,8 @@ private theorem whileLoop_ind_of_def (R : 𝚺ᴬ₁.Semisentence 4) (I : Arithm
   · exact hok
 end
 
+/-- Generic `Peano` induction rule for `N` iterations of `whileNZ cond Body` with a definable loop invariant `Inv`.
+Bounds total steps between `N` and `N * (D + 2)` when each body iteration takes at most `D` steps. -/
 theorem whileNZ_iterate {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {e : V} {base cond : Nat} {Body : Prog} (hInst : InstalledAt e base (whileNZ cond Body))
     (InvDef : ArithmeticSemisentence 3) (param : V) (Inv : V → V → Prop)
@@ -1302,10 +1465,12 @@ theorem whileNZ_iterate {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [
 
 /-! ### Straight-Line Block Execution (`RunsB.straight`) & Universal Step Simulator `simSubProg` -/
 
+/-- Decides whether every instruction in a block is non-branching and non-halting (`op < 8 ∧ op ≠ 5`). -/
 def isStraight : Prog → Bool
   | [] => true
   | (op, _) :: rest => decide (op < 8 ∧ op ≠ 5) && isStraight rest
 
+/-- Direct memory update induced by a single non-branching instruction in `V`. -/
 noncomputable def execInstrLine (O : V → V → V) (ins : Instr) (m : V) : V :=
   let (op, (a, (b, c))) := ins
   if op = 0 then memWrite m (a : V) (b : V)
@@ -1317,19 +1482,24 @@ noncomputable def execInstrLine (O : V → V → V) (ins : Instr) (m : V) : V :=
   else if op = 7 then memWrite m (a : V) (O (memRead m (b : V)) (memRead m (c : V)))
   else m
 
+/-- Left-to-right memory fold of `execInstrLine` over a straight-line instruction list. -/
 noncomputable def execLine (O : V → V → V) : Prog → V → V
   | [], m => m
   | ins :: rest, m => execLine O rest (execInstrLine O ins m)
 
+/-- Executing an empty straight-line block leaves memory unchanged. -/
 @[simp] theorem execLine_nil (O : V → V → V) (m : V) : execLine O [] m = m := rfl
+/-- Executing `ins :: rest` applies `execInstrLine O ins` before `execLine O rest`. -/
 @[simp] theorem execLine_cons (O : V → V → V) (ins : Instr) (rest : Prog) (m : V) :
     execLine O (ins :: rest) m = execLine O rest (execInstrLine O ins m) := rfl
+/-- Straight-line execution distributes over list append. -/
 theorem execLine_append (O : V → V → V) (A B : Prog) (m : V) :
     execLine O (A ++ B) m = execLine O B (execLine O A m) := by
   induction A generalizing m with
   | nil => rfl
   | cons a rest ih => simp [ih]
 
+/-- One straight-line instruction preserves the HFS sequence invariant `Seq`. -/
 theorem seq_execInstrLine (O : V → V → V) (ins : Instr) {m : V} (hm : Seq m) :
     Seq (execInstrLine O ins m) := by
   rcases ins with ⟨op, a, b, c⟩; unfold execInstrLine; dsimp only; classical
@@ -1338,6 +1508,7 @@ theorem seq_execInstrLine (O : V → V → V) (ins : Instr) {m : V} (hm : Seq m)
       (seq_ite (seq_memWrite hm _ _) (seq_ite (seq_memWrite (seq_memWrite hm _ _) _ _)
         (seq_ite (seq_memWrite hm _ _) hm))))))
 
+/-- Straight-line block execution preserves the HFS sequence invariant `Seq`. -/
 theorem seq_execLine (O : V → V → V) (L : Prog) {m : V} (hm : Seq m) : Seq (execLine O L m) := by
   induction L generalizing m with
   | nil => exact hm
@@ -1369,6 +1540,7 @@ private theorem execInstrLine_oracle (O : V → V → V) (d a b : Nat) (m : V) :
     execInstrLine O (mkOracle d a b) m = memWrite m (d : V) (O (memRead m (a : V)) (memRead m (b : V))) := by
   dsimp only [execInstrLine, mkOracle]; simp only [Nat.reduceEqDiff, ↓reduceIte]
 
+/-- Executes an installed straight-line block `L` in exactly `L.length` steps, yielding `execLine O L m`. -/
 theorem RunsB.straight {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {e : V} {base : Nat} (L : Prog) (hInst : InstalledAt e base L) (hs : isStraight L = true) (m : V) :
     RunsB ODef O e (base : V) ((base + L.length : Nat) : V) m (execLine O L m) (L.length : V) := by
@@ -1425,6 +1597,7 @@ theorem RunsB.straight {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [h
       push_cast; ac_rfl
     simpa [execLine_cons, heqPC, heqT] using htr
 
+/-- Composes `RunsB` derivations for the two sub-blocks of `seqB A B`. -/
 theorem RunsB.comp {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {e m₁ m₂ m₃ t₁ t₂ : V} {base : Nat} {A B : Prog}
     (h1 : RunsB ODef O e (base : V) ((base + A.length : Nat) : V) m₁ m₂ t₁)
@@ -1434,6 +1607,7 @@ theorem RunsB.comp {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 
     congr 1; simp [seqB, Nat.add_assoc]
   exact h1.trans (heq ▸ h2)
 
+/-- Skips `ifNZ cond Body` in `1` step when `mem[cond] = 0`. -/
 theorem RunsB.ifNZ_false {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {e m : V} {base cond : Nat} {Body : Prog}
     (hInst : InstalledAt e base (ifNZ cond Body)) (hc : memRead m (cond : V) = 0) :
@@ -1445,6 +1619,7 @@ theorem RunsB.ifNZ_false {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} 
     simpa [heq] using RunsB.refl ODef O e ((base + Body.length + 2 : Nat) : V) m
   simpa [ifNZ] using RunsB.ifZero_true hInst hc hT
 
+/-- Executes `ifNZ cond Body` in `1 + t + 1` steps when `mem[cond] ≠ 0`. -/
 theorem RunsB.ifNZ_true {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     {e m m' t : V} {base cond : Nat} {Body : Prog}
     (hInst : InstalledAt e base (ifNZ cond Body)) (hc : memRead m (cond : V) ≠ 0)
@@ -1453,12 +1628,14 @@ theorem RunsB.ifNZ_true {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [
     RunsB ODef O e (base : V) ((base + (ifNZ cond Body).length : Nat) : V) m m' (1 + t + 1) :=
   RunsB.ifZero_false hInst hc hz hB
 
-/-! #### Sub-block 1: `fetchSub` (`nth e sPC` list walker in `≤ 7 * e + 7` steps) -/
+/-! #### Sub-block 1: `fetchSub` (`nth e sPC` list walker in `≤ 7 * e + 8` steps) -/
 
+/-- Loop body for `fetchSub`: peels one cons cell off `sCur` and decrements `sIdx`, or clears `sIdx` if `sCur = 0`. -/
 def fetchBody : Prog :=
   ifZero sCur [mkConst sIdx 0]
     [mkSub sCur sCur rOne, mkUnpair sIns sCur sCur, mkSub sIdx sIdx rOne]
 
+/-- Advances `sCur` to the `sPC`-th tail of cons-encoded program `rArgE` (leaving `sCur = 0` iff `sPC ≥ len e`). -/
 def fetchSub : Prog :=
   seqB [mkMov sCur rArgE, mkMov sIdx sPC] (whileNZ sIdx fetchBody)
 
@@ -1657,8 +1834,11 @@ end
 
 /-! #### Sub-block 2: `simWriteProg`, `simDispatchProg`, `simStepProg`, `cleanupBody`, `simSubProg` -/
 
+/-- Simulation-memory correspondence: host memory `mh` shifted by `b` matches simulated memory `ms` at every address `a`. -/
 def SimMemEq (b mh ms : V) : Prop := ∀ a : V, memRead mh (b + a) = memRead ms a
 
+/-- Dirty-log invariant for `simSubProg`: addresses in `[32 + d, b)` are zero, and every nonzero host cell at `a ≥ b`
+has its offset `a - b` recorded at `32 + i` for some `i < d`. -/
 def DirtyLogged (d b mh : V) : Prop :=
   (∀ a : V, 32 + d ≤ a → a < b → memRead mh a = 0) ∧
   (∀ a : V, b ≤ a → memRead mh a ≠ 0 → ∃ i < d, b + memRead mh (32 + i) = a)
@@ -1695,6 +1875,7 @@ private theorem simMem_dirty_of_pres32 {b d m m' mSim : V} (hb32 : 32 ≤ b)
    dirtyLogged_of_pres32 hb32 hpres hDirty⟩
 end
 
+/-- An empty dirty log (`d = 0`) implies every host memory address `≥ 32` is zero (`CleanAbove 32`). -/
 theorem cleanAbove_of_dirtyLogged_zero {b mh : V} (h : DirtyLogged 0 b mh) :
     CleanAbove 32 mh := fun a ha => by
   rcases lt_or_ge a b with hlt | hge
@@ -1703,6 +1884,8 @@ theorem cleanAbove_of_dirtyLogged_zero {b mh : V} (h : DirtyLogged 0 b mh) :
     obtain ⟨i, hi, _⟩ := h.2 a hge hnz
     exact not_lt_of_ge (Arithmetic.zero_le i) hi
 
+/-- Writes `mem[valReg]` into simulated address `mem[addrReg]` (at host address `sBase + mem[addrReg]`),
+appends `mem[addrReg]` to the dirty log at `32 + sDirtyCnt`, and increments `sDirtyCnt`. -/
 def simWriteProg (addrReg valReg : Nat) : Prog :=
   [mkAdd sAddr sBase addrReg, mkStore sAddr valReg,
    mkConst sAddr 32, mkAdd sAddr sAddr sDirtyCnt, mkStore sAddr addrReg,
@@ -1837,20 +2020,30 @@ private theorem simWrite_updates {m m' mSim : V} (hmSim : Seq mSim)
         rw [hRead (32 + i)]; simp [h32i17, h32i30, h32id, h32ibd, heq]
 end
 
+/-- Simulates opcode `0` (`mkConst`): stores immediate `sB` at simulated address `sA` and advances `sPC`. -/
 def simOp0 : Prog := simWriteProg sA sB ++ [mkAdd sPC sPC rOne]
+/-- Simulates opcode `1` (`mkAdd`): writes `sVB + sVC` to simulated address `sA` and advances `sPC`. -/
 def simOp1 : Prog := [mkAdd sTmp sVB sVC] ++ simWriteProg sA sTmp ++ [mkAdd sPC sPC rOne]
+/-- Simulates opcode `2` (`mkSub`): writes `sVB - sVC` to simulated address `sA` and advances `sPC`. -/
 def simOp2 : Prog := [mkSub sTmp sVB sVC] ++ simWriteProg sA sTmp ++ [mkAdd sPC sPC rOne]
+/-- Simulates opcode `3` (`mkLoad`): reads simulated address `sVB`, writes it to `sA`, and advances `sPC`. -/
 def simOp3 : Prog := [mkAdd sAddr sBase sVB, mkLoad sTmp sAddr] ++ simWriteProg sA sTmp ++ [mkAdd sPC sPC rOne]
+/-- Simulates opcode `4` (`mkStore`): writes `sVB` to simulated address `sVA` and advances `sPC`. -/
 def simOp4 : Prog := simWriteProg sVA sVB ++ [mkAdd sPC sPC rOne]
+/-- Simulates opcode `5` (`mkJz`): sets `sPC := sB` if `sVA = 0`, otherwise increments `sPC`. -/
 def simOp5 : Prog := ifZero sVA [mkMov sPC sB] [mkAdd sPC sPC rOne]
+/-- Simulates opcode `6` (`mkUnpair`): splits `sVC` into `sA := π₁(sVC)` and `sB := π₂(sVC)` and advances `sPC`. -/
 def simOp6 : Prog := [mkUnpair sVA sVB sVC] ++ simWriteProg sA sVA ++ simWriteProg sB sVB ++ [mkAdd sPC sPC rOne]
+/-- Simulates opcode `7` (`mkOracle`): queries `O sVB sVC`, writes the result to `sA`, and advances `sPC`. -/
 def simOp7 : Prog := [mkOracle sTmp sVB sVC] ++ simWriteProg sA sTmp ++ [mkAdd sPC sPC rOne]
 
+/-- Compiles a list of opcode handlers into a decrement-and-branch dispatch chain on register `sOp`. -/
 def opChain : List Prog → Prog
   | [] => []
   | [P] => P
   | P :: rest => ifZero sOp P (seqB [mkSub sOp sOp rOne] (opChain rest))
 
+/-- Opcode dispatch block covering all eight non-halting opcodes `0..7`. -/
 def simDispatchProg : Prog :=
   opChain [simOp0, simOp1, simOp2, simOp3, simOp4, simOp5, simOp6, simOp7]
 
@@ -2274,45 +2467,55 @@ attribute [irreducible] simDispatchProg
 
 /-! #### Sub-block 3: `simStepProg`, `postCheckProg`, `cleanupBody`, `simSubProg`, and `simSub_execV` -/
 
+/-- Decodes the head instruction of `sCur` into `sIns`, `sOp`, `sA`, `sB`, `sC`, and sets `sTmp := sOp - 7` (zero iff `sOp < 8`). -/
 def simDecodeInstr : Prog :=
   [mkSub sTmp sCur rOne, mkUnpair sIns sTmp sTmp,
    mkUnpair sOp sTmp sIns, mkUnpair sA sTmp sTmp, mkUnpair sB sC sTmp,
    mkConst sTmp 7, mkSub sTmp sOp sTmp]
 
+/-- Pre-reads the three simulated operand registers `simMem[sA]`, `simMem[sB]`, `simMem[sC]` into `sVA`, `sVB`, `sVC`. -/
 def simPreRead : Prog :=
   [mkAdd sAddr sBase sA, mkLoad sVA sAddr,
    mkAdd sAddr sBase sB, mkLoad sVB sAddr,
    mkAdd sAddr sBase sC, mkLoad sVC sAddr]
 
+/-- Decodes the fetched instruction at `sCur` and either executes it (decrementing `sRem`) or clears `sRem` on halt opcode `≥ 8`. -/
 def simDecodeAndRun : Prog :=
   seqB simDecodeInstr
     (ifZero sTmp
       (seqB simPreRead (seqB simDispatchProg [mkSub sRem sRem rOne]))
       [mkConst sRem 0])
 
+/-- Single simulated-step block: fetches the instruction at `sPC`, clears `sRem` if out of bounds, and otherwise runs `simDecodeAndRun`. -/
 def simStepProg : Prog :=
   seqB fetchSub (ifZero sCur [mkConst sRem 0] simDecodeAndRun)
 
+/-- Post-loop inspection block: reads simulated `mem[0]` into `rResO` and sets `rResH := 1` iff the final configuration is halted. -/
 def postCheckProg : Prog :=
   seqB [mkLoad rResO sBase] (
   seqB fetchSub
     (ifZero sCur [mkConst rResH 1]
       (seqB simDecodeInstr (ifZero sTmp [mkConst rResH 0] [mkConst rResH 1]))))
 
+/-- Single cleanup iteration: pops one dirty offset from `32 + sDirtyCnt - 1` and zeroes both the log entry and its host cell `sBase + offset`. -/
 def cleanupBody : Prog :=
   [mkSub sDirtyCnt sDirtyCnt rOne,
    mkConst sAddr 32, mkAdd sAddr sAddr sDirtyCnt,
    mkLoad sTmp sAddr, mkStore sAddr rZero,
    mkAdd sAddr sBase sTmp, mkStore sAddr rZero]
 
+/-- Initializes simulator control registers, placing `sBase := 36 + 2 * rArgS` safely above the worst-case dirty log (`≤ 2 + 2 * s`). -/
 def simInitPreA : Prog :=
   [mkConst rZero 0, mkConst rOne 1,
    mkConst sBase 36, mkAdd sBase sBase rArgS, mkAdd sBase sBase rArgS,
    mkConst sDirtyCnt 0, mkConst sPC 0, mkMov sRem rArgS, mkConst sTmp 0]
 
+/-- Full simulator prologue: runs `simInitPreA` and writes simulated inputs `rArg0` and `rArg1` to simulated registers `0` and `1`. -/
 def simInitProg : Prog :=
   simInitPreA ++ simWriteProg sTmp rArg0 ++ [mkConst sTmp 1] ++ simWriteProg sTmp rArg1
 
+/-- Self-cleaning universal `OracleRAM` simulator: simulates program `rArgE` on `(rArg0, rArg1)` for `rArgS` steps,
+reports `(rResH, rResO)`, and zeroes all host cells `≥ 32` before returning. -/
 def simSubProg : Prog :=
   seqB simInitProg (
   seqB (whileNZ sRem simStepProg) (
@@ -3388,8 +3591,14 @@ attribute [irreducible] simSubProg
 
 end PeanoBlocks
 
-/-! ### Section 2G: Parameterless Levin Universal `TFNP` Solver `uTFNPProg` -/
+/-! ### Section 2G: Parameterless Levin Universal `TFNP` Solver `uTFNPProg`
 
+Constructs `uTFNPProg vCode`, which interleaves stages `S = 0, 1, 2, ...`: at stage `S`
+it simulates every solver code `e ≤ S` for `S` steps, verifies each halting output with
+`vCode` for `S` steps, and also directly verifies the fallback witness `π₁(S)` so that
+unconditional totality follows from witness existence alone. -/
+
+/-- Simulates verifier `vCode` on `(rX, rY)` for `rS` steps and clears `rFound` and `rRemE` if it halts with output `1` (`evalRAM2V = 2`). -/
 def verifyAndMark (vCode : Nat) : Prog :=
   seqB [mkConst rArgE vCode, mkMov rArg0 rX, mkMov rArg1 rY, mkMov rArgS rS] (
   seqB simSubProg (
@@ -3397,23 +3606,27 @@ def verifyAndMark (vCode : Nat) : Prog :=
       seqB [mkSub rTmp0 rResO rOne, mkSub rTmp1 rOne rResO, mkAdd rTmp0 rTmp0 rTmp1] (
         ifZero rTmp0 [mkConst rFound 0, mkConst rRemE 0] []))))
 
+/-- One inner-loop iteration at stage `rS`: simulates candidate solver `rE` on `(rX, 0)` for `rS` steps, verifies any halting output via `verifyAndMark vCode`, and advances `rE` / decrements `rRemE`. -/
 def uInnerBody (vCode : Nat) : Prog :=
   seqB [mkMov rArgE rE, mkMov rArg0 rX, mkConst rArg1 0, mkMov rArgS rS] (
   seqB simSubProg (
   seqB (ifNZ rResH (seqB [mkMov rY rResO] (verifyAndMark vCode)))
        [mkAdd rE rE rOne, mkSub rRemE rRemE rOne]))
 
+/-- One dovetailing stage at budget `rS`: tries all solver codes `0 ≤ e ≤ rS`, then (if still searching) tests direct fallback witness `π₁(rS)`, and increments `rS`. -/
 def uStageBody (vCode : Nat) : Prog :=
   seqB [mkConst rE 0, mkAdd rRemE rS rOne] (
   seqB (whileNZ rRemE (uInnerBody vCode)) (
   seqB (ifNZ rFound (seqB [mkUnpair rY rTmp0 rS] (verifyAndMark vCode)))
        [mkAdd rS rS rOne]))
 
+/-- Parameterless Levin universal `TFNP` solver for verifier code `vCode`: runs `uStageBody vCode` while `rFound ≠ 0`, moves the verified witness `rY` into output register `rX`, and halts. -/
 def uTFNPProg (vCode : Nat) : Prog :=
   seqB [mkConst rZero 0, mkConst rOne 1, mkConst rS 0, mkConst rFound 1] (
   seqB (whileNZ rFound (uStageBody vCode))
        [mkMov rX rY, mkHalt])
 
+/-- Gödel code (`Encodable.encode`) of the universal solver `uTFNPProg vCode`. -/
 def uTFNPCode (vCode : Nat) : Nat := Encodable.encode (uTFNPProg vCode)
 
 section UniversalTFNP
@@ -4304,7 +4517,7 @@ end UniversalTFNP
 
 end Blocks
 
-/-! ## Section 3: General Syntactic `TFNP` Universal `Q4` Theorem & `I.10` Equivalence -/
+/-! ## Section 3: General Syntactic `TFNP` Universal `Q4` Theorem & Clock-Extraction Equivalence -/
 
 section GeneralTFNP
 
@@ -4460,6 +4673,7 @@ end AbstractEval
 def tfnpCert (ODef : 𝚺ᴬ₁.Semisentence 3) (vCode cV kV : Nat) : ArithmeticSemisentence 1 :=
   ∀¹ (collectPi1 (tfnpCertPiOf (evalRAM2Def ODef) vCode cV kV).val)
 
+/-- `tfnpCert` satisfies `PrenexBounded`, enabling constructive witness extraction via `existential_iff_pa_certificate`. -/
 theorem tfnpCert_supported (ODef : 𝚺ᴬ₁.Semisentence 3) (vCode cV kV : Nat) :
     PrenexBounded (tfnpCert ODef vCode cV kV) :=
   collectPi1_prenexBounded (tfnpCertPiOf (evalRAM2Def ODef) vCode cV kV).pi_prop
@@ -4468,50 +4682,63 @@ theorem tfnpCert_supported (ODef : 𝚺ᴬ₁.Semisentence 3) (vCode cV kV : Nat
 def tfnpExists (ODef : 𝚺ᴬ₁.Semisentence 3) (vCode cV kV : Nat) : ArithmeticSentence :=
   ∃¹ (tfnpCert ODef vCode cV kV)
 
+/-- Unclocked total correctness predicate for solver `e` against verifier `(vCode, cV, kV)` under oracle `ODef`. -/
 def tfnpCorrect (ODef : 𝚺ᴬ₁.Semisentence 3) (vCode cV kV : Nat) : ArithmeticSemisentence 1 :=
   tfnpCorrectOf (evalRAM2Def ODef) vCode cV kV
 
+/-- `PrenexBounded` Π₁ matrix (`#0 = k, #1 = c, #2 = e`) asserting solver `e` halts on all `x` within `c * (x + 1)^k` steps. -/
 def tfnpRunsWithinMatrix (ODef : 𝚺ᴬ₁.Semisentence 3) : ArithmeticSemisentence 3 :=
   ∀¹ (collectPi1 (tfnpRunsWithinPiOf (evalRAM2Def ODef)).val)
 
+/-- `tfnpRunsWithinMatrix` satisfies `PrenexBounded`. -/
 theorem tfnpRunsWithinMatrix_supported (ODef : 𝚺ᴬ₁.Semisentence 3) :
     PrenexBounded (tfnpRunsWithinMatrix ODef) :=
   collectPi1_prenexBounded (tfnpRunsWithinPiOf (evalRAM2Def ODef)).pi_prop
 
+/-- Existential polynomial-time halting formula `∃ c k, tfnpRunsWithinMatrix(k, c, e)` for solver `e`. -/
 def tfnpPolytime (ODef : 𝚺ᴬ₁.Semisentence 3) : ArithmeticSemisentence 1 :=
   rawCert (tfnpRunsWithinMatrix ODef)
 
+/-- `PrenexBounded` Π₁ matrix (`#0 = k, #1 = c, #2 = e`) asserting `e` halts within `c * (x + 1)^k` steps with a `vCode`-verified witness. -/
 def tfnpPsiMatrix (ODef : 𝚺ᴬ₁.Semisentence 3) (vCode cV kV : Nat) : ArithmeticSemisentence 3 :=
   ∀¹ (collectPi1 (tfnpPsiPiOf (evalRAM2Def ODef) vCode cV kV).val)
 
+/-- `tfnpPsiMatrix` satisfies `PrenexBounded`. -/
 theorem tfnpPsiMatrix_supported (ODef : 𝚺ᴬ₁.Semisentence 3) (vCode cV kV : Nat) :
     PrenexBounded (tfnpPsiMatrix ODef vCode cV kV) :=
   collectPi1_prenexBounded (tfnpPsiPiOf (evalRAM2Def ODef) vCode cV kV).pi_prop
 
+/-- Existential combined solver-and-clock formula `∃ c k, tfnpPsiMatrix(k, c, e)` for solver `e`. -/
 def tfnpPsi (ODef : 𝚺ᴬ₁.Semisentence 3) (vCode cV kV : Nat) : ArithmeticSemisentence 1 :=
   rawCert (tfnpPsiMatrix ODef vCode cV kV)
 
+/-- Sentence asserting verifier `vCode` halts on every `(x, y)` within `cV * (x + 1)^kV` steps under `ODef`. -/
 def tfnpVerifierClocked (ODef : 𝚺ᴬ₁.Semisentence 3) (vCode cV kV : Nat) : ArithmeticSentence :=
   tfnpVerifierClockedOf (evalRAM2Def ODef) vCode cV kV
 
+/-- Sentence asserting every instance `x` has some witness `y` accepted by `vCode` within `cV * (x + 1)^kV` steps. -/
 def tfnpSearchTotal (ODef : 𝚺ᴬ₁.Semisentence 3) (vCode cV kV : Nat) : ArithmeticSentence :=
   tfnpSearchTotalOf (evalRAM2Def ODef) vCode cV kV
 
 /-! ### Neutral `TFNP_Q1`–`TFNP_Q4` Definitions (Mirroring `SATQuestions.OrdinaryQ1–Q4`) -/
 
+/-- `Q1` for syntactic `TFNP`: classical provability of `tfnpExists` in `Peano` transfers to intuitionistic provability in `Heyting`. -/
 def TFNP_Q1 (ODef : 𝚺ᴬ₁.Semisentence 3) (vCode cV kV : Nat) : Prop :=
   (Peano ⊢ tfnpExists ODef vCode cV kV) →
     (StandardRoot.Heyting ⊢ ∃¹ intuitionisticReading (tfnpCert ODef vCode cV kV))
 
+/-- `Q2` for syntactic `TFNP`: `Heyting` proves double-negation elimination for the existential polynomial-time solver statement. -/
 def TFNP_Q2 (ODef : 𝚺ᴬ₁.Semisentence 3) (vCode cV kV : Nat) : Prop :=
   StandardRoot.Heyting ⊢
     (∼∼(∃¹ intuitionisticReading (tfnpCert ODef vCode cV kV)) 🡒
       ∃¹ intuitionisticReading (tfnpCert ODef vCode cV kV))
 
+/-- `Q3` for syntactic `TFNP`: standard-model truth of `tfnpExists` yields a concrete solver-clock code `w : Nat` certified in `Peano`. -/
 def TFNP_Q3 (ODef : 𝚺ᴬ₁.Semisentence 3) (vCode cV kV : Nat) : Prop :=
   (tfnpExists ODef vCode cV kV).Evalb (M := Nat) ![] →
     ∃ w : Nat, Peano ⊢ (tfnpCert ODef vCode cV kV)/[(↑w : ClosedTerm ℒₒᵣ)]
 
+/-- `Q4` for syntactic `TFNP`: there is a single concrete program `U : Nat` that `Peano` proves correct and conditionally polynomial-time whenever `tfnpExists` holds. -/
 def TFNP_Q4 (ODef : 𝚺ᴬ₁.Semisentence 3) (vCode cV kV : Nat) : Prop :=
   ∃ U : Nat,
     (Peano ⊢ (tfnpCorrect ODef vCode cV kV)/[(↑U : ClosedTerm ℒₒᵣ)]) ∧
@@ -4724,6 +4951,7 @@ theorem pa_tfnp_correct_and_polytime_iff_psi (ODef : 𝚺ᴬ₁.Semisentence 3)
       rw [(add_left_inj 1).mp hEq]; exact hv
     · obtain ⟨y, hy, _⟩ := hPsi' x; rw [hy]; simp
 
+/-- Combines `pa_tfnp_uTFNP_correct` and `pa_tfnp_uTFNP_conditional_polytime` into the conditional combined predicate `tfnpPsi` for `uTFNPCode vCode`. -/
 theorem pa_tfnp_uTFNP_conditional_psi (ODef : 𝚺ᴬ₁.Semisentence 3)
     (hO : ∀ (M : Type) [ORingStructure M] [M↓[ℒₒᵣ] ⊧* Peano], ∃ O : M → M → M, 𝚺ᴬ₁-Function₂ O via ODef)
     (vCode cV kV : Nat)
@@ -4763,7 +4991,7 @@ private theorem heyting_rawCert_instance_of_pa_clock (M : ArithmeticSemisentence
   have d3 : StandardRoot.Heyting.Proof (∃¹ (∃¹ N)) := PNP.NegativeCertificates.existsIntro (∃¹ N) (↑c : ClosedTerm ℒₒᵣ) d2
   exact ⟨by simpa only [N, rawCert, Rewriting.subst, Rewriting.app_exs, reading_rew, intuitionisticReading] using d3⟩
 
-/-- **Reduction of `TFNP_Q1` to `SlowProgram` (`I.10`) Clock Extraction for `uTFNPCode vCode`:**
+/-- **Reduction of `TFNP_Q1` to `SlowProgram` Clock Extraction for `uTFNPCode vCode`:**
 Whenever `Peano ⊢ tfnpExists`, `TFNP_Q1` holds iff `Peano` certifies some standard polynomial clock
 `(c, k) : Nat` for the single universal solver `uTFNPCode vCode`, iff `Heyting` proves
 `intuitionisticReading (tfnpPsi/[↑(uTFNPCode vCode)])`. -/
@@ -4858,12 +5086,16 @@ section SwitchedPPP
 
 /-! ### Part 4A: Concrete `PPP` Collision Verifier `vProgPPP` (`cV = 25, kV = 1`) -/
 
+/-- Prologue for `vProgPPP`: initializes `rZero := 0`, `r6 := 1`, power accumulator `r4 := 1`, and loop counter `r5 := n`. -/
 def vPPPPre : Prog :=
   [mkConst rZero 0, mkConst 6 1, mkConst 4 1, mkMov 5 0]
 
+/-- Doubling loop body for `vProgPPP`: doubles `r4` (`r4 := r4 + r4`) and decrements counter `r5` by `r6 = 1`. -/
 def vPPPDblBody : Prog :=
   [mkAdd 4 4 4, mkSub 5 5 6]
 
+/-- Straight-line collision check for `vProgPPP`: unpairs witness `y` into `(u, v)`, queries `O n u` and `O n v`,
+and sums `(u + 1 - v) + (v - 2^n) + (O n u - O n v) + (O n v - O n u)` into register `9` (zero iff `u < v ≤ 2^n` and `O n u = O n v`). -/
 def vPPPCheck : Prog :=
   [mkUnpair 2 3 1,
    mkAdd 7 2 6, mkSub 9 7 3,
@@ -4872,7 +5104,7 @@ def vPPPCheck : Prog :=
    mkSub 5 7 8, mkAdd 9 9 5,
    mkSub 5 8 7, mkAdd 9 9 5]
 
-/-- Concrete `#[]`-axiom `OracleRAM` verifier for Pigeonhole Principle (`PPP^O`):
+/-- Concrete axiom-free `OracleRAM` verifier for Pigeonhole Principle (`PPP^O`):
 on input `(n, y)`, accepts (`output = 1`, tag `= 2`) iff `π₁ y < π₂ y ≤ 2^n ∧ O n (π₁ y) = O n (π₂ y)`,
 in `≤ 25 * (n + 1)` steps. -/
 def vProgPPP : Prog :=
@@ -4881,6 +5113,7 @@ def vProgPPP : Prog :=
   seqB vPPPCheck (
   seqB (ifZero 9 [mkConst 0 1] [mkConst 0 0]) [mkHalt])))
 
+/-- Gödel code (`Encodable.encode`) of the `PPP^O` collision verifier `vProgPPP`. -/
 def vCodePPP : Nat := Encodable.encode vProgPPP
 
 private def vPPPDblInvDef : ArithmeticSemisentence 3 :=
@@ -5132,10 +5365,12 @@ attribute [irreducible] vProgPPP
 
 /-! ### Part 4B: First-Order `Peano` Pigeonhole Principle (`pigeonhole_pa`) -/
 
+/-- Primitive recursion blueprint counting inputs `u < b` whose oracle output satisfies `O n u < k`. -/
 def cntLtBlueprint (ODef : 𝚺ᴬ₁.Semisentence 3) : PR.Blueprint 2 where
   zero := .mkSigma “z n k. z = 0”
   succ := .mkSigma “u z b n k. ∃ v, !ODef.val v n b ∧ ((v < k ∧ u = z + 1) ∨ (k ≤ v ∧ u = z))”
 
+/-- `𝗜𝚺₁` primitive recursion realization of `cntLtBlueprint ODef` for oracle `O`. -/
 noncomputable def cntLtConstruction (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] : PR.Construction V (cntLtBlueprint ODef) where
   zero _ := 0
@@ -5151,10 +5386,12 @@ noncomputable def cntLtConstruction (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V �
     · simp [hlt, not_le.mpr hlt]
     · simp [hlt, le_of_not_gt hlt]
 
+/-- Number of inputs `u < b` with `O n u < k`, used to prove `pigeonhole_pa` by induction on `k`. -/
 noncomputable def cntLtV (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
     [hO : 𝚺ᴬ₁-Function₂[V] O via ODef] (b n k : V) : V :=
   (cntLtConstruction ODef O).result ![n, k] b
 
+/-- `𝚺ᴬ₁` graph formula defining `cntLtV`. -/
 def cntLtDef (ODef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisentence 4 := (cntLtBlueprint ODef).resultDef
 
 private theorem cntLtDef_eval_vec (ODef : 𝚺ᴬ₁.Semisentence 3) (O : V → V → V)
@@ -5290,6 +5527,7 @@ theorem pa_vCodePPP_total (ODef : 𝚺ᴬ₁.Semisentence 3)
 
 /-! ### Part 4C: Lazy Injective Consistency-Switched Oracle (`switchedOracleDef` & `switchedOracleV`) -/
 
+/-- `𝚺ᴬ₁` graph formula for 1-based first-occurrence lookup of `u` in HFS sequence `L` (`i + 1` at the first index `i`, or `0` if absent). -/
 def lookup1Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “r L u. ∃ l, !lhDef l L ∧
     ((∃ i < l, !znthDef u L i ∧ (∀ j < i, ∃ e, !znthDef e L j ∧ e ≠ u) ∧ r = i + 1) ∨
@@ -5299,9 +5537,13 @@ private def lookup1ExDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “n L u. ∃ r, (∃ i < n, !znthDef u L i ∧ (∀ j < i, ∃ e, !znthDef e L j ∧ e ≠ u) ∧ r = i + 1) ∨
     ((∀ i < n, ∃ e, !znthDef e L i ∧ e ≠ u) ∧ r = 0)”
 
+/-- `𝚺ᴬ₁` graph formula appending key `u` to sequence `L` iff `u` is not already present (`lookup1Def = 0`). -/
 def insertKeyDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “r L u. (!lookup1Def.val 0 L u ∧ !seqConsDef r L u) ∨ (∃ v, !lookup1Def.val v L u ∧ v ≠ 0 ∧ r = L)”
 
+/-- Parameterized `𝚺ᴬ₁` single-step transition for lazy injective oracle simulation on state `⟪cf, L⟫`:
+intercepts `op = 7` queries at instance `n` to lazily assign a fresh nonzero table entry via `InsDef`/`LkpDef`,
+answers `0` at `vb ≠ n`, and delegates non-oracle instructions to `Step0Def`. -/
 def lazyStepDefOf (Step0Def InsDef LkpDef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “u e n st. ∃ cf L pc m l, !pi₁Def cf st ∧ !pi₂Def L st ∧ !pi₁Def pc cf ∧ !pi₂Def m cf ∧ !lenDef l e ∧
     ((l ≤ pc ∧ u = st) ∨
@@ -5314,16 +5556,22 @@ def lazyStepDefOf (Step0Def InsDef LkpDef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ
               !memWriteDef m' m a val ∧ !pairDef cf' (pc + 1) m' ∧ !pairDef u cf' L') ∨
            (vb ≠ n ∧ ∃ m' cf', !memWriteDef m' m a 0 ∧ !pairDef cf' (pc + 1) m' ∧ !pairDef u cf' L))))))”
 
+/-- Concrete `𝚺ᴬ₁` single-step formula for lazy oracle simulation, instantiating `lazyStepDefOf`. -/
 def lazyStepDef : 𝚺ᴬ₁.Semisentence 4 := lazyStepDefOf (stepRAMDef zeroOracleDef) insertKeyDef lookup1Def
 
+/-- Primitive recursion blueprint iterating a lazy oracle step formula `StepDef`. -/
 def lazyRunBlueprintOf (StepDef : 𝚺ᴬ₁.Semisentence 4) : PR.Blueprint 3 where
   zero := .mkSigma “z e n st0. z = st0”
   succ := .mkSigma “u z t e n st0. !StepDef.val u e n z”
 
+/-- Concrete primitive recursion blueprint for `lazyStepDef`. -/
 def lazyRunBlueprint : PR.Blueprint 3 := lazyRunBlueprintOf lazyStepDef
 
+/-- `𝚺ᴬ₁` graph formula defining `lazyRunV`. -/
 def lazyRunDef : 𝚺ᴬ₁.Semisentence 5 := lazyRunBlueprint.resultDef
 
+/-- Parameterized `𝚺ᴬ₁` formula defeating one clocked candidate `w = ⟪e, ⟪c, k⟫⟫` at instance `n`:
+runs `e` lazily for `c * (n + 1)^k` steps from table `L` and, if halted with output `y`, inserts both `π₁ y` and `π₂ y` into the table. -/
 def defeatOneDefOf (RunDef : 𝚺ᴬ₁.Semisentence 5) (InsDef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “r w n L. ∃ e pck c k pw T m0 c0 st0 st cf L1,
     !pi₁Def e w ∧ !pi₂Def pck w ∧ !pi₁Def c pck ∧ !pi₂Def k pck ∧
@@ -5334,26 +5582,33 @@ def defeatOneDefOf (RunDef : 𝚺ᴬ₁.Semisentence 5) (InsDef : 𝚺ᴬ₁.Sem
         !pi₁Def y1 y ∧ !pi₂Def y2 y ∧ !InsDef.val L2 L1 y1 ∧ !InsDef.val r L2 y2) ∨
      (!notHaltedDef e cf ∧ r = L1))”
 
+/-- Concrete `𝚺ᴬ₁` graph formula defining `defeatOneV`. -/
 def defeatOneDef : 𝚺ᴬ₁.Semisentence 4 := defeatOneDefOf lazyRunDef insertKeyDef
 
+/-- Primitive recursion blueprint iterating `DefDef` across candidates `0 .. d - 1` starting from the empty table `0`. -/
 def advTableBlueprintOf (DefDef : 𝚺ᴬ₁.Semisentence 4) : PR.Blueprint 1 where
   zero := .mkSigma “z n. z = 0”
   succ := .mkSigma “u z w n. !DefDef.val u w n z”
 
+/-- Concrete primitive recursion blueprint for `advTableV`. -/
 def advTableBlueprint : PR.Blueprint 1 := advTableBlueprintOf defeatOneDef
 
+/-- `𝚺ᴬ₁` graph formula defining `advTableV`. -/
 def advTableDef : 𝚺ᴬ₁.Semisentence 3 := advTableBlueprint.resultDef
 
+/-- `𝚺ᴬ₁` graph formula for `triggerN d = 2^(2 * (((d + 2)^2 + 4) + 2 * d + 2))`, chosen so `lh (advTableV (triggerN d) d) < 2^(triggerN d)`. -/
 def triggerNDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “n d. !powerDef.val n (2 * (((d + 2) * (d + 2) + 4) + d + d + 2)) 2”
 
+/-- Parameterized `𝚺ᴬ₁` formula defining the consistency-switched oracle: returns `LkpDef (AdvDef d n) u`
+when `d ≤ n` is the least `Peano` contradiction proof and `n = TrDef d`, and `0` otherwise. -/
 def switchedOracleDefOf (LPS : 𝚺ᴬ₁.Semisentence 1) (LPP : 𝚷ᴬ₁.Semisentence 1)
     (TrDef : 𝚺ᴬ₁.Semisentence 2) (AdvDef LkpDef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “r n u. (∃ d <⁺ n, !LPS.val d ∧ !TrDef.val n d ∧
       ∃ L, !AdvDef.val L d n ∧ !LkpDef.val r L u) ∨
     ((∀ d <⁺ n, ¬!LPP.val d ∨ ∃ n', !TrDef.val n' d ∧ n' ≠ n) ∧ r = 0)”
 
-/-- Concrete `#[]`-axiom `𝚺ᴬ₁` definition of the lazy injective consistency-switched `PPP^O` oracle:
+/-- Concrete axiom-free `𝚺ᴬ₁` definition of the lazy injective consistency-switched `PPP^O` oracle:
 returns `0` everywhere unless a least `Peano` contradiction proof `d` exists and `n = triggerN d`, in which case
 it answers via the injective lookup table `advTableV n d` defeating all clocked candidates `w < d`. -/
 def switchedOracleDef : 𝚺ᴬ₁.Semisentence 3 :=
@@ -5406,8 +5661,10 @@ private theorem lookup1_exists_unique (L u : V) :
 
 end
 
+/-- 1-based first-occurrence lookup of `u` in HFS sequence `L` (`i + 1` at the first index `i < lh L`, or `0` if absent). -/
 noncomputable def lookup1V (L u : V) : V := Classical.choose (lookup1_exists_unique L u)
 
+/-- Evaluation correctness of `lookup1Def`. -/
 @[simp] theorem lookup1Def_eval (r L u : V) :
     lookup1Def.val.Evalb ![r, L, u] ↔ r = lookup1V L u :=
   let h := Classical.choose_spec (lookup1_exists_unique L u)
@@ -5416,6 +5673,7 @@ noncomputable def lookup1V (L u : V) : V := Classical.choose (lookup1_exists_uni
 instance lookup1_defined : 𝚺ᴬ₁-Function₂[V] lookup1V via lookup1Def := .mk fun v => by
   rw [Matrix.fun_eq_vec_three v]; exact lookup1Def_eval _ _ _
 
+/-- Characterizes `lookup1V L u = r` via the least matching index in `L` (or absence with `r = 0`). -/
 theorem lookup1V_eq_iff (L u r : V) :
     lookup1V L u = r ↔
       (∃ i < lh L, znth L i = u ∧ (∀ j < i, znth L j ≠ u) ∧ r = i + 1) ∨
@@ -5424,6 +5682,7 @@ theorem lookup1V_eq_iff (L u r : V) :
 
 attribute [irreducible] lookup1Def
 
+/-- `lookup1V L u = 0` iff `u` does not appear at any index `< lh L`. -/
 theorem lookup1V_eq_zero_iff (L u : V) :
     lookup1V L u = 0 ↔ ∀ i < lh L, znth L i ≠ u := by
   rw [lookup1V_eq_iff]
@@ -5433,6 +5692,7 @@ theorem lookup1V_eq_zero_iff (L u : V) :
     · exact hno
   · intro hno; exact Or.inr ⟨hno, rfl⟩
 
+/-- `lookup1V L u = i + 1` iff `i` is the first index `< lh L` with `znth L i = u`. -/
 theorem lookup1V_eq_succ_iff (L u i : V) :
     lookup1V L u = i + 1 ↔ i < lh L ∧ znth L i = u ∧ ∀ j < i, znth L j ≠ u := by
   rw [lookup1V_eq_iff]
@@ -5443,28 +5703,35 @@ theorem lookup1V_eq_succ_iff (L u i : V) :
     · exact False.elim ((by simp : i + 1 ≠ 0) h0)
   · rintro ⟨hi, hu, hmin⟩; exact Or.inl ⟨i, hi, hu, hmin, rfl⟩
 
+/-- Every value returned by `lookup1V L u` is bounded above by `lh L`. -/
 theorem lookup1V_le_lh (L u : V) : lookup1V L u ≤ lh L := by
   rcases zero_or_succ (lookup1V L u) with h0 | ⟨i, hi⟩
   · rw [h0]; exact Arithmetic.zero_le _
   · rw [hi]; exact lt_iff_succ_le.mp ((lookup1V_eq_succ_iff L u i).mp hi).1
 
+/-- Predicate asserting `L` is an HFS sequence (`Seq L`) with pairwise distinct entries. -/
 def NoDupSeq (L : V) : Prop :=
   Seq L ∧ ∀ i < lh L, ∀ j < lh L, znth L i = znth L j → i = j
 
+/-- Predicate asserting HFS sequence `L₁` is a prefix of HFS sequence `L₂`. -/
 def PrefixSeq (L₁ L₂ : V) : Prop :=
   Seq L₁ ∧ Seq L₂ ∧ lh L₁ ≤ lh L₂ ∧ ∀ i < lh L₁, znth L₁ i = znth L₂ i
 
+/-- The empty HFS sequence `0` is duplicate-free. -/
 theorem noDupSeq_zero : NoDupSeq (0 : V) :=
   ⟨sequence_zero, fun i hi => by simp at hi⟩
 
+/-- Reflexivity of `PrefixSeq` for any valid HFS sequence `L`. -/
 theorem prefixSeq_refl {L : V} (h : Seq L) : PrefixSeq L L :=
   ⟨h, h, le_refl _, fun _ _ => rfl⟩
 
+/-- Transitivity of `PrefixSeq`. -/
 theorem prefixSeq_trans {L₁ L₂ L₃ : V} (h12 : PrefixSeq L₁ L₂) (h23 : PrefixSeq L₂ L₃) :
     PrefixSeq L₁ L₃ :=
   ⟨h12.1, h23.2.1, h12.2.2.1.trans h23.2.2.1,
     fun i hi => (h12.2.2.2 i hi).trans (h23.2.2.2 i (lt_of_lt_of_le hi h12.2.2.1))⟩
 
+/-- Any nonzero `lookup1V` entry in `L₁` retains the same value in every extension `L₂` (`PrefixSeq L₁ L₂`). -/
 theorem lookup1V_mono_prefix {L₁ L₂ u : V} (hP : PrefixSeq L₁ L₂) (hNZ : lookup1V L₁ u ≠ 0) :
     lookup1V L₂ u = lookup1V L₁ u := by
   rcases zero_or_succ (lookup1V L₁ u) with h0 | ⟨i, hi⟩
@@ -5474,6 +5741,7 @@ theorem lookup1V_mono_prefix {L₁ L₂ u : V} (hP : PrefixSeq L₁ L₂) (hNZ :
     exact ⟨lt_of_lt_of_le hiLt hP.2.2.1, (hP.2.2.2 i hiLt).symm.trans hu,
       fun j hj => by rw [← hP.2.2.2 j (lt_trans hj hiLt)]; exact hmin j hj⟩
 
+/-- Injectivity of `lookup1V` on its nonzero domain: equal nonzero lookup indices imply equal keys. -/
 theorem lookup1V_inj_of_noDup {L u v : V} (hNZ : lookup1V L u ≠ 0)
     (heq : lookup1V L u = lookup1V L v) : u = v := by
   rcases zero_or_succ (lookup1V L u) with h0 | ⟨i, hi⟩
@@ -5481,9 +5749,11 @@ theorem lookup1V_inj_of_noDup {L u v : V} (hNZ : lookup1V L u ≠ 0)
   · have hv : lookup1V L v = i + 1 := heq.symm.trans hi
     exact ((lookup1V_eq_succ_iff L u i).mp hi).2.1.symm.trans ((lookup1V_eq_succ_iff L v i).mp hv).2.1
 
+/-- Appends key `u` to sequence `L` if absent (`lookup1V L u = 0`), leaving `L` unchanged otherwise. -/
 noncomputable def insertKeyV (L u : V) : V := by
   classical exact if lookup1V L u = 0 then L ⁀' u else L
 
+/-- Evaluation correctness of `insertKeyDef`. -/
 @[simp] theorem insertKeyDef_eval (r L u : V) :
     insertKeyDef.val.Evalb ![r, L, u] ↔ r = insertKeyV L u := by
   classical
@@ -5498,6 +5768,7 @@ instance insertKey_defined : 𝚺ᴬ₁-Function₂[V] insertKeyV via insertKeyD
 
 attribute [irreducible] insertKeyDef
 
+/-- Invariants of `insertKeyV`: preserves `NoDupSeq`, extends `L` as a `PrefixSeq`, increases `lh` by at most `1`, and makes `u` present (`lookup1V ≠ 0`). -/
 theorem insertKeyV_props {L : V} (hND : NoDupSeq L) (u : V) :
     NoDupSeq (insertKeyV L u) ∧ PrefixSeq L (insertKeyV L u) ∧
     lh (insertKeyV L u) ≤ lh L + 1 ∧ lookup1V (insertKeyV L u) u ≠ 0 := by
@@ -5531,6 +5802,7 @@ theorem insertKeyV_props {L : V} (hND : NoDupSeq L) (u : V) :
     rw [hEq]
     exact ⟨hND, prefixSeq_refl hND.1, le_self_add, hz⟩
 
+/-- Single lazy oracle simulation step on state `st = ⟪cf, L⟫` for encoded program `e` and target instance `n`. -/
 noncomputable def lazyStepV (e n st : V) : V := by
   classical
   let cf := π₁ st; let L := π₂ st; let pc := π₁ cf; let m := π₂ cf
@@ -5580,6 +5852,7 @@ private theorem lazyStepDefOf_eval (Step0Def InsDef LkpDef : 𝚺ᴬ₁.Semisent
 
 end
 
+/-- Evaluation correctness of `lazyStepDef`. -/
 @[simp] theorem lazyStepDef_eval (u e n st : V) :
     lazyStepDef.val.Evalb ![u, e, n, st] ↔ u = lazyStepV e n st :=
   lazyStepDefOf_eval (stepRAMDef zeroOracleDef) insertKeyDef lookup1Def
@@ -5591,6 +5864,7 @@ instance lazyStep_defined : 𝚺ᴬ₁-Function₃[V] lazyStepV via lazyStepDef 
 
 attribute [irreducible] lazyStepDef
 
+/-- One `lazyStepV` step preserves `NoDupSeq`, extends `L` as a `PrefixSeq`, and grows `lh` by at most `1`. -/
 theorem lazyStepV_props (e n cf L : V) (hND : NoDupSeq L) :
     let st' := lazyStepV e n ⟪cf, L⟫
     NoDupSeq (π₂ st') ∧ PrefixSeq L (π₂ st') ∧ lh (π₂ st') ≤ lh L + 1 := by
@@ -5602,6 +5876,8 @@ theorem lazyStepV_props (e n cf L : V) (hND : NoDupSeq L) :
   · exact ⟨hND, prefixSeq_refl hND.1, le_self_add⟩
   · exact ⟨hND, prefixSeq_refl hND.1, le_self_add⟩
 
+/-- One-step faithfulness of lazy simulation: whenever oracle `O` agrees with `lookup1V LFinal` at instance `n`
+(and `0` elsewhere) and the post-step table is a prefix of `LFinal`, the configuration component of `lazyStepV` equals `stepRAMV O e cf`. -/
 theorem lazyStepV_agrees_with_oracle {O : V → V → V} {e n cf L LFinal : V}
     (hO : ∀ n' u : V, O n' u = by classical exact if n' = n then lookup1V LFinal u else 0)
     (hND : NoDupSeq L) (hPre : PrefixSeq (π₂ (lazyStepV e n ⟪cf, L⟫)) LFinal) :
@@ -5632,6 +5908,7 @@ theorem lazyStepV_agrees_with_oracle {O : V → V → V} {e n cf L LFinal : V}
       unfold execOpV; dsimp only
       simp [hop]
 
+/-- Parameterized `𝗜𝚺₁` primitive recursion realization for `lazyRunBlueprintOf`. -/
 noncomputable def lazyRunConstructionOf (StepDef : 𝚺ᴬ₁.Semisentence 4)
     (hS : 𝚺ᴬ₁-Function₃[V] lazyStepV via StepDef) : PR.Construction V (lazyRunBlueprintOf StepDef) where
   zero v := v 2
@@ -5639,18 +5916,22 @@ noncomputable def lazyRunConstructionOf (StepDef : 𝚺ᴬ₁.Semisentence 4)
   zero_defined := .mk fun _ => by simp [lazyRunBlueprintOf]
   succ_defined := .mk fun _ => by simp [lazyRunBlueprintOf, hS.iff]
 
+/-- Concrete `𝗜𝚺₁` primitive recursion realization of `lazyRunBlueprint`. -/
 noncomputable def lazyRunConstruction : PR.Construction V lazyRunBlueprint :=
   lazyRunConstructionOf lazyStepDef lazyStep_defined
 
+/-- State `⟪cf, L⟫` after `t` lazy oracle simulation steps of program `e` at instance `n` from `st0`. -/
 noncomputable def lazyRunV (e n st0 t : V) : V :=
   lazyRunConstruction.result ![e, n, st0] t
 
+/-- Evaluation correctness of `lazyRunDef` on explicit arguments. -/
 @[simp] theorem lazyRunDef_eval (u t e n st0 : V) :
     lazyRunDef.val.Evalb ![u, t, e, n, st0] ↔ u = lazyRunV e n st0 t := by
   have hv3 : (fun x : Fin 3 => (![u, t, e, n, st0] : Fin 5 → V) x.succ.succ) = ![e, n, st0] :=
     (vec3_eq _).symm
   simpa [lazyRunDef, lazyRunV, hv3] using lazyRunConstruction.result_defined_iff ![u, t, e, n, st0]
 
+/-- Vector-argument form of `lazyRunDef_eval`. -/
 theorem lazyRunDef_eval_vec (v : Fin 5 → V) :
     lazyRunDef.val.Eval v Empty.elim ↔ v 0 = lazyRunV (v 2) (v 3) (v 4) (v 1) := by
   have h := lazyRunDef_eval (v 0) (v 1) (v 2) (v 3) (v 4)
@@ -5661,13 +5942,17 @@ instance lazyRun_defined : 𝚺ᴬ₁-Function₄[V] (fun t e n st0 => lazyRunV 
 
 attribute [irreducible] lazyRunDef
 
+/-- Running `lazyRunV` for `0` steps returns `st0`. -/
 @[simp] theorem lazyRunV_zero (e n st0 : V) : lazyRunV e n st0 0 = st0 :=
   lazyRunConstruction.result_zero ![e, n, st0]
 
+/-- Running `lazyRunV` for `t + 1` steps applies one `lazyStepV` after `t` steps. -/
 @[simp] theorem lazyRunV_succ (e n st0 t : V) :
     lazyRunV e n st0 (t + 1) = lazyStepV e n (lazyRunV e n st0 t) :=
   lazyRunConstruction.result_succ ![e, n, st0] t
 
+/-- Extends injective table `L` to defeat candidate solver-clock `w` at instance `n`:
+simulates `program w` lazily for `coefficient w * (n + 1)^(exponent w)` steps and inserts both halves of any halting output `y` into `L`. -/
 noncomputable def defeatOneV (w n L : V) : V := by
   classical
   let e := program w; let c := coefficient w; let k := exponent w
@@ -5699,6 +5984,7 @@ private theorem defeatOneDefOf_eval (RunDef : 𝚺ᴬ₁.Semisentence 5) (InsDef
 
 end
 
+/-- Evaluation correctness of `defeatOneDef`. -/
 @[simp] theorem defeatOneDef_eval (r w n L : V) :
     defeatOneDef.val.Evalb ![r, w, n, L] ↔ r = defeatOneV w n L :=
   defeatOneDefOf_eval lazyRunDef insertKeyDef lazyRun_defined insertKey_defined r w n L
@@ -5708,6 +5994,7 @@ instance defeatOne_defined : 𝚺ᴬ₁-Function₃[V] defeatOneV via defeatOneD
 
 attribute [irreducible] defeatOneDef
 
+/-- Parameterized `𝗜𝚺₁` primitive recursion realization for `advTableBlueprintOf`. -/
 noncomputable def advTableConstructionOf (DefDef : 𝚺ᴬ₁.Semisentence 4)
     (hD : 𝚺ᴬ₁-Function₃[V] defeatOneV via DefDef) : PR.Construction V (advTableBlueprintOf DefDef) where
   zero _ := 0
@@ -5715,11 +6002,14 @@ noncomputable def advTableConstructionOf (DefDef : 𝚺ᴬ₁.Semisentence 4)
   zero_defined := .mk fun _ => by simp [advTableBlueprintOf]
   succ_defined := .mk fun _ => by simp [advTableBlueprintOf, hD.iff]
 
+/-- Concrete `𝗜𝚺₁` primitive recursion realization of `advTableBlueprint`. -/
 noncomputable def advTableConstruction : PR.Construction V advTableBlueprint :=
   advTableConstructionOf defeatOneDef defeatOne_defined
 
+/-- Adversarial injective table at instance `n` built by iterating `defeatOneV` across all candidate codes `w < d`. -/
 noncomputable def advTableV (n d : V) : V := advTableConstruction.result ![n] d
 
+/-- Evaluation correctness of `advTableDef`. -/
 @[simp] theorem advTableDef_eval (L d n : V) :
     advTableDef.val.Evalb ![L, d, n] ↔ L = advTableV n d := by
   have hv1 : (fun _ : Fin 1 => n) = ![n] := funext fun j => j.cases rfl fun j => Fin.elim0 j
@@ -5730,15 +6020,19 @@ instance advTable_defined : 𝚺ᴬ₁-Function₂[V] (fun d n => advTableV n d)
 
 attribute [irreducible] advTableDef
 
+/-- With `d = 0` candidates, `advTableV n 0` is the empty sequence `0`. -/
 @[simp] theorem advTableV_zero (n : V) : advTableV n 0 = 0 :=
   advTableConstruction.result_zero ![n]
 
+/-- Extending `advTableV` from `d` to `d + 1` applies `defeatOneV d n`. -/
 @[simp] theorem advTableV_succ (n d : V) :
     advTableV n (d + 1) = defeatOneV d n (advTableV n d) :=
   advTableConstruction.result_succ ![n] d
 
+/-- Trigger instance index `dominationWitness ((d + 2)^2 + 4) d d` at which `switchedOracleV` activates `advTableV (triggerN d) d`. -/
 noncomputable def triggerN (d : V) : V := dominationWitness ((d + 2) * (d + 2) + 4) d d
 
+/-- Evaluation correctness of `triggerNDef`. -/
 @[simp] theorem triggerNDef_eval (n d : V) :
     triggerNDef.val.Evalb ![n, d] ↔ n = triggerN d := by
   simp [triggerNDef, triggerN, dominationWitness, dominationExponent]
@@ -5804,9 +6098,11 @@ private theorem switchedOracle_exists_unique (n u : V) :
     · exact False.elim (hex d hdn hdL hnd)
     · rfl
 
+/-- Arithmetized consistency-switched oracle function in `V`, uniquely defined by `switchedOracleDef`. -/
 noncomputable def switchedOracleV (n u : V) : V :=
   Classical.choose (switchedOracle_exists_unique n u)
 
+/-- Evaluation correctness of `switchedOracleDef`. -/
 @[simp] theorem switchedOracleDef_eval (r n u : V) :
     switchedOracleDef.val.Evalb ![r, n, u] ↔ r = switchedOracleV n u :=
   let h := Classical.choose_spec (switchedOracle_exists_unique n u)
@@ -5815,11 +6111,13 @@ noncomputable def switchedOracleV (n u : V) : V :=
 instance switchedOracle_defined : 𝚺ᴬ₁-Function₂[V] switchedOracleV via switchedOracleDef := .mk fun v => by
   rw [Matrix.fun_eq_vec_three v]; exact switchedOracleDef_eval _ _ _
 
+/-- In any model with no `Peano` contradiction proof (`∀ d, ¬leastProof d`), `switchedOracleV` is identically `0`. -/
 theorem switchedOracleV_eq_zero_of_no_proof (hNo : ∀ d : V, ¬PNP.FiniteObstruction.leastProof.val.Evalb ![d])
     (n u : V) : switchedOracleV n u = 0 := by
   rw [eq_comm, ← switchedOracleDef_eval, switchedOracleDef_eval_iff]
   right; exact ⟨fun d _ => Or.inl (hNo d), rfl⟩
 
+/-- When `d₀` is the least `Peano` contradiction proof, `switchedOracleV n' u` returns `lookup1V (advTableV (triggerN d₀) d₀) u` at `n' = triggerN d₀` and `0` elsewhere. -/
 theorem switchedOracleV_at_trigger {d₀ : V} (hd₀ : PNP.FiniteObstruction.leastProof.val.Evalb ![d₀])
     (n' u : V) :
     switchedOracleV n' u = by classical exact if n' = triggerN d₀ then lookup1V (advTableV (triggerN d₀) d₀) u else 0 := by
@@ -5841,7 +6139,9 @@ end SwitchedOracleISigma1
 
 /-! ### Part 4D: `Peano` Properties of `switchedOracleV`, Baseline `const01Prog`, and Nonstandard `patchCode` -/
 
+/-- Two-instruction baseline solver outputting the pair `(0, 1)` and halting; solves `vProgPPP` everywhere when the oracle is identically `0`. -/
 def const01Prog : Prog := [mkConst 0 (Nat.pair 0 1), mkHalt]
+/-- Gödel code (`Encodable.encode`) of `const01Prog`. -/
 def const01Code : Nat := Encodable.encode const01Prog
 
 section SwitchedOraclePeano
@@ -5987,6 +6287,7 @@ private theorem advTableV_props (n d : V) :
         · rw [advTableV_succ]; exact prefixSeq_refl hND1.1) d
 end
 
+/-- Range bound in `Peano`: `switchedOracleV n u < 2^n` for all `n, u`, ensuring every instance admits a Pigeonhole collision. -/
 theorem switchedOracleV_lt_pow2 (n u : V) : switchedOracleV n u < power 2 n := by
   fast_pa V
   have hdef : switchedOracleDef.val.Evalb ![switchedOracleV n u, n, u] :=
@@ -6010,6 +6311,8 @@ theorem switchedOracleV_lt_pow2 (n u : V) : switchedOracleV n u < power 2 n := b
     exact lt_of_le_of_lt ((lookup1V_le_lh _ _).trans (hlh.trans hmul)) hdom
   · rw [h0]; exact power_pos (by norm_num) n
 
+/-- Adversarial diagonalization in `Peano`: if `d₀` is the least contradiction proof, no clocked solver code `w < d₀`
+outputs a valid `vCodePPP` collision at `N = triggerN d₀`. -/
 theorem switchedOracleV_defeats_lt {d₀ w : V} (hd₀ : PNP.FiniteObstruction.leastProof.val.Evalb ![d₀])
     (hw : w < d₀) :
     let N := triggerN d₀
@@ -6055,6 +6358,7 @@ theorem switchedOracleV_defeats_lt {d₀ w : V} (hd₀ : PNP.FiniteObstruction.l
     exact ne_of_lt huv (lookup1V_inj_of_noDup hLF1NZ hLFeq)
   · simp [hh, e, T] at heval
 
+/-- `const01Code` halts within `2 * (x + 1)^0 = 2` steps returning `⟪0, 1⟫` on every input `x`. -/
 theorem const01_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     (x : V) : evalRAM2V ODef O (const01Code : V) x 0 ((2 : V) * power (x + 1) 0) = ⟪0, 1⟫ + 1 := by
   fast_pa V; classical
@@ -6119,6 +6423,7 @@ private theorem patchCode_nth (N yStar : V) :
   simp only [patchCode, s8, s7, s6, s5, s4, s3, s2, s1, nth_adjoin_zero, and_self]
 end
 
+/-- `patchCode N yStar` halts within `8 * (x + 1)^0 = 8` steps, outputting `yStar` at `x = N` and `⟪0, 1⟫` for `x ≠ N`. -/
 theorem patchCode_execV {ODef : 𝚺ᴬ₁.Semisentence 3} {O : V → V → V} [hO : 𝚺ᴬ₁-Function₂[V] O via ODef]
     (N yStar x : V) :
     evalRAM2V ODef O (patchCode N yStar) x 0 ((8 : V) * power (x + 1) 0) =
@@ -6182,13 +6487,15 @@ end SwitchedOraclePeano
 
 /-! ### Part 4E: Computable `switchedOracleNat`, Unconditional `TFNP_Q4`, and `¬TFNP_Q1 ∧ ¬TFNP_Q2 ∧ ¬TFNP_Q3` -/
 
-/-- Computable `#[]`-axiom standard-model oracle function matching `switchedOracleV` under `[Entailment.Consistent Peano]`. -/
+/-- Standard-model `Nat` trigger index `2^(2 * (((d + 2)^2 + 4) + 2 * d + 2))` matching `triggerN d`. -/
 def triggerNNat (d : Nat) : Nat := 2 ^ (2 * (((d + 2) * (d + 2) + 4) + d + d + 2))
 
+/-- Computable axiom-free standard-model indicator matching `switchedOracleV (V := Nat)` under `[Entailment.Consistent Peano]`. -/
 def switchedOracleNat (n u : Nat) : Nat :=
   let _ := u
   if (List.range (n + 1)).any (fun d => leastProofBool d && (n == triggerNNat d)) then 1 else 0
 
+/-- Under `[Entailment.Consistent Peano]`, `switchedOracleNat` is identically `0` on `Nat`. -/
 theorem switchedOracleNat_eq_zero_of_consistent [Entailment.Consistent Peano] (n u : Nat) :
     switchedOracleNat n u = 0 := by
   have hno : ∀ d : Nat, leastProofBool d = false := fun d => by
@@ -6199,6 +6506,7 @@ theorem switchedOracleNat_eq_zero_of_consistent [Entailment.Consistent Peano] (n
       exact False.elim (((standard_consistent Peano).mpr inferInstance) ⟨d, hp.1⟩)
   simp [switchedOracleNat, hno]
 
+/-- Under `[Entailment.Consistent Peano]`, `switchedOracleNat` agrees pointwise with `switchedOracleV (V := Nat)`. -/
 theorem switchedOracleNat_eq_switchedOracleV_of_consistent [Entailment.Consistent Peano] (n u : Nat) :
     switchedOracleNat n u = switchedOracleV (V := Nat) n u := by
   rw [switchedOracleNat_eq_zero_of_consistent n u]
@@ -6206,10 +6514,12 @@ theorem switchedOracleNat_eq_switchedOracleV_of_consistent [Entailment.Consisten
   intro d hd
   exact ((standard_consistent Peano).mpr inferInstance) ⟨d, (PNP.FiniteObstruction.leastProof_eval (V := Nat) d).mp hd |>.1⟩
 
+/-- `Peano` proves `vCodePPP` halts within `25 * (n + 1)` steps under `switchedOracleDef`. -/
 theorem switched_pa_verifier_clocked :
     Peano ⊢ tfnpVerifierClocked switchedOracleDef vCodePPP 25 1 :=
   pa_vCodePPP_clocked switchedOracleDef fun M _ _ => ⟨switchedOracleV (V := M), inferInstance⟩
 
+/-- `Peano` proves every instance `n` has a `vCodePPP`-verified collision under `switchedOracleDef`. -/
 theorem switched_pa_search_total :
     Peano ⊢ tfnpSearchTotal switchedOracleDef vCodePPP 25 1 :=
   pa_vCodePPP_total switchedOracleDef fun M _ _ =>
@@ -6256,6 +6566,7 @@ theorem switched_pa_q4 : TFNP_Q4 switchedOracleDef vCodePPP 25 1 :=
   pa_tfnp_q4_unconditional switchedOracleDef (fun M _ _ => ⟨switchedOracleV (V := M), inferInstance⟩)
     vCodePPP 25 1 switched_pa_verifier_clocked switched_pa_search_total
 
+/-- Unconditional `Peano` provability of `tfnpPsi` for the universal solver `uTFNPCode vCodePPP` under `switchedOracleDef`. -/
 theorem switched_pa_uTFNP_psi :
     Peano ⊢ (tfnpPsi switchedOracleDef vCodePPP 25 1)/[(↑(uTFNPCode vCodePPP) : ClosedTerm ℒₒᵣ)] :=
   Entailment.mdp
@@ -6283,10 +6594,12 @@ theorem switched_tfnpCert_forces_cutoff (w : Nat) :
     exact switchedOracleV_defeats_lt hd₀ hlt ⟨y, heval, h25 ▸ hver⟩
   rw [models_iff]; evalb_simp [firstProofAtMost]; exact hgoal
 
+/-- Under `[Entailment.Consistent Peano]`, no standard solver-clock code `w : Nat` is certified in `Peano` for the switched `PPP^O` problem. -/
 theorem switched_no_pa_cert [Entailment.Consistent Peano] (w : Nat) :
     Peano ⊬ (tfnpCert switchedOracleDef vCodePPP 25 1)/[(↑w : ClosedTerm ℒₒᵣ)] :=
   least_proof_obstruction _ w (switched_tfnpCert_forces_cutoff w)
 
+/-- Under `[Entailment.Consistent Peano]`, `TFNP_Q1` fails for the switched `PPP^O` instance. -/
 theorem switched_not_q1 [Entailment.Consistent Peano] :
     ¬TFNP_Q1 switchedOracleDef vCodePPP 25 1 := by
   intro h1
@@ -6294,12 +6607,14 @@ theorem switched_not_q1 [Entailment.Consistent Peano] :
     (h1 switched_pa_tfnpExists)
   exact switched_no_pa_cert w hw
 
+/-- Under `[Entailment.Consistent Peano]`, `TFNP_Q2` fails for the switched `PPP^O` instance. -/
 theorem switched_not_q2 [Entailment.Consistent Peano] :
     ¬TFNP_Q2 switchedOracleDef vCodePPP 25 1 := by
   intro h2
   obtain ⟨w, hw⟩ := (stability_iff_conditional_pa_certificate _ (tfnpCert_supported switchedOracleDef vCodePPP 25 1)).mp h2
   exact switched_no_pa_cert w (Entailment.mdp hw switched_pa_tfnpExists)
 
+/-- Under `[Entailment.Consistent Peano]`, `TFNP_Q3` fails for the switched `PPP^O` instance. -/
 theorem switched_not_q3 [Entailment.Consistent Peano] :
     ¬TFNP_Q3 switchedOracleDef vCodePPP 25 1 := by
   intro h3
@@ -6308,6 +6623,7 @@ theorem switched_not_q3 [Entailment.Consistent Peano] :
   obtain ⟨w, hw⟩ := h3 hNat
   exact switched_no_pa_cert w hw
 
+/-- Under `[Entailment.Consistent Peano]`, `Peano` certifies no standard polynomial halting clock `(c, k)` for `uTFNPCode vCodePPP`. -/
 theorem switched_uTFNP_no_pa_clock [Entailment.Consistent Peano] (c k : Nat) :
     Peano ⊬ (tfnpRunsWithinMatrix switchedOracleDef)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, ↑(uTFNPCode vCodePPP)] := by
   intro hck
@@ -6316,6 +6632,7 @@ theorem switched_uTFNP_no_pa_clock [Entailment.Consistent Peano] (c k : Nat) :
     vCodePPP 25 1 switched_pa_verifier_clocked switched_pa_search_total switched_pa_tfnpExists).1
   exact switched_not_q1 (hiff.mpr ⟨c, k, hck⟩)
 
+/-- Under `[Entailment.Consistent Peano]`, `Peano` certifies no standard combined solver-and-clock `(c, k)` (`tfnpPsiMatrix`) for `uTFNPCode vCodePPP`. -/
 theorem switched_uTFNP_no_pa_psi_clock [Entailment.Consistent Peano] (c k : Nat) :
     Peano ⊬ (tfnpPsiMatrix switchedOracleDef vCodePPP 25 1)/[(↑k : ClosedTerm ℒₒᵣ), ↑c, ↑(uTFNPCode vCodePPP)] := by
   intro hck
@@ -6324,6 +6641,8 @@ theorem switched_uTFNP_no_pa_psi_clock [Entailment.Consistent Peano] (c k : Nat)
     vCodePPP 25 1 switched_pa_verifier_clocked switched_pa_search_total switched_pa_tfnpExists).2.1
   exact switched_not_q1 (hiff.mpr ⟨c, k, hck⟩)
 
+/-- Intuitionistic consequences in `Heyting` for `uTFNPCode vCodePPP` under `[Entailment.Consistent Peano]`:
+`intuitionisticReading (tfnpPsi/[↑(uTFNPCode vCodePPP)])` is doubly negated (`HA ⊢ ∼∼φ`) yet unprovable (`HA ⊬ φ`) and unstable (`HA ⊬ ∼∼φ 🡒 φ`). -/
 theorem switched_uTFNP_heyting_consequences [Entailment.Consistent Peano] :
     (StandardRoot.Heyting ⊢ ∼∼(intuitionisticReading ((tfnpPsi switchedOracleDef vCodePPP 25 1)/[(↑(uTFNPCode vCodePPP) : ClosedTerm ℒₒᵣ)]))) ∧
     (StandardRoot.Heyting ⊬ intuitionisticReading ((tfnpPsi switchedOracleDef vCodePPP 25 1)/[(↑(uTFNPCode vCodePPP) : ClosedTerm ℒₒᵣ)])) ∧

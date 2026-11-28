@@ -1,12 +1,12 @@
 import PNP.SanthanamMA1LowerBound
 
 /-!
-# The Ultimate Karp–Lipton Collapse to `OM` & Input-Oblivious 2nd-Level PH Lattice (`J12`)
+# The Ultimate Karp–Lipton Collapse to `OM` & Input-Oblivious 2nd-Level PH Lattice
 
-Phase-3 Possibility Tree Node `J12` (Chokepoint 2A bleeding edge — Hirsch & Volkovich `ECCC TR26-328`,
-*"The Ultimate Karp–Lipton Collapse"*, and Hirsch, Volkovich, & Williams `ECCC TR26-250`,
-*"Input-oblivious complexity classes in the second level of the Polynomial Hierarchy"*), built directly
-on top of `ObliviousSymmetricKannan` (`F9`) and `SanthanamMA1LowerBound` (`F10`):
+Formalizes Hirsch & Volkovich (`ECCC TR26-328`, *"The Ultimate Karp–Lipton Collapse"*) and
+Hirsch, Volkovich, & Williams (`ECCC TR26-250`, *"Input-oblivious complexity classes in the second
+level of the Polynomial Hierarchy"*), built directly on top of `ObliviousSymmetricKannan` and
+`SanthanamMA1LowerBound`:
 
 1. **Section 1 — Pure `OracleCircuit` DAG Compiler, Table MUX, Universal Evaluator & Adleman Circuits (`[propext, Quot.sound]`):**
    Constructs `WExpr` / `emitWExpr`, `HasPolyCircuits₁`/`₂`/`₃`, `evalTableMuxCircuit` (`evalTable m T (x.take m)`
@@ -15,22 +15,23 @@ on top of `ObliviousSymmetricKannan` (`F9`) and `SanthanamMA1LowerBound` (`F10`)
 2. **Section 2 — Pure Choice-Free `SAT` Self-Reduction Circuit Compiler (`[propext, Quot.sound]`):**
    Builds CYK prefix-formula validation/evaluation + streaming `restrictWord` step-shift circuits
    computing `satSelfReduceO2PRel` inside `HasPolyCircuits₂`, proving `SAT ∈ P/poly → SAT ∈ ONP` choice-free.
-3. **Section 3 (`J12a`) — Input-Oblivious 2nd-Level PH Hierarchy & `om_inclusion_lattice`:**
+3. **Section 3 — Input-Oblivious 2nd-Level PH Hierarchy & `om_inclusion_lattice`:**
    Formalizes `InPolyONP`, `InPolyOMA` (`BP · prONP`), `InPolyOMIN` (`= OL_2^P`), `InPolyOM`
    (Hirsch–Volkovich three-stage Generator–Tester–Decoder `OGTD`), `InPolyOM_OGTD` (oracle-generator `OGTD`),
    `InPolyP_prOMA`, `InPolyZPP_ONP`, and `InPolyONP_prONP`, proving `om_inclusion_lattice` including
    `O_2^p ↔ ONP^{prONP}`.
-4. **Section 4 (`J12b`) — Ultimate Karp–Lipton Collapse to `OM` & Lower Bounds:**
+4. **Section 4 — Ultimate Karp–Lipton Collapse to `OM` & Lower Bounds:**
    Proves `ultimate_karp_lipton_collapse_to_OM` (`InPPoly satWord` collapses `satWord`, `kannanHardLang c k`,
    and self-reducible `InPolySigma2` / `InPolyPi2` languages into `InPolyOM`), `om_vs_np_circuit_dichotomy`,
    100% zero-`LEM` `constructive_om_finite_window_dichotomy`, and conditional `OMIN`/`OM` fixed-poly lower bounds.
-5. **Section 5 (`J12c = BARRIER`) — Exact Input-Oblivious `P/poly` Ceiling & `OM ↔ MA/1 ↔ NP/1 ↔ NP` Escape Hatches:**
+5. **Section 5 — Exact Input-Oblivious `P/poly` Ceiling & `OM ↔ MA/1 ↔ NP/1 ↔ NP` Escape Hatches:**
    Proves unconditionally (`100%` `[propext, Quot.sound]`) `inPolyOM_subseteq_inPPoly` and
    `om_ppoly_ceiling_blocks_unconditional_superpoly` across `ONP`, `OMA`, `OM`, `OMIN`, `InCircuitO2P`,
-   isolating the exact two escape hatches beyond `J12` and bundling `j12_ultimate_karp_lipton_om_synthesis`.
+   isolating the exact two escape hatches beyond the oblivious ceiling and bundling
+   `j12_ultimate_karp_lipton_om_synthesis`.
 
-Scope discipline (`PNP/AGENTS.md`): Zero custom axioms, zero `sorry`, zero unconditional overclaims
-(`OM ⊄ P/poly`, `NP ⊄ P/poly`, or `P ≠ NP`).
+Scope note: Zero custom axioms, zero `sorry`, and zero unconditional overclaims (`OM ⊄ P/poly`,
+`NP ⊄ P/poly`, or `P ≠ NP` remain open).
 -/
 
 namespace PNP.UltimateKarpLiptonOM
@@ -43,6 +44,7 @@ open PNP.SymmetricAlternationKannan
 open PNP.ObliviousSymmetricKannan
 open PNP.SanthanamMA1LowerBound
 
+/-- Binary input word type, aliasing `PNP.OracleCircuit.Word`. -/
 abbrev Word := PNP.OracleCircuit.Word
 
 /-! ## Section 1: Choice-Free Pure `OracleCircuit` Compiler & Combinators -/
@@ -116,6 +118,7 @@ inductive WExpr where
   | or (e₁ e₂ : WExpr)
   deriving Repr
 
+/-- Well-formedness of a `WExpr` relative to `n` input wires and `W` previously emitted gate wires. -/
 def WExpr.wf (n W : Nat) : WExpr → Prop
   | .const _ => True
   | .input i => i < n
@@ -124,6 +127,7 @@ def WExpr.wf (n W : Nat) : WExpr → Prop
   | .and e₁ e₂ => e₁.wf n W ∧ e₂.wf n W
   | .or e₁ e₂ => e₁.wf n W ∧ e₂.wf n W
 
+/-- Upper bound on the number of `OracleCircuit.Gate`s emitted by `emitWExpr` for a `WExpr`. -/
 def WExpr.cost : WExpr → Nat
   | .const _ | .input _ => 1
   | .wire _ => 0
@@ -131,6 +135,7 @@ def WExpr.cost : WExpr → Nat
   | .and e₁ e₂ => e₁.cost + e₂.cost + 1
   | .or e₁ e₂ => e₁.cost + e₂.cost + 4
 
+/-- Combinational Boolean semantics of `WExpr` over input word `z` and prior gate values `vals`. -/
 def WExpr.eval (z vals : Word) : WExpr → Bool
   | .const b => b
   | .input i => OracleCircuit.lookup z i
@@ -168,6 +173,7 @@ private theorem wExpr_eval_agree {n W : Nat} {e : WExpr} (hwf : e.wf n W)
   | and _ _ ih₁ ih₂ => exact congrArg₂ (· && ·) (ih₁ hwf.1) (ih₂ hwf.2)
   | or _ _ ih₁ ih₂ => exact congrArg₂ (· || ·) (ih₁ hwf.1) (ih₂ hwf.2)
 
+/-- Compile a `WExpr` into pure `OracleCircuit.Gate`s appended onto `gs`, returning `(gs', outIdx)`. -/
 def emitWExpr (gs : List OracleCircuit.Gate) : WExpr → List OracleCircuit.Gate × Nat
   | .const false => (gs ++ [Gate.falsum], gs.length)
   | .const true => (gs ++ [Gate.verum], gs.length)
@@ -376,11 +382,13 @@ def compileWExprPure (n : Nat) (e : WExpr) : OracleCircuit.Circuit :=
   let r := emitWExpr [] e
   ⟨n, r.1, r.2⟩
 
+/-- `compileWExprPure n e` is well-formed whenever `e.wf n 0`. -/
 theorem compileWExprPure_wellFormed {n : Nat} {e : WExpr} (hwf : e.wf n 0) :
     (compileWExprPure n e).WellFormed := by
   have h := emitWExpr_spec n e [] (fun i => absurd i.isLt (Nat.not_lt_zero _)) hwf
   exact pureGatesWF_wellFormed h.1 h.2.2.2.1
 
+/-- `compileWExprPure n e` contains no `.oracle` gates. -/
 theorem compileWExprPure_pure {n : Nat} {e : WExpr} (hwf : e.wf n 0) :
     ∀ g ∈ (compileWExprPure n e).gates, ∀ us, g ≠ OracleCircuit.Gate.oracle us := by
   have h := emitWExpr_spec n e [] (fun i => absurd i.isLt (Nat.not_lt_zero _)) hwf
@@ -388,16 +396,19 @@ theorem compileWExprPure_pure {n : Nat} {e : WExpr} (hwf : e.wf n 0) :
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hg
   exact (h.1 ⟨i, hi⟩).2 us
 
+/-- Gate count of `compileWExprPure n e` is bounded above by `e.cost`. -/
 theorem compileWExprPure_gates_length_le {n : Nat} {e : WExpr} (hwf : e.wf n 0) :
     (compileWExprPure n e).gates.length ≤ e.cost := by
   have h := emitWExpr_spec n e [] (fun i => absurd i.isLt (Nat.not_lt_zero _)) hwf
   simpa only [compileWExprPure, List.length_nil, Nat.zero_add] using h.2.2.1
 
+/-- Pure evaluation of `compileWExprPure n e` on `z` equals `e.eval z []`. -/
 theorem compileWExprPure_evalPure {n : Nat} {e : WExpr} (hwf : e.wf n 0) (z : Word) :
     evalPure (compileWExprPure n e) z = e.eval z [] := by
   have h := emitWExpr_spec n e [] (fun i => absurd i.isLt (Nat.not_lt_zero _)) hwf
   simpa only [evalPure, OracleCircuit.evaluate, compileWExprPure, OracleCircuit.evalGates] using h.2.2.2.2 z
 
+/-- Quadratic bit-length upper bound `8 * (n + |C.gates| + 1)^2` on the encoding of a well-formed pure circuit. -/
 theorem encode_pure_circuit_length_le {n : Nat} (C : OracleCircuit.Circuit)
     (hwf : C.WellFormed) (hvc : C.varCount = n)
     (hpure : ∀ g ∈ C.gates, ∀ us, g ≠ OracleCircuit.Gate.oracle us) :
@@ -534,11 +545,13 @@ private theorem emitWExprList_spec (n : Nat) :
 
 attribute [local irreducible] emitWExprList
 
+/-- Balanced/nested conjunction of a list of `WExpr`s (empty list = `.const true`). -/
 def wAndList : List WExpr → WExpr
   | [] => .const true
   | [e] => e
   | e :: es => .and e (wAndList es)
 
+/-- Nested disjunction of a list of `WExpr`s (empty list = `.const false`). -/
 def wOrList : List WExpr → WExpr
   | [] => .const false
   | [e] => e
@@ -813,6 +826,7 @@ def evalTableMuxCircuit (n ng m : Nat) : OracleCircuit.Circuit :=
   if m ≤ n then compileWExprPure (n + ng) (tableMuxExpr n ng m 0 0)
   else ⟨n + ng, [.falsum], 0⟩
 
+/-- Combined encoding-size, well-formedness, purity, and exact evaluation specification for `evalTableMuxCircuit`. -/
 theorem evalTableMuxCircuit_spec (n ng m : Nat) :
     let C := evalTableMuxCircuit n ng m
     (OracleCircuit.encode C).length ≤ 8 * (n + ng + 10 * 2 ^ m + 1) ^ 2 ∧
@@ -1557,6 +1571,7 @@ def universalEvalCircuit (n S : Nat) : OracleCircuit.Circuit :=
     ⟨n + W, rFin.1, rFin.2⟩
   else ⟨n + synthWitnessLen S, [OracleCircuit.Gate.falsum], 0⟩
 
+/-- Combined encoding-size, well-formedness, purity, and exact evaluation specification for `universalEvalCircuit`. -/
 theorem universalEvalCircuit_spec (n S : Nat) (hS : 0 < S) :
     let W := synthWitnessLen S
     let C := universalEvalCircuit n S
@@ -1767,6 +1782,7 @@ private theorem pickIdx_append_replicate_false (K : Nat) (w : Word) (d off : Nat
     funext i; exact lookup_append_replicate_false w d (off + i)
   simp only [pickIdx, hfn]
 
+/-- Trailing `false` padding does not affect `witnessToCircuit n S`. -/
 theorem witnessToCircuit_pad_false (n S : Nat) (w : Word) (d : Nat) :
     witnessToCircuit n S (w ++ List.replicate d false) = witnessToCircuit n S w := by
   unfold witnessToCircuit
@@ -1793,6 +1809,7 @@ def universalEvalSliceCircuit (n m S : Nat) : OracleCircuit.Circuit :=
   else
     liftVarCount (n + m) (universalEvalCircuit n S)
 
+/-- Combined encoding-size, well-formedness, purity, and exact evaluation specification for `universalEvalSliceCircuit`. -/
 theorem universalEvalSliceCircuit_spec (n m S : Nat) (hS : 0 < S) :
     let W := synthWitnessLen S
     let C := universalEvalSliceCircuit n m S
@@ -1987,6 +2004,7 @@ private theorem emitCountLoop_eval (n t wT : Nat) :
 
 attribute [local irreducible] emitCountLoop
 
+/-- Emit pure threshold-counting gates testing whether at least `th` wires in `ws` evaluate to `true`. -/
 def emitCountThreshold (gs : List OracleCircuit.Gate) (ws : List Nat) (th : Nat) :
     List OracleCircuit.Gate × Nat :=
   if th = 0 then emitWExpr gs (.const true)
@@ -2235,6 +2253,7 @@ def composeHardwireCircuit (n _m : Nat) (C : OracleCircuit.Circuit) (Rs : List W
   let res := emitCountThreshold r.1 r.2 th
   ⟨n, res.1, res.2⟩
 
+/-- Combined encoding-size, well-formedness, purity, and threshold-counting specification for `composeHardwireCircuit`. -/
 theorem composeHardwireCircuit_spec (n m : Nat) (C : OracleCircuit.Circuit) (Rs : List Word) (th : Nat)
     (hwf : C.WellFormed) (hvc : C.varCount = n + m)
     (hpure : ∀ g ∈ C.gates, ∀ us, g ≠ OracleCircuit.Gate.oracle us)
@@ -3540,6 +3559,7 @@ def satWordVerifierCircuit (n ma : Nat) : OracleCircuit.Circuit :=
   let r := emitWExpr st.1 (wOrList (st.2.map .wire))
   ⟨n + ma, r.1, r.2⟩
 
+/-- Combined encoding-size, well-formedness, purity, and exact evaluation specification for `satWordVerifierCircuit`. -/
 theorem satWordVerifierCircuit_spec (n ma : Nat) :
     let C := satWordVerifierCircuit n ma
     (OracleCircuit.encode C).length ≤
@@ -3623,17 +3643,20 @@ private theorem satWordVerifierCircuit_encode_le (n ma : Nat) (hma : ma ≤ n + 
     rw [Nat.mul_pow, ← Nat.pow_mul B 4 2, show 4 * 2 = 8 from rfl]; omega
   exact Nat.le_trans hl (Nat.le_trans (Nat.mul_le_mul_left 8 (Nat.pow_le_pow_left hbase 2)) (Nat.le_of_eq h8))
 
+/-- `satWordVerifier` admits polynomial-size pure circuits (`HasPolyCircuits₂ satWordVerifier 1 1 96800 8`). -/
 theorem satWordVerifier_hasPolyCircuits2 :
     HasPolyCircuits₂ satWordVerifier 1 1 96800 8 := fun n ma hma =>
   let ⟨_, hwf, hvc, _, hev⟩ := satWordVerifierCircuit_spec n ma
   ⟨satWordVerifierCircuit n ma, satWordVerifierCircuit_encode_le n ma (by simpa only [Nat.one_mul, Nat.pow_one] using hma),
     hwf, hvc, hev⟩
 
+/-- Gate count of any `OracleCircuit.Circuit` is at most its encoded bit length. -/
 theorem gates_length_le_encode (C : OracleCircuit.Circuit) :
     C.gates.length ≤ (OracleCircuit.encode C).length := by
   simp only [OracleCircuit.encode, List.length_append, OracleCircuit.unary_length]
   omega
 
+/-- Relocate wire indices inside an `OracleCircuit.Gate` by `offset`, substituting input wires from `inWires`. -/
 def mapWiresGate (offset : Nat) (inWires : List Nat) : OracleCircuit.Gate → OracleCircuit.Gate
   | .falsum => .falsum
   | .verum => .verum
@@ -3727,10 +3750,12 @@ private theorem pureGatesWF_mapWiresGate (n : Nat) (inWires : List Nat) (C : Ora
         exact ⟨⟨by omega, by omega⟩, fun _ h => OracleCircuit.Gate.noConfusion h⟩
     | oracle us => exact absurd hg (hno us)
 
+/-- Inline a pure subcircuit `C` onto existing gate list `gs` wired to `inWires`, returning `(gs', outIdx)`. -/
 def emitSubCircuit (gs : List OracleCircuit.Gate) (inWires : List Nat) (C : OracleCircuit.Circuit) :
     List OracleCircuit.Gate × Nat :=
   (gs ++ C.gates.map (mapWiresGate gs.length inWires), gs.length + C.output)
 
+/-- Combined well-formedness, purity, length, and evaluation specification for `emitSubCircuit`. -/
 theorem emitSubCircuit_spec (n : Nat) (gs : List OracleCircuit.Gate) (inWires : List Nat)
     (C : OracleCircuit.Circuit) (hwf0 : PureGatesWF n gs) (hwfC : C.WellFormed)
     (hvc : C.varCount = inWires.length)
@@ -3775,6 +3800,7 @@ def restrictStep (b : Bool) (s : Nat) (bit : Bool) : Nat × Word :=
   | 4 => if bit then (5, [true, true, true]) else (0, if b then [false, true, false, false] else [false, false])
   | _ => if bit then (5, [true]) else (0, [false])
 
+/-- Streaming 8-state finite transducer running `restrictStep b` across a binary formula encoding. -/
 def restrictRun (b : Bool) : Nat → Word → Nat × Word
   | s, [] => (s, [])
   | s, bit :: xs =>
@@ -3782,6 +3808,7 @@ def restrictRun (b : Bool) : Nat → Word → Nat × Word
       let rest := restrictRun b step.1 xs
       (rest.1, step.2 ++ rest.2)
 
+/-- Pure streaming formula-restriction function `restrictWord b xs := (restrictRun b 6 xs).2`. -/
 def restrictWord (b : Bool) (xs : Word) : Word :=
   (restrictRun b 6 xs).2
 
@@ -3806,6 +3833,7 @@ private theorem restrictStep_inv (b bit : Bool) {s : Nat} (hs : s < 8) :
   · cases bit <;> simp [restrictStep, restrictStatePot]
   · omega
 
+/-- `restrictRun` composes sequentially over word concatenation `xs ++ ys`. -/
 theorem restrictRun_append (b : Bool) (s : Nat) (xs ys : Word) :
     restrictRun b s (xs ++ ys) =
       let r1 := restrictRun b s xs
@@ -3816,6 +3844,7 @@ theorem restrictRun_append (b : Bool) (s : Nat) (xs ys : Word) :
   | cons bit tl ih =>
       simp only [List.cons_append, restrictRun, ih (restrictStep b s bit).1, List.append_assoc]
 
+/-- State invariant (`< 8`) and potential-bounded output length inequality for `restrictRun`. -/
 theorem restrictRun_length_le (b : Bool) :
     ∀ {s : Nat}, s < 8 → ∀ xs : Word,
       (restrictRun b s xs).1 < 8 ∧
@@ -3829,6 +3858,7 @@ theorem restrictRun_length_le (b : Bool) :
       dsimp only [restrictRun]; rw [List.length_append, List.length_cons]
       exact ⟨ih'.1, by omega⟩
 
+/-- `restrictWord b xs` never increases bit length (`(restrictWord b xs).length ≤ xs.length`). -/
 theorem restrictWord_length_le (b : Bool) (xs : Word) :
     (restrictWord b xs).length ≤ xs.length := by
   have h := restrictRun_length_le b (s := 6) (by decide) xs
@@ -3850,12 +3880,14 @@ private theorem restrictRun_five_replicate_true (b : Bool) :
   | succ m ih =>
       simp only [List.replicate_succ, restrictRun, restrictStep, ↓reduceIte, ih, List.singleton_append]
 
+/-- `restrictRun b 6` strips one unary variable count bit from `unary (m + 1)`, entering body state `0`. -/
 theorem restrictHeader_unary (b : Bool) (m : Nat) :
     restrictRun b 6 (SATCertificate.unary (m + 1)) = (0, SATCertificate.unary m) := by
   simp only [SATCertificate.unary, List.replicate_succ, List.cons_append, restrictRun, restrictStep,
     ↓reduceIte, List.nil_append, restrictRun_append, restrictRun_seven_replicate_true]
   rfl
 
+/-- On any formula body `encodeBody f`, `restrictRun b 0` produces `encodeBody (f.restrict b)` and returns to state `0`. -/
 theorem restrictBody_encodeBody (b : Bool) :
     ∀ {m : Nat} (f : FiniteSearch.Formula (m + 1)),
       restrictRun b 0 (SATCertificate.encodeBody f) = (0, SATCertificate.encodeBody (f.restrict b)) := by
@@ -3883,6 +3915,7 @@ theorem restrictBody_encodeBody (b : Bool) :
         change restrictRun b 0 ([true, true, true, true] ++ (List.replicate j.val true ++ [false])) = _
         rw [restrictRun_append, hp]; dsimp only; rw [htl]; rfl
 
+/-- Exact correctness of streaming restriction: `restrictWord b (encodeFormula f) = encodeFormula (f.restrict b)`. -/
 theorem restrictWord_encodeFormula (b : Bool) {m : Nat} (f : FiniteSearch.Formula (m + 1)) :
     restrictWord b (SATCertificate.encodeFormula f) =
       SATCertificate.encodeFormula (f.restrict b) := by
@@ -4671,6 +4704,7 @@ private theorem restrictLoopCirc_spec (b : Bool) (N n : Nat) (xWires : List Nat)
       rw [List.length_append]
       exact hev_step
 
+/-- Emit pure combinational gates simulating `restrictWord b` on an `n`-bit input wire vector `xWires`. -/
 def restrictWordCirc (b : Bool) (n : Nat) (xWires : List Nat) (gs : List OracleCircuit.Gate) :
     List OracleCircuit.Gate × List Nat × List Nat :=
   let rF := emitWExpr gs (.const false)
@@ -4678,6 +4712,7 @@ def restrictWordCirc (b : Bool) (n : Nat) (xWires : List Nat) (gs : List OracleC
   let res := restrictLoopCirc b n xWires rF.2 rT.2 rT.1 n
   (res.1, res.2.2.1, res.2.2.2)
 
+/-- Combined well-formedness, gate-count, and exact output-bit/length specification for `restrictWordCirc`. -/
 theorem restrictWordCirc_spec (b : Bool) (N n : Nat) (xWires : List Nat)
     (gs : List OracleCircuit.Gate) (hwf0 : PureGatesWF N gs)
     (hx_len : xWires.length = n) (hx_mem : ∀ w ∈ xWires, w < gs.length) :
@@ -4729,6 +4764,7 @@ theorem restrictWordCirc_spec (b : Bool) (N n : Nat) (xWires : List Nat)
 
 /-! ### Section 2.4: Pure Self-Reducing `ONP` SAT Verifier (`satSelfReduceONPRel`) -/
 
+/-- `KannanTheorem.stripOracleCircuit C` contains no `.oracle` gates. -/
 theorem stripOracleCircuit_pure (C : OracleCircuit.Circuit) :
     ∀ g ∈ (KannanTheorem.stripOracleCircuit C).gates, ∀ us, g ≠ OracleCircuit.Gate.oracle us := by
   intro g hg us
@@ -4736,6 +4772,7 @@ theorem stripOracleCircuit_pure (C : OracleCircuit.Circuit) :
   obtain ⟨g₀, _, rfl⟩ := hg
   cases g₀ <;> simp [KannanTheorem.stripOracleGate]
 
+/-- `KannanTheorem.stripOracleCircuit` preserves circuit well-formedness. -/
 theorem stripOracleCircuit_wellFormed {C : OracleCircuit.Circuit} (hwf : C.WellFormed) :
     (KannanTheorem.stripOracleCircuit C).WellFormed := by
   refine ⟨by simp only [KannanTheorem.stripOracleCircuit, List.length_map]; exact hwf.1, fun ⟨i, hi⟩ => ?_⟩
@@ -4745,6 +4782,7 @@ theorem stripOracleCircuit_wellFormed {C : OracleCircuit.Circuit} (hwf : C.WellF
   cases hg : C.gates[i] <;> simp only [KannanTheorem.stripOracleGate, Gate.valid]
   all_goals simpa only [hg, Gate.valid] using hv
 
+/-- `KannanTheorem.stripOracleCircuit` preserves pure evaluation `evalPure`. -/
 theorem evalPure_stripOracleCircuit (C : OracleCircuit.Circuit) (z : Word) :
     evalPure (KannanTheorem.stripOracleCircuit C) z = evalPure C z := by
   have hg : ∀ (gs : List OracleCircuit.Gate) (acc : Word),
@@ -4760,6 +4798,7 @@ theorem evalPure_stripOracleCircuit (C : OracleCircuit.Circuit) (z : Word) :
         simp only [List.map_cons, OracleCircuit.evalGates, hev, ih]
   simp only [evalPure, OracleCircuit.evaluate, KannanTheorem.stripOracleCircuit, hg]
 
+/-- Stripping oracle gates never increases encoded circuit bit length. -/
 theorem encode_stripOracleCircuit_length_le (C : OracleCircuit.Circuit) :
     (OracleCircuit.encode (KannanTheorem.stripOracleCircuit C)).length ≤ (OracleCircuit.encode C).length := by
   have hgs : ∀ gs : List OracleCircuit.Gate,
@@ -4785,6 +4824,7 @@ private theorem strip_gates_le {C : OracleCircuit.Circuit} {B : Nat}
     (KannanTheorem.stripOracleCircuit C).gates.length ≤ B :=
   Nat.le_trans (gates_length_le_encode _) (Nat.le_trans (encode_stripOracleCircuit_length_le C) h)
 
+/-- Quadratic upper bound `synthWitnessLen S ≤ 9 * (S + 1)^2`. -/
 theorem synthWitnessLen_le (S : Nat) :
     KannanTheorem.synthWitnessLen S ≤ 9 * (S + 1) ^ 2 := by
   dsimp only [KannanTheorem.synthWitnessLen]
@@ -5208,6 +5248,7 @@ private theorem restrictGatedLoopCirc_spec (b : Bool) (N n : Nat) (actWires xWir
 
 attribute [local irreducible] restrictActWiresCirc restrictGatedLoopCirc
 
+/-- Emit pure combinational gates simulating `restrictWord b` on a dynamic-length word given by `(xWires, lenWires)`. -/
 def restrictWordSliceCirc (b : Bool) (n : Nat) (xWires lenWires : List Nat) (gs : List OracleCircuit.Gate) :
     List OracleCircuit.Gate × List Nat × List Nat :=
   let rF := emitWExpr gs (.const false)
@@ -5216,6 +5257,7 @@ def restrictWordSliceCirc (b : Bool) (n : Nat) (xWires lenWires : List Nat) (gs 
   let res := restrictGatedLoopCirc b n rAct.2 xWires rF.2 rT.2 rAct.1 n
   (res.1, res.2.2.1, res.2.2.2)
 
+/-- Combined well-formedness, gate-count, and exact evaluation specification for `restrictWordSliceCirc`. -/
 theorem restrictWordSliceCirc_spec (b : Bool) (N n : Nat) (xWires lenWires : List Nat)
     (gs : List OracleCircuit.Gate) (hwf0 : PureGatesWF N gs)
     (hx_len : xWires.length = n) (hx_mem : ∀ w ∈ xWires, w < gs.length)
@@ -5292,16 +5334,19 @@ theorem restrictWordSliceCirc_spec (b : Bool) (N n : Nat) (xWires lenWires : Lis
 
 attribute [local irreducible] restrictWordSliceCirc
 
+/-- Evaluate the `l`-th length-indexed circuit slice packed inside oblivious witness `w` on `cur.take l`. -/
 def sliceEval (S l : Nat) (w cur : Word) : Bool :=
   let W := KannanTheorem.synthWitnessLen S
   evalPure (KannanTheorem.witnessToCircuit l S ((w.drop (l * W)).take W)) (cur.take l)
 
+/-- One self-reduction step choosing branch `false` or `true` according to `sliceEval` on `restrictWord false cur`. -/
 def satSelfReduceStep (S : Nat) (w cur : Word) : Word × Bool :=
   let cur0 := restrictWord false cur
   let cur1 := restrictWord true cur
   let b0 := sliceEval S cur0.length w cur0
   (if b0 then cur0 else cur1, !b0)
 
+/-- Iterate `satSelfReduceStep` `t` times to extract a candidate `t`-bit satisfying assignment. -/
 def satSelfReduceLoop (S : Nat) (w : Word) : Nat → Word → Word × Word
   | 0, cur => (cur, [])
   | t + 1, cur =>
@@ -5309,9 +5354,11 @@ def satSelfReduceLoop (S : Nat) (w : Word) : Nat → Word → Word × Word
       let st := satSelfReduceStep S w r1.1
       (st.1, r1.2 ++ [st.2])
 
+/-- Input-oblivious `ONP` self-reduction verifier for `SAT`: extracts an assignment via `satSelfReduceLoop` and checks `satWordVerifier`. -/
 def satSelfReduceONPRel (S_fn : Nat → Nat) (x w : Word) : Bool :=
   satWordVerifier x (satSelfReduceLoop (S_fn x.length) w x.length x).2
 
+/-- Length invariants for `satSelfReduceLoop`: formula length never grows and assignment length equals `t`. -/
 theorem satSelfReduceLoop_length_le (S : Nat) (w : Word) (t : Nat) (cur : Word) :
     (satSelfReduceLoop S w t cur).1.length ≤ cur.length ∧
     (satSelfReduceLoop S w t cur).2.length = t := by
@@ -5325,6 +5372,7 @@ theorem satSelfReduceLoop_length_le (S : Nat) (w : Word) (t : Nat) (cur : Word) 
       · exact Nat.le_trans (restrictWord_length_le false _) ih.1
       · exact Nat.le_trans (restrictWord_length_le true _) ih.1
 
+/-- Composition identity splitting `satSelfReduceLoop` across `k₁ + k₂` steps. -/
 theorem satSelfReduceLoop_append (S : Nat) (w : Word) (k₁ k₂ : Nat) (cur : Word) :
     satSelfReduceLoop S w (k₁ + k₂) cur =
       let r1 := satSelfReduceLoop S w k₁ cur
@@ -5338,6 +5386,7 @@ theorem satSelfReduceLoop_append (S : Nat) (w : Word) (k₁ k₂ : Nat) (cur : W
       rw [ih]
       simp only [List.append_assoc]
 
+/-- Soundness of `satWordVerifier`: accepting any assignment `a` guarantees `satWord x = true`. -/
 theorem satWordVerifier_sound (x a : Word) (h : satWordVerifier x a = true) :
     SATCertificate.satWord x = true := by
   dsimp only [satWordVerifier, SATCertificate.satWord] at h ⊢
@@ -5348,6 +5397,7 @@ theorem satWordVerifier_sound (x a : Word) (h : satWordVerifier x a = true) :
       simp only [hd] at h ⊢
       exact (FiniteSearch.sat_iff_satisfiable f).mpr ⟨_, h⟩
 
+/-- Soundness of `satSelfReduceONPRel`: accepting any witness `w` guarantees `satWord x = true`. -/
 theorem satSelfReduceONPRel_sound (S_fn : Nat → Nat) (x w : Word)
     (h : satSelfReduceONPRel S_fn x w = true) :
     SATCertificate.satWord x = true :=
@@ -5398,6 +5448,7 @@ private theorem exists_sliceWitness_aux (n S : Nat)
           List.take_of_length_le (Nat.le_of_eq hy), evalPure_stripOracleCircuit]
         exact hev y hy
 
+/-- Assemble an oblivious witness `w` of length `(n + 1) * synthWitnessLen S` packing `SAT` circuits for all slices `l ≤ n`. -/
 theorem exists_satSelfReduceONPWitness (n S : Nat)
     (hC : ∀ l ≤ n, ∃ C : OracleCircuit.Circuit,
       C.WellFormed ∧ C.varCount = l ∧ (OracleCircuit.encode C).length ≤ S ∧
@@ -5493,6 +5544,7 @@ private theorem satSelfReduceLoop_preserves (n S : Nat) (w : Word)
           exact ⟨g₁.restrict true, rfl, hsat_true,
             by rw [List.length_append, List.length_singleton, hasg₁_len], hstep_eval true⟩
 
+/-- Completeness of `satSelfReduceONPRel`: any oblivious witness `w` correctly deciding `satWord` on slices `l ≤ n` decides all length-`n` inputs. -/
 theorem satSelfReduceONPRel_complete (S_fn : Nat → Nat) (n : Nat) (w : Word)
     (hOr : ∀ l ≤ n, ∀ y : Word, y.length = l → sliceEval (S_fn n) l w y = SATCertificate.satWord y) :
     ∀ x : Word, x.length = n → satSelfReduceONPRel S_fn x w = SATCertificate.satWord x := by
@@ -5555,6 +5607,7 @@ private theorem witnessToCircuit_drop_pad (l S D : Nat) (w : Word) :
       List.drop_replicate, List.take_replicate]
     simpa only [List.nil_append] using witnessToCircuit_pad_false l S [] (min W (D - (l * W - w.length)))
 
+/-- Pure universal slice evaluator circuit for length `l` with gate budget `S`. -/
 def evalWidthCircuit (S l : Nat) : OracleCircuit.Circuit :=
   KannanTheorem.stripOracleCircuit (universalEvalSliceCircuit l (KannanTheorem.synthWitnessLen S) S)
 
@@ -5562,6 +5615,7 @@ private def evalWidthGateBound (n S : Nat) : Nat :=
   8 * (n + KannanTheorem.synthWitnessLen S + 45 * S ^ 3 + 130 * S ^ 2 + 205 * S + 10) ^ 2 +
     (n + KannanTheorem.synthWitnessLen S)
 
+/-- Combined gate-count, well-formedness, purity, and exact `sliceEval` specification for `evalWidthCircuit`. -/
 theorem evalWidthCircuit_spec (n S l : Nat) (hS : 0 < S) (hl : l ≤ n) :
     let W := KannanTheorem.synthWitnessLen S
     let C := evalWidthCircuit S l
@@ -6146,6 +6200,7 @@ private theorem satSelfReduceLoopCirc_spec (N n S : Nat) (hS : 0 < S)
 
 attribute [local irreducible] satSelfReduceLoopCirc
 
+/-- Pure polynomial-size `OracleCircuit` implementing `satSelfReduceONPRel` on inputs of length `n` and witnesses of length `m`. -/
 def satSelfReduceONPCircuit (n m S : Nat) : OracleCircuit.Circuit :=
   let W := KannanTheorem.synthWitnessLen S
   let rF := emitWExpr [] (.const false)
@@ -6159,6 +6214,7 @@ def satSelfReduceONPCircuit (n m S : Nat) : OracleCircuit.Circuit :=
   let fin := emitSubCircuit loop.1 (rX.2 ++ loop.2.2.2) (satWordVerifierCircuit n n)
   ⟨n + m, fin.1, fin.2⟩
 
+/-- Combined gate-count, well-formedness, purity, and exact evaluation specification for `satSelfReduceONPCircuit`. -/
 theorem satSelfReduceONPCircuit_spec (n m S : Nat) (hS : 0 < S) :
     let W := KannanTheorem.synthWitnessLen S
     let C := satSelfReduceONPCircuit n m S
@@ -6334,6 +6390,7 @@ private theorem satWordVerifierCircuit_gates_le (n : Nat) :
     (satWordVerifierCircuit n n).gates.length ≤ 96800 * (n + 1) ^ 8 :=
   Nat.le_trans (gates_length_le_encode _) (satWordVerifierCircuit_encode_le n n (Nat.le_succ n))
 
+/-- `satSelfReduceONPRel S_fn` admits polynomial-size pure circuits (`HasPolyCircuits₂`) whenever `S_fn` is positive and polynomially bounded. -/
 theorem satSelfReduceONPRel_hasPolyCircuits2 (S_fn : Nat → Nat) (S_c S_k : Nat)
     (hS_pos : ∀ n, 0 < S_fn n) (hS_le : ∀ n, S_fn n ≤ S_c * (n + 1) ^ S_k)
     (by_c by_k : Nat) :
@@ -6442,7 +6499,7 @@ theorem satSelfReduceONPRel_hasPolyCircuits2 (S_fn : Nat → Nat) (S_c S_k : Nat
 
 end SATSelfReduction
 
-/-! ## Section 3 (`J12a`): Input-Oblivious 2nd-Level PH Hierarchy & `om_inclusion_lattice` -/
+/-! ## Section 3: Input-Oblivious 2nd-Level PH Hierarchy & `om_inclusion_lattice` -/
 
 section ObliviousSecondLevelLattice
 attribute [local irreducible] emitWExpr emitWExprList tableMuxExpr evalTableMuxCircuit pickBitAt pickIdxExprs emitUnivStep emitUnivLoop outLtGExpr universalEvalCircuit universalEvalSliceCircuit emitCountRow emitCountLoop emitCountThreshold composeHardwireLoop composeHardwireCircuit satBodyCellExprs satEmitCell satRowLoop satDPLoop satAllMLoop satWordVerifierCircuit emitSubCircuit restrictNextStateExprs restrictCtrlExprs restrictBufNextExpr restrictLenNextExpr restrictStepCirc restrictLoopCirc muxWExpr emitMuxList restrictActWiresCirc restrictGatedLoopCirc restrictWordSliceCirc evalWidthLoopCirc satSelfReduceBranchCirc satSelfReduceStepCirc satSelfReduceLoopCirc satSelfReduceONPCircuit
@@ -7473,7 +7530,7 @@ private theorem emitCircuitList_spec (n S : Nat) (gs : List OracleCircuit.Gate)
           exact evalGates_prefix_lookup z hsuf1 (hin w hw)
         rw [hhead, htail]
 
-/-! ### `J12a` Core Inclusion Lattice (`[propext, Quot.sound]`) -/
+/-! ### Core Input-Oblivious Inclusion Lattice (`[propext, Quot.sound]`) -/
 
 /-- `InPolyONP` lifts immediately to `InPoly_prONP` with complement NO-promise `!L`. -/
 theorem inPolyONP_implies_inPoly_prONP {L : Word → Bool} (hONP : InPolyONP L) :
@@ -7544,8 +7601,8 @@ theorem inPolyONP_implies_inPolyNP {L : Word → Bool} (hONP : InPolyONP L) :
     · exact False.elim (Bool.noConfusion ((hCorr x rfl).2 hLx w' hw' ▸ hV))
     · rfl
 
-/-- `InPoly_prOMA` lifts directly via `singleOracleQueryCircuit` to `InPolyP_prOMA`?
-Specifically `InPolyOMA L → InPolyP_prOMA L` via `(L, !L)` queries. -/
+/-- Inclusion `OMA ⊆ P^{prOMA}`: every `InPolyOMA` language is decided by a single-query oracle
+circuit against the promise problem `(L, !L)`. -/
 theorem inPolyOMA_implies_inPolyP_prOMA {L : Word → Bool} (hOMA : InPolyOMA L) :
     InPolyP_prOMA L := by
   refine ⟨L, fun x => !L x, 8, 2, hOMA, fun n => ?_⟩
@@ -10162,9 +10219,9 @@ theorem inCircuitO2P_iff_inCircuitONP_prONP (L : Word → Bool) :
     InCircuitO2P L ↔ InCircuitONP_prONP L :=
   ⟨inCircuitO2P_implies_inCircuitONP_prONP, inCircuitONP_prONP_implies_inCircuitO2P⟩
 
-/-- **`J12a` Inclusion Lattice** (`TR26-250` + `TR26-328`, `100%` `[propext, Quot.sound]`):
-establishes the full input-oblivious second-level PH lattice linking `ONP`, `OMA`, `OM`, `OM_OGTD`,
-`OMIN`, `O_2^P`, `S_2^P`, `P^{prOMA}`, `ZPP^{ONP}`, and both relational and circuit-bounded `O_2^P ↔ ONP^{prONP}`. -/
+/-- **Input-Oblivious Second-Level PH Inclusion Lattice** (`TR26-250` + `TR26-328`, `100%` `[propext, Quot.sound]`):
+establishes the full lattice linking `ONP`, `OMA`, `OM`, `OM_OGTD`, `OMIN`, `O_2^P`, `S_2^P`,
+`P^{prOMA}`, `ZPP^{ONP}`, and both relational and circuit-bounded `O_2^P ↔ ONP^{prONP}`. -/
 theorem om_inclusion_lattice (L : Word → Bool) :
     (InPolyONP L → InPolyOM L) ∧
     (InPolyONP L → InPolyOMA L) ∧
@@ -10199,10 +10256,10 @@ theorem om_inclusion_lattice (L : Word → Bool) :
 
 end ObliviousSecondLevelLattice
 
-/-! ## Section 4 (`J12b`): Ultimate Karp–Lipton Collapse to `OM` & Circuit Lower Bounds
+/-! ## Section 4: Ultimate Karp–Lipton Collapse to `OM` & Circuit Lower Bounds
 
-Mechanizes Hirsch–Volkovich (`ECCC TR26-328`) on top of `ObliviousSymmetricKannan` (`F9`) and
-`SanthanamMA1LowerBound` (`F10`), strengthening the Karp–Lipton collapse all the way from `O_2^p`
+Mechanizes Hirsch–Volkovich (`ECCC TR26-328`) on top of `ObliviousSymmetricKannan` and
+`SanthanamMA1LowerBound`, strengthening the Karp–Lipton collapse all the way from `O_2^p`
 down into `OM ⊆ OMIN ∩ P^{prOMA} ∩ ZPP^{ONP}` (`100%` `[propext, Quot.sound]` for the constructive
 collapse and finite-window dichotomy). -/
 
@@ -10580,9 +10637,8 @@ private theorem muxFlatExprs_spec {n B : Nat} (inWires : List Nat) (chunks : Lis
 
 attribute [local irreducible] muxBitWireExpr muxChunkExprs muxFlatExprs
 
-/-- **Circuit-NP Collapse (`100%` `[propext, Quot.sound]`):** Any `NP` language whose verifier has
-pure polynomial-size `OracleCircuit` realization (`HasPolyCircuits₂`) collapses into `InPolyONP`
-(and hence `InPolyOM`) whenever `SATCertificate.satWord ∈ P/poly`. -/
+/-- Exhaustive Boolean check certifying that pure circuit `C` has encoding length `≤ cf * (n + 1)^kf`,
+is well-formed with `n + mw` inputs, and computes `V x w` on all `x ∈ {0,1}^n, w ∈ {0,1}^{mw}`. -/
 private def isValidCircuit2 (V : Word → Word → Bool) (cw kw cf kf n : Nat)
     (C : OracleCircuit.Circuit) : Bool :=
   let mw := cw * (n + 1) ^ kw
@@ -11406,7 +11462,7 @@ theorem inCircuitNP_implies_inPolyONP_of_inPPoly_satWord {L : Word → Bool}
       rw [hx]
       exact (hu_sat_corr _ (hLn_eq x hx)).2 hunsat_phi _ (List.length_take_le _ _)
 
-/-! ### Section 4B (`J12b`): Pure `coveredCheckCircuit`, `wordLexLtExpr`, & `OM` Karp–Lipton Collapse -/
+/-! ### Section 4B: Pure `coveredCheckCircuit`, `wordLexLtExpr`, & `OM` Karp–Lipton Collapse -/
 
 private def wordLexLtExpr : List Nat → List Nat → WExpr
   | aw :: aws, bw :: bws =>
@@ -13463,10 +13519,10 @@ private theorem firstHardTable_lt_covered {m S : Nat} (hS : S + 1 ≤ 2 ^ m) {T'
   obtain ⟨_, _, pre, _, hsplit, hpre_cov⟩ := ConstructiveKarpLipton.firstHardTable_spec hS
   exact hpre_cov T' ((KannanTheorem.mem_prefix_wordsOfLen_iff_wordLexLt hsplit hT').mpr hlt)
 
-/-- **`J12b` Core Collapse (`100%` `[propext, Quot.sound]`):**
+/-- **Core `OM` Karp–Lipton Collapse (`100%` `[propext, Quot.sound]`):**
 Under `SATCertificate.satWord ∈ P/poly`, every Kannan hard language `kannanHardLang c k` collapses
 all the way into Hirsch–Volkovich's input-oblivious class `InPolyOM` (strictly strengthening
-`F9`'s `o2p_collapse_under_karp_lipton` from `O_2^p` down into `OM ⊆ OMIN ∩ P^{prOMA} ∩ ZPP^{ONP}`). -/
+`o2p_collapse_under_karp_lipton` from `O_2^p` down into `OM ⊆ OMIN ∩ P^{prOMA} ∩ ZPP^{ONP}`). -/
 theorem kannanHardLang_inPolyOM_of_inPPoly_satWord (c k : Nat)
     (h_sat : InPPoly SATCertificate.satWord) :
     InPolyOM (kannanHardLang c k) := by
@@ -14146,7 +14202,7 @@ theorem constructive_om_finite_window_dichotomy (c k N₀ : Nat) :
       exact Or.inr ⟨fixedTableDuelLang_inPolyOM_of_slices S₀ h_all,
         Nat.le_max_left N₀ _, SymmetricAlternationKannan.fixedTableDuelLang_not_size c k N₀⟩
 
-/-! ### Part 2b: Complementation, General `Σ₂^p`/`Π₂^p` Collapse to `OM`, and Dichotomies -/
+/-! ### Complementation, General `Σ₂^p`/`Π₂^p` Collapse to `OM`, and Dichotomies -/
 
 private def padSliceWires (off avail want : Nat) : List Nat :=
   (List.range want).map fun i => if i < avail then 2 + off + i else 0
@@ -14870,10 +14926,10 @@ theorem inCircuitPi2_implies_inPolyOM_of_inPPoly_satWord {L : Word → Bool}
   have heq : (fun x => !(!L x)) = L := funext fun x => Bool.not_not (L x)
   rwa [heq] at h
 
-/-- **The Ultimate Karp–Lipton Collapse to `OM` (`J12b`, Hirsch–Volkovich `TR26-328`, `100%` `[propext, Quot.sound]`):**
+/-- **The Ultimate Karp–Lipton Collapse to `OM` (Hirsch–Volkovich `TR26-328`, `100%` `[propext, Quot.sound]`):**
 if `NP ⊆ P/poly` (`InPPoly SATCertificate.satWord`), then `SAT`, every Kannan hard language
 `kannanHardLang c k`, every `InCircuitSigma2` language, and every `InCircuitPi2` language all
-collapse into `InPolyOM` (`⊆ OMIN ∩ P^{prOMA} ∩ ZPP^{ONP} ⊆ O_2^p`), strictly strengthening `F9`'s
+collapse into `InPolyOM` (`⊆ OMIN ∩ P^{prOMA} ∩ ZPP^{ONP} ⊆ O_2^p`), strictly strengthening
 `o2p_collapse_under_karp_lipton`. -/
 theorem ultimate_karp_lipton_collapse_to_OM (h_sat : InPPoly SATCertificate.satWord) :
     InPolyOM SATCertificate.satWord ∧
@@ -14898,7 +14954,7 @@ theorem kannanHardLang_not_inFixedPolySize (k : Nat) :
   obtain ⟨C, hClen, hCwf, hCvc, hCev⟩ := hc n
   exact hnot ⟨C, Nat.le_trans hClen hle, hCwf, hCvc, hCev⟩
 
-/-- **`OM` vs. `NP` Circuit Dichotomy (`J12b`):**
+/-- **`OM` vs. `NP` Circuit Dichotomy:**
 for every fixed degree `k`, either `NP ⊄ P/poly` (`¬InPPoly satWord`) OR `kannanHardLang 1 (k + 1)`
 lies in `InPolyOM \ SIZE(n^k)` (and simultaneously in `OMIN ∩ P^{prOMA} ∩ ZPP^{ONP} ∩ O_2^p`). -/
 theorem om_vs_np_circuit_dichotomy (k : Nat) :
@@ -14910,9 +14966,9 @@ theorem om_vs_np_circuit_dichotomy (k : Nat) :
       kannanHardLang_not_inFixedPolySize k⟩
   · exact Or.inl h_sat
 
-/-- **Conditional `OM`/`OMIN` vs. Unconditional `MA/1` Fixed-Polynomial Lower Bound Hierarchy (`J12b`):**
-places `OM ⊆ OMIN ∩ P^{prOMA} ∩ ZPP^{ONP} ⊆ O_2^p` and `F10`'s unconditional `MA/1 ⊄ SIZE(n^k)`
-side-by-side at the bottom of the Karp–Lipton / Kannan collapse hierarchy. -/
+/-- **Conditional `OM`/`OMIN` vs. Unconditional `MA/1` Fixed-Polynomial Lower Bound Hierarchy:**
+places `OM ⊆ OMIN ∩ P^{prOMA} ∩ ZPP^{ONP} ⊆ O_2^p` and the unconditional `MA/1 ⊄ SIZE(n^k)` lower
+bound side-by-side at the bottom of the Karp–Lipton / Kannan collapse hierarchy. -/
 theorem omin_and_om_fixed_poly_lower_bound_conditional (k : Nat) :
     (InPPoly SATCertificate.satWord →
       ∃ L : Word → Bool,
@@ -14928,12 +14984,12 @@ theorem omin_and_om_fixed_poly_lower_bound_conditional (k : Nat) :
 
 end UltimateKarpLiptonSection4
 
-/-! ## Section 5 (`J12c = BARRIER`): The Exact Input-Oblivious `P/poly` Ceiling & `J12` Synthesis
+/-! ## Section 5: The Exact Input-Oblivious `P/poly` Ceiling & Complete Synthesis
 
 Proves unconditionally (`100%` `[propext, Quot.sound]`) that every purely input-oblivious class in
-the `J12` lattice (`ONP`, `OMA`, `OM`, `OM_OGTD`, `OMIN`, `InCircuitO2P`) is strictly contained in
+the second-level PH lattice (`ONP`, `OMA`, `OM`, `OM_OGTD`, `OMIN`, `InCircuitO2P`) is contained in
 `P/poly`, formalizing why no purely input-oblivious collapse can separate from `P/poly` and
-pinpointing the two exact escape hatches beyond `J12`. -/
+pinpointing the two exact escape hatches beyond the oblivious ceiling. -/
 
 section UltimateKarpLiptonBarrier
 
@@ -14979,9 +15035,9 @@ theorem inCircuitO2P_subseteq_inPPoly {L : Word → Bool} (h : InCircuitO2P L) :
   · exact (hEv x hx).2 hLx g hg_len
   · exact (hEv x hx).1 hLx v hv_len
 
-/-- **The Exact Input-Oblivious `P/poly` Ceiling (`J12c`, `100%` `[propext, Quot.sound]`):**
-every purely input-oblivious class in the `J12` hierarchy (`ONP`, `OMA`, `OM`, `OM_OGTD`, `OMIN`,
-`InCircuitO2P`) is unconditionally contained in `InPPoly`. -/
+/-- **The Exact Input-Oblivious `P/poly` Ceiling (`100%` `[propext, Quot.sound]`):**
+every purely input-oblivious class in the second-level hierarchy (`ONP`, `OMA`, `OM`, `OM_OGTD`,
+`OMIN`, `InCircuitO2P`) is unconditionally contained in `InPPoly`. -/
 theorem om_subseteq_ppoly_ceiling (L : Word → Bool) :
     (InPolyONP L → InPPoly L) ∧
     (InPolyOMA L → InPPoly L) ∧
@@ -14996,11 +15052,11 @@ theorem om_subseteq_ppoly_ceiling (L : Word → Bool) :
    inPolyOMIN_subseteq_inPPoly,
    inCircuitO2P_subseteq_inPPoly⟩
 
-/-- **`J12c = BARRIER`: Exact Collapse-vs-Separation Dichotomy & Escape Hatches
+/-- **Exact Collapse-vs-Separation Dichotomy & Escape Hatches
 (`100%` `[propext, Quot.sound]`):**
-1. **Unconditional Ceiling Barrier:** No language outside `P/poly` can belong to ANY purely
+1. **Unconditional Ceiling Barrier:** No language outside `P/poly` can belong to any purely
    input-oblivious class (`ONP`, `OMA`, `OM`, `OM_OGTD`, `OMIN`, `InCircuitO2P`).
-2. **Escape Hatch (i) — Non-Oblivious Verification & `MA/1 → NP/1` Derandomization (`F10`):**
+2. **Escape Hatch (i) — Non-Oblivious Verification & `MA/1 → NP/1` Derandomization:**
    under `PolyTimePRGDerandomizesMA`, every `InPolyMA_Advice1` language derandomizes into
    `InPolyNP_Advice1` (bypassing the oblivious ceiling via 1-bit non-oblivious advice).
 3. **Escape Hatch (ii) — Fixed-Polynomial `SIZE(n^k)` Separations Inside `OM` / `OMIN` Coupled
@@ -15029,9 +15085,9 @@ theorem om_ppoly_ceiling_blocks_unconditional_superpoly :
       kannanHardLang_inPolyOM_of_inPPoly_satWord 1 (k + 1) h_sat,
       kannanHardLang_not_inFixedPolySize k⟩⟩
 
-/-- **Node `J12` Complete Synthesis (`J12a` + `J12b` + `J12c`):**
+/-- **Complete Input-Oblivious Collapse & Ceiling Synthesis:**
 bundles the input-oblivious second-level PH lattice (`TR26-250` + `TR26-328`), the ultimate
-Karp–Lipton collapse into `OM`, the `OM` vs. `NP` circuit dichotomy and `F10` `MA/1` bridge, and
+Karp–Lipton collapse into `OM`, the `OM` vs. `NP` circuit dichotomy and `MA/1` bridge, and
 the exact input-oblivious `P/poly` ceiling barrier. -/
 theorem j12_ultimate_karp_lipton_om_synthesis :
     (∀ L : Word → Bool,

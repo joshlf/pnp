@@ -1,30 +1,50 @@
 import PNP.BinaryCounter
 import Mathlib.Tactic.Ring
 
-/-! A restoring unary copy implemented by one three-symbol finite table.
-The destination consists of explicitly reserved blank cells. Source, separating
-blank, final blank, head position, and both arbitrary exterior frames are
-preserved. No decoder or universal-simulator bound is asserted. -/
+/-!
+A restoring unary copy implemented by a single eleven-row three-symbol finite table.
+
+Starting from `B 1^n B B^(n+1)` (source of `n` ones, separating blank, `n`
+explicitly reserved blank destination cells, and final blank delimiter) with the
+head on the leading blank `B`, the machine shuttles one source `1` at a time into
+the destination—marking copied source cells with `0` (`some false`)—and then
+restores all source markers back to `1` (`some true`). The exact transition count
+is `3*n*n + 8*n + 3` (`≤ 4*(n+1)^2`), and the source, delimiters, head position,
+and both arbitrary exterior frames are preserved. No decoder or universal-simulator
+bound is asserted.
+-/
 namespace PNP.BinaryUnaryCopy
 open PNP.BinaryMachine PNP.ClockedSearch
 open PNP.BinaryCounter (executes_trans)
 set_option maxHeartbeats 2000000
 
+/-- Entry state: head sits on the leading blank anchor before the source field. -/
 abbrev enter : Nat := 0
+/-- Scan rightward past already-marked `false` source cells to find the next `true` (or separator). -/
 abbrev scan : Nat := 1
+/-- Unconditional right step after marking the next source `true` with `false`. -/
 abbrev outAdvance : Nat := 2
+/-- Scan rightward across the remaining unmarked `true` cells in the source field. -/
 abbrev outSource : Nat := 3
+/-- Scan rightward across already-copied `true` cells in the destination to reach the first blank. -/
 abbrev outDest : Nat := 4
+/-- Unconditional left step after writing `true` into the destination blank. -/
 abbrev backAdvance : Nat := 5
+/-- Scan leftward across the destination `true` cells back to the middle separator. -/
 abbrev backDest : Nat := 6
+/-- Scan leftward across the entire source field (`false` and `true`) back to the leading anchor. -/
 abbrev backSource : Nat := 7
+/-- Leftward restoration pass rewriting each `false` marker in the source back to `true`. -/
 abbrev restore : Nat := 8
+/-- Unconditional left step after restoring a source cell to `true`. -/
 abbrev restoreBack : Nat := 9
+/-- Caller-owned exit state reached with source restored and head on the leading anchor. -/
 abbrev done : Nat := 10
 
-/-- Row order is blank/zero/one. Mark a source one with zero, append a target
-one, return, and finally restore every source marker. The exit row is supplied
-by the caller and is not executed by the routine. -/
+/-- Eleven-row finite table for restoring unary copy. Row order is
+`(none, some false, some true)`. Each shuttle marks one source `true` with
+`false`, appends one `true` to the destination, and returns; a final pass
+restores every source marker. `exitRow` is caller-owned and not executed here. -/
 def programWithExit (exitRow : List BinaryMachine.Instruction) : Program :=
   [[(scan,2),(enter,0),(enter,0)],
    [(restore,1),(scan,2),(outAdvance,4)],
@@ -38,32 +58,47 @@ def programWithExit (exitRow : List BinaryMachine.Instruction) : Program :=
    [(restore,1),(restore,1),(restore,1)],
    exitRow]
 
+/-- Standard three-symbol halting row (opcode `0` on blank, `false`, and `true`). -/
 def haltRow : List BinaryMachine.Instruction := [(0,0),(0,0),(0,0)]
+
+/-- Standalone restoring unary copy program with `haltRow` at state `done`. -/
 def program : Program := programWithExit haltRow
 
-/-- The suffix includes every reserved cell and an explicit final delimiter. -/
+/-- Configuration in state `q` with reversed left tape `l` and right-hand symbol
+stream `suffix` (whose head sits under the tape head, or `none` if empty). -/
 def cursor (q : Nat) (l suffix : List Symbol) : Config :=
   (q,l,suffix.head?.getD none,suffix.tail)
 
-/-- A cursor reading bits from right to left, ending at a blank delimiter. -/
+/-- Configuration for a leftward scan over `bits` (stored head-first in reverse
+order from the right end of the scanned field), ending on the blank delimiter
+separating `bits` from `l`. -/
 def leftAt (q : Nat) (l : List Symbol) (bits : Word) (r : List Symbol) : Config :=
   match bits with
   | [] => (q,l,none,r)
   | b::bs => (q,bs.map some++none::l,some b,r)
 
+/-- Partially copied source word: `i` already-copied cells marked `false`
+followed by `j` uncopied `true` cells. -/
 def source (i j : Nat) : Word := List.replicate i false++List.replicate j true
 
+/-- Partially filled destination region: `i` copied `true` cells followed by
+`j + 1` remaining blank cells (`j` reserved cells plus the final delimiter) and `r`. -/
 def destination (i j : Nat) (r : List Symbol) : List Symbol :=
   List.replicate i (some true)++List.replicate (j+1) none++r
 
-/-- The head is on the first source cell, or the separating blank if empty. -/
+/-- Loop-invariant configuration at the start of shuttle `i` (with `j` source
+ones remaining): state `scan`, head on the first source cell (or the middle
+separator if `i + j = 0`). -/
 def loop (i j : Nat) (l r : List Symbol) : Config :=
   cursor scan (none::l) ((source i j).map some++none::destination i j r)
 
-/-- A source of n ones, separator, n reserved target blanks, final delimiter. -/
+/-- Initial configuration: head on the leading blank before `n` source ones,
+a middle separator blank, `n` reserved destination blanks, a final delimiter, and `r`. -/
 def initial (n : Nat) (l r : List Symbol) : Config :=
   (enter,l,none,List.replicate n (some true)++none::(List.replicate (n+1) none++r))
 
+/-- Final configuration in state `done`: head on the leading blank before two
+identical `n`-one fields separated and terminated by blanks, with `l` and `r` intact. -/
 def final (n : Nat) (l r : List Symbol) : Config :=
   (done,l,none,List.replicate n (some true)++none::(List.replicate n (some true)++none::r))
 
@@ -106,8 +141,8 @@ private theorem left_scan (q : Nat) (bits : Word) (l r : List Symbol)
     have h := Executes.next hm (ih (some b::r) (fun a ha => hrows a (by simp [ha])))
     simpa [List.reverse_cons,List.map_append,List.append_assoc] using h
 
-/-- The final return changes each marker back to one, at two transitions per
-cell, then uses one delimiter-preserving write to transfer to the exit. -/
+/-- Final restoration sweep: rewrites `n` `false` markers back to `true` at two
+transitions per cell, then uses one blank-preserving write to enter state `done`. -/
 theorem restore_scan (n : Nat) (l r : List Symbol) :
     Executes (step (programWithExit exitRow))
       (leftAt restore l (List.replicate n false) r) (2*n+1)
@@ -133,8 +168,8 @@ theorem restore_scan (n : Nat) (l r : List Symbol) :
     rw [hh] at h
     convert h using 1
 
-/-- With no unprocessed source bits, the read-only scan and restoring return
-have their exact combined cost. -/
+/-- Base case (`j = 0`): when all `i` source cells are marked, the rightward
+scan across markers and the leftward restoring pass complete in `3*i + 2` steps. -/
 theorem finish (i : Nat) (l r : List Symbol) :
     Executes (step (programWithExit exitRow)) (loop i 0 l r) (3*i+2)
       (final i l r) := by
@@ -151,8 +186,9 @@ theorem finish (i : Nat) (l r : List Symbol) :
   · omega
   · simp [final,tail,destination]
 
-/-- One complete shuttle marks one source cell and fills exactly one reserved
-target blank, restoring the loop head position. Every move and write is counted. -/
+/-- One complete shuttle from `loop i (j + 1)` to `loop (i + 1) j`: marks one
+source `true`, fills one reserved destination blank, and returns to the loop
+head position in exactly `4*i + 2*j + 8` physical transitions. -/
 theorem shuttle (i j : Nat) (l r : List Symbol) :
     Executes (step (programWithExit exitRow)) (loop i (j+1) l r) (4*i+2*j+8)
       (loop (i+1) j l r) := by
@@ -230,11 +266,13 @@ theorem shuttle (i j : Nat) (l r : List Symbol) :
   · simp only [revsrc,List.length_append,List.length_replicate]
     omega
 
-/-- Remaining execution cost at a partially copied loop boundary. -/
+/-- Remaining transition count from loop boundary `loop i j` through final
+restoration and entry into state `done`. -/
 def remainingCost (i j : Nat) : Nat := 4*i*j+3*j*j+8*j+3*i+2
 
-/-- Induction follows the number of unprocessed source cells. The source
-width remains i+j and the target capacity is conserved at each shuttle. -/
+/-- Inductive loop theorem over the `j` remaining uncopied source ones: source
+width remains `i + j` and reserved destination capacity is conserved at each
+shuttle, finishing at `final (i + j)` in `remainingCost i j` steps. -/
 theorem copies_from_loop (j i : Nat) (l r : List Symbol) :
     Executes (step (programWithExit exitRow)) (loop i j l r) (remainingCost i j)
       (final (i+j) l r) := by
@@ -248,8 +286,9 @@ theorem copies_from_loop (j i : Nat) (l r : List Symbol) :
     · congr 1
       omega
 
-/-- Exact runtime of this concrete table, including initial entry and final
-restoration. Only the n explicitly reserved target cells change. -/
+/-- End-to-end execution of `programWithExit`: copies `n` unary ones into the
+`n` explicitly reserved destination blanks and restores all markers in exactly
+`3*n*n + 8*n + 3` steps, leaving all other cells unchanged. -/
 theorem copies (n : Nat) (l r : List Symbol) :
     Executes (step (programWithExit exitRow)) (initial n l r) (3*n*n+8*n+3)
       (final n l r) := by
@@ -259,32 +298,35 @@ theorem copies (n : Nat) (l r : List Symbol) :
   have h := Executes.next he (copies_from_loop exitRow n 0 l r)
   simpa [remainingCost,Nat.add_assoc] using h
 
+/-- The standalone unary copy program halts upon reaching `final n l r`. -/
 @[simp] theorem final_halts (n : Nat) (l r : List Symbol) : step program (final n l r)=none := rfl
 
-/-- The exact transition count is also the bounded evaluator's actual count. -/
+/-- Exact `boundedRun` configuration and transition count `3*n*n + 8*n + 3` for
+the standalone copier whenever sufficient `fuel` is supplied. -/
 theorem exact_runtime (n fuel : Nat) (l r : List Symbol) (hf : 3*n*n+8*n+3≤fuel) :
     boundedRun program fuel (initial n l r)=(final n l r,3*n*n+8*n+3) := by
   rw [boundedRun_eq]
   exact run_of_executes_to_halt _ (copies haltRow n l r) (final_halts n l r) fuel hf
 
-/-- Count-preserving bridge to Mathlib's ordinary three-symbol TM0 machine. -/
+/-- Count-preserving bridge from `copies` to Mathlib's ordinary `TM0` machine. -/
 theorem actual_moves (n : Nat) (l r : List Symbol) :
     Executes (Turing.TM0.step (machine program)) (toConfig (initial n l r))
       (3*n*n+8*n+3) (toConfig (final n l r)) :=
   executes_toTM0 program (copies haltRow n l r)
 
-/-- A convenient quadratic bound on the proved transition count. -/
+/-- Uniform quadratic upper bound `3*n*n + 8*n + 3 ≤ 4*(n + 1)^2`. -/
 theorem quadratic_bound (n : Nat) : 3*n*n+8*n+3≤4*(n+1)^2 := by
   calc
     3*n*n+8*n+3 ≤ (3*n*n+8*n+3)+(n*n+1) := Nat.le_add_right _ _
     _ = 4*(n+1)^2 := by ring
 
-/-- This is a particular program in the original numerical enumeration. -/
+/-- Natural-number code of `program` in the `BinaryMachine` enumeration. -/
 def code : Nat := Encodable.encode program
 
+/-- Decoding `code` recovers `program` identically. -/
 @[simp] theorem decode_code : decodeProgram code=program := by simp [code]
 
-/-- Numerical enumeration preserves the exact physical execution theorem. -/
+/-- Exact Mathlib `TM0` execution theorem for the decoded program `decodeProgram code`. -/
 theorem code_actual_moves (n : Nat) (l r : List Symbol) :
     Executes (Turing.TM0.step (machine (decodeProgram code))) (toConfig (initial n l r))
       (3*n*n+8*n+3) (toConfig (final n l r)) := by

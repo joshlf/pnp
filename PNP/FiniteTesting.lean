@@ -22,13 +22,16 @@ of the indexed partial-recursive program on input zero. -/
 def perturb (baseline : Nat → Bool) (code : Code) (n : Nat) : Bool :=
   if (evaln n code 0).isSome then !baseline n else baseline n
 
+/-- Global agreement predicate asserting `perturb baseline code n = baseline n` for every `n : Nat`. -/
 def Agrees (baseline : Nat → Bool) (code : Code) : Prop :=
   ∀ n, perturb baseline code n = baseline n
 
+/-- At input `n`, `perturb baseline code n` agrees with `baseline n` iff `evaln n code 0 = none`. -/
 theorem perturb_agrees_iff_none (baseline : Nat → Bool) (code : Code) (n : Nat) :
     perturb baseline code n = baseline n ↔ evaln n code 0 = none := by
   cases h : evaln n code 0 <;> cases hb : baseline n <;> simp [perturb, h, hb]
 
+/-- Monotonicity of non-halting under `evaln`: if `code` does not halt within `n` steps, it does not halt within `m ≤ n` steps. -/
 theorem evaln_none_of_le {code : Code} {m n : Nat} (hmn : m ≤ n)
     (hn : evaln n code 0 = none) : evaln m code 0 = none := by
   cases hm : evaln m code 0 with
@@ -38,6 +41,7 @@ theorem evaln_none_of_le {code : Code} {m n : Nat} (hmn : m ≤ n)
       have hlarger := evaln_mono hmn hmem
       simp [hn] at hlarger
 
+/-- `perturb baseline code` agrees everywhere with `baseline` iff `eval code 0` diverges (`¬(eval code 0).Dom`). -/
 theorem agrees_iff_nonhalting (baseline : Nat → Bool) (code : Code) :
     Agrees baseline code ↔ ¬ (eval code 0).Dom := by
   constructor
@@ -55,6 +59,7 @@ theorem agrees_iff_nonhalting (baseline : Nat → Bool) (code : Code) :
         have hx := evaln_sound hmem
         exact False.elim (h (Part.dom_iff_mem.mpr ⟨x, hx⟩))
 
+/-- If `baseline` is computable, then the perturbed family `(code, n) ↦ perturb baseline code n` is computable. -/
 theorem perturb_computable (baseline : Nat → Bool) (hb : Computable baseline) :
     Computable (fun p : Code × Nat => perturb baseline p.1 p.2) := by
   have he : Computable (fun p : Code × Nat => evaln p.2 p.1 0) :=
@@ -74,6 +79,7 @@ theorem agreement_not_computable (baseline : Nat → Bool) :
   exact ComputablePred.halting_problem 0
     (hnonhalt.not.of_eq (fun _ => Classical.not_not))
 
+/-- Agreement of `perturb baseline code` with `baseline` on all `n ≤ bound` is equivalent to `evaln bound code 0 = none`. -/
 theorem finite_agreement_iff (baseline : Nat → Bool) (code : Code) (bound : Nat) :
     (∀ n ≤ bound, perturb baseline code n = baseline n) ↔
       evaln bound code 0 = none := by

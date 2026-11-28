@@ -17,6 +17,7 @@ def BitVector [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (s n : V) : Prop := Word s ∧ 
 def bitVectorDef : 𝚺ᴬ₀.Semisentence 2 := .mkSigma
   “s n. !wordDef s ∧ !lhDef n s”
 
+/-- Semantic evaluation law for `bitVectorDef`: holds in any `𝗜𝚺₁` model iff `BitVector s n`. -/
 @[simp] theorem bitVectorDef_eval [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (s n : V) :
     bitVectorDef.val.Evalb ![s,n] ↔ BitVector s n := by
   simp [bitVectorDef, BitVector, eq_comm]
@@ -32,9 +33,11 @@ instance bitVector_definable [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] :
 def comprehension (B : ArithmeticSemisentence 2) : ArithmeticSemisentence 3 :=
   “p n s. !bitVectorDef.val s n ∧ ∀ i < n, (!znthDef.val 1 s i ↔ !B p i)”
 
+/-- `s` is a length-`n` binary HFS vector whose `i`-th bit equals `1` iff `B(p, i)` holds for every `i < n`. -/
 def Comprehends [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (B : ArithmeticSemisentence 2) (p n s : V) : Prop :=
   BitVector s n ∧ ∀ i < n, (znth s i = 1 ↔ B.Evalb ![p,i])
 
+/-- Semantic evaluation law for the arithmetic formula `comprehension B` in any `𝗜𝚺₁` model. -/
 @[simp] theorem comprehension_eval [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
     (B : ArithmeticSemisentence 2) (p n s : V) :
     (comprehension B).Evalb ![p,n,s] ↔ Comprehends B p n s := by
@@ -131,6 +134,7 @@ theorem Comprehends.bit_zero [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {B : ArithmeticS
     · exact hz
     · exact False.elim (hn (h.2 i hi |>.mp ho))
 
+/-- `Peano` proves that in any bit vector `s` comprehending `B(p, ·)` up to `n`, bit `i < n` is `0` iff `¬B(p, i)`. -/
 theorem pa_comprehension_zero_bits (B : ArithmeticSemisentence 2) :
     Peano ⊢ (“∀ p n s, !(comprehension B) p n s →
       ∀ i < n, (!znthDef.val 0 s i ↔ ¬!B p i)” : ArithmeticSentence) := by

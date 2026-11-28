@@ -1,18 +1,35 @@
 import PNP.BinaryFramedCall
 import PNP.BinaryFramedWeighted
 
-/-! Exact complete returning-call ledger: entry, weighted source operations,
-terminal entry, whole-interval erasure, and return to the original anchor. -/
+/-!
+# Exact Complete Returning-Call Step Ledger (`PNP.BinaryFramedExact`)
+
+This module combines entry (`BinaryFramedEntry.enters`), exact opcode-weighted
+simulation (`BinaryFramedWeighted.simulates_exact`), terminal entry
+(`BinaryFramedCall.terminal_entry`), and full scratch cleanup
+(`BinaryFramedReturn.cleans`) to obtain the exact step count `totalCost` of a
+framed returning call (`returns_exact`, `actual_moves_exact`), together with
+its linear upper bounds `4 * H + 10 * max n 1 + 15 * t + 11 ≤ 20 * (H + n + 2)`
+(`ledger_bound`, `external_bound`).
+
+**Scope boundary:** `returns_exact` requires the source program `p` to halt
+within `t ≤ H` steps from `initial x`; no timeout handling or input-layout
+validation is performed by the framed-call wrapper.
+-/
 namespace PNP.BinaryFramedExact
 open PNP.BinaryMachine PNP.ClockedSearch PNP.FramedCallCandidate PNP.FramedCallLayout
 open PNP.BinaryFramedWeighted
 open PNP.BinaryCounter (executes_trans)
 
-/-- The final +9 contains the terminal entry and the cleanup's fixed overhead. -/
+/-- Exact total step count of a framed returning call: entry (`2 * H + 4`),
+weighted source simulation (`k`), terminal entry + fixed cleanup overhead (`9`),
+left-edge search (`2 * c.2.1.length`), interval sweep (`8 * width c`), and
+anchor return (`2 * lg`). -/
 def totalCost (H k : Nat) (c : Config) (lg : Nat) : Nat :=
   2*H+4+k+2*c.2.1.length+8*width c+2*lg+9
 
-/-- Intermediate numerical bound before substituting the source time allowance. -/
+/-- Intermediate linear bound on `totalCost` before substituting `t ≤ H`:
+`totalCost ≤ 4 * H + 10 * max n 1 + 15 * t + 11`. -/
 theorem ledger_bound (H t n k lg : Nat) (c : Config) (hk : k≤5*t)
     (hlg : lg≤H) (hw : width c≤max n 1+t) :
     totalCost H k c lg≤4*H+10*max n 1+15*t+11 := by
@@ -20,14 +37,18 @@ theorem ledger_bound (H t n k lg : Nat) (c : Config) (hk : k≤5*t)
   unfold totalCost
   omega
 
+/-- Coarse external bound when `t ≤ H`:
+`4 * H + 10 * max n 1 + 15 * t + 11 ≤ 20 * (H + n + 2)`. -/
 theorem external_bound (H t n : Nat) (ht : t≤H) :
     4*H+10*max n 1+15*t+11≤20*(H+n+2) := by
   have hn : max n 1≤n+1 := by omega
   omega
 
-/-- The literal compiler executes at the complete exact source-weighted count.
-The source must actually halt within H; no timeout or input-layout validation is
-assumed. Arbitrary caller exit rows and both exterior frames are preserved. -/
+/-- Complete exact-ledger returning-call theorem for `compile p fr tr`: when
+`p` halts on `x` in `t ≤ H` steps at `c`, the compiled call finishes at
+`finished p H x (decide (haltOutput p c = some true)) L R` in exact step count
+`totalCost H (traceWeight p (initial x) t) c lg`, preserving caller exit rows
+`fr, tr` and exterior frames `L, R`. -/
 theorem returns_exact (p : Program) (fr tr : Row) (x : Word) (H t : Nat)
     (c : Config) (old : Symbol) (L R : List Symbol) (hp : 0<p.length) (ht : t≤H)
     (he : Executes (step p) (initial x) t c) (hs : step p c=none) :
@@ -58,8 +79,8 @@ theorem returns_exact (p : Program) (fr tr : Row) (x : Word) (H t : Nat)
   rw [hc] at h
   simpa only [hsize',finished,blanks,List.singleton_append,List.cons_append,List.nil_append] using h
 
-/-- Exact ledger in ordinary three-symbol TM0 semantics. The final caller row
-is reached, with the result cell written and scratch cleared, before it executes. -/
+/-- Lifts `returns_exact` directly to Mathlib's `Turing.TM0.step` semantics,
+halting at the caller exit row before executing it. -/
 theorem actual_moves_exact (p : Program) (fr tr : Row) (x : Word) (H t : Nat)
     (c : Config) (old : Symbol) (L R : List Symbol) (hp : 0<p.length) (ht : t≤H)
     (he : Executes (step p) (initial x) t c) (hs : step p c=none) :

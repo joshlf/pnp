@@ -3,10 +3,26 @@ import PNP.NegativeTranslation
 import PNP.HANegativeTranslation
 
 /-!
-Negative translated matrices connect actual HA existential proofs with actual
-PA numeral certificates. All proof predicates refer to the Foundation syntax.
-The semantic equivalences use classical completeness; they are existence
-results and do not claim a numerical primitive-recursive certificate compiler.
+# Negative-Translated Existentials and PA Numeral Certificates
+
+Connects Heyting Arithmetic (`Heyting`) derivability and double-negation
+stability of negative-translated existentials `∃¹ Aᴺ` with standard numeral
+certificates in Peano Arithmetic (`Peano`):
+- `Heyting ⊢ ∃¹ Aᴺ` iff there exists a standard numeral `m` with
+  `Peano ⊢ A/[↑m]` (`negative_existential_iff_pa_certificate`).
+- `Heyting ⊢ ∼∼(∃¹ Aᴺ) 🡒 ∃¹ Aᴺ` iff there exists a standard numeral `m` with
+  the conditional certificate `Peano ⊢ (∃¹ A) 🡒 A/[↑m]`
+  (`stability_iff_conditional_pa_certificate`).
+- For a false standard `Π₁`-matrix existential, stability of `∃¹ Aᴺ` in
+  `Heyting` is equivalent to `Peano ⊢ ∼(∃¹ A)`
+  (`false_pi_one_stability_iff_pa_refutation`).
+
+## Scope and modeling boundaries
+- All proof predicates refer directly to Foundation's first-order arithmetic
+  syntax (`Heyting` and `Peano`).
+- Semantic equivalences use classical completeness for `Peano` and establish
+  existence of derivations without claiming a primitive-recursive numerical
+  proof compiler.
 -/
 
 namespace PNP.NegativeCertificates
@@ -18,8 +34,8 @@ open FFL.FirstOrder.LJ LJ.Derivation
 
 variable {L : Language} {ξ : Type*} {n : Nat}
 
-/-- In a classical structure, the classical reading of the syntactic negative
-translation has exactly the original formula's truth value. -/
+/-- In any classical `L`-structure `V`, the classical reading of the syntactic
+negative translation `Aᴺ` has the same truth value as `A`. -/
 theorem negative_truth {V : Type*} [Tarski.Structure L V]
     (A : Semiformula L ξ n) (bv : Fin n → V) (fv : ξ → V) :
     Truth bv fv Aᴺ ↔ A.Eval bv fv := by
@@ -38,34 +54,37 @@ theorem negative_truth {V : Type*} [Tarski.Structure L V]
   | hexs A ih =>
       simpa [Semiformulaᵢ.neg_def] using exists_congr (fun x => ih (x :> bv))
 
-/-- PA proves the equivalence between a sentence and the classical reading
-of its actual negative translation. -/
+/-- `Peano` proves the biconditional between any arithmetic sentence `A` and
+the classical reading of its syntactic negative translation `Aᴺ`. -/
 theorem pa_negative_equiv (A : ArithmeticSentence) :
     Peano ⊢ classicalReading Aᴺ 🡘 A := by
   apply complete.{0} Peano _
   intro V _ _
   simpa [models_iff, Truth] using negative_truth (V := V) A ![] Empty.elim
 
+/-- `Peano` proves `classicalReading Aᴺ` if and only if `Peano` proves `A`. -/
 theorem pa_negative_provable_iff (A : ArithmeticSentence) :
     (Peano ⊢ classicalReading Aᴺ) ↔ (Peano ⊢ A) :=
   Entailment.iff_of_E (pa_negative_equiv A)
 
-/-- Numeral substitution commutes with the syntactic negative translation,
-so the PA numeral certificate is for the unmodified classical matrix. -/
+/-- Numeral substitution commutes with the syntactic negative translation, so a
+PA proof of `classicalReading (numeralInstance Aᴺ m)` is equivalent to a PA
+numeral certificate `Peano ⊢ A/[↑m]`. -/
 theorem negative_instance_provable_iff (A : ArithmeticSemisentence 1) (m : Nat) :
     (Peano ⊢ classicalReading (numeralInstance Aᴺ m)) ↔
       (Peano ⊢ A/[(↑m : ClosedTerm ℒₒᵣ)]) := by
   simpa only [numeralInstance, Semiformula.subst_doubleNegation]
     using pa_negative_provable_iff (A/[(↑m : ClosedTerm ℒₒᵣ)])
 
-/-- A verified HA proof of the translated existential has a standard numeral
-with a verified PA certificate for the original arithmetic matrix. -/
+/-- Every verified `Heyting` proof of `∃¹ Aᴺ` yields a standard numeral `m`
+with a verified `Peano` certificate `Peano ⊢ A/[↑m]`. -/
 theorem negative_existential_has_pa_certificate (A : ArithmeticSemisentence 1)
     (h : Heyting ⊢ ∃¹ Aᴺ) : ∃ m : Nat, Peano ⊢ A/[(↑m : ClosedTerm ℒₒᵣ)] := by
   obtain ⟨m, hm⟩ := heyting_standard_witness Aᴺ h
   exact ⟨m, (negative_instance_provable_iff A m).mp hm⟩
 
-/-- Existential introduction retains the finite list of used axioms. -/
+/-- Existential introduction on closed-sentence `T.Proof`, retaining the exact
+finite multiset of axioms used in `d`. -/
 def existsIntro [L.DecidableEq] {T : Theoryᵢ L} (A : Semisentenceᵢ L 1)
     (t : ClosedTerm L) (d : T.Proof (A/[t])) : T.Proof (∃¹ A) := by
   refine ⟨d.axioms, d.axioms_mem, ?_⟩
@@ -74,16 +93,17 @@ def existsIntro [L.DecidableEq] {T : Theoryᵢ L} (A : Semisentenceᵢ L 1)
     (d.derivation.cast (heq := by simp [Rewriting.emb_subst_eq_subst_coe₁]))).cast
       (heq := by simp)
 
-/-- A PA proof of a numeral instance yields an actual HA proof of the
-negative translated existential. -/
+/-- Converts a `Peano` proof of a numeral instance `A/[↑m]` into an explicit
+`Heyting` proof of the negative-translated existential `∃¹ Aᴺ`. -/
 noncomputable def certificateToExistential (A : ArithmeticSemisentence 1) (m : Nat)
     (d : Peano.Proof (A/[(↑m : ClosedTerm ℒₒᵣ)])) : Heyting.Proof (∃¹ Aᴺ) := by
   apply existsIntro Aᴺ (↑m : ClosedTerm ℒₒᵣ)
   simpa only [Semiformula.subst_doubleNegation] using
     PNP.HANegativeTranslation.paToHeyting d
 
-/-- Exact certificate characterization for arbitrary arithmetic matrices.
-There is no assumed PA-to-HA axiom bridge or witness property. -/
+/-- Exact characterization of `Heyting ⊢ ∃¹ Aᴺ` for arbitrary arithmetic
+matrices `A`: derivability holds iff some standard numeral `m` satisfies
+`Peano ⊢ A/[↑m]`. -/
 theorem negative_existential_iff_pa_certificate (A : ArithmeticSemisentence 1) :
     (Heyting ⊢ ∃¹ Aᴺ) ↔ ∃ m : Nat, Peano ⊢ A/[(↑m : ClosedTerm ℒₒᵣ)] := by
   constructor
@@ -91,8 +111,8 @@ theorem negative_existential_iff_pa_certificate (A : ArithmeticSemisentence 1) :
   · rintro ⟨m, ⟨d⟩⟩
     exact ⟨certificateToExistential A m d⟩
 
-/-- Translate an existential PA proof, making the remaining double negation
-explicit inside the actual HA proof calculus. -/
+/-- Translates an existential `Peano` proof `Peano.Proof (∃¹ A)` into an
+explicit `Heyting` proof of `∼∼(∃¹ Aᴺ)`. -/
 noncomputable def paExistentialToHeyting {A : ArithmeticSemisentence 1}
     (d : Peano.Proof (∃¹ A)) : Heyting.Proof (∼∼(∃¹ Aᴺ)) := by
   have e : InterDerivation ℒₒᵣ
@@ -103,8 +123,8 @@ noncomputable def paExistentialToHeyting {A : ArithmeticSemisentence 1}
         ((Rewriting.emb A : ArithmeticSemiproposition 1)ᴺ)
   exact PNP.NegativeTranslation.transport e (PNP.HANegativeTranslation.paToHeyting d)
 
-/-- A second classical semantic equivalence discharges the return direction
-without assuming a conservativity theorem. -/
+/-- `Peano` proves equivalence between `classicalReading (∼∼(∃¹ Aᴺ))` and the
+original existential sentence `∃¹ A`. -/
 theorem pa_double_negative_existential_equiv (A : ArithmeticSemisentence 1) :
     Peano ⊢ classicalReading (∼∼(∃¹ Aᴺ)) 🡘 (∃¹ A) := by
   apply complete.{0} Peano _
@@ -112,7 +132,8 @@ theorem pa_double_negative_existential_equiv (A : ArithmeticSemisentence 1) :
   have ht := exists_congr (fun x : V => negative_truth (V := V) A ![x] Empty.elim)
   simpa [models_iff, Truth, classicalReading, Semiformulaᵢ.neg_def] using ht
 
-/-- Exact negative translation of PA existential derivability into HA. -/
+/-- Exact negative-translation equivalence: `Peano ⊢ ∃¹ A` iff
+`Heyting ⊢ ∼∼(∃¹ Aᴺ)`. -/
 theorem pa_existential_iff_heyting_double_negation (A : ArithmeticSemisentence 1) :
     (Peano ⊢ ∃¹ A) ↔ (Heyting ⊢ ∼∼(∃¹ Aᴺ)) := by
   constructor
@@ -121,8 +142,9 @@ theorem pa_existential_iff_heyting_double_negation (A : ArithmeticSemisentence 1
     exact (Entailment.iff_of_E (pa_double_negative_existential_equiv A)).mp
       (PNP.HAClassicalEmbedding.heyting_to_pa h)
 
-/-- When PA proves the original existential, stability of its negative
-translated HA existential is exactly existence of a standard PA certificate. -/
+/-- When `Peano` already proves `∃¹ A`, double-negation stability of `∃¹ Aᴺ` in
+`Heyting` is equivalent to the existence of a standard `Peano` numeral
+certificate `Peano ⊢ A/[↑m]`. -/
 theorem negative_existential_stability_iff_certificate (A : ArithmeticSemisentence 1)
     (h : Peano ⊢ ∃¹ A) :
     (Heyting ⊢ (∼∼(∃¹ Aᴺ) 🡒 ∃¹ Aᴺ)) ↔
@@ -131,8 +153,9 @@ theorem negative_existential_stability_iff_certificate (A : ArithmeticSemisenten
     ((pa_existential_iff_heyting_double_negation A).mp h)).trans
       (negative_existential_iff_pa_certificate A)
 
-/-- A false standard Π₁ numeral instance has an actual PA refutation, by
-Σ₁ completeness applied to its negation. -/
+/-- For a `Π₁` matrix `A` whose existential `∃¹ A` is false in the standard
+model `Nat`, every numeral instance `A/[↑m]` is refuted in `Peano` by `Σ₁`
+completeness applied to `∼A`. -/
 theorem false_pi_one_instance_refutable (A : ArithmeticSemisentence 1)
     (hA : ℬ[<, ℒₒᵣ].Hierarchy 𝚷 1 A)
     (hfalse : ¬ (∃¹ A).Eval (M := Nat) ![] Empty.elim) (m : Nat) :
@@ -143,8 +166,9 @@ theorem false_pi_one_instance_refutable (A : ArithmeticSemisentence 1)
   simpa [models_iff, Semiformula.eval_rew, Function.comp_def,
     Matrix.empty_eq, Matrix.constant_eq_singleton, numeral_eq_natCast] using hm
 
-/-- The negative-premise witness theorem turns stability into a particular
-conditional certificate. A false Π₁ instance then refutes the whole existential. -/
+/-- If a `Π₁`-matrix existential `∃¹ A` is false in `Nat` yet `∃¹ Aᴺ` is
+double-negation stable in `Heyting`, the negative-premise witness theorem and
+`Σ₁` completeness combine to give `Peano ⊢ ∼(∃¹ A)`. -/
 theorem stability_refutes_false_pi_one_existential (A : ArithmeticSemisentence 1)
     (hA : ℬ[<, ℒₒᵣ].Hierarchy 𝚷 1 A)
     (hfalse : ¬ (∃¹ A).Eval (M := Nat) ![] Empty.elim)
@@ -168,8 +192,8 @@ theorem stability_refutes_false_pi_one_existential (A : ArithmeticSemisentence 1
   have hw := hi' ⟨x, (negative_truth A ![x] Empty.elim).mpr hx⟩
   simpa only [numeralInstance, Semiformula.subst_doubleNegation] using hw
 
-/-- A PA refutation translates to an actual HA refutation of the existential
-with the negative translated matrix. Triple negation is removed by an LJ proof. -/
+/-- Translates a `Peano` refutation `∼(∃¹ A)` into an explicit `Heyting`
+refutation `∼(∃¹ Aᴺ)` by eliminating the resulting triple negation in `LJ`. -/
 noncomputable def paRefutationToHeyting {A : ArithmeticSemisentence 1}
     (d : Peano.Proof (∼(∃¹ A))) : Heyting.Proof (∼(∃¹ Aᴺ)) := by
   have ee : InterDerivation ℒₒᵣ
@@ -191,9 +215,8 @@ noncomputable def paRefutationToHeyting {A : ArithmeticSemisentence 1}
   exact PNP.NegativeTranslation.transport (en.trans (ee.neg.trans et))
     (PNP.HANegativeTranslation.paToHeyting d)
 
-/-- R02 for the actual arithmetic hierarchy: if the Π₁-matrix existential is
-false in the standard model, its translated HA existential is stable exactly
-when PA proves the original existential's negation. -/
+/-- Exact refutation equivalence for a standardly false `Π₁`-matrix existential:
+double-negation stability of `∃¹ Aᴺ` in `Heyting` holds iff `Peano ⊢ ∼(∃¹ A)`. -/
 theorem false_pi_one_stability_iff_pa_refutation (A : ArithmeticSemisentence 1)
     (hA : ℬ[<, ℒₒᵣ].Hierarchy 𝚷 1 A)
     (hfalse : ¬ (∃¹ A).Eval (M := Nat) ![] Empty.elim) :
@@ -203,8 +226,8 @@ theorem false_pi_one_stability_iff_pa_refutation (A : ArithmeticSemisentence 1)
   · rintro ⟨d⟩
     exact ⟨PNP.ObjectLogic.stabilityOfRefutation (paRefutationToHeyting d)⟩
 
-/-- The conditional certificate returned by the standard-root witness theorem
-has precisely the original classical existential and matrix as its PA reading. -/
+/-- Translating a conditional instance certificate from `classicalReading` back
+to the original classical matrix in `Peano`. -/
 theorem conditional_certificate_provable_iff (A : ArithmeticSemisentence 1) (m : Nat) :
     (Peano ⊢ (classicalReading (∃¹ Aᴺ) 🡒
       classicalReading (numeralInstance Aᴺ m))) ↔
@@ -220,8 +243,8 @@ theorem conditional_certificate_provable_iff (A : ArithmeticSemisentence 1) (m :
       Semiformula.subst_doubleNegation] using imp_congr ha hb
   exact Entailment.iff_of_E he
 
-/-- An actual conditional instance proof yields an existential conditional proof
-by the LJ implication and existential rules. -/
+/-- Existential introduction in the consequent of an implication inside `T.Proof`,
+retaining the finite axiom multiset of `d`. -/
 def existsConsequent [L.DecidableEq] {T : Theoryᵢ L} {P : Sentenceᵢ L}
     (A : Semisentenceᵢ L 1) (t : ClosedTerm L)
     (d : T.Proof (P 🡒 A/[t])) : T.Proof (P 🡒 ∃¹ A) := by
@@ -244,8 +267,8 @@ def existsConsequent [L.DecidableEq] {T : Theoryᵢ L} {P : Sentenceᵢ L}
       (by simp)
   exact cutOne d.derivation lift
 
-/-- Translate one PA conditional numeral certificate into an actual HA
-stability proof, using the syntactic implication and quantifier equivalences. -/
+/-- Converts a conditional `Peano` numeral certificate `(∃¹ A) 🡒 A/[↑m]` into an
+explicit `Heyting` proof of double-negation stability `∼∼(∃¹ Aᴺ) 🡒 ∃¹ Aᴺ`. -/
 noncomputable def conditionalCertificateToStability (A : ArithmeticSemisentence 1)
     (m : Nat) (d : Peano.Proof ((∃¹ A) 🡒 A/[(↑m : ClosedTerm ℒₒᵣ)])) :
     Heyting.Proof (∼∼(∃¹ Aᴺ) 🡒 ∃¹ Aᴺ) := by
@@ -269,8 +292,9 @@ noncomputable def conditionalCertificateToStability (A : ArithmeticSemisentence 
   apply existsConsequent Aᴺ (↑m : ClosedTerm ℒₒᵣ)
   simpa only [Semiformula.subst_doubleNegation] using de
 
-/-- R01 for every actual arithmetic matrix: stability of the translated
-existential is equivalent to one standard conditional PA numeral certificate. -/
+/-- Exact stability characterization for every arithmetic matrix `A`:
+`Heyting ⊢ ∼∼(∃¹ Aᴺ) 🡒 ∃¹ Aᴺ` holds iff there exists a standard numeral `m`
+with the conditional certificate `Peano ⊢ (∃¹ A) 🡒 A/[↑m]`. -/
 theorem stability_iff_conditional_pa_certificate (A : ArithmeticSemisentence 1) :
     (Heyting ⊢ (∼∼(∃¹ Aᴺ) 🡒 ∃¹ Aᴺ)) ↔
       ∃ m : Nat, Peano ⊢ ((∃¹ A) 🡒 A/[(↑m : ClosedTerm ℒₒᵣ)]) := by

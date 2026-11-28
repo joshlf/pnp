@@ -31,24 +31,29 @@ def matrix {n : Nat} (A : Fin n → ArithmeticSemisentence 1) :
     ArithmeticSemisentence n :=
   (List.ofFn fun i : Fin n => (A i) ⇜ (fun _ => #i)).disj
 
+/-- Universal closure `∀ x_0 ... x_{n-1}, ⋁_i A_i(x_i)` asserting that every tuple hits at least one formula `A i`. -/
 def rectangle {n : Nat} (A : Fin n → ArithmeticSemisentence 1) :
     ArithmeticSentence := ∀¹* (matrix A)
 
+/-- Disjunction `⋁_i ∀ x, A_i(x)` asserting that some single index `i` satisfies `A i` universally. -/
 def cover {n : Nat} (A : Fin n → ArithmeticSemisentence 1) :
     ArithmeticSentence := (List.ofFn fun i => ∀¹ (A i)).disj
 
+/-- Tarskian evaluation of `matrix A`: holds at tuple `x` iff `A i` holds at `x i` for some `i : Fin n`. -/
 lemma matrix_eval {V : Type*} [Tarski.Structure ℒₒᵣ V] {n : Nat}
     (A : Fin n → ArithmeticSemisentence 1) (x : Fin n → V) :
     (matrix A).Eval x Empty.elim ↔ ∃ i, (A i).Eval ![x i] Empty.elim := by
   simp [matrix, Semiformula.eval_substs, Function.comp_def,
     Matrix.constant_eq_singleton]
 
+/-- Tarskian evaluation of `rectangle A`: holds in `V` iff every tuple `x : Fin n → V` satisfies some `A i (x i)`. -/
 lemma rectangle_eval {V : Type*} [Tarski.Structure ℒₒᵣ V] {n : Nat}
     (A : Fin n → ArithmeticSemisentence 1) :
     (rectangle A).Eval (M := V) ![] Empty.elim ↔
       ∀ x : Fin n → V, ∃ i, (A i).Eval ![x i] Empty.elim := by
   simp [rectangle, matrix_eval]
 
+/-- Tarskian evaluation of `cover A`: holds in `V` iff some `i : Fin n` satisfies `∀ x : V, A i x`. -/
 lemma cover_eval {V : Type*} [Tarski.Structure ℒₒᵣ V] {n : Nat}
     (A : Fin n → ArithmeticSemisentence 1) :
     (cover A).Eval (M := V) ![] Empty.elim ↔

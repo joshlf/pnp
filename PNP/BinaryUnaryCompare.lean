@@ -2,41 +2,75 @@ import PNP.BinaryCounter
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
 
-/-! A restoring three-way comparison of adjacent blank-delimited unary fields.
-The finite table is independently reconstructed from the proposed algorithm and
-transition counts; its identity with the inaccessible candidate attachment is
-not assumed. No destination or scratch cells are allocated. -/
+/-!
+A restoring three-way comparator for adjacent blank-delimited unary fields.
+
+Starting from `B 1^a B 1^b B` with the head on the leading blank `B`, the
+24-row finite table matches pairs of `true` cells across the two operands by
+marking them with `false` one shuttle at a time until one operand is exhausted.
+It then restores all markers back to `true`, returns the head to the leading
+blank, and enters one of three caller-owned exit states (`less`, `equal`, or
+`greater`). No scratch or destination cells are allocated, the entire tape data
+is literally unchanged upon exit (`final_tape`), and the exact physical transition
+count is `cost a b ≤ 4*(a+b+2)^2`.
+-/
 namespace PNP.BinaryUnaryCompare
 open PNP.BinaryMachine PNP.ClockedSearch
 open PNP.BinaryCounter (executes_trans)
 set_option maxHeartbeats 4000000
 
+/-- Entry state: head sits on the leading blank before the left unary operand. -/
 abbrev enter : Nat := 0
+/-- Scan rightward past `false` markers in the left operand to find the next `true` or separator. -/
 abbrev scan : Nat := 1
+/-- Unconditional right step after marking one `true` in the left operand with `false`. -/
 abbrev advance : Nat := 2
+/-- Scan rightward across remaining unmarked `true` cells in the left operand. -/
 abbrev outLeft : Nat := 3
+/-- Scan rightward past `false` markers in the right operand to match a `true` (or hit blank). -/
 abbrev outRight : Nat := 4
+/-- Unconditional left step after marking a matched `true` in the right operand. -/
 abbrev backAdvance : Nat := 5
+/-- Scan leftward across `false` markers in the right operand back to the middle separator. -/
 abbrev backRight : Nat := 6
+/-- Scan leftward across the entire left operand back to the leading anchor blank. -/
 abbrev backLeft : Nat := 7
+/-- Left operand exhausted: scan right across matched markers in the right operand to distinguish `<` vs `=`. -/
 abbrev leftEnd : Nat := 8
+/-- `<` branch: leftward pass restoring `false` markers in the right operand to `true`. -/
 abbrev ltRight : Nat := 9
+/-- `<` branch: unconditional left step after restoring a right-operand marker. -/
 abbrev ltRightBack : Nat := 10
+/-- `<` branch: leftward pass restoring `false` markers in the left operand to `true`. -/
 abbrev ltLeft : Nat := 11
+/-- `<` branch: unconditional left step after restoring a left-operand marker. -/
 abbrev ltLeftBack : Nat := 12
+/-- `=` branch: leftward pass restoring `false` markers in the right operand to `true`. -/
 abbrev eqRight : Nat := 13
+/-- `=` branch: unconditional left step after restoring a right-operand marker. -/
 abbrev eqRightBack : Nat := 14
+/-- `=` branch: leftward pass restoring `false` markers in the left operand to `true`. -/
 abbrev eqLeft : Nat := 15
+/-- `=` branch: unconditional left step after restoring a left-operand marker. -/
 abbrev eqLeftBack : Nat := 16
+/-- `>` branch: leftward pass restoring `false` markers in the right operand to `true`. -/
 abbrev gtRight : Nat := 17
+/-- `>` branch: unconditional left step after restoring a right-operand marker. -/
 abbrev gtRightBack : Nat := 18
+/-- `>` branch: leftward pass skipping unmarked `true` cells and restoring `false` markers in the left operand. -/
 abbrev gtLeft : Nat := 19
+/-- `>` branch: unconditional left step after restoring a left-operand marker. -/
 abbrev gtLeftBack : Nat := 20
+/-- Caller-owned exit state reached when `a < b`. -/
 abbrev less : Nat := 21
+/-- Caller-owned exit state reached when `a = b`. -/
 abbrev equal : Nat := 22
+/-- Caller-owned exit state reached when `a > b`. -/
 abbrev greater : Nat := 23
 
-/-- Rows are ordered blank/zero/one. The caller-owned exit rows are not executed. -/
+/-- Twenty-four-row finite table for restoring three-way unary comparison. Rows
+are ordered `(none, some false, some true)`; the three caller-owned exit rows
+(`ltRow`, `eqRow`, `gtRow`) at states `21..23` are not executed by `compares`. -/
 def programWithExits (ltRow eqRow gtRow : List BinaryMachine.Instruction) : Program :=
   [[(scan,2),(enter,0),(enter,0)],
    [(leftEnd,2),(scan,2),(advance,4)],
@@ -61,27 +95,42 @@ def programWithExits (ltRow eqRow gtRow : List BinaryMachine.Instruction) : Prog
    [(gtLeft,1),(gtLeft,1),(gtLeft,1)],
    ltRow,eqRow,gtRow]
 
+/-- Standard three-symbol halting row (opcode `0` on blank, `false`, and `true`). -/
 def haltRow : List BinaryMachine.Instruction := [(0,0),(0,0),(0,0)]
+
+/-- Standalone comparator program with `haltRow` installed at all three exits. -/
 def program : Program := programWithExits haltRow haltRow haltRow
 
+/-- Configuration in state `q` with reversed left tape `l` and right-hand symbol
+stream `suffix` (whose head sits under the tape head, or `none` if empty). -/
 def cursor (q : Nat) (l suffix : List Symbol) : Config :=
   (q,l,suffix.head?.getD none,suffix.tail)
 
+/-- Configuration for a leftward scan across `bits` (stored right-to-left) back
+toward the blank delimiter separating `bits` from `l`. -/
 def leftAt (q : Nat) (l : List Symbol) (bits : Word) (r : List Symbol) : Config :=
   match bits with
   | [] => (q,l,none,r)
   | b::bs => (q,bs.map some++none::l,some b,r)
 
+/-- Partially matched unary operand: `i` already-matched cells marked `false`
+followed by `j` unmatched `true` cells. -/
 def operand (i j : Nat) : Word := List.replicate i false++List.replicate j true
 
+/-- Loop-invariant configuration after `i` matched pairs, with `j` left ones and
+`k` right ones still unmatched, head on the first cell of the left operand. -/
 def loop (i j k : Nat) (l r : List Symbol) : Config :=
   cursor scan (none::l) ((operand i j).map some++none::((operand i k).map some++none::r))
 
+/-- Initial configuration: state `enter`, head on the leading blank before `a`
+left ones, a middle separator blank, `b` right ones, a trailing blank, and `r`. -/
 def initial (a b : Nat) (l r : List Symbol) : Config :=
   (enter,l,none,List.replicate a (some true)++none::(List.replicate b (some true)++none::r))
 
+/-- Target exit state (`less`, `equal`, or `greater`) determined by comparing `a` and `b`. -/
 def exit (a b : Nat) : Nat := if a<b then less else if a=b then equal else greater
 
+/-- Final configuration: exit state `exit a b` paired with the exact initial tape data. -/
 def final (a b : Nat) (l r : List Symbol) : Config :=
   (exit a b,(initial a b l r).2)
 
@@ -151,7 +200,8 @@ private theorem restore_markers (q qb n : Nat) (l r : List Symbol)
     rw [hh] at h
     convert h using 1
 
-/-- One complete successful matching shuttle. -/
+/-- One complete matching shuttle: marks the `(i + 1)`-st `true` in both
+operands and returns to the loop boundary in exactly `4*i + 2*j + 8` steps. -/
 theorem shuttle (i j k : Nat) (l r : List Symbol) :
     Executes (step (programWithExits ltRow eqRow gtRow)) (loop i (j+1) (k+1) l r)
       (4*i+2*j+8) (loop (i+1) j k l r) := by
@@ -229,7 +279,8 @@ theorem shuttle (i j k : Nat) (l r : List Symbol) :
   · simp only [revsrc,List.length_append,List.length_replicate]
     omega
 
-/-- Successful matching cost in terms of the original left length and match index. -/
+/-- Reparameterized `shuttle` expressed in terms of original operand lengths
+`a`, `b` and match index `i` (cost `2*a + 2*i + 6`), requiring `i < a` and `i < b`. -/
 theorem shuttle_at (a b i : Nat) (l r : List Symbol) (ha : i<a) (hb : i<b) :
     Executes (step (programWithExits ltRow eqRow gtRow)) (loop i (a-i) (b-i) l r)
       (2*a+2*i+6) (loop (i+1) (a-(i+1)) (b-(i+1)) l r) := by
@@ -237,8 +288,8 @@ theorem shuttle_at (a b i : Nat) (l r : List Symbol) (ha : i<a) (hb : i<b) :
   · congr 1 <;> omega
   · omega
 
-/-- The first i successful matches, including the initial entry move, establish
-exactly the matched-prefix loop invariant at the stated transition count. -/
+/-- The initial entry step plus the first `i` matching shuttles reach
+`loop i (a - i) (b - i)` in `1 + 2*a*i + i*i + 5*i` transitions whenever `i ≤ a` and `i ≤ b`. -/
 theorem arrives (i a b : Nat) (l r : List Symbol) (ha : i≤a) (hb : i≤b) :
     Executes (step (programWithExits ltRow eqRow gtRow)) (initial a b l r)
       (1+2*a*i+i*i+5*i) (loop i (a-i) (b-i) l r) := by
@@ -255,8 +306,10 @@ theorem arrives (i a b : Nat) (l r : List Symbol) (ha : i≤a) (hb : i≤b) :
     convert h using 1
     ring
 
-/-- Left exhaustion restores both operands. The right unmatched suffix is never
-changed or scanned beyond its first cell. -/
+/-- Left-operand exhaustion (`j = 0`): inspects the first cell after the `i`
+right-operand markers to choose `equal` (`k = 0`) or `less` (`k > 0`), restores
+all `2*i` markers, and exits in `6*i + 4` steps without scanning past the first
+unmatched right-operand cell. -/
 theorem left_ended (i k : Nat) (l r : List Symbol) :
     Executes (step (programWithExits ltRow eqRow gtRow)) (loop i 0 k l r)
       (6*i+4) (final i (i+k) l r) := by
@@ -340,8 +393,10 @@ private theorem left_prefix (q : Nat) (b : Bool) (n : Nat) (bits : Word) (l r : 
       simp [List.replicate_succ',List.append_assoc]
     simpa [he] using h
 
-/-- Right exhaustion includes the additional left marker created by this final
-attempt, so i+1 left markers and i right markers are restored. -/
+/-- Right-operand exhaustion (`k = 0`, `j + 1 > 0`): marks one more left cell,
+hits the right operand's trailing blank, restores `i` right markers and `i + 1`
+left markers while skipping the `j` unmarked left ones, and exits at `greater`
+in `6*i + 2*j + 8` steps. -/
 theorem right_ended (i j : Nat) (l r : List Symbol) :
     Executes (step (programWithExits ltRow eqRow gtRow)) (loop i (j+1) 0 l r)
       (6*i+2*j+8) (final (i+j+1) i l r) := by
@@ -409,12 +464,14 @@ theorem right_ended (i j : Nat) (l r : List Symbol) :
       simp [exit,show ¬i+j+1<i by omega,show ¬i+j+1=i by omega]
     simp [final,initial,he,fullRight]
 
-/-- Exact remaining cost, including restoration but excluding the initial move. -/
+/-- Exact remaining transition count from `loop i j k` through restoration and
+exit, splitting on whether the left (`j ≤ k`) or right (`j > k`) operand runs out first. -/
 def remainingCost (i j k : Nat) : Nat :=
   if j≤k then 4*i*j+3*j*j+11*j+6*i+4
   else 4*i*k+2*j*k+k*k+9*k+6*i+2*j+6
 
-/-- Comparison from the matched-prefix invariant. -/
+/-- Inductive comparison theorem from the matched-prefix invariant `loop i j k`
+to `final (i + j) (i + k)` in `remainingCost i j k` steps. -/
 theorem compares_from_loop (j i k : Nat) (l r : List Symbol) :
     Executes (step (programWithExits ltRow eqRow gtRow)) (loop i j k l r)
       (remainingCost i j k) (final (i+j) (i+k) l r) := by
@@ -434,12 +491,13 @@ theorem compares_from_loop (j i k : Nat) (l r : List Symbol) :
           ring
       · congr 1 <;> omega
 
-/-- Exact transition count of the full comparator. -/
+/-- Exact total transition count of the full comparator on operands `a` and `b`. -/
 def cost (a b : Nat) : Nat :=
   if a≤b then 3*a*a+11*a+5 else 2*a*b+b*b+2*a+9*b+7
 
-/-- Both entire unary fields, all delimiters, arbitrary exterior frames, and
-head position are restored. The comparison result is solely the exit label. -/
+/-- End-to-end restoring comparison: both unary fields, all delimiters,
+arbitrary exterior frames `l`, `r`, and head position are restored identically,
+and the three-way outcome is encoded solely in the exit state `exit a b`. -/
 theorem compares (a b : Nat) (l r : List Symbol) :
     Executes (step (programWithExits ltRow eqRow gtRow)) (initial a b l r)
       (cost a b) (final a b l r) := by
@@ -453,50 +511,57 @@ theorem compares (a b : Nat) (l r : List Symbol) :
     split_ifs <;> ring
   · simp
 
-/-- Full tape restoration is literal equality of raw finite tape data. -/
+/-- Full tape restoration holds as literal equality of the raw `TapeData`. -/
 @[simp] theorem final_tape (a b : Nat) (l r : List Symbol) :
     (final a b l r).2=(initial a b l r).2 := rfl
 
+/-- The standalone comparator halts upon reaching `final a b l r`. -/
 @[simp] theorem final_halts (a b : Nat) (l r : List Symbol) :
     step program (final a b l r)=none := by
   unfold final exit
   split_ifs <;> rfl
 
-/-- Exits have a blank head, so no Boolean result is being claimed. -/
+/-- Because the head rests on the leading blank at exit, `haltOutput` is `none`
+(the comparison outcome is communicated by control state, not a Boolean head). -/
 @[simp] theorem final_output (a b : Nat) (l r : List Symbol) :
     haltOutput program (final a b l r)=none := by
   unfold final exit
   split_ifs <;> rfl
 
-/-- The bounded evaluator reports the same exact physical transition count. -/
+/-- Exact `boundedRun` configuration and transition count `cost a b` for the
+standalone comparator whenever `cost a b ≤ fuel`. -/
 theorem exact_runtime (a b fuel : Nat) (l r : List Symbol) (hf : cost a b≤fuel) :
     boundedRun program fuel (initial a b l r)=(final a b l r,cost a b) := by
   rw [boundedRun_eq]
   exact run_of_executes_to_halt _ (compares haltRow haltRow haltRow a b l r)
     (final_halts a b l r) fuel hf
 
-/-- The same physical theorem with arbitrary caller-owned exits; execution stops
-on arrival at the exit, before any caller instruction can run. -/
+/-- Count-preserving Mathlib `TM0` execution with arbitrary caller-owned exits;
+execution stops on arrival at `exit a b`, before any caller exit instruction runs. -/
 theorem actual_moves_with_exits (a b : Nat) (l r : List Symbol) :
     Executes (Turing.TM0.step (machine (programWithExits ltRow eqRow gtRow)))
       (toConfig (initial a b l r)) (cost a b) (toConfig (final a b l r)) :=
   executes_toTM0 _ (compares ltRow eqRow gtRow a b l r)
 
-/-- Count-preserving bridge to the ordinary three-symbol Mathlib machine. -/
+/-- Count-preserving bridge to Mathlib's ordinary three-symbol `TM0` machine for
+the standalone comparator `program`. -/
 theorem actual_moves (a b : Nat) (l r : List Symbol) :
     Executes (Turing.TM0.step (machine program)) (toConfig (initial a b l r))
       (cost a b) (toConfig (final a b l r)) :=
   executes_toTM0 program (compares haltRow haltRow haltRow a b l r)
 
-/-- A uniform quadratic physical runtime bound. -/
+/-- Uniform quadratic upper bound `cost a b ≤ 4*(a + b + 2)^2`. -/
 theorem quadratic_bound (a b : Nat) : cost a b≤4*(a+b+2)^2 := by
   unfold cost
   split_ifs <;> nlinarith [Nat.zero_le (a*b),Nat.zero_le (a*a),Nat.zero_le (b*b)]
 
-/-- This concrete comparator occurs in the unchanged numerical enumeration. -/
+/-- Natural-number code of `program` in the `BinaryMachine` enumeration. -/
 def code : Nat := Encodable.encode program
+
+/-- Decoding `code` recovers `program` identically. -/
 @[simp] theorem decode_code : decodeProgram code=program := by simp [code]
 
+/-- Exact Mathlib `TM0` execution theorem for the decoded program `decodeProgram code`. -/
 theorem code_actual_moves (a b : Nat) (l r : List Symbol) :
     Executes (Turing.TM0.step (machine (decodeProgram code))) (toConfig (initial a b l r))
       (cost a b) (toConfig (final a b l r)) := by

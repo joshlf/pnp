@@ -1,16 +1,37 @@
 import PNP.OracleOneQueryCore
 
+/-!
+# Leftward Tape-Rewind Scan Lemmas (`PNP.OracleOneQueryScans`)
+
+This module proves exact quiet (zero-oracle-query) step counts for rewinding
+either the work tape or the query tape leftward across a contiguous nonblank
+word `xs` and stepping back onto its first bit:
+
+- `scan_work_left` / `scan_query_left`: scanning left over `xs` takes exactly
+  `xs.length` transitions.
+- `restore_work` / `restore_query`: entering from the right blank cell,
+  scanning left across `xs`, and stepping one cell right off the left blank
+  sentinel takes exactly `xs.length + 2` transitions.
+-/
+
 namespace PNP.OracleOneQueryScans
 open PNP.BinaryMachine (Word)
 open PNP.OracleTapeMachine PNP.ClockedSearch
 open PNP.OracleOneQueryCore
 open PNP.BinaryCounter (executes_trans)
 
+/-- Configuration helper placing the work-tape head at `L.head?.getD none`
+with left tape `L.tail` and right tape `R` (the result of stepping left into `L`). -/
 def wl (q : Nat) (L R : List Symbol) (Q : Tape) : Config :=
   (q,(L.tail,L.head?.getD none,R),Q)
+
+/-- Configuration helper placing the query-tape head at `L.head?.getD none`
+with left tape `L.tail` and right tape `R`. -/
 def ql (q : Nat) (W : Tape) (L R : List Symbol) : Config :=
   (q,W,(L.tail,L.head?.getD none,R))
 
+/-- A self-looping work-tape left-scan state `q` traverses a contiguous
+nonblank word `xs` on the left tape in exactly `xs.length` quiet steps. -/
  theorem scan_work_left (p : Program) (q : Nat) (xs : Word) (L R : List Symbol) (Q : Tape)
     (hr : q<p.length)
     (hl : ∀ b l r,lookup p (q,(l,some b,r),Q)=some (q,q,1)) :
@@ -25,6 +46,9 @@ def ql (q : Nat) (W : Tape) (L R : List Symbol) : Config :=
       List.tail_cons,PNP.BinaryMachine.left,List.length_cons,List.reverse_cons,
       List.append_assoc,List.singleton_append,List.nil_append] using Executes.next h₁ h₂
 
+/-- A self-looping query-tape left-scan state `q` traverses a contiguous
+nonblank word `xs` on the left side of the query tape in exactly `xs.length`
+quiet steps. -/
  theorem scan_query_left (p : Program) (q : Nat) (xs : Word) (W : Tape) (L R : List Symbol)
     (hr : q<p.length)
     (hl : ∀ b l r,lookup p (q,W,(l,some b,r))=some (q,q,6)) :
@@ -39,6 +63,9 @@ def ql (q : Nat) (W : Tape) (L R : List Symbol) : Config :=
       List.tail_cons,PNP.BinaryMachine.left,List.length_cons,List.reverse_cons,
       List.append_assoc,List.singleton_append,List.nil_append] using Executes.next h₁ h₂
 
+/-- Full work-tape rewind subroutine: starting at the right blank cell after
+`xs` (with a blank sentinel at the head of `L`), moves left across `xs` and
+steps one cell right onto the start of `xs` in exactly `xs.length + 2` quiet steps. -/
  theorem restore_work (p : Program) (entry scan out : Nat) (xs : Word)
     (L R : List Symbol) (Q : Tape) (hb : L.head?.getD none=none)
     (he : ∀ l r,lookup p (entry,(l,none,r),Q)=some (scan,scan,1))
@@ -56,6 +83,9 @@ def ql (q : Nat) (W : Tape) (L R : List Symbol) : Config :=
   have h := Executes.next h₁ (executes_trans h₂' (Executes.next h₃ (Executes.refl _)))
   simpa only [wc,PNP.BinaryMachine.right,Nat.add_zero,Nat.add_assoc] using h
 
+/-- Full query-tape rewind subroutine: starting at the right blank cell after a
+written packet `xs` (with empty left sentinel), rewinds across `xs` and steps
+right onto the first symbol of `xs` in exactly `xs.length + 2` quiet steps. -/
  theorem restore_query (p : Program) (entry scan out : Nat) (xs : Word)
     (W : Tape)
     (he : ∀ l r,lookup p (entry,W,(l,none,r))=some (scan,scan,6))

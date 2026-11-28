@@ -1,8 +1,16 @@
 import PNP.FramedCallTableFacts
 import PNP.FramedCallLayout
 
-/-! The fixed caller prefix really crosses every blank guard pair before locating
-the first initialized source marker. Guard traversal is charged. -/
+/-!
+# Framed-Call Entry Prefix Verification (`PNP.BinaryFramedEntry`)
+
+This module verifies the 4-state entry prefix of `FramedCallCandidate.compile`:
+from `prepared H x old L R` (state `0` on the result cell `old`), it steps
+across the `some true` return marker and all `H` left blank guard pairs
+(`seek`, `2 * H + 2` steps) until it locates the `some false` marker of the
+first source cell, positioning the compiled machine at `embed (initial x) H
+(H + 1) old L R` in exact cost `2 * H + 4` (`enters`).
+-/
 namespace PNP.BinaryFramedEntry
 open PNP.BinaryMachine PNP.ClockedSearch PNP.FramedCallCandidate PNP.FramedCallLayout
 open PNP.FramedCallTableFacts
@@ -10,12 +18,17 @@ open PNP.BinaryUnaryRecord (cursor)
 open PNP.BinaryMovingPacketFuelCore (step_instruction)
 open PNP.BinaryCounter (executes_trans)
 
+/-- Single-step lemma for any state `i < 4` in the compiled entry prefix
+(`FramedCallCandidate.prefix`). -/
  theorem prefix_step (p : Program) (fr tr : Row) (i j op : Nat) (t t' : TapeData)
     (hi : i<4) (hj : j<5) (hl : lookup FramedCallCandidate.prefix i t.2.1=some (j,op))
     (ha : action op t=some t') : step (compile p fr tr) (i,t)=some (j,t') :=
   step_instruction _ _ _ _ _ _ ((lookup_prefix p fr tr i _ hi).trans hl)
     (by rw [compile_length]; omega) ha
 
+/-- Crosses `H` blank guard pairs (`2 * H` blanks) in states `2` and `3` until
+detecting the `some false` marker of the first data cell `a`, then steps left
+onto `a` in state `source 0` in exact cost `2 * H + 2`. -/
  theorem seek (p : Program) (fr tr : Row) (H : Nat) (a : Symbol) (L R : List Symbol) :
     Executes (step (compile p fr tr)) (cursor 2 L (blanks (2*H)++a::some false::R))
       (2*H+2) (source 0,blanks (2*H)++L,a,some false::R) := by
@@ -40,7 +53,9 @@ open PNP.BinaryCounter (executes_trans)
     simpa only [blanks_two,List.cons_append,cursor,List.head?_cons,List.tail_cons,
       Option.getD_some,rest,show 2*(H+1)+2=2*H+2+1+1 by omega] using h
 
-/-- The original prepared frame reaches the paired representation of initial x. -/
+/-- Complete entry phase: from `prepared H x old L R`, crosses the return
+marker and all `H` guard pairs to reach `embed (initial x) H (H + 1) old L R`
+in exact cost `2 * H + 4`. -/
 theorem enters (p : Program) (fr tr : Row) (H : Nat) (x : Word)
     (old : Symbol) (L R : List Symbol) :
     Executes (step (compile p fr tr)) (prepared H x old L R) (2*H+4)

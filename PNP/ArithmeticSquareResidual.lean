@@ -2,7 +2,24 @@ import PNP.ArithmeticTapeWords
 import PNP.ArithmeticSquareArithmetic
 import PNP.ComprehensionReduction
 
-/-! Definable remaining-input languages for the square-table control states. -/
+/-!
+# Residual Languages for Square Automaton States (`PNP.ArithmeticSquareResidual`)
+
+This module defines the `IΣ₁`-definable residual (remaining-input) language
+`Residual p v q s` for each control state `q` of the `(p + 1)^2`-state square
+DFA and proves its Brzozowski-derivative contract uniformly across arbitrary
+`IΣ₁` models (including nonstandard parameters and labels):
+
+- `Residual p v q s` characterizes the cons-coded binary tape suffixes `s`
+  accepted from control state `q` (prefix states `q < p` accept `2^r 1^(p+1)`
+  when `q + r < p` and `znth v (q + r) = 1`; zero-run states `zeroState p i j`
+  accept `1^(p - j)` when `znth v i = 1`; `sink p` accepts nothing).
+- `residual_initial` identifies `Residual p v 0 (input x)` with
+  `ComprehensionReduction.vectorLanguage p v x` on all raw inputs `x`.
+- `residual_nil` and `residual_cons` prove the end-of-input (`output`) and
+  single-symbol derivative (`advance`) laws, exported to PA as
+  `pa_residual_contract` and `pa_residual_initial`.
+-/
 namespace PNP.ArithmeticSquareResidual
 open FFL FFL.FirstOrder FFL.FirstOrder.Arithmetic
 open scoped FFL.FirstOrder.Arithmetic FFL.FirstOrder.Bounding
@@ -11,13 +28,15 @@ open PNP.ArithmeticTapeWords PNP.ArithmeticSquareRows
 
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
 
-/-- The acceptance language remaining at a control label, on cons-coded tape
-symbols. Zero-counting state coordinates are obtained by actual quotient and
-remainder, so the definition applies uniformly to nonstandard labels. -/
+/-- Remaining cons-coded tape suffix `s` accepted from control label `q` under
+channel count `p` and HFS activity vector `v`. Zero-run coordinates are
+recovered by quotient and remainder so the definition works uniformly on
+nonstandard labels. -/
 def Residual (p v q s : V) : Prop :=
   (q<p ∧ ∃ r, q+r<p ∧ znth v (q+r)=1 ∧ s=repeatCons 2 r (repeatCons 1 (p+1) 0)) ∨
   (p≤q ∧ q<sink p ∧ znth v ((q-p)/(p+1))=1 ∧ s=repeatCons 1 (p-(q-p)%(p+1)) 0)
 
+/-- `𝚺ᴬ₁` formula defining `Residual p v q s`. -/
 def residualDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “p v q s. (q<p ∧ ∃ r, q+r<p ∧ !znthDef 1 v (q+r) ∧
       ∃ t, !repeatConsDef t 1 (p+1) 0 ∧ !repeatConsDef s 2 r t) ∨
@@ -28,14 +47,19 @@ instance residual_defined : 𝚺ᴬ₁-Relation₄[V] Residual via residualDef :
   simp [residualDef, Residual, sink, eq_comm]
 instance residual_definable : 𝚺ᴬ₁-Relation₄[V] Residual := residual_defined.to_definable
 
+/-- Unfolding `Residual` at a prefix state `q < p`. -/
 @[simp] theorem residual_prefix (p v q s : V) (hq : q<p) : Residual p v q s ↔
     ∃ r, q+r<p ∧ znth v (q+r)=1 ∧ s=repeatCons 2 r (repeatCons 1 (p+1) 0) := by
   simp [Residual, hq, not_le.mpr hq]
+
+/-- Unfolding `Residual` at a zero-run state `zeroState p i j`. -/
 @[simp] theorem residual_zero (p v i j s : V) (hi : i<p) (hj : j≤p) :
     Residual p v (zeroState p i j) s ↔ znth v i=1 ∧ s=repeatCons 1 (p-j) 0 := by
   have hp : p≤zeroState p i j := by simp [zeroState, add_assoc]
   simp [Residual, not_lt.mpr hp, hp, zeroState_lt p i j hi hj,
     zeroState_div p i j hj, zeroState_mod p i j hj]
+
+/-- The sink state accepts no remaining suffix. -/
 @[simp] theorem residual_sink (p v s : V) : ¬Residual p v (sink p) s := by
   simp [Residual, not_lt.mpr (p_le_sink p)]
 
@@ -64,12 +88,16 @@ private theorem cons_one_repeat (p j s : V) (hj : j<p) :
 private theorem cons_two_repeat (n s : V) : (2 : V) ∷ s ≠ repeatCons 1 n 0 := by
   rcases zero_or_succ n with rfl | ⟨n,rfl⟩ <;> simp
 
+/-- Derivative at a prefix state `q < p` on input bit `0` (tape symbol `1`):
+transitions to `zeroState p q 0`. -/
 theorem residual_prefix_one (p v q s : V) (hq : q<p) :
     Residual p v q (1 ∷ s) ↔ Residual p v (zeroState p q 0) s := by
   rw [residual_prefix p v q _ hq, residual_zero p v q 0 s hq (by simp)]
   simp only [cons_one_pattern]
   simp [hq]
 
+/-- Derivative at a prefix state `q < p` on input bit `1` (tape symbol `2`):
+matches `advance p q 1` (`q + 1` or `sink p`). -/
 theorem residual_prefix_two (p v q s : V) (hq : q<p) :
     Residual p v q (2 ∷ s) ↔ Residual p v (advance p q 1) s := by
   rw [advance_prefix p q 1 hq]
@@ -94,6 +122,8 @@ theorem residual_prefix_two (p v q s : V) (hq : q<p) :
     apply hnext
     exact lt_of_le_of_lt (by simp) hr
 
+/-- Derivative at a zero-run state `zeroState p i j` on input bit `0` (tape
+symbol `1`): matches `advance p (zeroState p i j) 0`. -/
 theorem residual_zero_one (p v i j s : V) (hi : i<p) (hj : j≤p) :
     Residual p v (zeroState p i j) (1 ∷ s) ↔
       Residual p v (advance p (zeroState p i j) 0) s := by
@@ -107,14 +137,18 @@ theorem residual_zero_one (p v i j s : V) (hi : i<p) (hj : j≤p) :
     subst j
     simp
 
+/-- Derivative at a zero-run state `zeroState p i j` on input bit `1` (tape
+symbol `2`): rejects on both sides since `1` cannot occur in the trailing `0`
+run. -/
 theorem residual_zero_two (p v i j s : V) (hi : i<p) (hj : j≤p) :
     Residual p v (zeroState p i j) (2 ∷ s) ↔
       Residual p v (advance p (zeroState p i j) 1) s := by
   rw [advance_zero p i j 1 hi hj]
   simp [residual_zero p v i j _ hi hj, cons_two_repeat]
 
-/-- At the initial label the remaining language is exactly the represented
-vector language on all raw inputs, including malformed input codes. -/
+/-- At the initial label `0`, `Residual p v 0 (input x)` agrees with
+`ComprehensionReduction.vectorLanguage p v x` on all raw inputs `x` (including
+malformed codes). -/
 theorem residual_initial (p v x : V) : Residual p v 0 (input x) ↔
     PNP.ComprehensionReduction.vectorLanguage.Evalb ![p,v,x] := by
   by_cases hp : 0<p
@@ -125,10 +159,12 @@ theorem residual_initial (p v x : V) : Residual p v 0 (input x) ↔
     subst p
     simp [Residual, sink, PNP.ComprehensionReduction.vectorLanguage]
 
+/-- Semantic evaluation of `residualDef` in any `IΣ₁` model. -/
 @[simp] theorem residualDef_eval (p v q s : V) :
     residualDef.val.Evalb ![p,v,q,s] ↔ Residual p v q s := by simp
 
-/-- At blank input the remaining language agrees with the output bit. -/
+/-- Base case (empty remaining suffix `0`): `Residual p v q 0` holds iff
+`output p v q = 1` for every in-range control label `q < count p`. -/
 theorem residual_nil (p v q : V) (hq : q<count p) :
     Residual p v q 0 ↔ output p v q=1 := by
   rcases state_cases p q hq with hp | ⟨i,hi,j,hj,rfl⟩ | rfl
@@ -143,8 +179,9 @@ theorem residual_nil (p v q : V) (hq : q<count p) :
     by_cases hjp : j=p <;> simp [hjp]
   · simp
 
-/-- Consuming one binary tape symbol computes exactly the language derivative.
-No external word induction or standard-model transfer is used. -/
+/-- Single-symbol Brzozowski derivative for `Residual`: consuming binary tape
+symbol `b + 1` (`b < 2`) from any state `q < count p` advances control to
+`advance p q b`, proved internally in `IΣ₁` without external word induction. -/
 theorem residual_cons (p v q s b : V) (hq : q<count p) (hb : b<2) :
     Residual p v q ((b+1) ∷ s) ↔ Residual p v (advance p q b) s := by
   rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb) with rfl | rfl
@@ -160,7 +197,8 @@ theorem residual_cons (p v q s b : V) (hq : q<count p) (hb : b<2) :
     · exact residual_zero_two p v i j s hi hj
     · simp
 
-/-- The derivative equations are also exported as a literal PA theorem. -/
+/-- PA internalization of `residual_nil` and `residual_cons` uniformly across
+all model parameters and states `q < count p`. -/
 theorem pa_residual_contract : Peano ⊢ (“∀ p v q Q,
     !countDef.val Q p → q<Q →
     ((!residualDef.val p v q 0 ↔ !outputDef.val 1 p v q) ∧
@@ -179,8 +217,9 @@ theorem pa_residual_contract : Peano ⊢ (“∀ p v q Q,
   rintro b s z d hb rfl rfl
   exact residual_cons p v q s b hq hb
 
-/-- PA identifies the initial residual predicate with the actual arithmetic
-vector language, on every raw input code. -/
+/-- PA internalization of `residual_initial`: at state `0`, `residualDef` on
+`input x` is equivalent to `ComprehensionReduction.vectorLanguage p v x` on
+every raw input `x`. -/
 theorem pa_residual_initial : Peano ⊢ (“∀ p v x s,
     !inputDef.val s x →
     (!residualDef.val p v 0 s ↔ !PNP.ComprehensionReduction.vectorLanguage p v x)” : ArithmeticSentence) := by
