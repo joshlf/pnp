@@ -17,9 +17,6 @@ Core definitions and polynomial-time `BinaryBlock` subroutines shared by
    (`satSelfReduceProg`).
 -/
 
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-
 namespace PNP.UniformOMCollapse
 
 open PNP.OracleCircuit
@@ -403,6 +400,64 @@ theorem mul_le_mul_sq {a b c S : Nat} (ha : a ≤ S) (hb : b ≤ c * S) : a * b 
 theorem self_le_pow {S d : Nat} (hS : 1 ≤ S) (hd : 1 ≤ d) : S ≤ S ^ d := by
   simpa only [Nat.pow_one] using Nat.pow_le_pow_right hS hd
 
+private theorem s10_1 {k n : Nat} (h : k + 1 ≤ n) : 1 ≤ n :=
+  Nat.le_trans (Nat.le_add_left 1 k) h
+
+private theorem mul2_sq_le {a b c S : Nat} (ha : a ≤ 2 * S) (hb : b ≤ c * S) :
+    a * b ≤ 2 * c * S ^ 2 := by
+  calc a * b ≤ (2 * S) * (c * S) := Nat.mul_le_mul ha hb
+    _ = 2 * c * S ^ 2 := by rw [Nat.mul_assoc, Nat.mul_left_comm S c S, ← Nat.pow_two, ← Nat.mul_assoc]
+
+private theorem sl {m : Nat} {B₁ : Block 1} {B₂ : Block (m + 1)} {p : Program}
+    {base : Nat} {exits : Fin (m + 1) → Nat} (h : Installed (B₁.seq B₂) p base exits) :
+    Installed B₁ p base (exits1 (entry B₂ (base + B₁.len) exits)) :=
+  h.seq_left (Or.inl (Nat.succ_pos m))
+
+private theorem s2p {m : Nat} {B : Block 2} {C₀ C₁ : Block (m + 1)} {p : Program}
+    {base : Nat} {exits : Fin (m + 1) → Nat} (h : Installed (B.seq2 C₀ C₁) p base exits) :
+    Installed B p base (exits2 (entry C₀ (base + B.len) exits) (entry C₁ (base + B.len + C₀.len) exits)) ∧
+    Installed C₀ p (base + B.len) exits ∧ Installed C₁ p (base + B.len + C₀.len) exits :=
+  h.seq2_parts (Or.inl (Nat.succ_pos m)) (Or.inl (Nat.succ_pos m))
+
+private theorem seq3p {m : Nat} {B : Block 3} {C₀ C₁ C₂ : Block (m + 1)} {p : Program}
+    {base : Nat} {exits : Fin (m + 1) → Nat} (h : Installed (seq3 B C₀ C₁ C₂) p base exits) :
+    Installed B p base
+      (exits3 (entry C₀ (base + B.len) exits) (entry C₁ (base + B.len + C₀.len) exits)
+        (entry C₂ (base + B.len + C₀.len + C₁.len) exits)) ∧
+    Installed C₀ p (base + B.len) exits ∧
+    Installed C₁ p (base + B.len + C₀.len) exits ∧
+    Installed C₂ p (base + B.len + C₀.len + C₁.len) exits :=
+  SATUniversalSearch.seq3_parts h (Or.inl (Nat.succ_pos m)) (Or.inl (Nat.succ_pos m)) (Or.inl (Nat.succ_pos m))
+
+private theorem jumpPass0 {k : Nat} {p : Program} {s0 : Nat × TapeData}
+    {base : Nat} {exits : Fin (k + 1) → Nat} {t1 : Nat} {td1 : TapeData}
+    (e1 : Executes (step p) s0 t1 (entry (passJump (0 : Fin (k + 1))) base exits, td1))
+    (iJ : Installed (passJump (0 : Fin (k + 1))) p base exits) :
+    Executes (step p) s0 (t1 + 1) (exits 0, td1) := by
+  rw [entry_of_pos (passJump_len_pos (0 : Fin (k + 1)))] at e1
+  exact execComp e1 (passJump_exec iJ _)
+
+private theorem retarget_wipe_pos {k n m : Nat} {f : Fin 1 → Fin m} :
+    0 < ((wipeFieldsIrred k n).retarget f).len := by simp [Block.retarget_len, wipeFieldsIrred_len_pos]
+
+private theorem seq_wipe_pos {k m : Nat} {b : Block (m + 1)} {n : Nat} :
+    0 < ((wipeFieldsIrred k n).seq b).len := by simp [Block.seq_len, wipeFieldsIrred_len_pos]
+
+private theorem seq_push_pos {k m : Nat} {b : Block (m + 1)} :
+    0 < ((pushFieldIrred k).seq b).len := by simp [Block.seq_len, pushFieldIrred_len_pos]
+
+private theorem seq_across1_pos {k m : Nat} {b₁ : Block 1} {b : Block (m + 1)} :
+    0 < ((acrossFields1_irred k b₁).seq b).len := by simp [Block.seq_len, acrossFields1_irred_len_pos]
+
+private theorem seq2_pos_l {k : Nat} {b₂ : Block 2} {b₀ b₁ : Block k} (h : 0 < b₂.len) :
+    0 < (b₂.seq2 b₀ b₁).len := by simp [Block.seq2_len, h]
+
+private theorem seq3_pos_l {k : Nat} {b₃ : Block 3} {c₀ c₁ c₂ : Block k} (h : 0 < b₃.len) :
+    0 < (seq3 b₃ c₀ c₁ c₂).len := by simp [seq3_len, h]
+
+private theorem seq_pos_l {k : Nat} {b₁ : Block 1} {b₂ : Block k} (h : 0 < b₁.len) :
+    0 < (b₁.seq b₂).len := by simp [Block.seq_len, h]
+
 /-- Shift `k` consecutive `encodeFields` words left by one blank cell. -/
 def shiftManyAcrossBlank : Nat → Block 1
   | 0 => Block.nop
@@ -422,7 +477,7 @@ private theorem shiftManyAcrossBlank_exec {p : Program} :
         simpa only [shiftManyAcrossBlank, entry_nop, encodeFields, List.nil_append] using
           (Executes.refl (step := step p) (exits 0, L, none, none :: R))⟩
   | k + 1, w :: ws, hlen, base, exits, h, L, R => by
-      have hws : ws.length = k := Nat.succ.inj hlen; unfold shiftManyAcrossBlank at h ⊢; have i1 := h.seq_left (Or.inl Nat.zero_lt_one); have i2 := h.seq_right
+      have hws : ws.length = k := Nat.succ.inj hlen; unfold shiftManyAcrossBlank at h ⊢; have i1 := h.seq_left (Or.inl (Nat.succ_pos _)); have i2 := h.seq_right
       have s1 := shiftAcrossBlank_exec i1 w L (encodeFields ws ++ R)
       rw [entry_seq, entry_of_pos (by simp [shiftAcrossBlank_len])]; rw [exits1_app] at s1
       obtain ⟨t2, R2, ht2, rfl, e2⟩ := acrossFields1_exists [w] i2
@@ -477,9 +532,9 @@ theorem dropFirstAt_exec {p : Program} (k : Nat) {base : Nat} {exits : Fin 1 →
   have hbody_pos : 0 < body.len := by simp [body]
   have htail_pos : 0 < ((shiftManyAcrossBlank k).seq (passJump (0 : Fin 1))).len := by
     simp [Block.seq_len, passJump]
-  have iL := (h.seq_left (Or.inl Nat.zero_lt_one)).loop hbody_pos; have iTail := h.seq_right; have iFinShift := iTail.seq_left (Or.inl Nat.zero_lt_one)
+  have iL := (h.seq_left (Or.inl (Nat.succ_pos _))).loop hbody_pos; have iTail := h.seq_right; have iFinShift := iTail.seq_left (Or.inl (Nat.succ_pos _))
   have iFinJump := iTail.seq_right
-  obtain ⟨hHead, _, hStep⟩ := iL.seq2_parts (Or.inl (by decide)) (Or.inl (by decide)); have ha_peek := hHead.seq_left (Or.inl (by decide))
+  obtain ⟨hHead, _, hStep⟩ := iL.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)); have ha_peek := hHead.seq_left (Or.inl (Nat.succ_pos _))
   have hb_peek := hHead.seq_right; set stepCap := 10 * S
   have hloop : ∀ (u_cur : Word) (Mc : Nat), u_cur.length ≤ u.length →
       ∃ tl M', tl ≤ u_cur.length * stepCap + 2 ∧
@@ -515,7 +570,7 @@ theorem dropFirstAt_exec {p : Program} (k : Nat) {base : Nat} {exits : Fin 1 →
           (t := (none :: L, some b, tl.map some ++ none :: (encodeFields ws ++ blanks Mc)))
           (t' := (none :: L, none, tl.map some ++ none :: (encodeFields ws ++ blanks Mc)))
           (by cases b <;> exact hact)
-        have hstep_inst := hStep.retarget; have iLeft := hstep_inst.seq_left (Or.inl Nat.zero_lt_one); have iSh := hstep_inst.seq_right
+        have hstep_inst := hStep.retarget; have iLeft := hstep_inst.seq_left (Or.inl (Nat.succ_pos _)); have iSh := hstep_inst.seq_right
         have s3 := Block.atom_exec iLeft
           (t := (none :: L, none, tl.map some ++ none :: (encodeFields ws ++ blanks Mc)))
           (t' := left (none :: L, none, tl.map some ++ none :: (encodeFields ws ++ blanks Mc))) rfl
@@ -535,7 +590,7 @@ theorem dropFirstAt_exec {p : Program} (k : Nat) {base : Nat} {exits : Fin 1 →
             1
             (base + ((Block.atom 2).seq (Block.branch3 ((0 : Fin 2), 1) ((1 : Fin 2), 3) ((1 : Fin 2), 3))).len + (Block.nop.retarget (fun _ => (0 : Fin 2))).len,
               none :: L, none, tl.map some ++ none :: (encodeFields ws ++ blanks Mc)) := by
-          cases b <;> (rw [exits2_one, entry_of_pos (by simp [Block.retarget_len, hpos_step])] at s2; exact s2)
+          cases b <;> (rw [exits2_one, entry_of_pos (by simp [Block.retarget_len])] at s2; exact s2)
         simp only [exits1_app, left, List.head?_cons, Option.getD_some, List.tail_cons] at s3; simp only [exits2_one] at s4
         have hstep_exec : Executes (step p) (base, L, none, encodeFields ((b :: tl) :: ws) ++ blanks Mc)
             (1 + (1 + (1 + tsh))) (base, L, none, encodeFields (tl :: ws) ++ blanks (Mc + 1)) := by
@@ -574,6 +629,25 @@ theorem dropFirstAt_exec {p : Program} (k : Nat) {base : Nat} {exits : Fin 1 →
 
 attribute [irreducible] shiftManyAcrossBlank dropFirstAt
 
+/-- Parameterized `acrossFields1_irred` wrapper for `dropFirstAt`. -/
+private theorem dropFirstHead_exec {p : Program} (pre : List Word) {k n : Nat} (hk : pre.length = k)
+    {b : Block 1} (hb : b = acrossFields1_irred k (dropFirstAt n))
+    {base : Nat} {exits : Fin 1 → Nat} (hi : Installed b p base exits)
+    (w : Word) (rest : List Word) (hrest : rest.length = n) (L : List Symbol) (M : Nat) :
+    ∃ t M', t ≤ 2 * fieldsCost pre + 25 * (w.length + fieldsCost rest + n + 10) ^ 2 + 1 ∧
+      Executes (step p) (base, L, none, encodeFields pre ++ (encodeFields (w :: rest) ++ blanks M))
+        t (exits 0, L, none, encodeFields pre ++ (encodeFields rest ++ blanks M')) := by
+  subst hk hb
+  obtain ⟨t, R, ht, ⟨M', rfl⟩, ex⟩ := acrossFields1_irred_exec pre hi
+    (L := L) (R := encodeFields (w :: rest) ++ blanks M)
+    (P := fun R => ∃ M', R = encodeFields rest ++ blanks M')
+    (Bnd := 25 * (w.length + fieldsCost rest + n + 10) ^ 2)
+    (fun h0 => by
+      obtain ⟨td, Md, htd, exd⟩ := dropFirstAt_exec n h0 w rest hrest _ M
+      rw [entry_of_pos (dropFirstAt_len_pos n)]
+      exact ⟨td, _, htd, ⟨Md, rfl⟩, exd⟩)
+  exact ⟨t, M', ht, ex⟩
+
 /-- Append `pairPacket a b = 1^{|a|} 0 ++ a ++ b` onto `encodeFields (pre ++ [a, b]) ++ blanks M`. -/
 def packPairBlock (k_pre : Nat) : Block 1 :=
   (pushFieldIrred (k_pre + 2)).seq
@@ -594,9 +668,9 @@ theorem packPairBlock_exec {p : Program} (pre : List Word) {k_pre : Nat}
     ∃ t M', t ≤ 80 * S ^ 2 ∧
       Executes (step p) (base, L, none, encodeFields (pre ++ [a, b]) ++ blanks M)
         t (exits 0, L, none, encodeFields (pre ++ [a, b, pairPacket a b]) ++ blanks M') := by
-  subst hk; dsimp only; set S := fieldsCost pre + a.length + b.length + 10; unfold packPairBlock at h; have i1 := h.seq_left (Or.inl Nat.zero_lt_one)
-  have i2 := h.seq_right.seq_left (Or.inl Nat.zero_lt_one)
-  have i3 := h.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one); have i4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  subst hk; dsimp only; set S := fieldsCost pre + a.length + b.length + 10; unfold packPairBlock at h; have i1 := h.seq_left (Or.inl (Nat.succ_pos _))
+  have i2 := h.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i3 := h.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _)); have i4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
   have i5 := h.seq_right.seq_right.seq_right.seq_right
   obtain ⟨t1, M1, ht1, e1⟩ := pushFieldIrred_exec (pre ++ [a, b]) (by simp) i1 L M
   obtain ⟨t2, M2, ht2, e2⟩ := mapScanIrred_exec pre [b] (fun _ => [true]) a [] rfl rfl i2 L M1
@@ -622,13 +696,13 @@ theorem packPairBlock_exec {p : Program} (pre : List Word) {k_pre : Nat}
   rw [h12] at e1; rw [h23] at e2; rw [h34] at e3; rw [h45] at e4; rw [h5f] at e5; have hS1 : 1 ≤ S := by dsimp only [S]; omega
   have hS_sq : S ≤ S ^ 2 := self_le_pow hS1 (by decide)
   have hb2 : t2 ≤ 12 * S ^ 2 := by
-    simp only [fieldsCost_append, fieldsCost, List.length_nil, List.length_singleton, max_self, Nat.add_zero] at ht2
+    simp only [fieldsCost, List.length_nil, List.length_singleton, max_self, Nat.add_zero] at ht2
     have hmul : (a.length + 1) * (2 * a.length + 2 * (b.length + 2) + 2 * (0 + a.length * (1 + 1)) + 3 * (1 + 1) + 16) ≤ 10 * S ^ 2 :=
       mul_le_mul_sq (by dsimp only [S]; omega) (by dsimp only [S]; omega)
     have hpre : fieldsCost pre ≤ S := by dsimp only [S]; omega
     omega
   have hb4 : t4 ≤ 16 * S ^ 2 := by
-    simp only [fieldsCost_append, fieldsCost, OracleCircuit.unary_length, List.length_singleton, max_self, Nat.add_zero] at ht4
+    simp only [fieldsCost, OracleCircuit.unary_length, List.length_singleton, max_self, Nat.add_zero] at ht4
     have hmul : (a.length + 1) * (2 * a.length + 2 * (b.length + 2) + 2 * (a.length + 1 + a.length * (1 + 1)) + 3 * (1 + 1) + 16) ≤ 14 * S ^ 2 :=
       mul_le_mul_sq (by dsimp only [S]; omega) (by dsimp only [S]; omega)
     have hpre : fieldsCost pre ≤ S := by dsimp only [S]; omega
@@ -695,15 +769,15 @@ private theorem tailAfterZeroRelocBlock_exec {p : Program} (mid : List Word) {k_
       Executes (step p) (base, L, none, encodeFields (src :: mid) ++ blanks M)
         t (exits 0, L, none, encodeFields (src :: (mid ++ [q])) ++ blanks M') := by
   subst hmid; dsimp only; set src := List.replicate n true ++ false :: q; set S := src.length + fieldsCost mid + 10; unfold tailAfterZeroRelocBlock at h
-  have i1 := h.seq_left (Or.inl Nat.zero_lt_one); have i2 := h.seq_right.retarget
+  have i1 := h.seq_left (Or.inl (Nat.succ_pos _)); have i2 := h.seq_right.retarget
   obtain ⟨t1, M1, ht1, e1⟩ := pushFieldIrred_exec (src :: mid) (by simp) i1 L M; rw [exits1_app, entry_of_pos (by simp [Block.retarget_len, streamTransduceWord])] at e1
   have hmB : ∀ (s : Fin 2) (b : Bool), (tailAfterZeroStep s b).2.length ≤ 1 := by
     intro s b; unfold tailAfterZeroStep; split <;> try cases b <;> simp
   obtain ⟨t2, M2, ht2, e2⟩ := streamTransduceWord_exec (by decide) tailAfterZeroStep mid hmB i2 src [] L M1
   have hfold : (src.foldl (streamFoldStep tailAfterZeroStep) (⟨0, by decide⟩, [])).2 = q := by
     dsimp only [src]; rw [foldl_tailAfterZero_aux n q []]; rfl
-  rw [hfold] at e2; have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide)
+  rw [hfold] at e2; have hS10 : 10 ≤ S := Nat.le_add_left 10 _
+  have hS_sq : S ≤ S ^ 2 := self_le_pow (s10_1 hS10) (Nat.le_succ 1)
   have htot : t1 + t2 ≤ 40 * S ^ 2 := by
     simp only [fieldsCost, List.length_nil] at ht1 ht2
     have hmul : (src.length + 1) * (2 * src.length + 2 * fieldsCost mid + 2 * (0 + src.length * (1 + 1)) + 3 * (1 + 1) + 16) ≤ 10 * S ^ 2 :=
@@ -745,14 +819,14 @@ private theorem unpackPairExtractBlock_exec {p : Program} (pre : List Word) {k_p
         t (exits 0, L, none, encodeFields (pre ++ [pkt, tail.take n, tail.drop n]) ++ blanks M') := by
   subst hk; dsimp only; set S := fieldsCost pre + pkt.length + tail.length + 10; set un := List.replicate n true; have hun_len : un.length = n := List.length_replicate
   unfold unpackPairExtractBlock at h
-  have i1 := h.seq_left (Or.inl Nat.zero_lt_one); have i2 := h.seq_right.seq_left (Or.inl Nat.zero_lt_one)
-  have i3 := h.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one); have i4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
-  have i5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
-  have i6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
-  have i7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
-  have i8 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
-  have i9 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
-  have i10 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  have i1 := h.seq_left (Or.inl (Nat.succ_pos _)); have i2 := h.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i3 := h.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _)); have i4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i8 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i9 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i10 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
   have i11 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right
   -- Step 1: wipe the two comparison copies
   obtain ⟨t1, M1, ht1, e1⟩ := wipeFieldsIrred_exec (pre ++ [pkt, un, tail]) [un, List.replicate tail.length true] (by simp) rfl i1 L M
@@ -793,56 +867,21 @@ private theorem unpackPairExtractBlock_exec {p : Program} (pre : List Word) {k_p
       obtain ⟨td, Md, htd, exd⟩ := dropFirstField_exec hi un (tail.drop n) _ M8
       exact ⟨td, _, htd, ⟨Md, rfl⟩, by rwa [entry_of_pos (by simp [dropFirstField, shiftAcrossBlank])]⟩)
   -- Step 10: drop `un` before `[tail, tail.take n, tail.drop n]`
-  obtain ⟨t10, R10, ht10, ⟨M10, rfl⟩, e10⟩ := acrossFields1_irred_exec (pre ++ [pkt]) (hpre1.symm ▸ i10)
-    (L := L) (R := encodeFields [un, tail, tail.take n, tail.drop n] ++ blanks M9)
-    (P := fun R => ∃ M10, R = encodeFields [tail, tail.take n, tail.drop n] ++ blanks M10)
-    (Bnd := 25 * (un.length + fieldsCost [tail, tail.take n, tail.drop n] + 3 + 10) ^ 2)
-    (fun hi => by
-      obtain ⟨td, Md, htd, exd⟩ := dropFirstAt_exec 3 hi un [tail, tail.take n, tail.drop n] rfl _ M9
-      exact ⟨td, _, htd, ⟨Md, rfl⟩, by rwa [entry_of_pos (dropFirstAt_len_pos 3)]⟩)
+  obtain ⟨t10, M10, ht10, e10⟩ := dropFirstHead_exec (pre ++ [pkt]) hpre1 rfl i10 un [tail, tail.take n, tail.drop n] rfl L M9
   -- Step 11: drop `tail` before `[tail.take n, tail.drop n]`
-  obtain ⟨t11, R11, ht11, ⟨M11, rfl⟩, e11⟩ := acrossFields1_irred_exec (pre ++ [pkt]) (hpre1.symm ▸ i11)
-    (L := L) (R := encodeFields [tail, tail.take n, tail.drop n] ++ blanks M10)
-    (P := fun R => ∃ M11, R = encodeFields [tail.take n, tail.drop n] ++ blanks M11)
-    (Bnd := 25 * (tail.length + fieldsCost [tail.take n, tail.drop n] + 2 + 10) ^ 2)
-    (fun hi => by
-      obtain ⟨td, Md, htd, exd⟩ := dropFirstAt_exec 2 hi tail [tail.take n, tail.drop n] rfl _ M10
-      exact ⟨td, _, htd, ⟨Md, rfl⟩, by rwa [entry_of_pos (dropFirstAt_len_pos 2)]⟩)
+  obtain ⟨t11, M11, ht11, e11⟩ := dropFirstHead_exec (pre ++ [pkt]) hpre1 rfl i11 tail [tail.take n, tail.drop n] rfl L M10
   -- Connect all 11 segments
-  rw [hpre1] at e3 e10 e11; rw [hpre4] at e8 e9; rw [exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos _)] at e1
+  rw [hpre1] at e3; rw [hpre4] at e8 e9; rw [exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos _)] at e1
   rw [exits1_app, entry_seq, entry_of_pos (acrossFields1_irred_len_pos _ _)] at e2
   rw [exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos _)] at e3; rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e4
   rw [exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos _)] at e5; rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e6
   rw [exits1_app, entry_seq, entry_of_pos (acrossFields1_irred_len_pos _ _)] at e7
   rw [exits1_app, entry_seq, entry_of_pos (acrossFields1_irred_len_pos _ _)] at e8; rw [exits1_app, entry_seq, entry_of_pos (acrossFields1_irred_len_pos _ _)] at e9
   rw [exits1_app, entry_of_pos (acrossFields1_irred_len_pos _ _)] at e10
-  have he1 : encodeFields ((pre ++ [pkt, un, tail]) ++ [un, List.replicate tail.length true]) ++ blanks M =
-      encodeFields (pre ++ [pkt, un, tail, un, List.replicate tail.length true]) ++ blanks M := by simp [List.append_assoc]
-  have he2 : encodeFields ((pre ++ [pkt, un, tail]) ++ [[]]) ++ blanks M2 =
-      encodeFields (pre ++ [pkt]) ++ (encodeFields [un, tail, []] ++ blanks M2) := by
-    rw [ef_app]; simp [List.append_assoc]
-  have he3 : encodeFields (pre ++ [pkt]) ++ (encodeFields [un, tail, tail.take n] ++ blanks M3) =
-      encodeFields (pre ++ [pkt, un, tail, tail.take n]) ++ blanks M3 := by
-    rw [ef_app]; simp [List.append_assoc]
-  have he4 : encodeFields ((pre ++ [pkt, un, tail, tail.take n]) ++ [[]]) ++ blanks M4 =
-      encodeFields ((pre ++ [pkt]) ++ un :: ([tail, tail.take n] ++ [[]])) ++ blanks M4 := by simp [List.append_assoc]
-  have he5 : encodeFields ((pre ++ [pkt]) ++ un :: ([tail, tail.take n] ++ [un])) ++ blanks M5 =
-      encodeFields (pre ++ [pkt, un, tail, tail.take n, un]) ++ blanks M5 := by simp [List.append_assoc]
-  have he6 : encodeFields ((pre ++ [pkt, un, tail, tail.take n, un]) ++ [[]]) ++ blanks M6 =
-      encodeFields ((pre ++ [pkt, un]) ++ tail :: ([tail.take n, un] ++ [[]])) ++ blanks M6 := by simp [List.append_assoc]
-  have he7 : encodeFields ((pre ++ [pkt, un]) ++ tail :: ([tail.take n, un] ++ [tail])) ++ blanks M7 =
-      encodeFields (pre ++ [pkt, un, tail, tail.take n]) ++ (encodeFields [un, tail] ++ blanks M7) := by
-    rw [ef_app]; simp [List.append_assoc]
-  have he9 : encodeFields (pre ++ [pkt, un, tail, tail.take n]) ++ (encodeFields [tail.drop n] ++ blanks M9) =
-      encodeFields (pre ++ [pkt]) ++ (encodeFields [un, tail, tail.take n, tail.drop n] ++ blanks M9) := by
-    rw [ef_app, ef_app]; simp [List.append_assoc]
-  have he11 : encodeFields (pre ++ [pkt]) ++ (encodeFields [tail.take n, tail.drop n] ++ blanks M11) =
-      encodeFields (pre ++ [pkt, tail.take n, tail.drop n]) ++ blanks M11 := by
-    rw [ef_app]; simp [List.append_assoc]
-  rw [he1] at e1; rw [he2] at e2; rw [he3] at e3; rw [he4] at e4; rw [he5] at e5; rw [he6] at e6; rw [he7] at e7; rw [he9] at e9; rw [he11] at e11
-  have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide); have hS_cu : S ≤ S ^ 3 := self_le_pow (by omega) (by decide)
-  have hS2_cu : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (by omega) (by decide)
+  simp only [ef_app, List.append_assoc, List.cons_append, List.nil_append] at e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11
+  have hS10 : 10 ≤ S := Nat.le_add_left 10 _
+  have hS_sq : S ≤ S ^ 2 := self_le_pow (s10_1 hS10) (Nat.le_succ 1); have hS_cu : S ≤ S ^ 3 := self_le_pow (s10_1 hS10) (Nat.le_add_left 1 2)
+  have hS2_cu : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (s10_1 hS10) (Nat.le_add_left 2 1)
   have htk : (tail.take n).length ≤ tail.length := List.length_take_le' n tail; have hdr : (tail.drop n).length ≤ tail.length := by simp
   -- Bound all 11 step counts cleanly by `2200 * S ^ 3`
   have hpreS : fieldsCost pre + pkt.length + tail.length + 10 = S := rfl
@@ -877,7 +916,7 @@ private theorem unpackPairExtractBlock_exec {p : Program} (pre : List Word) {k_p
       Nat.pow_le_pow_left (by omega) 2
     rw [Nat.mul_pow] at hsq; omega
   have hb_lin : t1 + t2 + t4 + t6 ≤ 60 * S := by
-    simp only [fieldsCost_append, fieldsCost, hun_len, List.length_replicate, List.length_nil] at ht1 ht2 ht4 ht6; omega
+    simp only [fieldsCost_append, fieldsCost, hun_len, List.length_replicate] at ht1 ht2 ht4 ht6; omega
   have htot : t1 + (t2 + (t3 + (t4 + (t5 + (t6 + (t7 + (t8 + (t9 + (t10 + t11))))))))) ≤ 2200 * S ^ 3 := by
     omega
   exact ⟨_, M11, htot, execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5
@@ -898,9 +937,9 @@ theorem unpackPairRelocBlock_exec {p : Program} (pre : List Word) {k_pre : Nat}
         ∃ t M', t ≤ 20000 * S ^ 3 ∧
           Executes (step p) (base, [], none, encodeFields (pre ++ [pkt]) ++ blanks M)
             t (exits 1, [], none, encodeFields (pre ++ [pkt, a, b]) ++ blanks M') := by
-  subst hk; dsimp only; set S := fieldsCost pre + pkt.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide); have hS2_cu : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (by omega) (by decide); unfold unpackPairRelocBlock at h
-  obtain ⟨iHdr, iBad0, iRest⟩ := h.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
+  subst hk; dsimp only; set S := fieldsCost pre + pkt.length + 10; have hS10 : 10 ≤ S := Nat.le_add_left 10 _
+  have hS_sq : S ≤ S ^ 2 := self_le_pow (s10_1 hS10) (Nat.le_succ 1); have hS2_cu : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (s10_1 hS10) (Nat.le_add_left 2 1); unfold unpackPairRelocBlock at h
+  obtain ⟨iHdr, iBad0, iRest⟩ := h.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
   cases hp : SATCertificate.parseUnary pkt with
   | none =>
       simp only [unpackPairProof, hp, bind, Option.bind_none]
@@ -911,7 +950,7 @@ theorem unpackPairRelocBlock_exec {p : Program} (pre : List Word) {k_pre : Nat}
         (fun hi => by
           have hh := headerGenBlock_exec hi pkt (leftStack pre []) M; rw [hp] at hh; obtain ⟨tf, M1, htf, hex⟩ := hh
           exact ⟨tf, _, htf, ⟨M1, rfl⟩, hex⟩)
-      rw [exits2_zero, entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e1
+      rw [exits2_zero, entry_of_pos retarget_wipe_pos] at e1
       obtain ⟨t2, M2, ht2, e2⟩ := wipeFieldsIrred_exec (pre ++ [pkt]) [List.replicate pkt.length true] (by simp) rfl iBad0.retarget [] M1
       simp only [ef_app, List.append_assoc, List.cons_append, List.nil_append] at e1 e2
       have htot : t1 + t2 ≤ 20000 * S ^ 3 := by
@@ -930,13 +969,13 @@ theorem unpackPairRelocBlock_exec {p : Program} (pre : List Word) {k_pre : Nat}
           exact ⟨tf, _, htf, ⟨hpkt, M1, rfl⟩, hex⟩)
       have hnq_len : n + q.length + 1 = pkt.length := by
         rw [hpkt]; simp [List.length_append, List.length_replicate]; omega
-      rw [exits2_one, entry_of_pos (by simp [Block.seq_len, acrossFields1_irred_len_pos])] at e1; have iTail := iRest.seq_left (Or.inl (by decide))
-      have iP3 := iRest.seq_right.seq_left (Or.inl (by decide)); have iM1 := iRest.seq_right.seq_right.seq_left (Or.inl (by decide))
-      have iP4 := iRest.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-      have iM2 := iRest.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
+      rw [exits2_one, entry_of_pos seq_across1_pos] at e1; have iTail := iRest.seq_left (Or.inl (Nat.succ_pos _))
+      have iP3 := iRest.seq_right.seq_left (Or.inl (Nat.succ_pos _)); have iM1 := iRest.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+      have iP4 := iRest.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+      have iM2 := iRest.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
       obtain ⟨iCmp, iC0, iC1, iC2⟩ := SATUniversalSearch.seq3_parts
         iRest.seq_right.seq_right.seq_right.seq_right.seq_right
-        (Or.inl (by decide)) (Or.inl (by decide)) (Or.inl (by decide))
+        (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
       -- Run `tailAfterZeroRelocBlock 1` at `pre`
       obtain ⟨t2, R2, ht2, ⟨M2, rfl⟩, e2⟩ := acrossFields1_irred_exec pre iTail
         (L := []) (R := encodeFields [pkt, List.replicate n true] ++ blanks M1)
@@ -964,7 +1003,7 @@ theorem unpackPairRelocBlock_exec {p : Program} (pre : List Word) {k_pre : Nat}
           exact ⟨tc, htc, exc⟩)
       rw [hpre3] at e7; rw [exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos _)] at e2
       rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e3; rw [exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos _)] at e4
-      rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e5; rw [exits1_app, entry_of_pos (by simp [seq3_len, acrossFields3_irred_len_pos])] at e6
+      rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e5; rw [exits1_app, entry_of_pos (seq3_pos_l (acrossFields3_irred_len_pos _ _))] at e6
       have he23 : encodeFields pre ++ (encodeFields [pkt, List.replicate n true, q] ++ blanks M2) =
           encodeFields (pre ++ [pkt, List.replicate n true, q]) ++ blanks M2 := ef_app _ _ _
       have he34 : encodeFields ((pre ++ [pkt, List.replicate n true, q]) ++ [[]]) ++ blanks M3 =
@@ -1003,7 +1042,7 @@ theorem unpackPairRelocBlock_exec {p : Program} (pre : List Word) {k_pre : Nat}
             execComp (by simpa only [ef_app, List.append_assoc, List.cons_append, List.nil_append] using e_pre)
               (by simpa only [List.append_assoc, List.cons_append, List.nil_append] using e8)⟩
         · have heq : n = q.length := by omega
-          have hc : cmpExit n q.length = 1 := by simp [cmpExit, hlt, heq]
+          have hc : cmpExit n q.length = 1 := by simp [cmpExit, heq]
           rw [hc, exits3_one, entry_of_pos (by simp [Block.retarget_len, unpackPairExtractBlock_len_pos])] at e_pre
           obtain ⟨t8, M8, ht8, e8⟩ := unpackPairExtractBlock_exec pre rfl iC1.retarget pkt q n hle [] M6
           exact ⟨hpair, t1 + (t2 + (t3 + (t4 + (t5 + (t6 + t7))))) + t8, M8, by omega,
@@ -1013,7 +1052,7 @@ theorem unpackPairRelocBlock_exec {p : Program} (pre : List Word) {k_pre : Nat}
         have hc : cmpExit n q.length = 2 := by
           simp [cmpExit, show ¬ n < q.length by omega, show n ≠ q.length by omega]
         simp only [unpackPairProof, hp, bind, Option.bind_some, hle, ↓reduceIte]
-        rw [hc, exits3_two, entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e_pre
+        rw [hc, exits3_two, entry_of_pos retarget_wipe_pos] at e_pre
         obtain ⟨t8, M8, ht8, e8⟩ := wipeFieldsIrred_exec (pre ++ [pkt])
           [List.replicate n true, q, List.replicate n true, List.replicate q.length true]
           (by simp) rfl iC2.retarget [] M6
@@ -1073,21 +1112,21 @@ theorem callProgWithLenBlock_exec {p : Program} (e c k : Nat)
   subst hL; subst hR; subst hpre; dsimp only; set pre := preL ++ lenSrc :: preR; set t_sim := c * (lenSrc.length + 1) ^ k
   set ans := decide (BinaryMachine.evalCode e q t_sim = some true); set S := fieldsCost pre + q.length + 10; set u_t := List.replicate t_sim true
   set u_e := List.replicate e true; set u_s := List.replicate (e + t_sim) true
-  have hS10 : 10 ≤ S := by dsimp only [S]; omega
+  have hS10 : 10 ≤ S := Nat.le_add_left 10 _
   have hS1 : 1 ≤ S := by omega
   have hk_mid : (preR ++ [q]).length = preR.length + 1 := by simp
   have hpre_q : preL ++ lenSrc :: (preR ++ [q]) = pre ++ [q] := by simp [pre, List.append_assoc]
-  unfold callProgWithLenBlock at h; have i1 := h.seq_left (Or.inl (by decide)); have i2 := h.seq_right.seq_left (Or.inl (by decide))
-  have i3 := h.seq_right.seq_right.seq_left (Or.inl (by decide)); have i4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have i5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have i6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have i7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have i8 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have i9 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-  have i10 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
+  unfold callProgWithLenBlock at h; have i1 := h.seq_left (Or.inl (Nat.succ_pos _)); have i2 := h.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i3 := h.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _)); have i4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i8 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i9 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i10 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
   obtain ⟨iSim, iW0, iW1⟩ :=
     h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq2_parts
-      (Or.inl (by decide)) (Or.inl (by decide))
+      (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
   obtain ⟨t1, M1, ht1, e1⟩ := pushPolyUnaryBlock_exec c k preL (preR ++ [q]) lenSrc rfl hk_mid i1 M; rw [hpre_q] at e1 ht1
   obtain ⟨t2, M2, ht2, e2⟩ := pushFieldIrred_exec (pre ++ [q, u_t]) (by simp) i2 [] M1
   obtain ⟨t3, M3, ht3, e3⟩ := appendConstIrred_exec (pre ++ [q, u_t]) [] u_e (by simp) i3 [] M2
@@ -1117,19 +1156,8 @@ theorem callProgWithLenBlock_exec {p : Program} (e c k : Nat)
   rw [exits1_app, entry_seq, entry_of_pos (appendConstIrred_len_pos _ _)] at e5; rw [exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos _)] at e6
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e7; rw [exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos _)] at e8
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e9
-  rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, acrossFields2_irred_len_pos])] at e10
-  have h12 : encodeFields ((pre ++ [q]) ++ [u_t]) ++ blanks M1 = encodeFields (pre ++ [q, u_t]) ++ blanks M1 := by simp [List.append_assoc]
-  have h34 : encodeFields ((pre ++ [q, u_t]) ++ [u_e]) ++ blanks M3 = encodeFields ((pre ++ [q]) ++ u_t :: ([] ++ [u_e])) ++ blanks M3 := by simp [List.append_assoc]
-  have h45 : encodeFields ((pre ++ [q]) ++ u_t :: ([] ++ [u_s])) ++ blanks M4 = encodeFields (pre ++ [q, u_t, u_s]) ++ blanks M4 := by simp [List.append_assoc]
-  have h67 : encodeFields ((pre ++ [q, u_t, u_s]) ++ [u_e]) ++ blanks M6 = encodeFields (pre ++ [q, u_t, u_s, u_e]) ++ blanks M6 := by simp [List.append_assoc]
-  have h78 : encodeFields ((pre ++ [q, u_t, u_s, u_e]) ++ [[]]) ++ blanks M7 = encodeFields ((pre ++ [q]) ++ u_t :: ([u_s, u_e] ++ [[]])) ++ blanks M7 := by simp [List.append_assoc]
-  have h89 : encodeFields ((pre ++ [q]) ++ u_t :: ([u_s, u_e] ++ [u_t])) ++ blanks M8 = encodeFields (pre ++ [q, u_t, u_s, u_e, u_t]) ++ blanks M8 := by simp [List.append_assoc]
-  have h910 : encodeFields ((pre ++ [q, u_t, u_s, u_e, u_t]) ++ [[]]) ++ blanks M9 = encodeFields (pre ++ q :: ([u_t, u_s, u_e, u_t] ++ [[]])) ++ blanks M9 := by simp [List.append_assoc]
-  have h1011 : encodeFields (pre ++ q :: ([u_t, u_s, u_e, u_t] ++ [q])) ++ blanks M10 = encodeFields (pre ++ [q, u_t]) ++ (encodeFields [u_s, u_e, u_t, q] ++ blanks M10) := by
-    rw [ef_app]; simp [List.append_assoc]
-  have h11f : encodeFields (pre ++ [q, u_t]) ++ (encodeFields [u_s, u_e, u_t, q] ++ blanks M11) = encodeFields ((pre ++ [q]) ++ [u_t, u_s, u_e, u_t, q]) ++ blanks M11 := by
-    rw [ef_app]; simp [List.append_assoc]
-  rw [h12] at e1; rw [h34] at e3; rw [h45] at e4; rw [h67] at e6; rw [h78] at e7; rw [h89] at e8; rw [h910] at e9; rw [h1011] at e10; rw [h11f] at e11
+  rw [exits1_app, entry_of_pos (seq2_pos_l (acrossFields2_irred_len_pos _ _))] at e10
+  simp only [ef_app, List.append_assoc, List.cons_append, List.nil_append] at e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11
   have e_pre := execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5
     (execComp e6 (execComp e7 (execComp e8 (execComp e9 (execComp e10 e11)))))))))
   -- Bound total time cleanly via `A := (e + c + 4) * S ^ (k + 1)`
@@ -1195,12 +1223,14 @@ theorem callProgWithLenBlock_exec {p : Program} (e c k : Nat)
     dsimp only [callProgCost]; rw [Nat.add_mul, Nat.add_mul]; omega
   cases hans : ans
   · simp only [hans, Bool.false_eq_true, ↓reduceIte, exits2_zero] at e_pre ⊢
-    rw [entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e_pre
+    rw [entry_of_pos retarget_wipe_pos] at e_pre
     obtain ⟨t12, M12, ht12, e12⟩ := wipeFieldsIrred_exec (pre ++ [q]) [u_t, u_s, u_e, u_t, q] (by simp) rfl iW0.retarget [] M11
+    simp only [List.append_assoc, List.cons_append, List.nil_append] at e12
     exact ⟨_, M12, h12_wipe ht12, execComp e_pre e12⟩
   · simp only [hans, ↓reduceIte, exits2_one] at e_pre ⊢
-    rw [entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e_pre
+    rw [entry_of_pos retarget_wipe_pos] at e_pre
     obtain ⟨t12, M12, ht12, e12⟩ := wipeFieldsIrred_exec (pre ++ [q]) [u_t, u_s, u_e, u_t, q] (by simp) rfl iW1.retarget [] M11
+    simp only [List.append_assoc, List.cons_append, List.nil_append] at e12
     exact ⟨_, M12, h12_wipe ht12, execComp e_pre e12⟩
 
 attribute [irreducible] callProgWithLenBlock
@@ -1237,10 +1267,10 @@ theorem callProgAtBlock_exec {p : Program} (e ct kt : Nat)
   subst hk; dsimp only; set q1 := q ++ [false]; have hq1_len : q1.length + 1 = q.length + 2 := by simp [q1]
   have hclk : ct * (q1.length + 1) ^ kt = bmClock ct kt q := by rw [hq1_len]
   set ans := decide (BinaryMachine.evalCode e q (bmClock ct kt q) = some true); set S := fieldsCost pre + q.length + 10; have hS1 : 1 ≤ S := by dsimp only [S]; omega
-  unfold callProgAtBlock at h; have i1 := h.seq_left (Or.inl (by decide)); have i2 := h.seq_right.seq_left (Or.inl (by decide))
-  have i3 := h.seq_right.seq_right.seq_left (Or.inl (by decide)); have i4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
+  unfold callProgAtBlock at h; have i1 := h.seq_left (Or.inl (Nat.succ_pos _)); have i2 := h.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i3 := h.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _)); have i4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
   obtain ⟨iCall, iW0, iW1⟩ := h.seq_right.seq_right.seq_right.seq_right.seq2_parts
-    (Or.inl (by decide)) (Or.inl (by decide))
+    (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
   obtain ⟨t1, M1, ht1, e1⟩ := copyLastFieldIrred_exec pre q rfl i1 [] M; obtain ⟨t2, M2, ht2, e2⟩ := appendConstIrred_exec (pre ++ [q]) q [false] (by simp) i2 [] M1
   obtain ⟨t3, M3, ht3, e3⟩ := pushFieldIrred_exec (pre ++ [q, q1]) (by simp) i3 [] M2
   obtain ⟨t4, M4, ht4, e4⟩ := mapScanIrred_exec pre [q1] (fun b => [b]) q [] rfl rfl i4 [] M3; rw [List.nil_append, flatMap_id_word] at e4
@@ -1272,10 +1302,10 @@ theorem callProgAtBlock_exec {p : Program} (e ct kt : Nat)
     dsimp only [callProgAtCost]; rw [Nat.add_mul]; omega
   cases hans : ans
   · simp only [hans, Bool.false_eq_true, ↓reduceIte, exits2_zero] at e_pre ⊢
-    rw [entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e_pre
+    rw [entry_of_pos retarget_wipe_pos] at e_pre
     obtain ⟨t6, M6, ht6, e6⟩ := wipeFieldsIrred_exec (pre ++ [q]) [q1, q] (by simp) rfl iW0.retarget [] M5; exact ⟨_, M6, hpre_bnd ht6, execComp e_pre e6⟩
   · simp only [hans, ↓reduceIte, exits2_one] at e_pre ⊢
-    rw [entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e_pre
+    rw [entry_of_pos retarget_wipe_pos] at e_pre
     obtain ⟨t6, M6, ht6, e6⟩ := wipeFieldsIrred_exec (pre ++ [q]) [q1, q] (by simp) rfl iW1.retarget [] M5; exact ⟨_, M6, hpre_bnd ht6, execComp e_pre e6⟩
 
 attribute [irreducible] callProgAtBlock
@@ -1310,9 +1340,9 @@ theorem popBitBlock_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
       Executes (step p) (base, L, none, encodeFields [w] ++ blanks M)
         t (exits (headBitExit w.head?), L, none, encodeFields [w.tail] ++ blanks M') := by
   dsimp only; set S := w.length + 10; have hS1 : 1 ≤ S := by dsimp only [S]; omega
-  have hS_sq : S ≤ S ^ 2 := self_le_pow hS1 (by decide); unfold popBitBlock at h; have i1 := h.seq_left (Or.inl (by decide))
+  have hS_sq : S ≤ S ^ 2 := self_le_pow hS1 (by decide); unfold popBitBlock at h; have i1 := h.seq_left (Or.inl (Nat.succ_pos _))
   obtain ⟨iBr, i0, i1b, i2b⟩ := SATUniversalSearch.seq3_parts h.seq_right
-    (Or.inl (by decide)) (Or.inl (by decide)) (Or.inl (by decide))
+    (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
   have s1 := Block.atom_exec i1
     (t := (L, none, encodeFields [w] ++ blanks M))
     (t' := right (L, none, encodeFields [w] ++ blanks M)) rfl
@@ -1322,8 +1352,8 @@ theorem popBitBlock_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
       ∃ td Md, td ≤ 30 * (tl.length + 11) ^ 2 ∧
         Executes (step p) (bD, L, none, encodeFields [b :: tl] ++ blanks M)
           td (eD dst, L, none, encodeFields [tl] ++ blanks Md) := by
-    intro bD eD dst b tl hi; have hi' := hi.retarget; unfold dropStepInner at hi'; have j1 := hi'.seq_left (Or.inl Nat.zero_lt_one)
-    have j2 := hi'.seq_right.seq_left (Or.inl Nat.zero_lt_one); have j3 := hi'.seq_right.seq_right
+    intro bD eD dst b tl hi; have hi' := hi.retarget; unfold dropStepInner at hi'; have j1 := hi'.seq_left (Or.inl (Nat.succ_pos _))
+    have j2 := hi'.seq_right.seq_left (Or.inl (Nat.succ_pos _)); have j3 := hi'.seq_right.seq_right
     obtain ⟨t1, R1, ht1, ⟨M1, rfl⟩, e1⟩ := acrossFields1_exists [b :: tl] j1
       (L := L) (R := blanks M) (P := fun R => ∃ M1, R = encodeFields [[]] ++ blanks M1)
       (Bnd := 2)
@@ -1336,7 +1366,7 @@ theorem popBitBlock_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
         encodeFields [b :: tl, []] ++ blanks M1 := by rw [ef_app]; rfl
     rw [he12] at e1; set Sd := tl.length + 11; have hSd_sq : Sd ≤ Sd ^ 2 := self_le_pow (by dsimp only [Sd]; omega) (by decide)
     have ht2' : t2 ≤ 10 * Sd ^ 2 := by
-      simp only [fieldsCost, List.length_cons, List.length_nil, List.length_singleton, max_self, Nat.zero_add] at ht2
+      simp only [fieldsCost, List.length_cons, List.length_nil, max_self, Nat.zero_add] at ht2
       have hmul : (tl.length + 1 + 1) * (2 * (tl.length + 1) + 2 * 0 + 2 * ((tl.length + 1) * (1 + 1)) + 3 * (1 + 1) + 16) ≤ 8 * Sd ^ 2 :=
         mul_le_mul_sq (by dsimp only [Sd]; omega) (by dsimp only [Sd]; omega)
       omega
@@ -1348,8 +1378,7 @@ theorem popBitBlock_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
     exact ⟨t1 + (t2 + t3), M3, by omega, execComp e1 (execComp e2 e3)⟩
   cases w with
   | nil =>
-      simp only [encodeFields, List.map_nil, List.nil_append, right, List.head?_cons,
-        Option.getD_some, List.tail_cons] at s1
+      simp only [encodeFields, List.map_nil, List.nil_append, right] at s1
       have s2 := Block.branch3_exec iBr
         (t := (none :: L, none, blanks M)) (t' := left (none :: L, none, blanks M)) rfl
       rw [exits3_zero, entry_of_pos (passJump_len_pos (0 : Fin 3))] at s2; have s3 := passJump_exec i0 (L, none, none :: blanks M)
@@ -1471,7 +1500,7 @@ def skipWordListStepBlock (k_pre : Nat) : Block 1 :=
         (acrossFields1_irred k_pre dropFirstField)))
 
 private theorem skipWordListStepBlock_len_pos (k_pre : Nat) : 0 < (skipWordListStepBlock k_pre).len := by
-  simp [skipWordListStepBlock, seq3_len, acrossFields3_irred_len_pos]
+  simp [skipWordListStepBlock, seq3_len]
 
 private theorem skipWordListStepBlock_exec {p : Program} (pre : List Word) {k_pre : Nat}
     (hk : pre.length = k_pre) {base : Nat} {exits : Fin 1 → Nat}
@@ -1480,11 +1509,11 @@ private theorem skipWordListStepBlock_exec {p : Program} (pre : List Word) {k_pr
     ∃ t M', t ≤ 25000 * S ^ 3 ∧
       Executes (step p) (base, [], none, encodeFields (pre ++ [cur]) ++ blanks M)
         t (exits 0, [], none, encodeFields (pre ++ [skipWordListItem cur]) ++ blanks M') := by
-  subst hk; dsimp only; set S := fieldsCost pre + cur.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide); have hS2_cu : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (by omega) (by decide)
+  subst hk; dsimp only; set S := fieldsCost pre + cur.length + 10; have hS10 : 10 ≤ S := Nat.le_add_left 10 _
+  have hS_sq : S ≤ S ^ 2 := self_le_pow (s10_1 hS10) (Nat.le_succ 1); have hS2_cu : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (s10_1 hS10) (Nat.le_add_left 2 1)
   have hS_def : fieldsCost pre + cur.length + 10 = S := rfl; unfold skipWordListStepBlock at h
   obtain ⟨iPop, i0, i1, i2⟩ := SATUniversalSearch.seq3_parts h
-    (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
+    (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
   obtain ⟨t1, R1, ht1, ⟨M1, rfl⟩, e1⟩ := acrossFields3_irred_exec_P pre iPop
     (L := []) (R := encodeFields [cur] ++ blanks M)
     (P := fun R => ∃ M1, R = encodeFields [cur.tail] ++ blanks M1)
@@ -1502,32 +1531,32 @@ private theorem skipWordListStepBlock_exec {p : Program} (pre : List Word) {k_pr
   | cons b rest =>
       cases b
       · simp only [headBitExit, List.head?_cons, List.tail_cons, exits3_one, skipWordListItem] at e1 ⊢
-        rw [entry_of_pos (by simp [Block.seq_len, wipeFieldsIrred_len_pos])] at e1
-        obtain ⟨t2, M2, ht2, e2⟩ := wipeFieldsIrred_exec pre [rest] rfl rfl (i1.seq_left (Or.inl Nat.zero_lt_one)) [] M1
+        rw [entry_of_pos seq_wipe_pos] at e1
+        obtain ⟨t2, M2, ht2, e2⟩ := wipeFieldsIrred_exec pre [rest] rfl rfl (i1.seq_left (Or.inl (Nat.succ_pos _))) [] M1
         obtain ⟨t3, M3, ht3, e3⟩ := pushFieldIrred_exec pre rfl i1.seq_right [] M2; rw [exits1_app, entry_of_pos (pushFieldIrred_len_pos _)] at e2
         have htot : t1 + (t2 + t3) ≤ 25000 * S ^ 3 := by
-          simp only [fieldsCost, List.length_cons, Nat.add_zero] at ht2 ht3 hS_def; omega
+          simp only [fieldsCost, Nat.add_zero] at ht2 ht3; simp only [List.length_cons] at hS_def; omega
         exact ⟨_, M3, htot, execComp (by simpa only [ef_app] using e1) (execComp e2 e3)⟩
       · simp only [headBitExit, List.head?_cons, List.tail_cons, exits3_two, skipWordListItem] at e1 ⊢
-        rw [entry_of_pos (by simp [Block.seq2_len, unpackPairRelocBlock_len_pos])] at e1
-        obtain ⟨iUnp, iBad, iGood⟩ := i2.seq2_parts (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one); have hu := unpackPairRelocBlock_exec pre rfl iUnp rest M1
+        rw [entry_of_pos (seq2_pos_l (unpackPairRelocBlock_len_pos _))] at e1
+        obtain ⟨iUnp, iBad, iGood⟩ := i2.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)); have hu := unpackPairRelocBlock_exec pre rfl iUnp rest M1
         have hSrest : fieldsCost pre + rest.length + 10 ≤ S := by simp only [List.length_cons] at hS_def; omega
         have hSrest3 : (fieldsCost pre + rest.length + 10) ^ 3 ≤ S ^ 3 := Nat.pow_le_pow_left hSrest 3
         cases hup : unpackPairProof rest with
         | none =>
-            rw [hup] at hu; obtain ⟨t2, M2, ht2, e2⟩ := hu; rw [exits2_zero, entry_of_pos (by simp [Block.seq_len, wipeFieldsIrred_len_pos])] at e2
-            obtain ⟨t3, M3, ht3, e3⟩ := wipeFieldsIrred_exec pre [rest] rfl rfl (iBad.seq_left (Or.inl Nat.zero_lt_one)) [] M2
+            rw [hup] at hu; obtain ⟨t2, M2, ht2, e2⟩ := hu; rw [exits2_zero, entry_of_pos seq_wipe_pos] at e2
+            obtain ⟨t3, M3, ht3, e3⟩ := wipeFieldsIrred_exec pre [rest] rfl rfl (iBad.seq_left (Or.inl (Nat.succ_pos _))) [] M2
             obtain ⟨t4, M4, ht4, e4⟩ := pushFieldIrred_exec pre rfl iBad.seq_right [] M3
             rw [exits1_app, entry_of_pos (pushFieldIrred_len_pos _)] at e3
             have htot : t1 + (t2 + (t3 + t4)) ≤ 25000 * S ^ 3 := by
-              simp only [fieldsCost, List.length_cons, Nat.add_zero] at ht3 ht4; omega
+              simp only [fieldsCost, Nat.add_zero] at ht3 ht4; omega
             exact ⟨_, M4, htot, execComp (by simpa only [ef_app] using e1) (execComp e2 (execComp e3 e4))⟩
         | some ab =>
             rcases ab with ⟨a, tl⟩; rw [hup] at hu; obtain ⟨hrp, t2, M2, ht2, e2⟩ := hu
             have hlen_at : a.length + tl.length ≤ rest.length := by
               rw [hrp, pairProof_length]; omega
-            rw [exits2_one, entry_of_pos (by simp [Block.seq_len, acrossFields1_irred_len_pos])] at e2
-            obtain ⟨t3, R3, ht3, ⟨M3, rfl⟩, e3⟩ := acrossFields1_irred_exec pre (iGood.seq_left (Or.inl Nat.zero_lt_one))
+            rw [exits2_one, entry_of_pos seq_across1_pos] at e2
+            obtain ⟨t3, R3, ht3, ⟨M3, rfl⟩, e3⟩ := acrossFields1_irred_exec pre (iGood.seq_left (Or.inl (Nat.succ_pos _)))
               (L := []) (R := encodeFields [rest, a, tl] ++ blanks M2)
               (P := fun R => ∃ M3, R = encodeFields [a, tl] ++ blanks M3)
               (Bnd := 25 * (rest.length + fieldsCost [a, tl] + 2 + 10) ^ 2)
@@ -1598,17 +1627,17 @@ theorem nthWordListAtBlock_exec {p : Program} (pre : List Word) {k_pre : Nat}
             t (exits 1, [], none,
               encodeFields (pre ++ [listW, List.replicate idx true, item]) ++ blanks M') := by
   subst hk; dsimp only; set S := fieldsCost pre + listW.length + idx + 10; set ui := List.replicate idx true; have hui_len : ui.length = idx := List.length_replicate
-  have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide); have hS2_cu : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (by omega) (by decide)
-  have hS3_4 : S ^ 3 ≤ S ^ 4 := pow_le_pow_mono (by omega) (by decide); have hS_def : fieldsCost pre + listW.length + idx + 10 = S := rfl
+  have hS10 : 10 ≤ S := Nat.le_add_left 10 _
+  have hS_sq : S ≤ S ^ 2 := self_le_pow (s10_1 hS10) (Nat.le_succ 1); have hS2_cu : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (s10_1 hS10) (Nat.le_add_left 2 1)
+  have hS3_4 : S ^ 3 ≤ S ^ 4 := pow_le_pow_mono (s10_1 hS10) (Nat.le_add_left 3 1); have hS_def : fieldsCost pre + listW.length + idx + 10 = S := rfl
   have hiter_len : ∀ j, (skipWordListItem^[j] listW).length ≤ listW.length := fun j => by
     induction j with
     | zero => exact Nat.le_refl _
     | succ j ih => rw [Function.iterate_succ_apply']; exact Nat.le_trans (skipWordListItem_length_le _) ih
-  unfold nthWordListAtBlock at h; have i1 := h.seq_left (Or.inl (by decide)); have i2 := h.seq_right.seq_left (Or.inl (by decide))
-  have i3 := h.seq_right.seq_right.seq_left (Or.inl (by decide))
+  unfold nthWordListAtBlock at h; have i1 := h.seq_left (Or.inl (Nat.succ_pos _)); have i2 := h.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i3 := h.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
   obtain ⟨iPop, iP0, iP1, iP2⟩ := SATUniversalSearch.seq3_parts h.seq_right.seq_right.seq_right
-    (Or.inl (by decide)) (Or.inl (by decide)) (Or.inl (by decide))
+    (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
   obtain ⟨t1, M1, ht1, e1⟩ := pushFieldIrred_exec (pre ++ [listW, ui]) (by simp) i1 [] M
   obtain ⟨t2, M2, ht2, e2⟩ := mapScanIrred_exec pre [ui] (fun b => [b]) listW [] rfl rfl i2 [] M1; rw [List.nil_append, flatMap_id_word] at e2
   have hpre1 : (pre ++ [listW]).length = pre.length + 1 := by simp
@@ -1644,7 +1673,7 @@ theorem nthWordListAtBlock_exec {p : Program} (pre : List Word) {k_pre : Nat}
       obtain ⟨tp, Mp, htp, exP⟩ := popBitBlock_exec hi cur _ M3
       exact ⟨tp, _, htp, ⟨Mp, rfl⟩, exP⟩)
   rw [hpre2] at e4; rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e1; rw [exits1_app, entry_seq, entry_of_pos (by simp [runWheelAt])] at e2
-  rw [exits1_app, entry_of_pos (by simp [seq3_len, acrossFields3_irred_len_pos])] at e3
+  rw [exits1_app, entry_of_pos (seq3_pos_l (acrossFields3_irred_len_pos _ _))] at e3
   have h12 : encodeFields ((pre ++ [listW, ui]) ++ [[]]) ++ blanks M1 =
       encodeFields (pre ++ listW :: ([ui] ++ [[]])) ++ blanks M1 := by simp [List.append_assoc]
   have h23 : encodeFields (pre ++ listW :: ([ui] ++ [listW])) ++ blanks M2 =
@@ -1655,7 +1684,7 @@ theorem nthWordListAtBlock_exec {p : Program} (pre : List Word) {k_pre : Nat}
     rw [ef_app, ef_app, ef_app]; simp [List.append_assoc]
   rw [h12] at e1; rw [h23] at e2; rw [h34] at e3; have e_pre := execComp e1 (execComp e2 (execComp e3 e4))
   have ht_pre : t1 + (t2 + (t3 + t4)) ≤ 300000 * S ^ 4 := by
-    have hBnd : Bnd = 200000 * S ^ 3 := by dsimp only [Bnd]; rw [Nat.mul_pow]; ring
+    have hBnd : Bnd = 200000 * S ^ 3 := by dsimp only [Bnd]; rw [Nat.mul_pow, ← Nat.mul_assoc]
     have ht3_b : t3 ≤ 250000 * S ^ 4 := by
       have hfc : fieldsCost (pre ++ [listW]) ≤ S := by simp only [fieldsCost_append, fieldsCost]; omega
       have hstep : 2 * fieldsCost (pre ++ [listW]) + (3 * idx + 4) + 1 + Bnd ≤ 250000 * S ^ 3 := by omega
@@ -1676,7 +1705,7 @@ theorem nthWordListAtBlock_exec {p : Program} (pre : List Word) {k_pre : Nat}
   cases hcur : cur with
   | nil =>
       simp only [headWordListItem]; simp only [hcur, headBitExit, List.head?_nil, List.tail_nil, exits3_zero] at e_pre
-      rw [entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e_pre
+      rw [entry_of_pos retarget_wipe_pos] at e_pre
       obtain ⟨t5, M5, ht5, e5⟩ := wipeFieldsIrred_exec (pre ++ [listW, ui]) [[]] (by simp) rfl iP0.retarget [] M4
       have ht5_b : t5 ≤ 10 * S := by simp only [fieldsCost_append, fieldsCost, hui_len, List.length_nil, Nat.add_zero] at ht5; omega
       exact ⟨t1 + (t2 + (t3 + t4)) + t5, M5, by omega, execComp (by simpa only [ef_app] using e_pre) e5⟩
@@ -1684,7 +1713,7 @@ theorem nthWordListAtBlock_exec {p : Program} (pre : List Word) {k_pre : Nat}
       cases b
       · simp only [headWordListItem]
         simp only [hcur, headBitExit, List.head?_cons, List.tail_cons, exits3_one] at e_pre
-        rw [entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e_pre
+        rw [entry_of_pos retarget_wipe_pos] at e_pre
         obtain ⟨t5, M5, ht5, e5⟩ := wipeFieldsIrred_exec (pre ++ [listW, ui]) [rest] (by simp) rfl iP1.retarget [] M4
         have ht5_b : t5 ≤ 20 * S := by
           simp only [fieldsCost_append, fieldsCost, hui_len, Nat.add_zero] at ht5; have : rest.length ≤ listW.length := by rw [hcur] at hcur_le; simp at hcur_le; omega
@@ -1692,8 +1721,8 @@ theorem nthWordListAtBlock_exec {p : Program} (pre : List Word) {k_pre : Nat}
         exact ⟨t1 + (t2 + (t3 + t4)) + t5, M5, by omega, execComp (by simpa only [ef_app] using e_pre) e5⟩
       · simp only [headWordListItem]
         simp only [hcur, headBitExit, List.head?_cons, List.tail_cons, exits3_two] at e_pre
-        rw [entry_of_pos (by simp [Block.seq2_len, unpackPairRelocBlock_len_pos])] at e_pre
-        obtain ⟨iUnp, iBad, iGood⟩ := iP2.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
+        rw [entry_of_pos (seq2_pos_l (unpackPairRelocBlock_len_pos _))] at e_pre
+        obtain ⟨iUnp, iBad, iGood⟩ := iP2.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
         have hu := unpackPairRelocBlock_exec (pre ++ [listW, ui]) (by simp) iUnp rest M4
         have hrest_le : rest.length ≤ listW.length := by rw [hcur] at hcur_le; simp at hcur_le; omega
         have hS5 : (fieldsCost (pre ++ [listW, ui]) + rest.length + 10) ^ 3 ≤ 8 * S ^ 3 := by
@@ -1703,7 +1732,7 @@ theorem nthWordListAtBlock_exec {p : Program} (pre : List Word) {k_pre : Nat}
         cases hup : unpackPairProof rest with
         | none =>
             rw [hup] at hu; dsimp only [Option.map]; obtain ⟨t5, M5, ht5, e5⟩ := hu
-            rw [exits2_zero, entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e5
+            rw [exits2_zero, entry_of_pos retarget_wipe_pos] at e5
             obtain ⟨t6, M6, ht6, e6⟩ := wipeFieldsIrred_exec (pre ++ [listW, ui]) [rest] (by simp) rfl iBad.retarget [] M5
             have ht6_b : t6 ≤ 20 * S := by simp only [fieldsCost_append, fieldsCost, hui_len, Nat.add_zero] at ht6; omega
             exact ⟨t1 + (t2 + (t3 + t4)) + (t5 + t6), M6, by omega, execComp (by simpa only [ef_app] using e_pre) (execComp e5 e6)⟩
@@ -1711,7 +1740,7 @@ theorem nthWordListAtBlock_exec {p : Program} (pre : List Word) {k_pre : Nat}
             rcases ab with ⟨item, tl⟩; rw [hup] at hu; dsimp only [Option.map]; obtain ⟨hrp, t5, M5, ht5, e5⟩ := hu
             have hitem_le : item.length + tl.length ≤ rest.length := by rw [hrp, pairProof_length]; omega
             rw [exits2_one, entry_of_pos (by simp [Block.retarget_len, Block.seq_len, wipeFieldsIrred_len_pos])] at e5; have ig := iGood.retarget
-            obtain ⟨t6, M6, ht6, e6⟩ := wipeFieldsIrred_exec (pre ++ [listW, ui, rest, item]) [tl] (by simp) rfl (ig.seq_left (Or.inl Nat.zero_lt_one)) [] M5
+            obtain ⟨t6, M6, ht6, e6⟩ := wipeFieldsIrred_exec (pre ++ [listW, ui, rest, item]) [tl] (by simp) rfl (ig.seq_left (Or.inl (Nat.succ_pos _))) [] M5
             obtain ⟨t7, R7, ht7, ⟨M7, rfl⟩, e7⟩ := acrossFields1_irred_exec (pre ++ [listW, ui]) (hpre2.symm ▸ ig.seq_right)
               (L := []) (R := encodeFields [rest, item] ++ blanks M6)
               (P := fun R => ∃ M7, R = encodeFields [item] ++ blanks M7)
@@ -1830,14 +1859,14 @@ theorem indexedReadAtBlock_exec {p : Program} (pre mid : List Word) {k_src k_mid
           encodeFields (pre ++ [src] ++ mid ++ [List.replicate i true]) ++ blanks M') := by
   subst hpre hmid; dsimp only; set ui := List.replicate i true; have hui : ui.length = i := List.length_replicate; set ws := pre ++ [src] ++ mid ++ [ui]
   set S := fieldsCost pre + src.length + fieldsCost mid + i + 10
-  have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide); have hws_len : ws.length = pre.length + 1 + mid.length + 1 := by simp [ws]; omega
+  have hS10 : 10 ≤ S := Nat.le_add_left 10 _
+  have hS_sq : S ≤ S ^ 2 := self_le_pow (s10_1 hS10) (Nat.le_succ 1); have hws_len : ws.length = pre.length + 1 + mid.length + 1 := by simp [ws]; omega
   have hws_fc : fieldsCost ws ≤ S := by
     simp only [ws, fieldsCost_append, fieldsCost, hui, Nat.add_zero]; dsimp only [S]; omega
-  unfold indexedReadAtBlock at h; have i1 := h.seq_left (Or.inl (by decide)); have i2 := h.seq_right.seq_left (Or.inl (by decide))
-  have i3 := h.seq_right.seq_right.seq_left (Or.inl (by decide))
+  unfold indexedReadAtBlock at h; have i1 := h.seq_left (Or.inl (Nat.succ_pos _)); have i2 := h.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i3 := h.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
   obtain ⟨iRd, iW0, iW1, iW2⟩ := SATUniversalSearch.seq3_parts h.seq_right.seq_right.seq_right
-    (Or.inl (by decide)) (Or.inl (by decide)) (Or.inl (by decide))
+    (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
   obtain ⟨t1, M1, ht1, e1⟩ := pushFieldIrred_exec ws hws_len i1 L M; obtain ⟨t2, M2, ht2, e2⟩ := pushFieldIrred_exec (ws ++ [[]]) (by simp [hws_len]) i2 L M1
   obtain ⟨t3, M3, ht3, e3⟩ := mapScanIrred_exec pre (mid ++ [ui, []]) (fun b => [b]) src [] rfl (by simp) i3 L M2; rw [List.nil_append, flatMap_id_word] at e3
   have hpreM : (pre ++ [src] ++ mid).length = pre.length + 1 + mid.length := by simp; omega
@@ -1854,7 +1883,7 @@ theorem indexedReadAtBlock_exec {p : Program} (pre mid : List Word) {k_src k_mid
       exact ⟨tr, _, htr, rfl, exr⟩)
   rw [hR4] at e4; rw [hpreM] at e4; rw [exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos _)] at e1
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e2
-  rw [exits1_app, entry_of_pos (by simp [seq3_len, acrossFields3_irred_len_pos])] at e3
+  rw [exits1_app, entry_of_pos (seq3_pos_l (acrossFields3_irred_len_pos _ _))] at e3
   have h12 : encodeFields ((ws ++ [[]]) ++ [[]]) ++ blanks M2 =
       encodeFields (pre ++ src :: ((mid ++ [ui, []]) ++ [[]])) ++ blanks M2 := by simp [ws, List.append_assoc]
   have h23 : encodeFields (pre ++ src :: ((mid ++ [ui, []]) ++ [src])) ++ blanks M3 =
@@ -1885,15 +1914,15 @@ theorem indexedReadAtBlock_exec {p : Program} (pre mid : List Word) {k_src k_mid
     exact ⟨tw, Mw, htw_b, ew⟩
   cases hs : src[i]? with
   | none =>
-      simp only [hs, optBoolExit, exits3_zero] at e14 ⊢; rw [entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e14
+      simp only [hs, optBoolExit, exits3_zero] at e14 ⊢; rw [entry_of_pos retarget_wipe_pos] at e14
       obtain ⟨tw, Mw, htw, ew⟩ := hfin iW0; exact ⟨t1 + (t2 + (t3 + t4)) + tw, Mw, by omega, execComp e14 ew⟩
   | some b =>
       cases b
       · simp only [hs, optBoolExit, exits3_one] at e14 ⊢
-        rw [entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e14; obtain ⟨tw, Mw, htw, ew⟩ := hfin iW1
+        rw [entry_of_pos retarget_wipe_pos] at e14; obtain ⟨tw, Mw, htw, ew⟩ := hfin iW1
         exact ⟨t1 + (t2 + (t3 + t4)) + tw, Mw, by omega, execComp e14 ew⟩
       · simp only [hs, optBoolExit, exits3_two] at e14 ⊢
-        rw [entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e14; obtain ⟨tw, Mw, htw, ew⟩ := hfin iW2
+        rw [entry_of_pos retarget_wipe_pos] at e14; obtain ⟨tw, Mw, htw, ew⟩ := hfin iW2
         exact ⟨t1 + (t2 + (t3 + t4)) + tw, Mw, by omega, execComp e14 ew⟩
 
 attribute [irreducible] indexedReadAtBlock
@@ -1933,9 +1962,9 @@ private theorem splitUnaryRelocBlock_exec {p : Program} (pre : List Word) {k_pre
         ∃ t M', t ≤ 800 * S ^ 2 ∧
           Executes (step p) (base, [], none, encodeFields (pre ++ [w]) ++ blanks M)
             t (exits 1, [], none, encodeFields (pre ++ [rest, List.replicate n true]) ++ blanks M') := by
-  subst hk; dsimp only; set S := fieldsCost pre + w.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide); unfold splitUnaryRelocBlock at h
-  obtain ⟨iHdr, iBad, iGood⟩ := h.seq2_parts (Or.inl (by decide)) (Or.inl (by decide)); rw [parseUnary_oc_eq_sc]
+  subst hk; dsimp only; set S := fieldsCost pre + w.length + 10; have hS10 : 10 ≤ S := Nat.le_add_left 10 _
+  have hS_sq : S ≤ S ^ 2 := self_le_pow (s10_1 hS10) (Nat.le_succ 1); unfold splitUnaryRelocBlock at h
+  obtain ⟨iHdr, iBad, iGood⟩ := h.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)); rw [parseUnary_oc_eq_sc]
   cases hp : SATCertificate.parseUnary w with
   | none =>
       obtain ⟨t1, R1, ht1, ⟨M1, rfl⟩, e1⟩ := acrossFields2_irred_exec pre iHdr
@@ -1945,7 +1974,7 @@ private theorem splitUnaryRelocBlock_exec {p : Program} (pre : List Word) {k_pre
         (fun hi => by
           have hh := headerGenBlock_exec hi w (leftStack pre []) M; rw [hp] at hh; obtain ⟨tf, M1, htf, hex⟩ := hh
           exact ⟨tf, _, htf, ⟨M1, rfl⟩, hex⟩)
-      rw [exits2_zero, entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e1
+      rw [exits2_zero, entry_of_pos retarget_wipe_pos] at e1
       obtain ⟨t2, M2, ht2, e2⟩ := wipeFieldsIrred_exec (pre ++ [w]) [List.replicate w.length true] (by simp) rfl iBad.retarget [] M1
       have hsq : (w.length + 10) ^ 2 ≤ S ^ 2 := Nat.pow_le_pow_left (by dsimp only [S]; omega) 2
       simp only [fieldsCost_append, fieldsCost, List.length_replicate, Nat.add_zero] at ht1 ht2; have hS_def : fieldsCost pre + w.length + 10 = S := rfl
@@ -1964,8 +1993,8 @@ private theorem splitUnaryRelocBlock_exec {p : Program} (pre : List Word) {k_pre
         rw [hw]; simp [List.length_append, List.length_replicate]; omega
       set un := List.replicate n true; have hun : un.length = n := List.length_replicate
       rw [exits2_one, entry_of_pos (by simp [Block.retarget_len, Block.seq_len, acrossFields1_irred_len_pos])] at e1; have ig := iGood.retarget
-      have i2 := ig.seq_left (Or.inl (by decide)); have i3 := ig.seq_right.seq_left (Or.inl (by decide)); have i4 := ig.seq_right.seq_right.seq_left (Or.inl (by decide))
-      have i5 := ig.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
+      have i2 := ig.seq_left (Or.inl (Nat.succ_pos _)); have i3 := ig.seq_right.seq_left (Or.inl (Nat.succ_pos _)); have i4 := ig.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+      have i5 := ig.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
       have i6 := ig.seq_right.seq_right.seq_right.seq_right
       obtain ⟨t2, R2, ht2, ⟨M2, rfl⟩, e2⟩ := acrossFields1_irred_exec pre i2
         (L := []) (R := encodeFields [w, un] ++ blanks M1)
@@ -1977,31 +2006,12 @@ private theorem splitUnaryRelocBlock_exec {p : Program} (pre : List Word) {k_pre
       obtain ⟨t3, M3, ht3, e3⟩ := pushFieldIrred_exec (pre ++ [w, un, rest]) (by simp) i3 [] M2
       obtain ⟨t4, M4, ht4, e4⟩ := mapScanIrred_exec (pre ++ [w]) [rest] (fun _ => [true]) un [] (by simp) rfl i4 [] M3
       rw [List.nil_append, flatMap_const_true_word, hun] at e4
-      obtain ⟨t5, R5, ht5, ⟨M5, rfl⟩, e5⟩ := acrossFields1_irred_exec pre i5
-        (L := []) (R := encodeFields [w, un, rest, un] ++ blanks M4)
-        (P := fun R => ∃ M5, R = encodeFields [un, rest, un] ++ blanks M5)
-        (Bnd := 25 * (w.length + fieldsCost [un, rest, un] + 3 + 10) ^ 2)
-        (fun hi => by
-          obtain ⟨td, Md, htd, exd⟩ := dropFirstAt_exec 3 hi w [un, rest, un] rfl _ M4
-          exact ⟨td, _, htd, ⟨Md, rfl⟩, by rwa [entry_of_pos (dropFirstAt_len_pos 3)]⟩)
-      obtain ⟨t6, R6, ht6, ⟨M6, rfl⟩, e6⟩ := acrossFields1_irred_exec pre i6
-        (L := []) (R := encodeFields [un, rest, un] ++ blanks M5)
-        (P := fun R => ∃ M6, R = encodeFields [rest, un] ++ blanks M6)
-        (Bnd := 25 * (un.length + fieldsCost [rest, un] + 2 + 10) ^ 2)
-        (fun hi => by
-          obtain ⟨td, Md, htd, exd⟩ := dropFirstAt_exec 2 hi un [rest, un] rfl _ M5
-          exact ⟨td, _, htd, ⟨Md, rfl⟩, by rwa [entry_of_pos (dropFirstAt_len_pos 2)]⟩)
+      obtain ⟨t5, M5, ht5, e5⟩ := dropFirstHead_exec pre rfl rfl i5 w [un, rest, un] rfl [] M4
+      obtain ⟨t6, M6, ht6, e6⟩ := dropFirstHead_exec pre rfl rfl i6 un [rest, un] rfl [] M5
       rw [exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos _)] at e2; rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e3
       rw [exits1_app, entry_seq, entry_of_pos (acrossFields1_irred_len_pos _ _)] at e4
       rw [exits1_app, entry_of_pos (acrossFields1_irred_len_pos _ _)] at e5
-      have h23 : encodeFields pre ++ (encodeFields [w, un, rest] ++ blanks M2) =
-          encodeFields (pre ++ [w, un, rest]) ++ blanks M2 := by rw [ef_app]
-      have h34 : encodeFields ((pre ++ [w, un, rest]) ++ [[]]) ++ blanks M3 =
-          encodeFields ((pre ++ [w]) ++ un :: ([rest] ++ [[]])) ++ blanks M3 := by simp [List.append_assoc]
-      have h45 : encodeFields ((pre ++ [w]) ++ un :: ([rest] ++ [un])) ++ blanks M4 =
-          encodeFields pre ++ (encodeFields [w, un, rest, un] ++ blanks M4) := by
-        rw [ef_app]; simp [List.append_assoc]
-      rw [h23] at e2; rw [h34] at e3; rw [h45] at e4; have hS_def : fieldsCost pre + w.length + 10 = S := rfl
+      simp only [ef_app, List.append_assoc, List.cons_append, List.nil_append] at e1 e2 e3 e4 e5 e6; have hS_def : fieldsCost pre + w.length + 10 = S := rfl
       have ht1_b : t1 ≤ 50 * S ^ 2 := by
         have := Nat.pow_le_pow_left (by omega : w.length + 10 ≤ S) 2; omega
       have ht2_b : t2 ≤ 170 * S ^ 2 := by
@@ -2022,7 +2032,7 @@ private theorem splitUnaryRelocBlock_exec {p : Program} (pre : List Word) {k_pre
           Nat.pow_le_pow_left (by simp only [fieldsCost, hun, Nat.add_zero]; omega) 2
         rw [Nat.mul_pow] at h2; omega
       exact ⟨hw, t1 + (t2 + (t3 + (t4 + (t5 + t6)))), M6, by omega,
-        by simpa only [ef_app] using execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 e6))))⟩
+        execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 e6))))⟩
 
 attribute [irreducible] splitUnaryRelocBlock
 
@@ -2051,12 +2061,12 @@ theorem appendBitToPrevBlock_exec {p : Program} (pre : List Word) {k_vals : Nat}
     ∃ t M', t ≤ 600 * S ^ 2 ∧
       Executes (step p) (base, [], none, encodeFields (pre ++ [vals, rest]) ++ blanks M)
         t (exits 0, [], none, encodeFields (pre ++ [vals ++ [b], rest]) ++ blanks M') := by
-  subst hk; dsimp only; set S := fieldsCost pre + vals.length + rest.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide); have hS_def : fieldsCost pre + vals.length + rest.length + 10 = S := rfl; unfold appendBitToPrevBlock at h
-  have i1 := h.seq_left (Or.inl Nat.zero_lt_one); have i2 := h.seq_right.seq_left (Or.inl Nat.zero_lt_one)
-  have i3 := h.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one); have i4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
-  have i5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
-  have i6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
+  subst hk; dsimp only; set S := fieldsCost pre + vals.length + rest.length + 10; have hS10 : 10 ≤ S := Nat.le_add_left 10 _
+  have hS_sq : S ≤ S ^ 2 := self_le_pow (s10_1 hS10) (Nat.le_succ 1); have hS_def : fieldsCost pre + vals.length + rest.length + 10 = S := rfl; unfold appendBitToPrevBlock at h
+  have i1 := h.seq_left (Or.inl (Nat.succ_pos _)); have i2 := h.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i3 := h.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _)); have i4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
   have i7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right
   obtain ⟨t1, M1, ht1, e1⟩ := pushFieldIrred_exec (pre ++ [vals, rest]) (by simp) i1 [] M
   obtain ⟨t2, M2, ht2, e2⟩ := mapScanIrred_exec pre [rest] (fun c => [c]) vals [] rfl rfl i2 [] M1; rw [List.nil_append, flatMap_id_word] at e2
@@ -2266,7 +2276,7 @@ private def readIdxAppendBlock (k_src k_mid k_v : Nat) (neg : Bool) : Block 1 :=
 
 private theorem readIdxAppendBlock_len_pos (k_src k_mid k_v : Nat) (neg : Bool) :
     0 < (readIdxAppendBlock k_src k_mid k_v neg).len := by
-  simp [readIdxAppendBlock, splitUnaryRelocBlock_len_pos]
+  simp [readIdxAppendBlock]
 
 private theorem readIdxAppendBlock_exec {p : Program} (pre preS midS : List Word)
     (src vals rest : Word) {k_src k_mid k_v : Nat} (neg : Bool)
@@ -2281,13 +2291,13 @@ private theorem readIdxAppendBlock_exec {p : Program} (pre preS midS : List Word
     ∃ t M', t ≤ 5000 * S ^ 2 ∧
       Executes (step p) (base, [], none, encodeFields (pre ++ [vals, rest]) ++ blanks M)
         t (exits 0, [], none, encodeFields (pre ++ [res.1, res.2]) ++ blanks M') := by
-  subst h1 h2 h3; dsimp only; set S := fieldsCost pre + vals.length + rest.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide)
+  subst h1 h2 h3; dsimp only; set S := fieldsCost pre + vals.length + rest.length + 10; have hS10 : 10 ≤ S := Nat.le_add_left 10 _
+  have hS_sq : S ≤ S ^ 2 := self_le_pow (s10_1 hS10) (Nat.le_succ 1)
   have hfc_split : fieldsCost preS + src.length + fieldsCost midS ≤ fieldsCost pre + vals.length + 2 := by
     have := congrArg fieldsCost hsplit; simp only [fieldsCost_append, fieldsCost, Nat.add_zero] at this; omega
   have hlen_split : preS.length + 1 + midS.length = pre.length + 1 := by
     have := congrArg List.length hsplit; simp at this; omega
-  unfold readIdxAppendBlock at h; obtain ⟨iSp, i0, i1⟩ := h.seq2_parts (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
+  unfold readIdxAppendBlock at h; obtain ⟨iSp, i0, i1⟩ := h.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
   have hsp := splitUnaryRelocBlock_exec (pre ++ [vals]) (by simp) iSp rest M
   have hS_sp : (fieldsCost (pre ++ [vals]) + rest.length + 10) ^ 2 ≤ (2 * S) ^ 2 :=
     Nat.pow_le_pow_left (by simp only [fieldsCost_append, fieldsCost, Nat.add_zero]; dsimp only [S]; omega) 2
@@ -2301,7 +2311,7 @@ private theorem readIdxAppendBlock_exec {p : Program} (pre preS midS : List Word
       rcases ir with ⟨i, r⟩; rw [hp] at hsp; obtain ⟨hrest, t1, M1, ht1, e1⟩ := hsp; have hir : i + r.length + 1 = rest.length := by rw [hrest]; simp; omega
       rw [exits2_one, entry_of_pos (by simp [seq3_len, indexedReadAtBlock_len_pos])] at e1
       obtain ⟨iRd, iB0, iB1, iB2⟩ := SATUniversalSearch.seq3_parts i1
-        (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
+        (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
       obtain ⟨t2, M2, ht2, e2⟩ := indexedReadAtBlock_exec preS (midS ++ [r]) rfl (by simp) iRd src i [] M1
       have h12 : encodeFields ((pre ++ [vals]) ++ [r, List.replicate i true]) ++ blanks M1 =
           encodeFields (preS ++ [src] ++ (midS ++ [r]) ++ [List.replicate i true]) ++ blanks M1 := by
@@ -2323,7 +2333,7 @@ private theorem readIdxAppendBlock_exec {p : Program} (pre preS midS : List Word
               tf (eF 0, [], none, encodeFields (pre ++ [vals ++ [bit], r]) ++ blanks Mf) := by
         intro bit bF eF hiF
         obtain ⟨tw, Mw, htw, ew⟩ := wipeFieldsIrred_exec (pre ++ [vals, r]) [List.replicate i true]
-          (by simp) rfl (hiF.seq_left (Or.inl Nat.zero_lt_one)) [] M2
+          (by simp) rfl (hiF.seq_left (Or.inl (Nat.succ_pos _))) [] M2
         obtain ⟨ta, Ma, hta, ea⟩ := appendBitToPrevBlock_exec pre rfl bit hiF.seq_right vals r Mw; rw [exits1_app, entry_of_pos (appendBitToPrevBlock_len_pos _ _)] at ew
         have htw_b : tw ≤ 20 * S := by
           simp only [fieldsCost_append, fieldsCost, List.length_replicate, Nat.add_zero] at htw; dsimp only [S] at *; omega
@@ -2336,17 +2346,17 @@ private theorem readIdxAppendBlock_exec {p : Program} (pre preS midS : List Word
       cases hs : src[i]? with
       | none =>
           simp only [hs, optBoolExit, exits3_zero, OracleCircuit.lookup, Option.getD_none, Bool.not_false] at e2 ⊢
-          rw [entry_of_pos (by simp [Block.seq_len, wipeFieldsIrred_len_pos])] at e2; obtain ⟨tf, Mf, htf, ef⟩ := hfin neg iB0
+          rw [entry_of_pos seq_wipe_pos] at e2; obtain ⟨tf, Mf, htf, ef⟩ := hfin neg iB0
           have hbit : (if neg then true else false) = neg := by cases neg <;> rfl
           rw [hbit]; exact ⟨t1 + (t2 + tf), Mf, by omega, execComp e1 (execComp e2 ef)⟩
       | some b =>
           cases b
           · simp only [hs, optBoolExit, exits3_one, OracleCircuit.lookup, Option.getD_some, Bool.not_false] at e2 ⊢
-            rw [entry_of_pos (by simp [Block.seq_len, wipeFieldsIrred_len_pos])] at e2; obtain ⟨tf, Mf, htf, ef⟩ := hfin neg iB1
+            rw [entry_of_pos seq_wipe_pos] at e2; obtain ⟨tf, Mf, htf, ef⟩ := hfin neg iB1
             have hbit : (if neg then true else false) = neg := by cases neg <;> rfl
             rw [hbit]; exact ⟨t1 + (t2 + tf), Mf, by omega, execComp e1 (execComp e2 ef)⟩
           · simp only [hs, optBoolExit, exits3_two, OracleCircuit.lookup, Option.getD_some, Bool.not_true] at e2 ⊢
-            rw [entry_of_pos (by simp [Block.seq_len, wipeFieldsIrred_len_pos])] at e2; obtain ⟨tf, Mf, htf, ef⟩ := hfin (!neg) iB2
+            rw [entry_of_pos seq_wipe_pos] at e2; obtain ⟨tf, Mf, htf, ef⟩ := hfin (!neg) iB2
             have hbit : (if neg then false else true) = !neg := by cases neg <;> rfl
             rw [hbit]; exact ⟨t1 + (t2 + tf), Mf, by omega, execComp e1 (execComp e2 ef)⟩
 
@@ -2377,7 +2387,7 @@ private def evalGateStepBlock (k0 : Nat) : Block 1 :=
       (seq3 popR (passJump 0) (passJump 0) (passJump 0)))
 
 private theorem evalGateStepBlock_len_pos (k0 : Nat) : 0 < (evalGateStepBlock k0).len := by
-  simp [evalGateStepBlock, seq3_len, acrossFields3_irred_len_pos]
+  simp [evalGateStepBlock, seq3_len]
 
 private theorem evalGateStepBlock_exec {p : Program} (pre : List Word) {k0 : Nat}
     (hk0 : pre.length = k0) {base : Nat} {exits : Fin 1 → Nat}
@@ -2390,8 +2400,8 @@ private theorem evalGateStepBlock_exec {p : Program} (pre : List Word) {k0 : Nat
         t (exits 0, [], none,
           encodeFields (preF ++ [(evalGateStepFn z vals rest).1, (evalGateStepFn z vals rest).2]) ++ blanks M') := by
   subst hk0; dsimp only; set preF := pre ++ [z, out_u, w_st]; set k_v := pre.length + 3; set k_r := pre.length + 4
-  set S := fieldsCost preF + vals.length + rest.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide); have hS2_cu : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (by omega) (by decide)
+  set S := fieldsCost preF + vals.length + rest.length + 10; have hS10 : 10 ≤ S := Nat.le_add_left 10 _
+  have hS_sq : S ≤ S ^ 2 := self_le_pow (s10_1 hS10) (Nat.le_succ 1); have hS2_cu : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (s10_1 hS10) (Nat.le_add_left 2 1)
   have hpreF_len : preF.length = k_v := by simp [preF, k_v]
   have hpreV_len : (preF ++ [vals]).length = k_r := by simp [preF, k_r]
   have hpop : ∀ {bP : Nat} {eP : Fin 3 → Nat} (w : Word) (Mw : Nat),
@@ -2410,7 +2420,7 @@ private theorem evalGateStepBlock_exec {p : Program} (pre : List Word) {k0 : Nat
     exact ⟨tp, Mp, by dsimp only [S] at *; omega, by simpa only [ef_app, List.append_assoc, List.cons_append, List.nil_append] using ep⟩
   unfold evalGateStepBlock at h
   obtain ⟨iP1, iNil1, i0_, i1_⟩ := SATUniversalSearch.seq3_parts h
-    (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
+    (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
   obtain ⟨t1, M1, ht1, e1⟩ := hpop rest M (Nat.le_refl _) iP1
   cases rest with
   | nil =>
@@ -2420,9 +2430,9 @@ private theorem evalGateStepBlock_exec {p : Program} (pre : List Word) {k0 : Nat
       have hr1 : r1.length ≤ (b1 :: r1).length := by simp
       cases b1
       · simp only [headBitExit, List.head?_cons, List.tail_cons, exits3_one] at e1
-        rw [entry_of_pos (by simp [seq3_len, acrossFields3_irred_len_pos])] at e1
+        rw [entry_of_pos (seq3_pos_l (acrossFields3_irred_len_pos _ _))] at e1
         obtain ⟨iP2, iNil2, i00_, i01_⟩ := SATUniversalSearch.seq3_parts i0_
-          (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
+          (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
         obtain ⟨t2, M2, ht2, e2⟩ := hpop r1 M1 hr1 iP2
         cases r1 with
         | nil =>
@@ -2432,9 +2442,9 @@ private theorem evalGateStepBlock_exec {p : Program} (pre : List Word) {k0 : Nat
             have hr2 : r2.length ≤ (false :: b2 :: r2).length := by simp; omega
             cases b2
             · simp only [headBitExit, List.head?_cons, List.tail_cons, exits3_one] at e2
-              rw [entry_of_pos (by simp [seq3_len, acrossFields3_irred_len_pos])] at e2
+              rw [entry_of_pos (seq3_pos_l (acrossFields3_irred_len_pos _ _))] at e2
               obtain ⟨iP3, iNil3, i000, i001⟩ := SATUniversalSearch.seq3_parts i00_
-                (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
+                (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
               obtain ⟨t3, M3, ht3, e3⟩ := hpop r2 M2 hr2 iP3
               cases r2 with
               | nil =>
@@ -2452,9 +2462,9 @@ private theorem evalGateStepBlock_exec {p : Program} (pre : List Word) {k0 : Nat
                     have h4 : t4 ≤ 600 * S ^ 2 := Nat.le_trans ht4 (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by dsimp only [S]; omega) 2))
                     exact ⟨t1 + (t2 + (t3 + t4)), M4, by omega, execComp e1 (execComp e2 (execComp e3 e4))⟩
             · simp only [headBitExit, List.head?_cons, List.tail_cons, exits3_two] at e2
-              rw [entry_of_pos (by simp [seq3_len, acrossFields3_irred_len_pos])] at e2
+              rw [entry_of_pos (seq3_pos_l (acrossFields3_irred_len_pos _ _))] at e2
               obtain ⟨iP3, iNil3, i010, i011⟩ := SATUniversalSearch.seq3_parts i01_
-                (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
+                (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
               obtain ⟨t3, M3, ht3, e3⟩ := hpop r2 M2 hr2 iP3
               cases r2 with
               | nil =>
@@ -2468,17 +2478,19 @@ private theorem evalGateStepBlock_exec {p : Program} (pre : List Word) {k0 : Nat
                     obtain ⟨t4, M4, ht4, e4⟩ := readIdxAppendBlock_exec preF pre [out_u, w_st, vals] z vals tl false
                       (by simp [preF, List.append_assoc]) rfl rfl hpreF_len i010 M3
                     have h4 : t4 ≤ 5000 * S ^ 2 := Nat.le_trans ht4 (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by dsimp only [S]; omega) 2))
-                    exact ⟨t1 + (t2 + (t3 + t4)), M4, by omega, execComp e1 (execComp e2 (execComp e3 (by simpa only [Bool.false_eq_true, ↓reduceIte] using e4)))⟩
+                    simp only [Bool.false_eq_true, ↓reduceIte] at e4
+                    exact ⟨t1 + (t2 + (t3 + t4)), M4, by omega, execComp e1 (execComp e2 (execComp e3 e4))⟩
                   · simp only [headBitExit, List.head?_cons, List.tail_cons, exits3_two, evalGateStepFn] at e3 ⊢
                     rw [entry_of_pos (readIdxAppendBlock_len_pos _ _ _ _)] at e3
                     obtain ⟨t4, M4, ht4, e4⟩ := readIdxAppendBlock_exec preF preF [] vals vals tl true
                       (by simp) hpreF_len rfl hpreF_len i011 M3
                     have h4 : t4 ≤ 5000 * S ^ 2 := Nat.le_trans ht4 (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by dsimp only [S]; omega) 2))
-                    exact ⟨t1 + (t2 + (t3 + t4)), M4, by omega, execComp e1 (execComp e2 (execComp e3 (by simpa only [↓reduceIte] using e4)))⟩
+                    simp only [↓reduceIte] at e4
+                    exact ⟨t1 + (t2 + (t3 + t4)), M4, by omega, execComp e1 (execComp e2 (execComp e3 e4))⟩
       · simp only [headBitExit, List.head?_cons, List.tail_cons, exits3_two] at e1
-        rw [entry_of_pos (by simp [seq3_len, acrossFields3_irred_len_pos])] at e1
+        rw [entry_of_pos (seq3_pos_l (acrossFields3_irred_len_pos _ _))] at e1
         obtain ⟨iP2, iNil2, i10_, i11_⟩ := SATUniversalSearch.seq3_parts i1_
-          (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
+          (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
         obtain ⟨t2, M2, ht2, e2⟩ := hpop r1 M1 hr1 iP2
         cases r1 with
         | nil =>
@@ -2488,9 +2500,9 @@ private theorem evalGateStepBlock_exec {p : Program} (pre : List Word) {k0 : Nat
             have hr2 : r2.length ≤ (true :: b2 :: r2).length := by simp; omega
             cases b2
             · simp only [headBitExit, List.head?_cons, List.tail_cons, exits3_one] at e2
-              rw [entry_of_pos (by simp [seq3_len, acrossFields3_irred_len_pos])] at e2
+              rw [entry_of_pos (seq3_pos_l (acrossFields3_irred_len_pos _ _))] at e2
               obtain ⟨iP3, iNil3, iConj, iOrc⟩ := SATUniversalSearch.seq3_parts i10_
-                (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
+                (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
               obtain ⟨t3, M3, ht3, e3⟩ := hpop r2 M2 hr2 iP3
               cases r2 with
               | nil =>
@@ -2501,8 +2513,8 @@ private theorem evalGateStepBlock_exec {p : Program} (pre : List Word) {k0 : Nat
                   cases b3
                   · -- `.conj i j`
                     simp only [headBitExit, List.head?_cons, List.tail_cons, exits3_one, evalGateStepFn] at e3 ⊢
-                    rw [entry_of_pos (by simp [Block.seq2_len, splitUnaryRelocBlock_len_pos])] at e3
-                    obtain ⟨iSp1, iCnil, iCrd⟩ := iConj.seq2_parts (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
+                    rw [entry_of_pos (seq2_pos_l (splitUnaryRelocBlock_len_pos _))] at e3
+                    obtain ⟨iSp1, iCnil, iCrd⟩ := iConj.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
                     have hsp1 := splitUnaryRelocBlock_exec (preF ++ [vals]) hpreV_len iSp1 tl M3
                     have hS_sp1 : (fieldsCost (preF ++ [vals]) + tl.length + 10) ^ 2 ≤ (2 * S) ^ 2 :=
                       Nat.pow_le_pow_left (by simp only [fieldsCost_append, fieldsCost, Nat.add_zero]; dsimp only [S]; omega) 2
@@ -2512,15 +2524,15 @@ private theorem evalGateStepBlock_exec {p : Program} (pre : List Word) {k0 : Nat
                     rw [he3_eq] at e3
                     cases hp1 : OracleCircuit.parseUnary tl with
                     | none =>
-                        rw [hp1] at hsp1; obtain ⟨t4, M4, ht4, e4⟩ := hsp1; rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 1))] at e4
-                        exact ⟨t1 + (t2 + (t3 + (t4 + 1))), M4, by omega,
-                          by simpa only [List.append_assoc, List.cons_append, List.nil_append] using execComp e1 (execComp e2 (execComp e3 (execComp e4 (passJump_exec iCnil _))))⟩
+                        rw [hp1] at hsp1; obtain ⟨t4, M4, ht4, e4⟩ := hsp1
+                        simp only [exits2_zero, List.append_assoc, List.cons_append, List.nil_append] at e3 e4
+                        exact ⟨t1 + (t2 + (t3 + (t4 + 1))), M4, by omega, execComp e1 (execComp e2 (execComp e3 (jumpPass0 e4 iCnil)))⟩
                     | some ir1 =>
                         rcases ir1 with ⟨i, r1'⟩; rw [hp1] at hsp1; obtain ⟨htl_eq, t4, M4, ht4, e4⟩ := hsp1
                         have hir1 : i + r1'.length + 1 = tl.length := by rw [htl_eq]; simp; omega
                         rw [exits2_one, entry_of_pos (by simp [seq3_len, indexedReadAtBlock_len_pos])] at e4
                         obtain ⟨iRd1, iF0, iF1, iT1⟩ := SATUniversalSearch.seq3_parts iCrd
-                          (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
+                          (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
                         obtain ⟨t5, M5, ht5, e5⟩ := indexedReadAtBlock_exec preF [r1'] hpreF_len rfl iRd1 vals i [] M4
                         have h45 : encodeFields ((preF ++ [vals]) ++ [r1', List.replicate i true]) ++ blanks M4 =
                             encodeFields (preF ++ [vals] ++ [r1'] ++ [List.replicate i true]) ++ blanks M4 := by simp [List.append_assoc]
@@ -2545,9 +2557,9 @@ private theorem evalGateStepBlock_exec {p : Program} (pre : List Word) {k0 : Nat
                                    | some (_, r2') => (vals ++ [false], r2')
                                    | none => (vals, r1')).2]) ++ blanks Mb) := by
                           intro bB eB hiB
-                          obtain ⟨tw, Mw, htw, ew⟩ := wipeFieldsIrred_exec (preF ++ [vals, r1']) [List.replicate i true] (by simp [preF, k_r]) rfl (hiB.seq_left (Or.inl Nat.zero_lt_one)) [] M5
-                          rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, splitUnaryRelocBlock_len_pos])] at ew
-                          obtain ⟨iSp2, iN2, iG2⟩ := hiB.seq_right.seq2_parts (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
+                          obtain ⟨tw, Mw, htw, ew⟩ := wipeFieldsIrred_exec (preF ++ [vals, r1']) [List.replicate i true] (by simp [preF, k_r]) rfl (hiB.seq_left (Or.inl (Nat.succ_pos _))) [] M5
+                          rw [exits1_app, entry_of_pos (seq2_pos_l (splitUnaryRelocBlock_len_pos _))] at ew
+                          obtain ⟨iSp2, iN2, iG2⟩ := hiB.seq_right.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
                           have hsp2 := splitUnaryRelocBlock_exec (preF ++ [vals]) hpreV_len iSp2 r1' Mw
                           have htw_b : tw ≤ 20 * S := by
                             simp only [fieldsCost_append, fieldsCost, List.length_replicate, Nat.add_zero] at htw; dsimp only [S] at *; omega
@@ -2559,45 +2571,49 @@ private theorem evalGateStepBlock_exec {p : Program} (pre : List Word) {k0 : Nat
                           rw [hew_eq] at ew
                           cases hp2 : OracleCircuit.parseUnary r1' with
                           | none =>
-                              rw [hp2] at hsp2; obtain ⟨ts, Ms, hts, es⟩ := hsp2; rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 1))] at es
-                              exact ⟨tw + (ts + 1), Ms, by omega, by simpa only [List.append_assoc, List.cons_append, List.nil_append] using execComp ew (execComp es (passJump_exec iN2 _))⟩
+                              rw [hp2] at hsp2; obtain ⟨ts, Ms, hts, es⟩ := hsp2
+                              simp only [exits2_zero, List.append_assoc, List.cons_append, List.nil_append] at es
+                              rw [show encodeFields ((preF ++ [vals]) ++ [r1']) ++ blanks Mw = encodeFields (preF ++ vals :: [r1']) ++ blanks Mw from by simp [List.append_assoc]] at ew
+                              exact ⟨tw + (ts + 1), Ms, by omega, execComp ew (jumpPass0 es iN2)⟩
                           | some jr2 =>
                               rcases jr2 with ⟨j, r2'⟩; rw [hp2] at hsp2; obtain ⟨hr1_eq, ts, Ms, hts, es⟩ := hsp2
                               have hjr2 : j + r2'.length + 1 = r1'.length := by rw [hr1_eq]; simp; omega
-                              rw [exits2_one, entry_of_pos (by simp [Block.seq_len, wipeFieldsIrred_len_pos])] at es
-                              obtain ⟨tw2, Mw2, htw2, ew2⟩ := wipeFieldsIrred_exec (preF ++ [vals, r2']) [List.replicate j true] (by simp [preF, k_r]) rfl (iG2.seq_left (Or.inl Nat.zero_lt_one)) [] Ms
+                              rw [exits2_one, entry_of_pos seq_wipe_pos] at es
+                              obtain ⟨tw2, Mw2, htw2, ew2⟩ := wipeFieldsIrred_exec (preF ++ [vals, r2']) [List.replicate j true] (by simp [preF, k_r]) rfl (sl iG2) [] Ms
                               obtain ⟨ta, Ma, hta, ea⟩ := appendBitToPrevBlock_exec preF hpreF_len false iG2.seq_right vals r2' Mw2
                               rw [exits1_app, entry_of_pos (appendBitToPrevBlock_len_pos _ _)] at ew2
                               have htw2_b : tw2 ≤ 20 * S := by simp only [fieldsCost_append, fieldsCost, List.length_replicate, Nat.add_zero] at htw2; dsimp only [S] at *; omega
                               have hta_b : ta ≤ 600 * S ^ 2 := Nat.le_trans hta (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by dsimp only [S]; omega) 2))
-                              exact ⟨tw + (ts + (tw2 + ta)), Ma, by omega,
-                                execComp ew (execComp (by simpa only [List.append_assoc, List.cons_append, List.nil_append] using es) (execComp ew2 ea))⟩
+                              simp only [List.append_assoc, List.cons_append, List.nil_append] at es ew2
+                              rw [show encodeFields ((preF ++ [vals]) ++ [r1']) ++ blanks Mw = encodeFields (preF ++ vals :: [r1']) ++ blanks Mw from by simp [List.append_assoc]] at ew
+                              exact ⟨tw + (ts + (tw2 + ta)), Ma, by omega, execComp ew (execComp es (execComp ew2 ea))⟩
                         cases hs : vals[i]? with
                         | none =>
                             simp only [hs, optBoolExit, exits3_zero, OracleCircuit.lookup, Option.getD_none, Bool.false_and] at e5 ⊢
-                            rw [entry_of_pos (by simp [Block.seq_len, wipeFieldsIrred_len_pos])] at e5; obtain ⟨tb, Mb, htb, eb⟩ := hfalseBranch iF0
+                            rw [entry_of_pos seq_wipe_pos] at e5; obtain ⟨tb, Mb, htb, eb⟩ := hfalseBranch iF0
                             exact ⟨t1 + (t2 + (t3 + (t4 + (t5 + tb)))), Mb, by omega, execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 eb))))⟩
                         | some bv =>
                             cases bv
                             · simp only [hs, optBoolExit, exits3_one, OracleCircuit.lookup, Option.getD_some, Bool.false_and] at e5 ⊢
-                              rw [entry_of_pos (by simp [Block.seq_len, wipeFieldsIrred_len_pos])] at e5; obtain ⟨tb, Mb, htb, eb⟩ := hfalseBranch iF1
+                              rw [entry_of_pos seq_wipe_pos] at e5; obtain ⟨tb, Mb, htb, eb⟩ := hfalseBranch iF1
                               exact ⟨t1 + (t2 + (t3 + (t4 + (t5 + tb)))), Mb, by omega, execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 eb))))⟩
                             · simp only [hs, optBoolExit, exits3_two, OracleCircuit.lookup, Option.getD_some, Bool.true_and] at e5 ⊢
-                              rw [entry_of_pos (by simp [Block.seq_len, wipeFieldsIrred_len_pos])] at e5
-                              obtain ⟨tw, Mw, htw, ew⟩ := wipeFieldsIrred_exec (preF ++ [vals, r1']) [List.replicate i true] (by simp [preF, k_r]) rfl (iT1.seq_left (Or.inl Nat.zero_lt_one)) [] M5
+                              rw [entry_of_pos seq_wipe_pos] at e5
+                              obtain ⟨tw, Mw, htw, ew⟩ := wipeFieldsIrred_exec (preF ++ [vals, r1']) [List.replicate i true] (by simp [preF]) rfl (iT1.seq_left (Or.inl (Nat.succ_pos _))) [] M5
                               obtain ⟨tr, Mr, htr, er⟩ := readIdxAppendBlock_exec preF preF [] vals vals r1' false (by simp) hpreF_len rfl hpreF_len iT1.seq_right Mw
                               rw [exits1_app, entry_of_pos (readIdxAppendBlock_len_pos _ _ _ _)] at ew
                               have htw_b : tw ≤ 20 * S := by simp only [fieldsCost_append, fieldsCost, List.length_replicate, Nat.add_zero] at htw; dsimp only [S] at *; omega
                               have htr_b : tr ≤ 5000 * S ^ 2 := Nat.le_trans htr (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by dsimp only [S]; omega) 2))
+                              simp only [Bool.false_eq_true, ↓reduceIte, OracleCircuit.lookup] at er
                               exact ⟨t1 + (t2 + (t3 + (t4 + (t5 + (tw + tr))))), Mr, by omega,
-                                execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 (execComp ew (by simpa only [Bool.false_eq_true, ↓reduceIte, OracleCircuit.lookup] using er))))))⟩
+                                execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 (execComp ew er)))))⟩
                   · -- Non-pure/oracle tag `101`: no-op leaving `(vals, tl)`
                     simp only [headBitExit, List.head?_cons, List.tail_cons, exits3_two, evalGateStepFn] at e3 ⊢; rw [entry_of_pos (passJump_len_pos (0 : Fin 1))] at e3
                     exact ⟨t1 + (t2 + (t3 + 1)), M3, by omega, execComp e1 (execComp e2 (execComp e3 (passJump_exec iOrc _)))⟩
             · simp only [headBitExit, List.head?_cons, List.tail_cons, exits3_two] at e2
-              rw [entry_of_pos (by simp [seq3_len, acrossFields3_irred_len_pos])] at e2
+              rw [entry_of_pos (seq3_pos_l (acrossFields3_irred_len_pos _ _))] at e2
               obtain ⟨iP3, iNil3, i110, i111⟩ := SATUniversalSearch.seq3_parts i11_
-                (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
+                (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
               obtain ⟨t3, M3, ht3, e3⟩ := hpop r2 M2 hr2 iP3
               cases r2 with
               | nil =>
@@ -2646,7 +2662,6 @@ def evalPureCircuitAtBlock (k0 : Nat) : Block 2 :=
 private theorem evalPureCircuitAtBlock_len_pos (k0 : Nat) : 0 < (evalPureCircuitAtBlock k0).len := by
   simp [evalPureCircuitAtBlock, pushFieldIrred_len_pos]
 
-set_option maxHeartbeats 1600000 in
 private theorem evalPureCircuitAtBlock_exec {p : Program} (pre : List Word) {k0 : Nat}
     (hk0 : pre.length = k0) {base : Nat} {exits : Fin 2 → Nat}
     (h : Installed (evalPureCircuitAtBlock k0) p base exits) (c_enc z : Word) (M : Nat) :
@@ -2655,20 +2670,20 @@ private theorem evalPureCircuitAtBlock_exec {p : Program} (pre : List Word) {k0 
       Executes (step p) (base, [], none, encodeFields (pre ++ [c_enc, z]) ++ blanks M)
         t (exits (if evalCircuitFn c_enc z then 1 else 0), [], none,
           encodeFields (pre ++ [c_enc, z]) ++ blanks M') := by
-  subst hk0; dsimp only; set S := fieldsCost pre + c_enc.length + z.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide); have hS2_cu : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (by omega) (by decide)
+  subst hk0; dsimp only; set S := fieldsCost pre + c_enc.length + z.length + 10; have hS10 : 10 ≤ S := Nat.le_add_left 10 _
+  have hS_sq : S ≤ S ^ 2 := self_le_pow (s10_1 hS10) (Nat.le_succ 1); have hS2_cu : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (s10_1 hS10) (Nat.le_add_left 2 1)
   have hS_def : fieldsCost pre + c_enc.length + z.length + 10 = S := rfl; set pz := pre ++ [c_enc, z]
   have hpz_len : pz.length = pre.length + 2 := by simp [pz]
   have hpz_fc : fieldsCost pz ≤ S := by simp only [pz, fieldsCost_append, fieldsCost, Nat.add_zero]; omega
-  unfold evalPureCircuitAtBlock at h; have i1 := h.seq_left (Or.inl (by decide)); have i2 := h.seq_right.seq_left (Or.inl (by decide))
-  obtain ⟨iSp1, iF1, iC1⟩ := h.seq_right.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
+  unfold evalPureCircuitAtBlock at h; have i1 := h.seq_left (Or.inl (Nat.succ_pos _)); have i2 := h.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  obtain ⟨iSp1, iF1, iC1⟩ := h.seq_right.seq_right.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
   obtain ⟨t1, M1, ht1, e1⟩ := pushFieldIrred_exec pz hpz_len i1 [] M; obtain ⟨t2, M2, ht2, e2⟩ := mapScanIrred_exec pre [z] (fun b => [b]) c_enc [] rfl rfl i2 [] M1
   rw [List.nil_append, flatMap_id_word] at e2; rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e1
-  rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, splitUnaryRelocBlock_len_pos])] at e2
-  have e12 : Executes (step p) (base, [], none, encodeFields pz ++ blanks M) (t1 + t2)
-      (_, [], none, encodeFields (pz ++ [c_enc]) ++ blanks M2) :=
-    execComp (by simpa only [pz, List.append_assoc, List.cons_append, List.nil_append] using e1)
-      (by simpa only [pz, List.append_assoc, List.cons_append, List.nil_append] using e2)
+  rw [exits1_app, entry_of_pos (seq2_pos_l (splitUnaryRelocBlock_len_pos _))] at e2
+  simp only [List.cons_append, List.nil_append] at e1 e2
+  rw [show pre ++ [c_enc, z, []] = pz ++ [[]] from by simp [pz],
+    show pre ++ [c_enc, z, c_enc] = pz ++ [c_enc] from by simp [pz]] at e2
+  have e12 := execComp e1 e2
   have ht12 : t1 + t2 ≤ 40 * S ^ 2 := by
     simp only [fieldsCost, List.length_nil, List.length_singleton, max_self, Nat.add_zero] at ht1 ht2
     have hmul : (c_enc.length + 1) * (2 * c_enc.length + 2 * (z.length + 2) + 2 * (0 + c_enc.length * (1 + 1)) + 3 * (1 + 1) + 16) ≤ 25 * S ^ 2 :=
@@ -2678,39 +2693,39 @@ private theorem evalPureCircuitAtBlock_exec {p : Program} (pre : List Word) {k0 
   rw [Nat.mul_pow] at hS_sp1; unfold evalCircuitFn
   cases hp1 : OracleCircuit.parseUnary c_enc with
   | none =>
-      rw [hp1] at hsp1; obtain ⟨t3, M3, ht3, e3⟩ := hsp1; rw [exits2_zero, entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e3
+      rw [hp1] at hsp1; obtain ⟨t3, M3, ht3, e3⟩ := hsp1; rw [exits2_zero, entry_of_pos retarget_wipe_pos] at e3
       obtain ⟨tw, Mw, htw, ew⟩ := wipeFieldsIrred_exec pz [c_enc] hpz_len rfl iF1.retarget [] M3
       have htw_b : tw ≤ 10 * S := by simp only [fieldsCost, Nat.add_zero] at htw; omega
       exact ⟨t1 + t2 + (t3 + tw), Mw, by omega, execComp e12 (execComp e3 ew)⟩
   | some vr1 =>
       rcases vr1 with ⟨vc, r1⟩; rw [hp1] at hsp1; obtain ⟨hc_eq, t3, M3, ht3, e3⟩ := hsp1; have hr1_le : vc + r1.length + 1 = c_enc.length := by rw [hc_eq]; simp; omega
-      rw [exits2_one, entry_of_pos (by simp [Block.seq_len, wipeFieldsIrred_len_pos])] at e3
-      obtain ⟨t4, M4, ht4, e4⟩ := wipeFieldsIrred_exec (pz ++ [r1]) [List.replicate vc true] (by simp [hpz_len]) rfl (iC1.seq_left (Or.inl (by decide))) [] M3
-      rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, splitUnaryRelocBlock_len_pos])] at e4
+      rw [exits2_one, entry_of_pos seq_wipe_pos] at e3
+      obtain ⟨t4, M4, ht4, e4⟩ := wipeFieldsIrred_exec (pz ++ [r1]) [List.replicate vc true] (by simp [hpz_len]) rfl (iC1.seq_left (Or.inl (Nat.succ_pos _))) [] M3
+      rw [exits1_app, entry_of_pos (seq2_pos_l (splitUnaryRelocBlock_len_pos _))] at e4
       have ht4_b : t4 ≤ 20 * S := by simp only [fieldsCost_append, fieldsCost, List.length_replicate, Nat.add_zero] at ht4; omega
-      obtain ⟨iSp2, iF2, iC2⟩ := iC1.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide)); have hsp2 := splitUnaryRelocBlock_exec pz hpz_len iSp2 r1 M4
+      obtain ⟨iSp2, iF2, iC2⟩ := iC1.seq_right.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)); have hsp2 := splitUnaryRelocBlock_exec pz hpz_len iSp2 r1 M4
       have hS_sp2 : (fieldsCost pz + r1.length + 10) ^ 2 ≤ (2 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2; rw [Nat.mul_pow] at hS_sp2
       cases hp2 : OracleCircuit.parseUnary r1 with
       | none =>
-          rw [hp2] at hsp2; obtain ⟨t5, M5, ht5, e5⟩ := hsp2; rw [exits2_zero, entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e5
+          rw [hp2] at hsp2; obtain ⟨t5, M5, ht5, e5⟩ := hsp2; rw [exits2_zero, entry_of_pos retarget_wipe_pos] at e5
           obtain ⟨tw, Mw, htw, ew⟩ := wipeFieldsIrred_exec pz [r1] hpz_len rfl iF2.retarget [] M5
           have htw_b : tw ≤ 10 * S := by simp only [fieldsCost, Nat.add_zero] at htw; omega
           have he34 : encodeFields (pz ++ [r1, List.replicate vc true]) ++ blanks M3 =
               encodeFields ((pz ++ [r1]) ++ [List.replicate vc true]) ++ blanks M3 := by simp [List.append_assoc]
-          rw [he34] at e3; simp only [hp1, hp2, Bool.false_eq_true, ↓reduceIte]
+          rw [he34] at e3; simp only [hp2, Bool.false_eq_true, ↓reduceIte]
           exact ⟨t1 + t2 + (t3 + (t4 + (t5 + tw))), Mw, by omega,
             execComp e12 (execComp e3 (execComp e4 (execComp e5 ew)))⟩
       | some ngr2 =>
           rcases ngr2 with ⟨ng, r2⟩; rw [hp2] at hsp2; obtain ⟨hr1_eq, t5, M5, ht5, e5⟩ := hsp2
           have hr2_le : ng + r2.length + 1 = r1.length := by rw [hr1_eq]; simp; omega
           set ung := List.replicate ng true; have hung : ung.length = ng := List.length_replicate
-          rw [exits2_one, entry_of_pos (by simp [Block.seq_len, pushFieldIrred_len_pos])] at e5
-          have j1 := iC2.seq_left (Or.inl (by decide)); have j2 := iC2.seq_right.seq_left (Or.inl (by decide))
-          obtain ⟨iSp3, iF3, iC3⟩ := iC2.seq_right.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
+          rw [exits2_one, entry_of_pos seq_push_pos] at e5
+          have j1 := iC2.seq_left (Or.inl (Nat.succ_pos _)); have j2 := iC2.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+          obtain ⟨iSp3, iF3, iC3⟩ := iC2.seq_right.seq_right.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
           obtain ⟨t6, M6, ht6, e6⟩ := pushFieldIrred_exec (pz ++ [r2, ung]) (by simp [hpz_len]) j1 [] M5
           obtain ⟨t7, M7, ht7, e7⟩ := mapScanIrred_exec pz [ung] (fun b => [b]) r2 [] hpz_len rfl j2 [] M6
           rw [List.nil_append, flatMap_id_word] at e7; rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e6
-          rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, splitUnaryRelocBlock_len_pos])] at e7
+          rw [exits1_app, entry_of_pos (seq2_pos_l (splitUnaryRelocBlock_len_pos _))] at e7
           have ht67 : t6 + t7 ≤ 40 * S ^ 2 := by
             simp only [fieldsCost_append, fieldsCost, hung, List.length_nil, List.length_singleton, max_self, Nat.add_zero] at ht6 ht7
             have hmul : (r2.length + 1) * (2 * r2.length + 2 * (ng + 2) + 2 * (0 + r2.length * (1 + 1)) + 3 * (1 + 1) + 16) ≤ 25 * S ^ 2 := mul_le_mul_sq (by omega) (by omega)
@@ -2728,55 +2743,41 @@ private theorem evalPureCircuitAtBlock_exec {p : Program} (pre : List Word) {k0 
           rw [Nat.mul_pow] at hS_sp3
           cases hp3 : OracleCircuit.parseUnary r2 with
           | none =>
-              rw [hp3] at hsp3; obtain ⟨t8, M8, ht8, e8⟩ := hsp3; rw [exits2_zero, entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e8
+              rw [hp3] at hsp3; obtain ⟨t8, M8, ht8, e8⟩ := hsp3; rw [exits2_zero, entry_of_pos retarget_wipe_pos] at e8
               obtain ⟨tw, Mw, htw, ew⟩ := wipeFieldsIrred_exec pz [r2, ung, r2] hpz_len rfl iF3.retarget [] M8
               have htw_b : tw ≤ 20 * S := by simp only [fieldsCost, hung, Nat.add_zero] at htw; omega
               have h8w : encodeFields ((pz ++ [r2, ung]) ++ [r2]) ++ blanks M8 =
                   encodeFields (pz ++ [r2, ung, r2]) ++ blanks M8 := by simp [List.append_assoc]
-              rw [h8w] at e8; simp only [hp1, hp2, hp3, Bool.false_eq_true, ↓reduceIte]
+              rw [h8w] at e8; simp only [hp2, hp3, Bool.false_eq_true, ↓reduceIte]
               exact ⟨((t1 + t2 + (t3 + t4)) + (t5 + (t6 + t7))) + (t8 + tw), Mw, by omega, execComp e_mid (execComp e8 ew)⟩
           | some outr3 =>
               rcases outr3 with ⟨out, r3⟩; rw [hp3] at hsp3; obtain ⟨hr2_eq, t8, M8, ht8, e8⟩ := hsp3
               have hr3_le : out + r3.length + 1 = r2.length := by rw [hr2_eq]; simp; omega
               set uout := List.replicate out true; have huout : uout.length = out := List.length_replicate
-              rw [exits2_one, entry_of_pos (by simp [Block.seq_len, acrossFields1_irred_len_pos])] at e8; have k1 := iC3.seq_left (Or.inl (by decide))
-              have k2 := iC3.seq_right.seq_left (Or.inl (by decide)); have k3 := iC3.seq_right.seq_right.seq_left (Or.inl (by decide))
-              have k4 := iC3.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-              have k5 := iC3.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-              have k6 := iC3.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-              have k7 := iC3.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-              have k8 := iC3.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-              have k9 := iC3.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-              have k10 := iC3.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-              have k11 := iC3.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
+              rw [exits2_one, entry_of_pos seq_across1_pos] at e8; have k1 := iC3.seq_left (Or.inl (Nat.succ_pos _))
+              have k2 := iC3.seq_right.seq_left (Or.inl (Nat.succ_pos _)); have k3 := iC3.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+              have k4 := iC3.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+              have k5 := iC3.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+              have k6 := iC3.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+              have k7 := iC3.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+              have k8 := iC3.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+              have k9 := iC3.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+              have k10 := iC3.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+              have k11 := iC3.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
               obtain ⟨iRd, iW0, iW1, iW2⟩ := SATUniversalSearch.seq3_parts
                 iC3.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right
-                (Or.inl (by decide)) (Or.inl (by decide)) (Or.inl (by decide))
+                (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
               -- Shuffle `[r2, ung, r3, uout]` into `[uout, ung, [], r3]`
-              obtain ⟨ta1, R1, hta1, ⟨Ma1, rfl⟩, ea1⟩ := acrossFields1_irred_exec pz (hpz_len.symm ▸ k1)
-                (L := []) (R := encodeFields [r2, ung, r3, uout] ++ blanks M8)
-                (P := fun R => ∃ Ma1, R = encodeFields [ung, r3, uout] ++ blanks Ma1)
-                (Bnd := 25 * (r2.length + fieldsCost [ung, r3, uout] + 3 + 10) ^ 2)
-                (fun hi => by obtain ⟨td, Md, htd, exd⟩ := dropFirstAt_exec 3 hi r2 [ung, r3, uout] rfl _ M8; exact ⟨td, _, htd, ⟨Md, rfl⟩, by rwa [entry_of_pos (dropFirstAt_len_pos 3)]⟩)
-              rw [hpz_len] at ea1; obtain ⟨ta2, Ma2, hta2, ea2⟩ := pushFieldIrred_exec (pz ++ [ung, r3, uout]) (by simp [hpz_len]) k2 [] Ma1
+              obtain ⟨ta1, Ma1, hta1, ea1⟩ := dropFirstHead_exec pz hpz_len rfl k1 r2 [ung, r3, uout] rfl [] M8
+              obtain ⟨ta2, Ma2, hta2, ea2⟩ := pushFieldIrred_exec (pz ++ [ung, r3, uout]) (by simp [hpz_len]) k2 [] Ma1
               obtain ⟨ta3, Ma3, hta3, ea3⟩ := mapScanIrred_exec pz [r3, uout] (fun _ => [true]) ung [] hpz_len rfl k3 [] Ma2
               rw [List.nil_append, flatMap_const_true_word, hung] at ea3
               obtain ⟨ta4, Ma4, hta4, ea4⟩ := pushFieldIrred_exec (pz ++ [ung, r3, uout, ung]) (by simp [hpz_len]) k4 [] Ma3
               obtain ⟨ta5, Ma5, hta5, ea5⟩ := pushFieldIrred_exec (pz ++ [ung, r3, uout, ung, []]) (by simp [hpz_len]) k5 [] Ma4
               obtain ⟨ta6, Ma6, hta6, ea6⟩ := mapScanIrred_exec (pz ++ [ung]) [uout, ung, []] (fun b => [b]) r3 [] (by simp [hpz_len]) rfl k6 [] Ma5
               rw [List.nil_append, flatMap_id_word] at ea6
-              obtain ⟨ta7, R7, hta7, ⟨Ma7, rfl⟩, ea7⟩ := acrossFields1_irred_exec pz (hpz_len.symm ▸ k7)
-                (L := []) (R := encodeFields [ung, r3, uout, ung, [], r3] ++ blanks Ma6)
-                (P := fun R => ∃ Ma7, R = encodeFields [r3, uout, ung, [], r3] ++ blanks Ma7)
-                (Bnd := 25 * (ung.length + fieldsCost [r3, uout, ung, [], r3] + 5 + 10) ^ 2)
-                (fun hi => by obtain ⟨td, Md, htd, exd⟩ := dropFirstAt_exec 5 hi ung [r3, uout, ung, [], r3] rfl _ Ma6; exact ⟨td, _, htd, ⟨Md, rfl⟩, by rwa [entry_of_pos (dropFirstAt_len_pos 5)]⟩)
-              rw [hpz_len] at ea7
-              obtain ⟨ta8, R8, hta8, ⟨Ma8, rfl⟩, ea8⟩ := acrossFields1_irred_exec pz (hpz_len.symm ▸ k8)
-                (L := []) (R := encodeFields [r3, uout, ung, [], r3] ++ blanks Ma7)
-                (P := fun R => ∃ Ma8, R = encodeFields [uout, ung, [], r3] ++ blanks Ma8)
-                (Bnd := 25 * (r3.length + fieldsCost [uout, ung, [], r3] + 4 + 10) ^ 2)
-                (fun hi => by obtain ⟨td, Md, htd, exd⟩ := dropFirstAt_exec 4 hi r3 [uout, ung, [], r3] rfl _ Ma7; exact ⟨td, _, htd, ⟨Md, rfl⟩, by rwa [entry_of_pos (dropFirstAt_len_pos 4)]⟩)
-              rw [hpz_len] at ea8
+              obtain ⟨ta7, Ma7, hta7, ea7⟩ := dropFirstHead_exec pz hpz_len rfl k7 ung [r3, uout, ung, [], r3] rfl [] Ma6
+              obtain ⟨ta8, Ma8, hta8, ea8⟩ := dropFirstHead_exec pz hpz_len rfl k8 r3 [uout, ung, [], r3] rfl [] Ma7
               -- Run `ng` gate evaluation steps
               let stepFn := fun p : Word × Word => evalGateStepFn z p.1 p.2
               have hiter_b : ∀ j, (stepFn^[j] ([], r3)).1.length ≤ j ∧ (stepFn^[j] ([], r3)).2.length ≤ r3.length := fun j => by
@@ -2822,7 +2823,7 @@ private theorem evalPureCircuitAtBlock_exec {p : Program} (pre : List Word) {k0 
               rw [exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos _)] at ea9
               rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at ea10
               rw [exits1_app, entry_of_pos (by simp [seq3_len, indexedReadAtBlock_len_pos])] at ea11
-              have hBnd : Bnd = 180000 * S ^ 2 := by dsimp only [Bnd]; rw [Nat.mul_pow]; ring
+              have hBnd : Bnd = 180000 * S ^ 2 := by dsimp only [Bnd]; rw [Nat.mul_pow, ← Nat.mul_assoc]
               have hta9_b : ta9 ≤ 200000 * S ^ 3 := by
                 have hstep : 2 * fieldsCost (pz ++ [uout]) + (3 * ng + 4) + 1 + Bnd ≤ 200000 * S ^ 2 := by
                   simp only [fieldsCost_append, fieldsCost, huout, Nat.add_zero]; omega
@@ -2848,7 +2849,7 @@ private theorem evalPureCircuitAtBlock_exec {p : Program} (pre : List Word) {k0 
                     Nat.pow_le_pow_left (by simp only [fieldsCost_append, fieldsCost, hung, huout, Nat.add_zero]; omega) 2
                   rw [Nat.mul_pow] at h2; omega
                 have hb3 : ta3 ≤ 40 * S ^ 2 := by
-                  simp only [fieldsCost_append, fieldsCost, hung, huout, List.length_nil, List.length_singleton, max_self, Nat.add_zero] at hta3
+                  simp only [fieldsCost, hung, huout, List.length_nil, List.length_singleton, max_self, Nat.add_zero] at hta3
                   have hmul : (ng + 1) * (2 * ng + 2 * (r3.length + 2 + (out + 2)) + 2 * (0 + ng * (1 + 1)) + 3 * (1 + 1) + 16) ≤ 25 * S ^ 2 :=
                     mul_le_mul_sq (by omega) (by omega)
                   omega
@@ -2858,66 +2859,42 @@ private theorem evalPureCircuitAtBlock_exec {p : Program} (pre : List Word) {k0 
                     mul_le_mul_sq (by omega) (by omega)
                   omega
                 have hb11 : ta11 ≤ 40 * S ^ 2 := by
-                  simp only [fieldsCost_append, fieldsCost, hung, huout, List.length_nil, List.length_singleton, max_self, Nat.add_zero] at hta11
+                  simp only [fieldsCost, hung, huout, List.length_nil, List.length_singleton, max_self, Nat.add_zero] at hta11
                   have hmul : (out + 1) * (2 * out + 2 * (ng + 2 + (vals.length + 2 + (rfin.length + 2))) + 2 * (0 + out * (1 + 1)) + 3 * (1 + 1) + 16) ≤ 30 * S ^ 2 :=
                     mul_le_mul_sq (by omega) (by omega)
                   omega
                 have hb24510 : ta2 + ta4 + ta5 + ta10 ≤ 50 * S := by
                   simp only [fieldsCost_append, fieldsCost, hung, huout, List.length_nil, Nat.add_zero] at hta2 hta4 hta5 hta10; omega
                 omega
-              have h89 : encodeFields pz ++ (encodeFields [uout, ung, [], r3] ++ blanks Ma8) =
-                  encodeFields (pz ++ [uout]) ++ (encodeFields [ung] ++ (encodeFields [[], r3] ++ blanks Ma8)) := by
-                rw [ef_app, ef_app, ef_app]; simp [List.append_assoc]
-              have h910 : encodeFields (pz ++ [uout]) ++ (encodeFields [ung] ++ (encodeFields [vals, rfin] ++ blanks Ma9)) =
-                  encodeFields (pz ++ [uout, ung, vals, rfin]) ++ blanks Ma9 := by
-                rw [ef_app, ef_app]; simp [List.append_assoc]
-              have h1112 : encodeFields (pz ++ uout :: ([ung, vals, rfin] ++ [uout])) ++ blanks Ma11 =
-                  encodeFields ((pz ++ [uout, ung]) ++ [vals] ++ [rfin] ++ [uout]) ++ blanks Ma11 := by
-                simp [List.append_assoc]
-              have h8_a1 : encodeFields ((pz ++ [r2, ung]) ++ [r3, uout]) ++ blanks M8 =
-                  encodeFields pz ++ (encodeFields [r2, ung, r3, uout] ++ blanks M8) := by rw [ef_app]; simp [List.append_assoc]
-              have ha1_a2 : encodeFields pz ++ (encodeFields [ung, r3, uout] ++ blanks Ma1) =
-                  encodeFields (pz ++ [ung, r3, uout]) ++ blanks Ma1 := by rw [ef_app]
-              have ha2_a3 : encodeFields ((pz ++ [ung, r3, uout]) ++ [[]]) ++ blanks Ma2 =
-                  encodeFields (pz ++ ung :: ([r3, uout] ++ [[]])) ++ blanks Ma2 := by simp [List.append_assoc]
-              have ha3_a4 : encodeFields (pz ++ ung :: ([r3, uout] ++ [ung])) ++ blanks Ma3 =
-                  encodeFields (pz ++ [ung, r3, uout, ung]) ++ blanks Ma3 := by simp [List.append_assoc]
-              have ha4_a5 : encodeFields ((pz ++ [ung, r3, uout, ung]) ++ [[]]) ++ blanks Ma4 =
-                  encodeFields (pz ++ [ung, r3, uout, ung, []]) ++ blanks Ma4 := by simp [List.append_assoc]
-              have ha5_a6 : encodeFields ((pz ++ [ung, r3, uout, ung, []]) ++ [[]]) ++ blanks Ma5 =
-                  encodeFields ((pz ++ [ung]) ++ r3 :: ([uout, ung, []] ++ [[]])) ++ blanks Ma5 := by simp [List.append_assoc]
-              have ha6_a7 : encodeFields ((pz ++ [ung]) ++ r3 :: ([uout, ung, []] ++ [r3])) ++ blanks Ma6 =
-                  encodeFields pz ++ (encodeFields [ung, r3, uout, ung, [], r3] ++ blanks Ma6) := by rw [ef_app]; simp [List.append_assoc]
-              have ha10_a11 : encodeFields ((pz ++ [uout, ung, vals, rfin]) ++ [[]]) ++ blanks Ma10 =
-                  encodeFields (pz ++ uout :: ([ung, vals, rfin] ++ [[]])) ++ blanks Ma10 := by simp [List.append_assoc]
-              rw [h8_a1] at e8; rw [ha1_a2] at ea1; rw [ha2_a3] at ea2; rw [ha3_a4] at ea3; rw [ha4_a5] at ea4; rw [ha5_a6] at ea5; rw [ha6_a7] at ea6; rw [h89] at ea8
-              rw [h910] at ea9; rw [ha10_a11] at ea10; rw [h1112] at ea11
+              simp only [ef_app, List.append_assoc, List.cons_append, List.nil_append] at e_mid e8 ea1 ea2 ea3 ea4 ea5 ea6 ea7 ea8 ea9 ea10 ea11 ea12
               have eA := execComp e_mid (execComp e8 (execComp ea1 (execComp ea2 (execComp ea3 ea4))))
               have eB := execComp ea5 (execComp ea6 (execComp ea7 (execComp ea8 ea9))); have eC := execComp ea10 (execComp ea11 ea12)
               have e_main := execComp eA (execComp eB eC)
+              have ht_all : ((t1 + t2 + (t3 + t4)) + (t5 + (t6 + t7))) + (t8 + (((ta1 + ta2 + ta3 + ta4 + ta5 + ta6 + ta7 + ta8 + ta9) + (ta10 + ta11 + ta12)))) ≤ 299900 * S ^ 3 := by
+                clear * - ht12 ht3 ht4_b ht5 ht67 ht8 hta9_b hta_small hS10 hS_sq hS2_cu hS_sp1 hS_sp2 hS_sp3; omega
               have hfin : ∀ {dst : Fin 2} {bW : Nat} {eW : Fin 2 → Nat},
                   Installed ((wipeFieldsIrred (pre.length + 2) 5).retarget (fun _ => dst)) p bW eW →
                   ∃ tw Mw, tw ≤ 40 * S ∧
-                    Executes (step p) (bW, [], none, encodeFields ((pz ++ [uout, ung]) ++ [vals] ++ [rfin] ++ [uout]) ++ blanks Ma12)
+                    Executes (step p) (bW, [], none, encodeFields (pz ++ [uout, ung, vals, rfin, uout]) ++ blanks Ma12)
                       tw (eW dst, [], none, encodeFields pz ++ blanks Mw) := by
                 intro dst bW eW hiW; obtain ⟨tw, Mw, htw, ew⟩ := wipeFieldsIrred_exec pz [uout, ung, vals, rfin, uout] hpz_len rfl hiW.retarget [] Ma12
                 have htw_b : tw ≤ 40 * S := by simp only [fieldsCost, hung, huout, Nat.add_zero] at htw; omega
-                exact ⟨tw, Mw, htw_b, by simpa only [List.append_assoc, List.cons_append, List.nil_append] using ew⟩
+                exact ⟨tw, Mw, htw_b, ew⟩
               cases hv : vals[out]? with
               | none =>
                   have hv' : ((fun p => evalGateStepFn z p.1 p.2)^[ng] ([], r3)).1[out]? = none := hv
-                  simp only [hp1, hp2, hp3, hv', hv, optBoolExit, exits3_zero, OracleCircuit.lookup, Option.getD_none, Bool.false_eq_true, ↓reduceIte] at e_main ⊢
-                  rw [entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e_main; obtain ⟨tw, Mw, htw, ew⟩ := hfin iW0
-                  refine ⟨_, Mw, ?_, execComp e_main ew⟩; omega
+                  simp only [hp2, hp3, hv', hv, optBoolExit, exits3_zero, OracleCircuit.lookup, Option.getD_none, Bool.false_eq_true, ↓reduceIte] at e_main ⊢
+                  rw [entry_of_pos retarget_wipe_pos] at e_main; obtain ⟨tw, Mw, htw, ew⟩ := hfin iW0
+                  exact ⟨_, Mw, by clear * - ht_all htw hS10 hS_sq hS2_cu; omega, execComp e_main ew⟩
               | some bv =>
                   have hv' : ((fun p => evalGateStepFn z p.1 p.2)^[ng] ([], r3)).1[out]? = some bv := hv
                   cases bv
-                  · simp only [hp1, hp2, hp3, hv', hv, optBoolExit, exits3_one, OracleCircuit.lookup, Option.getD_some, Bool.false_eq_true, ↓reduceIte] at e_main ⊢
-                    rw [entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e_main; obtain ⟨tw, Mw, htw, ew⟩ := hfin iW1
-                    refine ⟨_, Mw, ?_, execComp e_main ew⟩; omega
-                  · simp only [hp1, hp2, hp3, hv', hv, optBoolExit, exits3_two, OracleCircuit.lookup, Option.getD_some, ↓reduceIte] at e_main ⊢
-                    rw [entry_of_pos (by simp [Block.retarget_len, wipeFieldsIrred_len_pos])] at e_main; obtain ⟨tw, Mw, htw, ew⟩ := hfin iW2
-                    refine ⟨_, Mw, ?_, execComp e_main ew⟩; omega
+                  · simp only [hp2, hp3, hv', hv, optBoolExit, exits3_one, OracleCircuit.lookup, Option.getD_some, Bool.false_eq_true, ↓reduceIte] at e_main ⊢
+                    rw [entry_of_pos retarget_wipe_pos] at e_main; obtain ⟨tw, Mw, htw, ew⟩ := hfin iW1
+                    exact ⟨_, Mw, by clear * - ht_all htw hS10 hS_sq hS2_cu; omega, execComp e_main ew⟩
+                  · simp only [hp2, hp3, hv', hv, optBoolExit, exits3_two, OracleCircuit.lookup, Option.getD_some, ↓reduceIte] at e_main ⊢
+                    rw [entry_of_pos retarget_wipe_pos] at e_main; obtain ⟨tw, Mw, htw, ew⟩ := hfin iW2
+                    exact ⟨_, Mw, by clear * - ht_all htw hS10 hS_sq hS2_cu; omega, execComp e_main ew⟩
 
 attribute [irreducible] evalPureCircuitAtBlock
 
@@ -2942,9 +2919,9 @@ theorem evalCircuitProg_spec (C : OracleCircuit.Circuit) (hPure : IsPureCircuit 
   have hf_pkt : f pkt = evalPure C z := by
     simp only [f, pkt, pairPacket, unpackPairProof_pairProof, evalCircuitFn_encode hPure]
   rw [← hf_pkt]
-  refine blockToProg_bmClock _ (by simp [Block.seq2_len, unpackPairRelocBlock_len_pos]) f 9000000 3 ?_ pkt
-  intro p base exits hInst xs _; obtain ⟨iU, iN, iE⟩ := hInst.seq2_parts (Or.inl (by decide)) (Or.inl (by decide)); have hu := unpackPairRelocBlock_exec [] rfl iU xs 0
-  set S := xs.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
+  refine blockToProg_bmClock _ (seq2_pos_l (unpackPairRelocBlock_len_pos _)) f 9000000 3 ?_ pkt
+  intro p base exits hInst xs _; obtain ⟨iU, iN, iE⟩ := hInst.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)); have hu := unpackPairRelocBlock_exec [] rfl iU xs 0
+  set S := xs.length + 10; have hS10 : 10 ≤ S := Nat.le_add_left 10 _
   have hS3 : 1 ≤ S ^ 3 := Nat.one_le_pow 3 _ (by omega)
   cases hup : unpackPairProof xs with
   | none =>
@@ -3053,7 +3030,6 @@ private def satSelfReduceStepBlock (k0 : Nat) : Block 1 :=
 private theorem satSelfReduceStepBlock_len_pos (k0 : Nat) : 0 < (satSelfReduceStepBlock k0).len := by
   simp [satSelfReduceStepBlock, pushFieldIrred_len_pos]
 
-set_option maxHeartbeats 1200000 in
 private theorem satSelfReduceStepBlock_exec {p : Program} (pre : List Word) {k0 : Nat}
     (hk0 : pre.length = k0) {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (satSelfReduceStepBlock k0) p base exits)
@@ -3066,49 +3042,42 @@ private theorem satSelfReduceStepBlock_exec {p : Program} (pre : List Word) {k0 
           encodeFields (preF ++ [(selfReduceStepFn clist acc phi).1, (selfReduceStepFn clist acc phi).2]) ++ blanks M') := by
   subst hk0; dsimp only; set preF := pre ++ [clist, w_st]; set k_acc := pre.length + 2; set k_phi := pre.length + 3
   set S := fieldsCost preF + acc.length + phi.length + 10; set phi0 := restrictWord false phi; set u0 := List.replicate phi0.length true
-  have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide); have hS2_cu : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (by omega) (by decide)
-  have hS3_4 : S ^ 3 ≤ S ^ 4 := pow_le_pow_mono (by omega) (by decide)
+  have hS10 : 10 ≤ S := Nat.le_add_left 10 _
+  have hS_sq : S ≤ S ^ 2 := self_le_pow (s10_1 hS10) (Nat.le_succ 1); have hS2_cu : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (s10_1 hS10) (Nat.le_add_left 2 1)
+  have hS3_4 : S ^ 3 ≤ S ^ 4 := pow_le_pow_mono (s10_1 hS10) (Nat.le_add_left 3 1)
   have hphi0_le : phi0.length ≤ phi.length + 2 := SATUniversalSearch.restrictWord_length_le false phi; have hu0_len : u0.length = phi0.length := List.length_replicate
   have hcl_le : clist.length ≤ fieldsCost preF := by simp only [preF, fieldsCost_append, fieldsCost, Nat.add_zero]; omega
   have hpreP_len : (preF ++ [acc, phi]).length = k_phi + 1 := by simp [preF, k_phi]
-  unfold satSelfReduceStepBlock at h; have i1 := h.seq_left (Or.inl Nat.zero_lt_one); have i2 := h.seq_right.seq_left (Or.inl Nat.zero_lt_one)
-  have i3 := h.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
-  have i4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one); have i5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
-  have i6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
-  have i7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl Nat.zero_lt_one)
-  obtain ⟨iNth, iN0, iN1⟩ := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq2_parts (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
+  unfold satSelfReduceStepBlock at h; have i1 := h.seq_left (Or.inl (Nat.succ_pos _)); have i2 := h.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i3 := h.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i4 := h.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _)); have i5 := h.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i6 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  have i7 := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+  obtain ⟨iNth, iN0, iN1⟩ := h.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
   obtain ⟨t1, M1, ht1, e1⟩ := pushFieldIrred_exec (preF ++ [acc, phi]) hpreP_len i1 [] M
-  obtain ⟨t2, M2, ht2, e2⟩ := mapScanIrred_exec (preF ++ [acc]) [] (fun b => [b]) phi [] (by simp [preF, k_phi]) rfl i2 [] M1
+  obtain ⟨t2, M2, ht2, e2⟩ := mapScanIrred_exec (preF ++ [acc]) [] (fun b => [b]) phi [] (by simp [preF]) rfl i2 [] M1
   simp only [List.nil_append, flatMap_id_word] at e2
   obtain ⟨t3, R3, ht3, ⟨M3, rfl⟩, e3⟩ := acrossFields1_irred_exec (preF ++ [acc, phi]) (hpreP_len.symm ▸ i3)
     (L := []) (R := encodeFields [phi] ++ blanks M2) (P := fun R => ∃ M3, R = encodeFields [phi0] ++ blanks M3)
     (Bnd := 80 * (phi.length + 5) ^ 2)
     (fun hi => by obtain ⟨tr, Mr, htr, exr⟩ := restrictQueryBlock_exec false hi phi _ M2; exact ⟨tr, _, htr, ⟨Mr, rfl⟩, by rwa [entry_of_pos (restrictQueryBlock_len_pos false)]⟩)
-  rw [hpreP_len] at e3; obtain ⟨t4, M4, ht4, e4⟩ := pushFieldIrred_exec (preF ++ [acc, phi, phi0]) (by simp [preF, k_phi]) i4 [] M3
+  rw [hpreP_len] at e3; obtain ⟨t4, M4, ht4, e4⟩ := pushFieldIrred_exec (preF ++ [acc, phi, phi0]) (by simp [preF]) i4 [] M3
   obtain ⟨t5, M5, ht5, e5⟩ := mapScanIrred_exec pre [w_st, acc, phi, phi0] (fun b => [b]) clist [] rfl rfl i5 [] M4
-  rw [List.nil_append, flatMap_id_word] at e5; obtain ⟨t6, M6, ht6, e6⟩ := pushFieldIrred_exec (preF ++ [acc, phi, phi0, clist]) (by simp [preF, k_phi]) i6 [] M5
-  obtain ⟨t7, M7, ht7, e7⟩ := mapScanIrred_exec (preF ++ [acc, phi]) [clist] (fun _ => [true]) phi0 [] (by simp [preF, k_phi]) rfl i7 [] M6
+  rw [List.nil_append, flatMap_id_word] at e5; obtain ⟨t6, M6, ht6, e6⟩ := pushFieldIrred_exec (preF ++ [acc, phi, phi0, clist]) (by simp [preF]) i6 [] M5
+  obtain ⟨t7, M7, ht7, e7⟩ := mapScanIrred_exec (preF ++ [acc, phi]) [clist] (fun _ => [true]) phi0 [] (by simp [preF]) rfl i7 [] M6
   rw [List.nil_append, flatMap_const_true_word] at e7
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e1; rw [exits1_app, entry_seq, entry_of_pos (acrossFields1_irred_len_pos _ _)] at e2
   rw [exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos _)] at e3
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e4; rw [exits1_app, entry_seq, entry_of_pos (pushFieldIrred_len_pos _)] at e5
   rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e6
-  rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, nthWordListAtBlock_len_pos])] at e7
-  have h23 : encodeFields ((preF ++ [acc]) ++ phi :: [phi]) ++ blanks M2 =
-      encodeFields (preF ++ [acc, phi]) ++ (encodeFields [phi] ++ blanks M2) := by
-    rw [ef_app]; simp [List.append_assoc]
-  rw [h23] at e2
-  have e17 := execComp (by simpa only [List.append_assoc, List.cons_append, List.nil_append] using e1)
-    (execComp e2
-      (execComp (by simpa only [ef_app, List.append_assoc, List.cons_append, List.nil_append] using e3)
-        (execComp (by simpa only [preF, List.append_assoc, List.cons_append, List.nil_append] using e4)
-          (execComp (by simpa only [preF, List.append_assoc, List.cons_append, List.nil_append] using e5)
-            (execComp (by simpa only [preF, List.append_assoc, List.cons_append, List.nil_append] using e6)
-              (by simpa only [preF, List.append_assoc, List.cons_append, List.nil_append] using e7))))))
+  rw [exits1_app, entry_of_pos (seq2_pos_l (nthWordListAtBlock_len_pos _))] at e7
+  simp only [ef_app, List.append_assoc, List.cons_append, List.nil_append] at e1 e2 e3 e4 e5 e6 e7
+  rw [show (pre ++ [clist, w_st, acc, phi, phi0, []] : List Word) = preF ++ [acc, phi, phi0, []] from by simp [preF, List.append_assoc],
+    show (pre ++ [clist, w_st, acc, phi, phi0, clist] : List Word) = preF ++ [acc, phi, phi0, clist] from by simp [preF, List.append_assoc]] at e5
+  have e17 := execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 (execComp e6 e7)))))
   have ht17 : t1 + (t2 + (t3 + (t4 + (t5 + (t6 + t7))))) ≤ 1000 * S ^ 2 := by
     have h2 : t2 ≤ 40 * S ^ 2 := by
-      simp only [fieldsCost_append, fieldsCost, List.length_nil, List.length_singleton, max_self, Nat.add_zero] at ht2
+      simp only [fieldsCost_append, fieldsCost, List.length_nil, List.length_singleton, max_self] at ht2
       have hmul : (phi.length + 1) * (2 * phi.length + 2 * 0 + 2 * (0 + phi.length * (1 + 1)) + 3 * (1 + 1) + 16) ≤ 20 * S ^ 2 :=
         mul_le_mul_sq (by dsimp only [S]; omega) (by dsimp only [S]; omega)
       dsimp only [S] at *; omega
@@ -3120,9 +3089,7 @@ private theorem satSelfReduceStepBlock_exec {p : Program} (pre : List Word) {k0 
       simp only [S, preF, fieldsCost_append, fieldsCost, Nat.add_zero] at *; omega
     have h7 : t7 ≤ 60 * S ^ 2 := by
       simp only [fieldsCost_append, fieldsCost, List.length_nil, List.length_singleton, max_self, Nat.add_zero] at ht7
-      have hmul : (phi0.length + 1) * (2 * phi0.length + 2 * (clist.length + 2) + 2 * (0 + phi0.length * (1 + 1)) + 3 * (1 + 1) + 16) ≤ 40 * S ^ 2 := by
-        calc _ ≤ (2 * S) * (20 * S) := Nat.mul_le_mul (by dsimp only [S]; omega) (by dsimp only [S]; omega)
-          _ = 40 * S ^ 2 := by ring
+      have hmul : (phi0.length + 1) * (2 * phi0.length + 2 * (clist.length + 2) + 2 * (0 + phi0.length * (1 + 1)) + 3 * (1 + 1) + 16) ≤ 40 * S ^ 2 := mul2_sq_le (c := 20) (S := S) (by omega) (by omega)
       dsimp only [S] at *; omega
     have h3 : t3 ≤ 100 * S ^ 2 := by
       have := Nat.pow_le_pow_left (by dsimp only [S]; omega : phi.length + 5 ≤ S) 2; simp only [fieldsCost_append, fieldsCost, Nat.add_zero] at ht3; dsimp only [S] at *
@@ -3138,8 +3105,8 @@ private theorem satSelfReduceStepBlock_exec {p : Program} (pre : List Word) {k0 
         Executes (step p) (bF, [], none, encodeFields ((preF ++ [acc, phi]) ++ ws_tail) ++ blanks Mf)
           tf (eF 0, [], none, encodeFields (preF ++ [acc ++ [bit], restrictWord bit phi]) ++ blanks M_out) := by
     intro ws_tail bit bF eF Mf hws hiF
-    obtain ⟨tw, Mw, htw, ew⟩ := wipeFieldsIrred_exec (preF ++ [acc, phi]) ws_tail hpreP_len rfl (hiF.seq_left (Or.inl Nat.zero_lt_one)) [] Mf
-    obtain ⟨ta, Ma, hta, ea⟩ := appendBitToPrevBlock_exec preF (by simp [preF, k_acc]) bit (hiF.seq_right.seq_left (Or.inl Nat.zero_lt_one)) acc phi Mw
+    obtain ⟨tw, Mw, htw, ew⟩ := wipeFieldsIrred_exec (preF ++ [acc, phi]) ws_tail hpreP_len rfl (hiF.seq_left (Or.inl (Nat.succ_pos _))) [] Mf
+    obtain ⟨ta, Ma, hta, ea⟩ := appendBitToPrevBlock_exec preF (by simp [preF, k_acc]) bit (hiF.seq_right.seq_left (Or.inl (Nat.succ_pos _))) acc phi Mw
     have hpa_len : (preF ++ [acc ++ [bit]]).length = k_phi := by simp [preF, k_phi]
     obtain ⟨tr, Rr, htr, ⟨Mr, rfl⟩, er⟩ := acrossFields1_irred_exec (preF ++ [acc ++ [bit]]) (hpa_len.symm ▸ hiF.seq_right.seq_right)
       (L := []) (R := encodeFields [phi] ++ blanks Ma) (P := fun R => ∃ Mr, R = encodeFields [restrictWord bit phi] ++ blanks Mr)
@@ -3151,51 +3118,49 @@ private theorem satSelfReduceStepBlock_exec {p : Program} (pre : List Word) {k0 
     have htr_b : tr ≤ 100 * S ^ 2 := by
       have := Nat.pow_le_pow_left (by dsimp only [S]; omega : phi.length + 5 ≤ S) 2
       simp only [fieldsCost_append, fieldsCost, List.length_append, List.length_singleton, Nat.add_zero] at htr; dsimp only [S] at *; omega
-    exact ⟨tw + (ta + tr), Mr, by dsimp only [S] at *; omega,
-      execComp ew (execComp (by simpa only [ef_app, List.append_assoc, List.cons_append, List.nil_append] using ea) (by simpa only [ef_app, List.append_assoc, List.cons_append, List.nil_append] using er))⟩
-  have hnth := nthWordListAtBlock_exec (preF ++ [acc, phi, phi0]) (by simp [preF, k_phi]) iNth clist phi0.length M7
+    simp only [ef_app, List.append_assoc, List.cons_append, List.nil_append] at ea er
+    exact ⟨tw + (ta + tr), Mr, by dsimp only [S] at *; omega, execComp ew (execComp ea er)⟩
+  have hnth := nthWordListAtBlock_exec (preF ++ [acc, phi, phi0]) (by simp [preF]) iNth clist phi0.length M7
   have hS_nth : (fieldsCost (preF ++ [acc, phi, phi0]) + clist.length + phi0.length + 10) ^ 4 ≤ (3 * S) ^ 4 :=
-    Nat.pow_le_pow_left (by simp only [fieldsCost_append, fieldsCost, Nat.add_zero]; dsimp only [S] at hcl_le ⊢; omega) 4
+    Nat.pow_le_pow_left (by simp only [fieldsCost_append, fieldsCost, Nat.add_zero]; dsimp only [S]; omega) 4
   rw [Nat.mul_pow] at hS_nth; dsimp only [selfReduceStepFn]
   cases hn : nthWordList phi0.length clist with
   | none =>
-      rw [hn] at hnth; obtain ⟨t8, M8, ht8, e8⟩ := hnth; rw [exits2_zero, entry_of_pos (by simp [Block.seq_len, wipeFieldsIrred_len_pos])] at e8
-      obtain ⟨tf, Mf, htf, ef⟩ := hfin [phi0, clist, u0] true M8 (by simp only [fieldsCost, hu0_len, Nat.add_zero]; dsimp only [S] at hcl_le ⊢; omega) iN0
-      refine ⟨_, Mf, ?_, execComp e17 (execComp (by simpa only [preF, u0, List.append_assoc, List.cons_append, List.nil_append] using e8) (by simpa only [preF, u0, List.append_assoc, List.cons_append, List.nil_append] using ef))⟩
-      omega
+      rw [hn] at hnth; obtain ⟨t8, M8, ht8, e8⟩ := hnth; rw [exits2_zero, entry_of_pos seq_wipe_pos] at e8
+      obtain ⟨tf, Mf, htf, ef⟩ := hfin [phi0, clist, u0] true M8 (by simp only [fieldsCost, hu0_len, Nat.add_zero]; dsimp only [S]; omega) iN0
+      simp only [u0, List.append_assoc, List.cons_append, List.nil_append] at e8 ef
+      exact ⟨_, Mf, by clear * - ht17 ht8 htf hS_nth hS_sq hS2_cu hS3_4 hS10; omega, execComp e17 (execComp e8 ef)⟩
   | some c_enc =>
-      rw [hn] at hnth; obtain ⟨hc_le, t8, M8, ht8, e8⟩ := hnth; rw [exits2_one, entry_of_pos (by simp [Block.seq_len, pushFieldIrred_len_pos])] at e8
-      have j1 := iN1.seq_left (Or.inl Nat.zero_lt_one); have j2 := iN1.seq_right.seq_left (Or.inl Nat.zero_lt_one)
-      obtain ⟨iEv, iE0, iE1⟩ := iN1.seq_right.seq_right.seq2_parts (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
-      obtain ⟨t9, M9, ht9, e9⟩ := pushFieldIrred_exec (preF ++ [acc, phi, phi0, clist, u0, c_enc]) (by simp [preF, k_phi]) j1 [] M8
-      obtain ⟨t10, M10, ht10, e10⟩ := mapScanIrred_exec (preF ++ [acc, phi]) [clist, u0, c_enc] (fun b => [b]) phi0 [] (by simp [preF, k_phi]) rfl j2 [] M9
+      rw [hn] at hnth; obtain ⟨hc_le, t8, M8, ht8, e8⟩ := hnth; rw [exits2_one, entry_of_pos seq_push_pos] at e8
+      have j1 := iN1.seq_left (Or.inl (Nat.succ_pos _)); have j2 := iN1.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+      obtain ⟨iEv, iE0, iE1⟩ := iN1.seq_right.seq_right.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
+      obtain ⟨t9, M9, ht9, e9⟩ := pushFieldIrred_exec (preF ++ [acc, phi, phi0, clist, u0, c_enc]) (by simp [preF]) j1 [] M8
+      obtain ⟨t10, M10, ht10, e10⟩ := mapScanIrred_exec (preF ++ [acc, phi]) [clist, u0, c_enc] (fun b => [b]) phi0 [] (by simp [preF]) rfl j2 [] M9
       rw [List.nil_append, flatMap_id_word] at e10
-      obtain ⟨t11, M11, ht11, e11⟩ := evalPureCircuitAtBlock_exec (preF ++ [acc, phi, phi0, clist, u0]) (by simp [preF, k_phi]) iEv c_enc phi0 M10
+      obtain ⟨t11, M11, ht11, e11⟩ := evalPureCircuitAtBlock_exec (preF ++ [acc, phi, phi0, clist, u0]) (by simp [preF]) iEv c_enc phi0 M10
       rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e9
-      rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, evalPureCircuitAtBlock_len_pos])] at e10
+      rw [exits1_app, entry_of_pos (seq2_pos_l (evalPureCircuitAtBlock_len_pos _))] at e10
       have ht910 : t9 + t10 ≤ 100 * S ^ 2 := by
         simp only [fieldsCost_append, fieldsCost, hu0_len, List.length_nil, List.length_singleton, max_self, Nat.add_zero] at ht9 ht10
-        have hmul : (phi0.length + 1) * (2 * phi0.length + 2 * (clist.length + 2 + (phi0.length + 2 + (c_enc.length + 2))) + 2 * (0 + phi0.length * (1 + 1)) + 3 * (1 + 1) + 16) ≤ 60 * S ^ 2 := by
-          calc _ ≤ (2 * S) * (30 * S) := Nat.mul_le_mul (by dsimp only [S] at hcl_le ⊢; omega) (by dsimp only [S] at hcl_le ⊢; omega)
-            _ = 60 * S ^ 2 := by ring
+        have hmul : (phi0.length + 1) * (2 * phi0.length + 2 * (clist.length + 2 + (phi0.length + 2 + (c_enc.length + 2))) + 2 * (0 + phi0.length * (1 + 1)) + 3 * (1 + 1) + 16) ≤ 60 * S ^ 2 := mul2_sq_le (c := 30) (S := S) (by omega) (by omega)
         dsimp only [S] at *; omega
       have ht11_b : t11 ≤ 300000 * (64 * S ^ 3) := by
         have h3 : (fieldsCost (preF ++ [acc, phi, phi0, clist, u0]) + c_enc.length + phi0.length + 10) ^ 3 ≤ (4 * S) ^ 3 :=
-          Nat.pow_le_pow_left (by simp only [fieldsCost_append, fieldsCost, hu0_len, Nat.add_zero]; dsimp only [S] at hcl_le ⊢; omega) 3
+          Nat.pow_le_pow_left (by simp only [fieldsCost_append, fieldsCost, hu0_len, Nat.add_zero]; dsimp only [S]; omega) 3
         rw [Nat.mul_pow] at h3; exact Nat.le_trans ht11 (Nat.mul_le_mul_left _ h3)
-      have e_ev := execComp e17 (execComp (by simpa only [preF, u0, List.append_assoc, List.cons_append, List.nil_append] using e8)
-        (execComp (by simpa only [preF, u0, List.append_assoc, List.cons_append, List.nil_append] using e9)
-          (execComp (by simpa only [preF, u0, List.append_assoc, List.cons_append, List.nil_append] using e10)
-            (by simpa only [preF, u0, List.append_assoc, List.cons_append, List.nil_append] using e11))))
+      simp only [u0, List.append_assoc, List.cons_append, List.nil_append] at e8 e9 e10 e11
+      have e_ev := execComp e17 (execComp e8 (execComp e9 (execComp e10 e11)))
       cases hev : evalCircuitFn c_enc phi0
       · simp only [phi0, hev, Bool.false_eq_true, ↓reduceIte, Bool.not_false, exits2_zero] at e_ev ⊢
-        rw [entry_of_pos (by simp [Block.seq_len, wipeFieldsIrred_len_pos])] at e_ev
-        obtain ⟨tf, Mf, htf, ef⟩ := hfin [phi0, clist, u0, c_enc, phi0] true M11 (by simp only [fieldsCost, hu0_len, Nat.add_zero]; dsimp only [S] at hcl_le ⊢; omega) iE0
-        refine ⟨_, Mf, ?_, execComp e_ev (by simpa only [preF, u0, List.append_assoc, List.cons_append, List.nil_append] using ef)⟩; omega
+        rw [entry_of_pos seq_wipe_pos] at e_ev
+        obtain ⟨tf, Mf, htf, ef⟩ := hfin [phi0, clist, u0, c_enc, phi0] true M11 (by simp only [fieldsCost, hu0_len, Nat.add_zero]; dsimp only [S]; omega) iE0
+        simp only [u0, List.append_assoc, List.cons_append, List.nil_append] at ef
+        exact ⟨_, Mf, by clear * - ht17 ht8 ht910 ht11_b htf hS_nth hS_sq hS2_cu hS3_4 hS10; omega, execComp e_ev ef⟩
       · simp only [phi0, hev, ↓reduceIte, Bool.not_true, exits2_one] at e_ev ⊢
-        rw [entry_of_pos (by simp [Block.seq_len, wipeFieldsIrred_len_pos])] at e_ev
-        obtain ⟨tf, Mf, htf, ef⟩ := hfin [phi0, clist, u0, c_enc, phi0] false M11 (by simp only [fieldsCost, hu0_len, Nat.add_zero]; dsimp only [S] at hcl_le ⊢; omega) iE1
-        refine ⟨_, Mf, ?_, execComp e_ev (by simpa only [preF, u0, List.append_assoc, List.cons_append, List.nil_append] using ef)⟩; omega
+        rw [entry_of_pos seq_wipe_pos] at e_ev
+        obtain ⟨tf, Mf, htf, ef⟩ := hfin [phi0, clist, u0, c_enc, phi0] false M11 (by simp only [fieldsCost, hu0_len, Nat.add_zero]; dsimp only [S]; omega) iE1
+        simp only [u0, List.append_assoc, List.cons_append, List.nil_append] at ef
+        exact ⟨_, Mf, by clear * - ht17 ht8 ht910 ht11_b htf hS_nth hS_sq hS2_cu hS3_4 hS10; omega, execComp e_ev ef⟩
 
 attribute [irreducible] satSelfReduceStepBlock
 
@@ -3240,7 +3205,7 @@ theorem satSelfReduceLoopAtBlock_exec {p : Program} (pre : List Word) {k0 : Nat}
         t (exits 0, [], none,
           encodeFields (pre ++ [clist, List.replicate m true,
             (selfReduceLoopFn clist m phi).1, (selfReduceLoopFn clist m phi).2]) ++ blanks M') := by
-  subst hk0; dsimp only; set S := fieldsCost pre + clist.length + m + phi.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
+  subst hk0; dsimp only; set S := fieldsCost pre + clist.length + m + phi.length + 10; have hS10 : 10 ≤ S := Nat.le_add_left 10 _
   let stepFn := fun p : Word × Word => selfReduceStepFn clist p.1 p.2
   let Rel (j : Nat) (R_cur : List Symbol) : Prop :=
     ∃ Mc, R_cur = encodeFields [(stepFn^[j] ([], phi)).1, (stepFn^[j] ([], phi)).2] ++ blanks Mc
@@ -3265,15 +3230,15 @@ theorem satSelfReduceLoopAtBlock_exec {p : Program} (pre : List Word) {k0 : Nat}
         rw [Function.iterate_succ_apply']; simp [stepFn, encodeFields_append, encodeFields, List.append_assoc]
       rw [h_in, h_out] at exs; exact ⟨ts, _, hts', ⟨Ms, rfl⟩, exs⟩)
     (hpc_len.symm ▸ h) (encodeFields [[], phi] ++ blanks M) ⟨M, rfl⟩
-  have hBnd : Bnd = 25600000000 * S ^ 4 := by dsimp only [Bnd]; rw [Nat.mul_pow]; ring
-  have hS_4 : S ≤ S ^ 4 := self_le_pow (by omega) (by decide)
+  have hBnd : Bnd = 25600000000 * S ^ 4 := by dsimp only [Bnd]; rw [Nat.mul_pow, ← Nat.mul_assoc]
+  have hS_4 : S ≤ S ^ 4 := self_le_pow (s10_1 hS10) (Nat.le_add_left 1 3)
   have hstep : 2 * fieldsCost (pre ++ [clist]) + (3 * m + 4) + 1 + Bnd ≤ 40000000000 * S ^ 4 := by
     simp only [fieldsCost_append, fieldsCost, Nat.add_zero]; dsimp only [S] at *; omega
   have hmul : (m + 1) * (2 * fieldsCost (pre ++ [clist]) + (3 * m + 4) + 1 + Bnd) ≤ 40000000000 * S ^ 5 := by
     calc _ ≤ S * (40000000000 * S ^ 4) := Nat.mul_le_mul (by dsimp only [S]; omega) hstep
       _ = 40000000000 * S ^ 5 := by rw [Nat.mul_left_comm, Nat.mul_comm S (S ^ 4), ← Nat.pow_succ]
   refine ⟨t, M', Nat.le_trans ht hmul, ?_⟩
-  simp only [ef_app, encodeFields_append, encodeFields, List.append_assoc, List.cons_append, List.nil_append, selfReduceLoopFn, stepFn] at e ⊢
+  simp only [encodeFields_append, encodeFields, List.append_assoc, List.cons_append, List.nil_append, selfReduceLoopFn, stepFn] at e ⊢
   exact e
 
 attribute [irreducible] satSelfReduceLoopAtBlock
@@ -3318,12 +3283,12 @@ theorem satSelfReduceProg_spec (phi clist : Word) :
     BinaryMachine.evaluate satSelfReduceProg pkt (bmClock (60000000000000 * 5 ^ 5 + 3) 5 pkt) =
       some (satSelfReduceSpecFn pkt) := by
   intro pkt
-  refine blockToProg_bmClock _ (by simp [Block.seq2_len, unpackPairRelocBlock_len_pos])
+  refine blockToProg_bmClock _ (seq2_pos_l (unpackPairRelocBlock_len_pos _))
     satSelfReduceSpecFn 60000000000000 5 ?_ pkt
-  intro p base exits hInst xs _; set S := xs.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide); have hS2_3 : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (by omega) (by decide)
-  have hS3_5 : S ^ 3 ≤ S ^ 5 := pow_le_pow_mono (by omega) (by decide)
-  obtain ⟨iU, iN0, iBody⟩ := hInst.seq2_parts (Or.inl (by decide)) (Or.inl (by decide)); have hu := unpackPairRelocBlock_exec [] rfl iU xs 0
+  intro p base exits hInst xs _; set S := xs.length + 10; have hS10 : 10 ≤ S := Nat.le_add_left 10 _
+  have hS_sq : S ≤ S ^ 2 := self_le_pow (s10_1 hS10) (Nat.le_succ 1); have hS2_3 : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (s10_1 hS10) (Nat.le_add_left 2 1)
+  have hS3_5 : S ^ 3 ≤ S ^ 5 := pow_le_pow_mono (s10_1 hS10) (Nat.le_add_left 3 2)
+  obtain ⟨iU, iN0, iBody⟩ := hInst.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)); have hu := unpackPairRelocBlock_exec [] rfl iU xs 0
   cases hup : unpackPairProof xs with
   | none =>
       rw [hup] at hu; obtain ⟨t1, M1, ht1, e1⟩ := hu; rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e1
@@ -3334,13 +3299,13 @@ theorem satSelfReduceProg_spec (phi clist : Word) :
   | some ab =>
       rcases ab with ⟨ph, cl⟩; rw [hup] at hu; obtain ⟨hxs_eq, t1, M1, ht1, e1⟩ := hu
       have hlen : ph.length + cl.length ≤ xs.length := by rw [hxs_eq, pairProof_length]; omega
-      rw [exits2_one, entry_of_pos (by simp [Block.seq_len, pushFieldIrred_len_pos])] at e1; have j1 := iBody.seq_left (Or.inl (by decide))
-      have j2 := iBody.seq_right.seq_left (Or.inl (by decide))
-      obtain ⟨iSp, iN1, iR⟩ := iBody.seq_right.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
+      rw [exits2_one, entry_of_pos seq_push_pos] at e1; have j1 := iBody.seq_left (Or.inl (Nat.succ_pos _))
+      have j2 := iBody.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+      obtain ⟨iSp, iN1, iR⟩ := iBody.seq_right.seq_right.seq2_parts (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
       obtain ⟨t2, M2, ht2, e2⟩ := pushFieldIrred_exec [xs, ph, cl] rfl j1 [] M1
       obtain ⟨t3, M3, ht3, e3⟩ := mapScanIrred_exec [xs] [cl] (fun b => [b]) ph [] rfl rfl j2 [] M2; rw [List.nil_append, flatMap_id_word] at e3
       rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e2
-      rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, splitUnaryRelocBlock_len_pos])] at e3; have hsp := splitUnaryRelocBlock_exec [xs, ph, cl] rfl iSp ph M3
+      rw [exits1_app, entry_of_pos (seq2_pos_l (splitUnaryRelocBlock_len_pos _))] at e3; have hsp := splitUnaryRelocBlock_exec [xs, ph, cl] rfl iSp ph M3
       have hS_sp : (fieldsCost [xs, ph, cl] + ph.length + 10) ^ 2 ≤ (3 * S) ^ 2 :=
         Nat.pow_le_pow_left (by simp only [fieldsCost, Nat.add_zero]; omega) 2
       rw [Nat.mul_pow] at hS_sp
@@ -3364,13 +3329,13 @@ theorem satSelfReduceProg_spec (phi clist : Word) :
       | some mb =>
           rcases mb with ⟨m, body⟩; rw [hp] at hsp; obtain ⟨hph_eq, t4, M4, ht4, e4⟩ := hsp; have hmb : m + body.length + 1 = ph.length := by rw [hph_eq]; simp; omega
           set um := List.replicate m true; have hum : um.length = m := List.length_replicate
-          rw [exits2_one, entry_of_pos (by simp [Block.seq_len, acrossFields1_irred_len_pos])] at e4; have k1 := iR.seq_left (Or.inl (by decide))
-          have k2 := iR.seq_right.seq_left (Or.inl (by decide)); have k3 := iR.seq_right.seq_right.seq_left (Or.inl (by decide))
-          have k4 := iR.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-          have k5 := iR.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-          have k6 := iR.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
+          rw [exits2_one, entry_of_pos seq_across1_pos] at e4; have k1 := iR.seq_left (Or.inl (Nat.succ_pos _))
+          have k2 := iR.seq_right.seq_left (Or.inl (Nat.succ_pos _)); have k3 := iR.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+          have k4 := iR.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+          have k5 := iR.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
+          have k6 := iR.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (Nat.succ_pos _))
           obtain ⟨iVer, iV0, iV1, iV2⟩ := SATUniversalSearch.seq3_parts iR.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right
-            (Or.inl (by decide)) (Or.inl (by decide)) (Or.inl (by decide))
+            (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _)) (Or.inl (Nat.succ_pos _))
           obtain ⟨t5, R5, ht5, ⟨M5, rfl⟩, e5⟩ := acrossFields1_irred_exec [xs, ph, cl] k1
             (L := []) (R := encodeFields [body, um] ++ blanks M4) (P := fun R => ∃ M5, R = encodeFields [um] ++ blanks M5)
             (Bnd := (body.length + 2) * (8 * body.length + 6 * um.length + 24))
@@ -3398,15 +3363,9 @@ theorem satSelfReduceProg_spec (phi clist : Word) :
           rw [exits1_app, entry_seq, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e7
           rw [exits1_app, entry_seq, entry_of_pos (satSelfReduceLoopAtBlock_len_pos _)] at e8
           rw [exits1_app, entry_seq, entry_of_pos (wipeFieldsIrred_len_pos _ _)] at e9
-          rw [exits1_app, entry_of_pos (by simp [seq3_len, acrossFields3_irred_len_pos])] at e10
-          have e_all := execComp e13 (execComp (by simpa only [ef_app, um, List.append_assoc, List.cons_append, List.nil_append] using e4)
-            (execComp (by simpa only [ef_app, um, List.append_assoc, List.cons_append, List.nil_append] using e5)
-              (execComp (by simpa only [um, List.append_assoc, List.cons_append, List.nil_append] using e6)
-                (execComp (by simpa only [um, List.append_assoc, List.cons_append, List.nil_append] using e7)
-                  (execComp (by simpa only [um, List.append_assoc, List.cons_append, List.nil_append] using e8)
-                    (execComp (by simpa only [um, acc, phf, List.append_assoc, List.cons_append, List.nil_append] using e9)
-                      (execComp (by simpa only [ef_app, um, acc, phf, List.append_assoc, List.cons_append, List.nil_append] using e10)
-                        (by simpa only [ef_app, um, acc, List.append_assoc, List.cons_append, List.nil_append] using e11))))))))
+          rw [exits1_app, entry_of_pos (seq3_pos_l (acrossFields3_irred_len_pos _ _))] at e10
+          simp only [ef_app, um, acc, phf, List.cons_append, List.nil_append] at e4 e5 e6 e7 e8 e9 e10 e11
+          have e_all := execComp e13 (execComp e4 (execComp e5 (execComp e6 (execComp e7 (execComp e8 (execComp e9 (execComp e10 e11)))))))
           have ht9_b : t9 ≤ 40000000000 * (1024 * S ^ 5) := by
             have h5 : (fieldsCost [xs, ph] + cl.length + m + ph.length + 10) ^ 5 ≤ (4 * S) ^ 5 :=
               Nat.pow_le_pow_left (by simp only [fieldsCost, Nat.add_zero]; omega) 5

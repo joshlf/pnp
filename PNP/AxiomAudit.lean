@@ -137,6 +137,10 @@ import PNP.BinaryUnionRelocation
 import PNP.BinaryUnpairDriver
 import PNP.BitLengthTFNPBridge
 import PNP.BoundedAcceptance
+import PNP.BoundedArithmeticCollapseCore
+import PNP.BoundedArithmeticCollapseKPT
+import PNP.BoundedArithmeticCollapseTheorem
+import PNP.BoundedArithmeticCollapseWitnessing
 import PNP.BoundedDecidability
 import PNP.BoundedDepthFregeAndInterpolation
 import PNP.BoundedErasure
@@ -318,6 +322,14 @@ import PNP.ParallelKtAndWeakProofBarrier
 import PNP.ParisWilkieAC0FregeCore
 import PNP.ParisWilkieAC0FregeIndependence
 import PNP.PatternLanguage
+import PNP.PhysicalTMArithmetizedTFNP
+import PNP.PhysicalTMPPPVerifier
+import PNP.PhysicalTMPrimitives
+import PNP.PhysicalTMTwoBitTape
+import PNP.PhysicalTMUniversalLevin
+import PNP.PhysicalTMUniversalSim
+import PNP.PhysicalTMWordLib
+import PNP.PhysicalTMWordVM
 import PNP.Pi2AdviceVsSigma2Uniform
 import PNP.PigeonholeTreeResolution
 import PNP.PrimitiveDiagonal
@@ -330,6 +342,10 @@ import PNP.RawProgramSwitchSyntax
 import PNP.ReadingTranslation
 import PNP.RegisterMachineBlock
 import PNP.ReifiedPartrec
+import PNP.RelativizedBoundedArithmeticCore
+import PNP.RelativizedBoundedArithmeticKPT
+import PNP.RelativizedBoundedArithmeticSeparations
+import PNP.RelativizedBoundedArithmeticWitnessing
 import PNP.S12FreeCutElimination
 import PNP.S12FreeCutEliminationCore
 import PNP.SATCandidateCombiner

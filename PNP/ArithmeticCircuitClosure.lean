@@ -52,7 +52,6 @@ inside `𝗜𝚺₁` and `Peano`:
 closure and uniform one-query solver primitives; finite diagonalization
 schedules and oracle-separation consistency switches are built downstream.
 -/
-set_option maxHeartbeats 800000
 set_option linter.unusedSimpArgs false
 set_option linter.unnecessarySimpa false
 namespace PNP.ArithmeticCircuitClosure
@@ -79,12 +78,35 @@ private def mapGoals (t : TacticM Unit) : TacticM Unit := do
   for sub in gs do setGoals [sub]; t; rem := rem ++ (← getGoals)
   setGoals rem
 private def tryDsimp : TacticM Unit := try evalTactic (← `(tactic| dsimp only)) catch _ => pure ()
-private partial def runFastFun : TacticM Unit := do
+private partial def runFastFun (cache : IO.Ref (Std.HashMap Expr Expr)) : TacticM Unit := do
   let g ← getMainGoal; let ty ← instantiateMVars (← g.getType)
-  if !ty.getAppFn.constName?.any (·.getString! == "S1Fun") then g.assign (← synthInstance ty); replaceMainGoal []; return
+  if !ty.getAppFn.constName?.any (·.getString! == "S1Fun") then
+    if let some inst := (← cache.get).get? ty then g.assign inst
+    else let inst ← synthInstance ty; cache.modify (·.insert ty inst); g.assign inst
+    replaceMainGoal []; return
   let body := match ty.appArg! with | Expr.lam _ _ b _ => b | f => f
   if !body.hasLooseBVar 0 then applyPriv "sf_const"; return
   if body.isApp && body.appFn!.isBVar then applyPriv "sf_proj"; return
+  if let some c := body.getAppFn.constName? then
+    let fastNm? := match c.getString! with
+      | "hAdd" => some "sf_add" | "hMul" => some "sf_mul" | "hSub" => some "sf_sub"
+      | "pair" => some "sf_pair" | "pi₁" => some "sf_pi1" | "pi₂" => some "sf_pi2"
+      | "lh" => some "sf_lh" | "znth" => some "sf_znth" | "seqCons" => some "sf_seqCons" | "adjoin" => some "sf_adjoin"
+      | _ => if c == ``WordNormalization.length then some "sf_wlen" else none
+    if let some fnm := fastNm? then
+      let st ← saveState
+      try applyPriv fnm; mapGoals (runFastFun cache); return catch _ => restoreState st
+  let env ← getEnv
+  let resolveInst (sub : MVarId) (sty : Expr) : TacticM Expr := do
+    if let some inst := (← cache.get).get? sty then return inst
+    let inst ← sub.withContext do
+      if let some fn := sty.getAppArgs.back? then
+        if let some c := fn.getAppFn.constName? then
+          for suf in ["_definable", "_ordered_defined"] do
+            let cand := Name.str c.getPrefix (c.getString! ++ suf)
+            if env.contains cand then try return ← mkAppM cand #[] catch _ => pure ()
+      synthInstance sty
+    cache.modify (·.insert sty inst); return inst
   let tryArity (nm : String) : TacticM Bool := do
     let s ← saveState
     try
@@ -92,23 +114,28 @@ private partial def runFastFun : TacticM Unit := do
       for sub in gs do
         let sty ← sub.withContext do instantiateMVars (← sub.getType)
         if sty.getAppFn.constName?.any (·.getString! == "S1Fun") then fgs := fgs ++ [sub]
-        else sub.withContext do sub.assign (← synthInstance sty)
-      setGoals fgs; mapGoals runFastFun; return true
+        else sub.assign (← resolveInst sub sty)
+      setGoals fgs; mapGoals (runFastFun cache); return true
     catch _ => restoreState s; return false
   let args := body.getAppArgs
   let minA : Nat := match args.findIdx? (·.hasLooseBVar 0) with | some i => args.size - i | none => 1
   let allNms : Array (Nat × String) := #[(1, "sf_f1"), (2, "sf_f2"), (3, "sf_f3"), (4, "sf_f4")]
+  if let some c := body.getAppFn.constName? then
+    if let some ci := env.find? (Name.str c.getPrefix (c.getString! ++ "_definable")) then
+      let s := ci.type.getForallBody.getAppFn.constName?.map (·.getString!) |>.getD ""
+      let pa := if s.endsWith "₂" then 2 else if s.endsWith "₃" then 3 else if s.endsWith "₄" then 4 else 0
+      if pa > 0 && minA.ble pa then if ← tryArity s!"sf_f{pa}" then return
   for (ar, nm) in allNms do if ar >= minA then if ← tryArity nm then return
   for (ar, nm) in allNms do if ar < minA then if ← tryArity nm then return
   throwError "fast_hp fun unhandled: {body}"
-private partial def runFastPred : TacticM Unit := do
+private partial def runFastPred (cache : IO.Ref (Std.HashMap Expr Expr)) : TacticM Unit := do
   let ty ← instantiateMVars (← (← getMainGoal).getType)
   let body := match ty.appArg! with | Expr.lam _ _ b _ => b | f => f
   if !body.hasLooseBVar 0 then applyPriv "hp_const"; return
   match body with
   | Expr.forallE _ _ b _ =>
     if !b.hasLooseBVar 0 then
-      applyPriv "hp_imp"; mapGoals (do (try evalTactic (← `(tactic| dsimp only [SigmaPiDelta.alt])) catch _ => pure ()); runFastPred)
+      applyPriv "hp_imp"; mapGoals (do (try evalTactic (← `(tactic| dsimp only [SigmaPiDelta.alt])) catch _ => pure ()); runFastPred cache)
     else
       let isBall := match b with
         | Expr.forallE _ c b2 _ => !b2.hasLooseBVar 0 && c.isAppOfArity ``LT.lt 4 && c.appFn!.appArg! == Expr.bvar 0 && !c.appArg!.hasLooseBVar 0
@@ -116,60 +143,27 @@ private partial def runFastPred : TacticM Unit := do
       if isBall then
         applyPriv "hp_ball_lt"
         let [gb, gp] ← getGoals | throwError "hp_ball_lt"
-        setGoals [gb]; runFastFun; let r1 ← getGoals
-        setGoals [gp]; tryDsimp; runFastPred; setGoals (r1 ++ (← getGoals))
-      else applyPriv "hp_all"; tryDsimp; runFastPred
+        setGoals [gb]; runFastFun cache; let r1 ← getGoals
+        setGoals [gp]; tryDsimp; runFastPred cache; setGoals (r1 ++ (← getGoals))
+      else applyPriv "hp_all"; tryDsimp; runFastPred cache
   | _ =>
     if let some c := body.getAppFn.constName? then
       let s := c.getString!
-      if s == "Exists" then applyPriv "hp_exs"; tryDsimp; runFastPred; return
+      if s == "Exists" then applyPriv "hp_exs"; tryDsimp; runFastPred cache; return
       if s == "And" || s == "Or" || s == "Not" || s == "Iff" then
         applyPriv (if s == "And" then "hp_and" else if s == "Or" then "hp_or" else if s == "Not" then "hp_not" else "hp_iff")
-        mapGoals (do (if s == "Not" then try evalTactic (← `(tactic| dsimp only [SigmaPiDelta.alt])) catch _ => pure () else pure ()); runFastPred); return
+        mapGoals (do (if s == "Not" then try evalTactic (← `(tactic| dsimp only [SigmaPiDelta.alt])) catch _ => pure () else pure ()); runFastPred cache); return
       applyPriv (match s with | "Eq" => "hp_eq" | "lt" => "hp_lt" | "le" => "hp_le" | "Ne" => "hp_ne" | "mem" => "hp_mem" | _ => "hp_p1")
-      mapGoals runFastFun; return
+      mapGoals (runFastFun cache); return
     throwError "fast_hp unhandled: {body.getAppFn}"
-private def unfoldEx (bwd : Bool) : TacticM Unit := do
-  let (h, g) ← (← getMainGoal).intro1; let mut cur := g; let mut curH := h; let mut eqs : Array FVarId := #[]
-  while (← cur.withContext do whnf (← curH.getType)).isAppOfArity ``Exists 2 do
-    let #[s] ← cur.cases curH | break
-    cur := s.mvarId; curH := s.fields[1]!.fvarId!
-  while true do
-    let ty ← cur.withContext do whnf (← curH.getType)
-    if ty.isAppOfArity ``And 2 && ty.appFn!.appArg!.isAppOfArity ``Eq 3 then
-      let #[s] ← cur.cases curH | break
-      cur := s.mvarId; eqs := eqs.push s.fields[0]!.fvarId!; curH := s.fields[1]!.fvarId!
-    else break
-  if bwd then
-    for eqF in eqs do
-      if let some ng := (← cur.withContext do try let r ← cur.rewrite (← cur.getType) (mkFVar eqF) (symm := true); pure (some (← cur.replaceTargetEq r.eNew r.eqProof)) catch _ => pure none) then cur := ng
-  else
-    for eqF in eqs.reverse do
-      if let some (ng, nh) := (← cur.withContext do try let r ← cur.rewrite (← curH.getType) (mkFVar eqF); let r2 ← cur.replaceLocalDecl curH r.eNew r.eqProof; pure (some (r2.mvarId, r2.fvarId)) catch _ => pure none) then cur := ng; curH := nh
-  replaceMainGoal [cur]
-private def introExEqs : TacticM Unit := do
-  let mut cur ← getMainGoal; let mut ws : Array MVarId := #[]
-  while (← cur.withContext do whnf (← cur.getType)).isAppOfArity ``Exists 2 do
-    let [g1, g2] ← cur.applyConst ``Exists.intro | break
-    if (← g1.withContext do isProp (← g1.getType)) then ws := ws.push g2; cur := g1 else ws := ws.push g1; cur := g2
-  while true do
-    let ty ← cur.withContext do whnf (← cur.getType)
-    if ty.isAppOfArity ``And 2 && ty.appFn!.appArg!.isAppOfArity ``Eq 3 then
-      let [gl, gr] ← cur.applyConst ``And.intro | break
-      try gl.refl; cur := gr
-      catch _ => replaceMainGoal ([gl, gr] ++ (← ws.toList.filterM fun w => return !(← w.isAssigned))); return
-    else break
-  let mut rem := []; try cur.refl catch _ => rem := [cur]
-  replaceMainGoal (rem ++ (← ws.toList.filterM fun w => return !(← w.isAssigned)))
 end FastMeta
 
-local elab "fast_hp" : tactic => do applyPriv "toHPred"; tryDsimp; runFastPred
+local elab "fast_hp" : tactic => do
+  let cache ← IO.mkRef ({} : Std.HashMap Lean.Expr Lean.Expr)
+  applyPriv "toHPred"; tryDsimp; runFastPred cache
 local macro "pi1_ind" x:ident : tactic => `(tactic| (induction $x:ident using ISigma1.pi1_succ_induction; · fast_hp))
 local macro "pi1_intro" x:ident : tactic => `(tactic| (intro $x:ident; pi1_ind $x:ident))
 local macro "sig1_ind" x:ident : tactic => `(tactic| (induction $x:ident using ISigma1.sigma1_succ_induction; · fast_hp))
-local elab "unfold_ex_fwd" : tactic => unfoldEx false
-local elab "unfold_ex_bwd" : tactic => unfoldEx true
-local elab "intro_ex_eqs" : tactic => introExEqs
 
 -- Private arithmetic, branching, and definability combinators shared across sections.
 section CoreHelpers
@@ -213,6 +207,7 @@ private theorem pair_eq {a b c d : V} (h : ⟪a, b⟫ + 1 = ⟪c, d⟫ + 1) : a 
 section IteH
 variable {α : Type*} {r a b c d : α} {P Q p0 p1 p2 p3 p4 p5 p6 : Prop}
 private theorem ite_iff [Decidable P] : ((P ∧ r = a) ∨ (¬P ∧ r = b)) ↔ r = if P then a else b := by by_cases hp : P <;> simp [hp]
+private theorem ite_ne0_iff [Zero α] {u : α} [Decidable (u ≠ 0)] : ((u ≠ 0 ∧ r = a) ∨ (u = 0 ∧ r = b)) ↔ r = if u ≠ 0 then a else b := by by_cases h : u = 0 <;> simp [h]
 private theorem ite2_iff [Decidable (p1 ∧ p2)] : ((p1 ∧ p2 ∧ r = a) ∨ (¬(p1 ∧ p2) ∧ r = b)) ↔ r = if p1 ∧ p2 then a else b := by simpa only [and_assoc] using ite_iff (r := r) (a := a) (b := b) (P := p1 ∧ p2)
 private theorem ite6_iff [Decidable (p1 ∧ p2 ∧ p3 ∧ p4 ∧ p5 ∧ p6)] :
     ((p1 ∧ p2 ∧ p3 ∧ p4 ∧ p5 ∧ p6 ∧ r = a) ∨ (¬(p1 ∧ p2 ∧ p3 ∧ p4 ∧ p5 ∧ p6) ∧ r = b)) ↔ r = if p1 ∧ p2 ∧ p3 ∧ p4 ∧ p5 ∧ p6 then a else b := by
@@ -222,29 +217,6 @@ private theorem ite7_iff {p7 : Prop} [Decidable (p1 ∧ p2 ∧ p3 ∧ p4 ∧ p5 
   simpa only [and_assoc] using ite_iff (r := r) (a := a) (b := b) (P := p1 ∧ p2 ∧ p3 ∧ p4 ∧ p5 ∧ p6 ∧ p7)
 private theorem ite_b01 [Decidable P] : (if (if P then (1 : V) else 0) = 1 then (1 : V) else 0) = if P then 1 else 0 := by by_cases h : P <;> simp [h]
 private theorem ite10_iff [Decidable P] : (if P then (1 : V) else 0) = 1 ↔ P := by by_cases h : P <;> simp [h]
-private theorem ex1_iff {f : α → α} : (∃ x, x = a ∧ r = f x) ↔ r = f a := ⟨fun ⟨_, h, hr⟩ => h ▸ hr, fun hr => ⟨a, rfl, hr⟩⟩
-private theorem ex2_iff {f g : α → α} : (∃ x y, x = a ∧ y = f x ∧ r = g y) ↔ r = g (f a) := ⟨fun ⟨_, _, h1, h2, hr⟩ => h1 ▸ h2 ▸ hr, fun hr => ⟨a, f a, rfl, rfl, hr⟩⟩
-private theorem ex2_ite2_and {P Q : α → Prop} [Decidable (P a ∧ Q b)] :
-    (∃ x y, x = a ∧ y = b ∧ ((P x ∧ Q y ∧ r = c) ∨ (¬(P x ∧ Q y) ∧ r = d))) ↔ r = if P a ∧ Q b then c else d :=
-  ⟨fun ⟨_, _, h1, h2, h⟩ => by subst h1; subst h2; exact ite2_iff.mp h, fun h => ⟨a, b, rfl, rfl, ite2_iff.mpr h⟩⟩
-private theorem ex2_ite_chain {f : α → α} {P : α → Prop} [Decidable (P (f a))] :
-    (∃ x y, x = a ∧ y = f x ∧ ((P y ∧ r = c) ∨ (¬P y ∧ r = d))) ↔ r = if P (f a) then c else d :=
-  ⟨fun ⟨_, _, h1, h2, h⟩ => by subst h1; subst h2; exact ite_iff.mp h, fun h => ⟨a, f a, rfl, rfl, ite_iff.mpr h⟩⟩
-private theorem ex1_ite_b01 {r a : V} {P : V → Prop} [Decidable (P a)] :
-    (∃ x, x = a ∧ ((P x ∧ r = 1) ∨ (¬P x ∧ r = 0))) ↔ r = if (if P a then (1 : V) else 0) = 1 then 1 else 0 := by
-  rw [ite_b01]; exact ⟨fun ⟨_, h, hr⟩ => by subst h; exact ite_iff.mp hr, fun hr => ⟨a, rfl, ite_iff.mpr hr⟩⟩
-private theorem ite_ne0_ex2 [Zero α] {u : α} {f g : α → α} [Decidable (u ≠ 0)] :
-    ((u ≠ 0 ∧ ∃ x y, x = a ∧ y = f x ∧ r = g y) ∨ (u = 0 ∧ r = b)) ↔ r = if u ≠ 0 then g (f a) else b := by by_cases h : u = 0 <;> simp [h]
-private theorem ite2_ex5 {f1 f2 f3 : α → α} {f4 : α → α → α} {f5 : α → α} [Decidable (p1 ∧ p2)] :
-    ((p1 ∧ p2 ∧ ∃ x1 x2 x3 x4 x5, x1 = a ∧ x2 = f1 x1 ∧ x3 = f2 x1 ∧ x4 = f3 x2 ∧ x5 = f4 x4 x3 ∧ r = f5 x5) ∨
-     (¬(p1 ∧ p2) ∧ r = b)) ↔ r = if p1 ∧ p2 then f5 (f4 (f3 (f1 a)) (f2 a)) else b := by
-  by_cases h : p1 ∧ p2
-  · simp only [h, true_and, not_true_eq_false, false_and, or_false, ↓reduceIte]
-    exact ⟨fun h0 => h0.elim fun _ h0 => h0.elim fun _ h0 => h0.elim fun _ h0 => h0.elim fun _ h0 => h0.elim fun _ h0 => by
-        rw [h0.2.2.2.2.2, h0.2.2.2.2.1, h0.2.2.2.1, h0.2.2.1, h0.2.1, h0.1],
-      fun hr => ⟨_, _, _, _, _, rfl, rfl, rfl, rfl, rfl, hr⟩⟩
-  · simp only [h, not_false_eq_true, true_and, ↓reduceIte]
-    exact ⟨fun h0 => h0.elim (fun h1 => (h ⟨h1.1, h1.2.1⟩).elim) id, Or.inr⟩
 private theorem ite7_branch [Decidable p1] [Decidable p2] [Decidable p3] [Decidable p4] [Decidable p5] [Decidable p6]
     {a1 a2 a3 a4 a5 a6 a7 : α} {B1 B2 B3 B4 B5 B6 : Prop}
     (h1 : B1 ↔ r = a1) (h2 : B2 ↔ r = a2) (h3 : B3 ↔ r = a3) (h4 : B4 ↔ r = a4) (h5 : B5 ↔ r = a5) (h6 : B6 ↔ r = a6) :
@@ -286,6 +258,17 @@ private theorem sf_f1 {f : V → V} [𝚺ᴬ₁-Function₁[V] f] : S1Fun a → 
 private theorem sf_f2 {f : V → V → V} [𝚺ᴬ₁-Function₂[V] f] : S1Fun a → S1Fun b → S1Fun (fun v => f (a v) (b v)) := DefinableFunction₂.comp
 private theorem sf_f3 {f : V → V → V → V} [𝚺ᴬ₁-Function₃[V] f] : S1Fun a → S1Fun b → S1Fun c → S1Fun (fun v => f (a v) (b v) (c v)) := DefinableFunction₃.comp
 private theorem sf_f4 {f : V → V → V → V → V} [𝚺ᴬ₁-Function₄[V] f] : S1Fun a → S1Fun b → S1Fun c → S1Fun d → S1Fun (fun v => f (a v) (b v) (c v) (d v)) := DefinableFunction₄.comp
+private theorem sf_add : S1Fun a → S1Fun b → S1Fun (fun v => a v + b v) := DefinableFunction₂.comp
+private theorem sf_mul : S1Fun a → S1Fun b → S1Fun (fun v => a v * b v) := DefinableFunction₂.comp
+private theorem sf_sub : S1Fun a → S1Fun b → S1Fun (fun v => a v - b v) := DefinableFunction₂.comp
+private theorem sf_pair : S1Fun a → S1Fun b → S1Fun (fun v => ⟪a v, b v⟫) := DefinableFunction₂.comp
+private theorem sf_pi1 : S1Fun a → S1Fun (fun v => π₁ (a v)) := DefinableFunction₁.comp
+private theorem sf_pi2 : S1Fun a → S1Fun (fun v => π₂ (a v)) := DefinableFunction₁.comp
+private theorem sf_lh : S1Fun a → S1Fun (fun v => lh (a v)) := DefinableFunction₁.comp
+private theorem sf_znth : S1Fun a → S1Fun b → S1Fun (fun v => znth (a v) (b v)) := DefinableFunction₂.comp
+private theorem sf_seqCons : S1Fun a → S1Fun b → S1Fun (fun v => a v ⁀' b v) := DefinableFunction₂.comp
+private theorem sf_wlen : S1Fun a → S1Fun (fun v => wlen (a v)) := DefinableFunction₁.comp
+private theorem sf_adjoin : S1Fun a → S1Fun b → S1Fun (fun v => a v ∷ b v) := DefinableFunction₂.comp
 private theorem hp_and : HPred Γ R → HPred Γ S → HPred Γ (fun v => R v ∧ S v) := Definable.and
 private theorem hp_or : HPred Γ R → HPred Γ S → HPred Γ (fun v => R v ∨ S v) := Definable.or
 private theorem hp_imp : HPred Γ.alt R → HPred Γ S → HPred Γ (fun v => R v → S v) := Definable.imp
@@ -305,6 +288,9 @@ private theorem hp_p1 {P : V → Prop} [𝚺ᴬ₀-Predicate[V] P] (ha : S1Fun a
 end FastH
 end CoreHelpers
 
+local macro "pa_simpa" "using" h:term : tactic =>
+  `(tactic| simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton,
+    Matrix.fun_eq_vec_two, Matrix.fun_eq_vec_three, Matrix.fun_eq_vec_four, numeral_eq_natCast] using $h)
 local macro "eval_sigma" : tactic =>
   `(tactic| simp only [Semiformula.Evalb, Nat.succ_eq_add_one, Nat.reduceAdd, Fin.isValue,
     Bounding.HierarchySymbol.Semiformula.val_mkSigma, Semiformula.eval_ex,
@@ -321,6 +307,8 @@ local macro "eval_sigma" : tactic =>
     numeral_eq_natCast, Nat.cast_ofNat, Nat.cast_one, Nat.cast_zero,
     LogicalConnective.Prop.and_eq, LogicalConnective.Prop.or_eq, LogicalConnective.Prop.neg_eq,
     Bounding.HierarchySymbol.Defined.iff])
+local macro "fast_def_eval" : tactic =>
+  `(tactic| (eval_sigma; simp only [exists_eq_left, exists_eq_left', exists_and_left]))
 
 /-! ## Binary Word, Unary, Packet, and Dyadic Bitset Codecs in `𝗜𝚺₁` -/
 
@@ -366,7 +354,8 @@ def concatWordDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “w u v. ∃ nu nv lv, !normDef nu u ∧ !normDef nv v ∧ !WordNormalization.lengthDef lv v ∧ !concatSeqIterDef w lv nu nv”
 /-- Evaluation correctness of `concatWordDef`. -/
 @[simp] theorem concatWordDef_eval (w u v : V) :
-    concatWordDef.val.Evalb ![w, u, v] ↔ w = concatWord u v := by simp [concatWordDef, concatWord]
+    concatWordDef.val.Evalb ![w, u, v] ↔ w = concatWord u v := by
+  rw [concatWordDef]; unfold concatWord; fast_def_eval
 instance concatWord_defined : 𝚺ᴬ₁-Function₂[V] concatWord via concatWordDef := def2 concatWordDef_eval
 instance concatWord_definable : 𝚺ᴬ₁-Function₂[V] concatWord := concatWord_defined.to_definable
 
@@ -442,7 +431,8 @@ def prependBitDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “w b z. ∃ s, !seqConsDef s 0 b ∧ !concatWordDef w s z”
 /-- Evaluation correctness of `prependBitDef`. -/
 @[simp] theorem prependBitDef_eval (w b z : V) :
-    prependBitDef.val.Evalb ![w, b, z] ↔ w = prependBit b z := by simp [prependBitDef, prependBit]
+    prependBitDef.val.Evalb ![w, b, z] ↔ w = prependBit b z := by
+  rw [prependBitDef]; unfold prependBit; fast_def_eval
 instance prependBit_defined : 𝚺ᴬ₁-Function₂[V] prependBit via prependBitDef := def2 prependBitDef_eval
 instance prependBit_definable : 𝚺ᴬ₁-Function₂[V] prependBit := prependBit_defined.to_definable
 
@@ -539,7 +529,8 @@ def appendUnaryDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “w s n. ∃ r, !repeatDef r n 1 s ∧ !seqConsDef w r 0”
 /-- Evaluation correctness of `appendUnaryDef`. -/
 @[simp] theorem appendUnaryDef_eval (w s n : V) :
-    appendUnaryDef.val.Evalb ![w, s, n] ↔ w = appendUnary s n := by simp [appendUnaryDef, appendUnary]
+    appendUnaryDef.val.Evalb ![w, s, n] ↔ w = appendUnary s n := by
+  rw [appendUnaryDef]; unfold appendUnary; fast_def_eval
 instance appendUnary_defined : 𝚺ᴬ₁-Function₂[V] appendUnary via appendUnaryDef := def2 appendUnaryDef_eval
 instance appendUnary_definable : 𝚺ᴬ₁-Function₂[V] appendUnary := appendUnary_defined.to_definable
 
@@ -592,7 +583,8 @@ def encodePacketHFSDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
     !appendUnaryDef p1 p0 e ∧ !appendUnaryDef p2 p1 l ∧ !concatWordDef p3 p2 x ∧ !appendUnaryDef w p3 s”
 /-- Evaluation correctness of `encodePacketHFSDef`. -/
 @[simp] theorem encodePacketHFSDef_eval (w e x s : V) :
-    encodePacketHFSDef.val.Evalb ![w, e, x, s] ↔ w = encodePacketHFS e x s := by simp [encodePacketHFSDef, encodePacketHFS]
+    encodePacketHFSDef.val.Evalb ![w, e, x, s] ↔ w = encodePacketHFS e x s := by
+  rw [encodePacketHFSDef]; unfold encodePacketHFS; fast_def_eval
 instance encodePacketHFS_defined : 𝚺ᴬ₁-Function₃[V] encodePacketHFS via encodePacketHFSDef := def3 encodePacketHFSDef_eval
 instance encodePacketHFS_definable : 𝚺ᴬ₁-Function₃[V] encodePacketHFS := encodePacketHFS_defined.to_definable
 
@@ -790,8 +782,7 @@ def parsePacketHFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
 /-- Evaluation correctness of `parsePacketHFSDef`. -/
 @[simp] theorem parsePacketHFSDef_eval (r y : V) :
     parsePacketHFSDef.val.Evalb ![r, y] ↔ r = parsePacketHFS y := by
-  rw [parsePacketHFSDef]; eval_sigma; unfold parsePacketHFS; dsimp only; simp only [ne_eq]
-  exact ⟨by unfold_ex_bwd; exact ite7_iff.mp (by assumption), by intro hr; intro_ex_eqs; exact ite7_iff.mpr hr⟩
+  rw [parsePacketHFSDef]; unfold parsePacketHFS; dsimp only; fast_def_eval; simp only [ne_eq, ite7_iff]
 
 instance parsePacketHFS_defined : 𝚺ᴬ₁-Function₁[V] parsePacketHFS via parsePacketHFSDef := def1 parsePacketHFSDef_eval
 instance parsePacketHFS_definable : 𝚺ᴬ₁-Function₁[V] parsePacketHFS := parsePacketHFS_defined.to_definable
@@ -799,15 +790,24 @@ instance parsePacketHFS_definable : 𝚺ᴬ₁-Function₁[V] parsePacketHFS := 
 /-- `parsePacketHFS` is invariant under word normalization. -/
 @[simp] theorem parsePacketHFS_norm (y : V) : parsePacketHFS (norm y) = parsePacketHFS y := by simp [parsePacketHFS]
 
+private theorem pkt_parts (e x : V) :
+    let n := wlen x; let p0 := (0 : V) ⁀' 0; let p1 := appendUnary p0 e; let p2 := appendUnary p1 n; let p3 := concatWord p2 x
+    Word p0 ∧ Word p1 ∧ Word p2 ∧ Word p3 ∧ lh p0 = 1 ∧ lh p1 = e + 2 ∧ lh p2 = e + n + 3 ∧ lh p3 = e + 2 * n + 3 := by
+  dsimp only; set n := wlen x
+  have hw0 : Word ((0 : V) ⁀' 0) := word_zero.append t2
+  have hw1 := appendUnary_word hw0 e; have hw2 := appendUnary_word hw1 n
+  have hw3 := concatWord_word (appendUnary (appendUnary ((0 : V) ⁀' 0) e) n) x
+  have hl0 : lh ((0 : V) ⁀' 0) = 1 := by simp [sequence_zero.lh_seqCons]
+  have hl1 : lh (appendUnary ((0 : V) ⁀' 0) e) = e + 2 := by rw [appendUnary_lh hw0.1, hl0]; oring
+  have hl2 : lh (appendUnary (appendUnary ((0 : V) ⁀' 0) e) n) = e + n + 3 := by rw [appendUnary_lh hw1.1, hl1]; oring
+  exact ⟨hw0, hw1, hw2, hw3, hl0, hl1, hl2, by rw [concatWord_lh, length_of_word hw2, hl2]; oring⟩
+
 /-- Round-trip correctness: `parsePacketHFS` recovers `(e, norm x, s)` from `encodePacketHFS e x s`. -/
 theorem parsePacketHFS_encode (e x s : V) :
     parsePacketHFS (encodePacketHFS e x s) = ⟪e, ⟪norm x, s⟫⟫ + 1 := by
   set w := encodePacketHFS e x s
   have hw : Word w := encodePacketHFS_word e x s
-  set p0 := (0 : V) ⁀' 0
-  set p1 := appendUnary p0 e
-  set p2 := appendUnary p1 (wlen x)
-  set p3 := concatWord p2 x
+  set p0 := (0 : V) ⁀' 0; set p1 := appendUnary p0 e; set p2 := appendUnary p1 (wlen x); set p3 := concatWord p2 x
   have hw0 : Word p0 := word_zero.append t2
   have hw1 : Word p1 := appendUnary_word hw0 e
   have hw2 : Word p2 := appendUnary_word hw1 (wlen x)
@@ -891,20 +891,24 @@ theorem parsePacketHFS_sound {y e x s : V} (h : parsePacketHFS y = ⟪e, ⟪x, s
     apply hny.1.lh_ext hw.1 hlw; intro i a b ha hb
     rw [← hny.1.znth_eq_of_mem ha, ← hw.1.znth_eq_of_mem hb]
     have hi : i < lh ny := hny.1.lt_lh_of_mem ha
-    set q0 := (0 : V) ⁀' 0
-    set q1 := appendUnary q0 (π₁ p1v)
-    set q2 := appendUnary q1 n
-    set q3 := concatWord q2 (sliceWord ny p2 n)
+    set q0 := (0 : V) ⁀' 0; set q1 := appendUnary q0 (π₁ p1v); set q2 := appendUnary q1 n; set q3 := concatWord q2 (sliceWord ny p2 n)
     have hq0 : Word q0 := word_zero.append t2
-    have hq1 : Word q1 := appendUnary_word hq0 _
-    have hq2 : Word q2 := appendUnary_word hq1 _
-    have hq3 : Word q3 := concatWord_word _ _
+    have hq1 : Word q1 := appendUnary_word hq0 (π₁ p1v)
+    have hq2 : Word q2 := appendUnary_word hq1 n
+    have hq3 : Word q3 := concatWord_word q2 (sliceWord ny p2 n)
     have hlq0 : lh q0 = 1 := by simp [q0, sequence_zero.lh_seqCons]
     have hlq1 : lh q1 = p1 := by rw [appendUnary_lh hq0.1, hlq0, r1.2.2.2]
     have hlq2 : lh q2 = p2 := by rw [appendUnary_lh hq1.1, hlq1, r2.2.2.2]
     have hlq3 : lh q3 = p2 + n := by simp [q3, concatWord_lh, length_of_word hq2, hlq2, hlenx]
     have hw_eq : w = appendUnary q3 (π₁ p3v) := by simp [w, encodePacketHFS, q0, q1, q2, q3, hlenx]
     rw [hw_eq]
+    have hun : ∀ {q n k : V}, Word q → k ≤ n →
+        znth ny (lh q + n) = 0 → (∀ j < n, znth ny (lh q + j) = 1) →
+        znth ny (lh q + k) = znth (appendUnary q n) (lh q + k) := by
+      intro q n k hq hk hz h1
+      rcases lt_or_eq_of_le hk with hlt | rfl
+      · rw [appendUnary_znth_ones hq.1 _ hlt, h1 k hlt]
+      · rw [appendUnary_znth_zero hq.1, hz]
     rcases zero_or_succ i with rfl | ⟨i', rfl⟩
     · rw [← hw_eq, encodePacketHFS_znth_zero, hz0]
     · by_cases hi1 : i' + 1 < p1
@@ -912,23 +916,17 @@ theorem parsePacketHFS_sound {y e x s : V} (h : parsePacketHFS y = ⟪e, ⟪x, s
         have h23 : p2 ≤ lh q3 := by rw [hlq3]; exact le_self_add
         rw [appendUnary_znth_old hq3.1 _ (lt_of_lt_of_le hi1 (le_trans h12 h23)),
           concatWord_znth_left _ _ (by rw [length_of_word hq2, hlq2]; exact lt_of_lt_of_le hi1 h12),
-          norm_of_word hq2, appendUnary_znth_old hq1.1 _ (hlq1 ▸ hi1)]
-        have hi'_lt : 1 + i' < 1 + (π₁ p1v + 1) := by
-          rw [add_comm i' 1, r1.2.2.2, add_assoc] at hi1; exact hi1
-        have hi'_le : i' ≤ π₁ p1v := lt_succ_iff_le.mp (lt_of_add_lt_add_left' hi'_lt)
-        rcases lt_or_eq_of_le hi'_le with hlt | rfl
-        · rw [show i' + 1 = lh q0 + i' by rw [hlq0, add_comm], appendUnary_znth_ones hq0.1 _ hlt, hlq0, r1.2.2.1 i' hlt]
-        · rw [show π₁ p1v + 1 = lh q0 + π₁ p1v by rw [hlq0, add_comm], appendUnary_znth_zero hq0.1, hlq0, r1.2.1]
+          norm_of_word hq2, appendUnary_znth_old hq1.1 _ (hlq1 ▸ hi1),
+          show i' + 1 = lh q0 + i' by rw [hlq0, add_comm]]
+        exact hun hq0 (lt_succ_iff_le.mp (lt_of_add_lt_add_left' (by rw [add_comm i' 1, r1.2.2.2, add_assoc] at hi1; exact hi1)))
+          (hlq0 ▸ r1.2.1) (fun j hj => hlq0 ▸ r1.2.2.1 j hj)
       · obtain ⟨k1, hk1⟩ := le_iff_exists_add.mp (not_lt.mp hi1)
         by_cases hi2 : i' + 1 < p2
         · rw [appendUnary_znth_old hq3.1 _ (by rw [hlq3]; exact lt_of_lt_of_le hi2 le_self_add),
             concatWord_znth_left _ _ (by rw [length_of_word hq2, hlq2]; exact hi2),
-            norm_of_word hq2, hk1]
-          have hk1_le : k1 ≤ n := lt_succ_iff_le.mp
-            (lt_of_add_lt_add_left' (by rw [hk1, r2.2.2.2, add_assoc] at hi2; exact hi2))
-          rcases lt_or_eq_of_le hk1_le with hlt | rfl
-          · rw [← hlq1, appendUnary_znth_ones hq1.1 _ hlt, hlq1, r2.2.2.1 k1 hlt]
-          · rw [← hlq1, appendUnary_znth_zero hq1.1, hlq1, r2.2.1]
+            norm_of_word hq2, hk1, ← hlq1]
+          exact hun hq1 (lt_succ_iff_le.mp (lt_of_add_lt_add_left' (by rw [hk1, r2.2.2.2, add_assoc] at hi2; exact hi2)))
+            (hlq1 ▸ r2.2.1) (fun j hj => hlq1 ▸ r2.2.2.1 j hj)
         · obtain ⟨k2, hk2⟩ := le_iff_exists_add.mp (not_lt.mp hi2)
           by_cases hi3 : i' + 1 < p2 + n
           · have hk2_lt : k2 < n := lt_of_add_lt_add_left' (hk2 ▸ hi3)
@@ -939,11 +937,9 @@ theorem parsePacketHFS_sound {y e x s : V} (h : parsePacketHFS y = ⟪e, ⟪x, s
           · obtain ⟨k3, hk3⟩ := le_iff_exists_add.mp (not_lt.mp hi3)
             have hk3_lt : (p2 + n) + k3 < (p2 + n) + (π₁ p3v + 1) := by
               rw [← hp3_eq, r3.2.2.2, hk3] at hi; rwa [← add_assoc]
-            have hk3_le : k3 ≤ π₁ p3v := lt_succ_iff_le.mp (lt_of_add_lt_add_left' hk3_lt)
             rw [hk3, ← hlq3]
-            rcases lt_or_eq_of_le hk3_le with hlt | rfl
-            · rw [appendUnary_znth_ones hq3.1 _ hlt, hlq3, r3.2.2.1 k3 hlt]
-            · rw [appendUnary_znth_zero hq3.1, hlq3, r3.2.1]
+            exact hun hq3 (lt_succ_iff_le.mp (lt_of_add_lt_add_left' hk3_lt))
+              (hlq3 ▸ r3.2.1) (fun j hj => hlq3 ▸ r3.2.2.1 j hj)
   · exact zne1 h
 
 /-- Exact characterization of `parsePacketHFS y = ⟪e, ⟪x, s⟫⟫ + 1` in terms of `Word x` and `encodePacketHFS`. -/
@@ -1273,8 +1269,7 @@ noncomputable def parseFieldsStep (y st : V) : V :=
   if st ≠ 0 ∧ u ≠ 0 then ⟪π₁ (st - 1) ⁀' π₁ (u - 1), π₂ (u - 1)⟫ + 1 else 0
 
 private theorem parseFields_succ_def (v : Fin 5 → V) : parseFieldsBlueprint.succ.val.Evalb v ↔ v 0 = parseFieldsStep (v 3) (v 1) := by
-  rw [parseFieldsBlueprint]; eval_sigma; unfold parseFieldsStep; dsimp only; simp only [ne_eq]
-  exact ⟨by unfold_ex_bwd; exact ite2_iff.mp (by assumption), by intro h; intro_ex_eqs; exact ite2_iff.mpr h⟩
+  rw [parseFieldsBlueprint]; unfold parseFieldsStep; dsimp only; fast_def_eval; simp only [ne_eq]; exact ite2_iff
 /-- Model-level `PR.Construction` realizing `parseFieldsBlueprint` in `V`. -/
 noncomputable def parseFieldsConstruction : PR.Construction V parseFieldsBlueprint where
   zero := fun p => ⟪0, p 1⟫ + 1
@@ -1371,23 +1366,29 @@ private theorem znth_le_self (s i : V) : znth s i ≤ s := by
     simpa [gateTagAtDef, numeral_eq_natCast, lh_bound, hb0, hb1, hb2, -not_lt, -not_and, -not_or] using this
   dsimp only [gateTagAt]
   by_cases hlt : pos + 3 < lh y + 1
-  · by_cases h00 : znth y pos = 0
-    · by_cases h10 : znth y (pos + 1) = 0
-      · by_cases h20 : znth y (pos + 2) = 0
-        · simp [hlt, h00, h10, h20]
-        · by_cases h21 : znth y (pos + 2) = 1 <;> simp [hlt, h00, h10, h20, h21]
+  · simp only [hlt, true_and, not_true_eq_false, false_or, ↓reduceIte]
+    by_cases h00 : znth y pos = 0
+    · simp only [h00, true_and, zero_ne_one, false_and, and_false, or_false, false_or, ↓reduceIte, not_true_eq_false]
+      by_cases h10 : znth y (pos + 1) = 0
+      · simp only [h10, true_and, zero_ne_one, false_and, or_false, false_or, ↓reduceIte, not_true_eq_false]
+        by_cases h20 : znth y (pos + 2) = 0
+        · simp [h20]
+        · by_cases h21 : znth y (pos + 2) = 1 <;> simp [h20, h21]
       · by_cases h11 : znth y (pos + 1) = 1
-        · by_cases h20 : znth y (pos + 2) = 0
-          · simp [hlt, h00, h10, h11, h20]
-          · by_cases h21 : znth y (pos + 2) = 1 <;> simp [hlt, h00, h10, h11, h20, h21]
-        · simp [hlt, h00, h10, h11]
+        · simp only [h11, true_and, h10, false_and, or_false, false_or, ↓reduceIte, not_true_eq_false]
+          by_cases h20 : znth y (pos + 2) = 0
+          · simp [h20]
+          · by_cases h21 : znth y (pos + 2) = 1 <;> simp [h20, h21]
+        · simp [h10, h11]
     · by_cases h01 : znth y pos = 1
-      · by_cases h10 : znth y (pos + 1) = 0
-        · by_cases h20 : znth y (pos + 2) = 0
-          · simp [hlt, h00, h01, h10, h20]
-          · by_cases h21 : znth y (pos + 2) = 1 <;> simp [hlt, h00, h01, h10, h20, h21]
-        · by_cases h11 : znth y (pos + 1) = 1 <;> simp [hlt, h00, h01, h10, h11]
-      · simp [hlt, h00, h01]
+      · simp only [h01, true_and, h00, false_and, or_false, false_or, ↓reduceIte, not_true_eq_false]
+        by_cases h10 : znth y (pos + 1) = 0
+        · simp only [h10, true_and, zero_ne_one, false_and, and_false, or_false, false_or, ↓reduceIte, not_true_eq_false]
+          by_cases h20 : znth y (pos + 2) = 0
+          · simp [h20]
+          · by_cases h21 : znth y (pos + 2) = 1 <;> simp [h20, h21]
+        · by_cases h11 : znth y (pos + 1) = 1 <;> simp [h10, h11]
+      · simp [h00, h01]
   · simp [hlt]
 
 instance gateTagAt_defined : 𝚺ᴬ₀-Function₂[V] gateTagAt via gateTagAtDef := def2_0 gateTagAtDef_eval
@@ -1434,9 +1435,8 @@ def parseGateAtDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
 /-- Evaluation correctness of `parseGateAtDef`. -/
 @[simp] theorem parseGateAtDef_eval (r y pos : V) :
     parseGateAtDef.val.Evalb ![r, y, pos] ↔ r = parseGateAt y pos := by
-  rw [parseGateAtDef]; eval_sigma; unfold parseGateAt; dsimp only
-  exact ⟨by unfold_ex_bwd; exact (ite7_branch ex2_iff ex2_iff ite_ne0_ex2 ite_ne0_ex2 ite2_ex5 ite2_ex5).mp (by assumption),
-         by intro hr; intro_ex_eqs; exact (ite7_branch ex2_iff ex2_iff ite_ne0_ex2 ite_ne0_ex2 ite2_ex5 ite2_ex5).mpr hr⟩
+  rw [parseGateAtDef]; unfold parseGateAt; dsimp only; fast_def_eval
+  exact ite7_branch Iff.rfl Iff.rfl ite_ne0_iff ite_ne0_iff ite2_iff ite2_iff
 
 instance parseGateAt_defined : 𝚺ᴬ₁-Function₂[V] parseGateAt via parseGateAtDef := def2 parseGateAtDef_eval
 instance parseGateAt_definable : 𝚺ᴬ₁-Function₂[V] parseGateAt := parseGateAt_defined.to_definable
@@ -1472,8 +1472,7 @@ private theorem parseGateAt_cases {y pos g nextPos : V} (h : parseGateAt y pos =
   · exact zne1 h
   · obtain ⟨u1v, hu1⟩ := succ_ne0 u6.1; have hu2n := u6.2; rw [hu1, add_sub_self] at hu2n h; obtain ⟨u2v, hu2⟩ := succ_ne0 hu2n; rw [hu2, add_sub_self] at h
     obtain ⟨rfl, rfl⟩ := pair_eq h; exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨t6, u1v, u2v, hu1, hu2, rfl, rfl⟩))))
-  · exact zne1 h
-  · exact zne1 h
+  all_goals exact zne1 h
 
 /-- Position and oracle-source bounds for a successful single-gate parse: advances by at least `3` bits within `lh y`, and an oracle gate (`gTag = 5`) has a valid source sequence strictly shorter than `nextPos - pos - 3`. -/
 theorem parseGateAt_spec {y pos g nextPos : V} (h : parseGateAt y pos = ⟪g, nextPos⟫ + 1) :
@@ -1506,8 +1505,7 @@ noncomputable def parseGatesStep (y st : V) : V :=
   if st ≠ 0 ∧ u ≠ 0 then ⟪π₁ (st - 1) ⁀' π₁ (u - 1), π₂ (u - 1)⟫ + 1 else 0
 
 private theorem parseGates_succ_def (v : Fin 5 → V) : parseGatesBlueprint.succ.val.Evalb v ↔ v 0 = parseGatesStep (v 3) (v 1) := by
-  rw [parseGatesBlueprint]; eval_sigma; unfold parseGatesStep; dsimp only; simp only [ne_eq]
-  exact ⟨by unfold_ex_bwd; exact ite2_iff.mp (by assumption), by intro h; intro_ex_eqs; exact ite2_iff.mpr h⟩
+  rw [parseGatesBlueprint]; unfold parseGatesStep; dsimp only; fast_def_eval; simp only [ne_eq]; exact ite2_iff
 /-- Model-level `PR.Construction` realizing `parseGatesBlueprint` in `V`. -/
 noncomputable def parseGatesConstruction : PR.Construction V parseGatesBlueprint where
   zero := fun p => ⟪0, p 1⟫ + 1
@@ -1589,8 +1587,7 @@ private theorem exponent_le_self (w : V) : exponent w ≤ w := le_trans (pi₂_l
       (gTag g = 3 ∧ gIdx1 g < pr) ∨ (gTag g = 4 ∧ gIdx1 g < pr ∧ gIdx2 g < pr) ∨
       (gTag g = 5 ∧ ∀ m < lh (gSources g), znth (gSources g) m ≤ gSources g ∧ znth (gSources g) m < pr)) ↔
       GateValidHFS vc pr g by
-    simpa [gateValidHFSDef, gTag, gIdx1, numeral_eq_natCast, program_le_self, coefficient_le_self,
-      hj2, his, lh_bound] using this
+    simpa [gateValidHFSDef, gTag, gIdx1, numeral_eq_natCast, program_le_self, coefficient_le_self, hj2, his, lh_bound] using this
   unfold GateValidHFS
   exact or_congr_right <| or_congr_right <| or_congr_right <| or_congr_right <| or_congr_right <|
     and_congr_right fun _ => forall_congr' fun m => imp_congr_right fun _ =>
@@ -1656,20 +1653,8 @@ def parseCircuitHFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
 @[simp] theorem parseCircuitHFSDef_eval (r xs : V) :
     parseCircuitHFSDef.val.Evalb ![r, xs] ↔ r = parseCircuitHFS xs := by
   classical
-  rw [parseCircuitHFSDef]; eval_sigma; unfold parseCircuitHFS; simp only [ne_eq]
-  constructor
-  · rintro ⟨ny, ly, u1, u2, u3, u4, hny, hly, hu1, ⟨_, _, rfl, rfl, hu2⟩, ⟨_, _, rfl, rfl, hu3⟩,
-      ⟨_, _, _, _, rfl, rfl, rfl, rfl, hu4⟩, c, ⟨_, _, _, _, _, _, rfl, rfl, rfl, rfl, rfl, rfl, hc⟩,
-      _, pend, rfl, hpend, h⟩
-    rw [← hny, ← hly, ← hu1, ← hu2, ← hu3, ← hu4, ← hc, ← hpend]; exact ite6_iff.mp h
-  · intro hr
-    set ny := norm xs; set ly := lh ny; set u1 := parseUnaryAt ny 0
-    set u2 := parseUnaryAt ny (π₂ (u1 - 1)); set u3 := parseUnaryAt ny (π₂ (u2 - 1))
-    set u4 := parseGatesAt ny (π₂ (u3 - 1)) (π₁ (u2 - 1))
-    set c := pack (π₁ (u1 - 1)) (π₁ (u4 - 1)) (π₁ (u3 - 1)); set pend := π₂ (u4 - 1)
-    exact ⟨ny, ly, u1, u2, u3, u4, rfl, rfl, rfl, ⟨_, _, rfl, rfl, rfl⟩, ⟨_, _, rfl, rfl, rfl⟩,
-      ⟨_, _, _, _, rfl, rfl, rfl, rfl, rfl⟩, c, ⟨_, _, _, _, _, _, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩,
-      _, pend, rfl, rfl, ite6_iff.mpr hr⟩
+  rw [parseCircuitHFSDef]; unfold parseCircuitHFS; dsimp only
+  eval_sigma; simp only [exists_eq_left, exists_eq_left', exists_and_left, exists_and_right, ne_eq, ite6_iff]
 
 instance parseCircuitHFS_defined : 𝚺ᴬ₁-Function₁[V] parseCircuitHFS via parseCircuitHFSDef := def1 parseCircuitHFSDef_eval
 instance parseCircuitHFS_definable : 𝚺ᴬ₁-Function₁[V] parseCircuitHFS := parseCircuitHFS_defined.to_definable
@@ -1757,7 +1742,8 @@ def mapLookupHFSDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “w vs is. ∃ l, !lhDef l is ∧ !mapLookupIterDef w l vs is”
 /-- Evaluation correctness of `mapLookupHFSDef`. -/
 @[simp] theorem mapLookupHFSDef_eval (w vs is : V) :
-    mapLookupHFSDef.val.Evalb ![w, vs, is] ↔ w = mapLookupHFS vs is := by simp [mapLookupHFSDef, mapLookupHFS]
+    mapLookupHFSDef.val.Evalb ![w, vs, is] ↔ w = mapLookupHFS vs is := by
+  rw [mapLookupHFSDef]; unfold mapLookupHFS; fast_def_eval
 instance mapLookupHFS_defined : 𝚺ᴬ₁-Function₂[V] mapLookupHFS via mapLookupHFSDef := def2 mapLookupHFSDef_eval
 instance mapLookupHFS_definable : 𝚺ᴬ₁-Function₂[V] mapLookupHFS := mapLookupHFS_defined.to_definable
 
@@ -1831,9 +1817,8 @@ def evalGateValDef (OValDef : 𝚺ᴬ₁.Semisentence 3) : 𝚺ᴬ₁.Semisenten
 @[simp] theorem evalGateValDef_eval (OVal : V → V → V) {OValDef : 𝚺ᴬ₁.Semisentence 3}
     (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef) (b param z vs g : V) :
     (evalGateValDef OValDef).val.Evalb ![b, param, z, vs, g] ↔ b = evalGateVal OVal param z vs g := by
-  have := hO; rw [evalGateValDef]; eval_sigma; unfold evalGateVal gTag gIdx1; dsimp only
-  exact ⟨by unfold_ex_bwd; exact (ite6_branch ex1_iff ex2_ite2_and ex2_ite_chain).mp (by assumption),
-         by intro hr; intro_ex_eqs; exact (ite6_branch ex1_iff ex2_ite2_and ex2_ite_chain).mpr hr⟩
+  have := hO; rw [evalGateValDef]; unfold evalGateVal gTag gIdx1; dsimp only; fast_def_eval
+  exact ite6_branch Iff.rfl ite2_iff ite_iff
 
 /-- `𝚺ᴬ₁`-definability of `evalGateVal` via `evalGateValDef`. -/
 theorem evalGateVal_defined (OVal : V → V → V) {OValDef : 𝚺ᴬ₁.Semisentence 3}
@@ -1849,15 +1834,7 @@ theorem evalGateVal_defined (OVal : V → V → V) {OValDef : 𝚺ᴬ₁.Semisen
 theorem evalGateVal_lt_two (OVal : V → V → V) (param z vs g : V) :
     evalGateVal OVal param z vs g < 2 := by
   unfold evalGateVal; dsimp only
-  split_ifs
-  · exact t2
-  · exact one_lt_two
-  · exact lookupBitHFS_lt_two _ _
-  · exact lt_of_le_of_lt (sub_le_self 1 _) one_lt_two
-  · exact one_lt_two
-  · exact t2
-  · exact one_lt_two
-  · exact t2
+  split_ifs <;> first | exact t2 | exact one_lt_two | exact lookupBitHFS_lt_two _ _ | exact lt_of_le_of_lt (sub_le_self 1 _) one_lt_two
 
 /-- Primitive-recursion blueprint evaluating a sequence of gates `gs` one wire at a time relative to `OValDef`. -/
 def evalGatesBlueprint (OValDef : 𝚺ᴬ₁.Semisentence 3) : PR.Blueprint 3 where
@@ -2262,7 +2239,8 @@ def mkBits3Def : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
   “w b0 b1 b2. ∃ s1 s2, !seqConsDef s1 0 b0 ∧ !seqConsDef s2 s1 b1 ∧ !seqConsDef w s2 b2”
 /-- Evaluation correctness of `mkBits3Def`. -/
 @[simp] theorem mkBits3Def_eval (w b0 b1 b2 : V) :
-    mkBits3Def.val.Evalb ![w, b0, b1, b2] ↔ w = mkBits3 b0 b1 b2 := by simp [mkBits3Def, mkBits3]
+    mkBits3Def.val.Evalb ![w, b0, b1, b2] ↔ w = mkBits3 b0 b1 b2 := by
+  rw [mkBits3Def]; unfold mkBits3; fast_def_eval
 instance mkBits3_defined : 𝚺ᴬ₁-Function₃[V] mkBits3 via mkBits3Def := def3 mkBits3Def_eval
 instance mkBits3_definable : 𝚺ᴬ₁-Function₃[V] mkBits3 := mkBits3_defined.to_definable
 
@@ -2344,13 +2322,11 @@ theorem sliceWord_step3 {y pos : V} (hy : Word y) (hpos : pos + 3 ≤ lh y) :
     · simpa using hz0.symm
     · rcases zero_or_succ k1 with rfl | ⟨k2, rfl⟩
       · simpa using hz1.symm
-      · have hk2_lt : 2 + k2 < 2 + 1 := by
+      · have hk2 : k2 = 0 := by
           rw [← two_add_one_eq_three] at hk
-          simpa [← one_add_one_eq_two, add_assoc, add_comm, add_left_comm] using hk
-        have hk2_lt1 : k2 < 0 + 1 := by simpa using lt_of_add_lt_add_left' hk2_lt
-        have hk2 : k2 = 0 := le_antisymm (lt_succ_iff_le.mp hk2_lt1) (z0 k2)
-        subst hk2
-        simpa [← one_add_one_eq_two, add_assoc] using hz2.symm
+          have hk2_lt : 2 + k2 < 2 + 1 := by simpa [← one_add_one_eq_two, add_assoc, add_comm, add_left_comm] using hk
+          exact le_antisymm (lt_succ_iff_le.mp (by simpa using lt_of_add_lt_add_left' hk2_lt)) (z0 k2)
+        subst hk2; simpa [← one_add_one_eq_two, add_assoc] using hz2.symm
 
 /-- Maps gate tag `t ∈ {0..5}` to its 3-bit opcode word (`000` through `101`). -/
 noncomputable def tag3HFS (t : V) : V :=
@@ -2414,8 +2390,7 @@ def encodeGateFromDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
 /-- Evaluation correctness of `encodeGateFromDef`. -/
 @[simp] theorem encodeGateFromDef_eval (w s g : V) :
     encodeGateFromDef.val.Evalb ![w, s, g] ↔ w = encodeGateFrom s g := by
-  rw [encodeGateFromDef]; eval_sigma; unfold encodeGateFrom gTag gIdx1; dsimp only
-  exact ⟨by unfold_ex_bwd; exact ite4_branch.mp (by assumption), by intro hr; intro_ex_eqs; exact ite4_branch.mpr hr⟩
+  rw [encodeGateFromDef]; unfold encodeGateFrom gTag gIdx1; dsimp only; fast_def_eval; exact ite4_branch
 
 instance encodeGateFrom_defined : 𝚺ᴬ₁-Function₂[V] encodeGateFrom via encodeGateFromDef := def2 encodeGateFromDef_eval
 instance encodeGateFrom_definable : 𝚺ᴬ₁-Function₂[V] encodeGateFrom := encodeGateFrom_defined.to_definable
@@ -2477,11 +2452,10 @@ theorem parseGateAt_prefix {s g : V} (hs : Word s) (hcan : CanonicalGateHFS g) {
       lh s + 3 < lh w + 1 ∧ znth w (lh s) = b0 ∧ znth w (lh s + 1) = b1 ∧ znth w (lh s + 2) = b2 := by
     intro b0 b1 b2 hb0 hb1 hb2 hl3 hp3
     obtain ⟨_, hlc, _, z0, z1, z2⟩ := concatWord_mkBits3_spec hs hb0 hb1 hb2
-    have hlt3 : lh s + 3 ≤ lh w := hlc ▸ hl3
-    refine ⟨lt_succ_iff_le.mpr hlt3, ?_, ?_, ?_⟩
-    · rw [hp3 (lh s) (by rw [hlc]; exact lt_add_of_pos_right _ (by norm_num)), z0]
-    · rw [hp3 (lh s + 1) (by rw [hlc, show lh s + 3 = (lh s + 1) + 2 by rw [add_assoc]; norm_num]; exact lt_add_of_pos_right _ t2), z1]
-    · rw [hp3 (lh s + 2) (by rw [hlc, show lh s + 3 = (lh s + 2) + 1 by rw [add_assoc]; norm_num]; exact lt_add_one _), z2]
+    refine ⟨lt_succ_iff_le.mpr (hlc ▸ hl3),
+      (hp3 (lh s) (by rw [hlc]; exact lt_add_of_pos_right _ (by norm_num))).trans z0,
+      (hp3 (lh s + 1) (by rw [hlc, show lh s + 3 = (lh s + 1) + 2 by rw [add_assoc]; norm_num]; exact lt_add_of_pos_right _ t2)).trans z1,
+      (hp3 (lh s + 2) (by rw [hlc, show lh s + 3 = (lh s + 2) + 1 by rw [add_assoc]; norm_num]; exact lt_add_one _)).trans z2⟩
   have hconst : ∀ {t b2 gt : V}, b2 < 2 → encodeGateFrom s (packGate t 0 0 0) = concatWord s (mkBits3 0 0 b2) →
       (lh s + 3 < lh w + 1 ∧ znth w (lh s) = 0 ∧ znth w (lh s + 1) = 0 ∧ znth w (lh s + 2) = b2 → gateTagAt w (lh s) = gt) →
       (gateTagAt w (lh s) = gt → parseGateAt w (lh s) = ⟪packGate t 0 0 0, lh s + 3⟫ + 1) →
@@ -2489,74 +2463,57 @@ theorem parseGateAt_prefix {s g : V} (hs : Word s) (hcan : CanonicalGateHFS g) {
       parseGateAt w (lh s) = ⟪packGate t 0 0 0, lh (encodeGateFrom s (packGate t 0 0 0))⟫ + 1 := by
     intro t b2 gt hb2 henc hgt hpg hl hp
     rw [hpg (hgt (htag3 0 0 b2 t2 t2 hb2 (henc ▸ hl) (henc ▸ hp))), henc, (concatWord_mkBits3_spec hs t2 t2 hb2).2.1]
-  have hunary : ∀ {t b2 gt i1 : V}, b2 < 2 → encodeGateFrom s (packGate t i1 0 0) = appendUnary (concatWord s (mkBits3 0 1 b2)) i1 →
+  have h_u1 : ∀ {b0 b1 b2 a1 : V}, b0 < 2 → b1 < 2 → b2 < 2 →
+      let u1 := appendUnary (concatWord s (mkBits3 b0 b1 b2)) a1
+      lh u1 ≤ lh w → (∀ i < lh u1, znth w i = znth u1 i) →
+      (lh s + 3 < lh w + 1 ∧ znth w (lh s) = b0 ∧ znth w (lh s + 1) = b1 ∧ znth w (lh s + 2) = b2) ∧
+        Word u1 ∧ parseUnaryAt w (lh s + 3) = ⟪a1, lh u1⟫ + 1 := by
+    intro b0 b1 b2 a1 hb0 hb1 hb2 u1 hlu hp
+    have hs3 := concatWord_mkBits3_spec hs hb0 hb1 hb2
+    have hl3 : lh (concatWord s (mkBits3 b0 b1 b2)) ≤ lh u1 := by rw [appendUnary_lh hs3.1.1]; exact le_add2
+    refine ⟨htag3 b0 b1 b2 hb0 hb1 hb2 (le_trans hl3 hlu)
+      (fun i hi => (hp i (lt_of_lt_of_le hi hl3)).trans (appendUnary_znth_old hs3.1.1 a1 hi)),
+      appendUnary_word hs3.1 a1,
+      by simpa [u1, hs3.2.1, appendUnary_lh hs3.1.1] using parseUnaryAt_prefix hs3.1.1 a1 hlu hp⟩
+  have hunary : ∀ {t b2 gt i1 : V}, b2 < 2 →
+      encodeGateFrom s (packGate t i1 0 0) = appendUnary (concatWord s (mkBits3 0 1 b2)) i1 →
       (lh s + 3 < lh w + 1 ∧ znth w (lh s) = 0 ∧ znth w (lh s + 1) = 1 ∧ znth w (lh s + 2) = b2 → gateTagAt w (lh s) = gt) →
       (gateTagAt w (lh s) = gt → parseUnaryAt w (lh s + 3) = ⟪i1, lh (appendUnary (concatWord s (mkBits3 0 1 b2)) i1)⟫ + 1 →
         parseGateAt w (lh s) = ⟪packGate t i1 0 0, lh (appendUnary (concatWord s (mkBits3 0 1 b2)) i1)⟫ + 1) →
       lh (encodeGateFrom s (packGate t i1 0 0)) ≤ lh w → (∀ i < lh (encodeGateFrom s (packGate t i1 0 0)), znth w i = znth (encodeGateFrom s (packGate t i1 0 0)) i) →
       parseGateAt w (lh s) = ⟪packGate t i1 0 0, lh (encodeGateFrom s (packGate t i1 0 0))⟫ + 1 := by
     intro t b2 gt i1 hb2 henc hgt hpg hl hp
-    set s3 := concatWord s (mkBits3 0 1 b2); have hs3 := concatWord_mkBits3_spec hs t2 one_lt_two hb2
-    have hl3 : lh s3 ≤ lh (appendUnary s3 i1) := by rw [appendUnary_lh hs3.1.1]; exact le_add2
-    have hgt' := hgt (htag3 0 1 b2 t2 one_lt_two hb2 (le_trans hl3 (henc ▸ hl))
-      (fun i hi => (hp i (henc ▸ lt_of_lt_of_le hi hl3)).trans (by rw [henc]; exact appendUnary_znth_old hs3.1.1 i1 hi)))
-    have hu1 : parseUnaryAt w (lh s + 3) = ⟪i1, lh (appendUnary s3 i1)⟫ + 1 := by
-      simpa [s3, hs3.2.1, appendUnary_lh hs3.1.1] using parseUnaryAt_prefix hs3.1.1 i1 (henc ▸ hl) (henc ▸ hp)
-    rw [henc]; exact hpg hgt' hu1
+    obtain ⟨ht, _, hu1⟩ := h_u1 t2 one_lt_two hb2 (henc ▸ hl) (henc ▸ hp)
+    rw [henc]; exact hpg (hgt ht) hu1
   rcases hcan with rfl | rfl | ⟨_, hg⟩ | ⟨_, hg⟩ | ⟨_, hg⟩ | ⟨_, hseq, hg⟩
   · exact hconst (gt := 1) t2 (by simp [encodeGateFrom, tag3HFS]) (fun h => by simp [gateTagAt, h.1, h.2.1, h.2.2.1, h.2.2.2]) (fun h => by simp [parseGateAt, h]) hlen hpre
   · exact hconst (gt := 2) one_lt_two (by simp [encodeGateFrom, tag3HFS]) (fun h => by simp [gateTagAt, h.1, h.2.1, h.2.2.1, h.2.2.2]) (fun h => by simp [parseGateAt, h]) hlen hpre
   · rw [hg] at hlen hpre ⊢; exact hunary (gt := 3) t2 (by simp [encodeGateFrom, tag3HFS]) (fun h => by simp [gateTagAt, h.1, h.2.1, h.2.2.1, h.2.2.2]) (fun h hu => by simp [parseGateAt, h, hu]) hlen hpre
   · rw [hg] at hlen hpre ⊢; exact hunary (gt := 4) one_lt_two (by simp [encodeGateFrom, tag3HFS]) (fun h => by simp [gateTagAt, h.1, h.2.1, h.2.2.1, h.2.2.2]) (fun h hu => by simp [parseGateAt, h, hu]) hlen hpre
   · rw [hg] at hlen hpre ⊢
-    set i1 := gIdx1 g; set j2 := gIdx2 g
-    set s3 := concatWord s (mkBits3 1 0 0)
-    set u1 := appendUnary s3 i1
-    have hs3_spec := concatWord_mkBits3_spec hs one_lt_two t2 t2
-    have hu1_w : Word u1 := appendUnary_word hs3_spec.1 i1
-    have henc : encodeGateFrom s (packGate 4 i1 j2 0) = appendUnary u1 j2 := by
-      simp [encodeGateFrom, tag3HFS, s3, u1]
+    set i1 := gIdx1 g; set j2 := gIdx2 g; set u1 := appendUnary (concatWord s (mkBits3 1 0 0)) i1
+    have henc : encodeGateFrom s (packGate 4 i1 j2 0) = appendUnary u1 j2 := by simp [encodeGateFrom, tag3HFS, u1]
     have hlu1 : lh u1 ≤ lh (appendUnary u1 j2) := by
-      rw [appendUnary_lh hu1_w.1]; exact le_add2
-    have hl3 : lh s3 ≤ lh u1 := by
-      rw [appendUnary_lh hs3_spec.1.1]; exact le_add2
-    have hp_u1 : ∀ i < lh u1, znth w i = znth u1 i := fun i hi =>
-      (hpre i (henc ▸ lt_of_lt_of_le hi hlu1)).trans (by rw [henc]; exact appendUnary_znth_old hu1_w.1 j2 hi)
-    obtain ⟨hlt, z0, z1, z2⟩ := htag3 1 0 0 one_lt_two t2 t2
-      (le_trans hl3 (le_trans hlu1 (henc ▸ hlen)))
-      (fun i hi => (hp_u1 i (lt_of_lt_of_le hi hl3)).trans (appendUnary_znth_old hs3_spec.1.1 i1 hi))
+      rw [appendUnary_lh (appendUnary_word (concatWord_mkBits3_spec hs one_lt_two t2 t2).1 i1).1]; exact le_add2
+    obtain ⟨⟨hlt, z0, z1, z2⟩, hu1_w, hp1⟩ := h_u1 one_lt_two t2 t2 (le_trans hlu1 (henc ▸ hlen))
+      fun i hi => (hpre i (henc ▸ lt_of_lt_of_le hi hlu1)).trans
+        (by rw [henc]; exact appendUnary_znth_old (appendUnary_word (concatWord_mkBits3_spec hs one_lt_two t2 t2).1 i1).1 j2 hi)
     have hgt : gateTagAt w (lh s) = 5 := by simp [gateTagAt, hlt, z0, z1, z2]
-    have hp1 : parseUnaryAt w (lh s + 3) = ⟪i1, lh u1⟫ + 1 := by
-      simpa [s3, u1, hs3_spec.2.1, appendUnary_lh hs3_spec.1.1] using
-        parseUnaryAt_prefix hs3_spec.1.1 i1 (le_trans hlu1 (henc ▸ hlen)) hp_u1
     have hp2 : parseUnaryAt w (lh u1) = ⟪j2, lh (appendUnary u1 j2)⟫ + 1 := by
-      simpa [s3, u1, appendUnary_lh hu1_w.1] using parseUnaryAt_prefix hu1_w.1 j2 (henc ▸ hlen) (henc ▸ hpre)
-    simp [parseGateAt, hgt, hp1, hp2, henc]
+      simpa [u1, appendUnary_lh hu1_w.1] using parseUnaryAt_prefix hu1_w.1 j2 (henc ▸ hlen) (henc ▸ hpre)
+    simp [parseGateAt, hgt, hp1, hp2, henc, u1]
   · rw [hg] at hlen hpre ⊢
-    set is := gSources g
-    set s3 := concatWord s (mkBits3 1 0 1)
-    set u1 := appendUnary s3 (lh is)
-    have hs3_spec := concatWord_mkBits3_spec hs one_lt_two t2 one_lt_two
-    have hu1_w : Word u1 := appendUnary_word hs3_spec.1 (lh is)
-    have henc : encodeGateFrom s (packGate 5 0 0 is) = encodeFieldsFrom u1 is (lh is) := by
-      simp [encodeGateFrom, tag3HFS, s3, u1]
-    obtain ⟨hm_le, hm_pre⟩ := encodeFieldsFrom_mono hu1_w is (lh is) 0 (z0 _)
+    set is := gSources g; set u1 := appendUnary (concatWord s (mkBits3 1 0 1)) (lh is)
+    have henc : encodeGateFrom s (packGate 5 0 0 is) = encodeFieldsFrom u1 is (lh is) := by simp [encodeGateFrom, tag3HFS, u1]
+    have hu1_0 : Word u1 := appendUnary_word (concatWord_mkBits3_spec hs one_lt_two t2 one_lt_two).1 (lh is)
+    obtain ⟨hm_le, hm_pre⟩ := encodeFieldsFrom_mono hu1_0 is (lh is) 0 (z0 _)
     rw [encodeFieldsFrom_zero] at hm_le hm_pre
-    have hl3 : lh s3 ≤ lh u1 := by
-      rw [appendUnary_lh hs3_spec.1.1]; exact le_add2
-    have hp_u1 : ∀ i < lh u1, znth w i = znth u1 i := fun i hi =>
-      (hpre i (henc ▸ lt_of_lt_of_le hi hm_le)).trans (by rw [henc]; exact hm_pre i hi)
-    obtain ⟨hlt, z0, z1, z2⟩ := htag3 1 0 1 one_lt_two t2 one_lt_two
-      (le_trans hl3 (le_trans hm_le (henc ▸ hlen)))
-      (fun i hi => (hp_u1 i (lt_of_lt_of_le hi hl3)).trans (appendUnary_znth_old hs3_spec.1.1 (lh is) hi))
+    obtain ⟨⟨hlt, z0, z1, z2⟩, hu1_w, hp1⟩ := h_u1 one_lt_two t2 one_lt_two (le_trans hm_le (henc ▸ hlen))
+      fun i hi => (hpre i (henc ▸ lt_of_lt_of_le hi hm_le)).trans (by rw [henc]; exact hm_pre i hi)
     have hgt : gateTagAt w (lh s) = 6 := by simp [gateTagAt, hlt, z0, z1, z2]
-    have hp1 : parseUnaryAt w (lh s + 3) = ⟪lh is, lh u1⟫ + 1 := by
-      simpa [s3, u1, hs3_spec.2.1, appendUnary_lh hs3_spec.1.1] using
-        parseUnaryAt_prefix hs3_spec.1.1 (lh is) (le_trans hm_le (henc ▸ hlen)) hp_u1
     have hp2 : parseFieldsAt w (lh u1) (lh is) = ⟪is, lh (encodeFieldsFrom u1 is (lh is))⟫ + 1 := by
-      simpa [sliceWord_self hseq] using
-        parseFieldsAt_prefix hu1_w is (lh is) (henc ▸ hlen) (henc ▸ hpre) (lh is) (le_refl _)
-    simp [parseGateAt, hgt, hp1, hp2, henc]
+      simpa [sliceWord_self hseq] using parseFieldsAt_prefix hu1_w is (lh is) (henc ▸ hlen) (henc ▸ hpre) (lh is) (le_refl _)
+    simp [parseGateAt, hgt, hp1, hp2, henc, u1]
 
 private theorem gateTagAt_bits {y pos : V} :
     (gateTagAt y pos = 1 → pos + 3 ≤ lh y ∧ znth y pos = 0 ∧ znth y (pos + 1) = 0 ∧ znth y (pos + 2) = 0) ∧
@@ -2746,7 +2703,8 @@ def encodeCircuitHFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
 
 /-- Evaluation correctness of `encodeCircuitHFSDef`. -/
 @[simp] theorem encodeCircuitHFSDef_eval (w c : V) :
-    encodeCircuitHFSDef.val.Evalb ![w, c] ↔ w = encodeCircuitHFS c := by simp [encodeCircuitHFSDef, encodeCircuitHFS]
+    encodeCircuitHFSDef.val.Evalb ![w, c] ↔ w = encodeCircuitHFS c := by
+  rw [encodeCircuitHFSDef]; unfold encodeCircuitHFS; fast_def_eval
 instance encodeCircuitHFS_defined : 𝚺ᴬ₁-Function₁[V] encodeCircuitHFS via encodeCircuitHFSDef := def1 encodeCircuitHFSDef_eval
 instance encodeCircuitHFS_definable : 𝚺ᴬ₁-Function₁[V] encodeCircuitHFS := encodeCircuitHFS_defined.to_definable
 
@@ -2937,7 +2895,8 @@ def oracleSourcesDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “w n. ∃ s0 r, !seqConsDef s0 0 n ∧ !rangeSeqDef r n ∧ !concatSeqIterDef w n s0 r”
 /-- Evaluation correctness of `oracleSourcesDef`. -/
 @[simp] theorem oracleSourcesDef_eval (w n : V) :
-    oracleSourcesDef.val.Evalb ![w, n] ↔ w = oracleSources n := by simp [oracleSourcesDef, oracleSources]
+    oracleSourcesDef.val.Evalb ![w, n] ↔ w = oracleSources n := by
+  rw [oracleSourcesDef]; unfold oracleSources; fast_def_eval
 instance oracleSources_defined : 𝚺ᴬ₁-Function₁[V] oracleSources via oracleSourcesDef := def1 oracleSourcesDef_eval
 instance oracleSources_definable : 𝚺ᴬ₁-Function₁[V] oracleSources := oracleSources_defined.to_definable
 
@@ -2977,7 +2936,8 @@ def testCircuitGatesDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
 
 /-- Evaluation correctness of `testCircuitGatesDef`. -/
 @[simp] theorem testCircuitGatesDef_eval (gs n : V) :
-    testCircuitGatesDef.val.Evalb ![gs, n] ↔ gs = testCircuitGates n := by simp [testCircuitGatesDef, testCircuitGates, numeral_eq_natCast]
+    testCircuitGatesDef.val.Evalb ![gs, n] ↔ gs = testCircuitGates n := by
+  rw [testCircuitGatesDef]; unfold testCircuitGates; fast_def_eval
 instance testCircuitGates_defined : 𝚺ᴬ₁-Function₁[V] testCircuitGates via testCircuitGatesDef := def1 testCircuitGatesDef_eval
 instance testCircuitGates_definable : 𝚺ᴬ₁-Function₁[V] testCircuitGates := testCircuitGates_defined.to_definable
 
@@ -3027,7 +2987,8 @@ def testCircuitHFSDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
   “w n. ∃ gs c, !testCircuitGatesDef gs n ∧ !packDef c n gs (n + 1) ∧ !encodeCircuitHFSDef w c”
 /-- Evaluation correctness of `testCircuitHFSDef`. -/
 @[simp] theorem testCircuitHFSDef_eval (w n : V) :
-    testCircuitHFSDef.val.Evalb ![w, n] ↔ w = testCircuitHFS n := by simp [testCircuitHFSDef, testCircuitHFS, testCircuitStruct]
+    testCircuitHFSDef.val.Evalb ![w, n] ↔ w = testCircuitHFS n := by
+  rw [testCircuitHFSDef]; unfold testCircuitHFS testCircuitStruct; fast_def_eval
 instance testCircuitHFS_defined : 𝚺ᴬ₁-Function₁[V] testCircuitHFS via testCircuitHFSDef := def1 testCircuitHFSDef_eval
 instance testCircuitHFS_definable : 𝚺ᴬ₁-Function₁[V] testCircuitHFS := testCircuitHFS_defined.to_definable
 
@@ -3324,9 +3285,8 @@ noncomputable def evalGateProp (O : ArithmeticSemisentence 1) (z vs g : V) : V :
 @[simp] theorem evalGateRel_eval (O : ArithmeticSemisentence 1) (b z vs g : V) :
     (evalGateRel O).Evalb ![b, z, vs, g] ↔ b = evalGateProp O z vs g := by
   classical
-  rw [evalGateRel]; eval_sigma; unfold evalGateProp evalGateVal gTag gIdx1; dsimp only
-  exact ⟨by unfold_ex_bwd; exact (ite6_branch ex1_iff ex2_ite2_and ex1_ite_b01).mp (by assumption),
-         by intro hr; intro_ex_eqs; exact (ite6_branch ex1_iff ex2_ite2_and ex1_ite_b01).mpr hr⟩
+  rw [evalGateRel]; unfold evalGateProp evalGateVal gTag gIdx1; dsimp only; fast_def_eval
+  simpa only [ite_b01] using ite6_branch Iff.rfl ite2_iff ite_iff
 
 /-- Semantic predicate characterizing an HFS sequence `tr` of length `k + 1` recording prefix wire-value vectors during gate-by-gate evaluation under oracle `O`. -/
 def IsGateTrace (O : ArithmeticSemisentence 1) (z gs k tr : V) : Prop :=
@@ -3543,12 +3503,17 @@ theorem satFormula_testCircuitHFS [V↓[ℒₒᵣ] ⊧* Peano] (O : ArithmeticSe
 
 end TierBCircuitModel
 
+local macro "pa_simpa_ns" "using" h:term : tactic =>
+  `(tactic| simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton,
+    Matrix.fun_eq_vec_two, Matrix.fun_eq_vec_three, Matrix.fun_eq_vec_four, numeral_eq_natCast,
+    -satFormula_eval] using $h)
+
 /-- `Peano` theorem: wordwise-equivalent oracle formulas induce equivalent circuit satisfiability formulas `satFormula O₁ ↔ satFormula O₂`. -/
 theorem pa_sat_transport (O₁ O₂ : ArithmeticSemisentence 1) :
     Peano ⊢ (“(∀ q, !wordDef.val q → (!O₁ q ↔ !O₂ q)) → ∀ xs, (!(satFormula O₁) xs ↔ !(satFormula O₂) xs)” : ArithmeticSentence) := by
   apply complete.{0} Peano _; intro M _ _
   suffices ∀ (h : ∀ q : M, Word q → (O₁.Evalb ![q] ↔ O₂.Evalb ![q])) (xs : M), (satFormula O₁).Evalb ![xs] ↔ (satFormula O₂).Evalb ![xs] by
-    simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton, -satFormula_eval] using this
+    pa_simpa_ns using this
   exact fun hag _ => satFormula_congr_short fun q hq _ => hag q hq
 
 /-- `Peano` theorem: local short-query transport of `satFormula` on `xs` when `O₁` and `O₂` agree on all binary words shorter than `wlen xs`. -/
@@ -3558,7 +3523,7 @@ theorem pa_sat_transport_short (O₁ O₂ : ArithmeticSemisentence 1) :
   apply complete.{0} Peano _; intro M _ _
   suffices ∀ (xs : M), (∀ q : M, Word q → lh q < wlen xs → (O₁.Evalb ![q] ↔ O₂.Evalb ![q])) →
       ((satFormula O₁).Evalb ![xs] ↔ (satFormula O₂).Evalb ![xs]) by
-    simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton, Matrix.fun_eq_vec_two, -satFormula_eval] using this
+    pa_simpa_ns using this
   exact fun _ hag => satFormula_congr_short hag
 
 /-- `Peano` theorem: whenever an oracle formula `O` agrees wordwise with a `𝚺ᴬ₁`-defined oracle `OValDef`, `satFormula O` agrees with `satBoolValDef OValDef`. -/
@@ -3571,8 +3536,8 @@ theorem pa_sat_agrees_defined (O : ArithmeticSemisentence 1) (OValDef : 𝚺ᴬ�
   obtain ⟨OVal, hO⟩ := hdef (V := M)
   suffices ∀ (param : M) (hag : ∀ q : M, Word q → (O.Evalb ![q] ↔ 1 = OVal param q)) (xs : M),
       (satFormula O).Evalb ![xs] ↔ 1 = satBoolVal OVal hO param xs by
-    simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton,
-      Matrix.fun_eq_vec_three, hO.iff, (satBoolVal_defined OVal hO).iff, -satFormula_eval] using this
+    simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton, Matrix.fun_eq_vec_two,
+      Matrix.fun_eq_vec_three, numeral_eq_natCast, hO.iff, (satBoolVal_defined OVal hO).iff, -satFormula_eval] using this
   intro param hag xs
   exact (satFormula_iff_satBoolVal OVal hO (fun q hq _ => (hag q hq).trans eq_comm)).trans eq_comm
 
@@ -3584,8 +3549,7 @@ theorem pa_testCircuit_sat (O : ArithmeticSemisentence 1) :
   apply complete.{0} Peano _; intro M _ _
   suffices ∀ n : M, (satFormula O).Evalb ![testCircuitHFS n] ↔
       ∃ z : M, Word z ∧ n = lh z ∧ O.Evalb ![prependBit 1 z] by
-    simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton,
-      Matrix.fun_eq_vec_two, Matrix.fun_eq_vec_three, -satFormula_eval] using this
+    pa_simpa_ns using this
   intro n
   exact (satFormula_testCircuitHFS O n).trans
     (exists_congr fun z => and_congr_right fun _ => and_congr_left fun _ => eq_comm)
@@ -3984,12 +3948,10 @@ theorem satBoolVal_nat (OVal : Nat → Nat → Nat) {OValDef : 𝚺ᴬ₁.Semise
             by rw [evaluateCircuitVal_nat OVal hO param A hA, hev]; rfl⟩
   rcases le_one_iff_eq_zero_or_one.mp
       (lt_two_iff_le_one.mp (satBoolVal_lt_two OVal hO param (encodeWordNat xs))) with h0 | h1
-  · cases hs : PNP.CircuitClosureOracle.satBool A xs
-    · simpa [hs] using h0
-    · exact False.elim (Nat.zero_ne_one (h0.symm.trans (hiff.mpr hs)))
-  · cases hs : PNP.CircuitClosureOracle.satBool A xs
-    · exact False.elim (Bool.false_ne_true (hs.symm.trans (hiff.mp h1)))
-    · simpa [hs] using h1
+  · cases hs : PNP.CircuitClosureOracle.satBool A xs <;>
+      first | simpa [hs] using h0 | exact False.elim (Nat.zero_ne_one (h0.symm.trans (hiff.mpr hs)))
+  · cases hs : PNP.CircuitClosureOracle.satBool A xs <;>
+      first | exact False.elim (Bool.false_ne_true (hs.symm.trans (hiff.mp h1))) | simpa [hs] using h1
 
 /-- On `Nat`, `testCircuitHFS n` equals `encodeWordNat (OracleCircuitFresh.input n)`. -/
 theorem testCircuitHFS_nat (n : Nat) :
@@ -4001,18 +3963,14 @@ theorem testCircuitHFS_nat (n : Nat) :
       simp [Nat.add_comm]
     apply h1.lh_ext h2 hl
     intro i a b ha hb
-    have hi0 := h1.lt_lh_of_mem ha
-    rw [oracleSources_lh] at hi0
-    have hi : i < 1 + n := hi0
-    rw [← h1.znth_eq_of_mem ha, ← h2.znth_eq_of_mem hb,
-      encodeNatList_znth (n :: List.range n) (by simp; omega)]
+    have hi : i < 1 + n := oracleSources_lh n ▸ h1.lt_lh_of_mem ha
+    rw [← h1.znth_eq_of_mem ha, ← h2.znth_eq_of_mem hb, encodeNatList_znth (n :: List.range n) (by simp; omega)]
     cases i with
     | zero => simpa using oracleSources_znth_zero (V := Nat) n
     | succ i' =>
         have hi' : i' < n := by omega
-        have hisucc : znth (V := Nat) (oracleSources (V := Nat) n) (i' + 1) = i' := by
-          simpa [Nat.add_comm] using oracleSources_znth_succ (V := Nat) n hi'
-        rw [hisucc]
+        rw [show znth (V := Nat) (oracleSources (V := Nat) n) (i' + 1) = i' by
+          simpa [Nat.add_comm] using oracleSources_znth_succ (V := Nat) n hi']
         simp [hi']
   have hgs : testCircuitGates (V := Nat) n =
       encodeNatList ((testCircuit n).gates.map encodeGateNat) := by
@@ -4023,9 +3981,7 @@ theorem testCircuitHFS_nat (n : Nat) :
       simp [testCircuit]
     apply h1.lh_ext h2 hl
     intro k a b ha hb
-    have hk0 := h1.lt_lh_of_mem ha
-    rw [testCircuitGates_lh] at hk0
-    have hk : k < n + 2 := hk0
+    have hk : k < n + 2 := testCircuitGates_lh n ▸ h1.lt_lh_of_mem ha
     rw [← h1.znth_eq_of_mem ha, ← h2.znth_eq_of_mem hb,
       encodeNatList_znth _ (by simpa [testCircuit] using hk), List.getElem_map]
     by_cases hkn : k < n
@@ -4429,7 +4385,7 @@ private theorem pa_bstar_prefix_one_aux (B : ArithmeticSemisentence 1)
     Peano ⊢ (“∀ z w, !prependBitDef.val w 1 z → ¬!B w” : ArithmeticSentence) := by
   apply complete.{0} Peano _; intro M _ _
   suffices ∀ z : M, ¬B.Evalb ![prependBit 1 z] by
-    simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton, Matrix.fun_eq_vec_three] using this
+    pa_simpa using this
   intro z; rw [hB, bstarVal1_prependBit_one]; exact zero_ne_one
 
 /-- `Peano` theorem: `bstarDef` is false on every `1`-prefixed word `prependBit 1 z`. -/
@@ -4445,8 +4401,7 @@ private theorem pa_bstar_packet_aux (B : ArithmeticSemisentence 1) (S : 𝚺ᴬ�
       (!B w ↔ !S.val 1 e x)” : ArithmeticSentence) := by
   apply complete.{0} Peano _; intro M _ _
   suffices ∀ e x : M, B.Evalb ![encodePacketHFS e x 0] ↔ S.val.Evalb ![1, e, x] by
-    simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton,
-      Matrix.fun_eq_vec_three, Matrix.fun_eq_vec_four] using this
+    pa_simpa using this
   intro e x; rw [hB, hS, bstarVal1_packet]
 
 /-- `Peano` theorem: on packet `encodePacketHFS e x 0`, `bstarDef` is equivalent to `satBoolValDef finiteBstarValDef 1 e x`. -/
@@ -4466,8 +4421,7 @@ private theorem pa_finiteBstar_packet_aux (FB : ArithmeticSemisentence 2) (S : �
   apply complete.{0} Peano _; intro M _ _
   suffices ∀ e x : M, ReservedTable e →
       (FB.Evalb ![e, encodePacketHFS e x 0] ↔ S.val.Evalb ![1, e, x]) by
-    simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton,
-      Matrix.fun_eq_vec_two, Matrix.fun_eq_vec_three, Matrix.fun_eq_vec_four] using this
+    pa_simpa using this
   intro e x he; rw [hFB, hS, finiteBstarVal_packet he]
 
 /-- `Peano` theorem: for any `ReservedTable e`, `finiteBstarDef e` on packet `encodePacketHFS e x 0` is equivalent to `satBoolValDef finiteBstarValDef 1 e x`. -/
@@ -4485,6 +4439,9 @@ end BStarTierB
 section BStarNat
 open PNP.CircuitClosureOracle
 
+private theorem nat_mem_testBit (x i : Nat) : (i ∈ x) ↔ x.testBit i = true := by
+  rw [nat_mem_iff, Nat.testBit_eq_decide_div_mod_eq, decide_eq_true_eq]
+
 /-- On `Nat`, `stepOVal ⟪prev, e⟫ (encodeWordNat q)` matches `prev.testBit (wordRank q) || tableMemNat e q`. -/
 theorem stepOVal_nat (prev e : Nat) (q : List Bool) :
     stepOVal (V := Nat) ⟪prev, e⟫ (encodeWordNat q) =
@@ -4492,9 +4449,7 @@ theorem stepOVal_nat (prev e : Nat) (q : List Bool) :
   classical
   unfold stepOVal
   simp only [pi₁_pair, pi₂_pair, wordRankHFS_encodeWordNat]
-  have hmem : ((wordRank q : Nat) ∈ (prev : Nat)) ↔ prev.testBit (wordRank q) = true := by
-    rw [nat_mem_iff, Nat.testBit_eq_decide_div_mod_eq, decide_eq_true_eq]
-  rw [propext hmem, propext (tableMemNat_iff e q).symm]
+  rw [propext (nat_mem_testBit prev (wordRank q)), propext (tableMemNat_iff e q).symm]
   cases prev.testBit (wordRank q) <;> cases tableMemNat e q <;> simp
 
 /-- On `Nat`, `bstarStepHFS r prev` matches `CircuitClosureOracle.bstarStep r prev`. -/
@@ -4505,11 +4460,10 @@ theorem bstarStepHFS_nat (r prev : Nat) :
   rw [wordUnrankHFS_nat, parsePacketHFS_encodeWordNat]
   rcases hp : PNP.BoundedAcceptance.parse (wordUnrank r) with _ | ⟨e, x, _ | s⟩
   · simp
-  · simp only [sub_nat_eq, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
-    simp only [Nat.add_one_ne_zero, Nat.add_sub_cancel, pi₁_pair, pi₂_pair, not_false_eq_true, and_self, ↓reduceIte]
+  · simp only [sub_nat_eq, OfNat.ofNat, Zero.zero, One.one, natCast_nat, Nat.add_one_ne_zero,
+      Nat.add_sub_cancel, pi₁_pair, pi₂_pair, not_false_eq_true, and_self, ↓reduceIte]
     exact satBoolVal_nat stepOVal stepOVal_defined ⟪prev, e⟫ _ (stepOVal_nat prev e) x
-  · simp only [sub_nat_eq, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
-    simp [Nat.add_sub_cancel, pi₂_pair]
+  · simp [sub_nat_eq, OfNat.ofNat, Zero.zero, One.one, natCast_nat, Nat.add_sub_cancel, pi₂_pair]
 
 /-- On `Nat`, `bstarBitsHFS r` equals `CircuitClosureOracle.bstarBits r`. -/
 theorem bstarBitsHFS_nat (r : Nat) :
@@ -4527,24 +4481,15 @@ theorem bstarVal1_nat (y : List Bool) :
     bstarVal1 (V := Nat) (encodeWordNat y) = if bstar y then 1 else 0 := by
   classical
   unfold bstarVal1 bstar
-  rw [wordRankHFS_encodeWordNat]
-  have hbs : bstarBitsHFS (V := Nat) (wordRank y + 1) =
-      bstarBits (wordRank y + 1) := bstarBitsHFS_nat (wordRank y + 1)
-  rw [hbs]
-  have hmem : ((wordRank y : Nat) ∈ (bstarBits (wordRank y + 1) : Nat)) ↔
-      (bstarBits (wordRank y + 1)).testBit (wordRank y) = true := by
-    rw [nat_mem_iff, Nat.testBit_eq_decide_div_mod_eq, decide_eq_true_eq]
-  rw [propext hmem]
+  rw [wordRankHFS_encodeWordNat, bstarBitsHFS_nat]
+  rw [propext (nat_mem_testBit (bstarBits (wordRank y + 1)) (wordRank y))]
   cases (bstarBits (wordRank y + 1)).testBit (wordRank y) <;> simp
 
 /-- `𝚺ᴬ₁` absoluteness: in any `𝗜𝚺₁` model `V`, `bstarVal1 (encodeWord y)` equals `1` if `bstar y` and `0` otherwise. -/
 theorem bstarVal1_encodeWord_cast {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (y : List Bool) :
     bstarVal1 (encodeWord (V := V) y) = if bstar y then 1 else 0 := by
-  rw [← encodeWordNat_cast]
-  have habs : bstarVal1 ((encodeWordNat y : Nat) : V) =
-      ((bstarVal1 (V := Nat) (encodeWordNat y) : Nat) : V) := by
-    simpa using (DefinedFunction.shigmaOne_absolute_func V bstarVal1_defined bstarVal1_defined ![encodeWordNat y]).symm
-  rw [habs, bstarVal1_nat]
+  rw [← encodeWordNat_cast, show bstarVal1 ((encodeWordNat y : Nat) : V) = ((bstarVal1 (V := Nat) (encodeWordNat y) : Nat) : V) from
+    (DefinedFunction.shigmaOne_absolute_func V bstarVal1_defined bstarVal1_defined ![encodeWordNat y]).symm, bstarVal1_nat]
   cases bstar y <;> simp
 
 /-- On `Nat`, `finiteBstarVal (encodeTableNat S) (encodeWordNat y)` matches `OracleTapeMachine.finiteOracle bstar S y`. -/
@@ -4564,12 +4509,10 @@ theorem finiteBstarVal_encodeWord_cast {V : Type*} [ORingStructure V] [V↓[ℒ�
     (S : List (List Bool)) (y : List Bool) :
     finiteBstarVal (encodeTableNat S : V) (encodeWord (V := V) y) =
       if PNP.OracleTapeMachine.finiteOracle bstar S y then 1 else 0 := by
-  rw [← encodeWordNat_cast]
-  have habs : finiteBstarVal (encodeTableNat S : V) ((encodeWordNat y : Nat) : V) =
-      ((finiteBstarVal (V := Nat) (encodeTableNat S) (encodeWordNat y) : Nat) : V) := by
-    simpa using (DefinedFunction.shigmaOne_absolute_func V finiteBstarVal_defined finiteBstarVal_defined
-      ![encodeTableNat S, encodeWordNat y]).symm
-  rw [habs, finiteBstarVal_nat]
+  rw [← encodeWordNat_cast, show finiteBstarVal (encodeTableNat S : V) ((encodeWordNat y : Nat) : V) =
+    ((finiteBstarVal (V := Nat) (encodeTableNat S) (encodeWordNat y) : Nat) : V) from
+      by simpa using (DefinedFunction.shigmaOne_absolute_func V finiteBstarVal_defined finiteBstarVal_defined
+        ![encodeTableNat S, encodeWordNat y]).symm, finiteBstarVal_nat]
   cases PNP.OracleTapeMachine.finiteOracle bstar S y <;> simp
 
 /-- Every standard finite table `S` whose words all begin with `true` casts to a `ReservedTable` in any `𝗜𝚺₁` model `V`. -/
@@ -4638,7 +4581,8 @@ def repeat9Def : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
     !adjoinDef s5 c s4 ∧ !adjoinDef s6 c s5 ∧ !adjoinDef s7 c s6 ∧ !adjoinDef s8 c s7 ∧ !adjoinDef r c s8”
 
 /-- Evaluation correctness of `repeat9Def`. -/
-@[simp] theorem repeat9Def_eval (r c : V) : repeat9Def.val.Evalb ![r, c] ↔ r = repeat9 c := by simp [repeat9Def, repeat9, nth9]
+@[simp] theorem repeat9Def_eval (r c : V) : repeat9Def.val.Evalb ![r, c] ↔ r = repeat9 c := by
+  rw [repeat9Def]; unfold repeat9 nth9; fast_def_eval
 instance repeat9_defined : 𝚺ᴬ₁-Function₁[V] repeat9 via repeat9Def := def1 repeat9Def_eval
 instance repeat9_definable : 𝚺ᴬ₁-Function₁[V] repeat9 := repeat9_defined.to_definable
 
@@ -4654,7 +4598,8 @@ def wRowDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
 
 /-- Evaluation correctness of `wRowDef`. -/
 @[simp] theorem wRowDef_eval (r c0 c1 c2 : V) :
-    wRowDef.val.Evalb ![r, c0, c1, c2] ↔ r = wRow c0 c1 c2 := by simp [wRowDef, wRow, nth9]
+    wRowDef.val.Evalb ![r, c0, c1, c2] ↔ r = wRow c0 c1 c2 := by
+  rw [wRowDef]; unfold wRow nth9; fast_def_eval
 instance wRow_defined : 𝚺ᴬ₁-Function₃[V] wRow via wRowDef := def3 wRowDef_eval
 instance wRow_definable : 𝚺ᴬ₁-Function₃[V] wRow := wRow_defined.to_definable
 
@@ -4670,7 +4615,8 @@ def qRowDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
 
 /-- Evaluation correctness of `qRowDef`. -/
 @[simp] theorem qRowDef_eval (r c0 c1 c2 : V) :
-    qRowDef.val.Evalb ![r, c0, c1, c2] ↔ r = qRow c0 c1 c2 := by simp [qRowDef, qRow, nth9]
+    qRowDef.val.Evalb ![r, c0, c1, c2] ↔ r = qRow c0 c1 c2 := by
+  rw [qRowDef]; unfold qRow nth9; fast_def_eval
 instance qRow_defined : 𝚺ᴬ₁-Function₃[V] qRow via qRowDef := def3 qRowDef_eval
 instance qRow_definable : 𝚺ᴬ₁-Function₃[V] qRow := qRow_defined.to_definable
 
@@ -4715,7 +4661,8 @@ def jumpRowDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
   “r tgt op. ∃ c, !packDef c tgt tgt op ∧ !repeat9Def r c”
 /-- Evaluation correctness of `jumpRowDef`. -/
 @[simp] theorem jumpRowDef_eval (r tgt op : V) :
-    jumpRowDef.val.Evalb ![r, tgt, op] ↔ r = jumpRow tgt op := by simp [jumpRowDef, jumpRow]
+    jumpRowDef.val.Evalb ![r, tgt, op] ↔ r = jumpRow tgt op := by
+  rw [jumpRowDef]; unfold jumpRow; fast_def_eval
 instance jumpRow_defined : 𝚺ᴬ₁-Function₂[V] jumpRow via jumpRowDef := def2 jumpRowDef_eval
 instance jumpRow_definable : 𝚺ᴬ₁-Function₂[V] jumpRow := jumpRow_defined.to_definable
 
@@ -4740,7 +4687,7 @@ def tailProgCDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
 
 /-- Evaluation correctness of `tailProgCDef`. -/
 @[simp] theorem tailProgCDef_eval (s B : V) : tailProgCDef.val.Evalb ![s, B] ↔ s = tailProgC B := by
-  rw [tailProgCDef]; eval_sigma; unfold tailProgC; exact ⟨by unfold_ex_fwd; assumption, by intro hr; intro_ex_eqs; exact hr⟩
+  rw [tailProgCDef]; unfold tailProgC; fast_def_eval
 instance tailProgC_defined : 𝚺ᴬ₁-Function₁[V] tailProgC via tailProgCDef := def1 tailProgCDef_eval
 instance tailProgC_definable : 𝚺ᴬ₁-Function₁[V] tailProgC := tailProgC_defined.to_definable
 
@@ -4768,7 +4715,7 @@ def tailProgBDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
 
 /-- Evaluation correctness of `tailProgBDef`. -/
 @[simp] theorem tailProgBDef_eval (s B : V) : tailProgBDef.val.Evalb ![s, B] ↔ s = tailProgB B := by
-  rw [tailProgBDef]; eval_sigma; unfold tailProgB; exact ⟨by unfold_ex_fwd; assumption, by intro hr; intro_ex_eqs; exact hr⟩
+  rw [tailProgBDef]; unfold tailProgB; fast_def_eval
 instance tailProgB_defined : 𝚺ᴬ₁-Function₁[V] tailProgB via tailProgBDef := def1 tailProgBDef_eval
 instance tailProgB_definable : 𝚺ᴬ₁-Function₁[V] tailProgB := tailProgB_defined.to_definable
 
@@ -4794,7 +4741,7 @@ def tailProgDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
 
 /-- Evaluation correctness of `tailProgDef`. -/
 @[simp] theorem tailProgDef_eval (s B : V) : tailProgDef.val.Evalb ![s, B] ↔ s = tailProg B := by
-  rw [tailProgDef]; eval_sigma; unfold tailProg; exact ⟨by unfold_ex_fwd; assumption, by intro hr; intro_ex_eqs; exact hr⟩
+  rw [tailProgDef]; unfold tailProg; fast_def_eval
 instance tailProg_defined : 𝚺ᴬ₁-Function₁[V] tailProg via tailProgDef := def1 tailProgDef_eval
 instance tailProg_definable : 𝚺ᴬ₁-Function₁[V] tailProg := tailProg_defined.to_definable
 
@@ -4810,7 +4757,8 @@ def afterOnesProgDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
 
 /-- Evaluation correctness of `afterOnesProgDef`. -/
 @[simp] theorem afterOnesProgDef_eval (s e : V) :
-    afterOnesProgDef.val.Evalb ![s, e] ↔ s = afterOnesProg e := by simp [afterOnesProgDef, afterOnesProg, numeral_eq_natCast]
+    afterOnesProgDef.val.Evalb ![s, e] ↔ s = afterOnesProg e := by
+  rw [afterOnesProgDef]; unfold afterOnesProg; fast_def_eval
 instance afterOnesProg_defined : 𝚺ᴬ₁-Function₁[V] afterOnesProg via afterOnesProgDef := def1 afterOnesProgDef_eval
 instance afterOnesProg_definable : 𝚺ᴬ₁-Function₁[V] afterOnesProg := afterOnesProg_defined.to_definable
 
@@ -4858,7 +4806,8 @@ def compileOneQueryDef : 𝚺ᴬ₁.Semisentence 2 := .mkSigma
 
 /-- Evaluation correctness of `compileOneQueryDef`. -/
 @[simp] theorem compileOneQueryDef_eval (p e : V) :
-    compileOneQueryDef.val.Evalb ![p, e] ↔ p = compileOneQuery e := by simp [compileOneQueryDef, compileOneQuery, numeral_eq_natCast]
+    compileOneQueryDef.val.Evalb ![p, e] ↔ p = compileOneQuery e := by
+  rw [compileOneQueryDef]; unfold compileOneQuery; fast_def_eval
 instance compileOneQuery_defined : 𝚺ᴬ₁-Function₁[V] compileOneQuery via compileOneQueryDef := def1 compileOneQueryDef_eval
 instance compileOneQuery_definable : 𝚺ᴬ₁-Function₁[V] compileOneQuery := compileOneQuery_defined.to_definable
 
@@ -5114,15 +5063,12 @@ theorem compileOneQuery_nat (e : Nat) :
     address_of_getElem? ns hnodup (hpre_even? i hi)
   have hadr_preR (i : Nat) (hi : i < e + 2) : address ns ("prefix" ++ toString i ++ "R") = 2 * i + 1 :=
     address_of_getElem? ns hnodup (hpre_odd? i hi)
-  have a0 := hadr_tail 0 _ rfl; have a1 := hadr_tail 1 _ rfl
-  have a2 := hadr_tail 2 _ rfl; have a3 := hadr_tail 3 _ rfl
-  have a4 := hadr_tail 4 _ rfl; have a5 := hadr_tail 5 _ rfl
-  have a6 := hadr_tail 6 _ rfl; have a7 := hadr_tail 7 _ rfl
-  have a8 := hadr_tail 8 _ rfl; have a9 := hadr_tail 9 _ rfl
-  have a10 := hadr_tail 10 _ rfl; have a11 := hadr_tail 11 _ rfl
-  have a12 := hadr_tail 12 _ rfl; have a13 := hadr_tail 13 _ rfl
-  have a14 := hadr_tail 14 _ rfl; have a15 := hadr_tail 15 _ rfl
-  have a16 := hadr_tail 16 _ rfl; have a17 := hadr_tail 17 _ rfl
+  have a0 := hadr_tail 0 _ rfl; have a1 := hadr_tail 1 _ rfl; have a2 := hadr_tail 2 _ rfl
+  have a3 := hadr_tail 3 _ rfl; have a4 := hadr_tail 4 _ rfl; have a5 := hadr_tail 5 _ rfl
+  have a6 := hadr_tail 6 _ rfl; have a7 := hadr_tail 7 _ rfl; have a8 := hadr_tail 8 _ rfl
+  have a9 := hadr_tail 9 _ rfl; have a10 := hadr_tail 10 _ rfl; have a11 := hadr_tail 11 _ rfl
+  have a12 := hadr_tail 12 _ rfl; have a13 := hadr_tail 13 _ rfl; have a14 := hadr_tail 14 _ rfl
+  have a15 := hadr_tail 15 _ rfl; have a16 := hadr_tail 16 _ rfl; have a17 := hadr_tail 17 _ rfl
   dsimp only [Node.name, jump, node] at a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17
   apply nth_ext
   · rw [compileOneQuery_len, PNP.ArithmeticMachine.len_encode_list, hprog_len]; rfl
@@ -5142,29 +5088,26 @@ theorem compileOneQuery_nat (e : Nat) :
       have hi : i < e + 2 := by omega
       rcases (by omega : q = 2 * i ∨ q = 2 * i + 1) with hqe | hqo
       · rw [Option.some.inj (hz.symm.trans (hqe ▸ hpre_even? i hi)), encode_jump, hadr_preR i hi]
+        have hfr : front = ([false] ++ List.replicate e true) ++ [false] := by simp [front, List.append_assoc]
         by_cases hi0 : i = 0
         · rw [show q = 0 by omega, hi0, compileOneQuery_nth_zero]
           have hf0 : front[0]?.getD false = false := rfl
-          rw [hf0]; simp only [Bool.false_eq_true, ↓reduceIte, Nat.mul_zero, Nat.zero_add, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
+          rw [hf0]; simp [Nat.mul_zero, Nat.zero_add, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
         · by_cases hie : i = e + 1
           · have h1 : (compileOneQuery (V := Nat) e).[2 * e + 2] = jumpRow (V := Nat) (2 * e + 3) 9 :=
               compileOneQuery_nth_end0 (V := Nat) e
-            rw [show q = 2 * e + 2 by omega, hie, h1]
             have hfe : front[e + 1]?.getD false = false := by
-              rw [show front = ([false] ++ List.replicate e true) ++ [false] by simp [front, List.append_assoc],
-                List.getElem?_append_right (by simp)]; simp
-            rw [hfe, show 2 * (e + 1) + 1 = 2 * e + 3 by omega]
-            simp only [Bool.false_eq_true, ↓reduceIte, Nat.mul_zero, Nat.zero_add, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
+              rw [hfr, List.getElem?_append_right (by simp)]; simp
+            rw [show q = 2 * e + 2 by omega, hie, h1, hfe, show 2 * (e + 1) + 1 = 2 * e + 3 by omega]
+            simp [OfNat.ofNat, Zero.zero, One.one, natCast_nat]
           · obtain ⟨j, hj_eq⟩ : ∃ j, i = j + 1 := ⟨i - 1, by omega⟩
             have hj : j < e := by omega
             have h1 : (compileOneQuery (V := Nat) e).[2 * j + 2] = jumpRow (V := Nat) (2 * j + 3) 10 :=
               (compileOneQuery_nth_ones (V := Nat) e hj).1
-            rw [show q = 2 * j + 2 by omega, hj_eq, h1]
             have hfj : front[j + 1]?.getD false = true := by
-              rw [show front = ([false] ++ List.replicate e true) ++ [false] by simp [front, List.append_assoc],
-                List.getElem?_append_left (by simp [hj])]; simp [hj]
-            rw [hfj, show 2 * (j + 1) + 1 = 2 * j + 3 by omega]
-            simp only [Bool.false_eq_true, ↓reduceIte, Nat.mul_zero, Nat.zero_add, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
+              rw [hfr, List.getElem?_append_left (by simp [hj])]; simp [hj]
+            rw [show q = 2 * j + 2 by omega, hj_eq, h1, hfj, show 2 * (j + 1) + 1 = 2 * j + 3 by omega]
+            simp [OfNat.ofNat, Zero.zero, One.one, natCast_nat]
       · rw [Option.some.inj (hz.symm.trans (hqo ▸ hpre_odd? i hi)), encode_jump]
         by_cases hi0 : i = 0
         · rw [show q = 1 by omega, hi0, compileOneQuery_nth_one,
@@ -5194,10 +5137,13 @@ theorem compileOneQuery_nat (e : Nat) :
       all_goals
         dsimp only [tailNodes, List.getElem?_cons_zero, List.getElem?_cons_succ] at hzt
         rw [← Option.some.inj hzt]
-        simp only [tr0, tr1, tr2, tr3, tr4, tr5, tr6, tr7, tr8, tr9, tr10, tr11, tr12, tr13, tr14, tr15, tr16, tr17,
-          encode_jump, encode_constNode, encode_wNode, encode_qNode, pkAddr, reduceCtorEq, ↓reduceIte,
-          a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17,
-          Nat.add_zero, OfNat.ofNat, Zero.zero, One.one, natCast_nat]
+        first
+        | (rw [encode_jump]; simp only [tr1, tr2, tr3, tr4, tr7, tr8, tr11, tr12, tr15, tr16, tr17,
+            a0, a2, a4, a5, a6, a8, a12, a13, a17])
+        | (rw [encode_constNode, tr14, a15, a16])
+        | (rw [encode_wNode]; simp only [pkAddr, reduceCtorEq, Bool.false_eq_true, ↓reduceIte,
+            tr0, tr5, tr6, tr9, tr10, a1, a3, a5, a6, a7, a9, a10, a11, Nat.add_zero])
+        | (rw [encode_qNode, tr13]; simp only [pkAddr, reduceCtorEq, ↓reduceIte, a14, a13])
 
 /-- `𝚺ᴬ₁` absoluteness: in any `𝗜𝚺₁` model `V`, `compileOneQuery (e : V)` equals the numeral cast of `OracleOneQueryReduction.code e 0 0`. -/
 theorem compileOneQuery_natCast {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (e : Nat) :
@@ -5217,16 +5163,6 @@ private theorem znth_word_dichotomy {y : V} (hy : Word y) (k : V) : znth y k = 0
   · exact le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp (hy.2 k hk))
   · exact Or.inl (znth_prop_not (Or.inr (not_lt.mp hk)))
 
-private theorem pkt_parts (e x : V) :
-    let n := wlen x; let p0 := (0 : V) ⁀' 0; let p1 := appendUnary p0 e; let p2 := appendUnary p1 n; let p3 := concatWord p2 x
-    Word p0 ∧ Word p1 ∧ Word p2 ∧ Word p3 ∧ lh p0 = 1 ∧ lh p1 = e + 2 ∧ lh p2 = e + n + 3 ∧ lh p3 = e + 2 * n + 3 := by
-  dsimp only; set n := wlen x
-  have hw0 : Word ((0 : V) ⁀' 0) := word_zero.append t2
-  have hw1 := appendUnary_word hw0 e; have hw2 := appendUnary_word hw1 n; have hw3 := concatWord_word (appendUnary (appendUnary ((0 : V) ⁀' 0) e) n) x
-  have hl0 : lh ((0 : V) ⁀' 0) = 1 := by simp [sequence_zero.lh_seqCons]
-  have hl1 : lh (appendUnary ((0 : V) ⁀' 0) e) = e + 2 := by rw [appendUnary_lh hw0.1, hl0]; oring
-  have hl2 : lh (appendUnary (appendUnary ((0 : V) ⁀' 0) e) n) = e + n + 3 := by rw [appendUnary_lh hw1.1, hl1]; oring
-  exact ⟨hw0, hw1, hw2, hw3, hl0, hl1, hl2, by rw [concatWord_lh, length_of_word hw2, hl2]; oring⟩
 private theorem pkt_znth_pre (e x i : V) (hi : i < e + wlen x + 3) :
     znth (encodePacketHFS e x 0) i = znth (appendUnary (appendUnary ((0 : V) ⁀' 0) e) (wlen x)) i := by
   obtain ⟨_, _, hw2, hw3, _, _, hl2, hl3⟩ := pkt_parts e x
@@ -5380,6 +5316,11 @@ theorem fwdWord_ge_succ (y L m : V) : m + 1 ≤ fwdWord y L (0 ∷ 0) m := by
     rw [fwdWord_succ, adjoin_def]
     exact add_le_add_left (le_trans ih (le_pair_right _ _)) 1
 
+private theorem sub_sub_lt {n k : V} (hk : k < n) : n - (n - (k + 1) + 1) = k := by
+  rw [sub_s1 hk]
+  obtain ⟨d, hd⟩ := le_iff_exists_add.mp (le_of_lt hk)
+  rw [hd, add_comm k d, add_sub_self, add_comm d k, add_sub_self]
+
 /-- Reading the query word from a rewound query tape holding `fwdWord pkt (lh pkt) (0 ∷ 0) (lh pkt)` recovers the binary word `pkt`. -/
 theorem cfgQueryWord_fwdWord {pkt : V} (hpkt : Word pkt) (q w ql : V) :
     cfgQueryWord (pack q w (tCursor ql (fwdWord pkt (lh pkt) (0 ∷ 0) (lh pkt)))) = pkt := by
@@ -5397,12 +5338,7 @@ theorem cfgQueryWord_fwdWord {pkt : V} (hpkt : Word pkt) (q w ql : V) :
       have hlt : k < L := lt_s hk
       have hstep : queryScanIter v (k + 1) = queryScanStep (queryScanIter v k) :=
         queryScanConstruction.result_succ ![v] k
-      have hsub : L - (k + 1) + 1 = L - k := sub_s1 hlt
-      have hidx : L - (L - (k + 1) + 1) = k := by
-        rw [hsub]
-        obtain ⟨d, hd⟩ := le_iff_exists_add.mp (le_of_lt hlt)
-        rw [hd, add_comm k d, add_sub_self, add_comm d k, add_sub_self]
-      rw [hstep, ih (le_of_lt hlt), ← hsub, fwdWord_succ, hidx]
+      rw [hstep, ih (le_of_lt hlt), ← sub_s1 hlt, fwdWord_succ, sub_sub_lt hlt]
       rcases znth_word_dichotomy hpkt k with h0 | h1
       · simp [queryScanStep, h0, sliceWord_succ]
       · simp [queryScanStep, h1, one_add_one_eq_two,
@@ -5437,8 +5373,7 @@ def runOracleBlueprint (OValDef : 𝚺ᴬ₁.Semisentence 3) : PR.Blueprint 3 wh
 private theorem runOracle_succ_def (OVal : V → V → V) (OValDef : 𝚺ᴬ₁.Semisentence 3)
     (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef) (v : Fin 6 → V) :
     (runOracleBlueprint OValDef).succ.val.Evalb v ↔ v 0 = stepOracleVal OVal (v 4) (v 3) (v 1) := by
-  rw [runOracleBlueprint]; eval_sigma; unfold stepOracleVal; dsimp only
-  exact ⟨by unfold_ex_bwd; exact ite_iff.mp (by assumption), by intro h; intro_ex_eqs; exact ite_iff.mpr h⟩
+  rw [runOracleBlueprint]; unfold stepOracleVal; dsimp only; fast_def_eval; exact ite_iff
 /-- Model-level `PR.Construction` realizing `runOracleBlueprint` in `V`. -/
 noncomputable def runOracleConstruction (OVal : V → V → V) (OValDef : 𝚺ᴬ₁.Semisentence 3)
     (hO : 𝚺ᴬ₁-Function₂[V] OVal via OValDef) : PR.Construction V (runOracleBlueprint OValDef) where
@@ -5531,22 +5466,42 @@ private theorem stepOracleVal_ordinary (OVal : V → V → V) (param p q w qt tr
 
 section OrdOps
 open PNP.ArithmeticExecution (action state leftTape head rightTape)
-private theorem ordinary_op1 (q' q wl wh wr qt : V) : ordinaryOracle q' 1 (pack q (pack wl wh wr) qt) = pack q' (pack (sndIdx wl) (fstIdx wl) (wh ∷ wr)) qt := by simp [ordinaryOracle, action, state, leftTape, head, rightTape, coefficient, exponent, pack]
-private theorem ordinary_op2 (q' q wl wh wr qt : V) : ordinaryOracle q' 2 (pack q (pack wl wh wr) qt) = pack q' (pack (wh ∷ wl) (fstIdx wr) (sndIdx wr)) qt := by have h : ¬((2 : V) = 1) := (by norm_num); simp [ordinaryOracle, action, state, leftTape, head, rightTape, coefficient, exponent, pack, h]
-private theorem ordinary_op4 (q' q wl wh wr qt : V) : ordinaryOracle q' 4 (pack q (pack wl wh wr) qt) = pack q' (pack wl 1 wr) qt := by have h : ¬((4 : V) = 1) ∧ ¬((4 : V) = 2) ∧ ¬((4 : V) = 3) := (by norm_num); simp [ordinaryOracle, action, state, leftTape, head, rightTape, coefficient, exponent, pack, h.1, h.2.1, h.2.2]
-private theorem ordinary_op5 (q' q wl wh wr qt : V) : ordinaryOracle q' 5 (pack q (pack wl wh wr) qt) = pack q' (pack wl 2 wr) qt := by have h : ¬((5 : V) = 1) ∧ ¬((5 : V) = 2) ∧ ¬((5 : V) = 3) ∧ ¬((5 : V) = 4) := (by norm_num); simp [ordinaryOracle, action, state, leftTape, head, rightTape, coefficient, exponent, pack, h.1, h.2.1, h.2.2.1, h.2.2.2]
-private theorem ordinary_op6 (q' q w ql qh qr : V) : ordinaryOracle q' 6 (pack q w (pack ql qh qr)) = pack q' w (pack (sndIdx ql) (fstIdx ql) (qh ∷ qr)) := by
-  have hw : ¬((6 : V) = 1 ∨ (6 : V) = 2 ∨ (6 : V) = 3 ∨ (6 : V) = 4 ∨ (6 : V) = 5) := (by norm_num); have hs : (6 : V) - 5 = 1 := by rw [show (6 : V) = 1 + 5 by norm_num, add_sub_self]
-  simp [ordinaryOracle, hw, hs, action, state, leftTape, head, rightTape, coefficient, exponent, pack]
-private theorem ordinary_op7 (q' q w ql qh qr : V) : ordinaryOracle q' 7 (pack q w (pack ql qh qr)) = pack q' w (pack (qh ∷ ql) (fstIdx qr) (sndIdx qr)) := by
-  have hw : ¬((7 : V) = 1 ∨ (7 : V) = 2 ∨ (7 : V) = 3 ∨ (7 : V) = 4 ∨ (7 : V) = 5) := (by norm_num); have hs : (7 : V) - 5 = 2 := by rw [show (7 : V) = 2 + 5 by norm_num, add_sub_self]
-  have h2 : ¬((2 : V) = 1) := (by norm_num); simp [ordinaryOracle, hw, hs, action, state, leftTape, head, rightTape, coefficient, exponent, pack, h2]
-private theorem ordinary_op9 (q' q w ql qh qr : V) : ordinaryOracle q' 9 (pack q w (pack ql qh qr)) = pack q' w (pack ql 1 qr) := by
-  have hw : ¬((9 : V) = 1 ∨ (9 : V) = 2 ∨ (9 : V) = 3 ∨ (9 : V) = 4 ∨ (9 : V) = 5) := (by norm_num); have hs : (9 : V) - 5 = 4 := by rw [show (9 : V) = 4 + 5 by norm_num, add_sub_self]
-  have h4 : ¬((4 : V) = 1) ∧ ¬((4 : V) = 2) ∧ ¬((4 : V) = 3) := (by norm_num); simp [ordinaryOracle, hw, hs, action, state, leftTape, head, rightTape, coefficient, exponent, pack, h4.1, h4.2.1, h4.2.2]
-private theorem ordinary_op10 (q' q w ql qh qr : V) : ordinaryOracle q' 10 (pack q w (pack ql qh qr)) = pack q' w (pack ql 2 qr) := by
-  have hw : ¬((10 : V) = 1 ∨ (10 : V) = 2 ∨ (10 : V) = 3 ∨ (10 : V) = 4 ∨ (10 : V) = 5) := (by norm_num); have hs : (10 : V) - 5 = 5 := by rw [show (10 : V) = 5 + 5 by norm_num, add_sub_self]
-  have h5 : ¬((5 : V) = 1) ∧ ¬((5 : V) = 2) ∧ ¬((5 : V) = 3) ∧ ¬((5 : V) = 4) := (by norm_num); simp [ordinaryOracle, hw, hs, action, state, leftTape, head, rightTape, coefficient, exponent, pack, h5.1, h5.2.1, h5.2.2.1, h5.2.2.2]
+local macro "ord_simp" : tactic =>
+  `(tactic| simp [ordinaryOracle, action, state, leftTape, head, rightTape, coefficient, exponent, pack])
+private theorem ordinary_op1 (q' q wl wh wr qt : V) :
+    ordinaryOracle q' 1 (pack q (pack wl wh wr) qt) = pack q' (pack (sndIdx wl) (fstIdx wl) (wh ∷ wr)) qt := by ord_simp
+private theorem ordinary_op2 (q' q wl wh wr qt : V) :
+    ordinaryOracle q' 2 (pack q (pack wl wh wr) qt) = pack q' (pack (wh ∷ wl) (fstIdx wr) (sndIdx wr)) qt := by ord_simp
+private theorem ordinary_op4 (q' q wl wh wr qt : V) :
+    ordinaryOracle q' 4 (pack q (pack wl wh wr) qt) = pack q' (pack wl 1 wr) qt := by ord_simp
+private theorem ordinary_op5 (q' q wl wh wr qt : V) :
+    ordinaryOracle q' 5 (pack q (pack wl wh wr) qt) = pack q' (pack wl 2 wr) qt := by ord_simp
+private theorem ord_ge6 {k m : V} (hk : k = m + 5) (hm : 0 < m) :
+    ¬(k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5) ∧ k - 5 = m := by
+  have h5 : 5 < k := hk ▸ lt_add_of_pos_left 5 hm
+  have hlt : (1 : V) ≤ 5 ∧ (2 : V) ≤ 5 ∧ (3 : V) ≤ 5 ∧ (4 : V) ≤ 5 ∧ (5 : V) ≤ 5 := by norm_num
+  refine ⟨?_, by rw [hk, add_sub_self]⟩
+  rintro (rfl | rfl | rfl | rfl | rfl) <;>
+    exact absurd h5 (not_lt.mpr (by first | exact hlt.1 | exact hlt.2.1 | exact hlt.2.2.1 | exact hlt.2.2.2.1 | exact hlt.2.2.2.2))
+private theorem ordinary_op6 (q' q w ql qh qr : V) :
+    ordinaryOracle q' 6 (pack q w (pack ql qh qr)) = pack q' w (pack (sndIdx ql) (fstIdx ql) (qh ∷ qr)) := by
+  obtain ⟨hw, hs⟩ := ord_ge6 (show (6 : V) = 1 + 5 by norm_num) (by norm_num)
+  ord_simp; simp [hw, hs]
+private theorem ordinary_op7 (q' q w ql qh qr : V) :
+    ordinaryOracle q' 7 (pack q w (pack ql qh qr)) = pack q' w (pack (qh ∷ ql) (fstIdx qr) (sndIdx qr)) := by
+  obtain ⟨hw, hs⟩ := ord_ge6 (show (7 : V) = 2 + 5 by norm_num) (by norm_num)
+  have h2 : ¬((2 : V) = 1) := by norm_num
+  ord_simp; simp [hw, hs, h2]
+private theorem ordinary_op9 (q' q w ql qh qr : V) :
+    ordinaryOracle q' 9 (pack q w (pack ql qh qr)) = pack q' w (pack ql 1 qr) := by
+  obtain ⟨hw, hs⟩ := ord_ge6 (show (9 : V) = 4 + 5 by norm_num) (by norm_num)
+  have h4 : ¬((4 : V) = 1) ∧ ¬((4 : V) = 2) ∧ ¬((4 : V) = 3) := by norm_num
+  ord_simp; simp [hw, hs, h4.1, h4.2.1, h4.2.2]
+private theorem ordinary_op10 (q' q w ql qh qr : V) :
+    ordinaryOracle q' 10 (pack q w (pack ql qh qr)) = pack q' w (pack ql 2 qr) := by
+  obtain ⟨hw, hs⟩ := ord_ge6 (show (10 : V) = 5 + 5 by norm_num) (by norm_num)
+  have h5 : ¬((5 : V) = 1) ∧ ¬((5 : V) = 2) ∧ ¬((5 : V) = 3) ∧ ¬((5 : V) = 4) := by norm_num
+  ord_simp; simp [hw, hs, h5.1, h5.2.1, h5.2.2.1, h5.2.2.2]
 end OrdOps
 
 private theorem lookup_jumpRow {p q tgt op wH qH : V} (hq : q < len p)
@@ -5567,28 +5522,34 @@ private theorem lookup_qRow {p q c0 c1 c2 wH qH : V} (hq : q < len p)
   obtain ⟨hcell, heq⟩ := qRow_cell c0 c1 c2 wH qH hw hqH
   simp [lookupOracle, hq, hw, hqH, hrow, hcell, heq]
 
+private theorem wh_props {y : V} (hy : Word y) (k : V) :
+    (znth y k + 1 = 1 ∨ znth y k + 1 = 2) ∧ znth y k + 1 ≠ 0 ∧ znth y k + 1 < 3 := by
+  rcases znth_word_dichotomy hy k with h0 | h1
+  · exact ⟨Or.inl (by simp [h0]), by simp [h0], by simp [h0]⟩
+  · exact ⟨Or.inr (by simp [h1, one_add_one_eq_two]), by simp [h1], by simp [h1, ← two_add_one_eq_three, one_add_one_eq_two]⟩
+
+private theorem step_jumpRow {OVal : V → V → V} {param p q w qt tr tgt op : V}
+    (hq : q < len p) (hrow : p.[q] = jumpRow tgt op) (htgt : tgt < len p)
+    (hop : op ≠ 0 ∧ op ≠ 11 := by norm_num) (hw : coefficient w < 3 := by simp) (hqt : coefficient qt < 3 := by simp) :
+    stepOracleVal OVal param p ⟪pack q w qt, tr⟫ = ⟪ordinaryOracle tgt op (pack q w qt), tr⟫ :=
+  stepOracleVal_ordinary OVal param p q w qt tr tgt op (lookup_jumpRow hq hrow hw hqt) htgt hop rfl rfl
+
 private theorem emitBit_twoSteps (param p q0 q1 q2 w ql tr b : V)
     (hw : coefficient w < 3) (hb : b = 0 ∨ b = 1)
     (hq0 : q0 < len p) (hq1 : q1 < len p) (hq2 : q2 < len p)
     (hr0 : p.[q0] = jumpRow q1 (if b = 1 then 10 else 9)) (hr1 : p.[q1] = jumpRow q2 7) :
     runOracle OVal hO param p ⟪pack q0 w (pack ql 0 0), tr⟫ 2 =
       ⟪pack q2 w (pack ((b + 1) ∷ ql) 0 0), tr⟫ := by
-  rw [show (2 : V) = (0 + 1) + 1 by norm_num, runOracle_succ_front, runOracle_succ_front, runOracle_zero]
+  have go : ∀ (op : V), op ≠ 0 ∧ op ≠ 11 → (if b = 1 then (10 : V) else 9) = op →
+      ordinaryOracle q1 op (pack q0 w (pack ql 0 0)) = pack q1 w (pack ql (b + 1) 0) →
+      runOracle OVal hO param p ⟪pack q0 w (pack ql 0 0), tr⟫ 2 = ⟪pack q2 w (pack ((b + 1) ∷ ql) 0 0), tr⟫ := by
+    intro op hop12 hop hord
+    rw [runOracle_two, step_jumpRow hq0 (hop ▸ hr0) hq1 hop12 hw (by simp [cp]), hord,
+      step_jumpRow hq1 hr1 hq2 (by norm_num) hw (by rcases hb with rfl | rfl <;> norm_num), ordinary_op7]
+    simpa [fstIdx, sndIdx, pi₁_zero, pi₂_zero]
   rcases hb with rfl | rfl
-  · have hl0 := lookup_jumpRow hq0 hr0 hw (by simp : coefficient (pack ql (0 : V) 0) < 3)
-    simp only [zero_ne_one, ↓reduceIte] at hl0
-    have hs0 := stepOracleVal_ordinary OVal param p q0 w (pack ql 0 0) tr q1 9 hl0 hq1 (by norm_num) rfl rfl
-    rw [ordinary_op9] at hs0; rw [hs0]
-    have hl1 := lookup_jumpRow hq1 hr1 hw (by norm_num : coefficient (pack ql (1 : V) 0) < 3)
-    have hs1 := stepOracleVal_ordinary OVal param p q1 w (pack ql 1 0) tr q2 7 hl1 hq2 (by norm_num) rfl rfl
-    rw [ordinary_op7] at hs1; simpa [fstIdx, sndIdx, pi₁_zero, pi₂_zero] using hs1
-  · have hl0 := lookup_jumpRow hq0 hr0 hw (by simp : coefficient (pack ql (0 : V) 0) < 3)
-    simp only [↓reduceIte] at hl0
-    have hs0 := stepOracleVal_ordinary OVal param p q0 w (pack ql 0 0) tr q1 10 hl0 hq1 (by norm_num) rfl rfl
-    rw [ordinary_op10] at hs0; rw [hs0]
-    have hl1 := lookup_jumpRow hq1 hr1 hw (by norm_num : coefficient (pack ql (2 : V) 0) < 3)
-    have hs1 := stepOracleVal_ordinary OVal param p q1 w (pack ql 2 0) tr q2 7 hl1 hq2 (by norm_num) rfl rfl
-    rw [ordinary_op7] at hs1; simpa [fstIdx, sndIdx, pi₁_zero, pi₂_zero, one_add_one_eq_two] using hs1
+  · exact go 9 (by norm_num) (by simp) (by simp [ordinary_op9])
+  · exact go 10 (by norm_num) (by simp) (by simpa [one_add_one_eq_two] using ordinary_op10 _ _ _ _ _ _)
 
 private theorem emitOnes_loop (param p e pkt w tr : V)
     (hw : coefficient w < 3) (hbits : ∀ j < e, znth pkt (1 + j) = 1)
@@ -5601,21 +5562,17 @@ private theorem emitOnes_loop (param p e pkt w tr : V)
   case zero => intro _; simp
   case succ m ih =>
     intro hm
-    have hm_lt : m < e := lt_s hm
-    have hsub : e - (m + 1) + 1 = e - m := sub_s1 hm_lt
-    have hj : e - (m + 1) < e :=
-      lt_of_lt_of_le (lt_add_one _) (hsub ▸ Arithmetic.sub_le_self e m)
+    have hm_lt : m < e := lt_s hm; have hsub : e - (m + 1) + 1 = e - m := sub_s1 hm_lt
     set j := e - (m + 1)
-    obtain ⟨hl0, hl1, hl2⟩ := hlen j hj
-    obtain ⟨hr0, hr1⟩ := hrows j hj
-    have hb1 : znth pkt (1 + j) = 1 := hbits j hj
+    have hj : j < e := lt_of_lt_of_le (lt_add_one _) (hsub ▸ Arithmetic.sub_le_self e m)
+    obtain ⟨hl0, hl1, hl2⟩ := hlen j hj; obtain ⟨hr0, hr1⟩ := hrows j hj
+    have hb1 := hbits j hj
     have hstep := emitBit_twoSteps OVal hO param p (2 * j + 2) (2 * j + 3) (2 * j + 4) w
-      (revWord pkt 0 (1 + j)) tr (znth pkt (1 + j)) hw (Or.inr hb1) hl0 hl1 hl2
-      (by simp [hb1, hr0]) hr1
-    have hq_next : 2 * j + 4 = 2 * (e - m) + 2 := by rw [← hsub]; oring
-    have hidx_next : (znth pkt (1 + j) + 1) ∷ revWord pkt 0 (1 + j) = revWord pkt 0 (1 + (e - m)) := by
-      rw [← revWord_succ, show 1 + j + 1 = 1 + (j + 1) by oring, hsub]
-    rw [show 2 * (m + 1) = 2 + 2 * m by oring, runOracle_add, hstep, hq_next, hidx_next]
+      (revWord pkt 0 (1 + j)) tr (znth pkt (1 + j)) hw (Or.inr hb1) hl0 hl1 hl2 (by simp [hb1, hr0]) hr1
+    rw [show 2 * (m + 1) = 2 + 2 * m by oring, runOracle_add, hstep,
+      show 2 * j + 4 = 2 * (e - m) + 2 by rw [← hsub]; oring,
+      show (znth pkt (1 + j) + 1) ∷ revWord pkt 0 (1 + j) = revWord pkt 0 (1 + (e - m)) by
+        rw [← revWord_succ, show 1 + j + 1 = 1 + (j + 1) by oring, hsub]]
     exact ih (le_of_lt hm_lt)
 
 private theorem count_loop (param p qc qqr qwr y n wl0 rend pkt qbase tr : V)
@@ -5632,40 +5589,24 @@ private theorem count_loop (param p qc qqr qwr y n wl0 rend pkt qbase tr : V)
   case zero => intro _; simp
   case succ m ih =>
     intro hm
-    have hm_lt : m < n := lt_s hm
-    have hsub : n - (m + 1) + 1 = n - m := sub_s1 hm_lt
+    have hm_lt : m < n := lt_s hm; have hsub : n - (m + 1) + 1 = n - m := sub_s1 hm_lt
     set k := n - (m + 1)
     have hk_lt : k < n := lt_of_lt_of_le (lt_add_one k) (hsub ▸ Arithmetic.sub_le_self n m)
-    set wh := znth y k + 1
-    have hwh : wh = 1 ∨ wh = 2 := by
-      rcases znth_word_dichotomy hy k with h0 | h1
-      · exact Or.inl (by simp [wh, h0])
-      · exact Or.inr (by simp [wh, h1, one_add_one_eq_two])
-    have hwh3 : wh < 3 := by rcases hwh with h | h <;> rw [h] <;> norm_num
-    have hwh_ne0 : wh ≠ 0 ∧ (if wh = 1 then pack qqr qqr 10 else pack qqr qqr 10) = pack qqr qqr 10 := by
-      rcases hwh with h | h <;> simp [h]
+    obtain ⟨_, hwh0, hwh3⟩ := wh_props hy k; set wh := znth y k + 1
     rw [show 3 * (m + 1) = (((0 + 1) + 1) + 1) + 3 * m by oring, runOracle_add,
       runOracle_succ_front, runOracle_succ_front, runOracle_succ_front, runOracle_zero,
       fwdWord_succ, tCursor_adjoin]
-    have hl0 := lookup_wRow hqc hrc (by simpa using hwh3) (by simp : coefficient (pack (revWord pkt 0 (qbase + k)) (0 : V) 0) < 3)
-    simp only [coefficient_pack, hwh_ne0.1, ↓reduceIte, hwh_ne0.2] at hl0
-    have hs0 := stepOracleVal_ordinary OVal param p qc (pack (revWord y wl0 k) wh (fwdWord y n rend m))
-      (pack (revWord pkt 0 (qbase + k)) 0 0) tr qqr 10 hl0 hqqr (by norm_num) cpk cpk
-    rw [ordinary_op10] at hs0; rw [hs0]
-    have hl1 := lookup_jumpRow hqqr hrqr (by simpa using hwh3) (by norm_num : coefficient (pack (revWord pkt 0 (qbase + k)) (2 : V) 0) < 3)
-    have hs1 := stepOracleVal_ordinary OVal param p qqr (pack (revWord y wl0 k) wh (fwdWord y n rend m))
-      (pack (revWord pkt 0 (qbase + k)) 2 0) tr qwr 7 hl1 hqwr (by norm_num) cpk rfl
-    rw [ordinary_op7] at hs1; simp only [fstIdx_zero_val, sndIdx_zero_val] at hs1; rw [hs1]
-    have hl2 := lookup_jumpRow hqwr hrwr (by simpa using hwh3) (by simp : coefficient (pack (2 ∷ revWord pkt 0 (qbase + k)) (0 : V) 0) < 3)
-    have hs2 := stepOracleVal_ordinary OVal param p qwr (pack (revWord y wl0 k) wh (fwdWord y n rend m))
-      (pack (2 ∷ revWord pkt 0 (qbase + k)) 0 0) tr qc 2 hl2 hqc (by norm_num) cpk rfl
-    rw [ordinary_op2] at hs2
-    have hq_push : (2 : V) ∷ revWord pkt 0 (qbase + k) = revWord pkt 0 (qbase + (n - m)) := by
-      have hp1 : znth pkt (qbase + k) + 1 = 2 := by rw [hbits k hk_lt, one_add_one_eq_two]
-      rw [← hp1, ← revWord_succ, show qbase + k + 1 = qbase + (k + 1) by oring, hsub]
-    have hw_push : wh ∷ revWord y wl0 k = revWord y wl0 (n - m) := by
-      dsimp only [wh]; rw [← revWord_succ, hsub]
-    rw [hs2, hw_push, hq_push, ← tCursor]
+    have hl0 := lookup_wRow (qH := 0) hqc hrc (by simpa using hwh3) (by norm_num)
+    simp only [coefficient_pack, hwh0, ite_self, ↓reduceIte] at hl0
+    rw [stepOracleVal_ordinary OVal param p qc _ _ tr qqr 10 hl0 hqqr (by norm_num) cpk cpk, ordinary_op10,
+      step_jumpRow hqqr hrqr hqwr (by norm_num) (by simpa using hwh3) (by norm_num), ordinary_op7]
+    simp only [fstIdx_zero_val, sndIdx_zero_val]
+    rw [step_jumpRow hqwr hrwr hqc (by norm_num) (by simpa using hwh3) (by simp [cp]), ordinary_op2,
+      show wh ∷ revWord y wl0 k = revWord y wl0 (n - m) by rw [← revWord_succ, hsub],
+      show (2 : V) ∷ revWord pkt 0 (qbase + k) = revWord pkt 0 (qbase + (n - m)) by
+        rw [← one_add_one_eq_two, ← show znth pkt (qbase + k) + 1 = 1 + 1 by rw [hbits k hk_lt],
+          ← revWord_succ, show qbase + k + 1 = qbase + (k + 1) by oring, hsub],
+      ← tCursor]
     exact ih (le_of_lt hm_lt)
 
 private theorem copy_loop (param p qcp qqr qwr qrs y n wl0 rend pkt qbase tr : V)
@@ -5682,34 +5623,29 @@ private theorem copy_loop (param p qcp qqr qwr qrs y n wl0 rend pkt qbase tr : V
   case zero => intro _; simp
   case succ m ih =>
     intro hm
-    have hm_lt : m < n := lt_s hm
-    have hsub : n - (m + 1) + 1 = n - m := sub_s1 hm_lt
+    have hm_lt : m < n := lt_s hm; have hsub : n - (m + 1) + 1 = n - m := sub_s1 hm_lt
     set k := n - (m + 1)
     have hk_lt : k < n := lt_of_lt_of_le (lt_add_one k) (hsub ▸ Arithmetic.sub_le_self n m)
     rw [show 3 * (m + 1) = (((0 + 1) + 1) + 1) + 3 * m by oring, runOracle_add,
       runOracle_succ_front, runOracle_succ_front, runOracle_succ_front, runOracle_zero,
       fwdWord_succ, tCursor_adjoin]
-    set b := znth y k + 1; set wl := revWord y wl0 k; set wr := fwdWord y n rend m; set ql := revWord pkt 0 (qbase + k)
-    have hb : b = 1 ∨ b = 2 := (znth_word_dichotomy hy k).imp (fun h => by simp [b, h]) (fun h => by simp [b, h, one_add_one_eq_two])
-    have hb3 : b < 3 := by rcases hb with h | h <;> rw [h] <;> norm_num
+    obtain ⟨hb, _, hb3⟩ := wh_props hy k; set b := znth y k + 1
+    set wl := revWord y wl0 k; set wr := fwdWord y n rend m; set ql := revWord pkt 0 (qbase + k)
     have hs0 : stepOracleVal OVal param p ⟪pack qcp (pack wl b wr) (pack ql 0 0), tr⟫ = ⟪pack qqr (pack wl b wr) (pack ql b 0), tr⟫ := by
-      have hl0 := lookup_wRow hqcp hrcp (by simpa using hb3 : coefficient (pack wl b wr) < 3) (by simp : coefficient (pack ql (0 : V) 0) < 3)
+      have hl0 := lookup_wRow (qH := 0) hqcp hrcp (by simpa using hb3) (by norm_num)
       rcases hb with h1 | h2
       · simp only [cp, h1, Arithmetic.one_ne_zero, ↓reduceIte] at hl0; rw [h1]
         simpa only [ordinary_op9] using stepOracleVal_ordinary OVal param p qcp _ _ tr qqr 9 hl0 hqqr (by norm_num) cpk cpk
       · simp only [cp, h2, show (2 : V) ≠ 0 by norm_num, show (2 : V) ≠ 1 by norm_num, ↓reduceIte] at hl0; rw [h2]
         simpa only [ordinary_op10] using stepOracleVal_ordinary OVal param p qcp _ _ tr qqr 10 hl0 hqqr (by norm_num) cpk cpk
-    rw [hs0]
-    have hl1 := lookup_jumpRow (wH := b) (qH := b) hqqr hrqr hb3 hb3
-    have hs1 := stepOracleVal_ordinary OVal param p qqr (pack wl b wr) (pack ql b 0) tr qwr 7 hl1 hqwr (by norm_num) cpk cpk
-    rw [ordinary_op7] at hs1; simp only [fstIdx_zero_val, sndIdx_zero_val] at hs1; rw [hs1]
-    have hl2 := lookup_jumpRow (wH := b) (qH := 0) hqwr hrwr hb3 (by norm_num)
-    have hs2 := stepOracleVal_ordinary OVal param p qwr (pack wl b wr) (pack (b ∷ ql) 0 0) tr qcp 2 hl2 hqcp (by norm_num) cpk cpk
-    rw [ordinary_op2] at hs2
-    have hq_push : b ∷ ql = revWord pkt 0 (qbase + (n - m)) := by
-      rw [show b = znth pkt (qbase + k) + 1 by rw [hbits k hk_lt], ← revWord_succ, show qbase + k + 1 = qbase + (k + 1) by oring, hsub]
-    have hw_push : b ∷ wl = revWord y wl0 (n - m) := by rw [← revWord_succ, hsub]
-    rw [hs2, hw_push, hq_push, ← tCursor]; exact ih (le_of_lt hm_lt)
+    rw [hs0, step_jumpRow hqqr hrqr hqwr (by norm_num) (by simpa using hb3) (by simpa using hb3), ordinary_op7]
+    simp only [fstIdx_zero_val, sndIdx_zero_val]
+    rw [step_jumpRow hqwr hrwr hqcp (by norm_num) (by simpa using hb3) (by simp), ordinary_op2,
+      show b ∷ wl = revWord y wl0 (n - m) by rw [← revWord_succ, hsub],
+      show b ∷ ql = revWord pkt 0 (qbase + (n - m)) by
+        rw [show b = znth pkt (qbase + k) + 1 by rw [hbits k hk_lt], ← revWord_succ, show qbase + k + 1 = qbase + (k + 1) by oring, hsub],
+      ← tCursor]
+    exact ih (le_of_lt hm_lt)
 
 private theorem restoreWork_steps (param p qent qsc qout y n wl0 wr0 qt tr : V)
     (hy : Word y) (hwl0 : fstIdx wl0 = 0) (hqt : coefficient qt < 3)
@@ -5726,35 +5662,18 @@ private theorem restoreWork_steps (param p qent qsc qout y n wl0 wr0 qt tr : V)
     case zero => intro _; simp
     case succ k ih =>
       intro hk
-      have hk_lt : k < n := lt_s hk
-      have hsub : n - (k + 1) + 1 = n - k := sub_s1 hk_lt
-      have hidx : n - (n - (k + 1) + 1) = k := by
-        rw [hsub]
-        obtain ⟨d, hd⟩ := le_iff_exists_add.mp (le_of_lt hk_lt)
-        rw [hd, add_comm k d, add_sub_self, add_comm d k, add_sub_self]
+      have hk_lt : k < n := lt_s hk; have hsub : n - (k + 1) + 1 = n - k := sub_s1 hk_lt
       rw [runOracle_succ_front, revWord_succ, lCursor_adjoin]
-      set wh := znth y k + 1
-      have hwh : wh = 1 ∨ wh = 2 := by
-        rcases znth_word_dichotomy hy k with h0 | h1
-        · exact Or.inl (by simp [wh, h0])
-        · exact Or.inr (by simp [wh, h1, one_add_one_eq_two])
-      have hwh3 : wh < 3 := by rcases hwh with h | h <;> rw [h] <;> norm_num
-      have hwh_ne : wh ≠ 0 ∧ (if wh = 1 then pack qsc qsc 1 else pack qsc qsc 1) = pack qsc qsc 1 := by
-        rcases hwh with h | h <;> simp [h]
+      obtain ⟨_, hwh0, hwh3⟩ := wh_props hy k; set wh := znth y k + 1
       have hl := lookup_wRow hqsc hrsc (by simpa using hwh3) hqt
-      simp only [coefficient_pack, hwh_ne.1, ↓reduceIte, hwh_ne.2] at hl
-      have hs := stepOracleVal_ordinary OVal param p qsc (pack (revWord y wl0 k) wh (fwdWord y n (0 ∷ wr0) (n - (k + 1))))
-        qt tr qsc 1 hl hqsc (by norm_num) cpk rfl
-      rw [ordinary_op1] at hs
-      have hfwd_next : wh ∷ fwdWord y n (0 ∷ wr0) (n - (k + 1)) = fwdWord y n (0 ∷ wr0) (n - k) := by
-        rw [← hsub, fwdWord_succ, hidx]
-      rw [hs, hfwd_next, ← lCursor]
+      simp only [coefficient_pack, hwh0, ite_self, ↓reduceIte] at hl
+      rw [stepOracleVal_ordinary OVal param p qsc _ qt tr qsc 1 hl hqsc (by norm_num) cpk rfl, ordinary_op1,
+        show wh ∷ fwdWord y n (0 ∷ wr0) (n - (k + 1)) = fwdWord y n (0 ∷ wr0) (n - k) by rw [← hsub, fwdWord_succ, sub_sub_lt hk_lt],
+        ← lCursor]
       exact ih (le_of_lt hk_lt)
-  rw [show n + 2 = (0 + 1) + (n + (0 + 1)) by oring, runOracle_add, runOracle_succ_front, runOracle_zero]
-  have hs0 := stepOracleVal_ordinary OVal param p qent (pack (revWord y wl0 n) 0 wr0) qt tr qsc 1
-    hrent hqsc (by norm_num) cpk rfl
-  rw [ordinary_op1] at hs0
-  rw [hs0, show (0 : V) ∷ wr0 = fwdWord y n (0 ∷ wr0) (n - n) by simp, ← lCursor,
+  rw [show n + 2 = (0 + 1) + (n + (0 + 1)) by oring, runOracle_add, runOracle_succ_front, runOracle_zero,
+    stepOracleVal_ordinary OVal param p qent _ qt tr qsc 1 hrent hqsc (by norm_num) cpk rfl, ordinary_op1,
+    show (0 : V) ∷ wr0 = fwdWord y n (0 ∷ wr0) (n - n) by simp, ← lCursor,
     runOracle_add, hscan n (le_refl n), runOracle_succ_front, runOracle_zero]
   have hl_end := lookup_wRow hqsc hrsc (by simp [lCursor, hwl0] : coefficient (lCursor wl0 (fwdWord y n (0 ∷ wr0) n)) < 3) hqt
   simp only [coefficient_lCursor, hwl0, ↓reduceIte] at hl_end
@@ -5774,25 +5693,14 @@ private theorem exp_loop (param p qex qend y n wl0 rend qt tr : V)
   case zero => intro _; simp
   case succ m ih =>
     intro hm
-    have hm_lt : m < n := lt_s hm
-    have hsub : n - (m + 1) + 1 = n - m := sub_s1 hm_lt
+    have hm_lt : m < n := lt_s hm; have hsub : n - (m + 1) + 1 = n - m := sub_s1 hm_lt
     set k := n - (m + 1)
     rw [runOracle_succ_front, fwdWord_succ, tCursor_adjoin]
-    set wh := znth y k + 1
-    have hwh : wh = 1 ∨ wh = 2 := by
-      rcases znth_word_dichotomy hy k with h0 | h1
-      · exact Or.inl (by simp [wh, h0])
-      · exact Or.inr (by simp [wh, h1, one_add_one_eq_two])
-    have hwh3 : wh < 3 := by rcases hwh with h | h <;> rw [h] <;> norm_num
-    have hwh_ne : wh ≠ 0 ∧ (if wh = 1 then pack qex qex 2 else pack qex qex 2) = pack qex qex 2 := by
-      rcases hwh with h | h <;> simp [h]
+    obtain ⟨_, hwh0, hwh3⟩ := wh_props hy k; set wh := znth y k + 1
     have hl := lookup_wRow hqex hrex (by simpa using hwh3) hqt
-    simp only [coefficient_pack, hwh_ne.1, ↓reduceIte, hwh_ne.2] at hl
-    have hs := stepOracleVal_ordinary OVal param p qex (pack (revWord y wl0 k) wh (fwdWord y n rend m))
-      qt tr qex 2 hl hqex (by norm_num) cpk rfl
-    rw [ordinary_op2] at hs
-    have hw_push : wh ∷ revWord y wl0 k = revWord y wl0 (n - m) := by dsimp only [wh]; rw [← revWord_succ, hsub]
-    rw [hs, hw_push, ← tCursor]
+    simp only [coefficient_pack, hwh0, ite_self, ↓reduceIte] at hl
+    rw [stepOracleVal_ordinary OVal param p qex _ qt tr qex 2 hl hqex (by norm_num) cpk rfl, ordinary_op2,
+      show wh ∷ revWord y wl0 k = revWord y wl0 (n - m) by rw [← revWord_succ, hsub], ← tCursor]
     exact ih (le_of_lt hm_lt)
 
 private theorem restoreQuery_steps (param p qent qsc qout w pkt L tr : V)
@@ -5810,42 +5718,24 @@ private theorem restoreQuery_steps (param p qent qsc qout w pkt L tr : V)
     case zero => intro _; simp
     case succ k ih =>
       intro hk
-      have hk_lt : k < L := lt_s hk
-      have hsub : L - (k + 1) + 1 = L - k := sub_s1 hk_lt
-      have hidx : L - (L - (k + 1) + 1) = k := by
-        rw [hsub]
-        obtain ⟨d, hd⟩ := le_iff_exists_add.mp (le_of_lt hk_lt)
-        rw [hd, add_comm k d, add_sub_self, add_comm d k, add_sub_self]
+      have hk_lt : k < L := lt_s hk; have hsub : L - (k + 1) + 1 = L - k := sub_s1 hk_lt
       rw [runOracle_succ_front, revWord_succ, lCursor_adjoin]
-      set qh := znth pkt k + 1
-      have hqh : qh = 1 ∨ qh = 2 := by
-        rcases znth_word_dichotomy hpkt k with h0 | h1
-        · exact Or.inl (by simp [qh, h0])
-        · exact Or.inr (by simp [qh, h1, one_add_one_eq_two])
-      have hqh3 : qh < 3 := by rcases hqh with h | h <;> rw [h] <;> norm_num
-      have hqh_ne : qh ≠ 0 ∧ (if qh = 1 then pack qsc qsc 6 else pack qsc qsc 6) = pack qsc qsc 6 := by
-        rcases hqh with h | h <;> simp [h]
+      obtain ⟨_, hqh0, hqh3⟩ := wh_props hpkt k; set qh := znth pkt k + 1
       have hl := lookup_qRow hqsc hrsc hw (by simpa using hqh3)
-      simp only [coefficient_pack, hqh_ne.1, ↓reduceIte, hqh_ne.2] at hl
-      have hs := stepOracleVal_ordinary OVal param p qsc w
-        (pack (revWord pkt 0 k) qh (fwdWord pkt L (0 ∷ 0) (L - (k + 1)))) tr qsc 6 hl hqsc (by norm_num) rfl cpk
-      rw [ordinary_op6] at hs
-      have hfwd_next : qh ∷ fwdWord pkt L (0 ∷ 0) (L - (k + 1)) = fwdWord pkt L (0 ∷ 0) (L - k) := by
-        rw [← hsub, fwdWord_succ, hidx]
-      rw [hs, hfwd_next, ← lCursor]
+      simp only [coefficient_pack, hqh0, ite_self, ↓reduceIte] at hl
+      rw [stepOracleVal_ordinary OVal param p qsc w _ tr qsc 6 hl hqsc (by norm_num) rfl cpk, ordinary_op6,
+        show qh ∷ fwdWord pkt L (0 ∷ 0) (L - (k + 1)) = fwdWord pkt L (0 ∷ 0) (L - k) by rw [← hsub, fwdWord_succ, sub_sub_lt hk_lt],
+        ← lCursor]
       exact ih (le_of_lt hk_lt)
-  rw [show L + 2 = (0 + 1) + (L + (0 + 1)) by oring, runOracle_add, runOracle_succ_front, runOracle_zero]
-  have hl0 := lookup_jumpRow (qH := 0) hqent hrent hw (by norm_num)
-  have hs0 := stepOracleVal_ordinary OVal param p qent w (pack (revWord pkt 0 L) 0 0) tr qsc 6 hl0 hqsc (by norm_num) rfl cpk
-  rw [ordinary_op6] at hs0
-  rw [hs0, show (0 : V) ∷ 0 = fwdWord pkt L (0 ∷ 0) (L - L) by simp, ← lCursor,
+  rw [show L + 2 = (0 + 1) + (L + (0 + 1)) by oring, runOracle_add, runOracle_succ_front, runOracle_zero,
+    step_jumpRow hqent hrent hqsc (by norm_num) hw (by norm_num), ordinary_op6,
+    show (0 : V) ∷ 0 = fwdWord pkt L (0 ∷ 0) (L - L) by simp, ← lCursor,
     runOracle_add, hscan L (le_refl L), runOracle_succ_front, runOracle_zero]
   have hl_end := lookup_qRow (qH := 0) hqsc hrsc hw (by norm_num)
   simp only [↓reduceIte] at hl_end
-  have hs_end := stepOracleVal_ordinary OVal param p qsc w (pack 0 0 (fwdWord pkt L (0 ∷ 0) L)) tr qout 7
-    hl_end hqout (by norm_num) rfl cpk
-  rw [ordinary_op7] at hs_end
-  simpa [tCursor] using hs_end
+  simp only [lCursor, fstIdx_zero_val, sndIdx_zero_val]
+  rw [stepOracleVal_ordinary OVal param p qsc w (pack 0 0 (fwdWord pkt L (0 ∷ 0) L)) tr qout 7 hl_end hqout (by norm_num) rfl cpk, ordinary_op7]
+  simpa [tCursor]
 
 open scoped Classical in
 /-- Uniform `𝗜𝚺₁` symbolic execution of `compileOneQuery e` on any input `x`: for every clock `t ≥ 3 * e + 11 * wlen x + 20`, the machine halts with output `2` (accept) iff `OVal param (encodePacketHFS e x 0) = 1` (else `1`), and records the singleton query transcript `[encodePacketHFS e x 0]`. -/
@@ -5865,25 +5755,29 @@ theorem execOracle_compileOneQuery_spec (param e x t : V)
   have hpkt : Word pkt := encodePacketHFS_word e x 0
   have hl_pkt : lh pkt = e + 2 * n + 4 := by simpa [pkt, n] using encodePacketHFS_lh e x 0
   have hp_len : len p = B + 18 := by rw [compileOneQuery_len]; dsimp only [B]; oring
-  have hB_lt : ∀ d, d < 18 → B + d < len p := fun d hd => by rw [hp_len]; exact add_lt_add_right hd B
+  have hB : ∀ d : V, d < 18 → B + d < len p := fun d hd => by rw [hp_len]; exact add_lt_add_right hd B
+  have hB' (d : V) (hd : d < 18 := by norm_num) := hB d hd
   have ht_row : ∀ d, p.[B + d] = (tailProg B).[d] := fun d => compileOneQuery_nth_tail e d
   obtain ⟨tr0, tr1, tr2, tr3, tr4, tr5, tr6, tr7, tr8, tr9, tr10, tr11, tr12, tr13, tr14, tr15, tr16, tr17⟩ :=
     tailProg_rows B
   have hw_init : coefficient (tCursor 0 (input x)) < 3 := by
     rw [← fwdWord_input x, coefficient_tCursor]
     exact fwdWord_head_lt_three hy (by simp [fstIdx, pi₁_zero]) n
+  have hemit0 : ∀ {q0 q1 q2 ql nxt : V}, q0 < len p → q1 < len p → q2 < len p →
+      p.[q0] = jumpRow q1 9 → p.[q1] = jumpRow q2 7 → (1 : V) ∷ ql = nxt →
+      runOracle OVal hO param p ⟪pack q0 (tCursor 0 (input x)) (pack ql 0 0), 0⟫ 2 =
+        ⟪pack q2 (tCursor 0 (input x)) (pack nxt 0 0), 0⟫ := by
+    intro q0 q1 q2 ql nxt hq0 hq1 hq2 hr0 hr1 hnx
+    simpa [hnx] using emitBit_twoSteps OVal hO param p q0 q1 q2 (tCursor 0 (input x)) ql 0 0 hw_init (Or.inl rfl) hq0 hq1 hq2 (by simpa using hr0) hr1
   -- Stage 1: prefix bit 0 (2 steps)
   have hs1 : runOracle OVal hO param p ⟪initOracle x, 0⟫ 2 =
       ⟪pack 2 (tCursor 0 (input x)) (pack (revWord pkt 0 1) 0 0), 0⟫ := by
     rw [initOracle_eq_tCursor]
-    have h := emitBit_twoSteps OVal hO param p 0 1 2 (tCursor 0 (input x)) 0 0 0 hw_init (Or.inl rfl)
-      (by rw [hp_len]; exact lt_of_lt_of_le (by norm_num : (0 : V) < 18) le_add_self)
+    exact hemit0 (by rw [hp_len]; exact lt_of_lt_of_le (by norm_num : (0 : V) < 18) le_add_self)
       (by rw [hp_len]; exact lt_of_lt_of_le (by norm_num : (1 : V) < 18) le_add_self)
       (by rw [hp_len]; exact lt_of_lt_of_le (by norm_num : (2 : V) < 18) le_add_self)
-      (by simpa using compileOneQuery_nth_zero e) (compileOneQuery_nth_one e)
-    have hrev1 : revWord pkt 0 1 = 1 ∷ 0 := by
-      rw [show (1 : V) = 0 + 1 by norm_num, revWord_succ, revWord_zero, encodePacketHFS_znth_zero, zero_add]
-    simpa [hrev1] using h
+      (compileOneQuery_nth_zero e) (compileOneQuery_nth_one e)
+      (by rw [show (1 : V) = 0 + 1 by norm_num, revWord_succ, revWord_zero, encodePacketHFS_znth_zero, zero_add])
   -- Stage 2: prefix e ones (2 * e steps)
   have hs2 : runOracle OVal hO param p ⟪pack 2 (tCursor 0 (input x)) (pack (revWord pkt 0 1) 0 0), 0⟫ (2 * e) =
       ⟪pack (2 * e + 2) (tCursor 0 (input x)) (pack (revWord pkt 0 (1 + e)) 0 0), 0⟫ := by
@@ -5894,33 +5788,25 @@ theorem execOracle_compileOneQuery_spec (param e x t : V)
         have h2j : 2 * j + 4 ≤ 2 * e + 4 := by
           obtain ⟨d, rfl⟩ := le_iff_exists_add.mp (succ_le_iff_lt.mpr hj)
           rw [show 2 * (j + 1 + d) + 4 = (2 * j + 4) + (2 * d + 2) by oring]; exact le_self_add
-        refine ⟨lt_of_lt_of_le ?_ (le_trans h2j le_self_add),
-          lt_of_lt_of_le ?_ (le_trans h2j le_self_add),
-          lt_of_le_of_lt h2j (lt_add_of_pos_right _ (by norm_num))⟩
-        · rw [show 2 * j + 4 = (2 * j + 2) + 2 by oring]; exact lt_add_of_pos_right _ t2
-        · rw [show 2 * j + 4 = (2 * j + 3) + 1 by oring]; exact lt_add_one _)
+        exact ⟨lt_of_lt_of_le (by rw [show 2 * j + 4 = (2 * j + 2) + 2 by oring]; exact lt_add_of_pos_right _ t2) (le_trans h2j le_self_add),
+          lt_of_lt_of_le (by rw [show 2 * j + 4 = (2 * j + 3) + 1 by oring]; exact lt_add_one _) (le_trans h2j le_self_add),
+          lt_of_le_of_lt h2j (lt_add_of_pos_right _ (by norm_num))⟩)
       (fun j hj => compileOneQuery_nth_ones e hj) e (le_refl e)
     simpa [Arithmetic.sub_self] using h
   -- Stage 3: prefix trailing 0 (2 steps)
   have hs3 : runOracle OVal hO param p
       ⟪pack (2 * e + 2) (tCursor 0 (input x)) (pack (revWord pkt 0 (1 + e)) 0 0), 0⟫ 2 =
-      ⟪pack B (tCursor 0 (input x)) (pack (revWord pkt 0 (e + 2)) 0 0), 0⟫ := by
-    have h := emitBit_twoSteps OVal hO param p (2 * e + 2) (2 * e + 3) B (tCursor 0 (input x))
-      (revWord pkt 0 (1 + e)) 0 0 hw_init (Or.inl rfl)
-      (by rw [hp_len]; dsimp only [B]; rw [show 2 * e + 4 + 18 = (2 * e + 2) + 20 by oring]; exact lt_add_of_pos_right _ (by norm_num))
+      ⟪pack B (tCursor 0 (input x)) (pack (revWord pkt 0 (e + 2)) 0 0), 0⟫ :=
+    hemit0 (by rw [hp_len]; dsimp only [B]; rw [show 2 * e + 4 + 18 = (2 * e + 2) + 20 by oring]; exact lt_add_of_pos_right _ (by norm_num))
       (by rw [hp_len]; dsimp only [B]; rw [show 2 * e + 4 + 18 = (2 * e + 3) + 19 by oring]; exact lt_add_of_pos_right _ (by norm_num))
-      (by simpa using hB_lt 0 (by norm_num))
-      (by simpa using compileOneQuery_nth_end0 e) (compileOneQuery_nth_end1 e)
-    have hrev : (1 : V) ∷ revWord pkt 0 (1 + e) = revWord pkt 0 (e + 2) := by
-      rw [show e + 2 = (1 + e) + 1 by oring, revWord_succ, add_comm 1 e, encodePacketHFS_znth_e_end, zero_add, add_comm e 1]
-    simpa [hrev] using h
+      (by simpa using hB' 0) (compileOneQuery_nth_end0 e) (compileOneQuery_nth_end1 e)
+      (by rw [show e + 2 = (1 + e) + 1 by oring, revWord_succ, add_comm 1 e, encodePacketHFS_znth_e_end, zero_add, add_comm e 1])
   -- Stage 4: count loop (3 * n steps)
   have hs4 : runOracle OVal hO param p
       ⟪pack B (tCursor 0 (input x)) (pack (revWord pkt 0 (e + 2)) 0 0), 0⟫ (3 * n) =
       ⟪pack B (pack (revWord y 0 n) 0 0) (pack (revWord pkt 0 (e + 2 + n)) 0 0), 0⟫ := by
     have h := count_loop OVal hO param p (B + 0) (B + 1) (B + 2) y n 0 0 pkt (e + 2) 0 hy
-      (fun k hk => encodePacketHFS_znth_n_ones e x hk)
-      (hB_lt 0 (by norm_num)) (hB_lt 1 (by norm_num)) (hB_lt 2 (by norm_num))
+      (fun k hk => encodePacketHFS_znth_n_ones e x hk) (hB' 0) (hB' 1) (hB' 2)
       (by simpa [add_zero] using (ht_row 0).trans tr0) ((ht_row 1).trans tr1)
       (by simpa [add_zero] using (ht_row 2).trans tr2) n (le_refl n)
     simpa [Arithmetic.sub_self, y, n, fwdWord_input x] using h
@@ -5931,11 +5817,9 @@ theorem execOracle_compileOneQuery_spec (param e x t : V)
     intro q0 q1 q2 wl ql c1 c2 hq0 hq1 hq2 hr0 hr1; rw [runOracle_two]
     have hl0 := lookup_wRow (wH := coefficient (pack wl 0 0)) (qH := coefficient (pack ql 0 0)) hq0 hr0 (by simp) (by simp)
     simp only [cp, ↓reduceIte] at hl0
-    have h0 := stepOracleVal_ordinary OVal param p q0 (pack wl 0 0) (pack ql 0 0) 0 q1 9 hl0 hq1 (by norm_num) cpk cpk
-    rw [ordinary_op9] at h0; rw [h0]
-    have hl1 := lookup_jumpRow (wH := coefficient (pack wl 0 0)) (qH := coefficient (pack ql 1 0)) hq1 hr1 (by simp) (by simp)
-    have h1 := stepOracleVal_ordinary OVal param p q1 (pack wl 0 0) (pack ql 1 0) 0 q2 7 hl1 hq2 (by norm_num) rfl rfl
-    rw [ordinary_op7] at h1; simpa only [fstIdx_zero_val, sndIdx_zero_val] using h1
+    rw [stepOracleVal_ordinary OVal param p q0 _ _ 0 q1 9 hl0 hq1 (by norm_num) cpk cpk, ordinary_op9,
+      step_jumpRow hq1 hr1 hq2 (by norm_num) (by simp) (by norm_num), ordinary_op7]
+    simpa only [fstIdx_zero_val, sndIdx_zero_val]
   -- Stage 5: count_end (2 steps)
   set qEn := pack (revWord pkt 0 (e + n + 3)) 0 0
   set qE2 := pack (revWord pkt 0 (e + 2 * n + 3)) 0 0
@@ -5946,30 +5830,30 @@ theorem execOracle_compileOneQuery_spec (param e x t : V)
     have hrev : (1 : V) ∷ revWord pkt 0 (e + 2 + n) = revWord pkt 0 (e + n + 3) := by
       have hz0 : znth pkt (e + 2 + n) + 1 = 1 := by rw [show e + 2 + n = e + n + 2 by oring, encodePacketHFS_znth_n_end, zero_add]
       rw [← hz0, ← revWord_succ, show e + 2 + n + 1 = e + n + 3 by oring]
-    dsimp only [qEn]; rw [← hrev]; exact h_end2 (by simpa using hB_lt 0 (by norm_num)) (hB_lt 3 (by norm_num)) (hB_lt 4 (by norm_num))
+    dsimp only [qEn]; rw [← hrev]; exact h_end2 (by simpa using hB' 0) (hB' 3) (hB' 4)
       (by simpa [add_zero] using (ht_row 0).trans tr0) ((ht_row 3).trans tr3)
   -- Stage 6: restore1 (n + 2 steps)
   have hs6 : runOracle OVal hO param p ⟪pack (B + 4) (pack (revWord y 0 n) 0 0) qEn, 0⟫ (n + 2) = ⟪pack (B + 6) wC qEn, 0⟫ := by
-    have hl4 := lookup_jumpRow (wH := 0) (qH := coefficient qEn) (hB_lt 4 (by norm_num)) ((ht_row 4).trans tr4) (by norm_num) (by simp [qEn])
+    have hl4 := lookup_jumpRow (wH := 0) (qH := coefficient qEn) (hB' 4) ((ht_row 4).trans tr4) (by norm_num) (by simp [qEn])
     have h := restoreWork_steps OVal hO param p (B + 4) (B + 5) (B + 6) y n 0 0 qEn 0 hy (by simp [fstIdx, pi₁_zero]) (by simp [qEn])
-      (hB_lt 5 (by norm_num)) (hB_lt 6 (by norm_num)) hl4 ((ht_row 5).trans tr5)
+      (hB' 5) (hB' 6) hl4 ((ht_row 5).trans tr5)
     simpa [sndIdx, pi₂_zero, wC] using h
   -- Stage 7: copy loop (3 * n steps)
   have hs7 : runOracle OVal hO param p ⟪pack (B + 6) wC qEn, 0⟫ (3 * n) = ⟪pack (B + 6) (pack (revWord y (0 ∷ 0) n) 0 0) qE2, 0⟫ := by
     have h := copy_loop OVal hO param p (B + 6) (B + 7) (B + 8) (B + 9) y n (0 ∷ 0) (0 ∷ 0) pkt (e + n + 3) 0 hy
-      (fun k hk => encodePacketHFS_znth_body e x hk) (hB_lt 6 (by norm_num)) (hB_lt 7 (by norm_num)) (hB_lt 8 (by norm_num))
+      (fun k hk => encodePacketHFS_znth_body e x hk) (hB' 6) (hB' 7) (hB' 8)
       ((ht_row 6).trans tr6) ((ht_row 7).trans tr7) ((ht_row 8).trans tr8) n (le_refl n)
     simpa [Arithmetic.sub_self, show e + n + 3 + n = e + 2 * n + 3 by oring, wC, qEn, qE2] using h
   -- Stage 8: restore2 (n + 2 steps)
   have hs8 : runOracle OVal hO param p ⟪pack (B + 6) (pack (revWord y (0 ∷ 0) n) 0 0) qE2, 0⟫ (n + 2) = ⟪pack (B + 10) wC qE2, 0⟫ := by
-    have hl6 := lookup_wRow (wH := 0) (qH := coefficient qE2) (hB_lt 6 (by norm_num)) ((ht_row 6).trans tr6) (by norm_num) (by simp [qE2])
+    have hl6 := lookup_wRow (wH := 0) (qH := coefficient qE2) (hB' 6) ((ht_row 6).trans tr6) (by norm_num) (by simp [qE2])
     simp only [↓reduceIte] at hl6
     have h := restoreWork_steps OVal hO param p (B + 6) (B + 9) (B + 10) y n (0 ∷ 0) 0 qE2 0 hy (by simp) (by simp [qE2])
-      (hB_lt 9 (by norm_num)) (hB_lt 10 (by norm_num)) hl6 ((ht_row 9).trans tr9)
+      (hB' 9) (hB' 10) hl6 ((ht_row 9).trans tr9)
     simpa [wC] using h
   -- Stage 9: exp loop (n steps)
   have hs9 : runOracle OVal hO param p ⟪pack (B + 10) wC qE2, 0⟫ n = ⟪pack (B + 10) (pack (revWord y (0 ∷ 0) n) 0 0) qE2, 0⟫ := by
-    have h := exp_loop OVal hO param p (B + 10) (B + 11) y n (0 ∷ 0) (0 ∷ 0) qE2 0 hy (by simp [qE2]) (hB_lt 10 (by norm_num))
+    have h := exp_loop OVal hO param p (B + 10) (B + 11) y n (0 ∷ 0) (0 ∷ 0) qE2 0 hy (by simp [qE2]) (hB' 10)
       ((ht_row 10).trans tr10) n (le_refl n)
     simpa [Arithmetic.sub_self, wC] using h
   -- Stage 10: exp_end (2 steps)
@@ -5978,7 +5862,7 @@ theorem execOracle_compileOneQuery_spec (param e x t : V)
     have hrev : (1 : V) ∷ revWord pkt 0 (e + 2 * n + 3) = revWord pkt 0 (lh pkt) := by
       have hz0 : znth pkt (e + 2 * n + 3) + 1 = 1 := by rw [encodePacketHFS_znth_last, zero_add]
       rw [← hz0, ← revWord_succ, hl_pkt, show e + 2 * n + 3 + 1 = e + 2 * n + 4 by oring]
-    dsimp only [qE2]; rw [← hrev]; exact h_end2 (hB_lt 10 (by norm_num)) (hB_lt 11 (by norm_num)) (hB_lt 12 (by norm_num))
+    dsimp only [qE2]; rw [← hrev]; exact h_end2 (hB' 10) (hB' 11) (hB' 12)
       ((ht_row 10).trans tr10) ((ht_row 11).trans tr11)
   -- Stage 11: queryBack (lh pkt + 2 steps)
   set wFin := pack (revWord y (0 ∷ 0) n) 0 0
@@ -5987,8 +5871,7 @@ theorem execOracle_compileOneQuery_spec (param e x t : V)
       ⟪pack (B + 12) wFin (pack (revWord pkt 0 (lh pkt)) 0 0), 0⟫ (lh pkt + 2) =
       ⟪pack (B + 14) wFin qtFin, 0⟫ :=
     restoreQuery_steps OVal hO param p (B + 12) (B + 13) (B + 14) wFin pkt (lh pkt) 0 hpkt (by simp [wFin])
-      (hB_lt 12 (by norm_num)) (hB_lt 13 (by norm_num)) (hB_lt 14 (by norm_num))
-      ((ht_row 12).trans tr12) ((ht_row 13).trans tr13)
+      (hB' 12) (hB' 13) (hB' 14) ((ht_row 12).trans tr12) ((ht_row 13).trans tr13)
   -- Stage 12: ask + write answer (2 steps) and halt absorption
   have hqtFin : coefficient qtFin < 3 := by
     simp only [qtFin, coefficient_tCursor]
@@ -6002,32 +5885,26 @@ theorem execOracle_compileOneQuery_spec (param e x t : V)
     obtain ⟨hcell14, heq14⟩ := repeat9_cell (pack (B + 15) (B + 16) 11) 0 (coefficient qtFin) (by norm_num) hqtFin
     simp only [mul_zero, zero_add] at hcell14 heq14
     have hl14 : lookupOracle p (B + 14) (coefficient wFin) (coefficient qtFin) = pack (B + 15) (B + 16) 11 + 1 := by
-      simp [lookupOracle, wFin, hB_lt 14 (by norm_num), hqtFin, (ht_row 14).trans tr14, hcell14, heq14]
+      simp [lookupOracle, wFin, hB' 14, hqtFin, (ht_row 14).trans tr14, hcell14, heq14]
     have hm14 : oracleBranchMode p (pack (B + 14) wFin qtFin) = 2 := by
-      simp [oracleBranchMode, hl14, hB_lt 15 (by norm_num), hB_lt 16 (by norm_num)]
+      simp [oracleBranchMode, hl14, hB' 15, hB' 16]
     have hstep_ask : stepOracleVal OVal param p ⟪pack (B + 14) wFin qtFin, 0⟫ =
         ⟪pack (if OVal param pkt = 1 then B + 16 else B + 15) wFin qtFin, (0 : V) ⁀' pkt⟫ := by
       simp [stepOracleVal, stepCfgByAnswer, hl14, hm14, hqw]
     rw [hstep_ask]
-    by_cases hans : OVal param pkt = 1
-    · simp only [hans, ↓reduceIte]
-      have hl16 := lookup_jumpRow (hB_lt 16 (by norm_num)) ((ht_row 16).trans tr16)
-        (by simp [wFin] : coefficient wFin < 3) hqtFin
-      have hs16 := stepOracleVal_ordinary OVal param p (B + 16) wFin qtFin ((0 : V) ⁀' pkt) (B + 17) 5
-        hl16 (hB_lt 17 (by norm_num)) (by norm_num) rfl rfl
-      dsimp only [wFin] at hs16; rw [ordinary_op5] at hs16
-      simpa [cfgHalt, ansSym, hans] using hs16
-    · simp only [hans, ↓reduceIte]
-      have hl15 := lookup_jumpRow (hB_lt 15 (by norm_num)) ((ht_row 15).trans tr15)
-        (by simp [wFin] : coefficient wFin < 3) hqtFin
-      have hs15 := stepOracleVal_ordinary OVal param p (B + 15) wFin qtFin ((0 : V) ⁀' pkt) (B + 17) 4
-        hl15 (hB_lt 17 (by norm_num)) (by norm_num) rfl rfl
-      dsimp only [wFin] at hs15; rw [ordinary_op4] at hs15
-      simpa [cfgHalt, ansSym, hans] using hs15
+    have hwr : ∀ {d op a : V}, op ≠ 0 ∧ op ≠ 11 → d < 18 → p.[B + d] = jumpRow (B + 17) op →
+        ordinaryOracle (B + 17) op (pack (B + d) wFin qtFin) = pack (B + 17) (pack (revWord y (0 ∷ 0) n) a 0) qtFin →
+        ansSym = a →
+        stepOracleVal OVal param p ⟪pack (B + d) wFin qtFin, (0 : V) ⁀' pkt⟫ = ⟪cfgHalt, (0 : V) ⁀' pkt⟫ := by
+      intro d op a hop12 hd hrow hop ha
+      rw [step_jumpRow (hB d hd) hrow (hB' 17) hop12 (by simp [wFin]) hqtFin, hop, ← ha]
+    by_cases hans : OVal param pkt = 1 <;> simp only [hans, ↓reduceIte]
+    · exact hwr (by norm_num) (by norm_num) ((ht_row 16).trans tr16) (by simpa [wFin] using ordinary_op5 (B + 17) (B + 16) (revWord y (0 ∷ 0) n) 0 0 qtFin) (by simp [ansSym, hans])
+    · exact hwr (by norm_num) (by norm_num) ((ht_row 15).trans tr15) (by simpa [wFin] using ordinary_op4 (B + 17) (B + 15) (revWord y (0 ∷ 0) n) 0 0 qtFin) (by simp [ansSym, hans])
   have hans3 : ansSym < 3 ∧ (ansSym = 1 ∨ ansSym = 2) := by
     dsimp only [ansSym]; split_ifs <;> [exact ⟨by norm_num, Or.inr rfl⟩; exact ⟨by norm_num, Or.inl rfl⟩]
   have hl17 : lookupOracle p (B + 17) ansSym (coefficient qtFin) = pack (B + 17) (B + 17) 0 + 1 :=
-    lookup_jumpRow (hB_lt 17 (by norm_num)) ((ht_row 17).trans tr17) hans3.1 hqtFin
+    lookup_jumpRow (hB' 17) ((ht_row 17).trans tr17) hans3.1 hqtFin
   have hfix : stepOracleVal OVal param p ⟪cfgHalt, (0 : V) ⁀' pkt⟫ = ⟪cfgHalt, (0 : V) ⁀' pkt⟫ := by
     have hm0 : oracleBranchMode p cfgHalt = 0 := by simp [cfgHalt, oracleBranchMode, hl17]
     have hm1 : oracleBranchMode p cfgHalt ≠ 1 := by rw [hm0]; norm_num
@@ -6217,7 +6094,7 @@ theorem pa_one_query_solver (O : ArithmeticSemisentence 1) :
     suffices ∀ e : M, ∃ c : M, c = compileOneQuery e ∧ ∀ x : M,
         (O.Evalb ![encodePacketHFS e x 0] → RT.Evalb ![2, c, x, (3 * e + 31) * (wlen x + 1)]) ∧
         (¬O.Evalb ![encodePacketHFS e x 0] → RT.Evalb ![1, c, x, (3 * e + 31) * (wlen x + 1)]) by
-      simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton, Matrix.fun_eq_vec_two, Matrix.fun_eq_vec_four, numeral_eq_natCast] using this
+      pa_simpa using this
     exact fun e => ⟨compileOneQuery e, rfl, h e⟩
   exact aux (oracleRunTrace O) (model_one_query_solver O)
 
@@ -6241,18 +6118,12 @@ private theorem pa_finiteBstar_uniform_solver_aux (Ev : 𝚺ᴬ₁.Semisentence 
     intro e he x
     obtain ⟨h1, h2⟩ := this e he x
     refine ⟨fun hs => ?_, fun hns => ?_⟩
-    · have hs' : S.val.Evalb ![1, e, x] := by simpa [Semiformula.Evalb, Matrix.fun_eq_vec_three] using hs
-      have hv := h1 hs'
+    · have hv := h1 (by simpa [Semiformula.Evalb, Matrix.fun_eq_vec_three] using hs)
       dsimp only [Semiformula.Evalb] at hv
-      convert hv using 2
-      ext ⟨i, hi⟩; have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 := by omega
-      rcases this with rfl | rfl | rfl | rfl | rfl <;> simp [numeral_eq_natCast]
-    · have hns' : ¬S.val.Evalb ![1, e, x] := fun hs' => hns (by simpa [Semiformula.Evalb, Matrix.fun_eq_vec_three] using hs')
-      have hv := h2 hns'
+      convert hv using 2; ext ⟨i, _⟩; match i with | 0 | 1 | 2 | 3 | 4 => simp [numeral_eq_natCast]
+    · have hv := h2 (fun hs' => hns (by simpa [Semiformula.Evalb, Matrix.fun_eq_vec_three] using hs'))
       dsimp only [Semiformula.Evalb] at hv
-      convert hv using 2
-      ext ⟨i, hi⟩; have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 := by omega
-      rcases this with rfl | rfl | rfl | rfl | rfl <;> simp [numeral_eq_natCast]
+      convert hv using 2; ext ⟨i, _⟩; match i with | 0 | 1 | 2 | 3 | 4 => simp [numeral_eq_natCast]
   intro e he x
   rw [hS, hEv, hEv, evalOracle_finiteBstar_solver he]
   by_cases hs : satBoolVal finiteBstarVal finiteBstarVal_defined e x = 1 <;> simp [hs]
@@ -6288,7 +6159,7 @@ theorem pa_reserved_table_solves_oracle (O : ArithmeticSemisentence 1) :
         ∃ c : M, c = compileOneQuery e ∧ ∀ x : M,
           (SF.Evalb ![x] → RT.Evalb ![2, c, x, (3 * e + 31) * (wlen x + 1)]) ∧
           (¬SF.Evalb ![x] → RT.Evalb ![1, c, x, (3 * e + 31) * (wlen x + 1)]) by
-      simpa [models_iff, Semiformula.eval_substs, Matrix.constant_eq_singleton, Matrix.fun_eq_vec_two, Matrix.fun_eq_vec_four, numeral_eq_natCast] using this
+      pa_simpa using this
     exact fun e he hag => ⟨compileOneQuery e, rfl, h e he hag⟩
   exact haux (satFormula O) finiteBstarDef (oracleRunTrace O) fun e he hag x => by
     have hag_val : ∀ q, Word q → (O.Evalb ![q] ↔ finiteBstarVal e q = 1) := fun q hq => (hag q hq).trans (finiteBstarDef_eval e q)

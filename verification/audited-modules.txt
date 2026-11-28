@@ -136,6 +136,10 @@ PNP.BinaryUnionRelocation
 PNP.BinaryUnpairDriver
 PNP.BitLengthTFNPBridge
 PNP.BoundedAcceptance
+PNP.BoundedArithmeticCollapseCore
+PNP.BoundedArithmeticCollapseKPT
+PNP.BoundedArithmeticCollapseTheorem
+PNP.BoundedArithmeticCollapseWitnessing
 PNP.BoundedDecidability
 PNP.BoundedDepthFregeAndInterpolation
 PNP.BoundedErasure
@@ -317,6 +321,14 @@ PNP.ParallelKtAndWeakProofBarrier
 PNP.ParisWilkieAC0FregeCore
 PNP.ParisWilkieAC0FregeIndependence
 PNP.PatternLanguage
+PNP.PhysicalTMArithmetizedTFNP
+PNP.PhysicalTMPPPVerifier
+PNP.PhysicalTMPrimitives
+PNP.PhysicalTMTwoBitTape
+PNP.PhysicalTMUniversalLevin
+PNP.PhysicalTMUniversalSim
+PNP.PhysicalTMWordLib
+PNP.PhysicalTMWordVM
 PNP.Pi2AdviceVsSigma2Uniform
 PNP.PigeonholeTreeResolution
 PNP.PrimitiveDiagonal
@@ -329,6 +341,10 @@ PNP.RawProgramSwitchSyntax
 PNP.ReadingTranslation
 PNP.RegisterMachineBlock
 PNP.ReifiedPartrec
+PNP.RelativizedBoundedArithmeticCore
+PNP.RelativizedBoundedArithmeticKPT
+PNP.RelativizedBoundedArithmeticSeparations
+PNP.RelativizedBoundedArithmeticWitnessing
 PNP.S12FreeCutElimination
 PNP.S12FreeCutEliminationCore
 PNP.SATCandidateCombiner

@@ -31,10 +31,6 @@ transducers (`PNP.BinaryMachine.Program`), consumed by `PNP.HeytingFPBinaryBridg
    explicit quadratic transition overhead (`compileRProg_runs`, `bmPolyTimeFn_of_rprog`).
 -/
 
-set_option maxHeartbeats 800000
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-
 namespace PNP.HeytingFPBinaryBridge
 
 open PNP.BinaryBlock
@@ -453,9 +449,29 @@ theorem core_iteBool {p : Word → Bool} {t f : Word → Word}
     CorePolyTimeFn (fun x => if p x then t x else f x) :=
   (core_ite hp ht hf).of_eq fun x => by cases p x <;> rfl
 
+private theorem evalExpr_stepPair_ok (f' : Nat) (b : Bool) (acc u : Word)
+    (hf : 5 * acc.length + 3 * u.length + 12 ≤ f') :
+    evalExpr (f' - 1) ([b] :: acc :: [u]) (.pairE (.var 0) (.pairE (.var 1) (.var 2))) =
+      some (pairWord [b] (pairWord acc u), f' - 12 - 5 * acc.length - 3 * u.length) := by
+  have hp1_len := pairWord_length acc u
+  have hp1 := evalExpr_pairE_ok (fuel := f' - 4) (by omega)
+    (evalExpr_var_ok (env := [b] :: acc :: [u]) (i := 1) (v := acc) rfl (fuel := f' - 5) (by omega))
+    (evalExpr_var_ok (env := [b] :: acc :: [u]) (i := 2) (v := u) rfl (fuel := f' - 5 - 1 - acc.length) (by omega))
+    (by omega)
+  rw [show f' - 5 - 1 - acc.length - 1 - u.length - (2 * acc.length + u.length + 1) =
+    f' - 8 - 3 * acc.length - 2 * u.length by omega] at hp1
+  have hb := evalExpr_var_ok (env := [b] :: acc :: [u]) (i := 0) (v := [b]) rfl (fuel := f' - 2)
+    (by simp only [List.length_singleton]; omega)
+  rw [show f' - 2 - 1 - ([b] : Word).length = f' - 4 by simp only [List.length_singleton]; omega] at hb
+  have hp2 := evalExpr_pairE_ok (fuel := f' - 1) (by omega) hb hp1 (by simp only [List.length_singleton, hp1_len]; omega)
+  rwa [show f' - 8 - 3 * acc.length - 2 * u.length - (2 * ([b] : Word).length + (pairWord acc u).length + 1) =
+    f' - 12 - 5 * acc.length - 3 * u.length by simp only [List.length_singleton, hp1_len]; omega] at hp2
+
 private theorem core_evalLoop_foldl {stepFn : Bool → Word → Word → Word}
-    (wStep : PolyWitness (fun p => stepFn ((fstWord p).headD false) (fstWord (sndWord p)) (sndWord (sndWord p))))
-    (u : Word) (P : Word → Prop) (B : Nat) (hB : ∀ b acc, P acc → acc.length ≤ B ∧ P (stepFn b acc u)) :
+    (wStep : PolyWitness (fun p =>
+      stepFn ((fstWord p).headD false) (fstWord (sndWord p)) (sndWord (sndWord p))))
+    (u : Word) (P : Word → Prop) (B : Nat)
+    (hB : ∀ b acc, P acc → acc.length ≤ B ∧ P (stepFn b acc u)) :
     ∀ (xs : List Bool) (acc : Word) (fuel : Nat), P acc →
       xs.length * (5 * B + 3 * u.length + wStep.coeff * (2 * B + u.length + 5) ^ wStep.deg + 25 + 1) ≤ fuel →
       ∃ r, evalLoop fuel [u] xs acc (.letE (.pairE (.var 0) (.pairE (.var 1) (.var 2))) wStep.prog) =
@@ -464,51 +480,40 @@ private theorem core_evalLoop_foldl {stepFn : Bool → Word → Word → Word}
   | nil => intro acc fuel _ _; exact ⟨fuel, by simp only [evalLoop, List.foldl_nil]⟩
   | cons b bs ih =>
       intro acc fuel hP hfuel
-      let S := 5 * B + 3 * u.length + wStep.coeff * (2 * B + u.length + 5) ^ wStep.deg + 25
+      let T := wStep.coeff * (2 * B + u.length + 5) ^ wStep.deg
+      let S := 5 * B + 3 * u.length + T + 25
       have ⟨hlen_acc, hP_next⟩ := hB b acc hP
-      have hfuel_ge : S + 1 ≤ fuel := by
-        change (b :: bs).length * (S + 1) ≤ fuel at hfuel; rw [List.length_cons, Nat.add_mul,
-        Nat.one_mul] at hfuel; clear * - hfuel; omega
-      let f' := fuel - 1; let p1 := pairWord acc u; let p2 := pairWord [b] p1
-      have hp1_len : p1.length = 2 * acc.length + u.length + 1 := pairWord_length acc u
-      have hp2_len : p2.length = 2 * acc.length + u.length + 4 := by simp only [p2, p1, pairWord_length, List.length_singleton]; omega
-      have hp1_ev : evalExpr (f' - 4) ([b] :: acc :: [u]) (.pairE (.var 1) (.var 2)) = some (p1, f' - 8 - 3 * acc.length - 2 * u.length) :=
-        by
-        have h1 := evalExpr_var_ok (env := [b] :: acc :: [u]) (i := 1) (v := acc) rfl (fuel := f' - 5)
-          (by dsimp only [f', S] at hfuel_ge ⊢; omega)
-        have h2 := evalExpr_var_ok (env := [b] :: acc :: [u]) (i := 2) (v := u) rfl (fuel := f' - 5 - 1 - acc.length)
-          (by dsimp only [f', S] at hfuel_ge ⊢; omega)
-        have hp := evalExpr_pairE_ok (fuel := f' - 4) (by dsimp only [f', S] at hfuel_ge ⊢; omega) h1 h2
-          (by dsimp only [f', S] at hfuel_ge ⊢; omega)
-        rwa [show f' - 5 - 1 - acc.length - 1 - u.length - (2 * acc.length + u.length + 1) =
-          f' - 8 - 3 * acc.length - 2 * u.length by omega] at hp
-      have hp2_ev : evalExpr (f' - 1) ([b] :: acc :: [u]) (.pairE (.var 0) (.pairE (.var 1) (.var 2))) = some (p2,
-        f' - 12 - 5 * acc.length - 3 * u.length) := by
-        have hb : evalExpr (f' - 2) ([b] :: acc :: [u]) (.var 0) = some ([b], f' - 4) := by
-          have hb' := evalExpr_var_ok (env := [b] :: acc :: [u]) (i := 0) (v := [b]) rfl (fuel := f' - 2)
-            (by rw [List.length_singleton]; dsimp only [f', S] at hfuel_ge ⊢; omega)
-          rwa [show f' - 2 - 1 - ([b] : Word).length = f' - 4 by rw [List.length_singleton]; omega] at hb'
-        have hp := evalExpr_pairE_ok (fuel := f' - 1) (by dsimp only [f', S] at hfuel_ge ⊢; omega) hb hp1_ev
-          (by simp only [List.length_singleton, hp1_len]; dsimp only [f', S] at hfuel_ge ⊢; omega)
-        rwa [show f' - 8 - 3 * acc.length - 2 * u.length - (2 * ([b] : Word).length + p1.length + 1) =
-          f' - 12 - 5 * acc.length - 3 * u.length by simp only [List.length_singleton, hp1_len]; omega] at hp
-      have hcoeff : wStep.coeff * (p2.length + 1) ^ wStep.deg ≤ wStep.coeff * (2 * B + u.length + 5) ^ wStep.deg :=
+      have hfuel_cons : S + 1 + bs.length * (S + 1) ≤ fuel := by
+        change (b :: bs).length * (S + 1) ≤ fuel at hfuel
+        rw [List.length_cons, Nat.add_mul, Nat.one_mul, Nat.add_comm] at hfuel; exact hfuel
+      let f' := fuel - 1
+      let p2 := pairWord [b] (pairWord acc u)
+      have hp2_len : p2.length = 2 * acc.length + u.length + 4 := by
+        simp only [p2, pairWord_length, List.length_singleton]; omega
+      have hfuel_ge : S + 1 ≤ fuel := Nat.le_trans (Nat.le_add_right _ _) hfuel_cons
+      have hp2_ev := evalExpr_stepPair_ok f' b acc u (by dsimp only [f', S]; omega)
+      have hcoeff : wStep.coeff * (p2.length + 1) ^ wStep.deg ≤ T :=
         Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _)
-      obtain ⟨r₀, hr₀, hr₀m, _⟩ := polyWitness_eval_margin wStep p2
-        (by change (b :: bs).length * (S + 1) ≤ fuel at hfuel; rw [List.length_cons, Nat.add_mul, Nat.one_mul] at hfuel
-            dsimp only [f', S] at *; clear * - hfuel hlen_acc hcoeff; omega : wStep.coeff * (p2.length + 1) ^ wStep.deg + bs.length * (S +
-        1) ≤ f' - 12 - 5 * acc.length - 3 * u.length)
-      rw [show stepFn ((fstWord p2).headD false) (fstWord (sndWord p2)) (sndWord (sndWord p2)) = stepFn b acc u by simp [p2, p1]] at hr₀
-      have hbody : evalExpr f' ([b] :: acc :: [u]) (.letE (.pairE (.var 0) (.pairE (.var 1) (.var 2))) wStep.prog) = some (stepFn b acc u,
-        r₀) := by
-        conv_lhs => rw [show f' = (f' - 1) + 1 by dsimp only [f', S] at hfuel_ge ⊢; omega]
-        simp only [evalExpr, hp2_ev,
-          show min (f' - 12 - 5 * acc.length - 3 * u.length) (f' - 1) = f' - 12 - 5 * acc.length - 3 * u.length by omega,
-          evalExpr_closed1 _ wStep.prog wStep.closed p2 _, hr₀]
-      obtain ⟨rfin, hrfin⟩ := ih (stepFn b acc u) (min r₀ f') hP_next
-        (le_min hr₀m (by change (b :: bs).length * (S + 1) ≤ fuel at hfuel; rw [List.length_cons, Nat.add_mul, Nat.one_mul] at hfuel
-                         dsimp only [f', S] at *; omega))
-      refine ⟨rfin, ?_⟩; conv_lhs => rw [show fuel = f' + 1 by omega]
+      have hmargin : wStep.coeff * (p2.length + 1) ^ wStep.deg + bs.length * (S + 1) ≤
+          f' - 12 - 5 * acc.length - 3 * u.length := by
+        dsimp only [f', S] at hfuel_cons ⊢; omega
+      obtain ⟨r₀, hr₀, hr₀m, _⟩ := polyWitness_eval_margin wStep p2 hmargin
+      rw [show stepFn ((fstWord p2).headD false) (fstWord (sndWord p2)) (sndWord (sndWord p2)) =
+        stepFn b acc u by simp only [p2, fstWord_pairWord, sndWord_pairWord, List.headD_cons]] at hr₀
+      have hbody : evalExpr f' ([b] :: acc :: [u])
+          (.letE (.pairE (.var 0) (.pairE (.var 1) (.var 2))) wStep.prog) =
+          some (stepFn b acc u, r₀) := by
+        have hf' : f' = (f' - 1) + 1 := by dsimp only [f', S] at hfuel_ge ⊢; omega
+        conv_lhs => rw [hf']
+        rw [evalExpr, hp2_ev]
+        dsimp only
+        rw [min_eq_left (by omega : f' - 12 - 5 * acc.length - 3 * u.length ≤ f' - 1),
+          evalExpr_closed1 _ wStep.prog wStep.closed _ [[b], acc, u]]
+        exact hr₀
+      have hfin_fuel : bs.length * (S + 1) ≤ f' := by dsimp only [f'] at hfuel_cons ⊢; omega
+      obtain ⟨rfin, hrfin⟩ := ih (stepFn b acc u) (min r₀ f') hP_next (le_min hr₀m hfin_fuel)
+      refine ⟨rfin, ?_⟩
+      conv_lhs => rw [show fuel = f' + 1 by dsimp only [f', S] at hfuel_ge ⊢; omega]
       simp only [evalLoop, hbody]; exact hrfin
 
 /-- Bounded bit-fold combinator in `CorePolyTimeFn` preserving a polynomially sized invariant. -/
@@ -560,8 +565,7 @@ theorem core_loopBits_bounded {xsFn initFn : Word → Word} {stepFn : Bool → W
 
 private theorem core_reverse : CorePolyTimeFn (fun x : Word => x.reverse) := by
   let step : Bool → Word → Word → Word := fun _ acc _ =>
-    let rem := fstWord acc; let out := sndWord acc
-    if rem.isEmpty then acc else pairWord rem.tail (rem.headD false :: out)
+    let rem := fstWord acc; if rem.isEmpty then acc else pairWord rem.tail (rem.headD false :: sndWord acc)
   have hacc : CorePolyTimeFn (fun p : Word => fstWord (sndWord p)) := core_fst_of core_snd
   have hrem := core_fst_of hacc; have hout := core_snd_of hacc
   have hstep : CorePolyTimeFn (fun p => step ((fstWord p).headD false) (fstWord (sndWord p)) (sndWord (sndWord p))) :=
@@ -570,87 +574,113 @@ private theorem core_reverse : CorePolyTimeFn (fun x : Word => x.reverse) := by
       dsimp only [step]; cases fstWord (fstWord (sndWord p)) with | nil => rfl | cons b _ => cases b <;> rfl
   have hloop := core_loopBits_bounded core_id (core_pair core_id (core_const [])) hstep
     (fun u acc => ∃ rem out, acc = pairWord rem out ∧ rem.length + out.length = u.length) 3 1
-    (fun u => ⟨u, [], rfl, by simp⟩) (fun u _ acc ⟨rem, out, hacc, hl⟩ => by
+    (fun u => ⟨u, [], rfl, Nat.add_zero _⟩) (fun u _ acc ⟨rem, out, hacc, hl⟩ => by
       subst hacc; refine ⟨by rw [pairWord_length, Nat.pow_one]; omega, ?_⟩
-      cases rem with | nil => exact ⟨[], out, by simp [step], hl⟩ | cons b rs =>
-        exact ⟨rs, b :: out, by simp [step], by simp at hl ⊢; omega⟩)
+      cases rem with
+      | nil => exact ⟨[], out, by simp only [step, fstWord_pairWord, List.isEmpty_nil, ↓reduceIte], hl⟩
+      | cons b rs => exact ⟨rs, b :: out, by simp only [step, fstWord_pairWord, sndWord_pairWord,
+          List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, List.tail_cons, List.headD_cons],
+          by simp only [List.length_cons] at hl ⊢; omega⟩)
   have hfold : ∀ (xs rem out u : Word), rem.length = xs.length →
       xs.foldl (fun a b => step b a u) (pairWord rem out) = pairWord [] (rem.reverse ++ out) := by
     intro xs; induction xs with
-    | nil => intro rem out u h; cases rem with | nil => simp | cons _ _ => simp at h
-    | cons _ xs ih => intro rem out u h; cases rem with | nil => simp at h | cons b rs =>
-        simpa [step, List.append_assoc] using ih rs (b :: out) u (by simpa using h)
-  exact (core_snd_of hloop).of_eq fun x => by simpa using congrArg sndWord (hfold x x [] x rfl)
+    | nil => intro rem out u h; cases rem with
+        | nil => rfl | cons _ _ => simp only [List.length_cons, List.length_nil] at h; cases h
+    | cons _ xs ih => intro rem out u h; cases rem with
+        | nil => simp only [List.length_nil, List.length_cons] at h; cases h
+        | cons b rs =>
+            simp only [List.foldl_cons, step, fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons,
+              Bool.false_eq_true, ↓reduceIte, List.tail_cons, List.headD_cons]
+            rw [ih rs (b :: out) u (Nat.succ.inj h)]; simp only [List.reverse_cons, List.append_assoc, List.singleton_append]
+  exact (core_snd_of hloop).of_eq fun x => by
+    simpa only [sndWord_pairWord, List.append_nil] using congrArg sndWord (hfold x x [] x rfl)
 
 /-- Unary-length multiplication `List.replicate (a.length * b.length) true` in `CorePolyTimeFn`. -/
 theorem core_unaryLenMul {f g : Word → Word} (hf : CorePolyTimeFn f) (hg : CorePolyTimeFn g) :
     CorePolyTimeFn (fun x => List.replicate ((f x).length * (g x).length) true) := by
   have hrep_g : CorePolyTimeFn (fun x => List.replicate (g x).length true) := by
     let step : Bool → Word → Word → Word := fun _ acc _ =>
-      let rem := fstWord acc; let out := sndWord acc
-      if rem.isEmpty then acc else pairWord rem.tail (true :: out)
+      let rem := fstWord acc; if rem.isEmpty then acc else pairWord rem.tail (true :: sndWord acc)
     have hacc : CorePolyTimeFn (fun p : Word => fstWord (sndWord p)) := core_fst_of core_snd
     have hstep : CorePolyTimeFn (fun p => step ((fstWord p).headD false) (fstWord (sndWord p)) (sndWord (sndWord p))) :=
-      (core_ite (core_isNil_of (core_fst_of hacc)) hacc (core_pair (core_tailW_of (core_fst_of hacc)) (core_consBit_of
-        (core_snd_of hacc) true))).of_eq fun p => by
+      (core_ite (core_isNil_of (core_fst_of hacc)) hacc (core_pair (core_tailW_of (core_fst_of hacc))
+        (core_consBit_of (core_snd_of hacc) true))).of_eq fun p => by
         dsimp only [step]; cases fstWord (fstWord (sndWord p)) <;> rfl
     rcases hg with ⟨wg⟩
     have hloop := core_loopBits_bounded ⟨wg⟩ (core_pair ⟨wg⟩ (core_const [])) hstep
-      (fun u acc => ∃ rem out, acc = pairWord rem out ∧ rem.length + out.length = (g u).length) (3 * wg.coeff + 2) wg.deg
-      (fun u => ⟨g u, [], rfl, by simp⟩) (fun u _ acc ⟨rem, out, hacc, hl⟩ => by
+      (fun u acc => ∃ rem out, acc = pairWord rem out ∧ rem.length + out.length = (g u).length)
+      (3 * wg.coeff + 2) wg.deg (fun u => ⟨g u, [], rfl, Nat.add_zero _⟩)
+      (fun u _ acc ⟨rem, out, hacc, hl⟩ => by
         subst hacc; have hgl := wg.len_le u; have h1 : 1 ≤ (u.length + 1) ^ wg.deg := nat_pow_pos (Nat.succ_pos _) wg.deg
         refine ⟨by rw [pairWord_length, Nat.add_mul, Nat.mul_assoc]; omega, ?_⟩
-        cases rem with | nil => exact ⟨[], out, by simp [step], hl⟩ | cons _ rs =>
-          exact ⟨rs, true :: out, by simp [step], by simp at hl ⊢; omega⟩)
+        cases rem with
+        | nil => exact ⟨[], out, by simp only [step, fstWord_pairWord, List.isEmpty_nil, ↓reduceIte], hl⟩
+        | cons _ rs => exact ⟨rs, true :: out, by simp only [step, fstWord_pairWord, sndWord_pairWord,
+            List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, List.tail_cons],
+            by simp only [List.length_cons] at hl ⊢; omega⟩)
     have hfold : ∀ (xs rem out u : Word), rem.length = xs.length →
         xs.foldl (fun a b => step b a u) (pairWord rem out) = pairWord [] (List.replicate rem.length true ++ out) := by
       intro xs; induction xs with
-      | nil => intro rem out u h; cases rem with | nil => simp | cons _ _ => simp at h
-      | cons _ xs ih => intro rem out u h; cases rem with | nil => simp at h | cons _ rs =>
-          simp only [List.foldl_cons, step, fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte,
-            List.tail_cons]
-          rw [ih rs (true :: out) u (by simpa using h)]
-          simp only [List.length_cons, List.replicate_succ', List.append_assoc, List.singleton_append]
-    exact (core_snd_of hloop).of_eq fun x => by simpa using congrArg sndWord (hfold (g x) (g x) [] x rfl)
+      | nil => intro rem out u h; cases rem with
+          | nil => rfl | cons _ _ => simp only [List.length_cons, List.length_nil] at h; cases h
+      | cons _ xs ih => intro rem out u h; cases rem with
+          | nil => simp only [List.length_nil, List.length_cons] at h; cases h
+          | cons _ rs =>
+              simp only [List.foldl_cons, step, fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons,
+                Bool.false_eq_true, ↓reduceIte, List.tail_cons]
+              rw [ih rs (true :: out) u (Nat.succ.inj h)]
+              simp only [List.length_cons, List.replicate_succ', List.append_assoc, List.singleton_append]
+    exact (core_snd_of hloop).of_eq fun x => by
+      simpa only [sndWord_pairWord, List.append_nil] using congrArg sndWord (hfold (g x) (g x) [] x rfl)
   rcases hf with ⟨wf⟩; rcases hg with ⟨wg⟩
   let step : Bool → Word → Word → Word := fun _ acc u =>
-    let rem := fstWord acc; let out := sndWord acc
-    if rem.isEmpty then acc else pairWord rem.tail (List.replicate (g u).length true ++ out)
+    let rem := fstWord acc; if rem.isEmpty then acc else pairWord rem.tail (List.replicate (g u).length true ++ sndWord acc)
   have hacc : CorePolyTimeFn (fun p : Word => fstWord (sndWord p)) := core_fst_of core_snd
   have hstep : CorePolyTimeFn (fun p => step ((fstWord p).headD false) (fstWord (sndWord p)) (sndWord (sndWord p))) :=
-    (core_ite (core_isNil_of (core_fst_of hacc)) hacc
-      (core_pair (core_tailW_of (core_fst_of hacc)) (core_append (core_comp hrep_g (core_snd_of core_snd))
-        (core_snd_of hacc)))).of_eq fun p => by
+    (core_ite (core_isNil_of (core_fst_of hacc)) hacc (core_pair (core_tailW_of (core_fst_of hacc))
+      (core_append (core_comp hrep_g (core_snd_of core_snd)) (core_snd_of hacc)))).of_eq fun p => by
       dsimp only [step]; cases fstWord (fstWord (sndWord p)) <;> rfl
   have hloop := core_loopBits_bounded ⟨wf⟩ (core_pair ⟨wf⟩ (core_const [])) hstep
-    (fun u acc => ∃ rem out, rem.length ≤ (f u).length ∧ acc = pairWord rem out ∧ out.length ≤ ((f u).length - rem.length) * (g u).length)
-    (2 * wf.coeff + wf.coeff * wg.coeff + 2) (wf.deg + wg.deg)
-    (fun u => ⟨f u, [], le_rfl, rfl, by simp⟩)
+    (fun u acc => ∃ rem out, rem.length ≤ (f u).length ∧
+      acc = pairWord rem out ∧ out.length ≤ ((f u).length - rem.length) * (g u).length)
+    (2 * wf.coeff + wf.coeff * wg.coeff + 2) (wf.deg + wg.deg) (fun u => ⟨f u, [], le_rfl, rfl, Nat.zero_le _⟩)
     (fun u _ acc ⟨rem, out, hrl, hacc, ho⟩ => by
       subst hacc; have hfl := wf.len_le u; have hgl := wg.len_le u; have hn : 1 ≤ u.length + 1 := Nat.succ_pos _
       have h1 : 1 ≤ (u.length + 1) ^ (wf.deg + wg.deg) := nat_pow_pos hn _
-      have hpf : (u.length + 1) ^ wf.deg ≤ (u.length + 1) ^ (wf.deg + wg.deg) := Nat.pow_le_pow_right hn (Nat.le_add_right _ _)
+      have hpf : (u.length + 1) ^ wf.deg ≤ (u.length + 1) ^ (wf.deg + wg.deg) :=
+        Nat.pow_le_pow_right hn (Nat.le_add_right _ _)
       have hprod : (f u).length * (g u).length ≤ (wf.coeff * wg.coeff) * (u.length + 1) ^ (wf.deg + wg.deg) := by
-        simpa [poly_mul_le] using Nat.mul_le_mul hfl hgl
-      have hmul_le : ((f u).length - rem.length) * (g u).length ≤ (f u).length * (g u).length := Nat.mul_le_mul_right _ (Nat.sub_le _ _)
-      refine ⟨by rw [pairWord_length, Nat.add_mul, Nat.add_mul, Nat.mul_assoc]; have := Nat.mul_le_mul_left wf.coeff hpf; omega, ?_⟩
+        simpa only [poly_mul_le] using Nat.mul_le_mul hfl hgl
+      have hmul_le : ((f u).length - rem.length) * (g u).length ≤ (f u).length * (g u).length :=
+        Nat.mul_le_mul_right _ (Nat.sub_le _ _)
+      refine ⟨by rw [pairWord_length, Nat.add_mul, Nat.add_mul, Nat.mul_assoc]
+                 have := Nat.mul_le_mul_left wf.coeff hpf; omega, ?_⟩
       cases rem with
-      | nil => exact ⟨[], out, Nat.zero_le _, by simp [step], ho⟩
+      | nil => exact ⟨[], out, Nat.zero_le _, by simp only [step, fstWord_pairWord, List.isEmpty_nil, ↓reduceIte], ho⟩
       | cons _ rs =>
-          refine ⟨rs, List.replicate (g u).length true ++ out, by simp at hrl; omega, by simp [step], ?_⟩
-          have hsub : (f u).length - rs.length = ((f u).length - (rs.length + 1)) + 1 := by simp at hrl; omega
+          refine ⟨rs, List.replicate (g u).length true ++ out, by simp only [List.length_cons] at hrl; omega,
+            by simp only [step, fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons,
+              Bool.false_eq_true, ↓reduceIte, List.tail_cons], ?_⟩
+          have hsub : (f u).length - rs.length = ((f u).length - (rs.length + 1)) + 1 := by
+            simp only [List.length_cons] at hrl; omega
           simp only [List.length_cons] at ho
           rw [List.length_append, List.length_replicate, hsub, Nat.add_mul, Nat.one_mul]; omega)
   have hfold : ∀ (u xs rem out : Word), rem.length = xs.length →
-      xs.foldl (fun a b => step b a u) (pairWord rem out) = pairWord [] (List.replicate (rem.length * (g u).length) true ++ out) := by
+      xs.foldl (fun a b => step b a u) (pairWord rem out) =
+        pairWord [] (List.replicate (rem.length * (g u).length) true ++ out) := by
     intro u xs; induction xs with
-    | nil => intro rem out h; cases rem with | nil => simp | cons _ _ => simp at h
-    | cons _ xs ih => intro rem out h; cases rem with | nil => simp at h | cons _ rs =>
-        simp only [List.foldl_cons, step, fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte,
-          List.tail_cons]
-        rw [ih rs _ (by simpa using h)]
-        simp only [List.length_cons, Nat.add_mul, Nat.one_mul, List.replicate_add, List.append_assoc]
-  exact (core_snd_of hloop).of_eq fun x => by simpa using congrArg sndWord (hfold x (f x) (f x) [] rfl)
+    | nil => intro rem out h; cases rem with
+        | nil => simp only [List.foldl_nil, List.length_nil, Nat.zero_mul, List.replicate_zero, List.nil_append]
+        | cons _ _ => simp only [List.length_cons, List.length_nil] at h; cases h
+    | cons _ xs ih => intro rem out h; cases rem with
+        | nil => simp only [List.length_nil, List.length_cons] at h; cases h
+        | cons _ rs =>
+            simp only [List.foldl_cons, step, fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons,
+              Bool.false_eq_true, ↓reduceIte, List.tail_cons]
+            rw [ih rs _ (Nat.succ.inj h)]
+            simp only [List.length_cons, Nat.add_mul, Nat.one_mul, List.replicate_add, List.append_assoc]
+  exact (core_snd_of hloop).of_eq fun x => by
+    simpa only [sndWord_pairWord, List.append_nil] using congrArg sndWord (hfold x (f x) (f x) [] rfl)
 
 /-- Unary polynomial clock budget `List.replicate (c * (|x| + 1)^d) true` in `CorePolyTimeFn`. -/
 theorem core_polyBudget (c d : Nat) :
@@ -867,13 +897,13 @@ private theorem execInstrW_enc (p : BinaryMachine.Program) (q : Nat) (t : Binary
       | some c' => encCfg c' := by
   unfold execInstrW
   split_ifs with hlt h1 h2 h3 h4 h5
-  · simp [hlt, h1, BinaryMachine.action, encCfg, leftTapeW_enc]
-  · simp [hlt, h1, h2, BinaryMachine.action, encCfg, rightTapeW_enc]
-  · simp [hlt, h1, h2, h3, BinaryMachine.action, encCfg, writeTapeW_enc]
-  · simp [hlt, h1, h2, h3, h4, BinaryMachine.action, encCfg, writeTapeW_enc]
-  · simp [hlt, h1, h2, h3, h4, h5, BinaryMachine.action, encCfg, writeTapeW_enc]
-  · simp [hlt, h1, h2, h3, h4, h5, BinaryMachine.action]
-  · simp [hlt]
+  · rw [h1]; simp only [encCfg, sndWord_pairWord]; exact congrArg (pairWord (List.replicate ins.1 true)) (leftTapeW_enc t)
+  · rw [h2]; simp only [encCfg, sndWord_pairWord]; exact congrArg (pairWord (List.replicate ins.1 true)) (rightTapeW_enc t)
+  · rw [h3]; simp only [encCfg, sndWord_pairWord]; exact congrArg (pairWord (List.replicate ins.1 true)) (writeTapeW_enc none t)
+  · rw [h4]; simp only [encCfg, sndWord_pairWord]; exact congrArg (pairWord (List.replicate ins.1 true)) (writeTapeW_enc (some false) t)
+  · rw [h5]; simp only [encCfg, sndWord_pairWord]; exact congrArg (pairWord (List.replicate ins.1 true)) (writeTapeW_enc (some true) t)
+  · simp only [BinaryMachine.action, h1, h2, h3, h4, h5, ↓reduceIte, Option.map_none]
+  · rfl
 
 private theorem stepStateW_enc (p : BinaryMachine.Program) (c : BinaryMachine.Config) :
     stepStateW p c.1 (encCfg c) = encCfg (BinaryMachine.tick p (c, 0)).1 := by
@@ -884,7 +914,12 @@ private theorem stepStateW_enc (p : BinaryMachine.Program) (c : BinaryMachine.Co
       | some ins => execInstrW p.length ins (encCfg (q, t)) := by
     unfold stepStateW
     simp only [encCfg, fstWord_pairWord, sndWord_pairWord]
-    rcases t with ⟨l, none | false | true, r⟩ <;> simp [encSym]
+    rcases t with ⟨l, none | false | true, r⟩
+    · simp only [encSym, beq_self_eq_true, ↓reduceIte]
+    · simp only [encSym, show ([true, false] == [false, false]) = false from rfl,
+        beq_self_eq_true, Bool.false_eq_true, ↓reduceIte]
+    · simp only [encSym, show ([true, true] == [false, false]) = false from rfl,
+        show ([true, true] == [true, false]) = false from rfl, beq_self_eq_true, Bool.false_eq_true, ↓reduceIte]
   rw [h1]
   unfold BinaryMachine.tick BinaryMachine.step
   cases hl : BinaryMachine.lookup p q t.2.1 with
@@ -941,20 +976,34 @@ theorem tick_fst_indep (p : BinaryMachine.Program) (c : BinaryMachine.Config) (n
   unfold BinaryMachine.tick
   cases BinaryMachine.step p c <;> rfl
 
+private theorem action_len_le {op : Nat} {t t' : BinaryMachine.TapeData}
+    (h : BinaryMachine.action op t = some t') :
+    t'.1.length + t'.2.2.length ≤ t.1.length + t.2.2.length + 1 := by
+  unfold BinaryMachine.action at h
+  split_ifs at h with h1 h2 h3 h4 h5 <;> cases h
+  · rcases t with ⟨l, c, r⟩; cases l <;>
+      simp only [BinaryMachine.left, List.tail_nil, List.tail_cons, List.length_nil, List.length_cons] <;> omega
+  · rcases t with ⟨l, c, r⟩; cases r <;>
+      simp only [BinaryMachine.right, List.tail_nil, List.tail_cons, List.length_nil, List.length_cons] <;> omega
+  · simp only [BinaryMachine.write]; omega
+  · simp only [BinaryMachine.write]; omega
+  · simp only [BinaryMachine.write]; omega
+
 private theorem boundedRun_tape_len_le (p : BinaryMachine.Program) (x : Word) :
     ∀ m : Nat,
       let c := (BinaryMachine.boundedRun p m (BinaryMachine.initial x)).1
       c.1 ≤ p.length ∧ c.2.1.length + c.2.2.2.length ≤ x.length + m
-  | 0 => by
-      constructor
-      · exact Nat.zero_le _
-      · cases x <;> simp [BinaryMachine.boundedRun, BinaryMachine.initial]
+  | 0 => ⟨Nat.zero_le _, by
+      change (BinaryMachine.initial x).2.1.length + (BinaryMachine.initial x).2.2.2.length ≤ x.length + 0
+      cases x with
+      | nil => simp only [BinaryMachine.initial, List.map_nil, List.tail_nil, List.length_nil, Nat.zero_add, le_rfl]
+      | cons _ _ => simp only [BinaryMachine.initial, List.map_cons, List.tail_cons, List.length_nil,
+          List.length_cons, List.length_map, Nat.zero_add, Nat.le_succ]⟩
   | m + 1 => by
       have ih := boundedRun_tape_len_le p x m
       rw [BinaryMachine.boundedRun_succ]
       unfold BinaryMachine.tick
-      set c := (BinaryMachine.boundedRun p m (BinaryMachine.initial x)).1
-      cases hs : BinaryMachine.step p c with
+      cases hs : BinaryMachine.step p (BinaryMachine.boundedRun p m (BinaryMachine.initial x)).1 with
       | none => exact ⟨ih.1, Nat.le_succ_of_le ih.2⟩
       | some c' =>
           unfold BinaryMachine.step at hs
@@ -962,14 +1011,7 @@ private theorem boundedRun_tape_len_le (p : BinaryMachine.Program) (x : Word) :
           split at hif
           · rename_i hlt
             obtain ⟨t', ha, rfl⟩ := Option.map_eq_some_iff.mp hif
-            refine ⟨Nat.le_of_lt hlt, ?_⟩
-            unfold BinaryMachine.action at ha
-            split_ifs at ha <;> cases ha
-            · rcases c with ⟨_, l, h, r⟩; cases l <;> simp [BinaryMachine.left] at ih ⊢ <;> omega
-            · rcases c with ⟨_, l, h, r⟩; cases r <;> simp [BinaryMachine.right] at ih ⊢ <;> omega
-            · simp [BinaryMachine.write] at ih ⊢; omega
-            · simp [BinaryMachine.write] at ih ⊢; omega
-            · simp [BinaryMachine.write] at ih ⊢; omega
+            exact ⟨Nat.le_of_lt hlt, le_trans (action_len_le ha) (Nat.succ_le_succ ih.2)⟩
           · cases hif
 
 private def initSymsStep (_ : Bool) (acc _ : Word) : Word :=
@@ -985,7 +1027,7 @@ private theorem initSymsStep_core :
   refine (core_ite (core_isNil_of hrem) hacc (core_pair (core_tailW_of hrem)
     (core_ite (core_headBit_of hrem) (core_consBit_of (core_consBit_of hout true) true)
       (core_consBit_of (core_consBit_of hout false) true)))).of_eq fun p => ?_
-  unfold initSymsStep; cases h : fstWord (fstWord (sndWord p)) with | nil => simp [h] | cons b _ => cases b <;> simp [h]
+  unfold initSymsStep; cases fstWord (fstWord (sndWord p)) with | nil => simp | cons b _ => cases b <;> simp
 
 private theorem foldl_initSymsStep (xs : Word) :
     ∀ (rem out u : Word), rem.length = xs.length →
@@ -1008,15 +1050,24 @@ theorem core_initCfgW : CorePolyTimeFn (fun x : Word => encCfg (BinaryMachine.in
   have hsyms : CorePolyTimeFn (fun x : Word => encSymList (x.map some)) := by
     let P : Word → Word → Prop := fun u acc => ∃ rem out, acc = pairWord rem out ∧ 2 * rem.length + out.length = 2 * u.length
     have hloop := core_loopBits_bounded core_reverse (core_pair core_reverse (core_const [])) initSymsStep_core P 5 1
-      (fun x => ⟨x.reverse, [], rfl, by simp⟩)
+      (fun x => ⟨x.reverse, [], rfl, by simp only [List.length_nil, List.length_reverse, Nat.add_zero]⟩)
       (fun u _ acc ⟨rem, out, hacc, hinv⟩ => by
         subst hacc; refine ⟨by rw [pairWord_length, Nat.pow_one]; omega, ?_⟩
-        cases rem with | nil => exact ⟨[], out, by simp [initSymsStep], hinv⟩ | cons r rs =>
-          exact ⟨rs, true :: r :: out, by simp [initSymsStep], by simp at hinv ⊢; omega⟩)
-    exact (core_snd_of hloop).of_eq fun x => by rw [foldl_initSymsStep x.reverse x.reverse [] x rfl]; simp
+        cases rem with
+        | nil => exact ⟨[], out, by simp only [initSymsStep, fstWord_pairWord, List.isEmpty_nil, ↓reduceIte], hinv⟩
+        | cons r rs =>
+            exact ⟨rs, true :: r :: out,
+              by simp only [initSymsStep, fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons,
+                Bool.false_eq_true, ↓reduceIte, List.tail_cons, List.headD_cons],
+              by simp only [List.length_cons] at hinv ⊢; omega⟩)
+    exact (core_snd_of hloop).of_eq fun x => by
+      rw [foldl_initSymsStep x.reverse x.reverse [] x rfl]
+      simp only [List.reverse_reverse, List.append_nil, sndWord_pairWord]
   exact (core_pair (core_const []) (core_pair (core_const [])
     (core_pair (core_comp core_popSymW_fst hsyms) (core_comp core_popSymW_snd hsyms)))).of_eq fun x => by
-    cases x <;> simp [BinaryMachine.initial, encCfg, encSymList]
+    cases x <;> simp only [BinaryMachine.initial, encCfg, encSymList, List.map_nil, List.map_cons,
+      popSymW_nil, popSymW_cons, List.head?_nil, List.head?_cons, Option.getD_none, Option.getD_some,
+      List.tail_nil, List.tail_cons, List.replicate_zero]
 
 /-- Step body for bounded `BinaryMachine` simulation in `WordExpr`. -/
 private def runStepW (p : BinaryMachine.Program) (_ : Bool) (acc _ : Word) : Word :=
@@ -1028,7 +1079,10 @@ private theorem runStepW_core (p : BinaryMachine.Program) :
   have hacc : CorePolyTimeFn (fun z => fstWord (sndWord z)) := core_fst_of core_snd
   refine (core_ite (core_isNil_of (core_fst_of hacc)) hacc
     (core_pair (core_tailW_of (core_fst_of hacc)) (core_comp (core_tickW p) (core_snd_of hacc)))).of_eq fun z => ?_
-  unfold runStepW; cases fstWord (fstWord (sndWord z)) <;> simp
+  unfold runStepW; cases fstWord (fstWord (sndWord z)) with
+  | nil => simp only [List.isEmpty_nil, List.head?_cons, beq_self_eq_true, ↓reduceIte]
+  | cons _ _ => simp only [List.isEmpty_cons, List.head?_cons, Option.some.injEq, Bool.false_eq_true,
+      beq_iff_eq, ↓reduceIte]
 
 private theorem foldl_runStepW (p : BinaryMachine.Program) (x : Word) :
     ∀ (k m : Nat),
@@ -1036,14 +1090,14 @@ private theorem foldl_runStepW (p : BinaryMachine.Program) (x : Word) :
         (pairWord (List.replicate k true) (encCfg (BinaryMachine.boundedRun p m (BinaryMachine.initial x)).1)) =
       pairWord [] (encCfg (BinaryMachine.boundedRun p (m + k) (BinaryMachine.initial x)).1) := by
   intro k; induction k with
-  | zero => intro m; simp
+  | zero => intro m; rfl
   | succ k ih =>
       intro m; rw [List.replicate_succ, List.foldl_cons]
       have hst : runStepW p true (pairWord (true :: List.replicate k true) (encCfg (BinaryMachine.boundedRun p m
         (BinaryMachine.initial x)).1)) x =
           pairWord (List.replicate k true) (encCfg (BinaryMachine.boundedRun p (m + 1) (BinaryMachine.initial x)).1) := by
-        simp only [runStepW, fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, List.tail_cons,
-          tickW_enc]
+        simp only [runStepW, fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte,
+          List.tail_cons, tickW_enc]
         rw [← tick_fst_indep p _ (BinaryMachine.boundedRun p m (BinaryMachine.initial x)).2, ← BinaryMachine.boundedRun_succ]
       rw [hst]; simpa only [Nat.add_assoc, Nat.add_comm 1 k] using ih (m + 1)
 
@@ -1058,11 +1112,11 @@ theorem corePolyTimeFn_runBMConfig (p : BinaryMachine.Program) (c k : Nat) :
       (encCfg (BinaryMachine.boundedRun p m (BinaryMachine.initial x)).1)
   have hbud := core_polyBudget c k
   have hloop := core_loopBits_bounded hbud (core_pair hbud core_initCfgW) (runStepW_core p) P (6 * c + 2 * p.length + 14) (max k 1)
-    (fun x => ⟨0, Nat.zero_le _, by simp [B, BinaryMachine.boundedRun]⟩)
+    (fun x => ⟨0, Nat.zero_le _, by rw [Nat.sub_zero]; rfl⟩)
     (fun x _ acc ⟨m, hm, hacc⟩ => by
       subst hacc; have hlen := boundedRun_tape_len_le p x m
-      have hcfg_len : (encCfg (BinaryMachine.boundedRun p m (BinaryMachine.initial x)).1).length ≤ 2 * p.length + 4 * (x.length + B x) +
-        7 := by rw [encCfg_length]; omega
+      have hcfg_len : (encCfg (BinaryMachine.boundedRun p m (BinaryMachine.initial x)).1).length ≤
+          2 * p.length + 4 * (x.length + B x) + 7 := by rw [encCfg_length]; omega
       have hnx : 1 ≤ x.length + 1 := Nat.succ_pos _; have h1_pow := nat_pow_pos hnx (max k 1)
       have hBx : B x ≤ c * (x.length + 1) ^ max k 1 := Nat.mul_le_mul_left c (Nat.pow_le_pow_right hnx (le_max_left _ _))
       have hpow_1 : x.length + 1 ≤ (x.length + 1) ^ max k 1 := Nat.le_self_pow (by omega) _
@@ -1072,11 +1126,11 @@ theorem corePolyTimeFn_runBMConfig (p : BinaryMachine.Program) (c k : Nat) :
         have h14 : 14 ≤ 14 * (x.length + 1) ^ max k 1 := Nat.le_mul_of_pos_right _ h1_pow
         omega
       · cases hsub : B x - m with
-        | zero => exact ⟨m, hm, by simp [runStepW, hsub]⟩
+        | zero => exact ⟨m, hm, by simp only [runStepW, fstWord_pairWord, List.replicate_zero, List.isEmpty_nil, ↓reduceIte, hsub]⟩
         | succ d =>
             refine ⟨m + 1, by omega, ?_⟩
-            simp only [runStepW, fstWord_pairWord, sndWord_pairWord, List.replicate_succ, List.isEmpty_cons, Bool.false_eq_true,
-              ↓reduceIte, List.tail_cons, tickW_enc]
+            simp only [runStepW, fstWord_pairWord, sndWord_pairWord, List.replicate_succ, List.isEmpty_cons,
+              Bool.false_eq_true, ↓reduceIte, List.tail_cons, tickW_enc]
             rw [← tick_fst_indep p _ (BinaryMachine.boundedRun p m (BinaryMachine.initial x)).2, ← BinaryMachine.boundedRun_succ,
               show B x - (m + 1) = d by omega])
   exact (core_snd_of hloop).of_eq fun x => by
@@ -1107,9 +1161,9 @@ private theorem readPrefixStep_core :
     (core_pair (core_tailW_of (core_tailW_of hrem))
       (core_ite (core_headBit_of (core_tailW_of hrem)) (core_consBit_of hrev true) (core_consBit_of hrev false)))
     (core_pair (core_const []) hrev))).of_eq fun z => ?_
-  unfold readPrefixStep; cases h : fstWord (fstWord (sndWord z)) with
-  | nil => simp [h] | cons b₁ r₁ => cases b₁ with | false => simp [h] | true => cases r₁ with | nil => simp [h] | cons b₂ _ =>
-      cases b₂ <;> simp [h]
+  unfold readPrefixStep; cases fstWord (fstWord (sndWord z)) with
+  | nil => simp | cons b₁ r₁ => cases b₁ with | false => simp | true => cases r₁ with | nil => simp | cons b₂ _ =>
+      cases b₂ <;> simp
 
 private theorem foldl_readPrefixStep_nil (xs revOut u : Word) :
     xs.foldl (fun a b => readPrefixStep b a u) (pairWord [] revOut) = pairWord [] revOut := by
@@ -1145,14 +1199,22 @@ theorem core_extractTapeWord :
     CorePolyTimeFn (fun w : Word => (sndWord (w.foldl (fun a b => readPrefixStep b a w) (pairWord w []))).reverse) := by
   let P : Word → Word → Prop := fun u acc => ∃ rem out, acc = pairWord rem out ∧ rem.length + out.length ≤ u.length
   have hloop := core_loopBits_bounded core_id (core_pair core_id (core_const [])) readPrefixStep_core P 3 1
-    (fun w => ⟨w, [], rfl, by simp⟩)
+    (fun w => ⟨w, [], rfl, by simp only [List.length_nil, Nat.add_zero, le_rfl]⟩)
     (fun u _ acc ⟨rem, out, hacc, hinv⟩ => by
       subst hacc; refine ⟨by rw [pairWord_length, Nat.pow_one]; omega, ?_⟩
       cases rem with
-      | nil => exact ⟨[], out, by simp [readPrefixStep], hinv⟩
+      | nil => exact ⟨[], out, by simp only [readPrefixStep, fstWord_pairWord, List.isEmpty_nil, ↓reduceIte], hinv⟩
       | cons b₁ r₁ => cases b₁ with
-          | false => exact ⟨[], out, by simp [readPrefixStep], by simp at hinv ⊢; omega⟩
-          | true => exact ⟨r₁.tail, r₁.headD false :: out, by simp [readPrefixStep], by cases r₁ <;> simp at hinv ⊢ <;> omega⟩)
+          | false =>
+              exact ⟨[], out,
+                by simp only [readPrefixStep, fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons,
+                  Bool.false_eq_true, ↓reduceIte, List.headD_cons],
+                by simp only [List.length_nil, Nat.zero_add] at hinv ⊢; omega⟩
+          | true =>
+              exact ⟨r₁.tail, r₁.headD false :: out,
+                by simp only [readPrefixStep, fstWord_pairWord, sndWord_pairWord, List.isEmpty_cons,
+                  Bool.false_eq_true, ↓reduceIte, List.headD_cons, List.tail_cons],
+                by cases r₁ <;> simp only [List.length_nil, List.length_cons, List.tail_nil, List.tail_cons] at hinv ⊢ <;> omega⟩)
   exact core_comp core_reverse (core_snd_of hloop)
 
 /-- **Direction 1 (`BinaryMachine` Transducer → Pure Functional `CorePolyTimeFn`):**
@@ -1258,33 +1320,27 @@ private theorem warena_rev_head_none : ∀ (u : Word) (us : List Word),
   have hlast : ∀ (a : Word) (as : List Word), (warena (a :: as)).getLast (by simp [warena, wslot]) = none := by
     intro a as; induction as generalizing a with
     | nil => simp [warena, wslot]
-    | cons v vs ihv => simp only [warena]; rw [List.getLast_append_of_ne_nil _ (by simp [warena, wslot])]; exact ihv v
+    | cons v vs ihv => simp only [warena]; rw [List.getLast_append_of_ne_nil _ (by simp [wslot])]; exact ihv v
   cases hrev : (warena (u :: us)).reverse with
   | nil => simp [warena, wslot] at hrev
   | cons s ss =>
       have hh := List.head?_reverse (l := warena (u :: us))
       rw [hrev, List.getLast?_eq_some_getLast (by simp [warena, wslot]), hlast u us] at hh
-      simp only [List.head?_cons, Option.some.injEq] at hh
-      subst hh; rfl
-
+      simp only [List.head?_cons, Option.some.injEq] at hh; subst hh; rfl
 /-- Repeat a 1-exit `BinaryBlock.Block 1` `n` times in sequence. -/
 def repBlock : Nat → Block 1 → Block 1
   | 0, _ => Block.nop
   | n + 1, B => B.seq (repBlock n B)
-
 @[simp] private theorem repBlock_len (n : Nat) (B : Block 1) : (repBlock n B).len = n * B.len := by
   induction n with | zero => exact (Nat.zero_mul _).symm | succ n ih => rw [repBlock, Block.seq_len, ih, Nat.succ_mul, Nat.add_comm]
-
 private theorem _root_.PNP.BinaryBlock.Installed.sl1 {k : Nat} {B₁ : Block 1} {B₂ : Block (k + 1)}
     {p : BinaryMachine.Program} {b : Nat} {e : Fin (k + 1) → Nat}
     (h : Installed (B₁.seq B₂) p b e) :
     Installed B₁ p b (exits1 (entry B₂ (b + B₁.len) e)) := h.seq_left (Or.inl (Nat.succ_pos k))
-
 private theorem _root_.PNP.BinaryBlock.Installed.slp1 {k : Nat} {B₁ : Block 1} {B₂ : Block (k + 1)}
     {p : BinaryMachine.Program} {b : Nat} {e : Fin (k + 1) → Nat}
     (h : Installed (B₁.seq B₂) p b e) (hp : 0 < B₂.len) :
     Installed B₁ p b (exits1 (b + B₁.len)) := entry_of_pos hp (b + B₁.len) e ▸ h.sl1
-
 private theorem _root_.PNP.BinaryBlock.Installed.s2p1 {k : Nat} {B : Block 2} {C₀ C₁ : Block (k + 1)}
     {p : BinaryMachine.Program} {b : Nat} {e : Fin (k + 1) → Nat}
     (h : Installed (B.seq2 C₀ C₁) p b e) (h0 : 0 < C₀.len) (h1 : 0 < C₁.len) :
@@ -1309,7 +1365,7 @@ private theorem skipSlotR_exec {p : BinaryMachine.Program} {base : Nat} {exits :
           (base, rView (some b :: L) (wslot ws ++ rest)) := by
         cases b <;> exact Block.branch3_exec hb (congrArg some (right_rView_cons L _ _))
       have hr : (wslot (b :: ws)).reverse ++ L = (wslot ws).reverse ++ some b :: L := by
-        simp [wslot, List.append_assoc]
+        simp [wslot]
       rw [hr, List.length_cons, Nat.add_comm (ws.length + 1) 1]
       exact execComp h1 (ih (some b :: L))
 
@@ -1332,6 +1388,10 @@ def skipSlotL : Block 1 :=
   (Block.atom 1).seq ((Block.atom 1).seq (Block.loop (Block.branch3 (0, 2) (1, 1) (1, 1))))
 @[simp] private theorem skipSlotL_len : skipSlotL.len = 3 := rfl
 
+private theorem left_rView_gen (L : List Sym) (x : Sym) (R : List Sym) :
+    BinaryMachine.left (rView L (x :: R)) = rView L.tail (L.head?.getD none :: x :: R) := by
+  cases L <;> rfl
+
 private theorem skipSlotL_loop_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     (h : Installed (Block.loop (Block.branch3 (0, 2) (1, 1) (1, 1))) p base exits)
     (L : List Sym) (hL : L.head?.getD none = none) :
@@ -1346,19 +1406,13 @@ private theorem skipSlotL_loop_exec {p : BinaryMachine.Program} {base : Nat} {ex
       exact Block.branch3_exec hb (congrArg some (right_rView_cons L.tail none R))
   | append_singleton ws b ih =>
       intro R
-      have hrev : ((ws ++ [b]).map some).reverse ++ L = some b :: ((ws.map some).reverse ++ L) := by
-        simp [List.append_assoc]
-      have hact : BinaryMachine.left (rView ((ws.map some).reverse ++ L) (some b :: R)) =
-          rView (((ws.map some).reverse ++ L).tail)
-            ((((ws.map some).reverse ++ L).head?.getD none) :: some b :: R) := by
-        cases (ws.map some).reverse ++ L <;> rfl
       have h1 : Executes (BinaryMachine.step p) (base, rView ((ws.map some).reverse ++ L) (some b :: R)) 1
           (base, rView (((ws.map some).reverse ++ L).tail)
             ((((ws.map some).reverse ++ L).head?.getD none) :: some b :: R)) := by
-        cases b <;> exact Block.branch3_exec hb (congrArg some hact)
-      rw [hrev, List.tail_cons, List.head?_cons, Option.getD_some, List.length_append,
-        List.length_singleton, List.map_append, List.map_singleton, List.append_assoc,
-        List.singleton_append, Nat.add_comm (ws.length + 1) 1]
+        cases b <;> exact Block.branch3_exec hb (congrArg some (left_rView_gen _ _ _))
+      rw [show ((ws ++ [b]).map some).reverse ++ L = some b :: ((ws.map some).reverse ++ L) by simp,
+        List.tail_cons, List.head?_cons, Option.getD_some, List.length_append, List.length_singleton,
+        List.map_append, List.map_singleton, List.append_assoc, List.singleton_append, Nat.add_comm (ws.length + 1) 1]
       exact execComp h1 (ih (some b :: R))
 
 private theorem skipSlotL_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
@@ -1369,14 +1423,11 @@ private theorem skipSlotL_exec {p : BinaryMachine.Program} {base : Nat} {exits :
   have h1 := Block.atom_exec (h.slp1 Nat.zero_lt_two)
     (t := rView (none :: ((w.map some).reverse ++ L)) (y :: ys))
     (t' := rView ((w.map some).reverse ++ L) (none :: y :: ys)) rfl
-  have hact2 : BinaryMachine.left (rView ((w.map some).reverse ++ L) (none :: y :: ys)) =
-      rView (((w.map some).reverse ++ L).tail)
-        ((((w.map some).reverse ++ L).head?.getD none) :: none :: y :: ys) := by
-    cases (w.map some).reverse ++ L <;> rfl
-  have h2 := Block.atom_exec (h.seq_right.slp1 Nat.zero_lt_one) (congrArg some hact2)
+  have h2 := Block.atom_exec (h.seq_right.slp1 Nat.zero_lt_one)
+    (t := rView ((w.map some).reverse ++ L) (none :: y :: ys)) (congrArg some (left_rView_gen _ none _))
   have h3 := skipSlotL_loop_exec h.seq_right.seq_right L hL w (none :: y :: ys)
-  have hrev : (wslot w).reverse ++ L = none :: ((w.map some).reverse ++ L) := by simp [wslot, List.append_assoc]
-  rw [hrev, show w.length + 3 = 1 + (1 + (w.length + 1)) by omega]
+  rw [show (wslot w).reverse ++ L = none :: ((w.map some).reverse ++ L) by simp [wslot],
+    show w.length + 3 = 1 + (1 + (w.length + 1)) by omega]
   simpa only [wslot, List.append_assoc, List.singleton_append] using execComp h1 (execComp h2 h3)
 
 private theorem rep_skipSlotL_exec {p : BinaryMachine.Program} :
@@ -1391,45 +1442,33 @@ private theorem rep_skipSlotL_exec {p : BinaryMachine.Program} :
   | nil => intro _ _ _ _ _ _ _; exact Executes.refl _
   | append_singleton ws w ih =>
       intro base exits h L y ys hL
-      have hlen : (ws ++ [w]).length = ws.length + 1 := by simp
-      have h' : Installed (repBlock (ws.length + 1) skipSlotL) p base exits := hlen ▸ h
-      have h'' : Installed (skipSlotL.seq (repBlock ws.length skipSlotL)) p base exits := h'
-      have hrev : (warena (ws ++ [w])).reverse ++ L = (wslot w).reverse ++ ((warena ws).reverse ++ L) := by
-        simp [warena_append, warena, List.append_assoc]
+      have h'' : Installed (skipSlotL.seq (repBlock ws.length skipSlotL)) p base exits :=
+        show Installed (repBlock (ws.length + 1) skipSlotL) p base exits from
+          (show (ws ++ [w]).length = ws.length + 1 by simp) ▸ h
       have hL_ws : ((warena ws).reverse ++ L).head?.getD none = none := by
-        cases ws with
-        | nil => simpa [warena] using hL
-        | cons u us => rw [warena_rev_head_none u us]; rfl
+        cases ws with | nil => simpa [warena] using hL | cons u us => rw [warena_rev_head_none u us]; rfl
       have h1 := skipSlotL_exec h''.sl1 w ((warena ws).reverse ++ L) y ys hL_ws
-      have hne_w : ∃ y' ys', wslot w ++ y :: ys = y' :: ys' := by
-        cases w <;> exact ⟨_, _, rfl⟩
-      obtain ⟨y', ys', hy'⟩ := hne_w
-      have h2 := ih h''.seq_right L y' ys' hL
-      rw [← hy'] at h2
-      have hent : entry (repBlock (ws ++ [w]).length skipSlotL) base exits = base :=
-        entry_of_pos (by rw [repBlock_len, skipSlotL_len]; simp) _ _
-      rw [hent, hrev]
+      obtain ⟨y', ys', hy'⟩ : ∃ y' ys', wslot w ++ y :: ys = y' :: ys' := by cases w <;> exact ⟨_, _, rfl⟩
+      have h2 := ih h''.seq_right L y' ys' hL; rw [← hy'] at h2
+      rw [entry_of_pos (by rw [repBlock_len, skipSlotL_len]; simp) _ _,
+        show (warena (ws ++ [w])).reverse ++ L = (wslot w).reverse ++ ((warena ws).reverse ++ L) by
+          simp [warena_append, warena, List.append_assoc]]
       have h12 : Executes (BinaryMachine.step p)
           (base, rView ((wslot w).reverse ++ ((warena ws).reverse ++ L)) (y :: ys))
           ((w.length + 3) + ((warena ws).length + 2 * ws.length))
           (exits 0, rView (none :: L.tail) (warena ws ++ (wslot w ++ y :: ys))) := by
         cases ws with
-        | nil =>
-            simpa only [warena, List.reverse_nil, List.nil_append, List.length_nil,
-              repBlock, entry_nop, exits1_app, Nat.mul_zero, Nat.add_zero] using h1
+        | nil => simpa only [warena, List.reverse_nil, List.nil_append, List.length_nil,
+            repBlock, entry_nop, exits1_app, Nat.mul_zero, Nat.add_zero] using h1
         | cons u us =>
-            have htl : none :: ((warena (u :: us)).reverse ++ L).tail = (warena (u :: us)).reverse ++ L := by
-              rw [warena_rev_head_none u us]; rfl
-            rw [htl] at h1
+            rw [show none :: ((warena (u :: us)).reverse ++ L).tail = (warena (u :: us)).reverse ++ L by
+              rw [warena_rev_head_none u us]; rfl] at h1
             simpa only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte] using execComp h1 h2
-      have ht : (w.length + 3) + ((warena ws).length + 2 * ws.length) =
-          (warena (ws ++ [w])).length + 2 * (ws ++ [w]).length := by
-        simp only [warena_append, warena, List.append_nil, List.length_append, wslot_len,
-          List.length_singleton]; omega
-      have hne : (ws ++ [w]).isEmpty = false := by cases ws <;> rfl
-      rw [ht] at h12
-      simpa only [hne, Bool.false_eq_true, ↓reduceIte, warena_append, warena,
-        List.append_nil, List.append_assoc] using h12
+      rw [show (w.length + 3) + ((warena ws).length + 2 * ws.length) =
+        (warena (ws ++ [w])).length + 2 * (ws ++ [w]).length by
+        simp only [warena_append, warena, List.append_nil, List.length_append, wslot_len, List.length_singleton]; omega] at h12
+      simpa only [show (ws ++ [w]).isEmpty = false by cases ws <;> rfl,
+        Bool.false_eq_true, ↓reduceIte, warena_append, warena, List.append_nil, List.append_assoc] using h12
 
 /-- Shift one blank-terminated slot `wslot w` one cell right, writing `initCarry` into its first
 cell and returning with the head positioned on `rest` (carrying the displaced `none` delimiter). -/
@@ -1474,44 +1513,34 @@ private theorem shiftSlotR_step1 {p : BinaryMachine.Program} {base : Nat} {exits
   have he0 : exits 0 < p.length := h.1 0
   induction w with
   | nil =>
-      intro j hj carry hr L rest; cases carry
-      · exact ⟨2, le_rfl, execComp
-          (shiftSlotR_row h j hj (base + 5) 4 hlt5 (t := rView L (none :: rest)) (t' := rView L (some false :: rest))
-            (by simp [hr, branchRow]; rfl) rfl)
-          (shiftSlotR_row h 5 (by decide) (exits 0) 2 he0 (t := rView L (some false :: rest)) (t' := rView (some false :: L) rest) rfl
-            (congrArg some (right_rView_cons L _ _)))⟩
-      · exact ⟨2, le_rfl, execComp
-          (shiftSlotR_row h j hj (base + 5) 5 hlt5 (t := rView L (none :: rest)) (t' := rView L (some true :: rest))
-            (by simp [hr, branchRow]; rfl) rfl)
-          (shiftSlotR_row h 5 (by decide) (exits 0) 2 he0 (t := rView L (some true :: rest)) (t' := rView (some true :: L) rest) rfl
-            (congrArg some (right_rView_cons L _ _)))⟩
+      intro j hj carry hr L rest
+      cases carry <;> refine ⟨2, le_rfl, execComp
+        (shiftSlotR_row h j hj (base + 5) _ hlt5 (by rw [hr]; rfl) rfl)
+        (shiftSlotR_row h 5 (by omega) (exits 0) 2 he0 rfl (congrArg some (right_rView_cons L _ _)))⟩
   | cons b ws ih =>
       intro j hj carry hr L rest
-      have hrev : (some carry :: (b :: ws).map some).reverse ++ L = (some b :: ws.map some).reverse ++ (some carry :: L) := by
-        simp [List.append_assoc]
+      have hrev : (some carry :: (b :: ws).map some).reverse ++ L =
+          (some b :: ws.map some).reverse ++ (some carry :: L) := by
+        simp only [List.map_cons, List.reverse_cons, List.append_assoc, List.cons_append, List.nil_append]
       cases carry <;> cases b
-      · obtain ⟨t', ht', hs'⟩ := ih 1 (by decide) false rfl (some false :: L) rest
+      · obtain ⟨t', ht', hs'⟩ := ih 1 (by omega) false rfl (some false :: L) rest
         exact ⟨1 + t', by simp only [List.length_cons]; omega, hrev ▸ execComp
-          (shiftSlotR_row h j hj (base + 1) 2 hlt1 (t := rView L (some false :: (wslot ws ++
-            rest))) (t' := rView (some false :: L) (wslot ws ++ rest))
-            (by simp [hr, branchRow]; rfl) (congrArg some (right_rView_cons L _ _))) hs'⟩
-      · obtain ⟨t', ht', hs'⟩ := ih 2 (by decide) true rfl (some false :: L) rest
+          (shiftSlotR_row h j hj (base + 1) 2 hlt1 (by rw [hr]; rfl) (congrArg some (right_rView_cons L _ _))) hs'⟩
+      · obtain ⟨t', ht', hs'⟩ := ih 2 (by omega) true rfl (some false :: L) rest
         exact ⟨2 + t', by simp only [List.length_cons]; omega, hrev ▸ execComp (execComp
-          (shiftSlotR_row h j hj (base + 4) 4 hlt4 (t := rView L (some true :: (wslot ws ++
-            rest))) (t' := rView L (some false :: (wslot ws ++ rest))) (by simp [hr, branchRow]; rfl) rfl)
-          (shiftSlotR_row h 4 (by decide) (base + 2) 2 hlt2 (t := rView L (some false :: (wslot ws ++
-            rest))) (t' := rView (some false :: L) (wslot ws ++ rest)) rfl (congrArg some (right_rView_cons L _ _)))) hs'⟩
-      · obtain ⟨t', ht', hs'⟩ := ih 1 (by decide) false rfl (some true :: L) rest
+          (shiftSlotR_row h j hj (base + 4) 4 hlt4 (t := rView L (some true :: (wslot ws ++ rest)))
+            (t' := rView L (some false :: (wslot ws ++ rest))) (by rw [hr]; rfl) rfl)
+          (shiftSlotR_row h 4 (by omega) (base + 2) 2 hlt2 (t := rView L (some false :: (wslot ws ++ rest)))
+            (t' := rView (some false :: L) (wslot ws ++ rest)) rfl (congrArg some (right_rView_cons L _ _)))) hs'⟩
+      · obtain ⟨t', ht', hs'⟩ := ih 1 (by omega) false rfl (some true :: L) rest
         exact ⟨2 + t', by simp only [List.length_cons]; omega, hrev ▸ execComp (execComp
-          (shiftSlotR_row h j hj (base + 3) 5 hlt3 (t := rView L (some false :: (wslot ws ++
-            rest))) (t' := rView L (some true :: (wslot ws ++ rest))) (by simp [hr, branchRow]; rfl) rfl)
-          (shiftSlotR_row h 3 (by decide) (base + 1) 2 hlt1 (t := rView L (some true :: (wslot ws ++
-            rest))) (t' := rView (some true :: L) (wslot ws ++ rest)) rfl (congrArg some (right_rView_cons L _ _)))) hs'⟩
-      · obtain ⟨t', ht', hs'⟩ := ih 2 (by decide) true rfl (some true :: L) rest
+          (shiftSlotR_row h j hj (base + 3) 5 hlt3 (t := rView L (some false :: (wslot ws ++ rest)))
+            (t' := rView L (some true :: (wslot ws ++ rest))) (by rw [hr]; rfl) rfl)
+          (shiftSlotR_row h 3 (by omega) (base + 1) 2 hlt1 (t := rView L (some true :: (wslot ws ++ rest)))
+            (t' := rView (some true :: L) (wslot ws ++ rest)) rfl (congrArg some (right_rView_cons L _ _)))) hs'⟩
+      · obtain ⟨t', ht', hs'⟩ := ih 2 (by omega) true rfl (some true :: L) rest
         exact ⟨1 + t', by simp only [List.length_cons]; omega, hrev ▸ execComp
-          (shiftSlotR_row h j hj (base + 2) 2 hlt2 (t := rView L (some true :: (wslot ws ++
-            rest))) (t' := rView (some true :: L) (wslot ws ++ rest))
-            (by simp [hr, branchRow]; rfl) (congrArg some (right_rView_cons L _ _))) hs'⟩
+          (shiftSlotR_row h j hj (base + 2) 2 hlt2 (by rw [hr]; rfl) (congrArg some (right_rView_cons L _ _))) hs'⟩
 
 private theorem shiftSlotR_exec {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
     {c0 : Sym} (h : Installed (shiftSlotR c0) p base exits) (w : Word) (L rest : List Sym) :
@@ -1535,20 +1564,18 @@ private theorem shiftSlotR_exec {p : BinaryMachine.Program} {base : Nat} {exits 
           have hrev : (none :: (b :: ws).map some).reverse ++ L = (some b :: ws.map some).reverse ++ (none :: L) := by
             simp [List.append_assoc]
           cases b
-          · have s1 := shiftSlotR_row h 0
-              (by decide) (base + 3) 3 hlt3 (t := rView L (some false :: (wslot ws ++ rest))) (t' := rView L (none :: (wslot ws ++
-              rest))) rfl rfl
-            have s2 := shiftSlotR_row h 3
-              (by decide) (base + 1) 2 hlt1 (t := rView L (none :: (wslot ws ++ rest))) (t' := rView (none :: L) (wslot ws ++
-              rest)) rfl (congrArg some (right_rView_cons L _ _))
+          · have s1 := shiftSlotR_row h 0 (by decide) (base + 3) 3 hlt3
+              (t := rView L (some false :: (wslot ws ++ rest))) (t' := rView L (none :: (wslot ws ++ rest))) rfl rfl
+            have s2 := shiftSlotR_row h 3 (by decide) (base + 1) 2 hlt1
+              (t := rView L (none :: (wslot ws ++ rest))) (t' := rView (none :: L) (wslot ws ++ rest)) rfl
+              (congrArg some (right_rView_cons L _ _))
             rw [Nat.add_zero] at s1; obtain ⟨t', ht', hs'⟩ := shiftSlotR_step1 h ws 1 (by decide) false rfl (none :: L) rest
             exact ⟨2 + t', by simp only [List.length_cons]; omega, hrev ▸ execComp (execComp s1 s2) hs'⟩
-          · have s1 := shiftSlotR_row h 0
-              (by decide) (base + 4) 3 hlt4 (t := rView L (some true :: (wslot ws ++ rest))) (t' := rView L (none :: (wslot ws ++
-              rest))) rfl rfl
-            have s2 := shiftSlotR_row h 4
-              (by decide) (base + 2) 2 hlt2 (t := rView L (none :: (wslot ws ++ rest))) (t' := rView (none :: L) (wslot ws ++
-              rest)) rfl (congrArg some (right_rView_cons L _ _))
+          · have s1 := shiftSlotR_row h 0 (by decide) (base + 4) 3 hlt4
+              (t := rView L (some true :: (wslot ws ++ rest))) (t' := rView L (none :: (wslot ws ++ rest))) rfl rfl
+            have s2 := shiftSlotR_row h 4 (by decide) (base + 2) 2 hlt2
+              (t := rView L (none :: (wslot ws ++ rest))) (t' := rView (none :: L) (wslot ws ++ rest)) rfl
+              (congrArg some (right_rView_cons L _ _))
             rw [Nat.add_zero] at s1; obtain ⟨t', ht', hs'⟩ := shiftSlotR_step1 h ws 2 (by decide) true rfl (none :: L) rest
             exact ⟨2 + t', by simp only [List.length_cons]; omega, hrev ▸ execComp (execComp s1 s2) hs'⟩
 
@@ -1567,14 +1594,14 @@ private theorem rep_shiftSlotR_none_exec {p : BinaryMachine.Program} :
           else (warena ws).reverse.tail ++ [none] ++ ((none :: w.map some).reverse ++ L)) =
           (warena (w :: ws)).reverse.tail ++ [none] ++ L := by
         cases ws with
-        | nil => simp [warena, wslot, List.append_assoc]
+        | nil => simp [warena, wslot]
         | cons u us =>
             have hrev : (warena (w :: u :: us)).reverse =
                 none :: ((warena (u :: us)).reverse.tail ++ (wslot w).reverse) := by
               rw [warena, List.reverse_append, warena_rev_head_none u us]; rfl
             simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, hrev, List.tail_cons,
               wslot, List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append,
-              List.append_assoc, List.singleton_append, List.cons_append]
+              List.append_assoc, List.cons_append]
       refine ⟨t1 + t2, by simp only [warena, List.length_append, wslot_len]; omega, ?_⟩
       simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte]
       rw [entry_of_pos (Nat.add_pos_left (by decide) _) base exits, ← hL_eq]
@@ -1623,31 +1650,30 @@ private theorem shiftSlotL_exec {p : BinaryMachine.Program} {base : Nat} {exits 
         intro hc L'
         have hstep : Executes (BinaryMachine.step p) (base + 1, rView (hc :: L') (some b :: (wslot ws ++ rest))) 6
             (base + 1, rView (some b :: some b :: L') (wslot ws ++ rest)) := by
-          have hs1 := Block.branch3_exec hbr1 (t := rView (hc :: L') (some b :: (wslot ws ++
-            rest))) (t' := rView L' (hc :: some b :: (wslot ws ++ rest))) (by cases b <;> rfl)
-          have hs2 := Block.atom_exec ha2_b (t := rView L' (hc :: some b :: (wslot ws ++
-            rest))) (t' := rView (hc :: L') (some b :: (wslot ws ++ rest))) rfl
-          have hs3 := Block.branch3_exec hbr2 (t := rView (hc :: L') (some b :: (wslot ws ++
-            rest))) (t' := rView L' (hc :: some b :: (wslot ws ++ rest))) (by cases b <;> rfl)
+          have hs1 := Block.branch3_exec hbr1 (t := rView (hc :: L') (some b :: (wslot ws ++ rest)))
+            (t' := rView L' (hc :: some b :: (wslot ws ++ rest))) (by cases b <;> rfl)
+          have hs2 := Block.atom_exec ha2_b (t := rView L' (hc :: some b :: (wslot ws ++ rest)))
+            (t' := rView (hc :: L') (some b :: (wslot ws ++ rest))) rfl
+          have hs3 := Block.branch3_exec hbr2 (t := rView (hc :: L') (some b :: (wslot ws ++ rest)))
+            (t' := rView L' (hc :: some b :: (wslot ws ++ rest))) (by cases b <;> rfl)
+          have hfin_b : ∀ {bBase : Nat} (op : Nat)
+              (hrb : Installed ((Block.atom op).seq ((Block.atom 2).seq (Block.atom 2))) p bBase (exits1 (base + 1)))
+              (hop : op = if b then 5 else 4),
+              Executes (BinaryMachine.step p) (bBase, rView L' (hc :: some b :: (wslot ws ++ rest))) 3
+                (base + 1, rView (some b :: some b :: L') (wslot ws ++ rest)) := by
+            intro bBase op hrb hop; subst hop
+            exact execComp (Block.atom_exec (hrb.slp1 (by decide))
+                (t := rView L' (hc :: some b :: (wslot ws ++ rest)))
+                (t' := rView L' (some b :: some b :: (wslot ws ++ rest))) (by cases b <;> rfl))
+              (execComp (Block.atom_exec (hrb.seq_right.slp1 (by decide))
+                  (t := rView L' (some b :: some b :: (wslot ws ++ rest)))
+                  (t' := rView (some b :: L') (some b :: (wslot ws ++ rest))) rfl)
+                (Block.atom_exec hrb.seq_right.seq_right
+                  (t := rView (some b :: L') (some b :: (wslot ws ++ rest)))
+                  (congrArg some (right_rView_cons _ _ _))))
           cases b
-          · exact execComp hs1 (execComp hs2 (execComp hs3
-              (execComp (Block.atom_exec (hbf_r.slp1
-                (by decide)) (t := rView L' (hc :: some false :: (wslot ws ++
-                rest))) (t' := rView L' (some false :: some false :: (wslot ws ++ rest))) rfl)
-              (execComp (Block.atom_exec (hbf_r.seq_right.slp1
-                (by decide)) (t := rView L' (some false :: some false :: (wslot ws ++
-                rest))) (t' := rView (some false :: L') (some false :: (wslot ws ++ rest))) rfl)
-                (Block.atom_exec hbf_r.seq_right.seq_right (t := rView (some false :: L') (some false :: (wslot ws ++
-                  rest))) (t' := rView (some false :: some false :: L') (wslot ws ++ rest)) (congrArg some (right_rView_cons _ _ _)))))))
-          · exact execComp hs1 (execComp hs2 (execComp hs3
-              (execComp (Block.atom_exec (hbt_r.slp1
-                (by decide)) (t := rView L' (hc :: some true :: (wslot ws ++ rest))) (t' := rView L' (some true :: some true :: (wslot ws ++
-                rest))) rfl)
-              (execComp (Block.atom_exec (hbt_r.seq_right.slp1
-                (by decide)) (t := rView L' (some true :: some true :: (wslot ws ++
-                rest))) (t' := rView (some true :: L') (some true :: (wslot ws ++ rest))) rfl)
-                (Block.atom_exec hbt_r.seq_right.seq_right (t := rView (some true :: L') (some true :: (wslot ws ++
-                  rest))) (t' := rView (some true :: some true :: L') (wslot ws ++ rest)) (congrArg some (right_rView_cons _ _ _)))))))
+          · exact execComp hs1 (execComp hs2 (execComp hs3 (hfin_b 4 hbf_r rfl)))
+          · exact execComp hs1 (execComp hs2 (execComp hs3 (hfin_b 5 hbt_r rfl)))
         have hrev : (wslot (b :: ws)).reverse ++ L' = (wslot ws).reverse ++ (some b :: L') := by simp [wslot, List.append_assoc]
         rw [hrev, List.length_cons, show 6 * (ws.length + 1) + 3 = 6 + (6 * ws.length + 3) by omega]
         exact execComp hstep (ih (some b) (some b :: L'))
@@ -1694,32 +1720,34 @@ private theorem stoList_split {k : Nat} (s : SState k) (j : Fin k) :
     let post := (stoList s).drop (j.val + 1)
     stoList s = pre ++ s j :: post ∧ pre.length = j.val ∧ post.length = k - 1 - j.val ∧
     ∀ w, stoList (supd s j w) = pre ++ w :: post := by
-  have hj : j.val < (stoList s).length := by simp [j.isLt]
-  have hget : GetElem.getElem (stoList s) j.val hj = s j := by simp [stoList]
-  have hprelen : ((stoList s).take j.val).length = j.val := by simp [Nat.le_of_lt j.isLt]
+  have hj : j.val < (stoList s).length := by simp only [stoList_length, j.isLt]
+  have hget : GetElem.getElem (stoList s) j.val hj = s j := by
+    simp only [stoList, List.getElem_map, List.getElem_finRange, Fin.cast_mk, Fin.eta]
+  have hprelen : ((stoList s).take j.val).length = j.val := by
+    simp only [List.length_take, stoList_length, Nat.min_eq_left (Nat.le_of_lt j.isLt)]
   refine ⟨by conv_lhs => rw [← List.take_append_drop j.val (stoList s), List.drop_eq_getElem_cons hj, hget],
-    hprelen, by simp; omega, fun w => ?_⟩
-  apply List.ext_getElem?
-  intro i
-  by_cases hi : i < k
-  · have hlen_take : ((stoList s).take j.val).length = j.val := hprelen
-    have hlhs : GetElem?.getElem? (stoList (supd s j w)) i = some (supd s j w ⟨i, hi⟩) := by
-      simp [stoList, hi]
-    rw [hlhs]
-    by_cases hlt : i < j.val
-    · have hne : (⟨i, hi⟩ : Fin k) ≠ j := fun he => Nat.ne_of_lt hlt (congrArg Fin.val he)
-      rw [List.getElem?_append_left (by omega), List.getElem?_take_of_lt hlt]
-      simp [supd, hne, stoList, hi]
-    · by_cases heq : i = j.val
-      · subst heq; have hjeq : (⟨j.val, hi⟩ : Fin k) = j := Fin.ext rfl
-        rw [List.getElem?_append_right (by omega), hlen_take, Nat.sub_self, List.getElem?_cons_zero]
-        simp [supd, hjeq]
-      · have hne : (⟨i, hi⟩ : Fin k) ≠ j := fun he => heq (congrArg Fin.val he)
-        rw [List.getElem?_append_right (by omega), hlen_take]
-        have hpos : i - j.val = (i - j.val - 1) + 1 := by omega
-        rw [hpos, List.getElem?_cons_succ, List.getElem?_drop]
-        simp [supd, hne, stoList, hi, show j.val + 1 + (i - j.val - 1) = i by omega]
-  · rw [List.getElem?_eq_none (by simp [stoList]; omega), List.getElem?_eq_none (by simp [hprelen]; omega)]
+    hprelen, by simp only [List.length_drop, stoList_length]; omega, fun w => ?_⟩
+  apply List.ext_getElem
+  · simp only [List.length_append, List.length_cons, List.length_drop, stoList_length, hprelen]; omega
+  intro i hi1 hi2
+  have hi : i < k := by simpa only [stoList_length] using hi1
+  by_cases hlt : i < j.val
+  · have hne : (⟨i, hi⟩ : Fin k) ≠ j := fun he => Nat.ne_of_lt hlt (congrArg Fin.val he)
+    rw [List.getElem_append_left (by rw [hprelen]; exact hlt), List.getElem_take]
+    simp only [stoList, supd, hne, ↓reduceIte, List.getElem_map, List.getElem_finRange, Fin.cast_mk]
+  · have hle : ((stoList s).take j.val).length ≤ i := by rw [hprelen]; omega
+    rw [List.getElem_append_right hle]; simp only [hprelen]
+    by_cases heq : i = j.val
+    · simp only [heq, Nat.sub_self, List.getElem_cons_zero, stoList, List.getElem_map,
+        List.getElem_finRange, Fin.cast_mk, supd, ↓reduceIte]
+    · have hne : (⟨i, hi⟩ : Fin k) ≠ j := fun he => heq (congrArg Fin.val he)
+      have hlt_sub : i - j.val < (w :: (stoList s).drop (j.val + 1)).length := by
+        simp only [List.length_cons, List.length_drop, stoList_length]; omega
+      have hd : 0 < i - j.val := by omega
+      rw [List.getElem_cons hlt_sub]
+      simp only [Nat.ne_of_gt hd, ↓reduceDIte, List.getElem_drop, stoList, supd, hne, ↓reduceIte,
+        List.getElem_map, List.getElem_finRange, Fin.cast_mk]
+      congr 1; exact Fin.ext (by dsimp only; omega)
 
 /-- Structured `k`-stack binary machine language compiling directly to `BinaryBlock.Block 1`. -/
 inductive SProg (k : Nat) where
@@ -1848,49 +1876,24 @@ private theorem pushSlotBlock_exec {k : Nat} {p : BinaryMachine.Program} {base :
       (base + (repBlock j.val skipSlotR).len + 6 + (repBlock (k - 1 - j.val) (shiftSlotR none)).len) exits =
       base + (repBlock j.val skipSlotR).len + 6 + (repBlock (k - 1 - j.val) (shiftSlotR none)).len :=
     entry_of_pos (Nat.add_pos_left (by decide) _) _ _
-  have h1' : Executes (BinaryMachine.step p)
-      (entry (pushSlotBlock k j.val b) base exits, rView (blanks nl) (warena (stoList s) ++ blanks (nr + 1)))
-      (warena pre).length (base + (repBlock j.val skipSlotR).len,
-        rView ((warena pre).reverse ++ blanks nl) (warena (s j :: post) ++ blanks (nr + 1))) := by
-    rw [pushSlotBlock, entry_seq, hsplit, warena_append, List.append_assoc]
-    simpa only [hpre, he2, exits1_app] using h1
-  have h2' : Executes (BinaryMachine.step p)
-      (base + (repBlock j.val skipSlotR).len, rView ((warena pre).reverse ++ blanks nl) (warena (s j :: post) ++ blanks (nr + 1))) t2
-      (entry (repBlock post.length (shiftSlotR none)) (base + (repBlock j.val skipSlotR).len + 6)
-        (exits1 (base + (repBlock j.val skipSlotR).len + 6 + (repBlock (k - 1 - j.val) (shiftSlotR none)).len)),
-        rView L1 (warena post ++ blanks (nr + 1))) := by
-    simpa only [L1, warena, List.append_assoc, entry_seq, hpost, shiftSlotR_len, he3, exits1_app] using hs2
-  have h3' : Executes (BinaryMachine.step p)
-      (entry (repBlock post.length (shiftSlotR none)) (base + (repBlock j.val skipSlotR).len + 6)
-        (exits1 (base + (repBlock j.val skipSlotR).len + 6 + (repBlock (k - 1 - j.val) (shiftSlotR none)).len)),
-        rView L1 (warena post ++ blanks (nr + 1))) t3
-      (base + (repBlock j.val skipSlotR).len + 6 + (repBlock (k - 1 - j.val) (shiftSlotR none)).len,
-        rView L3 (blanks (nr + 1))) := by
-    simpa only [L3, L1, hpost, shiftSlotR_len, he3, exits1_app] using hs3
-  have h56 : Executes (BinaryMachine.step p)
-      (base + (repBlock j.val skipSlotR).len + 6 + (repBlock (k - 1 - j.val) (shiftSlotR none)).len + 1,
-        rView L3 (blanks (nr + 1)))
-      (1 + ((warena (stoList (supd s j (b :: s j)))).length + 2 * k))
-      (exits 0, rView (blanks (max nl 1)) (warena (stoList (supd s j (b :: s j))) ++ blanks (max nr 1 - 1 + 1))) := by
-    have hmax : max nr 1 - 1 + 1 = max nr 1 := by omega
-    rw [hmax]
-    have hs5' : Executes (BinaryMachine.step p)
-        (base + (repBlock j.val skipSlotR).len + 6 + (repBlock (k - 1 - j.val) (shiftSlotR none)).len + 1,
-          rView L3 (blanks (nr + 1))) 1
-        (entry (repBlock k skipSlotL)
-          (base + (repBlock j.val skipSlotR).len + 6 + (repBlock (k - 1 - j.val) (shiftSlotR none)).len + 1 + 1) exits,
-          rView ((warena (stoList (supd s j (b :: s j)))).reverse ++ blanks nl) (blanks (max nr 1))) := by
-      simpa only [exits1_app, Block.atom_len, shiftSlotR_len] using hs5
-    have hs6' : Executes (BinaryMachine.step p)
-        (entry (repBlock k skipSlotL)
-          (base + (repBlock j.val skipSlotR).len + 6 + (repBlock (k - 1 - j.val) (shiftSlotR none)).len + 1 + 1) exits,
-          rView ((warena (stoList (supd s j (b :: s j)))).reverse ++ blanks nl) (blanks (max nr 1)))
-        ((warena (stoList (supd s j (b :: s j)))).length + 2 * k)
-        (exits 0, rView (blanks (max nl 1)) (warena (stoList (supd s j (b :: s j))) ++ blanks (max nr 1))) := by
-      simpa only [hlen_upd, Block.atom_len, shiftSlotR_len] using hs6
-    exact execComp hs5' hs6'
+  simp only [hpre, he2, exits1_app, warena, List.append_assoc] at h1
+  simp only [entry_seq, shiftSlotR_len, he3, exits1_app] at hs2
+  simp only [hpost, shiftSlotR_len, he3, exits1_app] at hs3
+  simp only [shiftSlotR_len] at hs4
+  simp only [exits1_app, Block.atom_len, shiftSlotR_len] at hs5
+  simp only [hlen_upd, Block.atom_len, shiftSlotR_len] at hs6
+  have hpost_len : post.length ≤ k := by simp only [post, List.length_drop, stoList_length]; omega
   refine ⟨(warena pre).length + (t2 + (t3 + (1 + (1 + ((warena (stoList (supd s j (b :: s j)))).length + 2 * k))))),
-    max nl 1, max nr 1 - 1, by omega, execComp h1' (execComp h2' (execComp h3' (execComp hs4 h56)))⟩
+    max nl 1, max nr 1 - 1, by omega, ?_⟩
+  rw [pushSlotBlock, entry_seq, he2, hsplit, warena_append, warena, List.append_assoc, List.append_assoc,
+    show max nr 1 - 1 + 1 = max nr 1 by omega]
+  exact execComp h1 (execComp hs2 (execComp hs3 (execComp hs4 (execComp hs5 hs6))))
+
+private theorem testSlotNonEmpty_he2 (j base : Nat) (exits : Fin 2 → Nat) :
+    entry ((Block.branch3 (0, 3) (1, 4) (1, 5)).seq2
+      ((repBlock j skipSlotL).retarget (fun _ => (0 : Fin 2))) (Block.branch3 (1, 3) (1, 4) (1, 5)))
+      (base + (repBlock j skipSlotR).len) exits = base + (repBlock j skipSlotR).len :=
+  entry_of_pos (by simp only [Block.seq2_len, Block.branch3_len]; omega) _ _
 
 private theorem testSlotNonEmpty_exec_nil {k : Nat} {p : BinaryMachine.Program} {base : Nat}
     {exits : Fin 2 → Nat} (j : Fin k) (h : Installed (testSlotNonEmpty j.val) p base exits)
@@ -1903,45 +1906,30 @@ private theorem testSlotNonEmpty_exec_nil {k : Nat} {p : BinaryMachine.Program} 
   set pre := (stoList s).take j.val; set post := (stoList s).drop (j.val + 1)
   have h1 := rep_skipSlotR_exec pre (hpre ▸ h.sl1) (blanks nl) (warena (s j :: post) ++ blanks (nr + 1))
   obtain ⟨hbr, hret, _⟩ := h.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
+  have hent_eq : entry ((repBlock j.val skipSlotL).retarget (fun _ => (0 : Fin 2)))
+      (base + (repBlock j.val skipSlotR).len + 1) exits =
+      entry (repBlock j.val skipSlotL) (base + (repBlock j.val skipSlotR).len + 1) (exits1 (exits 0)) := by
+    unfold entry Block.retarget; simp only [Nat.zero_lt_one, Nat.zero_lt_two, ↓reduceDIte, exits1_app]; rfl
   have hbr_s : Executes (BinaryMachine.step p)
       (base + (repBlock j.val skipSlotR).len, rView ((warena pre).reverse ++ blanks nl) (none :: (warena post ++ blanks (nr + 1)))) 1
       (entry (repBlock j.val skipSlotL) (base + (repBlock j.val skipSlotR).len + 1) (exits1 (exits 0)),
         rView ((warena pre).reverse ++ blanks nl) (none :: (warena post ++ blanks (nr + 1)))) := by
-    have hent_eq : entry ((repBlock j.val skipSlotL).retarget (fun _ => (0 : Fin 2)))
-        (base + (repBlock j.val skipSlotR).len + 1) exits =
-        entry (repBlock j.val skipSlotL) (base + (repBlock j.val skipSlotR).len + 1) (exits1 (exits 0)) := by
-      unfold entry Block.retarget; simp only [Nat.zero_lt_one, Nat.zero_lt_two, ↓reduceDIte, exits1_app]; rfl
     simpa only [rView, List.head?_cons, Option.getD_some, Block.branch3_len, exits2_zero, hent_eq] using
       Block.branch3_exec hbr (t := rView ((warena pre).reverse ++ blanks nl) (none :: (warena post ++ blanks (nr + 1))))
         (t' := rView ((warena pre).reverse ++ blanks nl) (none :: (warena post ++ blanks (nr + 1)))) rfl
   have hback := rep_skipSlotL_exec pre (hpre ▸ hret.retarget) (blanks nl) none (warena post ++ blanks (nr + 1)) (blanks_head nl)
   have htot : (warena pre).length ≤ (warena (stoList s)).length := by rw [hsplit, warena_append, List.length_append]; omega
   have hwlen := warena_stoList_len s
-  have he2 : entry ((Block.branch3 (0, 3) (1, 4) (1, 5)).seq2
-      ((repBlock j.val skipSlotL).retarget (fun _ => (0 : Fin 2))) (Block.branch3 (1, 3) (1, 4) (1, 5)))
-      (base + (repBlock j.val skipSlotR).len) exits = base + (repBlock j.val skipSlotR).len :=
-    entry_of_pos (by simp only [Block.seq2_len, Block.branch3_len]; omega) _ _
-  have h1' : Executes (BinaryMachine.step p)
-      (entry (testSlotNonEmpty j.val) base exits, rView (blanks nl) (warena (stoList s) ++ blanks (nr + 1)))
-      (warena pre).length (base + (repBlock j.val skipSlotR).len,
-        rView ((warena pre).reverse ++ blanks nl) (none :: (warena post ++ blanks (nr + 1)))) := by
-    rw [testSlotNonEmpty, entry_seq, hsplit, hsj, warena_append, warena, wslot, List.map_nil,
-      List.nil_append, List.singleton_append, List.append_assoc, List.cons_append]
-    simpa only [hpre, he2, exits1_app, hsj, warena, wslot, List.map_nil, List.nil_append,
-      List.singleton_append, List.append_assoc, List.cons_append] using h1
-  have hback' : Executes (BinaryMachine.step p)
-      (entry (repBlock j.val skipSlotL) (base + (repBlock j.val skipSlotR).len + 1) (exits1 (exits 0)),
-        rView ((warena pre).reverse ++ blanks nl) (none :: (warena post ++ blanks (nr + 1))))
-      ((warena pre).length + 2 * pre.length)
-      (exits 0, rView (blanks (if pre.isEmpty then nl else max nl 1)) (warena (stoList s) ++ blanks (nr + 1))) := by
-    rw [hsplit, hsj, warena_append, warena, wslot, List.map_nil, List.nil_append,
-      List.singleton_append, List.append_assoc, List.cons_append]
-    unfold exits1
-    cases hpe : pre.isEmpty <;>
-      simpa only [hpe, hpre, blanks_cons_tail, Block.branch3_len, List.cons_append, List.append_assoc,
-        ↓reduceIte, Bool.false_eq_true] using hback
-  exact ⟨(warena pre).length + (1 + ((warena pre).length + 2 * pre.length)),
-    if pre.isEmpty then nl else max nl 1, by omega, execComp h1' (execComp hbr_s hback')⟩
+  rw [testSlotNonEmpty, entry_seq, hsplit, hsj, warena_append, warena, wslot, List.map_nil,
+    List.nil_append, List.singleton_append, List.append_assoc, List.cons_append]
+  rw [hsj, warena, wslot, List.map_nil, List.nil_append, List.singleton_append, List.cons_append] at h1
+  simp only [hpre, testSlotNonEmpty_he2, exits1_app] at h1
+  refine ⟨(warena pre).length + (1 + ((warena pre).length + 2 * pre.length)),
+    if pre.isEmpty then nl else max nl 1, by omega, execComp h1 (execComp hbr_s ?_)⟩
+  unfold exits1
+  cases hpe : pre.isEmpty <;>
+    simpa only [hpe, hpre, blanks_cons_tail, Block.branch3_len, List.cons_append, List.append_assoc,
+      ↓reduceIte, Bool.false_eq_true] using hback
 
 private theorem testSlotNonEmpty_exec_cons {k : Nat} {p : BinaryMachine.Program} {base : Nat}
     {exits : Fin 2 → Nat} (j : Fin k) (h : Installed (testSlotNonEmpty j.val) p base exits)
@@ -1956,42 +1944,28 @@ private theorem testSlotNonEmpty_exec_cons {k : Nat} {p : BinaryMachine.Program}
   have h1 := rep_skipSlotR_exec pre (hpre ▸ h.sl1) (blanks nl) (warena (s j :: post) ++ blanks (nr + 1))
   obtain ⟨hbr, _, hgo1⟩ := h.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
   set tmid := rView ((warena pre).reverse ++ blanks nl) (some b :: (wslot bs ++ warena post ++ blanks (nr + 1)))
-  have hbr_s : Executes (BinaryMachine.step p) (base + (repBlock j.val skipSlotR).len, tmid) 2 (exits 1, tmid) := by
-    have hstep1 : Executes (BinaryMachine.step p) (base + (repBlock j.val skipSlotR).len, tmid) 1
-        (base + (repBlock j.val skipSlotR).len + 1 + ((repBlock j.val skipSlotL).retarget (fun _ => (0 : Fin 2))).len, tmid) := by
-      cases b with
-      | false =>
-          simpa only [tmid, rView, List.head?_cons, Option.getD_some, exits2_one, Block.branch3_len,
-            entry_of_pos (show 0 < (Block.branch3 (1, 3) (1, 4) (1, 5) : Block 2).len from Nat.zero_lt_one)] using
-            Block.branch3_exec hbr (t := tmid) (t' := tmid) rfl
-      | true =>
-          simpa only [tmid, rView, List.head?_cons, Option.getD_some, exits2_one, Block.branch3_len,
-            entry_of_pos (show 0 < (Block.branch3 (1, 3) (1, 4) (1, 5) : Block 2).len from Nat.zero_lt_one)] using
-            Block.branch3_exec hbr (t := tmid) (t' := tmid) rfl
-    have hstep2 : Executes (BinaryMachine.step p)
-        (base + (repBlock j.val skipSlotR).len + 1 + ((repBlock j.val skipSlotL).retarget (fun _ => (0 : Fin 2))).len, tmid) 1
-        (exits 1, tmid) := by
-      cases b with
-      | false =>
-          simpa only [tmid, rView, List.head?_cons, Option.getD_some, Block.branch3_len] using
-            Block.branch3_exec hgo1 (t := tmid) (t' := tmid) rfl
-      | true =>
-          simpa only [tmid, rView, List.head?_cons, Option.getD_some, Block.branch3_len] using
-            Block.branch3_exec hgo1 (t := tmid) (t' := tmid) rfl
-    exact execComp hstep1 hstep2
+  have hpos_b3 : 0 < (Block.branch3 (1, 3) (1, 4) (1, 5) : Block 2).len := Nat.zero_lt_one
+  have hstep1 : Executes (BinaryMachine.step p) (base + (repBlock j.val skipSlotR).len, tmid) 1
+      (base + (repBlock j.val skipSlotR).len + 1 + ((repBlock j.val skipSlotL).retarget (fun _ => (0 : Fin 2))).len,
+        tmid) := by
+    cases b <;> simpa only [tmid, rView, List.head?_cons, Option.getD_some, exits2_one, Block.branch3_len,
+      entry_of_pos hpos_b3] using Block.branch3_exec hbr (t := tmid) (t' := tmid) rfl
+  have hstep2 : Executes (BinaryMachine.step p)
+      (base + (repBlock j.val skipSlotR).len + 1 + ((repBlock j.val skipSlotL).retarget (fun _ => (0 : Fin 2))).len,
+        tmid) 1 (exits 1, tmid) := by
+    cases b <;> simpa only [tmid, rView, List.head?_cons, Option.getD_some, Block.branch3_len] using
+      Block.branch3_exec hgo1 (t := tmid) (t' := tmid) rfl
   have htot : (warena pre).length ≤ (warena (stoList s)).length := by rw [hsplit, warena_append, List.length_append]; omega
   have hwlen := warena_stoList_len s
-  have he2 : entry ((Block.branch3 (0, 3) (1, 4) (1, 5)).seq2
-      ((repBlock j.val skipSlotL).retarget (fun _ => (0 : Fin 2))) (Block.branch3 (1, 3) (1, 4) (1, 5)))
-      (base + (repBlock j.val skipSlotR).len) exits = base + (repBlock j.val skipSlotR).len :=
-    entry_of_pos (by simp only [Block.seq2_len, Block.branch3_len]; omega) _ _
-  have h1' : Executes (BinaryMachine.step p)
-      (entry (testSlotNonEmpty j.val) base exits, rView (blanks nl) (warena (stoList s) ++ blanks (nr + 1)))
-      (warena pre).length (base + (repBlock j.val skipSlotR).len, tmid) := by
-    rw [testSlotNonEmpty, entry_seq, hsplit, hsj, warena_append, warena, wslot, List.map_cons,
-      List.cons_append, List.append_assoc, List.append_assoc]
-    simpa only [tmid, hpre, he2, exits1_app, hsj, warena, wslot, List.map_cons, List.cons_append, List.append_assoc] using h1
-  exact ⟨(warena pre).length + 2, by omega, execComp h1' hbr_s⟩
+  rw [testSlotNonEmpty, entry_seq, testSlotNonEmpty_he2, hsplit, hsj, warena_append, warena, wslot, List.map_cons]
+  simp only [List.cons_append, List.append_assoc, List.nil_append]
+  simp only [hpre, testSlotNonEmpty_he2, exits1_app, hsj, warena, wslot, List.map_cons,
+    List.cons_append, List.nil_append, List.append_assoc] at h1
+  have htmid : tmid = rView ((warena pre).reverse ++ blanks nl)
+      (some b :: (List.map some bs ++ none :: (warena post ++ blanks (nr + 1)))) := by
+    simp only [tmid, wslot, List.append_assoc, List.cons_append, List.nil_append]
+  rw [← htmid] at h1
+  exact ⟨(warena pre).length + 2, by omega, execComp h1 (execComp hstep1 hstep2)⟩
 
 private theorem finishPopSlot_exec {k : Nat} {p : BinaryMachine.Program} {base : Nat}
     {exits : Fin 1 → Nat} (j : Fin k) {B : Block 1} (h : Installed (finishPopSlot k j.val B) p base exits)
@@ -2035,24 +2009,46 @@ private theorem finishPopSlot_exec {k : Nat} {p : BinaryMachine.Program} {base :
     rw [hupd, hsplit, hsj, warena_append, warena_append, warena, warena, wslot, wslot, List.map_cons, List.cons_append]
     simp only [List.length_append, List.length_cons, List.length_map]; omega
   have hwlen := warena_stoList_len s
-  have hs1' : Executes (BinaryMachine.step p)
-      (entry (finishPopSlot k j.val B) base exits,
-        rView ((warena pre).reverse ++ blanks nl) (some b :: (wslot bs ++ warena post ++ blanks (nr + 1)))) t1
-      (entry (repBlock k skipSlotL) (base + (repBlock (k - j.val) shiftSlotL).len)
-        (exits1 (entry B (base + (repBlock (k - j.val) shiftSlotL).len + (repBlock k skipSlotL).len) exits)),
-        rView ((warena (stoList (supd s j bs))).reverse ++ blanks nl) (none :: blanks (nr + 1))) := by
-    rw [finishPopSlot, entry_seq]
-    simpa only [warena, List.append_assoc, entry_seq, exits1_app, hlen_rem] using hs1
-  have hs2' : Executes (BinaryMachine.step p)
-      (entry (repBlock k skipSlotL) (base + (repBlock (k - j.val) shiftSlotL).len)
-        (exits1 (entry B (base + (repBlock (k - j.val) shiftSlotL).len + (repBlock k skipSlotL).len) exits)),
-        rView ((warena (stoList (supd s j bs))).reverse ++ blanks nl) (none :: blanks (nr + 1)))
-      ((warena (stoList (supd s j bs))).length + 2 * k)
-      (entry B (base + (repBlock (k - j.val) shiftSlotL).len + (repBlock k skipSlotL).len) exits,
-        rView (blanks (max nl 1)) (warena (stoList (supd s j bs)) ++ blanks (nr + 2))) := by
-    have hbl : none :: blanks (nr + 1) = blanks (nr + 2) := rfl
-    simpa only [hlen_upd, exits1_app, hbl] using hs2
-  exact ⟨t1 + ((warena (stoList (supd s j bs))).length + 2 * k), max nl 1, by omega, execComp hs1' hs2'⟩
+  simp only [warena, List.append_assoc, entry_seq, exits1_app, hlen_rem] at hs1
+  simp only [hlen_upd, exits1_app] at hs2
+  rw [show none :: blanks (nr + 1) = blanks (nr + 2) from rfl] at hs2
+  refine ⟨t1 + ((warena (stoList (supd s j bs))).length + 2 * k), max nl 1, by omega, ?_⟩
+  rw [finishPopSlot, entry_seq, entry_seq, List.append_assoc]; exact execComp hs1 hs2
+
+private theorem compileS_pop_time {t1 t2 t m c M k : Nat}
+    (ht1 : t1 ≤ c) (hc : c ≤ 16 * (M + k + 1)) (ht2 : t2 ≤ 16 * t * (m + k + 1)) (hm : m ≤ M) :
+    t1 + t2 ≤ 16 * (t + 1) * (M + k + 1) := by
+  have hmul : 16 * t * (m + k + 1) ≤ 16 * t * (M + k + 1) := Nat.mul_le_mul_left _ (by omega)
+  rw [Nat.mul_add 16, Nat.mul_one, Nat.add_mul]; omega
+
+private theorem compileS_seq_time {t1 t2 a b m1 m2 k : Nat}
+    (h1 : t1 ≤ 16 * a * (m1 + k + 1)) (h2 : t2 ≤ 16 * b * (m2 + k + 1)) :
+    t1 + t2 ≤ 16 * (a + b) * (max m1 m2 + k + 1) := by
+  have hm1 : 16 * a * (m1 + k + 1) ≤ 16 * a * (max m1 m2 + k + 1) := Nat.mul_le_mul_left _ (by have := le_max_left m1 m2; omega)
+  have hm2 : 16 * b * (m2 + k + 1) ≤ 16 * b * (max m1 m2 + k + 1) := Nat.mul_le_mul_left _ (by have := le_max_right m1 m2; omega)
+  rw [Nat.mul_add 16, Nat.add_mul]; omega
+
+private theorem compileS_while_time {ts tf T1 T2 t1 t2 m1 m2 S M k : Nat}
+    (hts : ts ≤ S + k + 2) (htf : tf ≤ 10 * (S + k + 1))
+    (hT1 : T1 ≤ 16 * t1 * (m1 + k + 1)) (hT2 : T2 ≤ 16 * t2 * (m2 + k + 1))
+    (hS : S ≤ M) (hm1 : m1 ≤ M) (hm2 : m2 ≤ M) :
+    ts + (1 + (tf + (T1 + T2))) ≤ 16 * (t1 + t2 + 1) * (M + k + 1) := by
+  have h1 : 16 * t1 * (m1 + k + 1) ≤ 16 * t1 * (M + k + 1) := Nat.mul_le_mul_left _ (by omega)
+  have h2 : 16 * t2 * (m2 + k + 1) ≤ 16 * t2 * (M + k + 1) := Nat.mul_le_mul_left _ (by omega)
+  rw [Nat.mul_add 16, Nat.mul_add 16, Nat.mul_one, Nat.add_mul, Nat.add_mul]; omega
+
+private theorem testSlotNonEmpty_len_pos (j : Nat) : 0 < (testSlotNonEmpty j).len := by
+  simp only [testSlotNonEmpty, Block.seq_len, Block.seq2_len, Block.branch3_len]; omega
+
+private theorem finishPopSlot_len_pos (k j : Nat) (hk : 0 < k) (B : Block 1) : 0 < (finishPopSlot k j B).len := by
+  simp only [finishPopSlot, Block.seq_len, repBlock_len, skipSlotL_len]; omega
+
+private theorem whileBodyBlk_len_pos {k : Nat} (j : Fin k) (p0 p1 : SProg k) :
+    0 < ((testSlotNonEmpty j.val).seq2 (Block.nop.retarget (fun _ => (0 : Fin 2)))
+      ((Block.branch3 (0, 3) (0, 4) (1, 5)).seq2
+        ((finishPopSlot k j.val (compileSProg p0)).retarget (fun _ => (1 : Fin 2)))
+        ((finishPopSlot k j.val (compileSProg p1)).retarget (fun _ => (1 : Fin 2))))).len := by
+  have := testSlotNonEmpty_len_pos j.val; simp only [Block.seq2_len, Block.branch3_len]; omega
 
 /-- **Main `SProg → BinaryMachine` Compilation Theorem:**
 Any `SProg k` execution taking `t` stack operations with peak total stack length `m` executes
@@ -2070,145 +2066,115 @@ theorem compileSProg_exec {k : Nat} {P : SProg k} {s s' : SState k} {t m : Nat}
   | push j b s =>
       intro p base exits h nl nr
       obtain ⟨T, nl', nr', hT, hex⟩ := pushSlotBlock_exec j b h s nl nr
-      exact ⟨T, nl', nr', by omega, hex⟩
+      exact ⟨T, nl', nr', by rw [Nat.mul_one]; omega, hex⟩
   | @popNil j pN p0 p1 s s' t m hsj hN ih =>
       intro p base exits h nl nr
       obtain ⟨htest, hpN, _⟩ := h.seq2_parts (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
       obtain ⟨t1, nl1, ht1, hex1⟩ := testSlotNonEmpty_exec_nil j htest s hsj nl nr
       obtain ⟨t2, nl2, nr2, ht2, hex2⟩ := ih hpN nl1 nr
-      have hpos : 0 < (testSlotNonEmpty j.val).len := by
-        simp only [testSlotNonEmpty, Block.seq_len, Block.seq2_len, Block.branch3_len]; omega
-      have hent : entry (compileSProg (.pop j pN p0 p1)) base exits = base :=
-        entry_of_pos (by simp only [compileSProg, Block.seq2_len]; omega) _ _
-      rw [entry_of_pos hpos] at hex1
-      have hmul : 16 * t * (m + k + 1) ≤ 16 * t * (max (totalLen s) m + k + 1) := Nat.mul_le_mul_left _
-        (by have := le_max_right (totalLen s) m; omega)
-      have hM1 : totalLen s ≤ max (totalLen s) m := le_max_left _ _
-      refine ⟨t1 + t2, nl2, nr2, by rw [Nat.mul_add 16, Nat.mul_one, Nat.add_mul]; omega, ?_⟩
-      rw [hent]; exact execComp hex1 hex2
+      rw [entry_of_pos (testSlotNonEmpty_len_pos j.val)] at hex1
+      refine ⟨t1 + t2, nl2, nr2,
+        compileS_pop_time ht1 (by have := le_max_left (totalLen s) m; omega) ht2 (le_max_right _ _), ?_⟩
+      rw [entry_of_pos (by simp only [compileSProg, Block.seq2_len]; have := testSlotNonEmpty_len_pos j.val; omega)]
+      exact execComp hex1 hex2
   | @popCons j pN p0 p1 b bs s s' t m hsj hb ih =>
       intro p base exits h nl nr
       obtain ⟨htest, _, hbranch⟩ := h.seq2_parts (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
       obtain ⟨t1, ht1, hex1⟩ := testSlotNonEmpty_exec_cons j htest s hsj nl nr
       obtain ⟨hbr2, hf0, hf1⟩ := hbranch.seq2_parts (Or.inl Nat.zero_lt_one) (Or.inl Nat.zero_lt_one)
-      have hpos : 0 < (testSlotNonEmpty j.val).len := by
-        simp only [testSlotNonEmpty, Block.seq_len, Block.seq2_len, Block.branch3_len]; omega
       have hpos_b : 0 < ((Block.branch3 (0, 3) (0, 4) (1, 5)).seq2
           (finishPopSlot k j.val (compileSProg p0)) (finishPopSlot k j.val (compileSProg p1))).len := by
         simp only [Block.seq2_len, Block.branch3_len]; omega
-      have hent : entry (compileSProg (.pop j pN p0 p1)) base exits = base :=
-        entry_of_pos (by simp only [compileSProg, Block.seq2_len]; omega) _ _
-      rw [entry_of_pos hpos, entry_of_pos hpos_b] at hex1
-      have hmul : 16 * t * (m + k + 1) ≤ 16 * t * (max (totalLen s) m + k + 1) := Nat.mul_le_mul_left _
-        (by have := le_max_right (totalLen s) m; omega)
+      rw [entry_of_pos (testSlotNonEmpty_len_pos j.val), entry_of_pos hpos_b] at hex1
       have hM1 : totalLen s ≤ max (totalLen s) m := le_max_left _ _
-      cases b with
-      | false =>
-          have hex_br := Block.branch3_exec hbr2 (t := rView ((warena ((stoList s).take j.val)).reverse ++
-            blanks nl) (some false :: (wslot bs ++ warena ((stoList s).drop (j.val + 1)) ++ blanks (nr +
-            1)))) (t' := rView ((warena ((stoList s).take j.val)).reverse ++ blanks nl) (some false :: (wslot bs ++
-            warena ((stoList s).drop (j.val + 1)) ++ blanks (nr + 1)))) rfl
-          simp only [rView, List.head?_cons, Option.getD_some, exits2_zero, Block.branch3_len] at hex_br
-          obtain ⟨t2, nl2, ht2, hex2⟩ := finishPopSlot_exec j hf0 s hsj nl nr
-          obtain ⟨t3, nl3, nr3, ht3, hex3⟩ := ih hf0.seq_right.seq_right nl2 (nr + 1)
-          exact ⟨t1 + (1 + (t2 + t3)), nl3, nr3,
-            by rw [Nat.mul_add 16, Nat.mul_one, Nat.add_mul]; omega, by rw [hent]
-                                                                        exact execComp hex1 (execComp hex_br (execComp hex2 hex3))⟩
-      | true =>
-          have hex_br := Block.branch3_exec hbr2 (t := rView ((warena ((stoList s).take j.val)).reverse ++
-            blanks nl) (some true :: (wslot bs ++ warena ((stoList s).drop (j.val + 1)) ++ blanks (nr +
-            1)))) (t' := rView ((warena ((stoList s).take j.val)).reverse ++ blanks nl) (some true :: (wslot bs ++
-            warena ((stoList s).drop (j.val + 1)) ++ blanks (nr + 1)))) rfl
-          simp only [rView, List.head?_cons, Option.getD_some, exits2_one, Block.branch3_len] at hex_br
-          obtain ⟨t2, nl2, ht2, hex2⟩ := finishPopSlot_exec j hf1 s hsj nl nr
-          obtain ⟨t3, nl3, nr3, ht3, hex3⟩ := ih hf1.seq_right.seq_right nl2 (nr + 1)
-          exact ⟨t1 + (1 + (t2 + t3)), nl3, nr3,
-            by rw [Nat.mul_add 16, Nat.mul_one, Nat.add_mul]; omega, by rw [hent]
-                                                                        exact execComp hex1 (execComp hex_br (execComp hex2 hex3))⟩
+      let t_mid := rView ((warena ((stoList s).take j.val)).reverse ++ blanks nl)
+        (some b :: (wslot bs ++ warena ((stoList s).drop (j.val + 1)) ++ blanks (nr + 1)))
+      have finish_pop : ∀ {pb : SProg k} {bb : Nat},
+          Installed (finishPopSlot k j.val (compileSProg pb)) p bb exits →
+          Executes (BinaryMachine.step p)
+            (base + (testSlotNonEmpty j.val).len + (compileSProg pN).len, t_mid) 1
+            (entry (finishPopSlot k j.val (compileSProg pb)) bb exits, t_mid) →
+          (∀ {p' : BinaryMachine.Program} {base' : Nat} {exits' : Fin 1 → Nat},
+            Installed (compileSProg pb) p' base' exits' → ∀ nl' nr', ∃ T nl'' nr'', T ≤ 16 * t * (m + k + 1) ∧
+              Executes (BinaryMachine.step p')
+                (entry (compileSProg pb) base' exits',
+                  rView (blanks nl') (warena (stoList (supd s j bs)) ++ blanks (nr' + 1))) T
+                (exits' 0, rView (blanks nl'') (warena (stoList s') ++ blanks (nr'' + 1)))) →
+          ∃ T nl' nr', T ≤ 16 * (t + 1) * (max (totalLen s) m + k + 1) ∧
+            Executes (BinaryMachine.step p) (base, rView (blanks nl) (warena (stoList s) ++ blanks (nr + 1))) T
+              (exits 0, rView (blanks nl') (warena (stoList s') ++ blanks (nr' + 1))) := by
+        intro pb bb hfb hex_br ihb
+        obtain ⟨t2, nl2, ht2, hex2⟩ := finishPopSlot_exec j hfb s hsj nl nr
+        obtain ⟨t3, nl3, nr3, ht3, hex3⟩ := ihb hfb.seq_right.seq_right nl2 (nr + 1)
+        refine ⟨t1 + (1 + (t2 + t3)), nl3, nr3, ?_, execComp hex1 (execComp hex_br (execComp hex2 hex3))⟩
+        rw [← Nat.add_assoc, ← Nat.add_assoc]
+        exact compileS_pop_time (t1 := t1 + 1 + t2) (c := 11 * (totalLen s + k + 1) + 3)
+          (M := max (totalLen s) m) (by omega) (by omega) ht3 (le_max_right _ _)
+      rw [entry_of_pos (by simp only [compileSProg, Block.seq2_len]; have := testSlotNonEmpty_len_pos j.val; omega)]
+      have hex_br := Block.branch3_exec hbr2 (t := t_mid) (t' := t_mid) (by cases b <;> dsimp only [t_mid] <;> rfl)
+      cases b
+      · simp only [t_mid, rView, List.head?_cons, Option.getD_some, exits2_zero, Block.branch3_len] at hex_br
+        exact finish_pop hf0 hex_br ih
+      · simp only [t_mid, rView, List.head?_cons, Option.getD_some, exits2_one, Block.branch3_len] at hex_br
+        exact finish_pop hf1 hex_br ih
   | @seq p1 p2 s s1 s2 t1 t2 m1 m2 h1 h2 ih1 ih2 =>
       intro p base exits h nl nr
       obtain ⟨T1, nl1, nr1, hT1, hex1⟩ := ih1 h.sl1 nl nr
       obtain ⟨T2, nl2, nr2, hT2, hex2⟩ := ih2 h.seq_right nl1 nr1
-      have hm1 : 16 * t1 * (m1 + k + 1) ≤ 16 * t1 * (max m1 m2 + k + 1) := Nat.mul_le_mul_left _ (by have := le_max_left m1 m2; omega)
-      have hm2 : 16 * t2 * (m2 + k + 1) ≤ 16 * t2 * (max m1 m2 + k + 1) := Nat.mul_le_mul_left _ (by have := le_max_right m1 m2; omega)
-      refine ⟨T1 + T2, nl2, nr2, by rw [Nat.mul_add 16, Nat.add_mul]; omega, ?_⟩
+      refine ⟨T1 + T2, nl2, nr2, compileS_seq_time hT1 hT2, ?_⟩
       rw [compileSProg, entry_seq]; exact execComp hex1 hex2
   | @whileNil j p0 p1 s hsj =>
       intro p base exits h nl nr
-      let brBlk : Block 2 := (Block.branch3 (0, 3) (0, 4) (1, 5)).seq2
-        ((finishPopSlot k j.val (compileSProg p0)).retarget (fun _ => (1 : Fin 2)))
-        ((finishPopSlot k j.val (compileSProg p1)).retarget (fun _ => (1 : Fin 2)))
-      let bodyBlk : Block 2 := (testSlotNonEmpty j.val).seq2 (Block.nop.retarget (fun _ => (0 : Fin 2))) brBlk
-      have hpos_body : 0 < bodyBlk.len := by
-        simp only [bodyBlk, testSlotNonEmpty, Block.seq_len, Block.seq2_len, Block.branch3_len]; omega
-      obtain ⟨htest, _, _⟩ := (h.loop hpos_body).seq2_parts (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
+      obtain ⟨htest, _, _⟩ := (h.loop (whileBodyBlk_len_pos j p0 p1)).seq2_parts
+        (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
       obtain ⟨t1, nl1, ht1, hex1⟩ := testSlotNonEmpty_exec_nil j htest s hsj nl nr
-      have hpos : 0 < (testSlotNonEmpty j.val).len := by
-        simp only [testSlotNonEmpty, Block.seq_len, Block.seq2_len, Block.branch3_len]; omega
-      have hent : entry (compileSProg (.whilePop j p0 p1)) base exits = base :=
-        entry_of_pos (show 0 < (Block.loop bodyBlk).len by simpa using hpos_body) _ _
-      rw [entry_of_pos hpos] at hex1
-      refine ⟨t1, nl1, nr, by omega, ?_⟩
-      rw [hent]; simpa only [Block.retarget, Block.nop, entry, exits2, Nat.zero_lt_two, ↓reduceIte, ↓reduceDIte] using hex1
+      rw [entry_of_pos (testSlotNonEmpty_len_pos j.val)] at hex1
+      refine ⟨t1, nl1, nr, by rw [Nat.mul_one]; omega, ?_⟩
+      rw [entry_of_pos (show 0 < (compileSProg (.whilePop j p0 p1)).len by
+        simpa only [compileSProg, Block.loop_len] using whileBodyBlk_len_pos j p0 p1)]
+      simpa only [Block.retarget, Block.nop, entry, exits2, Nat.zero_lt_two, ↓reduceIte, ↓reduceDIte] using hex1
   | @whileCons j p0 p1 b bs s s1 s2 t1 t2 m1 m2 hsj hb hrest ihb ihrest =>
       intro p base exits h nl nr
-      let brBlk : Block 2 := (Block.branch3 (0, 3) (0, 4) (1, 5)).seq2
-        ((finishPopSlot k j.val (compileSProg p0)).retarget (fun _ => (1 : Fin 2)))
-        ((finishPopSlot k j.val (compileSProg p1)).retarget (fun _ => (1 : Fin 2)))
-      let bodyBlk : Block 2 := (testSlotNonEmpty j.val).seq2 (Block.nop.retarget (fun _ => (0 : Fin 2))) brBlk
-      have hpos_body : 0 < bodyBlk.len := by
-        simp only [bodyBlk, testSlotNonEmpty, Block.seq_len, Block.seq2_len, Block.branch3_len]; omega
-      obtain ⟨htest, _, hbranch⟩ := (h.loop hpos_body).seq2_parts (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
+      obtain ⟨htest, _, hbranch⟩ := (h.loop (whileBodyBlk_len_pos j p0 p1)).seq2_parts
+        (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
       obtain ⟨ts, hts, hex_s⟩ := testSlotNonEmpty_exec_cons j htest s hsj nl nr
       obtain ⟨hbr2, hf0_r, hf1_r⟩ := hbranch.seq2_parts (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
-      have hpos : 0 < (testSlotNonEmpty j.val).len := by
-        simp only [testSlotNonEmpty, Block.seq_len, Block.seq2_len, Block.branch3_len]; omega
-      have hpos_b : 0 < brBlk.len := by simp only [brBlk, Block.seq2_len, Block.branch3_len]; omega
+      have hpos_b : 0 < ((Block.branch3 (0, 3) (0, 4) (1, 5)).seq2
+          ((finishPopSlot k j.val (compileSProg p0)).retarget (fun _ => (1 : Fin 2)))
+          ((finishPopSlot k j.val (compileSProg p1)).retarget (fun _ => (1 : Fin 2)))).len := by
+        simp only [Block.seq2_len, Block.branch3_len]; omega
       have hent_loop : entry (compileSProg (.whilePop j p0 p1)) base exits = base :=
-        entry_of_pos (show 0 < (Block.loop bodyBlk).len by simpa using hpos_body) _ _
-      rw [entry_of_pos hpos, entry_of_pos hpos_b] at hex_s
-      have hM : totalLen s ≤ max (totalLen s) (max m1 m2) ∧ m1 ≤ max (totalLen s) (max m1 m2) ∧ m2 ≤ max (totalLen s) (max m1 m2) :=
-        ⟨le_max_left _ _, le_trans (le_max_left _ _) (le_max_right _ _), le_trans (le_max_right _ _) (le_max_right _ _)⟩
-      have hm1 : 16 * t1 * (m1 + k + 1) ≤ 16 * t1 * (max (totalLen s) (max m1 m2) + k + 1) := Nat.mul_le_mul_left _ (by omega)
-      have hm2 : 16 * t2 * (m2 + k + 1) ≤ 16 * t2 * (max (totalLen s) (max m1 m2) + k + 1) := Nat.mul_le_mul_left _ (by omega)
+        entry_of_pos (by simpa only [compileSProg, Block.loop_len] using whileBodyBlk_len_pos j p0 p1) _ _
+      rw [entry_of_pos (testSlotNonEmpty_len_pos j.val), entry_of_pos hpos_b] at hex_s
       have hkpos : 0 < k := Nat.lt_of_le_of_lt (Nat.zero_le _) j.isLt
+      let tbr := rView ((warena ((stoList s).take j.val)).reverse ++ blanks nl)
+        (some b :: (wslot bs ++ warena ((stoList s).drop (j.val + 1)) ++ blanks (nr + 1)))
+      have hex_br := Block.branch3_exec hbr2 (t := tbr) (t' := tbr) (by cases b <;> dsimp only [tbr] <;> rfl)
       cases b with
       | false =>
           have hf0 := hf0_r.retarget
-          have hpos_f : 0 < (finishPopSlot k j.val (compileSProg p0)).len := by
-            simp only [finishPopSlot, Block.seq_len, repBlock_len, skipSlotL_len]; omega
-          have hex_br := Block.branch3_exec hbr2 (t := rView ((warena ((stoList s).take j.val)).reverse ++
-            blanks nl) (some false :: (wslot bs ++ warena ((stoList s).drop (j.val + 1)) ++ blanks (nr +
-            1)))) (t' := rView ((warena ((stoList s).take j.val)).reverse ++ blanks nl) (some false :: (wslot bs ++
-            warena ((stoList s).drop (j.val + 1)) ++ blanks (nr + 1)))) rfl
-          simp only [rView, List.head?_cons, Option.getD_some, exits2_zero, entry, Block.retarget_len, Nat.ne_of_gt hpos_f, ↓reduceIte,
-            Block.branch3_len] at hex_br
+          simp only [tbr, rView, List.head?_cons, Option.getD_some, exits2_zero, entry, Block.retarget_len,
+            Nat.ne_of_gt (finishPopSlot_len_pos k j.val hkpos (compileSProg p0)), ↓reduceIte, Block.branch3_len] at hex_br
           obtain ⟨tf, nlf, htf, hex_f⟩ := finishPopSlot_exec j hf0 s hsj nl nr
           obtain ⟨T1, nl1, nr1, hT1, hex1⟩ := ihb hf0.seq_right.seq_right nlf (nr + 1)
           obtain ⟨T2, nl2, nr2, hT2, hex2⟩ := ihrest h nl1 nr1
-          rw [entry_of_pos hpos_f] at hex_f; rw [hent_loop] at hex2
+          rw [entry_of_pos (finishPopSlot_len_pos k j.val hkpos (compileSProg p0))] at hex_f; rw [hent_loop] at hex2
           exact ⟨ts + (1 + (tf + (T1 + T2))), nl2, nr2,
-            by rw [Nat.mul_add 16, Nat.mul_add 16, Nat.mul_one, Nat.add_mul, Nat.add_mul]; omega,
-            by rw [hent_loop]
-               exact execComp hex_s (execComp hex_br (execComp hex_f (execComp hex1 hex2)))⟩
+            compileS_while_time hts htf hT1 hT2 (le_max_left _ _)
+              (le_trans (le_max_left _ _) (le_max_right _ _)) (le_trans (le_max_right _ _) (le_max_right _ _)),
+            by rw [hent_loop]; exact execComp hex_s (execComp hex_br (execComp hex_f (execComp hex1 hex2)))⟩
       | true =>
           have hf1 := hf1_r.retarget
-          have hpos_f : 0 < (finishPopSlot k j.val (compileSProg p1)).len := by
-            simp only [finishPopSlot, Block.seq_len, repBlock_len, skipSlotL_len]; omega
-          have hex_br := Block.branch3_exec hbr2 (t := rView ((warena ((stoList s).take j.val)).reverse ++
-            blanks nl) (some true :: (wslot bs ++ warena ((stoList s).drop (j.val + 1)) ++ blanks (nr +
-            1)))) (t' := rView ((warena ((stoList s).take j.val)).reverse ++ blanks nl) (some true :: (wslot bs ++
-            warena ((stoList s).drop (j.val + 1)) ++ blanks (nr + 1)))) rfl
-          simp only [rView, List.head?_cons, Option.getD_some, exits2_one, entry, Block.retarget_len, Nat.ne_of_gt hpos_f, ↓reduceIte,
-            Block.branch3_len] at hex_br
+          simp only [tbr, rView, List.head?_cons, Option.getD_some, exits2_one, entry, Block.retarget_len,
+            Nat.ne_of_gt (finishPopSlot_len_pos k j.val hkpos (compileSProg p1)), ↓reduceIte, Block.branch3_len] at hex_br
           obtain ⟨tf, nlf, htf, hex_f⟩ := finishPopSlot_exec j hf1 s hsj nl nr
           obtain ⟨T1, nl1, nr1, hT1, hex1⟩ := ihb hf1.seq_right.seq_right nlf (nr + 1)
           obtain ⟨T2, nl2, nr2, hT2, hex2⟩ := ihrest h nl1 nr1
-          rw [entry_of_pos hpos_f] at hex_f; rw [hent_loop] at hex2
+          rw [entry_of_pos (finishPopSlot_len_pos k j.val hkpos (compileSProg p1))] at hex_f; rw [hent_loop] at hex2
           exact ⟨ts + (1 + (tf + (T1 + T2))), nl2, nr2,
-            by rw [Nat.mul_add 16, Nat.mul_add 16, Nat.mul_one, Nat.add_mul, Nat.add_mul]; omega,
-            by rw [hent_loop]
-               exact execComp hex_s (execComp hex_br (execComp hex_f (execComp hex1 hex2)))⟩
+            compileS_while_time hts htf hT1 hT2 (le_max_left _ _)
+              (le_trans (le_max_left _ _) (le_max_right _ _)) (le_trans (le_max_right _ _) (le_max_right _ _)),
+            by rw [hent_loop]; exact execComp hex_s (execComp hex_br (execComp hex_f (execComp hex1 hex2)))⟩
 
 /-- Halt-opcode block terminating a transducer program in place (leaving the tape untouched). -/
 def haltTransducerBlock : Block 0 := ⟨1, fun base _ => [constRow base 0], fun _ _ => rfl⟩
@@ -2233,9 +2199,7 @@ theorem bmPolyTimeFn_of_sprog {k : Nat} {f : Word → Word} (P : SProg (k + 1))
       t ≤ cT * (x.length + 1) ^ dT ∧ m ≤ cM * (x.length + 1) ^ dM ∧
       SRuns P (initSState k x) t m s' ∧ s' 0 = f x) :
     BMPolyTimeFn f := by
-  let prog := compileSProgToBM P
-  let C := 16 * cT * (cM + k + 2) + 1
-  let D := dT + dM
+  let prog := compileSProgToBM P; let C := 16 * cT * (cM + k + 2) + 1; let D := dT + dM
   refine ⟨⟨prog, C, D, fun x => ?_⟩⟩
   obtain ⟨t, m, s', ht, hm, hruns, hout⟩ := hspec x
   have hinst : Installed ((compileSProg P).seq haltTransducerBlock) prog 0 Fin.elim0 := Installed.toProgram _
@@ -2247,32 +2211,21 @@ theorem bmPolyTimeFn_of_sprog {k : Nat} {f : Word → Word} (P : SProg (k + 1))
   obtain ⟨T, nl', nr', hT, hex⟩ := compileSProg_exec hruns hinstP 0 0
   have hstart_cfg : BinaryMachine.toConfig (entry (compileSProg P) 0 (exits1 (compileSProg P).len),
       rView (blanks 0) (warena (stoList (initSState k x)) ++ blanks 1)) =
-      BinaryMachine.toConfig (entry (compileSProg P) 0 (exits1 (compileSProg P).len),
-        (BinaryMachine.initial x).2) := by
-    rw [stoList_initSState, warena, wslot, warena_replicate_nil, List.append_assoc, List.append_assoc]
-    have hbl : [none] ++ (blanks k ++ blanks 1) = List.replicate (k + 2) none := by
-      simp only [blanks, List.singleton_append, ← List.replicate_add]
-      rw [← List.replicate_succ]
-    rw [hbl]
+      BinaryMachine.toConfig (entry (compileSProg P) 0 (exits1 (compileSProg P).len), (BinaryMachine.initial x).2) := by
+    rw [stoList_initSState, warena, wslot, warena_replicate_nil, List.append_assoc, List.append_assoc,
+      show [none] ++ (blanks k ++ blanks 1) = List.replicate (k + 2) none by
+        simp only [blanks, List.singleton_append, ← List.replicate_add, ← List.replicate_succ]]
     cases x with
     | nil =>
-        have hnil : ([].map some ++ List.replicate (k + 2) none : List Sym) = none :: List.replicate (k + 1) none := by
-          simp [List.replicate_succ]
-        rw [hnil]
+        rw [show ([].map some ++ List.replicate (k + 2) none : List Sym) = none :: List.replicate (k + 1) none by
+          simp [List.replicate_succ]]
         simpa [rView, blanks, BinaryMachine.initial] using BinaryTapeCongruence.padding _ [] [] none 0 (k + 1)
     | cons b xs =>
         simpa [rView, blanks, BinaryMachine.initial] using BinaryTapeCongruence.padding _ [] (xs.map some) (some b) 0 (k + 2)
-  have hex_init : ∃ final, Executes (BinaryMachine.step prog) (BinaryMachine.initial x) T final ∧
-      BinaryMachine.toConfig ((compileSProg P).len, rView (blanks nl') (warena (stoList s') ++ blanks (nr' + 1))) =
-        BinaryMachine.toConfig final := by
-    by_cases h0 : (compileSProg P).len = 0
-    · have hent : entry (compileSProg P) 0 (exits1 (compileSProg P).len) = 0 := by simp [entry, h0]
-      rw [hent] at hstart_cfg hex
-      exact BinaryTapeCongruence.executes prog hex hstart_cfg
-    · have hent : entry (compileSProg P) 0 (exits1 (compileSProg P).len) = 0 := by simp [entry, h0]
-      rw [hent] at hstart_cfg hex
-      exact BinaryTapeCongruence.executes prog hex hstart_cfg
-  obtain ⟨final, hex_f, hcfg_f⟩ := hex_init
+  have hent : entry (compileSProg P) 0 (exits1 (compileSProg P).len) = 0 := by
+    unfold entry exits1; split_ifs <;> first | assumption | rfl
+  rw [hent] at hstart_cfg hex
+  obtain ⟨final, hex_f, hcfg_f⟩ := BinaryTapeCongruence.executes prog hex hstart_cfg
   have hhalt_std : haltWordOutput prog ((compileSProg P).len,
       rView (blanks nl') (warena (stoList s') ++ blanks (nr' + 1))) = some (f x) := by
     have hrow := Nat.add_zero (compileSProg P).len ▸ hinstH.2.2 0 Nat.zero_lt_one
@@ -2280,26 +2233,23 @@ theorem bmPolyTimeFn_of_sprog {k : Nat} {f : Word → Word} (P : SProg (k + 1))
         (rView (blanks nl') (warena (stoList s') ++ blanks (nr' + 1))).2.1 = some ((compileSProg P).len, 0) := by
       simp only [BinaryMachine.lookup, hrow, haltTransducerBlock, List.getElem?_cons_zero, Option.bind_some, constRow_get]
     have hst0 : stoList s' = s' 0 :: (stoList s').tail := by
-      have h0 : GetElem?.getElem? (stoList s') 0 = some (s' 0) := by simp [stoList]
+      have h0 : GetElem?.getElem? (stoList s') 0 = some (s' 0) := by
+        rw [List.getElem?_eq_getElem (by simp only [stoList_length]; omega)]
+        simp only [stoList, List.getElem_map, List.getElem_finRange]; rfl
       cases hst : stoList s' with
-      | nil => simp [hst] at h0
-      | cons w ws =>
-          simp only [hst, List.getElem?_cons_zero, Option.some.injEq] at h0
-          rw [h0, List.tail_cons]
+      | nil => simp only [hst, List.getElem?_nil] at h0; cases h0
+      | cons w ws => simp only [hst, List.getElem?_cons_zero, Option.some.injEq] at h0; rw [h0, List.tail_cons]
     have htw : tapeWord (rView (blanks nl') (warena (stoList s') ++ blanks (nr' + 1))) = f x := by
       rw [hst0, warena, wslot, List.append_assoc, List.append_assoc, List.singleton_append]
-      unfold tapeWord rView
-      cases hs0 : s' 0 with
-      | nil => simp [hs0, hout.symm, readTapePrefix]
+      unfold tapeWord rView; cases hs0 : s' 0 with
+      | nil => simp only [List.map_nil, List.nil_append, List.head?_cons, Option.getD_some, readTapePrefix, ← hout, hs0]
       | cons b bs =>
           simp only [List.map_cons, List.cons_append, List.head?_cons, Option.getD_some, List.tail_cons]
-          rw [← hout, hs0]
-          exact readTapePrefix_map_some_cons_none (b :: bs) (warena (stoList s').tail ++ blanks (nr' + 1))
+          rw [← hout, hs0]; exact readTapePrefix_map_some_cons_none (b :: bs) (warena (stoList s').tail ++ blanks (nr' + 1))
     simp only [haltWordOutput, isHaltConfig, hlk, beq_self_eq_true, ↓reduceIte, htw]
   apply (evalTransducer_spec prog x (C * (x.length + 1) ^ D) (f x)).mpr
   refine ⟨T, ?_, final, hex_f, (haltWordOutput_of_toConfig_eq prog hcfg_f.symm).trans hhalt_std⟩
-  have hnx : 1 ≤ x.length + 1 := Nat.succ_pos _
-  have hpowM : 1 ≤ (x.length + 1) ^ dM := nat_pow_pos hnx dM
+  have hnx : 1 ≤ x.length + 1 := Nat.succ_pos _; have hpowM : 1 ≤ (x.length + 1) ^ dM := nat_pow_pos hnx dM
   have hm_bound : m + (k + 1) + 1 ≤ (cM + k + 2) * (x.length + 1) ^ dM := by
     have : k + 2 ≤ (k + 2) * (x.length + 1) ^ dM := Nat.le_mul_of_pos_right _ hpowM
     rw [Nat.add_assoc cM, Nat.add_mul]; omega
@@ -2461,13 +2411,13 @@ private theorem supd_liftRState {n : Nat} (s : RState n) (r : Fin n) (w : Word) 
   by_cases h : i.val < n
   · simp only [h, ↓reduceDIte]
     by_cases he : i.val = r.val
-    · have h1 : i = ⟨r.val, by omega⟩ := Fin.ext he; have h2 : (⟨i.val, h⟩ : Fin n) = r := Fin.ext he
-      simp [h1, h2]
+    · have h1 : i = ⟨r.val, by omega⟩ := Fin.ext he
+      simp only [h1, ↓reduceIte]
     · have h1 : i ≠ ⟨r.val, by omega⟩ := fun h' => he (congrArg Fin.val h')
       have h2 : (⟨i.val, h⟩ : Fin n) ≠ r := fun h' => he (congrArg Fin.val h')
-      simp [h1, h2]
+      simp only [h1, h2, ↓reduceIte]
   · have h1 : i ≠ ⟨r.val, by omega⟩ := fun h' => h (by rw [h']; exact r.isLt)
-    simp [h, h1]
+    simp only [h, h1, ↓reduceDIte, ↓reduceIte]
 
 /-- Total word length update law when overwriting register `r` via `supd`. -/
 theorem totalLen_supd {k : Nat} (s : SState k) (j : Fin k) (w : Word) :
@@ -2476,83 +2426,94 @@ theorem totalLen_supd {k : Nat} (s : SState k) (j : Fin k) (w : Word) :
   unfold totalLen; rw [hupd w]; conv_rhs => rw [hsplit]
   simp only [List.map_append, List.map_cons, List.sum_append, List.sum_cons]; omega
 
-private theorem totalLen_supd_eq {k : Nat} {s s' : SState k} {j : Fin k} {w : Word} (h : s' = supd s j w) :
-    totalLen s' + (s j).length = totalLen s + w.length := h ▸ totalLen_supd s j w
-
 private theorem len_le_totalLen {k : Nat} (s : SState k) (j : Fin k) : (s j).length ≤ totalLen s := by
-  obtain ⟨hsp, _, _, _⟩ := stoList_split s j; unfold totalLen; rw [hsp]; simp; omega
+  obtain ⟨hsp, _, _, _⟩ := stoList_split s j; unfold totalLen; rw [hsp]
+  simp only [List.map_append, List.map_cons, List.sum_append, List.sum_cons]; omega
+
+private theorem supd_self {k : Nat} (s : SState k) (j : Fin k) (v : Word) : supd s j v j = v := by
+  simp only [supd, ↓reduceIte]
+private theorem supd_ne {k : Nat} (s : SState k) {i j : Fin k} (h : i ≠ j) (v : Word) : supd s j v i = s i := by
+  simp only [supd, h, ↓reduceIte]
+private theorem supd_idem {k : Nat} (s : SState k) (j : Fin k) (u v : Word) : supd (supd s j u) j v = supd s j v := by
+  funext i; by_cases hi : i = j <;> simp only [supd, hi, ↓reduceIte]
+private theorem supd_same {k : Nat} (s : SState k) (j : Fin k) : supd s j (s j) = s := by
+  funext i; by_cases hi : i = j <;> simp only [supd, hi, ↓reduceIte]
+private theorem supd_eq_self {k : Nat} (s : SState k) {j : Fin k} {v : Word} (h : s j = v) : supd s j v = s := by
+  subst h; exact supd_same s j
+private theorem supd_comm {k : Nat} (s : SState k) {i j : Fin k} (h : i ≠ j) (u v : Word) :
+    supd (supd s i u) j v = supd (supd s j v) i u := by
+  funext x; unfold supd; split_ifs with h1 h2
+  · exact False.elim (h (h2.symm.trans h1))
+  all_goals rfl
+
+private theorem totalLen_supd_clear {k : Nat} (s : SState k) (j : Fin k) :
+    totalLen (supd s j []) + (s j).length = totalLen s := by
+  simpa only [List.length_nil, Nat.add_zero] using totalLen_supd s j []
+private theorem totalLen_supd_empty {k : Nat} (s : SState k) (j : Fin k) (w : Word) (h : s j = []) :
+    totalLen (supd s j w) = totalLen s + w.length := by
+  have ht := totalLen_supd s j w; rw [h, List.length_nil, Nat.add_zero] at ht; exact ht
+private theorem totalLen_supd_push {k : Nat} (s : SState k) (j : Fin k) (b : Bool) :
+    totalLen (supd s j (b :: s j)) = totalLen s + 1 := by
+  have ht := totalLen_supd s j (b :: s j); rw [List.length_cons] at ht; omega
+private theorem totalLen_supd_cons {k : Nat} (s : SState k) (j : Fin k) (b : Bool) (bs : Word) (h : s j = b :: bs) :
+    totalLen (supd s j bs) + 1 = totalLen s := by
+  have ht := totalLen_supd s j bs; rw [h, List.length_cons] at ht; omega
+private theorem totalLen_supd_le {k : Nat} (s : SState k) (j : Fin k) (w : Word) (h : w.length ≤ (s j).length) :
+    totalLen (supd s j w) ≤ totalLen s := by have := totalLen_supd s j w; omega
 
 private theorem totalLen_liftRState {n : Nat} (s : RState n) : totalLen (liftRState s) = rtotalLen s := by
   unfold rtotalLen totalLen stoList
   have hfin : List.finRange (n + 4) =
       (List.finRange n).map regFin ++ [scratchFin n 0, scratchFin n 1, scratchFin n 2, scratchFin n 3] := by
-    apply List.ext_getElem?; intro i
+    apply List.ext_getElem
+    · simp only [List.length_finRange, List.length_append, List.length_map, List.length_cons, List.length_nil]
+    intro i hi1 hi2
+    have hi : i < n + 4 := by simpa only [List.length_finRange] using hi1
+    simp only [List.getElem_finRange, Fin.cast_mk]
     by_cases h : i < n
-    · rw [List.getElem?_eq_getElem (by simp; omega), List.getElem_finRange,
-        List.getElem?_append_left (by simp; exact h), List.getElem?_map,
-        List.getElem?_eq_getElem (by simp; exact h), List.getElem_finRange]; rfl
-    · by_cases h4 : i < n + 4
-      · rw [List.getElem?_eq_getElem (by simp; exact h4), List.getElem_finRange,
-          List.getElem?_append_right (by simp; omega)]
-        simp only [List.length_map, List.length_finRange]
-        have hd : i - n = 0 ∨ i - n = 1 ∨ i - n = 2 ∨ i - n = 3 := by omega
-        rcases hd with h0 | h1 | h2 | h3
-        · rw [h0]; simp only [List.getElem?_cons_zero, Option.some.injEq, scratchFin]; exact Fin.ext (by simp; omega)
-        · rw [h1]; simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, scratchFin]
-          exact Fin.ext (by simp; omega)
-        · rw [h2]; simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, scratchFin]
-          exact Fin.ext (by simp; omega)
-        · rw [h3]; simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, scratchFin]
-          exact Fin.ext (by simp; omega)
-      · rw [List.getElem?_eq_none (by simp; omega), List.getElem?_eq_none (by simp; omega)]
+    · rw [List.getElem_append_left (by simp only [List.length_map, List.length_finRange]; exact h)]
+      simp only [List.getElem_map, List.getElem_finRange, Fin.cast_mk, regFin]
+    · have hd : i = n ∨ i = n + 1 ∨ i = n + 2 ∨ i = n + 3 := by omega
+      rcases hd with rfl | rfl | rfl | rfl <;>
+        exact Fin.ext (by simp only [List.getElem_append_right, List.length_map, List.length_finRange,
+          Nat.le_add_right, Nat.le_refl, Nat.sub_self, Nat.add_sub_cancel_left, List.getElem_cons_zero,
+          List.getElem_cons_succ, scratchFin]; omega)
   rw [hfin, List.map_append, List.map_map, List.map_append, List.sum_append]
   have h1 : (List.finRange n).map (liftRState s ∘ regFin) = (List.finRange n).map s :=
     List.map_congr_left fun r _ => liftRState_reg s r
-  rw [h1]; simp [liftRState_scratch]
-
+  rw [h1]; simp only [List.map_cons, List.map_nil, liftRState_scratch, List.length_nil, List.sum_cons, List.sum_nil,
+    Nat.add_zero]
 private theorem clearS_run {k : Nat} (r : Fin k) :
     ∀ (w : Word) (s : SState k), s r = w → SRun (clearS r) s (supd s r []) (w.length + 1) (totalLen s)
-  | [], s, h => by
-      have : supd s r [] = s := by
-        funext i; unfold supd
-        by_cases hi : i = r
-        · subst hi; simp [h]
-        · simp [hi]
-      rw [this]; exact ⟨1, totalLen s, le_rfl, le_rfl, SRuns.whileNil h⟩
+  | [], s, h => by rw [supd_eq_self _ h]; exact ⟨1, totalLen s, le_rfl, le_rfl, SRuns.whileNil h⟩
   | b :: bs, s, h => by
-      have ih := clearS_run r bs (supd s r bs) (by simp [supd])
-      have hupd : supd (supd s r bs) r [] = supd s r [] := by funext i; unfold supd; split_ifs <;> rfl
-      rw [hupd] at ih
-      have hlen : totalLen (supd s r bs) ≤ totalLen s := by have := totalLen_supd s r bs; rw [h] at this; simp at this; omega
+      have ih := clearS_run r bs (supd s r bs) (supd_self s r bs)
+      rw [supd_idem] at ih
+      have hlen : totalLen (supd s r bs) ≤ totalLen s := totalLen_supd_le s r bs (h ▸ Nat.le_succ _)
       obtain ⟨t, m, ht, hm, hr⟩ := ih
-      exact ⟨0 + t + 1, max (totalLen s) (max (totalLen (supd s r bs)) m), by simp; omega, by omega,
-        SRuns.whileCons h (by cases b <;> exact SRuns.nop _) hr⟩
-
+      exact ⟨0 + t + 1, max (totalLen s) (max (totalLen (supd s r bs)) m),
+        by simp only [List.length_cons]; omega, by omega, SRuns.whileCons h (by cases b <;> exact SRuns.nop _) hr⟩
 private theorem revMoveS_run {k : Nat} {src dst : Fin k} (hne : src ≠ dst) :
     ∀ (w : Word) (s : SState k), s src = w →
       SRun (revMoveS src dst) s (supd (supd s dst (w.reverse ++ s dst)) src []) (2 * w.length + 1) (totalLen s + 1)
   | [], s, h => by
-      have heq : supd (supd s dst ([] ++ s dst)) src [] = s := by
-        funext i; unfold supd
-        by_cases h1 : i = src
-        · subst h1; simp [h]
-        · by_cases h2 : i = dst <;> simp [h1, h2, hne.symm]
-      rw [List.reverse_nil, heq]; exact ⟨1, totalLen s, by omega, by omega, SRuns.whileNil h⟩
+      rw [List.reverse_nil, List.nil_append, supd_same, supd_eq_self _ h]
+      exact ⟨1, totalLen s, by omega, by omega, SRuns.whileNil h⟩
   | b :: bs, s, h => by
       let s1 := supd s src bs; let s2 := supd s1 dst (b :: s1 dst)
-      have ih := revMoveS_run hne bs s2 (by simp [s2, s1, supd, hne])
+      have ih := revMoveS_run hne bs s2 (by dsimp only [s2, s1]; rw [supd_ne _ hne, supd_self])
       have hfin : supd (supd s2 dst (bs.reverse ++ s2 dst)) src [] =
           supd (supd s dst ((b :: bs).reverse ++ s dst)) src [] := by
-        funext i; simp only [s2, s1, supd, hne.symm, ↓reduceIte, List.reverse_cons, List.append_assoc, List.singleton_append]
-        split_ifs <;> rfl
+        dsimp only [s2, s1]
+        rw [supd_self, supd_ne _ hne.symm, supd_idem, List.reverse_cons, List.append_assoc,
+          List.singleton_append, supd_comm _ hne, supd_idem, supd_comm _ hne.symm]
       rw [hfin] at ih
-      have hl1 : totalLen s1 + 1 = totalLen s := by
-        have := totalLen_supd_eq (rfl : s1 = supd s src bs); rw [h] at this; simp at this; omega
-      have hl2 : totalLen s2 = totalLen s := by have := totalLen_supd_eq (rfl : s2 = supd s1 dst (b :: s1 dst)); simp at this; omega
+      have hl1 : totalLen s1 + 1 = totalLen s := totalLen_supd_cons s src b bs h
+      have hl2 : totalLen s2 = totalLen s := by rw [show s2 = supd s1 dst (b :: s1 dst) from rfl, totalLen_supd_push, ← hl1]
       obtain ⟨t, m, ht, hm, hr⟩ := ih
-      exact ⟨1 + t + 1, max (totalLen s) (max (totalLen s1 + 1) m), by simp; omega, by omega,
+      exact ⟨1 + t + 1, max (totalLen s) (max (totalLen s1 + 1) m),
+        by simp only [List.length_cons]; omega, by omega,
         SRuns.whileCons h (by cases b <;> exact SRuns.push dst _ s1) hr⟩
-
 private theorem revCopyS_loop_run {k : Nat} {src dst tmp : Fin k}
     (hsd : src ≠ dst) (hst : src ≠ tmp) (hdt : dst ≠ tmp) :
     ∀ (w : Word) (s : SState k), s src = w →
@@ -2560,30 +2521,28 @@ private theorem revCopyS_loop_run {k : Nat} {src dst tmp : Fin k}
         (supd (supd (supd s dst (w.reverse ++ s dst)) tmp (w.reverse ++ s tmp)) src [])
         (3 * w.length + 1) (totalLen s + w.length + 2)
   | [], s, h => by
-      have heq : supd (supd (supd s dst ([] ++ s dst)) tmp ([] ++ s tmp)) src [] = s := by
-        funext i; unfold supd
-        by_cases h1 : i = src; · subst h1; simp [h]
-        by_cases h2 : i = tmp; · subst h2; simp [h1, hst.symm]
-        by_cases h3 : i = dst <;> simp [h1, h2, h3, hsd.symm, hdt]
-      rw [List.reverse_nil, heq]; exact ⟨1, totalLen s, by omega, by omega, SRuns.whileNil h⟩
+      simp only [List.reverse_nil, List.nil_append, supd_same]
+      rw [show supd s src [] = s from h ▸ supd_same s src]
+      exact ⟨1, totalLen s, by omega, by omega, SRuns.whileNil h⟩
   | b :: bs, s, h => by
       let s1 := supd s src bs; let s2 := supd s1 dst (b :: s1 dst); let s3 := supd s2 tmp (b :: s2 tmp)
-      have hl1 : totalLen s1 + 1 = totalLen s := by
-        have := totalLen_supd_eq (rfl : s1 = supd s src bs); rw [h] at this; simp at this; omega
-      have hl2 : totalLen s2 = totalLen s1 + 1 := by have := totalLen_supd_eq (rfl : s2 = supd s1 dst (b :: s1 dst)); simp at this; omega
-      have hl3 : totalLen s3 = totalLen s + 1 := by have := totalLen_supd_eq (rfl : s3 = supd s2 tmp (b :: s2 tmp)); simp at this; omega
+      have hl1 : totalLen s1 + 1 = totalLen s := totalLen_supd_cons s src b bs h
+      have hl2 : totalLen s2 = totalLen s1 + 1 := totalLen_supd_push s1 dst b
+      have hl3 : totalLen s3 = totalLen s + 1 := by
+        rw [show s3 = supd s2 tmp (b :: s2 tmp) from rfl, totalLen_supd_push, hl2, hl1]
       have hbody : SRun (.seq (.push dst b) (.push tmp b)) s1 s3 2 (totalLen s1 + 2) :=
         (SRun.seq (M1 := totalLen s1 + 1) (M2 := totalLen s1 + 2)
           ⟨1, totalLen s1 + 1, le_rfl, le_rfl, SRuns.push dst b s1⟩
           ⟨1, totalLen s2 + 1, le_rfl, by omega, SRuns.push tmp b s2⟩).mono (by omega) (by omega)
-      have ih := revCopyS_loop_run hsd hst hdt bs s3 (by simp [s3, s2, s1, supd, hst, hsd])
+      have ih := revCopyS_loop_run hsd hst hdt bs s3
+        (by dsimp only [s3, s2, s1]; rw [supd_ne _ hst, supd_ne _ hsd, supd_self])
       have hfin : supd (supd (supd s3 dst (bs.reverse ++ s3 dst)) tmp (bs.reverse ++ s3 tmp)) src [] =
           supd (supd (supd s dst ((b :: bs).reverse ++ s dst)) tmp ((b :: bs).reverse ++ s tmp)) src [] := by
         funext i; simp only [s3, s2, s1, supd, hsd.symm, hst.symm, hdt, hdt.symm, ↓reduceIte,
           List.reverse_cons, List.append_assoc, List.singleton_append]; split_ifs <;> rfl
-      rw [hfin] at ih
-      obtain ⟨t1, m1, ht1, hm1, hr1⟩ := hbody; obtain ⟨t2, m2, ht2, hm2, hr2⟩ := ih
-      exact ⟨t1 + t2 + 1, max (totalLen s) (max m1 m2), by simp only [List.length_cons]; omega, by simp only [List.length_cons]; omega,
+      rw [hfin] at ih; obtain ⟨t1, m1, ht1, hm1, hr1⟩ := hbody; obtain ⟨t2, m2, ht2, hm2, hr2⟩ := ih
+      exact ⟨t1 + t2 + 1, max (totalLen s) (max m1 m2),
+        by simp only [List.length_cons]; omega, by simp only [List.length_cons]; omega,
         SRuns.whileCons h (by cases b <;> exact hr1) hr2⟩
 
 private theorem revCopyS_run {k : Nat} {src dst tmp : Fin k}
@@ -2592,19 +2551,21 @@ private theorem revCopyS_run {k : Nat} {src dst tmp : Fin k}
       (5 * (s src).length + 2) (totalLen s + (s src).length + 2) := by
   have h1 := revCopyS_loop_run hsd hst hdt (s src) s rfl
   let s1 := supd (supd (supd s dst ((s src).reverse ++ s dst)) tmp ((s src).reverse ++ s tmp)) src []
-  have h2 := revMoveS_run hst.symm (s src).reverse s1 (by simp [s1, supd, hst.symm, htmp])
+  have h2 := revMoveS_run hst.symm (s src).reverse s1
+    (by dsimp only [s1]; rw [supd_ne _ hst.symm, supd_self, htmp, List.append_nil])
   have hfin : supd (supd s1 src ((s src).reverse.reverse ++ s1 src)) tmp [] = supd s dst ((s src).reverse ++ s dst) := by
-    funext i; simp only [s1, supd, List.reverse_reverse, List.append_nil, htmp]
-    by_cases h1i : i = tmp; · subst h1i; simp [hst.symm, hdt.symm, htmp]
-    by_cases h2i : i = src; · subst h2i; simp [h1i, hsd, hst]
-    by_cases h3i : i = dst <;> simp [h1i, h2i, h3i, hdt, hsd.symm]
+    have hs1_src : s1 src = [] := by dsimp only [s1]; rw [supd_self]
+    rw [hs1_src, List.reverse_reverse, List.append_nil]
+    dsimp only [s1]; rw [supd_idem, supd_comm _ hst, supd_idem,
+      supd_eq_self _ (by rw [supd_ne _ hst, supd_ne _ hsd]), supd_eq_self _ (by rw [supd_ne _ hdt.symm]; exact htmp)]
   rw [hfin] at h2
   have hl1 : totalLen s1 = totalLen s + (s src).length := by
     have ha := totalLen_supd s dst ((s src).reverse ++ s dst)
     have hb := totalLen_supd (supd s dst ((s src).reverse ++ s dst)) tmp ((s src).reverse ++ s tmp)
-    have hc := totalLen_supd_eq (rfl : s1 = supd (supd (supd s dst ((s src).reverse ++ s dst)) tmp ((s src).reverse ++ s tmp)) src [])
-    simp only [supd, hdt.symm, hst, hst.symm, hsd, ↓reduceIte, List.length_append, List.length_reverse, List.length_nil] at ha hb hc
-    omega
+    have hc := totalLen_supd_clear (supd (supd s dst ((s src).reverse ++ s dst)) tmp ((s src).reverse ++ s tmp)) src
+    rw [supd_ne _ hdt.symm, htmp] at hb; rw [supd_ne _ hst, supd_ne _ hsd, htmp] at hc
+    simp only [List.length_append, List.length_reverse, List.length_nil, Nat.add_zero] at ha hb hc
+    dsimp only [s1]; rw [htmp]; omega
   exact (SRun.seq h1 h2).mono (by simp only [List.length_reverse]; omega) (by rw [hl1]; omega)
 
 private theorem pushFrame_loop_run {k : Nat} {st t0 : Fin k} (hne : st ≠ t0) :
@@ -2613,29 +2574,29 @@ private theorem pushFrame_loop_run {k : Nat} {st t0 : Fin k} (hne : st ≠ t0) :
         (supd (supd s st ((w.reverse.flatMap fun b => [true, b]) ++ s st)) t0 [])
         (3 * w.length + 1) (totalLen s + w.length + 2)
   | [], s, h => by
-      have heq : supd (supd s st ([] ++ s st)) t0 [] = s := by
-        funext i; unfold supd
-        by_cases h1 : i = t0; · subst h1; simp [h]
-        by_cases h2 : i = st <;> simp [h1, h2, hne]
-      rw [List.reverse_nil, List.flatMap_nil, heq]; exact ⟨1, totalLen s, by omega, by omega, SRuns.whileNil h⟩
+      rw [List.reverse_nil, List.flatMap_nil, List.nil_append, supd_same, show supd s t0 [] = s from h ▸ supd_same s t0]
+      exact ⟨1, totalLen s, by omega, by omega, SRuns.whileNil h⟩
   | b :: bs, s, h => by
       let s1 := supd s t0 bs; let s2 := supd s1 st (b :: s1 st); let s3 := supd s2 st (true :: s2 st)
-      have hl1 : totalLen s1 + 1 = totalLen s := by
-        have := totalLen_supd_eq (rfl : s1 = supd s t0 bs); rw [h] at this; simp at this; omega
-      have hl2 : totalLen s2 = totalLen s1 + 1 := by have := totalLen_supd_eq (rfl : s2 = supd s1 st (b :: s1 st)); simp at this; omega
-      have hl3 : totalLen s3 = totalLen s + 1 := by have := totalLen_supd_eq (rfl : s3 = supd s2 st (true :: s2 st)); simp at this; omega
+      have hl1 : totalLen s1 + 1 = totalLen s := totalLen_supd_cons s t0 b bs h
+      have hl2 : totalLen s2 = totalLen s1 + 1 := totalLen_supd_push s1 st b
+      have hl3 : totalLen s3 = totalLen s + 1 := by
+        rw [show s3 = supd s2 st (true :: s2 st) from rfl, totalLen_supd_push, hl2, hl1]
       have hbody : SRun (.seq (.push st b) (.push st true)) s1 s3 2 (totalLen s1 + 2) :=
         (SRun.seq (M1 := totalLen s1 + 1) (M2 := totalLen s1 + 2)
           ⟨1, totalLen s1 + 1, le_rfl, le_rfl, SRuns.push st b s1⟩
           ⟨1, totalLen s2 + 1, le_rfl, by omega, SRuns.push st true s2⟩).mono (by omega) (by omega)
-      have ih := pushFrame_loop_run hne bs s3 (by simp [s3, s2, s1, supd, hne.symm])
+      have ih := pushFrame_loop_run hne bs s3
+        (by dsimp only [s3, s2, s1]; rw [supd_ne _ hne.symm, supd_ne _ hne.symm, supd_self])
       have hfin : supd (supd s3 st ((bs.reverse.flatMap fun x => [true, x]) ++ s3 st)) t0 [] =
           supd (supd s st (((b :: bs).reverse.flatMap fun x => [true, x]) ++ s st)) t0 [] := by
         funext i; simp only [s3, s2, s1, supd, hne, ↓reduceIte, List.reverse_cons, List.flatMap_append,
-          List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc, List.cons_append, List.nil_append]; split_ifs <;> rfl
+          List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc, List.cons_append, List.nil_append]
+        split_ifs <;> rfl
       rw [hfin] at ih
       obtain ⟨t1, m1, ht1, hm1, hr1⟩ := hbody; obtain ⟨t2, m2, ht2, hm2, hr2⟩ := ih
-      exact ⟨t1 + t2 + 1, max (totalLen s) (max m1 m2), by simp only [List.length_cons]; omega, by simp only [List.length_cons]; omega,
+      exact ⟨t1 + t2 + 1, max (totalLen s) (max m1 m2),
+        by simp only [List.length_cons]; omega, by simp only [List.length_cons]; omega,
         SRuns.whileCons h (by cases b <;> exact hr1) hr2⟩
 
 private theorem popFrame_loop_run {k : Nat} {st t0 flg : Fin k}
@@ -2649,76 +2610,85 @@ private theorem popFrame_loop_run {k : Nat} {st t0 flg : Fin k}
   intro b w; induction w generalizing b with
   | nil =>
       intro rest s hst_eq hflg
-      let s0 := supd s flg []; let s1 := supd s0 st (false :: rest); let s2 := supd s1 t0 (b :: s1 t0); let s3 := supd s2 st rest
+      let s0 := supd s flg []; let s1 := supd s0 st (false :: rest)
+      let s2 := supd s1 t0 (b :: s1 t0); let s3 := supd s2 st rest
       have hfin : supd (supd (supd s flg []) st rest) t0 ([b] ++ s t0) = s3 := by
-        funext i; simp only [s3, s2, s1, s0, supd]
-        by_cases h1 : i = st; · subst h1; simp [hst, hsf]
-        by_cases h2 : i = t0; · subst h2; simp [h1, hst.symm, htf]
-        by_cases h3 : i = flg <;> simp [h1, h2, h3, hsf.symm, htf.symm]
-      have hs0_st : s0 st = b :: false :: rest := by simp [s0, supd, hsf, hst_eq]
-      have hs2_st : s2 st = false :: rest := by simp [s2, s1, supd, hst]
-      have hl0 : totalLen s0 + 1 = totalLen s := by
-        have := totalLen_supd_eq (rfl : s0 = supd s flg []); rw [hflg] at this; simp at this; omega
-      have hl1 : totalLen s1 + 1 = totalLen s0 := by
-        have := totalLen_supd_eq (rfl : s1 = supd s0 st (false :: rest)); rw [hs0_st] at this; simp at this; omega
-      have hl2 : totalLen s2 = totalLen s0 := by have := totalLen_supd_eq (rfl : s2 = supd s1 t0 (b :: s1 t0)); simp at this; omega
-      have hl3 : totalLen s3 + 1 = totalLen s2 := by
-        have := totalLen_supd_eq (rfl : s3 = supd s2 st rest); rw [hs2_st] at this; simp at this; omega
-      have hpop1 : SRuns (.pop st .nop
-          (.seq (.push t0 false) (.pop st .nop .nop (.push flg true)))
+        have hs0_t0 : s0 t0 = s t0 := by dsimp only [s0]; rw [supd_ne _ htf]
+        dsimp only [s3, s2, s1]
+        rw [supd_ne _ hst.symm, hs0_t0, supd_comm _ hst.symm, supd_idem, List.singleton_append]
+      have hs0_st : s0 st = b :: false :: rest := by dsimp only [s0]; rw [supd_ne _ hsf]; exact hst_eq
+      have hs2_st : s2 st = false :: rest := by dsimp only [s2, s1]; rw [supd_ne _ hst, supd_self]
+      have hl0 : totalLen s0 + 1 = totalLen s := totalLen_supd_cons s flg true [] hflg
+      have hl1 : totalLen s1 + 1 = totalLen s0 := totalLen_supd_cons s0 st b (false :: rest) hs0_st
+      have hl2 : totalLen s2 = totalLen s0 := by rw [show s2 = supd s1 t0 (b :: s1 t0) from rfl, totalLen_supd_push, ← hl1]
+      have hl3 : totalLen s3 + 1 = totalLen s2 := totalLen_supd_cons s2 st false rest hs2_st
+      have hpop1 : SRuns (.pop st .nop (.seq (.push t0 false) (.pop st .nop .nop (.push flg true)))
           (.seq (.push t0 true) (.pop st .nop .nop (.push flg true))))
-          s0 3 (max (totalLen s0) (max (totalLen s1 + 1) (max (totalLen s2) (totalLen s3)))) s3 := by
-        refine SRuns.popCons (b := b) hs0_st ?_
-        cases b
-        · exact SRuns.seq (SRuns.push t0 false s1) (SRuns.popCons (b := false) hs2_st (SRuns.nop s3))
-        · exact SRuns.seq (SRuns.push t0 true s1) (SRuns.popCons (b := false) hs2_st (SRuns.nop s3))
-      simp only [List.reverse_singleton, hfin]
-      exact ⟨3 + 1 + 1, max (totalLen s) (max (max (totalLen s0) (max (totalLen s1 +
-        1) (max (totalLen s2) (totalLen s3)))) (totalLen s3)),
-        by omega, by omega, SRuns.whileCons hflg hpop1 (SRuns.whileNil (by simp [s3, s2, s1, s0, supd, hsf.symm, htf.symm]))⟩
+          s0 3 (max (totalLen s0) (max (totalLen s1 + 1) (max (totalLen s2) (totalLen s3)))) s3 :=
+        SRuns.popCons (b := b) hs0_st (by
+          cases b <;> exact SRuns.seq (SRuns.push t0 _ s1) (SRuns.popCons (b := false) hs2_st (SRuns.nop s3)))
+      rw [List.reverse_singleton, hfin]
+      exact ⟨3 + 1 + 1, max (totalLen s) (max (max (totalLen s0) (max (totalLen s1 + 1) (max (totalLen s2) (totalLen s3)))) (totalLen s3)),
+        by omega, by omega, SRuns.whileCons hflg hpop1 (SRuns.whileNil (by
+          dsimp only [s3, s2, s1, s0]; rw [supd_ne _ hsf.symm, supd_ne _ htf.symm, supd_ne _ hsf.symm, supd_self]))⟩
   | cons b' bs ih =>
       intro rest s hst_eq hflg
       let s0 := supd s flg []; let s1 := supd s0 st (true :: b' :: encWord bs ++ rest)
       let s2 := supd s1 t0 (b :: s1 t0); let s3 := supd s2 st (b' :: encWord bs ++ rest); let s4 := supd s3 flg [true]
-      have hs0_st : s0 st = b :: true :: b' :: encWord bs ++ rest := by simp [s0, supd, hsf, hst_eq]
-      have hs2_st : s2 st = true :: b' :: encWord bs ++ rest := by simp [s2, s1, supd, hst]
-      have hs3_f : s3 flg = [] := by simp [s3, s2, s1, s0, supd, hsf.symm, htf.symm]
-      have hl0 : totalLen s0 + 1 = totalLen s := by
-        have := totalLen_supd_eq (rfl : s0 = supd s flg []); rw [hflg] at this; simp at this; omega
-      have hl1 : totalLen s1 + 1 = totalLen s0 := by
-        have := totalLen_supd_eq (rfl : s1 = supd s0 st (true :: b' :: encWord bs ++ rest)); rw [hs0_st] at this; simp at this; omega
-      have hl2 : totalLen s2 = totalLen s0 := by have := totalLen_supd_eq (rfl : s2 = supd s1 t0 (b :: s1 t0)); simp at this; omega
-      have hl3 : totalLen s3 + 1 = totalLen s2 := by
-        have := totalLen_supd_eq (rfl : s3 = supd s2 st (b' :: encWord bs ++ rest)); rw [hs2_st] at this; simp at this; omega
+      have hs0_st : s0 st = b :: true :: b' :: encWord bs ++ rest := by dsimp only [s0]; rw [supd_ne _ hsf]; exact hst_eq
+      have hs2_st : s2 st = true :: b' :: encWord bs ++ rest := by dsimp only [s2, s1]; rw [supd_ne _ hst, supd_self]
+      have hs3_f : s3 flg = [] := by
+        dsimp only [s3, s2, s1, s0]; rw [supd_ne _ hsf.symm, supd_ne _ htf.symm, supd_ne _ hsf.symm, supd_self]
+      have hl0 : totalLen s0 + 1 = totalLen s := totalLen_supd_cons s flg true [] hflg
+      have hl1 : totalLen s1 + 1 = totalLen s0 := totalLen_supd_cons s0 st b _ hs0_st
+      have hl2 : totalLen s2 = totalLen s0 := by rw [show s2 = supd s1 t0 (b :: s1 t0) from rfl, totalLen_supd_push, ← hl1]
+      have hl3 : totalLen s3 + 1 = totalLen s2 := totalLen_supd_cons s2 st true _ hs2_st
       have hl4 : totalLen s4 = totalLen s2 := by
-        have := totalLen_supd_eq (rfl : s4 = supd s3 flg [true]); rw [hs3_f] at this; simp at this; omega
+        rw [show s4 = supd s3 flg [true] from rfl, totalLen_supd_empty _ _ _ hs3_f, List.length_singleton, ← hl3]
       have hpop2 : SRuns (.pop st .nop .nop (.push flg true)) s2 2 (max (totalLen s2) (totalLen s3 + 1)) s4 :=
         SRuns.popCons (b := true) hs2_st (by
-          have : supd s3 flg (true :: s3 flg) = s4 := by simp [s4, hs3_f]
-          rw [← this]; exact SRuns.push flg true s3)
-      have hpop1 : SRuns (.pop st .nop
-          (.seq (.push t0 false) (.pop st .nop .nop (.push flg true)))
+          rw [show s4 = supd s3 flg (true :: s3 flg) from by rw [hs3_f]]; exact SRuns.push flg true s3)
+      have hpop1 : SRuns (.pop st .nop (.seq (.push t0 false) (.pop st .nop .nop (.push flg true)))
           (.seq (.push t0 true) (.pop st .nop .nop (.push flg true))))
-          s0 4 (max (totalLen s0) (max (totalLen s1 + 1) (max (totalLen s2) (totalLen s3 + 1)))) s4 := by
-        refine SRuns.popCons (b := b) hs0_st ?_
-        cases b
-        · exact SRuns.seq (SRuns.push t0 false s1) hpop2
-        · exact SRuns.seq (SRuns.push t0 true s1) hpop2
-      have hrec := ih b' rest s4 (by simp [s4, s3, supd, hsf]) (by simp [s4, supd])
+          s0 4 (max (totalLen s0) (max (totalLen s1 + 1) (max (totalLen s2) (totalLen s3 + 1)))) s4 :=
+        SRuns.popCons (b := b) hs0_st (by cases b <;> exact SRuns.seq (SRuns.push t0 _ s1) hpop2)
+      have hrec := ih b' rest s4 (by dsimp only [s4, s3]; rw [supd_ne _ hsf, supd_self]) (supd_self s3 flg [true])
       have hfin : supd (supd (supd s4 flg []) st rest) t0 ((b' :: bs).reverse ++ s4 t0) =
           supd (supd (supd s flg []) st rest) t0 ((b :: b' :: bs).reverse ++ s t0) := by
-        funext i; simp only [s4, s3, s2, s1, s0, supd, htf, hst.symm, hsf, ↓reduceIte,
+        funext i; simp only [s4, s3, s2, s1, s0, supd, htf, hst.symm, ↓reduceIte,
           List.reverse_cons, List.append_assoc, List.singleton_append]; split_ifs <;> rfl
       rw [hfin] at hrec; obtain ⟨tr, mr, htr, hmr, hrr⟩ := hrec
       exact ⟨4 + tr + 1, max (totalLen s) (max (max (totalLen s0) (max (totalLen s1 + 1) (max (totalLen s2) (totalLen s3 + 1)))) mr),
         by simp only [List.length_cons]; omega, by omega, SRuns.whileCons hflg hpop1 hrr⟩
 
 private theorem regFin_inj {n : Nat} {a b : Fin n} (h : a ≠ b) : regFin a ≠ regFin b :=
-  fun he => h (Fin.ext (by simpa [regFin] using congrArg Fin.val he))
+  fun he => h (Fin.ext (by simpa only [regFin] using congrArg Fin.val he))
 private theorem regFin_ne_scratch {n : Nat} (r : Fin n) (i : Fin 4) : regFin r ≠ scratchFin n i := by
-  intro he; have := congrArg Fin.val he; simp [regFin, scratchFin] at this; omega
+  intro he; have := congrArg Fin.val he; simp only [regFin, scratchFin] at this; omega
 private theorem scratchFin_ne {n : Nat} {i j : Fin 4} (h : i ≠ j) : scratchFin n i ≠ scratchFin n j := by
-  intro he; have := congrArg Fin.val he; simp [scratchFin] at this; exact h (Fin.ext this)
+  intro he; have := congrArg Fin.val he; simp only [scratchFin] at this; exact h (Fin.ext (by omega))
+private theorem scratchFin01 {n : Nat} : scratchFin n 0 ≠ scratchFin n 1 :=
+  scratchFin_ne (fun h => by cases congrArg Fin.val h)
+
+private theorem compileR_seq_time {t1 t2 a b m1 m2 : Nat}
+    (h1 : t1 ≤ 16 * a * (m1 + 1)) (h2 : t2 ≤ 16 * b * (m2 + 1)) :
+    t1 + t2 ≤ 16 * (a + b) * (max m1 m2 + 1) := by
+  have hm1 : 16 * a * (m1 + 1) ≤ 16 * a * (max m1 m2 + 1) := Nat.mul_le_mul_left _ (by have := le_max_left m1 m2; omega)
+  have hm2 : 16 * b * (m2 + 1) ≤ 16 * b * (max m1 m2 + 1) := Nat.mul_le_mul_left _ (by have := le_max_right m1 m2; omega)
+  rw [Nat.mul_add 16, Nat.add_mul]; omega
+
+private theorem compileR_step_pop {tb c t m R : Nat}
+    (htb : tb ≤ c + 16 * t * (m + 1)) (hc : c ≤ 16 * R + 15) (hm : m ≤ R) :
+    tb + 1 ≤ 16 * (t + 1) * (R + 1) := by
+  have : 16 * t * (m + 1) ≤ 16 * t * (R + 1) := Nat.mul_le_mul_left _ (by omega)
+  rw [Nat.mul_add 16, Nat.mul_one, Nat.add_mul]; omega
+
+private theorem compileR_while_time {T1 T2 t1 t2 m1 m2 R : Nat}
+    (h1 : T1 ≤ 16 * t1 * (m1 + 1)) (h2 : T2 ≤ 16 * t2 * (m2 + 1)) (hm1 : m1 ≤ R) (hm2 : m2 ≤ R) :
+    T1 + T2 + 1 ≤ 16 * (t1 + t2 + 1) * (R + 1) := by
+  have h1' : 16 * t1 * (m1 + 1) ≤ 16 * t1 * (R + 1) := Nat.mul_le_mul_left _ (by omega)
+  have h2' : 16 * t2 * (m2 + 1) ≤ 16 * t2 * (R + 1) := Nat.mul_le_mul_left _ (by omega)
+  rw [Nat.mul_add 16, Nat.mul_add 16, Nat.mul_one, Nat.add_mul, Nat.add_mul]; omega
 
 /-- **Main `RProg → SProg` Compilation Theorem:**
 Every `RProg n` execution of `t` logical steps with peak length `m` compiles to `SProg (n + 4)`
@@ -2727,26 +2697,26 @@ theorem compileRProg_runs {n : Nat} {P : RProg n} {s s' : RState n} {t m : Nat}
     (hr : RRuns P s t m s') :
     SRun (compileRProg P) (liftRState s) (liftRState s') (16 * t * (m + 1)) (4 * m + 6) := by
   induction hr with
-  | nop s => exact ⟨0, totalLen (liftRState s), by omega, by rw [totalLen_liftRState]; omega, SRuns.nop _⟩
+  | nop s => exact ⟨0, totalLen (liftRState s), Nat.zero_le _, by rw [totalLen_liftRState]; omega, SRuns.nop _⟩
   | @seq p1 p2 s s1 s2 t1 t2 m1 m2 h1 h2 ih1 ih2 =>
-      have hm1 : 16 * t1 * (m1 + 1) ≤ 16 * t1 * (max m1 m2 + 1) := Nat.mul_le_mul_left _ (by omega)
-      have hm2 : 16 * t2 * (m2 + 1) ≤ 16 * t2 * (max m1 m2 + 1) := Nat.mul_le_mul_left _ (by omega)
-      exact (SRun.seq ih1 ih2).mono (by rw [Nat.mul_add 16, Nat.add_mul]; omega) (by omega)
+      obtain ⟨T1, M1, hT1, hM1, hr1⟩ := ih1; obtain ⟨T2, M2, hT2, hM2, hr2⟩ := ih2
+      exact ⟨T1 + T2, max M1 M2, compileR_seq_time hT1 hT2, by omega, SRuns.seq hr1 hr2⟩
   | clear r s =>
       have : (s r).length ≤ rtotalLen s := len_le_totalLen s r; rw [← supd_liftRState]
-      exact (clearS_run (regFin r) (s r) (liftRState s) (liftRState_reg s r)).mono (by omega) (by rw [totalLen_liftRState]; omega)
+      exact (clearS_run (regFin r) (s r) (liftRState s) (liftRState_reg s r)).mono (by omega)
+        (by rw [totalLen_liftRState]; omega)
   | pushBit r b s =>
       rw [← supd_liftRState, ← liftRState_reg s r]
       exact ⟨1, totalLen (liftRState s) + 1, by omega, by rw [totalLen_liftRState]; omega, SRuns.push (regFin r) b _⟩
   | @popBitNil r pN p0 p1 s s' t m hsr hN ih =>
       obtain ⟨ts, ms, hts, hms, hrs⟩ := ih
-      have hm : 16 * t * (m + 1) ≤ 16 * t * (max (rtotalLen s) m + 1) := Nat.mul_le_mul_left _ (by omega)
-      exact ⟨ts + 1, max (totalLen (liftRState s)) ms, by rw [Nat.mul_add 16, Nat.mul_one, Nat.add_mul]; omega,
+      exact ⟨ts + 1, max (totalLen (liftRState s)) ms,
+        compileR_step_pop (Nat.zero_add _ ▸ hts) (Nat.zero_le _) (le_max_right _ _),
         by rw [totalLen_liftRState]; omega, SRuns.popNil (by rw [liftRState_reg, hsr]) hrs⟩
   | @popBitCons r pN p0 p1 b bs s s' t m hsr hb ih =>
       obtain ⟨ts, ms, hts, hms, hrs⟩ := ih; rw [← supd_liftRState] at hrs
-      have hm : 16 * t * (m + 1) ≤ 16 * t * (max (rtotalLen s) m + 1) := Nat.mul_le_mul_left _ (by omega)
-      exact ⟨ts + 1, max (totalLen (liftRState s)) ms, by rw [Nat.mul_add 16, Nat.mul_one, Nat.add_mul]; omega,
+      exact ⟨ts + 1, max (totalLen (liftRState s)) ms,
+        compileR_step_pop (Nat.zero_add _ ▸ hts) (Nat.zero_le _) (le_max_right _ _),
         by rw [totalLen_liftRState]; omega, SRuns.popCons (by rw [liftRState_reg, hsr]) (by cases b <;> exact hrs)⟩
   | @revMove src dst hne s =>
       have : (s src).length ≤ rtotalLen s := len_le_totalLen s src
@@ -2758,160 +2728,175 @@ theorem compileRProg_runs {n : Nat} {P : RProg n} {s s' : RState n} {t m : Nat}
       have hdl : (s dst).length ≤ rtotalLen s := len_le_totalLen s dst
       have h1 := clearS_run (regFin dst) (s dst) (liftRState s) (liftRState_reg s dst)
       let s1 := supd (liftRState s) (regFin dst) []
-      have hs1_src : s1 (regFin src) = s src := by simp [s1, supd, regFin_inj hne, liftRState_reg]
-      have hs1_t0 : s1 (scratchFin n 0) = [] := by simp [s1, supd, (regFin_ne_scratch dst 0).symm, liftRState_scratch]
-      have h2 := revCopyS_run (regFin_ne_scratch src 0) (regFin_ne_scratch src 1) (scratchFin_ne (by decide)) s1
-        (by simp [s1, supd, (regFin_ne_scratch dst 1).symm, liftRState_scratch])
+      have hs1_src : s1 (regFin src) = s src := by dsimp only [s1]; rw [supd_ne _ (regFin_inj hne), liftRState_reg]
+      have hs1_t0 : s1 (scratchFin n 0) = [] := by
+        dsimp only [s1]; rw [supd_ne _ (regFin_ne_scratch dst 0).symm, liftRState_scratch]
+      have h2 := revCopyS_run (regFin_ne_scratch src 0) (regFin_ne_scratch src 1) scratchFin01 s1
+        (by dsimp only [s1]; rw [supd_ne _ (regFin_ne_scratch dst 1).symm, liftRState_scratch])
       let s2 := supd s1 (scratchFin n 0) ((s1 (regFin src)).reverse ++ s1 (scratchFin n 0))
-      have h3 := revMoveS_run (regFin_ne_scratch dst 0).symm (s src).reverse s2 (by simp [s2, supd, hs1_src, hs1_t0])
+      have hs2_dst : s2 (regFin dst) = [] := by dsimp only [s2, s1]; rw [supd_ne _ (regFin_ne_scratch dst 0), supd_self]
+      have h3 := revMoveS_run (regFin_ne_scratch dst 0).symm (s src).reverse s2
+        (by dsimp only [s2]; rw [supd_self, hs1_src, hs1_t0, List.append_nil])
       have hfin : supd (supd s2 (regFin dst) ((s src).reverse.reverse ++ s2 (regFin dst))) (scratchFin n 0) [] =
           liftRState (supd s dst (s src)) := by
-        rw [← supd_liftRState]; funext i
-        simp only [s2, s1, supd, List.reverse_reverse, regFin_ne_scratch dst 0, ↓reduceIte, List.append_nil]
-        by_cases h1i : i = scratchFin n 0; · subst h1i; simp [(regFin_ne_scratch dst 0).symm, liftRState_scratch]
-        by_cases h2i : i = regFin dst <;> simp [h1i, h2i, regFin_ne_scratch dst 0]
+        rw [← supd_liftRState, List.reverse_reverse, hs2_dst, List.append_nil]; dsimp only [s2]
+        rw [supd_comm _ (regFin_ne_scratch dst 0).symm, supd_idem, ← hs1_t0,
+          ← supd_ne s1 (regFin_ne_scratch dst 0).symm (s src), supd_same, supd_idem]
       rw [hfin] at h3
       have hl1 : totalLen s1 ≤ rtotalLen s := by
-        have := totalLen_supd_eq (rfl : s1 = supd (liftRState s) (regFin dst) []); rw [totalLen_liftRState] at this; simp at this; omega
+        rw [← totalLen_liftRState]; dsimp only [s1]; exact totalLen_supd_le _ _ _ (Nat.zero_le _)
       have hl2 : totalLen s2 ≤ rtotalLen s + (s src).length := by
-        have := totalLen_supd_eq (rfl : s2 = supd s1 (scratchFin n 0) ((s1 (regFin src)).reverse ++ s1 (scratchFin n 0))); simp [hs1_src,
-        hs1_t0] at this; omega
-      exact (SRun.seq h1 (SRun.seq h2 h3)).mono (by simp [hs1_src]; omega) (by rw [totalLen_liftRState, hs1_src]; omega)
+        have ht2 := totalLen_supd_empty s1 (scratchFin n 0) ((s1 (regFin src)).reverse ++ s1 (scratchFin n 0)) hs1_t0
+        rw [hs1_src, hs1_t0, List.append_nil, List.length_reverse] at ht2
+        dsimp only [s2]; rw [hs1_src, hs1_t0, List.append_nil]; omega
+      exact (SRun.seq h1 (SRun.seq h2 h3)).mono (by rw [hs1_src, List.length_reverse]; omega)
+        (by rw [totalLen_liftRState, hs1_src]; omega)
   | @appendTo src dst hne s =>
       have hsl : (s src).length ≤ rtotalLen s := len_le_totalLen s src
-      have h1 := revCopyS_run (regFin_ne_scratch src 0) (regFin_ne_scratch src 1) (scratchFin_ne
-        (by decide)) (liftRState s) (liftRState_scratch s 1)
+      have h1 := revCopyS_run (regFin_ne_scratch src 0) (regFin_ne_scratch src 1) scratchFin01
+        (liftRState s) (liftRState_scratch s 1)
       let s1 := supd (liftRState s) (scratchFin n 0) ((liftRState s (regFin src)).reverse ++ liftRState s (scratchFin n 0))
-      have h2 := revMoveS_run (regFin_ne_scratch dst 0).symm (s src).reverse s1 (by simp [s1, supd, liftRState_reg, liftRState_scratch])
+      have h2 := revMoveS_run (regFin_ne_scratch dst 0).symm (s src).reverse s1
+        (by dsimp only [s1]; rw [supd_self, liftRState_reg, liftRState_scratch, List.append_nil])
       have hfin : supd (supd s1 (regFin dst) ((s src).reverse.reverse ++ s1 (regFin dst))) (scratchFin n 0) [] =
           liftRState (supd s dst (s src ++ s dst)) := by
-        rw [← supd_liftRState]; funext i
-        simp only [s1, supd, List.reverse_reverse, regFin_ne_scratch dst 0, ↓reduceIte, liftRState_reg]
-        by_cases h1i : i = scratchFin n 0; · subst h1i; simp [(regFin_ne_scratch dst 0).symm, liftRState_scratch]
-        by_cases h2i : i = regFin dst <;> simp [h1i, h2i, regFin_ne_scratch dst 0]
+        rw [← supd_liftRState, List.reverse_reverse, supd_comm _ (regFin_ne_scratch dst 0)]
+        dsimp only [s1]; rw [supd_ne _ (regFin_ne_scratch dst 0), liftRState_reg, supd_idem,
+          supd_eq_self _ (liftRState_scratch s 0), liftRState_reg]
       rw [hfin] at h2
       have hl1 : totalLen s1 = rtotalLen s + (s src).length := by
-        have := totalLen_supd_eq (rfl : s1 = supd (liftRState s) (scratchFin n 0) ((liftRState s (regFin src)).reverse ++
-          liftRState s (scratchFin n 0)))
-        rw [totalLen_liftRState, liftRState_reg, liftRState_scratch] at this; simp at this; omega
-      exact (SRun.seq h1 h2).mono (by simp [liftRState_reg]; omega) (by rw [totalLen_liftRState, liftRState_reg]; omega)
+        have ht := totalLen_supd_empty (liftRState s) (scratchFin n 0)
+          ((liftRState s (regFin src)).reverse ++ liftRState s (scratchFin n 0)) (liftRState_scratch s 0)
+        rw [totalLen_liftRState, liftRState_reg, liftRState_scratch, List.append_nil, List.length_reverse] at ht
+        dsimp only [s1]; rw [liftRState_reg, liftRState_scratch, List.append_nil]; exact ht
+      exact (SRun.seq h1 h2).mono (by rw [liftRState_reg, List.length_reverse]; omega)
+        (by rw [totalLen_liftRState, liftRState_reg]; omega)
   | @pushFrame val st hne s =>
       have hvl : (s val).length ≤ rtotalLen s := len_le_totalLen s val
       let s1 := supd (liftRState s) (regFin st) (false :: liftRState s (regFin st))
       have h1 : SRun (.push (regFin st) false) (liftRState s) s1 1 (totalLen (liftRState s) + 1) :=
         ⟨1, totalLen (liftRState s) + 1, le_rfl, le_rfl, SRuns.push _ false _⟩
-      have hs1_val : s1 (regFin val) = s val := by simp [s1, supd, regFin_inj hne, liftRState_reg]
-      have h2 := revCopyS_run (regFin_ne_scratch val 0) (regFin_ne_scratch val 1) (scratchFin_ne (by decide)) s1
-        (by simp [s1, supd, (regFin_ne_scratch st 1).symm, liftRState_scratch])
+      have hs1_val : s1 (regFin val) = s val := by dsimp only [s1]; rw [supd_ne _ (regFin_inj hne), liftRState_reg]
+      have hs1_t0 : s1 (scratchFin n 0) = [] := by
+        dsimp only [s1]; rw [supd_ne _ (regFin_ne_scratch st 0).symm, liftRState_scratch]
+      have h2 := revCopyS_run (regFin_ne_scratch val 0) (regFin_ne_scratch val 1) scratchFin01 s1
+        (by dsimp only [s1]; rw [supd_ne _ (regFin_ne_scratch st 1).symm, liftRState_scratch])
       let s2 := supd s1 (scratchFin n 0) ((s1 (regFin val)).reverse ++ s1 (scratchFin n 0))
       have h3 := pushFrame_loop_run (regFin_ne_scratch st 0) (s val).reverse s2
-        (by simp [s2, s1, supd, (regFin_ne_scratch st 0).symm, liftRState_scratch, hs1_val])
+        (by dsimp only [s2]; rw [supd_self, hs1_val, hs1_t0, List.append_nil])
       have hfin : supd (supd s2 (regFin st) (((s val).reverse.reverse.flatMap fun b => [true, b]) ++ s2 (regFin st)))
           (scratchFin n 0) [] = liftRState (supd s st (encWord (s val) ++ s st)) := by
-        rw [← supd_liftRState]; funext i
-        simp only [s2, s1, supd, List.reverse_reverse, regFin_ne_scratch st 0, ↓reduceIte,
-          liftRState_reg, encWord, List.append_assoc, List.singleton_append]
-        by_cases h1i : i = scratchFin n 0; · subst h1i; simp [(regFin_ne_scratch st 0).symm, liftRState_scratch]
-        by_cases h2i : i = regFin st <;> simp [h1i, h2i, regFin_ne_scratch st 0]
+        have hs2_st : s2 (regFin st) = false :: s st := by
+          dsimp only [s2, s1]; rw [supd_ne _ (regFin_ne_scratch st 0), supd_self, liftRState_reg]
+        rw [← supd_liftRState, List.reverse_reverse, hs2_st, encWord, List.append_assoc, List.singleton_append,
+          supd_comm _ (regFin_ne_scratch st 0)]
+        dsimp only [s2]; rw [supd_idem, ← hs1_t0, supd_same]; dsimp only [s1]; rw [supd_idem]
       rw [hfin] at h3
       have hl1 : totalLen s1 = rtotalLen s + 1 := by
-        have := totalLen_supd_eq (rfl : s1 =
-        supd (liftRState s) (regFin st) (false :: liftRState s (regFin st))); rw [totalLen_liftRState] at this; simp at this; omega
-      have hs1_t0 : s1 (scratchFin n 0) = [] := by simp [s1, supd, (regFin_ne_scratch st 0).symm, liftRState_scratch]
+        show totalLen (supd (liftRState s) (regFin st) (false :: liftRState s (regFin st))) = rtotalLen s + 1
+        rw [totalLen_supd_push, totalLen_liftRState]
       have hl2 : totalLen s2 = rtotalLen s + (s val).length + 1 := by
-        have := totalLen_supd_eq (rfl : s2 = supd s1 (scratchFin n 0) ((s1 (regFin val)).reverse ++ s1 (scratchFin n 0)))
-        simp [hs1_t0, hs1_val] at this; omega
-      exact (SRun.seq h1 (SRun.seq h2 h3)).mono (by simp [hs1_val]; omega)
+        have ht := totalLen_supd_empty s1 (scratchFin n 0) ((s1 (regFin val)).reverse ++ s1 (scratchFin n 0)) hs1_t0
+        rw [hs1_val, hs1_t0, List.append_nil, List.length_reverse] at ht
+        dsimp only [s2]; rw [hs1_val, hs1_t0, List.append_nil]; omega
+      exact (SRun.seq h1 (SRun.seq h2 h3)).mono (by rw [hs1_val, List.length_reverse]; omega)
         (by rw [totalLen_liftRState, hs1_val, List.length_reverse]; omega)
   | @popFrameEmpty st out hne pE pO s s' t m hst hE ih =>
       obtain ⟨ts, ms, hts, hms, hrs⟩ := ih
-      have hm : 16 * t * (m + 1) ≤ 16 * t * (max (rtotalLen s) m + 1) := Nat.mul_le_mul_left _ (by omega)
-      exact ⟨ts + 1, max (totalLen (liftRState s)) ms, by rw [Nat.mul_add 16, Nat.mul_one, Nat.add_mul]; omega,
+      exact ⟨ts + 1, max (totalLen (liftRState s)) ms,
+        compileR_step_pop (Nat.zero_add _ ▸ hts) (Nat.zero_le _) (le_max_right _ _),
         by rw [totalLen_liftRState]; omega, SRuns.popNil (by rw [liftRState_reg, hst]) hrs⟩
   | @popFrameOk st out hne pE pO w rest s s' t m hst hO ih =>
       have houtl : (s out).length ≤ rtotalLen s := len_le_totalLen s out
-      have hstl : (encWord w ++ rest).length ≤ rtotalLen s := by simpa [hst] using len_le_totalLen s st
-      have hwl : w.length ≤ rtotalLen s := by simp [encWord_len] at hstl; omega
-      have hM1 : rtotalLen s ≤ max (rtotalLen s) m := le_max_left _ _
-      have hM2 : m ≤ max (rtotalLen s) m := le_max_right _ _
-      have hm : 16 * t * (m + 1) ≤ 16 * t * (max (rtotalLen s) m + 1) := Nat.mul_le_mul_left _ (by omega)
+      have hstl : (encWord w ++ rest).length ≤ rtotalLen s := by simpa only [hst] using len_le_totalLen s st
+      have hwl : w.length ≤ rtotalLen s := by simp only [List.length_append, encWord_len] at hstl; omega
+      have hm : m ≤ max (rtotalLen s) m := le_max_right _ _
       cases w with
       | nil =>
           let s1 := supd (liftRState s) (regFin st) rest
-          have hcl := clearS_run (regFin out) (s out) s1 (by simp [s1, supd, regFin_inj hne.symm, liftRState_reg])
-          have hs2 : supd s1 (regFin out) [] = liftRState (supd (supd s st rest) out []) := by rw [← supd_liftRState, ← supd_liftRState]
+          have hcl := clearS_run (regFin out) (s out) s1
+            (by dsimp only [s1]; rw [supd_ne _ (regFin_inj hne.symm), liftRState_reg])
+          have hs2 : supd s1 (regFin out) [] = liftRState (supd (supd s st rest) out []) := by
+            rw [← supd_liftRState, ← supd_liftRState]
           rw [hs2] at hcl
           have hl1 : totalLen s1 ≤ rtotalLen s := by
-            have := totalLen_supd_eq (rfl : s1 = supd (liftRState s) (regFin st) rest); rw [totalLen_liftRState, liftRState_reg,
-            hst] at this; simp [encWord] at this; omega
+            rw [← totalLen_liftRState]; apply totalLen_supd_le
+            rw [liftRState_reg, hst, encWord]; simp only [List.length_append, List.length_cons, List.length_nil]; omega
           obtain ⟨tb, mb, htb, hmb, hrb⟩ := SRun.seq hcl ih
-          exact ⟨tb + 1, max (totalLen (liftRState s)) mb, by rw [Nat.mul_add 16, Nat.mul_one, Nat.add_mul]; omega,
+          exact ⟨tb + 1, max (totalLen (liftRState s)) mb,
+            compileR_step_pop htb (by omega) hm,
             by rw [totalLen_liftRState]; omega, SRuns.popCons (b := false) (by rw [liftRState_reg, hst]; rfl) hrb⟩
       | cons b bs =>
           let s1 := supd (liftRState s) (regFin st) (b :: encWord bs ++ rest)
-          have hcl := clearS_run (regFin out) (s out) s1 (by simp [s1, supd, regFin_inj hne.symm, liftRState_reg])
+          have hcl := clearS_run (regFin out) (s out) s1
+            (by dsimp only [s1]; rw [supd_ne _ (regFin_inj hne.symm), liftRState_reg])
           let s2 := supd s1 (regFin out) []; let s3 := supd s2 (scratchFin n 1) [true]
+          have hs2_f1 : s2 (scratchFin n 1) = [] := by
+            dsimp only [s2, s1]
+            rw [supd_ne _ (regFin_ne_scratch out 1).symm, supd_ne _ (regFin_ne_scratch st 1).symm, liftRState_scratch]
           have hpf : SRun (.push (scratchFin n 1) true) s2 s3 1 (totalLen s2 + 1) := by
-            have : supd s2 (scratchFin n 1) (true :: s2 (scratchFin n 1)) = s3 := by
-              simp [s3, s2, s1, supd, (regFin_ne_scratch out 1).symm, (regFin_ne_scratch st 1).symm, liftRState_scratch]
+            have : supd s2 (scratchFin n 1) (true :: s2 (scratchFin n 1)) = s3 := by rw [hs2_f1]
             rw [← this]; exact ⟨1, totalLen s2 + 1, le_rfl, le_rfl, SRuns.push _ true s2⟩
-          have hloop := popFrame_loop_run (regFin_ne_scratch st 0) (regFin_ne_scratch st 1) (scratchFin_ne (by decide))
-            b bs rest s3 (by simp [s3, s2, s1, supd, regFin_ne_scratch st 1, regFin_inj hne]) (by simp [s3, supd])
-          let s4 := supd (supd (supd s3 (scratchFin n 1) []) (regFin st) rest) (scratchFin n 0) ((b :: bs).reverse ++ s3 (scratchFin n 0))
+          have hs3_st : s3 (regFin st) = b :: encWord bs ++ rest := by
+            dsimp only [s3, s2, s1]; rw [supd_ne _ (regFin_ne_scratch st 1), supd_ne _ (regFin_inj hne), supd_self]
+          have hloop := popFrame_loop_run (regFin_ne_scratch st 0) (regFin_ne_scratch st 1) scratchFin01
+            b bs rest s3 hs3_st (supd_self s2 (scratchFin n 1) [true])
+          let s4 := supd (supd (supd s3 (scratchFin n 1) []) (regFin st) rest) (scratchFin n 0)
+            ((b :: bs).reverse ++ s3 (scratchFin n 0))
           have hs3_t0 : s3 (scratchFin n 0) = [] := by
-            simp [s3, s2, s1, supd, scratchFin_ne (show (0 : Fin 4) ≠ 1 by decide), (regFin_ne_scratch out 0).symm,
-              (regFin_ne_scratch st 0).symm, liftRState_scratch]
-          have hmv := revMoveS_run (regFin_ne_scratch out 0).symm (b :: bs).reverse s4 (by simp [s4, supd, hs3_t0])
+            dsimp only [s3, s2, s1]; rw [supd_ne _ scratchFin01, supd_ne _ (regFin_ne_scratch out 0).symm,
+              supd_ne _ (regFin_ne_scratch st 0).symm, liftRState_scratch]
+          have hmv := revMoveS_run (regFin_ne_scratch out 0).symm (b :: bs).reverse s4
+            (by dsimp only [s4]; rw [supd_self, hs3_t0, List.append_nil])
           have hfin : supd (supd s4 (regFin out) ((b :: bs).reverse.reverse ++ s4 (regFin out))) (scratchFin n 0) [] =
               liftRState (supd (supd s st rest) out (b :: bs)) := by
-            rw [← supd_liftRState, ← supd_liftRState]; funext i
-            simp only [s4, s3, s2, s1, supd, List.reverse_reverse, regFin_ne_scratch out 0, regFin_inj hne.symm,
-              regFin_ne_scratch out 1, ↓reduceIte, List.append_nil]
-            by_cases h1i : i = scratchFin n 0
-            · subst h1i; simp [(regFin_ne_scratch out 0).symm, (regFin_ne_scratch st 0).symm, liftRState_scratch]
-            by_cases h2i : i = regFin out; · subst h2i; simp [h1i]
-            by_cases h3i : i = regFin st; · subst h3i; simp [h1i, h2i]
-            by_cases h4i : i = scratchFin n 1
-            · subst h4i
-              simp [h1i, h2i, h3i, (regFin_ne_scratch out 1).symm, (regFin_ne_scratch st 1).symm, liftRState_scratch]
-            simp [h1i, h2i, h3i, h4i]
+            have hs4_out : s4 (regFin out) = [] := by
+              dsimp only [s4, s3, s2]
+              rw [supd_ne _ (regFin_ne_scratch out 0), supd_ne _ (regFin_inj hne.symm),
+                supd_ne _ (regFin_ne_scratch out 1), supd_ne _ (regFin_ne_scratch out 1), supd_self]
+            have hs3'_t0 : supd (supd s3 (scratchFin n 1) []) (regFin st) rest (scratchFin n 0) = [] := by
+              rw [supd_ne _ (regFin_ne_scratch st 0).symm, supd_ne _ scratchFin01, hs3_t0]
+            rw [hs4_out, List.reverse_reverse, List.append_nil, supd_comm _ (regFin_ne_scratch out 0)]
+            dsimp only [s4]; rw [supd_idem, supd_eq_self _ hs3'_t0]
+            dsimp only [s3]; rw [supd_idem, supd_eq_self _ hs2_f1]
+            rw [supd_comm _ (regFin_inj hne)]; dsimp only [s2]
+            rw [supd_idem, supd_comm _ (regFin_inj hne.symm)]; dsimp only [s1]
+            rw [supd_idem, ← supd_liftRState, ← supd_liftRState]
           rw [hfin] at hmv
           have hl1 : totalLen s1 ≤ rtotalLen s := by
-            have := totalLen_supd_eq (rfl : s1 = supd (liftRState s) (regFin st) (b :: encWord bs ++ rest)); rw [totalLen_liftRState,
-            liftRState_reg, hst] at this; simp [encWord] at this; omega
-          have hl2 : totalLen s2 ≤ rtotalLen s := by have := totalLen_supd_eq (rfl : s2 = supd s1 (regFin out) []); simp at this; omega
-          have hs2_f : s2 (scratchFin n 1) = [] := by
-            simp [s2, s1, supd, (regFin_ne_scratch out 1).symm, (regFin_ne_scratch st 1).symm, liftRState_scratch]
+            rw [← totalLen_liftRState]; apply totalLen_supd_le
+            rw [liftRState_reg, hst]; simp only [encWord_len, List.length_cons, List.length_append]; omega
+          have hl2 : totalLen s2 ≤ rtotalLen s := le_trans (totalLen_supd_le s1 (regFin out) [] (Nat.zero_le _)) hl1
           have hl3 : totalLen s3 ≤ rtotalLen s + 1 := by
-            have := totalLen_supd_eq (rfl : s3 = supd s2 (scratchFin n 1) [true]); rw [hs2_f] at this; simp at this; omega
-          have hst_ne0 : scratchFin n 0 ≠ regFin st := (regFin_ne_scratch st 0).symm
+            have ht := totalLen_supd_empty s2 (scratchFin n 1) [true] hs2_f1
+            rw [List.length_singleton] at ht; change totalLen s3 = _ at ht; omega
           have hl4 : totalLen s4 ≤ rtotalLen s + bs.length + 2 := by
-            have ha := totalLen_supd s3 (scratchFin n 1) []
-            have hb := totalLen_supd (supd s3 (scratchFin n 1) []) (regFin st) rest
-            have hc := totalLen_supd_eq (rfl : s4 =
-              supd (supd (supd s3 (scratchFin n 1) []) (regFin st) rest) (scratchFin n 0) ((b :: bs).reverse ++ s3 (scratchFin n 0)))
-            have hst3 : s3 (regFin st) = b :: encWord bs ++ rest := by simp [s3, s2, s1, supd, regFin_ne_scratch st 1, regFin_inj hne]
-            have hfl3 : s3 (scratchFin n 1) = [true] := by simp [s3, supd]
-            have hlen_t0 : ((b :: bs).reverse ++ s3 (scratchFin n 0)).length = bs.length + 1 := by simp [hs3_t0]
-            rw [hlen_t0] at hc
-            simp only [supd, regFin_ne_scratch st 1, hst_ne0, scratchFin_ne (show (0 : Fin 4) ≠ 1 by decide),
-              hs3_t0, hst3, hfl3, ↓reduceIte, List.length_nil, List.length_append, List.length_cons, encWord_len] at ha hb hc; omega
+            have ha := totalLen_supd_cons s3 (scratchFin n 1) true [] (supd_self s2 (scratchFin n 1) [true])
+            have hb : totalLen (supd (supd s3 (scratchFin n 1) []) (regFin st) rest) ≤
+                totalLen (supd s3 (scratchFin n 1) []) := by
+              apply totalLen_supd_le; rw [supd_ne _ (regFin_ne_scratch st 1), hs3_st]
+              simp only [List.length_cons, List.length_append]; omega
+            have hc : totalLen s4 = totalLen (supd (supd s3 (scratchFin n 1) []) (regFin st) rest) + bs.length + 1 := by
+              have ht := totalLen_supd_empty (supd (supd s3 (scratchFin n 1) []) (regFin st) rest)
+                (scratchFin n 0) ((b :: bs).reverse ++ s3 (scratchFin n 0))
+                (by rw [supd_ne _ (regFin_ne_scratch st 0).symm, supd_ne _ scratchFin01, hs3_t0])
+              rw [hs3_t0, List.append_nil, List.length_reverse, List.length_cons] at ht
+              dsimp only [s4]; rw [hs3_t0, List.append_nil]; exact ht
+            omega
           obtain ⟨tb, mb, htb, hmb, hrb⟩ := SRun.seq hcl (SRun.seq hpf (SRun.seq hloop (SRun.seq hmv ih)))
+          simp only [List.length_cons, List.length_reverse] at htb hwl
           exact ⟨tb + 1, max (totalLen (liftRState s)) mb,
-            by simp only [List.length_cons, List.length_reverse] at htb hwl; rw [Nat.mul_add 16, Nat.mul_one, Nat.add_mul]; omega,
-            by simp only [List.length_cons] at hmb hwl; rw [totalLen_liftRState]; omega,
-            SRuns.popCons (b := true) (by rw [liftRState_reg, hst]; rfl) hrb⟩
+            compileR_step_pop (c := 2 * (s out).length + 7 * bs.length + 11) (by omega) (by omega) hm,
+            by rw [totalLen_liftRState]; omega, SRuns.popCons (b := true) (by rw [liftRState_reg, hst]; rfl) hrb⟩
   | @whileNil r p0 p1 s hr =>
-      exact ⟨1, totalLen (liftRState s), by omega, by rw [totalLen_liftRState]; omega, SRuns.whileNil (by rw [liftRState_reg, hr])⟩
+      exact ⟨1, totalLen (liftRState s), by omega, by rw [totalLen_liftRState]; omega,
+        SRuns.whileNil (by rw [liftRState_reg, hr])⟩
   | @whileCons r p0 p1 b bs s s1 s2 t1 t2 m1 m2 hr hb hrest ihb ihrest =>
       rw [← supd_liftRState] at ihb
       obtain ⟨T1, M1, hT1, hM1, hr1⟩ := ihb; obtain ⟨T2, M2, hT2, hM2, hr2⟩ := ihrest
-      have hM : rtotalLen s ≤ max (rtotalLen s) (max m1 m2) ∧ m1 ≤ max (rtotalLen s) (max m1 m2) ∧ m2 ≤ max (rtotalLen s) (max m1 m2) :=
-        ⟨le_max_left _ _, le_trans (le_max_left _ _) (le_max_right _ _), le_trans (le_max_right _ _) (le_max_right _ _)⟩
-      have hm1 : 16 * t1 * (m1 + 1) ≤ 16 * t1 * (max (rtotalLen s) (max m1 m2) + 1) := Nat.mul_le_mul_left _ (by omega)
-      have hm2 : 16 * t2 * (m2 + 1) ≤ 16 * t2 * (max (rtotalLen s) (max m1 m2) + 1) := Nat.mul_le_mul_left _ (by omega)
       exact ⟨T1 + T2 + 1, max (totalLen (liftRState s)) (max M1 M2),
-        by rw [Nat.mul_add 16, Nat.mul_add 16, Nat.mul_one, Nat.add_mul, Nat.add_mul]; omega,
+        compileR_while_time hT1 hT2 (le_trans (le_max_left _ _) (le_max_right _ _))
+          (le_trans (le_max_right _ _) (le_max_right _ _)),
         by rw [totalLen_liftRState]; omega, SRuns.whileCons (by rw [liftRState_reg, hr]) (by cases b <;> exact hr1) hr2⟩
 
 /-- Initial `(n + 1)`-register state placing input `x` in register `0` and `[]` elsewhere. -/
@@ -2967,47 +2952,58 @@ theorem RRun.nop {n : Nat} (s : RState n) : RRun .nop s s 0 (rtotalLen s) := ⟨
 theorem RRun.clear {n : Nat} (r : Fin n) (s : RState n) : RRun (.clear r) s (supd s r []) 1 (rtotalLen s) :=
   ⟨1, rtotalLen s, le_rfl, le_rfl, RRuns.clear r s⟩
 /-- `RRun` semantics for `.pushBit r b`. -/
-theorem RRun.pushBit {n : Nat} (r : Fin n) (b : Bool) (s : RState n) : RRun (.pushBit r b) s (supd s r (b :: s r)) 1 (rtotalLen s + 1) :=
+theorem RRun.pushBit {n : Nat} (r : Fin n) (b : Bool) (s : RState n) :
+    RRun (.pushBit r b) s (supd s r (b :: s r)) 1 (rtotalLen s + 1) :=
   ⟨1, rtotalLen s + 1, le_rfl, le_rfl, RRuns.pushBit r b s⟩
 /-- `RRun` semantics for `.revMove r₁ r₂`. -/
-theorem RRun.revMove {n : Nat} {src dst : Fin n} (hne : src ≠ dst) (s : RState n) : RRun (.revMove src dst) s (supd (supd s dst
-  ((s src).reverse ++ s dst)) src []) 1 (rtotalLen s) := ⟨1, rtotalLen s, le_rfl, le_rfl, RRuns.revMove hne s⟩
+theorem RRun.revMove {n : Nat} {src dst : Fin n} (hne : src ≠ dst) (s : RState n) :
+    RRun (.revMove src dst) s (supd (supd s dst ((s src).reverse ++ s dst)) src []) 1 (rtotalLen s) :=
+  ⟨1, rtotalLen s, le_rfl, le_rfl, RRuns.revMove hne s⟩
 /-- `RRun` semantics for `.copyTo r₁ r₂`. -/
-theorem RRun.copyTo {n : Nat} {src dst : Fin n} (hne : src ≠ dst) (s : RState n) : RRun (.copyTo src dst) s (supd s dst (s src)) 1
-  (rtotalLen s + (s src).length) := ⟨1, rtotalLen s + (s src).length, le_rfl, le_rfl, RRuns.copyTo hne s⟩
+theorem RRun.copyTo {n : Nat} {src dst : Fin n} (hne : src ≠ dst) (s : RState n) :
+    RRun (.copyTo src dst) s (supd s dst (s src)) 1 (rtotalLen s + (s src).length) :=
+  ⟨1, rtotalLen s + (s src).length, le_rfl, le_rfl, RRuns.copyTo hne s⟩
 /-- `RRun` semantics for `.appendTo r₁ r₂`. -/
-theorem RRun.appendTo {n : Nat} {src dst : Fin n} (hne : src ≠ dst) (s : RState n) : RRun (.appendTo src dst) s (supd s dst (s src ++
-  s dst)) 1 (rtotalLen s + (s src).length) := ⟨1, rtotalLen s + (s src).length, le_rfl, le_rfl, RRuns.appendTo hne s⟩
+theorem RRun.appendTo {n : Nat} {src dst : Fin n} (hne : src ≠ dst) (s : RState n) :
+    RRun (.appendTo src dst) s (supd s dst (s src ++ s dst)) 1 (rtotalLen s + (s src).length) :=
+  ⟨1, rtotalLen s + (s src).length, le_rfl, le_rfl, RRuns.appendTo hne s⟩
 /-- `RRun` semantics for `.pushFrame r st`. -/
-theorem RRun.pushFrame {n : Nat} {val st : Fin n} (hne : val ≠ st) (s : RState n) : RRun (.pushFrame val st) s (supd s st (encWord
-  (s val) ++ s st)) 1 (rtotalLen s + 2 * (s val).length + 1) :=
+theorem RRun.pushFrame {n : Nat} {val st : Fin n} (hne : val ≠ st) (s : RState n) :
+    RRun (.pushFrame val st) s (supd s st (encWord (s val) ++ s st)) 1 (rtotalLen s + 2 * (s val).length + 1) :=
   ⟨1, rtotalLen s + 2 * (s val).length + 1, le_rfl, le_rfl, RRuns.pushFrame hne s⟩
 /-- `RRun` semantics for `.popBit` on an empty register. -/
-theorem RRun.popBitNil {n : Nat} {r : Fin n} {pN p0 p1 : RProg n} {s s' : RState n} {T M : Nat} (hr : s r =
-  []) (h : RRun pN s s' T M) : RRun (.popBit r pN p0 p1) s s' (T + 1) (max (rtotalLen s) M) := let ⟨t, m, ht, hm, hp⟩ :=
-  h; ⟨t + 1, max (rtotalLen s) m, by omega, max_le_max le_rfl hm, RRuns.popBitNil hr hp⟩
+theorem RRun.popBitNil {n : Nat} {r : Fin n} {pN p0 p1 : RProg n} {s s' : RState n} {T M : Nat}
+    (hr : s r = []) (h : RRun pN s s' T M) : RRun (.popBit r pN p0 p1) s s' (T + 1) (max (rtotalLen s) M) :=
+  let ⟨t, m, ht, hm, hp⟩ := h; ⟨t + 1, max (rtotalLen s) m, by omega, max_le_max le_rfl hm, RRuns.popBitNil hr hp⟩
 /-- `RRun` semantics for `.popBit` on a non-empty register. -/
-theorem RRun.popBitCons {n : Nat} {r : Fin n} {pN p0 p1 : RProg n} {b : Bool} {bs : Word} {s s' : RState n} {T M : Nat} (hr : s r =
-  b :: bs) (h : RRun (if b then p1 else p0) (supd s r bs) s' T M) : RRun (.popBit r pN p0 p1) s s' (T + 1) (max (rtotalLen s) M) :=
+theorem RRun.popBitCons {n : Nat} {r : Fin n} {pN p0 p1 : RProg n} {b : Bool} {bs : Word} {s s' : RState n} {T M : Nat}
+    (hr : s r = b :: bs) (h : RRun (if b then p1 else p0) (supd s r bs) s' T M) :
+    RRun (.popBit r pN p0 p1) s s' (T + 1) (max (rtotalLen s) M) :=
   let ⟨t, m, ht, hm, hp⟩ := h; ⟨t + 1, max (rtotalLen s) m, by omega, max_le_max le_rfl hm, RRuns.popBitCons hr hp⟩
 /-- `RRun` semantics for `.popFrame` on an empty frame stack. -/
-theorem RRun.popFrameEmpty {n : Nat} {st out : Fin n} (hne : st ≠ out) {pE pO : RProg n} {s s' : RState n} {T M : Nat} (hst : s st =
-  []) (h : RRun pE s s' T M) : RRun (.popFrame st out pE pO) s s' (T + 1) (max (rtotalLen s) M) := let ⟨t, m, ht, hm, hp⟩ :=
-  h; ⟨t + 1, max (rtotalLen s) m, by omega, max_le_max le_rfl hm, RRuns.popFrameEmpty hne hst hp⟩
+theorem RRun.popFrameEmpty {n : Nat} {st out : Fin n} (hne : st ≠ out) {pE pO : RProg n} {s s' : RState n} {T M : Nat}
+    (hst : s st = []) (h : RRun pE s s' T M) : RRun (.popFrame st out pE pO) s s' (T + 1) (max (rtotalLen s) M) :=
+  let ⟨t, m, ht, hm, hp⟩ := h
+  ⟨t + 1, max (rtotalLen s) m, by omega, max_le_max le_rfl hm, RRuns.popFrameEmpty hne hst hp⟩
 /-- `RRun` semantics for `.popFrame` on a non-empty frame stack. -/
-theorem RRun.popFrameOk {n : Nat} {st out : Fin n} (hne : st ≠ out) {pE pO : RProg n} {w rest : Word} {s s' : RState n} {T M : Nat}
-  (hst : s st = encWord w ++ rest) (h : RRun pO (supd (supd s st rest) out w) s' T M) : RRun (.popFrame st out pE pO) s s' (T +
-  1) (max (rtotalLen s) M) := let ⟨t, m, ht, hm, hp⟩ :=
-  h; ⟨t + 1, max (rtotalLen s) m, by omega, max_le_max le_rfl hm, RRuns.popFrameOk hne hst hp⟩
+theorem RRun.popFrameOk {n : Nat} {st out : Fin n} (hne : st ≠ out) {pE pO : RProg n} {w rest : Word}
+    {s s' : RState n} {T M : Nat} (hst : s st = encWord w ++ rest)
+    (h : RRun pO (supd (supd s st rest) out w) s' T M) :
+    RRun (.popFrame st out pE pO) s s' (T + 1) (max (rtotalLen s) M) :=
+  let ⟨t, m, ht, hm, hp⟩ := h
+  ⟨t + 1, max (rtotalLen s) m, by omega, max_le_max le_rfl hm, RRuns.popFrameOk hne hst hp⟩
 /-- `RRun` semantics for `.whilePop` when the guard register is empty. -/
-theorem RRun.whileNil {n : Nat} {r : Fin n} {p0 p1 : RProg n} {s : RState n} (hr : s r =
-  []) : RRun (.whilePop r p0 p1) s s 1 (rtotalLen s) := ⟨1, rtotalLen s, le_rfl, le_rfl, RRuns.whileNil hr⟩
+theorem RRun.whileNil {n : Nat} {r : Fin n} {p0 p1 : RProg n} {s : RState n} (hr : s r = []) :
+    RRun (.whilePop r p0 p1) s s 1 (rtotalLen s) :=
+  ⟨1, rtotalLen s, le_rfl, le_rfl, RRuns.whileNil hr⟩
 /-- `RRun` semantics for `.whilePop` on one non-empty iteration. -/
-theorem RRun.whileCons {n : Nat} {r : Fin n} {p0 p1 : RProg n} {b : Bool} {bs : Word} {s s1 s2 : RState n} {T1 T2 M1 M2 : Nat} (hr : s r =
-  b :: bs) (hb : RRun (if b then p1 else p0) (supd s r bs) s1 T1 M1) (hrest : RRun (.whilePop r p0 p1) s1 s2 T2 M2) : RRun
-  (.whilePop r p0 p1) s s2 (T1 + T2 + 1) (max (rtotalLen s) (max M1 M2)) := let ⟨t1, m1, ht1, hm1, hr1⟩ :=
-  hb; let ⟨t2, m2, ht2, hm2, hr2⟩ :=
-  hrest; ⟨t1 + t2 + 1, max (rtotalLen s) (max m1 m2), by omega, max_le_max le_rfl (max_le_max hm1 hm2), RRuns.whileCons hr hr1 hr2⟩
+theorem RRun.whileCons {n : Nat} {r : Fin n} {p0 p1 : RProg n} {b : Bool} {bs : Word} {s s1 s2 : RState n}
+    {T1 T2 M1 M2 : Nat} (hr : s r = b :: bs) (hb : RRun (if b then p1 else p0) (supd s r bs) s1 T1 M1)
+    (hrest : RRun (.whilePop r p0 p1) s1 s2 T2 M2) :
+    RRun (.whilePop r p0 p1) s s2 (T1 + T2 + 1) (max (rtotalLen s) (max M1 M2)) :=
+  let ⟨t1, m1, ht1, hm1, hr1⟩ := hb; let ⟨t2, m2, ht2, hm2, hr2⟩ := hrest
+  ⟨t1 + t2 + 1, max (rtotalLen s) (max m1 m2), by omega, max_le_max le_rfl (max_le_max hm1 hm2),
+    RRuns.whileCons hr hr1 hr2⟩
 
 /-- Push a fixed constant word `w` onto the front of register `r`. -/
 def pushConstR {n : Nat} (r : Fin n) : Word → RProg n
@@ -3017,18 +3013,16 @@ def pushConstR {n : Nat} (r : Fin n) : Word → RProg n
 /-- `RRun` execution bound for `pushConstR`. -/
 theorem pushConstR_run {n : Nat} (r : Fin n) :
     ∀ (w : Word) (s : RState n), RRun (pushConstR r w) s (supd s r (w ++ s r)) w.length (rtotalLen s + w.length)
-  | [], s => by
-      have hself : supd s r ([] ++ s r) = s := by funext i; by_cases hi : i = r <;> simp [supd, hi]
-      rw [hself]; exact RRun.nop s
+  | [], s => by rw [List.nil_append, supd_same]; exact RRun.nop s
   | b :: bs, s => by
       have h1 := pushConstR_run r bs s
       have h2 := RRun.pushBit r b (supd s r (bs ++ s r))
-      have hst : supd (supd s r (bs ++ s r)) r (b :: supd s r (bs ++ s r) r) = supd s r ((b :: bs) ++ s r) := by
-        funext i; by_cases hi : i = r <;> simp [supd, hi]
+      rw [supd_self, supd_idem, ← List.cons_append] at h2
       have hl : rtotalLen (supd s r (bs ++ s r)) = rtotalLen s + bs.length := by
-        have : rtotalLen (supd s r (bs ++ s r)) + (s r).length = rtotalLen s + (bs ++ s r).length := totalLen_supd s r (bs ++ s r)
-        simp only [List.length_append] at this; omega
-      rw [hst] at h2; exact (h1.seq h2).mono (by simp) (by simp only [List.length_cons]; omega)
+        have := totalLen_supd s r (bs ++ s r); simp only [List.length_append] at this
+        change totalLen (supd s r (bs ++ s r)) + (s r).length = totalLen s + (bs.length + (s r).length) at this
+        change totalLen (supd s r (bs ++ s r)) = totalLen s + bs.length; omega
+      exact (h1.seq h2).mono (by simp only [List.length_cons]; omega) (by simp only [List.length_cons]; omega)
 
 
 end RegisterWordMachine
