@@ -104,6 +104,10 @@ PNP.BinaryObservation
 PNP.BinaryOpcodeClassifier
 PNP.BinaryOptionalSelector
 PNP.BinaryPreparedPredecessor
+PNP.BinarySATCodecBridge
+PNP.BinarySATCodecCore
+PNP.BinarySATCodecForward
+PNP.BinarySATCodecReverse
 PNP.BinarySelectedDispatch
 PNP.BinarySelectedDispatchBlocks
 PNP.BinarySelectedDispatchExits

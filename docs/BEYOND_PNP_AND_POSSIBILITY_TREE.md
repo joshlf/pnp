@@ -1,6 +1,6 @@
-# Beyond-PNP Generalizations and Multi-Level Possibility Tree (`111` Post-Baseline Modules Total)
+# Beyond-PNP Generalizations and Multi-Level Possibility Tree (`115` Post-Baseline Modules Total)
 
-**Verified Snapshot:** `1,871` strict build jobs (`-DwarningAsError=true`), **`87,075` audited owned declarations** across **`378` proof/support modules** (`379` total `PNP/*.lean` files including `PNP/AxiomAudit.lean`), **`8 / 8` negative audit regressions**, and **`0` code diffs against any of the `267` baseline modules** (comment-only docstring updates preserve every non-comment Lean token 100% identically).
+**Verified Snapshot:** `1,875` strict build jobs (`-DwarningAsError=true`), **`89,766` audited owned declarations** across **`382` proof/support modules** (`383` total `PNP/*.lean` files including `PNP/AxiomAudit.lean`), **`8 / 8` negative audit regressions**, and **`0` code diffs against any of the `267` baseline modules** (comment-only docstring updates preserve every non-comment Lean token 100% identically).
 
 > **Scope & Honesty Boundary (`AGENTS.md`):** Ordinary unrelativized `P` versus `NP`, `NP` versus `coNP`, and ordinary `SAT` / `UNSAT` questions `OrdinaryQ1`–`OrdinaryQ4` and `OrdinaryCoNP_Q1`–`OrdinaryCoNP_Q4` remain genuinely open mathematical problems and are **not** resolved here. Every theorem below keeps `ℕ` truth, classical provability (`Peano`, `𝗜𝚺₁`, `𝗣𝗔⁻`), constructive provability (`StandardRoot.Heyting`, `OpenHeyting`, `OpenInduction.H`), recursion-theoretic computability (`Primrec`, `Partrec`), and step-counted physical execution (`BinaryMachine`, `OracleTapeMachine`, `OracleRAM`) strictly distinct.
 
@@ -90,7 +90,7 @@
 
 ---
 
-## 8. Phase-3 Level-14 Fidelity & Frontier Expansions (`27` Modules)
+## 8. Phase-3 Level-14 Fidelity & Frontier Expansions (`31` Modules)
 
 - **`PNP/BitLengthTFNPBridge.lean` (`F14-TFNP`):** Upgrades `TFNPUniversalQ4` from numeric unary runtime to genuine binary bit-length `c * (bitLen x + 2)^k` `BitLengthTFNP_Q4` (`uTFNPCode`) and proves a `2`-query `13 * (bitLen x + 2)` switched `PPP^O` separation (`bitLength_ppp_switched_separation`).
 - **`PNP/AvoidAndIntuitionisticBounds.lean` (`O14`):** Mechanizes Korten `AVOID` ↔ `E`/`E^{NP}` hard truth-table equivalences, `dwphp_reduces_to_avoid`, and Chen–Li–Oliveira (`ECCC TR24-083`) intuitionistic circuit-bound refuter extraction (`intuitionistic_circuit_bound_extracts_refuter`) + Kripke/Heyting separations.
@@ -105,6 +105,7 @@
 - **`PNP/TextbookHAEquivalence.lean` (`F14-HA`, `435/652` `Classical.choice`-free):** Defines native intuitionistic `TextbookHA` / `OpenTextbookHA` directly in `Semiformula_i L_or` over Foundation `LJ`/`PeanoMinus`, proving equivalences to `OpenHeyting` and `StandardRoot.Heyting`, direct Friedman $A$-translation ($\Pi_2^0$-conservativity + Markov rule), and Kleene slash DP/ED.
 - **`PNP/EFTFNPCanonicalPairCore.lean`, `PNP/EFTFNPCanonicalPairReflection.lean`, `PNP/EFTFNPCanonicalPairSplit.lean`, & `PNP/EFTFNPCanonicalPair.lean` (`614/766` `Classical.choice`-free):** Proves unconditional canonical disjoint NP-pair `concreteEFTFNPCanonPair` for `⟨EF, R⟩` (`concreteEFTFNPCanonPair_isCanonical` discharging `IsCanonicalPairForEFTFNP` with zero extra hypotheses), assumption-free feasible-interpolation equivalence (`ef_tfnp_feasible_interpolation_iff_concrete_canon_pair_separable`), clocked-verifier bridge, and choice-free multi-round query-bounded Prover–Adversary lower bounds beyond `PHP` (`gridTseitin_adversary_semantic_size_lower_bound`, `wrp_partial_inverse_on_proper_rows`).
 - **`PNP/UniformEPrMANearMaxVM.lean` → `Core` → `Shamir` → `Check` → `Kannan` → `Synth` → `UniformEPrMANearMaxBounds.lean` (`7` modules, `2,812/3,244` `Classical.choice`-free):** Unconditionally discharges `KannanShamirBMRealizable` via explicit clocked `OracleTapeMachine` + `BinaryMachine.Program` compilers (`kannanShamirBMRealizable_holds`), proves unconditional clocked `santhanam_inBM_ma_advice1_lower_bound` and `santhanam_inBM_expPrMA_advice1_lower_bound`, unconditional `Σ₃^E` near-maximum `OracleCircuit` and `B_2` (`2^n / (8n)`) lower bounds (`diagonalHardLang_inBM_sigma3Exp_near_max`, `b2NearMaxHardLang_inBM_sigma3Exp_near_max`), conditional `Σ₂^E` collapse, and `ZMod p` multilinear Schwartz–Zippel PRG reconstruction.
+- **`PNP/BinarySATCodecCore.lean` → `Forward` → `Reverse` → `BinarySATCodecBridge.lean` (`4` modules, `2,322/2,663` `Classical.choice`-free):** Formalizes standard DIMACS-style self-delimiting binary-indexed CNF (`satWordBin`) and proves full bidirectional polynomial-time reducibility (`polyTimeReduces_satWordBin_satWord` via variable compression and `polyTimeReduces_satWord_satWordBin` via `isWellFormedUnaryBlock`, `uLexBlock`, and Tseitin folding `tseitinBodyBlock`), constructive `inP_satWordBin_iff_inP_satWord` and `inPPoly_satWordBin_iff_inPPoly_satWord`, single-tape crossing lower bounds (`satWordBin_near_quadratic_lower_bound`, `satWordBin_three_halves_lower_bound`), and `eight_way_not_inP_binary_sat_equivalence`.
 
 ---
 

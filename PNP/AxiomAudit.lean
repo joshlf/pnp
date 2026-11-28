@@ -105,6 +105,10 @@ import PNP.BinaryObservation
 import PNP.BinaryOpcodeClassifier
 import PNP.BinaryOptionalSelector
 import PNP.BinaryPreparedPredecessor
+import PNP.BinarySATCodecBridge
+import PNP.BinarySATCodecCore
+import PNP.BinarySATCodecForward
+import PNP.BinarySATCodecReverse
 import PNP.BinarySelectedDispatch
 import PNP.BinarySelectedDispatchBlocks
 import PNP.BinarySelectedDispatchExits

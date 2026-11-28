@@ -46,7 +46,6 @@ Soundness & Scope Note:
   separate open `OrdinaryQ1` research question (`ordinaryQ1_of_finite_cover_extraction`).
 -/
 
-set_option maxHeartbeats 1600000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 set_option linter.unnecessarySimpa false
@@ -66,11 +65,12 @@ open PNP.ArithmeticTapeWords PNP.ArithmeticRunLaws PNP.ArithmeticPowerLaws
 open PNP.StandardRoot PNP.LJPropositional PNP.BoundedTranslation
 open PNP.ExistentialClockErasure PNP.ReadingTranslation
 
+local instance (priority := high) instNonemptyOfORingStructure_pNP {V : Type*} [ORingStructure V] : Nonempty V := ⟨0⟩
+
 
 local elab "oring" : tactic => do
-  let t1 ← `(tactic| ring1); let t2 ← `(tactic| ring)
-  Lean.Meta.withConfig ({ · with zetaDelta := false }) (Lean.Elab.Tactic.evalTactic t1) <|>
-    Lean.Elab.Tactic.evalTactic t2
+  Lean.Meta.withConfig ({ · with zetaDelta := false })
+    (Lean.Elab.Tactic.evalTactic (← `(tactic| ring1))) <|> Lean.Elab.Tactic.evalTactic (← `(tactic| ring))
 
 section FastDefElab
 open Lean Meta Elab Tactic
@@ -121,16 +121,25 @@ private partial def runFastPred (p fp : String) (ptbl ftbl : List (String × Str
     throwError "fast_def unhandled head: {body.getAppFn}"
 end FastDefElab
 
-local elab "fast_hp" : tactic => do
-  let ftbl := [("hAdd","sf_add"),("hMul","sf_mul"),("adjoin","sf_adj"),("pair","sf_pair"),("pi₁","sf_pi1"),
-    ("pi₂","sf_pi2"),("len","sf_len"),("label","sf_lbl"),("leftTape","sf_ltp"),("head","sf_hd"),
-    ("rightTape","sf_rtp"),("state","sf_state"),("vecApp","sf_vapp"),("vecRev","sf_vrev"),("tokIter","sf_titer"),
-    ("rpnIter","sf_riter"),("tokFrom","sf_tok"),("tokNextState","sf_tnext"),("repeatCons","sf_rep"),
-    ("concat","sf_conc"),("rpnStepV","sf_rpns"),("rpnFrom","sf_rpnf"),("rpnEval","sf_rpne"),
-    ("liftAssign","sf_la"),("tokVec","sf_tvec"),("restNext","sf_rn"),("restFrom","sf_rf")]
-  let ptbl := [("Eq","hp_eq"),("lt","hp_lt"),("le","hp_le"),("Ne","hp_ne"),("BinarySymbols","hp_bs")]
+private def sfTbl : List (String × String) :=
+  [("hAdd","sf_add"),("hMul","sf_mul"),("hSub","sf_sub"),("adjoin","sf_adj"),("pair","sf_pair"),("pi₁","sf_pi1"),
+   ("pi₂","sf_pi2"),("len","sf_len"),("label","sf_lbl"),("leftTape","sf_ltp"),("head","sf_hd"),
+   ("rightTape","sf_rtp"),("state","sf_state"),("vecApp","sf_vapp"),("vecRev","sf_vrev"),("tokIter","sf_titer"),
+   ("rpnIter","sf_riter"),("tokFrom","sf_tok"),("tokNextState","sf_tnext"),("repeatCons","sf_rep"),
+   ("concat","sf_conc"),("rpnStepV","sf_rpns"),("rpnFrom","sf_rpnf"),("rpnEval","sf_rpne"),
+   ("liftAssign","sf_la"),("tokVec","sf_tvec"),("restNext","sf_rn"),("restFrom","sf_rf"),("revApp","sf_rapp"),
+   ("nth","sf_nth"),("lh","sf_lh"),("znth","sf_znth"),("ofTapeIter","sf_oti"),("fstIdx","sf_fst"),("sndIdx","sf_snd"),
+   ("run","sf_run"),("leftViewV","sf_lvV")]
+
+local elab "fast_s1" : tactic => do
   try Lean.Elab.Tactic.evalTactic (← `(tactic| dsimp only)) catch _ => pure ()
-  runFastPred "hp" "sf" ptbl ftbl
+  runFastFun "sf" sfTbl
+
+local elab "fast_hp" : tactic => do
+  let ptbl := [("Eq","hp_eq"),("lt","hp_lt"),("le","hp_le"),("Ne","hp_ne"),("BinarySymbols","hp_bs"),
+    ("MemVec","hp_memv"),("Seq","hp_seq"),("Word","hp_word")]
+  try Lean.Elab.Tactic.evalTactic (← `(tactic| dsimp only)) catch _ => pure ()
+  runFastPred "hp" "sf" ptbl sfTbl
 
 local elab "fast_pred" : tactic => do
   let ftbl := [("hAdd","df_add"),("hMul","df_mul"),("hSub","df_sub"),("adjoin","df_adj"),("pair","df_pair"),
@@ -140,7 +149,8 @@ local elab "fast_pred" : tactic => do
     ("head","df_hd"),("rightTape","df_rtp"),("sndIdx","df_snd"),("rightEnd","df_rend"),("tokFrom","df_tok"),
     ("rpnEval","df_rpn"),("restFrom","df_rest"),("chainRight","df_cr"),("fieldsLeft","df_fl"),
     ("anchorCfg","df_acfg"),("input","df_inp"),("evalFormulaHFS","df_evf"),("arityHFS","df_ar"),
-    ("length","df_wlen"),("unaryCounter","df_uc")]
+    ("length","df_wlen"),("unaryCounter","df_uc"),("nth","df_nth"),
+    ("tokVec","df_tvec"),("tokB0","df_tb0"),("tokB1","df_tb1")]
   let ptbl := [("Eq","dp_eq"),("le","dp_le"),("lt","dp_lt"),("Ne","dp_ne"),("BinarySymbols","dp_bs"),
     ("RevEnc","dp_rev"),("StkEnc","dp_stk"),("LSimEnc","dp_lsim"),("RSimEnc","dp_rsim"),("coe","dp_sat")]
   try Lean.Elab.Tactic.evalTactic (← `(tactic| dsimp only)) catch _ => pure ()
@@ -149,6 +159,8 @@ local elab "fast_pred" : tactic => do
 /-! ## Section 1: Compositional `BinaryBlock` Gadgets, Compiler, and `Primrec` -/
 
 section Compiler
+
+private theorem dt {P : Prop} [Decidable P] (h : decide P = true) : P := of_decide_eq_true h
 
 /-- Build a `Fin 3 → Nat` exit map from three concrete target rows `(e0, e1, e2)`. -/
 def exits3 (e0 e1 e2 : Nat) : Fin 3 → Nat
@@ -1140,8 +1152,8 @@ private theorem pb_crossLeft (d : Nat) : PrimBlock (fun _ : Unit => crossLeft d)
 private theorem pb_popLeftBit : PrimBlock (fun _ : Unit => popLeftBit) :=
   pb_seq (pb_atom 1) (pb_seq pb_scanLeftZero (pb_seq (pb_atom 2)
     (pb_seq3 (pb_br3 _ _ _) (pb_goto 0)
-      (pb_seq (pb_atom 2) (pb_ret (by decide) _ pb_scanRightZero))
-      (pb_seq (pb_atom 2) (pb_ret (by decide) _ pb_scanRightZero)))))
+      (pb_seq (pb_atom 2) (pb_ret (dt rfl) _ pb_scanRightZero))
+      (pb_seq (pb_atom 2) (pb_ret (dt rfl) _ pb_scanRightZero)))))
 
 private theorem pb_pushLeftBit (b : Bool) : PrimBlock (fun _ : Unit => pushLeftBit b) :=
   pb_seq (pb_atom 1) (pb_seq pb_scanLeftZero (pb_seq (pb_atom _) pb_scanRightZero))
@@ -1156,37 +1168,37 @@ private theorem pb_popRightBit : PrimBlock (fun _ : Unit => popRightBit) :=
   pb_seq (pb_atom 2) (pb_seq2 (pb_br3 _ _ _) (pb_goto 0)
     (pb_seq pb_scanRightZero (pb_seq (pb_atom 1)
       (pb_seq3 (pb_br3 _ _ _) (pb_goto 0)
-        (pb_seq (pb_atom 1) (pb_ret (by decide) _ pb_scanLeftZero))
-        (pb_seq (pb_atom 1) (pb_ret (by decide) _ pb_scanLeftZero))))))
+        (pb_seq (pb_atom 1) (pb_ret (dt rfl) _ pb_scanLeftZero))
+        (pb_seq (pb_atom 1) (pb_ret (dt rfl) _ pb_scanLeftZero))))))
 
 private theorem pb_wipeRight : PrimBlock (fun _ : Unit => wipeRight) :=
   pb_loop (pb_seq3 pb_popRightBit (pb_goto 0) (pb_goto 1) (pb_goto 1))
 
 private theorem pb_moveRightToLeft (d : Nat) : PrimBlock (fun _ : Unit => moveRightToLeft d) :=
   pb_seq (pb_crossRight d)
-    (pb_loop (pb_seq3 pb_popRightBit (pb_ret (by decide) _ (pb_crossLeft d))
-      (pb_seq (pb_crossLeft d) (pb_seq (pb_pushLeftBit false) (pb_ret (by decide) _ (pb_crossRight d))))
-      (pb_seq (pb_crossLeft d) (pb_seq (pb_pushLeftBit true) (pb_ret (by decide) _ (pb_crossRight d))))))
+    (pb_loop (pb_seq3 pb_popRightBit (pb_ret (dt rfl) _ (pb_crossLeft d))
+      (pb_seq (pb_crossLeft d) (pb_seq (pb_pushLeftBit false) (pb_ret (dt rfl) _ (pb_crossRight d))))
+      (pb_seq (pb_crossLeft d) (pb_seq (pb_pushLeftBit true) (pb_ret (dt rfl) _ (pb_crossRight d))))))
 
 private theorem pb_moveLeftToRight (d : Nat) : PrimBlock (fun _ : Unit => moveLeftToRight d) :=
   pb_loop (pb_seq3 pb_popLeftBit (pb_goto 0)
-    (pb_seq (pb_crossRight d) (pb_seq (pb_appendRightBit false) (pb_ret (by decide) _ (pb_crossLeft d))))
-    (pb_seq (pb_crossRight d) (pb_seq (pb_appendRightBit true) (pb_ret (by decide) _ (pb_crossLeft d)))))
+    (pb_seq (pb_crossRight d) (pb_seq (pb_appendRightBit false) (pb_ret (dt rfl) _ (pb_crossLeft d))))
+    (pb_seq (pb_crossRight d) (pb_seq (pb_appendRightBit true) (pb_ret (dt rfl) _ (pb_crossLeft d)))))
 
 private theorem pb_copyNextToLeft : PrimBlock (fun _ : Unit => copyNextToLeft) :=
   pb_seq (pb_seq (pb_crossRight 1) (pb_atom 1))
     (pb_loop (pb_seq3 (pb_br3 _ _ _) (pb_goto 0)
       (pb_seq (pb_atom 1) (pb_seq pb_scanLeftZero (pb_seq (pb_pushLeftBit false) (pb_seq (pb_atom 2)
-        (pb_seq pb_scanRightZero (pb_seq (pb_atom 4) (pb_ret (by decide) _ (pb_atom 1))))))))
+        (pb_seq pb_scanRightZero (pb_seq (pb_atom 4) (pb_ret (dt rfl) _ (pb_atom 1))))))))
       (pb_seq (pb_atom 1) (pb_seq pb_scanLeftZero (pb_seq (pb_pushLeftBit true) (pb_seq (pb_atom 2)
-        (pb_seq pb_scanRightZero (pb_seq (pb_atom 5) (pb_ret (by decide) _ (pb_atom 1))))))))))
+        (pb_seq pb_scanRightZero (pb_seq (pb_atom 5) (pb_ret (dt rfl) _ (pb_atom 1))))))))))
 
 private theorem pb_markOneTwo : PrimBlock (fun _ : Unit => markOneTwo) :=
   pb_seq (pb_atom 2) (pb_loop2 (pb_seq3 (pb_br3 _ _ _)
-    (pb_ret (by decide) _ pb_scanLeftZero)
+    (pb_ret (dt rfl) _ pb_scanLeftZero)
     (pb_seq2 (pb_br3 _ _ _)
-      (pb_ret (by decide) _ pb_scanLeftZero)
-      (pb_seq (pb_atom 4) (pb_ret (by decide) _ pb_scanLeftZero)))
+      (pb_ret (dt rfl) _ pb_scanLeftZero)
+      (pb_seq (pb_atom 4) (pb_ret (dt rfl) _ pb_scanLeftZero)))
     (pb_goto 2)))
 
 private theorem pb_restoreOnes : PrimBlock (fun _ : Unit => restoreOnes) :=
@@ -1202,10 +1214,10 @@ private theorem pb_abortTokWithU : PrimBlock (fun _ : Unit => abortTokWithU) :=
 private theorem pb_phase0Parse : PrimBlock (fun _ : Unit => phase0Parse) :=
   pb_seq (pb_crossRight 1) (pb_seq (pb_appendRightBit true) (pb_seq (pb_crossLeft 1)
     (pb_loop2 (pb_seq3 pb_popLeftBit
-      (pb_ret (by decide) _ pb_abortTokWithU)
+      (pb_ret (dt rfl) _ pb_abortTokWithU)
       (pb_goto 1)
       (pb_seq (pb_crossRight 1) (pb_seq (pb_appendRightBit true)
-        (pb_ret (by decide) _ (pb_crossLeft 1))))))))
+        (pb_ret (dt rfl) _ (pb_crossLeft 1))))))))
 
 private theorem pb_emitTok2 (b1 b0 : Bool) : PrimBlock (fun _ : Unit => emitTok2 b1 b0) :=
   pb_seq (pb_crossRight 2) (pb_seq (pb_appendRightBit b1)
@@ -1213,28 +1225,28 @@ private theorem pb_emitTok2 (b1 b0 : Bool) : PrimBlock (fun _ : Unit => emitTok2
 
 private theorem pb_phase5Var : PrimBlock (fun _ : Unit => phase5Var) :=
   pb_loop2 (pb_seq3 pb_popLeftBit
-    (pb_seq (pb_crossRight 1) (pb_ret (by decide) _ pb_cleanAtU))
+    (pb_seq (pb_crossRight 1) (pb_ret (dt rfl) _ pb_cleanAtU))
     (pb_seq (pb_crossRight 1) (pb_seq2 pb_markOneTwo
-      (pb_seq pb_cleanAtU (pb_ret (by decide) _ pb_wipeLeft))
+      (pb_seq pb_cleanAtU (pb_ret (dt rfl) _ pb_wipeLeft))
       (pb_seq pb_restoreOnes (pb_seq (pb_crossRight 1) (pb_seq (pb_appendRightBit false)
-        (pb_seq (pb_appendRightBit false) (pb_ret (by decide) _ (pb_crossLeft 2))))))))
+        (pb_seq (pb_appendRightBit false) (pb_ret (dt rfl) _ (pb_crossLeft 2))))))))
     (pb_seq (pb_crossRight 1) (pb_seq2 pb_markOneTwo
-      (pb_seq pb_cleanAtU (pb_ret (by decide) _ pb_wipeLeft))
-      (pb_ret (by decide) _ (pb_crossLeft 1)))))
+      (pb_seq pb_cleanAtU (pb_ret (dt rfl) _ pb_wipeLeft))
+      (pb_ret (dt rfl) _ (pb_crossLeft 1)))))
 
 private theorem pb_phase1Body : PrimBlock (fun _ : Unit => phase1Body) :=
   pb_loop2 (pb_seq3 pb_popLeftBit
     (pb_goto 1)
     (pb_seq3 pb_popLeftBit
-      (pb_ret (by decide) _ pb_abortTokWithU)
-      (pb_ret (by decide) _ (pb_emitTok2 false false))
-      (pb_ret (by decide) _ (pb_emitTok2 false true)))
+      (pb_ret (dt rfl) _ pb_abortTokWithU)
+      (pb_ret (dt rfl) _ (pb_emitTok2 false false))
+      (pb_ret (dt rfl) _ (pb_emitTok2 false true)))
     (pb_seq3 pb_popLeftBit
-      (pb_ret (by decide) _ pb_abortTokWithU)
-      (pb_ret (by decide) _ (pb_emitTok2 true false))
+      (pb_ret (dt rfl) _ pb_abortTokWithU)
+      (pb_ret (dt rfl) _ (pb_emitTok2 true false))
       (pb_seq3 pb_popLeftBit
-        (pb_ret (by decide) _ pb_abortTokWithU)
-        (pb_ret (by decide) _ pb_abortTokWithU)
+        (pb_ret (dt rfl) _ pb_abortTokWithU)
+        (pb_ret (dt rfl) _ pb_abortTokWithU)
         (pb_seq2 pb_phase5Var (pb_goto 0) (pb_goto 2)))))
 
 private theorem pb_abortRpnAtRev : PrimBlock (fun _ : Unit => abortRpnAtRev) :=
@@ -1249,31 +1261,31 @@ private theorem pb_rpnEvalFromRev : PrimBlock (fun _ : Unit => rpnEvalFromRev) :
     (pb_loop2 (pb_seq3 pb_popRightBit
       (pb_goto 1)
       (pb_seq3 pb_popRightBit
-        (pb_ret (by decide) _ pb_abortRpnAtRev)
-        (pb_seq (pb_crossLeft 2) (pb_seq (pb_pushLeftBit false) (pb_ret (by decide) _ (pb_crossRight 2))))
+        (pb_ret (dt rfl) _ pb_abortRpnAtRev)
+        (pb_seq (pb_crossLeft 2) (pb_seq (pb_pushLeftBit false) (pb_ret (dt rfl) _ (pb_crossRight 2))))
         (pb_seq (pb_crossLeft 2) (pb_seq3 pb_popLeftBit
-          (pb_ret (by decide) _ pb_abortRpnAtLeft)
+          (pb_ret (dt rfl) _ pb_abortRpnAtLeft)
           (pb_seq3 pb_popLeftBit
-            (pb_ret (by decide) _ pb_abortRpnAtLeft)
-            (pb_seq (pb_pushLeftBit false) (pb_ret (by decide) _ (pb_crossRight 2)))
-            (pb_seq (pb_pushLeftBit false) (pb_ret (by decide) _ (pb_crossRight 2))))
+            (pb_ret (dt rfl) _ pb_abortRpnAtLeft)
+            (pb_seq (pb_pushLeftBit false) (pb_ret (dt rfl) _ (pb_crossRight 2)))
+            (pb_seq (pb_pushLeftBit false) (pb_ret (dt rfl) _ (pb_crossRight 2))))
           (pb_seq3 pb_popLeftBit
-            (pb_ret (by decide) _ pb_abortRpnAtLeft)
-            (pb_seq (pb_pushLeftBit false) (pb_ret (by decide) _ (pb_crossRight 2)))
-            (pb_seq (pb_pushLeftBit true) (pb_ret (by decide) _ (pb_crossRight 2)))))))
+            (pb_ret (dt rfl) _ pb_abortRpnAtLeft)
+            (pb_seq (pb_pushLeftBit false) (pb_ret (dt rfl) _ (pb_crossRight 2)))
+            (pb_seq (pb_pushLeftBit true) (pb_ret (dt rfl) _ (pb_crossRight 2)))))))
       (pb_seq3 pb_popRightBit
-        (pb_ret (by decide) _ pb_abortRpnAtRev)
+        (pb_ret (dt rfl) _ pb_abortRpnAtRev)
         (pb_seq (pb_crossLeft 2) (pb_seq3 pb_popLeftBit
-          (pb_ret (by decide) _ pb_abortRpnAtLeft)
-          (pb_seq (pb_pushLeftBit true) (pb_ret (by decide) _ (pb_crossRight 2)))
-          (pb_seq (pb_pushLeftBit false) (pb_ret (by decide) _ (pb_crossRight 2)))))
-        (pb_ret (by decide) _ pb_abortRpnAtRev))))
+          (pb_ret (dt rfl) _ pb_abortRpnAtLeft)
+          (pb_seq (pb_pushLeftBit true) (pb_ret (dt rfl) _ (pb_crossRight 2)))
+          (pb_seq (pb_pushLeftBit false) (pb_ret (dt rfl) _ (pb_crossRight 2)))))
+        (pb_ret (dt rfl) _ pb_abortRpnAtRev))))
     (pb_goto 0)
     (pb_seq (pb_crossLeft 1) (pb_seq pb_wipeRight (pb_seq (pb_crossLeft 1)
       (pb_seq3 pb_popLeftBit
         (pb_goto 0)
-        (pb_seq3 pb_popLeftBit (pb_goto 1) (pb_ret (by decide) _ pb_wipeLeft) (pb_ret (by decide) _ pb_wipeLeft))
-        (pb_seq3 pb_popLeftBit (pb_goto 2) (pb_ret (by decide) _ pb_wipeLeft) (pb_ret (by decide) _ pb_wipeLeft))))))
+        (pb_seq3 pb_popLeftBit (pb_goto 1) (pb_ret (dt rfl) _ pb_wipeLeft) (pb_ret (dt rfl) _ pb_wipeLeft))
+        (pb_seq3 pb_popLeftBit (pb_goto 2) (pb_ret (dt rfl) _ pb_wipeLeft) (pb_ret (dt rfl) _ pb_wipeLeft))))))
 
 private theorem pb_evalZeroAssign : PrimBlock (fun _ : Unit => evalZeroAssign) :=
   pb_seq2 pb_phase0Parse (pb_goto 0)
@@ -1290,8 +1302,8 @@ private theorem pb_emitVar0 (d : Nat) (bit : Bool) : PrimBlock (fun _ : Unit => 
 
 private theorem pb_copyUnaryTail (d : Nat) : PrimBlock (fun _ : Unit => copyUnaryTail d) :=
   pb_loop (pb_seq3 pb_popLeftBit (pb_goto 0)
-    (pb_ret (by decide) _ (pb_emitRight d false))
-    (pb_ret (by decide) _ (pb_emitRight d true)))
+    (pb_ret (dt rfl) _ (pb_emitRight d false))
+    (pb_ret (dt rfl) _ (pb_emitRight d true)))
 
 private theorem pb_restrictTransducer (d : Nat) (bit : Bool) :
     PrimBlock (fun _ : Unit => restrictTransducer d bit) :=
@@ -1300,38 +1312,38 @@ private theorem pb_restrictTransducer (d : Nat) (bit : Bool) :
       (pb_loop (pb_seq3 pb_popLeftBit
         (pb_goto 0)
         (pb_seq (pb_emitRight d false) (pb_seq3 pb_popLeftBit (pb_goto 0)
-          (pb_ret (by decide) _ (pb_emitRight d false))
-          (pb_ret (by decide) _ (pb_emitRight d true))))
+          (pb_ret (dt rfl) _ (pb_emitRight d false))
+          (pb_ret (dt rfl) _ (pb_emitRight d true))))
         (pb_seq3 pb_popLeftBit (pb_goto 0)
-          (pb_seq (pb_emitRight d true) (pb_ret (by decide) _ (pb_emitRight d false)))
+          (pb_seq (pb_emitRight d true) (pb_ret (dt rfl) _ (pb_emitRight d false)))
           (pb_seq3 pb_popLeftBit (pb_goto 0) (pb_goto 0)
             (pb_seq3 pb_popLeftBit (pb_goto 0)
-              (pb_ret (by decide) _ (pb_emitVar0 d bit))
+              (pb_ret (dt rfl) _ (pb_emitVar0 d bit))
               (pb_seq (pb_emitRight d true) (pb_seq (pb_emitRight d true)
-                (pb_seq (pb_emitRight d true) (pb_ret (by decide) _ (pb_copyUnaryTail d)))))))))))
+                (pb_seq (pb_emitRight d true) (pb_ret (dt rfl) _ (pb_copyUnaryTail d)))))))))))
 
 private theorem pb_mulAccStep : PrimBlock (fun _ : Unit => mulAccStep) :=
   pb_loop (pb_seq3 pb_popLeftBit
-    (pb_ret (by decide) _ (pb_moveRightToLeft 4))
+    (pb_ret (dt rfl) _ (pb_moveRightToLeft 4))
     (pb_goto 0)
-    (pb_ret (by decide) _ (pb_loop (pb_seq2 pb_markOneTwo
-      (pb_ret (by decide) _ pb_restoreOnes)
-      (pb_ret (by decide) _ (pb_emitRight 4 true))))))
+    (pb_ret (dt rfl) _ (pb_loop (pb_seq2 pb_markOneTwo
+      (pb_ret (dt rfl) _ pb_restoreOnes)
+      (pb_ret (dt rfl) _ (pb_emitRight 4 true))))))
 
 private theorem pb_encodeRightToRSim (d : Nat) : PrimBlock (fun _ : Unit => encodeRightToRSim d) :=
   pb_seq (pb_seq (pb_crossRight 1) (pb_atom 1))
     (pb_loop (pb_seq3 (pb_br3 _ _ _) (pb_goto 0)
       (pb_seq (pb_atom 2) (pb_seq pb_scanRightZero (pb_seq (pb_emitRight d false)
         (pb_seq (pb_emitRight d true) (pb_seq (pb_atom 1)
-          (pb_seq pb_scanLeftZero (pb_seq (pb_atom 4) (pb_ret (by decide) _ (pb_atom 1)))))))))
+          (pb_seq pb_scanLeftZero (pb_seq (pb_atom 4) (pb_ret (dt rfl) _ (pb_atom 1)))))))))
       (pb_seq (pb_atom 2) (pb_seq pb_scanRightZero (pb_seq (pb_emitRight d true)
         (pb_seq (pb_emitRight d false) (pb_seq (pb_atom 1)
-          (pb_seq pb_scanLeftZero (pb_seq (pb_atom 5) (pb_ret (by decide) _ (pb_atom 1)))))))))))
+          (pb_seq pb_scanLeftZero (pb_seq (pb_atom 5) (pb_ret (dt rfl) _ (pb_atom 1)))))))))))
 
 private theorem pb_pushUnaryIdx_dyn {α : Type*} [Primcodable α] {f : α → Nat} (hf : Primrec f) :
     PrimBlock (fun a => pushUnaryIdx (f a)) :=
   pb_seq (pb_const_of_unit (pb_pushLeftBit false))
-    (pb_repSeq_dyn hf (by decide) (pb_pushLeftBit true))
+    (pb_repSeq_dyn hf (dt rfl) (pb_pushLeftBit true))
 
 private theorem pb_initSimTape : PrimBlock (fun _ : Unit => initSimTape) := by
   have tail (idx0 : Nat) : PrimBlock (fun _ : Unit => initSimFromTail idx0) :=
@@ -1351,18 +1363,18 @@ private theorem pb_popLeftSym : PrimBlock (fun _ : Unit => popLeftSym) :=
 
 private theorem pb_popRightSym : PrimBlock (fun _ : Unit => popRightSym) :=
   pb_seq (pb_crossRight 3) (pb_seq3 pb_popRightBit
-    (pb_ret (by decide) _ (pb_crossLeft 3))
+    (pb_ret (dt rfl) _ (pb_crossLeft 3))
     (pb_seq3 pb_popRightBit
-      (pb_ret (by decide) _ (pb_crossLeft 3))
-      (pb_ret (by decide) _ (pb_crossLeft 3))
-      (pb_ret (by decide) _ (pb_crossLeft 3)))
+      (pb_ret (dt rfl) _ (pb_crossLeft 3))
+      (pb_ret (dt rfl) _ (pb_crossLeft 3))
+      (pb_ret (dt rfl) _ (pb_crossLeft 3)))
     (pb_seq3 pb_popRightBit
-      (pb_ret (by decide) _ (pb_crossLeft 3))
-      (pb_ret (by decide) _ (pb_crossLeft 3))
-      (pb_ret (by decide) _ (pb_crossLeft 3))))
+      (pb_ret (dt rfl) _ (pb_crossLeft 3))
+      (pb_ret (dt rfl) _ (pb_crossLeft 3))
+      (pb_ret (dt rfl) _ (pb_crossLeft 3))))
 
 private theorem pb_cleanSimExit (ex : Fin 3) : PrimBlock (fun _ : Unit => cleanSimExit ex) :=
-  pb_ret (by decide) _ (pb_seq pb_wipeLeft (pb_seq (pb_crossRight 3)
+  pb_ret (dt rfl) _ (pb_seq pb_wipeLeft (pb_seq (pb_crossRight 3)
     (pb_seq pb_wipeRight (pb_seq (pb_crossLeft 1) (pb_seq pb_wipeRight (pb_crossLeft 2))))))
 
 private theorem pb_simExecActive :
@@ -1373,12 +1385,12 @@ private theorem pb_simExecActive :
   have fop : Primrec (fun x : Dom => x.2.2) := Primrec.snd.comp Primrec.snd
   have q3 := Primrec.nat_mul.comp (Primrec.const 3) fq
   have pu0 : PrimBlock (fun x : Dom => (pushUnaryIdx (3 * x.2.1)).retarget (fun _ => (2 : Fin 3))) :=
-    pb_ret (by decide) (fun _ => (2 : Fin 3)) (pb_pushUnaryIdx_dyn q3)
+    pb_ret (dt rfl) (fun _ => (2 : Fin 3)) (pb_pushUnaryIdx_dyn q3)
   have pu1 : PrimBlock (fun x : Dom => (pushUnaryIdx (3 * x.2.1 + 1)).retarget (fun _ => (2 : Fin 3))) :=
-    pb_ret (by decide) (fun _ => (2 : Fin 3))
+    pb_ret (dt rfl) (fun _ => (2 : Fin 3))
       (pb_pushUnaryIdx_dyn (Primrec.nat_add.comp q3 (Primrec.const 1)))
   have pu2 : PrimBlock (fun x : Dom => (pushUnaryIdx (3 * x.2.1 + 2)).retarget (fun _ => (2 : Fin 3))) :=
-    pb_ret (by decide) (fun _ => (2 : Fin 3))
+    pb_ret (dt rfl) (fun _ => (2 : Fin 3))
       (pb_pushUnaryIdx_dyn (Primrec.nat_add.comp q3 (Primrec.const 2)))
   have pls : PrimBlock (fun x : Dom => pushLeftSym x.1) := by
     have h := pb_ite (Primrec.eq.comp fh (Primrec.const none))
@@ -1464,7 +1476,7 @@ private theorem pb_simHandleIdx :
       · simp [h0]
       · by_cases hv : 1 ≤ opv ∧ opv ≤ 5 ∧ qv < p.length <;> simp [h0, hv]
 
-private theorem pushLeftBit_len_pos (b : Bool) : 0 < (pushLeftBit b).len := by
+@[simp] private theorem pushLeftBit_len_pos (b : Bool) : 0 < (pushLeftBit b).len := by
   simp [pushLeftBit, scanLeftZero, scanRightZero]
 
 private theorem mulAccStep_len_pos : 0 < mulAccStep.len := by
@@ -1478,8 +1490,8 @@ private theorem pb_buildFuelPre : PrimBlock (fun _ : Unit => buildFuelPre) :=
     (pb_seq (pb_crossLeft 1)
       (pb_seq pb_copyNextToLeft
         (pb_seq (pb_loop (pb_seq3 pb_popLeftBit (pb_goto 0)
-          (pb_ret (by decide) _ (pb_emitRight 3 true))
-          (pb_ret (by decide) _ (pb_emitRight 3 true))))
+          (pb_ret (dt rfl) _ (pb_emitRight 3 true))
+          (pb_ret (dt rfl) _ (pb_emitRight 3 true))))
           (pb_seq (pb_emitRight 3 true)
             (pb_seq (pb_emitRight 3 true)
               (pb_seq (pb_moveRightToLeft 3) (pb_crossLeft 1)))))))
@@ -1580,7 +1592,7 @@ private theorem pb_tryCandPrepQuery : PrimBlock (fun _ : Unit => tryCandPrepQuer
 private theorem pb_tryCandStep (bit : Bool) : PrimBlock (fun _ : Unit => tryCandStep bit) :=
   pb_seq (pb_crossRight 1)
     (pb_seq (pb_restrictTransducer 1 bit)
-      (pb_ret (by decide) (fun _ => (2 : Fin 3)) (pb_moveRightToLeft 1)))
+      (pb_ret (dt rfl) (fun _ => (2 : Fin 3)) (pb_moveRightToLeft 1)))
 
 private theorem tryCandidateBlock_eq (w : Nat) :
     tryCandidateBlock w =
@@ -1626,6 +1638,7 @@ private theorem pb_tryCandidateBlock : PrimBlock tryCandidateBlock := by
 
 attribute [local irreducible] tryCandidateBlock
 
+private theorem haltBool_len_pos_t : 0 < (Block.haltBool true).len := Nat.succ_pos 1
 private theorem pb_tryCandidatesList : PrimBlock tryCandidatesList := by
   let stepLen (_ : List Nat) (w : Nat) : Nat := (tryCandidateBlock w).len + 2
   let stepPre (_ : List Nat) (w base : Nat) (ex : ExTuple) : BinaryMachine.Program :=
@@ -1657,11 +1670,11 @@ private theorem pb_tryCandidatesList : PrimBlock tryCandidatesList := by
     exact Primrec.list_append.comp rCand rHalt
   have htc := pb_tailChain (fun ws : List Nat => ws)
     (fun _ w rest => (tryCandidateBlock w).seq2 (Block.haltBool true) rest)
-    (Block.haltBool false) stepLen stepPre Primrec.id (pb_halt false) (by decide) hLen hPre
+    (Block.haltBool false) stepLen stepPre Primrec.id (pb_halt false) (dt rfl) hLen hPre
     (fun _ w R => by simp [stepLen, Nat.add_assoc])
     (fun _ w R base ex hR => by
       simp only [Block.seq2, stepPre, stepLen, Block.haltBool_len,
-        entry_of_pos (by decide : 0 < (Block.haltBool true).len), entry_of_pos hR,
+        entry_of_pos haltBool_len_pos_t, entry_of_pos hR,
         List.append_assoc, Nat.add_assoc])
   have heq : ∀ ws : List Nat,
       tryCandidatesList ws =
@@ -1777,6 +1790,62 @@ instance vecApp_defined : 𝚺ᴬ₁-Function₂ (vecApp : V → V → V) via ve
   vecAppConstruction.result_defined
 instance vecApp_definable : 𝚺ᴬ₁-Function₂ (vecApp : V → V → V) := vecApp_defined.to_definable
 
+private def HPred (Γ : SigmaPiDelta) {k : Nat} (P : (Fin k → V) → Prop) : Prop :=
+  (Bounding.HierarchySymbol.mk (ℬ := ℬ[<, ℒₒᵣ]) Γ 1).Definable P
+private def S1Fun {k : Nat} (f : (Fin k → V) → V) : Prop := 𝚺ᴬ₁.DefinableFunction f
+
+section FastH
+open Bounding.HierarchySymbol
+variable {Γ : SigmaPiDelta} {k : Nat} {a b c d : (Fin k → V) → V} {R S : (Fin k → V) → Prop}
+private theorem sf_proj (i : Fin k) : S1Fun (fun w : Fin k → V => w i) := DefinableFunction.var i
+private theorem sf_const (c : V) : S1Fun (fun _ : Fin k → V => c) := DefinableFunction.const c
+private theorem sf_add (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => a v + b v) := DefinableFunction₂.comp ha hb
+private theorem sf_mul (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => a v * b v) := DefinableFunction₂.comp ha hb
+private theorem sf_sub (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => a v - b v) := DefinableFunction₂.comp ha hb
+private theorem sf_adj (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => a v ∷ b v) := DefinableFunction₂.comp ha hb
+private theorem sf_pair (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => ⟪a v, b v⟫) := DefinableFunction₂.comp ha hb
+private theorem sf_pi1 (ha : S1Fun a) : S1Fun (fun v => π₁ (a v)) := DefinableFunction₁.comp ha
+private theorem sf_pi2 (ha : S1Fun a) : S1Fun (fun v => π₂ (a v)) := DefinableFunction₁.comp ha
+private theorem sf_len (ha : S1Fun a) : S1Fun (fun v => len (a v)) := DefinableFunction₁.comp ha
+private theorem sf_nth (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => (a v).[b v]) := DefinableFunction₂.comp ha hb
+private theorem sf_lh (ha : S1Fun a) : S1Fun (fun v => lh (a v)) := DefinableFunction₁.comp ha
+private theorem sf_znth (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => znth (a v) (b v)) := DefinableFunction₂.comp ha hb
+private theorem sf_fst (ha : S1Fun a) : S1Fun (fun v => fstIdx (a v)) := DefinableFunction₁.comp ha
+private theorem sf_snd (ha : S1Fun a) : S1Fun (fun v => sndIdx (a v)) := DefinableFunction₁.comp ha
+private theorem sf_vapp (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => vecApp (a v) (b v)) := DefinableFunction₂.comp ha hb
+private theorem sf_conc (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => concat (a v) (b v)) := DefinableFunction₂.comp ha hb
+private theorem sf_rep (ha : S1Fun a) (hb : S1Fun b) (hc : S1Fun c) : S1Fun (fun v => repeatCons (a v) (b v) (c v)) := DefinableFunction₃.comp ha hb hc
+private theorem sf_state (ha : S1Fun a) (hb : S1Fun b) (hc : S1Fun c) (hd : S1Fun d) : S1Fun (fun v => state (a v) (b v) (c v) (d v)) := sf_pair ha (sf_pair hb (sf_pair hc hd))
+private theorem hp_and (hR : HPred Γ R) (hS : HPred Γ S) : HPred Γ (fun v => R v ∧ S v) := Definable.and hR hS
+private theorem hp_or (hR : HPred Γ R) (hS : HPred Γ S) : HPred Γ (fun v => R v ∨ S v) := Definable.or hR hS
+private theorem hp_imp (hR : HPred Γ.alt R) (hS : HPred Γ S) : HPred Γ (fun v => R v → S v) := Definable.imp hR hS
+private theorem hp_not (hR : HPred Γ.alt R) : HPred Γ (fun v => ¬R v) := Definable.not hR
+private theorem hp_all {P : (Fin k → V) → V → Prop} (hP : HPred 𝚷 fun w => P (w ·.succ) (w 0)) : HPred 𝚷 (fun v => ∀ x, P v x) := Definable.all hP
+private theorem hp_exs {P : (Fin k → V) → V → Prop} (hP : HPred 𝚺 fun w => P (w ·.succ) (w 0)) : HPred 𝚺 (fun v => ∃ x, P v x) := Definable.exs hP
+private theorem hp_const (p : Prop) : HPred Γ (fun _ : Fin k → V => p) := Definable.const
+private theorem hp_ball_lt {P : (Fin k → V) → V → Prop} (hb : S1Fun b) (hP : HPred Γ fun w => P (w ·.succ) (w 0)) :
+    HPred Γ (fun v => ∀ x < b v, P v x) := Definable.arithmetic_ball_lt hb hP
+private theorem hp_eq (ha : S1Fun a) (hb : S1Fun b) : HPred Γ (fun v => a v = b v) :=
+  DefinableRel.comp (Definable.of_zero (inferInstance : 𝚺ᴬ₀-Relation (Eq : V → V → Prop))) ha hb
+private theorem hp_lt (ha : S1Fun a) (hb : S1Fun b) : HPred Γ (fun v => a v < b v) :=
+  DefinableRel.comp (Definable.of_zero (inferInstance : 𝚺ᴬ₀-Relation (LT.lt : V → V → Prop))) ha hb
+private theorem hp_le (ha : S1Fun a) (hb : S1Fun b) : HPred Γ (fun v => a v ≤ b v) :=
+  DefinableRel.comp (Definable.of_zero (inferInstance : 𝚺ᴬ₀-Relation (LE.le : V → V → Prop))) ha hb
+private theorem hp_ne (ha : S1Fun a) (hb : S1Fun b) : HPred Γ (fun v => a v ≠ b v) := hp_not (hp_eq ha hb)
+private theorem hp_bs (ha : S1Fun a) (hb : S1Fun b) : HPred Γ (fun v => BinarySymbols (a v) (b v)) :=
+  DefinableRel.comp (P := BinarySymbols)
+    (hp_and (hp_eq (sf_len (sf_proj 0)) (sf_proj 1))
+      (hp_ball_lt (sf_proj 1)
+        (hp_or (hp_eq (sf_nth (sf_proj 1) (sf_proj 0)) (sf_const 1))
+               (hp_eq (sf_nth (sf_proj 1) (sf_proj 0)) (sf_const 2))))) ha hb
+private theorem hp_memv (ha : S1Fun a) (hb : S1Fun b) : HPred Γ (fun v => a v ∈ᵥ b v) :=
+  DefinableRel.comp inferInstance ha hb
+private theorem hp_seq (ha : S1Fun a) : HPred Γ (fun v => Arithmetic.Seq (a v)) :=
+  DefinablePred.comp inferInstance ha
+private theorem hp_word (ha : S1Fun a) : HPred Γ (fun v => Word (a v)) :=
+  DefinablePred.comp inferInstance ha
+end FastH
+
 /-- Left identity `vecApp 0 v = v`. -/
 @[simp] theorem vecApp_nil (v : V) : vecApp 0 v = v := by simp [vecApp, vecAppConstruction]
 /-- Cons unfolding `vecApp (x ∷ u) v = x ∷ vecApp u v`. -/
@@ -1786,35 +1855,35 @@ instance vecApp_definable : 𝚺ᴬ₁-Function₂ (vecApp : V → V → V) := v
 /-- Right identity `vecApp u 0 = u`. -/
 @[simp] theorem vecApp_nil_right (u : V) : vecApp u 0 = u := by
   induction u using adjoin_ISigma1.sigma1_succ_induction
-  · definability
+  · change HPred 𝚺 _; fast_hp
   case nil => simp
   case adjoin x u ih => simp [ih]
 
 /-- Associativity of `vecApp`. -/
 theorem vecApp_assoc (u v w : V) : vecApp (vecApp u v) w = vecApp u (vecApp v w) := by
   induction u using adjoin_ISigma1.sigma1_succ_induction
-  · definability
+  · change HPred 𝚺 _; fast_hp
   case nil => simp
   case adjoin x u ih => simp [ih]
 
 /-- Length additivity `len (vecApp u v) = len u + len v`. -/
 @[simp] theorem len_vecApp (u v : V) : len (vecApp u v) = len u + len v := by
   induction u using adjoin_ISigma1.sigma1_succ_induction
-  · definability
+  · change HPred 𝚺 _; fast_hp
   case nil => simp
   case adjoin x u ih => simp [ih, add_assoc, add_comm 1 (len v)]
 
 /-- Appending singleton `?[x]` equals `concat u x`. -/
 theorem vecApp_singleton (u x : V) : vecApp u ?[x] = concat u x := by
   induction u using adjoin_ISigma1.sigma1_succ_induction
-  · definability
+  · change HPred 𝚺 _; fast_hp
   case nil => simp
   case adjoin a u ih => simp [ih]
 
 /-- Indexing `vecApp u v` at `i < len u` returns `u.[i]`. -/
 theorem vecApp_nth_left (u v : V) {i : V} (hi : i < len u) : (vecApp u v).[i] = u.[i] := by
   induction u using adjoin_ISigma1.pi1_succ_induction generalizing i
-  · definability
+  · change HPred 𝚷 _; fast_hp
   case nil => simp at hi
   case adjoin a u ih =>
     rcases zero_or_succ i with rfl | ⟨i, rfl⟩
@@ -1824,7 +1893,7 @@ theorem vecApp_nth_left (u v : V) {i : V} (hi : i < len u) : (vecApp u v).[i] = 
 /-- Indexing `vecApp u v` at `len u + i` returns `v.[i]`. -/
 theorem vecApp_nth_right (u v i : V) : (vecApp u v).[len u + i] = v.[i] := by
   induction u using adjoin_ISigma1.sigma1_succ_induction
-  · definability
+  · change HPred 𝚺 _; fast_hp
   case nil => simp
   case adjoin a u ih =>
     rw [vecApp_adjoin, len_adjoin, show len u + 1 + i = (len u + i) + 1 by ac_rfl,
@@ -1858,6 +1927,7 @@ def vecRevDef : 𝚺ᴬ₁.Semisentence 2 := vecRevBlueprint.resultDef
 instance vecRev_defined : 𝚺ᴬ₁-Function₁ (vecRev : V → V) via vecRevDef :=
   vecRevConstruction.result_defined
 instance vecRev_definable : 𝚺ᴬ₁-Function₁ (vecRev : V → V) := vecRev_defined.to_definable
+private theorem sf_vrev {k : Nat} {a : (Fin k → V) → V} (ha : S1Fun a) : S1Fun (fun v => vecRev (a v)) := Bounding.HierarchySymbol.DefinableFunction₁.comp ha
 
 /-- Reversal of empty vector `vecRev 0 = 0`. -/
 @[simp] theorem vecRev_nil : vecRev (0 : V) = 0 := by simp [vecRev, vecRevConstruction]
@@ -1867,7 +1937,9 @@ instance vecRev_definable : 𝚺ᴬ₁-Function₁ (vecRev : V → V) := vecRev_
 
 /-- Reverse-append `revApp u v := vecApp (vecRev u) v`. -/
 noncomputable def revApp (u v : V) : V := vecApp (vecRev u) v
-instance revApp_definable : 𝚺ᴬ₁-Function₂ (revApp : V → V → V) := by unfold revApp; definability
+instance revApp_definable : 𝚺ᴬ₁-Function₂ (revApp : V → V → V) := by
+  change S1Fun (fun w : Fin 2 → V => revApp (w 0) (w 1)); unfold revApp; fast_s1
+private theorem sf_rapp {k : Nat} {a b : (Fin k → V) → V} (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => revApp (a v) (b v)) := Bounding.HierarchySymbol.DefinableFunction₂.comp ha hb
 
 /-- Base case `revApp 0 v = v`. -/
 @[simp] theorem revApp_nil (v : V) : revApp 0 v = v := by simp [revApp]
@@ -1878,14 +1950,14 @@ instance revApp_definable : 𝚺ᴬ₁-Function₂ (revApp : V → V → V) := b
 /-- Composition identity `revApp (vecApp u v) acc = revApp v (revApp u acc)`. -/
 theorem revApp_vecApp (u v acc : V) : revApp (vecApp u v) acc = revApp v (revApp u acc) := by
   induction u using adjoin_ISigma1.pi1_succ_induction generalizing acc
-  · definability
+  · change HPred 𝚷 _; fast_hp
   case nil => simp
   case adjoin x u ih => simp [ih]
 
 /-- `vecRev` preserves vector length. -/
 @[simp] theorem len_vecRev (u : V) : len (vecRev u) = len u := by
   induction u using adjoin_ISigma1.sigma1_succ_induction
-  · definability
+  · change HPred 𝚺 _; fast_hp
   case nil => simp
   case adjoin x u ih => simp [ih]
 
@@ -1895,7 +1967,7 @@ theorem binarySymbols_vecRev {u m : V} (hu : BinarySymbols u m) : BinarySymbols 
     nth_mem_memVec (by simpa [hu.1] using hi)
   have hsub : ∀ v : V, ∀ x : V, x ∈ᵥ vecRev v → x ∈ᵥ v := by
     intro v; induction v using adjoin_ISigma1.pi1_succ_induction
-    · definability
+    · change HPred 𝚷 _; fast_hp
     case nil => simp
     case adjoin a v ih =>
       intro x hx
@@ -1916,7 +1988,7 @@ theorem binarySymbols_vecRev {u m : V} (hu : BinarySymbols u m) : BinarySymbols 
 @[simp] theorem vecRev_vecRev (u : V) : vecRev (vecRev u) = u := by
   have h : ∀ v acc : V, revApp (vecRev v) acc = vecApp v acc := by
     intro v; induction v using adjoin_ISigma1.pi1_succ_induction
-    · definability
+    · change HPred 𝚷 _; fast_hp
     case nil => simp
     case adjoin a v ih =>
       intro acc
@@ -1947,6 +2019,7 @@ instance ofTapeIter_ordered_defined : 𝚺ᴬ₁-Function₂[V] ofTapeIter via o
   .mk fun _ => by simp [ofTapeIterOrderedDef]
 instance ofTapeIter_definable : 𝚺ᴬ₁-Function₂[V] ofTapeIter :=
   ofTapeIter_ordered_defined.to_definable
+private theorem sf_oti {k : Nat} {a b : (Fin k → V) → V} (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => ofTapeIter (a v) (b v)) := Bounding.HierarchySymbol.DefinableFunction₂.comp ha hb
 
 /-- Reordered `𝚺ᴬ₁` defining formula of `tokIter` (argument order `v₀, t`). -/
 def tokIterOrderedDef : 𝚺ᴬ₁.Semisentence 3 := tokIterDef.rew (Rew.subst ![#0, #2, #1])
@@ -1954,6 +2027,7 @@ instance tokIter_ordered_defined : 𝚺ᴬ₁-Function₂[V] tokIter via tokIter
   .mk fun _ => by simp [tokIterOrderedDef]
 instance tokIter_ordered_definable : 𝚺ᴬ₁-Function₂[V] tokIter :=
   tokIter_ordered_defined.to_definable
+private theorem sf_titer {k : Nat} {a b : (Fin k → V) → V} (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => tokIter (a v) (b v)) := Bounding.HierarchySymbol.DefinableFunction₂.comp ha hb
 
 /-- Reordered `𝚺ᴬ₁` defining formula of `rpnIter` (argument order `rev₀, a, t`). -/
 def rpnIterOrderedDef : 𝚺ᴬ₁.Semisentence 4 := rpnIterDef.rew (Rew.subst ![#0, #3, #1, #2])
@@ -1961,11 +2035,17 @@ instance rpnIter_ordered_defined : 𝚺ᴬ₁-Function₃[V] rpnIter via rpnIter
   .mk fun _ => by simp [rpnIterOrderedDef]
 instance rpnIter_ordered_definable : 𝚺ᴬ₁-Function₃[V] rpnIter :=
   rpnIter_ordered_defined.to_definable
+private theorem sf_riter {k : Nat} {a b c : (Fin k → V) → V} (ha : S1Fun a) (hb : S1Fun b) (hc : S1Fun c) : S1Fun (fun v => rpnIter (a v) (b v) (c v)) := 
+  Bounding.HierarchySymbol.DefinableFunction₃.comp ha hb hc
 
-instance label_definable : 𝚺ᴬ₀-Function₁[V] label := by unfold label; definability
+instance label_definable : 𝚺ᴬ₀-Function₁[V] label := show 𝚺ᴬ₀-Function₁[V] (fun s => π₁ s) from inferInstance
 instance leftTape_definable : 𝚺ᴬ₀-Function₁[V] leftTape := left_defined.to_definable
 instance head_definable : 𝚺ᴬ₀-Function₁[V] head := head_defined.to_definable
 instance rightTape_definable : 𝚺ᴬ₀-Function₁[V] rightTape := right_defined.to_definable
+private theorem sf_lbl {k : Nat} {a : (Fin k → V) → V} (ha : S1Fun a) : S1Fun (fun v => label (a v)) := Bounding.HierarchySymbol.DefinableFunction₁.comp ha
+private theorem sf_ltp {k : Nat} {a : (Fin k → V) → V} (ha : S1Fun a) : S1Fun (fun v => leftTape (a v)) := Bounding.HierarchySymbol.DefinableFunction₁.comp ha
+private theorem sf_hd {k : Nat} {a : (Fin k → V) → V} (ha : S1Fun a) : S1Fun (fun v => head (a v)) := Bounding.HierarchySymbol.DefinableFunction₁.comp ha
+private theorem sf_rtp {k : Nat} {a : (Fin k → V) → V} (ha : S1Fun a) : S1Fun (fun v => rightTape (a v)) := Bounding.HierarchySymbol.DefinableFunction₁.comp ha
 
 /-- Base case `ofTapeIter w 0 = 0`. -/
 @[simp] theorem ofTapeIter_zero (w : V) : ofTapeIter w 0 = 0 := by simp [ofTapeIter, ofTapeConstruction]
@@ -1984,21 +2064,21 @@ instance ofTapeVec_definable : 𝚺ᴬ₁-Function₁[V] ofTapeVec := ofTapeVec_
 /-- `ofTapeIter w k` is always a valid HFS sequence. -/
 theorem ofTapeIter_seq (w k : V) : Seq (ofTapeIter w k) := by
   induction k using ISigma1.sigma1_succ_induction
-  · definability
+  · change HPred 𝚺 _; fast_hp
   case zero => simpa using (sequence_zero (V := V))
   case succ k ih => simpa using ih.seqCons (w.[k] - 1)
 
 /-- Length of `ofTapeIter w k` equals `k`. -/
 @[simp] theorem ofTapeIter_lh (w k : V) : lh (ofTapeIter w k) = k := by
   induction k using ISigma1.sigma1_succ_induction
-  · definability
+  · change HPred 𝚺 _; fast_hp
   case zero => simp
   case succ k ih => simp [ofTapeIter_seq w k, ih]
 
 /-- Element `i < k` of `ofTapeIter w k` equals `w.[i] - 1`. -/
 theorem ofTapeIter_znth (w : V) : ∀ k i : V, i < k → znth (ofTapeIter w k) i = w.[i] - 1 := by
   intro k; induction k using ISigma1.pi1_succ_induction
-  · definability
+  · change HPred 𝚷 _; fast_hp
   case zero => intro i hi; simp at hi
   case succ k ih =>
     intro i hi
@@ -2013,7 +2093,7 @@ theorem ofTapeIter_znth (w : V) : ∀ k i : V, i < k → znth (ofTapeIter w k) i
 theorem ofTapeVec_word {w m : V} (hw : BinarySymbols w m) : Word (ofTapeVec w) := by
   have hrec : ∀ k ≤ m, Word (ofTapeIter w k) := by
     intro k; induction k using ISigma1.pi1_succ_induction
-    · definability
+    · change HPred 𝚷 _; fast_hp
     case zero => intro _; simp
     case succ k ih =>
       intro hk
@@ -2049,7 +2129,61 @@ theorem input_ofTapeVec {w m : V} (hw : BinarySymbols w m) : input (ofTapeVec w)
 
 /-! ### RPN Structural Invariance, `arityHFS = 0`, and Arity Header Characterization -/
 
+private theorem vle {a b : Nat} (h : Nat.ble a b = true) : (a : V) ≤ (b : V) := by
+  exact_mod_cast Nat.le_of_ble_eq_true h
+local macro "vl" : term => `(vle rfl)
+private theorem vlt02 : (0 : V) < 2 := by norm_num
+private theorem vlt03 : (0 : V) < 3 := by norm_num
+private theorem vlt12 : (1 : V) < 2 := by norm_num
+private theorem vlt13 : (1 : V) < 3 := by norm_num
+private theorem vlt23 : (2 : V) < 3 := by norm_num
+private theorem vne01 : (0 : V) ≠ 1 := by norm_num
+private theorem vne02 : (0 : V) ≠ 2 := by norm_num
+private theorem ne_of_ge6 {x : V} (h : (6 : V) ≤ x) : x ≠ 1 ∧ x ≠ 2 ∧ x ≠ 3 ∧ x ≠ 4 ∧ x ≠ 5 :=
+  ⟨ne_of_gt (lt_of_lt_of_le (by norm_num) h), ne_of_gt (lt_of_lt_of_le (by norm_num) h),
+   ne_of_gt (lt_of_lt_of_le (by norm_num) h), ne_of_gt (lt_of_lt_of_le (by norm_num) h),
+   ne_of_gt (lt_of_lt_of_le (by norm_num) h)⟩
+private theorem vne12 : (1 : V) ≠ 2 := by norm_num
+private theorem vne21 : (2 : V) ≠ 1 := by norm_num
+private theorem vne61 : (6 : V) ≠ 1 := by norm_num
+private theorem vne16 : (1 : V) ≠ 6 := by norm_num
+private theorem vne10 : (1 : V) ≠ 0 := by norm_num
+private theorem vne20 : (2 : V) ≠ 0 := by norm_num
+private theorem vne30 : (3 : V) ≠ 0 := by norm_num
+private theorem vne40 : (4 : V) ≠ 0 := by norm_num
+private theorem vne50 : (5 : V) ≠ 0 := by norm_num
+private theorem vne60 : (6 : V) ≠ 0 := by norm_num
+private theorem vle12 : (1 : V) ≤ 2 := by norm_num
+private theorem vle18 : (1 : V) ≤ 8 := by norm_num
+private theorem hif1_V : (if (1 : V) = 2 then (2 : Fin 3) else 1) = 1 := by norm_num
+private theorem hif2_V : (if (2 : V) = 2 then (2 : Fin 3) else 1) = 2 := by simp
+private theorem bs_0 : BinarySymbols (0 : V) 0 := by simp [BinarySymbols]
+private theorem fz (x : V) : fstIdx (0 ∷ x) = 0 := by simp
+private theorem z_nle1 {a : V} {P : Prop} (h0 : a = 0) (h1 : 1 ≤ a) : P :=
+  absurd (h0 ▸ h1) (not_le_of_gt Arithmetic.zero_lt_one)
+private theorem mlL {a b c : V} (h : b ≤ c) : a * b ≤ a * c := Arithmetic.mul_le_mul_left h
+private theorem z0 {x : V} : (0 : V) ≤ x := Arithmetic.zero_le x
+private theorem add_le_r {a b c : V} (h : a ≤ b) : a + c ≤ b + c := add_le_add h (le_refl c)
+private theorem add_le_l {a b c : V} (h : b ≤ c) : a + b ≤ a + c := add_le_add (le_refl a) h
+private theorem mul_le_V {a b c d : V} (h1 : a ≤ b) (h2 : c ≤ d) : a * c ≤ b * d := mul_le_mul h1 h2 z0 z0
+private theorem le_two_mul (x : V) : x ≤ 2 * x := le_trans le_self_add (le_of_eq (two_mul x).symm)
+private theorem le_add_eq {a b c : V} (h : a + b = c) : a ≤ c := le_trans le_self_add (le_of_eq h)
+private theorem le_add_r {a b c : V} (h : a ≤ b) : a ≤ b + c := le_trans h le_self_add
+private theorem scc_add_mul1 (m x : V) : x + m * x = (m + 1) * x := by ring
+private theorem bs_step_sym {b : V} (hb : b < 2) : b + 1 = 1 ∨ b + 1 = 2 := by
+  rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb) with rfl | rfl
+  · exact Or.inl (zero_add 1)
+  · exact Or.inr one_add_one_eq_two
 private def BoolBitsVec (stk : V) : Prop := ∀ i < len stk, stk.[i] < 2
+private theorem rpnBranch_zero {a ts s : V} (h0 : fstIdx ts = 0) :
+    rpnBranch a ts s = ⟪sndIdx ts, ⟪1, 0 ∷ s⟫⟫ := by simp [rpnBranch, h0]
+private theorem rpnBranch_one_nz {a ts s : V} (h1 : fstIdx ts = 1) (hs : s ≠ 0) :
+    rpnBranch a ts s = ⟪sndIdx ts, ⟪1, (1 - fstIdx s) ∷ sndIdx s⟫⟫ := by simp [rpnBranch, h1, vne10, hs]
+private theorem rpnBranch_two_nz {a ts s : V} (h2 : fstIdx ts = 2) (hs : s ≠ 0 ∧ sndIdx s ≠ 0) :
+    rpnBranch a ts s = ⟪sndIdx ts, ⟪1, (fstIdx s * fstIdx (sndIdx s)) ∷ sndIdx (sndIdx s)⟫⟫ := by
+  simp [rpnBranch, h2, vne20, vne21, hs.1, hs.2]
+private theorem rpnBranch_else {a ts s : V} (h0 : fstIdx ts ≠ 0) (h1 : fstIdx ts ≠ 1) (h2 : fstIdx ts ≠ 2) :
+    rpnBranch a ts s = ⟪sndIdx ts, ⟪1, rpnBit a (fstIdx ts) ∷ s⟫⟫ := by simp [rpnBranch, h0, h1, h2]
 
 private theorem rpnIter_struct_indep (rev₀ a t : V) :
     let za := rpnIter rev₀ a t
@@ -2057,7 +2191,7 @@ private theorem rpnIter_struct_indep (rev₀ a t : V) :
     π₁ za = π₁ z0 ∧ π₁ (π₂ za) = π₁ (π₂ z0) ∧ len (π₂ (π₂ za)) = len (π₂ (π₂ z0)) ∧
       BoolBitsVec (π₂ (π₂ za)) := by
   induction t using ISigma1.pi1_succ_induction
-  · unfold BoolBitsVec; definability
+  · dsimp only [BoolBitsVec]; change HPred 𝚷 _; fast_hp
   case zero => simp [BoolBitsVec]
   case succ t ih =>
     rcases ih with ⟨hts, hok, hlen, hbits⟩
@@ -2070,36 +2204,34 @@ private theorem rpnIter_struct_indep (rev₀ a t : V) :
         rwa [hts, hok]
       simp only [hstop, hstop_a, ↓reduceIte]
       rw [hts]
-      dsimp only [rpnBranch]
       generalize hsa_def : π₂ (π₂ (rpnIter rev₀ a t)) = sa at hlen hbits ⊢
       generalize hs0_def : π₂ (π₂ (rpnIter rev₀ 0 t)) = s0 at hlen ⊢
       set ts := π₁ (rpnIter rev₀ 0 t)
       have hsa0 : sa = 0 ↔ s0 = 0 := by
         rw [← len_zero_iff_eq_nil (v := sa), ← len_zero_iff_eq_nil (v := s0), hlen]
       by_cases ht0 : fstIdx ts = 0
-      · refine ⟨by simp [ht0], by simp [ht0], by simp [ht0, hlen], fun i hi => ?_⟩
-        simp only [ht0, ↓reduceIte, pi₂_pair] at hi ⊢
+      · rw [rpnBranch_zero ht0, rpnBranch_zero ht0]
+        refine ⟨by simp, by simp, by simp [hlen], fun i hi => ?_⟩
+        simp only [pi₁_pair, pi₂_pair] at hi ⊢
         rcases zero_or_succ i with rfl | ⟨i, rfl⟩
         · simp
         · simpa using hbits i (by simpa using hi)
       · by_cases ht1 : fstIdx ts = 1
         · by_cases hs0 : s0 = 0
           · have hsa := hsa0.mpr hs0
-            simp [ht0, ht1, hs0, hsa, BoolBitsVec]
+            simp [rpnBranch, ht0, ht1, hs0, hsa, BoolBitsVec]
           · have hsa : sa ≠ 0 := mt hsa0.mp hs0
             rcases nil_or_adjoin sa with rfl | ⟨ba, tla, rfl⟩
             · exact absurd rfl hsa
             rcases nil_or_adjoin s0 with rfl | ⟨b0, tl0, rfl⟩
             · exact absurd rfl hs0
             have htl : len tla = len tl0 := by
-              simp only [len_adjoin] at hlen
-              exact add_right_cancel hlen
-            refine ⟨by simp [ht0, ht1], by simp [ht0, ht1],
-              by simp [ht0, ht1, htl], fun i hi => ?_⟩
-            simp only [ht0, ht1, adjoin_ne_zero, ↓reduceIte, pi₂_pair, fstIdx_adjoin,
-              sndIdx_adjoin] at hi ⊢
+              simp only [len_adjoin] at hlen; exact add_right_cancel hlen
+            rw [rpnBranch_one_nz ht1 hsa, rpnBranch_one_nz ht1 hs0]
+            refine ⟨by simp, by simp, by simp [htl], fun i hi => ?_⟩
+            simp only [pi₁_pair, pi₂_pair, fstIdx_adjoin, sndIdx_adjoin] at hi ⊢
             rcases zero_or_succ i with rfl | ⟨i, rfl⟩
-            · simpa using lt_of_le_of_lt (tsub_le_self : (1 : V) - ba ≤ 1) (by norm_num)
+            · simpa using lt_of_le_of_lt (tsub_le_self : (1 : V) - ba ≤ 1) vlt12
             · simpa using hbits (i + 1) (by simpa using hi)
         · by_cases ht2 : fstIdx ts = 2
           · have hsnd0 : sndIdx sa = 0 ↔ sndIdx s0 = 0 := by
@@ -2110,11 +2242,10 @@ private theorem rpnIter_struct_indep (rev₀ a t : V) :
               · simp at hlen
               · rw [sndIdx_adjoin, sndIdx_adjoin,
                   ← len_zero_iff_eq_nil (v := tla), ← len_zero_iff_eq_nil (v := tl0)]
-                simp only [len_adjoin] at hlen
-                rw [add_right_cancel hlen]
+                simp only [len_adjoin] at hlen; rw [add_right_cancel hlen]
             by_cases hbad : s0 = 0 ∨ sndIdx s0 = 0
             · have hbada : sa = 0 ∨ sndIdx sa = 0 := hbad.imp hsa0.mpr hsnd0.mpr
-              simp [ht0, ht1, ht2, hbad, hbada, BoolBitsVec]
+              simp [rpnBranch, ht0, ht1, ht2, hbad, hbada, BoolBitsVec]
             · have hbada : ¬(sa = 0 ∨ sndIdx sa = 0) := fun h => hbad (h.imp hsa0.mp hsnd0.mp)
               push Not at hbad hbada
               rcases nil_or_adjoin sa with rfl | ⟨ba1, tla1, rfl⟩
@@ -2126,18 +2257,17 @@ private theorem rpnIter_struct_indep (rev₀ a t : V) :
               rcases nil_or_adjoin tl01 with rfl | ⟨b02, tl02, rfl⟩
               · exact absurd (by simp) hbad.2
               have htl2 : len tla2 = len tl02 := by
-                simp only [len_adjoin] at hlen
-                exact add_right_cancel (add_right_cancel hlen)
+                simp only [len_adjoin] at hlen; exact add_right_cancel (add_right_cancel hlen)
               have hba1 : ba1 < 2 := by simpa using hbits 0 (by simp)
               have hba2 : ba2 < 2 := by simpa using hbits 1 (by simp [← add_assoc])
               have hprod : ba1 * ba2 < 2 := by
                 rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hba1) with rfl | rfl <;>
                   rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hba2) with rfl | rfl <;>
                   norm_num
-              refine ⟨by simp [ht0, ht1, ht2], by simp [ht0, ht1, ht2],
-                by simp [ht0, ht1, ht2, htl2], fun i hi => ?_⟩
-              simp only [ht0, ht1, ht2, adjoin_ne_zero, sndIdx_adjoin, or_self, ↓reduceIte,
-                pi₂_pair, fstIdx_adjoin] at hi ⊢
+              rw [rpnBranch_two_nz ht2 ⟨adjoin_ne_zero _ _, by simp⟩,
+                  rpnBranch_two_nz ht2 ⟨adjoin_ne_zero _ _, by simp⟩]
+              refine ⟨by simp, by simp, by simp [htl2], fun i hi => ?_⟩
+              simp only [pi₁_pair, pi₂_pair, fstIdx_adjoin, sndIdx_adjoin] at hi ⊢
               rcases zero_or_succ i with rfl | ⟨i, rfl⟩
               · simpa using hprod
               · have hi' : i < len tla2 := by simpa using hi
@@ -2150,9 +2280,9 @@ private theorem rpnIter_struct_indep (rev₀ a t : V) :
           · have hrbit : rpnBit a (fstIdx ts) < 2 := by
               classical
               dsimp only [rpnBit]; split_ifs <;> norm_num
-            refine ⟨by simp [ht0, ht1, ht2], by simp [ht0, ht1, ht2],
-              by simp [ht0, ht1, ht2, hlen], fun i hi => ?_⟩
-            simp only [ht0, ht1, ht2, ↓reduceIte, pi₂_pair] at hi ⊢
+            rw [rpnBranch_else ht0 ht1 ht2, rpnBranch_else ht0 ht1 ht2]
+            refine ⟨by simp, by simp, by simp [hlen], fun i hi => ?_⟩
+            simp only [pi₁_pair, pi₂_pair] at hi ⊢
             rcases zero_or_succ i with rfl | ⟨i, rfl⟩
             · simpa using hrbit
             · simpa using hbits i (by simpa using hi)
@@ -2209,7 +2339,7 @@ private theorem tokIter_tokens_lt (v₀ t : V) :
     ∀ i < len (rightTape (π₂ (tokIter v₀ t))),
       (rightTape (π₂ (tokIter v₀ t))).[i] < leftTape (π₂ (tokIter v₀ t)) + 3 := by
   induction t using ISigma1.pi1_succ_induction
-  · definability
+  · change HPred 𝚷 _; fast_hp
   case zero => simp
   case succ t ih =>
     simp only [tokIter_succ, tokStepV]
@@ -2226,7 +2356,7 @@ private theorem tokIter_tokens_lt (v₀ t : V) :
           · by_cases hs : sym = 2 <;> simp only [hp0, hp1, hp2, hs, ↓reduceIte, state_right,
               state_left, len_adjoin]
             · intro i hi; rcases zero_or_succ i with rfl | ⟨i, rfl⟩
-              · simp; exact lt_of_lt_of_le (by norm_num : (1 : V) < 3) le_add_self
+              · simp; exact lt_of_lt_of_le vlt13 le_add_self
               · simpa using ih i (by simpa using hi)
             · intro i hi; rcases zero_or_succ i with rfl | ⟨i, rfl⟩
               · simp
@@ -2236,7 +2366,7 @@ private theorem tokIter_tokens_lt (v₀ t : V) :
               · simpa [hp0, hp1, hp2, hp3, hs] using ih
               · simp only [hp0, hp1, hp2, hp3, hs, ↓reduceIte, state_right, state_left, len_adjoin]
                 intro i hi; rcases zero_or_succ i with rfl | ⟨i, rfl⟩
-                · simp; exact lt_of_lt_of_le (by norm_num : (2 : V) < 3) le_add_self
+                · simp; exact lt_of_lt_of_le vlt23 le_add_self
                 · simpa using ih i (by simpa using hi)
             · by_cases hp4 : label st = 4
               · by_cases hs : sym = 2 <;> simp [hp0, hp1, hp2, hp3, hp4, hs]
@@ -2257,7 +2387,7 @@ private theorem rpnIter_tokens_lt_three {rev₀ : V} (h : ∀ i < len rev₀, re
     (∀ i < len (π₁ (rpnIter rev₀ a t)), (π₁ (rpnIter rev₀ a t)).[i] < 3) ∧
       rpnIter rev₀ a t = rpnIter rev₀ 0 t := by
   induction t using ISigma1.pi1_succ_induction
-  · definability
+  · change HPred 𝚷 _; fast_hp
   case zero => exact ⟨by simpa using h, by simp⟩
   case succ t ih =>
     obtain ⟨hts_lt, heq⟩ := ih
@@ -2349,50 +2479,10 @@ instance tokStepV_definable : 𝚺ᴬ₁-Function₁[V] tokStepV := tokStepV_def
 instance tokNextState_defined : 𝚺ᴬ₁-Function₂[V] tokNextState via tokNextStateDef :=
   .mk fun v => by rw [Matrix.fun_eq_vec_three v]; exact tokNextStateDef_eval _ _ _
 instance tokNextState_definable : 𝚺ᴬ₁-Function₂[V] tokNextState := tokNextState_defined.to_definable
+private theorem sf_tok {k : Nat} {a b c : (Fin k → V) → V} (ha : S1Fun a) (hb : S1Fun b) (hc : S1Fun c) : S1Fun (fun v => tokFrom (a v) (b v) (c v)) := 
+  Bounding.HierarchySymbol.DefinableFunction₃.comp ha hb hc
+private theorem sf_tnext {k : Nat} {a b : (Fin k → V) → V} (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => tokNextState (a v) (b v)) := Bounding.HierarchySymbol.DefinableFunction₂.comp ha hb
 
-private def HPred (Γ : SigmaPiDelta) {k : Nat} (P : (Fin k → V) → Prop) : Prop :=
-  (Bounding.HierarchySymbol.mk (ℬ := ℬ[<, ℒₒᵣ]) Γ 1).Definable P
-private def S1Fun {k : Nat} (f : (Fin k → V) → V) : Prop := 𝚺ᴬ₁.DefinableFunction f
-
-section FastH
-open Bounding.HierarchySymbol
-variable {Γ : SigmaPiDelta} {k : Nat} {a b c d : (Fin k → V) → V} {R S : (Fin k → V) → Prop}
-private theorem sf_proj (i : Fin k) : S1Fun (fun w : Fin k → V => w i) := DefinableFunction.var i
-private theorem sf_const (c : V) : S1Fun (fun _ : Fin k → V => c) := DefinableFunction.const c
-private theorem sf_add (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => a v + b v) := DefinableFunction₂.comp ha hb
-private theorem sf_mul (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => a v * b v) := DefinableFunction₂.comp ha hb
-private theorem sf_adj (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => a v ∷ b v) := DefinableFunction₂.comp ha hb
-private theorem sf_pair (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => ⟪a v, b v⟫) := DefinableFunction₂.comp ha hb
-private theorem sf_pi1 (ha : S1Fun a) : S1Fun (fun v => π₁ (a v)) := DefinableFunction₁.comp ha
-private theorem sf_pi2 (ha : S1Fun a) : S1Fun (fun v => π₂ (a v)) := DefinableFunction₁.comp ha
-private theorem sf_len (ha : S1Fun a) : S1Fun (fun v => len (a v)) := DefinableFunction₁.comp ha
-private theorem sf_lbl (ha : S1Fun a) : S1Fun (fun v => label (a v)) := DefinableFunction₁.comp ha
-private theorem sf_ltp (ha : S1Fun a) : S1Fun (fun v => leftTape (a v)) := DefinableFunction₁.comp ha
-private theorem sf_hd (ha : S1Fun a) : S1Fun (fun v => head (a v)) := DefinableFunction₁.comp ha
-private theorem sf_rtp (ha : S1Fun a) : S1Fun (fun v => rightTape (a v)) := DefinableFunction₁.comp ha
-private theorem sf_state (ha : S1Fun a) (hb : S1Fun b) (hc : S1Fun c) (hd : S1Fun d) : S1Fun (fun v => state (a v) (b v) (c v) (d v)) := sf_pair ha (sf_pair hb (sf_pair hc hd))
-private theorem sf_vapp (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => vecApp (a v) (b v)) := DefinableFunction₂.comp ha hb
-private theorem sf_vrev (ha : S1Fun a) : S1Fun (fun v => vecRev (a v)) := DefinableFunction₁.comp ha
-private theorem sf_titer (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => tokIter (a v) (b v)) := DefinableFunction₂.comp ha hb
-private theorem sf_riter (ha : S1Fun a) (hb : S1Fun b) (hc : S1Fun c) : S1Fun (fun v => rpnIter (a v) (b v) (c v)) := DefinableFunction₃.comp ha hb hc
-private theorem sf_tok (ha : S1Fun a) (hb : S1Fun b) (hc : S1Fun c) : S1Fun (fun v => tokFrom (a v) (b v) (c v)) := DefinableFunction₃.comp ha hb hc
-private theorem sf_tnext (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => tokNextState (a v) (b v)) := DefinableFunction₂.comp ha hb
-private theorem sf_rep (ha : S1Fun a) (hb : S1Fun b) (hc : S1Fun c) : S1Fun (fun v => repeatCons (a v) (b v) (c v)) := DefinableFunction₃.comp ha hb hc
-private theorem sf_conc (ha : S1Fun a) (hb : S1Fun b) : S1Fun (fun v => concat (a v) (b v)) := DefinableFunction₂.comp ha hb
-private theorem hp_and (hR : HPred Γ R) (hS : HPred Γ S) : HPred Γ (fun v => R v ∧ S v) := Definable.and hR hS
-private theorem hp_or (hR : HPred Γ R) (hS : HPred Γ S) : HPred Γ (fun v => R v ∨ S v) := Definable.or hR hS
-private theorem hp_imp (hR : HPred Γ.alt R) (hS : HPred Γ S) : HPred Γ (fun v => R v → S v) := Definable.imp hR hS
-private theorem hp_not (hR : HPred Γ.alt R) : HPred Γ (fun v => ¬R v) := Definable.not hR
-private theorem hp_all {P : (Fin k → V) → V → Prop} (hP : HPred 𝚷 fun w => P (w ·.succ) (w 0)) : HPred 𝚷 (fun v => ∀ x, P v x) := Definable.all hP
-private theorem hp_exs {P : (Fin k → V) → V → Prop} (hP : HPred 𝚺 fun w => P (w ·.succ) (w 0)) : HPred 𝚺 (fun v => ∃ x, P v x) := Definable.exs hP
-private theorem hp_const (p : Prop) : HPred Γ (fun _ : Fin k → V => p) := Definable.const
-private theorem hp_eq (ha : S1Fun a) (hb : S1Fun b) : HPred Γ (fun v => a v = b v) := DefinableRel.comp (by definability) ha hb
-private theorem hp_lt (ha : S1Fun a) (hb : S1Fun b) : HPred Γ (fun v => a v < b v) := DefinableRel.comp (by definability) ha hb
-private theorem hp_le (ha : S1Fun a) (hb : S1Fun b) : HPred Γ (fun v => a v ≤ b v) := DefinableRel.comp (by definability) ha hb
-private theorem hp_ne (ha : S1Fun a) (hb : S1Fun b) : HPred Γ (fun v => a v ≠ b v) := hp_not (hp_eq ha hb)
-private theorem hp_bs (ha : S1Fun a) (hb : S1Fun b) : HPred Γ (fun v => BinarySymbols (a v) (b v)) :=
-  DefinableRel.comp (by dsimp [DefinableRel, BinarySymbols]; definability) ha hb
-end FastH
 
 
 /-- Zero-step identity `tokFrom v₀ st₀ 0 = ⟪v₀, st₀⟫`. -/
@@ -2420,7 +2510,7 @@ theorem tokFrom_succ_front (a v st₀ t : V) :
 /-- After `len u` steps, `tokFrom u st₀ (len u)` has consumed the entire input tape (`π₁ = 0`). -/
 theorem tokFrom_fst_nil (u : V) : ∀ st₀ : V, π₁ (tokFrom u st₀ (len u)) = 0 := by
   induction u using adjoin_ISigma1.pi1_succ_induction
-  · definability
+  · change HPred 𝚷 _; fast_hp
   case nil => intro st₀; simp
   case adjoin a u ih => intro st₀; rw [len_adjoin, tokFrom_succ_front]; exact ih _
 
@@ -2630,7 +2720,7 @@ theorem rpnFrom_step_front (rev₀ a r₀ t : V) :
 /-- Error flag `0` (`⟪0, s⟫`) is absorbing under `rpnFrom`. -/
 theorem rpnFrom_zero_ok (u a s t : V) : π₂ (rpnFrom u a ⟪0, s⟫ t) = ⟪0, s⟫ := by
   induction t using ISigma1.sigma1_succ_induction
-  · definability
+  · change HPred 𝚺 _; fast_hp
   case zero => simp
   case succ t ih =>
     rw [rpnFrom_succ, rpnStepV]
@@ -2639,7 +2729,8 @@ theorem rpnFrom_zero_ok (u a s t : V) : π₂ (rpnFrom u a ⟪0, s⟫ t) = ⟪0,
 
 /-- Full RPN evaluation of token stream `ts` under bitset assignment `a` from state `r₀`. -/
 noncomputable def rpnEval (ts a r₀ : V) : V := π₂ (rpnFrom ts a r₀ (len ts))
-instance rpnEval_definable : 𝚺ᴬ₁-Function₃[V] rpnEval := by unfold rpnEval; definability
+instance rpnEval_definable : 𝚺ᴬ₁-Function₃[V] rpnEval := by
+  change S1Fun (fun w : Fin 3 → V => rpnEval (w 0) (w 1) (w 2)); unfold rpnEval; fast_s1
 
 /-- Empty token stream leaves RPN state `r₀` unchanged. -/
 @[simp] theorem rpnEval_nil (a r₀ : V) : rpnEval 0 a r₀ = r₀ := by simp [rpnEval]
@@ -2681,9 +2772,9 @@ theorem rpnEval_tok2 (ts a stk : V) :
 /-- Variable token `k + 3` pushes `rpnBit a (k + 3)` onto the RPN stack. -/
 theorem rpnEval_tokVar (k ts a stk : V) :
     rpnEval ((k + 3) ∷ ts) a ⟪1, stk⟫ = rpnEval ts a ⟪1, rpnBit a (k + 3) ∷ stk⟫ := by
-  have h0 : k + 3 ≠ 0 := ne_of_gt (lt_of_lt_of_le (by norm_num : (0 : V) < 3) le_add_self)
-  have h1 : k + 3 ≠ 1 := ne_of_gt (lt_of_lt_of_le (by norm_num : (1 : V) < 3) le_add_self)
-  have h2 : k + 3 ≠ 2 := ne_of_gt (lt_of_lt_of_le (by norm_num : (2 : V) < 3) le_add_self)
+  have h0 : k + 3 ≠ 0 := ne_of_gt (lt_of_lt_of_le vlt03 le_add_self)
+  have h1 : k + 3 ≠ 1 := ne_of_gt (lt_of_lt_of_le vlt13 le_add_self)
+  have h2 : k + 3 ≠ 2 := ne_of_gt (lt_of_lt_of_le vlt23 le_add_self)
   rw [rpnEval_adjoin_ok]
   simp [rpnBranch, h0, h1, h2, rpnEval]
 
@@ -2692,7 +2783,8 @@ def liftAssign (bit : Bool) (a' : V) : V :=
   if bit then 2 * a' + 1 else 2 * a'
 
 instance liftAssign_definable (bit : Bool) : 𝚺ᴬ₁-Function₁[V] (liftAssign bit) := by
-  unfold liftAssign; cases bit <;> simp only [↓reduceIte, Bool.false_eq_true] <;> definability
+  change S1Fun (fun w : Fin 1 → V => liftAssign bit (w 0))
+  unfold liftAssign; cases bit <;> simp only [↓reduceIte, Bool.false_eq_true] <;> fast_s1
 
 /-- Bit `0` of `liftAssign bit a'` is set iff `bit = true`. -/
 @[simp] theorem zero_mem_liftAssign (bit : Bool) (a' : V) :
@@ -2770,7 +2862,8 @@ theorem rpnBit_liftAssign_shift (bit : Bool) (c' a' : V) :
 
 /-- Tokenizer state reached after feeding reversed cons-vector `u` starting from `state 0 0 0 0`. -/
 noncomputable def tokVec (u : V) : V := π₂ (tokFrom (vecRev u) (state 0 0 0 0) (len u))
-instance tokVec_definable : 𝚺ᴬ₁-Function₁[V] tokVec := by unfold tokVec; definability
+instance tokVec_definable : 𝚺ᴬ₁-Function₁[V] tokVec := by
+  change S1Fun (fun w : Fin 1 → V => tokVec (w 0)); unfold tokVec; fast_s1
 
 /-- `tokVec 0 = state 0 0 0 0`. -/
 @[simp] theorem tokVec_nil : tokVec (0 : V) = state 0 0 0 0 := by simp [tokVec]
@@ -2980,7 +3073,7 @@ noncomputable def restrictVecV (bit : Bool) (w : V) : V :=
   vecRev (π₂ (π₂ (restFrom bit (sndIdx w) ⟪0, 0⟫ (len (sndIdx w)))))
 
 instance restrictVecV_definable (bit : Bool) : 𝚺ᴬ₁-Function₁[V] (restrictVecV bit) := by
-  unfold restrictVecV; definability
+  change S1Fun (fun w : Fin 1 → V => restrictVecV bit (w 0)); unfold restrictVecV; fast_s1
 
 private theorem binarySymbols_adjoin_one {u : V} (hu : BinarySymbols u (len u)) :
     BinarySymbols (1 ∷ u) (len (1 ∷ u)) := by
@@ -3071,6 +3164,24 @@ private theorem tokNextState_label_six {sym st : V} (h : label st = 6) :
     restNext bit sym ⟪6, out⟫ = if sym = 2 then ⟪6, 2 ∷ out⟫ else ⟪1, 1 ∷ out⟫ := by
   simp [restNext]
 
+private theorem restNext_bs (bit : Bool) (rph : V) {sym out : V}
+    (hbout : BinarySymbols out (len out)) (hsym : sym = 1 ∨ sym = 2) :
+    BinarySymbols (π₂ (restNext bit sym ⟪rph, out⟫)) (len (π₂ (restNext bit sym ⟪rph, out⟫))) := by
+  have h1 := binarySymbols_adjoin_one hbout
+  have h2 := binarySymbols_adjoin_two hbout
+  have h12 := binarySymbols_adjoin_one h2
+  have h222 := binarySymbols_adjoin_two (binarySymbols_adjoin_two h2)
+  have hv := binarySymbols_var0Out bit hbout
+  simp only [len_adjoin] at h1 h2 h12 h222
+  by_cases h0 : rph = 0; · subst h0; rcases hsym with rfl | rfl <;> simp [vne12, h1, h2]
+  by_cases h1r : rph = 1; · subst h1r; rcases hsym with rfl | rfl <;> simp [vne12, h1, hbout]
+  by_cases h2r : rph = 2; · subst h2r; rcases hsym with rfl | rfl <;> simp [vne12, h1, h2]
+  by_cases h3r : rph = 3; · subst h3r; rcases hsym with rfl | rfl <;> simp [vne12, h12, hbout]
+  by_cases h4r : rph = 4; · subst h4r; rcases hsym with rfl | rfl <;> simp [vne12, hbout]
+  by_cases h5r : rph = 5; · subst h5r; rcases hsym with rfl | rfl <;> simp [vne12, hv, h222]
+  dsimp only [restNext]; simp only [pi₁_pair, pi₂_pair, h0, h1r, h2r, h3r, h4r, h5r, ↓reduceIte]
+  split_ifs <;> simp [hbout, h1, h2]
+
 private theorem restFrom_phase_inv_aux (bit : Bool) {tl : V} (htl : BinarySymbols tl (len tl)) :
     ∀ t : V, len tl < t ∨
       (π₁ (restFrom bit tl ⟪0, 0⟫ t) = π₁ (tokFrom tl (state 0 1 0 0) t) ∧
@@ -3118,17 +3229,7 @@ private theorem restFrom_phase_inv_aux (bit : Bool) {tl : V} (htl : BinarySymbol
       generalize π₂ rst = out at hrst_eta
       subst hrst_eta
       simp only [pi₁_pair, pi₂_pair] at hbout hrel ⊢
-      have h12 : (1 : V) ≠ 2 := by norm_num
-      refine ⟨trivial, hbrem', hlrem', ?_, ?_⟩
-      · have hb1 := binarySymbols_adjoin_one hbout
-        have hb2 := binarySymbols_adjoin_two hbout
-        have hb12 := binarySymbols_adjoin_one hb2
-        have hb222 := binarySymbols_adjoin_two (binarySymbols_adjoin_two hb2)
-        have hbv := binarySymbols_var0Out bit hbout
-        simp only [len_adjoin] at hb1 hb2 hb12 hb222
-        dsimp only [restNext]; simp only [pi₁_pair, pi₂_pair]
-        rcases hsym with rfl | rfl <;> simp only [h12, ↓reduceIte] <;> split_ifs <;>
-          simp [hbout, hb1, hb2, hb12, hb222, hbv]
+      refine ⟨trivial, hbrem', hlrem', restNext_bs bit rph hbout hsym, ?_⟩
       · set ost := tokVec out
         have host_eta : tokVec out = state (label ost) (leftTape ost) (head ost) (rightTape ost) :=
           (state_eta ost).symm
@@ -3142,22 +3243,22 @@ private theorem restFrom_phase_inv_aux (bit : Bool) {tl : V} (htl : BinarySymbol
         · rw [hst_eta, hls, hlt]
           have ho : tokVec out = state 0 (leftTape ost) (head ost) (rightTape ost) := by rwa [hlo] at host_eta
           rcases hsym with rfl | rfl
-          · right; right; left; simp [ho, h12, hlen]
+          · right; right; left; simp [ho, vne12, hlen]
           · right; left; simp [ho, hlen]
         · rw [hst_eta, hls, hlt]
           have ho : tokVec out = state 1 (leftTape ost) (head ost) (rightTape ost) := by rwa [hlo] at host_eta
           rcases hsym with rfl | rfl
-          · right; right; right; left; simp [ho, h12, hle]
+          · right; right; right; left; simp [ho, vne12, hle]
           · right; right; right; right; left; simp [ho, hpos, hle]
         · rw [hst_eta, hls, hlt]
           have ho : tokVec out = state 2 (leftTape ost) (head ost) (rightTape ost) := by rwa [hlo] at host_eta
-          rcases hsym with rfl | rfl <;> (right; right; left; simp [ho, h12, hle])
+          rcases hsym with rfl | rfl <;> (right; right; left; simp [ho, vne12, hle])
         · rw [hst_eta, hls, hlt]
           have ho : tokVec out = state 1 (leftTape ost) (head ost) (rightTape ost) := by rwa [hlo] at host_eta
           rcases hsym with rfl | rfl
           · right; right; left
             have hlen2 : len out + 1 + 1 ≤ t + 1 := add_le_add hle (le_refl 1)
-            simp [ho, h12, hlen2]
+            simp [ho, vne12, hlen2]
           · right; right; right; right; right; left
             have hlen2 : len out + 2 ≤ t + 1 := by
               rw [show len out + 2 = (len out + 1) + 1 by oring]; exact add_le_add hle (le_refl 1)
@@ -3165,7 +3266,7 @@ private theorem restFrom_phase_inv_aux (bit : Bool) {tl : V} (htl : BinarySymbol
         · rw [hst_eta, hls, hlt]
           have ho : tokVec out = state 1 (leftTape ost) (head ost) (rightTape ost) := by rwa [hlo] at host_eta
           rcases hsym with rfl | rfl
-          · left; simp [h12]
+          · left; simp [vne12]
           · right; right; right; right; right; right; left
             have hlen3 : len out + 3 ≤ t + 1 := by
               rw [show len out + 3 = (len out + 2) + 1 by oring]; exact add_le_add hle (le_refl 1)
@@ -3181,11 +3282,11 @@ private theorem restFrom_phase_inv_aux (bit : Bool) {tl : V} (htl : BinarySymbol
                       rw [show len out + 3 = len out + 1 + 1 + 1 by oring]; exact le_self_add
                   _ ≤ t := hle
                   _ ≤ t + 1 := le_self_add
-              simp [var0Out, ho, h12, hlt0, hlen0]
+              simp [var0Out, ho, vne12, hlt0, hlen0]
             · have hlen1 : len out + 1 + 1 + 1 + 1 ≤ t + 1 := by
                 rw [show len out + 1 + 1 + 1 + 1 = (len out + 3) + 1 by oring]
                 exact add_le_add hle (le_refl 1)
-              simp [var0Out, ho, h12, hlt0, hlen1]
+              simp [var0Out, ho, vne12, hlt0, hlen1]
           · right; right; right; right; right; right; right
             have hlen3 : len out + 1 + 1 + 1 ≤ t + 1 := by
               calc len out + 1 + 1 + 1 = len out + 3 := by oring
@@ -3198,10 +3299,10 @@ private theorem restFrom_phase_inv_aux (bit : Bool) {tl : V} (htl : BinarySymbol
           · by_cases hc : head ost < leftTape ost
             · right; right; left
               have hc1 : head ost + 1 < leftTape ost + 1 := add_lt_add_of_lt_of_le hc (le_refl 1)
-              simp [ho, h12, hc, hc1, hle]
+              simp [ho, vne12, hc, hc1, hle]
             · left
               have hc1 : ¬(head ost + 1 < leftTape ost + 1) := by simpa using hc
-              simp [h12, hc1]
+              simp [vne12, hc1]
           · right; right; right; right; right; right; right
             simp [ho, hle]
     · exact Or.inl (lt_of_not_ge ht1)
@@ -3264,13 +3365,7 @@ private theorem restFrom_rpn_inv (bit : Bool) {tl : V} (htl : BinarySymbols tl (
       intro h1 h2 u hu
       simpa [hst_def, hrst_def, hout_def] using ih ht (by simpa [hst_def] using h1)
         (by simpa [hrst_def, hrph_def] using h2) u hu
-    have h12 : (1 : V) ≠ 2 := by norm_num
-    have n10 : (1 : V) ≠ 0 := by norm_num
-    have n20 : (2 : V) ≠ 0 := by norm_num
-    have n30 : (3 : V) ≠ 0 := by norm_num
-    have n40 : (4 : V) ≠ 0 := by norm_num
-    have n50 : (5 : V) ≠ 0 := by norm_num
-    have n60 : (6 : V) ≠ 0 := by norm_num
+
     set ost := tokVec out
     have host_eta : tokVec out = state (label ost) (leftTape ost) (head ost) (rightTape ost) :=
       (state_eta ost).symm
@@ -3284,42 +3379,42 @@ private theorem restFrom_rpn_inv (bit : Bool) {tl : V} (htl : BinarySymbols tl (
     · rw [hst_eta, hls]
       have ho : tokVec out = state 0 (leftTape ost) (head ost) (rightTape ost) := by rwa [hlo] at host_eta
       rcases hsym with rfl | rfl
-      · simp [ho, h12]
+      · simp [ho, vne12]
       · exfalso; apply hr0'; simp
-    · have ih' := ih_step (by rw [hls]; norm_num) n10 ⟪1, stk⟫ (Or.inr (by simp))
+    · have ih' := ih_step (by rw [hls]; norm_num) vne10 ⟪1, stk⟫ (Or.inr (by simp))
       rw [hst_eta, hls]
       have ho : tokVec out = state 1 (leftTape ost) (head ost) (rightTape ost) := by rwa [hlo] at host_eta
-      rcases hsym with rfl | rfl <;> simpa [ho, h12] using ih'
+      rcases hsym with rfl | rfl <;> simpa [ho, vne12] using ih'
     · have hne_st : label st ≠ 6 := by rw [hls]; norm_num
       rw [hst_eta, hls]
       have ho : tokVec out = state 2 (leftTape ost) (head ost) (rightTape ost) := by rwa [hlo] at host_eta
       rcases hsym with rfl | rfl
-      · simp only [restNext_2, tokNextState_st2, ho, h12, ↓reduceIte, pi₂_pair,
+      · simp only [restNext_2, tokNextState_st2, ho, vne12, ↓reduceIte, pi₂_pair,
           tokVec_adjoin, state_right, rpnEval_tok0]
-        exact ih_step hne_st n20 _ (Or.inr (by simp))
+        exact ih_step hne_st vne20 _ (Or.inr (by simp))
       · simp only [restNext_2, tokNextState_st2, ho, ↓reduceIte, pi₂_pair,
           tokVec_adjoin, state_right, rpnEval_tok1]
         by_cases hs : stk = 0
         · simp [hs]
         · simp only [hs, ↓reduceIte]
-          exact ih_step hne_st n20 _ (Or.inr (by simp))
+          exact ih_step hne_st vne20 _ (Or.inr (by simp))
     · have hne_st : label st ≠ 6 := by rw [hls]; norm_num
       rw [hst_eta, hls]
       have ho : tokVec out = state 1 (leftTape ost) (head ost) (rightTape ost) := by rwa [hlo] at host_eta
       rcases hsym with rfl | rfl
-      · simp only [restNext_3, tokNextState_st3, ho, h12, ↓reduceIte, pi₂_pair,
+      · simp only [restNext_3, tokNextState_st3, ho, vne12, ↓reduceIte, pi₂_pair,
           tokVec_adjoin, tokNextState_st1, state_right, rpnEval_tok2]
         by_cases hs : stk = 0 ∨ sndIdx stk = 0
         · simp [hs]
         · simp only [hs, ↓reduceIte]
-          exact ih_step hne_st n30 _ (Or.inr (by simp))
-      · simpa [ho] using ih_step hne_st n30 ⟪1, stk⟫ (Or.inr (by simp))
+          exact ih_step hne_st vne30 _ (Or.inr (by simp))
+      · simpa [ho] using ih_step hne_st vne30 ⟪1, stk⟫ (Or.inr (by simp))
     · have hne_st : label st ≠ 6 := by rw [hls]; norm_num
       rw [hst_eta, hls] at hne6 ⊢
       have ho : tokVec out = state 1 (leftTape ost) (head ost) (rightTape ost) := by rwa [hlo] at host_eta
       rcases hsym with rfl | rfl
-      · exfalso; apply hne6; simp [h12]
-      · simpa [ho] using ih_step hne_st n40 ⟪1, stk⟫ (Or.inr (by simp))
+      · exfalso; apply hne6; simp [vne12]
+      · simpa [ho] using ih_step hne_st vne40 ⟪1, stk⟫ (Or.inr (by simp))
     · have hne_st : label st ≠ 6 := by rw [hls]; norm_num
       rw [hst_eta, hls, hlt, hhd]
       have ho : tokVec out = state 1 (leftTape ost) (head ost) (rightTape ost) := by rwa [hlo] at host_eta
@@ -3327,35 +3422,35 @@ private theorem restFrom_rpn_inv (bit : Bool) {tl : V} (htl : BinarySymbols tl (
       · have hlt0 : (0 : V) < leftTape ost + 1 := by simp
         have h3 : (3 : V) = 0 + 3 := by simp
         cases bit
-        · simp only [restNext_5, var0Out, Bool.false_eq_true, tokNextState_st5, ho, h12, hlt0,
+        · simp only [restNext_5, var0Out, Bool.false_eq_true, tokNextState_st5, ho, vne12, hlt0,
             ↓reduceIte, pi₂_pair, tokVec_adjoin, tokNextState_st1, tokNextState_st2, state_right,
             zero_add, rpnEval_tok0]
           rw [h3, rpnEval_tokVar 0, ← h3, rpnBit_liftAssign_three false a',
             show (if false = true then (1 : V) else 0) = 0 from rfl]
-          exact ih_step hne_st n50 ⟪1, 0 ∷ stk⟫ (Or.inr (by simp))
+          exact ih_step hne_st vne50 ⟪1, 0 ∷ stk⟫ (Or.inr (by simp))
         · rw [restNext_5, tokNextState_st5]
-          simp only [h12, hlt0, ↓reduceIte, pi₂_pair, zero_add, state_right]
+          simp only [vne12, hlt0, ↓reduceIte, pi₂_pair, zero_add, state_right]
           rw [var0Out]
-          simp only [h12, ↓reduceIte, tokVec_adjoin, ho, tokNextState_st1, tokNextState_st2, state_right]
+          simp only [vne12, ↓reduceIte, tokVec_adjoin, ho, tokNextState_st1, tokNextState_st2, state_right]
           rw [rpnEval_tok0, rpnEval_tok1]
           simp only [adjoin_ne_zero, ↓reduceIte, fstIdx_adjoin, sndIdx_adjoin, tsub_zero]
           rw [h3, rpnEval_tokVar 0, ← h3, rpnBit_liftAssign_three true a',
             show (if true = true then (1 : V) else 0) = 1 from rfl]
-          exact ih_step hne_st n50 ⟪1, 1 ∷ stk⟫ (Or.inr (by simp))
-      · simpa [ho] using ih_step hne_st n50 ⟪1, stk⟫ (Or.inr (by simp))
+          exact ih_step hne_st vne50 ⟪1, 1 ∷ stk⟫ (Or.inr (by simp))
+      · simpa [ho] using ih_step hne_st vne50 ⟪1, stk⟫ (Or.inr (by simp))
     · have hne_st : label st ≠ 6 := by rw [hls]; norm_num
       rw [hst_eta, hls, hlt, hhd] at hne6 ⊢
       have ho : tokVec out = state 5 (leftTape ost) (head ost) (rightTape ost) := by rwa [hlo] at host_eta
       rcases hsym with rfl | rfl
       · by_cases hc : head ost < leftTape ost
         · have hc1 : head ost + 1 < leftTape ost + 1 := add_lt_add_of_lt_of_le hc (le_refl 1)
-          simp only [restNext_6, tokNextState_st5, ho, h12, hc, hc1, ↓reduceIte,
+          simp only [restNext_6, tokNextState_st5, ho, vne12, hc, hc1, ↓reduceIte,
             pi₂_pair, tokVec_adjoin, state_right, rpnEval_tokVar, rpnBit_liftAssign_shift]
-          exact ih_step hne_st n60 _ (Or.inr (by simp))
+          exact ih_step hne_st vne60 _ (Or.inr (by simp))
         · exfalso; apply hne6
           have hc1 : ¬(head ost + 1 < leftTape ost + 1) := by simpa using hc
-          simp [h12, hc1]
-      · simpa [ho] using ih_step hne_st n60 ⟪1, stk⟫ (Or.inr (by simp))
+          simp [vne12, hc1]
+      · simpa [ho] using ih_step hne_st vne60 ⟪1, stk⟫ (Or.inr (by simp))
 
 /-- Full `𝗜𝚺₁` correctness, strict shrinkage, arity decrement, and evaluation law for
 `restrictVecV bit (input x)` when `evalFormulaHFS x 0 ≠ 0` and `arityHFS x = m + 1`. -/
@@ -3486,31 +3581,20 @@ section PeanoExecution
 
 section BlockExecV
 variable {V : Type*} [ORingStructure V] [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁]
+local macro "vl" : term => `(vle rfl)
 
 private noncomputable abbrev runP (p : BinaryMachine.Program) : V → V → V :=
   ArithmeticExecution.run ((Encodable.encode p : Nat) : V)
-private theorem hif1_V : (if (1 : V) = 2 then (2 : Fin 3) else 1) = 1 := by norm_num
-private theorem hif2_V : (if (2 : V) = 2 then (2 : Fin 3) else 1) = 2 := by simp
-private theorem mlL {a b c : V} (h : b ≤ c) : a * b ≤ a * c := Arithmetic.mul_le_mul_left h
-private theorem z0 {x : V} : (0 : V) ≤ x := Arithmetic.zero_le x
-private theorem add_le_r {a b c : V} (h : a ≤ b) : a + c ≤ b + c := add_le_add h (le_refl c)
-private theorem add_le_l {a b c : V} (h : b ≤ c) : a + b ≤ a + c := add_le_add (le_refl a) h
-private theorem mul_le_V {a b c d : V} (h1 : a ≤ b) (h2 : c ≤ d) : a * c ≤ b * d := mul_le_mul h1 h2 z0 z0
-private theorem le_two_mul (x : V) : x ≤ 2 * x := le_trans le_self_add (le_of_eq (two_mul x).symm)
-private theorem le_add_eq {a b c : V} (h : a + b = c) : a ≤ c := le_trans le_self_add (le_of_eq h)
-private theorem le_add_r {a b c : V} (h : a ≤ b) : a ≤ b + c := le_trans h le_self_add
-private theorem scc_add_mul1 (m x : V) : x + m * x = (m + 1) * x := by ring
 
 
-instance sigma1_to_lang_definable {k : Nat} (P : (Fin k → V) → Prop) [h : 𝚺ᴬ₁.Definable P] :
+private theorem s1_to_lang {k : Nat} (P : (Fin k → V) → Prop) [h : 𝚺ᴬ₁.Definable P] :
     Language.Definable ℒₒᵣ P :=
   ⟨by obtain ⟨φ, hφ⟩ := h; exact ⟨φ.val, hφ.df.iff⟩⟩
-
-attribute [local aesop 5 (rule_sets := [Definability]) safe]
-  Language.DefinableFunction₄.comp
-  Language.DefinableFunction₅.comp
-attribute [local aesop 6 (rule_sets := [Definability]) safe]
-  Language.DefinableRel₅.comp
+private theorem s1f1 {f : V → V} (hf : 𝚺ᴬ₁-Function₁[V] f) : Language.DefinableFunction₁ ℒₒᵣ f := s1_to_lang _ (h := hf)
+private theorem s1f2 {f : V → V → V} (hf : 𝚺ᴬ₁-Function₂[V] f) : Language.DefinableFunction₂ ℒₒᵣ f := s1_to_lang _ (h := hf)
+private theorem s1f3 {f : V → V → V → V} (hf : 𝚺ᴬ₁-Function₃[V] f) : Language.DefinableFunction₃ ℒₒᵣ f := s1_to_lang _ (h := hf)
+private theorem s1f4 {f : V → V → V → V → V} (hf : 𝚺ᴬ₁-Function₄[V] f) : Language.DefinableFunction₄ ℒₒᵣ f := s1_to_lang _ (h := hf)
+private theorem s1r2 {R : V → V → Prop} (hR : 𝚺ᴬ₁-Relation[V] R) : Language.DefinableRel ℒₒᵣ R := s1_to_lang _ (h := hR)
 
 private theorem lang_definable_of_hierarchy {Γ : Bounding.HierarchySymbol ℬ[<, ℒₒᵣ]}
     {P : V → Prop} (h : Γ.DefinablePred P) : Language.DefinablePred ℒₒᵣ P := by
@@ -3538,7 +3622,10 @@ private local instance inhabited_V_zero : Inhabited V := ⟨0⟩
   suffices ∀ n : V, ∀ y < n, P y from fun x => this (x + 1) x (lt_add_one x)
   intro n
   induction n using peano_induction
-  · definability
+  · exact Language.Definable.all (Language.Definable.imp
+      (Language.DefinableRel.comp (hP := s1r2 (Bounding.HierarchySymbol.Definable.of_zero (inferInstance : 𝚺ᴬ₀-Relation (LT.lt : V → V → Prop))))
+        (Language.DefinableFunction.projection 0) (Language.DefinableFunction.projection 1))
+      (hP.comp (Language.DefinableFunction.projection 0)))
   case zero => intro y hy; simp at hy
   case succ n ih =>
     intro y hy
@@ -3723,6 +3810,11 @@ private theorem Installed.loop2_body {body : Block 3} {p : BinaryMachine.Program
     | ⟨1, _⟩ => h.1 1
     | ⟨_ + 2, _⟩ => by simp only [exits3]; have := h.2.1; simp [loop2] at this; omega,
    h.2.1, h.2.2⟩
+private theorem Installed.l2body {body : Block 3} {p : BinaryMachine.Program}
+    {base : Nat} {exits : Fin 2 → Nat}
+    (h : Installed (loop2 body) p base exits) (hpos : 0 < body.len) :
+    Installed body p base (exits3 (exits 0) (exits 1) base) := Installed.loop2_body hpos h
+local macro "l2b" h:term:max : term => `(Installed.l2body $h (by simp))
 
 private theorem gotoExit_execV {k : Nat} (i : Fin k) {p : BinaryMachine.Program}
     {base : Nat} {exits : Fin k → Nat} (h : Installed (gotoExit i) p base exits)
@@ -3773,39 +3865,51 @@ private theorem haltBool_evalV (b : Bool) {p : BinaryMachine.Program} {base : Na
   have hev1 : ArithmeticEvaluator.evaluate ep x (t + 1) = if b then 2 else 1 := by
     rw [ArithmeticEvaluator.evaluate, hrun1, hobs]
   have hne : ArithmeticEvaluator.evaluate ep x (t + 1) ≠ 0 := by
-    rw [hev1]; cases b <;> norm_num
+    rw [hev1]; cases b; exact vne10; exact vne20
   exact (evaluate_mono ht hne).trans hev1
 
 /-! ### Positive-Length Lemmas for Block Entry Simplification -/
 
-private theorem scanRightZero_len_pos : 0 < scanRightZero.len := by simp [scanRightZero]
-private theorem scanLeftZero_len_pos : 0 < scanLeftZero.len := by simp [scanLeftZero]
-private theorem popLeftBit_len_pos : 0 < popLeftBit.len := by simp [popLeftBit, scanLeftZero, scanRightZero]
-private theorem wipeLeft_len_pos : 0 < wipeLeft.len := by simp [wipeLeft, popLeftBit_len_pos]
-private theorem appendRightBit_len_pos (b : Bool) : 0 < (appendRightBit b).len := by
+@[simp] private theorem scanRightZero_len_pos : 0 < scanRightZero.len := by simp [scanRightZero]
+@[simp] private theorem scanLeftZero_len_pos : 0 < scanLeftZero.len := by simp [scanLeftZero]
+@[simp] private theorem popLeftBit_len_pos : 0 < popLeftBit.len := by simp [popLeftBit, scanLeftZero, scanRightZero]
+@[simp] private theorem wipeLeft_len_pos : 0 < wipeLeft.len := by simp [wipeLeft, popLeftBit_len_pos]
+@[simp] private theorem appendRightBit_len_pos (b : Bool) : 0 < (appendRightBit b).len := by
   simp [appendRightBit, scanRightZero, scanLeftZero]
-private theorem popRightBit_len_pos : 0 < popRightBit.len := by
+@[simp] private theorem popRightBit_len_pos : 0 < popRightBit.len := by
   simp [popRightBit, scanRightZero, scanLeftZero]
-private theorem wipeRight_len_pos : 0 < wipeRight.len := by simp [wipeRight, popRightBit_len_pos]
-private theorem moveRightToLeft_len_pos (d : Nat) : 0 < (moveRightToLeft d).len := by
+@[simp] private theorem wipeRight_len_pos : 0 < wipeRight.len := by simp [wipeRight, popRightBit_len_pos]
+@[simp] private theorem moveRightToLeft_len_pos (d : Nat) : 0 < (moveRightToLeft d).len := by
   simp [moveRightToLeft, popRightBit_len_pos]
-private theorem moveLeftToRight_len_pos (d : Nat) : 0 < (moveLeftToRight d).len := by
+@[simp] private theorem moveLeftToRight_len_pos (d : Nat) : 0 < (moveLeftToRight d).len := by
   simp [moveLeftToRight, popLeftBit_len_pos]
-private theorem copyNextToLeft_len_pos : 0 < copyNextToLeft.len := by
+@[simp] private theorem copyNextToLeft_len_pos : 0 < copyNextToLeft.len := by
   simp [copyNextToLeft, crossRight, repSeq]
-private theorem markOneTwo_len_pos : 0 < markOneTwo.len := by simp [markOneTwo]
-private theorem restoreOnes_len_pos : 0 < restoreOnes.len := by simp [restoreOnes]
-private theorem evalZeroAssign_len_pos : 0 < evalZeroAssign.len := by
+@[simp] private theorem markOneTwo_len_pos : 0 < markOneTwo.len := by simp [markOneTwo]
+@[simp] private theorem restoreOnes_len_pos : 0 < restoreOnes.len := by simp [restoreOnes]
+@[simp] private theorem evalZeroAssign_len_pos : 0 < evalZeroAssign.len := by
   simp [evalZeroAssign, phase0Parse, appendRightBit, scanRightZero]
-private theorem restrictTransducer_len_pos (d : Nat) (bit : Bool) : 0 < (restrictTransducer d bit).len := by
+@[simp] private theorem restrictTransducer_len_pos (d : Nat) (bit : Bool) : 0 < (restrictTransducer d bit).len := by
   simp [restrictTransducer, popLeftBit_len_pos]
-private theorem simBounded_len_pos (e c k : Nat) : 0 < (simBounded e c k).len := by
+@[simp] private theorem simBounded_len_pos (e c k : Nat) : 0 < (simBounded e c k).len := by
   simp [simBounded, buildFuelUnary, buildFuelPre, copyNextToLeft_len_pos]
-private theorem tryCandidateBlock_len_pos (w : Nat) : 0 < (tryCandidateBlock w).len := by
+@[simp] private theorem tryCandidateBlock_len_pos (w : Nat) : 0 < (tryCandidateBlock w).len := by
   simp [tryCandidateBlock, copyNextToLeft_len_pos]
-private theorem tryCandidatesList_len_pos : ∀ ws : List Nat, 0 < (tryCandidatesList ws).len
-  | [] => by simp [tryCandidatesList]
-  | w :: ws => by simp [tryCandidatesList, tryCandidateBlock_len_pos w]
+@[simp] private theorem tryCandidatesList_len_pos : ∀ ws : List Nat, 0 < (tryCandidatesList ws).len := fun ws => by
+  cases ws with
+  | nil => simp [tryCandidatesList]
+  | cons w ws => simp [tryCandidatesList, tryCandidateBlock_len_pos w]
+
+@[simp] private theorem atom_len_pos (op : Nat) : 0 < (Block.atom op).len := Nat.zero_lt_one
+@[simp] private theorem branch3_len_pos {k : Nat} (b0 b1 b2 : Fin k × Nat) : 0 < (Block.branch3 b0 b1 b2).len := Nat.zero_lt_one
+@[simp] private theorem gotoExit_len_pos {k : Nat} (i : Fin k) : 0 < (gotoExit i).len := Nat.zero_lt_one
+@[simp] private theorem haltBool_len_pos (b : Bool) : 0 < (Block.haltBool b).len := Nat.succ_pos 1
+@[simp] private theorem seq_len_pos_left {k : Nat} {B₁ : Block 1} (B₂ : Block k) (h : 0 < B₁.len) : 0 < (B₁.seq B₂).len := Nat.add_pos_left h _
+@[simp] private theorem seq2_len_pos_left {k : Nat} {B : Block 2} (C₀ C₁ : Block k) (h : 0 < B.len) : 0 < (B.seq2 C₀ C₁).len := Nat.add_pos_left (Nat.add_pos_left h _) _
+@[simp] private theorem seq3_len_pos {k : Nat} {B : Block 3} (C₀ C₁ C₂ : Block k) (h : 0 < B.len) : 0 < (seq3 B C₀ C₁ C₂).len := Nat.add_pos_left (Nat.add_pos_left (Nat.add_pos_left h _) _) _
+@[simp] private theorem loop_len_pos_self {B : Block 2} (h : 0 < B.len) : 0 < B.loop.len := h
+@[simp] private theorem loop2_len_pos {B : Block 3} (h : 0 < B.len) : 0 < (loop2 B).len := h
+@[simp] private theorem retarget_len_pos {m k : Nat} {B : Block m} (f : Fin m → Fin k) (h : 0 < B.len) : 0 < (B.retarget f).len := h
 
 /-! ### Tape Layout (`anchorCfg`) and Primitive Field Gadgets -/
 
@@ -3816,9 +3920,16 @@ noncomputable def leftViewV (q xs R : V) : V := state q (sndIdx xs) (fstIdx xs) 
 /-- Internal cons-vector of `B` blank (`0`) cells. -/
 noncomputable def blanksV (B : V) : V := repeatCons 0 B 0
 
-instance cfgV_definable : 𝚺ᴬ₁-Function₃[V] cfgV := by unfold cfgV; definability
-instance leftViewV_definable : 𝚺ᴬ₁-Function₃[V] leftViewV := by unfold leftViewV; definability
-instance blanksV_definable : 𝚺ᴬ₁-Function₁[V] blanksV := by unfold blanksV; definability
+instance cfgV_definable : 𝚺ᴬ₁-Function₃[V] cfgV := by
+  change S1Fun (fun w : Fin 3 → V => cfgV (w 0) (w 1) (w 2)); unfold cfgV; fast_s1
+instance leftViewV_definable : 𝚺ᴬ₁-Function₃[V] leftViewV := by
+  change S1Fun (fun w : Fin 3 → V => leftViewV (w 0) (w 1) (w 2)); unfold leftViewV; fast_s1
+private theorem sf_lvV {k : Nat} {a b c : (Fin k → V) → V} (ha : S1Fun a) (hb : S1Fun b) (hc : S1Fun c) : S1Fun (fun v => leftViewV (a v) (b v) (c v)) := 
+  Bounding.HierarchySymbol.DefinableFunction₃.comp ha hb hc
+private theorem sf_run {k : Nat} {a b c : (Fin k → V) → V} (ha : S1Fun a) (hb : S1Fun b) (hc : S1Fun c) : S1Fun (fun v => ArithmeticExecution.run (a v) (b v) (c v)) := 
+  Bounding.HierarchySymbol.DefinableFunction₃.comp ha hb hc
+instance blanksV_definable : 𝚺ᴬ₁-Function₁[V] blanksV := by
+  change S1Fun (fun w : Fin 1 → V => blanksV (w 0)); unfold blanksV; fast_s1
 
 /-- `cfgV q l (a ∷ s) = state q l a s`. -/
 @[simp] theorem cfgV_cons (q l a s : V) : cfgV q l (a ∷ s) = state q l a s := by simp [cfgV]
@@ -3878,35 +3989,8 @@ noncomputable def anchorCfg (q : Nat) (u bL : V) (mid : List V) (v bR : V) : V :
 
 
 private local instance binarySymbols_rel_definable :
-    Language.DefinableRel ℒₒᵣ (BinarySymbols : V → V → Prop) := by
-  dsimp only [Language.DefinableRel, BinarySymbols]; definability
-
-private local instance rightEnd_definable : Language.DefinableFunction₂ ℒₒᵣ (rightEnd : V → V → V) := by
-  change Language.Definable ℒₒᵣ fun w : Fin 3 → V => w 0 = rightEnd (w 1) (w 2)
-  refine Language.Definable.of_iff
-    (Q := fun w : Fin 3 → V =>
-      (w 1 = 0 ∧ w 0 = blanksV (w 2)) ∨ (w 1 ≠ 0 ∧ w 0 = 0 ∷ vecApp (w 1) (blanksV (w 2)))) ?_ ?_
-  · definability
-  · intro w; by_cases hv : w 1 = 0 <;> simp [rightEnd, hv]
-
-private local instance chainRight_definable :
-    ∀ (mid : List V), Language.DefinableFunction₂ ℒₒᵣ (chainRight mid)
-  | [] => by change Language.DefinableFunction₂ ℒₒᵣ (fun v bR => vecApp v (blanksV bR)); definability
-  | [w] => by change Language.DefinableFunction₂ ℒₒᵣ (fun v bR => vecApp w (rightEnd v bR)); definability
-  | w :: w₂ :: ws => by
-      have := chainRight_definable (w₂ :: ws)
-      change Language.DefinableFunction₂ ℒₒᵣ (fun v bR => vecApp w (0 ∷ chainRight (w₂ :: ws) v bR)); definability
-
-private local instance fieldsLeft_definable :
-    ∀ (mid : List V), Language.DefinableFunction₁ ℒₒᵣ (fieldsLeft mid)
-  | [] => by change Language.DefinableFunction₁ ℒₒᵣ (fun baseL => baseL); definability
-  | w :: ws => by
-      have := fieldsLeft_definable ws
-      change Language.DefinableFunction₁ ℒₒᵣ (fun baseL => fieldsLeft ws (revApp w (0 ∷ baseL))); definability
-
-private local instance anchorCfg_definable (q : Nat) (mid : List V) :
-    Language.DefinableFunction₄ ℒₒᵣ (fun u bL v bR : V => anchorCfg q u bL mid v bR) := by
-  unfold anchorCfg; definability
+    Language.DefinableRel ℒₒᵣ (BinarySymbols : V → V → Prop) :=
+  s1r2 binarySymbols_definable
 
 private def DPred {k : Nat} (P : (Fin k → V) → Prop) : Prop := Language.Definable ℒₒᵣ P
 private def DFun {k : Nat} (f : (Fin k → V) → V) : Prop := Language.DefinableFunction ℒₒᵣ f
@@ -3918,39 +4002,38 @@ private theorem df_proj (i : Fin k) : DFun (fun w : Fin k → V => w i) := Defin
 private theorem df_const (c : V) : DFun (fun _ : Fin k → V => c) := DefinableFunction.const c
 private theorem df_add (ha : DFun a) (hb : DFun b) : DFun (fun v => a v + b v) := DefinableFunction₂.comp ha hb
 private theorem df_mul (ha : DFun a) (hb : DFun b) : DFun (fun v => a v * b v) := DefinableFunction₂.comp ha hb
-private theorem df_sub (ha : DFun a) (hb : DFun b) : DFun (fun v => a v - b v) := DefinableFunction₂.comp ha hb
-private theorem df_adj (ha : DFun a) (hb : DFun b) : DFun (fun v => a v ∷ b v) := DefinableFunction₂.comp ha hb
-private theorem df_pair (ha : DFun a) (hb : DFun b) : DFun (fun v => ⟪a v, b v⟫) := DefinableFunction₂.comp ha hb
-private theorem df_pi1 (ha : DFun a) : DFun (fun v => π₁ (a v)) := DefinableFunction₁.comp ha
-private theorem df_pi2 (ha : DFun a) : DFun (fun v => π₂ (a v)) := DefinableFunction₁.comp ha
-private theorem df_len (ha : DFun a) : DFun (fun v => len (a v)) := DefinableFunction₁.comp ha
-private theorem df_vapp (ha : DFun a) (hb : DFun b) : DFun (fun v => vecApp (a v) (b v)) := DefinableFunction₂.comp ha hb
-private theorem df_rapp (ha : DFun a) (hb : DFun b) : DFun (fun v => revApp (a v) (b v)) := DefinableFunction₂.comp ha hb
-private theorem df_vrev (ha : DFun a) : DFun (fun v => vecRev (a v)) := DefinableFunction₁.comp ha
-private theorem df_blks (ha : DFun a) : DFun (fun v => blanksV (a v)) := DefinableFunction₁.comp ha
-private theorem df_state (ha : DFun a) (hb : DFun b) (hc : DFun c) (hd : DFun d) : DFun (fun v => state (a v) (b v) (c v) (d v)) := DefinableFunction₄.comp ha hb hc hd
-private theorem df_run (ha : DFun a) (hb : DFun b) (hc : DFun c) : DFun (fun v => ArithmeticExecution.run (a v) (b v) (c v)) := DefinableFunction₃.comp ha hb hc
+private theorem df_sub (ha : DFun a) (hb : DFun b) : DFun (fun v => a v - b v) := DefinableFunction₂.comp (hF := s1f2 inferInstance) ha hb
+private theorem df_adj (ha : DFun a) (hb : DFun b) : DFun (fun v => a v ∷ b v) := DefinableFunction₂.comp (hF := s1f2 inferInstance) ha hb
+private theorem df_pair (ha : DFun a) (hb : DFun b) : DFun (fun v => ⟪a v, b v⟫) := DefinableFunction₂.comp (hF := s1f2 inferInstance) ha hb
+private theorem df_pi1 (ha : DFun a) : DFun (fun v => π₁ (a v)) := DefinableFunction₁.comp (hF := 
+  s1f1 (Bounding.HierarchySymbol.Definable.of_zero (inferInstance : 𝚺ᴬ₀-Function₁ (fun x : V => π₁ x)))) ha
+private theorem df_pi2 (ha : DFun a) : DFun (fun v => π₂ (a v)) := DefinableFunction₁.comp (hF := 
+  s1f1 (Bounding.HierarchySymbol.Definable.of_zero (inferInstance : 𝚺ᴬ₀-Function₁ (fun x : V => π₂ x)))) ha
+private theorem df_len (ha : DFun a) : DFun (fun v => len (a v)) := DefinableFunction₁.comp (hF := s1f1 inferInstance) ha
+private theorem df_nth (ha : DFun a) (hb : DFun b) : DFun (fun v => (a v).[b v]) := DefinableFunction₂.comp (hF := s1f2 inferInstance) ha hb
+private theorem df_vapp (ha : DFun a) (hb : DFun b) : DFun (fun v => vecApp (a v) (b v)) := DefinableFunction₂.comp (hF := s1f2 inferInstance) ha hb
+private theorem df_rapp (ha : DFun a) (hb : DFun b) : DFun (fun v => revApp (a v) (b v)) := DefinableFunction₂.comp (hF := s1f2 inferInstance) ha hb
+private theorem df_vrev (ha : DFun a) : DFun (fun v => vecRev (a v)) := DefinableFunction₁.comp (hF := s1f1 inferInstance) ha
+private theorem df_blks (ha : DFun a) : DFun (fun v => blanksV (a v)) := DefinableFunction₁.comp (hF := s1f1 inferInstance) ha
+private theorem df_state (ha : DFun a) (hb : DFun b) (hc : DFun c) (hd : DFun d) : DFun (fun v => state (a v) (b v) (c v) (d v)) := df_pair ha (df_pair hb (df_pair hc hd))
+private theorem df_run (ha : DFun a) (hb : DFun b) (hc : DFun c) : DFun (fun v => ArithmeticExecution.run (a v) (b v) (c v)) := DefinableFunction₃.comp (hF := s1f3 inferInstance) ha hb hc
 private theorem df_runP (p : BinaryMachine.Program) (ha : DFun a) (hb : DFun b) : DFun (fun v => runP p (a v) (b v)) := df_run (df_const _) ha hb
-private theorem df_cfgV (ha : DFun a) (hb : DFun b) (hc : DFun c) : DFun (fun v => cfgV (a v) (b v) (c v)) := DefinableFunction₃.comp ha hb hc
-private theorem df_lvV (ha : DFun a) (hb : DFun b) (hc : DFun c) : DFun (fun v => leftViewV (a v) (b v) (c v)) := DefinableFunction₃.comp ha hb hc
-private theorem df_rep (ha : DFun a) (hb : DFun b) (hc : DFun c) : DFun (fun v => repeatCons (a v) (b v) (c v)) := DefinableFunction₃.comp ha hb hc
-private theorem df_lbl (ha : DFun a) : DFun (fun v => label (a v)) := DefinableFunction₁.comp ha
-private theorem df_ltp (ha : DFun a) : DFun (fun v => leftTape (a v)) := DefinableFunction₁.comp ha
-private theorem df_hd (ha : DFun a) : DFun (fun v => head (a v)) := DefinableFunction₁.comp ha
-private theorem df_rtp (ha : DFun a) : DFun (fun v => rightTape (a v)) := DefinableFunction₁.comp ha
-private theorem df_snd (ha : DFun a) : DFun (fun v => sndIdx (a v)) := DefinableFunction₁.comp ha
-private theorem df_rend (ha : DFun a) (hb : DFun b) : DFun (fun v => rightEnd (a v) (b v)) := DefinableFunction₂.comp ha hb
-private theorem df_tok (ha : DFun a) (hb : DFun b) (hc : DFun c) : DFun (fun v => tokFrom (a v) (b v) (c v)) := DefinableFunction₃.comp ha hb hc
-private theorem df_rpn (ha : DFun a) (hb : DFun b) (hc : DFun c) : DFun (fun v => rpnEval (a v) (b v) (c v)) := DefinableFunction₃.comp ha hb hc
-private theorem df_rest (bit : Bool) (ha : DFun a) (hb : DFun b) (hc : DFun c) : DFun (fun v => restFrom bit (a v) (b v) (c v)) := DefinableFunction₃.comp ha hb hc
-private theorem df_cr (mid : List V) (ha : DFun a) (hb : DFun b) : DFun (fun v => chainRight mid (a v) (b v)) := DefinableFunction₂.comp ha hb
-private theorem df_fl (mid : List V) (ha : DFun a) : DFun (fun v => fieldsLeft mid (a v)) := DefinableFunction₁.comp ha
-private theorem df_acfg (q : Nat) (mid : List V) (ha : DFun a) (hb : DFun b) (hc : DFun c) (hd : DFun d) : DFun (fun v => anchorCfg q (a v) (b v) mid (c v) (d v)) :=
-  DefinableFunction₄.comp (F := fun u bL v bR => anchorCfg q u bL mid v bR) ha hb hc hd
-private theorem df_inp (ha : DFun a) : DFun (fun v => input (a v)) := DefinableFunction₁.comp ha
-private theorem df_evf (ha : DFun a) (hb : DFun b) : DFun (fun v => evalFormulaHFS (a v) (b v)) := DefinableFunction₂.comp ha hb
-private theorem df_ar (ha : DFun a) : DFun (fun v => arityHFS (a v)) := DefinableFunction₁.comp ha
-private theorem df_wlen (ha : DFun a) : DFun (fun v => WordNormalization.length (a v)) := DefinableFunction₁.comp ha
+private theorem df_cfgV (ha : DFun a) (hb : DFun b) (hc : DFun c) : DFun (fun v => cfgV (a v) (b v) (c v)) := DefinableFunction₃.comp (hF := s1f3 inferInstance) ha hb hc
+private theorem df_lvV (ha : DFun a) (hb : DFun b) (hc : DFun c) : DFun (fun v => leftViewV (a v) (b v) (c v)) := DefinableFunction₃.comp (hF := s1f3 inferInstance) ha hb hc
+private theorem df_rep (ha : DFun a) (hb : DFun b) (hc : DFun c) : DFun (fun v => repeatCons (a v) (b v) (c v)) := DefinableFunction₃.comp (hF := s1f3 inferInstance) ha hb hc
+private theorem df_lbl (ha : DFun a) : DFun (fun v => label (a v)) := DefinableFunction₁.comp (hF := s1f1 (Bounding.HierarchySymbol.Definable.of_zero label_definable)) ha
+private theorem df_ltp (ha : DFun a) : DFun (fun v => leftTape (a v)) := DefinableFunction₁.comp (hF := s1f1 (Bounding.HierarchySymbol.Definable.of_zero leftTape_definable)) ha
+private theorem df_hd (ha : DFun a) : DFun (fun v => head (a v)) := DefinableFunction₁.comp (hF := s1f1 (Bounding.HierarchySymbol.Definable.of_zero head_definable)) ha
+private theorem df_rtp (ha : DFun a) : DFun (fun v => rightTape (a v)) := DefinableFunction₁.comp (hF := s1f1 (Bounding.HierarchySymbol.Definable.of_zero rightTape_definable)) ha
+private theorem df_snd (ha : DFun a) : DFun (fun v => sndIdx (a v)) := DefinableFunction₁.comp (hF := s1f1 inferInstance) ha
+private theorem df_tok (ha : DFun a) (hb : DFun b) (hc : DFun c) : DFun (fun v => tokFrom (a v) (b v) (c v)) := DefinableFunction₃.comp (hF := s1f3 inferInstance) ha hb hc
+private theorem df_rpn (ha : DFun a) (hb : DFun b) (hc : DFun c) : DFun (fun v => rpnEval (a v) (b v) (c v)) := DefinableFunction₃.comp (hF := s1f3 inferInstance) ha hb hc
+private theorem df_rest (bit : Bool) (ha : DFun a) (hb : DFun b) (hc : DFun c) : DFun (fun v => restFrom bit (a v) (b v) (c v)) := DefinableFunction₃.comp (hF := s1f3 inferInstance) ha hb hc
+private theorem df_tvec (ha : DFun a) : DFun (fun v => tokVec (a v)) := DefinableFunction₁.comp (hF := s1f1 inferInstance) ha
+private theorem df_inp (ha : DFun a) : DFun (fun v => input (a v)) := DefinableFunction₁.comp (hF := s1f1 inferInstance) ha
+private theorem df_evf (ha : DFun a) (hb : DFun b) : DFun (fun v => evalFormulaHFS (a v) (b v)) := DefinableFunction₂.comp (hF := s1f2 inferInstance) ha hb
+private theorem df_ar (ha : DFun a) : DFun (fun v => arityHFS (a v)) := DefinableFunction₁.comp (hF := s1f1 inferInstance) ha
+private theorem df_wlen (ha : DFun a) : DFun (fun v => WordNormalization.length (a v)) := DefinableFunction₁.comp (hF := s1f1 inferInstance) ha
 private theorem dp_all {P : (Fin k → V) → V → Prop} (hP : DPred fun w => P (w ·.succ) (w 0)) : DPred (fun v => ∀ x, P v x) := Definable.all hP
 private theorem dp_exs {P : (Fin k → V) → V → Prop} (hP : DPred fun w => P (w ·.succ) (w 0)) : DPred (fun v => ∃ x, P v x) := Definable.exs hP
 private theorem dp_imp (hR : DPred R) (hS : DPred S) : DPred (fun v => R v → S v) := Definable.imp hR hS
@@ -3959,11 +4042,64 @@ private theorem dp_or (hR : DPred R) (hS : DPred S) : DPred (fun v => R v ∨ S 
 private theorem dp_not (hR : DPred R) : DPred (fun v => ¬R v) := Definable.not hR
 private theorem dp_const (p : Prop) : DPred (fun _ : Fin k → V => p) := Definable.const p
 private theorem dp_eq (ha : DFun a) (hb : DFun b) : DPred (fun v => a v = b v) := DefinableRel.comp ha hb
-private theorem dp_le (ha : DFun a) (hb : DFun b) : DPred (fun v => a v ≤ b v) := DefinableRel.comp ha hb
+private theorem dp_le (ha : DFun a) (hb : DFun b) : DPred (fun v => a v ≤ b v) := DefinableRel.comp (hP := 
+  s1r2 (Bounding.HierarchySymbol.Definable.of_zero (inferInstance : 𝚺ᴬ₀-Relation (LE.le : V → V → Prop)))) ha hb
 private theorem dp_lt (ha : DFun a) (hb : DFun b) : DPred (fun v => a v < b v) := DefinableRel.comp ha hb
 private theorem dp_ne (ha : DFun a) (hb : DFun b) : DPred (fun v => a v ≠ b v) := Definable.not (dp_eq ha hb)
 private theorem dp_bs (ha : DFun a) (hb : DFun b) : DPred (fun v => BinarySymbols (a v) (b v)) := DefinableRel.comp ha hb
+private theorem df_comp1 {F : V → V} (hF : Language.DefinableFunction₁ ℒₒᵣ F) (ha : DFun a) : DFun (fun v => F (a v)) :=
+  Language.DefinableFunction₁.comp (hF := hF) ha
+private theorem df_comp2 {F : V → V → V} (hF : Language.DefinableFunction₂ ℒₒᵣ F) (ha : DFun a) (hb : DFun b) : DFun (fun v => F (a v) (b v)) :=
+  Language.DefinableFunction₂.comp (hF := hF) ha hb
 end FastDef
+
+private local instance rightEnd_definable : Language.DefinableFunction₂ ℒₒᵣ (rightEnd : V → V → V) := by
+  change Language.Definable ℒₒᵣ fun w : Fin 3 → V => w 0 = rightEnd (w 1) (w 2)
+  refine Language.Definable.of_iff
+    (Q := fun w : Fin 3 → V =>
+      (w 1 = 0 ∧ w 0 = blanksV (w 2)) ∨ (w 1 ≠ 0 ∧ w 0 = 0 ∷ vecApp (w 1) (blanksV (w 2)))) ?_ ?_
+  · change DPred _; fast_pred
+  · intro w; by_cases hv : w 1 = 0 <;> simp [rightEnd, hv]
+
+private theorem df_rend {k : Nat} {a b : (Fin k → V) → V} (ha : DFun a) (hb : DFun b) :
+    DFun (fun v => rightEnd (a v) (b v)) := Language.DefinableFunction₂.comp ha hb
+
+private local instance chainRight_definable :
+    ∀ (mid : List V), Language.DefinableFunction₂ ℒₒᵣ (chainRight mid)
+  | [] => by
+      change Language.Definable ℒₒᵣ fun w : Fin 3 → V => w 0 = vecApp (w 1) (blanksV (w 2))
+      change DPred _; fast_pred
+  | [w] => by
+      change Language.Definable ℒₒᵣ fun w_0 : Fin 3 → V => w_0 0 = vecApp w (rightEnd (w_0 1) (w_0 2))
+      change DPred _; fast_pred
+  | w :: w₂ :: ws => by
+      let hsub := chainRight_definable (w₂ :: ws)
+      change Language.Definable ℒₒᵣ fun w_0 : Fin 3 → V => w_0 0 = vecApp w (0 ∷ chainRight (w₂ :: ws) (w_0 1) (w_0 2))
+      exact dp_eq (df_proj 0) (df_vapp (df_const w) (df_adj (df_const 0) (df_comp2 hsub (df_proj 1) (df_proj 2))))
+
+private theorem df_cr {k : Nat} (mid : List V) {a b : (Fin k → V) → V} (ha : DFun a) (hb : DFun b) :
+    DFun (fun v => chainRight mid (a v) (b v)) := Language.DefinableFunction₂.comp ha hb
+
+private local instance fieldsLeft_definable :
+    ∀ (mid : List V), Language.DefinableFunction₁ ℒₒᵣ (fieldsLeft mid)
+  | [] => Language.DefinableFunction.projection 0
+  | w :: ws => by
+      let hsub := fieldsLeft_definable ws
+      change Language.Definable ℒₒᵣ fun v : Fin 2 → V => v 0 = fieldsLeft ws (revApp w (0 ∷ v 1))
+      exact dp_eq (df_proj 0) (df_comp1 hsub (df_rapp (df_const w) (df_adj (df_const 0) (df_proj 1))))
+
+private theorem df_fl {k : Nat} (mid : List V) {a : (Fin k → V) → V} (ha : DFun a) :
+    DFun (fun v => fieldsLeft mid (a v)) := Language.DefinableFunction₁.comp ha
+
+private local instance anchorCfg_definable (q : Nat) (mid : List V) :
+    Language.DefinableFunction₄ ℒₒᵣ (fun u bL v bR : V => anchorCfg q u bL mid v bR) := by
+  change Language.Definable ℒₒᵣ fun w : Fin 5 → V => w 0 = anchorCfg q (w 1) (w 2) mid (w 3) (w 4)
+  unfold anchorCfg; change DPred _; fast_pred
+
+private theorem df_acfg {k : Nat} (q : Nat) (mid : List V) {a b c d : (Fin k → V) → V}
+    (ha : DFun a) (hb : DFun b) (hc : DFun c) (hd : DFun d) :
+    DFun (fun v => anchorCfg q (a v) (b v) mid (c v) (d v)) :=
+  Language.DefinableFunction₄.comp (F := fun u bL v bR => anchorCfg q u bL mid v bR) ha hb hc hd
 
 /-- Invariant asserting every intermediate field in `mid` is a nonempty `{1, 2}+` tape vector. -/
 def ValidMid (mid : List V) : Prop :=
@@ -3991,7 +4127,7 @@ private theorem scanRightZero_execV [V↓[ℒₒᵣ] ⊧* Peano]
     ArithmeticExecution.run ((Encodable.encode p : Nat) : V)
       (cfgV (base : V) L (vecApp w tail)) (m + 1) =
       state (exits 0 : V) (revApp w L) 0 (sndIdx tail) := by
-  have hb := h.loop (by decide)
+  have hb := h.loop (dt rfl)
   suffices ∀ m : V, ∀ w L : V, BinarySymbols w m →
       ArithmeticExecution.run ((Encodable.encode p : Nat) : V)
         (cfgV (base : V) L (vecApp w tail)) (m + 1) =
@@ -4021,7 +4157,7 @@ private theorem scanLeftZero_ind_definable (ep q0 q1 tail : V) :
       ∀ u R : V, BinarySymbols u m0 →
         ArithmeticExecution.run ep (leftViewV q0 (vecApp u tail) R) (m0 + 1) =
           state q1 (sndIdx tail) 0 (revApp u R) :=
-  lang_definable_of_hierarchy (Γ := 𝚷ᴬ₁) (by definability)
+  lang_definable_of_hierarchy (Γ := 𝚷ᴬ₁) (by change HPred 𝚷 _; fast_hp)
 
 private theorem scanLeftZero_vecApp [V↓[ℒₒᵣ] ⊧* Peano]
     {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
@@ -4030,7 +4166,7 @@ private theorem scanLeftZero_vecApp [V↓[ℒₒᵣ] ⊧* Peano]
     ArithmeticExecution.run ((Encodable.encode p : Nat) : V)
       (leftViewV (base : V) (vecApp u tail) R) (m + 1) =
       state (exits 0 : V) (sndIdx tail) 0 (revApp u R) := by
-  have hb := h.loop (by decide)
+  have hb := h.loop (dt rfl)
   suffices ∀ m : V, ∀ u R : V, BinarySymbols u m →
       ArithmeticExecution.run ((Encodable.encode p : Nat) : V)
         (leftViewV (base : V) (vecApp u tail) R) (m + 1) =
@@ -4075,7 +4211,7 @@ private theorem crossOneRight_step [V↓[ℒₒᵣ] ⊧* Peano]
     ArithmeticExecution.run ((Encodable.encode p : Nat) : V)
       (state (base : V) L 0 (vecApp w tail)) (m + 2) =
       state (exits 0 : V) (revApp w (0 ∷ L)) 0 (sndIdx tail) := by
-  have ha := h.seq_left (Or.inl (by decide))
+  have ha := h.seq_left (Or.inl (dt rfl))
   have hs := h.seq_right
   have hent : entry scanRightZero (base + 1) exits = base + 1 := entry_of_pos scanRightZero_len_pos _ _
   have h1 : ArithmeticExecution.run ((Encodable.encode p : Nat) : V)
@@ -4094,7 +4230,7 @@ private theorem crossOneLeft_step [V↓[ℒₒᵣ] ⊧* Peano]
     ArithmeticExecution.run ((Encodable.encode p : Nat) : V)
       (state (base : V) (revApp w tail) 0 R) (m + 2) =
       state (exits 0 : V) (sndIdx tail) 0 (vecApp w (0 ∷ R)) := by
-  have ha := h.seq_left (Or.inl (by decide))
+  have ha := h.seq_left (Or.inl (dt rfl))
   have hs := h.seq_right
   have hent : entry scanLeftZero (base + 1) exits = base + 1 := entry_of_pos scanLeftZero_len_pos _ _
   have h1 : ArithmeticExecution.run ((Encodable.encode p : Nat) : V)
@@ -4124,30 +4260,29 @@ private theorem crossRight_execV [V↓[ℒₒᵣ] ⊧* Peano] {p : BinaryMachine
         ∃ bR' : V,
           runP p (state (entry (crossRight mid.length) base exits : V) L 0 (chainRight mid v bR))
             (midSteps mid) =
-          state (exits 0 : V) (fieldsLeft mid L) 0 (vecApp v (blanksV bR'))
-  | [], base, exits, _, _, L, v, bR => ⟨bR, by simp [crossRight, repSeq, chainRight, fieldsLeft, midSteps]⟩
-  | [w], base, exits, h, hmid, L, v, bR => by
-      have hw := (hmid w (by simp)).1
-      have hent : entry (crossRight [w].length) base exits = base := by
-        simp [crossRight, repSeq, entry]
-      have h1 := crossOneRight_step (h.seq_left (Or.inl (by decide))) hw L (rightEnd v bR)
-        (fstIdx_rightEnd v bR)
-      refine ⟨if v = 0 then bR - 1 else bR, ?_⟩
-      rw [hent]
-      simpa [repSeq, sndIdx_rightEnd, chainRight, fieldsLeft, midSteps] using h1
-  | w :: w₂ :: ws, base, exits, h, hmid, L, v, bR => by
-      have hw := (hmid w (by simp)).1
-      have hmid' : ValidMid (w₂ :: ws) := fun u hu => hmid u (List.mem_cons_of_mem w hu)
-      have hent : entry (crossRight (w :: w₂ :: ws).length) base exits = base := by
-        simp [crossRight, repSeq, entry]
-      have h1 := crossOneRight_step (h.seq_left (Or.inl (by decide))) hw L
-        (0 ∷ chainRight (w₂ :: ws) v bR) (by simp)
-      obtain ⟨bR', h2⟩ := crossRight_execV (w₂ :: ws) h.seq_right hmid' (revApp w (0 ∷ L)) v bR
-      rw [exits1_app, sndIdx_adjoin] at h1
-      have h12 := run_comp h1 (by simpa [crossRight] using h2)
-      refine ⟨bR', ?_⟩
-      rw [hent]
-      simpa [chainRight, fieldsLeft, midSteps] using h12
+          state (exits 0 : V) (fieldsLeft mid L) 0 (vecApp v (blanksV bR')) := by
+  intro mid; induction mid with
+  | nil => intro base exits _ _ L v bR; exact ⟨bR, by simp [crossRight, repSeq, chainRight, fieldsLeft, midSteps]⟩
+  | cons w tail ih =>
+      intro base exits h hmid L v bR
+      have hw := (hmid w List.mem_cons_self).1
+      cases tail with
+      | nil =>
+          have hent : entry (crossRight [w].length) base exits = base := by simp [crossRight, repSeq, entry]
+          have h1 := crossOneRight_step (h.seq_left (Or.inl (dt rfl))) hw L (rightEnd v bR) (fstIdx_rightEnd v bR)
+          refine ⟨if v = 0 then bR - 1 else bR, ?_⟩
+          rw [hent]
+          simpa [repSeq, sndIdx_rightEnd, chainRight, fieldsLeft, midSteps] using h1
+      | cons w₂ ws =>
+          have hmid' : ValidMid (w₂ :: ws) := fun u hu => hmid u (List.mem_cons_of_mem w hu)
+          have hent : entry (crossRight (w :: w₂ :: ws).length) base exits = base := by simp [crossRight, repSeq, entry]
+          have h1 := crossOneRight_step (h.seq_left (Or.inl (dt rfl))) hw L (0 ∷ chainRight (w₂ :: ws) v bR) (fz _)
+          obtain ⟨bR', h2⟩ := ih h.seq_right hmid' (revApp w (0 ∷ L)) v bR
+          rw [exits1_app, sndIdx_adjoin] at h1
+          have h12 := run_comp h1 (by simpa [crossRight] using h2)
+          refine ⟨bR', ?_⟩
+          rw [hent]
+          simpa [chainRight, fieldsLeft, midSteps] using h12
 
 private theorem Installed.seq_mk {k : Nat} {B₁ : Block 1} {B₂ : Block k}
     {p : BinaryMachine.Program} {base : Nat} {exits : Fin k → Nat}
@@ -4167,23 +4302,26 @@ private theorem Installed.repSeq_snoc {B : Block 1} (hpos : 0 < B.len) :
     ∀ (k : Nat) {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat},
       Installed (repSeq (k + 1) B) p base exits →
       Installed (repSeq k B) p base (exits1 (base + k * B.len)) ∧
-        Installed B p (base + k * B.len) exits
-  | 0, p, base, exits, h => by
-      have hB := h.seq_left (Or.inl (by decide))
+        Installed B p (base + k * B.len) exits := by
+  intro k; induction k with
+  | zero =>
+      intro p base exits h
+      have hB := h.seq_left (Or.inl (dt rfl))
       have hent0 : entry (repSeq 0 B) (base + B.len) exits = exits 0 := by simp [repSeq]
-      have hex : exits1 (exits 0) = exits := by funext ⟨i, hi⟩; match i with | 0 => rfl | _ + 1 => omega
+      have hex : exits1 (exits 0) = exits := funext (Fin.cases rfl (fun j => Fin.elim0 j))
       rw [hent0, hex] at hB
-      have hbase_lt : base < p.length := by have := hB.2.1; omega
-      exact ⟨⟨fun _ => by simpa using hbase_lt, by simp [repSeq]; omega,
+      have hbase_lt : base < p.length := Nat.lt_of_lt_of_le (Nat.lt_add_of_pos_right hpos) hB.2.1
+      exact ⟨⟨fun _ => by simpa using hbase_lt, by simp [repSeq]; exact Nat.le_of_lt hbase_lt,
         fun j hj => by simp [repSeq] at hj⟩, by simpa using hB⟩
-  | k + 1, p, base, exits, h => by
-      have h1 := h.seq_left (Or.inl (by decide))
+  | succ k ih =>
+      intro p base exits h
+      have h1 := h.seq_left (Or.inl (dt rfl))
       have hent1 : entry (repSeq (k + 1) B) (base + B.len) exits = base + B.len := by
         simp [repSeq, entry, Nat.ne_of_gt hpos]
       rw [hent1] at h1
-      obtain ⟨hrec, hlast⟩ := Installed.repSeq_snoc hpos k h.seq_right
+      obtain ⟨hrec, hlast⟩ := ih h.seq_right
       have hadd : base + B.len + k * B.len = base + (k + 1) * B.len := by
-        rw [Nat.succ_mul]; omega
+        rw [Nat.succ_mul, Nat.add_assoc, Nat.add_comm B.len]
       rw [hadd] at hrec hlast
       have h1' : Installed B p base
           (exits1 (entry (repSeq k B) (base + B.len) (exits1 (base + (k + 1) * B.len)))) := by
@@ -4200,34 +4338,36 @@ private theorem crossLeft_execV [V↓[ℒₒᵣ] ⊧* Peano] {p : BinaryMachine.
           runP p (state (entry (crossLeft mid.length) base exits : V)
               (fieldsLeft mid L) 0 (vecApp v (blanksV bR)))
             (midSteps mid) =
-          state (exits 0 : V) L 0 (chainRight mid v bR')
-  | [], base, exits, _, _, L, v, bR => ⟨bR, by simp [crossLeft, repSeq, chainRight, fieldsLeft, midSteps]⟩
-  | [w], base, exits, h, hmid, L, v, bR => by
-      have hw := (hmid w (by simp)).1
-      have hent : entry (crossLeft [w].length) base exits = base := by simp [crossLeft, repSeq, entry]
-      have h1 := crossOneLeft_step (h.seq_left (Or.inl (by decide))) hw (0 ∷ L)
-        (vecApp v (blanksV bR)) (by simp)
-      refine ⟨if v = 0 then bR + 1 else bR, ?_⟩
-      rw [hent]
-      simpa [repSeq, zero_adjoin_vecApp_eq_rightEnd, chainRight, fieldsLeft, midSteps] using h1
-  | w :: w₂ :: ws, base, exits, h, hmid, L, v, bR => by
-      have hw := (hmid w (by simp)).1
-      have hmid' : ValidMid (w₂ :: ws) := fun u hu => hmid u (List.mem_cons_of_mem w hu)
-      have hpos1 : 0 < ((Block.atom 1).seq scanLeftZero).len := by simp [scanLeftZero_len_pos]
-      obtain ⟨hpre, hlast⟩ := Installed.repSeq_snoc hpos1 (w₂ :: ws).length h
-      have hent_all : entry (crossLeft (w :: w₂ :: ws).length) base exits = base := by
-        simp [crossLeft, repSeq, entry, Nat.ne_of_gt hpos1]
-      have hent_pre : entry (crossLeft (w₂ :: ws).length) base
-          (exits1 (base + (w₂ :: ws).length * ((Block.atom 1).seq scanLeftZero).len)) = base := by
-        simp [crossLeft, repSeq, entry, Nat.ne_of_gt hpos1]
-      obtain ⟨bR', h1⟩ := crossLeft_execV (w₂ :: ws) hpre hmid' (revApp w (0 ∷ L)) v bR
-      rw [hent_pre, exits1_app] at h1
-      have h2 := crossOneLeft_step hlast hw (0 ∷ L) (chainRight (w₂ :: ws) v bR') (by simp)
-      have ht : midSteps (w :: w₂ :: ws) = midSteps (w₂ :: ws) + (len w + 2) := by
-        simp [midSteps]; oring
-      refine ⟨bR', ?_⟩
-      rw [hent_all, fieldsLeft, ht]
-      exact run_comp h1 (by simpa [chainRight] using h2)
+          state (exits 0 : V) L 0 (chainRight mid v bR') := by
+  intro mid; induction mid with
+  | nil => intro base exits _ _ L v bR; exact ⟨bR, by simp [crossLeft, repSeq, chainRight, fieldsLeft, midSteps]⟩
+  | cons w tail ih =>
+      intro base exits h hmid L v bR
+      have hw := (hmid w List.mem_cons_self).1
+      cases tail with
+      | nil =>
+          have hent : entry (crossLeft [w].length) base exits = base := by simp [crossLeft, repSeq, entry]
+          have h1 := crossOneLeft_step (h.seq_left (Or.inl (dt rfl))) hw (0 ∷ L) (vecApp v (blanksV bR)) (fz _)
+          refine ⟨if v = 0 then bR + 1 else bR, ?_⟩
+          rw [hent]
+          simpa [repSeq, zero_adjoin_vecApp_eq_rightEnd, chainRight, fieldsLeft, midSteps] using h1
+      | cons w₂ ws =>
+          have hmid' : ValidMid (w₂ :: ws) := fun u hu => hmid u (List.mem_cons_of_mem w hu)
+          have hpos1 : 0 < ((Block.atom 1).seq scanLeftZero).len := seq_len_pos_left scanLeftZero (atom_len_pos 1)
+          obtain ⟨hpre, hlast⟩ := Installed.repSeq_snoc hpos1 (w₂ :: ws).length h
+          have hent_all : entry (crossLeft (w :: w₂ :: ws).length) base exits = base := by
+            simp [crossLeft, repSeq, entry, Nat.ne_of_gt hpos1]
+          have hent_pre : entry (crossLeft (w₂ :: ws).length) base
+              (exits1 (base + (w₂ :: ws).length * ((Block.atom 1).seq scanLeftZero).len)) = base := by
+            simp [crossLeft, repSeq, entry, Nat.ne_of_gt hpos1]
+          obtain ⟨bR', h1⟩ := ih hpre hmid' (revApp w (0 ∷ L)) v bR
+          rw [hent_pre, exits1_app] at h1
+          have h2 := crossOneLeft_step hlast hw (0 ∷ L) (chainRight (w₂ :: ws) v bR') (fz _)
+          have ht : midSteps (w :: w₂ :: ws) = midSteps (w₂ :: ws) + (len w + 2) := by
+            simp [midSteps]; oring
+          refine ⟨bR', ?_⟩
+          rw [hent_all, fieldsLeft, ht]
+          exact run_comp h1 (by simpa [chainRight] using h2)
 
 private theorem crossRight_one_shift [V↓[ℒₒᵣ] ⊧* Peano]
     {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
@@ -4236,7 +4376,7 @@ private theorem crossRight_one_shift [V↓[ℒₒᵣ] ⊧* Peano]
     ∃ bR' : V,
       runP p (anchorCfg base 0 bL (w :: ws) v bR) (len w + 2) =
       anchorCfg (exits 0) w (bL + 1) ws v bR' := by
-  have h1 := h.seq_left (Or.inl (by decide))
+  have h1 := h.seq_left (Or.inl (dt rfl))
   cases ws with
   | nil =>
       have hs := crossOneRight_step h1 hw (blanksV bL) (rightEnd v bR) (fstIdx_rightEnd v bR)
@@ -4253,7 +4393,7 @@ private theorem crossLeft_one_shift [V↓[ℒₒᵣ] ⊧* Peano]
     ∃ bR' : V,
       runP p (anchorCfg base u bL ws v bR) (len u + 2) =
       anchorCfg (exits 0) 0 (bL - 1) (u :: ws) v bR' := by
-  have h1 := h.seq_left (Or.inl (by decide))
+  have h1 := h.seq_left (Or.inl (dt rfl))
   cases ws with
   | nil =>
       have hs := crossOneLeft_step h1 hu (blanksV bL) (vecApp v (blanksV bR)) (by simp)
@@ -4273,19 +4413,19 @@ private theorem popLeftBit_nil_execV [V↓[ℒₒᵣ] ⊧* Peano]
     (h : Installed popLeftBit p base exits) (bL R : V) :
     runP p (state (base : V) (blanksV bL) 0 R) 5 =
       state (exits 0 : V) (blanksV (bL - 1 + 1)) 0 R := by
-  have ha1 := h.seq_left (Or.inl (by decide))
+  have ha1 := h.seq_left (Or.inl (dt rfl))
   have hr1 := h.seq_right
-  have hsl := hr1.seq_left (Or.inl (by decide))
+  have hsl := hr1.seq_left (Or.inl (dt rfl))
   have hr2 := hr1.seq_right
-  have ha2 := hr2.seq_left (Or.inl (by decide))
+  have ha2 := hr2.seq_left (Or.inl (dt rfl))
   obtain ⟨hbr, hg0, _, _⟩ := Installed.seq3_parts hr2.seq_right
-    (Or.inl (by decide)) (Or.inl (by decide)) (Or.inl (by decide))
+    (Or.inl (dt rfl)) (Or.inl (dt rfl)) (Or.inl (dt rfl))
   have s1 : runP p (state (base : V) (blanksV bL) 0 R) 1 =
       leftViewV ((base + 1 : Nat) : V) (blanksV bL) (0 ∷ R) := by
     apply run_one_of_next
     simpa [exits1_app, entry_of_pos (B := scanLeftZero.seq _) (by simp [scanLeftZero_len_pos]),
       leftViewV, ArithmeticExecution.action] using atom_stepV ha1 (blanksV bL) 0 R (by norm_num)
-  have s2 := scanLeftZero_execV hsl (by simp : BinarySymbols (0 : V) 0) (blanksV bL) (0 ∷ R) (by simp)
+  have s2 := scanLeftZero_execV hsl bs_0 (blanksV bL) (0 ∷ R) (by simp)
   simp only [revApp_nil, zero_add, exits1_app, sndIdx_blanksV, vecApp_nil, entry_atom_seq] at s2
   have s3 : runP p (state ((base + 1 + scanLeftZero.len : Nat) : V)
         (blanksV (bL - 1)) 0 (0 ∷ R)) 1 =
@@ -4298,7 +4438,7 @@ private theorem popLeftBit_nil_execV [V↓[ℒₒᵣ] ⊧* Peano]
     apply run_one_of_next
     simpa [exits3_zero, entry_of_pos (B := gotoExit 0) (by simp),
       ArithmeticExecution.action] using branch3_stepV_0 hbr (blanksV (bL - 1 + 1)) R
-  have s5 := gotoExit_execV 0 hg0 (blanksV (bL - 1 + 1)) 0 R (by norm_num)
+  have s5 := gotoExit_execV 0 hg0 (blanksV (bL - 1 + 1)) 0 R vlt03
   rw [show (5 : V) = 1 + 1 + 1 + 1 + 1 by norm_num]
   exact run_comp2 (run_comp2 s1 s2 s3) s4 s5
 
@@ -4313,13 +4453,13 @@ private theorem popLeftBit_cons_execV [V↓[ℒₒᵣ] ⊧* Peano]
     rcases ha with rfl | rfl
     · exact ⟨0, by norm_num, u, by simp, hu⟩
     · exact ⟨1, by norm_num, u, by simp [one_add_one_eq_two], hu⟩
-  have ha1 := h.seq_left (Or.inl (by decide))
+  have ha1 := h.seq_left (Or.inl (dt rfl))
   have hr1 := h.seq_right
-  have hsl := hr1.seq_left (Or.inl (by decide))
+  have hsl := hr1.seq_left (Or.inl (dt rfl))
   have hr2 := hr1.seq_right
-  have ha2 := hr2.seq_left (Or.inl (by decide))
+  have ha2 := hr2.seq_left (Or.inl (dt rfl))
   obtain ⟨hbr, _, hc1, hc2⟩ := Installed.seq3_parts hr2.seq_right
-    (Or.inl (by decide)) (Or.inl (by decide)) (Or.inl (by decide))
+    (Or.inl (dt rfl)) (Or.inl (dt rfl)) (Or.inl (dt rfl))
   have s1 : runP p (state (base : V) (revApp (a ∷ u) (blanksV bL)) 0 R) 1 =
       leftViewV ((base + 1 : Nat) : V) (revApp (a ∷ u) (blanksV bL)) (0 ∷ R) := by
     apply run_one_of_next
@@ -4344,7 +4484,7 @@ private theorem popLeftBit_cons_execV [V↓[ℒₒᵣ] ⊧* Peano]
       apply run_one_of_next
       simpa [exits3_one, entry_of_pos (B := (Block.atom 2).seq _) (by simp),
         ArithmeticExecution.action] using branch3_stepV_1 hbr (blanksV (bL - 1 + 1)) (vecApp u (0 ∷ R))
-    have hc1a := hc1.seq_left (Or.inl (by decide))
+    have hc1a := hc1.seq_left (Or.inl (dt rfl))
     have hc1s := hc1.seq_right.retarget
     have s5 : runP p (state ((base + 1 + scanLeftZero.len + 1 + 1 + (gotoExit (0 : Fin 3)).len : Nat) : V)
           (blanksV (bL - 1 + 1)) 0 (vecApp u (0 ∷ R))) 1 =
@@ -4365,7 +4505,7 @@ private theorem popLeftBit_cons_execV [V↓[ℒₒᵣ] ⊧* Peano]
       apply run_one_of_next
       simpa [exits3_two, entry_of_pos (B := (Block.atom 2).seq _) (by simp),
         ArithmeticExecution.action] using branch3_stepV_2 hbr (blanksV (bL - 1 + 1)) (vecApp u (0 ∷ R))
-    have hc2a := hc2.seq_left (Or.inl (by decide))
+    have hc2a := hc2.seq_left (Or.inl (dt rfl))
     have hc2s := hc2.seq_right.retarget
     have s5 : runP p (state ((base + 1 + scanLeftZero.len + 1 + 1 + (gotoExit (0 : Fin 3)).len +
           ((Block.atom 2).seq (scanRightZero.retarget (fun _ => (1 : Fin 3)))).len : Nat) : V)
@@ -4392,11 +4532,11 @@ private theorem pushLeftBit_execV [V↓[ℒₒᵣ] ⊧* Peano] (b : Bool)
     cases b
     · exact ⟨0, by norm_num, u, by simp, hu⟩
     · exact ⟨1, by norm_num, u, by simp [one_add_one_eq_two], hu⟩
-  have ha1 := h.seq_left (Or.inl (by decide))
+  have ha1 := h.seq_left (Or.inl (dt rfl))
   have hr1 := h.seq_right
-  have hsl := hr1.seq_left (Or.inl (by decide))
+  have hsl := hr1.seq_left (Or.inl (dt rfl))
   have hr2 := hr1.seq_right
-  have haw := hr2.seq_left (Or.inl (by decide))
+  have haw := hr2.seq_left (Or.inl (dt rfl))
   have hsr := hr2.seq_right
   have s1 : runP p (state (base : V) (revApp u (blanksV bL)) 0 R) 1 =
       leftViewV ((base + 1 : Nat) : V) (revApp u (blanksV bL)) (0 ∷ R) := by
@@ -4428,7 +4568,7 @@ private theorem wipeLeft_execV [V↓[ℒₒᵣ] ⊧* Peano]
       runP p (state (base : V) (revApp u (blanksV bL)) 0 R) t =
         state (exits 0 : V) (blanksV bL') 0 R := by
   obtain ⟨hpop, hg0, hg1a, hg1b⟩ := Installed.seq3_parts (h.loop (by simp [popLeftBit_len_pos]))
-    (Or.inl (by decide)) (Or.inl (by decide)) (Or.inl (by decide))
+    (Or.inl (dt rfl)) (Or.inl (dt rfl)) (Or.inl (dt rfl))
   suffices ∀ m : V, ∀ u bL : V, BinarySymbols u m →
       ∃ t bL' : V, t ≤ (m + 4) * (m + 4) ∧
         runP p (state (base : V) (revApp u (blanksV bL)) 0 R) t =
@@ -4440,16 +4580,13 @@ private theorem wipeLeft_execV [V↓[ℒₒᵣ] ⊧* Peano]
     intro u0 bL0 hu0
     obtain rfl : u0 = 0 := (binarySymbols_zero u0).mp hu0
     have s1 := popLeftBit_nil_execV hpop bL0 R
-    have s2 := gotoExit_execV 0 hg0 (blanksV (bL0 - 1 + 1)) 0 R (by norm_num)
+    have s2 := gotoExit_execV 0 hg0 (blanksV (bL0 - 1 + 1)) 0 R vlt03
     refine ⟨5 + 1, bL0 - 1 + 1, by norm_num, ?_⟩
     simpa [exits3_zero, exits2_zero, entry_of_pos (B := gotoExit 0) (by simp)] using run_comp s1 s2
   case succ m0 ih =>
     intro u0 bL0 hu0
     obtain ⟨b, hb2, tl, rfl, htl⟩ := (binarySymbols_succ u0 m0).mp hu0
-    have hb_cases : b + 1 = 1 ∨ b + 1 = 2 := by
-      rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb2) with rfl | rfl
-      · exact Or.inl (by simp)
-      · exact Or.inr one_add_one_eq_two
+    have hb_cases := bs_step_sym hb2
     have s1 := popLeftBit_cons_execV hpop hb_cases htl bL0 R
     have s_loop : runP p (state (base : V) (revApp ((b + 1) ∷ tl) (blanksV bL0)) 0 R) ((2 * m0 + 7) + 1) =
         state (base : V) (revApp tl (blanksV (bL0 - 1 + 1 + 1))) 0 R := by
@@ -4458,12 +4595,12 @@ private theorem wipeLeft_execV [V↓[ℒₒᵣ] ⊧* Peano]
         have hne : ¬((1 : V) = 2) := by norm_num
         simp only [hne, ↓reduceIte, exits3_one,
           entry_of_pos (B := gotoExit (1 : Fin 2)) (by simp)] at s1
-        have s2 := gotoExit_execV 1 hg1a (revApp tl (blanksV (bL0 - 1 + 1 + 1))) 0 R (by norm_num)
+        have s2 := gotoExit_execV 1 hg1a (revApp tl (blanksV (bL0 - 1 + 1 + 1))) 0 R vlt03
         exact run_comp s1 (by simpa [exits2_one] using s2)
       · rw [h2] at s1 ⊢
         simp only [↓reduceIte, exits3_two,
           entry_of_pos (B := gotoExit (1 : Fin 2)) (by simp)] at s1
-        have s2 := gotoExit_execV 1 hg1b (revApp tl (blanksV (bL0 - 1 + 1 + 1))) 0 R (by norm_num)
+        have s2 := gotoExit_execV 1 hg1b (revApp tl (blanksV (bL0 - 1 + 1 + 1))) 0 R vlt03
         exact run_comp s1 (by simpa [exits2_one] using s2)
     obtain ⟨t', bL', ht', hrun'⟩ := ih tl (bL0 - 1 + 1 + 1) htl
     refine ⟨(2 * m0 + 7 + 1) + t', bL', ?_, run_comp s_loop hrun'⟩
@@ -4494,11 +4631,11 @@ private theorem appendRightBit_execV [V↓[ℒₒᵣ] ⊧* Peano] (b : Bool)
   have hsym : (if b then (2 : V) else 1) = 1 ∨ (if b then (2 : V) else 1) = 2 := by
     cases b <;> simp
   have hvc := binarySymbols_concat hv hsym
-  have ha1 := h.seq_left (Or.inl (by decide))
+  have ha1 := h.seq_left (Or.inl (dt rfl))
   have hr1 := h.seq_right
-  have hsr := hr1.seq_left (Or.inl (by decide))
+  have hsr := hr1.seq_left (Or.inl (dt rfl))
   have hr2 := hr1.seq_right
-  have haw := hr2.seq_left (Or.inl (by decide))
+  have haw := hr2.seq_left (Or.inl (dt rfl))
   have hsl := hr2.seq_right
   have s1 : runP p (state (base : V) L 0 (vecApp v (blanksV bR))) 1 =
       cfgV ((base + 1 : Nat) : V) (0 ∷ L) (vecApp v (blanksV bR)) := by
@@ -4527,8 +4664,8 @@ private theorem popRightBit_nil_execV
     (h : Installed popRightBit p base exits) (L bR : V) :
     runP p (state (base : V) L 0 (blanksV bR)) 3 =
       state (exits 0 : V) L 0 (blanksV (bR - 1 + 1)) := by
-  have ha1 := h.seq_left (Or.inl (by decide))
-  obtain ⟨hbr, hg0, _⟩ := h.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
+  have ha1 := h.seq_left (Or.inl (dt rfl))
+  obtain ⟨hbr, hg0, _⟩ := h.seq_right.seq2_parts (Or.inl (dt rfl)) (Or.inl (dt rfl))
   have s1 : runP p (state (base : V) L 0 (blanksV bR)) 1 =
       state ((base + 1 : Nat) : V) (0 ∷ L) 0 (blanksV (bR - 1)) := by
     apply run_one_of_next
@@ -4552,13 +4689,13 @@ private theorem popRightBit_snoc_execV [V↓[ℒₒᵣ] ⊧* Peano]
         (vecApp v (blanksV (bR - 1 + 1 + 1))) := by
   have hvc := binarySymbols_concat hv ha
   obtain ⟨b0, hb0, tl, hcat_eq, htl⟩ := (binarySymbols_succ (concat v a) m).mp hvc
-  have ha1 := h.seq_left (Or.inl (by decide))
-  obtain ⟨hbr1, _, hne⟩ := h.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-  have hsr := hne.seq_left (Or.inl (by decide))
+  have ha1 := h.seq_left (Or.inl (dt rfl))
+  obtain ⟨hbr1, _, hne⟩ := h.seq_right.seq2_parts (Or.inl (dt rfl)) (Or.inl (dt rfl))
+  have hsr := hne.seq_left (Or.inl (dt rfl))
   have hr2 := hne.seq_right
-  have ha2 := hr2.seq_left (Or.inl (by decide))
+  have ha2 := hr2.seq_left (Or.inl (dt rfl))
   obtain ⟨hbr2, _, hc1, hc2⟩ := Installed.seq3_parts hr2.seq_right
-    (Or.inl (by decide)) (Or.inl (by decide)) (Or.inl (by decide))
+    (Or.inl (dt rfl)) (Or.inl (dt rfl)) (Or.inl (dt rfl))
   have s1 : runP p (state (base : V) L 0 (vecApp (concat v a) (blanksV bR))) 1 =
       state ((base + 1 : Nat) : V) (0 ∷ L) (b0 + 1) (vecApp tl (blanksV bR)) := by
     rw [hcat_eq, vecApp_adjoin]
@@ -4597,7 +4734,7 @@ private theorem popRightBit_snoc_execV [V↓[ℒₒᵣ] ⊧* Peano]
       apply run_one_of_next
       simpa [exits3_one, entry_of_pos (B := (Block.atom 1).seq _) (by simp),
         ArithmeticExecution.action] using branch3_stepV_1 hbr2 (revApp v (0 ∷ L)) (blanksV (bR - 1 + 1))
-    have hc1a := hc1.seq_left (Or.inl (by decide))
+    have hc1a := hc1.seq_left (Or.inl (dt rfl))
     have hc1s := hc1.seq_right.retarget
     have s6 : runP p (state ((base + 1 + 1 + (gotoExit (0 : Fin 3)).len + scanRightZero.len + 1 + 1 +
           (gotoExit (0 : Fin 3)).len : Nat) : V)
@@ -4620,7 +4757,7 @@ private theorem popRightBit_snoc_execV [V↓[ℒₒᵣ] ⊧* Peano]
       apply run_one_of_next
       simpa [exits3_two, entry_of_pos (B := (Block.atom 1).seq _) (by simp),
         ArithmeticExecution.action] using branch3_stepV_2 hbr2 (revApp v (0 ∷ L)) (blanksV (bR - 1 + 1))
-    have hc2a := hc2.seq_left (Or.inl (by decide))
+    have hc2a := hc2.seq_left (Or.inl (dt rfl))
     have hc2s := hc2.seq_right.retarget
     have s6 : runP p (state ((base + 1 + 1 + (gotoExit (0 : Fin 3)).len + scanRightZero.len + 1 + 1 +
           (gotoExit (0 : Fin 3)).len + ((Block.atom 1).seq (scanLeftZero.retarget (fun _ => (1 : Fin 3)))).len : Nat) : V)
@@ -4645,10 +4782,7 @@ private theorem binarySymbols_snoc_cases {v m : V} (hv : BinarySymbols v (m + 1)
       v = vecRev (vecRev v) := (vecRev_vecRev v).symm
       _ = vecRev ((b + 1) ∷ u') := by rw [hrev_eq]
       _ = concat (vecRev u') (b + 1) := vecRev_adjoin (b + 1) u'
-  have ha : b + 1 = 1 ∨ b + 1 = 2 := by
-    rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb2) with rfl | rfl
-    · exact Or.inl (by simp)
-    · exact Or.inr one_add_one_eq_two
+  have ha := bs_step_sym hb2
   exact ⟨vecRev u', b + 1, ha, hv_eq, binarySymbols_vecRev hu'⟩
 
 private theorem wipeRight_ind_definable (ep q0 q1 L : V) :
@@ -4667,7 +4801,7 @@ private theorem wipeRight_execV [V↓[ℒₒᵣ] ⊧* Peano]
       runP p (state (base : V) L 0 (vecApp v (blanksV bR))) t =
         state (exits 0 : V) L 0 (blanksV bR') := by
   obtain ⟨hpop, hg0, hg1a, hg1b⟩ := Installed.seq3_parts (h.loop (by simp [popRightBit_len_pos]))
-    (Or.inl (by decide)) (Or.inl (by decide)) (Or.inl (by decide))
+    (Or.inl (dt rfl)) (Or.inl (dt rfl)) (Or.inl (dt rfl))
   suffices ∀ m : V, ∀ v bR : V, BinarySymbols v m →
       ∃ t bR' : V, t ≤ (m + 4) * (m + 4) ∧
         runP p (state (base : V) L 0 (vecApp v (blanksV bR))) t =
@@ -4720,22 +4854,10 @@ private theorem crossLeft_len_pos {d : Nat} (hd : 0 < d) : 0 < (crossLeft d).len
   | zero => omega
   | succ d => simp [crossLeft, repSeq, scanLeftZero_len_pos]
 
-private theorem emitRight_len_pos (d : Nat) (b : Bool) : 0 < (emitRight d b).len := by
+@[simp] private theorem emitRight_len_pos (d : Nat) (b : Bool) : 0 < (emitRight d b).len := by
   simp [emitRight, appendRightBit_len_pos b]
 
-@[simp] private theorem atom_len_pos (op : Nat) : 0 < (Block.atom op).len := Nat.zero_lt_succ _
-@[simp] private theorem branch3_len_pos {k : Nat} (b0 b1 b2 : Fin k × Nat) :
-    0 < (Block.branch3 b0 b1 b2).len := Nat.zero_lt_succ _
-@[simp] private theorem gotoExit_len_pos {k : Nat} (i : Fin k) :
-    0 < (gotoExit i).len := Nat.zero_lt_succ _
-@[simp] private theorem haltBool_len_pos (b : Bool) :
-    0 < (Block.haltBool b).len := Nat.zero_lt_succ _
 
-attribute [local simp] scanRightZero_len_pos scanLeftZero_len_pos popLeftBit_len_pos
-  wipeLeft_len_pos appendRightBit_len_pos popRightBit_len_pos wipeRight_len_pos
-  pushLeftBit_len_pos emitRight_len_pos moveRightToLeft_len_pos moveLeftToRight_len_pos
-  copyNextToLeft_len_pos markOneTwo_len_pos restoreOnes_len_pos evalZeroAssign_len_pos
-  restrictTransducer_len_pos simBounded_len_pos tryCandidateBlock_len_pos tryCandidatesList_len_pos
 
 @[simp] private theorem entry_atom {op : Nat} (base : Nat) (exits : Fin 1 → Nat) :
     entry (Block.atom op) base exits = base := rfl
@@ -4781,7 +4903,7 @@ private theorem emitRight_execV [V↓[ℒₒᵣ] ⊧* Peano] (b : Bool)
       state (exits 0 : V) L 0 (chainRight mid (concat v (if b then 2 else 1)) bR') := by
   have hcr := h.seq_left (Or.inr (by simp [appendRightBit_len_pos b]))
   have hr1 := h.seq_right
-  have hap := hr1.seq_left (Or.inl (by decide))
+  have hap := hr1.seq_left (Or.inl (dt rfl))
   have hcl := hr1.seq_right
   have hent0 : entry (emitRight mid.length b) base exits = base :=
     entry_of_pos (emitRight_len_pos mid.length b) _ _
@@ -4834,7 +4956,7 @@ private theorem moveRightToLeft_execV [V↓[ℒₒᵣ] ⊧* Peano]
   set bLoop := base + (crossRight mid.length).len
   obtain ⟨hpop, hc0, hc1, hc2⟩ := Installed.seq3_parts
     (hloop.loop (by simp [popRightBit_len_pos]))
-    (Or.inl (by decide)) (Or.inl (by decide)) (Or.inl (by decide))
+    (Or.inl (dt rfl)) (Or.inl (dt rfl)) (Or.inl (dt rfl))
   obtain ⟨bR₁, s_pre⟩ := crossRight_execV mid hcr hmid (blanksV bL) v bR
   rw [entry_of_pos hcr_pos, exits1_app, entry_of_pos (by simp [popRightBit_len_pos])] at s_pre
   have hloop_inv : ∀ mv₀ : V, ∀ u mu v₀ bL₀ bR₀ : V,
@@ -4860,7 +4982,7 @@ private theorem moveRightToLeft_execV [V↓[ℒₒᵣ] ⊧* Peano]
         3 + midSteps mid ≤ (midSteps mid + 3) + midSteps mid := by
           rw [add_comm 3]; exact le_self_add
         _ ≤ (midSteps mid + 14) + midSteps mid :=
-          add_le_r (add_le_l (by norm_num))
+          add_le_r (add_le_l vl)
         _ = 2 * midSteps mid + 14 := by oring
         _ ≤ (0 + 1) * (2 * midSteps mid + 2 * mv + 14) := le_add_eq (b := 2 * mv) (by oring)
     case succ m' ih =>
@@ -4932,7 +5054,7 @@ private theorem moveRightToLeft_execV [V↓[ℒₒᵣ] ⊧* Peano]
             _ ≤ 2 * midSteps mid + 2 * mv + 12 :=
                 add_le_r (add_le_l (mlL hm_le))
             _ ≤ 2 * midSteps mid + 2 * mv + 14 :=
-                add_le_l (by norm_num)
+                add_le_l vl
         calc ((2 * m' + 7) + midSteps mid + (2 * mu + 5) + midSteps mid) + t'
             ≤ (2 * midSteps mid + 2 * mv + 14) + (m' + 1) * (2 * midSteps mid + 2 * mv + 14) :=
               add_le_add h1 ht'
@@ -4951,7 +5073,7 @@ private theorem moveRightToLeft_execV [V↓[ℒₒᵣ] ⊧* Peano]
         ≤ (2 * midSteps mid + 2 * mv + 14) + (mv + 1) * (2 * midSteps mid + 2 * mv + 14) :=
           add_le_add hpre_le ht_loop
       _ = (mv + 2) * (2 * midSteps mid + 2 * mv + 14) := by oring
-  · simpa [anchorCfg] using run_comp s_pre s_loop
+  · simpa only [anchorCfg, revApp_nil] using run_comp s_pre s_loop
 
 private theorem moveLeftToRight_ind_definable (bLoop bExit : Nat) (ep : V) (mid : List V) (S : V) :
     Language.DefinablePred ℒₒᵣ fun mu₀ : V =>
@@ -4977,7 +5099,7 @@ private theorem moveLeftToRight_execV [V↓[ℒₒᵣ] ⊧* Peano]
   have hcl_pos := crossLeft_len_pos hd
   obtain ⟨hpop, hg0, hc1, hc2⟩ := Installed.seq3_parts
     (h.loop (by simp [popLeftBit_len_pos]))
-    (Or.inl (by decide)) (Or.inl (by decide)) (Or.inl (by decide))
+    (Or.inl (dt rfl)) (Or.inl (dt rfl)) (Or.inl (dt rfl))
   set S := mu + mv
   suffices ∀ mu₀ : V, ∀ u₀ v₀ mv₀ bL₀ bR₀ : V,
       BinarySymbols u₀ mu₀ → BinarySymbols v₀ mv₀ → mu₀ + mv₀ ≤ S →
@@ -4994,7 +5116,7 @@ private theorem moveLeftToRight_execV [V↓[ℒₒᵣ] ⊧* Peano]
     obtain rfl : u₀ = 0 := (binarySymbols_zero u₀).mp hu₀
     have s1 := popLeftBit_nil_execV hpop bL₀ (chainRight mid v₀ bR₀)
     rw [exits3_zero, entry_of_pos (B := gotoExit (0 : Fin 2)) (by simp)] at s1
-    have s2 := gotoExit_execV 0 hg0 (blanksV (bL₀ - 1 + 1)) 0 (chainRight mid v₀ bR₀) (by norm_num)
+    have s2 := gotoExit_execV 0 hg0 (blanksV (bL₀ - 1 + 1)) 0 (chainRight mid v₀ bR₀) vlt03
     rw [exits2_zero] at s2
     refine ⟨5 + 1, bL₀ - 1 + 1, bR₀, ?_, by simpa [anchorCfg] using run_comp s1 s2⟩
     calc (5 + 1 : V) ≤ 14 := by norm_num
@@ -5003,10 +5125,7 @@ private theorem moveLeftToRight_execV [V↓[ℒₒᵣ] ⊧* Peano]
   case succ m' ih =>
     intro u₀ v₀ mv₀ bL₀ bR₀ hu₀ hv₀ hsum
     obtain ⟨b0, hb0, u', rfl, hu'⟩ := (binarySymbols_succ u₀ m').mp hu₀
-    have ha : b0 + 1 = 1 ∨ b0 + 1 = 2 := by
-      rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb0) with rfl | rfl
-      · exact Or.inl (by simp)
-      · exact Or.inr one_add_one_eq_two
+    have ha := bs_step_sym hb0
     have s1 := popLeftBit_cons_execV hpop ha hu' bL₀ (chainRight mid v₀ bR₀)
     have hstep_branch : ∀ {bBranch : Nat} (b : Bool),
         b0 + 1 = (if b then 2 else 1) →
@@ -5033,7 +5152,7 @@ private theorem moveLeftToRight_execV [V↓[ℒₒᵣ] ⊧* Peano]
       obtain ⟨bR₁, sb3⟩ := crossLeft_execV mid hcl_b hmid
         (revApp u' (blanksV (bL₀ - 1 + 1 + 1))) (concat v₀ (b0 + 1)) (bR₀' - 1)
       rw [entry_of_pos hcl_pos, exits2_one] at sb3
-      exact ⟨bR₁, run_comp2 (run_comp hs1 (by simpa [anchorCfg] using sb1)) sb2 (by simpa [anchorCfg] using sb3)⟩
+      exact ⟨bR₁, run_comp2 (run_comp hs1 (by simpa only [anchorCfg, revApp_nil] using sb1)) sb2 (by simpa only [anchorCfg, revApp_nil] using sb3)⟩
     obtain ⟨bR₁, s_iter⟩ : ∃ bR₁ : V,
         runP p (anchorCfg base ((b0 + 1) ∷ u') bL₀ mid v₀ bR₀)
           ((2 * m' + 7) + midSteps mid + (2 * mv₀ + 5) + midSteps mid) =
@@ -5064,7 +5183,7 @@ private theorem moveLeftToRight_execV [V↓[ℒₒᵣ] ⊧* Peano]
             = 2 * midSteps mid + 2 * (m' + mv₀) + 12 := by oring
           _ ≤ 2 * midSteps mid + 2 * S + 12 :=
               add_le_r (add_le_l (mlL hm_le))
-          _ ≤ 2 * midSteps mid + 2 * S + 14 := add_le_l (by norm_num)
+          _ ≤ 2 * midSteps mid + 2 * S + 14 := add_le_l vl
       calc ((2 * m' + 7) + midSteps mid + (2 * mv₀ + 5) + midSteps mid) + t'
           ≤ (2 * midSteps mid + 2 * S + 14) + (m' + 1) * (2 * midSteps mid + 2 * S + 14) :=
             add_le_add h1 ht'
@@ -5094,14 +5213,14 @@ private theorem copyNextToLeft_raw_execV [V↓[ℒₒᵣ] ⊧* Peano]
       state (exits 0 : V) (revApp w (blanksV bL')) 0 (vecApp w (0 ∷ sndIdx tail)) := by
   have hpre := h.seq_left (Or.inr (by simp))
   have hloop := h.seq_right
-  have hcr1 := hpre.seq_left (Or.inl (by decide))
+  have hcr1 := hpre.seq_left (Or.inl (dt rfl))
   have ha1 := hpre.seq_right
   set b1 := base + (crossRight 1).len
   set bLoop := base + ((crossRight 1).seq (Block.atom 1)).len
   obtain ⟨hbr, hg0, hc1, hc2⟩ := Installed.seq3_parts
     (hloop.loop (by simp))
-    (Or.inl (by decide)) (Or.inl (by decide)) (Or.inl (by decide))
-  have s_cr := crossOneRight_step (hcr1.seq_left (Or.inl (by decide))) hw (blanksV bL) tail htail
+    (Or.inl (dt rfl)) (Or.inl (dt rfl)) (Or.inl (dt rfl))
+  have s_cr := crossOneRight_step (hcr1.seq_left (Or.inl (dt rfl))) hw (blanksV bL) tail htail
   have hb1_eq : (crossRight 1).len = ((Block.atom 2).seq scanRightZero).len := by
     simp [crossRight, repSeq]
   simp only [exits1_app, repSeq, entry_nop, entry_atom, ← hb1_eq] at s_cr
@@ -5157,17 +5276,17 @@ private theorem copyNextToLeft_raw_execV [V↓[ℒₒᵣ] ⊧* Peano]
           leftViewV (bLoop : V) (revApp u' (0 ∷ revApp (a ∷ done) (blanksV (bL₀ - 1))))
             (vecApp (a ∷ done) (0 ∷ sndIdx tail)) := by
         intro bBranch b hab hcb hs1
-        have ha_left := hcb.seq_left (Or.inl (by decide))
+        have ha_left := hcb.seq_left (Or.inl (dt rfl))
         have r1 := hcb.seq_right
-        have hsl := r1.seq_left (Or.inl (by decide))
+        have hsl := r1.seq_left (Or.inl (dt rfl))
         have r2 := r1.seq_right
-        have hpush := r2.seq_left (Or.inl (by decide))
+        have hpush := r2.seq_left (Or.inl (dt rfl))
         have r3 := r2.seq_right
-        have ha_right := r3.seq_left (Or.inl (by decide))
+        have ha_right := r3.seq_left (Or.inl (dt rfl))
         have r4 := r3.seq_right
-        have hsr := r4.seq_left (Or.inl (by decide))
+        have hsr := r4.seq_left (Or.inl (dt rfl))
         have r5 := r4.seq_right
-        have ha_wr := r5.seq_left (Or.inl (by decide))
+        have ha_wr := r5.seq_left (Or.inl (dt rfl))
         have ha_back := r5.seq_right.retarget
         have sb2 : runP p (state (bBranch : V) (revApp u' (0 ∷ revApp done (blanksV bL₀))) 0
               (vecApp done (0 ∷ sndIdx tail))) 1 =
@@ -5276,7 +5395,7 @@ private theorem copyNextToLeft_raw_execV [V↓[ℒₒᵣ] ⊧* Peano]
   refine ⟨((mw + 2) + 1) + t_loop, bL', ?_, run_comp2 s_cr s_a1 s_loop⟩
   have hpre_le : (mw + 2) + 1 ≤ 2 * mw + 12 := by
     calc (mw + 2) + 1 = mw + 3 := by oring
-      _ ≤ mw + 12 := add_le_l (by norm_num)
+      _ ≤ mw + 12 := add_le_l vl
       _ ≤ 2 * mw + 12 := le_add_eq (b := mw) (by oring)
   calc ((mw + 2) + 1) + t_loop
       ≤ (2 * mw + 12) + (mw + 1) * (2 * mw + 12) := add_le_add hpre_le ht_loop
@@ -5295,19 +5414,19 @@ private theorem copyNextToLeft_execV [V↓[ℒₒᵣ] ⊧* Peano]
       obtain ⟨t, bL', ht, hrun⟩ := copyNextToLeft_raw_execV h hw bL
         (rightEnd v bR) (fstIdx_rightEnd v bR)
       rw [sndIdx_rightEnd, zero_adjoin_vecApp_eq_rightEnd] at hrun
-      exact ⟨t, bL', _, ht, by simpa [anchorCfg, chainRight] using hrun⟩
+      exact ⟨t, bL', _, ht, by simpa only [anchorCfg, chainRight, revApp_nil, sndIdx_adjoin] using hrun⟩
   | cons w₂ ws' =>
       obtain ⟨t, bL', ht, hrun⟩ := copyNextToLeft_raw_execV h hw bL
         (0 ∷ chainRight (w₂ :: ws') v bR) (by simp)
-      exact ⟨t, bL', bR, ht, by simpa [anchorCfg, chainRight] using hrun⟩
+      exact ⟨t, bL', bR, ht, by simpa only [anchorCfg, chainRight, revApp_nil, sndIdx_adjoin] using hrun⟩
 
 /-- Unary counter tape encoding `m` marked `1`s followed by `r + 1` unmarked `2`s. -/
 noncomputable def unaryCounter (m r : V) : V :=
   repeatCons 1 m (repeatCons 2 (r + 1) 0)
 
 private local instance unaryCounter_definable : 𝚺ᴬ₁-Function₂[V] unaryCounter := by
-  unfold unaryCounter; definability
-private theorem df_uc {k} {a b : (Fin k → V) → V} (ha : DFun a) (hb : DFun b) : DFun (fun v => unaryCounter (a v) (b v)) := Language.DefinableFunction₂.comp ha hb
+  change S1Fun (fun w : Fin 2 → V => unaryCounter (w 0) (w 1)); unfold unaryCounter; fast_s1
+private theorem df_uc {k} {a b : (Fin k → V) → V} (ha : DFun a) (hb : DFun b) : DFun (fun v => unaryCounter (a v) (b v)) := Language.DefinableFunction₂.comp (hF := s1f2 inferInstance) ha hb
 
 private theorem repeatCons_eq_vecApp (a n ys : V) :
     repeatCons a n ys = vecApp (repeatCons a n 0) ys := by
@@ -5377,6 +5496,7 @@ private theorem Installed.seq3_split {k : Nat} {B : Block 3} {C₀ C₁ C₂ : B
     {p : BinaryMachine.Program} {base : Nat} {exits : Fin k → Nat}
     (h : Installed (seq3 B C₀ C₁ C₂) p base exits)
     (h₀ : 0 < C₀.len) (h₁ : 0 < C₁.len) (h₂ : 0 < C₂.len) :
+
     let b0 := base + B.len
     let b1 := b0 + C₀.len
     let b2 := b1 + C₁.len
@@ -5385,6 +5505,9 @@ private theorem Installed.seq3_split {k : Nat} {B : Block 3} {C₀ C₁ C₂ : B
   obtain ⟨hb, hc0, hc1, hc2⟩ := Installed.seq3_parts h (Or.inr h₀) (Or.inr h₁) (Or.inr h₂)
   rw [entry_of_pos h₀, entry_of_pos h₁, entry_of_pos h₂] at hb
   exact ⟨hb, hc0, hc1, hc2⟩
+local macro "sq1" h:term:max : term => `(Installed.seq_split $h (by simp))
+local macro "sq2" h:term:max : term => `(Installed.seq2_split $h (by simp) (by simp))
+local macro "sq3" h:term:max : term => `(Installed.seq3_split $h (by simp) (by simp) (by simp))
 
 private theorem markOneTwo_raw_execV [V↓[ℒₒᵣ] ⊧* Peano]
     {p : BinaryMachine.Program} {base : Nat} {exits : Fin 2 → Nat}
@@ -5395,11 +5518,10 @@ private theorem markOneTwo_raw_execV [V↓[ℒₒᵣ] ⊧* Peano]
     (∀ r' : V, r = r' + 1 →
       runP p (state (base : V) L 0 (vecApp (unaryCounter m (r' + 1)) tail)) (3 * m + 6) =
       state (exits 1 : V) L 0 (vecApp (unaryCounter (m + 1) r') tail)) := by
-  obtain ⟨ha0, hloop⟩ := Installed.seq_split h (by simp)
+  obtain ⟨ha0, hloop⟩ := sq1 h
   let bLoop := base + (Block.atom 2).len
-  obtain ⟨hbr1, hc0, hc1, hg2⟩ := Installed.seq3_split
-    (Installed.loop2_body (by simp) hloop) (by simp) (by simp) (by simp)
-  obtain ⟨hbr2, hs0, hs1⟩ := Installed.seq2_split hc1 (by simp) (by simp)
+  obtain ⟨hbr1, hc0, hc1, hg2⟩ := sq3 (l2b hloop)
+  obtain ⟨hbr2, hs0, hs1⟩ := sq2 hc1
   let bG2 := bLoop + (Block.branch3 ((0 : Fin 3), 1) (2, 2) (1, 2)).len +
     (scanLeftZero.retarget (fun _ => (0 : Fin 2))).len +
     ((Block.branch3 ((0 : Fin 2), 1) (1, 1) (1, 1)).seq2
@@ -5499,7 +5621,7 @@ private theorem markOneTwo_raw_execV [V↓[ℒₒᵣ] ⊧* Peano]
       apply run_one_of_next
       simpa [bWr, bInner, bLoop, ArithmeticExecution.action] using
         branch3_stepV_2 hbr2 (2 ∷ repeatCons 1 m (0 ∷ L)) (vecApp (repeatCons 2 r' 0) tail)
-    obtain ⟨hs1_a, hs1_s⟩ := Installed.seq_split hs1 (by simp)
+    obtain ⟨hs1_a, hs1_s⟩ := sq1 hs1
     have s4 : runP p (state (bWr : V) (repeatCons 1 m (0 ∷ L)) 2 (2 ∷ vecApp (repeatCons 2 r' 0) tail)) 1 =
         leftViewV ((bWr + (Block.atom 4).len : Nat) : V) (revApp (repeatCons 1 (m + 1) 0) (0 ∷ L))
           (vecApp (repeatCons 2 (r' + 1) 0) tail) := by
@@ -5529,15 +5651,15 @@ private theorem markOneTwo_execV [V↓[ℒₒᵣ] ⊧* Peano]
   | nil =>
       have hraw := markOneTwo_raw_execV h m r (revApp u (blanksV bL))
         (rightEnd v bR) (fstIdx_rightEnd v bR)
-      refine ⟨fun hr0 => ?_, fun r' hr => by simpa [anchorCfg, chainRight] using hraw.2 r' hr⟩
+      refine ⟨fun hr0 => ?_, fun r' hr => by simpa only [anchorCfg, chainRight, revApp_nil, sndIdx_adjoin] using hraw.2 r' hr⟩
       have h0 := hraw.1 hr0
       rw [sndIdx_rightEnd, zero_adjoin_vecApp_eq_rightEnd] at h0
-      exact ⟨_, by simpa [anchorCfg, chainRight] using h0⟩
+      exact ⟨_, by simpa only [anchorCfg, chainRight, revApp_nil, sndIdx_adjoin] using h0⟩
   | cons w₂ ws' =>
       have hraw := markOneTwo_raw_execV h m r (revApp u (blanksV bL))
         (0 ∷ chainRight (w₂ :: ws') v bR) (by simp)
-      exact ⟨fun hr0 => ⟨bR, by simpa [anchorCfg, chainRight] using hraw.1 hr0⟩,
-        fun r' hr => by simpa [anchorCfg, chainRight] using hraw.2 r' hr⟩
+      exact ⟨fun hr0 => ⟨bR, by simpa only [anchorCfg, chainRight, revApp_nil, sndIdx_adjoin] using hraw.1 hr0⟩,
+        fun r' hr => by simpa only [anchorCfg, chainRight, revApp_nil, sndIdx_adjoin] using hraw.2 r' hr⟩
 
 private theorem restoreOnes_loop_definable (ep qLoop qScan tail L : V) :
     Language.DefinablePred ℒₒᵣ fun mu : V =>
@@ -5555,13 +5677,13 @@ private theorem restoreOnes_raw_execV [V↓[ℒₒᵣ] ⊧* Peano]
     ∃ t : V, t ≤ 3 * mw + 3 ∧
       runP p (state (base : V) L 0 (vecApp w tail)) t =
       state (exits 0 : V) L 0 (vecApp (repeatCons 2 mw 0) (0 ∷ sndIdx tail)) := by
-  have ha0 := h.seq_left (Or.inl (by decide))
+  have ha0 := h.seq_left (Or.inl (dt rfl))
   have hr1 := h.seq_right
-  have hloop := hr1.seq_left (Or.inl (by decide))
+  have hloop := hr1.seq_left (Or.inl (dt rfl))
   have hsl := hr1.seq_right
   let bLoop := base + 1
   let bScan := base + 1 + 1
-  have hbr := hloop.loop (by decide)
+  have hbr := hloop.loop (dt rfl)
   have s0 : runP p (state (base : V) L 0 (vecApp w tail)) 1 =
       cfgV (bLoop : V) (repeatCons 2 0 (0 ∷ L)) (vecApp w tail) := by
     apply run_one_of_next
@@ -5631,11 +5753,11 @@ private theorem restoreOnes_execV [V↓[ℒₒᵣ] ⊧* Peano]
       obtain ⟨t, ht, hrun⟩ := restoreOnes_raw_execV h hw (revApp u (blanksV bL))
         (rightEnd v bR) (fstIdx_rightEnd v bR)
       rw [sndIdx_rightEnd, zero_adjoin_vecApp_eq_rightEnd] at hrun
-      exact ⟨t, _, ht, by simpa [anchorCfg, chainRight] using hrun⟩
+      exact ⟨t, _, ht, by simpa only [anchorCfg, chainRight, revApp_nil, sndIdx_adjoin] using hrun⟩
   | cons w₂ ws' =>
       obtain ⟨t, ht, hrun⟩ := restoreOnes_raw_execV h hw (revApp u (blanksV bL))
         (0 ∷ chainRight (w₂ :: ws') v bR) (by simp)
-      exact ⟨t, bR, ht, by simpa [anchorCfg, chainRight] using hrun⟩
+      exact ⟨t, bR, ht, by simpa only [anchorCfg, chainRight, revApp_nil, sndIdx_adjoin] using hrun⟩
 
 private theorem restoreOnes_unaryCounter_eq (m r : V) :
     repeatCons 2 (m + r + 1) 0 = unaryCounter 0 (m + r) := by
@@ -5664,7 +5786,7 @@ private theorem emitVar0_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Bool)
     (binarySymbols_succ _ _).mpr ⟨0, by norm_num, out, by simp, hout⟩
   cases bit
   · dsimp only [emitVar0, Bool.false_eq_true, ↓reduceIte] at h
-    obtain ⟨he1, he2⟩ := Installed.seq_split h (by simp)
+    obtain ⟨he1, he2⟩ := sq1 h
     obtain ⟨bR₁, s1⟩ := emitRight_anchor_execV false mid he1 hmid hrev0 u bL bR
     simp only [exits1_app, Bool.false_eq_true, ↓reduceIte, ← vecRev_adjoin] at s1
     obtain ⟨bR₂, s2⟩ := emitRight_anchor_execV false mid he2 hmid
@@ -5674,12 +5796,12 @@ private theorem emitVar0_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Bool)
       bR₂, ?_, by simpa [var0Out] using run_comp s1 s2⟩
     calc (2 * midSteps mid + 2 * mout + 5) + (2 * midSteps mid + 2 * (mout + 1) + 5)
         = (4 * midSteps mid + 4 * mout + 12) := by oring
-      _ ≤ (4 * midSteps mid + 4 * mout + 44) := add_le_l (by norm_num)
+      _ ≤ (4 * midSteps mid + 4 * mout + 44) := add_le_l vl
       _ ≤ 8 * midSteps mid + 8 * mout + 44 := le_add_eq (b := (4 * midSteps mid + 4 * mout)) (by oring)
   · dsimp only [emitVar0, ↓reduceIte] at h
-    obtain ⟨he1, hr1⟩ := Installed.seq_split h (by simp)
-    obtain ⟨he2, hr2⟩ := Installed.seq_split hr1 (by simp)
-    obtain ⟨he3, he4⟩ := Installed.seq_split hr2 (by simp)
+    obtain ⟨he1, hr1⟩ := sq1 h
+    obtain ⟨he2, hr2⟩ := sq1 hr1
+    obtain ⟨he3, he4⟩ := sq1 hr2
     have hb2 : BinarySymbols (2 ∷ 1 ∷ out) (mout + 1 + 1) :=
       (binarySymbols_succ _ _).mpr ⟨1, by norm_num, 1 ∷ out, by simp [one_add_one_eq_two], hb1⟩
     have hb3 : BinarySymbols (1 ∷ 2 ∷ 1 ∷ out) (mout + 1 + 1 + 1) :=
@@ -5705,7 +5827,7 @@ private theorem emitVar0_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Bool)
           (2 * midSteps mid + 2 * (mout + 1 + 1) + 5) +
           (2 * midSteps mid + 2 * (mout + 1 + 1 + 1) + 5)
         = 8 * midSteps mid + 8 * mout + 32 := by oring
-      _ ≤ 8 * midSteps mid + 8 * mout + 44 := add_le_l (by norm_num)
+      _ ≤ 8 * midSteps mid + 8 * mout + 44 := add_le_l vl
 
 private theorem tokFrom_add (v₀ st₀ t k : V) :
     tokFrom v₀ st₀ (t + k) =
@@ -5837,8 +5959,7 @@ private theorem copyUnaryTail_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Bool)
       anchorCfg (exits 0) (π₁ (restFrom bit tl ⟪0, 0⟫ t')) bL' mid
         (vecRev (π₂ (π₂ (restFrom bit tl ⟪0, 0⟫ t')))) bR' := by
   let RStep := 8 * midSteps mid + 10 * len tl + 60
-  obtain ⟨hpop, hg0, hc1, hc2⟩ := Installed.seq3_split
-    (h.loop (by simp)) (by simp) (by simp) (by simp)
+  obtain ⟨hpop, hg0, hc1, hc2⟩ := sq3 (h.loop (by simp))
   have hstay_ne1 : stay ≠ 1 := by rcases hstay with rfl | rfl <;> norm_num
   suffices ∀ mrem : V, ∀ t bL bR : V,
       t ≤ len tl →
@@ -5894,20 +6015,20 @@ private theorem copyUnaryTail_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Bool)
         _ = RStep := by dsimp only [RStep]; oring
     have s_pop := popLeftBit_cons_execV hpop hsym hbrem'_m bL₀ (chainRight mid (vecRev out) bR₀)
     rcases hsym with rfl | rfl
-    · have hif : (if (1 : V) = 2 then (2 : Fin 3) else 1) = 1 := by norm_num
+    · have hif := hif1_V (V := V)
       rw [hif, exits3_one] at s_pop
       obtain ⟨bR₁, s_em⟩ := emitRight_anchor_execV false mid hc1.retarget hmid
         (binarySymbols_vecRev hbout) rem' (bL₀ - 1 + 1 + 1) bR₀
       simp only [exits2_zero, Bool.false_eq_true, ↓reduceIte, ← vecRev_adjoin] at s_em
       have hnext : restNext bit 1 ⟪stay, out⟫ = ⟪1, 1 ∷ out⟫ := by
-        rcases hstay with rfl | rfl <;> simp [show (1 : V) ≠ 2 by norm_num]
+        rcases hstay with rfl | rfl <;> simp [vne12]
       rw [hrph₀, hnext] at hstep
       refine ⟨t₀ + 1, (2 * m' + 7) + (2 * midSteps mid + 2 * len out + 5),
         bL₀ - 1 + 1 + 1, bR₁, lt_add_one t₀, ht1, by simp [hstep], ?_, ?_⟩
       · simpa [add_tsub_cancel_left] using hstep_bound
       · rw [hrem_ad, hstep]; simp only [pi₁_pair, pi₂_pair]
-        exact run_comp (by simpa [anchorCfg] using s_pop) s_em
-    · have hif : (if (2 : V) = 2 then (2 : Fin 3) else 1) = 2 := by simp
+        exact run_comp (by simpa only [anchorCfg, revApp_nil] using s_pop) s_em
+    · have hif := hif2_V (V := V)
       rw [hif, exits3_two] at s_pop
       obtain ⟨bR₁, s_em⟩ := emitRight_anchor_execV true mid hc2.retarget hmid
         (binarySymbols_vecRev hbout) rem' (bL₀ - 1 + 1 + 1) bR₀
@@ -5922,7 +6043,7 @@ private theorem copyUnaryTail_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Bool)
           anchorCfg base (π₁ (restFrom bit tl ⟪0, 0⟫ (t₀ + 1))) (bL₀ - 1 + 1 + 1) mid
             (vecRev (π₂ (π₂ (restFrom bit tl ⟪0, 0⟫ (t₀ + 1))))) bR₁ := by
         rw [hrem_ad, hstep]; simp only [pi₁_pair, pi₂_pair]
-        exact run_comp (by simpa [anchorCfg] using s_pop) s_em
+        exact run_comp (by simpa only [anchorCfg, revApp_nil] using s_pop) s_em
       refine ⟨t', ((2 * m' + 7) + (2 * midSteps mid + 2 * len out + 5)) + steps',
         bL', bR', lt_trans (lt_add_one t₀) hlt', ht'_le, hrph', ?_, run_comp hs_first hrun'⟩
       obtain ⟨d_rem, hd_rem⟩ := le_iff_exists_add.mp hlt'.le
@@ -5985,10 +6106,7 @@ private theorem rest_rph1_step (bit : Bool) {tl t : V}
   have hbrem_m : BinarySymbols (π₁ (restFrom bit tl ⟪0, 0⟫ t)) (m' + 1) := by
     rwa [← hrem, hlen] at hbrem
   obtain ⟨b0, hb0, rem', hrem_ad, hbrem'⟩ := (binarySymbols_succ _ m').mp hbrem_m
-  have hsym : b0 + 1 = 1 ∨ b0 + 1 = 2 := by
-    rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb0) with rfl | rfl
-    · exact Or.inl (by simp)
-    · exact Or.inr one_add_one_eq_two
+  have hsym := bs_step_sym hb0
   have hl_eq : m' + 1 + t = len tl := by rwa [← hrem, hlen] at hlrem
   have hm'_le : m' ≤ len tl := by
     calc m' ≤ m' + 1 := le_self_add
@@ -6048,7 +6166,7 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
   rcases nil_or_adjoin (input x) with hnil | ⟨sym0, tl, hw_eq⟩
   · exfalso
     have hl0 : WordNormalization.length x = 0 := by simpa [hnil] using hw.1.symm
-    rw [hl0] at hpos; norm_num at hpos
+    exact z_nle1 hl0 hpos
   obtain rfl : sym0 = 2 := by simpa [hw_eq] using hfst2
   have htl : BinarySymbols tl (len tl) := by
     refine ⟨rfl, fun i hi => ?_⟩
@@ -6060,11 +6178,11 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
     have hst0 : tokNextState (2 : V) (state 0 0 0 0) = state 0 1 0 0 := by simp [tokNextState]
     rwa [tokOut, tokIter_eq_tokFrom, hw_eq, hlx, tokFrom_succ_front, hst0] at hlbl_x
   let RStep := 8 * midSteps mid + 10 * len tl + 60
-  obtain ⟨hdrop, hr_rest⟩ := Installed.seq_split h (by simp)
-  obtain ⟨hcut0, hbody⟩ := Installed.seq_split hr_rest (by simp)
+  obtain ⟨hdrop, hr_rest⟩ := sq1 h
+  obtain ⟨hcut0, hbody⟩ := sq1 hr_rest
   let bCut := base + (seq3 popLeftBit (gotoExit (0 : Fin 1)) (gotoExit 0) (gotoExit 0)).len
   let bBody := bCut + (copyUnaryTail mid.length).len
-  obtain ⟨hpop0, _, _, hg_drop⟩ := Installed.seq3_split hdrop (by simp) (by simp) (by simp)
+  obtain ⟨hpop0, _, _, hg_drop⟩ := sq3 hdrop
   have s_drop1 := popLeftBit_cons_execV hpop0 (Or.inr rfl) htl bL (chainRight mid 0 bR)
   simp only [↓reduceIte, exits3_two] at s_drop1
   have s_drop2 := gotoExit_execV 0 hg_drop (revApp tl (blanksV (bL - 1 + 1 + 1))) 0
@@ -6079,8 +6197,7 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
       (by simp) (bL - 1 + 1 + 1) bR
   rw [exits1_app] at s_cut0
   -- Main body loop at `bBody` via `peano_strong_induction` on `mrem`:
-  obtain ⟨hpop1, hg_done, hbr_false, hbr_true⟩ := Installed.seq3_split
-    (hbody.loop (by simp)) (by simp) (by simp) (by simp)
+  obtain ⟨hpop1, hg_done, hbr_false, hbr_true⟩ := sq3 (hbody.loop (by simp))
   have hbody_inv : ∀ mrem : V, ∀ t₀ bL₀ bR₀ : V,
       t₀ ≤ len tl →
       len (π₁ (restFrom bit tl ⟪0, 0⟫ t₀)) = mrem →
@@ -6110,7 +6227,7 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
         rw [exits2_zero] at s2
         refine ⟨5 + 1, bL₀ - 1 + 1, bR₀, by simp; norm_num, ?_⟩
         rw [hrem_nil, ← ht_end]
-        simpa [bBody, bCut, anchorCfg] using run_comp s1 s2
+        simpa only [bBody, bCut, anchorCfg, revApp_nil] using run_comp s1 s2
       · -- Helper bound for single `popLeftBit` + `emitRight`:
         have hbound_pe : ∀ (k m_out : V), k ≤ len tl → m_out ≤ len tl →
             (2 * k + 7) + (2 * midSteps mid + 2 * m_out + 5) ≤ RStep := by
@@ -6134,7 +6251,7 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
                   add_le_r (mlL hm_out)
               _ = 2 * len tl + 11 := by oring
               _ ≤ (2 * len tl + 8 * len tl) + 60 :=
-                  add_le_add le_self_add (by norm_num)
+                  add_le_add le_self_add vl
               _ = 10 * len tl + 60 := by oring
           calc 2 * midSteps mid + 2 * m_out + 5
               = 2 * midSteps mid + (2 * m_out + 5) := by oring
@@ -6192,13 +6309,13 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
         rcases hsym₁ with rfl | rfl
         · -- `sym₁ = 1`: `[1, sym₂]`
           rw [hif1_V, exits3_one] at s_pop1
-          obtain ⟨hem_f1, hseq_f2⟩ := Installed.seq_split hbr_false (by simp)
+          obtain ⟨hem_f1, hseq_f2⟩ := sq1 hbr_false
           obtain ⟨hpop_f2, _, hem_ff, hem_ft⟩ :=
-            Installed.seq3_split hseq_f2 (by simp) (by simp) (by simp)
+            sq3 hseq_f2
           obtain ⟨bR_a, s_em1⟩ := emitRight_anchor_execV false mid hem_f1 hmid
             (binarySymbols_vecRev hbout₀) rem₁ (bL₀ - 1 + 1 + 1) bR₀
           simp only [exits1_app, Bool.false_eq_true, ↓reduceIte, ← vecRev_adjoin] at s_em1
-          simp only [restNext_1, show (1 : V) ≠ 2 by norm_num, ↓reduceIte] at hstep₁
+          simp only [restNext_1, vne12, ↓reduceIte] at hstep₁
           obtain ⟨sym₂, rem₂, hsym₂, hrem₂_ad, hbrem₂, hlen₂, ht2, hbout₁, hlout₁, hstep₂⟩ :=
             rest_nonfinal_step bit htl hlbl ht1 (by simp [hstep₁])
           simp only [hstep₁, pi₁_pair, pi₂_pair] at hrem₂_ad hlen₂ hbout₁ hlout₁ hstep₂
@@ -6206,57 +6323,46 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
             (by simpa [hbrem₁.1] using hm₁_le)
           have s_pop2 := popLeftBit_cons_execV hpop_f2 hsym₂ hbrem₂ (bL₀ - 1 + 1 + 1)
             (chainRight mid (vecRev (1 ∷ out₀)) bR_a)
-          rcases hsym₂ with rfl | rfl
-          · rw [hif1_V, exits3_one] at s_pop2
-            obtain ⟨bR_b, s_em2⟩ := emitRight_anchor_execV false mid hem_ff.retarget hmid
-              (binarySymbols_vecRev hbout₁) rem₂ (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR_a
-            simp only [exits2_one, Bool.false_eq_true, ↓reduceIte, ← vecRev_adjoin] at s_em2
-            simp only [restNext_2, show (1 : V) ≠ 2 by norm_num, ↓reduceIte] at hstep₂
-            have hrun_ff : runP p (anchorCfg bBody (π₁ (restFrom bit tl ⟪0, 0⟫ t₀)) bL₀ mid (vecRev out₀) bR₀)
-                (((2 * m₁ + 7) + (2 * midSteps mid + 2 * len out₀ + 5)) +
-                  ((2 * len rem₂ + 7) + (2 * midSteps mid + 2 * len (1 ∷ out₀) + 5))) =
+          have hstep₂_1 : restNext bit 1 ⟪2, 1 ∷ out₀⟫ = ⟪1, 1 ∷ 1 ∷ out₀⟫ := by simp [restNext_2, vne12]
+          have hstep₂_2 : restNext bit 2 ⟪2, 1 ∷ out₀⟫ = ⟪1, 2 ∷ 1 ∷ out₀⟫ := by simp [restNext_2]
+          have ⟨bR_b, s_em_pair⟩ : ∃ bR_b : V,
+              runP p (anchorCfg bBody (π₁ (restFrom bit tl ⟪0, 0⟫ t₀)) bL₀ mid (vecRev out₀) bR₀)
+                  (((2 * m₁ + 7) + (2 * midSteps mid + 2 * len out₀ + 5)) +
+                    ((2 * len rem₂ + 7) + (2 * midSteps mid + 2 * len (1 ∷ out₀) + 5))) =
                 anchorCfg bBody (π₁ (restFrom bit tl ⟪0, 0⟫ (t₀ + 1 + 1)))
                   (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) mid
-                  (vecRev (π₂ (π₂ (restFrom bit tl ⟪0, 0⟫ (t₀ + 1 + 1))))) bR_b := by
+                  (vecRev (π₂ (π₂ (restFrom bit tl ⟪0, 0⟫ (t₀ + 1 + 1))))) bR_b ∧
+              π₁ (π₂ (restFrom bit tl ⟪0, 0⟫ (t₀ + 1 + 1))) = 1 := by
+            rcases hsym₂ with rfl | rfl
+            · rw [hif1_V, exits3_one] at s_pop2
+              obtain ⟨bR_b, s_em2⟩ := emitRight_anchor_execV false mid hem_ff.retarget hmid
+                (binarySymbols_vecRev hbout₁) rem₂ (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR_a
+              simp only [exits2_one, Bool.false_eq_true, ↓reduceIte, ← vecRev_adjoin] at s_em2
+              rw [hstep₂_1] at hstep₂
+              refine ⟨bR_b, ?_, by simp [hstep₂]⟩
               rw [hrem₁_ad, hrem₂_ad, hstep₂]; simp only [pi₁_pair, pi₂_pair]
-              exact run_comp2 (by simpa [bBody, bCut, anchorCfg, hrem₂_ad] using s_pop1) (by simpa [anchorCfg, hrem₂_ad] using s_em1) (run_comp (by simpa [anchorCfg] using s_pop2) s_em2)
-            refine finish_round
-              (lt_trans (lt_add_one t₀) (lt_add_one (t₀ + 1))) ht2 (by simp [hstep₂]) hrun_ff ?_
-            have hsub2 : t₀ + 1 + 1 - t₀ = 2 := by
-              rw [show t₀ + 1 + 1 = t₀ + 2 by oring, add_tsub_cancel_left]
-            rw [hsub2]
-            calc ((2 * m₁ + 7) + (2 * midSteps mid + 2 * len out₀ + 5)) +
-                  ((2 * len rem₂ + 7) + (2 * midSteps mid + 2 * len (1 ∷ out₀) + 5))
-                ≤ RStep + RStep := add_le_add (hbound_pe m₁ (len out₀) hm₁_le hlout₀_tl)
-                    (hbound_pe (len rem₂) (len (1 ∷ out₀)) hm₂_le (le_trans hlout₁ ht1))
-              _ = 2 * RStep := by oring
-          · rw [hif2_V, exits3_two] at s_pop2
-            obtain ⟨bR_b, s_em2⟩ := emitRight_anchor_execV true mid hem_ft.retarget hmid
-              (binarySymbols_vecRev hbout₁) rem₂ (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR_a
-            simp only [exits2_one, ↓reduceIte, ← vecRev_adjoin] at s_em2
-            simp only [restNext_2, ↓reduceIte] at hstep₂
-            have hrun_ft : runP p (anchorCfg bBody (π₁ (restFrom bit tl ⟪0, 0⟫ t₀)) bL₀ mid (vecRev out₀) bR₀)
-                (((2 * m₁ + 7) + (2 * midSteps mid + 2 * len out₀ + 5)) +
-                  ((2 * len rem₂ + 7) + (2 * midSteps mid + 2 * len (1 ∷ out₀) + 5))) =
-                anchorCfg bBody (π₁ (restFrom bit tl ⟪0, 0⟫ (t₀ + 1 + 1)))
-                  (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) mid
-                  (vecRev (π₂ (π₂ (restFrom bit tl ⟪0, 0⟫ (t₀ + 1 + 1))))) bR_b := by
+              exact run_comp2 (by simpa only [bBody, bCut, anchorCfg, hrem₂_ad] using s_pop1)
+                (by simpa only [anchorCfg, hrem₂_ad] using s_em1) (run_comp (by simpa only [anchorCfg] using s_pop2) s_em2)
+            · rw [hif2_V, exits3_two] at s_pop2
+              obtain ⟨bR_b, s_em2⟩ := emitRight_anchor_execV true mid hem_ft.retarget hmid
+                (binarySymbols_vecRev hbout₁) rem₂ (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR_a
+              simp only [exits2_one, ↓reduceIte, ← vecRev_adjoin] at s_em2
+              rw [hstep₂_2] at hstep₂
+              refine ⟨bR_b, ?_, by simp [hstep₂]⟩
               rw [hrem₁_ad, hrem₂_ad, hstep₂]; simp only [pi₁_pair, pi₂_pair]
-              exact run_comp2 (by simpa [bBody, bCut, anchorCfg, hrem₂_ad] using s_pop1) (by simpa [anchorCfg, hrem₂_ad] using s_em1) (run_comp (by simpa [anchorCfg] using s_pop2) s_em2)
-            refine finish_round
-              (lt_trans (lt_add_one t₀) (lt_add_one (t₀ + 1))) ht2 (by simp [hstep₂]) hrun_ft ?_
-            have hsub2 : t₀ + 1 + 1 - t₀ = 2 := by
-              rw [show t₀ + 1 + 1 = t₀ + 2 by oring, add_tsub_cancel_left]
-            rw [hsub2]
-            calc ((2 * m₁ + 7) + (2 * midSteps mid + 2 * len out₀ + 5)) +
-                  ((2 * len rem₂ + 7) + (2 * midSteps mid + 2 * len (1 ∷ out₀) + 5))
-                ≤ RStep + RStep := add_le_add (hbound_pe m₁ (len out₀) hm₁_le hlout₀_tl)
-                    (hbound_pe (len rem₂) (len (1 ∷ out₀)) hm₂_le (le_trans hlout₁ ht1))
-              _ = 2 * RStep := by oring
+              exact run_comp2 (by simpa only [bBody, bCut, anchorCfg, hrem₂_ad] using s_pop1)
+                (by simpa only [anchorCfg, hrem₂_ad] using s_em1) (run_comp (by simpa only [anchorCfg] using s_pop2) s_em2)
+          refine finish_round (lt_trans (lt_add_one t₀) (lt_add_one (t₀ + 1))) ht2 s_em_pair.2 s_em_pair.1 ?_
+          rw [show t₀ + 1 + 1 - t₀ = 2 by rw [show t₀ + 1 + 1 = t₀ + 2 by oring, add_tsub_cancel_left]]
+          calc ((2 * m₁ + 7) + (2 * midSteps mid + 2 * len out₀ + 5)) +
+                ((2 * len rem₂ + 7) + (2 * midSteps mid + 2 * len (1 ∷ out₀) + 5))
+              ≤ RStep + RStep := add_le_add (hbound_pe m₁ (len out₀) hm₁_le hlout₀_tl)
+                  (hbound_pe (len rem₂) (len (1 ∷ out₀)) hm₂_le (le_trans hlout₁ ht1))
+            _ = 2 * RStep := by oring
         · -- `sym₁ = 2`: inspect `sym₂`
           rw [hif2_V, exits3_two] at s_pop1
           obtain ⟨hpop_t2, _, hconj, hvar_3⟩ :=
-            Installed.seq3_split hbr_true (by simp) (by simp) (by simp)
+            sq3 hbr_true
           simp only [restNext_1, ↓reduceIte] at hstep₁
           obtain ⟨sym₂, rem₂, hsym₂, hrem₂_ad, hbrem₂, hlen₂, ht2, _, _, hstep₂⟩ :=
             rest_nonfinal_step bit htl hlbl ht1 (by simp [hstep₁])
@@ -6268,16 +6374,16 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
           rcases hsym₂ with rfl | rfl
           · -- `[2, 1]` (`.conj`):
             rw [hif1_V, exits3_one] at s_pop2
-            obtain ⟨hem_c1, hem_c2⟩ := Installed.seq_split hconj (by simp)
+            obtain ⟨hem_c1, hem_c2⟩ := sq1 hconj
             obtain ⟨bR_a, s_em1⟩ := emitRight_anchor_execV true mid hem_c1 hmid
               (binarySymbols_vecRev hbout₀) rem₂ (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR₀
             simp only [exits1_app, ↓reduceIte, ← vecRev_adjoin] at s_em1
-            have hb_2out : BinarySymbols (2 ∷ out₀) (len out₀ + 1) :=
-              (binarySymbols_succ _ _).mpr ⟨1, by norm_num, out₀, by simp [one_add_one_eq_two], hbout₀⟩
+            have hb_2out : BinarySymbols (2 ∷ out₀) (len out₀ + 1) := by
+              have hb := binarySymbols_adjoin_two hbout₀; rwa [len_adjoin] at hb
             obtain ⟨bR_b, s_em2⟩ := emitRight_anchor_execV false mid hem_c2.retarget hmid
               (binarySymbols_vecRev hb_2out) rem₂ (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR_a
             simp only [exits2_one, Bool.false_eq_true, ↓reduceIte, ← vecRev_adjoin] at s_em2
-            simp only [restNext_3, show (1 : V) ≠ 2 by norm_num, ↓reduceIte] at hstep₂
+            simp only [restNext_3, vne12, ↓reduceIte] at hstep₂
             have hrun_conj : runP p (anchorCfg bBody (π₁ (restFrom bit tl ⟪0, 0⟫ t₀)) bL₀ mid (vecRev out₀) bR₀)
                 (((2 * m₁ + 7) + (2 * len rem₂ + 7) +
                   (2 * midSteps mid + 2 * len out₀ + 5)) +
@@ -6287,8 +6393,8 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
                   (vecRev (π₂ (π₂ (restFrom bit tl ⟪0, 0⟫ (t₀ + 1 + 1))))) bR_b := by
               rw [hrem₁_ad, hrem₂_ad, hstep₂]; simp only [pi₁_pair, pi₂_pair]
               exact run_comp2 (run_comp
-                (by simpa [bBody, bCut, anchorCfg, hrem₂_ad] using s_pop1)
-                (by simpa [anchorCfg] using s_pop2)) s_em1 s_em2
+                (by simpa only [bBody, bCut, anchorCfg, hrem₂_ad] using s_pop1)
+                (by simpa only [anchorCfg, revApp_nil] using s_pop2)) s_em1 s_em2
             refine finish_round
               (lt_trans (lt_add_one t₀) (lt_add_one (t₀ + 1))) ht2 (by simp [hstep₂]) hrun_conj ?_
             have hsub2 : t₀ + 1 + 1 - t₀ = 2 := by
@@ -6308,7 +6414,7 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
               calc ((2 * m₁ + 7) + (2 * len rem₂ + 7)) + (2 * midSteps mid + 2 * len out₀ + 5)
                   = 2 * midSteps mid + (2 * m₁ + 2 * len rem₂ + 2 * len out₀) + 19 := by oring
                 _ ≤ (2 * midSteps mid + 6 * midSteps mid) + 10 * len tl + 60 :=
-                    add_le_add (add_le_add le_self_add hm_sum) (by norm_num)
+                    add_le_add (add_le_add le_self_add hm_sum) vl
                 _ = RStep := by dsimp only [RStep]; oring
             have hp3 := hbound_em (len out₀ + 1) (add_le_add hlout₀_tl (by norm_num))
             calc ((2 * m₁ + 7) + (2 * len rem₂ + 7) +
@@ -6319,7 +6425,7 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
           · -- `[2, 2, ...]`: pop 3rd bit (must be `2`!) and 4th bit
             rw [hif2_V, exits3_two] at s_pop2
             obtain ⟨hpop_t3, _, _, hvar_4⟩ :=
-              Installed.seq3_split hvar_3 (by simp) (by simp) (by simp)
+              sq3 hvar_3
             simp only [restNext_3, ↓reduceIte] at hstep₂
             obtain ⟨sym₃, rem₃, hsym₃, hrem₃_ad, hbrem₃, hlen₃, ht3, _, _, hstep₃⟩ :=
               rest_nonfinal_step bit htl hlbl ht2 (by simp [hstep₂])
@@ -6352,7 +6458,7 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
                   have hst2_eta : st₂ = state 4 (leftTape st₂) (head st₂) (rightTape st₂) := by
                     conv_lhs => rw [← state_eta st₂, hls4]
                   rw [hst2_eta, tokNextState_st4]
-                  simp [show (1 : V) ≠ 2 by norm_num]
+                  simp [vne12]
                 exact tok_not_six_of_final_one ht3 htl hlbl hst3_6
               · rfl
             have hm₃_le : len rem₃ ≤ len tl := le_trans (le_trans le_self_add (le_of_eq hlen₃)) hm₂_le
@@ -6360,7 +6466,7 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
               (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) (chainRight mid (vecRev out₀) bR₀)
             simp only [↓reduceIte, exits3_two] at s_pop3
             obtain ⟨hpop_t4, _, hvar0, hvarS⟩ :=
-              Installed.seq3_split hvar_4 (by simp) (by simp) (by simp)
+              sq3 hvar_4
             simp only [restNext_4, ↓reduceIte] at hstep₃
             obtain ⟨sym₄, rem₄, hsym₄, hrem₄_ad, hbrem₄, hlen₄, ht4, _, _, hstep₄⟩ :=
               rest_nonfinal_step bit htl hlbl ht3 (by simp [hstep₃])
@@ -6383,17 +6489,16 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
                   _ = 10 * len tl := by oring
               calc (2 * m₁ + 7) + (2 * len rem₂ + 7) + (2 * len rem₃ + 7) + (2 * len rem₄ + 7)
                   = (2 * m₁ + 2 * len rem₂ + 2 * len rem₃ + 2 * len rem₄) + 28 := by oring
-                _ ≤ 10 * len tl + 60 := add_le_add hsum4 (by norm_num)
+                _ ≤ 10 * len tl + 60 := add_le_add hsum4 vl
                 _ ≤ 8 * midSteps mid + (10 * len tl + 60) := le_add_self
                 _ = RStep := by dsimp only [RStep]; oring
             rcases hsym₄ with rfl | rfl
             · -- `.var 0` (`sym₄ = 1`):
-              have hif4 : (if (1 : V) = 2 then (2 : Fin 3) else 1) = 1 := by norm_num
-              rw [hif4, exits3_one] at s_pop4
+              rw [hif1_V, exits3_one] at s_pop4
               obtain ⟨t_v0, bR_v0, ht_v0, s_v0⟩ :=
                 emitVar0_execV bit mid hvar0.retarget hmid hbout₀ rem₄ (bL₃ - 1 + 1 + 1) bR₀
               rw [exits2_one] at s_v0
-              simp only [restNext_5, show (1 : V) ≠ 2 by norm_num, ↓reduceIte] at hstep₄
+              simp only [restNext_5, vne12, ↓reduceIte] at hstep₄
               have hv0_bound : t_v0 ≤ RStep := by
                 have h8 : 8 * len out₀ ≤ 10 * len tl := by
                   calc 8 * len out₀ ≤ 8 * len tl := mlL hlout₀_tl
@@ -6401,7 +6506,7 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
                     _ = 10 * len tl := by oring
                 calc t_v0 ≤ 8 * midSteps mid + 8 * len out₀ + 44 := ht_v0
                   _ ≤ 8 * midSteps mid + 10 * len tl + 60 :=
-                      add_le_add (add_le_l h8) (by norm_num)
+                      add_le_add (add_le_l h8) vl
                   _ = RStep := rfl
               have hrun_v0 : runP p (anchorCfg bBody (π₁ (restFrom bit tl ⟪0, 0⟫ t₀)) bL₀ mid (vecRev out₀) bR₀)
                   (((2 * m₁ + 7) + (2 * len rem₂ + 7) +
@@ -6412,9 +6517,9 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
                 rw [hrem₁_ad, hrem₂_ad, hrem₃_ad, hrem₄_ad, hstep₄]
                 simp only [pi₁_pair, pi₂_pair]
                 exact run_comp2 (run_comp (run_comp
-                  (by simpa [bBody, bCut, anchorCfg, hrem₂_ad, hrem₃_ad, hrem₄_ad] using s_pop1)
-                  (by simpa [anchorCfg, hrem₃_ad, hrem₄_ad] using s_pop2))
-                  (by simpa [anchorCfg, hrem₄_ad] using s_pop3)) (by simpa [anchorCfg] using s_pop4) s_v0
+                  (by simpa only [bBody, bCut, anchorCfg, hrem₂_ad, hrem₃_ad, hrem₄_ad] using s_pop1)
+                  (by simpa only [anchorCfg, hrem₃_ad, hrem₄_ad, revApp_nil] using s_pop2))
+                  (by simpa only [anchorCfg, hrem₄_ad, revApp_nil] using s_pop3)) (by simpa only [anchorCfg, revApp_nil] using s_pop4) s_v0
               refine finish_round
                 (lt_trans (lt_add_one t₀) (lt_trans (lt_add_one _)
                   (lt_trans (lt_add_one _) (lt_add_one _))))
@@ -6426,11 +6531,10 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
                 _ ≤ RStep + RStep + (RStep + RStep) := le_self_add
                 _ = 4 * RStep := by oring
             · -- `.var (j + 1)` (`sym₄ = 2`):
-              have hif4 : (if (2 : V) = 2 then (2 : Fin 3) else 1) = 2 := by simp
-              rw [hif4, exits3_two] at s_pop4
-              obtain ⟨he_v1, hr_v1⟩ := Installed.seq_split hvarS (by simp)
-              obtain ⟨he_v2, hr_v2⟩ := Installed.seq_split hr_v1 (by simp)
-              obtain ⟨he_v3, hcut6⟩ := Installed.seq_split hr_v2 (by simp)
+              rw [hif2_V, exits3_two] at s_pop4
+              obtain ⟨he_v1, hr_v1⟩ := sq1 hvarS
+              obtain ⟨he_v2, hr_v2⟩ := sq1 hr_v1
+              obtain ⟨he_v3, hcut6⟩ := sq1 hr_v2
               have hb_o1 := binarySymbols_adjoin_two hbout₀
               have hb_o2 := binarySymbols_adjoin_two hb_o1
               rw [len_adjoin] at hb_o1
@@ -6462,8 +6566,10 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
                 simp only [pi₁_pair, pi₂_pair] at hrun_cut6
                 exact run_comp2 (run_comp (run_comp
                   (run_comp2 (run_comp
-                    (by simpa [bBody, bCut, anchorCfg, hrem₂_ad, hrem₃_ad, hrem₄_ad] using s_pop1)
-                    (by simpa [anchorCfg, hrem₃_ad, hrem₄_ad] using s_pop2)) (by simpa [anchorCfg, hrem₄_ad] using s_pop3) (by simpa [anchorCfg] using s_pop4)) sv1) sv2) sv3 hrun_cut6
+                    (by simpa only [bBody, bCut, anchorCfg, hrem₂_ad, hrem₃_ad, hrem₄_ad] using s_pop1)
+                    (by simpa only [anchorCfg, hrem₃_ad, hrem₄_ad, revApp_nil] using s_pop2))
+                    (by simpa only [anchorCfg, hrem₄_ad, revApp_nil] using s_pop3)
+                    (by simpa only [anchorCfg, revApp_nil] using s_pop4)) sv1) sv2) sv3 hrun_cut6
               have hlt_all : t₀ < t' :=
                 lt_trans (lt_add_one t₀) (lt_trans (lt_add_one _)
                   (lt_trans (lt_add_one _) (lt_trans (lt_add_one _) hlt_c)))
@@ -6509,7 +6615,7 @@ private theorem restrictTransducer_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Boo
       dsimp only [RStepX]; rw [hlx]
       have h2 : 2 * len tl + 8 ≤ 10 * (len tl + 1) + 60 := by
         calc 2 * len tl + 8 ≤ (2 * len tl + 8 * len tl) + 70 :=
-              add_le_add le_self_add (by norm_num)
+              add_le_add le_self_add vl
           _ = 10 * (len tl + 1) + 60 := by oring
       calc (2 * len tl + 7) + 1 = 2 * len tl + 8 := by oring
         _ ≤ 10 * (len tl + 1) + 60 := h2
@@ -6607,15 +6713,18 @@ private local instance tokB0_definable : Language.DefinableFunction₁ ℒₒᵣ
   change Language.Definable ℒₒᵣ fun w : Fin 2 → V => w 0 = tokB0 (w 1)
   refine Language.Definable.of_iff
     (Q := fun w : Fin 2 → V => (w 1 = 1 ∧ w 0 = 2) ∨ (w 1 ≠ 1 ∧ w 0 = 1)) ?_ ?_
-  · definability
+  · change DPred _; fast_pred
   · intro w; classical dsimp only [tokB0]; by_cases h : w 1 = 1 <;> simp [h]
 
 private local instance tokB1_definable : Language.DefinableFunction₁ ℒₒᵣ (tokB1 : V → V) := by
   change Language.Definable ℒₒᵣ fun w : Fin 2 → V => w 0 = tokB1 (w 1)
   refine Language.Definable.of_iff
     (Q := fun w : Fin 2 → V => (w 1 = 2 ∧ w 0 = 2) ∨ (w 1 ≠ 2 ∧ w 0 = 1)) ?_ ?_
-  · definability
+  · change DPred _; fast_pred
   · intro w; classical dsimp only [tokB1]; by_cases h : w 1 = 2 <;> simp [h]
+
+private theorem df_tb0 {k} {a : (Fin k → V) → V} (ha : DFun a) : DFun (fun v => tokB0 (a v)) := Language.DefinableFunction₁.comp ha
+private theorem df_tb1 {k} {a : (Fin k → V) → V} (ha : DFun a) : DFun (fun v => tokB1 (a v)) := Language.DefinableFunction₁.comp ha
 
 private theorem tokB0_cases (tok : V) : tokB0 tok = 1 ∨ tokB0 tok = 2 := by
   classical dsimp only [tokB0]; by_cases h : tok = 1 <;> simp [h]
@@ -6768,7 +6877,7 @@ private theorem scc_simBounded_parts [V↓[ℒₒᵣ] ⊧* Peano] (H lw_cur lw_x
     by calc lq + H ≤ (lw_cur + lw_x) + (lq + H) := le_add_self
       _ = H + lw_cur + lw_x + lq := by oring
       _ ≤ _ := le_trans le_self_add (le_add_r le_self_add),
-    by calc lw_cur + lw_x + H + 7 ≤ lw_cur + lw_x + H + 8 := add_le_l (by norm_num)
+    by calc lw_cur + lw_x + H + 7 ≤ lw_cur + lw_x + H + 8 := add_le_l vl
       _ ≤ (lw_cur + lw_x + H + 8) + (lq + P + c) := le_self_add
       _ = _ := by oring,
     by calc H + lw_cur + lw_x + lq + c + 8 ≤ (H + lw_cur + lw_x + lq + c + 8) + P := le_self_add
@@ -6871,11 +6980,11 @@ private theorem cleanAtU_execV [V↓[ℒₒᵣ] ⊧* Peano]
       t ≤ 3 * (lu + lrev + 4) * (lu + lrev + 4) + lw₀ + 16 ∧
       runP p (state (base : V) (revApp w₀ (0 ∷ L)) 0 (chainRight [u_cnt] rev2 bR)) t =
       state (exits 0 : V) L 0 (chainRight [w₀] 0 bR') := by
-  obtain ⟨hro, hr1⟩ := Installed.seq_split h (by simp)
-  obtain ⟨hcr1, hr2⟩ := Installed.seq_split hr1 (by simp)
-  obtain ⟨hwr1, hr3⟩ := Installed.seq_split hr2 (by simp)
-  obtain ⟨hcl1, hr4⟩ := Installed.seq_split hr3 (by simp)
-  obtain ⟨hwr2, hcl2⟩ := Installed.seq_split hr4 (by simp)
+  obtain ⟨hro, hr1⟩ := sq1 h
+  obtain ⟨hcr1, hr2⟩ := sq1 hr1
+  obtain ⟨hwr1, hr3⟩ := sq1 hr2
+  obtain ⟨hcl1, hr4⟩ := sq1 hr3
+  obtain ⟨hwr2, hcl2⟩ := sq1 hr4
   obtain ⟨t₁, ht₁, s1⟩ := restoreOnes_raw_execV hro hu (revApp w₀ (0 ∷ L))
     (rightEnd rev2 bR) (fstIdx_rightEnd rev2 bR)
   rw [sndIdx_rightEnd, zero_adjoin_vecApp_eq_rightEnd, exits1_app] at s1
@@ -6886,13 +6995,13 @@ private theorem cleanAtU_execV [V↓[ℒₒᵣ] ⊧* Peano]
   obtain ⟨bR₂, s2⟩ := crossRight_execV [u_ones] hcr1 hmid_u
     (revApp w₀ (0 ∷ L)) rev2 (if rev2 = 0 then (if rev2 = 0 then bR - 1 else bR) + 1
       else if rev2 = 0 then bR - 1 else bR)
-  simp only [entry_of_pos (crossRight_len_pos (by simp : 0 < [u_ones].length)),
+  simp only [entry_of_pos (crossRight_len_pos (Nat.succ_pos _)),
     exits1_app, midSteps, hu_ones.1, add_zero] at s2
   obtain ⟨t₃, bR₃, ht₃, s3⟩ := wipeRight_execV hwr1 hrev
     (fieldsLeft [u_ones] (revApp w₀ (0 ∷ L))) bR₂
   rw [exits1_app] at s3
   obtain ⟨bR₄, s4⟩ := crossLeft_execV [u_ones] hcl1 hmid_u (revApp w₀ (0 ∷ L)) 0 bR₃
-  simp only [entry_of_pos (crossLeft_len_pos (by simp : 0 < [u_ones].length)),
+  simp only [entry_of_pos (crossLeft_len_pos (Nat.succ_pos _)),
     exits1_app, vecApp_nil, midSteps, hu_ones.1, add_zero] at s4
   have hcr_u0 : chainRight [u_ones] 0 bR₄ = vecApp u_ones (blanksV bR₄) := by
     simp [chainRight, rightEnd]
@@ -6900,7 +7009,7 @@ private theorem cleanAtU_execV [V↓[ℒₒᵣ] ⊧* Peano]
   obtain ⟨t₅, bR₅, ht₅, s5⟩ := wipeRight_execV hwr2 hu_ones (revApp w₀ (0 ∷ L)) bR₄
   rw [exits1_app] at s5
   obtain ⟨bR₆, s6⟩ := crossLeft_execV [w₀] hcl2 hmid_w L 0 bR₅
-  simp only [entry_of_pos (crossLeft_len_pos (by simp : 0 < [w₀].length)),
+  simp only [entry_of_pos (crossLeft_len_pos (Nat.succ_pos _)),
     fieldsLeft, vecApp_nil, midSteps, hw₀.1, add_zero] at s6
   refine ⟨t₁ + (lu + 2) + t₃ + (lu + 2) + t₅ + (lw₀ + 2), bR₆, ?_, ?_⟩
   · set M := lu + lrev + 4
@@ -6925,7 +7034,7 @@ private theorem cleanAtU_execV [V↓[ℒₒᵣ] ⊧* Peano]
       _ ≤ 3 * M * M + lw₀ + 16 := by
           rw [show (M * M + 7) + 2 * M * M + lw₀ + 2 = (3 * M * M + lw₀) + 9 by oring,
               show 3 * M * M + lw₀ + 16 = (3 * M * M + lw₀) + 16 by oring]
-          exact add_le_l (by norm_num)
+          exact add_le_l vl
   · exact run_comp2 (run_comp2 (run_comp
       (by simpa [chainRight] using s1) s2) s3 s4) s5 s6
 
@@ -6941,11 +7050,11 @@ private theorem abortTokWithU_execV [V↓[ℒₒᵣ] ⊧* Peano]
       t ≤ 4 * (mu + lu + lrev + 4) * (mu + lu + lrev + 4) + 2 * lw₀ + 20 ∧
       runP p (anchorCfg base u bL [w₀, u_cnt] rev2 bR) t =
       anchorCfg (exits 0) 0 bL' [w₀] 0 bR' := by
-  obtain ⟨hwl, hr1⟩ := Installed.seq_split h (by simp)
-  obtain ⟨hcr1, hcu⟩ := Installed.seq_split hr1 (by simp)
+  obtain ⟨hwl, hr1⟩ := sq1 h
+  obtain ⟨hcr1, hcu⟩ := sq1 hr1
   obtain ⟨t₁, bL₁, ht₁, s1⟩ := wipeLeft_execV hwl hu_in bL (chainRight [w₀, u_cnt] rev2 bR)
   rw [exits1_app] at s1
-  have s2 := crossOneRight_step (hcr1.seq_left (Or.inl (by decide))) hw₀ (blanksV bL₁)
+  have s2 := crossOneRight_step (hcr1.seq_left (Or.inl (dt rfl))) hw₀ (blanksV bL₁)
     (0 ∷ chainRight [u_cnt] rev2 bR) (by simp)
   have hs2' : runP p (state ((base + wipeLeft.len : Nat) : V) (blanksV bL₁) 0 (chainRight [w₀, u_cnt] rev2 bR))
       (lw₀ + 2) =
@@ -6970,7 +7079,7 @@ private theorem abortTokWithU_execV [V↓[ℒₒᵣ] ⊧* Peano]
       _ ≤ 4 * M * M + 2 * lw₀ + 20 := by
           rw [show M * M + (lw₀ + 2) + (3 * M * M + lw₀ + 16) = (4 * M * M + 2 * lw₀) + 18 by oring,
               show 4 * M * M + 2 * lw₀ + 20 = (4 * M * M + 2 * lw₀) + 20 by oring]
-          exact add_le_l (by norm_num)
+          exact add_le_l vl
   · simpa [anchorCfg] using run_comp2 (by simpa [anchorCfg] using s1) hs2' s3
 
 private theorem abortRpnAtRev_execV [V↓[ℒₒᵣ] ⊧* Peano]
@@ -6986,10 +7095,10 @@ private theorem abortRpnAtRev_execV [V↓[ℒₒᵣ] ⊧* Peano]
       runP p (state (base : V) (fieldsLeft [w₀, u_cnt] (revApp stk (blanksV bL))) 0
           (vecApp rev2 (blanksV bR))) t =
       anchorCfg (exits 0) 0 bL' [w₀] 0 bR' := by
-  obtain ⟨hwr1, hr1⟩ := Installed.seq_split h (by simp)
-  obtain ⟨hcl1, hr2⟩ := Installed.seq_split hr1 (by simp)
-  obtain ⟨hwr2, hr3⟩ := Installed.seq_split hr2 (by simp)
-  obtain ⟨hcl2, hwl⟩ := Installed.seq_split hr3 (by simp)
+  obtain ⟨hwr1, hr1⟩ := sq1 h
+  obtain ⟨hcl1, hr2⟩ := sq1 hr1
+  obtain ⟨hwr2, hr3⟩ := sq1 hr2
+  obtain ⟨hcl2, hwl⟩ := sq1 hr3
   have hmid_u := validMid_singleton hu hu_pos
   have hmid_w := validMid_singleton hw₀ hw₀_pos
   obtain ⟨t₁, bR₁, ht₁, s1⟩ := wipeRight_execV hwr1 hrev
@@ -6997,7 +7106,7 @@ private theorem abortRpnAtRev_execV [V↓[ℒₒᵣ] ⊧* Peano]
   rw [exits1_app] at s1
   obtain ⟨bR₂, s2⟩ := crossLeft_execV [u_cnt] hcl1 hmid_u
     (revApp w₀ (0 ∷ revApp stk (blanksV bL))) 0 bR₁
-  simp only [entry_of_pos (crossLeft_len_pos (by simp : 0 < [u_cnt].length)),
+  simp only [entry_of_pos (crossLeft_len_pos (Nat.succ_pos _)),
     exits1_app, vecApp_nil, midSteps, hu.1, add_zero] at s2
   have hcr_u0 : chainRight [u_cnt] 0 bR₂ = vecApp u_cnt (blanksV bR₂) := by
     simp [chainRight, rightEnd]
@@ -7006,7 +7115,7 @@ private theorem abortRpnAtRev_execV [V↓[ℒₒᵣ] ⊧* Peano]
     (revApp w₀ (0 ∷ revApp stk (blanksV bL))) bR₂
   rw [exits1_app] at s3
   obtain ⟨bR₄, s4⟩ := crossLeft_execV [w₀] hcl2 hmid_w (revApp stk (blanksV bL)) 0 bR₃
-  simp only [entry_of_pos (crossLeft_len_pos (by simp : 0 < [w₀].length)),
+  simp only [entry_of_pos (crossLeft_len_pos (Nat.succ_pos _)),
     fieldsLeft, exits1_app, vecApp_nil, midSteps, hw₀.1, add_zero] at s4
   obtain ⟨t₅, bL', ht₅, s5⟩ := wipeLeft_execV hwl hstk bL (chainRight [w₀] 0 bR₄)
   refine ⟨t₁ + (lu + 2) + t₃ + (lw₀ + 2) + t₅, bL', bR₄, ?_, ?_⟩
@@ -7030,8 +7139,8 @@ private theorem abortRpnAtRev_execV [V↓[ℒₒᵣ] ⊧* Peano]
           rw [show M * M + (M * M + 2) + M * M + (lw₀ + 2) + M * M =
                 (4 * M * M + lw₀) + 4 by oring,
               show 4 * M * M + lw₀ + 10 = (4 * M * M + lw₀) + 10 by oring]
-          exact add_le_l (by norm_num)
-  · simpa [anchorCfg, fieldsLeft] using
+          exact add_le_l vl
+  · simpa only [anchorCfg, fieldsLeft, revApp_nil] using
       run_comp2 (run_comp2 s1 s2 s3) s4 s5
 
 private theorem abortRpnAtLeft_execV [V↓[ℒₒᵣ] ⊧* Peano]
@@ -7046,16 +7155,16 @@ private theorem abortRpnAtLeft_execV [V↓[ℒₒᵣ] ⊧* Peano]
       t ≤ 6 * (mstk + lu + lrev + 4) * (mstk + lu + lrev + 4) + 2 * lw₀ + 20 ∧
       runP p (anchorCfg base stk bL [w₀, u_cnt] rev2 bR) t =
       anchorCfg (exits 0) 0 bL' [w₀] 0 bR' := by
-  obtain ⟨hwl, hr1⟩ := Installed.seq_split h (by simp)
-  obtain ⟨hcr2, habr⟩ := Installed.seq_split hr1 (by simp)
+  obtain ⟨hwl, hr1⟩ := sq1 h
+  obtain ⟨hcr2, habr⟩ := sq1 hr1
   have hmid2 := validMid_pair hw₀ hw₀_pos hu hu_pos
   obtain ⟨t₁, bL₁, ht₁, s1⟩ := wipeLeft_execV hwl hstk bL (chainRight [w₀, u_cnt] rev2 bR)
   rw [exits1_app] at s1
   obtain ⟨bR₂, s2⟩ := crossRight_execV [w₀, u_cnt] hcr2 hmid2 (blanksV bL₁) rev2 bR
-  simp only [entry_of_pos (crossRight_len_pos (by simp : 0 < [w₀, u_cnt].length)),
+  simp only [entry_of_pos (crossRight_len_pos (Nat.succ_pos _)),
     exits1_app, midSteps, hw₀.1, hu.1, add_zero] at s2
   obtain ⟨t₃, bL', bR', ht₃, s3⟩ := abortRpnAtRev_execV habr
-    (by simp : BinarySymbols (0 : V) 0) hw₀ hw₀_pos hu hu_pos hrev bL₁ bR₂
+    bs_0 hw₀ hw₀_pos hu hu_pos hrev bL₁ bR₂
   simp only [revApp_nil, zero_add] at ht₃ s3
   refine ⟨t₁ + ((lw₀ + 2) + (lu + 2)) + t₃, bL', bR', ?_, ?_⟩
   · set M := mstk + lu + lrev + 4
@@ -7081,7 +7190,7 @@ private theorem abortRpnAtLeft_execV [V↓[ℒₒᵣ] ⊧* Peano]
           rw [show M * M + ((lw₀ + 2) + (M * M + 2)) + (4 * M * M + lw₀ + 10) =
                 (6 * M * M + 2 * lw₀) + 14 by oring,
               show 6 * M * M + 2 * lw₀ + 20 = (6 * M * M + 2 * lw₀) + 20 by oring]
-          exact add_le_l (by norm_num)
+          exact add_le_l vl
   · exact run_comp2 (by simpa [anchorCfg] using s1) s2 s3
 
 private theorem emitTok2_execV [V↓[ℒₒᵣ] ⊧* Peano] (b1 b0 : Bool)
@@ -7096,12 +7205,12 @@ private theorem emitTok2_execV [V↓[ℒₒᵣ] ⊧* Peano] (b1 b0 : Bool)
       runP p (anchorCfg base u bL [w₀, u_cnt] rev2 bR) t =
       anchorCfg (exits 0) u bL [w₀, u_cnt]
         (concat (concat rev2 (if b1 then 2 else 1)) (if b0 then 2 else 1)) bR' := by
-  obtain ⟨hcr2, hr1⟩ := Installed.seq_split h (by simp)
-  obtain ⟨hap1, hr2⟩ := Installed.seq_split hr1 (by simp)
-  obtain ⟨hap0, hcl2⟩ := Installed.seq_split hr2 (by simp)
+  obtain ⟨hcr2, hr1⟩ := sq1 h
+  obtain ⟨hap1, hr2⟩ := sq1 hr1
+  obtain ⟨hap0, hcl2⟩ := sq1 hr2
   have hmid2 := validMid_pair hw₀ hw₀_pos hu hu_pos
   obtain ⟨bR₁, s1⟩ := crossRight_execV [w₀, u_cnt] hcr2 hmid2 (revApp u (blanksV bL)) rev2 bR
-  simp only [entry_of_pos (crossRight_len_pos (by simp : 0 < [w₀, u_cnt].length)),
+  simp only [entry_of_pos (crossRight_len_pos (Nat.succ_pos _)),
     exits1_app, midSteps, hw₀.1, hu.1, add_zero] at s1
   have s2 := appendRightBit_execV b1 hap1 hrev (fieldsLeft [w₀, u_cnt] (revApp u (blanksV bL))) bR₁
   rw [exits1_app] at s2
@@ -7113,7 +7222,7 @@ private theorem emitTok2_execV [V↓[ℒₒᵣ] ⊧* Peano] (b1 b0 : Bool)
   rw [exits1_app] at s3
   obtain ⟨bR₂, s4⟩ := crossLeft_execV [w₀, u_cnt] hcl2 hmid2 (revApp u (blanksV bL))
     (concat (concat rev2 (if b1 then 2 else 1)) (if b0 then 2 else 1)) (bR₁ - 1 - 1)
-  simp only [entry_of_pos (crossLeft_len_pos (by simp : 0 < [w₀, u_cnt].length)),
+  simp only [entry_of_pos (crossLeft_len_pos (Nat.succ_pos _)),
     midSteps, hw₀.1, hu.1, add_zero] at s4
   refine ⟨((lw₀ + 2) + (lu + 2)) + (2 * lrev + 5) + (2 * (lrev + 1) + 5) +
     ((lw₀ + 2) + (lu + 2)), bR₂, ?_, ?_⟩
@@ -7194,20 +7303,20 @@ private theorem phase0Parse_execV [V↓[ℒₒᵣ] ⊧* Peano]
       t ≤ (mu₀ + 2) * (2 * lw₀ + 2 * mu₀ + 20) ∧
       runP p (anchorCfg base u₀ bL [w₀] 0 bR) t =
       anchorCfg (exits 1) rem bL' [w₀, unaryCounter 0 n] 0 bR') := by
-  obtain ⟨hcr0, hr1⟩ := Installed.seq_split h (by simp)
-  obtain ⟨hap0, hr2⟩ := Installed.seq_split hr1 (by simp)
-  obtain ⟨hcl0, hloop⟩ := Installed.seq_split hr2 (by simp)
+  obtain ⟨hcr0, hr1⟩ := sq1 h
+  obtain ⟨hap0, hr2⟩ := sq1 hr1
+  obtain ⟨hcl0, hloop⟩ := sq1 hr2
   let bLoop := base + (crossRight 1).len + (appendRightBit true).len + (crossLeft 1).len
   have hmid_w := validMid_singleton hw₀ hw₀_pos
   obtain ⟨bR₁, sp1⟩ := crossRight_execV [w₀] hcr0 hmid_w (revApp u₀ (blanksV bL)) 0 bR
-  simp only [entry_of_pos (crossRight_len_pos (by simp : 0 < [w₀].length)),
+  simp only [entry_of_pos (crossRight_len_pos (Nat.succ_pos _)),
     exits1_app, vecApp_nil, midSteps, hw₀.1, add_zero] at sp1
-  have sp2 := appendRightBit_execV true hap0 (by simp : BinarySymbols (0 : V) 0)
+  have sp2 := appendRightBit_execV true hap0 bs_0
     (fieldsLeft [w₀] (revApp u₀ (blanksV bL))) bR₁
   simp only [exits1_app, ↓reduceIte, mul_zero, zero_add, vecApp_nil] at sp2
   obtain ⟨bR₂, sp3⟩ := crossLeft_execV [w₀] hcl0 hmid_w (revApp u₀ (blanksV bL))
     (concat 0 2) (bR₁ - 1)
-  simp only [entry_of_pos (crossLeft_len_pos (by simp : 0 < [w₀].length)),
+  simp only [entry_of_pos (crossLeft_len_pos (Nat.succ_pos _)),
     exits1_app, midSteps, hw₀.1, add_zero] at sp3
   have hc02 : concat (0 : V) 2 = unaryCounter 0 0 := by
     simpa [unaryCounter] using concat_repeatCons (2 : V) 0
@@ -7219,10 +7328,9 @@ private theorem phase0Parse_execV [V↓[ℒₒᵣ] ⊧* Peano]
   have hpre_le : (lw₀ + 2) + 5 + (lw₀ + 2) ≤ P0Step := by
     dsimp only [P0Step]
     rw [show (lw₀ + 2) + 5 + (lw₀ + 2) = 2 * lw₀ + 9 by oring]
-    calc 2 * lw₀ + 9 ≤ 2 * lw₀ + 20 := add_le_l (by norm_num)
+    calc 2 * lw₀ + 9 ≤ 2 * lw₀ + 20 := add_le_l vl
       _ ≤ 2 * lw₀ + 2 * mu₀ + 20 := le_add_eq (b := 2 * mu₀) (by oring)
-  obtain ⟨hpop, hab, hg1, hinc⟩ := Installed.seq3_split
-    (Installed.loop2_body (by simp) hloop) (by simp) (by simp) (by simp)
+  obtain ⟨hpop, hab, hg1, hinc⟩ := sq3 (l2b hloop)
   have hloop_inv : ∀ mu : V, ∀ u k bL₀ bR₀ : V,
       BinarySymbols u mu → mu + k ≤ mu₀ →
       (label (π₂ (tokFrom u (state 0 k 0 0) mu)) ≠ 1 ∧
@@ -7250,8 +7358,8 @@ private theorem phase0Parse_execV [V↓[ℒₒᵣ] ⊧* Peano]
       have huc_k : BinarySymbols (unaryCounter 0 k) (k + 1) := by
         simpa using unaryCounter_binarySymbols 0 k
       obtain ⟨t_ab, bL', bR', ht_ab, s2⟩ := abortTokWithU_execV hab.retarget
-        (by simp : BinarySymbols (0 : V) 0) hw₀ hw₀_pos huc_k le_add_self
-        (by simp : BinarySymbols (0 : V) 0) (bL₀ - 1 + 1) bR₀
+        bs_0 hw₀ hw₀_pos huc_k le_add_self
+        bs_0 (bL₀ - 1 + 1) bR₀
       rw [exits3_zero, anchorCfg_two_zero _ _ _ w₀ (unaryCounter_ne_zero 0 k)] at s2
       simp only [zero_add, add_zero] at ht_ab
       refine ⟨5 + t_ab, bL', bR', ?_, run_comp (by simpa [bLoop, anchorCfg] using s1) s2⟩
@@ -7270,21 +7378,17 @@ private theorem phase0Parse_execV [V↓[ℒₒᵣ] ⊧* Peano]
     case succ m' ih =>
       intro u k bL₀ bR₀ hu hk_le
       obtain ⟨b0, hb0, tl, rfl, htl⟩ := (binarySymbols_succ u m').mp hu
-      have hsym : b0 + 1 = 1 ∨ b0 + 1 = 2 := by
-        rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb0) with rfl | rfl
-        · exact Or.inl (by simp)
-        · exact Or.inr one_add_one_eq_two
+      have hsym := bs_step_sym hb0
       have s1 := popLeftBit_cons_execV hpop hsym htl bL₀ (chainRight [w₀] (unaryCounter 0 k) bR₀)
       rcases hsym with h1 | h2
       · rw [h1] at s1 ⊢
         right
-        have hif : (if (1 : V) = 2 then (2 : Fin 3) else 1) = 1 := by norm_num
-        rw [hif, exits3_one] at s1
+        rw [hif1_V, exits3_one] at s1
         have s2 := gotoExit_execV 1 hg1 (revApp tl (blanksV (bL₀ - 1 + 1 + 1))) 0
           (chainRight [w₀] (unaryCounter 0 k) bR₀) (by norm_num)
         rw [exits3_one] at s2
         have htok : tokFrom (1 ∷ tl) (state 0 k 0 0) (m' + 1) = tokFrom tl (state 1 k 0 0) m' := by
-          rw [tokFrom_succ_front]; simp [tokNextState, show (1 : V) ≠ 2 by norm_num]
+          rw [tokFrom_succ_front]; simp [tokNextState, vne12]
         have hm'_le : m' ≤ mu₀ := le_trans (le_add_r le_self_add) hk_le
         have hstep_le : (2 * m' + 7) + 1 ≤ (m' + 1 + 1) * P0Step := by
           have h1_le : (2 * m' + 7) + 1 ≤ P0Step := by
@@ -7298,17 +7402,16 @@ private theorem phase0Parse_execV [V↓[ℒₒᵣ] ⊧* Peano]
             _ = (m' + 1 + 1) * P0Step := by oring
         exact ⟨k, tl, m', (2 * m' + 7) + 1, bL₀ - 1 + 1 + 1, bR₀,
           by oring, htl, htok, hstep_le,
-          by simpa [bLoop, anchorCfg] using run_comp s1 s2⟩
+          by simpa only [bLoop, anchorCfg, revApp_nil] using run_comp s1 s2⟩
       · rw [h2] at s1 ⊢
-        have hif : (if (2 : V) = 2 then (2 : Fin 3) else 1) = 2 := by simp
-        rw [hif, exits3_two] at s1
-        obtain ⟨hc_r, hr_inc⟩ := Installed.seq_split hinc (by simp)
-        obtain ⟨hap_t, hc_l⟩ := Installed.seq_split hr_inc (by simp)
+        rw [hif2_V, exits3_two] at s1
+        obtain ⟨hc_r, hr_inc⟩ := sq1 hinc
+        obtain ⟨hap_t, hc_l⟩ := sq1 hr_inc
         have huc_k : BinarySymbols (unaryCounter 0 k) (k + 1) := by
           simpa using unaryCounter_binarySymbols 0 k
         obtain ⟨bR_i1, si1⟩ := crossRight_execV [w₀] hc_r hmid_w
           (revApp tl (blanksV (bL₀ - 1 + 1 + 1))) (unaryCounter 0 k) bR₀
-        simp only [entry_of_pos (crossRight_len_pos (by simp : 0 < [w₀].length)),
+        simp only [entry_of_pos (crossRight_len_pos (Nat.succ_pos _)),
           exits1_app, midSteps, hw₀.1, add_zero] at si1
         have si2 := appendRightBit_execV true hap_t huc_k
           (fieldsLeft [w₀] (revApp tl (blanksV (bL₀ - 1 + 1 + 1)))) bR_i1
@@ -7318,12 +7421,12 @@ private theorem phase0Parse_execV [V↓[ℒₒᵣ] ⊧* Peano]
         rw [hcat_uc] at si2
         obtain ⟨bR_i2, si3⟩ := crossLeft_execV [w₀] hc_l.retarget hmid_w
           (revApp tl (blanksV (bL₀ - 1 + 1 + 1))) (unaryCounter 0 (k + 1)) (bR_i1 - 1)
-        simp only [entry_of_pos (crossLeft_len_pos (by simp : 0 < [w₀].length)),
+        simp only [entry_of_pos (crossLeft_len_pos (Nat.succ_pos _)),
           exits3_two, midSteps, hw₀.1, add_zero] at si3
         have s_iter : runP p (anchorCfg bLoop (2 ∷ tl) bL₀ [w₀] (unaryCounter 0 k) bR₀)
             ((2 * m' + 7) + (lw₀ + 2) + (2 * (k + 1) + 5) + (lw₀ + 2)) =
             anchorCfg bLoop tl (bL₀ - 1 + 1 + 1) [w₀] (unaryCounter 0 (k + 1)) bR_i2 := by
-          simpa [bLoop, anchorCfg] using run_comp2 (run_comp s1 si1) si2 si3
+          simpa only [bLoop, anchorCfg, revApp_nil] using run_comp2 (run_comp s1 si1) si2 si3
         have hiter_le : (2 * m' + 7) + (lw₀ + 2) + (2 * (k + 1) + 5) + (lw₀ + 2) ≤ P0Step := by
           have hmk : m' + k ≤ mu₀ := le_trans (by
             calc m' + k ≤ m' + k + 1 := le_self_add
@@ -7332,7 +7435,7 @@ private theorem phase0Parse_execV [V↓[ℒₒᵣ] ⊧* Peano]
           calc (2 * m' + 7) + (lw₀ + 2) + (2 * (k + 1) + 5) + (lw₀ + 2)
               = 2 * lw₀ + 2 * (m' + k) + 18 := by oring
             _ ≤ 2 * lw₀ + 2 * mu₀ + 20 :=
-                add_le_add (add_le_l (mlL hmk)) (by norm_num)
+                add_le_add (add_le_l (mlL hmk)) vl
         have htok : tokFrom (2 ∷ tl) (state 0 k 0 0) (m' + 1) =
             tokFrom tl (state 0 (k + 1) 0 0) m' := by
           rw [tokFrom_succ_front]; simp [tokNextState]
@@ -7403,11 +7506,11 @@ private theorem crossOneLeft_two [V↓[ℒₒᵣ] ⊧* Peano]
 
 private local instance revEnc_rel_definable :
     Language.DefinableRel ℒₒᵣ (RevEnc : V → V → Prop) := by
-  dsimp only [Language.DefinableRel, RevEnc]; definability
+  dsimp only [Language.DefinableRel, RevEnc]; change DPred _; fast_pred
 
 private local instance stkEnc_rel_definable :
     Language.DefinableRel ℒₒᵣ (StkEnc : V → V → Prop) := by
-  dsimp only [Language.DefinableRel, StkEnc]; definability
+  dsimp only [Language.DefinableRel, StkEnc]; change DPred _; fast_pred
 private theorem dp_rev {k} {a b : (Fin k → V) → V} (ha : DFun a) (hb : DFun b) : DPred (fun v => RevEnc (a v) (b v)) := Language.DefinableRel.comp ha hb
 private theorem dp_stk {k} {a b : (Fin k → V) → V} (ha : DFun a) (hb : DFun b) : DPred (fun v => StkEnc (a v) (b v)) := Language.DefinableRel.comp ha hb
 
@@ -7459,8 +7562,7 @@ private theorem phase5Var_execV [V↓[ℒₒᵣ] ⊧* Peano]
       anchorCfg (exits 1) rem' bL' [w₀, unaryCounter 0 n] rev2' bR') := by
   let S := mrem₀ + n + 2 * len rev + 6
   let P5Step := 2 * lw₀ + 8 * S + 50
-  obtain ⟨hpop, hc0, hc1, hc2⟩ := Installed.seq3_split
-    (Installed.loop2_body (by simp) h) (by simp) (by simp) (by simp)
+  obtain ⟨hpop, hc0, hc1, hc2⟩ := sq3 (l2b h)
   have hinv : ∀ mrem : V, ∀ rem cur r_cnt bL₀ bR₀ : V,
       BinarySymbols rem mrem → mrem ≤ mrem₀ → cur + r_cnt = n →
       (label (π₂ (tokFrom rem (state 5 n cur rev) mrem)) ≠ 1 ∧
@@ -7485,7 +7587,7 @@ private theorem phase5Var_execV [V↓[ℒₒᵣ] ⊧* Peano]
       obtain rfl : rem = 0 := (binarySymbols_zero rem).mp hrem
       left
       refine ⟨by simp, ?_⟩
-      obtain ⟨hcr_0, hcu_0⟩ := Installed.seq_split hc0 (by simp)
+      obtain ⟨hcr_0, hcu_0⟩ := sq1 hc0
       have s1 := popLeftBit_nil_execV hpop bL₀ (chainRight [w₀, unaryCounter cur r_cnt] rev2 bR₀)
       rw [exits3_zero] at s1
       have s2 := crossOneRight_two hcr_0 hw₀ (blanksV (bL₀ - 1 + 1))
@@ -7497,12 +7599,12 @@ private theorem phase5Var_execV [V↓[ℒₒᵣ] ⊧* Peano]
         hw₀ hw₀_pos huc le_add_self hrev.1 (blanksV (bL₀ - 1 + 1)) bR₀
       rw [exits3_zero] at s3
       refine ⟨5 + (lw₀ + 2) + t_cu, bL₀ - 1 + 1, bR', ?_,
-        by simpa [anchorCfg, chainRight] using run_comp2 s1 s2 s3⟩
+        by simpa only [anchorCfg, chainRight, revApp_nil] using run_comp2 s1 s2 s3⟩
       have hM_le : (n + 1) + 2 * len rev + 4 ≤ S := by
         dsimp only [S]
         rw [show (n + 1) + 2 * len rev + 4 = n + 2 * len rev + 5 by oring,
             show mrem₀ + n + 2 * len rev + 6 = mrem₀ + (n + 2 * len rev + 6) by oring]
-        exact le_trans (add_le_l (by norm_num)) le_add_self
+        exact le_trans (add_le_l vl) le_add_self
       have hsq : 3 * ((n + 1) + 2 * len rev + 4) * ((n + 1) + 2 * len rev + 4) ≤ 4 * S * S := by
         have h3 : 3 * ((n + 1) + 2 * len rev + 4) * ((n + 1) + 2 * len rev + 4) ≤ 3 * S * S := by
           rw [mul_assoc, mul_assoc]
@@ -7519,24 +7621,21 @@ private theorem phase5Var_execV [V↓[ℒₒᵣ] ⊧* Peano]
         _ ≤ 0 * P5Step + 4 * S * S + 2 * lw₀ + 30 := by
             rw [show 5 + (lw₀ + 2) + (4 * S * S + lw₀ + 16) = (4 * S * S + 2 * lw₀) + 23 by oring,
                 show 0 * P5Step + 4 * S * S + 2 * lw₀ + 30 = (4 * S * S + 2 * lw₀) + 30 by oring]
-            exact add_le_l (by norm_num)
+            exact add_le_l vl
     case succ m' ih =>
       intro rem cur r_cnt bL₀ bR₀ hrem hm_le hsum
       obtain ⟨b0, hb0, tl, rfl, htl⟩ := (binarySymbols_succ rem m').mp hrem
-      have hsym : b0 + 1 = 1 ∨ b0 + 1 = 2 := by
-        rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb0) with rfl | rfl
-        · exact Or.inl (by simp)
-        · exact Or.inr one_add_one_eq_two
+      have hsym := bs_step_sym hb0
       have hm'_le : m' ≤ mrem₀ := le_trans le_self_add hm_le
       have hcur_le : cur ≤ n := by rw [← hsum]; exact le_self_add
       have hM_u : (n + 1) + 2 * len rev + 4 ≤ S := by
         dsimp only [S]
         rw [show (n + 1) + 2 * len rev + 4 = n + 2 * len rev + 5 by oring,
             show mrem₀ + n + 2 * len rev + 6 = mrem₀ + (n + 2 * len rev + 6) by oring]
-        exact le_trans (add_le_l (by norm_num)) le_add_self
+        exact le_trans (add_le_l vl) le_add_self
       have hM_tl : m' + 4 ≤ S := by
         dsimp only [S]
-        calc m' + 4 ≤ mrem₀ + 6 := add_le_add hm'_le (by norm_num)
+        calc m' + 4 ≤ mrem₀ + 6 := add_le_add hm'_le vl
           _ ≤ mrem₀ + n + 2 * len rev + 6 := le_add_eq (b := (n + 2 * len rev)) (by oring)
       have s_pop := popLeftBit_cons_execV hpop hsym htl bL₀
         (chainRight [w₀, unaryCounter cur r_cnt] rev2 bR₀)
@@ -7552,7 +7651,7 @@ private theorem phase5Var_execV [V↓[ℒₒᵣ] ⊧* Peano]
                 (chainRight [unaryCounter n 0] rev2 bR_m)) t_ab =
             anchorCfg (exits 0) 0 bL' [w₀] 0 bR' := by
         intro bAb h_ab bR_m
-        obtain ⟨hcu, hwl⟩ := Installed.seq_split h_ab (by simp)
+        obtain ⟨hcu, hwl⟩ := sq1 h_ab
         have huc0 : BinarySymbols (unaryCounter n 0) (n + 1) := by
           simpa using unaryCounter_binarySymbols n 0
         obtain ⟨t_cu, bR_cu, ht_cu, scu⟩ := cleanAtU_execV hcu hw₀ hw₀_pos huc0 le_add_self
@@ -7561,7 +7660,7 @@ private theorem phase5Var_execV [V↓[ℒₒᵣ] ⊧* Peano]
         obtain ⟨t_wl, bL', ht_wl, swl⟩ := wipeLeft_execV hwl.retarget htl (bL₀ - 1 + 1 + 1)
           (chainRight [w₀] 0 bR_cu)
         rw [exits3_zero] at swl
-        refine ⟨t_cu + t_wl, bL', bR_cu, ?_, by simpa [anchorCfg] using run_comp scu swl⟩
+        refine ⟨t_cu + t_wl, bL', bR_cu, ?_, by simpa only [anchorCfg, revApp_nil] using run_comp scu swl⟩
         have hpre_p5 : (2 * m' + 7) + (lw₀ + 2) + (3 * n + 5) ≤ P5Step := by
           have hmn_S : 2 * m' + 3 * n ≤ 8 * S := by
             dsimp only [S]
@@ -7572,7 +7671,7 @@ private theorem phase5Var_execV [V↓[ℒₒᵣ] ⊧* Peano]
           calc (2 * m' + 7) + (lw₀ + 2) + (3 * n + 5)
               = lw₀ + (2 * m' + 3 * n) + 14 := by oring
             _ ≤ (lw₀ + lw₀) + 8 * S + 50 :=
-                add_le_add (add_le_add le_self_add hmn_S) (by norm_num)
+                add_le_add (add_le_add le_self_add hmn_S) vl
             _ = 2 * lw₀ + 8 * S + 50 := by oring
         have hcu_S : 3 * ((n + 1) + 2 * len rev + 4) * ((n + 1) + 2 * len rev + 4) ≤ 3 * S * S := by
           rw [mul_assoc, mul_assoc]
@@ -7587,7 +7686,7 @@ private theorem phase5Var_execV [V↓[ℒₒᵣ] ⊧* Peano]
             _ ≤ 4 * S * S + 2 * lw₀ + 30 := by
                 rw [show (3 * S * S + lw₀ + 16) + S * S = (4 * S * S + lw₀) + 16 by oring,
                     show 4 * S * S + 2 * lw₀ + 30 = (4 * S * S + lw₀) + (lw₀ + 30) by oring]
-                exact add_le_add (le_refl _) (le_trans (by norm_num : (16 : V) ≤ 30) le_add_self)
+                exact add_le_add (le_refl _) (le_trans vl le_add_self)
         calc ((2 * m' + 7) + (lw₀ + 2) + (3 * n + 5)) + (t_cu + t_wl)
             ≤ P5Step + (4 * S * S + 2 * lw₀ + 30) := add_le_add hpre_p5 hab_le
           _ ≤ (P5Step + m' * P5Step) + (4 * S * S + 2 * lw₀ + 30) :=
@@ -7596,10 +7695,9 @@ private theorem phase5Var_execV [V↓[ℒₒᵣ] ⊧* Peano]
       rcases hsym with h1 | h2
       · -- `sym = 1` (end of `unary cur`):
         rw [h1] at s_pop ⊢
-        have hif : (if (1 : V) = 2 then (2 : Fin 3) else 1) = 1 := by norm_num
-        rw [hif, exits3_one] at s_pop
-        obtain ⟨hcr_1, hmk_1⟩ := Installed.seq_split hc1 (by simp)
-        obtain ⟨hm_1, h_ab1, h_ok1⟩ := Installed.seq2_split hmk_1 (by simp) (by simp)
+        rw [hif1_V, exits3_one] at s_pop
+        obtain ⟨hcr_1, hmk_1⟩ := sq1 hc1
+        obtain ⟨hm_1, h_ab1, h_ok1⟩ := sq2 hmk_1
         have s_cr := crossOneRight_two hcr_1 hw₀
           (revApp tl (blanksV (bL₀ - 1 + 1 + 1)))
           (chainRight [unaryCounter cur r_cnt] rev2 bR₀)
@@ -7610,7 +7708,7 @@ private theorem phase5Var_execV [V↓[ℒₒᵣ] ⊧* Peano]
           have htok6 : label (π₂ (tokFrom (1 ∷ tl) (state 5 cur cur rev) (m' + 1))) ≠ 1 := by
             rw [tokFrom_succ_front]
             have hns : tokNextState 1 (state 5 cur cur rev) = state 6 0 0 0 := by
-              simp [tokNextState, show (1 : V) ≠ 2 by norm_num]
+              simp [tokNextState, vne12]
             rw [hns, tokFrom_error]; norm_num
           have hmk := (markOneTwo_raw_execV hm_1 cur 0
             (revApp w₀ (0 ∷ revApp tl (blanksV (bL₀ - 1 + 1 + 1))))
@@ -7618,7 +7716,7 @@ private theorem phase5Var_execV [V↓[ℒₒᵣ] ⊧* Peano]
           rw [exits2_zero, sndIdx_rightEnd, zero_adjoin_vecApp_eq_rightEnd] at hmk
           obtain ⟨t_ab, bL', bR', htot_le, sab⟩ := habort_r0 h_ab1 _
           refine ⟨htok6, ((2 * m' + 7) + (lw₀ + 2) + (3 * cur + 5)) + t_ab, bL', bR', htot_le, ?_⟩
-          exact run_comp2 (run_comp (by simpa [anchorCfg, chainRight] using s_pop) s_cr) (by simpa [chainRight] using hmk) sab
+          exact run_comp2 (run_comp (by simpa only [anchorCfg, chainRight, revApp_nil, sndIdx_adjoin] using s_pop) s_cr) (by simpa only [chainRight, revApp_nil, sndIdx_adjoin] using hmk) sab
         · right
           have hcur_lt : cur < n := by
             rw [← hsum]
@@ -7628,15 +7726,15 @@ private theorem phase5Var_execV [V↓[ℒₒᵣ] ⊧* Peano]
           have htok_ok : tokFrom (1 ∷ tl) (state 5 n cur rev) (m' + 1) =
               tokFrom tl (state 1 n 0 ((cur + 3) ∷ rev)) m' := by
             rw [tokFrom_succ_front]
-            simp [tokNextState, show (1 : V) ≠ 2 by norm_num, hcur_lt]
+            simp [tokNextState, vne12, hcur_lt]
           have hmk := (markOneTwo_raw_execV hm_1 cur (r' + 1)
             (revApp w₀ (0 ∷ revApp tl (blanksV (bL₀ - 1 + 1 + 1))))
             (rightEnd rev2 bR₀) (fstIdx_rightEnd rev2 bR₀)).2 r' rfl
           rw [exits2_one] at hmk
-          obtain ⟨hro_1, hr_o1⟩ := Installed.seq_split h_ok1 (by simp)
-          obtain ⟨hcr_u1, hr_o2⟩ := Installed.seq_split hr_o1 (by simp)
-          obtain ⟨hap_a, hr_o3⟩ := Installed.seq_split hr_o2 (by simp)
-          obtain ⟨hap_b, hcl_2⟩ := Installed.seq_split hr_o3 (by simp)
+          obtain ⟨hro_1, hr_o1⟩ := sq1 h_ok1
+          obtain ⟨hcr_u1, hr_o2⟩ := sq1 hr_o1
+          obtain ⟨hap_a, hr_o3⟩ := sq1 hr_o2
+          obtain ⟨hap_b, hcl_2⟩ := sq1 hr_o3
           have huc' : BinarySymbols (unaryCounter (cur + 1) r') (n + 1) := by
             have hb := unaryCounter_binarySymbols (cur + 1) r'
             rwa [show (cur + 1) + r' + 1 = n + 1 by rw [← hsum]; oring] at hb
@@ -7650,7 +7748,7 @@ private theorem phase5Var_execV [V↓[ℒₒᵣ] ⊧* Peano]
           obtain ⟨bR_u1, s_cru⟩ := crossRight_execV [unaryCounter 0 n] hcr_u1
             (validMid_singleton huc_n le_add_self)
             (revApp w₀ (0 ∷ revApp tl (blanksV (bL₀ - 1 + 1 + 1)))) rev2 _
-          simp only [entry_of_pos (crossRight_len_pos (by simp : 0 < [unaryCounter 0 n].length)),
+          simp only [entry_of_pos (crossRight_len_pos (Nat.succ_pos _)),
             exits1_app, midSteps, huc_n.1, add_zero] at s_cru
           have s_ap1 := appendRightBit_execV false hap_a hrev.1
             (fieldsLeft [unaryCounter 0 n]
@@ -7665,10 +7763,10 @@ private theorem phase5Var_execV [V↓[ℒₒᵣ] ⊧* Peano]
             (validMid_pair hw₀ hw₀_pos huc_n le_add_self)
             (revApp tl (blanksV (bL₀ - 1 + 1 + 1)))
             (concat (concat rev2 1) 1) (bR_u1 - 1 - 1)
-          simp only [entry_of_pos (crossLeft_len_pos (by simp : 0 < [w₀, unaryCounter 0 n].length)),
+          simp only [entry_of_pos (crossLeft_len_pos (Nat.succ_pos _)),
             exits3_one, midSteps, hw₀.1, huc_n.1, add_zero] at s_cl2
-          have h1_ne : cur + 3 ≠ 1 := ne_of_gt (lt_of_lt_of_le (by norm_num : (1 : V) < 3) le_add_self)
-          have h2_ne : cur + 3 ≠ 2 := ne_of_gt (lt_of_lt_of_le (by norm_num : (2 : V) < 3) le_add_self)
+          have h1_ne : cur + 3 ≠ 1 := ne_of_gt (lt_of_lt_of_le vlt13 le_add_self)
+          have h2_ne : cur + 3 ≠ 2 := ne_of_gt (lt_of_lt_of_le vlt23 le_add_self)
           have hrev_new : RevEnc ((cur + 3) ∷ rev) (concat (concat rev2 1) 1) := by
             have hc := RevEnc_cons hrev (cur + 3)
             have hb0_eq : tokB0 (cur + 3) = 1 := by classical simp [tokB0, h1_ne]
@@ -7701,15 +7799,14 @@ private theorem phase5Var_execV [V↓[ℒₒᵣ] ⊧* Peano]
                     (le_refl _)) (le_refl _)) (le_refl _))
               _ = 2 * lw₀ + (2 * m' + 3 * cur + 5 * n + 8 * len rev) + 41 := by oring
               _ ≤ 2 * lw₀ + 8 * S + 50 :=
-                  add_le_add (add_le_l hlin) (by norm_num)
+                  add_le_add (add_le_l hlin) vl
           · exact run_comp2 (run_comp2 (run_comp2 (run_comp
               (by simpa [anchorCfg, chainRight] using s_pop) s_cr) (by simpa [chainRight] using hmk) (by simpa [chainRight] using s_ro)) s_cru s_ap1) s_ap2 (by simpa [anchorCfg, fieldsLeft] using s_cl2)
       · -- `sym = 2` (continue `unary cur`):
         rw [h2] at s_pop ⊢
-        have hif : (if (2 : V) = 2 then (2 : Fin 3) else 1) = 2 := by simp
-        rw [hif, exits3_two] at s_pop
-        obtain ⟨hcr_2, hmk_2⟩ := Installed.seq_split hc2 (by simp)
-        obtain ⟨hm_2, h_ab2, h_cl2⟩ := Installed.seq2_split hmk_2 (by simp) (by simp)
+        rw [hif2_V, exits3_two] at s_pop
+        obtain ⟨hcr_2, hmk_2⟩ := sq1 hc2
+        obtain ⟨hm_2, h_ab2, h_cl2⟩ := sq2 hmk_2
         have s_cr := crossOneRight_two hcr_2 hw₀
           (revApp tl (blanksV (bL₀ - 1 + 1 + 1)))
           (chainRight [unaryCounter cur r_cnt] rev2 bR₀)
@@ -7729,7 +7826,7 @@ private theorem phase5Var_execV [V↓[ℒₒᵣ] ⊧* Peano]
           rw [exits2_zero, sndIdx_rightEnd, zero_adjoin_vecApp_eq_rightEnd] at hmk
           obtain ⟨t_ab, bL', bR', htot_le, sab⟩ := habort_r0 h_ab2 _
           refine ⟨htok_ne, ((2 * m' + 7) + (lw₀ + 2) + (3 * cur + 5)) + t_ab, bL', bR', htot_le, ?_⟩
-          exact run_comp2 (run_comp (by simpa [anchorCfg, chainRight] using s_pop) s_cr) (by simpa [chainRight] using hmk) sab
+          exact run_comp2 (run_comp (by simpa only [anchorCfg, chainRight, revApp_nil, sndIdx_adjoin] using s_pop) s_cr) (by simpa only [chainRight, revApp_nil, sndIdx_adjoin] using hmk) sab
         · have htok_step : tokFrom (2 ∷ tl) (state 5 n cur rev) (m' + 1) =
               tokFrom tl (state 5 n (cur + 1) rev) m' := by
             rw [tokFrom_succ_front]; simp [tokNextState]
@@ -7756,7 +7853,7 @@ private theorem phase5Var_execV [V↓[ℒₒᵣ] ⊧* Peano]
             calc (2 * m' + 7) + (lw₀ + 2) + (3 * cur + 6) + (lw₀ + 2)
                 = 2 * lw₀ + (2 * m' + 3 * cur) + 17 := by oring
               _ ≤ 2 * lw₀ + 8 * S + 50 :=
-                  add_le_add (add_le_l hlin) (by norm_num)
+                  add_le_add (add_le_l hlin) vl
           have hsum' : (cur + 1) + r' = n := by rw [← hsum]; oring
           rcases ih tl (cur + 1) r' (bL₀ - 1 + 1 + 1) bR₀ htl hm'_le hsum' with
             ⟨hne1, t', bL', bR', ht', hrun'⟩ |
@@ -7824,8 +7921,7 @@ private theorem phase1Body_execV [V↓[ℒₒᵣ] ⊧* Peano]
   let PBStep := 2 * lw₀ + 8 * S + 50
   have huc_n : BinarySymbols (unaryCounter 0 n) (n + 1) := by
     simpa using unaryCounter_binarySymbols 0 n
-  obtain ⟨hpop1, hg1, hbr_f, hbr_t⟩ := Installed.seq3_split
-    (Installed.loop2_body (by simp) h) (by simp) (by simp) (by simp)
+  obtain ⟨hpop1, hg1, hbr_f, hbr_t⟩ := sq3 (l2b h)
   have hinv : ∀ mrem : V, ∀ rem rev rev2 bL₀ bR₀ : V,
       BinarySymbols rem mrem → RevEnc rev rev2 → mrem + len rev ≤ mrem₀ →
       (label (π₂ (tokFrom rem (state 1 n 0 rev) mrem)) ≠ 1 ∧
@@ -7856,16 +7952,13 @@ private theorem phase1Body_execV [V↓[ℒₒᵣ] ⊧* Peano]
           (chainRight [w₀, unaryCounter 0 n] rev2 bR₀) (by norm_num)
         rw [exits3_one] at s2
         refine ⟨by simp, rev2, 5 + 1, bL₀ - 1 + 1, bR₀, by simpa using hrev,
-          by simpa using hlrev_le, ?_, by simpa [anchorCfg] using run_comp s1 s2⟩
+          by simpa using hlrev_le, ?_, by simpa only [anchorCfg, revApp_nil] using run_comp s1 s2⟩
         dsimp only [PBStep]
         calc (5 + 1 : V) ≤ 50 := by norm_num
           _ ≤ (2 * lw₀ + 8 * S) + 50 := le_add_self
           _ = (0 + 1) * (2 * lw₀ + 8 * S + 50) := by oring
       · obtain ⟨b1, hb1_2, rem₁, rfl, hrem₁⟩ := (binarySymbols_succ rem m₁).mp hrem
-        have hsym₁ : b1 + 1 = 1 ∨ b1 + 1 = 2 := by
-          rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb1_2) with rfl | rfl
-          · exact Or.inl (by simp)
-          · exact Or.inr one_add_one_eq_two
+        have hsym₁ := bs_step_sym hb1_2
         have hm₁_le : m₁ ≤ mrem₀ := le_trans le_self_add hmrem_le
         -- Helper to finish any valid token transition `(m₁ + 1) → mrem'`:
         have finish_tok : ∀ {u₀ tok rem' mrem' rev2' s_rnd bL_r bR_r : V},
@@ -7950,7 +8043,7 @@ private theorem phase1Body_execV [V↓[ℒₒᵣ] ⊧* Peano]
                   add_le_r (add_le_add (add_le_r hmu_ab)
                     (mlL hlrev_le))
               _ = 3 * mrem₀ + n + 5 := by oring
-              _ ≤ 3 * mrem₀ + n + 6 := add_le_l (by norm_num)
+              _ ≤ 3 * mrem₀ + n + 6 := add_le_l vl
           have hsq : 4 * (mu_ab + (n + 1) + 2 * len rev + 4) *
               (mu_ab + (n + 1) + 2 * len rev + 4) ≤ 4 * S * S := by
             rw [mul_assoc, mul_assoc]
@@ -7960,7 +8053,7 @@ private theorem phase1Body_execV [V↓[ℒₒᵣ] ⊧* Peano]
                   (mu_ab + (n + 1) + 2 * len rev + 4) + 2 * lw₀ + 20) :=
                 add_le_add hs_pre ht_ab
             _ ≤ (PBStep + (m₁ + 1) * PBStep) + (4 * S * S + 2 * lw₀ + 35) :=
-                add_le_add le_self_add (add_le_add (add_le_r hsq) (by norm_num))
+                add_le_add le_self_add (add_le_add (add_le_r hsq) vl)
             _ = (m₁ + 1 + 1) * PBStep + 4 * S * S + 2 * lw₀ + 35 := by oring
         -- Helper bound for 2 pops + `emitTok2`:
         have hpop2_em_le : ∀ {k₁ k₂ t_em : V}, k₁ ≤ mrem₀ → k₂ ≤ mrem₀ →
@@ -7975,7 +8068,7 @@ private theorem phase1Body_execV [V↓[ℒₒᵣ] ⊧* Peano]
                 _ ≤ 8 * (3 * mrem₀ + n + 6) := le_add_eq (b := (20 * mrem₀ + 8 * n + 48)) (by oring)
             dsimp only [PBStep]
             calc (2 * k₁ + 7) + (2 * k₂ + 7) = (2 * k₁ + 2 * k₂) + 14 := by oring
-              _ ≤ 8 * S + 50 := add_le_add hks (by norm_num)
+              _ ≤ 8 * S + 50 := add_le_add hks vl
               _ ≤ 2 * lw₀ + (8 * S + 50) := le_add_self
               _ = 2 * lw₀ + 8 * S + 50 := by oring
           have hem_le : t_em ≤ PBStep := by
@@ -7988,10 +8081,41 @@ private theorem phase1Body_execV [V↓[ℒₒᵣ] ⊧* Peano]
             calc t_em ≤ 2 * lw₀ + 2 * (n + 1) + 4 * (2 * len rev) + 20 := htem
               _ = 2 * lw₀ + (2 * n + 8 * len rev) + 22 := by oring
               _ ≤ 2 * lw₀ + 8 * S + 50 :=
-                  add_le_add (add_le_l hnr) (by norm_num)
+                  add_le_add (add_le_l hnr) vl
           calc ((2 * k₁ + 7) + (2 * k₂ + 7)) + t_em
               ≤ PBStep + PBStep := add_le_add hp12 hem_le
             _ = 2 * PBStep := by oring
+        have p1_em2 : ∀ (tok_v : V) {b1e b0e : Bool} {s1s s2s rem' m' : V} {ex_e : Fin 1 → Nat} {b_e : Nat},
+            Installed (emitTok2 b1e b0e) p b_e ex_e → ex_e 0 = base →
+            m₁ = m' + 1 → m' ≤ mrem₀ → BinarySymbols rem' m' →
+            runP p (anchorCfg base (s1s ∷ s2s ∷ rem') bL₀ [w₀, unaryCounter 0 n] rev2 bR₀)
+                ((2 * m₁ + 7) + (2 * m' + 7)) =
+              anchorCfg b_e rem' (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) [w₀, unaryCounter 0 n] rev2 bR₀ →
+            tokFrom (s1s ∷ s2s ∷ rem') (state 1 n 0 rev) (m₁ + 1) =
+              tokFrom rem' (state 1 n 0 (tok_v ∷ rev)) m' →
+            tokB1 tok_v = (if b1e then 2 else 1) → tokB0 tok_v = (if b0e then 2 else 1) →
+            (label (π₂ (tokFrom (s1s ∷ s2s ∷ rem') (state 1 n 0 rev) (m₁ + 1))) ≠ 1 ∧
+              ∃ t bL' bR' : V,
+                t ≤ (m₁ + 1 + 1) * PBStep + 4 * S * S + 2 * lw₀ + 35 ∧
+                runP p (anchorCfg base (s1s ∷ s2s ∷ rem') bL₀ [w₀, unaryCounter 0 n] rev2 bR₀) t =
+                anchorCfg (exits 0) 0 bL' [w₀] 0 bR') ∨
+            (label (π₂ (tokFrom (s1s ∷ s2s ∷ rem') (state 1 n 0 rev) (m₁ + 1))) = 1 ∧
+              ∃ rev2_f t bL' bR' : V,
+                RevEnc (rightTape (π₂ (tokFrom (s1s ∷ s2s ∷ rem') (state 1 n 0 rev) (m₁ + 1)))) rev2_f ∧
+                len (rightTape (π₂ (tokFrom (s1s ∷ s2s ∷ rem') (state 1 n 0 rev) (m₁ + 1)))) ≤ mrem₀ ∧
+                t ≤ (m₁ + 1 + 1) * PBStep ∧
+                runP p (anchorCfg base (s1s ∷ s2s ∷ rem') bL₀ [w₀, unaryCounter 0 n] rev2 bR₀) t =
+                anchorCfg (exits 1) 0 bL' [w₀, unaryCounter 0 n] rev2_f bR') := by
+          intro tok_v b1e b0e s1s s2s rem' m' ex_e b_e hem hex hm1 hm' hrem' hpop12 htok hb1 hb0
+          obtain ⟨t_em, bR_e, ht_em, s_em⟩ := emitTok2_execV b1e b0e hem
+            hw₀ hw₀_pos huc_n le_add_self hrev.1 rem' (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR₀
+          rw [hex] at s_em
+          have hrev_new : RevEnc (tok_v ∷ rev)
+              (concat (concat rev2 (if b1e then 2 else 1)) (if b0e then 2 else 1)) := by
+            have hc := RevEnc_cons hrev tok_v; rwa [hb1, hb0] at hc
+          have hm2 : m' + 2 ≤ m₁ + 1 := by rw [hm1, show m' + 2 = m' + 1 + 1 by oring]
+          exact finish_tok hm2 hrem' hrev_new htok (run_comp hpop12 s_em)
+            (by rw [hm1, scc_add_two_sub]; exact hpop2_em_le (hm1 ▸ hm₁_le) hm' ht_em)
         have s_pop1 := popLeftBit_cons_execV hpop1 hsym₁ hrem₁ bL₀
           (chainRight [w₀, unaryCounter 0 n] rev2 bR₀)
         rcases hsym₁ with h1 | h2
@@ -7999,74 +8123,46 @@ private theorem phase1Body_execV [V↓[ℒₒᵣ] ⊧* Peano]
           rw [h1] at s_pop1 ⊢
           rw [hif1_V, exits3_one] at s_pop1
           obtain ⟨hpop2, hab2, hem_ff, hem_ft⟩ :=
-            Installed.seq3_split hbr_f (by simp) (by simp) (by simp)
+            sq3 hbr_f
           rcases zero_or_succ m₁ with rfl | ⟨m₂, rfl⟩
           · obtain rfl : rem₁ = 0 := (binarySymbols_zero rem₁).mp hrem₁
             left
             have hne : label (π₂ (tokFrom (1 ∷ 0) (state 1 n 0 rev) (0 + 1))) ≠ 1 := by
               rw [tokFrom_succ_front]
-              simp [tokNextState, show (1 : V) ≠ 2 by norm_num]
+              simp [tokNextState, vne12]
             have s_pop2 := popLeftBit_nil_execV hpop2 (bL₀ - 1 + 1 + 1)
               (chainRight [w₀, unaryCounter 0 n] rev2 bR₀)
             rw [exits3_zero] at s_pop2
             have hs12 : (2 * 0 + 7 : V) + 5 ≤ PBStep :=
               le_trans (by norm_num) (le_add_self : (50 : V) ≤ PBStep)
-            refine ⟨hne, abort_from hab2 (by simp : BinarySymbols (0 : V) 0)
+            refine ⟨hne, abort_from hab2 bs_0
               z0 hs12
-              (run_comp (by simpa [anchorCfg] using s_pop1)
-                (by simpa [anchorCfg] using s_pop2))⟩
+              (run_comp (by simpa only [anchorCfg] using s_pop1)
+                (by simpa only [anchorCfg, revApp_nil] using s_pop2))⟩
           · obtain ⟨b2, hb2_2, rem₂, rfl, hrem₂⟩ := (binarySymbols_succ rem₁ m₂).mp hrem₁
-            have hsym₂ : b2 + 1 = 1 ∨ b2 + 1 = 2 := by
-              rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb2_2) with rfl | rfl
-              · exact Or.inl (by simp)
-              · exact Or.inr one_add_one_eq_two
+            have hsym₂ := bs_step_sym hb2_2
             have hm₂_le : m₂ ≤ mrem₀ := le_trans le_self_add hm₁_le
             have s_pop2 := popLeftBit_cons_execV hpop2 hsym₂ hrem₂ (bL₀ - 1 + 1 + 1)
               (chainRight [w₀, unaryCounter 0 n] rev2 bR₀)
 
             rcases hsym₂ with h2_1 | h2_2
             · -- `[1, 1]` (`.falsum`, `tok = 0`):
-              rw [h2_1] at s_pop1 s_pop2 ⊢
-              rw [hif1_V, exits3_one] at s_pop2
-              obtain ⟨t_em, bR_e, ht_em, s_em⟩ := emitTok2_execV false false hem_ff.retarget
-                hw₀ hw₀_pos huc_n le_add_self hrev.1 rem₂ (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR₀
-              simp only [exits3_two, Bool.false_eq_true, ↓reduceIte] at s_em
-              have htok_eq : tokFrom (1 ∷ 1 ∷ rem₂) (state 1 n 0 rev) (m₂ + 1 + 1) =
-                  tokFrom rem₂ (state 1 n 0 (0 ∷ rev)) m₂ := by
-                rw [tokFrom_succ_front, tokFrom_succ_front]
-                simp [tokNextState, show (1 : V) ≠ 2 by norm_num]
-              have hrev_new : RevEnc (0 ∷ rev) (concat (concat rev2 1) 1) := by
-                have hc := RevEnc_cons hrev 0
-                have hb0_eq : tokB0 (0 : V) = 1 := by classical simp [tokB0]
-                have hb1_eq : tokB1 (0 : V) = 1 := by classical simp [tokB1]
-                rwa [hb0_eq, hb1_eq] at hc
-              exact finish_tok (by rw [show m₂ + 2 = m₂ + 1 + 1 by oring]) hrem₂ hrev_new htok_eq
-                (run_comp2 (by simpa [anchorCfg] using s_pop1) (by simpa [anchorCfg] using s_pop2) s_em)
-                (by rw [scc_add_two_sub]; exact hpop2_em_le hm₁_le hm₂_le ht_em)
+              rw [h2_1] at s_pop1 s_pop2 ⊢; rw [hif1_V, exits3_one] at s_pop2
+              exact p1_em2 0 hem_ff.retarget (exits3_two _ _ _) rfl hm₂_le hrem₂
+                (run_comp (by simpa only [anchorCfg] using s_pop1) (by simpa only [anchorCfg] using s_pop2))
+                (by rw [tokFrom_succ_front, tokFrom_succ_front]; simp [tokNextState, vne12])
+                (by classical simp [tokB1]) (by classical simp [tokB0])
             · -- `[1, 2]` (`.neg`, `tok = 1`):
-              rw [h2_2] at s_pop1 s_pop2 ⊢
-              rw [hif2_V, exits3_two] at s_pop2
-              obtain ⟨t_em, bR_e, ht_em, s_em⟩ := emitTok2_execV false true hem_ft.retarget
-                hw₀ hw₀_pos huc_n le_add_self hrev.1 rem₂ (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR₀
-              simp only [exits3_two, Bool.false_eq_true, ↓reduceIte] at s_em
-              have htok_eq : tokFrom (1 ∷ 2 ∷ rem₂) (state 1 n 0 rev) (m₂ + 1 + 1) =
-                  tokFrom rem₂ (state 1 n 0 (1 ∷ rev)) m₂ := by
-                rw [tokFrom_succ_front, tokFrom_succ_front]
-                simp [tokNextState, show (1 : V) ≠ 2 by norm_num]
-              have hrev_new : RevEnc (1 ∷ rev) (concat (concat rev2 1) 2) := by
-                have hc := RevEnc_cons hrev 1
-                have hb0_eq : tokB0 (1 : V) = 2 := by classical simp [tokB0]
-                have hb1_eq : tokB1 (1 : V) = 1 := by
-                  classical simp [tokB1, show (1 : V) ≠ 2 by norm_num]
-                rwa [hb0_eq, hb1_eq] at hc
-              exact finish_tok (by rw [show m₂ + 2 = m₂ + 1 + 1 by oring]) hrem₂ hrev_new htok_eq
-                (run_comp2 (by simpa [anchorCfg] using s_pop1) (by simpa [anchorCfg] using s_pop2) s_em)
-                (by rw [scc_add_two_sub]; exact hpop2_em_le hm₁_le hm₂_le ht_em)
+              rw [h2_2] at s_pop1 s_pop2 ⊢; rw [hif2_V, exits3_two] at s_pop2
+              exact p1_em2 1 hem_ft.retarget (exits3_two _ _ _) rfl hm₂_le hrem₂
+                (run_comp (by simpa only [anchorCfg] using s_pop1) (by simpa only [anchorCfg] using s_pop2))
+                (by rw [tokFrom_succ_front, tokFrom_succ_front]; simp [tokNextState, vne12])
+                (by classical simp [tokB1, vne12]) (by classical simp [tokB0])
         · -- First bit `2` (`state 3`):
           rw [h2] at s_pop1 ⊢
           rw [hif2_V, exits3_two] at s_pop1
           obtain ⟨hpop2, hab2, hem_tf, hseq3⟩ :=
-            Installed.seq3_split hbr_t (by simp) (by simp) (by simp)
+            sq3 hbr_t
           rcases zero_or_succ m₁ with rfl | ⟨m₂, rfl⟩
           · obtain rfl : rem₁ = 0 := (binarySymbols_zero rem₁).mp hrem₁
             left
@@ -8078,43 +8174,27 @@ private theorem phase1Body_execV [V↓[ℒₒᵣ] ⊧* Peano]
             rw [exits3_zero] at s_pop2
             have hs12 : (2 * 0 + 7 : V) + 5 ≤ PBStep :=
               le_trans (by norm_num) (le_add_self : (50 : V) ≤ PBStep)
-            refine ⟨hne, abort_from hab2 (by simp : BinarySymbols (0 : V) 0)
+            refine ⟨hne, abort_from hab2 bs_0
               z0 hs12
-              (run_comp (by simpa [anchorCfg] using s_pop1)
-                (by simpa [anchorCfg] using s_pop2))⟩
+              (run_comp (by simpa only [anchorCfg] using s_pop1)
+                (by simpa only [anchorCfg, revApp_nil] using s_pop2))⟩
           · obtain ⟨b2, hb2_2, rem₂, rfl, hrem₂⟩ := (binarySymbols_succ rem₁ m₂).mp hrem₁
-            have hsym₂ : b2 + 1 = 1 ∨ b2 + 1 = 2 := by
-              rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb2_2) with rfl | rfl
-              · exact Or.inl (by simp)
-              · exact Or.inr one_add_one_eq_two
+            have hsym₂ := bs_step_sym hb2_2
             have hm₂_le : m₂ ≤ mrem₀ := le_trans le_self_add hm₁_le
             have s_pop2 := popLeftBit_cons_execV hpop2 hsym₂ hrem₂ (bL₀ - 1 + 1 + 1)
               (chainRight [w₀, unaryCounter 0 n] rev2 bR₀)
             rcases hsym₂ with h2_1 | h2_2
             · -- `[2, 1]` (`.conj`, `tok = 2`):
-              rw [h2_1] at s_pop1 s_pop2 ⊢
-              rw [hif1_V, exits3_one] at s_pop2
-              obtain ⟨t_em, bR_e, ht_em, s_em⟩ := emitTok2_execV true false hem_tf.retarget
-                hw₀ hw₀_pos huc_n le_add_self hrev.1 rem₂ (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR₀
-              simp only [exits3_two, Bool.false_eq_true, ↓reduceIte] at s_em
-              have htok_eq : tokFrom (2 ∷ 1 ∷ rem₂) (state 1 n 0 rev) (m₂ + 1 + 1) =
-                  tokFrom rem₂ (state 1 n 0 (2 ∷ rev)) m₂ := by
-                rw [tokFrom_succ_front, tokFrom_succ_front]
-                simp [tokNextState, show (1 : V) ≠ 2 by norm_num]
-              have hrev_new : RevEnc (2 ∷ rev) (concat (concat rev2 2) 1) := by
-                have hc := RevEnc_cons hrev 2
-                have hb0_eq : tokB0 (2 : V) = 1 := by
-                  classical simp [tokB0, show (2 : V) ≠ 1 by norm_num]
-                have hb1_eq : tokB1 (2 : V) = 2 := by classical simp [tokB1]
-                rwa [hb0_eq, hb1_eq] at hc
-              exact finish_tok (by rw [show m₂ + 2 = m₂ + 1 + 1 by oring]) hrem₂ hrev_new htok_eq
-                (run_comp2 (by simpa [anchorCfg] using s_pop1) (by simpa [anchorCfg] using s_pop2) s_em)
-                (by rw [scc_add_two_sub]; exact hpop2_em_le hm₁_le hm₂_le ht_em)
+              rw [h2_1] at s_pop1 s_pop2 ⊢; rw [hif1_V, exits3_one] at s_pop2
+              exact p1_em2 2 hem_tf.retarget (exits3_two _ _ _) rfl hm₂_le hrem₂
+                (run_comp (by simpa only [anchorCfg] using s_pop1) (by simpa only [anchorCfg] using s_pop2))
+                (by rw [tokFrom_succ_front, tokFrom_succ_front]; simp [tokNextState, vne12])
+                (by classical simp [tokB1]) (by classical simp [tokB0, vne21])
             · -- `[2, 2, ...]` (`state 4`):
               rw [h2_2] at s_pop1 s_pop2 ⊢
               rw [hif2_V, exits3_two] at s_pop2
               obtain ⟨hpop3, hab3_0, hab3_1, hp5_seq⟩ :=
-                Installed.seq3_split hseq3 (by simp) (by simp) (by simp)
+                sq3 hseq3
               rcases zero_or_succ m₂ with rfl | ⟨m₃, rfl⟩
               · obtain rfl : rem₂ = 0 := (binarySymbols_zero rem₂).mp hrem₂
                 left
@@ -8126,14 +8206,11 @@ private theorem phase1Body_execV [V↓[ℒₒᵣ] ⊧* Peano]
                 rw [exits3_zero] at s_pop3
                 have hs123 : ((2 * (0 + 1) + 7 : V) + (2 * 0 + 7)) + 5 ≤ PBStep :=
                   le_trans (by norm_num) (le_add_self : (50 : V) ≤ PBStep)
-                refine ⟨hne, abort_from hab3_0 (by simp : BinarySymbols (0 : V) 0)
+                refine ⟨hne, abort_from hab3_0 bs_0
                   z0 hs123
-                  (run_comp2 (by simpa [anchorCfg] using s_pop1) (by simpa [anchorCfg] using s_pop2) (by simpa [anchorCfg] using s_pop3))⟩
+                  (run_comp2 (by simpa only [anchorCfg, revApp_nil] using s_pop1) (by simpa only [anchorCfg, revApp_nil] using s_pop2) (by simpa only [anchorCfg, revApp_nil] using s_pop3))⟩
               · obtain ⟨b3, hb3_2, rem₃, rfl, hrem₃⟩ := (binarySymbols_succ rem₂ m₃).mp hrem₂
-                have hsym₃ : b3 + 1 = 1 ∨ b3 + 1 = 2 := by
-                  rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb3_2) with rfl | rfl
-                  · exact Or.inl (by simp)
-                  · exact Or.inr one_add_one_eq_two
+                have hsym₃ := bs_step_sym hb3_2
                 have hm₃_le : m₃ ≤ mrem₀ := le_trans le_self_add hm₂_le
                 have s_pop3 := popLeftBit_cons_execV hpop3 hsym₃ hrem₃
                   (bL₀ - 1 + 1 + 1 - 1 + 1 + 1)
@@ -8148,31 +8225,29 @@ private theorem phase1Body_execV [V↓[ℒₒᵣ] ⊧* Peano]
                   dsimp only [PBStep]
                   calc ((2 * (m₃ + 1 + 1) + 7) + (2 * (m₃ + 1) + 7)) + (2 * m₃ + 7) + 1
                       = (6 * m₃ + 6) + 22 := by oring
-                    _ ≤ 8 * S + 50 := add_le_add h6 (by norm_num)
+                    _ ≤ 8 * S + 50 := add_le_add h6 vl
                     _ ≤ 2 * lw₀ + (8 * S + 50) := le_add_self
                     _ = 2 * lw₀ + 8 * S + 50 := by oring
                 rcases hsym₃ with h3_1 | h3_2
                 · -- `[2, 2, 1, ...]` (malformed: `state 6 0 0 0`):
                   rw [h3_1] at s_pop1 s_pop2 s_pop3 ⊢
                   left
-                  have hif3 : (if (1 : V) = 2 then (2 : Fin 3) else 1) = 1 := by norm_num
-                  rw [hif3, exits3_one] at s_pop3
+                  rw [hif1_V, exits3_one] at s_pop3
                   have hne : label (π₂ (tokFrom (2 ∷ 2 ∷ 1 ∷ rem₃) (state 1 n 0 rev)
                       (m₃ + 1 + 1 + 1))) ≠ 1 := by
                     rw [tokFrom_succ_front, tokFrom_succ_front, tokFrom_succ_front]
                     have hns : tokNextState 1 (tokNextState 2 (tokNextState 2 (state 1 n 0 rev))) =
                         state 6 0 0 0 := by
-                      simp [tokNextState, show (1 : V) ≠ 2 by norm_num]
+                      simp [tokNextState, vne12]
                     rw [hns, tokFrom_error]; norm_num
                   refine ⟨hne, abort_from hab3_1 hrem₃ hm₃_le
                     (le_trans le_self_add hs_pops3)
-                    (run_comp2 (by simpa [anchorCfg] using s_pop1) (by simpa [anchorCfg] using s_pop2) (by simpa [anchorCfg] using s_pop3))⟩
+                    (run_comp2 (by simpa only [anchorCfg, revApp_nil] using s_pop1) (by simpa only [anchorCfg, revApp_nil] using s_pop2) (by simpa only [anchorCfg, revApp_nil] using s_pop3))⟩
                 · -- `[2, 2, 2, ...]` (`phase5Var`):
                   rw [h3_2] at s_pop1 s_pop2 s_pop3 ⊢
-                  have hif3 : (if (2 : V) = 2 then (2 : Fin 3) else 1) = 2 := by simp
-                  rw [hif3, exits3_two] at s_pop3
+                  rw [hif2_V, exits3_two] at s_pop3
                   obtain ⟨hp5, hg_p5_0, hg_p5_2⟩ :=
-                    Installed.seq2_split hp5_seq (by simp) (by simp)
+                    sq2 hp5_seq
                   have htok3 : tokFrom (2 ∷ 2 ∷ 2 ∷ rem₃) (state 1 n 0 rev) (m₃ + 1 + 1 + 1) =
                       tokFrom rem₃ (state 5 n 0 rev) m₃ := by
                     rw [tokFrom_succ_front, tokFrom_succ_front, tokFrom_succ_front]
@@ -8202,9 +8277,9 @@ private theorem phase1Body_execV [V↓[ℒₒᵣ] ⊧* Peano]
                       (((2 * (m₃ + 1 + 1) + 7) + (2 * (m₃ + 1) + 7)) + (2 * m₃ + 7)) + t_p5 + 1,
                       bL', bR', ?_,
                       run_comp2 (run_comp (run_comp
-                        (by simpa [anchorCfg] using s_pop1)
-                        (by simpa [anchorCfg] using s_pop2))
-                        (by simpa [anchorCfg] using s_pop3)) s_p5 (by simpa [anchorCfg] using sg0)⟩
+                        (by simpa only [anchorCfg] using s_pop1)
+                        (by simpa only [anchorCfg, revApp_nil] using s_pop2))
+                        (by simpa only [anchorCfg, revApp_nil] using s_pop3)) s_p5 (by simpa only [anchorCfg, revApp_nil] using sg0)⟩
                     have hsq₃ : 4 * (m₃ + n + 2 * len rev + 6) * (m₃ + n + 2 * len rev + 6) ≤
                         4 * S * S := by
                       rw [mul_assoc, mul_assoc]
@@ -8247,9 +8322,9 @@ private theorem phase1Body_execV [V↓[ℒₒᵣ] ⊧* Peano]
                         (mul_le_mul (le_refl d₃) hP5_le z0 z0)
                     exact finish_tok hm2_le hbrem' hrev' (htok3.trans htok_p5)
                       (run_comp2 (run_comp (run_comp
-                        (by simpa [anchorCfg] using s_pop1)
-                        (by simpa [anchorCfg] using s_pop2))
-                        (by simpa [anchorCfg] using s_pop3)) s_p5 (by simpa [anchorCfg] using sg2))
+                        (by simpa only [anchorCfg] using s_pop1)
+                        (by simpa only [anchorCfg, revApp_nil] using s_pop2))
+                        (by simpa only [anchorCfg, revApp_nil] using s_pop3)) s_p5 (by simpa only [anchorCfg, revApp_nil] using sg2))
                       (by
                         rw [hsub_all]
                         calc (((2 * (m₃ + 1 + 1) + 7) + (2 * (m₃ + 1) + 7)) + (2 * m₃ + 7)) +
@@ -8311,17 +8386,7 @@ private noncomputable def evalZeroExitIdx (x : V) : Fin 3 := by
   classical
   exact if evalFormulaHFS x 0 = 2 then 2 else if evalFormulaHFS x 0 = 1 then 1 else 0
 
-@[simp] private theorem seq_len_pos_left {k : Nat} {B₁ : Block 1} (B₂ : Block k)
-    (h : 0 < B₁.len) : 0 < (B₁.seq B₂).len := by simp [Block.seq, h]
 
-@[simp] private theorem seq3_len_pos {k : Nat} {B : Block 3} (C₀ C₁ C₂ : Block k)
-    (h : 0 < B.len) : 0 < (seq3 B C₀ C₁ C₂).len := by simp [seq3, h]
-
-@[simp] private theorem loop2_len_pos {B : Block 3} (h : 0 < B.len) :
-    0 < (loop2 B).len := by simp [loop2, h]
-
-@[simp] private theorem retarget_len_pos {m k : Nat} {B : Block m} (f : Fin m → Fin k)
-    (h : 0 < B.len) : 0 < (B.retarget f).len := by simp [Block.retarget, h]
 
 private theorem rpnExitIdx_of_not {r : V}
     (h : ¬(π₁ r = 1 ∧ π₂ r ≠ 0 ∧ sndIdx (π₂ r) = 0 ∧ fstIdx (π₂ r) < 2)) :
@@ -8437,8 +8502,7 @@ private theorem rpnLoop_execV [V↓[ℒₒᵣ] ⊧* Peano]
   have huc_n : BinarySymbols (unaryCounter 0 n) (n + 1) := by
     simpa using unaryCounter_binarySymbols 0 n
   have hmid2 := validMid_pair hw₀ hw₀_pos huc_n le_add_self
-  obtain ⟨hpopR1, hg_done, hbr_b0_f, hbr_b0_t⟩ := Installed.seq3_split
-    (Installed.loop2_body (by simp) hloop) (by simp) (by simp) (by simp)
+  obtain ⟨hpopR1, hg_done, hbr_b0_f, hbr_b0_t⟩ := sq3 (l2b hloop)
   have hinv : ∀ mrev : V, ∀ rev rev2 stk stk_tape bL₀ bR₀ : V,
       len rev = mrev → RevEnc rev rev2 → StkEnc stk stk_tape → mrev + len stk ≤ M₀ →
       (π₁ (rpnEval rev 0 ⟪1, stk⟫) = 0 ∧
@@ -8568,7 +8632,7 @@ private theorem rpnLoop_execV [V↓[ℒₒᵣ] ⊧* Peano]
                 add_le_r (add_le_add (add_le_r hmstk)
                   (mlL hm'_le))
             _ = 3 * M₀ + n + 5 := by oring
-            _ ≤ 3 * M₀ + n + 6 := add_le_l (by norm_num)
+            _ ≤ 3 * M₀ + n + 6 := add_le_l vl
         rw [hlen_ts] at ht_ab
         have hsq : 6 * (mstk_ab + (n + 1) + 2 * m' + 4) *
             (mstk_ab + (n + 1) + 2 * m' + 4) ≤ 6 * R * R := by
@@ -8579,7 +8643,7 @@ private theorem rpnLoop_execV [V↓[ℒₒᵣ] ⊧* Peano]
                 (mstk_ab + (n + 1) + 2 * m' + 4) + 2 * lw₀ + 20) :=
               add_le_add hs_pre ht_ab
           _ ≤ (RPNStep + (m' + 1) * RPNStep) + (6 * R * R + 2 * lw₀ + 30) :=
-              add_le_add le_self_add (add_le_add (add_le_r hsq) (by norm_num))
+              add_le_add le_self_add (add_le_add (add_le_r hsq) vl)
           _ = (m' + 1 + 1) * RPNStep + 6 * R * R + 2 * lw₀ + 30 := by oring
       -- Helper for `(pushLeftBit b).seq ((crossRight 2).retarget (fun _ => 2))`:
       have push_and_cr2 : ∀ {bPush : Nat} (b : Bool) {stk_p mstk_p : V}
@@ -8594,13 +8658,13 @@ private theorem rpnLoop_execV [V↓[ℒₒᵣ] ⊧* Peano]
                 (revApp ((if b then 2 else 1) ∷ stk_p) (blanksV (bL_p - 1)))) 0
               (vecApp rev2' (blanksV bR_p')) := by
         intro bPush b stk_p mstk_p h_pc hstk_p bL_p bR_p
-        obtain ⟨hp_b, hcr_b⟩ := Installed.seq_split h_pc (by simp)
+        obtain ⟨hp_b, hcr_b⟩ := sq1 h_pc
         have sp1 := pushLeftBit_execV b hp_b hstk_p bL_p
           (chainRight [w₀, unaryCounter 0 n] rev2' bR_p)
         rw [exits1_app] at sp1
         obtain ⟨bR_p', sp2⟩ := crossRight_execV [w₀, unaryCounter 0 n] hcr_b.retarget hmid2
           (revApp ((if b then 2 else 1) ∷ stk_p) (blanksV (bL_p - 1))) rev2' bR_p
-        simp only [entry_of_pos (crossRight_len_pos (by simp : 0 < [w₀, unaryCounter 0 n].length)),
+        simp only [entry_of_pos (crossRight_len_pos (Nat.succ_pos _)),
           exits3_two, midSteps, hw₀.1, huc_n.1, add_zero] at sp2
         exact ⟨bR_p', run_comp sp1 sp2⟩
       -- Bound helper: `8 * m' + 6 * k_stk + 2 * n + 2 * lw₀ + 45 ≤ RPNStep` whenever `k_stk ≤ M₀`:
@@ -8635,22 +8699,22 @@ private theorem rpnLoop_execV [V↓[ℒₒᵣ] ⊧* Peano]
         subst htok1
         have hb0_1 : tokB0 (1 : V) = 2 := by classical simp [tokB0]
         have hb1_1 : tokB1 (1 : V) = 1 := by
-          classical simp [tokB1, show (1 : V) ≠ 2 by norm_num]
+          classical simp [tokB1, vne12]
         rw [hb0_1, hb1_1] at s_popR1 ⊢
         simp only [↓reduceIte, exits3_two] at s_popR1
         obtain ⟨hpopR2, _, hneg_seq, _⟩ :=
-          Installed.seq3_split hbr_b0_t (by simp) (by simp) (by simp)
-        obtain ⟨hcl2_n, hseq_n⟩ := Installed.seq_split hneg_seq (by simp)
+          sq3 hbr_b0_t
+        obtain ⟨hcl2_n, hseq_n⟩ := sq1 hneg_seq
         obtain ⟨hpop_n, hab_n, hp_t, hp_f⟩ :=
-          Installed.seq3_split hseq_n (by simp) (by simp) (by simp)
+          sq3 hseq_n
         have hrev'_m : BinarySymbols rev2' (2 * m') := by simpa [hlen_ts] using hrev'.1
         have s_popR2 := popRightBit_snoc_execV hpopR2 hrev'_m (Or.inl rfl)
           (fieldsLeft [w₀, unaryCounter 0 n] (revApp stk_tape (blanksV bL₀))) (bR₀ - 1 + 1 + 1)
-        have hif_r2 : (if (1 : V) = 2 then (2 : Fin 3) else 1) = 1 := by norm_num
+        have hif_r2 := hif1_V (V := V)
         rw [hif_r2, exits3_one] at s_popR2
         obtain ⟨bR_cl, s_cl⟩ := crossLeft_execV [w₀, unaryCounter 0 n] hcl2_n hmid2
           (revApp stk_tape (blanksV bL₀)) rev2' (bR₀ - 1 + 1 + 1 - 1 + 1 + 1)
-        simp only [entry_of_pos (crossLeft_len_pos (by simp : 0 < [w₀, unaryCounter 0 n].length)),
+        simp only [entry_of_pos (crossLeft_len_pos (Nat.succ_pos _)),
           exits1_app, midSteps, hw₀.1, huc_n.1, add_zero] at s_cl
         rcases nil_or_adjoin stk with rfl | ⟨b_top, stk', rfl⟩
         · -- `stk = 0`: underflow!
@@ -8664,8 +8728,8 @@ private theorem rpnLoop_execV [V↓[ℒₒᵣ] ⊧* Peano]
               ((lw₀ + 2) + (n + 1 + 2))) + 5 ≤ RPNStep := by
             rw [show ((2 * (2 * m' + 1) + 7) + (2 * (2 * m') + 7) + ((lw₀ + 2) + (n + 1 + 2))) + 5 =
               lw₀ + n + 8 * m' + 26 by oring]
-            exact hrpn_pre0 26 (by norm_num)
-          refine ⟨hrpn0, abort_rpn hab_n (by simp : BinarySymbols (0 : V) 0)
+            exact hrpn_pre0 26 vl
+          refine ⟨hrpn0, abort_rpn hab_n bs_0
             z0 hs_pre
             (by rw [revApp_nil] at s_cl
                 have hs := run_comp2 (run_comp s_popR1 s_popR2) (by rw [revApp_nil]; exact s_cl) s_popL
@@ -8681,10 +8745,7 @@ private theorem rpnLoop_execV [V↓[ℒₒᵣ] ⊧* Peano]
           have hrpn_eq : rpnEval (1 ∷ ts) 0 ⟪1, b_top ∷ stk'⟫ =
               rpnEval ts 0 ⟪1, (1 - b_top) ∷ stk'⟫ := by
             rw [rpnEval_tok1]; simp
-          have hsym_top : b_top + 1 = 1 ∨ b_top + 1 = 2 := by
-            rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb_top) with rfl | rfl
-            · exact Or.inl (by simp)
-            · exact Or.inr one_add_one_eq_two
+          have hsym_top := bs_step_sym hb_top
           have s_popL := popLeftBit_cons_execV hpop_n hsym_top hb_tl bL₀
             (chainRight [w₀, unaryCounter 0 n] rev2' bR_cl)
           have hs_neg : (((2 * (2 * m' + 1) + 7) + (2 * (2 * m') + 7) +
@@ -8697,38 +8758,24 @@ private theorem rpnLoop_execV [V↓[ℒₒᵣ] ⊧* Peano]
               _ ≤ 2 * lw₀ + 2 * n + 8 * m' + (4 * len stk' + 2 * len stk') + 38 :=
                   add_le_r (add_le_l le_self_add)
               _ = 2 * lw₀ + 2 * n + 8 * m' + 6 * len stk' + 38 := by oring
-              _ ≤ RPNStep := hstep_budget hlstk'_le (by norm_num)
+              _ ≤ RPNStep := hstep_budget hlstk'_le vl
           rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb_top) with rfl | rfl
-          · -- `b_top = 0`: push `true` (`(1 - 0) = 1`, tape `2`):
-            have h01 : ((0 : V) + 1) = 1 := zero_add 1
-            rw [h01] at s_popR1 s_popR2 s_cl s_popL ⊢
-            have hif_l : (if (1 : V) = 2 then (2 : Fin 3) else 1) = 1 := by norm_num
-            rw [hif_l, exits3_one] at s_popL
+          · rw [zero_add] at s_popR1 s_popR2 s_cl s_popL ⊢; rw [hif1_V, exits3_one] at s_popL
             obtain ⟨bR_p, s_pc⟩ := push_and_cr2 true hp_t hb_tl (bL₀ - 1 + 1 + 1) bR_cl
             simp only [↓reduceIte] at s_pc
-            have hstk_new : StkEnc ((1 - 0) ∷ stk') (2 ∷ stk_tl) := by
-              rw [tsub_zero]
-              simpa [one_add_one_eq_two] using StkEnc_cons (by norm_num : (1 : V) < 2) hstk_tl
-            exact finish_rpn hstk_new hsum' hrpn_eq
-              (run_comp2 (run_comp2 s_popR1 s_popR2 s_cl) s_popL s_pc) hs_neg
-          · -- `b_top = 1`: push `false` (`(1 - 1) = 0`, tape `1`):
-            rw [one_add_one_eq_two] at s_popR1 s_popR2 s_cl s_popL ⊢
-            have hif_l : (if (2 : V) = 2 then (2 : Fin 3) else 1) = 2 := by simp
-            rw [hif_l, exits3_two] at s_popL
+            exact finish_rpn (by rw [tsub_zero]; simpa [one_add_one_eq_two] using StkEnc_cons vlt12 hstk_tl)
+              hsum' hrpn_eq (run_comp2 (run_comp2 s_popR1 s_popR2 s_cl) s_popL s_pc) hs_neg
+          · rw [one_add_one_eq_two] at s_popR1 s_popR2 s_cl s_popL ⊢; rw [hif2_V, exits3_two] at s_popL
             obtain ⟨bR_p, s_pc⟩ := push_and_cr2 false hp_f hb_tl (bL₀ - 1 + 1 + 1) bR_cl
             simp only [Bool.false_eq_true, ↓reduceIte] at s_pc
-            have hstk_new : StkEnc ((1 - 1) ∷ stk') (1 ∷ stk_tl) := by
-              rw [tsub_self]
-              simpa using StkEnc_cons (by norm_num : (0 : V) < 2) hstk_tl
-            exact finish_rpn hstk_new hsum' hrpn_eq
-              (run_comp2 (run_comp2 s_popR1 s_popR2 s_cl) s_popL s_pc) hs_neg
+            exact finish_rpn (by rw [tsub_self]; simpa using StkEnc_cons vlt02 hstk_tl)
+              hsum' hrpn_eq (run_comp2 (run_comp2 s_popR1 s_popR2 s_cl) s_popL s_pc) hs_neg
       · -- `tok ≠ 1`, so `tokB0 tok = 1`:
         have hb0_ne1 : tokB0 tok = 1 := by classical simp [tokB0, htok1]
         rw [hb0_ne1] at s_popR1 ⊢
-        have hif_r1 : (if (1 : V) = 2 then (2 : Fin 3) else 1) = 1 := by norm_num
-        rw [hif_r1, exits3_one] at s_popR1
+        rw [hif1_V, exits3_one] at s_popR1
         obtain ⟨hpopR2, _, hpushF_seq, hconj_seq⟩ :=
-          Installed.seq3_split hbr_b0_f (by simp) (by simp) (by simp)
+          sq3 hbr_b0_f
         have hrev'_m : BinarySymbols rev2' (2 * m') := by simpa [hlen_ts] using hrev'.1
         by_cases htok2 : tok = 2
         · -- Case `tok = 2` (`.conj`: `tokB1 2 = 2`, `tokB0 2 = 1`):
@@ -8738,12 +8785,12 @@ private theorem rpnLoop_execV [V↓[ℒₒᵣ] ⊧* Peano]
           have s_popR2 := popRightBit_snoc_execV hpopR2 hrev'_m (Or.inr rfl)
             (fieldsLeft [w₀, unaryCounter 0 n] (revApp stk_tape (blanksV bL₀))) (bR₀ - 1 + 1 + 1)
           simp only [↓reduceIte, exits3_two] at s_popR2
-          obtain ⟨hcl2_c, hseq_c1⟩ := Installed.seq_split hconj_seq (by simp)
+          obtain ⟨hcl2_c, hseq_c1⟩ := sq1 hconj_seq
           obtain ⟨hpop_c1, hab_c1, hbr_c0, hbr_c1⟩ :=
-            Installed.seq3_split hseq_c1 (by simp) (by simp) (by simp)
+            sq3 hseq_c1
           obtain ⟨bR_cl, s_cl⟩ := crossLeft_execV [w₀, unaryCounter 0 n] hcl2_c hmid2
             (revApp stk_tape (blanksV bL₀)) rev2' (bR₀ - 1 + 1 + 1 - 1 + 1 + 1)
-          simp only [entry_of_pos (crossLeft_len_pos (by simp : 0 < [w₀, unaryCounter 0 n].length)),
+          simp only [entry_of_pos (crossLeft_len_pos (Nat.succ_pos _)),
             exits1_app, midSteps, hw₀.1, huc_n.1, add_zero] at s_cl
           rcases nil_or_adjoin stk with rfl | ⟨b₁, stk₁, rfl⟩
           · -- `stk = 0`: underflow!
@@ -8757,18 +8804,15 @@ private theorem rpnLoop_execV [V↓[ℒₒᵣ] ⊧* Peano]
                 ((lw₀ + 2) + (n + 1 + 2))) + 5 ≤ RPNStep := by
               rw [show ((2 * (2 * m' + 1) + 7) + (2 * (2 * m') + 7) + ((lw₀ + 2) + (n + 1 + 2))) + 5 =
                 lw₀ + n + 8 * m' + 26 by oring]
-              exact hrpn_pre0 26 (by norm_num)
-            refine ⟨hrpn0, abort_rpn hab_c1 (by simp : BinarySymbols (0 : V) 0)
+              exact hrpn_pre0 26 vl
+            refine ⟨hrpn0, abort_rpn hab_c1 bs_0
               z0 hs_pre
               (by rw [revApp_nil] at s_popR1 s_popR2 s_cl ⊢
                   rw [← revApp_nil (blanksV (bL₀ - 1 + 1))] at s_popL1
                   exact run_comp2 (run_comp s_popR1 s_popR2) s_cl s_popL1)⟩
           · obtain ⟨hb₁, stk_tl1, rfl, hstk_tl1⟩ := StkEnc_cons_inv hstk
             have hb_tl1 := StkEnc_binarySymbols hstk_tl1
-            have hsym₁ : b₁ + 1 = 1 ∨ b₁ + 1 = 2 := by
-              rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb₁) with rfl | rfl
-              · exact Or.inl (by simp)
-              · exact Or.inr one_add_one_eq_two
+            have hsym₁ := bs_step_sym hb₁
             have s_popL1 := popLeftBit_cons_execV hpop_c1 hsym₁ hb_tl1 bL₀
               (chainRight [w₀, unaryCounter 0 n] rev2' bR_cl)
             rcases nil_or_adjoin stk₁ with rfl | ⟨b₂, stk₂, rfl⟩
@@ -8780,30 +8824,19 @@ private theorem rpnLoop_execV [V↓[ℒₒᵣ] ⊧* Peano]
                   ((lw₀ + 2) + (n + 1 + 2))) + (2 * (0 : V) + 7)) + 5 ≤ RPNStep := by
                 rw [show (((2 * (2 * m' + 1) + 7) + (2 * (2 * m') + 7) +
                     ((lw₀ + 2) + (n + 1 + 2))) + (2 * (0 : V) + 7)) + 5 = lw₀ + n + 8 * m' + 33 by oring]
-                exact hrpn_pre0 33 (by norm_num)
+                exact hrpn_pre0 33 vl
+              have s_pre1 := run_comp2 s_popR1 s_popR2 s_cl
               rcases hsym₁ with h1_1 | h1_2
-              · rw [h1_1] at s_popR1 s_popR2 s_cl s_popL1 ⊢
-                rw [len_nil] at s_popL1
-                rw [hif1_V, exits3_one, revApp_nil] at s_popL1
-                obtain ⟨hpop_c2, hab_c2, _, _⟩ :=
-                  Installed.seq3_split hbr_c0 (by simp) (by simp) (by simp)
-                have s_popL2 := popLeftBit_nil_execV hpop_c2 (bL₀ - 1 + 1 + 1)
-                  (chainRight [w₀, unaryCounter 0 n] rev2' bR_cl)
+              · rw [h1_1] at s_pre1 s_popL1 ⊢; rw [len_nil, hif1_V, exits3_one, revApp_nil] at s_popL1
+                obtain ⟨hpop_c2, hab_c2, _, _⟩ := sq3 hbr_c0
+                have s_popL2 := popLeftBit_nil_execV hpop_c2 (bL₀ - 1 + 1 + 1) (chainRight [w₀, unaryCounter 0 n] rev2' bR_cl)
                 rw [exits3_zero, ← revApp_nil (blanksV (bL₀ - 1 + 1 + 1 - 1 + 1))] at s_popL2
-                refine ⟨hrpn0, abort_rpn hab_c2 (by simp : BinarySymbols (0 : V) 0)
-                  z0 hs_pre1
-                  (run_comp2 (run_comp2 s_popR1 s_popR2 s_cl) s_popL1 s_popL2)⟩
-              · rw [h1_2] at s_popR1 s_popR2 s_cl s_popL1 ⊢
-                rw [len_nil] at s_popL1
-                rw [hif2_V, exits3_two, revApp_nil] at s_popL1
-                obtain ⟨hpop_c2, hab_c2, _, _⟩ :=
-                  Installed.seq3_split hbr_c1 (by simp) (by simp) (by simp)
-                have s_popL2 := popLeftBit_nil_execV hpop_c2 (bL₀ - 1 + 1 + 1)
-                  (chainRight [w₀, unaryCounter 0 n] rev2' bR_cl)
+                exact ⟨hrpn0, abort_rpn hab_c2 bs_0 z0 hs_pre1 (run_comp2 s_pre1 s_popL1 s_popL2)⟩
+              · rw [h1_2] at s_pre1 s_popL1 ⊢; rw [len_nil, hif2_V, exits3_two, revApp_nil] at s_popL1
+                obtain ⟨hpop_c2, hab_c2, _, _⟩ := sq3 hbr_c1
+                have s_popL2 := popLeftBit_nil_execV hpop_c2 (bL₀ - 1 + 1 + 1) (chainRight [w₀, unaryCounter 0 n] rev2' bR_cl)
                 rw [exits3_zero, ← revApp_nil (blanksV (bL₀ - 1 + 1 + 1 - 1 + 1))] at s_popL2
-                refine ⟨hrpn0, abort_rpn hab_c2 (by simp : BinarySymbols (0 : V) 0)
-                  z0 hs_pre1
-                  (run_comp2 (run_comp2 s_popR1 s_popR2 s_cl) s_popL1 s_popL2)⟩
+                exact ⟨hrpn0, abort_rpn hab_c2 bs_0 z0 hs_pre1 (run_comp2 s_pre1 s_popL1 s_popL2)⟩
             · -- `stk = b₁ ∷ b₂ ∷ stk₂`: valid `.conj`!
               obtain ⟨hb₂, stk_tl2, rfl, hstk_tl2⟩ := StkEnc_cons_inv hstk_tl1
               have hb_tl2 := StkEnc_binarySymbols hstk_tl2
@@ -8825,10 +8858,7 @@ private theorem rpnLoop_execV [V↓[ℒₒᵣ] ⊧* Peano]
               have hrpn_eq : rpnEval (2 ∷ ts) 0 ⟪1, b₁ ∷ b₂ ∷ stk₂⟫ =
                   rpnEval ts 0 ⟪1, (b₁ * b₂) ∷ stk₂⟫ := by
                 rw [rpnEval_tok2]; simp
-              have hsym₂ : b₂ + 1 = 1 ∨ b₂ + 1 = 2 := by
-                rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb₂) with rfl | rfl
-                · exact Or.inl (by simp)
-                · exact Or.inr one_add_one_eq_two
+              have hsym₂ := bs_step_sym hb₂
               have hs_conj : ((((2 * (2 * m' + 1) + 7) + (2 * (2 * m') + 7) +
                   ((lw₀ + 2) + (n + 1 + 2))) + (2 * (len stk₂ + 1) + 7)) +
                   (2 * len stk₂ + 7)) +
@@ -8838,80 +8868,56 @@ private theorem rpnLoop_execV [V↓[ℒₒᵣ] ⊧* Peano]
                       (2 * len stk₂ + 7)) +
                       ((2 * len stk₂ + 5) + ((lw₀ + 2) + (n + 1 + 2)))
                     = 2 * lw₀ + 2 * n + 8 * m' + 6 * len stk₂ + 47 := by oring
-                  _ ≤ RPNStep := hstep_budget hlstk2_le (by norm_num)
+                  _ ≤ RPNStep := hstep_budget hlstk2_le vl
+              have s_pre := run_comp2 s_popR1 s_popR2 s_cl
               rw [len_adjoin] at s_popL1
               rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb₁) with rfl | rfl
-              · -- `b₁ = 0`:
-                have h01 : ((0 : V) + 1) = 1 := zero_add 1
-                rw [h01] at s_popR1 s_popR2 s_cl s_popL1 ⊢
-                rw [hif1_V, exits3_one] at s_popL1
-                obtain ⟨hpop_c2, _, hpf_0, hpf_1⟩ :=
-                  Installed.seq3_split hbr_c0 (by simp) (by simp) (by simp)
+              · rw [zero_add] at s_pre s_popL1 ⊢; rw [hif1_V, exits3_one] at s_popL1
+                obtain ⟨hpop_c2, _, hpf_0, hpf_1⟩ := sq3 hbr_c0
                 have s_popL2 := popLeftBit_cons_execV hpop_c2 hsym₂ hb_tl2 (bL₀ - 1 + 1 + 1)
                   (chainRight [w₀, unaryCounter 0 n] rev2' bR_cl)
                 have hstk_new : StkEnc ((0 * b₂) ∷ stk₂) (1 ∷ stk_tl2) := by
-                  rw [zero_mul]
-                  simpa using StkEnc_cons (by norm_num : (0 : V) < 2) hstk_tl2
+                  rw [zero_mul]; simpa only [zero_mul, zero_add] using StkEnc_cons vlt02 hstk_tl2
                 rcases hsym₂ with h2_1 | h2_2
-                · rw [h2_1] at s_popR1 s_popR2 s_cl s_popL1 s_popL2 ⊢
-                  rw [hif1_V, exits3_one] at s_popL2
-                  obtain ⟨bR_p, s_pc⟩ := push_and_cr2 false hpf_0 hb_tl2
-                    (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR_cl
+                · rw [h2_1] at s_pre s_popL1 s_popL2 ⊢; rw [hif1_V, exits3_one] at s_popL2
+                  obtain ⟨bR_p, s_pc⟩ := push_and_cr2 false hpf_0 hb_tl2 (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR_cl
                   simp only [Bool.false_eq_true, ↓reduceIte] at s_pc
-                  exact finish_rpn hstk_new hsum' hrpn_eq
-                    (run_comp2 (run_comp2 (run_comp s_popR1 s_popR2) s_cl s_popL1) s_popL2 s_pc) hs_conj
-                · rw [h2_2] at s_popR1 s_popR2 s_cl s_popL1 s_popL2 ⊢
-                  rw [hif2_V, exits3_two] at s_popL2
-                  obtain ⟨bR_p, s_pc⟩ := push_and_cr2 false hpf_1 hb_tl2
-                    (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR_cl
+                  exact finish_rpn hstk_new hsum' hrpn_eq (run_comp2 (run_comp s_pre s_popL1) s_popL2 s_pc) hs_conj
+                · rw [h2_2] at s_pre s_popL1 s_popL2 ⊢; rw [hif2_V, exits3_two] at s_popL2
+                  obtain ⟨bR_p, s_pc⟩ := push_and_cr2 false hpf_1 hb_tl2 (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR_cl
                   simp only [Bool.false_eq_true, ↓reduceIte] at s_pc
-                  exact finish_rpn hstk_new hsum' hrpn_eq
-                    (run_comp2 (run_comp2 (run_comp s_popR1 s_popR2) s_cl s_popL1) s_popL2 s_pc) hs_conj
-              · -- `b₁ = 1`:
-                rw [one_add_one_eq_two] at s_popR1 s_popR2 s_cl s_popL1 ⊢
-                rw [hif2_V, exits3_two] at s_popL1
-                obtain ⟨hpop_c2, _, hpf_0, hpt_1⟩ :=
-                  Installed.seq3_split hbr_c1 (by simp) (by simp) (by simp)
+                  exact finish_rpn hstk_new hsum' hrpn_eq (run_comp2 (run_comp s_pre s_popL1) s_popL2 s_pc) hs_conj
+              · rw [one_add_one_eq_two] at s_pre s_popL1 ⊢; rw [hif2_V, exits3_two] at s_popL1
+                obtain ⟨hpop_c2, _, hpf_0, hpt_1⟩ := sq3 hbr_c1
                 have s_popL2 := popLeftBit_cons_execV hpop_c2 hsym₂ hb_tl2 (bL₀ - 1 + 1 + 1)
                   (chainRight [w₀, unaryCounter 0 n] rev2' bR_cl)
                 rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb₂) with rfl | rfl
-                · have h01 : ((0 : V) + 1) = 1 := zero_add 1
-                  rw [h01] at s_popR1 s_popR2 s_cl s_popL1 s_popL2 ⊢
-                  rw [hif1_V, exits3_one] at s_popL2
-                  obtain ⟨bR_p, s_pc⟩ := push_and_cr2 false hpf_0 hb_tl2
-                    (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR_cl
+                · rw [zero_add] at s_pre s_popL1 s_popL2 ⊢; rw [hif1_V, exits3_one] at s_popL2
+                  obtain ⟨bR_p, s_pc⟩ := push_and_cr2 false hpf_0 hb_tl2 (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR_cl
                   simp only [Bool.false_eq_true, ↓reduceIte] at s_pc
-                  have hstk_new : StkEnc ((1 * 0) ∷ stk₂) (1 ∷ stk_tl2) := by
-                    rw [mul_zero]
-                    simpa using StkEnc_cons (by norm_num : (0 : V) < 2) hstk_tl2
-                  exact finish_rpn hstk_new hsum' hrpn_eq
-                    (run_comp2 (run_comp2 (run_comp s_popR1 s_popR2) s_cl s_popL1) s_popL2 s_pc) hs_conj
-                · rw [one_add_one_eq_two] at s_popR1 s_popR2 s_cl s_popL1 s_popL2 ⊢
-                  rw [hif2_V, exits3_two] at s_popL2
-                  obtain ⟨bR_p, s_pc⟩ := push_and_cr2 true hpt_1 hb_tl2
-                    (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR_cl
+                  exact finish_rpn (by rw [mul_zero]; simpa only [mul_zero, zero_add] using StkEnc_cons vlt02 hstk_tl2)
+                    hsum' hrpn_eq (run_comp2 (run_comp s_pre s_popL1) s_popL2 s_pc) hs_conj
+                · rw [one_add_one_eq_two] at s_pre s_popL1 s_popL2 ⊢; rw [hif2_V, exits3_two] at s_popL2
+                  obtain ⟨bR_p, s_pc⟩ := push_and_cr2 true hpt_1 hb_tl2 (bL₀ - 1 + 1 + 1 - 1 + 1 + 1) bR_cl
                   simp only [↓reduceIte] at s_pc
-                  have hstk_new : StkEnc ((1 * 1) ∷ stk₂) (2 ∷ stk_tl2) := by
-                    rw [mul_one]
-                    simpa [one_add_one_eq_two] using StkEnc_cons (by norm_num : (1 : V) < 2) hstk_tl2
-                  exact finish_rpn hstk_new hsum' hrpn_eq
-                    (run_comp2 (run_comp2 (run_comp s_popR1 s_popR2) s_cl s_popL1) s_popL2 s_pc) hs_conj
+                  exact finish_rpn (by rw [mul_one]; simpa only [mul_one, one_add_one_eq_two] using StkEnc_cons vlt12 hstk_tl2)
+                    hsum' hrpn_eq (run_comp2 (run_comp s_pre s_popL1) s_popL2 s_pc) hs_conj
         · -- Case `tok ≠ 1` and `tok ≠ 2` (`.falsum` or `.var k`: `tokB1 tok = 1`, `tokB0 tok = 1`):
           have hb1_ne2 : tokB1 tok = 1 := by classical simp [tokB1, htok2]
           rw [hb1_ne2] at s_popR1 ⊢
           have s_popR2 := popRightBit_snoc_execV hpopR2 hrev'_m (Or.inl rfl)
             (fieldsLeft [w₀, unaryCounter 0 n] (revApp stk_tape (blanksV bL₀))) (bR₀ - 1 + 1 + 1)
-          have hif_r2 : (if (1 : V) = 2 then (2 : Fin 3) else 1) = 1 := by norm_num
+          have hif_r2 := hif1_V (V := V)
           rw [hif_r2, exits3_one] at s_popR2
-          obtain ⟨hcl2_p, hpc_f⟩ := Installed.seq_split hpushF_seq (by simp)
+          obtain ⟨hcl2_p, hpc_f⟩ := sq1 hpushF_seq
           obtain ⟨bR_cl, s_cl⟩ := crossLeft_execV [w₀, unaryCounter 0 n] hcl2_p hmid2
             (revApp stk_tape (blanksV bL₀)) rev2' (bR₀ - 1 + 1 + 1 - 1 + 1 + 1)
-          simp only [entry_of_pos (crossLeft_len_pos (by simp : 0 < [w₀, unaryCounter 0 n].length)),
+          simp only [entry_of_pos (crossLeft_len_pos (Nat.succ_pos _)),
             exits1_app, midSteps, hw₀.1, huc_n.1, add_zero] at s_cl
           obtain ⟨bR_p, s_pc⟩ := push_and_cr2 false hpc_f hb_stk bL₀ bR_cl
           simp only [Bool.false_eq_true, ↓reduceIte] at s_pc
           have hstk_new : StkEnc (0 ∷ stk) (1 ∷ stk_tape) := by
-            simpa using StkEnc_cons (by norm_num : (0 : V) < 2) hstk
+            simpa using StkEnc_cons vlt02 hstk
           have hsum' : m' + len (0 ∷ stk) ≤ M₀ := by
             rw [len_adjoin, show m' + (len stk + 1) = (m' + 1) + len stk by oring]
             simpa [hlen_ts] using hsum
@@ -8925,7 +8931,7 @@ private theorem rpnLoop_execV [V↓[ℒₒᵣ] ⊧* Peano]
               _ ≤ 2 * lw₀ + 2 * n + 8 * m' + (2 * len stk + 4 * len stk) + 31 :=
                   add_le_r (add_le_l le_self_add)
               _ = 2 * lw₀ + 2 * n + 8 * m' + 6 * len stk + 31 := by oring
-              _ ≤ RPNStep := hstep_budget hlstk_le (by norm_num)
+              _ ≤ RPNStep := hstep_budget hlstk_le vl
           exact finish_rpn hstk_new hsum' (rpnEval_tok_pushFalse htok1 htok2 ts stk)
             (run_comp2 (run_comp s_popR1 s_popR2) s_cl s_pc) hs_pf
   have hres := hinv (len rev₀) rev₀ rev2₀ 0 0 bL bR rfl hrev₀ StkEnc_zero (by simpa using hlen₀)
@@ -8959,34 +8965,34 @@ private theorem rpnEvalFromRev_execV [V↓[ℒₒᵣ] ⊧* Peano]
     simpa using unaryCounter_binarySymbols 0 n
   have hmid_u := validMid_singleton huc_n le_add_self
   have hmid_w := validMid_singleton hw₀ hw₀_pos
-  obtain ⟨hloop, hg_l0, hpost⟩ := Installed.seq2_split h (by simp) (by simp)
+  obtain ⟨hloop, hg_l0, hpost⟩ := sq2 h
   rcases rpnLoop_execV hloop hrev₀ hlen₀ hw₀ hw₀_pos bL bR with
     ⟨h0, t_l, bL₁, bR₁, ht_l, s_l⟩ |
     ⟨h1, stk_f, t_l, bL₁, bR₁, hstk_f, hlen_f, ht_l, s_l⟩
   · -- Loop took Exit 0 (`π₁ r = 0`, so `rpnExitIdx r = 0`):
     rw [exits2_zero] at s_l
-    have sg0 := gotoExit_execV 0 hg_l0 (blanksV bL₁) 0 (chainRight [w₀] 0 bR₁) (by norm_num)
+    have sg0 := gotoExit_execV 0 hg_l0 (blanksV bL₁) 0 (chainRight [w₀] 0 bR₁) vlt03
     have hex0 : rpnExitIdx (rpnEval rev₀ 0 ⟪1, 0⟫) = 0 :=
       rpnExitIdx_of_not fun hc => zero_ne_one (h0.symm.trans hc.1)
     rw [hex0]
-    refine ⟨t_l + 1, bL₁, bR₁, ?_, run_comp s_l (by simpa [anchorCfg] using sg0)⟩
+    refine ⟨t_l + 1, bL₁, bR₁, ?_, run_comp s_l (by simpa only [anchorCfg, revApp_nil] using sg0)⟩
     calc t_l + 1
         ≤ ((M₀ + 1) * RPNStep + 6 * R * R + 2 * lw₀ + 30) + 1 := add_le_r ht_l
       _ ≤ ((M₀ + 1) * RPNStep + RPNStep) + (6 * R * R + 2 * R * R) + (2 * lw₀ + lw₀) + 60 := by
           rw [show ((M₀ + 1) * RPNStep + 6 * R * R + 2 * lw₀ + 30) + 1 =
                 (M₀ + 1) * RPNStep + 6 * R * R + 2 * lw₀ + 31 by oring]
-          exact add_le_add (add_le_add (add_le_add le_self_add le_self_add) le_self_add) (by norm_num)
+          exact add_le_add (add_le_add (add_le_add le_self_add le_self_add) le_self_add) vl
       _ = (M₀ + 2) * RPNStep + 8 * R * R + 3 * lw₀ + 60 := by oring
   · -- Loop took Exit 1 (`π₁ r = 1`): wipe `unaryCounter 0 n` and inspect `stk_f`!
     rw [exits2_one] at s_l
-    obtain ⟨hcl_u, hr_p1⟩ := Installed.seq_split hpost (by simp)
-    obtain ⟨hwr_u, hr_p2⟩ := Installed.seq_split hr_p1 (by simp)
-    obtain ⟨hcl_w, hinsp⟩ := Installed.seq_split hr_p2 (by simp)
+    obtain ⟨hcl_u, hr_p1⟩ := sq1 hpost
+    obtain ⟨hwr_u, hr_p2⟩ := sq1 hr_p1
+    obtain ⟨hcl_w, hinsp⟩ := sq1 hr_p2
     obtain ⟨hpop1, hg_i0, hbr_i1, hbr_i2⟩ :=
-      Installed.seq3_split hinsp (by simp) (by simp) (by simp)
+      sq3 hinsp
     obtain ⟨bR₂, s_clu⟩ := crossLeft_execV [unaryCounter 0 n] hcl_u hmid_u
       (revApp w₀ (0 ∷ revApp stk_f (blanksV bL₁))) 0 bR₁
-    simp only [entry_of_pos (crossLeft_len_pos (by simp : 0 < [unaryCounter 0 n].length)),
+    simp only [entry_of_pos (crossLeft_len_pos (Nat.succ_pos _)),
       exits1_app, vecApp_nil, midSteps, huc_n.1, add_zero] at s_clu
     have hcr_u0 : chainRight [unaryCounter 0 n] 0 bR₂ = vecApp (unaryCounter 0 n) (blanksV bR₂) := by
       simp [chainRight, rightEnd]
@@ -8995,7 +9001,7 @@ private theorem rpnEvalFromRev_execV [V↓[ℒₒᵣ] ⊧* Peano]
       (revApp w₀ (0 ∷ revApp stk_f (blanksV bL₁))) bR₂
     rw [exits1_app] at s_wru
     obtain ⟨bR₄, s_clw⟩ := crossLeft_execV [w₀] hcl_w hmid_w (revApp stk_f (blanksV bL₁)) 0 bR₃
-    simp only [entry_of_pos (crossLeft_len_pos (by simp : 0 < [w₀].length)),
+    simp only [entry_of_pos (crossLeft_len_pos (Nat.succ_pos _)),
       fieldsLeft, exits1_app, vecApp_nil, midSteps, hw₀.1, add_zero] at s_clw
     have s_pre_insp := run_comp2 (run_comp s_l (by simpa [fieldsLeft] using s_clu)) s_wru s_clw
     set r := rpnEval rev₀ 0 ⟪1, 0⟫
@@ -9004,7 +9010,7 @@ private theorem rpnEvalFromRev_execV [V↓[ℒₒᵣ] ⊧* Peano]
       have hn_R : n + 1 + 4 ≤ R := by
         dsimp only [R]
         calc n + 1 + 4 ≤ n + 6 := by
-              rw [show n + 1 + 4 = n + 5 by oring]; exact add_le_l (by norm_num)
+              rw [show n + 1 + 4 = n + 5 by oring]; exact add_le_l vl
           _ ≤ 3 * M₀ + (n + 6) := le_add_self
           _ = 3 * M₀ + n + 6 := by oring
       exact le_trans ht_wr (mul_sq_mono hn_R)
@@ -9019,7 +9025,7 @@ private theorem rpnEvalFromRev_execV [V↓[ℒₒᵣ] ⊧* Peano]
             _ = 8 * (3 * M₀ + n + 6) := by oring
         dsimp only [RPNStep]
         calc n + 1 + 2 = n + 3 := by oring
-          _ ≤ 8 * R + 50 := add_le_add hn8 (by norm_num)
+          _ ≤ 8 * R + 50 := add_le_add hn8 vl
           _ ≤ 2 * lw₀ + (8 * R + 50) := le_add_self
           _ = 2 * lw₀ + 8 * R + 50 := by oring
       calc (t_l + (n + 1 + 2) + t_wr + (lw₀ + 2)) + t_insp
@@ -9027,7 +9033,7 @@ private theorem rpnEvalFromRev_execV [V↓[ℒₒᵣ] ⊧* Peano]
             add_le_add (add_le_r (add_le_add (add_le_add ht_l hn_step) hwr_R)) hti
         _ = (M₀ + 2) * RPNStep + 3 * R * R + lw₀ + 27 := by oring
         _ ≤ (M₀ + 2) * RPNStep + (3 * R * R + 5 * R * R) + (lw₀ + 2 * lw₀) + 60 :=
-            add_le_add (add_le_add (add_le_l le_self_add) le_self_add) (by norm_num)
+            add_le_add (add_le_add (add_le_l le_self_add) le_self_add) vl
         _ = (M₀ + 2) * RPNStep + 8 * R * R + 3 * lw₀ + 60 := by oring
     rcases nil_or_adjoin stk with hnil | ⟨b₁, stk₁, hstk_eq⟩
     · -- `stk = 0`:
@@ -9041,14 +9047,11 @@ private theorem rpnEvalFromRev_execV [V↓[ℒₒᵣ] ⊧* Peano]
         (chainRight [w₀] 0 bR₄) (by norm_num)
       refine ⟨(t_l + (n + 1 + 2) + t_wr + (lw₀ + 2)) + (5 + 1), bL₁ - 1 + 1, bR₄,
         hpre_bound (le_trans (by norm_num : (5 + 1 : V) ≤ 25) le_add_self),
-        run_comp s_pre_insp (by simpa [anchorCfg] using run_comp sp1 sg0)⟩
+        run_comp s_pre_insp (by simpa only [anchorCfg, revApp_nil] using run_comp sp1 sg0)⟩
     · -- `stk = b₁ ∷ stk₁`:
       obtain ⟨hb₁, stk_tl1, rfl, hstk_tl1⟩ := StkEnc_cons_inv (hstk_eq ▸ hstk_f)
       have hb_tl1 := StkEnc_binarySymbols hstk_tl1
-      have hsym₁ : b₁ + 1 = 1 ∨ b₁ + 1 = 2 := by
-        rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb₁) with rfl | rfl
-        · exact Or.inl (by simp)
-        · exact Or.inr one_add_one_eq_two
+      have hsym₁ := bs_step_sym hb₁
       have sp1 := popLeftBit_cons_execV hpop1 hsym₁ hb_tl1 bL₁ (chainRight [w₀] 0 bR₄)
       -- Helper for `stk₁ = b₂ ∷ stk₂` (non-singleton stack -> wipeLeft -> Exit 0):
       have wipe_multi : ∀ {bBr : Nat} {gi : Fin 3}
@@ -9076,11 +9079,8 @@ private theorem rpnEvalFromRev_execV [V↓[ℒₒᵣ] ⊧* Peano]
           exact rpnExitIdx_of_not fun hc => hsnd hc.2.2.1
         rw [hex0]
         obtain ⟨hpop2, _, hwl_a, hwl_b⟩ :=
-          Installed.seq3_split h_br (by simp) (by simp) (by simp)
-        have hsym₂ : b₂ + 1 = 1 ∨ b₂ + 1 = 2 := by
-          rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb₂) with rfl | rfl
-          · exact Or.inl (by simp)
-          · exact Or.inr one_add_one_eq_two
+          sq3 h_br
+        have hsym₂ := bs_step_sym hb₂
         have sp2 := popLeftBit_cons_execV hpop2 hsym₂ hb_tl2 (bL₁ - 1 + 1 + 1)
           (chainRight [w₀] 0 bR₄)
         have hlstk2_M : len stk₂ ≤ M₀ := by
@@ -9094,7 +9094,7 @@ private theorem rpnEvalFromRev_execV [V↓[ℒₒᵣ] ⊧* Peano]
           have hwl_R : t_wl ≤ R * R := by
             have hle_R : len stk₂ + 4 ≤ R := by
               dsimp only [R]
-              calc len stk₂ + 4 ≤ M₀ + 6 := add_le_add hlstk2_M (by norm_num)
+              calc len stk₂ + 4 ≤ M₀ + 6 := add_le_add hlstk2_M vl
                 _ ≤ 3 * M₀ + n + 6 := le_add_eq (b := (2 * M₀ + n)) (by oring)
             exact le_trans htwl (mul_sq_mono hle_R)
           have hlin_R : 4 * len stk₂ ≤ R * R := by
@@ -9107,43 +9107,40 @@ private theorem rpnEvalFromRev_execV [V↓[ℒₒᵣ] ⊧* Peano]
           rw [len_adjoin]
           calc (2 * (len stk₂ + 1) + 7) + (2 * len stk₂ + 7) + t_wl
               = 4 * len stk₂ + t_wl + 16 := by oring
-            _ ≤ R * R + R * R + 25 := add_le_add (add_le_add hlin_R hwl_R) (by norm_num)
+            _ ≤ R * R + R * R + 25 := add_le_add (add_le_add hlin_R hwl_R) vl
             _ = 2 * R * R + 25 := by oring
         rw [hstk₁] at hs_pre1
+        have fin_wl : ∀ {b_w : Nat} {ex_w : Fin 3 → Nat},
+            Installed (wipeLeft.retarget (fun _ => (0 : Fin 3))) p b_w ex_w → ex_w 0 = exits 0 →
+            runP p (state (base : V) (fieldsLeft [w₀, unaryCounter 0 n] (blanksV bL)) 0 (vecApp rev2₀ (blanksV bR)))
+                ((t_l + (n + 1 + 2) + t_wr + (lw₀ + 2)) + (2 * len (b₂ ∷ stk₂) + 7) + (2 * len stk₂ + 7)) =
+              state (b_w : V) (revApp stk_tl2 (blanksV (bL₁ - 1 + 1 + 1 - 1 + 1 + 1))) 0 (chainRight [w₀] 0 bR₄) →
+            ∃ t bL' bR' : V, t ≤ (M₀ + 2) * RPNStep + 8 * R * R + 3 * lw₀ + 60 ∧
+              runP p (state (base : V) (fieldsLeft [w₀, unaryCounter 0 n] (blanksV bL)) 0 (vecApp rev2₀ (blanksV bR))) t =
+              anchorCfg (exits 0) 0 bL' [w₀] 0 bR' := by
+          intro b_w ex_w hwl hex_w hs12
+          obtain ⟨t_wl, bL', ht_wl, swl⟩ := wipeLeft_execV hwl.retarget hb_tl2
+            (bL₁ - 1 + 1 + 1 - 1 + 1 + 1) (chainRight [w₀] 0 bR₄)
+          rw [hex_w] at swl
+          refine ⟨_, bL', bR₄, ?_, run_comp hs12 (by simpa only [anchorCfg, revApp_nil] using swl)⟩
+          rw [show ((t_l + (n + 1 + 2) + t_wr + (lw₀ + 2)) + (2 * len (b₂ ∷ stk₂) + 7)) +
+              (2 * len stk₂ + 7) + t_wl =
+            (t_l + (n + 1 + 2) + t_wr + (lw₀ + 2)) +
+              ((2 * len (b₂ ∷ stk₂) + 7) + (2 * len stk₂ + 7) + t_wl) by oring]
+          exact hpre_bound (h_insp_bound ht_wl)
         rcases hsym₂ with h2_1 | h2_2
-        · rw [h2_1] at hs_pre1 sp2
-          rw [hif1_V, exits3_one] at sp2
-          obtain ⟨t_wl, bL', ht_wl, swl⟩ := wipeLeft_execV hwl_a.retarget hb_tl2
-            (bL₁ - 1 + 1 + 1 - 1 + 1 + 1) (chainRight [w₀] 0 bR₄)
-          refine ⟨((t_l + (n + 1 + 2) + t_wr + (lw₀ + 2)) + (2 * len (b₂ ∷ stk₂) + 7)) +
-              (2 * len stk₂ + 7) + t_wl, bL', bR₄, ?_,
-            run_comp2 hs_pre1 sp2 (by simpa [anchorCfg] using swl)⟩
-          rw [show ((t_l + (n + 1 + 2) + t_wr + (lw₀ + 2)) + (2 * len (b₂ ∷ stk₂) + 7)) +
-              (2 * len stk₂ + 7) + t_wl =
-            (t_l + (n + 1 + 2) + t_wr + (lw₀ + 2)) +
-              ((2 * len (b₂ ∷ stk₂) + 7) + (2 * len stk₂ + 7) + t_wl) by oring]
-          exact hpre_bound (h_insp_bound ht_wl)
-        · rw [h2_2] at hs_pre1 sp2
-          rw [hif2_V, exits3_two] at sp2
-          obtain ⟨t_wl, bL', ht_wl, swl⟩ := wipeLeft_execV hwl_b.retarget hb_tl2
-            (bL₁ - 1 + 1 + 1 - 1 + 1 + 1) (chainRight [w₀] 0 bR₄)
-          refine ⟨((t_l + (n + 1 + 2) + t_wr + (lw₀ + 2)) + (2 * len (b₂ ∷ stk₂) + 7)) +
-              (2 * len stk₂ + 7) + t_wl, bL', bR₄, ?_,
-            run_comp2 hs_pre1 sp2 (by simpa [anchorCfg] using swl)⟩
-          rw [show ((t_l + (n + 1 + 2) + t_wr + (lw₀ + 2)) + (2 * len (b₂ ∷ stk₂) + 7)) +
-              (2 * len stk₂ + 7) + t_wl =
-            (t_l + (n + 1 + 2) + t_wr + (lw₀ + 2)) +
-              ((2 * len (b₂ ∷ stk₂) + 7) + (2 * len stk₂ + 7) + t_wl) by oring]
-          exact hpre_bound (h_insp_bound ht_wl)
+        · rw [h2_1] at hs_pre1 sp2; rw [hif1_V, exits3_one] at sp2
+          exact fin_wl hwl_a rfl (run_comp hs_pre1 sp2)
+        · rw [h2_2] at hs_pre1 sp2; rw [hif2_V, exits3_two] at sp2
+          exact fin_wl hwl_b rfl (run_comp hs_pre1 sp2)
       rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb₁) with rfl | rfl
       · -- `b₁ = 0`:
-        have h01 : ((0 : V) + 1) = 1 := zero_add 1
-        rw [h01] at s_pre_insp sp1
+        rw [zero_add] at s_pre_insp sp1
         rw [hif1_V, exits3_one] at sp1
         rcases nil_or_adjoin stk₁ with rfl | ⟨b₂, stk₂, hstk₁⟩
         · obtain rfl := StkEnc_nil_inv hstk_tl1
           obtain ⟨hpop2, hg_1, _, _⟩ :=
-            Installed.seq3_split hbr_i1 (by simp) (by simp) (by simp)
+            sq3 hbr_i1
           have sp2 := popLeftBit_nil_execV hpop2 (bL₁ - 1 + 1 + 1) (chainRight [w₀] 0 bR₄)
           rw [exits3_zero] at sp2
           have sg1 := gotoExit_execV 1 hg_1 (blanksV (bL₁ - 1 + 1 + 1 - 1 + 1)) 0
@@ -9163,7 +9160,7 @@ private theorem rpnEvalFromRev_execV [V↓[ℒₒᵣ] ⊧* Peano]
             by
               rw [show (t_l + (n + 1 + 2) + t_wr + (lw₀ + 2)) + (7 + 5 + 1) =
                 (t_l + (n + 1 + 2) + t_wr + (lw₀ + 2)) + 7 + 5 + 1 by oring]
-              exact run_comp2 (run_comp s_pre_insp sp1) sp2 (by simpa [anchorCfg] using sg1)⟩
+              exact run_comp2 (run_comp s_pre_insp sp1) sp2 (by simpa only [anchorCfg, revApp_nil] using sg1)⟩
         · exact wipe_multi hbr_i1 (run_comp s_pre_insp sp1) hstk₁
       · -- `b₁ = 1`:
         rw [one_add_one_eq_two] at s_pre_insp sp1
@@ -9171,7 +9168,7 @@ private theorem rpnEvalFromRev_execV [V↓[ℒₒᵣ] ⊧* Peano]
         rcases nil_or_adjoin stk₁ with rfl | ⟨b₂, stk₂, hstk₁⟩
         · obtain rfl := StkEnc_nil_inv hstk_tl1
           obtain ⟨hpop2, hg_2, _, _⟩ :=
-            Installed.seq3_split hbr_i2 (by simp) (by simp) (by simp)
+            sq3 hbr_i2
           have sp2 := popLeftBit_nil_execV hpop2 (bL₁ - 1 + 1 + 1) (chainRight [w₀] 0 bR₄)
           rw [exits3_zero] at sp2
           have sg2 := gotoExit_execV 2 hg_2 (blanksV (bL₁ - 1 + 1 + 1 - 1 + 1)) 0
@@ -9191,7 +9188,7 @@ private theorem rpnEvalFromRev_execV [V↓[ℒₒᵣ] ⊧* Peano]
             by
               rw [show (t_l + (n + 1 + 2) + t_wr + (lw₀ + 2)) + (7 + 5 + 1) =
                 (t_l + (n + 1 + 2) + t_wr + (lw₀ + 2)) + 7 + 5 + 1 by oring]
-              exact run_comp2 (run_comp s_pre_insp sp1) sp2 (by simpa [anchorCfg] using sg2)⟩
+              exact run_comp2 (run_comp s_pre_insp sp1) sp2 (by simpa only [anchorCfg, revApp_nil] using sg2)⟩
         · exact wipe_multi hbr_i2 (run_comp s_pre_insp sp1) hstk₁
 
 private theorem evalZeroAssign_execV [V↓[ℒₒᵣ] ⊧* Peano]
@@ -9207,9 +9204,9 @@ private theorem evalZeroAssign_execV [V↓[ℒₒᵣ] ⊧* Peano]
   have hy := input_binarySymbols y
   have htokOut_eq : tokOut y = π₂ (tokFrom (input y) (state 0 0 0 0) lw) := by
     rw [tokOut, tokIter_eq_tokFrom]
-  obtain ⟨hp0, hg0_a, hrest⟩ := Installed.seq2_split h (by simp) (by simp)
-  obtain ⟨hp1, hg0_b, hcr_rpn⟩ := Installed.seq2_split hrest (by simp) (by simp)
-  obtain ⟨hcr2, hrpn⟩ := Installed.seq_split hcr_rpn (by simp)
+  obtain ⟨hp0, hg0_a, hrest⟩ := sq2 h
+  obtain ⟨hp1, hg0_b, hcr_rpn⟩ := sq2 hrest
+  obtain ⟨hcr2, hrpn⟩ := sq1 hcr_rpn
   rcases phase0Parse_execV hp0 hy hw₀ hw₀_pos bL bR with
     ⟨hne1, t₀, bL₁, bR₁, ht₀, s₀⟩ |
     ⟨n, rem, mrem, t₀, bL₁, bR₁, hsum, hbrem, htok₀, ht₀, s₀⟩
@@ -9217,8 +9214,8 @@ private theorem evalZeroAssign_execV [V↓[ℒₒᵣ] ⊧* Peano]
     rw [← htokOut_eq] at hne1
     rw [evalZeroExitIdx_of_label_ne_one hne1]
     rw [exits2_zero] at s₀
-    have sg := gotoExit_execV 0 hg0_a (blanksV bL₁) 0 (chainRight [w₀] 0 bR₁) (by norm_num)
-    refine ⟨t₀ + 1, bL₁, bR₁, ?_, run_comp s₀ (by simpa [anchorCfg] using sg)⟩
+    have sg := gotoExit_execV 0 hg0_a (blanksV bL₁) 0 (chainRight [w₀] 0 bR₁) vlt03
+    refine ⟨t₀ + 1, bL₁, bR₁, ?_, run_comp s₀ (by simpa only [anchorCfg, revApp_nil] using sg)⟩
     calc t₀ + 1
         ≤ ((lw + 2) * (2 * lw₀ + 2 * lw + 20) + 4 * (lw + 5) * (lw + 5) + 2 * lw₀ + 25) + 1 :=
           add_le_r ht₀
@@ -9246,9 +9243,9 @@ private theorem evalZeroAssign_execV [V↓[ℒₒᵣ] ⊧* Peano]
       have hlbl_ne : label (tokOut y) ≠ 1 := by rwa [htokOut_eq, htok₀]
       rw [evalZeroExitIdx_of_label_ne_one hlbl_ne]
       rw [exits2_zero] at s₁
-      have sg := gotoExit_execV 0 hg0_b (blanksV bL₂) 0 (chainRight [w₀] 0 bR₂) (by norm_num)
+      have sg := gotoExit_execV 0 hg0_b (blanksV bL₂) 0 (chainRight [w₀] 0 bR₂) vlt03
       refine ⟨t₀ + t₁ + 1, bL₂, bR₂, ?_,
-        run_comp2 s₀ s₁ (by simpa [anchorCfg] using sg)⟩
+        run_comp2 s₀ s₁ (by simpa only [anchorCfg, revApp_nil] using sg)⟩
       have ht₁_lw : t₁ ≤ (lw + 1) * (2 * lw₀ + 32 * lw + 98) +
           4 * (4 * lw + 6) * (4 * lw + 6) + 2 * lw₀ + 35 := by
         have hm1 : (mrem + 1) * (2 * lw₀ + 8 * (3 * mrem + n + 6) + 50) ≤
@@ -9281,7 +9278,7 @@ private theorem evalZeroAssign_execV [V↓[ℒₒᵣ] ⊧* Peano]
         simpa using unaryCounter_binarySymbols 0 n
       obtain ⟨bR₃, s_cr2⟩ := crossRight_execV [w₀, unaryCounter 0 n] hcr2
         (validMid_pair hw₀ hw₀_pos huc_n le_add_self) (blanksV bL₂) rev2' bR₂
-      simp only [entry_of_pos (crossRight_len_pos (by simp : 0 < [w₀, unaryCounter 0 n].length)),
+      simp only [entry_of_pos (crossRight_len_pos (Nat.succ_pos _)),
         exits1_app, midSteps, hw₀.1, huc_n.1, add_zero] at s_cr2
       obtain ⟨t_rpn, bL', bR', ht_rpn, s_rpn⟩ := rpnEvalFromRev_execV hrpn
         hrev2' hlen_rev hw₀ hw₀_pos bL₂ bR₃
@@ -9386,27 +9383,25 @@ private theorem repPushTwos_execV [V↓[ℒₒᵣ] ⊧* Peano] :
           t ≤ (c : V) * (2 * (mu + (c : V)) + 5) ∧
           runP p (state (entry (repSeq c (pushLeftBit true)) base exits : V)
               (revApp u (blanksV bL)) 0 R) t =
-          state (exits 0 : V) (revApp (repeatCons 2 (c : V) u) (blanksV bL')) 0 R
-  | 0, _, base, exits, _, u, _, _, bL, R =>
-      ⟨0, bL, by simp, by simp [repSeq]⟩
-  | c + 1, p, base, exits, h, u, mu, hu, bL, R => by
-      have hent : entry (repSeq (c + 1) (pushLeftBit true)) base exits = base := by
-        simp [repSeq]
-      have hp1 := h.seq_left (Or.inl (by decide))
+          state (exits 0 : V) (revApp (repeatCons 2 (c : V) u) (blanksV bL')) 0 R := by
+  intro c; induction c with
+  | zero => intro _ base exits _ u _ _ bL R; exact ⟨0, bL, by simp, by simp [repSeq]⟩
+  | succ c ih =>
+      intro p base exits h u mu hu bL R
+      have hent : entry (repSeq (c + 1) (pushLeftBit true)) base exits = base := by simp [repSeq]
+      have hp1 := h.seq_left (Or.inl (dt rfl))
       have s1 := pushLeftBit_execV true hp1 hu bL R
       simp only [↓reduceIte, exits1_app] at s1
       have hu1 : BinarySymbols (2 ∷ u) (mu + 1) :=
         (binarySymbols_succ _ _).mpr ⟨1, by norm_num, u, by simp [one_add_one_eq_two], hu⟩
-      obtain ⟨t', bL', ht', s2⟩ := repPushTwos_execV c h.seq_right hu1 (bL - 1) R
+      obtain ⟨t', bL', ht', s2⟩ := ih h.seq_right hu1 (bL - 1) R
       have hrep_eq : repeatCons 2 (c : V) (2 ∷ u) = repeatCons 2 (((c + 1 : Nat) : V)) u := by
         rw [Nat.cast_add, Nat.cast_one, repeatCons_comm_V, ← repeatCons_succ]
       rw [hrep_eq] at s2
       rw [hent]
       refine ⟨(2 * mu + 5) + t', bL', ?_, run_comp s1 s2⟩
       rw [Nat.cast_add, Nat.cast_one]
-      have h1 : 2 * mu + 5 ≤ 2 * (mu + ((c : V) + 1)) + 5 := by
-        refine add_le_r (mlL ?_)
-        exact le_self_add
+      have h1 : 2 * mu + 5 ≤ 2 * (mu + ((c : V) + 1)) + 5 := add_le_r (mlL le_self_add)
       have h2 : (c : V) * (2 * ((mu + 1) + (c : V)) + 5) =
           (c : V) * (2 * (mu + ((c : V) + 1)) + 5) := by oring
       rw [h2] at ht'
@@ -9423,7 +9418,7 @@ private theorem pushUnaryIdx_execV [V↓[ℒₒᵣ] ⊧* Peano] (idx : Nat)
       t ≤ ((idx : V) + 1) * (2 * (mu + (idx : V) + 1) + 5) ∧
       runP p (state (base : V) (revApp u (blanksV bL)) 0 R) t =
       state (exits 0 : V) (revApp (repeatCons 2 (idx : V) (1 ∷ u)) (blanksV bL')) 0 R := by
-  have hp0 := h.seq_left (Or.inl (by decide))
+  have hp0 := h.seq_left (Or.inl (dt rfl))
   have s0 := pushLeftBit_execV false hp0 hu bL R
   simp only [Bool.false_eq_true, ↓reduceIte, exits1_app] at s0
   have hu1 : BinarySymbols (1 ∷ u) (mu + 1) :=
@@ -9471,13 +9466,13 @@ private theorem buildFuelPre_execV [V↓[ℒₒᵣ] ⊧* Peano]
     simp [midSteps, hw_cur.1, hw_x.1]; oring
   have hms3 : midSteps [w_q, w_cur, w_x] = M := by
     dsimp only [M]; simp [midSteps, hw_q.1, hw_cur.1, hw_x.1]; oring
-  obtain ⟨hmrl2, hr1⟩ := Installed.seq_split h (by simp)
-  obtain ⟨hcl1a, hr2⟩ := Installed.seq_split hr1 (by simp)
-  obtain ⟨hcopy, hr3⟩ := Installed.seq_split hr2 (by simp)
-  obtain ⟨hloop, hr4⟩ := Installed.seq_split hr3 (by simp)
-  obtain ⟨hem1, hr5⟩ := Installed.seq_split hr4 (by simp)
-  obtain ⟨hem2, hr6⟩ := Installed.seq_split hr5 (by simp)
-  obtain ⟨hmrl3, hcl1b⟩ := Installed.seq_split hr6 (by simp)
+  obtain ⟨hmrl2, hr1⟩ := sq1 h
+  obtain ⟨hcl1a, hr2⟩ := sq1 hr1
+  obtain ⟨hcopy, hr3⟩ := sq1 hr2
+  obtain ⟨hloop, hr4⟩ := sq1 hr3
+  obtain ⟨hem1, hr5⟩ := sq1 hr4
+  obtain ⟨hem2, hr6⟩ := sq1 hr5
+  obtain ⟨hmrl3, hcl1b⟩ := sq1 hr6
   -- 1. `moveRightToLeft 2`:
   obtain ⟨t₁, bL₁, bR₁, ht₁, s₁⟩ := moveRightToLeft_execV [w_cur, w_x] (by simp) hmrl2 hmid2 hw_q bL bR
   rw [exits1_app] at s₁
@@ -9494,8 +9489,7 @@ private theorem buildFuelPre_execV [V↓[ℒₒᵣ] ⊧* Peano]
   set bAfterLoop := bLoop + (Block.loop (seq3 popLeftBit (gotoExit 0)
     ((emitRight 3 true).retarget (fun _ => 1))
     ((emitRight 3 true).retarget (fun _ => 1)))).len
-  obtain ⟨hpop, hg0, hc1, hc2⟩ := Installed.seq3_split (hloop.loop (by simp))
-    (by simp) (by simp) (by simp)
+  obtain ⟨hpop, hg0, hc1, hc2⟩ := sq3 (hloop.loop (by simp))
   let Step3 := 2 * M + 4 * lq + 14
   have hloop_inv : ∀ m : V, ∀ u k_acc bL₀ bR₀ : V,
       BinarySymbols u m → m + k_acc = lq →
@@ -9516,7 +9510,7 @@ private theorem buildFuelPre_execV [V↓[ℒₒᵣ] ⊧* Peano]
       have sg := gotoExit_execV 0 hg0 (blanksV (bL₀ - 1 + 1)) 0
         (chainRight [w_q, w_cur, w_x] (repeatCons 2 lq 0) bR₀) (by norm_num)
       rw [exits2_zero, exits1_app] at sg
-      refine ⟨5 + 1, bL₀ - 1 + 1, bR₀, ?_, by simpa [anchorCfg] using run_comp sp sg⟩
+      refine ⟨5 + 1, bL₀ - 1 + 1, bR₀, ?_, by simpa only [anchorCfg, revApp_nil] using run_comp sp sg⟩
       dsimp only [Step3]
       calc (5 + 1 : V) ≤ 14 := by norm_num
         _ ≤ (2 * M + 4 * lq) + 14 := le_add_self
@@ -9524,10 +9518,7 @@ private theorem buildFuelPre_execV [V↓[ℒₒᵣ] ⊧* Peano]
     case succ m' ih =>
       intro u k_acc bL₀ bR₀ hu hsum
       obtain ⟨b0, hb0, u', rfl, hu'⟩ := (binarySymbols_succ u m').mp hu
-      have hsym : b0 + 1 = 1 ∨ b0 + 1 = 2 := by
-        rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb0) with rfl | rfl
-        · exact Or.inl (by simp)
-        · exact Or.inr one_add_one_eq_two
+      have hsym := bs_step_sym hb0
       have sp := popLeftBit_cons_execV hpop hsym hu' bL₀
         (chainRight [w_q, w_cur, w_x] (repeatCons 2 k_acc 0) bR₀)
       have hsum' : m' + (k_acc + 1) = lq := by
@@ -9540,15 +9531,13 @@ private theorem buildFuelPre_execV [V↓[ℒₒᵣ] ⊧* Peano]
           anchorCfg bLoop u' (bL₀ - 1 + 1 + 1) [w_q, w_cur, w_x] (repeatCons 2 (k_acc + 1) 0) bR₁' := by
         rcases hsym with h1 | h2
         · rw [h1] at sp ⊢
-          have hif : (if (1 : V) = 2 then (2 : Fin 3) else 1) = 1 := by norm_num
-          rw [hif, exits3_one] at sp
+          rw [hif1_V, exits3_one] at sp
           obtain ⟨bR₁', sem⟩ := emitRight_anchor_execV true [w_q, w_cur, w_x] hc1.retarget hmid3
             hrep_k u' (bL₀ - 1 + 1 + 1) bR₀
           simp only [hms3, ↓reduceIte, concat_repeatCons, exits2_one] at sem
           exact ⟨bR₁', run_comp sp sem⟩
         · rw [h2] at sp ⊢
-          have hif : (if (2 : V) = 2 then (2 : Fin 3) else 1) = 2 := by simp
-          rw [hif, exits3_two] at sp
+          rw [hif2_V, exits3_two] at sp
           obtain ⟨bR₁', sem⟩ := emitRight_anchor_execV true [w_q, w_cur, w_x] hc2.retarget hmid3
             hrep_k u' (bL₀ - 1 + 1 + 1) bR₀
           simp only [hms3, ↓reduceIte, concat_repeatCons, exits2_one] at sem
@@ -9564,7 +9553,7 @@ private theorem buildFuelPre_execV [V↓[ℒₒᵣ] ⊧* Peano]
         calc (2 * m' + 7) + (2 * M + 2 * k_acc + 5)
             = 2 * M + 2 * (m' + k_acc) + 12 := by oring
           _ ≤ 2 * M + 2 * lq + 14 :=
-              add_le_add (add_le_l (mlL hmk)) (by norm_num)
+              add_le_add (add_le_l (mlL hmk)) vl
           _ ≤ 2 * M + 4 * lq + 14 := le_add_eq (b := 2 * lq) (by oring)
       calc ((2 * m' + 7) + (2 * M + 2 * k_acc + 5)) + t'
           ≤ Step3 + (m' + 1) * Step3 := add_le_add hstep_le ht'
@@ -9656,8 +9645,7 @@ private theorem mulAccStep_execV [V↓[ℒₒᵣ] ⊧* Peano]
     have huc : BinarySymbols (unaryCounter m r) (B + 1) := by
       simpa [hmr] using unaryCounter_binarySymbols m r
     dsimp only [M, B]; simp [midSteps, huc.1, hw_q.1, hw_cur.1, hw_x.1]; oring
-  obtain ⟨hpop, hc0, hg0, hinner_ret⟩ := Installed.seq3_split (h.loop (by simp))
-    (by simp) (by simp) (by simp)
+  obtain ⟨hpop, hc0, hg0, hinner_ret⟩ := sq3 (h.loop (by simp))
   set bIn := base + popLeftBit.len + ((moveRightToLeft 4).retarget (fun _ => (0 : Fin 2))).len +
     (gotoExit (0 : Fin 2)).len
   obtain ⟨hmark, hrest_ones, hemit4⟩ := Installed.seq2_split
@@ -9757,8 +9745,7 @@ private theorem mulAccStep_execV [V↓[ℒₒᵣ] ⊧* Peano]
       have sp := popLeftBit_cons_execV hpop (Or.inr rfl)
         (binarySymbols_repeatCons (Or.inr rfl) A') bL₀
         (chainRight [unaryCounter 0 B, w_q, w_cur, w_x] (repeatCons 2 acc 0) bR₀)
-      have hif : (if (2 : V) = 2 then (2 : Fin 3) else 1) = 2 := by simp
-      rw [hif, exits3_two] at sp
+      rw [hif2_V, exits3_two] at sp
       have hacc_B : acc + B ≤ P_out := by
         calc acc + B ≤ A' * B + (acc + B) := le_add_self
           _ = (A' + 1) * B + acc := by oring
@@ -9829,12 +9816,13 @@ private theorem repMulAccStep_execV [V↓[ℒₒᵣ] ⊧* Peano]
           runP p (anchorCfg (entry (repSeq k mulAccStep) base exits) (repeatCons 2 A 0) bL
               [unaryCounter 0 (lq + 1), w_q, w_cur, w_x] 0 bR) t =
           anchorCfg (exits 0) (repeatCons 2 (A * power (lq + 1) (k : V)) 0) bL'
-            [unaryCounter 0 (lq + 1), w_q, w_cur, w_x] 0 bR'
-  | 0, _, base, exits, _, A, _, _, bL, bR =>
-      ⟨0, bL, bR, by simp, by simp [repSeq]⟩
-  | k + 1, p, base, exits, h, A, H, hAH, bL, bR => by
+            [unaryCounter 0 (lq + 1), w_q, w_cur, w_x] 0 bR' := by
+  intro k; induction k with
+  | zero => intro _ base exits _ A _ _ bL bR; exact ⟨0, bL, bR, by simp, by simp [repSeq]⟩
+  | succ k ih =>
+      intro p base exits h A H hAH bL bR
       have hent : entry (repSeq (k + 1) mulAccStep) base exits = base := by simp [repSeq]
-      have hm1 := h.seq_left (Or.inl (by decide))
+      have hm1 := h.seq_left (Or.inl (dt rfl))
       have hpow_ge1 : (1 : V) ≤ power (lq + 1) (k : V) :=
         ArithmeticPowerLaws.one_le_power le_add_self (k : V)
       have hrec_H : (A * (lq + 1)) * power (lq + 1) (k : V) =
@@ -9848,8 +9836,7 @@ private theorem repMulAccStep_execV [V↓[ℒₒᵣ] ⊧* Peano]
       obtain ⟨t₁, bL₁, bR₁, ht₁, s₁⟩ := mulAccStep_execV hm1 hw_cur hcur_pos hw_x hx_pos
         hw_q hq_pos A H hAB_le bL bR
       rw [exits1_app] at s₁
-      obtain ⟨t₂, bL', bR', ht₂, s₂⟩ := repMulAccStep_execV hw_cur hcur_pos hw_x hx_pos
-        hw_q hq_pos k h.seq_right (A * (lq + 1)) H (by rwa [hrec_H]) bL₁ bR₁
+      obtain ⟨t₂, bL', bR', ht₂, s₂⟩ := ih h.seq_right (A * (lq + 1)) H (by rwa [hrec_H]) bL₁ bR₁
       rw [hent]
       rw [hrec_H] at s₂
       refine ⟨t₁ + t₂, bL', bR', ?_, run_comp s₁ s₂⟩
@@ -9877,17 +9864,17 @@ private theorem buildFuelPost_execV [V↓[ℒₒᵣ] ⊧* Peano]
     have h0 := unaryCounter_binarySymbols 0 (lq + 1)
     rwa [show (0 : V) + (lq + 1) + 1 = lq + 2 by oring] at h0
   have hmid3 := validMid_cons hw_q hq_pos (validMid_pair hw_cur hcur_pos hw_x hx_pos)
-  have hmid4 := validMid_cons hucB (le_trans (by norm_num : (1 : V) ≤ 2) le_add_self) hmid3
+  have hmid4 := validMid_cons hucB (le_trans vle12 le_add_self) hmid3
   have hms4 : midSteps [unaryCounter 0 (lq + 1), w_q, w_cur, w_x] = lw_cur + lw_x + 2 * lq + 10 := by
     simp [midSteps, hucB.1, hw_q.1, hw_cur.1, hw_x.1]; oring
-  obtain ⟨hmlr4, hr1⟩ := Installed.seq_split h (by simp)
-  obtain ⟨hem4, hr2⟩ := Installed.seq_split hr1 (by simp)
-  obtain ⟨hcr1a, hr3⟩ := Installed.seq_split hr2 (by simp)
-  obtain ⟨hwl, hcr1b⟩ := Installed.seq_split hr3 (by simp)
+  obtain ⟨hmlr4, hr1⟩ := sq1 h
+  obtain ⟨hem4, hr2⟩ := sq1 hr1
+  obtain ⟨hcr1a, hr3⟩ := sq1 hr2
+  obtain ⟨hwl, hcr1b⟩ := sq1 hr3
   -- 1. `moveLeftToRight 4`:
   obtain ⟨t₁, bL₁, bR₁, ht₁, s₁⟩ := moveLeftToRight_execV
     [unaryCounter 0 (lq + 1), w_q, w_cur, w_x] (by simp) hmlr4 hmid4
-    (binarySymbols_repeatCons (Or.inr rfl) H) (by simp : BinarySymbols (0 : V) 0) bL bR
+    (binarySymbols_repeatCons (Or.inr rfl) H) bs_0 bL bR
   simp only [exits1_app, vecApp_nil, add_zero, hms4] at s₁ ht₁
   -- 2. `emitRight 4 true`:
   obtain ⟨bR₂, s₂⟩ := emitRight_anchor_execV true [unaryCounter 0 (lq + 1), w_q, w_cur, w_x]
@@ -9909,7 +9896,7 @@ private theorem buildFuelPost_execV [V↓[ℒₒᵣ] ⊧* Peano]
   rw [hw_q.1] at s₅
   refine ⟨t₁ + (2 * (lw_cur + lw_x + 2 * lq + 10) + 2 * H + 5) + (lq + 2 + 2) + t₄ + (lq + 2),
     bL₄ + 1, bR₅, ?_,
-    run_comp2 (run_comp2 s₁ s₂ s₃) (by simpa [anchorCfg] using s₄) s₅⟩
+    run_comp2 (run_comp2 s₁ s₂ s₃) (by simpa only [anchorCfg, revApp_nil] using s₄) s₅⟩
   set S := lw_cur + lw_x
   rw [show H + lw_cur + lw_x + lq + 8 = H + S + lq + 8 by dsimp only [S]; oring,
       show lw_cur + lw_x + 2 * lq + 10 = S + 2 * lq + 10 by dsimp only [S]]
@@ -9946,7 +9933,7 @@ private theorem buildFuelUnary_execV [V↓[ℒₒᵣ] ⊧* Peano] (c k : Nat)
         (exits1 (entry ((repSeq k mulAccStep).seq buildFuelPost)
           (base + buildFuelPre.len + (repSeq c (pushLeftBit true)).len) exits)) := by
     rw [entry_seq]
-  obtain ⟨t₂, bL₂, ht₂, s₂⟩ := repPushTwos_execV c hc_push (by simp : BinarySymbols (0 : V) 0) bL₁
+  obtain ⟨t₂, bL₂, ht₂, s₂⟩ := repPushTwos_execV c hc_push bs_0 bL₁
     (chainRight [unaryCounter 0 (lq + 1), w_q, w_cur, w_x] 0 bR₁)
   rw [exits1_app] at s₂
   rw [zero_add] at ht₂
@@ -9965,7 +9952,7 @@ private theorem buildFuelUnary_execV [V↓[ℒₒᵣ] ⊧* Peano] (c k : Nat)
   refine ⟨t₁ + t₂ + t₃ + t₄, bL', bR', ?_, ?_⟩
   · have hM_R : lw_cur + lw_x + lq + 6 ≤ R := by
       dsimp only [R]
-      calc lw_cur + lw_x + lq + 6 ≤ lw_cur + lw_x + lq + 8 := add_le_l (by norm_num)
+      calc lw_cur + lw_x + lq + 6 ≤ lw_cur + lw_x + lq + 8 := add_le_l vl
         _ ≤ (H + (c : V)) + (lw_cur + lw_x + lq + 8) := le_add_self
         _ = H + lw_cur + lw_x + lq + (c : V) + 8 := by oring
     have hHM_R : H + lw_cur + lw_x + lq + 8 ≤ R := by
@@ -10018,11 +10005,11 @@ private def RSimEnc (r r_sim : V) : Prop :=
 
 private local instance lSimEnc_rel_definable :
     Language.DefinableRel ℒₒᵣ (LSimEnc : V → V → Prop) := by
-  dsimp only [Language.DefinableRel, LSimEnc]; definability
+  dsimp only [Language.DefinableRel, LSimEnc]; change DPred _; fast_pred
 
 private local instance rSimEnc_rel_definable :
     Language.DefinableRel ℒₒᵣ (RSimEnc : V → V → Prop) := by
-  dsimp only [Language.DefinableRel, RSimEnc]; definability
+  dsimp only [Language.DefinableRel, RSimEnc]; change DPred _; fast_pred
 private theorem dp_lsim {k} {a b : (Fin k → V) → V} (ha : DFun a) (hb : DFun b) : DPred (fun v => LSimEnc (a v) (b v)) := Language.DefinableRel.comp ha hb
 private theorem dp_rsim {k} {a b : (Fin k → V) → V} (ha : DFun a) (hb : DFun b) : DPred (fun v => RSimEnc (a v) (b v)) := Language.DefinableRel.comp ha hb
 
@@ -10111,12 +10098,11 @@ private theorem encodeRightToRSim_execV [V↓[ℒₒᵣ] ⊧* Peano]
     cases mid with
     | nil => simp at hd
     | cons w₁ ms => rfl
-  obtain ⟨hpre, hloop⟩ := Installed.seq_split h (by simp)
-  obtain ⟨hcr1, ha1⟩ := Installed.seq_split hpre (by simp)
+  obtain ⟨hpre, hloop⟩ := sq1 h
+  obtain ⟨hcr1, ha1⟩ := sq1 hpre
   set b1 := base + (crossRight 1).len
   set bLoop := base + ((crossRight 1).seq (Block.atom 1)).len
-  obtain ⟨hbr, hg0, hc1, hc2⟩ := Installed.seq3_split (hloop.loop (by simp))
-    (by simp) (by simp) (by simp)
+  obtain ⟨hbr, hg0, hc1, hc2⟩ := sq3 (hloop.loop (by simp))
   have htl_len : BinarySymbols tl (len tl) := by rwa [htl.1]
   obtain ⟨bR₁, s_cr⟩ := crossRight_one_shift hcr1 htl_len bL mid 0 bR
   rw [exits1_app, htl.1] at s_cr
@@ -10126,7 +10112,7 @@ private theorem encodeRightToRSim_execV [V↓[ℒₒᵣ] ⊧* Peano]
     apply run_one_of_next
     simpa [anchorCfg, bLoop, b1, Nat.add_assoc, add_assoc, leftViewV,
       ArithmeticExecution.action] using
-      atom_stepV ha1 (revApp tl (0 ∷ blanksV bL)) 0 (chainRight mid 0 bR₁) (by norm_num)
+      atom_stepV ha1 (revApp tl (0 ∷ blanksV bL)) 0 (chainRight mid 0 bR₁) vlt03
   let EncStep := 4 * midSteps mid + 10 * m_tl + 20
   have hloop_inv : ∀ ku : V, ∀ u done kd r_sim bL₀ bR₀ : V,
       BinarySymbols u ku → BinarySymbols done kd → RevEnc done r_sim → ku + kd ≤ m_tl →
@@ -10151,7 +10137,7 @@ private theorem encodeRightToRSim_execV [V↓[ℒₒᵣ] ⊧* Peano]
         simpa [leftViewV, ArithmeticExecution.action] using
           branch3_stepV_0 hbr (blanksV bL₀) (vecApp done (0 ∷ chainRight mid r_sim bR₀))
       have s2 := gotoExit_execV 0 hg0 (blanksV bL₀) 0
-        (vecApp done (0 ∷ chainRight mid r_sim bR₀)) (by norm_num)
+        (vecApp done (0 ∷ chainRight mid r_sim bR₀)) vlt03
       rw [exits2_zero] at s2
       refine ⟨1 + 1, r_sim, bR₀, by simpa using hrev, ?_, by simpa using run_comp s1 s2⟩
       dsimp only [EncStep]
@@ -10185,13 +10171,13 @@ private theorem encodeRightToRSim_execV [V↓[ℒₒᵣ] ⊧* Peano]
               (vecApp (a ∷ done) (0 ∷ chainRight mid
                 (concat (concat r_sim (tokB1 a)) (tokB0 a)) bR₂)) := by
         intro bBr b1 b0 ha_eq hb1_eq hb0_eq hcb hs1
-        obtain ⟨ha_r, r1⟩ := Installed.seq_split hcb (by simp)
-        obtain ⟨hsr, r2⟩ := Installed.seq_split r1 (by simp)
-        obtain ⟨hem1, r3⟩ := Installed.seq_split r2 (by simp)
-        obtain ⟨hem2, r4⟩ := Installed.seq_split r3 (by simp)
-        obtain ⟨ha_l, r5⟩ := Installed.seq_split r4 (by simp)
-        obtain ⟨hsl, r6⟩ := Installed.seq_split r5 (by simp)
-        obtain ⟨ha_w, ha_bk⟩ := Installed.seq_split r6 (by simp)
+        obtain ⟨ha_r, r1⟩ := sq1 hcb
+        obtain ⟨hsr, r2⟩ := sq1 r1
+        obtain ⟨hem1, r3⟩ := sq1 r2
+        obtain ⟨hem2, r4⟩ := sq1 r3
+        obtain ⟨ha_l, r5⟩ := sq1 r4
+        obtain ⟨hsl, r6⟩ := sq1 r5
+        obtain ⟨ha_w, ha_bk⟩ := sq1 r6
         have sb2 : runP p (state (bBr : V) (revApp u' (0 ∷ blanksV bL₀)) 0
               (vecApp done (0 ∷ chainRight mid r_sim bR₀))) 1 =
             cfgV ((bBr + 1 : Nat) : V) (0 ∷ revApp u' (0 ∷ blanksV bL₀))
@@ -10319,7 +10305,7 @@ private theorem encodeRightToRSim_execV [V↓[ℒₒᵣ] ⊧* Peano]
     calc ((m_tl + 2) + 1) + t_loop
         ≤ EncStep + (m_tl + 1) * EncStep := add_le_add hpre_le ht_loop
       _ = (m_tl + 2) * EncStep := by oring
-  · simpa [anchorCfg, hchain_tl] using run_comp2 s_cr s_a1 s_loop
+  · simpa only [anchorCfg, hchain_tl, revApp_nil] using run_comp2 s_cr s_a1 s_loop
 
 private theorem initSimFromTail_execV [V↓[ℒₒᵣ] ⊧* Peano] (idx0 : Nat)
     {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
@@ -10342,16 +10328,16 @@ private theorem initSimFromTail_execV [V↓[ℒₒᵣ] ⊧* Peano] (idx0 : Nat)
     (validMid_cons hw_x hx_pos (validMid_singleton hucH le_add_self))
   have hms3 : midSteps mid3 = lw_cur + lw_x + H + 7 := by
     dsimp only [mid3]; simp [midSteps, hw_cur.1, hw_x.1, hucH.1]; oring
-  obtain ⟨hbody, hpush_idx⟩ := Installed.seq_split h (by simp)
-  obtain ⟨hpop, hg0, hc1, hc2⟩ := Installed.seq3_split hbody (by simp) (by simp) (by simp)
+  obtain ⟨hbody, hpush_idx⟩ := sq1 h
+  obtain ⟨hpop, hg0, hc1, hc2⟩ := sq3 hbody
   rcases zero_or_succ m_tl with rfl | ⟨m', rfl⟩
   · obtain rfl : tl = 0 := (binarySymbols_zero tl).mp htl
     have sp := popLeftBit_nil_execV hpop bL (chainRight mid3 0 bR)
     rw [exits3_zero] at sp
-    have sg := gotoExit_execV 0 hg0 (blanksV (bL - 1 + 1)) 0 (chainRight mid3 0 bR) (by norm_num)
+    have sg := gotoExit_execV 0 hg0 (blanksV (bL - 1 + 1)) 0 (chainRight mid3 0 bR) vlt03
     rw [exits1_app] at sg
     obtain ⟨t_pu, bL', ht_pu, spu⟩ := pushUnaryIdx_execV idx0 hpush_idx
-      (by simp : BinarySymbols (0 : V) 0) (bL - 1 + 1) (chainRight mid3 0 bR)
+      bs_0 (bL - 1 + 1) (chainRight mid3 0 bR)
     rw [zero_add] at ht_pu
     rw [← revApp_nil (blanksV bL)] at sp
     rw [← revApp_nil (blanksV (bL - 1 + 1))] at sp sg
@@ -10362,10 +10348,7 @@ private theorem initSimFromTail_execV [V↓[ℒₒᵣ] ⊧* Peano] (idx0 : Nat)
         _ = (0 + 3) * (4 * (lw_cur + lw_x + H + 7) + 12 * 0 + 36) := by oring
     exact add_le_add h6 ht_pu
   · obtain ⟨b0, hb0, tl', rfl, htl'⟩ := (binarySymbols_succ tl m').mp htl
-    have hsym : b0 + 1 = 1 ∨ b0 + 1 = 2 := by
-      rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb0) with rfl | rfl
-      · exact Or.inl (by simp)
-      · exact Or.inr one_add_one_eq_two
+    have hsym := bs_step_sym hb0
     have sp := popLeftBit_cons_execV hpop hsym htl' bL (chainRight mid3 0 bR)
     let bBodyBlock : Block 1 := seq3 popLeftBit (gotoExit 0)
       ((pushLeftBit false).seq ((crossLeft 1).seq ((encodeRightToRSim 3).seq
@@ -10386,11 +10369,11 @@ private theorem initSimFromTail_execV [V↓[ℒₒᵣ] ⊧* Peano] (idx0 : Nat)
           runP p (anchorCfg base (a_hd ∷ tl') bL mid3 0 bR) t_b =
           anchorCfg (base + bBodyBlock.len) 0 bL₁ mid3 r_sim bR₁ := by
       intro a_hd bBr b hab htl_a hcb hs_pop
-      obtain ⟨hpb, r1⟩ := Installed.seq_split hcb (by simp)
-      obtain ⟨hcl1, r2⟩ := Installed.seq_split r1 (by simp)
-      obtain ⟨henc, r3⟩ := Installed.seq_split r2 (by simp)
-      obtain ⟨hcr1, r4⟩ := Installed.seq_split r3 (by simp)
-      obtain ⟨hwl, hg_end⟩ := Installed.seq_split r4 (by simp)
+      obtain ⟨hpb, r1⟩ := sq1 hcb
+      obtain ⟨hcl1, r2⟩ := sq1 r1
+      obtain ⟨henc, r3⟩ := sq1 r2
+      obtain ⟨hcr1, r4⟩ := sq1 r3
+      obtain ⟨hwl, hg_end⟩ := sq1 r4
       have s_pb := pushLeftBit_execV b hpb htl' (bL - 1 + 1 + 1) (chainRight mid3 0 bR)
       rw [exits1_app, ← hab] at s_pb
       have htl_len : BinarySymbols (a_hd ∷ tl') (len (a_hd ∷ tl')) := by rwa [htl_a.1]
@@ -10405,7 +10388,7 @@ private theorem initSimFromTail_execV [V↓[ℒₒᵣ] ⊧* Peano] (idx0 : Nat)
       obtain ⟨t_wl, bL₁, ht_wl, s_wl⟩ := wipeLeft_execV hwl htl_a
         (bL - 1 + 1 + 1 - 1 - 1 + 1) (chainRight mid3 r_sim bR₃)
       rw [exits1_app] at s_wl
-      have s_g := gotoExit_execV 0 hg_end (blanksV bL₁) 0 (chainRight mid3 r_sim bR₃) (by norm_num)
+      have s_g := gotoExit_execV 0 hg_end (blanksV bL₁) 0 (chainRight mid3 r_sim bR₃) vlt03
       rw [exits1_app] at s_g
       rw [← revApp_nil (blanksV bL₁)] at s_wl s_g
       refine ⟨(2 * m' + 7) + (2 * m' + 5) + ((m' + 1) + 2) + t_enc + ((m' + 1) + 2) + t_wl + 1,
@@ -10431,15 +10414,13 @@ private theorem initSimFromTail_execV [V↓[ℒₒᵣ] ⊧* Peano] (idx0 : Nat)
           anchorCfg (base + bBodyBlock.len) 0 bL₁ mid3 r_sim bR₁ := by
       rcases hsym with h1 | h2
       · rw [h1] at htl sp ⊢
-        have hif : (if (1 : V) = 2 then (2 : Fin 3) else 1) = 1 := by norm_num
-        rw [hif, exits3_one] at sp
+        rw [hif1_V, exits3_one] at sp
         exact hbranch false rfl htl hc1 sp
       · rw [h2] at htl sp ⊢
-        have hif : (if (2 : V) = 2 then (2 : Fin 3) else 1) = 2 := by simp
-        rw [hif, exits3_two] at sp
+        rw [hif2_V, exits3_two] at sp
         exact hbranch true rfl htl hc2 sp
     obtain ⟨t_pu, bL', ht_pu, spu⟩ := pushUnaryIdx_execV idx0 hpush_idx
-      (by simp : BinarySymbols (0 : V) 0) bL₁ (chainRight mid3 r_sim bR₁)
+      bs_0 bL₁ (chainRight mid3 r_sim bR₁)
     rw [zero_add] at ht_pu
     change ArithmeticExecution.run _ (anchorCfg (base + bBodyBlock.len) 0 bL₁ mid3 r_sim bR₁) t_pu = _ at spu
     exact ⟨t_b + t_pu, r_sim, bL', bR₁, hrs_enc, add_le_add ht_b ht_pu,
@@ -10467,14 +10448,11 @@ private theorem initSimTape_execV [V↓[ℒₒᵣ] ⊧* Peano]
   rw [add_comm] at hm_eq
   have hq_bs' : BinarySymbols (input q_x) (m' + 1) := by rwa [hm_eq] at hq_bs
   obtain ⟨b0, hb0, tl, hq_ad, htl⟩ := (binarySymbols_succ (input q_x) m').mp hq_bs'
-  have hsym : b0 + 1 = 1 ∨ b0 + 1 = 2 := by
-    rcases le_one_iff_eq_zero_or_one.mp (lt_two_iff_le_one.mp hb0) with rfl | rfl
-    · exact Or.inl (by simp)
-    · exact Or.inr one_add_one_eq_two
+  have hsym := bs_step_sym hb0
   have hfst : fstIdx (input q_x) = b0 + 1 := by rw [hq_ad]; simp
   have hsnd : sndIdx (input q_x) = tl := by rw [hq_ad]; simp
   have hm'_le : m' ≤ lq := by dsimp only [lq]; rw [hm_eq]; exact le_self_add
-  obtain ⟨hpop, _, hi1, hi2⟩ := Installed.seq3_split h (by simp) (by simp) (by simp)
+  obtain ⟨hpop, _, hi1, hi2⟩ := sq3 h
   rw [← anchorCfg_three_zero base (input q_x) bL w_cur w_x (unaryCounter_ne_zero 0 H) bR]
   rw [hq_ad]
   have sp := popLeftBit_cons_execV hpop hsym htl bL
@@ -10516,8 +10494,7 @@ private theorem initSimTape_execV [V↓[ℒₒᵣ] ⊧* Peano]
   simp only [fstIdx_adjoin, sndIdx_adjoin]
   rcases hsym with h1 | h2
   · rw [h1] at sp ⊢
-    have hif : (if (1 : V) = 2 then (2 : Fin 3) else 1) = 1 := by norm_num
-    rw [hif, exits3_one] at sp
+    rw [hif1_V, exits3_one] at sp
     obtain ⟨t_i, r_sim, bL', bR', hrs_enc, ht_i, s_i⟩ :=
       initSimFromTail_execV 1 hi1 hw_cur hcur_pos hw_x hx_pos htl H (bL - 1 + 1 + 1) bR
     have hcast1 : (((1 : Nat) : V)) = 1 := Nat.cast_one
@@ -10526,8 +10503,7 @@ private theorem initSimTape_execV [V↓[ℒₒᵣ] ⊧* Peano]
       by rw [htl.1]; exact hm'_le, hbound 1 (by omega) ht_i,
       run_comp sp s_i⟩
   · rw [h2] at sp ⊢
-    have hif : (if (2 : V) = 2 then (2 : Fin 3) else 1) = 2 := by simp
-    rw [hif, exits3_two] at sp
+    rw [hif2_V, exits3_two] at sp
     obtain ⟨t_i, r_sim, bL', bR', hrs_enc, ht_i, s_i⟩ :=
       initSimFromTail_execV 2 hi2 hw_cur hcur_pos hw_x hx_pos htl H (bL - 1 + 1 + 1) bR
     have hcast2 : (((2 : Nat) : V)) = 2 := by simp
@@ -10586,7 +10562,7 @@ private theorem pushLeftSym_execV [V↓[ℒₒᵣ] ⊧* Peano] (sym : BinaryMach
   cases sym with
   | none =>
       dsimp only [pushLeftSym] at h
-      obtain ⟨hp0, hp1⟩ := Installed.seq_split h (by simp)
+      obtain ⟨hp0, hp1⟩ := sq1 h
       have s0 := pushLeftBit_execV false hp0 hl.1 bL R
       simp only [Bool.false_eq_true, ↓reduceIte, exits1_app] at s0
       have hb0 : BinarySymbols (1 ∷ l_sim) (2 * len l + 1) :=
@@ -10596,14 +10572,14 @@ private theorem pushLeftSym_execV [V↓[ℒₒᵣ] ⊧* Peano] (sym : BinaryMach
       have henc : LSimEnc (0 ∷ l) (1 ∷ 1 ∷ l_sim) := by
         simpa [show tokB1 (0 : V) = 1 by classical simp [tokB1],
                show tokB0 (0 : V) = 1 by classical simp [tokB0]] using
-          LSimEnc_cons (by norm_num : (0 : V) < 3) hl
+          LSimEnc_cons vlt03 hl
       exact ⟨_, 1 ∷ 1 ∷ l_sim, bL - 1 - 1, by simpa [encode_none_V] using henc,
         le_of_eq ht_eq, run_comp s0 s1⟩
   | some b =>
       cases b with
       | false =>
           dsimp only [pushLeftSym] at h
-          obtain ⟨hp0, hp1⟩ := Installed.seq_split h (by simp)
+          obtain ⟨hp0, hp1⟩ := sq1 h
           have s0 := pushLeftBit_execV true hp0 hl.1 bL R
           simp only [↓reduceIte, exits1_app] at s0
           have hb0 : BinarySymbols (2 ∷ l_sim) (2 * len l + 1) :=
@@ -10613,12 +10589,12 @@ private theorem pushLeftSym_execV [V↓[ℒₒᵣ] ⊧* Peano] (sym : BinaryMach
           have henc : LSimEnc (1 ∷ l) (1 ∷ 2 ∷ l_sim) := by
             simpa [show tokB1 (1 : V) = 1 by classical simp [tokB1],
                    show tokB0 (1 : V) = 2 by classical simp [tokB0]] using
-              LSimEnc_cons (by norm_num : (1 : V) < 3) hl
+              LSimEnc_cons vlt13 hl
           exact ⟨_, 1 ∷ 2 ∷ l_sim, bL - 1 - 1, by simpa [encode_false_V] using henc,
             le_of_eq ht_eq, run_comp s0 s1⟩
       | true =>
           dsimp only [pushLeftSym] at h
-          obtain ⟨hp0, hp1⟩ := Installed.seq_split h (by simp)
+          obtain ⟨hp0, hp1⟩ := sq1 h
           have s0 := pushLeftBit_execV false hp0 hl.1 bL R
           simp only [Bool.false_eq_true, ↓reduceIte, exits1_app] at s0
           have hb0 : BinarySymbols (1 ∷ l_sim) (2 * len l + 1) :=
@@ -10628,7 +10604,7 @@ private theorem pushLeftSym_execV [V↓[ℒₒᵣ] ⊧* Peano] (sym : BinaryMach
           have henc : LSimEnc (2 ∷ l) (2 ∷ 1 ∷ l_sim) := by
             simpa [show tokB1 (2 : V) = 2 by classical simp [tokB1],
                    show tokB0 (2 : V) = 1 by classical simp [tokB0]] using
-              LSimEnc_cons (by norm_num : (2 : V) < 3) hl
+              LSimEnc_cons vlt23 hl
           exact ⟨_, 2 ∷ 1 ∷ l_sim, bL - 1 - 1, by simpa [encode_true_V] using henc,
             le_of_eq ht_eq, run_comp s0 s1⟩
 
@@ -10650,7 +10626,7 @@ private theorem pushRightSym_execV [V↓[ℒₒᵣ] ⊧* Peano] (sym : BinaryMac
   | none =>
       dsimp only [pushRightSym] at h
       rw [← hlen3] at h
-      obtain ⟨he0, he1⟩ := Installed.seq_split h (by simp)
+      obtain ⟨he0, he1⟩ := sq1 h
       obtain ⟨bR₁, s0⟩ := emitRight_anchor_execV false mid3 he0 hmid3 hr.1.1 u bL bR
       simp only [Bool.false_eq_true, ↓reduceIte, exits1_app] at s0
       obtain ⟨bR₂, s1⟩ := emitRight_anchor_execV false mid3 he1 hmid3
@@ -10659,14 +10635,14 @@ private theorem pushRightSym_execV [V↓[ℒₒᵣ] ⊧* Peano] (sym : BinaryMac
       have henc : RSimEnc (0 ∷ r) (concat (concat r_sim 1) 1) := by
         simpa [show tokB1 (0 : V) = 1 by classical simp [tokB1],
                show tokB0 (0 : V) = 1 by classical simp [tokB0]] using
-          RSimEnc_cons (by norm_num : (0 : V) < 3) hr
+          RSimEnc_cons vlt03 hr
       exact ⟨_, _, bR₂, by simpa [encode_none_V] using henc, le_of_eq ht_eq, run_comp s0 s1⟩
   | some b =>
       cases b with
       | false =>
           dsimp only [pushRightSym] at h
           rw [← hlen3] at h
-          obtain ⟨he0, he1⟩ := Installed.seq_split h (by simp)
+          obtain ⟨he0, he1⟩ := sq1 h
           obtain ⟨bR₁, s0⟩ := emitRight_anchor_execV false mid3 he0 hmid3 hr.1.1 u bL bR
           simp only [Bool.false_eq_true, ↓reduceIte, exits1_app] at s0
           obtain ⟨bR₂, s1⟩ := emitRight_anchor_execV true mid3 he1 hmid3
@@ -10675,12 +10651,12 @@ private theorem pushRightSym_execV [V↓[ℒₒᵣ] ⊧* Peano] (sym : BinaryMac
           have henc : RSimEnc (1 ∷ r) (concat (concat r_sim 1) 2) := by
             simpa [show tokB1 (1 : V) = 1 by classical simp [tokB1],
                    show tokB0 (1 : V) = 2 by classical simp [tokB0]] using
-              RSimEnc_cons (by norm_num : (1 : V) < 3) hr
+              RSimEnc_cons vlt13 hr
           exact ⟨_, _, bR₂, by simpa [encode_false_V] using henc, le_of_eq ht_eq, run_comp s0 s1⟩
       | true =>
           dsimp only [pushRightSym] at h
           rw [← hlen3] at h
-          obtain ⟨he0, he1⟩ := Installed.seq_split h (by simp)
+          obtain ⟨he0, he1⟩ := sq1 h
           obtain ⟨bR₁, s0⟩ := emitRight_anchor_execV true mid3 he0 hmid3 hr.1.1 u bL bR
           simp only [↓reduceIte, exits1_app] at s0
           obtain ⟨bR₂, s1⟩ := emitRight_anchor_execV false mid3 he1 hmid3
@@ -10689,7 +10665,7 @@ private theorem pushRightSym_execV [V↓[ℒₒᵣ] ⊧* Peano] (sym : BinaryMac
           have henc : RSimEnc (2 ∷ r) (concat (concat r_sim 2) 1) := by
             simpa [show tokB1 (2 : V) = 2 by classical simp [tokB1],
                    show tokB0 (2 : V) = 1 by classical simp [tokB0]] using
-              RSimEnc_cons (by norm_num : (2 : V) < 3) hr
+              RSimEnc_cons vlt23 hr
           exact ⟨_, _, bR₂, by simpa [encode_true_V] using henc, le_of_eq ht_eq, run_comp s0 s1⟩
 
 private theorem popLeftSym_execV [V↓[ℒₒᵣ] ⊧* Peano]
@@ -10702,13 +10678,13 @@ private theorem popLeftSym_execV [V↓[ℒₒᵣ] ⊧* Peano]
       t ≤ 8 * len l + 16 ∧
       runP p (state (base : V) (revApp l_sim (blanksV bL)) 0 R) t =
       state (exits (finOfSymV (fstIdx l)) : V) (revApp l_sim' (blanksV bL')) 0 R := by
-  obtain ⟨hpop1, hg0, hbr1, hbr2⟩ := Installed.seq3_split h (by simp) (by simp) (by simp)
+  obtain ⟨hpop1, hg0, hbr1, hbr2⟩ := sq3 h
   rcases nil_or_adjoin l with rfl | ⟨c, l', rfl⟩
   · have hl0 : BinarySymbols l_sim 0 := by simpa using hl.1
     obtain rfl : l_sim = 0 := (binarySymbols_zero l_sim).mp hl0
     have sp := popLeftBit_nil_execV hpop1 bL R
     rw [exits3_zero] at sp
-    have sg := gotoExit_execV 0 hg0 (blanksV (bL - 1 + 1)) 0 R (by norm_num)
+    have sg := gotoExit_execV 0 hg0 (blanksV (bL - 1 + 1)) 0 R vlt03
     have hf0 : fstIdx (0 : V) = 0 := by simp [fstIdx, pi₁_zero]
     have hs0 : sndIdx (0 : V) = 0 := by simp [sndIdx, pi₂_zero]
     rw [hf0, hs0, finOfSymV_zero]
@@ -10721,7 +10697,7 @@ private theorem popLeftSym_execV [V↓[ℒₒᵣ] ⊧* Peano]
       rw [len_adjoin]
       calc (2 * (2 * len l' + 1) + 7) + (2 * (2 * len l') + 7) + 1
           = 8 * len l' + 17 := by oring
-        _ ≤ 8 * len l' + 24 := add_le_l (by norm_num)
+        _ ≤ 8 * len l' + 24 := add_le_l vl
         _ = 8 * (len l' + 1) + 16 := by oring
     rcases sym_lt_three c hc with rfl | rfl | rfl
     · have hb1 : tokB1 (0 : V) = 1 := by classical simp [tokB1]
@@ -10731,7 +10707,7 @@ private theorem popLeftSym_execV [V↓[ℒₒᵣ] ⊧* Peano]
         (binarySymbols_succ _ _).mpr ⟨0, by norm_num, l_sim', by simp, hl'.1⟩
       have sp1 := popLeftBit_cons_execV hpop1 (Or.inl rfl) hb_mid bL R
       rw [hif1_V, exits3_one] at sp1
-      obtain ⟨hpop2, _, hg0_b, _⟩ := Installed.seq3_split hbr1 (by simp) (by simp) (by simp)
+      obtain ⟨hpop2, _, hg0_b, _⟩ := sq3 hbr1
       have sp2 := popLeftBit_cons_execV hpop2 (Or.inl rfl) hl'.1 (bL - 1 + 1 + 1) R
       rw [hif1_V, exits3_one] at sp2
       have sg := gotoExit_execV 0 hg0_b (revApp l_sim' (blanksV (bL - 1 + 1 + 1 - 1 + 1 + 1))) 0 R
@@ -10744,7 +10720,7 @@ private theorem popLeftSym_execV [V↓[ℒₒᵣ] ⊧* Peano]
         (binarySymbols_succ _ _).mpr ⟨1, by norm_num, l_sim', by simp [one_add_one_eq_two], hl'.1⟩
       have sp1 := popLeftBit_cons_execV hpop1 (Or.inl rfl) hb_mid bL R
       rw [hif1_V, exits3_one] at sp1
-      obtain ⟨hpop2, _, _, hg1_b⟩ := Installed.seq3_split hbr1 (by simp) (by simp) (by simp)
+      obtain ⟨hpop2, _, _, hg1_b⟩ := sq3 hbr1
       have sp2 := popLeftBit_cons_execV hpop2 (Or.inr rfl) hl'.1 (bL - 1 + 1 + 1) R
       rw [hif2_V, exits3_two] at sp2
       have sg := gotoExit_execV 1 hg1_b (revApp l_sim' (blanksV (bL - 1 + 1 + 1 - 1 + 1 + 1))) 0 R
@@ -10757,7 +10733,7 @@ private theorem popLeftSym_execV [V↓[ℒₒᵣ] ⊧* Peano]
         (binarySymbols_succ _ _).mpr ⟨0, by norm_num, l_sim', by simp, hl'.1⟩
       have sp1 := popLeftBit_cons_execV hpop1 (Or.inr rfl) hb_mid bL R
       rw [hif2_V, exits3_two] at sp1
-      obtain ⟨hpop2, _, hg2_b, _⟩ := Installed.seq3_split hbr2 (by simp) (by simp) (by simp)
+      obtain ⟨hpop2, _, hg2_b, _⟩ := sq3 hbr2
       have sp2 := popLeftBit_cons_execV hpop2 (Or.inl rfl) hl'.1 (bL - 1 + 1 + 1) R
       rw [hif1_V, exits3_one] at sp2
       have sg := gotoExit_execV 2 hg2_b (revApp l_sim' (blanksV (bL - 1 + 1 + 1 - 1 + 1 + 1))) 0 R
@@ -10812,7 +10788,7 @@ private theorem popRightSym_execV [V↓[ℒₒᵣ] ⊧* Peano]
     calc midSteps mid3 + 3 + midSteps mid3
         = 2 * midSteps mid3 + 3 := by oring
       _ ≤ 2 * midSteps mid3 + 8 * len (0 : V) + 16 := by
-          rw [len_nil, mul_zero, add_zero]; exact add_le_l (by norm_num)
+          rw [len_nil, mul_zero, add_zero]; exact add_le_l vl
   · obtain ⟨hc, r_sim', rfl, hr'⟩ := RSimEnc_uncons hr
     simp only [fstIdx_adjoin, sndIdx_adjoin]
     have ht_bound : midSteps mid3 + (2 * (2 * len r' + 1) + 7) + (2 * (2 * len r') + 7) +
@@ -10899,11 +10875,11 @@ private theorem cleanSimExit_execV [V↓[ℒₒᵣ] ⊧* Peano] (ex : Fin 3)
     dsimp only [mid2]; simp [midSteps, hw_cur.1, hw_x.1]; oring
   have hms3 : midSteps mid3 = lw_cur + lw_x + H + 7 := by
     dsimp only [mid3]; simp [midSteps, hw_cur.1, hw_x.1, huc.1]; oring
-  obtain ⟨hwl, r1⟩ := Installed.seq_split h.retarget (by simp)
-  obtain ⟨hcr3, r2⟩ := Installed.seq_split r1 (by simp)
-  obtain ⟨hwr1, r3⟩ := Installed.seq_split r2 (by simp)
-  obtain ⟨hcl1, r4⟩ := Installed.seq_split r3 (by simp)
-  obtain ⟨hwr2, hcl2⟩ := Installed.seq_split r4 (by simp)
+  obtain ⟨hwl, r1⟩ := sq1 h.retarget
+  obtain ⟨hcr3, r2⟩ := sq1 r1
+  obtain ⟨hwr1, r3⟩ := sq1 r2
+  obtain ⟨hcl1, r4⟩ := sq1 r3
+  obtain ⟨hwr2, hcl2⟩ := sq1 r4
   -- 1. `wipeLeft`:
   obtain ⟨t₁, bL₁, ht₁, s₁⟩ := wipeLeft_execV hwl hu bL (chainRight mid3 v bR)
   rw [exits1_app] at s₁
@@ -10944,7 +10920,7 @@ private theorem cleanSimExit_execV [V↓[ℒₒᵣ] ⊧* Peano] (ex : Fin 3)
       _ = (mu + 4) * (mu + 4) + (mv + 4) * (mv + 4) + (H + 5) * (H + 5) +
             2 * (lw_cur + lw_x) + 2 * H + 14 := by oring
       _ ≤ (mu + 4) * (mu + 4) + (mv + 4) * (mv + 4) + (H + 5) * (H + 5) +
-            2 * (lw_cur + lw_x) + 2 * H + 20 := add_le_l (by norm_num)
+            2 * (lw_cur + lw_x) + 2 * H + 20 := add_le_l vl
   · conv_rhs at s₆ => rw [← revApp_nil (blanksV bL₁)]
     exact run_comp2 (run_comp2 (run_comp s₁ s₂) s₃ s₄) s₅ s₆
 
@@ -10996,14 +10972,35 @@ private theorem simExecActive_execV [V↓[ℒₒᵣ] ⊧* Peano]
         _ ≤ 4 * len (leftTape s) + 6 * (q' : V) + 16 := by
             calc 2 * ((2 * len (leftTape s) + 2) + (3 * (q' : V) + 2) + 1) + 5
                 = 4 * len (leftTape s) + 6 * (q' : V) + 15 := by oring
-              _ ≤ 4 * len (leftTape s) + 6 * (q' : V) + 16 := add_le_l (by norm_num)
+              _ ≤ 4 * len (leftTape s) + 6 * (q' : V) + 16 := add_le_l vl
     exact mul_le_V hidx_le h2_le
+  have fin_w : ∀ (d op' : Nat), d ≤ 2 →
+      Installed ((pushUnaryIdx (3 * q' + d)).retarget (fun _ => (2 : Fin 3))) p base exits →
+      ArithmeticExecution.action (q' : V) (op' : V) s = state (q' : V) (leftTape s) (d : V) (rightTape s) →
+      let a := ArithmeticExecution.action (q' : V) (op' : V) s
+      ∃ t' l' r' bL' bR' : V, label a = (q' : V) ∧ head a < 3 ∧
+        len (leftTape a) ≤ len (leftTape s) + 1 ∧ len (rightTape a) ≤ len (rightTape s) + 1 ∧
+        LSimEnc (leftTape a) l' ∧ RSimEnc (rightTape a) r' ∧ t' ≤ Bnd ∧
+        runP p (anchorCfg base l_sim bL mid3 r_sim bR) t' =
+          anchorCfg (exits 2) (repeatCons 2 (3 * label a + head a) (1 ∷ l')) bL' mid3 r' bR' := by
+    intro d op' hd hpu hact
+    obtain ⟨t₃, bL', ht₃, s₃⟩ := pushUnaryIdx_execV (3 * q' + d) hpu.retarget hl.1 bL (chainRight mid3 r_sim bR)
+    rw [show ((3 * q' + d : Nat) : V) = 3 * (q' : V) + (d : V) by push_cast; rfl] at s₃
+    refine ⟨t₃, l_sim, r_sim, bL', bR, ?_⟩
+    rw [hact, state_label, state_head, state_left, state_right]
+    refine ⟨rfl, by exact_mod_cast (by omega : d < 3), le_self_add, le_self_add, hl, hr, ?_, s₃⟩
+    dsimp only [Bnd]
+    calc t₃ ≤ (3 * (q' : V) + 3) * (4 * len (leftTape s) + 6 * (q' : V) + 16) := le_trans ht₃ (hpu_bound d hd le_self_add)
+      _ ≤ (6 * midSteps mid3 + 8 * len (leftTape s) + 8 * len (rightTape s)) +
+            (3 * (q' : V) + 3) * (4 * len (leftTape s) + 6 * (q' : V) + 16) := le_add_self
+      _ ≤ (6 * midSteps mid3 + 8 * len (leftTape s) + 8 * len (rightTape s) +
+            (3 * (q' : V) + 3) * (4 * len (leftTape s) + 6 * (q' : V) + 16)) + 32 := le_self_add
   rcases (show op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 4 ∨ op = 5 by omega) with
     rfl | rfl | rfl | rfl | rfl
   · -- `op = 1` (move left):
     dsimp only [simExecActive, ↓reduceIte] at h
-    obtain ⟨hpr, hseq⟩ := Installed.seq_split h (by simp)
-    obtain ⟨hpl, hpu0, hpu1, hpu2⟩ := Installed.seq3_split hseq (by simp) (by simp) (by simp)
+    obtain ⟨hpr, hseq⟩ := sq1 h
+    obtain ⟨hpl, hpu0, hpu1, hpu2⟩ := sq3 hseq
     obtain ⟨t₁, r_sim', bR₁, hr', ht₁, s₁⟩ := pushRightSym_execV sym mid3 hlen3 hpr hmid3 hr
       l_sim bL bR
     rw [exits1_app] at s₁
@@ -11033,45 +11030,33 @@ private theorem simExecActive_execV [V↓[ℒₒᵣ] ⊧* Peano]
               (2 * midSteps mid3 + 4) := le_self_add
         _ = 6 * midSteps mid3 + 8 * len (leftTape s) + 8 * len (rightTape s) +
               (3 * (q' : V) + 3) * (4 * len (leftTape s) + 6 * (q' : V) + 16) + 32 := by oring
+    have fin1 : ∀ (d : Nat) {b_pu : Nat} {ex_pu : Fin 3 → Nat}, d ≤ 2 → fstIdx (leftTape s) = (d : V) →
+        Installed ((pushUnaryIdx (3 * q' + d)).retarget (fun _ => (2 : Fin 3))) p b_pu ex_pu → ex_pu 2 = exits 2 →
+        runP p (state ((base + (pushRightSym sym).len : Nat) : V) (revApp l_sim (blanksV bL)) 0 (chainRight mid3 r_sim' bR₁)) t₂ =
+          state (b_pu : V) (revApp l_sim' (blanksV bL₁)) 0 (chainRight mid3 r_sim' bR₁) →
+        let a := ArithmeticExecution.action (q' : V) ((1 : Nat) : V) s
+        ∃ t' l' r' bL' bR' : V, label a = (q' : V) ∧ head a < 3 ∧
+          len (leftTape a) ≤ len (leftTape s) + 1 ∧ len (rightTape a) ≤ len (rightTape s) + 1 ∧
+          LSimEnc (leftTape a) l' ∧ RSimEnc (rightTape a) r' ∧ t' ≤ Bnd ∧
+          runP p (anchorCfg base l_sim bL mid3 r_sim bR) t' =
+            anchorCfg (exits 2) (repeatCons 2 (3 * label a + head a) (1 ∷ l')) bL' mid3 r' bR' := by
+      intro d b_pu ex_pu hd hfd hpu hex_pu hs2_d
+      obtain ⟨t₃, bL', ht₃, s₃⟩ := pushUnaryIdx_execV (3 * q' + d) hpu.retarget hl'.1 bL₁ (chainRight mid3 r_sim' bR₁)
+      rw [hex_pu, show ((3 * q' + d : Nat) : V) = 3 * (q' : V) + fstIdx (leftTape s) by
+        rw [hfd, Nat.cast_add, Nat.cast_mul]; rfl] at s₃
+      refine ⟨t₁ + t₂ + t₃, l_sim', r_sim', bL', bR₁, ?_⟩
+      rw [hact1, state_label, state_head, state_left, state_right, len_adjoin]
+      exact ⟨rfl, hfst_lt, le_trans (len_sndIdx_le _) le_self_add, le_refl _, hl', hr',
+        ht12_pre (le_trans ht₃ (hpu_bound d hd hmu')), run_comp2 s₁ hs2_d s₃⟩
     rcases sym_lt_three (fstIdx (leftTape s)) hfst_lt with hf0 | hf1 | hf2
-    · rw [hf0, finOfSymV_zero, exits3_zero] at s₂
-      obtain ⟨t₃, bL', ht₃, s₃⟩ := pushUnaryIdx_execV (3 * q' + 0) hpu0.retarget hl'.1 bL₁
-        (chainRight mid3 r_sim' bR₁)
-      have hidx_eq : (((3 * q' + 0 : Nat) : V)) = 3 * (q' : V) + fstIdx (leftTape s) := by
-        rw [hf0]; simp
-      rw [hidx_eq] at s₃
-      refine ⟨t₁ + t₂ + t₃, l_sim', r_sim', bL', bR₁, ?_⟩
-      rw [hact1, state_label, state_head, state_left, state_right, len_adjoin]
-      exact ⟨rfl, hfst_lt, le_trans (len_sndIdx_le _) le_self_add, le_refl _, hl', hr',
-        ht12_pre (le_trans ht₃ (hpu_bound 0 (by omega) hmu')),
-        run_comp2 s₁ s₂ s₃⟩
-    · rw [hf1, finOfSymV_one, exits3_one] at s₂
-      obtain ⟨t₃, bL', ht₃, s₃⟩ := pushUnaryIdx_execV (3 * q' + 1) hpu1.retarget hl'.1 bL₁
-        (chainRight mid3 r_sim' bR₁)
-      have hidx_eq : (((3 * q' + 1 : Nat) : V)) = 3 * (q' : V) + fstIdx (leftTape s) := by
-        rw [hf1]; simp
-      rw [hidx_eq] at s₃
-      refine ⟨t₁ + t₂ + t₃, l_sim', r_sim', bL', bR₁, ?_⟩
-      rw [hact1, state_label, state_head, state_left, state_right, len_adjoin]
-      exact ⟨rfl, hfst_lt, le_trans (len_sndIdx_le _) le_self_add, le_refl _, hl', hr',
-        ht12_pre (le_trans ht₃ (hpu_bound 1 (by omega) hmu')),
-        run_comp2 s₁ s₂ s₃⟩
-    · rw [hf2, finOfSymV_two, exits3_two] at s₂
-      obtain ⟨t₃, bL', ht₃, s₃⟩ := pushUnaryIdx_execV (3 * q' + 2) hpu2.retarget hl'.1 bL₁
-        (chainRight mid3 r_sim' bR₁)
-      have hidx_eq : (((3 * q' + 2 : Nat) : V)) = 3 * (q' : V) + fstIdx (leftTape s) := by
-        rw [hf2, Nat.cast_add, Nat.cast_mul]; simp
-      rw [hidx_eq] at s₃
-      refine ⟨t₁ + t₂ + t₃, l_sim', r_sim', bL', bR₁, ?_⟩
-      rw [hact1, state_label, state_head, state_left, state_right, len_adjoin]
-      exact ⟨rfl, hfst_lt, le_trans (len_sndIdx_le _) le_self_add, le_refl _, hl', hr',
-        ht12_pre (le_trans ht₃ (hpu_bound 2 (by omega) hmu')),
-        run_comp2 s₁ s₂ s₃⟩
+    · rw [hf0, finOfSymV_zero, exits3_zero] at s₂; exact fin1 0 (by omega) (hf0.trans Nat.cast_zero.symm) hpu0 rfl s₂
+    · rw [hf1, finOfSymV_one, exits3_one] at s₂; exact fin1 1 (by omega) (hf1.trans Nat.cast_one.symm) hpu1 rfl s₂
+    · rw [hf2, finOfSymV_two, exits3_two] at s₂; exact fin1 2 (by omega) (by rw [hf2]; norm_num) hpu2 rfl s₂
   · -- `op = 2` (move right):
     have h21 : ¬((2 : Nat) = 1) := by decide
     dsimp only [simExecActive, h21, ↓reduceIte] at h
-    obtain ⟨hpl, hseq⟩ := Installed.seq_split h (by simp)
-    obtain ⟨hpr, hpu0, hpu1, hpu2⟩ := Installed.seq3_split hseq (by simp) (by simp) (by simp)
+    obtain ⟨hpl, hseq⟩ := sq1 h
+    obtain ⟨hpr, hpu0, hpu1, hpu2⟩ := sq3 hseq
     obtain ⟨t₁, l_sim', bL₁, hl', ht₁, s₁⟩ := pushLeftSym_execV sym hpl hl bL
       (chainRight mid3 r_sim bR)
     rw [exits1_app] at s₁
@@ -11101,109 +11086,40 @@ private theorem simExecActive_execV [V↓[ℒₒᵣ] ⊧* Peano]
               (4 * midSteps mid3 + 4) := le_self_add
         _ = 6 * midSteps mid3 + 8 * len (leftTape s) + 8 * len (rightTape s) +
               (3 * (q' : V) + 3) * (4 * len (leftTape s) + 6 * (q' : V) + 16) + 32 := by oring
+    have fin2 : ∀ (d : Nat) {b_pu : Nat} {ex_pu : Fin 3 → Nat}, d ≤ 2 → fstIdx (rightTape s) = (d : V) →
+        Installed ((pushUnaryIdx (3 * q' + d)).retarget (fun _ => (2 : Fin 3))) p b_pu ex_pu → ex_pu 2 = exits 2 →
+        runP p (state ((base + (pushLeftSym sym).len : Nat) : V) (revApp l_sim' (blanksV bL₁)) 0 (chainRight mid3 r_sim bR)) t₂ =
+          state (b_pu : V) (revApp l_sim' (blanksV bL₁)) 0 (chainRight mid3 r_sim' bR₁) →
+        let a := ArithmeticExecution.action (q' : V) ((2 : Nat) : V) s
+        ∃ t' l' r' bL' bR' : V, label a = (q' : V) ∧ head a < 3 ∧
+          len (leftTape a) ≤ len (leftTape s) + 1 ∧ len (rightTape a) ≤ len (rightTape s) + 1 ∧
+          LSimEnc (leftTape a) l' ∧ RSimEnc (rightTape a) r' ∧ t' ≤ Bnd ∧
+          runP p (anchorCfg base l_sim bL mid3 r_sim bR) t' =
+            anchorCfg (exits 2) (repeatCons 2 (3 * label a + head a) (1 ∷ l')) bL' mid3 r' bR' := by
+      intro d b_pu ex_pu hd hfd hpu hex_pu hs2_d
+      obtain ⟨t₃, bL', ht₃, s₃⟩ := pushUnaryIdx_execV (3 * q' + d) hpu.retarget hl'.1 bL₁ (chainRight mid3 r_sim' bR₁)
+      rw [hex_pu, show ((3 * q' + d : Nat) : V) = 3 * (q' : V) + fstIdx (rightTape s) by
+        rw [hfd, Nat.cast_add, Nat.cast_mul]; rfl] at s₃
+      refine ⟨t₁ + t₂ + t₃, l_sim', r_sim', bL', bR₁, ?_⟩
+      rw [hact2, state_label, state_head, state_left, state_right, len_adjoin]
+      exact ⟨rfl, hfst_lt, le_refl _, le_trans (len_sndIdx_le _) le_self_add, hl', hr',
+        ht12_pre (le_trans ht₃ (hpu_bound d hd hmu')), run_comp2 s₁ hs2_d s₃⟩
     rcases sym_lt_three (fstIdx (rightTape s)) hfst_lt with hf0 | hf1 | hf2
-    · rw [hf0, finOfSymV_zero, exits3_zero] at s₂
-      obtain ⟨t₃, bL', ht₃, s₃⟩ := pushUnaryIdx_execV (3 * q' + 0) hpu0.retarget hl'.1 bL₁
-        (chainRight mid3 r_sim' bR₁)
-      have hidx_eq : (((3 * q' + 0 : Nat) : V)) = 3 * (q' : V) + fstIdx (rightTape s) := by
-        rw [hf0]; simp
-      rw [hidx_eq] at s₃
-      refine ⟨t₁ + t₂ + t₃, l_sim', r_sim', bL', bR₁, ?_⟩
-      rw [hact2, state_label, state_head, state_left, state_right, len_adjoin]
-      exact ⟨rfl, hfst_lt, le_refl _, le_trans (len_sndIdx_le _) le_self_add, hl', hr',
-        ht12_pre (le_trans ht₃ (hpu_bound 0 (by omega) hmu')),
-        run_comp2 s₁ s₂ s₃⟩
-    · rw [hf1, finOfSymV_one, exits3_one] at s₂
-      obtain ⟨t₃, bL', ht₃, s₃⟩ := pushUnaryIdx_execV (3 * q' + 1) hpu1.retarget hl'.1 bL₁
-        (chainRight mid3 r_sim' bR₁)
-      have hidx_eq : (((3 * q' + 1 : Nat) : V)) = 3 * (q' : V) + fstIdx (rightTape s) := by
-        rw [hf1]; simp
-      rw [hidx_eq] at s₃
-      refine ⟨t₁ + t₂ + t₃, l_sim', r_sim', bL', bR₁, ?_⟩
-      rw [hact2, state_label, state_head, state_left, state_right, len_adjoin]
-      exact ⟨rfl, hfst_lt, le_refl _, le_trans (len_sndIdx_le _) le_self_add, hl', hr',
-        ht12_pre (le_trans ht₃ (hpu_bound 1 (by omega) hmu')),
-        run_comp2 s₁ s₂ s₃⟩
-    · rw [hf2, finOfSymV_two, exits3_two] at s₂
-      obtain ⟨t₃, bL', ht₃, s₃⟩ := pushUnaryIdx_execV (3 * q' + 2) hpu2.retarget hl'.1 bL₁
-        (chainRight mid3 r_sim' bR₁)
-      have hidx_eq : (((3 * q' + 2 : Nat) : V)) = 3 * (q' : V) + fstIdx (rightTape s) := by
-        rw [hf2, Nat.cast_add, Nat.cast_mul]; simp
-      rw [hidx_eq] at s₃
-      refine ⟨t₁ + t₂ + t₃, l_sim', r_sim', bL', bR₁, ?_⟩
-      rw [hact2, state_label, state_head, state_left, state_right, len_adjoin]
-      exact ⟨rfl, hfst_lt, le_refl _, le_trans (len_sndIdx_le _) le_self_add, hl', hr',
-        ht12_pre (le_trans ht₃ (hpu_bound 2 (by omega) hmu')),
-        run_comp2 s₁ s₂ s₃⟩
-  · -- `op = 3` (write `0`):
-    dsimp only [simExecActive, show ¬(3 = 1) by decide, show ¬(3 = 2) by decide, ↓reduceIte] at h
-    obtain ⟨t₃, bL', ht₃, s₃⟩ := pushUnaryIdx_execV (3 * q' + 0) h.retarget hl.1 bL
-      (chainRight mid3 r_sim bR)
-    have hact3 : ArithmeticExecution.action (q' : V) ((3 : Nat) : V) s =
-        state (q' : V) (leftTape s) 0 (rightTape s) := by
-      have hne1 : ¬(((3 : Nat) : V) = 1) := by norm_num
-      have hne2 : ¬(((3 : Nat) : V) = 2) := by norm_num
-      have heq3 : (((3 : Nat) : V) = 3) := by norm_num
-      simp [ArithmeticExecution.action, hne1, hne2, heq3]
-    have hidx_eq : (((3 * q' + 0 : Nat) : V)) = 3 * (q' : V) + 0 := by simp
-    rw [hidx_eq] at s₃
-    refine ⟨t₃, l_sim, r_sim, bL', bR, ?_⟩
-    rw [hact3, state_label, state_head, state_left, state_right]
-    refine ⟨rfl, by norm_num, le_self_add, le_self_add, hl, hr, ?_, s₃⟩
-    calc t₃ ≤ (3 * (q' : V) + 3) * (4 * len (leftTape s) + 6 * (q' : V) + 16) :=
-          le_trans ht₃ (hpu_bound 0 (by omega) le_self_add)
-      _ ≤ (6 * midSteps mid3 + 8 * len (leftTape s) + 8 * len (rightTape s)) +
-            (3 * (q' : V) + 3) * (4 * len (leftTape s) + 6 * (q' : V) + 16) := le_add_self
-      _ ≤ (6 * midSteps mid3 + 8 * len (leftTape s) + 8 * len (rightTape s) +
-            (3 * (q' : V) + 3) * (4 * len (leftTape s) + 6 * (q' : V) + 16)) + 32 := le_self_add
-  · -- `op = 4` (write `1`):
-    dsimp only [simExecActive, show ¬(4 = 1) by decide, show ¬(4 = 2) by decide,
-      show ¬(4 = 3) by decide, ↓reduceIte] at h
-    obtain ⟨t₃, bL', ht₃, s₃⟩ := pushUnaryIdx_execV (3 * q' + 1) h.retarget hl.1 bL
-      (chainRight mid3 r_sim bR)
-    have hact4 : ArithmeticExecution.action (q' : V) ((4 : Nat) : V) s =
-        state (q' : V) (leftTape s) 1 (rightTape s) := by
-      have hne1 : ¬(((4 : Nat) : V) = 1) := by norm_num
-      have hne2 : ¬(((4 : Nat) : V) = 2) := by norm_num
-      have hne3 : ¬(((4 : Nat) : V) = 3) := by norm_num
-      have heq4 : (((4 : Nat) : V) = 4) := by norm_num
-      simp [ArithmeticExecution.action, hne1, hne2, hne3, heq4]
-    have hidx_eq : (((3 * q' + 1 : Nat) : V)) = 3 * (q' : V) + 1 := by simp
-    rw [hidx_eq] at s₃
-    refine ⟨t₃, l_sim, r_sim, bL', bR, ?_⟩
-    rw [hact4, state_label, state_head, state_left, state_right]
-    refine ⟨rfl, by norm_num, le_self_add, le_self_add, hl, hr, ?_, s₃⟩
-    calc t₃ ≤ (3 * (q' : V) + 3) * (4 * len (leftTape s) + 6 * (q' : V) + 16) :=
-          le_trans ht₃ (hpu_bound 1 (by omega) le_self_add)
-      _ ≤ (6 * midSteps mid3 + 8 * len (leftTape s) + 8 * len (rightTape s)) +
-            (3 * (q' : V) + 3) * (4 * len (leftTape s) + 6 * (q' : V) + 16) := le_add_self
-      _ ≤ (6 * midSteps mid3 + 8 * len (leftTape s) + 8 * len (rightTape s) +
-            (3 * (q' : V) + 3) * (4 * len (leftTape s) + 6 * (q' : V) + 16)) + 32 := le_self_add
-  · -- `op = 5` (write `2`):
-    dsimp only [simExecActive, show ¬(5 = 1) by decide, show ¬(5 = 2) by decide,
+    · rw [hf0, finOfSymV_zero, exits3_zero] at s₂; exact fin2 0 (by omega) (hf0.trans Nat.cast_zero.symm) hpu0 rfl s₂
+    · rw [hf1, finOfSymV_one, exits3_one] at s₂; exact fin2 1 (by omega) (hf1.trans Nat.cast_one.symm) hpu1 rfl s₂
+    · rw [hf2, finOfSymV_two, exits3_two] at s₂; exact fin2 2 (by omega) (by rw [hf2]; norm_num) hpu2 rfl s₂
+  · dsimp only [simExecActive, show ¬(3 = 1) by decide, show ¬(3 = 2) by decide, ↓reduceIte] at h
+    exact fin_w 0 3 (by omega) h
+      (by simp [ArithmeticExecution.action, show ¬(((3 : Nat) : V) = 1) by norm_num, show ¬(((3 : Nat) : V) = 2) by norm_num])
+  · dsimp only [simExecActive, show ¬(4 = 1) by decide, show ¬(4 = 2) by decide, show ¬(4 = 3) by decide, ↓reduceIte] at h
+    exact fin_w 1 4 (by omega) h (by
+      simp [ArithmeticExecution.action, show ¬(((4 : Nat) : V) = 1) by norm_num,
+        show ¬(((4 : Nat) : V) = 2) by norm_num, show ¬(((4 : Nat) : V) = 3) by norm_num])
+  · dsimp only [simExecActive, show ¬(5 = 1) by decide, show ¬(5 = 2) by decide,
       show ¬(5 = 3) by decide, show ¬(5 = 4) by decide, ↓reduceIte] at h
-    obtain ⟨t₃, bL', ht₃, s₃⟩ := pushUnaryIdx_execV (3 * q' + 2) h.retarget hl.1 bL
-      (chainRight mid3 r_sim bR)
-    have hact5 : ArithmeticExecution.action (q' : V) ((5 : Nat) : V) s =
-        state (q' : V) (leftTape s) 2 (rightTape s) := by
-      have hne1 : ¬(((5 : Nat) : V) = 1) := by norm_num
-      have hne2 : ¬(((5 : Nat) : V) = 2) := by norm_num
-      have hne3 : ¬(((5 : Nat) : V) = 3) := by norm_num
-      have hne4 : ¬(((5 : Nat) : V) = 4) := by norm_num
-      have heq5 : (((5 : Nat) : V) = 5) := by norm_num
-      simp [ArithmeticExecution.action, hne1, hne2, hne3, hne4, heq5]
-    have hidx_eq : (((3 * q' + 2 : Nat) : V)) = 3 * (q' : V) + 2 := by
-      rw [Nat.cast_add, Nat.cast_mul]; simp
-    rw [hidx_eq] at s₃
-    refine ⟨t₃, l_sim, r_sim, bL', bR, ?_⟩
-    rw [hact5, state_label, state_head, state_left, state_right]
-    refine ⟨rfl, by norm_num, le_self_add, le_self_add, hl, hr, ?_, s₃⟩
-    calc t₃ ≤ (3 * (q' : V) + 3) * (4 * len (leftTape s) + 6 * (q' : V) + 16) :=
-          le_trans ht₃ (hpu_bound 2 (by omega) le_self_add)
-      _ ≤ (6 * midSteps mid3 + 8 * len (leftTape s) + 8 * len (rightTape s)) +
-            (3 * (q' : V) + 3) * (4 * len (leftTape s) + 6 * (q' : V) + 16) := le_add_self
-      _ ≤ (6 * midSteps mid3 + 8 * len (leftTape s) + 8 * len (rightTape s) +
-            (3 * (q' : V) + 3) * (4 * len (leftTape s) + 6 * (q' : V) + 16)) + 32 := le_self_add
+    exact fin_w 2 5 (by omega) h (by
+      simp [ArithmeticExecution.action, show ¬(((5 : Nat) : V) = 1) by norm_num,
+        show ¬(((5 : Nat) : V) = 2) by norm_num, show ¬(((5 : Nat) : V) = 3) by norm_num, show ¬(((5 : Nat) : V) = 4) by norm_num])
 
 private theorem simDispatchList_reach_idx [V↓[ℒₒᵣ] ⊧* Peano]
     (p_cand : BinaryMachine.Program) :
@@ -11215,46 +11131,46 @@ private theorem simDispatchList_reach_idx [V↓[ℒₒᵣ] ⊧* Peano]
           Installed (simHandleIdx p_cand xs[j]) p b_j exits ∧
           t ≤ ((j : V) + 1) * (2 * mu + 2 * (j : V) + 9) ∧
           runP p (state (base : V) (revApp (repeatCons 2 (j : V) (1 ∷ l_sim)) (blanksV bL)) 0 R) t =
-          state (b_j : V) (revApp l_sim (blanksV bL')) 0 R
-  | _, [], hj, _, _, _, _, _, _, _, _, _ => absurd hj (Nat.not_lt_zero _)
-  | 0, idx₀ :: rest, _, p, base, exits, h, l_sim, mu, hl_bs, bL, R => by
+          state (b_j : V) (revApp l_sim (blanksV bL')) 0 R := by
+  intro j xs; induction xs generalizing j with
+  | nil => intro hj; exact absurd hj (Nat.not_lt_zero _)
+  | cons idx₀ rest ih =>
+      intro hj p base exits h l_sim mu hl_bs bL R
       dsimp only [simDispatchList] at h
-      obtain ⟨hpop, _, hhandle, _⟩ := Installed.seq3_split h (by simp) (by simp) (by simp)
-      have sp := popLeftBit_cons_execV hpop (Or.inl rfl) hl_bs bL R
-      rw [hif1_V, exits3_one] at sp
-      refine ⟨_, 2 * mu + 7, bL - 1 + 1 + 1, hhandle, ?_, by simpa using sp⟩
-      calc 2 * mu + 7 ≤ 2 * mu + 9 := add_le_l (by norm_num)
-        _ = (((0 : Nat) : V) + 1) * (2 * mu + 2 * ((0 : Nat) : V) + 9) := by simp
-  | j + 1, idx₀ :: rest, hj, p, base, exits, h, l_sim, mu, hl_bs, bL, R => by
-      dsimp only [simDispatchList] at h
-      obtain ⟨hpop, _, _, hrest⟩ := Installed.seq3_split h (by simp) (by simp) (by simp)
-      have hb1 : BinarySymbols (1 ∷ l_sim) (mu + 1) :=
-        (binarySymbols_succ _ _).mpr ⟨0, by norm_num, l_sim, by simp, hl_bs⟩
-      have hbj : BinarySymbols (repeatCons 2 (j : V) (1 ∷ l_sim)) ((mu + 1) + (j : V)) := by
-        rw [repeatCons_eq_vecApp, add_comm (mu + 1)]
-        exact binarySymbols_vecApp (binarySymbols_repeatCons (Or.inr rfl) (j : V)) hb1
-      have hrep_succ : repeatCons 2 (((j + 1 : Nat) : V)) (1 ∷ l_sim) =
-          2 ∷ repeatCons 2 (j : V) (1 ∷ l_sim) := by
-        rw [Nat.cast_add, Nat.cast_one, repeatCons_succ]
-      have sp := popLeftBit_cons_execV hpop (Or.inr rfl) hbj bL R
-      rw [hif2_V, exits3_two] at sp
-      have hj' : j < rest.length := Nat.lt_of_succ_lt_succ hj
-      obtain ⟨b_j, t', bL', hh_j, ht', s_rec⟩ :=
-        simDispatchList_reach_idx p_cand j rest hj' hrest hl_bs (bL - 1 + 1 + 1) R
-      rw [hrep_succ]
-      refine ⟨b_j, (2 * ((mu + 1) + (j : V)) + 7) + t', bL', hh_j, ?_, run_comp sp s_rec⟩
-      rw [Nat.cast_add, Nat.cast_one]
-      have h1 : 2 * ((mu + 1) + (j : V)) + 7 ≤ 2 * mu + 2 * ((j : V) + 1) + 9 := by
-        calc 2 * ((mu + 1) + (j : V)) + 7 = 2 * mu + 2 * ((j : V) + 1) + 7 := by oring
-          _ ≤ 2 * mu + 2 * ((j : V) + 1) + 9 := add_le_l (by norm_num)
-      have h2 : ((j : V) + 1) * (2 * mu + 2 * (j : V) + 9) ≤
-          ((j : V) + 1) * (2 * mu + 2 * ((j : V) + 1) + 9) :=
-        mlL
-          (add_le_r (add_le_l (mlL le_self_add)))
-      calc (2 * ((mu + 1) + (j : V)) + 7) + t'
-          ≤ (2 * mu + 2 * ((j : V) + 1) + 9) + ((j : V) + 1) * (2 * mu + 2 * ((j : V) + 1) + 9) :=
-            add_le_add h1 (le_trans ht' h2)
-        _ = (((j : V) + 1) + 1) * (2 * mu + 2 * ((j : V) + 1) + 9) := by oring
+      obtain ⟨hpop, _, hhandle, hrest⟩ := sq3 h
+      cases j with
+      | zero =>
+          have sp := popLeftBit_cons_execV hpop (Or.inl rfl) hl_bs bL R
+          rw [hif1_V, exits3_one] at sp
+          refine ⟨_, 2 * mu + 7, bL - 1 + 1 + 1, hhandle, ?_, by simpa using sp⟩
+          calc 2 * mu + 7 ≤ 2 * mu + 9 := add_le_l vl
+            _ = (((0 : Nat) : V) + 1) * (2 * mu + 2 * ((0 : Nat) : V) + 9) := by simp
+      | succ j =>
+          have hb1 : BinarySymbols (1 ∷ l_sim) (mu + 1) :=
+            (binarySymbols_succ _ _).mpr ⟨0, by norm_num, l_sim, by simp, hl_bs⟩
+          have hbj : BinarySymbols (repeatCons 2 (j : V) (1 ∷ l_sim)) ((mu + 1) + (j : V)) := by
+            rw [repeatCons_eq_vecApp, add_comm (mu + 1)]
+            exact binarySymbols_vecApp (binarySymbols_repeatCons (Or.inr rfl) (j : V)) hb1
+          have hrep_succ : repeatCons 2 (((j + 1 : Nat) : V)) (1 ∷ l_sim) =
+              2 ∷ repeatCons 2 (j : V) (1 ∷ l_sim) := by
+            rw [Nat.cast_add, Nat.cast_one, repeatCons_succ]
+          have sp := popLeftBit_cons_execV hpop (Or.inr rfl) hbj bL R
+          rw [hif2_V, exits3_two] at sp
+          obtain ⟨b_j, t', bL', hh_j, ht', s_rec⟩ :=
+            ih j (Nat.lt_of_succ_lt_succ hj) hrest hl_bs (bL - 1 + 1 + 1) R
+          rw [hrep_succ]
+          refine ⟨b_j, (2 * ((mu + 1) + (j : V)) + 7) + t', bL', hh_j, ?_, run_comp sp s_rec⟩
+          rw [Nat.cast_add, Nat.cast_one]
+          have h1 : 2 * ((mu + 1) + (j : V)) + 7 ≤ 2 * mu + 2 * ((j : V) + 1) + 9 := by
+            calc 2 * ((mu + 1) + (j : V)) + 7 = 2 * mu + 2 * ((j : V) + 1) + 7 := by oring
+              _ ≤ 2 * mu + 2 * ((j : V) + 1) + 9 := add_le_l vl
+          have h2 : ((j : V) + 1) * (2 * mu + 2 * (j : V) + 9) ≤
+              ((j : V) + 1) * (2 * mu + 2 * ((j : V) + 1) + 9) :=
+            mlL (add_le_r (add_le_l (mlL le_self_add)))
+          calc (2 * ((mu + 1) + (j : V)) + 7) + t'
+              ≤ (2 * mu + 2 * ((j : V) + 1) + 9) + ((j : V) + 1) * (2 * mu + 2 * ((j : V) + 1) + 9) :=
+                add_le_add h1 (le_trans ht' h2)
+            _ = (((j : V) + 1) + 1) * (2 * mu + 2 * ((j : V) + 1) + 9) := by oring
 
 private theorem sym_of_lt_three_V {h_v : V} (hh : h_v < 3) :
     ∃ sym : BinaryMachine.Symbol, h_v = ((Encodable.encode sym : Nat) : V) := by
@@ -11407,7 +11323,7 @@ private theorem simBounded_loop_execV [V↓[ℒₒᵣ] ⊧* Peano] (e : Nat)
     rw [ArithmeticCorrespondence.encode_decodeProgram]
   have hlen_e : len (e : V) = (P : V) := by
     rw [← he_enc, len_encode_natCast]
-  have h1_R : (1 : V) ≤ R := le_trans (by norm_num : (1 : V) ≤ 8) h8_R
+  have h1_R : (1 : V) ≤ R := le_trans vle18 h8_R
   have hdisp_bound : ∀ {t_d mu : V} (idx : Nat), idx < 3 * P → mu ≤ 2 * R →
       t_d ≤ ((idx : V) + 1) * (2 * mu + 2 * (idx : V) + 9) →
       t_d ≤ 36 * ((P : V) + 1) * R := by
@@ -11487,10 +11403,9 @@ private theorem simBounded_loop_execV [V↓[ℒₒᵣ] ⊧* Peano] (e : Nat)
       le_trans hlen_r (le_trans (add_le_l hm_le_H) hlqH_R)
     have hmu_R : 2 * len (leftTape s) ≤ 2 * R := mlL hl_R
     have hmv_R : 2 * len (rightTape s) ≤ 2 * R := mlL hr_R
-    have hlab_num : label s < ORingStructure.numeral P := by
-      simpa [numeral_eq_natCast] using hlab
+    have hlab_num : label s < ORingStructure.numeral P := by rwa [numeral_eq_natCast]
     obtain ⟨⟨q_nat, hq_lt⟩, hq_num⟩ := lt_numeral_iff.mp hlab_num
-    have hq_eq : label s = (q_nat : V) := by simpa [numeral_eq_natCast] using hq_num
+    have hq_eq : label s = (q_nat : V) := by rwa [← numeral_eq_natCast]
     obtain ⟨sym, hsym_eq⟩ := sym_of_lt_three_V hhd
     have henc_val : (sym = none ∧ Encodable.encode sym = 0) ∨
         (sym = some false ∧ Encodable.encode sym = 1) ∨
@@ -11515,13 +11430,28 @@ private theorem simBounded_loop_execV [V↓[ℒₒᵣ] ⊧* Peano] (e : Nat)
         simp [hm1, symOfMod3]
       · have hm2 : idx % 3 = 2 := by dsimp only [idx]; omega
         simp [hm2, symOfMod3]
-    have hj_len : idx < (List.range (3 * P)).length := by simpa using hidx_lt
+    have hj_len : idx < (List.range (3 * P)).length := (List.length_range).symm ▸ hidx_lt
     obtain ⟨b_idx, t_d, bL₁, hh_raw, ht_d, s_disp⟩ :=
       simDispatchList_reach_idx p_cand idx (List.range (3 * P)) hj_len hdisp hl.1 bL₀
         (chainRight [w_cur, w_x, unaryCounter m_done r_fuel] r_sim bR₀)
     rw [List.getElem_range] at hh_raw
     rw [hidx_v] at s_disp
     have htd_R : t_d ≤ 36 * ((P : V) + 1) * R := hdisp_bound idx hidx_lt hmu_R ht_d
+    have hcl0 : ArithmeticEvaluator.evaluate (e : V) q_x H ≠ 2 →
+        Installed (cleanSimExit 0) p b_idx (exits3 (exits 0) (exits 1) bLoop) →
+        ∃ t bL' bR' : V,
+          t ≤ CleanBnd ∧
+          runP p (anchorCfg bLoop (repeatCons 2 (3 * label s + head s) (1 ∷ l_sim)) bL₀
+              [w_cur, w_x, unaryCounter m_done r_fuel] r_sim bR₀) t =
+            anchorCfg q_exit 0 bL' [w_cur, w_x] 0 bR' := by
+      intro heval hclean
+      have hex0 : exits 0 = q_exit := by dsimp only [q_exit, ex_fin]; rw [simExitFin_eq_zero heval]
+      obtain ⟨t_cl, bL', bR', ht_cl, s_cl⟩ := cleanSimExit_execV 0 hclean
+        hw_cur hcur_pos hw_x hx_pos hl.1 hr.1.1 hmr bL₁ bR₀
+      rw [exits3_zero, hex0] at s_cl
+      exact ⟨t_d + t_cl, bL', bR',
+        hterm0 htd_R (cleanSimExit_bound_R h8_R hH_R hsm_R hmu_R hmv_R ht_cl),
+        run_comp s_disp s_cl⟩
     have hins_s : instruction (e : V) (label s) (head s) =
         ((Encodable.encode (BinaryMachine.lookup p_cand q_nat sym) : Nat) : V) := by
       rw [← he_enc, hq_eq, hsym_eq, instruction_natCast]
@@ -11537,13 +11467,7 @@ private theorem simBounded_loop_execV [V↓[ℒₒᵣ] ⊧* Peano] (e : Nat)
         have heval : ArithmeticEvaluator.evaluate (e : V) q_x H ≠ 2 := by
           rw [eval_of_fixed_step hmr hs hfix]
           unfold ArithmeticExecution.observe; simp [hins0]
-        have hex0 : exits 0 = q_exit := by dsimp only [q_exit, ex_fin]; rw [simExitFin_eq_zero heval]
-        obtain ⟨t_cl, bL', bR', ht_cl, s_cl⟩ := cleanSimExit_execV 0 hh_raw
-          hw_cur hcur_pos hw_x hx_pos hl.1 hr.1.1 hmr bL₁ bR₀
-        rw [exits3_zero, hex0] at s_cl
-        exact Or.inl ⟨t_d + t_cl, bL', bR',
-          hterm0 htd_R (cleanSimExit_bound_R h8_R hH_R hsm_R hmu_R hmv_R ht_cl),
-          run_comp s_disp s_cl⟩
+        exact Or.inl (hcl0 heval hh_raw)
     | some pair =>
         rcases pair with ⟨q', op⟩
         rw [hlk] at hh_raw
@@ -11569,7 +11493,7 @@ private theorem simBounded_loop_execV [V↓[ℒₒᵣ] ⊧* Peano] (e : Nat)
             · rfl
           by_cases hsym_t : (sym == some true) = true
           · simp only [hsym_t, ↓reduceIte] at hh_raw
-            have hsym_tr : sym = some true := by simpa using hsym_t
+            have hsym_tr : sym = some true := beq_iff_eq.mp hsym_t
             have hhd2 : head s = 2 := by rw [hsym_eq, hsym_tr, encode_true_V]
             have heval : ArithmeticEvaluator.evaluate (e : V) q_x H = 2 := by
               rw [eval_of_fixed_step hmr hs hfix]
@@ -11589,8 +11513,8 @@ private theorem simBounded_loop_execV [V↓[ℒₒᵣ] ⊧* Peano] (e : Nat)
             simp only [hbf, Bool.false_eq_true, ↓reduceIte] at hh_raw
             have hhd_ne2 : head s ≠ 2 := by
               rcases henc_val with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩
-              · rw [hsym_eq, encode_none_V]; norm_num
-              · rw [hsym_eq, encode_false_V]; norm_num
+              · rw [hsym_eq, encode_none_V]; exact vne02
+              · rw [hsym_eq, encode_false_V]; exact vne12
               · simp at hsym_t
             have heval : ArithmeticEvaluator.evaluate (e : V) q_x H ≠ 2 := by
               rw [eval_of_fixed_step hmr hs hfix]
@@ -11598,14 +11522,7 @@ private theorem simBounded_loop_execV [V↓[ℒₒᵣ] ⊧* Peano] (e : Nat)
               split_ifs with hc
               · exact hhd_ne2
               · norm_num
-            have hex0 : exits 0 = q_exit := by
-              dsimp only [q_exit, ex_fin]; rw [simExitFin_eq_zero heval]
-            obtain ⟨t_cl, bL', bR', ht_cl, s_cl⟩ := cleanSimExit_execV 0 hh_raw
-              hw_cur hcur_pos hw_x hx_pos hl.1 hr.1.1 hmr bL₁ bR₀
-            rw [exits3_zero, hex0] at s_cl
-            exact Or.inl ⟨t_d + t_cl, bL', bR',
-              hterm0 htd_R (cleanSimExit_bound_R h8_R hH_R hsm_R hmu_R hmv_R ht_cl),
-              run_comp s_disp s_cl⟩
+            exact Or.inl (hcl0 heval hh_raw)
         · simp only [hop0, ↓reduceIte] at hh_raw
           have hop_v_ne0 : ((op : Nat) : V) ≠ 0 := by
             obtain ⟨m_op, rfl⟩ : ∃ m_op, op = m_op + 1 := ⟨op - 1, by omega⟩
@@ -11621,7 +11538,7 @@ private theorem simBounded_loop_execV [V↓[ℒₒᵣ] ⊧* Peano] (e : Nat)
             have hcl2_pos : 0 < (crossLeft 2).len := crossLeft_len_pos (Nat.zero_lt_succ 1)
             obtain ⟨hpre, hc0, hc1⟩ := Installed.seq2_split hh_raw
               (Nat.add_pos_left hcl2_pos _) (Nat.add_pos_left hcl2_pos _)
-            obtain ⟨hcr2, hmk⟩ := Installed.seq_split hpre (by decide)
+            obtain ⟨hcr2, hmk⟩ := Installed.seq_split hpre (dt rfl)
             let mid2 := [w_cur, w_x]
             have hmid2 := validMid_pair hw_cur hcur_pos hw_x hx_pos
             have hms2 : midSteps mid2 = lw_cur + lw_x + 4 := by
@@ -11643,15 +11560,15 @@ private theorem simBounded_loop_execV [V↓[ℒₒᵣ] ⊧* Peano] (e : Nat)
               (rightEnd r_sim bR₁) (fstIdx_rightEnd r_sim bR₁)
             rcases zero_or_succ r_fuel with rfl | ⟨r', rfl⟩
             · -- Exhausted fuel (`r_fuel = 0`, `m_done = H`):
-              have hmH : m_done = H := by simpa using hmr
+              have hmH : m_done = H := (add_zero m_done).symm.trans hmr
               have heval : ArithmeticEvaluator.evaluate (e : V) q_x H ≠ 2 := by
-                rw [ArithmeticEvaluator.evaluate, ← hmH, ← hs, hobs_s]; norm_num
+                rw [ArithmeticEvaluator.evaluate, ← hmH, ← hs, hobs_s]; exact vne02
               have hex0 : exits 0 = q_exit := by
                 dsimp only [q_exit, ex_fin]; rw [simExitFin_eq_zero heval]
               have s_mk0 := hmk_raw.1 rfl
               rw [exits2_zero, sndIdx_rightEnd, zero_adjoin_vecApp_eq_rightEnd] at s_mk0
               conv_rhs at s_mk0 => rw [← vecApp_tailWith]
-              obtain ⟨hcl_back, hclean0⟩ := Installed.seq_split hc0 (by simp)
+              obtain ⟨hcl_back, hclean0⟩ := sq1 hc0
               obtain ⟨bR₂, s_cl_back⟩ := crossLeft_execV mid2 hcl_back hmid2 L₁
                 (tailWith (unaryCounter m_done 0) r_sim)
                 (if r_sim = 0 then (if r_sim = 0 then bR₁ - 1 else bR₁) + 1
@@ -11670,10 +11587,10 @@ private theorem simBounded_loop_execV [V↓[ℒₒᵣ] ⊧* Peano] (e : Nat)
                   _ = 36 * ((P : V) + 1) * (R * R) := by oring
               have hmid_RR : (lw_cur + lw_x + 4) + (3 * m_done + 5) + (lw_cur + lw_x + 4) ≤
                   7 * ((P : V) + 1) * (R * R) := by
-                have h7 := le_trans (scc_sim_mid7 (k := 5) hsm_R (le_trans hm_le_H hH_R) h8_R (by norm_num))
+                have h7 := le_trans (scc_sim_mid7 (k := 5) hsm_R (le_trans hm_le_H hH_R) h8_R vl)
                   (scc_mul_succ_right (7 : V) (P : V) R)
                 calc (lw_cur + lw_x + 4) + (3 * m_done + 5) + (lw_cur + lw_x + 4)
-                    ≤ (7 * ((P : V) + 1) * R) * 1 := by simpa only [mul_one] using h7
+                    ≤ (7 * ((P : V) + 1) * R) * 1 := le_trans h7 (le_of_eq (mul_one _).symm)
                   _ ≤ (7 * ((P : V) + 1) * R) * R := mlL h1_R
                   _ = 7 * ((P : V) + 1) * (R * R) := by oring
               have hcl_PP : t_cl ≤ 24 * ((P : V) + 1) * (R * R) :=
@@ -11703,8 +11620,8 @@ private theorem simBounded_loop_execV [V↓[ℒₒᵣ] ⊧* Peano] (e : Nat)
                   w_cur w_x r_sim bR₂] at s_cl_back
               let mid3' := [w_cur, w_x, unaryCounter (m_done + 1) r']
               have hmr' : (m_done + 1) + r' = H := by rw [← hmr]; oring
-              have huc' : BinarySymbols (unaryCounter (m_done + 1) r') (H + 1) := by
-                simpa [hmr'] using unaryCounter_binarySymbols (m_done + 1) r'
+              have huc' : BinarySymbols (unaryCounter (m_done + 1) r') (H + 1) :=
+                hmr' ▸ unaryCounter_binarySymbols (m_done + 1) r'
               have hmid3' : ValidMid mid3' := validMid_cons hw_cur hcur_pos
                 (validMid_cons hw_x hx_pos (validMid_singleton huc' le_add_self))
               have hms3' : midSteps mid3' = lw_cur + lw_x + H + 7 := by
@@ -11738,7 +11655,7 @@ private theorem simBounded_loop_execV [V↓[ℒₒᵣ] ⊧* Peano] (e : Nat)
                 scc_sim_act_62 ht_act hms3'_R hl_R hr_R (by exact_mod_cast Nat.succ_le_of_lt hact.2.2) hP_R h8_R
               have hmid_step : (lw_cur + lw_x + 4) + (3 * m_done + 6) + (lw_cur + lw_x + 4) ≤
                   7 * ((P : V) + 1) * R :=
-                le_trans (scc_sim_mid7 hsm_R (le_trans hm_le_H hH_R) h8_R (by norm_num))
+                le_trans (scc_sim_mid7 hsm_R (le_trans hm_le_H hH_R) h8_R vl)
                   (scc_mul_succ_right (7 : V) (P : V) R)
               refine Or.inr ⟨r',
                 t_d + (lw_cur + lw_x + 4) + (3 * m_done + 6) + (lw_cur + lw_x + 4) + t_act,
@@ -11767,23 +11684,12 @@ private theorem simBounded_loop_execV [V↓[ℒₒᵣ] ⊧* Peano] (e : Nat)
                   exact not_lt_of_ge hle_v hlt
                 have hop_ge6 : 6 ≤ op := by omega
                 have h6_v : ((6 : Nat) : V) ≤ (op : V) := by exact_mod_cast hop_ge6
-                have hne1 : (op : V) ≠ 1 := by intro hc; rw [hc] at h6_v; norm_num at h6_v
-                have hne2 : (op : V) ≠ 2 := by intro hc; rw [hc] at h6_v; norm_num at h6_v
-                have hne3 : (op : V) ≠ 3 := by intro hc; rw [hc] at h6_v; norm_num at h6_v
-                have hne4 : (op : V) ≠ 4 := by intro hc; rw [hc] at h6_v; norm_num at h6_v
-                have hne5 : (op : V) ≠ 5 := by intro hc; rw [hc] at h6_v; norm_num at h6_v
+                have ⟨hne1, hne2, hne3, hne4, hne5⟩ := ne_of_ge6 h6_v
                 simp [ArithmeticExecution.action, hne1, hne2, hne3, hne4, hne5]
               · rfl
             have heval : ArithmeticEvaluator.evaluate (e : V) q_x H ≠ 2 := by
-              rw [eval_of_fixed_step hmr hs hfix, hobs_s]; norm_num
-            have hex0 : exits 0 = q_exit := by
-              dsimp only [q_exit, ex_fin]; rw [simExitFin_eq_zero heval]
-            obtain ⟨t_cl, bL', bR', ht_cl, s_cl⟩ := cleanSimExit_execV 0 hh_raw
-              hw_cur hcur_pos hw_x hx_pos hl.1 hr.1.1 hmr bL₁ bR₀
-            rw [exits3_zero, hex0] at s_cl
-            exact Or.inl ⟨t_d + t_cl, bL', bR',
-              hterm0 htd_R (cleanSimExit_bound_R h8_R hH_R hsm_R hmu_R hmv_R ht_cl),
-              run_comp s_disp s_cl⟩
+              rw [eval_of_fixed_step hmr hs hfix, hobs_s]; exact vne02
+            exact Or.inl (hcl0 heval hh_raw)
   intro r_fuel
   induction r_fuel using peano_induction
   · exact simBounded_loop_definable bLoop q_exit _ (e : V) q_x lq (P : V) H SimStep CleanBnd
@@ -11835,141 +11741,124 @@ private theorem simBounded_execV [V↓[ℒₒᵣ] ⊧* Peano] (e c k : Nat)
       runP p (anchorCfg base 0 bL [w_cur, w_x] (input q_x) bR) t =
       anchorCfg (exits (simExitFin (e : V) q_x
         ((c : V) * power (WordNormalization.length q_x + 1) (k : V)))) 0 bL' [w_cur, w_x] 0 bR' := by
-  let p_cand := BinaryMachine.decodeProgram e
-  let P := p_cand.length
-  let lq := WordNormalization.length q_x
-  let H := (c : V) * power (lq + 1) (k : V)
-  let R := H + lw_cur + lw_x + lq + (P : V) + (c : V) + 8
-  have he_enc : ((Encodable.encode p_cand : Nat) : V) = (e : V) := by
-    rw [ArithmeticCorrespondence.encode_decodeProgram]
-  have hlen_e : len (e : V) = (P : V) := by
-    rw [← he_enc, len_encode_natCast]
-  obtain ⟨hfuel, hr_sim⟩ := Installed.seq_split h (by simp)
-  obtain ⟨hinit, hloop⟩ := Installed.seq_split hr_sim (by simp)
-  have hdisp := Installed.loop2_body (simDispatchList_len_pos _ _) hloop
-  obtain ⟨t_fuel, bL₁, bR₁, ht_fuel, s_fuel⟩ := buildFuelUnary_execV c k hfuel
-    hw_cur hcur_pos hw_x hx_pos (input_binarySymbols q_x) hq_pos bL bR
-  rw [exits1_app] at s_fuel
-  obtain ⟨t_init, r_sim₀, bL₂, bR₂, hfst_init, hrs_init, hlen_r₀, ht_init, s_init⟩ :=
-    initSimTape_execV hinit hw_cur hcur_pos hw_x hx_pos q_x hq_pos H bL₁ bR₁
-  rw [exits1_app] at s_init
-  let ex_fin : Fin 2 := simExitFin (e : V) q_x H
-  obtain ⟨h8_R, hH_R, hlq_R, hsm_R, hP_R, hlqH_R, hms3_R, hfuel_le, hinit_le⟩ :=
-    scc_simBounded_parts H lw_cur lw_x lq (P : V) (c : V)
-  have hfuel_R : t_fuel ≤ (64 * (k : V) + 44) * (R * R) := by
-    rw [mul_assoc] at ht_fuel
-    exact le_trans ht_fuel (mlL (mul_sq_mono hfuel_le))
-  have hinit_R : t_init ≤ 20 * (R * R) := by
-    rw [mul_assoc] at ht_init
-    exact le_trans ht_init (mlL (mul_sq_mono hinit_le))
-  change ∃ t bL' bR' : V,
-    t ≤ 256 * ((k : V) + (P : V) + 1) * (R * R) ∧
-    runP p (anchorCfg base 0 bL [w_cur, w_x] (input q_x) bR) t =
-    anchorCfg (exits ex_fin) 0 bL' [w_cur, w_x] 0 bR'
-  rcases Nat.eq_zero_or_pos P with hP0 | hP_pos
-  · -- `P = 0`: empty program `List.range (3 * P) = []`, `simDispatchList` is `cleanSimExit 0`!
-    have hlen0 : (BinaryMachine.decodeProgram e).length = 0 := hP0
-    have hdisp0 : Installed (cleanSimExit 0) p
-        (base + (buildFuelUnary c k).len + initSimTape.len)
-        (exits3 (exits 0) (exits 1) (base + (buildFuelUnary c k).len + initSimTape.len)) := by
-      simpa [simDispatchList, hlen0] using hdisp
-    have hobs0 : ArithmeticEvaluator.evaluate (e : V) q_x H ≠ 2 := by
-      have hins0 : ∀ q_v a_v : V, instruction (e : V) q_v a_v = 0 := by
-        intro q_v a_v; unfold instruction; rw [hlen_e, hP0]; simp
-      have hfix0 : ∀ s : V, ArithmeticExecution.next (e : V) s = s := by
-        intro s; unfold ArithmeticExecution.next; simp [hins0]
-      rw [eval_of_fixed_step (zero_add H) (ArithmeticExecution.run_zero _ _).symm (hfix0 _)]
-      unfold ArithmeticExecution.observe; simp [hins0]
-    have hex0 : ex_fin = 0 := simExitFin_eq_zero hobs0
-    rw [hex0]
-    have hb1_0 : BinarySymbols ((1 : V) ∷ (0 : V)) 1 := by
-      simpa using (binarySymbols_succ ((1 : V) ∷ (0 : V)) 0).mpr ⟨0, by norm_num, 0, by simp, by simp⟩
-    have hu_init : BinarySymbols (repeatCons 2 (fstIdx (input q_x)) (1 ∷ 0))
-        (fstIdx (input q_x) + 1) := by
-      rw [repeatCons_eq_vecApp]
-      exact binarySymbols_vecApp (binarySymbols_repeatCons (Or.inr rfl) _) hb1_0
-    obtain ⟨t_cl, bL', bR', ht_cl, s_cl⟩ := cleanSimExit_execV 0 hdisp0
-      hw_cur hcur_pos hw_x hx_pos hu_init hrs_init.1.1 (zero_add H) bL₂ bR₂
-    rw [exits3_zero] at s_cl
-    refine ⟨t_fuel + t_init + t_cl, bL', bR', ?_,
-      run_comp2 s_fuel s_init s_cl⟩
-    have hmu0 : fstIdx (input q_x) + 1 ≤ 2 * R := by
-      have hfst_le2 : fstIdx (input q_x) ≤ 2 := by
+  have hcore : ∀ (P : Nat) (lq H R : V),
+      P = (BinaryMachine.decodeProgram e).length →
+      lq = WordNormalization.length q_x →
+      H = (c : V) * power (lq + 1) (k : V) →
+      R = H + lw_cur + lw_x + lq + (P : V) + (c : V) + 8 →
+      ∃ t bL' bR' : V,
+        t ≤ 256 * ((k : V) + (P : V) + 1) * (R * R) ∧
+        runP p (anchorCfg base 0 bL [w_cur, w_x] (input q_x) bR) t =
+        anchorCfg (exits (simExitFin (e : V) q_x H)) 0 bL' [w_cur, w_x] 0 bR' := by
+    intro P lq H R hP_eq hlq_eq hH_eq hR_eq
+    have he_enc : ((Encodable.encode (BinaryMachine.decodeProgram e) : Nat) : V) = (e : V) := by
+      rw [ArithmeticCorrespondence.encode_decodeProgram]
+    have hlen_e : len (e : V) = (P : V) := by
+      rw [← he_enc, len_encode_natCast, hP_eq]
+    obtain ⟨hfuel, hr_sim⟩ := sq1 h
+    obtain ⟨hinit, hloop⟩ := sq1 hr_sim
+    have hdisp := Installed.loop2_body (simDispatchList_len_pos _ _) hloop
+    obtain ⟨t_fuel, bL₁, bR₁, ht_fuel, s_fuel⟩ := buildFuelUnary_execV c k hfuel
+      hw_cur hcur_pos hw_x hx_pos (input_binarySymbols q_x) hq_pos bL bR
+    rw [exits1_app, ← hlq_eq, ← hH_eq] at s_fuel
+    rw [← hlq_eq, ← hH_eq] at ht_fuel
+    obtain ⟨t_init, r_sim₀, bL₂, bR₂, hfst_init, hrs_init, hlen_r₀, ht_init, s_init⟩ :=
+      initSimTape_execV hinit hw_cur hcur_pos hw_x hx_pos q_x hq_pos H bL₁ bR₁
+    rw [exits1_app] at s_init
+    rw [← hlq_eq] at ht_init hlen_r₀
+    obtain ⟨h8_R, hH_R, hlq_R, hsm_R, hP_R, hlqH_R, hms3_R, hfuel_le, hinit_le⟩ :=
+      hR_eq ▸ scc_simBounded_parts H lw_cur lw_x lq (P : V) (c : V)
+    have hfuel_R : t_fuel ≤ (64 * (k : V) + 44) * (R * R) := by
+      rw [mul_assoc] at ht_fuel
+      exact le_trans ht_fuel (mlL (mul_sq_mono hfuel_le))
+    have hinit_R : t_init ≤ 20 * (R * R) := by
+      rw [mul_assoc] at ht_init
+      exact le_trans ht_init (mlL (mul_sq_mono hinit_le))
+    rcases Nat.eq_zero_or_pos P with hP0 | hP_pos
+    · have hlen0 : (BinaryMachine.decodeProgram e).length = 0 := by rw [← hP_eq, hP0]
+      have hdisp0 : Installed (cleanSimExit 0) p
+          (base + (buildFuelUnary c k).len + initSimTape.len)
+          (exits3 (exits 0) (exits 1) (base + (buildFuelUnary c k).len + initSimTape.len)) := by
+        rw [hlen0] at hdisp; exact hdisp
+      have hobs0 : ArithmeticEvaluator.evaluate (e : V) q_x H ≠ 2 := by
+        have hins0 : ∀ q_v a_v : V, instruction (e : V) q_v a_v = 0 := by
+          intro q_v a_v; unfold instruction; rw [hlen_e, hP0]; simp
+        have hfix0 : ∀ s : V, ArithmeticExecution.next (e : V) s = s := by
+          intro s; unfold ArithmeticExecution.next; simp [hins0]
+        rw [eval_of_fixed_step (zero_add H) (ArithmeticExecution.run_zero _ _).symm (hfix0 _)]
+        unfold ArithmeticExecution.observe; simp [hins0]
+      rw [simExitFin_eq_zero hobs0]
+      have hb1_0 : BinarySymbols ((1 : V) ∷ (0 : V)) 1 := by
+        simpa using (binarySymbols_succ ((1 : V) ∷ (0 : V)) 0).mpr ⟨0, vlt02, 0, by simp, by simp⟩
+      have hu_init : BinarySymbols (repeatCons 2 (fstIdx (input q_x)) (1 ∷ 0))
+          (fstIdx (input q_x) + 1) := by
+        rw [repeatCons_eq_vecApp]
+        exact binarySymbols_vecApp (binarySymbols_repeatCons (Or.inr rfl) _) hb1_0
+      obtain ⟨t_cl, bL', bR', ht_cl, s_cl⟩ := cleanSimExit_execV 0 hdisp0
+        hw_cur hcur_pos hw_x hx_pos hu_init hrs_init.1.1 (zero_add H) bL₂ bR₂
+      rw [exits3_zero] at s_cl
+      refine ⟨t_fuel + t_init + t_cl, bL', bR', ?_, run_comp2 s_fuel s_init s_cl⟩
+      have hmu0 : fstIdx (input q_x) + 1 ≤ 2 * R := by
+        have hfst_le2 : fstIdx (input q_x) ≤ 2 := by
+          rcases hfst_init with hfst1 | hfst2
+          · rw [hfst1]; exact vle12
+          · exact le_of_eq hfst2
+        calc fstIdx (input q_x) + 1 ≤ 2 + 1 := add_le_r hfst_le2
+          _ ≤ 8 := by norm_num
+          _ ≤ R := h8_R
+          _ ≤ R + R := le_self_add
+          _ = 2 * R := by oring
+      have hmv0 : 2 * len (sndIdx (input q_x)) ≤ 2 * R := mlL (le_trans hlen_r₀ hlq_R)
+      have hcl_R := cleanSimExit_bound_R h8_R hH_R hsm_R hmu0 hmv0 ht_cl
+      rw [mul_assoc 24] at hcl_R
+      exact le_trans (add_le_add (add_le_add hfuel_R hinit_R) hcl_R)
+        (le_trans (le_self_add (b := (192 * (k : V) + 256 * (P : V) + 168) * (R * R))) (le_of_eq (by oring)))
+    · have hlab_init : label (ArithmeticEvaluator.init q_x) < (((BinaryMachine.decodeProgram e).length : Nat) : V) := by
+        rw [ArithmeticEvaluator.init_label]; exact_mod_cast (hP_eq ▸ hP_pos)
+      have hhd_init : head (ArithmeticEvaluator.init q_x) < 3 := by
+        rw [ArithmeticEvaluator.init_head]
         rcases hfst_init with hfst1 | hfst2
-        · rw [hfst1]; norm_num
-        · exact le_of_eq hfst2
-      calc fstIdx (input q_x) + 1 ≤ 2 + 1 := add_le_r hfst_le2
-        _ ≤ 8 := by norm_num
-        _ ≤ R := h8_R
-        _ ≤ R + R := le_self_add
-        _ = 2 * R := by oring
-    have hmv0 : 2 * len (sndIdx (input q_x)) ≤ 2 * R :=
-      mlL (le_trans hlen_r₀ hlq_R)
-    have hcl_R := cleanSimExit_bound_R h8_R hH_R hsm_R hmu0 hmv0 ht_cl
-    rw [mul_assoc 24] at hcl_R
-    exact le_trans (add_le_add (add_le_add hfuel_R hinit_R) hcl_R)
-      (le_trans (le_self_add (b := (192 * (k : V) + 256 * (P : V) + 168) * (R * R))) (le_of_eq (by oring)))
-  · -- `0 < P`: invoke `simBounded_loop_execV`!
-    have hlab_init : label (ArithmeticEvaluator.init q_x) < (P : V) := by
-      rw [ArithmeticEvaluator.init_label]; exact_mod_cast hP_pos
-    have hhd_init : head (ArithmeticEvaluator.init q_x) < 3 := by
-      rw [ArithmeticEvaluator.init_head]
-      rcases hfst_init with hfst1 | hfst2
-      · rw [hfst1]; norm_num
-      · rw [hfst2]; norm_num
-    have hl_init : LSimEnc (leftTape (ArithmeticEvaluator.init q_x)) 0 := by
-      rw [ArithmeticEvaluator.init_left]; exact LSimEnc_zero
-    have hr_init : RSimEnc (rightTape (ArithmeticEvaluator.init q_x)) r_sim₀ := by
-      rw [ArithmeticEvaluator.init_right]; exact hrs_init
-    have hll_init : len (leftTape (ArithmeticEvaluator.init q_x)) ≤ lq + 0 := by
-      rw [ArithmeticEvaluator.init_left, len_nil]; exact z0
-    have hlr_init : len (rightTape (ArithmeticEvaluator.init q_x)) ≤ lq + 0 := by
-      rw [ArithmeticEvaluator.init_right, add_zero]; exact hlen_r₀
-    obtain ⟨t_loop, bL', bR', ht_loop, s_loop⟩ :=
-      simBounded_loop_execV e (base + (buildFuelUnary c k).len + initSimTape.len) hdisp
-        hw_cur hcur_pos hw_x hx_pos q_x h8_R hH_R hsm_R hP_R hlqH_R hms3_R
-        H 0 (ArithmeticEvaluator.init q_x) 0 r_sim₀ bL₂ bR₂
-        (zero_add H) (ArithmeticExecution.run_zero _ _).symm
-        hlab_init hhd_init hl_init hr_init hll_init hlr_init
-    have hidx0 : 3 * label (ArithmeticEvaluator.init q_x) + head (ArithmeticEvaluator.init q_x) =
-        fstIdx (input q_x) := by
-      simp [ArithmeticEvaluator.init_label, ArithmeticEvaluator.init_head]
-    rw [hidx0] at s_loop
-    refine ⟨t_fuel + t_init + t_loop, bL', bR', ?_,
-      run_comp2 s_fuel s_init s_loop⟩
-    have hloop_R : t_loop ≤ 180 * ((P : V) + 1) * (R * R) := by
-      have hHS : H * (112 * ((P : V) + 1) * R) ≤ 112 * ((P : V) + 1) * (R * R) := by
-        calc H * (112 * ((P : V) + 1) * R)
-            ≤ R * (112 * ((P : V) + 1) * R) := Arithmetic.mul_le_mul_right hH_R
-          _ = 112 * ((P : V) + 1) * (R * R) := by oring
-      calc t_loop
-          ≤ 112 * ((P : V) + 1) * (R * R) + 68 * ((P : V) + 1) * (R * R) :=
-            le_trans ht_loop (add_le_r hHS)
-        _ = 180 * ((P : V) + 1) * (R * R) := by oring
-    exact le_trans (add_le_add (add_le_add hfuel_R hinit_R) hloop_R)
-      (le_trans (le_self_add (b := (192 * (k : V) + 76 * (P : V) + 12) * (R * R))) (le_of_eq (by oring)))
+        · rw [hfst1]; exact vlt13
+        · rw [hfst2]; exact vlt23
+      have hl_init : LSimEnc (leftTape (ArithmeticEvaluator.init q_x)) 0 := by
+        rw [ArithmeticEvaluator.init_left]; exact LSimEnc_zero
+      have hr_init : RSimEnc (rightTape (ArithmeticEvaluator.init q_x)) r_sim₀ := by
+        rw [ArithmeticEvaluator.init_right]; exact hrs_init
+      have hll_init : len (leftTape (ArithmeticEvaluator.init q_x)) ≤ lq + 0 := by
+        rw [ArithmeticEvaluator.init_left, len_nil]; exact z0
+      have hlr_init : len (rightTape (ArithmeticEvaluator.init q_x)) ≤ lq + 0 := by
+        rw [ArithmeticEvaluator.init_right, add_zero]; exact hlen_r₀
+      obtain ⟨t_loop, bL', bR', ht_loop, s_loop⟩ :=
+        simBounded_loop_execV e (base + (buildFuelUnary c k).len + initSimTape.len) hdisp
+          hw_cur hcur_pos hw_x hx_pos q_x h8_R hH_R hsm_R (hP_eq ▸ hP_R)
+          (hlq_eq ▸ hlqH_R) hms3_R
+          H 0 (ArithmeticEvaluator.init q_x) 0 r_sim₀ bL₂ bR₂
+          (zero_add H) (ArithmeticExecution.run_zero _ _).symm
+          hlab_init hhd_init hl_init hr_init (hlq_eq ▸ hll_init) (hlq_eq ▸ hlr_init)
+      have hidx0 : 3 * label (ArithmeticEvaluator.init q_x) + head (ArithmeticEvaluator.init q_x) =
+          fstIdx (input q_x) := by
+        simp [ArithmeticEvaluator.init_label, ArithmeticEvaluator.init_head]
+      rw [hidx0] at s_loop
+      refine ⟨t_fuel + t_init + t_loop, bL', bR', ?_, run_comp2 s_fuel s_init s_loop⟩
+      rw [← hP_eq] at ht_loop
+      have hloop_R : t_loop ≤ 180 * ((P : V) + 1) * (R * R) := by
+        have hHS : H * (112 * ((P : V) + 1) * R) ≤ 112 * ((P : V) + 1) * (R * R) := by
+          calc H * (112 * ((P : V) + 1) * R)
+              ≤ R * (112 * ((P : V) + 1) * R) := Arithmetic.mul_le_mul_right hH_R
+            _ = 112 * ((P : V) + 1) * (R * R) := by oring
+        calc t_loop
+            ≤ 112 * ((P : V) + 1) * (R * R) + 68 * ((P : V) + 1) * (R * R) :=
+              le_trans ht_loop (add_le_r hHS)
+          _ = 180 * ((P : V) + 1) * (R * R) := by oring
+      exact le_trans (add_le_add (add_le_add hfuel_R hinit_R) hloop_R)
+        (le_trans (le_self_add (b := (192 * (k : V) + 76 * (P : V) + 12) * (R * R))) (le_of_eq (by oring)))
+  exact hcore _ _ _ _ rfl rfl rfl rfl
 
 /-! ### Self-Reduction Candidate Block (`tryCandidateBlock`), `tryCandidatesList`, and `combineBlock` -/
 
 private theorem tokNextState_left_le (sym st : V) :
     leftTape (tokNextState sym st) ≤ leftTape st + 1 := by
-  unfold tokNextState
-  by_cases hp0 : label st = 0
-  · by_cases hs : sym = 2 <;> simp [hp0, hs, le_self_add]
-  · by_cases hp1 : label st = 1
-    · by_cases hs : sym = 2 <;> simp [hp0, hp1, hs, le_self_add]
-    · by_cases hp2 : label st = 2
-      · by_cases hs : sym = 2 <;> simp [hp0, hp1, hp2, hs, le_self_add]
-      · by_cases hp3 : label st = 3
-        · by_cases hs : sym = 2 <;> simp [hp0, hp1, hp2, hp3, hs, le_self_add]
-        · by_cases hp4 : label st = 4
-          · by_cases hs : sym = 2 <;> simp [hp0, hp1, hp2, hp3, hp4, hs]
-          · by_cases hp5 : label st = 5
-            · by_cases hs : sym = 2
-              · simp [hp0, hp1, hp2, hp3, hp4, hp5, hs, le_self_add]
-              · by_cases hc : head st < leftTape st <;>
-                  simp [hp0, hp1, hp2, hp3, hp4, hp5, hs, hc, le_self_add]
-            · simp [hp0, hp1, hp2, hp3, hp4, hp5]
+  unfold tokNextState; repeat' split_ifs <;> simp [le_self_add]
 
 private theorem tokIter_left_le (v₀ t : V) :
     leftTape (π₂ (tokIter v₀ t)) ≤ t := by
@@ -12011,12 +11900,8 @@ attribute [local simp] tryCandArityZero_len_pos tryCandPrepQuery_len_pos tryCand
   tryCandidatesList_len_pos
 
 private theorem definable_const_prop (C : Prop) {k : Nat} :
-    Language.Definable ℒₒᵣ (fun _ : Fin k → V => C) := by
-  by_cases hC : C
-  · exact Language.Definable.of_iff (Q := fun _ : Fin k → V => (0 : V) = 0)
-      (by definability) (by simp [hC])
-  · exact Language.Definable.of_iff (Q := fun _ : Fin k → V => (0 : V) = 1)
-      (by definability) (by simp [hC])
+    Language.Definable ℒₒᵣ (fun _ : Fin k → V => C) :=
+  Language.Definable.const C
 
 private theorem satWord_proj_definable {k : Nat} (j : Fin k) :
     Language.Definable ℒₒᵣ (fun w : Fin k → V => satWordDef.Evalb ![w j]) :=
@@ -12048,15 +11933,15 @@ private theorem tryCandArityZero_execV [V↓[ℒₒᵣ] ⊧* Peano]
     dsimp only [X]
     calc (2 : V) = 1 + 1 := one_add_one_eq_two.symm
       _ ≤ lx + 1 := add_le_r hx_pos
-  have h1_X : (1 : V) ≤ X := le_trans (by norm_num) h2_X
+  have h1_X : (1 : V) ≤ X := le_trans vle12 h2_X
   have hmtl_le : m_tl ≤ lx := by
     have hlen_cur : WordNormalization.length x_cur = m_tl + 1 := by
       have hb_cur := (input_binarySymbols x_cur).1
       rw [had, len_adjoin, htl.1] at hb_cur
       exact hb_cur.symm
     exact le_trans le_self_add (hlen_cur ▸ hcur_le)
-  obtain ⟨hpush, hseq⟩ := Installed.seq_split h (by simp)
-  obtain ⟨hev, _, hg1, hg0⟩ := Installed.seq3_split hseq (by simp) (by simp) (by simp)
+  obtain ⟨hpush, hseq⟩ := sq1 h
+  obtain ⟨hev, _, hg1, hg0⟩ := sq3 hseq
   have s_push := pushLeftBit_execV false hpush htl bL (chainRight [input x] 0 bR)
   simp only [Bool.false_eq_true, ↓reduceIte, exits1_app, ← had] at s_push
   obtain ⟨t_ev, bL₁, bR₁, ht_ev, s_ev⟩ := evalZeroAssign_execV hev x_cur
@@ -12080,15 +11965,15 @@ private theorem tryCandArityZero_execV [V↓[ℒₒᵣ] ⊧* Peano]
     have hnsat : ¬satWordDef.Evalb ![x_cur] := by
       rw [satWordDef_of_arity_zero har0, h1]; norm_num
     rw [evalZeroExitIdx_of_one h1, exits3_one] at s_ev
-    have sg := gotoExit_execV 1 hg1 (blanksV bL₁) 0 (chainRight [input x] 0 bR₁) (by norm_num)
+    have sg := gotoExit_execV 1 hg1 (blanksV bL₁) 0 (chainRight [input x] 0 bR₁) vlt03
     exact ⟨hnsat, (2 * m_tl + 5) + t_ev + 1, bL₁, bR₁, hbound,
-      run_comp2 s_push s_ev (by simpa [anchorCfg] using sg)⟩
+      run_comp2 s_push s_ev (by simpa only [anchorCfg, revApp_nil] using sg)⟩
   · left
     have hsat : satWordDef.Evalb ![x_cur] := (satWordDef_of_arity_zero har0).mpr h2
     rw [evalZeroExitIdx_of_two h2, exits3_two] at s_ev
-    have sg := gotoExit_execV 0 hg0 (blanksV bL₁) 0 (chainRight [input x] 0 bR₁) (by norm_num)
+    have sg := gotoExit_execV 0 hg0 (blanksV bL₁) 0 (chainRight [input x] 0 bR₁) vlt03
     exact ⟨hsat, (2 * m_tl + 5) + t_ev + 1, bL₁, bR₁, hbound,
-      run_comp2 s_push s_ev (by simpa [anchorCfg] using sg)⟩
+      run_comp2 s_push s_ev (by simpa only [anchorCfg, revApp_nil] using sg)⟩
 
 private theorem tryCandPrepQuery_execV [V↓[ℒₒᵣ] ⊧* Peano]
     {p : BinaryMachine.Program} {base : Nat} {exits : Fin 1 → Nat}
@@ -12111,7 +11996,7 @@ private theorem tryCandPrepQuery_execV [V↓[ℒₒᵣ] ⊧* Peano]
     dsimp only [X]
     calc (2 : V) = 1 + 1 := one_add_one_eq_two.symm
       _ ≤ lx + 1 := add_le_r hx_pos
-  have h1_X : (1 : V) ≤ X := le_trans (by norm_num) h2_X
+  have h1_X : (1 : V) ≤ X := le_trans vle12 h2_X
   have hcur_pos := valid_length_pos hvalid
   have hw_cur := input_binarySymbols x_cur
   have hw_cur_len : BinarySymbols (input x_cur) (len (input x_cur)) := by rwa [hw_cur.1]
@@ -12122,8 +12007,8 @@ private theorem tryCandPrepQuery_execV [V↓[ℒₒᵣ] ⊧* Peano]
     exact le_trans le_self_add (hlen_cur ▸ hcur_le)
   obtain ⟨hbF, _, _, _, _, _, _⟩ := restrictVecV_spec false hvalid har
   obtain ⟨hpush, r1⟩ := Installed.seq_split h (by simp [crossLeft_len_pos Nat.zero_lt_one])
-  obtain ⟨hcl1, r2⟩ := Installed.seq_split r1 (by simp)
-  obtain ⟨hcp, hrt⟩ := Installed.seq_split r2 (by simp)
+  obtain ⟨hcl1, r2⟩ := sq1 r1
+  obtain ⟨hcp, hrt⟩ := sq1 r2
   have s_push := pushLeftBit_execV true hpush htl bL (chainRight [input x] 0 bR)
   simp only [↓reduceIte, exits1_app, ← had] at s_push
   obtain ⟨bR₁, s_cl1⟩ := crossLeft_one_shift hcl1 hw_cur_len (bL - 1) [input x] 0 bR
@@ -12207,14 +12092,14 @@ private theorem tryCandStep_execV [V↓[ℒₒᵣ] ⊧* Peano] (bit : Bool)
     dsimp only [X]
     calc (2 : V) = 1 + 1 := one_add_one_eq_two.symm
       _ ≤ lx + 1 := add_le_r hx_pos
-  have h1_X : (1 : V) ≤ X := le_trans (by norm_num) h2_X
+  have h1_X : (1 : V) ≤ X := le_trans vle12 h2_X
   have hw_cur := input_binarySymbols x_cur
   have hw_cur_len : BinarySymbols (input x_cur) (len (input x_cur)) := by rwa [hw_cur.1]
   have hw_x := input_binarySymbols x
   have hmid1 := validMid_singleton hw_x hx_pos
   obtain ⟨hb_nx, _, hl_nx_lt, _, _, _, _⟩ := restrictVecV_spec bit hvalid har
-  obtain ⟨hcr1, r1⟩ := Installed.seq_split h (by simp)
-  obtain ⟨hrt, hmv⟩ := Installed.seq_split r1 (by simp)
+  obtain ⟨hcr1, r1⟩ := sq1 h
+  obtain ⟨hrt, hmv⟩ := sq1 r1
   obtain ⟨bR₁, s_cr1⟩ := crossRight_one_shift hcr1 hw_cur_len bL [input x] 0 bR
   rw [exits1_app, hw_cur.1] at s_cr1
   obtain ⟨t_rt, bL₁, bR₂, ht_rt, s_rt⟩ := restrictTransducer_execV bit [input x] hrt hmid1
@@ -12306,320 +12191,328 @@ private theorem tryCandidateBlock_execV [V↓[ℒₒᵣ] ⊧* Peano] (w : Nat)
   let e := w.unpair.1
   let c := w.unpair.2.unpair.1
   let k := w.unpair.2.unpair.2
-  let P := (BinaryMachine.decodeProgram e).length
   let lx := WordNormalization.length x
   let X := lx + 1
-  let D := (P : V) + (c : V) + 2
-  let KTerm := ((k : V) + (P : V) + 1) * (D * D * D) * power X (2 * (k : V) + 2)
-  let RoundStep := 16384 * KTerm
-  have hw_pack : (w : V) = pack (e : V) (c : V) (k : V) := by
-    have hi : PNP.CodedClockedFamily.index e c k = w := by
-      simp [PNP.CodedClockedFamily.index, e, c, k]
-    rw [← hi, index_natCast]
-  have hx_pos := valid_length_pos hvalid
-  have h2_X : (2 : V) ≤ X := by
-    dsimp only [X]
-    calc (2 : V) = 1 + 1 := one_add_one_eq_two.symm
-      _ ≤ lx + 1 := add_le_r hx_pos
-  have h1_X : (1 : V) ≤ X := le_trans (by norm_num) h2_X
-  have h2_D : (2 : V) ≤ D := by dsimp only [D]; exact le_add_self
-  have h1_D : (1 : V) ≤ D := le_trans (by norm_num) h2_D
-  have h8_D3 : (8 : V) ≤ D * D * D := by
-    calc (8 : V) = 2 * 2 * 2 := by norm_num
-      _ ≤ D * D * D :=
-          mul_le_mul (mul_le_V h2_D h2_D)
-            h2_D z0 z0
-  have h1_kP : (1 : V) ≤ (k : V) + (P : V) + 1 := le_add_self
-  have hX2_pow : X * X ≤ power X (2 * (k : V) + 2) := by
-    have hp2 : power X 2 = X * X := by
-      rw [show (2 : V) = 0 + 1 + 1 by norm_num, power_succ, power_succ, power_zero, one_mul]
-    rw [← hp2]
-    exact power_exp_mono h1_X le_add_self
-  have h8XX_K : 8 * (X * X) ≤ KTerm := by
-    dsimp only [KTerm]
-    calc 8 * (X * X) = 1 * 8 * (X * X) := by oring
-      _ ≤ ((k : V) + (P : V) + 1) * (D * D * D) * power X (2 * (k : V) + 2) :=
-          mul_le_mul (mul_le_V h1_kP h8_D3)
-            hX2_pow z0 z0
-  have hXX_scale : ∀ (a q : V), a ≤ 8 * q → a * (X * X) ≤ q * KTerm := by
-    intro a q ha
-    calc a * (X * X) ≤ (8 * q) * (X * X) := Arithmetic.mul_le_mul_right ha
-      _ = q * (8 * (X * X)) := by oring
-      _ ≤ q * KTerm := mlL h8XX_K
-  obtain ⟨hcp_init, hloop⟩ := Installed.seq_split h (by simp [popLeftBit_len_pos])
-  obtain ⟨t_cp0, bL_cp0, bR_cp0, ht_cp0, s_cp0⟩ :=
-    copyNextToLeft_execV hcp_init (input_binarySymbols x) bL [] 0 bR
-  rw [exits1_app] at s_cp0
-  generalize base + copyNextToLeft.len = bLoop at hloop s_cp0
-  obtain ⟨hpop, _, har_blk, hstep_all⟩ := Installed.seq3_split
-    (Installed.loop2_body (by simp [popLeftBit_len_pos]) hloop)
-    (by simp) (by simp) (by simp)
-  obtain ⟨hprep, hsim_seq⟩ := Installed.seq_split hstep_all (by simp)
-  obtain ⟨hsim, hstepT, hstepF⟩ := Installed.seq2_split hsim_seq (by simp) (by simp)
-  let C : Prop := satCertRaw.Evalb (M := V) ![(w : V)]
-  have hraw_iff : C ↔ ∀ y : V,
-      (satWordDef.Evalb ![y] → ArithmeticEvaluator.evaluate (program (w : V)) y (clock (w : V) y) = 2) ∧
-      (¬satWordDef.Evalb ![y] → ArithmeticEvaluator.evaluate (program (w : V)) y (clock (w : V) y) = 1) := by
-    simp [C, satCertRaw, PNP.WordCertificates.certificate_eval, relation_eval, one_add_one_eq_two]
-  have hpop_XX_of : ∀ {x_cur : V}, WordNormalization.length x_cur ≤ lx →
-      2 * (WordNormalization.length x_cur - 1) + 7 ≤ 6 * (X * X) := by
-    intro x_cur hcur_le
-    have h6 : 2 * (WordNormalization.length x_cur - 1) + 7 ≤ 6 * X := by
-      calc 2 * (WordNormalization.length x_cur - 1) + 7
-          ≤ 2 * lx + 4 * 2 := add_le_add (mlL (le_trans tsub_le_self hcur_le)) (by norm_num)
-        _ ≤ 2 * X + 4 * X := add_le_add (mlL le_self_add) (mlL h2_X)
-        _ = 6 * X := by oring
-    calc 2 * (WordNormalization.length x_cur - 1) + 7 ≤ 6 * X := h6
-      _ = 6 * (X * 1) := by oring
-      _ ≤ 6 * (X * X) := mlL (mlL h1_X)
-  have hloop_inv : ∀ m : V, ∀ x_cur bL₀ bR₀ : V,
-      evalFormulaHFS x_cur 0 ≠ 0 →
-      arityHFS x_cur = m →
-      WordNormalization.length x_cur ≤ lx →
-      (satWordDef.Evalb ![x_cur] ∧
-        ∃ t bL' bR' : V,
-          t ≤ (m + 1) * RoundStep ∧
-          runP p (anchorCfg bLoop (input x_cur) bL₀ [input x] 0 bR₀) t =
-          anchorCfg (exits 0) 0 bL' [input x] 0 bR') ∨
-      (¬(C ∧ satWordDef.Evalb ![x_cur]) ∧
-        ∃ t bL' bR' : V,
-          t ≤ (m + 1) * RoundStep ∧
-          runP p (anchorCfg bLoop (input x_cur) bL₀ [input x] 0 bR₀) t =
-          anchorCfg (exits 1) 0 bL' [input x] 0 bR') := by
-    intro m
-    induction m using peano_induction
-    · exact tryCandidateBlock_loop_definable C bLoop (exits 0) (exits 1) _ x lx RoundStep
-    case zero =>
-      intro x_cur bL₀ bR₀ hv_cur har0 hcur_le
-      have hpos_cur := valid_length_pos hv_cur
-      obtain ⟨sym0, tl, _, had, htl, _⟩ :=
-        binarySymbols_pos_adjoin (input_binarySymbols x_cur) hpos_cur
-      have hfst1 : fstIdx (input x_cur) = 1 := (valid_arity_iff_fstIdx hv_cur).1.mp har0
-      obtain rfl : sym0 = 1 := by simpa [had] using hfst1
-      have sp := popLeftBit_cons_execV hpop (Or.inl rfl) htl bL₀ (chainRight [input x] 0 bR₀)
-      rw [hif1_V, exits3_one, ← had] at sp
-      have hpop_XX := hpop_XX_of hcur_le
-      have h0_bound : ∀ {t_a : V}, t_a ≤ 9500 * (X * X) →
-          (2 * (WordNormalization.length x_cur - 1) + 7) + t_a ≤ (0 + 1) * RoundStep := by
-        intro t_a hta
-        dsimp only [RoundStep]
-        calc (2 * (WordNormalization.length x_cur - 1) + 7) + t_a
-            ≤ 6 * (X * X) + 9500 * (X * X) := add_le_add hpop_XX hta
-          _ = 9506 * (X * X) := by oring
-          _ ≤ 2048 * KTerm := hXX_scale 9506 2048 (by norm_num)
-          _ ≤ 2048 * KTerm + 14336 * KTerm := le_self_add
-          _ = (0 + 1) * (16384 * KTerm) := by oring
-      rcases tryCandArityZero_execV har_blk hv_cur har0 htl had hx_pos hcur_le
-          (bL₀ - 1 + 1 + 1) bR₀ with
-        ⟨hsat, t_a, bL', bR', hta, s_a⟩ | ⟨hnsat, t_a, bL', bR', hta, s_a⟩
-      · rw [exits3_zero] at s_a
-        exact Or.inl ⟨hsat, _, bL', bR', h0_bound hta, run_comp sp s_a⟩
-      · rw [exits3_one] at s_a
-        exact Or.inr ⟨fun hc => hnsat hc.2, _, bL', bR', h0_bound hta, run_comp sp s_a⟩
-    case succ m' ih =>
-      intro x_cur bL₀ bR₀ hv_cur har hcur_le
-      have hpos_cur := valid_length_pos hv_cur
-      obtain ⟨sym0, tl, _, had, htl, _⟩ :=
-        binarySymbols_pos_adjoin (input_binarySymbols x_cur) hpos_cur
-      have hfst2 : fstIdx (input x_cur) = 2 :=
-        (valid_arity_iff_fstIdx hv_cur).2.mp (by rw [har]; exact le_add_self)
-      obtain rfl : sym0 = 2 := by simpa [had] using hfst2
-      have sp := popLeftBit_cons_execV hpop (Or.inr rfl) htl bL₀ (chainRight [input x] 0 bR₀)
-      rw [hif2_V, exits3_two, ← had] at sp
-      obtain ⟨t_prep, bL₁, bR₁, ht_prep, s_prep⟩ :=
-        tryCandPrepQuery_execV hprep hv_cur har htl had hx_pos hcur_le (bL₀ - 1 + 1 + 1) bR₀
-      rw [exits1_app] at s_prep
-      let x_F := ofTapeVec (restrictVecV false (input x_cur))
-      let x_T := ofTapeVec (restrictVecV true (input x_cur))
-      obtain ⟨hbF, h1_F, hlt_F, hlen_F, hv_F, har_F, _⟩ := restrictVecV_spec false hv_cur har
-      obtain ⟨hbT, h1_T, hlt_T, hlen_T, hv_T, har_T, _⟩ := restrictVecV_spec true hv_cur har
-      have hpos_F : 1 ≤ WordNormalization.length x_F := hlen_F.symm ▸ h1_F
-      have hle_F : WordNormalization.length x_F ≤ lx :=
-        le_trans (hlen_F ▸ le_trans le_self_add hlt_F) hcur_le
-      have hle_T : WordNormalization.length x_T ≤ lx :=
-        le_trans (hlen_T ▸ le_trans le_self_add hlt_T) hcur_le
-      obtain ⟨t_sim, bL₂, bR₂, ht_sim, s_sim⟩ :=
-        simBounded_execV e c k hsim (input_binarySymbols x_cur) hpos_cur
-          (input_binarySymbols x) hx_pos x_F hpos_F bL₁ bR₁
-      let lq := WordNormalization.length x_F
-      let H_F := (c : V) * power (lq + 1) (k : V)
-      have hsim_K : t_sim ≤ 9216 * KTerm := by
-        let R_F := H_F + WordNormalization.length x_cur + lx + lq + (P : V) + (c : V) + 8
-        have hpow_mono : power (lq + 1) (k : V) ≤ power X (k : V) :=
-          power_base_mono (add_le_r hle_F) (k : V)
-        have h1_pow : (1 : V) ≤ power X (k : V) := one_le_power h1_X (k : V)
-        have hX_pow1 : X ≤ power X ((k : V) + 1) := by
-          rw [power_succ]
-          calc X = 1 * X := (one_mul X).symm
-            _ ≤ power X (k : V) * X := Arithmetic.mul_le_mul_right h1_pow
-        have hHF_le : H_F ≤ D * power X ((k : V) + 1) := by
-          have hc_D : (c : V) ≤ D := by
-            dsimp only [D]
-            calc (c : V) ≤ (P : V) + (c : V) := le_add_self
-              _ ≤ (P : V) + (c : V) + 2 := le_self_add
-          calc H_F ≤ D * power X (k : V) :=
-                mul_le_V hc_D hpow_mono
-            _ = D * (power X (k : V) * 1) := by oring
-            _ ≤ D * (power X (k : V) * X) :=
-                mlL (mlL h1_X)
-            _ = D * power X ((k : V) + 1) := by rw [← power_succ]
-        have hrest_le : WordNormalization.length x_cur + lx + lq + (P : V) + (c : V) + 8 ≤
-            5 * D * power X ((k : V) + 1) := by
-          have h3X : WordNormalization.length x_cur + lx + lq ≤ 3 * X := by
-            calc WordNormalization.length x_cur + lx + lq
-                ≤ X + X + X := add_le_add (add_le_add
-                  (le_add_r hcur_le) le_self_add) (le_add_r hle_F)
-              _ = 3 * X := by oring
-          have h4D : (P : V) + (c : V) + 8 ≤ 4 * D := by
-            dsimp only [D]
-            calc (P : V) + (c : V) + 8
-                ≤ ((P : V) + (c : V) + 8) + (3 * (P : V) + 3 * (c : V)) := le_self_add
-              _ = 4 * ((P : V) + (c : V) + 2) := by oring
-          have h3DX : 3 * X ≤ 3 * D * X := by
-            calc 3 * X = (3 * 1) * X := by oring
-              _ ≤ (3 * D) * X := Arithmetic.mul_le_mul_right (mlL h1_D)
-          have h2DX : 4 * D ≤ 2 * D * X := by
-            calc 4 * D = (2 * D) * 2 := by oring
-              _ ≤ (2 * D) * X := mlL h2_X
-          calc WordNormalization.length x_cur + lx + lq + (P : V) + (c : V) + 8
-              = (WordNormalization.length x_cur + lx + lq) + ((P : V) + (c : V) + 8) := by oring
-            _ ≤ 3 * D * X + 2 * D * X := add_le_add (le_trans h3X h3DX) (le_trans h4D h2DX)
-            _ = (5 * D) * X := by oring
-            _ ≤ (5 * D) * power X ((k : V) + 1) := mlL hX_pow1
-            _ = 5 * D * power X ((k : V) + 1) := by oring
-        have hRF : R_F ≤ 6 * D * power X ((k : V) + 1) := by
-          dsimp only [R_F]
-          calc H_F + WordNormalization.length x_cur + lx + lq + (P : V) + (c : V) + 8
-              = H_F + (WordNormalization.length x_cur + lx + lq + (P : V) + (c : V) + 8) := by oring
-            _ ≤ D * power X ((k : V) + 1) + 5 * D * power X ((k : V) + 1) :=
-                add_le_add hHF_le hrest_le
-            _ = 6 * D * power X ((k : V) + 1) := by oring
-        have hp_sq : power X ((k : V) + 1) * power X ((k : V) + 1) = power X (2 * (k : V) + 2) := by
-          rw [← power_add, show ((k : V) + 1) + ((k : V) + 1) = 2 * (k : V) + 2 by oring]
-        have hD2_D3 : D * D ≤ D * D * D := by
-          calc D * D = (D * D) * 1 := (mul_one _).symm
-            _ ≤ (D * D) * D := mlL h1_D
-        calc t_sim
-            ≤ 256 * ((k : V) + (P : V) + 1) *
-                ((6 * D * power X ((k : V) + 1)) * (6 * D * power X ((k : V) + 1))) :=
-              le_trans ht_sim (mlL (mul_sq_mono hRF))
-          _ = 9216 * ((k : V) + (P : V) + 1) * (D * D) *
-                (power X ((k : V) + 1) * power X ((k : V) + 1)) := by oring
-          _ = 9216 * ((k : V) + (P : V) + 1) * (D * D) * power X (2 * (k : V) + 2) := by
-              rw [hp_sq]
-          _ ≤ 9216 * ((k : V) + (P : V) + 1) * (D * D * D) * power X (2 * (k : V) + 2) :=
-              Arithmetic.mul_le_mul_right (mlL hD2_D3)
-          _ = 9216 * KTerm := by dsimp only [KTerm]; oring
-      have hpop_XX := hpop_XX_of hcur_le
-      have hround_le : ∀ {t_st : V}, t_st ≤ 200 * (X * X) →
-          (2 * (WordNormalization.length x_cur - 1) + 7) + t_prep + t_sim + t_st ≤ RoundStep := by
-        intro t_st htst
-        dsimp only [RoundStep]
-        have h406 : (2 * (WordNormalization.length x_cur - 1) + 7) + t_prep + t_st ≤ 52 * KTerm := by
-          calc (2 * (WordNormalization.length x_cur - 1) + 7) + t_prep + t_st
-              ≤ 6 * (X * X) + 200 * (X * X) + 200 * (X * X) :=
-                add_le_add (add_le_add hpop_XX ht_prep) htst
-            _ = 406 * (X * X) := by oring
-            _ ≤ 52 * KTerm := hXX_scale 406 52 (by norm_num)
-        calc (2 * (WordNormalization.length x_cur - 1) + 7) + t_prep + t_sim + t_st
-            = ((2 * (WordNormalization.length x_cur - 1) + 7) + t_prep + t_st) + t_sim := by oring
-          _ ≤ 52 * KTerm + 9216 * KTerm := add_le_add h406 hsim_K
-          _ ≤ 16384 * KTerm := le_add_eq (b := 7116 * KTerm) (by oring)
-      have hiff_cur := satWordDef_restrict_iff hv_cur har
-      by_cases hev_F : ArithmeticEvaluator.evaluate (e : V) x_F H_F = 2
-      · -- Candidate accepts `x_F`: `simBounded` takes Exit `1` -> `tryCandStep false` (`x_F`)!
-        rw [simExitFin_eq_one hev_F, exits2_one] at s_sim
-        obtain ⟨t_st, bL₃, bR₃, ht_st, s_st⟩ :=
-          tryCandStep_execV false hstepF hv_cur har hx_pos hcur_le bL₂ bR₂
-        rw [exits3_two] at s_st
-        have s_one := run_comp2 (run_comp sp s_prep) s_sim s_st
-        have ht_one := hround_le ht_st
-        rcases ih x_F bL₃ bR₃ hv_F har_F hle_F with
-          ⟨hsat_F, t_rem, bL', bR', ht_rem, s_rem⟩ |
-          ⟨hfail_F, t_rem, bL', bR', ht_rem, s_rem⟩
-        · refine Or.inl ⟨hiff_cur.mpr (Or.inl hsat_F), _, bL', bR', ?_, run_comp s_one s_rem⟩
-          exact le_trans (add_le_add ht_one ht_rem) (le_of_eq (scc_add_mul1 _ _))
-        · refine Or.inr ⟨?_, _, bL', bR', ?_, run_comp s_one s_rem⟩
-          · rintro ⟨hC, _⟩
-            apply hfail_F
-            refine ⟨hC, ?_⟩
-            by_contra hnsat_F
-            have h1_eval := ((hraw_iff.mp hC) x_F).2 hnsat_F
-            rw [hw_pack, program_pack, clock_pack] at h1_eval
-            have h21 : (2 : V) = 1 := hev_F.symm.trans h1_eval
-            norm_num at h21
-          · exact le_trans (add_le_add ht_one ht_rem) (le_of_eq (scc_add_mul1 _ _))
-      · -- Candidate does not accept `x_F`: `simBounded` takes Exit `0` -> `tryCandStep true` (`x_T`)!
-        rw [simExitFin_eq_zero hev_F, exits2_zero] at s_sim
-        obtain ⟨t_st, bL₃, bR₃, ht_st, s_st⟩ :=
-          tryCandStep_execV true hstepT hv_cur har hx_pos hcur_le bL₂ bR₂
-        rw [exits3_two] at s_st
-        have s_one := run_comp2 (run_comp sp s_prep) s_sim s_st
-        have ht_one := hround_le ht_st
-        rcases ih x_T bL₃ bR₃ hv_T har_T hle_T with
-          ⟨hsat_T, t_rem, bL', bR', ht_rem, s_rem⟩ |
-          ⟨hfail_T, t_rem, bL', bR', ht_rem, s_rem⟩
-        · refine Or.inl ⟨hiff_cur.mpr (Or.inr hsat_T), _, bL', bR', ?_, run_comp s_one s_rem⟩
-          exact le_trans (add_le_add ht_one ht_rem) (le_of_eq (scc_add_mul1 _ _))
-        · refine Or.inr ⟨?_, _, bL', bR', ?_, run_comp s_one s_rem⟩
-          · rintro ⟨hC, hsat_cur⟩
-            apply hfail_T
-            refine ⟨hC, ?_⟩
-            rcases hiff_cur.mp hsat_cur with hsat_F | hsat_T
-            · exfalso
-              have h2_eval := ((hraw_iff.mp hC) x_F).1 hsat_F
-              rw [hw_pack, program_pack, clock_pack] at h2_eval
-              exact hev_F h2_eval
-            · exact hsat_T
-          · exact le_trans (add_le_add ht_one ht_rem) (le_of_eq (scc_add_mul1 _ _))
-  have hcp0_R : t_cp0 ≤ RoundStep := by
-    dsimp only [RoundStep]
-    have h16 : t_cp0 ≤ 16 * (X * X) := by
-      have h1 : lx + 2 ≤ 2 * X := by
-        calc lx + 2 ≤ X + X := add_le_add le_self_add h2_X
-          _ = 2 * X := by oring
-      have h2 : 2 * lx + 12 ≤ 8 * X := by
-        calc 2 * lx + 12 = 2 * lx + 6 * 2 := by oring
-          _ ≤ 2 * X + 6 * X :=
-              add_le_add (mlL le_self_add) (mlL h2_X)
-          _ = 8 * X := by oring
-      calc t_cp0 ≤ (2 * X) * (8 * X) :=
-            le_trans ht_cp0 (mul_le_V h1 h2)
-        _ = 16 * (X * X) := by oring
-    calc t_cp0 ≤ 2 * KTerm := le_trans h16 (hXX_scale 16 2 (by norm_num))
-      _ ≤ 2 * KTerm + 16382 * KTerm := le_self_add
-      _ = 16384 * KTerm := by oring
-  have htotal_bound : ∀ {t_lp : V}, t_lp ≤ (arityHFS x + 1) * RoundStep →
-      t_cp0 + t_lp ≤ (candCoeff w : V) * power X (candExp w : V) := by
-    intro t_lp htlp
-    have har_X : arityHFS x + 1 ≤ X := add_le_r (arityHFS_le_length x)
-    have hcand_exp : (candExp w : V) = (2 * (k : V) + 2) + 1 := by
-      dsimp only [candExp, k]; push_cast; oring
-    have hcand_coeff : (candCoeff w : V) =
-        65536 * ((k : V) + (P : V) + 1) * (D * D * D) := by
-      dsimp only [candCoeff, e, c, k, P, D]; push_cast; oring
-    rw [hcand_exp, power_succ, hcand_coeff]
-    calc t_cp0 + t_lp
-        ≤ RoundStep + X * RoundStep :=
-          add_le_add hcp0_R (le_trans htlp
-            (mul_le_mul har_X (le_refl _) z0 z0))
-      _ ≤ X * RoundStep + X * RoundStep :=
-          add_le_r (by
-            calc RoundStep = 1 * RoundStep := (one_mul _).symm
-              _ ≤ X * RoundStep := Arithmetic.mul_le_mul_right h1_X)
-      _ = 32768 * ((k : V) + (P : V) + 1) * (D * D * D) *
-            (power X (2 * (k : V) + 2) * X) := by dsimp only [RoundStep, KTerm]; oring
-      _ ≤ 2 * (32768 * ((k : V) + (P : V) + 1) * (D * D * D) *
-            (power X (2 * (k : V) + 2) * X)) := le_two_mul _
-      _ = 65536 * ((k : V) + (P : V) + 1) * (D * D * D) *
-            (power X (2 * (k : V) + 2) * X) := by oring
-  rcases hloop_inv (arityHFS x) x bL_cp0 bR_cp0 hvalid rfl (le_refl lx) with
-    ⟨hsat, t_lp, bL', bR', htlp, s_lp⟩ | ⟨hfail, t_lp, bL', bR', htlp, s_lp⟩
-  · exact ⟨0, t_cp0 + t_lp, bL', bR', fun _ => hsat, fun _ _ => rfl,
-      htotal_bound htlp, run_comp s_cp0 s_lp⟩
-  · exact ⟨1, t_cp0 + t_lp, bL', bR', fun h10 => absurd (congrArg Fin.val h10) Nat.one_ne_zero,
-      fun hC hsat => absurd ⟨hC, hsat⟩ hfail,
-      htotal_bound htlp, run_comp s_cp0 s_lp⟩
+  have hcore : ∀ (P : Nat) (D KTerm RoundStep : V),
+      P = (BinaryMachine.decodeProgram e).length →
+      D = (P : V) + (c : V) + 2 →
+      KTerm = ((k : V) + (P : V) + 1) * (D * D * D) * power X (2 * (k : V) + 2) →
+      RoundStep = 16384 * KTerm →
+      ∃ (ex : Fin 2) (t bL' bR' : V),
+        (ex = 0 → satWordDef.Evalb ![x]) ∧
+        (satCertRaw.Evalb (M := V) ![(w : V)] → satWordDef.Evalb ![x] → ex = 0) ∧
+        t ≤ (candCoeff w : V) * power X (candExp w : V) ∧
+        runP p (anchorCfg base 0 bL [input x] 0 bR) t =
+        anchorCfg (exits ex) 0 bL' [input x] 0 bR' := by
+    intro P D KTerm RoundStep hP_eq hD_eq hK_eq hRS_eq
+    have hw_pack : (w : V) = pack (e : V) (c : V) (k : V) := by
+      have hi : PNP.CodedClockedFamily.index e c k = w := by
+        simp [PNP.CodedClockedFamily.index, e, c, k]
+      rw [← hi, index_natCast]
+    have hx_pos := valid_length_pos hvalid
+    have h2_X : (2 : V) ≤ X := by
+      dsimp only [X]
+      calc (2 : V) = 1 + 1 := one_add_one_eq_two.symm
+        _ ≤ lx + 1 := add_le_r hx_pos
+    have h1_X : (1 : V) ≤ X := le_trans vle12 h2_X
+    have h2_D : (2 : V) ≤ D := by rw [hD_eq]; exact le_add_self
+    have h1_D : (1 : V) ≤ D := le_trans vle12 h2_D
+    have h8_D3 : (8 : V) ≤ D * D * D := by
+      calc (8 : V) = 2 * 2 * 2 := by norm_num
+        _ ≤ D * D * D :=
+            mul_le_mul (mul_le_V h2_D h2_D)
+              h2_D z0 z0
+    have h1_kP : (1 : V) ≤ (k : V) + (P : V) + 1 := le_add_self
+    have hX2_pow : X * X ≤ power X (2 * (k : V) + 2) := by
+      have hp2 : power X 2 = X * X := by
+        rw [show (2 : V) = 0 + 1 + 1 by norm_num, power_succ, power_succ, power_zero, one_mul]
+      rw [← hp2]
+      exact power_exp_mono h1_X le_add_self
+    have h8XX_K : 8 * (X * X) ≤ KTerm := by
+      rw [hK_eq]
+      calc 8 * (X * X) = 1 * 8 * (X * X) := by oring
+        _ ≤ ((k : V) + (P : V) + 1) * (D * D * D) * power X (2 * (k : V) + 2) :=
+            mul_le_mul (mul_le_V h1_kP h8_D3)
+              hX2_pow z0 z0
+    have hXX_scale : ∀ (a q : V), a ≤ 8 * q → a * (X * X) ≤ q * KTerm := by
+      intro a q ha
+      calc a * (X * X) ≤ (8 * q) * (X * X) := Arithmetic.mul_le_mul_right ha
+        _ = q * (8 * (X * X)) := by oring
+        _ ≤ q * KTerm := mlL h8XX_K
+    obtain ⟨hcp_init, hloop⟩ := Installed.seq_split h (by simp [popLeftBit_len_pos])
+    obtain ⟨t_cp0, bL_cp0, bR_cp0, ht_cp0, s_cp0⟩ :=
+      copyNextToLeft_execV hcp_init (input_binarySymbols x) bL [] 0 bR
+    rw [exits1_app] at s_cp0
+    generalize base + copyNextToLeft.len = bLoop at hloop s_cp0
+    obtain ⟨hpop, _, har_blk, hstep_all⟩ := sq3 (Installed.loop2_body (by simp [popLeftBit_len_pos]) hloop)
+    obtain ⟨hprep, hsim_seq⟩ := sq1 hstep_all
+    obtain ⟨hsim, hstepT, hstepF⟩ := sq2 hsim_seq
+    let C : Prop := satCertRaw.Evalb (M := V) ![(w : V)]
+    have hraw_iff : C ↔ ∀ y : V,
+        (satWordDef.Evalb ![y] → ArithmeticEvaluator.evaluate (program (w : V)) y (clock (w : V) y) = 2) ∧
+        (¬satWordDef.Evalb ![y] → ArithmeticEvaluator.evaluate (program (w : V)) y (clock (w : V) y) = 1) := by
+      simp [C, satCertRaw, PNP.WordCertificates.certificate_eval, relation_eval, one_add_one_eq_two]
+    have hpop_XX_of : ∀ {x_cur : V}, WordNormalization.length x_cur ≤ lx →
+        2 * (WordNormalization.length x_cur - 1) + 7 ≤ 6 * (X * X) := by
+      intro x_cur hcur_le
+      have h6 : 2 * (WordNormalization.length x_cur - 1) + 7 ≤ 6 * X := by
+        calc 2 * (WordNormalization.length x_cur - 1) + 7
+            ≤ 2 * lx + 4 * 2 := add_le_add (mlL (le_trans tsub_le_self hcur_le)) (by norm_num)
+          _ ≤ 2 * X + 4 * X := add_le_add (mlL le_self_add) (mlL h2_X)
+          _ = 6 * X := by oring
+      calc 2 * (WordNormalization.length x_cur - 1) + 7 ≤ 6 * X := h6
+        _ = 6 * (X * 1) := by oring
+        _ ≤ 6 * (X * X) := mlL (mlL h1_X)
+    have hloop_inv : ∀ m : V, ∀ x_cur bL₀ bR₀ : V,
+        evalFormulaHFS x_cur 0 ≠ 0 →
+        arityHFS x_cur = m →
+        WordNormalization.length x_cur ≤ lx →
+        (satWordDef.Evalb ![x_cur] ∧
+          ∃ t bL' bR' : V,
+            t ≤ (m + 1) * RoundStep ∧
+            runP p (anchorCfg bLoop (input x_cur) bL₀ [input x] 0 bR₀) t =
+            anchorCfg (exits 0) 0 bL' [input x] 0 bR') ∨
+        (¬(C ∧ satWordDef.Evalb ![x_cur]) ∧
+          ∃ t bL' bR' : V,
+            t ≤ (m + 1) * RoundStep ∧
+            runP p (anchorCfg bLoop (input x_cur) bL₀ [input x] 0 bR₀) t =
+            anchorCfg (exits 1) 0 bL' [input x] 0 bR') := by
+      intro m
+      induction m using peano_induction
+      · exact tryCandidateBlock_loop_definable C bLoop (exits 0) (exits 1) _ x lx RoundStep
+      case zero =>
+        intro x_cur bL₀ bR₀ hv_cur har0 hcur_le
+        have hpos_cur := valid_length_pos hv_cur
+        obtain ⟨sym0, tl, _, had, htl, _⟩ :=
+          binarySymbols_pos_adjoin (input_binarySymbols x_cur) hpos_cur
+        have hfst1 : fstIdx (input x_cur) = 1 := (valid_arity_iff_fstIdx hv_cur).1.mp har0
+        obtain rfl : sym0 = 1 := by simpa [had] using hfst1
+        have sp := popLeftBit_cons_execV hpop (Or.inl rfl) htl bL₀ (chainRight [input x] 0 bR₀)
+        rw [hif1_V, exits3_one, ← had] at sp
+        have hpop_XX := hpop_XX_of hcur_le
+        have h0_bound : ∀ {t_a : V}, t_a ≤ 9500 * (X * X) →
+            (2 * (WordNormalization.length x_cur - 1) + 7) + t_a ≤ (0 + 1) * RoundStep := by
+          intro t_a hta
+          rw [hRS_eq]
+          calc (2 * (WordNormalization.length x_cur - 1) + 7) + t_a
+              ≤ 6 * (X * X) + 9500 * (X * X) := add_le_add hpop_XX hta
+            _ = 9506 * (X * X) := by oring
+            _ ≤ 2048 * KTerm := hXX_scale 9506 2048 (by norm_num)
+            _ ≤ 2048 * KTerm + 14336 * KTerm := le_self_add
+            _ = (0 + 1) * (16384 * KTerm) := by oring
+        rcases tryCandArityZero_execV har_blk hv_cur har0 htl had hx_pos hcur_le
+            (bL₀ - 1 + 1 + 1) bR₀ with
+          ⟨hsat, t_a, bL', bR', hta, s_a⟩ | ⟨hnsat, t_a, bL', bR', hta, s_a⟩
+        · rw [exits3_zero] at s_a
+          exact Or.inl ⟨hsat, _, bL', bR', h0_bound hta, run_comp sp s_a⟩
+        · rw [exits3_one] at s_a
+          exact Or.inr ⟨fun hc => hnsat hc.2, _, bL', bR', h0_bound hta, run_comp sp s_a⟩
+      case succ m' ih =>
+        intro x_cur bL₀ bR₀ hv_cur har hcur_le
+        have hpos_cur := valid_length_pos hv_cur
+        obtain ⟨sym0, tl, _, had, htl, _⟩ :=
+          binarySymbols_pos_adjoin (input_binarySymbols x_cur) hpos_cur
+        have hfst2 : fstIdx (input x_cur) = 2 :=
+          (valid_arity_iff_fstIdx hv_cur).2.mp (by rw [har]; exact le_add_self)
+        obtain rfl : sym0 = 2 := by simpa [had] using hfst2
+        have sp := popLeftBit_cons_execV hpop (Or.inr rfl) htl bL₀ (chainRight [input x] 0 bR₀)
+        rw [hif2_V, exits3_two, ← had] at sp
+        obtain ⟨t_prep, bL₁, bR₁, ht_prep, s_prep⟩ :=
+          tryCandPrepQuery_execV hprep hv_cur har htl had hx_pos hcur_le (bL₀ - 1 + 1 + 1) bR₀
+        rw [exits1_app] at s_prep
+        let x_F := ofTapeVec (restrictVecV false (input x_cur))
+        let x_T := ofTapeVec (restrictVecV true (input x_cur))
+        obtain ⟨hbF, h1_F, hlt_F, hlen_F, hv_F, har_F, _⟩ := restrictVecV_spec false hv_cur har
+        obtain ⟨hbT, h1_T, hlt_T, hlen_T, hv_T, har_T, _⟩ := restrictVecV_spec true hv_cur har
+        have hpos_F : 1 ≤ WordNormalization.length x_F := hlen_F.symm ▸ h1_F
+        have hle_F : WordNormalization.length x_F ≤ lx :=
+          le_trans (hlen_F ▸ le_trans le_self_add hlt_F) hcur_le
+        have hle_T : WordNormalization.length x_T ≤ lx :=
+          le_trans (hlen_T ▸ le_trans le_self_add hlt_T) hcur_le
+        obtain ⟨t_sim, bL₂, bR₂, ht_sim, s_sim⟩ :=
+          simBounded_execV e c k hsim (input_binarySymbols x_cur) hpos_cur
+            (input_binarySymbols x) hx_pos x_F hpos_F bL₁ bR₁
+        rw [← hP_eq] at ht_sim
+        let lq := WordNormalization.length x_F
+        let H_F := (c : V) * power (lq + 1) (k : V)
+        have hsim_K : t_sim ≤ 9216 * KTerm := by
+          let R_F := H_F + WordNormalization.length x_cur + lx + lq + (P : V) + (c : V) + 8
+          have hpow_mono : power (lq + 1) (k : V) ≤ power X (k : V) :=
+            power_base_mono (add_le_r hle_F) (k : V)
+          have h1_pow : (1 : V) ≤ power X (k : V) := one_le_power h1_X (k : V)
+          have hX_pow1 : X ≤ power X ((k : V) + 1) := by
+            rw [power_succ]
+            calc X = 1 * X := (one_mul X).symm
+              _ ≤ power X (k : V) * X := Arithmetic.mul_le_mul_right h1_pow
+          have hHF_le : H_F ≤ D * power X ((k : V) + 1) := by
+            have hc_D : (c : V) ≤ D := by
+              rw [hD_eq]
+              calc (c : V) ≤ (P : V) + (c : V) := le_add_self
+                _ ≤ (P : V) + (c : V) + 2 := le_self_add
+            calc H_F ≤ D * power X (k : V) :=
+                  mul_le_V hc_D hpow_mono
+              _ = D * (power X (k : V) * 1) := by oring
+              _ ≤ D * (power X (k : V) * X) :=
+                  mlL (mlL h1_X)
+              _ = D * power X ((k : V) + 1) := by rw [← power_succ]
+          have hrest_le : WordNormalization.length x_cur + lx + lq + (P : V) + (c : V) + 8 ≤
+              5 * D * power X ((k : V) + 1) := by
+            have h3X : WordNormalization.length x_cur + lx + lq ≤ 3 * X := by
+              calc WordNormalization.length x_cur + lx + lq
+                  ≤ X + X + X := add_le_add (add_le_add
+                    (le_add_r hcur_le) le_self_add) (le_add_r hle_F)
+                _ = 3 * X := by oring
+            have h4D : (P : V) + (c : V) + 8 ≤ 4 * D := by
+              rw [hD_eq]
+              calc (P : V) + (c : V) + 8
+                  ≤ ((P : V) + (c : V) + 8) + (3 * (P : V) + 3 * (c : V)) := le_self_add
+                _ = 4 * ((P : V) + (c : V) + 2) := by oring
+            have h3DX : 3 * X ≤ 3 * D * X := by
+              calc 3 * X = (3 * 1) * X := by oring
+                _ ≤ (3 * D) * X := Arithmetic.mul_le_mul_right (mlL h1_D)
+            have h2DX : 4 * D ≤ 2 * D * X := by
+              calc 4 * D = (2 * D) * 2 := by oring
+                _ ≤ (2 * D) * X := mlL h2_X
+            calc WordNormalization.length x_cur + lx + lq + (P : V) + (c : V) + 8
+                = (WordNormalization.length x_cur + lx + lq) + ((P : V) + (c : V) + 8) := by oring
+              _ ≤ 3 * D * X + 2 * D * X := add_le_add (le_trans h3X h3DX) (le_trans h4D h2DX)
+              _ = (5 * D) * X := by oring
+              _ ≤ (5 * D) * power X ((k : V) + 1) := mlL hX_pow1
+              _ = 5 * D * power X ((k : V) + 1) := by oring
+          have hRF : R_F ≤ 6 * D * power X ((k : V) + 1) := by
+            dsimp only [R_F]
+            calc H_F + WordNormalization.length x_cur + lx + lq + (P : V) + (c : V) + 8
+                = H_F + (WordNormalization.length x_cur + lx + lq + (P : V) + (c : V) + 8) := by oring
+              _ ≤ D * power X ((k : V) + 1) + 5 * D * power X ((k : V) + 1) :=
+                  add_le_add hHF_le hrest_le
+              _ = 6 * D * power X ((k : V) + 1) := by oring
+          have hp_sq : power X ((k : V) + 1) * power X ((k : V) + 1) = power X (2 * (k : V) + 2) := by
+            rw [← power_add, show ((k : V) + 1) + ((k : V) + 1) = 2 * (k : V) + 2 by oring]
+          have hD2_D3 : D * D ≤ D * D * D := by
+            calc D * D = (D * D) * 1 := (mul_one _).symm
+              _ ≤ (D * D) * D := mlL h1_D
+          calc t_sim
+              ≤ 256 * ((k : V) + (P : V) + 1) *
+                  ((6 * D * power X ((k : V) + 1)) * (6 * D * power X ((k : V) + 1))) :=
+                le_trans ht_sim (mlL (mul_sq_mono hRF))
+            _ = 9216 * ((k : V) + (P : V) + 1) * (D * D) *
+                  (power X ((k : V) + 1) * power X ((k : V) + 1)) := by oring
+            _ = 9216 * ((k : V) + (P : V) + 1) * (D * D) * power X (2 * (k : V) + 2) := by
+                rw [hp_sq]
+            _ ≤ 9216 * ((k : V) + (P : V) + 1) * (D * D * D) * power X (2 * (k : V) + 2) :=
+                Arithmetic.mul_le_mul_right (mlL hD2_D3)
+            _ = 9216 * KTerm := by rw [hK_eq]; oring
+        have hpop_XX := hpop_XX_of hcur_le
+        have hround_le : ∀ {t_st : V}, t_st ≤ 200 * (X * X) →
+            (2 * (WordNormalization.length x_cur - 1) + 7) + t_prep + t_sim + t_st ≤ RoundStep := by
+          intro t_st htst
+          rw [hRS_eq]
+          have h406 : (2 * (WordNormalization.length x_cur - 1) + 7) + t_prep + t_st ≤ 52 * KTerm := by
+            calc (2 * (WordNormalization.length x_cur - 1) + 7) + t_prep + t_st
+                ≤ 6 * (X * X) + 200 * (X * X) + 200 * (X * X) :=
+                  add_le_add (add_le_add hpop_XX ht_prep) htst
+              _ = 406 * (X * X) := by oring
+              _ ≤ 52 * KTerm := hXX_scale 406 52 (by norm_num)
+          calc (2 * (WordNormalization.length x_cur - 1) + 7) + t_prep + t_sim + t_st
+              = ((2 * (WordNormalization.length x_cur - 1) + 7) + t_prep + t_st) + t_sim := by oring
+            _ ≤ 52 * KTerm + 9216 * KTerm := add_le_add h406 hsim_K
+            _ ≤ 16384 * KTerm := le_add_eq (b := 7116 * KTerm) (by oring)
+        have hiff_cur := satWordDef_restrict_iff hv_cur har
+        by_cases hev_F : ArithmeticEvaluator.evaluate (e : V) x_F H_F = 2
+        · -- Candidate accepts `x_F`: `simBounded` takes Exit `1` -> `tryCandStep false` (`x_F`)!
+          rw [simExitFin_eq_one hev_F, exits2_one] at s_sim
+          obtain ⟨t_st, bL₃, bR₃, ht_st, s_st⟩ :=
+            tryCandStep_execV false hstepF hv_cur har hx_pos hcur_le bL₂ bR₂
+          rw [exits3_two] at s_st
+          have s_one := run_comp2 (run_comp sp s_prep) s_sim s_st
+          have ht_one := hround_le ht_st
+          rcases ih x_F bL₃ bR₃ hv_F har_F hle_F with
+            ⟨hsat_F, t_rem, bL', bR', ht_rem, s_rem⟩ |
+            ⟨hfail_F, t_rem, bL', bR', ht_rem, s_rem⟩
+          · refine Or.inl ⟨hiff_cur.mpr (Or.inl hsat_F), _, bL', bR', ?_, run_comp s_one s_rem⟩
+            exact le_trans (add_le_add ht_one ht_rem) (le_of_eq (scc_add_mul1 _ _))
+          · refine Or.inr ⟨?_, _, bL', bR', ?_, run_comp s_one s_rem⟩
+            · rintro ⟨hC, _⟩
+              apply hfail_F
+              refine ⟨hC, ?_⟩
+              by_contra hnsat_F
+              have h1_eval := ((hraw_iff.mp hC) x_F).2 hnsat_F
+              rw [hw_pack, program_pack, clock_pack] at h1_eval
+              exact absurd (hev_F.symm.trans h1_eval) vne21
+            · exact le_trans (add_le_add ht_one ht_rem) (le_of_eq (scc_add_mul1 _ _))
+        · -- Candidate does not accept `x_F`: `simBounded` takes Exit `0` -> `tryCandStep true` (`x_T`)!
+          rw [simExitFin_eq_zero hev_F, exits2_zero] at s_sim
+          obtain ⟨t_st, bL₃, bR₃, ht_st, s_st⟩ :=
+            tryCandStep_execV true hstepT hv_cur har hx_pos hcur_le bL₂ bR₂
+          rw [exits3_two] at s_st
+          have s_one := run_comp2 (run_comp sp s_prep) s_sim s_st
+          have ht_one := hround_le ht_st
+          rcases ih x_T bL₃ bR₃ hv_T har_T hle_T with
+            ⟨hsat_T, t_rem, bL', bR', ht_rem, s_rem⟩ |
+            ⟨hfail_T, t_rem, bL', bR', ht_rem, s_rem⟩
+          · refine Or.inl ⟨hiff_cur.mpr (Or.inr hsat_T), _, bL', bR', ?_, run_comp s_one s_rem⟩
+            exact le_trans (add_le_add ht_one ht_rem) (le_of_eq (scc_add_mul1 _ _))
+          · refine Or.inr ⟨?_, _, bL', bR', ?_, run_comp s_one s_rem⟩
+            · rintro ⟨hC, hsat_cur⟩
+              apply hfail_T
+              refine ⟨hC, ?_⟩
+              rcases hiff_cur.mp hsat_cur with hsat_F | hsat_T
+              · exfalso
+                have h2_eval := ((hraw_iff.mp hC) x_F).1 hsat_F
+                rw [hw_pack, program_pack, clock_pack] at h2_eval
+                exact hev_F h2_eval
+              · exact hsat_T
+            · exact le_trans (add_le_add ht_one ht_rem) (le_of_eq (scc_add_mul1 _ _))
+    have hcp0_R : t_cp0 ≤ RoundStep := by
+      rw [hRS_eq]
+      have h16 : t_cp0 ≤ 16 * (X * X) := by
+        have h1 : lx + 2 ≤ 2 * X := by
+          calc lx + 2 ≤ X + X := add_le_add le_self_add h2_X
+            _ = 2 * X := by oring
+        have h2 : 2 * lx + 12 ≤ 8 * X := by
+          calc 2 * lx + 12 = 2 * lx + 6 * 2 := by oring
+            _ ≤ 2 * X + 6 * X :=
+                add_le_add (mlL le_self_add) (mlL h2_X)
+            _ = 8 * X := by oring
+        calc t_cp0 ≤ (2 * X) * (8 * X) :=
+              le_trans ht_cp0 (mul_le_V h1 h2)
+          _ = 16 * (X * X) := by oring
+      calc t_cp0 ≤ 2 * KTerm := le_trans h16 (hXX_scale 16 2 (by norm_num))
+        _ ≤ 2 * KTerm + 16382 * KTerm := le_self_add
+        _ = 16384 * KTerm := by oring
+    have htotal_bound : ∀ {t_lp : V}, t_lp ≤ (arityHFS x + 1) * RoundStep →
+        t_cp0 + t_lp ≤ (candCoeff w : V) * power X (candExp w : V) := by
+      intro t_lp htlp
+      have har_X : arityHFS x + 1 ≤ X := add_le_r (arityHFS_le_length x)
+      have hcand_exp : (candExp w : V) = (2 * (k : V) + 2) + 1 := by
+        dsimp only [candExp, k]; push_cast; oring
+      have hcand_coeff : (candCoeff w : V) =
+          65536 * ((k : V) + (P : V) + 1) * (D * D * D) := by
+        have hPw : (BinaryMachine.decodeProgram w.unpair.1).length = P := hP_eq.symm
+        dsimp only [candCoeff]; rw [hPw]; push_cast; rw [← hD_eq]; oring
+      rw [hcand_exp, power_succ, hcand_coeff]
+      calc t_cp0 + t_lp
+          ≤ RoundStep + X * RoundStep :=
+            add_le_add hcp0_R (le_trans htlp
+              (mul_le_mul har_X (le_refl _) z0 z0))
+        _ ≤ X * RoundStep + X * RoundStep :=
+            add_le_r (by
+              calc RoundStep = 1 * RoundStep := (one_mul _).symm
+                _ ≤ X * RoundStep := Arithmetic.mul_le_mul_right h1_X)
+        _ = 32768 * ((k : V) + (P : V) + 1) * (D * D * D) *
+              (power X (2 * (k : V) + 2) * X) := by rw [hRS_eq, hK_eq]; oring
+        _ ≤ 2 * (32768 * ((k : V) + (P : V) + 1) * (D * D * D) *
+              (power X (2 * (k : V) + 2) * X)) := le_two_mul _
+        _ = 65536 * ((k : V) + (P : V) + 1) * (D * D * D) *
+              (power X (2 * (k : V) + 2) * X) := by oring
+    rcases hloop_inv (arityHFS x) x bL_cp0 bR_cp0 hvalid rfl (le_refl lx) with
+      ⟨hsat, t_lp, bL', bR', htlp, s_lp⟩ | ⟨hfail, t_lp, bL', bR', htlp, s_lp⟩
+    · exact ⟨0, t_cp0 + t_lp, bL', bR', fun _ => hsat, fun _ _ => rfl,
+        htotal_bound htlp, run_comp s_cp0 s_lp⟩
+    · exact ⟨1, t_cp0 + t_lp, bL', bR', fun h10 => absurd (congrArg Fin.val h10) Nat.one_ne_zero,
+        fun hC hsat => absurd ⟨hC, hsat⟩ hfail,
+        htotal_bound htlp, run_comp s_cp0 s_lp⟩
+  exact hcore _ _ _ _ rfl rfl rfl rfl
 
 private theorem three_le_combineExp : ∀ ws : List Nat, 3 ≤ combineExp ws
   | [] => Nat.le_refl 3
@@ -12651,11 +12544,14 @@ private theorem tryCandidatesList_execV [V↓[ℒₒᵣ] ⊧* Peano] :
             t ≤ (((ws.map candCoeff).sum : Nat) : V) *
               power (WordNormalization.length x + 1) (combineExp ws : V) ∧
             runP p (anchorCfg base 0 bL [input x] 0 bR) t =
-            anchorCfg bHalt 0 bL' [input x] 0 bR')
-  | [], _, base, h, _, _, bL, bR =>
-      ⟨fun _ => ⟨base, 0, bL, bR, h, by simp, ArithmeticExecution.run_zero _ _⟩,
+            anchorCfg bHalt 0 bL' [input x] 0 bR') := by
+  intro ws; induction ws with
+  | nil =>
+      intro _ base h x _ bL bR
+      exact ⟨fun _ => ⟨base, 0, bL, bR, h, by simp, ArithmeticExecution.run_zero _ _⟩,
        fun _ ⟨_, hmem, _⟩ => by nomatch hmem⟩
-  | w₀ :: ws', p, base, h, x, hvalid, bL, bR => by
+  | cons w₀ ws' ih =>
+      intro p base h x hvalid bL bR
       dsimp only [tryCandidatesList] at h
       obtain ⟨hcand, hhaltT, hrest⟩ := Installed.seq2_split h (by simp) (tryCandidatesList_len_pos ws')
       obtain ⟨ex, t₀, bL₁, bR₁, hex0_sat, hcomp, ht₀, s₀⟩ :=
@@ -12670,42 +12566,41 @@ private theorem tryCandidatesList_execV [V↓[ℒₒᵣ] ⊧* Peano] :
         le_trans ht₀ (mlL (power_exp_mono h1_X hexp_hd))
       constructor
       · intro hnsat
-        rcases ex with ⟨_ | _ | _, hi⟩
-        · exact absurd (hex0_sat rfl) hnsat
-        · change _ = anchorCfg (exits2 _ _ 1) 0 bL₁ [input x] 0 bR₁ at s₀
-          rw [exits2_one] at s₀
-          obtain ⟨bHalt, t₁, bL', bR', hhb, ht₁, s₁⟩ :=
-            (tryCandidatesList_execV ws' hrest hvalid bL₁ bR₁).1 hnsat
-          have ht₁_up : t₁ ≤ (((ws'.map candCoeff).sum : Nat) : V) *
-              power X (combineExp (w₀ :: ws') : V) :=
-            le_trans ht₁ (mlL (power_exp_mono h1_X hexp_tl))
-          refine ⟨bHalt, t₀ + t₁, bL', bR', hhb, ?_, run_comp s₀ s₁⟩
-          simp only [List.map_cons, List.sum_cons, Nat.cast_add]
-          rw [add_mul]
-          exact add_le_add ht₀_up ht₁_up
-        · omega
-      · intro hsat ⟨w, hw_mem, hw_cert⟩
-        rcases ex with ⟨_ | _ | _, hi⟩
-        · change _ = anchorCfg (exits2 _ _ 0) 0 bL₁ [input x] 0 bR₁ at s₀
-          rw [exits2_zero] at s₀
-          refine ⟨base + (tryCandidateBlock w₀).len, t₀, bL₁, bR₁, hhaltT, ?_, s₀⟩
-          simp only [List.map_cons, List.sum_cons, Nat.cast_add]
-          rw [add_mul]
-          exact le_add_r ht₀_up
-        · rcases List.mem_cons.mp hw_mem with rfl | hw_tail
-          · exact absurd (congrArg Fin.val (hcomp hw_cert hsat)) Nat.one_ne_zero
-          · change _ = anchorCfg (exits2 _ _ 1) 0 bL₁ [input x] 0 bR₁ at s₀
+        cases ex using Fin.cases with
+        | zero => exact absurd (hex0_sat rfl) hnsat
+        | succ i =>
+            obtain rfl : i = 0 := Fin.eq_zero i
+            change _ = anchorCfg (exits2 _ _ 1) 0 bL₁ [input x] 0 bR₁ at s₀
             rw [exits2_one] at s₀
-            obtain ⟨bHalt, t₁, bL', bR', hhb, ht₁, s₁⟩ :=
-              (tryCandidatesList_execV ws' hrest hvalid bL₁ bR₁).2 hsat ⟨w, hw_tail, hw_cert⟩
+            obtain ⟨bHalt, t₁, bL', bR', hhb, ht₁, s₁⟩ := (ih hrest hvalid bL₁ bR₁).1 hnsat
             have ht₁_up : t₁ ≤ (((ws'.map candCoeff).sum : Nat) : V) *
                 power X (combineExp (w₀ :: ws') : V) :=
               le_trans ht₁ (mlL (power_exp_mono h1_X hexp_tl))
             refine ⟨bHalt, t₀ + t₁, bL', bR', hhb, ?_, run_comp s₀ s₁⟩
-            simp only [List.map_cons, List.sum_cons, Nat.cast_add]
-            rw [add_mul]
+            simp only [List.map_cons, List.sum_cons, Nat.cast_add, add_mul]
             exact add_le_add ht₀_up ht₁_up
-        · omega
+      · intro hsat ⟨w, hw_mem, hw_cert⟩
+        cases ex using Fin.cases with
+        | zero =>
+            change _ = anchorCfg (exits2 _ _ 0) 0 bL₁ [input x] 0 bR₁ at s₀
+            rw [exits2_zero] at s₀
+            refine ⟨base + (tryCandidateBlock w₀).len, t₀, bL₁, bR₁, hhaltT, ?_, s₀⟩
+            simp only [List.map_cons, List.sum_cons, Nat.cast_add, add_mul]
+            exact le_add_r ht₀_up
+        | succ i =>
+            obtain rfl : i = 0 := Fin.eq_zero i
+            rcases List.mem_cons.mp hw_mem with rfl | hw_tail
+            · exact absurd (congrArg Fin.val (hcomp hw_cert hsat)) Nat.one_ne_zero
+            · change _ = anchorCfg (exits2 _ _ 1) 0 bL₁ [input x] 0 bR₁ at s₀
+              rw [exits2_one] at s₀
+              obtain ⟨bHalt, t₁, bL', bR', hhb, ht₁, s₁⟩ :=
+                (ih hrest hvalid bL₁ bR₁).2 hsat ⟨w, hw_tail, hw_cert⟩
+              have ht₁_up : t₁ ≤ (((ws'.map candCoeff).sum : Nat) : V) *
+                  power X (combineExp (w₀ :: ws') : V) :=
+                le_trans ht₁ (mlL (power_exp_mono h1_X hexp_tl))
+              refine ⟨bHalt, t₀ + t₁, bL', bR', hhb, ?_, run_comp s₀ s₁⟩
+              simp only [List.map_cons, List.sum_cons, Nat.cast_add, add_mul]
+              exact add_le_add ht₀_up ht₁_up
 
 /-- Master `Peano`-model execution theorem for `combineBlock ws`: rejects every unsatisfiable input and matches any valid member `w ∈ ws` within `clock (combineCandidates ws) x`. -/
 theorem combineBlock_execV [V↓[ℒₒᵣ] ⊧* Peano] (ws : List Nat) (x : V) :
@@ -12742,10 +12637,10 @@ theorem combineBlock_execV [V↓[ℒₒᵣ] ⊧* Peano] (ws : List Nat) (x : V) 
     simp [combineCoeff]
   have h : Installed (combineBlock ws) p 0 Fin.elim0 := Installed.toProgram (combineBlock ws)
   dsimp only [combineBlock] at h
-  obtain ⟨hbr0, hhalt0, hmain⟩ := Installed.seq2_split h (by simp) (by simp)
+  obtain ⟨hbr0, hhalt0, hmain⟩ := sq2 h
   obtain ⟨hchk, hhalt1, htry⟩ := Installed.seq2_split hmain (by simp) (tryCandidatesList_len_pos ws)
-  obtain ⟨hcp, hev_seq⟩ := Installed.seq_split hchk (by simp)
-  obtain ⟨hev, hg0, hg1a, hg1b⟩ := Installed.seq3_split hev_seq (by simp) (by simp) (by simp)
+  obtain ⟨hcp, hev_seq⟩ := sq1 hchk
+  obtain ⟨hev, hg0, hg1a, hg1b⟩ := sq3 hev_seq
   rcases zero_or_succ lx with hlx0 | ⟨m_x, hlx_succ⟩
   · -- Empty input (`WordNormalization.length x = 0`):
     have hnsat : ¬satWordDef.Evalb ![x] := by
@@ -12753,7 +12648,7 @@ theorem combineBlock_execV [V↓[ℒₒᵣ] ⊧* Peano] (ws : List Nat) (x : V) 
       by_contra hne
       have hpos := valid_length_pos hne
       change 1 ≤ lx at hpos
-      rw [hlx0] at hpos; norm_num at hpos
+      exact z_nle1 hlx0 hpos
     refine ⟨fun _ => ?_, fun hsat _ => absurd hsat hnsat⟩
     have hin0 : input x = 0 := by
       have hb := input_binarySymbols x
@@ -12773,10 +12668,10 @@ theorem combineBlock_execV [V↓[ℒₒᵣ] ⊧* Peano] (ws : List Nat) (x : V) 
       rw [hcoeff_split]
       calc (1 : V) + 1 = 2 * 1 := by oring
         _ ≤ 65536 * power X E :=
-            mul_le_mul (by norm_num) h1_powE z0 z0
+            mul_le_mul vl h1_powE z0 z0
         _ ≤ (65536 + (((ws.map candCoeff).sum : Nat) : V)) * power X E := by
             rw [add_mul]; exact le_self_add
-    simpa using haltBool_evalV false hhalt0 (by norm_num : (0 : V) < 3) h2_T s0
+    simpa using haltBool_evalV false hhalt0 vlt03 h2_T s0
   · -- Nonempty input (`1 ≤ WordNormalization.length x`):
     have hx_pos : 1 ≤ lx := by rw [hlx_succ]; exact le_add_self
     have h2_X : (2 : V) ≤ X := by
@@ -12825,27 +12720,27 @@ theorem combineBlock_execV [V↓[ℒₒᵣ] ⊧* Peano] (ws : List Nat) (x : V) 
         calc (1 + t_cp + t_ev + 1 + t_try) + 1 = ((1 + t_cp + t_ev + 1) + 1) + t_try := by oring
           _ ≤ 65536 * power X E + (((ws.map candCoeff).sum : Nat) : V) * power X E :=
               add_le_add hpre_bound ht_try
-      exact
-        ⟨fun hnsat => let ⟨_, t_try, _, _, hhb, ht_try, s_try⟩ := htry_both.1 hnsat
-          by simpa using haltBool_evalV false hhb (by norm_num : (0 : V) < 3) (hfin_bound t_try ht_try) (run_comp s_pre s_try),
-         fun hsat hex_w => let ⟨_, t_try, _, _, hhb, ht_try, s_try⟩ := htry_both.2 hsat hex_w
-          by simpa using haltBool_evalV true hhb (by norm_num : (0 : V) < 3) (hfin_bound t_try ht_try) (run_comp s_pre s_try)⟩
+      refine ⟨fun hnsat => ?_, fun hsat hex_w => ?_⟩
+      · obtain ⟨_, t_try, _, _, hhb, ht_try, s_try⟩ := htry_both.1 hnsat
+        simpa using haltBool_evalV false hhb vlt03 (hfin_bound t_try ht_try) (run_comp s_pre s_try)
+      · obtain ⟨_, t_try, _, _, hhb, ht_try, s_try⟩ := htry_both.2 hsat hex_w
+        simpa using haltBool_evalV true hhb vlt03 (hfin_bound t_try ht_try) (run_comp s_pre s_try)
     rcases evalFormulaHFS_range x 0 with h0 | h1 | h2
     · have hnsat := not_satWordDef_of_evalZero_zero h0
       refine ⟨fun _ => ?_, fun hsat _ => absurd hsat hnsat⟩
       rw [evalZeroExitIdx_of_zero h0, exits3_zero] at s_ev
-      have sg := gotoExit_execV 0 hg0 (blanksV bL₂) 0 (chainRight [input x] 0 bR₂) (by norm_num)
+      have sg := gotoExit_execV 0 hg0 (blanksV bL₂) 0 (chainRight [input x] 0 bR₂) vlt03
       rw [exits2_zero, ← revApp_nil (blanksV bL₂)] at sg
       have s_all := run_comp2 (run_comp s_br s_cp) s_ev sg
       have hbound_T : (1 + t_cp + t_ev + 1) + 1 ≤ T := by
         dsimp only [T]; rw [hcoeff_split, add_mul]; exact le_add_r hpre_bound
-      simpa using haltBool_evalV false hhalt1 (by norm_num : (0 : V) < 3) hbound_T s_all
+      simpa using haltBool_evalV false hhalt1 vlt03 hbound_T s_all
     · rw [evalZeroExitIdx_of_one h1, exits3_one] at s_ev
-      have sg := gotoExit_execV 1 hg1a (blanksV bL₂) 0 (chainRight [input x] 0 bR₂) (by norm_num)
+      have sg := gotoExit_execV 1 hg1a (blanksV bL₂) 0 (chainRight [input x] 0 bR₂) vlt03
       rw [exits2_one, ← revApp_nil (blanksV bL₂)] at sg
       exact htry_case (by rw [h1]; norm_num) (run_comp2 (run_comp s_br s_cp) s_ev sg)
     · rw [evalZeroExitIdx_of_two h2, exits3_two] at s_ev
-      have sg := gotoExit_execV 1 hg1b (blanksV bL₂) 0 (chainRight [input x] 0 bR₂) (by norm_num)
+      have sg := gotoExit_execV 1 hg1b (blanksV bL₂) 0 (chainRight [input x] 0 bR₂) vlt03
       rw [exits2_one, ← revApp_nil (blanksV bL₂)] at sg
       exact htry_case (by rw [h2]; norm_num) (run_comp2 (run_comp s_br s_cp) s_ev sg)
 
@@ -12869,7 +12764,10 @@ theorem combineCandidates_model_branch [V↓[ℒₒᵣ] ⊧* Peano] {ws : List N
   rw [hraw_eval]
   intro x
   have hcomb := combineBlock_execV (V := V) ws x
-  exact ⟨fun hsat => hcomb.2 hsat ⟨w, hw, hraw_w⟩, hcomb.1⟩end BlockExecV
+  exact ⟨fun hsat => hcomb.2 hsat ⟨w, hw, hraw_w⟩, hcomb.1⟩
+instance sigma1_to_lang_definable {k : Nat} (P : (Fin k → V) → Prop) [h : 𝚺ᴬ₁.Definable P] :
+    Language.Definable ℒₒᵣ P := ⟨by obtain ⟨φ, hφ⟩ := h; exact ⟨φ.val, hφ.df.iff⟩⟩
+end BlockExecV
 end PeanoExecution
 
 /-! ## Section 4: `Peano` Branch Certificates, `FiniteCover` & `SATQuestions` Bridges, and `Nat` Corollaries
@@ -12890,7 +12788,6 @@ Scope Note:
   `ordinaryQ1_of_finite_cover_extraction`). -/
 
 section TopLevelCertificates
-set_option maxHeartbeats 200000
 
 /-! ### 4.1 Object-Level `Peano` Soundness and Uniform Branch Implications -/
 
