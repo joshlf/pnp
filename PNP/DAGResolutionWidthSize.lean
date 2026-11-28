@@ -1737,34 +1737,25 @@ private theorem stitchStepsAux_spec {n : Nat} (cnf : CNF n) (l : Lit n) (jNeg : 
                 by_cases heq : lt = l
                 · exact Or.inl heq
                 · exact Or.inr (hc_filt ▸ List.mem_filter.mpr ⟨hlt, decide_eq_true heq⟩)
-              have hres_go : ∀ {iL iR : Nat} {cL cR : Clause n},
-                  prev1[iL]? = some cL → prev1[iR]? = some cR →
-                  cL = (if l.sign then c else [negLit l]) →
-                  cR = (if l.sign then [negLit l] else c) →
-                  (DAGResStep.resolve l.var iL iR c').isValid cnf prev1 = true := by
-                intro iL iR cL cR hL hR hcL hcR
-                dsimp only [DAGResStep.isValid]
-                rw [hL, hR, hcL, hcR]
-                cases hsign : l.sign
-                · have hl_eq : l = ⟨l.var, false⟩ := by rcases l with ⟨_, _⟩; dsimp only at hsign; rw [hsign]
-                  have hnl_eq : negLit l = ⟨l.var, true⟩ := by rw [hl_eq]; rfl
-                  simp only [Bool.false_eq_true, ↓reduceIte, hnl_eq, List.mem_singleton, decide_true,
-                    Bool.and_eq_true, decide_eq_true (hl_eq ▸ hlin), List.all_cons, List.all_nil,
-                    Bool.or_false, Bool.and_true, List.all_eq_true, Bool.or_eq_true,
-                    decide_eq_true_eq, true_or, or_true, and_true, true_and]
-                  intro lt hlt; exact hl_eq ▸ hsub_c lt hlt
-                · have hl_eq : l = ⟨l.var, true⟩ := by rcases l with ⟨_, _⟩; dsimp only at hsign; rw [hsign]
-                  have hnl_eq : negLit l = ⟨l.var, false⟩ := by rw [hl_eq]; rfl
-                  simp only [↓reduceIte, hnl_eq, List.mem_singleton, decide_true,
-                    Bool.and_eq_true, decide_eq_true (hl_eq ▸ hlin), List.all_cons, List.all_nil,
-                    Bool.or_false, Bool.and_true, List.all_eq_true, Bool.or_eq_true,
-                    decide_eq_true_eq, true_or, or_true, and_true, true_and]
-                  intro lt hlt; exact hl_eq ▸ hsub_c lt hlt
               cases hsign : l.sign
-              · simp only [resStep, hsign, Bool.false_eq_true, ↓reduceIte]
-                exact hres_go hjN hk (by rw [hsign]; rfl) (by rw [hsign]; rfl)
-              · simp only [resStep, hsign, ↓reduceIte]
-                exact hres_go hk hjN (by rw [hsign]; rfl) (by rw [hsign]; rfl)
+              · have hl_eq : l = ⟨l.var, false⟩ := by rcases l with ⟨_, _⟩; dsimp only at hsign; rw [hsign]
+                have hnl_eq : negLit l = ⟨l.var, true⟩ := by rw [hl_eq]; rfl
+                simp only [resStep, hsign, Bool.false_eq_true, ↓reduceIte]
+                rw [hjN, hk]
+                simp only [hnl_eq, List.mem_singleton, decide_true, Bool.and_eq_true,
+                  decide_eq_true (hl_eq ▸ hlin), List.all_cons, List.all_nil, Bool.or_false,
+                  Bool.and_true, List.all_eq_true, Bool.or_eq_true, decide_eq_true_eq,
+                  true_or, or_true, and_true, true_and]
+                exact fun lt hlt => hl_eq ▸ hsub_c lt hlt
+              · have hl_eq : l = ⟨l.var, true⟩ := by rcases l with ⟨_, _⟩; dsimp only at hsign; rw [hsign]
+                have hnl_eq : negLit l = ⟨l.var, false⟩ := by rw [hl_eq]; rfl
+                simp only [resStep, hsign, ↓reduceIte]
+                rw [hk, hjN]
+                simp only [hnl_eq, List.mem_singleton, decide_true, Bool.and_eq_true,
+                  decide_eq_true (hl_eq ▸ hlin), List.all_cons, List.all_nil, Bool.or_false,
+                  Bool.and_true, List.all_eq_true, Bool.or_eq_true, decide_eq_true_eq,
+                  true_or, or_true, and_true, true_and]
+                exact fun lt hlt => hl_eq ▸ hsub_c lt hlt
             have hres_cl : resStep.clause = c' := by dsimp only [resStep]; cases l.sign <;> rfl
             exact finish_step added (List.cons_ne_nil _ _)
               (by dsimp only [added]; rw [List.getLast_cons (List.cons_ne_nil _ _), List.getLast_singleton]; exact hres_cl)
@@ -1799,10 +1790,7 @@ private theorem stitchStepsAux_spec {n : Nat} (cnf : CNF n) (l : Lit n) (jNeg : 
             let added : List (DAGResStep n) := [.weaken j c']
             have hadd_v : dagStepsValid cnf (acc.map DAGResStep.clause) added = true := by
               simp only [added, dagStepsValid, DAGResStep.isValid, List.getElem?_map, hcj, hv, Bool.and_self]
-            have hstep : stitchStepsAux cnf l jNeg (.weaken idx c' :: ss) mapped acc =
-                stitchStepsAux cnf l jNeg ss (mapped ++ [acc.length + 0]) (acc ++ added) := by
-              simp only [stitchStepsAux, hmj, Option.getD_some, Nat.add_zero, added]
-            rw [hstep]
+            dsimp only [stitchStepsAux]; rw [hmj]
             exact finish_step added (List.cons_ne_nil _ _) rfl hadd_v
               (fun a ha => Or.inr (by simp only [added, List.mem_singleton] at ha; subst ha; rfl))
               0 (Nat.zero_lt_succ 0) rfl
@@ -1823,10 +1811,7 @@ private theorem stitchStepsAux_spec {n : Nat} (cnf : CNF n) (l : Lit n) (jNeg : 
               have hadd_v : dagStepsValid cnf (acc.map DAGResStep.clause) added = true := by
                 simp only [added, dagStepsValid, DAGResStep.isValid, List.getElem?_map,
                   hcL, hcR, hv, Bool.and_self]
-              have hstep : stitchStepsAux cnf l jNeg (.resolve v iL iR c' :: ss) mapped acc =
-                  stitchStepsAux cnf l jNeg ss (mapped ++ [acc.length + 0]) (acc ++ added) := by
-                simp only [stitchStepsAux, hmL, hmR, Option.getD_some, Nat.add_zero, added]
-              rw [hstep]
+              dsimp only [stitchStepsAux]; rw [hmL, hmR]
               exact finish_step added (List.cons_ne_nil _ _) rfl hadd_v
                 (fun a ha => Or.inr (by simp only [added, List.mem_singleton] at ha; subst ha; rfl))
                 0 (Nat.zero_lt_succ 0) rfl
@@ -2710,7 +2695,7 @@ theorem bsw_dag_width_to_size {n : Nat} {cnf : CNF n} {w : Nat}
         rcases Nat.lt_or_ge w₀ w with hlt | hle
         · exact hlt
         · exfalso
-          have hΔ0 : Δ = 0 := by dsimp only [Δ]; omega
+          have hΔ0 : Δ = 0 := Nat.sub_eq_zero_of_le hle
           have : K = 0 := by dsimp only [K]; rw [hΔ0, Nat.zero_pow (Nat.succ_pos 1), Nat.zero_div]
           exact hK0 this
       have hw_le_2n : w ≤ 2 * n := Nat.le_trans (hmin π) π.width_le_two_mul
@@ -2740,13 +2725,7 @@ theorem bsw_dag_width_to_size {n : Nat} {cnf : CNF n} {w : Nat}
         have hc_ge : a + 1 ≤ c := Nat.succ_le_succ (Nat.le_add_left a w₀)
         have h2a_eq : 2 * a + (Δ - 1) % 2 = Δ - 1 := Nat.div_add_mod (Δ - 1) 2
         have h_mod : (Δ - 1) % 2 = 0 ∨ (Δ - 1) % 2 = 1 := Nat.mod_two_eq_zero_or_one _
-        have h4sq : 4 * (a + 1) * (a + 1) = (2 * (a + 1)) ^ 2 := by
-          calc 4 * (a + 1) * (a + 1)
-              = (2 * 2) * ((a + 1) * (a + 1)) := by rw [Nat.mul_assoc]
-            _ = 2 * (2 * ((a + 1) * (a + 1))) := Nat.mul_assoc 2 2 _
-            _ = 2 * ((a + 1) * (2 * (a + 1))) := by rw [Nat.mul_left_comm 2 (a + 1) (a + 1)]
-            _ = (2 * (a + 1)) * (2 * (a + 1)) := (Nat.mul_assoc 2 (a + 1) (2 * (a + 1))).symm
-            _ = (2 * (a + 1)) ^ 2 := (Nat.pow_two _).symm
+        have h4sq : 4 * (a + 1) * (a + 1) = (2 * (a + 1)) ^ 2 := by rw [Nat.mul_pow, Nat.pow_two, Nat.pow_two, Nat.mul_assoc]
         rcases h_mod with hm0 | hm1
         · have hb_eq : b = a := by clear * - ha_b hm0 h2a_eq; omega
           have hΔ_lt : Δ < 2 * (a + 1) := by clear * - hm0 h2a_eq hΔ_ge2; omega
@@ -2761,7 +2740,7 @@ theorem bsw_dag_width_to_size {n : Nat} {cnf : CNF n} {w : Nat}
           have hΔ_eq : Δ = 2 * (a + 1) := by clear * - hm1 h2a_eq hΔ_ge2; omega
           have hsq_eq : Δ ^ 2 = 4 * (a + 1) * (a + 1) := by rw [hΔ_eq, ← h4sq]
           have hlt1 : 4 * (a + 1) * (a + 1) < 4 * (a + 2) * (a + 1) := by
-            have h4pos : 0 < 4 * (a + 1) := Nat.mul_pos (by decide) (Nat.succ_pos _)
+            have h4pos : 0 < 4 * (a + 1) := Nat.mul_pos (Nat.zero_lt_succ 3) (Nat.succ_pos _)
             have h2 : 4 * (a + 2) * (a + 1) = 4 * (a + 1) * (a + 2) := Nat.mul_right_comm 4 (a + 2) (a + 1)
             rw [h2]; exact Nat.mul_lt_mul_of_pos_left (Nat.lt_succ_self _) h4pos
           have hle2 : 4 * (a + 2) * (a + 1) ≤ 4 * (b + 1) * c := by
@@ -2771,12 +2750,9 @@ theorem bsw_dag_width_to_size {n : Nat} {cnf : CNF n} {w : Nat}
         have hdm := Nat.div_mul_le_self (Δ ^ 2) (8 * n)
         have h8 : 8 * n * K ≤ Δ ^ 2 := by dsimp only [K]; rw [Nat.mul_comm]; exact hdm
         have h4 : 4 * (2 * n * K) < 4 * ((b + 1) * c) := by
-          have hl : 4 * (2 * n * K) = 8 * n * K := by
-            rw [← Nat.mul_assoc 4 (2 * n) K, ← Nat.mul_assoc 4 2 n, show 4 * 2 = 8 from rfl]
-          have hr : 4 * ((b + 1) * c) = 4 * (b + 1) * c := (Nat.mul_assoc 4 (b + 1) c).symm
-          rw [hl, hr]
+          rw [← Nat.mul_assoc 4 (2 * n) K, ← Nat.mul_assoc 4 2 n, show 4 * 2 = 8 from rfl, ← Nat.mul_assoc 4 (b + 1) c]
           exact Nat.lt_of_le_of_lt h8 h4bc
-        clear * - h4; omega
+        exact nat_lt_of_mul_lt_mul_left h4
       let t := b / K
       have hbt : b < K * (t + 1) := by
         have hdm := Nat.div_add_mod b K
@@ -3853,8 +3829,7 @@ theorem tseitin_width_ge_expansion (G : TseitinGraph) (charge : Fin G.numV → B
                 rcases List.mem_append.mp hc with h | h
                 · exact hprev c h
                 · rw [List.mem_singleton.mp h]; exact hle
-              have hlast' : ((s2 :: ss2).getLast (List.cons_ne_nil _ _)).clause = [] := by
-                simpa only [List.getLast_cons (List.cons_ne_nil s2 ss2)] using hlast
+              have hlast' : ((s2 :: ss2).getLast (List.cons_ne_nil _ _)).clause = [] := List.getLast_cons (List.cons_ne_nil s2 ss2) ▸ hlast
               obtain ⟨s_star, hs_star, h1, h2⟩ := ih (prev ++ [s.clause]) hval.2 hprev'
                 (List.cons_ne_nil _ _) hlast'
               exact ⟨s_star, List.mem_cons_of_mem _ hs_star, h1, h2⟩
@@ -3988,18 +3963,6 @@ private theorem vOfCoords_coords {m : Nat} (hm : 0 < m) (v : Fin (m ^ 4)) :
     rw [Nat.mul_comm, Nat.div_add_mod]
   rw [Nat.div_div_eq_div_mul] at h2 h3
   rw [h3, h2, h1]
-
-private theorem coords_vOfCoords {m : Nat} (hm : 0 < m) (c0 c1 c2 c3 : Fin m) :
-    vCoord0 m hm (vOfCoords m c0 c1 c2 c3) = c0 ∧
-    vCoord1 m hm (vOfCoords m c0 c1 c2 c3) = c1 ∧
-    vCoord2 m hm (vOfCoords m c0 c1 c2 c3) = c2 ∧
-    vCoord3 m hm (vOfCoords m c0 c1 c2 c3) = c3 := by
-  have h : vOfCoords m (vCoord0 m hm (vOfCoords m c0 c1 c2 c3))
-      (vCoord1 m hm (vOfCoords m c0 c1 c2 c3))
-      (vCoord2 m hm (vOfCoords m c0 c1 c2 c3))
-      (vCoord3 m hm (vOfCoords m c0 c1 c2 c3)) = vOfCoords m c0 c1 c2 c3 :=
-    vOfCoords_coords hm _
-  exact vOfCoords_inj h
 
 /-- Number of edges in the `m × m × m × m` 4D grid (`4 * m ^ 3 * (m - 1)`). -/
 def grid4NumE (m : Nat) : Nat := 4 * (m * (m * (m * (m - 1))))
@@ -4367,72 +4330,56 @@ private theorem lineEdges_crosses_cut (m : Nat) (hm : 2 ≤ m) (S : List (Fin (m
     (x y : Fin m) (hx : f x ∈ S) (hy : f y ∉ S) :
     ∃ e ∈ lineEdges m hm a i0 i1 i2 x y,
       e ∈ (cutEdges (grid4Graph m hm) S : List (Fin (grid4NumE m))) := by
-  have hup : ∀ d pos : Nat, (hp : pos + d < m) → f ⟨pos, by omega⟩ ∈ S →
-      f ⟨pos + d, hp⟩ ∉ S →
+  have hscan : ∀ (flag : Bool) (d pos : Nat) (hp : pos + d < m),
+      memBool (f ⟨pos, Nat.lt_of_le_of_lt (Nat.le_add_right pos d) hp⟩) S = flag →
+      memBool (f ⟨pos + d, hp⟩) S = !flag →
       ∃ e ∈ lineEdgesAux m hm a i0 i1 i2 pos d,
         e ∈ (cutEdges (grid4Graph m hm) S : List (Fin (grid4NumE m))) := by
-    intro d
+    intro flag d
     induction d with
-    | zero => intro pos hp hin hout; exact False.elim (hout hin)
+    | zero =>
+        intro pos hp h1 h2
+        rw [show (⟨pos + 0, hp⟩ : Fin m) = ⟨pos, Nat.lt_of_le_of_lt (Nat.le_add_right pos 0) hp⟩ from rfl, h1] at h2
+        cases flag <;> cases h2
     | succ d ih =>
-        intro pos hp hin hout
-        have hlt : pos < m - 1 := by omega
-        have hpos1 : pos + 1 < m := by omega
-        cases hm1 : memBool (f ⟨pos + 1, hpos1⟩) S with
+        intro pos hp h1 h2
+        have hpos1 : pos + 1 < m :=
+          Nat.lt_of_le_of_lt (Nat.add_le_add_left (Nat.succ_pos d) pos) hp
+        have hlt : pos < m - 1 := Nat.lt_sub_of_add_lt hpos1
+        cases hcur : (memBool (f ⟨pos + 1, hpos1⟩) S == flag) with
         | true =>
-            have hm1' := memBool_eq_true.mp hm1
-            have heq : pos + 1 + d = pos + (d + 1) := by omega
-            have hout' : f ⟨pos + 1 + d, by omega⟩ ∉ S := by
-              have : (⟨pos + 1 + d, by omega⟩ : Fin m) = ⟨pos + (d + 1), hp⟩ := Fin.ext heq
+            have hpos1d : pos + 1 + d < m := by rwa [Nat.succ_add]
+            have h2' : memBool (f ⟨pos + 1 + d, hpos1d⟩) S = !flag := by
+              have : (⟨pos + 1 + d, hpos1d⟩ : Fin m) = ⟨pos + (d + 1), hp⟩ :=
+                Fin.ext (Nat.succ_add pos d)
               rwa [this]
-            obtain ⟨e, he_in, he_cut⟩ := ih (pos + 1) (by omega) hm1' hout'
+            obtain ⟨e, he_in, he_cut⟩ := ih (pos + 1) hpos1d (beq_iff_eq.mp hcur) h2'
             exact ⟨e, by simp only [lineEdgesAux, hlt, ↓reduceDIte, List.mem_cons]; exact Or.inr he_in,
               he_cut⟩
         | false =>
-            have hm1' := memBool_eq_false.mp hm1
             refine ⟨eOfCoords m a i0 i1 i2 ⟨pos, hlt⟩, ?_, ?_⟩
             · simp only [lineEdgesAux, hlt, ↓reduceDIte]; exact List.mem_cons_self
-            · rw [mem_cutEdges_g4, hf ⟨pos, hlt⟩]; exact Or.inl ⟨hin, hm1'⟩
-  have hdn : ∀ d pos : Nat, (hp : pos + d < m) → f ⟨pos, by omega⟩ ∉ S →
-      f ⟨pos + d, hp⟩ ∈ S →
-      ∃ e ∈ lineEdgesAux m hm a i0 i1 i2 pos d,
-        e ∈ (cutEdges (grid4Graph m hm) S : List (Fin (grid4NumE m))) := by
-    intro d
-    induction d with
-    | zero => intro pos hp hout hin; exact False.elim (hout hin)
-    | succ d ih =>
-        intro pos hp hout hin
-        have hlt : pos < m - 1 := by omega
-        have hpos1 : pos + 1 < m := by omega
-        cases hm1 : memBool (f ⟨pos + 1, hpos1⟩) S with
-        | true =>
-            have hm1' := memBool_eq_true.mp hm1
-            refine ⟨eOfCoords m a i0 i1 i2 ⟨pos, hlt⟩, ?_, ?_⟩
-            · simp only [lineEdgesAux, hlt, ↓reduceDIte]; exact List.mem_cons_self
-            · rw [mem_cutEdges_g4, hf ⟨pos, hlt⟩]; exact Or.inr ⟨hout, hm1'⟩
-        | false =>
-            have hm1' := memBool_eq_false.mp hm1
-            have heq : pos + 1 + d = pos + (d + 1) := by omega
-            have hin' : f ⟨pos + 1 + d, by omega⟩ ∈ S := by
-              have : (⟨pos + 1 + d, by omega⟩ : Fin m) = ⟨pos + (d + 1), hp⟩ := Fin.ext heq
-              rwa [this]
-            obtain ⟨e, he_in, he_cut⟩ := ih (pos + 1) (by omega) hm1' hin'
-            exact ⟨e, by simp only [lineEdgesAux, hlt, ↓reduceDIte, List.mem_cons]; exact Or.inr he_in,
-              he_cut⟩
+            · rw [mem_cutEdges_g4, hf ⟨pos, hlt⟩]
+              have hm1 : memBool (f ⟨pos + 1, hpos1⟩) S ≠ flag := by
+                intro h; rw [h] at hcur; cases flag <;> cases hcur
+              cases flag
+              · exact Or.inr ⟨memBool_eq_false.mp h1, memBool_eq_true.mp (Bool.eq_true_of_ne_false hm1)⟩
+              · exact Or.inl ⟨memBool_eq_true.mp h1, memBool_eq_false.mp (Bool.eq_false_of_ne_true hm1)⟩
   dsimp only [lineEdges]
+  have hyb : memBool (f y) S = false := Bool.eq_false_of_not_eq_true fun h => hy (memBool_eq_true.mp h)
   by_cases hxy : x.val ≤ y.val
   · simp only [hxy, ↓reduceIte]
-    have hx' : f ⟨x.val, x.isLt⟩ ∈ S := hx
-    have hy' : f ⟨x.val + (y.val - x.val), by omega⟩ ∉ S := by
-      have : (⟨x.val + (y.val - x.val), by omega⟩ : Fin m) = y := Fin.ext (by dsimp only; omega)
-      rwa [this]
-    exact hup (y.val - x.val) x.val (by omega) hx' hy'
+    have hadd : x.val + (y.val - x.val) = y.val := Nat.add_sub_of_le hxy
+    have hlt_xy : x.val + (y.val - x.val) < m := by rw [hadd]; exact y.isLt
+    have heq_y : (⟨x.val + (y.val - x.val), hlt_xy⟩ : Fin m) = y := Fin.ext hadd
+    exact hscan true (y.val - x.val) x.val hlt_xy (memBool_eq_true.mpr hx) (by rw [heq_y]; exact hyb)
   · simp only [hxy, ↓reduceIte]
-    have hy' : f ⟨y.val, y.isLt⟩ ∉ S := hy
-    have hx' : f ⟨y.val + (x.val - y.val), by omega⟩ ∈ S := by
-      have : (⟨y.val + (x.val - y.val), by omega⟩ : Fin m) = x := Fin.ext (by dsimp only; omega)
-      rwa [this]
-    obtain ⟨e, he1, he2⟩ := hdn (x.val - y.val) y.val (by omega) hy' hx'
+    have hyx : y.val ≤ x.val := Nat.le_of_not_le hxy
+    have hadd : y.val + (x.val - y.val) = x.val := Nat.add_sub_of_le hyx
+    have hlt_yx : y.val + (x.val - y.val) < m := by rw [hadd]; exact x.isLt
+    have heq_x : (⟨y.val + (x.val - y.val), hlt_yx⟩ : Fin m) = x := Fin.ext hadd
+    obtain ⟨e, he1, he2⟩ := hscan false (x.val - y.val) y.val hlt_yx hyb
+      (by rw [heq_x]; exact memBool_eq_true.mpr hx)
     exact ⟨e, List.mem_reverse.mpr he1, he2⟩
 
 private theorem list_inj_length_le {α β : Type} [DecidableEq β] (xs : List α) (ys : List β) (hnd : xs.Nodup)
@@ -4629,7 +4576,7 @@ theorem grid4_expansion (m : Nat) (hm : 2 ≤ m) (S : List (Fin (m ^ 4))) (hnd :
         (9 * (cutEdges (grid4Graph m hm) S).length) * m ^ 5 := (Nat.mul_assoc _ _ _).symm
     rw [hm8_eq, h9_eq] at hm8_le
     exact Nat.le_of_mul_le_mul_right hm8_le (Nat.pow_pos hm_pos)
-  clear * - hm3_le; omega
+  exact Nat.div_le_of_le_mul (Nat.mul_comm 9 _ ▸ hm3_le)
 
 /-- Canonical odd charge on `grid4Graph m`: vertex `0` has charge `true`, all others `false`. -/
 def grid4OddCharge (m : Nat) (hm : 2 ≤ m) : Fin (grid4Graph m hm).numV → Bool :=
@@ -4639,9 +4586,7 @@ def grid4OddCharge (m : Nat) (hm : 2 ≤ m) : Fin (grid4Graph m hm).numV → Boo
 theorem grid4OddCharge_total (m : Nat) (hm : 2 ≤ m) :
     totalCharge (grid4Graph m hm) (grid4OddCharge m hm) = true := by
   dsimp only [totalCharge]
-  have h0 : 0 < (grid4Graph m hm).numV := by
-    have : 1 ≤ m ^ 4 := Nat.one_le_pow 4 m (by omega)
-    dsimp only [grid4Graph]; omega
+  have h0 : 0 < (grid4Graph m hm).numV := Nat.one_le_pow 4 m (Nat.le_trans (Nat.le_succ 1) hm)
   have hzero : ∀ (xs : List (Fin (grid4Graph m hm).numV)),
       (∀ v ∈ xs, v.val ≠ 0) → xorList (grid4OddCharge m hm) xs = false := by
     intro xs hxs
@@ -4695,10 +4640,7 @@ theorem gridTseitin_dag_width_lower_bound (m : Nat) (hm : 2 ≤ m)
     m ^ 3 / 9 ≤ π.width :=
   tseitin_width_ge_expansion (grid4Graph m hm) (grid4OddCharge m hm)
     (grid4Graph_connected m hm) (grid4OddCharge_total m hm)
-    (by have : 16 ≤ m ^ 4 := by
-          have := Nat.pow_le_pow_left hm 4
-          exact Nat.le_trans (by decide) this
-        dsimp only [grid4Graph]; omega)
+    (Nat.le_trans (Nat.le_add_left 3 13) (Nat.pow_le_pow_left hm 4))
     (m ^ 3 / 9) (grid4_expansion m hm) π
 
 private theorem grid4Graph_numE_le (m : Nat) (hm : 2 ≤ m) :
@@ -4716,31 +4658,42 @@ theorem gridTseitin_dag_resolution_lower_bound (m : Nat) (hm : 2 ≤ m)
     2 ^ (m ^ 2 / 4096) ≤ π.size := by
   by_cases hm64 : m < 64
   · have hm2 : m ^ 2 < 4096 := by
-      have : m ^ 2 < 64 * 64 := by
-        rw [Nat.pow_two]
-        exact Nat.lt_of_lt_of_le (Nat.mul_lt_mul_of_pos_right hm64 (by clear * - hm; omega))
-          (Nat.mul_le_mul_left 64 (Nat.le_of_lt hm64))
-      exact this
+      rw [Nat.pow_two]
+      exact Nat.lt_of_lt_of_le (Nat.mul_lt_mul_of_pos_right hm64 (Nat.lt_of_lt_of_le Nat.two_pos hm))
+        (Nat.mul_le_mul_left 64 (Nat.le_of_lt hm64))
     rw [Nat.div_eq_of_lt hm2, Nat.pow_zero]
     exact π.one_le_size
   · have hm_ge : 64 ≤ m := Nat.le_of_not_lt hm64
-    have hV : 3 ≤ (grid4Graph m hm).numV := by
-      have := Nat.pow_le_pow_left hm 4
-      dsimp only [grid4Graph]; clear * - this; omega
+    have hV : 3 ≤ (grid4Graph m hm).numV :=
+      Nat.le_trans (Nat.le_add_left 3 13) (Nat.pow_le_pow_left hm 4)
     have hgen := tseitin_dag_resolution_exp_lower_bound (grid4Graph m hm) (grid4OddCharge m hm)
       (grid4Graph_connected m hm) (grid4OddCharge_total m hm) hV 8 (m ^ 3 / 9)
       (grid4_maxDeg_le_8 m hm) (grid4_expansion m hm) π
-    have hm3 : 262144 ≤ m ^ 3 := Nat.le_trans (show 262144 ≤ 64 ^ 3 from Nat.le_refl _) (Nat.pow_le_pow_left hm_ge 3)
-    have hsub : m ^ 3 / 10 ≤ m ^ 3 / 9 - 8 := by clear * - hm3; omega
-    have hm3_11 : m ^ 3 ≤ 11 * (m ^ 3 / 10) := by clear * - hm3; omega
+    have hm3 : 262144 ≤ m ^ 3 :=
+      Nat.le_trans (Nat.le_refl _) (Nat.pow_le_pow_left hm_ge 3)
+    have h10_div : 72 ≤ m ^ 3 / 10 := (Nat.le_div_iff_mul_le (Nat.zero_lt_succ 9)).mpr
+      (Nat.le_trans (Nat.le_add_right 720 261424) hm3)
+    have hsub : m ^ 3 / 10 ≤ m ^ 3 / 9 - 8 := by
+      have h9le : (m ^ 3 / 10 + 8) * 9 ≤ m ^ 3 := by
+        rw [Nat.add_mul, Nat.mul_comm _ 9]
+        exact Nat.le_trans (Nat.add_le_add_left h10_div (9 * (m ^ 3 / 10)))
+          (by rw [← Nat.succ_mul, Nat.mul_comm]; exact Nat.div_mul_le_self (m ^ 3) 10)
+      exact Nat.le_sub_of_add_le ((Nat.le_div_iff_mul_le (Nat.zero_lt_succ 8)).mpr h9le)
+    have hm3_11 : m ^ 3 ≤ 11 * (m ^ 3 / 10) := by
+      have hmod : m ^ 3 % 10 ≤ m ^ 3 / 10 :=
+        Nat.le_trans (Nat.lt_succ_iff.mp (Nat.mod_lt (m ^ 3) (Nat.zero_lt_succ 9))) (Nat.le_trans (Nat.le_add_right 9 63) h10_div)
+      have hdm := Nat.div_add_mod (m ^ 3) 10
+      exact Nat.le_trans (Nat.le_of_eq hdm.symm)
+        (Nat.le_trans (Nat.add_le_add_left hmod (10 * (m ^ 3 / 10)))
+          (Nat.le_of_eq (Nat.succ_mul 10 (m ^ 3 / 10)).symm))
     have hm6_121 : m ^ 6 ≤ 121 * (m ^ 3 / 10) ^ 2 := by
       calc m ^ 6
           = m ^ 3 * m ^ 3 := by rw [← Nat.pow_add]
         _ ≤ (11 * (m ^ 3 / 10)) * (11 * (m ^ 3 / 10)) := Nat.mul_le_mul hm3_11 hm3_11
         _ = (11 * 11) * ((m ^ 3 / 10) * (m ^ 3 / 10)) := Nat.mul_mul_mul_comm 11 (m ^ 3 / 10) 11 (m ^ 3 / 10)
         _ = 121 * (m ^ 3 / 10) ^ 2 := by rw [← Nat.pow_two (m ^ 3 / 10)]
-    have h8E : 8 * (grid4Graph m hm).numE ≤ 32 * m ^ 4 := by
-      have hnumE := grid4Graph_numE_le m hm; clear * - hnumE; omega
+    have h8E : 8 * (grid4Graph m hm).numE ≤ 32 * m ^ 4 :=
+      Nat.le_trans (Nat.mul_le_mul_left 8 (grid4Graph_numE_le m hm)) (Nat.le_of_eq (Nat.mul_assoc 8 4 _).symm)
     have hmul_num : m ^ 2 / 4096 * (8 * (grid4Graph m hm).numE) ≤ (m ^ 3 / 9 - 8) ^ 2 := by
       calc m ^ 2 / 4096 * (8 * (grid4Graph m hm).numE)
           ≤ m ^ 2 / 4096 * (32 * m ^ 4) := Nat.mul_le_mul_left _ h8E
@@ -4752,7 +4705,14 @@ theorem gridTseitin_dag_resolution_lower_bound (m : Nat) (hm : 2 ≤ m)
               rw [hl, show m ^ 6 = m ^ 2 * m ^ 4 by rw [← Nat.pow_add]]
               exact Nat.mul_le_mul_right _ (Nat.div_mul_le_self (m ^ 2) 4096)
             exact Nat.mul_le_mul_left 32 ((Nat.le_div_iff_mul_le (Nat.zero_lt_succ 4095)).mpr h6)
-        _ ≤ (m ^ 3 / 10) ^ 2 := by clear * - hm6_121; omega
+        _ ≤ (m ^ 3 / 10) ^ 2 := by
+            apply Nat.le_of_mul_le_mul_right _ (Nat.zero_lt_succ 4095)
+            calc (32 * (m ^ 6 / 4096)) * 4096
+                = 32 * ((m ^ 6 / 4096) * 4096) := Nat.mul_assoc 32 _ 4096
+              _ ≤ 32 * m ^ 6 := Nat.mul_le_mul_left 32 (Nat.div_mul_le_self (m ^ 6) 4096)
+              _ ≤ 32 * (121 * (m ^ 3 / 10) ^ 2) := Nat.mul_le_mul_left 32 hm6_121
+              _ = 3872 * (m ^ 3 / 10) ^ 2 := (Nat.mul_assoc 32 121 _).symm
+              _ ≤ (m ^ 3 / 10) ^ 2 * 4096 := by rw [Nat.mul_comm _ 4096]; exact Nat.mul_le_mul_right _ (Nat.le_add_right 3872 224)
         _ ≤ (m ^ 3 / 9 - 8) ^ 2 := by
             rw [Nat.pow_two, Nat.pow_two]; exact Nat.mul_le_mul hsub hsub
     have hexp_le : m ^ 2 / 4096 ≤ (m ^ 3 / 9 - 8) ^ 2 / (8 * (grid4Graph m hm).numE) := by
@@ -5188,9 +5148,8 @@ private theorem rawLitToLit_mem_iff {n : Nat} {rl : RawLit} {c : RawClause}
 private theorem mem_rawClauseToClause_iff {n : Nat} {c : RawClause} {lt : Lit n}
     (hwf : c.all (fun l => decide (l.1 < n)) = true) :
     lt ∈ rawClauseToClause n c ↔ (lt.var.val, lt.sign) ∈ c := by
-  have heq : lt = ⟨⟨lt.var.val, lt.var.isLt⟩, lt.sign⟩ := by rcases lt with ⟨⟨_, _⟩, _⟩; rfl
-  conv_lhs => rw [heq]
-  exact rawLitToLit_mem_iff (rl := (lt.var.val, lt.sign)) hwf lt.var.isLt
+  rcases lt with ⟨⟨v, hv⟩, s⟩
+  exact rawLitToLit_mem_iff (rl := (v, s)) hwf hv
 
 private theorem foldl_evalDAGStepRaw_false (n : Nat) (cnf : RawCNF) (ss : List RawDAGStep) :
     (ss.foldl (evalDAGStepRaw n cnf) ([], false)).2 = false := by
@@ -5916,15 +5875,13 @@ theorem checkDAGResProof_primrec : Primrec₂ checkDAGResProof := by
 
 private theorem gridTseitin_encode_length_le (m : Nat) (hm : 2 ≤ m) :
     (encodeFormula (gridTseitinCNF m hm).toFormula).length ≤ 100000 * m ^ 8 := by
-  have h1m : 1 ≤ m := by omega
+  have h1m : 1 ≤ m := Nat.le_trans (Nat.le_succ 1) hm
   have hm4 : 1 ≤ m ^ 4 := Nat.one_le_pow 4 m h1m
   have hlen_body : ∀ {k : Nat} (c : Clause k),
       (∀ lt ∈ c, lt.var.val ≤ 4 * m ^ 4) → (encodeBody c.toFormula).length ≤ (8 * m ^ 4 + 16) * c.length + 2 := by
     intro k c hc
     induction c with
-    | nil =>
-        have h0 : (encodeBody (Clause.toFormula ([] : Clause k))).length = 2 := rfl
-        rw [h0]; exact Nat.le_add_left _ _
+    | nil => exact Nat.le_add_left 2 _
     | cons lt lts ih =>
         rcases lt with ⟨v, s⟩
         have hlt : v.val ≤ 4 * m ^ 4 := hc ⟨v, s⟩ List.mem_cons_self
@@ -5941,9 +5898,7 @@ private theorem gridTseitin_encode_length_le (m : Nat) (hm : 2 ≤ m) :
       (encodeBody cnf.toFormula).length ≤ (80 * m ^ 4 + 140) * cnf.length + 4 := by
     intro k cnf hcnf
     induction cnf with
-    | nil =>
-        have h0 : (encodeBody (CNF.toFormula ([] : CNF k))).length = 4 := rfl
-        rw [h0]; exact Nat.le_add_left _ _
+    | nil => exact Nat.le_add_left 4 _
     | cons c cs ih =>
         have hc := hcnf c List.mem_cons_self
         have hcs := ih (fun c' hc' => hcnf c' (List.mem_cons_of_mem _ hc'))
@@ -5961,15 +5916,12 @@ private theorem gridTseitin_encode_length_le (m : Nat) (hm : 2 ≤ m) :
     | nil =>
         intro t
         cases t
-        · have h0 : (parityClausesAux ([] : List (Fin k)) false).length = 0 := rfl
-          rw [h0]; exact Nat.zero_le _
-        · have h1 : (parityClausesAux ([] : List (Fin k)) true).length = 1 := rfl
-          rw [h1]; exact Nat.le_refl _
+        · exact Nat.zero_le _
+        · exact Nat.le_refl 1
     | cons v vs ih =>
         intro t
-        simp only [parityClausesAux, List.length_append, List.length_map, List.length_cons, Nat.pow_succ]
-        have h1 := ih (!t); have h2 := ih t
-        omega
+        simp only [parityClausesAux, List.length_append, List.length_map, List.length_cons, Nat.pow_succ, Nat.mul_two]
+        exact Nat.add_le_add (ih (!t)) (ih t)
   have hflat : (gridTseitinCNF m hm).length ≤ 256 * m ^ 4 := by
     dsimp only [gridTseitinCNF, tseitinCNF]
     have hsum : ∀ (vs : List (Fin (grid4Graph m hm).numV)),
@@ -5981,9 +5933,10 @@ private theorem gridTseitin_encode_length_le (m : Nat) (hm : 2 ≤ m) :
       | cons v vs ih =>
           simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.mul_add, Nat.mul_one]
           have h1 := hp_len (incEdges (grid4Graph m hm) v) (grid4OddCharge m hm v)
-          have h2 : 2 ^ (incEdges (grid4Graph m hm) v).length ≤ 2 ^ 8 :=
+          have h2 : 2 ^ (incEdges (grid4Graph m hm) v).length ≤ 256 :=
             Nat.pow_le_pow_right Nat.two_pos (grid4_maxDeg_le_8 m hm v)
-          clear * - ih h1 h2; omega
+          rw [Nat.add_comm _ 256]
+          exact Nat.add_le_add (Nat.le_trans h1 h2) ih
     have hfin := hsum (List.finRange (grid4Graph m hm).numV)
     rw [List.length_finRange] at hfin
     exact hfin
@@ -5993,10 +5946,8 @@ private theorem gridTseitin_encode_length_le (m : Nat) (hm : 2 ≤ m) :
     dsimp only [gridTseitinCNF, tseitinCNF] at hc
     rw [List.mem_flatMap] at hc
     obtain ⟨v, _, hcv⟩ := hc
-    have h1 := Nat.le_trans (parityClausesAux_len_le _ _ c hcv) (grid4_maxDeg_le_8 m hm v)
-    refine ⟨h1, fun lt _ => ?_⟩
-    have hlt := lt.var.isLt
-    clear * - hlt hnumE; omega
+    exact ⟨Nat.le_trans (parityClausesAux_len_le _ _ c hcv) (grid4_maxDeg_le_8 m hm v),
+      fun lt _ => Nat.le_trans (Nat.le_of_lt lt.var.isLt) hnumE⟩
   have hb := hcnf_len (gridTseitinCNF m hm) hclauses
   have hhead : (encodeFormula (gridTseitinCNF m hm).toFormula).length =
       (grid4Graph m hm).numE + 1 + (encodeBody (gridTseitinCNF m hm).toFormula).length := by
@@ -6006,24 +5957,35 @@ private theorem gridTseitin_encode_length_le (m : Nat) (hm : 2 ≤ m) :
   have hexp_m8 : (80 * m ^ 4 + 140) * (256 * m ^ 4) ≤ 60000 * m ^ 8 := by
     have hm8 : m ^ 8 = m ^ 4 * m ^ 4 := by rw [← Nat.pow_add]
     have h140 : 140 ≤ 140 * m ^ 4 := Nat.le_mul_of_pos_right 140 hm4
-    have hle1 : 80 * m ^ 4 + 140 ≤ 220 * m ^ 4 := by clear * - h140; omega
+    have hle1 : 80 * m ^ 4 + 140 ≤ 220 * m ^ 4 := by
+      rw [show (220 : Nat) * m ^ 4 = 80 * m ^ 4 + 140 * m ^ 4 from Nat.add_mul 80 140 (m ^ 4)]
+      exact Nat.add_le_add_left h140 _
     have hle2 := Nat.mul_le_mul_right (256 * m ^ 4) hle1
-    have h512 : (220 * m ^ 4) * (256 * m ^ 4) = 56320 * m ^ 8 := by
-      have hs : (220 * m ^ 4) * (256 * m ^ 4) = (220 * 256) * (m ^ 4 * m ^ 4) :=
-        Nat.mul_mul_mul_comm 220 (m ^ 4) 256 (m ^ 4)
-      rw [hs, ← hm8]
-    clear * - hle2 h512; omega
+    rw [Nat.mul_mul_mul_comm, ← hm8] at hle2
+    exact Nat.le_trans hle2 (Nat.mul_le_mul_right _ (Nat.le_add_right 56320 3680))
   have hm8_pos : 1 ≤ m ^ 8 := Nat.one_le_pow 8 m h1m
   have hm8 : m ^ 4 ≤ m ^ 8 := Nat.pow_le_pow_right h1m (Nat.le_add_left 4 4)
-  clear * - hb hhead hprod hexp_m8 hnumE hm8 hm8_pos; omega
+  rw [hhead]
+  have htot := Nat.add_le_add (Nat.add_le_add hnumE (Nat.le_refl 1))
+    (Nat.add_le_add (Nat.le_trans hprod hexp_m8) (Nat.le_refl 4))
+  have hrhs : 4 * m ^ 4 + 1 + (60000 * m ^ 8 + 4) ≤ 100000 * m ^ 8 := by
+    have h5 : 1 + 4 ≤ 5 * m ^ 8 := Nat.le_mul_of_pos_right 5 hm8_pos
+    have h4m : 4 * m ^ 4 ≤ 4 * m ^ 8 := Nat.mul_le_mul_left 4 hm8
+    calc 4 * m ^ 4 + 1 + (60000 * m ^ 8 + 4)
+        = (4 * m ^ 4 + 60000 * m ^ 8) + (1 + 4) := by
+          rw [Nat.add_assoc (4 * m ^ 4) 1, Nat.add_comm 1 (60000 * m ^ 8 + 4),
+            Nat.add_assoc (60000 * m ^ 8) 4 1, Nat.add_comm 4 1, ← Nat.add_assoc (4 * m ^ 4)]
+      _ ≤ (4 * m ^ 8 + 60000 * m ^ 8) + 5 * m ^ 8 := Nat.add_le_add (Nat.add_le_add_right h4m _) h5
+      _ = 60009 * m ^ 8 := by rw [← Nat.add_mul, ← Nat.add_mul]
+      _ ≤ 100000 * m ^ 8 := Nat.mul_le_mul_right _ (Nat.le_add_right 60009 39991)
+  exact Nat.le_trans (Nat.add_le_add_left hb _) (Nat.le_trans htot hrhs)
 
 private theorem lt_pow2_self (n : Nat) : n < 2 ^ n := by
   induction n with
   | zero => exact Nat.zero_lt_one
   | succ n ih =>
-      rw [Nat.pow_succ]
-      have hpos : 1 ≤ 2 ^ n := Nat.one_le_pow n 2 Nat.two_pos
-      omega
+      rw [Nat.pow_succ, Nat.mul_two]
+      exact Nat.add_lt_add_of_lt_of_le ih (Nat.one_le_pow n 2 Nat.two_pos)
 
 private theorem sq_le_pow2_four (v : Nat) (hv : 4 ≤ v) : v * v ≤ 2 ^ v := by
   induction v with
@@ -6032,12 +5994,17 @@ private theorem sq_le_pow2_four (v : Nat) (hv : 4 ≤ v) : v * v ≤ 2 ^ v := by
       by_cases hv4 : 4 ≤ v
       · have ih' := ih hv4
         have h2v : 2 * v + 1 ≤ v * v := by
-          have : 4 * v ≤ v * v := Nat.mul_le_mul_right v hv4
-          clear * - hv4 this; omega
-        rw [Nat.pow_succ]
-        have : (v + 1) * (v + 1) = v * v + (2 * v + 1) := by
-          rw [Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.mul_one, Nat.one_mul]; clear * -; omega
-        clear * - ih' h2v this; omega
+          have h4v : 4 * v ≤ v * v := Nat.mul_le_mul_right v hv4
+          have h4le : 2 * v + 1 ≤ 4 * v := by
+            rw [show (4 : Nat) * v = 2 * v + 2 * v from Nat.add_mul 2 2 v]
+            exact Nat.add_le_add_left (Nat.le_trans (Nat.le_add_right 1 7) (Nat.mul_le_mul_left 2 hv4)) _
+          exact Nat.le_trans h4le h4v
+        rw [Nat.pow_succ, Nat.mul_two]
+        have hsq : (v + 1) * (v + 1) = v * v + (2 * v + 1) := by
+          rw [Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one, Nat.add_assoc (v * v) v (v + 1),
+            ← Nat.add_assoc v v 1, ← Nat.two_mul v]
+        rw [hsq]
+        exact Nat.add_le_add ih' (Nat.le_trans h2v ih')
       · have hv4' : v + 1 = 4 := by clear * - hv hv4; omega
         rw [hv4']; exact Nat.le_refl 16
 
@@ -6056,7 +6023,7 @@ theorem gridTseitin_poly_beats_pow2 (c k : Nat) :
   have hx1_le : (encodeFormula (gridTseitinCNF m hm).toFormula).length + 1 ≤ 2 ^ 17 * m ^ 8 := by
     have h100k : 100001 ≤ 2 ^ 17 := show 100001 ≤ 131072 from Nat.le_add_right 100001 31071
     have hpow : 100000 * m ^ 8 + 1 ≤ 2 ^ 17 * m ^ 8 := by
-      have : 100000 * m ^ 8 + 1 ≤ (100000 + 1) * m ^ 8 := by clear * - hm8_pos; omega
+      have : 100000 * m ^ 8 + 1 ≤ (100000 + 1) * m ^ 8 := by rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_le_add_left hm8_pos _
       exact Nat.le_trans this (Nat.mul_le_mul_right _ h100k)
     exact Nat.le_trans (Nat.add_le_add_right hx_le 1) hpow
   have hc_lt : c < 2 ^ C₀ := Nat.lt_of_lt_of_le (Nat.lt_succ_self c)
@@ -6078,23 +6045,27 @@ theorem gridTseitin_poly_beats_pow2 (c k : Nat) :
   have hdiv : m ^ 2 / 4096 = 2 ^ (2 * t) := by
     have hm2 : m ^ 2 = 2 ^ (2 * t) * 4096 := by
       dsimp only [m]
-      rw [← Nat.pow_mul, show (t + 6) * 2 = 2 * t + 12 by clear * -; omega, Nat.pow_add]
+      rw [← Nat.pow_mul, Nat.add_mul, Nat.mul_comm t 2, show 6 * 2 = 12 from rfl, Nat.pow_add]
     rw [hm2, Nat.mul_div_cancel _ (Nat.zero_lt_succ 4095)]
   have hexp_le : C₀ + 17 * k + 8 * k * (t + 6) ≤ 2 ^ (2 * t) := by
     have h1 : C₀ + 17 * k + 8 * k * (t + 6) = (C₀ + 65 * k) + 8 * k * t := by
-      rw [Nat.mul_add]; clear * -; omega
+      rw [Nat.mul_add, Nat.add_comm (8 * k * t) (8 * k * 6),
+        ← Nat.add_assoc (C₀ + 17 * k) (8 * k * 6) (8 * k * t),
+        show 8 * k * 6 = 48 * k from Nat.mul_right_comm 8 k 6,
+        Nat.add_assoc C₀ (17 * k) (48 * k), ← Nat.add_mul]
     have h2 : C₀ + 65 * k ≤ t := Nat.le_trans (Nat.le_add_right _ 2) (Nat.le_max_right _ _)
-    have h3 : 8 * k ≤ t := by clear * - h2; omega
+    have h3 : 8 * k ≤ t := Nat.le_trans (Nat.le_trans (Nat.mul_le_mul_right k (Nat.le_add_right 8 57))
+      (Nat.le_add_left (65 * k) C₀)) h2
     have h4 : (C₀ + 65 * k) + 8 * k * t ≤ t + t * t :=
       Nat.add_le_add h2 (Nat.mul_le_mul_right t h3)
     have h5 : t + t * t ≤ (2 * t) * (2 * t) := by
-      have ht1 : 1 ≤ t := Nat.le_trans (Nat.le_add_right 1 3) (Nat.le_max_left _ _)
       have hsq : t ≤ t * t := Nat.le_mul_self t
-      have h4t : 2 * t * (2 * t) = 4 * (t * t) := Nat.mul_mul_mul_comm 2 t 2 t
-      clear * - ht1 hsq h4t; omega
+      rw [Nat.mul_mul_mul_comm 2 t 2 t, Nat.mul_assoc 2 2 (t * t),
+        Nat.two_mul (2 * (t * t)), Nat.two_mul (t * t)]
+      exact Nat.le_trans (Nat.add_le_add_right hsq _) (Nat.le_add_right _ _)
     have hsq2 : (2 * t) * (2 * t) ≤ 2 ^ (2 * t) :=
       sq_le_pow2_four (2 * t) (Nat.le_trans (Nat.le_add_right 4 4) (Nat.mul_le_mul_left 2 (Nat.le_max_left 4 _)))
-    clear * - h1 h4 h5 hsq2; omega
+    exact h1 ▸ Nat.le_trans h4 (Nat.le_trans h5 hsq2)
   refine ⟨m, hm, Nat.lt_of_lt_of_le hpow_k ?_⟩
   rw [hdiv]
   exact Nat.pow_le_pow_right Nat.two_pos hexp_le
@@ -6113,8 +6084,7 @@ theorem dagRes_not_polyBounded :
   refine ⟨m, hm, encodeFormula (gridTseitinCNF m hm).toFormula, rfl,
     (gridTseitin_unsat m hm).2, fun pf hpf => ?_⟩
   obtain ⟨π, hsz⟩ := checkDAGResProof_extract hpf
-  have hlb := gridTseitin_dag_resolution_lower_bound m hm π
-  omega
+  exact Nat.lt_of_lt_of_le hbeat (Nat.le_trans (gridTseitin_dag_resolution_lower_bound m hm π) hsz)
 
 /-- **Cook–Reckhow Lower Bound for `DAGRes` Systems (wired to `OptimalProofSystems`):**
 Any `CookReckhowSystem S` whose accepted proofs of `gridTseitinCNF m hm` decode into `DAGResProof`s
@@ -6174,7 +6144,7 @@ private theorem count_parityCancel_mod2 {n : Nat} (xs : List (Fin n)) (v : Fin n
     rw [ite_false_val hf]
   · have hc : true = true ∧ (0 + 1 == 1) = true := ⟨rfl, rfl⟩
     rw [ite_true_val hc]
-  · have hlt := Nat.mod_lt (countEq xs v) (by decide : 0 < 2)
+  · have hlt := Nat.mod_lt (countEq xs v) Nat.two_pos
     omega
 
 private theorem parityCancel_nil_of_even {n : Nat} (xs : List (Fin n))

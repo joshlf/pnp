@@ -137,6 +137,8 @@ import PNP.BoundedDepthFregeAndInterpolation
 import PNP.BoundedErasure
 import PNP.BoundedTranslation
 import PNP.BoundedWitnessSearch
+import PNP.BussS12Witnessing
+import PNP.BussS12WitnessingCore
 import PNP.Certificates
 import PNP.Challenge
 import PNP.ChokepointFrontierSynthesis
@@ -203,6 +205,7 @@ import PNP.GrandBarrierSynthesis
 import PNP.HAClassicalEmbedding
 import PNP.HANegativeTranslation
 import PNP.HFSWordTable
+import PNP.HardnessVsRandomnessNW
 import PNP.HeytingFPBinaryBridge
 import PNP.HeytingFPBinaryBridgeCore
 import PNP.HeytingKleeneSlash

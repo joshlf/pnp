@@ -1,6 +1,6 @@
-# Beyond-PNP Generalizations and Multi-Level Possibility Tree (`87` Post-Baseline Modules Total)
+# Beyond-PNP Generalizations and Multi-Level Possibility Tree (`90` Post-Baseline Modules Total)
 
-**Verified Snapshot:** `1,667` strict build jobs (`-DwarningAsError=true`), **`72,541` audited owned declarations** across **`354` proof/support modules** (`355` total `PNP/*.lean` files including `PNP/AxiomAudit.lean`), **`8 / 8` negative audit regressions**, and **`0` code diffs against any of the `267` baseline modules** (comment-only docstring updates preserve every non-comment Lean token 100% identically).
+**Verified Snapshot:** `1,838` strict build jobs (`-DwarningAsError=true`), **`73,757` audited owned declarations** across **`357` proof/support modules** (`358` total `PNP/*.lean` files including `PNP/AxiomAudit.lean`), **`8 / 8` negative audit regressions**, and **`0` code diffs against any of the `267` baseline modules** (comment-only docstring updates preserve every non-comment Lean token 100% identically).
 
 > **Scope & Honesty Boundary (`AGENTS.md`):** Ordinary unrelativized `P` versus `NP`, `NP` versus `coNP`, and ordinary `SAT` / `UNSAT` questions `OrdinaryQ1`–`OrdinaryQ4` and `OrdinaryCoNP_Q1`–`OrdinaryCoNP_Q4` remain genuinely open mathematical problems and are **not** resolved here. Every theorem below keeps `ℕ` truth, classical provability (`Peano`, `𝗜𝚺₁`, `𝗣𝗔⁻`), constructive provability (`StandardRoot.Heyting`, `OpenHeyting`, `OpenInduction.H`), recursion-theoretic computability (`Primrec`, `Partrec`), and step-counted physical execution (`BinaryMachine`, `OracleTapeMachine`, `OracleRAM`) strictly distinct.
 
@@ -106,6 +106,8 @@
 
 ---
 
-## 9. Phase-3 Level-15 Monotone & Communication Complexity (`1` Module)
+## 9. Phase-3 Level-15 Monotone, Derandomization & Bounded Arithmetic (`4` Modules)
 
 - **`PNP/MonotoneKWAndRazborovBarrier.lean` (`F15-MON`, `381/555` `Classical.choice`-free):** Proves Erdős–Rado Sunflower (`ℓ!(p-1)^ℓ`), Razborov/Alon–Boppana $2^{\Omega(n^{1/8})}$ & superpolynomial monotone `CLIQUE` lower bounds, choice-free Karchmer–Wigderson communication-depth vs. monotone formula-depth equivalence (`kw_monotone_depth_iff`), `DAGRes` `cliqueColoringSplitCNF` lower bound, and `parity_linear_interp_vs_monotone_inapprox`.
+- **`PNP/HardnessVsRandomnessNW.lean` (`F15-NW`, `492/578` `Classical.choice`-free):** Formalizes Nisan–Wigderson (1994) algebraic & greedy `(ℓ, a)`-designs, `NW_{S,f}` PRG & finite-counting Yao hybrid reconstruction (`C.size ≤ D.size + 3m·2^a`), `prBPP` derandomization + Korten `AVOID`, and bidirectional CAPP/hitting-set converse.
+- **`PNP/BussS12WitnessingCore.lean` & `PNP/BussS12Witnessing.lean` (`F15-BUSS`, `954/1,039` `Classical.choice`-free):** Formalizes Buss (1986) syntactic `S¹₂`/`IS¹₂` (`LKB`/`LJB`) sequent calculi, 23-rule `Σᵇ₁` witnessing (`s12_sigma1b_witnessing_pv1`), `∀Σᵇ₁`-conservativity over `PV₁`, `PV₁ → BinaryMachine` `BMPolyTimeFn` compilation, and syntactic `IS¹₂` discharge of `AvoidAndIntuitionisticBounds` circuit refuters.

@@ -136,6 +136,8 @@ PNP.BoundedDepthFregeAndInterpolation
 PNP.BoundedErasure
 PNP.BoundedTranslation
 PNP.BoundedWitnessSearch
+PNP.BussS12Witnessing
+PNP.BussS12WitnessingCore
 PNP.Certificates
 PNP.Challenge
 PNP.ChokepointFrontierSynthesis
@@ -202,6 +204,7 @@ PNP.GrandBarrierSynthesis
 PNP.HAClassicalEmbedding
 PNP.HANegativeTranslation
 PNP.HFSWordTable
+PNP.HardnessVsRandomnessNW
 PNP.HeytingFPBinaryBridge
 PNP.HeytingFPBinaryBridgeCore
 PNP.HeytingKleeneSlash

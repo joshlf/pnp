@@ -218,6 +218,21 @@ theorem evalInterpGates_castAdd {n k : Nat} (gs : List (InterpGate n))
       simp only [evalInterpGates, List.map_cons, List.foldl_cons] at ih ⊢
       rw [castAddGate_eval, ih]
 
+private theorem lt_add_r {a b c : Nat} (h : a < b) : a < b + c := Nat.lt_of_lt_of_le h (Nat.le_add_right _ _)
+private theorem lt_add_l {a b c : Nat} (h : a < b) : a < c + b := Nat.lt_of_lt_of_le h (Nat.le_add_left _ _)
+private theorem add_lt_l {a b c : Nat} (h : a < b) : c + a < c + b := Nat.add_lt_add_left h c
+private theorem le_add_r {a b c : Nat} (h : a ≤ b) : a ≤ b + c := Nat.le_trans h (Nat.le_add_right _ _)
+private theorem le_add_l {a b c : Nat} (h : a ≤ b) : a ≤ c + b := Nat.le_trans h (Nat.le_add_left _ _)
+private theorem sub_lt {a b c : Nat} (h1 : ¬ a < b) (h2 : a < b + c) : a - b < c :=
+  Nat.sub_lt_left_of_lt_add (Nat.le_of_not_lt h1) h2
+private theorem add_sub_lt {a b c d : Nat} (h1 : ¬ a < b) (h2 : a < b + c) : d + (a - b) < d + c :=
+  add_lt_l (sub_lt h1 h2)
+private theorem evalInterpGates_len0 {N : Nat} (a : Assignment N) (gs : List (InterpGate N)) :
+    (evalInterpGates a gs []).length = gs.length :=
+  (evalInterpGates_length a gs []).trans (Nat.zero_add _)
+private theorem mul_add_lt_mul {i n m k : Nat} (hi : i < m) (hk : k < n) : i * n + k < m * n :=
+  Nat.lt_of_lt_of_le (Nat.add_lt_add_left hk _) (by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right n hi)
+
 /-- Lift a `MultiCircuit n m` to accept `n + k` variables (ignoring the last `k`). -/
 def castAddMulti {n m : Nat} (k : Nat) (C : MultiCircuit n m) : MultiCircuit (n + k) m where
   gates := C.gates.map (castAddGate k)
@@ -363,7 +378,8 @@ private theorem evalInterpGates_getElem?_eq_take {N : Nat} (a : Assignment N)
     calc gs = gs.take idx ++ gs.drop idx := (List.take_append_drop idx gs).symm
       _ = gs.take idx ++ (gs[idx] :: gs.drop (idx + 1)) := by
           rw [List.drop_eq_getElem_cons hidx]
-      _ = gs.take idx ++ [gs[idx]] ++ gs.drop (idx + 1) := by simp
+      _ = gs.take idx ++ [gs[idx]] ++ gs.drop (idx + 1) := by
+          rw [← List.singleton_append, ← List.append_assoc]
   have hpref_len : (evalInterpGates a (gs.take idx) []).length = idx := by
     rw [evalInterpGates_length, List.length_nil, Nat.zero_add, List.length_take_of_le (by omega)]
   have hlt_pref : idx < (evalInterpGates a (gs.take idx ++ [gs[idx]]) []).length := by
@@ -387,7 +403,8 @@ private theorem evalInterpGates_map_not_getElem? {N : Nat} (a : Assignment N)
   | cons u us ih =>
       cases k with
       | zero =>
-          have hlt : acc.length < (acc ++ [!(u.eval a acc)]).length := by simp
+          have hlt : acc.length < (acc ++ [!(u.eval a acc)]).length := by
+            rw [List.length_append, List.length_singleton]; exact Nat.lt_succ_self _
           dsimp only
           simp only [List.map_cons, evalInterpGates, List.foldl_cons, Nat.add_zero]
           set r := evalInterpGates a (us.map InterpGate.not) (acc ++ [!(u.eval a acc)])
@@ -400,8 +417,10 @@ private theorem evalInterpGates_map_not_getElem? {N : Nat} (a : Assignment N)
       | succ k' =>
           have hk' : k' < us.length := by simpa using hk
           have hus : ∀ w ∈ us, w.valid (acc ++ [!(u.eval a acc)]).length = true := fun w hw =>
-            InterpWire.valid_mono (by simp) (hws w (List.mem_cons_of_mem _ hw))
-          have hlen : (acc ++ [!(u.eval a acc)]).length = acc.length + 1 := by simp
+            InterpWire.valid_mono (by rw [List.length_append, List.length_singleton]; exact Nat.le_succ _)
+              (hws w (List.mem_cons_of_mem _ hw))
+          have hlen : (acc ++ [!(u.eval a acc)]).length = acc.length + 1 :=
+            List.length_append.trans (congrArg (acc.length + ·) List.length_singleton)
           have h1 := ih (acc ++ [!(u.eval a acc)]) hus k' hk'
           dsimp only at h1 ⊢
           rw [hlen, Nat.add_assoc, Nat.add_comm 1 k'] at h1
@@ -426,7 +445,7 @@ private theorem evalInterpGates_prefix_eq {N : Nat} (a : Assignment N)
     let v1 := evalInterpGates a gs₁ []
     v12[k]? = v1[k]? := by
   have hk' : k < (evalInterpGates a gs₁ []).length := by
-    rw [evalInterpGates_length, List.length_nil, Nat.zero_add]; exact hk
+    rw [evalInterpGates_len0]; exact hk
   dsimp only
   rw [evalInterpGates_append]
   exact evalInterpGates_getElem?_prefix a gs₂ _ k hk'
@@ -473,7 +492,7 @@ theorem substMultiCircuit_evalAssign {N M K : Nat} {baseGates : List (InterpGate
     dsimp only [subVals, base, negGates]
     rw [evalInterpGates_append]
     have hbl : baseVals.length = baseGates.length := by
-      rw [evalInterpGates_length, List.length_nil, Nat.zero_add]
+      rw [evalInterpGates_len0]
     have hws_v : ∀ w ∈ (List.finRange M).map inWires, w.valid baseVals.length = true := by
       intro w hw
       obtain ⟨v, _, rfl⟩ := List.mem_map.mp hw
@@ -1808,9 +1827,9 @@ def efDeriv_hyp {n : Nat} (hyps : List (FregeFormula n)) (φ : FregeFormula n)
   extLen := rfl
   extValid := rfl
   steps := [.hyp φ]
-  valid := by simp [efStepsValid, EFStep.isValid, hmem]
-  nonempty := by simp
-  last_eq := by simp [efRun, EFStep.formula, liftFormula_zero]
+  valid := by simp only [efStepsValid, EFStep.isValid, hmem, decide_true, Bool.and_true]
+  nonempty := List.cons_ne_nil _ _
+  last_eq := by simp only [efRun, List.foldl_cons, List.foldl_nil, List.nil_append, EFStep.formula, List.getD_cons_zero, liftFormula_zero]; rfl
 
 /-- Single-step `EFDeriv` of the Hilbert `K` axiom `φ → (ψ → φ)`. -/
 def efDeriv_axK {n : Nat} (hyps : List (FregeFormula n)) (φ ψ : FregeFormula n) :
@@ -1821,8 +1840,8 @@ def efDeriv_axK {n : Nat} (hyps : List (FregeFormula n)) (φ ψ : FregeFormula n
   extValid := rfl
   steps := [.axK φ ψ]
   valid := rfl
-  nonempty := by simp
-  last_eq := by simp [efRun, EFStep.formula, liftFormula_zero]
+  nonempty := List.cons_ne_nil _ _
+  last_eq := by simp only [efRun, List.foldl_cons, List.foldl_nil, List.nil_append, EFStep.formula, List.getD_cons_zero, liftFormula_zero]; rfl
 
 /-- Single-step `EFDeriv` of the double-negation elimination axiom `¬¬φ → φ`. -/
 def efDeriv_axDN {n : Nat} (hyps : List (FregeFormula n)) (φ : FregeFormula n) :
@@ -1833,8 +1852,8 @@ def efDeriv_axDN {n : Nat} (hyps : List (FregeFormula n)) (φ : FregeFormula n) 
   extValid := rfl
   steps := [.axDN φ]
   valid := rfl
-  nonempty := by simp
-  last_eq := by simp [efRun, EFStep.formula, liftFormula_zero, FregeFormula.neg]
+  nonempty := List.cons_ne_nil _ _
+  last_eq := by simp only [efRun, List.foldl_cons, List.foldl_nil, List.nil_append, EFStep.formula, List.getD_cons_zero, liftFormula_zero, FregeFormula.neg]; rfl
 
 /-- Constant-size proof of `φ → φ` in `EFDeriv [] (φ.imp φ)`. -/
 def efDeriv_id {n : Nat} (hyps : List (FregeFormula n)) (φ : FregeFormula n) :
@@ -2764,7 +2783,7 @@ def efDeriv_mp {n : Nat} {hyps : List (FregeFormula n)} {φ ψ : FregeFormula n}
       rw [h2'.1, Bool.true_and, hrun2]
       simp only [efStepsValid, Bool.and_true]
       exact hmp_val
-    nonempty := by simp
+    nonempty := List.append_ne_nil_of_right_ne_nil _ (List.cons_ne_nil _ _)
     last_eq := by
       have hlen_tot : (steps₁ ++ steps₂ ++ [EFStep.mp i₁ i₂]).length - 1 = preRun.length := by
         rw [List.length_append, List.length_singleton, Nat.add_sub_cancel]
@@ -3430,7 +3449,7 @@ def efDeriv_from_conj {n : Nat} {hyps : List (FregeFormula n)} {goal : FregeForm
         efStepsValid_append, hid.1, Bool.true_and]
       simp only [efStepsValid, Bool.and_true]
       exact hfinal
-    nonempty := by simp
+    nonempty := List.cons_ne_nil _ _
     last_eq := by
       have hu := unpackConjData_spec [fregeConj hyps] π.extDefs hyps prev0 0 (by simp [prev0, efRun]) rfl
       have hrep := conjReplaceLoopData_spec hyps unpacked.2 π.extDefs hu.2.2 π.steps prev1 [] []
@@ -3748,7 +3767,7 @@ theorem gateToFrege_eval_of_agree {n m : Nat} (a : Assignment n)
   | not w =>
       simp only [gateToFrege, FregeFormula.neg, FregeFormula.eval, InterpGate.eval]
       rw [wireToFrege_eval_of_agree a vals hvals b hbase hvals_agree hg]
-      simp
+      simp only [Bool.or_false]
   | and l r =>
       simp only [InterpGate.valid, Bool.and_eq_true] at hg
       simp only [gateToFrege, fregeAnd_eval, InterpGate.eval]
@@ -3844,7 +3863,7 @@ theorem wireToFrege_eval_compileMultiCircuit {n outLen : Nat} (mc : MultiCircuit
     (wireToFrege mc.gates.length w).eval (extendAssign a (compileMultiCircuitToExt mc)) =
       w.eval a (evalInterpGates a mc.gates []) := by
   have hlen : (evalInterpGates a mc.gates []).length = mc.gates.length := by
-    rw [evalInterpGates_length, List.length_nil, Nat.zero_add]
+    rw [evalInterpGates_len0]
   apply wireToFrege_eval_of_agree a (evalInterpGates a mc.gates []) (by omega) _
     (fun v => extendAssign_base a _ v)
     (fun idx hidx => extendAssign_compileMultiCircuit mc hwf a idx (by omega))
@@ -4496,7 +4515,7 @@ theorem pairMultiCircuit_evalAssign_left {N k₁ k₂ : Nat} {A : MultiCircuit N
   rw [evalInterpGates_append]
   set pref := evalInterpGates a A.gates []
   have hprefLen : pref.length = A.gates.length := by
-    rw [evalInterpGates_length, List.length_nil, Nat.zero_add]
+    rw [evalInterpGates_len0]
   have hshift := evalInterpGates_shiftMap a pref [] B.gates (fun idx hidx => by
     simpa only [List.length_nil, Nat.zero_add] using hB.2 idx hidx)
   rw [List.append_nil] at hshift
@@ -4516,13 +4535,13 @@ theorem pairMultiCircuit_evalAssign_right {N k₁ k₂ : Nat} {A : MultiCircuit 
   rw [evalInterpGates_append]
   set pref := evalInterpGates a A.gates []
   have hprefLen : pref.length = A.gates.length := by
-    rw [evalInterpGates_length, List.length_nil, Nat.zero_add]
+    rw [evalInterpGates_len0]
   have hshift := evalInterpGates_shiftMap a pref [] B.gates (fun idx hidx => by
     simpa only [List.length_nil, Nat.zero_add] using hB.2 idx hidx)
   rw [List.append_nil] at hshift
   simp only [← hprefLen, hshift]
   have hvalsLen : (evalInterpGates a B.gates []).length = B.gates.length := by
-    rw [evalInterpGates_length, List.length_nil, Nat.zero_add]
+    rw [evalInterpGates_len0]
   exact shiftGateWire_eval a pref (evalInterpGates a B.gates []) (B.outputs[j.val]'hjB)
     (hvalsLen ▸ hB.1 _ (List.getElem_mem hjB))
 
@@ -4570,7 +4589,8 @@ private theorem clauseNegGatesAux_spec {n : Nat} (a : Assignment n) :
         simp only [InterpWire.valid, List.length_append, List.length_singleton, decide_eq_true_eq]
         omega
       have hih := ih (prevGates ++ [g]) (.gate prevGates.length) hgateValid
-      have hlen1 : (prevGates ++ [g]).length = prevGates.length + 1 := by simp
+      have hlen1 : (prevGates ++ [g]).length = prevGates.length + 1 :=
+        List.length_append.trans (congrArg (prevGates.length + ·) List.length_singleton)
       dsimp only at hih
       rw [hlen1] at hih
       refine ⟨?_, ?_, ?_, ?_⟩
@@ -4589,11 +4609,11 @@ private theorem clauseNegGatesAux_spec {n : Nat} (a : Assignment n) :
         rw [← heq]; exact hih.2.1
       · simp [hih.2.2.1]
       · have hcat : prevGates ++ (g :: (clauseNegGatesAux (prevGates.length + 1) (.gate prevGates.length) ls).1) =
-            (prevGates ++ [g]) ++ (clauseNegGatesAux (prevGates.length + 1) (.gate prevGates.length) ls).1 := by
-          simp
+            (prevGates ++ [g]) ++ (clauseNegGatesAux (prevGates.length + 1) (.gate prevGates.length) ls).1 :=
+          (List.append_assoc prevGates [g] _).symm
         rw [hcat, hih.2.2.2]
         have hprefLen : (evalInterpGates a prevGates []).length = prevGates.length := by
-          rw [evalInterpGates_length, List.length_nil, Nat.zero_add]
+          rw [evalInterpGates_len0]
         have hstep : (InterpWire.gate prevGates.length : InterpWire n).eval a (evalInterpGates a (prevGates ++ [g]) []) =
             (acc.eval a (evalInterpGates a prevGates []) && !(l.eval a)) := by
           rw [evalInterpGates_append, evalInterpGates_singleton, InterpWire.eval, ← hprefLen, list_getD_append_self]
@@ -4672,8 +4692,8 @@ private theorem clauseFinderLoop_spec {n : Nat} (a : Assignment n) :
         omega
       · intro i hi
         have hcat : prevGates ++ (resC.1 ++ (clauseFinderLoop (prevGates.length + resC.1.length) cs).1) =
-            (prevGates ++ resC.1) ++ (clauseFinderLoop (prevGates.length + resC.1.length) cs).1 := by
-          simp
+            (prevGates ++ resC.1) ++ (clauseFinderLoop (prevGates.length + resC.1.length) cs).1 :=
+          (List.append_assoc _ _ _).symm
         rw [hcat]
         cases i with
         | zero =>
@@ -4761,8 +4781,8 @@ private def efDeriv_axS {n : Nat} (hyps : List (FregeFormula n)) (φ ψ χ : Fre
   extValid := rfl
   steps := [.axS φ ψ χ]
   valid := rfl
-  nonempty := by simp
-  last_eq := by simp [efRun, EFStep.formula, liftFormula_zero]
+  nonempty := List.cons_ne_nil _ _
+  last_eq := by simp only [efRun, List.foldl_cons, List.foldl_nil, List.nil_append, EFStep.formula, List.getD_cons_zero, liftFormula_zero]; rfl
 
 private def efDeriv_syl_direct {n : Nat} {hyps : List (FregeFormula n)} {x y z : FregeFormula n}
     (dxy : EFDeriv hyps (x.imp y)) (dyz : EFDeriv hyps (y.imp z)) :
@@ -5129,9 +5149,6 @@ def efDeriv_conj_to_disjNeg {n : Nat} (hyps : List (FregeFormula n)) :
       let hmono := efDeriv_or_mono_cons hyps φ rest (efDeriv_id hyps φ.neg) ih
       efDeriv_syl hsplit hmono
 
-private def disjNegStepConst : Nat :=
-  schema_not_and_to_or_not.size + schema_or_mono.size + schema_syl.size + 16
-
 private theorem efDeriv_conj_to_disjNeg_nil {n : Nat} (hyps : List (FregeFormula n)) :
     efDeriv_conj_to_disjNeg hyps [] = efDeriv_not_top_to_bot hyps := rfl
 
@@ -5141,26 +5158,6 @@ private theorem efDeriv_conj_to_disjNeg_cons {n : Nat} (hyps : List (FregeFormul
       efDeriv_syl (efDeriv_conj_cons_not hyps φ rest)
         (efDeriv_or_mono_cons hyps φ rest (efDeriv_id hyps φ.neg)
           (efDeriv_conj_to_disjNeg hyps rest)) := rfl
-
-private theorem disjNeg_arith_aux {r s0 s1 s2 s3 C k : Nat}
-    (ih : r ≤ s0 + C * k) (hC : s1 + (5 + s2 + 2) + s3 + 2 ≤ C) :
-    s1 + (5 + r + s2 + 2) + s3 + 2 ≤ s0 + C * (k + 1) := by
-  rw [Nat.mul_succ]
-  omega
-
-/-- Linear size bound for `efDeriv_conj_to_disjNeg` in the length of `fs`. -/
-theorem efDeriv_conj_to_disjNeg_size_le {n : Nat} (hyps : List (FregeFormula n))
-    (fs : List (FregeFormula n)) :
-    (efDeriv_conj_to_disjNeg hyps fs).size ≤
-      schema_not_top_to_bot.size + disjNegStepConst * fs.length := by
-  induction fs with
-  | nil =>
-      rw [efDeriv_conj_to_disjNeg_nil, efDeriv_not_top_to_bot_size]
-      exact Nat.le_add_right _ _
-  | cons φ rest ih =>
-      rw [efDeriv_conj_to_disjNeg_cons, efDeriv_syl_size, efDeriv_conj_cons_not_size,
-        efDeriv_or_mono_cons_size, efDeriv_id_size, List.length_cons]
-      exact disjNeg_arith_aux ih (by dsimp only [disjNegStepConst]; omega)
 
 /-! ### `gateEquivHyps` & Linear Extension Elimination (`efDeriv_elimExtHyps`) -/
 
@@ -5906,7 +5903,7 @@ def efDeriv_elimExtHyps {N : Nat} {gs : List (InterpGate N)} (hwf : GateListWF g
         efStepsValid_append, hid.1, Bool.true_and]
       simp only [efStepsValid, Bool.and_true]
       exact hfinal
-    nonempty := by simp
+    nonempty := List.append_ne_nil_of_right_ne_nil _ (List.cons_ne_nil _ _)
     last_eq := by
       have hrun : efRun extDefs' [] (pre.1 ++ loop.1 ++ idSteps ++ [finalStep]) =
           prev3 ++ [finalStep.formula extDefs' prev3] := by
@@ -6046,17 +6043,15 @@ private theorem substClosedSteps_spec {k N m : Nat} (hyps : List (FregeFormula N
       rw [Bool.and_eq_true] at hval
       have hsVal : EFStep.isValid hyps extDefs prev (substClosedStep base σ s) = true := by
         cases s with
-        | hyp _ => simp [EFStep.isValid] at hval
+        | hyp _ => exact False.elim (List.not_mem_nil (of_decide_eq_true (by dsimp only [EFStep.isValid] at hval; exact hval.1)))
         | extFwd i =>
             dsimp only [EFStep.isValid] at hval
             rw [Bool.and_eq_true] at hval
-            have hi := of_decide_eq_true hval.1.1
-            simp at hi
+            exact False.elim (Nat.not_lt_zero _ (of_decide_eq_true hval.1.1))
         | extBwd i =>
             dsimp only [EFStep.isValid] at hval
             rw [Bool.and_eq_true] at hval
-            have hi := of_decide_eq_true hval.1.1
-            simp at hi
+            exact False.elim (Nat.not_lt_zero _ (of_decide_eq_true hval.1.1))
         | axK _ _ => rfl
         | axS _ _ _ => rfl
         | axDN _ => rfl
@@ -6078,17 +6073,15 @@ private theorem substClosedSteps_spec {k N m : Nat} (hyps : List (FregeFormula N
       have hsForm : (substClosedStep base σ s).formula extDefs prev =
           substFormula σ (s.formula ([] : List (FregeFormula (k + 0))) acc) := by
         cases s with
-        | hyp _ => simp [EFStep.isValid] at hval
+        | hyp _ => exact False.elim (List.not_mem_nil (of_decide_eq_true (by dsimp only [EFStep.isValid] at hval; exact hval.1)))
         | extFwd i =>
             dsimp only [EFStep.isValid] at hval
             rw [Bool.and_eq_true] at hval
-            have hi := of_decide_eq_true hval.1.1
-            simp at hi
+            exact False.elim (Nat.not_lt_zero _ (of_decide_eq_true hval.1.1))
         | extBwd i =>
             dsimp only [EFStep.isValid] at hval
             rw [Bool.and_eq_true] at hval
-            have hi := of_decide_eq_true hval.1.1
-            simp at hi
+            exact False.elim (Nat.not_lt_zero _ (of_decide_eq_true hval.1.1))
         | axK α β => rfl
         | axS α β γ => rfl
         | axDN α =>
@@ -7776,8 +7769,9 @@ theorem cnfSearchProblem_total_iff_unsat {n : Nat} (cnf : CNF n) :
     have hwa : wordToAssign n (assignToWord n a) = a := by
       funext v
       dsimp only [wordToAssign, assignToWord]
-      have hv : v.val < (List.finRange n).length := by simp
-      simp [List.getElem?_eq_getElem hv]
+      rw [List.getElem?_eq_getElem (by rw [List.length_map, List.length_finRange]; exact v.isLt),
+        Option.getD_some, List.getElem_map, List.getElem_finRange]
+      rfl
     rw [hwa] at hev
     cases hce : cnf.eval a with
     | false => rfl
@@ -7807,7 +7801,7 @@ theorem cnfSearchProblem_polyBound {n : Nat} (cnf : CNF n) :
     exact Nat.le_trans (natToBits_length_le i.val) (Nat.le_of_lt i.isLt)
   · simp only [hlen, ↓reduceIte] at hy
     subst hy
-    simp
+    exact Nat.zero_le _
 
 /-- Uniform family of CNF formulas `(F.cnf k : CNF (F.numVars k))`. -/
 structure CNFFamily where
@@ -7862,8 +7856,9 @@ theorem familyCnfSearchProblem_total_iff_unsat (F : CNFFamily) :
       have hwa : wordToAssign (F.numVars k₀) (assignToWord (F.numVars k₀) a) = a := by
         funext v
         dsimp only [wordToAssign, assignToWord]
-        have hv : v.val < (List.finRange (F.numVars k₀)).length := by simp
-        simp [List.getElem?_eq_getElem hv]
+        rw [List.getElem?_eq_getElem (by rw [List.length_map, List.length_finRange]; exact v.isLt),
+          Option.getD_some, List.getElem_map, List.getElem_finRange]
+        rfl
       rw [hwa] at hev
       cases hce : (F.cnf k₀).eval a with
       | false => rfl
@@ -8000,13 +7995,11 @@ private theorem liftExt0Steps_spec {n K : Nat} (hyps : List (FregeFormula n))
         | extFwd i =>
             dsimp only [EFStep.isValid] at hval
             rw [Bool.and_eq_true] at hval
-            have hi := of_decide_eq_true hval.1.1
-            simp at hi
+            exact False.elim (Nat.not_lt_zero _ (of_decide_eq_true hval.1.1))
         | extBwd i =>
             dsimp only [EFStep.isValid] at hval
             rw [Bool.and_eq_true] at hval
-            have hi := of_decide_eq_true hval.1.1
-            simp at hi
+            exact False.elim (Nat.not_lt_zero _ (of_decide_eq_true hval.1.1))
         | axK _ _ => rfl
         | axS _ _ _ => rfl
         | axDN _ => rfl
@@ -8034,13 +8027,11 @@ private theorem liftExt0Steps_spec {n K : Nat} (hyps : List (FregeFormula n))
         | extFwd i =>
             dsimp only [EFStep.isValid] at hval
             rw [Bool.and_eq_true] at hval
-            have hi := of_decide_eq_true hval.1.1
-            simp at hi
+            exact False.elim (Nat.not_lt_zero _ (of_decide_eq_true hval.1.1))
         | extBwd i =>
             dsimp only [EFStep.isValid] at hval
             rw [Bool.and_eq_true] at hval
-            have hi := of_decide_eq_true hval.1.1
-            simp at hi
+            exact False.elim (Nat.not_lt_zero _ (of_decide_eq_true hval.1.1))
         | axK α β => rfl
         | axS α β γ => rfl
         | axDN α =>
@@ -8231,7 +8222,7 @@ private theorem findHypIndex_mem {n : Nat} : ∀ (hs : List (FregeFormula n)) (�
       · simp only [heq, ↓reduceIte]
         have hm' : φ ∈ hs := by
           rcases List.mem_cons.mp hm with rfl | hmem
-          · simp at heq
+          · exact False.elim (heq (beq_self_eq_true φ))
           · exact hmem
         obtain ⟨j, hj, hget⟩ := findHypIndex_mem hs φ hm'
         rw [hj]
@@ -8679,6 +8670,14 @@ private theorem efDeriv_cast_extCount {n : Nat} {hyps : List (FregeFormula n)} {
 private theorem efDeriv_cast_size {n : Nat} {hyps : List (FregeFormula n)} {φ ψ : FregeFormula n}
     (h : φ = ψ) (d : EFDeriv hyps φ) : (efDeriv_cast h d).size = d.size := by
   cases h; rfl
+
+private theorem efDeriv_cast_ext0 {n : Nat} {hyps : List (FregeFormula n)} {φ ψ : FregeFormula n}
+    {h : φ = ψ} {d : EFDeriv hyps φ} (hd : d.extCount = 0) : (efDeriv_cast h d).extCount = 0 :=
+  (efDeriv_cast_extCount h d).trans hd
+
+private theorem efDeriv_cast_size_le {n : Nat} {hyps : List (FregeFormula n)} {φ ψ : FregeFormula n}
+    {B : Nat} {h : φ = ψ} {d : EFDeriv hyps φ} (hd : d.size ≤ B) : (efDeriv_cast h d).size ≤ B :=
+  (efDeriv_cast_size h d).symm ▸ hd
 
 private theorem litToNotWire_hsub {n M : Nat} (litPos : Fin n → FregeFormula M) (l : Lit n) (hs : l.sign = true) :
     substFormula litPos (litToFrege l).neg =
@@ -9596,6 +9595,16 @@ private theorem efDeriv_iff_refl_size_le {n : Nat} (hyps : List (FregeFormula n)
     (efDeriv_iff_refl hyps a).size ≤ 640 :=
   substSchema1_size_le schema_iff_refl_size_le
 
+private def efIff_of_eq {n B : Nat} {hyps : List (FregeFormula n)} {a b : FregeFormula n}
+    (h : a = b) (hB : 640 ≤ B) : Σ' d : EFDeriv hyps (fregeIff a b), d.extCount = 0 ∧ d.size ≤ B :=
+  ⟨efDeriv_cast (congrArg (fregeIff · b) h.symm) (efDeriv_iff_refl hyps b),
+    efDeriv_cast_ext0 (efDeriv_iff_refl_ext0 _ _),
+    Nat.le_trans (efDeriv_cast_size_le (efDeriv_iff_refl_size_le _ _)) hB⟩
+
+private def efIff_refl_bundle {n : Nat} (hyps : List (FregeFormula n)) (a : FregeFormula n) :
+    Σ' d : EFDeriv hyps (fregeIff a a), d.extCount = 0 ∧ d.size ≤ 640 :=
+  efIff_of_eq rfl (Nat.le_refl _)
+
 private def efDeriv_iff_elimL {n : Nat} {hyps : List (FregeFormula n)} {φ ψ : FregeFormula n}
     (d : EFDeriv hyps (fregeIff φ ψ)) : EFDeriv hyps (φ.imp ψ) :=
   efDeriv_mp (efDeriv_cast (fregeIff_eq_fregeAnd φ ψ) d) (efDeriv_conj_elimL hyps (φ.imp ψ) (ψ.imp φ))
@@ -9735,38 +9744,28 @@ private theorem schema_or_mono_ext0 : schema_or_mono.extCount = 0 := rfl
 
 private theorem schema_or_mono_size_le : schema_or_mono.size ≤ 8000 := by
   dsimp only [schema_or_mono]
-  have hs1 : (efDeriv_syl_direct
-      (efDeriv_hyp [(.var 1 : FregeFormula 4).neg, (.var 0 : FregeFormula 4).imp (.var 1)] ((.var 0 : FregeFormula 4).imp (.var 1)) (List.mem_cons_of_mem _ List.mem_cons_self))
-      (efDeriv_hyp [(.var 1 : FregeFormula 4).neg, (.var 0 : FregeFormula 4).imp (.var 1)] (.var 1 : FregeFormula 4).neg List.mem_cons_self)).size ≤ 10 := by
+  let h0 : EFDeriv [(.var 1 : FregeFormula 4).neg, (.var 0 : FregeFormula 4).imp (.var 1)]
+      ((.var 0 : FregeFormula 4).imp (.var 1)) :=
+    efDeriv_hyp _ _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  let h1 : EFDeriv [(.var 1 : FregeFormula 4).neg, (.var 0 : FregeFormula 4).imp (.var 1)]
+      (.var 1 : FregeFormula 4).neg :=
+    efDeriv_hyp _ _ List.mem_cons_self
+  let d0 := ef_deduction (efDeriv_syl_direct h0 h1)
+  have hs1 : (efDeriv_syl_direct h0 h1).size ≤ 10 := by
     erw [efDeriv_syl_direct_size]
-    dsimp only [EFDeriv.size, efDeriv_hyp, List.length_singleton]
+    dsimp only [h0, h1, EFDeriv.size, efDeriv_hyp, List.length_singleton]
     omega
-  have hc1 : (ef_deduction (efDeriv_syl_direct
-      (efDeriv_hyp [(.var 1 : FregeFormula 4).neg, (.var 0 : FregeFormula 4).imp (.var 1)] ((.var 0 : FregeFormula 4).imp (.var 1)) (List.mem_cons_of_mem _ List.mem_cons_self))
-      (efDeriv_hyp [(.var 1 : FregeFormula 4).neg, (.var 0 : FregeFormula 4).imp (.var 1)] (.var 1 : FregeFormula 4).neg List.mem_cons_self))).size ≤ 50 :=
-    ef_deduction_size_ext0_ub 50 rfl hs1 (by decide)
-  have hw_sz : (efDeriv_weaken
-      (hyps₁ := [((.var 0 : FregeFormula 4).imp (.var 1))])
-      (hyps₂ := [fregeOr (.var 0) (.var 2), (.var 2 : FregeFormula 4).imp (.var 3), (.var 0 : FregeFormula 4).imp (.var 1)])
-      (fun _ hx => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx))
-      (ef_deduction (efDeriv_syl_direct
-        (efDeriv_hyp [(.var 1 : FregeFormula 4).neg, (.var 0 : FregeFormula 4).imp (.var 1)] ((.var 0 : FregeFormula 4).imp (.var 1)) (List.mem_cons_of_mem _ List.mem_cons_self))
-        (efDeriv_hyp [(.var 1 : FregeFormula 4).neg, (.var 0 : FregeFormula 4).imp (.var 1)] (.var 1 : FregeFormula 4).neg List.mem_cons_self)))).size ≤ 50 := by
-    rw [efDeriv_weaken_size]; exact hc1
-  have hr_sz : (efDeriv_syl_direct
-      (efDeriv_syl_direct
-        (efDeriv_weaken
-          (hyps₁ := [((.var 0 : FregeFormula 4).imp (.var 1))])
-          (hyps₂ := [fregeOr (.var 0) (.var 2), (.var 2 : FregeFormula 4).imp (.var 3), (.var 0 : FregeFormula 4).imp (.var 1)])
-          (fun _ hx => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx))
-          (ef_deduction (efDeriv_syl_direct
-            (efDeriv_hyp [(.var 1 : FregeFormula 4).neg, (.var 0 : FregeFormula 4).imp (.var 1)] ((.var 0 : FregeFormula 4).imp (.var 1)) (List.mem_cons_of_mem _ List.mem_cons_self))
-            (efDeriv_hyp [(.var 1 : FregeFormula 4).neg, (.var 0 : FregeFormula 4).imp (.var 1)] (.var 1 : FregeFormula 4).neg List.mem_cons_self))))
-        (efDeriv_hyp [fregeOr (.var 0) (.var 2), (.var 2 : FregeFormula 4).imp (.var 3), (.var 0 : FregeFormula 4).imp (.var 1)] (fregeOr (.var 0) (.var 2)) List.mem_cons_self))
-      (efDeriv_hyp [fregeOr (.var 0) (.var 2), (.var 2 : FregeFormula 4).imp (.var 3), (.var 0 : FregeFormula 4).imp (.var 1)] ((.var 2 : FregeFormula 4).imp (.var 3)) (List.mem_cons_of_mem _ List.mem_cons_self))).size ≤ 62 := by
+  let hy : List (FregeFormula 4) := [fregeOr (.var 0) (.var 2), (.var 2 : FregeFormula 4).imp (.var 3), (.var 0 : FregeFormula 4).imp (.var 1)]
+  let hw := efDeriv_weaken (hyps₂ := hy) (fun _ hx => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx)) d0
+  let hr := efDeriv_syl_direct
+    (efDeriv_syl_direct hw (efDeriv_hyp hy _ List.mem_cons_self))
+    (efDeriv_hyp hy _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  have hr_sz : hr.size ≤ 62 := by
+    dsimp only [hr, hw]
     erw [efDeriv_syl_direct_size, efDeriv_syl_direct_size, efDeriv_weaken_size, efDeriv_hyp_size]
+    have hc1 : d0.size ≤ 50 := ef_deduction_size_ext0_ub 50 rfl hs1 (by decide)
     omega
-  refine ef_deduction_size_ext0_ub 8000 rfl (ef_deduction_size_ext0_ub 1550 rfl (ef_deduction_size_ext0_ub 310 rfl hr_sz (by decide)) (by decide)) (by decide)
+  exact ef_deduction_size_ext0_ub 8000 rfl (ef_deduction_size_ext0_ub 1550 rfl (ef_deduction_size_ext0_ub 310 rfl hr_sz (by decide)) (by decide)) (by decide)
 
 private theorem efDeriv_or_mono_ext0 {n : Nat} {hyps : List (FregeFormula n)} {a₁ a₂ b₁ b₂ : FregeFormula n}
     (d₁ : EFDeriv hyps (a₁.imp a₂)) (d₂ : EFDeriv hyps (b₁.imp b₂))
@@ -9776,16 +9775,41 @@ private theorem efDeriv_or_mono_ext0 {n : Nat} {hyps : List (FregeFormula n)} {a
   rw [efDeriv_mp_extCount, h2, efDeriv_mp_extCount, h1,
     efDeriv_weaken_extCount, substEFDeriv_extCount, schema_or_mono_ext0]
 
+attribute [irreducible] schema_iff_refl schema_iff_symm schema_iff_trans schema_imp_congr
+  schema_not_congr_deriv schema_or_congr_deriv schema_and_congr_deriv schema_or_mono
+  schema_syl schema_not_and_to_or_not schema_conj_dup_and schema_not_top_to_bot
+  schema_not_bot_eq_top schema_conj_elimL schema_conj_elimR schema_and_true_left schema_and_to_nor
+
+private def disjNegStepConst : Nat :=
+  schema_not_and_to_or_not.size + schema_or_mono.size + schema_syl.size + 16
+
+private theorem disjNeg_arith_aux {r s0 s1 s2 s3 k : Nat}
+    (ih : r ≤ s0 + (s1 + s2 + s3 + 16) * k) :
+    s1 + (5 + r + s2 + 2) + s3 + 2 ≤ s0 + (s1 + s2 + s3 + 16) * (k + 1) := by
+  rw [Nat.mul_succ]; omega
+
+/-- Linear size bound for `efDeriv_conj_to_disjNeg` in the length of `fs`. -/
+theorem efDeriv_conj_to_disjNeg_size_le {n : Nat} (hyps : List (FregeFormula n))
+    (fs : List (FregeFormula n)) :
+    (efDeriv_conj_to_disjNeg hyps fs).size ≤
+      schema_not_top_to_bot.size + disjNegStepConst * fs.length := by
+  induction fs with
+  | nil => rw [efDeriv_conj_to_disjNeg_nil, efDeriv_not_top_to_bot_size]; exact Nat.le_add_right _ _
+  | cons φ rest ih =>
+      rw [efDeriv_conj_to_disjNeg_cons, efDeriv_syl_size, efDeriv_conj_cons_not_size,
+        efDeriv_or_mono_cons_size, efDeriv_id_size, List.length_cons]
+      exact disjNeg_arith_aux ih
+
 private def efDeriv_disj_mono {n : Nat} (hyps : List (FregeFormula n)) :
     ∀ (fs gs : List (FregeFormula n)) (hLen : fs.length = gs.length),
       ((i : Fin fs.length) → EFDeriv hyps (fs[i.val].imp (gs[i.val]'(hLen ▸ i.isLt)))) →
       EFDeriv hyps ((fregeDisj fs).imp (fregeDisj gs))
   | [], [], _, _ => efDeriv_id hyps .falsum
-  | [], _ :: _, hLen, _ => by simp at hLen
-  | _ :: _, [], hLen, _ => by simp at hLen
+  | [], _ :: _, hLen, _ => by cases hLen
+  | _ :: _, [], hLen, _ => by cases hLen
   | φ :: fs', ψ :: gs', hLen, dItems =>
       let d0 : EFDeriv hyps (φ.imp ψ) := dItems ⟨0, Nat.zero_lt_succ _⟩
-      let hLen' : fs'.length = gs'.length := by simp at hLen; exact hLen
+      let hLen' : fs'.length = gs'.length := Nat.succ.inj hLen
       let dRest := efDeriv_disj_mono hyps fs' gs' hLen' (fun i =>
         dItems ⟨i.val + 1, Nat.succ_lt_succ i.isLt⟩)
       efDeriv_or_mono d0 dRest
@@ -9796,8 +9820,8 @@ private theorem efDeriv_disj_mono_ext0 {n : Nat} (hyps : List (FregeFormula n)) 
       (_h0 : ∀ i : Fin fs.length, (dItems i).extCount = 0),
       (efDeriv_disj_mono hyps fs gs hLen dItems).extCount = 0
   | [], [], _, _, _ => efDeriv_id_ext0 _ _
-  | [], _ :: _, hLen, _, _ => by simp at hLen
-  | _ :: _, [], hLen, _, _ => by simp at hLen
+  | [], _ :: _, hLen, _, _ => by cases hLen
+  | _ :: _, [], hLen, _, _ => by cases hLen
   | _ :: fs', _ :: gs', hLen, dItems, h0 => by
       dsimp only [efDeriv_disj_mono]
       exact efDeriv_or_mono_ext0 _ _ (h0 ⟨0, Nat.zero_lt_succ _⟩)
@@ -9811,14 +9835,14 @@ private theorem efDeriv_disj_mono_size_le {n : Nat} (hyps : List (FregeFormula n
   | [], [], hLen, dItems, _ => by
       have hid : (efDeriv_disj_mono hyps [] [] hLen dItems).size = 5 := rfl
       rw [hid]; omega
-  | [], _ :: _, hLen, _, _ => by simp at hLen
-  | _ :: _, [], hLen, _, _ => by simp at hLen
+  | [], _ :: _, hLen, _, _ => by cases hLen
+  | _ :: _, [], hLen, _, _ => by cases hLen
   | _ :: fs', _ :: gs', hLen, dItems, hB => by
       dsimp only [efDeriv_disj_mono]
       erw [efDeriv_or_mono_size]
       have h0 := hB ⟨0, Nat.zero_lt_succ _⟩
       have hs := schema_or_mono_size_le
-      have ih := efDeriv_disj_mono_size_le hyps B fs' gs' (by simp at hLen; exact hLen)
+      have ih := efDeriv_disj_mono_size_le hyps B fs' gs' (Nat.succ.inj hLen)
         (fun i => dItems ⟨i.val + 1, Nat.succ_lt_succ i.isLt⟩)
         (fun i => hB ⟨i.val + 1, Nat.succ_lt_succ i.isLt⟩)
       simp only [List.length_cons, Nat.succ_mul]
@@ -9935,12 +9959,8 @@ private def substWireCongrStep {M L : Nat} (K : Nat)
       d.extCount = 0 ∧ d.size ≤ Bin + 4230005 := by
   rcases w with b | ⟨v, s⟩ | j
   · cases b with
-    | false =>
-        exact ⟨efDeriv_iff_refl hyps .falsum, efDeriv_iff_refl_ext0 _ _,
-          Nat.le_trans (efDeriv_iff_refl_size_le _ _) (by omega)⟩
-    | true =>
-        exact ⟨efDeriv_iff_refl hyps fregeTop, efDeriv_iff_refl_ext0 _ _,
-          Nat.le_trans (efDeriv_iff_refl_size_le _ _) (by omega)⟩
+    | false => exact efIff_of_eq rfl (by omega)
+    | true => exact efIff_of_eq rfl (by omega)
   · cases s with
     | true =>
         have hv : v.val < M := v.isLt
@@ -10055,7 +10075,7 @@ private theorem bool_beq_true (b : Bool) : (b == true) = b := by cases b <;> rfl
 def idMultiCircuit (n : Nat) : MultiCircuit n n where
   gates := []
   outputs := (List.finRange n).map (fun v => .lit v true)
-  outputs_len := by simp
+  outputs_len := (List.length_map _).trans (List.length_finRange)
 
 /-- The `n`-bit identity circuit `idMultiCircuit n` is well-formed. -/
 theorem idMultiCircuit_wf (n : Nat) : (idMultiCircuit n).WellFormed := by
@@ -10077,7 +10097,7 @@ theorem idMultiCircuit_evalAssign (n : Nat) (a : Assignment n) :
 def sndMultiCircuit (m w : Nat) : MultiCircuit (m + w) w where
   gates := []
   outputs := (List.finRange w).map (fun j => .lit ⟨m + j.val, by omega⟩ true)
-  outputs_len := by simp
+  outputs_len := (List.length_map _).trans (List.length_finRange)
 
 /-- The second-projection circuit `sndMultiCircuit m w` is well-formed. -/
 theorem sndMultiCircuit_wf (m w : Nat) : (sndMultiCircuit m w).WellFormed := by
@@ -10453,7 +10473,7 @@ private def GateSlice.ofSubst {N M K E : Nat} (C : MultiCircuit M K) (hC : C.Wel
       refine (getElem_of_list_eq hsm _ hmem hlt_sm).trans ?_
       rw [List.getElem_append_right hge1]
       have hl : (baseGates ++ (List.finRange M).map (fun i => InterpGate.not (inWires i))).length =
-          baseGates.length + M := by simp
+          baseGates.length + M := by rw [List.length_append, List.length_map, List.length_finRange]
       have hidxSub : baseGates.length + M + idx -
           (baseGates ++ (List.finRange M).map (fun i => InterpGate.not (inWires i))).length = idx := by
         rw [hl]; omega
@@ -10622,15 +10642,12 @@ def EFVerifiableReduction.refl (R : CircuitTFNP) : EFVerifiableReduction R R whe
       · simp only [hv, ↓reduceDIte, List.get_eq_getElem, List.getElem_map, List.getElem_finRange,
           Fin.val_cast, Fin.cast_mk, shiftGateWire]
     let dCongr := GateSlice.congr_bundle (interpToMulti_wf (R.verifier_wf m)) sl2 sl1 640
-      (fun v => ⟨efDeriv_cast (congrArg (fregeIff (sl2.inPos v)) (hPosEq v))
-        (efDeriv_iff_refl hyps (sl2.inPos v)),
-        by rw [efDeriv_cast_extCount]; exact efDeriv_iff_refl_ext0 _ _,
-        by rw [efDeriv_cast_size]; exact efDeriv_iff_refl_size_le _ _⟩)
+      (fun v => efIff_of_eq (hPosEq v) (Nat.le_refl _))
       (R.verifier m).output (R.verifier_wf m).1
     have hout0Eq : wireFormula sl2.inPos sl2.negVar sl2.gateVar (R.verifier m).output =
         wireToFrege C.gates.length (C.outputs.getD 0 (.const false)) := by
       dsimp only [sl2]
-      erw [GateSlice.ofSubst_out (E := 0) (interpToMulti (R.verifier m)) (interpToMulti_wf (R.verifier_wf m))
+      rw [GateSlice.ofSubst_out (E := 0) (interpToMulti (R.verifier m)) (interpToMulti_wf (R.verifier_wf m))
           fwdCast.gates inWiresV₂ C.gates 0 hyps hHyps hoff2 hmatch2
           (R.verifier m).output (R.verifier_wf m).1, liftFormula_zero]
       congr 1
@@ -10644,7 +10661,7 @@ def EFVerifiableReduction.refl (R : CircuitTFNP) : EFVerifiableReduction R R whe
     have hout1Eq : wireFormula sl1.inPos sl1.negVar sl1.gateVar (R.verifier m).output =
         wireToFrege C.gates.length (C.outputs.getD 1 (.const false)) := by
       dsimp only [sl1]
-      erw [GateSlice.ofSubst_out (E := 0) (interpToMulti (R.verifier m)) (interpToMulti_wf (R.verifier_wf m))
+      rw [GateSlice.ofSubst_out (E := 0) (interpToMulti (R.verifier m)) (interpToMulti_wf (R.verifier_wf m))
           bwd.gates inWiresB₁ C.gates v₂.gates.length hyps hHyps hoff1 hmatch1
           (R.verifier m).output (R.verifier_wf m).1, liftFormula_zero]
       congr 1
@@ -10875,12 +10892,8 @@ private def substWireCongr_direct {K_sub K_tot M_sub M_tot L : Nat}
       d.extCount = 0 ∧ d.size ≤ Bin + 4230005 := by
   rcases w with b | ⟨v, s⟩ | j
   · cases b with
-    | false =>
-        exact ⟨efDeriv_iff_refl hyps .falsum, efDeriv_iff_refl_ext0 _ _,
-          Nat.le_trans (efDeriv_iff_refl_size_le _ _) (by omega)⟩
-    | true =>
-        exact ⟨efDeriv_iff_refl hyps fregeTop, efDeriv_iff_refl_ext0 _ _,
-          Nat.le_trans (efDeriv_iff_refl_size_le _ _) (by omega)⟩
+    | false => exact efIff_of_eq rfl (by omega)
+    | true => exact efIff_of_eq rfl (by omega)
   · cases s with
     | true =>
         dsimp only [mapAndShiftWire, wireToFrege, wireFormula, substFormula]
@@ -10999,12 +11012,8 @@ private def substWireCongr_subst {K_sub K_tot M_sub M_tot L baseLen gateOff : Na
       d.extCount = 0 ∧ d.size ≤ Bin + 640 := by
   rcases w with b | ⟨v, s⟩ | j
   · cases b with
-    | false =>
-        exact ⟨efDeriv_iff_refl hyps .falsum, efDeriv_iff_refl_ext0 _ _,
-          Nat.le_trans (efDeriv_iff_refl_size_le _ _) (by omega)⟩
-    | true =>
-        exact ⟨efDeriv_iff_refl hyps fregeTop, efDeriv_iff_refl_ext0 _ _,
-          Nat.le_trans (efDeriv_iff_refl_size_le _ _) (by omega)⟩
+    | false => exact efIff_of_eq rfl (by omega)
+    | true => exact efIff_of_eq rfl (by omega)
   · cases s with
     | true =>
         exact ⟨(dIn v).1, (dIn v).2.1, Nat.le_trans (dIn v).2.2 (by omega)⟩
@@ -11486,8 +11495,7 @@ private def redSim_fwdEq_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
       π.fwd.gates.length = true :=
     π.fwd_wf.1 _ (List.getElem_mem _)
   let dRes := multiCircuit_congr_cut_bundle π.fwd π.fwd_wf bPos bNeg bPos bNeg g₁ g₂ hypsExt 640
-    (fun v => ⟨efDeriv_iff_refl hypsExt (bPos v), efDeriv_iff_refl_ext0 _ _, efDeriv_iff_refl_size_le _ _⟩)
-    (fun v => ⟨efDeriv_iff_refl hypsExt (bNeg v), efDeriv_iff_refl_ext0 _ _, efDeriv_iff_refl_size_le _ _⟩)
+    (fun v => efIff_refl_bundle hypsExt (bPos v)) (fun v => efIff_refl_bundle hypsExt (bNeg v))
     heq1 heq2 _ houtValid
   have hL : wireFormula bPos bNeg g₁ (π.fwd.outputs.get ⟨k.val, by rw [π.fwd.outputs_len]; exact k.isLt⟩) =
       liftFormula E (wireToFrege M₂ (castAddWire w₂ (π.fwd.outputs.get ⟨k.val, by rw [π.fwd.outputs_len]; exact k.isLt⟩))) := by
@@ -11937,6 +11945,13 @@ private def redSim_hypsExt {R₁ R₂ : CircuitTFNP} (red : EFVerifiableReductio
   gateEquivHyps gsExtra ++
     (gateEquivHyps C₂.gates ++ [wireToFrege M₂ (C₂.outputs.getD 0 (.const false))]).map (liftFormula E)
 
+private theorem nlt_l1 {a b : Nat} : ¬ a + b < a := Nat.not_lt.mpr (Nat.le_add_right a b)
+private theorem nlt_l2 {a b c : Nat} : ¬ a + b + c < a := Nat.not_lt.mpr (Nat.le_trans (Nat.le_add_right a b) (Nat.le_add_right _ c))
+private theorem nlt_l3 {a b c d : Nat} : ¬ a + b + c + d < a :=
+  Nat.not_lt.mpr (Nat.le_trans (Nat.le_add_right a b) (Nat.le_trans (Nat.le_add_right _ c) (Nat.le_add_right _ d)))
+private theorem nlt_add_ge {a b c : Nat} (h : a ≤ b) : ¬ b + c < a :=
+  Nat.not_lt.mpr (Nat.le_trans h (Nat.le_add_right _ _))
+
 private theorem redSim_step1_fin_le (p h42 u : Nat) :
     (h42 + 640) + (p + (2 * h42 + 25000000) + u + 3) + 1502 ≤
       p + 3 * h42 + u + 25010000 := by
@@ -11953,7 +11968,7 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
           (2 * ((2 * n + hypsExt.length) * 4450641 + (2 * n + (gateCongrStepConst + 2) * π.fwd.gates.length + 643) + 4230008) + 25000000) +
         3 * ((2 * n + hypsExt.length) * 4450641 + (2 * n + (gateCongrStepConst + 2) * π.fwd.gates.length + 643) + 4230008) +
         (red.soundDeriv m₁).size + 25010000 := by
-  let m₁ := π.instSize
+  intro m₁ hypsExt slV1
   let w₁ := R₁.outLen m₁
   let m₂ := red.instMap m₁
   let w₂ := R₂.outLen m₂
@@ -11968,16 +11983,14 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
   let M₂ := C₂.gates.length
   let verif₂ := interpToMulti (composeSplitCircuit fwd₂ (R₂.verifier m₂))
   let offBwd₂ := verif₂.gates.length
-  let hypsExt := redSim_hypsExt red π
   let slF12 := redSim_slF12 red π
   let slV2 := redSim_slV2 red π
   let slG12 := redSim_slG12 red π
-  let slV1 := redSim_slV1 red π
   let C₁₂ := efVerifiableCombined R₁ R₂ red.instMap red.fwd red.bwd m₁
   let v₂₁₂ := interpToMulti (composeSplitCircuit f₁₂ (R₂.verifier m₂))
   let inWiresB₁₁₂ : Fin (m₁ + w₁) → InterpWire (m₁ + w₂) := fun v =>
-    if h : v.val < m₁ then .lit ⟨v.val, by omega⟩ true
-    else g₁₂.outputs.get ⟨v.val - m₁, by rw [g₁₂.outputs_len]; omega⟩
+    if h : v.val < m₁ then .lit ⟨v.val, lt_add_r h⟩ true
+    else g₁₂.outputs.get ⟨v.val - m₁, by rw [g₁₂.outputs_len]; exact sub_lt h v.isLt⟩
   let v₁₁₂ := substMultiCircuit g₁₂.gates inWiresB₁₁₂ (interpToMulti (R₁.verifier m₁))
   let L1 := f₁₂.gates.length
   let L2 := L1 + (m₂ + w₂)
@@ -11997,17 +12010,17 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
     rw [hC12Len]; dsimp only [L5, L4]; rw [hL3]
   let σ₁₂ : Fin ((m₁ + w₂) + C₁₂.gates.length) → FregeFormula ((N₂ + M₂) + E) := fun i =>
     if h0 : i.val < m₁ then slF12.inPos ⟨i.val, h0⟩
-    else if h1 : i.val < m₁ + w₂ then .var ⟨n + (i.val - m₁), by dsimp only [N₂]; omega⟩
+    else if h1 : i.val < m₁ + w₂ then .var ⟨n + (i.val - m₁), lt_add_r (lt_add_r (add_sub_lt h0 h1))⟩
     else
       let idx := i.val - (m₁ + w₂)
-      if _ : idx < L1 then slF12.gateVar idx
-      else if h2 : idx < L2 then slV2.negVar ⟨idx - L1, by dsimp only [L2, L1, m₂, w₂, m₁] at h2 ⊢; omega⟩
+      if h1 : idx < L1 then slF12.gateVar idx
+      else if h2 : idx < L2 then slV2.negVar ⟨idx - L1, sub_lt h1 h2⟩
       else if _ : idx < L3 then slV2.gateVar (idx - L2)
-      else if _ : idx < L4 then slG12.gateVar (idx - L3)
-      else if h4 : idx < L5 then slV1.negVar ⟨idx - L4, by dsimp only [L5, L4, w₁, m₁]; omega⟩
+      else if h3 : idx < L4 then slG12.gateVar (idx - L3)
+      else if h4 : idx < L5 then slV1.negVar ⟨idx - L4, sub_lt h3 h4⟩
       else slV1.gateVar (idx - L5)
   let B0 := (2 * n + hypsExt.length) * 4450641 + (2 * n + (gateCongrStepConst + 2) * π.fwd.gates.length + 643) + 3
-  let dFwdEq : (k : Fin m₁) → Σ' d : EFDeriv hypsExt (fregeIff (slF12.inPos k) (slG12.inPos ⟨k.val, by omega⟩)),
+  have dFwdEq : (k : Fin m₁) → Σ' d : EFDeriv hypsExt (fregeIff (slF12.inPos k) (slG12.inPos ⟨k.val, lt_add_r k.isLt⟩)),
       d.extCount = 0 ∧ d.size ≤ B0 := fun k =>
     let r := redSim_fwdEq_bundle red π k
     have hEq1 : liftFormula E (wireToFrege M₂ (castAddWire w₂ (π.fwd.outputs.get ⟨k.val, by rw [π.fwd.outputs_len]; exact k.isLt⟩))) =
@@ -12015,34 +12028,30 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
       dsimp only [slF12, redSim_slF12, GateSlice.ofSubst]
       rw [shiftGateWire_zero]
     have hEq2 : liftFormula E (wireToFrege M₂ (shiftGateWire offBwd₂ ((castAddMulti w₂ π.fwd).outputs.get ⟨k.val, by rw [(castAddMulti w₂ π.fwd).outputs_len]; exact k.isLt⟩))) =
-        slG12.inPos ⟨k.val, by omega⟩ := by
+        slG12.inPos ⟨k.val, lt_add_r k.isLt⟩ := by
       have hk : k.val < π.instSize := k.isLt
       dsimp only [slG12, redSim_slG12, GateSlice.ofSubst, m₁]
       simp only [hk, ↓reduceDIte]
       rfl
     ⟨efDeriv_cast (congrArg₂ fregeIff hEq1 hEq2) r.1,
-      by erw [efDeriv_cast_extCount]; exact r.2.1,
-      by erw [efDeriv_cast_size]; exact r.2.2⟩
-  let dInF12 : (v : Fin m₁) → Σ' d : EFDeriv hypsExt (fregeIff (σ₁₂ ⟨(Fin.castAdd w₂ v).val, by omega⟩) (slF12.inPos v)),
+      efDeriv_cast_ext0 r.2.1, efDeriv_cast_size_le r.2.2⟩
+  have dInF12 : (v : Fin m₁) → Σ' d : EFDeriv hypsExt (fregeIff (σ₁₂ ⟨(Fin.castAdd w₂ v).val, lt_add_r (Fin.castAdd w₂ v).isLt⟩) (slF12.inPos v)),
       d.extCount = 0 ∧ d.size ≤ 640 := fun v => by
-    have hσ : σ₁₂ ⟨(Fin.castAdd w₂ v).val, by omega⟩ = slF12.inPos v := by
+    have hσ : σ₁₂ ⟨(Fin.castAdd w₂ v).val, lt_add_r (Fin.castAdd w₂ v).isLt⟩ = slF12.inPos v := by
       dsimp only [σ₁₂]; simp only [Fin.val_castAdd, v.isLt, ↓reduceDIte]; rfl
-    exact ⟨efDeriv_cast (congrArg (fun φ => fregeIff φ (slF12.inPos v)) hσ.symm) (efDeriv_iff_refl hypsExt (slF12.inPos v)),
-      by rw [efDeriv_cast_extCount]; exact efDeriv_iff_refl_ext0 _ _,
-      by rw [efDeriv_cast_size]; exact efDeriv_iff_refl_size_le _ _⟩
+    exact efIff_of_eq hσ (Nat.le_refl _)
   have hGateF12 : ∀ (j : Nat) (hj : j < f₁₂.gates.length),
       DepAnd (0 + j < C₁₂.gates.length)
         (fun h => σ₁₂ ⟨(m₁ + w₂) + (0 + j), Nat.add_lt_add_left h (m₁ + w₂)⟩ = slF12.gateVar j) := fun j hj => by
-    refine ⟨by rw [hC12Full]; omega, ?_⟩
+    refine ⟨by rw [hC12Full, Nat.zero_add]; exact lt_add_r (lt_add_r (lt_add_r (lt_add_r (lt_add_r hj)))), ?_⟩
     dsimp only [σ₁₂]
-    simp only [Nat.zero_add, show ¬ (m₁ + w₂) + j < m₁ by omega,
-      show ¬ (m₁ + w₂) + j < m₁ + w₂ by omega,
+    simp only [Nat.zero_add, nlt_l1, Nat.not_lt.mpr (Nat.le_trans (Nat.le_add_right m₁ w₂) (Nat.le_add_right _ j)),
       Nat.add_sub_cancel_left, show j < L1 by dsimp only [L1]; exact hj, ↓reduceDIte]
   let f12Cast := castAddMulti w₂ f₁₂
   let inWiresV₂₁₂ : Fin (m₂ + w₂) → InterpWire (m₁ + w₂) := fun v =>
     if h : v.val < m₂ then f12Cast.outputs.get ⟨v.val, by rw [f12Cast.outputs_len]; exact h⟩
-    else .lit ⟨m₁ + (v.val - m₂), by omega⟩ true
-  let dInV2 : (v : Fin (m₂ + w₂)) → Σ' d : EFDeriv hypsExt
+    else .lit ⟨m₁ + (v.val - m₂), add_sub_lt h v.isLt⟩ true
+  have dInV2 : (v : Fin (m₂ + w₂)) → Σ' d : EFDeriv hypsExt
       (fregeIff (substFormula σ₁₂ (wireToFrege C₁₂.gates.length (shiftGateWire 0 (inWiresV₂₁₂ v)))) (slV2.inPos v)),
       d.extCount = 0 ∧ d.size ≤ 4230645 := fun v => by
     rw [shiftGateWire_zero]
@@ -12053,7 +12062,7 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
         simp only [hv, ↓reduceDIte, List.get_eq_getElem, List.getElem_map, castAddWire_eq_mapAndShift]
       have houtValid : (f₁₂.outputs.get ⟨v.val, by rw [f₁₂.outputs_len]; exact hv⟩).valid f₁₂.gates.length = true :=
         (red.fwd_wf m₁).1 _ (List.getElem_mem _)
-      let rw := substWireCongr_direct hypsExt σ₁₂ slF12.inPos slF12.negVar slF12.gateVar
+      have rw := substWireCongr_direct hypsExt σ₁₂ slF12.inPos slF12.negVar slF12.gateVar
         (Fin.castAdd w₂) 0 640 hGateF12 dInF12 slF12.hNegEq _ houtValid
       have hSlEq : wireFormula slF12.inPos slF12.negVar slF12.gateVar
           (f₁₂.outputs.get ⟨v.val, by rw [f₁₂.outputs_len]; exact hv⟩) = slV2.inPos v := by
@@ -12078,11 +12087,11 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
         simp only [castAddMulti, List.length_map, List.get_eq_getElem, Fin.val_cast]
       rw [houtEq, ← hSlEq]
       exact ⟨rw.1, rw.2.1, rw.2.2⟩
-    · have hSubLt : v.val - m₂ < w₂ := by have := v.isLt; omega
+    · have hSubLt : v.val - m₂ < w₂ := by clear * - hv; have := v.isLt; omega
       have hSubBound : n + (v.val - m₂) < N₂ + M₂ + E := by
         have hw2Eq : w₂ = R₂.outLen (red.instMap π.instSize) := rfl
-        dsimp only [N₂]; omega
-      have hEq : inWiresV₂₁₂ v = .lit ⟨m₁ + (v.val - m₂), by omega⟩ true := by
+        dsimp only [N₂]; clear * - hSubLt; omega
+      have hEq : inWiresV₂₁₂ v = .lit ⟨m₁ + (v.val - m₂), by clear * - hv; have := v.isLt; omega⟩ true := by
         dsimp only [inWiresV₂₁₂]; simp only [hv, ↓reduceDIte]
       have hSl : slV2.inPos v = .var ⟨n + (v.val - m₂), hSubBound⟩ := by
         have hv' : ¬ v.val < red.instMap π.instSize := hv
@@ -12091,99 +12100,85 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
       have hSub : substFormula σ₁₂ (wireToFrege C₁₂.gates.length (inWiresV₂₁₂ v)) =
           .var ⟨n + (v.val - m₂), hSubBound⟩ := by
         rw [hEq]; dsimp only [wireToFrege, substFormula, σ₁₂]
-        simp only [Fin.val_castAdd, show ¬ m₁ + (v.val - m₂) < m₁ by omega,
-          show m₁ + (v.val - m₂) < m₁ + w₂ by omega, ↓reduceDIte]
+        simp only [Fin.val_castAdd, Nat.not_lt.mpr (Nat.le_add_right _ _),
+          show m₁ + (v.val - m₂) < m₁ + w₂ from Nat.add_lt_add_left hSubLt m₁, ↓reduceDIte]
         congr 1; exact Fin.ext (by simp only [Fin.val_mk, Nat.add_sub_cancel_left])
       rw [hSub, hSl]
-      exact ⟨efDeriv_iff_refl hypsExt _, efDeriv_iff_refl_ext0 _ _,
-        Nat.le_trans (efDeriv_iff_refl_size_le _ _) (by omega)⟩
+      exact efIff_of_eq rfl (by decide)
   have hNegV2 : ∀ v : Fin (m₂ + w₂),
       DepAnd (0 + (L1 + v.val) < C₁₂.gates.length)
         (fun h => σ₁₂ ⟨(m₁ + w₂) + (0 + (L1 + v.val)), Nat.add_lt_add_left h (m₁ + w₂)⟩ = slV2.negVar v) := fun v => by
-    refine ⟨by rw [hC12Full]; dsimp only [L1]; omega, ?_⟩
+    refine ⟨by rw [hC12Full, Nat.zero_add]; exact lt_add_r (lt_add_r (lt_add_r (lt_add_r (Nat.add_lt_add_left v.isLt L1)))), ?_⟩
     dsimp only [σ₁₂]
-    simp only [show ¬ (m₁ + w₂) + (0 + (L1 + v.val)) < m₁ by omega,
-      show ¬ (m₁ + w₂) + (0 + (L1 + v.val)) < m₁ + w₂ by omega,
-      show ¬ 0 + (L1 + v.val) < L1 by dsimp only [L1]; omega,
-      show 0 + (L1 + v.val) < L2 by dsimp only [L2, L1]; omega, ↓reduceDIte, Nat.add_sub_cancel_left]
-    exact congrArg slV2.negVar (Fin.ext (by simp only [Fin.val_mk]; omega))
+    simp only [Nat.zero_add, nlt_l1, nlt_l2, show L1 + v.val < L2 from Nat.add_lt_add_left v.isLt L1, ↓reduceDIte, Nat.add_sub_cancel_left]
+    exact congrArg slV2.negVar (Fin.ext (by simp only [Fin.val_mk, Nat.add_sub_cancel_left]))
   have hGateV2 : ∀ (j : Nat) (hj : j < (interpToMulti (R₂.verifier m₂)).gates.length),
       DepAnd (0 + (L1 + (m₂ + w₂) + j) < C₁₂.gates.length)
         (fun h => σ₁₂ ⟨(m₁ + w₂) + (0 + (L1 + (m₂ + w₂) + j)), Nat.add_lt_add_left h (m₁ + w₂)⟩ = slV2.gateVar j) := fun j hj => by
     dsimp only [interpToMulti] at hj
-    refine ⟨by rw [hC12Full]; dsimp only [L1]; omega, ?_⟩
+    refine ⟨by rw [hC12Full, Nat.zero_add]; exact lt_add_r (lt_add_r (lt_add_r (Nat.add_lt_add_left hj _))), ?_⟩
+    have hnl2 : ¬ L1 + (m₂ + w₂) + j < L2 := Nat.not_lt.mpr (Nat.le_add_right _ _)
     dsimp only [σ₁₂]
-    simp only [show ¬ (m₁ + w₂) + (0 + (L1 + (m₂ + w₂) + j)) < m₁ by omega,
-      show ¬ (m₁ + w₂) + (0 + (L1 + (m₂ + w₂) + j)) < m₁ + w₂ by omega,
-      show ¬ 0 + (L1 + (m₂ + w₂) + j) < L1 by dsimp only [L1]; omega,
-      show ¬ 0 + (L1 + (m₂ + w₂) + j) < L2 by dsimp only [L2, L1]; omega,
-      show 0 + (L1 + (m₂ + w₂) + j) < L3 by rw [hL3]; dsimp only [L2, L1]; omega,
+    simp only [Nat.zero_add, Fin.val_mk, nlt_l1, nlt_l2, hnl2,
+      show L1 + (m₂ + w₂) + j < L3 by rw [hL3]; exact Nat.add_lt_add_left hj L2,
       ↓reduceDIte, Nat.add_sub_cancel_left]
-    rw [show 0 + (L1 + (m₂ + w₂) + j) - L2 = j by dsimp only [L2]; omega]
-  let dInG12 : (v : Fin (m₁ + w₂)) → Σ' d : EFDeriv hypsExt (fregeIff (σ₁₂ ⟨v.val, by omega⟩) (slG12.inPos v)),
+    rw [show L1 + (m₂ + w₂) + j - L2 = j from Nat.add_sub_cancel_left L2 j]
+  have dInG12 : (v : Fin (m₁ + w₂)) → Σ' d : EFDeriv hypsExt (fregeIff (σ₁₂ ⟨v.val, lt_add_r v.isLt⟩) (slG12.inPos v)),
       d.extCount = 0 ∧ d.size ≤ B0 := fun v => by
     by_cases hv : v.val < m₁
-    · have hσ : σ₁₂ ⟨v.val, by omega⟩ = slF12.inPos ⟨v.val, hv⟩ := by
+    · have hσ : σ₁₂ ⟨v.val, lt_add_r v.isLt⟩ = slF12.inPos ⟨v.val, hv⟩ := by
         dsimp only [σ₁₂]; simp only [hv, ↓reduceDIte]
       rw [hσ]
       exact dFwdEq ⟨v.val, hv⟩
-    · have hσ : σ₁₂ ⟨v.val, by omega⟩ = .var ⟨n + (v.val - m₁), by have := v.isLt; dsimp only [N₂, w₂, m₂, m₁] at *; omega⟩ := by
+    · have hvb : n + (v.val - m₁) < N₂ + M₂ + E := lt_add_r (lt_add_r (add_sub_lt hv v.isLt))
+      have hσ : σ₁₂ ⟨v.val, lt_add_r v.isLt⟩ = .var ⟨n + (v.val - m₁), hvb⟩ := by
         dsimp only [σ₁₂]; simp only [hv, v.isLt, ↓reduceDIte]
-      have hSl : slG12.inPos v = .var ⟨n + (v.val - m₁), by have := v.isLt; dsimp only [N₂, w₂, m₂, m₁] at *; omega⟩ := by
+      have hSl : slG12.inPos v = .var ⟨n + (v.val - m₁), hvb⟩ := by
         have hv' : ¬ v.val < π.instSize := hv
         dsimp only [slG12, redSim_slG12, GateSlice.ofSubst, m₁]; simp only [hv', ↓reduceDIte]; rfl
       rw [hσ, hSl]
-      exact ⟨efDeriv_iff_refl hypsExt _, efDeriv_iff_refl_ext0 _ _,
-        Nat.le_trans (efDeriv_iff_refl_size_le _ _) (by dsimp only [B0]; omega)⟩
+      exact efIff_of_eq rfl (le_add_r (le_add_l (le_add_l (by decide : 640 ≤ 643))))
   have hL3Eq : L3 = f₁₂.gates.length + (m₂ + w₂) + (R₂.verifier m₂).gates.length := by
     rw [hL3]
   have hGateG12 : ∀ (j : Nat) (hj : j < g₁₂.gates.length),
       DepAnd (L3 + j < C₁₂.gates.length)
         (fun h => σ₁₂ ⟨(m₁ + w₂) + (L3 + j), Nat.add_lt_add_left h (m₁ + w₂)⟩ = slG12.gateVar j) := fun j hj => by
-    refine ⟨by rw [hC12Full, hL3Eq]; omega, ?_⟩
+    refine ⟨by rw [hC12Full, ← hL3Eq]; exact lt_add_r (lt_add_r (Nat.add_lt_add_left hj L3)), ?_⟩
+    have hL23 : L2 ≤ L3 := by rw [hL3]; exact Nat.le_add_right _ _
+    have hnl1 : ¬ L3 + j < L1 := Nat.not_lt.mpr (Nat.le_trans (Nat.le_add_right L1 _) (Nat.le_trans hL23 (Nat.le_add_right _ j)))
+    have hnl2 : ¬ L3 + j < L2 := Nat.not_lt.mpr (Nat.le_trans hL23 (Nat.le_add_right _ j))
     dsimp only [σ₁₂]
-    simp only [show ¬ (m₁ + w₂) + (L3 + j) < m₁ by omega,
-      show ¬ (m₁ + w₂) + (L3 + j) < m₁ + w₂ by omega,
-      show ¬ L3 + j < L1 by dsimp only [L1]; omega,
-      show ¬ L3 + j < L2 by dsimp only [L2, L1]; omega,
-      show ¬ L3 + j < L3 by omega,
-      show L3 + j < L4 by dsimp only [L4]; omega, ↓reduceDIte, Nat.add_sub_cancel_left]
-  let dInV1 : (v : Fin (m₁ + w₁)) → Σ' d : EFDeriv hypsExt
+    simp only [Fin.val_mk, nlt_l1, nlt_l2, hnl1, hnl2, show L3 + j < L4 from Nat.add_lt_add_left hj L3, ↓reduceDIte, Nat.add_sub_cancel_left]
+  have dInV1 : (v : Fin (m₁ + w₁)) → Σ' d : EFDeriv hypsExt
       (fregeIff (substFormula σ₁₂ (wireToFrege C₁₂.gates.length (shiftGateWire L3 (inWiresB₁₁₂ v)))) (slV1.inPos v)),
       d.extCount = 0 ∧ d.size ≤ B0 + 4230005 := fun v => by
     by_cases hv : v.val < m₁
-    · have hw : shiftGateWire L3 (inWiresB₁₁₂ v) = .lit ⟨v.val, by omega⟩ true := by
+    · have hw : shiftGateWire L3 (inWiresB₁₁₂ v) = .lit ⟨v.val, lt_add_r hv⟩ true := by
         dsimp only [inWiresB₁₁₂]; simp only [hv, ↓reduceDIte]; rfl
       have hσ : substFormula σ₁₂ (wireToFrege C₁₂.gates.length (shiftGateWire L3 (inWiresB₁₁₂ v))) =
           slF12.inPos ⟨v.val, hv⟩ := by
         rw [hw]; dsimp only [wireToFrege, substFormula, σ₁₂]; simp only [Fin.val_castAdd, hv, ↓reduceDIte]
-      have hSl : slV1.inPos v = slG12.inPos ⟨v.val, by omega⟩ := by
+      have hSl : slV1.inPos v = slG12.inPos ⟨v.val, lt_add_r hv⟩ := by
         dsimp only [slV1, redSim_slV1, slG12, redSim_slG12, GateSlice.ofSubst, m₁]
         rw [liftFormula_zero, shiftGateWire_zero, wireToFrege_wireToInputWire _ (redSim_inWiresV₁_N₂_valid red π v)]
         dsimp only [redSim_inWiresV₁_N₂, m₁]
         have hv' : v.val < π.instSize := hv
         simp only [hv', ↓reduceDIte]
       rw [hσ, hSl]
-      exact ⟨(dFwdEq ⟨v.val, hv⟩).1, (dFwdEq ⟨v.val, hv⟩).2.1,
-        Nat.le_trans (dFwdEq ⟨v.val, hv⟩).2.2 (by omega)⟩
-    · have hw : shiftGateWire L3 (inWiresB₁₁₂ v) = mapAndShiftWire id L3
-          (g₁₂.outputs.get ⟨v.val - m₁, by rw [g₁₂.outputs_len]; omega⟩) := by
+      exact ⟨(dFwdEq ⟨v.val, hv⟩).1, (dFwdEq ⟨v.val, hv⟩).2.1, le_add_r (dFwdEq ⟨v.val, hv⟩).2.2⟩
+    · let out := g₁₂.outputs.get ⟨v.val - m₁, by rw [g₁₂.outputs_len]; exact sub_lt hv v.isLt⟩
+      have hw : shiftGateWire L3 (inWiresB₁₁₂ v) = mapAndShiftWire id L3 out := by
         dsimp only [inWiresB₁₁₂]; simp only [hv, ↓reduceDIte]; exact shiftGateWire_eq_mapAndShift L3 _
-      have houtValid : (g₁₂.outputs.get ⟨v.val - m₁, by rw [g₁₂.outputs_len]; omega⟩).valid g₁₂.gates.length = true :=
-        (red.bwd_wf m₁).1 _ (List.getElem_mem _)
-      let rw := substWireCongr_direct hypsExt σ₁₂ slG12.inPos slG12.negVar slG12.gateVar
+      have houtValid : out.valid g₁₂.gates.length = true := (red.bwd_wf m₁).1 _ (List.getElem_mem _)
+      have rw := substWireCongr_direct hypsExt σ₁₂ slG12.inPos slG12.negVar slG12.gateVar
         id L3 B0 hGateG12 dInG12 slG12.hNegEq _ houtValid
-      have hSlEq : wireFormula slG12.inPos slG12.negVar slG12.gateVar
-          (g₁₂.outputs.get ⟨v.val - m₁, by rw [g₁₂.outputs_len]; omega⟩) = slV1.inPos v := by
+      have hSlEq : wireFormula slG12.inPos slG12.negVar slG12.gateVar out = slV1.inPos v := by
         let fCast := castAddMulti w₂ π.fwd
         let inWires12 : Fin (m₁ + w₂) → InterpWire N₂ := fun u =>
           if h : u.val < m₁ then fCast.outputs.get ⟨u.val, by rw [fCast.outputs_len]; exact h⟩
-          else .lit ⟨n + (u.val - m₁), by omega⟩ true
-        have hOut : wireFormula slG12.inPos slG12.negVar slG12.gateVar
-            (g₁₂.outputs.get ⟨v.val - m₁, by rw [g₁₂.outputs_len]; omega⟩) =
-            liftFormula E (wireToFrege M₂ (shiftGateWire offBwd₂
-              (substWire fCast.gates.length inWires12
-                (g₁₂.outputs.get ⟨v.val - m₁, by rw [g₁₂.outputs_len]; omega⟩)))) :=
+          else .lit ⟨n + (u.val - m₁), add_sub_lt h u.isLt⟩ true
+        have hOut : wireFormula slG12.inPos slG12.negVar slG12.gateVar out =
+            liftFormula E (wireToFrege M₂ (shiftGateWire offBwd₂ (substWire fCast.gates.length inWires12 out))) :=
           redSim_slG12_out red π _ houtValid
         rw [hOut]
         dsimp only [slV1, redSim_slV1, GateSlice.ofSubst]
@@ -12198,32 +12193,31 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
   have hNegV1 : ∀ v : Fin (m₁ + w₁),
       DepAnd (L3 + (g₁₂.gates.length + v.val) < C₁₂.gates.length)
         (fun h => σ₁₂ ⟨(m₁ + w₂) + (L3 + (g₁₂.gates.length + v.val)), Nat.add_lt_add_left h (m₁ + w₂)⟩ = slV1.negVar v) := fun v => by
-    refine ⟨by rw [hC12Full, hL3Eq]; omega, ?_⟩
+    refine ⟨by rw [hC12Full, hL3Eq]; clear * -; have := v.isLt; dsimp only [m₁, w₁] at this ⊢; omega, ?_⟩
+    have hL23 : L2 ≤ L3 := by rw [hL3]; exact Nat.le_add_right _ _
+    have hnl1 : ¬ L3 + (g₁₂.gates.length + v.val) < L1 := nlt_add_ge (Nat.le_trans (Nat.le_add_right L1 _) hL23)
+    have hnl2 : ¬ L3 + (g₁₂.gates.length + v.val) < L2 := nlt_add_ge hL23
+    have hnl4 : ¬ L3 + (g₁₂.gates.length + v.val) < L4 := by dsimp only [L4]; rw [← Nat.add_assoc]; exact nlt_l1
+    have hlt5 : L3 + (g₁₂.gates.length + v.val) < L5 := by
+      dsimp only [L5, L4]; rw [Nat.add_assoc]; exact Nat.add_lt_add_left (Nat.add_lt_add_left v.isLt _) _
     dsimp only [σ₁₂]
-    simp only [show ¬ (m₁ + w₂) + (L3 + (g₁₂.gates.length + v.val)) < m₁ by omega,
-      show ¬ (m₁ + w₂) + (L3 + (g₁₂.gates.length + v.val)) < m₁ + w₂ by omega,
-      show ¬ L3 + (g₁₂.gates.length + v.val) < L1 by dsimp only [L1]; omega,
-      show ¬ L3 + (g₁₂.gates.length + v.val) < L2 by dsimp only [L2, L1]; omega,
-      show ¬ L3 + (g₁₂.gates.length + v.val) < L3 by omega,
-      show ¬ L3 + (g₁₂.gates.length + v.val) < L4 by dsimp only [L4]; omega,
-      show L3 + (g₁₂.gates.length + v.val) < L5 by dsimp only [L5, L4]; omega, ↓reduceDIte, Nat.add_sub_cancel_left]
-    dsimp only [L4]
-    exact congrArg slV1.negVar (Fin.ext (by simp only [Fin.val_mk]; omega))
+    simp only [Fin.val_mk, nlt_l1, nlt_l2, hnl1, hnl2, hnl4, hlt5, ↓reduceDIte, Nat.add_sub_cancel_left]
+    exact congrArg slV1.negVar (Fin.ext (by simp only [Fin.val_mk]; dsimp only [L4]; rw [← Nat.add_assoc]; exact Nat.add_sub_cancel_left _ _))
   have hGateV1 : ∀ (j : Nat) (hj : j < (interpToMulti (R₁.verifier m₁)).gates.length),
       DepAnd (L3 + (g₁₂.gates.length + (m₁ + w₁) + j) < C₁₂.gates.length)
         (fun h => σ₁₂ ⟨(m₁ + w₂) + (L3 + (g₁₂.gates.length + (m₁ + w₁) + j)), Nat.add_lt_add_left h (m₁ + w₂)⟩ = slV1.gateVar j) := fun j hj => by
     dsimp only [interpToMulti] at hj
-    refine ⟨by rw [hC12Full, hL3Eq]; omega, ?_⟩
+    refine ⟨by rw [hC12Full, hL3Eq]; clear * - hj; dsimp only [m₁, w₁] at *; omega, ?_⟩
+    have hL23 : L2 ≤ L3 := by rw [hL3]; exact Nat.le_add_right _ _
+    have hnl1 : ¬ L3 + (g₁₂.gates.length + (m₁ + w₁) + j) < L1 := nlt_add_ge (Nat.le_trans (Nat.le_add_right L1 _) hL23)
+    have hnl2 : ¬ L3 + (g₁₂.gates.length + (m₁ + w₁) + j) < L2 := nlt_add_ge hL23
+    have hnl4 : ¬ L3 + (g₁₂.gates.length + (m₁ + w₁) + j) < L4 := by
+      dsimp only [L4]; rw [Nat.add_assoc, ← Nat.add_assoc L3 g₁₂.gates.length _]; exact nlt_l1
+    have hnl5 : ¬ L3 + (g₁₂.gates.length + (m₁ + w₁) + j) < L5 := by
+      dsimp only [L5, L4]; rw [← Nat.add_assoc, ← Nat.add_assoc]; exact nlt_l1
     dsimp only [σ₁₂]
-    simp only [show ¬ (m₁ + w₂) + (L3 + (g₁₂.gates.length + (m₁ + w₁) + j)) < m₁ by omega,
-      show ¬ (m₁ + w₂) + (L3 + (g₁₂.gates.length + (m₁ + w₁) + j)) < m₁ + w₂ by omega,
-      show ¬ L3 + (g₁₂.gates.length + (m₁ + w₁) + j) < L1 by dsimp only [L1]; omega,
-      show ¬ L3 + (g₁₂.gates.length + (m₁ + w₁) + j) < L2 by dsimp only [L2, L1]; omega,
-      show ¬ L3 + (g₁₂.gates.length + (m₁ + w₁) + j) < L3 by omega,
-      show ¬ L3 + (g₁₂.gates.length + (m₁ + w₁) + j) < L4 by dsimp only [L4]; omega,
-      show ¬ L3 + (g₁₂.gates.length + (m₁ + w₁) + j) < L5 by dsimp only [L5, L4]; omega,
-      ↓reduceDIte, Nat.add_sub_cancel_left]
-    rw [show L3 + (g₁₂.gates.length + (m₁ + w₁) + j) - L5 = j by dsimp only [L5, L4]; omega]
+    simp only [Fin.val_mk, nlt_l1, nlt_l2, hnl1, hnl2, hnl4, hnl5, ↓reduceDIte, Nat.add_sub_cancel_left]
+    rw [show L3 + (g₁₂.gates.length + (m₁ + w₁) + j) - L5 = j by dsimp only [L5, L4]; rw [← Nat.add_assoc, ← Nat.add_assoc]; exact Nat.add_sub_cancel_left _ j]
   let Bcut := 2 * (B0 + 4230005) + 24750000
   have hhyps1 : 1 ≤ hypsExt.length := by
     simp only [hypsExt, redSim_hypsExt, List.length_append, List.length_map, List.length_singleton]
@@ -12246,7 +12240,15 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
   have hlV1_left : (g₁₂.gates ++ (List.finRange (m₁ + w₁)).map (fun j => InterpGate.not (inWiresB₁₁₂ j))).length =
       g₁₂.gates.length + (m₁ + w₁) := by
     simp only [List.length_append, List.length_map, List.length_finRange]
-  let πs₁₂ : (i : Fin hyps₁₂.length) → Σ' p : EFDeriv hypsExt (substFormula σ₁₂ hyps₁₂[i.val]),
+  have hC12Out : C₁₂.outputs =
+      [(composeSplitCircuit f₁₂ (R₂.verifier m₂)).output] ++
+        [shiftGateWire L3 (substWire g₁₂.gates.length inWiresB₁₁₂ (R₁.verifier m₁).output)] := by
+    have hv2Out : v₂₁₂.outputs = [(composeSplitCircuit f₁₂ (R₂.verifier m₂)).output] := rfl
+    have hv1Out : v₁₁₂.outputs = [substWire g₁₂.gates.length inWiresB₁₁₂ (R₁.verifier m₁).output] := by
+      simp only [v₁₁₂, substMultiCircuit, interpToMulti, List.map_singleton]
+    have h : C₁₂.outputs = v₂₁₂.outputs ++ v₁₁₂.outputs.map (shiftGateWire L3) := rfl
+    rw [h, hv2Out, hv1Out, List.map_singleton]
+  have πs₁₂ : (i : Fin hyps₁₂.length) → Σ' p : EFDeriv hypsExt (substFormula σ₁₂ hyps₁₂[i.val]),
       p.extCount = 0 ∧ p.size ≤ Bcut := fun i =>
     if hG : i.val < C₁₂.gates.length then
       have hMemEq : hyps₁₂[i.val] =
@@ -12260,9 +12262,9 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
         dsimp only [w₂, m₂]
       if h1 : i.val < L1 then
         have hgt : C₁₂.gates[i.val] = mapAndShiftGate (Fin.castAdd w₂) 0 (f₁₂.gates[i.val]'h1) := by
-          have hiV2 : i.val < v₂₁₂.gates.length := by show i.val < L3; rw [hL3]; dsimp only [L2, L1]; omega
+          have hiV2 : i.val < v₂₁₂.gates.length := by show i.val < L3; rw [hL3]; exact lt_add_r (lt_add_r h1)
           have hiL2 : i.val < (f12Cast.gates ++ (List.finRange (m₂ + w₂)).map (fun j => InterpGate.not (inWiresV₂₁₂ j))).length := by
-            rw [hlV2_left]; dsimp only [L2]; omega
+            rw [hlV2_left]; exact lt_add_r h1
           have hiL1 : i.val < f12Cast.gates.length := by
             simpa only [f12Cast, castAddMulti, List.length_map] using h1
           have hC := getElem_of_list_eq hC12_gates i.val hG (by rw [← hC12_gates]; exact hG)
@@ -12271,20 +12273,20 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
           simp only [f12Cast, castAddMulti, List.getElem_map, castAddGate_eq_mapAndShift]
         have hgtV : (f₁₂.gates[i.val]'h1).valid f₁₂.gates.length = true :=
           interpGate_valid_mono (Nat.le_of_lt h1) ((red.fwd_wf m₁).2 i.val h1)
-        let res := substGateCongr_direct hypsExt σ₁₂ slF12.inPos slF12.negVar slF12.gateVar
+        have res := substGateCongr_direct hypsExt σ₁₂ slF12.inPos slF12.negVar slF12.gateVar
           (Fin.castAdd w₂) 0 640 hGateF12 dInF12 slF12.hNegEq i.val h1 (f₁₂.gates[i.val]'h1) hgtV (slF12.hGateEq i.val h1)
         have heqF : substFormula σ₁₂ hyps₁₂[i.val] = substFormula σ₁₂
             (fregeIff (.var ⟨(m₁ + w₂) + (0 + i.val), by have := hG; dsimp only [w₂, m₂] at *; omega⟩)
               (gateToFrege C₁₂.gates.length (mapAndShiftGate (Fin.castAdd w₂) 0 (f₁₂.gates[i.val]'h1)))) := by
           rw [hMemEq, hgt]
           exact congrArg (substFormula σ₁₂)
-            (congrArg (fun idx => fregeIff (.var idx) _) (Fin.ext (by simp only [Fin.val_mk]; omega)))
-        ⟨efDeriv_cast heqF.symm res.1, by rw [efDeriv_cast_extCount]; exact res.2.1,
-          by rw [efDeriv_cast_size]; exact Nat.le_trans res.2.2 (by dsimp only [Bcut]; omega)⟩
+            (congrArg (fun idx => fregeIff (.var idx) _) (Fin.ext (by simp only [Fin.val_mk, Nat.zero_add])))
+        ⟨efDeriv_cast heqF.symm res.1, efDeriv_cast_ext0 res.2.1,
+          efDeriv_cast_size_le (Nat.le_trans res.2.2 (by dsimp only [Bcut]; clear * -; omega))⟩
       else if h2 : i.val < L2 then
-        let v : Fin (m₂ + w₂) := ⟨i.val - L1, by dsimp only [L2, L1] at h2; omega⟩
+        let v : Fin (m₂ + w₂) := ⟨i.val - L1, sub_lt h1 h2⟩
         have hgt : C₁₂.gates[i.val] = shiftGateGate 0 (.not (inWiresV₂₁₂ v)) := by
-          have hiV2 : i.val < v₂₁₂.gates.length := by show i.val < L3; rw [hL3]; omega
+          have hiV2 : i.val < v₂₁₂.gates.length := by show i.val < L3; rw [hL3]; exact lt_add_r h2
           have hiL2 : i.val < (f12Cast.gates ++ (List.finRange (m₂ + w₂)).map (fun j => InterpGate.not (inWiresV₂₁₂ j))).length := by
             rw [hlV2_left]; exact h2
           have hiGe1 : f12Cast.gates.length ≤ i.val := by
@@ -12297,19 +12299,19 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
             List.getElem_append_right hiGe1, List.getElem_map, List.getElem_finRange, shiftGateGate_zero]
           exact congrArg (fun u => InterpGate.not (inWiresV₂₁₂ u))
             (Fin.ext (by simp only [Fin.val_cast, Fin.val_mk]; rw [hlenF12]))
-        let res := substNegGateCongr hypsExt inWiresV₂₁₂ σ₁₂ slV2.inPos slV2.negVar 4230645 hNegV2 slV2.hNegEq dInV2 v
+        have res := substNegGateCongr hypsExt inWiresV₂₁₂ σ₁₂ slV2.inPos slV2.negVar 4230645 hNegV2 slV2.hNegEq dInV2 v
         have heqF : substFormula σ₁₂ hyps₁₂[i.val] = substFormula σ₁₂
             (fregeIff (.var ⟨(m₁ + w₂) + (0 + (L1 + v.val)), by have := hG; dsimp only [w₂, m₂] at *; omega⟩)
               (gateToFrege C₁₂.gates.length (shiftGateGate 0 (.not (inWiresV₂₁₂ v))))) := by
           rw [hMemEq, hgt]
           exact congrArg (substFormula σ₁₂)
-            (congrArg (fun idx => fregeIff (.var idx) _) (Fin.ext (by simp only [Fin.val_mk]; dsimp only [v]; omega)))
-        ⟨efDeriv_cast heqF.symm res.1, by rw [efDeriv_cast_extCount]; exact res.2.1,
-          by rw [efDeriv_cast_size]; exact Nat.le_trans res.2.2 (by dsimp only [Bcut, B0]; omega)⟩
+            (congrArg (fun idx => fregeIff (.var idx) _) (Fin.ext (by simp only [Fin.val_mk, Nat.zero_add]; exact congrArg ((m₁ + w₂) + ·) (Nat.add_sub_of_le (Nat.le_of_not_lt h1)).symm)))
+        ⟨efDeriv_cast heqF.symm res.1, efDeriv_cast_ext0 res.2.1,
+          efDeriv_cast_size_le (Nat.le_trans res.2.2 (by dsimp only [Bcut, B0]; clear * -; omega))⟩
       else if h3 : i.val < L3 then
         let j := i.val - L2
         have hj : j < (interpToMulti (R₂.verifier m₂)).gates.length := by
-          dsimp only [interpToMulti]; rw [hL3] at h3; omega
+          dsimp only [interpToMulti]; rw [hL3] at h3; exact sub_lt h2 h3
         have hgt : C₁₂.gates[i.val] = shiftGateGate 0 (substGate L1 inWiresV₂₁₂ ((interpToMulti (R₂.verifier m₂)).gates[j]'hj)) := by
           have hiV2 : i.val < v₂₁₂.gates.length := h3
           have hiGe2 : (f12Cast.gates ++ (List.finRange (m₂ + w₂)).map (fun j => InterpGate.not (inWiresV₂₁₂ j))).length ≤ i.val := by
@@ -12322,23 +12324,23 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
           exact congrArg (substGate L1 inWiresV₂₁₂) (getElem_congr_idx (interpToMulti (R₂.verifier m₂)).gates _ hj hsub)
         have hgtV : ((interpToMulti (R₂.verifier m₂)).gates[j]'hj).valid (interpToMulti (R₂.verifier m₂)).gates.length = true :=
           interpGate_valid_mono (Nat.le_of_lt hj) ((R₂.verifier_wf m₂).2 j hj)
-        let res := substGateCongr_subst hypsExt inWiresV₂₁₂ σ₁₂ slV2.inPos slV2.negVar slV2.gateVar
+        have res := substGateCongr_subst hypsExt inWiresV₂₁₂ σ₁₂ slV2.inPos slV2.negVar slV2.gateVar
           4230645 hNegV2 hGateV2 dInV2 j hj _ hgtV (slV2.hGateEq j hj)
         have heqF : substFormula σ₁₂ hyps₁₂[i.val] = substFormula σ₁₂
             (fregeIff (.var ⟨(m₁ + w₂) + (0 + (L1 + (m₂ + w₂) + j)), by have := hG; dsimp only [j, L2, w₂, m₂] at *; omega⟩)
               (gateToFrege C₁₂.gates.length (shiftGateGate 0 (substGate L1 inWiresV₂₁₂ ((interpToMulti (R₂.verifier m₂)).gates[j]'hj))))) := by
           rw [hMemEq, hgt]
           exact congrArg (substFormula σ₁₂)
-            (congrArg (fun idx => fregeIff (.var idx) _) (Fin.ext (by dsimp only [j, L2]; omega)))
-        ⟨efDeriv_cast heqF.symm res.1, by rw [efDeriv_cast_extCount]; exact res.2.1,
-          by rw [efDeriv_cast_size]; exact Nat.le_trans res.2.2 (by dsimp only [Bcut, B0]; omega)⟩
+            (congrArg (fun idx => fregeIff (.var idx) _) (Fin.ext (by dsimp only [j, L2]; rw [Nat.zero_add]; exact congrArg ((m₁ + w₂) + ·) (Nat.add_sub_of_le (Nat.le_of_not_lt h2)).symm)))
+        ⟨efDeriv_cast heqF.symm res.1, efDeriv_cast_ext0 res.2.1,
+          efDeriv_cast_size_le (Nat.le_trans res.2.2 (by dsimp only [Bcut, B0]; clear * -; omega))⟩
       else if h4 : i.val < L4 then
         let j := i.val - L3
-        have hj : j < g₁₂.gates.length := by dsimp only [L4] at h4; omega
+        have hj : j < g₁₂.gates.length := sub_lt h3 h4
         have hgt : C₁₂.gates[i.val] = mapAndShiftGate id L3 (g₁₂.gates[j]'hj) := by
           have hiGe3 : v₂₁₂.gates.length ≤ i.val := Nat.le_of_not_lt h3
           have hiL5 : i.val - L3 < (g₁₂.gates ++ (List.finRange (m₁ + w₁)).map (fun j => InterpGate.not (inWiresB₁₁₂ j))).length := by
-            rw [hlV1_left]; omega
+            rw [hlV1_left]; exact lt_add_r hj
           have hC := getElem_of_list_eq hC12_gates i.val hG (by rw [← hC12_gates]; exact hG)
           have hIdx : i.val - v₂₁₂.gates.length < v₁₁₂.gates.length := by
             have hv1Eq : v₁₁₂.gates.length =
@@ -12347,7 +12349,7 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
               rw [hv1_gates, List.length_append]
             have hv2L : v₂₁₂.gates.length = L3 := rfl
             rw [hv1Eq, hv2L]
-            exact Nat.lt_of_lt_of_le hiL5 (Nat.le_add_right _ _)
+            exact lt_add_r hiL5
           have hV1 := getElem_of_list_eq hv1_gates (i.val - v₂₁₂.gates.length) hIdx (by rw [← hv1_gates]; exact hIdx)
           rw [hC, List.getElem_append_right hiGe3, List.getElem_map, hV1]
           have hv2L : v₂₁₂.gates.length = L3 := rfl
@@ -12355,23 +12357,23 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
           rw [List.getElem_append_left hiL5, List.getElem_append_left (show i.val - L3 < g₁₂.gates.length from hj), ← shiftGateGate_eq_mapAndShift]
         have hgtV : (g₁₂.gates[j]'hj).valid g₁₂.gates.length = true :=
           interpGate_valid_mono (Nat.le_of_lt hj) ((red.bwd_wf m₁).2 j hj)
-        let res := substGateCongr_direct hypsExt σ₁₂ slG12.inPos slG12.negVar slG12.gateVar
+        have res := substGateCongr_direct hypsExt σ₁₂ slG12.inPos slG12.negVar slG12.gateVar
           id L3 B0 hGateG12 dInG12 slG12.hNegEq j hj (g₁₂.gates[j]'hj) hgtV (slG12.hGateEq j hj)
         have heqF : substFormula σ₁₂ hyps₁₂[i.val] = substFormula σ₁₂
             (fregeIff (.var ⟨(m₁ + w₂) + (L3 + j), by have := hG; dsimp only [w₂, m₂] at *; omega⟩)
               (gateToFrege C₁₂.gates.length (mapAndShiftGate id L3 (g₁₂.gates[j]'hj)))) := by
           rw [hMemEq, hgt]
           exact congrArg (substFormula σ₁₂)
-            (congrArg (fun idx => fregeIff (.var idx) _) (Fin.ext (by dsimp only [j]; omega)))
-        ⟨efDeriv_cast heqF.symm res.1, by rw [efDeriv_cast_extCount]; exact res.2.1,
-          by rw [efDeriv_cast_size]; exact Nat.le_trans res.2.2 (by dsimp only [Bcut]; omega)⟩
+            (congrArg (fun idx => fregeIff (.var idx) _) (Fin.ext (by dsimp only [j]; exact congrArg ((m₁ + w₂) + ·) (Nat.add_sub_of_le (Nat.le_of_not_lt h3)).symm)))
+        ⟨efDeriv_cast heqF.symm res.1, efDeriv_cast_ext0 res.2.1,
+          efDeriv_cast_size_le (Nat.le_trans res.2.2 (by dsimp only [Bcut]; clear * -; omega))⟩
       else if h5 : i.val < L5 then
-        let v : Fin (m₁ + w₁) := ⟨i.val - L4, by dsimp only [L5] at h5; dsimp only [L4] at h5; omega⟩
+        let v : Fin (m₁ + w₁) := ⟨i.val - L4, sub_lt h4 h5⟩
         have hgt : C₁₂.gates[i.val] = shiftGateGate L3 (.not (inWiresB₁₁₂ v)) := by
           have hiGe3 : v₂₁₂.gates.length ≤ i.val := Nat.le_of_not_lt h3
           have hiL5 : i.val - L3 < (g₁₂.gates ++ (List.finRange (m₁ + w₁)).map (fun j => InterpGate.not (inWiresB₁₁₂ j))).length := by
-            rw [hlV1_left]; dsimp only [L5] at h5; dsimp only [L4] at h5; omega
-          have hiGe4 : g₁₂.gates.length ≤ i.val - L3 := by dsimp only [L4] at h4; omega
+            rw [hlV1_left]; dsimp only [L5, L4] at h5; clear * - h3 h5; omega
+          have hiGe4 : g₁₂.gates.length ≤ i.val - L3 := by dsimp only [L4] at h4; clear * - h4; omega
           have hC := getElem_of_list_eq hC12_gates i.val hG (by rw [← hC12_gates]; exact hG)
           have hIdx : i.val - v₂₁₂.gates.length < v₁₁₂.gates.length := by
             have hv1Eq : v₁₁₂.gates.length =
@@ -12380,7 +12382,7 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
               rw [hv1_gates, List.length_append]
             have hv2L : v₂₁₂.gates.length = L3 := rfl
             rw [hv1Eq, hv2L]
-            exact Nat.lt_of_lt_of_le hiL5 (Nat.le_add_right _ _)
+            exact lt_add_r hiL5
           have hV1 := getElem_of_list_eq hv1_gates (i.val - v₂₁₂.gates.length) hIdx (by rw [← hv1_gates]; exact hIdx)
           rw [hC, List.getElem_append_right hiGe3, List.getElem_map, hV1]
           have hv2L : v₂₁₂.gates.length = L3 := rfl
@@ -12388,43 +12390,43 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
           rw [List.getElem_append_left hiL5, List.getElem_append_right hiGe4,
             List.getElem_map, List.getElem_finRange]
           exact congrArg (fun u => shiftGateGate L3 (.not (inWiresB₁₁₂ u)))
-            (Fin.ext (by simp only [Fin.val_cast, Fin.val_mk]; dsimp only [v, L4]; omega))
-        let res := substNegGateCongr hypsExt inWiresB₁₁₂ σ₁₂ slV1.inPos slV1.negVar (B0 + 4230005) hNegV1 slV1.hNegEq dInV1 v
+            (Fin.ext (by simp only [Fin.val_cast, Fin.val_mk]; dsimp only [v, L4]; clear * - h4; omega))
+        have res := substNegGateCongr hypsExt inWiresB₁₁₂ σ₁₂ slV1.inPos slV1.negVar (B0 + 4230005) hNegV1 slV1.hNegEq dInV1 v
         have heqF : substFormula σ₁₂ hyps₁₂[i.val] = substFormula σ₁₂
             (fregeIff (.var ⟨(m₁ + w₂) + (L3 + (g₁₂.gates.length + v.val)), by have := hG; dsimp only [w₂, m₂] at *; omega⟩)
               (gateToFrege C₁₂.gates.length (shiftGateGate L3 (.not (inWiresB₁₁₂ v))))) := by
           rw [hMemEq, hgt]
           exact congrArg (substFormula σ₁₂)
-            (congrArg (fun idx => fregeIff (.var idx) _) (Fin.ext (by dsimp only [v, L4]; omega)))
-        ⟨efDeriv_cast heqF.symm res.1, by rw [efDeriv_cast_extCount]; exact res.2.1,
-          by rw [efDeriv_cast_size]; exact Nat.le_trans res.2.2 (by dsimp only [Bcut]; omega)⟩
+            (congrArg (fun idx => fregeIff (.var idx) _) (Fin.ext (by dsimp only [v, L4]; clear * - h4; omega)))
+        ⟨efDeriv_cast heqF.symm res.1, efDeriv_cast_ext0 res.2.1,
+          efDeriv_cast_size_le (Nat.le_trans res.2.2 (by dsimp only [Bcut]; clear * -; omega))⟩
       else
         let j := i.val - L5
         have hj : j < (interpToMulti (R₁.verifier m₁)).gates.length := by
           have hG' : i.val < L5 + (R₁.verifier m₁).gates.length := Nat.lt_of_lt_of_eq hG hC12Len
-          dsimp only [interpToMulti]; omega
+          dsimp only [interpToMulti]; exact sub_lt h5 hG'
         have hgt : C₁₂.gates[i.val] = shiftGateGate L3 (substGate g₁₂.gates.length inWiresB₁₁₂ ((interpToMulti (R₁.verifier m₁)).gates[j]'hj)) := by
           have hiGe3 : v₂₁₂.gates.length ≤ i.val := Nat.le_of_not_lt h3
           have hiGe5 : (g₁₂.gates ++ (List.finRange (m₁ + w₁)).map (fun j => InterpGate.not (inWiresB₁₁₂ j))).length ≤ i.val - L3 := by
-            rw [hlV1_left]; dsimp only [L5] at h5; dsimp only [L4] at h5; omega
+            rw [hlV1_left]; dsimp only [L5] at h5; dsimp only [L4] at h5; clear * - h5; omega
           have hC := getElem_of_list_eq hC12_gates i.val hG (by rw [← hC12_gates]; exact hG)
           have hiG12V1 : i.val - L3 < v₁₁₂.gates.length := by
             have hG' : i.val < L5 + (R₁.verifier m₁).gates.length := Nat.lt_of_lt_of_eq hG hC12Len
             have hv1Len : v₁₁₂.gates.length = g₁₂.gates.length + (m₁ + w₁) + (R₁.verifier m₁).gates.length := by
               rw [hv1_gates, List.length_append, hlV1_left, List.length_map]; rfl
-            dsimp only [L5, L4] at hG'; omega
+            dsimp only [L5, L4] at hG'; clear * - h3 hG' hv1Len; omega
           have hV1 := getElem_of_list_eq hv1_gates (i.val - v₂₁₂.gates.length) hiG12V1 (by rw [← hv1_gates]; exact hiG12V1)
           rw [hC, List.getElem_append_right hiGe3, List.getElem_map, hV1]
           have hv2L : v₂₁₂.gates.length = L3 := rfl
           simp only [hv2L]
           rw [List.getElem_append_right hiGe5, List.getElem_map]
           have hsub : i.val - L3 - (g₁₂.gates ++ (List.finRange (m₁ + w₁)).map (fun j => InterpGate.not (inWiresB₁₁₂ j))).length = j := by
-            rw [hlV1_left]; dsimp only [j, L5]; dsimp only [L4]; omega
+            rw [hlV1_left]; dsimp only [j, L5]; dsimp only [L4]; clear * - h5; omega
           exact congrArg (shiftGateGate L3) (congrArg (substGate g₁₂.gates.length inWiresB₁₁₂)
             (getElem_congr_idx (interpToMulti (R₁.verifier m₁)).gates _ hj hsub))
         have hgtV : ((interpToMulti (R₁.verifier m₁)).gates[j]'hj).valid (interpToMulti (R₁.verifier m₁)).gates.length = true :=
           interpGate_valid_mono (Nat.le_of_lt hj) ((R₁.verifier_wf m₁).2 j hj)
-        let res := substGateCongr_subst hypsExt inWiresB₁₁₂ σ₁₂ slV1.inPos slV1.negVar slV1.gateVar
+        have res := substGateCongr_subst hypsExt inWiresB₁₁₂ σ₁₂ slV1.inPos slV1.negVar slV1.gateVar
           (B0 + 4230005) hNegV1 hGateV1 dInV1 j hj _ hgtV (slV1.hGateEq j hj)
         have heqF : substFormula σ₁₂ hyps₁₂[i.val] = substFormula σ₁₂
             (fregeIff (.var ⟨(m₁ + w₂) + (L3 + (g₁₂.gates.length + (m₁ + w₁) + j)), by have := hG; dsimp only [w₂, m₂] at *; omega⟩)
@@ -12432,45 +12434,37 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
           rw [hMemEq, hgt]
           exact congrArg (substFormula σ₁₂)
             (congrArg (fun idx => fregeIff (.var idx) _)
-              (Fin.ext (by dsimp only [j, L5] at *; dsimp only [L4] at *; omega)))
-        ⟨efDeriv_cast heqF.symm res.1, by rw [efDeriv_cast_extCount]; exact res.2.1,
-          by rw [efDeriv_cast_size]; exact Nat.le_trans res.2.2 (by dsimp only [Bcut]; omega)⟩
+              (Fin.ext (by dsimp only [j, L5] at *; dsimp only [L4] at *; clear * - h5; omega)))
+        ⟨efDeriv_cast heqF.symm res.1, efDeriv_cast_ext0 res.2.1,
+          efDeriv_cast_size_le (Nat.le_trans res.2.2 (by dsimp only [Bcut]; clear * -; omega))⟩
     else
       have hLast : i.val = C₁₂.gates.length := by
         have hi := i.isLt
         simp only [hyps₁₂, gateEquivHyps, List.length_append, List.length_map, List.length_finRange, List.length_singleton] at hi
-        omega
+        clear * - hG hi; omega
       have hMemEq : hyps₁₂[i.val] = wireToFrege C₁₂.gates.length (C₁₂.outputs.getD 0 (.const false)) := by
         have hlen : (gateEquivHyps C₁₂.gates).length = C₁₂.gates.length := by
           simp only [gateEquivHyps, List.length_map, List.length_finRange]
-        have h0 : i.val - (gateEquivHyps C₁₂.gates).length = 0 := by omega
-        have hle : (gateEquivHyps C₁₂.gates).length ≤ i.val := by omega
+        have h0 : i.val - (gateEquivHyps C₁₂.gates).length = 0 := by rw [hlen, hLast, Nat.sub_self]
+        have hle : (gateEquivHyps C₁₂.gates).length ≤ i.val := by rw [hlen, hLast]
         dsimp only [hyps₁₂]
         rw [List.getElem_append_right hle]
         simp only [h0, List.getElem_cons_zero]
       have houtEq : C₁₂.outputs.getD 0 (.const false) =
           shiftGateWire 0 (substWire L1 inWiresV₂₁₂ (R₂.verifier m₂).output) := by
-        have hv2Out : v₂₁₂.outputs = [(composeSplitCircuit f₁₂ (R₂.verifier m₂)).output] := rfl
-        have hv1Out : v₁₁₂.outputs = [substWire g₁₂.gates.length inWiresB₁₁₂ (R₁.verifier m₁).output] := by
-          simp only [v₁₁₂, substMultiCircuit, interpToMulti, List.map_singleton]
-        have hC12Out : C₁₂.outputs =
-            [(composeSplitCircuit f₁₂ (R₂.verifier m₂)).output] ++
-              [shiftGateWire L3 (substWire g₁₂.gates.length inWiresB₁₁₂ (R₁.verifier m₁).output)] := by
-          have h : C₁₂.outputs = v₂₁₂.outputs ++ v₁₁₂.outputs.map (shiftGateWire L3) := rfl
-          rw [h, hv2Out, hv1Out, List.map_singleton]
         rw [hC12Out, shiftGateWire_zero]
         show (composeSplitCircuit f₁₂ (R₂.verifier m₂)).output = substWire L1 inWiresV₂₁₂ (R₂.verifier m₂).output
         dsimp only [composeSplitCircuit, substMultiCircuit, interpToMulti, castAddMulti, L1]
         simp only [List.length_map, List.map_singleton, List.get_eq_getElem, List.getElem_cons_zero]
         congr 1
-      let rw := substWireCongr_subst hypsExt inWiresV₂₁₂ σ₁₂ slV2.inPos slV2.negVar slV2.gateVar
+      have rw := substWireCongr_subst hypsExt inWiresV₂₁₂ σ₁₂ slV2.inPos slV2.negVar slV2.gateVar
         4230645 hNegV2 hGateV2 dInV2 (R₂.verifier m₂).output (R₂.verifier_wf m₂).1
       have hSlEq : wireFormula slV2.inPos slV2.negVar slV2.gateVar (R₂.verifier m₂).output =
           liftFormula E (wireToFrege M₂ (C₂.outputs.getD 0 (.const false))) := by
         let fwd₂Cast := castAddMulti w₂ fwd₂
         let inWiresV₂ : Fin (m₂ + w₂) → InterpWire N₂ := fun v =>
           if h : v.val < m₂ then fwd₂Cast.outputs.get ⟨v.val, by rw [fwd₂Cast.outputs_len]; exact h⟩
-          else .lit ⟨n + (v.val - m₂), by omega⟩ true
+          else .lit ⟨n + (v.val - m₂), by clear * - h; have := v.isLt; dsimp only [N₂] at *; omega⟩ true
         have hOut : wireFormula slV2.inPos slV2.negVar slV2.gateVar (R₂.verifier m₂).output =
             liftFormula E (wireToFrege M₂ (shiftGateWire 0 (substWire fwd₂Cast.gates.length inWiresV₂ (R₂.verifier m₂).output))) :=
           redSim_slV2_out red π (R₂.verifier m₂).output (R₂.verifier_wf m₂).1
@@ -12484,35 +12478,24 @@ private def redSim_step1_bundle {R₁ R₂ : CircuitTFNP} (red : EFVerifiableRed
       have heqF : substFormula σ₁₂ hyps₁₂[i.val] =
           substFormula σ₁₂ (wireToFrege C₁₂.gates.length (shiftGateWire 0 (substWire L1 inWiresV₂₁₂ (R₂.verifier m₂).output))) := by
         rw [hMemEq, houtEq]
-      ⟨efDeriv_cast heqF.symm dCut, by
-        rw [efDeriv_cast_extCount, efDeriv_iff_mp_extCount,
-          efDeriv_cast_extCount, efDeriv_hyp_ext0, efDeriv_iff_elimL_ext0 _ (efDeriv_iff_symm_ext0 _ rw.2.1)],
+      ⟨efDeriv_cast heqF.symm dCut,
+        by rw [efDeriv_cast_extCount, efDeriv_iff_mp_extCount, efDeriv_cast_extCount, efDeriv_hyp_ext0,
+          efDeriv_iff_elimL_ext0 _ (efDeriv_iff_symm_ext0 _ rw.2.1), Nat.add_zero],
         by
-        dsimp only [dCut]
         rw [efDeriv_cast_size]
         have hmp := efDeriv_iff_mp_size_le (efDeriv_iff_symm rw.1) (efDeriv_cast hSlEq.symm dV2)
         have hsy := efDeriv_iff_symm_size_le rw.1
         have hca : (efDeriv_cast hSlEq.symm dV2).size = 1 := by rw [efDeriv_cast_size]; exact efDeriv_hyp_size _ _ _
         have hrw := rw.2.2
-        dsimp only [Bcut, B0]; omega⟩
-  let dBody := cutDerivWithHyps σ₁₂ (red.soundDeriv m₁) Bcut πs₁₂
+        dsimp only [dCut, dV2, Bcut, B0] at hmp hca hrw ⊢; clear * - hmp hsy hca hrw; omega⟩
+  have dBody := cutDerivWithHyps σ₁₂ (red.soundDeriv m₁) Bcut πs₁₂
   have hout1Eq : C₁₂.outputs.getD 1 (.const false) =
       shiftGateWire L3 (substWire g₁₂.gates.length inWiresB₁₁₂ (R₁.verifier m₁).output) := by
-    have hv2Out : v₂₁₂.outputs = [(composeSplitCircuit f₁₂ (R₂.verifier m₂)).output] := rfl
-    have hv1Out : v₁₁₂.outputs = [substWire g₁₂.gates.length inWiresB₁₁₂ (R₁.verifier m₁).output] := by
-      simp only [v₁₁₂, substMultiCircuit, interpToMulti, List.map_singleton]
-    have hC12Out : C₁₂.outputs =
-        [(composeSplitCircuit f₁₂ (R₂.verifier m₂)).output] ++
-          [shiftGateWire L3 (substWire g₁₂.gates.length inWiresB₁₁₂ (R₁.verifier m₁).output)] := by
-      have h : C₁₂.outputs = v₂₁₂.outputs ++ v₁₁₂.outputs.map (shiftGateWire L3) := rfl
-      rw [h, hv2Out, hv1Out, List.map_singleton]
-    rw [hC12Out]
-    rfl
-  let rwOut1 := substWireCongr_subst hypsExt inWiresB₁₁₂ σ₁₂ slV1.inPos slV1.negVar slV1.gateVar
+    rw [hC12Out]; rfl
+  have rwOut1 := substWireCongr_subst hypsExt inWiresB₁₁₂ σ₁₂ slV1.inPos slV1.negVar slV1.gateVar
     (B0 + 4230005) hNegV1 hGateV1 dInV1 (R₁.verifier m₁).output (R₁.verifier_wf m₁).1
   let dFinal := efDeriv_iff_mp rwOut1.1 (efDeriv_cast (congrArg (fun w => substFormula σ₁₂ (wireToFrege C₁₂.gates.length w)) hout1Eq) dBody.1)
   refine ⟨dFinal, ?_⟩
-  dsimp only [dFinal]
   have hmp := efDeriv_iff_mp_size_le rwOut1.1 (efDeriv_cast (congrArg (fun w => substFormula σ₁₂ (wireToFrege C₁₂.gates.length w)) hout1Eq) dBody.1)
   rw [efDeriv_cast_size] at hmp
   have hlen12 : hyps₁₂.length = C₁₂.gates.length + 1 := by
@@ -12886,13 +12869,9 @@ private theorem redSim_step2_exists {R₁ R₂ : CircuitTFNP} (red : EFVerifiabl
         S_sim * (2 * ((2 * n + 3 * S_sim) * 4450641 +
           (2 * n + (gateCongrStepConst + 2) * π.fwd.gates.length + 643) + 4230008) + 25000000) +
         5 * π.soundDeriv.size + (red.soundDeriv m₁).size + 2 * cnf.length * 25000000 + 35000000 := by
-  let m₁ := π.instSize
+  intro m₁ m₂ fwd₂ bwd₂ C₂ hypsBase S_sim
   let w₁ := R₁.outLen m₁
-  let m₂ := red.instMap m₁
   let w₂ := R₂.outLen m₂
-  let fwd₂ := redSim_fwd₂ red π
-  let bwd₂ := redSim_bwd₂ red π
-  let C₂ := efTFNPCombined R₂ m₂ fwd₂ bwd₂
   let gsExtra := redSim_gsExtra red π
   let E := gsExtra.length
   let N₂ := n + w₂
@@ -12912,10 +12891,10 @@ private theorem redSim_step2_exists {R₁ R₂ : CircuitTFNP} (red : EFVerifiabl
   let fCast₁ := castAddMulti w₁ π.fwd
   let inWires₁ : Fin (m₁ + w₁) → InterpWire (n + w₁) := fun v =>
     if h : v.val < m₁ then fCast₁.outputs.get ⟨v.val, by rw [fCast₁.outputs_len]; exact h⟩
-    else .lit ⟨n + (v.val - m₁), by omega⟩ true
+    else .lit ⟨n + (v.val - m₁), add_sub_lt h v.isLt⟩ true
   let inWires12 : Fin (m₁ + w₂) → InterpWire N₂ := fun v =>
     if h : v.val < m₁ then fCast.outputs.get ⟨v.val, by rw [fCast.outputs_len]; exact h⟩
-    else .lit ⟨n + (v.val - m₁), by omega⟩ true
+    else .lit ⟨n + (v.val - m₁), add_sub_lt h v.isLt⟩ true
   let g12Lifted := substMultiCircuit fCast.gates inWires12 (red.bwd m₁)
   have hP2 : P2 = P1 + (R₁.verifier m₁).gates.length := by
     dsimp only [P2, P1, P0, verif₁, interpToMulti, composeSplitCircuit, substMultiCircuit, castAddMulti]
@@ -12991,83 +12970,71 @@ private theorem redSim_step2_exists {R₁ R₂ : CircuitTFNP} (red : EFVerifiabl
         dsimp only [inWires₁]; simp only [hv, ↓reduceDIte]
       rw [hw]
       dsimp only [wireToFrege, substFormula, σ₁]
-      simp only [Fin.val_castAdd, show ¬ n + (v.val - m₁) < n by omega,
-        show n + (v.val - m₁) < n + w₁ by omega, ↓reduceDIte]
+      simp only [Fin.val_castAdd, nlt_l1,
+        show n + (v.val - m₁) < n + w₁ by clear * - hv; have := v.isLt; omega, ↓reduceDIte]
       dsimp only [slBwd1, redSim_slBwd1, slV1, redSim_slV1, GateSlice.ofSubst]
       rw [liftFormula_zero, shiftGateWire_zero, wireToFrege_wireToInputWire _ (redSim_inWiresV₁_N₂_valid red π v)]
       have hv' : ¬ v.val < π.instSize := hv
       dsimp only [redSim_inWiresV₁_N₂, m₁]
       simp only [hv', ↓reduceDIte]
       dsimp only [g12Lifted, fCast, inWires12, m₁, w₁, m₂, w₂, N₂, E, M₂]
-      simp only [Fin.val_mk, show ¬ n + (v.val - π.instSize) < n by omega, ↓reduceDIte]
+      simp only [Fin.val_mk, nlt_l1, ↓reduceDIte]
       exact congrArg
         (fun u => liftFormula E (wireToFrege M₂ (shiftGateWire offBwd₂ (g12Lifted.outputs.get u))))
         (Fin.ext (by dsimp only [Fin.val_mk]; exact Nat.add_sub_cancel_left _ _))
   have hNegV1 : ∀ v : Fin (m₁ + w₁),
       DepAnd (0 + (P0 + v.val) < M₁) (fun h =>
         σ₁ ⟨(n + w₁) + (0 + (P0 + v.val)), Nat.add_lt_add_left h (n + w₁)⟩ = slV1.negVar v) := fun v => by
-    refine ⟨by dsimp only [P1] at hP2; omega, ?_⟩
+    refine ⟨by clear * - hC1Len hP2; dsimp only [P1] at hP2; omega, ?_⟩
     dsimp only [σ₁]
-    simp only [Nat.zero_add, show ¬ (n + w₁) + (P0 + v.val) < n by omega,
-      show ¬ (n + w₁) + (P0 + v.val) < n + w₁ by omega,
-      Nat.add_sub_cancel_left, show ¬ P0 + v.val < P0 by omega,
-      show P0 + v.val < P1 by dsimp only [P1]; omega, ↓reduceDIte]
-    exact congrArg slV1.negVar (Fin.ext (by simp only [Fin.val_mk]))
+    simp only [Nat.zero_add, nlt_l1, nlt_l2, Nat.add_sub_cancel_left,
+      show P0 + v.val < P1 from Nat.add_lt_add_left v.isLt P0, ↓reduceDIte]
+    exact congrArg slV1.negVar (Fin.ext (by simp only [Fin.val_mk, Nat.add_sub_cancel_left]))
   have hGateV1 : ∀ (j : Nat) (hj : j < (R₁.verifier m₁).gates.length),
       DepAnd (0 + (P0 + (m₁ + w₁) + j) < M₁) (fun h =>
         σ₁ ⟨(n + w₁) + (0 + (P0 + (m₁ + w₁) + j)), Nat.add_lt_add_left h (n + w₁)⟩ = slV1.gateVar j) := fun j hj => by
-    refine ⟨by dsimp only [P1] at hP2; omega, ?_⟩
+    refine ⟨by clear * - hC1Len hP2 hj; dsimp only [P1] at hP2; omega, ?_⟩
+    have hnl2 : ¬ P0 + (m₁ + w₁) + j < P1 := nlt_l1
     dsimp only [σ₁]
-    simp only [Nat.zero_add, show ¬ (n + w₁) + (P0 + (m₁ + w₁) + j) < n by omega,
-      show ¬ (n + w₁) + (P0 + (m₁ + w₁) + j) < n + w₁ by omega,
-      Nat.add_sub_cancel_left, show ¬ P0 + (m₁ + w₁) + j < P0 by omega,
-      show ¬ P0 + (m₁ + w₁) + j < P1 by dsimp only [P1]; omega,
-      show P0 + (m₁ + w₁) + j < P2 by dsimp only [P1] at hP2; omega, ↓reduceDIte]
-    rw [show P0 + (m₁ + w₁) + j - P1 = j by dsimp only [P1]; omega]
+    simp only [Nat.zero_add, nlt_l1, nlt_l2, hnl2, nlt_l3, Nat.add_sub_cancel_left,
+      show P0 + (m₁ + w₁) + j < P2 by clear * - hP2 hj; dsimp only [P1] at hP2; omega, ↓reduceDIte]
+    rw [show P0 + (m₁ + w₁) + j - P1 = j from Nat.add_sub_cancel_left P1 j]
   have hGateBwd1 : ∀ j < π.bwd.gates.length,
       DepAnd (P2 + j < M₁) (fun h =>
         σ₁ ⟨(n + w₁) + (P2 + j), Nat.add_lt_add_left h (n + w₁)⟩ = slBwd1.gateVar j) := fun j hj => by
-    refine ⟨by omega, ?_⟩
+    refine ⟨by clear * - hC1Len hj; omega, ?_⟩
+    have hnl2 : ¬ P2 + j < P1 := Nat.not_lt.mpr (by rw [hP2]; exact le_add_r (Nat.le_add_right _ _))
+    have hnl3 : ¬ P2 + j < P2 := nlt_l1
+    have hnl1 : ¬ P2 + j < P0 := Nat.not_lt.mpr (by rw [hP2]; dsimp only [P1]; exact le_add_r (le_add_r (Nat.le_add_right P0 _)))
     dsimp only [σ₁]
-    simp only [show ¬ (n + w₁) + (P2 + j) < n by omega,
-      show ¬ (n + w₁) + (P2 + j) < n + w₁ by omega,
-      Nat.add_sub_cancel_left, show ¬ P2 + j < P0 by omega,
-      show ¬ P2 + j < P1 by dsimp only [P1] at hP2 ⊢; omega,
-      show ¬ P2 + j < P2 by omega, ↓reduceDIte, Nat.add_sub_cancel_left]
-  let dInVerif₁ : (v : Fin (m₁ + w₁)) → Σ' d : EFDeriv hypsExt
+    simp only [nlt_l1, nlt_l2, hnl1, hnl2, hnl3, Nat.add_sub_cancel_left, ↓reduceDIte]
+  have dInVerif₁ : (v : Fin (m₁ + w₁)) → Σ' d : EFDeriv hypsExt
       (fregeIff (substFormula σ₁ (wireToFrege M₁ (shiftGateWire 0 (inWires₁ v)))) (slV1.inPos v)),
       d.extCount = 0 ∧ d.size ≤ 640 := fun v =>
-    ⟨efDeriv_cast (congrArg (fun w => fregeIff (substFormula σ₁ (wireToFrege M₁ w)) (slV1.inPos v))
-      (shiftGateWire_zero (inWires₁ v)).symm)
-      (efDeriv_cast (congrArg (fun φ => fregeIff φ (slV1.inPos v)) (hIn1 v).symm)
-        (efDeriv_iff_refl hypsExt (slV1.inPos v))),
-      by rw [efDeriv_cast_extCount, efDeriv_cast_extCount]; exact efDeriv_iff_refl_ext0 _ _,
-      by rw [efDeriv_cast_size, efDeriv_cast_size]; exact efDeriv_iff_refl_size_le _ _⟩
-  let dInBwd₁ : (v : Fin (n + w₁)) → Σ' d : EFDeriv hypsExt
+    efIff_of_eq ((congrArg (fun w => substFormula σ₁ (wireToFrege M₁ w)) (shiftGateWire_zero _)).trans (hIn1 v)) (Nat.le_refl _)
+  have dInBwd₁ : (v : Fin (n + w₁)) → Σ' d : EFDeriv hypsExt
       (fregeIff (σ₁ ⟨v.val, by omega⟩) (slBwd1.inPos v)),
       d.extCount = 0 ∧ d.size ≤ 640 := fun v => by
     by_cases hv : v.val < n
-    · have hσ : σ₁ ⟨v.val, by omega⟩ = .var ⟨v.val, by omega⟩ := by
+    · have hσ : σ₁ ⟨v.val, by omega⟩ = .var ⟨v.val, by clear * - hv; omega⟩ := by
         dsimp only [σ₁]; simp only [hv, ↓reduceDIte]
-      have hSl : slBwd1.inPos v = .var ⟨v.val, by omega⟩ := by
+      have hSl : slBwd1.inPos v = .var ⟨v.val, by clear * - hv; omega⟩ := by
         dsimp only [slBwd1, redSim_slBwd1, GateSlice.ofSubst]
         simp only [hv, ↓reduceDIte]; rfl
-      rw [hσ, hSl]
-      exact ⟨efDeriv_iff_refl hypsExt _, efDeriv_iff_refl_ext0 _ _, efDeriv_iff_refl_size_le _ _⟩
+      rw [hσ, hSl]; exact efIff_of_eq rfl (Nat.le_refl _)
     · have hσ : σ₁ ⟨v.val, by omega⟩ = slBwd1.inPos v := by
         dsimp only [σ₁]; simp only [hv, v.isLt, ↓reduceDIte]; rfl
-      rw [hσ]
-      exact ⟨efDeriv_iff_refl hypsExt _, efDeriv_iff_refl_ext0 _ _, efDeriv_iff_refl_size_le _ _⟩
+      exact efIff_of_eq hσ (Nat.le_refl _)
   have hC1_gates : C₁.gates = verif₁.gates ++ π.bwd.gates.map (shiftGateGate P2) := rfl
   have hv1_gates : verif₁.gates =
       (fCast₁.gates ++ (List.finRange (m₁ + w₁)).map (fun j => InterpGate.not (inWires₁ j))) ++
         (interpToMulti (R₁.verifier m₁)).gates.map (substGate fCast₁.gates.length inWires₁) := rfl
-  have hfc1Len : fCast₁.gates.length = P0 := by simp [fCast₁, castAddMulti, P0]
+  have hfc1Len : fCast₁.gates.length = P0 := by simp only [fCast₁, castAddMulti, List.length_map, P0]
   have hL1_left : (fCast₁.gates ++ (List.finRange (m₁ + w₁)).map (fun j => InterpGate.not (inWires₁ j))).length = P1 := by
     simp only [List.length_append, List.length_map, List.length_finRange, hfc1Len, P1]
   let B₁ := 33210012
   let gHyps₁ := gateEquivHyps C₁.gates
-  let πsGate : (i : Fin gHyps₁.length) →
+  have πsGate : (i : Fin gHyps₁.length) →
       Σ' p : EFDeriv hypsExt (substFormula σ₁ gHyps₁[i.val]),
         p.extCount = 0 ∧ p.size ≤ B₁ := fun i => by
     have hG : i.val < M₁ := by
@@ -13125,8 +13092,8 @@ private theorem redSim_step2_exists {R₁ R₂ : CircuitTFNP} (red : EFVerifiabl
         simp only [hoffLt, ↓reduceDIte]
         exact congrArg (fun idx => fregeIff (.var idx) _) (Fin.ext (by simp only [Fin.val_mk]))
       exact ⟨efDeriv_cast hEqFormula.symm (efDeriv_hyp hypsExt _ hMemC2),
-        by rw [efDeriv_cast_extCount, efDeriv_hyp_ext0],
-        by rw [efDeriv_cast_size, efDeriv_hyp_size]; dsimp only [B₁]; omega⟩
+        efDeriv_cast_ext0 (efDeriv_hyp_ext0 _ _ _),
+        efDeriv_cast_size_le ((efDeriv_hyp_size _ _ _).symm ▸ (by dsimp only [B₁]; decide))⟩
     else if h2 : i.val < P1 then
       let v : Fin (m₁ + w₁) := ⟨i.val - P0, by dsimp only [P1] at h2; omega⟩
       have hgt : C₁.gates[i.val]'hG = InterpGate.not (inWires₁ v) := by
@@ -13152,8 +13119,8 @@ private theorem redSim_step2_exists {R₁ R₂ : CircuitTFNP} (red : EFVerifiabl
       have hNegMem : fregeIff (slV1.negVar v) (slV1.inPos v).neg ∈ hypsExt :=
         slV1.hNegEq (v.cast (by dsimp only [m₁, w₁]))
       exact ⟨efDeriv_cast hEqFormula.symm (efDeriv_hyp hypsExt _ hNegMem),
-        by rw [efDeriv_cast_extCount, efDeriv_hyp_ext0],
-        by rw [efDeriv_cast_size, efDeriv_hyp_size]; dsimp only [B₁]; omega⟩
+        efDeriv_cast_ext0 (efDeriv_hyp_ext0 _ _ _),
+        efDeriv_cast_size_le ((efDeriv_hyp_size _ _ _).symm ▸ (by dsimp only [B₁]; decide))⟩
     else if h3 : i.val < P2 then
       let j := i.val - P1
       have hj : j < (interpToMulti (R₁.verifier m₁)).gates.length := by
@@ -13171,35 +13138,35 @@ private theorem redSim_step2_exists {R₁ R₂ : CircuitTFNP} (red : EFVerifiabl
           (getElem_congr_idx (interpToMulti (R₁.verifier m₁)).gates _ hj hsub)
       have hgtV : ((interpToMulti (R₁.verifier m₁)).gates[j]'hj).valid (interpToMulti (R₁.verifier m₁)).gates.length = true :=
         interpGate_valid_mono (Nat.le_of_lt hj) ((R₁.verifier_wf m₁).2 j hj)
-      let res := substGateCongr_subst hypsExt inWires₁ σ₁ slV1.inPos slV1.negVar slV1.gateVar
+      have res := substGateCongr_subst hypsExt inWires₁ σ₁ slV1.inPos slV1.negVar slV1.gateVar
         640 hNegV1 hGateV1 dInVerif₁ j hj _ hgtV (slV1.hGateEq j hj)
       have hEqFormula : substFormula σ₁ gHyps₁[i.val] = substFormula σ₁
           (fregeIff (.var ⟨(n + w₁) + (0 + (P0 + (m₁ + w₁) + j)), by omega⟩)
             (gateToFrege M₁ (shiftGateGate 0 (substGate P0 inWires₁ ((interpToMulti (R₁.verifier m₁)).gates[j]'hj))))) := by
         rw [hMemEq, hgt, shiftGateGate_zero]
         exact congrArg (substFormula σ₁)
-          (congrArg (fun idx => fregeIff (.var idx) _) (Fin.ext (by simp only [Fin.val_mk]; dsimp only [j, P1]; omega)))
-      exact ⟨efDeriv_cast hEqFormula.symm res.1, by rw [efDeriv_cast_extCount]; exact res.2.1,
-        by rw [efDeriv_cast_size]; have hrs := res.2.2; dsimp only [B₁]; omega⟩
+          (congrArg (fun idx => fregeIff (.var idx) _) (Fin.ext (by simp only [Fin.val_mk]; dsimp only [j, P1]; clear * - h2; omega)))
+      exact ⟨efDeriv_cast hEqFormula.symm res.1, efDeriv_cast_ext0 res.2.1,
+        efDeriv_cast_size_le (Nat.le_trans res.2.2 (by dsimp only [B₁]; clear * -; omega))⟩
     else
       let j := i.val - P2
-      have hj : j < π.bwd.gates.length := by omega
+      have hj : j < π.bwd.gates.length := Nat.sub_lt_left_of_lt_add (Nat.le_of_not_lt h3) (hC1Len ▸ hG)
       have hgt : C₁.gates[i.val]'hG = shiftGateGate P2 (π.bwd.gates[j]'hj) := by
         have hgeV : verif₁.gates.length ≤ i.val := Nat.le_of_not_lt h3
         have hC := getElem_of_list_eq hC1_gates i.val hG (by rw [← hC1_gates]; exact hG)
         rw [hC, List.getElem_append_right hgeV, List.getElem_map]
       have hgtV : (π.bwd.gates[j]'hj).valid π.bwd.gates.length = true :=
         interpGate_valid_mono (Nat.le_of_lt hj) (π.bwd_wf.2 j hj)
-      let res := substGateCongr_direct hypsExt σ₁ slBwd1.inPos slBwd1.negVar slBwd1.gateVar
+      have res := substGateCongr_direct hypsExt σ₁ slBwd1.inPos slBwd1.negVar slBwd1.gateVar
         id P2 640 hGateBwd1 dInBwd₁ slBwd1.hNegEq j hj (π.bwd.gates[j]'hj) hgtV (slBwd1.hGateEq j hj)
       have hEqFormula : substFormula σ₁ gHyps₁[i.val] = substFormula σ₁
           (fregeIff (.var ⟨(n + w₁) + (P2 + j), by omega⟩)
             (gateToFrege M₁ (mapAndShiftGate id P2 (π.bwd.gates[j]'hj)))) := by
         rw [hMemEq, hgt, shiftGateGate_eq_mapAndShift]
         exact congrArg (substFormula σ₁)
-          (congrArg (fun idx => fregeIff (.var idx) _) (Fin.ext (by simp only [Fin.val_mk]; dsimp only [j]; omega)))
-      exact ⟨efDeriv_cast hEqFormula.symm res.1, by rw [efDeriv_cast_extCount]; exact res.2.1,
-        by rw [efDeriv_cast_size]; have hrs := res.2.2; dsimp only [B₁]; omega⟩
+          (congrArg (fun idx => fregeIff (.var idx) _) (Fin.ext (by simp only [Fin.val_mk]; dsimp only [j]; exact congrArg ((n + w₁) + ·) (Nat.add_sub_of_le (Nat.le_of_not_lt h3)).symm)))
+      exact ⟨efDeriv_cast hEqFormula.symm res.1, efDeriv_cast_ext0 res.2.1,
+        efDeriv_cast_size_le (Nat.le_trans res.2.2 (by dsimp only [B₁]; clear * -; omega))⟩
   let verif₁Wire := wireToFrege M₁ (C₁.outputs.getD 0 (.const false))
   let dSoundPerm : EFDeriv (verif₁Wire :: gateEquivHyps C₁.gates) (efTFNPGoalDisj cnf π.fwd π.bwd) :=
     efDeriv_weaken (fun φ hφ => by
@@ -13208,8 +13175,8 @@ private theorem redSim_step2_exists {R₁ R₂ : CircuitTFNP} (red : EFVerifiabl
       · obtain rfl := List.mem_singleton.mp hV
         exact List.mem_cons_self) π.soundDeriv
   let dSoundDed := ef_deduction dSoundPerm
-  let dDedCut := cutDerivWithHyps σ₁ dSoundDed B₁ πsGate
-  let dStep1 := redSim_step1_bundle red π
+  have dDedCut := cutDerivWithHyps σ₁ dSoundDed B₁ πsGate
+  have dStep1 := redSim_step1_bundle red π
   have hVerif1Out : C₁.outputs.getD 0 (.const false) =
       shiftGateWire 0 (substWire P0 inWires₁ (R₁.verifier m₁).output) := by
     have hC1Out : C₁.outputs =
@@ -13219,7 +13186,7 @@ private theorem redSim_step2_exists {R₁ R₂ : CircuitTFNP} (red : EFVerifiabl
     simp only [List.map_singleton, List.get_eq_getElem, List.getElem_cons_zero]
     rw [hfc1Len]
     rfl
-  let rwVerif1 := substWireCongr_subst hypsExt inWires₁ σ₁ slV1.inPos slV1.negVar slV1.gateVar
+  have rwVerif1 := substWireCongr_subst hypsExt inWires₁ σ₁ slV1.inPos slV1.negVar slV1.gateVar
     640 hNegV1 hGateV1 dInVerif₁ (R₁.verifier m₁).output (R₁.verifier_wf m₁).1
   let dVerif1 : EFDeriv hypsExt (substFormula σ₁ verif₁Wire) :=
     efDeriv_iff_mp (efDeriv_cast (congrArg (fun w => fregeIff _ (substFormula σ₁ (wireToFrege M₁ w))) hVerif1Out.symm)
@@ -13232,7 +13199,7 @@ private theorem redSim_step2_exists {R₁ R₂ : CircuitTFNP} (red : EFVerifiabl
   let gs := ((List.finRange cnf.length).map (fun i : Fin cnf.length =>
     fregeAnd (wireToFrege M₂ (C₂.outputs.getD (1 + i.val) (.const false)))
       (liftClause w₂ M₂ cnf[i.val]).neg)).map (liftFormula E)
-  have hLenFG : fs.length = gs.length := by simp [fs, gs]
+  have hLenFG : fs.length = gs.length := by simp only [fs, gs, List.length_map, List.length_finRange]
   have hClauseEq : ∀ i : Fin cnf.length,
       substFormula σ₁ (liftClause w₁ M₁ cnf[i.val]).neg =
         liftFormula E (liftClause w₂ M₂ cnf[i.val]).neg := fun i => by
@@ -13245,9 +13212,9 @@ private theorem redSim_step2_exists {R₁ R₂ : CircuitTFNP} (red : EFVerifiabl
     simp only [v.isLt, ↓reduceDIte]
     rfl
   let Bitem := 20300000
-  let dItems : (i : Fin fs.length) → Σ' d : EFDeriv hypsExt (fs[i.val].imp (gs[i.val]'(hLenFG ▸ i.isLt))),
+  have dItems : (i : Fin fs.length) → Σ' d : EFDeriv hypsExt (fs[i.val].imp (gs[i.val]'(hLenFG ▸ i.isLt))),
       d.extCount = 0 ∧ d.size ≤ Bitem := fun i => by
-    have hi : i.val < cnf.length := by simpa [fs] using i.isLt
+    have hi : i.val < cnf.length := by simpa only [fs, List.length_map, List.length_finRange] using i.isLt
     let idx : Fin cnf.length := ⟨i.val, hi⟩
     have hFsEq : fs[i.val] = fregeAnd (substFormula σ₁ (wireToFrege M₁ (C₁.outputs.getD (1 + idx.val) (.const false))))
         (substFormula σ₁ (liftClause w₁ M₁ cnf[idx.val]).neg) := by
@@ -13267,8 +13234,8 @@ private theorem redSim_step2_exists {R₁ R₂ : CircuitTFNP} (red : EFVerifiabl
         simp only [List.length_map, π.bwd.outputs_len]; exact idx.isLt), Option.getD_some, List.getElem_map,
         List.get_eq_getElem, shiftGateWire_eq_mapAndShift]
     let inWires1 : Fin (n + R₁.outLen m₁) → InterpWire N₂ := fun v =>
-      if h : v.val < n then .lit ⟨v.val, by omega⟩ true
-      else g12Lifted.outputs.get ⟨v.val - n, by rw [g12Lifted.outputs_len]; dsimp only [m₁] at *; omega⟩
+      if h : v.val < n then .lit ⟨v.val, by clear * - h; omega⟩ true
+      else g12Lifted.outputs.get ⟨v.val - n, by rw [g12Lifted.outputs_len]; dsimp only [m₁] at *; clear * - h; have := v.isLt; omega⟩
     have hC2Out_i : C₂.outputs.getD (1 + idx.val) (.const false) =
         shiftGateWire offBwd₂ (substWire g12Lifted.gates.length inWires1
           (π.bwd.outputs.get ⟨idx.val, by rw [π.bwd.outputs_len]; exact idx.isLt⟩)) := by
@@ -13282,7 +13249,7 @@ private theorem redSim_step2_exists {R₁ R₂ : CircuitTFNP} (red : EFVerifiabl
         List.getElem_map, List.get_eq_getElem]
     have houtValid : (π.bwd.outputs.get ⟨idx.val, by rw [π.bwd.outputs_len]; exact idx.isLt⟩).valid π.bwd.gates.length = true :=
       π.bwd_wf.1 _ (List.getElem_mem _)
-    let rwOut := substWireCongr_direct hypsExt σ₁ slBwd1.inPos slBwd1.negVar slBwd1.gateVar
+    have rwOut := substWireCongr_direct hypsExt σ₁ slBwd1.inPos slBwd1.negVar slBwd1.gateVar
       id P2 640 hGateBwd1 dInBwd₁ slBwd1.hNegEq _ houtValid
     have hSlOut : wireFormula slBwd1.inPos slBwd1.negVar slBwd1.gateVar
         (π.bwd.outputs.get ⟨idx.val, by rw [π.bwd.outputs_len]; exact idx.isLt⟩) =
@@ -13299,23 +13266,17 @@ private theorem redSim_step2_exists {R₁ R₂ : CircuitTFNP} (red : EFVerifiabl
       efDeriv_cast (congrArg (fregeIff _) (hClauseEq idx)) (efDeriv_iff_refl hypsExt _)
     let dAnd := efDeriv_and_congr dLeft dRight
     let dImp := efDeriv_iff_elimL (efDeriv_cast (congrArg₂ fregeIff hFsEq.symm hGsEq.symm) dAnd)
-    refine ⟨dImp, ?_, ?_⟩
-    · dsimp only [dImp]
-      rw [efDeriv_iff_elimL_ext0 _ (by
-        rw [efDeriv_cast_extCount]
-        exact efDeriv_and_congr_ext0 dLeft dRight
-          (by dsimp only [dLeft]; rw [efDeriv_cast_extCount]; exact rwOut.2.1)
-          (by dsimp only [dRight]; rw [efDeriv_cast_extCount, efDeriv_iff_refl_ext0]))]
-    · dsimp only [dImp]
-      have h1 := efDeriv_iff_elimL_size_le (efDeriv_cast (congrArg₂ fregeIff hFsEq.symm hGsEq.symm) dAnd)
-      rw [efDeriv_cast_size] at h1
-      have h2 := efDeriv_and_congr_size_le dLeft dRight
-      have hLsz : dLeft.size ≤ 4230645 := by
-        dsimp only [dLeft]; rw [efDeriv_cast_size]; exact rwOut.2.2
-      have hRsz : dRight.size ≤ 640 := by
-        dsimp only [dRight]; rw [efDeriv_cast_size]; exact efDeriv_iff_refl_size_le _ _
-      dsimp only [dAnd, Bitem] at *
-      omega
+    have hLsz : dLeft.size ≤ 4230645 := efDeriv_cast_size_le rwOut.2.2
+    have hRsz : dRight.size ≤ 640 := efDeriv_cast_size_le (efDeriv_iff_refl_size_le _ _)
+    have hAsz : dAnd.size ≤ dLeft.size + dRight.size + 16050002 := efDeriv_and_congr_size_le dLeft dRight
+    refine ⟨dImp,
+      efDeriv_iff_elimL_ext0 _ (efDeriv_cast_ext0
+        (efDeriv_and_congr_ext0 dLeft dRight (efDeriv_cast_ext0 rwOut.2.1)
+          (efDeriv_cast_ext0 (efDeriv_iff_refl_ext0 _ _)))),
+      ?_⟩
+    have h1 := efDeriv_iff_elimL_size_le (efDeriv_cast (congrArg₂ fregeIff hFsEq.symm hGsEq.symm) dAnd)
+    rw [efDeriv_cast_size] at h1
+    exact Nat.le_trans h1 (by dsimp only [Bitem]; clear * - hAsz hLsz hRsz; omega)
   let dDisjMono := efDeriv_disj_mono hypsExt fs gs hLenFG (fun i => (dItems i).1)
   have hDisj1Eq : substFormula σ₁ (efTFNPGoalDisj cnf π.fwd π.bwd) = fregeDisj fs := by
     dsimp only [efTFNPGoalDisj, fs]; exact substFormula_fregeDisj σ₁ _
@@ -13368,14 +13329,10 @@ private theorem redSim_step2_exists {R₁ R₂ : CircuitTFNP} (red : EFVerifiabl
         ≤ (gateEquivHyps C₁.gates).length * B₁ + dSoundDed.size + 3 := hdc
       _ = C₁.gates.length * B₁ + dSoundDed.size + 3 := congrArg (fun l => l * B₁ + dSoundDed.size + 3) hGateLen
       _ ≤ C₁.gates.length * B₁ + 5 * π.soundDeriv.size + 3 := Nat.add_le_add_right (Nat.add_le_add_left hdedB _) 3
-  let S_sim := n + m₁ + R₁.outLen m₁ + R₂.outLen m₂ + m₂ + π.fwd.gates.length + π.bwd.gates.length +
-    (red.fwd m₁).gates.length + (red.bwd m₁).gates.length + (R₁.verifier m₁).gates.length +
-    (R₂.verifier m₂).gates.length + 10
   have hGsExtraLen : E ≤ S_sim := by
     have he := redSim_gsExtra_len red π
-    clear hVerif1Sz hDedCutSz hMonoSz hMonoSz0 hGoalEq hmpGoal hmpDisj1 helim dStep1 dVerif1 dDedCut dDisjMono dDisj1 dGoalExt dFinal rwVerif1 dSoundDed dSoundPerm
-    dsimp only [E, gsExtra] at ⊢
-    dsimp only [S_sim, m₁] at he ⊢
+    clear * - he
+    dsimp only [E, gsExtra, S_sim, m₁] at he ⊢
     omega
   have hHypsExtLen : hypsExt.length ≤ 3 * S_sim := by
     have hhe : hypsExt.length = gsExtra.length + C₂.gates.length + 1 := by
@@ -13394,28 +13351,23 @@ private theorem redSim_step2_exists {R₁ R₂ : CircuitTFNP} (red : EFVerifiabl
       simp only [List.length_append, List.length_map, List.length_finRange]
     have hgs : gsExtra.length = (π.instSize + R₁.outLen π.instSize) + (R₁.verifier π.instSize).gates.length :=
       redSim_gsExtra_len red π
-    clear hVerif1Sz hDedCutSz hMonoSz hMonoSz0 hGoalEq hmpGoal hmpDisj1 helim hGsExtraLen dStep1 dVerif1 dDedCut dDisjMono dDisj1 dGoalExt dFinal rwVerif1 dSoundDed dSoundPerm
+    clear * - hhe hC2len hVerif2Len hBwd2Len hgs
     dsimp only [S_sim, w₁, w₂, m₂, m₁] at hVerif2Len hBwd2Len ⊢
     omega
   have hC12Len : (efVerifiableCombined R₁ R₂ red.instMap red.fwd red.bwd m₁).gates.length ≤ S_sim := by
     dsimp only [efVerifiableCombined, pairMultiCircuit, interpToMulti, composeSplitCircuit, substMultiCircuit, castAddMulti,
-      S_sim, m₁, m₂, w₂, w₁]
+      S_sim, m₁, m₂]
     simp only [List.length_append, List.length_map, List.length_finRange]
-    clear hVerif1Sz hDedCutSz hMonoSz hGoalEq hmpGoal hmpDisj1 helim hGsExtraLen hHypsExtLen dStep1 dVerif1 dDedCut dDisjMono dDisj1 dGoalExt dFinal rwVerif1 dSoundDed dSoundPerm
-    omega
+    clear * -; omega
   have hC1LenB : C₁.gates.length ≤ S_sim := by
     have hc : C₁.gates.length = P2 + π.bwd.gates.length := hC1Len
     rw [hc, hP2]
-    clear hVerif1Sz hDedCutSz hMonoSz hGoalEq hmpGoal hmpDisj1 helim hGsExtraLen hHypsExtLen hC12Len dStep1 dVerif1 dDedCut dDisjMono dDisj1 dGoalExt dFinal rwVerif1 dSoundDed dSoundPerm
-    dsimp only [P1, P0, m₁, w₁, m₂, w₂, S_sim]
-    omega
+    clear * -; dsimp only [P1, P0, m₁, w₁, S_sim]; omega
   have h10S : 10 ≤ S_sim := Nat.le_add_left 10 _
   have hPfwS : π.fwd.gates.length ≤ S_sim := by
-    clear hVerif1Sz hDedCutSz hMonoSz hMonoSz0 hGoalEq hmpGoal hmpDisj1 helim hGsExtraLen hHypsExtLen hC12Len hC1LenB dStep1 dVerif1 dDedCut dDisjMono dDisj1 dGoalExt dFinal rwVerif1 dSoundDed dSoundPerm
-    dsimp only [S_sim]; omega
+    clear * -; dsimp only [S_sim]; omega
   have hnS : n ≤ S_sim := by
-    clear hVerif1Sz hDedCutSz hMonoSz hMonoSz0 hGoalEq hmpGoal hmpDisj1 helim hGsExtraLen hHypsExtLen hC12Len hC1LenB dStep1 dVerif1 dDedCut dDisjMono dDisj1 dGoalExt dFinal rwVerif1 dSoundDed dSoundPerm
-    dsimp only [S_sim]; omega
+    clear * -; dsimp only [S_sim]; omega
   have hSchema : schema_conj_intro.steps.length + 5 ≤ 1000 := schema_conj_intro_steps_le
   have hdStep1 := dStep1.2
   have hdF_elim : dFinal.size ≤ E * 1000 + dGoalExt.size + 6 :=
@@ -14252,7 +14204,7 @@ theorem searchSigma1_polyBound {n K : Nat} (φ : BoundedSigma1Formula n K) :
     exact Nat.le_trans (natToBits_length_le i.val) (Nat.le_of_lt i.isLt)
   · simp only [hlen, ↓reduceIte] at hy
     subst hy
-    simp
+    exact Nat.zero_le _
 
 /-- Tseitin literal/constant encoding of an input or gate wire of `φ.mc` (`neg = true` negates the wire). -/
 def sigma1WireTerm {n G : Nat} (w : InterpWire n) (neg : Bool) : TseitinTerm (n + G) :=
@@ -14511,7 +14463,7 @@ theorem witnessFailureCNF_unsat_iff {n K : Nat} (φ : BoundedSigma1Formula n K) 
         φ.mc.gates.length = true := φ.wf.1 _ (List.getElem_mem _)
     have hw_eval := sigma1WireTerm_eval_of_agree a (evalInterpGates a φ.mc.gates []) extA
       φ.mc.gates.length (Nat.le_refl _)
-      (by rw [evalInterpGates_length, List.length_nil, Nat.zero_add])
+      (by rw [evalInterpGates_len0])
       (fun v => by dsimp only [extA, extendWithMcGates]; simp only [v.isLt, ↓reduceDIte])
       (fun k _ => by
         dsimp only [extA, extendWithMcGates]
@@ -14547,7 +14499,7 @@ theorem witnessFailureCNF_unsat_iff {n K : Nat} (φ : BoundedSigma1Formula n K) 
             φ.mc.gates.length = true := φ.wf.1 _ (List.getElem_mem _)
         have hw_eval := sigma1WireTerm_eval_of_agree a (evalInterpGates a φ.mc.gates []) u
           φ.mc.gates.length (Nat.le_refl _)
-          (by rw [evalInterpGates_length, List.length_nil, Nat.zero_add])
+          (by rw [evalInterpGates_len0])
           (fun _ => rfl)
           hsound
           _ true hOutValid
@@ -15141,9 +15093,9 @@ private theorem efDeriv_sigma1WireTerm_iff {n G M : Nat} (hyps : List (FregeForm
               else sigma1WireToFrege varF (.gate k)) := by
         simp only [sigma1WireTerm, sigma1WireToFrege, hk, ↓reduceDIte]
         rfl
-      refine ⟨efDeriv_cast heq (efDeriv_iff_refl hyps (varF ⟨n + k, by omega⟩)), ?_, ?_⟩
-      · rw [efDeriv_cast_extCount]; exact efDeriv_iff_refl_ext0 _ _
-      · rw [efDeriv_cast_size]; exact Nat.le_trans (efDeriv_iff_refl_size_le _ _) (by omega)
+      refine ⟨efDeriv_cast heq (efDeriv_iff_refl hyps (varF ⟨n + k, by omega⟩)),
+        efDeriv_cast_ext0 (efDeriv_iff_refl_ext0 _ _),
+        efDeriv_cast_size_le (Nat.le_trans (efDeriv_iff_refl_size_le _ _) (by omega))⟩
   | .gate k, true, hw => by
       have hk : k < G := of_decide_eq_true hw
       have heq : fregeIff (varF ⟨n + k, by omega⟩).neg (varF ⟨n + k, by omega⟩).neg =
@@ -15152,9 +15104,9 @@ private theorem efDeriv_sigma1WireTerm_iff {n G M : Nat} (hyps : List (FregeForm
               else sigma1WireToFrege varF (.gate k)) := by
         simp only [sigma1WireTerm, sigma1WireToFrege, hk, ↓reduceDIte]
         rfl
-      refine ⟨efDeriv_cast heq (efDeriv_iff_refl hyps (varF ⟨n + k, by omega⟩).neg), ?_, ?_⟩
-      · rw [efDeriv_cast_extCount]; exact efDeriv_iff_refl_ext0 _ _
-      · rw [efDeriv_cast_size]; exact Nat.le_trans (efDeriv_iff_refl_size_le _ _) (by omega)
+      refine ⟨efDeriv_cast heq (efDeriv_iff_refl hyps (varF ⟨n + k, by omega⟩).neg),
+        efDeriv_cast_ext0 (efDeriv_iff_refl_ext0 _ _),
+        efDeriv_cast_size_le (Nat.le_trans (efDeriv_iff_refl_size_le _ _) (by omega))⟩
 
 private theorem termsToClauses_false_cons {n : Nat} (rest : List (TseitinTerm n)) :
     termsToClauses (TseitinTerm.const false :: rest) = termsToClauses rest := by
@@ -16067,27 +16019,24 @@ private theorem efDeriv_gateTseitin_of_iff {n G M : Nat} (hyps : List (FregeForm
         dsimp only [gateFormula, wF]
         exact congrArg FregeFormula.neg (wireFormula_eq_sigma1WireToFrege varF w)
       let dEq' : EFDeriv hyps (fregeIff oF wF.neg) := efDeriv_cast (congrArg (fregeIff oF) heqG) dEq
-      have hdEq'0 : dEq'.extCount = 0 := (efDeriv_cast_extCount _ _).trans hdEq0
+      have hdEq'0 : dEq'.extCount = 0 := efDeriv_cast_ext0 hdEq0
       have hdEq'S : dEq'.size = dEq.size := efDeriv_cast_size _ _
       let dBoth := efDeriv_mp dEq' (substSchema2 hyps schema_tseitin_not_fwd wF oF)
       have hBoth0 : dBoth.extCount = 0 :=
         efDeriv_mp_ext0 _ _ hdEq'0 ((substSchema2_extCount _ _ _ _).trans schema_tseitin_not_fwd_ext0)
-      have hBothS : dBoth.size ≤ dEq.size + 250001 := by
-        dsimp only [dBoth]
-        exact Nat.le_trans (efDeriv_mp_size_le (Nat.le_of_eq hdEq'S) (substSchema2_size_le schema_tseitin_not_fwd_size_le)) (by omega)
+      have hBothS : dBoth.size ≤ dEq.size + 250001 :=
+        Nat.le_trans (efDeriv_mp_size_le (Nat.le_of_eq hdEq'S) (substSchema2_size_le schema_tseitin_not_fwd_size_le)) (by omega)
       dsimp only [gateTseitinClauses] at hc
       rcases List.mem_append.mp hc with hc1 | hc2
       · let dC := efDeriv_mp dBoth (efDeriv_conj_elimL hyps _ _)
-        have hCS : dC.size ≤ dEq.size + 251502 := by
-          dsimp only [dC]
-          exact Nat.le_trans (efDeriv_mp_size_le hBothS (efDeriv_conj_elimL_size_le hyps _ _)) (by omega)
+        have hCS : dC.size ≤ dEq.size + 251502 :=
+          Nat.le_trans (efDeriv_mp_size_le hBothS (efDeriv_conj_elimL_size_le hyps _ _)) (by omega)
         obtain ⟨d, hd0, hdS⟩ := efDeriv_clause_of_or2_tseitin hyps varF ⟨⟨n + idx, by omega⟩, false⟩ w true hwG
           dC (efDeriv_mp_ext0 _ _ hBoth0 (efDeriv_conj_elimL_ext0 _ _ _)) hCS c hc1
         exact ⟨d, hd0, Nat.le_trans hdS (by omega)⟩
       · let dC := efDeriv_mp dBoth (efDeriv_conj_elimR hyps _ _)
-        have hCS : dC.size ≤ dEq.size + 251502 := by
-          dsimp only [dC]
-          exact Nat.le_trans (efDeriv_mp_size_le hBothS (efDeriv_conj_elimR_size_le hyps _ _)) (by omega)
+        have hCS : dC.size ≤ dEq.size + 251502 :=
+          Nat.le_trans (efDeriv_mp_size_le hBothS (efDeriv_conj_elimR_size_le hyps _ _)) (by omega)
         obtain ⟨d, hd0, hdS⟩ := efDeriv_clause_of_or2_tseitin hyps varF ⟨⟨n + idx, by omega⟩, true⟩ w false hwG
           dC (efDeriv_mp_ext0 _ _ hBoth0 (efDeriv_conj_elimR_ext0 _ _ _)) hCS c hc2
         exact ⟨d, hd0, Nat.le_trans hdS (by omega)⟩
@@ -16102,37 +16051,33 @@ private theorem efDeriv_gateTseitin_of_iff {n G M : Nat} (hyps : List (FregeForm
         dsimp only [gateFormula, lF, rF]
         rw [wireFormula_eq_sigma1WireToFrege varF l, wireFormula_eq_sigma1WireToFrege varF r]
       let dEq' : EFDeriv hyps (fregeIff oF (fregeAnd lF rF)) := efDeriv_cast (congrArg (fregeIff oF) heqG) dEq
-      have hdEq'0 : dEq'.extCount = 0 := (efDeriv_cast_extCount _ _).trans hdEq0
+      have hdEq'0 : dEq'.extCount = 0 := efDeriv_cast_ext0 hdEq0
       have hdEq'S : dEq'.size = dEq.size := efDeriv_cast_size _ _
       let dAll := efDeriv_mp dEq' (substSchema3 hyps schema_tseitin_and_fwd lF rF oF)
       have hAll0 : dAll.extCount = 0 :=
         efDeriv_mp_ext0 _ _ hdEq'0 ((substSchema3_extCount _ _ _ _ _).trans schema_tseitin_and_fwd_ext0)
-      have hAllS : dAll.size ≤ dEq.size + 2000001 := by
-        dsimp only [dAll]
-        exact Nat.le_trans (efDeriv_mp_size_le (Nat.le_of_eq hdEq'S) (substSchema3_size_le schema_tseitin_and_fwd_size_le)) (by omega)
+      have hAllS : dAll.size ≤ dEq.size + 2000001 :=
+        Nat.le_trans (efDeriv_mp_size_le (Nat.le_of_eq hdEq'S) (substSchema3_size_le schema_tseitin_and_fwd_size_le)) (by omega)
       dsimp only [gateTseitinClauses] at hc
       rcases List.mem_append.mp hc with hc12 | hc3
       · rcases List.mem_append.mp hc12 with hc1 | hc2
         · let dC := efDeriv_mp dAll (efDeriv_conj_elimL hyps _ _)
-          have hCS : dC.size ≤ dEq.size + 2001502 := by
-            dsimp only [dC]
-            exact Nat.le_trans (efDeriv_mp_size_le hAllS (efDeriv_conj_elimL_size_le hyps _ _)) (by omega)
+          have hCS : dC.size ≤ dEq.size + 2001502 :=
+            Nat.le_trans (efDeriv_mp_size_le hAllS (efDeriv_conj_elimL_size_le hyps _ _)) (by omega)
           obtain ⟨d, hd0, hdS⟩ := efDeriv_clause_of_or2_tseitin hyps varF ⟨⟨n + idx, by omega⟩, false⟩ l false hlG
             dC (efDeriv_mp_ext0 _ _ hAll0 (efDeriv_conj_elimL_ext0 _ _ _)) hCS c hc1
           exact ⟨d, hd0, Nat.le_trans hdS (by omega)⟩
         · let dC := efDeriv_mp (efDeriv_mp dAll (efDeriv_conj_elimR hyps _ _)) (efDeriv_conj_elimL hyps _ _)
-          have hCS : dC.size ≤ dEq.size + 2003003 := by
-            dsimp only [dC]
-            exact Nat.le_trans (efDeriv_mp_size_le (efDeriv_mp_size_le hAllS (efDeriv_conj_elimR_size_le hyps _ _))
+          have hCS : dC.size ≤ dEq.size + 2003003 :=
+            Nat.le_trans (efDeriv_mp_size_le (efDeriv_mp_size_le hAllS (efDeriv_conj_elimR_size_le hyps _ _))
               (efDeriv_conj_elimL_size_le hyps _ _)) (by omega)
           obtain ⟨d, hd0, hdS⟩ := efDeriv_clause_of_or2_tseitin hyps varF ⟨⟨n + idx, by omega⟩, false⟩ r false hrG
             dC (efDeriv_mp_ext0 _ _ (efDeriv_mp_ext0 _ _ hAll0 (efDeriv_conj_elimR_ext0 _ _ _)) (efDeriv_conj_elimL_ext0 _ _ _))
             hCS c hc2
           exact ⟨d, hd0, Nat.le_trans hdS (by omega)⟩
       · let dC := efDeriv_mp (efDeriv_mp dAll (efDeriv_conj_elimR hyps _ _)) (efDeriv_conj_elimR hyps _ _)
-        have hCS : dC.size ≤ dEq.size + 2003003 := by
-          dsimp only [dC]
-          exact Nat.le_trans (efDeriv_mp_size_le (efDeriv_mp_size_le hAllS (efDeriv_conj_elimR_size_le hyps _ _))
+        have hCS : dC.size ≤ dEq.size + 2003003 :=
+          Nat.le_trans (efDeriv_mp_size_le (efDeriv_mp_size_le hAllS (efDeriv_conj_elimR_size_le hyps _ _))
             (efDeriv_conj_elimR_size_le hyps _ _)) (by omega)
         obtain ⟨d, hd0, hdS⟩ := efDeriv_clause_of_or3_tseitin hyps varF ⟨⟨n + idx, by omega⟩, true⟩ l r true hlG hrG
           dC (efDeriv_mp_ext0 _ _ (efDeriv_mp_ext0 _ _ hAll0 (efDeriv_conj_elimR_ext0 _ _ _)) (efDeriv_conj_elimR_ext0 _ _ _))
@@ -16149,37 +16094,33 @@ private theorem efDeriv_gateTseitin_of_iff {n G M : Nat} (hyps : List (FregeForm
         dsimp only [gateFormula, lF, rF]
         rw [wireFormula_eq_sigma1WireToFrege varF l, wireFormula_eq_sigma1WireToFrege varF r]
       let dEq' : EFDeriv hyps (fregeIff oF (fregeOr lF rF)) := efDeriv_cast (congrArg (fregeIff oF) heqG) dEq
-      have hdEq'0 : dEq'.extCount = 0 := (efDeriv_cast_extCount _ _).trans hdEq0
+      have hdEq'0 : dEq'.extCount = 0 := efDeriv_cast_ext0 hdEq0
       have hdEq'S : dEq'.size = dEq.size := efDeriv_cast_size _ _
       let dAll := efDeriv_mp dEq' (substSchema3 hyps schema_tseitin_or_fwd lF rF oF)
       have hAll0 : dAll.extCount = 0 :=
         efDeriv_mp_ext0 _ _ hdEq'0 ((substSchema3_extCount _ _ _ _ _).trans schema_tseitin_or_fwd_ext0)
-      have hAllS : dAll.size ≤ dEq.size + 600001 := by
-        dsimp only [dAll]
-        exact Nat.le_trans (efDeriv_mp_size_le (Nat.le_of_eq hdEq'S) (substSchema3_size_le schema_tseitin_or_fwd_size_le)) (by omega)
+      have hAllS : dAll.size ≤ dEq.size + 600001 :=
+        Nat.le_trans (efDeriv_mp_size_le (Nat.le_of_eq hdEq'S) (substSchema3_size_le schema_tseitin_or_fwd_size_le)) (by omega)
       dsimp only [gateTseitinClauses] at hc
       rcases List.mem_append.mp hc with hc12 | hc3
       · rcases List.mem_append.mp hc12 with hc1 | hc2
         · let dC := efDeriv_mp dAll (efDeriv_conj_elimL hyps _ _)
-          have hCS : dC.size ≤ dEq.size + 601502 := by
-            dsimp only [dC]
-            exact Nat.le_trans (efDeriv_mp_size_le hAllS (efDeriv_conj_elimL_size_le hyps _ _)) (by omega)
+          have hCS : dC.size ≤ dEq.size + 601502 :=
+            Nat.le_trans (efDeriv_mp_size_le hAllS (efDeriv_conj_elimL_size_le hyps _ _)) (by omega)
           obtain ⟨d, hd0, hdS⟩ := efDeriv_clause_of_or2_tseitin hyps varF ⟨⟨n + idx, by omega⟩, true⟩ l true hlG
             dC (efDeriv_mp_ext0 _ _ hAll0 (efDeriv_conj_elimL_ext0 _ _ _)) hCS c hc1
           exact ⟨d, hd0, Nat.le_trans hdS (by omega)⟩
         · let dC := efDeriv_mp (efDeriv_mp dAll (efDeriv_conj_elimR hyps _ _)) (efDeriv_conj_elimL hyps _ _)
-          have hCS : dC.size ≤ dEq.size + 603003 := by
-            dsimp only [dC]
-            exact Nat.le_trans (efDeriv_mp_size_le (efDeriv_mp_size_le hAllS (efDeriv_conj_elimR_size_le hyps _ _))
+          have hCS : dC.size ≤ dEq.size + 603003 :=
+            Nat.le_trans (efDeriv_mp_size_le (efDeriv_mp_size_le hAllS (efDeriv_conj_elimR_size_le hyps _ _))
               (efDeriv_conj_elimL_size_le hyps _ _)) (by omega)
           obtain ⟨d, hd0, hdS⟩ := efDeriv_clause_of_or2_tseitin hyps varF ⟨⟨n + idx, by omega⟩, true⟩ r true hrG
             dC (efDeriv_mp_ext0 _ _ (efDeriv_mp_ext0 _ _ hAll0 (efDeriv_conj_elimR_ext0 _ _ _)) (efDeriv_conj_elimL_ext0 _ _ _))
             hCS c hc2
           exact ⟨d, hd0, Nat.le_trans hdS (by omega)⟩
       · let dC := efDeriv_mp (efDeriv_mp dAll (efDeriv_conj_elimR hyps _ _)) (efDeriv_conj_elimR hyps _ _)
-        have hCS : dC.size ≤ dEq.size + 603003 := by
-          dsimp only [dC]
-          exact Nat.le_trans (efDeriv_mp_size_le (efDeriv_mp_size_le hAllS (efDeriv_conj_elimR_size_le hyps _ _))
+        have hCS : dC.size ≤ dEq.size + 603003 :=
+          Nat.le_trans (efDeriv_mp_size_le (efDeriv_mp_size_le hAllS (efDeriv_conj_elimR_size_le hyps _ _))
             (efDeriv_conj_elimR_size_le hyps _ _)) (by omega)
         obtain ⟨d, hd0, hdS⟩ := efDeriv_clause_of_or3_tseitin hyps varF ⟨⟨n + idx, by omega⟩, false⟩ l r false hlG hrG
           dC (efDeriv_mp_ext0 _ _ (efDeriv_mp_ext0 _ _ hAll0 (efDeriv_conj_elimR_ext0 _ _ _)) (efDeriv_conj_elimR_ext0 _ _ _))
@@ -16308,8 +16249,7 @@ private theorem efDeriv_iff_of_gateTseitin {n G M : Nat} (hyps : List (FregeForm
         dsimp only [gateFormula, wF]
         exact congrArg FregeFormula.neg (wireFormula_eq_sigma1WireToFrege varF w)
       exact ⟨efDeriv_cast (congrArg (fun x => fregeOr D (fregeIff oF x)) heqG.symm) dFin,
-        (efDeriv_cast_extCount _ _).trans hdFin0,
-        (efDeriv_cast_size _ _).symm ▸ (Nat.le_trans hdFinS (by omega))⟩
+        efDeriv_cast_ext0 hdFin0, efDeriv_cast_size_le (Nat.le_trans hdFinS (by omega))⟩
   | and l r =>
       have hlG : l.valid G = true := InterpWire.valid_mono (Nat.le_of_lt hidx) (Bool.and_eq_true_iff.mp hg).1
       have hrG : r.valid G = true := InterpWire.valid_mono (Nat.le_of_lt hidx) (Bool.and_eq_true_iff.mp hg).2
@@ -16361,8 +16301,7 @@ private theorem efDeriv_iff_of_gateTseitin {n G M : Nat} (hyps : List (FregeForm
         dsimp only [gateFormula, lF, rF]
         rw [wireFormula_eq_sigma1WireToFrege varF l, wireFormula_eq_sigma1WireToFrege varF r]
       exact ⟨efDeriv_cast (congrArg (fun x => fregeOr D (fregeIff oF x)) heqG.symm) dFin,
-        (efDeriv_cast_extCount _ _).trans hdFin0,
-        (efDeriv_cast_size _ _).symm ▸ (Nat.le_trans hdFinS (by omega))⟩
+        efDeriv_cast_ext0 hdFin0, efDeriv_cast_size_le (Nat.le_trans hdFinS (by omega))⟩
   | or l r =>
       have hlG : l.valid G = true := InterpWire.valid_mono (Nat.le_of_lt hidx) (Bool.and_eq_true_iff.mp hg).1
       have hrG : r.valid G = true := InterpWire.valid_mono (Nat.le_of_lt hidx) (Bool.and_eq_true_iff.mp hg).2
@@ -16414,8 +16353,7 @@ private theorem efDeriv_iff_of_gateTseitin {n G M : Nat} (hyps : List (FregeForm
         dsimp only [gateFormula, lF, rF]
         rw [wireFormula_eq_sigma1WireToFrege varF l, wireFormula_eq_sigma1WireToFrege varF r]
       exact ⟨efDeriv_cast (congrArg (fun x => fregeOr D (fregeIff oF x)) heqG.symm) dFin,
-        (efDeriv_cast_extCount _ _).trans hdFin0,
-        (efDeriv_cast_size _ _).symm ▸ (Nat.le_trans hdFinS (by omega))⟩
+        efDeriv_cast_ext0 hdFin0, efDeriv_cast_size_le (Nat.le_trans hdFinS (by omega))⟩
 
 /-! ### Direction 1 (`WitnessesSigma1ViaEFTFNP → EFTFNPProof`) -/
 
@@ -16588,7 +16526,7 @@ private theorem efDeriv_mem_cnfDisj {n M : Nat} (hyps : List (FregeFormula M))
     simp [fs]
   let d0 := efDeriv_disj_mem_intro hyps fs ⟨j, hjf⟩
   refine ⟨efDeriv_cast (congrArg (fun x => x.imp (fregeDisj fs)) hEq) d0,
-    (efDeriv_cast_extCount _ _).trans (efDeriv_disj_mem_intro_ext0 _ _ _), ?_⟩
+    efDeriv_cast_ext0 (efDeriv_disj_mem_intro_ext0 _ _ _), ?_⟩
   rw [efDeriv_cast_size]
   have hs := efDeriv_disj_mem_intro_size_le hyps fs ⟨j, hjf⟩
   simp only [fs, List.length_map, List.length_finRange] at hs
@@ -16683,7 +16621,7 @@ private theorem efDeriv_dir1_gateStep {n G M : Nat} (hyps : List (FregeFormula M
         let hcastN : fregeIff (sigma1WireToFrege varF w).neg (wireFormula xPos xNeg mcG w).neg = fregeIff gVar gMc :=
           congrArg (fun x => fregeIff x.neg _) heqW.symm
         refine ⟨efDeriv_cast hcastN dnot,
-          (efDeriv_cast_extCount _ _).trans (efDeriv_not_congr_ext0 _ (efDeriv_mp_ext0 _ _ hPrev0 hdw0)), ?_⟩
+          efDeriv_cast_ext0 (efDeriv_not_congr_ext0 _ (efDeriv_mp_ext0 _ _ hPrev0 hdw0)), ?_⟩
         have hcs := efDeriv_cast_size hcastN dnot
         have h1 : dw'.size ≤ 1600 * k + 3003 := by
           dsimp only [dw']; exact Nat.le_trans (efDeriv_mp_size_le hPrevS hdwS) (by omega)
@@ -16704,7 +16642,7 @@ private theorem efDeriv_dir1_gateStep {n G M : Nat} (hyps : List (FregeFormula M
             fregeIff gVar gMc := by
           dsimp only [gVar, gMc, gateFormula]; rw [heqL, heqR]
         refine ⟨efDeriv_cast hEqG dand,
-          (efDeriv_cast_extCount _ _).trans (efDeriv_and_congr_ext0 _ _
+          efDeriv_cast_ext0 (efDeriv_and_congr_ext0 _ _
             (efDeriv_mp_ext0 _ _ hPrev0 hdl0) (efDeriv_mp_ext0 _ _ hPrev0 hdr0)), ?_⟩
         have hcs := efDeriv_cast_size hEqG dand
         have h1 : dl'.size ≤ 1600 * k + 3003 := by
@@ -16728,7 +16666,7 @@ private theorem efDeriv_dir1_gateStep {n G M : Nat} (hyps : List (FregeFormula M
             fregeIff gVar gMc := by
           dsimp only [gVar, gMc, gateFormula]; rw [heqL, heqR]
         refine ⟨efDeriv_cast hEqG dor,
-          (efDeriv_cast_extCount _ _).trans (efDeriv_or_congr_ext0 _ _
+          efDeriv_cast_ext0 (efDeriv_or_congr_ext0 _ _
             (efDeriv_mp_ext0 _ _ hPrev0 hdl0) (efDeriv_mp_ext0 _ _ hPrev0 hdr0)), ?_⟩
         have hcs := efDeriv_cast_size hEqG dor
         have h1 : dl'.size ≤ 1600 * k + 3003 := by
@@ -16806,9 +16744,9 @@ private theorem efDeriv_dir1_gateMatch_loop {n K M : Nat} (φ : BoundedSigma1For
           (gateFormula (fun v : Fin n => varF ⟨v.val, by omega⟩)
             (fun v : Fin n => (varF ⟨v.val, by omega⟩).neg) varG φ.mc.gates[k]))) :=
         efDeriv_cast (congrArg (fun x => fregeOr cnfDisj (fregeIff x _)) hvarGk.symm) dTseitin
-      have hTs'0 : dTseitin'.extCount = 0 := (efDeriv_cast_extCount _ _).trans hTs0
+      have hTs'0 : dTseitin'.extCount = 0 := efDeriv_cast_ext0 hTs0
       have hTs'S : dTseitin'.size ≤ 3 * (10 * cnf.length + 500) + 230000000 :=
-        (efDeriv_cast_size _ _).symm ▸ hTsS
+        efDeriv_cast_size_le hTsS
       obtain ⟨dPair, hPair0, hPairS⟩ := efDeriv_or_distrib_and hTs'0 hPrev0 hTs'S hPrevS
       obtain ⟨dStep, hStep0, hStepS⟩ := efDeriv_dir1_gateStep hyps varF mcG k hk φ.mc.gates[k] (φ.wf.2 k hk) (hMcEq k hk)
       obtain ⟨dNext, hNext0, hNextS⟩ := efDeriv_or_mono_right dStep dPair hStep0 hPair0 hStepS hPairS
@@ -17294,14 +17232,14 @@ private theorem dir1_cnfDisj_to_goal (R : CircuitTFNP) {m : Nat} (cnf : CNF m)
     let dBody := efDeriv_mp (efDeriv_cast hItemEq.symm dPair0) (efDeriv_disj_mem_intro hy goalFs ⟨j.val, hgj⟩)
     have hBody0 : dBody.extCount = 0 :=
       efDeriv_mp_ext0 _ _
-        ((efDeriv_cast_extCount _ _).trans
-          (efDeriv_mp_ext0 _ _ ((efDeriv_cast_extCount _ _).trans rfl)
-            (efDeriv_mp_ext0 _ _ ((efDeriv_cast_extCount _ _).trans
+        (efDeriv_cast_ext0
+          (efDeriv_mp_ext0 _ _ (efDeriv_cast_ext0 rfl)
+            (efDeriv_mp_ext0 _ _ (efDeriv_cast_ext0
               (clauseFinderLoop_wireAt_neg_ext0 varF cfG cnf 0 ⟨j.val, hj⟩ hCfGates dNegH rfl))
               (efDeriv_conj_intro_ext0 _ _ _))))
         (efDeriv_disj_mem_intro_ext0 _ _ _)
     refine ⟨efDeriv_cast (congrArg (fun x => x.imp (fregeDisj goalFs)) hEqJ.symm) (ef_deduction dBody),
-      (efDeriv_cast_extCount _ _).trans (ef_deduction_ext0 _ hBody0), ?_⟩
+      efDeriv_cast_ext0 (ef_deduction_ext0 _ hBody0), ?_⟩
     rw [efDeriv_cast_size]
     have hcw3 : cnf[j.val].length ≤ 3 := hWidth cnf[j.val] (List.getElem_mem hj)
     have hWireS : dWire.size ≤ 16000 := by
@@ -17314,14 +17252,14 @@ private theorem dir1_cnfDisj_to_goal (R : CircuitTFNP) {m : Nat} (cnf : CNF m)
       exact Nat.le_trans h (by omega)
     have hPairS : dPair0.size ≤ 16700 := by
       dsimp only [dPair0]
-      have h1 : (efDeriv_cast hWireEq dWire).size ≤ 16000 := (efDeriv_cast_size _ _).symm ▸ hWireS
-      have h2 : (efDeriv_cast hNegEq dNegH).size ≤ 1 := by rw [efDeriv_cast_size]; exact Nat.le_of_eq (efDeriv_hyp_size _ _ _)
+      have h1 : (efDeriv_cast hWireEq dWire).size ≤ 16000 := efDeriv_cast_size_le hWireS
+      have h2 : (efDeriv_cast hNegEq dNegH).size ≤ 1 := efDeriv_cast_size_le (Nat.le_of_eq (efDeriv_hyp_size _ _ _))
       exact Nat.le_trans (efDeriv_mp_size_le h2 (efDeriv_mp_size_le h1 (efDeriv_conj_intro_size_le _ _ _))) (by omega)
     have hBodyS : dBody.size ≤ 10 * cnf.length + 17300 := by
       dsimp only [dBody]
       have hmemS := efDeriv_disj_mem_intro_size_le hy goalFs ⟨j.val, hgj⟩
       simp only [goalFs, List.length_map, List.length_finRange] at hmemS
-      have hpS : (efDeriv_cast hItemEq.symm dPair0).size ≤ 16700 := (efDeriv_cast_size _ _).symm ▸ hPairS
+      have hpS : (efDeriv_cast hItemEq.symm dPair0).size ≤ 16700 := efDeriv_cast_size_le hPairS
       exact Nat.le_trans (efDeriv_mp_size_le hpS hmemS) (by omega)
     exact Nat.le_trans (ef_deduction_size_ext0_le hBody0 hBodyS) (by omega)
   have hGo : ∀ (fs : List (FregeFormula L)) (B : Nat),
@@ -17347,9 +17285,8 @@ private theorem dir1_cnfDisj_to_goal (R : CircuitTFNP) {m : Nat} (cnf : CNF m)
   have hlenC : cnfFs.length = cnf.length := by simp [cnfFs]
   rw [hlenC] at hdS
   exact ⟨efDeriv_cast (congrArg (fun x => cnfDisj.imp x) hGoalLift.symm) d,
-    (efDeriv_cast_extCount _ _).trans hd0,
-    (efDeriv_cast_size _ _).symm ▸
-      Nat.le_trans hdS (Nat.add_le_add_right (Nat.mul_le_mul_left cnf.length (by omega)) 20)⟩
+    efDeriv_cast_ext0 hd0,
+    efDeriv_cast_size_le (Nat.le_trans hdS (Nat.add_le_add_right (Nat.mul_le_mul_left cnf.length (by omega)) 20))⟩
 
 private def dir1GsExtra (R : CircuitTFNP) {n K : Nat} (φ : BoundedSigma1Formula n K)
     (w : WitnessesSigma1ViaEFTFNP R φ) :
@@ -17397,7 +17334,7 @@ private theorem dir1GsExtra_wf (R : CircuitTFNP) {n K : Nat} (φ : BoundedSigma1
   · have hge : (w.bwd.gates.map (mapAndShiftGate liftXY 0)).length ≤ i := by simp; omega
     have hi2 : i - w.bwd.gates.length < G := by omega
     rw [List.getElem_append_right hge, List.getElem_map]
-    have hlen1 : (w.bwd.gates.map (mapAndShiftGate liftXY 0)).length = w.bwd.gates.length := by simp
+    have hlen1 : (w.bwd.gates.map (mapAndShiftGate liftXY 0)).length = w.bwd.gates.length := List.length_map _
     have hidxEq : i - (w.bwd.gates.map (mapAndShiftGate liftXY 0)).length = i - w.bwd.gates.length := by rw [hlen1]
     have hv := mapAndShiftGate_valid liftX w.bwd.gates.length (i - w.bwd.gates.length)
       φ.mc.gates[i - w.bwd.gates.length] (φ.wf.2 _ hi2)
@@ -17421,14 +17358,14 @@ private theorem dir1_rename_soundDeriv (R : CircuitTFNP) {n K : Nat}
     let hyps0 : List (FregeFormula (N' + M')) :=
       gateEquivHyps C'.gates ++ [wireToFrege M' (C'.outputs.getD 0 (.const false))]
     let hypsE : List (FregeFormula L) := gateEquivHyps gsExtra ++ hyps0.map (liftFormula E)
-    let varF : Fin (n + G) → FregeFormula L := fun v => .var ⟨v.val, by omega⟩
+    let varF : Fin (n + G) → FregeFormula L := fun v => .var ⟨v.val, lt_add_r (lt_add_r (lt_add_r v.isLt))⟩
     let mcG : Nat → FregeFormula L := fun k =>
-      if hk : k < G then .var ⟨(N' + M') + (w.bwd.gates.length + k), by
-        have hlen : E = w.bwd.gates.length + G := dir1GsExtra_length R φ w; omega⟩ else .falsum
+      if hk : k < G then .var ⟨(N' + M') + (w.bwd.gates.length + k),
+        Nat.add_lt_add_left (by dsimp only [E, gsExtra]; rw [dir1GsExtra_length R φ w]; exact Nat.add_lt_add_left hk _) _⟩ else .falsum
     ∃ (bwdF : Fin K → FregeFormula L)
       (dW : EFDeriv hypsE (fregeDisj ((List.finRange K).map (fun i : Fin K =>
-        fregeAnd (bwdF i) (wireFormula (fun v : Fin n => varF ⟨v.val, by omega⟩)
-          (fun v : Fin n => (varF ⟨v.val, by omega⟩).neg) mcG
+        fregeAnd (bwdF i) (wireFormula (fun v : Fin n => varF ⟨v.val, lt_add_r v.isLt⟩)
+          (fun v : Fin n => (varF ⟨v.val, lt_add_r v.isLt⟩).neg) mcG
           (φ.mc.outputs.get ⟨i.val, by rw [φ.mc.outputs_len]; exact i.isLt⟩)))))),
       dW.size = w.soundDeriv.size := by
   dsimp only
@@ -17452,8 +17389,8 @@ private theorem dir1_rename_soundDeriv (R : CircuitTFNP) {n K : Nat}
   have hC'Len : M' = ver'.gates.length + bwd'.gates.length := by
     dsimp only [M', C', efTFNPCombined, pairMultiCircuit]
     rw [List.length_append, List.length_map]
-  let liftXY : Fin (n + W) → Fin (N' + M') := fun v => ⟨(mapXY n G W v).val, by omega⟩
-  let liftX : Fin n → Fin (N' + M') := fun v => ⟨v.val, by omega⟩
+  let liftXY : Fin (n + W) → Fin (N' + M') := fun v => ⟨(mapXY n G W v).val, lt_add_r (mapXY n G W v).isLt⟩
+  let liftX : Fin n → Fin (N' + M') := fun v => ⟨v.val, lt_add_r (lt_add_r (lt_add_r v.isLt))⟩
   let gsExtra := dir1GsExtra R φ w
   have hgsExtraLen : gsExtra.length = w.bwd.gates.length + G := dir1GsExtra_length R φ w
   let E := gsExtra.length
@@ -17468,14 +17405,17 @@ private theorem dir1_rename_soundDeriv (R : CircuitTFNP) {n K : Nat}
     dsimp only [Mw, Cw, efSigma1Combined, efTFNPCombined, pairMultiCircuit, castAddMulti, verW, G]
     simp only [List.length_append, List.length_map, Nat.add_assoc]
   let σw : Fin (Nw + Mw) → FregeFormula L := fun v =>
-    if h1 : v.val < Nw then .var ⟨(mapXY n G W ⟨v.val, h1⟩).val, by omega⟩
+    if h1 : v.val < Nw then .var ⟨(mapXY n G W ⟨v.val, h1⟩).val, lt_add_r (lt_add_r (mapXY n G W ⟨v.val, h1⟩).isLt)⟩
     else
       let idx := v.val - Nw
-      if h2 : idx < verW.gates.length then .var ⟨N' + idx, by omega⟩
+      if h2 : idx < verW.gates.length then .var ⟨N' + idx, lt_add_r (Nat.add_lt_add_left (by rw [hC'Len, hverLen]; exact lt_add_r h2) _)⟩
       else if h3 : idx < verW.gates.length + w.bwd.gates.length then
-        .var ⟨(N' + M') + (idx - verW.gates.length), by omega⟩
+        .var ⟨(N' + M') + (idx - verW.gates.length),
+          Nat.add_lt_add_left (hELen.symm ▸ lt_add_r (sub_lt h2 h3)) _⟩
       else
-        .var ⟨(N' + M') + w.bwd.gates.length + (idx - (verW.gates.length + w.bwd.gates.length)), by omega⟩
+        .var ⟨(N' + M') + w.bwd.gates.length + (idx - (verW.gates.length + w.bwd.gates.length)), by
+          have hv : idx < verW.gates.length + w.bwd.gates.length + G := hCwLen ▸ sub_lt h1 v.isLt
+          rw [Nat.add_assoc]; exact Nat.add_lt_add_left (hELen.symm ▸ add_sub_lt h3 hv) _⟩
   have hCwWf : Cw.WellFormed := efSigma1Combined_wf φ w.fwd_wf w.bwd_wf
   have hverWWf : verW.WellFormed := interpToMulti_wf (composeSplitCircuit_wf w.fwd_wf (R.verifier_wf w.instSize))
   have hHypsSub : ∀ ψ ∈ (gateEquivHyps Cw.gates ++
@@ -17488,71 +17428,73 @@ private theorem dir1_rename_soundDeriv (R : CircuitTFNP) {n K : Nat}
       by_cases h1 : i.val < verW.gates.length
       · have hlt1 : i.val < (efTFNPCombined R w.instSize w.fwd w.bwd).gates.length := by
           dsimp only [efTFNPCombined, pairMultiCircuit]; rw [List.length_append, List.length_map]
-          dsimp only [verW] at h1; omega
+          exact lt_add_r h1
         have hCwG : Cw.gates[i.val] = verW.gates[i.val] := by
           have h1' : i.val < verW.gates.length := h1
           have hCwEq : Cw.gates = (efTFNPCombined R w.instSize w.fwd w.bwd).gates ++
               (castAddMulti W φ.mc).gates.map (shiftGateGate (efTFNPCombined R w.instSize w.fwd w.bwd).gates.length) := rfl
           have hlenCw : i.val < ((efTFNPCombined R w.instSize w.fwd w.bwd).gates ++
               (castAddMulti W φ.mc).gates.map (shiftGateGate (efTFNPCombined R w.instSize w.fwd w.bwd).gates.length)).length := by
-            rw [List.length_append]; omega
+            rw [List.length_append]; exact lt_add_r hlt1
           refine (getElem_of_list_eq hCwEq i.val i.isLt hlenCw).trans ?_
           rw [List.getElem_append_left hlt1]
           have h1Eq : (efTFNPCombined R w.instSize w.fwd w.bwd).gates =
               verW.gates ++ w.bwd.gates.map (shiftGateGate verW.gates.length) := rfl
           have hlen1 : i.val < (verW.gates ++ w.bwd.gates.map (shiftGateGate verW.gates.length)).length := by
-            rw [List.length_append]; omega
+            rw [List.length_append]; exact lt_add_r h1
           refine (getElem_of_list_eq h1Eq i.val hlt1 hlen1).trans ?_
           rw [List.getElem_append_left h1']
-        have hC'G : C'.gates[i.val]'(by omega) = mapAndShiftGate (mapXY n G W) 0 verW.gates[i.val] := by
-          have hi' : i.val < ver'.gates.length := by omega
+        have hi' : i.val < ver'.gates.length := by rw [hverLen]; exact h1
+        have hiM' : i.val < M' := by rw [hC'Len]; exact lt_add_r hi'
+        have hC'G : C'.gates[i.val]'hiM' = mapAndShiftGate (mapXY n G W) 0 verW.gates[i.val] := by
           have hC'Eq : C'.gates = ver'.gates ++ bwd'.gates.map (shiftGateGate ver'.gates.length) := rfl
           have hlenC' : i.val < (ver'.gates ++ bwd'.gates.map (shiftGateGate ver'.gates.length)).length := by
-            rw [List.length_append]; omega
-          refine (getElem_of_list_eq hC'Eq i.val (by omega) hlenC').trans ?_
+            rw [List.length_append]; exact lt_add_r hi'
+          refine (getElem_of_list_eq hC'Eq i.val hiM' hlenC').trans ?_
           rw [List.getElem_append_left hi']
           dsimp only [ver', verW, interpToMulti, fwd']
           have hEq := composeSplitCircuit_castAddMulti_gates (G := G) w.fwd (R.verifier w.instSize)
           refine (getElem_of_list_eq hEq i.val hi' (by rw [List.length_map]; exact h1)).trans ?_
           rw [List.getElem_map]; rfl
-        have hmemC' : fregeIff (.var ⟨N' + i.val, by omega⟩) (gateToFrege M' (C'.gates[i.val]'(by omega))) ∈
+        have hmemC' : fregeIff (.var ⟨N' + i.val, Nat.add_lt_add_left hiM' _⟩) (gateToFrege M' (C'.gates[i.val]'hiM')) ∈
             gateEquivHyps C'.gates :=
-          List.mem_map.mpr ⟨⟨i.val, by omega⟩, List.mem_finRange _, rfl⟩
-        have hmemE : liftFormula E (fregeIff (.var ⟨N' + i.val, by omega⟩)
-            (gateToFrege M' (C'.gates[i.val]'(by omega)))) ∈ hypsE :=
+          List.mem_map.mpr ⟨⟨i.val, hiM'⟩, List.mem_finRange _, rfl⟩
+        have hmemE : liftFormula E (fregeIff (.var ⟨N' + i.val, Nat.add_lt_add_left hiM' _⟩)
+            (gateToFrege M' (C'.gates[i.val]'hiM'))) ∈ hypsE :=
           List.mem_append_right _ (List.mem_map.mpr ⟨_, List.mem_append_left _ hmemC', rfl⟩)
         have hgtV : verW.gates[i.val].valid verW.gates.length = true :=
           interpGate_valid_mono (Nat.le_of_lt h1) (hverWWf.2 i.val h1)
-        have hEqL : substFormula σw (fregeIff (.var ⟨Nw + i.val, by omega⟩) (gateToFrege Mw Cw.gates[i.val])) =
-            liftFormula E (fregeIff (.var ⟨N' + i.val, by omega⟩) (gateToFrege M' (C'.gates[i.val]'(by omega)))) := by
+        have hEqL : substFormula σw (fregeIff (.var ⟨Nw + i.val, Nat.add_lt_add_left i.isLt _⟩) (gateToFrege Mw Cw.gates[i.val])) =
+            liftFormula E (fregeIff (.var ⟨N' + i.val, Nat.add_lt_add_left hiM' _⟩) (gateToFrege M' (C'.gates[i.val]'hiM'))) := by
           rw [hCwG, hC'G, substFormula_var_fregeIff, liftFormula_fregeIff]
           congr 1
           · dsimp only [σw]
-            simp only [show ¬ Nw + i.val < Nw by omega, ↓reduceDIte, Nat.add_sub_cancel_left, h1]
+            simp only [nlt_l1, ↓reduceDIte, Nat.add_sub_cancel_left, h1]
             rfl
-          · rw [substFormula_gateToFrege_rename σw
-              (fun v => .var ⟨(mapXY n G W v).val, by omega⟩)
-              (fun k => if hk : k < Mw then σw ⟨Nw + k, by omega⟩ else .falsum)
+          · have hvwMw : verW.gates.length ≤ Mw := by rw [hCwLen]; exact le_add_r (Nat.le_add_right _ _)
+            rw [substFormula_gateToFrege_rename σw
+              (fun v => .var ⟨(mapXY n G W v).val, lt_add_r (lt_add_r (mapXY n G W v).isLt)⟩)
+              (fun k => if hk : k < Mw then σw ⟨Nw + k, Nat.add_lt_add_left hk _⟩ else .falsum)
               (fun v => by have hv : v.val < Nw := v.isLt; dsimp only [σw]; simp only [hv, ↓reduceDIte]; rfl)
               (fun k hk => by simp only [hk, ↓reduceDIte])
-              _ (interpGate_valid_mono (by omega : verW.gates.length ≤ Mw) hgtV)]
+              _ (interpGate_valid_mono hvwMw hgtV)]
             rw [gateToFrege_mapAndShiftGate (mapXY n G W) 0 verW.gates[i.val]
-              (interpGate_valid_mono (by omega) hgtV) (Nat.zero_le _), liftFormula_gateFormula]
+              (interpGate_valid_mono (by rw [Nat.sub_zero, hC'Len, hverLen]; exact Nat.le_add_right _ _) hgtV) (Nat.zero_le _), liftFormula_gateFormula]
             have hwEq : ∀ (w0 : InterpWire Nw), w0.valid verW.gates.length = true →
-                wireFormula (fun v => FregeFormula.var ⟨(mapXY n G W v).val, by omega⟩)
-                  (fun v => (FregeFormula.var ⟨(mapXY n G W v).val, by omega⟩).neg)
-                  (fun k => if hk : k < Mw then σw ⟨Nw + k, by omega⟩ else .falsum) w0 =
-                wireFormula (fun v => liftFormula E (FregeFormula.var ⟨(mapXY n G W v).val, by omega⟩))
-                  (fun v => liftFormula E (FregeFormula.var ⟨(mapXY n G W v).val, by omega⟩).neg)
-                  (fun k => liftFormula E (if hk : 0 + k < M' then FregeFormula.var ⟨N' + (0 + k), by omega⟩ else .falsum)) w0 := by
+                wireFormula (fun v => FregeFormula.var ⟨(mapXY n G W v).val, lt_add_r (lt_add_r (mapXY n G W v).isLt)⟩)
+                  (fun v => (FregeFormula.var ⟨(mapXY n G W v).val, lt_add_r (lt_add_r (mapXY n G W v).isLt)⟩).neg)
+                  (fun k => if hk : k < Mw then σw ⟨Nw + k, Nat.add_lt_add_left hk _⟩ else .falsum) w0 =
+                wireFormula (fun v => liftFormula E (FregeFormula.var ⟨(mapXY n G W v).val, lt_add_r (mapXY n G W v).isLt⟩))
+                  (fun v => liftFormula E (FregeFormula.var ⟨(mapXY n G W v).val, lt_add_r (mapXY n G W v).isLt⟩).neg)
+                  (fun k => liftFormula E (if hk : 0 + k < M' then FregeFormula.var ⟨N' + (0 + k), Nat.add_lt_add_left hk _⟩ else .falsum)) w0 := by
               intro w0 hw0
               rcases w0 with b | ⟨v, s⟩ | k
               · cases b <;> rfl
               · cases s <;> rfl
               · have hk : k < verW.gates.length := of_decide_eq_true hw0
                 dsimp only [wireFormula, σw]
-                simp only [show k < Mw by omega, show ¬ Nw + k < Nw by omega, Nat.add_sub_cancel_left,
-                  hk, Nat.zero_add, show k < M' by omega, ↓reduceDIte, liftFormula, Fin.castAdd_mk]
+                simp only [Nat.lt_of_lt_of_le hk hvwMw, nlt_l1, Nat.add_sub_cancel_left,
+                  hk, Nat.zero_add, show k < M' by rw [hC'Len, hverLen]; exact lt_add_r hk, ↓reduceDIte, liftFormula, Fin.castAdd_mk]
             cases hg0 : verW.gates[i.val] with
             | not w0 =>
                 rw [hg0] at hgtV
@@ -17568,50 +17510,53 @@ private theorem dir1_rename_soundDeriv (R : CircuitTFNP) {n K : Nat}
         rw [hEqL]; exact hmemE
       · by_cases h2 : i.val < verW.gates.length + w.bwd.gates.length
         · let j := i.val - verW.gates.length
-          have hj : j < w.bwd.gates.length := by omega
+          have hj : j < w.bwd.gates.length := by clear * - h1 h2; omega
           have hlt1 : i.val < (efTFNPCombined R w.instSize w.fwd w.bwd).gates.length := by
             dsimp only [efTFNPCombined, pairMultiCircuit]; rw [List.length_append, List.length_map]
-            dsimp only [verW] at h2; omega
+            exact h2
           have hCwG : Cw.gates[i.val] = shiftGateGate verW.gates.length w.bwd.gates[j] := by
-            have hge1 : verW.gates.length ≤ i.val := by omega
+            have hge1 : verW.gates.length ≤ i.val := Nat.le_of_not_lt h1
             have hCwEq : Cw.gates = (efTFNPCombined R w.instSize w.fwd w.bwd).gates ++
                 (castAddMulti W φ.mc).gates.map (shiftGateGate (efTFNPCombined R w.instSize w.fwd w.bwd).gates.length) := rfl
             have hlenCw : i.val < ((efTFNPCombined R w.instSize w.fwd w.bwd).gates ++
                 (castAddMulti W φ.mc).gates.map (shiftGateGate (efTFNPCombined R w.instSize w.fwd w.bwd).gates.length)).length := by
-              rw [List.length_append]; omega
+              rw [List.length_append]; exact lt_add_r hlt1
             refine (getElem_of_list_eq hCwEq i.val i.isLt hlenCw).trans ?_
             rw [List.getElem_append_left hlt1]
             have h1Eq : (efTFNPCombined R w.instSize w.fwd w.bwd).gates =
                 verW.gates ++ w.bwd.gates.map (shiftGateGate verW.gates.length) := rfl
             have hlen1 : i.val < (verW.gates ++ w.bwd.gates.map (shiftGateGate verW.gates.length)).length := by
-              rw [List.length_append, List.length_map]; omega
+              rw [List.length_append, List.length_map]; exact h2
             refine (getElem_of_list_eq h1Eq i.val hlt1 hlen1).trans ?_
             rw [List.getElem_append_right hge1, List.getElem_map]
-          have hgsG : gsExtra[j]'(by omega) = mapAndShiftGate liftXY 0 w.bwd.gates[j] := by
-            have hj1 : j < (w.bwd.gates.map (mapAndShiftGate liftXY 0)).length := by simpa using hj
+          have hjE : j < E := by rw [hELen]; exact lt_add_r hj
+          have hgsG : gsExtra[j]'hjE = mapAndShiftGate liftXY 0 w.bwd.gates[j] := by
+            have hj1 : j < (w.bwd.gates.map (mapAndShiftGate liftXY 0)).length := by rw [List.length_map]; exact hj
             have hgsEq : gsExtra = w.bwd.gates.map (mapAndShiftGate liftXY 0) ++
                 φ.mc.gates.map (mapAndShiftGate liftX w.bwd.gates.length) := rfl
             have hlenG : j < (w.bwd.gates.map (mapAndShiftGate liftXY 0) ++
                 φ.mc.gates.map (mapAndShiftGate liftX w.bwd.gates.length)).length := by
-              rw [List.length_append]; omega
-            refine (getElem_of_list_eq hgsEq j (by omega) hlenG).trans ?_
+              rw [List.length_append]; exact lt_add_r hj1
+            refine (getElem_of_list_eq hgsEq j hjE hlenG).trans ?_
             rw [List.getElem_append_left hj1, List.getElem_map]
-          have hmemE : fregeIff (.var ⟨(N' + M') + j, by omega⟩) (gateToFrege E (gsExtra[j]'(by omega))) ∈ hypsE :=
-            List.mem_append_left _ (List.mem_map.mpr ⟨⟨j, by omega⟩, List.mem_finRange _, rfl⟩)
+          have hmemE : fregeIff (.var ⟨(N' + M') + j, Nat.add_lt_add_left hjE _⟩) (gateToFrege E (gsExtra[j]'hjE)) ∈ hypsE :=
+            List.mem_append_left _ (List.mem_map.mpr ⟨⟨j, hjE⟩, List.mem_finRange _, rfl⟩)
           have hgtV : w.bwd.gates[j].valid w.bwd.gates.length = true :=
             interpGate_valid_mono (Nat.le_of_lt hj) (w.bwd_wf.2 j hj)
-          have hEqL : substFormula σw (fregeIff (.var ⟨Nw + i.val, by omega⟩) (gateToFrege Mw Cw.gates[i.val])) =
-              fregeIff (.var ⟨(N' + M') + j, by omega⟩) (gateToFrege E (gsExtra[j]'(by omega))) := by
+          have hbwdMw : w.bwd.gates.length ≤ Mw := by rw [hCwLen]; exact le_add_r (Nat.le_add_left _ _)
+          have hEqL : substFormula σw (fregeIff (.var ⟨Nw + i.val, Nat.add_lt_add_left i.isLt _⟩) (gateToFrege Mw Cw.gates[i.val])) =
+              fregeIff (.var ⟨(N' + M') + j, Nat.add_lt_add_left hjE _⟩) (gateToFrege E (gsExtra[j]'hjE)) := by
             rw [hCwG, hgsG, substFormula_var_fregeIff]
             congr 1
             · dsimp only [σw, j]
-              simp only [show ¬ Nw + i.val < Nw by omega, ↓reduceDIte, Nat.add_sub_cancel_left, h1, h2]
-            · rw [gateToFrege_mapAndShiftGate liftXY 0 w.bwd.gates[j] (interpGate_valid_mono (by omega) hgtV) (Nat.zero_le _)]
+              simp only [nlt_l1, ↓reduceDIte, Nat.add_sub_cancel_left, h1, h2]
+            · rw [gateToFrege_mapAndShiftGate liftXY 0 w.bwd.gates[j]
+                (interpGate_valid_mono (by rw [Nat.sub_zero, hELen]; exact Nat.le_add_right _ _) hgtV) (Nat.zero_le _)]
               have hwEq : ∀ (w0 : InterpWire Nw), w0.valid w.bwd.gates.length = true →
                   substFormula σw (wireToFrege Mw (shiftGateWire verW.gates.length w0)) =
-                    wireFormula (fun v => FregeFormula.var ⟨(liftXY v).val, by omega⟩)
-                      (fun v => (FregeFormula.var ⟨(liftXY v).val, by omega⟩).neg)
-                      (fun k => if hk : 0 + k < E then FregeFormula.var ⟨(N' + M') + (0 + k), by omega⟩ else .falsum) w0 := by
+                    wireFormula (fun v => FregeFormula.var ⟨(liftXY v).val, lt_add_r (liftXY v).isLt⟩)
+                      (fun v => (FregeFormula.var ⟨(liftXY v).val, lt_add_r (liftXY v).isLt⟩).neg)
+                      (fun k => if hk : 0 + k < E then FregeFormula.var ⟨(N' + M') + (0 + k), Nat.add_lt_add_left hk _⟩ else .falsum) w0 := by
                 intro w0 hw0
                 rcases w0 with b | ⟨v, s⟩ | k
                 · cases b <;> rfl
@@ -17622,11 +17567,9 @@ private theorem dir1_rename_soundDeriv (R : CircuitTFNP) {n K : Nat}
                     simp only [Fin.val_castAdd, v.isLt, ↓reduceDIte]; rfl
                 · have hk : k < w.bwd.gates.length := of_decide_eq_true hw0
                   dsimp only [shiftGateWire, wireToFrege, wireFormula]
-                  simp only [show verW.gates.length + k < Mw by omega, Nat.zero_add, show k < E by omega, ↓reduceDIte,
-                    substFormula, σw]
-                  simp only [show ¬ Nw + (verW.gates.length + k) < Nw by omega, ↓reduceDIte,
-                    Nat.add_sub_cancel_left, show ¬ verW.gates.length + k < verW.gates.length by omega,
-                    show verW.gates.length + k < verW.gates.length + w.bwd.gates.length by omega]
+                  simp only [show verW.gates.length + k < Mw by rw [hCwLen]; exact lt_add_r (Nat.add_lt_add_left hk _),
+                    Nat.zero_add, show k < E by rw [hELen]; exact lt_add_r hk, ↓reduceDIte, substFormula, σw]
+                  simp only [nlt_l1, ↓reduceDIte, Nat.add_sub_cancel_left, Nat.add_lt_add_left hk _]
               cases hg0 : w.bwd.gates[j] with
               | not w0 =>
                   rw [hg0] at hgtV
@@ -17645,75 +17588,81 @@ private theorem dir1_rename_soundDeriv (R : CircuitTFNP) {n K : Nat}
           rw [hEqL]; exact hmemE
         · let off1 := verW.gates.length + w.bwd.gates.length
           let k := i.val - off1
-          have hk : k < G := by omega
+          have hk : k < G := by have hi := i.isLt; change i.val < Mw at hi; rw [hCwLen] at hi; clear * - h2 hi; omega
           have hoff1 : (efTFNPCombined R w.instSize w.fwd w.bwd).gates.length = off1 := by
             dsimp only [efTFNPCombined, pairMultiCircuit, off1, verW]
             rw [List.length_append, List.length_map]
           have hCwG : Cw.gates[i.val] = shiftGateGate off1 (castAddGate W φ.mc.gates[k]) := by
-            have hge1 : (efTFNPCombined R w.instSize w.fwd w.bwd).gates.length ≤ i.val := by rw [hoff1]; omega
+            have hge1 : (efTFNPCombined R w.instSize w.fwd w.bwd).gates.length ≤ i.val := by rw [hoff1]; exact Nat.le_of_not_lt h2
             have hCwEq : Cw.gates = (efTFNPCombined R w.instSize w.fwd w.bwd).gates ++
                 (castAddMulti W φ.mc).gates.map (shiftGateGate (efTFNPCombined R w.instSize w.fwd w.bwd).gates.length) := rfl
             have hlenCw : i.val < ((efTFNPCombined R w.instSize w.fwd w.bwd).gates ++
                 (castAddMulti W φ.mc).gates.map (shiftGateGate (efTFNPCombined R w.instSize w.fwd w.bwd).gates.length)).length := by
-              rw [List.length_append, List.length_map, hoff1]; dsimp only [castAddMulti]; rw [List.length_map]; omega
+              rw [List.length_append, List.length_map, hoff1]; dsimp only [castAddMulti]; rw [List.length_map]; have hi := i.isLt; change i.val < Mw at hi; rw [hCwLen] at hi; exact hi
             refine (getElem_of_list_eq hCwEq i.val i.isLt hlenCw).trans ?_
             rw [List.getElem_append_right hge1, List.getElem_map]
             have hCastEq : (castAddMulti W φ.mc).gates = φ.mc.gates.map (castAddGate W) := rfl
             have hsub : i.val - (efTFNPCombined R w.instSize w.fwd w.bwd).gates.length <
-                (φ.mc.gates.map (castAddGate W)).length := by rw [List.length_map, hoff1]; omega
+                (φ.mc.gates.map (castAddGate W)).length := by rw [List.length_map, hoff1]; exact hk
             refine (congrArg (shiftGateGate _) (getElem_of_list_eq hCastEq _ _ hsub)).trans ?_
             rw [List.getElem_map]
             have hIdx : i.val - (efTFNPCombined R w.instSize w.fwd w.bwd).gates.length = k := by rw [hoff1]
             rw [getElem_congr_idx φ.mc.gates _ hk hIdx, hoff1]
-          have hgsG : gsExtra[w.bwd.gates.length + k]'(by omega) = mapAndShiftGate liftX w.bwd.gates.length φ.mc.gates[k] := by
-            have hge : (w.bwd.gates.map (mapAndShiftGate liftXY 0)).length ≤ w.bwd.gates.length + k := by simp
+          have hkE : w.bwd.gates.length + k < E := by rw [hELen]; exact Nat.add_lt_add_left hk _
+          have hgsG : gsExtra[w.bwd.gates.length + k]'hkE = mapAndShiftGate liftX w.bwd.gates.length φ.mc.gates[k] := by
+            have hge : (w.bwd.gates.map (mapAndShiftGate liftXY 0)).length ≤ w.bwd.gates.length + k := by
+              rw [List.length_map]; exact Nat.le_add_right _ _
             have hgsEq : gsExtra = w.bwd.gates.map (mapAndShiftGate liftXY 0) ++
                 φ.mc.gates.map (mapAndShiftGate liftX w.bwd.gates.length) := rfl
             have hlenG : w.bwd.gates.length + k < (w.bwd.gates.map (mapAndShiftGate liftXY 0) ++
                 φ.mc.gates.map (mapAndShiftGate liftX w.bwd.gates.length)).length := by
-              rw [List.length_append, List.length_map, List.length_map]; omega
-            refine (getElem_of_list_eq hgsEq (w.bwd.gates.length + k) (by omega) hlenG).trans ?_
+              rw [List.length_append, List.length_map, List.length_map]; exact Nat.add_lt_add_left hk _
+            refine (getElem_of_list_eq hgsEq (w.bwd.gates.length + k) hkE hlenG).trans ?_
             rw [List.getElem_append_right hge, List.getElem_map]
             congr 1
-            exact getElem_congr_idx φ.mc.gates _ hk (by simp)
-          have hmemE : fregeIff (.var ⟨(N' + M') + (w.bwd.gates.length + k), by omega⟩)
-              (gateToFrege E (gsExtra[w.bwd.gates.length + k]'(by omega))) ∈ hypsE :=
-            List.mem_append_left _ (List.mem_map.mpr ⟨⟨w.bwd.gates.length + k, by omega⟩, List.mem_finRange _, rfl⟩)
+            exact getElem_congr_idx φ.mc.gates _ hk (by rw [List.length_map]; exact Nat.add_sub_cancel_left _ _)
+          have hmemE : fregeIff (.var ⟨(N' + M') + (w.bwd.gates.length + k), Nat.add_lt_add_left hkE _⟩)
+              (gateToFrege E (gsExtra[w.bwd.gates.length + k]'hkE)) ∈ hypsE :=
+            List.mem_append_left _ (List.mem_map.mpr ⟨⟨w.bwd.gates.length + k, hkE⟩, List.mem_finRange _, rfl⟩)
           have hgtV : φ.mc.gates[k].valid G = true := interpGate_valid_mono (Nat.le_of_lt hk) (φ.wf.2 k hk)
-          have hEqL : substFormula σw (fregeIff (.var ⟨Nw + i.val, by omega⟩) (gateToFrege Mw Cw.gates[i.val])) =
-              fregeIff (.var ⟨(N' + M') + (w.bwd.gates.length + k), by omega⟩)
-                (gateToFrege E (gsExtra[w.bwd.gates.length + k]'(by omega))) := by
+          have hGMw : G ≤ Mw := by rw [hCwLen]; exact Nat.le_add_left _ _
+          have hGE : w.bwd.gates.length ≤ E := by rw [hELen]; exact Nat.le_add_right _ _
+          have hEqL : substFormula σw (fregeIff (.var ⟨Nw + i.val, Nat.add_lt_add_left i.isLt _⟩) (gateToFrege Mw Cw.gates[i.val])) =
+              fregeIff (.var ⟨(N' + M') + (w.bwd.gates.length + k), Nat.add_lt_add_left hkE _⟩)
+                (gateToFrege E (gsExtra[w.bwd.gates.length + k]'hkE)) := by
             rw [hCwG, hgsG, substFormula_var_fregeIff]
             congr 1
             · dsimp only [σw, k, off1]
-              simp only [show ¬ Nw + i.val < Nw by omega, ↓reduceDIte, Nat.add_sub_cancel_left, h1, h2]
-              congr 1; exact Fin.ext (by simp only [Fin.val_mk]; omega)
+              simp only [nlt_l1, ↓reduceDIte, Nat.add_sub_cancel_left, h1, h2]
+              congr 1; exact Fin.ext (by simp only [Fin.val_mk]; rw [Nat.add_assoc])
             · rw [gateToFrege_mapAndShiftGate liftX w.bwd.gates.length φ.mc.gates[k]
-                (interpGate_valid_mono (by omega) hgtV) (by omega)]
+                (by rw [hELen, Nat.add_sub_cancel_left]; exact hgtV) hGE]
               have hwEq : ∀ (w0 : InterpWire n), w0.valid G = true →
                   substFormula σw (wireToFrege Mw (shiftGateWire off1 (castAddWire W w0))) =
-                    wireFormula (fun v => FregeFormula.var ⟨(liftX v).val, by omega⟩)
-                      (fun v => (FregeFormula.var ⟨(liftX v).val, by omega⟩).neg)
+                    wireFormula (fun v => FregeFormula.var ⟨(liftX v).val, lt_add_r (liftX v).isLt⟩)
+                      (fun v => (FregeFormula.var ⟨(liftX v).val, lt_add_r (liftX v).isLt⟩).neg)
                       (fun j => if hj : w.bwd.gates.length + j < E then
-                        FregeFormula.var ⟨(N' + M') + (w.bwd.gates.length + j), by omega⟩ else .falsum) w0 := by
+                        FregeFormula.var ⟨(N' + M') + (w.bwd.gates.length + j), Nat.add_lt_add_left hj _⟩ else .falsum) w0 := by
                 intro w0 hw0
                 rcases w0 with b | ⟨v, s⟩ | j
                 · cases b <;> rfl
                 · cases s
                   · dsimp only [castAddWire, shiftGateWire, wireToFrege, wireFormula, substFormula,
                       FregeFormula.neg, σw, liftX, mapXY]
-                    simp only [Fin.val_castAdd, show v.val < Nw by omega, v.isLt, ↓reduceDIte]
+                    simp only [Fin.val_castAdd, show v.val < Nw from lt_add_r v.isLt, v.isLt, ↓reduceDIte]
                   · dsimp only [castAddWire, shiftGateWire, wireToFrege, wireFormula, substFormula,
                       σw, liftX, mapXY]
-                    simp only [Fin.val_castAdd, show v.val < Nw by omega, v.isLt, ↓reduceDIte]
+                    simp only [Fin.val_castAdd, show v.val < Nw from lt_add_r v.isLt, v.isLt, ↓reduceDIte]
                 · have hj : j < G := of_decide_eq_true hw0
                   dsimp only [castAddWire, shiftGateWire, wireToFrege, wireFormula]
-                  simp only [show off1 + j < Mw by omega, show w.bwd.gates.length + j < E by omega,
+                  simp only [show off1 + j < Mw by rw [hCwLen]; exact Nat.add_lt_add_left hj _,
+                    show w.bwd.gates.length + j < E by rw [hELen]; exact Nat.add_lt_add_left hj _,
                     ↓reduceDIte, substFormula, σw]
-                  simp only [show ¬ Nw + (off1 + j) < Nw by omega, ↓reduceDIte, Nat.add_sub_cancel_left,
-                    show ¬ off1 + j < verW.gates.length by omega,
-                    show ¬ off1 + j < verW.gates.length + w.bwd.gates.length by omega]
-                  congr 1; exact Fin.ext (by simp only [Fin.val_mk, off1]; omega)
+                  simp only [nlt_l1, ↓reduceDIte, Nat.add_sub_cancel_left,
+                    show ¬ off1 + j < verW.gates.length from
+                      Nat.not_lt.mpr (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ _)),
+                    show ¬ off1 + j < verW.gates.length + w.bwd.gates.length from nlt_l1]
+                  congr 1; exact Fin.ext (by dsimp only [off1]; rw [Nat.add_sub_cancel_left, Nat.add_assoc])
               cases hg0 : φ.mc.gates[k] with
               | not w0 =>
                   rw [hg0] at hgtV
@@ -17755,23 +17704,24 @@ private theorem dir1_rename_soundDeriv (R : CircuitTFNP) {n K : Nat}
         · rw [hwo] at hVwf
           have hk : k < verW.gates.length := of_decide_eq_true hVwf
           dsimp only [mapAndShiftWire, wireToFrege]
-          simp only [show k < Mw by omega, Nat.zero_add, show k < M' by omega, ↓reduceDIte, substFormula, σw,
+          simp only [show k < Mw by rw [hCwLen]; exact lt_add_r (lt_add_r hk), Nat.zero_add,
+            show k < M' by rw [hC'Len, hverLen]; exact lt_add_r hk, ↓reduceDIte, substFormula, σw,
             liftFormula, Fin.castAdd_mk]
-          simp only [show ¬ Nw + k < Nw by omega, ↓reduceDIte, Nat.add_sub_cancel_left, hk]
+          simp only [nlt_l1, ↓reduceDIte, Nat.add_sub_cancel_left, hk]
           rfl
       rw [hEqV]
       exact List.mem_append_right _ (List.mem_map.mpr ⟨_, List.mem_append_right _ List.mem_cons_self, rfl⟩)
   let dW0 : EFDeriv hypsE (substFormula σw (efSigma1GoalDisj R φ w.fwd w.bwd)) :=
     efDeriv_weaken hHypsSub (substEFDeriv σw w.soundDeriv)
-  let varF : Fin (n + G) → FregeFormula L := fun v => .var ⟨v.val, by omega⟩
+  let varF : Fin (n + G) → FregeFormula L := fun v => .var ⟨v.val, lt_add_r (lt_add_r (lt_add_r v.isLt))⟩
   let mcG : Nat → FregeFormula L := fun k =>
-    if hk : k < G then .var ⟨(N' + M') + (w.bwd.gates.length + k), by omega⟩ else .falsum
+    if hk : k < G then .var ⟨(N' + M') + (w.bwd.gates.length + k), Nat.add_lt_add_left (by rw [hELen]; exact Nat.add_lt_add_left hk _) _⟩ else .falsum
   let bwdF : Fin K → FregeFormula L := fun i =>
     substFormula σw (wireToFrege Mw (Cw.outputs.getD (1 + i.val) (.const false)))
   have hGoalEq : substFormula σw (efSigma1GoalDisj R φ w.fwd w.bwd) =
       fregeDisj ((List.finRange K).map (fun i : Fin K =>
-        fregeAnd (bwdF i) (wireFormula (fun v : Fin n => varF ⟨v.val, by omega⟩)
-          (fun v : Fin n => (varF ⟨v.val, by omega⟩).neg) mcG
+        fregeAnd (bwdF i) (wireFormula (fun v : Fin n => varF ⟨v.val, lt_add_r v.isLt⟩)
+          (fun v : Fin n => (varF ⟨v.val, lt_add_r v.isLt⟩).neg) mcG
           (φ.mc.outputs.get ⟨i.val, by rw [φ.mc.outputs_len]; exact i.isLt⟩)))) := by
     dsimp only [efSigma1GoalDisj, bwdF]
     rw [substFormula_fregeDisj, List.map_map]
@@ -17786,26 +17736,27 @@ private theorem dir1_rename_soundDeriv (R : CircuitTFNP) {n K : Nat}
       rw [List.length_append, List.length_map]
     have hOutMc : Cw.outputs.getD (1 + K + i.val) (.const false) =
         shiftGateWire off1 (castAddWire W (φ.mc.outputs.get ⟨i.val, by rw [φ.mc.outputs_len]; exact i.isLt⟩)) := by
-      have hlt : 1 + K + i.val < Cw.outputs.length := by rw [Cw.outputs_len]; omega
+      have hlt : 1 + K + i.val < Cw.outputs.length := by rw [Cw.outputs_len]; exact Nat.add_lt_add_left i.isLt (1 + K)
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt, Option.getD_some]
       dsimp only [Cw, efSigma1Combined, pairMultiCircuit]
       have hlenL : (efTFNPCombined R w.instSize w.fwd w.bwd).outputs.length = 1 + K :=
         (efTFNPCombined R w.instSize w.fwd w.bwd).outputs_len
-      have hgeL : (efTFNPCombined R w.instSize w.fwd w.bwd).outputs.length ≤ 1 + K + i.val := by rw [hlenL]; omega
+      have hgeL : (efTFNPCombined R w.instSize w.fwd w.bwd).outputs.length ≤ 1 + K + i.val := by
+        rw [hlenL]; exact Nat.le_add_right _ _
       have hCwOutEq : Cw.outputs = (efTFNPCombined R w.instSize w.fwd w.bwd).outputs ++
           (castAddMulti W φ.mc).outputs.map (shiftGateWire (efTFNPCombined R w.instSize w.fwd w.bwd).gates.length) := rfl
       have hlenOut : 1 + K + i.val < ((efTFNPCombined R w.instSize w.fwd w.bwd).outputs ++
           (castAddMulti W φ.mc).outputs.map (shiftGateWire (efTFNPCombined R w.instSize w.fwd w.bwd).gates.length)).length := by
-        rw [List.length_append, List.length_map, hlenL, (castAddMulti W φ.mc).outputs_len]; omega
+        rw [List.length_append, List.length_map, hlenL, (castAddMulti W φ.mc).outputs_len]; exact Nat.add_lt_add_left i.isLt (1 + K)
       refine (getElem_of_list_eq hCwOutEq (1 + K + i.val) hlt hlenOut).trans ?_
       rw [List.getElem_append_right hgeL, List.getElem_map]
       have hCastOutEq : (castAddMulti W φ.mc).outputs = φ.mc.outputs.map (castAddWire W) := rfl
       have hsub : 1 + K + i.val - (efTFNPCombined R w.instSize w.fwd w.bwd).outputs.length <
-          (φ.mc.outputs.map (castAddWire W)).length := by rw [List.length_map, hlenL, φ.mc.outputs_len]; omega
+          (φ.mc.outputs.map (castAddWire W)).length := by rw [List.length_map, hlenL, φ.mc.outputs_len, Nat.add_sub_cancel_left]; exact i.isLt
       refine (congrArg (shiftGateWire _) (getElem_of_list_eq hCastOutEq _ _ hsub)).trans ?_
       rw [List.getElem_map, hoff1]
       exact congrArg (shiftGateWire off1)
-        (congrArg (castAddWire W) (getElem_congr_idx φ.mc.outputs _ (by rw [φ.mc.outputs_len]; exact i.isLt) (by omega)))
+        (congrArg (castAddWire W) (getElem_congr_idx φ.mc.outputs _ (by rw [φ.mc.outputs_len]; exact i.isLt) (by rw [hlenL, Nat.add_sub_cancel_left])))
     rw [hOutMc]
     have hwV : (φ.mc.outputs.get ⟨i.val, by rw [φ.mc.outputs_len]; exact i.isLt⟩).valid G = true :=
       φ.wf.1 _ (List.getElem_mem _)
@@ -17813,24 +17764,23 @@ private theorem dir1_rename_soundDeriv (R : CircuitTFNP) {n K : Nat}
     · cases b <;> rfl
     · cases s
       · dsimp only [castAddWire, shiftGateWire, wireToFrege, wireFormula, substFormula, FregeFormula.neg, σw, varF, mapXY]
-        simp only [Fin.val_castAdd, show v.val < Nw by omega, v.isLt, ↓reduceDIte]
+        simp only [Fin.val_castAdd, show v.val < Nw from lt_add_r v.isLt, v.isLt, ↓reduceDIte]
       · dsimp only [castAddWire, shiftGateWire, wireToFrege, wireFormula, substFormula, σw, varF, mapXY]
-        simp only [Fin.val_castAdd, show v.val < Nw by omega, v.isLt, ↓reduceDIte]
+        simp only [Fin.val_castAdd, show v.val < Nw from lt_add_r v.isLt, v.isLt, ↓reduceDIte]
     · rw [hw0] at hwV
       have hk : k < G := of_decide_eq_true hwV
       have hMwLt : off1 + k < (efSigma1Combined R φ w.instSize w.fwd w.bwd).gates.length := by
-        change off1 + k < Mw; omega
-      dsimp only [castAddWire, shiftGateWire, wireToFrege, wireFormula, mcG]
-      simp only [hMwLt, hk, ↓reduceDIte, substFormula, σw,
-        show ¬ (n + R.outLen w.instSize) + (off1 + k) < Nw by dsimp only [Nw, W]; omega,
-        show (n + R.outLen w.instSize) + (off1 + k) - Nw = off1 + k by dsimp only [Nw, W]; omega,
-        show ¬ off1 + k < verW.gates.length by omega,
-        show ¬ off1 + k < verW.gates.length + w.bwd.gates.length by omega]
-      exact congrArg FregeFormula.var (Fin.ext (by dsimp only [off1]; omega))
+        change off1 + k < Mw; rw [hCwLen]; exact Nat.add_lt_add_left hk off1
+      dsimp only [castAddWire, shiftGateWire, wireToFrege, wireFormula, mcG, off1, Nw, W] at hMwLt ⊢
+      simp only [hMwLt, hk, ↓reduceDIte, substFormula, σw, Nw, W, nlt_l1, Nat.add_sub_cancel_left,
+        show ¬ (verW.gates.length + w.bwd.gates.length) + k < verW.gates.length from nlt_l2,
+        Nat.not_lt.mpr (Nat.le_add_right (verW.gates.length + w.bwd.gates.length) k)]
+      apply congrArg FregeFormula.var
+      apply Fin.ext
+      dsimp only
+      exact Nat.add_assoc _ _ _
   refine ⟨bwdF, efDeriv_cast hGoalEq dW0, ?_⟩
-  rw [efDeriv_cast_size]
-  dsimp only [dW0]
-  rw [efDeriv_weaken_size, substEFDeriv_size]
+  exact (efDeriv_cast_size _ _).trans ((efDeriv_weaken_size _ _).trans (substEFDeriv_size _ _))
 
 private theorem dir1_mcEq (R : CircuitTFNP) {n K : Nat}
     (φ : BoundedSigma1Formula n K) (w : WitnessesSigma1ViaEFTFNP R φ) :
@@ -17885,7 +17835,8 @@ private theorem dir1_mcEq (R : CircuitTFNP) {n K : Nat}
       (gateToFrege E (gsExtra[w.bwd.gates.length + idx]'(by omega))) ∈ hypsE :=
     List.mem_append_left _ (List.mem_map.mpr ⟨⟨w.bwd.gates.length + idx, by omega⟩, List.mem_finRange _, rfl⟩)
   have hgsG : gsExtra[w.bwd.gates.length + idx]'(by omega) = mapAndShiftGate liftX w.bwd.gates.length φ.mc.gates[idx] := by
-    have hge : (w.bwd.gates.map (mapAndShiftGate liftXY 0)).length ≤ w.bwd.gates.length + idx := by simp
+    have hge : (w.bwd.gates.map (mapAndShiftGate liftXY 0)).length ≤ w.bwd.gates.length + idx := by
+      rw [List.length_map]; exact Nat.le_add_right _ _
     have hgsEq : gsExtra = w.bwd.gates.map (mapAndShiftGate liftXY 0) ++
         φ.mc.gates.map (mapAndShiftGate liftX w.bwd.gates.length) := rfl
     have hlenG : w.bwd.gates.length + idx < (w.bwd.gates.map (mapAndShiftGate liftXY 0) ++
@@ -17996,8 +17947,7 @@ private theorem dir1_outMap {n K L : Nat} (φ : BoundedSigma1Formula n K)
           ((gateMatchConj varG mcG G).imp cnfDisj) =
           goalItems[j.val].imp ((gateMatchConj varG mcG G).imp cnfDisj) :=
         congrArg (fun x => x.imp ((gateMatchConj varG mcG G).imp cnfDisj)) hEqItem.symm
-      exact ⟨efDeriv_cast hCastI di,
-        (efDeriv_cast_extCount _ _).trans hdi0, (efDeriv_cast_size _ _).symm ▸ hdiS⟩
+      exact ⟨efDeriv_cast hCastI di, efDeriv_cast_ext0 hdi0, efDeriv_cast_size_le hdiS⟩
   rw [hlenG] at hdS
   exact ⟨d, hd0, hdS⟩
 
@@ -18263,7 +18213,7 @@ private def dir2Bwd (R : CircuitTFNP) {n K : Nat} (φ : BoundedSigma1Formula n K
       match findSigma1OutIdx φ i with
       | some k => raw.outputs.getD ((sigma1GateClauses φ).length + k) (.const false)
       | none => .const false)
-    outputs_len := by simp }
+    outputs_len := (List.length_map _).trans List.length_finRange }
 
 private theorem dir2Bwd_wf (R : CircuitTFNP) {n K : Nat} (φ : BoundedSigma1Formula n K)
     (π : EFTFNPProof R (witnessFailureCNF φ)) : (dir2Bwd R φ π).WellFormed := by
@@ -18387,15 +18337,13 @@ private def dir2_copy_iff {n K W : Nat} (φ : BoundedSigma1Formula n K)
     simp only [hidx, ↓reduceDIte]
     exact hmem
   let res := multiCircuit_congr_cut_bundle φ.mc φ.wf bPos bNeg bPos bNeg (gOf off₁ h1) (gOf off₂ h2) hyps 640
-    (fun v => ⟨efDeriv_iff_refl hyps (bPos v), efDeriv_iff_refl_ext0 _ _, efDeriv_iff_refl_size_le _ _⟩)
-    (fun v => ⟨efDeriv_iff_refl hyps (bNeg v), efDeriv_iff_refl_ext0 _ _, efDeriv_iff_refl_size_le _ _⟩)
+    (fun v => efIff_refl_bundle hyps (bPos v)) (fun v => efIff_refl_bundle hyps (bNeg v))
     (hEqOf off₁ h1 hM1) (hEqOf off₂ h2 hM2) (.gate k) (decide_eq_true hk)
   have hCast : fregeIff (wireFormula bPos bNeg (gOf off₁ h1) (.gate k))
       (wireFormula bPos bNeg (gOf off₂ h2) (.gate k)) =
       fregeIff (.var ⟨(n + W) + (off₁ + k), by omega⟩) (.var ⟨(n + W) + (off₂ + k), by omega⟩) := by
     dsimp only [wireFormula, gOf]; simp only [hk, ↓reduceDIte]
-  exact ⟨efDeriv_cast hCast res.1, (efDeriv_cast_extCount _ _).trans res.2.1,
-    (efDeriv_cast_size _ _).symm ▸ res.2.2⟩
+  exact ⟨efDeriv_cast hCast res.1, efDeriv_cast_ext0 res.2.1, efDeriv_cast_size_le res.2.2⟩
 
 private def dir2Sigma (R : CircuitTFNP) {n K : Nat} (φ : BoundedSigma1Formula n K)
     (π : EFTFNPProof R (witnessFailureCNF φ)) :
@@ -18445,6 +18393,11 @@ private def dir2Sigma (R : CircuitTFNP) {n K : Nat} (φ : BoundedSigma1Formula n
       else
         .var ⟨N_sig + (offBwd + deltaBwd + (idx - verPi.gates.length)), by omega⟩
 
+private theorem dir2_bcopy_le {B : Nat} : 2 * (B + 20001) + 24750000 ≤ 2 * B + 29000000 := by omega
+private theorem dir2_subst_le {B : Nat} : 2 * (B + 4260000) + 16300000 ≤ 2 * B + 29000000 := by omega
+private theorem dir2_trans_le {B d : Nat} (hd : d ≤ B + 4260000) : d + 4230006 ≤ 2 * B + 29000000 := by omega
+private theorem dir2_ver_le {B : Nat} : 1 + (B + 4260000 + 640 + 1501) + 1 ≤ 2 * B + 29000000 := by omega
+
 private theorem dir2_cut_soundDeriv (R : CircuitTFNP) {n K : Nat}
     (φ : BoundedSigma1Formula n K) (π : EFTFNPProof R (witnessFailureCNF φ)) :
     let fwdSig := dir2Fwd R φ π
@@ -18463,29 +18416,22 @@ private theorem dir2_cut_soundDeriv (R : CircuitTFNP) {n K : Nat}
           (wireToFrege M_sig (shiftGateWire (interpToMulti (composeSplitCircuit fwdSig (R.verifier π.instSize))).gates.length
             ((dir2BwdRaw R φ π).outputs.getD j.val (.const false))))),
           dB.extCount = 0 ∧ dB.size ≤ Bcopy + 4260000 := by
-  dsimp only
+  intro fwdSig bwdSig C_sig M_sig hypsSig Bcopy
   let G := φ.mc.gates.length
   let cnf := witnessFailureCNF φ
   let W := R.outLen π.instSize
-  let fwdSig := dir2Fwd R φ π
   let bwdRaw := dir2BwdRaw R φ π
-  let bwdSig := dir2Bwd R φ π
   let verPi := interpToMulti (composeSplitCircuit π.fwd (R.verifier π.instSize))
   let verSig := interpToMulti (composeSplitCircuit fwdSig (R.verifier π.instSize))
   let C_pi := efTFNPCombined R π.instSize π.fwd π.bwd
-  let C_sig := efSigma1Combined R φ π.instSize fwdSig bwdSig
   let N_pi := (n + G) + W
   let N_sig := n + W
   let M_pi := C_pi.gates.length
-  let M_sig := C_sig.gates.length
   let deltaFwd := G + (n + G)
   let offBwd := verSig.gates.length
   let deltaBwd := G + ((n + G) + W)
   let offMc := verSig.gates.length + bwdSig.gates.length
   let σ := dir2Sigma R φ π
-  let hypsSig : List (FregeFormula (N_sig + M_sig)) :=
-    gateEquivHyps C_sig.gates ++ [wireToFrege M_sig (C_sig.outputs.getD 0 (.const false))]
-  let Bcopy := (2 * n + hypsSig.length) * 641 + (2 * n + (gateCongrStepConst + 2) * G + 643) + 3
   have hVerPiEq : verPi.gates.length = (interpToMulti (composeSplitCircuit π.fwd (R.verifier π.instSize))).gates.length := rfl
   have hVerPiLen : verPi.gates.length = π.fwd.gates.length + (π.instSize + W) + (R.verifier π.instSize).gates.length := by
     dsimp only [verPi, interpToMulti, composeSplitCircuit, substMultiCircuit, castAddMulti]
@@ -18497,8 +18443,8 @@ private theorem dir2_cut_soundDeriv (R : CircuitTFNP) {n K : Nat}
   have hBwdSigLen : bwdSig.gates.length = deltaBwd + π.bwd.gates.length := by
     dsimp only [bwdSig, dir2Bwd, dir2BwdRaw, substMultiCircuit, deltaBwd, G, W]
     simp only [List.length_append, List.length_map, List.length_finRange]
-  have hMSigLen : M_sig = verSig.gates.length + bwdSig.gates.length + G := by
-    dsimp only [M_sig, C_sig, efSigma1Combined, efTFNPCombined, pairMultiCircuit, castAddMulti, verSig, G]
+  have hMSigLen : C_sig.gates.length = verSig.gates.length + bwdSig.gates.length + G := by
+    dsimp only [C_sig, efSigma1Combined, efTFNPCombined, pairMultiCircuit, castAddMulti, verSig, G]
     simp only [List.length_append, List.length_map, Nat.add_assoc]
   have hMSigEq : M_sig = (efSigma1Combined R φ π.instSize (dir2Fwd R φ π) (dir2Bwd R φ π)).gates.length := rfl
   have hMPiEq : M_pi = (efTFNPCombined R π.instSize π.fwd π.bwd).gates.length := rfl
@@ -18511,45 +18457,47 @@ private theorem dir2_cut_soundDeriv (R : CircuitTFNP) {n K : Nat}
   have hHypsGE0 : ∀ p ∈ gateEquivHyps C_sig.gates, p ∈ hypsSig := fun p hp => List.mem_append_left _ hp
   have hHypsGE : ∀ p ∈ gateEquivHyps C_sig.gates, liftFormula 0 p ∈ hypsSig := fun p hp => by
     rw [liftFormula_zero]; exact List.mem_append_left _ hp
-  have hCSig_ver : ∀ i (hi : i < verSig.gates.length), C_sig.gates[i]'(by omega) = verSig.gates[i]'hi := by
+  have hCSig_ver : ∀ i (hi : i < verSig.gates.length), C_sig.gates[i]'(by rw [hMSigLen]; exact lt_add_r (lt_add_r hi)) = verSig.gates[i]'hi := by
     intro i hi
     have hEq1 : C_sig.gates = (efTFNPCombined R π.instSize fwdSig bwdSig).gates ++
         (castAddMulti W φ.mc).gates.map (shiftGateGate (efTFNPCombined R π.instSize fwdSig bwdSig).gates.length) := rfl
     have hEq2 : (efTFNPCombined R π.instSize fwdSig bwdSig).gates =
         verSig.gates ++ bwdSig.gates.map (shiftGateGate verSig.gates.length) := rfl
-    refine (getElem_of_list_eq hEq1 i (by omega) (by rw [List.length_append]; omega)).trans ?_
-    rw [List.getElem_append_left (by omega)]
-    refine (getElem_of_list_eq hEq2 i (by omega) (by rw [List.length_append]; omega)).trans ?_
+    have hi12 : i < (efTFNPCombined R π.instSize fwdSig bwdSig).gates.length := by rw [hCSig12Len]; exact lt_add_r hi
+    refine (getElem_of_list_eq hEq1 i (by rw [hMSigLen]; exact lt_add_r (lt_add_r hi)) (by rw [List.length_append]; exact lt_add_r hi12)).trans ?_
+    rw [List.getElem_append_left hi12]
+    refine (getElem_of_list_eq hEq2 i hi12 (by rw [List.length_append]; exact lt_add_r hi)).trans ?_
     rw [List.getElem_append_left hi]
   have hCSig_bwd : ∀ i (hi : i < bwdSig.gates.length),
-      C_sig.gates[offBwd + i]'(by omega) = shiftGateGate offBwd (bwdRaw.gates[i]'hi) := by
+      C_sig.gates[offBwd + i]'(by rw [hMSigLen]; exact lt_add_r (Nat.add_lt_add_left hi _)) = shiftGateGate offBwd (bwdRaw.gates[i]'hi) := by
     intro i hi
     have hEq1 : C_sig.gates = (efTFNPCombined R π.instSize fwdSig bwdSig).gates ++
         (castAddMulti W φ.mc).gates.map (shiftGateGate (efTFNPCombined R π.instSize fwdSig bwdSig).gates.length) := rfl
     have hEq2 : (efTFNPCombined R π.instSize fwdSig bwdSig).gates =
         verSig.gates ++ bwdSig.gates.map (shiftGateGate verSig.gates.length) := rfl
-    refine (getElem_of_list_eq hEq1 (offBwd + i) (by omega) (by rw [List.length_append]; omega)).trans ?_
-    rw [List.getElem_append_left (by omega)]
-    refine (getElem_of_list_eq hEq2 (offBwd + i) (by omega) (by rw [List.length_append, List.length_map]; omega)).trans ?_
+    have hi12 : offBwd + i < (efTFNPCombined R π.instSize fwdSig bwdSig).gates.length := by rw [hCSig12Len]; exact Nat.add_lt_add_left hi _
+    refine (getElem_of_list_eq hEq1 (offBwd + i) (by rw [hMSigLen]; exact lt_add_r (Nat.add_lt_add_left hi _)) (by rw [List.length_append]; exact lt_add_r hi12)).trans ?_
+    rw [List.getElem_append_left hi12]
+    refine (getElem_of_list_eq hEq2 (offBwd + i) hi12 (by rw [List.length_append, List.length_map]; exact Nat.add_lt_add_left hi _)).trans ?_
     rw [List.getElem_append_right (Nat.le_add_right _ _), List.getElem_map]
     exact congrArg (shiftGateGate offBwd) (getElem_congr_idx bwdRaw.gates _ hi (Nat.add_sub_cancel_left _ _))
   have hCSig_mc : ∀ j (hj : j < G),
-      C_sig.gates[offMc + j]'(by omega) = shiftGateGate offMc (castAddGate W φ.mc.gates[j]) := by
+      C_sig.gates[offMc + j]'(by rw [hMSigLen]; exact Nat.add_lt_add_left hj _) = shiftGateGate offMc (castAddGate W φ.mc.gates[j]) := by
     intro j hj
     have hEq1 : C_sig.gates = (efTFNPCombined R π.instSize fwdSig bwdSig).gates ++
         (castAddMulti W φ.mc).gates.map (shiftGateGate (efTFNPCombined R π.instSize fwdSig bwdSig).gates.length) := rfl
     have hlen1 : offMc + j < ((efTFNPCombined R π.instSize fwdSig bwdSig).gates ++
         (castAddMulti W φ.mc).gates.map (shiftGateGate (efTFNPCombined R π.instSize fwdSig bwdSig).gates.length)).length := by
-      rw [List.length_append, List.length_map, hCSig12Len]; dsimp only [castAddMulti]; rw [List.length_map]; omega
-    refine (getElem_of_list_eq hEq1 (offMc + j) (by omega) hlen1).trans ?_
-    rw [List.getElem_append_right (by rw [hCSig12Len]; omega), List.getElem_map]
+      rw [List.length_append, List.length_map, hCSig12Len]; dsimp only [castAddMulti]; rw [List.length_map]; exact Nat.add_lt_add_left hj _
+    refine (getElem_of_list_eq hEq1 (offMc + j) (by rw [hMSigLen]; exact Nat.add_lt_add_left hj _) hlen1).trans ?_
+    rw [List.getElem_append_right (by rw [hCSig12Len]; exact Nat.le_add_right _ _), List.getElem_map]
     have hEqC : (castAddMulti W φ.mc).gates = φ.mc.gates.map (castAddGate W) := rfl
-    have hsub : offMc + j - (efTFNPCombined R π.instSize fwdSig bwdSig).gates.length = j := by rw [hCSig12Len]; omega
-    refine (congrArg (shiftGateGate _) (getElem_of_list_eq hEqC _ (by dsimp only [castAddMulti]; rw [List.length_map]; omega) (by rw [List.length_map]; omega))).trans ?_
+    have hsub : offMc + j - (efTFNPCombined R π.instSize fwdSig bwdSig).gates.length = j := by rw [hCSig12Len, Nat.add_sub_cancel_left]
+    refine (congrArg (shiftGateGate _) (getElem_of_list_eq hEqC _ (by dsimp only [castAddMulti]; rw [List.length_map, hsub]; exact hj) (by rw [List.length_map, hsub]; exact hj))).trans ?_
     rw [List.getElem_map, getElem_congr_idx φ.mc.gates _ hj hsub, hCSig12Len]
   let inWiresVSig : Fin (π.instSize + W) → InterpWire N_sig := fun v =>
     if h : v.val < π.instSize then (castAddMulti W fwdSig).outputs.get ⟨v.val, by rw [(castAddMulti W fwdSig).outputs_len]; exact h⟩
-    else .lit ⟨n + (v.val - π.instSize), by omega⟩ true
+    else .lit ⟨n + (v.val - π.instSize), by clear * - h; have := v.isLt; omega⟩ true
   have hCSig_fwdSubst : ∀ i (hi : i < (substMultiCircuit (φ.mc.gates.map (castAddGate W))
       (fun v => castAddWire W (sigma1InWires φ v)) π.fwd).gates.length),
       C_sig.gates[0 + i]'(by
@@ -18557,7 +18505,7 @@ private theorem dir2_cut_soundDeriv (R : CircuitTFNP) {n K : Nat}
             (fun v => castAddWire W (sigma1InWires φ v)) π.fwd).gates.length =
             deltaFwd + π.fwd.gates.length := by
           simp only [substMultiCircuit, List.length_append, List.length_map, List.length_finRange, deltaFwd, G]
-        omega) =
+        clear * - hMSigLen hVerSigLen hVerPiLen hlen hi; omega) =
       shiftGateGate 0 ((substMultiCircuit (φ.mc.gates.map (castAddGate W))
         (fun v => castAddWire W (sigma1InWires φ v)) π.fwd).gates[i]'hi) := by
     intro i hi
@@ -18567,42 +18515,46 @@ private theorem dir2_cut_soundDeriv (R : CircuitTFNP) {n K : Nat}
     have hiF : i < (castAddMulti W fwdSig).gates.length := by
       dsimp only [fwdSig, dir2Fwd]
       rw [dir2_castAddMulti_substMultiCircuit_gates]; exact hi
-    rw [getElem_congr_idx C_sig.gates _ (by omega) (Nat.zero_add i), shiftGateGate_zero, hCSig_ver i (by omega)]
+    have hiV0 : i < verSig.gates.length := by
+      dsimp only [verSig, interpToMulti, composeSplitCircuit, substMultiCircuit]
+      rw [List.length_append, List.length_append]; exact lt_add_r (lt_add_r hiF)
+    rw [getElem_congr_idx C_sig.gates _ (by rw [hMSigLen]; exact lt_add_r (lt_add_r hiV0)) (Nat.zero_add i), shiftGateGate_zero, hCSig_ver i hiV0]
     have hVerEq : verSig.gates =
         ((castAddMulti W fwdSig).gates ++ (List.finRange (π.instSize + W)).map (fun v => InterpGate.not (inWiresVSig v))) ++
           (R.verifier π.instSize).gates.map (substGate (castAddMulti W fwdSig).gates.length inWiresVSig) := rfl
     have hiV : i < (((castAddMulti W fwdSig).gates ++ (List.finRange (π.instSize + W)).map (fun v => InterpGate.not (inWiresVSig v))) ++
         (R.verifier π.instSize).gates.map (substGate (castAddMulti W fwdSig).gates.length inWiresVSig)).length := by
-      rw [← hVerEq]; omega
-    refine (getElem_of_list_eq hVerEq i (by omega) hiV).trans ?_
-    rw [List.getElem_append_left (by rw [List.length_append]; omega), List.getElem_append_left hiF]
+      rw [← hVerEq]; exact hiV0
+    refine (getElem_of_list_eq hVerEq i hiV0 hiV).trans ?_
+    rw [List.getElem_append_left (by rw [List.length_append]; exact lt_add_r hiF), List.getElem_append_left hiF]
     exact getElem_of_list_eq (dir2_castAddMulti_substMultiCircuit_gates φ.mc.gates (sigma1InWires φ) π.fwd) i hiF hi
-  have hCopy1Match : ∀ j (hj : j < G), C_sig.gates[0 + j]'(by omega) = shiftGateGate 0 (castAddGate W φ.mc.gates[j]) := by
+  have hCopy1Match : ∀ j (hj : j < G), C_sig.gates[0 + j]'(by clear * - hMSigLen hVerSigLen hj; dsimp only [verSig, deltaFwd, G] at hVerSigLen ⊢; omega) = shiftGateGate 0 (castAddGate W φ.mc.gates[j]) := by
     intro j hj
     have hlenS : (substMultiCircuit (φ.mc.gates.map (castAddGate W))
         (fun v => castAddWire W (sigma1InWires φ v)) π.fwd).gates.length =
         deltaFwd + π.fwd.gates.length := by
       simp only [substMultiCircuit, List.length_append, List.length_map, List.length_finRange, deltaFwd, G]
     have hjS : j < (substMultiCircuit (φ.mc.gates.map (castAddGate W))
-        (fun v => castAddWire W (sigma1InWires φ v)) π.fwd).gates.length := by omega
+        (fun v => castAddWire W (sigma1InWires φ v)) π.fwd).gates.length := by
+      rw [hlenS]; dsimp only [deltaFwd]; exact lt_add_r (lt_add_r hj)
     rw [hCSig_fwdSubst j hjS, shiftGateGate_zero, shiftGateGate_zero]
     have hSmEq : (substMultiCircuit (φ.mc.gates.map (castAddGate W))
         (fun v => castAddWire W (sigma1InWires φ v)) π.fwd).gates =
         ((φ.mc.gates.map (castAddGate W) ++ (List.finRange (n + G)).map (fun v => InterpGate.not (castAddWire W (sigma1InWires φ v)))) ++
           π.fwd.gates.map (substGate (φ.mc.gates.map (castAddGate W)).length (fun v => castAddWire W (sigma1InWires φ v)))) := rfl
     refine (getElem_of_list_eq hSmEq j hjS (by rw [← hSmEq]; exact hjS)).trans ?_
-    rw [List.getElem_append_left (by rw [List.length_append, List.length_map]; omega),
+    rw [List.getElem_append_left (by rw [List.length_append, List.length_map]; exact lt_add_r hj),
       List.getElem_append_left (by rw [List.length_map]; exact hj), List.getElem_map]
-  have hCopy2Match : ∀ j (hj : j < G), C_sig.gates[offBwd + j]'(by omega) = shiftGateGate offBwd (castAddGate W φ.mc.gates[j]) := by
+  have hCopy2Match : ∀ j (hj : j < G), C_sig.gates[offBwd + j]'(by clear * - hMSigLen hBwdSigLen hj; dsimp only [deltaBwd, G] at hBwdSigLen ⊢; omega) = shiftGateGate offBwd (castAddGate W φ.mc.gates[j]) := by
     intro j hj
-    have hBwdRawLen : bwdRaw.gates.length = bwdSig.gates.length := rfl
-    rw [hCSig_bwd j (by omega)]
+    have hjB : j < bwdSig.gates.length := by rw [hBwdSigLen]; dsimp only [deltaBwd]; exact lt_add_r (lt_add_r hj)
+    rw [hCSig_bwd j hjB]
     congr 1
     have hSmEq : bwdRaw.gates =
         ((φ.mc.gates.map (castAddGate W) ++ (List.finRange N_pi).map (fun v => InterpGate.not (sigma1XYWires φ W v))) ++
           π.bwd.gates.map (substGate (φ.mc.gates.map (castAddGate W)).length (sigma1XYWires φ W))) := rfl
-    refine (getElem_of_list_eq hSmEq j (by omega) (by rw [← hSmEq]; omega)).trans ?_
-    rw [List.getElem_append_left (by rw [List.length_append, List.length_map]; omega),
+    refine (getElem_of_list_eq hSmEq j hjB (by rw [← hSmEq]; exact hjB)).trans ?_
+    rw [List.getElem_append_left (by rw [List.length_append, List.length_map]; exact lt_add_r hj),
       List.getElem_append_left (by rw [List.length_map]; exact hj), List.getElem_map]
   let slFwd := GateSlice.ofSubst (E := 0) π.fwd π.fwd_wf
     (φ.mc.gates.map (castAddGate W)) (fun v => castAddWire W (sigma1InWires φ v))
@@ -18614,17 +18566,15 @@ private theorem dir2_cut_soundDeriv (R : CircuitTFNP) {n K : Nat}
     C_sig.gates offBwd hypsSig hHypsGE (by
       simp only [substMultiCircuit, List.length_append, List.length_map, List.length_finRange]; omega)
     (fun i hi => hCSig_bwd i hi)
-  let dInFwd : (v : Fin (n + G)) → Σ' d : EFDeriv hypsSig (fregeIff (σ ⟨(Fin.castAdd W v).val, by omega⟩) (slFwd.inPos v)),
+  have dInFwd : (v : Fin (n + G)) → Σ' d : EFDeriv hypsSig (fregeIff (σ ⟨(Fin.castAdd W v).val, by omega⟩) (slFwd.inPos v)),
       d.extCount = 0 ∧ d.size ≤ Bcopy + 20001 := fun v =>
     if hv : v.val < n then
       have hEq : slFwd.inPos v = σ ⟨(Fin.castAdd W v).val, by omega⟩ := by
         dsimp only [slFwd, GateSlice.ofSubst, sigma1InWires, castAddWire, shiftGateWire, wireToFrege, σ, dir2Sigma]
         simp only [Fin.val_castAdd, hv, ↓reduceDIte, liftFormula_zero]; rfl
-      ⟨efDeriv_cast (congrArg (fregeIff _) hEq.symm) (efDeriv_iff_refl hypsSig _),
-        (efDeriv_cast_extCount _ _).trans (efDeriv_iff_refl_ext0 _ _),
-        Nat.le_trans ((efDeriv_cast_size _ _).symm ▸ efDeriv_iff_refl_size_le _ _) (by omega)⟩
+      efIff_of_eq hEq.symm (le_add_l (by decide))
     else
-      let dc := dir2_copy_iff φ C_sig.gates 0 offMc hypsSig (by omega) (by omega) hHypsGE0 hCopy1Match hCSig_mc (v.val - n) (by omega)
+      have dc := dir2_copy_iff φ C_sig.gates 0 offMc hypsSig (by omega) (by omega) hHypsGE0 hCopy1Match hCSig_mc (v.val - n) (by omega)
       have hEq1 : σ ⟨(Fin.castAdd W v).val, by omega⟩ = .var ⟨N_sig + (offMc + (v.val - n)), by omega⟩ := by
         dsimp only [σ, dir2Sigma]
         simp only [Fin.val_castAdd, hv, show v.val < n + φ.mc.gates.length from v.isLt, ↓reduceDIte]
@@ -18636,20 +18586,18 @@ private theorem dir2_cut_soundDeriv (R : CircuitTFNP) {n K : Nat}
       have hCast : fregeIff (.var ⟨N_sig + (offMc + (v.val - n)), by omega⟩) (.var ⟨N_sig + (0 + (v.val - n)), by omega⟩) =
           fregeIff (σ ⟨(Fin.castAdd W v).val, by omega⟩) (slFwd.inPos v) := by rw [hEq1, hEq2]
       ⟨efDeriv_cast hCast (efDeriv_iff_symm dc.1),
-        (efDeriv_cast_extCount _ _).trans (efDeriv_iff_symm_ext0 _ dc.2.1),
-        Nat.le_trans ((efDeriv_cast_size _ _).symm ▸ efDeriv_iff_symm_size_le dc.1)
+        efDeriv_cast_ext0 (efDeriv_iff_symm_ext0 _ dc.2.1),
+        Nat.le_trans (efDeriv_cast_size_le (efDeriv_iff_symm_size_le dc.1))
           (Nat.add_le_add_right dc.2.2 20001)⟩
-  let dInBwd : (v : Fin N_pi) → Σ' d : EFDeriv hypsSig (fregeIff (σ ⟨v.val, by omega⟩) (slBwd.inPos v)),
+  have dInBwd : (v : Fin N_pi) → Σ' d : EFDeriv hypsSig (fregeIff (σ ⟨v.val, by omega⟩) (slBwd.inPos v)),
       d.extCount = 0 ∧ d.size ≤ Bcopy + 20001 := fun v =>
     if h1 : v.val < n then
       have hEq : slBwd.inPos v = σ ⟨v.val, by omega⟩ := by
         dsimp only [slBwd, GateSlice.ofSubst, sigma1XYWires, shiftGateWire, wireToFrege, σ, dir2Sigma]
         simp only [h1, ↓reduceDIte, liftFormula_zero]; rfl
-      ⟨efDeriv_cast (congrArg (fregeIff _) hEq.symm) (efDeriv_iff_refl hypsSig _),
-        (efDeriv_cast_extCount _ _).trans (efDeriv_iff_refl_ext0 _ _),
-        Nat.le_trans ((efDeriv_cast_size _ _).symm ▸ efDeriv_iff_refl_size_le _ _) (by omega)⟩
+      efIff_of_eq hEq.symm (le_add_l (by decide))
     else if h2 : v.val < n + G then
-      let dc := dir2_copy_iff φ C_sig.gates offBwd offMc hypsSig (by omega) (by omega) hHypsGE0 hCopy2Match hCSig_mc (v.val - n) (by omega)
+      have dc := dir2_copy_iff φ C_sig.gates offBwd offMc hypsSig (by omega) (by omega) hHypsGE0 hCopy2Match hCSig_mc (v.val - n) (by omega)
       have hEq1 : σ ⟨v.val, by omega⟩ = .var ⟨N_sig + (offMc + (v.val - n)), by omega⟩ := by
         dsimp only [σ, dir2Sigma]
         simp only [h1, show v.val < n + φ.mc.gates.length from h2, ↓reduceDIte]
@@ -18661,70 +18609,59 @@ private theorem dir2_cut_soundDeriv (R : CircuitTFNP) {n K : Nat}
       have hCast : fregeIff (.var ⟨N_sig + (offMc + (v.val - n)), by omega⟩) (.var ⟨N_sig + (offBwd + (v.val - n)), by omega⟩) =
           fregeIff (σ ⟨v.val, by omega⟩) (slBwd.inPos v) := by rw [hEq1, hEq2]
       ⟨efDeriv_cast hCast (efDeriv_iff_symm dc.1),
-        (efDeriv_cast_extCount _ _).trans (efDeriv_iff_symm_ext0 _ dc.2.1),
-        Nat.le_trans ((efDeriv_cast_size _ _).symm ▸ efDeriv_iff_symm_size_le dc.1)
+        efDeriv_cast_ext0 (efDeriv_iff_symm_ext0 _ dc.2.1),
+        Nat.le_trans (efDeriv_cast_size_le (efDeriv_iff_symm_size_le dc.1))
           (Nat.add_le_add_right dc.2.2 20001)⟩
     else
       have hEq : slBwd.inPos v = σ ⟨v.val, by omega⟩ := by
         dsimp only [slBwd, GateSlice.ofSubst, sigma1XYWires, shiftGateWire, wireToFrege, σ, dir2Sigma]
         simp only [h1, show ¬ v.val < n + φ.mc.gates.length from h2, show v.val < (n + φ.mc.gates.length) + R.outLen π.instSize from v.isLt, ↓reduceDIte, liftFormula_zero]; rfl
-      ⟨efDeriv_cast (congrArg (fregeIff _) hEq.symm) (efDeriv_iff_refl hypsSig _),
-        (efDeriv_cast_extCount _ _).trans (efDeriv_iff_refl_ext0 _ _),
-        Nat.le_trans ((efDeriv_cast_size _ _).symm ▸ efDeriv_iff_refl_size_le _ _) (by omega)⟩
+      efIff_of_eq hEq.symm (le_add_l (by decide))
   have hFwdGateMap : ∀ j < π.fwd.gates.length,
       DepAnd (0 + j < M_pi) (fun h => σ ⟨N_pi + (0 + j), Nat.add_lt_add_left h N_pi⟩ = slFwd.gateVar j) := by
     intro j hj
-    refine ⟨by omega, ?_⟩
+    have hjVP : j < verPi.gates.length := by rw [hVerPiLen]; exact lt_add_r (lt_add_r hj)
+    refine ⟨by rw [Nat.zero_add, hMPiLen]; exact lt_add_r hjVP, ?_⟩
     dsimp only [σ, dir2Sigma, slFwd, GateSlice.ofSubst, G, W, N_pi, verPi]
-    simp only [Nat.zero_add,
-      show ¬ ((n + φ.mc.gates.length) + R.outLen π.instSize) + j < n by omega,
-      show ¬ ((n + φ.mc.gates.length) + R.outLen π.instSize) + j < n + φ.mc.gates.length by omega,
-      show ¬ ((n + φ.mc.gates.length) + R.outLen π.instSize) + j < (n + φ.mc.gates.length) + R.outLen π.instSize by omega,
-      Nat.add_sub_cancel_left,
-      show j < (interpToMulti (composeSplitCircuit π.fwd (R.verifier π.instSize))).gates.length by omega, hj, ↓reduceDIte]
+    simp only [Nat.zero_add, nlt_l1, nlt_l2, nlt_l3, Nat.add_sub_cancel_left,
+      show j < (interpToMulti (composeSplitCircuit π.fwd (R.verifier π.instSize))).gates.length from hVerPiEq ▸ hjVP,
+      hj, ↓reduceDIte]
     exact congrArg FregeFormula.var (Fin.ext (by simp only [List.length_map]))
   have hBwdGateMap : ∀ j < π.bwd.gates.length,
       DepAnd (verPi.gates.length + j < M_pi)
         (fun h => σ ⟨N_pi + (verPi.gates.length + j), Nat.add_lt_add_left h N_pi⟩ = slBwd.gateVar j) := by
     intro j hj
-    refine ⟨by omega, ?_⟩
+    refine ⟨by rw [hMPiLen]; exact Nat.add_lt_add_left hj _, ?_⟩
     dsimp only [σ, dir2Sigma, slBwd, GateSlice.ofSubst, G, W, N_pi, verPi]
-    simp only [show ¬ ((n + φ.mc.gates.length) + R.outLen π.instSize) + ((interpToMulti (composeSplitCircuit π.fwd (R.verifier π.instSize))).gates.length + j) < n by omega,
-      show ¬ ((n + φ.mc.gates.length) + R.outLen π.instSize) + ((interpToMulti (composeSplitCircuit π.fwd (R.verifier π.instSize))).gates.length + j) < n + φ.mc.gates.length by omega,
-      show ¬ ((n + φ.mc.gates.length) + R.outLen π.instSize) + ((interpToMulti (composeSplitCircuit π.fwd (R.verifier π.instSize))).gates.length + j) < (n + φ.mc.gates.length) + R.outLen π.instSize by omega,
-      Nat.add_sub_cancel_left,
-      show ¬ (interpToMulti (composeSplitCircuit π.fwd (R.verifier π.instSize))).gates.length + j < (interpToMulti (composeSplitCircuit π.fwd (R.verifier π.instSize))).gates.length by omega,
-      hj, ↓reduceDIte]
+    simp only [nlt_l1, nlt_l2, nlt_l3, Nat.add_sub_cancel_left, hj, ↓reduceDIte]
     exact congrArg FregeFormula.var (Fin.ext (by
-      dsimp only [deltaBwd, offBwd, G, W, N_pi, verSig, fwdSig]; rw [List.length_map]; omega))
+      dsimp only [deltaBwd, offBwd, G, W, N_pi, verSig, fwdSig]; rw [List.length_map]
+      rw [hVerSigLen, hVerPiLen]; exact Nat.add_assoc _ _ _ |>.symm ▸ by clear * -; omega))
   let inWiresVPi : Fin (π.instSize + W) → InterpWire N_pi := fun v =>
     if h : v.val < π.instSize then (castAddMulti W π.fwd).outputs.get ⟨v.val, by rw [(castAddMulti W π.fwd).outputs_len]; exact h⟩
-    else .lit ⟨(n + G) + (v.val - π.instSize), by omega⟩ true
+    else .lit ⟨(n + G) + (v.val - π.instSize), by clear * - h; have := v.isLt; omega⟩ true
   have hCSig_verSubst : ∀ i (hi : i < (substMultiCircuit (castAddMulti W fwdSig).gates inWiresVSig (interpToMulti (R.verifier π.instSize))).gates.length),
-      C_sig.gates[0 + i]'(by
-        have hlen : (substMultiCircuit (castAddMulti W fwdSig).gates inWiresVSig (interpToMulti (R.verifier π.instSize))).gates.length =
-            verSig.gates.length := rfl
-        omega) =
+      C_sig.gates[0 + i]'(by rw [Nat.zero_add, hMSigLen]; exact lt_add_r (lt_add_r hi)) =
       shiftGateGate 0 ((substMultiCircuit (castAddMulti W fwdSig).gates inWiresVSig (interpToMulti (R.verifier π.instSize))).gates[i]'hi) := by
     intro i hi
     have hlen : (substMultiCircuit (castAddMulti W fwdSig).gates inWiresVSig (interpToMulti (R.verifier π.instSize))).gates.length =
         verSig.gates.length := rfl
     have hi' : i < verSig.gates.length := hlen ▸ hi
-    rw [getElem_congr_idx C_sig.gates _ (by omega) (Nat.zero_add i), shiftGateGate_zero]
+    rw [getElem_congr_idx C_sig.gates _ (by rw [hMSigLen]; exact lt_add_r (lt_add_r hi')) (Nat.zero_add i), shiftGateGate_zero]
     exact hCSig_ver i hi'
   let slVer := GateSlice.ofSubst (E := 0) (interpToMulti (R.verifier π.instSize))
     (interpToMulti_wf (R.verifier_wf π.instSize))
     (castAddMulti W fwdSig).gates inWiresVSig C_sig.gates 0 hypsSig hHypsGE (by
       have hlen : (substMultiCircuit (castAddMulti W fwdSig).gates inWiresVSig (interpToMulti (R.verifier π.instSize))).gates.length =
           verSig.gates.length := rfl
-      omega) hCSig_verSubst
-  let dInV : (v : Fin (π.instSize + W)) →
+      rw [hlen, hMSigLen, Nat.zero_add, Nat.add_assoc]; exact Nat.le_add_right _ _) hCSig_verSubst
+  have dInV : (v : Fin (π.instSize + W)) →
       Σ' d : EFDeriv hypsSig (fregeIff (substFormula σ (wireToFrege M_pi (shiftGateWire 0 (inWiresVPi v)))) (slVer.inPos v)),
         d.extCount = 0 ∧ d.size ≤ Bcopy + 4260000 := fun v =>
     if hv : v.val < π.instSize then
       let w0 := π.fwd.outputs.get ⟨v.val, by rw [π.fwd.outputs_len]; exact hv⟩
       have hw0 : w0.valid π.fwd.gates.length = true := π.fwd_wf.1 _ (List.getElem_mem _)
-      let r0 := substWireCongr_direct hypsSig σ slFwd.inPos slFwd.negVar slFwd.gateVar (Fin.castAdd W) 0
+      have r0 := substWireCongr_direct hypsSig σ slFwd.inPos slFwd.negVar slFwd.gateVar (Fin.castAdd W) 0
         (Bcopy + 20001) hFwdGateMap dInFwd slFwd.hNegEq w0 hw0
       have hL : shiftGateWire 0 (inWiresVPi v) = mapAndShiftWire (Fin.castAdd W) 0 w0 := by
         rw [shiftGateWire_zero]
@@ -18740,174 +18677,170 @@ private theorem dir2_cut_soundDeriv (R : CircuitTFNP) {n K : Nat}
           (wireFormula slFwd.inPos slFwd.negVar slFwd.gateVar w0) =
           fregeIff (substFormula σ (wireToFrege M_pi (shiftGateWire 0 (inWiresVPi v)))) (slVer.inPos v) := by
         rw [hL, hR]
-      ⟨efDeriv_cast hCast r0.1, (efDeriv_cast_extCount _ _).trans r0.2.1,
-        Nat.le_trans ((efDeriv_cast_size _ _).symm ▸ r0.2.2) (by omega)⟩
+      ⟨efDeriv_cast hCast r0.1, efDeriv_cast_ext0 r0.2.1,
+        Nat.le_trans (efDeriv_cast_size_le r0.2.2) (by rw [Nat.add_assoc]; exact Nat.add_le_add_left (by decide) Bcopy)⟩
     else
       have hEq : substFormula σ (wireToFrege M_pi (shiftGateWire 0 (inWiresVPi v))) = slVer.inPos v := by
         dsimp only [inWiresVPi, slVer, GateSlice.ofSubst, inWiresVSig, shiftGateWire, wireToFrege, σ, dir2Sigma, G, W, N_pi]
-        simp only [hv, ↓reduceDIte, substFormula, liftFormula_zero, Fin.val_castAdd,
-          show ¬ (n + φ.mc.gates.length) + (v.val - π.instSize) < n by omega,
-          show ¬ (n + φ.mc.gates.length) + (v.val - π.instSize) < n + φ.mc.gates.length by omega,
-          show (n + φ.mc.gates.length) + (v.val - π.instSize) < (n + φ.mc.gates.length) + R.outLen π.instSize by omega,
+        simp only [hv, ↓reduceDIte, substFormula, liftFormula_zero, Fin.val_castAdd, nlt_l1, nlt_l2,
+          show (n + φ.mc.gates.length) + (v.val - π.instSize) < (n + φ.mc.gates.length) + R.outLen π.instSize from add_sub_lt hv v.isLt,
           Nat.add_sub_cancel_left]
         rfl
-      ⟨efDeriv_cast (congrArg (fregeIff _) hEq) (efDeriv_iff_refl hypsSig _),
-        (efDeriv_cast_extCount _ _).trans (efDeriv_iff_refl_ext0 _ _),
-        Nat.le_trans ((efDeriv_cast_size _ _).symm ▸ efDeriv_iff_refl_size_le _ _) (by omega)⟩
+      efIff_of_eq hEq (Nat.le_add_left _ _)
   have hVerNegMap : ∀ v : Fin (π.instSize + W),
       DepAnd (0 + ((castAddMulti W π.fwd).gates.length + v.val) < M_pi)
         (fun h => σ ⟨N_pi + (0 + ((castAddMulti W π.fwd).gates.length + v.val)), Nat.add_lt_add_left h N_pi⟩ = slVer.negVar v) := by
     intro v
-    have hlf : (castAddMulti (R.outLen π.instSize) π.fwd).gates.length = π.fwd.gates.length := by simp [castAddMulti]
+    have hlf : (castAddMulti (R.outLen π.instSize) π.fwd).gates.length = π.fwd.gates.length := by simp only [castAddMulti, List.length_map]
     have hlf2 : (castAddMulti W fwdSig).gates.length = deltaFwd + π.fwd.gates.length := by
       dsimp only [castAddMulti, fwdSig, dir2Fwd, substMultiCircuit, deltaFwd, G]
       simp only [List.length_append, List.length_map, List.length_finRange]
-    refine ⟨by dsimp only [W]; omega, ?_⟩
+    have hltVer : (castAddMulti (R.outLen π.instSize) π.fwd).gates.length + v.val < verPi.gates.length := by
+      rw [hlf, hVerPiLen, Nat.add_assoc]; exact Nat.add_lt_add_left (lt_add_r v.isLt) _
+    refine ⟨lt_add_r (by rw [Nat.zero_add]; exact hltVer) |> (hMPiLen ▸ ·), ?_⟩
     dsimp only [σ, dir2Sigma, slVer, GateSlice.ofSubst, G, W, N_pi, verPi]
-    simp only [Nat.zero_add,
-      show ¬ ((n + φ.mc.gates.length) + R.outLen π.instSize) + ((castAddMulti (R.outLen π.instSize) π.fwd).gates.length + v.val) < n by omega,
-      show ¬ ((n + φ.mc.gates.length) + R.outLen π.instSize) + ((castAddMulti (R.outLen π.instSize) π.fwd).gates.length + v.val) < n + φ.mc.gates.length by omega,
-      show ¬ ((n + φ.mc.gates.length) + R.outLen π.instSize) + ((castAddMulti (R.outLen π.instSize) π.fwd).gates.length + v.val) < (n + φ.mc.gates.length) + R.outLen π.instSize by omega,
-      Nat.add_sub_cancel_left,
-      show (castAddMulti (R.outLen π.instSize) π.fwd).gates.length + v.val < (interpToMulti (composeSplitCircuit π.fwd (R.verifier π.instSize))).gates.length by omega, ↓reduceDIte]
-    exact congrArg FregeFormula.var (Fin.ext (by
-      dsimp only [W, deltaFwd, G, fwdSig] at hlf2 ⊢; rw [hlf, hlf2]; omega))
+    dsimp only [W, verPi] at hltVer
+    simp only [Nat.zero_add, nlt_l1, nlt_l2, nlt_l3, Nat.add_sub_cancel_left, hltVer, ↓reduceDIte]
+    exact congrArg FregeFormula.var (Fin.ext (by dsimp only [W, deltaFwd, G, fwdSig] at hlf2 ⊢; simp only [hlf, hlf2, Nat.add_assoc]))
   have hVerGateMap : ∀ j < (interpToMulti (R.verifier π.instSize)).gates.length,
       DepAnd (0 + ((castAddMulti W π.fwd).gates.length + (π.instSize + W) + j) < M_pi)
         (fun h => σ ⟨N_pi + (0 + ((castAddMulti W π.fwd).gates.length + (π.instSize + W) + j)), Nat.add_lt_add_left h N_pi⟩ = slVer.gateVar j) := by
     intro j hj
     have hVlen : (interpToMulti (R.verifier π.instSize)).gates.length = (R.verifier π.instSize).gates.length := rfl
-    have hlf : (castAddMulti (R.outLen π.instSize) π.fwd).gates.length = π.fwd.gates.length := by simp [castAddMulti]
+    have hlf : (castAddMulti (R.outLen π.instSize) π.fwd).gates.length = π.fwd.gates.length := by simp only [castAddMulti, List.length_map]
     have hlf2 : (castAddMulti W fwdSig).gates.length = deltaFwd + π.fwd.gates.length := by
       dsimp only [castAddMulti, fwdSig, dir2Fwd, substMultiCircuit, deltaFwd, G]
       simp only [List.length_append, List.length_map, List.length_finRange]
-    refine ⟨by dsimp only [W]; omega, ?_⟩
+    have hltVer : (castAddMulti (R.outLen π.instSize) π.fwd).gates.length + (π.instSize + W) + j < verPi.gates.length := by
+      rw [hlf, hVerPiLen]; exact Nat.add_lt_add_left hj _
+    refine ⟨lt_add_r (by rw [Nat.zero_add]; exact hltVer) |> (hMPiLen ▸ ·), ?_⟩
     dsimp only [σ, dir2Sigma, slVer, GateSlice.ofSubst, G, W, N_pi, verPi]
-    simp only [Nat.zero_add,
-      show ¬ ((n + φ.mc.gates.length) + R.outLen π.instSize) + ((castAddMulti (R.outLen π.instSize) π.fwd).gates.length + (π.instSize + R.outLen π.instSize) + j) < n by omega,
-      show ¬ ((n + φ.mc.gates.length) + R.outLen π.instSize) + ((castAddMulti (R.outLen π.instSize) π.fwd).gates.length + (π.instSize + R.outLen π.instSize) + j) < n + φ.mc.gates.length by omega,
-      show ¬ ((n + φ.mc.gates.length) + R.outLen π.instSize) + ((castAddMulti (R.outLen π.instSize) π.fwd).gates.length + (π.instSize + R.outLen π.instSize) + j) < (n + φ.mc.gates.length) + R.outLen π.instSize by omega,
-      Nat.add_sub_cancel_left,
-      show (castAddMulti (R.outLen π.instSize) π.fwd).gates.length + (π.instSize + R.outLen π.instSize) + j < (interpToMulti (composeSplitCircuit π.fwd (R.verifier π.instSize))).gates.length by omega, hj, ↓reduceDIte]
-    exact congrArg FregeFormula.var (Fin.ext (by
-      dsimp only [W, deltaFwd, G, fwdSig] at hlf2 ⊢; rw [hlf, hlf2]; omega))
+    dsimp only [W, verPi] at hltVer
+    simp only [Nat.zero_add, nlt_l1, nlt_l2, nlt_l3, Nat.add_sub_cancel_left, hltVer, hj, ↓reduceDIte]
+    exact congrArg FregeFormula.var (Fin.ext (by dsimp only [W, deltaFwd, G, fwdSig] at hlf2 ⊢; simp only [hlf, hlf2, Nat.add_assoc]))
   let hypsPi : List (FregeFormula (N_pi + M_pi)) :=
     gateEquivHyps C_pi.gates ++ [wireToFrege M_pi (C_pi.outputs.getD 0 (.const false))]
   have hHypsPiLen : hypsPi.length = M_pi + 1 := by
     dsimp only [hypsPi, gateEquivHyps]
     rw [List.length_append, List.length_map, List.length_finRange, List.length_singleton]
-  have hCPi_ver : ∀ i (hi : i < verPi.gates.length), C_pi.gates[i]'(by omega) = verPi.gates[i]'hi := by
+  have hCPi_ver : ∀ i (hi : i < verPi.gates.length), C_pi.gates[i]'(by change i < M_pi; rw [hMPiLen]; exact lt_add_r hi) = verPi.gates[i]'hi := by
     intro i hi
     have hEq : C_pi.gates = verPi.gates ++ π.bwd.gates.map (shiftGateGate verPi.gates.length) := rfl
-    refine (getElem_of_list_eq hEq i (by omega) (by rw [List.length_append]; omega)).trans ?_
+    refine (getElem_of_list_eq hEq i (by change i < M_pi; rw [hMPiLen]; exact lt_add_r hi) (by rw [List.length_append]; exact lt_add_r hi)).trans ?_
     rw [List.getElem_append_left hi]
-  let πs : (i : Fin hypsPi.length) → Σ' p : EFDeriv hypsSig (substFormula σ hypsPi[i.val]),
+  have πs : (i : Fin hypsPi.length) → Σ' p : EFDeriv hypsSig (substFormula σ hypsPi[i.val]),
       p.extCount = 0 ∧ p.size ≤ 2 * Bcopy + 29000000 := fun i =>
     if hiM : i.val < M_pi then
-      have hElem : hypsPi[i.val] = fregeIff (.var ⟨N_pi + i.val, by omega⟩) (gateToFrege M_pi (C_pi.gates[i.val]'hiM)) := by
+      have hElem : hypsPi[i.val] = fregeIff (.var ⟨N_pi + i.val, Nat.add_lt_add_left hiM N_pi⟩) (gateToFrege M_pi (C_pi.gates[i.val]'hiM)) := by
         have hlt1 : i.val < (gateEquivHyps C_pi.gates).length := by
           dsimp only [gateEquivHyps]; rw [List.length_map, List.length_finRange]; exact hiM
         have hH : hypsPi = gateEquivHyps C_pi.gates ++ [wireToFrege M_pi (C_pi.outputs.getD 0 (.const false))] := rfl
         refine (getElem_of_list_eq hH i.val i.isLt (by rw [← hH]; exact i.isLt)).trans ?_
         rw [List.getElem_append_left hlt1]
         have hGE : gateEquivHyps C_pi.gates = (List.finRange M_pi).map (fun k : Fin M_pi =>
-            fregeIff (.var ⟨N_pi + k.val, by omega⟩) (gateToFrege M_pi C_pi.gates[k.val])) := rfl
+            fregeIff (.var ⟨N_pi + k.val, Nat.add_lt_add_left k.isLt N_pi⟩) (gateToFrege M_pi C_pi.gates[k.val])) := rfl
         refine (getElem_of_list_eq hGE i.val hlt1 (by rw [List.length_map, List.length_finRange]; exact hiM)).trans ?_
         rw [List.getElem_map, List.getElem_finRange]; rfl
       if h1 : i.val < π.fwd.gates.length then
         have hCG : C_pi.gates[i.val]'hiM = mapAndShiftGate (Fin.castAdd W) 0 π.fwd.gates[i.val] := by
-          rw [hCPi_ver i.val (by omega)]
+          have hiVer : i.val < verPi.gates.length := by rw [hVerPiLen]; exact lt_add_r (lt_add_r h1)
+          rw [hCPi_ver i.val hiVer]
           have hV : verPi.gates = ((castAddMulti W π.fwd).gates ++ (List.finRange (π.instSize + W)).map (fun v => InterpGate.not (inWiresVPi v))) ++
               (R.verifier π.instSize).gates.map (substGate (castAddMulti W π.fwd).gates.length inWiresVPi) := rfl
-          have hlf : (castAddMulti W π.fwd).gates.length = π.fwd.gates.length := by simp [castAddMulti]
+          have hlf : (castAddMulti W π.fwd).gates.length = π.fwd.gates.length := by simp only [castAddMulti, List.length_map]
           have hlen12 : ((castAddMulti W π.fwd).gates ++ (List.finRange (π.instSize + W)).map (fun v => InterpGate.not (inWiresVPi v))).length =
-              π.fwd.gates.length + (π.instSize + W) := by simp [castAddMulti]
-          refine (getElem_of_list_eq hV i.val (by omega) (by rw [← hV]; omega)).trans ?_
-          rw [List.getElem_append_left (by rw [hlen12]; omega), List.getElem_append_left (by omega)]
+              π.fwd.gates.length + (π.instSize + W) := by simp only [castAddMulti, List.length_append, List.length_map, List.length_finRange]
+          refine (getElem_of_list_eq hV i.val hiVer (by rw [← hV]; exact hiVer)).trans ?_
+          rw [List.getElem_append_left (by rw [hlen12]; exact lt_add_r h1),
+            List.getElem_append_left (by rw [hlf]; exact h1)]
           have hCF : (castAddMulti W π.fwd).gates = π.fwd.gates.map (castAddGate W) := rfl
-          refine (getElem_of_list_eq hCF i.val (by omega) (by rw [List.length_map]; exact h1)).trans ?_
+          refine (getElem_of_list_eq hCF i.val (by rw [hlf]; exact h1) (by rw [List.length_map]; exact h1)).trans ?_
           rw [List.getElem_map, castAddGate_eq_mapAndShiftGate]
         have hgtV : π.fwd.gates[i.val].valid π.fwd.gates.length = true :=
           interpGate_valid_mono (Nat.le_of_lt h1) (π.fwd_wf.2 i.val h1)
-        let r := substGateCongr_direct hypsSig σ slFwd.inPos slFwd.negVar slFwd.gateVar (Fin.castAdd W) 0
+        have r := substGateCongr_direct hypsSig σ slFwd.inPos slFwd.negVar slFwd.gateVar (Fin.castAdd W) 0
           (Bcopy + 20001) hFwdGateMap dInFwd slFwd.hNegEq i.val h1 π.fwd.gates[i.val] hgtV (slFwd.hGateEq i.val h1)
-        have hCast : substFormula σ (fregeIff (.var ⟨N_pi + (0 + i.val), by omega⟩)
+        have hCast : substFormula σ (fregeIff (.var ⟨N_pi + (0 + i.val), Nat.add_lt_add_left (by rw [Nat.zero_add]; exact hiM) N_pi⟩)
             (gateToFrege M_pi (mapAndShiftGate (Fin.castAdd W) 0 π.fwd.gates[i.val]))) =
             substFormula σ hypsPi[i.val] := by rw [hElem, hCG]; simp only [Nat.zero_add]
-        ⟨efDeriv_cast hCast r.1, (efDeriv_cast_extCount _ _).trans r.2.1,
-          Nat.le_trans ((efDeriv_cast_size _ _).symm ▸ r.2.2) (by omega)⟩
+        ⟨efDeriv_cast hCast r.1, efDeriv_cast_ext0 r.2.1,
+          efDeriv_cast_size_le (Nat.le_trans r.2.2 (dir2_bcopy_le (B := Bcopy)))⟩
       else if h2 : i.val < π.fwd.gates.length + (π.instSize + W) then
-        let j : Fin (π.instSize + W) := ⟨i.val - π.fwd.gates.length, by omega⟩
-        have hlf : (castAddMulti W π.fwd).gates.length = π.fwd.gates.length := by simp [castAddMulti]
+        let j : Fin (π.instSize + W) := ⟨i.val - π.fwd.gates.length, sub_lt h1 h2⟩
+        have hlf : (castAddMulti W π.fwd).gates.length = π.fwd.gates.length := by simp only [castAddMulti, List.length_map]
         have hCG : C_pi.gates[i.val]'hiM = .not (shiftGateWire 0 (inWiresVPi j)) := by
-          rw [shiftGateWire_zero, hCPi_ver i.val (by omega)]
+          have hiVer : i.val < verPi.gates.length := by rw [hVerPiLen]; exact lt_add_r h2
+          rw [shiftGateWire_zero, hCPi_ver i.val hiVer]
           have hV : verPi.gates = ((castAddMulti W π.fwd).gates ++ (List.finRange (π.instSize + W)).map (fun v => InterpGate.not (inWiresVPi v))) ++
               (R.verifier π.instSize).gates.map (substGate (castAddMulti W π.fwd).gates.length inWiresVPi) := rfl
           have hlen12 : ((castAddMulti W π.fwd).gates ++ (List.finRange (π.instSize + W)).map (fun v => InterpGate.not (inWiresVPi v))).length =
-              π.fwd.gates.length + (π.instSize + W) := by simp [castAddMulti]
-          refine (getElem_of_list_eq hV i.val (by omega) (by rw [← hV]; omega)).trans ?_
-          rw [List.getElem_append_left (by rw [hlen12]; omega),
-            List.getElem_append_right (by omega), List.getElem_map, List.getElem_finRange]
-          congr 2; exact Fin.ext (by simp only [Fin.val_cast, Fin.val_mk, j]; omega)
+              π.fwd.gates.length + (π.instSize + W) := by simp only [castAddMulti, List.length_append, List.length_map, List.length_finRange]
+          refine (getElem_of_list_eq hV i.val hiVer (by rw [← hV]; exact hiVer)).trans ?_
+          rw [List.getElem_append_left (by rw [hlen12]; exact h2),
+            List.getElem_append_right (by rw [hlf]; exact Nat.le_of_not_lt h1), List.getElem_map, List.getElem_finRange]
+          congr 2; exact Fin.ext (by simp only [Fin.val_cast, Fin.val_mk, j, hlf])
         let dLeft := efDeriv_hyp hypsSig _ (slVer.hNegEq j)
         let dNot := efDeriv_not_congr (dInV j).1
         let dTrans := efDeriv_iff_trans dLeft (efDeriv_iff_symm dNot)
-        have hVarEq : σ ⟨N_pi + i.val, by omega⟩ = slVer.negVar j := by
+        have hVarEq : σ ⟨N_pi + i.val, Nat.add_lt_add_left hiM N_pi⟩ = slVer.negVar j := by
           have hm := (hVerNegMap j).2
-          have hidx : 0 + ((castAddMulti W π.fwd).gates.length + j.val) = i.val := by dsimp only [j]; omega
+          have hidx : 0 + ((castAddMulti W π.fwd).gates.length + j.val) = i.val := by
+            rw [hlf, Nat.zero_add]; exact Nat.add_sub_of_le (Nat.le_of_not_lt h1)
           simpa only [hidx] using hm
         have hCast : fregeIff (slVer.negVar j) (substFormula σ (wireToFrege M_pi (shiftGateWire 0 (inWiresVPi j)))).neg =
             substFormula σ hypsPi[i.val] := by
           rw [hElem, hCG, substFormula_var_fregeIff, hVarEq]; rfl
         ⟨efDeriv_cast hCast dTrans,
-          (efDeriv_cast_extCount _ _).trans (efDeriv_iff_trans_ext0 _ _ (efDeriv_hyp_ext0 _ _ _)
+          efDeriv_cast_ext0 (efDeriv_iff_trans_ext0 _ _ (efDeriv_hyp_ext0 _ _ _)
             (efDeriv_iff_symm_ext0 _ (efDeriv_not_congr_ext0 _ (dInV j).2.1))),
-          by
-            rw [efDeriv_cast_size]
+          efDeriv_cast_size_le (by
             have hA := efDeriv_iff_trans_size_le dLeft (efDeriv_iff_symm dNot)
             have hB := efDeriv_iff_symm_size_le dNot
             have hC := efDeriv_not_congr_size_le (dInV j).1
-            have hL := efDeriv_hyp_size hypsSig _ (slVer.hNegEq j)
-            have hD := (dInV j).2.2
-            dsimp only [dTrans, dNot, dLeft] at hA hB hC hL ⊢
-            omega⟩
+            have hL : dLeft.size = 1 := efDeriv_hyp_size hypsSig _ (slVer.hNegEq j)
+            exact Nat.le_trans
+              (by dsimp only [dTrans, dNot] at hA hB ⊢; clear * - hA hB hC hL; omega : dTrans.size ≤ (dInV j).1.size + 4230006)
+              (dir2_trans_le (B := Bcopy) (dInV j).2.2))⟩
       else if h3 : i.val < verPi.gates.length then
         let j := i.val - (π.fwd.gates.length + (π.instSize + W))
         have hj : j < (interpToMulti (R.verifier π.instSize)).gates.length := by
-          dsimp only [interpToMulti]; omega
-        have hlf : (castAddMulti W π.fwd).gates.length = π.fwd.gates.length := by simp [castAddMulti]
+          have hVlen' : (interpToMulti (R.verifier π.instSize)).gates.length = (R.verifier π.instSize).gates.length := rfl
+          rw [hVlen']; dsimp only [j]; exact sub_lt h2 (hVerPiLen ▸ h3)
+        have hlf : (castAddMulti W π.fwd).gates.length = π.fwd.gates.length := by simp only [castAddMulti, List.length_map]
         have hCG : C_pi.gates[i.val]'hiM =
             shiftGateGate 0 (substGate (castAddMulti W π.fwd).gates.length inWiresVPi (interpToMulti (R.verifier π.instSize)).gates[j]) := by
           rw [shiftGateGate_zero, hCPi_ver i.val h3]
           have hV : verPi.gates = ((castAddMulti W π.fwd).gates ++ (List.finRange (π.instSize + W)).map (fun v => InterpGate.not (inWiresVPi v))) ++
               (R.verifier π.instSize).gates.map (substGate (castAddMulti W π.fwd).gates.length inWiresVPi) := rfl
           have hlen12 : ((castAddMulti W π.fwd).gates ++ (List.finRange (π.instSize + W)).map (fun v => InterpGate.not (inWiresVPi v))).length =
-              π.fwd.gates.length + (π.instSize + W) := by simp [castAddMulti]
+              π.fwd.gates.length + (π.instSize + W) := by simp only [castAddMulti, List.length_append, List.length_map, List.length_finRange]
           refine (getElem_of_list_eq hV i.val h3 (by rw [← hV]; exact h3)).trans ?_
-          rw [List.getElem_append_right (by rw [hlen12]; omega), List.getElem_map]
+          rw [List.getElem_append_right (by rw [hlen12]; exact Nat.le_of_not_lt h2), List.getElem_map]
           congr 1
           exact getElem_congr_idx (R.verifier π.instSize).gates _ hj (by rw [hlen12])
         have hgtV : (interpToMulti (R.verifier π.instSize)).gates[j].valid (interpToMulti (R.verifier π.instSize)).gates.length = true :=
           interpGate_valid_mono (Nat.le_of_lt hj) ((interpToMulti_wf (R.verifier_wf π.instSize)).2 j hj)
-        let r := substGateCongr_subst hypsSig inWiresVPi σ slVer.inPos slVer.negVar slVer.gateVar
+        have r := substGateCongr_subst hypsSig inWiresVPi σ slVer.inPos slVer.negVar slVer.gateVar
           (Bcopy + 4260000) hVerNegMap hVerGateMap dInV j hj _ hgtV (slVer.hGateEq j hj)
-        have hIdx : 0 + ((castAddMulti W π.fwd).gates.length + (π.instSize + W) + j) = i.val := by dsimp only [j]; omega
+        have hIdx : 0 + ((castAddMulti W π.fwd).gates.length + (π.instSize + W) + j) = i.val := by
+          rw [hlf, Nat.zero_add]; exact Nat.add_sub_of_le (Nat.le_of_not_lt h2)
         have hCast : substFormula σ (fregeIff
-            (.var ⟨N_pi + (0 + ((castAddMulti W π.fwd).gates.length + (π.instSize + W) + j)), by omega⟩)
+            (.var ⟨N_pi + (0 + ((castAddMulti W π.fwd).gates.length + (π.instSize + W) + j)),
+              Nat.add_lt_add_left (hIdx.symm ▸ hiM) N_pi⟩)
             (gateToFrege M_pi (shiftGateGate 0 (substGate (castAddMulti W π.fwd).gates.length inWiresVPi
               (interpToMulti (R.verifier π.instSize)).gates[j])))) = substFormula σ hypsPi[i.val] := by
           rw [hElem, hCG]; simp only [hIdx]
-        ⟨efDeriv_cast hCast r.1, (efDeriv_cast_extCount _ _).trans r.2.1,
-          Nat.le_trans ((efDeriv_cast_size _ _).symm ▸ r.2.2) (by omega)⟩
+        ⟨efDeriv_cast hCast r.1, efDeriv_cast_ext0 r.2.1,
+          efDeriv_cast_size_le (Nat.le_trans r.2.2 (dir2_subst_le (B := Bcopy)))⟩
       else
         let j := i.val - verPi.gates.length
-        have hj : j < π.bwd.gates.length := by omega
+        have hj : j < π.bwd.gates.length := sub_lt h3 (hMPiLen ▸ hiM)
         have hCG : C_pi.gates[i.val]'hiM = mapAndShiftGate id verPi.gates.length π.bwd.gates[j] := by
           have hEq : C_pi.gates = verPi.gates ++ π.bwd.gates.map (shiftGateGate verPi.gates.length) := rfl
           have hlenEq : (verPi.gates ++ π.bwd.gates.map (shiftGateGate verPi.gates.length)).length =
-              verPi.gates.length + π.bwd.gates.length := by simp
-          refine (getElem_of_list_eq hEq i.val hiM (by rw [hlenEq]; omega)).trans ?_
-          rw [List.getElem_append_right (by omega), List.getElem_map]
+              verPi.gates.length + π.bwd.gates.length := by rw [List.length_append, List.length_map]
+          refine (getElem_of_list_eq hEq i.val hiM (by rw [hlenEq]; exact hMPiLen ▸ hiM)).trans ?_
+          rw [List.getElem_append_right (Nat.le_of_not_lt h3), List.getElem_map]
           have hmap : ∀ g : InterpGate N_pi, shiftGateGate verPi.gates.length g = mapAndShiftGate id verPi.gates.length g := by
             intro g
             have hw : ∀ w : InterpWire N_pi, shiftGateWire verPi.gates.length w = mapAndShiftWire id verPi.gates.length w := by
@@ -18919,21 +18852,26 @@ private theorem dir2_cut_soundDeriv (R : CircuitTFNP) {n K : Nat}
           exact hmap _
         have hgtV : π.bwd.gates[j].valid π.bwd.gates.length = true :=
           interpGate_valid_mono (Nat.le_of_lt hj) (π.bwd_wf.2 j hj)
-        let r := substGateCongr_direct hypsSig σ slBwd.inPos slBwd.negVar slBwd.gateVar id verPi.gates.length
+        have r := substGateCongr_direct hypsSig σ slBwd.inPos slBwd.negVar slBwd.gateVar id verPi.gates.length
           (Bcopy + 20001) hBwdGateMap dInBwd slBwd.hNegEq j hj π.bwd.gates[j] hgtV (slBwd.hGateEq j hj)
-        have hIdx : verPi.gates.length + j = i.val := by dsimp only [j]; omega
-        have hCast : substFormula σ (fregeIff (.var ⟨N_pi + (verPi.gates.length + j), by omega⟩)
+        have hIdx : verPi.gates.length + j = i.val := Nat.add_sub_of_le (Nat.le_of_not_lt h3)
+        have hCast : substFormula σ (fregeIff (.var ⟨N_pi + (verPi.gates.length + j),
+            Nat.add_lt_add_left (hIdx.symm ▸ hiM) N_pi⟩)
             (gateToFrege M_pi (mapAndShiftGate id verPi.gates.length π.bwd.gates[j]))) =
             substFormula σ hypsPi[i.val] := by
           rw [hElem, hCG]; simp only [hIdx]
-        ⟨efDeriv_cast hCast r.1, (efDeriv_cast_extCount _ _).trans r.2.1,
-          Nat.le_trans ((efDeriv_cast_size _ _).symm ▸ r.2.2) (by omega)⟩
+        ⟨efDeriv_cast hCast r.1, efDeriv_cast_ext0 r.2.1,
+          efDeriv_cast_size_le (Nat.le_trans r.2.2 (dir2_bcopy_le (B := Bcopy)))⟩
     else
       have hElem : hypsPi[i.val] = wireToFrege M_pi (C_pi.outputs.getD 0 (.const false)) := by
-        have hge : (gateEquivHyps C_pi.gates).length ≤ i.val := by simp [gateEquivHyps]; omega
+        have hge : (gateEquivHyps C_pi.gates).length ≤ i.val := by
+          simp only [gateEquivHyps, List.length_map, List.length_finRange]; exact Nat.le_of_not_lt hiM
         dsimp only [hypsPi]
         rw [List.getElem_append_right hge]
-        have h0 : i.val - (gateEquivHyps C_pi.gates).length = 0 := by simp [gateEquivHyps]; omega
+        have h0 : i.val - (gateEquivHyps C_pi.gates).length = 0 := by
+          have hiLt : i.val < M_pi + 1 := Nat.lt_of_lt_of_eq i.isLt hHypsPiLen
+          simp only [gateEquivHyps, List.length_map, List.length_finRange] at hge ⊢
+          exact Nat.le_antisymm (Nat.sub_le_iff_le_add'.mpr (Nat.le_of_lt_succ hiLt)) (Nat.zero_le _)
         simp only [h0, List.getElem_cons_zero]
       have hOutPi : C_pi.outputs.getD 0 (.const false) =
           shiftGateWire 0 (substWire (castAddMulti W π.fwd).gates.length inWiresVPi (R.verifier π.instSize).output) := by
@@ -18941,7 +18879,7 @@ private theorem dir2_cut_soundDeriv (R : CircuitTFNP) {n K : Nat}
       have hOutSig : C_sig.outputs.getD 0 (.const false) =
           shiftGateWire 0 (substWire (castAddMulti W fwdSig).gates.length inWiresVSig (R.verifier π.instSize).output) := by
         rw [shiftGateWire_zero]; rfl
-      let rOut := substWireCongr_subst hypsSig inWiresVPi σ slVer.inPos slVer.negVar slVer.gateVar
+      have rOut := substWireCongr_subst hypsSig inWiresVPi σ slVer.inPos slVer.negVar slVer.gateVar
         (Bcopy + 4260000) hVerNegMap hVerGateMap dInV (R.verifier π.instSize).output (R.verifier_wf π.instSize).1
       have hR : wireFormula slVer.inPos slVer.negVar slVer.gateVar (R.verifier π.instSize).output =
           wireToFrege M_sig (C_sig.outputs.getD 0 (.const false)) := by
@@ -18954,31 +18892,30 @@ private theorem dir2_cut_soundDeriv (R : CircuitTFNP) {n K : Nat}
           inWiresVPi (R.verifier π.instSize).output))) = substFormula σ hypsPi[i.val] := by
         rw [hElem, hOutPi]
       ⟨efDeriv_cast hCast dVer,
-        (efDeriv_cast_extCount _ _).trans (efDeriv_mp_ext0 _ _
-          ((efDeriv_cast_extCount _ _).trans (efDeriv_hyp_ext0 _ _ _))
+        efDeriv_cast_ext0 (efDeriv_mp_ext0 _ _
+          (efDeriv_cast_ext0 (efDeriv_hyp_ext0 _ _ _))
           (efDeriv_iff_elimR_ext0 _ rOut.2.1)),
-        by
-          rw [efDeriv_cast_size]
+        efDeriv_cast_size_le (by
           have h1 : dVer.size ≤ 1 + (Bcopy + 4260000 + 640 + 1501) + 1 :=
             efDeriv_mp_size_le
               (Nat.le_of_eq ((efDeriv_cast_size _ _).trans (efDeriv_hyp_size _ _ _)))
               (efDeriv_iff_elimR_size_le' rOut.2.2)
-          exact Nat.le_trans h1 (by omega)⟩
-  let cutRes := cutDerivWithHyps σ π.soundDeriv (2 * Bcopy + 29000000) πs
+          exact Nat.le_trans h1 (dir2_ver_le (B := Bcopy)))⟩
+  have cutRes := cutDerivWithHyps σ π.soundDeriv (2 * Bcopy + 29000000) πs
   refine ⟨cutRes.1, hHypsPiLen ▸ cutRes.2.2, ?_⟩
   · intro j
     have hjBwd : j.val < π.bwd.outputs.length := by rw [π.bwd.outputs_len]; exact j.isLt
     let wj := π.bwd.outputs[j.val]'hjBwd
     have hwj : wj.valid π.bwd.gates.length = true := π.bwd_wf.1 _ (List.getElem_mem _)
-    let rB := substWireCongr_direct hypsSig σ slBwd.inPos slBwd.negVar slBwd.gateVar id verPi.gates.length
+    have rB := substWireCongr_direct hypsSig σ slBwd.inPos slBwd.negVar slBwd.gateVar id verPi.gates.length
       (Bcopy + 20001) hBwdGateMap dInBwd slBwd.hNegEq wj hwj
     have hL : C_pi.outputs.getD (1 + j.val) (.const false) = mapAndShiftWire id verPi.gates.length wj := by
-      have hlt : 1 + j.val < C_pi.outputs.length := by rw [C_pi.outputs_len]; omega
+      have hlt : 1 + j.val < C_pi.outputs.length := by rw [C_pi.outputs_len]; exact Nat.add_lt_add_left j.isLt 1
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt, Option.getD_some]
       have hEq : C_pi.outputs = verPi.outputs ++ π.bwd.outputs.map (shiftGateWire verPi.gates.length) := rfl
-      refine (getElem_of_list_eq hEq (1 + j.val) hlt (by rw [List.length_append, verPi.outputs_len, List.length_map, π.bwd.outputs_len]; omega)).trans ?_
-      rw [List.getElem_append_right (by rw [verPi.outputs_len]; omega), List.getElem_map]
-      have hsub : 1 + j.val - verPi.outputs.length = j.val := by rw [verPi.outputs_len]; omega
+      refine (getElem_of_list_eq hEq (1 + j.val) hlt (by rw [List.length_append, verPi.outputs_len, List.length_map, π.bwd.outputs_len]; exact Nat.add_lt_add_left j.isLt 1)).trans ?_
+      rw [List.getElem_append_right (by rw [verPi.outputs_len]; exact Nat.le_add_right 1 j.val), List.getElem_map]
+      have hsub : 1 + j.val - verPi.outputs.length = j.val := by rw [verPi.outputs_len, Nat.add_sub_cancel_left]
       rw [getElem_congr_idx π.bwd.outputs _ hjBwd hsub]
       change shiftGateWire verPi.gates.length wj = mapAndShiftWire id verPi.gates.length wj
       rcases wj with b | ⟨v, s⟩ | k <;> rfl
@@ -18987,7 +18924,9 @@ private theorem dir2_cut_soundDeriv (R : CircuitTFNP) {n K : Nat}
       have h1 := GateSlice.ofSubst_out (E := 0) π.bwd π.bwd_wf
         (φ.mc.gates.map (castAddGate W)) (sigma1XYWires φ W)
         C_sig.gates offBwd hypsSig hHypsGE (by
-          simp only [substMultiCircuit, List.length_append, List.length_map, List.length_finRange]; omega)
+          simp only [substMultiCircuit, List.length_append, List.length_map, List.length_finRange]
+          dsimp only [deltaBwd, offBwd, G, W] at hBwdSigLen ⊢
+          rw [hMSigLen, hBwdSigLen, Nat.add_assoc]; exact Nat.le_add_right _ _)
         (fun i hi => hCSig_bwd i hi) wj hwj
       rw [liftFormula_zero] at h1
       refine h1.trans ?_
@@ -19002,8 +18941,8 @@ private theorem dir2_cut_soundDeriv (R : CircuitTFNP) {n K : Nat}
         fregeIff (substFormula σ (wireToFrege M_pi (C_pi.outputs.getD (1 + j.val) (.const false))))
           (wireToFrege M_sig (shiftGateWire offBwd (bwdRaw.outputs.getD j.val (.const false)))) := by
       rw [hL, hR]
-    exact ⟨efDeriv_cast hCast rB.1, (efDeriv_cast_extCount _ _).trans rB.2.1,
-      Nat.le_trans ((efDeriv_cast_size _ _).symm ▸ rB.2.2)
+    exact ⟨efDeriv_cast hCast rB.1, efDeriv_cast_ext0 rB.2.1,
+      Nat.le_trans (efDeriv_cast_size_le rB.2.2)
         (by rw [Nat.add_assoc]; exact Nat.add_le_add_left (by decide) Bcopy)⟩
 
 private def schema_contrapos_neg :
@@ -19061,25 +19000,19 @@ private theorem dir2_map_disj (R : CircuitTFNP) {n K : Nat}
         (efSigma1GoalDisj R φ fwdSig bwdSig)),
       dMap.extCount = 0 ∧
       dMap.size ≤ (witnessFailureCNF φ).length * (Bcopy + 500 * K + 45000000 + 600002) + 20 := by
-  dsimp only
+  intro fwdSig bwdSig C_sig M_sig hypsSig
   let G := φ.mc.gates.length
   let cnf := witnessFailureCNF φ
   let W := R.outLen π.instSize
-  let fwdSig := dir2Fwd R φ π
   let bwdRaw := dir2BwdRaw R φ π
-  let bwdSig := dir2Bwd R φ π
   let verSig := interpToMulti (composeSplitCircuit fwdSig (R.verifier π.instSize))
   let C_pi := efTFNPCombined R π.instSize π.fwd π.bwd
-  let C_sig := efSigma1Combined R φ π.instSize fwdSig bwdSig
   let N_pi := (n + G) + W
   let N_sig := n + W
   let M_pi := C_pi.gates.length
-  let M_sig := C_sig.gates.length
   let offBwd := verSig.gates.length
   let offMc := verSig.gates.length + bwdSig.gates.length
   let σ := dir2Sigma R φ π
-  let hypsSig : List (FregeFormula (N_sig + M_sig)) :=
-    gateEquivHyps C_sig.gates ++ [wireToFrege M_sig (C_sig.outputs.getD 0 (.const false))]
   let goal := efSigma1GoalDisj R φ fwdSig bwdSig
   have hCSig12Len : (efTFNPCombined R π.instSize fwdSig bwdSig).gates.length = offMc := by
     dsimp only [efTFNPCombined, pairMultiCircuit, offMc, verSig]
@@ -19088,12 +19021,13 @@ private theorem dir2_map_disj (R : CircuitTFNP) {n K : Nat}
     dsimp only [M_sig, C_sig, efSigma1Combined, efTFNPCombined, pairMultiCircuit, castAddMulti, offMc, verSig, G]
     simp only [List.length_append, List.length_map, Nat.add_assoc]
   let varF : Fin (n + G) → FregeFormula (N_sig + M_sig) := fun v =>
-    if h : v.val < n then .var ⟨v.val, by omega⟩ else .var ⟨N_sig + (offMc + (v.val - n)), by omega⟩
+    if h : v.val < n then .var ⟨v.val, lt_add_r (lt_add_r h)⟩
+    else .var ⟨N_sig + (offMc + (v.val - n)), Nat.add_lt_add_left (hMSigLen ▸ add_sub_lt h v.isLt) N_sig⟩
   have hSubClause : ∀ c : Clause (n + G),
       substFormula σ (liftClause W M_pi c) = substFormula varF (clauseToFrege c) := by
     intro c
     have hLift : ∀ (φ0 : FregeFormula (n + G)),
-        substFormula σ (substFormula (fun v : Fin (n + G) => .var ⟨v.val, by omega⟩) φ0) =
+        substFormula σ (substFormula (fun v : Fin (n + G) => .var ⟨v.val, lt_add_r (lt_add_r (v.isLt : v.val < n + G))⟩) φ0) =
           substFormula varF φ0 := by
       intro φ0
       induction φ0 with
@@ -19106,53 +19040,54 @@ private theorem dir2_map_disj (R : CircuitTFNP) {n K : Nat}
       | imp a b iha ihb => simp only [substFormula, iha, ihb]
     exact hLift (clauseToFrege c)
   have hMcGateEq : ∀ idx (hidx : idx < G),
-      fregeIff (varF ⟨n + idx, by omega⟩)
-        (gateFormula (fun v : Fin n => varF ⟨v.val, by omega⟩)
-          (fun v : Fin n => (varF ⟨v.val, by omega⟩).neg)
-          (fun k => if hk : k < G then varF ⟨n + k, by omega⟩ else .falsum)
+      fregeIff (varF ⟨n + idx, Nat.add_lt_add_left hidx n⟩)
+        (gateFormula (fun v : Fin n => varF ⟨v.val, lt_add_r v.isLt⟩)
+          (fun v : Fin n => (varF ⟨v.val, lt_add_r v.isLt⟩).neg)
+          (fun k => if hk : k < G then varF ⟨n + k, Nat.add_lt_add_left hk n⟩ else .falsum)
           φ.mc.gates[idx]) ∈ hypsSig := by
     intro idx hidx
-    have hCG : C_sig.gates[offMc + idx]'(by omega) = shiftGateGate offMc (castAddGate W φ.mc.gates[idx]) := by
+    have hltM : offMc + idx < M_sig := hMSigLen ▸ Nat.add_lt_add_left hidx offMc
+    have hCG : C_sig.gates[offMc + idx]'hltM = shiftGateGate offMc (castAddGate W φ.mc.gates[idx]) := by
       have hEq1 : C_sig.gates = (efTFNPCombined R π.instSize fwdSig bwdSig).gates ++
           (castAddMulti W φ.mc).gates.map (shiftGateGate (efTFNPCombined R π.instSize fwdSig bwdSig).gates.length) := rfl
       have hlen1 : offMc + idx < ((efTFNPCombined R π.instSize fwdSig bwdSig).gates ++
           (castAddMulti W φ.mc).gates.map (shiftGateGate (efTFNPCombined R π.instSize fwdSig bwdSig).gates.length)).length := by
-        rw [List.length_append, List.length_map, hCSig12Len]; dsimp only [castAddMulti]; rw [List.length_map]; omega
-      refine (getElem_of_list_eq hEq1 (offMc + idx) (by omega) hlen1).trans ?_
-      rw [List.getElem_append_right (by rw [hCSig12Len]; omega), List.getElem_map]
+        rw [List.length_append, List.length_map, hCSig12Len]; dsimp only [castAddMulti]; rw [List.length_map]; exact Nat.add_lt_add_left hidx offMc
+      refine (getElem_of_list_eq hEq1 (offMc + idx) hltM hlen1).trans ?_
+      rw [List.getElem_append_right (hCSig12Len ▸ Nat.le_add_right offMc idx), List.getElem_map]
       have hEqC : (castAddMulti W φ.mc).gates = φ.mc.gates.map (castAddGate W) := rfl
-      have hsub : offMc + idx - (efTFNPCombined R π.instSize fwdSig bwdSig).gates.length = idx := by rw [hCSig12Len]; omega
-      refine (congrArg (shiftGateGate _) (getElem_of_list_eq hEqC _ (by dsimp only [castAddMulti]; rw [List.length_map]; omega) (by rw [List.length_map]; omega))).trans ?_
+      have hsub : offMc + idx - (efTFNPCombined R π.instSize fwdSig bwdSig).gates.length = idx := by rw [hCSig12Len, Nat.add_sub_cancel_left]
+      refine (congrArg (shiftGateGate _) (getElem_of_list_eq hEqC _ (by dsimp only [castAddMulti]; rw [List.length_map, hsub]; exact hidx) (by rw [List.length_map, hsub]; exact hidx))).trans ?_
       rw [List.getElem_map, getElem_congr_idx φ.mc.gates _ hidx hsub, hCSig12Len]
-    have hmem : fregeIff (.var ⟨N_sig + (offMc + idx), by omega⟩)
-        (gateToFrege M_sig (C_sig.gates[offMc + idx]'(by omega))) ∈ hypsSig :=
-      List.mem_append_left _ (List.mem_map.mpr ⟨⟨offMc + idx, by omega⟩, List.mem_finRange _, rfl⟩)
+    have hmem : fregeIff (.var ⟨N_sig + (offMc + idx), Nat.add_lt_add_left hltM N_sig⟩)
+        (gateToFrege M_sig (C_sig.gates[offMc + idx]'hltM)) ∈ hypsSig :=
+      List.mem_append_left _ (List.mem_map.mpr ⟨⟨offMc + idx, hltM⟩, List.mem_finRange _, rfl⟩)
     rw [hCG] at hmem
     have hgtV : φ.mc.gates[idx].valid G = true := interpGate_valid_mono (Nat.le_of_lt hidx) (φ.wf.2 idx hidx)
     have hwEq : ∀ (w0 : InterpWire n), w0.valid G = true →
         wireToFrege M_sig (shiftGateWire offMc (castAddWire W w0)) =
-          wireFormula (fun v : Fin n => varF ⟨v.val, by omega⟩)
-            (fun v : Fin n => (varF ⟨v.val, by omega⟩).neg)
-            (fun k => if hk : k < G then varF ⟨n + k, by omega⟩ else .falsum) w0 := by
+          wireFormula (fun v : Fin n => varF ⟨v.val, lt_add_r v.isLt⟩)
+            (fun v : Fin n => (varF ⟨v.val, lt_add_r v.isLt⟩).neg)
+            (fun k => if hk : k < G then varF ⟨n + k, Nat.add_lt_add_left hk n⟩ else .falsum) w0 := by
       intro w0 hw0
       rcases w0 with b | ⟨v, s⟩ | k
       · cases b <;> rfl
       · cases s <;> (dsimp only [castAddWire, shiftGateWire, wireToFrege, wireFormula, varF]; simp only [Fin.val_castAdd, v.isLt, ↓reduceDIte]; rfl)
       · have hk : k < G := of_decide_eq_true hw0
         dsimp only [castAddWire, shiftGateWire, wireToFrege, wireFormula, varF]
-        simp only [show offMc + k < M_sig by omega, hk, show ¬ n + k < n by omega, Nat.add_sub_cancel_left, ↓reduceDIte]
+        simp only [hMSigLen ▸ Nat.add_lt_add_left hk offMc, hk, nlt_l1, Nat.add_sub_cancel_left, ↓reduceDIte]
         rfl
     have hEqG : gateToFrege M_sig (shiftGateGate offMc (castAddGate W φ.mc.gates[idx])) =
-        gateFormula (fun v : Fin n => varF ⟨v.val, by omega⟩)
-          (fun v : Fin n => (varF ⟨v.val, by omega⟩).neg)
-          (fun k => if hk : k < G then varF ⟨n + k, by omega⟩ else .falsum) φ.mc.gates[idx] := by
+        gateFormula (fun v : Fin n => varF ⟨v.val, lt_add_r v.isLt⟩)
+          (fun v : Fin n => (varF ⟨v.val, lt_add_r v.isLt⟩).neg)
+          (fun k => if hk : k < G then varF ⟨n + k, Nat.add_lt_add_left hk n⟩ else .falsum) φ.mc.gates[idx] := by
       cases hg0 : φ.mc.gates[idx] with
       | not w0 => rw [hg0] at hgtV; dsimp only [castAddGate, shiftGateGate, gateToFrege, gateFormula]; exact congrArg FregeFormula.neg (hwEq w0 hgtV)
       | and l0 r0 => rw [hg0] at hgtV; dsimp only [castAddGate, shiftGateGate, gateToFrege, gateFormula]; rw [hwEq l0 (Bool.and_eq_true_iff.mp hgtV).1, hwEq r0 (Bool.and_eq_true_iff.mp hgtV).2]
       | or l0 r0 => rw [hg0] at hgtV; dsimp only [castAddGate, shiftGateGate, gateToFrege, gateFormula]; rw [hwEq l0 (Bool.and_eq_true_iff.mp hgtV).1, hwEq r0 (Bool.and_eq_true_iff.mp hgtV).2]
     rw [hEqG] at hmem
-    have hV : varF ⟨n + idx, by omega⟩ = .var ⟨N_sig + (offMc + idx), by omega⟩ := by
-      dsimp only [varF]; simp only [show ¬ n + idx < n by omega, Nat.add_sub_cancel_left, ↓reduceDIte]
+    have hV : varF ⟨n + idx, Nat.add_lt_add_left hidx n⟩ = .var ⟨N_sig + (offMc + idx), Nat.add_lt_add_left hltM N_sig⟩ := by
+      dsimp only [varF]; simp only [nlt_l1, Nat.add_sub_cancel_left, ↓reduceDIte]
     rwa [hV]
   let srcItems : List (FregeFormula (N_sig + M_sig)) :=
     ((List.finRange cnf.length).map (fun j : Fin cnf.length =>
@@ -19188,31 +19123,31 @@ private theorem dir2_map_disj (R : CircuitTFNP) {n K : Nat}
       let dBot := efDeriv_and_mp_bot (substFormula σ (wireToFrege M_pi (C_pi.outputs.getD (1 + j.val) (.const false)))) dNeg
       let dRes := efDeriv_syl_direct dBot (efDeriv_exFalso hypsSig goal)
       refine ⟨efDeriv_cast (congrArg (fun x => x.imp goal) hItemEq.symm) dRes,
-        (efDeriv_cast_extCount _ _).trans (efDeriv_syl_direct_ext0 _ _
+        efDeriv_cast_ext0 (efDeriv_syl_direct_ext0 _ _
           (efDeriv_and_mp_bot_ext0 _ _ (efDeriv_mp_ext0 _ _ hdCl0
             (efDeriv_iff_elimL_ext0 _ ((substSchema1_extCount _ _ _).trans schema_var_iff_neg_neg_ext0))))
           (efDeriv_exFalso_ext0 _ _)), ?_⟩
       rw [efDeriv_cast_size]
       have h1 : dNeg.size ≤ dCl.size + 2302 := by
         dsimp only [dNeg]
-        exact Nat.le_trans (efDeriv_mp_size_le (Nat.le_refl _) (efDeriv_iff_elimL_size_le' (substSchema1_size_le schema_var_iff_neg_neg_size_le))) (by omega)
+        exact Nat.le_trans (efDeriv_mp_size_le (Nat.le_refl _) (efDeriv_iff_elimL_size_le' (substSchema1_size_le schema_var_iff_neg_neg_size_le))) (Nat.le_refl _)
       have h2 := efDeriv_and_mp_bot_size_le (substFormula σ (wireToFrege M_pi (C_pi.outputs.getD (1 + j.val) (.const false)))) dNeg
       have h3 := efDeriv_syl_direct_size_le (Nat.le_refl dBot.size) (Nat.le_of_eq (efDeriv_exFalso_size hypsSig goal))
       have hHyp1 : (efDeriv_hyp hypsSig _ (hMcGateEq idx.val idx.isLt)).size = 1 := efDeriv_hyp_size _ _ _
       dsimp only [dRes, dBot] at h2 h3 ⊢
-      omega
+      clear * - h1 h2 h3 hHyp1 hdClS; omega
     · let pairs := sigma1OutPairs φ
       let k := j.val - (sigma1GateClauses φ).length
       have hk : k < pairs.length := by
         have hlen : cnf.length = (sigma1GateClauses φ).length + pairs.length := by
           dsimp only [cnf, witnessFailureCNF, sigma1OutClauses, pairs]; rw [List.length_append, List.length_map]
-        omega
+        exact sub_lt hGate (hlen ▸ j.isLt)
       let i : Fin K := (pairs[k]'hk).1
       have hcEq : cnf[j.val] = (pairs[k]'hk).2 := by
         have hEq : cnf = sigma1GateClauses φ ++ sigma1OutClauses φ := rfl
         have hEqO : sigma1OutClauses φ = pairs.map Prod.snd := rfl
         refine (getElem_of_list_eq hEq j.val j.isLt (by rw [← hEq]; exact j.isLt)).trans ?_
-        rw [List.getElem_append_right (by omega)]
+        rw [List.getElem_append_right (Nat.le_of_not_lt hGate)]
         refine (getElem_of_list_eq hEqO _ (by rw [hEqO, List.length_map]; exact hk) (by rw [List.length_map]; exact hk)).trans ?_
         rw [List.getElem_map]
       have hcMemOut : (pairs[k]'hk).2 ∈
@@ -19227,20 +19162,21 @@ private theorem dir2_map_disj (R : CircuitTFNP) {n K : Nat}
       obtain ⟨dBwd, hdBwd0, hdBwdS⟩ := hBwd j
       have hBwdOutEq : C_sig.outputs.getD (1 + i.val) (.const false) =
           shiftGateWire offBwd (bwdRaw.outputs.getD j.val (.const false)) := by
-        have hlt1 : 1 + i.val < C_sig.outputs.length := by rw [C_sig.outputs_len]; omega
+        have hlt1 : 1 + i.val < C_sig.outputs.length := by rw [C_sig.outputs_len]; exact lt_add_r (Nat.add_lt_add_left i.isLt 1)
         rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt1, Option.getD_some]
         have hEq1 : C_sig.outputs = (efTFNPCombined R π.instSize fwdSig bwdSig).outputs ++
             (castAddMulti W φ.mc).outputs.map (shiftGateWire (efTFNPCombined R π.instSize fwdSig bwdSig).gates.length) := rfl
         have hlenL : (efTFNPCombined R π.instSize fwdSig bwdSig).outputs.length = 1 + K :=
           (efTFNPCombined R π.instSize fwdSig bwdSig).outputs_len
-        refine (getElem_of_list_eq hEq1 (1 + i.val) hlt1 (by rw [List.length_append, hlenL]; omega)).trans ?_
-        rw [List.getElem_append_left (by omega)]
+        have hlt1K : 1 + i.val < 1 + K := Nat.add_lt_add_left i.isLt 1
+        refine (getElem_of_list_eq hEq1 (1 + i.val) hlt1 (by rw [List.length_append, hlenL]; exact lt_add_r hlt1K)).trans ?_
+        rw [List.getElem_append_left (hlenL.symm ▸ hlt1K)]
         have hEq2 : (efTFNPCombined R π.instSize fwdSig bwdSig).outputs =
             verSig.outputs ++ bwdSig.outputs.map (shiftGateWire verSig.gates.length) := rfl
-        refine (getElem_of_list_eq hEq2 (1 + i.val) (by omega)
-          (by rw [List.length_append, verSig.outputs_len, List.length_map, bwdSig.outputs_len]; omega)).trans ?_
-        rw [List.getElem_append_right (by rw [verSig.outputs_len]; omega), List.getElem_map]
-        have hsub : 1 + i.val - verSig.outputs.length = i.val := by rw [verSig.outputs_len]; omega
+        refine (getElem_of_list_eq hEq2 (1 + i.val) (hlenL.symm ▸ hlt1K)
+          (by rw [List.length_append, verSig.outputs_len, List.length_map, bwdSig.outputs_len]; exact hlt1K)).trans ?_
+        rw [List.getElem_append_right (by rw [verSig.outputs_len]; exact Nat.le_add_right 1 i.val), List.getElem_map]
+        have hsub : 1 + i.val - verSig.outputs.length = i.val := by rw [verSig.outputs_len, Nat.add_sub_cancel_left]
         rw [getElem_congr_idx bwdSig.outputs _ (by rw [bwdSig.outputs_len]; exact i.isLt) hsub]
         have hBwdOut : bwdSig.outputs = (List.finRange K).map (fun t : Fin K =>
             match findSigma1OutIdx φ t with
@@ -19253,7 +19189,7 @@ private theorem dir2_map_disj (R : CircuitTFNP) {n K : Nat}
         simp only [Fin.cast_mk, Fin.eta]
         rw [findSigma1OutIdx_eq_some φ k hk]
         dsimp only
-        have hjk : (sigma1GateClauses φ).length + k = j.val := by dsimp only [k]; omega
+        have hjk : (sigma1GateClauses φ).length + k = j.val := Nat.add_sub_of_le (Nat.le_of_not_lt hGate)
         rw [hjk]
       let dBwdImp := efDeriv_iff_elimL (efDeriv_cast (congrArg (fun w => fregeIff _ (wireToFrege M_sig w)) hBwdOutEq.symm) dBwd)
       let w_i := φ.mc.outputs.get ⟨i.val, by rw [φ.mc.outputs_len]; exact i.isLt⟩
@@ -19270,20 +19206,20 @@ private theorem dir2_map_disj (R : CircuitTFNP) {n K : Nat}
       have hMcOutEq : wireToFrege M_sig (C_sig.outputs.getD (1 + K + i.val) (.const false)) =
           sigma1WireToFrege varF w_i := by
         have hOutW : C_sig.outputs.getD (1 + K + i.val) (.const false) = shiftGateWire offMc (castAddWire W w_i) := by
-          have hlt2 : 1 + K + i.val < C_sig.outputs.length := by rw [C_sig.outputs_len]; omega
+          have hlt2 : 1 + K + i.val < C_sig.outputs.length := by rw [C_sig.outputs_len]; exact Nat.add_lt_add_left i.isLt (1 + K)
           rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt2, Option.getD_some]
           have hEq1 : C_sig.outputs = (efTFNPCombined R π.instSize fwdSig bwdSig).outputs ++
               (castAddMulti W φ.mc).outputs.map (shiftGateWire (efTFNPCombined R π.instSize fwdSig bwdSig).gates.length) := rfl
           have hlenL : (efTFNPCombined R π.instSize fwdSig bwdSig).outputs.length = 1 + K :=
             (efTFNPCombined R π.instSize fwdSig bwdSig).outputs_len
           refine (getElem_of_list_eq hEq1 (1 + K + i.val) hlt2
-            (by rw [List.length_append, hlenL, List.length_map, (castAddMulti W φ.mc).outputs_len]; omega)).trans ?_
-          rw [List.getElem_append_right (by omega), List.getElem_map, hCSig12Len]
-          have hsub : 1 + K + i.val - (efTFNPCombined R π.instSize fwdSig bwdSig).outputs.length = i.val := by omega
+            (by rw [List.length_append, hlenL, List.length_map, (castAddMulti W φ.mc).outputs_len]; exact Nat.add_lt_add_left i.isLt (1 + K))).trans ?_
+          rw [List.getElem_append_right (hlenL.symm ▸ Nat.le_add_right (1 + K) i.val), List.getElem_map, hCSig12Len]
+          have hsub : 1 + K + i.val - (efTFNPCombined R π.instSize fwdSig bwdSig).outputs.length = i.val := by rw [hlenL, Nat.add_sub_cancel_left]
           have hEqC : (castAddMulti W φ.mc).outputs = φ.mc.outputs.map (castAddWire W) := rfl
           refine congrArg (shiftGateWire offMc) ((getElem_of_list_eq hEqC _
-            (by rw [(castAddMulti W φ.mc).outputs_len]; omega)
-            (by rw [List.length_map, φ.mc.outputs_len]; omega)).trans ?_)
+            (by rw [(castAddMulti W φ.mc).outputs_len, hsub]; exact i.isLt)
+            (by rw [List.length_map, φ.mc.outputs_len, hsub]; exact i.isLt)).trans ?_)
           rw [List.getElem_map]
           exact congrArg (castAddWire W) (getElem_congr_idx φ.mc.outputs _ (by rw [φ.mc.outputs_len]; exact i.isLt) hsub)
         rw [hOutW]
@@ -19293,7 +19229,7 @@ private theorem dir2_map_disj (R : CircuitTFNP) {n K : Nat}
         · rw [hw0] at hw_i
           have hg : gIdx < G := of_decide_eq_true hw_i
           dsimp only [castAddWire, shiftGateWire, wireToFrege, sigma1WireToFrege, varF]
-          simp only [show offMc + gIdx < M_sig by omega, hg, show ¬ n + gIdx < n by omega, Nat.add_sub_cancel_left, ↓reduceDIte]
+          simp only [hMSigLen ▸ Nat.add_lt_add_left hg offMc, hg, nlt_l1, Nat.add_sub_cancel_left, ↓reduceDIte]
           rfl
       let dMcImp := efDeriv_cast (by rw [← hcEq, ← hMcOutEq]) dCont
       let dPair := efDeriv_and_mono dBwdImp dMcImp
@@ -19313,40 +19249,38 @@ private theorem dir2_map_disj (R : CircuitTFNP) {n K : Nat}
         efDeriv_cast hGLi' (efDeriv_disj_mem_intro hypsSig goalList ⟨i.val, hiGL⟩)
       let dRes := efDeriv_syl_direct dPair dIn
       refine ⟨efDeriv_cast (congrArg (fun x => x.imp goal) hItemEq.symm) dRes,
-        (efDeriv_cast_extCount _ _).trans (efDeriv_syl_direct_ext0 _ _
+        efDeriv_cast_ext0 (efDeriv_syl_direct_ext0 _ _
           (efDeriv_and_mono_ext0 _ _
-            (efDeriv_iff_elimL_ext0 _ ((efDeriv_cast_extCount _ _).trans hdBwd0))
-            ((efDeriv_cast_extCount _ _).trans (efDeriv_mp_ext0 _ _
+            (efDeriv_iff_elimL_ext0 _ (efDeriv_cast_ext0 hdBwd0))
+            (efDeriv_cast_ext0 (efDeriv_mp_ext0 _ _
               (efDeriv_syl_direct_ext0 _ _ (efDeriv_syl_direct_ext0 _ _ (efDeriv_iff_elimR_ext0 _ hdTerm0) (efDeriv_or_introL_ext0 _ _ _)) hdDisj0)
               ((substSchema2_extCount _ _ _ _).trans schema_contrapos_neg_ext0))))
-          ((efDeriv_cast_extCount _ _).trans (efDeriv_disj_mem_intro_ext0 _ _ _))), ?_⟩
+          (efDeriv_cast_ext0 (efDeriv_disj_mem_intro_ext0 _ _ _))), ?_⟩
       rw [efDeriv_cast_size]
-      have hB1 : dBwdImp.size ≤ Bcopy + 4261501 := by
-        dsimp only [dBwdImp]
-        exact Nat.le_trans (efDeriv_iff_elimL_size_le' ((efDeriv_cast_size _ _).symm ▸ hdBwdS)) (by omega)
+      have hB1 : dBwdImp.size ≤ Bcopy + 4261501 :=
+        Nat.le_trans (efDeriv_iff_elimL_size_le' (efDeriv_cast_size_le hdBwdS)) (by clear * -; omega)
       have hToC : dToC.size ≤ 630000 := by
-        dsimp only [dToC]
         simp only [List.length_cons, List.length_nil] at hdDisjS
         exact Nat.le_trans (efDeriv_syl_direct_size_le
           (efDeriv_syl_direct_size_le (efDeriv_iff_elimR_size_le' hdTermS) (efDeriv_or_introL_size_le _ _ _))
-          hdDisjS) (by omega)
+          hdDisjS) (by clear * -; omega)
       have hCont : dMcImp.size ≤ 680001 := by
         dsimp only [dMcImp, dCont]
         rw [efDeriv_cast_size]
-        exact Nat.le_trans (efDeriv_mp_size_le hToC (substSchema2_size_le schema_contrapos_neg_size_le)) (by omega)
-      have hP : dPair.size ≤ Bcopy + 5541504 := by
-        dsimp only [dPair]
-        exact Nat.le_trans (efDeriv_and_mono_size_le dBwdImp dMcImp) (by omega)
+        exact Nat.le_trans (efDeriv_mp_size_le hToC (substSchema2_size_le schema_contrapos_neg_size_le)) (by clear * -; omega)
+      have hP : dPair.size ≤ Bcopy + 5541504 :=
+        Nat.le_trans (efDeriv_and_mono_size_le dBwdImp dMcImp) (by clear * - hB1 hCont; omega)
       have hI : dIn.size ≤ 500 * K + 500 := by
         dsimp only [dIn]
         rw [efDeriv_cast_size]
         have hdm := efDeriv_disj_mem_intro_size_le hypsSig goalList ⟨i.val, hiGL⟩
         have hlenGL : goalList.length = K := by dsimp only [goalList]; rw [List.length_map, List.length_finRange]
-        omega
-      exact Nat.le_trans (efDeriv_syl_direct_size_le hP hI) (by omega)
+        clear * - hdm hlenGL; omega
+      dsimp only [dRes]
+      exact Nat.le_trans (efDeriv_syl_direct_size_le hP hI) (by clear * -; omega)
   rw [hSrcLen] at hdS
   exact ⟨efDeriv_cast (congrArg (fun x => x.imp goal) hSrcEq.symm) d0,
-    (efDeriv_cast_extCount _ _).trans hd0, (efDeriv_cast_size _ _).symm ▸ hdS⟩
+    efDeriv_cast_ext0 hd0, efDeriv_cast_size_le hdS⟩
 
 /-- Witness extraction from proofs to reductions (`witnessingReduction_of_efTFNPProof`,
 `[propext, Quot.sound]`): every `⟨EF, R⟩`-refutation `π` of `witnessFailureCNF φ` compiles into
@@ -19408,7 +19342,7 @@ theorem witnessingReduction_of_efTFNPProof (R : CircuitTFNP) {n K : Nat}
       simp only [List.length_append, List.length_map, List.length_finRange]
     rw [hHL, hCG]; omega
   have hBcopy_le : Bcopy ≤ 17000000 * S := by
-    have hgcs : gateCongrStepConst + 2 ≤ 16500000 := by decide
+    have hgcs : gateCongrStepConst + 2 ≤ 16500000 := Nat.le_add_right _ 27998
     have hmul : (gateCongrStepConst + 2) * G ≤ 16500000 * S := Nat.mul_le_mul hgcs hG_le
     have hn_le : n ≤ S := by dsimp only [S]; omega
     have h1 : (2 * n + hypsSig.length) * 641 ≤ 10256 * S := by
@@ -19425,7 +19359,7 @@ theorem witnessingReduction_of_efTFNPProof (R : CircuitTFNP) {n K : Nat}
       _ ≤ 10256 * S + 16500645 * S + 3 * S :=
           Nat.add_le_add (Nat.add_le_add h1 h2) (Nat.le_mul_of_pos_right 3 hS1)
       _ = 16510904 * S := by rw [← Nat.add_mul, ← Nat.add_mul]
-      _ ≤ 17000000 * S := Nat.mul_le_mul_right S (by decide)
+      _ ≤ 17000000 * S := Nat.mul_le_mul_right S (Nat.le_add_right _ 489096)
   have hSq1 : 1 ≤ S * S := Nat.mul_le_mul hS1 hS1
   have hSqS : S ≤ S * S := Nat.le_mul_of_pos_right S hS1
   have hCutMul : ((efTFNPCombined R π.instSize π.fwd π.bwd).gates.length + 1) * (2 * Bcopy + 29000000) ≤
@@ -19449,7 +19383,7 @@ theorem witnessingReduction_of_efTFNPProof (R : CircuitTFNP) {n K : Nat}
                 (Nat.le_mul_of_pos_right 45000000 hS1))
               (Nat.le_mul_of_pos_right 600002 hS1)
         _ = 62600502 * S := by rw [← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul]
-        _ ≤ 63000000 * S := Nat.mul_le_mul_right S (by decide)
+        _ ≤ 63000000 * S := Nat.mul_le_mul_right S (Nat.le_add_right _ 399498)
     calc cnf.length * (Bcopy + 500 * K + 45000000 + 600002)
         ≤ (4 * S) * (63000000 * S) := Nat.mul_le_mul hCnf_le hR
       _ = 252000000 * (S * S) := by simp only [Nat.mul_assoc, Nat.mul_left_comm]; rw [← Nat.mul_assoc]
@@ -19480,7 +19414,7 @@ theorem witnessingReduction_of_efTFNPProof (R : CircuitTFNP) {n K : Nat}
           (by rw [Nat.one_mul]; exact hSq1)
     _ = 630000035 * (S * S) := by
         simp only [← Nat.add_mul]
-    _ ≤ 700000000 * (S * S) := Nat.mul_le_mul_right (S * S) (by decide)
+    _ ≤ 700000000 * (S * S) := Nat.mul_le_mul_right (S * S) (Nat.le_add_right _ 69999965)
 
 /-- Exact bounded-arithmetic `∀Σ_1^b` witnessing characterization (Fleming–Grosser–Pitassi–Robere,
 `ECCC TR26-109`; `ef_tfnp_witnessing_characterization`, `[propext, Quot.sound]`):
@@ -20231,7 +20165,7 @@ def f2Id (m : Nat) : F2Matrix m m :=
 private theorem foldl_xor_init {α : Type} (f : α → Bool) :
     ∀ (l : List α) (init : Bool),
       l.foldl (fun acc x => xor acc (f x)) init = xor init (l.foldl (fun acc x => xor acc (f x)) false)
-  | [], init => by simp
+  | [], init => (Bool.xor_false init).symm
   | a :: rest, init => by
       simp only [List.foldl_cons, Bool.false_xor]
       rw [foldl_xor_init f rest (xor init (f a)), foldl_xor_init f rest (f a), Bool.xor_assoc]
@@ -20518,7 +20452,8 @@ private theorem wrpAddXor_wf {N : Nat} {gs : List (InterpGate N)} {u v : InterpW
     GateListWF r.1 ∧ r.2.valid r.1.length = true ∧ r.1.length = gs.length + 4 := by
   dsimp only [wrpAddXor]
   have hlen : (gs ++ [InterpGate.or u v, InterpGate.and u v, InterpGate.not (.gate (gs.length + 1)),
-      InterpGate.and (.gate gs.length) (.gate (gs.length + 2))]).length = gs.length + 4 := by simp
+      InterpGate.and (.gate gs.length) (.gate (gs.length + 2))]).length = gs.length + 4 :=
+    List.length_append.trans (congrArg (gs.length + ·) rfl)
   refine ⟨?_, ?_, hlen⟩
   · intro i hi
     rw [hlen] at hi
@@ -20550,7 +20485,7 @@ private theorem wrpAddXor_eval {N : Nat} (a : Assignment N) (gs : List (InterpGa
     r.2.eval a (evalInterpGates a r.1 []) = xor (u.eval a (evalInterpGates a gs [])) (v.eval a (evalInterpGates a gs [])) := by
   dsimp only [wrpAddXor]
   let base := evalInterpGates a gs []
-  have hblen : base.length = gs.length := by dsimp only [base]; rw [evalInterpGates_length]; simp
+  have hblen : base.length = gs.length := evalInterpGates_len0 a gs
   let eu := u.eval a base
   let ev := v.eval a base
   have hStep : evalInterpGates a (gs ++ [.or u v, .and u v, .not (.gate (gs.length + 1)),
@@ -20568,18 +20503,19 @@ private theorem wrpAddXor_eval {N : Nat} (a : Assignment N) (gs : List (InterpGa
     have h3 : (InterpGate.not (.gate (gs.length + 1))).eval a (base ++ [eu || ev] ++ [eu && ev]) = !(eu && ev) := by
       dsimp only [InterpGate.eval, InterpWire.eval]
       rw [List.append_assoc, List.getD_eq_getElem?_getD,
-        List.getElem?_append_right (by rw [hblen]; omega), hblen]
-      simp
+        List.getElem?_append_right (by rw [hblen]; exact Nat.le_succ _), hblen, Nat.add_sub_cancel_left]
+      rfl
     have h4 : (InterpGate.and (.gate gs.length) (.gate (gs.length + 2))).eval a
         (base ++ [eu || ev] ++ [eu && ev] ++ [!(eu && ev)]) = ((eu || ev) && !(eu && ev)) := by
       dsimp only [InterpGate.eval, InterpWire.eval]
       rw [List.append_assoc, List.append_assoc]
       have hg0 : (base ++ ([eu || ev] ++ ([eu && ev] ++ [!(eu && ev)]))).getD gs.length false = (eu || ev) := by
-        rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by rw [hblen]), hblen]
-        simp
+        rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_of_eq hblen), hblen, Nat.sub_self]
+        rfl
       have hg2 : (base ++ ([eu || ev] ++ ([eu && ev] ++ [!(eu && ev)]))).getD (gs.length + 2) false = !(eu && ev) := by
-        rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by rw [hblen]; omega), hblen]
-        simp
+        rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by rw [hblen]; exact Nat.le_add_right _ _),
+          hblen, Nat.add_sub_cancel_left]
+        rfl
       rw [hg0, hg2]
     rw [h1, h2, h3, h4]
     simp only [List.append_assoc, List.cons_append, List.nil_append]
@@ -20596,14 +20532,8 @@ private def wrpEntryBuild {m n : Nat} (i j : Fin m) :
     List (InterpGate (m * n + n * m)) × InterpWire (m * n + n * m) :=
   let step : List (InterpGate (m * n + n * m)) × InterpWire (m * n + n * m) → Fin n →
       List (InterpGate (m * n + n * m)) × InterpWire (m * n + n * m) := fun st k =>
-    let aLit : InterpWire (m * n + n * m) := .lit ⟨i.val * n + k.val, by
-      have hi : i.val + 1 ≤ m := i.isLt
-      have hmul : i.val * n + n ≤ m * n := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right n hi
-      omega⟩ true
-    let bLit : InterpWire (m * n + n * m) := .lit ⟨m * n + (k.val * m + j.val), by
-      have hk : k.val + 1 ≤ n := k.isLt
-      have hmul : k.val * m + m ≤ n * m := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right m hk
-      omega⟩ true
+    let aLit : InterpWire (m * n + n * m) := .lit ⟨i.val * n + k.val, lt_add_r (mul_add_lt_mul i.isLt k.isLt)⟩ true
+    let bLit : InterpWire (m * n + n * m) := .lit ⟨m * n + (k.val * m + j.val), Nat.add_lt_add_left (mul_add_lt_mul k.isLt j.isLt) _⟩ true
     let gs1 := st.1 ++ [.and aLit bLit]
     let prodW := InterpWire.gate st.1.length
     wrpAddXor gs1 st.2 prodW
@@ -20619,14 +20549,8 @@ private theorem wrpEntryBuild_spec {m n : Nat} (i j : Fin m) :
       r.2.eval a (evalInterpGates a r.1 []) = (f2MatMul (wrpAOf a) (wrpBOf a) i j != f2Id m i j) := by
   let step : List (InterpGate (m * n + n * m)) × InterpWire (m * n + n * m) → Fin n →
       List (InterpGate (m * n + n * m)) × InterpWire (m * n + n * m) := fun st k =>
-    let aLit : InterpWire (m * n + n * m) := .lit ⟨i.val * n + k.val, by
-      have hi : i.val + 1 ≤ m := i.isLt
-      have hmul : i.val * n + n ≤ m * n := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right n hi
-      omega⟩ true
-    let bLit : InterpWire (m * n + n * m) := .lit ⟨m * n + (k.val * m + j.val), by
-      have hk : k.val + 1 ≤ n := k.isLt
-      have hmul : k.val * m + m ≤ n * m := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right m hk
-      omega⟩ true
+    let aLit : InterpWire (m * n + n * m) := .lit ⟨i.val * n + k.val, lt_add_r (mul_add_lt_mul i.isLt k.isLt)⟩ true
+    let bLit : InterpWire (m * n + n * m) := .lit ⟨m * n + (k.val * m + j.val), Nat.add_lt_add_left (mul_add_lt_mul k.isLt j.isLt) _⟩ true
     wrpAddXor (st.1 ++ [.and aLit bLit]) st.2 (.gate st.1.length)
   have hFold : ∀ (ks : List (Fin n)) (st : List (InterpGate (m * n + n * m)) × InterpWire (m * n + n * m)),
       GateListWF st.1 → st.2.valid st.1.length = true →
@@ -20640,17 +20564,11 @@ private theorem wrpEntryBuild_spec {m n : Nat} (i j : Fin m) :
     induction ks with
     | nil =>
         intro st hwf hv
-        exact ⟨hwf, hv, by simp, fun _ => rfl⟩
+        exact ⟨hwf, hv, Nat.add_zero st.1.length, fun _ => rfl⟩
     | cons k rest ih =>
         intro st hwf hv
-        let aLit : InterpWire (m * n + n * m) := .lit ⟨i.val * n + k.val, by
-          have hi : i.val + 1 ≤ m := i.isLt
-          have hmul : i.val * n + n ≤ m * n := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right n hi
-          omega⟩ true
-        let bLit : InterpWire (m * n + n * m) := .lit ⟨m * n + (k.val * m + j.val), by
-          have hk : k.val + 1 ≤ n := k.isLt
-          have hmul : k.val * m + m ≤ n * m := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right m hk
-          omega⟩ true
+        let aLit : InterpWire (m * n + n * m) := .lit ⟨i.val * n + k.val, lt_add_r (mul_add_lt_mul i.isLt k.isLt)⟩ true
+        let bLit : InterpWire (m * n + n * m) := .lit ⟨m * n + (k.val * m + j.val), Nat.add_lt_add_left (mul_add_lt_mul k.isLt j.isLt) _⟩ true
         have hgs1Wf : GateListWF (st.1 ++ [.and aLit bLit]) := by
           intro idx hidx
           rw [List.length_append, List.length_singleton] at hidx
@@ -20659,7 +20577,8 @@ private theorem wrpEntryBuild_spec {m n : Nat} (i j : Fin m) :
           · rw [List.getElem_append_right (by omega)]
             have hsub : idx - st.1.length = 0 := by omega
             simp only [hsub, List.getElem_cons_zero]; rfl
-        have hlen1 : (st.1 ++ [InterpGate.and aLit bLit]).length = st.1.length + 1 := by simp
+        have hlen1 : (st.1 ++ [InterpGate.and aLit bLit]).length = st.1.length + 1 :=
+          List.length_append.trans (congrArg (st.1.length + ·) List.length_singleton)
         have hst2V : st.2.valid (st.1 ++ [InterpGate.and aLit bLit]).length = true :=
           InterpWire.valid_mono (by rw [hlen1]; omega) hv
         have hprodV : (InterpWire.gate (n := m * n + n * m) st.1.length).valid
@@ -20676,8 +20595,8 @@ private theorem wrpEntryBuild_spec {m n : Nat} (i j : Fin m) :
           rw [hNext.2.2.2 a]
           congr 1
           have hXe := (wrpAddXor_eval a (st.1 ++ [.and aLit bLit]) st.2 (.gate st.1.length) hst2V hprodV).2
-          have hbaseLen : (evalInterpGates a st.1 []).length = st.1.length := by
-            rw [evalInterpGates_length]; simp
+          have hbaseLen : (evalInterpGates a st.1 []).length = st.1.length :=
+            evalInterpGates_len0 a st.1
           have hev1 : evalInterpGates a (st.1 ++ [.and aLit bLit]) [] =
               evalInterpGates a st.1 [] ++ [wrpAOf a i k && wrpBOf a k j] := by
             rw [evalInterpGates_append, evalInterpGates_singleton]
@@ -20688,8 +20607,9 @@ private theorem wrpEntryBuild_spec {m n : Nat} (i j : Fin m) :
           have hPr : (InterpWire.gate st.1.length).eval a (evalInterpGates a (st.1 ++ [.and aLit bLit]) []) =
               (wrpAOf a i k && wrpBOf a k j) := by
             rw [hev1]; dsimp only [InterpWire.eval]
-            rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by rw [hbaseLen]), hbaseLen]
-            simp
+            rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_of_eq hbaseLen),
+              hbaseLen, Nat.sub_self]
+            rfl
           change (wrpAddXor (st.1 ++ [.and aLit bLit]) st.2 (.gate st.1.length)).2.eval a _ = _
           rw [hXe, hS2, hPr]
   let dotRes := (List.finRange n).foldl step ([], .const false)
@@ -20721,8 +20641,8 @@ private theorem wrpEntryBuild_spec {m n : Nat} (i j : Fin m) :
     · dsimp only
       rw [evalInterpGates_append, evalInterpGates_singleton]
       dsimp only [InterpWire.eval]
-      have hlenD : (evalInterpGates a dotRes.1 []).length = dotRes.1.length := by
-        rw [evalInterpGates_length]; simp
+      have hlenD : (evalInterpGates a dotRes.1 []).length = dotRes.1.length :=
+        evalInterpGates_len0 a dotRes.1
       rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by rw [hlenD]), hlenD, Nat.sub_self,
         List.getElem?_cons_zero, Option.getD_some]
       dsimp only [InterpGate.eval]
@@ -20760,9 +20680,10 @@ def wrpMultiCircuit (n : Nat) : MultiCircuit ((n + 1) * n + n * (n + 1)) ((n + 1
           (l.foldl step st).2.length = st.2.length + l.length := by
         intro l
         induction l with
-        | nil => intro st; simp
+        | nil => intro st; rw [List.foldl_nil, List.length_nil, Nat.add_zero]
         | cons x rest ih =>
-            intro st; rw [List.foldl_cons, ih]; dsimp only [step]; simp; omega
+            intro st; rw [List.foldl_cons, ih]; dsimp only [step]
+            rw [List.length_append, List.length_singleton, List.length_cons, Nat.add_assoc, Nat.add_comm 1 rest.length]
       dsimp only [res]; rw [hlen, List.length_nil, Nat.zero_add, List.length_finRange] }
 
 private theorem wrpMultiCircuit_spec (n : Nat) :
@@ -20788,8 +20709,10 @@ private theorem wrpMultiCircuit_spec (n : Nat) :
       (l.foldl step st).2.length = st.2.length + l.length := by
     intro l
     induction l with
-    | nil => intro st; simp
-    | cons x rest ih => intro st; rw [List.foldl_cons, ih]; dsimp only [step]; simp; omega
+    | nil => intro st; rw [List.foldl_nil, List.length_nil, Nat.add_zero]
+    | cons x rest ih =>
+        intro st; rw [List.foldl_cons, ih]; dsimp only [step]
+        rw [List.length_append, List.length_singleton, List.length_cons, Nat.add_assoc, Nat.add_comm 1 rest.length]
   have hInv : ∀ (l : List (Fin (m * m))) (st : List (InterpGate (m * n + n * m)) × List (InterpWire (m * n + n * m))),
       GateListWF st.1 → (∀ w ∈ st.2, w.valid st.1.length = true) →
       let res := l.foldl step st
@@ -20811,7 +20734,8 @@ private theorem wrpMultiCircuit_spec (n : Nat) :
     induction l with
     | nil =>
         intro st hwf houts
-        refine ⟨hwf, houts, by simp, by simp, fun _ _ _ => rfl, fun _ _ h => by cases h⟩
+        refine ⟨hwf, houts, by rw [List.length_nil, Nat.zero_mul, Nat.add_zero]; exact Nat.le_refl _,
+          (Nat.add_zero _).symm, fun _ _ _ => rfl, fun _ _ h => by cases h⟩
     | cons idx rest ih =>
         intro st hwf houts
         let i : Fin m := ⟨idx.val / m, Nat.div_lt_of_lt_mul idx.isLt⟩
@@ -20843,7 +20767,8 @@ private theorem wrpMultiCircuit_spec (n : Nat) :
           · obtain rfl := List.mem_singleton.mp h2
             exact shiftGateWire_valid (off := st.1.length) r.2 hr.2.1
         have hRec := ih (step st idx) hSt1Wf hSt1Out
-        have hOutLen1 : (step st idx).2.length = st.2.length + 1 := by dsimp only [step]; simp
+        have hOutLen1 : (step st idx).2.length = st.2.length + 1 :=
+          List.length_append.trans (congrArg (st.2.length + ·) List.length_singleton)
         refine ⟨hRec.1, hRec.2.1, ?_, ?_, ?_, ?_⟩
         · have h1 := hRec.2.2.1
           have h2 : r.1.length ≤ 5 * n + 1 := hr.2.2.1
@@ -20866,7 +20791,8 @@ private theorem wrpMultiCircuit_spec (n : Nat) :
           · rfl
           · change (st.2[pos]'hpos).eval a (evalInterpGates a (st.1 ++ r.1.map (shiftGateGate st.1.length)) []) = _
             rw [evalInterpGates_append]
-            have hblen : (evalInterpGates a st.1 []).length = st.1.length := by rw [evalInterpGates_length]; simp
+            have hblen : (evalInterpGates a st.1 []).length = st.1.length :=
+              evalInterpGates_len0 a st.1
             have hrest : evalInterpGates a (r.1.map (shiftGateGate st.1.length)) (evalInterpGates a st.1 []) =
                 evalInterpGates a st.1 [] ++ evalInterpGates a r.1 [] := by
               rw [← hblen]
@@ -20892,7 +20818,8 @@ private theorem wrpMultiCircuit_spec (n : Nat) :
                 change (shiftGateWire st.1.length r.2).eval a
                   (evalInterpGates a (st.1 ++ r.1.map (shiftGateGate st.1.length)) []) = _
                 rw [evalInterpGates_append]
-                have hblen : (evalInterpGates a st.1 []).length = st.1.length := by rw [evalInterpGates_length]; simp
+                have hblen : (evalInterpGates a st.1 []).length = st.1.length :=
+              evalInterpGates_len0 a st.1
                 have hrest : evalInterpGates a (r.1.map (shiftGateGate st.1.length)) (evalInterpGates a st.1 []) =
                     evalInterpGates a st.1 [] ++ evalInterpGates a r.1 [] := by
                   rw [← hblen]
@@ -20937,10 +20864,7 @@ theorem wrpFormula_holds (n : Nat) : (wrpFormula n).Holds := by
   intro a
   obtain ⟨i, j, hne⟩ := wrp_total_choice_free n (n + 1) (Nat.lt_succ_self n) (wrpAOf a) (wrpBOf a)
   let m := n + 1
-  have hidxLt : i.val * m + j.val < m * m := by
-    have hi : i.val + 1 ≤ m := i.isLt
-    have hmul : i.val * m + m ≤ m * m := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right m hi
-    omega
+  have hidxLt : i.val * m + j.val < m * m := mul_add_lt_mul i.isLt j.isLt
   refine ⟨⟨i.val * m + j.val, hidxLt⟩, ?_⟩
   dsimp only [wrpFormula]
   rw [(wrpMultiCircuit_spec n).2.2 a ⟨i.val * m + j.val, hidxLt⟩]
@@ -21123,17 +21047,18 @@ private theorem wrpVerifierCircuit_spec (N : Nat) :
             · simp only [Nat.add_sub_cancel_left, List.getElem_cons_succ, List.getElem_cons_zero,
                 InterpGate.valid, Bool.and_eq_true]
               exact ⟨InterpWire.valid_mono (by omega) hv, decide_eq_true (by omega)⟩
-        have hSt1Len : (step st idx).1.length = st.1.length + 2 := by dsimp only [step]; simp
+        have hSt1Len : (step st idx).1.length = st.1.length + 2 :=
+          List.length_append.trans (congrArg (st.1.length + ·) rfl)
         have hSt1V : (step st idx).2.valid (step st idx).1.length = true := by
-          dsimp only [step]; rw [List.length_append]; simp [InterpWire.valid]
+          rw [hSt1Len]; exact decide_eq_true (Nat.lt_succ_self _)
         have hPref1 : ∀ (a : Assignment N) (b : Assignment K) (k : Nat), k < gs0.length →
             let ev1 := evalInterpGates (concatAssign a b) (step st idx).1 []
             let ev0 := evalInterpGates (concatAssign a b) gs0 []
             ev1[k]? = ev0[k]? := by
           intro a b k hk
           dsimp only [step]; rw [evalInterpGates_append]
-          have hblen : (evalInterpGates (concatAssign a b) st.1 []).length = st.1.length := by
-            rw [evalInterpGates_length]; simp
+          have hblen : (evalInterpGates (concatAssign a b) st.1 []).length = st.1.length :=
+            evalInterpGates_len0 _ st.1
           rw [evalInterpGates_getElem?_prefix _ _ _ k (by omega)]
           exact hPref a b k hk
         have hRec := ih (step st idx) hSt1Wf hSt1V (by rw [hSt1Len]; omega) hPref1

@@ -68,10 +68,6 @@ strictly within `[propext, Quot.sound]` (without `Classical.choice`); the concre
      (`nkt_symmetry_of_information_collapses_unique_witness_search`).
 -/
 
-set_option maxHeartbeats 1600000
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-
 namespace PNP.UniversalMachineNKt
 
 open PNP.BinaryMachine PNP.BinaryBlock PNP.BinarySubroutineComposition
@@ -2087,14 +2083,72 @@ private theorem encodeFields_append_sym (a b : List Word) :
   | nil => rfl
   | cons x xs ih => simp only [List.cons_append, encodeFields, ih, List.append_assoc]
 
+private theorem encodeFields_tail {a b : List Word} {c : List Symbol} :
+    encodeFields a ++ (encodeFields b ++ c) = encodeFields (a ++ b) ++ c := by
+  rw [← List.append_assoc, ← encodeFields_append_sym]
+
+private theorem seq_pos {m : Nat} {A : Block 1} {B : Block m} (h : 0 < A.len) : 0 < (A.seq B).len :=
+  Nat.add_pos_left h _
+
+private theorem seq2_pos {A B C : Block 2} (h : 0 < A.len) : 0 < (A.seq2 B C).len := by
+  simp only [Block.seq2]; exact Nat.add_pos_left (Nat.add_pos_left h _) _
+
+private theorem retarget_pos {m n : Nat} {A : Block m} {f : Fin m → Fin n} (h : 0 < A.len) :
+    0 < (A.retarget f).len := h
+
+private theorem s_pow_bounds (S : Nat) (hS10 : 10 ≤ S) :
+    S ≤ S ^ 2 ∧ S ^ 2 ≤ S ^ 3 ∧ 1 ≤ S ^ 3 := by
+  have hS_pos : 0 < S := Nat.lt_of_lt_of_le (by decide) hS10
+  exact ⟨Nat.le_self_pow (by decide) S, Nat.pow_le_pow_right hS_pos (by decide),
+    Nat.one_le_pow 3 S hS_pos⟩
+
+private theorem copyMapScanBlock_exec {p : Program} {totalLen srcIdx base : Nat} {exits : Fin 1 → Nat}
+    (f : Bool → Word) (hf : (f false).length = 1 ∧ (f true).length = 1)
+    (pre mid : List Word) (w : Word)
+    (hpre : pre.length = srcIdx) (hmid : mid.length = totalLen - srcIdx - 1)
+    (htot : (pre ++ (w :: mid)).length = totalLen)
+    (h : Installed ((pushFieldIrred totalLen).seq (mapScanIrred srcIdx (totalLen - srcIdx - 1) f)) p base exits)
+    (L : List Symbol) (M : Nat) :
+    let ws := pre ++ (w :: mid)
+    let C := fieldsCost ws + 10
+    ∃ t M', t ≤ 10 * C ^ 2 ∧
+      Executes (step p) (base, L, none, encodeFields ws ++ blanks M)
+        t (exits 0, L, none, encodeFields (ws ++ [w.flatMap f]) ++ blanks M') := by
+  dsimp only
+  set ws := pre ++ (w :: mid)
+  set C := fieldsCost ws + 10
+  have i1 := h.seq_left (Or.inl Nat.zero_lt_one)
+  have i2 := h.seq_right
+  obtain ⟨t1, M1, ht1, e1⟩ := pushFieldIrred_exec ws htot i1 L M
+  rw [exits1_app, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e1
+  have hws_eq : ws ++ [[]] = pre ++ (w :: (mid ++ [[]])) := by
+    simp only [ws, List.append_assoc, List.cons_append]
+  rw [hws_eq] at e1
+  obtain ⟨t2, M2, ht2, e2⟩ := mapScanIrred_exec pre mid f w [] hpre hmid i2 L M1
+  have hout : pre ++ (w :: (mid ++ [[] ++ w.flatMap f])) = ws ++ [w.flatMap f] := by
+    simp only [ws, List.nil_append, List.append_assoc, List.cons_append]
+  rw [hout] at e2
+  have hfc : fieldsCost ws = fieldsCost pre + (w.length + 2) + fieldsCost mid := by
+    simp only [ws, fieldsCost_append, fieldsCost]; omega
+  have hC10 : 10 ≤ C := by dsimp only [C]; omega
+  have hbound : t1 + t2 ≤ 10 * C ^ 2 := by
+    have hmB : max (f false).length (f true).length + 1 = 2 := by rw [hf.1, hf.2]; rfl
+    simp only [hmB, List.length_nil, Nat.zero_add] at ht2
+    have hprod := Nat.mul_le_mul (show w.length + 1 ≤ C by omega)
+      (show 2 * w.length + 2 * fieldsCost mid + 2 * (w.length * 2) + 3 * 2 + 16 ≤ 8 * C by omega)
+    have hC8 : C * (8 * C) = 8 * C ^ 2 := by rw [Nat.pow_two, Nat.mul_left_comm]
+    have h1C : 10 * C ≤ C ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul_right C hC10
+    omega
+  exact ⟨t1 + t2, M2, hbound, execComp e1 e2⟩
+
 /-- Copy field `srcIdx` of a `totalLen`-field list to a newly appended field at index `totalLen`. -/
 def copyFieldBlock (totalLen srcIdx : Nat) : Block 1 :=
   (pushFieldIrred totalLen).seq (mapScanIrred srcIdx (totalLen - srcIdx - 1) (fun b => [b]))
 
 /-- Positive length of `copyFieldBlock`. -/
 theorem copyFieldBlock_len_pos (totalLen srcIdx : Nat) :
-    0 < (copyFieldBlock totalLen srcIdx).len := by
-  simp [copyFieldBlock, pushFieldIrred_len_pos]
+    0 < (copyFieldBlock totalLen srcIdx).len :=
+  seq_pos (pushFieldIrred_len_pos _)
 
 /-- Copy field `srcIdx` to the end of `ws = pre ++ (w :: mid)` in quadratic steps. -/
 theorem copyFieldBlock_exec {p : Program} {totalLen srcIdx base : Nat} {exits : Fin 1 → Nat}
@@ -2108,38 +2162,8 @@ theorem copyFieldBlock_exec {p : Program} {totalLen srcIdx base : Nat} {exits : 
     ∃ t M', t ≤ 10 * C ^ 2 ∧
       Executes (step p) (base, L, none, encodeFields ws ++ blanks M)
         t (exits 0, L, none, encodeFields (ws ++ [w]) ++ blanks M') := by
-  dsimp only
-  set ws := pre ++ (w :: mid)
-  set C := fieldsCost ws + 10
-  unfold copyFieldBlock at h
-  have i1 := h.seq_left (Or.inl Nat.zero_lt_one)
-  have i2 := h.seq_right
-  obtain ⟨t1, M1, ht1, e1⟩ := pushFieldIrred_exec ws htot i1 L M
-  rw [exits1_app, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e1
-  have hws_eq : ws ++ [[]] = pre ++ (w :: (mid ++ [[]])) := by
-    simp only [ws, List.append_assoc, List.cons_append]
-  rw [hws_eq] at e1
-  obtain ⟨t2, M2, ht2, e2⟩ := mapScanIrred_exec pre mid (fun b => [b]) w [] hpre hmid i2 L M1
-  have hout : pre ++ (w :: (mid ++ [[] ++ w.flatMap (fun b => [b])])) = ws ++ [w] := by
-    simp only [ws, List.nil_append, flatMap_singleton_word, List.append_assoc, List.cons_append]
-  rw [hout] at e2
-  have hfc : fieldsCost ws = fieldsCost pre + (w.length + 2) + fieldsCost mid := by
-    simp only [ws, fieldsCost_append, fieldsCost]; omega
-  have hC10 : 10 ≤ C := by dsimp only [C]; omega
-  have hbound : t1 + t2 ≤ 10 * C ^ 2 := by
-    have hmB : max ([false] : Word).length ([true] : Word).length + 1 = 2 := rfl
-    simp only [hmB, List.length_nil, Nat.zero_add] at ht2
-    have hmul1 : w.length + 1 ≤ C := by omega
-    have hmul2 : 2 * w.length + 2 * fieldsCost mid + 2 * (w.length * 2) + 3 * 2 + 16 ≤ 8 * C := by
-      omega
-    have hprod : (w.length + 1) *
-        (2 * w.length + 2 * fieldsCost mid + 2 * (w.length * 2) + 3 * 2 + 16) ≤ C * (8 * C) :=
-      Nat.mul_le_mul hmul1 hmul2
-    have hsq : C ^ 2 = C * C := Nat.pow_two C
-    have hC8 : C * (8 * C) = 8 * C ^ 2 := by rw [hsq, Nat.mul_left_comm]
-    have h1C : 10 * C ≤ C ^ 2 := by rw [hsq]; exact Nat.mul_le_mul_right C hC10
-    omega
-  exact ⟨t1 + t2, M2, hbound, execComp e1 e2⟩
+  simpa only [flatMap_singleton_word] using
+    copyMapScanBlock_exec (fun b => [b]) ⟨rfl, rfl⟩ pre mid w hpre hmid htot h L M
 
 /-- Append the unary length `1^|w|` of field `srcIdx` to a `totalLen`-field list. -/
 def copyLenUnaryBlock (totalLen srcIdx : Nat) : Block 1 :=
@@ -2147,8 +2171,8 @@ def copyLenUnaryBlock (totalLen srcIdx : Nat) : Block 1 :=
 
 /-- Positive length of `copyLenUnaryBlock`. -/
 theorem copyLenUnaryBlock_len_pos (totalLen srcIdx : Nat) :
-    0 < (copyLenUnaryBlock totalLen srcIdx).len := by
-  simp [copyLenUnaryBlock, pushFieldIrred_len_pos]
+    0 < (copyLenUnaryBlock totalLen srcIdx).len :=
+  seq_pos (pushFieldIrred_len_pos _)
 
 /-- Append `1^|w|` for field `srcIdx` of `ws = pre ++ (w :: mid)` in quadratic steps. -/
 theorem copyLenUnaryBlock_exec {p : Program} {totalLen srcIdx base : Nat} {exits : Fin 1 → Nat}
@@ -2162,39 +2186,8 @@ theorem copyLenUnaryBlock_exec {p : Program} {totalLen srcIdx base : Nat} {exits
     ∃ t M', t ≤ 10 * C ^ 2 ∧
       Executes (step p) (base, L, none, encodeFields ws ++ blanks M)
         t (exits 0, L, none, encodeFields (ws ++ [List.replicate w.length true]) ++ blanks M') := by
-  dsimp only
-  set ws := pre ++ (w :: mid)
-  set C := fieldsCost ws + 10
-  unfold copyLenUnaryBlock at h
-  have i1 := h.seq_left (Or.inl Nat.zero_lt_one)
-  have i2 := h.seq_right
-  obtain ⟨t1, M1, ht1, e1⟩ := pushFieldIrred_exec ws htot i1 L M
-  rw [exits1_app, entry_of_pos (mapScanIrred_len_pos _ _ _)] at e1
-  have hws_eq : ws ++ [[]] = pre ++ (w :: (mid ++ [[]])) := by
-    simp only [ws, List.append_assoc, List.cons_append]
-  rw [hws_eq] at e1
-  obtain ⟨t2, M2, ht2, e2⟩ := mapScanIrred_exec pre mid (fun _ => [true]) w [] hpre hmid i2 L M1
-  have hout : pre ++ (w :: (mid ++ [[] ++ w.flatMap (fun _ => [true])])) =
-      ws ++ [List.replicate w.length true] := by
-    simp only [ws, List.nil_append, flatMap_const_true_word, List.append_assoc, List.cons_append]
-  rw [hout] at e2
-  have hfc : fieldsCost ws = fieldsCost pre + (w.length + 2) + fieldsCost mid := by
-    simp only [ws, fieldsCost_append, fieldsCost]; omega
-  have hC10 : 10 ≤ C := by dsimp only [C]; omega
-  have hbound : t1 + t2 ≤ 10 * C ^ 2 := by
-    have hmB : max ([true] : Word).length ([true] : Word).length + 1 = 2 := rfl
-    simp only [hmB, List.length_nil, Nat.zero_add] at ht2
-    have hmul1 : w.length + 1 ≤ C := by omega
-    have hmul2 : 2 * w.length + 2 * fieldsCost mid + 2 * (w.length * 2) + 3 * 2 + 16 ≤ 8 * C := by
-      omega
-    have hprod : (w.length + 1) *
-        (2 * w.length + 2 * fieldsCost mid + 2 * (w.length * 2) + 3 * 2 + 16) ≤ C * (8 * C) :=
-      Nat.mul_le_mul hmul1 hmul2
-    have hsq : C ^ 2 = C * C := Nat.pow_two C
-    have hC8 : C * (8 * C) = 8 * C ^ 2 := by rw [hsq, Nat.mul_left_comm]
-    have h1C : 10 * C ≤ C ^ 2 := by rw [hsq]; exact Nat.mul_le_mul_right C hC10
-    omega
-  exact ⟨t1 + t2, M2, hbound, execComp e1 e2⟩
+  simpa only [flatMap_const_true_word] using
+    copyMapScanBlock_exec (fun _ => [true]) ⟨rfl, rfl⟩ pre mid w hpre hmid htot h L M
 
 attribute [irreducible] copyFieldBlock copyLenUnaryBlock
 
@@ -2271,8 +2264,8 @@ def unpackRestBlock : Block 1 :=
     ((copyFieldBlock 5 2).seq (acrossFields1_irred 4 dropSelfAtUnary))
 
 /-- Positive length of `unpackRestBlock`. -/
-theorem unpackRestBlock_len_pos : 0 < unpackRestBlock.len := by
-  simp [unpackRestBlock, copyFieldBlock_len_pos]
+theorem unpackRestBlock_len_pos : 0 < unpackRestBlock.len :=
+  seq_pos (copyFieldBlock_len_pos _ _)
 
 /-- Cubic-time execution of `unpackRestBlock`. -/
 theorem unpackRestBlock_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
@@ -2288,11 +2281,8 @@ theorem unpackRestBlock_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
             List.replicate aux.length true, rest₁] ++ blanks M') := by
   dsimp only
   set S := z.length + 10
-  have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS_cu : S ≤ S ^ 3 := by
-    calc S = S ^ 1 := (Nat.pow_one S).symm
-      _ ≤ S ^ 3 := Nat.pow_le_pow_right (by omega) (by decide)
-  have h1S3 : 1 ≤ S ^ 3 := Nat.one_le_pow 3 S (by omega)
+  have hS10 : 10 ≤ S := Nat.le_add_left 10 _
+  obtain ⟨hS_sq, hS_cu, h1S3⟩ := s_pow_bounds S hS10
   unfold unpackRestBlock at h
   have i1 := h.seq_left (Or.inl Nat.zero_lt_one)
   have i2 := h.seq_right.seq_left (Or.inl Nat.zero_lt_one)
@@ -2301,7 +2291,7 @@ theorem unpackRestBlock_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (List.replicate aux.length true) rfl rfl rfl i1 [] M
   have ht1_b : t1 ≤ 5000 * S ^ 3 := Nat.le_trans ht1 (cube_bound_copy hS10 (by
     simp only [fieldsCost, List.length_replicate, List.cons_append, List.nil_append]; omega))
-  rw [exits1_app, entry_of_pos (by simp [Block.seq, copyFieldBlock_len_pos])] at e1
+  rw [exits1_app, entry_of_pos (seq_pos (copyFieldBlock_len_pos _ _))] at e1
   obtain ⟨t2, M2, ht2, e2⟩ := copyFieldBlock_exec [z, List.replicate aux.length true]
     [aux, List.replicate aux.length true] (aux ++ rest₁) rfl rfl rfl i2 [] M1
   have ht2_b : t2 ≤ 5000 * S ^ 3 := Nat.le_trans ht2 (cube_bound_copy hS10 (by
@@ -2330,7 +2320,7 @@ theorem unpackRestBlock_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
   have he3_eq : encodeFields pre4 ++ (encodeFields [List.replicate aux.length true, rest₁] ++ blanks M3) =
       encodeFields [z, List.replicate aux.length true, aux ++ rest₁, aux,
         List.replicate aux.length true, rest₁] ++ blanks M3 := by
-    rw [← List.append_assoc, ← encodeFields_append_sym]; rfl
+    exact encodeFields_tail
   rw [he3_eq] at e3
   exact ⟨t1 + t2 + t3, M3, by omega, execComp (execComp e1 e2) e3⟩
 
@@ -2355,8 +2345,8 @@ def unpackSecondPairBlock : Block 2 :=
                     ((acrossFields1_irred 6 takeFromAtUnary).seq (passJump 1))))))))))
 
 /-- Positive length of `unpackSecondPairBlock`. -/
-theorem unpackSecondPairBlock_len_pos : 0 < unpackSecondPairBlock.len := by
-  simp [unpackSecondPairBlock, headerGenBlock_len_pos]
+theorem unpackSecondPairBlock_len_pos : 0 < unpackSecondPairBlock.len :=
+  seq2_pos headerGenBlock_len_pos
 
 /-- Cubic-time execution of `unpackSecondPairBlock` for arbitrary left tape `L`. -/
 theorem unpackSecondPairBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
@@ -2376,12 +2366,8 @@ theorem unpackSecondPairBlock_exec {p : Program} {base : Nat} {exits : Fin 2 →
             t (exits 1, L, none, encodeFields (mid7 ++ [y]) ++ blanks M') := by
   dsimp only
   set S := rest₁.length + 10
-  have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS_sq : S ≤ S ^ 2 := by
-    calc S = S ^ 1 := (Nat.pow_one S).symm
-      _ ≤ S ^ 2 := Nat.pow_le_pow_right (by omega) (by decide)
-  have hS_cu : S ^ 2 ≤ S ^ 3 := Nat.pow_le_pow_right (by omega) (by decide)
-  have h1S3 : 1 ≤ S ^ 3 := Nat.one_le_pow 3 S (by omega)
+  have hS10 : 10 ≤ S := Nat.le_add_left 10 _
+  obtain ⟨hS_sq, hS_cu, h1S3⟩ := s_pow_bounds S hS10
   unfold unpackSecondPairBlock at h
   obtain ⟨iHdr, iRej0, iB1⟩ := h.seq2_parts (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
   have hhdr := headerGenBlock_exec iHdr rest₁ L M
@@ -2392,23 +2378,25 @@ theorem unpackSecondPairBlock_exec {p : Program} {base : Nat} {exits : Fin 2 →
     rw [exits2_zero, entry_of_pos (passJump_len_pos 0)] at e1
     have hup : unpackPairProof rest₁ = none := by simp [unpackPairProof, hp]
     rw [hup]; dsimp only
-    exact ⟨t1 + 1, _, by omega, execComp e1 (passJump_exec iRej0 _)⟩
+    exact ⟨t1 + 1, _, by clear * - S ht1 hS_sq hS_cu h1S3; omega, execComp e1 (passJump_exec iRej0 _)⟩
   · simp only [hp] at hhdr
     obtain ⟨hr_eq, t1, M1, ht1, e1⟩ := hhdr
     change t1 ≤ 40 * S ^ 2 at ht1
-    have hm_le : m ≤ rest₁.length := by rw [hr_eq]; simp
-    have htl_le : tail₁.length ≤ rest₁.length := by rw [hr_eq]; simp; omega
-    rw [exits2_one, entry_of_pos (by simp [Block.seq2, tailAfterZeroBlock_len_pos])] at e1
+    have hm_le : m ≤ rest₁.length := by
+      rw [hr_eq, List.length_append, List.length_replicate]; exact Nat.le_add_right _ _
+    have htl_le : tail₁.length ≤ rest₁.length := by
+      rw [hr_eq, List.length_append, List.length_cons]; omega
+    rw [exits2_one, entry_of_pos (seq2_pos (tailAfterZeroBlock_len_pos 1))] at e1
     obtain ⟨iTail, iRej1, iB2⟩ := iB1.seq2_parts (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
     have htail := tailAfterZeroBlock_any_exec [List.replicate m true] rfl iTail rest₁ L M1
     simp only [hp] at htail
     obtain ⟨_, t2, M2, ht2, e2⟩ := htail
     have ht2_b : t2 ≤ 5000 * S ^ 3 := by
       have hfc : rest₁.length + fieldsCost [List.replicate m true] + 10 ≤ 3 * S := by
-        simp only [fieldsCost, List.length_replicate]; omega
+        simp only [fieldsCost, List.length_replicate]; clear * - hm_le; omega
       have hsq := Nat.pow_le_pow_left hfc 2
-      rw [Nat.mul_pow] at hsq; omega
-    rw [exits2_one, entry_of_pos (by simp [Block.seq, copyLenUnaryBlock_len_pos])] at e2
+      rw [Nat.mul_pow] at hsq; clear * - S ht2 hsq hS_cu h1S3; omega
+    rw [exits2_one, entry_of_pos (seq_pos (copyLenUnaryBlock_len_pos _ _))] at e2
     have iCL := iB2.seq_left (Or.inl Nat.zero_lt_two)
     have iB3 := iB2.seq_right
     have iC1 := iB3.seq_left (Or.inl Nat.zero_lt_two)
@@ -2421,14 +2409,14 @@ theorem unpackSecondPairBlock_exec {p : Program} {base : Nat} {exits : Fin 2 →
       tail₁ rfl rfl rfl iCL L M2
     have ht3_b : t3 ≤ 5000 * S ^ 3 := Nat.le_trans ht3 (cube_bound_copy hS10 (by
       simp only [fieldsCost, List.length_replicate, List.cons_append, List.nil_append]; omega))
-    rw [exits1_app, entry_of_pos (by simp [Block.seq, copyFieldBlock_len_pos])] at e3
+    rw [exits1_app, entry_of_pos (seq_pos (copyFieldBlock_len_pos _ _))] at e3
     rw [show ([rest₁, List.replicate m true] ++ [tail₁]) ++ [List.replicate tail₁.length true] =
         [rest₁] ++ (List.replicate m true :: [tail₁, List.replicate tail₁.length true]) from rfl] at e3
     obtain ⟨t4, M4, ht4, e4⟩ := copyFieldBlock_exec [rest₁]
       [tail₁, List.replicate tail₁.length true] (List.replicate m true) rfl rfl rfl iC1 L M3
     have ht4_b : t4 ≤ 5000 * S ^ 3 := Nat.le_trans ht4 (cube_bound_copy hS10 (by
       simp only [fieldsCost, List.length_replicate, List.cons_append, List.nil_append]; omega))
-    rw [exits1_app, entry_of_pos (by simp [Block.seq, copyFieldBlock_len_pos])] at e4
+    rw [exits1_app, entry_of_pos (seq_pos (copyFieldBlock_len_pos _ _))] at e4
     rw [show ([rest₁] ++ (List.replicate m true :: [tail₁, List.replicate tail₁.length true])) ++
         [List.replicate m true] =
         [rest₁, List.replicate m true, tail₁] ++
@@ -2445,8 +2433,8 @@ theorem unpackSecondPairBlock_exec {p : Program} {base : Nat} {exits : Fin 2 →
         [List.replicate tail₁.length true]) ++ blanks M5 =
         encodeFields w4 ++
           (encodeFields [List.replicate m true, List.replicate tail₁.length true] ++ blanks M5) := by
-      rw [← List.append_assoc, ← encodeFields_append_sym]; rfl
-    rw [he5_eq, exits1_app, entry_of_pos (by simp [Block.seq2, Block.retarget, acrossFields3_irred_len_pos])] at e5
+      rw [encodeFields_tail]; rfl
+    rw [he5_eq, exits1_app, entry_of_pos (seq2_pos (acrossFields3_irred_len_pos _ _))] at e5
     obtain ⟨iCmp, iRej2, iB6⟩ := iB5.seq2_parts (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
     obtain ⟨t6, ht6, e6⟩ := acrossFields3_irred_exec w4 iCmp.retarget
       (L := L)
@@ -2455,10 +2443,10 @@ theorem unpackSecondPairBlock_exec {p : Program} {base : Nat} {exits : Fin 2 →
       (Bnd := 4 * (m + tail₁.length + 2) ^ 2 + 1) (ei := cmpExit m tail₁.length)
       (fun hiU => unaryCompareBlock_exec hiU m tail₁.length _ _)
     have ht6_b : t6 ≤ 5000 * S ^ 3 := by
-      have hsq := Nat.pow_le_pow_left (show m + tail₁.length + 2 ≤ 2 * S by omega) 2
-      rw [Nat.mul_pow] at hsq; omega
+      have hsq := Nat.pow_le_pow_left (show m + tail₁.length + 2 ≤ 2 * S by clear * - S hm_le htl_le; omega) 2
+      rw [Nat.mul_pow] at hsq; clear * - S ht6 hsq hw4_fc hS_sq hS_cu h1S3; omega
     by_cases hmt : m ≤ tail₁.length
-    · rw [cmpLeMap_cmpExit_of_le hmt, exits2_one, entry_of_pos (by simp [Block.seq, copyFieldBlock_len_pos])] at e6
+    · rw [cmpLeMap_cmpExit_of_le hmt, exits2_one, entry_of_pos (seq_pos (copyFieldBlock_len_pos _ _))] at e6
       have hup : unpackPairProof rest₁ = some (tail₁.take m, tail₁.drop m) := by
         simp [unpackPairProof, hp, hmt]
       rw [hup]; dsimp only
@@ -2475,14 +2463,14 @@ theorem unpackSecondPairBlock_exec {p : Program} {base : Nat} {exits : Fin 2 →
           encodeFields ([rest₁] ++ (List.replicate m true ::
             [tail₁, List.replicate tail₁.length true, List.replicate m true,
               List.replicate tail₁.length true])) ++ blanks M5 := by
-        rw [← List.append_assoc, ← encodeFields_append_sym]; rfl
+        exact encodeFields_tail
       obtain ⟨t7, M7, ht7, e7⟩ := copyFieldBlock_exec [rest₁]
         [tail₁, List.replicate tail₁.length true, List.replicate m true, List.replicate tail₁.length true]
         (List.replicate m true) rfl rfl rfl iC3 L M5
       rw [← he6_eq] at e7
       have ht7_b : t7 ≤ 5000 * S ^ 3 := Nat.le_trans ht7 (cube_bound_copy hS10 (by
         simp only [fieldsCost, List.length_replicate, List.cons_append, List.nil_append]; omega))
-      rw [exits1_app, entry_of_pos (by simp [Block.seq, copyFieldBlock_len_pos])] at e7
+      rw [exits1_app, entry_of_pos (seq_pos (copyFieldBlock_len_pos _ _))] at e7
       rw [show ([rest₁] ++ (List.replicate m true ::
             [tail₁, List.replicate tail₁.length true, List.replicate m true,
               List.replicate tail₁.length true])) ++ [List.replicate m true] =
@@ -2495,7 +2483,7 @@ theorem unpackSecondPairBlock_exec {p : Program} {base : Nat} {exits : Fin 2 →
         tail₁ rfl rfl rfl iC4 L M7
       have ht8_b : t8 ≤ 5000 * S ^ 3 := Nat.le_trans ht8 (cube_bound_copy hS10 (by
         simp only [fieldsCost, List.length_replicate, List.cons_append, List.nil_append]; omega))
-      rw [exits1_app, entry_of_pos (by simp [Block.seq, pushFieldIrred_len_pos])] at e8
+      rw [exits1_app, entry_of_pos (seq_pos (pushFieldIrred_len_pos _))] at e8
       let w6 : List Word := w4 ++ [List.replicate m true, List.replicate tail₁.length true]
       have hw6_fc : fieldsCost w6 ≤ 20 * S := by
         simp only [w6, w4, fieldsCost, List.length_replicate, List.cons_append, List.nil_append]; omega
@@ -2506,11 +2494,12 @@ theorem unpackSecondPairBlock_exec {p : Program} {base : Nat} {exits : Fin 2 →
       obtain ⟨t9, M9, ht9, e9⟩ := pushFieldIrred_exec (w6 ++ [List.replicate m true, tail₁])
         rfl iP8 L M8
       have ht9_b : t9 ≤ 5000 * S ^ 3 := by
-        simp only [w6, w4, fieldsCost, List.length_replicate, List.cons_append, List.nil_append] at ht9; omega
+        simp only [w6, w4, fieldsCost, List.length_replicate, List.cons_append, List.nil_append] at ht9
+        omega
       have he9_eq : encodeFields ((w6 ++ [List.replicate m true, tail₁]) ++ [[]]) ++ blanks M9 =
           encodeFields w6 ++ (encodeFields [List.replicate m true, tail₁, []] ++ blanks M9) := by
-        rw [← List.append_assoc, ← encodeFields_append_sym]; rfl
-      rw [he9_eq, exits1_app, entry_of_pos (by simp [Block.seq, acrossFields1_irred_len_pos])] at e9
+        rw [encodeFields_tail]; rfl
+      rw [he9_eq, exits1_app, entry_of_pos (seq_pos (acrossFields1_irred_len_pos _ _))] at e9
       obtain ⟨t10, R10, ht10, ⟨M10, rfl⟩, e10⟩ := acrossFields1_irred_exec w6 iTk
         (L := L) (R := encodeFields [List.replicate m true, tail₁, []] ++ blanks M9)
         (P := fun R' => ∃ M', R' = encodeFields [List.replicate m true, tail₁, tail₁.take m] ++ blanks M')
@@ -2528,27 +2517,38 @@ theorem unpackSecondPairBlock_exec {p : Program} {base : Nat} {exits : Fin 2 →
         intro w hw
         simp only [mid7, w6, w4, List.cons_append, List.nil_append, List.mem_cons,
           List.not_mem_nil, or_false] at hw
-        rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> (try simp) <;> omega
+        rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+          (try rw [List.length_replicate]) <;>
+          first | exact Nat.le_refl _ | exact hm_le | exact htl_le
       have he10_out : encodeFields w6 ++
           (encodeFields [List.replicate m true, tail₁, tail₁.take m] ++ blanks M10) =
           encodeFields (mid7 ++ [tail₁.take m]) ++ blanks M10 := by
-        rw [← List.append_assoc, ← encodeFields_append_sym]; rfl
+        exact encodeFields_tail
       rw [he10_out] at e10
-      have hyt_le : (tail₁.take m).length ≤ rest₁.length := by rw [List.length_take]; omega
+      have hyt_le : (tail₁.take m).length ≤ rest₁.length := by
+        rw [List.length_take]; exact Nat.le_trans (Nat.min_le_right _ _) htl_le
       refine ⟨_, M10, mid7, rfl, hmid7_all, hyt_le, ?_,
         execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5
           (execComp e6 (execComp e7 (execComp e8 (execComp e9
             (execComp e10 (passJump_exec iJ1 _))))))))))⟩
-      omega
+      clear * - S ht1 ht2_b ht3_b ht4_b ht5_b ht6_b ht7_b ht8_b ht9_b ht10_b hS_sq hS_cu h1S3; omega
     · rw [cmpLeMap_cmpExit_of_gt hmt, exits2_zero, entry_of_pos (passJump_len_pos 0)] at e6
       have hup : unpackPairProof rest₁ = none := by simp [unpackPairProof, hp, hmt]
       rw [hup]; dsimp only
       refine ⟨_, _, ?_,
         execComp e1 (execComp e2 (execComp e3 (execComp e4
           (execComp e5 (execComp e6 (passJump_exec iRej2 _))))))⟩
-      omega
+      clear * - S ht1 ht2_b ht3_b ht4_b ht5_b ht6_b hS_sq hS_cu h1S3; omega
 
 attribute [irreducible] unpackSecondPairBlock
+
+private theorem decodeFormula_arity_eq {aux body : Word} {n ar : Nat} {f : _}
+    (hp : SATCertificate.parseUnary aux = some (n, body))
+    (hdec : SATCertificate.decodeFormula aux = some ⟨ar, f⟩) : ar = n := by
+  have hpu := congrArg SATCertificate.parseUnary (SATCertificate.decodeFormula_sound hdec)
+  rw [hp, show SATCertificate.parseUnary (SATCertificate.encodeFormula f) =
+    some (ar, SATCertificate.encodeBody f) by simp [SATCertificate.encodeFormula]] at hpu
+  exact (Prod.mk.inj (Option.some.inj hpu)).1.symm
 
 /-- Sub-block 3: on `[aux, y]` with arbitrary left stack `L`, verify `isSatAssignment aux y = true`. -/
 def checkSatAssignBlock : Block 2 :=
@@ -2563,8 +2563,8 @@ def checkSatAssignBlock : Block 2 :=
               ((acrossFields3_irred 5 (verifyFormulaBlock 0)).retarget verifyTrueMap))))))
 
 /-- Positive length of `checkSatAssignBlock`. -/
-theorem checkSatAssignBlock_len_pos : 0 < checkSatAssignBlock.len := by
-  simp [checkSatAssignBlock, copyFieldBlock_len_pos]
+theorem checkSatAssignBlock_len_pos : 0 < checkSatAssignBlock.len :=
+  seq_pos (copyFieldBlock_len_pos _ _)
 
 /-- Cubic-time execution of `checkSatAssignBlock` on `[aux, y]` for arbitrary left tape `L`. -/
 theorem checkSatAssignBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
@@ -2576,12 +2576,8 @@ theorem checkSatAssignBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → N
         t (exits (if isSatAssignment aux y then 1 else 0), L, none, RF) := by
   dsimp only
   set S := aux.length + y.length + 10
-  have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS_sq : S ≤ S ^ 2 := by
-    calc S = S ^ 1 := (Nat.pow_one S).symm
-      _ ≤ S ^ 2 := Nat.pow_le_pow_right (by omega) (by decide)
-  have hS_cu : S ^ 2 ≤ S ^ 3 := Nat.pow_le_pow_right (by omega) (by decide)
-  have h1S3 : 1 ≤ S ^ 3 := Nat.one_le_pow 3 S (by omega)
+  have hS10 : 10 ≤ S := Nat.le_add_left 10 _
+  obtain ⟨hS_sq, hS_cu, h1S3⟩ := s_pow_bounds S hS10
   unfold checkSatAssignBlock at h
   have iC0 := h.seq_left (Or.inl Nat.zero_lt_two)
   obtain ⟨iHdr, iRej0, iB1⟩ := h.seq_right.seq2_parts (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
@@ -2590,8 +2586,8 @@ theorem checkSatAssignBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → N
     simp only [fieldsCost, List.nil_append]; omega))
   have he1_eq : encodeFields (([] ++ aux :: [y]) ++ [aux]) ++ blanks M1 =
       encodeFields [aux, y] ++ (encodeFields [aux] ++ blanks M1) := by
-    rw [← List.append_assoc, ← encodeFields_append_sym]; rfl
-  rw [he1_eq, exits1_app, entry_of_pos (by simp [Block.seq2, acrossFields2_irred_len_pos])] at e1
+    exact encodeFields_tail.symm
+  rw [he1_eq, exits1_app, entry_of_pos (seq2_pos (acrossFields2_irred_len_pos _ _))] at e1
   have hfc2 : fieldsCost [aux, y] ≤ 20 * S := by simp only [fieldsCost]; omega
   rcases hp : SATCertificate.parseUnary aux with _ | ⟨n, body⟩
   · obtain ⟨t2, R2, ht2, _, e2⟩ := acrossFields2_irred_exec [aux, y] iHdr
@@ -2603,14 +2599,13 @@ theorem checkSatAssignBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → N
         obtain ⟨tf, M', htf, hef⟩ := hh
         exact ⟨tf, _, htf, trivial, hef⟩)
     rw [exits2_zero, entry_of_pos (passJump_len_pos 0)] at e2
-    have hdec : SATCertificate.decodeFormula aux = none := by
-      simp [SATCertificate.decodeFormula, hp]
+    have hdec : SATCertificate.decodeFormula aux = none := by simp [SATCertificate.decodeFormula, hp]
     have hsat : isSatAssignment aux y = false := by simp [isSatAssignment, hdec]
     rw [hsat]
     have ht2_b : t2 ≤ 5000 * S ^ 3 := by
       have hsq := Nat.pow_le_pow_left (show aux.length + 10 ≤ S by omega) 2; omega
     refine ⟨_, _, ?_, execComp e1 (execComp e2 (passJump_exec iRej0 _))⟩
-    omega
+    clear * - S ht1_b ht2_b h1S3; omega
   · have haux_eq := SATCertificate.parseUnary_sound hp
     have hn_le : n ≤ aux.length := by
       rw [haux_eq, List.length_append, SATCertificate.unary_length]; omega
@@ -2627,8 +2622,8 @@ theorem checkSatAssignBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → N
       have hsq := Nat.pow_le_pow_left (show aux.length + 10 ≤ S by omega) 2; omega
     have he2_eq : encodeFields [aux, y] ++ (encodeFields [aux, List.replicate n true] ++ blanks M2) =
         encodeFields ([aux] ++ (y :: [aux, List.replicate n true])) ++ blanks M2 := by
-      rw [← List.append_assoc, ← encodeFields_append_sym]; rfl
-    rw [he2_eq, exits2_one, entry_of_pos (by simp [Block.seq, copyLenUnaryBlock_len_pos])] at e2
+      exact encodeFields_tail
+    rw [he2_eq, exits2_one, entry_of_pos (seq_pos (copyLenUnaryBlock_len_pos _ _))] at e2
     have iCL := iB1.seq_left (Or.inl Nat.zero_lt_two)
     obtain ⟨iCmp, iRej1, iB2⟩ := iB1.seq_right.seq2_parts (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
     obtain ⟨t3, M3, ht3, e3⟩ := copyLenUnaryBlock_exec [aux] [aux, List.replicate n true]
@@ -2639,8 +2634,8 @@ theorem checkSatAssignBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → N
         [List.replicate y.length true]) ++ blanks M3 =
         encodeFields [aux, y, aux] ++
           (encodeFields [List.replicate n true, List.replicate y.length true] ++ blanks M3) := by
-      rw [← List.append_assoc, ← encodeFields_append_sym]; rfl
-    rw [he3_eq, exits1_app, entry_of_pos (by simp [Block.seq2, Block.retarget, acrossFields3_irred_len_pos])] at e3
+      rw [encodeFields_tail]; rfl
+    rw [he3_eq, exits1_app, entry_of_pos (seq2_pos (acrossFields3_irred_len_pos _ _))] at e3
     have hfc3 : fieldsCost [aux, y, aux] ≤ 20 * S := by simp only [fieldsCost]; omega
     obtain ⟨t4, ht4, e4⟩ := acrossFields3_irred_exec [aux, y, aux] iCmp.retarget
       (L := L)
@@ -2649,9 +2644,10 @@ theorem checkSatAssignBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → N
       (Bnd := 4 * (n + y.length + 2) ^ 2 + 1) (ei := cmpExit n y.length)
       (fun hiU => unaryCompareBlock_exec hiU n y.length _ _)
     have ht4_b : t4 ≤ 5000 * S ^ 3 := by
-      have hsq := Nat.pow_le_pow_left (show n + y.length + 2 ≤ S by omega) 2; omega
+      have hsq := Nat.pow_le_pow_left (show n + y.length + 2 ≤ S by clear * - S hn_le; omega) 2
+      clear * - S ht4 hsq hfc3 hS_sq hS_cu h1S3; omega
     by_cases hny : n = y.length
-    · rw [cmpEqMap_cmpExit_of_eq hny, exits2_one, entry_of_pos (by simp [Block.seq, copyFieldBlock_len_pos])] at e4
+    · rw [cmpEqMap_cmpExit_of_eq hny, exits2_one, entry_of_pos (seq_pos (copyFieldBlock_len_pos _ _))] at e4
       have iC1 := iB2.seq_left (Or.inl Nat.zero_lt_two)
       have iC2 := iB2.seq_right.seq_left (Or.inl Nat.zero_lt_two)
       have iVer := iB2.seq_right.seq_right
@@ -2659,13 +2655,13 @@ theorem checkSatAssignBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → N
           (encodeFields [List.replicate n true, List.replicate y.length true] ++ blanks M3) =
           encodeFields ([] ++ aux :: [y, aux, List.replicate n true, List.replicate y.length true]) ++
             blanks M3 := by
-        rw [← List.append_assoc, ← encodeFields_append_sym]; rfl
+        exact encodeFields_tail
       obtain ⟨t5, M5, ht5, e5⟩ := copyFieldBlock_exec []
         [y, aux, List.replicate n true, List.replicate y.length true] aux rfl rfl rfl iC1 L M3
       rw [← he4_eq] at e5
       have ht5_b : t5 ≤ 5000 * S ^ 3 := Nat.le_trans ht5 (cube_bound_copy hS10 (by
         simp only [fieldsCost, List.length_replicate, List.nil_append]; omega))
-      rw [exits1_app, entry_of_pos (by simp [Block.seq, copyFieldBlock_len_pos])] at e5
+      rw [exits1_app, entry_of_pos (seq_pos (copyFieldBlock_len_pos _ _))] at e5
       rw [show ([] ++ aux :: [y, aux, List.replicate n true, List.replicate y.length true]) ++ [aux] =
           [aux] ++ (y :: [aux, List.replicate n true, List.replicate y.length true, aux]) from rfl] at e5
       obtain ⟨t6, M6, ht6, e6⟩ := copyFieldBlock_exec [aux]
@@ -2678,8 +2674,8 @@ theorem checkSatAssignBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → N
       have he6_eq : encodeFields (([aux] ++ y ::
           [aux, List.replicate n true, List.replicate y.length true, aux]) ++ [y]) ++ blanks M6 =
           encodeFields w5 ++ (encodeFields [aux, y] ++ blanks M6) := by
-        rw [← List.append_assoc, ← encodeFields_append_sym]; rfl
-      rw [he6_eq, exits1_app, entry_of_pos (by simp [Block.retarget, acrossFields3_irred_len_pos])] at e6
+        rw [encodeFields_tail]; rfl
+      rw [he6_eq, exits1_app, entry_of_pos (retarget_pos (acrossFields3_irred_len_pos _ _))] at e6
       have haux_y : aux = List.replicate y.length true ++ false :: body := by
         rw [← hny]; simpa [SATCertificate.unary] using haux_eq
       let outOpt : Option Bool :=
@@ -2703,14 +2699,8 @@ theorem checkSatAssignBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → N
         | none => rfl
         | some pf =>
             rcases pf with ⟨ar, f⟩
-            have hs := SATCertificate.decodeFormula_sound hdec
-            have hpu := congrArg SATCertificate.parseUnary hs
-            rw [hp] at hpu
-            have hpu2 : SATCertificate.parseUnary (SATCertificate.encodeFormula f) =
-                some (ar, SATCertificate.encodeBody f) := by simp [SATCertificate.encodeFormula]
-            rw [hpu2] at hpu
-            have har : ar = n := (Prod.mk.inj (Option.some.inj hpu)).1.symm
-            have hyl : y.length = ar := by omega
+            have har : ar = n := decodeFormula_arity_eq hp hdec
+            have hyl : y.length = ar := hny.symm.trans har.symm
             dsimp only
             rw [eval_value_eq_eval_getD f hyl]
             simp only [hyl, decide_true, Bool.true_and]
@@ -2719,26 +2709,19 @@ theorem checkSatAssignBlock_exec {p : Program} {base : Nat} {exits : Fin 2 → N
       refine ⟨_, _, ?_,
         execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 (execComp e6 e7)))))⟩
       change t7 ≤ 2 * fieldsCost w5 + 500 * S ^ 3 + 1 at ht7
-      omega
+      clear * - S ht1_b ht2_b ht3_b ht4_b ht5_b ht6_b ht7 hw5_fc hS_sq hS_cu h1S3; omega
     · rw [cmpEqMap_cmpExit_of_ne hny, exits2_zero, entry_of_pos (passJump_len_pos 0)] at e4
       have hsat : isSatAssignment aux y = false := by
         simp only [isSatAssignment]
         rcases hdec : SATCertificate.decodeFormula aux with _ | ⟨ar, f⟩
         · rfl
-        · have har : ar = n := by
-            have hs := SATCertificate.decodeFormula_sound hdec
-            have hpu := congrArg SATCertificate.parseUnary hs
-            rw [hp] at hpu
-            have hpu2 : SATCertificate.parseUnary (SATCertificate.encodeFormula f) =
-                some (ar, SATCertificate.encodeBody f) := by simp [SATCertificate.encodeFormula]
-            rw [hpu2] at hpu
-            exact (Prod.mk.inj (Option.some.inj hpu)).1.symm
-          have hne : y.length ≠ ar := by omega
-          simp [hne]
+        · have har : ar = n := decodeFormula_arity_eq hp hdec
+          have hne : y.length ≠ ar := fun h => hny (h.trans har).symm
+          simp only [hne, decide_false, Bool.false_and]
       rw [hsat]
       refine ⟨_, _, ?_,
         execComp e1 (execComp e2 (execComp e3 (execComp e4 (passJump_exec iRej1 _))))⟩
-      omega
+      clear * - S ht1_b ht2_b ht3_b ht4_b h1S3; omega
 
 attribute [irreducible] checkSatAssignBlock
 
@@ -2756,8 +2739,8 @@ def satAssignVerifierBlock : Block 2 :=
             (acrossFields2_irred 14 checkSatAssignBlock)))))
 
 /-- Positive length of `satAssignVerifierBlock`. -/
-theorem satAssignVerifierBlock_len_pos : 0 < satAssignVerifierBlock.len := by
-  simp [satAssignVerifierBlock, unpackPairBlock_len_pos]
+theorem satAssignVerifierBlock_len_pos : 0 < satAssignVerifierBlock.len :=
+  seq2_pos unpackPairBlock_len_pos
 
 /-- Explicit cubic time constant for `satAssignVerifierBlock`. -/
 def satAssignVerifierCost : Nat := 600000
@@ -2776,11 +2759,8 @@ theorem satAssignVerifierBlock_exec {p : Program} {base : Nat} {exits : Fin 2 �
         t (exits (if satAssignOnInput z then 1 else 0), [], none, RF) := by
   dsimp only
   set S := z.length + 10
-  have hS10 : 10 ≤ S := by dsimp only [S]; omega
-  have hS_cu : S ≤ S ^ 3 := by
-    calc S = S ^ 1 := (Nat.pow_one S).symm
-      _ ≤ S ^ 3 := Nat.pow_le_pow_right (by omega) (by decide)
-  have h1S3 : 1 ≤ S ^ 3 := Nat.one_le_pow 3 S (by omega)
+  have hS10 : 10 ≤ S := Nat.le_add_left 10 _
+  obtain ⟨hS_sq, hS_cu, h1S3⟩ := s_pow_bounds S hS10
   unfold satAssignVerifierBlock at h
   obtain ⟨iUnp, iRej0, iB1⟩ := h.seq2_parts (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
   have hup1_eval := unpackPairBlock_exec iUnp z M
@@ -2789,9 +2769,9 @@ theorem satAssignVerifierBlock_exec {p : Program} {base : Nat} {exits : Fin 2 �
     obtain ⟨t1, RF1, ht1, e1⟩ := hup1_eval
     change t1 ≤ 950 * S ^ 3 at ht1
     rw [exits2_zero, entry_of_pos (passJump_len_pos 0)] at e1
-    have hsat : satAssignOnInput z = false := by simp [satAssignOnInput, hup1]
+    have hsat : satAssignOnInput z = false := by simp only [satAssignOnInput, hup1]
     rw [hsat]
-    exact ⟨t1 + 1, RF1, by unfold satAssignVerifierCost; omega,
+    exact ⟨t1 + 1, RF1, by unfold satAssignVerifierCost; clear * - S ht1 h1S3; omega,
       execComp e1 (passJump_exec iRej0 _)⟩
   · simp only [hup1] at hup1_eval
     obtain ⟨hz_eq, t1, M1, ht1, e1⟩ := hup1_eval
@@ -2800,7 +2780,7 @@ theorem satAssignVerifierBlock_exec {p : Program} {base : Nat} {exits : Fin 2 �
     have hrest1_le : rest₁.length ≤ z.length := by rw [hz_eq, pairProof_length]; omega
     have har_le : (aux ++ rest₁).length ≤ z.length := by
       rw [List.length_append, hz_eq, pairProof_length]; omega
-    rw [exits2_one, entry_of_pos (by simp [Block.seq, unpackRestBlock_len_pos])] at e1
+    rw [exits2_one, entry_of_pos (seq_pos unpackRestBlock_len_pos)] at e1
     have iRest := iB1.seq_left (Or.inl Nat.zero_lt_two)
     obtain ⟨iUnp2, iRej1, iB2⟩ := iB1.seq_right.seq2_parts (Or.inl Nat.zero_lt_two) (Or.inl Nat.zero_lt_two)
     obtain ⟨t2, M2, ht2, e2⟩ := unpackRestBlock_exec iRest z aux rest₁ haux_le har_le M1
@@ -2812,8 +2792,8 @@ theorem satAssignVerifierBlock_exec {p : Program} {base : Nat} {exits : Fin 2 �
     have he2_eq : encodeFields [z, List.replicate aux.length true, aux ++ rest₁, aux,
         List.replicate aux.length true, rest₁] ++ blanks M2 =
         encodeFields pre5 ++ (encodeFields [rest₁] ++ blanks M2) := by
-      rw [← List.append_assoc, ← encodeFields_append_sym]; rfl
-    rw [he2_eq, exits1_app, entry_of_pos (by simp [Block.seq2, acrossFields2_irred_len_pos])] at e2
+      rw [encodeFields_tail]; rfl
+    rw [he2_eq, exits1_app, entry_of_pos (seq2_pos (acrossFields2_irred_len_pos _ _))] at e2
     rcases hup2 : unpackPairProof rest₁ with _ | ⟨y, rest₂⟩
     · obtain ⟨t3, R3, ht3, _, e3⟩ := acrossFields2_irred_exec pre5 iUnp2
         (L := []) (R := encodeFields [rest₁] ++ blanks M2)
@@ -2824,11 +2804,11 @@ theorem satAssignVerifierBlock_exec {p : Program} {base : Nat} {exits : Fin 2 �
           obtain ⟨tf, RF, htf, hef⟩ := hh
           exact ⟨tf, RF, htf, trivial, hef⟩)
       rw [exits2_zero, entry_of_pos (passJump_len_pos 0)] at e3
-      have hsat : satAssignOnInput z = false := by simp [satAssignOnInput, hup1, hup2]
+      have hsat : satAssignOnInput z = false := by simp only [satAssignOnInput, hup1, hup2]
       rw [hsat]
-      have hcu3 : (rest₁.length + 10) ^ 3 ≤ S ^ 3 := Nat.pow_le_pow_left (by omega) 3
+      have hcu3 : (rest₁.length + 10) ^ 3 ≤ S ^ 3 := Nat.pow_le_pow_left (Nat.add_le_add_right hrest1_le 10) 3
       refine ⟨_, _, ?_, execComp e1 (execComp e2 (execComp e3 (passJump_exec iRej1 _)))⟩
-      unfold satAssignVerifierCost; omega
+      unfold satAssignVerifierCost; clear * - S ht1 ht2 ht3 hpre5_fc hcu3 hS_sq hS_cu h1S3; omega
     · obtain ⟨t3, R3, ht3, ⟨M3, mid7, hmid7_len, hmid7_all, hy_le, rfl⟩, e3⟩ :=
         acrossFields2_irred_exec pre5 iUnp2
           (L := []) (R := encodeFields [rest₁] ++ blanks M2)
@@ -2840,9 +2820,9 @@ theorem satAssignVerifierBlock_exec {p : Program} {base : Nat} {exits : Fin 2 �
             simp only [hup2] at hh
             obtain ⟨tf, M', mid7, hlen, hall, hyl, htf, hef⟩ := hh
             exact ⟨tf, _, htf, ⟨M', mid7, hlen, hall, hyl, rfl⟩, hef⟩)
-      have hcu3 : (rest₁.length + 10) ^ 3 ≤ S ^ 3 := Nat.pow_le_pow_left (by omega) 3
-      have ht3_b : t3 ≤ 55000 * S ^ 3 := by omega
-      rw [exits2_one, entry_of_pos (by simp [Block.seq, copyFieldBlock_len_pos])] at e3
+      have hcu3 : (rest₁.length + 10) ^ 3 ≤ S ^ 3 := Nat.pow_le_pow_left (Nat.add_le_add_right hrest1_le 10) 3
+      have ht3_b : t3 ≤ 55000 * S ^ 3 := by clear * - S ht3 hpre5_fc hcu3 hS_sq hS_cu; omega
+      rw [exits2_one, entry_of_pos (seq_pos (copyFieldBlock_len_pos _ _))] at e3
       have iC1 := iB2.seq_left (Or.inl Nat.zero_lt_two)
       have iC2 := iB2.seq_right.seq_left (Or.inl Nat.zero_lt_two)
       have iChk := iB2.seq_right.seq_right
@@ -2864,7 +2844,7 @@ theorem satAssignVerifierBlock_exec {p : Program} {base : Nat} {exits : Fin 2 �
       have he3_eq : encodeFields pre5 ++ (encodeFields (mid7 ++ [y]) ++ blanks M3) =
           encodeFields ([z, List.replicate aux.length true, aux ++ rest₁] ++
             (aux :: ([List.replicate aux.length true] ++ (mid7 ++ [y])))) ++ blanks M3 := by
-        rw [← List.append_assoc, ← encodeFields_append_sym]; rfl
+        exact encodeFields_tail
       rw [he3_eq] at e3
       obtain ⟨t4, M4, ht4, e4⟩ := copyFieldBlock_exec
         [z, List.replicate aux.length true, aux ++ rest₁]
@@ -2873,9 +2853,9 @@ theorem satAssignVerifierBlock_exec {p : Program} {base : Nat} {exits : Fin 2 �
       have ht4_b : t4 ≤ 5000 * S ^ 3 := Nat.le_trans ht4 (cube_bound_copy hS10 (by
         have heq : [z, List.replicate aux.length true, aux ++ rest₁] ++
             (aux :: ([List.replicate aux.length true] ++ (mid7 ++ [y]))) = ws14 := by
-          simp [ws14, pre5, List.append_assoc]
+          simp [ws14, pre5]
         rw [heq]; omega))
-      rw [exits1_app, entry_of_pos (by simp [Block.seq, copyFieldBlock_len_pos])] at e4
+      rw [exits1_app, entry_of_pos (seq_pos (copyFieldBlock_len_pos _ _))] at e4
       have he4_eq : ([z, List.replicate aux.length true, aux ++ rest₁] ++
             (aux :: ([List.replicate aux.length true] ++ (mid7 ++ [y])))) ++ [aux] =
           (pre5 ++ mid7) ++ (y :: [aux]) := by
@@ -2906,13 +2886,13 @@ theorem satAssignVerifierBlock_exec {p : Program} {base : Nat} {exits : Fin 2 �
         have h2S : aux.length + y.length + 10 ≤ 2 * S := by omega
         have hcu := Nat.pow_le_pow_left h2S 3
         rw [Nat.mul_pow] at hcu
-        omega
+        clear * - S ht6 hcu hws14_fc hS_sq hS_cu; omega
       have hsat_eq : satAssignOnInput z = isSatAssignment aux y := by
-        simp [satAssignOnInput, hup1, hup2]
+        simp only [satAssignOnInput, hup1, hup2]
       rw [hsat_eq]
       refine ⟨_, _, ?_,
         execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 e6))))⟩
-      unfold satAssignVerifierCost; omega
+      unfold satAssignVerifierCost; clear * - S ht1 ht2 ht3_b ht4_b ht5_b ht6_b hS_sq hS_cu; omega
 
 attribute [irreducible] satAssignVerifierBlock
 
@@ -2948,9 +2928,21 @@ private theorem log2_cubic_const_bound (C0 m t0 : Nat)
   have hc : Nat.log2 (C0 + 1) ≤ 30 := log2_le_of_lt_two_pow (C0 + 1) 30 hC
   omega
 
+attribute [irreducible] satAssignVerifierBM
+
+private def add40 (n : Nat) : Nat := n + 40
+
+private theorem add40_ge36 (n : Nat) : n + 36 ≤ add40 n :=
+  Nat.add_le_add_left (by decide) n
+
 /-- Constant additive overhead in `unique_sat_witness_tiny_cond_nkt` (independent of `F` and `w*`). -/
 def satNKtConst : Nat :=
-  (encodeBM satAssignVerifierBM).length + 40
+  add40 (encodeBM satAssignVerifierBM).length
+
+private theorem satNKtConst_ge36 : (encodeBM satAssignVerifierBM).length + 36 ≤ satNKtConst :=
+  add40_ge36 (encodeBM satAssignVerifierBM).length
+
+attribute [irreducible] satNKtConst
 
 /-- **Unconditional Logarithmic `bmCondNKt` for Uniquely Satisfiable SAT Instances
 (`unique_sat_witness_tiny_cond_nkt`):**
@@ -2971,15 +2963,15 @@ theorem unique_sat_witness_tiny_cond_nkt {F wStar : Word}
   have ht0_le : t0 ≤ (satAssignVerifierCost * 1000 + 2) * (F.length + 2) ^ 3 := by
     have hcu : (z0.length + 10) ^ 3 ≤ (10 * (F.length + 2)) ^ 3 := Nat.pow_le_pow_left hz0_len 3
     rw [Nat.mul_pow, show (10 ^ 3 : Nat) = 1000 by decide] at hcu
-    have h1 : 1 ≤ (F.length + 2) ^ 3 := Nat.one_le_pow 3 _ (by omega)
+    have h1 : 1 ≤ (F.length + 2) ^ 3 := Nat.one_le_pow 3 _ (Nat.add_pos_right _ (by decide))
     have hmul := Nat.mul_le_mul_left satAssignVerifierCost hcu
     rw [← Nat.mul_assoc] at hmul
     dsimp only [t0]
     rw [Nat.add_mul]
-    omega
+    clear * - h1 hmul; omega
   have hlog_t0 : Nat.log2 (t0 + 1) ≤ 3 * Nat.log2 (F.length + 2) + 36 :=
     log2_cubic_const_bound (satAssignVerifierCost * 1000 + 2) (F.length + 2) t0 ht0_le
-      (by unfold satAssignVerifierCost; omega)
+      (by unfold satAssignVerifierCost; decide)
   have hspec : ∀ y : Word,
       (∃ w : Word, w.length ≤ t0 ∧ runBMAccept satAssignVerifierBM (verifInput F [] y w) t0 = true) ↔
         y = wStar := by
@@ -2991,15 +2983,15 @@ theorem unique_sat_witness_tiny_cond_nkt {F wStar : Word}
       refine ⟨[], Nat.zero_le t0, ?_⟩
       rw [runBMAccept_eq_evaluate_iff]
       simpa only [z0, t0, satAssignOnInput_verifInput, hsat] using satAssignVerifierBM_eval z0
-  have hraw : RawBMNKtBound F wStar (satNKtConst + 3 * Nat.log2 (F.length + 2)) := by
-    refine ⟨satAssignVerifierBM, [], t0, ?_, hspec⟩
-    unfold satNKtConst
-    simp only [List.length_nil, Nat.add_zero]
-    omega
-  have huniv : HasCondBMNKtBound F wStar (satNKtConst + 4 + 3 * Nat.log2 (F.length + 2)) :=
-    hasCondBMNKtBound_mono (by unfold satNKtConst; omega)
-      (rawBM_nil_verifier_to_hasCondBMNKt hspec)
-  exact ⟨hraw, huniv⟩
+  have hraw_le : (encodeBM satAssignVerifierBM).length + Nat.log2 (t0 + 1) ≤
+      satNKtConst + 3 * Nat.log2 (F.length + 2) :=
+    Nat.le_trans (Nat.add_le_add_left hlog_t0 _) (by
+      rw [Nat.add_comm (3 * Nat.log2 (F.length + 2)) 36, ← Nat.add_assoc]
+      exact Nat.add_le_add_right satNKtConst_ge36 _)
+  exact ⟨⟨satAssignVerifierBM, [], t0, by rw [List.length_nil, Nat.add_zero]; exact hraw_le, hspec⟩,
+    hasCondBMNKtBound_mono (by
+      rw [Nat.add_right_comm satNKtConst 4]
+      exact Nat.add_le_add_right hraw_le 4) (rawBM_nil_verifier_to_hasCondBMNKt hspec)⟩
 
 /-! ## Section 7: Universal Witness Search and `bmKt` vs. `bmNKt` Symmetry-of-Information Collapse -/
 
@@ -3116,7 +3108,7 @@ private theorem sum_map_allWordsUpTo_bound (B : Nat) (F : Word) :
   | zero =>
       intro _
       simp only [allWordsUpTo, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
-        Nat.add_zero, List.length_nil, maxTimeForBudget, Nat.sub_zero, Nat.one_mul]
+        Nat.add_zero, List.length_nil, maxTimeForBudget, Nat.sub_zero]
       have hpos : 1 ≤ 2 ^ (B + 1) := Nat.one_le_two_pow
       omega
   | succ k ih =>
