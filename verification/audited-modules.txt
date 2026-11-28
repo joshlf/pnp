@@ -228,6 +228,7 @@ PNP.LJPropositional
 PNP.LanguageTransport
 PNP.LocalCorrectness
 PNP.MinskyPartrec
+PNP.MonotoneKWAndRazborovBarrier
 PNP.MovingPacketActions
 PNP.MovingPacketBlocks
 PNP.MovingPacketCalls
@@ -330,11 +331,15 @@ PNP.SquareShell
 PNP.StandardRoot
 PNP.SymmetricAlternationKannan
 PNP.TFNPUniversalQ4
+PNP.TextbookHAEquivalence
 PNP.ThresholdAndNaturalProofsFrontier
 PNP.TranslationErasure
 PNP.TreeEvalCatalyticSpace
 PNP.UltimateKarpLiptonOM
 PNP.UnextractableInvariants
+PNP.UniformOMCollapse
+PNP.UniformOMCollapseCore
+PNP.UniformOMLattice
 PNP.UniformSATRefuter
 PNP.UniversalMachineNKt
 PNP.WhiteBoxTableauDiagonal

@@ -229,6 +229,7 @@ import PNP.LJPropositional
 import PNP.LanguageTransport
 import PNP.LocalCorrectness
 import PNP.MinskyPartrec
+import PNP.MonotoneKWAndRazborovBarrier
 import PNP.MovingPacketActions
 import PNP.MovingPacketBlocks
 import PNP.MovingPacketCalls
@@ -331,11 +332,15 @@ import PNP.SquareShell
 import PNP.StandardRoot
 import PNP.SymmetricAlternationKannan
 import PNP.TFNPUniversalQ4
+import PNP.TextbookHAEquivalence
 import PNP.ThresholdAndNaturalProofsFrontier
 import PNP.TranslationErasure
 import PNP.TreeEvalCatalyticSpace
 import PNP.UltimateKarpLiptonOM
 import PNP.UnextractableInvariants
+import PNP.UniformOMCollapse
+import PNP.UniformOMCollapseCore
+import PNP.UniformOMLattice
 import PNP.UniformSATRefuter
 import PNP.UniversalMachineNKt
 import PNP.WhiteBoxTableauDiagonal

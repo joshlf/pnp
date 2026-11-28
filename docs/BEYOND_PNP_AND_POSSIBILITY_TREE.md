@@ -1,6 +1,6 @@
-# Beyond-PNP Generalizations and Multi-Level Possibility Tree (`82` Post-Baseline Modules Total)
+# Beyond-PNP Generalizations and Multi-Level Possibility Tree (`87` Post-Baseline Modules Total)
 
-**Verified Snapshot:** `1,662` strict build jobs (`-DwarningAsError=true`), **`69,233` audited owned declarations** across **`349` proof/support modules** (`350` total `PNP/*.lean` files including `PNP/AxiomAudit.lean`), **`8 / 8` negative audit regressions**, and **`0` code diffs against any of the `267` baseline modules** (comment-only docstring updates preserve every non-comment Lean token 100% identically).
+**Verified Snapshot:** `1,667` strict build jobs (`-DwarningAsError=true`), **`72,541` audited owned declarations** across **`354` proof/support modules** (`355` total `PNP/*.lean` files including `PNP/AxiomAudit.lean`), **`8 / 8` negative audit regressions**, and **`0` code diffs against any of the `267` baseline modules** (comment-only docstring updates preserve every non-comment Lean token 100% identically).
 
 > **Scope & Honesty Boundary (`AGENTS.md`):** Ordinary unrelativized `P` versus `NP`, `NP` versus `coNP`, and ordinary `SAT` / `UNSAT` questions `OrdinaryQ1`–`OrdinaryQ4` and `OrdinaryCoNP_Q1`–`OrdinaryCoNP_Q4` remain genuinely open mathematical problems and are **not** resolved here. Every theorem below keeps `ℕ` truth, classical provability (`Peano`, `𝗜𝚺₁`, `𝗣𝗔⁻`), constructive provability (`StandardRoot.Heyting`, `OpenHeyting`, `OpenInduction.H`), recursion-theoretic computability (`Primrec`, `Partrec`), and step-counted physical execution (`BinaryMachine`, `OracleTapeMachine`, `OracleRAM`) strictly distinct.
 
@@ -90,7 +90,7 @@
 
 ---
 
-## 8. Phase-3 Level-14 Fidelity & Frontier Expansions (`12` Modules)
+## 8. Phase-3 Level-14 Fidelity & Frontier Expansions (`16` Modules)
 
 - **`PNP/BitLengthTFNPBridge.lean` (`F14-TFNP`):** Upgrades `TFNPUniversalQ4` from numeric unary runtime to genuine binary bit-length `c * (bitLen x + 2)^k` `BitLengthTFNP_Q4` (`uTFNPCode`) and proves a `2`-query `13 * (bitLen x + 2)` switched `PPP^O` separation (`bitLength_ppp_switched_separation`).
 - **`PNP/AvoidAndIntuitionisticBounds.lean` (`O14`):** Mechanizes Korten `AVOID` ↔ `E`/`E^{NP}` hard truth-table equivalences, `dwphp_reduces_to_avoid`, and Chen–Li–Oliveira (`ECCC TR24-083`) intuitionistic circuit-bound refuter extraction (`intuitionistic_circuit_bound_extracts_refuter`) + Kripke/Heyting separations.
@@ -101,3 +101,11 @@
 - **`PNP/UniversalMachineNKt.lean` (`F14-NKT`, `685/752` `Classical.choice`-free):** Formalizes prefix-free universal `BinaryMachine` codecs (`encodeBM`/`decodeBM`), `bmKt`/`bmNKt` invariance, counting incompressibility, compiled `satAssignVerifierBM`, and `TR26-290` unique-witness symmetry-of-information asymmetry.
 - **`PNP/AC02FregeWRPBarrierCore.lean`, `PNP/AC02FregeResXorSim.lean`, & `PNP/AC02FregeWRPBarrier.lean` (`F14-WRP`, `1,625/2,499` `Classical.choice`-free):** Proves depth-`6` `AC⁰[2]`-Frege `p`-simulates `Res(⊕)`, `gridTseitin` `O(m^12)` vs `2^Ω(m^2)` `DAGRes` separation, `wrpFixedBCNF`, `parity_switching_breakdown`, `F2PCProof`, and choice-free `ac02_wrp_frontier_synthesis`.
 - **`PNP/TreeEvalCatalyticSpace.lean` (`F14-CAT`, `915/1,014` `Classical.choice`-free):** Mechanizes Cook–Mertz (`ECCC TR26-223`) reversible Lagrange-interpolation catalytic `TreeEval` compiler (`compileCatRoot_computesAndRestores`, `catalytic_beats_pebble_bits`) and block-simulation time-space plasticity bridge.
+- **`PNP/UniformOMCollapseCore.lean`, `PNP/UniformOMLattice.lean`, & `PNP/UniformOMCollapse.lean` (`F14-OM`, `1,489/2,047` `Classical.choice`-free):** Rebuilds the Hirsch–Volkovich `ONP`/`OM`/`OMIN`/`OMA`/`O2P_Uniform`/`PH` lattice natively on uniform clocked `BinaryMachine.Program`s (`uniform_bm_ultimate_karp_lipton_collapse_to_OM`, `inBM_O2P_Uniform_iff_inBM_ONP_prONP`, `uniform_bm_om_ppoly_ceiling`, and zero-LEM window dichotomy).
+- **`PNP/TextbookHAEquivalence.lean` (`F14-HA`, `435/652` `Classical.choice`-free):** Defines native intuitionistic `TextbookHA` / `OpenTextbookHA` directly in `Semiformula_i L_or` over Foundation `LJ`/`PeanoMinus`, proving equivalences to `OpenHeyting` and `StandardRoot.Heyting`, direct Friedman $A$-translation ($\Pi_2^0$-conservativity + Markov rule), and Kleene slash DP/ED.
+
+---
+
+## 9. Phase-3 Level-15 Monotone & Communication Complexity (`1` Module)
+
+- **`PNP/MonotoneKWAndRazborovBarrier.lean` (`F15-MON`, `381/555` `Classical.choice`-free):** Proves Erdős–Rado Sunflower (`ℓ!(p-1)^ℓ`), Razborov/Alon–Boppana $2^{\Omega(n^{1/8})}$ & superpolynomial monotone `CLIQUE` lower bounds, choice-free Karchmer–Wigderson communication-depth vs. monotone formula-depth equivalence (`kw_monotone_depth_iff`), `DAGRes` `cliqueColoringSplitCNF` lower bound, and `parity_linear_interp_vs_monotone_inapprox`.

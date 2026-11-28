@@ -9,46 +9,10 @@ import PNP.ExistentialClockErasure
 import PNP.WordCertificates
 import Foundation.FirstOrder.Arithmetic.ISigma1.Prenex
 
-/-!
-# Binary SAT Codec, `𝗜𝚺₁` Internalization, Arithmetic Certificates, and Cook-Levin (`PNP.SATCertificate`)
-
-This module constructs a self-contained binary SAT language `satWord`, internalizes it in
-`𝗜𝚺₁` / Peano arithmetic, builds literal `PrenexBounded` `Π₁` solver certificates and their
-classical/intuitionistic proof-theoretic equivalences, and proves a primitive-recursive
-polynomial-size Cook-Levin reduction from `InNP` to `satWord`:
-
-1. **Monotone binary formula codec & `Primrec satWord`**: Encodes `Formula n` as a
-   self-delimiting unary arity prefix followed by a Polish-prefix body (`encodeFormula` /
-   `decodeFormula`) whose bit-length strictly shrinks under variable restriction
-   (`encodeFormula_restrict_length_lt`). Defines `satWord`, bridges it to
-   `LocalCorrectness`, and proves `Primrec satWord` via a flat state-machine tokenizer and
-   reverse-Polish stack evaluator (`satWordRPN`).
-2. **`𝗜𝚺₁` internalization (`satWordDef`)**: Formalizes the tokenizer and RPN evaluator as
-   `𝚺ᴬ₁`-definable HFS primitive recursions, defines `Δ₁`-equivalent formulas `satWordPos`,
-   `satWordNeg`, `satWordDef`, and `satWordPi`, proves normalization invariance in `Peano`,
-   and verifies exact agreement with `satWord` on `Nat`.
-3. **Arithmetic SAT certificates & `Peano`/`Heyting` equivalences**: Builds the packed
-   candidate certificate `satCertRaw`, its literal `PrenexBounded` `Π₁` normal form
-   `satCert`, the existential solver sentence `satExists`, the dyadic presentation
-   `dyadicSatCert`, and the fixed-program existential-clock certificate `satPsi`. Proves
-   internal adequacy (`satCorrect ∧ satPolytime ↔ satRawCert` in `𝗜𝚺₁`), negative-translation
-   erasure in `Heyting`, witness extraction, double-negation stability equivalences, and
-   finite-counterexample refutation.
-4. **Primitive-recursive polynomial-size Cook-Levin reduction**: Compiles `T` steps of a
-   `BinaryMachine.Program` on `x ++ w` (`|w| = m`) over a flat tape window into a Boolean
-   DAG (`tableauDAG`), applies Tseitin compilation (`compileDAG`, `compileTableauWord`),
-   and proves `inNP_polyPrimrecReduces_satWord` with an explicit degree-6 length bound.
-
-## Modeling Boundaries
-
-- `InP` and `InNP` are formulated over `BinaryMachine.Program` with polynomial step bounds
-  `c * (x.length + 1) ^ k` and witness lengths `cw * (x.length + 1) ^ kw`.
-- `PolyPrimrecReduces` establishes a primitive-recursive, polynomial-size many-one reduction
-  rather than a polynomial-time Turing reduction.
-- This module defines encodings, reductions, and proof-theoretic equivalences; it neither
-  assumes nor decides `InP satWord`.
--/
-set_option maxHeartbeats 1600000
+/-! Monotone binary formula codec, primitive-recursive and IΣ₁-internalized SAT
+membership, literal `PrenexBounded` Π₁ arithmetic certificate, fixed-program
+adequacy, constructive/classical equivalences (`R01–R04`), and `Primrec`
+polynomial-size `BinaryMachine → Formula` Cook-Levin reduction. -/
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 
@@ -183,30 +147,31 @@ theorem decodeBody_sound {n fuel : Nat} {xs rest : Word} {f : Formula n}
   induction fuel generalizing xs rest f with
   | zero => simp [decodeBody] at h
   | succ fuel ih =>
-      match xs with
-      | false :: false :: r =>
-          simp only [decodeBody, Option.some.injEq, Prod.mk.injEq] at h
+      rcases xs with _ | ⟨b0, _ | ⟨b1, r⟩⟩
+      · simp [decodeBody] at h
+      · cases b0 <;> simp [decodeBody] at h
+      · cases b0 <;> cases b1
+        · simp only [decodeBody, Option.some.injEq, Prod.mk.injEq] at h
           rcases h with ⟨rfl, rfl⟩; rfl
-      | false :: true :: r =>
-          simp only [decodeBody, Option.map_eq_some_iff] at h
+        · simp only [decodeBody, Option.map_eq_some_iff] at h
           obtain ⟨⟨g, r'⟩, hg, rfl, rfl⟩ := h
           simpa [encodeBody] using congrArg (fun u => false :: true :: u) (ih hg)
-      | true :: false :: r =>
-          simp only [decodeBody] at h
+        · simp only [decodeBody] at h
           obtain ⟨⟨g₁, r₁⟩, hg₁, h⟩ := Option.bind_eq_some_iff.mp h
           dsimp only at h
           obtain ⟨⟨g₂, r₂⟩, hg₂, h⟩ := Option.bind_eq_some_iff.mp h
           dsimp only [pure] at h
           injection h with h; rcases h with ⟨rfl, rfl⟩
           rw [ih hg₁, ih hg₂]; simp [encodeBody, List.append_assoc]
-      | true :: true :: true :: r =>
-          simp only [decodeBody] at h
-          obtain ⟨⟨i, r'⟩, hp, h⟩ := Option.bind_eq_some_iff.mp h
-          dsimp only at h
-          split at h <;> simp at h
-          rcases h with ⟨rfl, rfl⟩
-          rw [parseUnary_sound hp]; simp [encodeBody]
-      | [] | [_] | true :: true :: false :: _ => simp [decodeBody] at h
+        · rcases r with _ | ⟨_ | _, r2⟩
+          · simp [decodeBody] at h
+          · simp [decodeBody] at h
+          · simp only [decodeBody] at h
+            obtain ⟨⟨i, r'⟩, hp, h⟩ := Option.bind_eq_some_iff.mp h
+            dsimp only at h
+            split at h <;> simp at h
+            rcases h with ⟨rfl, rfl⟩
+            rw [parseUnary_sound hp]; simp [encodeBody]
 
 /-- `decodeFormula` is a left inverse to `encodeFormula`. -/
 @[simp] theorem decodeFormula_encodeFormula {n : Nat} (f : Formula n) :
@@ -263,15 +228,16 @@ theorem satWord_malformed {xs : Word} (h : decodeFormula xs = none) : satWord xs
 (`m = 3` decodes to unsatisfiable `.falsum: Formula 0`, and `m ≠ 3` is malformed). -/
 @[simp] theorem satWord_replicate_false (m : Nat) :
     satWord (List.replicate m false) = false := by
-  match m with
-  | 0 | 1 | 2 => rfl
-  | 3 => rfl
-  | k + 4 =>
-      have hd : decodeFormula (List.replicate (k + 4) false) = none := by
-        simp [decodeFormula, List.replicate_succ, parseUnary, decodeBody]
-      exact satWord_malformed hd
+  rcases m with _ | _ | _ | _ | k
+  · rfl
+  · rfl
+  · rfl
+  · rfl
+  · exact satWord_malformed (by simp [decodeFormula, List.replicate_succ, parseUnary, decodeBody])
 
-/-- Adapts packed clocked candidate `w` to `LocalCorrectness.BoundedCandidate` by running it on `encodeFormula f`. -/
+/-- Bridge to `LocalCorrectness`: clocked runs on `encodeFormula` pass all local
+restriction tests iff they agree with `satWord` on every valid formula, and
+decide `satWord` globally iff they also reject malformed words. -/
 def candidateRun (w : Nat) : BoundedCandidate :=
   fun _ f => PNP.CodedClockedFamily.run w (encodeFormula f)
 
@@ -481,37 +447,33 @@ private theorem foldl_tokStep_phase1_sound (n : Nat) :
       subst h; exact ⟨rfl, [], by simp, rfl, rfl⟩
   | succ m ih =>
       intro bs hm rev out h h1
-      match bs with
-      | [] => subst h; exact ⟨rfl, [], by simp, rfl, rfl⟩
-      | [false] | [true] | [true, true] => subst h; simp [tokStep] at h1
-      | false :: false :: rest =>
-          dsimp only [List.foldl_cons, tokStep] at h
-          obtain ⟨hn, ts, hts, rfl, hrev⟩ := ih rest (by simp at hm; omega) (0 :: rev) out h h1
-          exact ⟨hn, 0 :: ts, fun t ht => by rcases List.mem_cons.mp ht with rfl | ht; omega; exact hts t ht,
-            rfl, by simp [hrev, List.append_assoc]⟩
-      | false :: true :: rest =>
-          dsimp only [List.foldl_cons, tokStep] at h
-          obtain ⟨hn, ts, hts, rfl, hrev⟩ := ih rest (by simp at hm; omega) (1 :: rev) out h h1
-          exact ⟨hn, 1 :: ts, fun t ht => by rcases List.mem_cons.mp ht with rfl | ht; omega; exact hts t ht,
-            rfl, by simp [hrev, List.append_assoc]⟩
-      | true :: false :: rest =>
-          dsimp only [List.foldl_cons, tokStep] at h
-          obtain ⟨hn, ts, hts, rfl, hrev⟩ := ih rest (by simp at hm; omega) (2 :: rev) out h h1
-          exact ⟨hn, 2 :: ts, fun t ht => by rcases List.mem_cons.mp ht with rfl | ht; omega; exact hts t ht,
-            rfl, by simp [hrev, List.append_assoc]⟩
-      | true :: true :: false :: rest =>
-          change rest.foldl tokStep (6, (0, (0, []))) = out at h
-          rw [foldl_tokStep_error] at h; subst h; simp at h1
-      | true :: true :: true :: rest =>
-          change rest.foldl tokStep (5, (n, (0, rev))) = out at h
-          obtain ⟨k, rest', hk, rfl, hout⟩ := foldl_tokStep_phase5_sound rest n 0 rev out h h1
-          simp only [Nat.zero_add] at hk hout
-          obtain ⟨hn, ts, hts, rfl, hrev⟩ := ih rest' (by simp [unary] at hm; omega) ((k + 3) :: rev) out hout h1
-          refine ⟨hn, (k + 3) :: ts, fun t ht => ?_, ?_, by simp [hrev, List.append_assoc]⟩
-          · rcases List.mem_cons.mp ht with rfl | ht
-            · omega
-            · exact hts t ht
-          · simp [encodeToken, List.append_assoc]
+      have stepSmall (t : Nat) (ht : t < n + 3) (rest : Word) (hlen : rest.length ≤ m)
+          (hr : rest.foldl tokStep (1, (n, (0, t :: rev))) = out)
+          (hpre : bs = encodeToken t ++ rest) :
+          out.2.1 = n ∧ ∃ ts : List Nat, (∀ u ∈ ts, u < n + 3) ∧
+            bs = ts.flatMap encodeToken ∧ out.2.2.2 = ts.reverse ++ rev := by
+        obtain ⟨hn, ts, hts, rfl, hrev⟩ := ih rest hlen (t :: rev) out hr h1
+        refine ⟨hn, t :: ts, fun u hu => ?_, ?_, by simp [hrev, List.append_assoc]⟩
+        · rcases List.mem_cons.mp hu with rfl | hu
+          · exact ht
+          · exact hts u hu
+        · simpa [List.flatMap_cons] using hpre
+      rcases bs with _ | ⟨b0, _ | ⟨b1, bs2⟩⟩
+      · subst h; exact ⟨rfl, [], by simp, rfl, rfl⟩
+      · subst h; cases b0 <;> simp [tokStep] at h1
+      · cases b0 <;> cases b1
+        · exact stepSmall 0 (by omega) bs2 (by simp at hm; omega) h rfl
+        · exact stepSmall 1 (by omega) bs2 (by simp at hm; omega) h rfl
+        · exact stepSmall 2 (by omega) bs2 (by simp at hm; omega) h rfl
+        · rcases bs2 with _ | ⟨_ | _, rest⟩
+          · subst h; simp [tokStep] at h1
+          · change rest.foldl tokStep (6, (0, (0, []))) = out at h
+            rw [foldl_tokStep_error] at h; subst h; simp at h1
+          · change rest.foldl tokStep (5, (n, (0, rev))) = out at h
+            obtain ⟨k, rest', hk, rfl, hout⟩ := foldl_tokStep_phase5_sound rest n 0 rev out h h1
+            simp only [Nat.zero_add] at hk hout
+            exact stepSmall (k + 3) (by omega) rest' (by simp [unary] at hm; omega) hout
+              (by simp [encodeToken, List.append_assoc])
 
 private theorem foldl_tokStep_phase0_sound :
     ∀ (bs : Word) (m : Nat) (out : TokState),
@@ -554,49 +516,44 @@ private theorem rpn_parse_sound (n a : Nat) :
       simp at h
   | succ fuel ih =>
       intro ts hlen hts b restStk h
-      match ts with
-      | [] => simp at h
-      | t :: ts' =>
-          simp only [List.reverse_cons, List.foldl_append, List.foldl_cons, List.foldl_nil] at h
-          rcases hr : ts'.reverse.foldl (rpnStep a) (true, []) with ⟨ok', stk'⟩
-          rw [hr] at h
-          cases ok' with
-          | false => simp [rpnStep] at h
-          | true =>
-              match t with
-              | 0 =>
-                  simp only [rpnStep, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
-                    Prod.mk.injEq, List.cons.injEq] at h
-                  rcases h with ⟨_, ⟨rfl, rfl⟩⟩
-                  exact ⟨.falsum, ts', rfl, rfl, hr⟩
-              | 1 =>
-                  rcases stk' with _ | ⟨b₀, tl⟩
-                  · simp [rpnStep] at h
-                  · simp only [rpnStep, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
-                      Prod.mk.injEq, List.cons.injEq] at h
-                    rcases h with ⟨_, ⟨rfl, rfl⟩⟩
-                    obtain ⟨g, rem, rfl, rfl, hrem⟩ := ih ts' (by simp at hlen; omega)
-                      (fun u hu => hts u (List.mem_cons_of_mem _ hu)) b₀ tl hr
-                    exact ⟨.neg g, rem, rfl, rfl, hrem⟩
-              | 2 =>
-                  rcases stk' with _ | ⟨b₁, _ | ⟨b₂, tl⟩⟩
-                  · simp [rpnStep] at h
-                  · simp [rpnStep] at h
-                  · simp only [rpnStep, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
-                      Prod.mk.injEq, List.cons.injEq] at h
-                    rcases h with ⟨_, ⟨rfl, rfl⟩⟩
-                    have hts' : ∀ u ∈ ts', u < n + 3 := fun u hu => hts u (List.mem_cons_of_mem _ hu)
-                    obtain ⟨g₁, rem₁, rfl, rfl, hrem₁⟩ := ih ts' (by simp at hlen; omega) hts' b₁ (b₂ :: tl) hr
-                    have hpos₁ := bodyTokens_pos g₁
-                    obtain ⟨g₂, rem₂, rfl, rfl, hrem₂⟩ := ih rem₁
-                      (by simp at hlen; omega) (fun u hu => hts' u (List.mem_append_right _ hu)) b₂ tl hrem₁
-                    exact ⟨.conj g₁ g₂, rem₂, by simp [bodyTokens, List.append_assoc], rfl, hrem₂⟩
-              | k + 3 =>
-                  have hlt : k < n := by have := hts (k + 3) (by simp); omega
-                  simp only [rpnStep, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
-                    Prod.mk.injEq, List.cons.injEq] at h
-                  rcases h with ⟨_, ⟨rfl, rfl⟩⟩
-                  exact ⟨.var ⟨k, hlt⟩, ts', rfl, rfl, hr⟩
+      rcases ts with _ | ⟨t, ts'⟩
+      · simp at h
+      · simp only [List.reverse_cons, List.foldl_append, List.foldl_cons, List.foldl_nil] at h
+        rcases hr : ts'.reverse.foldl (rpnStep a) (true, []) with ⟨ok', stk'⟩
+        rw [hr] at h
+        cases ok' with
+        | false => simp [rpnStep] at h
+        | true =>
+            rcases t with _ | _ | _ | k
+            · simp only [rpnStep, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+                Prod.mk.injEq, List.cons.injEq] at h
+              rcases h with ⟨_, ⟨rfl, rfl⟩⟩
+              exact ⟨.falsum, ts', rfl, rfl, hr⟩
+            · rcases stk' with _ | ⟨b₀, tl⟩
+              · simp [rpnStep] at h
+              · simp only [rpnStep, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+                  Prod.mk.injEq, List.cons.injEq] at h
+                rcases h with ⟨_, ⟨rfl, rfl⟩⟩
+                obtain ⟨g, rem, rfl, rfl, hrem⟩ := ih ts' (by simp at hlen; omega)
+                  (fun u hu => hts u (List.mem_cons_of_mem _ hu)) b₀ tl hr
+                exact ⟨.neg g, rem, rfl, rfl, hrem⟩
+            · rcases stk' with _ | ⟨b₁, _ | ⟨b₂, tl⟩⟩
+              · simp [rpnStep] at h
+              · simp [rpnStep] at h
+              · simp only [rpnStep, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+                  Prod.mk.injEq, List.cons.injEq] at h
+                rcases h with ⟨_, ⟨rfl, rfl⟩⟩
+                have hts' : ∀ u ∈ ts', u < n + 3 := fun u hu => hts u (List.mem_cons_of_mem _ hu)
+                obtain ⟨g₁, rem₁, rfl, rfl, hrem₁⟩ := ih ts' (by simp at hlen; omega) hts' b₁ (b₂ :: tl) hr
+                have hpos₁ := bodyTokens_pos g₁
+                obtain ⟨g₂, rem₂, rfl, rfl, hrem₂⟩ := ih rem₁
+                  (by simp at hlen; omega) (fun u hu => hts' u (List.mem_append_right _ hu)) b₂ tl hrem₁
+                exact ⟨.conj g₁ g₂, rem₂, by simp [bodyTokens, List.append_assoc], rfl, hrem₂⟩
+            · have hlt : k < n := by have := hts (k + 3) (by simp); omega
+              simp only [rpnStep, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+                Prod.mk.injEq, List.cons.injEq] at h
+              rcases h with ⟨_, ⟨rfl, rfl⟩⟩
+              exact ⟨.var ⟨k, hlt⟩, ts', rfl, rfl, hr⟩
 
 private theorem rpn_empty_nil (a : Nat) (rem : List Nat)
     (h : rem.reverse.foldl (rpnStep a) (true, []) = (true, [])) : rem = [] := by
@@ -609,11 +566,11 @@ private theorem rpn_empty_nil (a : Nat) (rem : List Nat)
       cases ok' with
       | false => simp [rpnStep] at h
       | true =>
-          match t with
-          | 0 => simp [rpnStep] at h
-          | 1 => cases stk' <;> simp [rpnStep] at h
-          | 2 => rcases stk' with _ | ⟨_, _ | _⟩ <;> simp [rpnStep] at h
-          | _ + 3 => simp [rpnStep] at h
+          rcases t with _ | _ | _ | k
+          · simp [rpnStep] at h
+          · cases stk' <;> simp [rpnStep] at h
+          · rcases stk' with _ | ⟨_, _ | _⟩ <;> simp [rpnStep] at h
+          · simp [rpnStep] at h
 
 /-- `evalFormulaNat xs a` returns `some (f.eval (fun i => a.testBit i.val))` when `decodeFormula xs = some ⟨_, f⟩`, and `none` when `xs` is malformed. -/
 theorem evalFormulaNat_eq (xs : Word) (a : Nat) :
@@ -698,78 +655,65 @@ theorem satWordRPN_eq_satWord (xs : Word) : satWordRPN xs = satWord xs := by
       fun ⟨assign, ha⟩ => ⟨packAssignment assign, packAssignment_lt assign,
         by simpa [funext (testBit_packAssignment assign)] using ha⟩⟩
 
+section PrimrecTokRPN
+open Primrec
+
 private theorem tokStep_primrec : Primrec₂ tokStep := by
-  have ph : Primrec (fun p : TokState × Bool => p.1.1) := Primrec.fst.comp Primrec.fst
-  have n : Primrec (fun p : TokState × Bool => p.1.2.1) :=
-    Primrec.fst.comp (Primrec.snd.comp Primrec.fst)
-  have cur : Primrec (fun p : TokState × Bool => p.1.2.2.1) :=
-    Primrec.fst.comp (Primrec.snd.comp (Primrec.snd.comp Primrec.fst))
-  have rev : Primrec (fun p : TokState × Bool => p.1.2.2.2) :=
-    Primrec.snd.comp (Primrec.snd.comp (Primrec.snd.comp Primrec.fst))
-  have b : Primrec (fun p : TokState × Bool => p.2) := Primrec.snd
+  have ph : Primrec (fun p : TokState × Bool => p.1.1) := fst.comp fst
+  have n : Primrec (fun p : TokState × Bool => p.1.2.1) := fst.comp (snd.comp fst)
+  have cur : Primrec (fun p : TokState × Bool => p.1.2.2.1) := fst.comp (snd.comp (snd.comp fst))
+  have rev : Primrec (fun p : TokState × Bool => p.1.2.2.2) := snd.comp (snd.comp (snd.comp fst))
+  have b : Primrec (fun p : TokState × Bool => p.2) := snd
   have mkSt (cph cn ccur : TokState × Bool → Nat) (crev : TokState × Bool → List Nat)
       (hph : Primrec cph) (hn : Primrec cn) (hcur : Primrec ccur) (hrev : Primrec crev) :
       Primrec (fun p => (cph p, (cn p, (ccur p, crev p)))) :=
     hph.pair (hn.pair (hcur.pair hrev))
-  have err := mkSt _ _ _ _ (Primrec.const 6) (Primrec.const 0) (Primrec.const 0) (Primrec.const [])
-  have br5 := Primrec.cond b
-    (mkSt _ _ _ _ (Primrec.const 5) n (Primrec.succ.comp cur) rev)
-    (Primrec.ite (Primrec.nat_lt.comp cur n)
-      (mkSt _ _ _ _ (Primrec.const 1) n (Primrec.const 0)
-        (Primrec.list_cons.comp (Primrec.nat_add.comp cur (Primrec.const 3)) rev))
-      err)
-  have br4 := Primrec.cond b (mkSt _ _ _ _ (Primrec.const 5) n (Primrec.const 0) rev) err
-  have br3 := Primrec.cond b (mkSt _ _ _ _ (Primrec.const 4) n (Primrec.const 0) rev)
-    (mkSt _ _ _ _ (Primrec.const 1) n (Primrec.const 0) (Primrec.list_cons.comp (Primrec.const 2) rev))
-  have br2 := Primrec.cond b
-    (mkSt _ _ _ _ (Primrec.const 1) n (Primrec.const 0) (Primrec.list_cons.comp (Primrec.const 1) rev))
-    (mkSt _ _ _ _ (Primrec.const 1) n (Primrec.const 0) (Primrec.list_cons.comp (Primrec.const 0) rev))
-  have br1 := Primrec.cond b (mkSt _ _ _ _ (Primrec.const 3) n (Primrec.const 0) rev)
-    (mkSt _ _ _ _ (Primrec.const 2) n (Primrec.const 0) rev)
-  have br0 := Primrec.cond b
-    (mkSt _ _ _ _ (Primrec.const 0) (Primrec.succ.comp n) (Primrec.const 0) (Primrec.const []))
-    (mkSt _ _ _ _ (Primrec.const 1) n (Primrec.const 0) (Primrec.const []))
-  refine (Primrec.ite (Primrec.eq.comp ph (Primrec.const 0)) br0 <|
-    Primrec.ite (Primrec.eq.comp ph (Primrec.const 1)) br1 <|
-    Primrec.ite (Primrec.eq.comp ph (Primrec.const 2)) br2 <|
-    Primrec.ite (Primrec.eq.comp ph (Primrec.const 3)) br3 <|
-    Primrec.ite (Primrec.eq.comp ph (Primrec.const 4)) br4 <|
-    Primrec.ite (Primrec.eq.comp ph (Primrec.const 5)) br5 err).of_eq fun ⟨⟨phv, nv, curv, revv⟩, bit⟩ => ?_
+  have err := mkSt _ _ _ _ (const 6) (const 0) (const 0) (const [])
+  have br5 := cond b (mkSt _ _ _ _ (const 5) n (succ.comp cur) rev)
+    (ite (nat_lt.comp cur n)
+      (mkSt _ _ _ _ (const 1) n (const 0) (list_cons.comp (nat_add.comp cur (const 3)) rev)) err)
+  have br4 := cond b (mkSt _ _ _ _ (const 5) n (const 0) rev) err
+  have br3 := cond b (mkSt _ _ _ _ (const 4) n (const 0) rev)
+    (mkSt _ _ _ _ (const 1) n (const 0) (list_cons.comp (const 2) rev))
+  have br2 := cond b
+    (mkSt _ _ _ _ (const 1) n (const 0) (list_cons.comp (const 1) rev))
+    (mkSt _ _ _ _ (const 1) n (const 0) (list_cons.comp (const 0) rev))
+  have br1 := cond b (mkSt _ _ _ _ (const 3) n (const 0) rev) (mkSt _ _ _ _ (const 2) n (const 0) rev)
+  have br0 := cond b (mkSt _ _ _ _ (const 0) (succ.comp n) (const 0) (const []))
+    (mkSt _ _ _ _ (const 1) n (const 0) (const []))
+  refine (Primrec.ite (Primrec.eq.comp ph (const 0)) br0 <| Primrec.ite (Primrec.eq.comp ph (const 1)) br1 <|
+    Primrec.ite (Primrec.eq.comp ph (const 2)) br2 <| Primrec.ite (Primrec.eq.comp ph (const 3)) br3 <|
+    Primrec.ite (Primrec.eq.comp ph (const 4)) br4 <| Primrec.ite (Primrec.eq.comp ph (const 5)) br5 err).of_eq fun ⟨⟨phv, nv, curv, revv⟩, bit⟩ => ?_
   match phv with
   | 0 | 1 | 2 | 3 | 4 | 5 => simp [tokStep, Bool.cond_eq_ite]
   | _ + 6 => simp [tokStep]
 
 private theorem tokenize_primrec : Primrec tokenize :=
-  Primrec.list_foldl Primrec.id (Primrec.const (0, (0, (0, []))))
-    (tokStep_primrec.comp (Primrec.fst.comp Primrec.snd) (Primrec.snd.comp Primrec.snd)).to₂
+  list_foldl Primrec.id (const (0, (0, (0, []))))
+    (tokStep_primrec.comp (fst.comp snd) (snd.comp snd)).to₂
 
 private theorem rpnStep_primrec :
     Primrec (fun p : Nat × ((Bool × List Bool) × Nat) => rpnStep p.1 p.2.1 p.2.2) := by
-  have a : Primrec (fun p : Nat × ((Bool × List Bool) × Nat) => p.1) := Primrec.fst
-  have ok : Primrec (fun p : Nat × ((Bool × List Bool) × Nat) => p.2.1.1) :=
-    Primrec.fst.comp (Primrec.fst.comp Primrec.snd)
-  have stk : Primrec (fun p : Nat × ((Bool × List Bool) × Nat) => p.2.1.2) :=
-    Primrec.snd.comp (Primrec.fst.comp Primrec.snd)
-  have tok : Primrec (fun p : Nat × ((Bool × List Bool) × Nat) => p.2.2) :=
-    Primrec.snd.comp Primrec.snd
-  have hd1 := Primrec.option_getD.comp (Primrec.list_head?.comp stk) (Primrec.const false)
-  have tl1 := Primrec.list_tail.comp stk
-  have hd2 := Primrec.option_getD.comp (Primrec.list_head?.comp tl1) (Primrec.const false)
-  have tl2 := Primrec.list_tail.comp tl1
+  have a : Primrec (fun p : Nat × ((Bool × List Bool) × Nat) => p.1) := fst
+  have ok : Primrec (fun p : Nat × ((Bool × List Bool) × Nat) => p.2.1.1) := fst.comp (fst.comp snd)
+  have stk : Primrec (fun p : Nat × ((Bool × List Bool) × Nat) => p.2.1.2) := snd.comp (fst.comp snd)
+  have tok : Primrec (fun p : Nat × ((Bool × List Bool) × Nat) => p.2.2) := snd.comp snd
+  have hd1 := option_getD.comp (list_head?.comp stk) (const false)
+  have tl1 := list_tail.comp stk
+  have hd2 := option_getD.comp (list_head?.comp tl1) (const false)
+  have tl2 := list_tail.comp tl1
   have fail : Primrec (fun _ : Nat × ((Bool × List Bool) × Nat) => (false, ([] : List Bool))) :=
-    Primrec.const (false, [])
-  have c1 := Primrec.ite (Primrec.nat_le.comp (Primrec.const 1) (Primrec.list_length.comp stk))
-    ((Primrec.const true).pair (Primrec.list_cons.comp (Primrec.not.comp hd1) tl1)) fail
-  have c2 := Primrec.ite (Primrec.nat_le.comp (Primrec.const 2) (Primrec.list_length.comp stk))
-    ((Primrec.const true).pair (Primrec.list_cons.comp (Primrec.and.comp hd1 hd2) tl2)) fail
-  have cvar := (Primrec.const true).pair
-    (Primrec.list_cons.comp
-      (FreshBlock.testBit_primrec.comp a (Primrec.nat_sub.comp tok (Primrec.const 3))) stk)
-  refine (Primrec.cond (Primrec.not.comp ok) fail <|
-    Primrec.ite (Primrec.eq.comp tok (Primrec.const 0))
-      ((Primrec.const true).pair (Primrec.list_cons.comp (Primrec.const false) stk)) <|
-    Primrec.ite (Primrec.eq.comp tok (Primrec.const 1)) c1 <|
-    Primrec.ite (Primrec.eq.comp tok (Primrec.const 2)) c2 cvar).of_eq fun ⟨av, ⟨⟨okv, stkv⟩, tokv⟩⟩ => ?_
+    const (false, [])
+  have c1 := Primrec.ite (nat_le.comp (const 1) (list_length.comp stk))
+    ((const true).pair (list_cons.comp (Primrec.not.comp hd1) tl1)) fail
+  have c2 := Primrec.ite (nat_le.comp (const 2) (list_length.comp stk))
+    ((const true).pair (list_cons.comp (Primrec.and.comp hd1 hd2) tl2)) fail
+  have cvar := (const true).pair
+    (list_cons.comp (FreshBlock.testBit_primrec.comp a (nat_sub.comp tok (const 3))) stk)
+  refine (cond (Primrec.not.comp ok) fail <|
+    Primrec.ite (Primrec.eq.comp tok (const 0)) ((const true).pair (list_cons.comp (const false) stk)) <|
+    Primrec.ite (Primrec.eq.comp tok (const 1)) c1 <| Primrec.ite (Primrec.eq.comp tok (const 2)) c2 cvar).of_eq
+    fun ⟨av, ⟨⟨okv, stkv⟩, tokv⟩⟩ => ?_
   cases okv with
   | false => simp [rpnStep]
   | true =>
@@ -780,21 +724,17 @@ private theorem rpnStep_primrec :
       | k + 3 => simp [rpnStep]
 
 private theorem evalFormulaNat_primrec : Primrec₂ evalFormulaNat := by
-  have st : Primrec (fun p : Word × Nat => tokenize p.1) := tokenize_primrec.comp Primrec.fst
-  have rev : Primrec (fun p : Word × Nat => (tokenize p.1).2.2.2) :=
-    Primrec.snd.comp (Primrec.snd.comp (Primrec.snd.comp st))
+  have st : Primrec (fun p : Word × Nat => tokenize p.1) := tokenize_primrec.comp fst
+  have rev : Primrec (fun p : Word × Nat => (tokenize p.1).2.2.2) := snd.comp (snd.comp (snd.comp st))
   have rpn : Primrec (fun p : Word × Nat =>
       (tokenize p.1).2.2.2.foldl (rpnStep p.2) (true, ([] : List Bool))) :=
-    Primrec.list_foldl rev (Primrec.const (true, ([] : List Bool)))
-      (rpnStep_primrec.comp ((Primrec.snd.comp Primrec.fst).pair Primrec.snd)).to₂
-  have r_ok := Primrec.fst.comp rpn
-  have r_stk := Primrec.snd.comp rpn
-  have out := Primrec.cond r_ok
-    (Primrec.ite (Primrec.eq.comp (Primrec.list_length.comp r_stk) (Primrec.const 1))
-      (Primrec.list_head?.comp r_stk) (Primrec.const (none : Option Bool)))
-    (Primrec.const (none : Option Bool))
-  refine (Primrec.ite (Primrec.eq.comp (Primrec.fst.comp st) (Primrec.const 1))
-    out (Primrec.const (none : Option Bool))).of_eq fun ⟨xs, a⟩ => ?_
+    list_foldl rev (const (true, ([] : List Bool))) (rpnStep_primrec.comp ((snd.comp fst).pair snd)).to₂
+  have r_ok := fst.comp rpn
+  have r_stk := snd.comp rpn
+  have out := cond r_ok
+    (Primrec.ite (Primrec.eq.comp (list_length.comp r_stk) (const 1)) (list_head?.comp r_stk) (const (none : Option Bool)))
+    (const (none : Option Bool))
+  refine (Primrec.ite (Primrec.eq.comp (fst.comp st) (const 1)) out (const (none : Option Bool))).of_eq fun ⟨xs, a⟩ => ?_
   simp only [evalFormulaNat]
   split
   · rcases (tokenize xs).2.2.2.foldl (rpnStep a) (true, []) with ⟨ok, stk⟩
@@ -807,27 +747,26 @@ private theorem evalFormulaNat_primrec : Primrec₂ evalFormulaNat := by
 theorem satWord_primrec : Primrec satWord := by
   classical
   have hbound : Primrec (fun xs : Word => 2 ^ (tokenize xs).2.1) :=
-    ClockedDiagonal.pow_primrec.comp (Primrec.const 2)
-      (Primrec.fst.comp (Primrec.snd.comp tokenize_primrec))
+    ClockedDiagonal.pow_primrec.comp (const 2) (fst.comp (snd.comp tokenize_primrec))
   have hrel : PrimrecRel (fun (xs : Word) (a : Nat) => evalFormulaNat xs a = some true) :=
-    Primrec.eq.comp evalFormulaNat_primrec (Primrec.const (some true))
+    Primrec.eq.comp evalFormulaNat_primrec (const (some true))
   have hany : Primrec (fun xs : Word => (List.range (2 ^ (tokenize xs).2.1)).any
       fun a => evalFormulaNat xs a == some true) :=
     (PrimrecPred.exists_lt' hbound hrel).decide.of_eq fun xs =>
       Bool.eq_iff_iff.mpr (by simp [beq_iff_eq])
   have hrpn : Primrec satWordRPN :=
-    (Primrec.and.comp
-      ((Primrec.eq.comp (Primrec.fst.comp tokenize_primrec) (Primrec.const 1)).decide.of_eq
-        fun xs => Bool.eq_iff_iff.mpr (by simp))
-      hany).of_eq fun _ => rfl
+    (Primrec.and.comp ((Primrec.eq.comp (fst.comp tokenize_primrec) (const 1)).decide.of_eq
+      fun xs => Bool.eq_iff_iff.mpr (by simp)) hany).of_eq fun _ => rfl
   exact hrpn.of_eq satWordRPN_eq_satWord
+
+end PrimrecTokRPN
 
 /-! ## Section 2: `𝗜𝚺₁` Internalization (`satWordDef`) & Agreement -/
 
 section ISigma1SAT
 
 open FFL FFL.FirstOrder in
-local instance (priority := high) {V : Type*} [ORingStructure V] : Nonempty V := ⟨0⟩
+local instance (priority := high) instNonemptyOfORingStructure_pNP {V : Type*} [ORingStructure V] : Nonempty V := ⟨0⟩
 
 section EvalEq
 open FFL FirstOrder Arithmetic Semiformula Semiterm
@@ -850,7 +789,7 @@ private theorem op_one_v : (Semiterm.Operator.One.one (L := ℒₒᵣ)).val (M :
 private theorem op_num_v [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] (m : Nat) : (Semiterm.Operator.numeral ℒₒᵣ m).val (M := V) ![] = (m : V) := by simp [numeral_eq_natCast]
 private theorem fs3 {m : Nat} : (3 : Fin (m + 4)).succ = 4 := rfl
 private theorem comp5 {α β : Type*} (g : α → β) (a b c d e : α) : g ∘ ![a, b, c, d, e] = ![g a, g b, g c, g d, g e] :=
-  funext fun ⟨i, hi⟩ => match i with | 0 | 1 | 2 | 3 | 4 => rfl | _ + 5 => absurd hi (Nat.not_lt_of_ge (Nat.le_add_left 5 _))
+  funext (Fin.cases rfl (Fin.cases rfl (Fin.cases rfl (Fin.cases rfl (Fin.cases rfl (fun i => Fin.elim0 i))))))
 private theorem ex_eq {α : Type*} {a : α} {P : α → Prop} : (∃ x, x = a ∧ P x) = P a := propext exists_eq_left
 private theorem ex_and_l {α : Type*} {P : Prop} {Q : α → Prop} : (∃ x : α, P ∧ Q x) = (P ∧ ∃ x, Q x) := propext exists_and_left
 private theorem ite_iff {α : Type*} {r a b : α} {P : Prop} [Decidable P] : ((P ∧ r = a) ∨ (¬P ∧ r = b)) ↔ r = if P then a else b := by by_cases hp : P <;> simp [hp]
@@ -860,13 +799,22 @@ private theorem ite6_num [V↓[ℒₒᵣ] ⊧* 𝗜𝚺₁] {x r a₀ a₁ a₂ 
     ((x = 0 ∧ r = a₀) ∨ (x = 1 ∧ r = a₁) ∨ (x = 2 ∧ r = a₂) ∨ (x = 3 ∧ r = a₃) ∨ (x = 4 ∧ r = a₄) ∨ (x = 5 ∧ r = a₅) ∨
       (¬(x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 ∨ x = 5) ∧ r = a₆)) ↔
       r = if x = 0 then a₀ else if x = 1 then a₁ else if x = 2 then a₂ else if x = 3 then a₃ else if x = 4 then a₄ else if x = 5 then a₅ else a₆ := by
-  by_cases h0 : x = 0; · subst h0; simp
-  · by_cases h1 : x = 1; · subst h1; simp
-    · by_cases h2 : x = 2; · subst h2; simp
-      · by_cases h3 : x = 3; · subst h3; simp
-        · by_cases h4 : x = 4; · subst h4; simp
-          · by_cases h5 : x = 5; · subst h5; simp
-            · simp [h0, h1, h2, h3, h4, h5]
+  have ⟨n01, n02, n03, n04, n05, n12, n13, n14, n15, n23, n24, n25, n34, n35, n45⟩ :
+      (0:V)≠1 ∧ (0:V)≠2 ∧ (0:V)≠3 ∧ (0:V)≠4 ∧ (0:V)≠5 ∧ (1:V)≠2 ∧ (1:V)≠3 ∧ (1:V)≠4 ∧ (1:V)≠5 ∧
+        (2:V)≠3 ∧ (2:V)≠4 ∧ (2:V)≠5 ∧ (3:V)≠4 ∧ (3:V)≠5 ∧ (4:V)≠5 := by norm_num
+  by_cases h0 : x = 0
+  · simp only [h0, n01, n02, n03, n04, n05, eq_self_iff_true, ↓reduceIte, true_and, false_and, or_false, false_or, true_or, not_true_eq_false]
+  · by_cases h1 : x = 1
+    · simp only [h1, n01.symm, n12, n13, n14, n15, eq_self_iff_true, ↓reduceIte, true_and, false_and, or_false, false_or, true_or, or_true, not_true_eq_false]
+    · by_cases h2 : x = 2
+      · simp only [h2, n02.symm, n12.symm, n23, n24, n25, eq_self_iff_true, ↓reduceIte, true_and, false_and, or_false, false_or, true_or, or_true, not_true_eq_false]
+      · by_cases h3 : x = 3
+        · simp only [h3, n03.symm, n13.symm, n23.symm, n34, n35, eq_self_iff_true, ↓reduceIte, true_and, false_and, or_false, false_or, true_or, or_true, not_true_eq_false]
+        · by_cases h4 : x = 4
+          · simp only [h4, n04.symm, n14.symm, n24.symm, n34.symm, n45, eq_self_iff_true, ↓reduceIte, true_and, false_and, or_false, false_or, true_or, or_true, not_true_eq_false]
+          · by_cases h5 : x = 5 <;>
+              simp only [h0, h1, h2, h3, h4, h5, n05.symm, n15.symm, n25.symm, n35.symm, n45.symm, eq_self_iff_true,
+                ↓reduceIte, true_and, false_and, or_false, false_or, true_or, or_true, not_true_eq_false, not_false_eq_true, or_self]
 private theorem v_mkS {m} {φ : Semisentence ℒₒᵣ n} {hp : ℬ[<, ℒₒᵣ].Hierarchy 𝚺 m φ} : (Bounding.HierarchySymbol.Semiformula.mkSigma φ hp).val = φ := Eq.symm rfl
 private theorem v_mkP {m} {φ : Semisentence ℒₒᵣ n} {hp : ℬ[<, ℒₒᵣ].Hierarchy 𝚷 m φ} : (Bounding.HierarchySymbol.Semiformula.mkPi φ hp).val = φ := Eq.symm rfl
 private theorem bp_zero {z : 𝚺ᴬ₁.Semisentence (k + 1)} {s : 𝚺ᴬ₁.Semisentence (k + 3)} : (PR.Blueprint.mk z s).zero = z := Eq.symm rfl
@@ -950,7 +898,8 @@ def tokPh2Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
 @[simp] private theorem tokPh2Def_eval (st' sym st : V) :
     tokPh2Def.val.Evalb ![st', sym, st] ↔
       st' = (if sym = 2 then state 1 (leftTape st) 0 (1 ∷ rightTape st) else state 1 (leftTape st) 0 (0 ∷ rightTape st)) := by
-  unfold tokPh2Def; eval_sigma; by_cases hs : sym = 2 <;> simp [hs]
+  unfold tokPh2Def; eval_sigma
+  by_cases hs : sym = 2 <;> simp only [hs, ↓reduceIte, ne_eq, not_true_eq_false, not_false_eq_true, true_and, false_and, or_false, false_or, exists_eq_right]
 
 /-- `𝚺ᴬ₁` formula defining the phase-`3` (`conj`/`var` prefix second bit) transition of `tokNextState`. -/
 def tokPh3Def : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
@@ -1141,14 +1090,23 @@ def rpnBranchDef : 𝚺ᴬ₁.Semisentence 4 := .mkSigma
     rpnBranchDef.val.Evalb ![u, a, ts, stk] ↔ u = rpnBranch a ts stk := by
   unfold rpnBranchDef rpnBranch; eval_sigma
   simp only [rpnPushDef_eval, rpnConjDef_eval, rpnVarBitDef_eval, ex_and_l, ex_eq]
-  by_cases ht0 : fstIdx ts = 0; · simp [ht0]
+  have h01 : (0 : V) ≠ 1 := zero_ne_one
+  have h02 : (0 : V) ≠ 2 := by norm_num
+  have h12 : (1 : V) ≠ 2 := by norm_num
+  by_cases ht0 : fstIdx ts = 0
+  · simp only [ht0, ↓reduceIte, h01, h02, ne_eq, false_and, true_and, or_false, false_or, not_true_eq_false, not_or]
   · by_cases ht1 : fstIdx ts = 1
-    · by_cases hs0 : stk = 0 <;> simp [ht0, ht1, hs0]
+    · by_cases hs0 : stk = 0 <;>
+        simp only [ht0, ht1, hs0, ↓reduceIte, h01.symm, h12, ne_eq, true_or, or_true,
+          not_true_eq_false, not_false_eq_true, true_and, false_and, or_false, false_or, not_or]
     · by_cases ht2 : fstIdx ts = 2
       · by_cases hs0 : stk = 0
-        · simp [ht0, ht1, ht2, hs0]
-        · by_cases hs1 : sndIdx stk = 0 <;> simp [ht0, ht1, ht2, hs0, hs1]
-      · simp [ht0, ht1, ht2]
+        · simp only [ht0, ht1, ht2, hs0, ↓reduceIte, h02.symm, h12.symm, ne_eq, true_or, or_true,
+            not_true_eq_false, true_and, false_and, or_false, false_or, not_or]
+        · by_cases hs1 : sndIdx stk = 0 <;>
+            simp only [ht0, ht1, ht2, hs0, hs1, ↓reduceIte, h02.symm, h12.symm, ne_eq,
+              not_true_eq_false, not_false_eq_true, true_and, false_and, or_false, false_or, not_or]
+      · simp only [ht0, ht1, ht2, ↓reduceIte, ne_eq, not_false_eq_true, true_and, false_and, or_false, false_or, not_or]
 
 /-- Single step of the internalized RPN evaluator on `z = ⟪tokens, ⟪ok, stk⟫⟫`, remaining fixed once `tokens = 0` or `ok = 0`. -/
 noncomputable def rpnStepV (a z : V) : V :=
@@ -1246,10 +1204,12 @@ def evalFormulaDef : 𝚺ᴬ₁.Semisentence 3 := .mkSigma
     evalFormulaDef.val.Evalb ![z, x, a] ↔ z = evalFormulaHFS x a := by
   classical
   unfold evalFormulaDef evalFormulaHFS label; eval_sigma
-  simp only [rpnUnpackDef_eval, ex_and_l, ex_eq, ← and_assoc, ite_iff]
+  simp only [rpnUnpackDef_eval, and_assoc, ex_and_l, ex_eq]
   by_cases hs : π₂ (rpnOut (tokOut x) a) = 0
-  · simp [rpnHeadCode, hs]
-  · simp [rpnHeadCode, hs, and_assoc]
+  · simp only [rpnHeadCode, hs, ↓reduceIte, ne_eq, not_true_eq_false, false_and, and_false,
+      _root_.lt_irrefl, _root_.one_ne_zero, not_false_eq_true, true_and, false_or]
+  · simp only [rpnHeadCode, hs, ↓reduceIte, ne_eq, not_false_eq_true, true_and, ← and_assoc]
+    apply ite_iff
 
 instance evalFormulaHFS_defined : 𝚺ᴬ₁-Function₂[V] evalFormulaHFS via evalFormulaDef :=
   .mk fun v => by rw [Matrix.fun_eq_vec_three v]; exact evalFormulaDef_eval _ _ _
@@ -1315,11 +1275,11 @@ theorem satWordDef_eval (x : V) :
   rw [hneg]
   constructor
   · rintro h ⟨a, ha, h2⟩
-    have hlt := h a ha; rw [h2] at hlt; norm_num at hlt
+    exact False.elim (_root_.lt_irrefl (2 : V) (h2 ▸ h a ha))
   · intro hn a ha
     rcases evalFormulaHFS_range x a with h0 | h1 | h2
-    · rw [h0]; norm_num
-    · rw [h1]; norm_num
+    · rw [h0]; exact zero_lt_two
+    · rw [h1]; exact one_lt_two
     · exact False.elim (hn ⟨a, ha, h2⟩)
 
 /-- In any `V ⊧* 𝗜𝚺₁`, `satWordDef` is invariant under `norm`. -/
@@ -1455,38 +1415,35 @@ private theorem rpnStepV_cons (a t : Nat) (ts : List Nat) (stk : List Bool) :
   dsimp only [rpnStepV, rpnBranch]
   simp only [pi₁_pair, pi₂_pair, hne, One.one, Nat.one_ne_zero, or_self, ↓reduceIte,
     fstIdx_adjoin, sndIdx_adjoin, OfNat.ofNat, Zero.zero, natCast_nat]
-  match t with
-  | 0 => simp [rpnStep, hpush]
-  | 1 =>
-      rcases stk with _ | ⟨b, tl⟩
-      · simp [rpnStep, encodeBoolStk]
-      · rw [hpush b tl]; cases b <;> simp [rpnStep, hpush]
-  | 2 =>
-      rcases stk with _ | ⟨b₁, _ | ⟨b₂, tl⟩⟩
-      · simp [rpnStep, encodeBoolStk]
-      · rw [hpush b₁ []]; simp [rpnStep, encodeBoolStk]
-      · rw [hpush b₁ (b₂ :: tl), hpush b₂ tl]
-        cases b₁ <;> cases b₂ <;> simp [rpnStep, hpush]
-  | k + 3 =>
-      have hk (j) (hj : decide (j ≤ 2) = true) : (k + 3 : Nat) ≠ j := by have := of_decide_eq_true hj; omega
-      have hk0 := hk 0 rfl; have hk1 := hk 1 rfl; have hk2 := hk 2 rfl
-      have hbit : rpnBit (V := Nat) a (k + 3) = if a.testBit k then 1 else 0 := by
-        dsimp only [rpnBit]
-        cases ht : a.testBit k
-        · simp only [Bool.false_eq_true, ↓reduceIte]
-          split_ifs with h1
-          · obtain ⟨idx, _, h, hm⟩ := h1
-            obtain rfl : idx = k := by omega
-            have ht' : a.testBit idx = true := by
-              simpa [nat_mem_iff, Nat.testBit_eq_decide_div_mod_eq] using hm
-            simp [ht] at ht'
-          · rfl
-        · simp only [↓reduceIte]
-          split_ifs with h1
-          · rfl
-          · exact False.elim (h1 ⟨k, by simp, rfl, by
-              simpa [nat_mem_iff, Nat.testBit_eq_decide_div_mod_eq] using ht⟩)
-      simp [rpnStep, hk0, hk1, hk2, hpush, hbit]
+  rcases t with _ | _ | _ | k
+  · simp [rpnStep, hpush]
+  · rcases stk with _ | ⟨b, tl⟩
+    · simp [rpnStep, encodeBoolStk]
+    · rw [hpush b tl]; cases b <;> simp [rpnStep, hpush]
+  · rcases stk with _ | ⟨b₁, _ | ⟨b₂, tl⟩⟩
+    · simp [rpnStep, encodeBoolStk]
+    · rw [hpush b₁ []]; simp [rpnStep, encodeBoolStk]
+    · rw [hpush b₁ (b₂ :: tl), hpush b₂ tl]
+      cases b₁ <;> cases b₂ <;> simp [rpnStep, hpush]
+  · have hk (j) (hj : decide (j ≤ 2) = true) : (k + 3 : Nat) ≠ j := by have := of_decide_eq_true hj; omega
+    have hk0 := hk 0 rfl; have hk1 := hk 1 rfl; have hk2 := hk 2 rfl
+    have hbit : rpnBit (V := Nat) a (k + 3) = if a.testBit k then 1 else 0 := by
+      dsimp only [rpnBit]
+      cases ht : a.testBit k
+      · simp only [Bool.false_eq_true, ↓reduceIte]
+        split_ifs with h1
+        · obtain ⟨idx, _, h, hm⟩ := h1
+          obtain rfl : idx = k := by omega
+          have ht' : a.testBit idx = true := by
+            simpa [nat_mem_iff, Nat.testBit_eq_decide_div_mod_eq] using hm
+          simp [ht] at ht'
+        · rfl
+      · simp only [↓reduceIte]
+        split_ifs with h1
+        · rfl
+        · exact False.elim (h1 ⟨k, by simp, rfl, by
+            simpa [nat_mem_iff, Nat.testBit_eq_decide_div_mod_eq] using ht⟩)
+    simp [rpnStep, hk0, hk1, hk2, hpush, hbit]
 
 private theorem rpn_false_fst (a : Nat) (ts : List Nat) (s : List Bool) :
     (ts.foldl (rpnStep a) (false, s)).1 = false := by
@@ -1572,7 +1529,7 @@ theorem satWordDef_nat (m : Nat) :
       satWord (wordUnrank (wordRankHFS (V := Nat) m)) = true := by
   rw [← satWordDef_norm, norm_nat_eq_encodeWord, satWordDef_encodeWord]
 
-/-! ## Section 3: Represented SAT Certificate, `PrenexBounded` Π₁ Syntax, Adequacy & Stability Equivalences -/
+/-! ## Section 3: Represented SAT Certificate, `PrenexBounded` Π₁ Syntax, Adequacy & `R01–R04` -/
 
 /-- Represented evaluator certificate over packed candidates `w = ⟪e, ⟪c, k⟫⟫`
 with supplied polynomial word-length clock `c * (length x + 1)^k`. -/
@@ -1655,7 +1612,7 @@ theorem isigma1_satCert_equiv : 𝗜𝚺₁ ⊢ ∀¹ (satCertRaw 🡘 satCert) 
         ∀ x : M, (satWordDef.Evalb ![x] → evaluate (program w) x (clock w x) = 2) ∧
           (¬satWordDef.Evalb ![x] → evaluate (program w) x (clock w x) = 1) := by
       simp only [satCertRaw, certificate_eval, relation_eval, one_add_one_eq_two,
-        show (1 : M) < 2 by norm_num, show (0 : M) < 2 by norm_num, true_and, zero_add]
+        one_lt_two, zero_lt_two, true_and, zero_add]
     rw [hraw_eval, hpi_eval]
     exact forall_congr' fun x => by by_cases hsat : satWordDef.Evalb ![x] <;> simp [hsat]
 
@@ -1678,7 +1635,8 @@ theorem pa_satCert_instance_equiv (w : Nat) : Peano ⊢
   generalize satCertRaw = R at hm ⊢; generalize satCert = C at hm ⊢
   apply complete.{0} Peano _; intro M _ _; eval_sigma; exact hm (M := M)
 
-/-- Bijective dyadic presentation of the SAT solver certificate quantifying over word ranks `r` via `wordUnrankHFS`. -/
+/-- Word-guarded and bijective dyadic (`wordUnrankHFS`) certificate equivalences in `PA`,
+reconciling HFS normalization (`norm x`) with word-only and bijective presentations. -/
 def dyadicSatCert : ArithmeticSemisentence 1 :=
   “w. ∀ r, ∃ y, !wordUnrankHFSDef.val y r ∧
     ((!satWordDef y → !relation w y 1) ∧ (¬!satWordDef y → !relation w y 0))”
@@ -1708,10 +1666,8 @@ theorem satCertRaw_nat_iff (w : Nat) :
   constructor
   · intro h xs
     rcases hs : satWord xs with _ | _
-    · have h0 := (h (encodeWord xs)).2 (by simp [hs])
-      exact (relation_run w xs false).mp h0
-    · have h1 := (h (encodeWord xs)).1 (by simp [hs])
-      exact (relation_run w xs true).mp h1
+    · exact (relation_run w xs false).mp ((h (encodeWord xs)).2 (by simp [hs]))
+    · exact (relation_run w xs true).mp ((h (encodeWord xs)).1 (by simp [hs]))
   · intro h m
     set xs := wordUnrank (wordRankHFS (V := Nat) m)
     have hm : norm (m : Nat) = encodeWord (V := Nat) xs := norm_nat_eq_encodeWord m
@@ -1740,13 +1696,16 @@ theorem satExists_nat_iff :
   simp only [satExists, Semiformula.Evalb, Semiformula.eval_ex, Matrix.constant_eq_singleton]
   have hconv (w : Nat) : satCert.Eval ![w] Empty.elim ↔ satCert.Evalb (M := Nat) ![w] := Iff.rfl
   simp only [hconv, satCert_nat_iff]
-  refine ⟨fun ⟨w, hw⟩ => ⟨w.unpair.1, w.unpair.2.unpair.1, w.unpair.2.unpair.2, fun xs => ?_⟩,
-    fun ⟨e, c, k, h⟩ => ⟨PNP.CodedClockedFamily.index e c k, fun xs => by simpa using h xs⟩⟩
-  have hi : PNP.CodedClockedFamily.index w.unpair.1 w.unpair.2.unpair.1 w.unpair.2.unpair.2 = w := by
-    simp [PNP.CodedClockedFamily.index]
-  have hw' := hw xs
-  rw [← hi] at hw'
-  simpa using hw'
+  constructor
+  · rintro ⟨w, hw⟩
+    refine ⟨w.unpair.1, w.unpair.2.unpair.1, w.unpair.2.unpair.2, fun xs => ?_⟩
+    have hi : PNP.CodedClockedFamily.index w.unpair.1 w.unpair.2.unpair.1 w.unpair.2.unpair.2 = w := by
+      simp [PNP.CodedClockedFamily.index]
+    have hw' := hw xs
+    rw [← hi] at hw'
+    simpa using hw'
+  · rintro ⟨e, c, k, h⟩
+    exact ⟨PNP.CodedClockedFamily.index e c k, fun xs => by simpa using h xs⟩
 
 /-! ### Fixed-Program Existential-Clock Certificate (`satPsi`) & Internal Adequacy -/
 
@@ -1816,8 +1775,6 @@ Boolean halting is equivalent to the existential-clock SAT certificate (via
 theorem isigma1_correct_and_polytime_iff_rawCert :
     𝗜𝚺₁ ⊢ ∀¹ ((satCorrect ⋏ satPolytime) 🡘 satRawCert) :=
   iff_of_models fun {M} _ _ e => by
-    have h1lt2 : (1 : M) < 2 := by norm_num
-    have h0lt2 : (0 : M) < 2 := by norm_num
     have hcorr_iff : satCorrect.Evalb ![e] ↔
         ∀ x : M, (satWordDef.Evalb ![x] → ∃ t, evaluate e x t = 2) ∧
           (¬satWordDef.Evalb ![x] → ∃ t, evaluate e x t = 1) := by
@@ -1829,28 +1786,31 @@ theorem isigma1_correct_and_polytime_iff_rawCert :
           evaluate e x (clock (pack e c k) x) = 2 := by
       have hRel := relation_eval (V := M)
       rw [satPolytime]; generalize relation = Rel at hRel ⊢; eval_sigma
-      simp only [hRel, h0lt2, h1lt2, true_and, zero_add, one_add_one_eq_two, program_pack]
+      simp only [hRel, zero_lt_two, one_lt_two, true_and, zero_add, one_add_one_eq_two, program_pack]
     have hraw_iff : satRawCert.Evalb ![e] ↔
         ∃ c k : M, ∀ x : M, (satWordDef.Evalb ![x] → evaluate e x (clock (pack e c k) x) = 2) ∧
           (¬satWordDef.Evalb ![x] → evaluate e x (clock (pack e c k) x) = 1) := by
       have hSCR (w : M) : satCertRaw.Evalb ![w] ↔ ∀ x : M, (satWordDef.Evalb ![x] → evaluate (program w) x (clock w x) = 2) ∧
           (¬satWordDef.Evalb ![x] → evaluate (program w) x (clock w x) = 1) := by
-        simp only [satCertRaw, certificate_eval, relation_eval, h0lt2, h1lt2, true_and, zero_add, one_add_one_eq_two]
+        simp only [satCertRaw, certificate_eval, relation_eval, zero_lt_two, one_lt_two, true_and, zero_add, one_add_one_eq_two]
       rw [satRawCert]; generalize satCertRaw = SCR at hSCR ⊢; eval_sigma
       simp only [hSCR, program_pack]
     change (satCorrect.Evalb ![e] ∧ satPolytime.Evalb ![e]) ↔ _
     rw [hcorr_iff, hpoly_iff, hraw_iff]
     constructor
     · rintro ⟨hcorr, c, k, hpoly⟩
+      have huniq {x : M} {s t : M} (hs : evaluate e x s = 1) (ht : evaluate e x t = 2) : False :=
+        zero_ne_one (successful_bits_unique (s := s) (t := t) (a := 0) (b := 1)
+          (by rw [zero_add]; exact hs) (by rw [one_add_one_eq_two]; exact ht))
       refine ⟨c, k, fun x => ⟨fun hsat => ?_, fun hnsat => ?_⟩⟩
       · obtain ⟨t, ht⟩ := (hcorr x).1 hsat
         rcases hpoly x with h0 | h1
-        · exact False.elim (zero_ne_one (successful_bits_unique (s := clock (pack e c k) x) (t := t) (a := 0) (b := 1) (by rw [zero_add]; exact h0) (by rw [one_add_one_eq_two]; exact ht)))
+        · exact False.elim (huniq h0 ht)
         · exact h1
       · obtain ⟨t, ht⟩ := (hcorr x).2 hnsat
         rcases hpoly x with h0 | h1
         · exact h0
-        · exact False.elim (zero_ne_one (successful_bits_unique (s := t) (t := clock (pack e c k) x) (a := 0) (b := 1) (by rw [zero_add]; exact ht) (by rw [one_add_one_eq_two]; exact h1)))
+        · exact False.elim (huniq ht h1)
     · rintro ⟨c, k, hcert⟩
       refine ⟨fun x => ⟨fun h => ⟨clock (pack e c k) x, (hcert x).1 h⟩, fun h => ⟨clock (pack e c k) x, (hcert x).2 h⟩⟩,
         c, k, fun x => by by_cases hs : satWordDef.Evalb ![x]; exact Or.inr ((hcert x).1 hs); exact Or.inl ((hcert x).2 hs)⟩
@@ -1880,9 +1840,9 @@ theorem pa_satExists_iff_exists_satPsi : Peano ⊢ satExists 🡘 (∃¹ satPsi)
   generalize satExists = E at hm ⊢; generalize satPsi = P at hm ⊢
   apply complete.{0} Peano _; intro M _ _; eval_sigma; exact hm (M := M)
 
-/-! ### Erasure, Faithful `Heyting` Equivalences, Stability & Counterexample Refutation -/
+/-! ### Erasure, Faithful `Heyting` Equivalences, Stability & `R01–R04` -/
 
-/-- In `Heyting`, the double-negation translation `satCertᴺ` agrees universally with the faithful `intuitionisticReading satCert`. -/
+/-- `I.3` (SAT instance): Heyting erasure for universal and existential closures of `satCert`. -/
 theorem heyting_satCert_universal_erasure :
     Heyting ⊢ ∀¹ (satCertᴺ 🡘 intuitionisticReading satCert) :=
   heyting_universal_erasure satCert satCert_supported
@@ -1898,7 +1858,7 @@ theorem heyting_satCert_instance_iff_pa (w : Nat) :
       (Peano ⊢ satCert/[(↑w : ClosedTerm ℒₒᵣ)]) :=
   reading_provable_iff_pa _ (satCert_supported.rew _)
 
-/-- `Heyting` proves `∃¹ satCertᴺ` iff some standard candidate `w : Nat` has a `Peano` proof of `satCert/[↑w]`. -/
+/-- `I.4` (SAT instance): translated and faithful HA solver existence vs standard PA certificates. -/
 theorem sat_negative_existential_iff_pa_certificate :
     (Heyting ⊢ ∃¹ satCertᴺ) ↔ ∃ w : Nat, Peano ⊢ satCert/[(↑w : ClosedTerm ℒₒᵣ)] :=
   PNP.NegativeCertificates.negative_existential_iff_pa_certificate satCert
@@ -1909,7 +1869,7 @@ theorem sat_existential_iff_pa_certificate :
       ∃ w : Nat, Peano ⊢ satCert/[(↑w : ClosedTerm ℒₒᵣ)] :=
   existential_iff_pa_certificate satCert satCert_supported
 
-/-- `Peano ⊢ satExists` iff `Heyting` proves the double negation of `∃¹ satCertᴺ`. -/
+/-- `I.5` (SAT instance): `PA ⊢ satExists` iff translated and faithful HA double-negation. -/
 theorem pa_satExists_iff_negative_doubleNeg :
     (Peano ⊢ satExists) ↔ (Heyting ⊢ ∼∼(∃¹ satCertᴺ)) :=
   PNP.NegativeCertificates.pa_existential_iff_heyting_double_negation satCert
@@ -1931,7 +1891,7 @@ theorem pa_satExists_iff_heyting_doubleNeg :
   exact pa_satExists_iff_negative_doubleNeg.trans
     ⟨step (Entailment.C_of_E_mp he), step (Entailment.C_of_E_mpr he)⟩
 
-/-- In `Heyting`, `(∃¹ satPsi)ᴺ` is equivalent to `∼∼(∃¹ intuitionisticReading satPsi)`. -/
+/-- Visible-`∃ c k` (`satPsi`) erasure and witness characterizations via `ExistentialClockErasure`. -/
 theorem heyting_satPsi_doubleNeg_erasure :
     Heyting ⊢ (∃¹ satPsi)ᴺ 🡘 ∼∼(∃¹ (intuitionisticReading satPsi)) :=
   heyting_rawCert_doubleNeg_erasure satPsiMatrix satPsiMatrix_supported
@@ -1948,7 +1908,8 @@ theorem heyting_satPsi_exists_iff_pa_instance :
         (satPsiMatrix ⇜ ![(↑k : ClosedTerm ℒₒᵣ), (↑c : ClosedTerm ℒₒᵣ), (↑e : ClosedTerm ℒₒᵣ)]) :=
   heyting_rawCert_exists_iff_pa_instance satPsiMatrix satPsiMatrix_supported
 
-/-- `Heyting` double-negation stability of `∃¹ satCertᴺ` holds iff some standard candidate `w` satisfies `Peano ⊢ satExists 🡒 satCert/[↑w]`. -/
+/-- `R01` (SAT instance): stability iff conditional PA certificate, plus explicit
+translation/erasure bridge to a genuine `Heyting` conditional instance. -/
 theorem sat_r01_negative_stability_iff_conditional_pa :
     (Heyting ⊢ (∼∼(∃¹ satCertᴺ) 🡒 ∃¹ satCertᴺ)) ↔
       ∃ w : Nat, Peano ⊢ (satExists 🡒 satCert/[(↑w : ClosedTerm ℒₒᵣ)]) :=
@@ -1994,7 +1955,8 @@ theorem sat_r01_negative_premise_bridge (P : ArithmeticSentence)
     simpa only [LogicalConnective.HomClass.map_iff] using OpenTheory.ofTheory (T := H) herase
   exact OpenTheory.toTheory (T := H) <| by simpa only [LogicalConnective.HomClass.map_imply] using Entailment.C_trans h1 (Entailment.C_of_E_mp h2)
 
-/-- Assuming `satExists` is false in `Nat`, `Heyting` stability of `∃¹ satCertᴺ` is equivalent to `Peano ⊢ ∼satExists`. -/
+/-- `R02` (SAT instance): under explicit standard-model falsity of `satExists`,
+HA stability is equivalent to `Peano ⊢ ∼satExists`. -/
 theorem sat_r02_negative_stability_iff_pa_refutation
     (hfalse : ¬satExists.Eval (M := Nat) ![] Empty.elim) :
     (Heyting ⊢ (∼∼(∃¹ satCertᴺ) 🡒 ∃¹ satCertᴺ)) ↔ (Peano ⊢ ∼satExists) :=
@@ -2008,7 +1970,8 @@ theorem sat_r02_stability_iff_pa_refutation
   (stability_provability_erasure satCert satCert_supported).symm.trans
     (sat_r02_negative_stability_iff_pa_refutation hfalse)
 
-/-- Assuming `Peano ⊢ satExists`, `Heyting` stability of `∃¹ intuitionisticReading satCert` is equivalent to a standard `Peano` certificate `satCert/[↑w]`. -/
+/-- `R03` (SAT instance): under `Peano ⊢ satExists`, HA stability is equivalent
+to constructive HA existence and to existence of a standard PA certificate. -/
 theorem sat_r03_stability_iff_certificate (h : Peano ⊢ satExists) :
     (Heyting ⊢ (∼∼(∃¹ intuitionisticReading satCert) 🡒 ∃¹ intuitionisticReading satCert)) ↔
       ∃ w : Nat, Peano ⊢ satCert/[(↑w : ClosedTerm ℒₒᵣ)] :=
@@ -2021,7 +1984,9 @@ theorem sat_r03_stability_iff_heyting_exists (h : Peano ⊢ satExists) :
       (Heyting ⊢ ∃¹ intuitionisticReading satCert) :=
   (sat_r03_stability_iff_certificate h).trans sat_existential_iff_pa_certificate.symm
 
-/-- Numeralwise `Σ₁`-completeness for positive SAT instances: if `satWord xs = true`, then `Peano ⊢ satWordDef/[↑(encodeWordNat xs)]`. -/
+/-- `R04` (SAT instance): any finite counterexample word `xs` refuting candidate `w`
+yields an explicit `PA` (and `Heyting`) refutation of `satCert/[↑w]` and `satCertRaw/[↑w]`,
+plus numeralwise `PA` verification of `satWordDef` on standard inputs. -/
 theorem pa_satWord_numeral_true {xs : Word} (h : satWord xs = true) :
     Peano ⊢ satWordDef/[(↑(encodeWordNat xs) : ClosedTerm ℒₒᵣ)] := by
   apply sigma_one_completeness (by simp [satWordDef])
@@ -2084,6 +2049,9 @@ end ISigma1SAT
 /-! ## Section 4: `Primrec` Polynomial-Size `BinaryMachine → Formula` Cook-Levin Reduction -/
 
 section CookLevin
+open BinaryMachine (Program Symbol Config TapeData Instruction lookup evaluate haltOutput
+  toConfig left right write action initial boundedRun boundedRun_succ step_corresponds
+  toTape tick lookup_primrec decodeProgram)
 
 /-- Boolean DAG gate `(op, (u, v))`: `0` = const `false`, `1` = const `true`,
 `2` = `!wire u`, `3` = `wire u && wire v`. -/
@@ -2147,7 +2115,7 @@ structure WireWF (m fWire Q W : Nat) (ws : WireState) : Prop where
 
 /-- Simulation relation stating that `ws` faithfully encodes flat-window configuration `st = (q, (pos, cells))` on witness `w` (with `fWire` evaluating to `false`). -/
 structure WireRel (fWire Q W : Nat) (w : Word) (ws : WireState)
-    (st : Nat × (Nat × List BinaryMachine.Symbol)) : Prop where
+    (st : Nat × (Nat × List Symbol)) : Prop where
   f_val : wireVal (evalDAG w ws.1) fWire = false
   q_val : ∀ q < Q, wireVal (evalDAG w ws.1) (wireAt ws.2.1 fWire q) = decide (q = st.1)
   pos_val : ∀ i < W, wireVal (evalDAG w ws.1) (wireAt ws.2.2.1 fWire i) = decide (i = st.2.1)
@@ -2194,6 +2162,25 @@ private theorem stepCircuit_quad (a b : Nat) :
   have hsq : a * a + a + b + 1 ≤ (a + b + 1) ^ 2 := by
     rw [Nat.pow_two, Nat.add_mul, Nat.add_mul, Nat.mul_add, Nat.mul_add]; omega
   rw [Nat.mul_left_comm]; omega
+
+private theorem stepReadHead_len_bound {g0 g1 g2 g3 g4 g5 g6 W : Nat}
+    (h1 : g1 ≤ g0 + 5 * W) (h2 : g2 ≤ g1 + 5 * W) (h3 : g3 = g2 + 1)
+    (h4 : g4 = g3 + 1) (h5 : g5 = g4 + 1) (h6 : g6 = g5 + 1) : g6 ≤ g0 + 10 * W + 4 := by omega
+
+private theorem stepControlOps_len_bound {g6 g7 g8 g9 g10 g11 g12 g13 g14 g15 g16 Q : Nat}
+    (h7 : g7 ≤ g6 + Q * (13 * Q)) (h8 : g8 ≤ g7 + 13 * Q) (h9 : g9 ≤ g8 + 13 * Q)
+    (h10 : g10 ≤ g9 + 13 * Q) (h11 : g11 ≤ g10 + 13 * Q) (h12 : g12 ≤ g11 + 13 * Q)
+    (h13 : g13 = g12 + 4) (h14 : g14 = g13 + 1) (h15 : g15 = g14 + 4) (h16 : g16 = g15 + 4) :
+    g16 ≤ g6 + Q * (13 * Q) + 65 * Q + 13 := by omega
+
+private theorem stepUpdateTape_len_bound {g16 g17 g18 g19 W : Nat}
+    (h17 : g17 ≤ g16 + 11 * W) (h18 : g18 ≤ g17 + 8 * W) (h19 : g19 ≤ g18 + 8 * W) :
+    g19 ≤ g16 + 27 * W := by omega
+
+private theorem stepCircuit_len_bound {g0 gh gc gt Q W : Nat}
+    (hh : gh ≤ g0 + 10 * W + 4) (hc : gc ≤ gh + Q * (13 * Q) + 65 * Q + 13)
+    (ht : gt ≤ gc + 27 * W) : gt ≤ g0 + 80 * (Q + W + 1) ^ 2 := by
+  have := stepCircuit_quad Q W; omega
 
 private theorem tableauDAG_len_bound (pl xl m T gT gRh gAcc gOut : Nat)
     (h1 : gT ≤ 2 + T * (80 * (pl + 1 + (2 * T + xl + m + 2) + 1) ^ 2))
@@ -2289,14 +2276,15 @@ private theorem eval_gateRhs {N : Nat} {vals : Word} {g : BGate} (σ : Assignmen
     (gateRhs N g).eval σ = evalGate vals g := by
   rcases g with ⟨op, u, v⟩
   match op with
-  | 0 | 1 => simp [gateRhs, evalGate, Formula.eval]
+  | 0 => simp [gateRhs, evalGate, Formula.eval]
+  | 1 => simp [gateRhs, evalGate, Formula.eval]
   | 2 =>
-      have hu : u < vals.length := hg
-      simp [gateRhs, evalGate, Formula.eval, eval_wireVar (by omega : u < N + 1), hagree u hu]
+      simp only [wfGate] at hg
+      simp [gateRhs, evalGate, Formula.eval, eval_wireVar (by omega : u < N + 1), hagree u hg]
   | k + 3 =>
-      obtain ⟨hu, hv⟩ : u < vals.length ∧ v < vals.length := hg
+      simp only [wfGate] at hg
       simp [gateRhs, evalGate, Formula.eval, eval_wireVar (by omega : u < N + 1),
-        eval_wireVar (by omega : v < N + 1), hagree u hu, hagree v hv]
+        eval_wireVar (by omega : v < N + 1), hagree u hg.1, hagree v hg.2]
 
 private def extractWitness (m : Nat) {K : Nat} (σ : Assignment K) : Word :=
   (List.range m).map fun j => if h : j < K then σ ⟨j, h⟩ else false
@@ -2383,7 +2371,7 @@ theorem satisfiable_compileDAG_iff {m : Nat} {gs : List BGate} {out : Nat}
       simp only [hw_eq, σ, hi, ↓reduceIte]
     exact ⟨⟨hc, by simp [σ, hout, hout_true]⟩, by simp [σ]⟩
 
-/-- Direct `Word`-level body encoder for wire variable `min u N`, matching `encodeBody (wireVar N u)` without dependent `Fin` types. -/
+/-- Direct `Word`-level formula encoder avoiding dependent `Fin` in `Primrec`. -/
 def encVarBody (N u : Nat) : Word := [true, true, true] ++ unary (min u N)
 /-- Direct `Word`-level body encoder for negation (`01 ++ a`). -/
 def encNegBody (a : Word) : Word := [false, true] ++ a
@@ -2483,41 +2471,38 @@ theorem encodeDAGWord_length_le (m : Nat) (gs : List BGate) (out : Nat) :
   simp only [List.length_append, unary_length, encConjBody, List.length_cons, List.length_nil, hiff, hsq]
   omega
 
+section PrimrecDAGWord
+open Primrec
+
 /-- `unary : Nat → Word` is primitive recursive. -/
 theorem unary_primrec : Primrec unary := by
-  refine (Primrec.list_append.comp
-    (Primrec.list_map Primrec.list_range (Primrec.const true).to₂)
-    (Primrec.const [false])).of_eq fun n => ?_
-  have hrep : List.map (fun _ => true) (List.range n) = List.replicate n true := by
-    simp
+  refine (list_append.comp (list_map list_range (const true).to₂) (const [false])).of_eq fun n => ?_
+  have hrep : List.map (fun _ => true) (List.range n) = List.replicate n true := by simp
   simp [unary, hrep]
 
 private theorem encNegBody_primrec : Primrec encNegBody :=
-  Primrec.list_append.comp (Primrec.const [false, true]) Primrec.id
+  list_append.comp (const [false, true]) Primrec.id
 
 private theorem encConjBody_primrec : Primrec₂ encConjBody :=
-  Primrec.list_append.comp
-    (Primrec.list_append.comp (Primrec.const [true, false]) Primrec.fst) Primrec.snd
+  list_append.comp (list_append.comp (const [true, false]) fst) snd
 
 private theorem encIffBody_primrec : Primrec₂ encIffBody :=
   encNegBody_primrec.comp <| encConjBody_primrec.comp
-    (encNegBody_primrec.comp (encConjBody_primrec.comp Primrec.fst Primrec.snd))
-    (encNegBody_primrec.comp (encConjBody_primrec.comp
-      (encNegBody_primrec.comp Primrec.fst) (encNegBody_primrec.comp Primrec.snd)))
+    (encNegBody_primrec.comp (encConjBody_primrec.comp fst snd))
+    (encNegBody_primrec.comp (encConjBody_primrec.comp (encNegBody_primrec.comp fst) (encNegBody_primrec.comp snd)))
 
 private theorem encVarBody_primrec : Primrec₂ encVarBody :=
-  Primrec.list_append.comp (Primrec.const [true, true, true])
-    (unary_primrec.comp (Primrec.nat_min.comp Primrec.snd Primrec.fst))
+  list_append.comp (const [true, true, true]) (unary_primrec.comp (nat_min.comp snd fst))
 
 private theorem encGateRhsBody_primrec : Primrec₂ encGateRhsBody := by
-  have op : Primrec (fun p : Nat × BGate => p.2.1) := Primrec.fst.comp Primrec.snd
-  have u : Primrec (fun p : Nat × BGate => p.2.2.1) := Primrec.fst.comp (Primrec.snd.comp Primrec.snd)
-  have v : Primrec (fun p : Nat × BGate => p.2.2.2) := Primrec.snd.comp (Primrec.snd.comp Primrec.snd)
-  have vu := encVarBody_primrec.comp Primrec.fst u
-  have vv := encVarBody_primrec.comp Primrec.fst v
-  refine (Primrec.ite (Primrec.eq.comp op (Primrec.const 0)) (Primrec.const [false, false]) <|
-    Primrec.ite (Primrec.eq.comp op (Primrec.const 1)) (Primrec.const [false, true, false, false]) <|
-    Primrec.ite (Primrec.eq.comp op (Primrec.const 2)) (encNegBody_primrec.comp vu)
+  have op : Primrec (fun p : Nat × BGate => p.2.1) := fst.comp snd
+  have u : Primrec (fun p : Nat × BGate => p.2.2.1) := fst.comp (snd.comp snd)
+  have v : Primrec (fun p : Nat × BGate => p.2.2.2) := snd.comp (snd.comp snd)
+  have vu := encVarBody_primrec.comp fst u
+  have vv := encVarBody_primrec.comp fst v
+  refine (Primrec.ite (Primrec.eq.comp op (const 0)) (const [false, false]) <|
+    Primrec.ite (Primrec.eq.comp op (const 1)) (const [false, true, false, false]) <|
+    Primrec.ite (Primrec.eq.comp op (const 2)) (encNegBody_primrec.comp vu)
       (encConjBody_primrec.comp vu vv)).of_eq fun ⟨N, ⟨opv, uv, vv'⟩⟩ => ?_
   match opv with
   | 0 | 1 | 2 => simp [encGateRhsBody]
@@ -2528,20 +2513,16 @@ private theorem encDAGConstraintsBody_primrec :
   let Dom := ((Nat × Nat) × List BGate) × (BGate × List BGate × Word)
   have step : Primrec₂ (fun (p : (Nat × Nat) × List BGate) (q : BGate × List BGate × Word) =>
       encConjBody q.2.2
-        (encIffBody
-          (encVarBody p.1.1 (p.1.2 + q.2.1.length))
-          (encGateRhsBody p.1.1 q.1))) := by
-    have N : Primrec (fun x : Dom => x.1.1.1) := Primrec.fst.comp (Primrec.fst.comp Primrec.fst)
-    have m : Primrec (fun x : Dom => x.1.1.2) := Primrec.snd.comp (Primrec.fst.comp Primrec.fst)
-    have g : Primrec (fun x : Dom => x.2.1) := Primrec.fst.comp Primrec.snd
-    have tl : Primrec (fun x : Dom => x.2.2.1) := Primrec.fst.comp (Primrec.snd.comp Primrec.snd)
-    have acc : Primrec (fun x : Dom => x.2.2.2) := Primrec.snd.comp (Primrec.snd.comp Primrec.snd)
+        (encIffBody (encVarBody p.1.1 (p.1.2 + q.2.1.length)) (encGateRhsBody p.1.1 q.1))) := by
+    have N : Primrec (fun x : Dom => x.1.1.1) := fst.comp (fst.comp fst)
+    have m : Primrec (fun x : Dom => x.1.1.2) := snd.comp (fst.comp fst)
+    have g : Primrec (fun x : Dom => x.2.1) := fst.comp snd
+    have tl : Primrec (fun x : Dom => x.2.2.1) := fst.comp (snd.comp snd)
+    have acc : Primrec (fun x : Dom => x.2.2.2) := snd.comp (snd.comp snd)
     exact (encConjBody_primrec.comp acc
-      (encIffBody_primrec.comp
-        (encVarBody_primrec.comp N (Primrec.nat_add.comp m (Primrec.list_length.comp tl)))
+      (encIffBody_primrec.comp (encVarBody_primrec.comp N (nat_add.comp m (list_length.comp tl)))
         (encGateRhsBody_primrec.comp N g))).to₂
-  refine (Primrec.list_rec Primrec.snd (Primrec.const [false, true, false, false]) step).of_eq
-    fun ⟨⟨N, m⟩, gs⟩ => ?_
+  refine (list_rec snd (const [false, true, false, false]) step).of_eq fun ⟨⟨N, m⟩, gs⟩ => ?_
   induction gs with
   | nil => rfl
   | cons g gs ih => simp [encDAGConstraintsBody, ← ih]
@@ -2550,16 +2531,17 @@ private theorem encDAGConstraintsBody_primrec :
 theorem encodeDAGWord_primrec :
     Primrec (fun p : Nat × (List BGate × Nat) => encodeDAGWord p.1 p.2.1 p.2.2) := by
   let Dom := Nat × (List BGate × Nat)
-  have m : Primrec (fun p : Dom => p.1) := Primrec.fst
-  have gs : Primrec (fun p : Dom => p.2.1) := Primrec.fst.comp Primrec.snd
-  have out : Primrec (fun p : Dom => p.2.2) := Primrec.snd.comp Primrec.snd
-  have N := Primrec.nat_add.comp m (Primrec.list_length.comp gs)
+  have m : Primrec (fun p : Dom => p.1) := fst
+  have gs : Primrec (fun p : Dom => p.2.1) := fst.comp snd
+  have out : Primrec (fun p : Dom => p.2.2) := snd.comp snd
+  have N := nat_add.comp m (list_length.comp gs)
   have vNN := encVarBody_primrec.comp N N
   have vNOut := encVarBody_primrec.comp N out
   have consB := encDAGConstraintsBody_primrec.comp ((N.pair m).pair gs)
-  exact Primrec.list_append.comp (unary_primrec.comp (Primrec.succ.comp N))
-    (encConjBody_primrec.comp
-      (encConjBody_primrec.comp consB (encIffBody_primrec.comp vNN vNOut)) vNN)
+  exact list_append.comp (unary_primrec.comp (succ.comp N))
+    (encConjBody_primrec.comp (encConjBody_primrec.comp consB (encIffBody_primrec.comp vNN vNOut)) vNN)
+
+end PrimrecDAGWord
 
 /-! ### Monotone Gate-Emitter Combinators -/
 
@@ -2781,8 +2763,7 @@ private theorem emitOr_primrec :
   have v : Primrec (fun p : Dom => p.2.2.2) := snd.comp (snd.comp snd)
   have r1 := emitNot_primrec.comp (m.pair (gs.pair u))
   have r2 := emitNot_primrec.comp (m.pair ((fst.comp r1).pair v))
-  have r3 := emitAnd_primrec.comp
-    (m.pair ((fst.comp r2).pair ((snd.comp r1).pair (snd.comp r2))))
+  have r3 := emitAnd_primrec.comp (m.pair ((fst.comp r2).pair ((snd.comp r1).pair (snd.comp r2))))
   exact emitNot_primrec.comp (m.pair ((fst.comp r3).pair (snd.comp r3)))
 
 private theorem emitMux_primrec :
@@ -2792,16 +2773,12 @@ private theorem emitMux_primrec :
   have m : Primrec (fun p : Dom => p.1) := fst
   have gs : Primrec (fun p : Dom => p.2.1) := fst.comp snd
   have sel : Primrec (fun p : Dom => p.2.2.1) := fst.comp (snd.comp snd)
-  have t : Primrec (fun p : Dom => p.2.2.2.1) :=
-    fst.comp (snd.comp (snd.comp snd))
-  have f : Primrec (fun p : Dom => p.2.2.2.2) :=
-    snd.comp (snd.comp (snd.comp snd))
+  have t : Primrec (fun p : Dom => p.2.2.2.1) := fst.comp (snd.comp (snd.comp snd))
+  have f : Primrec (fun p : Dom => p.2.2.2.2) := snd.comp (snd.comp (snd.comp snd))
   have r1 := emitAnd_primrec.comp (m.pair (gs.pair (sel.pair t)))
   have r2 := emitNot_primrec.comp (m.pair ((fst.comp r1).pair sel))
-  have r3 := emitAnd_primrec.comp
-    (m.pair ((fst.comp r2).pair ((snd.comp r2).pair f)))
-  exact emitOr_primrec.comp
-    (m.pair ((fst.comp r3).pair ((snd.comp r1).pair (snd.comp r3))))
+  have r3 := emitAnd_primrec.comp (m.pair ((fst.comp r2).pair ((snd.comp r2).pair f)))
+  exact emitOr_primrec.comp (m.pair ((fst.comp r3).pair ((snd.comp r1).pair (snd.comp r3))))
 
 private theorem emitOrList_primrec :
     Primrec (fun p : (Nat × Nat) × (List BGate × List Nat) =>
@@ -2836,26 +2813,26 @@ end PrimrecEmit
 /-! ### Flat-Window `BinaryMachine` Simulation -/
 
 /-- Totalized single-step transition of `BinaryMachine.Program`: advances by `BinaryMachine.step`, or stays put on halting/undefined transitions. -/
-def stepOrStay (p : BinaryMachine.Program) (c : BinaryMachine.Config) : BinaryMachine.Config :=
+def stepOrStay (p : Program) (c : Config) : Config :=
   (BinaryMachine.step p c).getD c
 
-private theorem boundedRun_fst_eq_iterate (p : BinaryMachine.Program) (t : Nat)
-    (c : BinaryMachine.Config) :
-    (BinaryMachine.boundedRun p t c).1 = (stepOrStay p)^[t] c := by
+private theorem boundedRun_fst_eq_iterate (p : Program) (t : Nat)
+    (c : Config) :
+    (boundedRun p t c).1 = (stepOrStay p)^[t] c := by
   induction t with
   | zero => rfl
   | succ t ih =>
-      rw [BinaryMachine.boundedRun_succ, Function.iterate_succ_apply', ← ih]
-      cases hs : BinaryMachine.step p (BinaryMachine.boundedRun p t c).1 <;>
-        simp [BinaryMachine.tick, stepOrStay, hs]
+      rw [boundedRun_succ, Function.iterate_succ_apply', ← ih]
+      cases hs : BinaryMachine.step p (boundedRun p t c).1 <;>
+        simp [tick, stepOrStay, hs]
 
-private theorem toConfig_stepOrStay_eq {p : BinaryMachine.Program}
-    {c₁ c₂ : BinaryMachine.Config}
-    (h : BinaryMachine.toConfig c₁ = BinaryMachine.toConfig c₂) :
-    BinaryMachine.toConfig (stepOrStay p c₁) = BinaryMachine.toConfig (stepOrStay p c₂) := by
-  have hstep : (BinaryMachine.step p c₁).map BinaryMachine.toConfig =
-      (BinaryMachine.step p c₂).map BinaryMachine.toConfig := by
-    rw [BinaryMachine.step_corresponds, BinaryMachine.step_corresponds, h]
+private theorem toConfig_stepOrStay_eq {p : Program}
+    {c₁ c₂ : Config}
+    (h : toConfig c₁ = toConfig c₂) :
+    toConfig (stepOrStay p c₁) = toConfig (stepOrStay p c₂) := by
+  have hstep : (BinaryMachine.step p c₁).map toConfig =
+      (BinaryMachine.step p c₂).map toConfig := by
+    rw [step_corresponds, step_corresponds, h]
   cases hs₁ : BinaryMachine.step p c₁ <;> cases hs₂ : BinaryMachine.step p c₂
   · simp [stepOrStay, hs₁, hs₂, h]
   · simp [hs₁, hs₂] at hstep
@@ -2863,35 +2840,35 @@ private theorem toConfig_stepOrStay_eq {p : BinaryMachine.Program}
   · simp only [stepOrStay, hs₁, hs₂, Option.getD_some]
     simpa [hs₁, hs₂] using hstep
 
-private theorem toConfig_iterate_stepOrStay {p : BinaryMachine.Program} (t : Nat)
-    {c₁ c₂ : BinaryMachine.Config}
-    (h : BinaryMachine.toConfig c₁ = BinaryMachine.toConfig c₂) :
-    BinaryMachine.toConfig ((stepOrStay p)^[t] c₁) =
-      BinaryMachine.toConfig ((stepOrStay p)^[t] c₂) := by
+private theorem toConfig_iterate_stepOrStay {p : Program} (t : Nat)
+    {c₁ c₂ : Config}
+    (h : toConfig c₁ = toConfig c₂) :
+    toConfig ((stepOrStay p)^[t] c₁) =
+      toConfig ((stepOrStay p)^[t] c₂) := by
   induction t with
   | zero => exact h
   | succ t ih =>
       rw [Function.iterate_succ_apply', Function.iterate_succ_apply']
       exact toConfig_stepOrStay_eq ih
 
-private theorem haltOutput_of_toConfig_eq {p : BinaryMachine.Program}
-    {c₁ c₂ : BinaryMachine.Config}
-    (h : BinaryMachine.toConfig c₁ = BinaryMachine.toConfig c₂) :
-    BinaryMachine.haltOutput p c₁ = BinaryMachine.haltOutput p c₂ := by
+private theorem haltOutput_of_toConfig_eq {p : Program}
+    {c₁ c₂ : Config}
+    (h : toConfig c₁ = toConfig c₂) :
+    haltOutput p c₁ = haltOutput p c₂ := by
   injection h with hq ht
   have hh : c₁.2.2.1 = c₂.2.2.1 := by
-    simpa [BinaryMachine.toTape] using congrArg Turing.Tape.head ht
-  simp [BinaryMachine.haltOutput, hq, hh]
+    simpa [toTape] using congrArg Turing.Tape.head ht
+  simp [haltOutput, hq, hh]
 
 /-- Embeds a flat tape window `(cells, pos)` into `BinaryMachine.TapeData` with blank padding outside the window. -/
-def windowTapeData (cells : List BinaryMachine.Symbol) (pos : Nat) : BinaryMachine.TapeData :=
+def windowTapeData (cells : List Symbol) (pos : Nat) : TapeData :=
   ((cells.take pos).reverse, (cells[pos]?).getD none, cells.drop (pos + 1))
 
 /-- Initial flat tape window of length `2 * T + inp.length + 2`: `T` leading blanks, `inp.map some`, and `T + 2` trailing blanks (head starts at index `T`). -/
-def initWindowCells (inp : Word) (T : Nat) : List BinaryMachine.Symbol :=
+def initWindowCells (inp : Word) (T : Nat) : List Symbol :=
   List.replicate T none ++ inp.map some ++ List.replicate (T + 2) none
 
-private theorem listBlank_append_replicate_none (xs : List BinaryMachine.Symbol) (k : Nat) :
+private theorem listBlank_append_replicate_none (xs : List Symbol) (k : Nat) :
     Turing.ListBlank.mk (xs ++ List.replicate k none) = Turing.ListBlank.mk xs := by
   apply Turing.ListBlank.ext; intro i
   simp only [Turing.ListBlank.nth_mk, List.getI_eq_getElem?_getD]
@@ -2899,15 +2876,15 @@ private theorem listBlank_append_replicate_none (xs : List BinaryMachine.Symbol)
   · rw [List.getElem?_append_left hi]
   · have hxs : xs[i]? = none := List.getElem?_eq_none (by omega)
     rw [List.getElem?_append_right (by omega), hxs]
-    let rep : List BinaryMachine.Symbol := List.replicate k none
+    let rep : List Symbol := List.replicate k none
     change (rep[i - xs.length]?).getD default = default
     rcases h : rep[i - xs.length]? with _ | s
     · rfl
     · obtain rfl := (List.mem_replicate.mp (List.mem_of_getElem? h)).2; rfl
 
 private theorem toConfig_initWindow (inp : Word) (T : Nat) :
-    BinaryMachine.toConfig (0, windowTapeData (initWindowCells inp T) T) =
-      BinaryMachine.toConfig (BinaryMachine.initial inp) := by
+    toConfig (0, windowTapeData (initWindowCells inp T) T) =
+      toConfig (initial inp) := by
   let ic := initWindowCells inp T
   have htake : ic.take T = List.replicate T none := by
     simp [ic, initWindowCells, List.append_assoc]
@@ -2932,13 +2909,13 @@ private theorem toConfig_initWindow (inp : Word) (T : Nat) :
         simpa [List.replicate_succ] using listBlank_append_replicate_none [] (T + 1)
     | cons b bs =>
         simpa using listBlank_append_replicate_none (bs.map some) (T + 2)
-  change BinaryMachine.toConfig (0, windowTapeData ic T) = _
-  simp [BinaryMachine.toConfig, BinaryMachine.initial, BinaryMachine.toTape,
+  change toConfig (0, windowTapeData ic T) = _
+  simp [toConfig, initial, toTape,
     windowTapeData, hgetT, hleft, hright]
 
-private theorem windowTapeData_write (cells : List BinaryMachine.Symbol) (pos : Nat)
-    (hpos : pos < cells.length) (s : BinaryMachine.Symbol) :
-    BinaryMachine.write s (windowTapeData cells pos) = windowTapeData (cells.set pos s) pos := by
+private theorem windowTapeData_write (cells : List Symbol) (pos : Nat)
+    (hpos : pos < cells.length) (s : Symbol) :
+    write s (windowTapeData cells pos) = windowTapeData (cells.set pos s) pos := by
   have htake : (cells.set pos s).take pos = cells.take pos := by
     refine List.ext_getElem (by simp) fun i hi1 hi2 => ?_
     have hip : pos ≠ i := by simp at hi1; omega
@@ -2947,11 +2924,11 @@ private theorem windowTapeData_write (cells : List BinaryMachine.Symbol) (pos : 
     refine List.ext_getElem (by simp) fun i hi1 hi2 => ?_
     have hip : pos ≠ pos + 1 + i := by omega
     simp [List.getElem_drop, List.getElem_set, hip]
-  simp [BinaryMachine.write, windowTapeData, htake, hdrop, hpos]
+  simp [write, windowTapeData, htake, hdrop, hpos]
 
-private theorem windowTapeData_left (cells : List BinaryMachine.Symbol) (pos : Nat)
+private theorem windowTapeData_left (cells : List Symbol) (pos : Nat)
     (h1 : 1 ≤ pos) (h2 : pos < cells.length) :
-    BinaryMachine.left (windowTapeData cells pos) = windowTapeData cells (pos - 1) := by
+    left (windowTapeData cells pos) = windowTapeData cells (pos - 1) := by
   obtain ⟨k, rfl⟩ : ∃ k, pos = k + 1 := ⟨pos - 1, by omega⟩
   have hk : k < cells.length := by omega
   have htake : (cells.take (k + 1)).reverse = cells[k] :: (cells.take k).reverse := by
@@ -2959,21 +2936,21 @@ private theorem windowTapeData_left (cells : List BinaryMachine.Symbol) (pos : N
       List.reverse_singleton, List.singleton_append]
   have hdrop : cells.drop (k + 1) = cells[k + 1] :: cells.drop (k + 2) :=
     List.drop_eq_getElem_cons h2
-  dsimp only [BinaryMachine.left, windowTapeData]
+  dsimp only [left, windowTapeData]
   simp only [Nat.add_sub_cancel]
   rw [htake, hdrop]
   simp [hk, h2]
 
-private theorem windowTapeData_right (cells : List BinaryMachine.Symbol) (pos : Nat)
+private theorem windowTapeData_right (cells : List Symbol) (pos : Nat)
     (h : pos + 1 < cells.length) :
-    BinaryMachine.right (windowTapeData cells pos) = windowTapeData cells (pos + 1) := by
+    right (windowTapeData cells pos) = windowTapeData cells (pos + 1) := by
   have hp : pos < cells.length := by omega
   have htake : (cells.take (pos + 1)).reverse = cells[pos] :: (cells.take pos).reverse := by
     rw [List.take_add_one, List.getElem?_eq_getElem hp, Option.toList_some, List.reverse_append,
       List.reverse_singleton, List.singleton_append]
   have hdrop : cells.drop (pos + 1) = cells[pos + 1] :: cells.drop (pos + 2) :=
     List.drop_eq_getElem_cons h
-  dsimp only [BinaryMachine.right, windowTapeData]
+  dsimp only [right, windowTapeData]
   rw [htake, hdrop]
   simp [hp, h]
 
@@ -2983,21 +2960,21 @@ def validActionOp : Nat → Bool
   | _ => false
 
 /-- Classifies the transition `(q, sym)` in `p` as `(nextState, op)`, mapping halting or out-of-range transitions to stay-put `(q, 0)`. -/
-def classifyTrans (p : BinaryMachine.Program) (q : Nat) (sym : BinaryMachine.Symbol) :
+def classifyTrans (p : Program) (q : Nat) (sym : Symbol) :
     Nat × Nat :=
-  match BinaryMachine.lookup p q sym with
+  match lookup p q sym with
   | some (q', op) => if q' < p.length && validActionOp op then (q', op) else (q, 0)
   | none => (q, 0)
 
 /-- Returns `true` iff program `p` has a halting transition (`op = 0`) from state `q` on head symbol `some true`. -/
-def acceptsState (p : BinaryMachine.Program) (q : Nat) : Bool :=
-  match BinaryMachine.lookup p q (some true) with
+def acceptsState (p : Program) (q : Nat) : Bool :=
+  match lookup p q (some true) with
   | some (_, 0) => true
   | _ => false
 
 /-- Applies classified action opcode `op` to flat-window head position `pos` and cell array `cells`. -/
-def applyWindowOp (op pos : Nat) (cells : List BinaryMachine.Symbol) :
-    Nat × List BinaryMachine.Symbol :=
+def applyWindowOp (op pos : Nat) (cells : List Symbol) :
+    Nat × List Symbol :=
   match op with
   | 1 => (pos - 1, cells)
   | 2 => (pos + 1, cells)
@@ -3007,44 +2984,44 @@ def applyWindowOp (op pos : Nat) (cells : List BinaryMachine.Symbol) :
   | _ => (pos, cells)
 
 /-- One flat-window transition step of program `p` on `(q, (pos, cells))`. -/
-def windowStep (p : BinaryMachine.Program)
-    (st : Nat × (Nat × List BinaryMachine.Symbol)) :
-    Nat × (Nat × List BinaryMachine.Symbol) :=
+def windowStep (p : Program)
+    (st : Nat × (Nat × List Symbol)) :
+    Nat × (Nat × List Symbol) :=
   let qo := classifyTrans p st.1 ((st.2.2[st.2.1]?).getD none)
   (qo.1, applyWindowOp qo.2 st.2.1 st.2.2)
 
-private theorem classifyTrans_spec (p : BinaryMachine.Program) (q : Nat)
-    (t : BinaryMachine.TapeData) (hq : q < p.length + 1) :
+private theorem classifyTrans_spec (p : Program) (q : Nat)
+    (t : TapeData) (hq : q < p.length + 1) :
     let qo := classifyTrans p q t.2.1
     qo.1 < p.length + 1 ∧ qo.2 ≤ 5 ∧
       stepOrStay p (q, t) =
         match qo.2 with
-        | 1 => (qo.1, BinaryMachine.left t)
-        | 2 => (qo.1, BinaryMachine.right t)
-        | 3 => (qo.1, BinaryMachine.write none t)
-        | 4 => (qo.1, BinaryMachine.write (some false) t)
-        | 5 => (qo.1, BinaryMachine.write (some true) t)
+        | 1 => (qo.1, left t)
+        | 2 => (qo.1, right t)
+        | 3 => (qo.1, write none t)
+        | 4 => (qo.1, write (some false) t)
+        | 5 => (qo.1, write (some true) t)
         | _ => (qo.1, t) := by
   dsimp only [classifyTrans, stepOrStay, BinaryMachine.step]
-  change (match BinaryMachine.lookup p q t.2.1 with
+  change (match lookup p q t.2.1 with
       | some (q', op) => if q' < p.length && validActionOp op then (q', op) else (q, 0)
       | none => (q, 0)).1 < p.length + 1 ∧ _
-  rcases hl : BinaryMachine.lookup p q t.2.1 with _ | ⟨q', op⟩
+  rcases hl : lookup p q t.2.1 with _ | ⟨q', op⟩
   · exact ⟨hq, Nat.zero_le 5, rfl⟩
   · simp only [Option.bind_some]
     by_cases hq' : q' < p.length
     · match op with
-      | 0 => simp [hq', validActionOp, BinaryMachine.action, hq]
+      | 0 => simp [hq', validActionOp, action, hq]
       | 1 | 2 | 3 | 4 | 5 =>
           exact ⟨by simp [hq', validActionOp]; omega, by simp [hq', validActionOp],
-            by simp [hq', validActionOp, BinaryMachine.action]⟩
+            by simp [hq', validActionOp, action]⟩
       | k + 6 =>
           have hk (j) (hj : decide (j ≤ 5) = true) : k + 6 ≠ j := by have := of_decide_eq_true hj; omega
-          simp [hq', validActionOp, BinaryMachine.action, hq, hk 1 rfl, hk 2 rfl, hk 3 rfl, hk 4 rfl, hk 5 rfl]
+          simp [hq', validActionOp, action, hq, hk 1 rfl, hk 2 rfl, hk 3 rfl, hk 4 rfl, hk 5 rfl]
     · simp [hq', hq]
 
-private theorem windowStep_spec (p : BinaryMachine.Program) (q pos : Nat)
-    (cells : List BinaryMachine.Symbol)
+private theorem windowStep_spec (p : Program) (q pos : Nat)
+    (cells : List Symbol)
     (hq : q < p.length + 1) (h1 : 1 ≤ pos) (h2 : pos + 1 < cells.length) :
     let st' := windowStep p (q, (pos, cells))
     st'.1 < p.length + 1 ∧ pos - 1 ≤ st'.2.1 ∧ st'.2.1 ≤ pos + 1 ∧
@@ -3059,26 +3036,22 @@ private theorem windowStep_spec (p : BinaryMachine.Program) (q pos : Nat)
   rcases hqo : classifyTrans p q ((cells[pos]?).getD none) with ⟨qn, op⟩
   rw [hqo] at hq' hop_le hstep
   rw [hstep]
-  match op with
-  | 0 => exact ⟨hq', by simp [applyWindowOp], by simp [applyWindowOp], rfl, rfl⟩
-  | 1 =>
-      exact ⟨hq', by simp [applyWindowOp], by simp [applyWindowOp]; omega, rfl,
-        by simp [applyWindowOp, windowTapeData_left cells pos h1 hp]⟩
-  | 2 =>
-      exact ⟨hq', by simp [applyWindowOp]; omega, by simp [applyWindowOp], rfl,
-        by simp [applyWindowOp, windowTapeData_right cells pos h2]⟩
-  | 3 =>
-      exact ⟨hq', by simp [applyWindowOp], by simp [applyWindowOp], by simp [applyWindowOp],
-        by simp [applyWindowOp, windowTapeData_write cells pos hp none]⟩
-  | 4 =>
-      exact ⟨hq', by simp [applyWindowOp], by simp [applyWindowOp], by simp [applyWindowOp],
-        by simp [applyWindowOp, windowTapeData_write cells pos hp (some false)]⟩
-  | 5 =>
-      exact ⟨hq', by simp [applyWindowOp], by simp [applyWindowOp], by simp [applyWindowOp],
-        by simp [applyWindowOp, windowTapeData_write cells pos hp (some true)]⟩
-  | k + 6 => omega
+  have hwr (s : Symbol) (hw : applyWindowOp op pos cells = (pos, cells.set pos s)) :
+      qn < p.length + 1 ∧ pos - 1 ≤ pos ∧ pos ≤ pos + 1 ∧ (cells.set pos s).length = cells.length ∧
+        (qn, windowTapeData (cells.set pos s) pos) = (qn, write s (windowTapeData cells pos)) :=
+    ⟨hq', Nat.sub_le _ _, Nat.le_succ _, List.length_set, by simp [windowTapeData_write cells pos hp s]⟩
+  rcases op with _ | _ | _ | _ | _ | _ | k
+  · exact ⟨hq', by simp [applyWindowOp], by simp [applyWindowOp], rfl, rfl⟩
+  · exact ⟨hq', by simp [applyWindowOp], by simp [applyWindowOp]; omega, rfl,
+      by simp [applyWindowOp, windowTapeData_left cells pos h1 hp]⟩
+  · exact ⟨hq', by simp [applyWindowOp]; omega, by simp [applyWindowOp], rfl,
+      by simp [applyWindowOp, windowTapeData_right cells pos h2]⟩
+  · exact hwr none rfl
+  · exact hwr (some false) rfl
+  · exact hwr (some true) rfl
+  · omega
 
-private theorem windowStep_iterate_spec (p : BinaryMachine.Program) (inp : Word) (T t : Nat)
+private theorem windowStep_iterate_spec (p : Program) (inp : Word) (T t : Nat)
     (ht : t ≤ T) :
     let st := (windowStep p)^[t] (0, (T, initWindowCells inp T))
     st.1 < p.length + 1 ∧ T - t ≤ st.2.1 ∧ st.2.1 ≤ T + t ∧
@@ -3100,36 +3073,36 @@ private theorem windowStep_iterate_spec (p : BinaryMachine.Program) (inp : Word)
       rw [Function.iterate_succ_apply', Function.iterate_succ_apply', hst, ← heq]
       exact ⟨hq', by omega, by omega, hlen'.trans hlen, hstep⟩
 
-private theorem haltOutput_eq_some_true_iff (p : BinaryMachine.Program) (c : BinaryMachine.Config) :
-    BinaryMachine.haltOutput p c = some true ↔
+private theorem haltOutput_eq_some_true_iff (p : Program) (c : Config) :
+    haltOutput p c = some true ↔
       c.2.2.1 = some true ∧ acceptsState p c.1 = true := by
   rcases c with ⟨q, l, sym, r⟩
   cases sym with
   | none =>
-      simp only [BinaryMachine.haltOutput, reduceCtorEq, false_and, iff_false]
-      cases BinaryMachine.lookup p q none <;> simp
+      simp only [haltOutput, reduceCtorEq, false_and, iff_false]
+      cases lookup p q none <;> simp
   | some b =>
       cases b with
       | false =>
-          simp only [BinaryMachine.haltOutput, Option.some.injEq, Bool.false_eq_true, false_and, iff_false]
-          rcases BinaryMachine.lookup p q (some false) with _ | ⟨q', op⟩
+          simp only [haltOutput, Option.some.injEq, Bool.false_eq_true, false_and, iff_false]
+          rcases lookup p q (some false) with _ | ⟨q', op⟩
           · simp
           · by_cases h : op = 0 <;> simp [h]
       | true =>
-          simp only [BinaryMachine.haltOutput, acceptsState, true_and]
-          rcases BinaryMachine.lookup p q (some true) with _ | ⟨q', op⟩
+          simp only [haltOutput, acceptsState, true_and]
+          rcases lookup p q (some true) with _ | ⟨q', op⟩
           · simp
           · match op with
             | 0 => simp
             | _ + 1 => simp
 
-private theorem evaluate_eq_some_true_iff_windowStep (p : BinaryMachine.Program) (inp : Word) (T : Nat) :
-    BinaryMachine.evaluate p inp T = some true ↔
+private theorem evaluate_eq_some_true_iff_windowStep (p : Program) (inp : Word) (T : Nat) :
+    evaluate p inp T = some true ↔
       let st := (windowStep p)^[T] (0, (T, initWindowCells inp T))
       (st.2.2[st.2.1]?).getD none = some true ∧ acceptsState p st.1 = true := by
   obtain ⟨_, _, _, _, heq⟩ := windowStep_iterate_spec p inp T T (Nat.le_refl T)
   have hcfg := toConfig_iterate_stepOrStay (p := p) T (toConfig_initWindow inp T)
-  rw [BinaryMachine.evaluate, boundedRun_fst_eq_iterate,
+  rw [evaluate, boundedRun_fst_eq_iterate,
     ← haltOutput_of_toConfig_eq hcfg, ← heq, haltOutput_eq_some_true_iff]
   rfl
 
@@ -3186,14 +3159,14 @@ private theorem emitDot_spec {m fWire K : Nat} {gs₀ : List BGate} {xs ys : Lis
     simp [hy]
 
 /-- Tests whether `classifyTrans p q sym` matches `target` on next state (`mode = 0`) or action opcode (`mode ≠ 0`). -/
-def transTargetMatch (p : BinaryMachine.Program) (mode target q : Nat)
-    (sym : BinaryMachine.Symbol) : Bool :=
+def transTargetMatch (p : Program) (mode target q : Nat)
+    (sym : Symbol) : Bool :=
   let qo := classifyTrans p q sym
   if mode == 0 then qo.1 == target else qo.2 == target
 
 /-- Context tuple `((p, (mode, target)), (m, (fWire, (sym0, (sym1, sym2)))))` passed to `stateRowStep`. -/
 abbrev StateRowCtx :=
-  (BinaryMachine.Program × (Nat × Nat)) × (Nat × (Nat × (Nat × (Nat × Nat))))
+  (Program × (Nat × Nat)) × (Nat × (Nat × (Nat × (Nat × Nat))))
 
 /-- For a fixed control state `q`, emits a wire that holds iff the current one-hot head symbol `(sym0, sym1, sym2)` satisfies `transTargetMatch p mode target q`. -/
 def stateRowStep (ctx : StateRowCtx) (gi : List BGate × Nat) : List BGate × Nat :=
@@ -3208,20 +3181,20 @@ def stateRowStep (ctx : StateRowCtx) (gi : List BGate × Nat) : List BGate × Na
   emitOr m r1.1 r1.2 w2
 
 /-- Emits a wire evaluating `transTargetMatch p mode target curQ curSym` from one-hot state wires `qWires` and one-hot head-symbol wires `(sym0, sym1, sym2)`. -/
-def emitStateSymPred (p : BinaryMachine.Program) (mode target m fWire sym0 sym1 sym2 : Nat)
+def emitStateSymPred (p : Program) (mode target m fWire sym0 sym1 sym2 : Nat)
     (qWires : List Nat) (Q : Nat) (gs₀ : List BGate) : List BGate × Nat :=
   let mr := emitMapRange stateRowStep
     ((p, (mode, target)), (m, (fWire, (sym0, (sym1, sym2))))) gs₀ Q
   emitDot m fWire mr.1 qWires mr.2 Q
 
-private theorem emitStateSymPred_spec (p : BinaryMachine.Program)
+private theorem emitStateSymPred_spec (p : Program)
     (mode target m fWire sym0 sym1 sym2 Q : Nat) (qWires : List Nat) (gs₀ : List BGate)
     (hwf₀ : wfDAG m gs₀) (hf : fWire < m + gs₀.length)
     (hs0 : sym0 < m + gs₀.length) (hs1 : sym1 < m + gs₀.length) (hs2 : sym2 < m + gs₀.length)
     (hqw : ∀ u ∈ qWires, u < m + gs₀.length) :
     let r := emitStateSymPred p mode target m fWire sym0 sym1 sym2 qWires Q gs₀
     ExtendsDAG m gs₀ r.1 ∧ r.2 < m + r.1.length ∧ r.1.length ≤ gs₀.length + 13 * Q ∧
-      ∀ (w : Word) (_ : w.length = m) (curQ : Nat) (curSym : BinaryMachine.Symbol),
+      ∀ (w : Word) (_ : w.length = m) (curQ : Nat) (curSym : Symbol),
         curQ < Q →
         wireVal (evalDAG w gs₀) fWire = false →
         wireVal (evalDAG w gs₀) sym0 = decide (curSym = none) →
@@ -3303,7 +3276,7 @@ def cellUpdateStep (ctx : CellUpdateCtx) (gi : List BGate × Nat) : List BGate �
 
 
 /-- Indexed gate-emitter step computing the next one-hot wire for target control state `q'`. -/
-def nextQRowStep (ctx : (BinaryMachine.Program × Nat) × ((Nat × (Nat × (Nat × Nat))) × (List Nat × Nat)))
+def nextQRowStep (ctx : (Program × Nat) × ((Nat × (Nat × (Nat × Nat))) × (List Nat × Nat)))
     (gi : List BGate × Nat) : List BGate × Nat :=
   let p := ctx.1.1; let m := ctx.1.2
   let fWire := ctx.2.1.1; let sym0 := ctx.2.1.2.1
@@ -3323,7 +3296,7 @@ def stepReadHead (m fWire W : Nat) (gs0 : List BGate)
   (rSym2.1, (rSym0.2, (rSym1.2, rSym2.2)))
 
 /-- Emits the next one-hot control-state bundle `qWires'` together with decoded movement and write-control wires `(stay, op1, op2, writes, writeNonBlank, op5)`. -/
-def stepControlOps (p : BinaryMachine.Program) (m fWire Q wSym0 wSym1 wSym2 : Nat)
+def stepControlOps (p : Program) (m fWire Q wSym0 wSym1 wSym2 : Nat)
     (qWires : List Nat) (gs6 : List BGate) :
     List BGate × (List Nat × (Nat × (Nat × (Nat × (Nat × (Nat × Nat)))))) :=
   let rQW := emitMapRange nextQRowStep
@@ -3352,7 +3325,7 @@ def stepUpdateTape (m fWire W wStay wOp1 wOp2 wWr wWFT wOp5 : Nat)
   (rBit.1, (rPos.2, (rIsSome.2, rBit.2)))
 
 /-- One full tableau circuit step combining `stepReadHead`, `stepControlOps`, and `stepUpdateTape`. -/
-def stepCircuit (p : BinaryMachine.Program) (m fWire Q W : Nat) (ws : WireState) : WireState :=
+def stepCircuit (p : Program) (m fWire Q W : Nat) (ws : WireState) : WireState :=
   let rh := stepReadHead m fWire W ws.1 ws.2.2.1 ws.2.2.2.1 ws.2.2.2.2
   let rc := stepControlOps p m fWire Q rh.2.1 rh.2.2.1 rh.2.2.2 ws.2.1 rh.1
   let rt := stepUpdateTape m fWire W rc.2.2.1 rc.2.2.2.1 rc.2.2.2.2.1
@@ -3368,7 +3341,7 @@ private theorem posUpdate_spec {m fWire staysPos moveLeft moveRight W : Nat}
       ((m, fWire), ((staysPos, (moveLeft, moveRight)), (W, posWires))) gs₀ W
     ExtendsDAG m gs₀ res.1 ∧ res.2.length = W ∧ (∀ u ∈ res.2, u < m + res.1.length) ∧
       res.1.length ≤ gs₀.length + 11 * W ∧
-      ∀ (w : Word) (_ : w.length = m) (pos op : Nat) (cells : List BinaryMachine.Symbol),
+      ∀ (w : Word) (_ : w.length = m) (pos op : Nat) (cells : List Symbol),
         1 ≤ pos → pos + 1 < W → op ≤ 5 →
         wireVal (evalDAG w gs₀) fWire = false →
         wireVal (evalDAG w gs₀) staysPos = !(decide (op = 1) || decide (op = 2)) →
@@ -3425,17 +3398,26 @@ private theorem posUpdate_spec {m fWire staysPos moveLeft moveRight W : Nat}
     · simp only [hi0, ↓reduceIte, hpw_v (i - 1) (by omega), true_and]
     · simp only [hi0, ↓reduceIte, hf_v, false_and, decide_false]
   rw [hs_v, hml_v, hmr_v, hpS_v, hpL_v, hpR_v]
-  match op with
-  | 0 | 3 | 4 | 5 => simp [applyWindowOp]
-  | 1 =>
-      simp only [applyWindowOp, decide_true, Bool.true_or, Bool.not_true, Bool.false_and,
-        Bool.true_and, Bool.false_or, show ¬(1 = 2) by decide, decide_false, Bool.or_false]
-      exact Bool.eq_iff_iff.mpr (by simp; omega)
-  | 2 =>
+  by_cases h1 : op = 1
+  · subst h1
+    simp only [applyWindowOp, decide_true, Bool.true_or, Bool.not_true, Bool.false_and,
+      Bool.true_and, Bool.false_or, show ¬(1 = 2) by decide, decide_false, Bool.or_false]
+    exact Bool.eq_iff_iff.mpr (by simp; omega)
+  · by_cases h2 : op = 2
+    · subst h2
       simp only [applyWindowOp, show ¬(2 = 1) by decide, decide_false, decide_true, Bool.or_true,
         Bool.not_true, Bool.false_and, Bool.true_and, Bool.false_or]
       exact Bool.eq_iff_iff.mpr (by simp; omega)
-  | _ + 6 => omega
+    · have hpos : (applyWindowOp op pos cells).1 = pos := by
+        rcases op with _ | _ | _ | _ | _ | _ | _
+        · rfl
+        · contradiction
+        · contradiction
+        · rfl
+        · rfl
+        · rfl
+        · omega
+      simp [h1, h2, hpos]
 
 private theorem cellUpdate_spec {m fWire writes newVal W : Nat}
     {posWires oldWires : List Nat} {gs₀ : List BGate}
@@ -3487,7 +3469,7 @@ private theorem stepReadHead_spec (m fWire W : Nat) (gs0 : List BGate)
     ExtendsDAG m gs0 rh.1 ∧ rh.2.1 < m + rh.1.length ∧
       rh.2.2.1 < m + rh.1.length ∧ rh.2.2.2 < m + rh.1.length ∧
       rh.1.length ≤ gs0.length + 10 * W + 4 ∧
-      ∀ (w : Word), w.length = m → ∀ (curPos : Nat) (cells : List BinaryMachine.Symbol),
+      ∀ (w : Word), w.length = m → ∀ (curPos : Nat) (cells : List Symbol),
         curPos < W →
         wireVal (evalDAG w gs0) fWire = false →
         (∀ i < W, wireVal (evalDAG w gs0) (wireAt posWires fWire i) = decide (i = curPos)) →
@@ -3497,52 +3479,43 @@ private theorem stepReadHead_spec (m fWire W : Nat) (gs0 : List BGate)
         wireVal (evalDAG w rh.1) rh.2.1 = decide (curSym = none) ∧
           wireVal (evalDAG w rh.1) rh.2.2.1 = decide (curSym = some false) ∧
           wireVal (evalDAG w rh.1) rh.2.2.2 = decide (curSym = some true) := by
-  have s1 := emitDot_spec (fWire := fWire) (K := W) hg0 hf0 hplt hilt
-  rcases hr1 : emitDot m fWire gs0 posWires isSomeWires W with ⟨gs1, wHis⟩
-  rw [hr1] at s1; dsimp only at s1; obtain ⟨e1, hoHis, hc1, hvHis⟩ := s1
-  have s2 := emitDot_spec (fWire := fWire) (K := W) e1.wf (e1.lt hf0) (e1.all_lt hplt) (e1.all_lt hblt)
-  rcases hr2 : emitDot m fWire gs1 posWires bitWires W with ⟨gs2, wHb⟩
-  simp only [hr2] at s2; obtain ⟨e2, hoHb, hc2, hvHb⟩ := s2
-  have s3 := emitNot_spec e2.wf (e2.lt hoHis)
-  rcases hr3 : emitNot m gs2 wHis with ⟨gs3, wSym0⟩
-  simp only [hr3] at s3; obtain ⟨e3, hoS0, hc3, hvS0⟩ := s3
-  have s4 := emitNot_spec e3.wf (e3.lt hoHb)
-  rcases hr4 : emitNot m gs3 wHb with ⟨gs4, wNHb⟩
-  simp only [hr4] at s4; obtain ⟨e4, hoNHb, hc4, hvNHb⟩ := s4
+  set r1 := emitDot m fWire gs0 posWires isSomeWires W
+  set r2 := emitDot m fWire r1.1 posWires bitWires W
+  set r3 := emitNot m r2.1 r1.2
+  set r4 := emitNot m r3.1 r2.2
+  set r5 := emitAnd m r4.1 r1.2 r4.2
+  set r6 := emitAnd m r5.1 r1.2 r2.2
+  obtain ⟨e1, hoHis, hc1, hvHis⟩ := emitDot_spec (fWire := fWire) (K := W) hg0 hf0 hplt hilt
+  obtain ⟨e2, hoHb, hc2, hvHb⟩ := emitDot_spec (fWire := fWire) (K := W) e1.wf (e1.lt hf0) (e1.all_lt hplt) (e1.all_lt hblt)
+  obtain ⟨e3, hoS0, hc3, hvS0⟩ := emitNot_spec e2.wf (e2.lt hoHis)
+  obtain ⟨e4, hoNHb, hc4, hvNHb⟩ := emitNot_spec e3.wf (e3.lt hoHb)
   have e24 := e2.trans (e3.trans e4)
-  have s5 := emitAnd_spec e4.wf (e24.lt hoHis) hoNHb
-  rcases hr5 : emitAnd m gs4 wHis wNHb with ⟨gs5, wSym1⟩
-  simp only [hr5] at s5; obtain ⟨e5, hoS1, hc5, hvS1⟩ := s5
+  obtain ⟨e5, hoS1, hc5, hvS1⟩ := emitAnd_spec e4.wf (e24.lt hoHis) hoNHb
   have e35 := e3.trans (e4.trans e5)
-  have s6 := emitAnd_spec e5.wf ((e2.trans e35).lt hoHis) (e35.lt hoHb)
-  rcases hr6 : emitAnd m gs5 wHis wHb with ⟨gs6, wSym2⟩
-  simp only [hr6] at s6; obtain ⟨e6, hoS2, hc6, hvS2⟩ := s6
+  obtain ⟨e6, hoS2, hc6, hvS2⟩ := emitAnd_spec e5.wf ((e2.trans e35).lt hoHis) (e35.lt hoHb)
   have e46 := e4.trans (e5.trans e6); have e06 := e1.trans (e2.trans (e3.trans e46))
-  have hrh : stepReadHead m fWire W gs0 posWires isSomeWires bitWires = (gs6, (wSym0, (wSym1, wSym2))) := by
-    dsimp only [stepReadHead]; rw [hr1, hr2, hr3, hr4, hr5, hr6]
-  change let rh := stepReadHead m fWire W gs0 posWires isSomeWires bitWires; _
-  rw [hrh]; dsimp only
-  refine ⟨e06, e46.lt hoS0, e6.lt hoS1, hoS2, by omega, ?_⟩
+  refine ⟨e06, e46.lt hoS0, e6.lt hoS1, hoS2, stepReadHead_len_bound hc1 hc2 hc3 hc4 hc5 hc6, ?_⟩
   intro w hw curPos cells hcurPos_lt hf_v0 hp_v0 hi_v0 hb_v0
-  set curSym : BinaryMachine.Symbol := (cells[curPos]?).getD none
-  have hvHis_w : wireVal (evalDAG w gs1) wHis = curSym.isSome :=
+  set curSym : Symbol := (cells[curPos]?).getD none
+  have hvHis_w : wireVal (evalDAG w r1.1) r1.2 = curSym.isSome :=
     (hvHis w hw curPos hcurPos_lt hf_v0 hp_v0).trans (hi_v0 curPos hcurPos_lt)
-  have hvHb_w : wireVal (evalDAG w gs2) wHb = curSym.getD false :=
+  have hvHb_w : wireVal (evalDAG w r2.1) r2.2 = curSym.getD false :=
     (hvHb w hw curPos hcurPos_lt ((e1.preserves w hw fWire hf0).trans hf_v0) (e1.pr_all hw hf0 hplt hp_v0)).trans
       ((e1.pr_at hw hf0 hblt curPos).trans (hb_v0 curPos hcurPos_lt))
+  dsimp only [stepReadHead]
   refine ⟨?_, ?_, ?_⟩
-  · rw [(e4.trans (e5.trans e6)).preserves w hw wSym0 hoS0, hvS0 w hw,
-      e2.preserves w hw wHis hoHis, hvHis_w]
+  · rw [(e4.trans (e5.trans e6)).preserves w hw r3.2 hoS0, hvS0 w hw,
+      e2.preserves w hw r1.2 hoHis, hvHis_w]
     rcases curSym with _ | (_ | _) <;> rfl
-  · rw [e6.preserves w hw wSym1 hoS1, hvS1 w hw,
-      (e2.trans (e3.trans e4)).preserves w hw wHis hoHis, hvHis_w,
-      hvNHb w hw, e3.preserves w hw wHb hoHb, hvHb_w]
+  · rw [e6.preserves w hw r5.2 hoS1, hvS1 w hw,
+      (e2.trans (e3.trans e4)).preserves w hw r1.2 hoHis, hvHis_w,
+      hvNHb w hw, e3.preserves w hw r2.2 hoHb, hvHb_w]
     rcases curSym with _ | (_ | _) <;> rfl
-  · rw [hvS2 w hw, (e2.trans (e3.trans (e4.trans e5))).preserves w hw wHis hoHis, hvHis_w,
-      (e3.trans (e4.trans e5)).preserves w hw wHb hoHb, hvHb_w]
+  · rw [hvS2 w hw, (e2.trans (e3.trans (e4.trans e5))).preserves w hw r1.2 hoHis, hvHis_w,
+      (e3.trans (e4.trans e5)).preserves w hw r2.2 hoHb, hvHb_w]
     rcases curSym with _ | (_ | _) <;> rfl
 
-private theorem stepControlOps_spec (p : BinaryMachine.Program)
+private theorem stepControlOps_spec (p : Program)
     (m fWire Q wSym0 wSym1 wSym2 : Nat) (qWires : List Nat) (gs6 : List BGate)
     (hg6 : wfDAG m gs6) (hf6 : fWire < m + gs6.length)
     (hs0_6 : wSym0 < m + gs6.length) (hs1_6 : wSym1 < m + gs6.length) (hs2_6 : wSym2 < m + gs6.length)
@@ -3553,7 +3526,7 @@ private theorem stepControlOps_spec (p : BinaryMachine.Program)
       rc.2.2.2.2.1 < m + rc.1.length ∧ rc.2.2.2.2.2.1 < m + rc.1.length ∧
       rc.2.2.2.2.2.2.1 < m + rc.1.length ∧ rc.2.2.2.2.2.2.2 < m + rc.1.length ∧
       rc.1.length ≤ gs6.length + Q * (13 * Q) + 65 * Q + 13 ∧
-      ∀ (w : Word), w.length = m → ∀ (curQ : Nat) (curSym : BinaryMachine.Symbol),
+      ∀ (w : Word), w.length = m → ∀ (curQ : Nat) (curSym : Symbol),
         curQ < Q →
         wireVal (evalDAG w gs6) fWire = false →
         wireVal (evalDAG w gs6) wSym0 = decide (curSym = none) →
@@ -3570,7 +3543,17 @@ private theorem stepControlOps_spec (p : BinaryMachine.Program)
           wireVal (evalDAG w rc.1) rc.2.2.2.2.2.2.1 = (decide (qo.2 = 4) || decide (qo.2 = 5)) ∧
           wireVal (evalDAG w rc.1) rc.2.2.2.2.2.2.2 = decide (qo.2 = 5) := by
   let qCtx := ((p, m), ((fWire, (wSym0, (wSym1, wSym2))), (qWires, Q)))
-  have s7 := emitMapRange_spec (C := 13 * Q) (k := Q) (step := nextQRowStep) (ctx := qCtx)
+  set r7 := emitMapRange nextQRowStep qCtx gs6 Q
+  set r8 := emitStateSymPred p 1 1 m fWire wSym0 wSym1 wSym2 qWires Q r7.1
+  set r9 := emitStateSymPred p 1 2 m fWire wSym0 wSym1 wSym2 qWires Q r8.1
+  set r10 := emitStateSymPred p 1 3 m fWire wSym0 wSym1 wSym2 qWires Q r9.1
+  set r11 := emitStateSymPred p 1 4 m fWire wSym0 wSym1 wSym2 qWires Q r10.1
+  set r12 := emitStateSymPred p 1 5 m fWire wSym0 wSym1 wSym2 qWires Q r11.1
+  set r13 := emitOr m r12.1 r8.2 r9.2
+  set r14 := emitNot m r13.1 r13.2
+  set r15 := emitOr m r14.1 r11.2 r12.2
+  set r16 := emitOr m r15.1 r10.2 r15.2
+  obtain ⟨e7, hqwl7, hqwlt7, hc7, hqw_v7⟩ := emitMapRange_spec (C := 13 * Q) (k := Q) (step := nextQRowStep) (ctx := qCtx)
     (R := fun w q' b => ∀ curQ curSym, curQ < Q → wireVal (evalDAG w gs6) fWire = false →
       wireVal (evalDAG w gs6) wSym0 = decide (curSym = none) →
       wireVal (evalDAG w gs6) wSym1 = decide (curSym = some false) →
@@ -3585,53 +3568,28 @@ private theorem stepControlOps_spec (p : BinaryMachine.Program)
         ((hg.preserves w hw wSym0 hs0_6).trans hs0_v6) ((hg.preserves w hw wSym1 hs1_6).trans hs1_v6)
         ((hg.preserves w hw wSym2 hs2_6).trans hs2_v6) (hg.pr_all hw hf6 hqw6 hq_v6)]
       apply Bool.eq_iff_iff.mpr; dsimp only [transTargetMatch]; simp only [beq_iff_eq, ↓reduceIte, decide_eq_true_eq]; exact eq_comm
-  rcases hr7 : emitMapRange nextQRowStep qCtx gs6 Q with ⟨gs7, qWires'⟩
-  rw [hr7] at s7; dsimp only at s7; obtain ⟨e7, hqwl7, hqwlt7, hc7, hqw_v7⟩ := s7
-  have s8 := emitStateSymPred_spec p 1 1 m fWire wSym0 wSym1 wSym2 Q qWires gs7 e7.wf (e7.lt hf6) (e7.lt hs0_6) (e7.lt hs1_6) (e7.lt hs2_6) (e7.all_lt hqw6)
-  rcases hr8 : emitStateSymPred p 1 1 m fWire wSym0 wSym1 wSym2 qWires Q gs7 with ⟨gs8, wOp1⟩
-  simp only [hr8] at s8; obtain ⟨e8, hoOp1, hc8, hvOp1⟩ := s8
+  obtain ⟨e8, hoOp1, hc8, hvOp1⟩ := emitStateSymPred_spec p 1 1 m fWire wSym0 wSym1 wSym2 Q qWires r7.1 e7.wf (e7.lt hf6) (e7.lt hs0_6) (e7.lt hs1_6) (e7.lt hs2_6) (e7.all_lt hqw6)
   have e78 := e7.trans e8
-  have s9 := emitStateSymPred_spec p 1 2 m fWire wSym0 wSym1 wSym2 Q qWires gs8 e8.wf (e78.lt hf6) (e78.lt hs0_6) (e78.lt hs1_6) (e78.lt hs2_6) (e78.all_lt hqw6)
-  rcases hr9 : emitStateSymPred p 1 2 m fWire wSym0 wSym1 wSym2 qWires Q gs8 with ⟨gs9, wOp2⟩
-  simp only [hr9] at s9; obtain ⟨e9, hoOp2, hc9, hvOp2⟩ := s9
+  obtain ⟨e9, hoOp2, hc9, hvOp2⟩ := emitStateSymPred_spec p 1 2 m fWire wSym0 wSym1 wSym2 Q qWires r8.1 e8.wf (e78.lt hf6) (e78.lt hs0_6) (e78.lt hs1_6) (e78.lt hs2_6) (e78.all_lt hqw6)
   have e79 := e78.trans e9
-  have s10 := emitStateSymPred_spec p 1 3 m fWire wSym0 wSym1 wSym2 Q qWires gs9 e9.wf (e79.lt hf6) (e79.lt hs0_6) (e79.lt hs1_6) (e79.lt hs2_6) (e79.all_lt hqw6)
-  rcases hr10 : emitStateSymPred p 1 3 m fWire wSym0 wSym1 wSym2 qWires Q gs9 with ⟨gs10, wOp3⟩
-  simp only [hr10] at s10; obtain ⟨e10, hoOp3, hc10, hvOp3⟩ := s10
+  obtain ⟨e10, hoOp3, hc10, hvOp3⟩ := emitStateSymPred_spec p 1 3 m fWire wSym0 wSym1 wSym2 Q qWires r9.1 e9.wf (e79.lt hf6) (e79.lt hs0_6) (e79.lt hs1_6) (e79.lt hs2_6) (e79.all_lt hqw6)
   have e710 := e79.trans e10
-  have s11 := emitStateSymPred_spec p 1 4 m fWire wSym0 wSym1 wSym2 Q qWires gs10 e10.wf (e710.lt hf6) (e710.lt hs0_6) (e710.lt hs1_6) (e710.lt hs2_6) (e710.all_lt hqw6)
-  rcases hr11 : emitStateSymPred p 1 4 m fWire wSym0 wSym1 wSym2 qWires Q gs10 with ⟨gs11, wOp4⟩
-  simp only [hr11] at s11; obtain ⟨e11, hoOp4, hc11, hvOp4⟩ := s11
+  obtain ⟨e11, hoOp4, hc11, hvOp4⟩ := emitStateSymPred_spec p 1 4 m fWire wSym0 wSym1 wSym2 Q qWires r10.1 e10.wf (e710.lt hf6) (e710.lt hs0_6) (e710.lt hs1_6) (e710.lt hs2_6) (e710.all_lt hqw6)
   have e711 := e710.trans e11
-  have s12 := emitStateSymPred_spec p 1 5 m fWire wSym0 wSym1 wSym2 Q qWires gs11 e11.wf (e711.lt hf6) (e711.lt hs0_6) (e711.lt hs1_6) (e711.lt hs2_6) (e711.all_lt hqw6)
-  rcases hr12 : emitStateSymPred p 1 5 m fWire wSym0 wSym1 wSym2 qWires Q gs11 with ⟨gs12, wOp5⟩
-  simp only [hr12] at s12; obtain ⟨e12, hoOp5, hc12, hvOp5⟩ := s12
+  obtain ⟨e12, hoOp5, hc12, hvOp5⟩ := emitStateSymPred_spec p 1 5 m fWire wSym0 wSym1 wSym2 Q qWires r11.1 e11.wf (e711.lt hf6) (e711.lt hs0_6) (e711.lt hs1_6) (e711.lt hs2_6) (e711.all_lt hqw6)
   have e11_12 := e11.trans e12; have e10_12 := e10.trans e11_12; have e9_12 := e9.trans e10_12
   have hop1_12 := e9_12.lt hoOp1; have hop2_12 := e10_12.lt hoOp2
   have hop3_12 := e11_12.lt hoOp3; have hop4_12 := e12.lt hoOp4
-  have s13 := emitOr_spec e12.wf hop1_12 hop2_12
-  rcases hr13 : emitOr m gs12 wOp1 wOp2 with ⟨gs13, wMv⟩
-  simp only [hr13] at s13; obtain ⟨e13, hoMv, hc13, hvMv⟩ := s13
-  have s14 := emitNot_spec e13.wf hoMv
-  rcases hr14 : emitNot m gs13 wMv with ⟨gs14, wStay⟩
-  simp only [hr14] at s14; obtain ⟨e14, hoSt, hc14, hvSt⟩ := s14
+  obtain ⟨e13, hoMv, hc13, hvMv⟩ := emitOr_spec e12.wf hop1_12 hop2_12
+  obtain ⟨e14, hoSt, hc14, hvSt⟩ := emitNot_spec e13.wf hoMv
   have e12_14 := e13.trans e14
-  have s15 := emitOr_spec e14.wf (e12_14.lt hop4_12) (e12_14.lt hoOp5)
-  rcases hr15 : emitOr m gs14 wOp4 wOp5 with ⟨gs15, wWFT⟩
-  simp only [hr15] at s15; obtain ⟨e15, hoWFT, hc15, hvWFT⟩ := s15
+  obtain ⟨e15, hoWFT, hc15, hvWFT⟩ := emitOr_spec e14.wf (e12_14.lt hop4_12) (e12_14.lt hoOp5)
   have e12_15 := e12_14.trans e15
-  have s16 := emitOr_spec e15.wf (e12_15.lt hop3_12) hoWFT
-  rcases hr16 : emitOr m gs15 wOp3 wWFT with ⟨gs16, wWr⟩
-  simp only [hr16] at s16; obtain ⟨e16, hoWr, hc16, hvWr⟩ := s16
+  obtain ⟨e16, hoWr, hc16, hvWr⟩ := emitOr_spec e15.wf (e12_15.lt hop3_12) hoWFT
   have e12_16 := e12_15.trans e16; have e8_16 := e8.trans (e9_12.trans e12_16); have e6_16 := e7.trans e8_16
-  have hrc : stepControlOps p m fWire Q wSym0 wSym1 wSym2 qWires gs6 =
-      (gs16, (qWires', (wStay, (wOp1, (wOp2, (wWr, (wWFT, wOp5))))))) := by
-    dsimp only [stepControlOps]; change (let rQW := emitMapRange nextQRowStep qCtx gs6 Q; _) = _
-    rw [hr7, hr8, hr9, hr10, hr11, hr12, hr13, hr14, hr15, hr16]
-  change let rc := stepControlOps p m fWire Q wSym0 wSym1 wSym2 qWires gs6; _
-  rw [hrc]; dsimp only
   refine ⟨e6_16, hqwl7, e8_16.all_lt hqwlt7, (e15.trans e16).lt hoSt, e12_16.lt hop1_12,
-    e12_16.lt hop2_12, hoWr, e16.lt hoWFT, e12_16.lt hoOp5, by omega, ?_⟩
+    e12_16.lt hop2_12, hoWr, e16.lt hoWFT, e12_16.lt hoOp5,
+    stepControlOps_len_bound hc7 hc8 hc9 hc10 hc11 hc12 hc13 hc14 hc15 hc16, ?_⟩
   intro w hw curQ curSym hcurQ hf_v6 hs0_v6 hs1_v6 hs2_v6 hq_v6
   set qo := classifyTrans p curQ curSym
   have hop_eval (k) {gsA gsB wOp} (eg : ExtendsDAG m gs6 gsA)
@@ -3645,22 +3603,52 @@ private theorem stepControlOps_spec (p : BinaryMachine.Program)
       ((eg.preserves w hw wSym0 hs0_6).trans hs0_v6) ((eg.preserves w hw wSym1 hs1_6).trans hs1_v6)
       ((eg.preserves w hw wSym2 hs2_6).trans hs2_v6) (eg.pr_all hw hf6 hqw6 hq_v6)]
     exact Bool.eq_iff_iff.mpr (by simp [transTargetMatch, qo, beq_iff_eq])
-  have hvOp1_12 := (e9_12.preserves w hw wOp1 hoOp1).trans (hop_eval 1 e7 hvOp1)
-  have hvOp2_12 := (e10_12.preserves w hw wOp2 hoOp2).trans (hop_eval 2 e78 hvOp2)
-  have hvOp3_12 := (e11_12.preserves w hw wOp3 hoOp3).trans (hop_eval 3 e79 hvOp3)
-  have hvOp4_12 := (e12.preserves w hw wOp4 hoOp4).trans (hop_eval 4 e710 hvOp4)
+  have hvOp1_12 := (e9_12.preserves w hw r8.2 hoOp1).trans (hop_eval 1 e7 hvOp1)
+  have hvOp2_12 := (e10_12.preserves w hw r9.2 hoOp2).trans (hop_eval 2 e78 hvOp2)
+  have hvOp3_12 := (e11_12.preserves w hw r10.2 hoOp3).trans (hop_eval 3 e79 hvOp3)
+  have hvOp4_12 := (e12.preserves w hw r11.2 hoOp4).trans (hop_eval 4 e710 hvOp4)
   have hvOp5_12 := hop_eval 5 e711 hvOp5
+  dsimp only [stepControlOps]
   refine ⟨e8_16.pr_all hw (e7.lt hf6) hqwlt7 (fun q' hq' => hqw_v7 w hw q' hq' fWire curQ curSym hcurQ hf_v6 hs0_v6 hs1_v6 hs2_v6 hq_v6),
-    ?_, (e12_16.preserves w hw wOp1 hop1_12).trans hvOp1_12,
-    (e12_16.preserves w hw wOp2 hop2_12).trans hvOp2_12, ?_, ?_,
-    (e12_16.preserves w hw wOp5 hoOp5).trans hvOp5_12⟩
-  · rw [(e15.trans e16).preserves w hw wStay hoSt, hvSt w hw, hvMv w hw, hvOp1_12, hvOp2_12]
-  · rw [hvWr w hw, e12_15.preserves w hw wOp3 hop3_12, hvOp3_12,
-      hvWFT w hw, e12_14.preserves w hw wOp4 hop4_12, hvOp4_12,
-      e12_14.preserves w hw wOp5 hoOp5, hvOp5_12]
-  · rw [e16.preserves w hw wWFT hoWFT, hvWFT w hw,
-      e12_14.preserves w hw wOp4 hop4_12, hvOp4_12,
-      e12_14.preserves w hw wOp5 hoOp5, hvOp5_12]
+    ?_, (e12_16.preserves w hw r8.2 hop1_12).trans hvOp1_12,
+    (e12_16.preserves w hw r9.2 hop2_12).trans hvOp2_12, ?_, ?_,
+    (e12_16.preserves w hw r12.2 hoOp5).trans hvOp5_12⟩
+  · rw [(e15.trans e16).preserves w hw r14.2 hoSt, hvSt w hw, hvMv w hw, hvOp1_12, hvOp2_12]
+  · rw [hvWr w hw, e12_15.preserves w hw r10.2 hop3_12, hvOp3_12,
+      hvWFT w hw, e12_14.preserves w hw r11.2 hop4_12, hvOp4_12,
+      e12_14.preserves w hw r12.2 hoOp5, hvOp5_12]
+  · rw [e16.preserves w hw r15.2 hoWFT, hvWFT w hw,
+      e12_14.preserves w hw r11.2 hop4_12, hvOp4_12,
+      e12_14.preserves w hw r12.2 hoOp5, hvOp5_12]
+
+private theorem applyWindowOp_getElem? (op curPos i : Nat) (cells : List Symbol)
+    (hic : curPos < cells.length) (hop : op ≤ 5) :
+    ((applyWindowOp op curPos cells).2[i]?).getD none =
+      if i = curPos ∧ (decide (op = 3) || (decide (op = 4) || decide (op = 5))) = true then
+        (if (decide (op = 4) || decide (op = 5)) = true then some (decide (op = 5)) else none)
+      else (cells[i]?).getD none := by
+  have hwr (s : Symbol) :
+      (GetElem?.getElem? (cells.set curPos s) i).getD none =
+        if i = curPos then s else (cells[i]?).getD none := by
+    by_cases hip : curPos = i
+    · subst hip; simp [List.getElem?_set_self hic]
+    · simp [hip, Ne.symm hip, List.getElem?_set_ne hip]
+  by_cases h3 : op = 3
+  · subst h3; simp [applyWindowOp, hwr]
+  · by_cases h4 : op = 4
+    · subst h4; simp [applyWindowOp, hwr]
+    · by_cases h5 : op = 5
+      · subst h5; simp [applyWindowOp, hwr]
+      · have h012 : (applyWindowOp op curPos cells).2 = cells := by
+          rcases op with _ | _ | _ | _ | _ | _ | _
+          · rfl
+          · rfl
+          · rfl
+          · contradiction
+          · contradiction
+          · contradiction
+          · omega
+        simp [h012, h3, h4, h5]
 
 private theorem stepUpdateTape_spec (m fWire W wStay wOp1 wOp2 wWr wWFT wOp5 : Nat)
     (posWires isSomeWires bitWires : List Nat) (gs16 : List BGate)
@@ -3677,7 +3665,7 @@ private theorem stepUpdateTape_spec (m fWire W wStay wOp1 wOp2 wWr wWFT wOp5 : N
       rt.2.2.1.length = W ∧ (∀ u ∈ rt.2.2.1, u < m + rt.1.length) ∧
       rt.2.2.2.length = W ∧ (∀ u ∈ rt.2.2.2, u < m + rt.1.length) ∧
       rt.1.length ≤ gs16.length + 27 * W ∧
-      ∀ (w : Word), w.length = m → ∀ (curPos op : Nat) (cells : List BinaryMachine.Symbol),
+      ∀ (w : Word), w.length = m → ∀ (curPos op : Nat) (cells : List Symbol),
         1 ≤ curPos → curPos + 1 < W → cells.length = W → op ≤ 5 →
         wireVal (evalDAG w gs16) fWire = false →
         wireVal (evalDAG w gs16) wStay = !(decide (op = 1) || decide (op = 2)) →
@@ -3693,86 +3681,75 @@ private theorem stepUpdateTape_spec (m fWire W wStay wOp1 wOp2 wWr wWFT wOp5 : N
         (∀ i < W, wireVal (evalDAG w rt.1) (wireAt rt.2.1 fWire i) = decide (i = pc'.1)) ∧
           (∀ i < W, wireVal (evalDAG w rt.1) (wireAt rt.2.2.1 fWire i) = ((pc'.2[i]?).getD none).isSome) ∧
           (∀ i < W, wireVal (evalDAG w rt.1) (wireAt rt.2.2.2 fWire i) = ((pc'.2[i]?).getD none).getD false) := by
-  have s17 := posUpdate_spec (W := W) hg16 hf16 hst16 ho1_16 ho2_16 hplt16
-  rcases hr17 : emitMapRange posUpdateStep
-    ((m, fWire), ((wStay, (wOp1, wOp2)), (W, posWires))) gs16 W with ⟨gs17, posWires'⟩
-  rw [hr17] at s17; dsimp only at s17; obtain ⟨e17, hpl17, hplt17, hc17, hvPos⟩ := s17
-  have s18 := cellUpdate_spec (fWire := fWire) (writes := wWr) (newVal := wWFT) (W := W) e17.wf
+  set r17 := emitMapRange posUpdateStep ((m, fWire), ((wStay, (wOp1, wOp2)), (W, posWires))) gs16 W
+  set r18 := emitMapRange cellUpdateStep ((m, fWire), ((wWr, wWFT), (posWires, isSomeWires))) r17.1 W
+  set r19 := emitMapRange cellUpdateStep ((m, fWire), ((wWr, wOp5), (posWires, bitWires))) r18.1 W
+  obtain ⟨e17, hpl17, hplt17, hc17, hvPos⟩ := posUpdate_spec (W := W) hg16 hf16 hst16 ho1_16 ho2_16 hplt16
+  obtain ⟨e18, hil18, hilt18, hc18, hvIs⟩ := cellUpdate_spec (fWire := fWire) (writes := wWr) (newVal := wWFT) (W := W) e17.wf
     (e17.lt hf16) (e17.lt hwr16) (e17.lt hwft16) (e17.all_lt hplt16) (e17.all_lt hilt16)
-  rcases hr18 : emitMapRange cellUpdateStep ((m, fWire), ((wWr, wWFT), (posWires, isSomeWires))) gs17 W with ⟨gs18, isSomeWires'⟩
-  simp only [hr18] at s18; obtain ⟨e18, hil18, hilt18, hc18, hvIs⟩ := s18
   have e17_18 := e17.trans e18
-  have s19 := cellUpdate_spec (fWire := fWire) (writes := wWr) (newVal := wOp5) (W := W) e18.wf
+  obtain ⟨e19, hbl19, hblt19, hc19, hvBit⟩ := cellUpdate_spec (fWire := fWire) (writes := wWr) (newVal := wOp5) (W := W) e18.wf
     (e17_18.lt hf16) (e17_18.lt hwr16) (e17_18.lt ho5_16) (e17_18.all_lt hplt16) (e17_18.all_lt hblt16)
-  rcases hr19 : emitMapRange cellUpdateStep ((m, fWire), ((wWr, wOp5), (posWires, bitWires))) gs18 W with ⟨gs19, bitWires'⟩
-  simp only [hr19] at s19; obtain ⟨e19, hbl19, hblt19, hc19, hvBit⟩ := s19
   have e18_19 := e18.trans e19; have e16_19 := e17_18.trans e19
-  have hrt : stepUpdateTape m fWire W wStay wOp1 wOp2 wWr wWFT wOp5 posWires isSomeWires bitWires gs16 =
-      (gs19, (posWires', (isSomeWires', bitWires'))) := by
-    dsimp only [stepUpdateTape]; rw [hr17, hr18, hr19]
-  change let rt := stepUpdateTape m fWire W wStay wOp1 wOp2 wWr wWFT wOp5 posWires isSomeWires bitWires gs16; _
-  rw [hrt]; dsimp only
-  refine ⟨e16_19, hpl17, e18_19.all_lt hplt17, hil18, e19.all_lt hilt18, hbl19, hblt19, by omega, ?_⟩
+  refine ⟨e16_19, hpl17, e18_19.all_lt hplt17, hil18, e19.all_lt hilt18, hbl19, hblt19,
+    stepUpdateTape_len_bound hc17 hc18 hc19, ?_⟩
   intro w hw curPos op cells hpos1 hpos2 hclen hop_le hf_v hst_v ho1_v ho2_v hwr_v hwft_v ho5_v hp_v hi_v hb_v
   have hic : curPos < cells.length := by omega
-  let wr (o : Nat) := decide (o = 3) || (decide (o = 4) || decide (o = 5))
-  have hcell (i : Nat) : ((applyWindowOp op curPos cells).2[i]?).getD none =
-      if i = curPos ∧ wr op = true then (if (decide (op = 4) || decide (op = 5)) = true then some (decide (op = 5)) else none)
-      else (cells[i]?).getD none := by
-    by_cases hip : curPos = i
-    · subst hip; match op with | 0 | 1 | 2 | 3 | 4 | 5 => simp [applyWindowOp, hic, wr] | _ + 6 => omega
-    · match op with | 0 | 1 | 2 | 3 | 4 | 5 => simp [applyWindowOp, hip, Ne.symm hip, List.getElem?_set_ne hip, wr] | _ + 6 => omega
+  dsimp only [stepUpdateTape]
+  have hcell_g (g : Symbol → Bool) (opv : Bool)
+      (hg : g (if (decide (op = 4) || decide (op = 5)) = true then some (decide (op = 5)) else none) = opv)
+      (i : Nat) :
+      (if i = curPos ∧ (decide (op = 3) || (decide (op = 4) || decide (op = 5))) = true then opv else g ((cells[i]?).getD none)) =
+        g (((applyWindowOp op curPos cells).2[i]?).getD none) := by
+    rw [applyWindowOp_getElem? op curPos i cells hic hop_le]
+    by_cases hc : i = curPos ∧ (decide (op = 3) || (decide (op = 4) || decide (op = 5))) = true
+    · simp only [hc, and_self, ↓reduceIte, hg]
+    · simp only [hc, ↓reduceIte]
   refine ⟨e18_19.pr_all hw (e17.lt hf16) hplt17 (hvPos w hw curPos op cells hpos1 hpos2 hop_le hf_v hst_v ho1_v ho2_v hp_v), ?_, ?_⟩
   · intro i hi
     rw [e19.pr_at hw (e17_18.lt hf16) hilt18 i, hvIs w hw curPos (e17.pr_all hw hf16 hplt16 hp_v) i hi,
       e17.preserves w hw wWr hwr16, hwr_v, e17.preserves w hw wWFT hwft16, hwft_v,
-      e17.pr_at hw hf16 hilt16 i, hi_v i hi, hcell i]
-    by_cases hc : i = curPos ∧ wr op = true
-    · simp only [hc, wr, ↓reduceIte]; cases decide (op = 4) <;> cases decide (op = 5) <;> rfl
-    · simp only [hc, wr, ↓reduceIte]
+      e17.pr_at hw hf16 hilt16 i, hi_v i hi]
+    exact hcell_g Option.isSome (decide (op = 4) || decide (op = 5))
+      (by cases decide (op = 4) <;> cases decide (op = 5) <;> rfl) i
   · intro i hi
     rw [hvBit w hw curPos (e17_18.pr_all hw hf16 hplt16 hp_v) i hi,
       e17_18.preserves w hw wWr hwr16, hwr_v, e17_18.preserves w hw wOp5 ho5_16, ho5_v,
-      e17_18.pr_at hw hf16 hblt16 i, hb_v i hi, hcell i]
-    by_cases hc : i = curPos ∧ wr op = true
-    · simp only [hc, wr, ↓reduceIte]; cases decide (op = 4) <;> cases decide (op = 5) <;> rfl
-    · simp only [hc, wr, ↓reduceIte]
+      e17_18.pr_at hw hf16 hblt16 i, hb_v i hi]
+    exact hcell_g (Option.getD · false) (decide (op = 5))
+      (by cases decide (op = 4) <;> cases decide (op = 5) <;> rfl) i
 
-private theorem stepCircuit_spec (p : BinaryMachine.Program) (m fWire Q W : Nat)
+private theorem stepCircuit_spec (p : Program) (m fWire Q W : Nat)
     (ws : WireState) (hwf : WireWF m fWire Q W ws) :
     let ws' := stepCircuit p m fWire Q W ws
     ExtendsDAG m ws.1 ws'.1 ∧ WireWF m fWire Q W ws' ∧
       ws'.1.length ≤ ws.1.length + 80 * (Q + W + 1) ^ 2 ∧
       ∀ (w : Word), w.length = m →
-        ∀ (st : Nat × (Nat × List BinaryMachine.Symbol)),
+        ∀ (st : Nat × (Nat × List Symbol)),
           Q = p.length + 1 → st.1 < Q → 1 ≤ st.2.1 → st.2.1 + 1 < W → st.2.2.length = W →
           WireRel fWire Q W w ws st →
           WireRel fWire Q W w ws' (windowStep p st) := by
-  rcases ws with ⟨gs0, qWires, posWires, isSomeWires, bitWires⟩
+  set rh := stepReadHead m fWire W ws.1 ws.2.2.1 ws.2.2.2.1 ws.2.2.2.2
+  set rc := stepControlOps p m fWire Q rh.2.1 rh.2.2.1 rh.2.2.2 ws.2.1 rh.1
+  set rt := stepUpdateTape m fWire W rc.2.2.1 rc.2.2.2.1 rc.2.2.2.2.1
+    rc.2.2.2.2.2.1 rc.2.2.2.2.2.2.1 rc.2.2.2.2.2.2.2 ws.2.2.1 ws.2.2.2.1 ws.2.2.2.2 rc.1
   obtain ⟨hg0, hf0, hql, hqlt, hpl, hplt, hil, hilt, hbl, hblt⟩ := hwf
-  dsimp only at hg0 hf0 hql hqlt hpl hplt hil hilt hbl hblt
-  have srh := stepReadHead_spec m fWire W gs0 posWires isSomeWires bitWires hg0 hf0 hplt hilt hblt
-  rcases hrh : stepReadHead m fWire W gs0 posWires isSomeWires bitWires with ⟨gs6, wSym0, wSym1, wSym2⟩
-  rw [hrh] at srh; dsimp only at srh; obtain ⟨e06, hs0_6, hs1_6, hs2_6, hc_rh, hv_rh⟩ := srh
+  obtain ⟨e06, hs0_6, hs1_6, hs2_6, hc_rh, hv_rh⟩ :=
+    stepReadHead_spec m fWire W ws.1 ws.2.2.1 ws.2.2.2.1 ws.2.2.2.2 hg0 hf0 hplt hilt hblt
   have hf6 := e06.lt hf0
-  have src := stepControlOps_spec p m fWire Q wSym0 wSym1 wSym2 qWires gs6 e06.wf hf6 hs0_6 hs1_6 hs2_6 (e06.all_lt hqlt)
-  rcases hrc : stepControlOps p m fWire Q wSym0 wSym1 wSym2 qWires gs6 with
-    ⟨gs16, qWires', wStay, wOp1, wOp2, wWr, wWFT, wOp5⟩
-  simp only [hrc] at src; obtain ⟨e6_16, hqwl, hqwlt, hst16, ho1_16, ho2_16, hwr16, hwft16, ho5_16, hc_rc, hv_rc⟩ := src
+  obtain ⟨e6_16, hqwl, hqwlt, hst16, ho1_16, ho2_16, hwr16, hwft16, ho5_16, hc_rc, hv_rc⟩ :=
+    stepControlOps_spec p m fWire Q rh.2.1 rh.2.2.1 rh.2.2.2 ws.2.1 rh.1
+      e06.wf hf6 hs0_6 hs1_6 hs2_6 (e06.all_lt hqlt)
   have e016 := e06.trans e6_16; have hf16 := e016.lt hf0
-  have srt := stepUpdateTape_spec m fWire W wStay wOp1 wOp2 wWr wWFT wOp5 posWires isSomeWires bitWires gs16
-    e6_16.wf hf16 hst16 ho1_16 ho2_16 hwr16 hwft16 ho5_16 (e016.all_lt hplt) (e016.all_lt hilt) (e016.all_lt hblt)
-  rcases hrt : stepUpdateTape m fWire W wStay wOp1 wOp2 wWr wWFT wOp5
-    posWires isSomeWires bitWires gs16 with ⟨gs19, posWires', isSomeWires', bitWires'⟩
-  simp only [hrt] at srt; obtain ⟨e16_19, hpl', hplt', hil', hilt', hbl', hblt', hc_rt, hv_rt⟩ := srt
+  obtain ⟨e16_19, hpl', hplt', hil', hilt', hbl', hblt', hc_rt, hv_rt⟩ :=
+    stepUpdateTape_spec m fWire W rc.2.2.1 rc.2.2.2.1 rc.2.2.2.2.1 rc.2.2.2.2.2.1
+      rc.2.2.2.2.2.2.1 rc.2.2.2.2.2.2.2 ws.2.2.1 ws.2.2.2.1 ws.2.2.2.2 rc.1
+      e6_16.wf hf16 hst16 ho1_16 ho2_16 hwr16 hwft16 ho5_16
+      (e016.all_lt hplt) (e016.all_lt hilt) (e016.all_lt hblt)
   have e019 := e016.trans e16_19
-  have hsc : stepCircuit p m fWire Q W (gs0, (qWires, (posWires, (isSomeWires, bitWires)))) =
-      (gs19, (qWires', (posWires', (isSomeWires', bitWires')))) := by
-    dsimp only [stepCircuit]; rw [hrh, hrc, hrt]
-  change let ws' := stepCircuit p m fWire Q W (gs0, (qWires, (posWires, (isSomeWires, bitWires)))); _
-  rw [hsc]; dsimp only
+  dsimp only [stepCircuit]
   refine ⟨e019, ⟨e16_19.wf, e019.lt hf0, hqwl, e16_19.all_lt hqwlt, hpl', hplt', hil', hilt', hbl', hblt'⟩,
-    by have := stepCircuit_quad Q W; omega, ?_⟩
+    stepCircuit_len_bound hc_rh hc_rc hc_rt, ?_⟩
   rintro w hw ⟨curQ, curPos, cells⟩ hQ_eq hcurQ hpos1 hpos2 hclen ⟨hf_v0, hq_v0, hp_v0, hi_v0, hb_v0⟩
   dsimp only at hf_v0 hq_v0 hp_v0 hi_v0 hb_v0 hcurQ hpos1 hpos2 hclen
   obtain ⟨hs0_v, hs1_v, hs2_v⟩ := hv_rh w hw curPos cells (by omega) hf_v0 hp_v0 hi_v0 hb_v0
@@ -3813,10 +3790,10 @@ private theorem initWindowCells_getElem (x w : Word) (T i : Nat) :
       else if i < T + x.length then x[i - T]?
       else if i < T + x.length + w.length then w[i - (T + x.length)]?
       else none := by
-  let a : List BinaryMachine.Symbol := List.replicate T none
-  let b : List BinaryMachine.Symbol := (x ++ w).map some
-  let c : List BinaryMachine.Symbol := List.replicate (T + 2) none
-  let abc : List BinaryMachine.Symbol := (a ++ b) ++ c
+  let a := List.replicate T (none : Symbol)
+  let b := (x ++ w).map some
+  let c := List.replicate (T + 2) (none : Symbol)
+  let abc := (a ++ b) ++ c
   have ha : a.length = T := by simp [a]
   have hb : b.length = x.length + w.length := by simp [b]
   have hab : (a ++ b).length = T + x.length + w.length := by simp [ha, hb, Nat.add_assoc]
@@ -3824,26 +3801,16 @@ private theorem initWindowCells_getElem (x w : Word) (T i : Nat) :
   dsimp only [abc]
   by_cases hiT : i < T
   · rw [List.getElem?_append_left (by omega), List.getElem?_append_left (by omega)]
-    have hrep : a[i]? = some none := by
-      rw [List.getElem?_eq_getElem (by omega)]; simp [a]
-    simp [hiT, hrep]
+    simp [hiT, List.getElem?_eq_getElem (by omega : i < a.length), a]
   · by_cases h1 : i < T + x.length
     · rw [List.getElem?_append_left (by omega), List.getElem?_append_right (by omega)]
-      have hget : b[i - a.length]? = some (some (x[i - T]'(by omega))) := by
-        rw [List.getElem?_eq_getElem (by omega), List.getElem_map]
-        simp [ha, List.getElem_append_left (by omega : i - T < x.length)]
-      have hx_some : x[i - T]? = some (x[i - T]'(by omega)) :=
-        List.getElem?_eq_getElem (by omega)
-      simp [hiT, h1, hget, hx_some]
+      simp [b, hiT, h1, ha, List.getElem?_append_left (by simp; omega : i - T < (x.map some).length),
+        List.getElem?_eq_getElem (by omega : i - T < x.length)]
     · by_cases h2 : i < T + x.length + w.length
       · rw [List.getElem?_append_left (by omega), List.getElem?_append_right (by omega)]
-        have hget : b[i - a.length]? = some (some (w[i - (T + x.length)]'(by omega))) := by
-          rw [List.getElem?_eq_getElem (by omega), List.getElem_map]
-          have hsub : i - T - x.length = i - (T + x.length) := by omega
-          simp [ha, List.getElem_append_right (by omega : x.length ≤ i - T), hsub]
-        have hw_some : w[i - (T + x.length)]? = some (w[i - (T + x.length)]'(by omega)) :=
-          List.getElem?_eq_getElem (by omega)
-        simp [hiT, h1, h2, hget, hw_some]
+        have hsub : i - T - x.length = i - (T + x.length) := by omega
+        simp [b, hiT, h1, h2, ha, hsub, List.getElem?_append_right (by simp; omega : (x.map some).length ≤ i - T),
+          List.getElem?_eq_getElem (by omega : i - (T + x.length) < w.length)]
       · rw [List.getElem?_append_right (by omega)]
         simp only [hiT, h1, h2, ↓reduceIte]
         rcases hc : c[i - (a ++ b).length]? with _ | s
@@ -3858,11 +3825,12 @@ private theorem initWireState_spec (x : Word) (m T Q W : Nat) :
   dsimp only [initWireState]
   refine ⟨?_, rfl, ?_⟩
   · have hite (b : Bool) : (if b then m + 1 else m) < m + 2 := by cases b <;> simp
-    refine ⟨⟨⟨trivial, trivial⟩, trivial⟩, by dsimp; omega, by simp,
-      by simp only [List.mem_map, List.mem_range, List.length]; rintro _ ⟨q, _, rfl⟩; exact hite _,
-      by simp, by simp only [List.mem_map, List.mem_range, List.length]; rintro _ ⟨i, _, rfl⟩; exact hite _,
-      by simp, by simp only [List.mem_map, List.mem_range, List.length]; rintro _ ⟨i, _, rfl⟩; exact hite _,
-      by simp, by simp only [List.mem_map, List.mem_range, List.length]; rintro _ ⟨i, _, rfl⟩; dsimp only [initBitWire]; split_ifs <;> omega⟩
+    have hmem (k : Nat) (f : Nat → Bool) :
+        ∀ u ∈ (List.range k).map (fun i => if f i then m + 1 else m), u < m + 2 := by
+      simp only [List.mem_map, List.mem_range]; rintro _ ⟨_, _, rfl⟩; exact hite _
+    refine ⟨⟨⟨trivial, trivial⟩, trivial⟩, by dsimp; omega, by simp, hmem Q _,
+      by simp, hmem W _, by simp, hmem W _, by simp,
+      by simp only [List.mem_map, List.mem_range, List.length]; rintro _ ⟨i, _, rfl⟩; dsimp only [initBitWire]; split_ifs <;> omega⟩
   · intro w hw hW
     have hev := evalDAG_initGs0 w
     have hf : wireVal (w ++ [false, true]) m = false := by
@@ -3875,10 +3843,10 @@ private theorem initWireState_spec (x : Word) (m T Q W : Nat) :
     refine ⟨by dsimp only; rw [hev]; exact hf, ?_, ?_, ?_, ?_⟩
     · intro q hq; dsimp only; rw [hev]
       simp only [wireAt, List.getElem?_map, List.getElem?_range hq, Option.map_some, Option.getD_some, hbf]
-      exact Bool.eq_iff_iff.mpr (by simp)
+      exact Bool.eq_iff_iff.mpr (by simp only [decide_eq_true_eq, beq_iff_eq])
     · intro i hi; dsimp only; rw [hev]
       simp only [wireAt, List.getElem?_map, List.getElem?_range hi, Option.map_some, Option.getD_some, hbf]
-      exact Bool.eq_iff_iff.mpr (by simp)
+      exact Bool.eq_iff_iff.mpr (by simp only [decide_eq_true_eq, beq_iff_eq])
     · intro i hi; dsimp only; rw [hev, initWindowCells_getElem]
       simp only [wireAt, List.getElem?_map, List.getElem?_range hi, Option.map_some, Option.getD_some, hbf, hw]
       by_cases hi1 : i < T
@@ -3899,11 +3867,11 @@ private theorem initWireState_spec (x : Word) (m T Q W : Nat) :
           · simp only [hi1, hi2, hi3, ↓reduceIte, hf, Option.getD_none]
 
 /-- Iterates `stepCircuit` for `t` time steps starting from `ws0`. -/
-def runStepCircuit (p : BinaryMachine.Program) (m fWire Q W : Nat)
+def runStepCircuit (p : Program) (m fWire Q W : Nat)
     (ws0 : WireState) (t : Nat) : WireState :=
   Nat.rec ws0 (fun _ ws => stepCircuit p m fWire Q W ws) t
 
-private theorem runStepCircuit_spec (p : BinaryMachine.Program) (x : Word) (m T t : Nat)
+private theorem runStepCircuit_spec (p : Program) (x : Word) (m T t : Nat)
     (ht : t ≤ T) :
     let Q := p.length + 1
     let W := 2 * T + x.length + m + 2
@@ -3935,7 +3903,7 @@ private theorem runStepCircuit_spec (p : BinaryMachine.Program) (x : Word) (m T 
 
 /-- Boolean DAG simulating `T` steps of `p` on input `x ++ w` (`|w| = m`) and testing
 whether the final configuration halts with output `some true`. -/
-def tableauDAG (p : BinaryMachine.Program) (x : Word) (m T : Nat) : List BGate × Nat :=
+def tableauDAG (p : Program) (x : Word) (m T : Nat) : List BGate × Nat :=
   let Q := p.length + 1
   let W := 2 * T + x.length + m + 2
   let fWire := m
@@ -3947,52 +3915,36 @@ def tableauDAG (p : BinaryMachine.Program) (x : Word) (m T : Nat) : List BGate �
   emitAnd m rAcc.1 rh.2.2.2 rAcc.2
 
 /-- Correctness and cubic size bound for `tableauDAG p x m T`: produces a well-formed DAG with at most `1320 * (p.length + x.length + m + T + 1) ^ 3` gates whose output wire accepts witness `w` (`|w| = m`) iff `BinaryMachine.evaluate p (x ++ w) T = some true`. -/
-theorem tableauDAG_spec (p : BinaryMachine.Program) (x : Word) (m T : Nat) :
+theorem tableauDAG_spec (p : Program) (x : Word) (m T : Nat) :
     let dag := tableauDAG p x m T
     wfDAG m dag.1 ∧ dag.2 < m + dag.1.length ∧
       dag.1.length ≤ 1320 * (p.length + x.length + m + T + 1) ^ 3 ∧
       ∀ (w : Word), w.length = m →
         (wireVal (evalDAG w dag.1) dag.2 = true ↔
-          BinaryMachine.evaluate p (x ++ w) T = some true) := by
-  have hrsc := runStepCircuit_spec p x m T T (Nat.le_refl T)
-  dsimp only at hrsc
+          evaluate p (x ++ w) T = some true) := by
   set Q := p.length + 1
   set W := 2 * T + x.length + m + 2
   set wsT := runStepCircuit p m m Q W (initWireState x m T Q W) T
-  obtain ⟨hwfT, hlenT, hrelT⟩ := hrsc
-  have srh := stepReadHead_spec m m W wsT.1 wsT.2.2.1 wsT.2.2.2.1 wsT.2.2.2.2
-    hwfT.wf hwfT.f_lt hwfT.pos_lt hwfT.is_lt hwfT.bit_lt
-  rcases hrh : stepReadHead m m W wsT.1 wsT.2.2.1 wsT.2.2.2.1 wsT.2.2.2.2 with
-    ⟨gsRh, wSym0, wSym1, wSym2⟩
-  rw [hrh] at srh; dsimp only at srh
-  obtain ⟨eRh, _, _, hs2_rh, hc_rh, hv_rh⟩ := srh
-  let accWires := (List.range Q).map fun q =>
+  set rRh := stepReadHead m m W wsT.1 wsT.2.2.1 wsT.2.2.2.1 wsT.2.2.2.2
+  set accWires := (List.range Q).map fun q =>
     if acceptsState p q then wireAt wsT.2.1 m q else m
+  set rAcc := emitOrList m m rRh.1 accWires
+  set rOut := emitAnd m rAcc.1 rRh.2.2.2 rAcc.2
+  obtain ⟨hwfT, hlenT, hrelT⟩ := runStepCircuit_spec p x m T T (Nat.le_refl T)
+  obtain ⟨eRh, _, _, hs2_rh, hc_rh, hv_rh⟩ :=
+    stepReadHead_spec m m W wsT.1 wsT.2.2.1 wsT.2.2.2.1 wsT.2.2.2.2
+      hwfT.wf hwfT.f_lt hwfT.pos_lt hwfT.is_lt hwfT.bit_lt
   have hf_rh := eRh.lt hwfT.f_lt
-  have hacc_lt : ∀ u ∈ accWires, u < m + gsRh.length := by
+  have hacc_lt : ∀ u ∈ accWires, u < m + rRh.1.length := by
     simp only [accWires, List.mem_map, List.mem_range]; rintro _ ⟨q, _, rfl⟩
     split_ifs; · exact eRh.lt (wireAt_lt hwfT.f_lt hwfT.q_lt q)
     · exact hf_rh
-  have sacc := emitOrList_spec eRh.wf hf_rh hacc_lt
-  rcases hracc : emitOrList m m gsRh accWires with ⟨gsAcc, wAcc⟩
-  rw [hracc] at sacc; dsimp only at sacc
-  obtain ⟨eAcc, hoAcc, hc_acc, hv_acc⟩ := sacc
+  obtain ⟨eAcc, hoAcc, hc_acc, hv_acc⟩ := emitOrList_spec eRh.wf hf_rh hacc_lt
   have hs2_acc := eAcc.lt hs2_rh
-  have sout := emitAnd_spec eAcc.wf hs2_acc hoAcc
-  rcases hrout : emitAnd m gsAcc wSym2 wAcc with ⟨gsOut, wOut⟩
-  rw [hrout] at sout; dsimp only at sout
-  obtain ⟨eOut, hoOut, hc_out, hv_out⟩ := sout
-  have hdag : tableauDAG p x m T = (gsOut, wOut) := by
-    dsimp only [tableauDAG]
-    change (let rh := stepReadHead m m W wsT.1 wsT.2.2.1 wsT.2.2.2.1 wsT.2.2.2.2; _) = _
-    rw [hrh]; dsimp only
-    change (let rAcc := emitOrList m m gsRh accWires; _) = _
-    rw [hracc]; dsimp only; exact hrout
-  change (let dag := tableauDAG p x m T; _)
-  rw [hdag]; dsimp only
+  obtain ⟨eOut, hoOut, hc_out, hv_out⟩ := emitAnd_spec eAcc.wf hs2_acc hoAcc
   refine ⟨eOut.wf, hoOut, ?_, ?_⟩
   · have hacc_len : accWires.length = Q := by simp [accWires]
-    exact tableauDAG_len_bound p.length x.length m T wsT.1.length gsRh.length gsAcc.length gsOut.length
+    exact tableauDAG_len_bound p.length x.length m T wsT.1.length rRh.1.length rAcc.1.length rOut.1.length
       hlenT hc_rh (by rw [hc_acc, hacc_len]) hc_out
   · intro w hw
     have hwit := windowStep_iterate_spec p (x ++ w) T T (Nat.le_refl T)
@@ -4002,9 +3954,9 @@ theorem tableauDAG_spec (p : BinaryMachine.Program) (x : Word) (m T : Nat) :
     obtain ⟨hqT, _, hhiT, _, _⟩ := hwit
     obtain ⟨hf_vT, hq_vT, hp_vT, hi_vT, hb_vT⟩ := hrel_w
     obtain ⟨_, _, hs2_v⟩ := hv_rh w hw stT.2.1 stT.2.2 (by omega) hf_vT hp_vT hi_vT hb_vT
-    have hf_vRh : wireVal (evalDAG w gsRh) m = false :=
+    have hf_vRh : wireVal (evalDAG w rRh.1) m = false :=
       (eRh.preserves w hw m hwfT.f_lt).trans hf_vT
-    have hacc_v : wireVal (evalDAG w gsAcc) wAcc = acceptsState p stT.1 := by
+    have hacc_v : wireVal (evalDAG w rAcc.1) rAcc.2 = acceptsState p stT.1 := by
       rw [hv_acc w hw, hf_vRh, Bool.false_or]
       apply Bool.eq_iff_iff.mpr
       simp only [accWires, List.any_eq_true, List.mem_map, List.mem_range]
@@ -4015,60 +3967,60 @@ theorem tableauDAG_spec (p : BinaryMachine.Program) (x : Word) (m T : Nat) :
           rw [eRh.preserves w hw _ (wireAt_lt hwfT.f_lt hwfT.q_lt q), hq_vT q hq,
             decide_eq_true_eq] at htrue
           exact htrue ▸ ha
-        · simp [ha, hf_vRh] at htrue
+        · simp only [ha, ↓reduceIte] at htrue
+          exact False.elim (Bool.false_ne_true (hf_vRh.symm.trans htrue))
       · intro ha
         refine ⟨wireAt wsT.2.1 m stT.1, ⟨stT.1, hqT, by simp [ha]⟩, ?_⟩
         rw [eRh.preserves w hw _ (wireAt_lt hwfT.f_lt hwfT.q_lt stT.1), hq_vT stT.1 hqT]
         simp
-    rw [hv_out w hw, eAcc.preserves w hw wSym2 hs2_rh, hs2_v, hacc_v,
+    dsimp only [tableauDAG]
+    rw [hv_out w hw, eAcc.preserves w hw rRh.2.2.2 hs2_rh, hs2_v, hacc_v,
       Bool.and_eq_true, decide_eq_true_eq, evaluate_eq_some_true_iff_windowStep]
 
 /-- Number of variables in the compiled Cook-Levin formula for `(p, x, m, T)`. -/
-def tableauVarCount (p : BinaryMachine.Program) (x : Word) (m T : Nat) : Nat :=
+def tableauVarCount (p : Program) (x : Word) (m T : Nat) : Nat :=
   m + (tableauDAG p x m T).1.length + 1
 
 /-- Polynomial-size propositional `Formula` encoding `T`-step `BinaryMachine` acceptance
 with an `m`-bit witness appended to `x`. -/
-def compileTableauFormula (p : BinaryMachine.Program) (x : Word) (m T : Nat) :
+def compileTableauFormula (p : Program) (x : Word) (m T : Nat) :
     Formula (tableauVarCount p x m T) :=
   compileDAG m (tableauDAG p x m T).1 (tableauDAG p x m T).2
 
 /-- Direct `Word`-level Cook-Levin formula encoder (`encodeFormula (compileTableauFormula p x m T)`). -/
-def compileTableauWord (p : BinaryMachine.Program) (x : Word) (m T : Nat) : Word :=
+def compileTableauWord (p : Program) (x : Word) (m T : Nat) : Word :=
   encodeDAGWord m (tableauDAG p x m T).1 (tableauDAG p x m T).2
 
 /-- `compileTableauWord p x m T` equals `encodeFormula (compileTableauFormula p x m T)`. -/
-theorem compileTableauWord_eq (p : BinaryMachine.Program) (x : Word) (m T : Nat) :
+theorem compileTableauWord_eq (p : Program) (x : Word) (m T : Nat) :
     compileTableauWord p x m T = encodeFormula (compileTableauFormula p x m T) :=
   encodeDAGWord_eq m (tableauDAG p x m T).1 (tableauDAG p x m T).2
 
 /-- `compileTableauFormula p x m T` is satisfiable iff there exists an `m`-bit witness `w` accepted by `p` on `x ++ w` within `T` steps. -/
-theorem satisfiable_compileTableauFormula_iff (p : BinaryMachine.Program) (x : Word) (m T : Nat) :
+theorem satisfiable_compileTableauFormula_iff (p : Program) (x : Word) (m T : Nat) :
     FiniteSearch.Satisfiable (compileTableauFormula p x m T) ↔
-      ∃ w : Word, w.length = m ∧ BinaryMachine.evaluate p (x ++ w) T = some true := by
+      ∃ w : Word, w.length = m ∧ evaluate p (x ++ w) T = some true := by
   obtain ⟨hwf, hout, _, hev⟩ := tableauDAG_spec p x m T
   exact (satisfiable_compileDAG_iff hwf hout).trans
     (exists_congr fun w => and_congr_right fun hw => hev w hw)
 
 /-- `satWord (compileTableauWord p x m T) = true` iff some `m`-bit witness `w` causes `BinaryMachine.evaluate p (x ++ w) T = some true`. -/
-theorem satWord_compileTableauWord_iff (p : BinaryMachine.Program) (x : Word) (m T : Nat) :
+theorem satWord_compileTableauWord_iff (p : Program) (x : Word) (m T : Nat) :
     satWord (compileTableauWord p x m T) = true ↔
-      ∃ w : Word, w.length = m ∧ BinaryMachine.evaluate p (x ++ w) T = some true := by
+      ∃ w : Word, w.length = m ∧ evaluate p (x ++ w) T = some true := by
   rw [compileTableauWord_eq, satWord_encodeFormula_iff, satisfiable_compileTableauFormula_iff]
 
 /-- Explicit degree-6 polynomial bit-length bound for the compiled Cook-Levin word `compileTableauWord p x m T`. -/
-theorem compileTableauWord_length_le (p : BinaryMachine.Program) (x : Word) (m T : Nat) :
+theorem compileTableauWord_length_le (p : Program) (x : Word) (m T : Nat) :
     (compileTableauWord p x m T).length ≤
       91000000 * (p.length + x.length + m + T + 1) ^ 6 := by
   obtain ⟨_, _, hgs, _⟩ := tableauDAG_spec p x m T
   have henc := encodeDAGWord_length_le m (tableauDAG p x m T).1 (tableauDAG p x m T).2
   set S := p.length + x.length + m + T + 1
-  have hS1 : 1 ≤ S := by omega
   have hS_le_S3 : S ≤ S ^ 3 := Nat.le_self_pow (by decide) S
-  have h1_le_S3 : 1 ≤ S ^ 3 := Nat.one_le_pow 3 S hS1
-  have hN : m + (tableauDAG p x m T).1.length + 1 ≤ 1322 * S ^ 3 := by omega
+  have h1_le_S3 : 1 ≤ S ^ 3 := Nat.one_le_pow 3 S (by omega)
   have hsq : (m + (tableauDAG p x m T).1.length + 1) ^ 2 ≤ (1322 * S ^ 3) ^ 2 :=
-    Nat.pow_le_pow_left hN 2
+    Nat.pow_le_pow_left (by omega : m + (tableauDAG p x m T).1.length + 1 ≤ 1322 * S ^ 3) 2
   have hpow : 52 * (1322 * S ^ 3) ^ 2 ≤ 91000000 * S ^ 6 := by
     rw [Nat.mul_pow, show S ^ 6 = (S ^ 3) ^ 2 by rw [← Nat.pow_mul]]; omega
   exact Nat.le_trans henc (Nat.le_trans (Nat.mul_le_mul_left 52 hsq) hpow)
@@ -4081,7 +4033,7 @@ open Primrec
 private theorem wireAt_prim {α : Type} [Primcodable α] {ws : α → List Nat} {d i : α → Nat}
     (hws : Primrec ws) (hd : Primrec d) (hi : Primrec i) :
     Primrec (fun a => wireAt (ws a) (d a) (i a)) :=
-  option_getD.comp (Primrec.list_getElem?.comp hws hi) hd
+  option_getD.comp (list_getElem?.comp hws hi) hd
 
 private theorem emitNot_prim {α : Type} [Primcodable α] {m u : α → Nat} {gs : α → List BGate}
     (hm : Primrec m) (hgs : Primrec gs) (hu : Primrec u) :
@@ -4124,56 +4076,49 @@ private theorem validActionOp_primrec : Primrec validActionOp := by
   | k + 6 => simp [validActionOp, show ¬(k + 6 ≤ 5) by omega]
 
 private theorem classifyTrans_primrec :
-    Primrec (fun x : BinaryMachine.Program × (Nat × BinaryMachine.Symbol) =>
+    Primrec (fun x : Program × (Nat × Symbol) =>
       classifyTrans x.1 x.2.1 x.2.2) := by
-  let Dom := (BinaryMachine.Program × (Nat × BinaryMachine.Symbol)) × BinaryMachine.Instruction
-  let _ : Primcodable Dom := inferInstance
+  let Dom := (Program × (Nat × Symbol)) × Instruction
   have p : Primrec (fun a : Dom => a.1.1) := fst.comp fst
   have q : Primrec (fun a : Dom => a.1.2.1) := fst.comp (snd.comp fst)
   have condB : Primrec (fun a : Dom => decide (a.2.1 < a.1.1.length) && validActionOp a.2.2) :=
     Primrec.and.comp ((nat_lt.comp (fst.comp snd) (list_length.comp p)).decide)
       (validActionOp_primrec.comp (snd.comp snd))
-  refine (option_casesOn BinaryMachine.lookup_primrec
-    ((fst.comp snd).pair (const 0))
+  refine (option_casesOn lookup_primrec ((fst.comp snd).pair (const 0))
     (cond condB snd (q.pair (const 0))).to₂).of_eq fun ⟨pv, qv, sv⟩ => ?_
-  rcases hl : BinaryMachine.lookup pv qv sv with _ | ⟨qv', opv⟩ <;> simp [classifyTrans, hl]
+  rcases hl : lookup pv qv sv with _ | ⟨qv', opv⟩ <;> simp [classifyTrans, hl]
 
 private theorem acceptsState_primrec : Primrec₂ acceptsState := by
-  let Dom := (BinaryMachine.Program × Nat) × BinaryMachine.Instruction
-  let _ : Primcodable Dom := inferInstance
+  let Dom := (Program × Nat) × Instruction
   have op : Primrec (fun a : Dom => a.2.2) := snd.comp snd
-  have lkp : Primrec (fun a : BinaryMachine.Program × Nat => BinaryMachine.lookup a.1 a.2 (some true)) :=
-    BinaryMachine.lookup_primrec.comp (fst.pair (snd.pair (const (some true))))
+  have lkp : Primrec (fun a : Program × Nat => lookup a.1 a.2 (some true)) :=
+    lookup_primrec.comp (fst.pair (snd.pair (const (some true))))
   refine (option_casesOn lkp (const false)
-    (ite (Primrec.eq.comp op (const 0))
-      (const true) (const false)).to₂).of_eq fun ⟨pv, qv⟩ => ?_
-  rcases hl : BinaryMachine.lookup pv qv (some true) with _ | ⟨_, _ | _⟩ <;> simp [acceptsState, hl]
+    (Primrec.ite (Primrec.eq.comp op (const 0)) (const true) (const false)).to₂).of_eq fun ⟨pv, qv⟩ => ?_
+  rcases hl : lookup pv qv (some true) with _ | ⟨_, _ | _⟩ <;> simp [acceptsState, hl]
 
 private theorem transTargetMatch_primrec :
-    Primrec (fun x : (BinaryMachine.Program × (Nat × Nat)) × (Nat × BinaryMachine.Symbol) =>
+    Primrec (fun x : (Program × (Nat × Nat)) × (Nat × Symbol) =>
       transTargetMatch x.1.1 x.1.2.1 x.1.2.2 x.2.1 x.2.2) := by
-  let Dom := (BinaryMachine.Program × (Nat × Nat)) × (Nat × BinaryMachine.Symbol)
+  let Dom := (Program × (Nat × Nat)) × (Nat × Symbol)
   let _ : Primcodable Dom := inferInstance
   have p : Primrec (fun x : Dom => x.1.1) := fst.comp fst
   have mode : Primrec (fun x : Dom => x.1.2.1) := fst.comp (snd.comp fst)
   have target : Primrec (fun x : Dom => x.1.2.2) := snd.comp (snd.comp fst)
   have qs : Primrec (fun x : Dom => x.2) := snd
   have qo := classifyTrans_primrec.comp (p.pair qs)
-  refine (ite (Primrec.eq.comp mode (const 0))
-    ((Primrec.eq.comp (fst.comp qo) target).decide)
+  refine (Primrec.ite (Primrec.eq.comp mode (const 0)) ((Primrec.eq.comp (fst.comp qo) target).decide)
     ((Primrec.eq.comp (snd.comp qo) target).decide)).of_eq fun ⟨⟨pv, mv, tv⟩, ⟨qv, sv⟩⟩ => ?_
   apply Bool.eq_iff_iff.mpr; by_cases hm : mv = 0 <;> simp [transTargetMatch, hm, beq_iff_eq]
 
 private theorem dotAndStep_primrec : Primrec₂ dotAndStep := by
   let Dom := ((Nat × Nat) × (List Nat × List Nat)) × (List BGate × Nat)
-  let _ : Primcodable Dom := inferInstance
   have c1 : Primrec (fun x : Dom => x.1.1) := fst.comp fst
   have c2 : Primrec (fun x : Dom => x.1.2) := snd.comp fst
   have gs : Primrec (fun x : Dom => x.2.1) := fst.comp snd
   have i : Primrec (fun x : Dom => x.2.2) := snd.comp snd
   have fWire := snd.comp c1
-  exact emitAnd_prim (fst.comp c1) gs
-    (wireAt_prim (fst.comp c2) fWire i) (wireAt_prim (snd.comp c2) fWire i)
+  exact emitAnd_prim (fst.comp c1) gs (wireAt_prim (fst.comp c2) fWire i) (wireAt_prim (snd.comp c2) fWire i)
 
 private theorem emitDot_prim {α : Type} [Primcodable α] {m fWire K : α → Nat}
     {gs₀ : α → List BGate} {xs ys : α → List Nat}
@@ -4185,22 +4130,19 @@ private theorem emitDot_prim {α : Type} [Primcodable α] {m fWire K : α → Na
 
 private theorem stateRowStep_primrec : Primrec₂ stateRowStep := by
   let Dom := StateRowCtx × (List BGate × Nat)
-  let _ : Primcodable Dom := inferInstance
   have pmt : Primrec (fun x : Dom => x.1.1) := fst.comp fst
   have r0 : Primrec (fun x : Dom => x.1.2) := snd.comp fst
   have gs : Primrec (fun x : Dom => x.2.1) := fst.comp snd
   have q : Primrec (fun x : Dom => x.2.2) := snd.comp snd
   have r1 := snd.comp r0; have r2 := snd.comp r1; have r3 := snd.comp r2
   have m := fst.comp r0; have fWire := fst.comp r1
-  have mkW (s : BinaryMachine.Symbol) {w : Dom → Nat} (hw : Primrec w) :=
-    ite (Primrec.eq.comp (transTargetMatch_primrec.comp (pmt.pair (q.pair (const s))))
-      (const true)) hw fWire
-  have g1 := emitOr_prim m gs
-    (mkW none (fst.comp r2)) (mkW (some false) (fst.comp r3))
+  have mkW (s : Symbol) {w : Dom → Nat} (hw : Primrec w) :=
+    Primrec.ite (Primrec.eq.comp (transTargetMatch_primrec.comp (pmt.pair (q.pair (const s)))) (const true)) hw fWire
+  have g1 := emitOr_prim m gs (mkW none (fst.comp r2)) (mkW (some false) (fst.comp r3))
   exact emitOr_prim m (fst.comp g1) (snd.comp g1) (mkW (some true) (snd.comp r3))
 
 private theorem emitStateSymPred_prim {α : Type} [Primcodable α]
-    {p : α → BinaryMachine.Program} {mode target m fWire sym0 sym1 sym2 Q : α → Nat}
+    {p : α → Program} {mode target m fWire sym0 sym1 sym2 Q : α → Nat}
     {qWires : α → List Nat} {gs₀ : α → List BGate}
     (hp : Primrec p) (hmode : Primrec mode) (htarget : Primrec target)
     (hm : Primrec m) (hf : Primrec fWire)
@@ -4208,40 +4150,30 @@ private theorem emitStateSymPred_prim {α : Type} [Primcodable α]
     (hqw : Primrec qWires) (hQ : Primrec Q) (hgs : Primrec gs₀) :
     Primrec (fun a => emitStateSymPred (p a) (mode a) (target a) (m a) (fWire a)
       (sym0 a) (sym1 a) (sym2 a) (qWires a) (Q a) (gs₀ a)) := by
-  let _ : Primcodable StateRowCtx := inferInstance
   have ctx := (hp.pair (hmode.pair htarget)).pair (hm.pair (hf.pair (hs0.pair (hs1.pair hs2))))
   have mr := emitMapRange_prim stateRowStep_primrec ctx hgs hQ
   exact emitDot_prim hm hf (fst.comp mr) hqw (snd.comp mr) hQ
 
 private theorem nextQRowStep_primrec : Primrec₂ nextQRowStep := by
-  let Dom := ((BinaryMachine.Program × Nat) × ((Nat × (Nat × (Nat × Nat))) × (List Nat × Nat))) ×
-    (List BGate × Nat)
-  let _ : Primcodable Dom := inferInstance
+  let Dom := ((Program × Nat) × ((Nat × (Nat × (Nat × Nat))) × (List Nat × Nat))) × (List BGate × Nat)
   have c1 : Primrec (fun x : Dom => x.1.1) := fst.comp fst
   have c2 : Primrec (fun x : Dom => x.1.2) := snd.comp fst
   have gs : Primrec (fun x : Dom => x.2.1) := fst.comp snd
   have q' : Primrec (fun x : Dom => x.2.2) := snd.comp snd
-  have fs := fst.comp c2; have fs1 := snd.comp fs; have fs2 := snd.comp fs1
-  have qQ := snd.comp c2
-  exact emitStateSymPred_prim (fst.comp c1) (const 0) q'
-    (snd.comp c1) (fst.comp fs) (fst.comp fs1)
-    (fst.comp fs2) (snd.comp fs2)
-    (fst.comp qQ) (snd.comp qQ) gs
+  have fs := fst.comp c2; have fs1 := snd.comp fs; have fs2 := snd.comp fs1; have qQ := snd.comp c2
+  exact emitStateSymPred_prim (fst.comp c1) (const 0) q' (snd.comp c1) (fst.comp fs)
+    (fst.comp fs1) (fst.comp fs2) (snd.comp fs2) (fst.comp qQ) (snd.comp qQ) gs
 
 private theorem posUpdateStep_primrec : Primrec₂ posUpdateStep := by
   let Dom := PosUpdateCtx × (List BGate × Nat)
-  let _ : Primcodable Dom := inferInstance
   have c1 : Primrec (fun x : Dom => x.1.1) := fst.comp fst
   have c2 : Primrec (fun x : Dom => x.1.2) := snd.comp fst
   have gs : Primrec (fun x : Dom => x.2.1) := fst.comp snd
   have i : Primrec (fun x : Dom => x.2.2) := snd.comp snd
-  have mv := fst.comp c2; have wp := snd.comp c2
-  have m := fst.comp c1; have fWire := snd.comp c1
+  have mv := fst.comp c2; have wp := snd.comp c2; have m := fst.comp c1; have fWire := snd.comp c1
   have posWires := snd.comp wp
-  have pLeft := ite (nat_lt.comp (succ.comp i) (fst.comp wp))
-    (wireAt_prim posWires fWire (succ.comp i)) fWire
-  have pRight := ite (nat_lt.comp (const 0) i)
-    (wireAt_prim posWires fWire (pred.comp i)) fWire
+  have pLeft := ite (nat_lt.comp (succ.comp i) (fst.comp wp)) (wireAt_prim posWires fWire (succ.comp i)) fWire
+  have pRight := ite (nat_lt.comp (const 0) i) (wireAt_prim posWires fWire (pred.comp i)) fWire
   have a1 := emitAnd_prim m gs (fst.comp mv) (wireAt_prim posWires fWire i)
   have a2 := emitAnd_prim m (fst.comp a1) (fst.comp (snd.comp mv)) pLeft
   have a3 := emitAnd_prim m (fst.comp a2) (snd.comp (snd.comp mv)) pRight
@@ -4250,17 +4182,13 @@ private theorem posUpdateStep_primrec : Primrec₂ posUpdateStep := by
 
 private theorem cellUpdateStep_primrec : Primrec₂ cellUpdateStep := by
   let Dom := CellUpdateCtx × (List BGate × Nat)
-  let _ : Primcodable Dom := inferInstance
   have c1 : Primrec (fun x : Dom => x.1.1) := fst.comp fst
   have c2 : Primrec (fun x : Dom => x.1.2) := snd.comp fst
   have gs : Primrec (fun x : Dom => x.2.1) := fst.comp snd
   have i : Primrec (fun x : Dom => x.2.2) := snd.comp snd
-  have wn := fst.comp c2; have po := snd.comp c2
-  have m := fst.comp c1; have fWire := snd.comp c1
-  have cw := emitAnd_prim m gs
-    (wireAt_prim (fst.comp po) fWire i) (fst.comp wn)
-  exact emitMux_prim m (fst.comp cw) (snd.comp cw)
-    (snd.comp wn) (wireAt_prim (snd.comp po) fWire i)
+  have wn := fst.comp c2; have po := snd.comp c2; have m := fst.comp c1; have fWire := snd.comp c1
+  have cw := emitAnd_prim m gs (wireAt_prim (fst.comp po) fWire i) (fst.comp wn)
+  exact emitMux_prim m (fst.comp cw) (snd.comp cw) (snd.comp wn) (wireAt_prim (snd.comp po) fWire i)
 
 private theorem stepReadHead_prim {α : Type} [Primcodable α] {m fWire W : α → Nat}
     {gs0 : α → List BGate} {pw iw bw : α → List Nat}
@@ -4273,11 +4201,10 @@ private theorem stepReadHead_prim {α : Type} [Primcodable α] {m fWire W : α �
   have rNotHb := emitNot_prim hm (fst.comp rSym0) (snd.comp rHb)
   have rSym1 := emitAnd_prim hm (fst.comp rNotHb) (snd.comp rHis) (snd.comp rNotHb)
   have rSym2 := emitAnd_prim hm (fst.comp rSym1) (snd.comp rHis) (snd.comp rHb)
-  exact (fst.comp rSym2).pair
-    ((snd.comp rSym0).pair ((snd.comp rSym1).pair (snd.comp rSym2)))
+  exact (fst.comp rSym2).pair ((snd.comp rSym0).pair ((snd.comp rSym1).pair (snd.comp rSym2)))
 
 private theorem stepControlOps_prim {α : Type} [Primcodable α]
-    {p : α → BinaryMachine.Program} {m fWire Q s0 s1 s2 : α → Nat}
+    {p : α → Program} {m fWire Q s0 s1 s2 : α → Nat}
     {qw : α → List Nat} {gs6 : α → List BGate}
     (hp : Primrec p) (hm : Primrec m) (hf : Primrec fWire) (hQ : Primrec Q)
     (hs0 : Primrec s0) (hs1 : Primrec s1) (hs2 : Primrec s2)
@@ -4287,18 +4214,14 @@ private theorem stepControlOps_prim {α : Type} [Primcodable α]
     ((hp.pair hm).pair ((hf.pair (hs0.pair (hs1.pair hs2))).pair (hqw.pair hQ))) hgs hQ
   have opP (k : Nat) {g : α → List BGate} (hg : Primrec g) :=
     emitStateSymPred_prim hp (const 1) (const k) hm hf hs0 hs1 hs2 hqw hQ hg
-  have rOp1 := opP 1 (fst.comp rQW)
-  have rOp2 := opP 2 (fst.comp rOp1)
-  have rOp3 := opP 3 (fst.comp rOp2)
-  have rOp4 := opP 4 (fst.comp rOp3)
-  have rOp5 := opP 5 (fst.comp rOp4)
+  have rOp1 := opP 1 (fst.comp rQW); have rOp2 := opP 2 (fst.comp rOp1)
+  have rOp3 := opP 3 (fst.comp rOp2); have rOp4 := opP 4 (fst.comp rOp3); have rOp5 := opP 5 (fst.comp rOp4)
   have rMove := emitOr_prim hm (fst.comp rOp5) (snd.comp rOp1) (snd.comp rOp2)
   have rStay := emitNot_prim hm (fst.comp rMove) (snd.comp rMove)
   have rWFT := emitOr_prim hm (fst.comp rStay) (snd.comp rOp4) (snd.comp rOp5)
   have rWr := emitOr_prim hm (fst.comp rWFT) (snd.comp rOp3) (snd.comp rWFT)
   exact (fst.comp rWr).pair ((snd.comp rQW).pair ((snd.comp rStay).pair
-    ((snd.comp rOp1).pair ((snd.comp rOp2).pair
-      ((snd.comp rWr).pair ((snd.comp rWFT).pair (snd.comp rOp5)))))))
+    ((snd.comp rOp1).pair ((snd.comp rOp2).pair ((snd.comp rWr).pair ((snd.comp rWFT).pair (snd.comp rOp5)))))))
 
 private theorem stepUpdateTape_prim {α : Type} [Primcodable α]
     {m fWire W wStay wOp1 wOp2 wWr wWFT wOp5 : α → Nat}
@@ -4310,53 +4233,36 @@ private theorem stepUpdateTape_prim {α : Type} [Primcodable α]
     Primrec (fun a => stepUpdateTape (m a) (fWire a) (W a)
       (wStay a) (wOp1 a) (wOp2 a) (wWr a) (wWFT a) (wOp5 a)
       (pw a) (iw a) (bw a) (gs16 a)) := by
-  let _ : Primcodable PosUpdateCtx := inferInstance
-  let _ : Primcodable CellUpdateCtx := inferInstance
   have mf := hm.pair hf
-  have rPos := emitMapRange_prim posUpdateStep_primrec
-    (mf.pair ((hst.pair (ho1.pair ho2)).pair (hW.pair hpw))) hgs hW
-  have rIs := emitMapRange_prim cellUpdateStep_primrec
-    (mf.pair ((hwr.pair hwft).pair (hpw.pair hiw))) (fst.comp rPos) hW
-  have rBit := emitMapRange_prim cellUpdateStep_primrec
-    (mf.pair ((hwr.pair ho5).pair (hpw.pair hbw))) (fst.comp rIs) hW
-  exact (fst.comp rBit).pair
-    ((snd.comp rPos).pair ((snd.comp rIs).pair (snd.comp rBit)))
+  have rPos := emitMapRange_prim posUpdateStep_primrec (mf.pair ((hst.pair (ho1.pair ho2)).pair (hW.pair hpw))) hgs hW
+  have rIs := emitMapRange_prim cellUpdateStep_primrec (mf.pair ((hwr.pair hwft).pair (hpw.pair hiw))) (fst.comp rPos) hW
+  have rBit := emitMapRange_prim cellUpdateStep_primrec (mf.pair ((hwr.pair ho5).pair (hpw.pair hbw))) (fst.comp rIs) hW
+  exact (fst.comp rBit).pair ((snd.comp rPos).pair ((snd.comp rIs).pair (snd.comp rBit)))
 
 private theorem stepCircuit_primrec :
-    Primrec (fun x : (BinaryMachine.Program × (Nat × (Nat × (Nat × Nat)))) × WireState =>
+    Primrec (fun x : (Program × (Nat × (Nat × (Nat × Nat)))) × WireState =>
       stepCircuit x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2.1 x.1.2.2.2.2 x.2) := by
-  let Dom := (BinaryMachine.Program × (Nat × (Nat × (Nat × Nat)))) × WireState
-  let _ : Primcodable Dom := inferInstance
+  let Dom := (Program × (Nat × (Nat × (Nat × Nat)))) × WireState
   have c1 : Primrec (fun x : Dom => x.1) := fst
   have r1 := snd.comp c1; have r2 := snd.comp r1; have r3 := snd.comp r2
-  have m := fst.comp r1; have fWire := fst.comp r2
-  have Q := fst.comp r3; have W := snd.comp r3
+  have m := fst.comp r1; have fWire := fst.comp r2; have Q := fst.comp r3; have W := snd.comp r3
   have ws : Primrec (fun x : Dom => x.2) := snd
   have tapes := snd.comp (snd.comp ws)
-  have pw := fst.comp tapes
-  have iw := fst.comp (snd.comp tapes)
-  have bw := snd.comp (snd.comp tapes)
+  have pw := fst.comp tapes; have iw := fst.comp (snd.comp tapes); have bw := snd.comp (snd.comp tapes)
   have rh := stepReadHead_prim m fWire W (fst.comp ws) pw iw bw
   have rc := stepControlOps_prim (fst.comp c1) m fWire Q
-    (fst.comp (snd.comp rh))
-    (fst.comp (snd.comp (snd.comp rh)))
-    (snd.comp (snd.comp (snd.comp rh)))
+    (fst.comp (snd.comp rh)) (fst.comp (snd.comp (snd.comp rh))) (snd.comp (snd.comp (snd.comp rh)))
     (fst.comp (snd.comp ws)) (fst.comp rh)
-  have o0 := snd.comp (snd.comp rc)
-  have o1 := snd.comp o0; have o2 := snd.comp o1
+  have o0 := snd.comp (snd.comp rc); have o1 := snd.comp o0; have o2 := snd.comp o1
   have o3 := snd.comp o2; have o4 := snd.comp o3
-  have rt := stepUpdateTape_prim m fWire W
-    (fst.comp o0) (fst.comp o1) (fst.comp o2)
-    (fst.comp o3) (fst.comp o4) (snd.comp o4)
-    pw iw bw (fst.comp rc)
+  have rt := stepUpdateTape_prim m fWire W (fst.comp o0) (fst.comp o1) (fst.comp o2)
+    (fst.comp o3) (fst.comp o4) (snd.comp o4) pw iw bw (fst.comp rc)
   exact (fst.comp rt).pair ((fst.comp (snd.comp rc)).pair (snd.comp rt))
 
 private theorem runStepCircuit_primrec :
-    Primrec (fun x : (BinaryMachine.Program × (Nat × (Nat × (Nat × Nat)))) × (WireState × Nat) =>
-      runStepCircuit x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2.1 x.1.2.2.2.2 x.2.1 x.2.2) := by
-  let _ : Primcodable ((BinaryMachine.Program × (Nat × (Nat × (Nat × Nat)))) × (WireState × Nat)) := inferInstance
-  let _ : Primcodable WireState := inferInstance
-  exact Primrec.nat_rec' (snd.comp snd) (fst.comp snd)
+    Primrec (fun x : (Program × (Nat × (Nat × (Nat × Nat)))) × (WireState × Nat) =>
+      runStepCircuit x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2.1 x.1.2.2.2.2 x.2.1 x.2.2) :=
+  nat_rec' (snd.comp snd) (fst.comp snd)
     (stepCircuit_primrec.comp
       ((fst.comp fst).pair (snd.comp snd))).to₂
 
@@ -4400,14 +4306,12 @@ private theorem initWireState_primrec :
   have qWires0 : Primrec (fun a : Dom =>
       (List.range a.2.2.2.1).map fun q => if q == 0 then a.2.1 + 1 else a.2.1) :=
     (list_map (list_range.comp Q)
-      (ite (Primrec.eq.comp dz2 (const 0))
-        (tWire.comp fst) (m.comp fst)).to₂).of_eq fun a =>
+      (Primrec.ite (Primrec.eq.comp dz2 (const 0)) (tWire.comp fst) (m.comp fst)).to₂).of_eq fun a =>
       List.map_congr_left fun q _ => by by_cases hq : q = 0 <;> simp [hq]
   have posWires0 : Primrec (fun a : Dom =>
       (List.range a.2.2.2.2).map fun i => if i == a.2.2.1 then a.2.1 + 1 else a.2.1) :=
     (list_map (list_range.comp W)
-      (ite (Primrec.eq.comp dz2 dT)
-        (tWire.comp fst) (m.comp fst)).to₂).of_eq fun a =>
+      (Primrec.ite (Primrec.eq.comp dz2 dT) (tWire.comp fst) (m.comp fst)).to₂).of_eq fun a =>
       List.map_congr_left fun i _ => by by_cases hi : i = a.2.2.1 <;> simp [hi]
   have isSomeWires0 : Primrec (fun a : Dom =>
       (List.range a.2.2.2.2).map fun i =>
@@ -4416,65 +4320,55 @@ private theorem initWireState_primrec :
       (cond (((nat_le.comp dT dz2).and (nat_lt.comp dz2 dEnd)).decide)
         (tWire.comp fst) (m.comp fst)).to₂).of_eq fun a =>
       List.map_congr_left fun i _ => by by_cases hc : a.2.2.1 ≤ i ∧ i < a.2.2.1 + a.1.length + a.2.1 <;> simp [hc]
-  have ctxB := (m.comp fst).pair ((tWire.comp fst).pair (dT.pair
-    ((list_length.comp (x.comp fst)).pair (m.comp fst))))
-  have bitWires0 := list_map (list_range.comp W)
-    (initBitWire_primrec.comp (ctxB.pair ((x.comp fst).pair dz2))).to₂
+  have ctxB := (m.comp fst).pair ((tWire.comp fst).pair (dT.pair ((list_length.comp (x.comp fst)).pair (m.comp fst))))
+  have bitWires0 := list_map (list_range.comp W) (initBitWire_primrec.comp (ctxB.pair ((x.comp fst).pair dz2))).to₂
   exact (const ([(1, (0, 0)), (0, (0, 0))] : List BGate)).pair
     (qWires0.pair (posWires0.pair (isSomeWires0.pair bitWires0)))
 
 /-- `tableauDAG` is primitive recursive in `(p, (x, (m, T)))`. -/
 theorem tableauDAG_primrec :
-    Primrec (fun a : BinaryMachine.Program × (Word × (Nat × Nat)) =>
+    Primrec (fun a : Program × (Word × (Nat × Nat)) =>
       tableauDAG a.1 a.2.1 a.2.2.1 a.2.2.2) := by
-  let Dom := BinaryMachine.Program × (Word × (Nat × Nat))
-  let _ : Primcodable Dom := inferInstance
+  let Dom := Program × (Word × (Nat × Nat))
   have p : Primrec (fun a : Dom => a.1) := fst
   have x : Primrec (fun a : Dom => a.2.1) := fst.comp snd
   have mT : Primrec (fun a : Dom => a.2.2) := snd.comp snd
   have m := fst.comp mT; have T := snd.comp mT
   have Q := succ.comp (list_length.comp p)
-  have W := nat_add.comp (nat_add.comp
-    (nat_add.comp (nat_mul.comp (const 2) T) (list_length.comp x)) m)
-    (const 2)
+  have W := nat_add.comp (nat_add.comp (nat_add.comp (nat_mul.comp (const 2) T) (list_length.comp x)) m) (const 2)
   have wsT := runStepCircuit_primrec.comp ((p.pair (m.pair (m.pair (Q.pair W)))).pair
     ((initWireState_primrec.comp (x.pair (m.pair (T.pair (Q.pair W))))).pair T))
   have tapesT := snd.comp (snd.comp wsT)
-  have rh := stepReadHead_prim m m W (fst.comp wsT)
-    (fst.comp tapesT) (fst.comp (snd.comp tapesT))
+  have rh := stepReadHead_prim m m W (fst.comp wsT) (fst.comp tapesT) (fst.comp (snd.comp tapesT))
     (snd.comp (snd.comp tapesT))
   have qWiresT := fst.comp (snd.comp wsT)
   let ADom := Dom × Nat
-  let _ : Primcodable ADom := inferInstance
   have aq : Primrec (fun z : ADom => z.2) := snd
   have accWires := list_map (list_range.comp Q)
-    (ite (Primrec.eq.comp (acceptsState_primrec.comp (p.comp fst) aq) (const true))
-      (wireAt_prim (qWiresT.comp fst) (m.comp fst) aq)
-      (m.comp fst)).to₂
+    (Primrec.ite (Primrec.eq.comp (acceptsState_primrec.comp (p.comp fst) aq) (const true))
+      (wireAt_prim (qWiresT.comp fst) (m.comp fst) aq) (m.comp fst)).to₂
   have rAcc := emitOrList_prim m m (fst.comp rh) accWires
-  exact emitAnd_prim m (fst.comp rAcc)
-    (snd.comp (snd.comp (snd.comp rh))) (snd.comp rAcc)
+  exact emitAnd_prim m (fst.comp rAcc) (snd.comp (snd.comp (snd.comp rh))) (snd.comp rAcc)
 
 /-- `compileTableauWord` is primitive recursive in `(p, (x, (m, T)))`. -/
 theorem compileTableauWord_primrec :
-    Primrec (fun a : BinaryMachine.Program × (Word × (Nat × Nat)) =>
+    Primrec (fun a : Program × (Word × (Nat × Nat)) =>
       compileTableauWord a.1 a.2.1 a.2.2.1 a.2.2.2) :=
-  encodeDAGWord_primrec.comp
-    ((fst.comp (snd.comp snd)).pair tableauDAG_primrec)
+  encodeDAGWord_primrec.comp ((fst.comp (snd.comp snd)).pair tableauDAG_primrec)
 
 end PrimrecTableau
 
 /-- Binary language `L : Word → Bool` belongs to `InP` iff some `BinaryMachine.Program` decides `L x` within step bound `c * (x.length + 1) ^ k`. -/
 def InP (L : Word → Bool) : Prop :=
-  ∃ (p : BinaryMachine.Program) (c k : Nat),
-    ∀ x : Word, BinaryMachine.evaluate p x (c * (x.length + 1) ^ k) = some (L x)
+  ∃ (p : Program) (c k : Nat),
+    ∀ x : Word, evaluate p x (c * (x.length + 1) ^ k) = some (L x)
 
 /-- Binary language `L : Word → Bool` belongs to `InNP` iff some `BinaryMachine.Program` verifier accepts `x ++ w` in polynomial time for some witness `w` of exact polynomial length `cw * (x.length + 1) ^ kw` iff `L x = true`. -/
 def InNP (L : Word → Bool) : Prop :=
-  ∃ (p : BinaryMachine.Program) (cw kw ct kt : Nat),
+  ∃ (p : Program) (cw kw ct kt : Nat),
     ∀ x : Word, L x = true ↔
       ∃ w : Word, w.length = cw * (x.length + 1) ^ kw ∧
-        BinaryMachine.evaluate p (x ++ w) (ct * (x.length + 1) ^ kt) = some true
+        evaluate p (x ++ w) (ct * (x.length + 1) ^ kt) = some true
 
 /-- Polynomial-size primitive-recursive many-one reducibility between binary languages `L₁` and `L₂`. -/
 def PolyPrimrecReduces (L₁ L₂ : Word → Bool) : Prop :=
@@ -4486,29 +4380,34 @@ def PolyPrimrecReduces (L₁ L₂ : Word → Bool) : Prop :=
 theorem inP_satWord_iff_satExists :
     InP satWord ↔ satExists.Evalb (M := Nat) ![] := by
   rw [satExists_nat_iff]
-  exact ⟨fun ⟨p, c, k, hp⟩ => ⟨Encodable.encode p, c, k, fun xs => by simp [hp xs]⟩,
-    fun ⟨e, c, k, he⟩ => ⟨BinaryMachine.decodeProgram e, c, k, he⟩⟩
+  constructor
+  · rintro ⟨p, c, k, hp⟩
+    exact ⟨Encodable.encode p, c, k, fun xs => by simp [hp xs]⟩
+  · rintro ⟨e, c, k, he⟩
+    exact ⟨decodeProgram e, c, k, he⟩
 
 /-- Cook-Levin reduction: every language `L` satisfying `InNP L` admits a polynomial-size primitive-recursive many-one reduction (`PolyPrimrecReduces L satWord`) to `satWord`. -/
 theorem inNP_polyPrimrecReduces_satWord {L : Word → Bool} (hL : InNP L) :
     PolyPrimrecReduces L satWord := by
   rcases hL with ⟨p, cw, kw, ct, kt, hp⟩
+  open Primrec in
   let polyP (c k : Nat) : Primrec (fun x : Word => c * (x.length + 1) ^ k) :=
-    Primrec.nat_mul.comp (Primrec.const c)
-      (ClockedDiagonal.pow_primrec.comp (Primrec.succ.comp Primrec.list_length) (Primrec.const k))
+    nat_mul.comp (const c) (ClockedDiagonal.pow_primrec.comp (succ.comp list_length) (const k))
   let mw (x : Word) : Nat := cw * (x.length + 1) ^ kw
   let Tw (x : Word) : Nat := ct * (x.length + 1) ^ kt
-  have hcomp := compileTableauWord_primrec.comp ((Primrec.const p).pair (Primrec.id.pair ((polyP cw kw).pair (polyP ct kt))))
+  have hcomp := open Primrec in compileTableauWord_primrec.comp ((const p).pair (Primrec.id.pair ((polyP cw kw).pair (polyP ct kt))))
   let K := kw + kt + 1
   let B := p.length + cw + ct + 2
   refine ⟨fun x => compileTableauWord p x (mw x) (Tw x), 91000000 * B ^ 6, 6 * K, hcomp,
     fun x => ?_, fun x => Bool.eq_iff_iff.mpr ((hp x).trans (satWord_compileTableauWord_iff p x (mw x) (Tw x)).symm)⟩
   set N := x.length + 1
   have hN1 : 1 ≤ N := by omega
-  have hmw_le : mw x ≤ cw * N ^ K := Nat.mul_le_mul_left cw (Nat.pow_le_pow_right hN1 (by omega))
-  have hTw_le : Tw x ≤ ct * N ^ K := Nat.mul_le_mul_left ct (Nat.pow_le_pow_right hN1 (by omega))
-  have hp_le : p.length ≤ p.length * N ^ K := by simpa using Nat.mul_le_mul_left p.length (Nat.one_le_pow K N hN1)
-  have hx_le : x.length + 1 ≤ 1 * N ^ K := by simpa [N] using Nat.pow_le_pow_right hN1 (by omega : 1 ≤ K)
+  have hpow (c k : Nat) (hk : k ≤ K) : c * N ^ k ≤ c * N ^ K :=
+    Nat.mul_le_mul_left c (Nat.pow_le_pow_right hN1 hk)
+  have hmw_le : mw x ≤ cw * N ^ K := hpow cw kw (by omega)
+  have hTw_le : Tw x ≤ ct * N ^ K := hpow ct kt (by omega)
+  have hp_le := Nat.le_mul_of_pos_right p.length (Nat.one_le_pow K N hN1)
+  have hx_le : x.length + 1 ≤ 1 * N ^ K := by simpa [N] using hpow 1 1 (by omega : 1 ≤ K)
   have hB_exp : B * N ^ K = p.length * N ^ K + cw * N ^ K + ct * N ^ K + 2 * N ^ K := by simp [B, Nat.add_mul]
   have h6 : (p.length + x.length + mw x + Tw x + 1) ^ 6 ≤ B ^ 6 * N ^ (6 * K) := by
     simpa [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm K 6] using Nat.pow_le_pow_left (by omega : _ ≤ B * N ^ K) 6
