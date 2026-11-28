@@ -395,6 +395,9 @@ PNP.SATQuestions
 PNP.SATTimeSpaceTradeoff
 PNP.SATUniversalSearch
 PNP.SanthanamMA1LowerBound
+PNP.SecondOrderPSpaceExpArith
+PNP.SecondOrderPSpaceExpArithCore
+PNP.SecondOrderPSpaceExpArithDefinability
 PNP.SelectedDispatchCandidate
 PNP.SelectedListDecoder
 PNP.SelectorCost

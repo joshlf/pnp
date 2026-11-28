@@ -1,6 +1,7 @@
-✔ [3235/3239] Built PNP.WilkieParisExpIndependence (18s)
-✔ [3236/3239] Built PNP.PudlakFinitisticConsistencyBounds (15s)
-✔ [3237/3239] Built PNP (4.2s)
-ℹ [3238/3239] Built PNP.AxiomAudit (141s)
-info: PNP/AxiomAudit.lean:450:0: AXIOM_AUDIT_OK declarations=128161 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3239 jobs).
+✔ [3237/3242] Built PNP.SecondOrderPSpaceExpArithCore (13s)
+✔ [3238/3242] Built PNP.SecondOrderPSpaceExpArithDefinability (6.1s)
+✔ [3239/3242] Built PNP.SecondOrderPSpaceExpArith (20s)
+✔ [3240/3242] Built PNP (4.6s)
+ℹ [3241/3242] Built PNP.AxiomAudit (132s)
+info: PNP/AxiomAudit.lean:453:0: AXIOM_AUDIT_OK declarations=130854 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3242 jobs).

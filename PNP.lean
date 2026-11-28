@@ -394,6 +394,9 @@ import PNP.SATQuestions
 import PNP.SATTimeSpaceTradeoff
 import PNP.SATUniversalSearch
 import PNP.SanthanamMA1LowerBound
+import PNP.SecondOrderPSpaceExpArith
+import PNP.SecondOrderPSpaceExpArithCore
+import PNP.SecondOrderPSpaceExpArithDefinability
 import PNP.SelectedDispatchCandidate
 import PNP.SelectedListDecoder
 import PNP.SelectorCost

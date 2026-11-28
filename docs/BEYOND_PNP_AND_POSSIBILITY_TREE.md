@@ -1,6 +1,6 @@
-# Beyond-PNP Generalizations and Multi-Level Possibility Tree (`180` Post-Baseline Modules Total)
+# Beyond-PNP Generalizations and Multi-Level Possibility Tree (`183` Post-Baseline Modules Total)
 
-**Verified Snapshot:** `3,239` strict build jobs (`-DwarningAsError=true`), **`128,161` audited owned declarations** across **`447` proof/support modules** (`448` total `PNP/*.lean` files including `PNP/AxiomAudit.lean`), **`8 / 8` negative audit regressions**, and **`0` code diffs against any of the `267` baseline modules** (comment-only docstring updates preserve every non-comment Lean token 100% identically).
+**Verified Snapshot:** `3,242` strict build jobs (`-DwarningAsError=true`), **`130,854` audited owned declarations** across **`450` proof/support modules** (`451` total `PNP/*.lean` files including `PNP/AxiomAudit.lean`), **`8 / 8` negative audit regressions**, and **`0` code diffs against any of the `267` baseline modules** (comment-only docstring updates preserve every non-comment Lean token 100% identically).
 
 > **Scope & Honesty Boundary (`AGENTS.md`):** Ordinary unrelativized `P` versus `NP`, `NP` versus `coNP`, and ordinary `SAT` / `UNSAT` questions `OrdinaryQ1`–`OrdinaryQ4` and `OrdinaryCoNP_Q1`–`OrdinaryCoNP_Q4` remain genuinely open mathematical problems and are **not** resolved here. Every theorem below keeps `ℕ` truth, classical provability (`Peano`, `𝗜𝚺₁`, `𝗣𝗔⁻`), constructive provability (`StandardRoot.Heyting`, `OpenHeyting`, `OpenInduction.H`), recursion-theoretic computability (`Primrec`, `Partrec`), and step-counted physical execution (`BinaryMachine`, `OracleTapeMachine`, `OracleRAM`) strictly distinct.
 
@@ -113,7 +113,7 @@
 
 ---
 
-## 9. Phase-3 Level-15 Monotone, Derandomization & Bounded Arithmetic (`37` Modules)
+## 9. Phase-3 Level-15 Monotone, Derandomization & Bounded Arithmetic (`40` Modules)
 
 - **`PNP/MonotoneKWAndRazborovBarrier.lean` (`F15-MON`, `381/555` `Classical.choice`-free):** Proves Erdős–Rado Sunflower (`ℓ!(p-1)^ℓ`), Razborov/Alon–Boppana $2^{\Omega(n^{1/8})}$ & superpolynomial monotone `CLIQUE` lower bounds, choice-free Karchmer–Wigderson communication-depth vs. monotone formula-depth equivalence (`kw_monotone_depth_iff`), `DAGRes` `cliqueColoringSplitCNF` lower bound, and `parity_linear_interp_vs_monotone_inapprox`.
 - **`PNP/HardnessVsRandomnessNW.lean` (`F15-NW`, `492/578` `Classical.choice`-free):** Formalizes Nisan–Wigderson (1994) algebraic & greedy `(ℓ, a)`-designs, `NW_{S,f}` PRG & finite-counting Yao hybrid reconstruction (`C.size ≤ D.size + 3m·2^a`), `prBPP` derandomization + Korten `AVOID`, and bidirectional CAPP/hitting-set converse.
@@ -131,6 +131,7 @@
 - **`PNP/ProofComplexityGeneratorsCore.lean` & `PNP/ProofComplexityGenerators.lean` (`2` modules, `546/598` `Classical.choice`-free):** Mechanizes Krajíček (2004/2011) and Razborov (2015) proof complexity generators (`tauFormula`, `gameCNF`, `ttGen`, `nwGen`, `dwphpGen`), proving `hard_generator_implies_not_poly_bounded`, `razborov_krajicek_natural_proofs_vs_ef_ttGen`, `krajicek_dwphp_avoid_equivalence`, and `pv1_proves_dwphp_iff_kpt_witness`.
 - **`PNP/EFReflectionPrincipleCore.lean` & `PNP/EFReflectionPrinciple.lean` (`2` modules, `1,208/1,219` `Classical.choice`-free):** Formalizes Cook (1975) and Krajíček–Pudlák (1989) propositional reflection principles `rfnFormula P n m`, constructs explicit `O((n + m + 2)^3)` `EFDeriv` self-reflection proofs (`ef_proves_own_reflection_cubic`, `[propext, Quot.sound]`), proves bidirectional `EF` `p`-simulation ↔ `HasPolyRfn` and unconditional `ef_p_optimal_iff_ef_proves_all_sound_rfn`, and bridges `PV₁`/`S¹₂` reflection, canonical disjoint `NP`-pairs, and `OptimalProofSystems` (`ef_reflection_grand_synthesis`).
 - **`PNP/ExtendedAndSubstitutionFregeCore.lean` → `Basis` → `SFToEF` → `ExtendedAndSubstitutionFregeEquiv.lean` (`4` modules, `4,659/4,663` `Classical.choice`-free):** Mechanizes Cook–Reckhow (1979) Frege rule-set invariance (`cook_reckhow_frege_p_simulation`) and `{var, bot, imp} ↔ {¬, ∧, ∨}` basis invariance (`basisNegAndOr_frege_p_equiv`), Cook–Reckhow Theorem 4.10 (`sf01_p_simulates_ef`, `sf_p_simulates_ef`), Dowd (1985) / Krajíček–Pudlák (1989) backwards-MUX simulation (`ef_p_simulates_sf`, `ef_p_equiv_sf`), Krajíček Circuit Frege (`cf_p_simulates_ef`, `ef_p_simulates_cf`, `ef_p_equivalent_cf`), and the `TIER 1F` / `BoundedDepthFregeAndInterpolation` bridge (`frege_ef_sf_cf_grand_equivalence`).
+- **`PNP/SecondOrderPSpaceExpArithCore.lean` → `SecondOrderPSpaceExpArithDefinability.lean` → `SecondOrderPSpaceExpArith.lean` (`3` modules, `2,676/2,693` `Classical.choice`-free):** Mechanizes Buss (1986) second-order bounded arithmetic `V¹ ⊆ U¹₂ ⊆ V¹₂` (`P`/`PSPACE`/`EXP` witnessing), `TQBF` and Savitch midpoint-doubling definability closing `U¹₂ ↔ PSPACE` and `V¹₂ ↔ EXP`, Krajíček–Pudlák (1990) `U¹₂ → G` quantified propositional translation (`u12_translates_to_poly_fullG`), and bounded reverse-mathematics collapses (`v1_eq_u12_implies_p_eq_pspace`, `u12_eq_v12_implies_pspace_eq_exp`).
 
 ---
 
