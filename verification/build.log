@@ -1,7 +1,8 @@
-✔ [3274/3279] Built PNP.FregeTreeAndDepthCore (71s)
-✔ [3275/3279] Built PNP.SpiraFormulaBalancing (67s)
-✔ [3276/3279] Built PNP.FregeTreeAndLogDepthEquiv (58s)
-✔ [3277/3279] Built PNP (3.8s)
-ℹ [3278/3279] Built PNP.AxiomAudit (148s)
-info: PNP/AxiomAudit.lean:465:0: AXIOM_AUDIT_OK declarations=142201 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3279 jobs).
+✔ [3277/3283] Built PNP.BellantoniCookSafeRecCore (13s)
+✔ [3278/3283] Built PNP.PichSanthanamUnprovCore (12s)
+✔ [3279/3283] Built PNP.PichSanthanamMetaComplexity (5.2s)
+✔ [3280/3283] Built PNP.BellantoniCookFPCharacterization (16s)
+✔ [3281/3283] Built PNP (4.8s)
+ℹ [3282/3283] Built PNP.AxiomAudit (133s)
+info: PNP/AxiomAudit.lean:469:0: AXIOM_AUDIT_OK declarations=144003 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3283 jobs).

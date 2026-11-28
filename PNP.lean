@@ -49,6 +49,8 @@ import PNP.ArithmeticTapeValidity
 import PNP.ArithmeticTapeWords
 import PNP.ArithmeticTranslation
 import PNP.AvoidAndIntuitionisticBounds
+import PNP.BellantoniCookFPCharacterization
+import PNP.BellantoniCookSafeRecCore
 import PNP.BinaryAssignmentEnumeration
 import PNP.BinaryBlock
 import PNP.BinaryBooleanize
@@ -371,6 +373,8 @@ import PNP.PhysicalTMUniversalSim
 import PNP.PhysicalTMWordLib
 import PNP.PhysicalTMWordVM
 import PNP.Pi2AdviceVsSigma2Uniform
+import PNP.PichSanthanamMetaComplexity
+import PNP.PichSanthanamUnprovCore
 import PNP.PigeonholeTreeResolution
 import PNP.PrimitiveDiagonal
 import PNP.PrimitiveProofPredicate

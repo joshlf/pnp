@@ -50,6 +50,8 @@ PNP.ArithmeticTapeWords
 PNP.ArithmeticTranslation
 PNP.AuditSupport
 PNP.AvoidAndIntuitionisticBounds
+PNP.BellantoniCookFPCharacterization
+PNP.BellantoniCookSafeRecCore
 PNP.BinaryAssignmentEnumeration
 PNP.BinaryBlock
 PNP.BinaryBooleanize
@@ -372,6 +374,8 @@ PNP.PhysicalTMUniversalSim
 PNP.PhysicalTMWordLib
 PNP.PhysicalTMWordVM
 PNP.Pi2AdviceVsSigma2Uniform
+PNP.PichSanthanamMetaComplexity
+PNP.PichSanthanamUnprovCore
 PNP.PigeonholeTreeResolution
 PNP.PrimitiveDiagonal
 PNP.PrimitiveProofPredicate
