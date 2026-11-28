@@ -187,6 +187,8 @@ PNP.ConcreteBoundedArithSNARG
 PNP.ConsistencySwitch
 PNP.ConstructiveKarpLipton
 PNP.ConstructivePrenex
+PNP.CookUrquhartIPVOmegaRealizability
+PNP.CookUrquhartPVOmegaCore
 PNP.CounterexampleSearch
 PNP.DAGResolutionWidthSize
 PNP.DecoderResources

@@ -188,6 +188,8 @@ import PNP.ConcreteBoundedArithSNARG
 import PNP.ConsistencySwitch
 import PNP.ConstructiveKarpLipton
 import PNP.ConstructivePrenex
+import PNP.CookUrquhartIPVOmegaRealizability
+import PNP.CookUrquhartPVOmegaCore
 import PNP.CounterexampleSearch
 import PNP.DAGResolutionWidthSize
 import PNP.DecoderResources

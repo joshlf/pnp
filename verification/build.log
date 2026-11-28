@@ -1,6 +1,11 @@
-✔ [3231/3235] Built PNP.ModularBoundedArithCore (20s)
-✔ [3232/3235] Built PNP.ModularBoundedArithSeparations (24s)
-✔ [3233/3235] Built PNP (7.6s)
-ℹ [3234/3235] Built PNP.AxiomAudit (153s)
-info: PNP/AxiomAudit.lean:446:0: AXIOM_AUDIT_OK declarations=124798 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3235 jobs).
+✔ [3228/3237] Built PNP.KPTStudentTeacherCore (8.7s)
+✔ [3229/3237] Built PNP.T12PLSCore (9.6s)
+✔ [3230/3237] Built PNP.CookUrquhartPVOmegaCore (11s)
+✔ [3231/3237] Built PNP.KPTStudentTeacherAndT12PLS (14s)
+✔ [3232/3237] Built PNP.TFNPSubclassesCore (10s)
+✔ [3233/3237] Built PNP.CookUrquhartIPVOmegaRealizability (31s)
+✔ [3234/3237] Built PNP.TFNPBoundedArithLattice (26s)
+✔ [3235/3237] Built PNP (3.9s)
+ℹ [3236/3237] Built PNP.AxiomAudit (132s)
+info: PNP/AxiomAudit.lean:448:0: AXIOM_AUDIT_OK declarations=126259 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3237 jobs).
