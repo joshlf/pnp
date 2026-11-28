@@ -1,5 +1,7 @@
 # PNP: constructive provability and certificates
 
+> **Live Results Dashboard:** [Overview & Theorem Catalog](https://serve-dot-zipline.appspot.com/asset/c7550a38-1df7-59e5-8c92-a4b022c0c993/zpc/n5uwtwlbtgv/)
+
 A Lean 4 formalization of checked parts of the ChatGPT conversation
 *Constructive Proof of P NP*
 and its follow-up proposals. **Ordinary unrelativized P versus NP and ordinary SAT
@@ -10,6 +12,32 @@ unconditional class-level non-uniformity (`O09`, `#72`/`#74`) are proved over th
 primitive-recursive circuit-closure baseline `CircuitClosureOracle.bstar`
 (`docs/ARCHITECTURE_DECISION.md`, `#8`; distinct from `BoundedAcceptance.baseline`,
 which remains unchanged).
+
+## Original prompt
+
+> I have a hypothesis that *if* P = NP can be proven using classical logic, that implies
+> the existence of a *constructive* proof of that equality.
+>
+> In particular:
+>
+> - Assume a classical proof of P = NP
+> - Let Q be an NP-complete problem
+> - By the preceding proof, there exists a `q` which is a polynomial-time solution for Q
+> - `q` in and of itself constitutes a constructive proof of P = NP
+>
+> The only gap I see in this argument is that it’s possible that it might be impossible to
+> construct a proof that `q` solves Q. I haven’t convinced myself that there must
+> always exist *some* proof of `q` solving Q. Thus, a weaker form of the argument
+> is that: a classical proof of P = NP implies the existence of a constructive proof of P = NP
+> *or* implies that no polynomial-time solution to any NP-complete problem can be proven to
+> be a polynomial-time solution to that problem.
+>
+> Help me think through:
+>
+> - Is my logic sound?
+> - Is my weaker form of the argument sound?
+> - Is there any way to prove the stronger form of the argument?
+> - Is this a known result, or related to any known result?
 
 The ordinary-language consistency switch is formalized in actual PA: assuming
 PA consistency, PA proves that a solver-and-clock certificate exists but cannot
