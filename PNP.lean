@@ -199,6 +199,8 @@ import PNP.DispatchResult
 import PNP.DispatchSemantics
 import PNP.DispatchTableFacts
 import PNP.DispatchTableMetadata
+import PNP.EFReflectionPrinciple
+import PNP.EFReflectionPrincipleCore
 import PNP.EFTFNPCanonicalPair
 import PNP.EFTFNPCanonicalPairCore
 import PNP.EFTFNPCanonicalPairReflection
@@ -261,6 +263,8 @@ import PNP.IndexedBoolReaderRestoreConfinement
 import PNP.KPTStudentTeacherAndT12PLS
 import PNP.KPTStudentTeacherCore
 import PNP.KannanTheorem
+import PNP.KrajicekRandomForcingCore
+import PNP.KrajicekRandomForcingModels
 import PNP.KreiselNCI
 import PNP.LJPropositional
 import PNP.LanguageTransport
@@ -358,6 +362,8 @@ import PNP.ProbabilisticBoundedArithmeticAPX1
 import PNP.PromotionSelectorCandidate
 import PNP.ProofComplexityGenerators
 import PNP.ProofComplexityGeneratorsCore
+import PNP.PudlakCuttingPlanesLowerBound
+import PNP.PudlakRealMonotoneCore
 import PNP.RangeAvoidanceAndNktAsymmetry
 import PNP.RawProgramDiagonal
 import PNP.RawProgramSwitchSyntax

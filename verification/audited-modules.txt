@@ -200,6 +200,8 @@ PNP.DispatchResult
 PNP.DispatchSemantics
 PNP.DispatchTableFacts
 PNP.DispatchTableMetadata
+PNP.EFReflectionPrinciple
+PNP.EFReflectionPrincipleCore
 PNP.EFTFNPCanonicalPair
 PNP.EFTFNPCanonicalPairCore
 PNP.EFTFNPCanonicalPairReflection
@@ -262,6 +264,8 @@ PNP.IndexedBoolReaderRestoreConfinement
 PNP.KPTStudentTeacherAndT12PLS
 PNP.KPTStudentTeacherCore
 PNP.KannanTheorem
+PNP.KrajicekRandomForcingCore
+PNP.KrajicekRandomForcingModels
 PNP.KreiselNCI
 PNP.LJPropositional
 PNP.LanguageTransport
@@ -359,6 +363,8 @@ PNP.ProbabilisticBoundedArithmeticAPX1
 PNP.PromotionSelectorCandidate
 PNP.ProofComplexityGenerators
 PNP.ProofComplexityGeneratorsCore
+PNP.PudlakCuttingPlanesLowerBound
+PNP.PudlakRealMonotoneCore
 PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax
