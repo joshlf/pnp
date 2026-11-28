@@ -1,0 +1,354 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\lstdefinelanguage{Lean4}{
+  morekeywords={import,namespace,open,section,end,def,abbrev,theorem,lemma,structure,inductive,where,let,in,if,then,else,match,with,fun,forall,exists,by,exact,have,obtain,refine,by_cases,rfl,true,false,Prop,Type,Nat,Bool,List,Option,Fin},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{leanblue}\bfseries,
+  commentstyle=\color{leangray}\itshape,
+  stringstyle=\color{leangreen},
+  backgroundcolor=\color{leanbg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.6em,
+  xrightmargin=0.6em,
+  aboveskip=0.7em,
+  belowskip=0.7em,
+  literate=
+    {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1 {₃}{{$_3$}}1
+    {⁰}{{$^0$}}1 {¹}{{$^1$}}1 {²}{{$^2$}}1
+    {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
+    {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
+    {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
+    {·}{{$\cdot$}}1 {Õ}{{$\tilde{O}$}}1 {ℓ}{{$\ell$}}1 {…}{{$\dots$}}1
+}
+
+\newcommand{\ClassP}{\mathsf{P}}
+\newcommand{\ClassNP}{\mathsf{NP}}
+\newcommand{\ClasscoNP}{\mathsf{coNP}}
+\newcommand{\PPoly}{\mathsf{P}/\mathsf{poly}}
+\newcommand{\PH}{\mathsf{PH}}
+\newcommand{\PSPACE}{\mathsf{PSPACE}}
+\newcommand{\MAone}{\mathsf{MA}/1}
+\newcommand{\EprMA}{\mathsf{E}^{\mathrm{prMA}}}
+\newcommand{\SigmaE}[1]{\Sigma^E_{#1}}
+\newcommand{\SigmaP}[1]{\Sigma^p_{#1}}
+\newcommand{\PiP}[1]{\Pi^p_{#1}}
+\newcommand{\OM}{\mathsf{OM}}
+\newcommand{\ONP}{\mathsf{ONP}}
+\newcommand{\OMA}{\mathsf{OMA}}
+\newcommand{\OMIN}{\mathsf{OMIN}}
+\newcommand{\OtwoP}{\mathsf{O}_2^p}
+\newcommand{\StwoP}{\mathsf{S}_2^p}
+\newcommand{\Btwo}{B_2}
+\newcommand{\SIZE}{\mathsf{SIZE}}
+\newcommand{\SAT}{\mathsf{SAT}}
+\newcommand{\id}[1]{{\small\nolinkurl{#1}}}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_}
+\makeatother
+\emergencystretch=1.5em
+
+\title{\textbf{Uniform Clocked Turing-Machine Circuit Lower Bounds, Oblivious Collapse, Self-Reduction Refuters, and Machine-Grounded Algebrization in Lean~4}}
+
+\author{
+  Josh Liebow-Feeser\\
+  \texttt{hello@joshlf.com}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Formalizing complexity-theoretic collapses and circuit lower bounds over abstract polynomial-time predicates risks vacuity if the underlying uniformity model allows unclocked or non-constructive verifiers. We present a Lean~4 formalization across 30 published modules totaling 99,785 lines and 4,010 kernel-checked declarations (2,905 choice-free; zero \texttt{sorry}s; zero custom axioms) that grounds four major results directly on explicit, polynomial-time clocked Turing machines (\id{BinaryMachine.Program} and \id{AlgOracleMachine}). First, we bridge unary-variable SAT (\id{satWord}) and binary-indexed CNF SAT (\id{satWordBin}) in both $\ClassP$ and $\PPoly$, and formalize the Hirsch--Volkovich--Williams input-oblivious complexity lattice ($\ONP \subseteq \OM \subseteq \OMIN \cap \OtwoP$, $\PPoly$ ceiling, and $\SAT \in \PPoly \implies \PH \subseteq \OM$) together with a zero-excluded-middle finite-window dichotomy. Second, we discharge \id{KannanShamirBMRealizable} unconditionally to formalize Santhanam's $\MAone \not\subseteq \SIZE(n^k)$, easy-$\PSPACE$ $\EprMA$ near-maximum bounds, unconditional $\SigmaE{3}$ near-maximum $2^n/(8n)$ full-basis $\Btwo$ bounds, and the clocked alternation and constructive single-language Kannan hierarchy across $\SigmaP{3}$, $\StwoP$, $\OtwoP$, $\SigmaP{2}$, and $\StwoP/1$. Third, we construct polynomial-time clocked candidate-list and single-formula Gutfreund--Shaltiel--Ta-Shma SAT refuters yielding a nine-way equivalence for $\SAT \notin \ClassP$. Fourth, we formalize Aaronson--Wigderson algebrization natively on fixed per-length prime multilinear extensions and a 60-instruction clocked \id{AlgOracleMachine} Sumcheck verifier, proving both $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ and $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Mechanizing structural complexity theory in an interactive theorem prover requires strict discipline in how uniform complexity classes are defined. If a formalization abstracts a uniform machine class as an existential quantifier over total functions without explicit step-counted syntax and a universal evaluator, diagonalization and Karp--Lipton collapses can become vacuous or depend on uninstantiated realizability axioms. Even when concrete machines are used, encoding choices, such as unary variable indices in $\SAT$ instances, must be shown equivalent to standard binary-indexed encodings.
+
+Recent Lean~4 \citep{moura2021lean4} libraries have mechanized important foundational components of complexity theory. Notably, \id{cslib-frontier} \citep{barrett2026cslib} formalizes semantic two-language Kannan and Karp--Lipton theorems, Shamir's $\mathsf{IP}=\PSPACE$ protocol, fine-grained nondeterministic exponential time, Boolean gate counting and Lupanov bounds, Reed--Muller local decoding, multilinear extensions, and Schwartz--Zippel; \citet{mantinband2026pequalnp} formalizes Aaronson--Wigderson algebrization over Mathlib's \id{OracleTM2}. Building atop a concrete, self-contained clocked one-tape machine model (\id{BinaryMachine.Program}) and clocked arithmetic oracle machine (\id{AlgOracleMachine}), we complement and extend those efforts across four uniform complexity pillars in \texttt{joshlf/pnp}\footnote{Public source at \url{https://github.com/joshlf/pnp} (commit \texttt{6bff8b1}, Lean \texttt{v4.34.0}).}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Binary-indexed $\SAT$ and input-oblivious collapse (\cref{sec:om}).} We prove bidirectional polynomial-time and $\PPoly$ reductions between unary \id{satWord} and binary-indexed \id{satWordBin}, formalize uniform clocked oblivious classes ($\ONP$, $\OM$, $\OMA$, $\OMIN$, $\OtwoP$, $\PH$) following \citet{hirsch2026input} and \citet{hirsch2026ultimate}, prove $\PH \subseteq \OM$ under $\SAT \in \PPoly$, and derive a computable zero-excluded-middle finite-window dichotomy.
+  \item \textbf{Uniform clocked $\MAone$, $\EprMA$, $\SigmaE{3}$, and Kannan alternation (\cref{sec:kannan}).} We compile syntactic \id{Val} AST evaluators into clocked \id{BinaryMachine} programs, prove unconditional $\MAone \not\subseteq \SIZE(n^k)$ \citep{santhanam2007circuit,santhanam2009circuit}, unconditional $\SigmaE{3}$ near-maximum $2^n/(8n)$ $\Btwo$-circuit bounds, easy-$\PSPACE$ $\EprMA$ bounds, and constructive single-language Kannan bounds across $\SigmaP{3}$, $\StwoP$, $\OtwoP$, $\SigmaP{2}$, and $\StwoP/1$.
+  \item \textbf{Clocked self-reduction SAT refuters (\cref{sec:gst}).} We formalize \citet{gutfreund2007if} refuters compiled to clocked \id{BinaryMachine} programs emitting tableaux and perturbed instances, obtaining a nine-way equivalence for $\SAT \notin \ClassP$.
+  \item \textbf{Machine-grounded algebrization (\cref{sec:alg}).} Using fixed per-length prime multilinear extensions \id{mleExtFixed} and a concrete 60-instruction clocked \id{AlgOracleMachine} Sumcheck verifier, we prove collapse and separation barriers ($\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$, $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$) alongside positive algebrization of Sumcheck.
+\end{enumerate}
+
+\cref{tab:claims} summarizes the correspondence between our mathematical claims and exact Lean~4 theorems.
+
+\begin{table}[htbp]
+\centering
+\caption{Correspondence between main results, Lean~4 declarations, and audited axioms (\texttt{p}: \texttt{propext}, \texttt{q}: \texttt{Quot.sound}, \texttt{c}: \texttt{Classical.choice}).}
+\label{tab:claims}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{5.5cm} c@{}}
+\toprule
+\textbf{Area} & \textbf{Formal Theorem} & \textbf{Lean Declaration} & \textbf{Axioms} \\
+\midrule
+Binary SAT codec & $\mathrm{satWordBin} \in \ClassP \iff \mathrm{satWord} \in \ClassP$ & \id{inP_satWordBin_iff_inP_satWord} & \texttt{p,c,q} \\
+Binary SAT $\PPoly$ & $\mathrm{satWordBin} \in \PPoly \iff \mathrm{satWord} \in \PPoly$ & \id{inPPoly_satWordBin_iff_inPPoly_satWord} & \texttt{p,c,q} \\
+Oblivious collapse & Lattice, $\PPoly$ ceiling, $\PH \subseteq \OM$ & \id{uniform_bm_om_synthesis} & \texttt{p,c,q} \\
+Window dichotomy & Zero-LEM finite-window $\SAT$ dichotomy & \id{constructive_uniform_bm_om_window_dichotomy} & \texttt{p,c,q} \\
+Santhanam $\MAone$ & $\exists L \in \mathrm{InBM\_MA\_Advice1},\, L \notin \mathrm{SIZE}(n^k)$ & \id{santhanam_inBM_ma_advice1_lower_bound} & \texttt{p,c,q} \\
+$\EprMA$ & Unconditional $\EprMA/1$ \& easy-$\PSPACE$ near-max & \id{uniform_eprma_and_exp_hierarchy_synthesis} & \texttt{p,c,q} \\
+$\SigmaE{3}$ $\Btwo$ near-max & Unconditional $2^n/(8n)$ full-basis $\Btwo$ LB & \id{b2NearMaxHardLang_inBM_sigma3Exp_near_max} & \texttt{p,c,q} \\
+Clocked $\SigmaP{3}$, $\StwoP$, $\OtwoP$ & Clocked alternation \& double-neg.\ Kannan & \id{inBM_s2p_kannan_circuit_lower_bound} & \texttt{p,c,q} \\
+Single-lang.\ Kannan & Constructive $\SigmaP{2}$ i.o.\ \& $\SigmaP{2}/1$ a.e.\ LBs & \id{constructive_inBM_sigma2_kannan_io} & \texttt{p,c,q} \\
+Clocked GST refuter & $\SAT \notin \ClassP \iff$ single-formula clocked refuter & \id{not_inP_satWord_iff_clocked_single_gst_refuter} & \texttt{p,c,q} \\
+9-way SAT barrier & 9 equivalent clocked GST \& local-defect statements & \id{upgraded_not_inP_satWord_equivalence} & \texttt{p,c,q} \\
+Algebrizing collapse & $\ClassNP^O = \ClassP^O$ \& $\ClassNP^O \subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ & \id{machine_algebrizing_collapse_np_eq_p} & \texttt{p,c,q} \\
+Algebrizing $\ClassNP$ & $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ and $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}$ & \id{machine_algebrizing_separation_np_not_in_ppoly_tilde} & \texttt{p,c,q} \\
+Algebrizing $\ClasscoNP$ & $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ and $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}$ & \id{machine_algebrizing_separation_conp_not_in_ppoly_tilde} & \texttt{p,c,q} \\
+Clocked Sumcheck & 60-instr.\ verifier gives $\mathsf{IP}^{\tilde{A}}$ counting & \id{sumcheck_algOracleMachine_algebrizes} & \texttt{p,c,q} \\
+Three barriers & Unified BGS, Razborov--Rudich, AW synthesis & \id{machine_three_barriers_grand_synthesis} & \texttt{p,c,q} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Architecture and Kernel Metrics}
+\label{sec:arch}
+
+\cref{fig:arch} illustrates how the seven module clusters compose atop the shared \id{BinaryMachine} evaluator, while \cref{tab:modules} gives audited line counts, declaration counts, choice-free counts, and computability metrics from \id{Lean.collectAxioms}. All 30 primary modules contain zero references to superseded non-uniform \id{InPoly*} predicates.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=black!65, rounded corners=3pt, fill=leanbg, align=center, font=\scriptsize, inner sep=5pt, minimum width=4.3cm},
+  arr/.style={-{Stealth[length=5pt]}, semithick, draw=black!70}
+]
+  \node[box] (bin)   at (0, 2.8)   {\textbf{BinarySATCodec (4)}\\$\mathrm{satWordBin} \leftrightarrow \mathrm{satWord}$};
+  \node[box] (near)  at (5.4, 2.8) {\textbf{NearMaxCircuitAndLinear (1)}\\Clocked $\MAone$, $\EprMA$, $\Btwo$};
+  \node[box] (alg)   at (10.8, 2.8){\textbf{MachineAlgebrization (2)}\\$\mathrm{AlgOracleMachine}$, Sumcheck};
+
+  \node[box] (om)    at (0, 0.2)   {\textbf{UniformOMCollapse (3)}\\$\ONP \subseteq \OM$, $\PH \subseteq \OM$};
+  \node[box] (eprma) at (5.4, 0.2) {\textbf{UniformEPrMANearMax (7)}\\$\MAone \not\subseteq \SIZE(n^k)$, $\SigmaE{3}$ $\Btwo$};
+  \node[box] (gst)   at (10.8, 0.2){\textbf{ClockedGSTRefuter (4)}\\9-way $\SAT \notin \ClassP$ refuters};
+
+  \node[box] (alt)   at (5.4, -1.8){\textbf{ClockedAlternation (9)}\\Cook--Levin, $\SigmaP{3}$, $\StwoP$, $\OtwoP$, Kannan};
+
+  \draw[arr] (bin) -- (om);
+  \draw[arr] (near) -- (eprma);
+  \draw[arr] (near.south west) .. controls (3.4, 1.8) and (2.0, 1.8) .. (om.north east);
+  \draw[arr] (bin.south east) .. controls (2.6, 1.4) and (8.2, 1.4) .. (gst.north west);
+  \draw[arr] (near.south east) .. controls (7.6, 1.8) and (8.8, 1.8) .. (gst.north west);
+  \draw[arr] (eprma) -- (alt);
+  \draw[arr] (om.south east) -- (alt.north west);
+\end{tikzpicture}%
+}
+\caption{Architecture of the 30 uniform clocked-machine modules in \texttt{PNP/}.}
+\label{fig:arch}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Audited metrics across the 30 primary published modules in Lean~4.34.0 (commit \texttt{6bff8b1}). Zero \texttt{sorry}s and zero custom axioms appear in any module.}
+\label{tab:modules}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+\textbf{Module Cluster (\texttt{PNP/})} & \textbf{Files} & \textbf{LoC} & \textbf{Decls} & \textbf{Export.} & \textbf{\texttt{\#[]} Zero} & \textbf{Choice-free} & \textbf{Choice} & \textbf{Comp.} \\
+\midrule
+\texttt{BinarySATCodec*}               &  4 & 13,561 &   374 &   359 &    91 &   273 &   101 &   374 \\
+\texttt{UniformOMCollapse*}            &  3 &  9,410 &   260 &   247 &    34 &   148 &   112 &   260 \\
+\texttt{NearMaxCircuitAndLinearBounds} &  1 &  9,498 &   544 &   524 &   260 &   510 &    34 &   544 \\
+\texttt{UniformEPrMANearMax*}          &  7 & 19,486 &   824 &   790 &   301 &   550 &   274 &   823 \\
+\texttt{ClockedAlternation*}           &  9 & 30,151 &   711 &   671 &   256 &   523 &   188 &   711 \\
+\texttt{ClockedGSTRefuter*}            &  4 & 10,718 &   631 &   608 &   302 &   446 &   185 &   631 \\
+\texttt{MachineAlgebrization*}         &  2 &  6,961 &   666 &   639 &   313 &   455 &   211 &   664 \\
+\midrule
+\textbf{Total}                         & \textbf{30} & \textbf{99,785} & \textbf{4,010} & \textbf{3,838} & \textbf{1,557} & \textbf{2,905} & \textbf{1,105} & \textbf{4,007} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+\section{Binary-Indexed SAT and Uniform Input-Oblivious Collapse}
+\label{sec:om}
+
+\subsection{Equivalence of Unary and Binary-Indexed SAT Encodings}
+
+Simple unary-indexed formalizations of Cook--Levin and Karp--Lipton often encode CNF variable indices in unary so that truth assignments map linearly into input bits. In \id{BinarySATCodecCore}, \id{BinarySATCodecForward}, \id{BinarySATCodecReverse}, and \id{BinarySATCodecBridge}, we define standard binary-indexed CNF formulas \id{satWordBin} and construct bidirectional polynomial-time \id{BinaryMachine} translators expanding and compressing variable indices:
+
+\begin{theorem}[Binary-Indexed vs.\ Unary SAT Equivalence]
+\label{thm:bin-sat}
+\id{satWordBin} is polynomial-time many-one inter-reducible with \id{satWord}, yielding both uniform and non-uniform equivalences (\id{inP_satWordBin_iff_inP_satWord} and \id{inPPoly_satWordBin_iff_inPPoly_satWord}), plus an eight-way characterization of $\mathrm{satWordBin} \notin \ClassP$ (\id{eight_way_not_inP_binary_sat_equivalence}).
+\end{theorem}
+
+\subsection{Input-Oblivious Complexity Classes and Ultimate Collapse}
+
+Following \citet{hirsch2026input} and \citet{hirsch2026ultimate}, \id{UniformOMCollapseCore}, \id{UniformOMLattice}, and \id{UniformOMCollapse} formalize input-oblivious classes directly on clocked \id{BinaryMachine} verifiers:
+
+\begin{definition}[Uniform Clocked Oblivious Hierarchy]
+\label{def:om}
+A language $L : \mathrm{Word} \to \mathrm{Bool}$ belongs to \id{InBM_ONP} if there exists a polynomial-time clocked \id{BinaryMachine} verifier $M$ accepting $x$ iff there is a length-$p(|x|)$ witness $w$ depending only on $|x|$ (universal witness across all accepted inputs of length $n$); similarly \id{InBM_OM}, \id{InBM_OMIN}, \id{InBM_OMA}, \id{InBM_OM_OGTD}, and \id{InBM_O2P_Uniform} enforce length-dependent oblivious proofs, symmetric obliviousness, Arthur--Merlin obliviousness, three-stage generator--tester--decoder obliviousness, and uniform $\OtwoP$.
+\end{definition}
+
+Compiling a downward self-reducer (\id{satSelfReduceProg}) and a clocked circuit evaluator (\id{evalCircuitProg}) onto \id{BinaryMachine} proves the full collapse lattice and a zero-excluded-middle finite dichotomy:
+
+\begin{theorem}[Oblivious Collapse Lattice and Ceiling]
+\label{thm:om-collapse}
+In \id{uniform_bm_om_synthesis}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item For every language $L$, $\ClassP \subseteq \ONP \subseteq \OM \subseteq \OMIN \cap \OtwoP \cap \PPoly$, $\OM$ is closed under complement, $\mathsf{OM\_OGTD} \subseteq \OM \cap \OMA$, $\OMA \subseteq \PPoly$, and $\OtwoP = \ONP \cap \mathrm{prONP}$.
+  \item If $\SAT \in \PPoly$ (equivalently $\mathrm{satWordBin} \in \PPoly$), then $\ClassNP \subseteq \ONP$ and the entire clocked polynomial hierarchy collapses into $\OM$: $\PH \subseteq \OM$ (\id{uniform_bm_ultimate_karp_lipton_collapse_to_OM}).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Constructive Zero-LEM Window Dichotomy]
+\label{thm:om-dichot}
+For any constants $(c, k, N_0)$, without classical excluded middle on $\SAT \in \PPoly$, theorem \id{constructive_uniform_bm_om_window_dichotomy} computably produces either an explicit slice $l \in [N_0, M_0)$ witnessing failure of \id{HasCircuitOfBitSize} for \id{satWord} at bit-size $c(l+1)^k$ or both an explicit circuit-list witness certifying \id{satSelfReduceProg} up to length $< M_0$ and a hard language \id{fixedTableDuelLang} in $\OM$ beating $c(n_0+1)^k$ at length $n_0 \ge N_0$.
+\end{theorem}
+
+\section{Uniform Clocked Circuit Lower Bounds and Alternation}
+\label{sec:kannan}
+
+\subsection{Compiler Pipeline for \texorpdfstring{$\MAone$}{MA/1}, \texorpdfstring{$\EprMA$}{E\^{}prMA}, and \texorpdfstring{$\SigmaE{3}$}{Sigma\_3\^{}E}}
+
+In \id{NearMaxCircuitAndLinearBounds} and the seven-file chain \id{UniformEPrMANearMaxVM} through \id{UniformEPrMANearMaxBounds}, we formalize a pure expression AST (\id{Val}) with a certified compiler translating polynomial-time bounded algorithms onto one-tape clocked \id{BinaryMachine} programs (\id{UniformEPrMANearMaxVM}, \id{UniformEPrMANearMaxShamir}). Using this compiler, we unconditionally discharge \id{KannanShamirBMRealizable} (\id{kannanShamirBMRealizable_holds}), proving:
+
+\begin{theorem}[Santhanam $\MAone$ and Exponential-Hierarchy Near-Maximum Bounds]
+\label{thm:eprma}
+In \id{uniform_eprma_and_exp_hierarchy_synthesis}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Unconditional $\MAone$ lower bound \citep{santhanam2007circuit,santhanam2009circuit}:} For every polynomial degree $k$, there exists a language $L$ in clocked \id{InBM_MA_Advice1} (hence in clocked \id{InBM_ExpPrMA_Advice1}) escaping all $\mathrm{OracleCircuit}$ families of bit-size $O(n^k)$ (\id{santhanam_inBM_ma_advice1_lower_bound}).
+  \item \emph{Unconditional $\SigmaE{3}$ near-maximum $\Btwo$ bound:} Both \id{diagonalHardLang} (against $2^n/(cn)$ $\mathrm{OracleCircuit}$ size) and \id{b2NearMaxHardLang} (against $2^n/(8n)$ full-basis $\Btwo$ gate count) unconditionally lie in clocked \id{InBM_Sigma3Exp} (\id{b2NearMaxHardLang_inBM_sigma3Exp_near_max}).
+  \item \emph{Easy-$\PSPACE$ $\EprMA$ branch:} Whenever $\mathrm{tvQBF} \in \PPoly$, \id{diagonalHardLang} collapses into both clocked \id{InBM_ExpPrMA} and clocked \id{InBM_Sigma2Exp} with $2^n/(cn)$ circuit lower bounds (\id{easy_pspace_e_prma_near_max_lower_bound_unconditional}).
+\end{enumerate}
+\end{theorem}
+
+We also formalize a conditional PRG-bootstrapping interface \id{AvoidDistinguisherReconstruction}: given any explicit reconstruction pair $(n, G)$ tied to \texttt{firstHardB2Table n G}, \id{near_max_b2_of_firstHard_and_reconstruction} produces a small-seed PRG output outside $\Btwo$ size $G$.
+
+\subsection{Clocked Alternation and Constructive Single-Language Kannan}
+
+Across the nine modules \id{ClockedAlternationCore} through \id{ClockedAlternationKannan}, we build an end-to-end Cook--Levin tableau compiler, downward self-reducer, and quantifier eliminator for clocked \id{BinaryMachine} alternating classes ($\SigmaP{3}$, $\StwoP$, $\OtwoP$, $\SigmaP{2}$, $\StwoP/1$):
+
+\begin{theorem}[Clocked Alternation and Single-Language Kannan Ladder]
+\label{thm:alt-kannan}
+\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Uniform $\SigmaP{3}$, $\StwoP$, and $\OtwoP$ bounds \citep{kannan1982circuit}:} For every $(c, k)$, concrete languages in clocked $\SigmaP{3}$ (\id{inBM_sigma3_circuit_lower_bound}) and clocked $\StwoP$ (\id{inBM_s2p_kannan_circuit_lower_bound}) lack $c(n+1)^k$ circuits, while clocked $\OtwoP$ satisfies the double-negation dichotomy \id{inBM_o2p_kannan_double_neg_dichotomy}.
+  \item \emph{Constructive single-language $\SigmaP{2}$ bounds:} Without excluded middle over $\SAT \in \PPoly$, \id{constructive_inBM_sigma2_kannan_io} constructs a single language in clocked $\SigmaP{2}$ failing $c(n+1)^k$ circuits infinitely often, and \id{constructive_inBM_sigma2_advice1_kannan} upgrades to almost-everywhere separation in $\StwoP/1$.
+\end{enumerate}
+\end{theorem}
+
+\section{Clocked Self-Reduction SAT Refuters}
+\label{sec:gst}
+
+\citet{gutfreund2007if} proved that if $\ClassNP \not\subseteq \ClassP$, then for every candidate polynomial-time SAT algorithm there exists a polynomial-time refuter generating hard instances. In \id{ClockedGSTRefuterCore}, \id{ClockedGSTTableauEmitter}, \id{ClockedGSTListRefuter}, and \id{ClockedGSTRefuter}, we compile both tableau emission and candidate perturbation directly onto clocked \id{BinaryMachine} programs (\cref{fig:gst}):
+
+\begin{definition}[Clocked List and Single-Formula GST Refuters]
+\label{def:gst}
+For a candidate clocked SAT machine index $w$, \texttt{HasClockedListGSTRefuter w} asserts the existence of a polynomial-time \id{BinaryMachine} outputting on unary $1^m$ a packed candidate list of polynomial-length formulas containing a counterexample at arbitrarily large defect lengths; \texttt{HasClockedSingleGSTRefuter w} sharpens this to outputting a single counterexample formula on unary $1^n$.
+\end{definition}
+
+\begin{theorem}[Nine-Way Clocked-Refuter Equivalence for $\SAT \notin \ClassP$]
+\label{thm:gst}
+\id{satWord} $\notin \ClassP$ holds if and only if every clocked candidate solver $w$ admits a clocked candidate-list GST refuter (\id{not_inP_satWord_iff_clocked_list_gst_refuter}), equivalently a clocked single-formula GST refuter (\id{not_inP_satWord_iff_clocked_single_gst_refuter}), equivalently unbounded local defects (\id{upgraded_not_inP_satWord_equivalence}).
+\end{theorem}
+
+\begin{figure}[t]
+\begin{lstlisting}
+theorem not_inP_satWord_iff_clocked_single_gst_refuter :
+    ¬SATCertificate.InP SATCertificate.satWord ↔
+      ∀ w : Nat, HasClockedSingleGSTRefuter w
+\end{lstlisting}
+\caption{Clocked single-formula Gutfreund--Shaltiel--Ta-Shma refuter equivalence in \texttt{PNP/ClockedGSTRefuter.lean} (\texttt{[propext, Classical.choice, Quot.sound]}).}
+\label{fig:gst}
+\end{figure}
+
+\section{Machine-Grounded Algebrization}
+\label{sec:alg}
+
+To formalize \citet{aaronson2009algebrization} without multi-prime caveats or abstract decision-tree shortcuts, \id{MachineAlgebrizationCore} and \id{MachineAlgebrizationBarrier} fix a canonical per-length prime \texttt{algPrime n} and define the fixed multilinear extension \texttt{mleExtFixed A} over $\mathbb{F}_{\mathrm{algPrime}(n)}$. Computation is modeled directly by an explicit 60-instruction register-based clocked machine \id{AlgOracleMachine} and non-uniform circuit class \id{AlgOracleCircuit}, defining \id{InAlgP}, \id{InAlgNP}, \id{InAlgCoNP}, \id{InAlgIP}, and \id{InAlgPPoly}:
+
+\begin{theorem}[Machine-Grounded Algebrizing Collapse and Separations]
+\label{thm:alg}
+\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Collapse:} There exists an explicit Boolean oracle \id{collapseOracle} such that $\ClassNP^O = \ClassP^O$, $\ClassNP^O \subseteq \ClassP^{\tilde{O}}$, and $\ClassNP^O \subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ (\id{machine_algebrizing_collapse_np_eq_p}).
+  \item \emph{Non-uniform and uniform separations:} There exists a single Boolean oracle \id{sepAlgOracle} separating simultaneously $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$, $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}$, $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$, and $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}$ (\id{machine_algebrizing_separation_np_not_in_ppoly_tilde}, \id{machine_algebrizing_separation_conp_not_in_ppoly_tilde}), plus a uniform diagonal separation on \id{neqSepOracle}.
+  \item \emph{Positive Sumcheck algebrization:} A concrete 60-instruction clocked \id{AlgOracleMachine} verifier (\id{sumcheckVerifierMachine}) establishes completeness $1$, soundness $< 2^{-n}$, and $\mathrm{sumcheckCountLang}(A) \in \mathsf{IP}^{\tilde{A}}$ for every Boolean oracle $A$ (\id{sumcheck_algOracleMachine_algebrizes}).
+  \item \emph{Three-barriers grand synthesis:} \id{machine_three_barriers_grand_synthesis} unifies Baker--Gill--Solovay relativization \citep{baker1975relativizations}, Razborov--Rudich natural proofs \citep{razborov1997natural}, and machine-grounded Aaronson--Wigderson algebrization \citep{aaronson2009algebrization} in one audited theorem.
+\end{enumerate}
+\end{theorem}
+
+\section{Related Work}
+\label{sec:related}
+
+Several mechanized complexity developments in Lean~4 \citep{moura2021lean4} and Mathlib \citep{mathlib2020lean} relate directly to parts of this work. \id{cslib-frontier} \citep{barrett2026cslib} mechanizes semantic two-language Kannan and Karp--Lipton theorems (\texttt{PH/Kannan.lean}, \texttt{PH/KarpLipton.lean}), Shamir's $\mathsf{IP}=\PSPACE$ theorem \citep{shamir1992ip}, fine-grained nondeterministic exponential time, Boolean gate counting and Lupanov bounds, Reed--Muller local decoding, multilinear extensions, and Schwartz--Zippel. Our development credits and complements \id{cslib-frontier} by compiling classes like $\OtwoP$, $\StwoP$, $\StwoP/1$, constructive single-language $\SigmaP{2}$ Kannan, Santhanam's $\MAone \not\subseteq \SIZE(n^k)$, $\EprMA$, $\SigmaE{3}$ near-maximum $2^n/(8n)$ $\Btwo$ bounds, $\OM$ collapse \citep{hirsch2026input,hirsch2026ultimate}, and GST SAT refuters \citep{gutfreund2007if} onto concrete clocked one-tape \id{BinaryMachine} programs.
+
+In parallel, \citet{mantinband2026pequalnp} (\id{open-goat/pequalnp-proofs}) formalizes Aaronson--Wigderson algebrization over Mathlib's \id{OracleTM2} (\texttt{AlgDiagonal} and \texttt{AlgCollapse}). Our \id{MachineAlgebrization} modules extend that picture to non-uniform $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ and $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ alongside a concrete 60-instruction clocked \id{AlgOracleMachine} Sumcheck verifier.
+
+\section{Limitations, Formalization Boundaries, and Conclusion}
+\label{sec:limitations}
+
+We document five modeling boundaries and caveats across our 30 audited modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{No unconditional $\EprMA/1$ near-maximum $2^n/n$ bound.} In the hard-$\PSPACE$ branch ($\mathrm{tvQBF} \notin \PPoly$), \id{santhanam_inBM_expPrMA_advice1_lower_bound} proves superpolynomial lower bounds against $\SIZE(n^k)$, not near-maximum $2^n/n$ bounds; unconditional near-maximum $2^n/(8n)$ $\Btwo$ and $2^n/(cn)$ bounds are proved in $\SigmaE{3}$, while $\EprMA$ and $\SigmaE{2}$ near-maximum bounds require $\mathrm{tvQBF} \in \PPoly$, and \id{AvoidDistinguisherReconstruction} takes its list-decoding/NW reconstruction map as a structure field.
+  \item \emph{Asymptotic clock constants and circuit metrics.} Compiling \id{Val} ASTs and self-reductions onto one-tape \id{BinaryMachine} programs produces large explicit polynomial constants, which remain benign asymptotically. Also, \id{InFixedPolySize} measures \id{OracleCircuit} bit-encoding length whereas \id{NearMaxB2HardAt} counts $\Btwo$ gates.
+  \item \emph{Referee bridge in \id{ClockedAlternationKannan}.} Theorem \id{inBM_ma_advice1_santhanam_lower_bound} in \id{ClockedAlternationKannan} takes \texttt{ClockedShamirQBFReferee k} as an explicit hypothesis, which is discharged unconditionally in \id{UniformEPrMANearMaxSynth} (\id{santhanam_inBM_ma_advice1_lower_bound}).
+  \item \emph{Excluded legacy artifacts.} All 30 primary modules avoid legacy \id{InPoly*} predicates completely. We explicitly exclude \id{AvoidBootstrapSpec} in \id{NearMaxCircuitAndLinearBounds} and unclocked $\mathsf{Primrec}_2$ refuters (\id{UniformSATRefuter}) as historical precursors superseded by \id{ClockedGSTRefuter}.
+  \item \emph{Choice and computability footprint.} Of 4,010 total declarations, 2,905 (72.4\%) are choice-free, 1,105 inherit \texttt{Classical.choice}, and 4,007 are computable, with three \texttt{noncomputable} diagonalizing definitions in \id{UniformEPrMANearMaxBounds} and \id{MachineAlgebrizationBarrier} (\id{sepAlgOracle}, \id{neqSepOracle}).
+\end{enumerate}
+
+Grounded on explicit polynomial-time clocked Turing machines and binary-indexed encodings, these 30 verified modules show that modern complexity collapses, circuit lower bounds, self-reduction refuters, and algebrization barriers can be mechanized cleanly without vacuity in Lean~4.
+
+\paragraph{Acknowledgments and AI Authorship Disclosure.}
+This work was prepared by Josh Liebow-Feeser (\texttt{hello@joshlf.com}). Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance acting on Josh Liebow-Feeser's behalf; all theorem statements, definitions, and axiom footprints were mechanically verified in Lean~4.34.0.
+
+\bibliographystyle{abbrvnat}
+\bibliography{references}
+
+\end{document}

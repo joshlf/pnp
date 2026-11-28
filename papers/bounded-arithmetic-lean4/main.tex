@@ -1,0 +1,526 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\lstdefinelanguage{Lean4}{
+  morekeywords={import,namespace,open,section,end,def,abbrev,theorem,lemma,structure,inductive,where,let,in,if,then,else,match,with,fun,forall,exists,by,exact,have,obtain,refine,by_cases,rfl,true,false,Prop,Type,Nat,Bool,List,Option,Fin,IsEmpty,Nonempty},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{leanblue}\bfseries,
+  commentstyle=\color{leangray}\itshape,
+  stringstyle=\color{leangreen},
+  backgroundcolor=\color{leanbg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.6em,
+  xrightmargin=0.6em,
+  aboveskip=0.7em,
+  belowskip=0.7em,
+  literate=
+    {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1 {₃}{{$_3$}}1
+    {⁰}{{$^0$}}1 {¹}{{$^1$}}1 {²}{{$^2$}}1
+    {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
+    {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
+    {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
+    {·}{{$\cdot$}}1 {α}{{$\alpha$}}1 {β}{{$\beta$}}1 {φ}{{$\varphi$}}1 {ψ}{{$\psi$}}1
+    {ρ}{{$\rho$}}1 {σ}{{$\sigma$}}1 {π}{{$\pi$}}1 {δ}{{$\delta$}}1 {τ}{{$\tau$}}1
+    {Γ}{{$\Gamma$}}1 {Δ}{{$\Delta$}}1 {Φ}{{$\Phi$}}1 {ℱ}{{$\mathcal{F}$}}1 {ℬ}{{$\mathcal{B}$}}1
+    {Σ}{{$\Sigma$}}1 {Π}{{$\Pi$}}1 {⊕}{{$\oplus$}}1 {⇒}{{$\Rightarrow$}}2
+    {⌊}{{$\lfloor$}}1 {⌋}{{$\rfloor$}}1 {…}{{$\dots$}}1 {ᵇ}{{$^b$}}1
+}
+
+\newcommand{\PVone}{\mathsf{PV}_1}
+\newcommand{\PVonea}{\mathsf{PV}_1(\alpha)}
+\newcommand{\Vzero}{V^0}
+\newcommand{\Vzeroa}{V^0(\alpha)}
+\newcommand{\ACz}{\mathsf{AC}^0}
+\newcommand{\PARITY}{\mathrm{PARITY}}
+\newcommand{\Sone}{S^1_2}
+\newcommand{\ISone}{IS^1_2}
+\newcommand{\Stwo}{S^2_2}
+\newcommand{\Tone}{T^1_2}
+\newcommand{\Sonea}{S^1_2(\alpha)}
+\newcommand{\Tonea}{T^1_2(\alpha)}
+\newcommand{\APC}{\mathsf{APC}_1}
+\newcommand{\APX}{\mathsf{APX}_1}
+\newcommand{\SigmaB}[1]{\Sigma^b_{#1}}
+\newcommand{\PiB}[1]{\Pi^b_{#1}}
+\newcommand{\EF}{\mathrm{EF}}
+\newcommand{\EFR}[1]{\langle\mathrm{EF}, #1\rangle}
+\newcommand{\CP}{\mathrm{CP}}
+\newcommand{\DAGRes}{\mathrm{DAGRes}}
+\newcommand{\TreeRes}{\mathrm{TreeRes}}
+\newcommand{\PLS}{\mathsf{PLS}}
+\newcommand{\PPAD}{\mathsf{PPAD}}
+\newcommand{\PPA}{\mathsf{PPA}}
+\newcommand{\PPP}{\mathsf{PPP}}
+\newcommand{\PWPP}{\mathsf{PWPP}}
+\newcommand{\CLS}{\mathsf{CLS}}
+\newcommand{\TFNP}{\mathsf{TFNP}}
+\newcommand{\PHP}{\mathrm{PHP}}
+\newcommand{\WPHP}{\mathrm{WPHP}}
+\newcommand{\dWPHP}{\mathrm{dWPHP}}
+\newcommand{\rwPHP}{\mathrm{rwPHP}}
+\newcommand{\WRP}{\mathrm{WRP}}
+\newcommand{\BMFP}{\mathsf{FP}_{\mathrm{BM}}}
+\newcommand{\FPNP}{\mathsf{FP}^{\mathsf{NP}}}
+\newcommand{\id}[1]{{\small\nolinkurl{#1}}}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_}
+\makeatother
+\emergencystretch=1.5em
+
+\title{\textbf{Mechanizing Bounded Arithmetic and Propositional Proof Complexity in Lean~4}}
+
+\author{
+  Josh Liebow-Feeser\\
+  \texttt{hello@joshlf.com}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a Lean~4 formalization uniting the central theorems of bounded arithmetic, syntactic total NP search ($\TFNP$), propositional proof complexity, and independence barriers. Across 36 self-contained published modules totaling 113,716 lines and 9,931 kernel-checked declarations (8,962 choice-free; zero \texttt{sorry}s; zero custom axioms), our development connects syntactic bounded-arithmetic proof calculi directly to clocked one-tape polynomial-time Turing machines (\id{BinaryMachine}) and concrete circuit proof systems. On the bounded-arithmetic side, we formalize Cobham's $\PVone$ with Herbrand witnessing and $\APX(\alpha) \subsetneq \APC(\alpha)$, Buss's $\Sone$/$\ISone$ $\SigmaB{1}$-witnessing, full Gentzen--Buss free-cut elimination and Parikh's bounding theorem, Kraj\'i\v{c}ek--Pudl\'ak--Takeuti ($\mathrm{KPT}$) student--teacher witnessing, the exact Buss--Kraj\'i\v{c}ek equivalence $\Tone \leftrightarrow \PLS$, Buss's binary-search embedding $\Tone \subseteq \Stwo$, $\FPNP$ witnessing for $\Stwo$, KPT hierarchy-collapse criteria, unconditional relativized separations $\Vzeroa \subsetneq \PVonea \subsetneq \Sonea \subsetneq \Tonea$ alongside $\Sonea \nvdash \{\PHP, \WPHP, \mathrm{EndOfLine}\}$, Je\v{r}\'abek's $\APC$ approximate counting and Nisan--Wigderson derandomization, and the six-subclass syntactic $\TFNP$ lattice. On the proof-complexity and independence side, we formalize Extended Frege ($\EF$) and $\TFNP$-augmented Extended Frege $\EFR{R}$ with $\forall\SigmaB{1}$ witnessing, choice-free $\mathbb{F}_2$ Weak Rank Principle ($\WRP$), unconditional concrete canonical disjoint $\mathrm{NP}$-pairs, $\EF$ cubic self-reflection and optimality equivalence, Pudl\'ak's monotone real feasible interpolation and $2^{\Omega(n^{1/8})}$ Cutting Planes lower bound for \id{Clique-Coloring}, proof complexity generators, Razborov's unprovability barriers, and Kraj\'i\v{c}ek's forcing with random variables including a genuine two-valued non-standard ultrafilter quotient model $K(F_{\mathrm{wphp}})/U \models \PVonea + \Sonea + \neg \WPHP(\alpha)$. We conclude with an explicit audit of all formalization boundaries and normal-form calculus assumptions.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Bounded arithmetic and propositional proof complexity study two faces of the same quantitative question: what combinatorial and computational arguments can be carried out with feasible resources? Since \citet{cook1975feasibly} introduced the equational theory $\PVone$ and Extended Frege ($\EF$) translation, and \citet{buss1986bounded} established the bounded-arithmetic hierarchy $\Sone \subseteq \Tone \subseteq \Stwo$ alongside witnessing theorems for polynomial-time ($\mathsf{FP}$) and $\FPNP$ functions, this correspondence has grown to encompass $\TFNP$ classifications \citep{buss1994application,papadimitriou1994complexity,beckmann2009polynomial,buss2012propositional}, approximate counting and probabilistic theories \citep{jerabek2007approximate,jerabek2009approximate}, feasible interpolation and monotone circuit lower bounds \citep{krajicek1995bounded,pudlak1997lower}, canonical disjoint $\mathrm{NP}$-pairs and reflection principles \citep{krajicek1989propositional,fleming2026provable}, proof complexity generators \citep{krajicek2004dual}, unprovability barriers \citep{razborov1995unprovability,razborov1997natural}, and Boolean-valued forcing with random variables \citep{krajicek2011forcing}.
+
+Although substantial fragments of classical arithmetic \citep{saitou2026mechanizing}, resolution, cutting planes, and algebraic proof lower bounds \citep{barrett2026cslib,mantinband2026pequalnp,braun2026bitphp,liew2026associativity,riis2026degree,szeider2026pblean} have recently been mechanized in Lean~4 \citep{moura2021lean4}, bounded arithmetic itself remained largely unformalized. \citet{balawender2025bounded} began formalizing early axioms of $I\Delta_0$, while leaving $\PVone$, $\Sone$, $\Tone$, $\Stwo$, free-cut elimination, witnessing, and proof-complexity bridges unmechanized.
+
+Our companion manuscript treats two-sorted $\Vzero$/$V^0[2]$, the Paris--Wilkie translation, Ajtai's $\Vzero \nvdash \PHP$, and Buss's polynomial-size Frege proof of $\PHP_n$. Here we present the main first-order bounded-arithmetic, $\TFNP$, propositional reflection, interpolation, and forcing library across 36 published modules in the \texttt{joshlf/pnp} repository\footnote{Public source at \url{https://github.com/joshlf/pnp} (commit \texttt{6bff8b1}, Lean \texttt{v4.34.0}).}.
+
+\paragraph{Contributions and engineering design.}
+Across 113,716 lines of Lean~4 code, three architectural decisions allow these results to compose cleanly without vacuity or heavy quotient friction:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Compilation to clocked one-tape machines (\id{BinaryMachine}).} Instead of stopping at abstract polynomial-time function algebras, witnessing theorems for $\Sone$, $IS^1_2$, free-cut-free \id{FullS12Proof}, KPT student protocols, $\Tone \leftrightarrow \PLS$, and the $\TFNP$ many-one lattice compile all extracted $\PVone$ functions into concrete polynomial-time clocked one-tape Turing machines (\id{BMPolyTimeFn}).
+  \item \textbf{Choice-free combinatorial cores and canonical proof calculi.} Explicit index-carrying representations for partial matchings, binary trees, $\mathbb{F}_2$ Gaussian elimination, and explicit sequent calculi keep 8,962 of 9,931 declarations (90.2\%) completely free of \texttt{Classical.choice}, isolating classical reasoning cleanly to non-constructive existence bounds, ultrafilter quotients, and real-circuit steps.
+  \item \textbf{Concrete circuit pairs and self-reflection.} Constructing the canonical disjoint $\mathrm{NP}$-pair \id{concreteEFTFNPCanonPair} directly from explicit DAG circuit verifiers eliminates unproved clocked-reduction hypotheses, yielding unconditional canonicality, feasible-interpolation equivalence, and cubic $\EF$ self-reflection in $15{,}000{,}000 \cdot (n + m + 2)^3$ steps.
+\end{itemize}
+
+\cref{tab:claims} maps our headline theorems to their exact Lean~4 declarations and audited axiom footprints.
+
+\begin{table}[htbp]
+\centering
+\caption{Correspondence between main results, Lean~4 declarations, and audited axioms (\texttt{p}: \texttt{propext}, \texttt{q}: \texttt{Quot.sound}, \texttt{c}: \texttt{Classical.choice}).}
+\label{tab:claims}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{5.2cm} c@{}}
+\toprule
+\textbf{Area} & \textbf{Formal Theorem} & \textbf{Lean Declaration} & \textbf{Axioms} \\
+\midrule
+$\PVone$ & Herbrand witnessing & \id{pv1_herbrand_witnessing} & \texttt{p,q} \\
+$\APX(\alpha) \subsetneq \APC(\alpha)$ & $\rwPHP(\alpha)$ separates $\APX(\alpha)$ from $\APC(\alpha)$ & \id{pv1_apx1_unprovable_rwphp} & \texttt{p,q} \\
+$\Sone$/$\ISone$ witnessing & $\SigmaB{1}$ witnessing to clocked $\BMFP$ & \id{s12_witnessing_extracts_bm_fp} & \texttt{p,c,q} \\
+Free-cut elimination & Unrestricted $LKB$ cuts $\to \Sone$ & \id{fullS12_free_cut_elimination} & \texttt{p,q} \\
+Parikh (1971) & $\PVone$ bound from unbounded $\exists$ proof & \id{parikh_bounding_theorem_basic} & \texttt{p,c,q} \\
+KPT (1991) & Student--teacher witnessing for $\PVone$ & \id{kpt_pv1_student_teacher_witnessing} & \texttt{p,q} \\
+Buss--Kraj\'i\v{c}ek & Exact $\Tone \leftrightarrow \PLS$ equivalence & \id{t12_iff_pls_witnessing} & \texttt{p,c,q} \\
+$\Tone \subseteq \Stwo$ & Binary-search embedding & \id{t12_embeds_into_s22} & \texttt{p,q} \\
+$\Stwo$ witnessing & $\SigmaB{2}$ witnessing in $\FPNP$ & \id{s22_sigma2b_witnessing_fpNP} & \texttt{p,c,q} \\
+KPT collapse 2 & $\Sone(\PiB{1}) \vdash \forall\SigmaB{2}(\Stwo) \implies O(1)$ \id{cnfMaxSAT} & \id{s12_proves_s22_witnessing_collapses_sigma2p} & \texttt{p,c,q} \\
+Relativized hierarchy & $\Vzeroa \subsetneq \PVonea \subsetneq \Sonea \subsetneq \Tonea$ & \id{s12Alpha_strictly_below_t12Alpha} & \texttt{p,c,q} \\
+Relativized indep. & $\Sonea \nvdash \{\PHP, \WPHP, \mathrm{EndOfLine}\}$ & \id{endOfLine_unprovable_in_s12Alpha} & \texttt{p,c,q} \\
+$\APC$ & Approximate counting \& NW derandomization & \id{apc1_approx_counting_and_randomized_synthesis} & \texttt{p,c,q} \\
+$\TFNP$ lattice & All 6 $\TFNP$ subclasses \& BA reductions & \id{tfnp_bounded_arith_lattice_synthesis} & \texttt{p,c,q} \\
+$\EFR{R}$ witnessing & $\forall\SigmaB{1}$ witnessing \& $\mathbb{F}_2$ $\WRP$ & \id{ef_tfnp_witnessing_characterization} & \texttt{p,c,q} \\
+Canonical pair & Unconditional canonical pair for $\EFR{R}$ & \id{concreteEFTFNPCanonPair_isCanonical} & \texttt{p,c,q} \\
+$\EF$ reflection & $\EF$ $p$-optimal $\iff \EF$ proves all sound $\mathrm{Rfn}$ & \id{ef_reflection_grand_synthesis} & \texttt{p,c,q} \\
+Interpolation & Feasible interpolation transfers circuit LBs & \id{feasible_interpolation_transfers_circuit_lower_bound} & \texttt{p,q} \\
+Cutting Planes & Monotone real interpolation \& $2^{\Omega(n^{1/8})}$ LB & \id{pudlak_cutting_planes_synthesis} & \texttt{p,c,q} \\
+PC generators & Hard generators, KPT games, $\PVone$ vs.\ $\APC$ & \id{proof_complexity_generators_synthesis} & \texttt{p,c,q} \\
+Razborov barrier & 4-barriers synthesis incl.\ bounded arithmetic & \id{bounded_arithmetic_barrier} & \texttt{p,c,q} \\
+Random forcing & $K(F)/U \models \PVonea + \Sonea + \neg\WPHP(\alpha)$ & \id{krajicek_random_forcing_synthesis} & \texttt{p,c,q} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Architecture and Audited Kernel Metrics}
+\label{sec:arch}
+
+\cref{fig:arch} organizes our 36 published modules into four logical layers: base theories and cut elimination, relativized separations and $\TFNP$/$\APC$ counting, propositional proof systems and interpolation, and meta-proof-complexity barriers with random-variable forcing. \cref{tab:modules} gives exact line counts, declaration counts, choice-free counts, and computability metrics audited directly against the compiled Lean environment using \id{Lean.collectAxioms}.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=black!65, rounded corners=3pt, fill=leanbg, align=center, font=\scriptsize, inner sep=5pt, minimum width=4.0cm},
+  arr/.style={-{Stealth[length=5pt]}, semithick, draw=black!70}
+]
+  \node[box] (pv1)  at (0, 4.2)  {\textbf{PV1BoundedArithmetic}\\$\PVone$, $\APX(\alpha) \subsetneq \APC(\alpha)$};
+  \node[box] (buss) at (5.5, 4.2){\textbf{BussS12Witnessing}\\$\Sone/\ISone \to \BMFP$};
+  \node[box] (cut)  at (11.0, 4.2){\textbf{S12FreeCutElimination}\\Free-cut elim., Parikh};
+
+  \node[box] (kpt)  at (0, 2.1)  {\textbf{KPT \& T12 $\leftrightarrow$ PLS}\\Student--Teacher, $\PLS$};
+  \node[box] (hier) at (5.5, 2.1){\textbf{BoundedArithCollapse}\\$\Tone \subseteq \Stwo$, $\FPNP$, KPT};
+  \node[box] (rel)  at (11.0, 2.1){\textbf{RelativizedBA}\\$\Vzeroa \subsetneq \dots \subsetneq \Tonea$};
+
+  \node[box] (apc)  at (0, 0)    {\textbf{APC1 \& TFNP Lattice}\\$\dWPHP$, $\mathsf{BPP}$, 6 $\TFNP$s};
+  \node[box] (ef)   at (5.5, 0)  {\textbf{ExtendedFrege \& CanonPair}\\$\EFR{R}$, $\WRP$, CanonPair};
+  \node[box] (efr)  at (11.0, 0) {\textbf{EFReflection \& Pudl\'ak CP}\\Cubic Rfn, $2^{\Omega(n^{1/8})}$ CP LB};
+
+  \node[box] (gen)  at (2.7, -2.0){\textbf{PCGenerators \& Razborov}\\$\tau(G)_b$, Natural Proofs, BA Barrier};
+  \node[box] (kf)   at (8.3, -2.0){\textbf{KrajicekRandomForcing}\\$K(F)$, $K(F_{\mathrm{wphp}})/U \not\models \WPHP$};
+
+  \draw[arr] (pv1) -- (buss);
+  \draw[arr] (buss) -- (cut);
+  \draw[arr] (pv1) -- (kpt);
+  \draw[arr] (buss) -- (hier);
+  \draw[arr] (kpt) -- (hier);
+  \draw[arr] (pv1.south east) .. controls (2.8, 3.15) and (8.2, 3.15) .. (rel.north west);
+  \draw[arr] (kpt) -- (apc);
+  \draw[arr] (rel.south west) .. controls (8.0, 1.05) and (2.8, 1.05) .. (apc.north east);
+  \draw[arr] (buss.south east) .. controls (7.8, 1.35) and (8.2, 0.95) .. (efr.north west);
+  \draw[arr] (ef) -- (efr);
+  \draw[arr] (ef) -- (gen);
+  \draw[arr] (rel.east) .. controls (13.8, 1.6) and (13.8, -1.8) .. (kf.east);
+  \draw[arr] (pv1.south west) .. controls (-2.6, 2.2) and (-2.6, -1.0) .. (gen.west);
+  \draw[arr] (hier.south east) .. controls (8.1, 1.0) and (8.1, -0.9) .. (kf.north);
+\end{tikzpicture}%
+}
+\caption{Logical architecture of the 36 bounded-arithmetic and proof-complexity modules in \texttt{PNP/}.}
+\label{fig:arch}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Audited metrics across the 36 primary published modules in Lean~4.34.0 (commit \texttt{6bff8b1}). Zero \texttt{sorry}s and zero custom axioms appear in any module.}
+\label{tab:modules}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+\textbf{Module Cluster (\texttt{PNP/})} & \textbf{Files} & \textbf{LoC} & \textbf{Decls} & \textbf{Export.} & \textbf{\texttt{\#[]} Zero} & \textbf{Choice-free} & \textbf{Choice} & \textbf{Comp.} \\
+\midrule
+\texttt{PV1BoundedArithmetic}                      & 1 &  3,913 &   791 &   771 &   327 &   791 &   0 &   791 \\
+\texttt{BussS12Witnessing\{Core,\}}                & 2 &  5,463 &   502 &   490 &   143 &   467 &  35 &   502 \\
+\texttt{S12FreeCutElimination\{Core,\}}            & 2 &  5,596 &   351 &   343 &   161 &   335 &  16 &   351 \\
+\texttt{KPTStudentTeacherCore}, \texttt{T12PLS*}   & 3 &  7,327 &   765 &   749 &   180 &   714 &  51 &   765 \\
+\texttt{BoundedArithmeticCollapse*}                & 4 & 11,252 &   709 &   687 &   262 &   645 &  64 &   709 \\
+\texttt{RelativizedBoundedArithmetic*}             & 4 & 12,049 & 1,355 & 1,304 &   396 & 1,301 &  54 & 1,355 \\
+\texttt{APC1ApproxCountingCore}, \texttt{APC1Rand*}& 2 &  3,189 &   239 &   236 &    45 &   143 &  96 &   239 \\
+\texttt{TFNPSubclassesCore}, \texttt{TFNP*Lattice} & 2 &  6,501 &   951 &   923 &   264 &   859 &  92 &   951 \\
+\texttt{ExtendedFregeTFNPWitnessing}               & 1 & 21,317 &   914 &   888 &   290 &   712 & 202 &   914 \\
+\texttt{EFTFNPCanonicalPair*}                      & 4 & 13,258 &   766 &   730 &   226 &   614 & 152 &   766 \\
+\texttt{EFReflectionPrinciple\{Core,\}}            & 2 &  5,762 &   620 &   609 &   307 &   611 &   9 &   620 \\
+\texttt{BoundedDepthFrege*}, \texttt{Pudlak*}      & 3 &  7,954 &   798 &   762 &   411 &   738 &  60 &   798 \\
+\texttt{ProofComplexityGenerators\{Core,\}}        & 2 &  3,053 &   395 &   383 &   133 &   349 &  46 &   395 \\
+\texttt{RazborovUnprovability\{Core,Barrier\}}     & 2 &  1,971 &   247 &   245 &    14 &   209 &  38 &   247 \\
+\texttt{KrajicekRandomForcing\{Core,Models\}}      & 2 &  5,111 &   528 &   511 &   165 &   474 &  54 &   524 \\
+\midrule
+\textbf{Total}                                     & \textbf{36} & \textbf{113,716} & \textbf{9,931} & \textbf{9,631} & \textbf{3,324} & \textbf{8,962} & \textbf{969} & \textbf{9,927} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+\section{Base Theories, Free-Cut Elimination, and Parikh's Theorem}
+\label{sec:base}
+
+\subsection{Cobham's \texorpdfstring{$\PVone$}{PV1} and Relativized \texorpdfstring{$\APX \subsetneq \APC$}{APX < APC}}
+
+Following \citet{cook1975feasibly} and \citet{cook1993functional}, \id{PV1BoundedArithmetic} formalizes pure and relativized polynomial-time function symbols \texttt{PV1Func b k} (indexed by a Boolean flag $b$ enabling an oracle call) via successor constructions \id{s0}, \id{s1}, halving \id{half}, smash \id{smash}, limited recursion on notation \id{lrn}, and an oracle symbol. Every pure function $f : \mathrm{PV1Func}\ \mathrm{false}\ k$ satisfies an explicit polynomial bit-length bound (\id{pv1_poly_bitLen}) and step bound (\id{pv1_poly_steps}), and compiles directly to a polynomial-time clocked one-tape \id{BinaryMachine} function.
+
+\begin{definition}[Cobham Sequent Calculus \id{PV1SeqProof}]
+\label{def:pv1}
+The calculus \texttt{PV1SeqProof b $\Gamma$ $\Delta$ target} derives existential quantifier-free conclusions $\exists y.\,\mathrm{target}(y, \vec{x})$ over quantifier-free formulas \texttt{PV1QFFormula b ctx} using structural rules, cut, equality congruence, defining equations for Cobham combinators, and prefix induction on notation ($\mathsf{PIND}$).
+\end{definition}
+
+Structural induction on \id{PV1SeqProof} extracts explicit $\PVone$ terms witnessing existential formulas constructively in \texttt{[propext, Quot.sound]} (\id{pv1_herbrand_witnessing}). To separate randomized weak-counting fragments over genuine $\PVonea + \mathsf{PIND}$ syntax, we formalize exact-probability sampling axioms (\id{PV1APX1Proof}) and dual weak pigeonhole axioms (\id{PV1APC1Proof}) for the retraction weak pigeonhole principle $\rwPHP(\alpha)$ (\id{pv1RwphpBody}).
+
+\begin{theorem}[$\PVonea$ Tree Extraction and $\APX(\alpha) \subsetneq \APC(\alpha)$]
+\label{thm:pv1-sep}
+In \texttt{[propext, Quot.sound]}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Every relativized function $w : \mathrm{PV1Func}\ \mathrm{true}\ 1$ compiles into a polynomial-depth decision tree querying a patched $\rwPHP$ instance (\id{pv1_func_to_rwphp_tree}), yielding $\PVonea + \mathsf{PIND} \nvdash \rwPHP(\alpha)$ (\id{pv1_unprovable_rwphp}).
+  \item Every \id{PV1APX1Proof} translates constructively into \id{PV1APC1Proof} (\id{pv1_apx1_subseteq_apc1}); $\APC(\alpha)$ proves $\rwPHP(\alpha)$ (\id{pv1_apc1_proves_rwphp}), whereas $\APX(\alpha)$ cannot prove $\rwPHP(\alpha)$ (\id{pv1_apx1_unprovable_rwphp}).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Buss's \texorpdfstring{$\Sone$}{S1\_2} and \texorpdfstring{$\ISone$}{IS1\_2} Witnessing into Clocked Turing Machines}
+
+In \id{BussS12WitnessingCore} and \id{BussS12Witnessing}, \texttt{BussForm ctx} formalizes first-order bounded arithmetic formulas over \texttt{PV1Term false ctx} with sharply bounded quantifiers ($\forall x \le |t|$, $\exists x \le |t|$) and general bounded quantifiers ($\forall x \le t$, $\exists x \le t$).
+
+\begin{definition}[$\Sone$ and $\ISone$ Calculi]
+\label{def:s12}
+The classical sequent calculus \id{S12Proof} restricts induction to $\SigmaB{1}$ formulas via $\SigmaB{1}$-$\mathsf{PIND}$ and restricts cuts to $\SigmaB{1}$ formulas over \id{BussBasicAx}, while \id{IS12Proof} formalizes intuitionistic single-succedent $\ISone$ derivations.
+\end{definition}
+
+Constructive witnessing extracts a $\PVone$ term for every $\Sone$-provable $\SigmaB{1}$ existential (\id{s12_sigma1b_witnessing_pv1}), establishes $\forall\SigmaB{1}$-conservativity of $\Sone$ over $\PVone$, and compiles the extracted $\PVone$ witness all the way to physical clocked \id{BinaryMachine}s:
+
+\begin{theorem}[Buss Witnessing and Circuit-Refuter Extraction]
+\label{thm:buss-s12}
+Every $\Sone$ derivation of a bounded sentence $\exists y \le t(\vec{x})\,\varphi(x,y)$ with $\varphi \in \SigmaB{1}$ yields a concrete clocked polynomial-time \id{BinaryMachine} function $g$ (\id{BMPolyTimeFn}) computing a valid witness $y \le t(x)$ on all inputs $x$ (\id{s12_witnessing_extracts_bm_fp}). Also, any $\ISone$ proof of a syntactic circuit lower-bound specification constructs a clocked polynomial-time circuit refuter (\id{is12_circuit_lower_bound_extracts_bm_refuter}).
+\end{theorem}
+
+\subsection{Gentzen--Buss Free-Cut Elimination and Parikh's Bounding Theorem}
+
+To bridge unrestricted derivations containing arbitrary bounded or unbounded cuts down to the $\SigmaB{1}$-cut normal form of \id{S12Proof}, \id{S12FreeCutEliminationCore} and \id{S12FreeCutElimination} formalize full classical \id{FullS12Proof} ($LKB$), full intuitionistic \id{FullIS12Proof} ($LJB$), and first-order \id{FOS12Proof} with unbounded quantifiers $\forall x, \exists x$. Using standard Gentzen--Buss rank/grade reduction in \texttt{[propext, Quot.sound]}:
+
+\begin{theorem}[Unrestricted Free-Cut Elimination]
+\label{thm:freecut}
+Let $\Gamma, \Delta$ consist of $\SigmaB{1}$ formulas.
+\begin{enumerate}[leftmargin=1.5em]
+  \item Every \id{FullS12Proof} of $\Gamma \Rightarrow \Delta$ with arbitrary bounded cuts transforms into an \id{S12Proof} with only $\SigmaB{1}$-cuts (\id{fullS12_free_cut_elimination}, proved in \texttt{[propext, Quot.sound]}).
+  \item Every \id{FullIS12Proof} of $\Gamma \Rightarrow C$ ($C \in \SigmaB{1}$) transforms into an \id{IS12Proof} (\id{fullIS12_free_cut_elimination}).
+  \item Every \id{FOS12Proof} of $\Gamma \Rightarrow \Delta$ over \id{BussBasicAx} reduces to \id{S12Proof} (\id{foS12_free_cut_elimination_to_s12}), lifting clocked \id{BinaryMachine} witnessing to unrestricted \id{FullS12Proof}.
+\end{enumerate}
+\end{theorem}
+
+Extending the cut-elimination argument to unbounded existential conclusions yields Parikh's theorem \citep{parikh1971existence}:
+
+\begin{theorem}[Parikh's Bounding Theorem]
+\label{thm:parikh}
+Whenever \texttt{FOS12Proof BussBasicAx [] [.exU (ofBussForm $\varphi$)]} holds for a bounded formula $\varphi$, there exists a $\PVone$ term $t$ such that \texttt{FullS12ProofAx ParikhBasicAx [] [.exB t $\varphi$]} is syntactically derivable and valid in the standard model (\id{parikh_bounding_theorem_basic}).
+\end{theorem}
+
+\section{KPT Witnessing, \texorpdfstring{$\Tone \leftrightarrow \PLS$}{T1\_2 <-> PLS}, and Collapse Criteria}
+\label{sec:collapse}
+
+\subsection{KPT Student--Teacher Protocol and \texorpdfstring{$\Tone \leftrightarrow \PLS$}{T1\_2 <-> PLS}}
+
+Following \citet{krajicek1991bounded}, \id{KPTStudentTeacherCore} formalizes \id{PV1KPTProof}, which replaces quantifier-free cuts by bounded $\SigmaB{1}$-cuts inside $\PVone$. Structural cut reduction constructs a $k$-round interactive student strategy:
+
+\begin{theorem}[KPT Witnessing for $\PVone$]
+\label{thm:kpt}
+For every \id{PV1KPTProof} of a $\forall \vec{x}\,\exists y\,\forall z\,\mathrm{target}(z, y, \vec{x})$ formula with quantifier-free $\mathrm{target}$, theorem \id{kpt_pv1_student_teacher_witnessing} (in \texttt{[propext, Quot.sound]}) constructs a fixed $k$-round $\PVone$ student strategy \id{PV1StudentStrategy} that wins against every $k$-tuple of teacher counterexamples and every adaptive teacher, with every round move compiling to \id{BMPolyTimeFn} (\id{kpt_pv1_extracts_bm_student}).
+\end{theorem}
+
+To characterize $\SigmaB{1}$-induction ($\Tone$) by Polynomial Local Search ($\PLS$) \citep{buss1994application}, \id{T12PLSCore} defines \id{PV1PLSInstance} with $\PVone$ initialization, cost, and neighbor functions capped by a \id{minTerm} bound, and formalizes the sequent calculus \id{T12Proof} with $\SigmaB{1}$-$\mathsf{IND}$.
+
+\begin{theorem}[Exact $\Tone \leftrightarrow \PLS$ Equivalence]
+\label{thm:t12-pls}
+In \id{KPTStudentTeacherAndT12PLS}, \id{t12_iff_pls_witnessing} proves both directions:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Every \id{PV1PLSInstance} $P$ has a syntactic \id{T12Proof} of local-optimum totality via $\SigmaB{1}$-$\mathsf{IND}$, and all components of $P$ compile to clocked \id{BMPolyTimeFn} transducers.
+  \item Every \id{T12Proof} of $\exists y \le b(\rho)\,\varphi(y, \rho)$ ($\varphi \in \SigmaB{1}$) constructs a \id{PV1PLSInstance} $P$ whose every local optimum projects to a valid witness $y \le b(\rho)$ satisfying $\varphi(y, \rho)$.
+\end{enumerate}
+\end{theorem}
+
+\subsection{The Upper Hierarchy \texorpdfstring{$\Tone \subseteq \Stwo$}{T1\_2 <= S2\_2} and KPT Collapse Criteria}
+
+Across \texttt{Bounded\-Arithmetic\-CollapseCore}, \texttt{Bounded\-Arithmetic\-Collapse\-Witnessing}, \texttt{Bounded\-Arithmetic\-CollapseKPT}, and \texttt{Bounded\-Arithmetic\-Collapse\-Theorem}, we formalize $\Tone$, $\Stwo$ ($\SigmaB{2}$-$\mathsf{PIND}$), and $\Sone(\PiB{1})$ (\id{S12KPTProof}).
+
+\begin{proposition}[$\Tone \subseteq \Stwo$ Binary-Search Embedding]
+\label{prop:t12-s22}
+Every \id{T12Proof} embeds constructively into \id{S22Proof} via binary-search interval halving using $\SigmaB{2}$-$\mathsf{PIND}$ (\id{t12_embeds_into_s22}, in \texttt{[propext, Quot.sound]}).
+\end{proposition}
+
+\begin{theorem}[$\Stwo$ $\FPNP$ Witnessing and KPT Hierarchy Collapses]
+\label{thm:collapse}
+\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{$\FPNP$ witnessing:} Every \id{S22Proof} of a $\SigmaB{2}$ sentence $\exists y \le b_1\,\forall z \le b_2\,\varphi$ constructs an oracle-$\PVone$ $\FPNP$ machine \id{FPNPFunc} making polynomially many adaptive $\mathrm{NP}$-oracle queries (\id{s22_sigma2b_witnessing_fpNP}), and $\Stwo$ proves totality of maximum SAT witnessing \id{cnfMaxSAT} wired to \id{SATCertificate.satWord} (\id{s22_proves_maxSATWitness}).
+  \item \emph{KPT Criterion 1:} If $\Tone$ is $\forall\SigmaB{1}$-conservative over $\Sone$, then every $\PVone$-$\PLS$ search problem lies in clocked $\BMFP$ (\id{kpt_s12_eq_t12_implies_pls_in_fp}).
+  \item \emph{KPT Criterion 2:} If $\Sone(\PiB{1})$ proves every $\Stwo$-provable $\forall\SigmaB{2}$ sentence, then \id{cnfMaxSAT} collapses from $O(|t|)$ adaptive $\mathrm{NP}$ queries to an $O(1)$-round clocked \id{BinaryMachine} student--teacher protocol with a $\mathrm{coNP}$ teacher (\id{s12_proves_s22_witnessing_collapses_sigma2p}).
+\end{enumerate}
+\end{theorem}
+
+\section{Relativized Separations, Approximate Counting, and Syntactic \texorpdfstring{$\TFNP$}{TFNP}}
+\label{sec:rel-tfnp}
+
+\subsection{Relativized Bounded-Arithmetic Separations}
+
+In the relativized four-module chain \id{RelativizedBoundedArithmeticCore} through \id{Separations}, every term $f : \mathrm{RelPV1Func}\ k$ carries explicit oracle locality and a syntactic polynomial query-count bound (\id{relPV1_query_count_poly}). Formulating the relativized calculi \id{PV1AlphaSeqProof}, \id{S12AlphaProof}, and \id{T12AlphaProof} yields clean unconditional separations:
+
+\begin{theorem}[Relativized Hierarchy $\Vzeroa \subsetneq \PVonea \subsetneq \Sonea \subsetneq \Tonea$]
+\label{thm:rel-hier}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \id{parityNatFunc} lies in $\PVonea$ for all oracles $\alpha$, while $\PARITY \notin \ACz$ (\id{v0_strictly_below_pv1_parity}, in \texttt{[propext, Quot.sound]}).
+  \item $\Sonea$ is $\forall\SigmaB{1}(\alpha)$-conservative over $\PVonea$, yet $\Sonea$ proves the $\forall\SigmaB{2}(\alpha)$ principle \id{maxRowForm} whereas $\PVonea$ cannot (\id{pv1Alpha_strictly_below_s12Alpha}).
+  \item $\Tonea$ proves the $\forall\SigmaB{1}(\alpha)$ iteration principle \id{relIterForm} whereas $\Sonea$ cannot (\id{s12Alpha_strictly_below_t12Alpha}).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Relativized Combinatorial Independence in $\Sonea$]
+\label{thm:rel-indep}
+Using polynomial-query decision trees and adversarial oracle patching, $\Sonea$ cannot prove relativized pigeonhole (\id{php_unprovable_in_s12Alpha}), weak pigeonhole $2N \to N$ (\id{wphp_unprovable_in_s12Alpha}), or $\mathrm{EndOfLine}$ (\id{endOfLine_unprovable_in_s12Alpha}).
+\end{theorem}
+
+\subsection{Je\v{r}\'abek's \texorpdfstring{$\APC$}{APC1} Approximate Counting and Randomized Complexity}
+
+Following \citet{jerabek2007approximate,jerabek2009approximate}, \id{APC1ApproxCountingCore} and \id{APC1RandomizedComplexity} formalize syntactic $\APC$ (\id{APC1Proof}) as $\PVone + \dWPHP(\PVone)$ and develop its counting calculus (\id{apc1_approx_counting_and_randomized_synthesis}):
+\begin{enumerate}[leftmargin=1.5em]
+  \item $\APC$ embeds $\PVone$, is sound in the standard model, derives $\dWPHP$ with exponential stretch $2^{j+1}$ and $\rwPHP$, and refutes conflicting surjection/cover pairs of lengths $b \ge 2a$.
+  \item In the standard-model counting calculus, $12t$-fold amplification reduces promise-$\mathsf{BPP}$ error to $2^{-t}$, Lautemann shift covering proves $\mathsf{BPP} \subseteq \Sigma^p_2 \cap \Pi^p_2$ with $\dWPHP$-witnessed shifts, and $\dWPHP$ yields truth tables requiring $2^n / (8n)$ $B_2$-gates.
+  \item Under an explicit Nisan--Wigderson average-case hardness hypothesis, seed enumeration approximately counts small circuits and derandomizes promise-$\mathsf{BPP}$ circuits.
+\end{enumerate}
+
+\subsection{The Six-Subclass Syntactic \texorpdfstring{$\TFNP$}{TFNP} Lattice}
+
+\id{TFNPSubclassesCore} and \id{TFNPBoundedArithLattice} unify the syntactic $\TFNP$ hierarchy of \citet{papadimitriou1994complexity} and \citet{buss2012propositional} inside Lean~4 (\id{tfnp_bounded_arith_lattice_synthesis}):
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Choice-free totality and reductions:} Explicit totality proofs for $\PLS$, $\PPAD$ ($\mathrm{EndOfLine}$), $\PPA$ ($\mathrm{Lonely}$), $\PPP$ ($\PHP$), $\PWPP$ ($\WPHP$), and $\CLS$ ($\mathrm{EOPL}$), plus polynomial-time reductions $\PWPP \subseteq \PPP$, $\rwPHP \subseteq \PWPP$, $\PPAD \subseteq \PPA$, $\PPAD \subseteq \PPP$, and $\CLS \subseteq \PPAD \cap \PLS$.
+  \item \emph{All six bidirectional witnessing equivalences:} For every $\PVone$ search problem $R$, provability in $\PVone + \mathrm{Ax}$ (for $\mathrm{Ax} \in \{\mathrm{PLS}, \mathrm{EoL}, \mathrm{Lonely}, \mathrm{PHP}, \WPHP, \mathrm{EOPL}\}$) holds if and only if $R$ reduces via bounded-round Turing reduction (\id{BoundedTuringReduces}) to the canonical complete problem for that subclass; many-one $\Tone \to \PLS$ reductions compile to clocked \id{BMPolyTimeFn} transducers.
+  \item \emph{Relativized theory lattice:} $\Sonea \subsetneq \Sonea + \mathrm{Ax}$ strictly for $\mathrm{Ax} \in \{\mathrm{EoL}, \PHP, \WPHP\}$, with consistency verified relative to all oracles.
+\end{itemize}
+
+\section{Extended Frege, Reflection, Canonical Pairs, and Interpolation}
+\label{sec:ef-cp}
+
+\subsection{\texorpdfstring{$\EFR{R}$}{<EF, R>} Witnessing and Choice-Free \texorpdfstring{$\mathbb{F}_2$}{F2} Weak Rank Principle}
+
+Following \citet{fleming2026provable} and \citet{garlik2026weak}, \id{ExtendedFregeTFNPWitnessing} formalizes propositional Extended Frege (\id{EFProof}) and $\TFNP$-augmented Extended Frege \texttt{EFTFNPProof R cnf} ($\EFR{R}$) over circuit $\TFNP$ specifications $R : \mathrm{CircuitTFNP}$:
+
+\begin{theorem}[$\EFR{R}$ $\forall\SigmaB{1}$ Witnessing and $\mathbb{F}_2$ Weak Rank Principle]
+\label{thm:ef-tfnp}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Bidirectional witnessing:} Refutation size of \id{witnessFailureCNF} in $\EFR{R}$ characterizes $\forall\SigmaB{1}$ circuit witnessing with explicit quadratic overhead (\id{ef_tfnp_witnessing_characterization}).
+  \item \emph{Choice-free $\mathbb{F}_2$ Weak Rank Principle:} Explicit Gaussian elimination over $\mathbb{F}_2$ proves constructively that for $n < m$, no pair $(A : \mathbb{F}_2^{m \times n}, B : \mathbb{F}_2^{n \times m})$ satisfies $BA = I_m$ (\id{wrp_total_choice_free}), packaging $\WRP$ as a verified \id{CircuitTFNP} oracle (\id{j13_choice_free_core_synthesis}).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Unconditional Canonical Disjoint \texorpdfstring{$\mathrm{NP}$}{NP}-Pairs}
+
+In \id{EFTFNPCanonicalPairCore} through \id{EFTFNPCanonicalPair}, we resolve the main challenge of canonical disjoint $\mathrm{NP}$-pairs \citep{razborov1995unprovability,pudlak1997lower}: instead of assuming external clocked simulation bounds, we build \texttt{concreteEFTFNPCanonPair R} directly from explicit DAG circuit layouts (\id{DagLayout.mkVerifierA}, \id{mkVerifierB}) and prove:
+
+\begin{theorem}[Unconditional Canonicality and Grid-Tseitin Lower Bound]
+\label{thm:canon-pair}
+\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item For every $R : \mathrm{CircuitTFNP}$, \texttt{concreteEFTFNPCanonPair R} is unconditionally a canonical disjoint $\mathrm{NP}$-pair for $\EFR{R}$ (\id{concreteEFTFNPCanonPair_isCanonical}, and \id{efConcreteCanonPair_isCanonical} for pure $\EF$).
+  \item $\EFR{R}$ admits polynomial feasible interpolation if and only if \texttt{concreteEFTFNPCanonPair R} is polynomially separable; polynomial-size refutations of cryptographic commitment pairs block feasible interpolation (\id{ef_tfnp_canon_pair_and_adversary_synthesis}).
+  \item Every single-axiom semantic refutation of the 4D-grid Tseitin formula \texttt{gridTseitinCNF m} requires size at least $m^4$ (\id{gridTseitin_adversary_semantic_size_lower_bound}), and $\WRP(n, n+1)$ admits explicit rank-$n$ partial inverses agreeing with $I_{n+1}$ on any $\le n$ queried rows.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Propositional Reflection and Optimality}
+
+Following \citet{cook1975feasibly} and \citet{krajicek1989propositional}, \texttt{EF\-Reflection\-Principle\-Core} and \texttt{EF\-Reflection\-Principle} formalize propositional reflection formulas \texttt{rfnFormula P n m} for circuit proof systems $P$ (\id{ef_reflection_grand_synthesis}):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Soundness equivalence:} \texttt{rfnFormula P n m} is a tautology for all $n, m$ iff $P$ is sound (\id{rfnFormula_tautology_iff_sound}).
+  \item \emph{Cubic self-reflection:} Extended Frege is sound (\id{efCodeSystem_sound}) and proves its own reflection formulas in size at most $15{,}000{,}000 \cdot (n + m + 2)^3$ (\id{ef_proves_own_reflection_cubic}).
+  \item \emph{Reflection--simulation duality and $p$-optimality:} $\EF$ $p$-simulates $P$ iff $\EF$ proves $P$'s reflection in polynomial size (\id{ef_p_simulates_iff_ef_proves_rfn}), and $\EF$ is $p$-optimal iff $\EF$ proves all sound reflection formulas (\id{ef_p_optimal_iff_ef_proves_all_sound_rfn}), bridged cleanly to Cook--Reckhow optimality and $\PVone$/$\Sone$ reflection soundness.
+\end{enumerate}
+
+\subsection{Feasible Interpolation and Cutting Planes Lower Bounds}
+
+In \texttt{BoundedDepth\-FregeAndInterpolation}, \texttt{PudlakReal\-MonotoneCore}, and \texttt{PudlakCutting\-Planes\-LowerBound}, we formalize feasible interpolation and \citet{pudlak1997lower}'s monotone real circuit method:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{General interpolation transfer:} Polynomial feasible interpolation for any CNF proof system transfers circuit lower bounds on interpolants directly into proof-size lower bounds (\id{feasible_interpolation_transfers_circuit_lower_bound}, in \texttt{[propext, Quot.sound]}).
+  \item \emph{Cutting Planes interpolation and lower bound:} Every Cutting Planes proof \texttt{CPProof S.toCNF} yields a well-formed monotone real circuit interpolant \id{extractCPRealInterpolant} of size at most $\max(1, \mathrm{maxZLiterals}) \cdot |\pi| + 1$ (\id{cp_extracts_monotone_real_interpolant}). Combining this with a formalized $2^t$ monotone real circuit lower bound for $2048\, t^8 \le n$ proves unconditional exponential ($2^{\Omega(n^{1/8})}$) and superpolynomial Cutting Planes lower bounds on \id{cliqueColoringSplitCNF} (\id{cutting_planes_clique_coloring_exp_lower_bound}), alongside the $O(n^3)$ \citet{cook1987cutting} Cutting Planes $\PHP_n$ refutation, exponential separation from $\TreeRes$, and polynomial simulation of $\DAGRes$ (\id{pudlak_cutting_planes_synthesis}).
+\end{itemize}
+
+\section{Generators, Unprovability Barriers, and Random-Variable Forcing}
+\label{sec:barriers}
+
+\subsection{Proof Complexity Generators and Razborov's Barriers}
+
+In \id{ProofComplexityGeneratorsCore} and \id{ProofComplexityGenerators}, we formalize stretching generators $G$, truth-table generators \texttt{universalTTGen k s}, and iterated generators \texttt{iterMap G e k} via the $\tau$-formulas $\tau(G)_b$ \citep{krajicek2004dual} (\id{proof_complexity_generators_synthesis}):
+\begin{itemize}[leftmargin=1.5em]
+  \item $\tau(G)_b$ is a tautology iff $b$ lies outside the range of $G$, and $\tau(tt_{k,s})_f$ is a tautology iff truth table $f$ has circuit complexity above $s$.
+  \item Hardness of a generator for $\EF$ implies hardness for Frege and non-polynomial boundedness; hardness for every Cook--Reckhow system implies $\mathrm{NP} \ne \mathrm{coNP}$; and any property certifying $\EF$ circuit lower bounds is useful in the natural-proofs sense.
+  \item $k$-round \id{gameCNF} unsatisfiability is equivalent to a circuit Student win, and pseudo-surjectivity in $\PVone$ fails to admit a $\PVonea$ KPT witness for the generic oracle generator while $\APC(\alpha)$ proves $\rwPHP(\alpha)$.
+\end{itemize}
+
+In \id{RazborovUnprovabilityCore} and \id{RazborovUnprovabilityBarrier}, \id{bounded_arithmetic_barrier} packages six unprovability results---$\Sone$ $\PVone$-refuter extraction, $\Stwo$ $\FPNP$-refuter extraction, relativized $\Sonea$ locality and escape-clause unprovability, plain oracle unprovability, $\Sonea \nvdash \WPHP(\alpha)$, and \citet{razborov1995unprovability}--\citet{razborov1997natural} PRF unprovability in $\Sone$ and $\Stwo$---and \id{four_barriers_p_vs_np_grand_synthesis} unifies relativization, natural proofs, algebrization, and bounded-arithmetic unprovability into a single audited theorem.
+
+\subsection{Kraj\'i\v{c}ek's Forcing with Random Variables and Non-Standard Models}
+
+Finally, \id{KrajicekRandomForcingCore} and \id{KrajicekRandomForcingModels} mechanize \citet{krajicek2011forcing}'s forcing with random variables \texttt{RV}~$\Omega$ over sample-space sequences \id{SampleSpaceSeq} (\cref{fig:forcing} and \id{krajicek_random_forcing_synthesis}):
+
+\begin{theorem}[Boolean-Valued Forcing and Genuine Non-Standard Model]
+\label{thm:forcing}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Boolean algebra and forcing soundness:} Modulo negligible events, the event quotient $\mathcal{B}_F$ is nontrivial (\id{QuotEvent.bot_ne_top}) with the finite-intersection property on co-negligible events. Every $\PVone$ derivation is forced with zero error (\id{krajicek_pv1_forcing_soundness}), and every $\Sone$ $\SigmaB{1}$ proof is witnessed inside $K(F)$ (\id{krajicek_s12_forcing_witnessing}).
+  \item \emph{Quantitative $\mathcal{F}_{\mathrm{polyQuery}}$ forcing failures:} On concrete polynomial-query random-variable families, $\WPHP(\alpha)$, $\PHP(\alpha)$, surjectivity preimage search, and $\dWPHP(\alpha)$ fail to be forced, yielding Boolean-valued forcing unprovability $\Sonea \nvdash \{\WPHP(\alpha), \PHP(\alpha), \mathrm{dwphpPreimageForm}\}$.
+  \item \emph{Ultrafilter quotient and \L o\'s's theorem:} Extending co-negligible events to an ultrafilter $U$ yields a two-valued quotient structure $K(F)/U$ satisfying \L o\'s's theorem for $\SigmaB{0}(\alpha)$ formulas (\id{los_theorem_for_kf_ultrafilter}) and an explicit non-standard model $K(F_{\mathrm{wphp}})/U \models \PVonea + \Sonea + \neg\WPHP(\alpha)$ (\id{kf_ultrafilter_nonstandard_model_wphp}).
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[t]
+\begin{lstlisting}
+theorem kf_ultrafilter_nonstandard_model_wphp :
+    ∃ U : KFUltFilter wphpSampleSpace.toSampleSpaceSeq,
+      (∀ {ctx : Nat} (t : RelPV1Term ctx) (φ : RelBussForm (ctx + 1)),
+        IsRelSigma0b φ = true → S12AlphaProof ctx [] [.exB t φ] →
+        ∀ (ρ : Fin ctx → UltrafilterQuotient F_wphp U), UQSat U ρ (.exB t φ)) ∧
+      ¬ UQSat U (fun _ : Fin 1 =>
+          UltrafilterQuotient.mk U wphpParamRV (paramRV_mem_F_polyQuery _ _)) wphpForm
+\end{lstlisting}
+\caption{Genuine two-valued non-standard model $K(F_{\mathrm{wphp}})/U \models \PVonea + \Sonea + \neg\WPHP(\alpha)$ in \texttt{PNP/KrajicekRandomForcingModels.lean} (\texttt{[propext, Classical.choice, Quot.sound]}).}
+\label{fig:forcing}
+\end{figure}
+
+\section{Related Work}
+\label{sec:related}
+
+Several active Lean~4 formalizations treat adjacent parts of logic and complexity theory. \citet{saitou2026mechanizing} formalize classical first-order logic, $I\Sigma_1$, Peano arithmetic, and G\"odel's incompleteness theorems in \id{FormalizedFormalLogic/Foundation}; our wider repository uses \texttt{Foundation} elsewhere, while the 36 modules here are self-contained over Lean's core library and Mathlib \citep{mathlib2020lean}. \citet{balawender2025bounded} formalizes early axioms of $I\Delta_0$ toward complexity theory, leaving $\PVone$, $\Sone$, $\Tone$, and $\Vzero$ unformalized.
+
+In propositional proof complexity, \id{cslib-frontier} \citep{barrett2026cslib} formalizes Cook--Reckhow systems \citep{cook1979relative}, Ben-Sasson--Wigderson size-width bounds, Tseitin resolution, Cutting Planes $\PHP$ bounds, Hilbert Frege definitions, and semantic $\TFNP$ subclasses including \texttt{PotentialLine} and \texttt{PLS} congestion games; \citet{mantinband2026pequalnp} formalizes Cook--Reckhow, Haken's resolution lower bound, Cutting Planes $\PHP$, and Hilbert Frege definitions; \citet{braun2026bitphp} proves an exponential bit-$\PHP$ lower bound in $\mathrm{Res}(\oplus)$; \citet{liew2026associativity} formalizes resolution lower bounds for multiplication associativity; \citet{riis2026degree} mechanizes Nullstellensatz and Polynomial Calculus degree lower bounds; \citet{szeider2026pblean} verifies pseudo-Boolean proof checkers; and \citet{wesonga2026formalizing} formalizes $\PARITY \notin \ACz$. To our knowledge, no prior mechanization in Lean~4, Rocq, Isabelle/HOL, HOL4, or Agda formalizes $\PVone$, $\Sone$/$\ISone$, free-cut elimination, Parikh's bounding theorem, KPT witnessing, $\Tone \leftrightarrow \PLS$, $\Stwo$ collapse criteria, relativized bounded-arithmetic separations, $\APC$, syntactic $\TFNP$ witnessing, $\EFR{R}$ canonical pairs, cubic $\EF$ self-reflection, Pudl\'ak's monotone real Cutting Planes lower bound, proof complexity generators, or Kraj\'i\v{c}ek random forcing.
+
+\section{Limitations, Formalization Boundaries, and Conclusion}
+\label{sec:limitations}
+
+An accurate accounting of our 36 modules requires noting six formalization boundaries:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Normal-form versus unrestricted cut calculi.} Free-cut elimination from arbitrary bounded or first-order cuts (\id{FullS12Proof}, \id{FullIS12Proof}, \id{FOS12Proof}) is proved for non-relativized $\Sone$/$\ISone$ (\cref{thm:freecut}), whereas \id{T12Proof}, \id{S22Proof}, \id{S12AlphaProof}, and \id{T12AlphaProof} are formalized directly as free-cut-free normal-form calculi. In addition, \id{parikh_bounding_theorem_basic} targets the axiom predicate \id{ParikhBasicAx}.
+  \item \emph{Semantic $\Vzero(\alpha) \subsetneq \PVonea$ separation.} Unlike $\PVonea \subsetneq \Sonea \subsetneq \Tonea$, which are syntactic proof-calculus separations over \id{PV1AlphaSeqProof}, \id{S12AlphaProof}, and \id{T12AlphaProof}, theorem \id{v0_strictly_below_pv1_parity} proves \id{parityNatFunc} $\in \PVonea$ alongside $\PARITY \notin \ACz$ semantically without embedding a relativized $\Vzero(\alpha)$ sequent calculus into $\PVonea$. Also, \id{wphpForm} encodes $\WPHP^{2N}_N$.
+  \item \emph{Standard-model witnessing and oracle algebra.} Witnessing theorems for $\Sone$, $\Tone$, and $\Stwo$ verify satisfaction in the standard model (\id{Sat}) via \texttt{PV1Term false} instead of internal provability inside $\PVone$, and \id{FPNPFunc} uses an oracle-$\PVone$ algebra \id{OPV1} not yet compiled to a two-tape oracle Turing machine.
+  \item \emph{Scope of KPT Criterion 2.} Theorem \id{s12_proves_s22_witnessing_collapses_sigma2p} establishes the exact KPT collapse of \id{cnfMaxSAT} to an $O(1)$-round clocked \id{BinaryMachine} student against a $\mathrm{coNP}$ teacher, not a non-uniform circuit collapse $\Sigma^p_2 = \Pi^p_2$.
+  \item \emph{Excluded auxiliary sections.} While \id{PV1BoundedArithmetic} imports Sections 1--2 and Section 4 (\id{RWPHPDecisionTree}) of \id{ProbabilisticBoundedArithmeticAPX1}, we exclude Section 3 (\id{RelTerm}) of that file and the legacy \id{EfficientAdversary} / optional cross-links in \id{ExtendedFregeTFNPWitnessing} from all claims in this paper.
+  \item \emph{Choice and computability footprint.} Of 9,931 declarations, 8,962 (90.2\%) are choice-free, 969 inherit \texttt{Classical.choice} (primarily in existential witnessing wrappers, monotone real circuits, and ultrafilter constructions), and 9,927 are computable, with 4 \texttt{noncomputable} ultrafilter-quotient definitions in \id{KrajicekRandomForcingModels}.
+\end{enumerate}
+
+Even with these boundaries, the formalization demonstrates that the full classical arc from Cobham's $\PVone$ and Buss's hierarchy through $\TFNP$, Extended Frege reflection, monotone real Cutting Planes interpolation, and random-variable forcing can be mechanized cohesively in Lean~4 over shared concrete machine and circuit semantics.
+
+\paragraph{Acknowledgments and AI Authorship Disclosure.}
+This work was prepared by Josh Liebow-Feeser (\texttt{hello@joshlf.com}). Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance acting on Josh Liebow-Feeser's behalf; all theorem statements, definitions, and axiom footprints were mechanically verified in Lean~4.34.0.
+
+\bibliographystyle{abbrvnat}
+\bibliography{references}
+
+\end{document}

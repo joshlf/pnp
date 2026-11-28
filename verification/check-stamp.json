@@ -1,8 +1,8 @@
 {
-  "verified_at_utc": "2026-11-28T19:50:13.631814+00:00",
+  "verified_at_utc": "2026-11-28T20:01:49.697704+00:00",
   "command": "./scripts/check.sh",
   "proof_inputs_sha256": {
-    "PNP.lean": "c1222db55d5ed98452c67279addea205571ff0182e610283e70a313ccd060a82",
+    "PNP.lean": "16a846fecf4e3ddb61863cf5c87c698a98a665c4a1126f671a2d5ae5a7153d68",
     "lakefile.toml": "ae0a22bf05aa91c974936575c69edf5daaa7672b0dccbfb59d277b940daa839d",
     "lake-manifest.json": "5d9b65d4e2f5e29c9f6df6575c3bd6931554d26ad6359141848357cdf8e1af82",
     "lean-toolchain": "8733782dc070a99b312039cda424f601b80f3be6f6f512627da5ba25adc27632",
@@ -56,7 +56,7 @@
     "PNP/ArithmeticTranslation.lean": "9bee3095dcdebfe5536e8d5b0b8b2f5a9404a395b99da3ed489c589a6357ee5b",
     "PNP/AuditSupport.lean": "23f75d38f447c2b791d9b69ca13dfd61e59b6d89b0e2aaaa01f2d400e1549a8f",
     "PNP/AvoidAndIntuitionisticBounds.lean": "b4928078f0f4ad8fed573699572bc76632445bf3d17abd495783bba9ad745293",
-    "PNP/AxiomAudit.lean": "181050a0ee71324785ebd4453951a0c79ffc36e55da00018d36b33279d0eae00",
+    "PNP/AxiomAudit.lean": "db5a3feab02d7b586ccd9248bb55db69d3427f711e31a11729a39d460623cdd8",
     "PNP/BinaryAssignmentEnumeration.lean": "5ee2ac78825eeb84ae9d8b4bbc54c43478167c0bf0f7250cfce015d4fdbb1e49",
     "PNP/BinaryBlock.lean": "0798b8789ba33f1ebc7db17541bfc47d1a5bd6f123f57c632d71d6e7d679c1c8",
     "PNP/BinaryBooleanize.lean": "5cf74f081afddaa3341d1c3f630f705497e826b222f7335d082595b4a8996cdc",
@@ -286,6 +286,8 @@
     "PNP/MachineAlgebrizationBarrier.lean": "f4d9a09f58ea267a443e093a4eb15d1413d59ff1480befd44637a64143fc35ba",
     "PNP/MachineAlgebrizationCore.lean": "8eeffb108ad4b861cd0189d6477debec36c2c18468f80d2696a48e6057757066",
     "PNP/MinskyPartrec.lean": "f4b6377a43166e0aa010dddcc50500619bec16668eff3843a1b724d3d90bb20d",
+    "PNP/ModularBoundedArithCore.lean": "6a72c007adc5426ab5d43d7324ff02ae2b1a74ff08578581f0eec128a0eb8db7",
+    "PNP/ModularBoundedArithSeparations.lean": "b7f144363b38f3108d346d5bf92da42f6d7189833c7babcf2e67394faabcb54b",
     "PNP/MonotoneKWAndRazborovBarrier.lean": "726bdf672abceea17322db9a1c7771e58e075767047b115522cc48610352e06b",
     "PNP/MovingPacketActions.lean": "ffa0099957457fb77230f81242c06617be881e832bd495e5c0a07cecfc64d5ee",
     "PNP/MovingPacketBlocks.lean": "d1d480ed63e87a84468fce836c8e70bafd7887021eefe967852f03bad1a9c553",

@@ -278,6 +278,8 @@ import PNP.LocalCorrectness
 import PNP.MachineAlgebrizationBarrier
 import PNP.MachineAlgebrizationCore
 import PNP.MinskyPartrec
+import PNP.ModularBoundedArithCore
+import PNP.ModularBoundedArithSeparations
 import PNP.MonotoneKWAndRazborovBarrier
 import PNP.MovingPacketActions
 import PNP.MovingPacketBlocks

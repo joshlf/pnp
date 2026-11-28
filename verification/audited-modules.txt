@@ -277,6 +277,8 @@ PNP.LocalCorrectness
 PNP.MachineAlgebrizationBarrier
 PNP.MachineAlgebrizationCore
 PNP.MinskyPartrec
+PNP.ModularBoundedArithCore
+PNP.ModularBoundedArithSeparations
 PNP.MonotoneKWAndRazborovBarrier
 PNP.MovingPacketActions
 PNP.MovingPacketBlocks
