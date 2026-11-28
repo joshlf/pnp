@@ -124,11 +124,12 @@ include:
   `SATCandidateCombiner` & `SATUniversalSearch` (`G03`, `G04`, `G07`, `G08`,
   `G11`, `G12`, `G15`, `G17`, `G19`, `G20`, `G22`, `G27`–`G29`):**
   Proves 5-way extensional class equality `InNPA A = InPA A` and strengthens
-  `O09` (`#74`) to refute any uniform `e` even when polynomial fuel is required
+  the uniform-solver obstruction (`O09` in `OraclePhysicalTransducer`) to refute
+  any uniform `e` even when polynomial fuel is required
   *only* on `bstar` and **unbounded arbitrary fuel** is permitted on all other
   collapsing oracles (`G03`, `G27`); generalizes `O08` non-provable equality to
-  yield a new separation for `#69`'s `specifiedSwitchedOracleDef` (`G12`);
-  generalizes §8.2 perturbation equivalence (`#55`) from `satWord` to any
+  yield a new separation for `ArithmeticOracleSchedule.specifiedSwitchedOracleDef` (`G12`);
+  generalizes §8.2 perturbation equivalence (`SATPerturbation`) from `satWord` to any
   computable language with unboundedly long false instances (`G17`); upgrades
   all six `SATCandidateCombiner` `OrdinaryQ1`/`OrdinaryQ2` finite-cover theorems
   to exact 4-way `↔` equivalences (`G28`); and sharpens `SATUniversalSearch`'s

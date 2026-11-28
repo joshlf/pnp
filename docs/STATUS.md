@@ -3,8 +3,7 @@
 The original thread and all user-supplied full responses have been read. The
 latest attached response is preserved verbatim in `source/indexed-reader-response.txt`.
 `ARCHITECTURE_DECISION.md` records the adopted `CircuitClosureOracle.bstar`,
-`BinaryBlock`/`RegisterMachineBlock`, and `LocalValid` architecture (`#8`, `#9`,
-`#11`, `#63`–`#75`), `WAVES_0_4_SUMMARY.md` synthesizes the 33-module Waves 0–4
+`BinaryBlock`/`RegisterMachineBlock`, and `LocalValid` architecture, `WAVES_0_4_SUMMARY.md` synthesizes the 33-module Waves 0–4
 formalization, `BEYOND_PNP_AND_POSSIBILITY_TREE.md` records the 5-module
 Beyond-PNP generalization suite and 12-module (`35`-node) Possibility Tree +
 Level-7 Capstone synthesis, and `EFFICIENCY_AND_GENERALIZATIONS.md` records the
@@ -14,10 +13,10 @@ catalogs, while `READER.md`, `FRAMED.md`, `INITIALIZER.md`,
 `NORMALFORM.md`, `SQUARE.md`, `COMPREHENSION.md`, `REDUCTIONS.md`,
 `MILESTONES.md` and `FOLLOWUP.md` preserve preceding snapshots and their
 then-current boundaries. **Ordinary unrelativized P versus NP and ordinary SAT
-questions `OrdinaryQ1`–`OrdinaryQ4` (`#45`–`#48`) remain genuinely open
+questions `OrdinaryQ1`–`OrdinaryQ4` remain genuinely open
 mathematical problems and are not resolved here.** The relativized same-oracle
-counterexample (`O05`–`O08`, `#73`) under `[Entailment.Consistent Peano]` and
-unconditional class-level non-uniformity (`O09`, `#72`/`#74`) are proved over the
+counterexample (`O05`–`O08`) under `[Entailment.Consistent Peano]` and
+unconditional class-level non-uniformity (`O09`) are proved over the
 primitive-recursive circuit-closure baseline `CircuitClosureOracle.bstar`
 (`bstar ≠ BoundedAcceptance.baseline`).
 
@@ -27,15 +26,15 @@ primitive-recursive circuit-closure baseline `CircuitClosureOracle.bstar`
 |---|---|---|
 | Word representation | Actual PA binary-word normalization, idempotence, valid nonempty test words, normalization-invariant pattern/switch formulas and equivalence to Word-guarded certificates; exact HFS-to-existing-tape conversion; choice-free HFS word tables and `wordRank`/`wordUnrank` (`HFSWordTable`) | Input complexity means decoded-word length, not bit length of the HFS integer |
 | Finite comprehension | Full PA proves a truth vector exists for every fixed arithmetic formula, with its parameter held fixed during induction | No universal coded truth evaluator or PR truth-vector computation for arbitrary formulas |
-| Ordinary consistency switch | Actual PA existence/noncertification under PA consistency; literal supported Π₁ certificate with same-candidate PA equivalence (`ArithmeticCertificateNormalForm` and constructive `PrimitiveProofPredicate.normalizedCertificate`); `PrimrecPred (Proof Peano)` and uniform PA equivalence give `Primrec` membership for the unchanged old `leastProof` language (`#56` Target 1) | Optional raw-`Fixpoint` `Heyting` `∼∼` proof for the unnormalized formula (`#56` Target 2) is unexercised; `PrenexBounded` certificates carry full faithful `Heyting` consequences |
+| Ordinary consistency switch | Actual PA existence/noncertification under PA consistency; literal supported Π₁ certificate with same-candidate PA equivalence (`ArithmeticCertificateNormalForm` and constructive `PrimitiveProofPredicate.normalizedCertificate`); `PrimrecPred (Proof Peano)` and uniform PA equivalence give `Primrec` membership for the unchanged old `leastProof` language (uniform `Peano` equivalence) | Optional raw-`Fixpoint` `Heyting` `∼∼` proof for the unnormalized formula (optional) is unexercised; `PrenexBounded` certificates carry full faithful `Heyting` consequences |
 | Witness-stage switch | Separate PR word language with standard HFS correspondence, bounded trigger with uniform PA contracts, complete PA existence/noncertification theorem, and symbolic `Code` numeral (`PrimitiveProofPredicate`) | Deliberately distinct from the least-proof-code language |
-| Raw-program family and new switch | Concrete PR family; uniform PA all-clock defeat and finite support collection; actual rectangular compiler with uniform linear execution; `PrenexBounded` `rawCert` with faithful `Heyting` consequences via `ExistentialClockErasure` and separate `Primrec` witness-stage raw switch (`RawProgramSwitchSyntax`, `#57`) | Least-proof-code and witness-stage raw-program languages remain distinct |
-| Arithmetic machine & register execution | Existing-code lookup, actual PA totality and iteration, represented square/rectangular compilers, choice-free external arbitrary-width table compiler (`ComputableTableCompiler`, `#75`), relocatable `BinaryBlock` + `RegisterMachineBlock` (`#9`), `MinskyPartrec` (`#55`), and internal PA register execution (`ArithmeticRegisterExecution`, `#54`) | Internal PA arbitrary-width mixed-word trie compilation remains an optional refinement beyond external `#75` and fixed-width internal compilers |
+| Raw-program family and new switch | Concrete PR family; uniform PA all-clock defeat and finite support collection; actual rectangular compiler with uniform linear execution; `PrenexBounded` `rawCert` with faithful `Heyting` consequences via `ExistentialClockErasure` and separate `Primrec` witness-stage raw switch (`RawProgramSwitchSyntax`) | Least-proof-code and witness-stage raw-program languages remain distinct |
+| Arithmetic machine & register execution | Existing-code lookup, actual PA totality and iteration, represented square/rectangular compilers, choice-free external arbitrary-width table compiler (`ComputableTableCompiler`), relocatable `BinaryBlock` + `RegisterMachineBlock`, `MinskyPartrec`, and internal PA register execution (`ArithmeticRegisterExecution`) | Internal PA arbitrary-width mixed-word trie compilation remains an optional refinement beyond external `ComputableTableCompiler` and fixed-width internal compilers |
 | Compiler correspondence | Choice-free PR external square and arbitrary-width table compilers with exact `|x|+1` real-machine runtime; equality with the arithmetic square compiler on HFS-encoded Boolean vectors of length p | Compiler construction time remains distinct from execution time |
-| Numerical Heyting checker & effective maps | Exact all-raw PR original validator (`NumericValidation`) plus pure `PrimrecAST` `validRawCode` (`#[]` axioms, `NumericValidatorCode`) and symbolic `extractorCode`/`extractorCodeNumeral` (`ExtractorNumeral`, `#58`); `Primrec₂ validHeytingProof` (`44`-case completeness) and computable `Partrec` proof maps `i08Convert`, `paToHeytingMap`, `paToHeytingCertMap`, `heytingToPaMap` (`NumericHeytingTranslation`, `#50`); full constructive `Heyting` numerical existence & disjunction properties (`HeytingKleeneSlash`, `#49`) | `i08Convert`/`paToHeytingMap` use unbounded proof search (`Partrec`), without claiming `Primrec` runtime bounds or `Peano`-internal totality |
-| Ordinary SAT, `Q1`–`Q4`, combiner, universal search, NCI & perturbations | Monotone bit-codec `satWord` (`Primrec`), `PrenexBounded` `satCert`, `satPsi`, `R01`–`R04`, and `Primrec` Cook-Levin reduction (`SATCertificate`, `#44`); neutral `OrdinaryQ1`–`OrdinaryQ4` equivalences (`SATQuestions`, `#45`–`#48`); PA finite-cover candidate combiner (`SATCandidateCombiner`, `#51`); counted `MovingPacketSimulator` universal witness search and certificate-justified timeout (`SATUniversalSearch`, `#52`); operational `Code` Kreisel `NCI` controller (`KreiselNCI`, `#53`); `SATPerturbation` §8.2 halting bridge (`#55`); `SlowProgram` `I.10` (`#54`) | **Ordinary `P vs NP` and unconditional `OrdinaryQ1`–`OrdinaryQ4` remain open.** Extracting a PA-proved finite cover from bare `Peano ⊢ satExists` (`N03`/`OrdinaryQ1`) and proving object-level `Peano ⊢ satExists → Polytime(↑U)` (`OrdinaryQ4`) remain open |
-| Oracle circuit & physical `P^A` / `NP^A` transducers | Validating binary codec, `LocalValid` topological gate-witness checker (`#11`), physical `InPA`/`InNPA`, `Primrec` `(T+1)`-gate verifier compiler (`OracleComplexityClasses`), physical `inNPA_satBool` (`OracleCircuitVerifier`), and unconditional physical 2-tape Cook-Levin tableau transducer (`OraclePhysicalTransducer`, `#72`) giving `InPA A (satBool A) ↔ ∀ L, InNPA A L → InPA A L` | Physical `P^A`/`NP^A` complexity is proved over `OracleTapeMachine` and `OracleCircuit.Sat A` |
-| Circuit-closure oracle baseline & full relativized counterexample (`O01`–`O09`) | Primitive-recursive baseline `CircuitClosureOracle.bstar` (`#63`), external linear-time 1-query collapse (`CircuitClosureCollapse`, `#64`), uniform `Peano` oracle semantics & trace transport (`ArithmeticOracleCore`, `#67`), uniform `Peano` `bstar` 1-query collapse (`ArithmeticCircuitClosure`, `#68`), specified-clock PA switch (`ArithmeticOracleSchedule`, `#69`), all-clock `OracleLimit` PA switch (`OracleRawProgramLimit`, `#70`), full same-oracle `O05`–`O08` / `Q1`–`Q4` counterexample under `[Consistent Peano]` (`OracleCounterexample`, `#73`), and unconditional `O09` (`#74`) | Uses `CircuitClosureOracle.bstar` (`docs/ARCHITECTURE_DECISION.md`, `#8`). `BoundedAcceptance.baseline` is preserved unchanged; its physical `V_S` collapse route (`#65`, `#66`, `#10`) and syntactic oracle self-reference (`#71`) are retired as not-planned alternatives. Relativized `Q1`–`Q4` failures do **not** settle ordinary `SAT` |
+| Numerical Heyting checker & effective maps | Exact all-raw PR original validator (`NumericValidation`) plus pure `PrimrecAST` `validRawCode` (`#[]` axioms, `NumericValidatorCode`) and symbolic `extractorCode`/`extractorCodeNumeral` (`ExtractorNumeral`); `Primrec₂ validHeytingProof` (`44`-case completeness) and computable `Partrec` proof maps `i08Convert`, `paToHeytingMap`, `paToHeytingCertMap`, `heytingToPaMap` (`NumericHeytingTranslation`); full constructive `Heyting` numerical existence & disjunction properties (`HeytingKleeneSlash`) | `i08Convert`/`paToHeytingMap` use unbounded proof search (`Partrec`), without claiming `Primrec` runtime bounds or `Peano`-internal totality |
+| Ordinary SAT, `Q1`–`Q4`, combiner, universal search, NCI & perturbations | Monotone bit-codec `satWord` (`Primrec`), `PrenexBounded` `satCert`, `satPsi`, `R01`–`R04`, and `Primrec` Cook-Levin reduction (`SATCertificate`); neutral `OrdinaryQ1`–`OrdinaryQ4` equivalences (`SATQuestions`); PA finite-cover candidate combiner (`SATCandidateCombiner`); counted `MovingPacketSimulator` universal witness search and certificate-justified timeout (`SATUniversalSearch`); operational `Code` Kreisel `NCI` controller (`KreiselNCI`); `SATPerturbation` §8.2 halting bridge; `SlowProgram` `I.10` | **Ordinary `P vs NP` and unconditional `OrdinaryQ1`–`OrdinaryQ4` remain open.** Extracting a PA-proved finite cover from bare `Peano ⊢ satExists` (`N03`/`OrdinaryQ1`) and proving object-level `Peano ⊢ satExists → Polytime(↑U)` (`OrdinaryQ4`) remain open |
+| Oracle circuit & physical `P^A` / `NP^A` transducers | Validating binary codec, `LocalValid` topological gate-witness checker, physical `InPA`/`InNPA`, `Primrec` `(T+1)`-gate verifier compiler (`OracleComplexityClasses`), physical `inNPA_satBool` (`OracleCircuitVerifier`), and unconditional physical 2-tape Cook-Levin tableau transducer (`OraclePhysicalTransducer`) giving `InPA A (satBool A) ↔ ∀ L, InNPA A L → InPA A L` | Physical `P^A`/`NP^A` complexity is proved over `OracleTapeMachine` and `OracleCircuit.Sat A` |
+| Circuit-closure oracle baseline & full relativized counterexample (`O01`–`O09`) | Primitive-recursive baseline `CircuitClosureOracle.bstar`, external linear-time 1-query collapse (`CircuitClosureCollapse`), uniform `Peano` oracle semantics & trace transport (`ArithmeticOracleCore`), uniform `Peano` `bstar` 1-query collapse (`ArithmeticCircuitClosure`), specified-clock PA switch (`ArithmeticOracleSchedule`), all-clock `OracleLimit` PA switch (`OracleRawProgramLimit`), full same-oracle `O05`–`O08` / `Q1`–`Q4` counterexample under `[Consistent Peano]` (`OracleCounterexample`), and unconditional `O09` | Uses `CircuitClosureOracle.bstar` (`docs/ARCHITECTURE_DECISION.md`). `BoundedAcceptance.baseline` is preserved unchanged; its physical `V_S` collapse route and syntactic oracle self-reference are retired as not-planned alternatives. Relativized `Q1`–`Q4` failures do **not** settle ordinary `SAT` |
 | Earlier physical one-tape & reader routines | Supplied 484-state initializer, 3,402-state `BoundedAcceptance.baseline` decider (`2^(5|y|+18)`), 2,610-state dispatcher, 2,917-state `MovingPacketSimulator`, `BinaryFramedCall` (`20(H+n+2)`), `BinaryFramedCapacity`, `OracleOneQuery` (`(3a+11)|x|+3e+3b+20`), and 53-state `IndexedBoolReader` (`8(I+2)²`) | All 267 baseline modules are preserved verbatim |
 | Earlier proof-theoretic & unary-automata results | Equality transport, full parameterized Heyting induction, bounded erasure and unwrapped results for explicit `PrenexBounded` syntax, actual PA search domains, and unary `SingletonAutomata` counterexample | `StandardRoot.Heyting` equivalence to `OpenHeyting` is now proved in `HeytingKleeneSlash`; external third-party HA presentations remain separate |
 | Beyond-PNP generalizations (`5` modules) | Parametric `SpecQ1`–`Q4` & modular `O08` (`AbstractBehavioralSwitch`), Prover–Skeptic `TQBF` referee & `O09_PSPACE` (`SelfReduciblePSPACE`), Friedman 1978 $A$-translation $\Pi_2^0$-conservativity & $\Pi_2^0$ vs $\Sigma_2^0$ advice phase transition (`Pi2AdviceVsSigma2Uniform`), unconditional `PA ⊢ TFNP_Q4` & switched `PPP^O` `Q4 ∧ ¬Q1–Q3` (`TFNPUniversalQ4`), and `M_inv` $k$-induction depth unextractability (`UnextractableInvariants`) | Unrelativized `P vs PSPACE` and `TFNP_Q1` clock extraction for `uTFNPCode` remain open |
@@ -77,8 +76,8 @@ Heyting equivalence between the old and new faithful readings is inferred.
 
 ```lean
 theorem classical_existence_without_certified_instance
-    [Entailment.Consistent Peano] :
-    (Peano ⊢ existential) ∧ ∀ n : ℕ, Peano ⊬ instanceAt n
+    [Entailment.Consistent Peano]:
+    (Peano ⊢ existential) ∧ ∀ n: ℕ, Peano ⊬ instanceAt n
 ```
 
 Here `⊢` is Foundation's actual first-order PA provability relation. The
@@ -103,44 +102,44 @@ claimed.
 
 | Claim | Checked contribution | Remaining obligation for the full source claim |
 |---|---|---|
-| I.1: primitive-recursive SAT matrix, Σ₂ existence, Π₁ certificate | **Completed (`SATCertificate`, `#44`):** monotone bit-codec `satWord` (`Primrec`), internal `satWordDef`, literal `PrenexBounded` `satCert`, `satExists`, `satPsi`, `InP`/`InNP`, and `Primrec` Cook-Levin reduction `inNP_polyPrimrecReduces_satWord` | Does **not** settle whether `satExists` (`P = NP`) holds |
-| I.2: HA numerical existence | **Completed (`HeytingKleeneSlash`, `#49`):** Kleene-slash realizability proves full constructive numerical existence (`Heyting ⊢ ∃¹ A → ∃ n, Heyting ⊢ A/[↑n]`), disjunction property, and `OpenHeyting` equivalence | Equivalence to external non-`StandardRoot` HA presentations is not claimed |
+| I.1: primitive-recursive SAT matrix, Σ₂ existence, Π₁ certificate | **Completed (`SATCertificate`):** monotone bit-codec `satWord` (`Primrec`), internal `satWordDef`, literal `PrenexBounded` `satCert`, `satExists`, `satPsi`, `InP`/`InNP`, and `Primrec` Cook-Levin reduction `inNP_polyPrimrecReduces_satWord` | Does **not** settle whether `satExists` (`P = NP`) holds |
+| I.2: HA numerical existence | **Completed (`HeytingKleeneSlash`):** Kleene-slash realizability proves full constructive numerical existence (`Heyting ⊢ ∃¹ A → ∃ n, Heyting ⊢ A/[↑n]`), disjunction property, and `OpenHeyting` equivalence | Equivalence to external non-`StandardRoot` HA presentations is not claimed |
 | I.3: fixed PA/HA certificate equivalence | **Completed (`SATCertificate` + `BoundedTranslation`):** `satCert` is literally `PrenexBounded`, so `Peano` and `StandardRoot.Heyting` prove the exact same numeral instances without matrix negative-translation wrappers | Applies to `PrenexBounded` certificates; arbitrary classical formulas require negative translation |
-| I.3: effective certificate conversion | **Completed (`NumericHeytingTranslation`, `#50`):** `Primrec₂ validHeytingProof` (`44`-case completeness) and computable `Partrec` proof-code transformers `paToHeytingMap`, `paToHeytingCertMap`, `heytingToPaMap` (`0` `noncomputable` defs) | Proof-code maps use unbounded proof search (`Partrec`); no `Primrec` runtime bound or `Peano`-internal totality is claimed |
+| I.3: effective certificate conversion | **Completed (`NumericHeytingTranslation`):** `Primrec₂ validHeytingProof` (`44`-case completeness) and computable `Partrec` proof-code transformers `paToHeytingMap`, `paToHeytingCertMap`, `heytingToPaMap` (`0` `noncomputable` defs) | Proof-code maps use unbounded proof search (`Partrec`); no `Primrec` runtime bound or `Peano`-internal totality is claimed |
 | I.4: HA E iff some PA certificate; weaker dichotomy | **Completed for ordinary SAT (`SATCertificate` + `HeytingKleeneSlash`):** constructive `Heyting` existence for `satCert` is unconditionally equivalent to a `Peano`-provable numeral solver certificate | Does **not** decide which branch of the classical dichotomy holds for ordinary SAT |
 | I.5: PA E iff HA ¬¬E | **Completed for ordinary SAT (`SATCertificate`):** `PrenexBounded` erasure yields `Peano ⊢ satExists ↔ Heyting ⊢ ∼∼∃¹ (intuitionisticReading satCert)` without extra matrix translation | Removing `∼∼` (`OrdinaryQ1` / `OrdinaryQ2`) remains open for ordinary SAT |
 | I.6: existential theorem without a provable numeral instance | **PA and explicit-presentation HA theorem completed**, with Π₁/Σ₂ syntax, proof coding, Gödel II, actual root soundness and countermodels | Not an ordinary SAT counterexample; no extraction from arbitrary PA existential proofs is claimed |
-| I.7: finite candidate combination | **Completed (`SATCandidateCombiner`, `#51`):** `Primrec combineCandidates`, uniform `Peano` soundness & branch correctness `pa_combineCandidates_branch`, and derivation of a `Peano` SAT certificate (`Heyting` existence) from any single `Peano`-proved finite disjunction/rectangle cover | Obtaining a `Peano`-proved finite rectangle/disjunction from bare `Peano ⊢ satExists` (`N03` / `OrdinaryQ1`, `#45`) remains open |
-| I.8: effective certificate search | **Completed (`NumericValidatorCode`, `ExtractorNumeral`, `#58`):** pure `#[]`-axiom `PrimrecAST` `validRawCode` (`93` defs) and emitted `extractorCode` / `extractorCodeNumeral` equal to `NumericSearchTotalizer.extract` | Extraction time remains unbounded search (`Partrec`); no `Peano`-internal totality is claimed |
-| I.8: proof transformation by enumeration | **Completed (`NumericHeytingTranslation.i08Convert`, `#50`):** total-on-valid-inputs `Partrec` proof-code conversion over `ActualProofCoding` (`checkProofPeanoNat` / `validHeytingProof`) | Direct primitive-recursive syntax-directed proof normalization without search is separate |
-| I.9: universal positive search | **Completed (`SATUniversalSearch`, `#52`):** concrete `universalSearchCode` wrapping `MovingPacketSimulator`, zero false positives on unsatisfiable inputs, and polynomial positive-instance halting from any true/certified bit-supplier | Proving inside `Peano` that `satExists` implies polynomial runtime of `universalSearchCode` (`OrdinaryQ4`, `#48`) remains open |
-| I.9: explicit timeout yields a decider | **Completed (`SATUniversalSearch`, `#52`):** concrete `timeoutSearchCode` yields a total polynomial-time SAT decider whenever supplied an explicit covering certificate/bound | Does **not** invent a polynomial timeout from bare `Peano ⊢ satExists` (`OrdinaryQ4` remains open) |
-| I.10: named program with no provable numerical polynomial bound | **Completed (`ArithmeticRegisterExecution` + `SlowProgram`, `#54`):** concrete `e_slow` for constant-false with `Peano`-provable correctness and `Peano`-provable `∃ c k` polynomial bound, yet under `[Consistent Peano]` no `Peano`-provable standard `(c, k)` (nor `Heyting`-extractable clock) | Proves clock non-extractability for a fixed constant-false program; does not separate `P` from `NP` |
+| I.7: finite candidate combination | **Completed (`SATCandidateCombiner`):** `Primrec combineCandidates`, uniform `Peano` soundness & branch correctness `pa_combineCandidates_branch`, and derivation of a `Peano` SAT certificate (`Heyting` existence) from any single `Peano`-proved finite disjunction/rectangle cover | Obtaining a `Peano`-proved finite rectangle/disjunction from bare `Peano ⊢ satExists` (`N03` / `OrdinaryQ1`) remains open |
+| I.8: effective certificate search | **Completed (`NumericValidatorCode`, `ExtractorNumeral`):** pure `#[]`-axiom `PrimrecAST` `validRawCode` (`93` defs) and emitted `extractorCode` / `extractorCodeNumeral` equal to `NumericSearchTotalizer.extract` | Extraction time remains unbounded search (`Partrec`); no `Peano`-internal totality is claimed |
+| I.8: proof transformation by enumeration | **Completed (`NumericHeytingTranslation.i08Convert`):** total-on-valid-inputs `Partrec` proof-code conversion over `ActualProofCoding` (`checkProofPeanoNat` / `validHeytingProof`) | Direct primitive-recursive syntax-directed proof normalization without search is separate |
+| I.9: universal positive search | **Completed (`SATUniversalSearch`):** concrete `universalSearchCode` wrapping `MovingPacketSimulator`, zero false positives on unsatisfiable inputs, and polynomial positive-instance halting from any true/certified bit-supplier | Proving inside `Peano` that `satExists` implies polynomial runtime of `universalSearchCode` (`OrdinaryQ4`) remains open |
+| I.9: explicit timeout yields a decider | **Completed (`SATUniversalSearch`):** concrete `timeoutSearchCode` yields a total polynomial-time SAT decider whenever supplied an explicit covering certificate/bound | Does **not** invent a polynomial timeout from bare `Peano ⊢ satExists` (`OrdinaryQ4` remains open) |
+| I.10: named program with no provable numerical polynomial bound | **Completed (`ArithmeticRegisterExecution` + `SlowProgram`):** concrete `e_slow` for constant-false with `Peano`-provable correctness and `Peano`-provable `∃ c k` polynomial bound, yet under `[Consistent Peano]` no `Peano`-provable standard `(c, k)` (nor `Heyting`-extractable clock) | Proves clock non-extractability for a fixed constant-false program; does not separate `P` from `NP` |
 
 ## Stability and conditional-disproof statements
 
 | Claim | Checked contribution | Remaining obligation |
 |---|---|---|
-| R01: stability iff conditional certification | **Completed (`SATCertificate` + `SATQuestions`, `#44`/`#46`):** instantiated directly on `PrenexBounded` `satCert` (`ordinaryQ2_iff_conditional_pa_cert`) alongside emitted `extractorCode` (`#58`) | Whether `OrdinaryQ2` holds unconditionally for SAT remains open |
+| R01: stability iff conditional certification | **Completed (`SATCertificate` + `SATQuestions`):** instantiated directly on `PrenexBounded` `satCert` (`ordinaryQ2_iff_conditional_pa_cert`) alongside emitted `extractorCode` | Whether `OrdinaryQ2` holds unconditionally for SAT remains open |
 | R01 negative-premise rule | **Completed (`BoundedWitnessSearch` + `SATCertificate` + `ExtractorNumeral`):** instantiated on unwrapped `satCert` with `#[]`-axiom `extractorCode` | Whether `Heyting` proves stability of `satCert` remains open |
-| R02: if E is false, stability iff PA refutes E | **Completed (`SATCertificate` + `SATQuestions`, `#44`/`#46`):** instantiated directly on original `satCert` (`ordinaryQ2_of_false_iff_pa_refutes` and `ordinaryQ2_of_not_inP_iff_pa_refutes`) | Standard-model falsity (`¬InP satWord`) and `Peano` independence of `satExists` remain open mathematical hypotheses |
+| R02: if E is false, stability iff PA refutes E | **Completed (`SATCertificate` + `SATQuestions`):** instantiated directly on original `satCert` (`ordinaryQ2_of_false_iff_pa_refutes` and `ordinaryQ2_of_not_inP_iff_pa_refutes`) | Standard-model falsity (`¬InP satWord`) and `Peano` independence of `satExists` remain open mathematical hypotheses |
 | R02: true but PA-independent separation obstructs stability | **Completed conditionally (`SATQuestions`):** follows for unwrapped `satCert` under explicit `¬InP satWord` and `Peano ⊬ ∼satExists` premises | Those premises are **not** established for ordinary SAT |
-| R03: under PA E, HA E iff stability | **Completed (`SATCertificate` + `SATQuestions`, `#44`/`#45`/`#46`):** proved directly for unwrapped `satCert` (`ordinaryQ2_of_pa_exists_iff_pa_cert`, `ordinaryQ1_iff_pa_cert_of_pa_exists`) | Unconditional `OrdinaryQ1` and `OrdinaryQ2` remain open |
-| R04: finite failure implies PA refutation of a candidate | **Completed (`SATCertificate`, `#44`):** numeralwise bounded-evaluation refutation inside `Peano` for any candidate failing a concrete SAT instance | Does not refute all polynomial-time candidates |
+| R03: under PA E, HA E iff stability | **Completed (`SATCertificate` + `SATQuestions`):** proved directly for unwrapped `satCert` (`ordinaryQ2_of_pa_exists_iff_pa_cert`, `ordinaryQ1_iff_pa_cert_of_pa_exists`) | Unconditional `OrdinaryQ1` and `OrdinaryQ2` remain open |
+| R04: finite failure implies PA refutation of a candidate | **Completed (`SATCertificate`):** numeralwise bounded-evaluation refutation inside `Peano` for any candidate failing a concrete SAT instance | Does not refute all polynomial-time candidates |
 
 ## Oracle proposal
 
 | Claim | Checked contribution | Remaining obligation |
 |---|---|---|
-| O01: uniform primitive-recursive diagonal family | **Completed (`CircuitClosureOracle`, `CircuitClosureCollapse`, `ArithmeticCircuitClosure`, `ArithmeticOracleSchedule`, `OracleRawProgramLimit`, `#63`–`#70`):** proved both externally and uniformly inside `Peano` over the circuit-closure baseline `CircuitClosureOracle.bstar` | Uses `CircuitClosureOracle.bstar` (`docs/ARCHITECTURE_DECISION.md`, `#8`); physical `V_S` collapse for `BoundedAcceptance.baseline` (`#65`, `#66`, `#10`) is retired as not planned |
-| O02: extensional bounded fixed point | **Completed via non-self-referential witness switch (`OracleTrigger`, `ArithmeticOracleSchedule`, `OracleRawProgramLimit`):** prefix-preserving `leastHitDef` trigger equals `bstar` when unhit and stabilizes to the finite-extension family at the least hit | Syntactic oracle self-reference (`#71`) is retired as not planned in favor of witness-bounded switching |
-| O03: PA-provable fixed point | **Completed via PA witness-switch characterization (`ArithmeticOracleSchedule` `#69`, `OracleRawProgramLimit` `#70`, `OracleCounterexample` `#73`):** `𝚫ᴬ₁` membership and uniform `Peano` case split between no-hit (`bstar`) and least-hit finite extension | Uses non-self-referential `leastHitDef` (`#71` retired as not planned) |
-| O04: certification transport under provable oracle equality | **Completed (`ArithmeticOracleCore.pa_oracle_trace_transport`, `#67`):** uniform `𝗜𝚺₁`/`Peano` oracle-trace uniqueness and certification transport under `Peano`-provable wordwise oracle equality | Extensional equality in `ℕ` alone does **not** imply `Peano`-provable equality (`O08`) |
-| O05: proof-sensitive counterexample | **Completed (`OracleCounterexample.o05_same_oracle_counterexample`, `#73`):** under `[Entailment.Consistent Peano]`, `Peano` proves an oracle-SAT solver certificate exists for `counterexampleOracle` (`P^A = NP^A` via `#72`), yet no standard raw program `e` has a `Peano`-provable existential polynomial clock | Relativized theorem over `counterexampleOracle` / `bstar`; does **not** settle ordinary unrelativized SAT |
-| O06: extension equals the baseline | **Completed (`OracleCounterexample.counterexampleOracle_eq_bstar` & `o06_heyting_consequences`, `#73`):** under `[Entailment.Consistent Peano]`, `counterexampleOracle` equals `bstar` on every word in `ℕ`, and `Heyting` proves `∼∼∃¹` while proving neither `∃¹` nor Markov stability | Holds under `[Entailment.Consistent Peano]` |
-| O07: the same oracle defeats Q1–Q4 | **Completed (`OracleCounterexample.o07_simultaneous_q1_q4_failure` & `o07_class_collapse_counterexample`, `#73`):** one fixed computable `counterexampleOracle` simultaneously refutes relativized `Q1`–`Q4` (both negative-translated and faithful `PrenexBounded`, including same-`U` `RelativizedQ4`) | Oracle-relative failures do **not** resolve `OrdinaryQ1`–`OrdinaryQ4` (`#45`–`#48`) |
-| O08: extensional equality without PA-provable equality | **Completed (`OracleCounterexample.o08_extensional_equality_separation`, `#73`):** under `[Consistent Peano]`, `counterexampleOracle = bstar` extensionally on all words, `bstar` has a concrete `Peano`-certified linear-time 1-query solver (`#68`), and `Peano` proves neither wordwise nor point-specific equality | Illustrates the non-negotiable separation between `ℕ` truth and `Peano` provability |
-| O09: no uniform oracle solver | **Completed unconditionally (`CircuitClosureCollapse.no_uniform_collapsing_solver` & `OraclePhysicalTransducer.no_uniform_class_collapsing_solver_unconditional`, `#74`):** no single oracle program `e` decides `OracleCircuit.Sat A` across all collapsing oracles `A` ( whether `Sat A ∈ P^A` or full class collapse `NP^A ⊆ P^A`), even with oracle-dependent clocks `(c_A, k_A)` | Proved unconditionally without `[Consistent Peano]` |
+| O01: uniform primitive-recursive diagonal family | **Completed (`CircuitClosureOracle`, `CircuitClosureCollapse`, `ArithmeticCircuitClosure`, `ArithmeticOracleSchedule`, `OracleRawProgramLimit`):** proved both externally and uniformly inside `Peano` over the circuit-closure baseline `CircuitClosureOracle.bstar` | Uses `CircuitClosureOracle.bstar` (`docs/ARCHITECTURE_DECISION.md`); physical `V_S` collapse for `BoundedAcceptance.baseline` is retired as not planned |
+| O02: extensional bounded fixed point | **Completed via non-self-referential witness switch (`OracleTrigger`, `ArithmeticOracleSchedule`, `OracleRawProgramLimit`):** prefix-preserving `leastHitDef` trigger equals `bstar` when unhit and stabilizes to the finite-extension family at the least hit | Syntactic oracle self-reference is retired as not planned in favor of witness-bounded switching |
+| O03: PA-provable fixed point | **Completed via PA witness-switch characterization (`ArithmeticOracleSchedule`, `OracleRawProgramLimit`, `OracleCounterexample`):** `𝚫ᴬ₁` membership and uniform `Peano` case split between no-hit (`bstar`) and least-hit finite extension | Uses non-self-referential `leastHitDef` (syntactic self-reference retired as an alternative) |
+| O04: certification transport under provable oracle equality | **Completed (`ArithmeticOracleCore.pa_oracle_trace_transport`):** uniform `𝗜𝚺₁`/`Peano` oracle-trace uniqueness and certification transport under `Peano`-provable wordwise oracle equality | Extensional equality in `ℕ` alone does **not** imply `Peano`-provable equality (`O08`) |
+| O05: proof-sensitive counterexample | **Completed (`OracleCounterexample.o05_same_oracle_counterexample`):** under `[Entailment.Consistent Peano]`, `Peano` proves an oracle-SAT solver certificate exists for `counterexampleOracle` (`P^A = NP^A` via `OraclePhysicalTransducer`), yet no standard raw program `e` has a `Peano`-provable existential polynomial clock | Relativized theorem over `counterexampleOracle` / `bstar`; does **not** settle ordinary unrelativized SAT |
+| O06: extension equals the baseline | **Completed (`OracleCounterexample.counterexampleOracle_eq_bstar` & `o06_heyting_consequences`):** under `[Entailment.Consistent Peano]`, `counterexampleOracle` equals `bstar` on every word in `ℕ`, and `Heyting` proves `∼∼∃¹` while proving neither `∃¹` nor Markov stability | Holds under `[Entailment.Consistent Peano]` |
+| O07: the same oracle defeats Q1–Q4 | **Completed (`OracleCounterexample.o07_simultaneous_q1_q4_failure` & `o07_class_collapse_counterexample`):** one fixed computable `counterexampleOracle` simultaneously refutes relativized `Q1`–`Q4` (both negative-translated and faithful `PrenexBounded`, including same-`U` `RelativizedQ4`) | Oracle-relative failures do **not** resolve `OrdinaryQ1`–`OrdinaryQ4` |
+| O08: extensional equality without PA-provable equality | **Completed (`OracleCounterexample.o08_extensional_equality_separation`):** under `[Consistent Peano]`, `counterexampleOracle = bstar` extensionally on all words, `bstar` has a concrete `Peano`-certified linear-time 1-query solver, and `Peano` proves neither wordwise nor point-specific equality | Illustrates the non-negotiable separation between `ℕ` truth and `Peano` provability |
+| O09: no uniform oracle solver | **Completed unconditionally (`CircuitClosureCollapse.no_uniform_collapsing_solver` & `OraclePhysicalTransducer.no_uniform_class_collapsing_solver_unconditional`):** no single oracle program `e` decides `OracleCircuit.Sat A` across all collapsing oracles `A` ( whether `Sat A ∈ P^A` or full class collapse `NP^A ⊆ P^A`), even with oracle-dependent clocks `(c_A, k_A)` | Proved unconditionally without `[Consistent Peano]` |
 
 The internal PA existence proof needs uniform family theorems because its
 least proof code can be nonstandard. An external noncertification contradiction
@@ -172,13 +171,13 @@ nor PR oracle membership supplies the baseline's exponential simulation cost.
 
 | Claim | Result of this attempt |
 |---|---|
-| N01: computable no-counterexample interpretation of a PA proof | **Completed (`KreiselNCI`, `#53`):** operational `Nat.Partrec.Code` controller `nciControllerOfCode` (`#[]` axioms) / `nciControllerCode` (`Classical.choice`-free) defeating every total recursive challenger for any `Peano`-proved `𝚺₂` sentence (`sat_kreisel_nci`) |
+| N01: computable no-counterexample interpretation of a PA proof | **Completed (`KreiselNCI`):** operational `Nat.Partrec.Code` controller `nciControllerOfCode` (`#[]` axioms) / `nciControllerCode` (`Classical.choice`-free) defeating every total recursive challenger for any `Peano`-proved `𝚺₂` sentence (`sat_kreisel_nci`) |
 | Challenged success need not be global correctness | `Challenge.defeats_every_challenger`, `challenged_success_is_not_global`, and `KreiselNCI.obstructionOracleController_range_true_but_pa_uncertifiable` (`N02`) prove semantic challenge success / finite range does not yield a `Peano`-provable certificate |
 | Least-counterexample search cannot be a total refuter if a correct candidate exists | `certificate_excludes_total_refuter` and concrete instances checked |
-| N03: extract a global PA certificate from PA E | **Still unresolved for ordinary SAT.** `SATCandidateCombiner` (`#51`) and `KreiselNCI.ordinaryQ1_of_pa_certified_nci_rectangle` derive a `Peano` SAT certificate from any single `Peano`-proved finite rectangle/disjunction cover, while obtaining that `Peano` finite cover from bare `Peano ⊢ satExists` remains the open `OrdinaryQ1` question (`#45`) |
-| §8.2 finite-testing converse | **Completed (`MinskyPartrec` + `SATPerturbation`, `#55`):** `satCheck_hasPerturbationCompilers` discharges `CounterexampleSearch.HasPerturbationCompilers` for polynomial-clocked `satWord` `BinaryMachine` candidates (`satCandidateCheck_has_bound_iff_not_inP`, `satCheck_correctness_computable_iff_not_satExists`, and conditional `p_ne_np_iff_satCheck_of_correspondence` without assuming `P = NP` or `P ≠ NP`) |
-| N04/N05: universal witness search and timeout | **Completed (`SATUniversalSearch`, `#52`):** counted `MovingPacketSimulator` universal witness search `universalSearchCode` and certificate-justified timeout decider `timeoutSearchCode`, keeping object-level `OrdinaryQ4` (`#48`) explicitly separate |
-| Q1–Q4 for ordinary SAT | **Not resolved (`#45`–`#48` remain open).** `SATQuestions` defines neutral `OrdinaryQ1`–`OrdinaryQ4 : Prop` and proves their logical equivalences and `R01`–`R03` characterizations without claiming unconditional truth or falsity; relativized `Q1`–`Q4` failures (`O07`, `#73`) do not settle ordinary SAT |
+| N03: extract a global PA certificate from PA E | **Still unresolved for ordinary SAT.** `SATCandidateCombiner` and `KreiselNCI.ordinaryQ1_of_pa_certified_nci_rectangle` derive a `Peano` SAT certificate from any single `Peano`-proved finite rectangle/disjunction cover, while obtaining that `Peano` finite cover from bare `Peano ⊢ satExists` remains the open `OrdinaryQ1` question |
+| §8.2 finite-testing converse | **Completed (`MinskyPartrec` + `SATPerturbation`):** `satCheck_hasPerturbationCompilers` discharges `CounterexampleSearch.HasPerturbationCompilers` for polynomial-clocked `satWord` `BinaryMachine` candidates (`satCandidateCheck_has_bound_iff_not_inP`, `satCheck_correctness_computable_iff_not_satExists`, and conditional `p_ne_np_iff_satCheck_of_correspondence` without assuming `P = NP` or `P ≠ NP`) |
+| N04/N05: universal witness search and timeout | **Completed (`SATUniversalSearch`):** counted `MovingPacketSimulator` universal witness search `universalSearchCode` and certificate-justified timeout decider `timeoutSearchCode`, keeping object-level `OrdinaryQ4` explicitly separate |
+| Q1–Q4 for ordinary SAT | **Not resolved (remain open).** `SATQuestions` defines neutral `OrdinaryQ1`–`OrdinaryQ4: Prop` and proves their logical equivalences and `R01`–`R03` characterizations without claiming unconditional truth or falsity; relativized `Q1`–`Q4` failures (`O07`) do not settle ordinary SAT |
 
 The one-query example does not prove that every no-counterexample functional
 has infinite range, or that no other extraction method can succeed. It only
@@ -546,77 +545,73 @@ assignment/evaluation loop needed for ordinary exponential-time `V_S`.
 
 All 267 baseline proof/support modules above are preserved byte-for-byte intact.
 Thirty-three additive modules (`89,246` lines, `+16,886` audited declarations)
-resolve the architectural decision (`docs/ARCHITECTURE_DECISION.md`, `#8`),
-complete the circuit-closure oracle hierarchy and relativized counterexamples
-(`#63`, `#64`, `#67`–`#70`, `#72`–`#74`), complete the constructive Heyting,
+resolve the architectural decision (`docs/ARCHITECTURE_DECISION.md`),
+complete the circuit-closure oracle hierarchy and relativized counterexamples, complete the constructive Heyting,
 primitive-recursive proof-predicate, symbolic normalizer/extractor, register
 compiler, slow-program, Kreisel `NCI`, SAT combiner, universal witness search,
-and perturbation-compiler tracks (`#9`, `#11`, `#44`, `#49`–`#58`, `#75`), and
-formalize neutral equivalence bridges for the open ordinary SAT questions
-(`#45`–`#48`):
+and perturbation-compiler tracks, and
+formalize neutral equivalence bridges for the open ordinary SAT questions:
 
 * **Wave 0 (`HFSWordTable`, `ArithmeticOracleCore`, `ExistentialClockErasure`):**
   Choice-free HFS word tables and `#[]`-axiom `wordRank`/`wordUnrank`; uniform
   `𝗜𝚺₁`/`Peano` 2-tape `OracleTapeMachine` semantics, trace uniqueness, and
-  certification transport under `Peano`-provable wordwise oracle equality (`O04`,
-  `#67`); constructive `LJ` double-negation erasure for visible-`∃ c k`
-  `PrenexBounded` raw-program certificates (`#57`).
+  certification transport under `Peano`-provable wordwise oracle equality (`O04`); constructive `LJ` double-negation erasure for visible-`∃ c k`
+  `PrenexBounded` raw-program certificates.
 * **Wave 1 (`CircuitClosureOracle`, `CircuitClosureCollapse`,
   `ArithmeticCircuitClosure`, `SATCertificate`, `HeytingKleeneSlash`,
   `ReifiedPartrec`, `ComputablePeanoProof`, `ConstructivePrenex`,
   `ComputableTableCompiler`, `RawProgramSwitchSyntax`, `BinaryBlock`,
   `RegisterMachineBlock`):**
   Primitive-recursive circuit-closure baseline `CircuitClosureOracle.bstar` by
-  strict query-length descent (`#63`, distinct from `BoundedAcceptance.baseline`);
-  external `(3 * encodeTableNat S + 31) * (|x| + 1)` 1-query collapse (`#64`) and
-  uniform `Peano` 1-query collapse over internal HFS tables (`#68`); monotone
+  strict query-length descent (distinct from `BoundedAcceptance.baseline`);
+  external `(3 * encodeTableNat S + 31) * (|x| + 1)` 1-query collapse and
+  uniform `Peano` 1-query collapse over internal HFS tables; monotone
   bit-codec `satWord`, `PrenexBounded` `satCert`, `R01`–`R04`, and `Primrec`
-  Cook-Levin reduction (`#44`); Kleene-slash numerical existence, disjunction
-  property, and `OpenHeyting` equivalence (`#49`); `#[]`-axiom `PrimrecAST`,
+  Cook-Levin reduction; Kleene-slash numerical existence, disjunction
+  property, and `OpenHeyting` equivalence; `#[]`-axiom `PrimrecAST`,
   `checkProofPeanoAST`/`Nat`/`Code`, `substNumeralNat`, and computable
-  `toBlueprint`/`checkProofBlueprint` (`#56` Pt 1); choice-free prenex normalizer
-  (`#58` Pt 1); choice-free `|x| + 1`-step external table compiler (`#75`);
-  `PrenexBounded` raw-program switch syntax (`#57`); relocatable `BinaryBlock`
-  and `RegisterMachineBlock` compilers (`#9`).
+  `toBlueprint`/`checkProofBlueprint`; choice-free prenex normalizer
+; choice-free `|x| + 1`-step external table compiler;
+  `PrenexBounded` raw-program switch syntax; relocatable `BinaryBlock`
+  and `RegisterMachineBlock` compilers.
 * **Wave 2 (`OracleComplexityClasses`, `OracleCircuitVerifier`, `MinskyPartrec`,
   `SATPerturbation`, `ArithmeticRegisterExecution`, `NumericHeytingTranslation`,
   `NumericValidatorCode`, `SATQuestions`, `PrimitiveProofPredicate`,
   `ArithmeticOracleSchedule`, `OracleRawProgramLimit`):**
   Physical `InPA`/`InNPA`, `(T + 1)`-gate verifier compilation, `LocalValid`
-  gate-witness checking (`#11`), and physical `inNPA_satBool` (`#72` Pts 1–2);
+  gate-witness checking, and physical `inNPA_satBool`;
   `Partrec`-to-register halting compilation and §8.2 `HasPerturbationCompilers`
-  for polynomial-clocked `satWord` `BinaryMachine` candidates (`#55`); uniform
-  `Peano` register execution (`#54` Pt 1); `Primrec₂ validHeytingProof` (`44`-case
-  completeness) and `Partrec` proof-code transformers (`#50`); `#[]`-axiom
-  `validRawCode` (`#58` Pt 2); neutral `OrdinaryQ1`–`OrdinaryQ4` definitions and
-  conditional equivalences (`#45`–`#48`); uniform `Peano` equivalence for
-  `checkProofBlueprint` (`#56` Target 1) and symbolic `normalizedCertificateCode`
-  (`#58` Crit 1); specified-clock PA oracle switch (`#69`); and 3-field
-  `OracleLimit` all-clock PA defeat (`#70`).
+  for polynomial-clocked `satWord` `BinaryMachine` candidates; uniform
+  `Peano` register execution; `Primrec₂ validHeytingProof` (`44`-case
+  completeness) and `Partrec` proof-code transformers; `#[]`-axiom
+  `validRawCode`; neutral `OrdinaryQ1`–`OrdinaryQ4` definitions and
+  conditional equivalences; uniform `Peano` equivalence for
+  `checkProofBlueprint` (uniform `Peano` equivalence) and symbolic `normalizedCertificateCode`
+; specified-clock PA oracle switch; and 3-field
+  `OracleLimit` all-clock PA defeat.
 * **Wave 3 (`ExtractorNumeral`, `SlowProgram`, `OracleCounterexample`,
   `OraclePhysicalTransducer`):**
   `#[]`-axiom `extractorCode` and `extractorCodeNumeral` equal to
-  `NumericSearchTotalizer.extract` (`#58` Pt 3); concrete `e_slow` for
+  `NumericSearchTotalizer.extract`; concrete `e_slow` for
   constant-false with `Peano`-provable `∃ c k` polynomial bound and
-  non-certifiable standard `(c, k)` under `[Consistent Peano]` (`I.10`, `#54`);
+  non-certifiable standard `(c, k)` under `[Consistent Peano]` (`I.10`);
   same-oracle relativized counterexample `counterexampleOracle` establishing
   `O05`, `O06`, simultaneous `Q1`–`Q4` failure `O07`, and extensional vs.
-  `Peano`-provable oracle equality separation `O08` under `[Consistent Peano]`
-  (`#73`); physical 2-tape Cook-Levin oracle tableau transducer proving
-  `InPA A (satBool A) ↔ ∀ L, InNPA A L → InPA A L` (`#72` Pt 3) and unconditional
-  class-level non-uniformity `O09` (`#74`).
+  `Peano`-provable oracle equality separation `O08` under `[Consistent Peano]`; physical 2-tape Cook-Levin oracle tableau transducer proving
+  `InPA A (satBool A) ↔ ∀ L, InNPA A L → InPA A L` and unconditional
+  class-level non-uniformity `O09`.
 * **Wave 4 (`KreiselNCI`, `SATUniversalSearch`, `SATCandidateCombiner`):**
   Operational `#[]`-axiom `nciControllerOfCode` / choice-free `nciControllerCode`
-  defeating every total recursive challenger (`N01`, `#53`); counted
+  defeating every total recursive challenger (`N01`); counted
   `MovingPacketSimulator` universal witness search `universalSearchCode` and
-  certificate-justified timeout decider `timeoutSearchCode` (`#52`); `Primrec`
+  certificate-justified timeout decider `timeoutSearchCode`; `Primrec`
   `combineCandidates` with uniform `Peano` branch execution deriving a `Peano`
   SAT certificate from any single `Peano`-proved finite rectangle/disjunction
-  cover (`#51`).
+  cover.
 
 ### Explicit scope and honesty boundaries (`AGENTS.md`)
 
-1. **Ordinary `P vs NP` and `OrdinaryQ1`–`OrdinaryQ4` (`#45`–`#48`) remain open:**
+1. **Ordinary `P vs NP` and `OrdinaryQ1`–`OrdinaryQ4` remain open:**
    No theorem resolves ordinary `P = NP`, `P ≠ NP`, `N03` finite-cover extraction
    from bare `Peano ⊢ satExists`, or object-level `Peano ⊢ satExists → Polytime(↑U)`.
 2. **Five distinct modalities:** Truth in `ℕ`, `Peano` provability,
@@ -624,14 +619,14 @@ formalize neutral equivalence bridges for the open ordinary SAT questions
    counted physical `BinaryMachine` / `OracleTapeMachine` steps are kept strictly
    separate throughout.
 3. **Baseline oracle distinction (`bstar ≠ BoundedAcceptance.baseline`):** The
-   oracle collapse and counterexample theorems (`#63`, `#64`, `#68`–`#70`, `#72`–`#74`)
+   oracle collapse and counterexample theorems
    use `CircuitClosureOracle.bstar`; `BoundedAcceptance.baseline` is unchanged and
-   its physical `V_S` collapse route (`#65`, `#66`, `#10`) plus syntactic oracle
-   self-reference (`#71`) are retired as not-planned alternatives.
-4. **Optional follow-up boundaries:** `#56` Target 2's optional raw-`Fixpoint`
+   its physical `V_S` collapse route plus syntactic oracle
+   self-reference are retired as not-planned alternatives.
+4. **Optional follow-up boundaries:** the optional raw-`Fixpoint`
    `Heyting` `∼∼` route (not needed by `PrenexBounded` certificates) and internal
-   `Peano` arbitrary-width mixed-word trie compilation beyond `#75`'s external
-   compiler and `#68`/square/rectangular internal compilers remain optional
+   `Peano` arbitrary-width mixed-word trie compilation beyond `ComputableTableCompiler`'s external
+   compiler and `ArithmeticCircuitClosure`/square/rectangular internal compilers remain optional
    refinements.
 
 The full `./scripts/check.sh` passes **1,606 strict build jobs**, audits all

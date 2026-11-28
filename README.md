@@ -2,16 +2,19 @@
 
 > **Live Results Dashboard:** [Overview & Theorem Catalog](https://serve-dot-zipline.appspot.com/asset/c7550a38-1df7-59e5-8c92-a4b022c0c993/zpc/n5uwtwlbtgv/)
 
-A Lean 4 formalization of checked parts of the ChatGPT conversation
-*Constructive Proof of P NP*
-and its follow-up proposals. **Ordinary unrelativized P versus NP and ordinary SAT
-questions `OrdinaryQ1`–`OrdinaryQ4` (`#45`–`#48`) remain genuinely open
-mathematical problems and are not resolved here.** The relativized same-oracle
-counterexample (`O05`–`O08`, `#73`) under `[Entailment.Consistent Peano]` and
-unconditional class-level non-uniformity (`O09`, `#72`/`#74`) are proved over the
-primitive-recursive circuit-closure baseline `CircuitClosureOracle.bstar`
-(`docs/ARCHITECTURE_DECISION.md`, `#8`; distinct from `BoundedAcceptance.baseline`,
-which remains unchanged).
+A Lean 4 formalization of constructive provability, explicit certificates, and
+complexity-theoretic barriers around P vs. NP, originating from the prompt below
+and its follow-up mathematical questions. **Ordinary unrelativized P versus NP
+and ordinary SAT provability questions (`OrdinaryQ1`–`OrdinaryQ4` in
+`PNP/SATQuestions.lean`) remain genuinely open mathematical problems and are not
+resolved here.** Over the primitive-recursive circuit-closure oracle baseline
+`CircuitClosureOracle.bstar` (documented in `docs/ARCHITECTURE_DECISION.md`, and
+distinct from the earlier `BoundedAcceptance.baseline`, which remains unchanged),
+the repository proves a relativized same-oracle counterexample under
+`[Entailment.Consistent Peano]` (`PNP/OracleCounterexample.lean`) and an
+unconditional class-level non-uniformity theorem showing that no single oracle
+machine collapses `NP^A` into `P^A` across all collapsing oracles
+(`PNP/OraclePhysicalTransducer.lean`).
 
 ## Original prompt
 
@@ -237,13 +240,13 @@ imply that every proof-object wrapper is an effective coded transformation.
 | `OracleOneQueryCore`, `OracleOneQueryScans`, `OracleOneQueryLoops`, `OracleOneQueryFinish`, `OracleOneQueryEmit`, `OracleOneQueryStages`, `OracleOneQueryConstruction`, `OracleOneQuery` | Actual charged query preparation, exact affine cost, arbitrary-oracle answer and singleton transcript |
 | `OracleOneQueryReduction`, `OracleOneQueryApplication` | Concrete linear-clock reduction retaining only the actual exponential-time ordinary SAT solver premise |
 | `IndexedBoolReader*`, `BinaryFramedCapacity` | Literal 53-state restoring physical Boolean-field reader (`8*(I+2)²`), all-prefix signed confinement, and fixed-capacity guarded-call cleanup |
-| `HFSWordTable`, `ArithmeticOracleCore`, `ExistentialClockErasure` | Choice-free HFS word tables, `#[]`-axiom `wordRank`/`wordUnrank`, uniform `𝗜𝚺₁`/`Peano` oracle-machine trace transport (`O04`, `#67`), and `∃ c k` `PrenexBounded` erasure (`#57`) |
-| `CircuitClosureOracle`, `CircuitClosureCollapse`, `ArithmeticCircuitClosure`, `ArithmeticOracleSchedule`, `OracleRawProgramLimit`, `OracleCounterexample` | Primitive-recursive `bstar` (`#63`), external (`#64`) and uniform `Peano` (`#68`) 1-query collapse, specified-clock (`#69`) and all-clock `OracleLimit` (`#70`) switches, and same-oracle `O05`–`O08` / `Q1`–`Q4` counterexample (`#73`) |
-| `OracleComplexityClasses`, `OracleCircuitVerifier`, `OraclePhysicalTransducer` | Physical `InPA`/`InNPA`, `LocalValid` (`#11`), `inNPA_satBool`, 2-tape Cook-Levin oracle tableau transducer (`#72`), and unconditional class-level `O09` (`#74`) |
-| `BinaryBlock`, `RegisterMachineBlock`, `MinskyPartrec`, `ArithmeticRegisterExecution`, `SlowProgram`, `SATPerturbation` | Relocatable `BinaryMachine`/register compilers (`#9`), `Partrec` halting & §8.2 SAT perturbation bridges (`#55`), uniform `Peano` register execution, and `I.10` `e_slow` (`#54`) |
-| `ReifiedPartrec`, `ComputablePeanoProof`, `PrimitiveProofPredicate`, `ConstructivePrenex`, `ComputableTableCompiler`, `RawProgramSwitchSyntax`, `NumericValidatorCode`, `ExtractorNumeral` | `#[]`-axiom `PrimrecAST` LK2 `Peano` proof checker & uniform `Peano` equivalence (`#56`), choice-free prenex normalizer, symbolic `normalizedCertificateCode`, `validRawCode`, `extractorCode` (`#58`), choice-free arbitrary-width table compiler (`#75`), and witness-stage raw switch (`#57`) |
-| `HeytingKleeneSlash`, `NumericHeytingTranslation`, `KreiselNCI` | Constructive `Heyting` numerical existence/disjunction & `OpenHeyting` equivalence (`#49`), `Primrec₂ validHeytingProof` + `Partrec` proof maps (`#50`), and operational `Code` Kreisel `NCI` controller (`#53`) |
-| `SATCertificate`, `SATQuestions`, `SATCandidateCombiner`, `SATUniversalSearch` | Monotone `satWord`, `PrenexBounded` `satCert`, `R01`–`R04`, Cook-Levin reduction (`#44`), neutral open `OrdinaryQ1`–`OrdinaryQ4` bridges (`#45`–`#48`), `Peano` finite-cover combiner (`#51`), and counted universal witness/timeout search (`#52`) |
+| `HFSWordTable`, `ArithmeticOracleCore`, `ExistentialClockErasure` | Choice-free HFS word tables, `#[]`-axiom `wordRank`/`wordUnrank`, uniform `𝗜𝚺₁`/`Peano` oracle-machine trace transport, and `∃ c k` `PrenexBounded` double-negation erasure |
+| `CircuitClosureOracle`, `CircuitClosureCollapse`, `ArithmeticCircuitClosure`, `ArithmeticOracleSchedule`, `OracleRawProgramLimit`, `OracleCounterexample` | Primitive-recursive circuit-closure baseline `bstar`, external and uniform `Peano` 1-query collapse, specified-clock and all-clock `OracleLimit` switches, and the same-oracle relativized `Q1`–`Q4` counterexample |
+| `OracleComplexityClasses`, `OracleCircuitVerifier`, `OraclePhysicalTransducer` | Physical `InPA`/`InNPA`, `LocalValid` topological gate-witness checking, `inNPA_satBool`, 2-tape Cook–Levin oracle tableau transducer, and unconditional non-existence of a uniform collapsing oracle solver |
+| `BinaryBlock`, `RegisterMachineBlock`, `MinskyPartrec`, `ArithmeticRegisterExecution`, `SlowProgram`, `SATPerturbation` | Relocatable `BinaryMachine`/register compilers, `Partrec` halting and SAT perturbation bridges, uniform `Peano` register execution, and a concrete named program with a PA-provable existential polynomial bound but no PA-provable numerical clock |
+| `ReifiedPartrec`, `ComputablePeanoProof`, `PrimitiveProofPredicate`, `ConstructivePrenex`, `ComputableTableCompiler`, `RawProgramSwitchSyntax`, `NumericValidatorCode`, `ExtractorNumeral` | `#[]`-axiom `PrimrecAST` LK2 `Peano` proof checker and uniform `Peano` equivalence, choice-free prenex normalizer, symbolic `normalizedCertificateCode`, `validRawCode`, `extractorCode`, choice-free arbitrary-width table compiler, and witness-stage raw switch |
+| `HeytingKleeneSlash`, `NumericHeytingTranslation`, `KreiselNCI` | Constructive `Heyting` numerical existence/disjunction and `OpenHeyting` equivalence, `Primrec₂ validHeytingProof` + `Partrec` proof maps, and operational `Code` Kreisel `NCI` controller |
+| `SATCertificate`, `SATQuestions`, `SATCandidateCombiner`, `SATUniversalSearch` | Monotone `satWord`, `PrenexBounded` `satCert`, stability characterizations, Cook–Levin reduction, neutral open `OrdinaryQ1`–`OrdinaryQ4` bridges, `Peano` finite-cover combiner, and counted universal witness/timeout search |
 | `AbstractBehavioralSwitch`, `SelfReduciblePSPACE`, `Pi2AdviceVsSigma2Uniform`, `TFNPUniversalQ4`, `UnextractableInvariants` | Parametric `SpecQ1`–`Q4` & modular `O08`, choice-free Prover–Skeptic `TQBF` referee & `O09_PSPACE`, Friedman 1978 $A$-translation $\Pi_2^0$-conservativity & $\Pi_2^0$ vs $\Sigma_2^0$ advice phase transition, unconditional `PA ⊢ TFNP_Q4` & switched `PPP^O` `Q4 ∧ ¬Q1–Q3` separation, and `M_inv` $k$-induction depth unextractability |
 | `UniformSATRefuter`, `WindowCollapseAndMetaComplexity` | Bellman local defect projection, refutation of 1-query self-defeat (`A1.1`), Gutfreund–Shaltiel–Ta-Shma 3-query refuter (`A1.2`), lacunary obstruction (`A2.T`), `patchProgram` window collapse (`A3.F`/`A4`), `O(k log |y|)` Levin `Kt` (`A5`), and `NP`/`coNP` `Kt` polarity (`A6`) |
 | `ConstructiveKarpLipton`, `KannanTheorem`, `EasyWitnessWilliamsBridge` | Choice-free Shannon hard slices & witness-circuit Karp–Lipton (`B1`), choice-free a.e. $\Sigma_3$ & **100% choice-free/LEM-free single-language constructive Kannan** (`B2.T`–`B4.C`), Kabanets/IKW easy-witness collapse (`B4.E`), Williams `CAPP` circuit-lower-bound bridge (`B5`), and Tseitin $n + G$ frontier (`B6`) |
@@ -300,12 +303,12 @@ The new raw-program arithmetic branch is `ArithmeticEvaluationPersistence`,
 the six `ArithmeticRectangular*` modules, and `ArithmeticRawProgramSwitch`.
 
 See [BEYOND_PNP_AND_POSSIBILITY_TREE.md](docs/BEYOND_PNP_AND_POSSIBILITY_TREE.md)
-for the 5-module Beyond-PNP generalization suite and 12-module (`35`-node)
-Possibility Tree + Level-7 Capstone synthesis, [WAVES_0_4_SUMMARY.md](docs/WAVES_0_4_SUMMARY.md)
-for the 33-module Waves 0–4 writeup, [EFFICIENCY_AND_GENERALIZATIONS.md](docs/EFFICIENCY_AND_GENERALIZATIONS.md)
-for the proof-efficiency and theorem-generalization (`G01`–`G29`)
-catalogs, and [READER.md](docs/READER.md) for the physical reader and
-fixed-capacity call results.
+for the complexity-barrier, circuit-lower-bound, and proof-complexity synthesis,
+[WAVES_0_4_SUMMARY.md](docs/WAVES_0_4_SUMMARY.md) for the circuit-closure oracle,
+SAT formalization, and proof/register-compiler overview,
+[EFFICIENCY_AND_GENERALIZATIONS.md](docs/EFFICIENCY_AND_GENERALIZATIONS.md)
+for the proof-optimization and theorem-generalization summaries, and
+[READER.md](docs/READER.md) for the physical reader and fixed-capacity call results.
 
 ## License
 
