@@ -1,16 +1,8 @@
-✔ [2894/2908] Built PNP.KrajicekRandomForcingCore (6.7s)
-✔ [2895/2908] Built PNP.EFReflectionPrincipleCore (12s)
-✔ [2896/2908] Built PNP.PudlakRealMonotoneCore (15s)
-✔ [2897/2908] Built PNP.EFReflectionPrinciple (13s)
-✔ [2898/2908] Built PNP.RelativizedBoundedArithmeticWitnessing (25s)
-✔ [2899/2908] Built PNP.PudlakCuttingPlanesLowerBound (11s)
-✔ [2900/2908] Built PNP.RelativizedBoundedArithmeticKPT (20s)
-✔ [2901/2908] Built PNP.RazborovUnprovabilityCore (6.1s)
-✔ [2902/2908] Built PNP.RelativizedBoundedArithmeticSeparations (20s)
-✔ [2903/2908] Built PNP.RazborovUnprovabilityBarrier (3.6s)
-✔ [2904/2908] Built PNP.KrajicekRandomForcingModels (11s)
-✔ [2905/2908] Built PNP.TFNPBoundedArithLattice (31s)
-✔ [2906/2908] Built PNP (4.0s)
-ℹ [2907/2908] Built PNP.AxiomAudit (114s)
-info: PNP/AxiomAudit.lean:440:0: AXIOM_AUDIT_OK declarations=118478 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (2908 jobs).
+✔ [2906/2912] Built PNP.ExtendedAndSubstitutionFregeCore (15s)
+✔ [2907/2912] Built PNP.ExtendedAndSubstitutionFregeBasis (24s)
+✔ [2908/2912] Built PNP.ExtendedAndSubstitutionFregeSFToEF (77s)
+✔ [2909/2912] Built PNP.ExtendedAndSubstitutionFregeEquiv (30s)
+✔ [2910/2912] Built PNP (3.9s)
+ℹ [2911/2912] Built PNP.AxiomAudit (118s)
+info: PNP/AxiomAudit.lean:444:0: AXIOM_AUDIT_OK declarations=123141 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (2912 jobs).

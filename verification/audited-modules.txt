@@ -212,6 +212,10 @@ PNP.EqualityTransport
 PNP.ExistentialClockErasure
 PNP.ExplicitDisperserLinearBounds
 PNP.ExponentialDomination
+PNP.ExtendedAndSubstitutionFregeBasis
+PNP.ExtendedAndSubstitutionFregeCore
+PNP.ExtendedAndSubstitutionFregeEquiv
+PNP.ExtendedAndSubstitutionFregeSFToEF
 PNP.ExtendedFregeTFNPWitnessing
 PNP.ExternalInitializerBlocks
 PNP.ExternalInitializerBounds

@@ -211,6 +211,10 @@ import PNP.EqualityTransport
 import PNP.ExistentialClockErasure
 import PNP.ExplicitDisperserLinearBounds
 import PNP.ExponentialDomination
+import PNP.ExtendedAndSubstitutionFregeBasis
+import PNP.ExtendedAndSubstitutionFregeCore
+import PNP.ExtendedAndSubstitutionFregeEquiv
+import PNP.ExtendedAndSubstitutionFregeSFToEF
 import PNP.ExtendedFregeTFNPWitnessing
 import PNP.ExternalInitializerBlocks
 import PNP.ExternalInitializerBounds
