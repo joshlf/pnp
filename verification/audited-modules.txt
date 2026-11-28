@@ -246,6 +246,8 @@ PNP.FiniteTesting
 PNP.FramedCallCandidate
 PNP.FramedCallLayout
 PNP.FramedCallTableFacts
+PNP.FregeTreeAndDepthCore
+PNP.FregeTreeAndLogDepthEquiv
 PNP.FreshBlock
 PNP.GrandBarrierSynthesis
 PNP.HAClassicalEmbedding
@@ -413,6 +415,7 @@ PNP.SelectorCost
 PNP.SelfReduciblePSPACE
 PNP.SingletonAutomata
 PNP.SlowProgram
+PNP.SpiraFormulaBalancing
 PNP.SquareClockedFamily
 PNP.SquareCompiler
 PNP.SquareShell

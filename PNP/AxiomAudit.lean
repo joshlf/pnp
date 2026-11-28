@@ -247,6 +247,8 @@ import PNP.FiniteTesting
 import PNP.FramedCallCandidate
 import PNP.FramedCallLayout
 import PNP.FramedCallTableFacts
+import PNP.FregeTreeAndDepthCore
+import PNP.FregeTreeAndLogDepthEquiv
 import PNP.FreshBlock
 import PNP.GrandBarrierSynthesis
 import PNP.HAClassicalEmbedding
@@ -414,6 +416,7 @@ import PNP.SelectorCost
 import PNP.SelfReduciblePSPACE
 import PNP.SingletonAutomata
 import PNP.SlowProgram
+import PNP.SpiraFormulaBalancing
 import PNP.SquareClockedFamily
 import PNP.SquareCompiler
 import PNP.SquareShell
