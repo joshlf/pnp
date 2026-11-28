@@ -27,7 +27,6 @@ parameterless object-level `Peano` implication
 `Peano ⊢ satExists 🡒 satPolytime/[↑universalSearchCode]` (`UniversalSearchConditionalPolyPA`).
 -/
 
-set_option maxHeartbeats 1600000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 
@@ -59,6 +58,24 @@ private theorem mul_le_ab_sq {a b c d S : Nat} (ha : a ≤ c * S) (hb : b ≤ d 
   rw [← mul_lin_sq c d S]; exact Nat.mul_le_mul ha hb
 private theorem sq_le_mul_sq {a c S : Nat} (h : a ≤ c * S) : a ^ 2 ≤ c ^ 2 * S ^ 2 := by
   rw [← Nat.mul_pow]; exact Nat.pow_le_pow_left h 2
+private theorem add_const_le_mul (a c x : Nat) (hx : 1 ≤ x) : a * x + c ≤ (a + c) * x :=
+  (Nat.add_le_add_left (Nat.le_mul_of_pos_right c hx) (a * x)).trans_eq (Nat.add_mul a c x).symm
+private theorem pow5_10S {U S : Nat} (hU : U ≤ 10 * S) : U ^ 5 ≤ 100000 * S ^ 5 :=
+  (Nat.pow_le_pow_left hU 5).trans_eq (Nat.mul_pow 10 S 5)
+private theorem mapScan_mul_sq (c B : Nat) {t k a b : Nat} (ht : t ≤ k + a * b) (ha : a ≤ B)
+    (hb : b ≤ c * B) : t ≤ k + c * B ^ 2 :=
+  Nat.le_trans ht (Nat.add_le_add_left ((Nat.mul_le_mul ha hb).trans_eq (mul_const_sq c B)) k)
+private theorem step_deg10_le {B tpre t5 : Nat} (hB : 1 ≤ B) (hpre : tpre ≤ 2000 * B ^ 3)
+    (ht5 : t5 ≤ 2 * 10 ^ 12 * (4 * B) ^ 10) : tpre + t5 ≤ 10 ^ 20 * B ^ 10 := by
+  have hB3 : B ^ 3 ≤ B ^ 10 := Nat.pow_le_pow_right hB (by decide)
+  have h4 : (4 * B) ^ 10 = 1048576 * B ^ 10 := by rw [Nat.mul_pow]
+  rw [h4] at ht5; omega
+private theorem arena_sum_le {S a b C : Nat} (hS : 1 ≤ S) (ha : a ≤ 2500000 * S ^ 5)
+    (hb : b ≤ C * 10 ^ 7 * S ^ 10) : a + b ≤ (C + 1) * 10 ^ 7 * S ^ 10 := by
+  have h5 : S ^ 5 ≤ S ^ 10 := Nat.pow_le_pow_right hS (by decide)
+  have ha' : a ≤ 10 ^ 7 * S ^ 10 := Nat.le_trans ha (Nat.mul_le_mul (by decide : 2500000 ≤ 10 ^ 7) h5)
+  exact (Nat.add_le_add ha' hb).trans_eq (by
+    rw [Nat.add_mul, Nat.one_mul, Nat.add_mul, Nat.add_comm (10 ^ 7 * S ^ 10)])
 private theorem sl {m : Nat} {B₁ : Block 1} {B₂ : Block (m + 1)} {p : Program}
     {base : Nat} {exits : Fin (m + 1) → Nat} (h : Installed (B₁.seq B₂) p base exits) :
     Installed B₁ p base (exits1 (entry B₂ (base + B₁.len) exits)) :=
@@ -1188,13 +1205,9 @@ theorem wipeFieldLeft_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
         intro K
         have hs1 : Executes (step p) (base + 1, u.map some ++ none :: L, some b, blanks K) 1
             (base + 2, u.map some ++ none :: L, none, blanks K) := by
-          cases b
-          · have hs := Block.branch3_exec hb (t := (u.map some ++ none :: L, some false, blanks K))
-              (t' := (u.map some ++ none :: L, none, blanks K)) rfl
-            dsimp only at hs; simpa [entry, Nat.add_assoc] using hs
-          · have hs := Block.branch3_exec hb (t := (u.map some ++ none :: L, some true, blanks K))
-              (t' := (u.map some ++ none :: L, none, blanks K)) rfl
-            dsimp only at hs; simpa [entry, Nat.add_assoc] using hs
+          have hs := Block.branch3_exec hb (t := (u.map some ++ none :: L, some b, blanks K))
+            (t' := (u.map some ++ none :: L, none, blanks K)) (by cases b <;> rfl)
+          cases b <;> (dsimp only at hs; simpa [entry, Nat.add_assoc] using hs)
         have hs2 := Block.atom_exec hc1.retarget
           (t := (u.map some ++ none :: L, none, blanks K))
           (t' := left (u.map some ++ none :: L, none, blanks K)) rfl
@@ -1704,11 +1717,12 @@ theorem dropFirstField_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
         refine ⟨(1 + (1 + (1 + ((6 * u'.length + 6) + t5)))) + t_rem, M', ?_, ?_⟩
         · calc _ ≤ stepCap + (u'.length * stepCap + 2) := by omega
             _ = (c :: u').length * stepCap + 2 := by simp [Nat.succ_mul]; omega
-        · have h15 := execComp s1 (execComp s2 (execComp s3 (execComp s4 (by simpa [encodeFields] using s5))))
+        · have h15 := execComp s1 (execComp s2 (execComp s3 (execComp s4
+              (by simpa [encodeFields] using s5))))
           have h15' : Executes (step p) (base, L, none, encodeFields [c :: u', w] ++ blanks Mc)
               (1 + (1 + (1 + ((6 * u'.length + 6) + t5))))
               (base, L, none, encodeFields [u', w] ++ blanks (Mc + 1)) := by
-            simpa [encodeFields, right, entry, Nat.add_assoc] using h15
+            simpa [dropFirstField, body, encodeFields, right, entry, Nat.add_assoc] using h15
           exact execComp h15' s_rem
   obtain ⟨tl, M', htl, sl⟩ := hloop u M le_rfl
   have sfin := shiftAcrossBlank_exec iFin w L (blanks M')
@@ -1974,7 +1988,8 @@ theorem runWheel_exec {p : Program} {inner : Block 1} (U : Nat) (Rel : Nat → L
             simpa [w', t2, Nat.add_assoc] using execComp s1 s2
           exact execComp h12 s_rem
   obtain ⟨t, R_f, ht, hRf, hex⟩ := hloop U 0 R₀ (by omega) hR₀
-  refine ⟨t, R_f, ?_, hRf, by simpa [encodeFields] using hex⟩
+  refine ⟨t, R_f, ?_, hRf, by simpa only [encodeFields_cons, encodeFields_nil, List.append_nil,
+    List.replicate_zero, List.nil_append, List.cons_append, List.append_assoc] using hex⟩
   have : 3 * U + 4 ≤ stepCap := by dsimp only [stepCap]; omega
   calc t ≤ U * stepCap + stepCap := by omega
     _ = (U + 1) * stepCap := by rw [Nat.succ_mul]
@@ -2048,7 +2063,8 @@ theorem nestWheel_exec {p : Program} :
           ⟨R₀, rfl, by simpa using hR₀⟩
       subst hRfall
       rw [Nat.mul_comm U (U ^ d), ← Nat.pow_succ] at hRf
-      refine ⟨t, R_f, ?_, hRf, by simpa [List.replicate_succ, encodeFields, List.append_assoc] using hex⟩
+      refine ⟨t, R_f, ?_, hRf, by simpa only [List.replicate_succ, encodeFields_cons, encodeFields_nil,
+        List.append_nil, List.cons_append, List.nil_append, List.append_assoc] using hex⟩
       have h1 : 1 ≤ (U + 1) ^ d := Nat.one_le_pow d (U + 1) (by omega)
       have h4 : 4 * U + 12 ≤ (U + 1) ^ d * (4 * U + 12) := by
         simpa using Nat.mul_le_mul_right (4 * U + 12) h1
@@ -2394,7 +2410,10 @@ theorem decodeArenaPairs_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     | cons _ ps' ih => simp [flatPairs, ih]; omega
   have hc : (w_all.length + 2) + (1 + (8 * ps.length + 3)) = 10 * ps.length + 7 := by omega
   rw [← hc]
-  simpa [w_all, encodeFields, left, Nat.add_assoc] using execComp s_skip (execComp s_left s_loop)
+  simpa only [w_all, encodeFields_cons, encodeFields_nil, left, List.head?_nil, Option.getD_none,
+    List.tail_nil, List.reverse_reverse, List.append_nil, List.cons_append, List.nil_append,
+    List.append_assoc, Nat.add_assoc] using
+    execComp s_skip (execComp s_left s_loop)
 
 /-- `fieldsCost` is additive over list concatenation `xs ++ ys`. -/
 @[simp] theorem fieldsCost_append (xs ys : List Word) :
@@ -2426,6 +2445,15 @@ theorem acrossFields1_exists {p : Program} {B : Block 1} (ws : List Word)
   rw [acrossFields1, entry_seq, entry_seq]
   simpa [Nat.add_assoc] using execComp e1 (execComp e2 e3)
 
+private theorem acrossFields3_tail {p : Program} (ws : List Word) {exits : Fin 3 → Nat}
+    {L R' : List Symbol} (ei : Fin 3) {bC : Nat}
+    (hC : Installed ((Block.atom 3).seq (repSeq ws.length skipFieldLeft)) p bC (fun _ => exits ei)) :
+    Executes (step p) (bC, leftStack ws L, none, R') (1 + fieldsCost ws)
+      (exits ei, L, none, encodeFields ws ++ R') := by
+  have ea := Block.atom_exec (sl hC) (t := (leftStack ws L, none, R')) (t' := (leftStack ws L, none, R')) rfl
+  have e3 := skipFieldsLeft_exec ws hC.seq_right L R'
+  simpa only [entry, Nat.add_assoc] using execComp ea e3
+
 /-- Exact execution lemma for `acrossFields3 ws.length B`, routing any 3-way exit `ei`
 back across `ws` in `2 * fieldsCost ws + t + 1` steps. -/
 theorem acrossFields3_exec {p : Program} {B : Block 3} (ws : List Word)
@@ -2450,28 +2478,17 @@ theorem acrossFields3_exec {p : Program} {B : Block 3} (ws : List Word)
   rw [exits1_app, hentM] at e1
   rw [acrossFields3, entry_seq, hentM]
   have hc : fieldsCost ws + (t + (1 + fieldsCost ws)) = 2 * fieldsCost ws + t + 1 := by omega
+  rw [← hc]
   rcases ei with ⟨_ | _ | _, hlt⟩
-  · have ea := Block.atom_exec (sl hC0.retarget)
-      (t := (leftStack ws L, none, R')) (t' := (leftStack ws L, none, R')) rfl
-    have e3 := skipFieldsLeft_exec ws hC0.retarget.seq_right L R'
-    have he0 : (⟨0, hlt⟩ : Fin 3) = 0 := rfl
+  · have he0 : (⟨0, hlt⟩ : Fin 3) = 0 := rfl
     rw [he0, exits3_zero, entry_of_pos (by len_pos)] at e2
-    rw [he0, ← hc]
-    simpa [entry, Nat.add_assoc] using execComp e1 (execComp e2 (execComp ea e3))
-  · have ea := Block.atom_exec (sl hC1.retarget)
-      (t := (leftStack ws L, none, R')) (t' := (leftStack ws L, none, R')) rfl
-    have e3 := skipFieldsLeft_exec ws hC1.retarget.seq_right L R'
-    have he1 : (⟨1, hlt⟩ : Fin 3) = 1 := rfl
+    rw [he0]; exact execComp e1 (execComp e2 (acrossFields3_tail ws 0 hC0.retarget))
+  · have he1 : (⟨1, hlt⟩ : Fin 3) = 1 := rfl
     rw [he1, exits3_one, entry_of_pos (by len_pos)] at e2
-    rw [he1, ← hc]
-    simpa [entry, Nat.add_assoc] using execComp e1 (execComp e2 (execComp ea e3))
-  · have ea := Block.atom_exec (sl hC2.retarget)
-      (t := (leftStack ws L, none, R')) (t' := (leftStack ws L, none, R')) rfl
-    have e3 := skipFieldsLeft_exec ws hC2.retarget.seq_right L R'
-    have he2 : (⟨_ + 2, hlt⟩ : Fin 3) = 2 := by ext; simp; omega
+    rw [he1]; exact execComp e1 (execComp e2 (acrossFields3_tail ws 1 hC1.retarget))
+  · have he2 : (⟨_ + 2, hlt⟩ : Fin 3) = 2 := by ext; simp; omega
     rw [he2, exits3_two, entry_of_pos (by len_pos)] at e2
-    rw [he2, ← hc]
-    simpa [entry, Nat.add_assoc] using execComp e1 (execComp e2 (execComp ea e3))
+    rw [he2]; exact execComp e1 (execComp e2 (acrossFields3_tail ws 2 hC2.retarget))
 
 private theorem wipeFieldsLeft_rev {p : Program} :
     ∀ (rws : List Word) {base : Nat} {exits : Fin 1 → Nat}
@@ -3737,10 +3754,7 @@ private theorem prepArenaGuardL_exec {p : Program} (s t : Nat) (preQ : List Word
   have h1S10 : 1 ≤ S ^ 10 := olp hS1
   have hS10 : S ≤ S ^ 10 := le_pow_of_pos hS1 (by decide)
   have hU : U ≤ 10 * S := by dsimp only [U, S]; omega
-  have hpU : H ≤ 100000 * S ^ 5 := by
-    dsimp only [H]
-    calc U ^ 5 ≤ (10 * S) ^ 5 := Nat.pow_le_pow_left hU 5
-      _ = 100000 * S ^ 5 := by rw [Nat.mul_pow]
+  have hpU : H ≤ 100000 * S ^ 5 := pow5_10S hU
   have hbt_len : bt.length = K0 + 2 := by simp [bt, baseWs, hpreQ]; omega
   have hws7_len : ws7.length = K0 + 7 := by simp [ws7, hbt_len]
   have hfc7 : fieldsCost ws7 ≤ 55 * S := by
@@ -3903,51 +3917,38 @@ private theorem prepArenaBody1_exec {p : Program} (s e t : Nat)
   rw [entry_of_pos hp4] at e4
   have hall := execComp e1 (execComp e2 (execComp e3 e4))
   -- Bounds:
+  have hue_len : u_e.length = e := by simp [u_e]
   have hfc_split : fieldsCost preE + fieldsCost midE ≤ 55 * S := by
     have : ws7 = preE ++ (u_e :: midE) := by simp [preE, midE, ws7, baseWs, List.append_assoc]
     rw [this, fieldsCost_append, fieldsCost] at hfc7; omega
-  have hue_len : u_e.length = e := by simp [u_e]
-  have ha1_len : a1.length ≤ 260000 * S ^ 5 := by
-    dsimp only [a1, encSymPair]; simp only [List.length_append, List.length_cons, List.length_nil]
-    change acc.length ≤ 250000 * S ^ 5 at hacc; omega
-  have ha2_len : a2.length ≤ 270000 * S ^ 5 := by
-    dsimp only [a2]; rw [List.length_append, replicate_flatMap_const,
+  have hlen_a1 : a1.length = acc.length + 2 := by simp [a1, encSymPair]
+  have hlen_a2 : a2.length = acc.length + 2 + 2 * e := by
+    simp only [a2, u_e, hlen_a1, List.length_append, replicate_flatMap_const,
       show encSymPair (some true) = [true, false] from rfl]
     have : ((List.replicate e [true, false]).flatten).length = 2 * e := by
       induction e with | zero => rfl | succ k ih => simp [List.replicate_succ, ih]; omega
-    rw [this]; have heS : e ≤ S := by dsimp only [S]; omega
-    omega
-  have ha3_len : a3.length ≤ 280000 * S ^ 5 := by
-    dsimp only [a3]; rw [List.length_append, replicate_flatMap_const]
+    rw [this]
+  have hlen_a3 : a3.length = acc.length + 2 + 2 * e + 8 * e := by
+    simp only [a3, u_e, hlen_a2, List.length_append, replicate_flatMap_const]
     have : ((List.replicate e fourBlankPairs).flatten).length = 8 * e := by
-      induction e with
-      | zero => rfl
-      | succ k ih => simp [List.replicate_succ, ih, fourBlankPairs, encSymPair]; omega
-    rw [this]; have heS : e ≤ S := by dsimp only [S]; omega
-    omega
-  have ht2_b : t2 ≤ 10 ^ 7 * S ^ 10 := by
-    have hel : (encSymPair (some true)).length = 2 := rfl
-    simp only [hel, max_self] at ht2
-    rw [show (2 + 1 : Nat) = 3 from rfl] at ht2
-    have h2' : t2 ≤ 2 * fieldsCost preE + ((u_e.length + 1) *
-        (2 * u_e.length + 2 * fieldsCost midE + 2 * (a1.length + u_e.length * 3) + 3 * 3 + 16) + 4) :=
-      Nat.le_trans ht2 (by omega)
-    refine Nat.le_trans h2' (arena_scan_bound hS20 (by omega) (by omega) ?_ (by omega) (by decide))
-    rw [hue_len]; dsimp only [S]; omega
-  have ht3_b : t3 ≤ 10 ^ 7 * S ^ 10 := by
-    have hfb : fourBlankPairs.length = 8 := rfl
-    simp only [hfb, max_self] at ht3
-    rw [show (8 + 1 : Nat) = 9 from rfl] at ht3
-    have h3' : t3 ≤ 2 * fieldsCost preE + ((u_e.length + 1) *
-        (2 * u_e.length + 2 * fieldsCost midE + 2 * (a2.length + u_e.length * 9) + 3 * 9 + 16) + 4) :=
-      Nat.le_trans ht3 (by omega)
-    refine Nat.le_trans h3' (arena_scan_bound hS20 (by omega) (by omega) ?_ (by omega) (by decide))
-    rw [hue_len]; dsimp only [S]; omega
-  have hcm : constPktMid.length = 18 := rfl
-  have hen : (encSymPair none).length = 2 := rfl
-  rw [hen] at ht1; rw [hcm] at ht4
-  change acc.length ≤ 250000 * S ^ 5 at hacc
-  refine ⟨t1 + (t2 + (t3 + t4)), M4, by omega, ?_⟩
+      induction e with | zero => rfl | succ k ih => simp [List.replicate_succ, ih, fourBlankPairs, encSymPair]; omega
+    rw [this]
+  simp only [show (encSymPair none).length = 2 from rfl, show (encSymPair (some true)).length = 2 from rfl,
+    show fourBlankPairs.length = 8 from rfl, show constPktMid.length = 18 from rfl, max_self, hue_len,
+    hlen_a1, hlen_a2, hlen_a3] at ht1 ht2 ht3 ht4
+  have heS : e ≤ S := by dsimp only [S]; omega
+  have ht2_b : t2 ≤ 10 ^ 7 * S ^ 10 :=
+    Nat.le_trans (Nat.le_trans ht2 (Nat.le_add_right _ 4))
+      (@arena_scan_bound S (fieldsCost preE) (fieldsCost midE) e (acc.length + 2) (2 + 1)
+        hS20 (by omega) (by omega) (by omega) (by omega) (by decide))
+  have ht3_b : t3 ≤ 10 ^ 7 * S ^ 10 :=
+    Nat.le_trans (Nat.le_trans ht3 (Nat.le_add_right _ 4))
+      (@arena_scan_bound S (fieldsCost preE) (fieldsCost midE) e (acc.length + 2 + 2 * e) (8 + 1)
+        hS20 (by omega) (by omega) (by omega) (by omega) (by decide))
+  have ht14_b : t1 + t4 ≤ 2500000 * S ^ 5 := by omega
+  have htot := Nat.le_trans (by omega : t1 + (t2 + (t3 + t4)) ≤ (t1 + t4) + (t2 + t3))
+    (arena_sum_le hS1 ht14_b (by omega : t2 + t3 ≤ 4 * 10 ^ 7 * S ^ 10))
+  refine ⟨t1 + (t2 + (t3 + t4)), M4, htot, ?_⟩
   rw [entry_of_pos (by len_pos)]
   have hout_eq : a3 ++ constPktMid = acc ++ encSymPair none ++
       u_e.flatMap (fun _ => encSymPair (some true)) ++
@@ -3960,6 +3961,15 @@ private theorem prepArenaBody1_len_pos (g_se g_et g_tq : Nat) :
     0 < (prepArenaBody1 g_se g_et g_tq).len := by len_pos
 
 attribute [irreducible] prepArenaBody1
+
+private theorem flatMap_encSymPair_some_len (w : Word) :
+    (w.flatMap (fun b => encSymPair (some b))).length = 2 * w.length := by
+  induction w with
+  | nil => rfl
+  | cons b w ih =>
+      rw [List.flatMap_cons, List.length_append, ih, List.length_cons]
+      have : (encSymPair (some b)).length = 2 := by cases b <;> rfl
+      omega
 
 private theorem prepArenaBody2_exec {p : Program} (s t : Nat) (preQ : List Word)
     (fuel q acc : Word) {K0 : Nat} (hpreQ : preQ.length = K0 - 1) (hK0_ge : 1 ≤ K0)
@@ -3994,10 +4004,7 @@ private theorem prepArenaBody2_exec {p : Program} (s t : Nat) (preQ : List Word)
   have h1S5 : 1 ≤ S ^ 5 := olp hS1
   have hS_5 : S ≤ S ^ 5 := le_pow_of_pos hS1 (by decide)
   have hU : U ≤ 10 * S := by dsimp only [U, S]; omega
-  have hpU : H ≤ 100000 * S ^ 5 := by
-    dsimp only [H]
-    calc U ^ 5 ≤ (10 * S) ^ 5 := Nat.pow_le_pow_left hU 5
-      _ = 100000 * S ^ 5 := by rw [Nat.mul_pow]
+  have hpU : H ≤ 100000 * S ^ 5 := pow5_10S hU
   have hK0 : baseWs.length = K0 := by simp [baseWs, hpreQ]; omega
   have hbt_len : bt.length = K0 + 2 := by simp [bt, hK0]
   have hws7_len : ws7.length = K0 + 7 := by simp [ws7, hbt_len]
@@ -4061,67 +4068,61 @@ private theorem prepArenaBody2_exec {p : Program} (s t : Nat) (preQ : List Word)
   rw [entry_of_pos hp4, entry_of_pos hp5] at e4
   rw [entry_of_pos hp5] at e5
   have hall := execComp e1 (execComp e2 (execComp e3 (execComp e4 e5)))
+  refine ⟨t1 + (t2 + (t3 + (t4 + t5))), M5, ?_, ?_⟩
+  swap
+  · rw [entry_of_pos (by len_pos)]
+    have hout_eq : a4 ++ [true, true] = acc ++ fuel.flatMap (fun b => encSymPair (some b)) ++
+        constPktEnd ++ q.tail.flatMap (fun b => encSymPair (some b)) ++
+        List.replicate (2 * H) true ++ [true, true] := by
+      simp only [a4, a3, a2, a1, List.append_assoc]
+    rw [hout_eq] at hall; exact hall
   -- Bounds:
-  have hpair_fl : ∀ w : Word, (w.flatMap (fun b => encSymPair (some b))).length = 2 * w.length := by
-    intro w; induction w with
-    | nil => rfl
-    | cons b w ih =>
-        rw [List.flatMap_cons, List.length_append, ih, List.length_cons]
-        have : (encSymPair (some b)).length = 2 := by cases b <;> rfl
-        omega
-  change acc.length ≤ 280000 * S ^ 5 at hacc
+  clear h i1 i2 i3 i4 i5 e1 e2 e3 e4 e5 hp1 hp2 hp3 hp4 hp5 hsp1 hsp3 hall hfl4
+  have hce : constPktEnd.length = 4 := rfl
+  have hef : (encSymPair (some false)).length = 2 := rfl
+  have het : (encSymPair (some true)).length = 2 := rfl
+  have hq_le : q.length ≤ S := by dsimp only [S, baseWs]; simp [fieldsCost_append, fieldsCost]; omega
   have ha1_len : a1.length ≤ 285000 * S ^ 5 := by
-    dsimp only [a1]; rw [List.length_append, hpair_fl, hfl]
+    simp only [a1, List.length_append, flatMap_encSymPair_some_len, hfl]
     have hsS : s ≤ S := by dsimp only [S]; omega
     omega
-  have hce : constPktEnd.length = 4 := rfl
   have ha2_len : a2.length ≤ 290000 * S ^ 5 := by
-    dsimp only [a2]; rw [List.length_append, hce]; omega
-  have hq_le : q.length ≤ S := by
-    dsimp only [S, baseWs]; simp [fieldsCost_append, fieldsCost]; omega
+    simp only [a2, List.length_append, hce]; omega
   have ha3_len : a3.length ≤ 300000 * S ^ 5 := by
-    dsimp only [a3]; rw [List.length_append, hpair_fl]
+    simp only [a3, List.length_append, flatMap_encSymPair_some_len]
     have : q.tail.length ≤ q.length := by cases q <;> simp
     omega
   have ha4_len : a4.length ≤ 500000 * S ^ 5 := by
-    dsimp only [a4]; rw [List.length_append, List.length_replicate]; omega
+    simp only [a4, List.length_append, List.length_replicate]; omega
   have hfc_1 : fieldsCost pre1 + fieldsCost mid1 ≤ 55 * S := by
     have : ws7 = pre1 ++ (fuel :: mid1) := by simp [pre1, mid1, ws7, bt, List.append_assoc]
     rw [this, fieldsCost_append, fieldsCost] at hfc7; omega
   have ht1_b : t1 ≤ 10 ^ 7 * S ^ 10 := by
-    have hef : (encSymPair (some false)).length = 2 := rfl
-    have het : (encSymPair (some true)).length = 2 := rfl
-    simp only [hef, het, max_self] at ht1
-    rw [show (2 + 1 : Nat) = 3 from rfl] at ht1
-    have h1' : t1 ≤ 2 * fieldsCost pre1 + ((fuel.length + 1) *
-        (2 * fuel.length + 2 * fieldsCost mid1 + 2 * (acc.length + fuel.length * 3) + 3 * 3 + 16) + 4) :=
-      Nat.le_trans ht1 (by omega)
-    refine Nat.le_trans h1' (arena_scan_bound hS20 (by omega) (by omega) ?_ (by omega) (by decide))
-    rw [hfl]; dsimp only [S]; omega
+    simp only [hef, het, max_self, hfl] at ht1
+    exact Nat.le_trans (Nat.le_trans ht1 (Nat.le_add_right _ 4))
+      (@arena_scan_bound S (fieldsCost pre1) (fieldsCost mid1) (s + 1) acc.length (2 + 1)
+        hS20 (by omega) (by omega) (by dsimp only [S]; omega) (by omega) (by decide))
   have hfc_3 : fieldsCost preQ + fieldsCost mid3 ≤ 55 * S := by
     have : ws7 = preQ ++ (q :: mid3) := by simp [mid3, ws7, bt, baseWs, List.append_assoc]
     rw [this, fieldsCost_append, fieldsCost] at hfc7; omega
   have ht3_b : t3 ≤ 10 ^ 7 * S ^ 10 := by
-    have hef : (encSymPair (some false)).length = 2 := rfl
-    have het : (encSymPair (some true)).length = 2 := rfl
     simp only [hef, het, max_self] at ht3
-    rw [show (2 + 1 : Nat) = 3 from rfl] at ht3
-    exact Nat.le_trans ht3 (arena_scan_bound hS20 (by omega) (by omega) (by omega) (by omega) (by decide))
+    exact Nat.le_trans ht3
+      (@arena_scan_bound S (fieldsCost preQ) (fieldsCost mid3) q.length a2.length (2 + 1)
+        hS20 (by omega) (by omega) (by omega) (by omega) (by decide))
   have hfc_bt : fieldsCost bt ≤ 55 * S := by
     dsimp only [ws7] at hfc7; rw [fieldsCost_append] at hfc7; omega
   have ht4_b : t4 ≤ 3 * 10 ^ 11 * S ^ 10 := by
     simp only [fieldsCost, List.length_cons, List.length_nil] at ht4
     exact Nat.le_trans ht4 (wheel5_guard_bound hS20 hU hfc_bt ha3_len)
-  rw [hce] at ht2
-  simp only [List.length_cons, List.length_nil] at ht5
-  refine ⟨t1 + (t2 + (t3 + (t4 + t5))), M5, by omega, ?_⟩
-  rw [entry_of_pos (by len_pos)]
-  have hout_eq : a4 ++ [true, true] = acc ++ fuel.flatMap (fun b => encSymPair (some b)) ++
-      constPktEnd ++ q.tail.flatMap (fun b => encSymPair (some b)) ++
-      List.replicate (2 * H) true ++ [true, true] := by
-    simp only [a4, a3, a2, a1, List.append_assoc]
-  rw [hout_eq] at hall
-  exact hall
+  have ht25_b : t2 + t5 ≤ 2500000 * S ^ 5 := by
+    rw [hce] at ht2; simp only [List.length_cons, List.length_nil] at ht5; omega
+  have h134 : t1 + (t3 + t4) ≤ 39999 * 10 ^ 7 * S ^ 10 := by
+    have : 2 * 10 ^ 7 * S ^ 10 + 3 * 10 ^ 11 * S ^ 10 ≤ 39999 * 10 ^ 7 * S ^ 10 := by omega
+    omega
+  have htot_sum := arena_sum_le hS1 ht25_b h134
+  rw [show (39999 + 1) * 10 ^ 7 = 4 * 10 ^ 11 by decide] at htot_sum
+  exact Nat.le_trans (by omega : t1 + (t2 + (t3 + (t4 + t5))) ≤ (t2 + t5) + (t1 + (t3 + t4))) htot_sum
 
 private theorem prepArenaBody2_len_pos (K0 : Nat) : 0 < (prepArenaBody2 K0).len := by len_pos
 
@@ -4169,10 +4170,7 @@ theorem simCallBlock_exec {p : Program} (s e t : Nat) (ws_se ws_et ws_tq : List 
   have hS20 : 20 ≤ S := by dsimp only [S]; omega
   have hS1 : 1 ≤ S := by omega
   have hU : U ≤ 10 * S := by dsimp only [U, S]; omega
-  have hpU : H ≤ 100000 * S ^ 5 := by
-    dsimp only [H]
-    calc U ^ 5 ≤ (10 * S) ^ 5 := Nat.pow_le_pow_left hU 5
-      _ = 100000 * S ^ 5 := by rw [Nat.mul_pow]
+  have hpU : H ≤ 100000 * S ^ 5 := pow5_10S hU
   have hpreQ : preQ.length = K0 - 1 := by simp [preQ, K0]; omega
   have hK0 : baseWs.length = K0 := by simp [baseWs, preQ, K0]; omega
   unfold simCallBlock at h; dsimp only at h
@@ -5306,27 +5304,20 @@ theorem rpnEvalBlock_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
           (t' := left (some c₁ :: Lw, none, none :: R_stk)) rfl
         rw [exits1_app, entry_of_pos (by len_pos)] at s4
         dsimp only [left, List.head?_cons, Option.getD_some, List.tail_cons] at s4
+        set bP := base + skipFieldRight.len + (Block.atom 1).len +
+            (Block.branch3 ((0 : Fin 3), 3) (1, 3) (2, 3)).len +
+            (Block.nop.retarget (fun _ => (0 : Fin 4))).len + (Block.atom 1).len
         have hpush_branch : ∃ tp Mp, tp ≤ 4 * w'.length + 14 * stk₀.length + 30 ∧
-            Executes (step p) (base + skipFieldRight.len + (Block.atom 1).len +
-                (Block.branch3 ((0 : Fin 3), 3) (1, 3) (2, 3)).len +
-                (Block.nop.retarget (fun _ => (0 : Fin 4))).len +
-                (Block.atom 1).len,
-              Lw, some c₁, none :: none :: R_stk)
+            Executes (step p) (bP, Lw, some c₁, none :: none :: R_stk)
               tp (base, L, none, encodeFields [w', (c₁ :: stk₀).reverse] ++ blanks Mp) := by
-          have hpc : ∀ {bP : Nat},
+          have hpc : ∀ {bQ : Nat},
               Installed (shiftAcrossTwoBlanks.seq (skipFieldLeft.seq (acrossFields1 1 (appendConst [c₁]))))
-                p bP (fun _ => exits4 (exits 0) (exits 1) (exits 2) base ⟨3, by decide⟩) →
-              Executes (step p) (base + skipFieldRight.len + (Block.atom 1).len +
-                  (Block.branch3 ((0 : Fin 3), 3) (1, 3) (2, 3)).len +
-                  (Block.nop.retarget (fun _ => (0 : Fin 4))).len + (Block.atom 1).len,
-                Lw, some c₁, none :: none :: R_stk) 1 (bP, Lw, none, none :: none :: R_stk) →
+                p bQ (fun _ => exits4 (exits 0) (exits 1) (exits 2) base ⟨3, by decide⟩) →
+              Executes (step p) (bP, Lw, some c₁, none :: none :: R_stk) 1 (bQ, Lw, none, none :: none :: R_stk) →
               ∃ tp Mp, tp ≤ 4 * w'.length + 14 * stk₀.length + 30 ∧
-                Executes (step p) (base + skipFieldRight.len + (Block.atom 1).len +
-                    (Block.branch3 ((0 : Fin 3), 3) (1, 3) (2, 3)).len +
-                    (Block.nop.retarget (fun _ => (0 : Fin 4))).len + (Block.atom 1).len,
-                  Lw, some c₁, none :: none :: R_stk)
+                Executes (step p) (bP, Lw, some c₁, none :: none :: R_stk)
                   tp (base, L, none, encodeFields [w', (c₁ :: stk₀).reverse] ++ blanks Mp) := by
-            intro bP iP s5
+            intro bQ iP s5
             have s6 := shiftAcrossTwoBlanks_exec (sl iP) stk₀.reverse Lw M
             rw [List.length_reverse, exits1_app, entry_seq, entry_of_pos (by len_pos)] at s6
             have s7 := skipFieldLeft_exec (sl iP.seq_right) w' L (encodeFields [stk₀.reverse] ++ blanks (M + 2))
@@ -5370,6 +5361,22 @@ theorem rpnEvalBlock_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
           (t' := left (some c₁ :: Lw, none, none :: R_stk)) rfl
         rw [exits1_app, entry_of_pos (by len_pos)] at s4
         dsimp only [left, List.head?_cons, Option.getD_some, List.tail_cons] at s4
+        have s14 := execComp s1 (execComp s2 (execComp s3 s4))
+        have hfail : ∀ {t_tot M' : Nat},
+            evalRpnOp (true, stk₀) (c₁, true) = (false, []) →
+            Executes (step p) (base, L, none, encodeFields [w' ++ [c₁, true], stk₀.reverse] ++ blanks M)
+              t_tot (exits 0, L, none, blanks M') →
+            t_tot ≤ 40 * N →
+            ∃ t M', t ≤ (((c₁, true) :: rps).length + 1) * (40 * N) ∧
+              Executes (step p)
+                (base, L, none, encodeFields [true :: flatPairs ((c₁, true) :: rps).reverse, stk₀.reverse] ++ blanks M)
+                t (exits (optBoolExit (let r := ((c₁, true) :: rps).foldl evalRpnOp (true, stk₀);
+                  if r.1 then (match r.2 with | [b] => some b | _ => none) else none)), L, none, blanks M') := by
+          intro t_tot M' hop hex ht_tot
+          have hev : ((c₁, true) :: rps).foldl evalRpnOp (true, stk₀) = (false, []) := by
+            rw [List.foldl_cons, hop]; exact evalRpnOp_false_absorbing rps
+          refine ⟨t_tot, M', Nat.le_trans ht_tot (Nat.le_mul_of_pos_left _ (Nat.succ_pos _)), ?_⟩
+          rw [hw'_eq]; simpa only [hev, Bool.false_eq_true, ↓reduceIte, optBoolExit] using hex
         cases c₁
         · -- `neg` (`(false, true)`)
           have s5 := Block.branch3_exec iBrT (t := (Lw, some false, none :: none :: R_stk))
@@ -5384,18 +5391,11 @@ theorem rpnEvalBlock_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
           rcases stk₀ with _ | ⟨b₀, tl⟩
           · obtain ⟨tn, M', htn, s7⟩ := hneg
             rw [exits4_zero] at s7
-            have habs : rps.foldl evalRpnOp (false, []) = (false, []) := evalRpnOp_false_absorbing rps
-            refine ⟨((w' ++ [false, true]).length + 2) + (1 + (1 + (1 + (1 + (14 + tn))))), M', ?_, ?_⟩
-            · have h1 : ((w' ++ [false, true]).length + 2) + (1 + (1 + (1 + (1 + (14 + tn))))) ≤ 40 * N := by
-                simp only [List.length_append, List.length_cons, List.length_nil, hw'_len, N] at htn ⊢; omega
-              calc _ ≤ 1 * (40 * N) := by omega
-                _ ≤ (((false, true) :: rps).length + 1) * (40 * N) := Nat.mul_le_mul_right _ (by simp)
-            · rw [hw'_eq]
-              simpa only [R_stk, List.foldl_cons, evalRpnOp, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
-                habs, optBoolExit, List.length_nil, Nat.mul_zero, Nat.zero_add,
-                encodeFields_cons, encodeFields_nil, List.append_nil, List.nil_append,
-                List.singleton_append, List.cons_append, List.append_assoc, Nat.add_assoc] using
-                execComp s1 (execComp s2 (execComp s3 (execComp s4 (execComp s5 (execComp s6 s7)))))
+            exact hfail rfl
+              (by simpa only [R_stk, encodeFields_cons, encodeFields_nil, List.append_nil, List.nil_append,
+                    List.singleton_append, List.cons_append, List.append_assoc, Nat.add_assoc] using
+                  execComp s14 (execComp s5 (execComp s6 s7)))
+              (by simp only [List.length_append, List.length_cons, List.length_nil, hw'_len, N] at htn ⊢; omega)
           · obtain ⟨tn, htn, s7⟩ := hneg
             rw [exits4_three] at s7
             obtain ⟨t_rem, M', ht_rem, s_rem⟩ := ih ((!b₀) :: tl) L (M + 2)
@@ -5413,7 +5413,7 @@ theorem rpnEvalBlock_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
               simpa only [R_stk, List.foldl_cons, evalRpnOp, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
                 encodeFields_cons, encodeFields_nil, List.append_nil, List.nil_append, List.cons_append,
                 List.append_assoc, Nat.add_assoc] using
-                execComp (execComp s1 (execComp s2 (execComp s3 (execComp s4 (execComp s5 (execComp s6 s7)))))) s_rem
+                execComp (execComp s14 (execComp s5 (execComp s6 s7))) s_rem
         · -- `conj` (`(true, true)`)
           have s5 := Block.branch3_exec iBrT (t := (Lw, some true, none :: none :: R_stk))
             (t' := (Lw, none, none :: none :: R_stk)) rfl
@@ -5427,32 +5427,19 @@ theorem rpnEvalBlock_exec {p : Program} {base : Nat} {exits : Fin 3 → Nat}
           rcases stk₀ with _ | ⟨b₁, _ | ⟨b₂, tl⟩⟩
           · obtain ⟨tn, M', htn, s7⟩ := hconj
             rw [exits4_zero] at s7
-            have habs : rps.foldl evalRpnOp (false, []) = (false, []) := evalRpnOp_false_absorbing rps
-            refine ⟨((w' ++ [true, true]).length + 2) + (1 + (1 + (1 + (1 + (14 + tn))))), M', ?_, ?_⟩
-            · have h1 : ((w' ++ [true, true]).length + 2) + (1 + (1 + (1 + (1 + (14 + tn))))) ≤ 40 * N := by
-                simp only [List.length_append, List.length_cons, List.length_nil, hw'_len, N] at htn ⊢; omega
-              calc _ ≤ 1 * (40 * N) := by omega
-                _ ≤ (((true, true) :: rps).length + 1) * (40 * N) := Nat.mul_le_mul_right _ (by simp)
-            · rw [hw'_eq]
-              simpa only [R_stk, List.foldl_cons, evalRpnOp, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
-                habs, optBoolExit, List.length_nil, Nat.mul_zero, Nat.zero_add,
-                encodeFields_cons, encodeFields_nil, List.append_nil, List.nil_append,
-                List.singleton_append, List.cons_append, List.append_assoc, Nat.add_assoc] using
-                execComp s1 (execComp s2 (execComp s3 (execComp s4 (execComp s5 (execComp s6 s7)))))
+            exact hfail rfl
+              (by simpa only [R_stk, encodeFields_cons, encodeFields_nil, List.append_nil, List.nil_append,
+                    List.singleton_append, List.cons_append, List.append_assoc, Nat.add_assoc] using
+                  execComp s14 (execComp s5 (execComp s6 s7)))
+              (by simp only [List.length_append, List.length_cons, List.length_nil, hw'_len, N] at htn ⊢; omega)
           · obtain ⟨tn, M', htn, s7⟩ := hconj
             rw [exits4_zero] at s7
-            have habs : rps.foldl evalRpnOp (false, []) = (false, []) := evalRpnOp_false_absorbing rps
-            refine ⟨((w' ++ [true, true]).length + 2) + (1 + (1 + (1 + (1 + ((12 * 1 + 14) + tn))))), M', ?_, ?_⟩
-            · have h1 : ((w' ++ [true, true]).length + 2) + (1 + (1 + (1 + (1 + (26 + tn))))) ≤ 40 * N := by
-                simp only [List.length_append, List.length_cons, List.length_nil, hw'_len, N] at htn ⊢; omega
-              calc _ ≤ 1 * (40 * N) := by omega
-                _ ≤ (((true, true) :: rps).length + 1) * (40 * N) := Nat.mul_le_mul_right _ (by simp)
-            · rw [hw'_eq]
-              simpa only [R_stk, List.foldl_cons, evalRpnOp, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
-                habs, optBoolExit, List.length_singleton,
-                encodeFields_cons, encodeFields_nil, List.append_nil, List.nil_append,
-                List.singleton_append, List.cons_append, List.append_assoc, Nat.add_assoc] using
-                execComp s1 (execComp s2 (execComp s3 (execComp s4 (execComp s5 (execComp s6 s7)))))
+            exact hfail rfl
+              (by simpa only [R_stk, List.length_singleton, encodeFields_cons, encodeFields_nil,
+                    List.append_nil, List.nil_append, List.singleton_append, List.cons_append,
+                    List.append_assoc, Nat.add_assoc] using
+                  execComp s14 (execComp s5 (execComp s6 s7)))
+              (by simp only [List.length_append, List.length_cons, List.length_nil, hw'_len, N] at htn ⊢; omega)
           · obtain ⟨tn, htn, s7⟩ := hconj
             rw [exits4_three] at s7
             obtain ⟨t_rem, M', ht_rem, s_rem⟩ := ih ((b₁ && b₂) :: tl) L (M + 3)
@@ -5499,23 +5486,25 @@ theorem acrossFields2_exists {p : Program} {B : Block 2} (ws : List Word)
     apply entry_of_pos; simp
   rw [exits1_app, hentM] at e1
   rw [acrossFields2, entry_seq, hentM]
+  have htail : ∀ {ei : Fin 2} {bC : Nat},
+      Installed ((Block.atom 3).seq (repSeq ws.length skipFieldLeft)) p bC (fun _ => exits ei) →
+      Executes (step p) (bC, leftStack ws L, none, R') (1 + fieldsCost ws)
+        (exits ei, L, none, encodeFields ws ++ R') := by
+    intro ei bC hC
+    have ea := Block.atom_exec (sl hC) (t := (leftStack ws L, none, R')) (t' := (leftStack ws L, none, R')) rfl
+    have e3 := skipFieldsLeft_exec ws hC.seq_right L R'
+    simpa only [entry, Nat.add_assoc] using execComp ea e3
   rcases ei with ⟨_ | _, hlt⟩
-  · have ea := Block.atom_exec (sl hC0.retarget)
-      (t := (leftStack ws L, none, R')) (t' := (leftStack ws L, none, R')) rfl
-    have e3 := skipFieldsLeft_exec ws hC0.retarget.seq_right L R'
-    have he0 : (⟨0, hlt⟩ : Fin 2) = 0 := rfl
+  · have he0 : (⟨0, hlt⟩ : Fin 2) = 0 := rfl
     rw [he0, exits2_zero, entry_of_pos (by len_pos)] at e2
     rw [he0]
     exact ⟨fieldsCost ws + (tB + (1 + fieldsCost ws)), R', by omega, hP,
-      by simpa [entry, Nat.add_assoc] using execComp e1 (execComp e2 (execComp ea e3))⟩
-  · have ea := Block.atom_exec (sl hC1.retarget)
-      (t := (leftStack ws L, none, R')) (t' := (leftStack ws L, none, R')) rfl
-    have e3 := skipFieldsLeft_exec ws hC1.retarget.seq_right L R'
-    have he1 : (⟨_ + 1, hlt⟩ : Fin 2) = 1 := by ext; simp; omega
+      execComp e1 (execComp e2 (htail hC0.retarget))⟩
+  · have he1 : (⟨_ + 1, hlt⟩ : Fin 2) = 1 := by ext; simp; omega
     rw [he1, exits2_one, entry_of_pos (by len_pos)] at e2
     rw [he1]
     exact ⟨fieldsCost ws + (tB + (1 + fieldsCost ws)), R', by omega, hP,
-      by simpa [entry, Nat.add_assoc] using execComp e1 (execComp e2 (execComp ea e3))⟩
+      execComp e1 (execComp e2 (htail hC1.retarget))⟩
 
 /-- Step-bounded variant of `acrossFields3_exec` lifting a `t ≤ Bnd` execution of
 `B : Block 3` across `ws`. -/
@@ -5542,30 +5531,15 @@ theorem acrossFields3_exists {p : Program} {B : Block 3} (ws : List Word)
   rw [exits1_app, hentM] at e1
   rw [acrossFields3, entry_seq, hentM]
   rcases ei with ⟨_ | _ | _, hlt⟩
-  · have ea := Block.atom_exec (sl hC0.retarget)
-      (t := (leftStack ws L, none, R')) (t' := (leftStack ws L, none, R')) rfl
-    have e3 := skipFieldsLeft_exec ws hC0.retarget.seq_right L R'
-    have he0 : (⟨0, hlt⟩ : Fin 3) = 0 := rfl
+  · have he0 : (⟨0, hlt⟩ : Fin 3) = 0 := rfl
     rw [he0, exits3_zero, entry_of_pos (by len_pos)] at e2
-    rw [he0]
-    exact ⟨fieldsCost ws + (tB + (1 + fieldsCost ws)), by omega,
-      by simpa [entry, Nat.add_assoc] using execComp e1 (execComp e2 (execComp ea e3))⟩
-  · have ea := Block.atom_exec (sl hC1.retarget)
-      (t := (leftStack ws L, none, R')) (t' := (leftStack ws L, none, R')) rfl
-    have e3 := skipFieldsLeft_exec ws hC1.retarget.seq_right L R'
-    have he1 : (⟨1, hlt⟩ : Fin 3) = 1 := rfl
+    rw [he0]; exact ⟨fieldsCost ws + (tB + (1 + fieldsCost ws)), by omega, execComp e1 (execComp e2 (acrossFields3_tail ws 0 hC0.retarget))⟩
+  · have he1 : (⟨1, hlt⟩ : Fin 3) = 1 := rfl
     rw [he1, exits3_one, entry_of_pos (by len_pos)] at e2
-    rw [he1]
-    exact ⟨fieldsCost ws + (tB + (1 + fieldsCost ws)), by omega,
-      by simpa [entry, Nat.add_assoc] using execComp e1 (execComp e2 (execComp ea e3))⟩
-  · have ea := Block.atom_exec (sl hC2.retarget)
-      (t := (leftStack ws L, none, R')) (t' := (leftStack ws L, none, R')) rfl
-    have e3 := skipFieldsLeft_exec ws hC2.retarget.seq_right L R'
-    have he2 : (⟨_ + 2, hlt⟩ : Fin 3) = 2 := by ext; simp; omega
+    rw [he1]; exact ⟨fieldsCost ws + (tB + (1 + fieldsCost ws)), by omega, execComp e1 (execComp e2 (acrossFields3_tail ws 1 hC1.retarget))⟩
+  · have he2 : (⟨_ + 2, hlt⟩ : Fin 3) = 2 := by ext; simp; omega
     rw [he2, exits3_two, entry_of_pos (by len_pos)] at e2
-    rw [he2]
-    exact ⟨fieldsCost ws + (tB + (1 + fieldsCost ws)), by omega,
-      by simpa [entry, Nat.add_assoc] using execComp e1 (execComp e2 (execComp ea e3))⟩
+    rw [he2]; exact ⟨fieldsCost ws + (tB + (1 + fieldsCost ws)), by omega, execComp e1 (execComp e2 (acrossFields3_tail ws 2 hC2.retarget))⟩
 
 /-- Erases `d` consecutive fields immediately to the right of the head by skipping
 across them rightward and wiping them leftward back to `blanks`. -/
@@ -6115,27 +6089,50 @@ private theorem tokDfaStep_body_exec {p : Program} (mid : List Word) (a_word tok
     refine ⟨1 + ts, M', ?_, execComp s1 s2⟩
     simp only [fieldsCost_append, fieldsCost] at hts
     have := le_sq (x := S); dsimp only [S, n] at *; omega
+  have hs1F := Block.branch3_exec iBr (t := (u_rev, some false, v.map some ++ none :: R_in))
+    (t' := (u_rev, some false, v.map some ++ none :: R_in)) rfl
+  dsimp only [exits3_one] at hs1F; rw [entry_of_pos hposF] at hs1F
+  have hs1T := Block.branch3_exec iBr (t := (u_rev, some true, v.map some ++ none :: R_in))
+    (t' := (u_rev, some true, v.map some ++ none :: R_in)) rfl
+  dsimp only [exits3_two] at hs1T; rw [entry_of_pos hposT] at hs1T
   rcases hrel with ⟨hst6, hs6⟩ | ⟨h1, h5, hs_eq, hn_eq, hcur_eq, htoks_eq, hcur_zero⟩
   · -- Case A: error state `6`
     have hs_fin : s = ⟨6, by decide⟩ := Fin.ext hs6
     subst hs_fin
     have hts_eq : (tokStep st bit).1 = 6 := by simp [tokStep, hst6]
     cases bit
-    · have s1 := Block.branch3_exec iBr (t := (u_rev, some false, v.map some ++ none :: R_in))
-        (t' := (u_rev, some false, v.map some ++ none :: R_in)) rfl
-      dsimp only [exits3_one] at s1; rw [entry_of_pos hposF] at s1
-      obtain ⟨t, ht, hex⟩ := hnop false ⟨6, by decide⟩ iBrF s1
+    · obtain ⟨t, ht, hex⟩ := hnop false ⟨6, by decide⟩ iBrF hs1F
       exact ⟨⟨6, by decide⟩, toks, cur, t, M, ht, Or.inl ⟨hts_eq, rfl⟩, by omega, by omega, hex⟩
-    · have s1 := Block.branch3_exec iBr (t := (u_rev, some true, v.map some ++ none :: R_in))
-        (t' := (u_rev, some true, v.map some ++ none :: R_in)) rfl
-      dsimp only [exits3_two] at s1; rw [entry_of_pos hposT] at s1
-      obtain ⟨t, ht, hex⟩ := hnop true ⟨6, by decide⟩ iBrT s1
+    · obtain ⟨t, ht, hex⟩ := hnop true ⟨6, by decide⟩ iBrT hs1T
       exact ⟨⟨6, by decide⟩, toks, cur, t, M, ht, Or.inl ⟨hts_eq, rfl⟩, by omega, by omega, hex⟩
   · -- Case B: `1 ≤ st.1 ≤ 5`
     rcases st with ⟨ph, n', c_len, rev⟩
     dsimp only at h1 h5 hs_eq hn_eq hcur_eq htoks_eq hcur_zero
     subst hn_eq
     have hph_cases : ph = 1 ∨ ph = 2 ∨ ph = 3 ∨ ph = 4 ∨ ph = 5 := by omega
+    have hemit_fin : ∀ {pair : Word} {op : Nat} {bE : Nat},
+        pair.length = 2 → cur = [] → tokToOp a op = (pair[0]!, pair[1]!) →
+        pair = [pair[0]!, pair[1]!] → (tokStep ⟨ph, n, 0, rev⟩ bit).1 = 1 →
+        (tokStep ⟨ph, n, 0, rev⟩ bit).2 = (n, (0, op :: rev)) →
+        Installed ((shuttleBit1 bit (acrossFields1 (mid.length + 1) (emitTokWork pair))).retarget
+          (fun _ => (⟨1, by decide⟩ : Fin 8))) p bE exits →
+        Executes (step p) (base, u_rev, some bit, v.map some ++ none :: R_in) 1
+          (bE, u_rev, some bit, v.map some ++ none :: R_in) →
+        ∃ (s' : Fin 7) (toks' cur' : Word) (t M' : Nat), t ≤ 300 * S ^ 2 ∧
+          TokRel n a (tokStep ⟨ph, n, 0, rev⟩ bit) s' toks' cur' ∧
+          cur'.length ≤ cur.length + 1 ∧ toks'.length ≤ toks.length + 2 ∧
+          Executes (step p) (base, u_rev, some bit, v.map some ++ none :: R_in) t
+            (exits ⟨s'.val, Nat.lt_trans s'.isLt (by decide)⟩, some bit :: u_rev,
+              (v.map some ++ none :: (encodeFields (mid ++ [a_word, toks', cur']) ++ blanks M')).head?.getD none,
+              (v.map some ++ none :: (encodeFields (mid ++ [a_word, toks', cur']) ++ blanks M')).tail) := by
+      intro pair op bE hpl hc0 hop hpq ht1 ht2 hi hs1
+      obtain ⟨t, M', ht, hex⟩ := hemit_step pair hpl hc0 hi hs1
+      have htoks' : toks ++ pair = true :: flatPairs (((op :: rev).map (tokToOp a)).reverse) := by
+        rw [hpq]; simp [htoks_eq, hop, List.reverse_cons, flatPairs_append, flatPairs, List.append_assoc]
+      exact ⟨⟨1, by decide⟩, toks ++ pair, [], t, M', ht,
+        Or.inr ⟨by rw [ht1], by rw [ht1]; exact (by decide : 1 ≤ 5),
+          ht1.symm, by rw [ht2], by rw [ht2]; rfl, by rw [ht2]; exact htoks', fun _ => by rw [ht2]⟩,
+        by simp, by simp [hpl], hex⟩
     rcases hph_cases with rfl | rfl | rfl | rfl | rfl
     · -- `ph = 1`
       have hs_fin : s = ⟨1, by decide⟩ := Fin.ext hs_eq
@@ -6143,17 +6140,11 @@ private theorem tokDfaStep_body_exec {p : Program} (mid : List Word) (a_word tok
       have hc0 : c_len = 0 := hcur_zero (by decide)
       subst hc0
       cases bit
-      · have s1 := Block.branch3_exec iBr (t := (u_rev, some false, v.map some ++ none :: R_in))
-          (t' := (u_rev, some false, v.map some ++ none :: R_in)) rfl
-        dsimp only [exits3_one] at s1; rw [entry_of_pos hposF] at s1
-        obtain ⟨t, ht, hex⟩ := hnop false ⟨2, by decide⟩ iBrF s1
+      · obtain ⟨t, ht, hex⟩ := hnop false ⟨2, by decide⟩ iBrF hs1F
         exact ⟨⟨2, by decide⟩, toks, cur, t, M, ht,
           Or.inr ⟨by simp [tokStep], by simp [tokStep], rfl, rfl, hcur_eq, htoks_eq, fun _ => rfl⟩,
           by omega, by omega, hex⟩
-      · have s1 := Block.branch3_exec iBr (t := (u_rev, some true, v.map some ++ none :: R_in))
-          (t' := (u_rev, some true, v.map some ++ none :: R_in)) rfl
-        dsimp only [exits3_two] at s1; rw [entry_of_pos hposT] at s1
-        obtain ⟨t, ht, hex⟩ := hnop true ⟨3, by decide⟩ iBrT s1
+      · obtain ⟨t, ht, hex⟩ := hnop true ⟨3, by decide⟩ iBrT hs1T
         exact ⟨⟨3, by decide⟩, toks, cur, t, M, ht,
           Or.inr ⟨by simp [tokStep], by simp [tokStep], rfl, rfl, hcur_eq, htoks_eq, fun _ => rfl⟩,
           by omega, by omega, hex⟩
@@ -6162,46 +6153,18 @@ private theorem tokDfaStep_body_exec {p : Program} (mid : List Word) (a_word tok
       subst hs_fin
       have hc0 : c_len = 0 := hcur_zero (by decide)
       subst hc0
-      have hcur_nil : cur = [] := by simpa using hcur_eq
+      have hcur_nil : cur = [] := by simpa only [List.replicate_zero] using hcur_eq
       cases bit
-      · have s1 := Block.branch3_exec iBr (t := (u_rev, some false, v.map some ++ none :: R_in))
-          (t' := (u_rev, some false, v.map some ++ none :: R_in)) rfl
-        dsimp only [exits3_one] at s1; rw [entry_of_pos hposF] at s1
-        obtain ⟨t, M', ht, hex⟩ := hemit_step [false, false] rfl hcur_nil iBrF s1
-        have htoks' : toks ++ [false, false] = true :: flatPairs (((0 :: rev).map (tokToOp a)).reverse) := by
-          simp [htoks_eq, tokToOp, List.reverse_cons, flatPairs_append, flatPairs, List.append_assoc]
-        exact ⟨⟨1, by decide⟩, toks ++ [false, false], [], t, M', ht,
-          Or.inr ⟨by simp [tokStep], by simp [tokStep], rfl, rfl, rfl, htoks', fun _ => rfl⟩,
-          by simp, by simp, hex⟩
-      · have s1 := Block.branch3_exec iBr (t := (u_rev, some true, v.map some ++ none :: R_in))
-          (t' := (u_rev, some true, v.map some ++ none :: R_in)) rfl
-        dsimp only [exits3_two] at s1; rw [entry_of_pos hposT] at s1
-        obtain ⟨t, M', ht, hex⟩ := hemit_step [false, true] rfl hcur_nil iBrT s1
-        have htoks' : toks ++ [false, true] = true :: flatPairs (((1 :: rev).map (tokToOp a)).reverse) := by
-          simp [htoks_eq, tokToOp, List.reverse_cons, flatPairs_append, flatPairs, List.append_assoc]
-        exact ⟨⟨1, by decide⟩, toks ++ [false, true], [], t, M', ht,
-          Or.inr ⟨by simp [tokStep], by simp [tokStep], rfl, rfl, rfl, htoks', fun _ => rfl⟩,
-          by simp, by simp, hex⟩
+      · exact hemit_fin rfl hcur_nil rfl rfl rfl rfl iBrF hs1F
+      · exact hemit_fin rfl hcur_nil rfl rfl rfl rfl iBrT hs1T
     · -- `ph = 3`
       have hs_fin : s = ⟨3, by decide⟩ := Fin.ext hs_eq
       subst hs_fin
       have hc0 : c_len = 0 := hcur_zero (by decide)
       subst hc0
       cases bit
-      · have hcur_nil : cur = [] := by simpa using hcur_eq
-        have s1 := Block.branch3_exec iBr (t := (u_rev, some false, v.map some ++ none :: R_in))
-          (t' := (u_rev, some false, v.map some ++ none :: R_in)) rfl
-        dsimp only [exits3_one] at s1; rw [entry_of_pos hposF] at s1
-        obtain ⟨t, M', ht, hex⟩ := hemit_step [true, true] rfl hcur_nil iBrF s1
-        have htoks' : toks ++ [true, true] = true :: flatPairs (((2 :: rev).map (tokToOp a)).reverse) := by
-          simp [htoks_eq, tokToOp, List.reverse_cons, flatPairs_append, flatPairs, List.append_assoc]
-        exact ⟨⟨1, by decide⟩, toks ++ [true, true], [], t, M', ht,
-          Or.inr ⟨by simp [tokStep], by simp [tokStep], rfl, rfl, rfl, htoks', fun _ => rfl⟩,
-          by simp, by simp, hex⟩
-      · have s1 := Block.branch3_exec iBr (t := (u_rev, some true, v.map some ++ none :: R_in))
-          (t' := (u_rev, some true, v.map some ++ none :: R_in)) rfl
-        dsimp only [exits3_two] at s1; rw [entry_of_pos hposT] at s1
-        obtain ⟨t, ht, hex⟩ := hnop true ⟨4, by decide⟩ iBrT s1
+      · exact hemit_fin rfl (by simpa only [List.replicate_zero] using hcur_eq) rfl rfl rfl rfl iBrF hs1F
+      · obtain ⟨t, ht, hex⟩ := hnop true ⟨4, by decide⟩ iBrT hs1T
         exact ⟨⟨4, by decide⟩, toks, cur, t, M, ht,
           Or.inr ⟨by simp [tokStep], by simp [tokStep], rfl, rfl, hcur_eq, htoks_eq, fun _ => rfl⟩,
           by omega, by omega, hex⟩
@@ -6211,16 +6174,10 @@ private theorem tokDfaStep_body_exec {p : Program} (mid : List Word) (a_word tok
       have hc0 : c_len = 0 := hcur_zero (by decide)
       subst hc0
       cases bit
-      · have s1 := Block.branch3_exec iBr (t := (u_rev, some false, v.map some ++ none :: R_in))
-          (t' := (u_rev, some false, v.map some ++ none :: R_in)) rfl
-        dsimp only [exits3_one] at s1; rw [entry_of_pos hposF] at s1
-        obtain ⟨t, ht, hex⟩ := hnop false ⟨6, by decide⟩ iBrF s1
+      · obtain ⟨t, ht, hex⟩ := hnop false ⟨6, by decide⟩ iBrF hs1F
         exact ⟨⟨6, by decide⟩, toks, cur, t, M, ht,
-          Or.inl ⟨by simp [tokStep], rfl⟩, by omega, by omega, hex⟩
-      · have s1 := Block.branch3_exec iBr (t := (u_rev, some true, v.map some ++ none :: R_in))
-          (t' := (u_rev, some true, v.map some ++ none :: R_in)) rfl
-        dsimp only [exits3_two] at s1; rw [entry_of_pos hposT] at s1
-        obtain ⟨t, ht, hex⟩ := hnop true ⟨5, by decide⟩ iBrT s1
+          Or.inl ⟨rfl, rfl⟩, by omega, by omega, hex⟩
+      · obtain ⟨t, ht, hex⟩ := hnop true ⟨5, by decide⟩ iBrT hs1T
         exact ⟨⟨5, by decide⟩, toks, cur, t, M, ht,
           Or.inr ⟨by simp [tokStep], by simp [tokStep], rfl, rfl, hcur_eq, htoks_eq,
             fun hne => False.elim (hne rfl)⟩,
@@ -6231,22 +6188,20 @@ private theorem tokDfaStep_body_exec {p : Program} (mid : List Word) (a_word tok
       subst hcur_eq
       cases bit
       · -- `bit = false`: variable lookup via `lookupVarWork`
-        have s1 := Block.branch3_exec iBr (t := (u_rev, some false, v.map some ++ none :: R_in))
-          (t' := (u_rev, some false, v.map some ++ none :: R_in)) rfl
-        dsimp only [exits3_one] at s1
-        rw [entry_of_pos hposF] at s1
         have hc_le : c_len ≤ N_b := by simpa using hcur_le
         have hN_lw : a_word.length + toks.length + c_len + 5 ≤ 3 * S := by
           dsimp only [S, n] at *; omega
         have hR1 : encodeFields mid ++ (encodeFields [a_word, toks, List.replicate c_len true] ++ blanks M) = R_in := by
           simp [R_in, encodeFields_append, List.append_assoc]
         by_cases hlt : c_len < a_word.length
-        · obtain ⟨ts, R_out, hts, ⟨M', rfl⟩, s2⟩ := shuttleBit2_bound false (by simp) iBrF.retarget u_rev v
+        · have htoks' : toks ++ [a.testBit c_len, false] =
+              true :: flatPairs ((((c_len + 3) :: rev).map (tokToOp a)).reverse) := by
+            simp [htoks_eq, tokToOp, List.reverse_cons, flatPairs_append, flatPairs, List.append_assoc]
+          obtain ⟨ts, R_out, hts, ⟨M', rfl⟩, s2⟩ := shuttleBit2_bound false (by simp) iBrF.retarget u_rev v
             (R := R_in)
             (P := fun R_out => ∃ M', R_out =
               encodeFields (mid ++ [a_word, toks ++ [a.testBit c_len, false], []]) ++ blanks M')
-            (Bnd := 2 * fieldsCost mid + (270 * S ^ 2) + 1)
-            (ei := 1)
+            (Bnd := 2 * fieldsCost mid + (270 * S ^ 2) + 1) (ei := 1)
             (fun hiA2 => by
               rw [← hR1]
               obtain ⟨ta2, R_f, hta2, ⟨M_f, rfl⟩, hexa2⟩ := acrossFields2_exists mid hiA2
@@ -6254,36 +6209,31 @@ private theorem tokDfaStep_body_exec {p : Program} (mid : List Word) (a_word tok
                 (R := encodeFields [a_word, toks, List.replicate c_len true] ++ blanks M)
                 (P := fun R_f => ∃ M_f, R_f =
                   encodeFields [a_word, toks ++ [a.testBit c_len, false], []] ++ blanks M_f)
-                (Bnd := 270 * S ^ 2)
-                (ei := 1)
+                (Bnd := 270 * S ^ 2) (ei := 1)
                 (fun hiLw => by
                   obtain ⟨tlw, M_f, htlw, hexlw⟩ := lookupVarWork_exec hiLw a_word toks c_len _ M
                   simp only [hlt, ↓reduceIte] at hexlw
                   exact ⟨tlw, _, by have := sq_le_mul_sq hN_lw; omega, ⟨M_f, rfl⟩, hexlw⟩)
               rw [entry_of_pos (by len_pos)] at hexa2
               exact ⟨ta2, _, hta2, ⟨M_f, by simp [encodeFields_append, List.append_assoc]⟩, hexa2⟩)
-          have htoks' : toks ++ [a.testBit c_len, false] =
-              true :: flatPairs ((((c_len + 3) :: rev).map (tokToOp a)).reverse) := by
-            simp [htoks_eq, tokToOp, List.reverse_cons, flatPairs_append, flatPairs, List.append_assoc]
           have hstep_le : 1 + ts ≤ 300 * S ^ 2 := by have := le_sq (x := S); dsimp only [S] at *; omega
+          have hts : tokStep ⟨5, a_word.length, c_len, rev⟩ false =
+              (1, (a_word.length, (0, (c_len + 3) :: rev))) := by simp [tokStep, hlt, n]
           exact ⟨⟨1, by decide⟩, toks ++ [a.testBit c_len, false], [], 1 + ts, M', hstep_le,
-            Or.inr ⟨by simp [tokStep, hlt, n], by simp [tokStep, hlt, n], by simp [tokStep, hlt, n],
-              by simp [tokStep, hlt, n], by simp [tokStep, hlt, n], by simpa [tokStep, hlt, n] using htoks',
-              fun _ => by simp [tokStep, hlt, n]⟩,
-            by simp, by simp, execComp s1 s2⟩
+            Or.inr ⟨by rw [hts], by rw [hts]; exact (by decide : 1 ≤ 5),
+              by rw [hts], by rw [hts], by rw [hts]; rfl, by rw [hts]; exact htoks', fun _ => by rw [hts]⟩,
+            by simp, by simp, execComp hs1F s2⟩
         · obtain ⟨ts, R_out, hts, ⟨M', rfl⟩, s2⟩ := shuttleBit2_bound false (by simp) iBrF.retarget u_rev v
             (R := R_in)
             (P := fun R_out => ∃ M', R_out = encodeFields (mid ++ [a_word, toks, []]) ++ blanks M')
-            (Bnd := 2 * fieldsCost mid + (270 * S ^ 2) + 1)
-            (ei := 0)
+            (Bnd := 2 * fieldsCost mid + (270 * S ^ 2) + 1) (ei := 0)
             (fun hiA2 => by
               rw [← hR1]
               obtain ⟨ta2, R_f, hta2, ⟨M_f, rfl⟩, hexa2⟩ := acrossFields2_exists mid hiA2
                 (L := v.reverse.map some ++ none :: u_rev)
                 (R := encodeFields [a_word, toks, List.replicate c_len true] ++ blanks M)
                 (P := fun R_f => ∃ M_f, R_f = encodeFields [a_word, toks, []] ++ blanks M_f)
-                (Bnd := 270 * S ^ 2)
-                (ei := 0)
+                (Bnd := 270 * S ^ 2) (ei := 0)
                 (fun hiLw => by
                   obtain ⟨tlw, M_f, htlw, hexlw⟩ := lookupVarWork_exec hiLw a_word toks c_len _ M
                   simp only [hlt, ↓reduceIte] at hexlw
@@ -6292,13 +6242,8 @@ private theorem tokDfaStep_body_exec {p : Program} (mid : List Word) (a_word tok
               exact ⟨ta2, _, hta2, ⟨M_f, by simp [encodeFields_append, List.append_assoc]⟩, hexa2⟩)
           have hstep_le : 1 + ts ≤ 300 * S ^ 2 := by have := le_sq (x := S); dsimp only [S] at *; omega
           exact ⟨⟨6, by decide⟩, toks, [], 1 + ts, M', hstep_le,
-            Or.inl ⟨by simp [tokStep, hlt, n], rfl⟩,
-            by simp, by omega, execComp s1 s2⟩
+            Or.inl ⟨by simp [tokStep, hlt, n], rfl⟩, by simp, by omega, execComp hs1F s2⟩
       · -- `bit = true`: append `[true]` to `cur`
-        have s1 := Block.branch3_exec iBr (t := (u_rev, some true, v.map some ++ none :: R_in))
-          (t' := (u_rev, some true, v.map some ++ none :: R_in)) rfl
-        dsimp only [exits3_two] at s1
-        rw [entry_of_pos hposT] at s1
         have hpre_c : (mid ++ [a_word, toks]).length = mid.length + 2 := by simp
         obtain ⟨ts, hts, s2⟩ := shuttleBit1_bound true iBrT.retarget u_rev v
           (R := R_in)
@@ -6335,7 +6280,7 @@ private theorem tokDfaStep_body_exec {p : Program} (mid : List Word) (a_word tok
         exact ⟨⟨5, by decide⟩, toks, List.replicate (c_len + 1) true, 1 + ts, M - 1, hstep_le,
           Or.inr ⟨by simp [tokStep], by simp [tokStep], rfl, rfl, rfl, htoks_eq,
             fun hne => False.elim (hne rfl)⟩,
-          by simp, by omega, execComp s1 s2⟩
+          by simp, by omega, execComp hs1T s2⟩
 
 attribute [irreducible] tokDfaStep
 
@@ -6603,30 +6548,15 @@ private theorem acrossFields3_prop {p : Program} {B : Block 3} (ws : List Word)
   rw [exits1_app, hentM] at e1
   rw [acrossFields3, entry_seq, hentM]
   rcases ei with ⟨_ | _ | _, hlt⟩
-  · have ea := Block.atom_exec (sl hC0.retarget)
-      (t := (leftStack ws L, none, R')) (t' := (leftStack ws L, none, R')) rfl
-    have e3 := skipFieldsLeft_exec ws hC0.retarget.seq_right L R'
-    have he0 : (⟨0, hlt⟩ : Fin 3) = 0 := rfl
+  · have he0 : (⟨0, hlt⟩ : Fin 3) = 0 := rfl
     rw [he0, exits3_zero, entry_of_pos (by len_pos)] at e2
-    rw [he0]
-    exact ⟨fieldsCost ws + (tB + (1 + fieldsCost ws)), R', by omega, hP,
-      by simpa [entry, Nat.add_assoc] using execComp e1 (execComp e2 (execComp ea e3))⟩
-  · have ea := Block.atom_exec (sl hC1.retarget)
-      (t := (leftStack ws L, none, R')) (t' := (leftStack ws L, none, R')) rfl
-    have e3 := skipFieldsLeft_exec ws hC1.retarget.seq_right L R'
-    have he1 : (⟨1, hlt⟩ : Fin 3) = 1 := rfl
+    rw [he0]; exact ⟨fieldsCost ws + (tB + (1 + fieldsCost ws)), R', by omega, hP, execComp e1 (execComp e2 (acrossFields3_tail ws 0 hC0.retarget))⟩
+  · have he1 : (⟨1, hlt⟩ : Fin 3) = 1 := rfl
     rw [he1, exits3_one, entry_of_pos (by len_pos)] at e2
-    rw [he1]
-    exact ⟨fieldsCost ws + (tB + (1 + fieldsCost ws)), R', by omega, hP,
-      by simpa [entry, Nat.add_assoc] using execComp e1 (execComp e2 (execComp ea e3))⟩
-  · have ea := Block.atom_exec (sl hC2.retarget)
-      (t := (leftStack ws L, none, R')) (t' := (leftStack ws L, none, R')) rfl
-    have e3 := skipFieldsLeft_exec ws hC2.retarget.seq_right L R'
-    have he2 : (⟨_ + 2, hlt⟩ : Fin 3) = 2 := by ext; simp; omega
+    rw [he1]; exact ⟨fieldsCost ws + (tB + (1 + fieldsCost ws)), R', by omega, hP, execComp e1 (execComp e2 (acrossFields3_tail ws 1 hC1.retarget))⟩
+  · have he2 : (⟨_ + 2, hlt⟩ : Fin 3) = 2 := by ext; simp; omega
     rw [he2, exits3_two, entry_of_pos (by len_pos)] at e2
-    rw [he2]
-    exact ⟨fieldsCost ws + (tB + (1 + fieldsCost ws)), R', by omega, hP,
-      by simpa [entry, Nat.add_assoc] using execComp e1 (execComp e2 (execComp ea e3))⟩
+    rw [he2]; exact ⟨fieldsCost ws + (tB + (1 + fieldsCost ws)), R', by omega, hP, execComp e1 (execComp e2 (acrossFields3_tail ws 2 hC2.retarget))⟩
 
 /-- Verify whether `decodeFormula xs = some ⟨n, f⟩` and `f.eval a = true`
 (under `xs = List.replicate a_word.length true ++ false :: body`, `a := value a_word`)
@@ -7729,55 +7659,44 @@ theorem selfRedStepBlock_exec {p : Program}
       srNextBit e t xs acc := by
     simp [srNextBit, q_f, q_cur]
   rw [hb_eq] at e5
+  clear h i1 i2 i3 i4 i5 hi3' hi4' he12_eq he23_eq he34_eq he45_eq hb_eq
+  have hfc_mid : fieldsCost mid10 ≤ B_p := by
+    have : fieldsCost P9 = (xs.length + 2) + fieldsCost [u_n, bf, w_lim, List.replicate s true,
+        w_e, List.replicate e true, w_t, List.replicate t true] := by
+      simp only [P9, P4, fieldsCost_append, fieldsCost, List.cons_append, List.nil_append, Nat.add_assoc]
+    simp only [mid10, fieldsCost_append, fieldsCost] at *
+    dsimp only [B_p]; omega
+  have hfc10 : fieldsCost pre10 ≤ B_p := by
+    simp only [pre10, fieldsCost_append, fieldsCost]; dsimp only [B_p]; omega
+  have hfc11 : fieldsCost pre11 ≤ 2 * B_p := by
+    simp only [pre11, fieldsCost_append, fieldsCost]; dsimp only [B_p]; omega
   have hqc_le : q_cur.length ≤ xs.length + 2 * acc.length := foldl_restrictWord_length_le acc xs
   have hqf_le : q_f.length ≤ q_cur.length + 2 := restrictWord_length_le false q_cur
-  have hS5_le : fieldsCost P9 + w_n.length + acc.length + q_f.length + s + 30 ≤ 4 * B_p := by
-    dsimp only [B_p]; omega
-  have ht5' : t5 ≤ 2 * 10 ^ 12 * (4 * B_p) ^ 10 :=
-    Nat.le_trans ht5 (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hS5_le 10))
-  have hpow4 : (4 * B_p) ^ 10 = 1048576 * B_p ^ 10 := by rw [Nat.mul_pow]
-  rw [hpow4] at ht5'
-  have hB3_10 : B_p ^ 3 ≤ B_p ^ 10 := Nat.pow_le_pow_right hBp1 (by decide)
-  have hB2_10 : B_p ^ 2 ≤ B_p ^ 10 := Nat.pow_le_pow_right hBp1 (by decide)
-  have hB1_10 : B_p ≤ B_p ^ 10 := le_pow_of_pos hBp1 (by decide)
-  have h1_B10 : 1 ≤ B_p ^ 10 := olp hBp1
+  have hS5_le : fieldsCost P9 + w_n.length + acc.length + q_f.length + s + 30 ≤ 4 * B_p := by dsimp only [B_p]; omega
+  have ht5' := Nat.le_trans ht5 (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hS5_le 10))
+  clear ht5
   have ht12 : t1 + t2 ≤ 50 * B_p ^ 2 := by
-    have hfc_mid : fieldsCost mid10 ≤ B_p := by
-      have : fieldsCost P9 = (xs.length + 2) + fieldsCost [u_n, bf, w_lim, List.replicate s true,
-          w_e, List.replicate e true, w_t, List.replicate t true] := by
-        simp only [P9, P4, fieldsCost_append, fieldsCost, List.cons_append, List.nil_append, Nat.add_assoc]
-      simp only [mid10, fieldsCost_append, fieldsCost] at *
-      dsimp only [B_p]; omega
-    simp only [pre11, fieldsCost_append, fieldsCost, List.length_nil, List.length_singleton, max_self] at ht1 ht2
-    have hx1 : xs.length + 1 ≤ B_p := by dsimp only [B_p]; omega
-    have hwB : w_n.length + acc.length + fieldsCost P9 ≤ B_p := by dsimp only [B_p]; omega
-    have ht2_mul : (xs.length + 1) *
-        (2 * xs.length + 2 * fieldsCost mid10 + 2 * (0 + xs.length * (1 + 1)) + 3 * (1 + 1) + 16) ≤
-        B_p * (10 * B_p) := Nat.mul_le_mul hx1 (by omega)
-    have hB2_eq : B_p * (10 * B_p) = 10 * B_p ^ 2 := mul_const_sq 10 B_p
-    rw [hB2_eq] at ht2_mul
+    simp only [fieldsCost, List.length_nil, List.length_singleton, max_self] at ht2
+    have htm := mapScan_mul_sq 10 B_p ht2 (by dsimp only [B_p]; omega) (by dsimp only [B_p]; omega)
     have : B_p ≤ B_p ^ 2 := le_pow_of_pos hBp1 (by decide)
     have : 1 ≤ B_p ^ 2 := olp hBp1
     omega
   have ht3' : t3 ≤ 900 * B_p ^ 3 := by
-    have hax : (acc.length + xs.length + 10) ^ 3 ≤ B_p ^ 3 :=
-      Nat.pow_le_pow_left (by dsimp only [B_p]; omega) 3
-    have hfc10 : fieldsCost pre10 ≤ B_p := by
-      simp only [pre10, fieldsCost_append, fieldsCost]; dsimp only [B_p]; omega
+    have hax : (acc.length + xs.length + 10) ^ 3 ≤ B_p ^ 3 := Nat.pow_le_pow_left (by dsimp only [B_p]; omega) 3
     have : B_p ≤ B_p ^ 3 := le_pow_of_pos hBp1 (by decide)
     have : 1 ≤ B_p ^ 3 := olp hBp1
     omega
   have ht4' : t4 ≤ 900 * B_p ^ 2 := by
-    have hqcB : (q_cur.length + 5) ^ 2 ≤ 9 * B_p ^ 2 := by
-      calc (q_cur.length + 5) ^ 2 ≤ (3 * B_p) ^ 2 :=
-            Nat.pow_le_pow_left (by dsimp only [B_p] at *; omega) 2
-        _ = 9 * B_p ^ 2 := by rw [Nat.mul_pow]
-    have hfc11 : fieldsCost pre11 ≤ 2 * B_p := by
-      simp only [pre11, fieldsCost_append, fieldsCost]; dsimp only [B_p]; omega
+    have hqcB : (q_cur.length + 5) ^ 2 ≤ 9 * B_p ^ 2 :=
+      (Nat.pow_le_pow_left (by dsimp only [B_p]; omega) 2).trans_eq (Nat.mul_pow 3 B_p 2)
     have : B_p ≤ B_p ^ 2 := le_pow_of_pos hBp1 (by decide)
     have : 1 ≤ B_p ^ 2 := olp hBp1
     omega
-  have htot : t1 + (t2 + (t3 + (t4 + t5))) ≤ 10 ^ 20 * B_p ^ 10 := by omega
+  have htpre : t1 + (t2 + (t3 + t4)) ≤ 2000 * B_p ^ 3 := by
+    have : B_p ^ 2 ≤ B_p ^ 3 := Nat.pow_le_pow_right hBp1 (by decide)
+    omega
+  have htot := Nat.le_trans (by omega : t1 + (t2 + (t3 + (t4 + t5))) ≤ (t1 + (t2 + (t3 + t4))) + t5)
+    (step_deg10_le hBp1 htpre ht5')
   refine ⟨t1 + (t2 + (t3 + (t4 + t5))), M5, by dsimp only [B_p, P9, P4] at htot ⊢; exact htot, ?_⟩
   simpa only [pre11, P9, P4, List.cons_append, List.nil_append, List.append_assoc, Nat.add_assoc] using
     execComp e1 (execComp e2 (execComp e3 (execComp e4 e5)))
@@ -7864,41 +7783,34 @@ theorem bitSupplierStepBlock_exec {p : Program}
       bsNextBit e t xs acc.length := by
     simp [bsNextBit, q_j]
   rw [hb_eq] at e5
-  have hqj_le : q_j.length = acc.length + 1 + xs.length := by simp [q_j, unary]; omega
-  have hS5_le : fieldsCost P9 + w_n.length + acc.length + q_j.length + s + 30 ≤ 3 * B_p := by
+  clear h i1 i2 i3 i4 i5 he12_eq he23_eq he34_eq he45_eq hu_acc hun_eq hb_eq
+  have hfc_mid : fieldsCost mid10 ≤ B_p := by
+    have : fieldsCost P9 = (xs.length + 2) + fieldsCost [u_n, bf, w_lim, List.replicate s true,
+        w_e, List.replicate e true, w_t, List.replicate t true] := by
+      simp only [P9, P4, fieldsCost_append, fieldsCost, List.cons_append, List.nil_append, Nat.add_assoc]
+    simp only [mid10, fieldsCost_append, fieldsCost] at *
     dsimp only [B_p]; omega
-  have ht5' : t5 ≤ 2 * 10 ^ 12 * (3 * B_p) ^ 10 :=
-    Nat.le_trans ht5 (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hS5_le 10))
-  have hpow3 : (3 * B_p) ^ 10 = 59049 * B_p ^ 10 := by rw [Nat.mul_pow]
-  rw [hpow3] at ht5'
-  have hB2_10 : B_p ^ 2 ≤ B_p ^ 10 := Nat.pow_le_pow_right hBp1 (by decide)
-  have ht14 : t1 + (t2 + (t3 + t4)) ≤ 100 * B_p ^ 2 := by
-    have hfc_mid : fieldsCost mid10 ≤ B_p := by
-      have : fieldsCost P9 = (xs.length + 2) + fieldsCost [u_n, bf, w_lim, List.replicate s true,
-          w_e, List.replicate e true, w_t, List.replicate t true] := by
-        simp only [P9, P4, fieldsCost_append, fieldsCost, List.cons_append, List.nil_append, Nat.add_assoc]
-      simp only [mid10, fieldsCost_append, fieldsCost] at *
-      dsimp only [B_p]; omega
-    simp only [pre11, fieldsCost_append, fieldsCost, List.length_nil, List.length_singleton,
-      List.length_replicate, unary_length, max_self] at ht1 ht2 ht3 ht4
-    have hx1 : xs.length + 1 ≤ B_p := by dsimp only [B_p]; omega
-    have ha1 : acc.length + 1 ≤ B_p := by dsimp only [B_p]; omega
-    have hwB : w_n.length + acc.length + fieldsCost P9 ≤ B_p := by dsimp only [B_p]; omega
-    have ht2_mul : (acc.length + 1) *
-        (2 * acc.length + 2 * 0 + 2 * (0 + acc.length * (1 + 1)) + 3 * (1 + 1) + 16) ≤
-        B_p * (10 * B_p) := Nat.mul_le_mul ha1 (by omega)
-    have ht4_mul : (xs.length + 1) *
-        (2 * xs.length + 2 * fieldsCost mid10 + 2 * (acc.length + 1 + xs.length * (1 + 1)) + 3 * (1 + 1) + 16) ≤
-        B_p * (12 * B_p) := Nat.mul_le_mul hx1 (by omega)
-    have h10B : B_p * (10 * B_p) = 10 * B_p ^ 2 := mul_const_sq 10 B_p
-    have h12B : B_p * (12 * B_p) = 12 * B_p ^ 2 := mul_const_sq 12 B_p
-    rw [h10B] at ht2_mul
-    rw [h12B] at ht4_mul
+  have hfc11 : fieldsCost pre11 ≤ 2 * B_p := by
+    simp only [pre11, fieldsCost_append, fieldsCost]; dsimp only [B_p]; omega
+  have hfc10 : fieldsCost (P9 ++ [w_n]) ≤ fieldsCost P9 + (w_n.length + 2) := by
+    simp only [fieldsCost_append, fieldsCost]; omega
+  have hqj_le : q_j.length = acc.length + 1 + xs.length := by simp [q_j, unary]; omega
+  have hS5_le : fieldsCost P9 + w_n.length + acc.length + q_j.length + s + 30 ≤ 4 * B_p := by dsimp only [B_p]; omega
+  have ht5' := Nat.le_trans ht5 (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hS5_le 10))
+  clear ht5
+  have ht14 : t1 + (t2 + (t3 + t4)) ≤ 2000 * B_p ^ 3 := by
+    simp only [fieldsCost, List.length_nil, List.length_singleton, max_self] at ht2
+    simp only [List.length_replicate, List.length_singleton] at ht3
+    simp only [fieldsCost, List.length_nil, List.length_singleton, List.length_replicate, unary_length, max_self] at ht4
+    have ht2_mul := mapScan_mul_sq 10 B_p ht2 (by dsimp only [B_p]; omega) (by dsimp only [B_p]; omega)
+    have ht4_mul := mapScan_mul_sq 12 B_p ht4 (by dsimp only [B_p]; omega) (by dsimp only [B_p]; omega)
+    have hacc_le : acc.length ≤ B_p := by dsimp only [B_p]; omega
     have : B_p ≤ B_p ^ 2 := le_pow_of_pos hBp1 (by decide)
     have : 1 ≤ B_p ^ 2 := olp hBp1
+    have : B_p ^ 2 ≤ B_p ^ 3 := Nat.pow_le_pow_right hBp1 (by decide)
     omega
-  have h1_B10 : 1 ≤ B_p ^ 10 := olp hBp1
-  have htot : t1 + (t2 + (t3 + (t4 + t5))) ≤ 10 ^ 20 * B_p ^ 10 := by omega
+  have htot := Nat.le_trans (by omega : t1 + (t2 + (t3 + (t4 + t5))) ≤ (t1 + (t2 + (t3 + t4))) + t5)
+    (step_deg10_le hBp1 ht14 ht5')
   refine ⟨t1 + (t2 + (t3 + (t4 + t5))), M5, by dsimp only [B_p, P9, P4] at htot ⊢; exact htot, ?_⟩
   simpa only [pre11, P9, P4, List.cons_append, List.nil_append, List.append_assoc, Nat.add_assoc] using
     execComp e1 (execComp e2 (execComp e3 (execComp e4 e5)))
@@ -7921,6 +7833,13 @@ def runExtractAndVerify (stepBlk : Block 1) : Block 2 :=
 /-- `runExtractAndVerify stepBlk` has strictly positive length. -/
 theorem runExtractAndVerify_len_pos (stepBlk : Block 1) :
     0 < (runExtractAndVerify stepBlk).len := by len_pos
+
+private theorem runExtract_sum_le {B t123 t4 t5 t6 : Nat} (hB : 1 ≤ B) (h123 : t123 ≤ 100 * B ^ 2)
+    (h4 : t4 ≤ 7 * 10 ^ 24 * B ^ 11) (h5 : t5 ≤ 13500 * B ^ 11) (h6 : t6 ≤ 20 * B) :
+    t123 + (t4 + t5) + t6 ≤ 10 ^ 26 * B ^ 11 := by
+  have h2 : B ^ 2 ≤ B ^ 11 := Nat.pow_le_pow_right hB (by decide)
+  have h1 : B ≤ B ^ 11 := le_pow_of_pos hB (by decide)
+  omega
 
 /-- Execution specification for `runExtractAndVerify stepBlk`: extracts `seqFn n`,
 evaluates `f` on that assignment, and exits `1` if `f` evaluates to `true` or restores `P9` and
@@ -8019,53 +7938,37 @@ theorem runExtractAndVerify_exec {p : Program} {n : Nat} (f : Formula n)
   rw [he34_eq] at e3
   rw [he45_eq] at e4
   have he15 := execComp e1 (execComp e2 (execComp e3 (execComp e4 e5)))
-  have hBg1_10 : B_g ≤ B_g ^ 10 := le_pow_of_pos hBg1 (by decide)
-  have h1_Bg10 : 1 ≤ B_g ^ 10 := olp hBg1
-  have hBg2_11 : B_g ^ 2 ≤ B_g ^ 11 := Nat.pow_le_pow_right hBg1 (by decide)
-  have hBg3_11 : B_g ^ 3 ≤ B_g ^ 11 := Nat.pow_le_pow_right hBg1 (by decide)
-  have hBg1_11 : B_g ≤ B_g ^ 11 := le_pow_of_pos hBg1 (by decide)
-  have h1_Bg11 : 1 ≤ B_g ^ 11 := olp hBg1
+  clear hstep h i1 i2 i3 iWh iVf iW0 e1 e2 e3 e4 e5 he12_eq he23_eq he34_eq he45_eq hdec_xs hxs_form
+  have hxs_fp9 : xs.length ≤ fieldsCost P9 := by simp only [P9, fieldsCost]; omega
+  have hfc_m7 : fieldsCost mid7 ≤ B_g := by
+    dsimp only [B_g]; simp only [P9, mid7, fieldsCost_append, fieldsCost]; omega
+  have hfc_m9 : fieldsCost mid9 ≤ B_g := by
+    dsimp only [B_g]; simp only [P9, mid9, u_n, fieldsCost_append, fieldsCost, List.length_replicate]; omega
   have ht123 : t1 + (t2 + t3) ≤ 100 * B_g ^ 2 := by
-    have hfc_m7 : fieldsCost mid7 ≤ B_g := by
-      dsimp only [B_g]
-      simp only [P9, mid7, fieldsCost_append, fieldsCost]
-      omega
-    simp only [P9, fieldsCost_append, fieldsCost, List.length_nil, List.length_singleton,
-      u_n, List.length_replicate, max_self] at ht1 ht2 ht3
-    have hn1 : n + 1 ≤ B_g := by dsimp only [B_g]; omega
-    have hx_le : xs.length ≤ B_g := by dsimp only [B_g]; omega
-    have hfp9_le : fieldsCost P9 ≤ B_g := by dsimp only [B_g]; omega
-    simp only [P9, fieldsCost_append, fieldsCost, u_n, List.length_replicate] at hfp9_le
-    have ht2_mul : (n + 1) *
-        (2 * n + 2 * fieldsCost mid7 + 2 * (0 + n * (1 + 1)) + 3 * (1 + 1) + 16) ≤
-        B_g * (10 * B_g) := Nat.mul_le_mul hn1 (by omega)
-    rw [mul_const_sq 10 B_g] at ht2_mul
+    simp only [fieldsCost, List.length_nil, List.length_singleton, u_n, List.length_replicate, max_self] at ht2
+    simp only [fieldsCost_append, fieldsCost, u_n, List.length_replicate] at ht3
+    have ht2_mul := mapScan_mul_sq 10 B_g ht2 (by dsimp only [B_g]; omega) (by dsimp only [B_g]; omega)
+    have hfp9 : fieldsCost P9 ≤ B_g := by dsimp only [B_g]; omega
+    have hn_Bg : n ≤ B_g := by dsimp only [B_g]; omega
     have : B_g ≤ B_g ^ 2 := le_pow_of_pos hBg1 (by decide)
     have : 1 ≤ B_g ^ 2 := olp hBg1
     omega
   have ht4' : t4 ≤ 7 * 10 ^ 24 * B_g ^ 11 := by
     have hpow3 : (3 * B_g) ^ 10 = 59049 * B_g ^ 10 := by rw [Nat.mul_pow]
+    have hBg10 : B_g ≤ B_g ^ 10 := le_pow_of_pos hBg1 (by decide)
     have hcap_le : 2 * fieldsCost P9 + (3 * n + 4) + 1 + stepBnd ≤ 7 * 10 ^ 24 * B_g ^ 10 := by
-      have hlin : 2 * fieldsCost P9 + (3 * n + 4) + 1 ≤ 6 * B_g := by dsimp only [B_g]; omega
-      dsimp only [stepBnd]
-      rw [hpow3]
-      omega
-    have hn1_le : n + 1 ≤ B_g := by dsimp only [B_g]; omega
+      have hlin0 : 2 * fieldsCost P9 + (3 * n + 4) + 1 ≤ 6 * B_g := by dsimp only [B_g]; omega
+      have hlin : 2 * fieldsCost P9 + (3 * n + 4) + 1 ≤ 6 * B_g ^ 10 :=
+        Nat.le_trans hlin0 (Nat.mul_le_mul_left 6 hBg10)
+      dsimp only [stepBnd]; rw [hpow3]; omega
     calc t4 ≤ (n + 1) * (2 * fieldsCost P9 + (3 * n + 4) + 1 + stepBnd) := ht4
-      _ ≤ B_g * (7 * 10 ^ 24 * B_g ^ 10) := Nat.mul_le_mul hn1_le hcap_le
+      _ ≤ B_g * (7 * 10 ^ 24 * B_g ^ 10) := Nat.mul_le_mul (by dsimp only [B_g]; omega) hcap_le
       _ = 7 * 10 ^ 24 * B_g ^ 11 := mul_const_pow_succ (7 * 10 ^ 24) B_g 10
   have ht5' : t5 ≤ 13500 * B_g ^ 11 := by
-    have hxs_fp9 : xs.length ≤ fieldsCost P9 := by simp only [P9, fieldsCost]; omega
-    have hfc_m9 : fieldsCost mid9 ≤ 2 * B_g := by
-      dsimp only [B_g]
-      simp only [P9, mid9, u_n, fieldsCost_append, fieldsCost, List.length_replicate]
-      omega
-    have hS5_le : xs.length + fieldsCost mid9 + (seqFn n).length + 10 ≤ 3 * B_g := by
-      rw [hseq_len n]; dsimp only [B_g]; omega
-    have ht5a : t5 ≤ 500 * (3 * B_g) ^ 3 :=
-      Nat.le_trans ht5 (Nat.mul_le_mul_left 500 (Nat.pow_le_pow_left hS5_le 3))
-    have hpow3_3 : (3 * B_g) ^ 3 = 27 * B_g ^ 3 := by rw [Nat.mul_pow]
-    rw [hpow3_3] at ht5a
+    have ht5a := Nat.le_trans ht5 (Nat.mul_le_mul_left 500 (Nat.pow_le_pow_left
+      (by rw [hseq_len n]; dsimp only [B_g] at *; omega : _ ≤ 3 * B_g) 3))
+    rw [show (3 * B_g) ^ 3 = 27 * B_g ^ 3 from by rw [Nat.mul_pow]] at ht5a
+    have : B_g ^ 3 ≤ B_g ^ 11 := Nat.pow_le_pow_right hBg1 (by decide)
     omega
   set a_cand : Assignment n := fun i => (PNP.BinaryCounter.value (seqFn n)).testBit i.val
   cases h_ev : f.eval a_cand
@@ -8077,15 +7980,15 @@ theorem runExtractAndVerify_exec {p : Program} {n : Nat} (f : Formula n)
         encodeFields (P9 ++ [u_n, seqFn n]) ++ blanks M5 := rfl
     rw [he56_eq] at he15
     have ht6' : t6 ≤ 20 * B_g := by
-      dsimp only [B_g]
-      simp only [fieldsCost, u_n, List.length_replicate, hseq_len] at ht6 ⊢
-      omega
-    have htot : t1 + (t2 + (t3 + (t4 + t5))) + t6 ≤ 10 ^ 26 * B_g ^ 11 := by omega
+      dsimp only [B_g]; simp only [fieldsCost, u_n, List.length_replicate, hseq_len] at ht6 ⊢; omega
+    have htot := Nat.le_trans (by omega : t1 + (t2 + (t3 + (t4 + t5))) + t6 ≤ (t1 + (t2 + t3)) + (t4 + t5) + t6)
+      (runExtract_sum_le hBg1 ht123 ht4' ht5' ht6')
     exact ⟨_, M6, by dsimp only [B_g, P9, u_n, xs] at htot ⊢; exact htot, execComp he15 e6⟩
   · simp only [h_ev, ↓reduceIte, optBoolExit, exits3_two] at he15 ⊢
     rw [entry_of_pos (passJump_len_pos 1)] at he15
     have e6 := passJump_exec iOk ([], none, encodeFields (xs :: (mid9 ++ [seqFn n])) ++ blanks M5)
-    have htot : t1 + (t2 + (t3 + (t4 + t5))) + 1 ≤ 10 ^ 26 * B_g ^ 11 := by omega
+    have htot := Nat.le_trans (by omega : t1 + (t2 + (t3 + (t4 + t5))) + 1 ≤ (t1 + (t2 + t3)) + (t4 + t5) + 1)
+      (runExtract_sum_le hBg1 ht123 ht4' ht5' (by omega))
     exact ⟨_, _, by dsimp only [B_g, P9, u_n, xs] at htot ⊢; exact htot, execComp he15 e6⟩
 
 attribute [irreducible] runExtractAndVerify
@@ -8310,6 +8213,23 @@ def outerEStepBlock : Block 2 :=
 /-- `outerEStepBlock` has strictly positive length. -/
 theorem outerEStepBlock_len_pos : 0 < outerEStepBlock.len := by len_pos
 
+private theorem outerEStep_tail_cost (s fp7 B_s t1234 t5 t67 : Nat)
+    (hBs30 : 30 ≤ B_s) (hs2 : s + 1 + 1 ≤ B_s) (hfp7 : fp7 ≤ 3 * B_s)
+    (ht1234 : t1234 ≤ 100 * B_s ^ 2)
+    (ht5 : t5 ≤ (s + 1 + 1) * (2 * fp7 + (3 * (s + 1) + 4) + 1 + 2 * 10 ^ 34 * B_s ^ 11))
+    (ht67 : t67 ≤ 40 * B_s) :
+    t1234 + (t5 + t67) ≤ 4 * 10 ^ 34 * B_s ^ 12 := by
+  have hBs1 : 1 ≤ B_s := by omega
+  have hBs1_11 : B_s ≤ B_s ^ 11 := le_pow_of_pos hBs1 (by decide)
+  have h1_Bs11 : 1 ≤ B_s ^ 11 := olp hBs1
+  have hBs2_12 : B_s ^ 2 ≤ B_s ^ 12 := Nat.pow_le_pow_right hBs1 (by decide)
+  have hBs1_12 : B_s ≤ B_s ^ 12 := le_pow_of_pos hBs1 (by decide)
+  have hcap : 2 * fp7 + (3 * (s + 1) + 4) + 1 + 2 * 10 ^ 34 * B_s ^ 11 ≤ 3 * 10 ^ 34 * B_s ^ 11 := by omega
+  have ht5' : t5 ≤ 3 * 10 ^ 34 * B_s ^ 12 := by
+    calc t5 ≤ B_s * (3 * 10 ^ 34 * B_s ^ 11) := Nat.le_trans ht5 (Nat.mul_le_mul hs2 hcap)
+      _ = 3 * 10 ^ 34 * B_s ^ 12 := mul_const_pow_succ (3 * 10 ^ 34) B_s 11
+  omega
+
 /-- Dichotomy execution lemma for `outerEStepBlock`: either exits `1` with a verified
 satisfiability witness (`Satisfiable f`), or verifies `∀ t ≤ s, trialOk f e t = false`,
 advances `1^e` to `1^(e + 1)`, and exits `0`. -/
@@ -8333,12 +8253,6 @@ theorem outerEStepBlock_exec {p : Program} {n : Nat} (f : Formula n)
   set pre7 := P5 ++ [w_e, List.replicate e true]
   set B_s := fieldsCost P5 + xs.length + s + 30
   have hBs30 : 30 ≤ B_s := by dsimp only [B_s]; omega
-  have hBs1 : 1 ≤ B_s := by omega
-  have hBs1_11 : B_s ≤ B_s ^ 11 := le_pow_of_pos hBs1 (by decide)
-  have h1_Bs11 : 1 ≤ B_s ^ 11 := olp hBs1
-  have hBs2_12 : B_s ^ 2 ≤ B_s ^ 12 := Nat.pow_le_pow_right hBs1 (by decide)
-  have hBs1_12 : B_s ≤ B_s ^ 12 := le_pow_of_pos hBs1 (by decide)
-  have h1_Bs12 : 1 ≤ B_s ^ 12 := olp hBs1
   unfold outerEStepBlock at h
   have i1 := sl h
   have i2 := sl h.seq_right
@@ -8374,19 +8288,18 @@ theorem outerEStepBlock_exec {p : Program} {n : Nat} (f : Formula n)
   rw [he34_eq] at e3
   rw [he45_eq] at e4
   have he14 := execComp e1 (execComp e2 (execComp e3 e4))
+  clear h i1 i2 i3 i4 e1 e2 e3 e4 he23_eq he34_eq he45_eq hfl_s
+  have hfp7 : fieldsCost pre7 ≤ 3 * B_s := by
+    dsimp only [B_s]; simp only [pre7, P5, fieldsCost_append, fieldsCost, hwe, List.length_replicate]; omega
+  have hfp4 : fieldsCost P4 ≤ B_s := by
+    dsimp only [B_s]; simp only [P5, fieldsCost_append]; omega
+  simp only [fieldsCost_append, fieldsCost, hwe, List.length_nil, List.length_singleton,
+    List.length_replicate, max_self] at ht1 ht2 ht3 ht4
   have ht14 : t1 + (t2 + (t3 + t4)) ≤ 100 * B_s ^ 2 := by
-    have hfp7 : fieldsCost pre7 ≤ 3 * B_s := by
-      dsimp only [B_s]; simp only [pre7, P5, fieldsCost_append, fieldsCost, hwe, List.length_replicate]; omega
-    have hfp4 : fieldsCost P4 ≤ B_s := by
-      dsimp only [B_s]; simp only [P5, fieldsCost_append]; omega
-    simp only [fieldsCost_append, fieldsCost, hwe, List.length_nil, List.length_singleton,
-      List.length_replicate, max_self] at ht1 ht2 ht3 ht4
     have hs1 : s + 1 ≤ B_s := by dsimp only [B_s]; omega
     have he_Bs : e ≤ B_s := by dsimp only [B_s]; omega
-    have ht3_mul : (s + 1) *
-        (2 * s + 2 * (s + 1 + 2 + (e + 2 + 0)) + 2 * (1 + s * (1 + 1)) + 3 * (1 + 1) + 16) ≤
-        B_s * (12 * B_s) := Nat.mul_le_mul hs1 (by omega)
-    rw [mul_const_sq 12 B_s] at ht3_mul
+    have ht3_mul := mapScan_mul_sq 12 B_s ht3 hs1 (by dsimp only [B_s]; omega)
+    have hBs1 : 1 ≤ B_s := by omega
     have : B_s ≤ B_s ^ 2 := le_pow_of_pos hBs1 (by decide)
     have : 1 ≤ B_s ^ 2 := olp hBs1
     omega
@@ -8429,25 +8342,14 @@ theorem outerEStepBlock_exec {p : Program} {n : Nat} (f : Formula n)
         exact Or.inl ⟨ti, td_ok, hti', satisfiable_of_trialOk hok, hexi⟩)
     hiWh' (encodeFields [[]] ++ blanks M4) ⟨⟨M4, by simp⟩, fun _ ht => by omega⟩
   dsimp only at hdich
-  have hwh_bnd : (s + 1 + 1) * (2 * fieldsCost pre7 + (3 * (s + 1) + 4) + 1 + inBnd) ≤
-      3 * 10 ^ 34 * B_s ^ 12 := by
-    have hfp7 : fieldsCost pre7 ≤ 3 * B_s := by
-      dsimp only [B_s]; simp only [pre7, P5, fieldsCost_append, fieldsCost, hwe, List.length_replicate]; omega
-    have hcap : 2 * fieldsCost pre7 + (3 * (s + 1) + 4) + 1 + inBnd ≤ 3 * 10 ^ 34 * B_s ^ 11 := by
-      dsimp only [inBnd]
-      have : 2 * fieldsCost pre7 + (3 * (s + 1) + 4) + 1 ≤ 10 * B_s := by dsimp only [B_s]; omega
-      omega
-    have hs2 : s + 1 + 1 ≤ B_s := by dsimp only [B_s]; omega
-    calc (s + 1 + 1) * (2 * fieldsCost pre7 + (3 * (s + 1) + 4) + 1 + inBnd)
-        ≤ B_s * (3 * 10 ^ 34 * B_s ^ 11) := Nat.mul_le_mul hs2 hcap
-      _ = 3 * 10 ^ 34 * B_s ^ 12 := mul_const_pow_succ (3 * 10 ^ 34) B_s 11
+  have hs2 : s + 1 + 1 ≤ B_s := by dsimp only [B_s]; omega
   rcases hdich with ⟨t5, td_ok, ht5, hsat, e5⟩ | ⟨t5, R_f, ht5, ⟨⟨M5, rfl⟩, hall⟩, e5⟩
   · left
     dsimp only [exits2_one] at e5
     rw [entry_of_pos (passJump_len_pos 1)] at e5
     have e6 := passJump_exec iC1 td_ok
-    have ht5' := Nat.le_trans ht5 hwh_bnd
-    have htot : (t1 + (t2 + (t3 + t4))) + (t5 + 1) ≤ 4 * 10 ^ 34 * B_s ^ 12 := by omega
+    have htot := outerEStep_tail_cost s (fieldsCost pre7) B_s (t1 + (t2 + (t3 + t4))) t5 1
+      hBs30 hs2 hfp7 ht14 ht5 (by omega)
     exact ⟨_, td_ok, by dsimp only [B_s, P5, P4] at htot ⊢; exact htot, hsat,
       by simpa only [pre7, P5, P4, List.cons_append, List.nil_append, List.append_assoc] using
         execComp he14 (execComp e5 e6)⟩
@@ -8474,13 +8376,13 @@ theorem outerEStepBlock_exec {p : Program} {n : Nat} (f : Formula n)
       simp [pre7, List.append_assoc]
     rw [he56_eq] at e5
     rw [he67_eq] at e6
-    have ht5' := Nat.le_trans ht5 hwh_bnd
     have ht67 : t6 + t7 ≤ 40 * B_s := by
       dsimp only [B_s]
       simp only [pre7, P5, fieldsCost_append, fieldsCost, hwe, List.length_replicate,
         List.length_singleton] at ht6 ht7 ⊢
       omega
-    have htot : (t1 + (t2 + (t3 + t4))) + (t5 + (t6 + t7)) ≤ 4 * 10 ^ 34 * B_s ^ 12 := by omega
+    have htot := outerEStep_tail_cost s (fieldsCost pre7) B_s (t1 + (t2 + (t3 + t4))) t5 (t6 + t7)
+      hBs30 hs2 hfp7 ht14 ht5 ht67
     refine ⟨_, M7, by dsimp only [B_s, P5, P4] at htot ⊢; exact htot, fun t ht => hall t (by omega), ?_⟩
     simpa only [pre7, P5, P4, List.cons_append, List.nil_append, List.append_assoc] using
       execComp he14 (execComp e5 (execComp e6 e7))
@@ -8534,7 +8436,7 @@ theorem stageDovetailBlock_exec {p : Program} {n : Nat} (f : Formula n)
   have i2 := sl h.seq_right
   have i3 := sl h.seq_right.seq_right
   have i4 := sl h.seq_right.seq_right.seq_right
-  obtain ⟨iWh, iW0, iOk⟩ := s2p h.seq_right.seq_right.seq_right.seq_right
+  obtain ⟨iWh, iW0, iC1⟩ := s2p h.seq_right.seq_right.seq_right.seq_right
   obtain ⟨t1, M1, ht1, e1⟩ := pushFieldIrred_exec P5 (by simp [P5, P4]) i1 [] M
   obtain ⟨t2, M2, ht2, e2⟩ := appendConstIrred_exec P5 [] [true] (by simp [P5, P4]) i2 [] M1
   simp only [List.nil_append] at e2
@@ -8564,6 +8466,7 @@ theorem stageDovetailBlock_exec {p : Program} {n : Nat} (f : Formula n)
   rw [he34_eq] at e3
   rw [he45_eq] at e4
   have he14 := execComp e1 (execComp e2 (execComp e3 e4))
+  clear h i1 i2 i3 i4 e1 e2 e3 e4 he23_eq he34_eq he45_eq hfl_s
   have ht14 : t1 + (t2 + (t3 + t4)) ≤ 100 * B_s ^ 2 := by
     have hfp5 : fieldsCost P5 ≤ B_s := by dsimp only [B_s]; omega
     have hfp4 : fieldsCost P4 ≤ B_s := by dsimp only [B_s]; simp only [P5, fieldsCost_append]; omega
@@ -8621,13 +8524,24 @@ theorem stageDovetailBlock_exec {p : Program} {n : Nat} (f : Formula n)
     calc (s + 1 + 1) * (2 * fieldsCost P5 + (3 * (s + 1) + 4) + 1 + outBnd)
         ≤ B_s * (5 * 10 ^ 34 * B_s ^ 12) := Nat.mul_le_mul hs2 hcap
       _ = 5 * 10 ^ 34 * B_s ^ 13 := mul_const_pow_succ (5 * 10 ^ 34) B_s 12
+  have hdt_sum : ∀ {t5 t6' : Nat}, t5 ≤ 5 * 10 ^ 34 * B_s ^ 13 → t6' ≤ 20 * B_s →
+      (t1 + (t2 + (t3 + t4))) + (t5 + t6') ≤ 10 ^ 35 * B_s ^ 13 := fun {t5 t6'} h5 h6 => by
+    have h6' := Nat.le_trans h6 (Nat.mul_le_mul_left 20 hBs1_13)
+    have h1 := Nat.add_le_add ht14 (Nat.add_le_add h5 h6')
+    have h2 : 100 * B_s ^ 2 + (5 * 10 ^ 34 * B_s ^ 13 + 20 * B_s ^ 13) ≤ 10 ^ 35 * B_s ^ 13 := by
+      have h3 := Nat.add_le_add (Nat.mul_le_mul_left 100 hBs2_13)
+        (le_rfl : 5 * 10 ^ 34 * B_s ^ 13 + 20 * B_s ^ 13 ≤ 5 * 10 ^ 34 * B_s ^ 13 + 20 * B_s ^ 13)
+      have h4 : 100 * B_s ^ 13 + (5 * 10 ^ 34 * B_s ^ 13 + 20 * B_s ^ 13) ≤ 10 ^ 35 * B_s ^ 13 := by
+        rw [← Nat.add_mul, ← Nat.add_mul]
+        exact Nat.mul_le_mul_right _ (by decide)
+      exact Nat.le_trans h3 h4
+    exact Nat.le_trans h1 h2
   rcases hdich with ⟨t5, td_ok, ht5, hsat, e5⟩ | ⟨t5, R_f, ht5, ⟨⟨M5, rfl⟩, hall⟩, e5⟩
   · left
     dsimp only [exits2_one] at e5
     rw [entry_of_pos (passJump_len_pos 1)] at e5
-    have e6 := passJump_exec iOk td_ok
-    have ht5' := Nat.le_trans ht5 hwh_bnd
-    have htot : (t1 + (t2 + (t3 + t4))) + (t5 + 1) ≤ 10 ^ 35 * B_s ^ 13 := by omega
+    have e6 := passJump_exec iC1 td_ok
+    have htot := hdt_sum (Nat.le_trans ht5 hwh_bnd) (Nat.le_trans (by decide : 1 ≤ 20) (Nat.le_mul_of_pos_right 20 hBs1))
     exact ⟨_, td_ok, by dsimp only [B_s, P5, P4] at htot ⊢; exact htot, hsat,
       by simpa only [P5, P4, List.cons_append, List.nil_append] using execComp he14 (execComp e5 e6)⟩
   · right
@@ -8641,10 +8555,9 @@ theorem stageDovetailBlock_exec {p : Program} {n : Nat} (f : Formula n)
         encodeFields (P5 ++ [List.replicate (s + 1) true, List.replicate (s + 1) true]) ++ blanks M5 := by
       simp [encodeFields_append, List.append_assoc]
     rw [he56_eq] at e5
-    have ht5' := Nat.le_trans ht5 hwh_bnd
     have ht6' : t6 ≤ 20 * B_s := by
       dsimp only [B_s]; simp only [fieldsCost, List.length_replicate] at ht6 ⊢; omega
-    have htot : (t1 + (t2 + (t3 + t4))) + (t5 + t6) ≤ 10 ^ 35 * B_s ^ 13 := by omega
+    have htot := hdt_sum (Nat.le_trans ht5 hwh_bnd) ht6'
     refine ⟨_, M6, by dsimp only [B_s, P5, P4] at htot ⊢; exact htot,
       fun e he t ht => hall e (by omega) t ht, ?_⟩
     simpa only [P5, P4, List.cons_append, List.nil_append] using execComp he14 (execComp e5 e6)
@@ -8668,6 +8581,10 @@ def stageBfAndIncBlock : Block 4 :=
 
 /-- `stageBfAndIncBlock` has strictly positive length. -/
 theorem stageBfAndIncBlock_len_pos : 0 < stageBfAndIncBlock.len := by len_pos
+
+private theorem stageBf_sum_le {B t13 t_tail : Nat} (hB : 1 ≤ B) (h13 : t13 ≤ 4500 * B ^ 3)
+    (ht : t_tail ≤ 40 * B) : t13 + t_tail ≤ 5000 * B ^ 3 := by
+  have : B ≤ B ^ 3 := le_pow_of_pos hB (by decide); omega
 
 /-- Execution specification of `stageBfAndIncBlock` on a valid encoded formula `f` and
 `n`-bit brute-force counter `bf` within `5000 * B_s ^ 3` steps. -/
@@ -8699,13 +8616,6 @@ theorem stageBfAndIncBlock_exec {p : Program} {n : Nat} (f : Formula n)
   set u_n := List.replicate n true
   set P5 := [xs, u_n, bf, w_lim, List.replicate s true]
   set B_s := fieldsCost P5 + xs.length + s + 30
-  have hBs30 : 30 ≤ B_s := by dsimp only [B_s]; omega
-  have hBs1 : 1 ≤ B_s := by omega
-  have hBs1_2 : B_s ≤ B_s ^ 2 := le_pow_of_pos hBs1 (by decide)
-  have h1_Bs2 : 1 ≤ B_s ^ 2 := olp hBs1
-  have hBs2_3 : B_s ^ 2 ≤ B_s ^ 3 := Nat.pow_le_pow_right hBs1 (by decide)
-  have hBs1_3 : B_s ≤ B_s ^ 3 := le_pow_of_pos hBs1 (by decide)
-  have h1_Bs3 : 1 ≤ B_s ^ 3 := olp hBs1
   have hn_xs : n < xs.length := by simp [xs, encodeFormula, unary]
   unfold stageBfAndIncBlock at h
   have i1 := sl h
@@ -8734,26 +8644,23 @@ theorem stageBfAndIncBlock_exec {p : Program} {n : Nat} (f : Formula n)
   rw [he12_eq] at e2
   rw [he23_eq] at e2
   have he13 := execComp e1 (execComp e2 e3)
+  clear h i1 i2 iVf e1 e2 e3 he12_eq he23_eq hdec_xs hxs_form
+  have hBs1 : 1 ≤ B_s := by dsimp only [B_s]; omega
+  have hfm4 : fieldsCost mid4 ≤ B_s := by dsimp only [B_s]; simp only [P5, mid4, fieldsCost]; omega
+  have hxs_fp5 : xs.length ≤ fieldsCost P5 := by simp only [P5, fieldsCost]; omega
+  have hfm2 : w_lim.length + 2 + (s + 2 + 0) ≤ B_s := by
+    dsimp only [B_s]; simp only [P5, fieldsCost, List.length_replicate]; omega
+  simp only [fieldsCost, u_n, List.length_replicate, List.length_nil, List.length_singleton,
+    hbf, max_self] at ht1 ht2
   have ht13 : t1 + (t2 + t3) ≤ 4500 * B_s ^ 3 := by
+    have ht3a := Nat.le_trans ht3 (Nat.mul_le_mul_left 500 (Nat.pow_le_pow_left
+      (by rw [hbf]; dsimp only [B_s] at *; omega : _ ≤ 2 * B_s) 3))
+    rw [show (2 * B_s) ^ 3 = 8 * B_s ^ 3 from by rw [Nat.mul_pow]] at ht3a
+    have ht2_mul := mapScan_mul_sq 10 B_s ht2 (by dsimp only [B_s]; omega) (by dsimp only [B_s]; omega)
     have hfp5 : fieldsCost P5 ≤ B_s := by dsimp only [B_s]; omega
-    have hfm4 : fieldsCost mid4 ≤ B_s := by
-      dsimp only [B_s]; simp only [P5, mid4, fieldsCost]; omega
-    have hxs_fp5 : xs.length ≤ fieldsCost P5 := by simp only [P5, fieldsCost]; omega
-    have hS3_le : xs.length + fieldsCost mid4 + bf.length + 10 ≤ 2 * B_s := by
-      rw [hbf]; dsimp only [B_s]; omega
-    have ht3a : t3 ≤ 500 * (2 * B_s) ^ 3 :=
-      Nat.le_trans ht3 (Nat.mul_le_mul_left 500 (Nat.pow_le_pow_left hS3_le 3))
-    have hp2_3 : (2 * B_s) ^ 3 = 8 * B_s ^ 3 := by rw [Nat.mul_pow]
-    rw [hp2_3] at ht3a
-    simp only [fieldsCost, u_n, List.length_replicate, List.length_nil, List.length_singleton,
-      hbf, max_self] at ht1 ht2
-    have hn1 : n + 1 ≤ B_s := by dsimp only [B_s]; omega
-    have hfm2 : fieldsCost [w_lim, List.replicate s true] ≤ B_s := by
-      dsimp only [B_s]; simp only [P5, fieldsCost, List.length_replicate]; omega
-    have ht2_mul : (n + 1) *
-        (2 * n + 2 * (w_lim.length + 2 + (s + 2 + 0)) + 2 * (0 + n * (1 + 1)) + 3 * (1 + 1) + 16) ≤
-        B_s * (10 * B_s) := Nat.mul_le_mul hn1 (by simp only [fieldsCost, List.length_replicate] at hfm2; omega)
-    rw [mul_const_sq 10 B_s] at ht2_mul
+    have : B_s ≤ B_s ^ 2 := le_pow_of_pos hBs1 (by decide)
+    have : 1 ≤ B_s ^ 2 := olp hBs1
+    have : B_s ^ 2 ≤ B_s ^ 3 := Nat.pow_le_pow_right hBs1 (by decide)
     omega
   set a_bf : Assignment n := fun i => (PNP.BinaryCounter.value bf).testBit i.val
   cases h_ev : f.eval a_bf
@@ -8801,7 +8708,7 @@ theorem stageBfAndIncBlock_exec {p : Program} {n : Nat} (f : Formula n)
         ([], none, encodeFields [xs, u_n] ++ (encodeFields [bf, w_lim, List.replicate s true] ++ blanks M4))
       have ht5' : t5 ≤ 10 * B_s := by
         dsimp only [B_s]; simp only [P5, fieldsCost] at ht5 ⊢; omega
-      have htot : (t1 + (t2 + t3)) + (t4 + (t5 + 1)) ≤ 5000 * B_s ^ 3 := by omega
+      have htot := stageBf_sum_le hBs1 ht13 (by omega : t4 + (t5 + 1) ≤ 40 * B_s)
       exact ⟨_, _, by dsimp only [B_s, P5, u_n, xs] at htot ⊢; exact htot,
         fun g hg => hval_false g (hg.trans hvz.symm),
         execComp he13 (execComp e4 (execComp e5 e6))⟩
@@ -8840,14 +8747,14 @@ theorem stageBfAndIncBlock_exec {p : Program} {n : Nat} (f : Formula n)
         dsimp only [B_s]
         simp only [P5, fieldsCost, List.length_replicate, List.length_singleton, hbf'_len] at ht5 ht6 ⊢
         omega
-      have htot : (t1 + (t2 + t3)) + (t4 + (t5 + t6)) ≤ 5000 * B_s ^ 3 := by omega
+      have htot := stageBf_sum_le hBs1 ht13 (by omega : t4 + (t5 + t6) ≤ 40 * B_s)
       exact ⟨_, bf', M6, by dsimp only [B_s, P5, u_n, xs] at htot ⊢; exact htot,
         hbf'_len, hbf'_val, hval_false,
         by simpa only [List.cons_append, List.nil_append] using execComp he13 (execComp e4 (execComp e5 e6))⟩
   · simp only [h_ev, ↓reduceIte, optBoolExit, exits3_two] at he13 ⊢
     rw [entry_of_pos (passJump_len_pos 2)] at he13
     have e4 := passJump_exec iT ([], none, encodeFields (xs :: (mid4 ++ [bf])) ++ blanks M3)
-    have htot : (t1 + (t2 + t3)) + 1 ≤ 5000 * B_s ^ 3 := by omega
+    have htot := stageBf_sum_le hBs1 ht13 (by omega : 1 ≤ 40 * B_s)
     exact ⟨_, _, by dsimp only [B_s, P5, u_n, xs] at htot ⊢; exact htot, ⟨a_bf, h_ev⟩, execComp he13 e4⟩
 
 attribute [irreducible] stageBfAndIncBlock
@@ -9462,6 +9369,148 @@ theorem initTimeoutFields_none_exec {p : Program} (xs u_n bf : Word)
   exact ⟨t1 + t2, M2, by omega,
     by simpa only [List.cons_append, List.nil_append] using execComp e1 e2⟩
 
+private theorem initTimeoutFields_succ_cost (c_bound d N fp3 unl bfl xsl t1 t2 t3 t4 t5 t6 t7 t8 : Nat)
+    (hN : N = xsl + 1) (hun : unl ≤ xsl) (hbf : bfl ≤ xsl) (hfp3 : fp3 ≤ 9 * N)
+    (ht1 : t1 ≤ 2 * fp3 + 2) (ht2 : t2 ≤ 2 * fp3 + 2 * 0 + 3 * 1 + 5)
+    (ht3 : t3 ≤ 2 * 0 + (xsl + 1) * (2 * xsl + 2 * (unl + 2 + (bfl + 2)) + 2 * (1 + xsl * (1 + 1)) + 3 * (1 + 1) + 16))
+    (ht4 : t4 ≤ d * (4 * fp3 + 4 * d * (N + 2) + (N + 3) * (6 * N + 28)) + 1)
+    (ht5 : t5 ≤ 2 * (fp3 + (d + 1) * (N + 2)) + 2)
+    (ht6 : t6 ≤ 2 * fp3 + (N + 1) ^ (d + 1) * (2 * 0 + (2 * (0 + N ^ (d + 1) * c_bound) + 3 * c_bound + 4) + (d + 1) * (4 * N + 12)) + 1)
+    (ht7 : t7 ≤ (d + 1) * (2 * fp3 + 2 * (d + 1) * (N + 2) + (N + 2) * (8 * N + 6 * (c_bound * N ^ (d + 1)) + 24) + 1) + 1)
+    (ht8 : t8 ≤ 2 * (fp3 + (c_bound * N ^ (d + 1) + 2 + 0)) + 2) :
+    t1 + (t2 + (t3 + (t4 + (t5 + (t6 + (t7 + t8)))))) ≤ initTimeoutCost c_bound (d + 1) * N ^ (2 * (d + 1) + 4) := by
+  set K_i := 2 * (d + 1) + 4
+  set CK := c_bound + (d + 1) + 1
+  have hN1 : 1 ≤ N := hN ▸ Nat.succ_pos xsl
+  have hCK1 : 1 ≤ CK := Nat.succ_pos _
+  have hd_CK : d ≤ CK := Nat.le_trans (Nat.le_succ d) (Nat.le_trans (Nat.le_add_left _ c_bound) (Nat.le_succ _))
+  have hd1_CK : d + 1 ≤ CK := Nat.le_trans (Nat.le_add_left (d + 1) c_bound) (Nat.le_succ _)
+  have hcb_CK : c_bound ≤ CK := Nat.le_trans (Nat.le_add_right c_bound (d + 1)) (Nat.le_succ _)
+  have hCK_sq : CK ≤ CK ^ 2 := le_sq
+  have h1_CK2 : 1 ≤ CK ^ 2 := olp hCK1
+  have h1_pow2 : 1 ≤ 2 ^ (d + 1) := olp (Nat.succ_pos 1)
+  have hN_N2 : N ≤ N ^ 2 := le_sq
+  have h1_N2 : 1 ≤ N ^ 2 := olp hN1
+  have hNK1 : N ≤ N ^ K_i := le_pow_of_pos hN1 (Nat.succ_pos _)
+  have hNK2 : N ^ 2 ≤ N ^ K_i := Nat.pow_le_pow_right hN1 (Nat.le_add_left 2 _)
+  have hNK_d1 : N ^ (d + 1) ≤ N ^ K_i := Nat.pow_le_pow_right hN1 (Nat.le_trans (Nat.le_mul_of_pos_left _ (Nat.succ_pos 1)) (Nat.le_add_right _ 4))
+  have hNK_d2 : N ^ (d + 2) ≤ N ^ K_i := Nat.pow_le_pow_right hN1 (by dsimp only [K_i]; omega)
+  have hNK_2d2 : N ^ (2 * (d + 1)) ≤ N ^ K_i := Nat.pow_le_pow_right hN1 (Nat.le_add_right _ 4)
+  have h1_NKi : 1 ≤ N ^ K_i := olp hN1
+  have h1_Nd1 : 1 ≤ N ^ (d + 1) := olp hN1
+  have hN_Nd1 : N ≤ N ^ (d + 1) := le_pow_of_pos hN1 (Nat.succ_pos d)
+  have hN_Nd2 : N ≤ N ^ (d + 2) := le_pow_of_pos hN1 (Nat.succ_pos _)
+  set Z := CK ^ 2 * N ^ K_i
+  have h1_Z : 1 ≤ Z := Nat.mul_pos h1_CK2 h1_NKi
+  have hCKN_Z : CK * N ≤ Z := Nat.mul_le_mul hCK_sq hNK1
+  have h20N : 2 * fp3 + 1 ≤ 20 * (CK * N) := by
+    have h18 := Nat.add_le_add_right (Nat.mul_le_mul_left 2 hfp3) 1
+    rw [← Nat.mul_assoc] at h18
+    exact Nat.le_trans h18 (Nat.le_trans (add_const_le_mul 18 1 N hN1)
+      (Nat.le_trans (Nat.mul_le_mul_right N (by decide : 19 ≤ 20)) (Nat.mul_le_mul_left 20 (Nat.le_mul_of_pos_left N hCK1))))
+  have ht123 : t1 + (t2 + t3) ≤ 100 * Z := by
+    have ht3_m : (xsl + 1) * (2 * xsl + 2 * (unl + 2 + (bfl + 2)) + 2 * (1 + xsl * (1 + 1)) + 3 * (1 + 1) + 16) ≤ N * (34 * N) :=
+      Nat.mul_le_mul (hN ▸ Nat.le_refl _) (by omega)
+    rw [mul_const_sq 34 N] at ht3_m
+    have hfp_n : 2 * fp3 + 1 ≤ 19 * N := by
+      have h18 := Nat.add_le_add_right (Nat.mul_le_mul_left 2 hfp3) 1
+      rw [← Nat.mul_assoc] at h18
+      exact Nat.le_trans h18 (add_const_le_mul 18 1 N hN1)
+    have ht12 : t1 + t2 ≤ 50 * N ^ 2 := by
+      have h36 : t1 + t2 ≤ 36 * N + 10 := by omega
+      exact Nat.le_trans h36 (Nat.le_trans (add_const_le_mul 36 10 N hN1)
+        (Nat.le_trans (Nat.mul_le_mul_right N (by decide : 46 ≤ 50)) (Nat.mul_le_mul_left 50 hN_N2)))
+    have ht123_N2 : t1 + (t2 + t3) ≤ 100 * N ^ 2 := by omega
+    exact Nat.le_trans ht123_N2 (Nat.mul_le_mul_left 100 (Nat.le_trans (Nat.le_mul_of_pos_left _ h1_CK2) (Nat.mul_le_mul_left _ hNK2)))
+  have ht4' : t4 ≤ 200 * Z := by
+    have hp1 : (N + 3) * (6 * N + 28) ≤ 136 * (CK * N ^ 2) := by
+      calc (N + 3) * (6 * N + 28) ≤ (4 * N) * (34 * N) :=
+            Nat.mul_le_mul (by simpa only [Nat.one_mul] using add_const_le_mul 1 3 N hN1) (add_const_le_mul 6 28 N hN1)
+        _ = 136 * (1 * N ^ 2) := by rw [mul_lin_sq 4 34 N, Nat.one_mul]
+        _ ≤ 136 * (CK * N ^ 2) := Nat.mul_le_mul_left 136 (Nat.mul_le_mul_right _ hCK1)
+    have h4d : 4 * d * (N + 2) ≤ d * (36 * N) := by
+      rw [show 4 * d * (N + 2) = d * (4 * N + 8) by oring]
+      exact Nat.mul_le_mul_left d (Nat.le_trans (add_const_le_mul 4 8 N hN1) (Nat.mul_le_mul_right N (Nat.le_add_right 12 24)))
+    have hp2 : 4 * fp3 + 4 * d * (N + 2) ≤ 50 * (CK * N ^ 2) := by
+      calc 4 * fp3 + 4 * d * (N + 2) ≤ 4 * (9 * N) + d * (36 * N) := Nat.add_le_add (Nat.mul_le_mul_left 4 hfp3) h4d
+        _ = (d + 1) * (36 * N) := by oring
+        _ ≤ CK * (50 * N ^ 2) := Nat.mul_le_mul hd1_CK (Nat.le_trans (Nat.mul_le_mul_right N (by decide : 36 ≤ 50)) (Nat.mul_le_mul_left 50 hN_N2))
+        _ = 50 * (CK * N ^ 2) := Nat.mul_left_comm CK 50 (N ^ 2)
+    have hm := Nat.mul_le_mul hd_CK (Nat.le_trans (Nat.add_le_add hp2 hp1) (by simpa only [← Nat.add_mul] using Nat.mul_le_mul_right (CK * N ^ 2) (by decide : 50 + 136 ≤ 190)))
+    rw [mul_const_sq_mul 190 CK (N ^ 2)] at hm
+    have hm' := Nat.le_trans hm (Nat.mul_le_mul_left 190 (Nat.mul_le_mul_left (CK ^ 2) hNK2))
+    exact Nat.le_trans ht4 (Nat.le_trans (Nat.add_le_add_right hm' 1) (add_const_le_mul 190 1 Z h1_Z |>.trans (Nat.mul_le_mul_right Z (by decide : 191 ≤ 200))))
+  have ht5' : t5 ≤ 40 * Z := by
+    have h1 : (d + 1) * (N + 2) ≤ 3 * (CK * N) := by
+      calc (d + 1) * (N + 2) ≤ CK * (3 * N) := Nat.mul_le_mul hd1_CK (by simpa only [Nat.one_mul] using add_const_le_mul 1 2 N hN1)
+        _ = 3 * (CK * N) := Nat.mul_left_comm CK 3 N
+    have h2 : fp3 ≤ 9 * (CK * N) := Nat.le_trans hfp3 (Nat.mul_le_mul_left 9 (Nat.le_mul_of_pos_left N hCK1))
+    have h4 : t5 ≤ 30 * (CK * N) := by have := Nat.mul_pos hCK1 hN1; omega
+    exact Nat.le_trans h4 (Nat.le_trans (Nat.mul_le_mul_left 30 hCKN_Z) (Nat.mul_le_mul_right Z (by decide : 30 ≤ 40)))
+  have ht6' : t6 ≤ 50 * (2 ^ (d + 1) * Z) := by
+    have hN1_pow : (N + 1) ^ (d + 1) ≤ 2 ^ (d + 1) * N ^ (d + 1) := by
+      calc (N + 1) ^ (d + 1) ≤ (2 * N) ^ (d + 1) := Nat.pow_le_pow_left (by simpa only [Nat.one_mul] using add_const_le_mul 1 1 N hN1) (d + 1)
+        _ = 2 ^ (d + 1) * N ^ (d + 1) := by rw [Nat.mul_pow]
+    have hin6 : 2 * (0 + N ^ (d + 1) * c_bound) + 3 * c_bound + 4 + (d + 1) * (4 * N + 12) ≤ 25 * (CK * N ^ (d + 1)) := by
+      have hc1 : 3 * c_bound + 4 ≤ 7 * (CK * N ^ (d + 1)) :=
+        Nat.le_trans (Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left 3 hcb_CK) 4) (add_const_le_mul 3 4 CK hCK1))
+          (Nat.mul_le_mul_left 7 (Nat.le_mul_of_pos_right CK h1_Nd1))
+      have hc2 : N ^ (d + 1) * c_bound ≤ CK * N ^ (d + 1) := by rw [Nat.mul_comm]; exact Nat.mul_le_mul_right _ hcb_CK
+      have hc3 : (d + 1) * (4 * N + 12) ≤ 16 * (CK * N ^ (d + 1)) := by
+        calc (d + 1) * (4 * N + 12) ≤ CK * (16 * N) := Nat.mul_le_mul hd1_CK (add_const_le_mul 4 12 N hN1)
+          _ ≤ CK * (16 * N ^ (d + 1)) := Nat.mul_le_mul_left CK (Nat.mul_le_mul_left 16 hN_Nd1)
+          _ = 16 * (CK * N ^ (d + 1)) := Nat.mul_left_comm CK 16 (N ^ (d + 1))
+      omega
+    have hmul6 := Nat.mul_le_mul hN1_pow hin6
+    have hring6 : (2 ^ (d + 1) * N ^ (d + 1)) * (25 * (CK * N ^ (d + 1))) = 25 * (2 ^ (d + 1) * (CK * N ^ (2 * (d + 1)))) := by
+      rw [show 2 * (d + 1) = (d + 1) + (d + 1) by omega, Nat.pow_add N (d + 1) (d + 1)]
+      exact (fun p n c : Nat => show (p * n) * (25 * (c * n)) = 25 * (p * (c * (n * n))) by ring) (2 ^ (d + 1)) (N ^ (d + 1)) CK
+    rw [hring6] at hmul6
+    have hmul6' : (N + 1) ^ (d + 1) *
+        (2 * 0 + (2 * (0 + N ^ (d + 1) * c_bound) + 3 * c_bound + 4) + (d + 1) * (4 * N + 12)) ≤
+        25 * (2 ^ (d + 1) * Z) := by
+      simpa only [Nat.zero_add, Nat.mul_zero] using
+        Nat.le_trans hmul6 (Nat.mul_le_mul_left 25 (Nat.mul_le_mul_left _ (Nat.mul_le_mul hCK_sq hNK_2d2)))
+    have hpre6 : 2 * fp3 + 1 ≤ 20 * (2 ^ (d + 1) * Z) :=
+      Nat.le_trans h20N (Nat.mul_le_mul_left 20 (Nat.le_trans hCKN_Z (Nat.le_mul_of_pos_left Z h1_pow2)))
+    omega
+  have ht7' : t7 ≤ 200 * Z := by
+    have hd_cap : 2 * fp3 + 2 * (d + 1) * (N + 2) + (N + 2) * (8 * N + 6 * (c_bound * N ^ (d + 1)) + 24) + 1 ≤
+        150 * (CK * N ^ (d + 2)) := by
+      have h1 : 2 * (d + 1) * (N + 2) ≤ 6 * (CK * N) := by
+        calc 2 * (d + 1) * (N + 2) = (d + 1) * (2 * N + 4) := by oring
+          _ ≤ CK * (6 * N) := Nat.mul_le_mul hd1_CK (add_const_le_mul 2 4 N hN1)
+          _ = 6 * (CK * N) := Nat.mul_left_comm CK 6 N
+      have hp1 : 2 * fp3 + 2 * (d + 1) * (N + 2) + 1 ≤ 30 * (CK * N ^ (d + 2)) :=
+        Nat.le_trans (by omega : _ ≤ 30 * (CK * N)) (Nat.mul_le_mul_left 30 (Nat.mul_le_mul_left CK hN_Nd2))
+      have hb_in : 8 * N + 6 * (c_bound * N ^ (d + 1)) + 24 ≤ 40 * (CK * N ^ (d + 1)) := by
+        have hcb := Nat.mul_le_mul_right (N ^ (d + 1)) hcb_CK
+        have h8N : 8 * N + 24 ≤ 32 * (CK * N ^ (d + 1)) :=
+          Nat.le_trans (add_const_le_mul 8 24 N hN1) (Nat.mul_le_mul_left 32 (Nat.le_trans hN_Nd1 (Nat.le_mul_of_pos_left _ hCK1)))
+        omega
+      have hp2 : (N + 2) * (8 * N + 6 * (c_bound * N ^ (d + 1)) + 24) ≤ 120 * (CK * N ^ (d + 2)) := by
+        calc (N + 2) * (8 * N + 6 * (c_bound * N ^ (d + 1)) + 24) ≤ (3 * N) * (40 * (CK * N ^ (d + 1))) :=
+              Nat.mul_le_mul (by simpa only [Nat.one_mul] using add_const_le_mul 1 2 N hN1) hb_in
+          _ = 120 * (CK * N ^ (d + 2)) := by
+              rw [show d + 2 = (d + 1) + 1 from rfl, Nat.pow_succ]
+              exact (fun n c p : Nat => show (3 * n) * (40 * (c * p)) = 120 * (c * (p * n)) by ring) N CK (N ^ (d + 1))
+      omega
+    have hmul7 := Nat.mul_le_mul hd1_CK hd_cap
+    rw [mul_const_sq_mul 150 CK (N ^ (d + 2))] at hmul7
+    have h150Z := Nat.le_trans hmul7 (Nat.mul_le_mul_left 150 (Nat.mul_le_mul_left (CK ^ 2) hNK_d2))
+    exact Nat.le_trans ht7 (Nat.le_trans (Nat.add_le_add_right h150Z 1)
+      (Nat.le_trans (add_const_le_mul 150 1 Z h1_Z) (Nat.mul_le_mul_right Z (by decide : 151 ≤ 200))))
+  have ht8' : t8 ≤ 40 * Z := by
+    have hcb : c_bound * N ^ (d + 1) ≤ Z := Nat.mul_le_mul (Nat.le_trans hcb_CK hCK_sq) hNK_d1
+    have hfp : fp3 ≤ 9 * Z := Nat.le_trans hfp3 (Nat.mul_le_mul_left 9 (Nat.le_trans (Nat.le_mul_of_pos_left N h1_CK2) (Nat.mul_le_mul_left (CK ^ 2) hNK1)))
+    have h20Z : 2 * (fp3 + (c_bound * N ^ (d + 1) + 2 + 0)) + 2 ≤ 20 * Z + 6 := by omega
+    exact Nat.le_trans ht8 (Nat.le_trans h20Z
+      (Nat.le_trans (add_const_le_mul 20 6 Z h1_Z) (Nat.mul_le_mul_right Z (by decide : 26 ≤ 40))))
+  have hpow_ge : Z ≤ 2 ^ (d + 1) * Z := Nat.le_mul_of_pos_left Z h1_pow2
+  have hsum_Z : t1 + (t2 + (t3 + (t4 + (t5 + (t6 + (t7 + t8)))))) ≤ 2000 * (2 ^ (d + 1) * Z) := by omega
+  calc t1 + (t2 + (t3 + (t4 + (t5 + (t6 + (t7 + t8)))))) ≤ 2000 * (2 ^ (d + 1) * Z) := hsum_Z
+    _ = initTimeoutCost c_bound (d + 1) * N ^ K_i := by dsimp only [initTimeoutCost, Z, CK]; simp only [Nat.mul_assoc]
+
 /-- Execution bound for `initTimeoutFields (some (c_bound, k_bound))`: constructs
 `w_lim = 1^(c_bound * (|xs| + 1) ^ k_bound)` and empty stage `[]` within
 `initTimeoutCost c_bound k_bound * (|xs| + 1) ^ (2 * k_bound + 4)` steps. -/
@@ -9514,26 +9563,6 @@ theorem initTimeoutFields_some_exec {p : Program} (c_bound k_bound : Nat) (xs u_
       exact ⟨t1 + (t2 + t3), M3, ht_tot,
         by simpa only [P3, List.cons_append, List.nil_append] using execComp e1 (execComp e2 e3)⟩
   | succ d =>
-      set K_i := 2 * (d + 1) + 4
-      set CK := c_bound + (d + 1) + 1
-      have hCK1 : 1 ≤ CK := by dsimp only [CK]; omega
-      have hCK_sq : CK ≤ CK ^ 2 := le_pow_of_pos hCK1 (by decide)
-      have h1_CK2 : 1 ≤ CK ^ 2 := olp hCK1
-      have h1_pow2 : 1 ≤ 2 ^ (d + 1) := olp (by decide)
-      have hNK1 : N ≤ N ^ K_i := le_pow_of_pos hN1 (by dsimp only [K_i]; omega)
-      have hNK2 : N ^ 2 ≤ N ^ K_i := Nat.pow_le_pow_right hN1 (by dsimp only [K_i]; omega)
-      have hNK_d1 : N ^ (d + 1) ≤ N ^ K_i := Nat.pow_le_pow_right hN1 (by dsimp only [K_i]; omega)
-      have hNK_d2 : N ^ (d + 2) ≤ N ^ K_i := Nat.pow_le_pow_right hN1 (by dsimp only [K_i]; omega)
-      have hNK_2d2 : N ^ (2 * (d + 1)) ≤ N ^ K_i := Nat.pow_le_pow_right hN1 (by dsimp only [K_i]; omega)
-      have h1_NKi : 1 ≤ N ^ K_i := olp hN1
-      have h1_Nd1 : 1 ≤ N ^ (d + 1) := olp hN1
-      have hN_Nd1 : N ≤ N ^ (d + 1) := by
-        calc N = N ^ 1 := (Nat.pow_one N).symm
-          _ ≤ N ^ (d + 1) := Nat.pow_le_pow_right hN1 (by omega)
-      have hN_Nd2 : N ≤ N ^ (d + 2) := by
-        calc N = N ^ 1 := (Nat.pow_one N).symm
-          _ ≤ N ^ (d + 2) := Nat.pow_le_pow_right hN1 (by omega)
-      have h1_Nd2 : 1 ≤ N ^ (d + 2) := olp hN1
       unfold initTimeoutFields at h
       have i1 := sl h
       have i2 := sl h.seq_right
@@ -9589,148 +9618,10 @@ theorem initTimeoutFields_some_exec {p : Program} (c_bound k_bound : Nat) (xs u_
       rw [he67_eq] at e6
       have he_all := execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 (execComp e6 (execComp e7 e8))))))
       -- Step bounds (right-associate nonlinear atoms so `omega` closes in O(1)):
-      set Z := CK ^ 2 * N ^ K_i
-      have hZ1 : 1 ≤ Z := Nat.mul_pos h1_CK2 h1_NKi
-      have ht123 : t1 + (t2 + t3) ≤ 100 * Z := by
-        simp only [fieldsCost, List.length_nil, List.length_singleton, max_self] at ht1 ht2 ht3
-        have ht3_m : (xs.length + 1) *
-            (2 * xs.length + 2 * (u_n.length + 2 + (bf.length + 2 + 0)) + 2 * (1 + xs.length * (1 + 1)) + 3 * (1 + 1) + 16) ≤
-            N * (34 * N) := Nat.mul_le_mul (by dsimp only [N]; omega) (by dsimp only [N]; omega)
-        rw [mul_const_sq 34 N] at ht3_m
-        have hN_N2 : N ≤ N ^ 2 := le_pow_of_pos hN1 (by decide)
-        have h1_N2 : 1 ≤ N ^ 2 := olp hN1
-        have ht123_N2 : t1 + (t2 + t3) ≤ 100 * N ^ 2 := by omega
-        calc t1 + (t2 + t3) ≤ 100 * (1 * N ^ 2) := by simpa using ht123_N2
-          _ ≤ 100 * Z := Nat.mul_le_mul_left 100 (Nat.mul_le_mul h1_CK2 hNK2)
-      have ht4' : t4 ≤ 200 * Z := by
-        simp only [u_N, List.length_replicate] at ht4
-        have h_in4 : 4 * fieldsCost P3 + 4 * d * (N + 2) + (N + 3) * (6 * N + 28) ≤ 190 * (CK * N ^ 2) := by
-          have hp1 : (N + 3) * (6 * N + 28) ≤ 136 * (CK * N ^ 2) := by
-            calc (N + 3) * (6 * N + 28) ≤ (4 * N) * (34 * N) := Nat.mul_le_mul (by omega) (by omega)
-              _ = 136 * (1 * N ^ 2) := by rw [mul_lin_sq 4 34 N, Nat.one_mul]
-              _ ≤ 136 * (CK * N ^ 2) := Nat.mul_le_mul_left 136 (Nat.mul_le_mul_right _ hCK1)
-          have hp2 : 4 * fieldsCost P3 + 4 * d * (N + 2) ≤ 50 * (CK * N ^ 2) := by
-            have h4f : 4 * fieldsCost P3 ≤ 36 * N := by omega
-            have h4d : 4 * d * (N + 2) ≤ d * (12 * N) := by
-              rw [show 4 * d * (N + 2) = d * (4 * N + 8) by oring]
-              exact Nat.mul_le_mul_left d (by omega)
-            have hsum : 36 * N + d * (12 * N) ≤ (d + 1) * (36 * N) := by
-              have : d * (12 * N) ≤ d * (36 * N) := Nat.mul_le_mul_left d (by omega)
-              calc 36 * N + d * (12 * N) ≤ 36 * N + d * (36 * N) := by omega
-                _ = (d + 1) * (36 * N) := by oring
-            have hN_N2 : N ≤ N ^ 2 := le_pow_of_pos hN1 (by decide)
-            calc 4 * fieldsCost P3 + 4 * d * (N + 2) ≤ (d + 1) * (36 * N) := by omega
-              _ ≤ CK * (50 * N ^ 2) := Nat.mul_le_mul (by dsimp only [CK]; omega) (by omega)
-              _ = 50 * (CK * N ^ 2) := Nat.mul_left_comm CK 50 (N ^ 2)
-          omega
-        have hm := Nat.mul_le_mul (show d ≤ CK by dsimp only [CK]; omega) h_in4
-        rw [mul_const_sq_mul 190 CK (N ^ 2)] at hm
-        have hmZ : CK ^ 2 * N ^ 2 ≤ Z := Nat.mul_le_mul_left (CK ^ 2) hNK2
-        have hm' : d * (4 * fieldsCost P3 + 4 * d * (N + 2) + (N + 3) * (6 * N + 28)) ≤ 190 * Z :=
-          Nat.le_trans hm (Nat.mul_le_mul_left 190 hmZ)
-        omega
-      have ht5' : t5 ≤ 40 * Z := by
-        simp only [fieldsCost_append, fieldsCost_replicate, u_N, List.length_replicate] at ht5
-        have h1 : (d + 1) * (N + 2) ≤ 3 * (CK * N) := by
-          calc (d + 1) * (N + 2) ≤ CK * (3 * N) := Nat.mul_le_mul (by dsimp only [CK]; omega) (by omega)
-            _ = 3 * (CK * N) := Nat.mul_left_comm CK 3 N
-        have h2 : fieldsCost P3 ≤ 9 * (CK * N) := by
-          calc fieldsCost P3 ≤ 9 * (1 * N) := by simpa using hfp3
-            _ ≤ 9 * (CK * N) := Nat.mul_le_mul_left 9 (Nat.mul_le_mul_right N hCK1)
-        have h3 : 1 ≤ CK * N := Nat.mul_pos hCK1 hN1
-        have h4 : t5 ≤ 30 * (CK * N) := by omega
-        have hCKN_Z : CK * N ≤ Z := Nat.mul_le_mul hCK_sq hNK1
-        exact Nat.le_trans h4 (Nat.le_trans (Nat.mul_le_mul_left 30 hCKN_Z) (by omega))
-      have ht6' : t6 ≤ 50 * (2 ^ (d + 1) * Z) := by
-        simp only [fieldsCost, List.length_nil, List.length_replicate] at ht6
-        have hN1_pow : (N + 1) ^ (d + 1) ≤ 2 ^ (d + 1) * N ^ (d + 1) := by
-          calc (N + 1) ^ (d + 1) ≤ (2 * N) ^ (d + 1) := Nat.pow_le_pow_left (by omega) (d + 1)
-            _ = 2 ^ (d + 1) * N ^ (d + 1) := by rw [Nat.mul_pow]
-        have hin6 : 2 * 0 + (2 * (0 + N ^ (d + 1) * c_bound) + 3 * c_bound + 4) + (d + 1) * (4 * N + 12) ≤
-            25 * (CK * N ^ (d + 1)) := by
-          have hc1 : 3 * c_bound + 4 ≤ 7 * (CK * N ^ (d + 1)) := by
-            calc 3 * c_bound + 4 ≤ 7 * (CK * 1) := by dsimp only [CK]; omega
-              _ ≤ 7 * (CK * N ^ (d + 1)) := Nat.mul_le_mul_left 7 (Nat.mul_le_mul_left CK h1_Nd1)
-          have hc2 : N ^ (d + 1) * c_bound ≤ CK * N ^ (d + 1) := by
-            rw [Nat.mul_comm]; exact Nat.mul_le_mul_right _ (by dsimp only [CK]; omega)
-          have hc3 : (d + 1) * (4 * N + 12) ≤ 16 * (CK * N ^ (d + 1)) := by
-            calc (d + 1) * (4 * N + 12) ≤ CK * (16 * N) :=
-                  Nat.mul_le_mul (by dsimp only [CK]; omega) (by omega)
-              _ ≤ CK * (16 * N ^ (d + 1)) := Nat.mul_le_mul_left CK (Nat.mul_le_mul_left 16 hN_Nd1)
-              _ = 16 * (CK * N ^ (d + 1)) := Nat.mul_left_comm CK 16 (N ^ (d + 1))
-          omega
-        have hmul6 := Nat.mul_le_mul hN1_pow hin6
-        have hring6 : (2 ^ (d + 1) * N ^ (d + 1)) * (25 * (CK * N ^ (d + 1))) =
-            25 * (2 ^ (d + 1) * (CK * N ^ (2 * (d + 1)))) := by
-          rw [show 2 * (d + 1) = (d + 1) + (d + 1) by omega, Nat.pow_add N (d + 1) (d + 1)]
-          exact (fun p n c : Nat => show (p * n) * (25 * (c * n)) = 25 * (p * (c * (n * n))) by ring)
-            (2 ^ (d + 1)) (N ^ (d + 1)) CK
-        rw [hring6] at hmul6
-        have hsubZ : 2 ^ (d + 1) * (CK * N ^ (2 * (d + 1))) ≤ 2 ^ (d + 1) * Z :=
-          Nat.mul_le_mul_left _ (Nat.mul_le_mul hCK_sq hNK_2d2)
-        have hmul6' : (N + 1) ^ (d + 1) *
-            (2 * 0 + (2 * (0 + N ^ (d + 1) * c_bound) + 3 * c_bound + 4) + (d + 1) * (4 * N + 12)) ≤
-            25 * (2 ^ (d + 1) * Z) :=
-          Nat.le_trans hmul6 (Nat.mul_le_mul_left 25 hsubZ)
-        have hpre6 : 2 * fieldsCost P3 + 1 ≤ 20 * (2 ^ (d + 1) * Z) := by
-          calc 2 * fieldsCost P3 + 1 ≤ 20 * (1 * (1 * N)) := by simp; omega
-            _ ≤ 20 * (2 ^ (d + 1) * Z) :=
-                Nat.mul_le_mul_left 20 (Nat.mul_le_mul h1_pow2 (Nat.mul_le_mul h1_CK2 hNK1))
-        omega
-      have ht7' : t7 ≤ 200 * Z := by
-        simp only [u_N, w_lim, List.length_replicate] at ht7
-        have hd_cap : 2 * fieldsCost P3 + 2 * (d + 1) * (N + 2) +
-            (N + 2) * (8 * N + 6 * (c_bound * N ^ (d + 1)) + 24) + 1 ≤ 150 * (CK * N ^ (d + 2)) := by
-          have hp1 : 2 * fieldsCost P3 + 2 * (d + 1) * (N + 2) + 1 ≤ 30 * (CK * N ^ (d + 2)) := by
-            have h1 : 2 * (d + 1) * (N + 2) ≤ 6 * (CK * N) := by
-              calc 2 * (d + 1) * (N + 2) = (d + 1) * (2 * N + 4) := by oring
-                _ ≤ CK * (6 * N) := Nat.mul_le_mul (by dsimp only [CK]; omega) (by omega)
-                _ = 6 * (CK * N) := Nat.mul_left_comm CK 6 N
-            have h2 : 2 * fieldsCost P3 + 1 ≤ 20 * (CK * N) := by
-              calc 2 * fieldsCost P3 + 1 ≤ 20 * (1 * N) := by simp; omega
-                _ ≤ 20 * (CK * N) := Nat.mul_le_mul_left 20 (Nat.mul_le_mul_right N hCK1)
-            calc 2 * fieldsCost P3 + 2 * (d + 1) * (N + 2) + 1 ≤ 30 * (CK * N) := by omega
-              _ ≤ 30 * (CK * N ^ (d + 2)) := Nat.mul_le_mul_left 30 (Nat.mul_le_mul_left CK hN_Nd2)
-          have hp2 : (N + 2) * (8 * N + 6 * (c_bound * N ^ (d + 1)) + 24) ≤ 120 * (CK * N ^ (d + 2)) := by
-            have hb_in : 8 * N + 6 * (c_bound * N ^ (d + 1)) + 24 ≤ 40 * (CK * N ^ (d + 1)) := by
-              have hcb : c_bound * N ^ (d + 1) ≤ CK * N ^ (d + 1) :=
-                Nat.mul_le_mul_right _ (by dsimp only [CK]; omega)
-              have h8N : 8 * N + 24 ≤ 32 * (CK * N ^ (d + 1)) := by
-                calc 8 * N + 24 ≤ 32 * (1 * N) := by simp; omega
-                  _ ≤ 32 * (CK * N ^ (d + 1)) := Nat.mul_le_mul_left 32 (Nat.mul_le_mul hCK1 hN_Nd1)
-              omega
-            calc (N + 2) * (8 * N + 6 * (c_bound * N ^ (d + 1)) + 24)
-                ≤ (3 * N) * (40 * (CK * N ^ (d + 1))) := Nat.mul_le_mul (by omega) hb_in
-              _ = 120 * (CK * N ^ (d + 2)) := by
-                  rw [show d + 2 = (d + 1) + 1 from rfl, Nat.pow_succ]
-                  exact (fun n c p : Nat => show (3 * n) * (40 * (c * p)) = 120 * (c * (p * n)) by ring)
-                    N CK (N ^ (d + 1))
-          omega
-        have hmul7 := Nat.mul_le_mul (show d + 1 ≤ CK by dsimp only [CK]; omega) hd_cap
-        rw [mul_const_sq_mul 150 CK (N ^ (d + 2))] at hmul7
-        have hmul7Z : CK ^ 2 * N ^ (d + 2) ≤ Z := Nat.mul_le_mul_left (CK ^ 2) hNK_d2
-        have hmul7' : (d + 1) * (2 * fieldsCost P3 + 2 * (d + 1) * (N + 2) +
-            (N + 2) * (8 * N + 6 * (c_bound * N ^ (d + 1)) + 24) + 1) ≤ 150 * Z :=
-          Nat.le_trans hmul7 (Nat.mul_le_mul_left 150 hmul7Z)
-        omega
-      have ht8' : t8 ≤ 40 * Z := by
-        simp only [fieldsCost_append, fieldsCost, w_lim, List.length_replicate] at ht8
-        have hcb : c_bound * N ^ (d + 1) ≤ Z :=
-          Nat.mul_le_mul (by calc c_bound ≤ CK := by dsimp only [CK]; omega
-            _ ≤ CK ^ 2 := hCK_sq) hNK_d1
-        have hfp : fieldsCost P3 ≤ 9 * Z := by
-          calc fieldsCost P3 ≤ 9 * (1 * N) := by simpa using hfp3
-            _ ≤ 9 * Z := Nat.mul_le_mul_left 9 (Nat.mul_le_mul h1_CK2 hNK1)
-        omega
-      have htot : t1 + (t2 + (t3 + (t4 + (t5 + (t6 + (t7 + t8)))))) ≤
-          initTimeoutCost c_bound (d + 1) * N ^ K_i := by
-        have hpow_ge : Z ≤ 2 ^ (d + 1) * Z := Nat.le_mul_of_pos_left Z h1_pow2
-        have hsum_Z : t1 + (t2 + (t3 + (t4 + (t5 + (t6 + (t7 + t8)))))) ≤ 2000 * (2 ^ (d + 1) * Z) := by
-          omega
-        calc t1 + (t2 + (t3 + (t4 + (t5 + (t6 + (t7 + t8))))))
-            ≤ 2000 * (2 ^ (d + 1) * Z) := hsum_Z
-          _ = initTimeoutCost c_bound (d + 1) * N ^ K_i := by
-              dsimp only [initTimeoutCost, Z, CK]; simp only [Nat.mul_assoc]
+      simp only [fieldsCost_append, fieldsCost_replicate, fieldsCost, u_N, w_lim,
+        List.length_nil, List.length_singleton, List.length_replicate, max_self] at ht1 ht2 ht3 ht4 ht5 ht6 ht7 ht8
+      have htot := initTimeoutFields_succ_cost c_bound d N (fieldsCost P3) u_n.length bf.length xs.length
+        t1 t2 t3 t4 t5 t6 t7 t8 rfl hun hbf hfp3 ht1 ht2 ht3 ht4 ht5 ht6 ht7 ht8
       exact ⟨_, M8, htot, by simpa only [P3, w_lim, List.cons_append, List.nil_append] using he_all⟩
 
 attribute [irreducible] initTimeoutFields
@@ -9962,7 +9853,8 @@ private theorem searchBlock_lift_exec (optBound : Option (Nat × Nat)) :
   · have s1 := Block.branch3_exec iBr (t := ([], none, [])) (t' := ([], none, [])) rfl
     dsimp only [exits2_zero] at s1; rw [entry_of_pos (by len_pos)] at s1
     obtain ⟨s2, ho⟩ := Block.haltBool_exec false iHf ([], none, [])
-    exact ⟨_, by simpa [initial] using execComp s1 s2, ho⟩
+    exact ⟨_, by simpa only [initial, List.map_nil, List.head?_nil, Option.getD_none, List.tail_nil,
+      Nat.one_add] using execComp s1 s2, ho⟩
   · rcases xs with _ | ⟨b₀, tl⟩
     · exact (hxs rfl).elim
     · refine ⟨0 + (Block.branch3 ((0 : Fin 2), 3) (1, 1) (1, 1)).len + (Block.haltBool false).len, iNe, ?_⟩
@@ -9974,9 +9866,11 @@ private theorem searchBlock_lift_exec (optBound : Option (Nat × Nat)) :
         cases b₀ <;> (
           dsimp only [exits2_one, left, List.head?_nil, Option.getD_none, List.tail_nil] at hs
           rw [entry_of_pos (nonEmptySearchBlock_len_pos optBound)] at hs
-          simpa [initial, b_ne] using hs)
+          simpa only [initial, b_ne, left, List.map_cons, List.head?_cons, Option.getD_some,
+            List.tail_cons] using hs)
       obtain ⟨fin', hex', hcfg⟩ := PNP.BinaryTapeCongruence.executes p hex_ne
-        (by simpa [encodeFields, blanks] using PNP.BinaryTapeCongruence.padding b_ne [] ((b₀ :: tl).map some) none 0 1)
+        (by simpa only [encodeFields_cons, encodeFields_nil, blanks, List.replicate_zero,
+          List.replicate_one, List.append_nil, List.nil_append, List.append_assoc] using PNP.BinaryTapeCongruence.padding b_ne [] ((b₀ :: tl).map some) none 0 1)
       exact ⟨fin', execComp s1 hex', (PNP.BinaryTapeCongruence.observation p hcfg).symm.trans ho_ne⟩
 
 /-- Concrete physical `BinaryMachine.Program` for unbounded verified universal SAT

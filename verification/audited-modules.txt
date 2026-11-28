@@ -3,6 +3,7 @@ PNP.AC02FregeWRPBarrier
 PNP.AC02FregeWRPBarrierCore
 PNP.AC0ParityLowerBound
 PNP.AbstractBehavioralSwitch
+PNP.AlgebrizationBarrier
 PNP.AnnotatedHeytingChecker
 PNP.AnnotatedLJChecker
 PNP.ArithmeticApplication
@@ -171,6 +172,10 @@ PNP.DispatchResult
 PNP.DispatchSemantics
 PNP.DispatchTableFacts
 PNP.DispatchTableMetadata
+PNP.EFTFNPCanonicalPair
+PNP.EFTFNPCanonicalPairCore
+PNP.EFTFNPCanonicalPairReflection
+PNP.EFTFNPCanonicalPairSplit
 PNP.EasyWitnessWilliamsBridge
 PNP.EffectiveWitnessSearch
 PNP.EqualityTransport
@@ -209,6 +214,7 @@ PNP.HeytingFPBinaryBridge
 PNP.HeytingFPBinaryBridgeCore
 PNP.HeytingKleeneSlash
 PNP.HeytingRefutationLattice
+PNP.ImpagliazzoHardcoreCore
 PNP.Incompleteness
 PNP.IndexedBoolReader
 PNP.IndexedBoolReaderBounds
@@ -355,3 +361,4 @@ PNP.WitnessBoundedTrigger
 PNP.Witnesses
 PNP.WordCertificates
 PNP.WordNormalization
+PNP.YaoXORAndImpagliazzoHardcore

@@ -4,6 +4,7 @@ import PNP.AC02FregeWRPBarrier
 import PNP.AC02FregeWRPBarrierCore
 import PNP.AC0ParityLowerBound
 import PNP.AbstractBehavioralSwitch
+import PNP.AlgebrizationBarrier
 import PNP.AnnotatedHeytingChecker
 import PNP.AnnotatedLJChecker
 import PNP.ArithmeticApplication
@@ -172,6 +173,10 @@ import PNP.DispatchResult
 import PNP.DispatchSemantics
 import PNP.DispatchTableFacts
 import PNP.DispatchTableMetadata
+import PNP.EFTFNPCanonicalPair
+import PNP.EFTFNPCanonicalPairCore
+import PNP.EFTFNPCanonicalPairReflection
+import PNP.EFTFNPCanonicalPairSplit
 import PNP.EasyWitnessWilliamsBridge
 import PNP.EffectiveWitnessSearch
 import PNP.EqualityTransport
@@ -210,6 +215,7 @@ import PNP.HeytingFPBinaryBridge
 import PNP.HeytingFPBinaryBridgeCore
 import PNP.HeytingKleeneSlash
 import PNP.HeytingRefutationLattice
+import PNP.ImpagliazzoHardcoreCore
 import PNP.Incompleteness
 import PNP.IndexedBoolReader
 import PNP.IndexedBoolReaderBounds
@@ -356,5 +362,6 @@ import PNP.WitnessBoundedTrigger
 import PNP.Witnesses
 import PNP.WordCertificates
 import PNP.WordNormalization
+import PNP.YaoXORAndImpagliazzoHardcore
 
 run_cmd PNP.Audit.checkModules `PNP

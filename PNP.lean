@@ -3,6 +3,7 @@ import PNP.AC02FregeWRPBarrier
 import PNP.AC02FregeWRPBarrierCore
 import PNP.AC0ParityLowerBound
 import PNP.AbstractBehavioralSwitch
+import PNP.AlgebrizationBarrier
 import PNP.AnnotatedHeytingChecker
 import PNP.AnnotatedLJChecker
 import PNP.ArithmeticApplication
@@ -170,6 +171,10 @@ import PNP.DispatchResult
 import PNP.DispatchSemantics
 import PNP.DispatchTableFacts
 import PNP.DispatchTableMetadata
+import PNP.EFTFNPCanonicalPair
+import PNP.EFTFNPCanonicalPairCore
+import PNP.EFTFNPCanonicalPairReflection
+import PNP.EFTFNPCanonicalPairSplit
 import PNP.EasyWitnessWilliamsBridge
 import PNP.EffectiveWitnessSearch
 import PNP.EqualityTransport
@@ -208,6 +213,7 @@ import PNP.HeytingFPBinaryBridge
 import PNP.HeytingFPBinaryBridgeCore
 import PNP.HeytingKleeneSlash
 import PNP.HeytingRefutationLattice
+import PNP.ImpagliazzoHardcoreCore
 import PNP.Incompleteness
 import PNP.IndexedBoolReader
 import PNP.IndexedBoolReaderBounds
@@ -354,18 +360,15 @@ import PNP.WitnessBoundedTrigger
 import PNP.Witnesses
 import PNP.WordCertificates
 import PNP.WordNormalization
-
+import PNP.YaoXORAndImpagliazzoHardcore
 /-!
 # `PNP` — Root Library Index
-
 This root module re-exports every proof module in the `PNP` Lean 4 library
 (excluding the auto-generated axiom-audit driver `PNP.AxiomAudit` and its
 meta-level helper `PNP.AuditSupport`). Importing `PNP` therefore ensures that
 `lake build` type-checks the entire library under strict compilation settings
 (`warningAsError = true` in `lakefile.toml`).
-
 ## Major Subsystems
-
 1. **Formal First-Order Arithmetic (`PA` / `HA`) & Constructive Proof Theory:**
    Explicit Heyting Arithmetic (`StandardRoot`, `HeytingKleeneSlash`),
    Gödel–Gentzen negative translation and bounded erasure (`BoundedErasure`,
@@ -401,7 +404,6 @@ meta-level helper `PNP.AuditSupport`). Importing `PNP` therefore ensures that
    `OptimalProofSystems`, `ExtendedFregeTFNPWitnessing`,
    `ParallelKtAndWeakProofBarrier`), and unified barrier syntheses
    (`NaturalProofsBarrier`, `GrandBarrierSynthesis`, `ChokepointFrontierSynthesis`).
-
 **Trust boundary.** Ordinary `P vs NP` and ordinary-SAT `Q1–Q4` remain open
 mathematical problems; `SATQuestions` formalizes them neutrally together with
 conditional equivalences. Every module imported here is verified by
