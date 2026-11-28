@@ -25,9 +25,6 @@ Ordinary `P = NP`, `NP ⊆ P/poly`, and unconditional super-polynomial circuit l
 remain open problems and are not asserted unconditionally.
 -/
 
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-
 namespace PNP.UniformOMCollapse
 
 open PNP.OracleCircuit
@@ -53,6 +50,30 @@ section UltimateKarpLiptonCollapse
 section UniformCollapse
 
 open PNP.BinaryMachine PNP.BinarySubroutineComposition PNP.BinaryBlock
+
+private theorem sl {m : Nat} {B₁ : Block 1} {B₂ : Block (m + 1)} {p : Program}
+    {base : Nat} {exits : Fin (m + 1) → Nat} (h : Installed (B₁.seq B₂) p base exits) :
+    Installed B₁ p base (exits1 (entry B₂ (base + B₁.len) exits)) :=
+  h.seq_left (Or.inl (Nat.succ_pos m))
+
+private theorem s2p {m : Nat} {B : Block 2} {C₀ C₁ : Block (m + 1)} {p : Program}
+    {base : Nat} {exits : Fin (m + 1) → Nat} (h : Installed (B.seq2 C₀ C₁) p base exits) :
+    Installed B p base (exits2 (entry C₀ (base + B.len) exits) (entry C₁ (base + B.len + C₀.len) exits)) ∧
+    Installed C₀ p (base + B.len) exits ∧ Installed C₁ p (base + B.len + C₀.len) exits :=
+  h.seq2_parts (Or.inl (Nat.succ_pos m)) (Or.inl (Nat.succ_pos m))
+
+private theorem jumpExec {k : Nat} {dst : Fin k} {p : Program} {s0 : Nat × TapeData}
+    {base : Nat} {exits : Fin k → Nat} {t1 : Nat} {td1 : TapeData}
+    (e1 : Executes (step p) s0 t1 (entry (passJump dst) base exits, td1))
+    (iJ : Installed (passJump dst) p base exits) :
+    Executes (step p) s0 (t1 + 1) (exits dst, td1) := by
+  rw [entry_of_pos (passJump_len_pos _)] at e1; exact execComp e1 (passJump_exec iJ _)
+
+private theorem mul_pow_le_bound {t C fc M S d K : Nat} (ht : t ≤ C * fc ^ d)
+    (hfc : fc ≤ M * S) (hS : 1 ≤ M * S) (hd : d ≤ K) :
+    t ≤ C * M ^ K * S ^ K := by
+  have hp := Nat.le_trans (Nat.pow_le_pow_left hfc d) (pow_le_pow_mono hS hd)
+  rw [Nat.mul_pow] at hp; rw [Nat.mul_assoc]; exact Nat.le_trans ht (Nat.mul_le_mul_left _ hp)
 open PNP.ClockedSearch PNP.FramedCallLayout
 open PNP.SATCertificate
 open PNP.SATUniversalSearch
@@ -71,7 +92,6 @@ private theorem encodeWordList_poly_le (ws : List Word) (c M k : Nat) (hM : 1 �
   have h4 := Nat.mul_le_mul_right (2 * (c * M ^ k) + 2) hlen
   omega
 
-set_option maxHeartbeats 2400000 in
 /-- **Uniform `BinaryMachine` `SAT ∈ ONP` under `SAT ∈ P/poly` (choice-free)**:
 if `SATCertificate.satWord ∈ InPPoly`, then `SATCertificate.satWord ∈ InBM_ONP` via the single
 explicit clocked self-reduction verifier `satSelfReduceProg`. -/
@@ -112,7 +132,7 @@ private theorem selfReduceLoopFn_length (clist : Word) :
   | 0, acc, _ => by simp
   | m + 1, acc, phi => by
       rw [Function.iterate_succ_apply]
-      exact (selfReduceLoopFn_length clist m _ _).trans (by simp [selfReduceStepFn]; omega)
+      exact (selfReduceLoopFn_length clist m _ _).trans (by simp; omega)
 
 /-- Prefix agreement between `m` steps of `selfReduceLoopFn` on `encodePureCircuitList Cs` and the
 first `m` bits of `ConstructiveKarpLipton.circuitSelfReduce Cs f` on `f : Formula (m + r)`. -/
@@ -215,7 +235,7 @@ private theorem compileDAGConstraints_iff' {N m : Nat} {gs : List BGate}
   | nil =>
       simp only [compileDAGConstraints, Formula.eval, Bool.not_false, true_iff, List.length_nil, Nat.add_zero]
       intro i hi; have hiN : i ≤ N := by omega
-      simp [evalDAG, wireVal_of_lt' (by omega : i < w.length), w, extractWitness', hi, hiN]
+      simp [evalDAG, w, extractWitness', hi, hiN]
   | cons g gs ih =>
       obtain ⟨hwf_gs, hwf_g⟩ := hwf
       simp only [List.length_cons] at hN
@@ -335,6 +355,236 @@ private theorem compileTableauWord_poly_le (p : BinaryMachine.Program) (cw kw ct
   have h6 := Nat.pow_le_pow_left h1 6; rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm K_phi 6] at h6
   exact Nat.le_trans (compileTableauWord_length_le ..) (by rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left _ h6)
 
+-- Tape layout inside `pairEvalProg`:
+--   0: pk, 1: x, 2: w, 3: w_copy, 4: phi, 5: clist, 6: x_copy, 7: psi, 8: clist_copy,
+--   9: m_u, 10: u (after selfReduceLoop), 11: psi', 12: x ++ u
+private def npSlicesBody (e cw kw ct kt : Nat) : Block 2 :=
+  (copyMapFieldBlock 3 2 (fun b => [b])).seq
+    ((unpackPairRelocBlock 3).seq2 (passJump 0)
+      ((copyMapFieldBlock 6 1 (fun b => [b])).seq
+        ((copyMapFieldBlock 7 4 (fun b => [b])).seq
+          ((acrossFields1_irred 6 applyRestrictListBlock).seq
+            ((copyMapFieldBlock 8 5 (fun b => [b])).seq
+              ((pushPolyUnaryBlock cw kw 1 7).seq
+                ((pushConstBlock 10 []).seq
+                  ((copyMapFieldBlock 11 7 (fun b => [b])).seq
+                    ((satSelfReduceLoopAtBlock 8).seq
+                      ((concat2Block 12 1 10).seq
+                        ((callProgWithLenBlock e ct kt 1 10 12).seq2
+                          (passJump 0) (passJump 1))))))))))))
+
+private theorem npSlicesProg_spec (p : BinaryMachine.Program) (cw kw ct kt : Nat) :
+    ∃ (p_onp : BinaryMachine.Program) (C_onp K_in : Nat),
+      ∀ x w : Word,
+        BinaryMachine.evaluate p_onp (pairPacket x w) (bmClock C_onp K_in (pairPacket x w)) =
+          some (match unpackPairProof w with
+            | some (phi, clist) =>
+                let m := cw * (x.length + 1) ^ kw; let T := ct * (x.length + 1) ^ kt
+                let psi := x.foldl (fun u b => restrictWord b u) phi
+                decide (BinaryMachine.evaluate p (x ++ (selfReduceLoopFn clist m psi).1) T = some true)
+            | none => false) := by
+  set e := Encodable.encode p
+  set K_in := max (max (2 * kw + 4) (5 * kw + 6)) ((kw + 1) * (10 * kt + 14) + 2)
+  set C_sim := callProgCost e ct kt
+  set C_in := (pushPolyUnaryCost cw kw + 40000000000 * (cw + 20) ^ 5 +
+    C_sim * (8 * cw + 40) ^ (10 * kt + 14) + 500000 * (8 * cw + 40) ^ 2 + 100000000) * 30 ^ K_in
+  refine ⟨pairEvalProg (npSlicesBody e cw kw ct kt), (C_in + 30000) * 5 ^ K_in + 3, K_in, fun x w => ?_⟩
+  refine pairEvalProg_bmClock (npSlicesBody e cw kw ct kt) (by simp [npSlicesBody, copyMapFieldBlock_len_pos])
+    (fun a b => match unpackPairProof b with
+      | some (phi, clist) =>
+          let m := cw * (a.length + 1) ^ kw; let T := ct * (a.length + 1) ^ kt
+          let psi := a.foldl (fun u bit => restrictWord bit u) phi
+          decide (BinaryMachine.evaluate p (a ++ (selfReduceLoopFn clist m psi).1) T = some true)
+      | none => false) C_in K_in (by dsimp only [K_in]; omega) ?_ x w
+  intro prog base exits hInst pk a b M h1
+  set S := pk.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
+  have hSp : ∀ d ≤ K_in, S ^ d ≤ S ^ K_in := fun d hd => pow_le_pow_mono (by omega) hd
+  have hS1 : S ≤ S ^ K_in := self_le_pow (by omega) (by dsimp only [K_in]; omega)
+  have hS2 : S ^ 2 ≤ S ^ K_in := hSp 2 (by dsimp only [K_in]; omega)
+  have hS3 : S ^ 3 ≤ S ^ K_in := hSp 3 (by dsimp only [K_in]; omega)
+  have h1K : 1 ≤ S ^ K_in := Nat.one_le_pow K_in _ (by omega)
+  have h1_30K : 1 ≤ 30 ^ K_in := Nat.one_le_pow K_in 30 (by omega)
+  have hab : a.length + b.length ≤ S := by simp only [S]; omega
+  dsimp only [npSlicesBody] at hInst
+  have i1 := sl hInst
+  obtain ⟨iU, iN0, iR⟩ := s2p hInst.seq_right
+  obtain ⟨t1, M1, ht1, e1⟩ := copyMapFieldBlock_exec [pk, a, b] rfl (by simp) (fun z => [z]) (fun _ => rfl) i1 M
+  simp only [List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e1
+  rw [exits1_app, entry_of_pos (by simp [Block.seq2_len])] at e1
+  have hfc3 : fieldsCost [pk, a, b] ≤ 3 * S := by simp only [fieldsCost, Nat.add_zero]; omega
+  have ht1_b : t1 ≤ 1000 * S ^ 2 := by
+    have h4 : (fieldsCost [pk, a, b] + 10) ^ 2 ≤ (4 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+    rw [Nat.mul_pow] at h4; omega
+  have hu := unpackPairRelocBlock_exec [pk, a, b] rfl iU b M1
+  have hSu : (fieldsCost [pk, a, b] + b.length + 10) ^ 3 ≤ (5 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
+  rw [Nat.mul_pow] at hSu
+  cases hup : unpackPairProof b with
+  | none =>
+      rw [hup] at hu; obtain ⟨t2, M2, ht2, e2⟩ := hu
+      rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e2
+      have h100M : 100000000 ≤ C_in := by
+        dsimp only [C_in]; exact Nat.le_trans (by omega) (Nat.le_mul_of_pos_right _ h1_30K)
+      have hC_ge := Nat.mul_le_mul_right (S ^ K_in) h100M
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      refine ⟨_, [], _, ?_, execComp e1 (execComp e2 (passJump_exec iN0 _))⟩
+      clear * - ht1_b hS2 ht2 hSu hS3 h1K hC_ge; omega
+  | some pc =>
+      rcases pc with ⟨phi, clist⟩; rw [hup] at hu
+      obtain ⟨hb_eq, t2, M2, ht2, e2⟩ := hu
+      have hpc_le : phi.length + clist.length ≤ b.length := by rw [hb_eq]; simp; omega
+      rw [exits2_one, entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e2
+      have j1 := sl iR; have j2 := sl iR.seq_right
+      have j3 := sl iR.seq_right.seq_right
+      have j4 := sl iR.seq_right.seq_right.seq_right
+      have j5 := sl iR.seq_right.seq_right.seq_right.seq_right
+      have j6 := sl iR.seq_right.seq_right.seq_right.seq_right.seq_right
+      have j7 := sl iR.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right
+      have j8 := sl iR.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right
+      have j9 := sl iR.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right
+      obtain ⟨iCall, iC0, iC1⟩ := s2p iR.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right
+      set ws6 := [pk, a, b, b, phi, clist]
+      have hfc6 : fieldsCost ws6 ≤ 6 * S := by simp only [ws6, fieldsCost, Nat.add_zero]; omega
+      obtain ⟨t3, M3, ht3, e3⟩ := copyMapFieldBlock_exec ws6 rfl (by simp [ws6]) (fun z => [z]) (fun _ => rfl) j1 M2
+      simp only [flatMap_id_word] at e3
+      set ws7 := ws6 ++ [a]
+      obtain ⟨t4, M4, ht4, e4⟩ := copyMapFieldBlock_exec ws7 (by simp [ws7, ws6]) (by simp) (fun z => [z]) (fun _ => rfl) j2 M3
+      have hg4 : ws7[4]'(by simp [ws7, ws6]) = phi := rfl; rw [hg4, flatMap_id_word] at e4
+      set psi := a.foldl (fun u bit => restrictWord bit u) phi
+      have hpsi_le : psi.length ≤ phi.length + 2 * a.length := SATUniversalSearch.foldl_restrictWord_length_le a phi
+      obtain ⟨t5, R5, ht5, ⟨M5, rfl⟩, e5⟩ := acrossFields1_irred_exec ws6 j3
+        (L := []) (R := encodeFields [a, phi] ++ blanks M4) (P := fun R => ∃ M5, R = encodeFields [a, psi] ++ blanks M5)
+        (Bnd := 800 * (a.length + phi.length + 10) ^ 3)
+        (fun hi => by obtain ⟨tr, Mr, htr, exr⟩ := SATUniversalSearch.applyRestrictListBlock_exec hi a phi _ M4; exact ⟨tr, _, htr, ⟨Mr, rfl⟩, by rwa [entry_of_pos SATUniversalSearch.applyRestrictListBlock_len_pos]⟩)
+      set ws8 := ws6 ++ [a, psi]
+      have hfc8 : fieldsCost ws8 ≤ 11 * S := by simp only [ws8, fieldsCost_append, fieldsCost, Nat.add_zero]; omega
+      obtain ⟨t6, M6, ht6, e6⟩ := copyMapFieldBlock_exec ws8 (by simp [ws8, ws6]) (by simp) (fun z => [z]) (fun _ => rfl) j4 M5
+      have hg5 : ws8[5]'(by simp [ws8, ws6]) = clist := rfl; rw [hg5, flatMap_id_word] at e6
+      set m := cw * (a.length + 1) ^ kw; set um := List.replicate m true
+      have hm_le : m ≤ cw * S ^ kw := Nat.mul_le_mul_left cw (Nat.pow_le_pow_left (by omega) kw)
+      have hSkw_le : S ^ kw ≤ S ^ (kw + 1) := pow_le_pow_mono (by omega) (by omega)
+      have hS1_kw1 : S ≤ S ^ (kw + 1) := self_le_pow (by omega) (by omega)
+      have hm1 : m ≤ cw * S ^ (kw + 1) := Nat.le_trans hm_le (Nat.mul_le_mul_left _ hSkw_le)
+      obtain ⟨t7, M7, ht7, e7⟩ := pushPolyUnaryBlock_exec cw kw [pk] [b, b, phi, clist, a, psi, clist] a rfl rfl j5 M6
+      obtain ⟨t8, M8, ht8, e8⟩ := pushConstBlock_exec (ws8 ++ [clist, um]) (by simp [ws8, ws6]) [] j6 M7
+      set ws11 := ws8 ++ [clist, um, []]
+      obtain ⟨t9, M9, ht9, e9⟩ := copyMapFieldBlock_exec ws11 (by simp [ws11, ws8, ws6]) (by simp) (fun z => [z]) (fun _ => rfl) j7 M8
+      have hg7 : ws11[7]'(by simp [ws11, ws8, ws6]) = psi := rfl; rw [hg7, flatMap_id_word] at e9
+      set res := selfReduceLoopFn clist m psi
+      have hres1_len : res.1.length = m := by simpa [res, selfReduceLoopFn] using selfReduceLoopFn_length clist m [] psi
+      have hres2_le : res.2.length ≤ psi.length + 2 * m := by
+        have hstep_len : ∀ q : Word × Word, (selfReduceStepFn clist q.1 q.2).2.length ≤ q.2.length + 2 :=
+          fun q => SATUniversalSearch.restrictWord_length_le _ q.2
+        have hstep : ∀ j, ((fun p : Word × Word => selfReduceStepFn clist p.1 p.2)^[j] ([], psi)).2.length ≤ psi.length + 2 * j := fun j => by
+          induction j with
+          | zero => simp
+          | succ j ih => rw [Function.iterate_succ_apply']; exact Nat.le_trans (hstep_len _) (by omega)
+        exact hstep m
+      obtain ⟨t10, M10, ht10, e10⟩ := satSelfReduceLoopAtBlock_exec ws8 (by simp [ws8, ws6]) j8 clist m psi M9
+      set ws12 := ws8 ++ [clist, um, res.1, res.2]
+      obtain ⟨t11, M11, ht11, e11⟩ := concat2Block_exec ws12 (by simp [ws12, ws8, ws6]) (by simp) (by simp) j9 M10
+      have hg1_12 : ws12[1]'(by simp [ws12, ws8, ws6]) = a := rfl
+      have hg10_12 : ws12[10]'(by simp [ws12, ws8, ws6]) = res.1 := rfl
+      rw [hg1_12, hg10_12] at e11
+      obtain ⟨t12, M12, ht12, e12⟩ := callProgWithLenBlock_exec e ct kt [pk] [b, b, phi, clist, a, psi, clist, um, res.1, res.2] a (a ++ res.1) rfl rfl rfl iCall M11
+      rw [BinaryMachine.evalCode_encode] at e12
+      rw [exits1_app, entry_seq, entry_of_pos (copyMapFieldBlock_len_pos _ _ _)] at e3
+      rw [exits1_app, entry_seq, entry_of_pos (acrossFields1_irred_len_pos _ _)] at e4
+      rw [exits1_app, entry_seq, entry_of_pos (copyMapFieldBlock_len_pos _ _ _)] at e5
+      rw [exits1_app, entry_seq, entry_of_pos (pushPolyUnaryBlock_len_pos _ _ _ _)] at e6
+      rw [exits1_app, entry_seq, entry_of_pos (pushConstBlock_len_pos _ _)] at e7
+      rw [exits1_app, entry_seq, entry_of_pos (copyMapFieldBlock_len_pos _ _ _)] at e8
+      rw [exits1_app, entry_seq, entry_of_pos (satSelfReduceLoopAtBlock_len_pos _)] at e9
+      rw [exits1_app, entry_seq, entry_of_pos (concat2Block_len_pos _ _ _)] at e10
+      rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, callProgWithLenBlock_len_pos])] at e11
+      -- Bound every step cleanly in terms of `C_in * S ^ K_in`
+      have h8cw : (8 * cw + 40) * S ^ (kw + 1) = 8 * (cw * S ^ (kw + 1)) + 40 * S ^ (kw + 1) := by rw [Nat.add_mul, Nat.mul_assoc]
+      have hfc12_le : fieldsCost ws12 + (a ++ res.1).length + 10 ≤ (8 * cw + 40) * S ^ (kw + 1) := by
+        simp only [ws12, fieldsCost_append, fieldsCost, um, List.length_replicate, List.length_append, hres1_len, Nat.add_zero]
+        clear * - hab hfc8 hpc_le hpsi_le hm1 hres2_le hS1_kw1 h8cw; omega
+      have ht3456 : t3 + t4 + t5 + t6 ≤ 5000000 * S ^ 3 := by
+        have h7 : (fieldsCost ws6 + 10) ^ 2 ≤ (8 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+        have h8 : (fieldsCost ws7 + 10) ^ 2 ≤ (10 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws7, fieldsCost_append, fieldsCost, Nat.add_zero]; omega) 2
+        have h9 : (a.length + phi.length + 10) ^ 3 ≤ (3 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
+        have h10 : (fieldsCost ws8 + 10) ^ 2 ≤ (13 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+        rw [Nat.mul_pow] at h7 h8 h9 h10; have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide)
+        have hS23 : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (by omega) (by decide)
+        clear * - ht3 ht4 ht5 ht6 h7 h8 h9 h10 hfc6 hS_sq hS23; omega
+      have ht7_b : t7 ≤ pushPolyUnaryCost cw kw * 30 ^ K_in * S ^ K_in :=
+        mul_pow_le_bound ht7 (by simp only [fieldsCost_append, fieldsCost, Nat.add_zero] at hfc8 ⊢; omega) (by omega) (by dsimp only [K_in]; omega)
+      have ht8911 : t8 + t9 + t11 ≤ 500000 * (8 * cw + 40) ^ 2 * S ^ K_in := by
+        have hfc11 : fieldsCost ws11 + 10 ≤ (8 * cw + 40) * S ^ (kw + 1) := by
+          simp only [ws11, fieldsCost_append, fieldsCost, um, List.length_replicate, List.length_nil, Nat.add_zero]
+          clear * - hab hfc8 hpc_le hpsi_le hm1 hS1_kw1 h8cw; omega
+        have hsq11 : (fieldsCost ws11 + 10) ^ 2 ≤ (8 * cw + 40) ^ 2 * S ^ K_in := by
+          have := Nat.pow_le_pow_left hfc11 2; rw [Nat.mul_pow, ← Nat.pow_mul] at this
+          exact Nat.le_trans this (Nat.mul_le_mul_left _ (hSp ((kw + 1) * 2) (by dsimp only [K_in]; omega)))
+        have hsq12 : (fieldsCost ws12 + 10) ^ 2 ≤ (8 * cw + 40) ^ 2 * S ^ K_in := by
+          have := Nat.pow_le_pow_left (by omega : fieldsCost ws12 + 10 ≤ (8 * cw + 40) * S ^ (kw + 1)) 2
+          rw [Nat.mul_pow, ← Nat.pow_mul] at this
+          exact Nat.le_trans this (Nat.mul_le_mul_left _ (hSp ((kw + 1) * 2) (by dsimp only [K_in]; omega)))
+        have hlin8 : t8 ≤ 100 * (8 * cw + 40) ^ 2 * S ^ K_in := by
+          have h8s : fieldsCost (ws8 ++ [clist, um]) ≤ (8 * cw + 40) * S ^ (kw + 1) := by
+            simp only [fieldsCost_append, fieldsCost, um, List.length_replicate, Nat.add_zero]
+            clear * - hab hfc8 hpc_le hm1 hS1_kw1 h8cw; omega
+          have h1_c : 1 ≤ (8 * cw + 40) ^ 2 := Nat.one_le_pow 2 _ (by omega)
+          have h1_cs : 1 ≤ (8 * cw + 40) ^ 2 * S ^ K_in := Nat.mul_pos h1_c h1K
+          have h8sq : (8 * cw + 40) * S ^ (kw + 1) ≤ (8 * cw + 40) ^ 2 * S ^ K_in := by
+            have ha : S ^ (kw + 1) ≤ S ^ K_in := hSp (kw + 1) (by dsimp only [K_in]; omega)
+            have hb : (8 * cw + 40) ≤ (8 * cw + 40) ^ 2 := self_le_pow (by omega) (by decide)
+            exact Nat.mul_le_mul hb ha
+          have h100 : 100 * (8 * cw + 40) ^ 2 * S ^ K_in = 100 * ((8 * cw + 40) ^ 2 * S ^ K_in) := Nat.mul_assoc ..
+          simp only [List.length_nil] at ht8; clear * - ht8 h8s h1_cs h8sq h100; omega
+        have h500 : 500000 * (8 * cw + 40) ^ 2 * S ^ K_in = 500000 * ((8 * cw + 40) ^ 2 * S ^ K_in) := Nat.mul_assoc ..
+        have h100' : 100 * (8 * cw + 40) ^ 2 * S ^ K_in = 100 * ((8 * cw + 40) ^ 2 * S ^ K_in) := Nat.mul_assoc ..
+        clear * - hlin8 ht9 hsq11 ht11 hsq12 h500 h100'; omega
+      have ht10_b : t10 ≤ 40000000000 * (cw + 20) ^ 5 * S ^ K_in := by
+        have hS_sr : fieldsCost ws8 + clist.length + m + psi.length + 10 ≤ (cw + 20) * S ^ (kw + 1) := by
+          have h1 : (cw + 20) * S ^ (kw + 1) = cw * S ^ (kw + 1) + 20 * S ^ (kw + 1) := Nat.add_mul ..
+          clear * - hab hfc8 hpc_le hpsi_le hm1 hS1_kw1 h1; omega
+        have hp := Nat.pow_le_pow_left hS_sr 5; rw [Nat.mul_pow, ← Nat.pow_mul] at hp
+        have hle := Nat.le_trans hp (Nat.mul_le_mul_left _ (hSp ((kw + 1) * 5) (by dsimp only [K_in]; omega)))
+        rw [Nat.mul_assoc]; exact Nat.le_trans ht10 (Nat.mul_le_mul_left _ hle)
+      have ht12_b : t12 ≤ C_sim * (8 * cw + 40) ^ (10 * kt + 14) * S ^ K_in := by
+        have hfc_eq : fieldsCost ([pk] ++ a :: [b, b, phi, clist, a, psi, clist, um, res.1, res.2]) = fieldsCost ws12 := by
+          simp [ws12, ws8, ws6, fieldsCost]
+        rw [hfc_eq] at ht12
+        have hp := Nat.pow_le_pow_left hfc12_le (10 * kt + 14)
+        rw [Nat.mul_pow, ← Nat.pow_mul] at hp
+        have hle := Nat.le_trans hp (Nat.mul_le_mul_left _ (hSp ((kw + 1) * (10 * kt + 14)) (by dsimp only [K_in]; omega)))
+        rw [Nat.mul_assoc]; exact Nat.le_trans ht12 (Nat.mul_le_mul_left _ hle)
+      have htot : t1 + t2 + (t3 + t4 + t5 + t6) + t7 + (t8 + t9 + t11) + t10 + t12 + 1 ≤ C_in * S ^ K_in := by
+        have hC_exp : C_in * S ^ K_in =
+            pushPolyUnaryCost cw kw * 30 ^ K_in * S ^ K_in +
+            40000000000 * (cw + 20) ^ 5 * 30 ^ K_in * S ^ K_in +
+            C_sim * (8 * cw + 40) ^ (10 * kt + 14) * 30 ^ K_in * S ^ K_in +
+            500000 * (8 * cw + 40) ^ 2 * 30 ^ K_in * S ^ K_in +
+            100000000 * 30 ^ K_in * S ^ K_in := by dsimp only [C_in]; simp only [Nat.add_mul]
+        have g1 := Nat.mul_le_mul_right (S ^ K_in) (Nat.le_mul_of_pos_right (pushPolyUnaryCost cw kw) h1_30K)
+        have g2 := Nat.mul_le_mul_right (S ^ K_in) (Nat.le_mul_of_pos_right (40000000000 * (cw + 20) ^ 5) h1_30K)
+        have g3 := Nat.mul_le_mul_right (S ^ K_in) (Nat.le_mul_of_pos_right (C_sim * (8 * cw + 40) ^ (10 * kt + 14)) h1_30K)
+        have g4 := Nat.mul_le_mul_right (S ^ K_in) (Nat.le_mul_of_pos_right (500000 * (8 * cw + 40) ^ 2) h1_30K)
+        have g5 := Nat.mul_le_mul_right (S ^ K_in) (Nat.le_mul_of_pos_right 100000000 h1_30K)
+        clear * - ht1_b ht2 hSu ht3456 ht7_b ht8911 ht10_b ht12_b hS2 hS3 h1K hC_exp g1 g2 g3 g4 g5; omega
+      have h5a : encodeFields ws6 ++ (encodeFields [a, phi] ++ blanks M4) = encodeFields (ws7 ++ [phi]) ++ blanks M4 := by
+        rw [show ([a, phi] : List Word) = [a] ++ [phi] from rfl, ef_app]; simp only [ws7, List.append_assoc]
+      have h5b : encodeFields ws6 ++ (encodeFields [a, psi] ++ blanks M5) = encodeFields ws8 ++ blanks M5 := by
+        dsimp only [ws8]; rw [ef_app]
+      rw [h5a, h5b] at e5
+      have eA := execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 e6))))
+      have eB := execComp (by simpa only [ws8, ws6, List.append_assoc, List.cons_append, List.nil_append] using e7)
+        (execComp e8 (execComp (by simpa only [ws11, List.append_assoc, List.cons_append, List.nil_append] using e9)
+          (execComp (by simpa only [ws11, List.append_assoc, List.cons_append, List.nil_append] using e10)
+            (execComp (by simpa only [ws12, List.append_assoc, List.cons_append, List.nil_append] using e11)
+              (by simpa only [ws12, ws8, ws6, List.append_assoc, List.cons_append, List.nil_append] using e12)))))
+      have eAB := execComp eA eB
+      by_cases hd : BinaryMachine.evaluate p (a ++ res.1) (ct * (a.length + 1) ^ kt) = some true
+      · have hd' : BinaryMachine.evaluate p (a ++ (selfReduceLoopFn clist m (a.foldl (fun u bit => restrictWord bit u) phi)).1) (ct * (a.length + 1) ^ kt) = some true := hd
+        simp only [hd, hd', decide_true, ↓reduceIte, exits2_one] at eAB ⊢
+        refine ⟨_, [], _, ?_, jumpExec eAB iC1⟩; clear * - htot; omega
+      · have hd' : ¬ BinaryMachine.evaluate p (a ++ (selfReduceLoopFn clist m (a.foldl (fun u bit => restrictWord bit u) phi)).1) (ct * (a.length + 1) ^ kt) = some true := hd
+        simp only [decide_eq_false hd, decide_eq_false hd', Bool.false_eq_true, ↓reduceIte, exits2_zero] at eAB ⊢
+        refine ⟨_, [], _, ?_, jumpExec eAB iC0⟩; clear * - htot; omega
+
 /-- **Uniform `BinaryMachine` `NP → ONP` Bridge from Bounded `SAT` Circuit Slices (choice-free)**:
 given any clocked `BinaryMachine.Program` NP verifier `p` for `L` and slice circuits for `satWord`
 up to the Cook–Levin formula length `M(n)` for every `n`, we construct a single uniform clocked
@@ -353,239 +603,7 @@ theorem inNP_implies_inBM_ONP_of_slices {L : Word → Bool}
         (OracleCircuit.encode C).length ≤ c_s * (n + 1) ^ k_s ∧
         ComputesSlice C SATCertificate.satWord l) :
     InBM_ONP L := by
-  let e := Encodable.encode p
-  -- Tape layout inside `pairEvalProg`:
-  --   0: pk, 1: x, 2: w, 3: w_copy, 4: phi, 5: clist, 6: x_copy, 7: psi, 8: clist_copy,
-  --   9: m_u, 10: u (after selfReduceLoop), 11: psi', 12: x ++ u
-  let body : Block 2 :=
-    (copyMapFieldBlock 3 2 (fun b => [b])).seq
-      ((unpackPairRelocBlock 3).seq2 (passJump (k := 2) 0)
-        ((copyMapFieldBlock 6 1 (fun b => [b])).seq
-          ((copyMapFieldBlock 7 4 (fun b => [b])).seq
-            ((acrossFields1_irred 6 applyRestrictListBlock).seq
-              ((copyMapFieldBlock 8 5 (fun b => [b])).seq
-                ((pushPolyUnaryBlock cw kw 1 7).seq
-                  ((pushConstBlock 10 []).seq
-                    ((copyMapFieldBlock 11 7 (fun b => [b])).seq
-                      ((satSelfReduceLoopAtBlock 8).seq
-                        ((concat2Block 12 1 10).seq
-                          ((callProgWithLenBlock e ct kt 1 10 12).seq2
-                            (passJump (k := 2) 0) (passJump (k := 2) 1))))))))))))
-  let p_onp := pairEvalProg body
-  let K_in := max (max (2 * kw + 4) (5 * kw + 6)) ((kw + 1) * (10 * kt + 14) + 2)
-  let C_sim := callProgCost e ct kt
-  let C_in := (pushPolyUnaryCost cw kw + 40000000000 * (cw + 20) ^ 5 +
-    C_sim * (8 * cw + 40) ^ (10 * kt + 14) + 500000 * (8 * cw + 40) ^ 2 + 100000000) * 30 ^ K_in
-  let C_onp := (C_in + 30000) * 5 ^ K_in + 3
-  have honp_spec : ∀ x w : Word,
-      let pkt := pairPacket x w
-      BinaryMachine.evaluate p_onp pkt (bmClock C_onp K_in pkt) =
-        some (match unpackPairProof w with
-          | some (phi, clist) =>
-              let m := cw * (x.length + 1) ^ kw
-              let T := ct * (x.length + 1) ^ kt
-              let psi := x.foldl (fun u b => restrictWord b u) phi
-              let u := (selfReduceLoopFn clist m psi).1
-              decide (BinaryMachine.evaluate p (x ++ u) T = some true)
-          | none => false) := by
-    intro x w pkt
-    refine pairEvalProg_bmClock body (by simp [body, copyMapFieldBlock_len_pos])
-      (fun a b => match unpackPairProof b with
-        | some (phi, clist) =>
-            let m := cw * (a.length + 1) ^ kw
-            let T := ct * (a.length + 1) ^ kt
-            let psi := a.foldl (fun u bit => restrictWord bit u) phi
-            let u := (selfReduceLoopFn clist m psi).1
-            decide (BinaryMachine.evaluate p (a ++ u) T = some true)
-        | none => false) C_in K_in (by dsimp only [K_in]; omega) ?_ x w
-    intro prog base exits hInst pk a b M h1
-    set S := pk.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
-    have hSp : ∀ d ≤ K_in, S ^ d ≤ S ^ K_in := fun d hd => pow_le_pow_mono (by omega) hd
-    have hS1 : S ≤ S ^ K_in := self_le_pow (by omega) (by dsimp only [K_in]; omega)
-    have hS2 : S ^ 2 ≤ S ^ K_in := hSp 2 (by dsimp only [K_in]; omega)
-    have hS3 : S ^ 3 ≤ S ^ K_in := hSp 3 (by dsimp only [K_in]; omega)
-    have h1K : 1 ≤ S ^ K_in := Nat.one_le_pow K_in _ (by omega)
-    have h1_30K : 1 ≤ 30 ^ K_in := Nat.one_le_pow K_in 30 (by omega)
-    have hab : a.length + b.length ≤ S := by simp only [h1, pairPacket, pairProof_length, S]; omega
-    dsimp only [body] at hInst
-    have i1 := hInst.seq_left (Or.inl (by decide))
-    obtain ⟨iU, iN0, iR⟩ := hInst.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-    obtain ⟨t1, M1, ht1, e1⟩ := copyMapFieldBlock_exec [pk, a, b] rfl (by simp) (fun z => [z]) (fun _ => rfl) i1 M
-    simp only [List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e1
-    rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, unpackPairRelocBlock_len_pos])] at e1
-    have hfc3 : fieldsCost [pk, a, b] ≤ 3 * S := by simp only [fieldsCost, Nat.add_zero]; omega
-    have ht1_b : t1 ≤ 1000 * S ^ 2 := by
-      have h4 : (fieldsCost [pk, a, b] + 10) ^ 2 ≤ (4 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-      rw [Nat.mul_pow] at h4; omega
-    have hu := unpackPairRelocBlock_exec [pk, a, b] rfl iU b M1
-    have hSu : (fieldsCost [pk, a, b] + b.length + 10) ^ 3 ≤ (5 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
-    rw [Nat.mul_pow] at hSu
-    cases hup : unpackPairProof b with
-    | none =>
-        rw [hup] at hu; obtain ⟨t2, M2, ht2, e2⟩ := hu
-        rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e2
-        have h1 : 100000000 ≤ C_in := by
-          dsimp only [C_in]; exact Nat.le_trans (by omega) (Nat.le_mul_of_pos_right _ h1_30K)
-        have hC_ge := Nat.mul_le_mul_right (S ^ K_in) h1
-        simp only [hup, Bool.false_eq_true, ↓reduceIte]
-        exact ⟨_, [], _, by omega, execComp e1 (execComp e2 (passJump_exec iN0 _))⟩
-    | some pc =>
-        rcases pc with ⟨phi, clist⟩; rw [hup] at hu
-        obtain ⟨hb_eq, t2, M2, ht2, e2⟩ := hu
-        have hpc_le : phi.length + clist.length ≤ b.length := by rw [hb_eq]; simp; omega
-        rw [exits2_one, entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e2
-        have j1 := iR.seq_left (Or.inl (by decide)); have j2 := iR.seq_right.seq_left (Or.inl (by decide))
-        have j3 := iR.seq_right.seq_right.seq_left (Or.inl (by decide))
-        have j4 := iR.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-        have j5 := iR.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-        have j6 := iR.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-        have j7 := iR.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-        have j8 := iR.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-        have j9 := iR.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-        obtain ⟨iCall, iC0, iC1⟩ := iR.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-        set ws6 := [pk, a, b, b, phi, clist]
-        have hfc6 : fieldsCost ws6 ≤ 6 * S := by simp only [ws6, fieldsCost, Nat.add_zero]; omega
-        obtain ⟨t3, M3, ht3, e3⟩ := copyMapFieldBlock_exec ws6 rfl (by simp [ws6]) (fun z => [z]) (fun _ => rfl) j1 M2
-        simp only [ws6, List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e3
-        set ws7 := ws6 ++ [a]
-        obtain ⟨t4, M4, ht4, e4⟩ := copyMapFieldBlock_exec ws7 (by simp [ws7, ws6]) (by simp [ws7, ws6]) (fun z => [z]) (fun _ => rfl) j2 M3
-        have hg4 : ws7[4]'(by simp [ws7, ws6]) = phi := rfl; rw [hg4, flatMap_id_word] at e4
-        set psi := a.foldl (fun u bit => restrictWord bit u) phi
-        have hpsi_le : psi.length ≤ phi.length + 2 * a.length := SATUniversalSearch.foldl_restrictWord_length_le a phi
-        obtain ⟨t5, R5, ht5, ⟨M5, rfl⟩, e5⟩ := acrossFields1_irred_exec ws6 j3
-          (L := []) (R := encodeFields [a, phi] ++ blanks M4) (P := fun R => ∃ M5, R = encodeFields [a, psi] ++ blanks M5)
-          (Bnd := 800 * (a.length + phi.length + 10) ^ 3)
-          (fun hi => by obtain ⟨tr, Mr, htr, exr⟩ := SATUniversalSearch.applyRestrictListBlock_exec hi a phi _ M4; exact ⟨tr, _, htr, ⟨Mr, rfl⟩, by rwa [entry_of_pos SATUniversalSearch.applyRestrictListBlock_len_pos]⟩)
-        set ws8 := ws6 ++ [a, psi]
-        have hfc8 : fieldsCost ws8 ≤ 11 * S := by simp only [ws8, fieldsCost_append, fieldsCost, Nat.add_zero]; omega
-        obtain ⟨t6, M6, ht6, e6⟩ := copyMapFieldBlock_exec ws8 (by simp [ws8, ws6]) (by simp [ws8, ws6]) (fun z => [z]) (fun _ => rfl) j4 M5
-        have hg5 : ws8[5]'(by simp [ws8, ws6]) = clist := rfl; rw [hg5, flatMap_id_word] at e6
-        set m := cw * (a.length + 1) ^ kw; set um := List.replicate m true
-        have hm_le : m ≤ cw * S ^ kw := Nat.mul_le_mul_left cw (Nat.pow_le_pow_left (by omega) kw)
-        have hSkw_le : S ^ kw ≤ S ^ (kw + 1) := pow_le_pow_mono (by omega) (by omega)
-        have hS1_kw1 : S ≤ S ^ (kw + 1) := self_le_pow (by omega) (by omega)
-        have hm1 : m ≤ cw * S ^ (kw + 1) := Nat.le_trans hm_le (Nat.mul_le_mul_left _ hSkw_le)
-        obtain ⟨t7, M7, ht7, e7⟩ := pushPolyUnaryBlock_exec cw kw [pk] [b, b, phi, clist, a, psi, clist] a rfl rfl j5 M6
-        obtain ⟨t8, M8, ht8, e8⟩ := pushConstBlock_exec (ws8 ++ [clist, um]) (by simp [ws8, ws6]) [] j6 M7
-        set ws11 := ws8 ++ [clist, um, []]
-        obtain ⟨t9, M9, ht9, e9⟩ := copyMapFieldBlock_exec ws11 (by simp [ws11, ws8, ws6]) (by simp [ws11, ws8, ws6]) (fun z => [z]) (fun _ => rfl) j7 M8
-        have hg7 : ws11[7]'(by simp [ws11, ws8, ws6]) = psi := rfl; rw [hg7, flatMap_id_word] at e9
-        set res := selfReduceLoopFn clist m psi
-        have hres1_len : res.1.length = m := by simpa [res, selfReduceLoopFn] using selfReduceLoopFn_length clist m [] psi
-        have hres2_le : res.2.length ≤ psi.length + 2 * m := by
-          have hstep_len : ∀ q : Word × Word, (selfReduceStepFn clist q.1 q.2).2.length ≤ q.2.length + 2 :=
-            fun q => SATUniversalSearch.restrictWord_length_le _ q.2
-          have hstep : ∀ j, ((fun p : Word × Word => selfReduceStepFn clist p.1 p.2)^[j] ([], psi)).2.length ≤ psi.length + 2 * j := fun j => by
-            induction j with
-            | zero => simp
-            | succ j ih => rw [Function.iterate_succ_apply']; exact Nat.le_trans (hstep_len _) (by omega)
-          exact hstep m
-        obtain ⟨t10, M10, ht10, e10⟩ := satSelfReduceLoopAtBlock_exec ws8 (by simp [ws8, ws6]) j8 clist m psi M9
-        set ws12 := ws8 ++ [clist, um, res.1, res.2]
-        obtain ⟨t11, M11, ht11, e11⟩ := concat2Block_exec ws12 (by simp [ws12, ws8, ws6]) (by simp [ws12, ws8, ws6]) (by simp [ws12, ws8, ws6]) j9 M10
-        have hg1_12 : ws12[1]'(by simp [ws12, ws8, ws6]) = a := rfl
-        have hg10_12 : ws12[10]'(by simp [ws12, ws8, ws6]) = res.1 := rfl
-        rw [hg1_12, hg10_12] at e11
-        obtain ⟨t12, M12, ht12, e12⟩ := callProgWithLenBlock_exec e ct kt [pk] [b, b, phi, clist, a, psi, clist, um, res.1, res.2] a (a ++ res.1) rfl rfl rfl iCall M11
-        rw [BinaryMachine.evalCode_encode] at e12
-        rw [exits1_app, entry_seq, entry_of_pos (copyMapFieldBlock_len_pos _ _ _)] at e3
-        rw [exits1_app, entry_seq, entry_of_pos (acrossFields1_irred_len_pos _ _)] at e4
-        rw [exits1_app, entry_seq, entry_of_pos (copyMapFieldBlock_len_pos _ _ _)] at e5
-        rw [exits1_app, entry_seq, entry_of_pos (pushPolyUnaryBlock_len_pos _ _ _ _)] at e6
-        rw [exits1_app, entry_seq, entry_of_pos (pushConstBlock_len_pos _ _)] at e7
-        rw [exits1_app, entry_seq, entry_of_pos (copyMapFieldBlock_len_pos _ _ _)] at e8
-        rw [exits1_app, entry_seq, entry_of_pos (satSelfReduceLoopAtBlock_len_pos _)] at e9
-        rw [exits1_app, entry_seq, entry_of_pos (concat2Block_len_pos _ _ _)] at e10
-        rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, callProgWithLenBlock_len_pos])] at e11
-        -- Bound every step cleanly in terms of `C_in * S ^ K_in`
-        have hfc12_le : fieldsCost ws12 + (a ++ res.1).length + 10 ≤ (8 * cw + 40) * S ^ (kw + 1) := by
-          have h1 : (8 * cw + 40) * S ^ (kw + 1) = 8 * (cw * S ^ (kw + 1)) + 40 * S ^ (kw + 1) := by ring
-          simp only [ws12, fieldsCost_append, fieldsCost, um, List.length_replicate, List.length_append, hres1_len, Nat.add_zero]; omega
-        have ht3456 : t3 + t4 + t5 + t6 ≤ 5000000 * S ^ 3 := by
-          have h7 : (fieldsCost ws6 + 10) ^ 2 ≤ (8 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-          have h8 : (fieldsCost ws7 + 10) ^ 2 ≤ (10 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws7, fieldsCost_append, fieldsCost, Nat.add_zero]; omega) 2
-          have h9 : (a.length + phi.length + 10) ^ 3 ≤ (3 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
-          have h10 : (fieldsCost ws8 + 10) ^ 2 ≤ (13 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-          rw [Nat.mul_pow] at h7 h8 h9 h10; have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide)
-          have hS23 : S ^ 2 ≤ S ^ 3 := pow_le_pow_mono (by omega) (by decide); omega
-        have ht7_b : t7 ≤ pushPolyUnaryCost cw kw * 30 ^ K_in * S ^ K_in := by
-          have h30 : (fieldsCost ([pk] ++ a :: [b, b, phi, clist, a, psi, clist]) + (a.length + 1) + 10) ^ (2 * kw + 4) ≤ (30 * S) ^ K_in :=
-            Nat.le_trans (Nat.pow_le_pow_left (by simp only [fieldsCost_append, fieldsCost, Nat.add_zero] at hfc8 ⊢; omega) _)
-              (pow_le_pow_mono (by omega) (by dsimp only [K_in]; omega))
-          rw [Nat.mul_pow] at h30; rw [Nat.mul_assoc]; exact Nat.le_trans ht7 (Nat.mul_le_mul_left _ h30)
-        have ht8911 : t8 + t9 + t11 ≤ 500000 * (8 * cw + 40) ^ 2 * S ^ K_in := by
-          have h1 : (8 * cw + 40) * S ^ (kw + 1) = 8 * (cw * S ^ (kw + 1)) + 40 * S ^ (kw + 1) := by ring
-          have hfc11 : fieldsCost ws11 + 10 ≤ (8 * cw + 40) * S ^ (kw + 1) := by
-            simp only [ws11, fieldsCost_append, fieldsCost, um, List.length_replicate, List.length_nil, Nat.add_zero]; omega
-          have hsq11 : (fieldsCost ws11 + 10) ^ 2 ≤ (8 * cw + 40) ^ 2 * S ^ K_in := by
-            have := Nat.pow_le_pow_left hfc11 2; rw [Nat.mul_pow, ← Nat.pow_mul] at this
-            exact Nat.le_trans this (Nat.mul_le_mul_left _ (hSp ((kw + 1) * 2) (by dsimp only [K_in]; omega)))
-          have hsq12 : (fieldsCost ws12 + 10) ^ 2 ≤ (8 * cw + 40) ^ 2 * S ^ K_in := by
-            have := Nat.pow_le_pow_left (by omega : fieldsCost ws12 + 10 ≤ (8 * cw + 40) * S ^ (kw + 1)) 2
-            rw [Nat.mul_pow, ← Nat.pow_mul] at this
-            exact Nat.le_trans this (Nat.mul_le_mul_left _ (hSp ((kw + 1) * 2) (by dsimp only [K_in]; omega)))
-          have hlin8 : t8 ≤ 100 * (8 * cw + 40) ^ 2 * S ^ K_in := by
-            have h8s : fieldsCost (ws8 ++ [clist, um]) ≤ (8 * cw + 40) * S ^ (kw + 1) := by
-              simp only [fieldsCost_append, fieldsCost, um, List.length_replicate, Nat.add_zero]; omega
-            have h1_c : 1 ≤ (8 * cw + 40) ^ 2 := Nat.one_le_pow 2 _ (by omega)
-            have h1_cs : 1 ≤ (8 * cw + 40) ^ 2 * S ^ K_in := Nat.mul_pos h1_c h1K
-            have h8sq : (8 * cw + 40) * S ^ (kw + 1) ≤ (8 * cw + 40) ^ 2 * S ^ K_in := by
-              have ha : S ^ (kw + 1) ≤ S ^ K_in := hSp (kw + 1) (by dsimp only [K_in]; omega)
-              have hb : (8 * cw + 40) ≤ (8 * cw + 40) ^ 2 := self_le_pow (by omega) (by decide)
-              exact Nat.mul_le_mul hb ha
-            have h100 : 100 * (8 * cw + 40) ^ 2 * S ^ K_in = 100 * ((8 * cw + 40) ^ 2 * S ^ K_in) := Nat.mul_assoc ..
-            simp only [List.length_nil] at ht8; omega
-          have h500 : 500000 * (8 * cw + 40) ^ 2 * S ^ K_in = 500000 * ((8 * cw + 40) ^ 2 * S ^ K_in) := Nat.mul_assoc ..
-          have h100' : 100 * (8 * cw + 40) ^ 2 * S ^ K_in = 100 * ((8 * cw + 40) ^ 2 * S ^ K_in) := Nat.mul_assoc ..
-          omega
-        have ht10_b : t10 ≤ 40000000000 * (cw + 20) ^ 5 * S ^ K_in := by
-          have hS_sr : fieldsCost ws8 + clist.length + m + psi.length + 10 ≤ (cw + 20) * S ^ (kw + 1) := by
-            have h1 : (cw + 20) * S ^ (kw + 1) = cw * S ^ (kw + 1) + 20 * S ^ (kw + 1) := Nat.add_mul ..
-            omega
-          have hp := Nat.pow_le_pow_left hS_sr 5; rw [Nat.mul_pow, ← Nat.pow_mul] at hp
-          have hle := Nat.le_trans hp (Nat.mul_le_mul_left _ (hSp ((kw + 1) * 5) (by dsimp only [K_in]; omega)))
-          rw [Nat.mul_assoc]; exact Nat.le_trans ht10 (Nat.mul_le_mul_left _ hle)
-        have ht12_b : t12 ≤ C_sim * (8 * cw + 40) ^ (10 * kt + 14) * S ^ K_in := by
-          have hfc_eq : fieldsCost ([pk] ++ a :: [b, b, phi, clist, a, psi, clist, um, res.1, res.2]) = fieldsCost ws12 := by
-            simp [ws12, ws8, ws6, fieldsCost_append, fieldsCost]
-          rw [hfc_eq] at ht12
-          have hp := Nat.pow_le_pow_left hfc12_le (10 * kt + 14)
-          rw [Nat.mul_pow, ← Nat.pow_mul] at hp
-          have hle := Nat.le_trans hp (Nat.mul_le_mul_left _ (hSp ((kw + 1) * (10 * kt + 14)) (by dsimp only [K_in]; omega)))
-          rw [Nat.mul_assoc]; exact Nat.le_trans ht12 (Nat.mul_le_mul_left _ hle)
-        have htot : t1 + t2 + (t3 + t4 + t5 + t6) + t7 + (t8 + t9 + t11) + t10 + t12 + 1 ≤ C_in * S ^ K_in := by
-          have hC_exp : C_in * S ^ K_in =
-              pushPolyUnaryCost cw kw * 30 ^ K_in * S ^ K_in +
-              40000000000 * (cw + 20) ^ 5 * 30 ^ K_in * S ^ K_in +
-              C_sim * (8 * cw + 40) ^ (10 * kt + 14) * 30 ^ K_in * S ^ K_in +
-              500000 * (8 * cw + 40) ^ 2 * 30 ^ K_in * S ^ K_in +
-              100000000 * 30 ^ K_in * S ^ K_in := by dsimp only [C_in]; simp only [Nat.add_mul]
-          have g2 := Nat.mul_le_mul_right (S ^ K_in) (Nat.le_mul_of_pos_right (40000000000 * (cw + 20) ^ 5) h1_30K)
-          have g3 := Nat.mul_le_mul_right (S ^ K_in) (Nat.le_mul_of_pos_right (C_sim * (8 * cw + 40) ^ (10 * kt + 14)) h1_30K)
-          have g4 := Nat.mul_le_mul_right (S ^ K_in) (Nat.le_mul_of_pos_right (500000 * (8 * cw + 40) ^ 2) h1_30K)
-          have g5 := Nat.mul_le_mul_right (S ^ K_in) (Nat.le_mul_of_pos_right 100000000 h1_30K)
-          omega
-        have h5a : encodeFields ws6 ++ (encodeFields [a, phi] ++ blanks M4) = encodeFields (ws7 ++ [phi]) ++ blanks M4 := by
-          rw [show ([a, phi] : List Word) = [a] ++ [phi] from rfl, ef_app]; simp only [ws7, ef_app, List.append_assoc]
-        have h5b : encodeFields ws6 ++ (encodeFields [a, psi] ++ blanks M5) = encodeFields ws8 ++ blanks M5 := by
-          dsimp only [ws8]; rw [ef_app]
-        rw [h5a, h5b] at e5
-        have eA := execComp e1 (execComp e2 (execComp e3 (execComp e4 (execComp e5 e6))))
-        have eB := execComp (by simpa only [ws8, ws6, List.append_assoc, List.cons_append, List.nil_append] using e7)
-          (execComp e8 (execComp (by simpa only [ws11, List.append_assoc, List.cons_append, List.nil_append] using e9)
-            (execComp (by simpa only [ws11, List.append_assoc, List.cons_append, List.nil_append] using e10)
-              (execComp (by simpa only [ws12, List.append_assoc, List.cons_append, List.nil_append] using e11)
-                (by simpa only [ws12, ws8, ws6, List.append_assoc, List.cons_append, List.nil_append] using e12)))))
-        have eAB := execComp eA eB
-        by_cases hd : BinaryMachine.evaluate p (a ++ res.1) (ct * (a.length + 1) ^ kt) = some true
-        · have hd' : BinaryMachine.evaluate p (a ++ (selfReduceLoopFn clist m (a.foldl (fun u bit => restrictWord bit u) phi)).1) (ct * (a.length + 1) ^ kt) = some true := hd
-          simp only [hd, hd', decide_true, ↓reduceIte, exits2_one] at eAB ⊢
-          rw [entry_of_pos (passJump_len_pos (1 : Fin 2))] at eAB
-          refine ⟨_, [], _, ?_, execComp eAB (passJump_exec iC1 _)⟩; omega
-        · have hd' : ¬ BinaryMachine.evaluate p (a ++ (selfReduceLoopFn clist m (a.foldl (fun u bit => restrictWord bit u) phi)).1) (ct * (a.length + 1) ^ kt) = some true := hd
-          simp only [decide_eq_false hd, decide_eq_false hd', Bool.false_eq_true, ↓reduceIte, exits2_zero] at eAB ⊢
-          rw [entry_of_pos (passJump_len_pos (0 : Fin 2))] at eAB
-          refine ⟨_, [], _, ?_, execComp eAB (passJump_exec iC0 _)⟩; omega
+  obtain ⟨p_onp, C_onp, K_in, honp_spec⟩ := npSlicesProg_spec p cw kw ct kt
   -- Construct oblivious witness `w_n := pairPacket phi_n clist_n` for each `n`!
   let A_phi := p.length + cw + ct + 4; let K_phi := max (max 1 kw) kt
   let B_M := 91000000 * A_phi ^ 6; let K_M := 6 * K_phi
@@ -735,7 +753,7 @@ private theorem checkExactPolyLenBlock_exec {p : Program} (c k : Nat) (preL preR
   have hls : lenSrc.length + 1 ≤ S := by simp only [S, pre, fieldsCost_append, fieldsCost, Nat.add_zero]; omega
   have hB_le : B ≤ (c + 1) * S ^ k := Nat.le_trans (Nat.mul_le_mul_left c (Nat.pow_le_pow_left hls k)) (Nat.mul_le_mul_right _ (by omega))
   unfold checkExactPolyLenBlock at h
-  have i1 := h.seq_left (Or.inl (by decide)); have i2 := h.seq_right.seq_left (Or.inl (by decide))
+  have i1 := sl h; have i2 := sl h.seq_right
   obtain ⟨iCmp, iC0, iC1, iC2⟩ := SATUniversalSearch.seq3_parts h.seq_right.seq_right (Or.inl (by decide)) (Or.inl (by decide)) (Or.inl (by decide))
   obtain ⟨t1, M1, ht1, e1⟩ := copyMapFieldBlock_exec (pre ++ [w]) hprew_len (by omega) (fun _ => [true]) (fun _ => rfl) i1 M
   set pw := pre ++ [w]
@@ -859,7 +877,648 @@ private theorem pad_poly_le (c k : Nat) (x y u : Word) (hxy : x.length ≤ y.len
   have h3 : (2 * c + 2) * (y.length + 1) ^ k = 2 * (c * (y.length + 1) ^ k) + 2 * (y.length + 1) ^ k := by ring
   omega
 
-set_option maxHeartbeats 2400000 in
+-- Stage 1: Refuter program `p_ref` on `z ++ w_pad` (when `z = triplePacket x u []`, `z ++ w_pad = triplePacket x u w_pad`).
+-- Unpack `(x, u, w_pad)`, unpack `w_pad = (v, _)`, check `|v| ≤ c₂ * (|x| + 1)^k₂`, call `p (triplePacket x u v)` and negate!
+private def sigma2RefBody (p : BinaryMachine.Program) (c₂ k₂ ct kt : Nat) : Block 2 :=
+  (unpackPairRelocBlock 0).seq2 (passJump 0)
+    ((copyMapFieldBlock 3 2 (fun z => [z])).seq
+      ((unpackPairRelocBlock 3).seq2 (passJump 0)
+        ((copyMapFieldBlock 6 5 (fun z => [z])).seq
+          ((unpackPairRelocBlock 6).seq2 (passJump 0)
+            ((copyMapFieldBlock 9 7 (fun z => [z])).seq
+              ((checkPolyLenBlock c₂ k₂ 1 8 9).seq2 (passJump 0)
+                ((packTripleCallBlock p ct kt false 10 1 4 7).seq2
+                  (passJump 1) (passJump 0))))))))
+
+private theorem sigma2RefProg_spec (p : BinaryMachine.Program) (c₂ k₂ ct kt : Nat) :
+    ∃ (p_ref : BinaryMachine.Program) (C_r K_r : Nat),
+      ∀ xs : Word,
+        BinaryMachine.evaluate p_ref xs (bmClock C_r K_r xs) =
+          some (match unpackPairProof xs with
+            | some (x, uw) => (match unpackPairProof uw with
+              | some (u, w_pad) => (match unpackPairProof w_pad with
+                | some (v, _) => if v.length ≤ c₂ * (x.length + 1) ^ k₂ then
+                    !decide (BinaryMachine.evaluate p (triplePacket x u v) (bmClock ct kt (triplePacket x u v)) = some true)
+                  else false
+                | none => false)
+              | none => false)
+            | none => false) := by
+  set K_r := max (max 3 (2 * k₂ + 4)) (10 * kt + 14)
+  set C_r_in := checkPolyLenCost c₂ k₂ * 20 ^ K_r + packTripleCallCost p ct kt * 20 ^ K_r + 100000000
+  refine ⟨blockToProg (sigma2RefBody p c₂ k₂ ct kt) false, C_r_in * 5 ^ K_r + 3, K_r, fun xs => ?_⟩
+  refine blockToProg_bmClock (sigma2RefBody p c₂ k₂ ct kt) (by simp [sigma2RefBody])
+    (fun w => match unpackPairProof w with
+      | some (x, uw) => (match unpackPairProof uw with
+        | some (u, w_pad) => (match unpackPairProof w_pad with
+          | some (v, _) => if v.length ≤ c₂ * (x.length + 1) ^ k₂ then
+              !decide (BinaryMachine.evaluate p (triplePacket x u v) (bmClock ct kt (triplePacket x u v)) = some true)
+            else false
+          | none => false)
+        | none => false)
+      | none => false) C_r_in K_r ?_ xs
+  intro prog base exits hInst w _
+  set S := w.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
+  have hSp : ∀ d ≤ K_r, S ^ d ≤ S ^ K_r := fun d hd => pow_le_pow_mono (by omega) hd
+  have hS2 : S ^ 2 ≤ S ^ K_r := hSp 2 (by dsimp only [K_r]; omega)
+  have hS3 : S ^ 3 ≤ S ^ K_r := hSp 3 (by dsimp only [K_r]; omega)
+  have h1K : 1 ≤ S ^ K_r := Nat.one_le_pow K_r _ (by omega)
+  have hCr_exp : C_r_in * S ^ K_r =
+      checkPolyLenCost c₂ k₂ * 20 ^ K_r * S ^ K_r + packTripleCallCost p ct kt * 20 ^ K_r * S ^ K_r + 100000000 * S ^ K_r := by
+    dsimp only [C_r_in]; rw [Nat.add_mul, Nat.add_mul]
+  dsimp only [sigma2RefBody] at hInst
+  obtain ⟨iU1, iN0, iR1⟩ := s2p hInst
+  have hu1 := unpackPairRelocBlock_exec [] rfl iU1 w 0
+  cases hup1 : unpackPairProof w with
+  | none =>
+      rw [hup1] at hu1; obtain ⟨t1, M1, ht1, e1⟩ := hu1
+      rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e1
+      simp only [fieldsCost, Nat.zero_add] at ht1; change t1 ≤ 20000 * S ^ 3 at ht1
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      refine ⟨_, [], _, ?_, execComp e1 (passJump_exec iN0 _)⟩
+      clear * - ht1 hS3 h1K hCr_exp; omega
+  | some xuw =>
+      rcases xuw with ⟨x, uw⟩; rw [hup1] at hu1; obtain ⟨hw_eq, t1, M1, ht1, e1⟩ := hu1
+      simp only [fieldsCost, Nat.zero_add] at ht1; change t1 ≤ 20000 * S ^ 3 at ht1
+      have hlen1 : x.length + uw.length ≤ w.length := by rw [hw_eq, pairProof_length]; omega
+      rw [exits2_one, entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e1
+      have iC1 := sl iR1
+      obtain ⟨iU2, iN1, iR2⟩ := s2p iR1.seq_right
+      obtain ⟨t2, M2, ht2, e2⟩ := copyMapFieldBlock_exec [w, x, uw] rfl (by simp) (fun z => [z]) (fun _ => rfl) iC1 M1
+      simp only [List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e2
+      rw [exits1_app, entry_of_pos (by simp [Block.seq2_len])] at e2
+      have hu2 := unpackPairRelocBlock_exec [w, x, uw] rfl iU2 uw M2
+      have hfc3 : fieldsCost [w, x, uw] ≤ 3 * S := by simp only [fieldsCost, Nat.add_zero]; omega
+      have hSu2 : (fieldsCost [w, x, uw] + uw.length + 10) ^ 3 ≤ (5 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
+      have hSc2 : (fieldsCost [w, x, uw] + 10) ^ 2 ≤ (4 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+      rw [Nat.mul_pow] at hSu2 hSc2
+      have e12 := execComp (by simpa only [List.nil_append, List.cons_append] using e1) e2
+      cases hup2 : unpackPairProof uw with
+      | none =>
+          rw [hup2] at hu2; obtain ⟨t3, M3, ht3, e3⟩ := hu2
+          rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e3
+          simp only [hup2, Bool.false_eq_true, ↓reduceIte]
+          refine ⟨_, [], _, ?_, execComp e12 (execComp e3 (passJump_exec iN1 _))⟩
+          clear * - ht1 ht2 hSc2 ht3 hSu2 hS2 hS3 h1K hCr_exp; omega
+      | some uwp =>
+          rcases uwp with ⟨u, w_pad⟩; rw [hup2] at hu2; obtain ⟨huw_eq, t3, M3, ht3, e3⟩ := hu2
+          have hlen2 : u.length + w_pad.length ≤ uw.length := by rw [huw_eq, pairProof_length]; omega
+          rw [exits2_one, entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e3
+          have iC2 := sl iR2
+          obtain ⟨iU3, iN2, iR3⟩ := s2p iR2.seq_right
+          set ws6 := [w, x, uw, uw, u, w_pad]
+          have hfc6 : fieldsCost ws6 ≤ 6 * S := by simp only [ws6, fieldsCost, Nat.add_zero]; omega
+          obtain ⟨t4, M4, ht4, e4⟩ := copyMapFieldBlock_exec ws6 rfl (by simp [ws6]) (fun z => [z]) (fun _ => rfl) iC2 M3
+          simp only [ws6, List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e4
+          rw [exits1_app, entry_of_pos (by simp [Block.seq2_len])] at e4
+          have hu3 := unpackPairRelocBlock_exec ws6 rfl iU3 w_pad M4
+          have hSu3 : (fieldsCost ws6 + w_pad.length + 10) ^ 3 ≤ (8 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
+          have hSc4 : (fieldsCost ws6 + 10) ^ 2 ≤ (7 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+          rw [Nat.mul_pow] at hSu3 hSc4
+          have e14 := execComp e12 (execComp (by simpa only [ws6, List.append_assoc, List.cons_append, List.nil_append] using e3) e4)
+          cases hup3 : unpackPairProof w_pad with
+          | none =>
+              rw [hup3] at hu3; obtain ⟨t5, M5, ht5, e5⟩ := hu3
+              rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e5
+              simp only [hup2, hup3, Bool.false_eq_true, ↓reduceIte]
+              refine ⟨_, [], _, ?_, execComp e14 (execComp e5 (passJump_exec iN2 _))⟩
+              clear * - ht1 ht2 hSc2 ht3 hSu2 ht4 hSc4 ht5 hSu3 hS2 hS3 h1K hCr_exp; omega
+          | some vr =>
+              rcases vr with ⟨v, r⟩; rw [hup3] at hu3; obtain ⟨hwp_eq, t5, M5, ht5, e5⟩ := hu3
+              simp only [hup2, hup3]
+              have hlen3 : v.length + r.length ≤ w_pad.length := by rw [hwp_eq, pairProof_length]; omega
+              rw [exits2_one, entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e5
+              have iC3 := sl iR3
+              obtain ⟨iChk, iN3, iCall⟩ := s2p iR3.seq_right
+              set ws9 := ws6 ++ [w_pad, v, r]
+              have hfc9 : fieldsCost ws9 ≤ 10 * S := by simp only [ws9, fieldsCost_append, fieldsCost, Nat.add_zero]; omega
+              obtain ⟨t6, M6, ht6, e6⟩ := copyMapFieldBlock_exec ws9 (by simp [ws9, ws6]) (by simp) (fun z => [z]) (fun _ => rfl) iC3 M5
+              have hg7 : ws9[7]'(by simp [ws9, ws6]) = v := rfl
+              rw [hg7, flatMap_id_word, exits1_app, entry_of_pos (by simp [Block.seq2_len])] at e6
+              have hSc6 : (fieldsCost ws9 + 10) ^ 2 ≤ (11 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+              rw [Nat.mul_pow] at hSc6
+              obtain ⟨t7, M7, ht7, e7⟩ := checkPolyLenBlock_exec c₂ k₂ [w] [uw, uw, u, w_pad, w_pad, v, r] x v rfl rfl rfl iChk M6
+              have ht7_b : t7 ≤ checkPolyLenCost c₂ k₂ * 20 ^ K_r * S ^ K_r :=
+                mul_pow_le_bound ht7 (by simp only [fieldsCost_append, fieldsCost, Nat.add_zero] at hfc9 ⊢; omega) (by omega) (by dsimp only [K_r]; omega)
+              have e17 := execComp e14 (execComp (by simpa only [ws9, List.append_assoc] using e5) (execComp e6 (by simpa only [ws9, ws6, List.append_assoc, List.cons_append, List.nil_append] using e7)))
+              by_cases hvle : v.length ≤ c₂ * (x.length + 1) ^ k₂
+              · simp only [hvle, ↓reduceIte, exits2_one] at e17 ⊢
+                rw [entry_of_pos (by simp [Block.seq2_len])] at e17
+                obtain ⟨iTr, iNeg0, iNeg1⟩ := s2p iCall
+                set ws10 := ws9 ++ [v]
+                obtain ⟨t8, M8, ht8, e8⟩ := packTripleCallBlock_exec p ct kt false ws10 (by simp [ws10, ws9, ws6]) (by simp) (by simp) (by simp) iTr M7
+                have hg1_10 : ws10[1]'(by simp [ws10, ws9, ws6]) = x := rfl
+                have hg4_10 : ws10[4]'(by simp [ws10, ws9, ws6]) = u := rfl
+                have hg7_10 : ws10[7]'(by simp [ws10, ws9, ws6]) = v := rfl
+                rw [hg1_10, hg4_10, hg7_10] at e8; simp only [Bool.false_eq_true, ↓reduceIte] at e8
+                have ht8_b : t8 ≤ packTripleCallCost p ct kt * 20 ^ K_r * S ^ K_r :=
+                  mul_pow_le_bound ht8 (by simp only [ws10, fieldsCost_append, fieldsCost, Nat.add_zero]; omega) (by omega) (by dsimp only [K_r]; omega)
+                have e_pre := execComp e17 (by simpa only [ws10, ws9, ws6, List.append_assoc, List.cons_append, List.nil_append] using e8)
+                have hcall_bnd : t1 + t2 + (t3 + t4) + (t5 + (t6 + t7)) + t8 + 1 ≤ C_r_in * S ^ K_r := by
+                  clear * - ht1 ht2 hSc2 ht3 hSu2 ht4 hSc4 ht5 hSu3 ht6 hSc6 ht7_b ht8_b hS2 hS3 h1K hCr_exp; omega
+                by_cases hev : BinaryMachine.evaluate p (triplePacket x u v) (bmClock ct kt (triplePacket x u v)) = some true
+                · simp only [hev, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, exits2_one] at e_pre ⊢
+                  refine ⟨_, [], _, hcall_bnd, jumpExec e_pre iNeg1⟩
+                · simp only [hev, ↓reduceIte, exits2_zero] at e_pre
+                  simp only [decide_eq_false hev, Bool.not_false, ↓reduceIte]
+                  refine ⟨_, [], _, hcall_bnd, jumpExec e_pre iNeg0⟩
+              · simp only [hvle, ↓reduceIte, exits2_zero, Bool.false_eq_true] at e17 ⊢
+                refine ⟨_, [], _, ?_, jumpExec e17 iN3⟩
+                clear * - ht1 ht2 hSc2 ht3 hSu2 ht4 hSc4 ht5 hSu3 ht6 hSc6 ht7_b hS2 hS3 h1K hCr_exp; omega
+
+-- Stage 2: Generator program `p_gen` on `y ++ w_pad` (when `y = triplePacket x W_V []`, `y ++ w_pad = triplePacket x W_V w_pad`).
+-- Unpack `(x, W_V, w_pad)`, unpack `w_pad = (u, _)`, check `|u| ≤ c₁ * (|x| + 1)^k₁`,
+-- build `z = triplePacket x u []`, look up `w_V := nthWordList z.length W_V`:
+-- if `none` or `|w_V| > cw_V * (|z| + 1)^kw_V` -> ACCEPT (`true`), else call `p_V (pairPacket z w_V)` and NEGATE!
+-- Tape layout inside `blockToProg`:
+--   0: w, 1: x, 2: W_V_wpad, 3: W_V_wpad_c, 4: W_V, 5: w_pad, 6: w_pad_c, 7: u, 8: r,
+--   9: u_c (for checkPolyLen), 10: [] (nil), 11: pairPacket u [], 12: z = triplePacket x u [],
+--   13: W_V_c, 14: 1^{|z|}, 15: w_V (from nthWordListAtBlock 13)!
+private def sigma2GenBody (c₁ k₁ cw_V kw_V : Nat) (p_V : BinaryMachine.Program) (ct_V kt_V : Nat) : Block 2 :=
+  (unpackPairRelocBlock 0).seq2 (passJump 0)
+    ((copyMapFieldBlock 3 2 (fun b => [b])).seq
+      ((unpackPairRelocBlock 3).seq2 (passJump 0)
+        ((copyMapFieldBlock 6 5 (fun b => [b])).seq
+          ((unpackPairRelocBlock 6).seq2 (passJump 0)
+            ((copyMapFieldBlock 9 7 (fun b => [b])).seq
+              ((checkPolyLenBlock c₁ k₁ 1 8 9).seq2 (passJump 0)
+                ((pushConstBlock 10 []).seq
+                  ((buildPairFieldBlock 11 7 10).seq
+                    ((buildPairFieldBlock 12 1 11).seq
+                      ((copyMapFieldBlock 13 4 (fun b => [b])).seq
+                        ((copyMapFieldBlock 14 12 (fun _ => [true])).seq
+                          ((nthWordListAtBlock 13).seq2 (passJump 1)
+                            ((checkPolyLenBlock cw_V kw_V 12 3 15).seq2 (passJump 1)
+                              ((packPairCallBlock p_V ct_V kt_V 16 12 15).seq2
+                                (passJump 1) (passJump 0)))))))))))))))
+
+private theorem sigma2GenProg_spec (c₁ k₁ cw_V kw_V : Nat) (p_V : BinaryMachine.Program) (ct_V kt_V : Nat) :
+    ∃ (p_gen : BinaryMachine.Program) (C_g K_g : Nat),
+      ∀ xs : Word,
+        BinaryMachine.evaluate p_gen xs (bmClock C_g K_g xs) =
+          some (match unpackPairProof xs with
+            | some (x, Ww) => (match unpackPairProof Ww with
+              | some (W_V, w_pad) => (match unpackPairProof w_pad with
+                | some (u, _) => if u.length ≤ c₁ * (x.length + 1) ^ k₁ then
+                    let z := triplePacket x u []
+                    match nthWordList z.length W_V with
+                    | some w_V => if w_V.length ≤ cw_V * (z.length + 1) ^ kw_V then
+                        !decide (BinaryMachine.evaluate p_V (pairPacket z w_V) (bmClock ct_V kt_V (pairPacket z w_V)) = some true)
+                      else true
+                    | none => true
+                  else false
+                | none => false)
+              | none => false)
+            | none => false) := by
+  set K_g := max (max (max 4 (2 * k₁ + 4)) (2 * kw_V + 4)) (10 * kt_V + 14)
+  set C_g_in := checkPolyLenCost c₁ k₁ * 40 ^ K_g + checkPolyLenCost cw_V kw_V * 40 ^ K_g +
+    packPairCallCost p_V ct_V kt_V * 40 ^ K_g + 2000000000000
+  refine ⟨blockToProg (sigma2GenBody c₁ k₁ cw_V kw_V p_V ct_V kt_V) false, C_g_in * 5 ^ K_g + 3, K_g, fun xs => ?_⟩
+  refine blockToProg_bmClock (sigma2GenBody c₁ k₁ cw_V kw_V p_V ct_V kt_V) (by simp [sigma2GenBody])
+    (fun w => match unpackPairProof w with
+      | some (x, Ww) => (match unpackPairProof Ww with
+        | some (W_V, w_pad) => (match unpackPairProof w_pad with
+          | some (u, _) => if u.length ≤ c₁ * (x.length + 1) ^ k₁ then
+              let z := triplePacket x u []
+              match nthWordList z.length W_V with
+              | some w_V => if w_V.length ≤ cw_V * (z.length + 1) ^ kw_V then
+                  !decide (BinaryMachine.evaluate p_V (pairPacket z w_V) (bmClock ct_V kt_V (pairPacket z w_V)) = some true)
+                else true
+              | none => true
+            else false
+          | none => false)
+        | none => false)
+      | none => false) C_g_in K_g ?_ xs
+  intro prog base exits hInst w _
+  set S := w.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
+  have hSp : ∀ d ≤ K_g, S ^ d ≤ S ^ K_g := fun d hd => pow_le_pow_mono (by omega) hd
+  have hS1 : S ≤ S ^ K_g := self_le_pow (by omega) (by dsimp only [K_g]; omega)
+  have hS2 : S ^ 2 ≤ S ^ K_g := hSp 2 (by dsimp only [K_g]; omega)
+  have hS3 : S ^ 3 ≤ S ^ K_g := hSp 3 (by dsimp only [K_g]; omega)
+  have hS4 : S ^ 4 ≤ S ^ K_g := hSp 4 (by dsimp only [K_g]; omega)
+  have h1K : 1 ≤ S ^ K_g := Nat.one_le_pow K_g _ (by omega)
+  have hCg_exp : C_g_in * S ^ K_g = checkPolyLenCost c₁ k₁ * 40 ^ K_g * S ^ K_g +
+      checkPolyLenCost cw_V kw_V * 40 ^ K_g * S ^ K_g + packPairCallCost p_V ct_V kt_V * 40 ^ K_g * S ^ K_g +
+      2000000000000 * S ^ K_g := by dsimp only [C_g_in]; rw [Nat.add_mul, Nat.add_mul, Nat.add_mul]
+  dsimp only [sigma2GenBody] at hInst
+  obtain ⟨iU1, iN0, iR1⟩ := s2p hInst
+  have hu1 := unpackPairRelocBlock_exec [] rfl iU1 w 0
+  cases hup1 : unpackPairProof w with
+  | none =>
+      rw [hup1] at hu1; obtain ⟨t1, M1, ht1, e1⟩ := hu1
+      rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e1
+      simp only [fieldsCost, Nat.zero_add] at ht1; change t1 ≤ 20000 * S ^ 3 at ht1
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      refine ⟨_, [], _, ?_, execComp e1 (passJump_exec iN0 _)⟩
+      clear * - ht1 hS3 h1K hCg_exp; omega
+  | some xWw =>
+      rcases xWw with ⟨x, Ww⟩; rw [hup1] at hu1; obtain ⟨hw_eq, t1, M1, ht1, e1⟩ := hu1
+      simp only [fieldsCost, Nat.zero_add] at ht1; change t1 ≤ 20000 * S ^ 3 at ht1
+      have hlen1 : x.length + Ww.length ≤ w.length := by rw [hw_eq, pairProof_length]; omega
+      rw [exits2_one, entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e1
+      have iC1 := sl iR1
+      obtain ⟨iU2, iN1, iR2⟩ := s2p iR1.seq_right
+      obtain ⟨t2, M2, ht2, e2⟩ := copyMapFieldBlock_exec [w, x, Ww] rfl (by simp) (fun b => [b]) (fun _ => rfl) iC1 M1
+      simp only [List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e2
+      rw [exits1_app, entry_of_pos (by simp [Block.seq2_len])] at e2
+      have hu2 := unpackPairRelocBlock_exec [w, x, Ww] rfl iU2 Ww M2
+      have hfc3 : fieldsCost [w, x, Ww] ≤ 3 * S := by simp only [fieldsCost, Nat.add_zero]; omega
+      have hSu2 : (fieldsCost [w, x, Ww] + Ww.length + 10) ^ 3 ≤ (5 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
+      have hSc2 : (fieldsCost [w, x, Ww] + 10) ^ 2 ≤ (4 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+      rw [Nat.mul_pow] at hSu2 hSc2
+      have e12 := execComp (by simpa only [List.nil_append, List.cons_append] using e1) e2
+      cases hup2 : unpackPairProof Ww with
+      | none =>
+          rw [hup2] at hu2; obtain ⟨t3, M3, ht3, e3⟩ := hu2
+          rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e3
+          simp only [hup2, Bool.false_eq_true, ↓reduceIte]
+          refine ⟨_, [], _, ?_, execComp e12 (execComp e3 (passJump_exec iN1 _))⟩
+          clear * - ht1 ht2 hSc2 ht3 hSu2 hS2 hS3 h1K hCg_exp; omega
+      | some Wwp =>
+          rcases Wwp with ⟨W_V, w_pad⟩; rw [hup2] at hu2; obtain ⟨hWw_eq, t3, M3, ht3, e3⟩ := hu2
+          have hlen2 : W_V.length + w_pad.length ≤ Ww.length := by rw [hWw_eq, pairProof_length]; omega
+          rw [exits2_one, entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e3
+          have iC2 := sl iR2
+          obtain ⟨iU3, iN2, iR3⟩ := s2p iR2.seq_right
+          set ws6 := [w, x, Ww, Ww, W_V, w_pad]
+          have hfc6 : fieldsCost ws6 ≤ 6 * S := by simp only [ws6, fieldsCost, Nat.add_zero]; omega
+          obtain ⟨t4, M4, ht4, e4⟩ := copyMapFieldBlock_exec ws6 rfl (by simp [ws6]) (fun b => [b]) (fun _ => rfl) iC2 M3
+          simp only [ws6, List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e4
+          rw [exits1_app, entry_of_pos (by simp [Block.seq2_len])] at e4
+          have hu3 := unpackPairRelocBlock_exec ws6 rfl iU3 w_pad M4
+          have hSu3 : (fieldsCost ws6 + w_pad.length + 10) ^ 3 ≤ (8 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
+          have hSc4 : (fieldsCost ws6 + 10) ^ 2 ≤ (7 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+          rw [Nat.mul_pow] at hSu3 hSc4
+          have e14 := execComp e12 (execComp (by simpa only [ws6, List.append_assoc, List.cons_append, List.nil_append] using e3) e4)
+          cases hup3 : unpackPairProof w_pad with
+          | none =>
+              rw [hup3] at hu3; obtain ⟨t5, M5, ht5, e5⟩ := hu3
+              rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e5
+              simp only [hup2, hup3, Bool.false_eq_true, ↓reduceIte]
+              refine ⟨_, [], _, ?_, execComp e14 (execComp e5 (passJump_exec iN2 _))⟩
+              clear * - ht1 ht2 hSc2 ht3 hSu2 ht4 hSc4 ht5 hSu3 hS2 hS3 h1K hCg_exp; omega
+          | some ur =>
+              rcases ur with ⟨u, r⟩; rw [hup3] at hu3; obtain ⟨hwp_eq, t5, M5, ht5, e5⟩ := hu3
+              simp only [hup2, hup3]
+              have hlen3 : u.length + r.length ≤ w_pad.length := by rw [hwp_eq, pairProof_length]; omega
+              rw [exits2_one, entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e5
+              have iC3 := sl iR3
+              obtain ⟨iChk1, iN3, iR4⟩ := s2p iR3.seq_right
+              set ws9 := ws6 ++ [w_pad, u, r]
+              have hfc9 : fieldsCost ws9 ≤ 10 * S := by simp only [ws9, fieldsCost_append, fieldsCost, Nat.add_zero]; omega
+              obtain ⟨t6, M6, ht6, e6⟩ := copyMapFieldBlock_exec ws9 (by simp [ws9, ws6]) (by simp) (fun b => [b]) (fun _ => rfl) iC3 M5
+              have hg7 : ws9[7]'(by simp [ws9, ws6]) = u := rfl
+              rw [hg7, flatMap_id_word, exits1_app, entry_of_pos (by simp [Block.seq2_len])] at e6
+              have hSc6 : (fieldsCost ws9 + 10) ^ 2 ≤ (11 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+              rw [Nat.mul_pow] at hSc6
+              obtain ⟨t7, M7, ht7, e7⟩ := checkPolyLenBlock_exec c₁ k₁ [w] [Ww, Ww, W_V, w_pad, w_pad, u, r] x u rfl rfl rfl iChk1 M6
+              have ht7_b : t7 ≤ checkPolyLenCost c₁ k₁ * 40 ^ K_g * S ^ K_g :=
+                mul_pow_le_bound ht7 (by simp only [fieldsCost_append, fieldsCost, Nat.add_zero] at hfc9 ⊢; omega) (by omega) (by dsimp only [K_g]; omega)
+              have e17 := execComp e14 (execComp (by simpa only [ws9, List.append_assoc] using e5) (execComp e6 (by simpa only [ws9, ws6, List.append_assoc, List.cons_append, List.nil_append] using e7)))
+              by_cases hule : u.length ≤ c₁ * (x.length + 1) ^ k₁
+              · simp only [hule, ↓reduceIte, exits2_one] at e17 ⊢
+                rw [entry_of_pos (by simp [Block.seq_len, pushConstBlock_len_pos])] at e17
+                have k1b := sl iR4; have k2b := sl iR4.seq_right
+                have k3b := sl iR4.seq_right.seq_right
+                have k4b := sl iR4.seq_right.seq_right.seq_right
+                have k5b := sl iR4.seq_right.seq_right.seq_right.seq_right
+                obtain ⟨iNth, iAccept1, iR5⟩ := s2p iR4.seq_right.seq_right.seq_right.seq_right.seq_right
+                set ws10 := ws9 ++ [u]
+                obtain ⟨t8, M8, ht8, e8⟩ := pushConstBlock_exec ws10 (by simp [ws10, ws9, ws6]) [] k1b M7
+                set ws11 := ws10 ++ [[]]
+                obtain ⟨t9, M9, ht9, e9⟩ := buildPairFieldBlock_exec ws11 (by simp [ws11, ws10, ws9, ws6]) (by simp) (by simp) k2b M8
+                have hg7_11 : ws11[7]'(by simp [ws11, ws10, ws9, ws6]) = u := rfl
+                have hg10_11 : ws11[10]'(by simp [ws11, ws10, ws9, ws6]) = [] := rfl
+                rw [hg7_11, hg10_11] at e9
+                set ws12 := ws11 ++ [pairPacket u []]
+                obtain ⟨t10, M10, ht10, e10⟩ := buildPairFieldBlock_exec ws12 (by simp [ws12, ws11, ws10, ws9, ws6]) (by simp) (by simp) k3b M9
+                have hg1_12 : ws12[1]'(by simp [ws12, ws11, ws10, ws9, ws6]) = x := rfl
+                have hg11_12 : ws12[11]'(by simp [ws12, ws11, ws10, ws9, ws6]) = pairPacket u [] := rfl
+                rw [hg1_12, hg11_12] at e10
+                set z := triplePacket x u []
+                have hz_eq : pairPacket x (pairPacket u []) = z := rfl; rw [hz_eq] at e10
+                have hz_len : z.length ≤ 3 * S := by simp only [z, triplePacket_length, List.length_nil]; omega
+                set ws13 := ws12 ++ [z]
+                have hfc13 : fieldsCost ws13 ≤ 20 * S := by
+                  simp only [ws13, ws12, ws11, ws10, pairPacket, pairProof_length, fieldsCost_append, fieldsCost, List.length_nil, Nat.add_zero]
+                  clear * - hfc9 hlen1 hlen2 hlen3 hz_len; omega
+                obtain ⟨t11, M11, ht11, e11⟩ := copyMapFieldBlock_exec ws13 (by simp [ws13, ws12, ws11, ws10, ws9, ws6]) (by simp) (fun b => [b]) (fun _ => rfl) k4b M10
+                have hg4_13 : ws13[4]'(by simp [ws13, ws12, ws11, ws10, ws9, ws6]) = W_V := rfl
+                rw [hg4_13, flatMap_id_word] at e11
+                set ws14 := ws13 ++ [W_V]
+                obtain ⟨t12, M12, ht12, e12⟩ := copyMapFieldBlock_exec ws14 (by simp [ws14, ws13, ws12, ws11, ws10, ws9, ws6]) (by simp) (fun _ => [true]) (fun _ => rfl) k5b M11
+                have hg12_14 : ws14[12]'(by simp [ws14, ws13, ws12, ws11, ws10, ws9, ws6]) = z := rfl
+                rw [hg12_14, flatMap_const_true_word] at e12
+                rw [exits1_app, entry_seq, entry_of_pos (buildPairFieldBlock_len_pos _ _ _)] at e8
+                rw [exits1_app, entry_seq, entry_of_pos (buildPairFieldBlock_len_pos _ _ _)] at e9
+                rw [exits1_app, entry_seq, entry_of_pos (copyMapFieldBlock_len_pos _ _ _)] at e10
+                rw [exits1_app, entry_seq, entry_of_pos (copyMapFieldBlock_len_pos _ _ _)] at e11
+                rw [exits1_app, entry_of_pos (by simp [Block.seq2_len])] at e12
+                have hmid : t8 + t9 + t10 + t11 + t12 ≤ 50000000 * S ^ 2 := by
+                  have h9sq : (fieldsCost ws11 + 10) ^ 2 ≤ (25 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws11, ws10, fieldsCost_append, fieldsCost, List.length_nil, Nat.add_zero]; omega) 2
+                  have h10sq : (fieldsCost ws12 + 10) ^ 2 ≤ (25 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws12, ws11, ws10, pairPacket, pairProof_length, fieldsCost_append, fieldsCost, List.length_nil, Nat.add_zero]; omega) 2
+                  have h11sq : (fieldsCost ws13 + 10) ^ 2 ≤ (25 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+                  have h12sq : (fieldsCost ws14 + 10) ^ 2 ≤ (25 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws14, fieldsCost_append, fieldsCost, Nat.add_zero]; omega) 2
+                  rw [Nat.mul_pow] at h9sq h10sq h11sq h12sq
+                  have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide)
+                  simp only [ws10, fieldsCost_append, fieldsCost, List.length_nil, Nat.add_zero] at ht8
+                  clear * - ht8 ht9 ht10 ht11 ht12 hfc9 hlen1 hlen2 hlen3 h9sq h10sq h11sq h12sq hS_sq; omega
+                have e112 := execComp e17 (execComp (by simpa only [ws10, ws9, ws6, List.append_assoc, List.cons_append, List.nil_append] using e8)
+                  (execComp e9 (execComp e10 (execComp e11 (by simpa only [ws14, List.append_assoc] using e12)))))
+                have hnth := nthWordListAtBlock_exec ws13 (by simp [ws13, ws12, ws11, ws10, ws9, ws6]) iNth W_V z.length M12
+                have hSn : (fieldsCost ws13 + W_V.length + z.length + 10) ^ 4 ≤ (25 * S) ^ 4 := Nat.pow_le_pow_left (by omega) 4
+                rw [Nat.mul_pow] at hSn
+                cases hn : nthWordList z.length W_V with
+                | none =>
+                    rw [hn] at hnth; obtain ⟨t13, M13, ht13, e13⟩ := hnth
+                    rw [exits2_zero, entry_of_pos (passJump_len_pos (1 : Fin 2))] at e13
+                    dsimp only [z] at hn; simp only [↓reduceIte]
+                    refine ⟨_, [], _, ?_, execComp e112 (execComp e13 (passJump_exec iAccept1 _))⟩
+                    clear * - ht1 ht2 hSc2 ht3 hSu2 ht4 hSc4 ht5 hSu3 ht6 hSc6 ht7_b hmid ht13 hSn hS2 hS3 hS4 h1K hCg_exp; omega
+                | some w_V =>
+                    rw [hn] at hnth; obtain ⟨hwV_le, t13, M13, ht13, e13⟩ := hnth
+                    rw [exits2_one, entry_of_pos (by simp [Block.seq2_len])] at e13
+                    obtain ⟨iChkV, iAccept2, iCallV⟩ := s2p iR5
+                    obtain ⟨t14, M14, ht14, e14⟩ := checkPolyLenBlock_exec cw_V kw_V ws12 [W_V, List.replicate z.length true] z w_V (by simp [ws12, ws11, ws10, ws9, ws6]) rfl (by simp [ws12, ws11, ws10, ws9, ws6]) iChkV M13
+                    have ht14_b : t14 ≤ checkPolyLenCost cw_V kw_V * 40 ^ K_g * S ^ K_g :=
+                      mul_pow_le_bound ht14 (by simp only [ws13, fieldsCost_append, fieldsCost, List.length_replicate, Nat.add_zero] at hfc13 ⊢; omega) (by omega) (by dsimp only [K_g]; omega)
+                    have e114 := execComp e112 (execComp e13 (by simpa only [ws13, List.append_assoc, List.cons_append, List.nil_append] using e14))
+                    dsimp only [z] at hn
+                    by_cases hwVle : w_V.length ≤ cw_V * (z.length + 1) ^ kw_V
+                    · simp only [hwVle, ↓reduceIte, exits2_one] at e114 ⊢
+                      rw [entry_of_pos (by simp [Block.seq2_len])] at e114
+                      obtain ⟨iPr, iNeg0, iNeg1⟩ := s2p iCallV
+                      set ws16 := ws13 ++ [W_V, List.replicate z.length true, w_V]
+                      obtain ⟨t15, M15, ht15, e15⟩ := packPairCallBlock_exec p_V ct_V kt_V ws16
+                        (by simp [ws16, ws13, ws12, ws11, ws10, ws9, ws6]) (by simp) (by simp) iPr M14
+                      have hg12_16 : ws16[12]'(by simp [ws16, ws13, ws12, ws11, ws10, ws9, ws6]) = z := rfl
+                      have hg15_16 : ws16[15]'(by simp [ws16, ws13, ws12, ws11, ws10, ws9, ws6]) = w_V := rfl
+                      rw [hg12_16, hg15_16] at e15
+                      have ht15_b : t15 ≤ packPairCallCost p_V ct_V kt_V * 40 ^ K_g * S ^ K_g :=
+                        mul_pow_le_bound ht15 (by simp only [ws16, fieldsCost_append, fieldsCost, List.length_replicate, Nat.add_zero]; omega) (by omega) (by dsimp only [K_g]; omega)
+                      have e_pre := execComp e114 (by simpa only [ws16, ws13, List.append_assoc, List.cons_append, List.nil_append] using e15)
+                      have hcall_bnd : t1 + t2 + (t3 + t4) + (t5 + (t6 + t7)) + (t8 + (t9 + (t10 + (t11 + t12)))) + (t13 + t14) + t15 + 1 ≤ C_g_in * S ^ K_g := by
+                        clear * - ht1 ht2 hSc2 ht3 hSu2 ht4 hSc4 ht5 hSu3 ht6 hSc6 ht7_b hmid ht13 hSn ht14_b ht15_b hS2 hS3 hS4 h1K hCg_exp; omega
+                      by_cases hev : BinaryMachine.evaluate p_V (pairPacket z w_V) (bmClock ct_V kt_V (pairPacket z w_V)) = some true
+                      · simp only [hev, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, exits2_one] at e_pre ⊢
+                        refine ⟨_, [], _, hcall_bnd, jumpExec e_pre iNeg1⟩
+                      · simp only [hev, ↓reduceIte, exits2_zero] at e_pre
+                        simp only [decide_eq_false hev, Bool.not_false, ↓reduceIte]
+                        refine ⟨_, [], _, hcall_bnd, jumpExec e_pre iNeg0⟩
+                    · simp only [hwVle, ↓reduceIte, exits2_zero] at e114 ⊢
+                      refine ⟨_, [], _, ?_, jumpExec e114 iAccept2⟩
+                      clear * - ht1 ht2 hSc2 ht3 hSu2 ht4 hSc4 ht5 hSu3 ht6 hSc6 ht7_b hmid ht13 hSn ht14_b hS2 hS3 hS4 h1K hCg_exp; omega
+              · simp only [hule, ↓reduceIte, exits2_zero, Bool.false_eq_true] at e17 ⊢
+                refine ⟨_, [], _, ?_, jumpExec e17 iN3⟩
+                clear * - ht1 ht2 hSc2 ht3 hSu2 ht4 hSc4 ht5 hSu3 ht6 hSc6 ht7_b hS2 hS3 h1K hCg_exp; omega
+
+-- Build OM tester `p_T` on `triplePacket x g' v'`:
+--   0: pk, 1: x, 2: gv, 3: g', 4: v', 5: g'_c, 6: W'_U, 7: _, 8: [], 9: pairPacket v' [],
+--   10: y = triplePacket x v' [], 11: W'_U_c, 12: 1^{|y|}, 13: w'_U (from nthWordListAtBlock 11)
+private def sigma2TestBody (cw_U kw_U : Nat) (p_U : BinaryMachine.Program) (ct_U kt_U : Nat) : Block 2 :=
+  (copyMapFieldBlock 5 3 (fun b => [b])).seq
+    ((unpackPairRelocBlock 5).seq2 (passJump 0)
+      ((pushConstBlock 8 []).seq
+        ((buildPairFieldBlock 9 4 8).seq
+          ((buildPairFieldBlock 10 1 9).seq
+            ((copyMapFieldBlock 11 6 (fun b => [b])).seq
+              ((copyMapFieldBlock 12 10 (fun _ => [true])).seq
+                ((nthWordListAtBlock 11).seq2 (passJump 0)
+                  ((checkPolyLenBlock cw_U kw_U 10 3 13).seq2 (passJump 0)
+                    ((packPairCallBlock p_U ct_U kt_U 14 10 13).seq2
+                      (passJump 0) (passJump 1))))))))))
+
+private theorem sigma2TestProg_spec (cw_U kw_U : Nat) (p_U : BinaryMachine.Program) (ct_U kt_U : Nat) :
+    ∃ (p_T : BinaryMachine.Program) (C_T K_T : Nat),
+      ∀ x g' v' : Word,
+        let pkt := triplePacket x g' v'
+        BinaryMachine.evaluate p_T pkt (bmClock C_T K_T pkt) =
+          some (match unpackPairProof g' with
+            | some (W_U, _) => let y := triplePacket x v' []
+                match nthWordList y.length W_U with
+                | some w_U => if w_U.length ≤ cw_U * (y.length + 1) ^ kw_U then
+                    decide (BinaryMachine.evaluate p_U (pairPacket y w_U) (bmClock ct_U kt_U (pairPacket y w_U)) = some true)
+                  else false
+                | none => false
+            | none => false) := by
+  set K_T := max (max 4 (2 * kw_U + 4)) (10 * kt_U + 14)
+  set C_T_in := checkPolyLenCost cw_U kw_U * 40 ^ K_T + packPairCallCost p_U ct_U kt_U * 40 ^ K_T + 2000000000000
+  refine ⟨tripleEvalProg (sigma2TestBody cw_U kw_U p_U ct_U kt_U), (C_T_in + 200000) * 5 ^ K_T + 3, K_T, fun x g' v' => ?_⟩
+  refine tripleEvalProg_bmClock (sigma2TestBody cw_U kw_U p_U ct_U kt_U) (by simp [sigma2TestBody, copyMapFieldBlock_len_pos])
+    (fun a b c => match unpackPairProof b with
+      | some (W_U, _) => let y := triplePacket a c []
+          match nthWordList y.length W_U with
+          | some w_U => if w_U.length ≤ cw_U * (y.length + 1) ^ kw_U then
+              decide (BinaryMachine.evaluate p_U (pairPacket y w_U) (bmClock ct_U kt_U (pairPacket y w_U)) = some true)
+            else false
+          | none => false
+      | none => false) C_T_in K_T (by dsimp only [K_T]; omega) ?_ x g' v'
+  intro prog base exits hInst pk a gv b c M h1 h2
+  set S := pk.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
+  have hSp : ∀ d ≤ K_T, S ^ d ≤ S ^ K_T := fun d hd => pow_le_pow_mono (by omega) hd
+  have hS1 : S ≤ S ^ K_T := self_le_pow (by omega) (by dsimp only [K_T]; omega)
+  have hS2 : S ^ 2 ≤ S ^ K_T := hSp 2 (by dsimp only [K_T]; omega); have hS3 : S ^ 3 ≤ S ^ K_T := hSp 3 (by dsimp only [K_T]; omega)
+  have hS4 : S ^ 4 ≤ S ^ K_T := hSp 4 (by dsimp only [K_T]; omega); have h1K : 1 ≤ S ^ K_T := Nat.one_le_pow K_T _ (by omega)
+  have hCT_exp : C_T_in * S ^ K_T =
+      checkPolyLenCost cw_U kw_U * 40 ^ K_T * S ^ K_T + packPairCallCost p_U ct_U kt_U * 40 ^ K_T * S ^ K_T + 2000000000000 * S ^ K_T := by
+    dsimp only [C_T_in]; rw [Nat.add_mul, Nat.add_mul]
+  dsimp only [sigma2TestBody] at hInst
+  have i1 := sl hInst
+  obtain ⟨iU, iN0, iR⟩ := s2p hInst.seq_right
+  set ws0 := [pk, a, gv, b, c]
+  have hfc0 : fieldsCost ws0 ≤ 4 * S := by simp only [ws0, fieldsCost, S, Nat.add_zero]; omega
+  have hbc : b.length + c.length ≤ S := by simp only [S]; omega
+  obtain ⟨t1, M1, ht1, e1⟩ := copyMapFieldBlock_exec ws0 rfl (by simp [ws0]) (fun z => [z]) (fun _ => rfl) i1 M
+  simp only [ws0, List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e1
+  rw [exits1_app, entry_of_pos (by simp [Block.seq2_len])] at e1
+  have ht1_b : t1 ≤ 1000 * S ^ 2 := by
+    have h5 : (fieldsCost ws0 + 10) ^ 2 ≤ (5 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+    rw [Nat.mul_pow] at h5; omega
+  have hu := unpackPairRelocBlock_exec ws0 rfl iU b M1
+  have hSu : (fieldsCost ws0 + b.length + 10) ^ 3 ≤ (6 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
+  rw [Nat.mul_pow] at hSu
+  cases hup : unpackPairProof b with
+  | none =>
+      rw [hup] at hu; obtain ⟨t2, M2, ht2, e2⟩ := hu
+      rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e2
+      refine ⟨_, [], _, ?_, execComp e1 (execComp e2 (passJump_exec iN0 _))⟩
+      clear * - ht1_b ht2 hSu hS2 hS3 h1K hCT_exp; omega
+  | some Wr =>
+      rcases Wr with ⟨W_U, r⟩; rw [hup] at hu; obtain ⟨hb_eq, t2, M2, ht2, e2⟩ := hu
+      have hW_le : W_U.length + r.length ≤ b.length := by rw [hb_eq, pairProof_length]; omega
+      rw [exits2_one, entry_of_pos (by simp [Block.seq_len, pushConstBlock_len_pos])] at e2
+      have k1b := sl iR; have k2b := sl iR.seq_right
+      have k3b := sl iR.seq_right.seq_right
+      have k4b := sl iR.seq_right.seq_right.seq_right
+      have k5b := sl iR.seq_right.seq_right.seq_right.seq_right
+      obtain ⟨iNth, iN1, iR2⟩ := s2p iR.seq_right.seq_right.seq_right.seq_right.seq_right
+      set ws8 := ws0 ++ [b, W_U, r]
+      obtain ⟨t3, M3, ht3, e3⟩ := pushConstBlock_exec ws8 (by simp [ws8, ws0]) [] k1b M2
+      set ws9 := ws8 ++ [[]]
+      obtain ⟨t4, M4, ht4, e4⟩ := buildPairFieldBlock_exec ws9 (by simp [ws9, ws8, ws0]) (by simp) (by simp) k2b M3
+      have hg4_9 : ws9[4]'(by simp [ws9, ws8, ws0]) = c := rfl; have hg8_9 : ws9[8]'(by simp [ws9, ws8, ws0]) = [] := rfl
+      rw [hg4_9, hg8_9] at e4
+      set ws10 := ws9 ++ [pairPacket c []]
+      obtain ⟨t5, M5, ht5, e5⟩ := buildPairFieldBlock_exec ws10 (by simp [ws10, ws9, ws8, ws0]) (by simp) (by simp) k3b M4
+      have hg1_10 : ws10[1]'(by simp [ws10, ws9, ws8, ws0]) = a := rfl
+      have hg9_10 : ws10[9]'(by simp [ws10, ws9, ws8, ws0]) = pairPacket c [] := rfl
+      rw [hg1_10, hg9_10] at e5
+      set y := triplePacket a c []; have hy_eq : pairPacket a (pairPacket c []) = y := rfl; rw [hy_eq] at e5
+      have hy_len : y.length ≤ 3 * S := by simp only [y, triplePacket_length, List.length_nil]; omega
+      set ws11 := ws10 ++ [y]
+      have hfc11 : fieldsCost ws11 ≤ 18 * S := by
+        simp only [ws11, ws10, ws9, ws8, pairPacket, pairProof_length, fieldsCost_append, fieldsCost, List.length_nil, Nat.add_zero]
+        clear * - hfc0 hbc hW_le hy_len; omega
+      obtain ⟨t6, M6, ht6, e6⟩ := copyMapFieldBlock_exec ws11 (by simp [ws11, ws10, ws9, ws8, ws0]) (by simp) (fun z => [z]) (fun _ => rfl) k4b M5
+      have hg6_11 : ws11[6]'(by simp [ws11, ws10, ws9, ws8, ws0]) = W_U := rfl; rw [hg6_11, flatMap_id_word] at e6
+      set ws12 := ws11 ++ [W_U]
+      obtain ⟨t7, M7, ht7, e7⟩ := copyMapFieldBlock_exec ws12 (by simp [ws12, ws11, ws10, ws9, ws8, ws0]) (by simp) (fun _ => [true]) (fun _ => rfl) k5b M6
+      have hg10_12 : ws12[10]'(by simp [ws12, ws11, ws10, ws9, ws8, ws0]) = y := rfl; rw [hg10_12, flatMap_const_true_word] at e7
+      rw [exits1_app, entry_seq, entry_of_pos (buildPairFieldBlock_len_pos _ _ _)] at e3
+      rw [exits1_app, entry_seq, entry_of_pos (buildPairFieldBlock_len_pos _ _ _)] at e4
+      rw [exits1_app, entry_seq, entry_of_pos (copyMapFieldBlock_len_pos _ _ _)] at e5
+      rw [exits1_app, entry_seq, entry_of_pos (copyMapFieldBlock_len_pos _ _ _)] at e6
+      rw [exits1_app, entry_of_pos (by simp [Block.seq2_len])] at e7
+      have hmid : t3 + t4 + t5 + t6 + t7 ≤ 500000000 * S ^ 2 := by
+        have h4sq : (fieldsCost ws9 + 10) ^ 2 ≤ (22 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws9, ws8, fieldsCost_append, fieldsCost, List.length_nil, Nat.add_zero]; omega) 2
+        have h5sq : (fieldsCost ws10 + 10) ^ 2 ≤ (22 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws10, ws9, ws8, pairPacket, pairProof_length, fieldsCost_append, fieldsCost, List.length_nil, Nat.add_zero]; omega) 2
+        have h6sq : (fieldsCost ws11 + 10) ^ 2 ≤ (22 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+        have h7sq : (fieldsCost ws12 + 10) ^ 2 ≤ (22 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws12, fieldsCost_append, fieldsCost, Nat.add_zero]; omega) 2
+        rw [Nat.mul_pow] at h4sq h5sq h6sq h7sq; have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide)
+        simp only [ws8, fieldsCost_append, fieldsCost, List.length_nil, Nat.add_zero] at ht3
+        clear * - ht3 ht4 ht5 ht6 ht7 hfc0 hbc hW_le h4sq h5sq h6sq h7sq hS_sq; omega
+      have e17 := execComp e1 (execComp (by simpa only [ws8, List.append_assoc] using e2)
+        (execComp e3 (execComp e4 (execComp e5 (execComp e6 (by simpa only [ws12, List.append_assoc] using e7))))))
+      have hnth := nthWordListAtBlock_exec ws11 (by simp [ws11, ws10, ws9, ws8, ws0]) iNth W_U y.length M7
+      have hSn : (fieldsCost ws11 + W_U.length + y.length + 10) ^ 4 ≤ (25 * S) ^ 4 := Nat.pow_le_pow_left (by omega) 4
+      rw [Nat.mul_pow] at hSn
+      cases hn : nthWordList y.length W_U with
+      | none =>
+          rw [hn] at hnth; obtain ⟨t8, M8, ht8, e8⟩ := hnth
+          rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e8
+          simp only [hn, Bool.false_eq_true, ↓reduceIte]
+          refine ⟨_, [], _, ?_, execComp e17 (execComp e8 (passJump_exec iN1 _))⟩
+          clear * - ht1_b ht2 hSu hmid ht8 hSn hS2 hS3 hS4 h1K hCT_exp; omega
+      | some w_U =>
+          rw [hn] at hnth; obtain ⟨hwU_le, t8, M8, ht8, e8⟩ := hnth
+          rw [exits2_one, entry_of_pos (by simp [Block.seq2_len])] at e8
+          obtain ⟨iChk, iN2, iCall⟩ := s2p iR2
+          obtain ⟨t9, M9, ht9, e9⟩ := checkPolyLenBlock_exec cw_U kw_U ws10 [W_U, List.replicate y.length true] y w_U (by simp [ws10, ws9, ws8, ws0]) rfl (by simp [ws10, ws9, ws8, ws0]) iChk M8
+          have ht9_b : t9 ≤ checkPolyLenCost cw_U kw_U * 40 ^ K_T * S ^ K_T :=
+            mul_pow_le_bound ht9 (by simp only [ws11, fieldsCost_append, fieldsCost, List.length_replicate, Nat.add_zero] at hfc11 ⊢; omega) (by omega) (by dsimp only [K_T]; omega)
+          have e19 := execComp e17 (execComp e8 (by simpa only [ws11, List.append_assoc, List.cons_append, List.nil_append] using e9))
+          simp only [hn]
+          by_cases hwUle : w_U.length ≤ cw_U * (y.length + 1) ^ kw_U
+          · simp only [hwUle, ↓reduceIte, exits2_one] at e19 ⊢
+            rw [entry_of_pos (by simp [Block.seq2_len])] at e19
+            obtain ⟨iPr, iC0, iC1⟩ := s2p iCall
+            set ws14 := ws11 ++ [W_U, List.replicate y.length true, w_U]
+            obtain ⟨t10, M10, ht10, e10⟩ := packPairCallBlock_exec p_U ct_U kt_U ws14 (by simp [ws14, ws11, ws10, ws9, ws8, ws0]) (by simp) (by simp) iPr M9
+            have hg10_14 : ws14[10]'(by simp [ws14, ws11, ws10, ws9, ws8, ws0]) = y := rfl
+            have hg13_14 : ws14[13]'(by simp [ws14, ws11, ws10, ws9, ws8, ws0]) = w_U := rfl
+            rw [hg10_14, hg13_14] at e10
+            have ht10_b : t10 ≤ packPairCallCost p_U ct_U kt_U * 40 ^ K_T * S ^ K_T :=
+              mul_pow_le_bound ht10 (by simp only [ws14, fieldsCost_append, fieldsCost, List.length_replicate, Nat.add_zero]; omega) (by omega) (by dsimp only [K_T]; omega)
+            have e_pre := execComp e19 (by simpa only [ws14, ws11, List.append_assoc, List.cons_append, List.nil_append] using e10)
+            have hcall_bnd : t1 + (t2 + (t3 + (t4 + (t5 + (t6 + t7))))) + (t8 + t9) + t10 + 1 ≤ C_T_in * S ^ K_T := by
+              clear * - ht1_b ht2 hSu hmid ht8 hSn ht9_b ht10_b hS2 hS3 hS4 h1K hCT_exp; omega
+            by_cases hd : BinaryMachine.evaluate p_U (pairPacket y w_U) (bmClock ct_U kt_U (pairPacket y w_U)) = some true
+            · simp only [hd, decide_true, ↓reduceIte, exits2_one] at e_pre ⊢
+              refine ⟨_, [], _, hcall_bnd, jumpExec e_pre iC1⟩
+            · simp only [hd, ↓reduceIte, exits2_zero] at e_pre ⊢
+              refine ⟨_, [], _, hcall_bnd, jumpExec e_pre iC0⟩
+          · simp only [hwUle, ↓reduceIte, exits2_zero, Bool.false_eq_true] at e19 ⊢
+            refine ⟨_, [], _, ?_, jumpExec e19 iN2⟩
+            clear * - ht1_b ht2 hSu hmid ht8 hSn ht9_b hS2 hS3 hS4 h1K hCT_exp; omega
+
+-- Build OM decoder `p_D` on `pairPacket x g`: unpack `g = pairPacket W_U W_V`, call `p_T (triplePacket x g W_V)`!
+private def sigma2DecideBody (p_T : BinaryMachine.Program) (C_T K_T : Nat) : Block 2 :=
+  (copyMapFieldBlock 3 2 (fun b => [b])).seq
+    ((unpackPairRelocBlock 3).seq2 (passJump 0)
+      ((packTripleCallBlock p_T C_T K_T false 6 1 2 5).seq2
+        (passJump 0) (passJump 1)))
+
+private theorem sigma2DecideProg_spec (p_T : BinaryMachine.Program) (C_T K_T : Nat) :
+    ∃ (p_D : BinaryMachine.Program) (C_D K_D : Nat),
+      ∀ x g : Word,
+        BinaryMachine.evaluate p_D (pairPacket x g) (bmClock C_D K_D (pairPacket x g)) =
+          some (match unpackPairProof g with
+            | some (_, W_V) => decide (BinaryMachine.evaluate p_T (triplePacket x g W_V) (bmClock C_T K_T (triplePacket x g W_V)) = some true)
+            | none => false) := by
+  set K_D := 10 * K_T + 14
+  set C_D_in := packTripleCallCost p_T C_T K_T * 10 ^ K_D + 10000000
+  refine ⟨pairEvalProg (sigma2DecideBody p_T C_T K_T), (C_D_in + 30000) * 5 ^ K_D + 3, K_D, fun x g => ?_⟩
+  refine pairEvalProg_bmClock (sigma2DecideBody p_T C_T K_T) (by simp [sigma2DecideBody, copyMapFieldBlock_len_pos])
+    (fun a b => match unpackPairProof b with
+      | some (_, W_V) => decide (BinaryMachine.evaluate p_T (triplePacket a b W_V) (bmClock C_T K_T (triplePacket a b W_V)) = some true)
+      | none => false) C_D_in K_D (by dsimp only [K_D]; omega) ?_ x g
+  intro prog base exits hInst pk a b M h1
+  set S := pk.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
+  have hS2 : S ^ 2 ≤ S ^ K_D := pow_le_pow_mono (by omega) (by dsimp only [K_D]; omega)
+  have hS3 : S ^ 3 ≤ S ^ K_D := pow_le_pow_mono (by omega) (by dsimp only [K_D]; omega)
+  have h1K : 1 ≤ S ^ K_D := Nat.one_le_pow K_D _ (by omega)
+  have hCD_exp : C_D_in * S ^ K_D = packTripleCallCost p_T C_T K_T * 10 ^ K_D * S ^ K_D + 10000000 * S ^ K_D := by
+    dsimp only [C_D_in]; rw [Nat.add_mul]
+  dsimp only [sigma2DecideBody] at hInst
+  have i1 := sl hInst
+  obtain ⟨iU, iN0, iCall⟩ := s2p hInst.seq_right
+  obtain ⟨t1, M1, ht1, e1⟩ := copyMapFieldBlock_exec [pk, a, b] rfl (by simp) (fun z => [z]) (fun _ => rfl) i1 M
+  simp only [List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e1
+  rw [exits1_app, entry_of_pos (by simp [Block.seq2_len])] at e1
+  have hu := unpackPairRelocBlock_exec [pk, a, b] rfl iU b M1
+  have hfc3 : fieldsCost [pk, a, b] ≤ 3 * S := by simp only [fieldsCost, Nat.add_zero]; omega
+  have hS1 : (fieldsCost [pk, a, b] + 10) ^ 2 ≤ (4 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+  have hSu : (fieldsCost [pk, a, b] + b.length + 10) ^ 3 ≤ (5 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
+  rw [Nat.mul_pow] at hS1 hSu
+  cases hup : unpackPairProof b with
+  | none =>
+      rw [hup] at hu; obtain ⟨t2, M2, ht2, e2⟩ := hu
+      rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e2
+      refine ⟨_, [], _, ?_, execComp e1 (execComp e2 (passJump_exec iN0 _))⟩
+      clear * - ht1 hS1 ht2 hSu hS2 hS3 h1K hCD_exp; omega
+  | some WUV =>
+      rcases WUV with ⟨W_U, W_V⟩; rw [hup] at hu; obtain ⟨hb_eq, t2, M2, ht2, e2⟩ := hu
+      have hW : W_U.length + W_V.length ≤ b.length := by rw [hb_eq, pairProof_length]; omega
+      rw [exits2_one, entry_of_pos (by simp [Block.seq2_len])] at e2
+      obtain ⟨iTr, iC0, iC1⟩ := s2p iCall
+      obtain ⟨t3, M3, ht3, e3⟩ := packTripleCallBlock_exec p_T C_T K_T false [pk, a, b, b, W_U, W_V] rfl (by simp) (by simp) (by simp) iTr M2
+      simp only [List.getElem_cons_succ, List.getElem_cons_zero, Bool.false_eq_true, ↓reduceIte] at e3
+      have ht3_b : t3 ≤ packTripleCallCost p_T C_T K_T * 10 ^ K_D * S ^ K_D := by
+        have h10 : (fieldsCost [pk, a, b, b, W_U, W_V] + 10) ^ K_D ≤ (10 * S) ^ K_D :=
+          Nat.pow_le_pow_left (by simp only [fieldsCost, Nat.add_zero]; omega) _
+        rw [Nat.mul_pow] at h10; rw [Nat.mul_assoc]; exact Nat.le_trans ht3 (Nat.mul_le_mul_left _ h10)
+      have e_pre := execComp e1 (execComp e2 e3)
+      have hcall_bnd : t1 + (t2 + t3) + 1 ≤ C_D_in * S ^ K_D := by
+        clear * - ht1 hS1 ht2 hSu ht3_b hS2 hS3 h1K hCD_exp; omega
+      by_cases hev : BinaryMachine.evaluate p_T (triplePacket a b W_V) (bmClock C_T K_T (triplePacket a b W_V)) = some true
+      · simp only [hev, decide_true, ↓reduceIte, exits2_one] at e_pre ⊢
+        refine ⟨_, [], _, hcall_bnd, jumpExec e_pre iC1⟩
+      · simp only [hev, ↓reduceIte, exits2_zero] at e_pre
+        simp only [decide_eq_false hev, Bool.false_eq_true, ↓reduceIte]
+        refine ⟨_, [], _, hcall_bnd, jumpExec e_pre iC0⟩
+
+private theorem encodeWordList_nested_poly_le (ws : List Word) (cw kw B K n : Nat)
+    (hB : 1 ≤ B) (hlen : ws.length ≤ B * (n + 1) ^ K)
+    (hws : ∀ w ∈ ws, w.length ≤ cw * (B * (n + 1) ^ K) ^ kw) :
+    (encodeWordList ws).length ≤ (2 * cw + 3) * B ^ (kw + 1) * (n + 1) ^ (K * (kw + 1)) := by
+  set M := B * (n + 1) ^ K
+  have hM : 1 ≤ M := Nat.mul_pos hB (Nat.one_le_pow _ _ (by omega))
+  have h4 : M ^ (kw + 1) = B ^ (kw + 1) * (n + 1) ^ (K * (kw + 1)) := by
+    dsimp only [M]; rw [Nat.mul_pow, ← Nat.pow_mul]
+  calc (encodeWordList ws).length ≤ (2 * cw + 3) * M ^ (kw + 1) :=
+        encodeWordList_poly_le ws cw M kw hM hlen hws
+    _ = (2 * cw + 3) * B ^ (kw + 1) * (n + 1) ^ (K * (kw + 1)) := by rw [h4, ← Nat.mul_assoc]
+
+private theorem triplePacket_nil_lt_poly (c k n : Nat) (x u : Word)
+    (hx : x.length = n) (hu : u.length ≤ c * (n + 1) ^ k) :
+    (triplePacket x u []).length < (2 * c + 6) * (n + 1) ^ (k + 1) := by
+  have h1 : (n + 1) ^ k ≤ (n + 1) ^ (k + 1) := pow_le_pow_mono (by omega) (by omega)
+  have h2 : n + 1 ≤ (n + 1) ^ (k + 1) := self_le_pow (by omega) (by omega)
+  have h3 : 1 ≤ (n + 1) ^ (k + 1) := Nat.one_le_pow _ _ (by omega)
+  have hMexp : (2 * c + 6) * (n + 1) ^ (k + 1) = 2 * (c * (n + 1) ^ (k + 1)) + 6 * (n + 1) ^ (k + 1) := by
+    rw [Nat.add_mul, Nat.mul_assoc]
+  have hcu := Nat.mul_le_mul_left c h1
+  simp only [triplePacket_length, List.length_nil, hx]; omega
+
 /-- **Core Collapse (`InBM_Sigma2Packet → InBM_OM`, choice-free)**:
 if `SATCertificate.satWord ∈ InPPoly`, every packet-separated uniform `Σ₂^p` language belongs to
 `InBM_OM` via two applications of `inNP_implies_inBM_ONP_of_inPPoly_satWord` (Stage 1 refuter
@@ -868,164 +1527,7 @@ private theorem inBM_Sigma2Packet_implies_inBM_OM_of_inPPoly_satWord {L : Word �
     (hS2 : InBM_Sigma2Packet L) (h_sat : InPPoly SATCertificate.satWord) :
     InBM_OM L := by
   rcases hS2 with ⟨p, c₁, k₁, c₂, k₂, ct, kt, hp⟩
-  -- Stage 1: Refuter program `p_ref` on `z ++ w_pad` (when `z = triplePacket x u []`, `z ++ w_pad = triplePacket x u w_pad`).
-  -- Unpack `(x, u, w_pad)`, unpack `w_pad = (v, _)`, check `|v| ≤ c₂ * (|x| + 1)^k₂`, call `p (triplePacket x u v)` and negate!
-  let body_ref : Block 2 :=
-    (unpackPairRelocBlock 0).seq2 (passJump (k := 2) 0)
-      ((copyMapFieldBlock 3 2 (fun z => [z])).seq
-        ((unpackPairRelocBlock 3).seq2 (passJump (k := 2) 0)
-          ((copyMapFieldBlock 6 5 (fun z => [z])).seq
-            ((unpackPairRelocBlock 6).seq2 (passJump (k := 2) 0)
-              ((copyMapFieldBlock 9 7 (fun z => [z])).seq
-                ((checkPolyLenBlock c₂ k₂ 1 8 9).seq2 (passJump (k := 2) 0)
-                  ((packTripleCallBlock p ct kt false 10 1 4 7).seq2
-                    (passJump (k := 2) 1) (passJump (k := 2) 0))))))))
-  let p_ref := blockToProg body_ref false
-  let K_r := max (max 3 (2 * k₂ + 4)) (10 * kt + 14)
-  let C_r_in := checkPolyLenCost c₂ k₂ * 20 ^ K_r + packTripleCallCost p ct kt * 20 ^ K_r + 100000000
-  let C_r := C_r_in * 5 ^ K_r + 3
-  have href_fn : ∀ xs : Word,
-      BinaryMachine.evaluate p_ref xs (bmClock C_r K_r xs) =
-        some (match unpackPairProof xs with
-          | some (x, uw) =>
-              match unpackPairProof uw with
-              | some (u, w_pad) =>
-                  match unpackPairProof w_pad with
-                  | some (v, _) =>
-                      if v.length ≤ c₂ * (x.length + 1) ^ k₂ then
-                        !decide (BinaryMachine.evaluate p (triplePacket x u v) (bmClock ct kt (triplePacket x u v)) = some true)
-                      else false
-                  | none => false
-              | none => false
-          | none => false) := by
-    intro xs
-    refine blockToProg_bmClock body_ref (by simp [body_ref, unpackPairRelocBlock_len_pos])
-      (fun w => match unpackPairProof w with
-        | some (x, uw) => match unpackPairProof uw with
-            | some (u, w_pad) => match unpackPairProof w_pad with
-                | some (v, _) => if v.length ≤ c₂ * (x.length + 1) ^ k₂ then
-                    !decide (BinaryMachine.evaluate p (triplePacket x u v) (bmClock ct kt (triplePacket x u v)) = some true)
-                  else false
-                | none => false
-            | none => false
-        | none => false) C_r_in K_r ?_ xs
-    intro prog base exits hInst w _
-    set S := w.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
-    have hSp : ∀ d ≤ K_r, S ^ d ≤ S ^ K_r := fun d hd => pow_le_pow_mono (by omega) hd
-    have hS2 : S ^ 2 ≤ S ^ K_r := hSp 2 (by dsimp only [K_r]; omega)
-    have hS3 : S ^ 3 ≤ S ^ K_r := hSp 3 (by dsimp only [K_r]; omega)
-    have h1K : 1 ≤ S ^ K_r := Nat.one_le_pow K_r _ (by omega)
-    dsimp only [body_ref] at hInst
-    obtain ⟨iU1, iN0, iR1⟩ := hInst.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-    have hu1 := unpackPairRelocBlock_exec [] rfl iU1 w 0
-    cases hup1 : unpackPairProof w with
-    | none =>
-        rw [hup1] at hu1; obtain ⟨t1, M1, ht1, e1⟩ := hu1
-        rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e1
-        simp only [fieldsCost, Nat.zero_add] at ht1; change t1 ≤ 20000 * S ^ 3 at ht1
-        simp only [hup1, Bool.false_eq_true, ↓reduceIte]
-        refine ⟨_, [], _, ?_, execComp e1 (passJump_exec iN0 _)⟩
-        dsimp only [C_r_in]; rw [Nat.add_mul, Nat.add_mul]; omega
-    | some xuw =>
-        rcases xuw with ⟨x, uw⟩; rw [hup1] at hu1; obtain ⟨hw_eq, t1, M1, ht1, e1⟩ := hu1
-        have hlen1 : x.length + uw.length ≤ w.length := by rw [hw_eq, pairProof_length]; omega
-        rw [exits2_one, entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e1
-        have iC1 := iR1.seq_left (Or.inl (by decide))
-        obtain ⟨iU2, iN1, iR2⟩ := iR1.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-        obtain ⟨t2, M2, ht2, e2⟩ := copyMapFieldBlock_exec [w, x, uw] rfl (by simp) (fun z => [z]) (fun _ => rfl) iC1 M1
-        simp only [List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e2
-        rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, unpackPairRelocBlock_len_pos])] at e2
-        have hu2 := unpackPairRelocBlock_exec [w, x, uw] rfl iU2 uw M2
-        have hfc3 : fieldsCost [w, x, uw] ≤ 3 * S := by simp only [fieldsCost, Nat.add_zero]; omega
-        have hSu2 : (fieldsCost [w, x, uw] + uw.length + 10) ^ 3 ≤ (5 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
-        have hSc2 : (fieldsCost [w, x, uw] + 10) ^ 2 ≤ (4 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-        rw [Nat.mul_pow] at hSu2 hSc2
-        have e12 := execComp (by simpa only [List.nil_append, List.cons_append] using e1) e2
-        cases hup2 : unpackPairProof uw with
-        | none =>
-            rw [hup2] at hu2; obtain ⟨t3, M3, ht3, e3⟩ := hu2
-            rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e3
-            simp only [fieldsCost, Nat.zero_add] at ht1; change t1 ≤ 20000 * S ^ 3 at ht1
-            simp only [hup1, hup2, Bool.false_eq_true, ↓reduceIte]
-            refine ⟨_, [], _, ?_, execComp e12 (execComp e3 (passJump_exec iN1 _))⟩
-            dsimp only [C_r_in]; rw [Nat.add_mul, Nat.add_mul]; omega
-        | some uwp =>
-            rcases uwp with ⟨u, w_pad⟩; rw [hup2] at hu2; obtain ⟨huw_eq, t3, M3, ht3, e3⟩ := hu2
-            have hlen2 : u.length + w_pad.length ≤ uw.length := by rw [huw_eq, pairProof_length]; omega
-            rw [exits2_one, entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e3
-            have iC2 := iR2.seq_left (Or.inl (by decide))
-            obtain ⟨iU3, iN2, iR3⟩ := iR2.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-            set ws6 := [w, x, uw, uw, u, w_pad]
-            have hfc6 : fieldsCost ws6 ≤ 6 * S := by simp only [ws6, fieldsCost, Nat.add_zero]; omega
-            obtain ⟨t4, M4, ht4, e4⟩ := copyMapFieldBlock_exec ws6 rfl (by simp [ws6]) (fun z => [z]) (fun _ => rfl) iC2 M3
-            simp only [ws6, List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e4
-            rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, unpackPairRelocBlock_len_pos])] at e4
-            have hu3 := unpackPairRelocBlock_exec ws6 rfl iU3 w_pad M4
-            have hSu3 : (fieldsCost ws6 + w_pad.length + 10) ^ 3 ≤ (8 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
-            have hSc4 : (fieldsCost ws6 + 10) ^ 2 ≤ (7 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-            rw [Nat.mul_pow] at hSu3 hSc4
-            have e14 := execComp e12 (execComp (by simpa only [ws6, List.append_assoc, List.cons_append, List.nil_append] using e3) e4)
-            cases hup3 : unpackPairProof w_pad with
-            | none =>
-                rw [hup3] at hu3; obtain ⟨t5, M5, ht5, e5⟩ := hu3
-                rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e5
-                simp only [fieldsCost, Nat.zero_add] at ht1; change t1 ≤ 20000 * S ^ 3 at ht1
-                simp only [hup1, hup2, hup3, Bool.false_eq_true, ↓reduceIte]
-                refine ⟨_, [], _, ?_, execComp e14 (execComp e5 (passJump_exec iN2 _))⟩
-                dsimp only [C_r_in]; rw [Nat.add_mul, Nat.add_mul]; omega
-            | some vr =>
-                rcases vr with ⟨v, r⟩; rw [hup3] at hu3; obtain ⟨hwp_eq, t5, M5, ht5, e5⟩ := hu3
-                simp only [hup1, hup2, hup3]
-                have hlen3 : v.length + r.length ≤ w_pad.length := by rw [hwp_eq, pairProof_length]; omega
-                rw [exits2_one, entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e5
-                have iC3 := iR3.seq_left (Or.inl (by decide))
-                obtain ⟨iChk, iN3, iCall⟩ := iR3.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-                set ws9 := ws6 ++ [w_pad, v, r]
-                have hfc9 : fieldsCost ws9 ≤ 10 * S := by simp only [ws9, fieldsCost_append, fieldsCost, Nat.add_zero]; omega
-                obtain ⟨t6, M6, ht6, e6⟩ := copyMapFieldBlock_exec ws9 (by simp [ws9, ws6]) (by simp [ws9, ws6]) (fun z => [z]) (fun _ => rfl) iC3 M5
-                have hg7 : ws9[7]'(by simp [ws9, ws6]) = v := rfl
-                rw [hg7, flatMap_id_word, exits1_app, entry_of_pos (by simp [Block.seq2_len, checkPolyLenBlock_len_pos])] at e6
-                have hSc6 : (fieldsCost ws9 + 10) ^ 2 ≤ (11 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-                rw [Nat.mul_pow] at hSc6
-                obtain ⟨t7, M7, ht7, e7⟩ := checkPolyLenBlock_exec c₂ k₂ [w] [uw, uw, u, w_pad, w_pad, v, r] x v rfl rfl rfl iChk M6
-                have ht7_b : t7 ≤ checkPolyLenCost c₂ k₂ * 20 ^ K_r * S ^ K_r := by
-                  have h20 : (fieldsCost ([w] ++ [x] ++ [uw, uw, u, w_pad, w_pad, v, r]) + v.length + 10) ^ (2 * k₂ + 4) ≤ (20 * S) ^ K_r :=
-                    Nat.le_trans (Nat.pow_le_pow_left (by simp only [fieldsCost_append, fieldsCost, Nat.add_zero] at hfc9 ⊢; omega) _)
-                      (pow_le_pow_mono (by omega) (by dsimp only [K_r]; omega))
-                  rw [Nat.mul_pow] at h20; rw [Nat.mul_assoc]; exact Nat.le_trans ht7 (Nat.mul_le_mul_left _ h20)
-                have e17 := execComp e14 (execComp (by simpa only [ws9, List.append_assoc] using e5) (execComp e6 (by simpa only [ws9, ws6, List.append_assoc, List.cons_append, List.nil_append] using e7)))
-                by_cases hvle : v.length ≤ c₂ * (x.length + 1) ^ k₂
-                · simp only [hvle, ↓reduceIte, exits2_one] at e17 ⊢
-                  rw [entry_of_pos (by simp [Block.seq2_len, packTripleCallBlock_len_pos])] at e17
-                  obtain ⟨iTr, iNeg0, iNeg1⟩ := iCall.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-                  set ws10 := ws9 ++ [v]
-                  obtain ⟨t8, M8, ht8, e8⟩ := packTripleCallBlock_exec p ct kt false ws10 (by simp [ws10, ws9, ws6]) (by simp [ws10, ws9, ws6]) (by simp [ws10, ws9, ws6]) (by simp [ws10, ws9, ws6]) iTr M7
-                  have hg1_10 : ws10[1]'(by simp [ws10, ws9, ws6]) = x := rfl
-                  have hg4_10 : ws10[4]'(by simp [ws10, ws9, ws6]) = u := rfl
-                  have hg7_10 : ws10[7]'(by simp [ws10, ws9, ws6]) = v := rfl
-                  rw [hg1_10, hg4_10, hg7_10] at e8; simp only [Bool.false_eq_true, ↓reduceIte] at e8
-                  have ht8_b : t8 ≤ packTripleCallCost p ct kt * 20 ^ K_r * S ^ K_r := by
-                    have h20 : (fieldsCost ws10 + 10) ^ (10 * kt + 14) ≤ (20 * S) ^ K_r :=
-                      Nat.le_trans (Nat.pow_le_pow_left (by simp only [ws10, fieldsCost_append, fieldsCost, Nat.add_zero]; omega) _)
-                        (pow_le_pow_mono (by omega) (by dsimp only [K_r]; omega))
-                    rw [Nat.mul_pow] at h20; rw [Nat.mul_assoc]; exact Nat.le_trans ht8 (Nat.mul_le_mul_left _ h20)
-                  have e_pre := execComp e17 (by simpa only [ws10, ws9, ws6, List.append_assoc, List.cons_append, List.nil_append] using e8)
-                  simp only [fieldsCost, Nat.zero_add] at ht1; change t1 ≤ 20000 * S ^ 3 at ht1
-                  by_cases hev : BinaryMachine.evaluate p (triplePacket x u v) (bmClock ct kt (triplePacket x u v)) = some true
-                  · simp only [hev, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, exits2_one] at e_pre ⊢
-                    rw [entry_of_pos (passJump_len_pos (0 : Fin 2))] at e_pre
-                    refine ⟨_, [], _, ?_, execComp e_pre (passJump_exec iNeg1 _)⟩
-                    dsimp only [C_r_in]; rw [Nat.add_mul, Nat.add_mul]; omega
-                  · simp only [hev, ↓reduceIte, exits2_zero] at e_pre
-                    simp only [decide_eq_false hev, Bool.not_false, ↓reduceIte]
-                    rw [entry_of_pos (passJump_len_pos (1 : Fin 2))] at e_pre
-                    refine ⟨_, [], _, ?_, execComp e_pre (passJump_exec iNeg0 _)⟩
-                    dsimp only [C_r_in]; rw [Nat.add_mul, Nat.add_mul]; omega
-                · simp only [hvle, ↓reduceIte, exits2_zero, Bool.false_eq_true] at e17 ⊢
-                  rw [entry_of_pos (passJump_len_pos (0 : Fin 2))] at e17
-                  simp only [fieldsCost, Nat.zero_add] at ht1; change t1 ≤ 20000 * S ^ 3 at ht1
-                  refine ⟨_, [], _, ?_, execComp e17 (passJump_exec iN3 _)⟩
-                  dsimp only [C_r_in]; rw [Nat.add_mul, Nat.add_mul]; omega
+  obtain ⟨p_ref, C_r, K_r, href_fn⟩ := sigma2RefProg_spec p c₂ k₂ ct kt
   -- Define NP refuter language `L_ref` with witness length `cw_r * (|z| + 1)^k₂` and time `ct_r * (|z| + 1)^kt_r`!
   let cw_r := 2 * c₂ + 2
   let ct_r := C_r * (cw_r + 3) ^ K_r
@@ -1073,267 +1575,7 @@ private theorem inBM_Sigma2Packet_implies_inBM_OM_of_inPPoly_satWord {L : Word �
       simp only [triplePacket] at hne; simp [triplePacket, w, hvle, hne]
   -- Apply `inNP_implies_inBM_ONP_of_inPPoly_satWord` to `L_ref`!
   obtain ⟨p_V, cw_V, kw_V, ct_V, kt_V, hV⟩ := inNP_implies_inBM_ONP_of_inPPoly_satWord hLref_NP h_sat
-  -- Stage 2: Generator program `p_gen` on `y ++ w_pad` (when `y = triplePacket x W_V []`, `y ++ w_pad = triplePacket x W_V w_pad`).
-  -- Unpack `(x, W_V, w_pad)`, unpack `w_pad = (u, _)`, check `|u| ≤ c₁ * (|x| + 1)^k₁`,
-  -- build `z = triplePacket x u []`, look up `w_V := nthWordList z.length W_V`:
-  -- if `none` or `|w_V| > cw_V * (|z| + 1)^kw_V` -> ACCEPT (`true`), else call `p_V (pairPacket z w_V)` and NEGATE!
-  -- Tape layout inside `blockToProg`:
-  --   0: w, 1: x, 2: W_V_wpad, 3: W_V_wpad_c, 4: W_V, 5: w_pad, 6: w_pad_c, 7: u, 8: r,
-  --   9: u_c (for checkPolyLen), 10: [] (nil), 11: pairPacket u [], 12: z = triplePacket x u [],
-  --   13: W_V_c, 14: 1^{|z|}, 15: w_V (from nthWordListAtBlock 13)!
-  let body_gen : Block 2 :=
-    (unpackPairRelocBlock 0).seq2 (passJump (k := 2) 0)
-      ((copyMapFieldBlock 3 2 (fun b => [b])).seq
-        ((unpackPairRelocBlock 3).seq2 (passJump (k := 2) 0)
-          ((copyMapFieldBlock 6 5 (fun b => [b])).seq
-            ((unpackPairRelocBlock 6).seq2 (passJump (k := 2) 0)
-              ((copyMapFieldBlock 9 7 (fun b => [b])).seq
-                ((checkPolyLenBlock c₁ k₁ 1 8 9).seq2 (passJump (k := 2) 0)
-                  ((pushConstBlock 10 []).seq
-                    ((buildPairFieldBlock 11 7 10).seq
-                      ((buildPairFieldBlock 12 1 11).seq
-                        ((copyMapFieldBlock 13 4 (fun b => [b])).seq
-                          ((copyMapFieldBlock 14 12 (fun _ => [true])).seq
-                            ((nthWordListAtBlock 13).seq2 (passJump (k := 2) 1)
-                              ((checkPolyLenBlock cw_V kw_V 12 3 15).seq2 (passJump (k := 2) 1)
-                                ((packPairCallBlock p_V ct_V kt_V 16 12 15).seq2
-                                  (passJump (k := 2) 1) (passJump (k := 2) 0)))))))))))))))
-  let p_gen := blockToProg body_gen false
-  let K_g := max (max (max 4 (2 * k₁ + 4)) (2 * kw_V + 4)) (10 * kt_V + 14)
-  let C_g_in := checkPolyLenCost c₁ k₁ * 40 ^ K_g + checkPolyLenCost cw_V kw_V * 40 ^ K_g +
-    packPairCallCost p_V ct_V kt_V * 40 ^ K_g + 2000000000000
-  let C_g := C_g_in * 5 ^ K_g + 3
-  have hgen_fn : ∀ xs : Word,
-      BinaryMachine.evaluate p_gen xs (bmClock C_g K_g xs) =
-        some (match unpackPairProof xs with
-          | some (x, Ww) =>
-              match unpackPairProof Ww with
-              | some (W_V, w_pad) =>
-                  match unpackPairProof w_pad with
-                  | some (u, _) =>
-                      if u.length ≤ c₁ * (x.length + 1) ^ k₁ then
-                        let z := triplePacket x u []
-                        match nthWordList z.length W_V with
-                        | some w_V =>
-                            if w_V.length ≤ cw_V * (z.length + 1) ^ kw_V then
-                              !decide (BinaryMachine.evaluate p_V (pairPacket z w_V) (bmClock ct_V kt_V (pairPacket z w_V)) = some true)
-                            else true
-                        | none => true
-                      else false
-                  | none => false
-              | none => false
-          | none => false) := by
-    intro xs
-    refine blockToProg_bmClock body_gen (by simp [body_gen, unpackPairRelocBlock_len_pos])
-      (fun w => match unpackPairProof w with
-        | some (x, Ww) => match unpackPairProof Ww with
-            | some (W_V, w_pad) => match unpackPairProof w_pad with
-                | some (u, _) => if u.length ≤ c₁ * (x.length + 1) ^ k₁ then
-                    let z := triplePacket x u []
-                    match nthWordList z.length W_V with
-                    | some w_V => if w_V.length ≤ cw_V * (z.length + 1) ^ kw_V then
-                        !decide (BinaryMachine.evaluate p_V (pairPacket z w_V) (bmClock ct_V kt_V (pairPacket z w_V)) = some true)
-                      else true
-                    | none => true
-                  else false
-                | none => false
-            | none => false
-        | none => false) C_g_in K_g ?_ xs
-    intro prog base exits hInst w _
-    set S := w.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
-    have hSp : ∀ d ≤ K_g, S ^ d ≤ S ^ K_g := fun d hd => pow_le_pow_mono (by omega) hd
-    have hS1 : S ≤ S ^ K_g := self_le_pow (by omega) (by dsimp only [K_g]; omega)
-    have hS2 : S ^ 2 ≤ S ^ K_g := hSp 2 (by dsimp only [K_g]; omega)
-    have hS3 : S ^ 3 ≤ S ^ K_g := hSp 3 (by dsimp only [K_g]; omega)
-    have hS4 : S ^ 4 ≤ S ^ K_g := hSp 4 (by dsimp only [K_g]; omega)
-    have h1K : 1 ≤ S ^ K_g := Nat.one_le_pow K_g _ (by omega)
-    dsimp only [body_gen] at hInst
-    obtain ⟨iU1, iN0, iR1⟩ := hInst.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-    have hu1 := unpackPairRelocBlock_exec [] rfl iU1 w 0
-    cases hup1 : unpackPairProof w with
-    | none =>
-        rw [hup1] at hu1; obtain ⟨t1, M1, ht1, e1⟩ := hu1
-        rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e1
-        simp only [fieldsCost, Nat.zero_add] at ht1; change t1 ≤ 20000 * S ^ 3 at ht1
-        simp only [hup1, Bool.false_eq_true, ↓reduceIte]
-        refine ⟨_, [], _, ?_, execComp e1 (passJump_exec iN0 _)⟩
-        dsimp only [C_g_in]; rw [Nat.add_mul, Nat.add_mul, Nat.add_mul]; omega
-    | some xWw =>
-        rcases xWw with ⟨x, Ww⟩; rw [hup1] at hu1; obtain ⟨hw_eq, t1, M1, ht1, e1⟩ := hu1
-        have hlen1 : x.length + Ww.length ≤ w.length := by rw [hw_eq, pairProof_length]; omega
-        rw [exits2_one, entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e1
-        have iC1 := iR1.seq_left (Or.inl (by decide))
-        obtain ⟨iU2, iN1, iR2⟩ := iR1.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-        obtain ⟨t2, M2, ht2, e2⟩ := copyMapFieldBlock_exec [w, x, Ww] rfl (by simp) (fun b => [b]) (fun _ => rfl) iC1 M1
-        simp only [List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e2
-        rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, unpackPairRelocBlock_len_pos])] at e2
-        have hu2 := unpackPairRelocBlock_exec [w, x, Ww] rfl iU2 Ww M2
-        have hfc3 : fieldsCost [w, x, Ww] ≤ 3 * S := by simp only [fieldsCost, Nat.add_zero]; omega
-        have hSu2 : (fieldsCost [w, x, Ww] + Ww.length + 10) ^ 3 ≤ (5 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
-        have hSc2 : (fieldsCost [w, x, Ww] + 10) ^ 2 ≤ (4 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-        rw [Nat.mul_pow] at hSu2 hSc2
-        have e12 := execComp (by simpa only [List.nil_append, List.cons_append] using e1) e2
-        cases hup2 : unpackPairProof Ww with
-        | none =>
-            rw [hup2] at hu2; obtain ⟨t3, M3, ht3, e3⟩ := hu2
-            rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e3
-            simp only [fieldsCost, Nat.zero_add] at ht1; change t1 ≤ 20000 * S ^ 3 at ht1
-            simp only [hup1, hup2, Bool.false_eq_true, ↓reduceIte]
-            refine ⟨_, [], _, ?_, execComp e12 (execComp e3 (passJump_exec iN1 _))⟩
-            dsimp only [C_g_in]; rw [Nat.add_mul, Nat.add_mul, Nat.add_mul]; omega
-        | some Wwp =>
-            rcases Wwp with ⟨W_V, w_pad⟩; rw [hup2] at hu2; obtain ⟨hWw_eq, t3, M3, ht3, e3⟩ := hu2
-            have hlen2 : W_V.length + w_pad.length ≤ Ww.length := by rw [hWw_eq, pairProof_length]; omega
-            rw [exits2_one, entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e3
-            have iC2 := iR2.seq_left (Or.inl (by decide))
-            obtain ⟨iU3, iN2, iR3⟩ := iR2.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-            set ws6 := [w, x, Ww, Ww, W_V, w_pad]
-            have hfc6 : fieldsCost ws6 ≤ 6 * S := by simp only [ws6, fieldsCost, Nat.add_zero]; omega
-            obtain ⟨t4, M4, ht4, e4⟩ := copyMapFieldBlock_exec ws6 rfl (by simp [ws6]) (fun b => [b]) (fun _ => rfl) iC2 M3
-            simp only [ws6, List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e4
-            rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, unpackPairRelocBlock_len_pos])] at e4
-            have hu3 := unpackPairRelocBlock_exec ws6 rfl iU3 w_pad M4
-            have hSu3 : (fieldsCost ws6 + w_pad.length + 10) ^ 3 ≤ (8 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
-            have hSc4 : (fieldsCost ws6 + 10) ^ 2 ≤ (7 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-            rw [Nat.mul_pow] at hSu3 hSc4
-            have e14 := execComp e12 (execComp (by simpa only [ws6, List.append_assoc, List.cons_append, List.nil_append] using e3) e4)
-            cases hup3 : unpackPairProof w_pad with
-            | none =>
-                rw [hup3] at hu3; obtain ⟨t5, M5, ht5, e5⟩ := hu3
-                rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e5
-                simp only [fieldsCost, Nat.zero_add] at ht1; change t1 ≤ 20000 * S ^ 3 at ht1
-                simp only [hup1, hup2, hup3, Bool.false_eq_true, ↓reduceIte]
-                refine ⟨_, [], _, ?_, execComp e14 (execComp e5 (passJump_exec iN2 _))⟩
-                dsimp only [C_g_in]; rw [Nat.add_mul, Nat.add_mul, Nat.add_mul]; omega
-            | some ur =>
-                rcases ur with ⟨u, r⟩; rw [hup3] at hu3; obtain ⟨hwp_eq, t5, M5, ht5, e5⟩ := hu3
-                simp only [hup1, hup2, hup3]
-                have hlen3 : u.length + r.length ≤ w_pad.length := by rw [hwp_eq, pairProof_length]; omega
-                rw [exits2_one, entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e5
-                have iC3 := iR3.seq_left (Or.inl (by decide))
-                obtain ⟨iChk1, iN3, iR4⟩ := iR3.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-                set ws9 := ws6 ++ [w_pad, u, r]
-                have hfc9 : fieldsCost ws9 ≤ 10 * S := by simp only [ws9, fieldsCost_append, fieldsCost, Nat.add_zero]; omega
-                obtain ⟨t6, M6, ht6, e6⟩ := copyMapFieldBlock_exec ws9 (by simp [ws9, ws6]) (by simp [ws9, ws6]) (fun b => [b]) (fun _ => rfl) iC3 M5
-                have hg7 : ws9[7]'(by simp [ws9, ws6]) = u := rfl
-                rw [hg7, flatMap_id_word, exits1_app, entry_of_pos (by simp [Block.seq2_len, checkPolyLenBlock_len_pos])] at e6
-                have hSc6 : (fieldsCost ws9 + 10) ^ 2 ≤ (11 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-                rw [Nat.mul_pow] at hSc6
-                obtain ⟨t7, M7, ht7, e7⟩ := checkPolyLenBlock_exec c₁ k₁ [w] [Ww, Ww, W_V, w_pad, w_pad, u, r] x u rfl rfl rfl iChk1 M6
-                have ht7_b : t7 ≤ checkPolyLenCost c₁ k₁ * 40 ^ K_g * S ^ K_g := by
-                  have h40 : (fieldsCost ([w] ++ [x] ++ [Ww, Ww, W_V, w_pad, w_pad, u, r]) + u.length + 10) ^ (2 * k₁ + 4) ≤ (40 * S) ^ K_g :=
-                    Nat.le_trans (Nat.pow_le_pow_left (by simp only [fieldsCost_append, fieldsCost, Nat.add_zero] at hfc9 ⊢; omega) _)
-                      (pow_le_pow_mono (by omega) (by dsimp only [K_g]; omega))
-                  rw [Nat.mul_pow] at h40; rw [Nat.mul_assoc]; exact Nat.le_trans ht7 (Nat.mul_le_mul_left _ h40)
-                have e17 := execComp e14 (execComp (by simpa only [ws9, List.append_assoc] using e5) (execComp e6 (by simpa only [ws9, ws6, List.append_assoc, List.cons_append, List.nil_append] using e7)))
-                by_cases hule : u.length ≤ c₁ * (x.length + 1) ^ k₁
-                · simp only [hule, ↓reduceIte, exits2_one] at e17 ⊢
-                  rw [entry_of_pos (by simp [Block.seq_len, pushConstBlock_len_pos])] at e17
-                  have k1b := iR4.seq_left (Or.inl (by decide)); have k2b := iR4.seq_right.seq_left (Or.inl (by decide))
-                  have k3b := iR4.seq_right.seq_right.seq_left (Or.inl (by decide))
-                  have k4b := iR4.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-                  have k5b := iR4.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-                  obtain ⟨iNth, iAccept1, iR5⟩ := iR4.seq_right.seq_right.seq_right.seq_right.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-                  set ws10 := ws9 ++ [u]
-                  obtain ⟨t8, M8, ht8, e8⟩ := pushConstBlock_exec ws10 (by simp [ws10, ws9, ws6]) [] k1b M7
-                  set ws11 := ws10 ++ [[]]
-                  obtain ⟨t9, M9, ht9, e9⟩ := buildPairFieldBlock_exec ws11 (by simp [ws11, ws10, ws9, ws6]) (by simp [ws11, ws10, ws9, ws6]) (by simp [ws11, ws10, ws9, ws6]) k2b M8
-                  have hg7_11 : ws11[7]'(by simp [ws11, ws10, ws9, ws6]) = u := rfl
-                  have hg10_11 : ws11[10]'(by simp [ws11, ws10, ws9, ws6]) = [] := rfl
-                  rw [hg7_11, hg10_11] at e9
-                  set ws12 := ws11 ++ [pairPacket u []]
-                  obtain ⟨t10, M10, ht10, e10⟩ := buildPairFieldBlock_exec ws12 (by simp [ws12, ws11, ws10, ws9, ws6]) (by simp [ws12, ws11, ws10, ws9, ws6]) (by simp [ws12, ws11, ws10, ws9, ws6]) k3b M9
-                  have hg1_12 : ws12[1]'(by simp [ws12, ws11, ws10, ws9, ws6]) = x := rfl
-                  have hg11_12 : ws12[11]'(by simp [ws12, ws11, ws10, ws9, ws6]) = pairPacket u [] := rfl
-                  rw [hg1_12, hg11_12] at e10
-                  set z := triplePacket x u []
-                  have hz_eq : pairPacket x (pairPacket u []) = z := rfl; rw [hz_eq] at e10
-                  have hz_len : z.length ≤ 3 * S := by simp only [z, triplePacket_length, List.length_nil]; omega
-                  set ws13 := ws12 ++ [z]
-                  have hfc13 : fieldsCost ws13 ≤ 20 * S := by
-                    simp only [ws13, ws12, ws11, ws10, pairPacket, pairProof_length, fieldsCost_append, fieldsCost, List.length_nil, Nat.add_zero]; omega
-                  obtain ⟨t11, M11, ht11, e11⟩ := copyMapFieldBlock_exec ws13 (by simp [ws13, ws12, ws11, ws10, ws9, ws6]) (by simp [ws13, ws12, ws11, ws10, ws9, ws6]) (fun b => [b]) (fun _ => rfl) k4b M10
-                  have hg4_13 : ws13[4]'(by simp [ws13, ws12, ws11, ws10, ws9, ws6]) = W_V := rfl
-                  rw [hg4_13, flatMap_id_word] at e11
-                  set ws14 := ws13 ++ [W_V]
-                  obtain ⟨t12, M12, ht12, e12⟩ := copyMapFieldBlock_exec ws14 (by simp [ws14, ws13, ws12, ws11, ws10, ws9, ws6]) (by simp [ws14, ws13, ws12, ws11, ws10, ws9, ws6]) (fun _ => [true]) (fun _ => rfl) k5b M11
-                  have hg12_14 : ws14[12]'(by simp [ws14, ws13, ws12, ws11, ws10, ws9, ws6]) = z := rfl
-                  rw [hg12_14, flatMap_const_true_word] at e12
-                  rw [exits1_app, entry_seq, entry_of_pos (buildPairFieldBlock_len_pos _ _ _)] at e8
-                  rw [exits1_app, entry_seq, entry_of_pos (buildPairFieldBlock_len_pos _ _ _)] at e9
-                  rw [exits1_app, entry_seq, entry_of_pos (copyMapFieldBlock_len_pos _ _ _)] at e10
-                  rw [exits1_app, entry_seq, entry_of_pos (copyMapFieldBlock_len_pos _ _ _)] at e11
-                  rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, nthWordListAtBlock_len_pos])] at e12
-                  have hmid : t8 + t9 + t10 + t11 + t12 ≤ 50000000 * S ^ 2 := by
-                    have h9sq : (fieldsCost ws11 + 10) ^ 2 ≤ (25 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws11, ws10, fieldsCost_append, fieldsCost, List.length_nil, Nat.add_zero]; omega) 2
-                    have h10sq : (fieldsCost ws12 + 10) ^ 2 ≤ (25 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws12, ws11, ws10, pairPacket, pairProof_length, fieldsCost_append, fieldsCost, List.length_nil, Nat.add_zero]; omega) 2
-                    have h11sq : (fieldsCost ws13 + 10) ^ 2 ≤ (25 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-                    have h12sq : (fieldsCost ws14 + 10) ^ 2 ≤ (25 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws14, fieldsCost_append, fieldsCost, Nat.add_zero]; omega) 2
-                    rw [Nat.mul_pow] at h9sq h10sq h11sq h12sq
-                    have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide)
-                    simp only [ws10, fieldsCost_append, fieldsCost, List.length_nil, Nat.add_zero] at ht8; omega
-                  have e112 := execComp e17 (execComp (by simpa only [ws10, ws9, ws6, List.append_assoc, List.cons_append, List.nil_append] using e8)
-                    (execComp e9 (execComp e10 (execComp e11 (by simpa only [ws14, List.append_assoc] using e12)))))
-                  have hnth := nthWordListAtBlock_exec ws13 (by simp [ws13, ws12, ws11, ws10, ws9, ws6]) iNth W_V z.length M12
-                  have hSn : (fieldsCost ws13 + W_V.length + z.length + 10) ^ 4 ≤ (25 * S) ^ 4 := Nat.pow_le_pow_left (by omega) 4
-                  rw [Nat.mul_pow] at hSn
-                  simp only [fieldsCost, Nat.zero_add] at ht1; change t1 ≤ 20000 * S ^ 3 at ht1
-                  cases hn : nthWordList z.length W_V with
-                  | none =>
-                      rw [hn] at hnth; obtain ⟨t13, M13, ht13, e13⟩ := hnth
-                      rw [exits2_zero, entry_of_pos (passJump_len_pos (1 : Fin 2))] at e13
-                      dsimp only [z] at hn; simp only [hn, ↓reduceIte]
-                      refine ⟨_, [], _, ?_, execComp e112 (execComp e13 (passJump_exec iAccept1 _))⟩
-                      dsimp only [C_g_in]; rw [Nat.add_mul, Nat.add_mul, Nat.add_mul]; omega
-                  | some w_V =>
-                      rw [hn] at hnth; obtain ⟨hwV_le, t13, M13, ht13, e13⟩ := hnth
-                      rw [exits2_one, entry_of_pos (by simp [Block.seq2_len, checkPolyLenBlock_len_pos])] at e13
-                      obtain ⟨iChkV, iAccept2, iCallV⟩ := iR5.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-                      obtain ⟨t14, M14, ht14, e14⟩ := checkPolyLenBlock_exec cw_V kw_V ws12 [W_V, List.replicate z.length true] z w_V (by simp [ws12, ws11, ws10, ws9, ws6]) rfl (by simp [ws12, ws11, ws10, ws9, ws6]) iChkV M13
-                      have ht14_b : t14 ≤ checkPolyLenCost cw_V kw_V * 40 ^ K_g * S ^ K_g := by
-                        have h40 : (fieldsCost (ws12 ++ [z] ++ [W_V, List.replicate z.length true]) + w_V.length + 10) ^ (2 * kw_V + 4) ≤ (40 * S) ^ K_g :=
-                          Nat.le_trans (Nat.pow_le_pow_left (by simp only [ws13, fieldsCost_append, fieldsCost, List.length_replicate, Nat.add_zero] at hfc13 ⊢; omega) _)
-                            (pow_le_pow_mono (by omega) (by dsimp only [K_g]; omega))
-                        rw [Nat.mul_pow] at h40; rw [Nat.mul_assoc]; exact Nat.le_trans ht14 (Nat.mul_le_mul_left _ h40)
-                      have e114 := execComp e112 (execComp e13 (by simpa only [ws13, List.append_assoc, List.cons_append, List.nil_append] using e14))
-                      dsimp only [z] at hn; simp only [hn]
-                      by_cases hwVle : w_V.length ≤ cw_V * (z.length + 1) ^ kw_V
-                      · simp only [hwVle, ↓reduceIte, exits2_one] at e114 ⊢
-                        rw [entry_of_pos (by simp [Block.seq2_len, packPairCallBlock_len_pos])] at e114
-                        obtain ⟨iPr, iNeg0, iNeg1⟩ := iCallV.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-                        set ws16 := ws13 ++ [W_V, List.replicate z.length true, w_V]
-                        obtain ⟨t15, M15, ht15, e15⟩ := packPairCallBlock_exec p_V ct_V kt_V ws16
-                          (by simp [ws16, ws13, ws12, ws11, ws10, ws9, ws6])
-                          (by simp [ws16, ws13, ws12, ws11, ws10, ws9, ws6])
-                          (by simp [ws16, ws13, ws12, ws11, ws10, ws9, ws6]) iPr M14
-                        have hg12_16 : ws16[12]'(by simp [ws16, ws13, ws12, ws11, ws10, ws9, ws6]) = z := rfl
-                        have hg15_16 : ws16[15]'(by simp [ws16, ws13, ws12, ws11, ws10, ws9, ws6]) = w_V := rfl
-                        rw [hg12_16, hg15_16] at e15
-                        have ht15_b : t15 ≤ packPairCallCost p_V ct_V kt_V * 40 ^ K_g * S ^ K_g := by
-                          have h40 : (fieldsCost ws16 + 10) ^ (10 * kt_V + 14) ≤ (40 * S) ^ K_g :=
-                            Nat.le_trans (Nat.pow_le_pow_left (by simp only [ws16, fieldsCost_append, fieldsCost, List.length_replicate, Nat.add_zero]; omega) _)
-                              (pow_le_pow_mono (by omega) (by dsimp only [K_g]; omega))
-                          rw [Nat.mul_pow] at h40; rw [Nat.mul_assoc]; exact Nat.le_trans ht15 (Nat.mul_le_mul_left _ h40)
-                        have e_pre := execComp e114 (by simpa only [ws16, ws13, List.append_assoc, List.cons_append, List.nil_append] using e15)
-                        by_cases hev : BinaryMachine.evaluate p_V (pairPacket z w_V) (bmClock ct_V kt_V (pairPacket z w_V)) = some true
-                        · simp only [hev, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, exits2_one] at e_pre ⊢
-                          rw [entry_of_pos (passJump_len_pos (0 : Fin 2))] at e_pre
-                          refine ⟨_, [], _, ?_, execComp e_pre (passJump_exec iNeg1 _)⟩
-                          dsimp only [C_g_in]; rw [Nat.add_mul, Nat.add_mul, Nat.add_mul]; omega
-                        · simp only [hev, ↓reduceIte, exits2_zero] at e_pre
-                          simp only [decide_eq_false hev, Bool.not_false, ↓reduceIte]
-                          rw [entry_of_pos (passJump_len_pos (1 : Fin 2))] at e_pre
-                          refine ⟨_, [], _, ?_, execComp e_pre (passJump_exec iNeg0 _)⟩
-                          dsimp only [C_g_in]; rw [Nat.add_mul, Nat.add_mul, Nat.add_mul]; omega
-                      · simp only [hwVle, ↓reduceIte, exits2_zero] at e114 ⊢
-                        rw [entry_of_pos (passJump_len_pos (1 : Fin 2))] at e114
-                        refine ⟨_, [], _, ?_, execComp e114 (passJump_exec iAccept2 _)⟩
-                        dsimp only [C_g_in]; rw [Nat.add_mul, Nat.add_mul, Nat.add_mul]; omega
-                · simp only [hule, ↓reduceIte, exits2_zero, Bool.false_eq_true] at e17 ⊢
-                  rw [entry_of_pos (passJump_len_pos (0 : Fin 2))] at e17
-                  simp only [fieldsCost, Nat.zero_add] at ht1; change t1 ≤ 20000 * S ^ 3 at ht1
-                  refine ⟨_, [], _, ?_, execComp e17 (passJump_exec iN3 _)⟩
-                  dsimp only [C_g_in]; rw [Nat.add_mul, Nat.add_mul, Nat.add_mul]; omega
+  obtain ⟨p_gen, C_g, K_g, hgen_fn⟩ := sigma2GenProg_spec c₁ k₁ cw_V kw_V p_V ct_V kt_V
   -- Define NP generator language `L_gen`!
   let cw_g := 2 * c₁ + 2
   let ct_g := C_g * (cw_g + 3) ^ K_g
@@ -1395,239 +1637,12 @@ private theorem inBM_Sigma2Packet_implies_inBM_OM_of_inPPoly_satWord {L : Word �
       | some w_V =>
           rw [hn] at hcond
           by_cases hwVle : w_V.length ≤ cw_V * ((triplePacket x u []).length + 1) ^ kw_V
-          · simp [hwVle, hcond hwVle]
+          · simp [hcond hwVle]
           · simp only [hwVle, ↓reduceIte]
   -- Apply `inNP_implies_inBM_ONP_of_inPPoly_satWord` to `L_gen`!
   obtain ⟨p_U, cw_U, kw_U, ct_U, kt_U, hU⟩ := inNP_implies_inBM_ONP_of_inPPoly_satWord hLgen_NP h_sat
-  -- Build OM tester `p_T` on `triplePacket x g' v'`:
-  --   0: pk, 1: x, 2: gv, 3: g', 4: v', 5: g'_c, 6: W'_U, 7: _, 8: [], 9: pairPacket v' [],
-  --   10: y = triplePacket x v' [], 11: W'_U_c, 12: 1^{|y|}, 13: w'_U (from nthWordListAtBlock 11)
-  let body_T : Block 2 :=
-    (copyMapFieldBlock 5 3 (fun b => [b])).seq
-      ((unpackPairRelocBlock 5).seq2 (passJump (k := 2) 0)
-        ((pushConstBlock 8 []).seq
-          ((buildPairFieldBlock 9 4 8).seq
-            ((buildPairFieldBlock 10 1 9).seq
-              ((copyMapFieldBlock 11 6 (fun b => [b])).seq
-                ((copyMapFieldBlock 12 10 (fun _ => [true])).seq
-                  ((nthWordListAtBlock 11).seq2 (passJump (k := 2) 0)
-                    ((checkPolyLenBlock cw_U kw_U 10 3 13).seq2 (passJump (k := 2) 0)
-                      ((packPairCallBlock p_U ct_U kt_U 14 10 13).seq2
-                        (passJump (k := 2) 0) (passJump (k := 2) 1))))))))))
-  let p_T := tripleEvalProg body_T
-  let K_T := max (max 4 (2 * kw_U + 4)) (10 * kt_U + 14)
-  let C_T_in := checkPolyLenCost cw_U kw_U * 40 ^ K_T + packPairCallCost p_U ct_U kt_U * 40 ^ K_T + 2000000000000
-  let C_T := (C_T_in + 200000) * 5 ^ K_T + 3
-  have hpT_spec : ∀ x g' v' : Word,
-      let pkt := triplePacket x g' v'
-      BinaryMachine.evaluate p_T pkt (bmClock C_T K_T pkt) =
-        some (match unpackPairProof g' with
-          | some (W_U, _) =>
-              let y := triplePacket x v' []
-              match nthWordList y.length W_U with
-              | some w_U =>
-                  if w_U.length ≤ cw_U * (y.length + 1) ^ kw_U then
-                    decide (BinaryMachine.evaluate p_U (pairPacket y w_U) (bmClock ct_U kt_U (pairPacket y w_U)) = some true)
-                  else false
-              | none => false
-          | none => false) := by
-    intro x g' v' pkt
-    refine tripleEvalProg_bmClock body_T (by simp [body_T, copyMapFieldBlock_len_pos])
-      (fun a b c => match unpackPairProof b with
-        | some (W_U, _) =>
-            let y := triplePacket a c []
-            match nthWordList y.length W_U with
-            | some w_U => if w_U.length ≤ cw_U * (y.length + 1) ^ kw_U then
-                decide (BinaryMachine.evaluate p_U (pairPacket y w_U) (bmClock ct_U kt_U (pairPacket y w_U)) = some true)
-              else false
-            | none => false
-        | none => false) C_T_in K_T (by dsimp only [K_T]; omega) ?_ x g' v'
-    intro prog base exits hInst pk a gv b c M h1 h2
-    set S := pk.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
-    have hSp : ∀ d ≤ K_T, S ^ d ≤ S ^ K_T := fun d hd => pow_le_pow_mono (by omega) hd
-    have hS1 : S ≤ S ^ K_T := self_le_pow (by omega) (by dsimp only [K_T]; omega)
-    have hS2 : S ^ 2 ≤ S ^ K_T := hSp 2 (by dsimp only [K_T]; omega); have hS3 : S ^ 3 ≤ S ^ K_T := hSp 3 (by dsimp only [K_T]; omega)
-    have hS4 : S ^ 4 ≤ S ^ K_T := hSp 4 (by dsimp only [K_T]; omega); have h1K : 1 ≤ S ^ K_T := Nat.one_le_pow K_T _ (by omega)
-    dsimp only [body_T] at hInst
-    have i1 := hInst.seq_left (Or.inl (by decide))
-    obtain ⟨iU, iN0, iR⟩ := hInst.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-    set ws0 := [pk, a, gv, b, c]
-    have hfc0 : fieldsCost ws0 ≤ 4 * S := by simp only [ws0, fieldsCost, S, Nat.add_zero]; omega
-    obtain ⟨t1, M1, ht1, e1⟩ := copyMapFieldBlock_exec ws0 rfl (by simp [ws0]) (fun z => [z]) (fun _ => rfl) i1 M
-    simp only [ws0, List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e1
-    rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, unpackPairRelocBlock_len_pos])] at e1
-    have ht1_b : t1 ≤ 1000 * S ^ 2 := by
-      have h5 : (fieldsCost ws0 + 10) ^ 2 ≤ (5 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-      rw [Nat.mul_pow] at h5; omega
-    have hu := unpackPairRelocBlock_exec ws0 rfl iU b M1
-    have hSu : (fieldsCost ws0 + b.length + 10) ^ 3 ≤ (6 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
-    rw [Nat.mul_pow] at hSu
-    cases hup : unpackPairProof b with
-    | none =>
-        rw [hup] at hu; obtain ⟨t2, M2, ht2, e2⟩ := hu
-        rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e2
-        refine ⟨_, [], _, ?_, execComp e1 (execComp e2 (passJump_exec iN0 _))⟩
-        dsimp only [C_T_in]; rw [Nat.add_mul, Nat.add_mul]; omega
-    | some Wr =>
-        rcases Wr with ⟨W_U, r⟩; rw [hup] at hu; obtain ⟨hb_eq, t2, M2, ht2, e2⟩ := hu
-        have hW_le : W_U.length + r.length ≤ b.length := by rw [hb_eq, pairProof_length]; omega
-        rw [exits2_one, entry_of_pos (by simp [Block.seq_len, pushConstBlock_len_pos])] at e2
-        have k1b := iR.seq_left (Or.inl (by decide)); have k2b := iR.seq_right.seq_left (Or.inl (by decide))
-        have k3b := iR.seq_right.seq_right.seq_left (Or.inl (by decide))
-        have k4b := iR.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-        have k5b := iR.seq_right.seq_right.seq_right.seq_right.seq_left (Or.inl (by decide))
-        obtain ⟨iNth, iN1, iR2⟩ := iR.seq_right.seq_right.seq_right.seq_right.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-        set ws8 := ws0 ++ [b, W_U, r]
-        obtain ⟨t3, M3, ht3, e3⟩ := pushConstBlock_exec ws8 (by simp [ws8, ws0]) [] k1b M2
-        set ws9 := ws8 ++ [[]]
-        obtain ⟨t4, M4, ht4, e4⟩ := buildPairFieldBlock_exec ws9 (by simp [ws9, ws8, ws0]) (by simp [ws9, ws8, ws0]) (by simp [ws9, ws8, ws0]) k2b M3
-        have hg4_9 : ws9[4]'(by simp [ws9, ws8, ws0]) = c := rfl; have hg8_9 : ws9[8]'(by simp [ws9, ws8, ws0]) = [] := rfl
-        rw [hg4_9, hg8_9] at e4
-        set ws10 := ws9 ++ [pairPacket c []]
-        obtain ⟨t5, M5, ht5, e5⟩ := buildPairFieldBlock_exec ws10 (by simp [ws10, ws9, ws8, ws0]) (by simp [ws10, ws9, ws8, ws0]) (by simp [ws10, ws9, ws8, ws0]) k3b M4
-        have hg1_10 : ws10[1]'(by simp [ws10, ws9, ws8, ws0]) = a := rfl
-        have hg9_10 : ws10[9]'(by simp [ws10, ws9, ws8, ws0]) = pairPacket c [] := rfl
-        rw [hg1_10, hg9_10] at e5
-        set y := triplePacket a c []; have hy_eq : pairPacket a (pairPacket c []) = y := rfl; rw [hy_eq] at e5
-        have hy_len : y.length ≤ 3 * S := by simp only [y, triplePacket_length, List.length_nil]; omega
-        set ws11 := ws10 ++ [y]
-        have hfc11 : fieldsCost ws11 ≤ 18 * S := by
-          simp only [ws11, ws10, ws9, ws8, pairPacket, pairProof_length, fieldsCost_append, fieldsCost, List.length_nil, Nat.add_zero]; omega
-        obtain ⟨t6, M6, ht6, e6⟩ := copyMapFieldBlock_exec ws11 (by simp [ws11, ws10, ws9, ws8, ws0]) (by simp [ws11, ws10, ws9, ws8, ws0]) (fun z => [z]) (fun _ => rfl) k4b M5
-        have hg6_11 : ws11[6]'(by simp [ws11, ws10, ws9, ws8, ws0]) = W_U := rfl; rw [hg6_11, flatMap_id_word] at e6
-        set ws12 := ws11 ++ [W_U]
-        obtain ⟨t7, M7, ht7, e7⟩ := copyMapFieldBlock_exec ws12 (by simp [ws12, ws11, ws10, ws9, ws8, ws0]) (by simp [ws12, ws11, ws10, ws9, ws8, ws0]) (fun _ => [true]) (fun _ => rfl) k5b M6
-        have hg10_12 : ws12[10]'(by simp [ws12, ws11, ws10, ws9, ws8, ws0]) = y := rfl; rw [hg10_12, flatMap_const_true_word] at e7
-        rw [exits1_app, entry_seq, entry_of_pos (buildPairFieldBlock_len_pos _ _ _)] at e3
-        rw [exits1_app, entry_seq, entry_of_pos (buildPairFieldBlock_len_pos _ _ _)] at e4
-        rw [exits1_app, entry_seq, entry_of_pos (copyMapFieldBlock_len_pos _ _ _)] at e5
-        rw [exits1_app, entry_seq, entry_of_pos (copyMapFieldBlock_len_pos _ _ _)] at e6
-        rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, nthWordListAtBlock_len_pos])] at e7
-        have hmid : t3 + t4 + t5 + t6 + t7 ≤ 500000000 * S ^ 2 := by
-          have h4sq : (fieldsCost ws9 + 10) ^ 2 ≤ (22 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws9, ws8, fieldsCost_append, fieldsCost, List.length_nil, Nat.add_zero]; omega) 2
-          have h5sq : (fieldsCost ws10 + 10) ^ 2 ≤ (22 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws10, ws9, ws8, pairPacket, pairProof_length, fieldsCost_append, fieldsCost, List.length_nil, Nat.add_zero]; omega) 2
-          have h6sq : (fieldsCost ws11 + 10) ^ 2 ≤ (22 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-          have h7sq : (fieldsCost ws12 + 10) ^ 2 ≤ (22 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws12, fieldsCost_append, fieldsCost, Nat.add_zero]; omega) 2
-          rw [Nat.mul_pow] at h4sq h5sq h6sq h7sq; have hS_sq : S ≤ S ^ 2 := self_le_pow (by omega) (by decide)
-          simp only [ws8, fieldsCost_append, fieldsCost, List.length_nil, Nat.add_zero] at ht3; omega
-        have e17 := execComp e1 (execComp (by simpa only [ws8, List.append_assoc] using e2)
-          (execComp e3 (execComp e4 (execComp e5 (execComp e6 (by simpa only [ws12, List.append_assoc] using e7))))))
-        have hnth := nthWordListAtBlock_exec ws11 (by simp [ws11, ws10, ws9, ws8, ws0]) iNth W_U y.length M7
-        have hSn : (fieldsCost ws11 + W_U.length + y.length + 10) ^ 4 ≤ (25 * S) ^ 4 := Nat.pow_le_pow_left (by omega) 4
-        rw [Nat.mul_pow] at hSn
-        cases hn : nthWordList y.length W_U with
-        | none =>
-            rw [hn] at hnth; obtain ⟨t8, M8, ht8, e8⟩ := hnth
-            rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e8
-            simp only [hup, hn, Bool.false_eq_true, ↓reduceIte]
-            refine ⟨_, [], _, ?_, execComp e17 (execComp e8 (passJump_exec iN1 _))⟩
-            dsimp only [C_T_in]; rw [Nat.add_mul, Nat.add_mul]; omega
-        | some w_U =>
-            rw [hn] at hnth; obtain ⟨hwU_le, t8, M8, ht8, e8⟩ := hnth
-            rw [exits2_one, entry_of_pos (by simp [Block.seq2_len, checkPolyLenBlock_len_pos])] at e8
-            obtain ⟨iChk, iN2, iCall⟩ := iR2.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-            obtain ⟨t9, M9, ht9, e9⟩ := checkPolyLenBlock_exec cw_U kw_U ws10 [W_U, List.replicate y.length true] y w_U (by simp [ws10, ws9, ws8, ws0]) rfl (by simp [ws10, ws9, ws8, ws0]) iChk M8
-            have ht9_b : t9 ≤ checkPolyLenCost cw_U kw_U * 40 ^ K_T * S ^ K_T := by
-              have h40 : (fieldsCost (ws10 ++ [y] ++ [W_U, List.replicate y.length true]) + w_U.length + 10) ^ (2 * kw_U + 4) ≤ (40 * S) ^ K_T :=
-                Nat.le_trans (Nat.pow_le_pow_left (by simp only [ws11, fieldsCost_append, fieldsCost, List.length_replicate, Nat.add_zero] at hfc11 ⊢; omega) _)
-                  (pow_le_pow_mono (by omega) (by dsimp only [K_T]; omega))
-              rw [Nat.mul_pow] at h40; rw [Nat.mul_assoc]; exact Nat.le_trans ht9 (Nat.mul_le_mul_left _ h40)
-            have e19 := execComp e17 (execComp e8 (by simpa only [ws11, List.append_assoc, List.cons_append, List.nil_append] using e9))
-            simp only [hup, hn]
-            by_cases hwUle : w_U.length ≤ cw_U * (y.length + 1) ^ kw_U
-            · simp only [hwUle, ↓reduceIte, exits2_one] at e19 ⊢
-              rw [entry_of_pos (by simp [Block.seq2_len, packPairCallBlock_len_pos])] at e19
-              obtain ⟨iPr, iC0, iC1⟩ := iCall.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-              set ws14 := ws11 ++ [W_U, List.replicate y.length true, w_U]
-              obtain ⟨t10, M10, ht10, e10⟩ := packPairCallBlock_exec p_U ct_U kt_U ws14 (by simp [ws14, ws11, ws10, ws9, ws8, ws0]) (by simp [ws14, ws11, ws10, ws9, ws8, ws0]) (by simp [ws14, ws11, ws10, ws9, ws8, ws0]) iPr M9
-              have hg10_14 : ws14[10]'(by simp [ws14, ws11, ws10, ws9, ws8, ws0]) = y := rfl
-              have hg13_14 : ws14[13]'(by simp [ws14, ws11, ws10, ws9, ws8, ws0]) = w_U := rfl
-              rw [hg10_14, hg13_14] at e10
-              have ht10_b : t10 ≤ packPairCallCost p_U ct_U kt_U * 40 ^ K_T * S ^ K_T := by
-                have h40 : (fieldsCost ws14 + 10) ^ (10 * kt_U + 14) ≤ (40 * S) ^ K_T :=
-                  Nat.le_trans (Nat.pow_le_pow_left (by simp only [ws14, fieldsCost_append, fieldsCost, List.length_replicate, Nat.add_zero]; omega) _)
-                    (pow_le_pow_mono (by omega) (by dsimp only [K_T]; omega))
-                rw [Nat.mul_pow] at h40; rw [Nat.mul_assoc]; exact Nat.le_trans ht10 (Nat.mul_le_mul_left _ h40)
-              have e_pre := execComp e19 (by simpa only [ws14, ws11, List.append_assoc, List.cons_append, List.nil_append] using e10)
-              by_cases hd : BinaryMachine.evaluate p_U (pairPacket y w_U) (bmClock ct_U kt_U (pairPacket y w_U)) = some true
-              · simp only [hd, decide_true, ↓reduceIte, exits2_one] at e_pre ⊢
-                rw [entry_of_pos (passJump_len_pos (1 : Fin 2))] at e_pre
-                refine ⟨_, [], _, ?_, execComp e_pre (passJump_exec iC1 _)⟩
-                dsimp only [C_T_in]; rw [Nat.add_mul, Nat.add_mul]; omega
-              · simp only [hd, decide_eq_false hd, Bool.false_eq_true, ↓reduceIte, exits2_zero] at e_pre ⊢
-                rw [entry_of_pos (passJump_len_pos (0 : Fin 2))] at e_pre
-                refine ⟨_, [], _, ?_, execComp e_pre (passJump_exec iC0 _)⟩
-                dsimp only [C_T_in]; rw [Nat.add_mul, Nat.add_mul]; omega
-            · simp only [hwUle, ↓reduceIte, exits2_zero, Bool.false_eq_true] at e19 ⊢
-              rw [entry_of_pos (passJump_len_pos (0 : Fin 2))] at e19
-              refine ⟨_, [], _, ?_, execComp e19 (passJump_exec iN2 _)⟩
-              dsimp only [C_T_in]; rw [Nat.add_mul, Nat.add_mul]; omega
-  -- Build OM decoder `p_D` on `pairPacket x g`: unpack `g = pairPacket W_U W_V`, call `p_T (triplePacket x g W_V)`!
-  let body_D : Block 2 :=
-    (copyMapFieldBlock 3 2 (fun b => [b])).seq
-      ((unpackPairRelocBlock 3).seq2 (passJump (k := 2) 0)
-        ((packTripleCallBlock p_T C_T K_T false 6 1 2 5).seq2
-          (passJump (k := 2) 0) (passJump (k := 2) 1)))
-  let p_D := pairEvalProg body_D
-  let K_D := 10 * K_T + 14
-  let C_D_in := packTripleCallCost p_T C_T K_T * 10 ^ K_D + 10000000
-  let C_D := (C_D_in + 30000) * 5 ^ K_D + 3
-  have hpD_spec : ∀ x g : Word,
-      let pkt := pairPacket x g
-      BinaryMachine.evaluate p_D pkt (bmClock C_D K_D pkt) =
-        some (match unpackPairProof g with
-          | some (_, W_V) =>
-              decide (BinaryMachine.evaluate p_T (triplePacket x g W_V) (bmClock C_T K_T (triplePacket x g W_V)) = some true)
-          | none => false) := by
-    intro x g pkt
-    refine pairEvalProg_bmClock body_D (by simp [body_D, copyMapFieldBlock_len_pos])
-      (fun a b => match unpackPairProof b with
-        | some (_, W_V) => decide (BinaryMachine.evaluate p_T (triplePacket a b W_V) (bmClock C_T K_T (triplePacket a b W_V)) = some true)
-        | none => false) C_D_in K_D (by dsimp only [K_D]; omega) ?_ x g
-    intro prog base exits hInst pk a b M h1
-    set S := pk.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
-    have hS2 : S ^ 2 ≤ S ^ K_D := pow_le_pow_mono (by omega) (by dsimp only [K_D]; omega)
-    have hS3 : S ^ 3 ≤ S ^ K_D := pow_le_pow_mono (by omega) (by dsimp only [K_D]; omega)
-    have h1K : 1 ≤ S ^ K_D := Nat.one_le_pow K_D _ (by omega)
-    dsimp only [body_D] at hInst
-    have i1 := hInst.seq_left (Or.inl (by decide))
-    obtain ⟨iU, iN0, iCall⟩ := hInst.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-    obtain ⟨t1, M1, ht1, e1⟩ := copyMapFieldBlock_exec [pk, a, b] rfl (by simp) (fun z => [z]) (fun _ => rfl) i1 M
-    simp only [List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e1
-    rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, unpackPairRelocBlock_len_pos])] at e1
-    have hu := unpackPairRelocBlock_exec [pk, a, b] rfl iU b M1
-    have hfc3 : fieldsCost [pk, a, b] ≤ 3 * S := by simp only [fieldsCost, Nat.add_zero]; omega
-    have hS1 : (fieldsCost [pk, a, b] + 10) ^ 2 ≤ (4 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-    have hSu : (fieldsCost [pk, a, b] + b.length + 10) ^ 3 ≤ (5 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
-    rw [Nat.mul_pow] at hS1 hSu
-    cases hup : unpackPairProof b with
-    | none =>
-        rw [hup] at hu; obtain ⟨t2, M2, ht2, e2⟩ := hu
-        rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e2
-        refine ⟨_, [], _, ?_, execComp e1 (execComp e2 (passJump_exec iN0 _))⟩
-        dsimp only [C_D_in]; rw [Nat.add_mul]; omega
-    | some WUV =>
-        rcases WUV with ⟨W_U, W_V⟩; rw [hup] at hu; obtain ⟨hb_eq, t2, M2, ht2, e2⟩ := hu
-        have hW : W_U.length + W_V.length ≤ b.length := by rw [hb_eq, pairProof_length]; omega
-        rw [exits2_one, entry_of_pos (by simp [Block.seq2_len, packTripleCallBlock_len_pos])] at e2
-        obtain ⟨iTr, iC0, iC1⟩ := iCall.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-        obtain ⟨t3, M3, ht3, e3⟩ := packTripleCallBlock_exec p_T C_T K_T false [pk, a, b, b, W_U, W_V] rfl (by simp) (by simp) (by simp) iTr M2
-        simp only [List.getElem_cons_succ, List.getElem_cons_zero, Bool.false_eq_true, ↓reduceIte] at e3
-        have ht3_b : t3 ≤ packTripleCallCost p_T C_T K_T * 10 ^ K_D * S ^ K_D := by
-          have h10 : (fieldsCost [pk, a, b, b, W_U, W_V] + 10) ^ K_D ≤ (10 * S) ^ K_D :=
-            Nat.pow_le_pow_left (by simp only [fieldsCost, Nat.add_zero]; omega) _
-          rw [Nat.mul_pow] at h10; rw [Nat.mul_assoc]; exact Nat.le_trans ht3 (Nat.mul_le_mul_left _ h10)
-        have e_pre := execComp e1 (execComp e2 e3)
-        by_cases hev : BinaryMachine.evaluate p_T (triplePacket a b W_V) (bmClock C_T K_T (triplePacket a b W_V)) = some true
-        · simp only [hev, decide_true, ↓reduceIte, exits2_one] at e_pre ⊢
-          rw [entry_of_pos (passJump_len_pos (1 : Fin 2))] at e_pre
-          refine ⟨_, [], _, ?_, execComp e_pre (passJump_exec iC1 _)⟩
-          dsimp only [C_D_in]; rw [Nat.add_mul]; omega
-        · simp only [hev, ↓reduceIte, exits2_zero] at e_pre
-          simp only [decide_eq_false hev, Bool.false_eq_true, ↓reduceIte]
-          rw [entry_of_pos (passJump_len_pos (0 : Fin 2))] at e_pre
-          refine ⟨_, [], _, ?_, execComp e_pre (passJump_exec iC0 _)⟩
-          dsimp only [C_D_in]; rw [Nat.add_mul]; omega
+  obtain ⟨p_T, C_T, K_T, hpT_spec⟩ := sigma2TestProg_spec cw_U kw_U p_U ct_U kt_U
+  obtain ⟨p_D, C_D, K_D, hpD_spec⟩ := sigma2DecideProg_spec p_T C_T K_T
   -- Assemble the oblivious witnesses `g_n = pairPacket W_U_n W_V_n`, `v_n = W_V_n`!
   let B_z := 2 * c₁ + 6
   let K_z := k₁ + 1
@@ -1650,14 +1665,10 @@ private theorem inBM_Sigma2Packet_implies_inBM_OM_of_inPPoly_satWord {L : Word �
           BinaryMachine.evaluate p_V (pairPacket z w') (bmClock ct_V kt_V (pairPacket z w')) = some false))
     M_z (fun m _ => hV m)
   set W_V := encodeWordList wsV
-  have hWV_len : W_V.length ≤ C_V * (n + 1) ^ K_V := by
-    have h4 : M_z ^ (kw_V + 1) = B_z ^ (kw_V + 1) * (n + 1) ^ K_V := by dsimp only [M_z, K_V]; rw [Nat.mul_pow, ← Nat.pow_mul]
-    have hwl : W_V.length ≤ (2 * cw_V + 3) * M_z ^ (kw_V + 1) :=
-      encodeWordList_poly_le wsV cw_V M_z kw_V hMz_pos (by omega) fun w hw => by
-        obtain ⟨m, hm, rfl⟩ := List.mem_iff_getElem.mp hw
-        exact Nat.le_trans (hwsV m (by omega)).1 (Nat.mul_le_mul_left cw_V (Nat.pow_le_pow_left (by omega) kw_V))
-    calc W_V.length ≤ (2 * cw_V + 3) * M_z ^ (kw_V + 1) := hwl
-      _ = C_V * (n + 1) ^ K_V := by rw [h4, ← Nat.mul_assoc]
+  have hWV_len : W_V.length ≤ C_V * (n + 1) ^ K_V :=
+    encodeWordList_nested_poly_le wsV cw_V kw_V B_z K_z n (by dsimp only [B_z]; omega) (by omega) fun w hw => by
+      obtain ⟨m, hm, rfl⟩ := List.mem_iff_getElem.mp hw
+      exact Nat.le_trans (hwsV m (by omega)).1 (Nat.mul_le_mul_left cw_V (Nat.pow_le_pow_left (by omega) kw_V))
   set M_y := B_y * (n + 1) ^ K_y
   have hMy_pos : 1 ≤ M_y := Nat.mul_pos (by dsimp only [B_y]; omega) (Nat.one_le_pow _ _ (by omega))
   obtain ⟨wsU, hwsU_len, hwsU⟩ := list_exists_of_forall
@@ -1668,14 +1679,10 @@ private theorem inBM_Sigma2Packet_implies_inBM_OM_of_inPPoly_satWord {L : Word �
           BinaryMachine.evaluate p_U (pairPacket y w') (bmClock ct_U kt_U (pairPacket y w')) = some false))
     M_y (fun m _ => hU m)
   set W_U := encodeWordList wsU
-  have hWU_len : W_U.length ≤ C_U * (n + 1) ^ K_U := by
-    have h4 : M_y ^ (kw_U + 1) = B_y ^ (kw_U + 1) * (n + 1) ^ K_U := by dsimp only [M_y, K_U]; rw [Nat.mul_pow, ← Nat.pow_mul]
-    have hwl : W_U.length ≤ (2 * cw_U + 3) * M_y ^ (kw_U + 1) :=
-      encodeWordList_poly_le wsU cw_U M_y kw_U hMy_pos (by omega) fun w hw => by
-        obtain ⟨m, hm, rfl⟩ := List.mem_iff_getElem.mp hw
-        exact Nat.le_trans (hwsU m (by omega)).1 (Nat.mul_le_mul_left cw_U (Nat.pow_le_pow_left (by omega) kw_U))
-    calc W_U.length ≤ (2 * cw_U + 3) * M_y ^ (kw_U + 1) := hwl
-      _ = C_U * (n + 1) ^ K_U := by rw [h4, ← Nat.mul_assoc]
+  have hWU_len : W_U.length ≤ C_U * (n + 1) ^ K_U :=
+    encodeWordList_nested_poly_le wsU cw_U kw_U B_y K_y n (by dsimp only [B_y]; omega) (by omega) fun w hw => by
+      obtain ⟨m, hm, rfl⟩ := List.mem_iff_getElem.mp hw
+      exact Nat.le_trans (hwsU m (by omega)).1 (Nat.mul_le_mul_left cw_U (Nat.pow_le_pow_left (by omega) kw_U))
   set g_n := pairPacket W_U W_V
   have hg_len : g_n.length ≤ C_G * (n + 1) ^ K_G := by
     have h1 : (n + 1) ^ K_U ≤ (n + 1) ^ K_G := pow_le_pow_mono (by omega) (Nat.le_max_left _ _)
@@ -1684,22 +1691,10 @@ private theorem inBM_Sigma2Packet_implies_inBM_OM_of_inPPoly_satWord {L : Word �
     have hGexp : C_G * (n + 1) ^ K_G = 2 * (C_U * (n + 1) ^ K_G) + C_V * (n + 1) ^ K_G + 2 * (n + 1) ^ K_G := by dsimp only [C_G]; ring
     have hcu := Nat.mul_le_mul_left C_U h1; have hcv := Nat.mul_le_mul_left C_V h2
     simp only [g_n, pairPacket, pairProof_length]; omega
-  have hz_lt : ∀ (x u : Word), x.length = n → u.length ≤ c₁ * (n + 1) ^ k₁ → (triplePacket x u []).length < M_z := by
-    intro x u hx hu
-    have h1 : (n + 1) ^ k₁ ≤ (n + 1) ^ K_z := pow_le_pow_mono (by omega) (by dsimp only [K_z]; omega)
-    have h2 : n + 1 ≤ (n + 1) ^ K_z := self_le_pow (by omega) (by dsimp only [K_z]; omega)
-    have h3 : 1 ≤ (n + 1) ^ K_z := Nat.one_le_pow _ _ (by omega)
-    have hMexp : M_z = 2 * (c₁ * (n + 1) ^ K_z) + 6 * (n + 1) ^ K_z := by dsimp only [M_z, B_z]; ring
-    have hcu := Nat.mul_le_mul_left c₁ h1
-    simp only [triplePacket_length, List.length_nil, hx]; omega
-  have hy_lt : ∀ (x v' : Word), x.length = n → v'.length ≤ C_V * (n + 1) ^ K_V → (triplePacket x v' []).length < M_y := by
-    intro x v' hx hv'
-    have h1 : (n + 1) ^ K_V ≤ (n + 1) ^ K_y := pow_le_pow_mono (by omega) (by dsimp only [K_y]; omega)
-    have h2 : n + 1 ≤ (n + 1) ^ K_y := self_le_pow (by omega) (by dsimp only [K_y]; omega)
-    have h3 : 1 ≤ (n + 1) ^ K_y := Nat.one_le_pow _ _ (by omega)
-    have hMexp : M_y = 2 * (C_V * (n + 1) ^ K_y) + 6 * (n + 1) ^ K_y := by dsimp only [M_y, B_y]; ring
-    have hcv := Nat.mul_le_mul_left C_V h1
-    simp only [triplePacket_length, List.length_nil, hx]; omega
+  have hz_lt : ∀ (x u : Word), x.length = n → u.length ≤ c₁ * (n + 1) ^ k₁ → (triplePacket x u []).length < M_z :=
+    triplePacket_nil_lt_poly c₁ k₁ n
+  have hy_lt : ∀ (x v' : Word), x.length = n → v'.length ≤ C_V * (n + 1) ^ K_V → (triplePacket x v' []).length < M_y :=
+    triplePacket_nil_lt_poly C_V K_V n
   refine ⟨g_n, W_V, hg_len, hWV_len, fun x hx => ?_⟩
   have hT_yes : L x = true → ∀ v' : Word, v'.length ≤ C_V * (n + 1) ^ K_V →
       BinaryMachine.evaluate p_T (triplePacket x g_n v') (bmClock C_T K_T (triplePacket x g_n v')) = some true := by
@@ -1779,7 +1774,137 @@ private theorem inBM_Sigma2Packet_implies_inBM_OM_of_inPPoly_satWord {L : Word �
   | true => rw [hT_yes hLx W_V hWV_len]; rfl
   | false => rw [hT_no hLx g_n hg_len]; rfl
 
-set_option maxHeartbeats 1600000 in
+private def rawQuantCallEnd (e ct kt : Nat) (negate : Bool) : Block 2 :=
+  if negate then (callProgWithLenBlock e ct kt 1 4 6).seq2 (passJump 1) (passJump 0)
+  else (callProgWithLenBlock e ct kt 1 4 6).seq2 (passJump 0) (passJump 1)
+
+private def rawQuantPktBody (e c₁ k₁ c₂ k₂ ct kt : Nat) (negate : Bool) : Block 2 :=
+  (copyMapFieldBlock 5 3 (fun b => [b])).seq
+    ((checkExactPolyLenBlock c₁ k₁ 1 4 5).seq2 (passJump 0)
+      ((wipeFieldsIrred 5 1).seq
+        ((checkExactPolyLenBlock c₂ k₂ 1 3 4).seq2 (passJump 1)
+          ((concat2Block 5 1 3).seq
+            ((concat2Block 6 5 4).seq (rawQuantCallEnd e ct kt negate))))))
+
+private theorem rawQuantPktProg_spec (p : BinaryMachine.Program) (c₁ k₁ c₂ k₂ ct kt : Nat) (negate : Bool) :
+    ∃ (p_pkt : BinaryMachine.Program) (C_p K_p : Nat),
+      ∀ x u v : Word,
+        BinaryMachine.evaluate p_pkt (triplePacket x u v) (bmClock C_p K_p (triplePacket x u v)) =
+          some (if u.length = c₁ * (x.length + 1) ^ k₁ then
+            if v.length = c₂ * (x.length + 1) ^ k₂ then
+              let ans := decide (BinaryMachine.evaluate p (x ++ u ++ v) (ct * (x.length + 1) ^ kt) = some true)
+              if negate then !ans else ans
+            else true else false) := by
+  set e := Encodable.encode p
+  set K_p := max (max (2 * k₁ + 4) (2 * k₂ + 4)) (10 * kt + 14)
+  set C_in := (checkPolyLenCost c₁ k₁ + checkPolyLenCost c₂ k₂ + callProgCost e ct kt + 1000000) * 20 ^ K_p
+  refine ⟨tripleEvalProg (rawQuantPktBody e c₁ k₁ c₂ k₂ ct kt negate), (C_in + 200000) * 5 ^ K_p + 3, K_p, fun x u v => ?_⟩
+  refine tripleEvalProg_bmClock (rawQuantPktBody e c₁ k₁ c₂ k₂ ct kt negate) (by simp [rawQuantPktBody, copyMapFieldBlock_len_pos])
+    (fun a b c => if b.length = c₁ * (a.length + 1) ^ k₁ then
+      if c.length = c₂ * (a.length + 1) ^ k₂ then
+        let ans := decide (BinaryMachine.evaluate p (a ++ b ++ c) (ct * (a.length + 1) ^ kt) = some true)
+        if negate then !ans else ans
+      else true else false) C_in K_p (by dsimp only [K_p]; omega) ?_ x u v
+  intro prog base exits hInst pk a gv b c M h1 h2
+  set S := pk.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
+  have hSp : ∀ d ≤ K_p, S ^ d ≤ S ^ K_p := fun d hd => pow_le_pow_mono (by omega) hd
+  have hS1 : S ≤ S ^ K_p := self_le_pow (by omega) (by dsimp only [K_p]; omega)
+  have hS2 : S ^ 2 ≤ S ^ K_p := hSp 2 (by dsimp only [K_p]; omega)
+  have h1K : 1 ≤ S ^ K_p := Nat.one_le_pow K_p _ (by omega)
+  have h1_20 : 1 ≤ 20 ^ K_p := Nat.one_le_pow K_p 20 (by omega)
+  set ws0 := [pk, a, gv, b, c]
+  have hfc0 : fieldsCost ws0 ≤ 4 * S := by simp only [ws0, fieldsCost, S, Nat.add_zero]; omega
+  dsimp only [rawQuantPktBody] at hInst
+  have i1 := sl hInst
+  obtain ⟨iChk1, iN0, iR1⟩ := s2p hInst.seq_right
+  obtain ⟨t1, M1, ht1, e1⟩ := copyMapFieldBlock_exec ws0 rfl (by simp [ws0]) (fun z => [z]) (fun _ => rfl) i1 M
+  simp only [ws0, List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e1
+  rw [exits1_app, entry_of_pos (by simp [Block.seq2_len])] at e1
+  have ht1_b : t1 ≤ 1000 * S ^ 2 := by
+    have h5 : (fieldsCost ws0 + 10) ^ 2 ≤ (5 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+    rw [Nat.mul_pow] at h5; omega
+  obtain ⟨t2, M2, ht2, e2⟩ := checkExactPolyLenBlock_exec c₁ k₁ [pk] [gv, b, c] a b rfl rfl rfl iChk1 M1
+  have ht2_b : t2 ≤ checkPolyLenCost c₁ k₁ * 20 ^ K_p * S ^ K_p :=
+    mul_pow_le_bound ht2 (by simp only [fieldsCost_append, fieldsCost, Nat.add_zero] at hfc0 ⊢; omega) (by omega) (by dsimp only [K_p]; omega)
+  have e12 := execComp e1 (by simpa only [ws0, List.append_assoc, List.cons_append, List.nil_append] using e2)
+  have hC_exp : C_in * S ^ K_p = checkPolyLenCost c₁ k₁ * 20 ^ K_p * S ^ K_p +
+      checkPolyLenCost c₂ k₂ * 20 ^ K_p * S ^ K_p + callProgCost e ct kt * 20 ^ K_p * S ^ K_p +
+      1000000 * 20 ^ K_p * S ^ K_p := by dsimp only [C_in]; simp only [Nat.add_mul]
+  have h1M : 1000000 * S ^ K_p ≤ 1000000 * 20 ^ K_p * S ^ K_p := Nat.mul_le_mul_right _ (Nat.le_mul_of_pos_right _ h1_20)
+  by_cases hbu : b.length = c₁ * (a.length + 1) ^ k₁
+  · simp only [hbu, ↓reduceIte, exits2_one] at e12 ⊢
+    rw [entry_of_pos (by simp [wipeFieldsIrred_len_pos])] at e12
+    have iW := sl iR1
+    obtain ⟨iChk2, iAcc1, iR2⟩ := s2p iR1.seq_right
+    obtain ⟨t3, M3, ht3, e3⟩ := wipeFieldsIrred_exec ws0 [b] rfl rfl iW [] M2
+    rw [exits1_app, entry_of_pos (by simp [Block.seq2_len])] at e3
+    obtain ⟨t4, M4, ht4, e4⟩ := checkExactPolyLenBlock_exec c₂ k₂ [pk] [gv, b] a c rfl rfl rfl iChk2 M3
+    have ht3_b : t3 ≤ 60 * S := by simp only [fieldsCost, Nat.add_zero] at ht3; omega
+    have ht4_b : t4 ≤ checkPolyLenCost c₂ k₂ * 20 ^ K_p * S ^ K_p :=
+      mul_pow_le_bound ht4 (by simp only [fieldsCost_append, fieldsCost, Nat.add_zero] at hfc0 ⊢; omega) (by omega) (by dsimp only [K_p]; omega)
+    have e14 := execComp e12 (execComp (by simpa only [ws0, List.append_assoc, List.cons_append, List.nil_append] using e3)
+      (by simpa only [ws0, List.append_assoc, List.cons_append, List.nil_append] using e4))
+    by_cases hcv : c.length = c₂ * (a.length + 1) ^ k₂
+    · simp only [hcv, ↓reduceIte, exits2_one] at e14 ⊢
+      rw [entry_of_pos (by simp [concat2Block_len_pos])] at e14
+      have iCat1 := sl iR2
+      have iCat2 := sl iR2.seq_right
+      have iCE := iR2.seq_right.seq_right
+      obtain ⟨t5, M5, ht5, e5⟩ := concat2Block_exec ws0 rfl (by simp [ws0]) (by simp [ws0]) iCat1 M4
+      simp only [ws0, List.getElem_cons_succ, List.getElem_cons_zero] at e5
+      set ws6 := ws0 ++ [a ++ b]
+      obtain ⟨t6, M6, ht6, e6⟩ := concat2Block_exec ws6 (by simp [ws6, ws0]) (by simp) (by simp) iCat2 M5
+      have hg5_6 : ws6[5]'(by simp [ws6, ws0]) = a ++ b := rfl
+      have hg4_6 : ws6[4]'(by simp [ws6, ws0]) = c := rfl
+      rw [hg5_6, hg4_6] at e6
+      rw [exits1_app, entry_seq, entry_of_pos (concat2Block_len_pos _ _ _)] at e5
+      have hposCE : 0 < (rawQuantCallEnd e ct kt negate).len := by
+        dsimp only [rawQuantCallEnd]; split_ifs <;> simp [Block.seq2_len, callProgWithLenBlock_len_pos]
+      rw [exits1_app, entry_of_pos hposCE] at e6
+      have ht56 : t5 + t6 ≤ 50000 * S ^ 2 := by
+        have h5sq : (fieldsCost ws0 + 10) ^ 2 ≤ (5 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+        have h6sq : (fieldsCost ws6 + 10) ^ 2 ≤ (7 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws6, fieldsCost_append, fieldsCost, List.length_append, Nat.add_zero]; omega) 2
+        rw [Nat.mul_pow] at h5sq h6sq; omega
+      have e16 := execComp e14 (execComp (by simpa only [ws0, List.append_assoc, List.cons_append, List.nil_append] using e5)
+        (by simpa only [ws6, ws0, List.append_assoc, List.cons_append, List.nil_append] using e6))
+      have h20c : (fieldsCost ([pk] ++ a :: [gv, b, c, a ++ b]) + (a ++ b ++ c).length + 10) ^ (10 * kt + 14) ≤ (20 * S) ^ K_p :=
+        Nat.le_trans (Nat.pow_le_pow_left (by simp only [ws0, fieldsCost, List.cons_append, List.nil_append, List.length_append, Nat.add_zero] at hfc0 ⊢; omega) _)
+          (pow_le_pow_mono (by omega) (by dsimp only [K_p]; omega))
+      rw [Nat.mul_pow] at h20c
+      cases negate
+      · dsimp only [rawQuantCallEnd] at iCE; simp only [Bool.false_eq_true, ↓reduceIte] at iCE ⊢
+        obtain ⟨iC, iJ0, iJ1⟩ := s2p iCE
+        obtain ⟨t7, M7, ht7, e7⟩ := callProgWithLenBlock_exec e ct kt [pk] [gv, b, c, a ++ b] a (a ++ b ++ c) rfl rfl rfl iC M6
+        rw [BinaryMachine.evalCode_encode] at e7
+        have ht7_b : t7 ≤ callProgCost e ct kt * 20 ^ K_p * S ^ K_p := by rw [Nat.mul_assoc]; exact Nat.le_trans ht7 (Nat.mul_le_mul_left _ h20c)
+        have e_pre := execComp e16 (by simpa only [ws0, List.cons_append, List.nil_append, List.append_assoc] using e7)
+        rw [← List.append_assoc a b c] at e_pre
+        have hcall_bnd : t1 + t2 + (t3 + t4) + (t5 + t6) + t7 + 1 ≤ C_in * S ^ K_p := by
+          clear * - ht1_b ht2_b ht3_b ht4_b ht56 ht7_b hS1 hS2 h1K hC_exp h1M; omega
+        by_cases hd : BinaryMachine.evaluate p (a ++ b ++ c) (ct * (a.length + 1) ^ kt) = some true
+        · simp only [hd, decide_true, ↓reduceIte, exits2_one] at e_pre ⊢
+          refine ⟨_, [], _, hcall_bnd, jumpExec e_pre iJ1⟩
+        · simp only [decide_eq_false hd, Bool.false_eq_true, ↓reduceIte, exits2_zero] at e_pre ⊢
+          refine ⟨_, [], _, hcall_bnd, jumpExec e_pre iJ0⟩
+      · dsimp only [rawQuantCallEnd] at iCE; simp only [↓reduceIte] at iCE ⊢
+        obtain ⟨iC, iJ0, iJ1⟩ := s2p iCE
+        obtain ⟨t7, M7, ht7, e7⟩ := callProgWithLenBlock_exec e ct kt [pk] [gv, b, c, a ++ b] a (a ++ b ++ c) rfl rfl rfl iC M6
+        rw [BinaryMachine.evalCode_encode] at e7
+        have ht7_b : t7 ≤ callProgCost e ct kt * 20 ^ K_p * S ^ K_p := by rw [Nat.mul_assoc]; exact Nat.le_trans ht7 (Nat.mul_le_mul_left _ h20c)
+        have e_pre := execComp e16 (by simpa only [ws0, List.cons_append, List.nil_append, List.append_assoc] using e7)
+        rw [← List.append_assoc a b c] at e_pre
+        have hcall_bnd : t1 + t2 + (t3 + t4) + (t5 + t6) + t7 + 1 ≤ C_in * S ^ K_p := by
+          clear * - ht1_b ht2_b ht3_b ht4_b ht56 ht7_b hS1 hS2 h1K hC_exp h1M; omega
+        by_cases hd : BinaryMachine.evaluate p (a ++ b ++ c) (ct * (a.length + 1) ^ kt) = some true
+        · simp only [hd, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, exits2_one] at e_pre ⊢
+          refine ⟨_, [], _, hcall_bnd, jumpExec e_pre iJ1⟩
+        · simp only [decide_eq_false hd, Bool.not_false, Bool.false_eq_true, ↓reduceIte, exits2_zero] at e_pre ⊢
+          refine ⟨_, [], _, hcall_bnd, jumpExec e_pre iJ0⟩
+    · simp only [hcv, ↓reduceIte, exits2_zero] at e14 ⊢
+      refine ⟨_, [], _, ?_, jumpExec e14 iAcc1⟩; clear * - ht1_b ht2_b ht3_b ht4_b hS1 hS2 h1K hC_exp h1M; omega
+  · simp only [hbu, ↓reduceIte, exits2_zero, Bool.false_eq_true] at e12 ⊢
+    refine ⟨_, [], _, ?_, jumpExec e12 iN0⟩; clear * - ht1_b ht2_b hS2 h1K hC_exp h1M; omega
+
 /-- Helper: lift a `BinaryMachine.Program` over `x ++ u ++ v` (`InBM_Sigma2P` / `InBM_Pi2P`) into
 `InBM_Sigma2Packet` (optionally negating the result for `InBM_Pi2P` complement). -/
 private theorem inBM_Sigma2Packet_of_raw_quant {L : Word → Bool}
@@ -1790,144 +1915,7 @@ private theorem inBM_Sigma2Packet_of_raw_quant {L : Word → Bool}
           (if negate then BinaryMachine.evaluate p (x ++ u ++ v) (ct * (x.length + 1) ^ kt) ≠ some true
            else BinaryMachine.evaluate p (x ++ u ++ v) (ct * (x.length + 1) ^ kt) = some true)) :
     InBM_Sigma2Packet L := by
-  let e := Encodable.encode p
-  let callEnd : Block 2 :=
-    if negate then (callProgWithLenBlock e ct kt 1 4 6).seq2 (passJump (k := 2) 1) (passJump (k := 2) 0)
-    else (callProgWithLenBlock e ct kt 1 4 6).seq2 (passJump (k := 2) 0) (passJump (k := 2) 1)
-  let body : Block 2 :=
-    (copyMapFieldBlock 5 3 (fun b => [b])).seq
-      ((checkExactPolyLenBlock c₁ k₁ 1 4 5).seq2 (passJump (k := 2) 0)
-        ((wipeFieldsIrred 5 1).seq
-          ((checkExactPolyLenBlock c₂ k₂ 1 3 4).seq2 (passJump (k := 2) 1)
-            ((concat2Block 5 1 3).seq
-              ((concat2Block 6 5 4).seq callEnd)))))
-  let p_pkt := tripleEvalProg body
-  let K_p := max (max (2 * k₁ + 4) (2 * k₂ + 4)) (10 * kt + 14)
-  let C_in := (checkPolyLenCost c₁ k₁ + checkPolyLenCost c₂ k₂ + callProgCost e ct kt + 1000000) * 20 ^ K_p
-  let C_p := (C_in + 200000) * 5 ^ K_p + 3
-  have hp_spec : ∀ x u v : Word,
-      let pkt := triplePacket x u v
-      BinaryMachine.evaluate p_pkt pkt (bmClock C_p K_p pkt) =
-        some (if u.length = c₁ * (x.length + 1) ^ k₁ then
-          if v.length = c₂ * (x.length + 1) ^ k₂ then
-            let ans := decide (BinaryMachine.evaluate p (x ++ u ++ v) (ct * (x.length + 1) ^ kt) = some true)
-            if negate then !ans else ans
-          else true
-        else false) := by
-    intro x u v pkt
-    refine tripleEvalProg_bmClock body (by simp [body, copyMapFieldBlock_len_pos])
-      (fun a b c => if b.length = c₁ * (a.length + 1) ^ k₁ then
-        if c.length = c₂ * (a.length + 1) ^ k₂ then
-          let ans := decide (BinaryMachine.evaluate p (a ++ b ++ c) (ct * (a.length + 1) ^ kt) = some true)
-          if negate then !ans else ans
-        else true
-      else false) C_in K_p (by dsimp only [K_p]; omega) ?_ x u v
-    intro prog base exits hInst pk a gv b c M h1 h2
-    set S := pk.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
-    have hSp : ∀ d ≤ K_p, S ^ d ≤ S ^ K_p := fun d hd => pow_le_pow_mono (by omega) hd
-    have hS1 : S ≤ S ^ K_p := self_le_pow (by omega) (by dsimp only [K_p]; omega)
-    have hS2 : S ^ 2 ≤ S ^ K_p := hSp 2 (by dsimp only [K_p]; omega)
-    have h1K : 1 ≤ S ^ K_p := Nat.one_le_pow K_p _ (by omega)
-    have h1_20 : 1 ≤ 20 ^ K_p := Nat.one_le_pow K_p 20 (by omega)
-    set ws0 := [pk, a, gv, b, c]
-    have hfc0 : fieldsCost ws0 ≤ 4 * S := by simp only [ws0, fieldsCost, S, Nat.add_zero]; omega
-    dsimp only [body] at hInst
-    have i1 := hInst.seq_left (Or.inl (by decide))
-    obtain ⟨iChk1, iN0, iR1⟩ := hInst.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-    obtain ⟨t1, M1, ht1, e1⟩ := copyMapFieldBlock_exec ws0 rfl (by simp [ws0]) (fun z => [z]) (fun _ => rfl) i1 M
-    simp only [ws0, List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e1
-    rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, checkExactPolyLenBlock_len_pos])] at e1
-    have ht1_b : t1 ≤ 1000 * S ^ 2 := by
-      have h5 : (fieldsCost ws0 + 10) ^ 2 ≤ (5 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-      rw [Nat.mul_pow] at h5; omega
-    obtain ⟨t2, M2, ht2, e2⟩ := checkExactPolyLenBlock_exec c₁ k₁ [pk] [gv, b, c] a b rfl rfl rfl iChk1 M1
-    have ht2_b : t2 ≤ checkPolyLenCost c₁ k₁ * 20 ^ K_p * S ^ K_p := by
-      have h20 : (fieldsCost ([pk] ++ [a] ++ [gv, b, c]) + b.length + 10) ^ (2 * k₁ + 4) ≤ (20 * S) ^ K_p :=
-        Nat.le_trans (Nat.pow_le_pow_left (by simp only [fieldsCost_append, fieldsCost, Nat.add_zero] at hfc0 ⊢; omega) _)
-          (pow_le_pow_mono (by omega) (by dsimp only [K_p]; omega))
-      rw [Nat.mul_pow] at h20; rw [Nat.mul_assoc]; exact Nat.le_trans ht2 (Nat.mul_le_mul_left _ h20)
-    have e12 := execComp e1 (by simpa only [ws0, List.append_assoc, List.cons_append, List.nil_append] using e2)
-    have hC_exp : C_in * S ^ K_p = checkPolyLenCost c₁ k₁ * 20 ^ K_p * S ^ K_p +
-        checkPolyLenCost c₂ k₂ * 20 ^ K_p * S ^ K_p + callProgCost e ct kt * 20 ^ K_p * S ^ K_p +
-        1000000 * 20 ^ K_p * S ^ K_p := by dsimp only [C_in]; ring
-    have h1M : 1000000 * S ^ K_p ≤ 1000000 * 20 ^ K_p * S ^ K_p := Nat.mul_le_mul_right _ (Nat.le_mul_of_pos_right _ h1_20)
-    by_cases hbu : b.length = c₁ * (a.length + 1) ^ k₁
-    · simp only [hbu, ↓reduceIte, exits2_one] at e12 ⊢
-      rw [entry_of_pos (by simp [wipeFieldsIrred_len_pos])] at e12
-      have iW := iR1.seq_left (Or.inl (by decide))
-      obtain ⟨iChk2, iAcc1, iR2⟩ := iR1.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-      obtain ⟨t3, M3, ht3, e3⟩ := wipeFieldsIrred_exec ws0 [b] rfl rfl iW [] M2
-      rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, checkExactPolyLenBlock_len_pos])] at e3
-      obtain ⟨t4, M4, ht4, e4⟩ := checkExactPolyLenBlock_exec c₂ k₂ [pk] [gv, b] a c rfl rfl rfl iChk2 M3
-      have ht3_b : t3 ≤ 60 * S := by simp only [fieldsCost, Nat.add_zero] at ht3; omega
-      have ht4_b : t4 ≤ checkPolyLenCost c₂ k₂ * 20 ^ K_p * S ^ K_p := by
-        have h20 : (fieldsCost ([pk] ++ [a] ++ [gv, b]) + c.length + 10) ^ (2 * k₂ + 4) ≤ (20 * S) ^ K_p :=
-          Nat.le_trans (Nat.pow_le_pow_left (by simp only [fieldsCost_append, fieldsCost, Nat.add_zero] at hfc0 ⊢; omega) _)
-            (pow_le_pow_mono (by omega) (by dsimp only [K_p]; omega))
-        rw [Nat.mul_pow] at h20; rw [Nat.mul_assoc]; exact Nat.le_trans ht4 (Nat.mul_le_mul_left _ h20)
-      have e14 := execComp e12 (execComp (by simpa only [ws0, List.append_assoc, List.cons_append, List.nil_append] using e3)
-        (by simpa only [ws0, List.append_assoc, List.cons_append, List.nil_append] using e4))
-      by_cases hcv : c.length = c₂ * (a.length + 1) ^ k₂
-      · simp only [hcv, ↓reduceIte, exits2_one] at e14 ⊢
-        rw [entry_of_pos (by simp [concat2Block_len_pos])] at e14
-        have iCat1 := iR2.seq_left (Or.inl (by decide))
-        have iCat2 := iR2.seq_right.seq_left (Or.inl (by decide))
-        have iCE := iR2.seq_right.seq_right
-        obtain ⟨t5, M5, ht5, e5⟩ := concat2Block_exec ws0 rfl (by simp [ws0]) (by simp [ws0]) iCat1 M4
-        simp only [ws0, List.getElem_cons_succ, List.getElem_cons_zero] at e5
-        set ws6 := ws0 ++ [a ++ b]
-        obtain ⟨t6, M6, ht6, e6⟩ := concat2Block_exec ws6 (by simp [ws6, ws0]) (by simp [ws6, ws0]) (by simp [ws6, ws0]) iCat2 M5
-        have hg5_6 : ws6[5]'(by simp [ws6, ws0]) = a ++ b := rfl
-        have hg4_6 : ws6[4]'(by simp [ws6, ws0]) = c := rfl
-        rw [hg5_6, hg4_6] at e6
-        rw [exits1_app, entry_seq, entry_of_pos (concat2Block_len_pos _ _ _)] at e5
-        have hposCE : 0 < callEnd.len := by dsimp only [callEnd]; split_ifs <;> simp [Block.seq2_len, callProgWithLenBlock_len_pos]
-        rw [exits1_app, entry_of_pos hposCE] at e6
-        have ht56 : t5 + t6 ≤ 50000 * S ^ 2 := by
-          have h5sq : (fieldsCost ws0 + 10) ^ 2 ≤ (5 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-          have h6sq : (fieldsCost ws6 + 10) ^ 2 ≤ (7 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws6, fieldsCost_append, fieldsCost, List.length_append, Nat.add_zero]; omega) 2
-          rw [Nat.mul_pow] at h5sq h6sq; omega
-        have e16 := execComp e14 (execComp (by simpa only [ws0, List.append_assoc, List.cons_append, List.nil_append] using e5)
-          (by simpa only [ws6, ws0, List.append_assoc, List.cons_append, List.nil_append] using e6))
-        have h20c : (fieldsCost ([pk] ++ a :: [gv, b, c, a ++ b]) + (a ++ b ++ c).length + 10) ^ (10 * kt + 14) ≤ (20 * S) ^ K_p :=
-          Nat.le_trans (Nat.pow_le_pow_left (by simp only [ws0, fieldsCost, List.cons_append, List.nil_append, List.singleton_append, List.length_append, Nat.add_zero] at hfc0 ⊢; omega) _)
-            (pow_le_pow_mono (by omega) (by dsimp only [K_p]; omega))
-        rw [Nat.mul_pow] at h20c
-        cases negate
-        · dsimp only [callEnd] at iCE; simp only [Bool.false_eq_true, ↓reduceIte] at iCE ⊢
-          obtain ⟨iC, iJ0, iJ1⟩ := iCE.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-          obtain ⟨t7, M7, ht7, e7⟩ := callProgWithLenBlock_exec e ct kt [pk] [gv, b, c, a ++ b] a (a ++ b ++ c) rfl rfl rfl iC M6
-          rw [BinaryMachine.evalCode_encode] at e7
-          have ht7_b : t7 ≤ callProgCost e ct kt * 20 ^ K_p * S ^ K_p := by rw [Nat.mul_assoc]; exact Nat.le_trans ht7 (Nat.mul_le_mul_left _ h20c)
-          have e_pre := execComp e16 (by simpa only [ws0, List.cons_append, List.nil_append, List.append_assoc] using e7)
-          rw [← List.append_assoc a b c] at e_pre
-          by_cases hd : BinaryMachine.evaluate p (a ++ b ++ c) (ct * (a.length + 1) ^ kt) = some true
-          · simp only [hd, decide_true, ↓reduceIte, exits2_one] at e_pre ⊢
-            rw [entry_of_pos (passJump_len_pos (1 : Fin 2))] at e_pre
-            refine ⟨_, [], _, ?_, execComp e_pre (passJump_exec iJ1 _)⟩; omega
-          · simp only [hd, decide_eq_false hd, Bool.false_eq_true, ↓reduceIte, exits2_zero] at e_pre ⊢
-            rw [entry_of_pos (passJump_len_pos (0 : Fin 2))] at e_pre
-            refine ⟨_, [], _, ?_, execComp e_pre (passJump_exec iJ0 _)⟩; omega
-        · dsimp only [callEnd] at iCE; simp only [↓reduceIte] at iCE ⊢
-          obtain ⟨iC, iJ0, iJ1⟩ := iCE.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-          obtain ⟨t7, M7, ht7, e7⟩ := callProgWithLenBlock_exec e ct kt [pk] [gv, b, c, a ++ b] a (a ++ b ++ c) rfl rfl rfl iC M6
-          rw [BinaryMachine.evalCode_encode] at e7
-          have ht7_b : t7 ≤ callProgCost e ct kt * 20 ^ K_p * S ^ K_p := by rw [Nat.mul_assoc]; exact Nat.le_trans ht7 (Nat.mul_le_mul_left _ h20c)
-          have e_pre := execComp e16 (by simpa only [ws0, List.cons_append, List.nil_append, List.append_assoc] using e7)
-          rw [← List.append_assoc a b c] at e_pre
-          by_cases hd : BinaryMachine.evaluate p (a ++ b ++ c) (ct * (a.length + 1) ^ kt) = some true
-          · simp only [hd, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, exits2_one] at e_pre ⊢
-            rw [entry_of_pos (passJump_len_pos (0 : Fin 2))] at e_pre
-            refine ⟨_, [], _, ?_, execComp e_pre (passJump_exec iJ1 _)⟩; omega
-          · simp only [hd, decide_eq_false hd, Bool.not_false, Bool.false_eq_true, ↓reduceIte, exits2_zero] at e_pre ⊢
-            rw [entry_of_pos (passJump_len_pos (1 : Fin 2))] at e_pre
-            refine ⟨_, [], _, ?_, execComp e_pre (passJump_exec iJ0 _)⟩; omega
-      · simp only [hcv, ↓reduceIte, exits2_zero] at e14 ⊢
-        rw [entry_of_pos (passJump_len_pos (1 : Fin 2))] at e14
-        refine ⟨_, [], _, ?_, execComp e14 (passJump_exec iAcc1 _)⟩; omega
-    · simp only [hbu, ↓reduceIte, exits2_zero, Bool.false_eq_true] at e12 ⊢
-      rw [entry_of_pos (passJump_len_pos (0 : Fin 2))] at e12
-      refine ⟨_, [], _, ?_, execComp e12 (passJump_exec iN0 _)⟩; omega
+  obtain ⟨p_pkt, C_p, K_p, hp_spec⟩ := rawQuantPktProg_spec p c₁ k₁ c₂ k₂ ct kt negate
   refine ⟨p_pkt, c₁, k₁, c₂, k₂, C_p, K_p, fun x => ?_⟩
   rw [hQ x]; constructor
   · rintro ⟨u, hu, hall⟩
@@ -1947,7 +1935,6 @@ private theorem inBM_Sigma2Packet_of_raw_quant {L : Word → Bool}
     rw [hp_spec] at h0; simp only [hu, hv, ↓reduceIte] at h0
     cases negate <;> simp_all
 
-set_option maxHeartbeats 2400000 in
 /-- **Uniform `BinaryMachine` Ultimate Karp–Lipton Collapse `Σ₂^p ⊆ OM` (choice-free)**:
 if `SATCertificate.satWord ∈ InPPoly`, then every physical `KannanTheorem.InBM_Sigma2P` language
 belongs to `InBM_OM` over strictly uniform clocked `BinaryMachine.Program`s. -/
@@ -2007,6 +1994,175 @@ theorem inBM_Pi2P_implies_inBM_OM_of_inPPoly_satWord {L : Word → Bool}
   have hOM := inBM_OM_compl hOM_compl
   simpa only [Bool.not_not] using hOM
 
+-- Express `L` in `InBM_Sigma2Packet` via `U = pairPacket u v` and `g'`!
+-- Tape inside `tripleEvalProg`: `[pk, x, Ug, U, g']`
+-- Unpack `U = pairPacket u v`, check `|u| = c * (|x| + 1)^d`, build `y = pairPacket x u`,
+-- check `|v| ≤ cv * (|y| + 1)^kv`, check `|g'| ≤ cg * (|y| + 1)^kg` (if not, return `true`!),
+-- call `p_T (triplePacket y g' v)` and NEGATE!
+-- Fields: 0:pk, 1:x, 2:Ug, 3:U, 4:g', 5:U_c, 6:u, 7:v, 8:u_c, 9:y=pairPacket x u, 10:v_c, 11:g'_c
+private def phStepBody (c d : Nat) (p_T : BinaryMachine.Program) (cg kg cv kv ct kt : Nat) : Block 2 :=
+  (copyMapFieldBlock 5 3 (fun b => [b])).seq
+    ((unpackPairRelocBlock 5).seq2 (passJump 0)
+      ((copyMapFieldBlock 8 6 (fun b => [b])).seq
+        ((checkExactPolyLenBlock c d 1 7 8).seq2 (passJump 0)
+          ((buildPairFieldBlock 9 1 6).seq
+            ((copyMapFieldBlock 10 7 (fun b => [b])).seq
+              ((checkPolyLenBlock cv kv 9 1 10).seq2 (passJump 0)
+                ((copyMapFieldBlock 11 4 (fun b => [b])).seq
+                  ((checkPolyLenBlock cg kg 9 2 11).seq2 (passJump 1)
+                    ((packTripleCallBlock p_T ct kt false 12 9 4 7).seq2
+                      (passJump 1) (passJump 0))))))))))
+
+private theorem phStepProg_spec (c d : Nat) (p_T : BinaryMachine.Program) (cg kg cv kv ct kt : Nat) :
+    ∃ (p_step : BinaryMachine.Program) (C_s K_s : Nat),
+      ∀ x U g' : Word,
+        BinaryMachine.evaluate p_step (triplePacket x U g') (bmClock C_s K_s (triplePacket x U g')) =
+          some (match unpackPairProof U with
+            | some (u, v) => if u.length = c * (x.length + 1) ^ d then
+                let y := pairPacket x u
+                if v.length ≤ cv * (y.length + 1) ^ kv then
+                  if g'.length ≤ cg * (y.length + 1) ^ kg then
+                    !decide (BinaryMachine.evaluate p_T (triplePacket y g' v) (bmClock ct kt (triplePacket y g' v)) = some true)
+                  else true
+                else false
+              else false
+            | none => false) := by
+  set K_s := max (max (max 3 (2 * d + 4)) (max (2 * kv + 4) (2 * kg + 4))) (10 * kt + 14)
+  set C_in := (checkPolyLenCost c d + checkPolyLenCost cv kv + checkPolyLenCost cg kg +
+    packTripleCallCost p_T ct kt + 20000000) * 30 ^ K_s
+  refine ⟨tripleEvalProg (phStepBody c d p_T cg kg cv kv ct kt), (C_in + 200000) * 5 ^ K_s + 3, K_s, fun x U g' => ?_⟩
+  refine tripleEvalProg_bmClock (phStepBody c d p_T cg kg cv kv ct kt) (by simp [phStepBody, copyMapFieldBlock_len_pos])
+    (fun a b c' => match unpackPairProof b with
+      | some (u, v) => if u.length = c * (a.length + 1) ^ d then
+          let y := pairPacket a u
+          if v.length ≤ cv * (y.length + 1) ^ kv then
+            if c'.length ≤ cg * (y.length + 1) ^ kg then
+              !decide (BinaryMachine.evaluate p_T (triplePacket y c' v) (bmClock ct kt (triplePacket y c' v)) = some true)
+            else true
+          else false
+        else false
+      | none => false) C_in K_s (by dsimp only [K_s]; omega) ?_ x U g'
+  intro prog base exits hInst pk a gv b c' M h1 h2
+  set S := pk.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
+  have hSp : ∀ r ≤ K_s, S ^ r ≤ S ^ K_s := fun r hr => pow_le_pow_mono (by omega) hr
+  have hS2 : S ^ 2 ≤ S ^ K_s := hSp 2 (by dsimp only [K_s]; omega)
+  have hS3 : S ^ 3 ≤ S ^ K_s := hSp 3 (by dsimp only [K_s]; omega)
+  have h1K : 1 ≤ S ^ K_s := Nat.one_le_pow K_s _ (by omega)
+  have h1_30 : 1 ≤ 30 ^ K_s := Nat.one_le_pow K_s 30 (by omega)
+  set ws0 := [pk, a, gv, b, c']
+  have hfc0 : fieldsCost ws0 ≤ 4 * S := by simp only [ws0, fieldsCost, S, Nat.add_zero]; omega
+  have hC_exp : C_in * S ^ K_s = checkPolyLenCost c d * 30 ^ K_s * S ^ K_s +
+      checkPolyLenCost cv kv * 30 ^ K_s * S ^ K_s + checkPolyLenCost cg kg * 30 ^ K_s * S ^ K_s +
+      packTripleCallCost p_T ct kt * 30 ^ K_s * S ^ K_s + 20000000 * 30 ^ K_s * S ^ K_s := by
+    dsimp only [C_in]; simp only [Nat.add_mul]
+  have h10M : 20000000 * S ^ K_s ≤ 20000000 * 30 ^ K_s * S ^ K_s := Nat.mul_le_mul_right _ (Nat.le_mul_of_pos_right _ h1_30)
+  dsimp only [phStepBody] at hInst
+  have i1 := sl hInst
+  obtain ⟨iU, iN0, iR1⟩ := s2p hInst.seq_right
+  obtain ⟨t1, M1, ht1, e1⟩ := copyMapFieldBlock_exec ws0 rfl (by simp [ws0]) (fun z => [z]) (fun _ => rfl) i1 M
+  simp only [ws0, List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e1
+  rw [exits1_app, entry_of_pos (by simp [Block.seq2_len])] at e1
+  have ht1_b : t1 ≤ 1000 * S ^ 2 := by
+    have h5 : (fieldsCost ws0 + 10) ^ 2 ≤ (5 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+    rw [Nat.mul_pow] at h5; omega
+  have hu := unpackPairRelocBlock_exec ws0 rfl iU b M1
+  have hSu : (fieldsCost ws0 + b.length + 10) ^ 3 ≤ (6 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
+  rw [Nat.mul_pow] at hSu
+  cases hup : unpackPairProof b with
+  | none =>
+      rw [hup] at hu; obtain ⟨t2, M2, ht2, e2⟩ := hu
+      rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e2
+      refine ⟨_, [], _, ?_, execComp e1 (execComp e2 (passJump_exec iN0 _))⟩; clear * - ht1_b ht2 hSu hS2 hS3 h1K hC_exp h10M; omega
+  | some uv =>
+      rcases uv with ⟨u, v⟩; rw [hup] at hu; obtain ⟨hb_eq, t2, M2, ht2, e2⟩ := hu
+      have huv : u.length + v.length ≤ b.length := by rw [hb_eq, pairProof_length]; omega
+      rw [exits2_one, entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e2
+      have iCu := sl iR1
+      obtain ⟨iChku, iN1, iR2⟩ := s2p iR1.seq_right
+      set ws8 := ws0 ++ [b, u, v]
+      have hfc8 : fieldsCost ws8 ≤ 8 * S := by simp only [ws8, fieldsCost_append, fieldsCost, Nat.add_zero]; omega
+      obtain ⟨t3, M3, ht3, e3⟩ := copyMapFieldBlock_exec ws8 (by simp [ws8, ws0]) (by simp) (fun z => [z]) (fun _ => rfl) iCu M2
+      have hg6 : ws8[6]'(by simp [ws8, ws0]) = u := rfl
+      rw [hg6, flatMap_id_word, exits1_app, entry_of_pos (by simp [Block.seq2_len])] at e3
+      have ht3_b : t3 ≤ 4000 * S ^ 2 := by
+        have h9 : (fieldsCost ws8 + 10) ^ 2 ≤ (9 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+        rw [Nat.mul_pow] at h9; omega
+      obtain ⟨t4, M4, ht4, e4⟩ := checkExactPolyLenBlock_exec c d [pk] [gv, b, c', b, u, v] a u rfl rfl rfl iChku M3
+      have ht4_b : t4 ≤ checkPolyLenCost c d * 30 ^ K_s * S ^ K_s :=
+        mul_pow_le_bound ht4 (by simp only [fieldsCost_append, fieldsCost, Nat.add_zero] at hfc8 ⊢; omega) (by omega) (by dsimp only [K_s]; omega)
+      have e14 := execComp e1 (execComp (by simpa only [ws8, List.append_assoc] using e2)
+        (execComp e3 (by simpa only [ws8, ws0, List.append_assoc, List.cons_append, List.nil_append] using e4)))
+      by_cases hule : u.length = c * (a.length + 1) ^ d
+      · simp only [hule, ↓reduceIte, exits2_one] at e14 ⊢
+        rw [entry_of_pos (by simp [Block.seq_len, buildPairFieldBlock_len_pos])] at e14
+        have iY := sl iR2; have iCv := sl iR2.seq_right
+        obtain ⟨iChkv, iN2, iR3⟩ := s2p iR2.seq_right.seq_right
+        set ws9 := ws8 ++ [u]
+        obtain ⟨t5, M5, ht5, e5⟩ := buildPairFieldBlock_exec ws9 (by simp [ws9, ws8, ws0]) (by simp) (by simp) iY M4
+        have hg1_9 : ws9[1]'(by simp [ws9, ws8, ws0]) = a := rfl; have hg6_9 : ws9[6]'(by simp [ws9, ws8, ws0]) = u := rfl
+        rw [hg1_9, hg6_9] at e5
+        set y := pairPacket a u; have hy_len : y.length ≤ 3 * S := by simp only [y, pairPacket, pairProof_length]; omega
+        set ws10 := ws9 ++ [y]
+        have hfc10 : fieldsCost ws10 ≤ 15 * S := by simp only [ws10, ws9, fieldsCost_append, fieldsCost, Nat.add_zero]; omega
+        obtain ⟨t6, M6, ht6, e6⟩ := copyMapFieldBlock_exec ws10 (by simp [ws10, ws9, ws8, ws0]) (by simp) (fun z => [z]) (fun _ => rfl) iCv M5
+        have hg7_10 : ws10[7]'(by simp [ws10, ws9, ws8, ws0]) = v := rfl; rw [hg7_10, flatMap_id_word] at e6
+        rw [exits1_app, entry_seq, entry_of_pos (copyMapFieldBlock_len_pos _ _ _)] at e5
+        rw [exits1_app, entry_of_pos (by simp [Block.seq2_len])] at e6
+        have ht56 : t5 + t6 ≤ 6000000 * S ^ 2 := by
+          have h9sq : (fieldsCost ws9 + 10) ^ 2 ≤ (12 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws9, fieldsCost_append, fieldsCost, Nat.add_zero]; omega) 2
+          have h10sq : (fieldsCost ws10 + 10) ^ 2 ≤ (16 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+          rw [Nat.mul_pow] at h9sq h10sq; omega
+        obtain ⟨t7, M7, ht7, e7⟩ := checkPolyLenBlock_exec cv kv ws9 [] y v (by simp [ws9, ws8, ws0]) rfl (by simp [ws9, ws8, ws0]) iChkv M6
+        have ht7_b : t7 ≤ checkPolyLenCost cv kv * 30 ^ K_s * S ^ K_s :=
+          mul_pow_le_bound ht7 (by simp only [ws10, fieldsCost_append, fieldsCost, Nat.add_zero] at hfc10 ⊢; omega) (by omega) (by dsimp only [K_s]; omega)
+        have e17 := execComp e14 (execComp (by simpa only [ws9, ws8, ws0, List.append_assoc, List.cons_append, List.nil_append] using e5)
+          (execComp e6 (by simpa only [ws10, ws9, ws8, ws0, List.append_assoc, List.cons_append, List.nil_append] using e7)))
+        by_cases hvle : v.length ≤ cv * (y.length + 1) ^ kv
+        · simp only [hvle, ↓reduceIte, exits2_one] at e17 ⊢
+          rw [entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e17
+          have iCg := sl iR3
+          obtain ⟨iChkg, iAcc1, iCall⟩ := s2p iR3.seq_right
+          set ws11 := ws10 ++ [v]
+          obtain ⟨t8, M8, ht8, e8⟩ := copyMapFieldBlock_exec ws11 (by simp [ws11, ws10, ws9, ws8, ws0]) (by simp) (fun z => [z]) (fun _ => rfl) iCg M7
+          have hg4_11 : ws11[4]'(by simp [ws11, ws10, ws9, ws8, ws0]) = c' := rfl
+          rw [hg4_11, flatMap_id_word, exits1_app, entry_of_pos (by simp [Block.seq2_len])] at e8
+          have ht8_b : t8 ≤ 20000 * S ^ 2 := by
+            have h18 : (fieldsCost ws11 + 10) ^ 2 ≤ (18 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws11, fieldsCost_append, fieldsCost, Nat.add_zero]; omega) 2
+            rw [Nat.mul_pow] at h18; omega
+          obtain ⟨t9, M9, ht9, e9⟩ := checkPolyLenBlock_exec cg kg ws9 [v] y c' (by simp [ws9, ws8, ws0]) rfl (by simp [ws9, ws8, ws0]) iChkg M8
+          have ht9_b : t9 ≤ checkPolyLenCost cg kg * 30 ^ K_s * S ^ K_s :=
+            mul_pow_le_bound ht9 (by simp only [ws10, fieldsCost_append, fieldsCost, Nat.add_zero] at hfc10 ⊢; omega) (by omega) (by dsimp only [K_s]; omega)
+          have e19 := execComp e17 (execComp (by simpa only [ws11, ws10, ws9, ws8, ws0, List.append_assoc, List.cons_append, List.nil_append] using e8)
+            (by simpa only [ws11, ws10, ws9, ws8, ws0, List.append_assoc, List.cons_append, List.nil_append] using e9))
+          by_cases hgle : c'.length ≤ cg * (y.length + 1) ^ kg
+          · simp only [hgle, ↓reduceIte, exits2_one] at e19 ⊢
+            rw [entry_of_pos (by simp [Block.seq2_len])] at e19
+            obtain ⟨iTr, iNeg0, iNeg1⟩ := s2p iCall
+            set ws12 := ws11 ++ [c']
+            obtain ⟨t10, M10, ht10, e10⟩ := packTripleCallBlock_exec p_T ct kt false ws12
+              (by simp [ws12, ws11, ws10, ws9, ws8, ws0]) (by simp) (by simp) (by simp) iTr M9
+            have hg9_12 : ws12[9]'(by simp [ws12, ws11, ws10, ws9, ws8, ws0]) = y := rfl
+            have hg4_12 : ws12[4]'(by simp [ws12, ws11, ws10, ws9, ws8, ws0]) = c' := rfl
+            have hg7_12 : ws12[7]'(by simp [ws12, ws11, ws10, ws9, ws8, ws0]) = v := rfl
+            rw [hg9_12, hg4_12, hg7_12] at e10; simp only [Bool.false_eq_true, ↓reduceIte] at e10
+            have ht10_b : t10 ≤ packTripleCallCost p_T ct kt * 30 ^ K_s * S ^ K_s :=
+              mul_pow_le_bound ht10 (by simp only [ws12, ws11, fieldsCost_append, fieldsCost, Nat.add_zero]; omega) (by omega) (by dsimp only [K_s]; omega)
+            have e_pre := execComp e19 (by simpa only [ws12, ws11, ws10, ws9, ws8, ws0, List.append_assoc, List.cons_append, List.nil_append] using e10)
+            have hcall_bnd : t1 + (t2 + (t3 + t4)) + (t5 + (t6 + t7)) + (t8 + t9) + t10 + 1 ≤ C_in * S ^ K_s := by
+              clear * - ht1_b ht2 hSu ht3_b ht4_b ht56 ht7_b ht8_b ht9_b ht10_b hS2 hS3 h1K hC_exp h10M; omega
+            by_cases hev : BinaryMachine.evaluate p_T (triplePacket y c' v) (bmClock ct kt (triplePacket y c' v)) = some true
+            · simp only [hev, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, exits2_one] at e_pre ⊢
+              refine ⟨_, [], _, hcall_bnd, jumpExec e_pre iNeg1⟩
+            · simp only [hev, ↓reduceIte, exits2_zero] at e_pre
+              simp only [decide_eq_false hev, Bool.not_false, ↓reduceIte]
+              refine ⟨_, [], _, hcall_bnd, jumpExec e_pre iNeg0⟩
+          · simp only [hgle, ↓reduceIte, exits2_zero] at e19 ⊢
+            refine ⟨_, [], _, ?_, jumpExec e19 iAcc1⟩; clear * - ht1_b ht2 hSu ht3_b ht4_b ht56 ht7_b ht8_b ht9_b hS2 hS3 h1K hC_exp h10M; omega
+        · simp only [hvle, ↓reduceIte, exits2_zero, Bool.false_eq_true] at e17 ⊢
+          refine ⟨_, [], _, ?_, jumpExec e17 iN2⟩; clear * - ht1_b ht2 hSu ht3_b ht4_b ht56 ht7_b hS2 hS3 h1K hC_exp h10M; omega
+      · simp only [hule, ↓reduceIte, exits2_zero, Bool.false_eq_true] at e14 ⊢
+        refine ⟨_, [], _, ?_, jumpExec e14 iN1⟩; clear * - ht1_b ht2 hSu ht3_b ht4_b hS2 hS3 h1K hC_exp h10M; omega
+
 /-- **Inductive `PH` Collapse Step (`∃ u, L'(x, u) = false` with `L' ∈ InBM_OM` → `L ∈ InBM_OM`, choice-free)**:
 collapses one existential quantifier over the complement of any `InBM_OM` language back into `InBM_OM`
 under `InPPoly satWord`. -/
@@ -2016,192 +2172,7 @@ private theorem inBM_exists_compl_OM_implies_inBM_OM {L L' : Word → Bool} {c d
     (h_sat : InPPoly SATCertificate.satWord) :
     InBM_OM L := by
   rcases hOM with ⟨_, p_T, cg, kg, cv, kv, _, _, ct, kt, hOM'⟩
-  -- Express `L` in `InBM_Sigma2Packet` via `U = pairPacket u v` and `g'`!
-  -- Tape inside `tripleEvalProg`: `[pk, x, Ug, U, g']`
-  -- Unpack `U = pairPacket u v`, check `|u| = c * (|x| + 1)^d`, build `y = pairPacket x u`,
-  -- check `|v| ≤ cv * (|y| + 1)^kv`, check `|g'| ≤ cg * (|y| + 1)^kg` (if not, return `true`!),
-  -- call `p_T (triplePacket y g' v)` and NEGATE!
-  -- Fields: 0:pk, 1:x, 2:Ug, 3:U, 4:g', 5:U_c, 6:u, 7:v, 8:u_c, 9:y=pairPacket x u, 10:v_c, 11:g'_c
-  let body : Block 2 :=
-    (copyMapFieldBlock 5 3 (fun b => [b])).seq
-      ((unpackPairRelocBlock 5).seq2 (passJump (k := 2) 0)
-        ((copyMapFieldBlock 8 6 (fun b => [b])).seq
-          ((checkExactPolyLenBlock c d 1 7 8).seq2 (passJump (k := 2) 0)
-            ((buildPairFieldBlock 9 1 6).seq
-              ((copyMapFieldBlock 10 7 (fun b => [b])).seq
-                ((checkPolyLenBlock cv kv 9 1 10).seq2 (passJump (k := 2) 0)
-                  ((copyMapFieldBlock 11 4 (fun b => [b])).seq
-                    ((checkPolyLenBlock cg kg 9 2 11).seq2 (passJump (k := 2) 1)
-                      ((packTripleCallBlock p_T ct kt false 12 9 4 7).seq2
-                        (passJump (k := 2) 1) (passJump (k := 2) 0))))))))))
-  let p_step := tripleEvalProg body
-  let K_s := max (max (max 3 (2 * d + 4)) (max (2 * kv + 4) (2 * kg + 4))) (10 * kt + 14)
-  let C_in := (checkPolyLenCost c d + checkPolyLenCost cv kv + checkPolyLenCost cg kg +
-    packTripleCallCost p_T ct kt + 20000000) * 30 ^ K_s
-  let C_s := (C_in + 200000) * 5 ^ K_s + 3
-  have hp_spec : ∀ x U g' : Word,
-      let pkt := triplePacket x U g'
-      BinaryMachine.evaluate p_step pkt (bmClock C_s K_s pkt) =
-        some (match unpackPairProof U with
-          | some (u, v) =>
-              if u.length = c * (x.length + 1) ^ d then
-                let y := pairPacket x u
-                if v.length ≤ cv * (y.length + 1) ^ kv then
-                  if g'.length ≤ cg * (y.length + 1) ^ kg then
-                    !decide (BinaryMachine.evaluate p_T (triplePacket y g' v) (bmClock ct kt (triplePacket y g' v)) = some true)
-                  else true
-                else false
-              else false
-          | none => false) := by
-    intro x U g' pkt
-    refine tripleEvalProg_bmClock body (by simp [body, copyMapFieldBlock_len_pos])
-      (fun a b c' => match unpackPairProof b with
-        | some (u, v) =>
-            if u.length = c * (a.length + 1) ^ d then
-              let y := pairPacket a u
-              if v.length ≤ cv * (y.length + 1) ^ kv then
-                if c'.length ≤ cg * (y.length + 1) ^ kg then
-                  !decide (BinaryMachine.evaluate p_T (triplePacket y c' v) (bmClock ct kt (triplePacket y c' v)) = some true)
-                else true
-              else false
-            else false
-        | none => false) C_in K_s (by dsimp only [K_s]; omega) ?_ x U g'
-    intro prog base exits hInst pk a gv b c' M h1 h2
-    set S := pk.length + 10; have hS10 : 10 ≤ S := by dsimp only [S]; omega
-    have hSp : ∀ r ≤ K_s, S ^ r ≤ S ^ K_s := fun r hr => pow_le_pow_mono (by omega) hr
-    have hS2 : S ^ 2 ≤ S ^ K_s := hSp 2 (by dsimp only [K_s]; omega)
-    have hS3 : S ^ 3 ≤ S ^ K_s := hSp 3 (by dsimp only [K_s]; omega)
-    have h1K : 1 ≤ S ^ K_s := Nat.one_le_pow K_s _ (by omega)
-    have h1_30 : 1 ≤ 30 ^ K_s := Nat.one_le_pow K_s 30 (by omega)
-    set ws0 := [pk, a, gv, b, c']
-    have hfc0 : fieldsCost ws0 ≤ 4 * S := by simp only [ws0, fieldsCost, S, Nat.add_zero]; omega
-    have hC_exp : C_in * S ^ K_s = checkPolyLenCost c d * 30 ^ K_s * S ^ K_s +
-        checkPolyLenCost cv kv * 30 ^ K_s * S ^ K_s + checkPolyLenCost cg kg * 30 ^ K_s * S ^ K_s +
-        packTripleCallCost p_T ct kt * 30 ^ K_s * S ^ K_s + 20000000 * 30 ^ K_s * S ^ K_s := by
-      dsimp only [C_in]; simp only [Nat.add_mul]
-    have h10M : 20000000 * S ^ K_s ≤ 20000000 * 30 ^ K_s * S ^ K_s := Nat.mul_le_mul_right _ (Nat.le_mul_of_pos_right _ h1_30)
-    dsimp only [body] at hInst
-    have i1 := hInst.seq_left (Or.inl (by decide))
-    obtain ⟨iU, iN0, iR1⟩ := hInst.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-    obtain ⟨t1, M1, ht1, e1⟩ := copyMapFieldBlock_exec ws0 rfl (by simp [ws0]) (fun z => [z]) (fun _ => rfl) i1 M
-    simp only [ws0, List.getElem_cons_succ, List.getElem_cons_zero, flatMap_id_word] at e1
-    rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, unpackPairRelocBlock_len_pos])] at e1
-    have ht1_b : t1 ≤ 1000 * S ^ 2 := by
-      have h5 : (fieldsCost ws0 + 10) ^ 2 ≤ (5 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-      rw [Nat.mul_pow] at h5; omega
-    have hu := unpackPairRelocBlock_exec ws0 rfl iU b M1
-    have hSu : (fieldsCost ws0 + b.length + 10) ^ 3 ≤ (6 * S) ^ 3 := Nat.pow_le_pow_left (by omega) 3
-    rw [Nat.mul_pow] at hSu
-    cases hup : unpackPairProof b with
-    | none =>
-        rw [hup] at hu; obtain ⟨t2, M2, ht2, e2⟩ := hu
-        rw [exits2_zero, entry_of_pos (passJump_len_pos (0 : Fin 2))] at e2
-        refine ⟨_, [], _, ?_, execComp e1 (execComp e2 (passJump_exec iN0 _))⟩; omega
-    | some uv =>
-        rcases uv with ⟨u, v⟩; rw [hup] at hu; obtain ⟨hb_eq, t2, M2, ht2, e2⟩ := hu
-        have huv : u.length + v.length ≤ b.length := by rw [hb_eq, pairProof_length]; omega
-        rw [exits2_one, entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e2
-        have iCu := iR1.seq_left (Or.inl (by decide))
-        obtain ⟨iChku, iN1, iR2⟩ := iR1.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-        set ws8 := ws0 ++ [b, u, v]
-        have hfc8 : fieldsCost ws8 ≤ 8 * S := by simp only [ws8, fieldsCost_append, fieldsCost, Nat.add_zero]; omega
-        obtain ⟨t3, M3, ht3, e3⟩ := copyMapFieldBlock_exec ws8 (by simp [ws8, ws0]) (by simp [ws8, ws0]) (fun z => [z]) (fun _ => rfl) iCu M2
-        have hg6 : ws8[6]'(by simp [ws8, ws0]) = u := rfl
-        rw [hg6, flatMap_id_word, exits1_app, entry_of_pos (by simp [Block.seq2_len, checkExactPolyLenBlock_len_pos])] at e3
-        have ht3_b : t3 ≤ 4000 * S ^ 2 := by
-          have h9 : (fieldsCost ws8 + 10) ^ 2 ≤ (9 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-          rw [Nat.mul_pow] at h9; omega
-        obtain ⟨t4, M4, ht4, e4⟩ := checkExactPolyLenBlock_exec c d [pk] [gv, b, c', b, u, v] a u rfl rfl rfl iChku M3
-        have ht4_b : t4 ≤ checkPolyLenCost c d * 30 ^ K_s * S ^ K_s := by
-          have h30 : (fieldsCost ([pk] ++ [a] ++ [gv, b, c', b, u, v]) + u.length + 10) ^ (2 * d + 4) ≤ (30 * S) ^ K_s :=
-            Nat.le_trans (Nat.pow_le_pow_left (by simp only [fieldsCost_append, fieldsCost, Nat.add_zero] at hfc8 ⊢; omega) _)
-              (pow_le_pow_mono (by omega) (by dsimp only [K_s]; omega))
-          rw [Nat.mul_pow] at h30; rw [Nat.mul_assoc]; exact Nat.le_trans ht4 (Nat.mul_le_mul_left _ h30)
-        have e14 := execComp e1 (execComp (by simpa only [ws8, List.append_assoc] using e2)
-          (execComp e3 (by simpa only [ws8, ws0, List.append_assoc, List.cons_append, List.nil_append] using e4)))
-        by_cases hule : u.length = c * (a.length + 1) ^ d
-        · simp only [hule, ↓reduceIte, exits2_one] at e14 ⊢
-          rw [entry_of_pos (by simp [Block.seq_len, buildPairFieldBlock_len_pos])] at e14
-          have iY := iR2.seq_left (Or.inl (by decide)); have iCv := iR2.seq_right.seq_left (Or.inl (by decide))
-          obtain ⟨iChkv, iN2, iR3⟩ := iR2.seq_right.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-          set ws9 := ws8 ++ [u]
-          obtain ⟨t5, M5, ht5, e5⟩ := buildPairFieldBlock_exec ws9 (by simp [ws9, ws8, ws0]) (by simp [ws9, ws8, ws0]) (by simp [ws9, ws8, ws0]) iY M4
-          have hg1_9 : ws9[1]'(by simp [ws9, ws8, ws0]) = a := rfl; have hg6_9 : ws9[6]'(by simp [ws9, ws8, ws0]) = u := rfl
-          rw [hg1_9, hg6_9] at e5
-          set y := pairPacket a u; have hy_len : y.length ≤ 3 * S := by simp only [y, pairPacket, pairProof_length]; omega
-          set ws10 := ws9 ++ [y]
-          have hfc10 : fieldsCost ws10 ≤ 15 * S := by simp only [ws10, ws9, fieldsCost_append, fieldsCost, Nat.add_zero]; omega
-          obtain ⟨t6, M6, ht6, e6⟩ := copyMapFieldBlock_exec ws10 (by simp [ws10, ws9, ws8, ws0]) (by simp [ws10, ws9, ws8, ws0]) (fun z => [z]) (fun _ => rfl) iCv M5
-          have hg7_10 : ws10[7]'(by simp [ws10, ws9, ws8, ws0]) = v := rfl; rw [hg7_10, flatMap_id_word] at e6
-          rw [exits1_app, entry_seq, entry_of_pos (copyMapFieldBlock_len_pos _ _ _)] at e5
-          rw [exits1_app, entry_of_pos (by simp [Block.seq2_len, checkPolyLenBlock_len_pos])] at e6
-          have ht56 : t5 + t6 ≤ 6000000 * S ^ 2 := by
-            have h9sq : (fieldsCost ws9 + 10) ^ 2 ≤ (12 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws9, fieldsCost_append, fieldsCost, Nat.add_zero]; omega) 2
-            have h10sq : (fieldsCost ws10 + 10) ^ 2 ≤ (16 * S) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-            rw [Nat.mul_pow] at h9sq h10sq; omega
-          obtain ⟨t7, M7, ht7, e7⟩ := checkPolyLenBlock_exec cv kv ws9 [] y v (by simp [ws9, ws8, ws0]) rfl (by simp [ws9, ws8, ws0]) iChkv M6
-          have ht7_b : t7 ≤ checkPolyLenCost cv kv * 30 ^ K_s * S ^ K_s := by
-            have h30 : (fieldsCost (ws9 ++ [y] ++ []) + v.length + 10) ^ (2 * kv + 4) ≤ (30 * S) ^ K_s :=
-              Nat.le_trans (Nat.pow_le_pow_left (by simp only [ws10, fieldsCost_append, fieldsCost, Nat.add_zero] at hfc10 ⊢; omega) _)
-                (pow_le_pow_mono (by omega) (by dsimp only [K_s]; omega))
-            rw [Nat.mul_pow] at h30; rw [Nat.mul_assoc]; exact Nat.le_trans ht7 (Nat.mul_le_mul_left _ h30)
-          have e17 := execComp e14 (execComp (by simpa only [ws9, ws8, ws0, List.append_assoc, List.cons_append, List.nil_append] using e5)
-            (execComp e6 (by simpa only [ws10, ws9, ws8, ws0, List.append_assoc, List.cons_append, List.nil_append] using e7)))
-          by_cases hvle : v.length ≤ cv * (y.length + 1) ^ kv
-          · simp only [hvle, ↓reduceIte, exits2_one] at e17 ⊢
-            rw [entry_of_pos (by simp [Block.seq_len, copyMapFieldBlock_len_pos])] at e17
-            have iCg := iR3.seq_left (Or.inl (by decide))
-            obtain ⟨iChkg, iAcc1, iCall⟩ := iR3.seq_right.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-            set ws11 := ws10 ++ [v]
-            obtain ⟨t8, M8, ht8, e8⟩ := copyMapFieldBlock_exec ws11 (by simp [ws11, ws10, ws9, ws8, ws0]) (by simp [ws11, ws10, ws9, ws8, ws0]) (fun z => [z]) (fun _ => rfl) iCg M7
-            have hg4_11 : ws11[4]'(by simp [ws11, ws10, ws9, ws8, ws0]) = c' := rfl
-            rw [hg4_11, flatMap_id_word, exits1_app, entry_of_pos (by simp [Block.seq2_len, checkPolyLenBlock_len_pos])] at e8
-            have ht8_b : t8 ≤ 20000 * S ^ 2 := by
-              have h18 : (fieldsCost ws11 + 10) ^ 2 ≤ (18 * S) ^ 2 := Nat.pow_le_pow_left (by simp only [ws11, fieldsCost_append, fieldsCost, Nat.add_zero]; omega) 2
-              rw [Nat.mul_pow] at h18; omega
-            obtain ⟨t9, M9, ht9, e9⟩ := checkPolyLenBlock_exec cg kg ws9 [v] y c' (by simp [ws9, ws8, ws0]) rfl (by simp [ws9, ws8, ws0]) iChkg M8
-            have ht9_b : t9 ≤ checkPolyLenCost cg kg * 30 ^ K_s * S ^ K_s := by
-              have h30 : (fieldsCost (ws9 ++ [y] ++ [v]) + c'.length + 10) ^ (2 * kg + 4) ≤ (30 * S) ^ K_s :=
-                Nat.le_trans (Nat.pow_le_pow_left (by simp only [ws10, fieldsCost_append, fieldsCost, Nat.add_zero] at hfc10 ⊢; omega) _)
-                  (pow_le_pow_mono (by omega) (by dsimp only [K_s]; omega))
-              rw [Nat.mul_pow] at h30; rw [Nat.mul_assoc]; exact Nat.le_trans ht9 (Nat.mul_le_mul_left _ h30)
-            have e19 := execComp e17 (execComp (by simpa only [ws11, ws10, ws9, ws8, ws0, List.append_assoc, List.cons_append, List.nil_append] using e8)
-              (by simpa only [ws11, ws10, ws9, ws8, ws0, List.append_assoc, List.cons_append, List.nil_append] using e9))
-            by_cases hgle : c'.length ≤ cg * (y.length + 1) ^ kg
-            · simp only [hgle, ↓reduceIte, exits2_one] at e19 ⊢
-              rw [entry_of_pos (by simp [Block.seq2_len, packTripleCallBlock_len_pos])] at e19
-              obtain ⟨iTr, iNeg0, iNeg1⟩ := iCall.seq2_parts (Or.inl (by decide)) (Or.inl (by decide))
-              set ws12 := ws11 ++ [c']
-              obtain ⟨t10, M10, ht10, e10⟩ := packTripleCallBlock_exec p_T ct kt false ws12
-                (by simp [ws12, ws11, ws10, ws9, ws8, ws0]) (by simp [ws12, ws11, ws10, ws9, ws8, ws0])
-                (by simp [ws12, ws11, ws10, ws9, ws8, ws0]) (by simp [ws12, ws11, ws10, ws9, ws8, ws0]) iTr M9
-              have hg9_12 : ws12[9]'(by simp [ws12, ws11, ws10, ws9, ws8, ws0]) = y := rfl
-              have hg4_12 : ws12[4]'(by simp [ws12, ws11, ws10, ws9, ws8, ws0]) = c' := rfl
-              have hg7_12 : ws12[7]'(by simp [ws12, ws11, ws10, ws9, ws8, ws0]) = v := rfl
-              rw [hg9_12, hg4_12, hg7_12] at e10; simp only [Bool.false_eq_true, ↓reduceIte] at e10
-              have ht10_b : t10 ≤ packTripleCallCost p_T ct kt * 30 ^ K_s * S ^ K_s := by
-                have h30 : (fieldsCost ws12 + 10) ^ (10 * kt + 14) ≤ (30 * S) ^ K_s :=
-                  Nat.le_trans (Nat.pow_le_pow_left (by simp only [ws12, ws11, fieldsCost_append, fieldsCost, Nat.add_zero]; omega) _)
-                    (pow_le_pow_mono (by omega) (by dsimp only [K_s]; omega))
-                rw [Nat.mul_pow] at h30; rw [Nat.mul_assoc]; exact Nat.le_trans ht10 (Nat.mul_le_mul_left _ h30)
-              have e_pre := execComp e19 (by simpa only [ws12, ws11, ws10, ws9, ws8, ws0, List.append_assoc, List.cons_append, List.nil_append] using e10)
-              by_cases hev : BinaryMachine.evaluate p_T (triplePacket y c' v) (bmClock ct kt (triplePacket y c' v)) = some true
-              · simp only [hev, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, exits2_one] at e_pre ⊢
-                rw [entry_of_pos (passJump_len_pos (0 : Fin 2))] at e_pre
-                refine ⟨_, [], _, ?_, execComp e_pre (passJump_exec iNeg1 _)⟩; omega
-              · simp only [hev, ↓reduceIte, exits2_zero] at e_pre
-                simp only [decide_eq_false hev, Bool.not_false, ↓reduceIte]
-                rw [entry_of_pos (passJump_len_pos (1 : Fin 2))] at e_pre
-                refine ⟨_, [], _, ?_, execComp e_pre (passJump_exec iNeg0 _)⟩; omega
-            · simp only [hgle, ↓reduceIte, exits2_zero] at e19 ⊢
-              rw [entry_of_pos (passJump_len_pos (1 : Fin 2))] at e19
-              refine ⟨_, [], _, ?_, execComp e19 (passJump_exec iAcc1 _)⟩; omega
-          · simp only [hvle, ↓reduceIte, exits2_zero, Bool.false_eq_true] at e17 ⊢
-            rw [entry_of_pos (passJump_len_pos (0 : Fin 2))] at e17
-            refine ⟨_, [], _, ?_, execComp e17 (passJump_exec iN2 _)⟩; omega
-        · simp only [hule, ↓reduceIte, exits2_zero, Bool.false_eq_true] at e14 ⊢
-          rw [entry_of_pos (passJump_len_pos (0 : Fin 2))] at e14
-          refine ⟨_, [], _, ?_, execComp e14 (passJump_exec iN1 _)⟩; omega
+  obtain ⟨p_step, C_s, K_s, hp_spec⟩ := phStepProg_spec c d p_T cg kg cv kv ct kt
   -- Show `InBM_Sigma2Packet L` and apply `inBM_Sigma2Packet_implies_inBM_OM_of_inPPoly_satWord`!
   let B_y := 2 + c + 3
   let K_y := d + 1
@@ -2571,6 +2542,21 @@ private theorem evalGates_length (o : Word → Bool) (z : Word) (gs : List Oracl
   | nil => simp [OracleCircuit.evalGates]
   | cons _ _ ih => simp [OracleCircuit.evalGates, ih]; omega
 
+private theorem evalGates_lookup_lt (z : Word) (gs : List OracleCircuit.Gate) (a0 : Word)
+    (u : Nat) (hu : u < a0.length) :
+    OracleCircuit.lookup (OracleCircuit.evalGates emptyOracle z gs a0) u = OracleCircuit.lookup a0 u := by
+  induction gs generalizing a0 with
+  | nil => rfl
+  | cons _ tl ih => rw [OracleCircuit.evalGates, ih (a0 ++ [_]) (by simp; omega)]; simp [OracleCircuit.lookup, List.getElem?_append_left hu]
+
+private theorem lookup_append_lt (xs : Word) (v : Bool) (u : Nat) (hu : u < xs.length) :
+    OracleCircuit.lookup (xs ++ [v]) u = OracleCircuit.lookup xs u := by
+  simp [OracleCircuit.lookup, List.getElem?_append_left hu]
+
+private theorem lookup_append_eq (xs : Word) (v : Bool) :
+    OracleCircuit.lookup (xs ++ [v]) xs.length = v := by
+  simp [OracleCircuit.lookup]
+
 private theorem evalGates_shiftGate (z pre : Word) :
     ∀ (gs : List OracleCircuit.Gate) (acc : Word),
       (∀ g ∈ gs, ∀ us, g ≠ OracleCircuit.Gate.oracle us) →
@@ -2685,14 +2671,7 @@ private theorem dpThresholdStep_spec (z acc : Word) (maxJ : Nat) (prev : List Na
           · simp [newG, b]; omega
         · set acc1 := OracleCircuit.evalGates emptyOracle z r1.1 acc
           have hacc1_len : acc1.length = b := by simp [acc1, b, evalGates_length]
-          have hpre_lkp : ∀ (gs' : List OracleCircuit.Gate) (a0 : Word) (u : Nat), u < a0.length →
-              OracleCircuit.lookup (OracleCircuit.evalGates emptyOracle z gs' a0) u = OracleCircuit.lookup a0 u := fun gs' => by
-            induction gs' with
-            | nil => intro _ _ _; rfl
-            | cons g tl iht => intro a0 u hu; rw [OracleCircuit.evalGates, iht (a0 ++ [_]) u (by simp; omega)]; simp [OracleCircuit.lookup, List.getElem?_append_left hu]
-          have hlkp_add : ∀ (xs : Word) (v : Bool) (u : Nat), u < xs.length →
-              OracleCircuit.lookup (xs ++ [v]) u = OracleCircuit.lookup xs u := fun xs v u hu => by simp [OracleCircuit.lookup, List.getElem?_append_left hu]
-          have hlkp_end : ∀ (xs : Word) (v : Bool), OracleCircuit.lookup (xs ++ [v]) xs.length = v := fun xs v => by simp [OracleCircuit.lookup]
+          let hpre_lkp := evalGates_lookup_lt z; let hlkp_add := lookup_append_lt; let hlkp_end := lookup_append_eq
           by_cases hjk : j < r1.2.length
           · rw [List.getElem_append_left hjk, OracleCircuit.evalGates_append]
             rw [hpre_lkp newG acc1 r1.2[j] (by rw [hacc1_len]; exact hu1 _ (List.getElem_mem hjk))]; exact hev1 j hjk
@@ -2728,11 +2707,7 @@ private theorem combineMajorityCircuit_spec (n : Nat) (Cs : List OracleCircuit.C
     M.gates.length ≤ (Cs.map (fun C => C.gates.length)).sum + 6 * (Cs.length + 1) ^ 2 ∧
     ∀ z : Word, z.length = n →
       evalPure M z = decide (thresh ≤ (Cs.filter fun C => evalPure C z).length) := by
-  have hpre_lkp : ∀ (z : Word) (gs' : List OracleCircuit.Gate) (a0 : Word) (u : Nat), u < a0.length →
-      OracleCircuit.lookup (OracleCircuit.evalGates emptyOracle z gs' a0) u = OracleCircuit.lookup a0 u := fun z gs' => by
-    induction gs' with
-    | nil => intro _ _ _; rfl
-    | cons g tl iht => intro a0 u hu; rw [OracleCircuit.evalGates, iht (a0 ++ [_]) u (by simp; omega)]; simp [OracleCircuit.lookup, List.getElem?_append_left hu]
+  let hpre_lkp := evalGates_lookup_lt
   have hstack : ∀ (xs : List OracleCircuit.Circuit) (gs0 : List OracleCircuit.Gate) (outs0 : List Nat),
       (∀ C ∈ xs, C.WellFormed ∧ C.varCount = n ∧ ∀ g ∈ C.gates, ∀ us, g ≠ OracleCircuit.Gate.oracle us) →
       (∀ g ∈ gs0, ∀ us, g ≠ OracleCircuit.Gate.oracle us) →
@@ -2885,7 +2860,7 @@ private theorem combineMajorityCircuit_spec (n : Nat) (Cs : List OracleCircuit.C
               rw [List.getElem?_eq_getElem hk1, List.getElem?_eq_getElem hk0, Option.getD_some, Option.getD_some,
                 hev (k + 1) hk1, hev k hk0]
               cases OracleCircuit.lookup acc w <;> simp
-              by_cases h1 : k + 1 ≤ cnt <;> by_cases h2 : k ≤ cnt <;> simp [h1, h2] <;> omega
+              by_cases h1 : k + 1 ≤ cnt <;> by_cases h2 : k ≤ cnt <;> simp [h2] <;> omega
         have hmap_eq : ws.map (OracleCircuit.lookup (OracleCircuit.evalGates emptyOracle z (gs ++ step.1) [])) =
             ws.map (OracleCircuit.lookup acc) := by
           refine List.map_congr_left fun w' hw' => ?_
@@ -3080,7 +3055,7 @@ private theorem adleman_good_coin_tuple (L : Word → Bool) (f : Word → Word �
         (ys.map fun rs => (xs.map fun x => isBadTuple x rs).sum).sum =
         (xs.map fun x => (ys.map fun rs => isBadTuple x rs).sum).sum := fun xs => by
       induction xs with
-      | nil => intro ys; induction ys with | nil => rfl | cons _ _ ihy => simp [ihy]
+      | nil => intro ys; induction ys with | nil => rfl | cons _ _ ihy => simp
       | cons x tl ihx =>
           intro ys; simp only [List.map_cons, List.sum_cons]; rw [← ihx ys]
           induction ys with | nil => simp | cons y tly ihy => simp only [List.map_cons, List.sum_cons]; omega
@@ -3310,11 +3285,11 @@ theorem uniform_bm_om_inclusion_lattice (L : Word → Bool) :
 /-- Exact `BinaryMachine.Block` prefix decision tree reading the first `d` input bits of `x`
 to compute `evalTable m T (x.take m)` for any fixed `(m, T)`. -/
 private def prefixTreeBlock (m : Nat) (T : Word) : Nat → Word → Block 2
-  | 0, acc => passJump (k := 2) (if evalTable m T acc.reverse then 1 else 0)
+  | 0, acc => passJump (if evalTable m T acc.reverse then 1 else 0)
   | d + 1, acc =>
       let b0 := prefixTreeBlock m T d (false :: acc)
       let b1 := prefixTreeBlock m T d (true :: acc)
-      let bNil := passJump (k := 2) (if evalTable m T acc.reverse then 1 else 0)
+      let bNil := passJump (if evalTable m T acc.reverse then 1 else 0)
       seq3 (Block.branch3 (0, 2) (1, 2) (2, 2)) bNil b0 b1
 
 private theorem prefixTreeBlock_len_pos (m : Nat) (T : Word) (d : Nat) (acc : Word) :
@@ -3382,7 +3357,7 @@ private theorem fixedTableDuelLang_inP (S : Nat) :
   refine OptimalProofSystems.runBoolBlock_eval (B := B) (by simp [B, Block.seq_len, Block.branch3])
     (x := x) (fuel := 2 * m + 3) (ans := SymmetricAlternationKannan.fixedTableDuelLang S x) ?_
   intro exB hInst
-  have iStep := hInst.seq_left (Or.inl (by decide))
+  have iStep := sl hInst
   have iTree := hInst.seq_right
   have henc : encodeFields [x] ++ blanks 0 = x.map some ++ blanks 1 := by
     simp [encodeFields, blanks]

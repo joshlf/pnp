@@ -232,6 +232,8 @@ import PNP.IndexedBoolReaderPhysical
 import PNP.IndexedBoolReaderPosition
 import PNP.IndexedBoolReaderRestore
 import PNP.IndexedBoolReaderRestoreConfinement
+import PNP.KPTStudentTeacherAndT12PLS
+import PNP.KPTStudentTeacherCore
 import PNP.KannanTheorem
 import PNP.KreiselNCI
 import PNP.LJPropositional
@@ -322,6 +324,8 @@ import PNP.RawProgramSwitchSyntax
 import PNP.ReadingTranslation
 import PNP.RegisterMachineBlock
 import PNP.ReifiedPartrec
+import PNP.S12FreeCutElimination
+import PNP.S12FreeCutEliminationCore
 import PNP.SATCandidateCombiner
 import PNP.SATCertificate
 import PNP.SATPerturbation
@@ -340,6 +344,7 @@ import PNP.SquareCompiler
 import PNP.SquareShell
 import PNP.StandardRoot
 import PNP.SymmetricAlternationKannan
+import PNP.T12PLSCore
 import PNP.TFNPUniversalQ4
 import PNP.TextbookHAEquivalence
 import PNP.ThresholdAndNaturalProofsFrontier

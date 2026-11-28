@@ -231,6 +231,8 @@ PNP.IndexedBoolReaderPhysical
 PNP.IndexedBoolReaderPosition
 PNP.IndexedBoolReaderRestore
 PNP.IndexedBoolReaderRestoreConfinement
+PNP.KPTStudentTeacherAndT12PLS
+PNP.KPTStudentTeacherCore
 PNP.KannanTheorem
 PNP.KreiselNCI
 PNP.LJPropositional
@@ -321,6 +323,8 @@ PNP.RawProgramSwitchSyntax
 PNP.ReadingTranslation
 PNP.RegisterMachineBlock
 PNP.ReifiedPartrec
+PNP.S12FreeCutElimination
+PNP.S12FreeCutEliminationCore
 PNP.SATCandidateCombiner
 PNP.SATCertificate
 PNP.SATPerturbation
@@ -339,6 +343,7 @@ PNP.SquareCompiler
 PNP.SquareShell
 PNP.StandardRoot
 PNP.SymmetricAlternationKannan
+PNP.T12PLSCore
 PNP.TFNPUniversalQ4
 PNP.TextbookHAEquivalence
 PNP.ThresholdAndNaturalProofsFrontier
