@@ -5,6 +5,8 @@ PNP.AC0FregePHPKEval
 PNP.AC0FregePHPLowerBound
 PNP.AC0FregePHPSwitchingCore
 PNP.AC0ParityLowerBound
+PNP.APC1ApproxCountingCore
+PNP.APC1RandomizedComplexity
 PNP.AbstractBehavioralSwitch
 PNP.AlgebrizationBarrier
 PNP.AnnotatedHeytingChecker
@@ -148,6 +150,8 @@ PNP.BoundedDepthFregeAndInterpolation
 PNP.BoundedErasure
 PNP.BoundedTranslation
 PNP.BoundedWitnessSearch
+PNP.BussFregePHPCountingCore
+PNP.BussFregePHPPolyProof
 PNP.BussS12Witnessing
 PNP.BussS12WitnessingCore
 PNP.Certificates
@@ -262,6 +266,8 @@ PNP.KreiselNCI
 PNP.LJPropositional
 PNP.LanguageTransport
 PNP.LocalCorrectness
+PNP.MachineAlgebrizationBarrier
+PNP.MachineAlgebrizationCore
 PNP.MinskyPartrec
 PNP.MonotoneKWAndRazborovBarrier
 PNP.MovingPacketActions
@@ -351,9 +357,13 @@ PNP.PrimitiveDiagonal
 PNP.PrimitiveProofPredicate
 PNP.ProbabilisticBoundedArithmeticAPX1
 PNP.PromotionSelectorCandidate
+PNP.ProofComplexityGenerators
+PNP.ProofComplexityGeneratorsCore
 PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax
+PNP.RazborovUnprovabilityBarrier
+PNP.RazborovUnprovabilityCore
 PNP.ReadingTranslation
 PNP.RegisterMachineBlock
 PNP.ReifiedPartrec
@@ -382,6 +392,8 @@ PNP.SquareShell
 PNP.StandardRoot
 PNP.SymmetricAlternationKannan
 PNP.T12PLSCore
+PNP.TFNPBoundedArithLattice
+PNP.TFNPSubclassesCore
 PNP.TFNPUniversalQ4
 PNP.TextbookHAEquivalence
 PNP.ThresholdAndNaturalProofsFrontier

@@ -6,6 +6,8 @@ import PNP.AC0FregePHPKEval
 import PNP.AC0FregePHPLowerBound
 import PNP.AC0FregePHPSwitchingCore
 import PNP.AC0ParityLowerBound
+import PNP.APC1ApproxCountingCore
+import PNP.APC1RandomizedComplexity
 import PNP.AbstractBehavioralSwitch
 import PNP.AlgebrizationBarrier
 import PNP.AnnotatedHeytingChecker
@@ -149,6 +151,8 @@ import PNP.BoundedDepthFregeAndInterpolation
 import PNP.BoundedErasure
 import PNP.BoundedTranslation
 import PNP.BoundedWitnessSearch
+import PNP.BussFregePHPCountingCore
+import PNP.BussFregePHPPolyProof
 import PNP.BussS12Witnessing
 import PNP.BussS12WitnessingCore
 import PNP.Certificates
@@ -263,6 +267,8 @@ import PNP.KreiselNCI
 import PNP.LJPropositional
 import PNP.LanguageTransport
 import PNP.LocalCorrectness
+import PNP.MachineAlgebrizationBarrier
+import PNP.MachineAlgebrizationCore
 import PNP.MinskyPartrec
 import PNP.MonotoneKWAndRazborovBarrier
 import PNP.MovingPacketActions
@@ -352,9 +358,13 @@ import PNP.PrimitiveDiagonal
 import PNP.PrimitiveProofPredicate
 import PNP.ProbabilisticBoundedArithmeticAPX1
 import PNP.PromotionSelectorCandidate
+import PNP.ProofComplexityGenerators
+import PNP.ProofComplexityGeneratorsCore
 import PNP.RangeAvoidanceAndNktAsymmetry
 import PNP.RawProgramDiagonal
 import PNP.RawProgramSwitchSyntax
+import PNP.RazborovUnprovabilityBarrier
+import PNP.RazborovUnprovabilityCore
 import PNP.ReadingTranslation
 import PNP.RegisterMachineBlock
 import PNP.ReifiedPartrec
@@ -383,6 +393,8 @@ import PNP.SquareShell
 import PNP.StandardRoot
 import PNP.SymmetricAlternationKannan
 import PNP.T12PLSCore
+import PNP.TFNPBoundedArithLattice
+import PNP.TFNPSubclassesCore
 import PNP.TFNPUniversalQ4
 import PNP.TextbookHAEquivalence
 import PNP.ThresholdAndNaturalProofsFrontier

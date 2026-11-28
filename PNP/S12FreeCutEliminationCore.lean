@@ -43,9 +43,6 @@ elimination, Parikh's (1971) Bounding Theorem, and unrestricted Buss (1986) `Σ�
 - Every proof in this module is constructive over `[propext, Quot.sound]` without `Classical.choice`.
 -/
 
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-
 namespace PNP.S12FreeCutElimination
 
 open PNP.PV1BoundedArithmetic
@@ -606,46 +603,64 @@ def IsParikhRight {ctx : Nat} : FOForm ctx → Bool
 def AllParikhRight {ctx : Nat} (Δ : List (FOForm ctx)) : Prop :=
   ∀ δ ∈ Δ, IsParikhRight δ = true
 
+private theorem isFOSigma1b_of_isFOSigma0b_aux :
+    ∀ {ctx : Nat} (φ : FOForm ctx), IsFOSigma0b φ = true → IsFOSigma1b φ = true
+  | _, .bot, _ | _, .top, _ | _, .eq _ _, _ | _, .le _ _, _ => rfl
+  | _, .neg _, h => h
+  | _, .conj φ ψ, h =>
+      let ⟨h1, h2⟩ := (Bool.and_eq_true _ _).mp h
+      (Bool.and_eq_true _ _).mpr
+        ⟨isFOSigma1b_of_isFOSigma0b_aux φ h1, isFOSigma1b_of_isFOSigma0b_aux ψ h2⟩
+  | _, .disj φ ψ, h =>
+      let ⟨h1, h2⟩ := (Bool.and_eq_true _ _).mp h
+      (Bool.and_eq_true _ _).mpr
+        ⟨isFOSigma1b_of_isFOSigma0b_aux φ h1, isFOSigma1b_of_isFOSigma0b_aux ψ h2⟩
+  | _, .impl _ ψ, h =>
+      let ⟨h1, h2⟩ := (Bool.and_eq_true _ _).mp h
+      (Bool.and_eq_true _ _).mpr ⟨h1, isFOSigma1b_of_isFOSigma0b_aux ψ h2⟩
+  | _, .exSharp _ φ, h | _, .allSharp _ φ, h => isFOSigma1b_of_isFOSigma0b_aux φ h
+  | _, .exB _ _, h | _, .allB _ _, h | _, .exU _, h | _, .allU _, h => Bool.noConfusion h
+
 /-- Every `IsFOSigma0b` formula is `IsFOSigma1b`. -/
 theorem isFOSigma1b_of_isFOSigma0b {ctx : Nat} {φ : FOForm ctx} :
-    IsFOSigma0b φ = true → IsFOSigma1b φ = true := by
-  induction φ with
-  | bot | top | eq _ _ | le _ _ => intro _; rfl
-  | neg _ _ => intro h; exact h
-  | conj _ _ ih1 ih2 | disj _ _ ih1 ih2 =>
-      intro h; simp only [IsFOSigma0b, Bool.and_eq_true] at h
-      simp only [IsFOSigma1b, Bool.and_eq_true]; exact ⟨ih1 h.1, ih2 h.2⟩
-  | impl _ _ _ ih2 =>
-      intro h; simp only [IsFOSigma0b, Bool.and_eq_true] at h
-      simp only [IsFOSigma1b, Bool.and_eq_true]; exact ⟨h.1, ih2 h.2⟩
-  | exSharp _ _ ih | allSharp _ _ ih => exact ih
-  | exB _ _ _ | allB _ _ _ | exU _ _ | allU _ _ => intro h; cases h
+    IsFOSigma0b φ = true → IsFOSigma1b φ = true :=
+  isFOSigma1b_of_isFOSigma0b_aux φ
+
+private theorem isBounded_of_isFOSigma0b_aux :
+    ∀ {ctx : Nat} (φ : FOForm ctx), IsFOSigma0b φ = true → IsBounded φ = true
+  | _, .bot, _ | _, .top, _ | _, .eq _ _, _ | _, .le _ _, _ => rfl
+  | _, .neg φ, h | _, .exSharp _ φ, h | _, .allSharp _ φ, h => isBounded_of_isFOSigma0b_aux φ h
+  | _, .conj φ ψ, h | _, .disj φ ψ, h | _, .impl φ ψ, h =>
+      let ⟨h1, h2⟩ := (Bool.and_eq_true _ _).mp h
+      (Bool.and_eq_true _ _).mpr
+        ⟨isBounded_of_isFOSigma0b_aux φ h1, isBounded_of_isFOSigma0b_aux ψ h2⟩
+  | _, .exB _ _, h | _, .allB _ _, h | _, .exU _, h | _, .allU _, h => Bool.noConfusion h
 
 /-- Every `IsFOSigma0b` formula is bounded (`IsBounded`). -/
 theorem isBounded_of_isFOSigma0b {ctx : Nat} {φ : FOForm ctx} :
-    IsFOSigma0b φ = true → IsBounded φ = true := by
-  induction φ with
-  | bot | top | eq _ _ | le _ _ => intro _; rfl
-  | neg _ ih | exSharp _ _ ih | allSharp _ _ ih => exact ih
-  | conj _ _ ih1 ih2 | disj _ _ ih1 ih2 | impl _ _ ih1 ih2 =>
-      intro h; simp only [IsFOSigma0b, Bool.and_eq_true] at h
-      simp only [IsBounded, Bool.and_eq_true]; exact ⟨ih1 h.1, ih2 h.2⟩
-  | exB _ _ _ | allB _ _ _ | exU _ _ | allU _ _ => intro h; cases h
+    IsFOSigma0b φ = true → IsBounded φ = true :=
+  isBounded_of_isFOSigma0b_aux φ
+
+private theorem isBounded_of_isFOSigma1b_aux :
+    ∀ {ctx : Nat} (φ : FOForm ctx), IsFOSigma1b φ = true → IsBounded φ = true
+  | _, .bot, _ | _, .top, _ | _, .eq _ _, _ | _, .le _ _, _ => rfl
+  | _, .neg φ, h => isBounded_of_isFOSigma0b_aux φ h
+  | _, .conj φ ψ, h | _, .disj φ ψ, h =>
+      let ⟨h1, h2⟩ := (Bool.and_eq_true _ _).mp h
+      (Bool.and_eq_true _ _).mpr
+        ⟨isBounded_of_isFOSigma1b_aux φ h1, isBounded_of_isFOSigma1b_aux ψ h2⟩
+  | _, .impl φ ψ, h =>
+      let ⟨h1, h2⟩ := (Bool.and_eq_true _ _).mp h
+      (Bool.and_eq_true _ _).mpr
+        ⟨isBounded_of_isFOSigma0b_aux φ h1, isBounded_of_isFOSigma1b_aux ψ h2⟩
+  | _, .exB _ φ, h | _, .exSharp _ φ, h | _, .allSharp _ φ, h =>
+      isBounded_of_isFOSigma1b_aux φ h
+  | _, .allB _ _, h | _, .exU _, h | _, .allU _, h => Bool.noConfusion h
 
 /-- Every `IsFOSigma1b` formula is bounded (`IsBounded`). -/
 theorem isBounded_of_isFOSigma1b {ctx : Nat} {φ : FOForm ctx} :
-    IsFOSigma1b φ = true → IsBounded φ = true := by
-  induction φ with
-  | bot | top | eq _ _ | le _ _ => intro _; rfl
-  | neg _ _ => exact isBounded_of_isFOSigma0b
-  | conj _ _ ih1 ih2 | disj _ _ ih1 ih2 =>
-      intro h; simp only [IsFOSigma1b, Bool.and_eq_true] at h
-      simp only [IsBounded, Bool.and_eq_true]; exact ⟨ih1 h.1, ih2 h.2⟩
-  | impl _ _ _ ih2 =>
-      intro h; simp only [IsFOSigma1b, Bool.and_eq_true] at h
-      simp only [IsBounded, Bool.and_eq_true]; exact ⟨isBounded_of_isFOSigma0b h.1, ih2 h.2⟩
-  | exB _ _ ih | exSharp _ _ ih | allSharp _ _ ih => exact ih
-  | allB _ _ _ | exU _ _ | allU _ _ => intro h; cases h
+    IsFOSigma1b φ = true → IsBounded φ = true :=
+  isBounded_of_isFOSigma1b_aux φ
 
 /-- Every bounded formula satisfies `IsParikhRight`. -/
 theorem isParikhRight_of_isBounded {ctx : Nat} {φ : FOForm ctx}
@@ -671,21 +686,21 @@ theorem isParikhRight_of_isBounded {ctx : Nat} {φ : FOForm ctx}
 theorem ofBussForm_toBussForm {ctx : Nat} : ∀ {φ : FOForm ctx},
     IsBounded φ = true → ofBussForm (toBussForm φ) = φ
   | .bot, _ | .top, _ | .eq _ _, _ | .le _ _, _ => rfl
-  | .neg φ, h => congrArg FOForm.neg (ofBussForm_toBussForm h)
-  | .conj φ ψ, h => by
-      simp only [IsBounded, Bool.and_eq_true] at h
-      exact congrArg₂ FOForm.conj (ofBussForm_toBussForm h.1) (ofBussForm_toBussForm h.2)
-  | .disj φ ψ, h => by
-      simp only [IsBounded, Bool.and_eq_true] at h
-      exact congrArg₂ FOForm.disj (ofBussForm_toBussForm h.1) (ofBussForm_toBussForm h.2)
-  | .impl φ ψ, h => by
-      simp only [IsBounded, Bool.and_eq_true] at h
-      exact congrArg₂ FOForm.impl (ofBussForm_toBussForm h.1) (ofBussForm_toBussForm h.2)
-  | .exB t φ, h => congrArg (FOForm.exB t) (ofBussForm_toBussForm h)
-  | .allB t φ, h => congrArg (FOForm.allB t) (ofBussForm_toBussForm h)
-  | .exSharp t φ, h => congrArg (FOForm.exSharp t) (ofBussForm_toBussForm h)
-  | .allSharp t φ, h => congrArg (FOForm.allSharp t) (ofBussForm_toBussForm h)
-  | .exU _, h | .allU _, h => by cases h
+  | .neg _, h => congrArg FOForm.neg (ofBussForm_toBussForm h)
+  | .conj _ _, h =>
+      let ⟨h1, h2⟩ := (Bool.and_eq_true _ _).mp h
+      congrArg₂ FOForm.conj (ofBussForm_toBussForm h1) (ofBussForm_toBussForm h2)
+  | .disj _ _, h =>
+      let ⟨h1, h2⟩ := (Bool.and_eq_true _ _).mp h
+      congrArg₂ FOForm.disj (ofBussForm_toBussForm h1) (ofBussForm_toBussForm h2)
+  | .impl _ _, h =>
+      let ⟨h1, h2⟩ := (Bool.and_eq_true _ _).mp h
+      congrArg₂ FOForm.impl (ofBussForm_toBussForm h1) (ofBussForm_toBussForm h2)
+  | .exB t _, h => congrArg (FOForm.exB t) (ofBussForm_toBussForm h)
+  | .allB t _, h => congrArg (FOForm.allB t) (ofBussForm_toBussForm h)
+  | .exSharp t _, h => congrArg (FOForm.exSharp t) (ofBussForm_toBussForm h)
+  | .allSharp t _, h => congrArg (FOForm.allSharp t) (ofBussForm_toBussForm h)
+  | .exU _, h | .allU _, h => Bool.noConfusion h
 
 /-- Every embedded `BussForm` is bounded. -/
 @[simp] theorem isBounded_ofBussForm : ∀ {ctx : Nat} (φ : BussForm ctx),
@@ -693,8 +708,8 @@ theorem ofBussForm_toBussForm {ctx : Nat} : ∀ {φ : FOForm ctx},
   | _, .bot | _, .top | _, .eq _ _ | _, .le _ _ => rfl
   | _, .neg φ | _, .exB _ φ | _, .allB _ φ | _, .exSharp _ φ | _, .allSharp _ φ =>
       isBounded_ofBussForm φ
-  | _, .conj φ ψ | _, .disj φ ψ | _, .impl φ ψ => by
-      simp only [ofBussForm, IsBounded, isBounded_ofBussForm, Bool.and_self]
+  | _, .conj φ ψ | _, .disj φ ψ | _, .impl φ ψ =>
+      congrArg₂ Bool.and (isBounded_ofBussForm φ) (isBounded_ofBussForm ψ)
 
 /-- `ofBussForm` preserves `IsSigma0b`. -/
 @[simp] theorem isFOSigma0b_ofBussForm : ∀ {ctx : Nat} (φ : BussForm ctx),
@@ -783,95 +798,99 @@ theorem foSat_ofBussForm {ctx : Nat} (ρ : Fin ctx → Nat) :
 /-- Substituting every variable by itself leaves an `FOForm` unchanged. -/
 theorem foForm_subst_var {ctx : Nat} : ∀ φ : FOForm ctx, φ.subst PV1Term.var = φ
   | .bot | .top => rfl
-  | .eq t₁ t₂ => by simp only [FOForm.subst, pv1Term_subst_var]
-  | .le t₁ t₂ => by simp only [FOForm.subst, pv1Term_subst_var]
+  | .eq t₁ t₂ => congrArg₂ FOForm.eq (pv1Term_subst_var t₁) (pv1Term_subst_var t₂)
+  | .le t₁ t₂ => congrArg₂ FOForm.le (pv1Term_subst_var t₁) (pv1Term_subst_var t₂)
   | .neg φ => congrArg FOForm.neg (foForm_subst_var φ)
   | .conj φ ψ => congrArg₂ FOForm.conj (foForm_subst_var φ) (foForm_subst_var ψ)
   | .disj φ ψ => congrArg₂ FOForm.disj (foForm_subst_var φ) (foForm_subst_var ψ)
   | .impl φ ψ => congrArg₂ FOForm.impl (foForm_subst_var φ) (foForm_subst_var ψ)
-  | .exB t φ => by simp only [FOForm.subst, pv1Term_subst_var, liftSubst_var, foForm_subst_var]
-  | .allB t φ => by simp only [FOForm.subst, pv1Term_subst_var, liftSubst_var, foForm_subst_var]
-  | .exSharp t φ => by simp only [FOForm.subst, pv1Term_subst_var, liftSubst_var, foForm_subst_var]
-  | .allSharp t φ => by simp only [FOForm.subst, pv1Term_subst_var, liftSubst_var, foForm_subst_var]
-  | .exU φ => by simp only [FOForm.subst, liftSubst_var, foForm_subst_var]
-  | .allU φ => by simp only [FOForm.subst, liftSubst_var, foForm_subst_var]
+  | .exB t φ => congrArg₂ FOForm.exB (pv1Term_subst_var t) (by rw [liftSubst_var, foForm_subst_var])
+  | .allB t φ => congrArg₂ FOForm.allB (pv1Term_subst_var t) (by rw [liftSubst_var, foForm_subst_var])
+  | .exSharp t φ =>
+      congrArg₂ FOForm.exSharp (pv1Term_subst_var t) (by rw [liftSubst_var, foForm_subst_var])
+  | .allSharp t φ =>
+      congrArg₂ FOForm.allSharp (pv1Term_subst_var t) (by rw [liftSubst_var, foForm_subst_var])
+  | .exU φ => congrArg FOForm.exU (by rw [liftSubst_var, foForm_subst_var])
+  | .allU φ => congrArg FOForm.allU (by rw [liftSubst_var, foForm_subst_var])
 
 /-- Substitution by variable renaming equals `FOForm.rename`. -/
 theorem foForm_subst_of_rename {c₁ c₂ : Nat} (r : Fin c₁ → Fin c₂) :
     ∀ φ : FOForm c₁, φ.subst (fun i => .var (r i)) = φ.rename r
   | .bot | .top => rfl
-  | .eq t₁ t₂ => by simp only [FOForm.subst, FOForm.rename, pv1Term_subst_of_rename]
-  | .le t₁ t₂ => by simp only [FOForm.subst, FOForm.rename, pv1Term_subst_of_rename]
+  | .eq t₁ t₂ =>
+      congrArg₂ FOForm.eq (pv1Term_subst_of_rename r t₁) (pv1Term_subst_of_rename r t₂)
+  | .le t₁ t₂ =>
+      congrArg₂ FOForm.le (pv1Term_subst_of_rename r t₁) (pv1Term_subst_of_rename r t₂)
   | .neg φ => congrArg FOForm.neg (foForm_subst_of_rename r φ)
   | .conj φ ψ => congrArg₂ FOForm.conj (foForm_subst_of_rename r φ) (foForm_subst_of_rename r ψ)
   | .disj φ ψ => congrArg₂ FOForm.disj (foForm_subst_of_rename r φ) (foForm_subst_of_rename r ψ)
   | .impl φ ψ => congrArg₂ FOForm.impl (foForm_subst_of_rename r φ) (foForm_subst_of_rename r ψ)
-  | .exB t φ => by
-      simp only [FOForm.subst, FOForm.rename, pv1Term_subst_of_rename, liftSubst_of_rename,
-        foForm_subst_of_rename]
-  | .allB t φ => by
-      simp only [FOForm.subst, FOForm.rename, pv1Term_subst_of_rename, liftSubst_of_rename,
-        foForm_subst_of_rename]
-  | .exSharp t φ => by
-      simp only [FOForm.subst, FOForm.rename, pv1Term_subst_of_rename, liftSubst_of_rename,
-        foForm_subst_of_rename]
-  | .allSharp t φ => by
-      simp only [FOForm.subst, FOForm.rename, pv1Term_subst_of_rename, liftSubst_of_rename,
-        foForm_subst_of_rename]
-  | .exU φ => by
-      simp only [FOForm.subst, FOForm.rename, liftSubst_of_rename, foForm_subst_of_rename]
-  | .allU φ => by
-      simp only [FOForm.subst, FOForm.rename, liftSubst_of_rename, foForm_subst_of_rename]
+  | .exB t φ =>
+      congrArg₂ FOForm.exB (pv1Term_subst_of_rename r t)
+        (by rw [liftSubst_of_rename, foForm_subst_of_rename])
+  | .allB t φ =>
+      congrArg₂ FOForm.allB (pv1Term_subst_of_rename r t)
+        (by rw [liftSubst_of_rename, foForm_subst_of_rename])
+  | .exSharp t φ =>
+      congrArg₂ FOForm.exSharp (pv1Term_subst_of_rename r t)
+        (by rw [liftSubst_of_rename, foForm_subst_of_rename])
+  | .allSharp t φ =>
+      congrArg₂ FOForm.allSharp (pv1Term_subst_of_rename r t)
+        (by rw [liftSubst_of_rename, foForm_subst_of_rename])
+  | .exU φ => congrArg FOForm.exU (by rw [liftSubst_of_rename, foForm_subst_of_rename])
+  | .allU φ => congrArg FOForm.allU (by rw [liftSubst_of_rename, foForm_subst_of_rename])
 
 /-- Composing a renaming followed by a substitution on an `FOForm`. -/
 theorem foForm_subst_rename {c₁ c₂ c₃ : Nat}
     (r : Fin c₁ → Fin c₂) (σ : Fin c₂ → PV1Term false c₃) :
     ∀ φ : FOForm c₁, (φ.rename r).subst σ = φ.subst (fun i => σ (r i))
   | .bot | .top => rfl
-  | .eq t₁ t₂ => by simp only [FOForm.rename, FOForm.subst, pv1Term_subst_rename]
-  | .le t₁ t₂ => by simp only [FOForm.rename, FOForm.subst, pv1Term_subst_rename]
+  | .eq t₁ t₂ => congrArg₂ FOForm.eq (pv1Term_subst_rename r σ t₁) (pv1Term_subst_rename r σ t₂)
+  | .le t₁ t₂ => congrArg₂ FOForm.le (pv1Term_subst_rename r σ t₁) (pv1Term_subst_rename r σ t₂)
   | .neg φ => congrArg FOForm.neg (foForm_subst_rename r σ φ)
   | .conj φ ψ => congrArg₂ FOForm.conj (foForm_subst_rename r σ φ) (foForm_subst_rename r σ ψ)
   | .disj φ ψ => congrArg₂ FOForm.disj (foForm_subst_rename r σ φ) (foForm_subst_rename r σ ψ)
   | .impl φ ψ => congrArg₂ FOForm.impl (foForm_subst_rename r σ φ) (foForm_subst_rename r σ ψ)
-  | .exB t φ => by
-      simp only [FOForm.rename, FOForm.subst, pv1Term_subst_rename, foForm_subst_rename,
-        liftSubst_rename_comp]
-  | .allB t φ => by
-      simp only [FOForm.rename, FOForm.subst, pv1Term_subst_rename, foForm_subst_rename,
-        liftSubst_rename_comp]
-  | .exSharp t φ => by
-      simp only [FOForm.rename, FOForm.subst, pv1Term_subst_rename, foForm_subst_rename,
-        liftSubst_rename_comp]
-  | .allSharp t φ => by
-      simp only [FOForm.rename, FOForm.subst, pv1Term_subst_rename, foForm_subst_rename,
-        liftSubst_rename_comp]
-  | .exU φ => by
-      simp only [FOForm.rename, FOForm.subst, foForm_subst_rename, liftSubst_rename_comp]
-  | .allU φ => by
-      simp only [FOForm.rename, FOForm.subst, foForm_subst_rename, liftSubst_rename_comp]
+  | .exB t φ =>
+      congrArg₂ FOForm.exB (pv1Term_subst_rename r σ t)
+        (by rw [foForm_subst_rename, liftSubst_rename_comp])
+  | .allB t φ =>
+      congrArg₂ FOForm.allB (pv1Term_subst_rename r σ t)
+        (by rw [foForm_subst_rename, liftSubst_rename_comp])
+  | .exSharp t φ =>
+      congrArg₂ FOForm.exSharp (pv1Term_subst_rename r σ t)
+        (by rw [foForm_subst_rename, liftSubst_rename_comp])
+  | .allSharp t φ =>
+      congrArg₂ FOForm.allSharp (pv1Term_subst_rename r σ t)
+        (by rw [foForm_subst_rename, liftSubst_rename_comp])
+  | .exU φ => congrArg FOForm.exU (by rw [foForm_subst_rename, liftSubst_rename_comp])
+  | .allU φ => congrArg FOForm.allU (by rw [foForm_subst_rename, liftSubst_rename_comp])
 
 /-- Composition of two simultaneous substitutions on an `FOForm`. -/
 theorem foForm_subst_comp {c₁ c₂ c₃ : Nat}
     (σ₁ : Fin c₁ → PV1Term false c₂) (σ₂ : Fin c₂ → PV1Term false c₃) :
     ∀ φ : FOForm c₁, (φ.subst σ₁).subst σ₂ = φ.subst (fun i => (σ₁ i).subst σ₂)
   | .bot | .top => rfl
-  | .eq t₁ t₂ => by simp only [FOForm.subst, pv1Term_subst_comp]
-  | .le t₁ t₂ => by simp only [FOForm.subst, pv1Term_subst_comp]
+  | .eq t₁ t₂ => congrArg₂ FOForm.eq (pv1Term_subst_comp σ₁ σ₂ t₁) (pv1Term_subst_comp σ₁ σ₂ t₂)
+  | .le t₁ t₂ => congrArg₂ FOForm.le (pv1Term_subst_comp σ₁ σ₂ t₁) (pv1Term_subst_comp σ₁ σ₂ t₂)
   | .neg φ => congrArg FOForm.neg (foForm_subst_comp σ₁ σ₂ φ)
   | .conj φ ψ => congrArg₂ FOForm.conj (foForm_subst_comp σ₁ σ₂ φ) (foForm_subst_comp σ₁ σ₂ ψ)
   | .disj φ ψ => congrArg₂ FOForm.disj (foForm_subst_comp σ₁ σ₂ φ) (foForm_subst_comp σ₁ σ₂ ψ)
   | .impl φ ψ => congrArg₂ FOForm.impl (foForm_subst_comp σ₁ σ₂ φ) (foForm_subst_comp σ₁ σ₂ ψ)
-  | .exB t φ => by
-      simp only [FOForm.subst, pv1Term_subst_comp, foForm_subst_comp, liftSubst_comp]
-  | .allB t φ => by
-      simp only [FOForm.subst, pv1Term_subst_comp, foForm_subst_comp, liftSubst_comp]
-  | .exSharp t φ => by
-      simp only [FOForm.subst, pv1Term_subst_comp, foForm_subst_comp, liftSubst_comp]
-  | .allSharp t φ => by
-      simp only [FOForm.subst, pv1Term_subst_comp, foForm_subst_comp, liftSubst_comp]
-  | .exU φ => by simp only [FOForm.subst, foForm_subst_comp, liftSubst_comp]
-  | .allU φ => by simp only [FOForm.subst, foForm_subst_comp, liftSubst_comp]
+  | .exB t φ =>
+      congrArg₂ FOForm.exB (pv1Term_subst_comp σ₁ σ₂ t)
+        (by rw [foForm_subst_comp, liftSubst_comp])
+  | .allB t φ =>
+      congrArg₂ FOForm.allB (pv1Term_subst_comp σ₁ σ₂ t)
+        (by rw [foForm_subst_comp, liftSubst_comp])
+  | .exSharp t φ =>
+      congrArg₂ FOForm.exSharp (pv1Term_subst_comp σ₁ σ₂ t)
+        (by rw [foForm_subst_comp, liftSubst_comp])
+  | .allSharp t φ =>
+      congrArg₂ FOForm.allSharp (pv1Term_subst_comp σ₁ σ₂ t)
+        (by rw [foForm_subst_comp, liftSubst_comp])
+  | .exU φ => congrArg FOForm.exU (by rw [foForm_subst_comp, liftSubst_comp])
+  | .allU φ => congrArg FOForm.allU (by rw [foForm_subst_comp, liftSubst_comp])
 
 /-- Shifting an `FOForm` by `Fin.succ` and substituting variable `0` by `u` recovers `φ`. -/
 theorem foForm_substOne_rename_succ {ctx : Nat} (u : PV1Term false ctx) (φ : FOForm ctx) :
@@ -944,17 +963,15 @@ theorem foForm_subst_substZeroInPlace {c₁ c₂ : Nat} (σ : Fin c₁ → PV1Te
   rw [← foForm_subst_of_rename, isBounded_subst]
 
 /-- `IsParikhRight` is invariant under variable renaming. -/
-@[simp] theorem isParikhRight_rename {c₁ c₂ : Nat} (r : Fin c₁ → Fin c₂) (φ : FOForm c₁) :
-    IsParikhRight (φ.rename r) = IsParikhRight φ := by
-  cases φ with
-  | exU ψ => exact isBounded_rename (liftRen r) ψ
-  | allU _ => rfl
-  | bot | top | eq _ _ | le _ _ => rfl
-  | neg ψ => exact isBounded_rename r ψ
-  | conj ψ₁ ψ₂ | disj ψ₁ ψ₂ | impl ψ₁ ψ₂ =>
-      simp only [FOForm.rename, IsParikhRight, IsBounded, isBounded_rename]
-  | exB _ ψ | allB _ ψ | exSharp _ ψ | allSharp _ ψ =>
-      exact isBounded_rename (liftRen r) ψ
+@[simp] theorem isParikhRight_rename {c₁ c₂ : Nat} (r : Fin c₁ → Fin c₂) :
+    ∀ φ : FOForm c₁, IsParikhRight (φ.rename r) = IsParikhRight φ
+  | .exU ψ => isBounded_rename (liftRen r) ψ
+  | .allU _ | .bot | .top | .eq _ _ | .le _ _ => rfl
+  | .neg ψ => isBounded_rename r ψ
+  | .conj ψ₁ ψ₂ | .disj ψ₁ ψ₂ | .impl ψ₁ ψ₂ =>
+      congrArg₂ Bool.and (isBounded_rename r ψ₁) (isBounded_rename r ψ₂)
+  | .exB _ ψ | .allB _ ψ | .exSharp _ ψ | .allSharp _ ψ =>
+      isBounded_rename (liftRen r) ψ
 
 /-- `foFormRank` is invariant under simultaneous term substitution. -/
 @[simp] theorem foFormRank_subst : ∀ {c₁ c₂ : Nat} (σ : Fin c₁ → PV1Term false c₂)
@@ -1115,25 +1132,50 @@ theorem s12_to_fullS12 {ctx : Nat} {Γ Δ : List (BussForm ctx)}
   | allSharpR _ _ _ ih => exact .allSharpR ih
   | pind φ t hφ _ _ _ ih1 ih2 => exact .pind φ t hφ ih1 ih2
 
-local macro "solve_mem_cons" h:ident : tactic =>
-  `(tactic| (
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at $h ⊢
-    revert $h; intro h0
-    all_goals repeat (first
-      | exact rfl
-      | exact Or.inl rfl
-      | exact Or.inr rfl
-      | exact Or.inr (Or.inl rfl)
-      | exact Or.inr (Or.inr rfl)
-      | exact Or.inr (Or.inr (Or.inl rfl))
-      | exact Or.inr (Or.inr (Or.inr rfl))
-      | exact h0
-      | exact Or.inl h0
-      | exact Or.inr h0
-      | exact Or.inr (Or.inl h0)
-      | exact Or.inr (Or.inr h0)
-      | (rcases h0 with rfl | h0)
-      | subst_vars)))
+private theorem mem_sub_1_2 {α : Type*} {a b : α} : ∀ x ∈ [a], x ∈ [a, b]
+  | _, .head _ => .head _
+  | _, .tail _ h => nomatch h
+
+private theorem mem_sub_1_2_2 {α : Type*} {a b : α} : ∀ x ∈ [b], x ∈ [a, b]
+  | _, .head _ => .tail _ (.head _)
+  | _, .tail _ h => nomatch h
+
+private theorem mem_sub_2_swap {α : Type*} {a b : α} : ∀ x ∈ [a, b], x ∈ [b, a]
+  | _, .head _ => .tail _ (.head _)
+  | _, .tail _ (.head _) => .head _
+  | _, .tail _ (.tail _ h) => nomatch h
+
+private theorem mem_sub_2_3_13 {α : Type*} {a b c : α} : ∀ x ∈ [a, b], x ∈ [a, c, b]
+  | _, .head _ => .head _
+  | _, .tail _ (.head _) => .tail _ (.tail _ (.head _))
+  | _, .tail _ (.tail _ h) => nomatch h
+
+private theorem mem_sub_2_3_21 {α : Type*} {a b c : α} : ∀ x ∈ [a, b], x ∈ [b, a, c]
+  | _, .head _ => .tail _ (.head _)
+  | _, .tail _ (.head _) => .head _
+  | _, .tail _ (.tail _ h) => nomatch h
+
+private theorem mem_sub_2_3_31 {α : Type*} {a b c : α} : ∀ x ∈ [a, b], x ∈ [b, c, a]
+  | _, .head _ => .tail _ (.tail _ (.head _))
+  | _, .tail _ (.head _) => .head _
+  | _, .tail _ (.tail _ h) => nomatch h
+
+private theorem mem_sub_2_3_32 {α : Type*} {a b c : α} : ∀ x ∈ [a, b], x ∈ [c, b, a]
+  | _, .head _ => .tail _ (.tail _ (.head _))
+  | _, .tail _ (.head _) => .tail _ (.head _)
+  | _, .tail _ (.tail _ h) => nomatch h
+
+private theorem mem_sub_3_swap13 {α : Type*} {a b c : α} : ∀ x ∈ [a, b, c], x ∈ [c, b, a]
+  | _, .head _ => .tail _ (.tail _ (.head _))
+  | _, .tail _ (.head _) => .tail _ (.head _)
+  | _, .tail _ (.tail _ (.head _)) => .head _
+  | _, .tail _ (.tail _ (.tail _ h)) => nomatch h
+
+private theorem mem_sub_3_rotl {α : Type*} {a b c : α} : ∀ x ∈ [a, b, c], x ∈ [b, c, a]
+  | _, .head _ => .tail _ (.tail _ (.head _))
+  | _, .tail _ (.head _) => .head _
+  | _, .tail _ (.tail _ (.head _)) => .tail _ (.head _)
+  | _, .tail _ (.tail _ (.tail _ h)) => nomatch h
 
 /-- Symmetry of equality is derivable in `FullS12ProofAx` from `eqRefl` and atomic `eqSubst`. -/
 theorem fullS12_eqSymm {Ax : ∀ ctx, BussForm ctx → Prop} {ctx : Nat}
@@ -1150,9 +1192,7 @@ theorem fullS12_eqSymm {Ax : ∀ ctx, BussForm ctx → Prop} {ctx : Nat}
     rw [← hsub1, ← hsub2]
     exact FullS12ProofAx.eqSubst t₁ t₂ ψ rfl
   exact .cut (.eq t₁ t₁) (.eqRefl t₁ List.mem_cons_self)
-    (.weaken (fun γ hγ => by
-      solve_mem_cons hγ)
-      (fun δ hδ => hδ) hEq)
+    (.weaken mem_sub_2_swap (fun _ h => h) hEq)
 
 private def swap01 (ctx : Nat) : Fin (ctx + 2) → Fin (ctx + 2) :=
   Fin.cases 1 (Fin.cases 0 (fun i => i.succ.succ))
@@ -1181,22 +1221,16 @@ private theorem fullS12_eqSubst_atomic {Ax : ∀ ctx, BussForm ctx → Prop} {c 
   refine ⟨.eqSubst s₁ s₂ ψ hψ, ?_⟩
   have h1 : FullS12ProofAx Ax [.eq s₁ s₂, ψ.subst (substOne s₂)]
       [.eq s₂ s₁, ψ.subst (substOne s₁)] :=
-    .weaken (fun γ hγ => by simp only [List.mem_cons, List.not_mem_nil, or_false] at hγ ⊢; exact Or.inl hγ)
-      (fun δ hδ => by simp only [List.mem_cons, List.not_mem_nil, or_false] at hδ ⊢; exact Or.inl hδ)
-      (fullS12_eqSymm s₁ s₂)
+    .weaken mem_sub_1_2 mem_sub_1_2 (fullS12_eqSymm s₁ s₂)
   have h2 : FullS12ProofAx Ax [.eq s₂ s₁, ψ.subst (substOne s₂)] [ψ.subst (substOne s₁)] :=
     .eqSubst s₂ s₁ ψ hψ
-  exact .cut (.eq s₂ s₁) h1
-    (.weaken (fun γ hγ => by solve_mem_cons hγ)
-      (fun δ hδ => hδ) h2)
+  exact .cut (.eq s₂ s₁) h1 (.weaken mem_sub_2_3_13 (fun _ h => h) h2)
 
 private theorem fullS12_eqSubst_neg_step {Ax : ∀ ctx, BussForm ctx → Prop} {c : Nat}
     {s₁ s₂ : PV1Term false c} {a b : BussForm c}
     (hba : FullS12ProofAx Ax [.eq s₁ s₂, b] [a]) :
     FullS12ProofAx Ax [.eq s₁ s₂, .neg a] [.neg b] :=
-  .negR (.weaken
-    (fun γ hγ => by solve_mem_cons hγ)
-    (fun δ hδ => hδ)
+  .negR (.weaken mem_sub_3_swap13 (fun _ h => h)
     (FullS12ProofAx.negL (Γ := [.eq s₁ s₂, b]) (Δ := []) hba))
 
 private theorem fullS12_eqSubst_conj_step {Ax : ∀ ctx, BussForm ctx → Prop} {c : Nat}
@@ -1204,45 +1238,31 @@ private theorem fullS12_eqSubst_conj_step {Ax : ∀ ctx, BussForm ctx → Prop} 
     (ha : FullS12ProofAx Ax [.eq s₁ s₂, a₁] [b₁])
     (hb : FullS12ProofAx Ax [.eq s₁ s₂, a₂] [b₂]) :
     FullS12ProofAx Ax [.eq s₁ s₂, .conj a₁ a₂] [.conj b₁ b₂] :=
-  .weaken
-    (fun γ hγ => by solve_mem_cons hγ)
-    (fun δ hδ => hδ)
+  .weaken mem_sub_2_swap (fun _ h => h)
     (FullS12ProofAx.conjL (Γ := [.eq s₁ s₂]) (Δ := [.conj b₁ b₂])
       (.conjR
-        (.weaken (fun γ hγ => by solve_mem_cons hγ)
-          (fun δ hδ => hδ) ha)
-        (.weaken (fun γ hγ => by solve_mem_cons hγ)
-          (fun δ hδ => hδ) hb)))
+        (.weaken mem_sub_2_3_31 (fun _ h => h) ha)
+        (.weaken mem_sub_2_3_32 (fun _ h => h) hb)))
 
 private theorem fullS12_eqSubst_disj_step {Ax : ∀ ctx, BussForm ctx → Prop} {c : Nat}
     {s₁ s₂ : PV1Term false c} {a₁ a₂ b₁ b₂ : BussForm c}
     (ha : FullS12ProofAx Ax [.eq s₁ s₂, a₁] [b₁])
     (hb : FullS12ProofAx Ax [.eq s₁ s₂, a₂] [b₂]) :
     FullS12ProofAx Ax [.eq s₁ s₂, .disj a₁ a₂] [.disj b₁ b₂] :=
-  .weaken
-    (fun γ hγ => by solve_mem_cons hγ)
-    (fun δ hδ => hδ)
+  .weaken mem_sub_2_swap (fun _ h => h)
     (FullS12ProofAx.disjL (Γ := [.eq s₁ s₂]) (Δ := [.disj b₁ b₂])
-      (.disjR (.weaken
-        (fun γ hγ => by solve_mem_cons hγ)
-        (fun δ hδ => by solve_mem_cons hδ) ha))
-      (.disjR (.weaken
-        (fun γ hγ => by solve_mem_cons hγ)
-        (fun δ hδ => by solve_mem_cons hδ) hb)))
+      (.disjR (.weaken mem_sub_2_swap mem_sub_1_2 ha))
+      (.disjR (.weaken mem_sub_2_swap mem_sub_1_2_2 hb)))
 
 private theorem fullS12_eqSubst_impl_step {Ax : ∀ ctx, BussForm ctx → Prop} {c : Nat}
     {s₁ s₂ : PV1Term false c} {a₁ a₂ b₁ b₂ : BussForm c}
     (h1 : FullS12ProofAx Ax [.eq s₁ s₂, b₁] [a₁])
     (h2 : FullS12ProofAx Ax [.eq s₁ s₂, a₂] [b₂]) :
     FullS12ProofAx Ax [.eq s₁ s₂, .impl a₁ a₂] [.impl b₁ b₂] :=
-  .implR (.weaken
-    (fun γ hγ => by solve_mem_cons hγ)
-    (fun δ hδ => hδ)
+  .implR (.weaken mem_sub_3_swap13 (fun _ h => h)
     (FullS12ProofAx.implL (Γ := [.eq s₁ s₂, b₁]) (Δ := [b₂])
-      (.weaken (fun γ hγ => hγ)
-        (fun δ hδ => by solve_mem_cons hδ) h1)
-      (.weaken (fun γ hγ => by solve_mem_cons hγ)
-        (fun δ hδ => hδ) h2)))
+      (.weaken (fun _ h => h) mem_sub_1_2 h1)
+      (.weaken mem_sub_2_3_21 (fun _ h => h) h2)))
 
 private theorem fullS12_eqSubst_exB_step {Ax : ∀ ctx, BussForm ctx → Prop} {c : Nat}
     {s₁ s₂ b₁ b₂ : PV1Term false c} {f₁ f₂ : BussForm (c + 1)}
@@ -1250,18 +1270,12 @@ private theorem fullS12_eqSubst_exB_step {Ax : ∀ ctx, BussForm ctx → Prop} {
       .le (.var 0) (b₁.rename Fin.succ)] [.le (.var 0) (b₂.rename Fin.succ)])
     (hb : FullS12ProofAx Ax [.eq (s₁.rename Fin.succ) (s₂.rename Fin.succ), f₁] [f₂]) :
     FullS12ProofAx Ax [.eq s₁ s₂, .exB b₁ f₁] [.exB b₂ f₂] := by
-  refine .weaken
-    (fun γ hγ => by solve_mem_cons hγ)
-    (fun δ hδ => hδ)
+  refine .weaken mem_sub_2_swap (fun _ h => h)
     (FullS12ProofAx.exBL (Γ := [.eq s₁ s₂]) (Δ := [.exB b₂ f₂]) ?_)
   simp only [List.map_cons, List.map_nil, BussForm.rename]
-  refine .exBR (.var 0)
-    (.weaken (fun γ hγ => by solve_mem_cons hγ)
-      (fun δ hδ => hδ) hl) ?_
+  refine .exBR (.var 0) (.weaken mem_sub_2_3_31 (fun _ h => h) hl) ?_
   rw [bussForm_substOne_var0_liftRen_succ]
-  exact .weaken
-    (fun γ hγ => by solve_mem_cons hγ)
-    (fun δ hδ => hδ) hb
+  exact .weaken mem_sub_2_3_32 (fun _ h => h) hb
 
 private theorem fullS12_eqSubst_allB_step {Ax : ∀ ctx, BussForm ctx → Prop} {c : Nat}
     {s₁ s₂ b₁ b₂ : PV1Term false c} {f₁ f₂ : BussForm (c + 1)}
@@ -1271,18 +1285,13 @@ private theorem fullS12_eqSubst_allB_step {Ax : ∀ ctx, BussForm ctx → Prop} 
     FullS12ProofAx Ax [.eq s₁ s₂, .allB b₁ f₁] [.allB b₂ f₂] := by
   refine .allBR ?_
   simp only [List.map_cons, List.map_nil, BussForm.rename]
-  refine .weaken
-    (fun γ hγ => by solve_mem_cons hγ)
-    (fun δ hδ => hδ)
+  refine .weaken mem_sub_3_rotl (fun _ h => h)
     (FullS12ProofAx.allBL (.var 0)
       (Γ := [.le (.var 0) (b₂.rename Fin.succ), .eq (s₁.rename Fin.succ) (s₂.rename Fin.succ)])
       (Δ := [f₂])
-      (.weaken (fun γ hγ => by solve_mem_cons hγ)
-        (fun δ hδ => by solve_mem_cons hδ) hl) ?_)
+      (.weaken mem_sub_2_swap mem_sub_1_2 hl) ?_)
   rw [bussForm_substOne_var0_liftRen_succ]
-  exact .weaken
-    (fun γ hγ => by solve_mem_cons hγ)
-    (fun δ hδ => hδ) hb
+  exact .weaken mem_sub_2_3_31 (fun _ h => h) hb
 
 private theorem fullS12_eqSubst_exSharp_step {Ax : ∀ ctx, BussForm ctx → Prop} {c : Nat}
     {s₁ s₂ b₁ b₂ : PV1Term false c} {f₁ f₂ : BussForm (c + 1)}
@@ -1291,18 +1300,12 @@ private theorem fullS12_eqSubst_exSharp_step {Ax : ∀ ctx, BussForm ctx → Pro
       [.le (.var 0) (bitLenTerm (b₂.rename Fin.succ))])
     (hb : FullS12ProofAx Ax [.eq (s₁.rename Fin.succ) (s₂.rename Fin.succ), f₁] [f₂]) :
     FullS12ProofAx Ax [.eq s₁ s₂, .exSharp b₁ f₁] [.exSharp b₂ f₂] := by
-  refine .weaken
-    (fun γ hγ => by solve_mem_cons hγ)
-    (fun δ hδ => hδ)
+  refine .weaken mem_sub_2_swap (fun _ h => h)
     (FullS12ProofAx.exSharpL (Γ := [.eq s₁ s₂]) (Δ := [.exSharp b₂ f₂]) ?_)
   simp only [List.map_cons, List.map_nil, BussForm.rename]
-  refine .exSharpR (.var 0)
-    (.weaken (fun γ hγ => by solve_mem_cons hγ)
-      (fun δ hδ => hδ) hl) ?_
+  refine .exSharpR (.var 0) (.weaken mem_sub_2_3_31 (fun _ h => h) hl) ?_
   rw [bussForm_substOne_var0_liftRen_succ]
-  exact .weaken
-    (fun γ hγ => by solve_mem_cons hγ)
-    (fun δ hδ => hδ) hb
+  exact .weaken mem_sub_2_3_32 (fun _ h => h) hb
 
 private theorem fullS12_eqSubst_allSharp_step {Ax : ∀ ctx, BussForm ctx → Prop} {c : Nat}
     {s₁ s₂ b₁ b₂ : PV1Term false c} {f₁ f₂ : BussForm (c + 1)}
@@ -1313,19 +1316,14 @@ private theorem fullS12_eqSubst_allSharp_step {Ax : ∀ ctx, BussForm ctx → Pr
     FullS12ProofAx Ax [.eq s₁ s₂, .allSharp b₁ f₁] [.allSharp b₂ f₂] := by
   refine .allSharpR ?_
   simp only [List.map_cons, List.map_nil, BussForm.rename]
-  refine .weaken
-    (fun γ hγ => by solve_mem_cons hγ)
-    (fun δ hδ => hδ)
+  refine .weaken mem_sub_3_rotl (fun _ h => h)
     (FullS12ProofAx.allSharpL (.var 0)
       (Γ := [.le (.var 0) (bitLenTerm (b₂.rename Fin.succ)),
         .eq (s₁.rename Fin.succ) (s₂.rename Fin.succ)])
       (Δ := [f₂])
-      (.weaken (fun γ hγ => by solve_mem_cons hγ)
-        (fun δ hδ => by solve_mem_cons hδ) hl) ?_)
+      (.weaken mem_sub_2_swap mem_sub_1_2 hl) ?_)
   rw [bussForm_substOne_var0_liftRen_succ]
-  exact .weaken
-    (fun γ hγ => by solve_mem_cons hγ)
-    (fun δ hδ => hδ) hb
+  exact .weaken mem_sub_2_3_31 (fun _ h => h) hb
 
 private theorem fullS12_eqSubst_leBound {Ax : ∀ ctx, BussForm ctx → Prop} {c : Nat}
     (bnd : PV1Term false (c + 1)) (s₁ s₂ : PV1Term false c) :
@@ -2131,6 +2129,54 @@ private theorem lt_add_succ_r (a b : Nat) : a + b < a + (b + 1) :=
 private theorem lt_add_succ_l (a b : Nat) : a + b < (a + 1) + b :=
   Nat.add_lt_add_right (Nat.lt_succ_self a) b
 
+private theorem mem_pair_of {α : Type*} {a b : α} {L : List α} (ha : a ∈ L) (hb : b ∈ L) :
+    ∀ x ∈ [a, b], x ∈ L
+  | _, .head _ => ha
+  | _, .tail _ (.head _) => hb
+  | _, .tail _ (.tail _ h) => nomatch h
+
+private theorem mem_singleton_of {α : Type*} {a : α} {L : List α} (ha : a ∈ L) :
+    ∀ x ∈ [a], x ∈ L
+  | _, .head _ => ha
+  | _, .tail _ h => nomatch h
+
+private theorem mix_sub_cons {α : Type*} {a : α} {L₁ L₂ : List α}
+    (h : ∀ x ∈ L₁, x ∈ L₂) : ∀ x ∈ L₁, x ∈ a :: L₂ :=
+  fun x hx => .tail _ (h x hx)
+
+private theorem mix_cons_sub {α : Type*} {a : α} {L₁ L₂ : List α}
+    (h : ∀ x ∈ a :: L₁, x ∈ L₂) : ∀ x ∈ L₁, x ∈ L₂ :=
+  fun x hx => h x (.tail _ hx)
+
+private theorem mix_lift {α : Type*} {a : α} {L₁ L₂ : List α}
+    (h : ∀ x ∈ L₁, x ∈ L₂) : ∀ x ∈ a :: L₁, x ∈ a :: L₂
+  | _, .head _ => .head _
+  | _, .tail _ hx => .tail _ (h _ hx)
+
+private theorem mix_cons_eq {α : Type*} {A a : α} {L₁ L₂ : List α}
+    (h : ∀ x ∈ a :: L₁, x = A ∨ x ∈ L₂) : ∀ x ∈ L₁, x = A ∨ x ∈ L₂ :=
+  fun x hx => h x (.tail _ hx)
+
+private theorem mix_eq_cons {α : Type*} {A a : α} {L₁ L₂ : List α}
+    (h : ∀ x ∈ L₁, x = A ∨ x ∈ L₂) : ∀ x ∈ L₁, x = A ∨ x ∈ a :: L₂ :=
+  fun x hx => (h x hx).elim Or.inl (fun m => Or.inr (.tail _ m))
+
+private theorem mix_eq_lift {α : Type*} {A a : α} {L₁ L₂ : List α}
+    (h : ∀ x ∈ L₁, x = A ∨ x ∈ L₂) : ∀ x ∈ a :: L₁, x = A ∨ x ∈ a :: L₂
+  | _, .head _ => Or.inr (.head _)
+  | _, .tail _ hx => (h _ hx).elim Or.inl (fun m => Or.inr (.tail _ m))
+
+private theorem mix_head_mem {α : Type*} {a : α} {L : List α}
+    (hmem : a ∈ L) : ∀ x ∈ a :: L, x ∈ L
+  | _, .head _ => hmem
+  | _, .tail _ hx => hx
+
+private theorem mix_swap2 {α : Type*} {a b : α} {L : List α} :
+    ∀ x ∈ a :: b :: L, x ∈ b :: a :: L
+  | _, .head _ => .tail _ (.head _)
+  | _, .tail _ (.head _) => .head _
+  | _, .tail _ (.tail _ h) => .tail _ (.tail _ h)
+
 /-- Right-side permutation and principal-principal reduction for classical Gentzen–Buss mix. -/
 private theorem boundedFOS12_mix_right {Ax : ∀ ctx, BussForm ctx → Prop} (hAx : BasicAxSpec Ax)
     {r h₁ h₂ ctx : Nat} {A : FOForm ctx}
@@ -2165,177 +2211,138 @@ private theorem boundedFOS12_mix_right {Ax : ∀ ctx, BussForm ctx → Prop} (hA
         · exact hm
       have h3 : φ.subst (substOne t₂) ∈ Δ' := hΔ₂ _ List.mem_cons_self
       exact ⟨1, .weaken
-        (fun γ hγ => by
-          simp only [List.mem_cons, List.not_mem_nil, or_false] at hγ
-          rcases hγ with rfl | rfl <;> assumption)
-        (fun δ hδ => by simp only [List.mem_cons, List.not_mem_nil, or_false] at hδ; exact hδ ▸ h3)
+        (mem_pair_of h1 h2) (mem_singleton_of h3)
         (.eqSubst (Γ := []) (Δ := []) t₁ t₂ φ hφ)⟩
   | weaken hSubΓ hSubΔ d₂ =>
       exact hIH (lt_add_succ_r _ _) hA hRank p₁ d₂ hΓ₁ (fun γ hγ => hΓ₂ γ (hSubΓ γ hγ)) hΔ₁
         (fun δ hδ => hΔ₂ δ (hSubΔ δ hδ))
   | cut B hB d₂a d₂b =>
       have ha := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂a hΓ₁ hΓ₂
-        (fun δ hδ => (hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _ (hΔ₂ _ m)))
+        (mix_eq_cons hΔ₁)
+        (mix_lift hΔ₂)
       have hb := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂b
-        (fun γ hγ => List.mem_cons_of_mem _ (hΓ₁ γ hγ))
-        (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-          (fun m => (hΓ₂ _ m).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
+        (mix_sub_cons hΓ₁)
+        (mix_eq_lift hΓ₂)
         hΔ₁ hΔ₂
       exact ha.cut B hB hb
   | negR d₂ =>
       have hm := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂
-        (fun γ hγ => List.mem_cons_of_mem _ (hΓ₁ γ hγ))
-        (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-          (fun m => (hΓ₂ _ m).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
+        (mix_sub_cons hΓ₁)
+        (mix_eq_lift hΓ₂)
         hΔ₁ (fun δ hδ => hΔ₂ δ (List.mem_cons_of_mem _ hδ))
       obtain ⟨h, p⟩ := hm
       exact ⟨h + 2, .weaken (fun _ h => h)
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hΔ₂ _ List.mem_cons_self) id) (.negR p)⟩
+        (mix_head_mem (hΔ₂ _ List.mem_cons_self)) (.negR p)⟩
   | conjR d₂a d₂b =>
       have ha := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂a hΓ₁ hΓ₂
-        (fun δ hδ => (hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _ (hΔ₂ _ (List.mem_cons_of_mem _ m))))
+        (mix_eq_cons hΔ₁)
+        (mix_lift (mix_cons_sub hΔ₂))
       have hb := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂b hΓ₁ hΓ₂
-        (fun δ hδ => (hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _ (hΔ₂ _ (List.mem_cons_of_mem _ m))))
+        (mix_eq_cons hΔ₁)
+        (mix_lift (mix_cons_sub hΔ₂))
       exact (ha.conjR hb).weaken (fun _ h => h)
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hΔ₂ _ List.mem_cons_self) id)
+        (mix_head_mem (hΔ₂ _ List.mem_cons_self))
   | disjR d₂ =>
       have hm := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂ hΓ₁ hΓ₂
-        (fun δ hδ => (hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ m))))
-        (fun δ hδ => by
-          rcases List.mem_cons.mp hδ with rfl | m1
-          · exact List.mem_cons_self
-          · rcases List.mem_cons.mp m1 with rfl | m2
-            · exact List.mem_cons_of_mem _ List.mem_cons_self
-            · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (hΔ₂ _ (List.mem_cons_of_mem _ m2))))
+        (mix_eq_cons (mix_eq_cons hΔ₁))
+        (mix_lift (mix_lift (mix_cons_sub hΔ₂)))
       obtain ⟨h, p⟩ := hm
       exact ⟨h + 2, .weaken (fun _ h => h)
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hΔ₂ _ List.mem_cons_self) id) (.disjR p)⟩
+        (mix_head_mem (hΔ₂ _ List.mem_cons_self)) (.disjR p)⟩
   | implR d₂ =>
       have hm := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂
-        (fun γ hγ => List.mem_cons_of_mem _ (hΓ₁ γ hγ))
-        (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-          (fun m => (hΓ₂ _ m).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-        (fun δ hδ => (hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _ (hΔ₂ _ (List.mem_cons_of_mem _ m))))
+        (mix_sub_cons hΓ₁)
+        (mix_eq_lift hΓ₂)
+        (mix_eq_cons hΔ₁)
+        (mix_lift (mix_cons_sub hΔ₂))
       obtain ⟨h, p⟩ := hm
       exact ⟨h + 2, .weaken (fun _ h => h)
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hΔ₂ _ List.mem_cons_self) id) (.implR p)⟩
+        (mix_head_mem (hΔ₂ _ List.mem_cons_self)) (.implR p)⟩
   | exBR u d₂a d₂b =>
       have ha := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂a hΓ₁ hΓ₂
-        (fun δ hδ => (hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _ (hΔ₂ _ (List.mem_cons_of_mem _ m))))
+        (mix_eq_cons hΔ₁)
+        (mix_lift (mix_cons_sub hΔ₂))
       have hb := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂b hΓ₁ hΓ₂
-        (fun δ hδ => (hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _ (hΔ₂ _ (List.mem_cons_of_mem _ m))))
+        (mix_eq_cons hΔ₁)
+        (mix_lift (mix_cons_sub hΔ₂))
       exact (ha.exBR u hb).weaken (fun _ h => h)
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hΔ₂ _ List.mem_cons_self) id)
+        (mix_head_mem (hΔ₂ _ List.mem_cons_self))
   | allBR d₂ =>
       have hA' : IsFOSigma1b (A.rename Fin.succ) = false := by rwa [isFOSigma1b_rename]
       have hR' : foFormRank (A.rename Fin.succ) = r := by rwa [foFormRank_rename]
       have hm := hIH (lt_add_succ_r _ _) hA' hR' (p₁.rename hAx Fin.succ) d₂
-        (fun γ hγ => List.mem_cons_of_mem _ (mem_rename_of_mem Fin.succ hΓ₁ γ hγ))
-        (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-          (fun m => (mem_rename_or_eq Fin.succ hΓ₂ _ m).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-        (fun δ hδ => (mem_rename_or_eq Fin.succ hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _
-            (mem_rename_of_mem Fin.succ (fun x hx => hΔ₂ x (List.mem_cons_of_mem _ hx)) _ m)))
+        (mix_sub_cons (mem_rename_of_mem Fin.succ hΓ₁))
+        (mix_eq_lift (mem_rename_or_eq Fin.succ hΓ₂))
+        (mix_eq_cons (mem_rename_or_eq Fin.succ hΔ₁))
+        (mix_lift (mem_rename_of_mem Fin.succ (mix_cons_sub hΔ₂)))
       obtain ⟨h, p⟩ := hm
       exact ⟨h + 2, .weaken (fun _ h => h)
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hΔ₂ _ List.mem_cons_self) id) (.allBR p)⟩
+        (mix_head_mem (hΔ₂ _ List.mem_cons_self)) (.allBR p)⟩
   | exSharpR u d₂a d₂b =>
       have ha := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂a hΓ₁ hΓ₂
-        (fun δ hδ => (hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _ (hΔ₂ _ (List.mem_cons_of_mem _ m))))
+        (mix_eq_cons hΔ₁)
+        (mix_lift (mix_cons_sub hΔ₂))
       have hb := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂b hΓ₁ hΓ₂
-        (fun δ hδ => (hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _ (hΔ₂ _ (List.mem_cons_of_mem _ m))))
+        (mix_eq_cons hΔ₁)
+        (mix_lift (mix_cons_sub hΔ₂))
       exact (ha.exSharpR u hb).weaken (fun _ h => h)
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hΔ₂ _ List.mem_cons_self) id)
+        (mix_head_mem (hΔ₂ _ List.mem_cons_self))
   | allSharpR d₂ =>
       have hA' : IsFOSigma1b (A.rename Fin.succ) = false := by rwa [isFOSigma1b_rename]
       have hR' : foFormRank (A.rename Fin.succ) = r := by rwa [foFormRank_rename]
       have hm := hIH (lt_add_succ_r _ _) hA' hR' (p₁.rename hAx Fin.succ) d₂
-        (fun γ hγ => List.mem_cons_of_mem _ (mem_rename_of_mem Fin.succ hΓ₁ γ hγ))
-        (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-          (fun m => (mem_rename_or_eq Fin.succ hΓ₂ _ m).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-        (fun δ hδ => (mem_rename_or_eq Fin.succ hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _
-            (mem_rename_of_mem Fin.succ (fun x hx => hΔ₂ x (List.mem_cons_of_mem _ hx)) _ m)))
+        (mix_sub_cons (mem_rename_of_mem Fin.succ hΓ₁))
+        (mix_eq_lift (mem_rename_or_eq Fin.succ hΓ₂))
+        (mix_eq_cons (mem_rename_or_eq Fin.succ hΔ₁))
+        (mix_lift (mem_rename_of_mem Fin.succ (mix_cons_sub hΔ₂)))
       obtain ⟨h, p⟩ := hm
       exact ⟨h + 2, .weaken (fun _ h => h)
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hΔ₂ _ List.mem_cons_self) id) (.allSharpR p)⟩
+        (mix_head_mem (hΔ₂ _ List.mem_cons_self)) (.allSharpR p)⟩
   | exUR u d₂ =>
       have hm := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂ hΓ₁ hΓ₂
-        (fun δ hδ => (hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _ (hΔ₂ _ (List.mem_cons_of_mem _ m))))
+        (mix_eq_cons hΔ₁)
+        (mix_lift (mix_cons_sub hΔ₂))
       obtain ⟨h, p⟩ := hm
       exact ⟨h + 2, .weaken (fun _ h => h)
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hΔ₂ _ List.mem_cons_self) id) (.exUR u p)⟩
+        (mix_head_mem (hΔ₂ _ List.mem_cons_self)) (.exUR u p)⟩
   | allUR d₂ =>
       have hA' : IsFOSigma1b (A.rename Fin.succ) = false := by rwa [isFOSigma1b_rename]
       have hR' : foFormRank (A.rename Fin.succ) = r := by rwa [foFormRank_rename]
       have hm := hIH (lt_add_succ_r _ _) hA' hR' (p₁.rename hAx Fin.succ) d₂
         (mem_rename_of_mem Fin.succ hΓ₁) (mem_rename_or_eq Fin.succ hΓ₂)
-        (fun δ hδ => (mem_rename_or_eq Fin.succ hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _
-            (mem_rename_of_mem Fin.succ (fun x hx => hΔ₂ x (List.mem_cons_of_mem _ hx)) _ m)))
+        (mix_eq_cons (mem_rename_or_eq Fin.succ hΔ₁))
+        (mix_lift (mem_rename_of_mem Fin.succ (mix_cons_sub hΔ₂)))
       obtain ⟨h, p⟩ := hm
       exact ⟨h + 2, .weaken (fun _ h => h)
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hΔ₂ _ List.mem_cons_self) id) (.allUR p)⟩
+        (mix_head_mem (hΔ₂ _ List.mem_cons_self)) (.allUR p)⟩
   | pind φ t hφ d₂Base d₂Step =>
       have hA' : IsFOSigma1b (A.rename Fin.succ) = false := by rwa [isFOSigma1b_rename]
       have hR' : foFormRank (A.rename Fin.succ) = r := by rwa [foFormRank_rename]
       have hBase := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂Base hΓ₁ hΓ₂
-        (fun δ hδ => (hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _ (hΔ₂ _ (List.mem_cons_of_mem _ m))))
+        (mix_eq_cons hΔ₁)
+        (mix_lift (mix_cons_sub hΔ₂))
       have hStep := hIH (lt_add_succ_r _ _) hA' hR' (p₁.rename hAx Fin.succ) d₂Step
-        (fun γ hγ => List.mem_cons_of_mem _ (mem_rename_of_mem Fin.succ hΓ₁ γ hγ))
-        (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-          (fun m => (mem_rename_or_eq Fin.succ hΓ₂ _ m).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-        (fun δ hδ => (mem_rename_or_eq Fin.succ hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _
-            (mem_rename_of_mem Fin.succ (fun x hx => hΔ₂ x (List.mem_cons_of_mem _ hx)) _ m)))
+        (mix_sub_cons (mem_rename_of_mem Fin.succ hΓ₁))
+        (mix_eq_lift (mem_rename_or_eq Fin.succ hΓ₂))
+        (mix_eq_cons (mem_rename_or_eq Fin.succ hΔ₁))
+        (mix_lift (mem_rename_of_mem Fin.succ (mix_cons_sub hΔ₂)))
       exact (hBase.pind φ t hφ hStep).weaken (fun _ h => h)
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hΔ₂ _ List.mem_cons_self) id)
+        (mix_head_mem (hΔ₂ _ List.mem_cons_self))
   | @negL _ _ Γ₂' _ φ d₂ =>
-      have hm := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂ hΓ₁ (fun γ hγ => hΓ₂ γ (List.mem_cons_of_mem _ hγ))
-        (fun δ hδ => (hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _ (hΔ₂ _ m)))
+      have hm := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂ hΓ₁ (mix_cons_eq hΓ₂)
+        (mix_eq_cons hΔ₁)
+        (mix_lift hΔ₂)
       rcases hΓ₂ _ List.mem_cons_self with hEq | hmem
       · subst hEq
         have hlt : foFormRank φ < r := by rw [← hRank]; exact Nat.lt_succ_self _
         exact hm.cut φ (Or.inr hlt) hRight
       · obtain ⟨h, p⟩ := hm
-        exact ⟨h + 2, .weaken (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hmem) id)
+        exact ⟨h + 2, .weaken (mix_head_mem hmem)
           (fun _ h => h) (.negL p)⟩
   | @conjL _ _ Γ₂' _ φ ψ d₂ =>
       have hm := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂
-        (fun γ hγ => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (hΓ₁ γ hγ)))
-        (fun γ hγ => by
-          rcases List.mem_cons.mp hγ with rfl | m1
-          · exact Or.inr List.mem_cons_self
-          · rcases List.mem_cons.mp m1 with rfl | m2
-            · exact Or.inr (List.mem_cons_of_mem _ List.mem_cons_self)
-            · exact (hΓ₂ _ (List.mem_cons_of_mem _ m2)).elim Or.inl
-                (fun x => Or.inr (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ x))))
+        (mix_sub_cons (mix_sub_cons hΓ₁))
+        (mix_eq_lift (mix_eq_lift (mix_cons_eq hΓ₂)))
         hΔ₁ hΔ₂
       rcases hΓ₂ _ List.mem_cons_self with hEq | hmem
       · subst hEq
@@ -2347,27 +2354,20 @@ private theorem boundedFOS12_mix_right {Ax : ∀ ctx, BussForm ctx → Prop} (hA
         have dψW : HasFOS12Bound Ax r (φ :: Γ') (ψ :: Δ') :=
           dψ.weaken (fun γ hγ => List.mem_cons_of_mem φ hγ) (fun _ h => h)
         have hmSwap : HasFOS12Bound Ax r (ψ :: φ :: Γ') Δ' := hm.weaken
-          (fun γ hγ => by
-            rcases List.mem_cons.mp hγ with rfl | m1
-            · exact List.mem_cons_of_mem _ List.mem_cons_self
-            · rcases List.mem_cons.mp m1 with rfl | m2
-              · exact List.mem_cons_self
-              · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ m2))
+          mix_swap2
           (fun _ h => h)
         exact dφ.cut φ (Or.inr hlt1) (dψW.cut ψ (Or.inr hlt2) hmSwap)
       · obtain ⟨h, p⟩ := hm
-        exact ⟨h + 2, .weaken (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hmem) id)
+        exact ⟨h + 2, .weaken (mix_head_mem hmem)
           (fun _ h => h) (.conjL p)⟩
   | @disjL _ _ Γ₂' _ φ ψ d₂a d₂b =>
       have ha := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂a
-        (fun γ hγ => List.mem_cons_of_mem _ (hΓ₁ γ hγ))
-        (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-          (fun m => (hΓ₂ _ (List.mem_cons_of_mem _ m)).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
+        (mix_sub_cons hΓ₁)
+        (mix_eq_lift (mix_cons_eq hΓ₂))
         hΔ₁ hΔ₂
       have hb := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂b
-        (fun γ hγ => List.mem_cons_of_mem _ (hΓ₁ γ hγ))
-        (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-          (fun m => (hΓ₂ _ (List.mem_cons_of_mem _ m)).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
+        (mix_sub_cons hΓ₁)
+        (mix_eq_lift (mix_cons_eq hΓ₂))
         hΔ₁ hΔ₂
       rcases hΓ₂ _ List.mem_cons_self with hEq | hmem
       · subst hEq
@@ -2378,17 +2378,15 @@ private theorem boundedFOS12_mix_right {Ax : ∀ ctx, BussForm ctx → Prop} (hA
         have haW : HasFOS12Bound Ax r (φ :: Γ') (ψ :: Δ') :=
           ha.weaken (fun _ h => h) (fun δ hδ => List.mem_cons_of_mem ψ hδ)
         exact (hRight.cut φ (Or.inr hlt1) haW).cut ψ (Or.inr hlt2) hb
-      · exact (ha.disjL hb).weaken (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hmem) id)
+      · exact (ha.disjL hb).weaken (mix_head_mem hmem)
           (fun _ h => h)
   | @implL _ _ Γ₂' _ φ ψ d₂a d₂b =>
-      have ha := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂a hΓ₁ (fun γ hγ => hΓ₂ γ (List.mem_cons_of_mem _ hγ))
-        (fun δ hδ => (hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _ (hΔ₂ _ m)))
+      have ha := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂a hΓ₁ (mix_cons_eq hΓ₂)
+        (mix_eq_cons hΔ₁)
+        (mix_lift hΔ₂)
       have hb := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂b
-        (fun γ hγ => List.mem_cons_of_mem _ (hΓ₁ γ hγ))
-        (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-          (fun m => (hΓ₂ _ (List.mem_cons_of_mem _ m)).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
+        (mix_sub_cons hΓ₁)
+        (mix_eq_lift (mix_cons_eq hΓ₂))
         hΔ₁ hΔ₂
       rcases hΓ₂ _ List.mem_cons_self with hEq | hmem
       · subst hEq
@@ -2397,10 +2395,9 @@ private theorem boundedFOS12_mix_right {Ax : ∀ ctx, BussForm ctx → Prop} (hA
         have hlt2 : foFormRank ψ < r := by
           rw [← hRank]; exact Nat.lt_of_le_of_lt (Nat.le_max_right _ _) (Nat.lt_succ_self _)
         have haW : HasFOS12Bound Ax r Γ' (φ :: ψ :: Δ') := ha.weaken (fun _ h => h)
-          (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-            (fun m => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ m)))
+          (mix_lift (mix_sub_cons (fun _ h => h)))
         exact (haW.cut φ (Or.inr hlt1) hRight).cut ψ (Or.inr hlt2) hb
-      · exact (ha.implL hb).weaken (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hmem) id)
+      · exact (ha.implL hb).weaken (mix_head_mem hmem)
           (fun _ h => h)
   | @exBL _ _ Γ₂' _ t φ d₂ =>
       rcases hΓ₂ _ List.mem_cons_self with hEq | hmem
@@ -2410,52 +2407,33 @@ private theorem boundedFOS12_mix_right {Ax : ∀ ctx, BussForm ctx → Prop} (hA
         simp only [List.map_cons, FOForm.subst, PV1Term.subst, substOne,
           pv1Term_substOne_rename_succ, map_foForm_substOne_rename_succ] at d₂Sub
         have hBody := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂Sub
-          (fun γ hγ => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (hΓ₁ γ hγ)))
-          (fun γ hγ => by
-            rcases List.mem_cons.mp hγ with rfl | m1
-            · exact Or.inr List.mem_cons_self
-            · rcases List.mem_cons.mp m1 with rfl | m2
-              · exact Or.inr (List.mem_cons_of_mem _ List.mem_cons_self)
-              · exact (hΓ₂ _ (List.mem_cons_of_mem _ m2)).elim Or.inl
-                  (fun x => Or.inr (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ x))))
+          (mix_sub_cons (mix_sub_cons hΓ₁))
+          (mix_eq_lift (mix_eq_lift (mix_cons_eq hΓ₂)))
           hΔ₁ hΔ₂
         have hlt : foFormRank (φ.subst (substOne u)) < r := by
           rw [foFormRank_subst, ← hRank]; exact Nat.lt_succ_self _
         have dLeW : HasFOS12Bound Ax r (φ.subst (substOne u) :: Γ') (.le u t :: Δ') :=
           dLe.weaken (fun γ hγ => List.mem_cons_of_mem _ hγ) (fun _ h => h)
         have hBodySwap : HasFOS12Bound Ax r (.le u t :: φ.subst (substOne u) :: Γ') Δ' := hBody.weaken
-          (fun γ hγ => by
-            rcases List.mem_cons.mp hγ with rfl | m1
-            · exact List.mem_cons_self
-            · rcases List.mem_cons.mp m1 with rfl | m2
-              · exact List.mem_cons_of_mem _ List.mem_cons_self
-              · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ m2))
+          (fun _ h => h)
           (fun _ h => h)
         exact dPhi.cut _ (Or.inr hlt) (dLeW.cut (.le u t) (Or.inl rfl) hBodySwap)
       · have hA' : IsFOSigma1b (A.rename Fin.succ) = false := by rwa [isFOSigma1b_rename]
         have hR' : foFormRank (A.rename Fin.succ) = r := by rwa [foFormRank_rename]
         have hm := hIH (lt_add_succ_r _ _) hA' hR' (p₁.rename hAx Fin.succ) d₂
-          (fun γ hγ => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (mem_rename_of_mem Fin.succ hΓ₁ γ hγ)))
-          (fun γ hγ => by
-            rcases List.mem_cons.mp hγ with rfl | m1
-            · exact Or.inr List.mem_cons_self
-            · rcases List.mem_cons.mp m1 with rfl | m2
-              · exact Or.inr (List.mem_cons_of_mem _ List.mem_cons_self)
-              · exact (mem_rename_or_eq Fin.succ (fun x hx => hΓ₂ x (List.mem_cons_of_mem _ hx)) _ m2).elim Or.inl
-                  (fun x => Or.inr (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ x))))
+          (mix_sub_cons (mix_sub_cons (mem_rename_of_mem Fin.succ hΓ₁)))
+          (mix_eq_lift (mix_eq_lift (mem_rename_or_eq Fin.succ (mix_cons_eq hΓ₂))))
           (mem_rename_or_eq Fin.succ hΔ₁) (mem_rename_of_mem Fin.succ hΔ₂)
         obtain ⟨h, p⟩ := hm
-        exact ⟨h + 2, .weaken (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hmem) id)
+        exact ⟨h + 2, .weaken (mix_head_mem hmem)
           (fun _ h => h) (.exBL p)⟩
   | @allBL _ _ Γ₂' _ t φ u d₂a d₂b =>
-      have ha := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂a hΓ₁ (fun γ hγ => hΓ₂ γ (List.mem_cons_of_mem _ hγ))
-        (fun δ hδ => (hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _ (hΔ₂ _ m)))
+      have ha := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂a hΓ₁ (mix_cons_eq hΓ₂)
+        (mix_eq_cons hΔ₁)
+        (mix_lift hΔ₂)
       have hb := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂b
-        (fun γ hγ => List.mem_cons_of_mem _ (hΓ₁ γ hγ))
-        (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-          (fun m => (hΓ₂ _ (List.mem_cons_of_mem _ m)).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
+        (mix_sub_cons hΓ₁)
+        (mix_eq_lift (mix_cons_eq hΓ₂))
         hΔ₁ hΔ₂
       rcases hΓ₂ _ List.mem_cons_self with hEq | hmem
       · subst hEq
@@ -2464,10 +2442,9 @@ private theorem boundedFOS12_mix_right {Ax : ∀ ctx, BussForm ctx → Prop} (hA
         have dBody := hRight u
         have haW : HasFOS12Bound Ax r Γ' (.le u t :: φ.subst (substOne u) :: Δ') :=
           ha.weaken (fun _ h => h)
-            (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-              (fun m => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ m)))
+            (mix_lift (mix_sub_cons (fun _ h => h)))
         exact (haW.cut (.le u t) (Or.inl rfl) dBody).cut _ (Or.inr hlt) hb
-      · exact (ha.allBL u hb).weaken (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hmem) id)
+      · exact (ha.allBL u hb).weaken (mix_head_mem hmem)
           (fun _ h => h)
   | @exSharpL _ _ Γ₂' _ t φ d₂ =>
       rcases hΓ₂ _ List.mem_cons_self with hEq | hmem
@@ -2477,14 +2454,8 @@ private theorem boundedFOS12_mix_right {Ax : ∀ ctx, BussForm ctx → Prop} (hA
         simp only [List.map_cons, FOForm.subst, PV1Term.subst, substOne, bitLenTerm_subst,
           pv1Term_substOne_rename_succ, map_foForm_substOne_rename_succ] at d₂Sub
         have hBody := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂Sub
-          (fun γ hγ => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (hΓ₁ γ hγ)))
-          (fun γ hγ => by
-            rcases List.mem_cons.mp hγ with rfl | m1
-            · exact Or.inr List.mem_cons_self
-            · rcases List.mem_cons.mp m1 with rfl | m2
-              · exact Or.inr (List.mem_cons_of_mem _ List.mem_cons_self)
-              · exact (hΓ₂ _ (List.mem_cons_of_mem _ m2)).elim Or.inl
-                  (fun x => Or.inr (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ x))))
+          (mix_sub_cons (mix_sub_cons hΓ₁))
+          (mix_eq_lift (mix_eq_lift (mix_cons_eq hΓ₂)))
           hΔ₁ hΔ₂
         have hlt : foFormRank (φ.subst (substOne u)) < r := by
           rw [foFormRank_subst, ← hRank]; exact Nat.lt_succ_self _
@@ -2494,27 +2465,19 @@ private theorem boundedFOS12_mix_right {Ax : ∀ ctx, BussForm ctx → Prop} (hA
       · have hA' : IsFOSigma1b (A.rename Fin.succ) = false := by rwa [isFOSigma1b_rename]
         have hR' : foFormRank (A.rename Fin.succ) = r := by rwa [foFormRank_rename]
         have hm := hIH (lt_add_succ_r _ _) hA' hR' (p₁.rename hAx Fin.succ) d₂
-          (fun γ hγ => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (mem_rename_of_mem Fin.succ hΓ₁ γ hγ)))
-          (fun γ hγ => by
-            rcases List.mem_cons.mp hγ with rfl | m1
-            · exact Or.inr List.mem_cons_self
-            · rcases List.mem_cons.mp m1 with rfl | m2
-              · exact Or.inr (List.mem_cons_of_mem _ List.mem_cons_self)
-              · exact (mem_rename_or_eq Fin.succ (fun x hx => hΓ₂ x (List.mem_cons_of_mem _ hx)) _ m2).elim Or.inl
-                  (fun x => Or.inr (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ x))))
+          (mix_sub_cons (mix_sub_cons (mem_rename_of_mem Fin.succ hΓ₁)))
+          (mix_eq_lift (mix_eq_lift (mem_rename_or_eq Fin.succ (mix_cons_eq hΓ₂))))
           (mem_rename_or_eq Fin.succ hΔ₁) (mem_rename_of_mem Fin.succ hΔ₂)
         obtain ⟨h, p⟩ := hm
-        exact ⟨h + 2, .weaken (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hmem) id)
+        exact ⟨h + 2, .weaken (mix_head_mem hmem)
           (fun _ h => h) (.exSharpL p)⟩
   | @allSharpL _ _ Γ₂' _ t φ u d₂a d₂b =>
-      have ha := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂a hΓ₁ (fun γ hγ => hΓ₂ γ (List.mem_cons_of_mem _ hγ))
-        (fun δ hδ => (hΔ₁ δ hδ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-          (fun m => List.mem_cons_of_mem _ (hΔ₂ _ m)))
+      have ha := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂a hΓ₁ (mix_cons_eq hΓ₂)
+        (mix_eq_cons hΔ₁)
+        (mix_lift hΔ₂)
       have hb := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂b
-        (fun γ hγ => List.mem_cons_of_mem _ (hΓ₁ γ hγ))
-        (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-          (fun m => (hΓ₂ _ (List.mem_cons_of_mem _ m)).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
+        (mix_sub_cons hΓ₁)
+        (mix_eq_lift (mix_cons_eq hΓ₂))
         hΔ₁ hΔ₂
       rcases hΓ₂ _ List.mem_cons_self with hEq | hmem
       · subst hEq
@@ -2523,10 +2486,9 @@ private theorem boundedFOS12_mix_right {Ax : ∀ ctx, BussForm ctx → Prop} (hA
         have dBody := hRight u
         have haW : HasFOS12Bound Ax r Γ' (.le u (bitLenTerm t) :: φ.subst (substOne u) :: Δ') :=
           ha.weaken (fun _ h => h)
-            (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-              (fun m => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ m)))
+            (mix_lift (mix_sub_cons (fun _ h => h)))
         exact (haW.cut (.le u (bitLenTerm t)) (Or.inl rfl) dBody).cut _ (Or.inr hlt) hb
-      · exact (ha.allSharpL u hb).weaken (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hmem) id)
+      · exact (ha.allSharpL u hb).weaken (mix_head_mem hmem)
           (fun _ h => h)
   | @exUL _ _ Γ₂' _ φ d₂ =>
       rcases hΓ₂ _ List.mem_cons_self with hEq | hmem
@@ -2535,9 +2497,8 @@ private theorem boundedFOS12_mix_right {Ax : ∀ ctx, BussForm ctx → Prop} (hA
         have d₂Sub := d₂.subst hAx (substOne u)
         simp only [List.map_cons, map_foForm_substOne_rename_succ] at d₂Sub
         have hBody := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂Sub
-          (fun γ hγ => List.mem_cons_of_mem _ (hΓ₁ γ hγ))
-          (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-            (fun m => (hΓ₂ _ (List.mem_cons_of_mem _ m)).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
+          (mix_sub_cons hΓ₁)
+          (mix_eq_lift (mix_cons_eq hΓ₂))
           hΔ₁ hΔ₂
         have hlt : foFormRank (φ.subst (substOne u)) < r := by
           rw [foFormRank_subst, ← hRank]; exact Nat.lt_succ_self _
@@ -2545,19 +2506,16 @@ private theorem boundedFOS12_mix_right {Ax : ∀ ctx, BussForm ctx → Prop} (hA
       · have hA' : IsFOSigma1b (A.rename Fin.succ) = false := by rwa [isFOSigma1b_rename]
         have hR' : foFormRank (A.rename Fin.succ) = r := by rwa [foFormRank_rename]
         have hm := hIH (lt_add_succ_r _ _) hA' hR' (p₁.rename hAx Fin.succ) d₂
-          (fun γ hγ => List.mem_cons_of_mem _ (mem_rename_of_mem Fin.succ hΓ₁ γ hγ))
-          (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-            (fun m => (mem_rename_or_eq Fin.succ (fun x hx => hΓ₂ x (List.mem_cons_of_mem _ hx)) _ m).elim Or.inl
-              (fun x => Or.inr (List.mem_cons_of_mem _ x))))
+          (mix_sub_cons (mem_rename_of_mem Fin.succ hΓ₁))
+          (mix_eq_lift (mem_rename_or_eq Fin.succ (mix_cons_eq hΓ₂)))
           (mem_rename_or_eq Fin.succ hΔ₁) (mem_rename_of_mem Fin.succ hΔ₂)
         obtain ⟨h, p⟩ := hm
-        exact ⟨h + 2, .weaken (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hmem) id)
+        exact ⟨h + 2, .weaken (mix_head_mem hmem)
           (fun _ h => h) (.exUL p)⟩
   | @allUL _ _ Γ₂' _ φ u d₂ =>
       have hm := hIH (lt_add_succ_r _ _) hA hRank p₁ d₂
-        (fun γ hγ => List.mem_cons_of_mem _ (hΓ₁ γ hγ))
-        (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-          (fun m => (hΓ₂ _ (List.mem_cons_of_mem _ m)).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
+        (mix_sub_cons hΓ₁)
+        (mix_eq_lift (mix_cons_eq hΓ₂))
         hΔ₁ hΔ₂
       rcases hΓ₂ _ List.mem_cons_self with hEq | hmem
       · subst hEq
@@ -2565,7 +2523,7 @@ private theorem boundedFOS12_mix_right {Ax : ∀ ctx, BussForm ctx → Prop} (hA
           rw [foFormRank_subst, ← hRank]; exact Nat.lt_succ_self _
         exact (hRight u).cut _ (Or.inr hlt) hm
       · obtain ⟨h, p⟩ := hm
-        exact ⟨h + 2, .weaken (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hmem) id)
+        exact ⟨h + 2, .weaken (mix_head_mem hmem)
           (fun _ h => h) (.allUL u p)⟩
 
 /-- **Classical Gentzen–Buss Mix (Multicut) Reduction Lemma:**
@@ -2623,24 +2581,21 @@ theorem boundedFOS12_mix {Ax : ∀ ctx, BussForm ctx → Prop} (hAx : BasicAxSpe
             (fun γ hγ => hΓ₁ γ (hSubΓ γ hγ)) hΓ₂ (fun δ hδ => hΔ₁ δ (hSubΔ δ hδ)) hΔ₂
       | cut B hB d₁a d₁b =>
           have ha := hIH (lt_add_succ_l _ _) hA hRank d₁a p₂ hΓ₁ hΓ₂
-            (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-              (fun m => (hΔ₁ _ m).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-            (fun δ hδ => List.mem_cons_of_mem _ (hΔ₂ δ hδ))
+            (mix_eq_lift hΔ₁)
+            (mix_sub_cons hΔ₂)
           have hb := hIH (lt_add_succ_l _ _) hA hRank d₁b p₂
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-              (fun m => List.mem_cons_of_mem _ (hΓ₁ _ m)))
-            (fun γ hγ => (hΓ₂ γ hγ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
+            (mix_lift hΓ₁)
+            (mix_eq_cons hΓ₂)
             hΔ₁ hΔ₂
           exact ha.cut B hB hb
       | negL d₁ =>
           have hm := hIH (lt_add_succ_l _ _) hA hRank d₁ p₂
-            (fun γ hγ => hΓ₁ γ (List.mem_cons_of_mem _ hγ)) hΓ₂
-            (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-              (fun m => (hΔ₁ _ m).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-            (fun δ hδ => List.mem_cons_of_mem _ (hΔ₂ δ hδ))
+            (mix_cons_sub hΓ₁) hΓ₂
+            (mix_eq_lift hΔ₁)
+            (mix_sub_cons hΔ₂)
           obtain ⟨h, p⟩ := hm
           exact ⟨h + 2, .weaken
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hΓ₁ _ List.mem_cons_self) id)
+            (mix_head_mem (hΓ₁ _ List.mem_cons_self))
             (fun _ h => h) (.negL p)⟩
       | conjL d₁ =>
           have hm := hIH (lt_add_succ_l _ _) hA hRank d₁ p₂
@@ -2655,123 +2610,97 @@ theorem boundedFOS12_mix {Ax : ∀ ctx, BussForm ctx → Prop} (hAx : BasicAxSpe
             hΔ₁ hΔ₂
           obtain ⟨h, p⟩ := hm
           exact ⟨h + 2, .weaken
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hΓ₁ _ List.mem_cons_self) id)
+            (mix_head_mem (hΓ₁ _ List.mem_cons_self))
             (fun _ h => h) (.conjL p)⟩
       | disjL d₁a d₁b =>
           have ha := hIH (lt_add_succ_l _ _) hA hRank d₁a p₂
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-              (fun m => List.mem_cons_of_mem _ (hΓ₁ _ (List.mem_cons_of_mem _ m))))
-            (fun γ hγ => (hΓ₂ γ hγ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
+            (mix_lift (mix_cons_sub hΓ₁))
+            (mix_eq_cons hΓ₂)
             hΔ₁ hΔ₂
           have hb := hIH (lt_add_succ_l _ _) hA hRank d₁b p₂
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-              (fun m => List.mem_cons_of_mem _ (hΓ₁ _ (List.mem_cons_of_mem _ m))))
-            (fun γ hγ => (hΓ₂ γ hγ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
+            (mix_lift (mix_cons_sub hΓ₁))
+            (mix_eq_cons hΓ₂)
             hΔ₁ hΔ₂
           exact (ha.disjL hb).weaken
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hΓ₁ _ List.mem_cons_self) id)
+            (mix_head_mem (hΓ₁ _ List.mem_cons_self))
             (fun _ h => h)
       | implL d₁a d₁b =>
           have ha := hIH (lt_add_succ_l _ _) hA hRank d₁a p₂
-            (fun γ hγ => hΓ₁ γ (List.mem_cons_of_mem _ hγ)) hΓ₂
-            (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-              (fun m => (hΔ₁ _ m).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-            (fun δ hδ => List.mem_cons_of_mem _ (hΔ₂ δ hδ))
+            (mix_cons_sub hΓ₁) hΓ₂
+            (mix_eq_lift hΔ₁)
+            (mix_sub_cons hΔ₂)
           have hb := hIH (lt_add_succ_l _ _) hA hRank d₁b p₂
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-              (fun m => List.mem_cons_of_mem _ (hΓ₁ _ (List.mem_cons_of_mem _ m))))
-            (fun γ hγ => (hΓ₂ γ hγ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
+            (mix_lift (mix_cons_sub hΓ₁))
+            (mix_eq_cons hΓ₂)
             hΔ₁ hΔ₂
           exact (ha.implL hb).weaken
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hΓ₁ _ List.mem_cons_self) id)
+            (mix_head_mem (hΓ₁ _ List.mem_cons_self))
             (fun _ h => h)
       | exBL d₁ =>
           have hA' : IsFOSigma1b (A.rename Fin.succ) = false := by rwa [isFOSigma1b_rename]
           have hR' : foFormRank (A.rename Fin.succ) = r := by rwa [foFormRank_rename]
           have hm := hIH (lt_add_succ_l _ _) hA' hR' d₁ (p₂.rename hAx Fin.succ)
-            (fun γ hγ => by
-              rcases List.mem_cons.mp hγ with rfl | m1
-              · exact List.mem_cons_self
-              · rcases List.mem_cons.mp m1 with rfl | m2
-                · exact List.mem_cons_of_mem _ List.mem_cons_self
-                · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-                    (mem_rename_of_mem Fin.succ (fun x hx => hΓ₁ x (List.mem_cons_of_mem _ hx)) _ m2)))
-            (fun γ hγ => (mem_rename_or_eq Fin.succ hΓ₂ γ hγ).elim Or.inl
-              (fun m => Or.inr (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ m))))
+            (mix_lift (mix_lift (mem_rename_of_mem Fin.succ (mix_cons_sub hΓ₁))))
+            (mix_eq_cons (mix_eq_cons (mem_rename_or_eq Fin.succ hΓ₂)))
             (mem_rename_or_eq Fin.succ hΔ₁) (mem_rename_of_mem Fin.succ hΔ₂)
           obtain ⟨h, p⟩ := hm
           exact ⟨h + 2, .weaken
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hΓ₁ _ List.mem_cons_self) id)
+            (mix_head_mem (hΓ₁ _ List.mem_cons_self))
             (fun _ h => h) (.exBL p)⟩
       | allBL u d₁a d₁b =>
           have ha := hIH (lt_add_succ_l _ _) hA hRank d₁a p₂
-            (fun γ hγ => hΓ₁ γ (List.mem_cons_of_mem _ hγ)) hΓ₂
-            (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-              (fun m => (hΔ₁ _ m).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-            (fun δ hδ => List.mem_cons_of_mem _ (hΔ₂ δ hδ))
+            (mix_cons_sub hΓ₁) hΓ₂
+            (mix_eq_lift hΔ₁)
+            (mix_sub_cons hΔ₂)
           have hb := hIH (lt_add_succ_l _ _) hA hRank d₁b p₂
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-              (fun m => List.mem_cons_of_mem _ (hΓ₁ _ (List.mem_cons_of_mem _ m))))
-            (fun γ hγ => (hΓ₂ γ hγ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
+            (mix_lift (mix_cons_sub hΓ₁))
+            (mix_eq_cons hΓ₂)
             hΔ₁ hΔ₂
           exact (ha.allBL u hb).weaken
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hΓ₁ _ List.mem_cons_self) id)
+            (mix_head_mem (hΓ₁ _ List.mem_cons_self))
             (fun _ h => h)
       | exSharpL d₁ =>
           have hA' : IsFOSigma1b (A.rename Fin.succ) = false := by rwa [isFOSigma1b_rename]
           have hR' : foFormRank (A.rename Fin.succ) = r := by rwa [foFormRank_rename]
           have hm := hIH (lt_add_succ_l _ _) hA' hR' d₁ (p₂.rename hAx Fin.succ)
-            (fun γ hγ => by
-              rcases List.mem_cons.mp hγ with rfl | m1
-              · exact List.mem_cons_self
-              · rcases List.mem_cons.mp m1 with rfl | m2
-                · exact List.mem_cons_of_mem _ List.mem_cons_self
-                · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-                    (mem_rename_of_mem Fin.succ (fun x hx => hΓ₁ x (List.mem_cons_of_mem _ hx)) _ m2)))
-            (fun γ hγ => (mem_rename_or_eq Fin.succ hΓ₂ γ hγ).elim Or.inl
-              (fun m => Or.inr (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ m))))
+            (mix_lift (mix_lift (mem_rename_of_mem Fin.succ (mix_cons_sub hΓ₁))))
+            (mix_eq_cons (mix_eq_cons (mem_rename_or_eq Fin.succ hΓ₂)))
             (mem_rename_or_eq Fin.succ hΔ₁) (mem_rename_of_mem Fin.succ hΔ₂)
           obtain ⟨h, p⟩ := hm
           exact ⟨h + 2, .weaken
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hΓ₁ _ List.mem_cons_self) id)
+            (mix_head_mem (hΓ₁ _ List.mem_cons_self))
             (fun _ h => h) (.exSharpL p)⟩
       | allSharpL u d₁a d₁b =>
           have ha := hIH (lt_add_succ_l _ _) hA hRank d₁a p₂
-            (fun γ hγ => hΓ₁ γ (List.mem_cons_of_mem _ hγ)) hΓ₂
-            (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-              (fun m => (hΔ₁ _ m).elim Or.inl (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-            (fun δ hδ => List.mem_cons_of_mem _ (hΔ₂ δ hδ))
+            (mix_cons_sub hΓ₁) hΓ₂
+            (mix_eq_lift hΔ₁)
+            (mix_sub_cons hΔ₂)
           have hb := hIH (lt_add_succ_l _ _) hA hRank d₁b p₂
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-              (fun m => List.mem_cons_of_mem _ (hΓ₁ _ (List.mem_cons_of_mem _ m))))
-            (fun γ hγ => (hΓ₂ γ hγ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
+            (mix_lift (mix_cons_sub hΓ₁))
+            (mix_eq_cons hΓ₂)
             hΔ₁ hΔ₂
           exact (ha.allSharpL u hb).weaken
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hΓ₁ _ List.mem_cons_self) id)
+            (mix_head_mem (hΓ₁ _ List.mem_cons_self))
             (fun _ h => h)
       | exUL d₁ =>
           have hA' : IsFOSigma1b (A.rename Fin.succ) = false := by rwa [isFOSigma1b_rename]
           have hR' : foFormRank (A.rename Fin.succ) = r := by rwa [foFormRank_rename]
           have hm := hIH (lt_add_succ_l _ _) hA' hR' d₁ (p₂.rename hAx Fin.succ)
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-              (fun m => List.mem_cons_of_mem _
-                (mem_rename_of_mem Fin.succ (fun x hx => hΓ₁ x (List.mem_cons_of_mem _ hx)) _ m)))
-            (fun γ hγ => (mem_rename_or_eq Fin.succ hΓ₂ γ hγ).elim Or.inl
-              (fun m => Or.inr (List.mem_cons_of_mem _ m)))
+            (mix_lift (mem_rename_of_mem Fin.succ (mix_cons_sub hΓ₁)))
+            (mix_eq_cons (mem_rename_or_eq Fin.succ hΓ₂))
             (mem_rename_or_eq Fin.succ hΔ₁) (mem_rename_of_mem Fin.succ hΔ₂)
           obtain ⟨h, p⟩ := hm
           exact ⟨h + 2, .weaken
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hΓ₁ _ List.mem_cons_self) id)
+            (mix_head_mem (hΓ₁ _ List.mem_cons_self))
             (fun _ h => h) (.exUL p)⟩
       | allUL u d₁ =>
           have hm := hIH (lt_add_succ_l _ _) hA hRank d₁ p₂
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-              (fun m => List.mem_cons_of_mem _ (hΓ₁ _ (List.mem_cons_of_mem _ m))))
-            (fun γ hγ => (hΓ₂ γ hγ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
+            (mix_lift (mix_cons_sub hΓ₁))
+            (mix_eq_cons hΓ₂)
             hΔ₁ hΔ₂
           obtain ⟨h, p⟩ := hm
           exact ⟨h + 2, .weaken
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hΓ₁ _ List.mem_cons_self) id)
+            (mix_head_mem (hΓ₁ _ List.mem_cons_self))
             (fun _ h => h) (.allUL u p)⟩
       | pind φ t hφ d₁Base d₁Step =>
           rcases hΔ₁ _ List.mem_cons_self with hEq | hmem
@@ -2779,99 +2708,74 @@ theorem boundedFOS12_mix {Ax : ∀ ctx, BussForm ctx → Prop} (hAx : BasicAxSpe
           · have hA' : IsFOSigma1b (A.rename Fin.succ) = false := by rwa [isFOSigma1b_rename]
             have hR' : foFormRank (A.rename Fin.succ) = r := by rwa [foFormRank_rename]
             have hBase := hIH (lt_add_succ_l _ _) hA hRank d₁Base p₂ hΓ₁ hΓ₂
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-                (fun m => (hΔ₁ _ (List.mem_cons_of_mem _ m)).elim Or.inl
-                  (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-              (fun δ hδ => List.mem_cons_of_mem _ (hΔ₂ δ hδ))
+              (mix_eq_lift (mix_cons_eq hΔ₁))
+              (mix_sub_cons hΔ₂)
             have hStep := hIH (lt_add_succ_l _ _) hA' hR' d₁Step (p₂.rename hAx Fin.succ)
-              (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-                (fun m => List.mem_cons_of_mem _ (mem_rename_of_mem Fin.succ hΓ₁ _ m)))
-              (fun γ hγ => (mem_rename_or_eq Fin.succ hΓ₂ γ hγ).elim Or.inl
-                (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-                (fun m =>
-                  (mem_rename_or_eq Fin.succ (fun x hx => hΔ₁ x (List.mem_cons_of_mem _ hx)) _ m).elim Or.inl
-                  (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-              (fun δ hδ => List.mem_cons_of_mem _ (mem_rename_of_mem Fin.succ hΔ₂ δ hδ))
+              (mix_lift (mem_rename_of_mem Fin.succ hΓ₁))
+              (mix_eq_cons (mem_rename_or_eq Fin.succ hΓ₂))
+              (mix_eq_lift (mem_rename_or_eq Fin.succ (mix_cons_eq hΔ₁)))
+              (mix_sub_cons (mem_rename_of_mem Fin.succ hΔ₂))
             exact (hBase.pind φ t hφ hStep).weaken (fun _ h => h)
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hmem) id)
+              (mix_head_mem hmem)
       | negR d₁ =>
           have hm := hIH (lt_add_succ_l _ _) hA hRank d₁ p₂
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-              (fun m => List.mem_cons_of_mem _ (hΓ₁ _ m)))
-            (fun γ hγ => (hΓ₂ γ hγ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-            (fun δ hδ => hΔ₁ δ (List.mem_cons_of_mem _ hδ)) hΔ₂
+            (mix_lift hΓ₁)
+            (mix_eq_cons hΓ₂)
+            (mix_cons_eq hΔ₁) hΔ₂
           rcases hΔ₁ _ List.mem_cons_self with hEq | hmem
           · subst hEq
             exact boundedFOS12_mix_right hAx hA hRank (.negR d₁) p₂ hΓ₁ hΓ₂ hΔ₁ hΔ₂ hIH hm
           · obtain ⟨h, p⟩ := hm
             exact ⟨h + 2, .weaken (fun _ h => h)
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hmem) id) (.negR p)⟩
+              (mix_head_mem hmem) (.negR p)⟩
       | conjR d₁a d₁b =>
           have ha := hIH (lt_add_succ_l _ _) hA hRank d₁a p₂ hΓ₁ hΓ₂
-            (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-              (fun m => (hΔ₁ _ (List.mem_cons_of_mem _ m)).elim Or.inl
-                (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-            (fun δ hδ => List.mem_cons_of_mem _ (hΔ₂ δ hδ))
+            (mix_eq_lift (mix_cons_eq hΔ₁))
+            (mix_sub_cons hΔ₂)
           have hb := hIH (lt_add_succ_l _ _) hA hRank d₁b p₂ hΓ₁ hΓ₂
-            (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-              (fun m => (hΔ₁ _ (List.mem_cons_of_mem _ m)).elim Or.inl
-                (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-            (fun δ hδ => List.mem_cons_of_mem _ (hΔ₂ δ hδ))
+            (mix_eq_lift (mix_cons_eq hΔ₁))
+            (mix_sub_cons hΔ₂)
           rcases hΔ₁ _ List.mem_cons_self with hEq | hmem
           · subst hEq
             exact boundedFOS12_mix_right hAx hA hRank (.conjR d₁a d₁b) p₂ hΓ₁ hΓ₂ hΔ₁ hΔ₂ hIH
               ⟨ha, hb⟩
           · exact (ha.conjR hb).weaken (fun _ h => h)
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hmem) id)
+              (mix_head_mem hmem)
       | disjR d₁ =>
           have hm := hIH (lt_add_succ_l _ _) hA hRank d₁ p₂ hΓ₁ hΓ₂
-            (fun δ hδ => by
-              rcases List.mem_cons.mp hδ with rfl | m1
-              · exact Or.inr List.mem_cons_self
-              · rcases List.mem_cons.mp m1 with rfl | m2
-                · exact Or.inr (List.mem_cons_of_mem _ List.mem_cons_self)
-                · exact (hΔ₁ _ (List.mem_cons_of_mem _ m2)).elim Or.inl
-                    (fun x => Or.inr (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ x))))
-            (fun δ hδ => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (hΔ₂ δ hδ)))
+            (mix_eq_lift (mix_eq_lift (mix_cons_eq hΔ₁)))
+            (mix_sub_cons (mix_sub_cons hΔ₂))
           rcases hΔ₁ _ List.mem_cons_self with hEq | hmem
           · subst hEq
             exact boundedFOS12_mix_right hAx hA hRank (.disjR d₁) p₂ hΓ₁ hΓ₂ hΔ₁ hΔ₂ hIH hm
           · obtain ⟨h, p⟩ := hm
             exact ⟨h + 2, .weaken (fun _ h => h)
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hmem) id) (.disjR p)⟩
+              (mix_head_mem hmem) (.disjR p)⟩
       | implR d₁ =>
           have hm := hIH (lt_add_succ_l _ _) hA hRank d₁ p₂
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-              (fun m => List.mem_cons_of_mem _ (hΓ₁ _ m)))
-            (fun γ hγ => (hΓ₂ γ hγ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-            (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-              (fun m => (hΔ₁ _ (List.mem_cons_of_mem _ m)).elim Or.inl
-                (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-            (fun δ hδ => List.mem_cons_of_mem _ (hΔ₂ δ hδ))
+            (mix_lift hΓ₁)
+            (mix_eq_cons hΓ₂)
+            (mix_eq_lift (mix_cons_eq hΔ₁))
+            (mix_sub_cons hΔ₂)
           rcases hΔ₁ _ List.mem_cons_self with hEq | hmem
           · subst hEq
             exact boundedFOS12_mix_right hAx hA hRank (.implR d₁) p₂ hΓ₁ hΓ₂ hΔ₁ hΔ₂ hIH hm
           · obtain ⟨h, p⟩ := hm
             exact ⟨h + 2, .weaken (fun _ h => h)
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hmem) id) (.implR p)⟩
+              (mix_head_mem hmem) (.implR p)⟩
       | exBR u d₁a d₁b =>
           have ha := hIH (lt_add_succ_l _ _) hA hRank d₁a p₂ hΓ₁ hΓ₂
-            (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-              (fun m => (hΔ₁ _ (List.mem_cons_of_mem _ m)).elim Or.inl
-                (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-            (fun δ hδ => List.mem_cons_of_mem _ (hΔ₂ δ hδ))
+            (mix_eq_lift (mix_cons_eq hΔ₁))
+            (mix_sub_cons hΔ₂)
           have hb := hIH (lt_add_succ_l _ _) hA hRank d₁b p₂ hΓ₁ hΓ₂
-            (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-              (fun m => (hΔ₁ _ (List.mem_cons_of_mem _ m)).elim Or.inl
-                (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-            (fun δ hδ => List.mem_cons_of_mem _ (hΔ₂ δ hδ))
+            (mix_eq_lift (mix_cons_eq hΔ₁))
+            (mix_sub_cons hΔ₂)
           rcases hΔ₁ _ List.mem_cons_self with hEq | hmem
           · subst hEq
             exact boundedFOS12_mix_right hAx hA hRank (.exBR u d₁a d₁b) p₂ hΓ₁ hΓ₂ hΔ₁ hΔ₂ hIH
               ⟨u, ha, hb⟩
           · exact (ha.exBR u hb).weaken (fun _ h => h)
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hmem) id)
+              (mix_head_mem hmem)
       | allBR d₁ =>
           rcases hΔ₁ _ List.mem_cons_self with hEq | hmem
           · subst hEq
@@ -2880,45 +2784,33 @@ theorem boundedFOS12_mix {Ax : ∀ ctx, BussForm ctx → Prop} (hAx : BasicAxSpe
             simp only [List.map_cons, FOForm.subst, PV1Term.subst, substOne,
               pv1Term_substOne_rename_succ, map_foForm_substOne_rename_succ] at d₁Sub
             exact hIH (lt_add_succ_l _ _) hA hRank d₁Sub p₂
-              (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-                (fun m => List.mem_cons_of_mem _ (hΓ₁ _ m)))
-              (fun γ hγ => (hΓ₂ γ hγ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-                (fun m => (hΔ₁ _ (List.mem_cons_of_mem _ m)).elim Or.inl
-                  (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-              (fun δ hδ => List.mem_cons_of_mem _ (hΔ₂ δ hδ))
+              (mix_lift hΓ₁)
+              (mix_eq_cons hΓ₂)
+              (mix_eq_lift (mix_cons_eq hΔ₁))
+              (mix_sub_cons hΔ₂)
           · have hA' : IsFOSigma1b (A.rename Fin.succ) = false := by rwa [isFOSigma1b_rename]
             have hR' : foFormRank (A.rename Fin.succ) = r := by rwa [foFormRank_rename]
             have hm := hIH (lt_add_succ_l _ _) hA' hR' d₁ (p₂.rename hAx Fin.succ)
-              (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-                (fun m => List.mem_cons_of_mem _ (mem_rename_of_mem Fin.succ hΓ₁ _ m)))
-              (fun γ hγ => (mem_rename_or_eq Fin.succ hΓ₂ γ hγ).elim Or.inl
-                (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-                (fun m =>
-                  (mem_rename_or_eq Fin.succ (fun x hx => hΔ₁ x (List.mem_cons_of_mem _ hx)) _ m).elim Or.inl
-                  (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-              (fun δ hδ => List.mem_cons_of_mem _ (mem_rename_of_mem Fin.succ hΔ₂ δ hδ))
+              (mix_lift (mem_rename_of_mem Fin.succ hΓ₁))
+              (mix_eq_cons (mem_rename_or_eq Fin.succ hΓ₂))
+              (mix_eq_lift (mem_rename_or_eq Fin.succ (mix_cons_eq hΔ₁)))
+              (mix_sub_cons (mem_rename_of_mem Fin.succ hΔ₂))
             obtain ⟨h, p⟩ := hm
             exact ⟨h + 2, .weaken (fun _ h => h)
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hmem) id) (.allBR p)⟩
+              (mix_head_mem hmem) (.allBR p)⟩
       | exSharpR u d₁a d₁b =>
           have ha := hIH (lt_add_succ_l _ _) hA hRank d₁a p₂ hΓ₁ hΓ₂
-            (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-              (fun m => (hΔ₁ _ (List.mem_cons_of_mem _ m)).elim Or.inl
-                (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-            (fun δ hδ => List.mem_cons_of_mem _ (hΔ₂ δ hδ))
+            (mix_eq_lift (mix_cons_eq hΔ₁))
+            (mix_sub_cons hΔ₂)
           have hb := hIH (lt_add_succ_l _ _) hA hRank d₁b p₂ hΓ₁ hΓ₂
-            (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-              (fun m => (hΔ₁ _ (List.mem_cons_of_mem _ m)).elim Or.inl
-                (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-            (fun δ hδ => List.mem_cons_of_mem _ (hΔ₂ δ hδ))
+            (mix_eq_lift (mix_cons_eq hΔ₁))
+            (mix_sub_cons hΔ₂)
           rcases hΔ₁ _ List.mem_cons_self with hEq | hmem
           · subst hEq
             exact boundedFOS12_mix_right hAx hA hRank (.exSharpR u d₁a d₁b) p₂ hΓ₁ hΓ₂ hΔ₁ hΔ₂ hIH
               ⟨u, ha, hb⟩
           · exact (ha.exSharpR u hb).weaken (fun _ h => h)
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hmem) id)
+              (mix_head_mem hmem)
       | allSharpR d₁ =>
           rcases hΔ₁ _ List.mem_cons_self with hEq | hmem
           · subst hEq
@@ -2927,40 +2819,30 @@ theorem boundedFOS12_mix {Ax : ∀ ctx, BussForm ctx → Prop} (hAx : BasicAxSpe
             simp only [List.map_cons, FOForm.subst, PV1Term.subst, substOne, bitLenTerm_subst,
               pv1Term_substOne_rename_succ, map_foForm_substOne_rename_succ] at d₁Sub
             exact hIH (lt_add_succ_l _ _) hA hRank d₁Sub p₂
-              (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-                (fun m => List.mem_cons_of_mem _ (hΓ₁ _ m)))
-              (fun γ hγ => (hΓ₂ γ hγ).elim Or.inl (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-                (fun m => (hΔ₁ _ (List.mem_cons_of_mem _ m)).elim Or.inl
-                  (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-              (fun δ hδ => List.mem_cons_of_mem _ (hΔ₂ δ hδ))
+              (mix_lift hΓ₁)
+              (mix_eq_cons hΓ₂)
+              (mix_eq_lift (mix_cons_eq hΔ₁))
+              (mix_sub_cons hΔ₂)
           · have hA' : IsFOSigma1b (A.rename Fin.succ) = false := by rwa [isFOSigma1b_rename]
             have hR' : foFormRank (A.rename Fin.succ) = r := by rwa [foFormRank_rename]
             have hm := hIH (lt_add_succ_l _ _) hA' hR' d₁ (p₂.rename hAx Fin.succ)
-              (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => List.mem_cons.mpr (Or.inl e))
-                (fun m => List.mem_cons_of_mem _ (mem_rename_of_mem Fin.succ hΓ₁ _ m)))
-              (fun γ hγ => (mem_rename_or_eq Fin.succ hΓ₂ γ hγ).elim Or.inl
-                (fun m => Or.inr (List.mem_cons_of_mem _ m)))
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-                (fun m =>
-                  (mem_rename_or_eq Fin.succ (fun x hx => hΔ₁ x (List.mem_cons_of_mem _ hx)) _ m).elim Or.inl
-                  (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-              (fun δ hδ => List.mem_cons_of_mem _ (mem_rename_of_mem Fin.succ hΔ₂ δ hδ))
+              (mix_lift (mem_rename_of_mem Fin.succ hΓ₁))
+              (mix_eq_cons (mem_rename_or_eq Fin.succ hΓ₂))
+              (mix_eq_lift (mem_rename_or_eq Fin.succ (mix_cons_eq hΔ₁)))
+              (mix_sub_cons (mem_rename_of_mem Fin.succ hΔ₂))
             obtain ⟨h, p⟩ := hm
             exact ⟨h + 2, .weaken (fun _ h => h)
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hmem) id) (.allSharpR p)⟩
+              (mix_head_mem hmem) (.allSharpR p)⟩
       | exUR u d₁ =>
           have hm := hIH (lt_add_succ_l _ _) hA hRank d₁ p₂ hΓ₁ hΓ₂
-            (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-              (fun m => (hΔ₁ _ (List.mem_cons_of_mem _ m)).elim Or.inl
-                (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-            (fun δ hδ => List.mem_cons_of_mem _ (hΔ₂ δ hδ))
+            (mix_eq_lift (mix_cons_eq hΔ₁))
+            (mix_sub_cons hΔ₂)
           rcases hΔ₁ _ List.mem_cons_self with hEq | hmem
           · subst hEq
             exact boundedFOS12_mix_right hAx hA hRank (.exUR u d₁) p₂ hΓ₁ hΓ₂ hΔ₁ hΔ₂ hIH ⟨u, hm⟩
           · obtain ⟨h, p⟩ := hm
             exact ⟨h + 2, .weaken (fun _ h => h)
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hmem) id) (.exUR u p)⟩
+              (mix_head_mem hmem) (.exUR u p)⟩
       | allUR d₁ =>
           rcases hΔ₁ _ List.mem_cons_self with hEq | hmem
           · subst hEq
@@ -2968,22 +2850,17 @@ theorem boundedFOS12_mix {Ax : ∀ ctx, BussForm ctx → Prop} (hAx : BasicAxSpe
             have d₁Sub := d₁.subst hAx (substOne u)
             simp only [List.map_cons, map_foForm_substOne_rename_succ] at d₁Sub
             exact hIH (lt_add_succ_l _ _) hA hRank d₁Sub p₂ hΓ₁ hΓ₂
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-                (fun m => (hΔ₁ _ (List.mem_cons_of_mem _ m)).elim Or.inl
-                  (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-              (fun δ hδ => List.mem_cons_of_mem _ (hΔ₂ δ hδ))
+              (mix_eq_lift (mix_cons_eq hΔ₁))
+              (mix_sub_cons hΔ₂)
           · have hA' : IsFOSigma1b (A.rename Fin.succ) = false := by rwa [isFOSigma1b_rename]
             have hR' : foFormRank (A.rename Fin.succ) = r := by rwa [foFormRank_rename]
             have hm := hIH (lt_add_succ_l _ _) hA' hR' d₁ (p₂.rename hAx Fin.succ)
               (mem_rename_of_mem Fin.succ hΓ₁) (mem_rename_or_eq Fin.succ hΓ₂)
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => Or.inr (List.mem_cons.mpr (Or.inl e)))
-                (fun m =>
-                  (mem_rename_or_eq Fin.succ (fun x hx => hΔ₁ x (List.mem_cons_of_mem _ hx)) _ m).elim Or.inl
-                  (fun x => Or.inr (List.mem_cons_of_mem _ x))))
-              (fun δ hδ => List.mem_cons_of_mem _ (mem_rename_of_mem Fin.succ hΔ₂ δ hδ))
+              (mix_eq_lift (mem_rename_or_eq Fin.succ (mix_cons_eq hΔ₁)))
+              (mix_sub_cons (mem_rename_of_mem Fin.succ hΔ₂))
             obtain ⟨h, p⟩ := hm
             exact ⟨h + 2, .weaken (fun _ h => h)
-              (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hmem) id) (.allUR p)⟩
+              (mix_head_mem hmem) (.allUR p)⟩
 
 /-- Free-cut rank reduction step: reduces the strict upper bound on free-cut rank from `r + 1` to
 `r` across an entire derivation. -/
@@ -3068,6 +2945,15 @@ private theorem allFOSigma1b_map_rename {c₁ c₂ : Nat} (ren : Fin c₁ → Fi
   obtain ⟨ψ, hψ, rfl⟩ := List.mem_map.mp hφ
   rw [isFOSigma1b_rename]; exact h ψ hψ
 
+private theorem allP_cons {α : Type*} {P : α → Prop} {a : α} {L : List α}
+    (ha : P a) (hL : ∀ x ∈ L, P x) : ∀ x ∈ a :: L, P x
+  | _, .head _ => ha
+  | _, .tail _ hx => hL _ hx
+
+private theorem allP_tail {α : Type*} {P : α → Prop} {a : α} {L : List α}
+    (h : ∀ x ∈ a :: L, P x) : ∀ x ∈ L, P x :=
+  fun x hx => h x (.tail _ hx)
+
 /-- Any free-cut-free `BoundedFOS12Proof BussBasicAx 0 h Γ Δ` of a `Σ₁ᵇ` sequent compiles directly
 into `S12Proof` from `PNP.BussS12WitnessingCore`. -/
 theorem boundedFOS12_freeCutFree_to_s12 {h ctx : Nat} {Γ Δ : List (FOForm ctx)}
@@ -3077,10 +2963,10 @@ theorem boundedFOS12_freeCutFree_to_s12 {h ctx : Nat} {Γ Δ : List (FOForm ctx)
   induction π with
   | ax h1 h2 =>
       exact .ax (List.mem_map_of_mem h1) (List.mem_map_of_mem h2) (isSigma1b_toBussForm (hΓ _ h1))
-  | basicAx hax hm =>
-      exact .basicAx hax (by simpa only [toBussForm_ofBussForm] using List.mem_map_of_mem (f := toBussForm) hm)
-  | botL h => exact .botL (by simpa [toBussForm] using List.mem_map_of_mem (f := toBussForm) h)
-  | topR h => exact .topR (by simpa [toBussForm] using List.mem_map_of_mem (f := toBussForm) h)
+  | @basicAx _ _ _ _ φ hax hm =>
+      exact .basicAx hax (toBussForm_ofBussForm φ ▸ List.mem_map_of_mem (f := toBussForm) hm)
+  | botL h => exact .botL (List.mem_map_of_mem (f := toBussForm) h)
+  | topR h => exact .topR (List.mem_map_of_mem (f := toBussForm) h)
   | weaken hSubΓ hSubΔ _ ih =>
       have hΓ₁ : AllFOSigma1b _ := fun γ hγ => hΓ γ (hSubΓ γ hγ)
       have hΔ₁ : AllFOSigma1b _ := fun δ hδ => hΔ δ (hSubΔ δ hδ)
@@ -3088,137 +2974,99 @@ theorem boundedFOS12_freeCutFree_to_s12 {h ctx : Nat} {Γ Δ : List (FOForm ctx)
         (fun γ hγ => let ⟨φ, hφ, heq⟩ := List.mem_map.mp hγ; heq ▸ List.mem_map_of_mem (hSubΓ φ hφ))
         (fun δ hδ => let ⟨φ, hφ, heq⟩ := List.mem_map.mp hδ; heq ▸ List.mem_map_of_mem (hSubΔ φ hφ))
         (allSigma1b_map_toBussForm hΔ₁) (ih hΓ₁ hΔ₁)
-  | eqRefl t h => exact .eqRefl t (by simpa [toBussForm] using List.mem_map_of_mem (f := toBussForm) h)
+  | eqRefl t h => exact .eqRefl t (List.mem_map_of_mem (f := toBussForm) h)
   | eqSubst t₁ t₂ φ hφ =>
       have hb := isBounded_of_isFOSigma1b hφ
-      simp only [List.map_cons, toBussForm, toBussForm_subst _ hb]
+      rw [List.map_cons, List.map_cons, List.map_cons, toBussForm,
+        toBussForm_subst _ hb, toBussForm_subst _ hb]
       exact .eqSubst t₁ t₂ (toBussForm φ) (isSigma1b_toBussForm hφ)
   | negL _ ih =>
       have h0 : IsFOSigma0b _ = true := hΓ _ List.mem_cons_self
       exact .negL (isSigma0b_toBussForm h0)
-        (ih (fun γ hγ => hΓ γ (List.mem_cons_of_mem _ hγ))
-          (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ isFOSigma1b_of_isFOSigma0b h0) (hΔ _)))
+        (ih (allP_tail hΓ) (allP_cons (isFOSigma1b_of_isFOSigma0b h0) hΔ))
   | negR _ ih =>
       have h0 : IsFOSigma0b _ = true := hΔ _ List.mem_cons_self
       exact .negR (isSigma0b_toBussForm h0)
-        (ih (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ isFOSigma1b_of_isFOSigma0b h0) (hΓ _))
-          (fun δ hδ => hΔ δ (List.mem_cons_of_mem _ hδ)))
+        (ih (allP_cons (isFOSigma1b_of_isFOSigma0b h0) hΓ) (allP_tail hΔ))
   | conjL _ ih =>
-      have hc := hΓ _ List.mem_cons_self
-      simp only [IsFOSigma1b, Bool.and_eq_true] at hc
-      exact .conjL (ih (fun γ hγ => by
-        rcases List.mem_cons.mp hγ with rfl | m1
-        · exact hc.1
-        · rcases List.mem_cons.mp m1 with rfl | m2
-          · exact hc.2
-          · exact hΓ _ (List.mem_cons_of_mem _ m2)) hΔ)
+      have hc := (Bool.and_eq_true _ _).mp (hΓ _ List.mem_cons_self)
+      exact .conjL (ih (allP_cons hc.1 (allP_cons hc.2 (allP_tail hΓ))) hΔ)
   | conjR _ _ ih1 ih2 =>
-      have hc := hΔ _ List.mem_cons_self
-      simp only [IsFOSigma1b, Bool.and_eq_true] at hc
-      have hΔ' : AllFOSigma1b _ := fun δ hδ => hΔ δ (List.mem_cons_of_mem _ hδ)
+      have hc := (Bool.and_eq_true _ _).mp (hΔ _ List.mem_cons_self)
+      have hΔ' : AllFOSigma1b _ := allP_tail hΔ
       exact .conjR (allSigma1b_map_toBussForm hΔ')
-        (ih1 hΓ (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hc.1) (hΔ' _)))
-        (ih2 hΓ (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hc.2) (hΔ' _)))
+        (ih1 hΓ (allP_cons hc.1 hΔ')) (ih2 hΓ (allP_cons hc.2 hΔ'))
   | disjL _ _ ih1 ih2 =>
-      have hd := hΓ _ List.mem_cons_self
-      simp only [IsFOSigma1b, Bool.and_eq_true] at hd
-      have hΓ' : AllFOSigma1b _ := fun γ hγ => hΓ γ (List.mem_cons_of_mem _ hγ)
+      have hd := (Bool.and_eq_true _ _).mp (hΓ _ List.mem_cons_self)
+      have hΓ' : AllFOSigma1b _ := allP_tail hΓ
       exact .disjL (isSigma1b_toBussForm hd.1) (isSigma1b_toBussForm hd.2)
-        (ih1 (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hd.1) (hΓ' _)) hΔ)
-        (ih2 (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hd.2) (hΓ' _)) hΔ)
+        (ih1 (allP_cons hd.1 hΓ') hΔ) (ih2 (allP_cons hd.2 hΓ') hΔ)
   | disjR _ ih =>
-      have hd := hΔ _ List.mem_cons_self
-      simp only [IsFOSigma1b, Bool.and_eq_true] at hd
-      exact .disjR (ih hΓ (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | m1
-        · exact hd.1
-        · rcases List.mem_cons.mp m1 with rfl | m2
-          · exact hd.2
-          · exact hΔ _ (List.mem_cons_of_mem _ m2)))
+      have hd := (Bool.and_eq_true _ _).mp (hΔ _ List.mem_cons_self)
+      exact .disjR (ih hΓ (allP_cons hd.1 (allP_cons hd.2 (allP_tail hΔ))))
   | implL _ _ ih1 ih2 =>
-      have hi := hΓ _ List.mem_cons_self
-      simp only [IsFOSigma1b, Bool.and_eq_true] at hi
-      have hΓ' : AllFOSigma1b _ := fun γ hγ => hΓ γ (List.mem_cons_of_mem _ hγ)
+      have hi := (Bool.and_eq_true _ _).mp (hΓ _ List.mem_cons_self)
+      have hΓ' : AllFOSigma1b _ := allP_tail hΓ
       exact .implL (isSigma0b_toBussForm hi.1)
-        (ih1 hΓ' (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ isFOSigma1b_of_isFOSigma0b hi.1) (hΔ _)))
-        (ih2 (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hi.2) (hΓ' _)) hΔ)
+        (ih1 hΓ' (allP_cons (isFOSigma1b_of_isFOSigma0b hi.1) hΔ)) (ih2 (allP_cons hi.2 hΓ') hΔ)
   | implR _ ih =>
-      have hi := hΔ _ List.mem_cons_self
-      simp only [IsFOSigma1b, Bool.and_eq_true] at hi
+      have hi := (Bool.and_eq_true _ _).mp (hΔ _ List.mem_cons_self)
       exact .implR (isSigma0b_toBussForm hi.1)
-        (ih (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ isFOSigma1b_of_isFOSigma0b hi.1) (hΓ _))
-          (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hi.2) (fun m => hΔ _ (List.mem_cons_of_mem _ m))))
+        (ih (allP_cons (isFOSigma1b_of_isFOSigma0b hi.1) hΓ) (allP_cons hi.2 (allP_tail hΔ)))
   | cut A hA _ _ ih1 ih2 =>
       have hS1 : IsFOSigma1b A = true := hA.elim id (fun hlt => absurd hlt (Nat.not_lt_zero _))
       exact .cut (toBussForm A) (isSigma1b_toBussForm hS1)
-        (ih1 hΓ (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hS1) (hΔ _)))
-        (ih2 (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hS1) (hΓ _)) hΔ)
+        (ih1 hΓ (allP_cons hS1 hΔ)) (ih2 (allP_cons hS1 hΓ) hΔ)
   | exBL _ ih =>
       have hφ : IsFOSigma1b _ = true := hΓ _ List.mem_cons_self
-      have hΓ' : AllFOSigma1b _ := fun γ hγ => hΓ γ (List.mem_cons_of_mem _ hγ)
-      have hres := ih (fun γ hγ => by
-        rcases List.mem_cons.mp hγ with rfl | m1
-        · rfl
-        · rcases List.mem_cons.mp m1 with rfl | m2
-          · exact hφ
-          · exact allFOSigma1b_map_rename Fin.succ hΓ' _ m2)
+      have hΓ' : AllFOSigma1b _ := allP_tail hΓ
+      have hres := ih (allP_cons rfl (allP_cons hφ (allFOSigma1b_map_rename Fin.succ hΓ')))
         (allFOSigma1b_map_rename Fin.succ hΔ)
-      simp only [List.map_cons, toBussForm,
+      rw [List.map_cons, List.map_cons, toBussForm,
         map_toBussForm_rename Fin.succ (fun x hx => isBounded_of_isFOSigma1b (hΓ' x hx)),
         map_toBussForm_rename Fin.succ (fun x hx => isBounded_of_isFOSigma1b (hΔ x hx))] at hres
       exact .exBL hres
   | @exBR _ _ _ _ _ φ u _ _ ih1 ih2 =>
       have hφ : IsFOSigma1b φ = true := hΔ _ List.mem_cons_self
-      have hΔ' : AllFOSigma1b _ := fun δ hδ => hΔ δ (List.mem_cons_of_mem _ hδ)
-      have h1 := ih1 hΓ (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ rfl) (hΔ' _))
-      have h2 := ih2 hΓ (fun δ hδ => (List.mem_cons.mp hδ).elim
-        (fun e => e ▸ by rw [isFOSigma1b_subst]; exact hφ) (hΔ' _))
-      simp only [List.map_cons, toBussForm] at h1 h2
-      rw [toBussForm_subst _ (isBounded_of_isFOSigma1b hφ)] at h2
+      have hΔ' : AllFOSigma1b _ := allP_tail hΔ
+      have h1 := ih1 hΓ (allP_cons rfl hΔ')
+      have h2 := ih2 hΓ (allP_cons (by rw [isFOSigma1b_subst]; exact hφ) hΔ')
+      rw [List.map_cons, toBussForm] at h1
+      rw [List.map_cons, toBussForm_subst _ (isBounded_of_isFOSigma1b hφ)] at h2
       exact .exBR u (allSigma1b_map_toBussForm hΔ') h1 h2
   | allBL _ _ _ _ _ => cases hΓ _ List.mem_cons_self
   | allBR _ _ => cases hΔ _ List.mem_cons_self
   | exSharpL _ ih =>
       have hφ : IsFOSigma1b _ = true := hΓ _ List.mem_cons_self
-      have hΓ' : AllFOSigma1b _ := fun γ hγ => hΓ γ (List.mem_cons_of_mem _ hγ)
-      have hres := ih (fun γ hγ => by
-        rcases List.mem_cons.mp hγ with rfl | m1
-        · rfl
-        · rcases List.mem_cons.mp m1 with rfl | m2
-          · exact hφ
-          · exact allFOSigma1b_map_rename Fin.succ hΓ' _ m2)
+      have hΓ' : AllFOSigma1b _ := allP_tail hΓ
+      have hres := ih (allP_cons rfl (allP_cons hφ (allFOSigma1b_map_rename Fin.succ hΓ')))
         (allFOSigma1b_map_rename Fin.succ hΔ)
-      simp only [List.map_cons, toBussForm,
+      rw [List.map_cons, List.map_cons, toBussForm,
         map_toBussForm_rename Fin.succ (fun x hx => isBounded_of_isFOSigma1b (hΓ' x hx)),
         map_toBussForm_rename Fin.succ (fun x hx => isBounded_of_isFOSigma1b (hΔ x hx))] at hres
       exact .exSharpL hres
   | @exSharpR _ _ _ _ _ φ u _ _ ih1 ih2 =>
       have hφ : IsFOSigma1b φ = true := hΔ _ List.mem_cons_self
-      have hΔ' : AllFOSigma1b _ := fun δ hδ => hΔ δ (List.mem_cons_of_mem _ hδ)
-      have h1 := ih1 hΓ (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ rfl) (hΔ' _))
-      have h2 := ih2 hΓ (fun δ hδ => (List.mem_cons.mp hδ).elim
-        (fun e => e ▸ by rw [isFOSigma1b_subst]; exact hφ) (hΔ' _))
-      simp only [List.map_cons, toBussForm] at h1 h2
-      rw [toBussForm_subst _ (isBounded_of_isFOSigma1b hφ)] at h2
+      have hΔ' : AllFOSigma1b _ := allP_tail hΔ
+      have h1 := ih1 hΓ (allP_cons rfl hΔ')
+      have h2 := ih2 hΓ (allP_cons (by rw [isFOSigma1b_subst]; exact hφ) hΔ')
+      rw [List.map_cons, toBussForm] at h1
+      rw [List.map_cons, toBussForm_subst _ (isBounded_of_isFOSigma1b hφ)] at h2
       exact .exSharpR u (allSigma1b_map_toBussForm hΔ') h1 h2
   | @allSharpL _ _ _ _ _ φ u _ _ ih1 ih2 =>
       have hφ : IsFOSigma1b φ = true := hΓ _ List.mem_cons_self
-      have hΓ' : AllFOSigma1b _ := fun γ hγ => hΓ γ (List.mem_cons_of_mem _ hγ)
-      have h1 := ih1 hΓ' (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ rfl) (hΔ _))
-      have h2 := ih2 (fun γ hγ => (List.mem_cons.mp hγ).elim
-        (fun e => e ▸ by rw [isFOSigma1b_subst]; exact hφ) (hΓ' _)) hΔ
-      simp only [List.map_cons, toBussForm] at h1 h2
-      rw [toBussForm_subst _ (isBounded_of_isFOSigma1b hφ)] at h2
+      have hΓ' : AllFOSigma1b _ := allP_tail hΓ
+      have h1 := ih1 hΓ' (allP_cons rfl hΔ)
+      have h2 := ih2 (allP_cons (by rw [isFOSigma1b_subst]; exact hφ) hΓ') hΔ
+      rw [List.map_cons, toBussForm] at h1
+      rw [List.map_cons, toBussForm_subst _ (isBounded_of_isFOSigma1b hφ)] at h2
       exact .allSharpL u (allSigma1b_map_toBussForm hΔ) h1 h2
   | allSharpR _ ih =>
       have hφ : IsFOSigma1b _ = true := hΔ _ List.mem_cons_self
-      have hΔ' : AllFOSigma1b _ := fun δ hδ => hΔ δ (List.mem_cons_of_mem _ hδ)
-      have hres := ih
-        (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ rfl)
-          (allFOSigma1b_map_rename Fin.succ hΓ _))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hφ)
-          (allFOSigma1b_map_rename Fin.succ hΔ' _))
-      simp only [List.map_cons, toBussForm,
+      have hΔ' : AllFOSigma1b _ := allP_tail hΔ
+      have hres := ih (allP_cons rfl (allFOSigma1b_map_rename Fin.succ hΓ))
+        (allP_cons hφ (allFOSigma1b_map_rename Fin.succ hΔ'))
+      rw [List.map_cons, List.map_cons, toBussForm,
         map_toBussForm_rename Fin.succ (fun x hx => isBounded_of_isFOSigma1b (hΓ x hx)),
         map_toBussForm_rename Fin.succ (fun x hx => isBounded_of_isFOSigma1b (hΔ' x hx))] at hres
       exact .allSharpR (isSigma1b_toBussForm hφ) (allSigma1b_map_toBussForm hΔ') hres
@@ -3227,27 +3075,24 @@ theorem boundedFOS12_freeCutFree_to_s12 {h ctx : Nat} {Γ Δ : List (FOForm ctx)
   | allUL _ _ _ => cases hΓ _ List.mem_cons_self
   | allUR _ _ => cases hΔ _ List.mem_cons_self
   | pind φ t hφ _ _ ih1 ih2 =>
-      have hΔ' : AllFOSigma1b _ := fun δ hδ => hΔ δ (List.mem_cons_of_mem _ hδ)
+      have hΔ' : AllFOSigma1b _ := allP_tail hΔ
       have hb := isBounded_of_isFOSigma1b hφ
-      have h1 := ih1 hΓ (fun δ hδ => (List.mem_cons.mp hδ).elim
-        (fun e => e ▸ by rw [isFOSigma1b_subst]; exact hφ) (hΔ' _))
+      have h1 := ih1 hΓ (allP_cons (by rw [isFOSigma1b_subst]; exact hφ) hΔ')
       have h2 := ih2
-        (fun γ hγ => (List.mem_cons.mp hγ).elim
-          (fun e => e ▸ by rw [isFOSigma1b_subst]; exact hφ)
-          (allFOSigma1b_map_rename Fin.succ hΓ _))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hφ)
-          (allFOSigma1b_map_rename Fin.succ hΔ' _))
-      simp only [List.map_cons, toBussForm_subst _ hb,
+        (allP_cons (by rw [isFOSigma1b_subst]; exact hφ) (allFOSigma1b_map_rename Fin.succ hΓ))
+        (allP_cons hφ (allFOSigma1b_map_rename Fin.succ hΔ'))
+      rw [List.map_cons, toBussForm_subst _ hb] at h1
+      rw [List.map_cons, List.map_cons, toBussForm_subst _ hb,
         map_toBussForm_rename Fin.succ (fun x hx => isBounded_of_isFOSigma1b (hΓ x hx)),
-        map_toBussForm_rename Fin.succ (fun x hx => isBounded_of_isFOSigma1b (hΔ' x hx))] at h1 h2 ⊢
+        map_toBussForm_rename Fin.succ (fun x hx => isBounded_of_isFOSigma1b (hΔ' x hx))] at h2
+      rw [List.map_cons, toBussForm_subst _ hb]
       exact .pind (toBussForm φ) t (isSigma1b_toBussForm hφ) (allSigma1b_map_toBussForm hΔ') h1 h2
 
 /-- Mapping `ofBussForm` followed by `toBussForm` over a list recovers the original list. -/
-theorem map_toBussForm_ofBussForm {ctx : Nat} (l : List (BussForm ctx)) :
-    (l.map ofBussForm).map toBussForm = l := by
-  induction l with
-  | nil => rfl
-  | cons φ l ih => simp only [List.map_cons, toBussForm_ofBussForm, ih]
+theorem map_toBussForm_ofBussForm {ctx : Nat} : ∀ l : List (BussForm ctx),
+    (l.map ofBussForm).map toBussForm = l
+  | [] => rfl
+  | φ :: l => congrArg₂ List.cons (toBussForm_ofBussForm φ) (map_toBussForm_ofBussForm l)
 
 /-- **Full First-Order `S¹₂` Free-Cut Elimination into `S12Proof`:**
 Every unrestricted first-order `FOS12Proof BussBasicAx` of a `Σ₁ᵇ` sequent (even using arbitrary
