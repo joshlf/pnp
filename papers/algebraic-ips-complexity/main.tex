@@ -1,0 +1,315 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
+\usepackage[nameinlink,capitalise]{cleveref}
+
+% Theorem environments
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Lean 4 listing style
+\definecolor{leanbg}{HTML}{F8F9FA}
+\definecolor{leankw}{HTML}{005CC5}
+\definecolor{leancomment}{HTML}{6A737D}
+\definecolor{leanstring}{HTML}{22863A}
+\lstdefinelanguage{Lean4}{
+  morekeywords={theorem,lemma,def,structure,inductive,where,let,in,if,then,else,by,have,show,obtain,exact,intro,fun,Prop,Type,Nat,Bool,Int,Fin,List,Finset,Matrix,Set,noncomputable,private,open,namespace,end,match,with,refine,rw,simp,calc,rfl,decide,omega,ring,ext},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{leankw}\bfseries,
+  commentstyle=\color{leancomment}\itshape,
+  stringstyle=\color{leanstring},
+  backgroundcolor=\color{leanbg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.5em,
+  xrightmargin=0.5em,
+  aboveskip=0.6em,
+  belowskip=0.6em,
+  literate=
+    {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1
+    {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
+    {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
+    {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
+    {⊆}{{$\subseteq$}}1 {⊊}{{$\subsetneq$}}1 {·}{{$\cdot$}}1 {∑}{{$\sum$}}1 {∏}{{$\prod$}}1
+    {φ}{{$\varphi$}}1 {π}{{$\pi$}}1 {ι}{{$\iota$}}1 {ℚ}{{$\mathbb{Q}$}}1 {ℤ}{{$\mathbb{Z}$}}1
+}
+
+% Notation macros
+\newcommand{\VP}{\mathsf{VP}}
+\newcommand{\VNP}{\mathsf{VNP}}
+\newcommand{\mVP}{\mathsf{mVP}}
+\newcommand{\mVNP}{\mathsf{mVNP}}
+\newcommand{\IPS}{\mathsf{IPS}}
+\newcommand{\IPSLin}{\mathsf{IPS}_{\mathrm{LIN}}}
+\newcommand{\EF}{\mathrm{EF}}
+\newcommand{\PK}{\mathsf{PK}}
+\newcommand{\ACz}{\mathsf{AC}^0}
+\newcommand{\ACzF}{\ACz\text{-Frege}}
+\newcommand{\DAGRes}{\mathsf{DAGRes}}
+\newcommand{\TreeRes}{\mathsf{TreeRes}}
+\newcommand{\NS}{\mathsf{NS}}
+\newcommand{\PC}{\mathsf{PC}}
+\newcommand{\PHP}{\mathrm{PHP}}
+\newcommand{\PARITY}{\mathrm{PARITY}}
+\newcommand{\psim}{\le_p}
+\newcommand{\id}[1]{\ifmmode\text{\small\nolinkurl{#1}}\else{\small\nolinkurl{#1}}\fi}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\.}
+\makeatother
+
+\title{\textbf{Algebraic Proof Complexity ($\IPS$), Monotone Algebraic Separations ($\mVP \subsetneq \mVNP, \VP$), and Coefficient-Space Algebraic Natural Proofs in Lean~4}}
+
+\author{Josh Liebow-Feeser\thanks{Email: \texttt{hello@joshlf.com}. Portions of the Lean~4 formalization and manuscript drafting were carried out with AI assistance under human architectural direction, theorem specification review, and automated Lean~4 kernel auditing.}}
+
+\date{November 29, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a verified Lean~4 formalization uniting three pillars of algebraic complexity and algebraic proof complexity across seven self-contained modules totaling 18,926 lines and 1,369 kernel-checked declarations (959 choice-free; zero \texttt{sorry}s; zero custom axioms). First, we mechanize Grochow and Pitassi's Ideal Proof System ($\IPS$ and linear $\IPSLin$) over arbitrary commutative rings, proving unconditional soundness, polynomial simulations of Nullstellensatz ($\NS$), $\mathbb{F}_2$ Polynomial Calculus ($\PC$), Extended Frege ($\EF$), Hilbert Frege, and Gentzen $\PK$, $O(n^3)$ refutations of the pigeonhole principle ($\PHP_n$) over $\mathbb{Q}$, $O(m^8)$ refutations of 4D-grid Tseitin formulas over $\mathbb{F}_2$, unconditional strict $p$-dominance over $\TreeRes$, $\DAGRes$ (over $\mathbb{F}_2$), and $\ACzF$ (over $\mathbb{Q}$), and the conditional lower-bound reduction $\text{superpolynomial }\IPS \implies \VP \ne \VNP$ alongside a deterministic $\mathrm{PIT}$-oracle verification bridge to Cook--Reckhow optimality. Second, we formalize monotone versus general algebraic DAG circuits ($\mVP$, $\mVNP$, $\VP$), prove Hyafil--Jerrum--Snir balanced product-rectangle decomposition, establish Jerrum and Snir's unconditional exponential permanent lower bound ($\mVP \subsetneq \mVNP$), and formalize Valiant's exponential cancellation separation ($\mVP \subsetneq \VP$) via Bird's $O(n^4)$ division-free determinant circuit and Tutte's Directed Matrix-Tree Theorem for spanning arborescences. Third, we prove unconditional $2^k$ partial-derivative/partition-matrix rank lower bounds for set-multilinear and bounded-product depth-3 circuits, certify that minor-determinant distinguishers naturalize over coefficient space, prove the Forbes--Shpilka--Volk / Grochow--Kumar--Saks--Saraf algebraic natural proofs barrier and hitting-set dichotomy, derive quantitative Schwartz--Zippel $\mathbb{Z}/p\mathbb{Z}$ coefficient-space density alongside sparse evasion, and unify all five Boolean and algebraic barriers in one theorem. We conclude with an explicit audit of all conditional hypotheses, oracle abstractions, and choice footprints.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Algebraic complexity theory and propositional proof complexity meet at polynomial identity testing ($\mathrm{PIT}$): Grochow and Pitassi \citep{grochow2018ideal} proved that algebraic circuits certifying unsatisfiability as polynomial ideal combinations ($\IPS$) simultaneously $p$-simulate Extended Frege ($\EF$) and reduce superpolynomial proof-complexity lower bounds to Valiant's \citep{valiant1979completeness} $\VP \ne \VNP$ conjecture. At the same time, two complementary structural phenomena explain why unconditional lower bounds behave asymmetrically across algebraic models: forbidding cancellation yields unconditional exponential separations for monotone algebraic circuits ($\mVP \subsetneq \mVNP$ and $\mVP \subsetneq \VP$ \citep{valiant1980negation,jerrum1982exact}), whereas general rank-based algebraic lower bounds naturalize over polynomial coefficient space and collide with succinct hitting sets unless the algebraic natural proofs barrier is evaded \citep{forbes2018succinct,grochow2017towards}.
+
+Recent Lean~4 \citep{moura2021lean4} libraries have mechanized core algebraic algorithms and lower bounds, including \id{cslib-frontier} \citep{barrett2026cslib} (Nullstellensatz, Polynomial Calculus, Bird's division-free determinant \citep{bird2011simple}, Tutte's Directed Matrix-Tree theorem \citep{tutte1948dissection}, Ryser's permanent \citep{valiant1979completeness}, Nisan--Wigderson \citep{nisan1996lower} depth-3 bounds, Limaye--Srinivasan--Tavenas \citep{limaye2025superpolynomial} set-multilinear bounds, and input-space $\mathrm{PIT}$ hitting sets), \id{open-goat/pequalnp-proofs} \citep{mantinband2026pequalnp} (geometric complexity tools and Polynomial Calculus), \citet{riis2026degree} (degree profiles for $\NS$/$\PC$), and \id{mathlib4} \citep{mathlib2020lean}. Building on and crediting those components, we present seven audited Lean~4.34 modules in \texttt{joshlf/pnp}\footnote{Public repository at \url{https://github.com/joshlf/pnp} (commit \texttt{d5b322f}, Lean \texttt{v4.34.0}).} contributing:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Grochow--Pitassi $\IPS$ and conditional $\VP \ne \VNP$ (\cref{sec:ips}).} Straight-line algebraic DAG proofs $\IPS$ and $\IPSLin$ over arbitrary commutative rings, simulations of $\NS$, $\mathbb{F}_2$-$\PC$, $\EF$, Frege, and $\PK$, $O(n^3)$ $\PHP_n$ and Tseitin refutations, strict $p$-dominance over $\TreeRes$, $\DAGRes$, and $\ACzF$, Ryser's $\mathrm{Permanent} \in \VNP$, and the conditional $\VP \ne \VNP$ and $\mathrm{PIT}$-oracle optimality bridges.
+  \item \textbf{Monotone algebraic separations $\mVP \subsetneq \mVNP$ and $\mVP \subsetneq \VP$ (\cref{sec:monotone}).} Kronecker support equivalence, balanced rectangle decomposition, the $2^{\Omega(n)}$ permanent lower bound, and the $2^{\Omega(n)}$ spanning-arborescence lower bound contrasted against an explicit $O(n^4)$ general circuit using subtraction.
+  \item \textbf{Coefficient-space algebraic natural proofs and five-barriers synthesis (\cref{sec:alg-nat}).} Explicit monomial coefficient indexing, unconditional $2^k$ rank bounds, certified minor-determinant naturalization, the algebraic natural proofs barrier and finite hitting-set win--win dichotomy, Schwartz--Zippel $\mathbb{Z}/p\mathbb{Z}$ density and sparse evasion, and a unified Boolean $\times$ algebraic five-barriers theorem.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Main claims mapped to verified Lean~4 declarations in \texttt{PNP/} (\texttt{C-Free} denotes at most \texttt{[propext, Quot.sound]}).}
+\label{tab:claims}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.1cm} l >{\raggedright\arraybackslash}X c@{}}
+\toprule
+\textbf{Claim} & \textbf{Module (\texttt{PNP/})} & \textbf{Lean Declaration} & \textbf{C-Free?} \\
+\midrule
+$\IPS$ soundness \& $\NS$/$\mathbb{F}_2$-$\PC$ sim. & \id{IdealProofSystemCore} & \id{ips_cnf_sound}, \id{ips_p_simulates_ns}, \id{ips_p_simulates_f2pc} & Yes \\
+$O(n^3)$ $\PHP_n$, Tseitin, $\EF$ sim. & \id{IdealProofSystemSimulations} & \id{ips_proves_php_poly_size}, \id{ips_proves_gridTseitin_poly_size}, \id{ips_p_simulates_ef} & Yes \\
+$\PK$ sim. \& strict $p$-dominance & \id{IdealProofSystemAndValiant} & \id{ips_p_simulates_pkFrege}, \id{ips_strictly_stronger_than_ac0Frege_rat} & No \\
+$\mathrm{Permanent} \in \VNP$ \& $\IPS \to \VP \ne \VNP$ & \id{IdealProofSystemAndValiant} & \id{permanent_in_vnp}, \id{grochow_pitassi_ips_lb_implies_vp_ne_vnp} & Yes \\
+Balanced rect.\ decomp. & \id{MonotoneAlgebraicCore} & \id{balanced_monotone_rectangle_decomposition}, \id{mvp_subset_vp} & Yes \\
+$\mVP \subsetneq \mVNP$ & \id{JerrumSnirMonotoneSeparations} & \id{perm_monotone_exp_lower_bound}, \id{mvp_strict_subset_mvnp} & No \\
+$\mVP \subsetneq \VP$ & \id{JerrumSnirMonotoneSeparations} & \id{arborescenceGenCirc_spec}, \id{arborescence_monotone_exp_lower_bound}, \id{mvp_strict_subset_vp} & No \\
+Boolean vs.\ alg.\ monotone synth. & \id{JerrumSnirMonotoneSeparations} & \id{monotone_vs_general_boolean_and_algebraic_synthesis} & No \\
+Rank LBs \& naturalization & \id{AlgebraicNaturalProofsCore} & \id{setMultilinear_exp_lower_bound}, \id{rankMethod_is_algebraic_natural_proof} & No \\
+Alg.\ natural proofs \& evasion & \id{AlgebraicNaturalProofsBarrier} & \id{algebraic_natural_proofs_barrier}, \id{singleton_diagProd_useful_yet_evades_alg_natural_proof} & No \\
+Five-barriers grand synthesis & \id{AlgebraicNaturalProofsBarrier} & \id{five_barriers_p_vs_np_and_vp_synthesis} & No \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Architecture, Kernel Metrics, and Related Formalizations}
+\label{sec:arch}
+
+\cref{fig:arch} shows how the three published algebraic pillars connect to shared propositional, monotone-Boolean, and barrier modules, while \cref{tab:metrics} reports exact audited counts gathered from the Lean~4 kernel environment across all seven modules using \id{Lean.collectAxioms} and \id{Lean.isNoncomputable}. Of 1,369 audited declarations, 959 (70.1\%) avoid \id{Classical.choice}, 566 (41.3\%) depend on zero axioms (\texttt{\#[]}), 1,351 (98.7\%) are computable, and zero declarations contain \id{sorryAx} or custom axioms.
+
+\begin{figure}[htbp]
+\centering
+\noindent\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=black!65, rounded corners=3pt, fill=leanbg, align=center, font=\scriptsize, inner sep=5pt, text width=4.8cm, minimum height=1.25cm},
+  base/.style={draw=black!45, dashed, rounded corners=3pt, fill=white, align=center, font=\scriptsize, inner sep=4pt, text width=4.8cm, minimum height=1.0cm},
+  arr/.style={-{Stealth[length=5pt]}, semithick, draw=black!70}
+]
+  \node[base] (bbase) at (0, 2.1)   {\textbf{Propositional \& Frege Core}\\ \id{BussFregePHP}, \id{AC0FregePHPLowerBound},\\ \id{AC02FregeWRPBarrier}, \id{OptimalProofSystems}};
+  \node[base] (mbase) at (5.4, 2.1) {\textbf{Boolean Monotone Base}\\ \texttt{MonotoneKWAnd\allowbreak{}RazborovBarrier}\\ (\id{CLIQUE}, \id{PARITY})};
+  \node[base] (nbase) at (10.8, 2.1){\textbf{Four Boolean Barriers}\\ \texttt{Razborov\allowbreak{}UnprovabilityBarrier},\\ \texttt{Depth3TC0\allowbreak{}AndPRFFrontier}};
+
+  \node[box]  (ips)   at (0, 0)     {\textbf{Pillar I: Ideal Proof System}\\ \id{IdealProofSystemCore}, \id{Simulations},\\ \id{AndValiant} (9,663 LoC)};
+  \node[box]  (mono)  at (5.4, 0)   {\textbf{Pillar II: Monotone Algebra}\\ \id{MonotoneAlgebraicCore},\\ \texttt{JerrumSnir\allowbreak{}MonotoneSeparations} (5,499 LoC)};
+  \node[box]  (alg)   at (10.8, 0)  {\textbf{Pillar III: Alg.\ Natural Proofs}\\ \texttt{AlgebraicNatural\allowbreak{}ProofsCore},\\ \texttt{AlgebraicNatural\allowbreak{}ProofsBarrier} (3,764 LoC)};
+
+  \draw[arr] (bbase) -- (ips);
+  \draw[arr] (mbase) -- (mono);
+  \draw[arr] (nbase) -- (alg);
+\end{tikzpicture}%
+}%
+\caption{Module architecture linking shared Boolean/propositional foundations to the three algebraic pillars.}
+\label{fig:arch}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Audited Lean~4 metrics across the 7 Paper~6 modules (zero \texttt{sorry}s, zero custom axioms).}
+\label{tab:metrics}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}l r r r r r r r@{}}
+\toprule
+\textbf{Module (\texttt{PNP/})} & \textbf{LoC} & \textbf{Decls} & \textbf{\#[]} & \textbf{C-Free} & \textbf{Choice} & \textbf{Comp.} & \textbf{Noncomp.} \\
+\midrule
+\id{IdealProofSystemCore}          & 3,493 & 280 & 92  & 214 & 66  & 279 & 1 \\
+\id{IdealProofSystemSimulations}   & 3,320 & 75  & 13  & 45  & 30  & 75  & 0 \\
+\id{IdealProofSystemAndValiant}    & 2,850 & 148 & 45  & 125 & 23  & 148 & 0 \\
+\id{MonotoneAlgebraicCore}         & 2,053 & 327 & 179 & 244 & 83  & 327 & 0 \\
+\id{JerrumSnirMonotoneSeparations} & 3,446 & 185 & 99  & 141 & 44  & 185 & 0 \\
+\id{AlgebraicNaturalProofsCore}    & 3,191 & 280 & 138 & 190 & 90  & 266 & 14 \\
+\id{AlgebraicNaturalProofsBarrier} & 573   & 74  & 0   & 0   & 74  & 71  & 3 \\
+\midrule
+\textbf{Total (7 modules)}         & \textbf{18,926} & \textbf{1,369} & \textbf{566} & \textbf{959} & \textbf{410} & \textbf{1,351} & \textbf{18} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Related Formalizations.}
+Several Lean~4 libraries formalize core algebraic components that our work builds on and credits explicitly. \id{mathlib4} \citep{mathlib2020lean} provides \id{MvPolynomial}, \id{Matrix.det}, \id{Matrix.permanent}, \id{schwartz_zippel_totalDegree}, and Bird's division-free determinant algorithm \citep{bird2011simple} (\id{BirdDet}). \id{cslib-frontier} \citep{barrett2026cslib} mechanizes Hilbert Nullstellensatz (\texttt{Nullstellensatz/Proof.lean}), Polynomial Calculus (\texttt{PolynomialCalculus/*}), Bird's determinant circuit (\texttt{Circuit/Bird.lean}), Tutte's weighted Directed Matrix-Tree theorem \citep{tutte1948dissection} (\texttt{Digraph/MatrixTree.lean}), Ryser's permanent (\texttt{Data/Matrix/Ryser.lean}), general $\VP$/$\VNP$ (\texttt{Circuit/Arithmetic/*}), Nisan--Wigderson depth-3 lower bounds (\texttt{DepthThree.lean}), Limaye--Srinivasan--Tavenas set-multilinear lower bounds (\texttt{SetMultilinearLowerBound.lean}), and input-space $\mathrm{PIT}$ hitting sets (\texttt{HittingSet/*}). \citet{mantinband2026pequalnp} (\id{open-goat/pequalnp-proofs}) mechanize Polynomial Calculus and Geometric Complexity Theory helpers (\texttt{Gct/*}), and \citet{riis2026degree} proves uniform $\NS$/$\PC$ degree lower bounds. Independent formalizations of Bird/Berkowitz determinants also exist in Coq (\texttt{CoqEAL}) and Isabelle/AFP (\texttt{Kirchhoff\_Matrix\_Tree}, \texttt{Berkowitz}).
+
+To our knowledge, no prior formalization in Lean~4 or other interactive theorem provers mechanizes Grochow--Pitassi's Ideal Proof System ($\IPS$ and $\IPSLin$) with simulations of $\EF$/Frege/$\PK$ and the conditional $\VP \ne \VNP$ bridge, the monotone algebraic classes $\mVP$/$\mVNP$ with Jerrum--Snir's $\mVP \subsetneq \mVNP$ and $\mVP \subsetneq \VP$ separations, or Forbes--Shpilka--Volk / Grochow--Kumar--Saks--Saraf coefficient-space algebraic natural proofs, certified rank naturalization, and the hitting-set win--win dichotomy.
+
+\section{Grochow--Pitassi Ideal Proof System and Conditional \texorpdfstring{$\VP \ne \VNP$}{VP != VNP}}
+\label{sec:ips}
+
+In \id{IdealProofSystemCore}, straight-line algebraic DAG circuits \texttt{AlgCircuit R n} over any commutative ring $R$ support \id{const}, \id{var}, \id{add}, and \id{mul} gates with gate count \id{size}, syntactic formal degree \id{formalDegree}, and universal homomorphism evaluation \id{evalHom}. Formal polynomial vanishing \texttt{IsZeroPoly C} (requiring \texttt{C.evalHom}~$\iota$~\texttt{x = 0} in every $R$-algebra $S$) is proved equivalent to zero equality in \texttt{MvPolynomial (Fin n) R} (\id{AlgCircuit.isZeroPoly_iff_toMvPoly_eq_zero}). In particular, \id{boolAxiom_not_isZeroPoly_zmod2} separates formal vanishing from pointwise vanishing on $\mathbb{Z}/2\mathbb{Z}$ by showing $x^2 - x$ vanishes on every point of $\mathbb{Z}/2\mathbb{Z}$ while remaining nonzero as a formal polynomial.
+
+\begin{definition}[Grochow--Pitassi $\IPS$ and $\IPSLin$]
+\label{def:ips}
+Given polynomial axioms $f_1, \dots, f_m$ in variables $x_1, \dots, x_n$, an \texttt{IPSProof R axioms} is an algebraic circuit $C(x, y, z)$ satisfying the two formal polynomial identities
+\[
+  C(x, 0, 0) = 0 \qquad\text{and}\qquad C\bigl(x,\, f_1(x), \dots, f_m(x),\, x_1^2 - x_1, \dots, x_n^2 - x_n\bigr) = 1.
+\]
+A linear $\IPSLin$ certificate (\texttt{LinearIPSProof R axioms}) restricts $C$ to $\sum_{j=1}^m G_j(x) y_j + \sum_{i=1}^n H_i(x) z_i$ for explicit multiplier circuits $G_j, H_i$.
+\end{definition}
+
+Over every nontrivial commutative ring $R$, \id{ips_sound} and \id{ips_cnf_sound} prove soundness constructively in \texttt{[propext, Quot.sound]} by substituting any Boolean root of $f_1, \dots, f_m$ into $C$, collapsing $C(x, f(x), x^2-x)$ to $C(x,0,0)=0$ against $1$. Using a unified DAG builder invariant tracking \id{PureInX} and \id{LinearInYZ} wires, \id{IdealProofSystemCore}, \id{Simulations}, and \id{AndValiant} prove:
+
+\begin{theorem}[$\IPS$ Simulations, Explicit Refutations, and Strict Dominance]
+\label{thm:ips-sim}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Algebraic systems:} Over every commutative ring $R$, $\IPS$ and $\IPSLin$ $p$-simulate sparse Nullstellensatz (\id{ips_p_simulates_ns}, size $\le 20(n+4)|\pi|$ for $\IPS$ and $\le 4(n+4)|\pi|$ for $\IPSLin$). Over $\mathbb{F}_2$, multilinear Polynomial Calculus compiles to cubic-size $\IPS$ and $\IPSLin$ (\id{ips_p_simulates_f2pc}, size $\le 9|\pi|^3 + n + 4$).
+  \item \emph{Propositional Frege and $\EF$:} Over every nontrivial commutative ring $R$, both \texttt{ipsCNFSystem R} and \texttt{linearIPSCNFSystem R} $p$-simulate $\EF$ (\id{ips_p_simulates_ef}, linear gate overhead $\le 9|\pi|_{\mathrm{sym}} + 4n + 4$ for $\IPS$), Hilbert Frege (\id{ips_p_simulates_frege}), and Gentzen $\PK$ (\id{ips_p_simulates_pkFrege}).
+  \item \emph{Explicit $\PHP_n$ and Tseitin refutations:} $\PHP_n$ admits an $O(n^3)$-gate $\IPS$ refutation over $\mathbb{Q}$ of size $\le 49(n+2)^3$ (\id{ips_proves_php_poly_size}) and an $\IPSLin$ refutation of size $\le 512(n+2)^6$ (\id{linearIPS_proves_php_poly_size}). On the 4D grid of side $m \ge 2$, odd-charge Tseitin formulas admit $\NS$ ($\le 2048\, m^4$), $\IPSLin$, and $\IPS$ ($\le 2^{20} m^8$) refutations over $\mathbb{F}_2$ (\id{ips_proves_gridTseitin_poly_size}).
+  \item \emph{Unconditional strict $p$-dominance:} Composing upper bounds with $\TreeRes$, $\DAGRes$, and $\ACzF$ lower bounds \citep{pitassi1993exponential} yields unconditional strict $p$-dominance of $\IPS$ and $\IPSLin$ over $\TreeRes$ over $\mathbb{Q}$ (\id{ips_strictly_stronger_than_treeRes_rat}), $\DAGRes$ over $\mathbb{F}_2$ (\id{ips_strictly_stronger_than_dagRes_zmod2}), and every fixed depth-$d$ $\ACzF$ system over $\mathbb{Q}$ (\id{ips_strictly_stronger_than_ac0Frege_rat}).
+\end{enumerate}
+\end{theorem}
+
+For Valiant's \citep{valiant1979completeness} algebraic classes in \id{IdealProofSystemAndValiant}, a formal polynomial family \texttt{PolyFamily R} lies in \texttt{InVP R} if it has polynomial-size, polynomial-formal-degree \texttt{AlgCircuit R} circuits, in \texttt{InAlgPolySize R} if it drops the formal-degree bound ($\VP_{\mathrm{nb}}$), and in \texttt{InVNP R} if it is a hypercube sum over $\{0,1\}^{w(n)}$ of a polynomial-size, polynomial-degree verifier circuit. Ryser's inclusion-exclusion formula proves \id{permanent_in_vnp}. Applying Boolean-cube Lagrange interpolation and first-falsified-clause telescoping constructs the canonical $\VNP$ certificate family \texttt{canonicalIPSVNPFamily R F} for any explicit polynomial-size unsatisfiable CNF family $F$:
+
+\begin{theorem}[Conditional $\VP \ne \VNP$ and $\mathrm{PIT}$-Oracle Optimality Bridges]
+\label{thm:ips-vp}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Grochow--Pitassi Theorem~3.1:} If any explicit polynomial-size unsatisfiable CNF family $F$ requires superpolynomial $\IPS$ refutations (\texttt{RequiresSuperpolyIPS R F}), then \texttt{canonicalIPSVNPFamily R F} lies in $\VNP \setminus \VP_{\mathrm{nb}}$ and hence $\VP \ne \VNP$ (\texttt{grochow\_pitassi\_ips\_\allowbreak{}lb\_implies\_vp\_ne\_vnp}, in \texttt{[propext, Quot.sound]}); the same conclusion follows from superpolynomial bounds on polynomial-formal-degree $\IPS$ (\texttt{grochow\_pitassi\_polyDeg\_\allowbreak{}ips\_lb\_implies\_vp\_ne\_vnp}).
+  \item \emph{Deterministic $\mathrm{PIT}$ verification and optimality:} Given an exact polynomial-identity oracle \texttt{PITOracle R}, two calls in \id{pitChecksIPS} decide $\IPS$ validity soundly for \id{unSatWord} (\texttt{pitChecksIPS\_\allowbreak{}sound\_unSatWord}), linking polynomial-bounded $\IPS$ verifiers directly to Cook--Reckhow \citep{cook1979relative} and Kraj\'i\v{c}ek--Pudl\'ak optimality (\texttt{ips\_\allowbreak{}cookReckhow\_\allowbreak{}optimality\_\allowbreak{}bridge} and \texttt{ips\_\allowbreak{}hierarchy\_\allowbreak{}synthesis}).
+\end{enumerate}
+\end{theorem}
+
+\section{Monotone Algebraic Separations (\texorpdfstring{$\mVP \subsetneq \mVNP$ and $\mVP \subsetneq \VP$}{mVP < mVNP and mVP < VP})}
+\label{sec:monotone}
+
+\id{MonotoneAlgebraicCore} formalizes monotone straight-line DAG circuits \texttt{MonotoneAlgCirc N} with nonnegative \id{Nat} constants and $\{+, \times\}$ gates alongside general ring circuits \texttt{GenAlgCirc R N} permitting subtraction. Because monotone circuits exhibit zero cancellation, \texttt{monomialSupport C} tracks exact positive-coefficient monomials ($m \in \texttt{monomialSupport C} \iff 0 < \texttt{monotoneCoeff C m}$), and Kronecker substitution proves \id{monomialSupport_eq_of_eval_int}: any well-formed \id{MonotoneAlgCirc} agreeing pointwise on $\mathbb{Z}^N$ with a formal monotone polynomial has identical formal support.
+
+Extending Hyafil \citep{hyafil1979parallel} and Jerrum--Snir \citep{jerrum1982exact}, \id{balanced_monotone_rectangle_decomposition} proves constructively in \texttt{[propext, Quot.sound]} that for every well-formed circuit $C$ and degree $d \ge 2$, the degree-$d$ homogeneous slice of \texttt{monomialSupport C} is an exact union of at most $2 \cdot |C| \cdot d$ nonempty Minkowski-sum rectangles $A_k + B_k$, where $A_k$ is homogeneous of balanced degree $d_k \in [\lceil d/3 \rceil, \lfloor 2d/3 \rfloor]$ and $B_k$ has degree $d - d_k$. Defining Valiant-style classes \id{InMVP}, \id{InMVNP}, and \id{InVP} (with $\mVP \subseteq \VP$ via \id{mvp_subset_vp} and $\mVP \subseteq \mVNP$ via \id{mvp_subset_mvnp}), \id{JerrumSnirMonotoneSeparations} establishes both classic separations unconditionally:
+
+\begin{theorem}[Monotone Algebraic Separations $\mVP \subsetneq \mVNP$ and $\mVP \subsetneq \VP$]
+\label{thm:monotone}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Permanent lower bound and $\mVP \subsetneq \mVNP$:} On any nonempty product rectangle $A + B \subseteq \mathrm{permSupport}(n)$ with $A$ homogeneous of degree $k$, permutation orthogonality forces every $a \in A$ to share a fixed $k$-row set and $k$-column set (\id{perm_rect_card_le}), bounding $|A + B| \le k!(n-k)!$. Therefore, any monotone algebraic circuit computing the $n \times n$ permanent ($n \ge 2$) satisfies $\binom{n}{\lceil n/3 \rceil} \le 2|C|n$ and $2^{\lceil n/3 \rceil} \le 2|C|n$ (\id{perm_monotone_exp_lower_bound}), while a cubic monotone hypercube verifier puts \id{permFamily} in $\mVNP$, proving $\mVP \subsetneq \mVNP$ (\id{mvp_strict_subset_mvnp}).
+  \item \emph{Exponential power of subtraction and $\mVP \subsetneq \VP$:} Compiling Bird's \citep{bird2011simple} $O(n^4)$ division-free determinant circuit into \id{GenAlgCirc} and proving Tutte's \citep{tutte1948dissection} Directed Matrix-Tree Theorem (\id{det_reducedDirLaplacian_eq_arb}) places the spanning-arborescence polynomial \id{arborescenceFamily} on $K_{n+1}$ inside $\VP$ with $\le 8(n+1)^4$ gates (\id{arborescenceGenCirc_spec}). Conversely, excluding directed 2-cycles across degree-$k$ and degree-$(n-k)$ subforests yields $n^n |A+B| \le (n^2 - k(n-k))^n$ (\id{arb_rect_card_bound}), forcing $2^{\lfloor n/3 \rfloor} \le 2n^2 |C|$ for every monotone circuit (\id{arborescence_monotone_exp_lower_bound}) and proving $\mVP \subsetneq \VP$ (\id{mvp_strict_subset_vp}).
+\end{enumerate}
+\end{theorem}
+
+\cref{fig:mono-synth} shows the top-level synthesis theorem contrasting Boolean negation separations ($\mathrm{CLIQUE}$, $\PARITY$) directly with algebraic permanent and cancellation separations.
+
+\begin{figure}[t]
+\begin{lstlisting}
+theorem monotone_vs_general_boolean_and_algebraic_synthesis :
+    (∀ t n : Nat, 2 ≤ t → 256 * t ^ 8 ≤ n →
+      ∀ C : MonotoneCircuit (n * n), ComputesClique n (t ^ 2 + 1) C → 2 ^ t ≤ C.size) ∧
+    (∀ m : Nat, 2 ≤ m →
+      (parityInterpCircuit m).size = 4 * m ∧ (∀ x, (parityInterpCircuit m).eval x = parityFn m x) ∧
+      ∀ C : MonotoneCircuit m, 2 ^ (m - 2) ≤ (Finset.univ.filter (fun x => C.eval x ≠ parityFn m x)).card) ∧
+    ((∀ F, InMVP F → InMVNP F) ∧ (∃ F, F.IsMonotone ∧ InMVNP F ∧ ¬ InMVP F) ∧
+      ∀ n, 2 ≤ n → ∀ C : MonotoneAlgCirc (n * n), C.WellFormed →
+        (∀ x, evalMonotone C x = permFamily.eval n x) → 2 ^ ((n + 2) / 3) ≤ 2 * C.size * n) ∧
+    ((∀ F, InMVP F → InVP F) ∧ (∃ F, F.IsMonotone ∧ InVP F ∧ ¬ InMVP F) ∧
+      (∀ n, (arborescenceGenCirc n).WellFormed ∧ (arborescenceGenCirc n).size ≤ 8 * (n + 1) ^ 4 ∧
+        ∀ x, evalGen (arborescenceGenCirc n) x = arborescenceFamily.eval n x) ∧
+      ∀ n, 2 ≤ n → ∀ C : MonotoneAlgCirc (n * (n + 1)), C.WellFormed →
+        (∀ x, evalMonotone C x = arborescenceFamily.eval n x) → 2 ^ (n / 3) ≤ 2 * n ^ 2 * C.size)
+\end{lstlisting}
+\caption{Unified Boolean vs.\ algebraic monotone complexity synthesis in \texttt{PNP/JerrumSnirMonotoneSeparations.lean}.}
+\label{fig:mono-synth}
+\end{figure}
+
+\section{Coefficient-Space Algebraic Natural Proofs and Five-Barriers Synthesis}
+\label{sec:alg-nat}
+
+Following Nisan \citep{nisan1991lower}, Nisan--Wigderson \citep{nisan1996lower}, Raz \citep{raz2009multilinear}, Forbes--Shpilka--Volk \citep{forbes2018succinct}, and Grochow--Kumar--Saks--Saraf \citep{grochow2017towards}, \id{AlgebraicNaturalProofsCore} enumerates all $n$-variate monomials of total degree $\le d$ via \texttt{allBoundedExps n d} of size $\texttt{monomialDim n d} \le (n+1)^d$, defining the coefficient-vector bijection \id{coeffVec} and \id{polyOfCoeffVec}. Formalizing partial-derivative and partition matrices (\id{partitionMatrix}, \id{partialDerivMatrix}) over arbitrary fields $F$ yields two unconditional exponential rank lower bounds:
+\begin{itemize}[leftmargin=1.5em]
+  \item Every set-multilinear circuit \texttt{SetMultilinearCirc F k} computing $\prod_{i=1}^k (1 + x_i y_i)$ requires size $\ge 2^k$ (\id{setMultilinear_exp_lower_bound}).
+  \item Computing $\prod_{i=1}^k \sum_{b=0}^7 x_{i,b} y_{i,b}$ with any bounded-product-degree homogeneous depth-3 $\Sigma\Pi\Sigma$ circuit \id{Depth3SPS} requires size $\ge 2^k$ (\texttt{homogeneous\_depth3\_\allowbreak{}exp\_lower\_bound}).
+\end{itemize}
+Embedding Bird's \citep{bird2011simple} determinant circuit on the top-left $(r+1)\times(r+1)$ minor of \texttt{partitionMatrix k P} yields \id{minorDetDAG}, and \id{rankMethod_is_algebraic_natural_proof} proves that its polynomial $D$ over coefficient space $\texttt{MonomialBound (2*k) d}$ is nonzero, vanishes on every set-multilinear circuit of size $\le r$, and has an algebraic DAG circuit of size $\le 4(r+1)^4 + 5(r+1)^3 + (r+1)^2 + 2$ and degree $\le r + 1$.
+
+In \id{AlgebraicNaturalProofsBarrier}, an \texttt{AlgNaturalProof F n d C D\_class} packages a nonzero distinguisher $D \in \mathcal{D}_{\mathrm{class}}$ on coefficient space vanishing on all degree-$\le d$ polynomials in $\mathcal{C}$, while a \id{SuccinctHittingSet} (or \id{AlgebraicPRG}) supplies points inside $\mathcal{C}$ hitting every nonzero $D \in \mathcal{D}_{\mathrm{class}}$:
+
+\begin{theorem}[Algebraic Natural Proofs Barrier, Dichotomy, Density, and Five Barriers]
+\label{thm:alg-nat}
+In \id{AlgebraicNaturalProofsBarrier}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Barrier and hitting-set dichotomy:} Any \id{SuccinctHittingSet} or \id{AlgebraicPRG} for $\mathcal{D}_{\mathrm{class}}$ inside $\mathcal{C}$ precludes every $\mathcal{D}_{\mathrm{class}}$-constructive algebraic natural proof against $\mathcal{C}$ (\id{algebraic_natural_proofs_barrier}, \id{vp_algebraic_natural_proofs_barrier}). Generally, \id{AlgNaturalProof} exists iff \id{UniversalHittingSet} fails (\id{alg_natural_proof_iff_no_universal_hitting_set}); over any finite distinguisher list \id{Ds}, either an algebraic natural proof exists or a finite \id{SuccinctHittingSet} of size $\le |\id{Ds}|$ exists (\id{alg_natural_proof_or_finite_hitting_set_dichotomy}).
+  \item \emph{Schwartz--Zippel density and sparse evasion:} Over $\mathbb{Z}/p\mathbb{Z}$ for prime $p$, every nonzero distinguisher of degree $\le d_D$ is nonzero on at least a $(1 - d_D/p)$ fraction of coefficient vectors (\id{algNaturalProof_dense_over_zmod}), yielding $\ge 50\%$ Boolean-style coefficient density \id{LargeCoeffDensity} whenever $2 d_D \le p$ (\id{algNaturalProof_implies_half_coeff_density}). Conversely, for $p \ge 3$, $d \ge 2k$, and $r < 2^k$, the singleton property $Q = \texttt{diagProdPoly k (ZMod p)}$ separates from \id{SetMultilinearSizeClass} yet evades every nonzero distinguisher of degree $\le p - 2$ (\id{singleton_diagProd_useful_yet_evades_alg_natural_proof}).
+  \item \emph{Unified Boolean $\times$ algebraic synthesis:} \id{five_barriers_p_vs_np_and_vp_synthesis} conjoins four Boolean barriers (relativization, Boolean natural proofs \citep{razborov1997natural}, algebrization, bounded-arithmetic unprovability), the depth-3 $\mathsf{TC}^0$ natural-proofs barrier, unconditional rank lower bounds, certified rank naturalization, and the algebraic natural proofs barrier, dichotomy, and density bridge in one theorem.
+\end{enumerate}
+\end{theorem}
+
+\section{Limitations, Formalization Boundaries, and Conclusion}
+\label{sec:limits}
+
+An accurate accounting of these seven modules requires highlighting five formalization boundaries:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{No open complexity conjectures resolved.} Neither $\VP \ne \VNP$ nor superpolynomial $\IPS$ lower bounds are proved unconditionally: \cref{thm:ips-vp} takes \texttt{RequiresSuperpolyIPS R F} or \texttt{Requires\allowbreak{}SuperpolyPolyDegIPS R F} as an explicit hypothesis.
+  \item \emph{$\mathrm{PIT}$-oracle abstraction.} While \id{pitChecksIPS_sound_unSatWord} proves soundness of $\IPS$ verification over \id{unSatWord}, polynomial-time Cook--Reckhow verification in \id{ips_cookReckhow_optimality_bridge} assumes an abstract deterministic \texttt{PITOracle R}, matching the open status of deterministic $\mathrm{PIT} \in \mathsf{P}$.
+  \item \emph{Specialized circuit representations across pillars.} Each pillar uses a tailored AST suited to its proofs---\id{AlgCircuit} in \id{IdealProofSystem*}, \id{MonotoneAlgCirc} and \id{GenAlgCirc} over $\mathbb{Z}/\mathbb{N}$ in \id{MonotoneAlgebraic*}, and \id{ArithDAG} with \id{MvPolynomial} semantics in \id{AlgebraicNaturalProofs*}---all proved faithful to \id{MvPolynomial} or formal ring evaluation.
+  \item \emph{Ground-ring scope in monotone bounds.} Whereas $\IPS$ soundness, simulations, and Ryser's $\mathrm{Permanent} \in \VNP$ hold over arbitrary commutative rings $R$, \id{perm_monotone_exp_lower_bound} and \id{arborescence_monotone_exp_lower_bound} quantify over well-formed monotone circuits agreeing pointwise on $\mathbb{Z}^N$.
+  \item \emph{Choice and computability footprint.} Overall 959/1,369 declarations (70.1\%) are choice-free and 1,351/1,369 (98.7\%) are computable. Inside \id{AlgebraicNaturalProofsBarrier}, all 74 declarations inherit \id{Classical.choice} from \id{Set}, \id{Classical.decPred} in \id{LargeCoeffDensity}/\id{CoeffSparseProp}, and Mathlib's \id{schwartz_zippel_totalDegree}.
+\end{enumerate}
+
+Grounded in 18,926 lines of Lean~4 across shared CNF, circuit, and polynomial semantics, these seven audited modules establish an integrated formal bridge connecting Grochow--Pitassi $\IPS$ proof complexity, unconditional monotone algebraic separations, and coefficient-space algebraic natural proofs.
+
+\FloatBarrier
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
