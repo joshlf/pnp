@@ -1,7 +1,6 @@
-✔ [3301/3306] Built PNP.BussPudlakLiarGameCore (12s)
-✔ [3302/3306] Built PNP.BussPudlakGameToFrege (24s)
-✔ [3303/3306] Built PNP.BussPudlakFregeGameEquiv (17s)
-✔ [3304/3306] Built PNP (4.3s)
-ℹ [3305/3306] Built PNP.AxiomAudit (173s)
-info: PNP/AxiomAudit.lean:491:0: AXIOM_AUDIT_OK declarations=159562 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3306 jobs).
+✔ [3305/3309] Built PNP.HerbrandAndCutFreeLKCore (14s)
+✔ [3306/3309] Built PNP.StatmanOrevkovNonelementarySpeedup (16s)
+✔ [3307/3309] Built PNP (3.7s)
+ℹ [3308/3309] Built PNP.AxiomAudit (151s)
+info: PNP/AxiomAudit.lean:494:0: AXIOM_AUDIT_OK declarations=160460 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3309 jobs).

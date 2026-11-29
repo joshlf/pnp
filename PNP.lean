@@ -372,6 +372,7 @@ import PNP.OracleRawProgramLimit
 import PNP.OracleTapeMachine
 import PNP.OracleTapePrimitive
 import PNP.OracleTrigger
+import PNP.OrderingPrincipleSeparation
 import PNP.PV1BoundedArithmetic
 import PNP.ParallelKtAndWeakProofBarrier
 import PNP.ParisWilkieAC0FregeCore
@@ -411,6 +412,8 @@ import PNP.RazborovUnprovabilityBarrier
 import PNP.RazborovUnprovabilityCore
 import PNP.ReadingTranslation
 import PNP.RegisterMachineBlock
+import PNP.RegularResAndROBP
+import PNP.RegularVsDAGResolution
 import PNP.ReifiedPartrec
 import PNP.RelativizedBoundedArithmeticCore
 import PNP.RelativizedBoundedArithmeticKPT

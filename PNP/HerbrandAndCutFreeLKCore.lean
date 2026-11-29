@@ -53,9 +53,6 @@ constructively over `[propext, Quot.sound]` without `Classical.choice`.
      `∀x (P(x) → Q(f(x))), ∀x (¬P(x) → Q(g(x))) ⊢ ∃y Q(y)` (`concrete_herbrand_two_witness_example`).
 -/
 
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-
 namespace PNP.HerbrandAndCutFreeLKCore
 
 private theorem congr2 {α β γ : Type} (f : α → β → γ) {a₁ a₂ : α} {b₁ b₂ : β}
@@ -354,7 +351,7 @@ mutual
         rcases Decidable.em (i < k) with hlt | hnlt
         · simp only [hlt, ↓reduceIte, FOTerm.lcAt, decide_eq_true_eq]
         · rcases Decidable.em (i = k) with heq | hne'
-          · simp only [hnlt, heq, Nat.lt_irrefl, ↓reduceIte, hu]
+          · simp only [heq, Nat.lt_irrefl, ↓reduceIte, hu]
           · simp only [hnlt, hne', ↓reduceIte, FOTerm.lcAt, decide_eq_true_eq]
             omega
     | .fvar _, _ => rfl
@@ -414,7 +411,7 @@ mutual
         rcases Decidable.em (i < k) with hlt | hnlt
         · simp only [hlt, ↓reduceIte] at h; cases h
         · rcases Decidable.em (i = k) with heq | hne
-          · simp only [hnlt, heq, Nat.lt_irrefl, ↓reduceIte] at h
+          · simp only [heq, Nat.lt_irrefl, ↓reduceIte] at h
             exact Or.inr h
           · simp only [hnlt, hne, ↓reduceIte] at h
             cases h
@@ -625,28 +622,36 @@ def FOLKProof.maxSeqNode {sig : FOSig} {allowCut : Bool} {Γ Δ : List (FOForm s
   | .implL _ _ d₁ d₂ | .cut _ _ d₁ d₂ =>
       Nat.max (1 + sequentSize Γ Δ) (Nat.max d₁.maxSeqNode d₂.maxSeqNode)
 
+private theorem FOLKProof.proofSize_step₁ {s p l m B : Nat}
+    (h : Nat.max s m ≤ B) (ih : m ≤ B → p ≤ l * B) : s + p ≤ (l + 1) * B := by
+  have ⟨hs, hm⟩ := Nat.max_le.mp h
+  rw [Nat.add_mul, Nat.one_mul, Nat.add_comm s p]
+  exact Nat.add_le_add (ih hm) hs
+
+private theorem FOLKProof.proofSize_step₂ {s p₁ l₁ m₁ p₂ l₂ m₂ B : Nat}
+    (h : Nat.max s (Nat.max m₁ m₂) ≤ B)
+    (ih₁ : m₁ ≤ B → p₁ ≤ l₁ * B) (ih₂ : m₂ ≤ B → p₂ ≤ l₂ * B) :
+    (s + p₁) + p₂ ≤ ((l₁ + l₂) + 1) * B := by
+  have ⟨hs, hm⟩ := Nat.max_le.mp h
+  have ⟨hm₁, hm₂⟩ := Nat.max_le.mp hm
+  rw [Nat.add_mul _ 1 B, Nat.one_mul, Nat.add_mul, Nat.add_assoc s, Nat.add_comm s]
+  exact Nat.add_le_add (Nat.add_le_add (ih₁ hm₁) (ih₂ hm₂)) hs
+
 /-- Bounding `maxSeqNode` by `B` yields `π.proofSize ≤ π.proofLines * B`. -/
 theorem FOLKProof.proofSize_le_proofLines_mul {sig : FOSig} {allowCut : Bool} {B : Nat} :
     ∀ {Γ Δ : List (FOForm sig)} (π : FOLKProof allowCut Γ Δ),
       π.maxSeqNode ≤ B → π.proofSize ≤ π.proofLines * B
-  | _, _, .ax _ _ _, h | _, _, .botL _ _, h | _, _, .topR _ _, h => by
-      simp only [FOLKProof.proofSize, FOLKProof.proofLines, Nat.one_mul]; exact h
+  | _, _, .ax _ _ _, h | _, _, .botL _ _, h | _, _, .topR _ _, h =>
+      (Nat.one_mul B).symm ▸ h
   | _, _, .weakL _ d, h | _, _, .weakR _ d, h | _, _, .contrL _ d, h | _, _, .contrR _ d, h
   | _, _, .permL _ _ _ _ d, h | _, _, .permR _ _ _ _ d, h
   | _, _, .negL _ d, h | _, _, .negR _ d, h | _, _, .conjL _ _ d, h | _, _, .disjR _ _ d, h
   | _, _, .implR _ _ d, h | _, _, .allL _ _ _ d, h | _, _, .allR _ _ _ _ _ d, h
-  | _, _, .exL _ _ _ _ _ d, h | _, _, .exR _ _ _ d, h => by
-      simp only [FOLKProof.maxSeqNode, Nat.max_le] at h
-      have ih := d.proofSize_le_proofLines_mul h.2
-      simp only [FOLKProof.proofSize, FOLKProof.proofLines, Nat.add_mul, Nat.one_mul]
-      omega
+  | _, _, .exL _ _ _ _ _ d, h | _, _, .exR _ _ _ d, h =>
+      proofSize_step₁ h d.proofSize_le_proofLines_mul
   | _, _, .conjR _ _ d₁ d₂, h | _, _, .disjL _ _ d₁ d₂, h
-  | _, _, .implL _ _ d₁ d₂, h | _, _, .cut _ _ d₁ d₂, h => by
-      simp only [FOLKProof.maxSeqNode, Nat.max_le] at h
-      have ih₁ := d₁.proofSize_le_proofLines_mul h.2.1
-      have ih₂ := d₂.proofSize_le_proofLines_mul h.2.2
-      simp only [FOLKProof.proofSize, FOLKProof.proofLines, Nat.add_mul, Nat.one_mul]
-      omega
+  | _, _, .implL _ _ d₁ d₂, h | _, _, .cut _ _ d₁ d₂, h =>
+      proofSize_step₂ h d₁.proofSize_le_proofLines_mul d₂.proofSize_le_proofLines_mul
 
 /-- Gentzen `cutRank` of an `FOLKProof` (`0` if no cuts occur; otherwise `max (A.rank + 1)` over
 all cut formulas `A` in the derivation). -/
@@ -665,27 +670,30 @@ def FOLKProof.cutRank {sig : FOSig} {allowCut : Bool} :
 /-- Every `FOLKProof` has at least one inference line (`1 ≤ π.proofLines`). -/
 theorem FOLKProof.proofLines_pos {sig : FOSig} {allowCut : Bool} {Γ Δ : List (FOForm sig)}
     (π : FOLKProof allowCut Γ Δ) : 1 ≤ π.proofLines := by
-  cases π <;> simp only [FOLKProof.proofLines] <;> omega
+  cases π <;> exact Nat.succ_pos _
+
+private theorem FOLKProof.proofLines_step₁ {s p l : Nat} (hl : l ≤ p) :
+    l + 1 ≤ (1 + s) + p := by
+  rw [Nat.add_comm (1 + s)]; exact Nat.add_le_add hl (Nat.le_add_right 1 _)
+
+private theorem FOLKProof.proofLines_step₂ {s p₁ l₁ p₂ l₂ : Nat} (h₁ : l₁ ≤ p₁) (h₂ : l₂ ≤ p₂) :
+    (l₁ + l₂) + 1 ≤ ((1 + s) + p₁) + p₂ := by
+  rw [Nat.add_assoc (1 + s), Nat.add_comm (1 + s)]
+  exact Nat.add_le_add (Nat.add_le_add h₁ h₂) (Nat.le_add_right 1 _)
 
 /-- Inference line count never exceeds full syntactic symbol size (`π.proofLines ≤ π.proofSize`). -/
 theorem FOLKProof.proofLines_le_proofSize {sig : FOSig} {allowCut : Bool} :
     ∀ {Γ Δ : List (FOForm sig)} (π : FOLKProof allowCut Γ Δ), π.proofLines ≤ π.proofSize
-  | _, _, .ax _ _ _ | _, _, .botL _ _ | _, _, .topR _ _ => by
-      simp only [FOLKProof.proofLines, FOLKProof.proofSize]; omega
+  | _, _, .ax _ _ _ | _, _, .botL _ _ | _, _, .topR _ _ => Nat.le_add_right 1 _
   | _, _, .weakL _ d | _, _, .weakR _ d | _, _, .contrL _ d | _, _, .contrR _ d
   | _, _, .permL _ _ _ _ d | _, _, .permR _ _ _ _ d
   | _, _, .negL _ d | _, _, .negR _ d | _, _, .conjL _ _ d | _, _, .disjR _ _ d
   | _, _, .implR _ _ d | _, _, .allL _ _ _ d | _, _, .allR _ _ _ _ _ d
-  | _, _, .exL _ _ _ _ _ d | _, _, .exR _ _ _ d => by
-      have ih := d.proofLines_le_proofSize
-      simp only [FOLKProof.proofLines, FOLKProof.proofSize]
-      omega
+  | _, _, .exL _ _ _ _ _ d | _, _, .exR _ _ _ d =>
+      proofLines_step₁ d.proofLines_le_proofSize
   | _, _, .conjR _ _ d₁ d₂ | _, _, .disjL _ _ d₁ d₂
-  | _, _, .implL _ _ d₁ d₂ | _, _, .cut _ _ d₁ d₂ => by
-      have ih₁ := d₁.proofLines_le_proofSize
-      have ih₂ := d₂.proofLines_le_proofSize
-      simp only [FOLKProof.proofLines, FOLKProof.proofSize]
-      omega
+  | _, _, .implL _ _ d₁ d₂ | _, _, .cut _ _ d₁ d₂ =>
+      proofLines_step₂ d₁.proofLines_le_proofSize d₂.proofLines_le_proofSize
 
 /-- Every cut-free `FOLKProof false` has `cutRank = 0`. -/
 @[simp] theorem FOLKProof.cutRank_eq_zero_of_cutFree {sig : FOSig} :
@@ -696,9 +704,9 @@ theorem FOLKProof.proofLines_le_proofSize {sig : FOSig} {allowCut : Bool} :
   | _, _, .negL _ d | _, _, .negR _ d | _, _, .conjL _ _ d | _, _, .disjR _ _ d
   | _, _, .implR _ _ d | _, _, .allL _ _ _ d | _, _, .allR _ _ _ _ _ d
   | _, _, .exL _ _ _ _ _ d | _, _, .exR _ _ _ d => d.cutRank_eq_zero_of_cutFree
-  | _, _, .conjR _ _ d₁ d₂ | _, _, .disjL _ _ d₁ d₂ | _, _, .implL _ _ d₁ d₂ => by
-      simp only [FOLKProof.cutRank, d₁.cutRank_eq_zero_of_cutFree, d₂.cutRank_eq_zero_of_cutFree]
-      rfl
+  | _, _, .conjR _ _ d₁ d₂ | _, _, .disjL _ _ d₁ d₂ | _, _, .implL _ _ d₁ d₂ =>
+      show Nat.max d₁.cutRank d₂.cutRank = 0 from by
+        rw [d₁.cutRank_eq_zero_of_cutFree, d₂.cutRank_eq_zero_of_cutFree]; rfl
   | _, _, .cut hcut _ _ _ => nomatch hcut
 
 /-- Embeds a cut-free `FOLKProof false` into `FOLKProof true` preserving `proofLines` and `proofSize`. -/
@@ -766,8 +774,9 @@ def FOLKProof.bubbleLeft {sig : FOSig} {allowCut : Bool} {Δ : List (FOForm sig)
       let d₁ : FOLKProof allowCut (pre ++ ψ :: φ :: (Γ₁ ++ Γ₂)) Δ :=
         .permL pre φ ψ (Γ₁ ++ Γ₂) d
       let d₂ : FOLKProof allowCut ((pre ++ [ψ]) ++ φ :: (Γ₁ ++ Γ₂)) Δ :=
-        d₁.castL (by simp [List.append_assoc])
-      (FOLKProof.bubbleLeft (pre ++ [ψ]) Γ₁ φ Γ₂ d₂).castL (by simp [List.append_assoc])
+        d₁.castL (by rw [List.append_assoc, List.singleton_append])
+      (FOLKProof.bubbleLeft (pre ++ [ψ]) Γ₁ φ Γ₂ d₂).castL
+        (by rw [List.append_assoc, List.singleton_append, List.cons_append])
 
 /-- Sinks a formula `φ` from `pre ++ (Γ₁ ++ φ :: Γ₂)` back to `pre ++ φ :: (Γ₁ ++ Γ₂)` via `permL`. -/
 def FOLKProof.sinkLeft {sig : FOSig} {allowCut : Bool} {Δ : List (FOForm sig)}
@@ -778,10 +787,10 @@ def FOLKProof.sinkLeft {sig : FOSig} {allowCut : Bool} {Δ : List (FOForm sig)}
   | [], _, _, d => d
   | ψ :: Γ₁, φ, Γ₂, d =>
       let d₁ : FOLKProof allowCut ((pre ++ [ψ]) ++ (Γ₁ ++ φ :: Γ₂)) Δ :=
-        d.castL (by simp [List.append_assoc])
+        d.castL (by rw [List.append_assoc, List.singleton_append, List.cons_append])
       let d₂ := FOLKProof.sinkLeft (pre ++ [ψ]) Γ₁ φ Γ₂ d₁
       let d₃ : FOLKProof allowCut (pre ++ ψ :: φ :: (Γ₁ ++ Γ₂)) Δ :=
-        d₂.castL (by simp [List.append_assoc])
+        d₂.castL (by rw [List.append_assoc, List.singleton_append])
       .permL pre ψ φ (Γ₁ ++ Γ₂) d₃
 
 /-- Pulls `φ` from `Γ₁ ++ φ :: Γ₂` to the head `φ :: (Γ₁ ++ Γ₂)` in `Γ₁.length` `permL` steps. -/
@@ -791,6 +800,18 @@ def FOLKProof.pullL {sig : FOSig} {allowCut : Bool} {Δ : List (FOForm sig)}
     FOLKProof allowCut (Γ₁ ++ φ :: Γ₂) Δ :=
   FOLKProof.bubbleLeft [] Γ₁ φ Γ₂ d
 
+private theorem sequentSize_bubble_step₁ {sig : FOSig} (pre : List (FOForm sig))
+    (ψ φ : FOForm sig) (Γ₁ Γ₂ Δ : List (FOForm sig)) :
+    sequentSize ((pre ++ [ψ]) ++ φ :: (Γ₁ ++ Γ₂)) Δ =
+      sequentSize (pre ++ φ :: (ψ :: Γ₁ ++ Γ₂)) Δ := by
+  simp only [sequentSize, List.cons_append, formListSize_append, formListSize]; omega
+
+private theorem sequentSize_bubble_step₂ {sig : FOSig} (pre : List (FOForm sig))
+    (ψ φ : FOForm sig) (Γ₁ Γ₂ Δ : List (FOForm sig)) :
+    sequentSize (pre ++ ψ :: φ :: (Γ₁ ++ Γ₂)) Δ =
+      sequentSize (pre ++ φ :: (ψ :: Γ₁ ++ Γ₂)) Δ := by
+  simp only [sequentSize, List.cons_append, formListSize_append, formListSize]; omega
+
 /-- Exact line-count equation for `bubbleLeft`. -/
 theorem FOLKProof.proofLines_bubbleLeft {sig : FOSig} {allowCut : Bool} {Δ : List (FOForm sig)} :
     ∀ (pre Γ₁ : List (FOForm sig)) (φ : FOForm sig) (Γ₂ : List (FOForm sig))
@@ -798,9 +819,10 @@ theorem FOLKProof.proofLines_bubbleLeft {sig : FOSig} {allowCut : Bool} {Δ : Li
       (FOLKProof.bubbleLeft pre Γ₁ φ Γ₂ d).proofLines = d.proofLines + Γ₁.length
   | _, [], _, _, _ => rfl
   | pre, ψ :: Γ₁, φ, Γ₂, d => by
-      simp only [FOLKProof.bubbleLeft, FOLKProof.proofLines_castL,
-        FOLKProof.proofLines_bubbleLeft, FOLKProof.proofLines, List.length_cons]
-      omega
+      rw [FOLKProof.bubbleLeft.eq_2, FOLKProof.proofLines_castL,
+        FOLKProof.proofLines_bubbleLeft, FOLKProof.proofLines_castL, List.length_cons]
+      change d.proofLines + 1 + Γ₁.length = d.proofLines + (Γ₁.length + 1)
+      rw [Nat.add_assoc, Nat.add_comm 1]
 
 /-- Exact line-count equation for `sinkLeft`. -/
 theorem FOLKProof.proofLines_sinkLeft {sig : FOSig} {allowCut : Bool} {Δ : List (FOForm sig)} :
@@ -809,9 +831,11 @@ theorem FOLKProof.proofLines_sinkLeft {sig : FOSig} {allowCut : Bool} {Δ : List
       (FOLKProof.sinkLeft pre Γ₁ φ Γ₂ d).proofLines = d.proofLines + Γ₁.length
   | _, [], _, _, _ => rfl
   | pre, ψ :: Γ₁, φ, Γ₂, d => by
-      simp only [FOLKProof.sinkLeft, FOLKProof.proofLines, FOLKProof.proofLines_castL,
-        FOLKProof.proofLines_sinkLeft, List.length_cons]
-      omega
+      rw [FOLKProof.sinkLeft.eq_2,
+        show ∀ d', (FOLKProof.permL pre ψ φ (Γ₁ ++ Γ₂) d').proofLines =
+          d'.proofLines + 1 from fun _ => rfl,
+        FOLKProof.proofLines_castL, FOLKProof.proofLines_sinkLeft, FOLKProof.proofLines_castL,
+        List.length_cons, Nat.add_assoc]
 
 /-- `castL` preserves `maxSeqNode`. -/
 @[simp] theorem FOLKProof.maxSeqNode_castL {sig : FOSig} {allowCut : Bool}
@@ -819,24 +843,30 @@ theorem FOLKProof.proofLines_sinkLeft {sig : FOSig} {allowCut : Bool} {Δ : List
     (d.castL h).maxSeqNode = d.maxSeqNode := by
   subst h; rfl
 
+private theorem FOLKProof.proofSize_permL {sig : FOSig} {allowCut : Bool}
+    (pre : List (FOForm sig)) (φ ψ : FOForm sig) (Γ₂ Δ : List (FOForm sig))
+    (d : FOLKProof allowCut (pre ++ φ :: ψ :: Γ₂) Δ) :
+    (FOLKProof.permL pre φ ψ Γ₂ d).proofSize =
+      1 + sequentSize (pre ++ ψ :: φ :: Γ₂) Δ + d.proofSize := rfl
+
+private theorem FOLKProof.maxSeqNode_permL {sig : FOSig} {allowCut : Bool}
+    (pre : List (FOForm sig)) (φ ψ : FOForm sig) (Γ₂ Δ : List (FOForm sig))
+    (d : FOLKProof allowCut (pre ++ φ :: ψ :: Γ₂) Δ) :
+    (FOLKProof.permL pre φ ψ Γ₂ d).maxSeqNode =
+      Nat.max (1 + sequentSize (pre ++ ψ :: φ :: Γ₂) Δ) d.maxSeqNode := rfl
+
 /-- Exact symbol-size equation for `bubbleLeft`. -/
 theorem FOLKProof.proofSize_bubbleLeft {sig : FOSig} {allowCut : Bool} {Δ : List (FOForm sig)} :
     ∀ (pre Γ₁ : List (FOForm sig)) (φ : FOForm sig) (Γ₂ : List (FOForm sig))
       (d : FOLKProof allowCut (pre ++ φ :: (Γ₁ ++ Γ₂)) Δ),
       (FOLKProof.bubbleLeft pre Γ₁ φ Γ₂ d).proofSize =
         d.proofSize + Γ₁.length * (1 + sequentSize (pre ++ φ :: (Γ₁ ++ Γ₂)) Δ)
-  | _, [], _, _, _ => by simp [FOLKProof.bubbleLeft]
+  | _, [], _, _, _ => by simp only [FOLKProof.bubbleLeft, List.length_nil, Nat.zero_mul, Nat.add_zero]
   | pre, ψ :: Γ₁, φ, Γ₂, d => by
-      simp only [FOLKProof.bubbleLeft, FOLKProof.proofSize_castL,
-        FOLKProof.proofSize_bubbleLeft, FOLKProof.proofSize]
-      have hseq₁ : sequentSize ((pre ++ [ψ]) ++ φ :: (Γ₁ ++ Γ₂)) Δ =
-          sequentSize (pre ++ φ :: (ψ :: Γ₁ ++ Γ₂)) Δ := by
-        simp only [sequentSize, List.cons_append, formListSize_append, formListSize]; omega
-      have hseq₂ : sequentSize (pre ++ ψ :: φ :: (Γ₁ ++ Γ₂)) Δ =
-          sequentSize (pre ++ φ :: (ψ :: Γ₁ ++ Γ₂)) Δ := by
-        simp only [sequentSize, List.cons_append, formListSize_append, formListSize]; omega
-      rw [hseq₁, hseq₂]
-      simp only [List.length_cons, Nat.add_mul, Nat.one_mul]
+      rw [FOLKProof.bubbleLeft.eq_2, FOLKProof.proofSize_castL,
+        FOLKProof.proofSize_bubbleLeft, FOLKProof.proofSize_castL, FOLKProof.proofSize_permL,
+        sequentSize_bubble_step₁, sequentSize_bubble_step₂,
+        List.length_cons, Nat.add_mul, Nat.one_mul]
       omega
 
 /-- Exact symbol-size equation for `sinkLeft`. -/
@@ -845,15 +875,13 @@ theorem FOLKProof.proofSize_sinkLeft {sig : FOSig} {allowCut : Bool} {Δ : List 
       (d : FOLKProof allowCut (pre ++ (Γ₁ ++ φ :: Γ₂)) Δ),
       (FOLKProof.sinkLeft pre Γ₁ φ Γ₂ d).proofSize =
         d.proofSize + Γ₁.length * (1 + sequentSize (pre ++ φ :: (Γ₁ ++ Γ₂)) Δ)
-  | _, [], _, _, _ => by simp [FOLKProof.sinkLeft]
+  | _, [], _, _, _ => by simp only [FOLKProof.sinkLeft, List.length_nil, Nat.zero_mul, Nat.add_zero]
   | pre, ψ :: Γ₁, φ, Γ₂, d => by
-      simp only [FOLKProof.sinkLeft, FOLKProof.proofSize, FOLKProof.proofSize_castL,
-        FOLKProof.proofSize_sinkLeft]
-      have hseq₁ : sequentSize ((pre ++ [ψ]) ++ φ :: (Γ₁ ++ Γ₂)) Δ =
-          sequentSize (pre ++ φ :: (ψ :: Γ₁ ++ Γ₂)) Δ := by
-        simp only [sequentSize, List.cons_append, formListSize_append, formListSize]; omega
-      rw [hseq₁]
-      simp only [List.cons_append, List.length_cons, Nat.add_mul, Nat.one_mul]
+      rw [FOLKProof.sinkLeft.eq_2, FOLKProof.proofSize_permL,
+        FOLKProof.proofSize_castL, FOLKProof.proofSize_sinkLeft, FOLKProof.proofSize_castL,
+        show sequentSize (pre ++ φ :: ψ :: (Γ₁ ++ Γ₂)) Δ =
+          sequentSize (pre ++ φ :: (ψ :: Γ₁ ++ Γ₂)) Δ from rfl,
+        sequentSize_bubble_step₁, List.length_cons, Nat.add_mul, Nat.one_mul]
       omega
 
 /-- `maxSeqNode` bound for `bubbleLeft`. -/
@@ -865,17 +893,12 @@ theorem FOLKProof.maxSeqNode_bubbleLeft_le {sig : FOSig} {allowCut : Bool}
         Nat.max (1 + sequentSize (pre ++ φ :: (Γ₁ ++ Γ₂)) Δ) d.maxSeqNode
   | _, [], _, _, _ => Nat.le_max_right _ _
   | pre, ψ :: Γ₁, φ, Γ₂, d => by
-      simp only [FOLKProof.bubbleLeft, FOLKProof.maxSeqNode_castL]
+      rw [FOLKProof.bubbleLeft.eq_2, FOLKProof.maxSeqNode_castL]
       have ih := FOLKProof.maxSeqNode_bubbleLeft_le (pre ++ [ψ]) Γ₁ φ Γ₂
-        ((FOLKProof.permL pre φ ψ (Γ₁ ++ Γ₂) d).castL (by simp [List.append_assoc]))
-      simp only [FOLKProof.maxSeqNode_castL, FOLKProof.maxSeqNode] at ih
-      have hseq₁ : sequentSize ((pre ++ [ψ]) ++ φ :: (Γ₁ ++ Γ₂)) Δ =
-          sequentSize (pre ++ φ :: (ψ :: Γ₁ ++ Γ₂)) Δ := by
-        simp only [sequentSize, List.cons_append, formListSize_append, formListSize]; omega
-      have hseq₂ : sequentSize (pre ++ ψ :: φ :: (Γ₁ ++ Γ₂)) Δ =
-          sequentSize (pre ++ φ :: (ψ :: Γ₁ ++ Γ₂)) Δ := by
-        simp only [sequentSize, List.cons_append, formListSize_append, formListSize]; omega
-      rw [hseq₁, hseq₂] at ih
+        ((FOLKProof.permL pre φ ψ (Γ₁ ++ Γ₂) d).castL
+          (by rw [List.append_assoc, List.singleton_append]))
+      rw [FOLKProof.maxSeqNode_castL, FOLKProof.maxSeqNode_permL,
+        sequentSize_bubble_step₁, sequentSize_bubble_step₂] at ih
       refine Nat.le_trans ih (Nat.max_le.mpr ⟨Nat.le_max_left _ _, ?_⟩)
       exact Nat.max_le.mpr ⟨Nat.le_max_left _ _, Nat.le_max_right _ _⟩
 
@@ -888,14 +911,10 @@ theorem FOLKProof.maxSeqNode_sinkLeft_le {sig : FOSig} {allowCut : Bool}
         Nat.max (1 + sequentSize (pre ++ φ :: (Γ₁ ++ Γ₂)) Δ) d.maxSeqNode
   | _, [], _, _, _ => Nat.le_max_right _ _
   | pre, ψ :: Γ₁, φ, Γ₂, d => by
-      simp only [FOLKProof.sinkLeft, FOLKProof.maxSeqNode, FOLKProof.maxSeqNode_castL]
+      rw [FOLKProof.sinkLeft.eq_2, FOLKProof.maxSeqNode_permL, FOLKProof.maxSeqNode_castL]
       have ih := FOLKProof.maxSeqNode_sinkLeft_le (pre ++ [ψ]) Γ₁ φ Γ₂
-        (d.castL (by simp [List.append_assoc]))
-      simp only [FOLKProof.maxSeqNode_castL] at ih
-      have hseq₁ : sequentSize ((pre ++ [ψ]) ++ φ :: (Γ₁ ++ Γ₂)) Δ =
-          sequentSize (pre ++ φ :: (ψ :: Γ₁ ++ Γ₂)) Δ := by
-        simp only [sequentSize, List.cons_append, formListSize_append, formListSize]; omega
-      rw [hseq₁] at ih
+        (d.castL (by rw [List.append_assoc, List.singleton_append, List.cons_append]))
+      rw [FOLKProof.maxSeqNode_castL, sequentSize_bubble_step₁] at ih
       exact Nat.max_le.mpr ⟨Nat.le_max_left _ _, ih⟩
 
 /-- `bubbleLeft` preserves `cutRank`. -/
@@ -906,8 +925,9 @@ theorem FOLKProof.maxSeqNode_sinkLeft_le {sig : FOSig} {allowCut : Bool}
       (FOLKProof.bubbleLeft pre Γ₁ φ Γ₂ d).cutRank = d.cutRank
   | _, [], _, _, _ => rfl
   | pre, ψ :: Γ₁, φ, Γ₂, d => by
-      simp only [FOLKProof.bubbleLeft, FOLKProof.cutRank_castL,
-        FOLKProof.cutRank_bubbleLeft, FOLKProof.cutRank]
+      rw [FOLKProof.bubbleLeft.eq_2, FOLKProof.cutRank_castL,
+        FOLKProof.cutRank_bubbleLeft, FOLKProof.cutRank_castL]
+      rfl
 
 /-- `sinkLeft` preserves `cutRank`. -/
 @[simp] theorem FOLKProof.cutRank_sinkLeft {sig : FOSig} {allowCut : Bool}
@@ -917,8 +937,9 @@ theorem FOLKProof.maxSeqNode_sinkLeft_le {sig : FOSig} {allowCut : Bool}
       (FOLKProof.sinkLeft pre Γ₁ φ Γ₂ d).cutRank = d.cutRank
   | _, [], _, _, _ => rfl
   | pre, ψ :: Γ₁, φ, Γ₂, d => by
-      simp only [FOLKProof.sinkLeft, FOLKProof.cutRank, FOLKProof.cutRank_castL,
-        FOLKProof.cutRank_sinkLeft]
+      rw [FOLKProof.sinkLeft.eq_2,
+        show ∀ d', (FOLKProof.permL pre ψ φ (Γ₁ ++ Γ₂) d').cutRank = d'.cutRank from fun _ => rfl,
+        FOLKProof.cutRank_castL, FOLKProof.cutRank_sinkLeft, FOLKProof.cutRank_castL]
 
 /-- Duplicates `φ` from `Γ₁ ++ φ :: Γ₂` to the head `φ :: (Γ₁ ++ φ :: Γ₂)` without consuming
 its original occurrence in `Γ₁ ++ φ :: Γ₂`. -/
@@ -937,8 +958,10 @@ def FOLKProof.copyFromL {sig : FOSig} {allowCut : Bool} {Δ : List (FOForm sig)}
     (Γ₁ : List (FOForm sig)) (φ : FOForm sig) (Γ₂ : List (FOForm sig))
     (d : FOLKProof allowCut (φ :: (Γ₁ ++ φ :: Γ₂)) Δ) :
     (FOLKProof.copyFromL Γ₁ φ Γ₂ d).proofLines = d.proofLines + 2 * Γ₁.length + 1 := by
-  simp only [FOLKProof.copyFromL, FOLKProof.pullL, FOLKProof.proofLines_bubbleLeft,
-    FOLKProof.proofLines, FOLKProof.proofLines_sinkLeft]
+  dsimp only [FOLKProof.copyFromL, FOLKProof.pullL]
+  rw [FOLKProof.proofLines_bubbleLeft,
+    show ∀ d', (FOLKProof.contrL φ d').proofLines = d'.proofLines + 1 from fun _ => rfl,
+    FOLKProof.proofLines_sinkLeft]
   omega
 
 /-- Exact symbol-size equation for `copyFromL`. -/
@@ -951,8 +974,15 @@ theorem FOLKProof.proofSize_copyFromL {sig : FOSig} {allowCut : Bool}
         Γ₁.length * (1 + sequentSize (φ :: φ :: (Γ₁ ++ Γ₂)) Δ) +
         (1 + sequentSize (φ :: (Γ₁ ++ Γ₂)) Δ) +
         Γ₁.length * (1 + sequentSize (φ :: (Γ₁ ++ Γ₂)) Δ) := by
-  simp only [FOLKProof.copyFromL, FOLKProof.pullL, FOLKProof.proofSize_bubbleLeft,
-    FOLKProof.proofSize, FOLKProof.proofSize_sinkLeft, List.nil_append, List.singleton_append]
+  dsimp only [FOLKProof.copyFromL, FOLKProof.pullL]
+  rw [FOLKProof.proofSize_bubbleLeft,
+    show ∀ d', (FOLKProof.contrL φ d').proofSize =
+      1 + sequentSize (φ :: (Γ₁ ++ Γ₂)) Δ + d'.proofSize from fun _ => rfl,
+    FOLKProof.proofSize_sinkLeft,
+    show sequentSize ([] ++ φ :: (Γ₁ ++ Γ₂)) Δ =
+      sequentSize (φ :: (Γ₁ ++ Γ₂)) Δ from rfl,
+    show sequentSize ([φ] ++ φ :: (Γ₁ ++ Γ₂)) Δ =
+      sequentSize (φ :: φ :: (Γ₁ ++ Γ₂)) Δ from rfl]
   omega
 
 /-- `maxSeqNode` bound for `copyFromL`. -/
@@ -965,7 +995,12 @@ theorem FOLKProof.maxSeqNode_copyFromL_le {sig : FOSig} {allowCut : Bool}
   have hb := FOLKProof.maxSeqNode_bubbleLeft_le [] Γ₁ φ Γ₂
     (.contrL φ (FOLKProof.sinkLeft [φ] Γ₁ φ Γ₂ d))
   have hs := FOLKProof.maxSeqNode_sinkLeft_le [φ] Γ₁ φ Γ₂ d
-  simp only [FOLKProof.maxSeqNode, List.nil_append, List.singleton_append] at hb hs
+  rw [show ∀ d', (FOLKProof.contrL φ d').maxSeqNode =
+      Nat.max (1 + sequentSize (φ :: (Γ₁ ++ Γ₂)) Δ) d'.maxSeqNode from fun _ => rfl] at hb
+  rw [show sequentSize ([] ++ φ :: (Γ₁ ++ Γ₂)) Δ =
+      sequentSize (φ :: (Γ₁ ++ Γ₂)) Δ from rfl] at hb
+  rw [show sequentSize ([φ] ++ φ :: (Γ₁ ++ Γ₂)) Δ =
+      sequentSize (φ :: φ :: (Γ₁ ++ Γ₂)) Δ from rfl] at hs
   have hle : 1 + sequentSize (φ :: (Γ₁ ++ Γ₂)) Δ ≤ 1 + sequentSize (φ :: φ :: (Γ₁ ++ Γ₂)) Δ := by
     simp only [sequentSize, formListSize]; omega
   refine Nat.le_trans hb (Nat.max_le.mpr ⟨Nat.le_trans hle (Nat.le_max_left _ _), ?_⟩)
@@ -977,8 +1012,10 @@ theorem FOLKProof.maxSeqNode_copyFromL_le {sig : FOSig} {allowCut : Bool}
     (Γ₁ : List (FOForm sig)) (φ : FOForm sig) (Γ₂ : List (FOForm sig))
     (d : FOLKProof allowCut (φ :: (Γ₁ ++ φ :: Γ₂)) Δ) :
     (FOLKProof.copyFromL Γ₁ φ Γ₂ d).cutRank = d.cutRank := by
-  simp only [FOLKProof.copyFromL, FOLKProof.pullL, FOLKProof.cutRank_bubbleLeft,
-    FOLKProof.cutRank, FOLKProof.cutRank_sinkLeft]
+  dsimp only [FOLKProof.copyFromL, FOLKProof.pullL]
+  rw [FOLKProof.cutRank_bubbleLeft,
+    show ∀ d', (FOLKProof.contrL φ d').cutRank = d'.cutRank from fun _ => rfl,
+    FOLKProof.cutRank_sinkLeft]
 
 /-! ## Section 3: Tarski Model Semantics, Propositional Atom Valuations, and `LK` Soundness -/
 
@@ -1023,7 +1060,7 @@ theorem consBEnv_insertBEnv {D : Type} (w v : D) (k : Nat) (β : Nat → D) :
       simp only [consBEnv, insertBEnv]
       rcases Decidable.em (j < k) with hlt | hlt
       · have hlt' : j + 1 < k + 1 := Nat.add_lt_add_right hlt 1
-        simp only [hlt, hlt', ↓reduceIte, consBEnv]
+        simp only [hlt, hlt', ↓reduceIte]
       · have hnlt' : ¬ (j + 1 < k + 1) := fun h => hlt (Nat.lt_of_add_lt_add_right h)
         simp only [hlt, hnlt', ↓reduceIte]
         rcases Decidable.em (j = k) with heq | heq
@@ -1244,7 +1281,7 @@ mutual
         rcases Decidable.em (i < k) with hlt | hnlt
         · simp only [hlt, ↓reduceIte, evalFOTerm]
         · rcases Decidable.em (i = k) with heq | hne
-          · simp only [hnlt, heq, Nat.lt_irrefl, ↓reduceIte]
+          · simp only [heq, Nat.lt_irrefl, ↓reduceIte]
             exact evalFOTerm_eq_evalTerm_of_isLC M ρ β hu
           · simp only [hnlt, hne, ↓reduceIte, evalFOTerm]
     | .fvar _ => rfl
@@ -1372,6 +1409,45 @@ def SequentValidAux {sig : FOSig} (M : FOStruct sig) (Γ Δ : List (FOForm sig))
     (∀ δ ∈ Δ, ¬ satClassicalAux M ρ β δ) →
     False
 
+private theorem mem_permSwap {α : Type} {xs ys : List α} {a b x : α}
+    (hx : x ∈ xs ++ a :: b :: ys) : x ∈ xs ++ b :: a :: ys := by
+  simp only [List.mem_append, List.mem_cons] at hx ⊢
+  rcases hx with h₁ | rfl | rfl | h₂
+  · exact Or.inl h₁
+  · exact Or.inr (Or.inr (Or.inl rfl))
+  · exact Or.inr (Or.inl rfl)
+  · exact Or.inr (Or.inr (Or.inr h₂))
+
+private theorem satClassicalAux_updateFEnv_iff {sig : FOSig} (M : FOStruct sig)
+    (ρ : Nat → M.Dom) (y : Nat) (v : M.Dom) (β : Nat → M.Dom) (χ : FOForm sig)
+    (hny : y ∉ χ.freeVars) :
+    satClassicalAux M (updateFEnv ρ y v) β χ ↔ satClassicalAux M ρ β χ :=
+  satClassicalAux_congr_freeVars M χ β (fun x hx => by
+    have hne : x ≠ y := fun e => hny (e ▸ hx)
+    simp only [updateFEnv, hne, ↓reduceIte])
+
+private theorem satClassicalAux_inst_fvar_iff {sig : FOSig} (M : FOStruct sig)
+    (ρ : Nat → M.Dom) (y : Nat) (v : M.Dom) (β : Nat → M.Dom) (φ : FOForm sig)
+    (hyφ : y ∉ φ.freeVars) :
+    satClassicalAux M (updateFEnv ρ y v) β (φ.inst (.fvar y)) ↔
+      satClassicalAux M ρ (consBEnv v β) φ := by
+  rw [FOForm.inst, satClassicalAux_openRec M (updateFEnv ρ y v) (u := .fvar y) rfl φ 0 β,
+    insertBEnv_zero]
+  have hyval : evalTerm M (updateFEnv ρ y v) (.fvar y) = v := by
+    simp only [evalTerm, evalFOTerm, updateFEnv, ↓reduceIte]
+  rw [hyval]
+  exact satClassicalAux_congr_freeVars M φ (consBEnv v β) (fun x hx => by
+    have hne : x ≠ y := fun e => hyφ (e ▸ hx)
+    simp only [updateFEnv, hne, ↓reduceIte])
+
+private theorem mem_cons_all {α : Type} {P : α → Prop} {a : α} {l : List α}
+    (ha : P a) (hl : ∀ x ∈ l, P x) : ∀ x ∈ a :: l, P x :=
+  fun _ h => (List.mem_cons.mp h).elim (fun e => e ▸ ha) (hl _)
+
+private theorem mem_tail_all {α : Type} {P : α → Prop} {a : α} {l : List α}
+    (hl : ∀ x ∈ a :: l, P x) : ∀ x ∈ l, P x :=
+  fun _ h => hl _ (List.mem_cons_of_mem _ h)
+
 /-- **Soundness of Full Classical `LK` (`lk_sound_classical`, `[propext, Quot.sound]`):**
 Every derivation `π : FOLKProof allowCut Γ Δ` (with or without `cut`) is sound in every first-order
 Tarski structure `M : FOStruct sig`. -/
@@ -1391,180 +1467,82 @@ theorem lk_sound_classical {sig : FOSig} {allowCut : Bool} (M : FOStruct sig) :
       rw [htop] at h
       exact h trivial
   | _, _, .weakL _ d => fun ρ β hΓ hΔ =>
-      lk_sound_classical M d ρ β (fun γ hγ => hΓ γ (List.mem_cons_of_mem _ hγ)) hΔ
+      lk_sound_classical M d ρ β (mem_tail_all hΓ) hΔ
   | _, _, .weakR _ d => fun ρ β hΓ hΔ =>
-      lk_sound_classical M d ρ β hΓ (fun δ hδ => hΔ δ (List.mem_cons_of_mem _ hδ))
+      lk_sound_classical M d ρ β hΓ (mem_tail_all hΔ)
   | _, _, .contrL _ d => fun ρ β hΓ hΔ =>
-      lk_sound_classical M d ρ β (fun γ hγ => by
-        rcases List.mem_cons.mp hγ with rfl | hm
-        · exact hΓ _ List.mem_cons_self
-        · exact hΓ γ hm) hΔ
+      lk_sound_classical M d ρ β (mem_cons_all (hΓ _ List.mem_cons_self) hΓ) hΔ
   | _, _, .contrR _ d => fun ρ β hΓ hΔ =>
-      lk_sound_classical M d ρ β hΓ (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | hm
-        · exact hΔ _ List.mem_cons_self
-        · exact hΔ δ hm)
+      lk_sound_classical M d ρ β hΓ (mem_cons_all (hΔ _ List.mem_cons_self) hΔ)
   | _, _, .permL Γ₁ φ ψ Γ₂ d => fun ρ β hΓ hΔ =>
-      lk_sound_classical M d ρ β (fun γ hγ => by
-        simp only [List.mem_append, List.mem_cons] at hγ
-        apply hΓ γ
-        simp only [List.mem_append, List.mem_cons]
-        rcases hγ with h₁ | rfl | rfl | h₂
-        · exact Or.inl h₁
-        · exact Or.inr (Or.inr (Or.inl rfl))
-        · exact Or.inr (Or.inl rfl)
-        · exact Or.inr (Or.inr (Or.inr h₂))) hΔ
+      lk_sound_classical M d ρ β (fun γ hγ => hΓ γ (mem_permSwap hγ)) hΔ
   | _, _, .permR Δ₁ φ ψ Δ₂ d => fun ρ β hΓ hΔ =>
-      lk_sound_classical M d ρ β hΓ (fun δ hδ => by
-        simp only [List.mem_append, List.mem_cons] at hδ
-        apply hΔ δ
-        simp only [List.mem_append, List.mem_cons]
-        rcases hδ with h₁ | rfl | rfl | h₂
-        · exact Or.inl h₁
-        · exact Or.inr (Or.inr (Or.inl rfl))
-        · exact Or.inr (Or.inl rfl)
-        · exact Or.inr (Or.inr (Or.inr h₂)))
-  | _, _, .negL φ d => fun ρ β hΓ hΔ => by
-      have hnp : ¬ satClassicalAux M ρ β φ := hΓ (.neg φ) List.mem_cons_self
-      exact lk_sound_classical M d ρ β
-        (fun γ hγ => hΓ γ (List.mem_cons_of_mem _ hγ))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hnp) (hΔ δ))
-  | _, _, .negR φ d => fun ρ β hΓ hΔ => by
-      have hnnp : ¬ ¬ satClassicalAux M ρ β φ := hΔ (.neg φ) List.mem_cons_self
-      apply hnnp; intro hp
-      exact lk_sound_classical M d ρ β
-        (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hp) (hΓ γ))
-        (fun δ hδ => hΔ δ (List.mem_cons_of_mem _ hδ))
+      lk_sound_classical M d ρ β hΓ (fun δ hδ => hΔ δ (mem_permSwap hδ))
+  | _, _, .negL φ d => fun ρ β hΓ hΔ =>
+      lk_sound_classical M d ρ β (mem_tail_all hΓ)
+        (mem_cons_all (hΓ (.neg φ) List.mem_cons_self) hΔ)
+  | _, _, .negR φ d => fun ρ β hΓ hΔ =>
+      hΔ (.neg φ) List.mem_cons_self fun hp =>
+        lk_sound_classical M d ρ β (mem_cons_all hp hΓ) (mem_tail_all hΔ)
   | _, _, .conjL φ ψ d => fun ρ β hΓ hΔ => by
       obtain ⟨hp, hq⟩ := hΓ (.conj φ ψ) List.mem_cons_self
-      exact lk_sound_classical M d ρ β (fun γ hγ => by
-        rcases List.mem_cons.mp hγ with rfl | hm
-        · exact hp
-        · rcases List.mem_cons.mp hm with rfl | hm'
-          · exact hq
-          · exact hΓ γ (List.mem_cons_of_mem _ hm')) hΔ
+      exact lk_sound_classical M d ρ β (mem_cons_all hp (mem_cons_all hq (mem_tail_all hΓ))) hΔ
   | _, _, .conjR φ ψ d₁ d₂ => fun ρ β hΓ hΔ => by
-      have hnc : ¬ (satClassicalAux M ρ β φ ∧ satClassicalAux M ρ β ψ) :=
-        hΔ (.conj φ ψ) List.mem_cons_self
-      have hΔ' := fun δ hδ => hΔ δ (List.mem_cons_of_mem _ hδ)
-      have hnp : ¬ satClassicalAux M ρ β φ := fun hp => by
-        have hnq : ¬ satClassicalAux M ρ β ψ := fun hq => hnc ⟨hp, hq⟩
-        exact lk_sound_classical M d₂ ρ β hΓ
-          (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hnq) (hΔ' δ))
-      exact lk_sound_classical M d₁ ρ β hΓ
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hnp) (hΔ' δ))
-  | _, _, .disjL φ ψ d₁ d₂ => fun ρ β hΓ hΔ => by
-      have hd : ¬ (¬ satClassicalAux M ρ β φ ∧ ¬ satClassicalAux M ρ β ψ) :=
-        hΓ (.disj φ ψ) List.mem_cons_self
-      have hΓ' := fun γ hγ => hΓ γ (List.mem_cons_of_mem _ hγ)
-      apply hd
-      exact ⟨fun hp => lk_sound_classical M d₁ ρ β
-          (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hp) (hΓ' γ)) hΔ,
-        fun hq => lk_sound_classical M d₂ ρ β
-          (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hq) (hΓ' γ)) hΔ⟩
-  | _, _, .disjR φ ψ d => fun ρ β hΓ hΔ => by
-      have hnd : ¬ ¬ (¬ satClassicalAux M ρ β φ ∧ ¬ satClassicalAux M ρ β ψ) :=
-        hΔ (.disj φ ψ) List.mem_cons_self
-      apply hnd; rintro ⟨hnp, hnq⟩
-      exact lk_sound_classical M d ρ β hΓ (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | hm
-        · exact hnp
-        · rcases List.mem_cons.mp hm with rfl | hm'
-          · exact hnq
-          · exact hΔ δ (List.mem_cons_of_mem _ hm'))
+      have hnc := hΔ (.conj φ ψ) List.mem_cons_self
+      have hΔ' := mem_tail_all hΔ
+      have hnp : ¬ satClassicalAux M ρ β φ := fun hp =>
+        lk_sound_classical M d₂ ρ β hΓ (mem_cons_all (fun hq => hnc ⟨hp, hq⟩) hΔ')
+      exact lk_sound_classical M d₁ ρ β hΓ (mem_cons_all hnp hΔ')
+  | _, _, .disjL φ ψ d₁ d₂ => fun ρ β hΓ hΔ =>
+      hΓ (.disj φ ψ) List.mem_cons_self
+        ⟨fun hp => lk_sound_classical M d₁ ρ β (mem_cons_all hp (mem_tail_all hΓ)) hΔ,
+         fun hq => lk_sound_classical M d₂ ρ β (mem_cons_all hq (mem_tail_all hΓ)) hΔ⟩
+  | _, _, .disjR φ ψ d => fun ρ β hΓ hΔ =>
+      hΔ (.disj φ ψ) List.mem_cons_self fun ⟨hnp, hnq⟩ =>
+        lk_sound_classical M d ρ β hΓ (mem_cons_all hnp (mem_cons_all hnq (mem_tail_all hΔ)))
   | _, _, .implL φ ψ d₁ d₂ => fun ρ β hΓ hΔ => by
-      have himp : satClassicalAux M ρ β φ → satClassicalAux M ρ β ψ :=
-        hΓ (.impl φ ψ) List.mem_cons_self
-      have hΓ' := fun γ hγ => hΓ γ (List.mem_cons_of_mem _ hγ)
+      have himp := hΓ (.impl φ ψ) List.mem_cons_self
+      have hΓ' := mem_tail_all hΓ
       have hnp : ¬ satClassicalAux M ρ β φ := fun hp =>
-        lk_sound_classical M d₂ ρ β
-          (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ himp hp) (hΓ' γ)) hΔ
-      exact lk_sound_classical M d₁ ρ β hΓ'
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hnp) (hΔ δ))
+        lk_sound_classical M d₂ ρ β (mem_cons_all (himp hp) hΓ') hΔ
+      exact lk_sound_classical M d₁ ρ β hΓ' (mem_cons_all hnp hΔ)
   | _, _, .implR φ ψ d => fun ρ β hΓ hΔ => by
-      have hnimp : ¬ (satClassicalAux M ρ β φ → satClassicalAux M ρ β ψ) :=
-        hΔ (.impl φ ψ) List.mem_cons_self
+      have hnimp := hΔ (.impl φ ψ) List.mem_cons_self
       have hnq : ¬ satClassicalAux M ρ β ψ := fun hq => hnimp (fun _ => hq)
-      have hnp : ¬ satClassicalAux M ρ β φ := fun hp =>
-        lk_sound_classical M d ρ β
-          (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hp) (hΓ γ))
-          (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hnq)
-            (fun m => hΔ δ (List.mem_cons_of_mem _ m)))
-      exact hnimp (fun hp => False.elim (hnp hp))
+      exact hnimp fun hp => False.elim <|
+        lk_sound_classical M d ρ β (mem_cons_all hp hΓ) (mem_cons_all hnq (mem_tail_all hΔ))
   | _, _, .allL φ t ht d => fun ρ β hΓ hΔ => by
-      have hall := hΓ (.all φ) List.mem_cons_self (evalTerm M ρ t)
       have hinst : satClassicalAux M ρ β (φ.inst t) := by
         rw [FOForm.inst, satClassicalAux_openRec M ρ ht φ 0 β, insertBEnv_zero]
-        exact hall
-      exact lk_sound_classical M d ρ β
-        (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hinst)
-          (fun m => hΓ γ (List.mem_cons_of_mem _ m))) hΔ
+        exact hΓ (.all φ) List.mem_cons_self (evalTerm M ρ t)
+      exact lk_sound_classical M d ρ β (mem_cons_all hinst (mem_tail_all hΓ)) hΔ
   | _, _, .allR φ y hyΓ hyΔ hyφ d => fun ρ β hΓ hΔ => by
-      have hnall : ¬ ∀ v : M.Dom, satClassicalAux M ρ (consBEnv v β) φ :=
-        hΔ (.all φ) List.mem_cons_self
-      apply hnall; intro v
-      apply satClassicalAux_dn M φ ρ (consBEnv v β)
-      intro hnv
-      let ρ' := updateFEnv ρ y v
-      have hagree : ∀ (χ : FOForm sig), y ∉ χ.freeVars →
-          (satClassicalAux M ρ' β χ ↔ satClassicalAux M ρ β χ) := fun χ hny =>
-        satClassicalAux_congr_freeVars M χ β (fun x hx => by
-          have hne : x ≠ y := fun e => hny (e ▸ hx)
-          simp only [ρ', updateFEnv, hne, ↓reduceIte])
-      have hnfv : ¬ satClassicalAux M ρ' β (φ.inst (.fvar y)) := by
-        rw [FOForm.inst, satClassicalAux_openRec M ρ' (u := .fvar y) rfl φ 0 β, insertBEnv_zero]
-        have hyval : evalTerm M ρ' (.fvar y) = v := by
-          simp only [evalTerm, evalFOTerm, ρ', updateFEnv, ↓reduceIte]
-        rw [hyval]
-        intro hsat'
-        have hsat := (satClassicalAux_congr_freeVars M φ (ρ₁ := ρ') (ρ₂ := ρ) (consBEnv v β)
-          (fun x hx => by
-            have hne : x ≠ y := fun e => hyφ (e ▸ hx)
-            simp only [ρ', updateFEnv, hne, ↓reduceIte])).mp hsat'
-        exact hnv hsat
-      exact lk_sound_classical M d ρ' β
-        (fun γ hγ => (hagree γ (hyΓ γ hγ)).mpr (hΓ γ hγ))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hnfv)
-          (fun hm => fun hs => hΔ δ (List.mem_cons_of_mem _ hm) ((hagree δ (hyΔ δ hm)).mp hs)))
+      apply hΔ (.all φ) List.mem_cons_self; intro v
+      refine satClassicalAux_dn M φ ρ (consBEnv v β) fun hnv => ?_
+      have hnfv : ¬ satClassicalAux M (updateFEnv ρ y v) β (φ.inst (.fvar y)) :=
+        fun hs => hnv ((satClassicalAux_inst_fvar_iff M ρ y v β φ hyφ).mp hs)
+      exact lk_sound_classical M d (updateFEnv ρ y v) β
+        (fun γ hγ => (satClassicalAux_updateFEnv_iff M ρ y v β γ (hyΓ γ hγ)).mpr (hΓ γ hγ))
+        (mem_cons_all hnfv fun δ hm hs => hΔ δ (List.mem_cons_of_mem _ hm)
+          ((satClassicalAux_updateFEnv_iff M ρ y v β δ (hyΔ δ hm)).mp hs))
   | _, _, .exL φ y hyΓ hyΔ hyφ d => fun ρ β hΓ hΔ => by
-      have hex : ¬ ∀ v : M.Dom, ¬ satClassicalAux M ρ (consBEnv v β) φ :=
-        hΓ (.ex φ) List.mem_cons_self
-      apply hex; intro v hv
-      let ρ' := updateFEnv ρ y v
-      have hagree : ∀ (χ : FOForm sig), y ∉ χ.freeVars →
-          (satClassicalAux M ρ' β χ ↔ satClassicalAux M ρ β χ) := fun χ hny =>
-        satClassicalAux_congr_freeVars M χ β (fun x hx => by
-          have hne : x ≠ y := fun e => hny (e ▸ hx)
-          simp only [ρ', updateFEnv, hne, ↓reduceIte])
-      have hfv : satClassicalAux M ρ' β (φ.inst (.fvar y)) := by
-        rw [FOForm.inst, satClassicalAux_openRec M ρ' (u := .fvar y) rfl φ 0 β, insertBEnv_zero]
-        have hyval : evalTerm M ρ' (.fvar y) = v := by
-          simp only [evalTerm, evalFOTerm, ρ', updateFEnv, ↓reduceIte]
-        rw [hyval]
-        exact (satClassicalAux_congr_freeVars M φ (ρ₁ := ρ') (ρ₂ := ρ) (consBEnv v β)
-          (fun x hx => by
-            have hne : x ≠ y := fun e => hyφ (e ▸ hx)
-            simp only [ρ', updateFEnv, hne, ↓reduceIte])).mpr hv
-      exact lk_sound_classical M d ρ' β
-        (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hfv)
-          (fun hm => (hagree γ (hyΓ γ hm)).mpr (hΓ γ (List.mem_cons_of_mem _ hm))))
-        (fun δ hδ => fun hs => hΔ δ hδ ((hagree δ (hyΔ δ hδ)).mp hs))
+      apply hΓ (.ex φ) List.mem_cons_self; intro v hv
+      have hfv := (satClassicalAux_inst_fvar_iff M ρ y v β φ hyφ).mpr hv
+      exact lk_sound_classical M d (updateFEnv ρ y v) β
+        (mem_cons_all hfv fun γ hm =>
+          (satClassicalAux_updateFEnv_iff M ρ y v β γ (hyΓ γ hm)).mpr
+            (hΓ γ (List.mem_cons_of_mem _ hm)))
+        (fun δ hδ hs => hΔ δ hδ ((satClassicalAux_updateFEnv_iff M ρ y v β δ (hyΔ δ hδ)).mp hs))
   | _, _, .exR φ t ht d => fun ρ β hΓ hΔ => by
-      have hnex : ¬ ¬ ∀ v : M.Dom, ¬ satClassicalAux M ρ (consBEnv v β) φ :=
-        hΔ (.ex φ) List.mem_cons_self
-      apply hnex; intro hall
+      apply hΔ (.ex φ) List.mem_cons_self; intro hall
       have hnt : ¬ satClassicalAux M ρ β (φ.inst t) := by
         rw [FOForm.inst, satClassicalAux_openRec M ρ ht φ 0 β, insertBEnv_zero]
         exact hall (evalTerm M ρ t)
-      exact lk_sound_classical M d ρ β hΓ
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hnt)
-          (fun hm => hΔ δ (List.mem_cons_of_mem _ hm)))
+      exact lk_sound_classical M d ρ β hΓ (mem_cons_all hnt (mem_tail_all hΔ))
   | _, _, .cut _ A d₁ d₂ => fun ρ β hΓ hΔ => by
       have hnA : ¬ satClassicalAux M ρ β A := fun hA =>
-        lk_sound_classical M d₂ ρ β
-          (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hA) (hΓ γ)) hΔ
-      exact lk_sound_classical M d₁ ρ β hΓ
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hnA) (hΔ δ))
+        lk_sound_classical M d₂ ρ β (mem_cons_all hA hΓ) hΔ
+      exact lk_sound_classical M d₁ ρ β hΓ (mem_cons_all hnA hΔ)
 
 /-- Direct Tarski soundness (`satFOForm`) for derivations (including `cut`!) from universal-prenex
 hypotheses `Γ` to a quantifier-free conclusion `δ`, completely choice-free (`[propext, Quot.sound]`). -/
@@ -1983,11 +1961,10 @@ theorem herbrandTerms_length_le_proofLines {sig : FOSig} :
       Nat.le_trans (herbrandTerms_length_le_proofLines d) (Nat.le_succ _)
   | _, _, .allL _ _ _ d | _, _, .exR _ _ _ d =>
       Nat.succ_le_succ (herbrandTerms_length_le_proofLines d)
-  | _, _, .conjR _ _ d₁ d₂ | _, _, .disjL _ _ d₁ d₂ | _, _, .implL _ _ d₁ d₂ => by
-      have ih₁ := herbrandTerms_length_le_proofLines d₁
-      have ih₂ := herbrandTerms_length_le_proofLines d₂
-      simp only [herbrandTerms, List.length_append, FOLKProof.proofLines]
-      omega
+  | _, _, .conjR _ _ d₁ d₂ | _, _, .disjL _ _ d₁ d₂ | _, _, .implL _ _ d₁ d₂ =>
+      List.length_append ▸ Nat.le_trans
+        (Nat.add_le_add (herbrandTerms_length_le_proofLines d₁) (herbrandTerms_length_le_proofLines d₂))
+        (Nat.le_succ _)
   | _, _, .cut hcut _ _ _ => nomatch hcut
 
 private def boolCasesEq {α : Type} (b : Bool) (t : b = true → α) (f : α) : α :=
@@ -2127,6 +2104,10 @@ def extractHerbrand {sig : FOSig} :
         instΔ := c.instΔ.map (liftExRInst φ u hu _) }
   | _, _, .cut hcut _ _ _ => nomatch hcut
 
+private theorem length_map_le_succ {α β : Type} (f : α → β) {l : List α} {k : Nat}
+    (h : l.length ≤ k) : (l.map f).length ≤ k + 1 := by
+  rw [List.length_map]; exact Nat.le_trans h (Nat.le_succ _)
+
 /-- **Herbrand Instance Bound (`herbrand_instances_le_proofLines`):**
 Both extracted instance lists `(extractHerbrand π).instΓ` and `(extractHerbrand π).instΔ` have
 length at most `π.proofLines` (and hence `≤ π.proofSize`). -/
@@ -2142,124 +2123,99 @@ theorem herbrand_instances_le_proofLines {sig : FOSig} :
         ⟨Nat.zero_le 1, Nat.zero_le 1⟩
   | _, _, .botL _ _ => ⟨Nat.le_refl 1, Nat.zero_le 1⟩
   | _, _, .topR _ _ => ⟨Nat.zero_le 1, Nat.le_refl 1⟩
-  | _, _, .weakL _ d => by
+  | _, _, .weakL _ d | _, _, .contrL _ d | _, _, .permL _ _ _ _ d | _, _, .allL _ _ _ d => by
       obtain ⟨ih₁, ih₂⟩ := herbrand_instances_le_proofLines d
-      dsimp only [extractHerbrand, FOLKProof.proofLines]
-      simp only [List.length_map]; constructor <;> omega
-  | _, _, .weakR _ d => by
+      exact ⟨length_map_le_succ _ ih₁, Nat.le_trans ih₂ (Nat.le_succ _)⟩
+  | _, _, .weakR _ d | _, _, .contrR _ d | _, _, .permR _ _ _ _ d | _, _, .exR _ _ _ d => by
       obtain ⟨ih₁, ih₂⟩ := herbrand_instances_le_proofLines d
-      dsimp only [extractHerbrand, FOLKProof.proofLines]
-      simp only [List.length_map]; constructor <;> omega
-  | _, _, .contrL _ d => by
-      obtain ⟨ih₁, ih₂⟩ := herbrand_instances_le_proofLines d
-      dsimp only [extractHerbrand, FOLKProof.proofLines]
-      simp only [List.length_map]; constructor <;> omega
-  | _, _, .contrR _ d => by
-      obtain ⟨ih₁, ih₂⟩ := herbrand_instances_le_proofLines d
-      dsimp only [extractHerbrand, FOLKProof.proofLines]
-      simp only [List.length_map]; constructor <;> omega
-  | _, _, .permL _ _ _ _ d => by
-      obtain ⟨ih₁, ih₂⟩ := herbrand_instances_le_proofLines d
-      dsimp only [extractHerbrand, FOLKProof.proofLines]
-      simp only [List.length_map]; constructor <;> omega
-  | _, _, .permR _ _ _ _ d => by
-      obtain ⟨ih₁, ih₂⟩ := herbrand_instances_le_proofLines d
-      dsimp only [extractHerbrand, FOLKProof.proofLines]
-      simp only [List.length_map]; constructor <;> omega
+      exact ⟨Nat.le_trans ih₁ (Nat.le_succ _), length_map_le_succ _ ih₂⟩
   | _, _, .negL φ d => by
       obtain ⟨ih₁, ih₂⟩ := herbrand_instances_le_proofLines d
-      have hd := length_dropHeadSuc_le (extractHerbrand d).instΔ
-      dsimp only [extractHerbrand, FOLKProof.proofLines]
       refine boolCasesEq_split φ.isQF _ _
         (fun c : HerbrandCertificate _ _ =>
           c.instΓ.length ≤ d.proofLines + 1 ∧ c.instΔ.length ≤ d.proofLines + 1)
-        (fun _ => ?_) ⟨Nat.zero_le _, Nat.zero_le _⟩
-      simp only [List.length_cons, List.length_map]; constructor <;> omega
+        (fun _ => ⟨List.length_cons ▸ Nat.succ_le_succ (by rw [List.length_map]; exact ih₁),
+          Nat.le_trans (length_dropHeadSuc_le _) (Nat.le_trans ih₂ (Nat.le_succ _))⟩)
+        ⟨Nat.zero_le _, Nat.zero_le _⟩
   | _, _, .negR φ d => by
       obtain ⟨ih₁, ih₂⟩ := herbrand_instances_le_proofLines d
-      have hd := length_dropHeadAnt_le (extractHerbrand d).instΓ
-      dsimp only [extractHerbrand, FOLKProof.proofLines]
       refine boolCasesEq_split φ.isQF _ _
         (fun c : HerbrandCertificate _ _ =>
           c.instΓ.length ≤ d.proofLines + 1 ∧ c.instΔ.length ≤ d.proofLines + 1)
-        (fun _ => ?_) ⟨Nat.zero_le _, Nat.zero_le _⟩
-      simp only [List.length_cons, List.length_map]; constructor <;> omega
+        (fun _ => ⟨Nat.le_trans (length_dropHeadAnt_le _) (Nat.le_trans ih₁ (Nat.le_succ _)),
+          List.length_cons ▸ Nat.succ_le_succ (by rw [List.length_map]; exact ih₂)⟩)
+        ⟨Nat.zero_le _, Nat.zero_le _⟩
   | _, _, .conjL φ ψ d => by
       obtain ⟨ih₁, ih₂⟩ := herbrand_instances_le_proofLines d
-      have hd₁ := length_dropHeadAnt_le (dropHeadAnt (extractHerbrand d).instΓ)
-      have hd₂ := length_dropHeadAnt_le (extractHerbrand d).instΓ
-      dsimp only [extractHerbrand, FOLKProof.proofLines]
       refine boolCasesEq_split (FOForm.conj φ ψ).isQF _ _
         (fun c : HerbrandCertificate _ _ =>
           c.instΓ.length ≤ d.proofLines + 1 ∧ c.instΔ.length ≤ d.proofLines + 1)
-        (fun _ => ?_) ⟨Nat.zero_le _, Nat.zero_le _⟩
-      simp only [List.length_cons, List.length_map]; constructor <;> omega
+        (fun _ => ⟨List.length_cons ▸ Nat.succ_le_succ (by
+            rw [List.length_map]
+            exact Nat.le_trans (length_dropHeadAnt_le _) (Nat.le_trans (length_dropHeadAnt_le _) ih₁)),
+          Nat.le_trans ih₂ (Nat.le_succ _)⟩)
+        ⟨Nat.zero_le _, Nat.zero_le _⟩
   | _, _, .conjR φ ψ d₁ d₂ => by
       obtain ⟨ih₁L, ih₁R⟩ := herbrand_instances_le_proofLines d₁
       obtain ⟨ih₂L, ih₂R⟩ := herbrand_instances_le_proofLines d₂
-      have hd₁ := length_dropHeadSuc_le (extractHerbrand d₁).instΔ
-      have hd₂ := length_dropHeadSuc_le (extractHerbrand d₂).instΔ
-      dsimp only [extractHerbrand, FOLKProof.proofLines]
       refine boolCasesEq_split (FOForm.conj φ ψ).isQF _ _
         (fun c : HerbrandCertificate _ _ =>
           c.instΓ.length ≤ d₁.proofLines + d₂.proofLines + 1 ∧
           c.instΔ.length ≤ d₁.proofLines + d₂.proofLines + 1)
-        (fun _ => ?_) ⟨Nat.zero_le _, Nat.zero_le _⟩
-      simp only [List.length_cons, List.length_map, List.length_append]; constructor <;> omega
+        (fun _ => ⟨List.length_append ▸ Nat.le_trans (Nat.add_le_add ih₁L ih₂L) (Nat.le_succ _),
+          List.length_cons ▸ Nat.succ_le_succ (by
+            rw [List.length_map, List.length_append]
+            exact Nat.add_le_add (Nat.le_trans (length_dropHeadSuc_le _) ih₁R)
+              (Nat.le_trans (length_dropHeadSuc_le _) ih₂R))⟩)
+        ⟨Nat.zero_le _, Nat.zero_le _⟩
   | _, _, .disjL φ ψ d₁ d₂ => by
       obtain ⟨ih₁L, ih₁R⟩ := herbrand_instances_le_proofLines d₁
       obtain ⟨ih₂L, ih₂R⟩ := herbrand_instances_le_proofLines d₂
-      have hd₁ := length_dropHeadAnt_le (extractHerbrand d₁).instΓ
-      have hd₂ := length_dropHeadAnt_le (extractHerbrand d₂).instΓ
-      dsimp only [extractHerbrand, FOLKProof.proofLines]
       refine boolCasesEq_split (FOForm.disj φ ψ).isQF _ _
         (fun c : HerbrandCertificate _ _ =>
           c.instΓ.length ≤ d₁.proofLines + d₂.proofLines + 1 ∧
           c.instΔ.length ≤ d₁.proofLines + d₂.proofLines + 1)
-        (fun _ => ?_) ⟨Nat.zero_le _, Nat.zero_le _⟩
-      simp only [List.length_cons, List.length_map, List.length_append]; constructor <;> omega
+        (fun _ => ⟨List.length_cons ▸ Nat.succ_le_succ (by
+            rw [List.length_map, List.length_append]
+            exact Nat.add_le_add (Nat.le_trans (length_dropHeadAnt_le _) ih₁L)
+              (Nat.le_trans (length_dropHeadAnt_le _) ih₂L)),
+          List.length_append ▸ Nat.le_trans (Nat.add_le_add ih₁R ih₂R) (Nat.le_succ _)⟩)
+        ⟨Nat.zero_le _, Nat.zero_le _⟩
   | _, _, .disjR φ ψ d => by
       obtain ⟨ih₁, ih₂⟩ := herbrand_instances_le_proofLines d
-      have hd₁ := length_dropHeadSuc_le (dropHeadSuc (extractHerbrand d).instΔ)
-      have hd₂ := length_dropHeadSuc_le (extractHerbrand d).instΔ
-      dsimp only [extractHerbrand, FOLKProof.proofLines]
       refine boolCasesEq_split (FOForm.disj φ ψ).isQF _ _
         (fun c : HerbrandCertificate _ _ =>
           c.instΓ.length ≤ d.proofLines + 1 ∧ c.instΔ.length ≤ d.proofLines + 1)
-        (fun _ => ?_) ⟨Nat.zero_le _, Nat.zero_le _⟩
-      simp only [List.length_cons, List.length_map]; constructor <;> omega
+        (fun _ => ⟨Nat.le_trans ih₁ (Nat.le_succ _),
+          List.length_cons ▸ Nat.succ_le_succ (by
+            rw [List.length_map]
+            exact Nat.le_trans (length_dropHeadSuc_le _) (Nat.le_trans (length_dropHeadSuc_le _) ih₂))⟩)
+        ⟨Nat.zero_le _, Nat.zero_le _⟩
   | _, _, .implL φ ψ d₁ d₂ => by
       obtain ⟨ih₁L, ih₁R⟩ := herbrand_instances_le_proofLines d₁
       obtain ⟨ih₂L, ih₂R⟩ := herbrand_instances_le_proofLines d₂
-      have hd₁ := length_dropHeadSuc_le (extractHerbrand d₁).instΔ
-      have hd₂ := length_dropHeadAnt_le (extractHerbrand d₂).instΓ
-      dsimp only [extractHerbrand, FOLKProof.proofLines]
       refine boolCasesEq_split (FOForm.impl φ ψ).isQF _ _
         (fun c : HerbrandCertificate _ _ =>
           c.instΓ.length ≤ d₁.proofLines + d₂.proofLines + 1 ∧
           c.instΔ.length ≤ d₁.proofLines + d₂.proofLines + 1)
-        (fun _ => ?_) ⟨Nat.zero_le _, Nat.zero_le _⟩
-      simp only [List.length_cons, List.length_map, List.length_append]; constructor <;> omega
+        (fun _ => ⟨by
+            rw [List.length_cons, List.length_map, List.length_append]
+            exact Nat.succ_le_succ (Nat.add_le_add ih₁L (Nat.le_trans (length_dropHeadAnt_le _) ih₂L)),
+          by
+            rw [List.length_append]
+            exact Nat.le_trans (Nat.add_le_add (Nat.le_trans (length_dropHeadSuc_le _) ih₁R) ih₂R)
+              (Nat.le_succ _)⟩)
+        ⟨Nat.zero_le _, Nat.zero_le _⟩
   | _, _, .implR φ ψ d => by
       obtain ⟨ih₁, ih₂⟩ := herbrand_instances_le_proofLines d
-      have hd₁ := length_dropHeadAnt_le (extractHerbrand d).instΓ
-      have hd₂ := length_dropHeadSuc_le (extractHerbrand d).instΔ
-      dsimp only [extractHerbrand, FOLKProof.proofLines]
       refine boolCasesEq_split (FOForm.impl φ ψ).isQF _ _
         (fun c : HerbrandCertificate _ _ =>
           c.instΓ.length ≤ d.proofLines + 1 ∧ c.instΔ.length ≤ d.proofLines + 1)
-        (fun _ => ?_) ⟨Nat.zero_le _, Nat.zero_le _⟩
-      simp only [List.length_cons, List.length_map]; constructor <;> omega
-  | _, _, .allL _ _ _ d => by
-      obtain ⟨ih₁, ih₂⟩ := herbrand_instances_le_proofLines d
-      dsimp only [extractHerbrand, FOLKProof.proofLines]
-      simp only [List.length_map]; constructor <;> omega
-  | _, _, .allR _ _ _ _ _ _ => ⟨Nat.zero_le _, Nat.zero_le _⟩
-  | _, _, .exL _ _ _ _ _ _ => ⟨Nat.zero_le _, Nat.zero_le _⟩
-  | _, _, .exR _ _ _ d => by
-      obtain ⟨ih₁, ih₂⟩ := herbrand_instances_le_proofLines d
-      dsimp only [extractHerbrand, FOLKProof.proofLines]
-      simp only [List.length_map]; constructor <;> omega
+        (fun _ => ⟨Nat.le_trans (length_dropHeadAnt_le _) (Nat.le_trans ih₁ (Nat.le_succ _)),
+          List.length_cons ▸ Nat.succ_le_succ
+            (by rw [List.length_map]; exact Nat.le_trans (length_dropHeadSuc_le _) ih₂)⟩)
+        ⟨Nat.zero_le _, Nat.zero_le _⟩
+  | _, _, .allR _ _ _ _ _ _ | _, _, .exL _ _ _ _ _ _ => ⟨Nat.zero_le _, Nat.zero_le _⟩
   | _, _, .cut hcut _ _ _ => nomatch hcut
 
 private theorem liftAllLInst_matrix {sig : FOSig} (φ : FOForm sig) (t : FOTerm sig)
@@ -2271,6 +2227,38 @@ private theorem liftExRInst_matrix {sig : FOSig} (φ : FOForm sig) (u : FOTerm s
     (hu : u.isLC = true) (Δ : List (FOForm sig)) (e : SuccedentInst (φ.inst u :: Δ)) :
     (liftExRInst φ u hu Δ e).inst.matrix = e.inst.matrix := by
   rcases e with ⟨⟨_ | k, hk⟩, inst⟩ <;> rfl
+
+private theorem reindexAnt_eval {sig : FOSig} {Γ₁ Γ₂ : List (FOForm sig)}
+    (v : FOAtom sig → Bool) (f : Fin Γ₁.length → Fin Γ₂.length)
+    (hf : ∀ i, Γ₂.get (f i) = Γ₁.get i) {l : List (AntecedentInst Γ₂)}
+    (hl : ∀ e ∈ l, evalPropAtoms v e.inst.matrix = true) {l₁ : List (AntecedentInst Γ₁)}
+    (hsub : ∀ e ∈ l₁, reindexAnt f hf e ∈ l) :
+    ∀ e ∈ l₁, evalPropAtoms v e.inst.matrix = true := fun e he => by
+  have h := hl _ (hsub e he)
+  dsimp only [reindexAnt] at h
+  rwa [HerbrandInst.matrix_cast] at h
+
+private theorem reindexSuc_eval {sig : FOSig} {Δ₁ Δ₂ : List (FOForm sig)}
+    (v : FOAtom sig → Bool) (f : Fin Δ₁.length → Fin Δ₂.length)
+    (hf : ∀ j, Δ₂.get (f j) = Δ₁.get j) {e : SuccedentInst Δ₁}
+    (hv : evalPropAtoms v e.inst.matrix = true) :
+    evalPropAtoms v (reindexSuc f hf e).inst.matrix = true := by
+  dsimp only [reindexSuc]; rwa [HerbrandInst.matrix_cast]
+
+private theorem allUniv_cons_qf {sig : FOSig} {φ : FOForm sig} {Γ : List (FOForm sig)}
+    (hqf : φ.isQF = true) (hΓ : AllUnivPrenex Γ) : AllUnivPrenex (φ :: Γ) :=
+  mem_cons_all (isUnivPrenex_of_isQF hqf) hΓ
+
+private theorem allEx_cons_qf {sig : FOSig} {φ : FOForm sig} {Δ : List (FOForm sig)}
+    (hqf : φ.isQF = true) (hΔ : AllExPrenex Δ) : AllExPrenex (φ :: Δ) :=
+  mem_cons_all (isExPrenex_of_isQF hqf) hΔ
+
+private theorem qf_head_mem {sig : FOSig} (v : FOAtom sig → Bool) {ψ : FOForm sig}
+    {Δ : List (FOForm sig)} (hqf : ψ.isQF = true) (l : List (SuccedentInst (ψ :: Δ)))
+    (hv : evalPropAtoms v ψ = true) :
+    ∃ e ∈ (⟨⟨0, Nat.zero_lt_succ Δ.length⟩, .qf ψ hqf⟩ : SuccedentInst (ψ :: Δ)) :: l,
+      evalPropAtoms v e.inst.matrix = true :=
+  ⟨_, List.mem_cons_self, hv⟩
 
 private theorem extractHerbrand_prop_valid {sig : FOSig} (v : FOAtom sig → Bool) :
     ∀ {Γ Δ : List (FOForm sig)} (π : FOLKProof false Γ Δ),
@@ -2293,55 +2281,28 @@ private theorem extractHerbrand_prop_valid {sig : FOSig} (v : FOAtom sig → Boo
       exact Bool.noConfusion hv
   | _, _, .topR j htop, _, _, _ => by
       refine ⟨_, List.mem_cons_self, ?_⟩
-      rw [HerbrandInst.matrix_cast]
-      rfl
+      rw [HerbrandInst.matrix_cast]; rfl
   | _, _, .weakL _ d, hΓ, hΔ, hall =>
-      extractHerbrand_prop_valid v d (fun γ hγ => hΓ γ (List.mem_cons_of_mem _ hγ)) hΔ
-        (fun e he => by
-          have hm := hall (reindexAnt Fin.succ (fun _ => rfl) e) (List.mem_map_of_mem he)
-          simpa [reindexAnt] using hm)
+      extractHerbrand_prop_valid v d (mem_tail_all hΓ) hΔ
+        (reindexAnt_eval v _ _ hall fun _ he => List.mem_map_of_mem he)
   | _, _, .weakR _ d, hΓ, hΔ, hall => by
-      obtain ⟨e, he, hv⟩ := extractHerbrand_prop_valid v d hΓ
-        (fun δ hδ => hΔ δ (List.mem_cons_of_mem _ hδ)) hall
-      exact ⟨reindexSuc Fin.succ (fun _ => rfl) e, List.mem_map_of_mem he,
-        by simpa [reindexSuc] using hv⟩
+      obtain ⟨e, he, hv⟩ := extractHerbrand_prop_valid v d hΓ (mem_tail_all hΔ) hall
+      exact ⟨reindexSuc Fin.succ _ e, List.mem_map_of_mem he, reindexSuc_eval v _ _ hv⟩
   | _, _, .contrL φ d, hΓ, hΔ, hall =>
-      extractHerbrand_prop_valid v d (fun γ hγ => by
-        rcases List.mem_cons.mp hγ with rfl | hm
-        · exact hΓ _ List.mem_cons_self
-        · exact hΓ γ hm) hΔ (fun e he => by
-        have hm := hall (reindexAnt (contrIdx φ _) (get_contrIdx φ _) e) (List.mem_map_of_mem he)
-        simpa [reindexAnt] using hm)
+      extractHerbrand_prop_valid v d (mem_cons_all (hΓ _ List.mem_cons_self) hΓ) hΔ
+        (reindexAnt_eval v _ _ hall fun _ he => List.mem_map_of_mem he)
   | _, _, .contrR φ d, hΓ, hΔ, hall => by
-      obtain ⟨e, he, hv⟩ := extractHerbrand_prop_valid v d hΓ (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | hm
-        · exact hΔ _ List.mem_cons_self
-        · exact hΔ δ hm) hall
-      exact ⟨reindexSuc (contrIdx φ _) (get_contrIdx φ _) e, List.mem_map_of_mem he,
-        by simpa [reindexSuc] using hv⟩
+      obtain ⟨e, he, hv⟩ :=
+        extractHerbrand_prop_valid v d hΓ (mem_cons_all (hΔ _ List.mem_cons_self) hΔ) hall
+      exact ⟨reindexSuc (contrIdx φ _) _ e, List.mem_map_of_mem he, reindexSuc_eval v _ _ hv⟩
   | _, _, .permL Γ₁ φ ψ Γ₂ d, hΓ, hΔ, hall =>
-      extractHerbrand_prop_valid v d (fun γ hγ => by
-        simp only [List.mem_append, List.mem_cons] at hγ
-        apply hΓ γ; simp only [List.mem_append, List.mem_cons]
-        rcases hγ with h₁ | rfl | rfl | h₂
-        · exact Or.inl h₁
-        · exact Or.inr (Or.inr (Or.inl rfl))
-        · exact Or.inr (Or.inl rfl)
-        · exact Or.inr (Or.inr (Or.inr h₂))) hΔ (fun e he => by
-        have hm := hall (reindexAnt (permSwapIdx Γ₁ φ ψ Γ₂) (get_permSwapIdx Γ₁ φ ψ Γ₂) e)
-          (List.mem_map_of_mem he)
-        simpa [reindexAnt] using hm)
+      extractHerbrand_prop_valid v d (fun γ hγ => hΓ γ (mem_permSwap hγ)) hΔ
+        (reindexAnt_eval v _ _ hall fun _ he => List.mem_map_of_mem he)
   | _, _, .permR Δ₁ φ ψ Δ₂ d, hΓ, hΔ, hall => by
-      obtain ⟨e, he, hv⟩ := extractHerbrand_prop_valid v d hΓ (fun δ hδ => by
-        simp only [List.mem_append, List.mem_cons] at hδ
-        apply hΔ δ; simp only [List.mem_append, List.mem_cons]
-        rcases hδ with h₁ | rfl | rfl | h₂
-        · exact Or.inl h₁
-        · exact Or.inr (Or.inr (Or.inl rfl))
-        · exact Or.inr (Or.inl rfl)
-        · exact Or.inr (Or.inr (Or.inr h₂))) hall
-      exact ⟨reindexSuc (permSwapIdx Δ₁ φ ψ Δ₂) (get_permSwapIdx Δ₁ φ ψ Δ₂) e,
-        List.mem_map_of_mem he, by simpa [reindexSuc] using hv⟩
+      obtain ⟨e, he, hv⟩ := extractHerbrand_prop_valid v d hΓ
+        (fun δ hδ => hΔ δ (mem_permSwap hδ)) hall
+      exact ⟨reindexSuc (permSwapIdx Δ₁ φ ψ Δ₂) _ e,
+        List.mem_map_of_mem he, reindexSuc_eval v _ _ hv⟩
   | _, _, .negL φ d, hΓ, hΔ, hall => by
       have hqf : φ.isQF = true := hΓ (.neg φ) List.mem_cons_self
       simp only [extractHerbrand, boolCasesEq_true hqf] at hall ⊢
@@ -2349,12 +2310,8 @@ private theorem extractHerbrand_prop_valid {sig : FOSig} (v : FOAtom sig → Boo
       have hvφ : evalPropAtoms v φ = false := by
         simp only [evalPropAtoms, Bool.not_eq_true'] at hneg; exact hneg
       have hsub := extractHerbrand_prop_valid v d
-        (fun γ hγ => hΓ γ (List.mem_cons_of_mem _ hγ))
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ isExPrenex_of_isQF hqf) (hΔ δ))
-        (fun e he => by
-          have hm := hall (reindexAnt Fin.succ (fun _ => rfl) e)
-            (List.mem_cons_of_mem _ (List.mem_map_of_mem he))
-          simpa [reindexAnt] using hm)
+        (mem_tail_all hΓ) (allEx_cons_qf hqf hΔ)
+        (reindexAnt_eval v _ _ hall fun _ he => List.mem_cons_of_mem _ (List.mem_map_of_mem he))
       rcases anySuc_dropHeadSuc v hqf _ hsub with ht | htail
       · rw [hvφ] at ht; exact Bool.noConfusion ht
       · exact htail
@@ -2363,122 +2320,103 @@ private theorem extractHerbrand_prop_valid {sig : FOSig} (v : FOAtom sig → Boo
       simp only [extractHerbrand, boolCasesEq_true hqf] at hall ⊢
       cases hvφ : evalPropAtoms v φ with
       | false =>
-          refine ⟨⟨⟨0, Nat.zero_lt_succ _⟩, .qf (.neg φ) hqf⟩, List.mem_cons_self, ?_⟩
-          simp [HerbrandInst.matrix, evalPropAtoms, hvφ]
+          refine qf_head_mem v (ψ := .neg φ) hqf _ ?_
+          dsimp only [evalPropAtoms]; rw [hvφ]; rfl
       | true =>
           have hsub := extractHerbrand_prop_valid v d
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ isUnivPrenex_of_isQF hqf) (hΓ γ))
-            (fun δ hδ => hΔ δ (List.mem_cons_of_mem _ hδ))
+            (allUniv_cons_qf hqf hΓ) (mem_tail_all hΔ)
             (allAnt_of_dropHeadAnt v hqf hvφ _ hall)
           obtain ⟨e, he, hv⟩ := hsub
-          exact ⟨reindexSuc Fin.succ (fun _ => rfl) e,
-            List.mem_cons_of_mem _ (List.mem_map_of_mem he), by simpa [reindexSuc] using hv⟩
+          exact ⟨reindexSuc Fin.succ _ e,
+            List.mem_cons_of_mem _ (List.mem_map_of_mem he), reindexSuc_eval v _ _ hv⟩
   | _, _, .conjL φ ψ d, hΓ, hΔ, hall => by
       have hqf : (FOForm.conj φ ψ).isQF = true := hΓ (.conj φ ψ) List.mem_cons_self
       have hqfBoth : φ.isQF = true ∧ ψ.isQF = true := Bool.and_eq_true _ _ |>.mp hqf
       simp only [extractHerbrand, boolCasesEq_true hqf] at hall ⊢
       have hconj : evalPropAtoms v (.conj φ ψ) = true := hall _ List.mem_cons_self
       simp only [evalPropAtoms, Bool.and_eq_true] at hconj
-      have htail₂ : ∀ e ∈ dropHeadAnt (dropHeadAnt (extractHerbrand d).instΓ),
-          evalPropAtoms v e.inst.matrix = true := fun e he => by
-        have hm := hall (reindexAnt Fin.succ (fun _ => rfl) e)
-          (List.mem_cons_of_mem _ (List.mem_map_of_mem he))
-        simpa [reindexAnt] using hm
+      have htail₂ := reindexAnt_eval v _ _ hall
+        (l₁ := dropHeadAnt (dropHeadAnt (extractHerbrand d).instΓ))
+        fun _ he => List.mem_cons_of_mem _ (List.mem_map_of_mem he)
       have htail₁ := allAnt_of_dropHeadAnt v hqfBoth.2 hconj.2 _ htail₂
       have hfull := allAnt_of_dropHeadAnt v hqfBoth.1 hconj.1 _ htail₁
-      exact extractHerbrand_prop_valid v d (fun γ hγ => by
-        rcases List.mem_cons.mp hγ with rfl | hm
-        · exact isUnivPrenex_of_isQF hqfBoth.1
-        · rcases List.mem_cons.mp hm with rfl | hm'
-          · exact isUnivPrenex_of_isQF hqfBoth.2
-          · exact hΓ γ (List.mem_cons_of_mem _ hm')) hΔ hfull
+      exact extractHerbrand_prop_valid v d
+        (allUniv_cons_qf hqfBoth.1 (allUniv_cons_qf hqfBoth.2 (mem_tail_all hΓ)))
+        hΔ hfull
   | _, _, .conjR φ ψ d₁ d₂, hΓ, hΔ, hall => by
       have hqf : (FOForm.conj φ ψ).isQF = true := hΔ (.conj φ ψ) List.mem_cons_self
       have hqfBoth : φ.isQF = true ∧ ψ.isQF = true := Bool.and_eq_true _ _ |>.mp hqf
       simp only [extractHerbrand, boolCasesEq_true hqf] at hall ⊢
-      have hΔ' : AllExPrenex _ := fun δ hδ => hΔ δ (List.mem_cons_of_mem _ hδ)
-      have hs₁ := extractHerbrand_prop_valid v d₁ hΓ
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ isExPrenex_of_isQF hqfBoth.1) (hΔ' δ))
+      have hΔ' := mem_tail_all hΔ
+      have hs₁ := extractHerbrand_prop_valid v d₁ hΓ (allEx_cons_qf hqfBoth.1 hΔ')
         (fun e he => hall e (List.mem_append_left _ he))
-      have hs₂ := extractHerbrand_prop_valid v d₂ hΓ
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ isExPrenex_of_isQF hqfBoth.2) (hΔ' δ))
+      have hs₂ := extractHerbrand_prop_valid v d₂ hΓ (allEx_cons_qf hqfBoth.2 hΔ')
         (fun e he => hall e (List.mem_append_right _ he))
       rcases anySuc_dropHeadSuc v hqfBoth.1 _ hs₁ with hφ | ⟨e₁, he₁, hv₁⟩
       · rcases anySuc_dropHeadSuc v hqfBoth.2 _ hs₂ with hψ | ⟨e₂, he₂, hv₂⟩
-        · refine ⟨⟨⟨0, Nat.zero_lt_succ _⟩, .qf (.conj φ ψ) hqf⟩, List.mem_cons_self, ?_⟩
-          simp [HerbrandInst.matrix, evalPropAtoms, hφ, hψ]
-        · exact ⟨reindexSuc Fin.succ (fun _ => rfl) e₂,
+        · refine qf_head_mem v hqf _ ?_
+          dsimp only [evalPropAtoms]; rw [hφ, hψ]; rfl
+        · exact ⟨reindexSuc Fin.succ _ e₂,
             List.mem_cons_of_mem _ (List.mem_map_of_mem (List.mem_append_right _ he₂)),
-            by simpa [reindexSuc] using hv₂⟩
-      · exact ⟨reindexSuc Fin.succ (fun _ => rfl) e₁,
+            reindexSuc_eval v _ _ hv₂⟩
+      · exact ⟨reindexSuc Fin.succ _ e₁,
           List.mem_cons_of_mem _ (List.mem_map_of_mem (List.mem_append_left _ he₁)),
-          by simpa [reindexSuc] using hv₁⟩
+          reindexSuc_eval v _ _ hv₁⟩
   | _, _, .disjL φ ψ d₁ d₂, hΓ, hΔ, hall => by
       have hqf : (FOForm.disj φ ψ).isQF = true := hΓ (.disj φ ψ) List.mem_cons_self
       have hqfBoth : φ.isQF = true ∧ ψ.isQF = true := Bool.and_eq_true _ _ |>.mp hqf
       simp only [extractHerbrand, boolCasesEq_true hqf] at hall ⊢
-      have hΓ' : AllUnivPrenex _ := fun γ hγ => hΓ γ (List.mem_cons_of_mem _ hγ)
+      have hΓ' := mem_tail_all hΓ
       have hdisj : evalPropAtoms v (.disj φ ψ) = true := hall _ List.mem_cons_self
       simp only [evalPropAtoms, Bool.or_eq_true] at hdisj
       rcases hdisj with hφ | hψ
-      · have htail₁ : ∀ e ∈ dropHeadAnt (extractHerbrand d₁).instΓ,
-            evalPropAtoms v e.inst.matrix = true := fun e he => by
-          have hm := hall (reindexAnt Fin.succ (fun _ => rfl) e)
-            (List.mem_cons_of_mem _ (List.mem_map_of_mem (List.mem_append_left _ he)))
-          simpa [reindexAnt] using hm
+      · have htail₁ := reindexAnt_eval v _ _ hall
+          (l₁ := dropHeadAnt (extractHerbrand d₁).instΓ)
+          fun _ he => List.mem_cons_of_mem _ (List.mem_map_of_mem (List.mem_append_left _ he))
         obtain ⟨e, he, hv⟩ := extractHerbrand_prop_valid v d₁
-          (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ isUnivPrenex_of_isQF hqfBoth.1) (hΓ' γ))
+          (allUniv_cons_qf hqfBoth.1 hΓ')
           hΔ (allAnt_of_dropHeadAnt v hqfBoth.1 hφ _ htail₁)
         exact ⟨e, List.mem_append_left _ he, hv⟩
-      · have htail₂ : ∀ e ∈ dropHeadAnt (extractHerbrand d₂).instΓ,
-            evalPropAtoms v e.inst.matrix = true := fun e he => by
-          have hm := hall (reindexAnt Fin.succ (fun _ => rfl) e)
-            (List.mem_cons_of_mem _ (List.mem_map_of_mem (List.mem_append_right _ he)))
-          simpa [reindexAnt] using hm
+      · have htail₂ := reindexAnt_eval v _ _ hall
+          (l₁ := dropHeadAnt (extractHerbrand d₂).instΓ)
+          fun _ he => List.mem_cons_of_mem _ (List.mem_map_of_mem (List.mem_append_right _ he))
         obtain ⟨e, he, hv⟩ := extractHerbrand_prop_valid v d₂
-          (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ isUnivPrenex_of_isQF hqfBoth.2) (hΓ' γ))
+          (allUniv_cons_qf hqfBoth.2 hΓ')
           hΔ (allAnt_of_dropHeadAnt v hqfBoth.2 hψ _ htail₂)
         exact ⟨e, List.mem_append_right _ he, hv⟩
   | _, _, .disjR φ ψ d, hΓ, hΔ, hall => by
       have hqf : (FOForm.disj φ ψ).isQF = true := hΔ (.disj φ ψ) List.mem_cons_self
       have hqfBoth : φ.isQF = true ∧ ψ.isQF = true := Bool.and_eq_true _ _ |>.mp hqf
       simp only [extractHerbrand, boolCasesEq_true hqf] at hall ⊢
-      have hs := extractHerbrand_prop_valid v d hΓ (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | hm
-        · exact isExPrenex_of_isQF hqfBoth.1
-        · rcases List.mem_cons.mp hm with rfl | hm'
-          · exact isExPrenex_of_isQF hqfBoth.2
-          · exact hΔ δ (List.mem_cons_of_mem _ hm')) hall
+      have hs := extractHerbrand_prop_valid v d hΓ
+        (allEx_cons_qf hqfBoth.1 (allEx_cons_qf hqfBoth.2 (mem_tail_all hΔ)))
+        hall
       rcases anySuc_dropHeadSuc v hqfBoth.1 _ hs with hφ | hs₁
-      · refine ⟨⟨⟨0, Nat.zero_lt_succ _⟩, .qf (.disj φ ψ) hqf⟩, List.mem_cons_self, ?_⟩
-        simp [HerbrandInst.matrix, evalPropAtoms, hφ]
+      · refine qf_head_mem v hqf _ ?_
+        dsimp only [evalPropAtoms]; rw [hφ]; rfl
       · rcases anySuc_dropHeadSuc v hqfBoth.2 _ hs₁ with hψ | ⟨e, he, hv⟩
-        · refine ⟨⟨⟨0, Nat.zero_lt_succ _⟩, .qf (.disj φ ψ) hqf⟩, List.mem_cons_self, ?_⟩
-          simp [HerbrandInst.matrix, evalPropAtoms, hψ]
-        · exact ⟨reindexSuc Fin.succ (fun _ => rfl) e,
-            List.mem_cons_of_mem _ (List.mem_map_of_mem he), by simpa [reindexSuc] using hv⟩
+        · refine qf_head_mem v hqf _ ?_
+          dsimp only [evalPropAtoms]; rw [hψ, Bool.or_true]
+        · exact ⟨reindexSuc Fin.succ _ e,
+            List.mem_cons_of_mem _ (List.mem_map_of_mem he), reindexSuc_eval v _ _ hv⟩
   | _, _, .implL φ ψ d₁ d₂, hΓ, hΔ, hall => by
       have hqf : (FOForm.impl φ ψ).isQF = true := hΓ (.impl φ ψ) List.mem_cons_self
       have hqfBoth : φ.isQF = true ∧ ψ.isQF = true := Bool.and_eq_true _ _ |>.mp hqf
       simp only [extractHerbrand, boolCasesEq_true hqf] at hall ⊢
-      have hΓ' : AllUnivPrenex _ := fun γ hγ => hΓ γ (List.mem_cons_of_mem _ hγ)
+      have hΓ' := mem_tail_all hΓ
       have himp : evalPropAtoms v (.impl φ ψ) = true := hall _ List.mem_cons_self
       have hs₁ := extractHerbrand_prop_valid v d₁ hΓ'
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ isExPrenex_of_isQF hqfBoth.1) (hΔ δ))
-        (fun e he => by
-          have hm := hall (reindexAnt Fin.succ (fun _ => rfl) e)
-            (List.mem_cons_of_mem _ (List.mem_map_of_mem (List.mem_append_left _ he)))
-          simpa [reindexAnt] using hm)
+        (allEx_cons_qf hqfBoth.1 hΔ)
+        (reindexAnt_eval v _ _ hall
+          fun _ he => List.mem_cons_of_mem _ (List.mem_map_of_mem (List.mem_append_left _ he)))
       rcases anySuc_dropHeadSuc v hqfBoth.1 _ hs₁ with hφ | ⟨e₁, he₁, hv₁⟩
       · have hψ : evalPropAtoms v ψ = true := by
           simp only [evalPropAtoms, hφ] at himp; exact himp
-        have htail₂ : ∀ e ∈ dropHeadAnt (extractHerbrand d₂).instΓ,
-            evalPropAtoms v e.inst.matrix = true := fun e he => by
-          have hm := hall (reindexAnt Fin.succ (fun _ => rfl) e)
-            (List.mem_cons_of_mem _ (List.mem_map_of_mem (List.mem_append_right _ he)))
-          simpa [reindexAnt] using hm
+        have htail₂ := reindexAnt_eval v _ _ hall
+          (l₁ := dropHeadAnt (extractHerbrand d₂).instΓ)
+          fun _ he => List.mem_cons_of_mem _ (List.mem_map_of_mem (List.mem_append_right _ he))
         obtain ⟨e₂, he₂, hv₂⟩ := extractHerbrand_prop_valid v d₂
-          (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ isUnivPrenex_of_isQF hqfBoth.2) (hΓ' γ))
+          (allUniv_cons_qf hqfBoth.2 hΓ')
           hΔ (allAnt_of_dropHeadAnt v hqfBoth.2 hψ _ htail₂)
         exact ⟨e₂, List.mem_append_right _ he₂, hv₂⟩
       · exact ⟨e₁, List.mem_append_left _ he₁, hv₁⟩
@@ -2488,25 +2426,22 @@ private theorem extractHerbrand_prop_valid {sig : FOSig} (v : FOAtom sig → Boo
       simp only [extractHerbrand, boolCasesEq_true hqf] at hall ⊢
       cases hvφ : evalPropAtoms v φ with
       | false =>
-          refine ⟨⟨⟨0, Nat.zero_lt_succ _⟩, .qf (.impl φ ψ) hqf⟩, List.mem_cons_self, ?_⟩
-          simp [HerbrandInst.matrix, evalPropAtoms, hvφ]
+          refine qf_head_mem v hqf _ ?_
+          dsimp only [evalPropAtoms]; rw [hvφ]; rfl
       | true =>
           have hs := extractHerbrand_prop_valid v d
-            (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ isUnivPrenex_of_isQF hqfBoth.1) (hΓ γ))
-            (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ isExPrenex_of_isQF hqfBoth.2)
-              (fun m => hΔ δ (List.mem_cons_of_mem _ m)))
+            (allUniv_cons_qf hqfBoth.1 hΓ)
+            (allEx_cons_qf hqfBoth.2 (mem_tail_all hΔ))
             (allAnt_of_dropHeadAnt v hqfBoth.1 hvφ _ hall)
           rcases anySuc_dropHeadSuc v hqfBoth.2 _ hs with hψ | ⟨e, he, hv⟩
-          · refine ⟨⟨⟨0, Nat.zero_lt_succ _⟩, .qf (.impl φ ψ) hqf⟩, List.mem_cons_self, ?_⟩
-            simp [HerbrandInst.matrix, evalPropAtoms, hψ]
-          · exact ⟨reindexSuc Fin.succ (fun _ => rfl) e,
-              List.mem_cons_of_mem _ (List.mem_map_of_mem he), by simpa [reindexSuc] using hv⟩
+          · refine qf_head_mem v hqf _ ?_
+            dsimp only [evalPropAtoms]; rw [hψ, Bool.or_true]
+          · exact ⟨reindexSuc Fin.succ _ e,
+              List.mem_cons_of_mem _ (List.mem_map_of_mem he), reindexSuc_eval v _ _ hv⟩
   | _, _, .allL φ t ht d, hΓ, hΔ, hall => by
       have hφ : (φ.inst t).isUnivPrenex = true := by
         rw [FOForm.inst, isUnivPrenex_openRec]; exact hΓ (.all φ) List.mem_cons_self
-      exact extractHerbrand_prop_valid v d
-        (fun γ hγ => (List.mem_cons.mp hγ).elim (fun e => e ▸ hφ)
-          (fun m => hΓ γ (List.mem_cons_of_mem _ m))) hΔ
+      exact extractHerbrand_prop_valid v d (mem_cons_all hφ (mem_tail_all hΓ)) hΔ
         (fun e he => by
           have hm := hall (liftAllLInst φ t ht _ e) (List.mem_map_of_mem he)
           rwa [liftAllLInst_matrix] at hm)
@@ -2517,9 +2452,8 @@ private theorem extractHerbrand_prop_valid {sig : FOSig} (v : FOAtom sig → Boo
   | _, _, .exR φ u hu d, hΓ, hΔ, hall => by
       have hφ : (φ.inst u).isExPrenex = true := by
         rw [FOForm.inst, isExPrenex_openRec]; exact hΔ (.ex φ) List.mem_cons_self
-      obtain ⟨e, he, hv⟩ := extractHerbrand_prop_valid v d hΓ
-        (fun δ hδ => (List.mem_cons.mp hδ).elim (fun e => e ▸ hφ)
-          (fun m => hΔ δ (List.mem_cons_of_mem _ m))) hall
+      obtain ⟨e, he, hv⟩ :=
+        extractHerbrand_prop_valid v d hΓ (mem_cons_all hφ (mem_tail_all hΔ)) hall
       refine ⟨liftExRInst φ u hu _ e, List.mem_map_of_mem he, ?_⟩
       rwa [liftExRInst_matrix]
   | _, _, .cut hcut _ _ _, _, _, _ => nomatch hcut

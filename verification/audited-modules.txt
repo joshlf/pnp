@@ -373,6 +373,7 @@ PNP.OracleRawProgramLimit
 PNP.OracleTapeMachine
 PNP.OracleTapePrimitive
 PNP.OracleTrigger
+PNP.OrderingPrincipleSeparation
 PNP.PV1BoundedArithmetic
 PNP.ParallelKtAndWeakProofBarrier
 PNP.ParisWilkieAC0FregeCore
@@ -412,6 +413,8 @@ PNP.RazborovUnprovabilityBarrier
 PNP.RazborovUnprovabilityCore
 PNP.ReadingTranslation
 PNP.RegisterMachineBlock
+PNP.RegularResAndROBP
+PNP.RegularVsDAGResolution
 PNP.ReifiedPartrec
 PNP.RelativizedBoundedArithmeticCore
 PNP.RelativizedBoundedArithmeticKPT
