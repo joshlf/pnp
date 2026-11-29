@@ -276,6 +276,10 @@ import PNP.HeytingFPBinaryBridge
 import PNP.HeytingFPBinaryBridgeCore
 import PNP.HeytingKleeneSlash
 import PNP.HeytingRefutationLattice
+import PNP.HofmannLFPLCharacterization
+import PNP.HofmannLFPLCore
+import PNP.HofmannLFPLCostAndMachine
+import PNP.HofmannLFPLHeapSemantics
 import PNP.IdealProofSystemAndValiant
 import PNP.IdealProofSystemCore
 import PNP.IdealProofSystemSimulations

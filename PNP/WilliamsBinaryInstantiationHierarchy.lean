@@ -80,11 +80,92 @@ private theorem dl_binLen_le_half_nb {c nb : Nat} (hnb : 10 ≤ nb) (hcn : c ≤
       clear * - h2 hcn hpow hlin; omega
     simp only [binLen, hc0, ↓reduceIte]; clear * - hlog; omega
 
+private theorem dl_x_le_x2 {x : Nat} (hx : 1 ≤ x) : x ≤ x ^ 2 := by
+  rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left x hx
+
 private theorem dl_K_pow_bounds {K : Nat} (hK : 110 ≤ K) :
     K ≤ K ^ 2 ∧ K ^ 2 ≤ K ^ 3 ∧ K ≤ K ^ 3 := by
-  have h12 : K ≤ K ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left K (by omega)
+  have h12 : K ≤ K ^ 2 := dl_x_le_x2 (by omega)
   have h23 : K ^ 2 ≤ K ^ 3 := by rw [Nat.pow_succ K 2]; exact Nat.le_mul_of_pos_right (K ^ 2) (by omega)
   exact ⟨h12, h23, le_trans h12 h23⟩
+
+private theorem dl_c_sq (m : Nat) {t C a X ub : Nat} (ht : t ≤ C * a ^ 2) (ha : a ≤ m * X)
+    (hc : C * m ^ 2 ≤ ub := by decide) : t ≤ ub * X ^ 2 := by
+  have h1 : a ^ 2 ≤ m ^ 2 * X ^ 2 := by rw [← Nat.mul_pow]; exact Nat.pow_le_pow_left ha 2
+  exact Nat.le_trans ht (Nat.le_trans (Nat.mul_le_mul_left C h1)
+    (by rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right _ hc))
+
+private theorem dl_mul_sq (mL mA : Nat) {t L A X ub : Nat} (ht : t ≤ L * A)
+    (hL : L ≤ mL * X) (hA : A ≤ mA * X) (hc : mL * mA ≤ ub := by decide) : t ≤ ub * X ^ 2 := by
+  have h1 : L * A ≤ mL * mA * X ^ 2 := by
+    rw [Nat.pow_two]
+    calc L * A ≤ (mL * X) * (mA * X) := Nat.mul_le_mul hL hA
+      _ = mL * mA * (X * X) := Nat.mul_mul_mul_comm mL X mA X
+  exact Nat.le_trans ht (Nat.le_trans h1 (Nat.mul_le_mul_right _ hc))
+
+private theorem dl_mul_add_sq (mL mA mB : Nat) {t L A B X ub : Nat} (ht : t ≤ L * A + B)
+    (hL : L ≤ mL * X) (hA : A ≤ mA * X) (hB : B ≤ mB * X ^ 2)
+    (hc : mL * mA + mB ≤ ub := by decide) : t ≤ ub * X ^ 2 := by
+  have h1 := dl_mul_sq mL mA (le_refl (L * A)) hL hA (le_refl (mL * mA))
+  exact Nat.le_trans ht (Nat.le_trans (Nat.add_le_add h1 hB)
+    (by rw [← Nat.add_mul]; exact Nat.mul_le_mul_right _ hc))
+
+private theorem dl_cp_lin (ml mT' : Nat) {t l T' a b1 b2 c d1 d2 T ub : Nat}
+    (ht : t ≤ l * (a * T' + b1 * 16 + b2) + (c * T' + d1 * 16 + d2)) (h10 : 10 ≤ T)
+    (hl : l ≤ ml * T) (hT' : T' ≤ mT' * T)
+    (hc : ml * (a * mT' + (b1 * 16 + b2 + 9) / 10) + c * mT' +
+      (d1 * 16 + d2 + 99) / 100 ≤ ub := by decide) : t ≤ ub * T ^ 2 := by
+  have hT2 : 100 ≤ T ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul h10 h10
+  have hA : a * T' + b1 * 16 + b2 ≤ (a * mT' + (b1 * 16 + b2 + 9) / 10) * T := by
+    rw [Nat.add_mul, Nat.add_assoc]
+    exact Nat.add_le_add (by rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left a hT')
+      (le_trans (by omega) (Nat.mul_le_mul_left _ h10))
+  have hB : c * T' + d1 * 16 + d2 ≤ (c * mT' + (d1 * 16 + d2 + 99) / 100) * T ^ 2 := by
+    rw [Nat.add_mul, Nat.add_assoc]
+    exact Nat.add_le_add
+      (by
+        rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left c (le_trans hT' (Nat.mul_le_mul_left _ (dl_x_le_x2 (by omega)))))
+      (le_trans (by omega) (Nat.mul_le_mul_left _ hT2))
+  exact dl_mul_add_sq ml _ _ ht hl hA hB (by rw [← Nat.add_assoc]; exact hc)
+
+private theorem dl_mulTo_sq (m ml mT' : Nat) {t l T' T ub : Nat}
+    (ht : t ≤ l * (4 * T' + 16 * 16 + m * (5 * T' + 10 * 16 + 15) + 27) + (4 * T' + 16 * 16 + 26))
+    (h10 : 10 ≤ T) (hl : l ≤ ml * T) (hT' : T' ≤ mT' * T)
+    (hc : ml * (4 * mT' + 29 + m * (5 * mT' + 18)) + 4 * mT' + 3 ≤ ub := by decide) : t ≤ ub * T ^ 2 := by
+  have hT2 : 100 ≤ T ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul h10 h10
+  have h4 : 4 * T' ≤ 4 * mT' * T := by rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 4 hT'
+  have h5 : 5 * T' ≤ 5 * mT' * T := by rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 5 hT'
+  have hm : m * (5 * T' + 10 * 16 + 15) ≤ m * (5 * mT' + 18) * T := by
+    have h175 := le_trans (by decide : 10 * 16 + 15 ≤ 18 * 10) (Nat.mul_le_mul_left 18 h10)
+    rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left m (by rw [Nat.add_mul]; omega)
+  have hA : 4 * T' + 16 * 16 + m * (5 * T' + 10 * 16 + 15) + 27 ≤ (4 * mT' + 29 + m * (5 * mT' + 18)) * T := by
+    have h283 := le_trans (by decide : 16 * 16 + 27 ≤ 29 * 10) (Nat.mul_le_mul_left 29 h10)
+    rw [Nat.add_mul, Nat.add_mul]; omega
+  have hB : 4 * T' + 16 * 16 + 26 ≤ (4 * mT' + 3) * T ^ 2 := by
+    have h4' : 4 * T' ≤ 4 * mT' * T ^ 2 :=
+      by rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 4 (le_trans hT' (Nat.mul_le_mul_left _ (dl_x_le_x2 (by omega))))
+    have h282 : 16 * 16 + 26 ≤ 3 * T ^ 2 := le_trans (by decide) (Nat.mul_le_mul_left 3 hT2)
+    rw [Nat.add_mul]; omega
+  exact dl_mul_add_sq ml _ _ ht hl hA hB (by rw [← Nat.add_assoc]; exact hc)
+
+private theorem dl_binlen_cube (mc mT : Nat) {t c T X ub : Nat}
+    (ht : t ≤ (c + 2) * (600 * T * T + 800 * T * 16 + 1500 * T + 700 * 16 + 1200))
+    (hc : c + 2 ≤ mc * X) (hT : T ≤ mT * X) (hX : 100 ≤ X)
+    (hub : mc * (600 * mT ^ 2 + 143 * mT + 2) ≤ ub := by decide) : t ≤ ub * X ^ 3 := by
+  have h1 : 600 * T * T ≤ 600 * mT ^ 2 * X ^ 2 := by
+    rw [Nat.mul_assoc 600 T T, Nat.mul_assoc 600]
+    exact Nat.mul_le_mul_left 600 (dl_mul_sq mT mT (le_refl _) hT hT (by rw [Nat.pow_two]))
+  have h2 : 143 * (100 * T) ≤ 143 * mT * X ^ 2 := by
+    rw [Nat.mul_assoc 143]; apply Nat.mul_le_mul_left 143
+    rw [Nat.pow_two, Nat.mul_left_comm]; exact Nat.mul_le_mul hX hT
+  have h3 : 10000 ≤ X ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hX hX
+  have hsum : 600 * T * T + 800 * T * 16 + 1500 * T + 700 * 16 + 1200 ≤ (600 * mT ^ 2 + 143 * mT + 2) * X ^ 2 := by
+    rw [Nat.add_mul, Nat.add_mul]; clear * - h1 h2 h3; omega
+  have hp : (c + 2) * (600 * T * T + 800 * T * 16 + 1500 * T + 700 * 16 + 1200) ≤
+      mc * (600 * mT ^ 2 + 143 * mT + 2) * X ^ 3 := by
+    rw [Nat.pow_succ X 2, Nat.mul_comm (X ^ 2) X, ← Nat.mul_mul_mul_comm]
+    exact Nat.mul_le_mul hc hsum
+  exact le_trans ht (le_trans hp (Nat.mul_le_mul_right _ hub))
 
 private def diagWExpBlock : LStackBlock 16 1 :=
   .seq (sbCopy r3 r8 r15) (.seq (sbDivConst 3 r8 r7)
@@ -116,14 +197,14 @@ private theorem diagWExpBlock_exec {p : Program} {base : Nat} {exits : Fin 1 →
     [] [] [] (List.replicate (binLen c + nb / 3) true) [] [] [] [] [] [] [] []
   have hr1 := dlSeq_right hinst; have hr2 := dlSeq_right hr1
   have hr3 := dlSeq_right hr2; have hr4 := dlSeq_right hr3
-  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbCopy_exec (by decide : r3 ≠ r8) (by decide : r3 ≠ r15)
-    (by decide : r8 ≠ r15) (dlSeq_left hinst) rg0 rfl rfl M hM R
+  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbCopy_exec (by decide) (by decide)
+    (by decide) (dlSeq_left hinst) rg0 rfl rfl M hM R
   have g0_3 : ∀ ha, rg0[r3.val]'ha = List.replicate nb true := fun _ => rfl
   have g0_8 : ∀ hb, rg0[r8.val]'hb = [] := fun _ => rfl
   have hc1 : ∀ ha hb, rg0.set r8.val (rg0[r3.val]'ha ++ rg0[r8.val]'hb) = rg1 := fun ha hb => by
     rw [g0_3 ha, g0_8 hb, List.append_nil]; rfl
   rw [hc1] at s₁
-  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbDivConst_exec 3 (by decide) (by decide : r8 ≠ r7)
+  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbDivConst_exec 3 (by decide) (by decide)
     (dlSeq_left hr1) rg1 rfl M₁ hM₁ R
   have g1_8 : ∀ ha, rg1[r8.val]'ha = List.replicate nb true := fun _ => rfl
   have g1_7 : ∀ hb, rg1[r7.val]'hb = [] := fun _ => rfl
@@ -131,16 +212,16 @@ private theorem diagWExpBlock_exec {p : Program} {base : Nat} {exits : Fin 1 →
       (List.replicate ((rg1[r8.val]'ha).length / 3) true ++ rg1[r7.val]'hb) = rg2 := fun ha hb => by
     rw [g1_8 ha, g1_7 hb, List.length_replicate, List.append_nil]; rfl
   rw [hc2] at s₂
-  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbBinLen_exec (by decide : r1 ≠ r8) (by decide : r1 ≠ r11)
-    (by decide : r1 ≠ r12) (by decide : r1 ≠ r13) (by decide : r1 ≠ r15) (by decide : r8 ≠ r11)
-    (by decide : r8 ≠ r12) (by decide : r8 ≠ r13) (by decide : r8 ≠ r15) (by decide : r11 ≠ r12)
-    (by decide : r11 ≠ r13) (by decide : r11 ≠ r15) (by decide : r12 ≠ r13) (by decide : r12 ≠ r15)
-    (by decide : r13 ≠ r15) (dlSeq_left hr2) rg2 rfl rfl rfl rfl rfl rfl M₂ hM₂ R
+  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbBinLen_exec (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (dlSeq_left hr2) rg2 rfl rfl rfl rfl rfl rfl M₂ hM₂ R
   have g2_1 : ∀ ha, rg2[r1.val]'ha = List.replicate c true := fun _ => rfl
   have hc3 : ∀ ha, rg2.set r8.val (List.replicate (binLen (rg2[r1.val]'ha).length) true) = rg3 :=
     fun ha => by rw [g2_1 ha, List.length_replicate]; rfl
   rw [hc3] at s₃
-  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbRevMove_exec (by decide : r8 ≠ r7) (dlSeq_left hr3) rg3 rfl M₃ hM₃ R
+  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbRevMove_exec (by decide) (dlSeq_left hr3) rg3 rfl M₃ hM₃ R
   have g3_8 : ∀ ha, rg3[r8.val]'ha = List.replicate (binLen c) true := fun _ => rfl
   have g3_7 : ∀ hb, rg3[r7.val]'hb = List.replicate (nb / 3) true := fun _ => rfl
   have hc4 : ∀ ha hb, (rg3.set r8.val []).set r7.val
@@ -169,33 +250,27 @@ private theorem diagWExpBlock_exec {p : Program} {base : Nat} {exits : Fin 1 →
     rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]
     have := Nat.div_le_self nb 3; clear * - hcn _hen hblc this; dsimp only [K]; omega
   obtain ⟨hK12, hK23, hK13⟩ := dl_K_pow_bounds hK
+  have hK10 : 10 ≤ K := (by omega); have hK100 : 100 ≤ K := (by omega)
   have hb1 : t₁ ≤ 5 * 10 ^ 3 * K ^ 2 := by
     rw [g0_3, List.length_replicate] at ht₁
-    have hnbK : nb ≤ K := by dsimp only [K]; clear * -; omega
-    clear * - ht₁ hrt0 hnbK hK; rw [Nat.pow_two]; nlinarith
+    exact dl_cp_lin 1 8 ht₁ hK10 (by dsimp only [K]; omega) (by clear * - hrt0; omega)
   have hb2 : t₂ ≤ 5 * 10 ^ 3 * K ^ 2 := by
     rw [g1_8, List.length_replicate] at ht₂
-    have hdiv : nb / 3 + 1 ≤ K := by have := Nat.div_le_self nb 3; dsimp only [K]; clear * - this; omega
-    clear * - ht₂ hrt1 hdiv hK; rw [Nat.pow_two]; nlinarith
+    have := Nat.div_le_self nb 3
+    exact dl_mul_sq 1 140 ht₂ (by dsimp only [K]; omega) (by clear * - hrt1 hK; omega)
   have hb3 : t₃ ≤ 9 * 10 ^ 5 * K ^ 3 := by
     rw [g2_1, List.length_replicate] at ht₃
-    let T3 := regsTotalLen rg2 + 6 * c + 5
-    have hT3 : T3 ≤ 12 * K := by dsimp only [T3, K] at hrt2 ⊢; clear * - hrt2 hcn; omega
-    have hinner : 600 * (T3 * T3) + 800 * T3 * 16 + 1500 * T3 + 700 * 16 + 1200 ≤ 10 ^ 5 * K ^ 2 := by
-      clear * - hT3 hK; rw [Nat.pow_two]; nlinarith
-    have hc2K : c + 2 ≤ K := by dsimp only [K]; clear * - hcn; omega
-    change t₃ ≤ (c + 2) * (600 * T3 * T3 + 800 * T3 * 16 + 1500 * T3 + 700 * 16 + 1200) at ht₃
-    rw [Nat.mul_assoc 600 T3 T3] at ht₃
-    clear * - ht₃ hinner hc2K; rw [Nat.pow_succ K 2]; nlinarith
+    exact dl_binlen_cube 1 12 ht₃ (by dsimp only [K]; clear * - hcn; omega)
+      (by clear * - hrt2 hcn; dsimp only [K]; omega) hK100
   have hb4 : t₄ ≤ 10 ^ 4 * K ^ 2 := by
     rw [g3_8, List.length_replicate] at ht₄
-    have hbcK : binLen c ≤ K := by clear * - hblc; dsimp only [K]; omega
-    clear * - ht₄ hrt3 hbcK hK; rw [Nat.pow_two]; nlinarith
+    exact dl_cp_lin 1 8 ht₄ hK10 (by clear * - hblc; dsimp only [K]; omega) (by clear * - hrt3; omega)
   have hb5 : t₅ ≤ 10 ^ 3 * K := by clear * - ht₅ hrt4 hK; omega
   rw [exits1_app] at s₁ s₂ s₃ s₄
   exact ⟨t₁ + t₂ + t₃ + t₄ + t₅, by rw [hK_sym]; clear * - hb1 hb2 hb3 hb4 hb5 hK13 hK23; omega,
     M₅, hM₅, execComp (execComp (execComp (execComp s₁ s₂) s₃) s₄) s₅⟩
 
+attribute [irreducible] diagWExpBlock
 private def diagShiftABlock : LStackBlock 16 1 :=
   .seq (sbCopy r3 r5 r15) (.seq (sbPushUnary r3 1) (.seq (sbBinLen r3 r8 r11 r12 r13 r15)
     (.seq (sbPushUnary r3 11) (.seq (sbMulTo 6 r3 r9)
@@ -236,8 +311,8 @@ private theorem diagShiftABlock_exec {p : Program} {base : Nat} {exits : Fin 1 �
     (List.replicate (6 * (nb + 12)) true) (List.replicate (binLen (6 * (nb + 12))) true) [] [] [] [] []
   have hr1 := dlSeq_right hinst; have hr2 := dlSeq_right hr1; have hr3 := dlSeq_right hr2
   have hr4 := dlSeq_right hr3; have hr5 := dlSeq_right hr4; have hr6 := dlSeq_right hr5
-  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbCopy_exec (by decide : r3 ≠ r5) (by decide : r3 ≠ r15)
-    (by decide : r5 ≠ r15) (dlSeq_left hinst) rg0 rfl rfl M hM R
+  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbCopy_exec (by decide) (by decide)
+    (by decide) (dlSeq_left hinst) rg0 rfl rfl M hM R
   have g0_3 : ∀ ha, rg0[r3.val]'ha = List.replicate nb true := fun _ => rfl
   have g0_5 : ∀ hb, rg0[r5.val]'hb = [] := fun _ => rfl
   have hc1 : ∀ ha hb, rg0.set r5.val (rg0[r3.val]'ha ++ rg0[r5.val]'hb) = rg1 := fun ha hb => by
@@ -248,11 +323,11 @@ private theorem diagShiftABlock_exec {p : Program} {base : Nat} {exits : Fin 1 �
   have hc2 : ∀ ha, rg1.set r3.val (List.replicate 1 true ++ rg1[r3.val]'ha) = rg2 := fun ha => by
     rw [g1_3 ha, ← List.replicate_add, show 1 + nb = nb + 1 by omega]; rfl
   rw [hc2] at s₂
-  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbBinLen_exec (by decide : r3 ≠ r8) (by decide : r3 ≠ r11)
-    (by decide : r3 ≠ r12) (by decide : r3 ≠ r13) (by decide : r3 ≠ r15) (by decide : r8 ≠ r11)
-    (by decide : r8 ≠ r12) (by decide : r8 ≠ r13) (by decide : r8 ≠ r15) (by decide : r11 ≠ r12)
-    (by decide : r11 ≠ r13) (by decide : r11 ≠ r15) (by decide : r12 ≠ r13) (by decide : r12 ≠ r15)
-    (by decide : r13 ≠ r15) (dlSeq_left hr2) rg2 rfl rfl rfl rfl rfl rfl M₂ hM₂ R
+  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbBinLen_exec (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (dlSeq_left hr2) rg2 rfl rfl rfl rfl rfl rfl M₂ hM₂ R
   have g2_3 : ∀ ha, rg2[r3.val]'ha = List.replicate (nb + 1) true := fun _ => rfl
   have hc3 : ∀ ha, rg2.set r8.val (List.replicate (binLen (rg2[r3.val]'ha).length) true) = rg3 :=
     fun ha => by rw [g2_3 ha, List.length_replicate]; rfl
@@ -262,18 +337,18 @@ private theorem diagShiftABlock_exec {p : Program} {base : Nat} {exits : Fin 1 �
   have hc4 : ∀ ha, rg3.set r3.val (List.replicate 11 true ++ rg3[r3.val]'ha) = rg4 := fun ha => by
     rw [g3_3 ha, ← List.replicate_add, show 11 + (nb + 1) = nb + 12 by omega]; rfl
   rw [hc4] at s₄
-  obtain ⟨t₅, ht₅, M₅, hM₅, s₅⟩ := sbMulTo_exec 6 (by decide : r3 ≠ r9) (dlSeq_left hr4) rg4 rfl M₄ hM₄ R
+  obtain ⟨t₅, ht₅, M₅, hM₅, s₅⟩ := sbMulTo_exec 6 (by decide) (dlSeq_left hr4) rg4 rfl M₄ hM₄ R
   have g4_3 : ∀ ha, rg4[r3.val]'ha = List.replicate (nb + 12) true := fun _ => rfl
   have g4_9 : ∀ hb, rg4[r9.val]'hb = [] := fun _ => rfl
   have hc5 : ∀ ha hb, (rg4.set r3.val []).set r9.val
       (List.replicate (6 * (rg4[r3.val]'ha).length) true ++ rg4[r9.val]'hb) = rg5 := fun ha hb => by
     rw [g4_3 ha, g4_9 hb, List.length_replicate, List.append_nil]; rfl
   rw [hc5] at s₅
-  obtain ⟨t₆, ht₆, M₆, hM₆, s₆⟩ := sbBinLen_exec (by decide : r9 ≠ r10) (by decide : r9 ≠ r11)
-    (by decide : r9 ≠ r12) (by decide : r9 ≠ r13) (by decide : r9 ≠ r15) (by decide : r10 ≠ r11)
-    (by decide : r10 ≠ r12) (by decide : r10 ≠ r13) (by decide : r10 ≠ r15) (by decide : r11 ≠ r12)
-    (by decide : r11 ≠ r13) (by decide : r11 ≠ r15) (by decide : r12 ≠ r13) (by decide : r12 ≠ r15)
-    (by decide : r13 ≠ r15) (dlSeq_left hr5) rg5 rfl rfl rfl rfl rfl rfl M₅ hM₅ R
+  obtain ⟨t₆, ht₆, M₆, hM₆, s₆⟩ := sbBinLen_exec (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (dlSeq_left hr5) rg5 rfl rfl rfl rfl rfl rfl M₅ hM₅ R
   have g5_9 : ∀ ha, rg5[r9.val]'ha = List.replicate (6 * (nb + 12)) true := fun _ => rfl
   have hc6 : ∀ ha, rg5.set r10.val (List.replicate (binLen (rg5[r9.val]'ha).length) true) = rg6 :=
     fun ha => by rw [g5_9 ha, List.length_replicate]; rfl
@@ -304,45 +379,30 @@ private theorem diagShiftABlock_exec {p : Program} {base : Nat} {exits : Fin 1 �
     rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]
     clear * - hcn _hen hwExp hbl1 hbl6; dsimp only [K]; omega
   obtain ⟨hK12, hK23, hK13⟩ := dl_K_pow_bounds hK
+  have hK10 : 10 ≤ K := (by omega); have hK100 : 100 ≤ K := (by omega)
   have hb1 : t₁ ≤ 5 * 10 ^ 3 * K ^ 2 := by
     rw [g0_3, List.length_replicate] at ht₁
-    have hnbK : nb ≤ K := by dsimp only [K]; clear * -; omega
-    clear * - ht₁ hrt0 hnbK hK; rw [Nat.pow_two]; nlinarith
+    exact dl_cp_lin 1 10 ht₁ hK10 (by dsimp only [K]; omega) (by clear * - hrt0; omega)
   have hb2 : t₂ ≤ 10 ^ 3 * K := by clear * - ht₂ hrt1 hK; omega
   have hb3 : t₃ ≤ 9 * 10 ^ 5 * K ^ 3 := by
     rw [g2_3, List.length_replicate] at ht₃
-    let T3 := regsTotalLen rg2 + 6 * (nb + 1) + 5
-    have hT3 : T3 ≤ 13 * K := by dsimp only [T3, K] at hrt2 ⊢; clear * - hrt2; omega
-    have hinner : 600 * (T3 * T3) + 800 * T3 * 16 + 1500 * T3 + 700 * 16 + 1200 ≤ 12 * 10 ^ 4 * K ^ 2 := by
-      clear * - hT3 hK; rw [Nat.pow_two]; nlinarith
-    have hnb3K : nb + 3 ≤ K := by dsimp only [K]; clear * -; omega
-    change t₃ ≤ (nb + 3) * (600 * T3 * T3 + 800 * T3 * 16 + 1500 * T3 + 700 * 16 + 1200) at ht₃
-    rw [Nat.mul_assoc 600 T3 T3] at ht₃
-    clear * - ht₃ hinner hnb3K; rw [Nat.pow_succ K 2]; nlinarith
+    exact dl_binlen_cube 1 13 ht₃ (by dsimp only [K]; omega) (by dsimp only [K] at hrt2 ⊢; clear * - hrt2; omega) hK100
   have hb4 : t₄ ≤ 10 ^ 3 * K := by clear * - ht₄ hrt3 hK; omega
   have hb5 : t₅ ≤ 5 * 10 ^ 4 * K ^ 2 := by
     rw [g4_3, List.length_replicate] at ht₅
-    have hnb12K : nb + 12 ≤ K := by dsimp only [K]; clear * -; omega
-    clear * - ht₅ hrt4 hnb12K hK; rw [Nat.pow_two]; nlinarith
+    exact dl_mulTo_sq 6 1 13 ht₅ hK10 (by dsimp only [K]; omega) (by clear * - hrt4; dsimp only [K]; omega)
   have hb6 : t₆ ≤ 9 * 10 ^ 6 * K ^ 3 := by
     rw [g5_9, List.length_replicate] at ht₆
-    let T6 := regsTotalLen rg5 + 6 * (6 * (nb + 12)) + 5
-    have hT6 : T6 ≤ 48 * K := by dsimp only [T6, K] at hrt5 ⊢; clear * - hrt5; omega
-    have hinner : 600 * (T6 * T6) + 800 * T6 * 16 + 1500 * T6 + 700 * 16 + 1200 ≤ 15 * 10 ^ 5 * K ^ 2 := by
-      clear * - hT6 hK; rw [Nat.pow_two]; nlinarith
-    have h6K : 6 * (nb + 12) + 2 ≤ 6 * K := by dsimp only [K]; clear * -; omega
-    change t₆ ≤ (6 * (nb + 12) + 2) * (600 * T6 * T6 + 800 * T6 * 16 + 1500 * T6 + 700 * 16 + 1200) at ht₆
-    rw [Nat.mul_assoc 600 T6 T6] at ht₆
-    clear * - ht₆ hinner h6K; rw [Nat.pow_succ K 2]; nlinarith
+    exact dl_binlen_cube 6 48 ht₆ (by dsimp only [K]; omega) (by dsimp only [K] at hrt5 ⊢; clear * - hrt5; omega) hK100
   have hb7 : t₇ ≤ 5 * 10 ^ 4 * K ^ 2 := by
     rw [g6_9, List.length_replicate] at ht₇
-    have h6K : 6 * (nb + 12) ≤ 6 * K := by dsimp only [K]; clear * -; omega
-    clear * - ht₇ hrt6 h6K hK; rw [Nat.pow_two]; nlinarith
+    exact dl_cp_lin 6 96 ht₇ hK10 (by dsimp only [K]; omega) (by clear * - hrt6; omega)
   rw [exits1_app] at s₁ s₂ s₃ s₄ s₅ s₆
   exact ⟨t₁ + t₂ + t₃ + t₄ + t₅ + t₆ + t₇,
     by rw [hK_sym]; clear * - hb1 hb2 hb3 hb4 hb5 hb6 hb7 hK13 hK23; omega, M₇, hM₇,
     execComp (execComp (execComp (execComp (execComp (execComp s₁ s₂) s₃) s₄) s₅) s₆) s₇⟩
 
+attribute [irreducible] diagShiftABlock
 private def diagShiftBBlock : LStackBlock 16 1 :=
   .seq (sbMulTo 14 r8 r9) (.seq (sbSubClamp r5 r9) (.seq (sbBinLen r1 r8 r11 r12 r13 r15)
     (.seq (sbRevMove r8 r5) (sbPushUnary r5 6))))
@@ -380,30 +440,30 @@ private theorem diagShiftBBlock_exec {p : Program} {base : Nat} {exits : Fin 1 �
     [] (List.replicate b6 true) [] [] [] [] []
   have hr1 := dlSeq_right hinst; have hr2 := dlSeq_right hr1
   have hr3 := dlSeq_right hr2; have hr4 := dlSeq_right hr3
-  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbMulTo_exec 14 (by decide : r8 ≠ r9) (dlSeq_left hinst) rg0 rfl M hM R
+  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbMulTo_exec 14 (by decide) (dlSeq_left hinst) rg0 rfl M hM R
   have g0_8 : ∀ ha, rg0[r8.val]'ha = List.replicate (binLen (nb + 1)) true := fun _ => rfl
   have g0_9 : ∀ hb, rg0[r9.val]'hb = [] := fun _ => rfl
   have hc1 : ∀ ha hb, (rg0.set r8.val []).set r9.val
       (List.replicate (14 * (rg0[r8.val]'ha).length) true ++ rg0[r9.val]'hb) = rg1 := fun ha hb => by
     rw [g0_8 ha, g0_9 hb, List.length_replicate, List.append_nil]; rfl
   rw [hc1] at s₁
-  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbSubClamp_exec (by decide : r5 ≠ r9) (dlSeq_left hr1) rg1 rfl M₁ hM₁ R
+  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbSubClamp_exec (by decide) (dlSeq_left hr1) rg1 rfl M₁ hM₁ R
   have g1_5 : ∀ ha, rg1[r5.val]'ha = List.replicate nb true := fun _ => rfl
   have g1_9 : ∀ hb, rg1[r9.val]'hb = List.replicate (14 * binLen (nb + 1)) true := fun _ => rfl
   have hc2 : ∀ ha hb, (rg1.set r5.val ((rg1[r5.val]'ha).drop (rg1[r9.val]'hb).length)).set r9.val [] =
       rg2 := fun ha hb => by
     rw [g1_5 ha, g1_9 hb, List.length_replicate, dl_drop_replicate]; rfl
   rw [hc2] at s₂
-  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbBinLen_exec (by decide : r1 ≠ r8) (by decide : r1 ≠ r11)
-    (by decide : r1 ≠ r12) (by decide : r1 ≠ r13) (by decide : r1 ≠ r15) (by decide : r8 ≠ r11)
-    (by decide : r8 ≠ r12) (by decide : r8 ≠ r13) (by decide : r8 ≠ r15) (by decide : r11 ≠ r12)
-    (by decide : r11 ≠ r13) (by decide : r11 ≠ r15) (by decide : r12 ≠ r13) (by decide : r12 ≠ r15)
-    (by decide : r13 ≠ r15) (dlSeq_left hr2) rg2 rfl rfl rfl rfl rfl rfl M₂ hM₂ R
+  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbBinLen_exec (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (dlSeq_left hr2) rg2 rfl rfl rfl rfl rfl rfl M₂ hM₂ R
   have g2_1 : ∀ ha, rg2[r1.val]'ha = List.replicate c true := fun _ => rfl
   have hc3 : ∀ ha, rg2.set r8.val (List.replicate (binLen (rg2[r1.val]'ha).length) true) = rg3 :=
     fun ha => by rw [g2_1 ha, List.length_replicate]; rfl
   rw [hc3] at s₃
-  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbRevMove_exec (by decide : r8 ≠ r5) (dlSeq_left hr3) rg3 rfl M₃ hM₃ R
+  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbRevMove_exec (by decide) (dlSeq_left hr3) rg3 rfl M₃ hM₃ R
   have g3_8 : ∀ ha, rg3[r8.val]'ha = List.replicate (binLen c) true := fun _ => rfl
   have g3_5 : ∀ hb, rg3[r5.val]'hb = List.replicate (nb - 14 * binLen (nb + 1)) true := fun _ => rfl
   have hc4 : ∀ ha hb, (rg3.set r8.val []).set r5.val
@@ -447,32 +507,26 @@ private theorem diagShiftBBlock_exec {p : Program} {base : Nat} {exits : Fin 1 �
     rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]
     clear * - hcn _hen hwExp hblc hb6; dsimp only [K]; omega
   obtain ⟨hK12, hK23, hK13⟩ := dl_K_pow_bounds hK
+  have hK10 : 10 ≤ K := (by omega); have hK100 : 100 ≤ K := (by omega)
   have hb1 : t₁ ≤ 5 * 10 ^ 4 * K ^ 2 := by
     rw [g0_8, List.length_replicate] at ht₁
-    have hblK : binLen (nb + 1) ≤ K := by dsimp only [K]; clear * - hbl1; omega
-    clear * - ht₁ hrt0 hblK hK; rw [Nat.pow_two]; nlinarith
+    exact dl_mulTo_sq 14 1 8 ht₁ hK10 (by clear * - hbl1; dsimp only [K]; omega) (by clear * - hrt0 h14_real; omega)
   have hb2 : t₂ ≤ 5 * 10 ^ 3 * K ^ 2 := by
     rw [g1_9, List.length_replicate] at ht₂
-    clear * - ht₂ hrt1 h14_real hK; rw [Nat.pow_two]; nlinarith
+    exact dl_cp_lin 1 10 ht₂ hK10 (by clear * - h14_real; omega) (by clear * - hrt1; omega)
   have hb3 : t₃ ≤ 9 * 10 ^ 5 * K ^ 3 := by
     rw [g2_1, List.length_replicate] at ht₃
-    let T3 := regsTotalLen rg2 + 6 * c + 5
-    have hT3 : T3 ≤ 14 * K := by dsimp only [T3, K] at hrt2 ⊢; clear * - hrt2 hcn; omega
-    have hinner : 600 * (T3 * T3) + 800 * T3 * 16 + 1500 * T3 + 700 * 16 + 1200 ≤ 15 * 10 ^ 4 * K ^ 2 := by
-      clear * - hT3 hK; rw [Nat.pow_two]; nlinarith
-    have hc2K : c + 2 ≤ K := by dsimp only [K]; clear * - hcn; omega
-    change t₃ ≤ (c + 2) * (600 * T3 * T3 + 800 * T3 * 16 + 1500 * T3 + 700 * 16 + 1200) at ht₃
-    rw [Nat.mul_assoc 600 T3 T3] at ht₃
-    clear * - ht₃ hinner hc2K; rw [Nat.pow_succ K 2]; nlinarith
+    exact dl_binlen_cube 1 14 ht₃ (by clear * - hcn; dsimp only [K]; omega)
+      (by dsimp only [K] at hrt2 ⊢; clear * - hrt2 hcn; omega) hK100
   have hb4 : t₄ ≤ 10 ^ 4 * K ^ 2 := by
     rw [g3_8, List.length_replicate] at ht₄
-    have hbcK : binLen c ≤ K := by dsimp only [K]; clear * - hblc; omega
-    clear * - ht₄ hrt3 hbcK hK; rw [Nat.pow_two]; nlinarith
+    exact dl_cp_lin 1 14 ht₄ hK10 (by clear * - hblc; dsimp only [K]; omega) (by clear * - hrt3; omega)
   have hb5 : t₅ ≤ 10 ^ 3 * K := by clear * - ht₅ hrt4 hK; omega
   rw [exits1_app] at s₁ s₂ s₃ s₄
   exact ⟨t₁ + t₂ + t₃ + t₄ + t₅, by rw [hK_sym]; clear * - hb1 hb2 hb3 hb4 hb5 hK13 hK23; omega,
     M₅, hM₅, execComp (execComp (execComp (execComp s₁ s₂) s₃) s₄) s₅⟩
 
+attribute [irreducible] diagShiftBBlock
 private def diagK1Block : LStackBlock 16 1 :=
   .seq (sbCopy r7 r14 r15) (.seq (sbPushUnary r14 1) (.seq (sbMaxUnary r10 r14 r11 r12 r15)
     (.seq (sbMulTo 2 r14 r9) (sbPushUnary r9 12))))
@@ -509,8 +563,8 @@ private theorem diagK1Block_exec {p : Program} {base : Nat} {exits : Fin 1 → N
     [] [] [] [] []
   have hr1 := dlSeq_right hinst; have hr2 := dlSeq_right hr1
   have hr3 := dlSeq_right hr2; have hr4 := dlSeq_right hr3
-  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbCopy_exec (by decide : r7 ≠ r14) (by decide : r7 ≠ r15)
-    (by decide : r14 ≠ r15) (dlSeq_left hinst) rg0 rfl rfl M hM R
+  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbCopy_exec (by decide) (by decide)
+    (by decide) (dlSeq_left hinst) rg0 rfl rfl M hM R
   have g0_7 : ∀ ha, rg0[r7.val]'ha = List.replicate wExp true := fun _ => rfl
   have g0_14 : ∀ hb, rg0[r14.val]'hb = [] := fun _ => rfl
   have hc1 : ∀ ha hb, rg0.set r14.val (rg0[r7.val]'ha ++ rg0[r14.val]'hb) = rg1 := fun ha hb => by
@@ -521,13 +575,13 @@ private theorem diagK1Block_exec {p : Program} {base : Nat} {exits : Fin 1 → N
   have hc2 : ∀ ha, rg1.set r14.val (List.replicate 1 true ++ rg1[r14.val]'ha) = rg2 := fun ha => by
     rw [g1_14 ha, ← List.replicate_add, show 1 + wExp = wExp + 1 by omega]; rfl
   rw [hc2] at s₂
-  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbMaxUnary_exec (by decide : r10 ≠ r14) (by decide : r10 ≠ r11)
-    (by decide : r10 ≠ r15) (by decide : r14 ≠ r11) (by decide : r14 ≠ r12) (by decide : r14 ≠ r15)
-    (by decide : r11 ≠ r12) (by decide : r11 ≠ r15) (by decide : r12 ≠ r15) (dlSeq_left hr2)
+  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbMaxUnary_exec (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (dlSeq_left hr2)
     rg2 rfl (binLen (6 * (nb + 12))) (wExp + 1) rfl rfl rfl rfl rfl M₂ hM₂ R
   have hc3 : (rg2.set r10.val []).set r14.val (List.replicate k1 true) = rg3 := rfl
   rw [hc3] at s₃
-  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbMulTo_exec 2 (by decide : r14 ≠ r9) (dlSeq_left hr3) rg3 rfl M₃ hM₃ R
+  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbMulTo_exec 2 (by decide) (dlSeq_left hr3) rg3 rfl M₃ hM₃ R
   have g3_14 : ∀ ha, rg3[r14.val]'ha = List.replicate k1 true := fun _ => rfl
   have g3_9 : ∀ hb, rg3[r9.val]'hb = [] := fun _ => rfl
   have hc4 : ∀ ha hb, (rg3.set r14.val []).set r9.val
@@ -556,25 +610,25 @@ private theorem diagK1Block_exec {p : Program} {base : Nat} {exits : Fin 1 → N
     rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]
     clear * - hcn _hen hsle hwle hk1; dsimp only [K] at hk1 ⊢; omega
   obtain ⟨hK12, hK23, hK13⟩ := dl_K_pow_bounds hK
+  have hK10 : 10 ≤ K := by omega
   have hb1 : t₁ ≤ 10 ^ 4 * K ^ 2 := by
     rw [g0_7, List.length_replicate] at ht₁
-    have hwK : wExp ≤ K := by dsimp only [K]; clear * - hwle; omega
-    clear * - ht₁ hrt0 hwK hK; rw [Nat.pow_two]; nlinarith
+    exact dl_cp_lin 1 16 ht₁ hK10 (by clear * - hwle; dsimp only [K]; omega) (by clear * - hrt0; omega)
   have hb2 : t₂ ≤ 10 ^ 3 * K := by clear * - ht₂ hrt1 hK; omega
   have hb3 : t₃ ≤ 10 ^ 5 * K ^ 2 := by
     let Tm := regsTotalLen rg2 + binLen (6 * (nb + 12)) + (wExp + 1)
     have hTm : Tm ≤ 10 * K := by dsimp only [Tm, K] at hrt2 ⊢; clear * - hrt2 hbl6 hwle; omega
-    have hTmK : Tm + 2 ≤ 11 * K := by clear * - hTm hK; omega
     change t₃ ≤ (Tm + 2) * (190 * Tm + 330 * 16 + 500) at ht₃
-    clear * - ht₃ hTm hTmK hK; rw [Nat.pow_two]; nlinarith
+    exact dl_mul_sq 11 1958 ht₃ (by clear * - hTm hK; omega) (by clear * - hTm hK; omega)
   have hb4 : t₄ ≤ 10 ^ 5 * K ^ 2 := by
     rw [g3_14, List.length_replicate] at ht₄
-    clear * - ht₄ hrt3 hk1 hK; rw [Nat.pow_two]; nlinarith
+    exact dl_mulTo_sq 2 1 10 ht₄ hK10 (by clear * - hk1; omega) (by clear * - hrt3 hk1; omega)
   have hb5 : t₅ ≤ 10 ^ 3 * K := by clear * - ht₅ hrt4 hK; omega
   rw [exits1_app] at s₁ s₂ s₃ s₄
   exact ⟨t₁ + t₂ + t₃ + t₄ + t₅, by rw [hK_sym]; clear * - hb1 hb2 hb3 hb4 hb5 hK13 hK23; omega,
     M₅, hM₅, execComp (execComp (execComp (execComp s₁ s₂) s₃) s₄) s₅⟩
 
+attribute [irreducible] diagK1Block
 private def diagK2MPadBlock : LStackBlock 16 1 :=
   .seq (sbCopy r2 r10 r15) (.seq (sbCopy r5 r10 r15) (.seq (sbPushUnary r10 16)
     (.seq (sbBinLen r10 r14 r11 r12 r13 r15) (.seq (sbClear r10) (.seq (sbMulTo 4 r14 r6)
@@ -633,15 +687,15 @@ private theorem diagK2MPadBlock_exec {p : Program} {base : Nat} {exits : Fin 1 �
   have hr1 := dlSeq_right hinst; have hr2 := dlSeq_right hr1; have hr3 := dlSeq_right hr2
   have hr4 := dlSeq_right hr3; have hr5 := dlSeq_right hr4; have hr6 := dlSeq_right hr5
   have hr7 := dlSeq_right hr6; have hr8 := dlSeq_right hr7; have hr9 := dlSeq_right hr8
-  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbCopy_exec (by decide : r2 ≠ r10) (by decide : r2 ≠ r15)
-    (by decide : r10 ≠ r15) (dlSeq_left hinst) rg0 rfl rfl M hM R
+  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbCopy_exec (by decide) (by decide)
+    (by decide) (dlSeq_left hinst) rg0 rfl rfl M hM R
   have g0_2 : ∀ ha, rg0[r2.val]'ha = List.replicate e true := fun _ => rfl
   have g0_10 : ∀ hb, rg0[r10.val]'hb = [] := fun _ => rfl
   have hc1 : ∀ ha hb, rg0.set r10.val (rg0[r2.val]'ha ++ rg0[r10.val]'hb) = rg1 := fun ha hb => by
     rw [g0_2 ha, g0_10 hb, List.append_nil]; rfl
   rw [hc1] at s₁
-  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbCopy_exec (by decide : r5 ≠ r10) (by decide : r5 ≠ r15)
-    (by decide : r10 ≠ r15) (dlSeq_left hr1) rg1 rfl rfl M₁ hM₁ R
+  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbCopy_exec (by decide) (by decide)
+    (by decide) (dlSeq_left hr1) rg1 rfl rfl M₁ hM₁ R
   have g1_5 : ∀ ha, rg1[r5.val]'ha = List.replicate s true := fun _ => rfl
   have g1_10 : ∀ hb, rg1[r10.val]'hb = List.replicate e true := fun _ => rfl
   have hc2 : ∀ ha hb, rg1.set r10.val (rg1[r5.val]'ha ++ rg1[r10.val]'hb) = rg2 := fun ha hb => by
@@ -652,11 +706,11 @@ private theorem diagK2MPadBlock_exec {p : Program} {base : Nat} {exits : Fin 1 �
   have hc3 : ∀ ha, rg2.set r10.val (List.replicate 16 true ++ rg2[r10.val]'ha) = rg3 := fun ha => by
     rw [g2_10 ha, ← List.replicate_add, show 16 + (s + e) = e + s + 16 by omega]; rfl
   rw [hc3] at s₃
-  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbBinLen_exec (by decide : r10 ≠ r14) (by decide : r10 ≠ r11)
-    (by decide : r10 ≠ r12) (by decide : r10 ≠ r13) (by decide : r10 ≠ r15) (by decide : r14 ≠ r11)
-    (by decide : r14 ≠ r12) (by decide : r14 ≠ r13) (by decide : r14 ≠ r15) (by decide : r11 ≠ r12)
-    (by decide : r11 ≠ r13) (by decide : r11 ≠ r15) (by decide : r12 ≠ r13) (by decide : r12 ≠ r15)
-    (by decide : r13 ≠ r15) (dlSeq_left hr3) rg3 rfl rfl rfl rfl rfl rfl M₃ hM₃ R
+  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbBinLen_exec (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (dlSeq_left hr3) rg3 rfl rfl rfl rfl rfl rfl M₃ hM₃ R
   have g3_10 : ∀ ha, rg3[r10.val]'ha = List.replicate (e + s + 16) true := fun _ => rfl
   have hc4 : ∀ ha, rg3.set r14.val (List.replicate (binLen (rg3[r10.val]'ha).length) true) = rg4 :=
     fun ha => by rw [g3_10 ha, List.length_replicate]; rfl
@@ -665,15 +719,15 @@ private theorem diagK2MPadBlock_exec {p : Program} {base : Nat} {exits : Fin 1 �
   have g4_10 : ∀ ha, rg4[r10.val]'ha = List.replicate (e + s + 16) true := fun _ => rfl
   have hc5 : rg4.set r10.val [] = rg5 := rfl
   rw [hc5] at s₅
-  obtain ⟨t₆, ht₆, M₆, hM₆, s₆⟩ := sbMulTo_exec 4 (by decide : r14 ≠ r6) (dlSeq_left hr5) rg5 rfl M₅ hM₅ R
+  obtain ⟨t₆, ht₆, M₆, hM₆, s₆⟩ := sbMulTo_exec 4 (by decide) (dlSeq_left hr5) rg5 rfl M₅ hM₅ R
   have g5_14 : ∀ ha, rg5[r14.val]'ha = List.replicate k2 true := fun _ => rfl
   have g5_6 : ∀ hb, rg5[r6.val]'hb = [] := fun _ => rfl
   have hc6 : ∀ ha hb, (rg5.set r14.val []).set r6.val
       (List.replicate (4 * (rg5[r14.val]'ha).length) true ++ rg5[r6.val]'hb) = rg6 := fun ha hb => by
     rw [g5_14 ha, g5_6 hb, List.length_replicate, List.append_nil]; rfl
   rw [hc6] at s₆
-  obtain ⟨t₇, ht₇, M₇, hM₇, s₇⟩ := sbCopy_exec (by decide : r5 ≠ r6) (by decide : r5 ≠ r15)
-    (by decide : r6 ≠ r15) (dlSeq_left hr6) rg6 rfl rfl M₆ hM₆ R
+  obtain ⟨t₇, ht₇, M₇, hM₇, s₇⟩ := sbCopy_exec (by decide) (by decide)
+    (by decide) (dlSeq_left hr6) rg6 rfl rfl M₆ hM₆ R
   have g6_5 : ∀ ha, rg6[r5.val]'ha = List.replicate s true := fun _ => rfl
   have g6_6 : ∀ hb, rg6[r6.val]'hb = List.replicate (4 * k2) true := fun _ => rfl
   have hc7 : ∀ ha hb, rg6.set r6.val (rg6[r5.val]'ha ++ rg6[r6.val]'hb) = rg7 := fun ha hb => by
@@ -684,9 +738,9 @@ private theorem diagK2MPadBlock_exec {p : Program} {base : Nat} {exits : Fin 1 �
   have hc8 : ∀ ha, rg7.set r6.val (List.replicate 15 true ++ rg7[r6.val]'ha) = rg8 := fun ha => by
     rw [g7_6 ha, ← List.replicate_add, show 15 + (s + 4 * k2) = s + 4 * k2 + 15 by omega]; rfl
   rw [hc8] at s₈
-  obtain ⟨t₉, ht₉, M₉, hM₉, s₉⟩ := sbMaxUnary_exec (by decide : r9 ≠ r6) (by decide : r9 ≠ r11)
-    (by decide : r9 ≠ r15) (by decide : r6 ≠ r11) (by decide : r6 ≠ r12) (by decide : r6 ≠ r15)
-    (by decide : r11 ≠ r12) (by decide : r11 ≠ r15) (by decide : r12 ≠ r15) (dlSeq_left hr8)
+  obtain ⟨t₉, ht₉, M₉, hM₉, s₉⟩ := sbMaxUnary_exec (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (dlSeq_left hr8)
     rg8 rfl (2 * k1 + 12) (s + 4 * k2 + 15) rfl rfl rfl rfl rfl M₈ hM₈ R
   have hc9 : (rg8.set r9.val []).set r6.val (List.replicate (max (2 * k1 + 12) (s + 4 * k2 + 15)) true) = rg9 := rfl
   rw [hc9] at s₉
@@ -729,44 +783,34 @@ private theorem diagK2MPadBlock_exec {p : Program} {base : Nat} {exits : Fin 1 �
     rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]
     clear * - hcn hen hsle hwle hk1 hk2; dsimp only [K]; omega
   obtain ⟨hK12, hK23, hK13⟩ := dl_K_pow_bounds hK
+  have hK10 : 10 ≤ K := (by omega); have hK100 : 100 ≤ K := (by omega)
   have hb1 : t₁ ≤ 5 * 10 ^ 3 * K ^ 2 := by
     rw [g0_2, List.length_replicate] at ht₁
-    have heK : e ≤ K := by dsimp only [K]; clear * - hen; omega
-    clear * - ht₁ hrt0 heK hK; rw [Nat.pow_two]; nlinarith
+    exact dl_cp_lin 1 16 ht₁ hK10 (by clear * - hen; dsimp only [K]; omega) (by clear * - hrt0; omega)
   have hb2 : t₂ ≤ 2 * 10 ^ 4 * K ^ 2 := by
     rw [g1_5, List.length_replicate] at ht₂
-    have hsK : s ≤ 3 * K := by dsimp only [K]; clear * - hsle; omega
-    clear * - ht₂ hrt1 hsK hK; rw [Nat.pow_two]; nlinarith
+    exact dl_cp_lin 3 18 ht₂ hK10 (by clear * - hsle; dsimp only [K]; omega) (by clear * - hrt1; omega)
   have hb3 : t₃ ≤ 10 ^ 3 * K := by clear * - ht₃ hrt2 hK; omega
   have hb4 : t₄ ≤ 2 * 10 ^ 6 * K ^ 3 := by
     rw [g3_10, List.length_replicate] at ht₄
-    let T4 := regsTotalLen rg3 + 6 * (e + s + 16) + 5
-    have hT4 : T4 ≤ 31 * K := by dsimp only [T4, K] at hrt3 ⊢; clear * - hrt3 hen hsle; omega
-    have hinner : 600 * (T4 * T4) + 800 * T4 * 16 + 1500 * T4 + 700 * 16 + 1200 ≤ 6 * 10 ^ 5 * K ^ 2 := by
-      clear * - hT4 hK; rw [Nat.pow_two]; nlinarith
-    have hesK : e + s + 18 ≤ 3 * K := by dsimp only [K]; clear * - hen hsle; omega
-    change t₄ ≤ (e + s + 18) * (600 * T4 * T4 + 800 * T4 * 16 + 1500 * T4 + 700 * 16 + 1200) at ht₄
-    rw [Nat.mul_assoc 600 T4 T4] at ht₄
-    clear * - ht₄ hinner hesK; rw [Nat.pow_succ K 2]; nlinarith
+    exact dl_binlen_cube 3 31 ht₄ (by clear * - hen hsle; dsimp only [K]; omega)
+      (by dsimp only [K] at hrt3 ⊢; clear * - hrt3 hen hsle; omega) hK100
   have hb5 : t₅ ≤ 10 ^ 4 * K ^ 2 := by
     rw [g4_10, List.length_replicate] at ht₅
-    have hesK : e + s + 16 ≤ 3 * K := by dsimp only [K]; clear * - hen hsle; omega
-    clear * - ht₅ hrt4 hesK hK; rw [Nat.pow_two]; nlinarith
+    exact dl_cp_lin 3 31 ht₅ hK10 (by clear * - hen hsle; dsimp only [K]; omega) (by clear * - hrt4; omega)
   have hb6 : t₆ ≤ 10 ^ 4 * K ^ 2 := by
     rw [g5_14, List.length_replicate] at ht₆
-    have hk2K : k2 ≤ K := by dsimp only [K]; clear * - hk2; omega
-    clear * - ht₆ hrt5 hk2K hK; rw [Nat.pow_two]; nlinarith
+    exact dl_mulTo_sq 4 1 14 ht₆ hK10 (by clear * - hk2; dsimp only [K]; omega)
+      (by clear * - hrt5 hk2; dsimp only [K]; omega)
   have hb7 : t₇ ≤ 10 ^ 4 * K ^ 2 := by
     rw [g6_5, List.length_replicate] at ht₇
-    have hsK : s ≤ 3 * K := by dsimp only [K]; clear * - hsle; omega
-    clear * - ht₇ hrt6 hsK hK; rw [Nat.pow_two]; nlinarith
+    exact dl_cp_lin 3 31 ht₇ hK10 (by clear * - hsle; dsimp only [K]; omega) (by clear * - hrt6; omega)
   have hb8 : t₈ ≤ 2 * 10 ^ 3 * K := by clear * - ht₈ hrt7 hK; omega
   have hb9 : t₉ ≤ 2 * 10 ^ 5 * K ^ 2 := by
     let Tm := regsTotalLen rg8 + (2 * k1 + 12) + (s + 4 * k2 + 15)
     have hTm : Tm ≤ 24 * K := by dsimp only [Tm, K] at hrt8 ⊢; clear * - hrt8 hk1 hk2 hsle; omega
-    have hTmK : Tm + 2 ≤ 25 * K := by clear * - hTm hK; omega
     change t₉ ≤ (Tm + 2) * (190 * Tm + 330 * 16 + 500) at ht₉
-    clear * - ht₉ hTm hTmK hK; rw [Nat.pow_two]; nlinarith
+    exact dl_mul_sq 25 4618 ht₉ (by clear * - hTm hK; omega) (by clear * - hTm hK; omega)
   have hb10 : t₁₀ ≤ 10 ^ 3 * K := by clear * - ht₁₀ hrt9 hK; omega
   rw [exits1_app] at s₁ s₂ s₃ s₄ s₅ s₆ s₇ s₈ s₉
   exact ⟨t₁ + t₂ + t₃ + t₄ + t₅ + t₆ + t₇ + t₈ + t₉ + t₁₀,
@@ -774,6 +818,7 @@ private theorem diagK2MPadBlock_exec {p : Program} {base : Nat} {exits : Fin 1 �
     M₁₀, hM₁₀, execComp (execComp (execComp (execComp (execComp (execComp (execComp (execComp
       (execComp s₁ s₂) s₃) s₄) s₅) s₆) s₇) s₈) s₉) s₁₀⟩
 
+attribute [irreducible] diagK2MPadBlock
 /-- Computes `(diagWBound nb c, diagShift nb c, mPad)` into `(r4, r5, r6)` from `(c, e, nb)` in
 `(r1, r2, r3)` while preserving `r0, r1, r2` and zeroing `r3, r7..r15`. -/
 def diagComputeParamsBlock : LStackBlock 16 1 :=
@@ -823,8 +868,8 @@ theorem diagComputeParamsBlock_exec {p : Program} {base : Nat} {exits : Fin 1 �
   let rg5 := mkRegs16 v0 (List.replicate c true) (List.replicate e true) []
     [] (List.replicate s true) (List.replicate mPad true) (List.replicate wExp true)
     [] [] [] [] [] [] [] []
-  obtain ⟨t₆, ht₆, M₆, hM₆, s₆⟩ := sbUnaryPow2_exec (by decide : r7 ≠ r4) (by decide : r7 ≠ r15)
-    (by decide : r4 ≠ r15) hr5 rg5 rfl rfl rfl M₅ hM₅ R
+  obtain ⟨t₆, ht₆, M₆, hM₆, s₆⟩ := sbUnaryPow2_exec (by decide) (by decide)
+    (by decide) hr5 rg5 rfl rfl rfl M₅ hM₅ R
   have g5_7 : ∀ ha, rg5[r7.val]'ha = List.replicate wExp true := fun _ => rfl
   have hc6 : ∀ ha, (rg5.set r7.val []).set r4.val (List.replicate (2 ^ (rg5[r7.val]'ha).length) true) = rgEnd :=
     fun ha => by rw [g5_7 ha, List.length_replicate, ← hW_eq]; rfl
@@ -841,21 +886,23 @@ theorem diagComputeParamsBlock_exec {p : Program} {base : Nat} {exits : Fin 1 �
     have hW1 : 1 ≤ W := by rw [hW_eq]; exact Nat.one_le_two_pow
     have hinner1 : 83 * Tp + 222 * 16 + 347 ≤ 1000 * X := by
       dsimp only [Tp, X]; clear * - hrt5 hW1; omega
-    have hinner2 : 16 * Tp + 64 * 16 + 105 ≤ 200 * W * X := by
-      have hlin : 16 * Tp + 64 * 16 + 105 ≤ 200 * X := by dsimp only [Tp, X]; clear * - hrt5; omega
-      clear * - hlin hW1; nlinarith
-    have hw_nb : wExp + 1 ≤ 2 * (nb + 1) := by clear * - hwExp hnb; omega
-    have htail : 9 * Tp + 26 * 16 + 41 ≤ 600 * (nb + 1) * W * X := by
-      have hlin : 9 * Tp + 26 * 16 + 41 ≤ 120 * X := by dsimp only [Tp, X]; clear * - hrt5 hnb; omega
-      have hnbW : 1 ≤ (nb + 1) * W := Nat.mul_pos (Nat.succ_pos _) hW1
-      clear * - hlin hnbW; nlinarith
-    change t₆ ≤ (wExp + 1) * (W * (83 * Tp + 222 * 16 + 347) + (16 * Tp + 64 * 16 + 105)) +
-      9 * Tp + 26 * 16 + 41 at ht₆
-    have hm1 : W * (83 * Tp + 222 * 16 + 347) ≤ 1000 * W * X := by clear * - hinner1; nlinarith
-    have hm2 : (wExp + 1) * (W * (83 * Tp + 222 * 16 + 347) + (16 * Tp + 64 * 16 + 105)) ≤
-        2400 * (nb + 1) * W * X := by clear * - hm1 hinner2 hw_nb; nlinarith
-    have hsum : 2400 * (nb + 1) * W * X + 600 * (nb + 1) * W * X = 3000 * (nb + 1) * W * X := by ring
-    rw [hX_sym]; clear * - ht₆ hm2 htail hsum; omega
+    have h1 : W * (83 * Tp + 222 * 16 + 347) ≤ W * (1000 * X) := Nat.mul_le_mul_left W hinner1
+    have h2 : 16 * Tp + 64 * 16 + 105 ≤ 200 * (W * X) := le_trans
+      (by dsimp only [Tp, X]; clear * - hrt5; omega : _ ≤ 200 * X)
+      (Nat.mul_le_mul_left 200 (Nat.le_mul_of_pos_left X hW1))
+    have h3 : (wExp + 1) * (W * (83 * Tp + 222 * 16 + 347) + (16 * Tp + 64 * 16 + 105)) ≤
+        2 * (nb + 1) * (1200 * (W * X)) := by
+      refine Nat.mul_le_mul (by clear * - hwExp hnb; omega) ?_
+      rw [show 1200 * (W * X) = W * (1000 * X) + 200 * (W * X) by rw [Nat.mul_left_comm W 1000, ← Nat.add_mul]]
+      exact Nat.add_le_add h1 h2
+    have h4 : 9 * Tp + 26 * 16 + 41 ≤ 600 * ((nb + 1) * (W * X)) := by
+      have hlin : 9 * Tp + 26 * 16 + 41 ≤ 600 * X := by dsimp only [Tp, X]; clear * - hrt5 hnb; omega
+      exact le_trans hlin (Nat.mul_le_mul_left 600
+        (le_trans (Nat.le_mul_of_pos_left X hW1) (Nat.le_mul_of_pos_left (W * X) (Nat.succ_pos nb))))
+    have h5 : 2 * (nb + 1) * (1200 * (W * X)) + 600 * ((nb + 1) * (W * X)) = 3000 * (nb + 1) * W * X := by
+      rw [Nat.mul_assoc 2 (nb + 1), Nat.mul_left_comm (nb + 1) 1200, ← Nat.mul_assoc 2 1200,
+        ← Nat.add_mul, show 2 * 1200 + 600 = 3000 by rfl, ← Nat.mul_assoc, ← Nat.mul_assoc]
+    dsimp only [Tp] at h1 h2 h3 h4; rw [hX_sym]; clear * - ht₆ h3 h4 h5; omega
   rw [hK_sym] at ht₁ ht₂ ht₃ ht₄ ht₅
   rw [exits1_app] at s₁ s₂ s₃ s₄ s₅
   exact ⟨t₁ + t₂ + t₃ + t₄ + t₅ + t₆, by rw [hK_sym]; clear * - ht₁ ht₂ ht₃ ht₄ ht₅ hb₆; omega, M₆, hM₆,
@@ -1225,19 +1272,21 @@ private theorem diagPrepNbDst_exec {rDst : Fin 16} (h0 : r0 ≠ rDst) (h1 : r1 �
     rw [hr2, List.length_replicate] at this; dsimp only [T]; clear * - this; omega
   have hK12 : T + 10 ≤ (T + 10) ^ 2 := by
     rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left _ (by omega)
+  have hX10 : 10 ≤ 10 + T := by omega
+  have hX_sym : T + 10 = 10 + T := Nat.add_comm _ 10
   have hb1 : t₁ ≤ 300 * (T + 10) ^ 2 := by
-    rw [hr0, List.length_replicate] at ht₁
-    clear * - ht₁ hrt0 hk_le; rw [Nat.pow_two]; nlinarith
+    rw [hr0, List.length_replicate] at ht₁; rw [hX_sym]
+    exact dl_cp_lin 1 2 ht₁ hX10 (by omega) (by omega)
   have hb2 : t₂ ≤ 300 * (T + 10) ^ 2 := by
     have hr1' : rg1[r1.val]'(dl_rlt hlen1 r1) = List.replicate c true := by
       simp only [rg1, List.getElem_set_of_ne hn1D.symm, hr1]
-    rw [hr1', List.length_replicate] at ht₂
-    clear * - ht₂ hrt1 hc_le; rw [Nat.pow_two]; nlinarith
+    rw [hr1', List.length_replicate] at ht₂; rw [hX_sym]
+    exact dl_cp_lin 1 2 ht₂ hX10 (by omega) (by omega)
   have hb3 : t₃ ≤ 300 * (T + 10) ^ 2 := by
     have hr2' : rg2[r2.val]'(dl_rlt hlen2 r2) = List.replicate e true := by
       simp only [rg2, List.getElem_set_of_ne hn2D.symm, hr2]
-    rw [hr2', List.length_replicate] at ht₃
-    clear * - ht₃ hrt2 he_le; rw [Nat.pow_two]; nlinarith
+    rw [hr2', List.length_replicate] at ht₃; rw [hX_sym]
+    exact dl_cp_lin 1 2 ht₃ hX10 (by omega) (by omega)
   have hb4 : t₄ ≤ 100 * (T + 10) := by clear * - ht₄ hrt3; omega
   rw [exits1_app] at s₁ s₂ s₃
   exact ⟨t₁ + t₂ + t₃ + t₄, by clear * - hb1 hb2 hb3 hb4 hK12; omega, M₄, hM₄,
@@ -1303,6 +1352,7 @@ private theorem diagPushDelimFalse0_exec {p : Program} {base : Nat} {exits : Fin
   rw [exits1_app] at s₁
   exact ⟨t₁ + t₂, by clear * - ht₁ ht₂; omega, M₂, hM₂, execComp s₁ s₂⟩
 
+attribute [irreducible] diagPrepNbDst diagPushPair diagPushMarkedPair diagPushDoubleFalse diagPushDelimFalse0
 private def diagBranch0BuildPayload : LStackBlock 16 1 :=
   .seq (sbClear r4)
     (.seq (diagPrepNbDst r8)
@@ -1324,6 +1374,30 @@ private def diagBranch0BuildPayload : LStackBlock 16 1 :=
                                   (.seq (diagPushPair false)
                                     (.seq (dlPushConstFalsePairs r7 true)
                                       (.seq (diagPushPair false) (dlTrueToFalseMove r6 r0))))))))))))))))))))
+
+private theorem dl_b0_mPad_le {e c k' : Nat} (hnb : 514 ≤ e + c + k' + 2) :
+    let nb := e + c + k' + 2
+    let s := diagShift nb c
+    let wExp := nb / 3 + binLen c + 3
+    let k1 := max (binLen (6 * (nb + 12))) (wExp + 1)
+    let k2 := binLen (e + s + 16)
+    max (2 * k1 + 12) (s + 4 * k2 + 15) + 2 ≤ nb := by
+  intro nb s wExp k1 k2
+  have hen : e ≤ nb := by dsimp only [nb]; omega
+  have hcn : c ≤ nb := by dsimp only [nb]; omega
+  have hs_le : s ≤ nb := dl_shift_le_nb hcn (by omega)
+  obtain ⟨h24, h10⟩ := dl_twentyFour_binLen (by omega : 514 ≤ nb)
+  have hbc := dl_binLen_le_mono (by omega : c ≤ nb + 1)
+  have hnb_lt : nb + 2 ≤ 2 ^ binLen (nb + 1) := lt_two_pow_binLen (nb + 1)
+  have hk1a : binLen (6 * (nb + 12)) ≤ binLen (nb + 1) + 3 := by
+    refine dl_binLen_le_of_lt_two_pow (by omega) ?_
+    rw [Nat.pow_add]; clear * - hnb hnb_lt; omega
+  have hk2 : k2 ≤ binLen (nb + 1) + 2 := by
+    refine dl_binLen_le_of_lt_two_pow (by omega) ?_
+    rw [Nat.pow_add]; clear * - hnb hen hs_le hnb_lt; omega
+  have hk1_ub : k1 ≤ nb / 3 + binLen (nb + 1) + 4 := by dsimp only [k1, wExp]; clear * - hk1a hbc; omega
+  dsimp only [s, diagShift] at hk1_ub hk2 h24 h10 hbc hnb ⊢
+  clear * - hk1_ub hk2 h24 h10 hbc hnb; omega
 
 private theorem diagBranch0BuildPayload_exec {p : Program} {base : Nat} {exits : Fin 1 → Nat}
     (hinst : Installed (compileLStackBlock diagBranch0BuildPayload) p base exits)
@@ -1353,24 +1427,7 @@ private theorem diagBranch0BuildPayload_exec {p : Program} {base : Nat} {exits :
   have hen : e ≤ nb := by dsimp only [nb, k']; clear * -; omega
   have hcn : c ≤ nb := by dsimp only [nb, k']; clear * -; omega
   have hs_le : s ≤ nb := dl_shift_le_nb hcn (by clear * - hnb; omega)
-  have hblc : binLen c ≤ nb + 1 := dl_binLen_le_nb_succ (by clear * - hnb; omega) (by clear * - hcn; omega)
-  have hwExp : wExp ≤ nb + 10 := by
-    have h3 : nb / 3 ≤ nb := Nat.div_le_self _ _
-    have hbh := dl_binLen_le_half_nb (by clear * - hnb; omega) hcn
-    dsimp only [wExp]; clear * - h3 hbh hnb; omega
-  have hmPad_le : mPad ≤ nb := by
-    obtain ⟨h24, h10⟩ := dl_twentyFour_binLen (by clear * - hnb; omega : 514 ≤ nb)
-    have hbc := dl_binLen_le_mono (by omega : c ≤ nb + 1)
-    have hnb_lt : nb + 2 ≤ 2 ^ binLen (nb + 1) := lt_two_pow_binLen (nb + 1)
-    have hk1a : binLen (6 * (nb + 12)) ≤ binLen (nb + 1) + 3 := by
-      refine dl_binLen_le_of_lt_two_pow (by omega) ?_
-      rw [Nat.pow_add, show 2 ^ 3 = 8 by rfl, Nat.mul_comm _ 8]; clear * - hnb hnb_lt; omega
-    have hk2 : k2 ≤ binLen (nb + 1) + 2 := by
-      refine dl_binLen_le_of_lt_two_pow (by omega) ?_
-      rw [Nat.pow_add, show 2 ^ 2 = 4 by rfl, Nat.mul_comm _ 4]; clear * - hnb hen hs_le hnb_lt; omega
-    have hk1_ub : k1 ≤ nb / 3 + binLen (nb + 1) + 4 := by dsimp only [k1, wExp]; clear * - hk1a hbc; omega
-    dsimp only [mPad, s, diagShift] at hk1_ub hk2 h24 h10 hbc hnb ⊢
-    clear * - hk1_ub hk2 h24 h10 hbc hnb; omega
+  have hmPad_le : mPad ≤ nb := dl_b0_mPad_le (by dsimp only [nb] at hnb; omega)
   have hyW : y.length ≤ W := hy
   let X := 100 + (5 * nb + W)
   have hX_sym : 5 * nb + W + 100 = X := Nat.add_comm _ 100
@@ -1405,11 +1462,11 @@ private theorem diagBranch0BuildPayload_exec {p : Program} {base : Nat} {exits :
   obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbClear_exec r4 (dlSeq_left hinst) rgIn rfl M hM []
   have hc1 : rgIn.set r4.val [] = rg1 := rfl
   rw [hc1] at s₁
-  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := diagPrepNbDst_exec (by decide : r0 ≠ r8) (by decide : r1 ≠ r8)
-    (by decide : r2 ≠ r8) (by decide : r8 ≠ r15) (dlSeq_left hr1) rg1 rfl k' e c M₁ rfl rfl rfl rfl rfl hM₁ []
+  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := diagPrepNbDst_exec (by decide) (by decide)
+    (by decide) (by decide) (dlSeq_left hr1) rg1 rfl k' e c M₁ rfl rfl rfl rfl rfl hM₁ []
   have hc2 : rg1.set r8.val (List.replicate nb true) = rg2 := rfl
   rw [hc2] at s₂
-  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbMulTo_exec 2 (by decide : r8 ≠ r3) (dlSeq_left hr2) rg2 rfl M₂ hM₂ []
+  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbMulTo_exec 2 (by decide) (dlSeq_left hr2) rg2 rfl M₂ hM₂ []
   have g2_8 : ∀ ha, rg2[r8.val]'ha = List.replicate nb true := fun _ => rfl
   have g2_3 : ∀ hb, rg2[r3.val]'hb = [] := fun _ => rfl
   have hc3 : ∀ ha hb, (rg2.set r8.val []).set r3.val
@@ -1421,15 +1478,15 @@ private theorem diagBranch0BuildPayload_exec {p : Program} {base : Nat} {exits :
   have hc3b : ∀ ha, rg3.set r3.val (List.replicate 2 true ++ rg3[r3.val]'ha) = rg3b := fun ha => by
     rw [g3_3 ha, ← List.replicate_add, show 2 + 2 * nb = 2 * nb + 2 by omega]; rfl
   rw [hc3b] at s₃b
-  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbCopy_exec (by decide : r11 ≠ r3) (by decide : r11 ≠ r15)
-    (by decide : r3 ≠ r15) (dlSeq_left hr3b) rg3b rfl rfl M₃b hM₃b []
+  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbCopy_exec (by decide) (by decide)
+    (by decide) (dlSeq_left hr3b) rg3b rfl rfl M₃b hM₃b []
   have g3_11 : ∀ ha, rg3b[r11.val]'ha = y.reverse := fun _ => rfl
   have g3b_3 : ∀ hb, rg3b[r3.val]'hb = List.replicate (2 * nb + 2) true := fun _ => rfl
   have hc4 : ∀ ha hb, rg3b.set r3.val (rg3b[r11.val]'ha ++ rg3b[r3.val]'hb) = rg4 := fun ha hb => by
     rw [g3_11 ha, g3b_3 hb]; rfl
   rw [hc4] at s₄
-  obtain ⟨t₅, ht₅, M₅, hM₅, s₅⟩ := sbCopy_exec (by decide : r2 ≠ r7) (by decide : r2 ≠ r15)
-    (by decide : r7 ≠ r15) (dlSeq_left hr4) rg4 rfl rfl M₄ hM₄ []
+  obtain ⟨t₅, ht₅, M₅, hM₅, s₅⟩ := sbCopy_exec (by decide) (by decide)
+    (by decide) (dlSeq_left hr4) rg4 rfl rfl M₄ hM₄ []
   have g4_2 : ∀ ha, rg4[r2.val]'ha = List.replicate e true := fun _ => rfl
   have g4_7 : ∀ hb, rg4[r7.val]'hb = [] := fun _ => rfl
   have hc5 : ∀ ha hb, rg4.set r7.val (rg4[r2.val]'ha ++ rg4[r7.val]'hb) = rg5 := fun ha hb => by
@@ -1472,7 +1529,7 @@ private theorem diagBranch0BuildPayload_exec {p : Program} {base : Nat} {exits :
   obtain ⟨t₁₈, ht₁₈, M₁₈, hM₁₈, s₁₈⟩ := dlPushConstFalsePairs_exec r7 true (dlSeq_left hr17) rg16 rfl M₁₇ hM₁₇ R17
   let rg18 := rg16.set r7.val []
   obtain ⟨t₁₉, ht₁₉, M₁₉, hM₁₉, s₁₉⟩ := diagPushPair_exec false (dlSeq_left hr18) rg18 rfl M₁₈ hM₁₈ R18
-  obtain ⟨t₂₀, ht₂₀, M₂₀, hM₂₀, s₂₀⟩ := dlTrueToFalseMove_exec (by decide : r6 ≠ r0) hr19 rg18 rfl M₁₉ hM₁₉ R19
+  obtain ⟨t₂₀, ht₂₀, M₂₀, hM₂₀, s₂₀⟩ := dlTrueToFalseMove_exec (by decide) hr19 rg18 rfl M₁₉ hM₁₉ R19
   have hc20 : ∀ ha hb, (rg18.set r6.val []).set r0.val
       (List.replicate (rg18[r6.val]'ha).length false ++ rg18[r0.val]'hb) = rgEnd := fun ha hb => by
     have g6 : rg18[r6.val]'ha = List.replicate mPad true := rfl
@@ -1503,103 +1560,20 @@ private theorem diagBranch0BuildPayload_exec {p : Program} {base : Nat} {exits :
   have hrt5 : regsTotalLen rg5 ≤ 10 * X := by
     rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil, List.length_append, List.length_reverse]
     dsimp only [X]; clear * - hk'n hen hcn hs_le hmPad_le hyW; omega
-  have hrt7 : regsTotalLen rg7 ≤ 10 * X := by
-    have := dl_regsTotalLen_set_le rg5 r5.val []
-    simp only [List.length_nil, Nat.add_zero] at this; dsimp only [rg7]; clear * - this hrt5; omega
-  have hrt8 : regsTotalLen rg8 ≤ 10 * X := by
-    have := dl_regsTotalLen_set_le rg7 r11.val []
-    simp only [List.length_nil, Nat.add_zero] at this; dsimp only [rg8]; clear * - this hrt7; omega
-  have hrt10 : regsTotalLen rg10 ≤ 10 * X := by
-    have := dl_regsTotalLen_set_le rg8 r0.val []
-    simp only [List.length_nil, Nat.add_zero] at this; dsimp only [rg10]; clear * - this hrt8; omega
-  have hrt12 : regsTotalLen rg12 ≤ 10 * X := by
-    have := dl_regsTotalLen_set_le rg10 r1.val []
-    simp only [List.length_nil, Nat.add_zero] at this; dsimp only [rg12]; clear * - this hrt10; omega
-  have hrt14 : regsTotalLen rg14 ≤ 10 * X := by
-    have := dl_regsTotalLen_set_le rg12 r2.val []
-    simp only [List.length_nil, Nat.add_zero] at this; dsimp only [rg14]; clear * - this hrt12; omega
-  have hrt16 : regsTotalLen rg16 ≤ 10 * X := by
-    have := dl_regsTotalLen_set_le rg14 r3.val []
-    simp only [List.length_nil, Nat.add_zero] at this; dsimp only [rg16]; clear * - this hrt14; omega
-  have hrt18 : regsTotalLen rg18 ≤ 10 * X := by
-    have := dl_regsTotalLen_set_le rg16 r7.val []
-    simp only [List.length_nil, Nat.add_zero] at this; dsimp only [rg18]; clear * - this hrt16; omega
+  have hset0 : ∀ {rs : List Word} {r : Fin 16}, regsTotalLen rs ≤ 10 * X →
+      regsTotalLen (rs.set r.val []) ≤ 10 * X := fun {rs r} h => by
+    have := dl_regsTotalLen_set_le rs r.val []; simp only [List.length_nil, Nat.add_zero] at this; omega
+  have hrt7 : regsTotalLen rg7 ≤ 10 * X := hset0 hrt5
+  have hrt8 : regsTotalLen rg8 ≤ 10 * X := hset0 hrt7
+  have hrt10 : regsTotalLen rg10 ≤ 10 * X := hset0 hrt8
+  have hrt12 : regsTotalLen rg12 ≤ 10 * X := hset0 hrt10
+  have hrt14 : regsTotalLen rg14 ≤ 10 * X := hset0 hrt12
+  have hrt16 : regsTotalLen rg16 ≤ 10 * X := hset0 hrt14
+  have hrt18 : regsTotalLen rg18 ≤ 10 * X := hset0 hrt16
   have hX12 : X ≤ X ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left X (by omega)
   have hnbX : nb ≤ X := by dsimp only [X]; clear * -; omega
   have hW_X : W ≤ X := by dsimp only [X]; clear * -; omega
   have hyX : y.length ≤ X := le_trans hyW hW_X
-  have hX_sym' : X + 10 ≤ 2 * X := by clear * - hX; omega
-  have hb1 : t₁ ≤ 5 * 10 ^ 3 * X ^ 2 := by
-    have g : ∀ h, rgIn[r4.val]'h = r4' := fun _ => rfl
-    have hr4X : r4'.length ≤ X := by dsimp only [X]; clear * - hr4_le; omega
-    rw [g] at ht₁
-    clear * - ht₁ hrtIn hr4X hX; rw [Nat.pow_two]; nlinarith
-  have hb2 : t₂ ≤ 5 * 10 ^ 4 * X ^ 2 := by
-    have hT2 : regsTotalLen rg1 + nb + 10 ≤ 7 * X := by
-      clear * - hrt1 hnbX hX; omega
-    have hsq := Nat.pow_le_pow_left hT2 2
-    have hm := Nat.mul_le_mul_left (10 ^ 3) hsq
-    rw [Nat.mul_pow] at hm
-    have hle : t₂ ≤ 10 ^ 3 * (regsTotalLen rg1 + nb + 10) ^ 2 := ht₂
-    clear * - hle hm; omega
-  have hb3 : t₃ ≤ 5 * 10 ^ 3 * X ^ 2 := by
-    rw [g2_8, List.length_replicate] at ht₃
-    clear * - ht₃ hrt2 hnbX hX; rw [Nat.pow_two]; nlinarith
-  have hb3b : t₃b ≤ 10 ^ 3 * X := by clear * - ht₃b hrt3 hX; omega
-  have hb4 : t₄ ≤ 10 ^ 4 * X ^ 2 := by
-    rw [g3_11, List.length_reverse] at ht₄
-    clear * - ht₄ hrt3b hyX hX; rw [Nat.pow_two]; nlinarith
-  have hb5 : t₅ ≤ 10 ^ 4 * X ^ 2 := by
-    rw [g4_2, List.length_replicate] at ht₅
-    have heX : e ≤ X := le_trans hen hnbX
-    clear * - ht₅ hrt4 heX hX; rw [Nat.pow_two]; nlinarith
-  have hb6 : t₆ ≤ 10 ^ 3 * X := by clear * - ht₆ hrt5 hX; omega
-  have hb7 : t₇ ≤ 10 ^ 4 * X ^ 2 := by
-    have g : ∀ h, rg5[r5.val]'h = List.replicate s true := fun _ => rfl
-    rw [g, List.length_replicate] at ht₇
-    have hsX : s ≤ X := le_trans hs_le hnbX
-    clear * - ht₇ hrt5 hsX hX; rw [Nat.pow_two]; nlinarith
-  have hb8 : t₈ ≤ 10 ^ 4 * X ^ 2 := by
-    have g : ∀ h, rg7[r11.val]'h = y.reverse := fun _ => rfl
-    rw [g, List.length_reverse] at ht₈
-    clear * - ht₈ hrt7 hyX hX; rw [Nat.pow_two]; nlinarith
-  have hb9 : t₉ ≤ 10 ^ 3 * X := by clear * - ht₉ hrt8 hX; omega
-  have hb10 : t₁₀ ≤ 2 * 10 ^ 4 * X ^ 2 := by
-    have g : ∀ h, rg8[r0.val]'h = List.replicate k' true := fun _ => rfl
-    rw [g, List.length_replicate] at ht₁₀
-    have hkX : k' ≤ X := by dsimp only [X, nb]; clear * -; omega
-    clear * - ht₁₀ hrt8 hkX hX; rw [Nat.pow_two]; nlinarith
-  have hb11 : t₁₁ ≤ 10 ^ 3 * X := by clear * - ht₁₁ hrt10 hX; omega
-  have hb12 : t₁₂ ≤ 2 * 10 ^ 4 * X ^ 2 := by
-    have g : ∀ h, rg10[r1.val]'h = List.replicate c true := fun _ => rfl
-    rw [g, List.length_replicate] at ht₁₂
-    have hcX : c ≤ X := le_trans hcn hnbX
-    clear * - ht₁₂ hrt10 hcX hX; rw [Nat.pow_two]; nlinarith
-  have hb13 : t₁₃ ≤ 10 ^ 3 * X := by clear * - ht₁₃ hrt12 hX; omega
-  have hb14 : t₁₄ ≤ 2 * 10 ^ 4 * X ^ 2 := by
-    have g : ∀ h, rg12[r2.val]'h = List.replicate e true := fun _ => rfl
-    rw [g, List.length_replicate] at ht₁₄
-    have heX : e ≤ X := le_trans hen hnbX
-    clear * - ht₁₄ hrt12 heX hX; rw [Nat.pow_two]; nlinarith
-  have hb15 : t₁₅ ≤ 10 ^ 3 * X := by clear * - ht₁₅ hrt14 hX; omega
-  have hb16 : t₁₆ ≤ 3 * 10 ^ 4 * X ^ 2 := by
-    have g : ∀ h, rg14[r3.val]'h = y.reverse ++ List.replicate (2 * nb + 2) true := fun _ => rfl
-    rw [g, List.length_append, List.length_reverse, List.length_replicate] at ht₁₆
-    have huX : y.length + (2 * nb + 2) ≤ 3 * X := by clear * - hyX hnbX hX; omega
-    clear * - ht₁₆ hrt14 huX hX; rw [Nat.pow_two]; nlinarith
-  have hb17 : t₁₇ ≤ 10 ^ 3 * X := by clear * - ht₁₇ hrt16 hX; omega
-  have hb18 : t₁₈ ≤ 10 ^ 4 * X ^ 2 := by
-    have g : ∀ h, rg16[r7.val]'h = List.replicate e true := fun _ => rfl
-    rw [g, List.length_replicate] at ht₁₈
-    have heX : e ≤ X := le_trans hen hnbX
-    clear * - ht₁₈ hrt16 heX hX; rw [Nat.pow_two]; nlinarith
-  have hb19 : t₁₉ ≤ 10 ^ 3 * X := by clear * - ht₁₉ hrt18 hX; omega
-  have hb20 : t₂₀ ≤ 10 ^ 4 * X ^ 2 := by
-    have g : ∀ h, rg18[r6.val]'h = List.replicate mPad true := fun _ => rfl
-    rw [g, List.length_replicate] at ht₂₀
-    have hmX : mPad ≤ X := le_trans hmPad_le hnbX
-    clear * - ht₂₀ hrt18 hmX hX; rw [Nat.pow_two]; nlinarith
-  -- Rewrite small step ends BEFORE chaining `execComp` to keep terms small
   have g5_5 : ∀ h, rg5[r5.val]'h = List.replicate s true := fun _ => rfl
   have g7_11 : ∀ h, rg7[r11.val]'h = y.reverse := fun _ => rfl
   have g8_0 : ∀ h, rg8[r0.val]'h = List.replicate k' true := fun _ => rfl
@@ -1608,10 +1582,52 @@ private theorem diagBranch0BuildPayload_exec {p : Program} {base : Nat} {exits :
   have g14_3 : ∀ h, rg14[r3.val]'h = y.reverse ++ List.replicate (2 * nb + 2) true := fun _ => rfl
   have g16_7 : ∀ h, rg16[r7.val]'h = List.replicate e true := fun _ => rfl
   have hlenU' : y.length + (2 * nb + 2) = u.length := by clear * - hu_len; omega
-  rw [g5_5, List.length_replicate] at s₇
-  rw [g7_11, List.reverse_reverse] at s₈
-  rw [g8_0, List.length_replicate] at s₁₀
-  rw [g10_1, List.length_replicate] at s₁₂
+  have hX10 : 10 ≤ X := by omega
+  have heX : e ≤ X := le_trans hen hnbX
+  have hb1 : t₁ ≤ 5 * 10 ^ 3 * X ^ 2 := by
+    have g : ∀ h, rgIn[r4.val]'h = r4' := fun _ => rfl
+    rw [g] at ht₁
+    exact dl_cp_lin 1 6 ht₁ hX10 (by dsimp only [X]; clear * - hr4_le; omega) hrtIn
+  have hb2 : t₂ ≤ 5 * 10 ^ 4 * X ^ 2 := dl_c_sq 7 ht₂ (by clear * - hrt1 hnbX hX; omega)
+  have hb3 : t₃ ≤ 5 * 10 ^ 3 * X ^ 2 := by
+    rw [g2_8, List.length_replicate] at ht₃
+    exact dl_mulTo_sq 2 1 8 ht₃ hX10 (by clear * - hnbX; omega) (by clear * - hrt2 hnbX; omega)
+  have hb3b : t₃b ≤ 10 ^ 3 * X := by clear * - ht₃b hrt3 hX; omega
+  have hb4 : t₄ ≤ 10 ^ 4 * X ^ 2 := by
+    rw [g3_11, List.length_reverse] at ht₄
+    exact dl_cp_lin 1 16 ht₄ hX10 (by clear * - hyX; omega) (by clear * - hrt3b; omega)
+  have hb5 : t₅ ≤ 10 ^ 4 * X ^ 2 := by
+    rw [g4_2, List.length_replicate] at ht₅
+    exact dl_cp_lin 1 18 ht₅ hX10 (by clear * - heX; omega) (by clear * - hrt4; omega)
+  have hb6 : t₆ ≤ 10 ^ 3 * X := by clear * - ht₆ hrt5 hX; omega
+  have hb7 : t₇ ≤ 10 ^ 4 * X ^ 2 := by
+    rw [g5_5, List.length_replicate] at ht₇; exact dl_cp_lin 1 10 ht₇ hX10 (by clear * - hs_le hnbX; omega) hrt5
+  have hb8 : t₈ ≤ 10 ^ 4 * X ^ 2 := by
+    rw [g7_11, List.length_reverse] at ht₈; exact dl_cp_lin 1 10 ht₈ hX10 (by clear * - hyX; omega) hrt7
+  have hb9 : t₉ ≤ 10 ^ 3 * X := by clear * - ht₉ hrt8 hX; omega
+  have hb10 : t₁₀ ≤ 2 * 10 ^ 4 * X ^ 2 := by
+    rw [g8_0, List.length_replicate] at ht₁₀
+    exact dl_cp_lin 1 10 ht₁₀ hX10 (by dsimp only [X, nb]; omega) hrt8
+  have hb11 : t₁₁ ≤ 10 ^ 3 * X := by clear * - ht₁₁ hrt10 hX; omega
+  have hb12 : t₁₂ ≤ 2 * 10 ^ 4 * X ^ 2 := by
+    rw [g10_1, List.length_replicate] at ht₁₂; exact dl_cp_lin 1 10 ht₁₂ hX10 (by clear * - hcn hnbX; omega) hrt10
+  have hb13 : t₁₃ ≤ 10 ^ 3 * X := by clear * - ht₁₃ hrt12 hX; omega
+  have hb14 : t₁₄ ≤ 2 * 10 ^ 4 * X ^ 2 := by
+    rw [g12_2, List.length_replicate] at ht₁₄; exact dl_cp_lin 1 10 ht₁₄ hX10 (by clear * - heX; omega) hrt12
+  have hb15 : t₁₅ ≤ 10 ^ 3 * X := by clear * - ht₁₅ hrt14 hX; omega
+  have hb16 : t₁₆ ≤ 3 * 10 ^ 4 * X ^ 2 := by
+    rw [g14_3, List.length_append, List.length_reverse, List.length_replicate] at ht₁₆
+    exact dl_cp_lin 3 10 ht₁₆ hX10 (by clear * - hyX hnbX hX; omega) hrt14
+  have hb17 : t₁₇ ≤ 10 ^ 3 * X := by clear * - ht₁₇ hrt16 hX; omega
+  have hb18 : t₁₈ ≤ 10 ^ 4 * X ^ 2 := by
+    rw [g16_7, List.length_replicate] at ht₁₈; exact dl_cp_lin 1 10 ht₁₈ hX10 (by clear * - heX; omega) hrt16
+  have hb19 : t₁₉ ≤ 10 ^ 3 * X := by clear * - ht₁₉ hrt18 hX; omega
+  have hb20 : t₂₀ ≤ 10 ^ 4 * X ^ 2 := by
+    have g : ∀ h, rg18[r6.val]'h = List.replicate mPad true := fun _ => rfl
+    rw [g, List.length_replicate] at ht₂₀
+    exact dl_cp_lin 1 10 ht₂₀ hX10 (by clear * - hmPad_le hnbX; omega) hrt18
+  rw [g5_5, List.length_replicate] at s₇; rw [g7_11, List.reverse_reverse] at s₈
+  rw [g8_0, List.length_replicate] at s₁₀; rw [g10_1, List.length_replicate] at s₁₂
   rw [g12_2, List.length_replicate] at s₁₄
   rw [g14_3, List.length_append, List.length_reverse, List.length_replicate, hlenU'] at s₁₆
   rw [g16_7, List.length_replicate] at s₁₈
@@ -1641,6 +1657,7 @@ private theorem diagBranch0BuildPayload_exec {p : Program} {base : Nat} {exits :
     omega
   exact ⟨_, htot, M₂₀, hM₂₀, hcomb⟩
 
+attribute [irreducible] diagBranch0BuildPayload
 private def diagBranch0Prep : LStackBlock 16 2 :=
   .seq (sbPushUnary r0 1) (.seq (diagPrepNbDst r3) (.seq diagComputeParamsBlock
     (dlSeq2 (by decide : 0 < 2) (sbBoundedReadInput r4 r11 r12)
@@ -1709,19 +1726,7 @@ private theorem diagBranch0Prep_exec {p : Program} {base : Nat} {exits : Fin 2 �
   have hen : e ≤ nb := by dsimp only [nb, k']; clear * -; omega
   have hcn : c ≤ nb := by dsimp only [nb, k']; clear * -; omega
   have hs_le : s ≤ nb := dl_shift_le_nb hcn (by clear * - hnb; omega)
-  have hmPad_le : mPad ≤ nb := by
-    obtain ⟨h24, h10⟩ := dl_twentyFour_binLen (by clear * - hnb; omega : 514 ≤ nb)
-    have hbc := dl_binLen_le_mono (by omega : c ≤ nb + 1)
-    have hnb_lt : nb + 2 ≤ 2 ^ binLen (nb + 1) := lt_two_pow_binLen (nb + 1)
-    have hk1a : binLen (6 * (nb + 12)) ≤ binLen (nb + 1) + 3 := by
-      refine dl_binLen_le_of_lt_two_pow (by omega) ?_
-      rw [Nat.pow_add, show 2 ^ 3 = 8 by rfl, Nat.mul_comm _ 8]; clear * - hnb hnb_lt; omega
-    have hk2 : k2 ≤ binLen (nb + 1) + 2 := by
-      refine dl_binLen_le_of_lt_two_pow (by omega) ?_
-      rw [Nat.pow_add, show 2 ^ 2 = 4 by rfl, Nat.mul_comm _ 4]; clear * - hnb hen hs_le hnb_lt; omega
-    have hk1_ub : k1 ≤ nb / 3 + binLen (nb + 1) + 4 := by dsimp only [k1, wExp]; clear * - hk1a hbc; omega
-    dsimp only [mPad, s, diagShift] at hk1_ub hk2 h24 h10 hbc hnb ⊢
-    clear * - hk1_ub hk2 h24 h10 hbc hnb; omega
+  have hmPad_le : mPad ≤ nb := dl_b0_mPad_le (by dsimp only [nb] at hnb; omega)
   let rg1 := mkRegs16 (List.replicate k' true) (List.replicate c true) (List.replicate e true)
     [] [] [] [] [] [] [] [] [] [] [] [] []
   let rg2 := mkRegs16 (List.replicate k' true) (List.replicate c true) (List.replicate e true)
@@ -1734,8 +1739,8 @@ private theorem diagBranch0Prep_exec {p : Program} {base : Nat} {exits : Fin 2 �
     have g : rgClean[r0.val]'ha = List.replicate k true := rfl
     rw [g, ← List.replicate_add, show 1 + k = k' by omega]; rfl
   rw [hc1] at s₁
-  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := diagPrepNbDst_exec (by decide : r0 ≠ r3) (by decide : r1 ≠ r3)
-    (by decide : r2 ≠ r3) (by decide : r3 ≠ r15) (dlSeq_left hr1) rg1 rfl k' e c M₁
+  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := diagPrepNbDst_exec (by decide) (by decide)
+    (by decide) (by decide) (dlSeq_left hr1) rg1 rfl k' e c M₁
     rfl rfl rfl rfl rfl hM₁ (y.map some)
   have hc2 : rg1.set r3.val (List.replicate nb true) = rg2 := rfl
   rw [hc2] at s₂
@@ -1743,7 +1748,7 @@ private theorem diagBranch0Prep_exec {p : Program} {base : Nat} {exits : Fin 2 �
     (List.replicate k' true) e c nb M₂ hcn hen (by clear * - hnb; omega) hM₂ (y.map some)
   obtain ⟨hRd, hOk, hRej⟩ := dlSeq2_parts (by decide : 0 < 2) hr3
   obtain ⟨t₄, ht₄, regs', hlen', hrt', hother, M₄, hM₄, hRd_ok, hRd_rej⟩ :=
-    sbBoundedReadInput_exec (by decide : r4 ≠ r11) (by decide : r4 ≠ r12) (by decide : r11 ≠ r12)
+    sbBoundedReadInput_exec (by decide) (by decide) (by decide)
       hRd rg3 rfl rfl rfl M₃ hM₃ y
   have g3_4 : ∀ h, (rg3[r4.val]'h).length = W := fun _ => List.length_replicate
   rw [g3_4] at ht₄ hRd_ok hRd_rej
@@ -1767,28 +1772,21 @@ private theorem diagBranch0Prep_exec {p : Program} {base : Nat} {exits : Fin 2 �
   have hnb_B : 1 ≤ nb + 1 := Nat.succ_pos nb
   have hB2_nb : B ^ 2 ≤ (nb + 1) * B ^ 2 := Nat.le_mul_of_pos_left _ hnb_B
   have hb1 : t₁ ≤ 10 ^ 2 * A := by clear * - ht₁ hrtC hA; dsimp only [A] at *; omega
-  have hb2 : t₂ ≤ 10 ^ 4 * A ^ 2 := by
-    have hk'n : k' ≤ nb := by dsimp only [nb]; clear * -; omega
-    have hT2 : regsTotalLen rg1 + nb + 10 ≤ 2 * A := by clear * - hrt1 hk'n hA; dsimp only [A] at *; omega
-    have hsq := Nat.pow_le_pow_left hT2 2
-    rw [Nat.mul_pow] at hsq
-    have hle : t₂ ≤ 10 ^ 3 * (regsTotalLen rg1 + nb + 10) ^ 2 := ht₂
-    clear * - hle hsq; nlinarith
+  have hb2 : t₂ ≤ 10 ^ 4 * A ^ 2 :=
+    dl_c_sq 2 ht₂ (by clear * - hrt1 hA; dsimp only [nb, A] at *; omega)
   have hb3 : t₃ ≤ 2 * 10 ^ 7 * A ^ 3 + 6000 * (nb + 1) * B ^ 2 := by
     rw [List.length_replicate, hA_sym] at ht₃
     change t₃ ≤ 2 * 10 ^ 7 * A ^ 3 + 3000 * (nb + 1) * W * (k' + nb + W + 100) at ht₃
-    have hW_B : W ≤ B := by dsimp only [B]; clear * -; omega
-    have hX_B : k' + nb + W + 100 ≤ 2 * B := by dsimp only [B, nb]; clear * -; omega
+    have hX_B : k' + nb + W + 100 ≤ 2 * B := by dsimp only [B, nb]; omega
+    have hm1 := dl_mul_sq 1 2 (ub := 2) (le_refl (W * (k' + nb + W + 100)))
+      (by dsimp only [B]; omega) hX_B
     have hmul : 3000 * (nb + 1) * W * (k' + nb + W + 100) ≤ 6000 * (nb + 1) * B ^ 2 := by
-      have hm := Nat.mul_le_mul (Nat.mul_le_mul_left (3000 * (nb + 1)) hW_B) hX_B
-      rw [Nat.pow_two]; clear * - hm; nlinarith
+      rw [Nat.mul_assoc (3000 * (nb + 1))]
+      calc _ ≤ 3000 * (nb + 1) * (2 * B ^ 2) := Nat.mul_le_mul_left _ hm1
+        _ = 6000 * (nb + 1) * B ^ 2 := by rw [← Nat.mul_assoc, Nat.mul_right_comm 3000 (nb + 1) 2]
     clear * - ht₃ hmul; omega
-  have hb4 : t₄ ≤ 10 ^ 5 * B ^ 2 := by
-    have hW_B : W + 2 ≤ B := by dsimp only [B]; clear * -; omega
-    have hT_B : 15 * (regsTotalLen rg3 + 1) + 36 * 16 + 60 ≤ 100 * B := by
-      dsimp only [B]; clear * - hrt3 hB; omega
-    have hmul := Nat.mul_le_mul hW_B hT_B
-    rw [Nat.pow_two]; clear * - ht₄ hmul; nlinarith
+  have hb4 : t₄ ≤ 10 ^ 5 * B ^ 2 :=
+    dl_mul_sq 1 100 ht₄ (by dsimp only [B]; omega) (by dsimp only [B]; clear * - hrt3 hB; omega)
   have hA_B : A ^ 2 ≤ 4 * B ^ 2 := by
     have h1 : A ≤ 2 * B := by dsimp only [A, B, nb]; clear * -; omega
     have h2 := Nat.pow_le_pow_left h1 2; rwa [Nat.mul_pow] at h2
@@ -1815,12 +1813,8 @@ private theorem diagBranch0Prep_exec {p : Program} {base : Nat} {exits : Fin 2 �
     have hj := lstack_jump_exec (k := 16) (m := 2) 1 hJ1
       (stLeftTape rgEnd M₅ (FramedCallCandidate.markedInput enc))
     have hb5 : t₅ ≤ 25 * 10 ^ 6 * B ^ 2 := by
-      have h5B : 5 * nb + W + 100 ≤ 5 * B := by dsimp only [B]; clear * -; omega
-      have hsq := Nat.pow_le_pow_left h5B 2
-      rw [Nat.mul_pow] at hsq
-      have hm := Nat.mul_le_mul_left (10 ^ 6) hsq
       have ht₅' : t₅ ≤ 10 ^ 6 * (5 * nb + W + 100) ^ 2 := ht₅
-      clear * - ht₅' hm; omega
+      exact dl_c_sq 5 ht₅' (by dsimp only [B]; clear * -; omega)
     have h26 : 26 * 10 ^ 6 * B ^ 2 ≤ 10 ^ 6 * ((nb + 1) * B ^ 2) := by
       have hm := Nat.mul_le_mul_right (B ^ 2) (by clear * - hnb; omega : 26 * 10 ^ 6 ≤ 10 ^ 6 * (nb + 1))
       simpa only [Nat.mul_assoc] using hm
@@ -1838,6 +1832,7 @@ private theorem diagBranch0Prep_exec {p : Program} {base : Nat} {exits : Fin 2 �
     rw [Nat.mul_assoc 6000 (nb + 1) (B ^ 2)] at hb3
     clear * - hb1 hb2 hb3 hb4 hA12 hA_B hB12 hB2_nb; omega
 
+attribute [irreducible] diagBranch0Prep
 private def diagBranch0Block : Block 2 :=
   (compileLStackBlock diagBranch0Prep).seq2 (jumpExit 0) paddedBaselineEvalBlock
 
@@ -1899,8 +1894,8 @@ private theorem diagBranch0Block_exec {p : Program} {base : Nat} {exits : Fin 2 
     have htₚ' : tₚ ≤ 2 * 10 ^ 7 * (2 * n + 200) ^ 3 +
         10 ^ 7 * (n + 1 + 1) * (n + 1 + diagWBound (n + 1) c + 200) ^ 2 := by
       have hk_2n : k + 1 + (n + 1) + 100 ≤ 2 * n + 200 := by dsimp only [n]; clear * -; omega
-      have hcb := Nat.pow_le_pow_left hk_2n 3
-      rw [hnb_eq] at htₚ; clear * - htₚ hcb; nlinarith
+      have hcb := Nat.mul_le_mul_left (2 * 10 ^ 7) (Nat.pow_le_pow_left hk_2n 3)
+      rw [hnb_eq] at htₚ; clear * - htₚ hcb; omega
     have hev_bd' : (12 * mPad + 40) * 2 ^ mPad +
         20 * (e + 2 * (2 * (n + 1) + y.length) + s + 8) + 150 ≤ 2 * 2 ^ n := hev_bd
     clear * - htₚ' htₑ hpolyW hev_bd'; omega
@@ -1915,11 +1910,12 @@ private theorem diagBranch0Block_exec {p : Program} {base : Nat} {exits : Fin 2 
     have htₚ' : tₚ ≤ 2 * 10 ^ 7 * (2 * n + 200) ^ 3 +
         10 ^ 7 * (n + 1 + 1) * (n + 1 + diagWBound (n + 1) c + 200) ^ 2 := by
       have hk_2n : k + 1 + (n + 1) + 100 ≤ 2 * n + 200 := by dsimp only [n]; clear * -; omega
-      have hcb := Nat.pow_le_pow_left hk_2n 3
-      rw [hnb_eq] at htₚ; clear * - htₚ hcb; nlinarith
+      have hcb := Nat.mul_le_mul_left (2 * 10 ^ 7) (Nat.pow_le_pow_left hk_2n 3)
+      rw [hnb_eq] at htₚ; clear * - htₚ hcb; omega
     have h2pow : 1 ≤ 2 ^ n := Nat.one_le_two_pow
     clear * - htₚ' hpolyW h2pow; omega
 
+attribute [irreducible] diagBranch0Block
 /-! ### Section 3F: Branch 1 (Exhaustive Complementation Loop) & Complete `diagProg` -/
 
 private theorem dl_flatMap_truePair_replicate (m : Nat) :
@@ -1963,8 +1959,9 @@ private theorem diagCopyPushConst_exec {rSrc rTmp : Fin 16} (hST : rSrc ≠ rTmp
   have hrt1 : regsTotalLen rg1 ≤ regsTotalLen regs + w.length := dl_regsTotalLen_set_le regs rTmp.val w
   let T := 10 + (regsTotalLen regs + w.length)
   have hT_sym : regsTotalLen regs + w.length + 10 = T := Nat.add_comm _ 10
-  have hb1 : t₁ ≤ 500 * T ^ 2 := by dsimp only [T]; clear * - ht₁; rw [Nat.pow_two]; nlinarith
-  have hb2 : t₂ ≤ 500 * T ^ 2 := by dsimp only [T]; clear * - ht₂ hrt1; rw [Nat.pow_two]; nlinarith
+  have hT10 : 10 ≤ T := by dsimp only [T]; omega
+  have hb1 : t₁ ≤ 500 * T ^ 2 := dl_cp_lin 1 2 ht₁ hT10 (by dsimp only [T, w]; omega) (by dsimp only [T]; omega)
+  have hb2 : t₂ ≤ 500 * T ^ 2 := dl_cp_lin 1 1 ht₂ hT10 (by dsimp only [T]; omega) (by dsimp only [T] at hrt1 ⊢; omega)
   rw [exits1_app] at s₁
   exact ⟨t₁ + t₂, by rw [hT_sym]; clear * - hb1 hb2; omega, M₂, hM₂, execComp s₁ s₂⟩
 
@@ -2018,9 +2015,11 @@ private theorem diagCopyPush2True_exec {rSrc rTmp1 rTmp2 : Fin 16} (hS1 : rSrc �
       dl_regsTotalLen_set_le regs rTmp2.val (List.replicate (2 * w.length) true)
   let T := 10 + (regsTotalLen regs + 2 * w.length)
   have hT_sym : regsTotalLen regs + 2 * w.length + 10 = T := Nat.add_comm _ 10
-  have hb1 : t₁ ≤ 500 * T ^ 2 := by dsimp only [T]; clear * - ht₁; rw [Nat.pow_two]; nlinarith
-  have hb2 : t₂ ≤ 500 * T ^ 2 := by dsimp only [T]; clear * - ht₂ hrt1; rw [Nat.pow_two]; nlinarith
-  have hb3 : t₃ ≤ 500 * T ^ 2 := by dsimp only [T]; clear * - ht₃ hrt2; rw [Nat.pow_two]; nlinarith
+  have hT10 : 10 ≤ T := by dsimp only [T]; omega
+  have hb1 : t₁ ≤ 500 * T ^ 2 := dl_cp_lin 1 2 ht₁ hT10 (by dsimp only [T, w]; omega) (by dsimp only [T]; omega)
+  have hb2 : t₂ ≤ 500 * T ^ 2 :=
+    dl_mulTo_sq 2 1 2 ht₂ hT10 (by dsimp only [T, w]; omega) (by dsimp only [T] at hrt1 ⊢; omega)
+  have hb3 : t₃ ≤ 500 * T ^ 2 := dl_cp_lin 2 2 ht₃ hT10 (by dsimp only [T]; omega) (by dsimp only [T] at hrt2 ⊢; omega)
   rw [exits1_app] at s₁ s₂
   exact ⟨t₁ + t₂ + t₃, by rw [hT_sym]; clear * - hb1 hb2 hb3; omega, M₃, hM₃,
     execComp (execComp s₁ s₂) s₃⟩
@@ -2058,8 +2057,10 @@ private theorem diagCopyPushDelimTrue_exec {rSrc rTmp : Fin 16} (hST : rSrc ≠ 
   have hrt1 : regsTotalLen rg1 ≤ regsTotalLen regs + w.length := dl_regsTotalLen_set_le regs rTmp.val w
   let T := 10 + (regsTotalLen regs + w.length)
   have hT_sym : regsTotalLen regs + w.length + 10 = T := Nat.add_comm _ 10
-  have hb1 : t₁ ≤ 500 * T ^ 2 := by dsimp only [T]; clear * - ht₁; rw [Nat.pow_two]; nlinarith
-  have hb2 : t₂ ≤ 10 ^ 3 * T ^ 2 := by dsimp only [T]; clear * - ht₂ hrt1; rw [Nat.pow_two]; nlinarith
+  have hT10 : 10 ≤ T := by dsimp only [T]; omega
+  have hb1 : t₁ ≤ 500 * T ^ 2 := dl_cp_lin 1 2 ht₁ hT10 (by dsimp only [T, w]; omega) (by dsimp only [T]; omega)
+  have hb2 : t₂ ≤ 10 ^ 3 * T ^ 2 :=
+    dl_cp_lin 1 2 ht₂ hT10 (by dsimp only [T, w]; omega) (by dsimp only [T] at hrt1 ⊢; omega)
   rw [exits1_app] at s₁
   exact ⟨t₁ + t₂, by rw [hT_sym]; clear * - hb1 hb2; omega, M₂, hM₂, execComp s₁ s₂⟩
 
@@ -2111,13 +2112,15 @@ private theorem diagCopyPushWordTrue_exec {rSrc rTmp1 rTmp2 : Fin 16} (hS1 : rSr
     simpa only [List.length_reverse] using dl_regsTotalLen_set_le regs rTmp2.val w.reverse
   let T := 10 + (regsTotalLen regs + w.length)
   have hT_sym : regsTotalLen regs + w.length + 10 = T := Nat.add_comm _ 10
-  have hb1 : t₁ ≤ 500 * T ^ 2 := by dsimp only [T]; clear * - ht₁; rw [Nat.pow_two]; nlinarith
-  have hb2 : t₂ ≤ 500 * T ^ 2 := by dsimp only [T]; clear * - ht₂ hrt1; rw [Nat.pow_two]; nlinarith
-  have hb3 : t₃ ≤ 500 * T ^ 2 := by dsimp only [T]; clear * - ht₃ hrt2; rw [Nat.pow_two]; nlinarith
+  have hT10 : 10 ≤ T := by dsimp only [T]; omega
+  have hb1 : t₁ ≤ 500 * T ^ 2 := dl_cp_lin 1 2 ht₁ hT10 (by dsimp only [T, w]; omega) (by dsimp only [T]; omega)
+  have hb2 : t₂ ≤ 500 * T ^ 2 := dl_cp_lin 1 1 ht₂ hT10 (by dsimp only [T]; omega) (by dsimp only [T] at hrt1 ⊢; omega)
+  have hb3 : t₃ ≤ 500 * T ^ 2 := dl_cp_lin 1 1 ht₃ hT10 (by dsimp only [T]; omega) (by dsimp only [T] at hrt2 ⊢; omega)
   rw [exits1_app] at s₁ s₂
   exact ⟨t₁ + t₂ + t₃, by rw [hT_sym]; clear * - hb1 hb2 hb3; omega, M₃, hM₃,
     execComp (execComp s₁ s₂) s₃⟩
 
+attribute [irreducible] diagCopyPushConst diagCopyPush2True diagCopyPushDelimTrue diagCopyPushWordTrue
 private def diagB1PushULen : LStackBlock 16 1 :=
   .seq (diagPrepNbDst r8)
     (.seq (sbMulTo 2 r8 r9)
@@ -2138,15 +2141,15 @@ private theorem diagB1PushULen_exec {p : Program} {base : Nat} {exits : Fin 1 �
   intro na uLen rg
   have hr1 := dlSeq_right hinst; have hr2 := dlSeq_right hr1; have hr3 := dlSeq_right hr2
   have hr4 := dlSeq_right hr3; have hr5 := dlSeq_right hr4
-  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := diagPrepNbDst_exec (by decide : r0 ≠ r8) (by decide : r1 ≠ r8)
-    (by decide : r2 ≠ r8) (by decide : r8 ≠ r15) (dlSeq_left hinst) rg rfl a e c M
+  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := diagPrepNbDst_exec (by decide) (by decide)
+    (by decide) (by decide) (dlSeq_left hinst) rg rfl a e c M
     rfl rfl rfl rfl rfl hM R
   let rg1 := mkRegs16 (List.replicate a true) (List.replicate c true) (List.replicate e true) []
     (List.replicate W true) (List.replicate s true) [] (List.replicate hPad true)
     (List.replicate na true) [] [] y [] [] [] []
   have hc1 : rg.set r8.val (List.replicate na true) = rg1 := rfl
   rw [hc1] at s₁
-  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbMulTo_exec 2 (by decide : r8 ≠ r9) (dlSeq_left hr1) rg1 rfl M₁ hM₁ R
+  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbMulTo_exec 2 (by decide) (dlSeq_left hr1) rg1 rfl M₁ hM₁ R
   let rg2 := mkRegs16 (List.replicate a true) (List.replicate c true) (List.replicate e true) []
     (List.replicate W true) (List.replicate s true) [] (List.replicate hPad true)
     [] (List.replicate (2 * na) true) [] y [] [] [] []
@@ -2164,8 +2167,8 @@ private theorem diagB1PushULen_exec {p : Program} {base : Nat} {exits : Fin 1 �
   have hc3 : ∀ ha, rg2.set r9.val (List.replicate 2 true ++ rg2[r9.val]'ha) = rg3 := fun ha => by
     rw [g2_9 ha, ← List.replicate_add, show 2 + 2 * na = 2 * na + 2 by omega]; rfl
   rw [hc3] at s₃
-  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbCopy_exec (by decide : r11 ≠ r9) (by decide : r11 ≠ r15)
-    (by decide : r9 ≠ r15) (dlSeq_left hr3) rg3 rfl rfl M₃ hM₃ R
+  obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := sbCopy_exec (by decide) (by decide)
+    (by decide) (dlSeq_left hr3) rg3 rfl rfl M₃ hM₃ R
   let rg4 := mkRegs16 (List.replicate a true) (List.replicate c true) (List.replicate e true) []
     (List.replicate W true) (List.replicate s true) [] (List.replicate hPad true)
     [] (y ++ List.replicate (2 * na + 2) true) [] y [] [] [] []
@@ -2174,7 +2177,7 @@ private theorem diagB1PushULen_exec {p : Program} {base : Nat} {exits : Fin 1 �
   have hc4 : ∀ ha hb, rg3.set r9.val (rg3[r11.val]'ha ++ rg3[r9.val]'hb) = rg4 := fun ha hb => by
     rw [g3_11 ha, g3_9 hb]; rfl
   rw [hc4] at s₄
-  obtain ⟨t₅, ht₅, M₅, hM₅, s₅⟩ := sbMulTo_exec 2 (by decide : r9 ≠ r8) (dlSeq_left hr4) rg4 rfl M₄ hM₄ R
+  obtain ⟨t₅, ht₅, M₅, hM₅, s₅⟩ := sbMulTo_exec 2 (by decide) (dlSeq_left hr4) rg4 rfl M₄ hM₄ R
   let rg5 := mkRegs16 (List.replicate a true) (List.replicate c true) (List.replicate e true) []
     (List.replicate W true) (List.replicate s true) [] (List.replicate hPad true)
     (List.replicate (2 * uLen) true) [] [] y [] [] [] []
@@ -2215,23 +2218,20 @@ private theorem diagB1PushULen_exec {p : Program} {base : Nat} {exits : Fin 1 �
     simp only [List.length_replicate] at this
     change regsTotalLen rg5 ≤ _ at this; dsimp only [T]; clear * - this; omega
   have hT12 : T ≤ T ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left _ (by dsimp only [T]; omega)
-  have hb1 : t₁ ≤ 2 * 10 ^ 3 * T ^ 2 := by
-    have h1 : regsTotalLen rg + na + 10 ≤ T := by dsimp only [T]; clear * - hna_u; omega
-    have hsq := Nat.pow_le_pow_left h1 2
-    have hle : t₁ ≤ 10 ^ 3 * (regsTotalLen rg + na + 10) ^ 2 := ht₁
-    clear * - hle hsq; nlinarith
+  have hT10 : 10 ≤ T := by dsimp only [T]; omega
+  have hb1 : t₁ ≤ 2 * 10 ^ 3 * T ^ 2 := dl_c_sq 1 ht₁ (by dsimp only [T]; clear * - hna_u; omega)
   have hb2 : t₂ ≤ 2 * 10 ^ 3 * T ^ 2 := by
     rw [g1_8, List.length_replicate] at ht₂
-    dsimp only [T] at hrt1 ⊢; clear * - ht₂ hrt1 hna_u; rw [Nat.pow_two]; nlinarith
+    exact dl_mulTo_sq 2 1 4 ht₂ hT10 (by dsimp only [T]; clear * - hna_u; omega)
+      (by dsimp only [T] at hrt1 ⊢; clear * - hrt1 hna_u; omega)
   have hb3 : t₃ ≤ 10 ^ 3 * T := by dsimp only [T] at hrt2 ⊢; clear * - ht₃ hrt2; omega
   have hb4 : t₄ ≤ 2 * 10 ^ 3 * T ^ 2 := by
     rw [g3_11] at ht₄
-    dsimp only [T] at hrt3 ⊢; clear * - ht₄ hrt3 hy_u; rw [Nat.pow_two]; nlinarith
+    exact dl_cp_lin 1 4 ht₄ hT10 (by dsimp only [T]; clear * - hy_u; omega) (by clear * - hrt3; omega)
   have hb5 : t₅ ≤ 2 * 10 ^ 3 * T ^ 2 := by
     rw [g4_9, hlen4] at ht₅
-    dsimp only [T] at hrt4 ⊢; clear * - ht₅ hrt4; rw [Nat.pow_two]; nlinarith
-  have hb6 : t₆ ≤ 2 * 10 ^ 3 * T ^ 2 := by
-    dsimp only [T] at hrt5 ⊢; clear * - ht₆ hrt5; rw [Nat.pow_two]; nlinarith
+    exact dl_mulTo_sq 2 1 4 ht₅ hT10 (by dsimp only [T]; omega) (by dsimp only [T] at hrt4 ⊢; clear * - hrt4; omega)
+  have hb6 : t₆ ≤ 2 * 10 ^ 3 * T ^ 2 := dl_cp_lin 2 3 ht₆ hT10 (by dsimp only [T]; omega) hrt5
   rw [exits1_app] at s₁ s₂ s₃ s₄ s₅
   exact ⟨t₁ + t₂ + t₃ + t₄ + t₅ + t₆,
     by rw [hT_sym]; clear * - hb1 hb2 hb3 hb4 hb5 hb6 hT12; omega, M₆, hM₆,
@@ -2241,6 +2241,7 @@ private theorem mkRegs16_get0 (v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14
     (h : r0.val < (mkRegs16 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15).length) :
     getElem (mkRegs16 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15) r0.val h = v0 := rfl
 
+attribute [irreducible] diagB1PushULen
 private def diagBranch1Setup : LStackBlock 16 1 :=
   .seq (sbClear r0)
     (.seq (sbCopy r1 r0 r15)
@@ -2264,22 +2265,10 @@ private theorem dl_b1_mPad_le (e c : Nat) :
       mPad + 486 ≤ diagM e c ∧ 2 ^ mPad ≤ diagB e c := by
   intro a na wExp s k1 k2 mPad
   have hna : 514 ≤ na := by dsimp only [na, a, diagA]; omega
-  have hen : e ≤ na := by dsimp only [na, a, diagA]; omega
   have hcn : c ≤ na := by dsimp only [na, a, diagA]; omega
   have hs_le : s ≤ na := dl_shift_le_nb hcn hna
-  obtain ⟨h24, h10⟩ := dl_twentyFour_binLen hna
-  have hbc : binLen c ≤ binLen (na + 1) := dl_binLen_le_mono (by omega)
   have hna_lt : na + 2 ≤ 2 ^ binLen (na + 1) := lt_two_pow_binLen (na + 1)
-  have hk1a : binLen (6 * (na + 12)) ≤ binLen (na + 1) + 3 := by
-    refine dl_binLen_le_of_lt_two_pow (by omega) ?_
-    rw [Nat.pow_add, show 2 ^ 3 = 8 by rfl, Nat.mul_comm _ 8]; clear * - hna hna_lt; omega
-  have hk2 : k2 ≤ binLen (na + 1) + 2 := by
-    refine dl_binLen_le_of_lt_two_pow (by omega) ?_
-    rw [Nat.pow_add, show 2 ^ 2 = 4 by rfl, Nat.mul_comm _ 4]; clear * - hna hen hs_le hna_lt; omega
-  have hk1_ub : k1 ≤ na / 3 + binLen (na + 1) + 4 := by dsimp only [k1, wExp]; clear * - hk1a hbc; omega
-  have hmPad_le : mPad ≤ na := by
-    dsimp only [mPad, s, diagShift] at hk1_ub hk2 h24 h10 hbc hna ⊢
-    clear * - hk1_ub hk2 h24 h10 hbc hna; omega
+  have hmPad_le : mPad ≤ na := dl_b0_mPad_le (by dsimp only [na] at hna; exact hna)
   have hm2 : 2 ≤ mPad := by dsimp only [mPad]; omega
   have hW_le : diagWBound na c ≤ 2 ^ mPad := by
     refine Nat.pow_le_pow_right (by decide) ?_
@@ -2343,8 +2332,8 @@ private theorem diagBranch1Setup_exec {p : Program} {base : Nat} {exits : Fin 1 
   let rg1 := mkRegs16 [] (List.replicate c true) (List.replicate e true) [] [] [] [] [] [] [] [] [] [] [] [] []
   have hc1 : rgClean.set r0.val [] = rg1 := rfl
   rw [hc1] at s₁
-  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbCopy_exec (by decide : r1 ≠ r0) (by decide : r1 ≠ r15)
-    (by decide : r0 ≠ r15) (dlSeq_left hr1) rg1 rfl rfl M₁ hM₁ R
+  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbCopy_exec (by decide) (by decide)
+    (by decide) (dlSeq_left hr1) rg1 rfl rfl M₁ hM₁ R
   let rg2 := mkRegs16 (List.replicate c true) (List.replicate c true) (List.replicate e true)
     [] [] [] [] [] [] [] [] [] [] [] [] []
   have g1_1 : ∀ ha, rg1[r1.val]'ha = List.replicate c true := fun _ => rfl
@@ -2352,8 +2341,8 @@ private theorem diagBranch1Setup_exec {p : Program} {base : Nat} {exits : Fin 1 
   have hc2 : ∀ ha hb, rg1.set r0.val (rg1[r1.val]'ha ++ rg1[r0.val]'hb) = rg2 := fun ha hb => by
     rw [g1_1 ha, g1_0 hb, List.append_nil]; rfl
   rw [hc2] at s₂
-  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbCopy_exec (by decide : r2 ≠ r0) (by decide : r2 ≠ r15)
-    (by decide : r0 ≠ r15) (dlSeq_left hr2) rg2 rfl rfl M₂ hM₂ R
+  obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := sbCopy_exec (by decide) (by decide)
+    (by decide) (dlSeq_left hr2) rg2 rfl rfl M₂ hM₂ R
   let rg3 := mkRegs16 (List.replicate (e + c) true) (List.replicate c true) (List.replicate e true)
     [] [] [] [] [] [] [] [] [] [] [] [] []
   have g2_2 : ∀ ha, rg2[r2.val]'ha = List.replicate e true := fun _ => rfl
@@ -2375,8 +2364,8 @@ private theorem diagBranch1Setup_exec {p : Program} {base : Nat} {exits : Fin 1 
   have hc4b : ∀ ha, rg3b.set r0.val (List.replicate 256 true ++ rg3b[r0.val]'ha) = rg4 := fun ha => by
     rw [g3b_0 ha, ← List.replicate_add, show 256 + (256 + (e + c)) = a by dsimp only [a, diagA]; omega]; rfl
   rw [hc4b] at s₄b
-  obtain ⟨t₅, ht₅, M₅, hM₅, s₅⟩ := diagPrepNbDst_exec (by decide : r0 ≠ r3) (by decide : r1 ≠ r3)
-    (by decide : r2 ≠ r3) (by decide : r3 ≠ r15) (dlSeq_left hr4) rg4 rfl a e c M₄
+  obtain ⟨t₅, ht₅, M₅, hM₅, s₅⟩ := diagPrepNbDst_exec (by decide) (by decide)
+    (by decide) (by decide) (dlSeq_left hr4) rg4 rfl a e c M₄
     rfl rfl rfl rfl rfl hM₄ R
   let rg5 := mkRegs16 (List.replicate a true) (List.replicate c true) (List.replicate e true)
     (List.replicate na true) [] [] [] [] [] [] [] [] [] [] [] []
@@ -2386,8 +2375,8 @@ private theorem diagBranch1Setup_exec {p : Program} {base : Nat} {exits : Fin 1 
     (List.replicate a true) e c na M₅ hcn hen (by clear * - hna; omega) hM₅ R
   let rg6 := mkRegs16 (List.replicate a true) (List.replicate c true) (List.replicate e true) []
     (List.replicate W true) (List.replicate s true) (List.replicate mPad true) [] [] [] [] [] [] [] [] []
-  obtain ⟨t₇, ht₇, M₇, hM₇, s₇⟩ := sbUnaryPow2_exec (by decide : r6 ≠ r7) (by decide : r6 ≠ r15)
-    (by decide : r7 ≠ r15) (dlSeq_left hr6) rg6 rfl rfl rfl M₆ hM₆ R
+  obtain ⟨t₇, ht₇, M₇, hM₇, s₇⟩ := sbUnaryPow2_exec (by decide) (by decide)
+    (by decide) (dlSeq_left hr6) rg6 rfl rfl rfl M₆ hM₆ R
   let rg7 := mkRegs16 (List.replicate a true) (List.replicate c true) (List.replicate e true) []
     (List.replicate W true) (List.replicate s true) [] (List.replicate (2 ^ mPad) true)
     [] [] [] [] [] [] [] []
@@ -2403,7 +2392,7 @@ private theorem diagBranch1Setup_exec {p : Program} {base : Nat} {exits : Fin 1 
     have g : rg7[r8.val]'ha = [] := rfl
     rw [g, List.append_nil]; rfl
   rw [hc8] at s₈
-  obtain ⟨t₉, ht₉, M₉, hM₉, s₉⟩ := sbSubClamp_exec (by decide : r7 ≠ r8) hr8 rg8 rfl M₈ hM₈ R
+  obtain ⟨t₉, ht₉, M₉, hM₉, s₉⟩ := sbSubClamp_exec (by decide) hr8 rg8 rfl M₈ hM₈ R
   have g8_7 : ∀ ha, rg8[r7.val]'ha = List.replicate (2 ^ mPad) true := fun _ => rfl
   have g8_8 : ∀ hb, rg8[r8.val]'hb = List.replicate 1 true := fun _ => rfl
   have hc9 : ∀ ha hb, (rg8.set r7.val ((rg8[r7.val]'ha).drop (rg8[r8.val]'hb).length)).set r8.val [] =
@@ -2414,21 +2403,14 @@ private theorem diagBranch1Setup_exec {p : Program} {base : Nat} {exits : Fin 1 
   obtain ⟨N, hN_eq⟩ : ∃ N, N = 200 + n := ⟨_, rfl⟩
   have hN_sym : n + 200 = N := by rw [hN_eq]; exact Nat.add_comm _ 200
   have hN : 700 ≤ N := by clear * - hN_eq hna hna_n; omega
-  have hN12 : N ≤ N ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left _ (by omega)
+  have hN12 : N ≤ N ^ 2 := dl_x_le_x2 (by omega)
   have hN23 : N ^ 2 ≤ N ^ 3 := by rw [Nat.pow_succ N 2]; exact Nat.le_mul_of_pos_right _ (by omega)
   have hN13 : N ≤ N ^ 3 := le_trans hN12 hN23
-  have hkN : k ≤ N := by
-    have h : k ≤ n := by dsimp only [n]; omega
-    clear * - h hN_eq; omega
-  have heN : e ≤ N := by
-    have h : e ≤ n := by dsimp only [n]; omega
-    clear * - h hN_eq; omega
-  have hcN : c ≤ N := by
-    have h : c ≤ n := by dsimp only [n]; omega
-    clear * - h hN_eq; omega
-  have hceN : e + c ≤ N := by
-    have h : e + c ≤ n := by dsimp only [n]; omega
-    clear * - h hN_eq; omega
+  have hnN : n ≤ N := by clear * - hN_eq; omega
+  have hkN : k ≤ N := by dsimp only [n] at hnN; clear * - hnN; omega
+  have heN : e ≤ N := by dsimp only [n] at hnN; clear * - hnN; omega
+  have hcN : c ≤ N := by dsimp only [n] at hnN; clear * - hnN; omega
+  have hceN : e + c ≤ N := by dsimp only [n] at hnN; clear * - hnN; omega
   have hnaN : na ≤ N := by clear * - hna_n hN_eq; omega
   have hW_N : W ≤ N := by clear * - hW_n hN_eq; omega
   have h2m_N : 2 ^ mPad ≤ N := by clear * - h2m_n hN_eq; omega
@@ -2461,22 +2443,19 @@ private theorem diagBranch1Setup_exec {p : Program} {base : Nat} {exits : Fin 1 
   have hrt8 : regsTotalLen rg8 ≤ 6 * N := by
     rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]
     clear * - hna_eq hW_N hs_le' h2m_N hnaN hN; omega
+  have hN10 : 10 ≤ N := by omega
   have hb1 : t₁ ≤ 10 ^ 3 * N ^ 2 := by
     rw [mkRegs16_get0, List.length_replicate] at ht₁
-    clear * - ht₁ hrtC hkN hN; rw [Nat.pow_two]; nlinarith
+    exact dl_cp_lin 1 2 ht₁ hN10 (by clear * - hkN; omega) (by clear * - hrtC; omega)
   have hb2 : t₂ ≤ 10 ^ 3 * N ^ 2 := by
     rw [g1_1, List.length_replicate] at ht₂
-    clear * - ht₂ hrt1 hcN hN; rw [Nat.pow_two]; nlinarith
+    exact dl_cp_lin 1 4 ht₂ hN10 (by clear * - hcN; omega) (by clear * - hrt1; omega)
   have hb3 : t₃ ≤ 10 ^ 3 * N ^ 2 := by
     rw [g2_2, List.length_replicate] at ht₃
-    clear * - ht₃ hrt2 heN hN; rw [Nat.pow_two]; nlinarith
+    exact dl_cp_lin 1 4 ht₃ hN10 (by clear * - heN; omega) (by clear * - hrt2; omega)
   have hb4a : t₄a ≤ 10 ^ 5 * N := by clear * - ht₄a hrt3 hN; omega
   have hb4b : t₄b ≤ 10 ^ 5 * N := by clear * - ht₄b hrt3b hN; omega
-  have hb5 : t₅ ≤ 2 * 10 ^ 4 * N ^ 2 := by
-    have h1 : regsTotalLen rg4 + na + 10 ≤ 4 * N := by clear * - hrt4 hnaN hN; omega
-    have hsq := Nat.pow_le_pow_left h1 2; rw [Nat.mul_pow] at hsq
-    have hle : t₅ ≤ 10 ^ 3 * (regsTotalLen rg4 + na + 10) ^ 2 := ht₅
-    clear * - hle hsq; nlinarith
+  have hb5 : t₅ ≤ 2 * 10 ^ 4 * N ^ 2 := dl_c_sq 4 ht₅ (by clear * - hrt4 hnaN hN; omega)
   have hb6 : t₆ ≤ 3 * 10 ^ 7 * N ^ 3 := by
     rw [List.length_replicate] at ht₆
     change t₆ ≤ 2 * 10 ^ 7 * (a + na + 100) ^ 3 + 3000 * (na + 1) * W * (a + na + W + 100) at ht₆
@@ -2485,7 +2464,8 @@ private theorem diagBranch1Setup_exec {p : Program} {base : Nat} {exits : Fin 1 
     have hna_N : na + 1 ≤ N := by clear * - hna_n hN_eq; omega
     have hsum : a + na + W + 100 ≤ 2 * N := by clear * - h1 hW_N; omega
     have hm1 := Nat.mul_le_mul (Nat.mul_le_mul hna_N hW_N) hsum
-    have hpow3 : N * N * (2 * N) = 2 * N ^ 3 := by ring
+    have hpow3 : N * N * (2 * N) = 2 * N ^ 3 := by
+      rw [Nat.pow_succ N 2, Nat.pow_two, Nat.mul_left_comm _ 2, Nat.mul_assoc]
     rw [hpow3] at hm1
     have hm2 := Nat.mul_le_mul_left 3000 hm1
     rw [← Nat.mul_assoc 3000, ← Nat.mul_assoc 3000] at hm2
@@ -2498,27 +2478,16 @@ private theorem diagBranch1Setup_exec {p : Program} {base : Nat} {exits : Fin 1 
     have hA : 83 * Tp + 222 * 16 + 347 ≤ 600 * N := by clear * - hTp hN; omega
     have hB : 16 * Tp + 64 * 16 + 105 ≤ 200 * N := by clear * - hTp hN; omega
     have hC : 9 * Tp + 26 * 16 + 41 ≤ 100 * N := by clear * - hTp hN; omega
-    have hm1 : 2 ^ mPad * (83 * Tp + 222 * 16 + 347) ≤ 600 * N ^ 2 := by
-      have := Nat.mul_le_mul h2m_N hA; rw [Nat.pow_two]; clear * - this; nlinarith
-    have hm2 : (mPad + 1) * (2 ^ mPad * (83 * Tp + 222 * 16 + 347) + (16 * Tp + 64 * 16 + 105)) ≤
-        800 * N ^ 3 := by
-      have hs : 2 ^ mPad * (83 * Tp + 222 * 16 + 347) + (16 * Tp + 64 * 16 + 105) ≤ 800 * N ^ 2 := by
-        have hB2 : 16 * Tp + 64 * 16 + 105 ≤ 200 * N ^ 2 :=
-          le_trans hB (Nat.mul_le_mul_left 200 hN12)
-        have hsum := Nat.add_le_add hm1 hB2
-        rw [show 600 * N ^ 2 + 200 * N ^ 2 = 800 * N ^ 2 by ring] at hsum
-        exact hsum
-      have := Nat.mul_le_mul hmN hs; rw [Nat.pow_succ N 2]; clear * - this; nlinarith
-    obtain ⟨v, hv⟩ : ∃ v, v = (mPad + 1) * (2 ^ mPad * (83 * Tp + 222 * 16 + 347) +
-        (16 * Tp + 64 * 16 + 105)) := ⟨_, rfl⟩
-    have hm2' : v ≤ 800 * N ^ 3 := hv ▸ hm2
-    have ht₇' : t₇ ≤ v + 9 * Tp + 26 * 16 + 41 := by
-      have heq : (mPad + 1) * (2 ^ mPad * (83 * (regsTotalLen rg6 + 2 ^ mPad) + 222 * 16 + 347) +
-          (16 * (regsTotalLen rg6 + 2 ^ mPad) + 64 * 16 + 105)) +
-          9 * (regsTotalLen rg6 + 2 ^ mPad) + 26 * 16 + 41 = v + 9 * Tp + 26 * 16 + 41 := by
-        rw [hv, hTp_eq]
-      exact le_trans ht₇ (le_of_eq heq)
-    clear * - ht₇' hm2' hC hN13; omega
+    have h2 : 2 ^ mPad * (83 * Tp + 222 * 16 + 347) + (16 * Tp + 64 * 16 + 105) ≤ 800 * N ^ 2 := by
+      have hm1 := dl_mul_sq 1 600 (ub := 600)
+        (le_refl (2 ^ mPad * (83 * Tp + 222 * 16 + 347))) (by clear * - h2m_N; omega) hA
+      have hBN := le_trans hB (Nat.mul_le_mul_left 200 hN12)
+      have hs := Nat.add_le_add hm1 hBN
+      rwa [show 600 * N ^ 2 + 200 * N ^ 2 = 800 * N ^ 2 by rw [← Nat.add_mul]] at hs
+    have h1 : (mPad + 1) * (2 ^ mPad * (83 * Tp + 222 * 16 + 347) + (16 * Tp + 64 * 16 + 105)) ≤ 800 * N ^ 3 := by
+      have hp := Nat.mul_le_mul hmN h2
+      rw [Nat.pow_succ N 2, Nat.mul_comm (N ^ 2) N, Nat.mul_left_comm 800 N (N ^ 2)]; exact hp
+    rw [hTp_eq] at h1 hC; clear * - ht₇ h1 hC hN13; omega
   have hb8 : t₈ ≤ 10 ^ 3 * N := by clear * - ht₈ hrt7 hN; omega
   have hb9 : t₉ ≤ 10 ^ 3 * N := by
     rw [g8_8, List.length_replicate] at ht₉
@@ -2587,6 +2556,26 @@ private theorem diagB1IterPrep_exec {p : Program} {base : Nat} {exits : Fin 1 �
   let uLen := 2 * na + y.length + 2
   have hu_len : u.length = uLen := by
     simp only [u, bmPairWord, List.length_append, encodeDelimX_length, diagWord_length, uLen, na]; omega
+  have hs_le' : s ≤ na := hs_le
+  have hW_le' : W ≤ 2 ^ mPad := hW_le
+  have hna_pow' : na ≤ 2 ^ mPad := hna_pow
+  let X := 100 + 2 ^ mPad
+  have hX_sym : 2 ^ mPad + 100 = X := Nat.add_comm _ 100
+  have hX : 100 ≤ X := by dsimp only [X]; omega
+  have hX12 : X ≤ X ^ 2 := dl_x_le_x2 (by omega)
+  have hna_X : na ≤ X := by dsimp only [X]; clear * - hna_pow'; omega
+  have hW_X : W ≤ X := by dsimp only [X]; clear * - hW_le'; omega
+  have hy_X : y.length ≤ X := le_trans hy hW_X
+  have he_X : e ≤ X := le_trans (by dsimp only [na]; omega) hna_X
+  have hc_X : c ≤ X := le_trans (by dsimp only [na]; omega) hna_X
+  have ha_X : a ≤ X := le_trans (by dsimp only [na]; omega) hna_X
+  have hs_X : s ≤ X := le_trans hs_le' hna_X
+  have hu_X : uLen ≤ 4 * X := by dsimp only [uLen]; clear * - hna_X hy_X hX; omega
+  have hrt : regsTotalLen rg ≤ 5 * X := by
+    have hna_eq : a + c + e ≤ na := by dsimp only [na]; omega
+    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]
+    dsimp only [X]; clear * - hna_eq hna_X hW_X hs_X hy_X hna_pow' hW_le' hs_le' hy; omega
+  have hb_sm : ∀ t, t ≤ 14 * regsTotalLen rg + 600 → t ≤ 10 ^ 3 * X := fun t ht => by clear * - ht hrt hX; omega
   let R1 := some false :: R
   let R2 := List.replicate (2 ^ mPad - 1) (some true) ++ R1
   let R3 := some false :: R2
@@ -2620,118 +2609,65 @@ private theorem diagB1IterPrep_exec {p : Program} {base : Nat} {exits : Fin 1 �
   have hr19 := dlSeq_right hr18; have hr20 := dlSeq_right hr19; have hr21 := dlSeq_right hr20
   have hr22 := dlSeq_right hr21; have hr23 := dlSeq_right hr22
   obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := lstack_pushRight_exec (k := 16) false (dlSeq_left hinst) rg rfl M hM R
-  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := diagCopyPushConst_exec (by decide : r7 ≠ r8) (by decide : r7 ≠ r15)
-    (by decide : r8 ≠ r15) true (dlSeq_left hr1) rg rfl rfl rfl M₁ hM₁ R1
+  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := diagCopyPushConst_exec (by decide) (by decide)
+    (by decide) true (dlSeq_left hr1) rg rfl rfl rfl M₁ hM₁ R1
   obtain ⟨t₃, ht₃, M₃, hM₃, s₃⟩ := lstack_pushRight_exec (k := 16) false (dlSeq_left hr2) rg rfl M₂ hM₂ R2
   obtain ⟨t₄, ht₄, M₄, hM₄, s₄⟩ := lstack_pushRight_exec (k := 16) false (dlSeq_left hr3) rg rfl M₃ hM₃ R3
   obtain ⟨t₅, ht₅, M₅, hM₅, s₅⟩ := diagPushMarkedPair_exec false (dlSeq_left hr4) rg rfl M₄ hM₄ R4
-  obtain ⟨t₆, ht₆, M₆, hM₆, s₆⟩ := diagCopyPush2True_exec (by decide : r5 ≠ r9) (by decide : r5 ≠ r15)
-    (by decide : r9 ≠ r15) (by decide : r9 ≠ r8) (dlSeq_left hr5) rg rfl rfl rfl rfl M₅ hM₅ R5
-  obtain ⟨t₇, ht₇, M₇, hM₇, s₇⟩ := diagCopyPushWordTrue_exec (by decide : r11 ≠ r10) (by decide : r11 ≠ r15)
-    (by decide : r10 ≠ r15) (by decide : r10 ≠ r9) (dlSeq_left hr6) rg rfl rfl rfl rfl M₆ hM₆ R6
+  obtain ⟨t₆, ht₆, M₆, hM₆, s₆⟩ := diagCopyPush2True_exec (by decide) (by decide)
+    (by decide) (by decide) (dlSeq_left hr5) rg rfl rfl rfl rfl M₅ hM₅ R5
+  obtain ⟨t₇, ht₇, M₇, hM₇, s₇⟩ := diagCopyPushWordTrue_exec (by decide) (by decide)
+    (by decide) (by decide) (dlSeq_left hr6) rg rfl rfl rfl rfl M₆ hM₆ R6
   obtain ⟨t₈, ht₈, M₈, hM₈, s₈⟩ := diagPushMarkedPair_exec false (dlSeq_left hr7) rg rfl M₇ hM₇ R7
   obtain ⟨t₉, ht₉, M₉, hM₉, s₉⟩ := diagPushMarkedPair_exec false (dlSeq_left hr8) rg rfl M₈ hM₈ R8
-  obtain ⟨t₁₀, ht₁₀, M₁₀, hM₁₀, s₁₀⟩ := diagCopyPushDelimTrue_exec (by decide : r0 ≠ r8)
-    (by decide : r0 ≠ r15) (by decide : r8 ≠ r15) false (dlSeq_left hr9) rg rfl rfl rfl M₉ hM₉ R9
+  obtain ⟨t₁₀, ht₁₀, M₁₀, hM₁₀, s₁₀⟩ := diagCopyPushDelimTrue_exec (by decide)
+    (by decide) (by decide) false (dlSeq_left hr9) rg rfl rfl rfl M₉ hM₉ R9
   obtain ⟨t₁₁, ht₁₁, M₁₁, hM₁₁, s₁₁⟩ := diagPushMarkedPair_exec false (dlSeq_left hr10) rg rfl M₁₀ hM₁₀ R10
   obtain ⟨t₁₂, ht₁₂, M₁₂, hM₁₂, s₁₂⟩ := diagPushMarkedPair_exec true (dlSeq_left hr11) rg rfl M₁₁ hM₁₁ R11
-  obtain ⟨t₁₃, ht₁₃, M₁₃, hM₁₃, s₁₃⟩ := diagCopyPushDelimTrue_exec (by decide : r1 ≠ r8)
-    (by decide : r1 ≠ r15) (by decide : r8 ≠ r15) true (dlSeq_left hr12) rg rfl rfl rfl M₁₂ hM₁₂ R12
+  obtain ⟨t₁₃, ht₁₃, M₁₃, hM₁₃, s₁₃⟩ := diagCopyPushDelimTrue_exec (by decide)
+    (by decide) (by decide) true (dlSeq_left hr12) rg rfl rfl rfl M₁₂ hM₁₂ R12
   obtain ⟨t₁₄, ht₁₄, M₁₄, hM₁₄, s₁₄⟩ := diagPushMarkedPair_exec false (dlSeq_left hr13) rg rfl M₁₃ hM₁₃ R13
   obtain ⟨t₁₅, ht₁₅, M₁₅, hM₁₅, s₁₅⟩ := diagPushMarkedPair_exec true (dlSeq_left hr14) rg rfl M₁₄ hM₁₄ R14
-  obtain ⟨t₁₆, ht₁₆, M₁₆, hM₁₆, s₁₆⟩ := diagCopyPushDelimTrue_exec (by decide : r2 ≠ r8)
-    (by decide : r2 ≠ r15) (by decide : r8 ≠ r15) true (dlSeq_left hr15) rg rfl rfl rfl M₁₅ hM₁₅ R15
+  obtain ⟨t₁₆, ht₁₆, M₁₆, hM₁₆, s₁₆⟩ := diagCopyPushDelimTrue_exec (by decide)
+    (by decide) (by decide) true (dlSeq_left hr15) rg rfl rfl rfl M₁₅ hM₁₅ R15
   obtain ⟨t₁₇, ht₁₇, M₁₇, hM₁₇, s₁₇⟩ := diagPushMarkedPair_exec false (dlSeq_left hr16) rg rfl M₁₆ hM₁₆ R16
   obtain ⟨t₁₈, ht₁₈, M₁₈, hM₁₈, s₁₈⟩ := diagB1PushULen_exec (dlSeq_left hr17) a c e W s (2 ^ mPad - 1) y
     M₁₇ hM₁₇ R17
   obtain ⟨t₁₉, ht₁₉, M₁₉, hM₁₉, s₁₉⟩ := diagPushMarkedPair_exec false (dlSeq_left hr18) rg rfl M₁₈ hM₁₈ R18
-  obtain ⟨t₂₀, ht₂₀, M₂₀, hM₂₀, s₂₀⟩ := diagCopyPush2True_exec (by decide : r2 ≠ r9) (by decide : r2 ≠ r15)
-    (by decide : r9 ≠ r15) (by decide : r9 ≠ r8) (dlSeq_left hr19) rg rfl rfl rfl rfl M₁₉ hM₁₉ R19
+  obtain ⟨t₂₀, ht₂₀, M₂₀, hM₂₀, s₂₀⟩ := diagCopyPush2True_exec (by decide) (by decide)
+    (by decide) (by decide) (dlSeq_left hr19) rg rfl rfl rfl rfl M₁₉ hM₁₉ R19
   obtain ⟨t₂₁, ht₂₁, M₂₁, hM₂₁, s₂₁⟩ := diagPushMarkedPair_exec false (dlSeq_left hr20) rg rfl M₂₀ hM₂₀ R20
   obtain ⟨t₂₂, ht₂₂, M₂₂, hM₂₂, s₂₂⟩ := lstack_pushRight_exec (k := 16) false (dlSeq_left hr21) rg rfl M₂₁ hM₂₁ R21
-  obtain ⟨t₂₃, ht₂₃, M₂₃, hM₂₃, s₂₃⟩ := diagCopyPushConst_exec (by decide : r7 ≠ r8) (by decide : r7 ≠ r15)
-    (by decide : r8 ≠ r15) true (dlSeq_left hr22) rg rfl rfl rfl M₂₂ hM₂₂ R22
+  obtain ⟨t₂₃, ht₂₃, M₂₃, hM₂₃, s₂₃⟩ := diagCopyPushConst_exec (by decide) (by decide)
+    (by decide) true (dlSeq_left hr22) rg rfl rfl rfl M₂₂ hM₂₂ R22
   obtain ⟨t₂₄, ht₂₄, M₂₄, hM₂₄, s₂₄⟩ := lstack_pushRight_exec (k := 16) true hr23 rg rfl M₂₃ hM₂₃ R23
-  -- Simplify lengths in step ends before chaining `execComp`
   have g_7 : ∀ h, rg[r7.val]'h = List.replicate (2 ^ mPad - 1) true := fun _ => rfl
   have g_5 : ∀ h, rg[r5.val]'h = List.replicate s true := fun _ => rfl
   have g_11 : ∀ h, rg[r11.val]'h = y := fun _ => rfl
   have g_0 : ∀ h, rg[r0.val]'h = List.replicate a true := fun _ => rfl
   have g_1 : ∀ h, rg[r1.val]'h = List.replicate c true := fun _ => rfl
   have g_2 : ∀ h, rg[r2.val]'h = List.replicate e true := fun _ => rfl
-  rw [g_7, List.length_replicate] at s₂ s₂₃ ht₂ ht₂₃
-  rw [g_5, List.length_replicate] at s₆ ht₆
-  rw [g_11] at s₇ ht₇
-  rw [g_0, List.length_replicate] at s₁₀ ht₁₀
-  rw [g_1, List.length_replicate] at s₁₃ ht₁₃
-  rw [g_2, List.length_replicate] at s₁₆ s₂₀ ht₁₆ ht₂₀
-  -- Arithmetic bounds in terms of X := 100 + 2 ^ mPad
-  have hs_le' : s ≤ na := hs_le
-  have hW_le' : W ≤ 2 ^ mPad := hW_le
-  have hna_pow' : na ≤ 2 ^ mPad := hna_pow
-  let X := 100 + 2 ^ mPad
-  have hX_sym : 2 ^ mPad + 100 = X := Nat.add_comm _ 100
-  have hX : 100 ≤ X := by dsimp only [X]; omega
-  have hX12 : X ≤ X ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left _ (by omega)
-  have hna_X : na ≤ X := by dsimp only [X]; clear * - hna_pow'; omega
-  have hW_X : W ≤ X := by dsimp only [X]; clear * - hW_le'; omega
-  have hy_X : y.length ≤ X := le_trans hy hW_X
-  have he_X : e ≤ X := le_trans (by dsimp only [na]; omega) hna_X
-  have hc_X : c ≤ X := le_trans (by dsimp only [na]; omega) hna_X
-  have ha_X : a ≤ X := le_trans (by dsimp only [na]; omega) hna_X
-  have hs_X : s ≤ X := le_trans hs_le' hna_X
-  have hu_X : uLen ≤ 4 * X := by dsimp only [uLen]; clear * - hna_X hy_X hX; omega
-  have hrt : regsTotalLen rg ≤ 5 * X := by
-    have hna_eq : a + c + e ≤ na := by dsimp only [na]; omega
-    rw [mkRegs16_totalLen]; simp only [List.length_replicate, List.length_nil]
-    dsimp only [X]; clear * - hna_eq hna_X hW_X hs_X hy_X hna_pow' hW_le' hs_le' hy; omega
-  have hsq_le : ∀ z m, z ≤ m * X → z ^ 2 ≤ m ^ 2 * X ^ 2 := fun z m hz => by
-    have := Nat.pow_le_pow_left hz 2; rwa [Nat.mul_pow] at this
-  have hb_sm : ∀ t, t ≤ 14 * regsTotalLen rg + 600 → t ≤ 10 ^ 3 * X := fun t ht => by
-    clear * - ht hrt hX; omega
-  have hb1 : t₁ ≤ 10 ^ 3 * X := hb_sm _ (by clear * - ht₁; omega)
-  have hb2 : t₂ ≤ 5 * 10 ^ 4 * X ^ 2 := by
-    have h1 := hsq_le (regsTotalLen rg + (2 ^ mPad - 1) + 10) 7 (by dsimp only [X] at hrt ⊢; clear * - hrt hX; omega)
-    clear * - ht₂ h1; nlinarith
-  have hb3 : t₃ ≤ 10 ^ 3 * X := hb_sm _ (by clear * - ht₃; omega)
-  have hb4 : t₄ ≤ 10 ^ 3 * X := hb_sm _ (by clear * - ht₄; omega)
-  have hb5 : t₅ ≤ 10 ^ 3 * X := hb_sm _ ht₅
-  have hb6 : t₆ ≤ 2 * 10 ^ 5 * X ^ 2 := by
-    have h1 := hsq_le (regsTotalLen rg + 2 * s + 10) 8 (by clear * - hrt hs_X hX; omega)
-    clear * - ht₆ h1; nlinarith
-  have hb7 : t₇ ≤ 10 ^ 5 * X ^ 2 := by
-    have h1 := hsq_le (regsTotalLen rg + y.length + 10) 7 (by clear * - hrt hy_X hX; omega)
-    clear * - ht₇ h1; nlinarith
-  have hb8 : t₈ ≤ 10 ^ 3 * X := hb_sm _ ht₈
-  have hb9 : t₉ ≤ 10 ^ 3 * X := hb_sm _ ht₉
-  have hb10 : t₁₀ ≤ 10 ^ 5 * X ^ 2 := by
-    have h1 := hsq_le (regsTotalLen rg + a + 10) 7 (by clear * - hrt ha_X hX; omega)
-    clear * - ht₁₀ h1; nlinarith
-  have hb11 : t₁₁ ≤ 10 ^ 3 * X := hb_sm _ ht₁₁
-  have hb12 : t₁₂ ≤ 10 ^ 3 * X := hb_sm _ ht₁₂
-  have hb13 : t₁₃ ≤ 10 ^ 5 * X ^ 2 := by
-    have h1 := hsq_le (regsTotalLen rg + c + 10) 7 (by clear * - hrt hc_X hX; omega)
-    clear * - ht₁₃ h1; nlinarith
-  have hb14 : t₁₄ ≤ 10 ^ 3 * X := hb_sm _ ht₁₄
-  have hb15 : t₁₅ ≤ 10 ^ 3 * X := hb_sm _ ht₁₅
-  have hb16 : t₁₆ ≤ 10 ^ 5 * X ^ 2 := by
-    have h1 := hsq_le (regsTotalLen rg + e + 10) 7 (by clear * - hrt he_X hX; omega)
-    clear * - ht₁₆ h1; nlinarith
-  have hb17 : t₁₇ ≤ 10 ^ 3 * X := hb_sm _ ht₁₇
-  have hb18 : t₁₈ ≤ 10 ^ 7 * X ^ 2 := by
-    have h1 := hsq_le (regsTotalLen rg + uLen + 10) 10 (by clear * - hrt hu_X hX; omega)
-    have hle : t₁₈ ≤ 10 ^ 5 * (regsTotalLen rg + uLen + 10) ^ 2 := ht₁₈
-    clear * - hle h1; nlinarith
-  have hb19 : t₁₉ ≤ 10 ^ 3 * X := hb_sm _ ht₁₉
-  have hb20 : t₂₀ ≤ 2 * 10 ^ 5 * X ^ 2 := by
-    have h1 := hsq_le (regsTotalLen rg + 2 * e + 10) 8 (by clear * - hrt he_X hX; omega)
-    clear * - ht₂₀ h1; nlinarith
-  have hb21 : t₂₁ ≤ 10 ^ 3 * X := hb_sm _ ht₂₁
-  have hb22 : t₂₂ ≤ 10 ^ 3 * X := hb_sm _ (by clear * - ht₂₂; omega)
-  have hb23 : t₂₃ ≤ 5 * 10 ^ 4 * X ^ 2 := by
-    have h1 := hsq_le (regsTotalLen rg + (2 ^ mPad - 1) + 10) 7 (by dsimp only [X] at hrt ⊢; clear * - hrt hX; omega)
-    clear * - ht₂₃ h1; nlinarith
-  have hb24 : t₂₄ ≤ 10 ^ 3 * X := hb_sm _ (by clear * - ht₂₄; omega)
+  rw [g_7, List.length_replicate] at s₂ s₂₃ ht₂ ht₂₃; rw [g_5, List.length_replicate] at s₆ ht₆
+  rw [g_11] at s₇ ht₇; rw [g_0, List.length_replicate] at s₁₀ ht₁₀
+  rw [g_1, List.length_replicate] at s₁₃ ht₁₃; rw [g_2, List.length_replicate] at s₁₆ s₂₀ ht₁₆ ht₂₀
+  have hb1 := hb_sm t₁ (by clear * - ht₁; omega); have hb3 := hb_sm t₃ (by clear * - ht₃; omega)
+  have hb2 : t₂ ≤ 5 * 10 ^ 4 * X ^ 2 := dl_c_sq 7 ht₂ (by dsimp only [X] at hrt ⊢; clear * - hrt hX; omega)
+  have hb4 := hb_sm t₄ (by clear * - ht₄; omega); have hb5 := hb_sm t₅ ht₅
+  have hb6 : t₆ ≤ 2 * 10 ^ 5 * X ^ 2 := dl_c_sq 8 ht₆ (by clear * - hrt hs_X hX; omega)
+  have hb7 : t₇ ≤ 10 ^ 5 * X ^ 2 := dl_c_sq 7 ht₇ (by clear * - hrt hy_X hX; omega)
+  have hb8 := hb_sm t₈ ht₈; have hb9 := hb_sm t₉ ht₉
+  have hb10 : t₁₀ ≤ 10 ^ 5 * X ^ 2 := dl_c_sq 7 ht₁₀ (by clear * - hrt ha_X hX; omega)
+  have hb11 := hb_sm t₁₁ ht₁₁; have hb12 := hb_sm t₁₂ ht₁₂
+  have hb13 : t₁₃ ≤ 10 ^ 5 * X ^ 2 := dl_c_sq 7 ht₁₃ (by clear * - hrt hc_X hX; omega)
+  have hb14 := hb_sm t₁₄ ht₁₄; have hb15 := hb_sm t₁₅ ht₁₅
+  have hb16 : t₁₆ ≤ 10 ^ 5 * X ^ 2 := dl_c_sq 7 ht₁₆ (by clear * - hrt he_X hX; omega)
+  have hb17 := hb_sm t₁₇ ht₁₇; have hb19 := hb_sm t₁₉ ht₁₉
+  have hle₁₈ : t₁₈ ≤ 10 ^ 5 * (regsTotalLen rg + uLen + 10) ^ 2 := ht₁₈
+  have hb18 : t₁₈ ≤ 10 ^ 7 * X ^ 2 := dl_c_sq 10 hle₁₈ (by clear * - hrt hu_X hX; omega)
+  have hb20 : t₂₀ ≤ 2 * 10 ^ 5 * X ^ 2 := dl_c_sq 8 ht₂₀ (by clear * - hrt he_X hX; omega)
+  have hb21 := hb_sm t₂₁ ht₂₁; have hb22 := hb_sm t₂₂ (by clear * - ht₂₂; omega)
+  have hb23 : t₂₃ ≤ 5 * 10 ^ 4 * X ^ 2 := dl_c_sq 7 ht₂₃ (by dsimp only [X] at hrt ⊢; clear * - hrt hX; omega)
+  have hb24 := hb_sm t₂₄ (by clear * - ht₂₄; omega)
   have hR_eq : R24 = [some true] ++ List.replicate (2 * H - 1) (some true) ++ [some false] ++
       enc.flatMap (fun b => [some true, some b]) ++ [some false, some false] ++
       List.replicate (2 * H - 1) (some true) ++ [some false] ++ R := by
@@ -2749,19 +2685,20 @@ private theorem diagB1IterPrep_exec {p : Program} {base : Nat} {exits : Fin 1 �
       List.cons_append, List.nil_append, List.append_assoc]
   change Executes (step p) _ t₂₄ (exits 0, stLeftTape rg M₂₄ R24) at s₂₄
   rw [exits1_app] at s₁ s₂ s₃ s₄ s₅ s₆ s₇ s₈ s₉ s₁₀ s₁₁ s₁₂ s₁₃ s₁₄ s₁₅ s₁₆ s₁₇ s₁₈ s₁₉ s₂₀ s₂₁ s₂₂ s₂₃
-  have hcomb := execComp (execComp (execComp (execComp (execComp (execComp (execComp (execComp
-    (execComp (execComp (execComp (execComp (execComp (execComp (execComp (execComp (execComp
-    (execComp (execComp (execComp (execComp (execComp (execComp s₁ s₂) s₃) s₄) s₅) s₆) s₇) s₈) s₉)
-    s₁₀) s₁₁) s₁₂) s₁₃) s₁₄) s₁₅) s₁₆) s₁₇) s₁₈) s₁₉) s₂₀) s₂₁) s₂₂) s₂₃) s₂₄
+  have sA := execComp (execComp (execComp (execComp (execComp s₁ s₂) s₃) s₄) s₅) s₆
+  have sB := execComp (execComp (execComp (execComp (execComp s₇ s₈) s₉) s₁₀) s₁₁) s₁₂
+  have sC := execComp (execComp (execComp (execComp (execComp s₁₃ s₁₄) s₁₅) s₁₆) s₁₇) s₁₈
+  have sD := execComp (execComp (execComp (execComp (execComp s₁₉ s₂₀) s₂₁) s₂₂) s₂₃) s₂₄
+  have hcomb := execComp (execComp (execComp sA sB) sC) sD
   rw [hR_eq] at hcomb
-  have htot : t₁ + t₂ + t₃ + t₄ + t₅ + t₆ + t₇ + t₈ + t₉ + t₁₀ + t₁₁ + t₁₂ + t₁₃ + t₁₄ + t₁₅ +
-      t₁₆ + t₁₇ + t₁₈ + t₁₉ + t₂₀ + t₂₁ + t₂₂ + t₂₃ + t₂₄ ≤ 2 * 10 ^ 7 * (2 ^ mPad + 100) ^ 2 := by
+  have htot : (t₁ + t₂ + t₃ + t₄ + t₅ + t₆) + (t₇ + t₈ + t₉ + t₁₀ + t₁₁ + t₁₂) +
+      (t₁₃ + t₁₄ + t₁₅ + t₁₆ + t₁₇ + t₁₈) + (t₁₉ + t₂₀ + t₂₁ + t₂₂ + t₂₃ + t₂₄) ≤
+      2 * 10 ^ 7 * (2 ^ mPad + 100) ^ 2 := by
     rw [hX_sym]
     clear * - hb1 hb2 hb3 hb4 hb5 hb6 hb7 hb8 hb9 hb10 hb11 hb12 hb13
       hb14 hb15 hb16 hb17 hb18 hb19 hb20 hb21 hb22 hb23 hb24 hX12
     omega
   exact ⟨_, htot, M₂₄, hM₂₄, hcomb⟩
-
 private def diagB1StepAndCheck : LStackBlock 16 3 :=
   .seq (sbShortlexNext r11 r15) (.seq3 (sbCopyCmpClr r4 r11 r12 r13 r15) (.jump 1) (.jump 2) (.jump 2))
 
@@ -2792,13 +2729,13 @@ private theorem diagB1StepAndCheck_exec {p : Program} {base : Nat} {exits : Fin 
   have hs_le' : s ≤ na := hs_le
   have hW_le' : W ≤ 2 ^ mPad := hW_le
   have hna_pow' : na ≤ 2 ^ mPad := hna_pow
-  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbShortlexNext_exec (by decide : r11 ≠ r15) (dlSeq_left hinst) rg rfl rfl M hM R
+  obtain ⟨t₁, ht₁, M₁, hM₁, s₁⟩ := sbShortlexNext_exec (by decide) (dlSeq_left hinst) rg rfl rfl M hM R
   have hc1 : ∀ h, rg.set r11.val (shortlexStep (rg[r11.val]'h)) = rg' := fun _ => rfl
   rw [hc1] at s₁
   obtain ⟨hCmp, hJ1, hJ2a, hJ2b⟩ := lstack_seq3_parts (by decide : 0 < 3) (dlSeq_right hinst)
-  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbCopyCmpClr_exec (by decide : r4 ≠ r12) (by decide : r4 ≠ r15)
-    (by decide : r12 ≠ r15) (by decide : r11 ≠ r12) (by decide : r11 ≠ r13) (by decide : r11 ≠ r15)
-    (by decide : r13 ≠ r15) (by decide : r12 ≠ r13) hCmp rg' rfl rfl rfl rfl M₁ hM₁ R
+  obtain ⟨t₂, ht₂, M₂, hM₂, s₂⟩ := sbCopyCmpClr_exec (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) hCmp rg' rfl rfl rfl rfl M₁ hM₁ R
   have g4 : ∀ h, rg'[r4.val]'h = List.replicate W true := fun _ => rfl
   have g11 : ∀ h, rg'[r11.val]'h = y' := fun _ => rfl
   rw [g4, g11, List.length_replicate] at s₂ ht₂
@@ -2821,10 +2758,9 @@ private theorem diagB1StepAndCheck_exec {p : Program} {base : Nat} {exits : Fin 
   have hb1 : t₁ ≤ 10 ^ 4 * X ^ 2 := by
     have g : ∀ h, rg[r11.val]'h = y := fun _ => rfl
     rw [g] at ht₁
-    clear * - ht₁ hrt hy_X hX; rw [Nat.pow_two]; nlinarith
-  have hb2 : t₂ ≤ 5 * 10 ^ 4 * X ^ 2 := by
-    have hmin : min W y'.length ≤ X := le_trans (Nat.min_le_left _ _) hW_X
-    clear * - ht₂ hrt' hW_X hy'_X hmin hX; rw [Nat.pow_two]; nlinarith
+    exact dl_mul_sq 2 118 ht₁ (by clear * - hy_X hX; omega) (by clear * - hrt hX; omega)
+  have hb2 : t₂ ≤ 5 * 10 ^ 4 * X ^ 2 :=
+    dl_mul_sq 8 1300 ht₂ (by clear * - hrt' hW_X hy'_X hX; omega) (by clear * - hrt' hW_X hy'_X hX; omega)
   rw [exits1_app] at s₁
   have h12 := execComp s₁ s₂
   have hX12 : X ≤ X ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left _ (by omega)
@@ -2847,6 +2783,7 @@ private theorem diagB1StepAndCheck_exec {p : Program} {base : Nat} {exits : Fin 
 private theorem dl_framedCallBlock_pos (q : Program) : 0 < (framedCallBlock q).len :=
   Nat.zero_lt_succ _
 
+attribute [irreducible] diagBranch1Setup diagB1IterPrep diagB1StepAndCheck
 private def diagB1IterBody : Block 3 :=
   (compileLStackBlock diagB1IterPrep).seq
     (prepFramedCallRight.seq
@@ -2963,8 +2900,44 @@ private theorem diagB1IterBody_exec {p : Program} {base : Nat} {exits : Fin 3 �
     refine ⟨t₁ + t₂ + t₃ + 3 + t₅, ?_, M₅, hM₅, none :: R', h12345⟩
     rw [hX_sym] at ht₁ ht₅ ⊢; clear * - ht₁ hb2 hb3 ht₅ hX12 hX; omega
 
+attribute [irreducible] diagB1IterBody
 private def diagBranch1Block : Block 2 :=
   (compileLStackBlock diagBranch1Setup).seq (loop2 diagB1IterBody)
+
+private theorem diagB1_setup_le {n : Nat} (hn514 : 514 ≤ n) : 10 ^ 8 * (n + 200) ^ 3 ≤ 2 ^ n := by
+  have h24 : 24 * binLen (n + 1) ≤ n := (dl_twentyFour_binLen hn514).1
+  have hn_lt : n + 2 ≤ 2 ^ binLen (n + 1) := lt_two_pow_binLen (n + 1)
+  have hcb := Nat.pow_le_pow_left (by clear * - hn514 hn_lt; omega : n + 200 ≤ 2 * 2 ^ binLen (n + 1)) 3
+  rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm _ 3] at hcb
+  have hp : 10 ^ 8 * (8 * 2 ^ (3 * binLen (n + 1))) ≤ 2 ^ 30 * 2 ^ (3 * binLen (n + 1)) := by
+    rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right _ (by decide : 10 ^ 8 * 8 ≤ 2 ^ 30)
+  rw [← Nat.pow_add] at hp
+  exact le_trans (Nat.mul_le_mul_left _ hcb)
+    (le_trans hp (Nat.pow_le_pow_right (by decide) (by clear * - hn514 h24; omega)))
+
+private theorem diagB1_loop_le {e c W mPad : Nat} (hmPad_le' : mPad ≤ e + c + diagA e c + 2)
+    (hm14 : 14 ≤ mPad) (hW_pow : W ≤ 2 ^ (e + c + 200)) :
+    2 ^ (W + 1) * (3 * 10 ^ 7 * (2 ^ mPad + 100) ^ 2) ≤ 2 ^ (e + c + diagB e c + 2) := by
+  have h100 : 100 ≤ 2 ^ mPad := le_trans (by decide : 100 ≤ 2 ^ 14) (Nat.pow_le_pow_right (by decide) hm14)
+  have hsq : (2 ^ mPad + 100) ^ 2 ≤ 4 * 2 ^ (2 * mPad) := by
+    have h := Nat.pow_le_pow_left (by clear * - h100; omega : 2 ^ mPad + 100 ≤ 2 * 2 ^ mPad) 2
+    rwa [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm _ 2, show (2 : Nat) ^ 2 = 4 by rfl] at h
+  have hp : 3 * 10 ^ 7 * (4 * 2 ^ (2 * mPad)) ≤ 2 ^ 27 * 2 ^ (2 * mPad) := by
+    rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right _ (by decide : 3 * 10 ^ 7 * 4 ≤ 2 ^ 27)
+  rw [← Nat.pow_add, Nat.add_comm 27 _] at hp
+  have hstep : 3 * 10 ^ 7 * (2 ^ mPad + 100) ^ 2 ≤ 2 ^ (2 * mPad + 27) :=
+    le_trans (Nat.mul_le_mul_left (3 * 10 ^ 7) hsq) hp
+  have hprod : 2 ^ (W + 1) * (3 * 10 ^ 7 * (2 ^ mPad + 100) ^ 2) ≤ 2 ^ (W + 1 + (2 * mPad + 27)) := by
+    rw [Nat.pow_add 2 (W + 1)]; exact Nat.mul_le_mul_left _ hstep
+  have hlin_pow : ∀ d : Nat, 4 * d + 1060 ≤ 2 ^ (d + 11) := fun d => by
+    induction d with | zero => decide | succ r ih => rw [Nat.succ_add, Nat.pow_succ]; omega
+  have hm_pow : 2 * mPad + 28 ≤ 2 ^ (e + c + 200) := le_trans
+    (by dsimp only [diagA] at hmPad_le'; clear * - hmPad_le'; omega : 2 * mPad + 28 ≤ 4 * (e + c) + 1060)
+    (le_trans (hlin_pow (e + c)) (Nat.pow_le_pow_right (by decide) (by omega)))
+  have h201 : W + 1 + (2 * mPad + 27) ≤ 2 ^ (e + c + 201) := by rw [Nat.pow_succ]; clear * - hW_pow hm_pow; omega
+  have hB_ge : 2 ^ (e + c + 201) ≤ diagB e c :=
+    Nat.pow_le_pow_right (by decide) (by dsimp only [diagB, diagM]; omega)
+  exact le_trans hprod (Nat.pow_le_pow_right (by decide) (by clear * - h201 hB_ge; omega))
 
 private theorem diagBranch1Block_exec {p : Program} {base : Nat} {exits : Fin 2 → Nat}
     (hinst : Installed diagBranch1Block p base exits)
@@ -2997,7 +2970,7 @@ private theorem diagBranch1Block_exec {p : Program} {base : Nat} {exits : Fin 2 
   have hNtot_pos : 1 ≤ Ntot := by
     have : 2 ≤ 2 ^ (W + 1) := by rw [Nat.pow_succ]; have := @Nat.one_le_two_pow W; omega
     dsimp only [Ntot]; omega
-  let stepB := 3 * 10 ^ 7 * (2 ^ mPad + 100) ^ 2
+  obtain ⟨stepB, hstepB⟩ : ∃ x, x = 3 * 10 ^ 7 * (2 ^ mPad + 100) ^ 2 := ⟨_, rfl⟩
   let rgOf := fun (y : Word) =>
     mkRegs16 (List.replicate a true) (List.replicate c true) (List.replicate e true) []
       (List.replicate W true) (List.replicate s true) [] (List.replicate (2 ^ mPad - 1) true)
@@ -3029,6 +3002,7 @@ private theorem diagBranch1Block_exec {p : Program} {base : Nat} {exits : Fin 2 
         (2 ^ diagShift (e + c + diagA e c + 2) c) = some true
     · simp only [hacc, ↓reduceIte] at hbr
       obtain ⟨td', hex⟩ := hbr; dsimp only [exits3] at hex
+      dsimp only [bnd]; rw [hstepB]
       exact Or.inr (Or.inl ⟨t, le_trans ht (Nat.le_mul_of_pos_left _ (Nat.succ_pos _)), td', hex, ⟨y, hy, hacc⟩⟩)
     · simp only [hacc, ↓reduceIte] at hbr
       obtain ⟨M', hM', R', hex⟩ := hbr
@@ -3040,7 +3014,7 @@ private theorem diagBranch1Block_exec {p : Program} {base : Nat} {exits : Fin 2 
       simp only [hnotlt, ↓reduceIte] at hex; dsimp only [exits3] at hex
       refine Or.inl ⟨t, ?_, stLeftTape (rgOf (shortlexStep y)) M' R', hex,
         ⟨shortlexStep y, M', R', hM', rfl, hrank', fun w hw => ?_⟩, ?_⟩
-      · dsimp only [bnd, stepB]; rw [Nat.succ_mul, Nat.add_sub_cancel_left]; exact ht
+      · dsimp only [bnd]; rw [Nat.succ_mul, Nat.add_sub_cancel_left, hstepB]; exact ht
       · rw [wordRank_shortlexStep] at hw
         by_cases hlt : wordRank w < wordRank y
         · exact hprev w hlt
@@ -3058,7 +3032,7 @@ private theorem diagBranch1Block_exec {p : Program} {base : Nat} {exits : Fin 2 
         (2 ^ diagShift (e + c + diagA e c + 2) c) = some true
     · simp only [hacc, ↓reduceIte] at hbr
       obtain ⟨td', hex⟩ := hbr; dsimp only [exits3] at hex
-      exact Or.inl ⟨t, by simpa only [bnd, Nat.zero_add, Nat.one_mul] using ht, td', hex, ⟨y, hy, hacc⟩⟩
+      exact Or.inl ⟨t, by simpa only [bnd, Nat.zero_add, Nat.one_mul, hstepB] using ht, td', hex, ⟨y, hy, hacc⟩⟩
     · simp only [hacc, ↓reduceIte] at hbr
       obtain ⟨M', hM', R', hex⟩ := hbr
       have hgt : diagWBound (e + c + diagA e c + 2) c < (shortlexStep y).length := by
@@ -3066,7 +3040,7 @@ private theorem diagBranch1Block_exec {p : Program} {base : Nat} {exits : Fin 2 
         have hlt := (length_le_iff_wordRank_lt (shortlexStep y) W).mp (Nat.le_of_not_lt hle)
         rw [wordRank_shortlexStep] at hlt; dsimp only [Ntot] at hrank; omega
       simp only [hgt, ↓reduceIte] at hex; dsimp only [exits3] at hex
-      refine Or.inr ⟨t, by simpa only [bnd, Nat.zero_add, Nat.one_mul] using ht, _, hex, fun w hw => ?_⟩
+      refine Or.inr ⟨t, by simpa only [bnd, Nat.zero_add, Nat.one_mul, hstepB] using ht, _, hex, fun w hw => ?_⟩
       have hlt := (length_le_iff_wordRank_lt w W).mp hw
       by_cases hlt' : wordRank w < wordRank y
       · exact hprev w hlt'
@@ -3083,56 +3057,15 @@ private theorem diagBranch1Block_exec {p : Program} {base : Nat} {exits : Fin 2 
   have hn514 : 514 ≤ n := by
     have : 2 ^ 10 ≤ diagB e c := Nat.pow_le_pow_right (by decide) (by dsimp only [diagM]; omega)
     dsimp only [n, k]; clear * - this; omega
-  have hsetup_le : 10 ^ 8 * (n + 200) ^ 3 ≤ 2 ^ n := by
-    have h24 : 24 * binLen (n + 1) ≤ n := (dl_twentyFour_binLen hn514).1
-    have hn_lt : n + 2 ≤ 2 ^ binLen (n + 1) := lt_two_pow_binLen (n + 1)
-    have h2 : n + 200 ≤ 2 * 2 ^ binLen (n + 1) := by clear * - hn514 hn_lt; omega
-    have hcb := Nat.pow_le_pow_left h2 3
-    rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm _ 3] at hcb
-    have h8 : 10 ^ 8 * 8 ≤ 2 ^ 30 := by decide
-    have hm := Nat.mul_le_mul_left (10 ^ 8) hcb
-    have hp : 10 ^ 8 * (8 * 2 ^ (3 * binLen (n + 1))) ≤ 2 ^ 30 * 2 ^ (3 * binLen (n + 1)) := by
-      rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right _ h8
-    rw [← Nat.pow_add] at hp
-    exact le_trans hm (le_trans hp (Nat.pow_le_pow_right (by decide) (by clear * - hn514 h24; omega)))
+  have hsetup_le : 10 ^ 8 * (n + 200) ^ 3 ≤ 2 ^ n := diagB1_setup_le hn514
   have hloop_le : bnd (Ntot - 1) ≤ 2 ^ n := by
-    have hN_eq : Ntot - 1 + 1 = Ntot := Nat.sub_add_cancel hNtot_pos
-    have hN_pow : Ntot ≤ 2 ^ (W + 1) := Nat.sub_le _ _
-    have hm14 : 14 ≤ mPad := by dsimp only [mPad]; omega
-    have h100 : 100 ≤ 2 ^ mPad := le_trans (by decide : 100 ≤ 2 ^ 14) (Nat.pow_le_pow_right (by decide) hm14)
-    have h2p : 2 ^ mPad + 100 ≤ 2 * 2 ^ mPad := by clear * - h100; omega
-    have hsq := Nat.pow_le_pow_left h2p 2
-    rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm _ 2] at hsq
-    have hstep_le : stepB ≤ 2 ^ (2 * mPad + 27) := by
-      have h12 : 3 * 10 ^ 7 * 4 ≤ 2 ^ 27 := by decide
-      have hm := Nat.mul_le_mul_left (3 * 10 ^ 7) hsq
-      have hp : 3 * 10 ^ 7 * (4 * 2 ^ (2 * mPad)) ≤ 2 ^ 27 * 2 ^ (2 * mPad) := by
-        rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right _ h12
-      rw [← Nat.pow_add, Nat.add_comm 27 _] at hp
-      exact le_trans hm hp
-    have hprod : bnd (Ntot - 1) ≤ 2 ^ (W + 1 + (2 * mPad + 27)) := by
-      dsimp only [bnd]; rw [hN_eq, Nat.pow_add]; exact Nat.mul_le_mul hN_pow hstep_le
-    have hna : 514 ≤ na := by dsimp only [na, a, diagA]; omega
-    have h24_na : 24 * binLen (na + 1) ≤ na := (dl_twentyFour_binLen hna).1
+    have h24_na : 24 * binLen (na + 1) ≤ na := (dl_twentyFour_binLen (by dsimp only [na, a, diagA]; omega)).1
     have hbc : binLen c ≤ binLen (na + 1) := dl_binLen_le_mono (by dsimp only [na, a, diagA]; omega)
-    have hW_pow : W ≤ 2 ^ (e + c + 200) := by
-      refine Nat.pow_le_pow_right (by decide) ?_
-      dsimp only [na, a, diagA] at h24_na hbc ⊢; clear * - h24_na hbc; omega
-    have hlin_pow : ∀ d : Nat, 4 * d + 1060 ≤ 2 ^ (d + 11) := fun d => by
-      induction d with
-      | zero => decide
-      | succ r ih => rw [Nat.succ_add, Nat.pow_succ]; omega
-    have hm_pow : 2 * mPad + 28 ≤ 2 ^ (e + c + 200) := by
-      have hna_val : na = 2 * (e + c) + 514 := by dsimp only [na, a, diagA]; omega
-      have h1 : 2 * mPad + 28 ≤ 4 * (e + c) + 1060 := by clear * - hmPad_le' hna_val; omega
-      exact le_trans h1 (le_trans (hlin_pow (e + c)) (Nat.pow_le_pow_right (by decide) (by omega)))
-    have hexp : W + 1 + (2 * mPad + 27) ≤ n := by
-      have h201 : W + 1 + (2 * mPad + 27) ≤ 2 ^ (e + c + 201) := by
-        rw [Nat.pow_succ]; clear * - hW_pow hm_pow; omega
-      have hB_ge : 2 ^ (e + c + 201) ≤ k :=
-        Nat.pow_le_pow_right (by decide) (by dsimp only [diagM]; omega)
-      dsimp only [n]; clear * - h201 hB_ge; omega
-    exact le_trans hprod (Nat.pow_le_pow_right (by decide) hexp)
+    have hW_pow : W ≤ 2 ^ (e + c + 200) := Nat.pow_le_pow_right (by decide)
+      (by dsimp only [W, na, a, diagA] at h24_na hbc ⊢; clear * - h24_na hbc; omega)
+    dsimp only [bnd]; rw [Nat.sub_add_cancel hNtot_pos, hstepB]
+    exact le_trans (Nat.mul_le_mul_right _ (Nat.sub_le _ _))
+      (diagB1_loop_le hmPad_le' (by dsimp only [mPad]; omega) hW_pow)
   have ht₀' : t₀ ≤ 10 ^ 8 * (n + 200) ^ 3 := ht₀
   rw [exits1_app] at s₀
   rcases hloop_res with ⟨t₁, ht₁, td', hex₁, hp0⟩ | ⟨t₁, ht₁, td', hex₁, hp1⟩
@@ -3146,6 +3079,7 @@ private theorem diagBranch1Block_exec {p : Program} {base : Nat} {exits : Fin 2 
       intro w hw hbeq; exact hp1 w ((mem_wordsUpTo_iff W w).mp hw) (beq_iff_eq.mp hbeq)
     rw [hans]; refine ⟨t₀ + t₁, by clear * - ht₀' hsetup_le ht₁ hloop_le; omega, td', execComp s₀ hex₁⟩
 
+attribute [irreducible] diagBranch1Block
 private def diagBranch0Closed : Block 0 :=
   diagBranch0Block.seq2 (Block.haltBool false) (Block.haltBool true)
 
@@ -3168,10 +3102,9 @@ private theorem dl_cube_600_le_two_pow (n : Nat) : (n + 600) ^ 3 ≤ 10 ^ 9 * 2 
   induction n with
   | zero => decide
   | succ r ih =>
-      have hexp : (r + 1 + 600) ^ 3 = (r + 600) ^ 3 + 3 * (r + 600) ^ 2 + 3 * (r + 600) + 1 := by ring
-      have hsq : (r + 600) ^ 2 = (r + 600) * (r + 600) := Nat.pow_two _
-      have hcb : (r + 600) ^ 3 = (r + 600) ^ 2 * (r + 600) := Nat.pow_succ _ 2
-      have hstep : (r + 1 + 600) ^ 3 ≤ 2 * (r + 600) ^ 3 := by nlinarith
+      have hp := Nat.pow_le_pow_left (by omega : 4 * (r + 1 + 600) ≤ 5 * (r + 600)) 3
+      rw [Nat.mul_pow, Nat.mul_pow] at hp
+      have hstep : (r + 1 + 600) ^ 3 ≤ 2 * (r + 600) ^ 3 := by omega
       rw [Nat.pow_succ 2 r]; clear * - hstep ih; omega
 
 private theorem dl_parseDiagWord_true (w : Word) :
@@ -3267,6 +3200,33 @@ private theorem dl_parseDiagWord_eq_some {x : Word} {e c k : Nat}
         cases h2
         rw [ih h1]; simp [diagWord, diagPref, List.replicate_succ]
 
+private theorem dl_eval_haltBool2 {prog : Program} {x : Word} {t₁ t₂ t₃ B e₁ e₂ p₀ p₁ : Nat}
+    {exF exT : Fin 0 → Nat} {td₁ td₂ td' : TapeData} (b : Bool)
+    (hp₀ : 0 < (Block.haltBool false).len) (hp₁ : 0 < (Block.haltBool true).len)
+    (hF : Installed (Block.haltBool false) prog p₀ exF)
+    (hT : Installed (Block.haltBool true) prog p₁ exT)
+    (hbnd : t₁ + t₂ + t₃ + 1 ≤ B)
+    (s₁ : Executes (step prog) (initial x) t₁ (e₁, td₁))
+    (s₂ : Executes (step prog) (e₁, td₁) t₂ (e₂, td₂))
+    (s₃ : Executes (step prog) (e₂, td₂) t₃
+      (exits2 (entry (Block.haltBool false) p₀ exF) (entry (Block.haltBool true) p₁ exT) (if b then 1 else 0), td')) :
+    BinaryMachine.evaluate prog x B = some b := by
+  cases b
+  · simp only [Bool.false_eq_true, ↓reduceIte, exits2] at s₃; rw [entry_of_pos hp₀] at s₃
+    have s₄ := Block.haltBool_exec false hF td'
+    exact evaluate_of_executes_halt (by omega) (execComp (execComp (execComp s₁ s₂) s₃) s₄.1) s₄.2
+  · simp only [↓reduceIte, exits2] at s₃; rw [entry_of_pos hp₁] at s₃
+    have s₄ := Block.haltBool_exec true hT td'
+    exact evaluate_of_executes_halt (by omega) (execComp (execComp (execComp s₁ s₂) s₃) s₄.1) s₄.2
+
+private theorem dl_refute {x : Word} {B : Nat}
+    (hEval : ∀ y, BinaryMachine.evaluate diagProg (bmPairWord x y) B = some false)
+    (hdl : diagLang x = false) :
+    (∀ y, ∃ b, BinaryMachine.evaluate diagProg (bmPairWord x y) B = some b) ∧
+      (diagLang x = true ↔ ∃ y, BinaryMachine.evaluate diagProg (bmPairWord x y) B = some true) :=
+  ⟨fun y => ⟨false, hEval y⟩,
+    ⟨fun h => absurd (hdl.symm.trans h) Bool.false_ne_true, fun ⟨y, hy⟩ => by rw [hEval y] at hy; cases hy⟩⟩
+
 /-- **Concrete Physical `InBM_NTIME (2^n)` Membership of `diagLang`:**
 `diagProg` halts on every `(x, y)` within `10^17 * (2^|x| + |x| + 1)` transitions and accepts
 `(x, y)` for some witness `y` if and only if `diagLang x = true`. -/
@@ -3320,9 +3280,7 @@ theorem diagLang_in_bm_ntime_2pow : InBM_NTIME (fun n => 2 ^ n) diagLang := by
         rw [entry_of_pos hParse_pos, entry_of_pos hH0_pos] at s₁
         exact evaluate_of_executes_halt (by dsimp only [B]; clear * - ht₁ h2pow; omega)
           (execComp (execComp s₀ s₁) s₂.1) s₂.2
-      refine ⟨fun y => ⟨false, hEval y⟩, ?_⟩
-      change diagLang x = true ↔ ∃ y, BinaryMachine.evaluate diagProg (bmPairWord x y) B = some true
-      simp only [diagLang, hp, hEval, Option.some.injEq, Bool.false_eq_true, exists_false]
+      exact dl_refute hEval (by simp only [diagLang, hp])
   | some eck =>
       rcases eck with ⟨e, c, k⟩
       have hx_eq : x = diagWord e c k := dl_parseDiagWord_eq_some hp
@@ -3342,25 +3300,19 @@ theorem diagLang_in_bm_ntime_2pow : InBM_NTIME (fun n => 2 ^ n) diagLang := by
           rw [entry_of_pos hH0_pos] at s₂
           exact evaluate_of_executes_halt (by dsimp only [B]; rw [hxlen] at h2pow ⊢; clear * - h2pow; omega)
             (execComp (execComp (execComp s₀ s₁) s₂) s₃.1) s₃.2
-        refine ⟨fun y => ⟨false, hEval y⟩, ?_⟩
         have hltA : 0 < diagA e c := by dsimp only [diagA]; omega
-        change diagLang (diagWord e c 0) = true ↔
-          ∃ y, BinaryMachine.evaluate diagProg (bmPairWord (diagWord e c 0) y) B = some true
-        simp only [diagLang, parseDiagWord_diagWord, hltA, ↓reduceIte, hEval,
-          Option.some.injEq, Bool.false_eq_true, exists_false]
+        exact dl_refute hEval (by simp only [diagLang, parseDiagWord_diagWord, hltA, ↓reduceIte])
       · have hk1 : 1 ≤ k := Nat.pos_of_ne_zero hk0
         have hcube := dl_cube_600_le_two_pow (e + c + k + 2)
         have hpre_bd : 10 ^ 7 * (e + c + k + 600) ^ 3 + 400 * (e + c + k + 10) ^ 2 +
             8 * (e + c + k) + 130 ≤ 2 * 10 ^ 16 * 2 ^ (e + c + k + 2) + 10 ^ 16 := by
-          have h1 : e + c + k + 600 ≤ e + c + k + 2 + 600 := by omega
-          have hcb := Nat.pow_le_pow_left h1 3
-          have hsq1 : (e + c + k + 10) ^ 2 ≤ (e + c + k + 2 + 600) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-          have hsq2 : (e + c + k + 2 + 600) ^ 2 ≤ (e + c + k + 2 + 600) ^ 3 := by
-            rw [Nat.pow_succ _ 2]; exact Nat.le_mul_of_pos_right _ (by omega)
+          have hcb : (e + c + k + 600) ^ 3 ≤ (e + c + k + 2 + 600) ^ 3 := Nat.pow_le_pow_left (by omega) 3
+          have hsq2 : (e + c + k + 10) ^ 2 ≤ (e + c + k + 2 + 600) ^ 3 := le_trans
+            (Nat.pow_le_pow_left (by omega : e + c + k + 10 ≤ e + c + k + 2 + 600) 2)
+            (by rw [Nat.pow_succ _ 2]; exact Nat.le_mul_of_pos_right _ (by omega))
           have hlin : e + c + k ≤ (e + c + k + 2 + 600) ^ 3 :=
-            le_trans (by omega : e + c + k ≤ e + c + k + 2 + 600)
-              (le_trans (by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_left _ (by omega)) hsq2)
-          clear * - hcube hcb hsq1 hsq2 hlin; omega
+            le_trans (by omega : e + c + k ≤ e + c + k + 10) (le_trans (dl_x_le_x2 (by omega)) hsq2)
+          clear * - hcube hcb hsq2 hlin; omega
         have hprefix : ∀ y : Word,
             ∃ t ≤ 400 * (e + c + k + 10) ^ 2 + 8 * (e + c + k) + 130, ∃ M₃ ≥ 2,
               Executes (step diagProg) (initial (bmPairWord (diagWord e c k) y)) t
@@ -3387,11 +3339,7 @@ theorem diagLang_in_bm_ntime_2pow : InBM_NTIME (fun n => 2 ^ n) diagLang := by
             have s₃ := Block.haltBool_exec false hC0 (stLeftTape rg₂ M₂ (y.map some))
             exact evaluate_of_executes_halt (by dsimp only [B]; rw [hxlen]; clear * - ht₁ ht₂ hpre_bd; omega)
               (execComp (execComp s₁ s₂) s₃.1) s₃.2
-          refine ⟨fun y => ⟨false, hEval y⟩, ?_⟩
-          change diagLang (diagWord e c k) = true ↔
-            ∃ y, BinaryMachine.evaluate diagProg (bmPairWord (diagWord e c k) y) B = some true
-          simp only [diagLang, parseDiagWord_diagWord, hltA, ↓reduceIte, hEval,
-            Option.some.injEq, Bool.false_eq_true, exists_false]
+          exact dl_refute hEval (by simp only [diagLang, parseDiagWord_diagWord, hltA, ↓reduceIte])
         · have hka : diagA e c ≤ k := Nat.le_of_not_lt hltA
           by_cases hltB : k < diagB e c
           · let W := diagWBound (e + c + k + 2 + 1) c
@@ -3404,21 +3352,8 @@ theorem diagLang_in_bm_ntime_2pow : InBM_NTIME (fun n => 2 ^ n) diagLang := by
               dsimp only [exits4] at s₂
               obtain ⟨t₃, ht₃, td', s₃⟩ := diagBranch0Block_exec hB0 e c k M₄ hka hM₄ y
               dsimp only [W, s] at s₃ ⊢
-              cases hans : decide (y.length ≤ diagWBound (e + c + k + 2 + 1) c ∧
-                  BinaryMachine.evalCode e (bmPairWord (diagWord e c (k + 1)) y)
-                    (2 ^ diagShift (e + c + k + 2 + 1) c) = some true)
-              · simp only [hans, Bool.false_eq_true, ↓reduceIte, exits2] at s₃
-                rw [entry_of_pos hH0_pos] at s₃
-                have s₄ := Block.haltBool_exec false hB0_f td'
-                exact evaluate_of_executes_halt
-                  (by dsimp only [B]; rw [hxlen]; clear * - ht₁ ht₂ ht₃ hpre_bd; omega)
-                  (execComp (execComp (execComp s₁ s₂) s₃) s₄.1) s₄.2
-              · simp only [hans, ↓reduceIte, exits2] at s₃
-                rw [entry_of_pos hH1_pos] at s₃
-                have s₄ := Block.haltBool_exec true hB0_t td'
-                exact evaluate_of_executes_halt
-                  (by dsimp only [B]; rw [hxlen]; clear * - ht₁ ht₂ ht₃ hpre_bd; omega)
-                  (execComp (execComp (execComp s₁ s₂) s₃) s₄.1) s₄.2
+              exact dl_eval_haltBool2 _ hH0_pos hH1_pos hB0_f hB0_t
+                (by dsimp only [B]; rw [hxlen]; clear * - ht₁ ht₂ ht₃ hpre_bd; omega) s₁ s₂ s₃
             refine ⟨fun y => ⟨_, hEval y⟩, ?_⟩
             change diagLang (diagWord e c k) = true ↔
               ∃ y, BinaryMachine.evaluate diagProg (bmPairWord (diagWord e c k) y) B = some true
@@ -3442,19 +3377,8 @@ theorem diagLang_in_bm_ntime_2pow : InBM_NTIME (fun n => 2 ^ n) diagLang := by
                 obtain ⟨t₃, ht₃, td', s₃⟩ := diagBranch1Block_exec hB1 e c M₄ hM₄ y
                 rw [← heqB] at s₃ ht₃
                 change Executes (step diagProg) _ t₃ (exits2 _ _ (if ans1 then 1 else 0), td') at s₃
-                cases hans : ans1
-                · simp only [hans, Bool.false_eq_true, ↓reduceIte, exits2] at s₃
-                  rw [entry_of_pos hH0_pos] at s₃
-                  have s₄ := Block.haltBool_exec false hB1_f td'
-                  exact evaluate_of_executes_halt
-                    (by dsimp only [B]; rw [hxlen]; clear * - ht₁ ht₂ ht₃ hpre_bd; omega)
-                    (execComp (execComp (execComp s₁ s₂) s₃) s₄.1) s₄.2
-                · simp only [hans, ↓reduceIte, exits2] at s₃
-                  rw [entry_of_pos hH1_pos] at s₃
-                  have s₄ := Block.haltBool_exec true hB1_t td'
-                  exact evaluate_of_executes_halt
-                    (by dsimp only [B]; rw [hxlen]; clear * - ht₁ ht₂ ht₃ hpre_bd; omega)
-                    (execComp (execComp (execComp s₁ s₂) s₃) s₄.1) s₄.2
+                exact dl_eval_haltBool2 ans1 hH0_pos hH1_pos hB1_f hB1_t
+                  (by dsimp only [B]; rw [hxlen]; clear * - ht₁ ht₂ ht₃ hpre_bd; omega) s₁ s₂ s₃
               refine ⟨fun y => ⟨ans1, hEval y⟩, ?_⟩
               have hna_len : (diagWord e c (diagA e c)).length = na := by
                 rw [diagWord_length]; dsimp only [na, a]; omega
@@ -3473,11 +3397,7 @@ theorem diagLang_in_bm_ntime_2pow : InBM_NTIME (fun n => 2 ^ n) diagLang := by
                 have s₃ := Block.haltBool_exec false hC3 (stLeftTape rg₂ M₂ (y.map some))
                 exact evaluate_of_executes_halt (by dsimp only [B]; rw [hxlen]; clear * - ht₁ ht₂ hpre_bd; omega)
                   (execComp (execComp s₁ s₂) s₃.1) s₃.2
-              refine ⟨fun y => ⟨false, hEval y⟩, ?_⟩
-              change diagLang (diagWord e c k) = true ↔
-                ∃ y, BinaryMachine.evaluate diagProg (bmPairWord (diagWord e c k) y) B = some true
-              simp only [diagLang, parseDiagWord_diagWord, hltA, hltB, heqB, ↓reduceIte, hEval,
-                Option.some.injEq, Bool.false_eq_true, exists_false]
+              exact dl_refute hEval (by simp only [diagLang, parseDiagWord_diagWord, hltA, hltB, heqB, ↓reduceIte])
 
 /-- **Concrete Physical `BinaryMachine` Witness-Separated Nondeterministic Time Hierarchy:**
 `diagLang ∈ InBM_NTIME (2^n)` (`⊆ InBM_NE ⊆ InBM_NEXP`), yet

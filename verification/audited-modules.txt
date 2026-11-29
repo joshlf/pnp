@@ -275,6 +275,10 @@ PNP.HeytingFPBinaryBridge
 PNP.HeytingFPBinaryBridgeCore
 PNP.HeytingKleeneSlash
 PNP.HeytingRefutationLattice
+PNP.HofmannLFPLCharacterization
+PNP.HofmannLFPLCore
+PNP.HofmannLFPLCostAndMachine
+PNP.HofmannLFPLHeapSemantics
 PNP.IdealProofSystemAndValiant
 PNP.IdealProofSystemCore
 PNP.IdealProofSystemSimulations
