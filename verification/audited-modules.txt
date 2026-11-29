@@ -382,6 +382,12 @@ PNP.OrderingPrincipleSeparation
 PNP.PRSimulatesInER
 PNP.PRWithoutNewVarsEquiv
 PNP.PV1BoundedArithmetic
+PNP.PV1ToExtendedFregeAxioms
+PNP.PV1ToExtendedFregeCongruence
+PNP.PV1ToExtendedFregeCore
+PNP.PV1ToExtendedFregeEqAxioms
+PNP.PV1ToExtendedFregeTranslation
+PNP.PV1ToExtendedFregeVectorAlgebra
 PNP.ParallelKtAndWeakProofBarrier
 PNP.ParisWilkieAC0FregeCore
 PNP.ParisWilkieAC0FregeIndependence

@@ -381,6 +381,12 @@ import PNP.OrderingPrincipleSeparation
 import PNP.PRSimulatesInER
 import PNP.PRWithoutNewVarsEquiv
 import PNP.PV1BoundedArithmetic
+import PNP.PV1ToExtendedFregeAxioms
+import PNP.PV1ToExtendedFregeCongruence
+import PNP.PV1ToExtendedFregeCore
+import PNP.PV1ToExtendedFregeEqAxioms
+import PNP.PV1ToExtendedFregeTranslation
+import PNP.PV1ToExtendedFregeVectorAlgebra
 import PNP.ParallelKtAndWeakProofBarrier
 import PNP.ParisWilkieAC0FregeCore
 import PNP.ParisWilkieAC0FregeIndependence

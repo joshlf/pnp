@@ -1,8 +1,10 @@
-✔ [3316/3322] Built PNP.ExtendedResAndPRCore (12s)
-✔ [3317/3322] Built PNP.ExtendedResEquivEF (26s)
-✔ [3318/3322] Built PNP.PRSimulatesInER (19s)
-✔ [3319/3322] Built PNP.PRWithoutNewVarsEquiv (11s)
-✔ [3320/3322] Built PNP (5.0s)
-ℹ [3321/3322] Built PNP.AxiomAudit (138s)
-info: PNP/AxiomAudit.lean:507:0: AXIOM_AUDIT_OK declarations=168276 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3322 jobs).
+✔ [3320/3328] Built PNP.PV1ToExtendedFregeCore (20s)
+✔ [3321/3328] Built PNP.PV1ToExtendedFregeAxioms (86s)
+✔ [3322/3328] Built PNP.PV1ToExtendedFregeVectorAlgebra (14s)
+✔ [3323/3328] Built PNP.PV1ToExtendedFregeCongruence (23s)
+✔ [3324/3328] Built PNP.PV1ToExtendedFregeEqAxioms (48s)
+✔ [3325/3328] Built PNP.PV1ToExtendedFregeTranslation (26s)
+✔ [3326/3328] Built PNP (3.7s)
+ℹ [3327/3328] Built PNP.AxiomAudit (133s)
+info: PNP/AxiomAudit.lean:513:0: AXIOM_AUDIT_OK declarations=172631 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3328 jobs).
