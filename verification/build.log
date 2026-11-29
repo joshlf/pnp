@@ -1,21 +1,6 @@
-✔ [3377/3396] Built PNP.AC0FregeTseitinCore (11s)
-✔ [3378/3396] Built PNP.ExtendedAndSubstitutionFregeEquiv (15s)
-✔ [3379/3396] Built PNP.OBDDUnaryCCRefutation (20s)
-✔ [3380/3396] Built PNP.ExtendedResEquivEF (15s)
-✔ [3381/3396] Built PNP.PRSimulatesInER (11s)
-✔ [3382/3396] Built PNP.PRWithoutNewVarsEquiv (7.4s)
-✔ [3383/3396] Built PNP.AC0FregeTseitinSeparations (40s)
-✔ [3384/3396] Built PNP.OBDDReorderingSeparations (36s)
-✔ [3385/3396] Built PNP.ModularFregeCore (58s)
-✔ [3386/3396] Built PNP.ModularFregeTranslation (39s)
-✔ [3387/3396] Built PNP.ModularFregeParisWilkie (21s)
-✔ [3388/3396] Built PNP.ModularFregeRefutations (34s)
-✔ [3389/3396] Built PNP.ModularFregeSeparations (97s)
-✔ [3390/3396] Built PNP.ModularFregeXorFlatCore (24s)
-✔ [3391/3396] Built PNP.ModularFregeGridRefutation (137s)
-✔ [3392/3396] Built PNP.ModularFregeGridAssembly (27s)
-✔ [3393/3396] Built PNP.ModularFregeHierarchy (18s)
-✔ [3394/3396] Built PNP (3.8s)
-ℹ [3395/3396] Built PNP.AxiomAudit (143s)
-info: PNP/AxiomAudit.lean:581:0: AXIOM_AUDIT_OK declarations=218511 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3396 jobs).
+✔ [3410/3414] Built PNP.BoundedLinearLogicFPEquiv (3.0s)
+✔ [3411/3414] Built PNP.RelativizedT12VsT22Separation (8.7s)
+✔ [3412/3414] Built PNP (3.6s)
+ℹ [3413/3414] Built PNP.AxiomAudit (142s)
+info: PNP/AxiomAudit.lean:599:0: AXIOM_AUDIT_OK declarations=224223 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3414 jobs).

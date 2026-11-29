@@ -167,6 +167,15 @@ PNP.BoundedArithmeticCollapseWitnessing
 PNP.BoundedDecidability
 PNP.BoundedDepthFregeAndInterpolation
 PNP.BoundedErasure
+PNP.BoundedLinearLogicComplete
+PNP.BoundedLinearLogicConfluence
+PNP.BoundedLinearLogicCore
+PNP.BoundedLinearLogicFPEquiv
+PNP.BoundedLinearLogicNorm
+PNP.BoundedLinearLogicSound
+PNP.BoundedLinearLogicStrategy
+PNP.BoundedLinearLogicSubjectReduction
+PNP.BoundedLinearLogicTokens
 PNP.BoundedTranslation
 PNP.BoundedWitnessSearch
 PNP.BussFregePHPCountingCore
@@ -204,6 +213,7 @@ PNP.CloseParameters
 PNP.CoNPQuestionsAndKPT
 PNP.CodedClockedFamily
 PNP.CodedTableMachine
+PNP.ColoredPLSAndT22Core
 PNP.ComprehensionReduction
 PNP.ComputablePeanoProof
 PNP.ComputableTableCompiler
@@ -484,6 +494,9 @@ PNP.RelativizedBoundedArithmeticCore
 PNP.RelativizedBoundedArithmeticKPT
 PNP.RelativizedBoundedArithmeticSeparations
 PNP.RelativizedBoundedArithmeticWitnessing
+PNP.RelativizedS22AndT22Calculi
+PNP.RelativizedT12PLSWitnessing
+PNP.RelativizedT12VsT22Separation
 PNP.ResXorLinearAlgebraCore
 PNP.ResolutionAutomatabilityHardness
 PNP.S12FreeCutElimination
@@ -510,8 +523,12 @@ PNP.SelectedDispatchCandidate
 PNP.SelectedListDecoder
 PNP.SelectorCost
 PNP.SelfReduciblePSPACE
+PNP.SeqCPLSCombinators
+PNP.SeqCPLSPi1AndInd
+PNP.SeqCPLSQuantifiers
 PNP.SheraliAdamsCore
 PNP.SheraliAdamsPHPLowerBound
+PNP.Sigma2bNormalForm
 PNP.SingletonAutomata
 PNP.SlowProgram
 PNP.SoftLinearLogicComplete
@@ -531,6 +548,7 @@ PNP.StandardRoot
 PNP.StatmanOrevkovNonelementarySpeedup
 PNP.SymmetricAlternationKannan
 PNP.T12PLSCore
+PNP.T22WitnessingCPLS
 PNP.TC0FregeCore
 PNP.TC0FregeParitySim
 PNP.TC0FregeSimulations
