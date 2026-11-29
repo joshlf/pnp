@@ -442,6 +442,14 @@ PNP.SATQuestions
 PNP.SATTimeSpaceTradeoff
 PNP.SATUniversalSearch
 PNP.SanthanamMA1LowerBound
+PNP.SecondOrderBoundedArithCalculi
+PNP.SecondOrderBoundedArithCarrySave
+PNP.SecondOrderBoundedArithCore
+PNP.SecondOrderBoundedArithCounting
+PNP.SecondOrderBoundedArithHierarchy
+PNP.SecondOrderBoundedArithInclusions
+PNP.SecondOrderBoundedArithWitnessing
+PNP.SecondOrderBoundedArithWitnessingV1
 PNP.SecondOrderPSpaceExpArith
 PNP.SecondOrderPSpaceExpArithCore
 PNP.SecondOrderPSpaceExpArithDefinability

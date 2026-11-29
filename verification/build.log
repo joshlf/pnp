@@ -1,10 +1,12 @@
-✔ [3320/3328] Built PNP.PV1ToExtendedFregeCore (20s)
-✔ [3321/3328] Built PNP.PV1ToExtendedFregeAxioms (86s)
-✔ [3322/3328] Built PNP.PV1ToExtendedFregeVectorAlgebra (14s)
-✔ [3323/3328] Built PNP.PV1ToExtendedFregeCongruence (23s)
-✔ [3324/3328] Built PNP.PV1ToExtendedFregeEqAxioms (48s)
-✔ [3325/3328] Built PNP.PV1ToExtendedFregeTranslation (26s)
-✔ [3326/3328] Built PNP (3.7s)
-ℹ [3327/3328] Built PNP.AxiomAudit (133s)
-info: PNP/AxiomAudit.lean:513:0: AXIOM_AUDIT_OK declarations=172631 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3328 jobs).
+✔ [3326/3336] Built PNP.SecondOrderBoundedArithCore (52s)
+✔ [3327/3336] Built PNP.SecondOrderBoundedArithCalculi (44s)
+✔ [3328/3336] Built PNP.SecondOrderBoundedArithInclusions (55s)
+✔ [3329/3336] Built PNP.SecondOrderBoundedArithCarrySave (104s)
+✔ [3330/3336] Built PNP.SecondOrderBoundedArithCounting (209s)
+✔ [3331/3336] Built PNP.SecondOrderBoundedArithWitnessing (23s)
+✔ [3332/3336] Built PNP.SecondOrderBoundedArithWitnessingV1 (16s)
+✔ [3333/3336] Built PNP.SecondOrderBoundedArithHierarchy (42s)
+✔ [3334/3336] Built PNP (4.0s)
+ℹ [3335/3336] Built PNP.AxiomAudit (131s)
+info: PNP/AxiomAudit.lean:521:0: AXIOM_AUDIT_OK declarations=182651 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3336 jobs).

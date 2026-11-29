@@ -441,6 +441,14 @@ import PNP.SATQuestions
 import PNP.SATTimeSpaceTradeoff
 import PNP.SATUniversalSearch
 import PNP.SanthanamMA1LowerBound
+import PNP.SecondOrderBoundedArithCalculi
+import PNP.SecondOrderBoundedArithCarrySave
+import PNP.SecondOrderBoundedArithCore
+import PNP.SecondOrderBoundedArithCounting
+import PNP.SecondOrderBoundedArithHierarchy
+import PNP.SecondOrderBoundedArithInclusions
+import PNP.SecondOrderBoundedArithWitnessing
+import PNP.SecondOrderBoundedArithWitnessingV1
 import PNP.SecondOrderPSpaceExpArith
 import PNP.SecondOrderPSpaceExpArithCore
 import PNP.SecondOrderPSpaceExpArithDefinability
