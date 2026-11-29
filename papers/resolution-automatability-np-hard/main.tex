@@ -1,0 +1,305 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
+\usepackage[nameinlink,capitalise]{cleveref}
+
+% Theorem environments
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Lean 4 listing style
+\definecolor{leanbg}{HTML}{F8F9FA}
+\definecolor{leankw}{HTML}{005CC5}
+\definecolor{leancomment}{HTML}{6A737D}
+\definecolor{leanstring}{HTML}{22863A}
+\lstdefinelanguage{Lean4}{
+  morekeywords={theorem,lemma,def,structure,inductive,where,let,in,if,then,else,by,have,show,obtain,exact,intro,fun,Prop,Type,Nat,Bool,Fin,List,Finset,Option,noncomputable,private,open,namespace,end,match,with},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{leankw}\bfseries,
+  commentstyle=\color{leancomment}\itshape,
+  stringstyle=\color{leanstring},
+  backgroundcolor=\color{leanbg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.5em,
+  xrightmargin=0.5em,
+  aboveskip=0.6em,
+  belowskip=0.6em,
+  literate=
+    {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1
+    {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
+    {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
+    {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
+    {⊆}{{$\subseteq$}}1 {·}{{$\cdot$}}1
+}
+
+% Notation macros
+\newcommand{\ClassP}{\mathsf{P}}
+\newcommand{\ClassNP}{\mathsf{NP}}
+\newcommand{\ClasscoNP}{\mathsf{coNP}}
+\newcommand{\SAT}{\mathrm{SAT}}
+\newcommand{\UNSAT}{\mathrm{UNSAT}}
+\newcommand{\SATstar}{\mathrm{SAT}^*}
+\newcommand{\REF}{\mathrm{REF}}
+\newcommand{\RREF}{\mathrm{RREF}}
+\newcommand{\DAGRes}{\mathsf{DAGRes}}
+\newcommand{\TreeRes}{\mathsf{TreeRes}}
+\newcommand{\EF}{\mathrm{EF}}
+\newcommand{\psim}{\le_p}
+\newcommand{\CanonPair}{\mathrm{CanonPair}}
+\newcommand{\id}[1]{\ifmmode\text{\small\nolinkurl{#1}}\else{\small\nolinkurl{#1}}\fi}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\.}
+\makeatother
+\emergencystretch=1.5em
+
+\title{\textbf{Proof-Complexity Automatability Barriers and Atserias--M\"uller's $\ClassNP$-Hardness of Automating Resolution in Lean~4}}
+
+\author{Josh Liebow-Feeser\thanks{Email: \texttt{hello@joshlf.com}. Portions of the Lean~4 formalization and manuscript drafting were carried out with AI assistance under human architectural direction, theorem specification review, and automated Lean~4 kernel auditing.}}
+
+\date{November 29, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a Lean~4 formalization uniting classical proof-complexity automatability barriers with Atserias and M\"uller's theorem that automating general DAG Resolution is $\ClassNP$-hard, verified across nine self-contained modules totaling 22,848 lines and 3,101 kernel-checked declarations (2,279 choice-free, 3,086 computable, zero \texttt{sorry}s, and zero custom axioms). First, over clocked one-tape \id{BinaryMachine} Cook--Reckhow verifiers and polynomial-time transducers, we formalize \id{Automatable} and \id{WeaklyAutomatable} proof systems, prove Pudl\'ak's canonical disjoint $\ClassNP$-pair characterization (\texttt{WeaklyAutomatable V} iff \texttt{PolyDistinguishesCanonPair V}), derive Kraj\'i\v{c}ek--Pudl\'ak feasible interpolation via twin-variable circuit compilation, link \id{SimulatesEF} to cryptographic non-automatability of Extended Frege ($\EF$), and prove that any automatable $p$-optimal proof system places every clocked disjoint $\ClassNP$ pair into $\ClassP$. Second, we construct a deterministic polynomial-time verified proof checker for general DAG Resolution (\id{dagResVerifier}) that blocks Tseitin-extension bypasses via a decidable canonical CNF recognizer (\id{isCanonicalCNFWord}). Third, we mechanize the full Atserias--M\"uller relativized reflection construction $\RREF(F, s)$, proving the quadratic satisfiable upper bound ($O((s n)^2 + s m)$), the index-width lower bound for $\REF(F, s)$, the unconditional exponential $4^{w-1} \le 2 \cdot 3^{w-1} |\pi|$ lower bound for unsatisfiable $\RREF(F, s)$, and a polynomial-time binary-SAT reduction compiling to \texttt{automating\_\allowbreak{}resolution\_\allowbreak{}is\_np\_hard} (\texttt{Automatable dagResVerifier} $\implies \SAT \in \ClassP$). We conclude with an explicit audit of all scope boundaries, prior-art baselines, and choice/computability footprints.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Proof complexity traditionally measures the minimum proof size of unsatisfiable formulas, whereas proof search asks whether short proofs can be found algorithmically. \citet{krajicek1998some} and \citet{bonet2000interpolation} showed that Extended Frege ($\EF$) and Frege systems cannot be even weakly automated unless cryptographic assumptions fail, and \citet{pudlak2003reducibility} proved that weak automatability of any Cook--Reckhow \citep{cook1979relative} proof system $V$ is equivalent to polynomial-time separability of its canonical disjoint $\ClassNP$ pair $\CanonPair(V) = (\SATstar, \REF_V)$. Following parameterized hardness for $W[P]$ \citep{alekhnovich2008resolution}, \citet{atserias2020automating} resolved the long-standing question for ordinary Resolution: assuming $\ClassP \ne \ClassNP$, general DAG Resolution is not automatable in deterministic polynomial time. Subsequent reductions extended $\ClassNP$-hardness to ordered/regular resolution \citep{bell2020automating,buss2024regular}, Cutting Planes \citep{goos2020automating}, algebraic systems \citep{derezende2021automating}, and $k$-DNF resolution \citep{garlik2024failure}.
+
+Recent Lean~4 \citep{moura2021lean4} libraries formalize adjacent parts of propositional proof complexity: \id{cslib-frontier} \citep{barrett2026cslib} mechanizes Atserias--Dalmau space--width resolution bounds (\texttt{Resolution/\allowbreak{}SpaceWidth.lean}) and Cook--Reckhow optimality (\texttt{Optimal.lean}), while \citet{mantinband2026pequalnp} (\id{open-goat/pequalnp-proofs}) formalizes Cook--Reckhow definitions (\texttt{CookReckhow.lean}) and Resolution bounds atop \id{mathlib4} \citep{mathlib2020lean}. Building on concrete clocked \id{BinaryMachine} infrastructure in \texttt{joshlf/pnp}\footnote{Public repository at \url{https://github.com/joshlf/pnp} (commit \texttt{4535b15}, Lean \texttt{v4.34.0}).}, we contribute nine audited modules uniting both strands of automatability theory (\cref{tab:claims}):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Pudl\'ak (2003), Kraj\'i\v{c}ek--Pudl\'ak (1998), and $\EF$ barriers (\cref{sec:barriers}).} Clocked \id{Automatable}, \texttt{Bounded\allowbreak{}Automatable}, and \texttt{Weakly\allowbreak{}Automatable} definitions, exact equivalence with \texttt{Poly\allowbreak{}Distinguishes\allowbreak{}CanonPair}, twin-variable feasible interpolation, non-(weak-)automatability of \id{SimulatesEF} verifiers under cryptographic commitments, and $p$-optimality collapse of disjoint $\ClassNP$ pairs.
+  \item \textbf{Verified canonical-CNF DAG Resolution verifier (\cref{sec:verifier}).} Polynomial-time \id{CorePolyTimeFn} parsing and proof checking (\id{checkDAGProofWord}) enforcing direct refutation on canonical CNFs and Tseitin-record verification on general formulas, yielding a sound and complete \texttt{CookReckhow\allowbreak{}Verifier} (\id{dagResVerifier}).
+  \item \textbf{Atserias--M\"uller $\ClassNP$-hardness of automating Resolution (\cref{sec:am20}).} Full mechanization of $\REF(F, s)$ and $\RREF(F, s)$ (Table~4 and Table~5, $(A_1)$--$(A_{24})$), the $O((s n)^2 + s m)$ satisfiable refutation, the index-width and $4^{w-1} \le 2 \cdot 3^{w-1} |\pi|$ unsatisfiable lower bounds, and the polynomial-time compiler \id{amReductionW} yielding \texttt{Automatable dagResVerifier -> SATCertificate.InP satWord}.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Main claims mapped to verified Lean~4 declarations in \texttt{PNP/} (\texttt{C-Free} denotes at most \texttt{[propext, Quot.sound]}).}
+\label{tab:claims}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.5cm} l >{\raggedright\arraybackslash}X c@{}}
+\toprule
+\textbf{Claim} & \textbf{Module (\texttt{PNP/})} & \textbf{Lean Declaration} & \textbf{C-Free?} \\
+\midrule
+Pudl\'ak canonical-pair equiv. & \id{ProofAutomatabilityCore} & \texttt{weaklyAutomatable\_iff\_\allowbreak{}poly\_distinguisher\_sat\_ref} & No \\
+KP98 feasible interpolation & \id{ProofAutomatabilityCore} & \texttt{weakly\allowbreak{}Automatable\_splitTwin\_\allowbreak{}interpolant}, \texttt{weakly\allowbreak{}Automatable\_implies\_\allowbreak{}feasible\_interpolation} & No \\
+$p$-optimal + automatable & \id{ProofAutomatabilityCore} & \texttt{p\_optimal\_and\_automatable\_\allowbreak{}separates\_disjoint\_np\_pair} & No \\
+$\EF$ non-automatizability & \id{EFAutomatabilityBarrier} & \texttt{ef\_not\_weaklyAutomatable\_\allowbreak{}of\_crypto\_commitment}, \texttt{p\_optimal\_and\_\allowbreak{}automatable\_bridge} & No \\
+Computable DAG step checker & \id{DAGResolutionWordCore} & \texttt{core\_checkDAGStepsRawClean}, \texttt{checkDAGStepsRawClean\_sound} & Yes \\
+Canonical-CNF DAG verifier & \id{DAGResolutionVerifier} & \texttt{core\_checkDAGProofWord}, \texttt{dagResVerifier\_\allowbreak{}accepts\_cnf\_sound} & Mixed \\
+$\RREF(F,s)$ sat.\ UB & \id{RRefReflectionCore} & \texttt{rref\_sat\_upper\_bound} & Yes \\
+$\REF(F,s)$ width LB & \id{RRefWidthLowerBound} & \texttt{ref\_unsat\_\allowbreak{}index\_width\_\allowbreak{}lower\_bound} & No \\
+$\RREF(F,s)$ exp.\ size LB & \id{RRefExponentialLowerBound} & \texttt{rref\_unsat\_size\_lower\_bound}, \texttt{rref\_sat\_poly\_dagResVerifier} & No \\
+Binary SAT to CNF & \id{BinarySATToCanonicalCNF} & \texttt{core\_binWordToCNFW}, \texttt{binWordToCNFW\_spec} & Yes \\
+$\DAGRes$ $\ClassNP$-hardness & \texttt{ResolutionAutomatabilityHardness} & \texttt{amReductionW\_spec}, \texttt{automating\_\allowbreak{}resolution\_\allowbreak{}is\_np\_hard}, \texttt{proof\_\allowbreak{}automatability\_\allowbreak{}barriers\_\allowbreak{}synthesis} & No \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Architecture and Kernel Audit Metrics}
+\label{sec:arch}
+
+\cref{fig:arch} illustrates the two-branch dependency DAG connecting our automatability theory core and verified $\DAGRes$ reflection stack on top of clocked \id{BinaryMachine} search, \id{DAGResolutionWidthSize}, \id{OptimalProofSystems}, and \id{EFTFNPCanonicalPair}. \cref{tab:metrics} records exact declaration and axiom counts extracted from the compiled Lean~4.34 environment via \id{Lean.collectAxioms} and \id{Lean.isNoncomputable} matching \id{PNP.Audit.checkModules}. Across all nine modules (22,848 lines), 2,279 of 3,101 declarations (73.5\%) avoid \id{Classical.choice}, 633 depend on zero axioms (\texttt{\#[]}), 3,086 (99.5\%) are computable, and zero contain \id{sorryAx} or custom axioms.
+
+\begin{figure}[htbp]
+\centering
+\noindent\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=black!65, rounded corners=3pt, fill=leanbg, align=center, font=\scriptsize, inner sep=5pt, text width=4.6cm, minimum height=1.2cm},
+  base/.style={draw=black!45, dashed, rounded corners=3pt, fill=white, align=center, font=\scriptsize, inner sep=4pt, text width=4.6cm, minimum height=1.0cm},
+  arr/.style={-{Stealth[length=5pt]}, semithick, draw=black!70}
+]
+  \node[base] (bbase) at (0, 3.6)   {\textbf{Shared Foundations}\\ \id{OptimalProofSystems},\\ \id{EFTFNPCanonicalPair}, \id{HeytingFPBinaryBridge}};
+  \node[base] (dbase) at (5.4, 3.6) {\textbf{Clocked Codec \& Resolution}\\ \id{BinarySATCodecBridge},\\ \id{DAGResolutionWidthSize}};
+
+  \node[box]  (core)  at (0, 1.8)   {\textbf{Automatability Core}\\ \id{ProofAutomatabilityCore}\\ (2,727 LoC, 433 decls)};
+  \node[box]  (ef)    at (0, 0)     {\textbf{Extended Frege Barrier}\\ \id{EFAutomatabilityBarrier}\\ (1,556 LoC, 219 decls)};
+
+  \node[box]  (dag)   at (5.4, 1.8) {\textbf{Verified $\DAGRes$ Checker}\\ \id{DAGResolutionWordCore},\\ \id{DAGResolutionVerifier} (5,062 LoC)};
+  \node[box]  (rref)  at (5.4, 0)   {\textbf{Atserias--M\"uller $\RREF$ Stack}\\ \id{RRefReflectionCore}, \id{WidthLB},\\ \id{ExponentialLB} (6,704 LoC)};
+
+  \node[box]  (fin)   at (10.8, 0.9){\textbf{Reduction \& Synthesis}\\ \id{BinarySATToCanonicalCNF},\\ \texttt{Resolution\allowbreak{}AutomatabilityHardness} (6,799 LoC)};
+
+  \draw[arr] (bbase) -- (core);
+  \draw[arr] (dbase) -- (dag);
+  \draw[arr] (core)  -- (ef);
+  \draw[arr] (core)  -- (dag);
+  \draw[arr] (dag)   -- (rref);
+  \draw[arr] (dbase) -| (fin);
+  \draw[arr] (ef.south) -- ++(0,-0.32) -| (fin.south);
+  \draw[arr] (rref)  -- (fin);
+\end{tikzpicture}%
+}%
+\caption{Module architecture uniting proof-automatability barriers and the Atserias--M\"uller reduction.}
+\label{fig:arch}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Audited Lean~4 kernel metrics across all 9 modules (zero \texttt{sorry}s, zero custom axioms).}
+\label{tab:metrics}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}l r r r r r r r r@{}}
+\toprule
+\textbf{Module (\texttt{PNP/})} & \textbf{LoC} & \textbf{Decls} & \textbf{Exp.} & \textbf{\#[]} & \textbf{C-Free} & \textbf{Choice} & \textbf{Comp.} & \textbf{Noncomp.} \\
+\midrule
+\id{ProofAutomatabilityCore}          & 2,727 & 433 & 206 & 67  & 326 & 107 & 433 & 0 \\
+\id{EFAutomatabilityBarrier}          & 1,556 & 219 & 64  & 7   & 146 & 73  & 219 & 0 \\
+\id{DAGResolutionWordCore}            & 2,614 & 277 & 100 & 87  & 178 & 99  & 275 & 2 \\
+\id{DAGResolutionVerifier}            & 2,448 & 271 & 32  & 77  & 200 & 71  & 269 & 2 \\
+\id{RRefReflectionCore}               & 2,287 & 489 & 279 & 142 & 454 & 35  & 489 & 0 \\
+\id{RRefWidthLowerBound}              & 1,882 & 354 & 17  & 42  & 268 & 86  & 349 & 5 \\
+\id{RRefExponentialLowerBound}        & 2,535 & 244 & 34  & 40  & 156 & 88  & 238 & 6 \\
+\id{BinarySATToCanonicalCNF}          & 3,308 & 391 & 171 & 73  & 255 & 136 & 391 & 0 \\
+\id{ResolutionAutomatabilityHardness} & 3,491 & 423 & 40  & 98  & 296 & 127 & 423 & 0 \\
+\midrule
+\textbf{Total (9 modules)}            & \textbf{22,848} & \textbf{3,101} & \textbf{943} & \textbf{633} & \textbf{2,279} & \textbf{822} & \textbf{3,086} & \textbf{15} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Weak Automatability, Canonical Pairs, and Extended Frege Barriers}
+\label{sec:barriers}
+
+\id{ProofAutomatabilityCore} models polynomial-time proof search directly over clocked one-tape \id{BinaryMachine} transducers \id{evalTransducer} and verifiers \id{CookReckhowVerifier} for \id{coSatWord}.
+
+\begin{definition}[Automatable, Weakly Automatable, and $\CanonPair(V)$]
+\label{def:auto}
+For a \id{CookReckhowVerifier} $V$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \id{Automatable} $V$ requires a \id{BinaryMachine.Program} \id{prog} and constants $c, k$ such that whenever \texttt{V.accepts x $\pi$ = true}, \texttt{evalTransducer prog x (c * (|x| + |$\pi$| + 1)\^{}k)} outputs some \id{pf} with \texttt{V.accepts x pf = true}.
+  \item \id{BoundedAutomatable} $V$ supplies $(x, 1^s)$ encoded via \texttt{pairProof x u} and demands a valid $V$-proof in time $c(|x| + |u| + 1)^k$ whenever some proof $\pi$ of length $\le |u|$ exists.
+  \item \id{WeaklyAutomatable} $V$ asks for a \texttt{CookReckhow\allowbreak{}Verifier} $Q$ satisfying \texttt{pSimulates Q V} and \texttt{Automatable Q}.
+  \item \id{PolyDistinguishesCanonPair} $V$ asks for a decider \texttt{D} $\in \ClassP$ outputting \id{false} on \texttt{pairProof x u} whenever \texttt{satWord x = true}, and \id{true} whenever $x$ admits a $V$-refutation $\pi$ of length $\le |u|$.
+\end{enumerate}
+\end{definition}
+
+Compiling \id{CorePolyTimeFn} transducers onto \id{BinaryMachine} programs proves \id{automatable_implies_boundedAutomatable}, and wrapping proof-search budgets with $V$-acceptance gives Pudl\'ak's \citep{pudlak2003reducibility} characterization together with Kraj\'i\v{c}ek--Pudl\'ak \citep{krajicek1998some} feasible interpolation and $\EF$ barriers in \id{EFAutomatabilityBarrier}:
+
+\begin{theorem}[Canonical-Pair Equivalence, Interpolation, $\EF$ Barrier, and $p$-Optimality]
+\label{thm:barriers}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Pudl\'ak (2003) canonical pairs:} For every \id{CookReckhowVerifier} $V$, \texttt{WeaklyAutomatable V $\leftrightarrow$ PolyDistinguishesCanonPair V} (\texttt{weaklyAutomatable\_iff\_\allowbreak{}poly\_distinguisher\_sat\_ref}).
+  \item \emph{Kraj\'i\v{c}ek--Pudl\'ak (1998) feasible interpolation:} Whenever $V$ is weakly automatable and simulates twin-variable $z$-restrictions (\texttt{SimulatesTwinRestricted V S}), compiling the distinguisher's execution tableau on constant-length twin wires \id{twinPairWordWires} into \id{InterpCircuit} proves \texttt{AdmitsPoly\allowbreak{}FeasibleInterpolation S} (\texttt{weakly\allowbreak{}Automatable\_\allowbreak{}splitTwin\_\allowbreak{}interpolant} and \texttt{weakly\allowbreak{}Automatable\_\allowbreak{}implies\_\allowbreak{}feasible\_\allowbreak{}interpolation}).
+  \item \emph{Extended Frege non-automatizability:} Any $V$ satisfying \texttt{SimulatesEF V} and \texttt{WeaklyAutomatable V} separates the concrete $\EF$ canonical disjoint $\ClassNP$ pair \texttt{concrete\allowbreak{}EFTFNP\allowbreak{}CanonPair botCircuit\allowbreak{}TFNP} in polynomial size (\texttt{ef\_weakly\allowbreak{}Automatable\_\allowbreak{}implies\_\allowbreak{}concrete\_canon\_pair\_\allowbreak{}separable}), refuting weak and full automatability under any hard disjoint $\ClassNP$ pair (\texttt{ef\_not\_weakly\allowbreak{}Automatable\_\allowbreak{}of\_hard\_disjoint\_\allowbreak{}np\_pair}) or cryptographic commitment (\texttt{ef\_not\_weakly\allowbreak{}Automatable\_\allowbreak{}of\_crypto\_\allowbreak{}commitment}).
+  \item \emph{$p$-Optimality collapse:} If a $p$-optimal proof system $U$ is automatable (\texttt{IsPOptimalProofSystem U} and \texttt{Automatable U}), every \texttt{CookReckhow\allowbreak{}Verifier} is weakly automatable, every \texttt{Clocked\allowbreak{}Disjoint\allowbreak{}NPPair} is decidable in $\ClassP$ (\texttt{p\_optimal\_and\_\allowbreak{}automatable\_\allowbreak{}separates\_disjoint\_\allowbreak{}np\_pair}), and $\EF$'s concrete canonical pair separates in polynomial size (\texttt{p\_optimal\_and\_\allowbreak{}automatable\_bridge}).
+\end{enumerate}
+\end{theorem}
+
+\section{Verified Canonical-CNF DAG Resolution Verifier}
+\label{sec:verifier}
+
+To make \texttt{Automatable dagResVerifier} capture automating general Resolution without permitting Tseitin extensions, \id{DAGResolutionWordCore} and \id{DAGResolutionVerifier} separate canonical CNF inputs from arbitrary propositional formulas. A deterministic \id{CorePolyTimeFn} state machine \id{isCanonicalCNFWord} validates exact \texttt{encodeFormula cnf.toFormula} bitstrings without extra auxiliary Tseitin gates:
+\begin{itemize}[leftmargin=1.5em]
+  \item On canonical inputs (\texttt{isCanonicalCNFWord x = true}), \id{checkDAGProofWord} demands proof tag \texttt{[false]}, checks \texttt{checkRawCNFW nW cnfW} and \texttt{x == encodeCanonicalFormulaW nW cnfW}, and executes \id{checkDAGStepsRawClean}, a \id{foldl}-bounded \id{CorePolyTimeFn} verifying axiom membership, weakening, and resolution steps in reverse-accumulated clause lists.
+  \item On non-canonical inputs, tag \texttt{[true]} runs \id{checkTseitinRecsW}, verifying linear RPN Tseitin gate-extension records together with a DAG Resolution refutation of the resulting Tseitin CNF, and preserves completeness across all \id{coSatWord} instances.
+\end{itemize}
+
+Constructively in \texttt{[propext, Quot.sound]}, \id{checkDAGStepsRawClean_sound} and \texttt{checkDAGSteps\allowbreak{}RawClean\_\allowbreak{}complete} match binary step words to \texttt{DAGResProof cnf}, and \id{core_checkDAGProofWord} verifies polynomial-time \id{CorePolyTimeFn} computability of \id{checkDAGProofWord}. Wrapping this recognizer via \id{systemToVerifier} yields \id{dagResVerifier} satisfying both \id{dagResVerifier_accepts_cnf_sound} (any accepted word $pf$ on \texttt{encodeFormula cnf.toFormula} yields a true \texttt{DAGResProof cnf} of size $\le |pf|$) and \id{dagResVerifier_complete_cnf} (every \texttt{DAGResProof cnf} compiles to an accepted proof word of linear bit-length).
+
+\section{Atserias--M\"uller \texorpdfstring{$\RREF(F, s)$ and $\ClassNP$-Hardness}{RREF(F, s) and NP-Hardness} of Resolution}
+\label{sec:am20}
+
+With \id{dagResVerifier} established, \id{RRefReflectionCore}, \id{RRefWidthLowerBound}, \texttt{RRefExponential\allowbreak{}LowerBound}, \id{BinarySATToCanonicalCNF}, and \id{ResolutionAutomatabilityHardness} formalize \citet{atserias2020automating}'s relativized reflection reduction.
+
+\subsection{Reflection Formulas \texorpdfstring{$\REF(F, s)$ and $\RREF(F, s)$}{REF(F, s) and RREF(F, s)}}
+
+For an $n$-variable, $m$-clause CNF $F$ and proof-length parameter $s$, \id{RRefReflectionCore} defines six typed propositional variable blocks \id{RRefSym}: assignment bits $D[u, i, b]$, active-variable indicators $V[u, i]$, active-clause indicators $I[u, j]$, left/right parent pointers $L[u, v]$ and $R[u, v]$ (totaling \texttt{refVarCount n m s} variables for \texttt{refCNF F s} via clause blocks $(A_1)$--$(A_{21})$), and $s$ selector variables $P[u]$ added in \texttt{rrefCNF F s} ($\RREF(F, s)$, blocks $(A_1)$--$(A_{24})$). By construction, \texttt{rrefCNF F s} is always unsatisfiable for every $F$: when $F$ is satisfiable, its refutation is short; when $F$ is unsatisfiable, any refutation is exponential in a trade-off width $w$.
+
+\begin{theorem}[Atserias--M\"uller Satisfiable Upper Bound and Unsatisfiable Lower Bounds]
+\label{thm:am-bounds}\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Lemma 11 (Satisfiable upper bound):} If $\alpha$ satisfies $F$, then \texttt{rrefCNF F s} admits an explicit \id{DAGResProof} of size $\le 14(s+1)^2(n+1)^2 + 3(s+1)(m+1) + 20(s+1)$ (\id{rref_sat_upper_bound}, in \texttt{[propext, Quot.sound]}), and literal deduplication (\id{dedupProof}) produces an explicit polynomial-bit-length \id{dagResVerifier} proof word (\id{rref_sat_poly_bound}).
+  \item \emph{Lemma 4 ($\REF$ index-width lower bound):} If $F$ is unsatisfiable and $1 \le n$, $1 \le w$, $6nw \le s \le 2^n$, then every \texttt{DAGResProof (refCNF F s)} contains a step whose clause touches at least $w$ distinct line indices $u \in [s]$ (\texttt{ref\_unsat\_index\_width\_\allowbreak{}lower\_bound}), proved by mapping intervals $B_0, \dots, B_{n-k}$ onto the canonical full binary tree refutation $G^*$ via heap parameterizations \id{treeHeapQ} and \id{RefCond}.
+  \item \emph{Lemma 10 ($\RREF$ exponential size lower bound):} If $F$ is unsatisfiable and $24nw \le s \le 2^n$, then every \texttt{DAGResProof (rrefCNF F s)} satisfies
+  \[
+    4^{w-1} \le 2 \cdot 3^{w-1} \cdot |\pi|
+  \]
+  (\id{rref_unsat_size_lower_bound}), proved via an explicit counting argument over selector bitmasks and variable assignments restricting wide steps into a $\REF(F, |S|)$ instance with $|S| \ge 6nw$.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Polynomial-Time Reduction and Barrier Synthesis}
+
+\id{BinarySATToCanonicalCNF} constructs \id{binWordToCNFW}, a computable \id{CorePolyTimeFn} normalizing arbitrary binary-encoded CNFs into contiguous unary-indexed CNFs satisfying \id{binWordToCNFW_spec}. \id{ResolutionAutomatabilityHardness} builds the deterministic polynomial-time reduction \texttt{amReductionW Cw} setting $w = (C_w + 1)\,k_{\log}$, $n = n_0 + 2w + 20$, and $s = 24nw$, proving \id{core_amReductionW} and \id{amReductionW_spec}. Choosing $C_w$ via an explicit existential witness \id{exists_pow_two_gt_mul_pow} calibrated against the automator's runtime degree $(c, k)$ and universal polynomial bounds (\id{amReductionW_universal_bounds}) forces a size contradiction against $4^{w-1} \le 2 \cdot 3^{w-1} |\pi|$ on unsatisfiable inputs while accepting polynomial-length proofs on satisfiable inputs. \cref{fig:synth} displays the resulting synthesis theorem \id{proof_automatability_barriers_synthesis}.
+
+\begin{figure}[htbp]
+\begin{lstlisting}
+theorem proof_automatability_barriers_synthesis :
+    (∀ V : CookReckhowVerifier, WeaklyAutomatable V ↔ PolyDistinguishesCanonPair V) ∧
+    (∀ {V : CookReckhowVerifier}, WeaklyAutomatable V →
+      ∃ cI kI, ∀ {nA nB nZ : Nat} (split : SplitCNF nA nB nZ) (s : Nat), ...) ∧
+    (∀ {V : CookReckhowVerifier}, SimulatesEF V →
+      (∀ C : CryptoCommitmentPair, ∀ {cRef kRef : Nat}, ... →
+        ¬WeaklyAutomatable V ∧ ¬Automatable V)) ∧
+    (∀ {U : CookReckhowVerifier}, IsPOptimalProofSystem U → Automatable U →
+      ∀ P : ClockedDisjointNPPair, ∃ sep : BWord → Bool,
+        SATCertificate.InP sep ∧ (∀ x, P.A x = true → sep x = false) ∧ (∀ x, P.B x = true → sep x = true)) ∧
+    (Automatable dagResVerifier → SATCertificate.InP SATCertificate.satWord)
+\end{lstlisting}
+\caption{Unified automatability barriers and $\ClassNP$-hardness synthesis in \texttt{PNP/ResolutionAutomatabilityHardness.lean}.}
+\label{fig:synth}
+\end{figure}
+
+\section{Related Work, Formalization Boundaries, and Conclusion}
+\label{sec:limits}
+
+\paragraph{Related Formalizations.}
+As noted in \cref{sec:intro}, \id{cslib-frontier} \citep{barrett2026cslib} formalizes Atserias--Dalmau space--width resolution bounds and Cook--Reckhow optimality, \citet{mantinband2026pequalnp} formalizes Cook--Reckhow systems and Resolution lower bounds, and \citet{beckmann2014parity} study weak automatability via parity games on paper. In classical proof complexity, \citet{krajicek1989propositional} introduced optimal proof systems, \citet{alekhnovich2008resolution} established parameterized intractability, and subsequent work extended \citet{atserias2020automating} to ordered/regular resolution \citep{bell2020automating,buss2024regular}, Cutting Planes \citep{goos2020automating}, algebraic proofs \citep{derezende2021automating}, and $k$-DNF resolution \citep{garlik2024failure}. To our knowledge, no prior formalization in Lean~4 or other interactive theorem provers mechanizes weak automatability, Pudl\'ak's canonical-pair equivalence, Kraj\'i\v{c}ek--Pudl\'ak feasible interpolation, $\EF$ cryptographic non-automatizability, or Atserias--M\"uller's $\RREF(F, s)$ $\ClassNP$-hardness reduction.
+
+\paragraph{Formalization Boundaries.}
+Three scope boundaries apply to these nine modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Deterministic polynomial-time automatability on canonical CNFs.} Theorem \texttt{automating\_\allowbreak{}resolution\_\allowbreak{}is\_np\_hard} formalizes deterministic polynomial-time \id{Automatable} for the canonical-CNF-tagged verifier \id{dagResVerifier}; it does not establish subexponential or quasi-polynomial hardness gaps, nor does it address weak automatizability of Resolution.
+  \item \emph{Computability vs.\ \id{systemToVerifier} existential wrappers.} All algorithmic kernels---\texttt{checkDAGSteps\allowbreak{}RawClean}, \id{isCanonicalCNFWord}, \id{checkDAGProofWord}, \id{rrefCNFW}, \id{binWordToCNFW}, and \id{amReductionW}---are 100\% computable \id{CorePolyTimeFn} definitions in \id{BinarySATToCanonicalCNF} and \texttt{Resolution\allowbreak{}Automatability\allowbreak{}Hardness}. Across the full nine-module stack, 15 of 3,101 declarations (0.5\%) are marked \id{noncomputable} because \id{dagResSystem}, \id{dagResVerifier}, and semantic tree-selection helpers in \id{RRefWidthLowerBound} and \texttt{RRefExponential\allowbreak{}LowerBound} extract witnesses via \id{Classical.choose}.
+  \item \emph{No open complexity conjectures resolved.} Neither $\ClassP \ne \ClassNP$, nor the non-existence of $p$-optimal proof systems, nor unconditional non-automatizability of Resolution or $\EF$ is proved; all separations are explicit implications under standard hypotheses (\texttt{Automatable dagResVerifier}, \id{CryptoCommitmentPair}, or \id{IsPOptimalProofSystem}).
+\end{enumerate}
+
+Grounded in 22,848 lines of verified Lean~4 over shared \id{BinaryMachine} complexity definitions, these nine audited modules deliver an end-to-end formal foundation for proof-complexity automatability barriers and Atserias--M\"uller's $\ClassNP$-hardness of automating Resolution.
+
+\FloatBarrier
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
