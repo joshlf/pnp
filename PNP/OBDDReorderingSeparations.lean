@@ -84,8 +84,7 @@ theorem biksV_pos {t : Nat} (ht : 1 ≤ t) : 1 ≤ biksV t := by
 /-- `4 ≤ biksM t` and `4 ≤ biksL t` whenever `1 ≤ t`. -/
 theorem biksL_ge_four {t : Nat} (ht : 1 ≤ t) : 4 ≤ biksL t := by
   have hV := biksV_pos ht
-  dsimp [biksL, biksM]
-  nlinarith
+  exact Nat.mul_le_mul hV (Nat.mul_le_mul_left 4 hV)
 
 private theorem biksPrime_exists (t : Nat) :
     ∃ p : Nat, Nat.Prime p ∧ 2 * biksL t + 9 ≤ p ∧ p ≤ 2 * (2 * biksL t + 9) := by
@@ -117,6 +116,83 @@ theorem biksPrime_upper (t : Nat) : biksPrime t ≤ 4 * biksL t + 18 := by
 /-- Total Boolean variables in `biksReorderSepCNF t`: `(p - 1) * p` selector variables plus
 `p` slot variables, totaling `p * p`. -/
 def biksNumVars (t : Nat) : Nat := biksPrime t * biksPrime t
+
+private theorem bk_vm_le_numVars {t : Nat} : 1 + biksV t * biksM t ≤ biksNumVars t := by
+  have hp := biksPrime_lower t
+  have hsq : biksPrime t ≤ biksPrime t * biksPrime t := Nat.le_mul_of_pos_right _ (by omega)
+  dsimp [biksNumVars, biksL] at *
+  omega
+
+private theorem bk_numVars_pos {t : Nat} : 0 < biksNumVars t :=
+  Nat.lt_of_lt_of_le (by omega : 0 < 1 + biksV t * biksM t) (bk_vm_le_numVars (t := t))
+
+private theorem bk_m_pos {t : Nat} (ht : 1 ≤ t) : 0 < biksM t := by
+  have := biksV_pos ht; dsimp [biksM]; omega
+
+private theorem bk_slot_idx_lt {V m N : Nat} (hN : 1 + V * m ≤ N) (k : Fin V) (j : Fin m) :
+    1 + k.val * m + j.val < N := by
+  have hmul : (k.val + 1) * m ≤ V * m := Nat.mul_le_mul_right m k.isLt
+  rw [Nat.add_mul, Nat.one_mul] at hmul; have := j.isLt; omega
+
+private abbrev bkMk (s c : Bool) : Fin 4 :=
+  ⟨2 * s.toNat + c.toNat, by cases s <;> cases c <;> decide⟩
+
+private abbrev bkOrd {t : Nat} (ht : 1 ≤ t) :=
+  vertexOrder (biksN t) (biksK t) (biksK_ge_two ht)
+
+private theorem bk_any_fin_lt_succ {m : Nat} (f : Fin m → Bool) (t' : Nat) (ht1 : t' < m) :
+    (((List.finRange m).any fun j => decide (j.val < t') && f j) || f ⟨t', ht1⟩) =
+      (List.finRange m).any fun j => decide (j.val < t' + 1) && f j := by
+  rw [Bool.eq_iff_iff, Bool.or_eq_true, List.any_eq_true, List.any_eq_true]
+  constructor
+  · rintro (⟨j, hj, hc⟩ | hlast)
+    · simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+      exact ⟨j, hj, by simp [hc.2]; omega⟩
+    · exact ⟨⟨t', ht1⟩, List.mem_finRange _, by simp [hlast]⟩
+  · rintro ⟨j, hj, hc⟩
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+    dcases hjt : j.val = t'
+    · right; have : j = ⟨t', ht1⟩ := Fin.ext hjt; simpa [this] using hc.2
+    · left; exact ⟨j, hj, by simp [hc.2]; omega⟩
+
+private theorem bk_any_fin_step {m : Nat} (f : Fin m → Bool) (t' : Nat) (ht1 : t' < m) :
+    (if t' = 0 then f ⟨t', ht1⟩
+      else ((List.finRange m).any fun j => decide (j.val < t') && f j) || f ⟨t', ht1⟩) =
+      (List.finRange m).any fun j => decide (j.val < t' + 1) && f j := by
+  split_ifs with ht0
+  · subst ht0; rw [← bk_any_fin_lt_succ f 0 ht1]; simp
+  · exact bk_any_fin_lt_succ f t' ht1
+
+private theorem bk_bool_rot4 (a b c d : Bool) :
+    ((((a || b) || c) || d) = ((a || (b || d)) || c)) := by
+  cases a <;> cases b <;> cases c <;> cases d <;> rfl
+
+private theorem bk_any_fin_lt_pred {m : Nat} (P : Fin m → Prop) [DecidablePred P]
+    (f : Fin m → Bool) (t' : Nat) (ht1 : t' < m) (hp : P ⟨t', ht1⟩) :
+    (((List.finRange m).any fun j => decide (j.val < t' ∧ P j) && f j) || f ⟨t', ht1⟩) =
+      (List.finRange m).any fun j => decide (j.val < t' + 1 ∧ P j) && f j := by
+  simp only [Bool.decide_and, Bool.and_assoc]
+  simpa only [decide_eq_true hp, Bool.true_and] using
+    bk_any_fin_lt_succ (fun j => decide (P j) && f j) t' ht1
+
+private theorem bk_bool_rot5_a (a b c d e : Bool) :
+    (((a || b) || (c || d)) || e) = true → (((a || b) || c) || (d || e)) = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> decide
+
+private theorem bk_bool_rot5_b (a b c d e : Bool) :
+    (((a || (b || d)) || c) || e) = true → (((a || b) || c) || (d || e)) = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> decide
+
+private theorem bk_all_fin_lt_one {m : Nat} (f : Fin m → Bool) (hm : 0 < m) :
+    ((List.finRange m).all fun j => !decide (j.val < 1) || !f j) = !f ⟨0, hm⟩ := by
+  cases hx : f ⟨0, hm⟩
+  · simp only [Bool.not_false, List.all_eq_true, List.mem_finRange, Bool.or_eq_true,
+      Bool.not_eq_true', decide_eq_false_iff_not, not_lt]
+    intro j _; dcases hj0 : j.val = 0
+    · right; have : j = ⟨0, hm⟩ := Fin.ext hj0; rw [this, hx]
+    · left; omega
+  · simp only [Bool.not_true, List.all_eq_false, Bool.not_eq_true]
+    exact ⟨⟨0, hm⟩, List.mem_finRange _, by simp [hx]⟩
 
 /-- Selector variable `s_{a, b}` (`a : Fin (p - 1)` for nonzero multiplier `a.val + 1`,
 `b : Fin p` for shift). -/
@@ -214,10 +290,7 @@ theorem affineSlot_zmod {t : Nat} (a : Fin (biksPrime t - 1)) (b : Fin (biksPrim
       ((a.val + 1 : Nat) : ZMod (biksPrime t)) *
         ((r.val * biksM t + j.val : Nat) : ZMod (biksPrime t)) +
       (b.val : ZMod (biksPrime t)) := by
-  dsimp [affineSlot]
-  rw [ZMod.natCast_mod]
-  push_cast
-  ring
+  simp [affineSlot, ZMod.natCast_mod]
 
 /-- `affineSlot t a b` is injective on `(r, j)` because `a.val + 1 ≠ 0 (mod p)` and
 `r.val * m + j.val < p`. -/
@@ -446,7 +519,7 @@ private theorem zmod_affine_first_moment (p : Nat) [Fact (Nat.Prime p)]
         (fun b hb => (Finset.mem_filter.mp hb).2)
         (fun b₁ _ b₂ _ h => add_left_cancel h)
         (fun y hy => ⟨y - a * z, Finset.mem_filter.mpr ⟨Finset.mem_univ _, by simpa using hy⟩,
-          by ring⟩)
+          by rw [add_comm, sub_add_cancel]⟩)
     simp [hcard]
   simp_rw [hinner, Finset.sum_const, Finset.card_erase_of_mem (Finset.mem_univ _),
     Finset.card_univ, ZMod.card, smul_eq_mul]
@@ -504,10 +577,10 @@ private theorem zmod_affine_second_moment (p : Nat) [Fact (Nat.Prime p)]
       intro ⟨y₁, y₂⟩
       by_cases h1 : y₁ ∈ S <;> by_cases h2 : y₂ ∈ S <;> simp [h1, h2]
     simp_rw [hsplit, Finset.sum_boole, Nat.cast_id]
-    congr 1
-    ext ⟨y₁, y₂⟩
-    simp [offAll]
-    tauto
+    exact congrArg Finset.card (by
+      ext ⟨y₁, y₂⟩
+      simp only [Finset.mem_filter, offAll, Finset.mem_product, Finset.mem_univ, true_and]
+      exact ⟨fun ⟨hne, h1, h2⟩ => ⟨⟨h1, h2⟩, hne⟩, fun ⟨⟨h1, h2⟩, hne⟩ => ⟨hne, h1, h2⟩⟩)
   rw [hsum]
   let diagS := (S ×ˢ S).filter fun yy : ZMod p × ZMod p => yy.1 = yy.2
   have hdiag_card : diagS.card = S.card := by
@@ -519,10 +592,11 @@ private theorem zmod_affine_second_moment (p : Nat) [Fact (Nat.Prime p)]
       (fun y hy => ⟨(y, y), by simp [diagS, hy], rfl⟩)
   have hpart : ((S ×ˢ S).filter fun yy => yy.1 ≠ yy.2).card + diagS.card = (S ×ˢ S).card := by
     rw [← Finset.card_union_of_disjoint]
-    · congr 1
-      ext ⟨y₁, y₂⟩
-      simp only [Finset.mem_union, Finset.mem_filter, Finset.mem_product, diagS]
-      tauto
+    · exact congrArg Finset.card (by
+        ext ⟨y₁, y₂⟩
+        simp only [Finset.mem_union, Finset.mem_filter, Finset.mem_product, diagS]
+        exact ⟨fun h => h.elim And.left And.left,
+          fun h => (em (y₁ = y₂)).elim (fun e => Or.inr ⟨h, e⟩) (fun e => Or.inl ⟨h, e⟩)⟩)
     · rw [Finset.disjoint_left]
       intro yy h1 h2
       simp only [Finset.mem_filter, diagS] at h1 h2
@@ -531,10 +605,7 @@ private theorem zmod_affine_second_moment (p : Nat) [Fact (Nat.Prime p)]
   rcases Nat.eq_zero_or_pos S.card with hs0 | hspos
   · simp [hs0] at hpart ⊢; exact hpart
   · have hmul : S.card * (S.card - 1) + S.card = S.card * S.card := by
-      have : S.card - 1 + 1 = S.card := Nat.sub_add_cancel hspos
-      calc S.card * (S.card - 1) + S.card
-          = S.card * (S.card - 1 + 1) := by ring
-        _ = S.card * S.card := by rw [this]
+      rw [← Nat.mul_add_one, Nat.sub_add_cancel hspos]
     omega
 
 private theorem chebyshev_var_bound {t : Nat} (ht : 1 ≤ t)
@@ -563,7 +634,7 @@ private theorem chebyshev_var_bound {t : Nat} (ht : 1 ≤ t)
     simp_rw [hhit_eq]; rw [Finset.sum_comm]
     have hinner : ∀ j : Fin m, ∑ ab ∈ pairs, ind ab j = (p - 1) * S.card :=
       fun j => zmod_affine_first_moment p S _
-    simp_rw [hinner, Finset.sum_const, Finset.card_fin, smul_eq_mul]; ring
+    simp_rw [hinner, Finset.sum_const, Finset.card_fin, smul_eq_mul, Nat.mul_assoc]
   have hsum2 : ∑ ab ∈ pairs, (hit ab) ^ 2 =
       m * (p - 1) * S.card + m * (m - 1) * S.card * (S.card - 1) := by
     have hrewrite : ∀ ab, (hit ab) ^ 2 = ∑ j₁ : Fin m, ∑ j₂ : Fin m, ind ab j₁ * ind ab j₂ := by
@@ -599,7 +670,7 @@ private theorem chebyshev_var_bound {t : Nat} (ht : 1 ≤ t)
         exact Finset.sum_congr rfl fun j₂ hj₂ => by simp [(Finset.mem_erase.mp hj₂).1.symm]
       rw [hsplit, Finset.sum_const, Finset.card_erase_of_mem (Finset.mem_univ j₁),
         Finset.card_univ, Fintype.card_fin, smul_eq_mul]
-    simp_rw [hdiag_split, Finset.sum_const, Finset.card_fin, smul_eq_mul]; ring
+    simp_rw [hdiag_split, Finset.sum_const, Finset.card_fin, smul_eq_mul, Nat.mul_add, Nat.mul_assoc]
   have hpairs_card : pairs.card = (p - 1) * p := by
     simp [pairs, Finset.card_product, Finset.card_erase_of_mem (Finset.mem_univ _), ZMod.card]
   have hS_le_p : S.card ≤ p := by have := S.card_le_univ; rwa [ZMod.card] at this
@@ -629,7 +700,7 @@ private theorem chebyshev_var_bound {t : Nat} (ht : 1 ≤ t)
       Finset.sum_le_sum_of_subset_of_nonneg (Finset.filter_subset _ _) fun _ _ _ => sq_nonneg _
     have hterm : ∀ ab ∈ bad, ((p : Int) * (hit ab : Int) - (m * S.card : Int)) ^ 2 =
         ((m : Int) * (S.card : Int)) ^ 2 := fun ab hab => by
-      rw [show hit ab = 0 from (Finset.mem_filter.mp hab).2]; ring
+      rw [show hit ab = 0 from (Finset.mem_filter.mp hab).2, Int.ofNat_zero, mul_zero, zero_sub, neg_sq]
     have h2 : ∑ ab ∈ bad, ((p : Int) * (hit ab : Int) - (m * S.card : Int)) ^ 2 =
         ((bad.card : Nat) : Int) * ((m : Int) * (S.card : Int)) ^ 2 := by
       rw [Finset.sum_congr rfl hterm, Finset.sum_const, nsmul_eq_mul]
@@ -1063,7 +1134,7 @@ private theorem permOfNodupList_symm_getElem {N : Nat} (L : List (Fin N)) (hnod 
 
 private def piABPrefix {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1))
     (b : Fin (biksPrime t)) : List (Fin (biksNumVars t)) :=
-  let ord := vertexOrder (biksN t) (biksK t) (biksK_ge_two ht)
+  let ord := bkOrd ht
   selVar t a b ::
     ((List.finRange (biksV t)).flatMap fun lvl =>
       (List.finRange (biksM t)).map fun j =>
@@ -1080,7 +1151,7 @@ private theorem piABPrefix_length {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t
 
 private theorem piABPrefix_nodup {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1))
     (b : Fin (biksPrime t)) : (piABPrefix ht a b).Nodup := by
-  let ord := vertexOrder (biksN t) (biksK t) (biksK_ge_two ht)
+  let ord := bkOrd ht
   dsimp only [piABPrefix]
   rw [List.nodup_cons]
   refine ⟨?_, ?_⟩
@@ -1205,8 +1276,7 @@ private theorem piABList_length {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t -
 
 private theorem piAB_selVar_rank {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1))
     (b : Fin (biksPrime t)) : ((piAB ht a b).symm (selVar t a b)).val = 0 := by
-  have hp := biksPrime_lower t
-  have hpos : 0 < biksNumVars t := by dsimp [biksNumVars]; nlinarith
+  have hpos : 0 < biksNumVars t := bk_numVars_pos
   have hget : (let L := piABList ht a b; L[0]'(by rw [piABList_length]; exact hpos)) = selVar t a b := by
     simp [piABList, piABPrefix]
   have hr := permOfNodupList_symm_getElem (piABList ht a b) (piABList_nodup ht a b)
@@ -1215,20 +1285,14 @@ private theorem piAB_selVar_rank {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t 
 
 private theorem piAB_slot_rank {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1))
     (b : Fin (biksPrime t)) (lvl : Fin (biksV t)) (j : Fin (biksM t)) :
-    let ord := vertexOrder (biksN t) (biksK t) (biksK_ge_two ht)
+    let ord := bkOrd ht
     ((piAB ht a b).symm (slotVar t (affineSlot t a b (ord lvl) j))).val =
       1 + lvl.val * biksM t + j.val := by
   intro ord
   have hlt_pref : 1 + lvl.val * biksM t + j.val < (piABPrefix ht a b).length := by
-    rw [piABPrefix_length]
-    have hmul : (lvl.val + 1) * biksM t ≤ biksV t * biksM t := Nat.mul_le_mul_right _ lvl.isLt
-    rw [Nat.add_mul, Nat.one_mul] at hmul; have := j.isLt; omega
-  have hlt_N : 1 + lvl.val * biksM t + j.val < biksNumVars t := by
-    have hp := biksPrime_lower t
-    have : 1 + lvl.val * biksM t + j.val < 1 + biksV t * biksM t := by
-      rw [← piABPrefix_length ht a b]; exact hlt_pref
-    have hL : biksV t * biksM t = biksL t := rfl
-    dsimp [biksNumVars]; nlinarith
+    rw [piABPrefix_length]; exact bk_slot_idx_lt (le_refl _) lvl j
+  have hlt_N : 1 + lvl.val * biksM t + j.val < biksNumVars t :=
+    bk_slot_idx_lt bk_vm_le_numVars lvl j
   let f : Fin (biksV t) → List (Fin (biksNumVars t)) := fun l =>
     (List.finRange (biksM t)).map fun j' => slotVar t (affineSlot t a b (ord l) j')
   have hflat := getElem_flatMap_const_len f (biksM t) (fun l => by simp [f])
@@ -1281,7 +1345,7 @@ private theorem piAB_other_not_active {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPri
     rw [Equiv.symm_apply_apply, piAB_selVar_rank ht a b] at hr
     omega
   refine ⟨h1, fun r j heq => ?_⟩
-  let ord := vertexOrder (biksN t) (biksK t) (biksK_ge_two ht)
+  let ord := bkOrd ht
   let lvl := ord.symm r
   have hr_eq : r = ord lvl := (ord.apply_symm_apply r).symm
   rw [hr_eq] at heq
@@ -1359,11 +1423,10 @@ private theorem liftOrOBDD_spec {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t -
     (liftOrOBDD a b D).size = biksM t * D.size + 2 ∧
     ∀ x : Assignment (biksNumVars t),
       evalOBDD (liftOrOBDD a b D) x = (!x (selVar t a b) || evalOBDD D (orPullback t a b x)) := by
-  let ord := vertexOrder (biksN t) (biksK t) (biksK_ge_two ht)
+  let ord := bkOrd ht
   let π := piAB ht a b
   let m := biksM t
-  have hm_ge : 4 ≤ m := by have := biksV_pos ht; dsimp [m, biksM]; omega
-  have hm_pos : 0 < m := by omega
+  have hm_pos : 0 < m := bk_m_pos ht
   let D' := liftOrOBDD a b D
   have hD_sz := liftOrOBDD_size a b D
   obtain ⟨hrootD, hnodesD⟩ := wellOrderedOBDD_iff.mp hord
@@ -1536,12 +1599,9 @@ private theorem liftOrOBDD_spec {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t -
         refine ⟨⟨⟨by omega, ?_⟩, ?_⟩, ?_⟩
         · have hmul : (D.root + 1) * m ≤ D.nodes.length * m := Nat.mul_le_mul_right m hrootD
           rw [Nat.add_mul, Nat.one_mul] at hmul; omega
-        · have hp := biksPrime_lower t
-          have hN_pos : 0 < biksNumVars t := by dsimp [biksNumVars]; nlinarith
-          exact hN_pos
+        · exact bk_numVars_pos
         · have hre := hrank_entry D.root hrootD
-          have hp := biksPrime_lower t
-          have hN_pos : 0 < biksNumVars t := by dsimp [biksNumVars]; nlinarith
+          have hN_pos : 0 < biksNumVars t := bk_numVars_pos
           rcases hndr : D.nodes.getD D.root .falseSink with _ | _ | ⟨rr, _, _⟩ <;>
             rw [hndr] at hre
           · rw [hre]; exact hN_pos
@@ -1555,22 +1615,17 @@ private theorem liftOrOBDD_spec {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t -
       (evalOBDDNodes x D'.nodes []).getD (i * m + (m - 1)) false =
         (evalOBDDNodes y D.nodes []).getD i false := by
     refine nat_strong_ind fun i ih hi => ?_
+    have hlt_node : ∀ k < m, i * m + k < D'.nodes.length := fun k hk => by
+      dsimp [D', liftOrOBDD]; rw [List.length_append, hbody_len]
+      have hm1 := Nat.mul_le_mul_right m hi; rw [Nat.succ_mul] at hm1; omega
     rw [evalOBDDNodes_getD_step y D.nodes hi (hwfD.2 i hi)]
     rcases hnd : D.nodes.getD i .falseSink with _ | _ | ⟨r, lo, hi_c⟩
-    · have hlt_i : i * m + (m - 1) < D'.nodes.length := by
-        dsimp [D', liftOrOBDD]; rw [List.length_append, hbody_len]
-        have hm1 : (i + 1) * m ≤ D.nodes.length * m := Nat.mul_le_mul_right m hi
-        rw [Nat.add_mul, Nat.one_mul] at hm1; omega
+    · have hlt_i := hlt_node (m - 1) (by omega)
       rw [evalOBDDNodes_getD_step x D'.nodes hlt_i (hwfD'.2 _ hlt_i),
-        hget_body i (m - 1) hi (by omega), liftOrBlock_getD a b i (m - 1) (by omega), hnd]
-      rfl
-    · have hlt_i : i * m + (m - 1) < D'.nodes.length := by
-        dsimp [D', liftOrOBDD]; rw [List.length_append, hbody_len]
-        have hm1 : (i + 1) * m ≤ D.nodes.length * m := Nat.mul_le_mul_right m hi
-        rw [Nat.add_mul, Nat.one_mul] at hm1; omega
+        hget_body i (m - 1) hi (by omega), liftOrBlock_getD a b i (m - 1) (by omega), hnd]; rfl
+    · have hlt_i := hlt_node (m - 1) (by omega)
       rw [evalOBDDNodes_getD_step x D'.nodes hlt_i (hwfD'.2 _ hlt_i),
-        hget_body i (m - 1) hi (by omega), liftOrBlock_getD a b i (m - 1) (by omega), hnd]
-      rfl
+        hget_body i (m - 1) hi (by omega), liftOrBlock_getD a b i (m - 1) (by omega), hnd]; rfl
     · have hwo := hwfD.2 i hi
       rw [hnd] at hwo
       simp only [OBDDNode.wfAt, Bool.and_eq_true, decide_eq_true_eq] at hwo
@@ -1587,10 +1642,7 @@ private theorem liftOrOBDD_spec {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t -
         induction k with
         | zero =>
             intro hk0
-            have hlt_i : i * m + 0 < D'.nodes.length := by
-              dsimp [D', liftOrOBDD]; rw [List.length_append, hbody_len]
-              have hm1 : (i + 1) * m ≤ D.nodes.length * m := Nat.mul_le_mul_right m hi
-              rw [Nat.add_mul, Nat.one_mul] at hm1; omega
+            have hlt_i := hlt_node 0 hk0
             rw [evalOBDDNodes_getD_step x D'.nodes hlt_i (hwfD'.2 _ hlt_i),
               hget_body i 0 hi hk0, liftOrBlock_getD a b i 0 hk0, hnd]
             simp only [Nat.sub_zero, ↓reduceIte, OBDDNode.evalStep]
@@ -1612,10 +1664,7 @@ private theorem liftOrOBDD_spec {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t -
             simp only [hany_last]
         | succ k' ihk =>
             intro hk1
-            have hlt_i : i * m + (k' + 1) < D'.nodes.length := by
-              dsimp [D', liftOrOBDD]; rw [List.length_append, hbody_len]
-              have hm1 : (i + 1) * m ≤ D.nodes.length * m := Nat.mul_le_mul_right m hi
-              rw [Nat.add_mul, Nat.one_mul] at hm1; omega
+            have hlt_i := hlt_node (k' + 1) hk1
             rw [evalOBDDNodes_getD_step x D'.nodes hlt_i (hwfD'.2 _ hlt_i),
               hget_body i (k' + 1) hi hk1, liftOrBlock_getD a b i (k' + 1) hk1, hnd]
             simp only [Nat.add_eq_zero_iff, one_ne_zero,
@@ -1694,20 +1743,8 @@ private theorem evalBiksBlock_negPref_all {t : Nat} (a : Fin (biksPrime t - 1))
 private theorem evalBiksBlock_negPref_one {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1))
     (b : Fin (biksPrime t)) (x : Assignment (biksNumVars t)) (r : Fin (biksV t)) :
     evalBiksBlock a b x r (.negPref 1) =
-      !x (slotVar t (affineSlot t a b r ⟨0, by have := biksV_pos ht; dsimp [biksM]; omega⟩)) := by
-  dsimp only [evalBiksBlock]
-  cases hx : x (slotVar t (affineSlot t a b r ⟨0, by have := biksV_pos ht; dsimp [biksM]; omega⟩))
-  · simp only [Bool.not_false, eq_iff_iff, iff_true, List.all_eq_true, List.mem_finRange,
-      Bool.or_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, not_lt]
-    intro j _
-    dcases hj0 : j.val = 0
-    · right
-      have : j = ⟨0, by have := biksV_pos ht; dsimp [biksM]; omega⟩ := Fin.ext hj0
-      rw [this, hx]
-    · left; omega
-  · simp only [Bool.not_true, eq_iff_iff, iff_false, Bool.not_eq_true, List.all_eq_false]
-    refine ⟨⟨0, by have := biksV_pos ht; dsimp [biksM]; omega⟩, List.mem_finRange _, ?_⟩
-    simp [hx]
+      !x (slotVar t (affineSlot t a b r ⟨0, bk_m_pos ht⟩)) := by
+  exact bk_all_fin_lt_one (fun j => x (slotVar t (affineSlot t a b r j))) (bk_m_pos ht)
 
 private theorem evalBiksBlock_negPref_succ {t : Nat} (a : Fin (biksPrime t - 1))
     (b : Fin (biksPrime t)) (x : Assignment (biksNumVars t)) (r : Fin (biksV t))
@@ -1747,9 +1784,9 @@ private def blockSpecStep {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1))
     let k := (lvl.val - 1) / m
     let jVal := (lvl.val - 1) % m
     have hk_lt : k < biksV t := Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact hlt)
-    have hm_pos : 0 < m := by have := biksV_pos ht; dsimp [m, biksM]; omega
+    have hm_pos : 0 < m := bk_m_pos ht
     have hj_lt : jVal < m := Nat.mod_lt _ hm_pos
-    let ord := vertexOrder (biksN t) (biksK t) (biksK_ge_two ht)
+    let ord := bkOrd ht
     let r := ord ⟨k, hk_lt⟩
     let j : Fin m := ⟨jVal, hj_lt⟩
     if r ∈ fixedPos then
@@ -1782,29 +1819,20 @@ private theorem finRange_split_piAB {t : Nat} (ht : 1 ≤ t) :
     let V := biksV t
     let m := biksM t
     let N := biksNumVars t
-    have h0 : 0 < N := by have := biksPrime_lower t; dsimp [N, biksNumVars]; nlinarith
-    have hVm : 1 + V * m ≤ N := by
-      have hp := biksPrime_lower t
-      have hL : V * m = biksL t := rfl
-      dsimp [N, biksNumVars]; nlinarith
+    have h0 : 0 < N := bk_numVars_pos
+    have hVm : 1 + V * m ≤ N := bk_vm_le_numVars
     List.finRange N =
       [⟨0, h0⟩] ++
       ((List.finRange V).flatMap fun k =>
         (List.finRange m).map fun j =>
-          (⟨1 + k.val * m + j.val, by
-            have hk := k.isLt; have hj := j.isLt
-            have hmul : (k.val + 1) * m ≤ V * m := Nat.mul_le_mul_right m hk
-            rw [Nat.add_mul, Nat.one_mul] at hmul; omega⟩ : Fin N)) ++
+          (⟨1 + k.val * m + j.val, bk_slot_idx_lt hVm k j⟩ : Fin N)) ++
       ((List.finRange (N - (1 + V * m))).map fun d =>
         (⟨1 + V * m + d.val, by omega⟩ : Fin N)) := by
   intro V m N h0 hVm
-  have hm_pos : 0 < m := by have := biksV_pos ht; dsimp [m, biksM]; omega
+  have hm_pos : 0 < m := bk_m_pos ht
   let blk (k : Fin V) : List (Fin N) :=
     (List.finRange m).map fun j =>
-      ⟨1 + k.val * m + j.val, by
-        have hk := k.isLt; have hj := j.isLt
-        have hmul : (k.val + 1) * m ≤ V * m := Nat.mul_le_mul_right m hk
-        rw [Nat.add_mul, Nat.one_mul] at hmul; omega⟩
+      ⟨1 + k.val * m + j.val, bk_slot_idx_lt hVm k j⟩
   have hblk_len : ∀ k, (blk k).length = m := fun k => by simp [blk]
   have hmid_len : ((List.finRange V).flatMap blk).length = V * m := by
     rw [List.length_flatMap]
@@ -1904,16 +1932,13 @@ private theorem blockSpecOBDD_spec {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime 
   let V := biksV t
   let m := biksM t
   let N := biksNumVars t
-  let ord := vertexOrder (biksN t) (biksK t) (biksK_ge_two ht)
+  let ord := bkOrd ht
   let step : Fin 4 → Fin N → Fin 4 := fun st lvl =>
     blockSpecStep ht a b fixedPos fixedNeg blocks lvl st (x (piAB ht a b lvl))
-  let mk (s c : Bool) : Fin 4 := ⟨2 * s.toNat + c.toNat, by cases s <;> cases c <;> decide⟩
-  have h0 : 0 < N := by have := biksPrime_lower t; dsimp [N, biksNumVars]; nlinarith
-  have hVm : 1 + V * m ≤ N := by
-    have hp := biksPrime_lower t
-    have hL : V * m = biksL t := rfl
-    dsimp [N, biksNumVars]; nlinarith
-  have hm_pos : 0 < m := by have := biksV_pos ht; dsimp [m, biksM]; omega
+  let mk := bkMk
+  have h0 : 0 < N := bk_numVars_pos
+  have hVm : 1 + V * m ≤ N := bk_vm_le_numVars
+  have hm_pos : 0 < m := bk_m_pos ht
   have hsplit := finRange_split_piAB ht
   dsimp only at hsplit
   rw [hsplit, List.foldl_append, List.foldl_append]
@@ -1947,10 +1972,7 @@ private theorem blockSpecOBDD_spec {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime 
     dsimp only; omega
   let midFold := (((List.finRange V).flatMap fun k =>
     (List.finRange m).map fun j =>
-      (⟨1 + k.val * m + j.val, by
-        have hk := k.isLt; have hj := j.isLt
-        have hmul : (k.val + 1) * m ≤ V * m := Nat.mul_le_mul_right m hk
-        rw [Nat.add_mul, Nat.one_mul] at hmul; omega⟩ : Fin N))).foldl step (mk (!x (selVar t a b)) false)
+      (⟨1 + k.val * m + j.val, bk_slot_idx_lt hVm k j⟩ : Fin N))).foldl step (mk (!x (selVar t a b)) false)
   let rEval (r : Fin V) : Bool :=
     if r ∈ fixedPos then
       (List.finRange m).any fun j => x (slotVar t (affineSlot t a b r j))
@@ -1962,17 +1984,11 @@ private theorem blockSpecOBDD_spec {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime 
       | some (_, kind) => evalBiksBlock a b x r kind
   have hslice : ∀ (k : Fin V) (sat : Bool),
       ((List.finRange m).map fun j =>
-        (⟨1 + k.val * m + j.val, by
-          have hk := k.isLt; have hj := j.isLt
-          have hmul : (k.val + 1) * m ≤ V * m := Nat.mul_le_mul_right m hk
-          rw [Nat.add_mul, Nat.one_mul] at hmul; omega⟩ : Fin N)).foldl step (mk sat false) =
+        (⟨1 + k.val * m + j.val, bk_slot_idx_lt hVm k j⟩ : Fin N)).foldl step (mk sat false) =
         mk (sat || rEval (ord k)) false := by
     intro k sat
     let r := ord k
-    let fLvl (j : Fin m) : Fin N := ⟨1 + k.val * m + j.val, by
-      have hk := k.isLt; have hj := j.isLt
-      have hmul : (k.val + 1) * m ≤ V * m := Nat.mul_le_mul_right m hk
-      rw [Nat.add_mul, Nat.one_mul] at hmul; omega⟩
+    let fLvl (j : Fin m) : Fin N := ⟨1 + k.val * m + j.val, bk_slot_idx_lt hVm k j⟩
     have hstep_at : ∀ (j : Fin m) (s c : Bool),
         step (mk s c) (fLvl j) =
           let bt := x (slotVar t (affineSlot t a b r j))
@@ -1997,11 +2013,8 @@ private theorem blockSpecOBDD_spec {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime 
       dsimp only [blockSpecStep]
       have hne0 : (fLvl j).val ≠ 0 := by dsimp [fLvl]; omega
       have hlt_sub : (fLvl j).val - 1 < biksV t * biksM t := by
-        dsimp [fLvl, m]
-        have hk := k.isLt; have hj := j.isLt
-        have hmul : (k.val + 1) * biksM t ≤ biksV t * biksM t := Nat.mul_le_mul_right _ hk
-        rw [Nat.add_mul, Nat.one_mul] at hmul
-        dsimp only [V, m] at hmul hj ⊢; omega
+        have hlt := bk_slot_idx_lt (le_refl (1 + biksV t * biksM t)) k j
+        dsimp [fLvl, m]; omega
       have hsub : (fLvl j).val - 1 = k.val * biksM t + j.val := by
         dsimp [fLvl, m]; omega
       have hdiv : ((fLvl j).val - 1) / biksM t = k.val := by
@@ -2093,18 +2106,7 @@ private theorem blockSpecOBDD_spec {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime 
             rw [hstep_at ⟨t', ht1⟩ _ false]
             simp only [hp, ↓reduceIte]
             rw [Bool.or_assoc]
-            apply congrArg (fun s => mk (sat || s) false)
-            rw [Bool.eq_iff_iff, Bool.or_eq_true, List.any_eq_true, List.any_eq_true]
-            constructor
-            · rintro (⟨j, hj, hc⟩ | hlast)
-              · simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
-                exact ⟨j, hj, by simp [hc.2]; omega⟩
-              · exact ⟨⟨t', ht1⟩, List.mem_finRange _, by simp [hlast]⟩
-            · rintro ⟨j, hj, hc⟩
-              simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
-              dcases hjt : j.val = t'
-              · right; have : j = ⟨t', ht1⟩ := Fin.ext hjt; simpa [this] using hc.2
-              · left; exact ⟨j, hj, by simp [hc.2]; omega⟩
+            exact congrArg (fun s => mk (sat || s) false) (bk_any_fin_lt_succ _ t' ht1)
           · dcases hn : (List.finRange m).any (fun j => decide ((r, j) ∈ fixedNeg)) = true
             · simp only [hp, hn, ↓reduceIte]
               rw [hstep_at ⟨t', ht1⟩ _ false]
@@ -2112,18 +2114,8 @@ private theorem blockSpecOBDD_spec {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime 
               dcases hjt_in : (r, (⟨t', ht1⟩ : Fin m)) ∈ fixedNeg
               · simp only [hjt_in, ↓reduceIte]
                 rw [Bool.or_assoc]
-                apply congrArg (fun s => mk (sat || s) false)
-                rw [Bool.eq_iff_iff, Bool.or_eq_true, List.any_eq_true, List.any_eq_true]
-                constructor
-                · rintro (⟨j, hj, hc⟩ | hlast)
-                  · simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
-                    exact ⟨j, hj, by simp [hc.1.2, hc.2]; omega⟩
-                  · exact ⟨⟨t', ht1⟩, List.mem_finRange _, by simp [hjt_in, hlast]⟩
-                · rintro ⟨j, hj, hc⟩
-                  simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
-                  dcases hjt : j.val = t'
-                  · right; have : j = ⟨t', ht1⟩ := Fin.ext hjt; simpa [this] using hc.2
-                  · left; exact ⟨j, hj, by simp [hc.1.2, hc.2]; omega⟩
+                exact congrArg (fun s => mk (sat || s) false)
+                  (bk_any_fin_lt_pred (fun j => (r, j) ∈ fixedNeg) _ t' ht1 hjt_in)
               · simp only [hjt_in, ↓reduceIte]
                 have hnone_blk : blocks.find? (fun p => decide (p.1 = r)) = none := by
                   rw [List.find?_eq_none]
@@ -2169,34 +2161,7 @@ private theorem blockSpecOBDD_spec {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime 
                       simp only [hlt_ne_m, ↓reduceIte]
                       rw [hstep_at ⟨t', ht1⟩ _ _]
                       simp only [hp, hjt_not, ↓reduceIte, hfind]
-                      have hcur_eq : (if t' = 0 then x (slotVar t (affineSlot t a b r ⟨t', ht1⟩)) else
-                          ((List.finRange m).any fun j =>
-                            decide (j.val < t') && x (slotVar t (affineSlot t a b r j))) ||
-                            x (slotVar t (affineSlot t a b r ⟨t', ht1⟩))) =
-                          (List.finRange m).any fun j =>
-                            decide (j.val < t' + 1) && x (slotVar t (affineSlot t a b r j)) := by
-                        dcases ht0 : t' = 0
-                        · subst ht0
-                          simp only [↓reduceIte]
-                          cases hx0 : x (slotVar t (affineSlot t a b r ⟨0, ht1⟩))
-                          · rw [eq_comm, List.any_eq_false]
-                            intro j _; dcases hj0 : j.val = 0
-                            · have : j = ⟨0, ht1⟩ := Fin.ext hj0; rw [this, hx0]; simp
-                            · simp [show ¬(j.val < 1) by omega]
-                          · rw [eq_comm, List.any_eq_true]
-                            exact ⟨⟨0, ht1⟩, List.mem_finRange _, by simp [hx0]⟩
-                        · simp only [ht0, ↓reduceIte]
-                          rw [Bool.eq_iff_iff, Bool.or_eq_true, List.any_eq_true, List.any_eq_true]
-                          constructor
-                          · rintro (⟨j, hj, hc⟩ | hlast)
-                            · simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
-                              exact ⟨j, hj, by simp [hc.2]; omega⟩
-                            · exact ⟨⟨t', ht1⟩, List.mem_finRange _, by simp [hlast]⟩
-                          · rintro ⟨j, hj, hc⟩
-                            simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
-                            dcases hjt : j.val = t'
-                            · right; have : j = ⟨t', ht1⟩ := Fin.ext hjt; simpa [this] using hc.2
-                            · left; exact ⟨j, hj, by simp [hc.2]; omega⟩
+                      have hcur_eq := bk_any_fin_step (fun j => x (slotVar t (affineSlot t a b r j))) t' ht1
                       rw [hcur_eq]
                   | negPref L =>
                       have hmem_p : (r, BiksBlockKind.negPref L) ∈ blocks := by
@@ -2217,19 +2182,8 @@ private theorem blockSpecOBDD_spec {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime 
                           have hpos1 : decide (t' + 1 > 0) = true := decide_eq_true (Nat.succ_pos t')
                           rw [hpos1, Bool.true_and]
                           dcases ht0 : t' = 0
-                          · subst ht0
-                            simp only [↓reduceIte]
-                            cases hx0 : x (slotVar t (affineSlot t a b r ⟨0, ht1⟩))
-                            · rw [eq_comm]
-                              simp only [Bool.not_false, List.all_eq_true, List.mem_finRange,
-                                  Bool.or_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, not_lt]
-                              intro j _; dcases hj0 : j.val = 0
-                              · right; have : j = ⟨0, ht1⟩ := Fin.ext hj0; rw [this, hx0]
-                              · left; omega
-                            · rw [eq_comm]
-                              simp only [Bool.not_true, Bool.false_eq_true, iff_false,
-                                  Bool.not_eq_true, List.all_eq_false]
-                              exact ⟨⟨0, ht1⟩, List.mem_finRange _, by simp [hx0]⟩
+                          · subst ht0; simp only [↓reduceIte]
+                            exact (bk_all_fin_lt_one (fun j => x (slotVar t (affineSlot t a b r j))) ht1).symm
                           · have hpos0 : decide (t' > 0) = true := decide_eq_true (Nat.pos_of_ne_zero ht0)
                             simp only [ht0, ↓reduceIte, hpos0, Bool.true_and]
                             rw [Bool.eq_iff_iff, Bool.and_eq_true, List.all_eq_true, List.all_eq_true]
@@ -2273,11 +2227,9 @@ private theorem blockSpecOBDD_spec {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime 
     dsimp only [rEval]
     dsimp only [r]
     dcases hp : ord k ∈ fixedPos
-    · simp only [hp, ↓reduceIte]
-      congr 3; funext j; simp [j.isLt]
+    · simp only [hp, ↓reduceIte, Fin.isLt, decide_true, Bool.true_and]
     · dcases hn : (List.finRange m).any (fun j => decide ((ord k, j) ∈ fixedNeg)) = true
-      · simp only [hp, hn, ↓reduceIte]
-        congr 3; funext j; simp [j.isLt]
+      · simp only [hp, hn, ↓reduceIte, Fin.isLt, true_and]
       · have hhn : ((List.finRange m).any fun j => decide ((ord k, j) ∈ fixedNeg)) = false :=
           Bool.eq_false_iff.mpr hn
         simp only [hp, hhn, Bool.false_eq_true, ↓reduceIte]
@@ -2289,9 +2241,7 @@ private theorem blockSpecOBDD_spec {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime 
               have hs := List.find?_some hfind
               simpa using hs
             cases kind with
-            | posOr =>
-                simp only [↓reduceIte, evalBiksBlock]
-                congr 3; funext j; simp [j.isLt]
+            | posOr => simp only [↓reduceIte, evalBiksBlock, Fin.isLt, decide_true, Bool.true_and]; rfl
             | negPref L =>
                 have hmem_p : (ord k, BiksBlockKind.negPref L) ∈ blocks := by
                   rw [← heq_r']; exact List.mem_of_find?_eq_some hfind
@@ -2302,10 +2252,7 @@ private theorem blockSpecOBDD_spec {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime 
   have hmid_fold : ∀ (ls : List (Fin V)) (sat : Bool),
       ((ls.flatMap fun k =>
         (List.finRange m).map fun j =>
-          (⟨1 + k.val * m + j.val, by
-            have hk := k.isLt; have hj := j.isLt
-            have hmul : (k.val + 1) * m ≤ V * m := Nat.mul_le_mul_right m hk
-            rw [Nat.add_mul, Nat.one_mul] at hmul; omega⟩ : Fin N)).foldl step (mk sat false)) =
+          (⟨1 + k.val * m + j.val, bk_slot_idx_lt hVm k j⟩ : Fin N)).foldl step (mk sat false)) =
         mk (sat || ls.any fun k => rEval (ord k)) false := by
     intro ls
     induction ls with
@@ -2621,9 +2568,18 @@ private theorem biksLitToBlock_hlen {t : Nat} (ht : 1 ≤ t) (rest : Clause (bik
   cases sg
   · simp only [biksLitToBlock, Bool.false_eq_true, ↓reduceIte, Prod.mk.injEq,
       BiksBlockKind.negPref.injEq] at hl
-    have hm_pos : 1 ≤ biksM t := by have := biksV_pos ht; dsimp [biksM]; omega
+    have hm_pos : 1 ≤ biksM t := bk_m_pos ht
     exact ⟨hm_pos.trans_eq hl.2, hl.2.symm.le⟩
   · simp [biksLitToBlock] at hl
+
+private theorem biksLitToBlock_cons_hlen {t : Nat} (ht : 1 ≤ t) {r : Fin (biksV t)}
+    {rest : Clause (biksV t)} {len0 : Nat} (h0 : 1 ≤ len0 ∧ len0 ≤ biksM t)
+    (r' : Fin (biksV t)) (len : Nat)
+    (hm : (r', BiksBlockKind.negPref len) ∈ (r, BiksBlockKind.negPref len0) :: rest.map biksLitToBlock) :
+    1 ≤ len ∧ len ≤ biksM t := by
+  rcases List.mem_cons.mp hm with heq | htl
+  · cases heq; exact h0
+  · exact biksLitToBlock_hlen ht rest htl
 
 private def biksNegLoop {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1))
     (b : Fin (biksPrime t)) (fixedPos : List (Fin (biksV t)))
@@ -2652,17 +2608,13 @@ private def biksNegLoop {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1))
       have hspec1 := blockSpecOBDD_spec_clean ht a b fixedPos (fixedNeg ++ [(r, j0)])
         (rest.map biksLitToBlock) hnod_base (fun _ _ hm => biksLitToBlock_hlen ht rest hm)
       have hspec2 := blockSpecOBDD_spec_clean ht a b fixedPos fixedNeg
-        ((r, .negPref 1) :: rest.map biksLitToBlock) hnod_tgt (fun r' len hm => by
-          rcases List.mem_cons.mp hm with heq | htl
-          · cases heq; exact ⟨le_rfl, h0⟩
-          · exact biksLitToBlock_hlen ht rest htl)
+        ((r, .negPref 1) :: rest.map biksLitToBlock) hnod_tgt (biksLitToBlock_cons_hlen ht ⟨le_rfl, h0⟩)
       refine ⟨(Pbase j0).1.weaken hspec2.1 fun x hx => ?_, ?_⟩
       · rw [hspec1.2.2 x] at hx
         rw [hspec2.2.2 x]
-        simp only [List.any_append, List.any_cons, List.any_nil, Bool.or_false,
-          Bool.or_eq_true, j0] at hx ⊢
-        rw [evalBiksBlock_negPref_one ht a b x r]
-        tauto
+        simp only [List.any_append, List.any_cons, List.any_nil, Bool.or_false, j0,
+          evalBiksBlock_negPref_one ht a b x r] at hx ⊢
+        exact bk_bool_rot5_a _ _ _ _ _ hx
       · rw [ConjSubproof.weaken_size, hspec2.2.1, Nat.one_mul]
         exact Nat.add_le_add_right (Pbase j0).2 _
   | k + 1, hk1 => by
@@ -2680,17 +2632,11 @@ private def biksNegLoop {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1))
           ((r, .negPref (k + 2)) :: rest.map biksLitToBlock).map Prod.fst).Nodup := by
         simpa only [List.map_cons, biksLitToBlock_fst, List.append_assoc] using hnod
       have hspec1 := blockSpecOBDD_spec_clean ht a b fixedPos fixedNeg
-        ((r, .negPref (k + 1)) :: rest.map biksLitToBlock) hnod_1 (fun r' len hm => by
-          rcases List.mem_cons.mp hm with heq | htl
-          · cases heq; exact ⟨Nat.succ_pos _, hk⟩
-          · exact biksLitToBlock_hlen ht rest htl)
+        ((r, .negPref (k + 1)) :: rest.map biksLitToBlock) hnod_1 (biksLitToBlock_cons_hlen ht ⟨Nat.succ_pos _, hk⟩)
       have hspec2 := blockSpecOBDD_spec_clean ht a b fixedPos (fixedNeg ++ [(r, jk1)])
         (rest.map biksLitToBlock) hnod_2 (fun _ _ hm => biksLitToBlock_hlen ht rest hm)
       have hspec3 := blockSpecOBDD_spec_clean ht a b fixedPos fixedNeg
-        ((r, .negPref (k + 2)) :: rest.map biksLitToBlock) hnod_3 (fun r' len hm => by
-          rcases List.mem_cons.mp hm with heq | htl
-          · cases heq; exact ⟨Nat.succ_pos _, hk1⟩
-          · exact biksLitToBlock_hlen ht rest htl)
+        ((r, .negPref (k + 2)) :: rest.map biksLitToBlock) hnod_3 (biksLitToBlock_cons_hlen ht ⟨Nat.succ_pos _, hk1⟩)
       refine ⟨Pprev.1.combine (Pbase jk1).1 hspec3.1 fun x hx1 hx2 => ?_, ?_⟩
       · rw [hspec1.2.2 x] at hx1
         rw [hspec2.2.2 x] at hx2
@@ -2764,7 +2710,7 @@ private def deriveOrClauseAcc {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1
         rw [List.any_append, hp]
         simp only [List.any_append, List.any_cons, List.any_nil, Bool.or_false,
           biksPosLits, List.any_map, Function.comp_def, Lit.eval, beq_true]
-        rw [Bool.eq_iff_iff]; simp only [Bool.or_eq_true]; tauto
+        exact bk_bool_rot4 _ _ _ _
       have hnod' : ((fixedPos ++ [r]) ++ fixedNeg.map Prod.fst ++ rest.map Lit.var).Nodup :=
         nodup_move_fst (by simpa only [List.map_cons, List.append_assoc] using hnod)
       have Psub := deriveOrClauseAcc ht a b rest (fixedPos ++ [r]) fixedNeg
@@ -2784,8 +2730,8 @@ private def deriveOrClauseAcc {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1
       · rw [hspec1.2.2 x] at hx
         rw [hspec2.2.2 x]
         simp only [List.map_cons, List.any_append, List.any_cons, List.any_nil, Bool.or_false,
-          biksLitToBlock, evalBiksBlock, Bool.or_eq_true] at hx ⊢
-        tauto
+          biksLitToBlock, evalBiksBlock] at hx ⊢
+        exact bk_bool_rot5_b _ _ _ _ _ hx
       · rw [ConjSubproof.weaken_size, hspec2.2.1]
         let negK := (rest.filter (fun l => !l.sign)).length
         have hfil : ((⟨r, true⟩ :: rest : Clause (biksV t)).filter (fun l => !l.sign)).length =
@@ -2802,7 +2748,7 @@ private def deriveOrClauseAcc {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1
               Nat.add_le_add_left hS1 _
           _ = (biksM t + 1) ^ negK * (rest.length + 1 + 2) * S := by ring
   | ⟨r, false⟩ :: rest, fixedPos, fixedNeg, prefCl, hmem, hpref, hnod => by
-      have hm_pos : 0 < biksM t := by have := biksV_pos ht; dsimp [biksM]; omega
+      have hm_pos : 0 < biksM t := bk_m_pos ht
       have hnod_r : (fixedPos ++ fixedNeg.map Prod.fst ++ (r :: rest.map Lit.var)).Nodup := by
         simpa only [List.map_cons, List.append_assoc] using hnod
       set S := 4 * (biksNumVars t + 1)
@@ -2822,7 +2768,7 @@ private def deriveOrClauseAcc {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1
               (fixedNeg ++ [(r, j)]).any (fun p => !x (slotVar t (affineSlot t a b p.1 p.2)))) := by
           intro x; dsimp only [Clause.eval] at hpref ⊢; rw [List.any_append, hpref x]
           simp only [List.any_append, List.any_cons, List.any_nil, Bool.or_false, Lit.eval, beq_false]
-          rw [Bool.eq_iff_iff]; simp only [Bool.or_eq_true]; tauto
+          rw [Bool.or_assoc]
         have hnod' : (fixedPos ++ (fixedNeg ++ [(r, j)]).map Prod.fst ++ rest.map Lit.var).Nodup := by
           rw [List.map_append, List.map_cons, List.map_nil]; exact nodup_move_mid hnod_r
         deriveOrClauseAcc ht a b rest fixedPos (fixedNeg ++ [(r, j)]) pref' hmem' hpref' hnod'
@@ -2861,7 +2807,7 @@ private def deriveOrClause {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1))
     { P : ConjSubproof (piAB ht a b) (biksReorderSepCNF t)
       (liftOrOBDD a b (clauseOBDD (vertexOrder (biksN t) (biksK t) (biksK_ge_two ht)) cl)) //
       P.totalSize ≤ (biksM t + 1) ^ 3 * 24 * (biksNumVars t + 1) } := by
-  let ord := vertexOrder (biksN t) (biksK t) (biksK_ge_two ht)
+  let ord := bkOrd ht
   have hmem_base : ∀ c' ∈ orifyClauseAcc t a b [⟨selVar t a b, false⟩] cl,
       c' ∈ biksReorderSepCNF t := fun c' hc' =>
     List.mem_cons_of_mem _ (List.mem_flatMap.mpr ⟨a, List.mem_finRange _,
@@ -2869,7 +2815,7 @@ private def deriveOrClause {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1))
   have hspec_tgt := liftOrOBDD_spec ht a b (wellOrdered_clauseOBDD ord cl)
   have hV_le : biksV t + 1 ≤ biksNumVars t + 1 := by
     have hp := biksPrime_lower t
-    have hm_pos : 1 ≤ biksM t := by have := biksV_pos ht; dsimp [biksM]; omega
+    have hm_pos : 1 ≤ biksM t := bk_m_pos ht
     have hL : biksV t ≤ biksL t := Nat.le_mul_of_pos_right _ hm_pos
     have hpp : biksPrime t ≤ biksPrime t * biksPrime t := Nat.le_mul_of_pos_right _ (by omega)
     dsimp only [biksNumVars]; omega
@@ -2879,7 +2825,8 @@ private def deriveOrClause {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1))
     have hmul : biksM t * ((biksV t + 1) * 2) ≤ biksM t * (2 * (biksNumVars t + 1)) :=
       Nat.mul_le_mul_left _ (by omega)
     calc biksM t * ((biksV t + 1) * 2) + 2 ≤ biksM t * (2 * (biksNumVars t + 1)) + 2 := by omega
-      _ ≤ 2 * biksM t * (biksNumVars t + 1) + 2 * (biksNumVars t + 1) := by nlinarith
+      _ ≤ 2 * biksM t * (biksNumVars t + 1) + 2 * (biksNumVars t + 1) := by
+          rw [← Nat.mul_assoc, Nat.mul_comm (biksM t) 2]; exact Nat.add_le_add_left (by omega) _
       _ = 2 * (biksM t + 1) * (biksNumVars t + 1) := by ring
   have hm_pow3 : biksM t + 1 ≤ (biksM t + 1) ^ 3 :=
     calc biksM t + 1 = (biksM t + 1) ^ 1 := (Nat.pow_one _).symm
@@ -2898,7 +2845,7 @@ private def deriveOrClause {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1))
     · rw [ConjSubproof.ofAxiom_size]
       calc _ ≤ 2 * (biksM t + 1) * (biksNumVars t + 1) := hlt_sz
         _ ≤ 2 * (biksM t + 1) ^ 3 * (biksNumVars t + 1) := by gcongr
-        _ = (biksM t + 1) ^ 3 * 2 * (biksNumVars t + 1) := by ring
+        _ = (biksM t + 1) ^ 3 * 2 * (biksNumVars t + 1) := by rw [Nat.mul_comm 2]
         _ ≤ (biksM t + 1) ^ 3 * 24 * (biksNumVars t + 1) := by gcongr; decide
   · simp only [Bool.eq_false_iff.mpr hpos, Bool.false_eq_true, ↓reduceIte] at hshape
     obtain ⟨hnod, hlen, hneg⟩ := hshape
@@ -2908,13 +2855,12 @@ private def deriveOrClause {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1))
             x (slotVar t (affineSlot t a b r j))) ||
           ([] : List (Fin (biksV t) × Fin (biksM t))).any (fun p =>
             !x (slotVar t (affineSlot t a b p.1 p.2)))) := fun x => by simp [Clause.eval, Lit.eval]
-    have hnod0 : (([] : List (Fin (biksV t))) ++
-        ([] : List (Fin (biksV t) × Fin (biksM t))).map Prod.fst ++ cl.map Lit.var).Nodup := by
-      simpa using hnod
-    have Pblk := deriveOrClauseAcc ht a b cl [] [] [⟨selVar t a b, false⟩] hmem_base hpref0 hnod0
-    have hnod_blk : ([] ++ ([] : List (Fin (biksV t) × Fin (biksM t))).map Prod.fst ++
+    have Pblk := deriveOrClauseAcc ht a b cl [] [] [⟨selVar t a b, false⟩] hmem_base hpref0
+      (by simpa only [List.nil_append, List.map_nil] using hnod)
+    have hnod_blk : (([] : List (Fin (biksV t))) ++
+        ([] : List (Fin (biksV t) × Fin (biksM t))).map Prod.fst ++
         (cl.map biksLitToBlock).map Prod.fst).Nodup := by
-      simpa only [biksLitToBlock_fst, List.append_assoc, List.nil_append, List.map_nil] using hnod0
+      simpa only [biksLitToBlock_fst, List.nil_append, List.map_nil] using hnod
     have hspec_blk := blockSpecOBDD_spec_clean ht a b [] [] (cl.map biksLitToBlock) hnod_blk
       (fun _ _ hm => biksLitToBlock_hlen ht cl hm)
     refine ⟨Pblk.1.weaken hspec_tgt.1 fun x hx => ?_, ?_⟩
@@ -2992,7 +2938,7 @@ private def biksLiftStep {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1))
   | .axiomClause cl D, hvs => by
       simp only [OBDDConjStep.isValid, Bool.and_eq_true, decide_eq_true_eq] at hvs
       obtain ⟨⟨hcl, hD⟩, himp⟩ := hvs
-      let ord := vertexOrder (biksN t) (biksK t) (biksK_ge_two ht)
+      let ord := bkOrd ht
       have Pcl := deriveOrClause ht a b cl hcl
       let off := st.steps.length
       let s₁ := Pcl.1.steps.map (shiftConjStep off)
@@ -3005,7 +2951,7 @@ private def biksLiftStep {t : Nat} (ht : 1 ≤ t) (a : Fin (biksPrime t - 1))
         simpa [s₁, off] using obddConjStepsValid_shift (piAB ht a b) (biksReorderSepCNF t)
           Pcl.1.steps (st.steps.map OBDDConjStep.obdd) [] Pcl.1.valid
       have hmap₁ : s₁.map OBDDConjStep.obdd = Pcl.1.steps.map OBDDConjStep.obdd := by
-        dsimp only [s₁]; rw [List.map_map]; congr 1; funext u; exact shiftConjStep_obdd _ u
+        dsimp only [s₁]; rw [List.map_map]; exact List.map_congr_left fun u _ => shiftConjStep_obdd _ u
       have hposCl : 0 < Pcl.1.steps.length := List.length_pos_of_ne_nil Pcl.1.nonempty
       have hlCl : let xs := st.steps.map OBDDConjStep.obdd ++ s₁.map OBDDConjStep.obdd
           xs[off + Pcl.1.steps.length - 1]? = some (liftOrOBDD a b (clauseOBDD ord cl)) := by
@@ -3162,38 +3108,41 @@ private theorem biksPair_negSel_reorder {t : Nat} (ht : 1 ≤ t) (a : Fin (biksP
           ((biksM t + 1) ^ 3 * 24 * (biksNumVars t + 1) + biksM t + 2) +
           (2 * biksNumVars t ^ 2 + 2) * (2 * (biksNumVars t + 1)) := by
   let N := biksNumVars t
-  let Pab := biksLiftToNegSel ht a b
-  let ext₁ := Pab.1.steps.map (shiftConjToReorderStep (piAB ht a b) prev.length)
+  obtain ⟨Pab, hPab⟩ := biksLiftToNegSel ht a b
+  let ext₁ := Pab.steps.map (shiftConjToReorderStep (piAB ht a b) prev.length)
   have hv₁ : obddReorderStepsValid (biksReorderSepCNF t) prev ext₁ = true := by
     simpa [ext₁] using obddReorderStepsValid_shiftConj (piAB ht a b) (biksReorderSepCNF t)
-      Pab.1.steps prev [] Pab.1.valid
-  have hpos := List.length_pos_of_ne_nil Pab.1.nonempty
+      Pab.steps prev [] Pab.valid
+  have hpos := List.length_pos_of_ne_nil Pab.nonempty
   have hmap_l : ext₁.map OBDDReorderStep.line =
-      Pab.1.steps.map fun s => (⟨piAB ht a b, s.obdd⟩ : OrderedOBDD N) := by
-    dsimp only [ext₁]; rw [List.map_map]; congr 1; funext s; simp [shiftConjToReorderStep_line]
+      Pab.steps.map fun s => (⟨piAB ht a b, s.obdd⟩ : OrderedOBDD N) := by
+    dsimp only [ext₁]; rw [List.map_map]
+    exact List.map_congr_left fun s _ => by simp [shiftConjToReorderStep_line]
   have hget₁ : let xs := prev ++ ext₁.map OBDDReorderStep.line
-      xs[prev.length + Pab.1.steps.length - 1]? =
+      xs[prev.length + Pab.steps.length - 1]? =
         some ⟨piAB ht a b, clauseOBDD (piAB ht a b) [⟨selVar t a b, false⟩]⟩ := by
     dsimp only; rw [List.getElem?_append_right (by omega),
-      show prev.length + Pab.1.steps.length - 1 - prev.length = Pab.1.steps.length - 1 by omega,
+      show prev.length + Pab.steps.length - 1 - prev.length = Pab.steps.length - 1 by omega,
       hmap_l, List.getElem?_map, List.getElem?_eq_getElem (by omega)]
-    simp [← List.getLast_eq_getElem Pab.1.nonempty, Pab.1.last_eq]
+    simp [← List.getLast_eq_getElem Pab.nonempty, Pab.last_eq]
   let F : Equiv.Perm (Fin N) → OBDD N := fun ord => clauseOBDD ord [⟨selVar t a b, false⟩]
   obtain ⟨ext₂, _, hv₂, hlast₂, _, hsz₂⟩ := reorderFamily_along_adjSwapChain (biksReorderSepCNF t)
     F (2 * (N + 1)) (fun ord => wellOrdered_clauseOBDD ord _)
     (fun ord => by dsimp [F]; rw [clauseOBDD_size, Nat.mul_comm])
     (fun ord₁ ord₂ x => by dsimp [F]; rw [evalOBDD_clauseOBDD, evalOBDD_clauseOBDD])
     (piAB ht a b) (Equiv.refl (Fin N)) (prev ++ ext₁.map OBDDReorderStep.line)
-    (prev.length + Pab.1.steps.length - 1) (F (piAB ht a b)) hget₁ (wellOrdered_clauseOBDD _ _) (fun _ => rfl)
-  refine ⟨ext₁ ++ ext₂, by simp [ext₁, Pab.1.nonempty],
+    (prev.length + Pab.steps.length - 1) (F (piAB ht a b)) hget₁ (wellOrdered_clauseOBDD _ _) (fun _ => rfl)
+  refine ⟨ext₁ ++ ext₂, by simp [ext₁, Pab.nonempty],
     by rw [obddReorderStepsValid_append, hv₁, hv₂]; rfl,
     by simpa [List.map_append, List.append_assoc] using hlast₂, ?_⟩
-  have hsz₁ : (Pab.1.steps.map (shiftConjToReorderStep (piAB ht a b) prev.length)).foldl
-      (fun acc s => acc + s.obdd.size) 0 = Pab.1.totalSize := by
+  have hsz₁ : (Pab.steps.map (shiftConjToReorderStep (piAB ht a b) prev.length)).foldl
+      (fun acc s => acc + s.obdd.size) 0 = Pab.totalSize := by
     dsimp only [ConjSubproof.totalSize]; rw [foldl_size_map]
-    congr 1; funext acc s; simp [OBDDReorderStep.obdd, shiftConjToReorderStep_line]
-  have hPab := Pab.2; dsimp only [ext₁]; rw [foldl_size_append, hsz₁]
-  have hring : (2 * N ^ 2 + 2) * (2 * (N + 1)) = 2 * (N + 1) + (2 * N ^ 2 + 1) * (2 * (N + 1)) := by ring
+    exact congrArg (fun f => List.foldl f 0 Pab.steps) (funext fun acc => funext fun s => by
+      simp [OBDDReorderStep.obdd, shiftConjToReorderStep_line])
+  dsimp only [ext₁]; rw [foldl_size_append, hsz₁]
+  have hring : (2 * N ^ 2 + 2) * (2 * (N + 1)) = 2 * (N + 1) + (2 * N ^ 2 + 1) * (2 * (N + 1)) := by
+    rw [show 2 * N ^ 2 + 2 = 1 + (2 * N ^ 2 + 1) by omega, Nat.add_mul, Nat.one_mul]
   dsimp only [N] at hsz₂ hring; omega
 
 private theorem biksReorderPeel {t : Nat} (ht : 1 ≤ t) :
@@ -3337,7 +3286,7 @@ private theorem biksReorder_size_arith {t V PsmSz n k m p N plen finSz : Nat}
     have hpair1 : PsmSz * ((m + 1) ^ 3 * 24 * (N + 1) + m + 2) +
         (2 * N ^ 2 + 3) * (2 * (N + 1)) ≤ 10 ^ 9 * V1 ^ 13 :=
       calc _ ≤ 251 * 10 ^ 6 * V1 ^ 13 + 52 * 10 ^ 7 * V1 ^ 13 := Nat.add_le_add hterm1 hreord
-        _ = 771 * 10 ^ 6 * V1 ^ 13 := by ring
+        _ = 771 * 10 ^ 6 * V1 ^ 13 := by omega
         _ ≤ 10 ^ 9 * V1 ^ 13 := Nat.mul_le_mul_right _ (by omega)
     have hall : plen * (PsmSz * ((m + 1) ^ 3 * 24 * (N + 1) + m + 2) +
         (2 * N ^ 2 + 3) * (2 * (N + 1))) ≤ 441 * 10 ^ 9 * V1 ^ 17 :=
@@ -3346,12 +3295,12 @@ private theorem biksReorder_size_arith {t V PsmSz n k m p N plen finSz : Nat}
     have hs1 : 2 * (N + 1) + 1 ≤ 10 ^ 4 * V1 ^ 17 :=
       calc 2 * (N + 1) + 1 ≤ 2 * (441 * V1 ^ 4) + V1 ^ 4 :=
             Nat.add_le_add (Nat.mul_le_mul_left 2 hN_le) (Nat.one_le_pow _ _ (by dsimp [V1]; omega))
-        _ = 883 * V1 ^ 4 := by ring
+        _ = 883 * V1 ^ 4 := by omega
         _ ≤ 10 ^ 4 * V1 ^ 17 := Nat.mul_le_mul (by omega) (Nat.pow_le_pow_right (by dsimp [V1]; omega) (by omega))
     calc finSz ≤ (2 * (N + 1) + 1) + plen * (PsmSz * ((m + 1) ^ 3 * 24 * (N + 1) + m + 2) +
             (2 * N ^ 2 + 3) * (2 * (N + 1))) := by omega
       _ ≤ 10 ^ 4 * V1 ^ 17 + 441 * 10 ^ 9 * V1 ^ 17 := Nat.add_le_add hs1 hall
-      _ = (10 ^ 4 + 441 * 10 ^ 9) * V1 ^ 17 := by ring
+      _ = (10 ^ 4 + 441 * 10 ^ 9) * V1 ^ 17 := (Nat.add_mul _ _ _).symm
       _ ≤ 10 ^ 12 * V1 ^ 17 := Nat.mul_le_mul_right _ (by omega)
   refine ⟨hB1, ?_⟩
   have hV_t : V1 ≤ 10 ^ 5 * (t + 1) ^ 16 := by
@@ -3372,7 +3321,7 @@ private theorem biksReorder_size_arith {t V PsmSz n k m p N plen finSz : Nat}
     calc V1 = n + (n + 1) * (k + 1) + n * (k - 1) + n * n + 1 := by dsimp [V1]; omega
       _ ≤ 256 * T ^ 16 + 514 * T ^ 16 + 512 * T ^ 16 + 65536 * T ^ 16 + T ^ 16 := by
           have : 1 ≤ T ^ 16 := Nat.one_le_pow _ _ hT; omega
-      _ = 66819 * T ^ 16 := by ring
+      _ = 66819 * T ^ 16 := by omega
       _ ≤ 10 ^ 5 * T ^ 16 := Nat.mul_le_mul_right _ (by omega)
   have hpow10 : 10 ^ 12 * (10 ^ 5) ^ 17 = 10 ^ 97 := by rw [← Nat.pow_mul, ← Nat.pow_add]
   have hpowt_gen : ∀ k : Nat, 16 * 17 = k → ((t + 1) ^ 16) ^ 17 = (t + 1) ^ k := by intro k hk; rw [← hk, Nat.pow_mul]

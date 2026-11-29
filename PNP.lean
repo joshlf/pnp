@@ -432,6 +432,13 @@ import PNP.ProofComplexityGeneratorsCore
 import PNP.PudlakCuttingPlanesLowerBound
 import PNP.PudlakFinitisticConsistencyBounds
 import PNP.PudlakRealMonotoneCore
+import PNP.QBFFregeAC0Compile
+import PNP.QBFFregeCircuitStrategy
+import PNP.QBFFregeGenuineTransfer
+import PNP.QBFFregeHierarchySim
+import PNP.QBFFregeParitySeparation
+import PNP.QBFFregeReverseTransfer
+import PNP.QBFFregeStrategyCore
 import PNP.QBFProofComplexityCore
 import PNP.QBFStrategyAndSeparations
 import PNP.QBFStrategyLowerBounds

@@ -1,7 +1,19 @@
-✔ [3364/3369] Built PNP.StabbingPlanesCore (41s)
-✔ [3365/3369] Built PNP.StabbingPlanesTseitinAndPHP (25s)
-✔ [3366/3369] Built PNP.StabbingPlanesLowerBounds (12s)
-✔ [3367/3369] Built PNP (3.8s)
-ℹ [3368/3369] Built PNP.AxiomAudit (145s)
-info: PNP/AxiomAudit.lean:554:0: AXIOM_AUDIT_OK declarations=200986 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3369 jobs).
+✔ [3359/3376] Built PNP.TC0FregeCore (23s)
+✔ [3360/3376] Built PNP.QBFFregeStrategyCore (13s)
+✔ [3361/3376] Built PNP.OBDDReorderingSeparations (39s)
+✔ [3362/3376] Built PNP.TC0FregeParitySim (44s)
+✔ [3363/3376] Built PNP.TC0FregeSimulations (49s)
+✔ [3364/3376] Built PNP.RazborovPCPHPLowerBound (21s)
+✔ [3365/3376] Built PNP.QBFFregeParitySeparation (28s)
+✔ [3366/3376] Built PNP.QBFFregeAC0Compile (17s)
+✔ [3367/3376] Built PNP.StabbingPlanesCore (47s)
+✔ [3368/3376] Built PNP.QBFFregeHierarchySim (16s)
+✔ [3369/3376] Built PNP.QBFFregeCircuitStrategy (20s)
+✔ [3370/3376] Built PNP.StabbingPlanesTseitinAndPHP (24s)
+✔ [3371/3376] Built PNP.StabbingPlanesLowerBounds (11s)
+✔ [3372/3376] Built PNP.QBFFregeReverseTransfer (43s)
+✔ [3373/3376] Built PNP.QBFFregeGenuineTransfer (6.3s)
+✔ [3374/3376] Built PNP (3.0s)
+ℹ [3375/3376] Built PNP.AxiomAudit (135s)
+info: PNP/AxiomAudit.lean:561:0: AXIOM_AUDIT_OK declarations=204130 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3376 jobs).

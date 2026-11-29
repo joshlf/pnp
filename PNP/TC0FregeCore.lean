@@ -119,17 +119,9 @@ theorem xorList_eq_countTrue_mod2 {α : Type} (p : α → Bool) :
   | [] => rfl
   | x :: xs => by
       simp only [DAGResolutionWidthSize.xorList, countTrue_cons, xorList_eq_countTrue_mod2 p xs]
-      rcases Nat.mod_two_eq_zero_or_one (countTrue p xs) with h0 | h1
-      · have hd : decide (countTrue p xs % 2 = 1) = false := decide_eq_false (by omega)
-        rcases Bool.eq_false_or_eq_true (p x) with hp | hp
-        · have hmod : (1 + countTrue p xs) % 2 = 1 := by omega
-          simp only [hp, ↓reduceIte, hd, hmod]; rfl
-        · simp only [hp, Bool.false_eq_true, ↓reduceIte, Nat.zero_add, h0]; rfl
-      · have hd : decide (countTrue p xs % 2 = 1) = true := decide_eq_true h1
-        rcases Bool.eq_false_or_eq_true (p x) with hp | hp
-        · have hmod : (1 + countTrue p xs) % 2 = 0 := by omega
-          simp only [hp, ↓reduceIte, hd, hmod]; rfl
-        · simp only [hp, Bool.false_eq_true, ↓reduceIte, Nat.zero_add, h1]; rfl
+      rcases Bool.eq_false_or_eq_true (p x) with hp | hp <;>
+        rcases Nat.mod_two_eq_zero_or_one (countTrue p xs) with hm | hm <;>
+        simp [Nat.add_mod, hp, hm]
 
 /-- Unbounded-fan-in propositional threshold formulas (`TC⁰`-Frege / `PKT` syntax) over `n`
 variables: Boolean variables, constants, negation, unbounded conjunction/disjunction, and exact
@@ -167,36 +159,27 @@ end
 
 mutual
   private theorem pktFormula_eq_of_beq {n : Nat} (φ ψ : PKTFormula n)
-      (h : pktFormulaBeq φ ψ = true) : φ = ψ :=
-    match φ, ψ, h with
-    | .var u, .var v, h => congrArg PKTFormula.var (of_decide_eq_true h)
-    | .const a, .const b, h => congrArg PKTFormula.const (beq_iff_eq.mp h)
-    | .neg a, .neg b, h => congrArg PKTFormula.neg (pktFormula_eq_of_beq a b h)
-    | .andList fs, .andList gs, h => congrArg PKTFormula.andList (pktFormula_eq_of_beqList fs gs h)
-    | .orList fs, .orList gs, h => congrArg PKTFormula.orList (pktFormula_eq_of_beqList fs gs h)
-    | .th k₁ fs, .th k₂ gs, h => by
-        dsimp only [pktFormulaBeq] at h
-        rw [Bool.and_eq_true] at h
-        rw [of_decide_eq_true h.1, pktFormula_eq_of_beqList fs gs h.2]
-    | .var _, .const _, h | .var _, .neg _, h | .var _, .andList _, h | .var _, .orList _, h
-    | .var _, .th _ _, h | .const _, .var _, h | .const _, .neg _, h | .const _, .andList _, h
-    | .const _, .orList _, h | .const _, .th _ _, h | .neg _, .var _, h | .neg _, .const _, h
-    | .neg _, .andList _, h | .neg _, .orList _, h | .neg _, .th _ _, h | .andList _, .var _, h
-    | .andList _, .const _, h | .andList _, .neg _, h | .andList _, .orList _, h
-    | .andList _, .th _ _, h | .orList _, .var _, h | .orList _, .const _, h | .orList _, .neg _, h
-    | .orList _, .andList _, h | .orList _, .th _ _, h | .th _ _, .var _, h | .th _ _, .const _, h
-    | .th _ _, .neg _, h | .th _ _, .andList _, h | .th _ _, .orList _, h => by cases h
+      (h : pktFormulaBeq φ ψ = true) : φ = ψ := by
+    cases φ <;> cases ψ
+    case var.var u v => exact congrArg PKTFormula.var (of_decide_eq_true h)
+    case const.const a b => exact congrArg PKTFormula.const (beq_iff_eq.mp h)
+    case neg.neg a b => exact congrArg PKTFormula.neg (pktFormula_eq_of_beq a b h)
+    case andList.andList fs gs => exact congrArg PKTFormula.andList (pktFormula_eq_of_beqList fs gs h)
+    case orList.orList fs gs => exact congrArg PKTFormula.orList (pktFormula_eq_of_beqList fs gs h)
+    case th.th k₁ fs k₂ gs =>
+      have h' := (Bool.and_eq_true _ _).mp h
+      rw [of_decide_eq_true h'.1, pktFormula_eq_of_beqList fs gs h'.2]
+    all_goals cases h
   termination_by structural φ
 
   private theorem pktFormula_eq_of_beqList {n : Nat} (fs gs : List (PKTFormula n))
-      (h : pktFormulaBeqList fs gs = true) : fs = gs :=
-    match fs, gs, h with
-    | [], [], _ => rfl
-    | f :: fs, g :: gs, h => by
-        dsimp only [pktFormulaBeqList] at h
-        rw [Bool.and_eq_true] at h
-        rw [pktFormula_eq_of_beq f g h.1, pktFormula_eq_of_beqList fs gs h.2]
-    | [], _ :: _, h | _ :: _, [], h => by cases h
+      (h : pktFormulaBeqList fs gs = true) : fs = gs := by
+    cases fs <;> cases gs
+    case nil.nil => rfl
+    case cons.cons f fs g gs =>
+      have h' := (Bool.and_eq_true _ _).mp h
+      rw [pktFormula_eq_of_beq f g h'.1, pktFormula_eq_of_beqList fs gs h'.2]
+    all_goals cases h
   termination_by structural fs
 end
 
@@ -737,6 +720,12 @@ theorem pktStepsValid_append {n : Nat} (cnf : CNF n) (prev : List (PKTSequent n)
   | nil => simp only [List.nil_append, pktStepsValid, pktRun, Bool.true_and]
   | cons s ss ih => simp only [List.cons_append, pktStepsValid, pktRun, ih, Bool.and_assoc]
 
+private theorem prev_eval {n : Nat} {a : Assignment n} {prev : List (PKTSequent n)}
+    (hprev : ∀ S ∈ prev, S.eval a = true) {i : Nat} {S : PKTSequent n}
+    (h : decide (prev[i]? = some S) = true) :
+    (∀ φ ∈ S.lhs, φ.eval a = true) → ∃ ψ ∈ S.rhs, ψ.eval a = true :=
+  (PKTSequent.eval_eq_true_iff a S).mp (hprev S (List.mem_of_getElem? (of_decide_eq_true h)))
+
 /-- Local semantic soundness of a single valid `PKTStep n`. -/
 theorem PKTStep.sound {n : Nat} {cnf : CNF n} {prev : List (PKTSequent n)} {s : PKTStep n}
     (hv : s.isValid cnf prev = true) {a : Assignment n}
@@ -766,48 +755,30 @@ theorem PKTStep.sound {n : Nat} {cnf : CNF n} {prev : List (PKTSequent n)} {s : 
           obtain ⟨ψ, hψ, hev⟩ := hS fun φ hφ => hall φ (hL φ hφ)
           exact ⟨ψ, hR ψ hψ, hev⟩
   | cut i j φ Γ Δ =>
-      dsimp only [PKTStep.isValid] at hv
-      rw [Bool.and_eq_true] at hv
-      have h1 := (PKTSequent.eval_eq_true_iff a _).mp
-        (hprev _ (List.mem_of_getElem? (of_decide_eq_true hv.1)))
-      have h2 := (PKTSequent.eval_eq_true_iff a _).mp
-        (hprev _ (List.mem_of_getElem? (of_decide_eq_true hv.2)))
-      intro hall
-      obtain ⟨ψ, hψ, hev⟩ := h1 hall
+      dsimp only [PKTStep.isValid] at hv; rw [Bool.and_eq_true] at hv
+      have h1 := prev_eval hprev hv.1; have h2 := prev_eval hprev hv.2
+      intro hall; obtain ⟨ψ, hψ, hev⟩ := h1 hall
       rcases List.mem_cons.mp hψ with rfl | hrest
-      · exact h2 fun γ hγ => by
-          rcases List.mem_cons.mp hγ with rfl | hγ'
-          · exact hev
-          · exact hall γ hγ'
+      · exact h2 fun γ hγ => (List.mem_cons.mp hγ).elim (· ▸ hev) (hall γ)
       · exact ⟨ψ, hrest, hev⟩
   | negL i φ Γ Δ =>
-      have h1 := (PKTSequent.eval_eq_true_iff a _).mp
-        (hprev _ (List.mem_of_getElem? (of_decide_eq_true hv)))
-      intro hall
+      have h1 := prev_eval hprev hv; intro hall
       have hneg := hall (.neg φ) List.mem_cons_self
       obtain ⟨ψ, hψ, hev⟩ := h1 fun γ hγ => hall γ (List.mem_cons_of_mem _ hγ)
       rcases List.mem_cons.mp hψ with rfl | hrest
       · dsimp only [PKTFormula.eval] at hneg; rw [hev] at hneg; cases hneg
       · exact ⟨ψ, hrest, hev⟩
   | negR i φ Γ Δ =>
-      have h1 := (PKTSequent.eval_eq_true_iff a _).mp
-        (hprev _ (List.mem_of_getElem? (of_decide_eq_true hv)))
-      intro hall
+      have h1 := prev_eval hprev hv; intro hall
       cases hφ : φ.eval a with
       | false => exact ⟨.neg φ, List.mem_cons_self, by simp [PKTFormula.eval, hφ]⟩
       | true =>
-          obtain ⟨ψ, hψ, hev⟩ := h1 fun γ hγ => by
-            rcases List.mem_cons.mp hγ with rfl | hγ'
-            · exact hφ
-            · exact hall γ hγ'
+          obtain ⟨ψ, hψ, hev⟩ := h1 fun γ hγ => (List.mem_cons.mp hγ).elim (· ▸ hφ) (hall γ)
           exact ⟨ψ, List.mem_cons_of_mem _ hψ, hev⟩
   | andL i k fs Γ Δ =>
-      dsimp only [PKTStep.isValid] at hv
-      rw [Bool.and_eq_true] at hv
+      dsimp only [PKTStep.isValid] at hv; rw [Bool.and_eq_true] at hv
       have hk : k < fs.length := of_decide_eq_true hv.1
-      have h1 := (PKTSequent.eval_eq_true_iff a _).mp
-        (hprev _ (List.mem_of_getElem? (of_decide_eq_true hv.2)))
-      intro hall
+      have h1 := prev_eval hprev hv.2; intro hall
       have hand := hall (.andList fs) List.mem_cons_self
       rw [PKTFormula.eval, PKTFormula.evalAnd_eq_all, List.all_eq_true] at hand
       exact h1 fun γ hγ => by
@@ -816,11 +787,9 @@ theorem PKTStep.sound {n : Nat} {cnf : CNF n} {prev : List (PKTSequent n)} {s : 
           exact hand _ (List.getElem_mem hk)
         · exact hall γ (List.mem_cons_of_mem _ hγ')
   | andR idxs fs Γ Δ =>
-      dsimp only [PKTStep.isValid] at hv
-      rw [Bool.and_eq_true] at hv
+      dsimp only [PKTStep.isValid] at hv; rw [Bool.and_eq_true] at hv
       have hlen : idxs.length = fs.length := of_decide_eq_true hv.1
-      have hzip := List.all_eq_true.mp hv.2
-      intro hall
+      have hzip := List.all_eq_true.mp hv.2; intro hall
       cases hfs : fs.all (PKTFormula.eval a) with
       | true =>
           exact ⟨.andList fs, List.mem_cons_self, by
@@ -830,38 +799,26 @@ theorem PKTStep.sound {n : Nat} {cnf : CNF n} {prev : List (PKTSequent n)} {s : 
           obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hf_mem
           have hz : (idxs[k]'(by omega), fs[k]'hk) ∈ idxs.zip fs := by
             rw [List.mem_iff_getElem]; exact ⟨k, by simp [hlen, hk], by simp⟩
-          have hp := (PKTSequent.eval_eq_true_iff a _).mp
-            (hprev _ (List.mem_of_getElem? (of_decide_eq_true (hzip _ hz))))
-          obtain ⟨ψ, hψ, hev⟩ := hp hall
+          obtain ⟨ψ, hψ, hev⟩ := prev_eval hprev (hzip _ hz) hall
           rcases List.mem_cons.mp hψ with rfl | hrest
           · rw [hf_ev] at hev; cases hev
           · exact ⟨ψ, List.mem_cons_of_mem _ hrest, hev⟩
   | orL idxs fs Γ Δ =>
-      dsimp only [PKTStep.isValid] at hv
-      rw [Bool.and_eq_true] at hv
+      dsimp only [PKTStep.isValid] at hv; rw [Bool.and_eq_true] at hv
       have hlen : idxs.length = fs.length := of_decide_eq_true hv.1
-      have hzip := List.all_eq_true.mp hv.2
-      intro hall
+      have hzip := List.all_eq_true.mp hv.2; intro hall
       have hor := hall (.orList fs) List.mem_cons_self
       rw [PKTFormula.eval, PKTFormula.evalOr_eq_any, List.any_eq_true] at hor
       obtain ⟨f, hf_mem, hf_ev⟩ := hor
       obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hf_mem
       have hz : (idxs[k]'(by omega), fs[k]'hk) ∈ idxs.zip fs := by
         rw [List.mem_iff_getElem]; exact ⟨k, by simp [hlen, hk], by simp⟩
-      have hp := (PKTSequent.eval_eq_true_iff a _).mp
-        (hprev _ (List.mem_of_getElem? (of_decide_eq_true (hzip _ hz))))
-      exact hp fun γ hγ => by
-        rcases List.mem_cons.mp hγ with rfl | hγ'
-        · exact hf_ev
-        · exact hall γ (List.mem_cons_of_mem _ hγ')
+      exact prev_eval (S := { lhs := fs[k] :: Γ, rhs := Δ }) hprev (hzip _ hz) fun γ hγ => by
+        rcases List.mem_cons.mp hγ with rfl | hγ'; exact hf_ev; exact hall γ (List.mem_cons_of_mem _ hγ')
   | orR i k fs Γ Δ =>
-      dsimp only [PKTStep.isValid] at hv
-      rw [Bool.and_eq_true] at hv
+      dsimp only [PKTStep.isValid] at hv; rw [Bool.and_eq_true] at hv
       have hk : k < fs.length := of_decide_eq_true hv.1
-      have h1 := (PKTSequent.eval_eq_true_iff a _).mp
-        (hprev _ (List.mem_of_getElem? (of_decide_eq_true hv.2)))
-      intro hall
-      obtain ⟨ψ, hψ, hev⟩ := h1 hall
+      intro hall; obtain ⟨ψ, hψ, hev⟩ := prev_eval hprev hv.2 hall
       rcases List.mem_cons.mp hψ with rfl | hrest
       · refine ⟨.orList fs, List.mem_cons_self, ?_⟩
         rw [PKTFormula.eval, PKTFormula.evalOr_eq_any, List.any_eq_true]
@@ -871,38 +828,23 @@ theorem PKTStep.sound {n : Nat} {cnf : CNF n} {prev : List (PKTSequent n)} {s : 
   | thZeroR fs =>
       intro _; exact ⟨.th 0 fs, List.mem_cons_self, PKTFormula.eval_th_zero a fs⟩
   | thEmptyL k =>
-      intro hall
-      have hth := hall (.th (k + 1) []) List.mem_cons_self
+      intro hall; have hth := hall (.th (k + 1) []) List.mem_cons_self
       rw [PKTFormula.eval_th_succ_nil] at hth; cases hth
   | thConsL i j k φ fs Γ Δ =>
-      dsimp only [PKTStep.isValid] at hv
-      rw [Bool.and_eq_true] at hv
-      have h1 := (PKTSequent.eval_eq_true_iff a _).mp
-        (hprev _ (List.mem_of_getElem? (of_decide_eq_true hv.1)))
-      have h2 := (PKTSequent.eval_eq_true_iff a _).mp
-        (hprev _ (List.mem_of_getElem? (of_decide_eq_true hv.2)))
-      intro hall
+      dsimp only [PKTStep.isValid] at hv; rw [Bool.and_eq_true] at hv
+      have h1 := prev_eval hprev hv.1; have h2 := prev_eval hprev hv.2; intro hall
       have hth := hall (.th (k + 1) (φ :: fs)) List.mem_cons_self
       rw [PKTFormula.eval_th_succ_cons, Bool.or_eq_true, Bool.and_eq_true] at hth
       rcases hth with ⟨hφ, htk⟩ | htk1
       · exact h1 fun γ hγ => by
-          rcases List.mem_cons.mp hγ with rfl | hγ₁
+          rcases List.mem_cons.mp hγ with rfl | h₁
           · exact hφ
-          · rcases List.mem_cons.mp hγ₁ with rfl | hγ₂
-            · exact htk
-            · exact hall γ (List.mem_cons_of_mem _ hγ₂)
+          · rcases List.mem_cons.mp h₁ with rfl | h₂; exact htk; exact hall γ (List.mem_cons_of_mem _ h₂)
       · exact h2 fun γ hγ => by
-          rcases List.mem_cons.mp hγ with rfl | hγ₁
-          · exact htk1
-          · exact hall γ (List.mem_cons_of_mem _ hγ₁)
+          rcases List.mem_cons.mp hγ with rfl | h₁; exact htk1; exact hall γ (List.mem_cons_of_mem _ h₁)
   | thConsR i j k φ fs Γ Δ =>
-      dsimp only [PKTStep.isValid] at hv
-      rw [Bool.and_eq_true] at hv
-      have h1 := (PKTSequent.eval_eq_true_iff a _).mp
-        (hprev _ (List.mem_of_getElem? (of_decide_eq_true hv.1)))
-      have h2 := (PKTSequent.eval_eq_true_iff a _).mp
-        (hprev _ (List.mem_of_getElem? (of_decide_eq_true hv.2)))
-      intro hall
+      dsimp only [PKTStep.isValid] at hv; rw [Bool.and_eq_true] at hv
+      have h1 := prev_eval hprev hv.1; have h2 := prev_eval hprev hv.2; intro hall
       obtain ⟨ψ₁, hψ₁, hev₁⟩ := h1 hall
       rcases List.mem_cons.mp hψ₁ with rfl | hrest₁
       · obtain ⟨ψ₂, hψ₂, hev₂⟩ := h2 hall
@@ -1074,13 +1016,22 @@ private theorem exists_pkt_premise_idxs_right {n : Nat} (tr : List (PKTSequent n
       · exact hi
       · exact ha p hp'
 
+private theorem max_add_k (a b k : Nat) : max a b + k = max (a + k) (b + k) := by omega
+private theorem k_add_max (k a b : Nat) : k + max a b = max (k + a) (k + b) := by omega
+
 local macro "pkt_depth" : tactic =>
-  `(tactic| ((try simp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth,
-      PKTFormula.maxDepth_append, depth_exFormula, depth_majFormula] at *); omega))
+  `(tactic| (
+    (try simp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth,
+      PKTFormula.maxDepth_append, depth_exFormula, depth_majFormula,
+      max_add_k, k_add_max, Nat.max_le] at *)
+    (repeat' refine And.intro ?_ ?_) <;> first | assumption | exact Nat.zero_le _ | omega))
 
 local macro "pkt_size" : tactic =>
   `(tactic| ((try simp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize,
       PKTFormula.sumSize_append, size_exFormula, size_majFormula] at *); omega))
+
+private theorem mem_sgl {α : Type} {a : α} {l : List α} (h : a ∈ l) : ∀ x ∈ [a], x ∈ l :=
+  fun _ hx => by rwa [List.mem_singleton.mp hx]
 
 section PKTDerivesCombinators
 
@@ -1344,7 +1295,7 @@ theorem PKTDerives.constFalseL {Γ Δ : List (PKTFormula n)}
     PKTDerivesL.step _ PKTDerivesL.nil (fun _ _ => ⟨.constFalseL, rfl, rfl⟩)
       (Nat.zero_le d) (by simp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size]; omega)
   exact PKTDerives.struct h0 (fun x hx => by rw [List.mem_singleton.mp hx]; exact hΓ)
-    (fun _ hx => by cases hx) hd hw
+    nofun hd hw
 
 /-- Verum-right rule `Γ ⇒ ⊤, Δ`. -/
 theorem PKTDerives.constTrueR {Γ Δ : List (PKTFormula n)}
@@ -1358,7 +1309,7 @@ theorem PKTDerives.constTrueR {Γ Δ : List (PKTFormula n)}
   have h0 : PKTDerives cnf avail d w ⟨[], [.const true]⟩ 1 :=
     PKTDerivesL.step _ PKTDerivesL.nil (fun _ _ => ⟨.constTrueR, rfl, rfl⟩)
       (Nat.zero_le d) (by simp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size]; omega)
-  exact PKTDerives.struct h0 (fun _ hx => by cases hx)
+  exact PKTDerives.struct h0 nofun
     (fun x hx => by rw [List.mem_singleton.mp hx]; exact hΔ) hd hw
 
 /-- Negation-left rule `Γ ⇒ φ, Δ ⊢ ¬φ, Γ ⇒ Δ`. -/
@@ -1445,7 +1396,7 @@ theorem PKTDerives.thZeroR (fs : List (PKTFormula n)) {Γ Δ : List (PKTFormula 
     simp only [PKTSequent.size, PKTFormula.size.sumSize] at hw ⊢; omega
   have h0 : PKTDerives cnf avail d w ⟨[], [.th 0 fs]⟩ 1 :=
     PKTDerivesL.step _ PKTDerivesL.nil (fun _ _ => ⟨.thZeroR fs, rfl, rfl⟩) hd0 hw0
-  exact PKTDerives.struct h0 (fun _ hx => by cases hx)
+  exact PKTDerives.struct h0 nofun
     (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self) hd hw
 
 /-- Empty-threshold left rule `Th_{k+1}([]), Γ ⇒ Δ` (with built-in weakening). -/
@@ -1462,7 +1413,7 @@ theorem PKTDerives.thEmptyL (k : Nat) {Γ Δ : List (PKTFormula n)}
     PKTDerivesL.step _ PKTDerivesL.nil (fun _ _ => ⟨.thEmptyL k, rfl, rfl⟩) hd0 hw0
   exact PKTDerives.struct h0
     (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
-    (fun _ hx => by cases hx) hd hw
+    nofun hd hw
 
 /-- Recursive threshold-left rule `thConsL` in `PKTDerives`. -/
 theorem PKTDerives.thConsL (k : Nat) (φ : PKTFormula n) (fs : List (PKTFormula n))
@@ -1606,8 +1557,8 @@ theorem PKTDerives.chain1 {A B C : PKTFormula n} {k₁ k₂ : Nat}
     (hd : max A.depth (max B.depth C.depth) ≤ d)
     (hw : A.size + B.size + C.size + 2 ≤ w) :
     PKTDerives cnf avail d w ⟨[A], [C]⟩ (k₁ + k₂ + 3) :=
-  PKTDerives.cutGen B h₁ h₂ (fun _ hx => hx) (fun _ hx => by cases hx)
-    (fun _ hx => by cases hx) (fun _ hx => hx) (by pkt_depth) (by pkt_depth) (by pkt_size)
+  PKTDerives.cutGen B h₁ h₂ (fun _ hx => hx) nofun
+    nofun (fun _ hx => hx) (by pkt_depth) (by pkt_depth) (by pkt_size)
 
 /-- Modus ponens `⇒ A` and `A ⇒ Δ` ⊢ `⇒ Δ`. -/
 theorem PKTDerives.mp0 {A : PKTFormula n} {Δ : List (PKTFormula n)} {k₁ k₂ : Nat}
@@ -1616,8 +1567,8 @@ theorem PKTDerives.mp0 {A : PKTFormula n} {Δ : List (PKTFormula n)} {k₁ k₂ 
     (hdA : A.depth ≤ d) (hdΔ : PKTFormula.depth.maxDepth Δ ≤ d)
     (hw : PKTFormula.size.sumSize Δ + A.size + 2 ≤ w) :
     PKTDerives cnf avail d w ⟨[], Δ⟩ (k₁ + k₂ + 3) :=
-  PKTDerives.cutGen A h₁ h₂ (fun _ hx => by cases hx) (fun _ hx => by cases hx)
-    (fun _ hx => by cases hx) (fun _ hx => hx) hdA (by pkt_depth) (by pkt_size)
+  PKTDerives.cutGen A h₁ h₂ nofun nofun
+    nofun (fun _ hx => hx) hdA (by pkt_depth) (by pkt_size)
 
 /-- Right refutation cut `Γ ⇒ A` and `A ⇒` ⊢ `Γ ⇒`. -/
 theorem PKTDerives.cutR1 {Γ : List (PKTFormula n)} {A : PKTFormula n} {k₁ k₂ : Nat}
@@ -1626,8 +1577,8 @@ theorem PKTDerives.cutR1 {Γ : List (PKTFormula n)} {A : PKTFormula n} {k₁ k�
     (hdA : A.depth ≤ d) (hdΓ : PKTFormula.depth.maxDepth Γ ≤ d)
     (hw : PKTFormula.size.sumSize Γ + A.size + 2 ≤ w) :
     PKTDerives cnf avail d w ⟨Γ, []⟩ (k₁ + k₂ + 3) :=
-  PKTDerives.cutGen A h₁ h₂ (fun _ hx => hx) (fun _ hx => by cases hx)
-    (fun _ hx => by cases hx) (fun _ hx => by cases hx) hdA (by pkt_depth) (by pkt_size)
+  PKTDerives.cutGen A h₁ h₂ (fun _ hx => hx) nofun
+    nofun nofun hdA (by pkt_depth) (by pkt_size)
 
 private theorem exists_split_of_mem {α : Type} {a : α} :
     ∀ {ys : List α}, a ∈ ys → ∃ ys₁ ys₂ : List α, ys = ys₁ ++ a :: ys₂
@@ -1902,6 +1853,16 @@ theorem pkt_th_overflow {k : Nat} (fs : List (PKTFormula n)) (hk : fs.length < k
 
 /-! ### Threshold Permutation Rules (`impRow`, Adjacent Swap, Mid-Insertion, `List.Perm`) -/
 
+private theorem pkt_hd_imp_th1 (φ : PKTFormula n) (xs : List (PKTFormula n))
+    (hd : PKTFormula.depth.maxDepth (φ :: xs) + 1 ≤ d)
+    (hw : 4 * PKTFormula.size.sumSize (φ :: xs) + 12 ≤ w) :
+    PKTDerives cnf avail d w ⟨[φ], [.th 1 (φ :: xs)]⟩ 11 :=
+  PKTDerives.cutGen (.th 0 xs)
+    (PKTDerives.thZeroR xs (Γ := []) (Δ := []) (by pkt_depth) (by pkt_size))
+    ((pkt_th_inc_cons (cnf := cnf) (avail := avail) (d := d) (w := w)
+      0 φ xs hd hw).swapL (by pkt_depth) (by pkt_size))
+    nofun nofun (fun x hx => hx) (fun x hx => hx) (by pkt_depth) (by pkt_depth) (by pkt_size)
+
 /-- Row of threshold implications `[Th_0(xs) ⇒ Th_0(ys), …, Th_K(xs) ⇒ Th_K(ys)]`. -/
 def impRow (K : Nat) (xs ys : List (PKTFormula n)) : List (PKTSequent n) :=
   (List.range (K + 1)).map fun k => ⟨[.th k xs], [.th k ys]⟩
@@ -1982,7 +1943,7 @@ theorem pkt_impRow_cons (K : Nat) (φ : PKTFormula n) (xs ys : List (PKTFormula 
               PKTDerives.cutGen (.th k' ys) himp0 hinc'
                 (fun x hx => by
                   rw [List.mem_singleton.mp hx]; exact List.mem_cons_of_mem _ List.mem_cons_self)
-                (fun _ hx => by cases hx)
+                nofun
                 (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
                 (fun x hx => hx) (by pkt_depth) (by pkt_depth) (by pkt_size)
             have hwk := pkt_th_weaken_cons (cnf := cnf) (avail := av₂) (d := d) (w := w)
@@ -2029,7 +1990,7 @@ theorem pkt_impRow_swap (K : Nat) (φ ψ : PKTFormula n) (fs : List (PKTFormula 
               PKTDerives.cutGen (.th k0 (φ :: fs)) hwk_r1 hinc_r1'
                 (fun x hx => by
                   rw [List.mem_singleton.mp hx]; exact List.mem_cons_of_mem _ List.mem_cons_self)
-                (fun _ hx => by cases hx)
+                nofun
                 (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
                 (fun x hx => hx) (by pkt_depth) (by pkt_depth) (by pkt_size)
             have hwk_r2a := pkt_th_weaken_cons (cnf := cnf) (avail := av₂) (d := d) (w := w)
@@ -2044,15 +2005,8 @@ theorem pkt_impRow_swap (K : Nat) (φ ψ : PKTFormula n) (fs : List (PKTFormula 
             have hR := PKTDerives.thConsL k0 ψ fs hr1 hr2 (by pkt_depth) (by pkt_size)
             cases k0 with
             | zero =>
-                have hz := PKTDerives.thZeroR fs (cnf := cnf) (avail := av₂) (d := d) (w := w)
-                  (Γ := []) (Δ := []) (by pkt_depth) (by pkt_size)
-                have hi0 := pkt_th_inc_cons (cnf := cnf) (avail := av₂) (d := d) (w := w)
-                  0 φ fs (by pkt_depth) (by pkt_size)
-                have hi0' := hi0.swapL (by pkt_depth) (by pkt_size)
-                have hφ1 : PKTDerives cnf av₂ d w ⟨[φ], [.th 1 (φ :: fs)]⟩ 11 :=
-                  PKTDerives.cutGen (.th 0 fs) hz hi0'
-                    (fun _ hx => by cases hx) (fun _ hx => by cases hx)
-                    (fun x hx => hx) (fun x hx => hx) (by pkt_depth) (by pkt_depth) (by pkt_size)
+                have hφ1 := pkt_hd_imp_th1 (cnf := cnf) (avail := av₂) (d := d) (w := w) φ fs
+                  (by pkt_depth) (by pkt_size)
                 have hwk0 := pkt_th_weaken_cons (cnf := cnf) (avail := av₂) (d := d) (w := w)
                   (K := K) (k := 1) ψ (φ :: fs) (by omega)
                   (fun j hj => List.mem_append_left _ (mem_monoRow (φ :: fs) hj))
@@ -2060,8 +2014,7 @@ theorem pkt_impRow_swap (K : Nat) (φ ψ : PKTFormula n) (fs : List (PKTFormula 
                 have hL0 := PKTDerives.chain1 hφ1 hwk0 (by pkt_depth) (by pkt_size)
                 have hL : PKTDerives cnf av₂ d w
                     ⟨[φ, .th 0 (ψ :: fs)], [.th 1 (ψ :: φ :: fs)]⟩ 19 :=
-                  PKTDerives.struct hL0
-                    (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
+                  PKTDerives.struct hL0 (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
                     (fun x hx => hx) (by pkt_depth) (by pkt_size)
                 exact (PKTDerives.thConsL 0 φ (ψ :: fs) hL hR (by pkt_depth) (by pkt_size)).steps_le
                   (by decide)
@@ -2079,7 +2032,7 @@ theorem pkt_impRow_swap (K : Nat) (φ ψ : PKTFormula n) (fs : List (PKTFormula 
                       · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
                       · rw [List.mem_singleton.mp hx']
                         exact List.mem_cons_of_mem _ List.mem_cons_self)
-                    (fun _ hx => by cases hx)
+                    nofun
                     (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
                     (fun x hx => hx) (by pkt_depth) (by pkt_depth) (by pkt_size)
                 have hi_c := pkt_th_inc_cons (cnf := cnf) (avail := av₂) (d := d) (w := w)
@@ -2091,8 +2044,8 @@ theorem pkt_impRow_swap (K : Nat) (φ ψ : PKTFormula n) (fs : List (PKTFormula 
                 have hL2_0 : PKTDerives cnf av₂ d w
                     ⟨[φ, .th (k' + 1) fs], [.th (k' + 2) (ψ :: φ :: fs)]⟩ 12 :=
                   PKTDerives.cutGen (.th (k' + 2) (φ :: fs)) hi_c hwk_c
-                    (fun x hx => hx) (fun _ hx => by cases hx)
-                    (fun _ hx => by cases hx) (fun x hx => hx)
+                    (fun x hx => hx) nofun
+                    nofun (fun x hx => hx)
                     (by pkt_depth) (by pkt_depth) (by pkt_size)
                 have hL2 := hL2_0.swapL (by pkt_depth) (by pkt_size)
                 have hL_sw := PKTDerives.thConsL k' ψ fs hL1 hL2 (by pkt_depth) (by pkt_size)
@@ -2252,60 +2205,48 @@ private abbrev cube3 (u : Nat) : Nat := u * u * u
 private theorem cube3_mono {u v : Nat} (h : u ≤ v) : cube3 u ≤ cube3 v :=
   Nat.mul_le_mul (Nat.mul_le_mul h h) h
 
+private theorem mul2_le_cube {a b u : Nat} (ha : a ≤ u) (hb : b ≤ u) (hu : 1 ≤ u) :
+    a * b ≤ cube3 u := by
+  simpa only [cube3, Nat.mul_one] using Nat.mul_le_mul (Nat.mul_le_mul ha hb) hu
+
+private theorem le_cube3 {u : Nat} (hu : 1 ≤ u) : u ≤ cube3 u :=
+  Nat.le_trans (Nat.le_mul_of_pos_right u (Nat.mul_pos hu hu)) (Nat.le_of_eq (Nat.mul_assoc u u u).symm)
+
 private theorem superadd_step_arith (A B b : Nat) :
     (A + 1) * (60 * cube3 (A + B + 2) + 20 * (b + 2) * (A + B + 2)) +
       ((20 * (A + 1) * (A + 1) * (A + 2) + 2) +
         (14 * (A + B + 1) * (A + 1 + b + 1) + 24 * (A + 2))) ≤
     (A + 1 + 1) * (60 * cube3 (A + 1 + B + 2) + 20 * (b + 2) * (A + 1 + B + 2)) := by
   let U := A + 1 + B + 2
-  have hIH : (A + 1) * (60 * cube3 (A + B + 2) + 20 * (b + 2) * (A + B + 2)) ≤
-      (A + 1) * (60 * cube3 U + 20 * (b + 2) * U) :=
-    Nat.mul_le_mul_left (A + 1) (Nat.add_le_add
-      (Nat.mul_le_mul_left 60 (cube3_mono (by omega)))
-      (Nat.mul_le_mul_left _ (by omega)))
+  have hIH := Nat.mul_le_mul_left (A + 1) (Nat.add_le_add
+    (Nat.mul_le_mul_left 60 (cube3_mono (by omega : A + B + 2 ≤ U)))
+    (Nat.mul_le_mul_left (20 * (b + 2)) (by omega : A + B + 2 ≤ U)))
   have hov1 : 20 * (A + 1) * (A + 1) * (A + 2) ≤ 20 * cube3 U := by
     simp only [cube3, Nat.mul_assoc]
     exact Nat.mul_le_mul_left 20 (Nat.mul_le_mul (by omega) (Nat.mul_le_mul (by omega) (by omega)))
-  have hov2 : 2 + 24 * (A + 2) ≤ 26 * cube3 U := by
-    have h1 : 2 + 24 * (A + 2) ≤ 26 * U := by omega
-    have h2 : 26 * U * 1 ≤ 26 * U * (U * U) :=
-      Nat.mul_le_mul_left _ (Nat.mul_pos (by omega) (by omega))
-    rw [Nat.mul_one] at h2
-    exact Nat.le_trans h1 (by simpa only [cube3, Nat.mul_assoc] using h2)
+  have hov2 : 2 + 24 * (A + 2) ≤ 26 * cube3 U :=
+    Nat.le_trans (by omega : 2 + 24 * (A + 2) ≤ 26 * U)
+      (Nat.mul_le_mul_left 26 (le_cube3 (by omega : 1 ≤ U)))
   have hmo1 : 14 * (A + B + 1) * (A + 2) ≤ 14 * cube3 U := by
-    have hm : (A + B + 1) * (A + 2) * 1 ≤ U * U * U :=
-      Nat.mul_le_mul (Nat.mul_le_mul (by omega) (by omega)) (by omega)
-    rw [Nat.mul_one] at hm
-    have := Nat.mul_le_mul_left 14 hm
-    simpa only [cube3, Nat.mul_assoc] using this
+    simpa only [Nat.mul_assoc] using Nat.mul_le_mul_left 14 (mul2_le_cube (by omega) (by omega) (by omega : 1 ≤ U))
   have hmo2 : 14 * (A + B + 1) * b ≤ 20 * (b + 2) * U := by
-    have hm : 14 * b * (A + B + 1) ≤ 20 * (b + 2) * U :=
-      Nat.mul_le_mul (by omega) (by omega)
-    have heq : 14 * (A + B + 1) * b = 14 * b * (A + B + 1) := by
-      simp only [Nat.mul_left_comm, Nat.mul_comm]
-    rwa [heq]
+    rw [Nat.mul_right_comm 14 _ b]; exact Nat.mul_le_mul (by omega) (by omega)
   have hmo : 14 * (A + B + 1) * (A + 1 + b + 1) ≤ 14 * cube3 U + 20 * (b + 2) * U := by
-    rw [show A + 1 + b + 1 = (A + 2) + b by omega, Nat.mul_add]
-    exact Nat.add_le_add hmo1 hmo2
+    rw [show A + 1 + b + 1 = (A + 2) + b by omega, Nat.mul_add]; exact Nat.add_le_add hmo1 hmo2
   have hextra : (20 * (A + 1) * (A + 1) * (A + 2) + 2) +
-      (14 * (A + B + 1) * (A + 1 + b + 1) + 24 * (A + 2)) ≤
-      60 * cube3 U + 20 * (b + 2) * U := by
-    have hsum := Nat.add_le_add (Nat.add_le_add hov1 hov2) hmo
-    have h60 : 20 * cube3 U + 26 * cube3 U + 14 * cube3 U = 60 * cube3 U := by
-      rw [← Nat.add_mul, ← Nat.add_mul]
-    calc (20 * (A + 1) * (A + 1) * (A + 2) + 2) +
-          (14 * (A + B + 1) * (A + 1 + b + 1) + 24 * (A + 2))
-        = (20 * (A + 1) * (A + 1) * (A + 2) + (2 + 24 * (A + 2))) +
+      (14 * (A + B + 1) * (A + 1 + b + 1) + 24 * (A + 2)) ≤ 60 * cube3 U + 20 * (b + 2) * U := by
+    have h60 : (20 * cube3 U + 26 * cube3 U) + (14 * cube3 U + 20 * (b + 2) * U) =
+        60 * cube3 U + 20 * (b + 2) * U := by
+      rw [← Nat.add_assoc, ← Nat.add_mul, ← Nat.add_mul]
+    calc _ = (20 * (A + 1) * (A + 1) * (A + 2) + (2 + 24 * (A + 2))) +
             14 * (A + B + 1) * (A + 1 + b + 1) := by omega
-      _ ≤ (20 * cube3 U + 26 * cube3 U) + (14 * cube3 U + 20 * (b + 2) * U) := hsum
-      _ = (20 * cube3 U + 26 * cube3 U + 14 * cube3 U) + 20 * (b + 2) * U := by omega
-      _ = 60 * cube3 U + 20 * (b + 2) * U := by rw [h60]
-  have hsplit : (A + 1 + 1) * (60 * cube3 U + 20 * (b + 2) * U) =
-      (A + 1) * (60 * cube3 U + 20 * (b + 2) * U) + (60 * cube3 U + 20 * (b + 2) * U) := by
-    rw [Nat.add_mul, Nat.one_mul]
-  change _ ≤ (A + 1 + 1) * (60 * cube3 U + 20 * (b + 2) * U)
-  rw [hsplit]
-  exact Nat.add_le_add hIH hextra
+      _ ≤ (20 * cube3 U + 26 * cube3 U) + (14 * cube3 U + 20 * (b + 2) * U) :=
+          Nat.add_le_add (Nat.add_le_add hov1 hov2) hmo
+      _ = _ := h60
+  have hrhs : (A + 1) * (60 * cube3 U + 20 * (b + 2) * U) + (60 * cube3 U + 20 * (b + 2) * U) =
+      (A + 1 + 1) * (60 * cube3 U + 20 * (b + 2) * U) := by
+    rw [Nat.add_mul (A + 1) 1, Nat.one_mul]
+  exact Nat.le_trans (Nat.add_le_add hIH hextra) (Nat.le_of_eq hrhs)
 
 private theorem superadd_ov_arith (A B a b : Nat) :
     20 * (A + 1) * (A + 1) * (A + 2) + 14 * (A + 1) * (a + 1) + 3 * a + 8 + 1 ≤
@@ -2313,20 +2254,15 @@ private theorem superadd_ov_arith (A B a b : Nat) :
       14 * (A + 1) * (a + 1) + 3 * a + 10 := by
   let U := A + B + 2
   have h1 : 20 * (A + 1) * (A + 2) ≤ 60 * cube3 U := by
-    have hm : (A + 1) * (A + 2) * 1 ≤ U * U * U :=
-      Nat.mul_le_mul (Nat.mul_le_mul (by omega) (by omega)) (by omega)
-    rw [Nat.mul_one] at hm
     have h20 : 20 * (A + 1) * (A + 2) ≤ 20 * cube3 U := by
-      simpa only [cube3, Nat.mul_assoc] using Nat.mul_le_mul_left 20 hm
-    exact Nat.le_trans h20 (Nat.mul_le_mul_right (cube3 U) (by decide))
-  have h2 : 20 * (A + 1) * (A + 1) * (A + 2) ≤
-      (A + 1) * (60 * cube3 U + 20 * (b + 2) * U) := by
-    have heq : 20 * (A + 1) * (A + 1) * (A + 2) = (A + 1) * (20 * (A + 1) * (A + 2)) := by
-      simp only [Nat.mul_left_comm, Nat.mul_comm]
-    rw [heq]
-    exact Nat.mul_le_mul_left (A + 1) (Nat.le_trans h1 (Nat.le_add_right _ _))
-  dsimp only [U] at h2
-  omega
+      simpa only [Nat.mul_assoc] using Nat.mul_le_mul_left 20
+        (mul2_le_cube (by omega) (by omega) (by omega : 1 ≤ U))
+    exact Nat.le_trans h20 (Nat.mul_le_mul_right _ (by decide))
+  have h2 : 20 * (A + 1) * (A + 1) * (A + 2) ≤ (A + 1) * (60 * cube3 U + 20 * (b + 2) * U) := by
+    rw [show 20 * (A + 1) * (A + 1) * (A + 2) = (A + 1) * (20 * (A + 1) * (A + 2)) by
+      simp only [Nat.mul_left_comm, Nat.mul_comm]]
+    exact Nat.mul_le_mul_left _ (Nat.le_trans h1 (Nat.le_add_right _ _))
+  dsimp only [U] at h2; omega
 
 private theorem subadd_step_arith (A B b : Nat) :
     (A + 1) * (80 * cube3 (A + B + 2) + 20 * (b + 3) * (A + B + 2)) +
@@ -2334,58 +2270,38 @@ private theorem subadd_step_arith (A B b : Nat) :
         (14 * (A + 1) * (A + 2) + (14 * (A + B + 1) * (A + b + 3) + 26 * (A + 2)))) ≤
     (A + 1 + 1) * (80 * cube3 (A + 1 + B + 2) + 20 * (b + 3) * (A + 1 + B + 2)) := by
   let U := A + 1 + B + 2
-  have hIH : (A + 1) * (80 * cube3 (A + B + 2) + 20 * (b + 3) * (A + B + 2)) ≤
-      (A + 1) * (80 * cube3 U + 20 * (b + 3) * U) :=
-    Nat.mul_le_mul_left (A + 1) (Nat.add_le_add
-      (Nat.mul_le_mul_left 80 (cube3_mono (by omega)))
-      (Nat.mul_le_mul_left _ (by omega)))
+  have hIH := Nat.mul_le_mul_left (A + 1) (Nat.add_le_add
+    (Nat.mul_le_mul_left 80 (cube3_mono (by omega : A + B + 2 ≤ U)))
+    (Nat.mul_le_mul_left (20 * (b + 3)) (by omega : A + B + 2 ≤ U)))
   have hov1 : 20 * (A + 1) * (A + 1) * (A + 2) ≤ 20 * cube3 U := by
     simp only [cube3, Nat.mul_assoc]
     exact Nat.mul_le_mul_left 20 (Nat.mul_le_mul (by omega) (Nat.mul_le_mul (by omega) (by omega)))
-  have hov2 : 2 + 26 * (A + 2) ≤ 32 * cube3 U := by
-    have h1 : 2 + 26 * (A + 2) ≤ 32 * U := by omega
-    have h2 : 32 * U * 1 ≤ 32 * U * (U * U) :=
-      Nat.mul_le_mul_left _ (Nat.mul_pos (by omega) (by omega))
-    rw [Nat.mul_one] at h2
-    exact Nat.le_trans h1 (by simpa only [cube3, Nat.mul_assoc] using h2)
+  have hov2 : 2 + 26 * (A + 2) ≤ 32 * cube3 U :=
+    Nat.le_trans (by omega : 2 + 26 * (A + 2) ≤ 32 * U)
+      (Nat.mul_le_mul_left 32 (le_cube3 (by omega : 1 ≤ U)))
   have hm_xs : 14 * (A + 1) * (A + 2) ≤ 14 * cube3 U := by
-    have hm : (A + 1) * (A + 2) * 1 ≤ U * U * U :=
-      Nat.mul_le_mul (Nat.mul_le_mul (by omega) (by omega)) (by omega)
-    rw [Nat.mul_one] at hm
-    simpa only [cube3, Nat.mul_assoc] using Nat.mul_le_mul_left 14 hm
+    simpa only [Nat.mul_assoc] using Nat.mul_le_mul_left 14 (mul2_le_cube (by omega) (by omega) (by omega : 1 ≤ U))
   have hmo1 : 14 * (A + B + 1) * (A + 2) ≤ 14 * cube3 U := by
-    have hm : (A + B + 1) * (A + 2) * 1 ≤ U * U * U :=
-      Nat.mul_le_mul (Nat.mul_le_mul (by omega) (by omega)) (by omega)
-    rw [Nat.mul_one] at hm
-    simpa only [cube3, Nat.mul_assoc] using Nat.mul_le_mul_left 14 hm
+    simpa only [Nat.mul_assoc] using Nat.mul_le_mul_left 14 (mul2_le_cube (by omega) (by omega) (by omega : 1 ≤ U))
   have hmo2 : 14 * (A + B + 1) * (b + 1) ≤ 20 * (b + 3) * U := by
-    have hm : 14 * (b + 1) * (A + B + 1) ≤ 20 * (b + 3) * U :=
-      Nat.mul_le_mul (by omega) (by omega)
-    have heq : 14 * (A + B + 1) * (b + 1) = 14 * (b + 1) * (A + B + 1) := by
-      simp only [Nat.mul_left_comm, Nat.mul_comm]
-    rwa [heq]
+    rw [Nat.mul_right_comm 14 _ (b + 1)]; exact Nat.mul_le_mul (by omega) (by omega)
   have hmo : 14 * (A + B + 1) * (A + b + 3) ≤ 14 * cube3 U + 20 * (b + 3) * U := by
-    rw [show A + b + 3 = (A + 2) + (b + 1) by omega, Nat.mul_add]
-    exact Nat.add_le_add hmo1 hmo2
+    rw [show A + b + 3 = (A + 2) + (b + 1) by omega, Nat.mul_add]; exact Nat.add_le_add hmo1 hmo2
   have hextra : (20 * (A + 1) * (A + 1) * (A + 2) + 2) +
       (14 * (A + 1) * (A + 2) + (14 * (A + B + 1) * (A + b + 3) + 26 * (A + 2))) ≤
       80 * cube3 U + 20 * (b + 3) * U := by
-    have hsum := Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hov1 hov2) hm_xs) hmo
-    have h80 : 20 * cube3 U + 32 * cube3 U + 14 * cube3 U + 14 * cube3 U = 80 * cube3 U := by
-      rw [← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul]
-    calc (20 * (A + 1) * (A + 1) * (A + 2) + 2) +
-          (14 * (A + 1) * (A + 2) + (14 * (A + B + 1) * (A + b + 3) + 26 * (A + 2)))
-        = ((20 * (A + 1) * (A + 1) * (A + 2) + (2 + 26 * (A + 2))) + 14 * (A + 1) * (A + 2)) +
+    have h80 : ((20 * cube3 U + 32 * cube3 U) + 14 * cube3 U) + (14 * cube3 U + 20 * (b + 3) * U) =
+        80 * cube3 U + 20 * (b + 3) * U := by
+      rw [← Nat.add_assoc _ (14 * cube3 U), ← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul]
+    calc _ = ((20 * (A + 1) * (A + 1) * (A + 2) + (2 + 26 * (A + 2))) + 14 * (A + 1) * (A + 2)) +
             14 * (A + B + 1) * (A + b + 3) := by omega
-      _ ≤ ((20 * cube3 U + 32 * cube3 U) + 14 * cube3 U) + (14 * cube3 U + 20 * (b + 3) * U) := hsum
-      _ = (20 * cube3 U + 32 * cube3 U + 14 * cube3 U + 14 * cube3 U) + 20 * (b + 3) * U := by omega
-      _ = 80 * cube3 U + 20 * (b + 3) * U := by rw [h80]
-  have hsplit : (A + 1 + 1) * (80 * cube3 U + 20 * (b + 3) * U) =
-      (A + 1) * (80 * cube3 U + 20 * (b + 3) * U) + (80 * cube3 U + 20 * (b + 3) * U) := by
-    rw [Nat.add_mul, Nat.one_mul]
-  change _ ≤ (A + 1 + 1) * (80 * cube3 U + 20 * (b + 3) * U)
-  rw [hsplit]
-  exact Nat.add_le_add hIH hextra
+      _ ≤ ((20 * cube3 U + 32 * cube3 U) + 14 * cube3 U) + (14 * cube3 U + 20 * (b + 3) * U) :=
+          Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hov1 hov2) hm_xs) hmo
+      _ = _ := h80
+  have hrhs : (A + 1) * (80 * cube3 U + 20 * (b + 3) * U) + (80 * cube3 U + 20 * (b + 3) * U) =
+      (A + 1 + 1) * (80 * cube3 U + 20 * (b + 3) * U) := by
+    rw [Nat.add_mul (A + 1) 1, Nat.one_mul]
+  exact Nat.le_trans (Nat.add_le_add hIH hextra) (Nat.le_of_eq hrhs)
 
 private theorem subadd_ov_arith (A B a b : Nat) :
     (14 * (A + B + 1) * (a + b + 2) + 3 * (a + b + 1) + 2) +
@@ -2395,35 +2311,19 @@ private theorem subadd_ov_arith (A B a b : Nat) :
       14 * (A + B + 1) * (a + b + 2) + 3 * (a + b + 1) + 12 := by
   let U := A + B + 2
   have h1 : 20 * (A + 1) * (A + 2) ≤ 20 * cube3 U := by
-    have hm : (A + 1) * (A + 2) * 1 ≤ U * U * U :=
-      Nat.mul_le_mul (Nat.mul_le_mul (by omega) (by omega)) (by omega)
-    rw [Nat.mul_one] at hm
-    simpa only [cube3, Nat.mul_assoc] using Nat.mul_le_mul_left 20 hm
+    simpa only [Nat.mul_assoc] using Nat.mul_le_mul_left 20 (mul2_le_cube (by omega) (by omega) (by omega : 1 ≤ U))
   have h2 : 20 * (A + 1) * (A + 1) * (A + 2) ≤ (A + 1) * (20 * cube3 U) := by
-    have heq : 20 * (A + 1) * (A + 1) * (A + 2) = (A + 1) * (20 * (A + 1) * (A + 2)) := by
-      simp only [Nat.mul_left_comm, Nat.mul_comm]
-    rw [heq]; exact Nat.mul_le_mul_left (A + 1) h1
+    rw [show 20 * (A + 1) * (A + 1) * (A + 2) = (A + 1) * (20 * (A + 1) * (A + 2)) by
+      simp only [Nat.mul_left_comm, Nat.mul_comm]]
+    exact Nat.mul_le_mul_left _ h1
+  have h100 : 100 * cube3 U = 80 * cube3 U + 20 * cube3 U := by rw [← Nat.add_mul]
+  have hdistr : (A + 1) * (100 * cube3 U + 20 * (b + 3) * U) =
+      (A + 1) * (80 * cube3 U + 20 * (b + 3) * U) + (A + 1) * (20 * cube3 U) := by
+    rw [h100, Nat.add_right_comm (80 * cube3 U), Nat.mul_add]
   have hcomb : (A + 1) * (80 * cube3 U + 20 * (b + 3) * U) + 20 * (A + 1) * (A + 1) * (A + 2) ≤
       (A + 1) * (100 * cube3 U + 20 * (b + 3) * U) := by
-    have hdistr : (A + 1) * (100 * cube3 U + 20 * (b + 3) * U) =
-        (A + 1) * (80 * cube3 U + 20 * (b + 3) * U) + (A + 1) * (20 * cube3 U) := by
-      rw [← Nat.mul_add]
-      congr 1
-      have h100 : 80 * cube3 U + 20 * cube3 U = 100 * cube3 U := by rw [← Nat.add_mul]
-      omega
-    rw [hdistr]
-    exact Nat.add_le_add_left h2 _
-  let X := 14 * (A + B + 1) * (a + b + 2) + 3 * (a + b + 1)
-  let Y := (A + 1) * (80 * cube3 U + 20 * (b + 3) * U)
-  let Z := 20 * (A + 1) * (A + 1) * (A + 2)
-  let W := (A + 1) * (100 * cube3 U + 20 * (b + 3) * U)
-  change (X + 2) + (Y + (Z + 2) + 3) + 3 + 1 ≤
-    W + 14 * (A + B + 1) * (a + b + 2) + 3 * (a + b + 1) + 12
-  have hrearr : (X + 2) + (Y + (Z + 2) + 3) + 3 + 1 = (Y + Z) + X + 11 := by omega
-  have hrhs : W + 14 * (A + B + 1) * (a + b + 2) + 3 * (a + b + 1) + 12 = W + X + 12 := by
-    dsimp only [X]; omega
-  rw [hrearr, hrhs]
-  exact Nat.add_le_add (Nat.add_le_add_right hcomb X) (by decide)
+    rw [hdistr]; exact Nat.add_le_add_left h2 _
+  dsimp only [U] at hcomb; omega
 
 /-- Row of superadditive threshold sequents `[Th_0(xs), Th_b(ys) ⇒ Th_b(xs ++ ys), …]`. -/
 def superRow (b : Nat) (xs ys : List (PKTFormula n)) : List (PKTSequent n) :=
@@ -2478,7 +2378,7 @@ theorem pkt_th_superadd_row (b : Nat) :
                   (Γ := []) (Δ := []) (by pkt_depth) (by pkt_size)
                 have hb_id : PKTDerives cnf av₃ d w ⟨[.th b ys], [.th b (xs ++ ys)]⟩ 5 :=
                   PKTDerives.cutGen (.th 0 xs) hz hih0
-                    (fun _ hx => by cases hx) (fun _ hx => by cases hx)
+                    nofun nofun
                     (fun x hx => hx) (fun x hx => hx) (by pkt_depth) (by pkt_depth) (by pkt_size)
                 have hwk := pkt_th_weaken_cons (cnf := cnf) (avail := av₃) (d := d) (w := w)
                   (K := xs.length + 1 + b) (k := b) φ (xs ++ ys) (by omega)
@@ -2501,7 +2401,7 @@ theorem pkt_th_superadd_row (b : Nat) :
                 have hp1_0 : PKTDerives cnf av₃ d w
                     ⟨[φ, .th a' xs, .th b ys], [.th (a' + b + 1) (φ :: (xs ++ ys))]⟩ 9 :=
                   PKTDerives.cutGen (.th (a' + b) (xs ++ ys)) hih_a hinc'
-                    (fun x hx => List.mem_cons_of_mem _ hx) (fun _ hx => by cases hx)
+                    (fun x hx => List.mem_cons_of_mem _ hx) nofun
                     (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
                     (fun x hx => hx) (by pkt_depth) (by pkt_depth) (by pkt_size)
                 have hp1 : PKTDerives cnf av₃ d w
@@ -2519,8 +2419,8 @@ theorem pkt_th_superadd_row (b : Nat) :
                       (fun j hj => List.mem_append_left _ (mem_monoRow (xs ++ ys) hj))
                       (by pkt_depth) (by pkt_size)
                     exact (PKTDerives.cutGen (.th (a' + 1 + b) (xs ++ ys)) hih_s hwk
-                      (fun x hx => hx) (fun _ hx => by cases hx)
-                      (fun _ hx => by cases hx) (fun x hx => hx)
+                      (fun x hx => hx) nofun
+                      nofun (fun x hx => hx)
                       (by pkt_depth) (by pkt_depth) (by pkt_size)).steps_le (by decide)
                   else
                     have heq : a' + 1 = xs.length + 1 := by omega
@@ -2530,7 +2430,7 @@ theorem pkt_th_superadd_row (b : Nat) :
                         List.mem_cons_self))
                     exact (PKTDerives.struct hov_av
                       (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
-                      (fun _ hx => by cases hx) (by pkt_depth) (by pkt_size)).steps_le (by decide)
+                      nofun (by pkt_depth) (by pkt_size)).steps_le (by decide)
                 exact (PKTDerives.thConsL a' φ xs hp1 hp2 (by pkt_depth) (by pkt_size)).steps_le
                   (by decide))
         simpa only [superRow, List.length_cons, List.length_range] using hm
@@ -2556,7 +2456,7 @@ theorem pkt_th_superadd (a b : Nat) (xs ys : List (PKTFormula n))
       (k := a) xs (by omega) (by pkt_depth) (by pkt_size)
     have hst := PKTDerives.struct hov
       (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
-      (fun _ hx => by cases hx)
+      nofun
       (S := ⟨[.th a xs], []⟩) (Γ' := [.th a xs, .th b ys]) (Δ' := [.th (a + b) (xs ++ ys)])
       (by pkt_depth) (by pkt_size)
     exact hst.steps_le (superadd_ov_arith xs.length ys.length a b)
@@ -2616,18 +2516,10 @@ theorem pkt_th_subadd_row (b : Nat) :
                 ⟨[φ, .th (a + b) (xs ++ ys)], [.th (a + 1) (φ :: xs), .th (b + 1) ys]⟩ 13 := by
               cases a with
               | zero =>
-                  have hz := PKTDerives.thZeroR xs (cnf := cnf) (avail := av₄) (d := d) (w := w)
-                    (Γ := []) (Δ := []) (by pkt_depth) (by pkt_size)
-                  have hi0 := (pkt_th_inc_cons (cnf := cnf) (avail := av₄) (d := d) (w := w)
-                    0 φ xs (by pkt_depth) (by pkt_size)).swapL (by pkt_depth) (by pkt_size)
-                  have hc : PKTDerives cnf av₄ d w ⟨[φ], [.th 1 (φ :: xs)]⟩ 11 :=
-                    PKTDerives.cutGen (.th 0 xs) hz hi0
-                      (fun _ hx => by cases hx) (fun _ hx => by cases hx)
-                      (fun x hx => hx) (fun x hx => hx) (by pkt_depth) (by pkt_depth) (by pkt_size)
+                  have hc := pkt_hd_imp_th1 (cnf := cnf) (avail := av₄) (d := d) (w := w) φ xs
+                    (by pkt_depth) (by pkt_size)
                   simpa only [Nat.zero_add] using
-                    (PKTDerives.struct hc
-                      (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
-                      (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
+                    (PKTDerives.struct hc (mem_sgl List.mem_cons_self) (mem_sgl List.mem_cons_self)
                       (by pkt_depth) (by pkt_size)).steps_le (by decide)
               | succ a' =>
                   have hih_a : PKTDerives cnf av₄ d w
@@ -2661,7 +2553,7 @@ theorem pkt_th_subadd_row (b : Nat) :
                   (by pkt_depth) (by pkt_size)
                 exact (PKTDerives.cutGen (.th (a + 1) xs) hih_s hwk
                   (fun x hx => hx) (fun x hx => List.mem_cons_of_mem _ hx)
-                  (fun _ hx => by cases hx)
+                  nofun
                   (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
                   (by pkt_depth) (by pkt_depth) (by pkt_size)).steps_le (by decide)
               else
@@ -2686,7 +2578,7 @@ theorem pkt_th_subadd_row (b : Nat) :
                     ⟨[.th (xs.length + b + 1) (xs ++ ys)], [.th (b + 1) ys]⟩ 3 :=
                   PKTDerives.cutGen (.th (xs.length + 1) xs) hih_m hov_av
                     (fun x hx => hx) (fun x hx => hx)
-                    (fun _ hx => by cases hx) (fun _ hx => by cases hx)
+                    nofun nofun
                     (by pkt_depth) (by pkt_depth) (by pkt_size)
                 have hc2 := PKTDerives.chain1 hmo_xy hc1 (by pkt_depth) (by pkt_size)
                 exact (PKTDerives.struct hc2 (fun x hx => hx)
@@ -2729,7 +2621,7 @@ theorem pkt_th_subadd (a b : Nat) (xs ys : List (PKTFormula n))
       xs (by pkt_depth) (by pkt_size)
     have hc1 := PKTDerives.cutGen (.th (xs.length + 1) xs) hm_sub hov
       (fun x hx => hx) (fun x hx => hx)
-      (fun _ hx => by cases hx) (fun _ hx => by cases hx)
+      nofun nofun
       (by pkt_depth) (by pkt_depth) (by pkt_size)
     have hmo := pkt_th_mono (cnf := cnf) (avail := avail) (d := d) (w := w)
       (a := xs.length + b + 1) (b := a + b + 1) (xs ++ ys) (by omega) hd (by pkt_size)
@@ -2803,9 +2695,9 @@ theorem pkt_ex_mutex {j k : Nat} (fs : List (PKTFormula n)) (hjk : j < k)
   have hlt' := (pkt_ex_elim_lt (cnf := cnf) (avail := avail) (d := d) (w := w)
     j fs hd (by pkt_size)).swapL (by pkt_depth) (by pkt_size)
   exact (PKTDerives.cutGen (.th (j + 1) fs) hch hlt'
-    (fun x hx => List.mem_cons_of_mem _ hx) (fun _ hx => by cases hx)
+    (fun x hx => List.mem_cons_of_mem _ hx) nofun
     (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
-    (fun _ hx => by cases hx) (by pkt_depth) (by pkt_depth) (by pkt_size)).steps_le (by omega)
+    nofun (by pkt_depth) (by pkt_depth) (by pkt_size)).steps_le (by omega)
 
 /-- Permutation invariance of `majFormula` (`Maj(xs) ⇒ Maj(ys)` when `xs.Perm ys`). -/
 theorem pkt_maj_perm {xs ys : List (PKTFormula n)} (hp : xs.Perm ys)
@@ -2936,14 +2828,7 @@ theorem pkt_mem_imp_th1 {φ : PKTFormula n} :
   | [], h, _, _ => by cases h
   | y :: xs, h, hd, hw => by
       rcases List.mem_cons.mp h with rfl | hmem
-      · have hz := PKTDerives.thZeroR xs (cnf := cnf) (avail := avail) (d := d) (w := w)
-          (Γ := []) (Δ := []) (by pkt_depth) (by pkt_size)
-        have hi' := (pkt_th_inc_cons (cnf := cnf) (avail := avail) (d := d) (w := w)
-          0 φ xs (by pkt_depth) (by pkt_size)).swapL (by pkt_depth) (by pkt_size)
-        have hc : PKTDerives cnf avail d w ⟨[φ], [.th 1 (φ :: xs)]⟩ 11 :=
-          PKTDerives.cutGen (.th 0 xs) hz hi'
-            (fun _ hx => by cases hx) (fun _ hx => by cases hx)
-            (fun x hx => hx) (fun x hx => hx) (by pkt_depth) (by pkt_depth) (by pkt_size)
+      · have hc := pkt_hd_imp_th1 (cnf := cnf) (avail := avail) (d := d) (w := w) φ xs hd hw
         simp only [List.length_cons]
         exact hc.steps_le (by
           have h1 : 1 ≤ (xs.length + 1 + 1) * (xs.length + 1 + 1) := Nat.mul_pos (by omega) (by omega)
@@ -3019,7 +2904,7 @@ theorem pkt_th_sum_ones (B M s : Nat) :
         omega
       have hc1 := PKTDerives.cutGen (.th 1 b) hb hsup
         (Γ := [.th bs.length bs.flatten]) (Δ := [.th (1 + bs.length) (b ++ bs.flatten)])
-        (fun _ hx => by cases hx) (fun _ hx => by cases hx)
+        nofun nofun
         (fun x hx => hx) (fun x hx => hx) (by pkt_depth) (by pkt_depth) (by pkt_size)
       have hc2 := PKTDerives.mp0 ih hc1 (by pkt_depth) (by pkt_depth) (by pkt_size)
       rw [Nat.add_comm 1 bs.length] at hc2
@@ -3074,7 +2959,7 @@ theorem pkt_th_refute_atMostOne (B M s : Nat) :
         (Γ := [.th (bs.length + 1 + 1) (b ++ bs.flatten)])
         (Δ := [.th (bs.length + 1) bs.flatten])
         (fun x hx => hx) (fun x hx => hx)
-        (fun _ hx => by cases hx) (fun _ hx => by cases hx)
+        nofun nofun
         (by pkt_depth) (by pkt_depth) (by pkt_size)
       have hc2 := PKTDerives.cutR1 hc1 ih (by pkt_depth) (by pkt_depth) (by pkt_size)
       refine hc2.steps_le ?_
@@ -3238,8 +3123,8 @@ private theorem php_hole_pair_conflict_lt {n : Nat} {i₁ i₂ : Fin (n + 1)}
     (PKTDerivesL.cons hb1 (PKTDerivesL.cons hb2 PKTDerivesL.nil))
     (by pkt_depth) (by pkt_size)
   exact (PKTDerives.cutGen (.orList [.neg (.var v₁), .neg (.var v₂)]) hhyp horL
-    (fun _ hx => by cases hx) (fun _ hx => by cases hx)
-    (fun x hx => hx) (fun _ hx => by cases hx)
+    nofun nofun
+    (fun x hx => hx) nofun
     (by pkt_depth) (by pkt_depth) (by pkt_size)).steps_le (by decide)
 
 private theorem php_hole_pair_conflict {n : Nat} {i₁ i₂ : Fin (n + 1)}
@@ -3258,59 +3143,53 @@ private theorem php_hole_pair_conflict {n : Nat} {i₁ i₂ : Fin (n + 1)}
 
 private theorem php_col_tail_conflict (n : Nat) (j : Fin n) (i₁ : Fin (n + 1)) :
     ∀ (is : List (Fin (n + 1))) {avail : List (PKTSequent ((n + 1) * n))} {d w : Nat},
-      (∀ i₂ ∈ is, i₁ ≠ i₂) →
-      1 ≤ d →
-      8 * is.length + 20 ≤ w →
+      (∀ i₂ ∈ is, i₁ ≠ i₂) → 1 ≤ d → 8 * is.length + 20 ≤ w →
       PKTDerives (phpCNF n) avail d w
         ⟨[.var (phpVar n i₁ j), .th 1 (is.map fun i => .var (phpVar n i j))], []⟩
         (20 * is.length + 4)
   | [], avail, d, w, _, hd, hw => by
       simp only [List.map_nil, List.length_nil, Nat.mul_zero, Nat.zero_add]
-      have h0 := PKTDerives.thEmptyL 0 (cnf := phpCNF n) (avail := avail) (d := d) (w := w)
-        (Γ := [.var (phpVar n i₁ j)]) (Δ := []) (by pkt_depth) (by pkt_size)
-      exact (h0.swapL (by pkt_depth) (by pkt_size)).steps_le (by decide)
+      exact ((PKTDerives.thEmptyL 0 (cnf := phpCNF n) (avail := avail) (d := d) (w := w)
+        (Γ := [.var (phpVar n i₁ j)]) (Δ := []) (by pkt_depth) (by pkt_size)).swapL
+        (by pkt_depth) (by pkt_size)).steps_le (by decide)
   | i₂ :: is, avail, d, w, hne, hd, hw => by
       simp only [List.map_cons, List.length_cons] at hw ⊢
-      have hvar : ∀ f ∈ is.map (fun i => (.var (phpVar n i j) : PKTFormula ((n + 1) * n))),
-          ∃ v, f = .var v := by
-        intro f hf; obtain ⟨k, _, rfl⟩ := List.mem_map.mp hf; exact ⟨_, rfl⟩
-      obtain ⟨hmd, hsz⟩ := var_list_depth_size _ hvar
-      have hlen : (is.map fun i => (.var (phpVar n i j) : PKTFormula ((n + 1) * n))).length =
-          is.length := List.length_map _
-      have hp_pair := php_hole_pair_conflict (hne i₂ List.mem_cons_self) j
-        (avail := avail) (d := d) (w := w) hd (by omega)
-      have hp1 : PKTDerives (phpCNF n) avail d w
-          ⟨[.var (phpVar n i₂ j), .th 0 (is.map fun i => .var (phpVar n i j)),
-            .var (phpVar n i₁ j)], []⟩ 15 :=
-        PKTDerives.struct hp_pair
+      let fs := is.map fun i => (.var (phpVar n i j) : PKTFormula ((n + 1) * n))
+      obtain ⟨hmd, hsz⟩ := var_list_depth_size fs fun f hf => by
+        obtain ⟨k, _, rfl⟩ := List.mem_map.mp hf; exact ⟨_, rfl⟩
+      have hlen : fs.length = is.length := List.length_map _
+      have hdp : PKTFormula.depth.maxDepth fs + 1 ≤ d := by omega
+      have hd1 : (⟨[.var (phpVar n i₂ j), .th 0 fs, .var (phpVar n i₁ j)], []⟩ : PKTSequent _).depth ≤ d := by
+        simp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth, hmd]; omega
+      have hs1 : (⟨[.var (phpVar n i₂ j), .th 0 fs, .var (phpVar n i₁ j)], []⟩ : PKTSequent _).size ≤ w := by
+        simp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size, hsz, hlen]; omega
+      have hd2 : (⟨[.th 1 fs, .var (phpVar n i₁ j)], []⟩ : PKTSequent _).depth ≤ d := by
+        simp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth, hmd]; omega
+      have hs2 : (⟨[.th 1 fs, .var (phpVar n i₁ j)], []⟩ : PKTSequent _).size ≤ w := by
+        simp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size, hsz, hlen]; omega
+      have hd3 : (⟨[.th 1 (.var (phpVar n i₂ j) :: fs), .var (phpVar n i₁ j)], []⟩ : PKTSequent _).depth ≤ d := by
+        simp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth, hmd]; omega
+      have hs3 : (⟨[.th 1 (.var (phpVar n i₂ j) :: fs), .var (phpVar n i₁ j)], []⟩ : PKTSequent _).size ≤ w := by
+        simp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size, hsz, hlen]; omega
+      have hd4 : (⟨[.var (phpVar n i₁ j), .th 1 (.var (phpVar n i₂ j) :: fs)], []⟩ : PKTSequent _).depth ≤ d := by
+        simp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth, hmd]; omega
+      have hs4 : (⟨[.var (phpVar n i₁ j), .th 1 (.var (phpVar n i₂ j) :: fs)], []⟩ : PKTSequent _).size ≤ w := by
+        simp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size, hsz, hlen]; omega
+      have hp1 : PKTDerives (phpCNF n) avail d w ⟨[.var (phpVar n i₂ j), .th 0 fs, .var (phpVar n i₁ j)], []⟩ 15 :=
+        PKTDerives.struct (php_hole_pair_conflict (hne i₂ List.mem_cons_self) j (avail := avail) hd (by omega))
           (fun x hx => by
             rcases List.mem_cons.mp hx with rfl | hx'
             · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
             · rw [List.mem_singleton.mp hx']; exact List.mem_cons_self)
-          (fun _ hx => hx)
-          (by simp only [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.depth, hmd]; omega)
-          (by simp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size, hsz, hlen]; omega)
-      have ih := php_col_tail_conflict n j i₁ is (avail := avail) (d := d) (w := w)
-        (fun k hk => hne k (List.mem_cons_of_mem _ hk)) hd (by omega)
-      have hp2 := ih.swapL
-        (by simp only [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.depth, hmd]; omega)
-        (by simp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size, hsz, hlen]; omega)
-      have hcons := PKTDerives.thConsL 0 (.var (phpVar n i₂ j))
-        (is.map fun i => .var (phpVar n i j)) hp1 hp2
-        (by simp only [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.depth, hmd]; omega)
-        (by simp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size, hsz, hlen]; omega)
-      have hsw := hcons.swapL
-        (by simp only [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.depth, hmd]; omega)
-        (by simp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size, hsz, hlen]; omega)
-      exact hsw.steps_le (by omega)
+          (fun _ hx => hx) hd1 hs1
+      have hp2 := (php_col_tail_conflict n j i₁ is (avail := avail) (d := d) (w := w)
+        (fun k hk => hne k (List.mem_cons_of_mem _ hk)) hd (by omega)).swapL hd2 hs2
+      exact ((PKTDerives.thConsL 0 (.var (phpVar n i₂ j)) fs hp1 hp2 hd3 hs3).swapL hd4 hs4).steps_le (by omega)
 
 private theorem php_col_nodup_atMostOne (n : Nat) (j : Fin n) :
     ∀ (is : List (Fin (n + 1))) {avail : List (PKTSequent ((n + 1) * n))} {d w : Nat},
-      is.Nodup →
-      1 ≤ d →
-      8 * is.length + 20 ≤ w →
-      PKTDerives (phpCNF n) avail d w
-        ⟨[.th 2 (is.map fun i => .var (phpVar n i j))], []⟩
+      is.Nodup → 1 ≤ d → 8 * is.length + 20 ≤ w →
+      PKTDerives (phpCNF n) avail d w ⟨[.th 2 (is.map fun i => .var (phpVar n i j))], []⟩
         (20 * is.length * is.length + 8 * is.length + 4)
   | [], _, _, _, _, hd, hw => by
       simp only [List.map_nil, List.length_nil, Nat.mul_zero, Nat.zero_add]
@@ -3318,26 +3197,20 @@ private theorem php_col_nodup_atMostOne (n : Nat) (j : Fin n) :
   | i₁ :: is, avail, d, w, hnd, hd, hw => by
       obtain ⟨hnmem, hnd'⟩ := List.nodup_cons.mp hnd
       simp only [List.map_cons, List.length_cons] at hw ⊢
-      have hvar : ∀ f ∈ is.map (fun i => (.var (phpVar n i j) : PKTFormula ((n + 1) * n))),
-          ∃ v, f = .var v := by
-        intro f hf; obtain ⟨k, _, rfl⟩ := List.mem_map.mp hf; exact ⟨_, rfl⟩
-      obtain ⟨hmd, hsz⟩ := var_list_depth_size _ hvar
-      have hlen : (is.map fun i => (.var (phpVar n i j) : PKTFormula ((n + 1) * n))).length =
-          is.length := List.length_map _
+      let fs := is.map fun i => (.var (phpVar n i j) : PKTFormula ((n + 1) * n))
+      obtain ⟨hmd, hsz⟩ := var_list_depth_size fs fun f hf => by
+        obtain ⟨k, _, rfl⟩ := List.mem_map.mp hf; exact ⟨_, rfl⟩
+      have hlen : fs.length = is.length := List.length_map _
       have hp1 := php_col_tail_conflict n j i₁ is (avail := avail) (d := d) (w := w)
         (fun i₂ hi₂ heq => hnmem (heq ▸ hi₂)) hd (by omega)
-      have hp2 := php_col_nodup_atMostOne n j is (avail := avail) (d := d) (w := w)
-        hnd' hd (by omega)
-      have hcons := PKTDerives.thConsL 1 (.var (phpVar n i₁ j))
-        (is.map fun i => .var (phpVar n i j)) hp1 hp2
-        (by simp only [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.depth, hmd]; omega)
+      have hp2 := php_col_nodup_atMostOne n j is (avail := avail) (d := d) (w := w) hnd' hd (by omega)
+      have hcons := PKTDerives.thConsL 1 (.var (phpVar n i₁ j)) fs hp1 hp2
+        (by simp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth, hmd]; omega)
         (by simp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size, hsz, hlen]; omega)
       refine hcons.steps_le ?_
       let L := is.length
-      change (20 * L + 4) + (20 * L * L + 8 * L + 4) + 1 ≤
-        20 * (L + 1) * (L + 1) + 8 * (L + 1) + 4
-      simp only [Nat.mul_add, Nat.add_mul, Nat.mul_one]
-      omega
+      change (20 * L + 4) + (20 * L * L + 8 * L + 4) + 1 ≤ 20 * (L + 1) * (L + 1) + 8 * (L + 1) + 4
+      simp only [Nat.mul_add, Nat.add_mul, Nat.mul_one]; omega
 
 /-- Derive `Th_2(phpColVars n j) ⇒` at depth `1` from the hole-`j` injectivity clauses. -/
 theorem php_col_atMostOne (n : Nat) (j : Fin n)

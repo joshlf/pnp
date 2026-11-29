@@ -433,6 +433,13 @@ PNP.ProofComplexityGeneratorsCore
 PNP.PudlakCuttingPlanesLowerBound
 PNP.PudlakFinitisticConsistencyBounds
 PNP.PudlakRealMonotoneCore
+PNP.QBFFregeAC0Compile
+PNP.QBFFregeCircuitStrategy
+PNP.QBFFregeGenuineTransfer
+PNP.QBFFregeHierarchySim
+PNP.QBFFregeParitySeparation
+PNP.QBFFregeReverseTransfer
+PNP.QBFFregeStrategyCore
 PNP.QBFProofComplexityCore
 PNP.QBFStrategyAndSeparations
 PNP.QBFStrategyLowerBounds
