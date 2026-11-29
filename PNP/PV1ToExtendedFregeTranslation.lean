@@ -371,14 +371,13 @@ private theorem efDeriv_embedByHasGates {N M : ℕ} {hyps : List (FregeFormula M
     (hG : HasGates hyps mc.gates inF inNeg g) (d : EFDeriv (gateEquivHyps mc.gates)
       (wireToFrege mc.gates.length (mc.outputs.get ⟨0, by rw [mc.outputs_len]; omega⟩))) :
     Nonempty (Σ' d' : EFDeriv hyps (outVecF mc inF inNeg g ⟨0, by omega⟩),
-      d'.size ≤ mc.gates.length * (35 * coreC + 20) + d.size + 20 * coreC + 25) :=
+      d'.size ≤ mc.gates.length * (35 * coreC + 20) + d.size + 20 * coreC + 25) := by
   let σ : Fin (N + mc.gates.length) → FregeFormula M := fun v =>
     if hv : v.val < N then inF ⟨v.val, hv⟩ else g (v.val - N)
-  let dSub := substEFDeriv σ d
   let B_h := 35 * coreC + 20
   let gHyp : Fin mc.gates.length → FregeFormula M := fun i =>
     substFormula σ (fregeIff (.var ⟨N + i.val, by omega⟩) (gateToFrege mc.gates.length mc.gates[i.val]))
-  let hmapEq : (gateEquivHyps mc.gates).map (substFormula σ) = (List.finRange mc.gates.length).map gHyp := by
+  have hmapEq : (gateEquivHyps mc.gates).map (substFormula σ) = (List.finRange mc.gates.length).map gHyp := by
     dsimp only [gateEquivHyps, gHyp]; rw [List.map_map]; rfl
   let πs : ∀ ψ ∈ (gateEquivHyps mc.gates).map (substFormula σ), EF0 hyps ψ B_h := fun ψ hψ =>
     let r := findMappedIdx (List.finRange mc.gates.length) gHyp ψ (hmapEq ▸ hψ)
@@ -392,6 +391,7 @@ private theorem efDeriv_embedByHasGates {N M : ℕ} {hyps : List (FregeFormula M
     have heq : fregeIff (g i.val) (substFormula σ (gateToFrege mc.gates.length mc.gates[i.val])) = ψ := by
       have hr := r.2.2; dsimp only [gHyp] at hr; rw [substFormula_iff, hσi] at hr; exact hr
     ((EF0.iffTrans hgi (EF0.iffSymm hs)).retype _ heq).le (by have := coreC_ge; omega)
+  let dSub := substEFDeriv σ d
   let rc := efCut0Uniform dSub B_h πs
   let out₀ := substFormula σ
     (wireToFrege mc.gates.length (mc.outputs.get ⟨0, by rw [mc.outputs_len]; omega⟩))
@@ -399,18 +399,18 @@ private theorem efDeriv_embedByHasGates {N M : ℕ} {hyps : List (FregeFormula M
   let dImp := EF0.deduct (EF0.iffMP
     (EF0.weaken (hyps₂ := out₀ :: hyps) (fun _ hφ => List.mem_cons_of_mem _ hφ) dOut)
     (EF0.hyp (out₀ :: hyps) out₀ List.mem_cons_self))
-  ⟨⟨efDeriv_mp rc.1 dImp.deriv, by
-    have hrc := Nat.le_trans rc.2.2 (by
-      have hsz : dSub.size = d.size := substEFDeriv_size σ d
-      have hmap : ((gateEquivHyps mc.gates).map (substFormula σ)).length = mc.gates.length := by
-        dsimp only [gateEquivHyps]; simp
-      rw [hmap, hsz])
-    dsimp only [B_h] at hrc
-    have hdImp := dImp.size_le
-    have hc := coreC_ge
-    calc (efDeriv_mp rc.1 dImp.deriv).size
-        = rc.1.size + dImp.deriv.size + 1 := efDeriv_mp_size rc.1 dImp.deriv
-      _ ≤ mc.gates.length * (35 * coreC + 20) + d.size + 20 * coreC + 25 := by omega⟩⟩
+  refine ⟨⟨efDeriv_mp rc.1 dImp.deriv, ?_⟩⟩
+  have hrc := Nat.le_trans rc.2.2 (by
+    have hsz : dSub.size = d.size := substEFDeriv_size σ d
+    have hmap : ((gateEquivHyps mc.gates).map (substFormula σ)).length = mc.gates.length := by
+      dsimp only [gateEquivHyps]; simp
+    rw [hmap, hsz])
+  dsimp only [B_h] at hrc
+  have hdImp := dImp.size_le
+  have hc := coreC_ge
+  calc (efDeriv_mp rc.1 dImp.deriv).size
+      = rc.1.size + dImp.deriv.size + 1 := efDeriv_mp_size rc.1 dImp.deriv
+    _ ≤ mc.gates.length * (35 * coreC + 20) + d.size + 20 * coreC + 25 := by omega
 
 private theorem efDeriv_mp_bnd {M : ℕ} {hyps : List (FregeFormula M)} {φ ψ : FregeFormula M}
     (d₁ : EFDeriv hyps φ) (d₂ : EFDeriv hyps (φ.imp ψ)) :
@@ -649,6 +649,71 @@ private theorem wireFormula_eq_wireToFrege {N G : ℕ} (w : InterpWire N) : wire
   · cases s <;> rfl
   · by_cases h : idx < G <;> simp [wireFormula, wireToFrege, h]
 
+private theorem pb_mul_id_le (c n : ℕ) : c * n ≤ ((PolyBound.const c).mul PolyBound.id).eval n := by
+  rw [PolyBound.eval_mul, PolyBound.eval_const, PolyBound.eval_id]
+  exact Nat.mul_le_mul (Nat.le_add_right c 1) (Nat.le_add_right n 1)
+
+private theorem pb_mul_const_le (c : ℕ) (p : PolyBound) (n : ℕ) :
+    c * p.eval n ≤ ((PolyBound.const c).mul p).eval n := by
+  rw [PolyBound.eval_mul, PolyBound.eval_const]
+  exact Nat.mul_le_mul_right _ (Nat.le_add_right c 1)
+
+private theorem pb_mul_le {a b : ℕ} {pa pb : PolyBound} {n : ℕ}
+    (ha : a ≤ pa.eval n) (hb : b ≤ pb.eval n) : a * b ≤ (pa.mul pb).eval n := by
+  rw [PolyBound.eval_mul]; exact Nat.mul_le_mul ha hb
+
+private theorem pb_add_le {a b : ℕ} {pa pb : PolyBound} {n : ℕ}
+    (ha : a ≤ pa.eval n) (hb : b ≤ pb.eval n) : a + b ≤ (pa.add pb).eval n :=
+  Nat.le_trans (Nat.add_le_add ha hb) (PolyBound.le_eval_add pa pb n)
+
+private theorem pb_add_const_le {a : ℕ} (c : ℕ) {pa : PolyBound} {n : ℕ}
+    (ha : a ≤ pa.eval n) : a + c ≤ (pa.add (PolyBound.const c)).eval n :=
+  pb_add_le ha (by rw [PolyBound.eval_const]; omega)
+
+private theorem pb_mul_const_add_le (c k : ℕ) (p : PolyBound) {a n : ℕ} (ha : a ≤ p.eval n) :
+    c * a + k ≤ (((PolyBound.const c).mul p).add (PolyBound.const k)).eval n :=
+  pb_add_const_le k (Nat.le_trans (Nat.mul_le_mul_left c ha) (pb_mul_const_le c p n))
+
+private theorem pb_embed_le {c1 c2 c3 g d : ℕ} {pG P : PolyBound} {n : ℕ}
+    (hg : g ≤ pG.eval n) (hd : d ≤ P.eval n) :
+    g * c1 + d + c2 + c3 ≤ (((pG.mul (PolyBound.const c1)).add P).add (PolyBound.const (c2 + c3))).eval n := by
+  rw [Nat.add_assoc (g * c1 + d) c2 c3]
+  exact pb_add_const_le (c2 + c3) (pb_add_le (pb_mul_le hg (by rw [PolyBound.eval_const]; omega)) hd)
+
+private theorem pb_elim_le {c_elim gs d k : ℕ} {pGs P_out : PolyBound} {n : ℕ}
+    (hg : gs ≤ pGs.eval n) (hd : d ≤ P_out.eval n) :
+    gs * c_elim + d + k ≤ (((pGs.mul (PolyBound.const c_elim)).add P_out).add (PolyBound.const k)).eval n :=
+  pb_add_const_le k (pb_add_le (pb_mul_le hg (by rw [PolyBound.eval_const]; omega)) hd)
+
+private theorem efSeqElimFinish {ctx : ℕ} (Γ Δ : List (PV1QFFormula false ctx)) (n : ℕ)
+    (pGs P_out : PolyBound) (c_elim : ℕ)
+    (hElim : ∀ {N : ℕ} {gs : List (InterpGate N)} (hwf : GateListWF gs)
+      {hyps : List (FregeFormula N)} {goal : FregeFormula N}
+      (π : EFDeriv (gateEquivHyps gs ++ hyps.map (liftFormula gs.length)) (liftFormula gs.length goal)),
+      (efDeriv_elimExtHyps hwf π).size ≤ gs.length * c_elim + π.size + 6)
+    (b : CircuitBuilder (ctx * n + (seqCircuit n Γ Δ).gates.length))
+    (hgs : b.gates.length ≤ pGs.eval n)
+    (dOut : EFDeriv (gateEquivHyps b.gates ++
+        (gateEquivHyps (seqCircuit n Γ Δ).gates).map (liftFormula b.gates.length))
+      (outVecF (seqCircuit n Γ Δ)
+        (fun v => .var (Fin.castAdd b.gates.length ⟨v.val, by omega⟩))
+        (fun v => (FregeFormula.var (Fin.castAdd b.gates.length ⟨v.val, by omega⟩)).neg)
+        (fun idx => if h : idx < (seqCircuit n Γ Δ).gates.length then
+          .var (Fin.castAdd b.gates.length ⟨ctx * n + idx, by omega⟩) else .falsum) ⟨0, Nat.one_pos⟩))
+    (hdOut : dOut.size ≤ P_out.eval n) :
+    Nonempty (Σ' d : EFDeriv (gateEquivHyps (seqCircuit n Γ Δ).gates) (seqOutFormula n Γ Δ),
+      d.size ≤ (((pGs.mul (PolyBound.const c_elim)).add P_out).add (PolyBound.const 6)).eval n) := by
+  have hgoal : outVecF (seqCircuit n Γ Δ)
+      (fun v => .var (Fin.castAdd b.gates.length ⟨v.val, by omega⟩))
+      (fun v => (FregeFormula.var (Fin.castAdd b.gates.length ⟨v.val, by omega⟩)).neg)
+      (fun idx => if h : idx < (seqCircuit n Γ Δ).gates.length then
+        .var (Fin.castAdd b.gates.length ⟨ctx * n + idx, by omega⟩) else .falsum) ⟨0, Nat.one_pos⟩ =
+      liftFormula b.gates.length (seqOutFormula n Γ Δ) := by
+    dsimp only [outVecF, seqOutFormula]; rw [liftFormula_wireToFrege]; rfl
+  let dElim := efDeriv_elimExtHyps b.wf (efRetype _ _ dOut hgoal)
+  refine ⟨⟨dElim, Nat.le_trans (hElim b.wf _) ?_⟩⟩
+  exact pb_elim_le hgs (by dsimp only [efRetype, EFDeriv.size] at hdOut ⊢; exact hdOut)
+
 private theorem efSeqStep0 {ctx : ℕ} (Γ Δ : List (PV1QFFormula false ctx)) (P : PolyBound)
     (h0 : ∀ {M : ℕ} (n : ℕ) {hyps : List (FregeFormula M)}
       {inF inNeg : Fin (ctx * n) → FregeFormula M} {g : ℕ → FregeFormula M},
@@ -704,9 +769,8 @@ private theorem efSeqStep1 {ctx : ℕ} (Γ Δ Γ₁ Δ₁ : List (PV1QFFormula f
   let pG₁ : PolyBound := qfSizePoly (seqQFFormula Γ₁ Δ₁)
   let pGs : PolyBound := pIn.add pG₁
   let pP₁ : PolyBound := ((pG₁.mul (PolyBound.const (35 * coreC + 20))).add P₁).add (PolyBound.const (20 * coreC + 25))
-  let pTot : PolyBound := ((pGs.mul (PolyBound.const c_elim)).add (pP₁.add (P_step.add (PolyBound.const 1)))).add
-      (PolyBound.const 6)
-  refine ⟨pTot, fun n => ?_⟩
+  let P_out : PolyBound := pP₁.add (P_step.add (PolyBound.const 1))
+  refine ⟨((pGs.mul (PolyBound.const c_elim)).add P_out).add (PolyBound.const 6), fun n => ?_⟩
   let mc := seqCircuit n Γ Δ
   let mc₁ := seqCircuit n Γ₁ Δ₁
   let b0 := CircuitBuilder.empty (ctx * n + mc.gates.length)
@@ -714,14 +778,8 @@ private theorem efSeqStep1 {ctx : ℕ} (Γ Δ Γ₁ Δ₁ : List (PV1QFFormula f
   let s1 := mkSub b0 inW mc₁ (seqCircuit_spec n Γ₁ Δ₁).1
   let gs := s1.builder.gates
   let hyps_all := gateEquivHyps gs ++ (gateEquivHyps mc.gates).map (liftFormula gs.length)
-  let inF_mc : Fin (ctx * n) → FregeFormula (ctx * n + mc.gates.length + gs.length) :=
-    fun v => .var (Fin.castAdd gs.length ⟨v.val, by omega⟩)
-  let hMC : HasGates hyps_all mc.gates inF_mc
-      (fun v => (FregeFormula.var (Fin.castAdd gs.length ⟨v.val, by omega⟩)).neg)
-      (fun idx => if h : idx < mc.gates.length then
-        .var (Fin.castAdd gs.length ⟨ctx * n + idx, by omega⟩) else .falsum) :=
-    hasGates_liftGateEquivHyps mc.gates gs
-  let hB : HasGates hyps_all gs (fun w => .var (Fin.castAdd gs.length w))
+  have hMC := hasGates_liftGateEquivHyps mc.gates gs
+  have hB : HasGates hyps_all gs (fun w => .var (Fin.castAdd gs.length w))
       (fun w => (FregeFormula.var (Fin.castAdd gs.length w)).neg)
       (fun idx => if h : idx < gs.length then
         .var ⟨ctx * n + mc.gates.length + idx, by omega⟩ else .falsum) :=
@@ -731,41 +789,19 @@ private theorem efSeqStep1 {ctx : ℕ} (Γ Δ Γ₁ Δ₁ : List (PV1QFFormula f
   obtain ⟨d₁_emb, hd1_emb⟩ := efDeriv_embedByHasGates mc₁ (seqCircuit_spec n Γ₁ Δ₁).1 hs1.1 d₁
   obtain ⟨dComb⟩ := hComb n hMC hs1.1
   let dGoal := efDeriv_mp d₁_emb dComb.deriv
-  have hgoal : outVecF mc inF_mc (fun v => (FregeFormula.var (Fin.castAdd gs.length ⟨v.val, by omega⟩)).neg)
-      (fun idx => if h : idx < mc.gates.length then
-        .var (Fin.castAdd gs.length ⟨ctx * n + idx, by omega⟩) else .falsum) ⟨0, Nat.one_pos⟩ =
-      liftFormula gs.length (seqOutFormula n Γ Δ) := by
-    dsimp only [outVecF, seqOutFormula]; rw [liftFormula_wireToFrege]; rfl
-  let dElim := efDeriv_elimExtHyps s1.builder.wf (efRetype _ _ dGoal hgoal)
-  refine ⟨⟨dElim, ?_⟩⟩
-  have hgs_len : gs.length = ctx * n + mc₁.gates.length := by
-    have h1 := s1.len_eq; have h0 : b0.gates.length = 0 := rfl
-    change s1.builder.gates.length = _; rw [h1, h0, Nat.zero_add]
-  have hcn : ctx * n ≤ pIn.eval n := by
-    rw [PolyBound.eval_mul, PolyBound.eval_const, PolyBound.eval_id]
-    exact Nat.mul_le_mul (Nat.le_add_right ctx 1) (Nat.le_add_right n 1)
-  have hmc1 : mc₁.gates.length ≤ pG₁.eval n := (seqCircuit_spec n Γ₁ Δ₁).2.1
   have hgs_le : gs.length ≤ pGs.eval n := by
-    rw [hgs_len]; exact Nat.le_trans (Nat.add_le_add hcn hmc1) (PolyBound.le_eval_add _ _ n)
-  have hd1_le : d₁_emb.size ≤ pP₁.eval n := by
-    dsimp only [EFDeriv.size] at hd₁ hd1_emb
-    have h1 := Nat.mul_le_mul hmc1 (Nat.le_add_right (35 * coreC + 20) 1)
-    have h2 := PolyBound.le_eval_add (pG₁.mul (PolyBound.const (35 * coreC + 20))) P₁ n
-    have h3 := PolyBound.le_eval_add ((pG₁.mul (PolyBound.const (35 * coreC + 20))).add P₁)
-      (PolyBound.const (20 * coreC + 25)) n
-    rw [PolyBound.eval_mul, PolyBound.eval_const] at h2; rw [PolyBound.eval_const] at h3
-    dsimp only [EFDeriv.size, pP₁] at h3 ⊢; omega
-  have hmp : dGoal.size = d₁_emb.size + dComb.deriv.size + 1 := efDeriv_mp_size d₁_emb dComb.deriv
-  have hstep : dComb.deriv.size ≤ P_step.eval n := dComb.size_le
-  have hel : dElim.size ≤ gs.length * c_elim + dGoal.size + 6 := hElim s1.builder.wf _
-  have h4 := PolyBound.le_eval_add P_step (PolyBound.const 1) n
-  have h5 := PolyBound.le_eval_add pP₁ (P_step.add (PolyBound.const 1)) n
-  have h6 := PolyBound.le_eval_add (pGs.mul (PolyBound.const c_elim)) (pP₁.add (P_step.add (PolyBound.const 1))) n
-  have h7 := PolyBound.le_eval_add ((pGs.mul (PolyBound.const c_elim)).add (pP₁.add (P_step.add (PolyBound.const 1))))
-    (PolyBound.const 6) n
-  rw [PolyBound.eval_const] at h4 h7; rw [PolyBound.eval_mul, PolyBound.eval_const] at h6
-  have hmul := Nat.mul_le_mul hgs_le (Nat.le_add_right c_elim 1)
-  dsimp only [pTot]; omega
+    have h1 := s1.len_eq; have h0 : b0.gates.length = 0 := rfl
+    have hlen : gs.length = ctx * n + mc₁.gates.length := by
+      change s1.builder.gates.length = _; rw [h1, h0, Nat.zero_add]
+    rw [hlen]
+    exact pb_add_le (pb_mul_id_le ctx n) (seqCircuit_spec n Γ₁ Δ₁).2.1
+  have hdGoal : dGoal.size ≤ P_out.eval n := by
+    have hmp := efDeriv_mp_size d₁_emb dComb.deriv
+    have hd1 : d₁_emb.size ≤ pP₁.eval n :=
+      Nat.le_trans hd1_emb (pb_embed_le (c2 := 20 * coreC) (c3 := 25) (seqCircuit_spec n Γ₁ Δ₁).2.1 hd₁)
+    rw [hmp, Nat.add_assoc]
+    exact pb_add_le hd1 (pb_add_const_le 1 dComb.size_le)
+  exact efSeqElimFinish Γ Δ n pGs P_out c_elim hElim s1.builder hgs_le dGoal hdGoal
 
 private theorem efSeqStep2 {ctx : ℕ} (Γ Δ Γ₁ Δ₁ Γ₂ Δ₂ : List (PV1QFFormula false ctx)) (P₁ P₂ P_step : PolyBound)
     (ih₁ : ∀ (n : ℕ), let mc₁ := seqCircuit n Γ₁ Δ₁
@@ -789,9 +825,8 @@ private theorem efSeqStep2 {ctx : ℕ} (Γ Δ Γ₁ Δ₁ Γ₂ Δ₂ : List (PV
   let pGs : PolyBound := (pIn.add pG₁).add (pIn.add pG₂)
   let pP₁ : PolyBound := ((pG₁.mul (PolyBound.const (35 * coreC + 20))).add P₁).add (PolyBound.const (20 * coreC + 25))
   let pP₂ : PolyBound := ((pG₂.mul (PolyBound.const (35 * coreC + 20))).add P₂).add (PolyBound.const (20 * coreC + 25))
-  let pTot : PolyBound := ((pGs.mul (PolyBound.const c_elim)).add
-      ((pP₁.add pP₂).add (P_step.add (PolyBound.const 2)))).add (PolyBound.const 6)
-  refine ⟨pTot, fun n => ?_⟩
+  let P_out : PolyBound := (pP₁.add pP₂).add (P_step.add (PolyBound.const 2))
+  refine ⟨((pGs.mul (PolyBound.const c_elim)).add P_out).add (PolyBound.const 6), fun n => ?_⟩
   let mc := seqCircuit n Γ Δ
   let mc₁ := seqCircuit n Γ₁ Δ₁
   let mc₂ := seqCircuit n Γ₂ Δ₂
@@ -801,14 +836,8 @@ private theorem efSeqStep2 {ctx : ℕ} (Γ Δ Γ₁ Δ₁ Γ₂ Δ₂ : List (PV
   let s2 := mkSub s1.builder (fun v => (inW v).lift s1.pref) mc₂ (seqCircuit_spec n Γ₂ Δ₂).1
   let gs := s2.builder.gates
   let hyps_all := gateEquivHyps gs ++ (gateEquivHyps mc.gates).map (liftFormula gs.length)
-  let inF_mc : Fin (ctx * n) → FregeFormula (ctx * n + mc.gates.length + gs.length) :=
-    fun v => .var (Fin.castAdd gs.length ⟨v.val, by omega⟩)
-  let hMC : HasGates hyps_all mc.gates inF_mc
-      (fun v => (FregeFormula.var (Fin.castAdd gs.length ⟨v.val, by omega⟩)).neg)
-      (fun idx => if h : idx < mc.gates.length then
-        .var (Fin.castAdd gs.length ⟨ctx * n + idx, by omega⟩) else .falsum) :=
-    hasGates_liftGateEquivHyps mc.gates gs
-  let hB : HasGates hyps_all gs (fun w => .var (Fin.castAdd gs.length w))
+  have hMC := hasGates_liftGateEquivHyps mc.gates gs
+  have hB : HasGates hyps_all gs (fun w => .var (Fin.castAdd gs.length w))
       (fun w => (FregeFormula.var (Fin.castAdd gs.length w)).neg)
       (fun idx => if h : idx < gs.length then
         .var ⟨ctx * n + mc.gates.length + idx, by omega⟩ else .falsum) :=
@@ -820,58 +849,29 @@ private theorem efSeqStep2 {ctx : ℕ} (Γ Δ Γ₁ Δ₁ Γ₂ Δ₂ : List (PV
   obtain ⟨d₁_emb, hd1_emb⟩ := efDeriv_embedByHasGates mc₁ (seqCircuit_spec n Γ₁ Δ₁).1 hs1.1 d₁
   obtain ⟨d₂_emb, hd2_emb⟩ := efDeriv_embedByHasGates mc₂ (seqCircuit_spec n Γ₂ Δ₂).1 hs2.1 d₂
   obtain ⟨dComb⟩ := hComb n hMC hs1.1 hs2.1
-  let dMid := efDeriv_mp d₁_emb dComb.deriv
-  let dGoal := efDeriv_mp d₂_emb dMid
-  have hgoal : outVecF mc inF_mc (fun v => (FregeFormula.var (Fin.castAdd gs.length ⟨v.val, by omega⟩)).neg)
-      (fun idx => if h : idx < mc.gates.length then
-        .var (Fin.castAdd gs.length ⟨ctx * n + idx, by omega⟩) else .falsum) ⟨0, Nat.one_pos⟩ =
-      liftFormula gs.length (seqOutFormula n Γ Δ) := by
-    dsimp only [outVecF, seqOutFormula]; rw [liftFormula_wireToFrege]; rfl
-  let dElim := efDeriv_elimExtHyps s2.builder.wf (efRetype _ _ dGoal hgoal)
-  refine ⟨⟨dElim, ?_⟩⟩
-  have hgs_len : gs.length = ctx * n + mc₁.gates.length + (ctx * n + mc₂.gates.length) := by
-    have h1 := s1.len_eq; have h2 := s2.len_eq; have h0 : b0.gates.length = 0 := rfl
-    change s2.builder.gates.length = _; rw [h2, h1, h0, Nat.zero_add, Nat.add_assoc]
-  have hcn : ctx * n ≤ pIn.eval n := by
-    rw [PolyBound.eval_mul, PolyBound.eval_const, PolyBound.eval_id]
-    exact Nat.mul_le_mul (Nat.le_add_right ctx 1) (Nat.le_add_right n 1)
-  have hmc1 : mc₁.gates.length ≤ pG₁.eval n := (seqCircuit_spec n Γ₁ Δ₁).2.1
-  have hmc2 : mc₂.gates.length ≤ pG₂.eval n := (seqCircuit_spec n Γ₂ Δ₂).2.1
+  let dGoal := efDeriv_mp d₂_emb (efDeriv_mp d₁_emb dComb.deriv)
   have hgs_le : gs.length ≤ pGs.eval n := by
-    have hb1 := Nat.le_trans (Nat.add_le_add hcn hmc1) (PolyBound.le_eval_add pIn pG₁ n)
-    have hb2 := Nat.le_trans (Nat.add_le_add hcn hmc2) (PolyBound.le_eval_add pIn pG₂ n)
-    have hb := Nat.le_trans (Nat.add_le_add hb1 hb2) (PolyBound.le_eval_add (pIn.add pG₁) (pIn.add pG₂) n)
-    rw [hgs_len]; omega
-  have hd1_le : d₁_emb.size ≤ pP₁.eval n := by
-    dsimp only [EFDeriv.size] at hd₁ hd1_emb
-    have h1 := Nat.mul_le_mul hmc1 (Nat.le_add_right (35 * coreC + 20) 1)
-    have h2 := PolyBound.le_eval_add (pG₁.mul (PolyBound.const (35 * coreC + 20))) P₁ n
-    have h3 := PolyBound.le_eval_add ((pG₁.mul (PolyBound.const (35 * coreC + 20))).add P₁)
-      (PolyBound.const (20 * coreC + 25)) n
-    rw [PolyBound.eval_mul, PolyBound.eval_const] at h2; rw [PolyBound.eval_const] at h3
-    dsimp only [EFDeriv.size, pP₁] at h3 ⊢; omega
-  have hd2_le : d₂_emb.size ≤ pP₂.eval n := by
-    dsimp only [EFDeriv.size] at hd₂ hd2_emb
-    have h1 := Nat.mul_le_mul hmc2 (Nat.le_add_right (35 * coreC + 20) 1)
-    have h2 := PolyBound.le_eval_add (pG₂.mul (PolyBound.const (35 * coreC + 20))) P₂ n
-    have h3 := PolyBound.le_eval_add ((pG₂.mul (PolyBound.const (35 * coreC + 20))).add P₂)
-      (PolyBound.const (20 * coreC + 25)) n
-    rw [PolyBound.eval_mul, PolyBound.eval_const] at h2; rw [PolyBound.eval_const] at h3
-    dsimp only [EFDeriv.size, pP₂] at h3 ⊢; omega
-  have hmp1 : dMid.size = d₁_emb.size + dComb.deriv.size + 1 := efDeriv_mp_size d₁_emb dComb.deriv
-  have hmp2 : dGoal.size = d₂_emb.size + dMid.size + 1 := efDeriv_mp_size d₂_emb dMid
-  have hstep : dComb.deriv.size ≤ P_step.eval n := dComb.size_le
-  have hel : dElim.size ≤ gs.length * c_elim + dGoal.size + 6 := hElim s2.builder.wf _
-  have h4 := PolyBound.le_eval_add P_step (PolyBound.const 2) n
-  have h5 := PolyBound.le_eval_add pP₁ pP₂ n
-  have h6 := PolyBound.le_eval_add (pP₁.add pP₂) (P_step.add (PolyBound.const 2)) n
-  have h7 := PolyBound.le_eval_add (pGs.mul (PolyBound.const c_elim))
-    ((pP₁.add pP₂).add (P_step.add (PolyBound.const 2))) n
-  have h8 := PolyBound.le_eval_add
-    ((pGs.mul (PolyBound.const c_elim)).add ((pP₁.add pP₂).add (P_step.add (PolyBound.const 2)))) (PolyBound.const 6) n
-  rw [PolyBound.eval_const] at h4 h8; rw [PolyBound.eval_mul, PolyBound.eval_const] at h7
-  have hmul := Nat.mul_le_mul hgs_le (Nat.le_add_right c_elim 1)
-  dsimp only [pTot]; omega
+    have h1 := s1.len_eq; have h2 := s2.len_eq; have h0 : b0.gates.length = 0 := rfl
+    have hlen : gs.length = ctx * n + mc₁.gates.length + (ctx * n + mc₂.gates.length) := by
+      change s2.builder.gates.length = _; rw [h2, h1, h0, Nat.zero_add, Nat.add_assoc]
+    rw [hlen]
+    exact pb_add_le
+      (pb_add_le (pb_mul_id_le ctx n) (seqCircuit_spec n Γ₁ Δ₁).2.1)
+      (pb_add_le (pb_mul_id_le ctx n) (seqCircuit_spec n Γ₂ Δ₂).2.1)
+  have hdGoal : dGoal.size ≤ P_out.eval n := by
+    have hmp1 := (efDeriv_mp_size d₁_emb dComb.deriv).le
+    have hmp2 : dGoal.size ≤ d₂_emb.size + (efDeriv_mp d₁_emb dComb.deriv).size + 1 :=
+      (efDeriv_mp_size d₂_emb (efDeriv_mp d₁_emb dComb.deriv)).le
+    have hd1 : d₁_emb.size ≤ pP₁.eval n :=
+      Nat.le_trans hd1_emb (pb_embed_le (c2 := 20 * coreC) (c3 := 25) (seqCircuit_spec n Γ₁ Δ₁).2.1 hd₁)
+    have hd2 : d₂_emb.size ≤ pP₂.eval n :=
+      Nat.le_trans hd2_emb (pb_embed_le (c2 := 20 * coreC) (c3 := 25) (seqCircuit_spec n Γ₂ Δ₂).2.1 hd₂)
+    have hsz : dGoal.size ≤ (d₁_emb.size + d₂_emb.size) + (dComb.deriv.size + 2) :=
+      Nat.le_trans hmp2 (Nat.le_trans (Nat.add_le_add_right (Nat.add_le_add_left hmp1 d₂_emb.size) 1)
+        (show d₂_emb.size + (d₁_emb.size + dComb.deriv.size + 1) + 1 ≤
+          (d₁_emb.size + d₂_emb.size) + (dComb.deriv.size + 2) by omega))
+    exact Nat.le_trans hsz (pb_add_le (pb_add_le hd1 hd2) (pb_add_const_le 2 dComb.size_le))
+  exact efSeqElimFinish Γ Δ n pGs P_out c_elim hElim s2.builder hgs_le dGoal hdGoal
 
 private def efExFalsoImp {M : ℕ} {hyps : List (FregeFormula M)} {φ ψ : FregeFormula M} {B : ℕ}
     (dNeg : EF0 hyps φ.neg B) : EF0 hyps (φ.imp ψ) (5 * (B + coreC + 3)) :=
@@ -892,6 +892,38 @@ private theorem proj_pad_eq {ctx M : ℕ} (j : Fin ctx) (n : ℕ) {hyps : List (
   · have hr' : r < (lenPoly (.proj j : PV1Func false ctx)).eval n := hlen.symm ▸ hr
     rw [vecPadF, dite_eq_left hr', hsp ⟨r, hr'⟩]
   · rw [vecPadF_eq_falsum _ (by rw [hlen]; omega), vecPadF_eq_falsum _ (by omega)]
+
+private def eqSubst_proj_same {ctx M : ℕ} (t_x : PV1Term false ctx) (j : Fin ctx) (n w_max : ℕ)
+    (hnw1 : n + 1 ≤ w_max) {hyps' : List (FregeFormula M)}
+    {inF_mc inNegS : Fin (ctx * n) → FregeFormula M} {gS : ℕ → FregeFormula M}
+    {inF_phi : Fin ((ctx + 1) * w_max) → FregeFormula M}
+    (pPre pW : PolyBound) (hw : w_max = pW.eval n)
+    (hS : HasGates hyps' (pv1FuncCircuit (substOne t_x j.succ).toFunc n).gates inF_mc inNegS gS)
+    (hSlot : ∀ r : ℕ, vecPadF (argVecF inF_phi j.succ) r = vecPadF (argVecF inF_mc j) r) :
+    EF0 hyps' (vecEqFormula (termOutF (substOne t_x j.succ) n inF_mc inNegS gS) (argVecF inF_phi j.succ))
+      (((pW.mul ((pPre.add (pW.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (5 * coreC + 5)))).add
+        (PolyBound.const (coreC + 5))).eval n) := by
+  refine EF0.le ?_ (EF0.vecEqFormula_of_padEq (B := coreC) (fun r _ =>
+    EF0.retype _ (EF0.iffRefl hyps' (vecPadF (argVecF inF_mc j) r)) (by
+      have hS' : HasGates hyps' (pv1FuncCircuit (.proj j) n).gates inF_mc inNegS gS := hS
+      dsimp only [termOutF, substOne]
+      rw [Fin.cases_succ]; dsimp only [PV1Term.toFunc]
+      rw [proj_pad_eq j n hS' r, hSlot r])))
+  have hjlen : (lenPoly (substOne t_x j.succ).toFunc).eval n = n + 1 := PolyBound.eval_id n
+  have hmw : max ((lenPoly (substOne t_x j.succ).toFunc).eval n) w_max = w_max :=
+    Nat.max_eq_right (hjlen ▸ hnw1)
+  have hc := coreC_ge
+  have hm5 : w_max * (5 * coreC) ≤ (pW.mul (PolyBound.const (5 * coreC))).eval n := by
+    rw [hw]; exact pb_mul_le (le_refl _) (by rw [PolyBound.eval_const]; omega)
+  have hin : 5 * coreC ≤ ((pPre.add (pW.mul (PolyBound.const (5 * coreC)))).add
+      (PolyBound.const (5 * coreC + 5))).eval n := by
+    have h1 := pb_add_const_le (5 * coreC + 5) (Nat.zero_le (pPre.add (pW.mul (PolyBound.const (5 * coreC))) |>.eval n))
+    omega
+  have hout : w_max * (coreC + 4 * coreC) ≤
+      (pW.mul ((pPre.add (pW.mul (PolyBound.const (5 * coreC)))).add (PolyBound.const (5 * coreC + 5)))).eval n := by
+    rw [hw]; exact pb_mul_le (le_refl _) (by omega)
+  have hadd := pb_add_const_le (coreC + 5) hout
+  rw [hmw]; omega
 
 private theorem seqGate_eqSubst {ctx : ℕ} (t₁ t₂ : PV1Term false ctx) (φ : PV1QFFormula false (ctx + 1))
     (Γ Δ : List (PV1QFFormula false ctx)) :
@@ -916,10 +948,9 @@ private theorem seqGate_eqSubst {ctx : ℕ} (t₁ t₂ : PV1Term false ctx) (φ 
   let pB₂ := (pW.mul pB₂_in).add (PolyBound.const (coreC + 5))
   let pΦ := (((pSub1.1.comp pW).mul pB₁).add (pSub1.2.comp pW)).add
     ((((pSub2.1.comp pW).mul pB₂).add (pSub2.2.comp pW)).add (PolyBound.const (120 * coreC + 50)))
-  let pBody := pΦ.add (PolyBound.const (10 * coreC + 20))
-  let pOut := ((PolyBound.const 5).mul pBody).add (PolyBound.const (51 * coreC + 2))
-  let pTot := ((pGs.mul (PolyBound.const c_elim)).add pOut).add (PolyBound.const 6)
-  refine ⟨pTot, fun n => ?_⟩
+  let pOut := ((PolyBound.const 5).mul (pΦ.add (PolyBound.const (10 * coreC + 20)))).add
+    (PolyBound.const (51 * coreC + 2))
+  refine ⟨((pGs.mul (PolyBound.const c_elim)).add pOut).add (PolyBound.const 6), fun n => ?_⟩
   let mc := seqCircuit n Γ' Δ'
   let b0 := CircuitBuilder.empty (ctx * n + mc.gates.length)
   let inW : Fin (ctx * n) → SemWire b0 := fun v => SemWire.lit b0 ⟨v.val, by omega⟩ true
@@ -989,8 +1020,7 @@ private theorem seqGate_eqSubst {ctx : ℕ} (t₁ t₂ : PV1Term false ctx) (φ 
   have hPhi_slot0 : ∀ r : ℕ, vecPadF (argVecF inF_phi ⟨0, Nat.succ_pos ctx⟩) r =
       vecPadF (termOutF t₁ n inF_mc _ _) r := fun r => by
     by_cases hrw : r < w_max
-    · rw [vecPadF, dite_eq_left hrw]
-      dsimp only [argVecF, inF_phi, inWPhi]
+    · rw [vecPadF, dite_eq_left hrw]; dsimp only [argVecF, inF_phi, inWPhi]
       have hdiv : (0 * w_max + r) / w_max = 0 := by rw [Nat.zero_mul, Nat.zero_add, Nat.div_eq_of_lt hrw]
       have hmod : (0 * w_max + r) % w_max = r := by rw [Nat.zero_mul, Nat.zero_add, Nat.mod_eq_of_lt hrw]
       simp only [hdiv, hmod, ↓reduceDIte]
@@ -1002,8 +1032,7 @@ private theorem seqGate_eqSubst {ctx : ℕ} (t₁ t₂ : PV1Term false ctx) (φ 
   have hPhi_slotSucc : ∀ (j : Fin ctx) (r : ℕ),
       vecPadF (argVecF inF_phi j.succ) r = vecPadF (argVecF inF_mc j) r := fun j r => by
     by_cases hrw : r < w_max
-    · rw [vecPadF, dite_eq_left hrw]
-      dsimp only [argVecF, inF_phi, inWPhi]
+    · rw [vecPadF, dite_eq_left hrw]; dsimp only [argVecF, inF_phi, inWPhi]
       have hdiv : (j.succ.val * w_max + r) / w_max = j.succ.val := by
         rw [Nat.add_comm, Nat.mul_comm, Nat.add_mul_div_left _ _ hw_pos, Nat.div_eq_of_lt hrw, Nat.zero_add]
       have hmod : (j.succ.val * w_max + r) % w_max = r := by
@@ -1048,24 +1077,7 @@ private theorem seqGate_eqSubst {ctx : ℕ} (t₁ t₂ : PV1Term false ctx) (φ 
             dsimp only [pB₁, w_max] at hmOut hAdd' ⊢; omega)
             (efAlignedVecEqCongr dSame (fun _ => rfl) hPhi_slot0)
       | succ j =>
-          refine EF0.le (by
-            have hjlen : (lenPoly (substOne t₁ j.succ).toFunc).eval n = n + 1 := PolyBound.eval_id n
-            have hmw : max ((lenPoly (substOne t₁ j.succ).toFunc).eval n) w_max = w_max :=
-              Nat.max_eq_right (hjlen ▸ hnw1)
-            have hi1 := PolyBound.le_eval_add pSameT (pW.mul (PolyBound.const (5 * coreC))) n
-            have hi2 := PolyBound.le_eval_add (pSameT.add (pW.mul (PolyBound.const (5 * coreC))))
-              (PolyBound.const (5 * coreC + 5)) n
-            have hAdd := PolyBound.le_eval_add (pW.mul pB₁_in) (PolyBound.const (coreC + 5)) n
-            rw [PolyBound.eval_const] at hi2; rw [PolyBound.eval_mul, PolyBound.eval_const] at hAdd
-            have hc := coreC_ge
-            have hmW : w_max * (coreC + 4 * coreC) ≤ w_max * pB₁_in.eval n :=
-              Nat.mul_le_mul_left w_max (by dsimp only [pB₁_in]; omega)
-            rw [hmw]; dsimp only [pB₁, pB₁_in, w_max] at hmW hAdd ⊢; omega)
-            (EF0.vecEqFormula_of_padEq (B := coreC) (fun r _ =>
-              EF0.retype _ (EF0.iffRefl hyps' (vecPadF (argVecF inF_mc j) r)) (by
-                have hS' : HasGates hyps' (pv1FuncCircuit (.proj j) n).gates inF_mc inNegS gS := hS
-                simp only [termOutF, substOne, PV1Term.toFunc, Fin.cases_succ]
-                rw [proj_pad_eq j n hS' r, hPhi_slotSucc j r]))))
+          exact eqSubst_proj_same t₁ j n w_max hnw1 pSameT pW rfl hS (hPhi_slotSucc j))
   let hΔ_disj := qfCircuit_hasGates n (.disj (φ.subst (substOne t₂)) (disjQF Δ))
     (hasGates_disjQF_cons n _ _ (HasGates.weaken hSub sp.2.2.2.1))
   let dSub2 := ef_qf_subst (substOne t₂) φ n w_max hΔ_disj.2.2.1 hsPhi'
@@ -1133,24 +1145,7 @@ private theorem seqGate_eqSubst {ctx : ℕ} (t₁ t₂ : PV1Term false ctx) (φ 
           refine EF0.le (by rw [hzero]; dsimp only [pB₂, w_max] at hmOut hAdd ⊢; omega)
             (efAlignedVecEqCongr dEqT_le (fun _ => rfl) hPhi_slot0)
       | succ j =>
-          refine EF0.le (by
-            have hjlen : (lenPoly (substOne t₂ j.succ).toFunc).eval n = n + 1 := PolyBound.eval_id n
-            have hmw : max ((lenPoly (substOne t₂ j.succ).toFunc).eval n) w_max = w_max :=
-              Nat.max_eq_right (hjlen ▸ hnw1)
-            have hi1 := PolyBound.le_eval_add pB₂_pre (pW.mul (PolyBound.const (5 * coreC))) n
-            have hi2 := PolyBound.le_eval_add (pB₂_pre.add (pW.mul (PolyBound.const (5 * coreC))))
-              (PolyBound.const (5 * coreC + 5)) n
-            have hAdd := PolyBound.le_eval_add (pW.mul pB₂_in) (PolyBound.const (coreC + 5)) n
-            rw [PolyBound.eval_const] at hi2; rw [PolyBound.eval_mul, PolyBound.eval_const] at hAdd
-            have hc := coreC_ge
-            have hmW : w_max * (coreC + 4 * coreC) ≤ w_max * pB₂_in.eval n :=
-              Nat.mul_le_mul_left w_max (by dsimp only [pB₂_in]; omega)
-            rw [hmw]; dsimp only [pB₂, pB₂_in, w_max] at hmW hAdd ⊢; omega)
-            (EF0.vecEqFormula_of_padEq (B := coreC) (fun r _ =>
-              EF0.retype _ (EF0.iffRefl hyps' (vecPadF (argVecF inF_mc j) r)) (by
-                have hS' : HasGates hyps' (pv1FuncCircuit (.proj j) n).gates inF_mc inNegS gS := hS
-                simp only [termOutF, substOne, PV1Term.toFunc, Fin.cases_succ]
-                rw [proj_pad_eq j n hS' r, hPhi_slotSucc j r]))))
+          exact eqSubst_proj_same t₂ j n w_max hnw1 pB₂_pre pW rfl hS (hPhi_slotSucc j))
   let dPhi2 : EF0 hyps' (qfOutF n (φ.subst (substOne t₂)) inF_mc _ _) (pΦ.eval n) := by
     let d1 := EF0.iffMP dSub1 dPhi1Raw; let d2 := EF0.iffMPR dSub2 d1
     refine EF0.le (by
@@ -1171,42 +1166,24 @@ private theorem seqGate_eqSubst {ctx : ℕ} (t₁ t₂ : PV1Term false ctx) (φ 
   let dDisj := EF0.iffMPR hΔ_disj.2.2.2.2 (EF0.orIntroL _ dPhi2)
   let dOutAll : EF0 hyps_all (outVecF mc inF_mc _ _ ⟨0, Nat.one_pos⟩) (pOut.eval n) := by
     let dW := EF0.iffMPR sp.2.2.2.2 (EF0.deduct dDisj)
-    refine EF0.le (by
-      have h1 := PolyBound.le_eval_add pΦ (PolyBound.const (10 * coreC + 20)) n
-      have h2 := PolyBound.le_eval_add ((PolyBound.const 5).mul pBody) (PolyBound.const (51 * coreC + 2)) n
-      rw [PolyBound.eval_const] at h1; rw [PolyBound.eval_mul, PolyBound.eval_const, PolyBound.eval_const] at h2
-      dsimp only [pOut, pBody] at h2 ⊢; have hc := coreC_ge; omega) dW
-  have hgoal : outVecF mc inF_mc
-      (fun v => (FregeFormula.var (Fin.castAdd gs.length ⟨v.val, by omega⟩)).neg)
-      (fun idx => if h : idx < mc.gates.length then .var (Fin.castAdd gs.length ⟨ctx * n + idx, by omega⟩)
-        else .falsum) ⟨0, Nat.one_pos⟩ = liftFormula gs.length (seqOutFormula n Γ' Δ') := by
-    dsimp only [outVecF, seqOutFormula]; rw [liftFormula_wireToFrege]; rfl
-  let dElim := efDeriv_elimExtHyps sPhi.builder.wf (efRetype _ _ dOutAll.deriv hgoal)
-  refine ⟨⟨dElim, ?_⟩⟩
-  have hgs_len : gs.length = (ctx * n + (pv1FuncCircuit t₁.toFunc n).gates.length) +
-      ((ctx + 1) * w_max + (qfCircuit w_max φ).gates.length) := by
-    have h1 := sT1.len_eq; have h2 := sPhi.len_eq; have h0 : b0.gates.length = 0 := rfl
-    change sPhi.builder.gates.length = _; rw [h2, h1, h0, Nat.zero_add, Nat.add_assoc]
-  have hcn : ctx * n ≤ pIn.eval n := by
-    rw [PolyBound.eval_mul, PolyBound.eval_const, PolyBound.eval_id]
-    exact Nat.mul_le_mul (Nat.le_add_right ctx 1) (Nat.le_add_right n 1)
-  have hcw : (ctx + 1) * w_max ≤ pInPhi.eval n := by
-    rw [PolyBound.eval_mul, PolyBound.eval_const]; exact Nat.mul_le_mul (Nat.le_add_right (ctx + 1) 1) (le_refl w_max)
-  have ht1 := (pv1FuncCircuit_spec t₁.toFunc n).2.1
-  have hphi := Nat.le_trans (qfCircuit_spec w_max φ).2.1 ((qfSizePoly φ).le_eval_comp pW n)
+    have h1 := PolyBound.le_eval_add pΦ (PolyBound.const (10 * coreC + 20)) n
+    have h2 := PolyBound.le_eval_add ((PolyBound.const 5).mul (pΦ.add (PolyBound.const (10 * coreC + 20))))
+      (PolyBound.const (51 * coreC + 2)) n
+    rw [PolyBound.eval_const] at h1; rw [PolyBound.eval_mul, PolyBound.eval_const, PolyBound.eval_const] at h2
+    have hc := coreC_ge; have hd := dDisj.size_le
+    exact dW.le (by dsimp only [pOut] at h2 ⊢; omega)
   have hgs_le : gs.length ≤ pGs.eval n := by
-    have hb1 := Nat.le_trans (Nat.add_le_add hcn ht1) (PolyBound.le_eval_add _ _ n)
-    have hb2 := Nat.le_trans (Nat.add_le_add hb1 hcw) (PolyBound.le_eval_add _ _ n)
-    have hb3 := Nat.le_trans (Nat.add_le_add hb2 hphi) (PolyBound.le_eval_add _ _ n)
-    rw [hgs_len]; dsimp only [pGs] at hb3 ⊢; omega
-  have hel : dElim.size ≤ gs.length * c_elim + dOutAll.deriv.size + 6 :=
-    hElim sPhi.builder.wf (efRetype _ _ dOutAll.deriv hgoal)
-  have hdOut := dOutAll.size_le
-  have hm := Nat.mul_le_mul hgs_le (Nat.le_add_right c_elim 1)
-  have h5 := PolyBound.le_eval_add (pGs.mul (PolyBound.const c_elim)) pOut n
-  have h6 := PolyBound.le_eval_add ((pGs.mul (PolyBound.const c_elim)).add pOut) (PolyBound.const 6) n
-  rw [PolyBound.eval_mul, PolyBound.eval_const] at h5; rw [PolyBound.eval_const] at h6
-  dsimp only [EFDeriv.size] at hel hdOut ⊢; dsimp only [pTot]; omega
+    have h1 := sT1.len_eq; have h2 := sPhi.len_eq; have h0 : b0.gates.length = 0 := rfl
+    have hlen : gs.length = (ctx * n + (pv1FuncCircuit t₁.toFunc n).gates.length +
+        (ctx + 1) * w_max) + (qfCircuit w_max φ).gates.length := by
+      change sPhi.builder.gates.length = _; rw [h2, h1, h0, Nat.zero_add]
+    have h12 : ctx * n + (pv1FuncCircuit t₁.toFunc n).gates.length ≤ (pIn.add (pv1FuncSizePoly t₁.toFunc)).eval n :=
+      pb_add_le (pb_mul_id_le ctx n) (pv1FuncCircuit_spec t₁.toFunc n).2.1
+    have h3 : (qfCircuit w_max φ).gates.length ≤ ((qfSizePoly φ).comp pW).eval n :=
+      Nat.le_trans (qfCircuit_spec w_max φ).2.1 ((qfSizePoly φ).le_eval_comp pW n)
+    rw [hlen]
+    exact pb_add_le (pb_add_le (pb := pInPhi) h12 (pb_mul_const_le (ctx + 1) pW n)) h3
+  exact efSeqElimFinish Γ' Δ' n pGs pOut c_elim hElim sPhi.builder hgs_le dOutAll.deriv dOutAll.size_le
 
 private def pindInWire {M₀ ctx n W n' : ℕ} (b : CircuitBuilder M₀)
     (inW : Fin (ctx * n) → SemWire b) (tOuts : Fin W → SemWire b) (k : ℕ) (hk : k ≤ W) (_hn : n ≤ n') (_hn'0 : 0 < n')
@@ -1469,6 +1446,51 @@ private def pindStepOne {ctx : ℕ} (Γ Δ : List (PV1QFFormula false ctx))
   (((pindEmbStep Γ Δ φ pN' P_step).add (PolyBound.const (60 * coreC + 5))).add
     ((pindAStep Γ φ pN').add (pindBStep Δ φ pN'))).add (PolyBound.const (100 * coreC + 50))
 
+private theorem pindHalf_slot_bound {ctx n len : ℕ} (pN' : PolyBound)
+    (hlen : len ≤ (((pindHalfLen ctx).max PolyBound.id).comp pN').eval n) :
+    max len (pN'.eval n) * (coreC + 4 * coreC) + coreC ≤ (pindHalfB ctx pN').eval n := by
+  have hid : pN'.eval n ≤ (((pindHalfLen ctx).max PolyBound.id).comp pN').eval n :=
+    Nat.le_trans (Nat.le_trans (Nat.le_add_right (pN'.eval n) 1)
+        ((PolyBound.eval_id (pN'.eval n)) ▸ PolyBound.le_eval_max_right (pindHalfLen ctx) PolyBound.id (pN'.eval n)))
+      (((pindHalfLen ctx).max PolyBound.id).le_eval_comp pN' n)
+  have hm := pb_mul_le (Nat.max_le.2 ⟨hlen, hid⟩) (show coreC + 4 * coreC ≤ (PolyBound.const (5 * coreC)).eval n by
+    rw [PolyBound.eval_const]; omega)
+  have ha := pb_add_const_le (coreC + 5) hm
+  have hc := coreC_ge
+  dsimp only [pindHalfB]; omega
+
+private theorem pindStep_emb_bound {ctx n dStep_raw_sz dStep_emb_sz dStep_imp_sz : ℕ}
+    (Γ Δ : List (PV1QFFormula false ctx)) (φ : PV1QFFormula false (ctx + 1)) (pN' P_step : PolyBound)
+    (hgs : (seqCircuit (pN'.eval n) (pindGammaS φ Γ) (pindDeltaS φ Δ)).gates.length ≤
+      ((qfSizePoly (seqQFFormula (pindGammaS φ Γ) (pindDeltaS φ Δ))).comp pN').eval n)
+    (hdRaw : dStep_raw_sz ≤ P_step.eval (pN'.eval n))
+    (hdEmb : dStep_emb_sz ≤
+      (seqCircuit (pN'.eval n) (pindGammaS φ Γ) (pindDeltaS φ Δ)).gates.length * (35 * coreC + 20) +
+        dStep_raw_sz + 20 * coreC + 25)
+    (hdImp : dStep_imp_sz ≤ dStep_emb_sz + (50 * coreC + coreC + 1) + 1) :
+    dStep_imp_sz ≤ (pindEmbStep Γ Δ φ pN' P_step).eval n + 60 * coreC + 2 := by
+  have h1 : dStep_emb_sz ≤ (pindEmbStep Γ Δ φ pN' P_step).eval n :=
+    Nat.le_trans hdEmb (pb_embed_le (c2 := 20 * coreC) (c3 := 25) hgs (Nat.le_trans hdRaw (P_step.le_eval_comp pN' n)))
+  have hc := coreC_ge; omega
+
+private theorem pindSubstHalf_ge {ctx n : ℕ} (φ : PV1QFFormula false (ctx + 1)) (pN' : PolyBound) :
+    (qfSubstPoly (substZeroInPlace (halfTerm (.var 0))) φ).1.eval (max (pN'.eval n) (pN'.eval n)) *
+        (pindHalfB ctx pN').eval n +
+      (qfSubstPoly (substZeroInPlace (halfTerm (.var 0))) φ).2.eval (max (pN'.eval n) (pN'.eval n)) ≤
+    (pindSubstHalf φ pN').eval n := by
+  rw [Nat.max_self]
+  exact pb_add_le
+    (pb_mul_le ((qfSubstPoly (substZeroInPlace (halfTerm (.var 0))) φ).1.le_eval_comp pN' n) (le_refl _))
+    ((qfSubstPoly (substZeroInPlace (halfTerm (.var 0))) φ).2.le_eval_comp pN' n)
+
+private theorem pindStepOne_ge {ctx n : ℕ} (Γ Δ : List (PV1QFFormula false ctx))
+    (φ : PV1QFFormula false (ctx + 1)) (pN' P_step : PolyBound) :
+    (pindEmbStep Γ Δ φ pN' P_step).eval n + (60 * coreC + 5) +
+      ((pindAStep Γ φ pN').eval n + (pindBStep Δ φ pN').eval n) + (100 * coreC + 50) ≤
+    (pindStepOne Γ Δ φ pN' P_step).eval n :=
+  pb_add_const_le (100 * coreC + 50)
+    (pb_add_le (pb_add_const_le (60 * coreC + 5) (le_refl _)) (pb_add_le (le_refl _) (le_refl _)))
+
 private theorem pindStepDeriv {ctx n M : ℕ} (Γ Δ : List (PV1QFFormula false ctx))
     (φ : PV1QFFormula false (ctx + 1)) (pN' P_step : PolyBound) (hnw : n ≤ pN'.eval n)
     {hyps_Γ : List (FregeFormula M)} {inF_mc : Fin (ctx * n) → FregeFormula M}
@@ -1518,32 +1540,13 @@ private theorem pindStepDeriv {ctx n M : ℕ} (Γ Δ : List (PV1QFFormula false 
                     (substZeroInPlace (halfTerm (.var (0 : Fin (ctx + 1))) : PV1Term false (ctx + 1)) 0) =
                     halfTerm (.var ⟨0, Nat.succ_pos ctx⟩ : PV1Term false (ctx + 1)) := rfl
                 rw [h0t, hsp r, hHalf r]; rfl))
-          exact dPad.le (by
+          exact dPad.le (pindHalf_slot_bound pN' (by
             have h0fn :
                 (substZeroInPlace (halfTerm (.var (0 : Fin (ctx + 1))) : PV1Term false (ctx + 1)) 0).toFunc =
                 (halfTerm (.var ⟨0, Nat.succ_pos ctx⟩ : PV1Term false (ctx + 1))).toFunc := rfl
-            have hle0 :
-                (lenPoly (substZeroInPlace (halfTerm (.var (0 : Fin (ctx + 1))) :
-                  PV1Term false (ctx + 1)) 0).toFunc).eval n' ≤
-                (((pindHalfLen ctx).max PolyBound.id).comp pN').eval n := by
-              rw [h0fn]
-              exact Nat.le_trans (PolyBound.le_eval_max_left (pindHalfLen ctx) PolyBound.id n')
-                (((pindHalfLen ctx).max PolyBound.id).le_eval_comp pN' n)
-            have hid : n' + 1 ≤ ((pindHalfLen ctx).max PolyBound.id).eval n' :=
-              (PolyBound.eval_id n') ▸ PolyBound.le_eval_max_right (pindHalfLen ctx) PolyBound.id n'
-            have hle1 : n' + 1 ≤ (((pindHalfLen ctx).max PolyBound.id).comp pN').eval n :=
-              Nat.le_trans hid (((pindHalfLen ctx).max PolyBound.id).le_eval_comp pN' n)
-            have hlen' : n' ≤ (((pindHalfLen ctx).max PolyBound.id).comp pN').eval n :=
-              Nat.le_trans (Nat.le_of_lt (Nat.lt_succ_self n')) hle1
-            have hmW : max ((lenPoly (substZeroInPlace (halfTerm (.var (0 : Fin (ctx + 1))) :
-                  PV1Term false (ctx + 1)) 0).toFunc).eval n') n' * (coreC + 4 * coreC) ≤
-                (((pindHalfLen ctx).max PolyBound.id).comp pN').eval n * (5 * coreC + 1) :=
-              Nat.mul_le_mul (Nat.max_le.2 ⟨hle0, hlen'⟩) (by omega)
-            have ha := PolyBound.le_eval_add
-              ((((pindHalfLen ctx).max PolyBound.id).comp pN').mul (PolyBound.const (5 * coreC)))
-              (PolyBound.const (coreC + 5)) n
-            rw [PolyBound.eval_mul, PolyBound.eval_const, PolyBound.eval_const] at ha
-            have hc := coreC_ge; dsimp only [pHalfB, pindHalfB, n'] at hmW ha ⊢; omega)
+            rw [h0fn]
+            exact Nat.le_trans (PolyBound.le_eval_max_left (pindHalfLen ctx) PolyBound.id n')
+              (((pindHalfLen ctx).max PolyBound.id).le_eval_comp pN' n)))
       | succ j =>
           have dPad := EF0.vecEqFormula_of_padEq (B := coreC)
             (u := termOutF (substZeroInPlace (halfTerm (.var (0 : Fin (ctx + 1))) : PV1Term false (ctx + 1)) j.succ)
@@ -1553,24 +1556,13 @@ private theorem pindStepDeriv {ctx n M : ℕ} (Γ Δ : List (PV1QFFormula false 
                 have hS' : HasGates hyps_Γ (pv1FuncCircuit (.proj j.succ) n').gates inF_m1 inNegS' gS' := hS
                 simp only [termOutF, substZeroInPlace, PV1Term.toFunc, Fin.cases_succ]
                 rw [proj_pad_eq j.succ n' hS' r, hSlotM1 j r, hSlotM j r]))
-          exact dPad.le (by
+          exact dPad.le (pindHalf_slot_bound pN' (by
             have hlej : (lenPoly (substZeroInPlace (halfTerm (.var (0 : Fin (ctx + 1))) :
                 PV1Term false (ctx + 1)) j.succ).toFunc).eval n' = n' + 1 := by
               simp only [substZeroInPlace, PV1Term.toFunc, Fin.cases_succ]; exact PolyBound.eval_id n'
-            have hid : n' + 1 ≤ ((pindHalfLen ctx).max PolyBound.id).eval n' :=
-              (PolyBound.eval_id n') ▸ PolyBound.le_eval_max_right (pindHalfLen ctx) PolyBound.id n'
-            have hle1 : n' + 1 ≤ (((pindHalfLen ctx).max PolyBound.id).comp pN').eval n :=
-              Nat.le_trans hid (((pindHalfLen ctx).max PolyBound.id).le_eval_comp pN' n)
-            have hmW : max ((lenPoly (substZeroInPlace (halfTerm (.var (0 : Fin (ctx + 1))) :
-                PV1Term false (ctx + 1)) j.succ).toFunc).eval n') n' * (coreC + 4 * coreC) ≤
-                (((pindHalfLen ctx).max PolyBound.id).comp pN').eval n * (5 * coreC + 1) :=
-              Nat.mul_le_mul (Nat.max_le.2 ⟨by rw [hlej]; exact hle1,
-                Nat.le_trans (Nat.le_of_lt (Nat.lt_succ_self n')) hle1⟩) (by omega)
-            have ha := PolyBound.le_eval_add
-              ((((pindHalfLen ctx).max PolyBound.id).comp pN').mul (PolyBound.const (5 * coreC)))
-              (PolyBound.const (coreC + 5)) n
-            rw [PolyBound.eval_mul, PolyBound.eval_const, PolyBound.eval_const] at ha
-            have hc := coreC_ge; dsimp only [pHalfB, pindHalfB, n'] at hmW ha ⊢; omega))
+            rw [hlej]
+            exact Nat.le_trans (by rw [← PolyBound.eval_id n']; exact PolyBound.le_eval_max_right _ _ _)
+              (((pindHalfLen ctx).max PolyBound.id).le_eval_comp pN' n))))
   let hyps_m := qfOutF n' φ inF_m inNegM gM :: hyps_Γ
   let hSub_m : ∀ ψ ∈ hyps_Γ, ψ ∈ hyps_m := fun _ hψ => List.mem_cons_of_mem _ hψ
   obtain ⟨dG_ren⟩ := efConjQFIntro n' (Γ.map (·.rename Fin.succ)) (HasGates.weaken hSub_m spGS.2.2.2.1)
@@ -1622,121 +1614,106 @@ private theorem pindStepDeriv {ctx n M : ℕ} (Γ Δ : List (PV1QFFormula false 
   obtain ⟨d2, hmp2⟩ := efDeriv_mp_bnd dStep_imp d1
   obtain ⟨dImp_m, hmp3⟩ := efDeriv_mp_bnd dB.deriv d2
   obtain ⟨dNext, hmp4⟩ := efDeriv_mp_bnd prev dImp_m
-  refine ⟨⟨dNext, ?_⟩⟩
-  have hstep_sz : dStep_imp.size ≤ pEmbStep.eval n + 60 * coreC + 2 := by
-    have hgs : mcS.gates.length ≤ ((qfSizePoly (seqQFFormula Γ_s Δ_s)).comp pN').eval n :=
-      Nat.le_trans (seqCircuit_spec n' _ _).2.1 ((qfSizePoly (seqQFFormula Γ_s Δ_s)).le_eval_comp pN' n)
-    have h2 : dStep_emb.size ≤ pEmbStep.eval n := by
-      have hm1 := Nat.mul_le_mul hgs (Nat.le_add_right (35 * coreC + 20) 1)
-      have hcomp := P_step.le_eval_comp pN' n
-      have ha1 := PolyBound.le_eval_add
-        (((qfSizePoly (seqQFFormula Γ_s Δ_s)).comp pN').mul (PolyBound.const (35 * coreC + 20))) (P_step.comp pN') n
-      have ha2 := PolyBound.le_eval_add
-        ((((qfSizePoly (seqQFFormula Γ_s Δ_s)).comp pN').mul (PolyBound.const (35 * coreC + 20))).add (P_step.comp pN'))
-        (PolyBound.const (20 * coreC + 25)) n
-      rw [PolyBound.eval_mul, PolyBound.eval_const] at ha1; rw [PolyBound.eval_const] at ha2
-      dsimp only [EFDeriv.size] at hdStep_raw hdStep_emb ⊢
-      dsimp only [pEmbStep, pindEmbStep, Γ_s, Δ_s, n'] at hgs hm1 ha1 ha2 hcomp ⊢; omega
-    have h0' : dStep_imp.size ≤ dStep_emb.size + (51 * coreC + 1) + 1 :=
-      Nat.le_trans h0 (Nat.add_le_add (Nat.add_le_add (le_refl _) (EF0.iffToImp spS.2.2.2.2).size_le) (le_refl 1))
-    have hc := coreC_ge; omega
-  have ha_le : dA.deriv.size ≤ pA_step.eval n := by
-    have hda := dA.size_le; have hc := coreC_ge
-    have hsub : (qfSubstPoly (substZeroInPlace (halfTerm (.var 0))) φ).1.eval (max n' n') * pHalfB.eval n +
-        (qfSubstPoly (substZeroInPlace (halfTerm (.var 0))) φ).2.eval (max n' n') ≤ pSubstHalf.eval n := by
-      rw [Nat.max_self]
-      have ha := PolyBound.le_eval_add
-        (((qfSubstPoly (substZeroInPlace (halfTerm (.var 0))) φ).1.comp pN').mul pHalfB)
-        ((qfSubstPoly (substZeroInPlace (halfTerm (.var 0))) φ).2.comp pN') n
-      have hc1 := Nat.mul_le_mul_right (pHalfB.eval n)
-        ((qfSubstPoly (substZeroInPlace (halfTerm (.var 0))) φ).1.le_eval_comp pN' n)
-      have hc2 := (qfSubstPoly (substZeroInPlace (halfTerm (.var 0))) φ).2.le_eval_comp pN' n
-      rw [PolyBound.eval_mul] at ha; dsimp only [pSubstHalf, pindSubstHalf, pHalfB, n'] at hc1 ha ⊢; omega
-    have hln : (Γ.map (·.rename Fin.succ)).length ≤ Γ_s.length := by
-      simp only [Γ_s, List.length_cons, List.length_map]; omega
-    have hmulΓ : Γ.length * (20 * coreC + 25) ≤ (Γ.length + 1) * (20 * coreC + 25 + 1) :=
-      Nat.mul_le_mul (Nat.le_succ _) (Nat.le_succ _)
-    have hlen1 := PolyBound.le_eval_add
-      (PolyBound.const Γ.length |>.mul (PolyBound.const (20 * coreC + 25))) (pRenG.add pSubstHalf) n
-    have hlen2 := PolyBound.le_eval_add pRenG pSubstHalf n
-    have hlen3 := PolyBound.le_eval_add
-      (((PolyBound.const Γ.length).mul (PolyBound.const (20 * coreC + 25))).add (pRenG.add pSubstHalf))
-      (PolyBound.const (50 * coreC + 50)) n
-    have hlen4 := PolyBound.le_eval_add
-      ((PolyBound.const Γ_s.length).mul
-        ((((PolyBound.const Γ.length).mul (PolyBound.const (20 * coreC + 25))).add
-          (pRenG.add pSubstHalf)).add (PolyBound.const (50 * coreC + 50))))
-      ((efQFCongrPoly (conjQF Γ)).add (PolyBound.const (50 * coreC + 50))) n
-    have hlen5 := PolyBound.le_eval_add (efQFCongrPoly (conjQF Γ)) (PolyBound.const (50 * coreC + 50)) n
-    rw [PolyBound.eval_mul, PolyBound.eval_const, PolyBound.eval_const] at hlen1
-    rw [PolyBound.eval_const] at hlen3 hlen5; rw [PolyBound.eval_mul, PolyBound.eval_const] at hlen4
-    have hdcm := dConjS_m.size_le
-    have hmul : (Γ.map (·.rename Fin.succ)).length *
-          (Γ.length * (20 * coreC + 25) + 10 + pRenG.eval n + coreC + 20 + 10 * coreC + 10) ≤
-        Γ_s.length * ((((PolyBound.const Γ.length).mul (PolyBound.const (20 * coreC + 25))).add
-          (pRenG.add pSubstHalf)).add (PolyBound.const (50 * coreC + 50))).eval n :=
-      Nat.mul_le_mul hln (by omega)
-    rw [Nat.succ_mul] at hlen4
-    have hm5 : dA.deriv.size ≤ (5 + 1) * ((PolyBound.const Γ_s.length).mul
+  have hNext_le : dNext.size ≤ prev.size + pStepOne.eval n := by
+    have hstep_sz : dStep_imp.size ≤ pEmbStep.eval n + 60 * coreC + 2 :=
+      pindStep_emb_bound Γ Δ φ pN' P_step
+        (Nat.le_trans (seqCircuit_spec n' _ _).2.1 ((qfSizePoly (seqQFFormula Γ_s Δ_s)).le_eval_comp pN' n))
+        hdStep_raw hdStep_emb
+        (Nat.le_trans h0 (Nat.add_le_add (Nat.add_le_add (le_refl _) (EF0.iffToImp spS.2.2.2.2).size_le) (le_refl 1)))
+    have ha_le : dA.deriv.size ≤ pA_step.eval n := by
+      have hda := dA.size_le; have hc := coreC_ge
+      have hsub : (qfSubstPoly (substZeroInPlace (halfTerm (.var 0))) φ).1.eval (max n' n') * pHalfB.eval n +
+          (qfSubstPoly (substZeroInPlace (halfTerm (.var 0))) φ).2.eval (max n' n') ≤ pSubstHalf.eval n := by
+        rw [Nat.max_self]
+        have ha := PolyBound.le_eval_add
+          (((qfSubstPoly (substZeroInPlace (halfTerm (.var 0))) φ).1.comp pN').mul pHalfB)
+          ((qfSubstPoly (substZeroInPlace (halfTerm (.var 0))) φ).2.comp pN') n
+        have hc1 := Nat.mul_le_mul_right (pHalfB.eval n)
+          ((qfSubstPoly (substZeroInPlace (halfTerm (.var 0))) φ).1.le_eval_comp pN' n)
+        have hc2 := (qfSubstPoly (substZeroInPlace (halfTerm (.var 0))) φ).2.le_eval_comp pN' n
+        rw [PolyBound.eval_mul] at ha; dsimp only [pSubstHalf, pindSubstHalf, pHalfB, n'] at hc1 ha ⊢; omega
+      have hln : (Γ.map (·.rename Fin.succ)).length ≤ Γ_s.length := by
+        simp only [Γ_s, List.length_cons, List.length_map]; omega
+      have hmulΓ : Γ.length * (20 * coreC + 25) ≤ (Γ.length + 1) * (20 * coreC + 25 + 1) :=
+        Nat.mul_le_mul (Nat.le_succ _) (Nat.le_succ _)
+      have hlen1 := PolyBound.le_eval_add
+        (PolyBound.const Γ.length |>.mul (PolyBound.const (20 * coreC + 25))) (pRenG.add pSubstHalf) n
+      have hlen2 := PolyBound.le_eval_add pRenG pSubstHalf n
+      have hlen3 := PolyBound.le_eval_add
+        (((PolyBound.const Γ.length).mul (PolyBound.const (20 * coreC + 25))).add (pRenG.add pSubstHalf))
+        (PolyBound.const (50 * coreC + 50)) n
+      have hlen4 := PolyBound.le_eval_add
+        ((PolyBound.const Γ_s.length).mul
           ((((PolyBound.const Γ.length).mul (PolyBound.const (20 * coreC + 25))).add
-            (pRenG.add pSubstHalf)).add (PolyBound.const (50 * coreC + 50))) |>.add
-          ((efQFCongrPoly (conjQF Γ)).add (PolyBound.const (50 * coreC + 50)))).eval n :=
-      Nat.le_trans hda (Nat.mul_le_mul (Nat.le_succ 5) (Nat.le_trans (by omega) hlen4))
-    dsimp only [pA_step, pindAStep, Γ_s] at hm5 ⊢
-    rw [PolyBound.eval_mul, PolyBound.eval_const]; exact hm5
-  have hb_le : dB.deriv.size ≤ pB_step.eval n := by
-    have hdb := dB.size_le; have hc := coreC_ge
-    have hln : (Δ.map (·.rename Fin.succ)).length ≤ Δ_s.length := by
-      simp only [Δ_s, List.length_cons, List.length_map]; omega
-    have hmulΔ : Δ.length * (20 * coreC + 25) ≤ (Δ.length + 1) * (20 * coreC + 25 + 1) :=
-      Nat.mul_le_mul (Nat.le_succ _) (Nat.le_succ _)
-    have hcPhi := (efQFCongrPoly φ).le_eval_comp pN' n
-    have hlen1 := PolyBound.le_eval_add (PolyBound.const Δ.length |>.mul (PolyBound.const (20 * coreC + 25))) pRenD n
-    have hlen2 := PolyBound.le_eval_add (((PolyBound.const Δ.length).mul (PolyBound.const (20 * coreC + 25))).add pRenD)
-      (PolyBound.const (50 * coreC + 50)) n
-    have hlenPhi := PolyBound.le_eval_add
-      ((PolyBound.const 10).mul ((efQFCongrPoly φ).comp pN')) (efQFCongrPoly (disjQF Δ)) n
-    have hlen4 := PolyBound.le_eval_add
-      (((PolyBound.const 10).mul ((efQFCongrPoly φ).comp pN')).add (efQFCongrPoly (disjQF Δ)))
-      (PolyBound.const (50 * coreC + 100)) n
-    have hlen3 := PolyBound.le_eval_add
-      ((PolyBound.const Δ_s.length).mul
-        ((((PolyBound.const Δ.length).mul (PolyBound.const (20 * coreC + 25))).add pRenD).add
-          (PolyBound.const (50 * coreC + 50))))
-      ((((PolyBound.const 10).mul ((efQFCongrPoly φ).comp pN')).add (efQFCongrPoly (disjQF Δ))).add
-        (PolyBound.const (50 * coreC + 100))) n
-    rw [PolyBound.eval_mul, PolyBound.eval_const, PolyBound.eval_const] at hlen1
-    rw [PolyBound.eval_const] at hlen2 hlen4; rw [PolyBound.eval_mul, PolyBound.eval_const] at hlenPhi hlen3
-    have hdbi := dB_inner.size_le
-    have hmul : (Δ.map (·.rename Fin.succ)).length *
-          (Δ.length * (20 * coreC + 25) + pRenD.eval n + 10 * coreC + 20 + 5 * coreC + 5) ≤
-        Δ_s.length * ((((PolyBound.const Δ.length).mul (PolyBound.const (20 * coreC + 25))).add
-          pRenD).add (PolyBound.const (50 * coreC + 50))).eval n :=
-      Nat.mul_le_mul hln (by omega)
-    rw [Nat.succ_mul] at hlen3
-    dsimp only [n'] at hdb hdbi
-    have hm5 : dB.deriv.size ≤ (25 + 1) * (((PolyBound.const Δ_s.length).mul
+            (pRenG.add pSubstHalf)).add (PolyBound.const (50 * coreC + 50))))
+        ((efQFCongrPoly (conjQF Γ)).add (PolyBound.const (50 * coreC + 50))) n
+      have hlen5 := PolyBound.le_eval_add (efQFCongrPoly (conjQF Γ)) (PolyBound.const (50 * coreC + 50)) n
+      rw [PolyBound.eval_mul, PolyBound.eval_const, PolyBound.eval_const] at hlen1
+      rw [PolyBound.eval_const] at hlen3 hlen5; rw [PolyBound.eval_mul, PolyBound.eval_const] at hlen4
+      have hdcm := dConjS_m.size_le
+      have hmul : (Γ.map (·.rename Fin.succ)).length *
+            (Γ.length * (20 * coreC + 25) + 10 + pRenG.eval n + coreC + 20 + 10 * coreC + 10) ≤
+          Γ_s.length * ((((PolyBound.const Γ.length).mul (PolyBound.const (20 * coreC + 25))).add
+            (pRenG.add pSubstHalf)).add (PolyBound.const (50 * coreC + 50))).eval n :=
+        Nat.mul_le_mul hln (by omega)
+      rw [Nat.succ_mul] at hlen4
+      have hm5 : dA.deriv.size ≤ (5 + 1) * ((PolyBound.const Γ_s.length).mul
+            ((((PolyBound.const Γ.length).mul (PolyBound.const (20 * coreC + 25))).add
+              (pRenG.add pSubstHalf)).add (PolyBound.const (50 * coreC + 50))) |>.add
+            ((efQFCongrPoly (conjQF Γ)).add (PolyBound.const (50 * coreC + 50)))).eval n :=
+        Nat.le_trans hda (Nat.mul_le_mul (Nat.le_succ 5) (Nat.le_trans (by omega) hlen4))
+      dsimp only [pA_step, pindAStep, Γ_s] at hm5 ⊢
+      rw [PolyBound.eval_mul, PolyBound.eval_const]; exact hm5
+    have hb_le : dB.deriv.size ≤ pB_step.eval n := by
+      have hdb := dB.size_le; have hc := coreC_ge
+      have hln : (Δ.map (·.rename Fin.succ)).length ≤ Δ_s.length := by
+        simp only [Δ_s, List.length_cons, List.length_map]; omega
+      have hmulΔ : Δ.length * (20 * coreC + 25) ≤ (Δ.length + 1) * (20 * coreC + 25 + 1) :=
+        Nat.mul_le_mul (Nat.le_succ _) (Nat.le_succ _)
+      have hcPhi := (efQFCongrPoly φ).le_eval_comp pN' n
+      have hlen1 := PolyBound.le_eval_add (PolyBound.const Δ.length |>.mul (PolyBound.const (20 * coreC + 25))) pRenD n
+      have hlen2 := PolyBound.le_eval_add
+        (((PolyBound.const Δ.length).mul (PolyBound.const (20 * coreC + 25))).add pRenD)
+        (PolyBound.const (50 * coreC + 50)) n
+      have hlenPhi := PolyBound.le_eval_add
+        ((PolyBound.const 10).mul ((efQFCongrPoly φ).comp pN')) (efQFCongrPoly (disjQF Δ)) n
+      have hlen4 := PolyBound.le_eval_add
+        (((PolyBound.const 10).mul ((efQFCongrPoly φ).comp pN')).add (efQFCongrPoly (disjQF Δ)))
+        (PolyBound.const (50 * coreC + 100)) n
+      have hlen3 := PolyBound.le_eval_add
+        ((PolyBound.const Δ_s.length).mul
           ((((PolyBound.const Δ.length).mul (PolyBound.const (20 * coreC + 25))).add pRenD).add
-            (PolyBound.const (50 * coreC + 50)))).add
-          ((((PolyBound.const 10).mul ((efQFCongrPoly φ).comp pN')).add (efQFCongrPoly (disjQF Δ))).add
-            (PolyBound.const (50 * coreC + 100)))).eval n :=
-      Nat.le_trans hdb (Nat.le_trans (by omega) (Nat.mul_le_mul_left (25 + 1) hlen3))
-    dsimp only [pB_step, pindBStep, Δ_s, pRenD] at hm5 ⊢
-    rw [PolyBound.eval_mul, PolyBound.eval_const]; exact hm5
-  have hsz : dNext.size ≤ prev.size + (pB_step.eval n + (pEmbStep.eval n + 60 * coreC + 2 +
-      (pA_step.eval n + 40 * coreC + 1) + 1) + 1) + 1 :=
-    Nat.le_trans hmp4 (Nat.add_le_add_right (Nat.add_le_add_left (Nat.le_trans hmp3 (Nat.add_le_add_right
-      (Nat.add_le_add hb_le (Nat.le_trans hmp2 (Nat.add_le_add_right (Nat.add_le_add hstep_sz
-        (Nat.le_trans hmp1 (Nat.add_le_add_right (Nat.add_le_add ha_le dSch.size_le) 1))) 1))) 1))
-      prev.size) 1)
-  have ha1 := PolyBound.le_eval_add pEmbStep (PolyBound.const (60 * coreC + 5)) n
-  have ha2 := PolyBound.le_eval_add pA_step pB_step n
-  have ha3 := PolyBound.le_eval_add (pEmbStep.add (PolyBound.const (60 * coreC + 5))) (pA_step.add pB_step) n
-  have ha4 := PolyBound.le_eval_add ((pEmbStep.add (PolyBound.const (60 * coreC + 5))).add
-    (pA_step.add pB_step)) (PolyBound.const (100 * coreC + 50)) n
-  rw [PolyBound.eval_const] at ha1 ha4; have hc := coreC_ge
-  exact Nat.le_trans hsz (by
-    dsimp only [pStepOne, pindStepOne, pEmbStep, pA_step, pB_step] at ha1 ha2 ha3 ha4 ⊢; omega)
+            (PolyBound.const (50 * coreC + 50))))
+        ((((PolyBound.const 10).mul ((efQFCongrPoly φ).comp pN')).add (efQFCongrPoly (disjQF Δ))).add
+          (PolyBound.const (50 * coreC + 100))) n
+      rw [PolyBound.eval_mul, PolyBound.eval_const, PolyBound.eval_const] at hlen1
+      rw [PolyBound.eval_const] at hlen2 hlen4; rw [PolyBound.eval_mul, PolyBound.eval_const] at hlenPhi hlen3
+      have hdbi := dB_inner.size_le
+      have hmul : (Δ.map (·.rename Fin.succ)).length *
+            (Δ.length * (20 * coreC + 25) + pRenD.eval n + 10 * coreC + 20 + 5 * coreC + 5) ≤
+          Δ_s.length * ((((PolyBound.const Δ.length).mul (PolyBound.const (20 * coreC + 25))).add
+            pRenD).add (PolyBound.const (50 * coreC + 50))).eval n :=
+        Nat.mul_le_mul hln (by omega)
+      rw [Nat.succ_mul] at hlen3
+      dsimp only [n'] at hdb hdbi
+      have hm5 : dB.deriv.size ≤ (25 + 1) * (((PolyBound.const Δ_s.length).mul
+            ((((PolyBound.const Δ.length).mul (PolyBound.const (20 * coreC + 25))).add pRenD).add
+              (PolyBound.const (50 * coreC + 50)))).add
+            ((((PolyBound.const 10).mul ((efQFCongrPoly φ).comp pN')).add (efQFCongrPoly (disjQF Δ))).add
+              (PolyBound.const (50 * coreC + 100)))).eval n :=
+        Nat.le_trans hdb (Nat.le_trans (by omega) (Nat.mul_le_mul_left (25 + 1) hlen3))
+      dsimp only [pB_step, pindBStep, Δ_s, pRenD] at hm5 ⊢
+      rw [PolyBound.eval_mul, PolyBound.eval_const]; exact hm5
+    have hsz : dNext.size ≤ prev.size + (pB_step.eval n + (pEmbStep.eval n + 60 * coreC + 2 +
+        (pA_step.eval n + 40 * coreC + 1) + 1) + 1) + 1 :=
+      Nat.le_trans hmp4 (Nat.add_le_add_right (Nat.add_le_add_left (Nat.le_trans hmp3 (Nat.add_le_add_right
+        (Nat.add_le_add hb_le (Nat.le_trans hmp2 (Nat.add_le_add_right (Nat.add_le_add hstep_sz
+          (Nat.le_trans hmp1 (Nat.add_le_add_right (Nat.add_le_add ha_le dSch.size_le) 1))) 1))) 1))
+        prev.size) 1)
+    have hOne := pindStepOne_ge Γ Δ φ pN' P_step (n := n)
+    have hc := coreC_ge
+    dsimp only [pStepOne, pEmbStep, pA_step, pB_step] at hsz ⊢; omega
+  exact ⟨⟨dNext, hNext_le⟩⟩
 
 private def pindZeroB (pN' : PolyBound) : PolyBound :=
   (pN'.mul (PolyBound.const (5 * coreC))).add (PolyBound.const coreC)
@@ -2078,8 +2055,90 @@ private theorem pindFinishDeriv {ctx n M : ℕ} (Γ Δ : List (PV1QFFormula fals
   rw [PolyBound.eval_const] at ha1; have hc := coreC_ge
   dsimp only [pOut, pindOutPoly, pChain] at hdisj_le h5c ha1 ⊢; omega
 
-set_option maxHeartbeats 3200000 in
-set_option maxRecDepth 400000 in
+
+private theorem pind_inF_slotSucc {M₀ M ctx n W n' : ℕ} {b : CircuitBuilder M₀}
+    (inW : Fin (ctx * n) → SemWire b) (tOuts : Fin W → SemWire b)
+    (inF_b inNeg_b : Fin M₀ → FregeFormula M) (g_b : ℕ → FregeFormula M)
+    (inF_mc : Fin (ctx * n) → FregeFormula M)
+    (hInW : ∀ v, wireFormula inF_b inNeg_b g_b (inW v).wire = inF_mc v)
+    (hnw : n ≤ n') (hn'0 : 0 < n') (k : ℕ) (hk : k ≤ W) (j : Fin ctx) (r : ℕ) :
+    vecPadF (argVecF (fun idx => wireFormula inF_b inNeg_b g_b
+      (pindInWire b inW tOuts k hk hnw hn'0 idx).wire) j.succ) r = vecPadF (argVecF inF_mc j) r := by
+  by_cases hrn' : r < n'
+  · rw [vecPadF, dite_eq_left hrn']; dsimp only [argVecF, pindInWire]
+    have hdiv : (j.succ.val * n' + r) / n' = j.succ.val := by
+      rw [Nat.add_comm, Nat.mul_comm, Nat.add_mul_div_left _ _ hn'0, Nat.div_eq_of_lt hrn', Nat.zero_add]
+    have hmod : (j.succ.val * n' + r) % n' = r := by
+      rw [Nat.add_comm, Nat.mul_comm, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hrn']
+    have hne0 : j.succ.val ≠ 0 := Nat.succ_ne_zero j.val
+    simp only [hdiv, hmod, hne0, ↓reduceDIte]
+    by_cases hrn : r < n
+    · rw [dite_eq_left hrn, vecPadF, dite_eq_left hrn]; exact hInW _
+    · rw [dite_eq_right hrn, vecPadF, dite_eq_right hrn]; rfl
+  · have hrn : ¬ (r < n) := by omega
+    rw [vecPadF_eq_falsum _ (Nat.le_of_not_lt hrn'), vecPadF_eq_falsum _ (Nat.le_of_not_lt hrn)]
+
+private theorem pind_inF_zero {M₀ M ctx n W n' : ℕ} {b : CircuitBuilder M₀}
+    (inW : Fin (ctx * n) → SemWire b) (tOuts : Fin W → SemWire b)
+    (inF_b inNeg_b : Fin M₀ → FregeFormula M) (g_b : ℕ → FregeFormula M)
+    (hnw : n ≤ n') (hn'0 : 0 < n') (r : ℕ) :
+    vecPadF (argVecF (fun idx => wireFormula inF_b inNeg_b g_b
+      (pindInWire b inW tOuts 0 (Nat.zero_le W) hnw hn'0 idx).wire) ⟨0, Nat.succ_pos ctx⟩) r =
+      FregeFormula.falsum := by
+  by_cases hrn' : r < n'
+  · rw [vecPadF, dite_eq_left hrn']; dsimp only [argVecF, pindInWire]
+    simp only [Nat.zero_mul, Nat.zero_add, Nat.div_eq_of_lt hrn', Nat.mod_eq_of_lt hrn', ↓reduceDIte, Nat.not_lt_zero]
+    rfl
+  · exact vecPadF_eq_falsum _ (Nat.le_of_not_lt hrn')
+
+private theorem pind_inF_W {M₀ M ctx n W n' : ℕ} {b : CircuitBuilder M₀}
+    (inW : Fin (ctx * n) → SemWire b) (tOuts : Fin W → SemWire b)
+    (inF_b inNeg_b : Fin M₀ → FregeFormula M) (g_b : ℕ → FregeFormula M)
+    (tOut : Fin W → FregeFormula M)
+    (hOut : ∀ j : Fin W, wireFormula inF_b inNeg_b g_b (tOuts j).wire = tOut j)
+    (hnw : n ≤ n') (hn'0 : 0 < n') (hww : W ≤ n') (r : ℕ) :
+    vecPadF (argVecF (fun idx => wireFormula inF_b inNeg_b g_b
+      (pindInWire b inW tOuts W (le_refl W) hnw hn'0 idx).wire) ⟨0, Nat.succ_pos ctx⟩) r =
+      vecPadF tOut r := by
+  by_cases hrn' : r < n'
+  · rw [vecPadF, dite_eq_left hrn']; dsimp only [argVecF, pindInWire]
+    simp only [Nat.zero_mul, Nat.zero_add, Nat.div_eq_of_lt hrn', Nat.mod_eq_of_lt hrn', ↓reduceDIte]
+    by_cases hrw : r < W
+    · rw [dite_eq_left hrw, vecPadF, dite_eq_left hrw]
+      have hfin : (⟨W - W + r, by omega⟩ : Fin W) = ⟨r, hrw⟩ := Fin.ext (by dsimp only; omega)
+      rw [hfin]; exact hOut ⟨r, hrw⟩
+    · rw [dite_eq_right hrw, vecPadF, dite_eq_right hrw]; rfl
+  · have hrw : ¬ (r < W) := by omega
+    rw [vecPadF_eq_falsum _ (Nat.le_of_not_lt hrn'), vecPadF_eq_falsum _ (Nat.le_of_not_lt hrw)]
+
+private theorem pind_inF_half {M₀ M ctx n W n' : ℕ} {b : CircuitBuilder M₀}
+    (inW : Fin (ctx * n) → SemWire b) (tOuts : Fin W → SemWire b)
+    (inF_b inNeg_b : Fin M₀ → FregeFormula M) (g_b : ℕ → FregeFormula M)
+    (hnw : n ≤ n') (hn'0 : 0 < n') (hww : W ≤ n') (m : ℕ) (hm : m < W) (r : ℕ) :
+    vecPadF (argVecF (fun idx => wireFormula inF_b inNeg_b g_b
+      (pindInWire b inW tOuts (m + 1) hm hnw hn'0 idx).wire) ⟨0, Nat.succ_pos ctx⟩) (r + 1) =
+      vecPadF (argVecF (fun idx => wireFormula inF_b inNeg_b g_b
+        (pindInWire b inW tOuts m (Nat.le_of_lt hm) hnw hn'0 idx).wire) ⟨0, Nat.succ_pos ctx⟩) r := by
+  by_cases hr1 : r + 1 < n'
+  · have hrn' : r < n' := by omega
+    rw [vecPadF, dite_eq_left hr1, vecPadF, dite_eq_left hrn']; dsimp only [argVecF, pindInWire]
+    simp only [Nat.zero_mul, Nat.zero_add, Nat.div_eq_of_lt hr1, Nat.mod_eq_of_lt hr1,
+      Nat.div_eq_of_lt hrn', Nat.mod_eq_of_lt hrn', ↓reduceDIte]
+    by_cases hrm : r < m
+    · have hrm1 : r + 1 < m + 1 := by omega
+      rw [dite_eq_left hrm1, dite_eq_left hrm]
+      have hfin : (⟨W - (m + 1) + (r + 1), by omega⟩ : Fin W) = ⟨W - m + r, by omega⟩ :=
+        Fin.ext (by dsimp only; omega)
+      rw [hfin]
+    · have hrm1 : ¬ (r + 1 < m + 1) := by omega
+      rw [dite_eq_right hrm1, dite_eq_right hrm]
+  · have hrm : ¬ (r < m) := by omega
+    rw [vecPadF_eq_falsum _ (Nat.le_of_not_lt hr1)]
+    by_cases hrn' : r < n'
+    · rw [vecPadF, dite_eq_left hrn']; dsimp only [argVecF, pindInWire]
+      simp only [Nat.zero_mul, Nat.zero_add, Nat.div_eq_of_lt hrn', Nat.mod_eq_of_lt hrn', ↓reduceDIte, hrm]; rfl
+    · exact (vecPadF_eq_falsum _ (Nat.le_of_not_lt hrn')).symm
+
 private theorem seqGate_pind {ctx : ℕ} (Γ Δ : List (PV1QFFormula false ctx))
     (φ : PV1QFFormula false (ctx + 1)) (t : PV1Term false ctx) (P_base P_step : PolyBound)
     (ihBase : ∀ (n : ℕ), let mcB := seqCircuit n Γ (φ.subst (substOne zeroTerm) :: Δ)
@@ -2104,8 +2163,7 @@ private theorem seqGate_pind {ctx : ℕ} (Γ Δ : List (PV1QFFormula false ctx))
   let pBaseOne := pindBaseOne Γ Δ φ pN' P_base
   let pStepOne := pindStepOne Γ Δ φ pN' P_step
   let pOut := pindOutPoly Γ Δ φ t pN' P_base P_step
-  let pTot := ((pGs.mul (PolyBound.const c_elim)).add pOut).add (PolyBound.const 6)
-  refine ⟨pTot, fun n => ?_⟩
+  refine ⟨((pGs.mul (PolyBound.const c_elim)).add pOut).add (PolyBound.const 6), fun n => ?_⟩
   let mc := seqCircuit n Γ (φ.subst (substOne t) :: Δ)
   let mcB := seqCircuit n Γ (φ.subst (substOne zeroTerm) :: Δ)
   let W := pW.eval n; let n' := pN'.eval n
@@ -2183,76 +2241,19 @@ private theorem seqGate_pind {ctx : ℕ} (Γ Δ : List (PV1QFFormula false ctx))
         exact ⟨_, _, spDS.2.2.1⟩
   let phiAt (k : ℕ) (hk : k ≤ W) : FregeFormula (ctx * n + mc.gates.length + gs.length) :=
     qfOutF n' φ (inF_at k hk) (hPhiAt_spec k hk).1 (hPhiAt_spec k hk).2.1
-  -- Bit-vector agreement helpers for `inF_at`
-  have hInF_slotSucc : ∀ (k : ℕ) (hk : k ≤ W) (j : Fin ctx) (r : ℕ),
-      vecPadF (argVecF (inF_at k hk) j.succ) r = vecPadF (argVecF inF_mc j) r := fun k hk j r => by
-    by_cases hrn' : r < n'
-    · rw [vecPadF, dite_eq_left hrn']
-      dsimp only [argVecF, inF_at, pindInWire]
-      have hdiv : (j.succ.val * n' + r) / n' = j.succ.val := by
-        rw [Nat.add_comm, Nat.mul_comm, Nat.add_mul_div_left _ _ hn'0, Nat.div_eq_of_lt hrn', Nat.zero_add]
-      have hmod : (j.succ.val * n' + r) % n' = r := by
-        rw [Nat.add_comm, Nat.mul_comm, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hrn']
-      have hne0 : j.succ.val ≠ 0 := Nat.succ_ne_zero j.val
-      simp only [hdiv, hmod, hne0, ↓reduceDIte]
-      by_cases hrn : r < n
-      · rw [dite_eq_left hrn, vecPadF, dite_eq_left hrn]; rfl
-      · rw [dite_eq_right hrn, vecPadF, dite_eq_right hrn]; rfl
-    · have hrn : ¬ (r < n) := by omega
-      rw [vecPadF_eq_falsum _ (Nat.le_of_not_lt hrn'), vecPadF_eq_falsum _ (Nat.le_of_not_lt hrn)]
-  have hInF_zero : ∀ r : ℕ, vecPadF (argVecF (inF_at 0 (Nat.zero_le W)) ⟨0, Nat.succ_pos ctx⟩) r =
-      FregeFormula.falsum := fun r => by
-    by_cases hrn' : r < n'
-    · rw [vecPadF, dite_eq_left hrn']
-      dsimp only [argVecF, inF_at, pindInWire]
-      simp only [Nat.zero_mul, Nat.zero_add, Nat.div_eq_of_lt hrn', Nat.mod_eq_of_lt hrn',
-        ↓reduceDIte, Nat.not_lt_zero]; rfl
-    · exact vecPadF_eq_falsum _ (Nat.le_of_not_lt hrn')
-  have hInF_W : ∀ r : ℕ, vecPadF (argVecF (inF_at W (le_refl W)) ⟨0, Nat.succ_pos ctx⟩) r =
-      vecPadF (termOutF t n inF_mc _ _) r := fun r => by
-    by_cases hrn' : r < n'
-    · rw [vecPadF, dite_eq_left hrn']
-      dsimp only [argVecF, inF_at, pindInWire]
-      simp only [Nat.zero_mul, Nat.zero_add, Nat.div_eq_of_lt hrn', Nat.mod_eq_of_lt hrn', ↓reduceDIte]
-      by_cases hrw : r < W
-      · rw [dite_eq_left hrw, vecPadF, dite_eq_left hrw]
-        have hl : wireFormula inF_b inNeg_b g_b (tOuts_sP ⟨W - W + r, by omega⟩).wire =
-            wireFormula inF_b inNeg_b g_b (sT.outs ⟨r, hrw⟩).wire := by simp only [show W - W + r = r by omega]; rfl
-        rw [hl]; exact hsT.2 ⟨r, hrw⟩
-      · rw [dite_eq_right hrw, vecPadF, dite_eq_right hrw]; rfl
-    · have hrw : ¬ (r < W) := by omega
-      rw [vecPadF_eq_falsum _ (Nat.le_of_not_lt hrn'), vecPadF_eq_falsum _ (Nat.le_of_not_lt hrw)]
-  have hInF_half : ∀ (m : ℕ) (hm : m < W) (r : ℕ),
-      vecPadF (argVecF (inF_at (m + 1) hm) ⟨0, Nat.succ_pos ctx⟩) (r + 1) =
-      vecPadF (argVecF (inF_at m (Nat.le_of_lt hm)) ⟨0, Nat.succ_pos ctx⟩) r := fun m hm r => by
-    by_cases hr1 : r + 1 < n'
-    · have hrn' : r < n' := by omega
-      rw [vecPadF, dite_eq_left hr1, vecPadF, dite_eq_left hrn']
-      dsimp only [argVecF, inF_at, pindInWire]
-      simp only [Nat.zero_mul, Nat.zero_add, Nat.div_eq_of_lt hr1, Nat.mod_eq_of_lt hr1,
-        Nat.div_eq_of_lt hrn', Nat.mod_eq_of_lt hrn', ↓reduceDIte]
-      by_cases hrm : r < m
-      · have hrm1 : r + 1 < m + 1 := by omega
-        rw [dite_eq_left hrm1, dite_eq_left hrm]
-        congr 2; exact congrArg tOuts_sP (Fin.ext (by dsimp only; omega))
-      · have hrm1 : ¬ (r + 1 < m + 1) := by omega
-        rw [dite_eq_right hrm1, dite_eq_right hrm]
-    · have hrm : ¬ (r < m) := by omega
-      rw [vecPadF_eq_falsum _ (Nat.le_of_not_lt hr1)]
-      by_cases hrn' : r < n'
-      · rw [vecPadF, dite_eq_left hrn']
-        dsimp only [argVecF, inF_at, pindInWire]
-        simp only [Nat.zero_mul, Nat.zero_add, Nat.div_eq_of_lt hrn', Nat.mod_eq_of_lt hrn',
-          ↓reduceDIte, hrm]; rfl
-      · exact (vecPadF_eq_falsum _ (Nat.le_of_not_lt hrn')).symm
-  -- Base case: `EFDeriv hyps_Γ (fregeOr (phiAt 0 _) disjΔ)`
+  have hInW_eq : ∀ v, wireFormula inF_b inNeg_b g_b (inW_sP v).wire = inF_mc v := fun _ => rfl
+  have hInF_slotSucc := pind_inF_slotSucc inW_sP tOuts_sP inF_b inNeg_b g_b inF_mc hInW_eq hnw hn'0
+  have hInF_zero := pind_inF_zero inW_sP tOuts_sP inF_b inNeg_b g_b hnw hn'0
+  have hInF_W := pind_inF_W inW_sP tOuts_sP inF_b inNeg_b g_b (termOutF t n inF_mc _ _)
+    (fun j => by dsimp only [termOutF, outVecF, tOuts_sP, tOuts_sB, SemWire.lift, sT]; exact hsT.2 j)
+    hnw hn'0 hww
+  have hInF_half := pind_inF_half inW_sP tOuts_sP inF_b inNeg_b g_b hnw hn'0 hww
   have hInW0_eq : (fun v => wireFormula inF_b inNeg_b g_b ((inW0 v).lift sT.pref).wire) = inF_mc := rfl
   obtain ⟨dBase_raw, hdBase_raw⟩ := ihBase n
   obtain ⟨d0_raw, hd0_le⟩ := pindBaseDeriv Γ Δ φ pN' P_base hnw hnw1 hn'0
     (HasGates.weaken hSubΓ sp.2.2.1) List.mem_cons_self spΔ.2.2.2.1 (HasGates.weaken hSubΓ (hInW0_eq ▸ hsB.1))
     (HasGates.weaken hSubΓ (hPhiAt_spec 0 (Nat.zero_le W)).2.2) hInF_zero (hInF_slotSucc 0 (Nat.zero_le W))
     dBase_raw hdBase_raw
-  -- Inductive step loop: advance `phiAt m ∨ disjΔ` to `phiAt (m + 1) ∨ disjΔ`
   obtain ⟨dStep_raw, hdStep_raw⟩ := ihStep n'
   have stepLoop : ∀ (m : ℕ) (hm : m ≤ W), Nonempty (Σ' d : EFDeriv hyps_Γ (fregeOr (phiAt m hm) disjΔ),
         d.size ≤ pBaseOne.eval n + m * pStepOne.eval n) := fun m =>
@@ -2272,54 +2273,23 @@ private theorem seqGate_pind {ctx : ℕ} (Γ Δ : List (PV1QFFormula false ctx))
   obtain ⟨dChainW, hdChainW⟩ := stepLoop W (le_refl W)
   obtain ⟨dOut, hdOut_le⟩ := pindFinishDeriv Γ Δ φ t pN' P_base P_step hww hnw1 hnw hMC hsT.1
     (hPhiAt_spec W (le_refl W)).2.2 hInF_W (hInF_slotSucc W (le_refl W)) dChainW hdChainW
-  have hgoal : outVecF mc inF_mc
-      (fun v => (FregeFormula.var (Fin.castAdd gs.length ⟨v.val, by omega⟩)).neg)
-      (fun idx => if h : idx < mc.gates.length then
-        .var (Fin.castAdd gs.length ⟨ctx * n + idx, by omega⟩) else .falsum) ⟨0, Nat.one_pos⟩ =
-      liftFormula gs.length (seqOutFormula n Γ (φ.subst (substOne t) :: Δ)) := by
-    dsimp only [outVecF, seqOutFormula]; rw [liftFormula_wireToFrege]; rfl
-  let dElim := efDeriv_elimExtHyps acc.builder.wf (efRetype _ _ dOut hgoal)
-  refine ⟨⟨dElim, ?_⟩⟩
-  have hs0 : sT.builder.gates.length = ctx * n + (pv1FuncCircuit t.toFunc n).gates.length := by
-    have h1 := sT.len_eq; have h0 : b0.gates.length = 0 := rfl
-    change sT.builder.gates.length = _; rw [h1, h0, Nat.zero_add]
-  have hs1 : sB.builder.gates.length = sT.builder.gates.length + ctx * n + mcB.gates.length := sB.len_eq
-  have hs2 : sPhi0.builder.gates.length = sB.builder.gates.length + (ctx + 1) * n' + (qfCircuit n' φ).gates.length :=
-    sPhi0.len_eq
-  have hacc : gs.length ≤ sPhi0.builder.gates.length + W * ((ctx + 1) * n' + mcS.gates.length) := acc.len_le
-  have hcn : ctx * n ≤ pIn.eval n := by
-    rw [PolyBound.eval_mul, PolyBound.eval_const, PolyBound.eval_id]
-    exact Nat.mul_le_mul (Nat.le_add_right ctx 1) (Nat.le_add_right n 1)
-  have hcnS : (ctx + 1) * n' ≤ pInS.eval n := by
-    rw [PolyBound.eval_mul, PolyBound.eval_const]; exact Nat.mul_le_mul (Nat.le_add_right (ctx + 1) 1) (le_refl n')
-  have htG : (pv1FuncCircuit t.toFunc n).gates.length ≤ (pv1FuncSizePoly t.toFunc).eval n :=
-    (pv1FuncCircuit_spec t.toFunc n).2.1
-  have hgb : mcB.gates.length ≤ pGB.eval n := (seqCircuit_spec n _ _).2.1
-  have hgs : mcS.gates.length ≤ pGS.eval n :=
-    Nat.le_trans (seqCircuit_spec n' _ _).2.1 ((qfSizePoly (seqQFFormula Γ_s Δ_s)).le_eval_comp pN' n)
-  have hphi : (qfCircuit n' φ).gates.length ≤ pGPhi.eval n :=
-    Nat.le_trans (qfCircuit_spec n' φ).2.1 ((qfSizePoly φ).le_eval_comp pN' n)
   have hgs_le : gs.length ≤ pGs.eval n := by
-    have b1 := Nat.le_trans (Nat.add_le_add hcn htG) (PolyBound.le_eval_add pIn (pv1FuncSizePoly t.toFunc) n)
-    have b2 := Nat.le_trans (Nat.add_le_add hcn hgb) (PolyBound.le_eval_add pIn pGB n)
-    have b3 := Nat.le_trans (Nat.add_le_add b1 b2)
-      (PolyBound.le_eval_add (pIn.add (pv1FuncSizePoly t.toFunc)) (pIn.add pGB) n)
-    have b4 := Nat.le_trans (Nat.add_le_add hcnS hphi) (PolyBound.le_eval_add pInS pGPhi n)
-    have b5 := Nat.le_trans (Nat.add_le_add b3 b4)
-      (PolyBound.le_eval_add ((pIn.add (pv1FuncSizePoly t.toFunc)).add (pIn.add pGB)) (pInS.add pGPhi) n)
-    have b6 := Nat.le_trans (Nat.add_le_add hcnS hgs) (PolyBound.le_eval_add pInS pGS n)
-    have b7 : W * ((ctx + 1) * n' + mcS.gates.length) ≤ (pW.mul (pInS.add pGS)).eval n := by
-      rw [PolyBound.eval_mul]; exact Nat.mul_le_mul_left W b6
-    have b8 := Nat.le_trans (Nat.add_le_add b5 b7)
-      (PolyBound.le_eval_add (((pIn.add (pv1FuncSizePoly t.toFunc)).add (pIn.add pGB)).add (pInS.add pGPhi))
-        (pW.mul (pInS.add pGS)) n)
-    dsimp only [pGs, W] at hacc b8 ⊢; omega
-  have hel : dElim.size ≤ gs.length * c_elim + dOut.size + 6 := hElim acc.builder.wf (efRetype _ _ dOut hgoal)
-  have hm := Nat.mul_le_mul hgs_le (Nat.le_add_right c_elim 1)
-  have h5 := PolyBound.le_eval_add (pGs.mul (PolyBound.const c_elim)) pOut n
-  have h6 := PolyBound.le_eval_add ((pGs.mul (PolyBound.const c_elim)).add pOut) (PolyBound.const 6) n
-  rw [PolyBound.eval_mul, PolyBound.eval_const] at h5; rw [PolyBound.eval_const] at h6
-  dsimp only [pTot, pOut] at h5 h6 ⊢; omega
+    have hs0 : sT.builder.gates.length = ctx * n + (pv1FuncCircuit t.toFunc n).gates.length := by
+      have h1 := sT.len_eq; have h0 : b0.gates.length = 0 := rfl
+      change sT.builder.gates.length = _; rw [h1, h0, Nat.zero_add]
+    have hacc := acc.len_le
+    have h1 := pb_add_le (pb_mul_id_le ctx n) (pv1FuncCircuit_spec t.toFunc n).2.1
+    have h2 := pb_add_le (pb_mul_id_le ctx n) (seqCircuit_spec n Γ (φ.subst (substOne zeroTerm) :: Δ)).2.1
+    have h3 := pb_add_le (pb_mul_const_le (ctx + 1) pN' n)
+      (Nat.le_trans (qfCircuit_spec n' φ).2.1 ((qfSizePoly φ).le_eval_comp pN' n))
+    have h4 := pb_mul_le (le_refl W) (pb_add_le (pb_mul_const_le (ctx + 1) pN' n)
+      (Nat.le_trans (seqCircuit_spec n' _ _).2.1 ((qfSizePoly (seqQFFormula Γ_s Δ_s)).le_eval_comp pN' n)))
+    have hAll := pb_add_le (pb_add_le (pb_add_le h1 h2) h3) h4
+    have hs1 := sB.len_eq; have hs2 := sPhi0.len_eq
+    dsimp only [gs] at hacc ⊢
+    dsimp only [pGs, pIn, pGB, pInS, pGPhi, pGS, W, n', mcB, mcS] at hs0 hs1 hs2 hacc h1 h2 h3 h4 hAll ⊢
+    omega
+  exact efSeqElimFinish Γ (φ.subst (substOne t) :: Δ) n pGs pOut c_elim hElim acc.builder hgs_le dOut hdOut_le
 
 private abbrev efSeqPoly0 (pBody : PolyBound) : PolyBound :=
   ((PolyBound.const 5).mul pBody).add (PolyBound.const (50 * coreC + coreC + 2))
@@ -2397,6 +2367,16 @@ private theorem seqBody_scaled_le4 {B k C n : ℕ} (pA pB pC pD : PolyBound)
     (show pA.eval n + pB.eval n + (pC.eval n + pD.eval n) ≤ ((pA.add pB).add (pC.add pD)).eval n by omega)
   omega
 
+private abbrev seqPoly3 {ctx : ℕ} (Γ Δ : List (PV1QFFormula false ctx)) (φ : PV1QFFormula false ctx) : PolyBound :=
+  ((PolyBound.const 30).mul (((efQFCongrPoly (conjQF Γ)).add
+    (efQFCongrPoly (disjQF Δ))).add (efQFCongrPoly φ))).add (PolyBound.const (2000 * coreC + 500))
+
+private abbrev seqPoly4 {ctx : ℕ} (Γ Δ : List (PV1QFFormula false ctx))
+    (φ ψ : PV1QFFormula false ctx) : PolyBound :=
+  ((PolyBound.const 200).mul (((efQFCongrPoly (conjQF Γ)).add
+    (efQFCongrPoly (disjQF Δ))).add ((efQFCongrPoly φ).add (efQFCongrPoly ψ)))).add
+    (PolyBound.const (5000 * coreC + 1000))
+
 private theorem efSeqSim {ctx : ℕ} {Γ Δ : List (PV1QFFormula false ctx)}
     {target : PV1QFFormula false (ctx + 1)} (ht : target = .bot) (hpf : PV1SeqProof false Γ Δ target) :
     ∃ P : PolyBound, ∀ (n : ℕ), let mc := seqCircuit n Γ Δ
@@ -2414,12 +2394,13 @@ private theorem efSeqSim {ctx : ℕ} {Γ Δ : List (PV1QFFormula false ctx)}
         obtain ⟨inNegI, gI, hGI, dI⟩ := efDisjQFIntro n Δ' (HasGates.weaken hSub sp.2.2.2.1) hΔ
         have dMid := EF0.iffMP (efQFSameInputs φ' n hGE hGI) (EF0.mp (EF0.hyp hyps' _ List.mem_cons_self) dE)
         have dBody := EF0.mp dMid dI
-        exact ⟨efSeqWrap0_le n Γ' Δ' hSeq pBody dBody (by
-          have h1 := PolyBound.le_eval_add (efQFCongrPoly φ')
-            (PolyBound.const (Δ'.length * (20 * coreC + 25) + coreC + 20)) n
-          have h2 := PolyBound.le_eval_add (PolyBound.const (Γ'.length * (20 * coreC + 25) + 10))
-            ((efQFCongrPoly φ').add (PolyBound.const (Δ'.length * (20 * coreC + 25) + coreC + 20))) n
-          rw [PolyBound.eval_const] at h1 h2; have hc := coreC_ge; dsimp only [pBody]; omega)⟩)⟩
+        have hB := pb_add_le (pa := PolyBound.const (Γ'.length * (20 * coreC + 25) + 10))
+          (show Γ'.length * (20 * coreC + 25) + 10 ≤
+              (PolyBound.const (Γ'.length * (20 * coreC + 25) + 10)).eval n from by
+            rw [PolyBound.eval_const]; exact Nat.le_add_right _ 1)
+          (pb_add_const_le (Δ'.length * (20 * coreC + 25) + coreC + 20) (le_refl ((efQFCongrPoly φ').eval n)))
+        have hc := coreC_ge
+        exact ⟨efSeqWrap0_le n Γ' Δ' hSeq pBody dBody (by dsimp only [pBody] at hB ⊢; omega)⟩)⟩
   | eqAx hax =>
       rename_i ctx' Γ' Δ' tgt' φ'
       obtain ⟨P_ax, hAx⟩ := ef_pv1EqAx hax
@@ -2431,9 +2412,8 @@ private theorem efSeqSim {ctx : ℕ} {Γ Δ : List (PV1QFFormula false ctx)}
         let spΔ := qfCircuit_hasGates n (.disj φ' (disjQF Δ')) (HasGates.weaken hSub sp.2.2.2.1)
         obtain ⟨dAx⟩ := hAx n spΔ.2.2.1
         have dBody := EF0.iffMPR spΔ.2.2.2.2 (EF0.orIntroL _ dAx)
-        exact ⟨efSeqWrap0_le n Γ' (φ' :: Δ') hSeq pBody dBody (by
-          have h1 := PolyBound.le_eval_add P_ax (PolyBound.const (2 * coreC + 20)) n
-          rw [PolyBound.eval_const] at h1; dsimp only [pBody]; omega)⟩)⟩
+        have hB := pb_add_const_le (2 * coreC + 20) (le_refl (P_ax.eval n))
+        exact ⟨efSeqWrap0_le n Γ' (φ' :: Δ') hSeq pBody dBody (by dsimp only [pBody] at hB ⊢; omega)⟩)⟩
   | botL hΓ =>
       rename_i ctx' Γ' Δ' tgt'
       let pBody := PolyBound.const (Γ'.length * (20 * coreC + 25) + coreC + 20)
@@ -2464,8 +2444,7 @@ private theorem efSeqSim {ctx : ℕ} {Γ Δ : List (PV1QFFormula false ctx)}
   | negL h1 ih =>
       rename_i ctx' Γ' Δ' tgt' φ'
       obtain ⟨P₁, hP₁⟩ := ih ht
-      let pBody := ((PolyBound.const 30).mul (((efQFCongrPoly (conjQF Γ')).add
-        (efQFCongrPoly (disjQF Δ'))).add (efQFCongrPoly φ'))).add (PolyBound.const (2000 * coreC + 500))
+      let pBody := seqPoly3 Γ' Δ' φ'
       exact efSeqStep1 (.neg φ' :: Γ') Δ' Γ' (φ' :: Δ') P₁ (efSeqPoly1 pBody) hP₁
         (fun {M} n {hyps inF inNeg inNeg₁ g g₁} hSeq hPrem => by
           let prem₁ := outVecF (seqCircuit n Γ' (φ' :: Δ')) inF inNeg₁ g₁ ⟨0, Nat.one_pos⟩
@@ -2499,8 +2478,7 @@ private theorem efSeqSim {ctx : ℕ} {Γ Δ : List (PV1QFFormula false ctx)}
   | negR h1 ih =>
       rename_i ctx' Γ' Δ' tgt' φ'
       obtain ⟨P₁, hP₁⟩ := ih ht
-      let pBody := ((PolyBound.const 30).mul (((efQFCongrPoly (conjQF Γ')).add
-        (efQFCongrPoly (disjQF Δ'))).add (efQFCongrPoly φ'))).add (PolyBound.const (2000 * coreC + 500))
+      let pBody := seqPoly3 Γ' Δ' φ'
       exact efSeqStep1 Γ' (.neg φ' :: Δ') (φ' :: Γ') Δ' P₁ (efSeqPoly1 pBody) hP₁
         (fun {M} n {hyps inF inNeg inNeg₁ g g₁} hSeq hPrem => by
           let prem₁ := outVecF (seqCircuit n (φ' :: Γ') Δ') inF inNeg₁ g₁ ⟨0, Nat.one_pos⟩
@@ -2538,9 +2516,7 @@ private theorem efSeqSim {ctx : ℕ} {Γ Δ : List (PV1QFFormula false ctx)}
   | conjL h1 ih =>
       rename_i ctx' Γ' Δ' tgt' φ' ψ'
       obtain ⟨P₁, hP₁⟩ := ih ht
-      let pBody := ((PolyBound.const 200).mul (((efQFCongrPoly (conjQF Γ')).add
-        (efQFCongrPoly (disjQF Δ'))).add ((efQFCongrPoly φ').add (efQFCongrPoly ψ')))).add
-        (PolyBound.const (5000 * coreC + 1000))
+      let pBody := seqPoly4 Γ' Δ' φ' ψ'
       exact efSeqStep1 (.conj φ' ψ' :: Γ') Δ' (φ' :: ψ' :: Γ') Δ' P₁ (efSeqPoly1 pBody) hP₁
         (fun {M} n {hyps inF inNeg inNeg₁ g g₁} hSeq hPrem => by
           let prem₁ := outVecF (seqCircuit n (φ' :: ψ' :: Γ') Δ') inF inNeg₁ g₁ ⟨0, Nat.one_pos⟩
@@ -2572,9 +2548,7 @@ private theorem efSeqSim {ctx : ℕ} {Γ Δ : List (PV1QFFormula false ctx)}
       rename_i ctx' Γ' Δ' tgt' φ' ψ'
       obtain ⟨P₁, hP₁⟩ := ih1 ht
       obtain ⟨P₂, hP₂⟩ := ih2 ht
-      let pBody := ((PolyBound.const 200).mul (((efQFCongrPoly (conjQF Γ')).add
-        (efQFCongrPoly (disjQF Δ'))).add ((efQFCongrPoly φ').add (efQFCongrPoly ψ')))).add
-        (PolyBound.const (5000 * coreC + 1000))
+      let pBody := seqPoly4 Γ' Δ' φ' ψ'
       exact efSeqStep2 Γ' (.conj φ' ψ' :: Δ') Γ' (φ' :: Δ') Γ' (ψ' :: Δ') P₁ P₂ (efSeqPoly2 pBody) hP₁ hP₂
         (fun {M} n {hyps inF inNeg inNeg₁ inNeg₂ g g₁ g₂} hSeq hP1 hP2 => by
           let prem₁ := outVecF (seqCircuit n Γ' (φ' :: Δ')) inF inNeg₁ g₁ ⟨0, Nat.one_pos⟩
@@ -2635,9 +2609,7 @@ private theorem efSeqSim {ctx : ℕ} {Γ Δ : List (PV1QFFormula false ctx)}
       rename_i ctx' Γ' Δ' tgt' φ' ψ'
       obtain ⟨P₁, hP₁⟩ := ih1 ht
       obtain ⟨P₂, hP₂⟩ := ih2 ht
-      let pBody := ((PolyBound.const 200).mul (((efQFCongrPoly (conjQF Γ')).add
-        (efQFCongrPoly (disjQF Δ'))).add ((efQFCongrPoly φ').add (efQFCongrPoly ψ')))).add
-        (PolyBound.const (5000 * coreC + 1000))
+      let pBody := seqPoly4 Γ' Δ' φ' ψ'
       exact efSeqStep2 (.disj φ' ψ' :: Γ') Δ' (φ' :: Γ') Δ' (ψ' :: Γ') Δ' P₁ P₂ (efSeqPoly2 pBody) hP₁ hP₂
         (fun {M} n {hyps inF inNeg inNeg₁ inNeg₂ g g₁ g₂} hSeq hP1 hP2 => by
           let prem₁ := outVecF (seqCircuit n (φ' :: Γ') Δ') inF inNeg₁ g₁ ⟨0, Nat.one_pos⟩
@@ -2690,9 +2662,7 @@ private theorem efSeqSim {ctx : ℕ} {Γ Δ : List (PV1QFFormula false ctx)}
   | disjR h1 ih =>
       rename_i ctx' Γ' Δ' tgt' φ' ψ'
       obtain ⟨P₁, hP₁⟩ := ih ht
-      let pBody := ((PolyBound.const 200).mul (((efQFCongrPoly (conjQF Γ')).add
-        (efQFCongrPoly (disjQF Δ'))).add ((efQFCongrPoly φ').add (efQFCongrPoly ψ')))).add
-        (PolyBound.const (5000 * coreC + 1000))
+      let pBody := seqPoly4 Γ' Δ' φ' ψ'
       exact efSeqStep1 Γ' (.disj φ' ψ' :: Δ') Γ' (φ' :: ψ' :: Δ') P₁ (efSeqPoly1 pBody) hP₁
         (fun {M} n {hyps inF inNeg inNeg₁ g g₁} hSeq hPrem => by
           let prem₁ := outVecF (seqCircuit n Γ' (φ' :: ψ' :: Δ')) inF inNeg₁ g₁ ⟨0, Nat.one_pos⟩
@@ -2740,9 +2710,7 @@ private theorem efSeqSim {ctx : ℕ} {Γ Δ : List (PV1QFFormula false ctx)}
       rename_i ctx' Γ' Δ' tgt' φ' ψ'
       obtain ⟨P₁, hP₁⟩ := ih1 ht
       obtain ⟨P₂, hP₂⟩ := ih2 ht
-      let pBody := ((PolyBound.const 200).mul (((efQFCongrPoly (conjQF Γ')).add
-        (efQFCongrPoly (disjQF Δ'))).add ((efQFCongrPoly φ').add (efQFCongrPoly ψ')))).add
-        (PolyBound.const (5000 * coreC + 1000))
+      let pBody := seqPoly4 Γ' Δ' φ' ψ'
       exact efSeqStep2 (.impl φ' ψ' :: Γ') Δ' Γ' (φ' :: Δ') (ψ' :: Γ') Δ' P₁ P₂ (efSeqPoly2 pBody) hP₁ hP₂
         (fun {M} n {hyps inF inNeg inNeg₁ inNeg₂ g g₁ g₂} hSeq hP1 hP2 => by
           let prem₁ := outVecF (seqCircuit n Γ' (φ' :: Δ')) inF inNeg₁ g₁ ⟨0, Nat.one_pos⟩
@@ -2787,9 +2755,7 @@ private theorem efSeqSim {ctx : ℕ} {Γ Δ : List (PV1QFFormula false ctx)}
   | implR h1 ih =>
       rename_i ctx' Γ' Δ' tgt' φ' ψ'
       obtain ⟨P₁, hP₁⟩ := ih ht
-      let pBody := ((PolyBound.const 200).mul (((efQFCongrPoly (conjQF Γ')).add
-        (efQFCongrPoly (disjQF Δ'))).add ((efQFCongrPoly φ').add (efQFCongrPoly ψ')))).add
-        (PolyBound.const (5000 * coreC + 1000))
+      let pBody := seqPoly4 Γ' Δ' φ' ψ'
       exact efSeqStep1 Γ' (.impl φ' ψ' :: Δ') (φ' :: Γ') (ψ' :: Δ') P₁ (efSeqPoly1 pBody) hP₁
         (fun {M} n {hyps inF inNeg inNeg₁ g g₁} hSeq hPrem => by
           let prem₁ := outVecF (seqCircuit n (φ' :: Γ') (ψ' :: Δ')) inF inNeg₁ g₁ ⟨0, Nat.one_pos⟩
@@ -2838,8 +2804,7 @@ private theorem efSeqSim {ctx : ℕ} {Γ Δ : List (PV1QFFormula false ctx)}
       rename_i ctx' Γ' Δ' tgt'
       obtain ⟨P₁, hP₁⟩ := ih1 ht
       obtain ⟨P₂, hP₂⟩ := ih2 ht
-      let pBody := ((PolyBound.const 30).mul (((efQFCongrPoly (conjQF Γ')).add
-        (efQFCongrPoly (disjQF Δ'))).add (efQFCongrPoly A))).add (PolyBound.const (2000 * coreC + 500))
+      let pBody := seqPoly3 Γ' Δ' A
       exact efSeqStep2 Γ' Δ' Γ' (A :: Δ') (A :: Γ') Δ' P₁ P₂ (efSeqPoly2 pBody) hP₁ hP₂
         (fun {M} n {hyps inF inNeg inNeg₁ inNeg₂ g g₁ g₂} hSeq hP1 hP2 => by
           let prem₁ := outVecF (seqCircuit n Γ' (A :: Δ')) inF inNeg₁ g₁ ⟨0, Nat.one_pos⟩
@@ -3248,103 +3213,89 @@ private def schGateOrOfTseitin : EF0 ([] : List (FregeFormula 5))
 
 attribute [irreducible] schGateNotOfTseitin schGateAndOfTseitin schGateOrOfTseitin
 
-/-- **Polynomial-Size `EFProof` Compilation (`efProof_of_pv1SeqProof`, `[propext, Quot.sound]`):**
-every `PV₁` proof `PV1SeqProof false Γ Δ .bot` compiles uniformly for every bit-length `n : ℕ` into
-a closed Extended Frege refutation `EFProof (pv1FailureCNF n Γ Δ)` (`efSystem.Proof`) of explicit
-polynomial size `≤ c * (n + 1) ^ k`. -/
-theorem efProof_of_pv1SeqProof {ctx : ℕ} {Γ Δ : List (PV1QFFormula false ctx)} (hpf : PV1SeqProof false Γ Δ .bot) :
-    ∃ c k : ℕ, ∀ n : ℕ, Nonempty (Σ' π : EFProof (pv1FailureCNF n Γ Δ), π.size ≤ c * (n + 1) ^ k) := by
-  obtain ⟨c₀, k₀, hTr⟩ := pv1_proof_translates_to_poly_ef hpf
-  let B_h : ℕ := 1000000 * coreC
-  let B_out : ℕ := 2000 * coreC
-  let P_g := qfSizePoly (seqQFFormula Γ Δ)
-  let c_g := P_g.coeff
-  let k_g := P_g.deg
-  have hG : ∀ n : ℕ, P_g.eval n ≤ c_g * (n + 1) ^ k_g := fun _ => le_refl _
-  refine ⟨c₀ + c_g * (B_h + 1) + (B_out + 10), max k₀ k_g, fun n => ?_⟩
-  obtain ⟨d, hd⟩ := hTr n
-  let φ := seqSigma1Formula n Γ Δ
-  let mc := φ.mc
+private def pv1FailureGateEF0 {ctx n : ℕ} (Γ Δ : List (PV1QFFormula false ctx))
+    (i : Fin (seqCircuit n Γ Δ).gates.length) :
+    EF0 ((pv1FailureCNF n Γ Δ).map clauseToFrege)
+      (fregeIff (.var ⟨ctx * n + i.val, by omega⟩)
+        (gateToFrege (seqCircuit n Γ Δ).gates.length (seqCircuit n Γ Δ).gates[i.val]))
+      (1000000 * coreC) := by
+  let mc := seqCircuit n Γ Δ
+  have hi : i.val < mc.gates.length := i.isLt
   let hyps := (pv1FailureCNF n Γ Δ).map clauseToFrege
-  have hGateIn : ∀ i : Fin mc.gates.length,
-      ∀ c ∈ gateTseitinClauses (sigma1WireTerm (n := ctx * n) (G := mc.gates.length))
-          ⟨ctx * n + i.val, by omega⟩ mc.gates[i.val],
-        clauseToFrege c ∈ hyps := by
-    intro i c hc
+  have hGateIn : ∀ c ∈ gateTseitinClauses (sigma1WireTerm (n := ctx * n) (G := mc.gates.length))
+      ⟨ctx * n + i.val, by omega⟩ mc.gates[i.val], clauseToFrege c ∈ hyps := by
+    intro c hc
     apply List.mem_map.mpr
     refine ⟨c, List.mem_append_left _ ?_, rfl⟩
     have hc' : c ∈ gateTseitinClauses (sigma1WireTerm (n := ctx * n) (G := mc.gates.length))
         ⟨ctx * n + (0 + i.val), by omega⟩ mc.gates[i.val] := by
       simpa only [Nat.zero_add] using hc
-    exact mem_tseitinGatesAux_sigma1 0 mc.gates (Nat.zero_add _) i.val i.isLt c hc'
-  let gHyp : Fin mc.gates.length → FregeFormula (ctx * n + mc.gates.length) := fun i =>
-    fregeIff (.var ⟨ctx * n + i.val, by omega⟩) (gateToFrege mc.gates.length mc.gates[i.val])
-  let dGates : ∀ ψ ∈ gateEquivHyps mc.gates, EF0 hyps ψ B_h := fun ψ hψ =>
-    let r := findMappedIdx (List.finRange mc.gates.length) gHyp ψ hψ
-    let i := r.1; let v : Fin (ctx * n + mc.gates.length) := ⟨ctx * n + i.val, by omega⟩
-    let dGate : EF0 hyps (gHyp i) B_h := by
-      cases hg : mc.gates[i.val] with
-      | not w =>
-          have h1 := ef0_tseitinDisj_of_termsToClauses [TseitinTerm.lit ⟨v, false⟩, sigma1WireTerm w true]
-            (fun c hc => hGateIn i c (by rw [hg]; exact List.mem_append_left _ hc))
-          have h2 := ef0_tseitinDisj_of_termsToClauses [TseitinTerm.lit ⟨v, true⟩, sigma1WireTerm w false]
-            (fun c hc => hGateIn i c (by rw [hg]; exact List.mem_append_right _ hc))
-          have hwT := sigma1WireTerm_true_iff hyps w
-          let σ : Fin 3 → FregeFormula (ctx * n + mc.gates.length) := fun j => match j.val with
-            | 0 => .var v | 1 => wireToFrege mc.gates.length w | _ => tseitinTermToFrege (sigma1WireTerm w true)
-          have h1' : EF0 hyps (fregeOr (FregeFormula.var v).neg (fregeOr (σ ⟨2, by decide⟩) .falsum)) _ :=
-            h1.retype _ rfl
-          have h2' : EF0 hyps (fregeOr (FregeFormula.var v) (fregeOr (σ ⟨1, by decide⟩) .falsum)) _ :=
-            h2.retype _ (by dsimp only [tseitinDisj, σ]; rw [sigma1WireTerm_false_eq]; rfl)
-          let dSch := EF0.inst hyps _ schGateNotOfTseitin σ rfl
-          have dRes := EF0.mp hwT (EF0.mp h2' (EF0.mp h1' dSch))
-          exact (dRes.retype _ (by dsimp only [gHyp, gateToFrege, σ, v]; rw [hg]; rfl)).le (by
-            dsimp only [B_h, List.length_cons, List.length_nil]; have := coreC_ge; omega)
-      | and l r =>
-          have h1 := ef0_tseitinDisj_of_termsToClauses [TseitinTerm.lit ⟨v, false⟩, sigma1WireTerm l false]
-            (fun c hc => hGateIn i c (by rw [hg]; exact List.mem_append_left _ (List.mem_append_left _ hc)))
-          have h2 := ef0_tseitinDisj_of_termsToClauses [TseitinTerm.lit ⟨v, false⟩, sigma1WireTerm r false]
-            (fun c hc => hGateIn i c (by rw [hg]; exact List.mem_append_left _ (List.mem_append_right _ hc)))
-          have h3 := ef0_tseitinDisj_of_termsToClauses
-            [TseitinTerm.lit ⟨v, true⟩, sigma1WireTerm l true, sigma1WireTerm r true]
-            (fun c hc => hGateIn i c (by rw [hg]; exact List.mem_append_right _ hc))
-          let σ : Fin 5 → FregeFormula (ctx * n + mc.gates.length) := fun j => match j.val with
-            | 0 => .var v | 1 => wireToFrege mc.gates.length l | 2 => wireToFrege mc.gates.length r
-            | 3 => tseitinTermToFrege (sigma1WireTerm l true) | _ => tseitinTermToFrege (sigma1WireTerm r true)
-          have h1' : EF0 hyps (fregeOr (FregeFormula.var v).neg (fregeOr (σ ⟨1, by decide⟩) .falsum)) _ :=
-            h1.retype _ (by dsimp only [tseitinDisj, σ]; rw [sigma1WireTerm_false_eq]; rfl)
-          have h2' : EF0 hyps (fregeOr (FregeFormula.var v).neg (fregeOr (σ ⟨2, by decide⟩) .falsum)) _ :=
-            h2.retype _ (by dsimp only [tseitinDisj, σ]; rw [sigma1WireTerm_false_eq]; rfl)
-          have h3' : EF0 hyps (fregeOr (FregeFormula.var v) (fregeOr (σ ⟨3, by decide⟩)
-              (fregeOr (σ ⟨4, by decide⟩) .falsum))) _ := h3.retype _ rfl
-          let dSch := EF0.inst hyps _ schGateAndOfTseitin σ rfl
-          have dRes := EF0.mp (sigma1WireTerm_true_iff hyps r)
-            (EF0.mp (sigma1WireTerm_true_iff hyps l) (EF0.mp h3' (EF0.mp h2' (EF0.mp h1' dSch))))
-          exact (dRes.retype _ (by dsimp only [gHyp, gateToFrege, σ, v]; rw [hg]; rfl)).le (by
-            dsimp only [B_h, List.length_cons, List.length_nil]; have := coreC_ge; omega)
-      | or l r =>
-          have h1 := ef0_tseitinDisj_of_termsToClauses [TseitinTerm.lit ⟨v, true⟩, sigma1WireTerm l true]
-            (fun c hc => hGateIn i c (by rw [hg]; exact List.mem_append_left _ (List.mem_append_left _ hc)))
-          have h2 := ef0_tseitinDisj_of_termsToClauses [TseitinTerm.lit ⟨v, true⟩, sigma1WireTerm r true]
-            (fun c hc => hGateIn i c (by rw [hg]; exact List.mem_append_left _ (List.mem_append_right _ hc)))
-          have h3 := ef0_tseitinDisj_of_termsToClauses
-            [TseitinTerm.lit ⟨v, false⟩, sigma1WireTerm l false, sigma1WireTerm r false]
-            (fun c hc => hGateIn i c (by rw [hg]; exact List.mem_append_right _ hc))
-          let σ : Fin 5 → FregeFormula (ctx * n + mc.gates.length) := fun j => match j.val with
-            | 0 => .var v | 1 => wireToFrege mc.gates.length l | 2 => wireToFrege mc.gates.length r
-            | 3 => tseitinTermToFrege (sigma1WireTerm l true) | _ => tseitinTermToFrege (sigma1WireTerm r true)
-          have h1' : EF0 hyps (fregeOr (FregeFormula.var v) (fregeOr (σ ⟨3, by decide⟩) .falsum)) _ := h1.retype _ rfl
-          have h2' : EF0 hyps (fregeOr (FregeFormula.var v) (fregeOr (σ ⟨4, by decide⟩) .falsum)) _ := h2.retype _ rfl
-          have h3' : EF0 hyps (fregeOr (FregeFormula.var v).neg (fregeOr (σ ⟨1, by decide⟩)
-              (fregeOr (σ ⟨2, by decide⟩) .falsum))) _ :=
-            h3.retype _ (by dsimp only [tseitinDisj, σ]; rw [sigma1WireTerm_false_eq, sigma1WireTerm_false_eq]; rfl)
-          let dSch := EF0.inst hyps _ schGateOrOfTseitin σ rfl
-          have dRes := EF0.mp (sigma1WireTerm_true_iff hyps r)
-            (EF0.mp (sigma1WireTerm_true_iff hyps l) (EF0.mp h3' (EF0.mp h2' (EF0.mp h1' dSch))))
-          exact (dRes.retype _ (by dsimp only [gHyp, gateToFrege, σ, v]; rw [hg]; rfl)).le (by
-            dsimp only [B_h, List.length_cons, List.length_nil]; have := coreC_ge; omega)
-    dGate.retype _ r.2.2
-  let rc := efCut0Uniform d B_h dGates
+    exact mem_tseitinGatesAux_sigma1 0 mc.gates (Nat.zero_add _) i.val hi c hc'
+  let v : Fin (ctx * n + mc.gates.length) := ⟨ctx * n + i.val, by omega⟩
+  cases hg : mc.gates[i.val] with
+  | not w =>
+      have h1 := ef0_tseitinDisj_of_termsToClauses [TseitinTerm.lit ⟨v, false⟩, sigma1WireTerm w true]
+        (fun c hc => hGateIn c (by rw [hg]; exact List.mem_append_left _ hc))
+      have h2 := ef0_tseitinDisj_of_termsToClauses [TseitinTerm.lit ⟨v, true⟩, sigma1WireTerm w false]
+        (fun c hc => hGateIn c (by rw [hg]; exact List.mem_append_right _ hc))
+      let σ : Fin 3 → FregeFormula (ctx * n + mc.gates.length) := fun j => match j.val with
+        | 0 => .var v | 1 => wireToFrege mc.gates.length w | _ => tseitinTermToFrege (sigma1WireTerm w true)
+      have h1' : EF0 hyps (fregeOr (FregeFormula.var v).neg (fregeOr (σ ⟨2, by decide⟩) .falsum)) _ :=
+        h1.retype _ rfl
+      have h2' : EF0 hyps (fregeOr (FregeFormula.var v) (fregeOr (σ ⟨1, by decide⟩) .falsum)) _ :=
+        h2.retype _ (by dsimp only [tseitinDisj, σ]; rw [sigma1WireTerm_false_eq]; rfl)
+      have dRes := EF0.mp (sigma1WireTerm_true_iff hyps w)
+        (EF0.mp h2' (EF0.mp h1' (EF0.inst hyps _ schGateNotOfTseitin σ rfl)))
+      exact (dRes.retype _ (by dsimp only [gateToFrege, σ, v, mc]; rfl)).le (by
+        dsimp only [List.length_cons, List.length_nil]; have := coreC_ge; omega)
+  | and l r =>
+      have h1 := ef0_tseitinDisj_of_termsToClauses [TseitinTerm.lit ⟨v, false⟩, sigma1WireTerm l false]
+        (fun c hc => hGateIn c (by rw [hg]; exact List.mem_append_left _ (List.mem_append_left _ hc)))
+      have h2 := ef0_tseitinDisj_of_termsToClauses [TseitinTerm.lit ⟨v, false⟩, sigma1WireTerm r false]
+        (fun c hc => hGateIn c (by rw [hg]; exact List.mem_append_left _ (List.mem_append_right _ hc)))
+      have h3 := ef0_tseitinDisj_of_termsToClauses
+        [TseitinTerm.lit ⟨v, true⟩, sigma1WireTerm l true, sigma1WireTerm r true]
+        (fun c hc => hGateIn c (by rw [hg]; exact List.mem_append_right _ hc))
+      let σ : Fin 5 → FregeFormula (ctx * n + mc.gates.length) := fun j => match j.val with
+        | 0 => .var v | 1 => wireToFrege mc.gates.length l | 2 => wireToFrege mc.gates.length r
+        | 3 => tseitinTermToFrege (sigma1WireTerm l true) | _ => tseitinTermToFrege (sigma1WireTerm r true)
+      have h1' : EF0 hyps (fregeOr (FregeFormula.var v).neg (fregeOr (σ ⟨1, by decide⟩) .falsum)) _ :=
+        h1.retype _ (by dsimp only [tseitinDisj, σ]; rw [sigma1WireTerm_false_eq]; rfl)
+      have h2' : EF0 hyps (fregeOr (FregeFormula.var v).neg (fregeOr (σ ⟨2, by decide⟩) .falsum)) _ :=
+        h2.retype _ (by dsimp only [tseitinDisj, σ]; rw [sigma1WireTerm_false_eq]; rfl)
+      have h3' : EF0 hyps (fregeOr (FregeFormula.var v) (fregeOr (σ ⟨3, by decide⟩)
+          (fregeOr (σ ⟨4, by decide⟩) .falsum))) _ := h3.retype _ rfl
+      have dRes := EF0.mp (sigma1WireTerm_true_iff hyps r)
+        (EF0.mp (sigma1WireTerm_true_iff hyps l)
+          (EF0.mp h3' (EF0.mp h2' (EF0.mp h1' (EF0.inst hyps _ schGateAndOfTseitin σ rfl)))))
+      exact (dRes.retype _ (by dsimp only [gateToFrege, σ, v, mc]; rfl)).le (by
+        dsimp only [List.length_cons, List.length_nil]; have := coreC_ge; omega)
+  | or l r =>
+      have h1 := ef0_tseitinDisj_of_termsToClauses [TseitinTerm.lit ⟨v, true⟩, sigma1WireTerm l true]
+        (fun c hc => hGateIn c (by rw [hg]; exact List.mem_append_left _ (List.mem_append_left _ hc)))
+      have h2 := ef0_tseitinDisj_of_termsToClauses [TseitinTerm.lit ⟨v, true⟩, sigma1WireTerm r true]
+        (fun c hc => hGateIn c (by rw [hg]; exact List.mem_append_left _ (List.mem_append_right _ hc)))
+      have h3 := ef0_tseitinDisj_of_termsToClauses
+        [TseitinTerm.lit ⟨v, false⟩, sigma1WireTerm l false, sigma1WireTerm r false]
+        (fun c hc => hGateIn c (by rw [hg]; exact List.mem_append_right _ hc))
+      let σ : Fin 5 → FregeFormula (ctx * n + mc.gates.length) := fun j => match j.val with
+        | 0 => .var v | 1 => wireToFrege mc.gates.length l | 2 => wireToFrege mc.gates.length r
+        | 3 => tseitinTermToFrege (sigma1WireTerm l true) | _ => tseitinTermToFrege (sigma1WireTerm r true)
+      have h1' : EF0 hyps (fregeOr (FregeFormula.var v) (fregeOr (σ ⟨3, by decide⟩) .falsum)) _ := h1.retype _ rfl
+      have h2' : EF0 hyps (fregeOr (FregeFormula.var v) (fregeOr (σ ⟨4, by decide⟩) .falsum)) _ := h2.retype _ rfl
+      have h3' : EF0 hyps (fregeOr (FregeFormula.var v).neg (fregeOr (σ ⟨1, by decide⟩)
+          (fregeOr (σ ⟨2, by decide⟩) .falsum))) _ :=
+        h3.retype _ (by dsimp only [tseitinDisj, σ]; rw [sigma1WireTerm_false_eq, sigma1WireTerm_false_eq]; rfl)
+      have dRes := EF0.mp (sigma1WireTerm_true_iff hyps r)
+        (EF0.mp (sigma1WireTerm_true_iff hyps l)
+          (EF0.mp h3' (EF0.mp h2' (EF0.mp h1' (EF0.inst hyps _ schGateOrOfTseitin σ rfl)))))
+      exact (dRes.retype _ (by dsimp only [gateToFrege, σ, v, mc]; rfl)).le (by
+        dsimp only [List.length_cons, List.length_nil]; have := coreC_ge; omega)
+
+private def pv1FailureNegOutEF0 {ctx : ℕ} (n : ℕ) (Γ Δ : List (PV1QFFormula false ctx)) :
+    EF0 ((pv1FailureCNF n Γ Δ).map clauseToFrege) (translateSeq n Γ Δ).neg (2000 * coreC) := by
+  let mc := seqCircuit n Γ Δ
+  let hyps := (pv1FailureCNF n Γ Δ).map clauseToFrege
   let outW := mc.outputs.get ⟨0, by rw [mc.outputs_len]; omega⟩
   have hOutIn : ∀ c ∈ termsToClauses [sigma1WireTerm (n := ctx * n) (G := mc.gates.length) outW true],
       clauseToFrege c ∈ hyps := by
@@ -3355,19 +3306,41 @@ theorem efProof_of_pv1SeqProof {ctx : ℕ} {Γ Δ : List (PV1QFFormula false ctx
       List.mem_finRange _, List.mem_map.mpr ⟨c, hc, rfl⟩⟩, rfl⟩
   let dOutDisj := ef0_tseitinDisj_of_termsToClauses
     [sigma1WireTerm (n := ctx * n) (G := mc.gates.length) outW true] hOutIn
-  let dNegOut : EF0 hyps (translateSeq n Γ Δ).neg B_out := by
-    let dElimBot := EF0.orElim dOutDisj (EF0.id hyps _) (EF0.exFalso hyps _)
-    exact (EF0.iffMP (sigma1WireTerm_true_iff hyps outW) dElimBot).le (by
-      dsimp only [B_out, List.length_cons, List.length_nil]; have := coreC_ge; omega)
+  let dElimBot := EF0.orElim dOutDisj (EF0.id hyps _) (EF0.exFalso hyps _)
+  exact (EF0.iffMP (sigma1WireTerm_true_iff hyps outW) dElimBot).le (by
+    dsimp only [List.length_cons, List.length_nil]; have := coreC_ge; omega)
+
+/-- **Polynomial-Size `EFProof` Compilation (`efProof_of_pv1SeqProof`, `[propext, Quot.sound]`):**
+every `PV₁` proof `PV1SeqProof false Γ Δ .bot` compiles uniformly for every bit-length `n : ℕ` into
+a closed Extended Frege refutation `EFProof (pv1FailureCNF n Γ Δ)` (`efSystem.Proof`) of explicit
+polynomial size `≤ c * (n + 1) ^ k`. -/
+theorem efProof_of_pv1SeqProof {ctx : ℕ} {Γ Δ : List (PV1QFFormula false ctx)} (hpf : PV1SeqProof false Γ Δ .bot) :
+    ∃ c k : ℕ, ∀ n : ℕ, Nonempty (Σ' π : EFProof (pv1FailureCNF n Γ Δ), π.size ≤ c * (n + 1) ^ k) := by
+  obtain ⟨c₀, k₀, hTr⟩ := pv1_proof_translates_to_poly_ef hpf
+  let B_h : ℕ := 1000000 * coreC
+  let B_out : ℕ := 2000 * coreC
+  let P_g := qfSizePoly (seqQFFormula Γ Δ)
+  let c_g := P_g.coeff; let k_g := P_g.deg
+  refine ⟨c₀ + c_g * (B_h + 1) + (B_out + 10), max k₀ k_g, fun n => ?_⟩
+  obtain ⟨d, hd⟩ := hTr n
+  let mc := seqCircuit n Γ Δ
+  let gHyp : Fin mc.gates.length → FregeFormula (ctx * n + mc.gates.length) := fun i =>
+    fregeIff (.var ⟨ctx * n + i.val, by omega⟩) (gateToFrege mc.gates.length mc.gates[i.val])
+  let dGates : ∀ ψ ∈ gateEquivHyps mc.gates, EF0 ((pv1FailureCNF n Γ Δ).map clauseToFrege) ψ B_h :=
+    fun ψ hψ =>
+      let r := findMappedIdx (List.finRange mc.gates.length) gHyp ψ hψ
+      (pv1FailureGateEF0 Γ Δ r.1).retype _ r.2.2
+  let rc := efCut0Uniform d B_h dGates
+  let dNegOut := pv1FailureNegOutEF0 n Γ Δ
   let π : EFProof (pv1FailureCNF n Γ Δ) := efDeriv_mp rc.1 dNegOut.deriv
   refine ⟨π, ?_⟩
   have h1 : π.size ≤ rc.1.size + B_out + 1 := Nat.le_trans (Nat.le_of_eq (efDeriv_mp_size rc.1 dNegOut.deriv))
-      (Nat.add_le_add_right (Nat.add_le_add_left dNegOut.size_le _) 1)
+    (Nat.add_le_add_right (Nat.add_le_add_left dNegOut.size_le _) 1)
   have h2 := rc.2.2
   have h3 : (gateEquivHyps mc.gates).length = mc.gates.length := by dsimp only [gateEquivHyps]; simp
   have hmul_bh : (gateEquivHyps mc.gates).length * B_h ≤ mc.gates.length * (B_h + 1) := by
     rw [h3]; exact Nat.mul_le_mul_left _ (Nat.le_succ B_h)
-  have h5 : mc.gates.length ≤ c_g * (n + 1) ^ k_g := Nat.le_trans (seqCircuit_spec n Γ Δ).2.1 (hG n)
+  have h5 : mc.gates.length ≤ c_g * (n + 1) ^ k_g := (seqCircuit_spec n Γ Δ).2.1
   have hpow0 : 1 ≤ (n + 1) ^ max k₀ k_g := Nat.one_le_pow _ _ (Nat.succ_pos n)
   have hmul1 : c₀ * (n + 1) ^ k₀ ≤ c₀ * (n + 1) ^ max k₀ k_g :=
     Nat.mul_le_mul_left c₀ (Nat.pow_le_pow_right (Nat.succ_pos n) (Nat.le_max_left k₀ k_g))
@@ -3380,8 +3353,7 @@ theorem efProof_of_pv1SeqProof {ctx : ℕ} {Γ Δ : List (PV1QFFormula false ctx
   have hsum : c₀ * (n + 1) ^ max k₀ k_g + c_g * (1000000 * coreC + 1) * (n + 1) ^ max k₀ k_g +
       (2000 * coreC + 10) * (n + 1) ^ max k₀ k_g =
       (c₀ + c_g * (1000000 * coreC + 1) + (2000 * coreC + 10)) * (n + 1) ^ max k₀ k_g := by simp only [Nat.add_mul]
-  dsimp only [B_h, B_out] at h1 h2 hmul_bh hmul3 hmul4 ⊢; dsimp only [mc, φ, seqSigma1Formula] at h3 h5 hmul_bh hmul3
-  omega
+  dsimp only [B_h, B_out, mc] at h1 h2 hmul_bh h3 h5 hmul3 hmul4 ⊢; omega
 
 /-- **Unprovability from Superpolynomial `EFProof` Lower Bounds (`pv1_unprovability_of_ef_hard_tautologies`,
 `[propext, Quot.sound]`):**

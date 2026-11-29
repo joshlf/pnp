@@ -1,19 +1,5 @@
-✔ [3541/3558] Built PNP.AlgebraicProofSimulations (18s)
-✔ [3542/3558] Built PNP.AlgebraicBlockLifting (28s)
-✔ [3543/3558] Built PNP.ModularFregeSeparations (53s)
-✔ [3544/3558] Built PNP.PCRShadowLocalityAndMatching (69s)
-✔ [3545/3558] Built PNP.AlgebraicF2PolyWordCore (24s)
-✔ [3546/3558] Built PNP.ModularFregeXorFlatCore (24s)
-✔ [3547/3558] Built PNP.AlgebraicPCRVerifier (12s)
-✔ [3548/3558] Built PNP.ModularFregeGridRefutation (27s)
-✔ [3549/3558] Built PNP.AlgebraicProofVerifiers (24s)
-✔ [3550/3558] Built PNP.AlgebraicVsSemiAlgebraicSpaceAtlas (45s)
-✔ [3551/3558] Built PNP.ModularFregeGridAssembly (23s)
-✔ [3552/3558] Built PNP.TreeRefFormulaAndSatUB (24s)
-✔ [3553/3558] Built PNP.ModularFregeHierarchy (19s)
-✔ [3554/3558] Built PNP.TreeRefAndBlockDegreeLB (22s)
-✔ [3555/3558] Built PNP.AlgebraicAutomatabilityHardness (13s)
-✔ [3556/3558] Built PNP (3.0s)
-ℹ [3557/3558] Built PNP.AxiomAudit (159s)
-info: PNP/AxiomAudit.lean:632:0: AXIOM_AUDIT_OK declarations=237488 allowed=[propext, Quot.sound, Classical.choice]
+✔ [3555/3558] Built PNP.PV1ToExtendedFregeTranslation (17s)
+✔ [3556/3558] Built PNP (4.1s)
+ℹ [3557/3558] Built PNP.AxiomAudit (143s)
+info: PNP/AxiomAudit.lean:632:0: AXIOM_AUDIT_OK declarations=237542 allowed=[propext, Quot.sound, Classical.choice]
 Build completed successfully (3558 jobs).

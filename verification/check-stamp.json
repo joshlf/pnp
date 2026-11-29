@@ -1,5 +1,5 @@
 {
-  "verified_at_utc": "2026-11-29T21:54:05.108376+00:00",
+  "verified_at_utc": "2026-11-29T22:43:21.904909+00:00",
   "command": "./scripts/check.sh",
   "proof_inputs_sha256": {
     "PNP.lean": "e76ce3a60dace35004b54f80d8682fed4829cd22e8c1f29975a52af5bef1e953",
@@ -461,7 +461,7 @@
     "PNP/PV1ToExtendedFregeCongruence.lean": "b46cfb7e8e5fba0f5df84c1d94f05febd20a7813a19ff8d6a9dcef00f73ba5f1",
     "PNP/PV1ToExtendedFregeCore.lean": "81c253418f4ed7a87b6b3c2822ff4722e1ded2241dc16ff5e6257d5c1995d8a5",
     "PNP/PV1ToExtendedFregeEqAxioms.lean": "72f7637184ce04c7c9fa2760f9c92ca880e2464481a77ac39367e21bec1cf153",
-    "PNP/PV1ToExtendedFregeTranslation.lean": "441c047eb014de618383dafea825821cc38db1f4c59b3da2661fcbff454f1cbe",
+    "PNP/PV1ToExtendedFregeTranslation.lean": "171b5a414304a04947a09f3de4989068c24df1403b1f140f39226718f3192e69",
     "PNP/PV1ToExtendedFregeVectorAlgebra.lean": "39e89bddcec1ad7a3dccadb1ee4db6ebcf5bc6b56bc83878dc0c0a39c8589c41",
     "PNP/ParallelKtAndWeakProofBarrier.lean": "6181038abaf2bfb586ee315e16555e179aae685197586062598ec13f390c71a7",
     "PNP/ParisWilkieAC0FregeCore.lean": "62dc13865a47e435c28f4abd899eb2098aaded32202babec2343ec86465a9a12",

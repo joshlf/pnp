@@ -1,8 +1,8 @@
 # Artifact Correspondence Map
 
-Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`5731127`, `leanprover/lean4:v4.34.0`), audited with zero `sorry`s and zero custom axioms (`PNP.Audit.checkModules`, `BAD_COUNT=0`).
+Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`5901ce1`, `leanprover/lean4:v4.34.0`), audited with zero `sorry`s and zero custom axioms (`PNP.Audit.checkModules`, `BAD_COUNT=0`).
 
-## Audited Module Inventory (15 Modules, 40,824 LoC)
+## Audited Module Inventory (32 Modules, 89,357 LoC)
 
 | Module (`PNP/`) | LoC | Total Decls | Exported | `#[]` | Choice-Free | Uses Choice | Computable | Noncomputable |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -15,13 +15,34 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `RRefExponentialLowerBound.lean` | 2,535 | 243 | 33 | 39 | 155 | 88 | 237 | 6 |
 | `BinarySATToCanonicalCNF.lean` | 3,308 | 391 | 171 | 73 | 255 | 136 | 391 | 0 |
 | `ResolutionAutomatabilityHardness.lean` | 3,466 | 476 | 41 | 100 | 342 | 134 | 476 | 0 |
+| *Subtotal (Barriers & Resolution)* | *22,823* | *3,153* | *943* | *634* | *2,324* | *829* | *3,138* | *15* |
 | `CuttingPlanesWordArith.lean` | 3,010 | 471 | 188 | 96 | 350 | 121 | 471 | 0 |
 | `CuttingPlanesVerifierCore.lean` | 3,055 | 417 | 208 | 154 | 261 | 156 | 415 | 2 |
 | `SimplexDAGLiftingCore.lean` | 3,484 | 617 | 279 | 164 | 413 | 204 | 609 | 8 |
 | `RRefWidth2Proof.lean` | 2,050 | 262 | 46 | 35 | 220 | 42 | 262 | 0 |
 | `GKMPDagLiftingAndRRefLB.lean` | 2,902 | 423 | 81 | 37 | 240 | 183 | 415 | 8 |
 | `CuttingPlanesAutomatabilityHardness.lean` | 3,500 | 443 | 143 | 60 | 335 | 108 | 443 | 0 |
-| **Total (15 Modules)** | **40,824** | **5,786** | **1,888** | **1,180** | **4,143** | **1,643** | **5,753** | **33** |
+| *Subtotal (GKMP Cutting Planes)* | *18,001* | *2,633* | *945* | *546* | *1,819* | *814* | *2,615* | *18* |
+| `ResKCoreAndHierarchy.lean` | 2,625 | 510 | 303 | 141 | 488 | 22 | 510 | 0 |
+| `ResKSwitchingCore.lean` | 3,272 | 492 | 201 | 202 | 457 | 35 | 492 | 0 |
+| `ResKSwitchingAndSeparations.lean` | 3,475 | 490 | 149 | 69 | 441 | 49 | 490 | 0 |
+| `ResKVerifierCore.lean` | 2,789 | 307 | 113 | 80 | 218 | 89 | 304 | 3 |
+| `ResKGarlikFormulaAndUB.lean` | 3,348 | 380 | 211 | 96 | 345 | 35 | 380 | 0 |
+| `ResKGarlikPluckingCore.lean` | 1,816 | 286 | 205 | 49 | 127 | 159 | 286 | 0 |
+| `ResKGarlikRRefLB.lean` | 2,836 | 200 | 39 | 39 | 145 | 55 | 200 | 0 |
+| `ResKAutomatabilityHardness.lean` | 3,493 | 494 | 146 | 148 | 396 | 98 | 494 | 0 |
+| *Subtotal (Garlík `Res(k)`)* | *23,654* | *3,159* | *1,367* | *824* | *2,617* | *542* | *3,156* | *3* |
+| `AlgebraicProofCore.lean` | 3,461 | 434 | 338 | 67 | 112 | 322 | 402 | 32 |
+| `AlgebraicProofSimulations.lean` | 3,315 | 429 | 100 | 23 | 100 | 329 | 404 | 25 |
+| `AlgebraicBlockLifting.lean` | 3,134 | 285 | 182 | 11 | 109 | 176 | 276 | 9 |
+| `AlgebraicF2PolyWordCore.lean` | 2,469 | 266 | 146 | 46 | 128 | 138 | 262 | 4 |
+| `AlgebraicProofVerifiers.lean` | 1,502 | 131 | 55 | 5 | 25 | 106 | 128 | 3 |
+| `AlgebraicPCRVerifier.lean` | 2,315 | 192 | 40 | 8 | 27 | 165 | 185 | 7 |
+| `TreeRefFormulaAndSatUB.lean` | 2,348 | 256 | 149 | 15 | 162 | 94 | 249 | 7 |
+| `TreeRefAndBlockDegreeLB.lean` | 3,498 | 403 | 143 | 9 | 163 | 240 | 390 | 13 |
+| `AlgebraicAutomatabilityHardness.lean` | 2,837 | 320 | 106 | 91 | 207 | 113 | 320 | 0 |
+| *Subtotal (Algebraic `NS` & `PCR`)* | *24,879* | *2,716* | *1,259* | *275* | *1,033* | *1,683* | *2,616* | *100* |
+| **Total (All 32 Modules)** | **89,357** | **11,661** | **4,514** | **2,279** | **7,793** | **3,868** | **11,525** | **136** |
 
 ## Claim-to-Theorem Correspondence
 
@@ -38,10 +59,27 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | Index-width lower bound for `REF(F, s)` (Lemma 4) | `RRefWidthLowerBound.lean` | `fullTreeSize`, `treeHeapQ`, `RefCond`, `ref_unsat_index_width_lower_bound` | L27--380, L1733--1880 | `[propext, Classical.choice, Quot.sound]` |
 | Exponential size lower bound for `RREF(F, s)` (Lemma 10) | `RRefExponentialLowerBound.lean` | `restrictRenameProof`, `rref_unsat_size_lower_bound`, `rref_sat_poly_dagResVerifier` | L485, L2397--2532 | `[propext, Classical.choice, Quot.sound]` |
 | Binary SAT to canonical CNF `CorePolyTimeFn` compiler | `BinarySATToCanonicalCNF.lean` | `binWordToCNFW`, `core_binWordToCNFW`, `binWordToCNFW_spec` | L2443--2680 | `#[]` (`binWordToCNFW`), Choice (`core_binWordToCNFW`, `binWordToCNFW_spec`) |
-| Polynomial `RREF` encoder & `Automatable dagResVerifier -> P = NP` | `ResolutionAutomatabilityHardness.lean` | `rrefCNFW`, `core_rrefCNFW`, `rref_sat_poly_bound`, `amReductionW`, `core_amReductionW`, `amReductionW_spec`, `amReductionW_universal_bounds` (private), `automating_resolution_implies_satWordBin_inP`, `automating_resolution_is_np_hard`, `proof_automatability_barriers_synthesis` | L1518--3466 | `[propext]` (`rrefCNFW`/`amReductionW`), Choice (`core_*`/theorems) |
+| Polynomial `RREF` encoder & `Automatable dagResVerifier -> P = NP` | `ResolutionAutomatabilityHardness.lean` | `rrefCNFW`, `core_rrefCNFW`, `rref_sat_poly_bound`, `amReductionW`, `core_amReductionW`, `amReductionW_spec`, `automating_resolution_implies_satWordBin_inP`, `automating_resolution_is_np_hard`, `proof_automatability_barriers_synthesis` | L1518--3466 | `[propext]` (`rrefCNFW`/`amReductionW`), Choice (`core_*`/theorems) |
 | Word-level CP arithmetic & bounded `DAGRes -> CP` simulation | `CuttingPlanesWordArith.lean` | `encodeNatB`, `encodeIntB`, `StepFits`, `LineFits`, `boundedCPProof_of_dagResProof` | L174, L1352, L1894--1918, L2869--2950 | `[propext, Classical.choice, Quot.sound]` |
 | Trace-verified `cpVerifier`, simulation, & `TriangleDAG`/`SimplexDAG` extraction | `CuttingPlanesVerifierCore.lean` | `checkCPStepsRawClean`, `checkCPProofWord`, `core_checkCPProofWord`, `cpSystem`, `cpVerifier`, `cpVerifier_accepts_cnf_sound`, `cpVerifier_complete_cnf`, `cpVerifier_of_dagResProof`, `TriangleDAG`, `SimplexDAG`, `cp_extracts_triangleDAG`, `cp_extracts_simplexDAG` | L1687--2515, L2617--3055 | `[propext, Classical.choice, Quot.sound]` (`cpSystem`/`cpVerifier` `noncomputable`) |
 | Multi-party `MultiSimplexDAG` extraction, `BobCleanup`, & `simplex_lemma` | `SimplexDAGLiftingCore.lean` | `liftVarCount`, `blockLiftCNF`, `MultiSimplexDAG`, `cp_extracts_multiSimplexDAG`, `multiConstraint_cube_or_err`, `bobCleanup_exists`, `rhoStructured_exists_good_x`, `simplex_lemma` | L115, L261, L619, L920, L1305--1690, L3424--3484 | `[propext]` (`liftVarCount`), `[propext, Classical.choice, Quot.sound]` (lifting & lemmas) |
 | Width-`<= 2` satisfiable `RREF(F, s)` `DAGResProof` construction | `RRefWidth2Proof.lean` | `rref_sat_width2_bound` | L1953--2050 | `[propext, Classical.choice, Quot.sound]` |
-| Block-width lifting, `gkmpLiftedRRefCNF` bounds, & unconditional CP separation | `GKMPDagLiftingAndRRefLB.lean` | `cp_blockWidth_lifting`, `dagRes_blockLift_of_width_le`, `rref_unsat_index_width_lower_bound`, `rrefBlockLen`, `rrefGroupedCNF`, `gkmpLiftedRRefCNF`, `gkmpLiftedRRef_sat_dagRes_bound`, `gkmpLiftedRRef_sat_cp_poly_bound`, `gkmpLiftedRRef_sat_cpVerifier_bound`, `gkmpLiftedRRef_unsat_cp_exp_lb`, `gkmpLiftedRRef_unsat_cpVerifier_exp_lb`, `cp_explicit_exp_poly_separation` | L1044, L1743, L1902, L1957, L2075--2385, L2875--2902 | `#[]` (`rrefBlockLen`), Choice (lifting, bounds, `cp_explicit_exp_poly_separation`) |
-| GKMP `NP`-hardness of automating Cutting Planes & unified atlas | `CuttingPlanesAutomatabilityHardness.lean` | `gkmpReductionW`, `core_gkmpReductionW`, `gkmpReductionW_spec`, `gkmpReductionW_universal_bounds`, `automating_cp_implies_satWordBin_inP`, `automating_cp_is_np_hard`, `cp_and_resolution_automatability_atlas` | L2701--3500 | `[propext]` (`gkmpReductionW`), Choice (`core_*`/theorems) |
+| Block-width lifting, `gkmpLiftedRRefCNF` bounds, & unconditional CP separation | `GKMPDagLiftingAndRRefLB.lean` | `cp_blockWidth_lifting`, `dagRes_blockLift_of_width_le`, `rref_unsat_index_width_lower_bound`, `rrefBlockLen`, `rrefGroupedCNF`, `gkmpLiftedRRefCNF`, `gkmpLiftedRRef_sat_cpVerifier_bound`, `gkmpLiftedRRef_unsat_cpVerifier_exp_lb`, `cp_explicit_exp_poly_separation` | L1044, L1743, L1902, L1957, L2075--2385, L2875--2902 | `#[]` (`rrefBlockLen`), Choice (lifting, bounds, `cp_explicit_exp_poly_separation`) |
+| GKMP `NP`-hardness of automating Cutting Planes & atlas | `CuttingPlanesAutomatabilityHardness.lean` | `gkmpReductionW`, `core_gkmpReductionW`, `gkmpReductionW_spec`, `gkmpReductionW_universal_bounds`, `automating_cp_implies_satWordBin_inP`, `automating_cp_is_np_hard`, `cp_and_resolution_automatability_atlas` | L2701--3500 | `[propext]` (`gkmpReductionW`), Choice (`core_*`/theorems) |
+| `Res(k)` calculus, soundness, `DAGRes ≡_p Res(1)`, & up-simulations | `ResKCoreAndHierarchy.lean` | `ResKProof`, `ResKProof.lineCount`, `ResKProof.symbolSize`, `resK_sound`, `resKSystem`, `resK_p_simulates_le`, `resK_p_simulates_in_succ`, `res1_p_equiv_dagRes`, `resK_p_simulates_in_ac0Frege`, `resK_p_simulates_in_tc0Frege`, `resK_p_simulates_in_frege` | L455--512, L639--647, L1380, L2606--2621 | `[propext]` (`ResKProof`), `[propext, Quot.sound]` (`resK_sound`, `resK_p_simulates_in_succ`), Choice (`res1_p_equiv_dagRes`, Frege) |
+| Segerlind–Buss–Impagliazzo `(k + 1)`-block `k`-DNF switching lemma | `ResKSwitchingCore.lean` | `resK_switching_lemma`, `resK_switching_family_exists_good_outcome` | L3214--3223 | `[propext, Classical.choice, Quot.sound]` |
+| Strict `Res(k)` hierarchy & bounded-depth/unrestricted Frege separations | `ResKSwitchingAndSeparations.lean` | `resK_strictly_p_dominated_by_succ`, `resK_strictly_p_dominated_by_ac0Frege`, `resK_strictly_p_dominated_by_tc0Frege`, `resK_strictly_p_dominated_by_frege` | L3442--3468 | `[propext, Classical.choice, Quot.sound]` |
+| Canonical-CNF-tagged `resKVerifier k` (`CorePolyTimeFn`) | `ResKVerifierCore.lean` | `checkResKProofWord`, `core_checkResKProofWord`, `resKSystemCook`, `resKVerifier`, `resKVerifier_accepts_cnf_sound`, `resKVerifier_complete_cnf` | L2249--2265, L2391--2451, L2725 | `[propext]` (`checkResKProofWord`), Choice (`core_*`/proofs/`resKVerifier`) |
+| Multi-copy `(k + 1)`-XOR `garlikRRefKCNF` & SAT upper bound | `ResKGarlikFormulaAndUB.lean` | `multiCopyRefCNF`, `garlikRRefKCNF`, `garlikRRefK_sat_poly_bound` | L472--483, L2945 | `[propext, Quot.sound]` (`garlikRRefKCNF`), Choice (`garlikRRefK_sat_poly_bound`) |
+| Computable Erdős–Rado sunflower lemma & `k`-DNF plucking engine | `ResKGarlikPluckingCore.lean` | `erdos_rado_sunflower`, `pluckDNF` | L976, L1594 | `[propext, Classical.choice, Quot.sound]` |
+| Garlík exponential `Res(k)` lower bound (`2^w < π.symbolSize`) | `ResKGarlikRRefLB.lean` | `garlikRRefK_unsat_exp_lb` | L2559 | `[propext, Classical.choice, Quot.sound]` |
+| Garlík `Res(k)` `NP`-hardness, feasible disjunction, & hierarchy atlas | `ResKAutomatabilityHardness.lean` | `garlikRRefKCNFW`, `garlikReductionW`, `core_garlikReductionW`, `garlikReductionW_universal_bounds`, `boundedAutomatable_resK_is_np_hard`, `automating_resK_is_np_hard`, `dagRes_has_feasible_disjunction`, `res1_has_feasible_disjunction`, `WeakFeasibleDisjunctionWitness`, `resK_no_weak_feasible_disjunction_unless_p_eq_np`, `resK_weaklyAutomatable_canonPair_and_interpolation`, `resK_hierarchy_and_automatability_atlas` | L1714--2008, L2341--2358, L2945--3117, L3383--3493 | `[propext]` (`garlikRRefKCNFW`, `garlikReductionW`), Choice (`core_*`/theorems) |
+| Abstract `NS`, `PC`, & twin-variable `PCR` calculi over rings | `AlgebraicProofCore.lean` | `AlgNSRefutation`, `PCProof`, `PCRProof`, `PCRProof.bdeg`, `pc_p_simulates_algNS` | L593, L766, L1009--1014, L2782 | `[propext, Classical.choice, Quot.sound]` |
+| Algebraic `p`-simulations (`PCR` simulates `PC` & `AlgNS`) | `AlgebraicProofSimulations.lean` | `pcr_p_simulates_pc`, `pcr_p_simulates_algNS`, `symbolSize_mvToSparsePoly_le` | L1401, L1428, L2019 | `[propext, Classical.choice, Quot.sound]` |
+| Random-restriction algebraic block lifting (`NS` & `PCR`) | `AlgebraicBlockLifting.lean` | `blockLiftCNF`, `blockLiftCNF_sat_iff`, `ns_blockLift_poly_ub`, `pcr_blockLift_exp_size_lb`, `algNS_blockLift_exp_size_lb` | L238, L425, L1288, L2615, L3124 | `[propext, Classical.choice, Quot.sound]` |
+| Computable sparse `𝔽₂` polynomial word arithmetic | `AlgebraicF2PolyWordCore.lean` | `pcrClauseMonoW`, `pcrClauseMonoW_spec`, `twinBoolPolyW_spec` | L2301--2429 | `[propext, Classical.choice, Quot.sound]` |
+| Bounded-width canonical `𝔽₂` `NS` verifier `nsF2Verifier` | `AlgebraicProofVerifiers.lean` | `checkNSProofWord`, `core_checkNSProofWord`, `nsF2System`, `nsF2Verifier`, `nsF2Verifier_complete_cnf`, `nsF2Verifier_accepts_cnf_sound` | L351--359, L1146--1221 | `[propext, Classical.choice, Quot.sound]` (`nsF2System`/`nsF2Verifier` `noncomputable`) |
+| Unrestricted canonical `𝔽₂` `PCR` verifier `pcrF2Verifier` | `AlgebraicPCRVerifier.lean` | `checkPCRProofWord`, `core_checkPCRProofWord`, `pcrF2System`, `pcrF2Verifier`, `pcrF2Verifier_accepts_cnf_sound`, `pcrF2Verifier_complete_cnf` | L763--771, L2232--2299 | `[propext, Classical.choice, Quot.sound]` (`pcrF2System`/`pcrF2Verifier` `noncomputable`) |
+| `treeRefCNF` construction, unsatisfiability, & SAT poly upper bounds | `TreeRefFormulaAndSatUB.lean` | `treeRefLiftedVars`, `treeRefCNF`, `treeRefCNF_clause_width_le_six`, `treeRefCNF_unsat`, `treeRef_sat_ns_poly_bound`, `treeRef_sat_pcr_poly_bound`, `treeRef_sat_nsF2_witness`, `treeRef_sat_pcrF2_witness` | L93, L465, L538, L736, L2189--2300 | `[propext, Classical.choice, Quot.sound]` |
+| Arbitrary-field `NS`/`PCR` degree & exponential monomial-size LBs | `TreeRefAndBlockDegreeLB.lean` | `treeRef_unsat_pcr_bdeg_lb`, `treeRef_unsat_ns_degree_lb`, `treeRef_unsat_pcr_exp_size_lb`, `treeRef_unsat_ns_exp_size_lb`, `treeRef_unsat_pcrF2_exp_lb`, `treeRef_unsat_nsF2_exp_lb` | L3000, L3436--3484 | `[propext, Classical.choice, Quot.sound]` |
+| Algebraic `NP`-hardness (`NS`/`PCR` over `𝔽₂`), `[Field K]` gap, & unified atlas | `AlgebraicAutomatabilityHardness.lean` | `treeRefCNFW`, `algAutomateReductionW`, `core_algAutomateReductionW`, `algAutomateReductionW_universal_bounds`, `automating_ns_is_np_hard`, `automating_pcr_is_np_hard`, `algebraic_automatability_field_gap`, `proof_automatability_unified_atlas` | L2095--2263, L2685--2837 | `[propext]` (`treeRefCNFW`, `algAutomateReductionW`), Choice (`core_*`/theorems) |
