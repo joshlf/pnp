@@ -1,14 +1,11 @@
-✔ [3333/3345] Built PNP.IdealProofSystemAndValiant (17s)
-✔ [3334/3345] Built PNP.ProofAutomatabilityCore (39s)
-✔ [3335/3345] Built PNP.EFAutomatabilityBarrier (11s)
-✔ [3336/3345] Built PNP.DAGResolutionWordCore (21s)
-✔ [3337/3345] Built PNP.DAGResolutionVerifier (32s)
-✔ [3338/3345] Built PNP.RRefReflectionCore (14s)
-✔ [3339/3345] Built PNP.RRefWidthLowerBound (25s)
-✔ [3340/3345] Built PNP.BinarySATToCanonicalCNF (32s)
-✔ [3341/3345] Built PNP.RRefExponentialLowerBound (14s)
-✔ [3342/3345] Built PNP.ResolutionAutomatabilityHardness (249s)
-✔ [3343/3345] Built PNP (5.1s)
-ℹ [3344/3345] Built PNP.AxiomAudit (162s)
-info: PNP/AxiomAudit.lean:530:0: AXIOM_AUDIT_OK declarations=185768 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3345 jobs).
+✔ [3340/3349] Built PNP.FregeTreeAndDepthCore (7.1s)
+✔ [3341/3349] Built PNP.OBDDProofSystemCore (14s)
+✔ [3342/3349] Built PNP.OBDDFeasibleInterpolation (12s)
+✔ [3343/3349] Built PNP.SpiraFormulaBalancing (46s)
+✔ [3344/3349] Built PNP.OBDDUnaryCCRefutation (39s)
+✔ [3345/3349] Built PNP.FregeTreeAndLogDepthEquiv (59s)
+✔ [3346/3349] Built PNP.OBDDReorderingSeparations (47s)
+✔ [3347/3349] Built PNP (3.9s)
+ℹ [3348/3349] Built PNP.AxiomAudit (142s)
+info: PNP/AxiomAudit.lean:534:0: AXIOM_AUDIT_OK declarations=188054 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3349 jobs).

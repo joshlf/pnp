@@ -349,6 +349,10 @@ PNP.NumericSearchTotalizer
 PNP.NumericTermOperations
 PNP.NumericValidation
 PNP.NumericValidatorCode
+PNP.OBDDFeasibleInterpolation
+PNP.OBDDProofSystemCore
+PNP.OBDDReorderingSeparations
+PNP.OBDDUnaryCCRefutation
 PNP.ObjectLogic
 PNP.ObliviousSymmetricKannan
 PNP.OneQueryCandidate
