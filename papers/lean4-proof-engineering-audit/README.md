@@ -2,7 +2,7 @@
 
 - **Target Venues:** CPP / ITP (Systems & Proof-Engineering Pearl)
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Artifacts:** Zero-trust axiom-auditing pipeline (`PNP/AuditSupport.lean`, `PNP/AxiomAudit.lean`, `scripts/generate_audit.py`, `scripts/test_audit.py`, `scripts/record_check.py`, `scripts/check.sh`, `docs/verification.json`) and empirical Lean `v4.34.0` optimization studies across `OPT-01`..`OPT-62`, `OPT-BB-P2-01`..`33`, `OPT-T01`..`T21`, `REJ-01`..`REJ-07`, and `REJ-T01`, verified against `joshlf/pnp` (`4848bcd`: `482` audited modules across `483` `PNP/*.lean` files, `152,977` declarations, `3,300` build jobs, `8/8` negative audit regressions).
+- **Primary Artifacts:** Zero-trust axiom-auditing pipeline (`PNP/AuditSupport.lean`, `PNP/AxiomAudit.lean`, `scripts/generate_audit.py`, `scripts/test_audit.py`, `scripts/record_check.py`, `scripts/check.sh`, `docs/verification.json`) and empirical Lean `v4.34.0` optimization studies across `OPT-01`..`OPT-62`, `OPT-BB-P2-01`..`33`, `OPT-T01`..`T21`, `REJ-01`..`REJ-07`, and `REJ-T01`, verified against `joshlf/pnp` (`84a0f26`: `491` audited modules across `492` `PNP/*.lean` files, `160,460` declarations, `3,309` build jobs, `8/8` negative audit regressions).
 
 ## Building the Paper
 

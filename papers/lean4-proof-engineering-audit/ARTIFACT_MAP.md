@@ -1,6 +1,6 @@
 # Artifact Correspondence Map
 
-Every pattern, empirical benchmark, negative regression, and audit gate in `main.tex` maps directly to checked Lean 4 modules, verification scripts, and `docs/verification.json` in `joshlf/pnp` (`4848bcd`).
+Every pattern, empirical benchmark, negative regression, and audit gate in `main.tex` maps directly to checked Lean 4 modules, verification scripts, and `docs/verification.json` in `joshlf/pnp` (`84a0f26`).
 
 | Paper Section / Item | Source Artifact | Key Identifiers / Measurements |
 | :--- | :--- | :--- |
@@ -11,4 +11,4 @@ Every pattern, empirical benchmark, negative regression, and audit gate in `main
 | Section 3.4 (Aesop, `↓existsAndEq`, Splitters) | `PNP/SATCandidateCombiner.lean`, `PNP/ArithmeticCircuitClosure.lean` (`OPT-BB-P2-04`), `PNP/NumericHeytingTranslation.lean` (`OPT-BB-P2-14`) | `fast_hp` (`>100x`), `eval_sigma` (`-72,492` objs), `conv_lhs => whnf` (`-43.03%` `.olean`) |
 | Section 3.5 (Large-Context Hygiene) | `PNP/OraclePhysicalTransducer.lean` (`OPT-BB-P2-02`), `PNP/EqualityTransport.lean` (`OPT-01`, `OPT-62`) | `26.61 GiB -> 5.75 GiB` (`-19.90 GiB` RSS, `1.94x` wall), `32.7x` `#time` / `-97.5%` `.olean` |
 | Section 4 (`tab:results`, `tab:rejections`) | `PNP/*.lean` before/after optimization targets | `OPT-01`..`OPT-62`, `OPT-BB-P2-01`..`33`, `OPT-T01`..`T21`, `REJ-01`..`REJ-07`, `REJ-T01` |
-| Section 5 (Zero-Trust Axiom Auditor) | `PNP/AuditSupport.lean`, `PNP/AxiomAudit.lean`, `scripts/generate_audit.py`, `scripts/test_audit.py`, `scripts/record_check.py`, `scripts/check.sh`, `docs/verification.json` | `PNP.Audit.checkModules`, `152,977` audited decls across `482` modules (`483` `PNP/*.lean` files, `3,300` build jobs), `8/8` negative regressions PASS |
+| Section 5 (Zero-Trust Axiom Auditor) | `PNP/AuditSupport.lean`, `PNP/AxiomAudit.lean`, `scripts/generate_audit.py`, `scripts/test_audit.py`, `scripts/record_check.py`, `scripts/check.sh`, `docs/verification.json` | `PNP.Audit.checkModules`, `160,460` audited decls across `491` modules (`492` `PNP/*.lean` files, `3,309` build jobs), `8/8` negative regressions PASS |

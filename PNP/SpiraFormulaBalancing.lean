@@ -570,6 +570,94 @@ theorem dagApply2_depth {a b c : BForm} (πf : TreeFregeProof (.imp a (.imp b c)
 
 attribute [irreducible] dagApply1 dagApply2
 
+private theorem ax_d (a : FregeAxiom) {M : Nat} (h : a.formula.bDepth ≤ M) :
+    (TreeFregeProof.ax a).treeMaxDepth ≤ M := h
+
+private theorem tfSyl_d {a b c : BForm} {p : TreeFregeProof (.imp a b)} {q : TreeFregeProof (.imp b c)}
+    {M : Nat} (hp : p.treeMaxDepth ≤ M) (hq : q.treeMaxDepth ≤ M)
+    (hb : max a.bDepth (max b.bDepth c.bDepth) + 3 ≤ M) : (tfSyl p q).treeMaxDepth ≤ M :=
+  Nat.le_trans (tfSyl_depth p q) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hp, hq⟩, hb⟩)
+
+private theorem tfMP_d {g a b : BForm} {p : TreeFregeProof (.imp g (.imp a b))}
+    {q : TreeFregeProof (.imp g a)} {M : Nat} (hp : p.treeMaxDepth ≤ M) (hq : q.treeMaxDepth ≤ M)
+    (hb : max g.bDepth (max a.bDepth b.bDepth) + 3 ≤ M) : (tfMP_under p q).treeMaxDepth ≤ M :=
+  Nat.le_trans (tfMP_under_depth p q) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hp, hq⟩, hb⟩)
+
+private theorem tfCurry_d {a b c : BForm} {p : TreeFregeProof (.imp (.and a b) c)} {M : Nat}
+    (hp : p.treeMaxDepth ≤ M) (hb : max a.bDepth (max b.bDepth c.bDepth) + 7 ≤ M) :
+    (tfCurry p).treeMaxDepth ≤ M :=
+  Nat.le_trans (tfCurry_depth p) (Nat.max_le.mpr ⟨hp, hb⟩)
+
+private theorem tfUncurry_d {a b c : BForm} {p : TreeFregeProof (.imp a (.imp b c))} {M : Nat}
+    (hp : p.treeMaxDepth ≤ M) (hb : max a.bDepth (max b.bDepth c.bDepth) + 4 ≤ M) :
+    (tfUncurry p).treeMaxDepth ≤ M :=
+  Nat.le_trans (tfUncurry_depth p) (Nat.max_le.mpr ⟨hp, hb⟩)
+
+private theorem tfFlip_d {a b c : BForm} {p : TreeFregeProof (.imp a (.imp b c))} {M : Nat}
+    (hp : p.treeMaxDepth ≤ M) (hb : max a.bDepth (max b.bDepth c.bDepth) + 7 ≤ M) :
+    (tfFlip p).treeMaxDepth ≤ M :=
+  Nat.le_trans (tfFlip_depth p) (Nat.max_le.mpr ⟨hp, hb⟩)
+
+private theorem tfWeaken_d {a b : BForm} {p : TreeFregeProof b} {M : Nat}
+    (hp : p.treeMaxDepth ≤ M) (hb : max a.bDepth b.bDepth + 2 ≤ M) :
+    (tfWeaken a p).treeMaxDepth ≤ M :=
+  Nat.le_trans (tfWeaken_depth a p) (Nat.max_le.mpr ⟨hp, hb⟩)
+
+private theorem tfOrE_d {a b c : BForm} {p : TreeFregeProof (.imp a c)} {q : TreeFregeProof (.imp b c)}
+    {M : Nat} (hp : p.treeMaxDepth ≤ M) (hq : q.treeMaxDepth ≤ M)
+    (hb : max a.bDepth (max b.bDepth c.bDepth) + 4 ≤ M) : (tfOrE p q).treeMaxDepth ≤ M :=
+  Nat.le_trans (tfOrE_depth p q) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hp, hq⟩, hb⟩)
+
+private theorem tfAndI_d {g a b : BForm} {p : TreeFregeProof (.imp g a)} {q : TreeFregeProof (.imp g b)}
+    {M : Nat} (hp : p.treeMaxDepth ≤ M) (hq : q.treeMaxDepth ≤ M)
+    (hb : max g.bDepth (max a.bDepth b.bDepth) + 5 ≤ M) : (tfAndI_under p q).treeMaxDepth ≤ M :=
+  Nat.le_trans (tfAndI_under_depth p q) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hp, hq⟩, hb⟩)
+
+private theorem lS {c k : Nat} (hc : c ≤ 3500) (hk : k ≤ 5500) {a u u' s1 s2 : Nat}
+    (hu : u ≤ u') (hs : s1 = s2) (h : a ≤ u + c * s1 + k) : a ≤ u' + 3500 * s2 + 5500 := by
+  subst hs; exact Nat.le_trans h (Nat.add_le_add (Nat.add_le_add hu (Nat.mul_le_mul_right _ hc)) hk)
+
+private theorem lD {o : Nat} (ho : o ≤ 14) {a u u' m1 m2 : Nat} (hu : u ≤ u')
+    (hm : m1 = m2) (h : a ≤ max u (m1 + o)) : a ≤ max u' (m2 + 14) := by
+  subst hm; exact Nat.le_trans h (Nat.max_le.mpr ⟨Nat.le_trans hu (Nat.le_max_left _ _),
+    Nat.le_trans (Nat.add_le_add_left ho _) (Nat.le_max_right _ _)⟩)
+
+private theorem add_sw {g x y r : Nat} : g + y + x + r = g + x + y + r :=
+  congrArg (· + r) (Nat.add_right_comm g y x)
+
+private theorem max_sw {g x y z : Nat} :
+    max g (max (max y x) z) = max g (max (max x y) z) :=
+  congrArg (fun t => max g (max t z)) (Nat.max_comm y x)
+
+private theorem tfCompUnder_s {ctx x y z : BForm}
+    (p1 : TreeFregeProof (.imp ctx (.imp x y))) (p2 : TreeFregeProof (.imp ctx (.imp y z))) :
+    (tfCurry (tfMP_under (tfSyl (.ax (.axAndEL ctx x)) p2)
+      (tfMP_under (tfSyl (.ax (.axAndEL ctx x)) p1) (.ax (.axAndER ctx x))))).treeSize ≤
+      p1.treeSize + p2.treeSize + 130 * (ctx.bSize + x.bSize + y.bSize + z.bSize) + 250 := by
+  have c1 := tfCurry_size (tfMP_under (tfSyl (.ax (.axAndEL ctx x)) p2)
+    (tfMP_under (tfSyl (.ax (.axAndEL ctx x)) p1) (.ax (.axAndER ctx x))))
+  have c2 := tfMP_under_size (tfSyl (.ax (.axAndEL ctx x)) p2)
+    (tfMP_under (tfSyl (.ax (.axAndEL ctx x)) p1) (.ax (.axAndER ctx x)))
+  have c3 := tfSyl_size (.ax (.axAndEL ctx x)) p2
+  have c4 := tfMP_under_size (tfSyl (.ax (.axAndEL ctx x)) p1) (.ax (.axAndER ctx x))
+  have c5 := tfSyl_size (.ax (.axAndEL ctx x)) p1
+  dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at c1 c2 c3 c4 c5
+  omega
+
+private theorem tfCompUnder_d {ctx x y z : BForm}
+    {p1 : TreeFregeProof (.imp ctx (.imp x y))} {p2 : TreeFregeProof (.imp ctx (.imp y z))} {M : Nat}
+    (h1 : p1.treeMaxDepth ≤ M) (h2 : p2.treeMaxDepth ≤ M)
+    (hb : max (max ctx.bDepth x.bDepth) (max y.bDepth z.bDepth) + 12 ≤ M) :
+    (tfCurry (tfMP_under (tfSyl (.ax (.axAndEL ctx x)) p2)
+      (tfMP_under (tfSyl (.ax (.axAndEL ctx x)) p1) (.ax (.axAndER ctx x))))).treeMaxDepth ≤ M := by
+  have hEL : (TreeFregeProof.ax (.axAndEL ctx x)).treeMaxDepth ≤ M := by
+    dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega
+  have hER : (TreeFregeProof.ax (.axAndER ctx x)).treeMaxDepth ≤ M := by
+    dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega
+  exact tfCurry_d (tfMP_d (tfSyl_d hEL h2 (by dsimp [BForm.bDepth]; omega))
+    (tfMP_d (tfSyl_d hEL h1 (by dsimp [BForm.bDepth]; omega)) hER (by dsimp [BForm.bDepth]; omega))
+    (by dsimp [BForm.bDepth]; omega)) (by omega)
+
 /-- Pure tree-like proof of biconditional transitivity as a curried implication:
 `⊢ (a ↔ b) → ((b ↔ c) → (a ↔ c))`. -/
 private def tfIffTransAx (a b c : BForm) :
@@ -608,106 +696,45 @@ private theorem tfIffTransAx_bounds (a b c : BForm) :
   · let S := a.bSize + b.bSize + c.bSize
     have hctx : ctx.bSize = 2 * a.bSize + 4 * b.bSize + 2 * c.bSize + 7 := by
       dsimp only [ctx, BForm.iff, BForm.bSize]; omega
-    have h1 : hab.treeSize ≤ 100 * S + 160 := by
-      have h := tfSyl_size (.ax (.axAndEL (a.iff b) (b.iff c))) (.ax (.axAndEL (.imp a b) (.imp b a)))
-      dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.iff, BForm.bSize] at h
-      exact Nat.le_trans h (by omega)
-    have h2 : hba.treeSize ≤ 100 * S + 160 := by
-      have h := tfSyl_size (.ax (.axAndEL (a.iff b) (b.iff c))) (.ax (.axAndER (.imp a b) (.imp b a)))
-      dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.iff, BForm.bSize] at h
-      exact Nat.le_trans h (by omega)
-    have h3 : hbc.treeSize ≤ 100 * S + 160 := by
-      have h := tfSyl_size (.ax (.axAndER (a.iff b) (b.iff c))) (.ax (.axAndEL (.imp b c) (.imp c b)))
-      dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.iff, BForm.bSize] at h
-      exact Nat.le_trans h (by omega)
-    have h4 : hcb.treeSize ≤ 100 * S + 160 := by
-      have h := tfSyl_size (.ax (.axAndER (a.iff b) (b.iff c))) (.ax (.axAndER (.imp b c) (.imp c b)))
-      dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.iff, BForm.bSize] at h
-      exact Nat.le_trans h (by omega)
+    have h1 : hab.treeSize ≤ 70 * S + 120 := Nat.le_trans (tfSyl_size _ _)
+      (by dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.iff, BForm.bSize]; omega)
+    have h2 : hba.treeSize ≤ 70 * S + 120 := Nat.le_trans (tfSyl_size _ _)
+      (by dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.iff, BForm.bSize]; omega)
+    have h3 : hbc.treeSize ≤ 70 * S + 120 := Nat.le_trans (tfSyl_size _ _)
+      (by dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.iff, BForm.bSize]; omega)
+    have h4 : hcb.treeSize ≤ 70 * S + 120 := Nat.le_trans (tfSyl_size _ _)
+      (by dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.iff, BForm.bSize]; omega)
     have h5 : hac.treeSize ≤ 1200 * S + 2000 := by
-      have c1 := tfCurry_size (tfMP_under (tfSyl (.ax (.axAndEL ctx a)) hbc)
-        (tfMP_under (tfSyl (.ax (.axAndEL ctx a)) hab) (.ax (.axAndER ctx a))))
-      have c2 := tfMP_under_size (tfSyl (.ax (.axAndEL ctx a)) hbc)
-        (tfMP_under (tfSyl (.ax (.axAndEL ctx a)) hab) (.ax (.axAndER ctx a)))
-      have c3 := tfSyl_size (.ax (.axAndEL ctx a)) hbc
-      have c4 := tfMP_under_size (tfSyl (.ax (.axAndEL ctx a)) hab) (.ax (.axAndER ctx a))
-      have c5 := tfSyl_size (.ax (.axAndEL ctx a)) hab
-      dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at c1 c2 c3 c4 c5
-      exact Nat.le_trans c1 (by omega)
+      have s := tfCompUnder_s hab hbc; rw [hctx] at s; dsimp only [hac, ctx]; clear h2 h4 hctx; omega
     have h6 : hca.treeSize ≤ 1200 * S + 2000 := by
-      have c1 := tfCurry_size (tfMP_under (tfSyl (.ax (.axAndEL ctx c)) hba)
-        (tfMP_under (tfSyl (.ax (.axAndEL ctx c)) hcb) (.ax (.axAndER ctx c))))
-      have c2 := tfMP_under_size (tfSyl (.ax (.axAndEL ctx c)) hba)
-        (tfMP_under (tfSyl (.ax (.axAndEL ctx c)) hcb) (.ax (.axAndER ctx c)))
-      have c3 := tfSyl_size (.ax (.axAndEL ctx c)) hba
-      have c4 := tfMP_under_size (tfSyl (.ax (.axAndEL ctx c)) hcb) (.ax (.axAndER ctx c))
-      have c5 := tfSyl_size (.ax (.axAndEL ctx c)) hcb
-      dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at c1 c2 c3 c4 c5
-      exact Nat.le_trans c1 (by omega)
-    have c1 := tfCurry_size (tfAndI_under hac hca)
-    have c2 := tfAndI_under_size hac hca
-    have hiff_ac : (a.iff c).bSize = 2 * a.bSize + 2 * c.bSize + 3 := BForm.bSize_iff a c
-    have hiff_ac' : ((a.imp c).and (c.imp a)).bSize = 2 * a.bSize + 2 * c.bSize + 3 := by
-      dsimp only [BForm.bSize]; omega
-    have hiff_ab : (a.iff b).bSize = 2 * a.bSize + 2 * b.bSize + 3 := BForm.bSize_iff a b
-    have hiff_bc : (b.iff c).bSize = 2 * b.bSize + 2 * c.bSize + 3 := BForm.bSize_iff b c
-    have himp_ac : (BForm.imp a c).bSize = a.bSize + c.bSize + 1 := rfl
-    have himp_ca : (BForm.imp c a).bSize = c.bSize + a.bSize + 1 := rfl
-    exact Nat.le_trans c1 (by omega)
+      have s := tfCompUnder_s hcb hba; rw [hctx] at s; dsimp only [hca, ctx]; clear h1 h3 h5 hctx; omega
+    have h7 := tfAndI_under_size hac hca
+    have h8 := tfCurry_size (tfAndI_under hac hca)
+    dsimp only [ctx, BForm.iff, BForm.bSize] at h5 h6 h7 h8
+    clear h1 h2 h3 h4 hctx; exact Nat.le_trans h8 (by omega)
   · let D := max a.bDepth (max b.bDepth c.bDepth)
+    let M := D + 16
     have hB : a.bDepth ≤ D ∧ b.bDepth ≤ D ∧ c.bDepth ≤ D := by omega
-    have hctx : ctx.bDepth ≤ D + 3 := by dsimp [ctx, BForm.iff, BForm.bDepth]; omega
-    have d1 : hab.treeMaxDepth ≤ D + 6 := Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr
-      ⟨Nat.max_le.mpr ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.iff, BForm.bDepth]; omega,
-        by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.iff, BForm.bDepth]; omega⟩,
-       by dsimp [BForm.iff, BForm.bDepth]; omega⟩)
-    have d2 : hba.treeMaxDepth ≤ D + 6 := Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr
-      ⟨Nat.max_le.mpr ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.iff, BForm.bDepth]; omega,
-        by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.iff, BForm.bDepth]; omega⟩,
-       by dsimp [BForm.iff, BForm.bDepth]; omega⟩)
-    have d3 : hbc.treeMaxDepth ≤ D + 6 := Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr
-      ⟨Nat.max_le.mpr ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.iff, BForm.bDepth]; omega,
-        by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.iff, BForm.bDepth]; omega⟩,
-       by dsimp [BForm.iff, BForm.bDepth]; omega⟩)
-    have d4 : hcb.treeMaxDepth ≤ D + 6 := Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr
-      ⟨Nat.max_le.mpr ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.iff, BForm.bDepth]; omega,
-        by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.iff, BForm.bDepth]; omega⟩,
-       by dsimp [BForm.iff, BForm.bDepth]; omega⟩)
-    have d5 : hac.treeMaxDepth ≤ D + 11 := Nat.le_trans (tfCurry_depth _) (Nat.max_le.mpr
-      ⟨Nat.le_trans (tfMP_under_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-        ⟨Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-          ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-           Nat.le_trans d3 (by omega)⟩,
-          by dsimp [BForm.bDepth]; omega⟩),
-         Nat.le_trans (tfMP_under_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-          ⟨Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-            ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-             Nat.le_trans d1 (by omega)⟩,
-            by dsimp [BForm.bDepth]; omega⟩),
-           by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-          by dsimp [BForm.bDepth]; omega⟩)⟩,
-        by dsimp [BForm.bDepth]; omega⟩),
-       by omega⟩)
-    have d6 : hca.treeMaxDepth ≤ D + 11 := Nat.le_trans (tfCurry_depth _) (Nat.max_le.mpr
-      ⟨Nat.le_trans (tfMP_under_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-        ⟨Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-          ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-           Nat.le_trans d2 (by omega)⟩,
-          by dsimp [BForm.bDepth]; omega⟩),
-         Nat.le_trans (tfMP_under_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-          ⟨Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-            ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-             Nat.le_trans d4 (by omega)⟩,
-            by dsimp [BForm.bDepth]; omega⟩),
-           by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-          by dsimp [BForm.bDepth]; omega⟩)⟩,
-        by dsimp [BForm.bDepth]; omega⟩),
-       by omega⟩)
-    exact Nat.le_trans (tfCurry_depth _) (Nat.max_le.mpr
-      ⟨Nat.le_trans (tfAndI_under_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-        ⟨Nat.le_trans d5 (by omega), Nat.le_trans d6 (by omega)⟩,
-        by dsimp [BForm.iff, BForm.bDepth]; omega⟩), by dsimp [BForm.iff, BForm.bDepth]; omega⟩)
-
+    have axL := ax_d (.axAndEL (a.iff b) (b.iff c)) (M := M)
+      (by dsimp [FregeAxiom.formula, BForm.iff, BForm.bDepth]; omega)
+    have axR := ax_d (.axAndER (a.iff b) (b.iff c)) (M := M)
+      (by dsimp [FregeAxiom.formula, BForm.iff, BForm.bDepth]; omega)
+    have d1 : hab.treeMaxDepth ≤ M := tfSyl_d axL
+      (ax_d (.axAndEL (.imp a b) (.imp b a)) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+      (by dsimp [BForm.iff, BForm.bDepth]; omega)
+    have d2 : hba.treeMaxDepth ≤ M := tfSyl_d axL
+      (ax_d (.axAndER (.imp a b) (.imp b a)) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+      (by dsimp [BForm.iff, BForm.bDepth]; omega)
+    have d3 : hbc.treeMaxDepth ≤ M := tfSyl_d axR
+      (ax_d (.axAndEL (.imp b c) (.imp c b)) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+      (by dsimp [BForm.iff, BForm.bDepth]; omega)
+    have d4 : hcb.treeMaxDepth ≤ M := tfSyl_d axR
+      (ax_d (.axAndER (.imp b c) (.imp c b)) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+      (by dsimp [BForm.iff, BForm.bDepth]; omega)
+    have d5 := tfCompUnder_d d1 d3 (by dsimp [ctx, BForm.iff, BForm.bDepth]; omega)
+    have d6 := tfCompUnder_d d4 d2 (by dsimp [ctx, BForm.iff, BForm.bDepth]; omega)
+    exact tfCurry_d (tfAndI_d d5 d6 (by dsimp [ctx, BForm.iff, BForm.bDepth]; omega))
+      (by dsimp [BForm.iff, BForm.bDepth]; omega)
 attribute [irreducible] tfIffTransAx
 
 /-- Additive-size DAG biconditional transitivity (`p1.dagSize + p2.dagSize + O(|a|+|b|+|c|)`). -/
@@ -729,16 +756,9 @@ theorem dagIffTrans_depth {a b c : BForm} (p1 : DAGFregeProof (a.iff b))
     (p2 : DAGFregeProof (b.iff c)) :
     (dagIffTrans p1 p2).dagMaxDepth ≤
       max (max p1.dagMaxDepth p2.dagMaxDepth) (max a.bDepth (max b.bDepth c.bDepth) + 16) := by
-  dsimp only [dagIffTrans]
-  let D := max a.bDepth (max b.bDepth c.bDepth)
-  let M := max (max p1.dagMaxDepth p2.dagMaxDepth) (D + 16)
-  have hB : a.bDepth ≤ D ∧ b.bDepth ≤ D ∧ c.bDepth ≤ D := by omega
-  have hM : p1.dagMaxDepth ≤ M ∧ p2.dagMaxDepth ≤ M ∧ D + 16 ≤ M := by omega
-  have h := (tfIffTransAx_bounds a b c).2
-  exact Nat.le_trans (dagApply2_depth _ _ _) (Nat.max_le.mpr
-    ⟨Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨hM.1, hM.2.1⟩⟩,
-     by dsimp [BForm.iff, BForm.bDepth]; omega⟩)
-
+  have hax := (tfIffTransAx_bounds a b c).2
+  exact Nat.le_trans (dagApply2_depth (tfIffTransAx a b c) p1 p2)
+    (by dsimp [BForm.iff, BForm.bDepth] at hax ⊢; omega)
 /-- DAG biconditional reflexivity. -/
 def dagIffRefl (φ : BForm) : DAGFregeProof (φ.iff φ) := dagOfTree (tfIffRefl φ)
 
@@ -834,58 +854,46 @@ theorem tfLiftNeg_bounds {g a b : BForm} (h : TreeFregeProof (.imp g (.imp b a))
   let h_bot := tfMP_under (tfSyl h_na (.ax (.axNegE a))) h_a
   constructor
   · let S := g.bSize + a.bSize + b.bSize
-    have hctx : ctx.bSize = g.bSize + a.bSize + b.bSize + 3 := by dsimp only [ctx, BForm.bSize]; omega
-    have sg : h_g.treeSize ≤ 60 * S + 100 := by
-      have c := tfSyl_size (.ax (.axAndEL (.and g (.neg a)) b)) (.ax (.axAndEL g (.neg a)))
-      dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at c
-      exact Nat.le_trans c (by omega)
-    have sna : h_na.treeSize ≤ 60 * S + 100 := by
-      have c := tfSyl_size (.ax (.axAndEL (.and g (.neg a)) b)) (.ax (.axAndER g (.neg a)))
-      dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at c
-      exact Nat.le_trans c (by omega)
+    have sg : h_g.treeSize ≤ 60 * S + 100 := Nat.le_trans (tfSyl_size _ _)
+      (by dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize]; omega)
+    have sna : h_na.treeSize ≤ 60 * S + 100 := Nat.le_trans (tfSyl_size _ _)
+      (by dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize]; omega)
     have sa : h_a.treeSize ≤ h.treeSize + 150 * S + 260 := by
       have c1 := tfMP_under_size (tfSyl h_g h) (.ax (.axAndER (.and g (.neg a)) b))
       have c2 := tfSyl_size h_g h
       dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at c1 c2
-      exact Nat.le_trans c1 (by omega)
+      clear sna; exact Nat.le_trans c1 (by omega)
     have sbot : h_bot.treeSize ≤ h.treeSize + 350 * S + 600 := by
       have c1 := tfMP_under_size (tfSyl h_na (.ax (.axNegE a))) h_a
       have c2 := tfSyl_size h_na (.ax (.axNegE a))
       dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at c1 c2
-      exact Nat.le_trans c1 (by omega)
+      clear sg; exact Nat.le_trans c1 (by omega)
     have c1 := tfCurry_size (tfSyl (tfCurry h_bot) (.ax (.axNegI b)))
     have c2 := tfSyl_size (tfCurry h_bot) (.ax (.axNegI b))
     have c3 := tfCurry_size h_bot
     dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at c1 c2 c3
-    exact Nat.le_trans c1 (by omega)
+    clear sg sna sa; exact Nat.le_trans c1 (by omega)
   · let D := max g.bDepth (max a.bDepth b.bDepth)
     let M := max h.treeMaxDepth (D + 14)
     have hB : g.bDepth ≤ D ∧ a.bDepth ≤ D ∧ b.bDepth ≤ D := by omega
     have hM : h.treeMaxDepth ≤ M ∧ D + 14 ≤ M := by omega
-    have hctx : ctx.bDepth ≤ D + 3 := by dsimp [ctx, BForm.bDepth]; omega
-    have dg : h_g.treeMaxDepth ≤ M := Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr
-      ⟨Nat.max_le.mpr ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-        by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-       by dsimp [BForm.bDepth]; omega⟩)
-    have dna : h_na.treeMaxDepth ≤ M := Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr
-      ⟨Nat.max_le.mpr ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-        by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-       by dsimp [BForm.bDepth]; omega⟩)
-    have da : h_a.treeMaxDepth ≤ M := Nat.le_trans (tfMP_under_depth _ _) (Nat.max_le.mpr
-      ⟨Nat.max_le.mpr ⟨Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨dg, hM.1⟩,
-        by dsimp [BForm.bDepth]; omega⟩),
-        by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-       by dsimp [BForm.bDepth]; omega⟩)
-    have dbot : h_bot.treeMaxDepth ≤ M := Nat.le_trans (tfMP_under_depth _ _) (Nat.max_le.mpr
-      ⟨Nat.max_le.mpr ⟨Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-        ⟨dna, by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-        by dsimp [BForm.bDepth]; omega⟩), da⟩, by dsimp [BForm.bDepth]; omega⟩)
-    exact Nat.le_trans (tfCurry_depth _) (Nat.max_le.mpr
-      ⟨Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-        ⟨Nat.le_trans (tfCurry_depth _) (Nat.max_le.mpr ⟨dbot, by dsimp [BForm.bDepth]; omega⟩),
-         by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-        by dsimp [BForm.bDepth]; omega⟩), by dsimp [BForm.bDepth]; omega⟩)
-
+    have axEL : (TreeFregeProof.ax (.axAndEL (.and g (.neg a)) b)).treeMaxDepth ≤ M := by
+      dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega
+    have dg : h_g.treeMaxDepth ≤ M := tfSyl_d axEL
+      (by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega)
+      (by dsimp [BForm.bDepth]; omega)
+    have dna : h_na.treeMaxDepth ≤ M := tfSyl_d axEL
+      (by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega)
+      (by dsimp [BForm.bDepth]; omega)
+    have da : h_a.treeMaxDepth ≤ M := tfMP_d (tfSyl_d dg hM.1 (by dsimp [BForm.bDepth]; omega))
+      (by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega)
+      (by dsimp [BForm.bDepth]; omega)
+    have dbot : h_bot.treeMaxDepth ≤ M := tfMP_d (tfSyl_d dna
+      (by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega)
+      (by dsimp [BForm.bDepth]; omega)) da (by dsimp [BForm.bDepth]; omega)
+    exact tfCurry_d (tfSyl_d (tfCurry_d dbot (by dsimp [BForm.bDepth]; omega))
+      (by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega)
+      (by dsimp [BForm.bDepth]; omega)) (by dsimp [BForm.bDepth]; omega)
 /-- Helper: lift `g → (a → b)` to `g → ((a ∧ r) → (b ∧ r))` using `h` ONCE. -/
 private def tfLiftAndL {g a b : BForm} (r : BForm) (h : TreeFregeProof (.imp g (.imp a b))) :
     TreeFregeProof (.imp g (.imp (.and a r) (.and b r))) :=
@@ -1132,52 +1140,45 @@ theorem liftUnderIffCtx_size {g a b : BForm} (u : UnderIff g a b) : ∀ C : Ctx,
       have ih := liftUnderIffCtx_size u C
       have h1 := (tfLiftNeg_bounds (liftUnderIffCtx u C).bwd).1
       have h2 := (tfLiftNeg_bounds (liftUnderIffCtx u C).fwd).1
-      have hfa := C.bSize_fill a; have hfb := C.bSize_fill b
+      rw [C.bSize_fill a, C.bSize_fill b] at h1 h2
       exact liftUnderIffCtx_step_arith (by dsimp [Ctx.weight]; omega) ih
         (Nat.le_trans (Nat.add_le_add h1 h2) (by dsimp only [Ctx.weight]; omega))
   | .andL C r => by
-      have ih := liftUnderIffCtx_size u C
       have h1 := tfLiftAndL_size r (liftUnderIffCtx u C).fwd
       have h2 := tfLiftAndL_size r (liftUnderIffCtx u C).bwd
-      have hfa := C.bSize_fill a; have hfb := C.bSize_fill b
-      exact liftUnderIffCtx_step_arith (by dsimp [Ctx.weight]; omega) ih
+      rw [C.bSize_fill a, C.bSize_fill b] at h1 h2
+      exact liftUnderIffCtx_step_arith (by dsimp [Ctx.weight]; omega) (liftUnderIffCtx_size u C)
         (Nat.le_trans (Nat.add_le_add h1 h2) (by dsimp only [Ctx.weight]; omega))
   | .andR l C => by
-      have ih := liftUnderIffCtx_size u C
       have h1 := tfLiftAndR_size l (liftUnderIffCtx u C).fwd
       have h2 := tfLiftAndR_size l (liftUnderIffCtx u C).bwd
-      have hfa := C.bSize_fill a; have hfb := C.bSize_fill b
-      exact liftUnderIffCtx_step_arith (by dsimp [Ctx.weight]; omega) ih
+      rw [C.bSize_fill a, C.bSize_fill b] at h1 h2
+      exact liftUnderIffCtx_step_arith (by dsimp [Ctx.weight]; omega) (liftUnderIffCtx_size u C)
         (Nat.le_trans (Nat.add_le_add h1 h2) (by dsimp only [Ctx.weight]; omega))
   | .orL C r => by
-      have ih := liftUnderIffCtx_size u C
       have h1 := tfLiftOrL_size r (liftUnderIffCtx u C).fwd
       have h2 := tfLiftOrL_size r (liftUnderIffCtx u C).bwd
-      have hfa := C.bSize_fill a; have hfb := C.bSize_fill b
-      exact liftUnderIffCtx_step_arith (by dsimp [Ctx.weight]; omega) ih
+      rw [C.bSize_fill a, C.bSize_fill b] at h1 h2
+      exact liftUnderIffCtx_step_arith (by dsimp [Ctx.weight]; omega) (liftUnderIffCtx_size u C)
         (Nat.le_trans (Nat.add_le_add h1 h2) (by dsimp only [Ctx.weight]; omega))
   | .orR l C => by
-      have ih := liftUnderIffCtx_size u C
       have h1 := tfLiftOrR_size l (liftUnderIffCtx u C).fwd
       have h2 := tfLiftOrR_size l (liftUnderIffCtx u C).bwd
-      have hfa := C.bSize_fill a; have hfb := C.bSize_fill b
-      exact liftUnderIffCtx_step_arith (by dsimp [Ctx.weight]; omega) ih
+      rw [C.bSize_fill a, C.bSize_fill b] at h1 h2
+      exact liftUnderIffCtx_step_arith (by dsimp [Ctx.weight]; omega) (liftUnderIffCtx_size u C)
         (Nat.le_trans (Nat.add_le_add h1 h2) (by dsimp only [Ctx.weight]; omega))
   | .impL C r => by
-      have ih := liftUnderIffCtx_size u C
       have h1 := tfLiftImpL_size r (liftUnderIffCtx u C).bwd
       have h2 := tfLiftImpL_size r (liftUnderIffCtx u C).fwd
-      have hfa := C.bSize_fill a; have hfb := C.bSize_fill b
-      exact liftUnderIffCtx_step_arith (by dsimp [Ctx.weight]; omega) ih
+      rw [C.bSize_fill a, C.bSize_fill b] at h1 h2
+      exact liftUnderIffCtx_step_arith (by dsimp [Ctx.weight]; omega) (liftUnderIffCtx_size u C)
         (Nat.le_trans (Nat.add_le_add h1 h2) (by dsimp only [Ctx.weight]; omega))
   | .impR l C => by
-      have ih := liftUnderIffCtx_size u C
       have h1 := tfLiftImpR_size l (liftUnderIffCtx u C).fwd
       have h2 := tfLiftImpR_size l (liftUnderIffCtx u C).bwd
-      have hfa := C.bSize_fill a; have hfb := C.bSize_fill b
-      exact liftUnderIffCtx_step_arith (by dsimp [Ctx.weight]; omega) ih
+      rw [C.bSize_fill a, C.bSize_fill b] at h1 h2
+      exact liftUnderIffCtx_step_arith (by dsimp [Ctx.weight]; omega) (liftUnderIffCtx_size u C)
         (Nat.le_trans (Nat.add_le_add h1 h2) (by dsimp only [Ctx.weight]; omega))
-
 /-- **Context Substitution Lemma in Frege (`frege_ctx_case_split`):**
 Constructs explicit `TreeFregeProof`s (hence `DAGFregeProof`s) of:
 1. `ψ → (C.fill ψ → C.fill ⊤)` and `ψ → (C.fill ⊤ → C.fill ψ)`,
@@ -1198,6 +1199,11 @@ def frege_ctx_shannon (C : Ctx) (ψ : BForm) :
   let (uT, uF) := frege_ctx_case_split C ψ
   tfIffIteOfCases uT.fwd uT.bwd uF.fwd uF.bwd
 
+private theorem hd_mul_S_sq {hd S k : Nat} (h1 : hd ≤ S) (h2 : k ≤ 60000 * S) :
+    hd * k ≤ 60000 * S ^ 2 := by
+  have a := Nat.mul_le_mul h1 h2
+  rw [Nat.mul_left_comm, ← Nat.pow_two] at a; exact a
+
 /-- Quadratic size bound for `frege_ctx_shannon`:
 `treeSize ≤ 200000 * (C.weight + ψ.bSize + 1) ^ 2`. -/
 theorem frege_ctx_shannon_size (C : Ctx) (ψ : BForm) :
@@ -1207,33 +1213,21 @@ theorem frege_ctx_shannon_size (C : Ctx) (ψ : BForm) :
   let uF : UnderIff (.neg ψ) ψ .bot := ⟨.ax (.axNegE ψ), tfWeaken (.neg ψ) (.ax (.axBotE ψ))⟩
   have h1 := tfIffIteOfCases_size (liftUnderIffCtx uT C).fwd (liftUnderIffCtx uT C).bwd
     (liftUnderIffCtx uF C).fwd (liftUnderIffCtx uF C).bwd
-  have hT := liftUnderIffCtx_size uT C
-  have hF := liftUnderIffCtx_size uF C
+  have hT := liftUnderIffCtx_size uT C; have hF := liftUnderIffCtx_size uF C
   have huT : uT.fwd.treeSize + uT.bwd.treeSize ≤ 20 * ψ.bSize + 20 := by
-    dsimp only [uT]
-    have w1 := tfWeaken_size ψ (tfWeaken ψ (.ax .axTop))
-    have w2 := tfWeaken_size ψ (.ax .axTop)
-    dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at w1 w2 ⊢; omega
+    have w1 := tfWeaken_size ψ (tfWeaken ψ (.ax .axTop)); have w2 := tfWeaken_size ψ (.ax .axTop)
+    dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, uT, BForm.bSize] at w1 w2 ⊢; omega
   have huF : uF.fwd.treeSize + uF.bwd.treeSize ≤ 20 * ψ.bSize + 20 := by
-    dsimp only [uF]
     have w1 := tfWeaken_size (.neg ψ) (.ax (.axBotE ψ))
-    dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at w1 ⊢; omega
+    dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, uF, BForm.bSize] at w1 ⊢; omega
   rw [C.bSize_fill ψ, C.bSize_fill .top, C.bSize_fill .bot] at h1
   dsimp only [BForm.bSize] at hT hF h1
-  have hhd := C.holeDepth_le_weight
-  let S := C.weight + ψ.bSize + 1
-  have hlin : S ≤ S ^ 2 := by
-    rw [Nat.pow_two]; exact Nat.le_mul_of_pos_right S (by omega)
-  have hm1 : C.holeDepth * (20000 * (ψ.bSize + C.weight + ψ.bSize + 1) + 15000) ≤ 60000 * S ^ 2 := by
-    have a1 : C.holeDepth ≤ S := by omega
-    have a2 : 20000 * (ψ.bSize + C.weight + ψ.bSize + 1) + 15000 ≤ 60000 * S := by omega
-    have a3 := Nat.mul_le_mul a1 a2
-    rw [Nat.mul_left_comm, ← Nat.pow_two] at a3; omega
-  have hm2 : C.holeDepth * (20000 * (ψ.bSize + 1 + C.weight + ψ.bSize + 1) + 15000) ≤ 60000 * S ^ 2 := by
-    have a1 : C.holeDepth ≤ S := by omega
-    have a2 : 20000 * (ψ.bSize + 1 + C.weight + ψ.bSize + 1) + 15000 ≤ 60000 * S := by omega
-    have a3 := Nat.mul_le_mul a1 a2
-    rw [Nat.mul_left_comm, ← Nat.pow_two] at a3; omega
+  have hhd := C.holeDepth_le_weight; let S := C.weight + ψ.bSize + 1
+  have hlin : S ≤ S ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_of_pos_right S (by omega)
+  have hm1 := hd_mul_S_sq (show C.holeDepth ≤ S by omega)
+    (show 20000 * (ψ.bSize + C.weight + ψ.bSize + 1) + 15000 ≤ 60000 * S by omega)
+  have hm2 := hd_mul_S_sq (show C.holeDepth ≤ S by omega)
+    (show 20000 * (ψ.bSize + 1 + C.weight + ψ.bSize + 1) + 15000 ≤ 60000 * S by omega)
   have hS2 : S ^ 2 = (C.weight + ψ.bSize + 1) ^ 2 := rfl
   exact Nat.le_trans h1 (by omega)
 
@@ -1242,17 +1236,8 @@ private theorem tfCompUnder_size {ctx x y z : BForm}
     (p1 : TreeFregeProof (.imp ctx (.imp x y))) (p2 : TreeFregeProof (.imp ctx (.imp y z))) :
     (tfCurry (tfMP_under (tfSyl (.ax (.axAndEL ctx x)) p2)
       (tfMP_under (tfSyl (.ax (.axAndEL ctx x)) p1) (.ax (.axAndER ctx x))))).treeSize ≤
-      p1.treeSize + p2.treeSize + 200 * (ctx.bSize + x.bSize + y.bSize + z.bSize) + 400 := by
-  have c1 := tfCurry_size (tfMP_under (tfSyl (.ax (.axAndEL ctx x)) p2)
-    (tfMP_under (tfSyl (.ax (.axAndEL ctx x)) p1) (.ax (.axAndER ctx x))))
-  have c2 := tfMP_under_size (tfSyl (.ax (.axAndEL ctx x)) p2)
-    (tfMP_under (tfSyl (.ax (.axAndEL ctx x)) p1) (.ax (.axAndER ctx x)))
-  have c3 := tfSyl_size (.ax (.axAndEL ctx x)) p2
-  have c4 := tfMP_under_size (tfSyl (.ax (.axAndEL ctx x)) p1) (.ax (.axAndER ctx x))
-  have c5 := tfSyl_size (.ax (.axAndEL ctx x)) p1
-  dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.bSize] at c1 c2 c3 c4 c5
-  exact Nat.le_trans c1 (by omega)
-
+      p1.treeSize + p2.treeSize + 200 * (ctx.bSize + x.bSize + y.bSize + z.bSize) + 400 :=
+  Nat.le_trans (tfCompUnder_s p1 p2) (by omega)
 /-- Helper: binary congruence of equality on two arguments. -/
 theorem congrArg2 {α β γ : Type} (f : α → β → γ) {a₁ a₂ : α} {b₁ b₂ : β}
     (ha : a₁ = a₂) (hb : b₁ = b₂) : f a₁ b₁ = f a₂ b₂ :=
@@ -1289,180 +1274,117 @@ private theorem tfLiftAndL_depth {g a b : BForm} (r : BForm)
     (h : TreeFregeProof (.imp g (.imp a b))) :
     (tfLiftAndL r h).treeMaxDepth ≤
       max h.treeMaxDepth (max g.bDepth (max (max a.bDepth b.bDepth) r.bDepth) + 12) := by
-  dsimp only [tfLiftAndL]
   let D := max g.bDepth (max (max a.bDepth b.bDepth) r.bDepth)
   let M := max h.treeMaxDepth (D + 12)
   have hB : g.bDepth ≤ D ∧ a.bDepth ≤ D ∧ b.bDepth ≤ D ∧ r.bDepth ≤ D := by omega
   have hM : h.treeMaxDepth ≤ M ∧ D + 12 ≤ M := by omega
-  have h1 : (tfSyl (.ax (.axAndEL g (.and a r))) h).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-      ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega, hM.1⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  have h2 : (tfSyl (.ax (.axAndER g (.and a r))) (.ax (.axAndEL a r))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-      ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-       by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  have hb : (tfMP_under (tfSyl (.ax (.axAndEL g (.and a r))) h)
-      (tfSyl (.ax (.axAndER g (.and a r))) (.ax (.axAndEL a r)))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfMP_under_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨h1, h2⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  have hr : (tfSyl (.ax (.axAndER g (.and a r))) (.ax (.axAndER a r))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-      ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-       by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  exact Nat.le_trans (tfCurry_depth _) (Nat.max_le.mpr
-    ⟨Nat.le_trans (tfAndI_under_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hb, hr⟩,
-      by dsimp [BForm.bDepth]; omega⟩), by dsimp [BForm.bDepth]; omega⟩)
+  have dEL := ax_d (.axAndEL g (.and a r)) (M := M) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega)
+  have dER := ax_d (.axAndER g (.and a r)) (M := M) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega)
+  have d_b := tfMP_d (tfSyl_d dEL hM.1 (by dsimp [BForm.bDepth]; omega))
+    (tfSyl_d dER (ax_d (.axAndEL a r) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+      (by dsimp [BForm.bDepth]; omega)) (by dsimp [BForm.bDepth]; omega)
+  have d_r := tfSyl_d dER (ax_d (.axAndER a r) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+    (by dsimp [BForm.bDepth]; omega)
+  exact tfCurry_d (tfAndI_d d_b d_r (by dsimp [BForm.bDepth]; omega)) (by dsimp [BForm.bDepth]; omega)
 
 /-- Depth bound for `tfLiftAndR`. -/
 private theorem tfLiftAndR_depth {g a b : BForm} (l : BForm)
     (h : TreeFregeProof (.imp g (.imp a b))) :
     (tfLiftAndR l h).treeMaxDepth ≤
       max h.treeMaxDepth (max g.bDepth (max (max a.bDepth b.bDepth) l.bDepth) + 12) := by
-  dsimp only [tfLiftAndR]
   let D := max g.bDepth (max (max a.bDepth b.bDepth) l.bDepth)
   let M := max h.treeMaxDepth (D + 12)
   have hB : g.bDepth ≤ D ∧ a.bDepth ≤ D ∧ b.bDepth ≤ D ∧ l.bDepth ≤ D := by omega
   have hM : h.treeMaxDepth ≤ M ∧ D + 12 ≤ M := by omega
-  have hl : (tfSyl (.ax (.axAndER g (.and l a))) (.ax (.axAndEL l a))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-      ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-       by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  have h1 : (tfSyl (.ax (.axAndEL g (.and l a))) h).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-      ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega, hM.1⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  have h2 : (tfSyl (.ax (.axAndER g (.and l a))) (.ax (.axAndER l a))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-      ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-       by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  have hb : (tfMP_under (tfSyl (.ax (.axAndEL g (.and l a))) h)
-      (tfSyl (.ax (.axAndER g (.and l a))) (.ax (.axAndER l a)))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfMP_under_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨h1, h2⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  exact Nat.le_trans (tfCurry_depth _) (Nat.max_le.mpr
-    ⟨Nat.le_trans (tfAndI_under_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hl, hb⟩,
-      by dsimp [BForm.bDepth]; omega⟩), by dsimp [BForm.bDepth]; omega⟩)
+  have dEL := ax_d (.axAndEL g (.and l a)) (M := M) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega)
+  have dER := ax_d (.axAndER g (.and l a)) (M := M) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega)
+  have d_l := tfSyl_d dER (ax_d (.axAndEL l a) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+    (by dsimp [BForm.bDepth]; omega)
+  have d_b := tfMP_d (tfSyl_d dEL hM.1 (by dsimp [BForm.bDepth]; omega))
+    (tfSyl_d dER (ax_d (.axAndER l a) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+      (by dsimp [BForm.bDepth]; omega)) (by dsimp [BForm.bDepth]; omega)
+  exact tfCurry_d (tfAndI_d d_l d_b (by dsimp [BForm.bDepth]; omega)) (by dsimp [BForm.bDepth]; omega)
 
 /-- Depth bound for `tfLiftOrL`. -/
 private theorem tfLiftOrL_depth {g a b : BForm} (r : BForm)
     (h : TreeFregeProof (.imp g (.imp a b))) :
     (tfLiftOrL r h).treeMaxDepth ≤
       max h.treeMaxDepth (max g.bDepth (max (max a.bDepth b.bDepth) r.bDepth) + 12) := by
-  dsimp only [tfLiftOrL]
   let D := max g.bDepth (max (max a.bDepth b.bDepth) r.bDepth)
   let M := max h.treeMaxDepth (D + 12)
   have hB : g.bDepth ≤ D ∧ a.bDepth ≤ D ∧ b.bDepth ≤ D ∧ r.bDepth ≤ D := by omega
   have hM : h.treeMaxDepth ≤ M ∧ D + 12 ≤ M := by omega
-  have h1 : (tfFlip (tfCurry (tfSyl (tfUncurry h) (.ax (.axOrIL b r))))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfFlip_depth _) (Nat.max_le.mpr ⟨Nat.le_trans (tfCurry_depth _) (Nat.max_le.mpr
-      ⟨Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-        ⟨Nat.le_trans (tfUncurry_depth h) (Nat.max_le.mpr ⟨hM.1, by omega⟩),
-         by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-        by dsimp [BForm.bDepth]; omega⟩), by dsimp [BForm.bDepth]; omega⟩),
-      by dsimp [BForm.bDepth]; omega⟩)
-  have h2 : (tfFlip (tfWeaken g (.ax (.axOrIR b r)))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfFlip_depth _) (Nat.max_le.mpr ⟨Nat.le_trans (tfWeaken_depth _ _) (Nat.max_le.mpr
-      ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-       by dsimp [BForm.bDepth]; omega⟩), by dsimp [BForm.bDepth]; omega⟩)
-  exact Nat.le_trans (tfFlip_depth _) (Nat.max_le.mpr
-    ⟨Nat.le_trans (tfOrE_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨h1, h2⟩,
-      by dsimp [BForm.bDepth]; omega⟩), by dsimp [BForm.bDepth]; omega⟩)
+  have h1 := tfFlip_d (tfCurry_d (tfSyl_d (tfUncurry_d hM.1 (by omega))
+    (ax_d (.axOrIL b r) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+    (by dsimp [BForm.bDepth]; omega)) (by dsimp [BForm.bDepth]; omega)) (by dsimp [BForm.bDepth]; omega)
+  have h2 := tfFlip_d (tfWeaken_d (a := g)
+    (ax_d (.axOrIR b r) (M := M) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+    (by dsimp [BForm.bDepth]; omega)) (by dsimp [BForm.bDepth]; omega)
+  exact tfFlip_d (tfOrE_d h1 h2 (by dsimp [BForm.bDepth]; omega)) (by dsimp [BForm.bDepth]; omega)
 
 /-- Depth bound for `tfLiftOrR`. -/
 private theorem tfLiftOrR_depth {g a b : BForm} (l : BForm)
     (h : TreeFregeProof (.imp g (.imp a b))) :
     (tfLiftOrR l h).treeMaxDepth ≤
       max h.treeMaxDepth (max g.bDepth (max (max a.bDepth b.bDepth) l.bDepth) + 12) := by
-  dsimp only [tfLiftOrR]
   let D := max g.bDepth (max (max a.bDepth b.bDepth) l.bDepth)
   let M := max h.treeMaxDepth (D + 12)
   have hB : g.bDepth ≤ D ∧ a.bDepth ≤ D ∧ b.bDepth ≤ D ∧ l.bDepth ≤ D := by omega
   have hM : h.treeMaxDepth ≤ M ∧ D + 12 ≤ M := by omega
-  have h1 : (tfFlip (tfWeaken g (.ax (.axOrIL l b)))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfFlip_depth _) (Nat.max_le.mpr ⟨Nat.le_trans (tfWeaken_depth _ _) (Nat.max_le.mpr
-      ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-       by dsimp [BForm.bDepth]; omega⟩), by dsimp [BForm.bDepth]; omega⟩)
-  have h2 : (tfFlip (tfCurry (tfSyl (tfUncurry h) (.ax (.axOrIR l b))))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfFlip_depth _) (Nat.max_le.mpr ⟨Nat.le_trans (tfCurry_depth _) (Nat.max_le.mpr
-      ⟨Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-        ⟨Nat.le_trans (tfUncurry_depth h) (Nat.max_le.mpr ⟨hM.1, by omega⟩),
-         by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-        by dsimp [BForm.bDepth]; omega⟩), by dsimp [BForm.bDepth]; omega⟩),
-      by dsimp [BForm.bDepth]; omega⟩)
-  exact Nat.le_trans (tfFlip_depth _) (Nat.max_le.mpr
-    ⟨Nat.le_trans (tfOrE_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨h1, h2⟩,
-      by dsimp [BForm.bDepth]; omega⟩), by dsimp [BForm.bDepth]; omega⟩)
+  have h1 := tfFlip_d (tfWeaken_d (a := g)
+    (ax_d (.axOrIL l b) (M := M) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+    (by dsimp [BForm.bDepth]; omega)) (by dsimp [BForm.bDepth]; omega)
+  have h2 := tfFlip_d (tfCurry_d (tfSyl_d (tfUncurry_d hM.1 (by omega))
+    (ax_d (.axOrIR l b) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+    (by dsimp [BForm.bDepth]; omega)) (by dsimp [BForm.bDepth]; omega)) (by dsimp [BForm.bDepth]; omega)
+  exact tfFlip_d (tfOrE_d h1 h2 (by dsimp [BForm.bDepth]; omega)) (by dsimp [BForm.bDepth]; omega)
 
 /-- Depth bound for `tfLiftImpL`. -/
 private theorem tfLiftImpL_depth {g a b : BForm} (r : BForm)
     (h : TreeFregeProof (.imp g (.imp b a))) :
     (tfLiftImpL r h).treeMaxDepth ≤
       max h.treeMaxDepth (max g.bDepth (max (max a.bDepth b.bDepth) r.bDepth) + 14) := by
-  dsimp only [tfLiftImpL]
   let D := max g.bDepth (max (max a.bDepth b.bDepth) r.bDepth)
   let M := max h.treeMaxDepth (D + 14)
   have hB : g.bDepth ≤ D ∧ a.bDepth ≤ D ∧ b.bDepth ≤ D ∧ r.bDepth ≤ D := by omega
   have hM : h.treeMaxDepth ≤ M ∧ D + 14 ≤ M := by omega
-  have hg : (tfSyl (.ax (.axAndEL (.and g (.imp a r)) b)) (.ax (.axAndEL g (.imp a r)))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-      ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-       by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  have har : (tfSyl (.ax (.axAndEL (.and g (.imp a r)) b)) (.ax (.axAndER g (.imp a r)))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-      ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-       by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  have ha : (tfMP_under (tfSyl (tfSyl (.ax (.axAndEL (.and g (.imp a r)) b)) (.ax (.axAndEL g (.imp a r)))) h)
-      (.ax (.axAndER (.and g (.imp a r)) b))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfMP_under_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-      ⟨Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hg, hM.1⟩,
-        by dsimp [BForm.bDepth]; omega⟩),
-       by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  exact Nat.le_trans (tfCurry_depth _) (Nat.max_le.mpr
-    ⟨Nat.le_trans (tfCurry_depth _) (Nat.max_le.mpr
-      ⟨Nat.le_trans (tfMP_under_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨har, ha⟩,
-        by dsimp [BForm.bDepth]; omega⟩), by dsimp [BForm.bDepth]; omega⟩),
-     by dsimp [BForm.bDepth]; omega⟩)
+  have dEL : (TreeFregeProof.ax (.axAndEL (.and g (.imp a r)) b)).treeMaxDepth ≤ M := by
+    dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega
+  have d_g := tfSyl_d dEL (show (TreeFregeProof.ax (.axAndEL g (.imp a r))).treeMaxDepth ≤ M by
+      dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega)
+    (by dsimp [BForm.bDepth]; omega)
+  have d_ar := tfSyl_d dEL (show (TreeFregeProof.ax (.axAndER g (.imp a r))).treeMaxDepth ≤ M by
+      dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega)
+    (by dsimp [BForm.bDepth]; omega)
+  have d_a := tfMP_d (tfSyl_d d_g hM.1 (by dsimp [BForm.bDepth]; omega))
+    (show (TreeFregeProof.ax (.axAndER (.and g (.imp a r)) b)).treeMaxDepth ≤ M by
+      dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega)
+    (by dsimp [BForm.bDepth]; omega)
+  exact tfCurry_d (tfCurry_d (tfMP_d d_ar d_a (by dsimp [BForm.bDepth]; omega))
+    (by dsimp [BForm.bDepth]; omega)) (by dsimp [BForm.bDepth]; omega)
 
 /-- Depth bound for `tfLiftImpR`. -/
 private theorem tfLiftImpR_depth {g a b : BForm} (l : BForm)
     (h : TreeFregeProof (.imp g (.imp a b))) :
     (tfLiftImpR l h).treeMaxDepth ≤
       max h.treeMaxDepth (max g.bDepth (max (max a.bDepth b.bDepth) l.bDepth) + 14) := by
-  dsimp only [tfLiftImpR]
   let D := max g.bDepth (max (max a.bDepth b.bDepth) l.bDepth)
   let M := max h.treeMaxDepth (D + 14)
   have hB : g.bDepth ≤ D ∧ a.bDepth ≤ D ∧ b.bDepth ≤ D ∧ l.bDepth ≤ D := by omega
   have hM : h.treeMaxDepth ≤ M ∧ D + 14 ≤ M := by omega
-  have hg : (tfSyl (.ax (.axAndEL (.and g (.imp l a)) l)) (.ax (.axAndEL g (.imp l a)))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-      ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-       by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  have hla : (tfSyl (.ax (.axAndEL (.and g (.imp l a)) l)) (.ax (.axAndER g (.imp l a)))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-      ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-       by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  have ha : (tfMP_under (tfSyl (.ax (.axAndEL (.and g (.imp l a)) l)) (.ax (.axAndER g (.imp l a))))
-      (.ax (.axAndER (.and g (.imp l a)) l))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfMP_under_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-      ⟨hla, by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  exact Nat.le_trans (tfCurry_depth _) (Nat.max_le.mpr
-    ⟨Nat.le_trans (tfCurry_depth _) (Nat.max_le.mpr
-      ⟨Nat.le_trans (tfMP_under_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-        ⟨Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hg, hM.1⟩,
-          by dsimp [BForm.bDepth]; omega⟩), ha⟩,
-        by dsimp [BForm.bDepth]; omega⟩), by dsimp [BForm.bDepth]; omega⟩),
-     by dsimp [BForm.bDepth]; omega⟩)
+  have dEL : (TreeFregeProof.ax (.axAndEL (.and g (.imp l a)) l)).treeMaxDepth ≤ M := by
+    dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega
+  have d_g := tfSyl_d dEL (show (TreeFregeProof.ax (.axAndEL g (.imp l a))).treeMaxDepth ≤ M by
+      dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega)
+    (by dsimp [BForm.bDepth]; omega)
+  have d_la := tfSyl_d dEL (show (TreeFregeProof.ax (.axAndER g (.imp l a))).treeMaxDepth ≤ M by
+      dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega)
+    (by dsimp [BForm.bDepth]; omega)
+  have d_a := tfMP_d d_la (show (TreeFregeProof.ax (.axAndER (.and g (.imp l a)) l)).treeMaxDepth ≤ M by
+      dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega)
+    (by dsimp [BForm.bDepth]; omega)
+  exact tfCurry_d (tfCurry_d (tfMP_d (tfSyl_d d_g hM.1 (by dsimp [BForm.bDepth]; omega)) d_a
+    (by dsimp [BForm.bDepth]; omega)) (by dsimp [BForm.bDepth]; omega)) (by dsimp [BForm.bDepth]; omega)
 
 attribute [irreducible] tfLiftAndL tfLiftAndR tfLiftOrL tfLiftOrR tfLiftImpL tfLiftImpR
 
@@ -1472,29 +1394,9 @@ private theorem tfCompUnder_depth {ctx x y z : BForm}
     (tfCurry (tfMP_under (tfSyl (.ax (.axAndEL ctx x)) p2)
       (tfMP_under (tfSyl (.ax (.axAndEL ctx x)) p1) (.ax (.axAndER ctx x))))).treeMaxDepth ≤
       max (max p1.treeMaxDepth p2.treeMaxDepth)
-        (max (max ctx.bDepth x.bDepth) (max y.bDepth z.bDepth) + 12) := by
-  let D := max (max ctx.bDepth x.bDepth) (max y.bDepth z.bDepth)
-  let M := max (max p1.treeMaxDepth p2.treeMaxDepth) (D + 12)
-  have hB : ctx.bDepth ≤ D ∧ x.bDepth ≤ D ∧ y.bDepth ≤ D ∧ z.bDepth ≤ D := by omega
-  have hM : p1.treeMaxDepth ≤ M ∧ p2.treeMaxDepth ≤ M ∧ D + 12 ≤ M := by omega
-  have s2 : (tfSyl (.ax (.axAndEL ctx x)) p2).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-      ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega, hM.2.1⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  have s1 : (tfSyl (.ax (.axAndEL ctx x)) p1).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-      ⟨by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega, hM.1⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  have m1 : (tfMP_under (tfSyl (.ax (.axAndEL ctx x)) p1) (.ax (.axAndER ctx x))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfMP_under_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-      ⟨s1, by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  have m2 : (tfMP_under (tfSyl (.ax (.axAndEL ctx x)) p2)
-      (tfMP_under (tfSyl (.ax (.axAndEL ctx x)) p1) (.ax (.axAndER ctx x)))).treeMaxDepth ≤ M :=
-    Nat.le_trans (tfMP_under_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨s2, m1⟩,
-      by dsimp [BForm.bDepth]; omega⟩)
-  exact Nat.le_trans (tfCurry_depth _) (Nat.max_le.mpr ⟨m2, by omega⟩)
-
+        (max (max ctx.bDepth x.bDepth) (max y.bDepth z.bDepth) + 12) :=
+  tfCompUnder_d (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))
+    (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)) (Nat.le_max_right _ _)
 /-- Helper: under outer premise `g`, lift `u : UnderIff g a b` to `g → (iteForm a t₁ f₁ → iteForm b t₁ f₁)`. -/
 private def tfIteCondLift {g a b t₁ f₁ : BForm} (u : UnderIff g a b) :
     TreeFregeProof (.imp g (.imp (iteForm a t₁ f₁) (iteForm b t₁ f₁))) :=
@@ -1516,7 +1418,6 @@ private theorem tfIteCondLift_bounds {g a b t₁ f₁ : BForm} (u : UnderIff g a
   let p2 := tfLiftOrR (.and b t₁) (tfLiftAndL f₁ (tfLiftNeg u.bwd))
   constructor
   · let S := g.bSize + a.bSize + b.bSize + t₁.bSize + f₁.bSize
-    have hia := bSize_iteForm a t₁ f₁; have hib := bSize_iteForm b t₁ f₁
     have s1 : p1.treeSize ≤ u.fwd.treeSize + 20000 * S + 35000 := by
       have c1 := tfLiftOrL_size (.and (.neg a) f₁) (tfLiftAndL t₁ u.fwd)
       have c2 := tfLiftAndL_size t₁ u.fwd
@@ -1525,28 +1426,20 @@ private theorem tfIteCondLift_bounds {g a b t₁ f₁ : BForm} (u : UnderIff g a
       have c1 := tfLiftOrR_size (.and b t₁) (tfLiftAndL f₁ (tfLiftNeg u.bwd))
       have c2 := tfLiftAndL_size f₁ (tfLiftNeg u.bwd)
       have c3 := (tfLiftNeg_bounds u.bwd).1
-      dsimp only [BForm.bSize] at c1 c2 c3; exact Nat.le_trans c1 (by omega)
-    have hcomp := tfCompUnder_size p1 p2
-    dsimp only [BForm.bSize] at hcomp
-    exact Nat.le_trans hcomp (by omega)
+      dsimp only [BForm.bSize] at c1 c2 c3; clear s1; exact Nat.le_trans c1 (by omega)
+    have hcomp := tfCompUnder_s p1 p2
+    dsimp only [iteForm, BForm.bSize] at hcomp; exact Nat.le_trans hcomp (by omega)
   · let D := max g.bDepth (max (max a.bDepth b.bDepth) (max t₁.bDepth f₁.bDepth))
     let M := max (max u.fwd.treeMaxDepth u.bwd.treeMaxDepth) (D + 20)
     have hB : g.bDepth ≤ D ∧ a.bDepth ≤ D ∧ b.bDepth ≤ D ∧ t₁.bDepth ≤ D ∧ f₁.bDepth ≤ D := by omega
     have hM : u.fwd.treeMaxDepth ≤ M ∧ u.bwd.treeMaxDepth ≤ M ∧ D + 20 ≤ M := by omega
-    have hia : (iteForm a t₁ f₁).bDepth ≤ D + 3 := Nat.le_trans (bDepth_iteForm_le a t₁ f₁) (by omega)
-    have hib : (iteForm b t₁ f₁).bDepth ≤ D + 3 := Nat.le_trans (bDepth_iteForm_le b t₁ f₁) (by omega)
-    have d1 : p1.treeMaxDepth ≤ M :=
-      Nat.le_trans (tfLiftOrL_depth _ _) (Nat.max_le.mpr
-        ⟨Nat.le_trans (tfLiftAndL_depth _ _) (Nat.max_le.mpr ⟨hM.1, by omega⟩),
-         by dsimp [BForm.bDepth]; omega⟩)
-    have d2 : p2.treeMaxDepth ≤ M :=
-      Nat.le_trans (tfLiftOrR_depth _ _) (Nat.max_le.mpr
-        ⟨Nat.le_trans (tfLiftAndL_depth _ _) (Nat.max_le.mpr
-          ⟨Nat.le_trans (tfLiftNeg_bounds u.bwd).2 (Nat.max_le.mpr ⟨hM.2.1, by omega⟩),
-           by dsimp [BForm.bDepth]; omega⟩),
-         by dsimp [BForm.bDepth]; omega⟩)
-    exact Nat.le_trans (tfCompUnder_depth p1 p2) (Nat.max_le.mpr
-      ⟨Nat.max_le.mpr ⟨d1, d2⟩, by dsimp [BForm.bDepth]; omega⟩)
+    have d1 : p1.treeMaxDepth ≤ M := Nat.le_trans (tfLiftOrL_depth _ _) (Nat.max_le.mpr
+      ⟨Nat.le_trans (tfLiftAndL_depth _ _) (Nat.max_le.mpr ⟨hM.1, by omega⟩), by dsimp [BForm.bDepth]; omega⟩)
+    have d2 : p2.treeMaxDepth ≤ M := Nat.le_trans (tfLiftOrR_depth _ _) (Nat.max_le.mpr
+      ⟨Nat.le_trans (tfLiftAndL_depth _ _) (Nat.max_le.mpr
+        ⟨Nat.le_trans (tfLiftNeg_bounds u.bwd).2 (Nat.max_le.mpr ⟨hM.2.1, by omega⟩),
+         by dsimp [BForm.bDepth]; omega⟩), by dsimp [BForm.bDepth]; omega⟩)
+    exact tfCompUnder_d d1 d2 (by dsimp [iteForm, BForm.bDepth]; omega)
 
 attribute [irreducible] tfIteCondLift
 
@@ -1569,55 +1462,51 @@ theorem tfIteCompose_bounds (c t₁ f₁ t₂ f₂ : BForm) :
     (tfIteCompose c t₁ f₁ t₂ f₂).treeMaxDepth ≤
       max c.bDepth (max (max t₁.bDepth f₁.bDepth) (max t₂.bDepth f₂.bDepth)) + 36 := by
   dsimp only [tfIteCompose]
+  let pTF := tfIteCondLift (t₁ := t₁) (f₁ := f₁) ⟨tfIteTrueFwd c t₂ f₂, tfIteTrueBwd c t₂ f₂⟩
+  let pTB := tfIteCondLift (t₁ := t₁) (f₁ := f₁) ⟨tfIteTrueBwd c t₂ f₂, tfIteTrueFwd c t₂ f₂⟩
+  let pFF := tfIteCondLift (t₁ := t₁) (f₁ := f₁) ⟨tfIteFalseFwd c t₂ f₂, tfIteFalseBwd c t₂ f₂⟩
+  let pFB := tfIteCondLift (t₁ := t₁) (f₁ := f₁) ⟨tfIteFalseBwd c t₂ f₂, tfIteFalseFwd c t₂ f₂⟩
   constructor
-  · have hi0 := bSize_iteForm c t₂ f₂
-    have hiA := bSize_iteForm (iteForm c t₂ f₂) t₁ f₁
+  · have h0 := tfIffIteOfCases_size pTF pTB pFF pFB
+    let S := c.bSize + t₁.bSize + f₁.bSize + t₂.bSize + f₂.bSize
+    have hi0 := bSize_iteForm c t₂ f₂; have hiA := bSize_iteForm (iteForm c t₂ f₂) t₁ f₁
     have hiB := bSize_iteForm t₂ t₁ f₁; have hiC := bSize_iteForm f₂ t₁ f₁
-    have h0 := tfIffIteOfCases_size
-      (tfIteCondLift (t₁ := t₁) (f₁ := f₁) ⟨tfIteTrueFwd c t₂ f₂, tfIteTrueBwd c t₂ f₂⟩)
-      (tfIteCondLift (t₁ := t₁) (f₁ := f₁) ⟨tfIteTrueBwd c t₂ f₂, tfIteTrueFwd c t₂ f₂⟩)
-      (tfIteCondLift (t₁ := t₁) (f₁ := f₁) ⟨tfIteFalseFwd c t₂ f₂, tfIteFalseBwd c t₂ f₂⟩)
-      (tfIteCondLift (t₁ := t₁) (f₁ := f₁) ⟨tfIteFalseBwd c t₂ f₂, tfIteFalseFwd c t₂ f₂⟩)
+    have hcn : c.neg.bSize = c.bSize + 1 := rfl
     have h1 := (tfIteCondLift_bounds (t₁ := t₁) (f₁ := f₁) ⟨tfIteTrueFwd c t₂ f₂, tfIteTrueBwd c t₂ f₂⟩).1
     have h2 := (tfIteCondLift_bounds (t₁ := t₁) (f₁ := f₁) ⟨tfIteTrueBwd c t₂ f₂, tfIteTrueFwd c t₂ f₂⟩).1
     have h3 := (tfIteCondLift_bounds (t₁ := t₁) (f₁ := f₁) ⟨tfIteFalseFwd c t₂ f₂, tfIteFalseBwd c t₂ f₂⟩).1
     have h4 := (tfIteCondLift_bounds (t₁ := t₁) (f₁ := f₁) ⟨tfIteFalseBwd c t₂ f₂, tfIteFalseFwd c t₂ f₂⟩).1
     have h5 := tfIteTrueFwd_size c t₂ f₂; have h6 := tfIteTrueBwd_size c t₂ f₂
     have h7 := tfIteFalseFwd_size c t₂ f₂; have h8 := tfIteFalseBwd_size c t₂ f₂
-    dsimp only [BForm.bSize] at h0 h1 h2 h3 h4
+    dsimp only at h1 h2 h3 h4
+    have hx1 : pTF.treeSize ≤ 210000 * S + 360000 :=
+      Nat.le_trans h1 (by clear h0 h2 h3 h4 h7 h8; omega)
+    have hx2 : pTB.treeSize ≤ 210000 * S + 360000 :=
+      Nat.le_trans h2 (by clear h0 h1 h3 h4 h7 h8; omega)
+    have hx3 : pFF.treeSize ≤ 210000 * S + 360000 :=
+      Nat.le_trans h3 (by clear h0 h1 h2 h4 h5 h6; omega)
+    have hx4 : pFB.treeSize ≤ 210000 * S + 360000 :=
+      Nat.le_trans h4 (by clear h0 h1 h2 h3 h5 h6; omega)
+    clear h1 h2 h3 h4 h5 h6 h7 h8
     exact Nat.le_trans h0 (by omega)
   · let D := max c.bDepth (max (max t₁.bDepth f₁.bDepth) (max t₂.bDepth f₂.bDepth))
     have hB : c.bDepth ≤ D ∧ t₁.bDepth ≤ D ∧ f₁.bDepth ≤ D ∧ t₂.bDepth ≤ D ∧ f₂.bDepth ≤ D := by omega
     have hi2 : (iteForm c t₂ f₂).bDepth ≤ D + 3 := Nat.le_trans (bDepth_iteForm_le c t₂ f₂) (by omega)
-    have hiA : (iteForm (iteForm c t₂ f₂) t₁ f₁).bDepth ≤ D + 6 :=
-      Nat.le_trans (bDepth_iteForm_le _ _ _) (by omega)
+    have dTF := tfIteTrueFwd_depth c t₂ f₂; have dTB := tfIteTrueBwd_depth c t₂ f₂
+    have dFF := tfIteFalseFwd_depth c t₂ f₂; have dFB := tfIteFalseBwd_depth c t₂ f₂
+    have h1 : pTF.treeMaxDepth ≤ D + 36 := Nat.le_trans (tfIteCondLift_bounds _).2 (by dsimp only; omega)
+    have h2 : pTB.treeMaxDepth ≤ D + 36 := Nat.le_trans (tfIteCondLift_bounds _).2 (by dsimp only; omega)
+    have h3 : pFF.treeMaxDepth ≤ D + 36 :=
+      Nat.le_trans (tfIteCondLift_bounds _).2 (by dsimp only [BForm.bDepth]; omega)
+    have h4 : pFB.treeMaxDepth ≤ D + 36 :=
+      Nat.le_trans (tfIteCondLift_bounds _).2 (by dsimp only [BForm.bDepth]; omega)
+    have hiA : (iteForm (iteForm c t₂ f₂) t₁ f₁).bDepth ≤ D + 6 := Nat.le_trans (bDepth_iteForm_le _ _ _) (by omega)
     have hiB : (iteForm t₂ t₁ f₁).bDepth ≤ D + 3 := Nat.le_trans (bDepth_iteForm_le _ _ _) (by omega)
     have hiC : (iteForm f₂ t₁ f₁).bDepth ≤ D + 3 := Nat.le_trans (bDepth_iteForm_le _ _ _) (by omega)
-    have h1 : (tfIteCondLift (t₁ := t₁) (f₁ := f₁)
-        ⟨tfIteTrueFwd c t₂ f₂, tfIteTrueBwd c t₂ f₂⟩).treeMaxDepth ≤ D + 36 :=
-      Nat.le_trans (tfIteCondLift_bounds _).2 (Nat.max_le.mpr ⟨Nat.max_le.mpr
-        ⟨Nat.le_trans (tfIteTrueFwd_depth c t₂ f₂) (by omega),
-         Nat.le_trans (tfIteTrueBwd_depth c t₂ f₂) (by omega)⟩, by omega⟩)
-    have h2 : (tfIteCondLift (t₁ := t₁) (f₁ := f₁)
-        ⟨tfIteTrueBwd c t₂ f₂, tfIteTrueFwd c t₂ f₂⟩).treeMaxDepth ≤ D + 36 :=
-      Nat.le_trans (tfIteCondLift_bounds _).2 (Nat.max_le.mpr ⟨Nat.max_le.mpr
-        ⟨Nat.le_trans (tfIteTrueBwd_depth c t₂ f₂) (by omega),
-         Nat.le_trans (tfIteTrueFwd_depth c t₂ f₂) (by omega)⟩, by omega⟩)
-    have h3 : (tfIteCondLift (t₁ := t₁) (f₁ := f₁)
-        ⟨tfIteFalseFwd c t₂ f₂, tfIteFalseBwd c t₂ f₂⟩).treeMaxDepth ≤ D + 36 :=
-      Nat.le_trans (tfIteCondLift_bounds _).2 (Nat.max_le.mpr ⟨Nat.max_le.mpr
-        ⟨Nat.le_trans (tfIteFalseFwd_depth c t₂ f₂) (by omega),
-         Nat.le_trans (tfIteFalseBwd_depth c t₂ f₂) (by omega)⟩, by dsimp [BForm.bDepth]; omega⟩)
-    have h4 : (tfIteCondLift (t₁ := t₁) (f₁ := f₁)
-        ⟨tfIteFalseBwd c t₂ f₂, tfIteFalseFwd c t₂ f₂⟩).treeMaxDepth ≤ D + 36 :=
-      Nat.le_trans (tfIteCondLift_bounds _).2 (Nat.max_le.mpr ⟨Nat.max_le.mpr
-        ⟨Nat.le_trans (tfIteFalseBwd_depth c t₂ f₂) (by omega),
-         Nat.le_trans (tfIteFalseFwd_depth c t₂ f₂) (by omega)⟩, by dsimp [BForm.bDepth]; omega⟩)
-    exact Nat.le_trans (tfIffIteOfCases_depth _ _ _ _)
+    exact Nat.le_trans (tfIffIteOfCases_depth pTF pTB pFF pFB)
       (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨h1, h2⟩, Nat.max_le.mpr ⟨h3, h4⟩⟩, by omega⟩)
 
 attribute [irreducible] tfIteCompose
-
 /-- Additive-size, `O(1)`-depth DAG congruence for negation. -/
 def dagCongNeg {a b : BForm} (π : DAGFregeProof (a.iff b)) :
     DAGFregeProof (BForm.iff (.neg a) (.neg b)) :=
@@ -1629,36 +1518,25 @@ theorem dagCongNeg_bounds {a b : BForm} (π : DAGFregeProof (a.iff b)) :
     (dagCongNeg π).dagSize ≤ π.dagSize + 15000 * (a.bSize + b.bSize) + 25000 ∧
     (dagCongNeg π).dagMaxDepth ≤ max π.dagMaxDepth (max a.bDepth b.bDepth + 18) := by
   constructor
-  · refine Nat.le_trans (Nat.le_of_eq (dagApply1_size
-      (tfAndI_under (tfLiftNeg (.ax (.axAndER (.imp a b) (.imp b a))))
-        (tfLiftNeg (.ax (.axAndEL (.imp a b) (.imp b a))))) π)) ?_
+  · refine Nat.le_trans (Nat.le_of_eq (dagApply1_size _ π)) ?_
     have h0 := tfAndI_under_size (tfLiftNeg (.ax (.axAndER (.imp a b) (.imp b a))))
       (tfLiftNeg (.ax (.axAndEL (.imp a b) (.imp b a))))
     have h1 := (tfLiftNeg_bounds (.ax (.axAndER (.imp a b) (.imp b a)))).1
     have h2 := (tfLiftNeg_bounds (.ax (.axAndEL (.imp a b) (.imp b a)))).1
     dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.iff, BForm.bSize] at h0 h1 h2 ⊢
     omega
-  · refine Nat.le_trans (Nat.le_of_eq (dagApply1_depth
-      (tfAndI_under (tfLiftNeg (.ax (.axAndER (.imp a b) (.imp b a))))
-        (tfLiftNeg (.ax (.axAndEL (.imp a b) (.imp b a))))) π)) ?_
-    let D := max a.bDepth b.bDepth
-    let M := max π.dagMaxDepth (D + 18)
+  · refine Nat.le_trans (Nat.le_of_eq (dagApply1_depth _ π)) ?_
+    let D := max a.bDepth b.bDepth; let M := max π.dagMaxDepth (D + 18)
     have hB : a.bDepth ≤ D ∧ b.bDepth ≤ D := by omega
     have hM : π.dagMaxDepth ≤ M ∧ D + 18 ≤ M := by omega
     have d1 : (tfLiftNeg (.ax (.axAndER (.imp a b) (.imp b a)))).treeMaxDepth ≤ M :=
-      Nat.le_trans (tfLiftNeg_bounds _).2 (Nat.max_le.mpr
-        ⟨by simp only [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-         by dsimp only [BForm.bDepth]; omega⟩)
+      Nat.le_trans (tfLiftNeg_bounds _).2
+        (by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.iff, BForm.bDepth]; omega)
     have d2 : (tfLiftNeg (.ax (.axAndEL (.imp a b) (.imp b a)))).treeMaxDepth ≤ M :=
-      Nat.le_trans (tfLiftNeg_bounds _).2 (Nat.max_le.mpr
-        ⟨by simp only [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.bDepth]; omega,
-         by dsimp only [BForm.bDepth]; omega⟩)
-    have d0 : (tfAndI_under (tfLiftNeg (.ax (.axAndER (.imp a b) (.imp b a))))
-        (tfLiftNeg (.ax (.axAndEL (.imp a b) (.imp b a))))).treeMaxDepth ≤ M :=
-      Nat.le_trans (tfAndI_under_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨d1, d2⟩,
-        by dsimp only [BForm.bDepth]; omega⟩)
-    exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨d0, hM.1⟩, by dsimp only [BForm.iff, BForm.bDepth]; omega⟩
-
+      Nat.le_trans (tfLiftNeg_bounds _).2
+        (by dsimp [TreeFregeProof.treeMaxDepth, FregeAxiom.formula, BForm.iff, BForm.bDepth]; omega)
+    have d0 := tfAndI_d d1 d2 (by dsimp [BForm.iff, BForm.bDepth]; omega)
+    exact Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨d0, hM.1⟩, by dsimp [BForm.iff, BForm.bDepth]; omega⟩
 /-- Additive-size, `O(1)`-depth DAG congruence for binary connectives via 2-premise curried proof. -/
 private def tfCongBinAx (op : BForm → BForm → BForm)
     (liftL : ∀ {g x y : BForm} (r : BForm), UnderIff g x y → UnderIff g (op x r) (op y r))
@@ -1758,81 +1636,82 @@ private theorem tfCongBinAx_bounds (op : BForm → BForm → BForm)
       have c2 := tfSyl_size (.ax (.axAndER (a₁.iff a₂) (b₁.iff b₂))) (.ax (.axAndER (.imp b₁ b₂) (.imp b₂ b₁)))
       refine Nat.le_trans (Nat.add_le_add c1 c2) ?_
       dsimp only [TreeFregeProof.treeSize, FregeAxiom.formula, BForm.iff, BForm.bSize]; omega
-    have hL :
-        p1.fwd.treeSize ≤
-          uA.fwd.treeSize + uA.bwd.treeSize + 3500 * (ctx.bSize + a₁.bSize + a₂.bSize + b₁.bSize) + 5500 ∧
-        p1.bwd.treeSize ≤
-          uA.fwd.treeSize + uA.bwd.treeSize + 3500 * (ctx.bSize + a₁.bSize + a₂.bSize + b₁.bSize) + 5500 :=
-      hLSz b₁ uA
-    have hR :
-        p2.fwd.treeSize ≤
-          uB.fwd.treeSize + uB.bwd.treeSize + 3500 * (ctx.bSize + b₁.bSize + b₂.bSize + a₂.bSize) + 5500 ∧
-        p2.bwd.treeSize ≤
-          uB.fwd.treeSize + uB.bwd.treeSize + 3500 * (ctx.bSize + b₁.bSize + b₂.bSize + a₂.bSize) + 5500 :=
-      hRSz a₂ uB
-    have hf :
-        fwd.treeSize ≤
-          p1.fwd.treeSize + p2.fwd.treeSize +
-          200 * (ctx.bSize + (op a₁ b₁).bSize + (op a₂ b₁).bSize + (op a₂ b₂).bSize) + 400 :=
-      tfCompUnder_size p1.fwd p2.fwd
-    have hb :
-        bwd.treeSize ≤
-          p2.bwd.treeSize + p1.bwd.treeSize +
-          200 * (ctx.bSize + (op a₂ b₂).bSize + (op a₂ b₁).bSize + (op a₁ b₁).bSize) + 400 :=
-      tfCompUnder_size p2.bwd p1.bwd
-    have c1 := tfCurry_size (tfAndI_under fwd bwd); have c2 := tfAndI_under_size fwd bwd
-    have o1 := hopSz a₁ b₁; have o2 := hopSz a₂ b₁; have o3 := hopSz a₂ b₂
-    have hiff_a := BForm.bSize_iff a₁ a₂; have hiff_b := BForm.bSize_iff b₁ b₂
-    have hiff_op := BForm.bSize_iff (op a₁ b₁) (op a₂ b₂)
-    have hiff_op' : (((op a₁ b₁).imp (op a₂ b₂)).and ((op a₂ b₂).imp (op a₁ b₁))).bSize =
-        2 * (op a₁ b₁).bSize + 2 * (op a₂ b₂).bSize + 3 := by dsimp only [BForm.bSize]; omega
-    have himp1 : (BForm.imp (op a₁ b₁) (op a₂ b₂)).bSize = (op a₁ b₁).bSize + (op a₂ b₂).bSize + 1 := rfl
-    have himp2 : (BForm.imp (op a₂ b₂) (op a₁ b₁)).bSize = (op a₂ b₂).bSize + (op a₁ b₁).bSize + 1 := rfl
-    exact Nat.le_trans c1 (by omega)
+    have hL := hLSz b₁ uA; have hR := hRSz a₂ uB
+    rw [hctx] at hL hR
+    have hp1f : p1.fwd.treeSize ≤ 12000 * S + 32000 := by
+      have := hL.1; dsimp only [p1]; clear hL hR suB; omega
+    have hp1b : p1.bwd.treeSize ≤ 12000 * S + 32000 := by
+      have := hL.2; dsimp only [p1]; clear hL hR suB; omega
+    have hp2f : p2.fwd.treeSize ≤ 12000 * S + 32000 := by
+      have := hR.1; dsimp only [p2]; clear hL hR suA; omega
+    have hp2b : p2.bwd.treeSize ≤ 12000 * S + 32000 := by
+      have := hR.2; dsimp only [p2]; clear hL hR suA; omega
+    have hf := tfCompUnder_s p1.fwd p2.fwd; have hb := tfCompUnder_s p2.bwd p1.bwd
+    rw [hctx, hopSz, hopSz, hopSz] at hf hb
+    have hfw : fwd.treeSize ≤ 25000 * S + 68000 := by
+      dsimp only [fwd]; clear hb suA suB hL hR hp1b hp2b; omega
+    have hbw : bwd.treeSize ≤ 25000 * S + 68000 := by
+      dsimp only [bwd]; clear hf suA suB hL hR hp1f hp2f; omega
+    have s2 := tfAndI_under_size fwd bwd
+    have s1 := tfCurry_size (tfAndI_under fwd bwd)
+    rw [BForm.bSize_iff, BForm.bSize_iff] at s1
+    rw [hctx] at s2; dsimp only [BForm.bSize] at s1 s2; rw [hopSz, hopSz] at s1 s2
+    clear suA suB hL hR hp1f hp1b hp2f hp2b hf hb hctx
+    exact Nat.le_trans s1 (by omega)
   · let D := max (max a₁.bDepth a₂.bDepth) (max b₁.bDepth b₂.bDepth)
     have hB : a₁.bDepth ≤ D ∧ a₂.bDepth ≤ D ∧ b₁.bDepth ≤ D ∧ b₂.bDepth ≤ D := by omega
     have hctx : ctx.bDepth ≤ D + 3 := by dsimp [ctx, BForm.iff, BForm.bDepth]; omega
-    have haxL : (TreeFregeProof.ax (.axAndEL (a₁.iff a₂) (b₁.iff b₂))).treeMaxDepth ≤ D + 8 := by
-      change (FregeAxiom.axAndEL (a₁.iff a₂) (b₁.iff b₂)).formula.bDepth ≤ D + 8
-      dsimp only [FregeAxiom.formula, BForm.iff, BForm.bDepth]; omega
-    have haxR : (TreeFregeProof.ax (.axAndER (a₁.iff a₂) (b₁.iff b₂))).treeMaxDepth ≤ D + 8 := by
-      change (FregeAxiom.axAndER (a₁.iff a₂) (b₁.iff b₂)).formula.bDepth ≤ D + 8
-      dsimp only [FregeAxiom.formula, BForm.iff, BForm.bDepth]; omega
-    have duA1 : uA.fwd.treeMaxDepth ≤ D + 8 := Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr
-      ⟨Nat.max_le.mpr ⟨haxL,
-        by change (FregeAxiom.axAndEL (.imp a₁ a₂) (.imp a₂ a₁)).formula.bDepth ≤ D + 8
-           dsimp only [FregeAxiom.formula, BForm.bDepth]; omega⟩,
-       by dsimp only [BForm.iff, BForm.bDepth]; omega⟩)
-    have duA2 : uA.bwd.treeMaxDepth ≤ D + 8 := Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr
-      ⟨Nat.max_le.mpr ⟨haxL,
-        by change (FregeAxiom.axAndER (.imp a₁ a₂) (.imp a₂ a₁)).formula.bDepth ≤ D + 8
-           dsimp only [FregeAxiom.formula, BForm.bDepth]; omega⟩,
-       by dsimp only [BForm.iff, BForm.bDepth]; omega⟩)
-    have duB1 : uB.fwd.treeMaxDepth ≤ D + 8 := Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr
-      ⟨Nat.max_le.mpr ⟨haxR,
-        by change (FregeAxiom.axAndEL (.imp b₁ b₂) (.imp b₂ b₁)).formula.bDepth ≤ D + 8
-           dsimp only [FregeAxiom.formula, BForm.bDepth]; omega⟩,
-       by dsimp only [BForm.iff, BForm.bDepth]; omega⟩)
-    have duB2 : uB.bwd.treeMaxDepth ≤ D + 8 := Nat.le_trans (tfSyl_depth _ _) (Nat.max_le.mpr
-      ⟨Nat.max_le.mpr ⟨haxR,
-        by change (FregeAxiom.axAndER (.imp b₁ b₂) (.imp b₂ b₁)).formula.bDepth ≤ D + 8
-           dsimp only [FregeAxiom.formula, BForm.bDepth]; omega⟩,
-       by dsimp only [BForm.iff, BForm.bDepth]; omega⟩)
-    have dp1 : p1.fwd.treeMaxDepth ≤ D + 17 ∧ p1.bwd.treeMaxDepth ≤ D + 17 :=
-      ⟨Nat.le_trans (hLD b₁ uA).1 (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨by omega, by omega⟩, by omega⟩),
-       Nat.le_trans (hLD b₁ uA).2 (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨by omega, by omega⟩, by omega⟩)⟩
-    have dp2 : p2.fwd.treeMaxDepth ≤ D + 17 ∧ p2.bwd.treeMaxDepth ≤ D + 17 :=
-      ⟨Nat.le_trans (hRD a₂ uB).1 (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨by omega, by omega⟩, by omega⟩),
-       Nat.le_trans (hRD a₂ uB).2 (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨by omega, by omega⟩, by omega⟩)⟩
+    have axL := ax_d (.axAndEL (a₁.iff a₂) (b₁.iff b₂)) (M := D + 8)
+      (by dsimp [FregeAxiom.formula, BForm.iff, BForm.bDepth]; omega)
+    have axR := ax_d (.axAndER (a₁.iff a₂) (b₁.iff b₂)) (M := D + 8)
+      (by dsimp [FregeAxiom.formula, BForm.iff, BForm.bDepth]; omega)
+    have duA1 : uA.fwd.treeMaxDepth ≤ D + 8 := tfSyl_d axL
+      (ax_d (.axAndEL (.imp a₁ a₂) (.imp a₂ a₁)) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+      (by dsimp [ctx, BForm.iff, BForm.bDepth]; omega)
+    have duA2 : uA.bwd.treeMaxDepth ≤ D + 8 := tfSyl_d axL
+      (ax_d (.axAndER (.imp a₁ a₂) (.imp a₂ a₁)) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+      (by dsimp [ctx, BForm.iff, BForm.bDepth]; omega)
+    have duB1 : uB.fwd.treeMaxDepth ≤ D + 8 := tfSyl_d axR
+      (ax_d (.axAndEL (.imp b₁ b₂) (.imp b₂ b₁)) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+      (by dsimp [ctx, BForm.iff, BForm.bDepth]; omega)
+    have duB2 : uB.bwd.treeMaxDepth ≤ D + 8 := tfSyl_d axR
+      (ax_d (.axAndER (.imp b₁ b₂) (.imp b₂ b₁)) (by dsimp [FregeAxiom.formula, BForm.bDepth]; omega))
+      (by dsimp [ctx, BForm.iff, BForm.bDepth]; omega)
+    have dp1f : p1.fwd.treeMaxDepth ≤ D + 17 := Nat.le_trans (hLD b₁ uA).1 (by omega)
+    have dp1b : p1.bwd.treeMaxDepth ≤ D + 17 := Nat.le_trans (hLD b₁ uA).2 (by omega)
+    have dp2f : p2.fwd.treeMaxDepth ≤ D + 17 := Nat.le_trans (hRD a₂ uB).1 (by omega)
+    have dp2b : p2.bwd.treeMaxDepth ≤ D + 17 := Nat.le_trans (hRD a₂ uB).2 (by omega)
     have o1 := hopD a₁ b₁; have o2 := hopD a₂ b₁; have o3 := hopD a₂ b₂
-    have df : fwd.treeMaxDepth ≤ D + 17 :=
-      Nat.le_trans (tfCompUnder_depth p1.fwd p2.fwd) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨dp1.1, dp2.1⟩, by omega⟩)
-    have db : bwd.treeMaxDepth ≤ D + 17 :=
-      Nat.le_trans (tfCompUnder_depth p2.bwd p1.bwd) (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨dp2.2, dp1.2⟩, by omega⟩)
-    exact Nat.le_trans (tfCurry_depth _) (Nat.max_le.mpr
-      ⟨Nat.le_trans (tfAndI_under_depth _ _) (Nat.max_le.mpr ⟨Nat.max_le.mpr
-        ⟨Nat.le_trans df (by omega), Nat.le_trans db (by omega)⟩,
-        by dsimp [BForm.iff, BForm.bDepth]; omega⟩), by dsimp [BForm.iff, BForm.bDepth]; omega⟩)
+    clear axL axR duA1 duA2 duB1 duB2
+    have df := tfCompUnder_d (M := D + 25) (Nat.le_trans dp1f (by omega)) (Nat.le_trans dp2f (by omega))
+      (by clear dp1f dp1b dp2f dp2b; rw [o1, o2, o3]; omega)
+    have db := tfCompUnder_d (M := D + 25) (Nat.le_trans dp2b (by omega)) (Nat.le_trans dp1b (by omega))
+      (by clear dp1f dp1b dp2f dp2b; rw [o1, o2, o3]; omega)
+    clear dp1f dp1b dp2f dp2b
+    exact tfCurry_d (tfAndI_d df db (by clear df db; dsimp only [BForm.iff, BForm.bDepth]; rw [o1, o3]; omega))
+      (by clear df db; dsimp only [BForm.iff, BForm.bDepth]; rw [o1, o3]; omega)
+
+private theorem dagCongBin_finish {op : BForm → BForm → BForm} {a₁ a₂ b₁ b₂ : BForm}
+    (hopSz : ∀ x y, (op x y).bSize = x.bSize + y.bSize + 1)
+    (hopD : ∀ x y, (op x y).bDepth = max x.bDepth y.bDepth + 1)
+    (p : TreeFregeProof (.imp (a₁.iff a₂) (.imp (b₁.iff b₂) ((op a₁ b₁).iff (op a₂ b₂)))))
+    (hp : p.treeSize ≤ 100000 * (a₁.bSize + a₂.bSize + b₁.bSize + b₂.bSize) + 150000 ∧
+          p.treeMaxDepth ≤ max (max a₁.bDepth a₂.bDepth) (max b₁.bDepth b₂.bDepth) + 25)
+    (πa : DAGFregeProof (a₁.iff a₂)) (πb : DAGFregeProof (b₁.iff b₂)) :
+    (dagApply2 p πa πb).dagSize ≤
+      πa.dagSize + πb.dagSize + 100100 * (a₁.bSize + a₂.bSize + b₁.bSize + b₂.bSize) + 150100 ∧
+    (dagApply2 p πa πb).dagMaxDepth ≤
+      max (max πa.dagMaxDepth πb.dagMaxDepth)
+        (max (max a₁.bDepth a₂.bDepth) (max b₁.bDepth b₂.bDepth) + 25) := by
+  constructor
+  · have hds := dagApply2_size p πa πb
+    rw [BForm.bSize_iff, BForm.bSize_iff, hopSz, hopSz] at hds; have := hp.1; omega
+  · have hpd := hp.2; have o1 := hopD a₁ b₁; have o2 := hopD a₂ b₂
+    have hsub : max (b₁.iff b₂).bDepth ((op a₁ b₁).iff (op a₂ b₂)).bDepth + 1 ≤
+        max (max a₁.bDepth a₂.bDepth) (max b₁.bDepth b₂.bDepth) + 25 := by
+      dsimp only [BForm.iff, BForm.bDepth]; rw [o1, o2]; omega
+    exact Nat.le_trans (dagApply2_depth p πa πb) (Nat.max_le.mpr ⟨Nat.max_le.mpr
+      ⟨Nat.le_trans hpd (Nat.le_max_right _ _), Nat.le_max_left _ _⟩, Nat.le_trans hsub (Nat.le_max_right _ _)⟩)
 
 /-- Size and depth bounds for `dagCongAnd`. -/
 theorem dagCongAnd_bounds {a₁ a₂ b₁ b₂ : BForm}
@@ -1841,28 +1720,20 @@ theorem dagCongAnd_bounds {a₁ a₂ b₁ b₂ : BForm}
       πa.dagSize + πb.dagSize + 100100 * (a₁.bSize + a₂.bSize + b₁.bSize + b₂.bSize) + 150100 ∧
     (dagCongAnd πa πb).dagMaxDepth ≤
       max (max πa.dagMaxDepth πb.dagMaxDepth)
-        (max (max a₁.bDepth a₂.bDepth) (max b₁.bDepth b₂.bDepth) + 25) := by
-  have hax := tfCongBinAx_bounds BForm.and (fun _ _ => rfl) (fun _ _ => rfl)
-    (fun r u => ⟨tfLiftAndL r u.fwd, tfLiftAndL r u.bwd⟩)
-    (fun l u => ⟨tfLiftAndR l u.fwd, tfLiftAndR l u.bwd⟩)
-    (fun r u => ⟨Nat.le_trans (tfLiftAndL_size r u.fwd) (by omega),
-                 Nat.le_trans (tfLiftAndL_size r u.bwd) (by omega)⟩)
-    (fun l u => ⟨Nat.le_trans (tfLiftAndR_size l u.fwd) (by omega),
-                 Nat.le_trans (tfLiftAndR_size l u.bwd) (by omega)⟩)
-    (fun r u => ⟨Nat.le_trans (tfLiftAndL_depth r u.fwd) (by omega),
-                 Nat.le_trans (tfLiftAndL_depth r u.bwd) (by omega)⟩)
-    (fun l u => ⟨Nat.le_trans (tfLiftAndR_depth l u.fwd) (by omega),
-                 Nat.le_trans (tfLiftAndR_depth l u.bwd) (by omega)⟩) a₁ a₂ b₁ b₂
-  dsimp only [dagCongAnd]
-  constructor
-  · rw [dagApply2_size]; dsimp only [BForm.iff, BForm.bSize] at hax ⊢; omega
-  · let D := max (max a₁.bDepth a₂.bDepth) (max b₁.bDepth b₂.bDepth)
-    let M := max (max πa.dagMaxDepth πb.dagMaxDepth) (D + 25)
-    have hB : a₁.bDepth ≤ D ∧ a₂.bDepth ≤ D ∧ b₁.bDepth ≤ D ∧ b₂.bDepth ≤ D := by omega
-    have hM : πa.dagMaxDepth ≤ M ∧ πb.dagMaxDepth ≤ M ∧ D + 25 ≤ M := by omega
-    exact Nat.le_trans (dagApply2_depth _ _ _) (Nat.max_le.mpr
-      ⟨Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨hM.1, hM.2.1⟩⟩,
-       by dsimp [BForm.iff, BForm.bDepth]; omega⟩)
+        (max (max a₁.bDepth a₂.bDepth) (max b₁.bDepth b₂.bDepth) + 25) :=
+  dagCongBin_finish (fun _ _ => rfl) (fun _ _ => rfl) _
+    (tfCongBinAx_bounds BForm.and (fun _ _ => rfl) (fun _ _ => rfl)
+      (fun r u => ⟨tfLiftAndL r u.fwd, tfLiftAndL r u.bwd⟩)
+      (fun l u => ⟨tfLiftAndR l u.fwd, tfLiftAndR l u.bwd⟩)
+      (fun r u => ⟨lS (by decide) (by decide) (Nat.le_add_right _ _) rfl (tfLiftAndL_size r u.fwd),
+        lS (by decide) (by decide) (Nat.le_add_left _ _) add_sw (tfLiftAndL_size r u.bwd)⟩)
+      (fun l u => ⟨lS (by decide) (by decide) (Nat.le_add_right _ _) rfl (tfLiftAndR_size l u.fwd),
+        lS (by decide) (by decide) (Nat.le_add_left _ _) add_sw (tfLiftAndR_size l u.bwd)⟩)
+      (fun r u => ⟨lD (by decide) (Nat.le_max_left _ _) rfl (tfLiftAndL_depth r u.fwd),
+        lD (by decide) (Nat.le_max_right _ _) max_sw (tfLiftAndL_depth r u.bwd)⟩)
+      (fun l u => ⟨lD (by decide) (Nat.le_max_left _ _) rfl (tfLiftAndR_depth l u.fwd),
+        lD (by decide) (Nat.le_max_right _ _) max_sw (tfLiftAndR_depth l u.bwd)⟩)
+      a₁ a₂ b₁ b₂) πa πb
 
 /-- Size and depth bounds for `dagCongOr`. -/
 theorem dagCongOr_bounds {a₁ a₂ b₁ b₂ : BForm}
@@ -1871,28 +1742,20 @@ theorem dagCongOr_bounds {a₁ a₂ b₁ b₂ : BForm}
       πa.dagSize + πb.dagSize + 100100 * (a₁.bSize + a₂.bSize + b₁.bSize + b₂.bSize) + 150100 ∧
     (dagCongOr πa πb).dagMaxDepth ≤
       max (max πa.dagMaxDepth πb.dagMaxDepth)
-        (max (max a₁.bDepth a₂.bDepth) (max b₁.bDepth b₂.bDepth) + 25) := by
-  have hax := tfCongBinAx_bounds BForm.or (fun _ _ => rfl) (fun _ _ => rfl)
-    (fun r u => ⟨tfLiftOrL r u.fwd, tfLiftOrL r u.bwd⟩)
-    (fun l u => ⟨tfLiftOrR l u.fwd, tfLiftOrR l u.bwd⟩)
-    (fun r u => ⟨Nat.le_trans (tfLiftOrL_size r u.fwd) (by omega),
-                 Nat.le_trans (tfLiftOrL_size r u.bwd) (by omega)⟩)
-    (fun l u => ⟨Nat.le_trans (tfLiftOrR_size l u.fwd) (by omega),
-                 Nat.le_trans (tfLiftOrR_size l u.bwd) (by omega)⟩)
-    (fun r u => ⟨Nat.le_trans (tfLiftOrL_depth r u.fwd) (by omega),
-                 Nat.le_trans (tfLiftOrL_depth r u.bwd) (by omega)⟩)
-    (fun l u => ⟨Nat.le_trans (tfLiftOrR_depth l u.fwd) (by omega),
-                 Nat.le_trans (tfLiftOrR_depth l u.bwd) (by omega)⟩) a₁ a₂ b₁ b₂
-  dsimp only [dagCongOr]
-  constructor
-  · rw [dagApply2_size]; dsimp only [BForm.iff, BForm.bSize] at hax ⊢; omega
-  · let D := max (max a₁.bDepth a₂.bDepth) (max b₁.bDepth b₂.bDepth)
-    let M := max (max πa.dagMaxDepth πb.dagMaxDepth) (D + 25)
-    have hB : a₁.bDepth ≤ D ∧ a₂.bDepth ≤ D ∧ b₁.bDepth ≤ D ∧ b₂.bDepth ≤ D := by omega
-    have hM : πa.dagMaxDepth ≤ M ∧ πb.dagMaxDepth ≤ M ∧ D + 25 ≤ M := by omega
-    exact Nat.le_trans (dagApply2_depth _ _ _) (Nat.max_le.mpr
-      ⟨Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨hM.1, hM.2.1⟩⟩,
-       by dsimp [BForm.iff, BForm.bDepth]; omega⟩)
+        (max (max a₁.bDepth a₂.bDepth) (max b₁.bDepth b₂.bDepth) + 25) :=
+  dagCongBin_finish (fun _ _ => rfl) (fun _ _ => rfl) _
+    (tfCongBinAx_bounds BForm.or (fun _ _ => rfl) (fun _ _ => rfl)
+      (fun r u => ⟨tfLiftOrL r u.fwd, tfLiftOrL r u.bwd⟩)
+      (fun l u => ⟨tfLiftOrR l u.fwd, tfLiftOrR l u.bwd⟩)
+      (fun r u => ⟨lS (Nat.le_refl _) (Nat.le_refl _) (Nat.le_add_right _ _) rfl (tfLiftOrL_size r u.fwd),
+        lS (Nat.le_refl _) (Nat.le_refl _) (Nat.le_add_left _ _) add_sw (tfLiftOrL_size r u.bwd)⟩)
+      (fun l u => ⟨lS (Nat.le_refl _) (Nat.le_refl _) (Nat.le_add_right _ _) rfl (tfLiftOrR_size l u.fwd),
+        lS (Nat.le_refl _) (Nat.le_refl _) (Nat.le_add_left _ _) add_sw (tfLiftOrR_size l u.bwd)⟩)
+      (fun r u => ⟨lD (by decide) (Nat.le_max_left _ _) rfl (tfLiftOrL_depth r u.fwd),
+        lD (by decide) (Nat.le_max_right _ _) max_sw (tfLiftOrL_depth r u.bwd)⟩)
+      (fun l u => ⟨lD (by decide) (Nat.le_max_left _ _) rfl (tfLiftOrR_depth l u.fwd),
+        lD (by decide) (Nat.le_max_right _ _) max_sw (tfLiftOrR_depth l u.bwd)⟩)
+      a₁ a₂ b₁ b₂) πa πb
 
 /-- Size and depth bounds for `dagCongImp`. -/
 theorem dagCongImp_bounds {a₁ a₂ b₁ b₂ : BForm}
@@ -1901,29 +1764,20 @@ theorem dagCongImp_bounds {a₁ a₂ b₁ b₂ : BForm}
       πa.dagSize + πb.dagSize + 100100 * (a₁.bSize + a₂.bSize + b₁.bSize + b₂.bSize) + 150100 ∧
     (dagCongImp πa πb).dagMaxDepth ≤
       max (max πa.dagMaxDepth πb.dagMaxDepth)
-        (max (max a₁.bDepth a₂.bDepth) (max b₁.bDepth b₂.bDepth) + 25) := by
-  have hax := tfCongBinAx_bounds BForm.imp (fun _ _ => rfl) (fun _ _ => rfl)
-    (fun r u => ⟨tfLiftImpL r u.bwd, tfLiftImpL r u.fwd⟩)
-    (fun l u => ⟨tfLiftImpR l u.fwd, tfLiftImpR l u.bwd⟩)
-    (fun r u => ⟨Nat.le_trans (tfLiftImpL_size r u.bwd) (by omega),
-                 Nat.le_trans (tfLiftImpL_size r u.fwd) (by omega)⟩)
-    (fun l u => ⟨Nat.le_trans (tfLiftImpR_size l u.fwd) (by omega),
-                 Nat.le_trans (tfLiftImpR_size l u.bwd) (by omega)⟩)
-    (fun r u => ⟨Nat.le_trans (tfLiftImpL_depth r u.bwd) (by omega),
-                 Nat.le_trans (tfLiftImpL_depth r u.fwd) (by omega)⟩)
-    (fun l u => ⟨Nat.le_trans (tfLiftImpR_depth l u.fwd) (by omega),
-                 Nat.le_trans (tfLiftImpR_depth l u.bwd) (by omega)⟩) a₁ a₂ b₁ b₂
-  dsimp only [dagCongImp]
-  constructor
-  · rw [dagApply2_size]; dsimp only [BForm.iff, BForm.bSize] at hax ⊢; omega
-  · let D := max (max a₁.bDepth a₂.bDepth) (max b₁.bDepth b₂.bDepth)
-    let M := max (max πa.dagMaxDepth πb.dagMaxDepth) (D + 25)
-    have hB : a₁.bDepth ≤ D ∧ a₂.bDepth ≤ D ∧ b₁.bDepth ≤ D ∧ b₂.bDepth ≤ D := by omega
-    have hM : πa.dagMaxDepth ≤ M ∧ πb.dagMaxDepth ≤ M ∧ D + 25 ≤ M := by omega
-    exact Nat.le_trans (dagApply2_depth _ _ _) (Nat.max_le.mpr
-      ⟨Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨hM.1, hM.2.1⟩⟩,
-       by dsimp [BForm.iff, BForm.bDepth]; omega⟩)
-
+        (max (max a₁.bDepth a₂.bDepth) (max b₁.bDepth b₂.bDepth) + 25) :=
+  dagCongBin_finish (fun _ _ => rfl) (fun _ _ => rfl) _
+    (tfCongBinAx_bounds BForm.imp (fun _ _ => rfl) (fun _ _ => rfl)
+      (fun r u => ⟨tfLiftImpL r u.bwd, tfLiftImpL r u.fwd⟩)
+      (fun l u => ⟨tfLiftImpR l u.fwd, tfLiftImpR l u.bwd⟩)
+      (fun r u => ⟨lS (by decide) (by decide) (Nat.le_add_left _ _) rfl (tfLiftImpL_size r u.bwd),
+        lS (by decide) (by decide) (Nat.le_add_right _ _) add_sw (tfLiftImpL_size r u.fwd)⟩)
+      (fun l u => ⟨lS (by decide) (by decide) (Nat.le_add_right _ _) rfl (tfLiftImpR_size l u.fwd),
+        lS (by decide) (by decide) (Nat.le_add_left _ _) add_sw (tfLiftImpR_size l u.bwd)⟩)
+      (fun r u => ⟨lD (Nat.le_refl _) (Nat.le_max_right _ _) rfl (tfLiftImpL_depth r u.bwd),
+        lD (Nat.le_refl _) (Nat.le_max_left _ _) max_sw (tfLiftImpL_depth r u.fwd)⟩)
+      (fun l u => ⟨lD (Nat.le_refl _) (Nat.le_max_left _ _) rfl (tfLiftImpR_depth l u.fwd),
+        lD (Nat.le_refl _) (Nat.le_max_right _ _) max_sw (tfLiftImpR_depth l u.bwd)⟩)
+      a₁ a₂ b₁ b₂) πa πb
 attribute [irreducible] dagCongNeg dagCongAnd dagCongOr dagCongImp
 
 /-- Depth bound for `dagCongIte` via direct composition of `dagCongOr`, `dagCongAnd`, `dagCongNeg`. -/
@@ -1952,28 +1806,27 @@ theorem dagCongIteBal_bounds {c₁ c₂ t₁ t₂ f₁ f₂ : BForm}
   have ha2 := dagCongAnd_bounds (dagCongNeg πc) πf
   have ho := dagCongOr_bounds (dagCongAnd πc πt) (dagCongAnd (dagCongNeg πc) πf)
   constructor
-  · exact Nat.le_trans ho.1 (by
-      have h1 := hn.1; have h2 := ha1.1; have h3 := ha2.1
-      clear hn ha1 ha2 ho
-      dsimp only [BForm.bSize] at h1 h2 h3 ⊢; omega)
+  · have h0 := ho.1; have h1 := hn.1; have h2 := ha1.1; have h3 := ha2.1
+    have ha2' : (dagCongAnd (dagCongNeg πc) πf).dagSize ≤
+        πc.dagSize + πf.dagSize + 120000 * (c₁.bSize + c₂.bSize + f₁.bSize + f₂.bSize) + 400000 := by
+      clear ha1 ho h0 h2; dsimp only [BForm.bSize] at h1 h3; omega
+    clear hn ha1 ha2 ho h1 h3
+    dsimp only [BForm.bSize] at h0 h2; exact Nat.le_trans h0 (by omega)
   · let D := max (max c₁.bDepth c₂.bDepth) (max (max t₁.bDepth t₂.bDepth) (max f₁.bDepth f₂.bDepth))
     let M := max (max πc.dagMaxDepth (max πt.dagMaxDepth πf.dagMaxDepth)) (D + 28)
     have hB : c₁.bDepth ≤ D ∧ c₂.bDepth ≤ D ∧ t₁.bDepth ≤ D ∧ t₂.bDepth ≤ D ∧
         f₁.bDepth ≤ D ∧ f₂.bDepth ≤ D := by omega
     have hM : πc.dagMaxDepth ≤ M ∧ πt.dagMaxDepth ≤ M ∧ πf.dagMaxDepth ≤ M ∧ D + 28 ≤ M := by omega
-    have dn : (dagCongNeg πc).dagMaxDepth ≤ M := Nat.le_trans hn.2 (Nat.max_le.mpr ⟨hM.1, by omega⟩)
-    have d1 : (dagCongAnd πc πt).dagMaxDepth ≤ M :=
-      Nat.le_trans ha1.2 (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hM.1, hM.2.1⟩, by omega⟩)
-    have d2_aux : max (max (BForm.neg c₁).bDepth (BForm.neg c₂).bDepth)
-        (max f₁.bDepth f₂.bDepth) + 25 ≤ M := by
-      dsimp only [BForm.bDepth]; exact Nat.le_trans (by omega) hM.2.2.2
-    have d2 : (dagCongAnd (dagCongNeg πc) πf).dagMaxDepth ≤ M :=
-      Nat.le_trans ha2.2 (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨dn, hM.2.2.1⟩, d2_aux⟩)
-    have ho_aux : max (max (BForm.and c₁ t₁).bDepth (BForm.and c₂ t₂).bDepth)
-        (max (BForm.and (.neg c₁) f₁).bDepth (BForm.and (.neg c₂) f₂).bDepth) + 25 ≤ M := by
-      dsimp only [BForm.bDepth]; exact Nat.le_trans (by omega) hM.2.2.2
-    exact Nat.le_trans ho.2 (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨d1, d2⟩, ho_aux⟩)
-
+    have dn : (dagCongNeg πc).dagMaxDepth ≤ M := by
+      have := hn.2; clear hn ha1 ha2 ho; exact Nat.le_trans this (Nat.max_le.mpr ⟨hM.1, by omega⟩)
+    have d1 : (dagCongAnd πc πt).dagMaxDepth ≤ M := by
+      have := ha1.2; clear hn ha1 ha2 ho
+      exact Nat.le_trans this (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨hM.1, hM.2.1⟩, by omega⟩)
+    have d2 : (dagCongAnd (dagCongNeg πc) πf).dagMaxDepth ≤ M := by
+      have := ha2.2; clear hn ha1 ha2 ho
+      exact Nat.le_trans this (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨dn, hM.2.2.1⟩, by dsimp only [BForm.bDepth]; omega⟩)
+    have hho := ho.2; clear hn ha1 ha2 ho
+    exact Nat.le_trans hho (Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨d1, d2⟩, by dsimp only [BForm.bDepth]; omega⟩)
 attribute [irreducible] dagCongIteBal
 
 /-- **Bonet–Buss (1994) Theorem 2.2 (`frege_proves_spiraBalance_iff`):**
@@ -2000,6 +1853,20 @@ def frege_proves_spiraBalance_iff (φ : BForm) : DAGFregeProof (φ.iff (spiraBal
     dagProofCast (congrArg (BForm.iff φ) (spiraBalance_of_lt_five (by omega)).symm)
       (dagIffRefl φ)
 termination_by φ.bSize
+
+private theorem spira_rec_arith
+    {ψsz subSz tSz fSz pSub pT pF tr cg sh spSub spT spF cw ite1 ite2 K4 pow2 sub4 T4 F4 : Nat}
+    (hpow2 : pow2 ≤ 9 * K4) (hsub4 : sub4 ≤ 81 * K4) (hT4 : T4 ≤ 81 * K4) (hF4 : F4 ≤ 81 * K4)
+    (hlinK : ψsz ≤ 3 * K4) (hr1 : 81 * pSub ≤ 16 * 10 ^ 10 * K4)
+    (hr2 : 81 * pT ≤ 16 * 10 ^ 10 * K4) (hr3 : 81 * pF ≤ 16 * 10 ^ 10 * K4)
+    (htr : tr ≤ sh + cg + 5100 * (cw + subSz + ite1 + ite2) + 8100)
+    (hcg : cg ≤ 2 * pSub + pT + pF + 800000 * (subSz + spSub + tSz + spT + fSz + spF) + 1500000)
+    (hsh : sh ≤ 200000 * pow2) (hsp1 : spSub ≤ 6 * sub4) (hsp2 : spT ≤ 6 * T4) (hsp3 : spF ≤ 6 * F4)
+    (hT_lt : tSz < ψsz) (hF_lt : fSz < ψsz) (hfill1 : cw + subSz = ψsz)
+    (hite1 : ite1 = 2 * subSz + tSz + fSz + 4) (hite2 : ite2 = 2 * spSub + spT + spF + 4) :
+    tr ≤ 10 ^ 10 * K4 := by
+  have hsum : 2 * pSub + pT + pF ≤ 8 * 10 ^ 9 * K4 := by omega
+  omega
 
 /-- **Polynomial Size Bound for Bonet–Buss Theorem 2.2 (`frege_proves_spiraBalance_iff_size`):**
 For every formula `φ`, `(frege_proves_spiraBalance_iff φ).dagSize ≤ 10 ^ 10 * (φ.bSize + 1) ^ 4`. -/
@@ -2076,10 +1943,11 @@ theorem frege_proves_spiraBalance_iff_size (φ : BForm) :
           have hite1 := bSize_iteForm sub (C.fill .top) (C.fill .bot)
           have hite2 := bSize_iteForm (spiraBalance sub) (spiraBalance (C.fill .top))
             (spiraBalance (C.fill .bot))
-          have hsum_rec : 2 * (frege_proves_spiraBalance_iff sub).dagSize +
-              (frege_proves_spiraBalance_iff (C.fill .top)).dagSize +
-              (frege_proves_spiraBalance_iff (C.fill .bot)).dagSize ≤ 8 * 10 ^ 9 * K ^ 4 := by omega
-          exact Nat.le_trans htr (by omega)
+          dsimp only [C, sub] at htr hfill_sz2
+          rw [hfill_sz2] at htr
+          exact spira_rec_arith hpow2 (Nat.le_trans hsub_4 hpow4) (Nat.le_trans hT_4 hpow4)
+            (Nat.le_trans hF_4 hpow4) hlin_K hr1 hr2 hr3 htr hcg hsh hsp_sub hsp_T hsp_F
+            hT_lt hF_lt hfill_sz hite1 hite2
         · simp only [h5, ↓reduceDIte]; rw [dagProofCast_size]
           have h := dagIffRefl_size ψ
           have hmax1 : max 1 (ψ.bSize - 3) = 1 := by omega

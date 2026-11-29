@@ -1,6 +1,8 @@
-✔ [3305/3309] Built PNP.HerbrandAndCutFreeLKCore (14s)
-✔ [3306/3309] Built PNP.StatmanOrevkovNonelementarySpeedup (16s)
-✔ [3307/3309] Built PNP (3.7s)
-ℹ [3308/3309] Built PNP.AxiomAudit (151s)
-info: PNP/AxiomAudit.lean:494:0: AXIOM_AUDIT_OK declarations=160460 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (3309 jobs).
+✔ [3309/3315] Built PNP.SoftLinearLogicSound (45s)
+✔ [3310/3315] Built PNP.SpiraFormulaBalancing (62s)
+✔ [3311/3315] Built PNP.SoftLinearLogicFPEquiv (26s)
+✔ [3312/3315] Built PNP.FregeTreeAndLogDepthEquiv (64s)
+✔ [3313/3315] Built PNP (4.4s)
+ℹ [3314/3315] Built PNP.AxiomAudit (147s)
+info: PNP/AxiomAudit.lean:500:0: AXIOM_AUDIT_OK declarations=164834 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (3315 jobs).

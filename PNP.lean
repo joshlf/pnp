@@ -439,6 +439,12 @@ import PNP.SheraliAdamsCore
 import PNP.SheraliAdamsPHPLowerBound
 import PNP.SingletonAutomata
 import PNP.SlowProgram
+import PNP.SoftLinearLogicComplete
+import PNP.SoftLinearLogicCore
+import PNP.SoftLinearLogicFPEquiv
+import PNP.SoftLinearLogicNorm
+import PNP.SoftLinearLogicSound
+import PNP.SoftLinearLogicTokens
 import PNP.SpiraFormulaBalancing
 import PNP.SquareClockedFamily
 import PNP.SquareCompiler

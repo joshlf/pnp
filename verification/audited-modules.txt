@@ -440,6 +440,12 @@ PNP.SheraliAdamsCore
 PNP.SheraliAdamsPHPLowerBound
 PNP.SingletonAutomata
 PNP.SlowProgram
+PNP.SoftLinearLogicComplete
+PNP.SoftLinearLogicCore
+PNP.SoftLinearLogicFPEquiv
+PNP.SoftLinearLogicNorm
+PNP.SoftLinearLogicSound
+PNP.SoftLinearLogicTokens
 PNP.SpiraFormulaBalancing
 PNP.SquareClockedFamily
 PNP.SquareCompiler
